@@ -112,7 +112,7 @@ Public Function Prototypes
   - :c:func:`iob_add_queue()`
   - :c:func:`iob_remove_queue()`
   - :c:func:`iob_peek_queue()`
-  - :c:func:`iob_free_queue()`
+  - :c:func:`iob_destroy_queue()`
   - :c:func:`iob_free_queue_qentry()`
   - :c:func:`iob_get_queue_size()`
   - :c:func:`iob_copyin()`
@@ -178,7 +178,7 @@ Public Function Prototypes
   :return: Returns a reference to the I/O buffer chain at
     the head of the queue.
 
-.. c:function:: void iob_free_queue(FAR struct iob_queue_s *qhead);
+.. c:function:: void iob_destroy_queue(FAR struct iob_queue_s *qhead);
 
   Free an entire queue of I/O buffer chains.
 

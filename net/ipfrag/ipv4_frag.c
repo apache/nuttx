@@ -456,8 +456,8 @@ int32_t ipv4_fragout(FAR struct net_driver_s *dev, uint16_t mtu)
 fail:
   netdev_iob_release(dev);
   iob_free_chain(frag);
-  iob_free_queue(&fragq);
-  iob_free_queue(&dev->d_fragout);
+  iob_destroy_queue(&fragq);
+  iob_destroy_queue(&dev->d_fragout);
   return -ENOMEM;
 }
 

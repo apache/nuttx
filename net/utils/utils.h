@@ -151,7 +151,7 @@ static inline_function void conn_uninit(FAR struct socket_conn_s *sconn)
 #ifdef CONFIG_NET_TIMESTAMP
   /* Release any error-ahead buffers attached to the connection */
 
-  iob_free_queue(&sconn->s_errahead);
+  iob_destroy_queue(&sconn->s_errahead);
 #endif
 
   /* Destroy the connection lock */

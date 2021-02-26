@@ -123,7 +123,7 @@ static void neighbor_unreach_work(FAR void *param)
 {
   FAR struct neighbor_entry_s *entry = (FAR struct neighbor_entry_s *)param;
 
-  iob_free_queue(&entry->ne_queue);
+  iob_destroy_queue(&entry->ne_queue);
 }
 
 #endif /* CONFIG_NET_NEIGHBOR_SEND_QUEUE */

@@ -1546,7 +1546,7 @@ static int netdev_upper_ifdown(FAR struct net_driver_s *dev)
 
   /* Drain the TX queue before tearing down the interface. */
 
-  iob_free_queue(&upper->txq);
+  iob_destroy_queue(&upper->txq);
   atomic_set(&upper->txdone, 0);
 
   if (upper->lower->ops->ifdown)
@@ -1826,7 +1826,7 @@ int netdev_lower_unregister(FAR struct netdev_lowerhalf_s *dev)
         break;
     }
 
-  iob_free_queue(&upper->txq);
+  iob_destroy_queue(&upper->txq);
 
   kmm_free(upper);
   dev->netdev.d_private = NULL;

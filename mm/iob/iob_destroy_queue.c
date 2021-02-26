@@ -1,5 +1,5 @@
 /****************************************************************************
- * mm/iob/iob_free_queue.c
+ * mm/iob/iob_destroy_queue.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -33,14 +33,14 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: iob_free_queue
+ * Name: iob_destroy_queue
  *
  * Description:
  *   Free an entire queue of I/O buffer chains.
  *
  ****************************************************************************/
 
-void iob_free_queue(FAR struct iob_queue_s *qhead)
+void iob_destroy_queue(FAR struct iob_queue_s *qhead)
 {
   FAR struct iob_s *iob;
   FAR struct iob_s *next_chain;

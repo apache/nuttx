@@ -876,8 +876,8 @@ static int wlan_ifdown(struct net_driver_s *dev)
 
   priv->ifup = false;
 
-  iob_free_queue(&priv->rxb);
-  iob_free_queue(&priv->txb);
+  iob_destroy_queue(&priv->rxb);
+  iob_destroy_queue(&priv->txb);
 
   ret = priv->ops->stop();
   if (ret < 0)

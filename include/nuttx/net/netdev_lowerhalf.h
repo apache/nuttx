@@ -702,6 +702,6 @@ int netpkt_to_iov(FAR struct netdev_lowerhalf_s *dev, FAR netpkt_t *pkt,
  *
  ****************************************************************************/
 
-#define netpkt_free_queue(queue) iob_free_queue(queue)
+#define netpkt_free_queue(queue) iob_destroy_queue(queue)
 
 #endif /* __INCLUDE_NUTTX_NET_NETDEV_LOWERHALF_H */

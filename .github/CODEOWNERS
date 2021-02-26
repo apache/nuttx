@@ -15809,7 +15809,7 @@ mm/iob/iob_dump.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com gustavo.nihei@espr
 mm/iob/iob_free.c hujun5@xiaomi.com tiago.medicci@espressif.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 mm/iob/iob_free_chain.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anthony@vergeaero.com
 mm/iob/iob_free_qentry.c alin.jerpelea@sony.com hujun5@xiaomi.com xiaoxiang@xiaomi.com liguiding1@xiaomi.com
-mm/iob/iob_free_queue.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anthony@vergeaero.com
+mm/iob/iob_destroy_queue.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anthony@vergeaero.com
 mm/iob/iob_free_queue_qentry.c anchao@xiaomi.com xiaoxiang@xiaomi.com liguiding1@xiaomi.com ddccrr112233@sina.com hujun5@xiaomi.com
 mm/iob/iob_get_queue_info.c gaohedong@xiaomi.com alin.jerpelea@sony.com
 mm/iob/iob_initialize.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com luojun1@xiaomi.com hujun5@xiaomi.com
