@@ -2770,7 +2770,7 @@ static int stm32_down(struct stm32_ethmac_s *priv, bool freerx)
 #ifdef CONFIG_STM32_ETH_TIMESTAMP_TX
   /* Drop the frames that were waiting for their transmit timestamp */
 
-  iob_free_queue(&priv->txtstampq);
+  iob_destroy_queue(&priv->txtstampq);
   for (i = 0; i < STM32_ETH_NTXBUF; i++)
     {
       if (priv->txmeta[i] != NULL)

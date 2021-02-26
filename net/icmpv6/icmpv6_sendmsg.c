@@ -381,7 +381,7 @@ ssize_t icmpv6_sendmsg(FAR struct socket *psock,
       conn->id  = 0;
       conn->dev = NULL;
 
-      iob_free_queue(&conn->readahead);
+      iob_destroy_queue(&conn->readahead);
     }
 
 #ifdef CONFIG_NET_NEIGHBOR_SEND
@@ -488,7 +488,7 @@ errout:
   conn->id  = 0;
   conn->dev = NULL;
 
-  iob_free_queue(&conn->readahead);
+  iob_destroy_queue(&conn->readahead);
   return ret;
 }
 

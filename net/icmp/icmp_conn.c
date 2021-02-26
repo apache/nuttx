@@ -137,7 +137,7 @@ void icmp_free(FAR struct icmp_conn_s *conn)
 
   /* free any read-ahead data */
 
-  iob_free_queue(&conn->readahead);
+  iob_destroy_queue(&conn->readahead);
 
   /* Remove the connection from the active list */
 

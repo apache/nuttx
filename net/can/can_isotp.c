@@ -358,7 +358,7 @@ static inline_function void isotp_rx_recover(FAR struct isotp_conn_s *isotp)
   isotp->rx_active     = false;
   isotp->rx_fc_pending = false;
   isotp->rx_ready      = 0;
-  iob_free_queue(&isotp->conn.readahead);
+  iob_destroy_queue(&isotp->conn.readahead);
   IOB_QINIT(&isotp->conn.readahead);
   conn_dev_unlock(&isotp->conn.sconn, isotp->conn.dev);
 }
@@ -699,7 +699,7 @@ isotp_tx_finish(FAR struct isotp_conn_s *isotp, int result)
   isotp->tx_bs_remaining = 0;
   isotp->tx_stmin_ms     = 0;
 
-  iob_free_queue(&isotp->tx_q);
+  iob_destroy_queue(&isotp->tx_q);
 
   isotp_notify_pollout(isotp);
   nxsem_post(&isotp->tx_done_sem);
@@ -986,7 +986,7 @@ static int isotp_tx_enqueue(FAR struct isotp_conn_s *isotp,
         }
     }
 
-  iob_free_queue(&isotp->tx_q);
+  iob_destroy_queue(&isotp->tx_q);
   IOB_QINIT(&isotp->tx_q);
   return ret;
 }
@@ -1507,7 +1507,7 @@ static ssize_t isotp_sendmsg(FAR struct socket *psock,
    * the new ones (caller's buffer still valid) and start the engine.
    */
 
-  iob_free_queue(&isotp->tx_q);
+  iob_destroy_queue(&isotp->tx_q);
 
   ret = isotp_tx_enqueue(isotp, buf, len);
   if (ret >= 0)
@@ -1517,7 +1517,7 @@ static ssize_t isotp_sendmsg(FAR struct socket *psock,
 
   if (ret < 0)
     {
-      iob_free_queue(&isotp->tx_q);
+      iob_destroy_queue(&isotp->tx_q);
       nxsem_post(&isotp->tx_sem);
       return ret;
     }
@@ -1730,7 +1730,7 @@ static int isotp_close(FAR struct socket *psock)
           conn->tx_cb = NULL;
         }
 
-      iob_free_queue(&conn->tx_q);
+      iob_destroy_queue(&conn->tx_q);
 
       nxsem_destroy(&conn->tx_sem);
       nxsem_destroy(&conn->tx_done_sem);

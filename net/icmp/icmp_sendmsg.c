@@ -394,7 +394,7 @@ ssize_t icmp_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
       conn->id  = 0;
       conn->dev = NULL;
 
-      iob_free_queue(&conn->readahead);
+      iob_destroy_queue(&conn->readahead);
       conn_unlock(&conn->sconn);
     }
 
@@ -504,7 +504,7 @@ errout:
   conn->id  = 0;
   conn->dev = NULL;
 
-  iob_free_queue(&conn->readahead);
+  iob_destroy_queue(&conn->readahead);
   conn_unlock(&conn->sconn);
   return ret;
 }

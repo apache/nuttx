@@ -270,7 +270,7 @@ static int icmpv6_close(FAR struct socket *psock)
     {
       /* Yes... free any read-ahead data */
 
-      iob_free_queue(&conn->readahead);
+      iob_destroy_queue(&conn->readahead);
 
       /* Then free the connection structure */
 

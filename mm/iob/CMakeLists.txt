@@ -32,7 +32,7 @@ if(CONFIG_MM_IOB)
       iob_contig.c
       iob_free.c
       iob_free_chain.c
-      iob_free_queue.c
+      iob_destroy_queue.c
       iob_initialize.c
       iob_pack.c
       iob_peek_queue.c

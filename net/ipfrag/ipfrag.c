@@ -1075,7 +1075,7 @@ allocfail:
   iob_free_chain(head);
   iob_free_chain(orig);
   iob_free_chain(reorg);
-  iob_free_queue(fragq);
+  iob_destroy_queue(fragq);
 
   return 0;
 }
@@ -1199,7 +1199,7 @@ void ip_frag_stop(FAR struct net_driver_s *dev)
 
   /* Drop those unsent outgoing fragments belonging to this NIC */
 
-  iob_free_queue(&dev->d_fragout);
+  iob_destroy_queue(&dev->d_fragout);
 }
 
 /****************************************************************************
@@ -1267,7 +1267,7 @@ void ip_frag_remallfrags(void)
 
       if ((dev->d_flags & IFF_UP) != 0)
         {
-          iob_free_queue(&dev->d_fragout);
+          iob_destroy_queue(&dev->d_fragout);
         }
     }
 

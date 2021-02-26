@@ -479,14 +479,14 @@ FAR struct iob_s *iob_remove_queue(FAR struct iob_queue_s *iobq);
 FAR struct iob_s *iob_peek_queue(FAR struct iob_queue_s *iobq);
 
 /****************************************************************************
- * Name: iob_free_queue
+ * Name: iob_destroy_queue
  *
  * Description:
  *   Free an entire queue of I/O buffer chains.
  *
  ****************************************************************************/
 
-void iob_free_queue(FAR struct iob_queue_s *qhead);
+void iob_destroy_queue(FAR struct iob_queue_s *qhead);
 
 /****************************************************************************
  * Name: iob_free_queue_qentry

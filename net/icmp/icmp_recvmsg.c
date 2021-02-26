@@ -456,7 +456,7 @@ errout:
           conn->id  = 0;
           conn->dev = NULL;
 
-          iob_free_queue(&conn->readahead);
+          iob_destroy_queue(&conn->readahead);
         }
     }
 

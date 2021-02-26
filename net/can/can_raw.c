@@ -1637,7 +1637,7 @@ errout_with_wrb:
   iob_free_chain(wb_iob);
 
 errout_with_wq:
-  iob_free_queue(&conn->write_q);
+  iob_destroy_queue(&conn->write_q);
 
 errout_with_lock:
   conn_dev_unlock(&conn->sconn, dev);
