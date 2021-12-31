@@ -2095,7 +2095,7 @@ static int littlefs_stat(FAR struct inode *mountpt, FAR const char *relpath,
     }
 
   relpath = littlefs_convert_path(relpath);
-  ret = lfs_stat(&fs->lfs, relpath, &info);
+  ret = littlefs_convert_result(lfs_stat(&fs->lfs, relpath, &info));
   if (ret < 0)
     {
       goto errout;
