@@ -187,7 +187,7 @@ if __name__ == "__main__":
             break
         compare_dump_line(lines, line)
     dump_file.close()
-    lines.sort(key=lambda x: x.cnt, reverse=True)
+    lines.sort(key=lambda x: (x.cnt, x.size), reverse=True)
 
     log = log_output(args)
     total_dir = {}
