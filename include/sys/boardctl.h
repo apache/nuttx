@@ -393,6 +393,8 @@ enum boardioc_reset_cause_e
   BOARDIOC_RESETCAUSE_PIN,              /* Pin reset */
   BOARDIOC_RESETCAUSE_LOWPOWER,         /* Low power reset */
   BOARDIOC_RESETCAUSE_UNKOWN            /* Unknown reset cause */
+
+  /* Keep update string with nuttx apps resetcause */
 };
 
 enum boardioc_softreset_subreason_e
@@ -407,6 +409,8 @@ enum boardioc_softreset_subreason_e
   BOARDIOC_SOFTRESETCAUSE_THERMAL,
   BOARDIOC_SOFTRESETCAUSE_POWEROFF,
   BOARDIOC_SOFTRESETCAUSE_MAX
+
+  /* Keep update string with nuttx apps resetcause */
 };
 
 #ifdef CONFIG_BOARDCTL
