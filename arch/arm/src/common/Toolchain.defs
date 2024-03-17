@@ -170,6 +170,8 @@ else ifeq ($(CONFIG_LTO_FULL),y)
   ifeq ($(CONFIG_ARM_TOOLCHAIN_ARMCLANG),y)
     LDFLAGS += --lto
   endif
+else ifeq ($(CONFIG_LTO_FAT),y)
+  ARCHOPTIMIZATION += -flto -ffat-lto-objects
 endif
 
 # NuttX buildroot under Linux or Cygwin

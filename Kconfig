@@ -2998,6 +2998,14 @@ config LTO_NONE
 	---help---
 		Build the kernel normally, without Link Time Optimization (LTO).
 
+config LTO_FAT
+	bool "GNU Fat LTO (EXPERIMENTAL)"
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Build the kernel with -ffat-lto-objects: the object files carry
+		both the intermediate representation and the machine code, so the
+		linker can decide whether to apply LTO at link time.
+
 config LTO_FULL
 	bool "GNU Full LTO (EXPERIMENTAL)"
 	depends on ARCH_TOOLCHAIN_GNU
