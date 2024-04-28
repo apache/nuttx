@@ -373,7 +373,7 @@ mempool_multiple_get_dict(FAR struct mempool_multiple_s *mpool,
 static void mempool_multiple_check(FAR struct mempool_s *pool,
                                    FAR void *blk)
 {
-  assert(mempool_multiple_get_dict(pool->priv, blk));
+  DEBUGASSERT(mempool_multiple_get_dict(pool->priv, blk));
 }
 
 /****************************************************************************
