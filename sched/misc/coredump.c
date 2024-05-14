@@ -33,6 +33,7 @@
 
 #include <nuttx/coredump.h>
 #include <nuttx/elf.h>
+#include <nuttx/mm/kasan.h>
 #include <nuttx/lib/lib.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/sched.h>
@@ -1135,6 +1136,10 @@ int coredump_initialize(void)
 
 void coredump_dump(pid_t pid)
 {
+  /* Disable KASAN to avoid false positive */
+
+  kasan_stop();
+
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
 #endif
