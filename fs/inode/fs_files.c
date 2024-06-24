@@ -1089,6 +1089,10 @@ int fdlist_close(FAR struct fdlist *list, int fd)
       return ret;
     }
 
+  /* Check the close file after group release */
+
+  DEBUGASSERT(list);
+
   /* Perform the protected close operation */
 
   fdlist_uninstall(list, fdp);
