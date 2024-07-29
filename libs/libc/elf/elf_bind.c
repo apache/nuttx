@@ -1521,7 +1521,8 @@ int libelf_bind(FAR struct module_s *modp,
           switch (loadinfo->shdr[i].sh_type)
             {
               case SHT_REL:
-                if ((loadinfo->shdr[infosec].sh_flags & SHF_ALLOC) == 0)
+                if ((loadinfo->shdr[infosec].sh_flags & SHF_ALLOC) == 0 ||
+                    loadinfo->shdr[infosec].sh_addr == 0)
                   {
                     continue;
                   }
@@ -1529,7 +1530,8 @@ int libelf_bind(FAR struct module_s *modp,
                 ret = libelf_relocate(modp, loadinfo, i, exports, nexports);
                 break;
               case SHT_RELA:
-                if ((loadinfo->shdr[infosec].sh_flags & SHF_ALLOC) == 0)
+                if ((loadinfo->shdr[infosec].sh_flags & SHF_ALLOC) == 0 ||
+                    loadinfo->shdr[infosec].sh_addr == 0)
                   {
                     continue;
                   }
