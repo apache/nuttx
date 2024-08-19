@@ -30,6 +30,7 @@
 #include <stdint.h>
 #include <assert.h>
 
+#include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
@@ -289,6 +290,16 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
 
   if (*running_task != tcb)
     {
+#ifdef CONFIG_ARCH_ADDRENV
+      /* Make sure that the address environment for the previously
+       * running task is closed down gracefully (data caches dump,
+       * MMU flushed) and set up the address environment for the new
+       * thread at the head of the ready-to-run list.
+       */
+
+      addrenv_switch(NULL);
+#endif
+
       /* Update scheduler parameters.
        * The arm-m architecture svc call will trigger an interrupt,
        * and the actual context switch is executed after doirq is completed,
