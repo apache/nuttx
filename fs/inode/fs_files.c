@@ -32,6 +32,7 @@
 #include <assert.h>
 #include <execinfo.h>
 #include <sched.h>
+#include <unistd.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <nuttx/debug.h>
@@ -1063,6 +1064,14 @@ int fdlist_close(FAR struct fdlist *list, int fd)
   FAR struct file *filep;
   FAR struct fd   *fdp;
   int ret;
+
+#ifdef CONFIG_DEBUG_FS_WARN
+  if (fd >= 0 && fd <= 2)
+    {
+      fwarn("Attempt to close fd %d\n", fd);
+      sched_dumpstack(gettid());
+    }
+#endif
 
   ret = fdlist_get2(list, fd, &filep, &fdp);
   if (ret < 0)
