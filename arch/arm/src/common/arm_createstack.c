@@ -87,6 +87,8 @@
 int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
 {
 #ifdef CONFIG_TLS_ALIGNED
+  size_t alignment = TLS_STACK_ALIGN;
+
   /* The allocated stack size must not exceed the maximum possible for the
    * TLS feature.
    */
@@ -96,6 +98,8 @@ int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
     {
       stack_size = TLS_MAXSTACK;
     }
+#elif CONFIG_STACK_ALIGN_SIZE > 0
+  size_t alignment = CONFIG_STACK_ALIGN_SIZE;
 #endif
 
   /* Is there already a stack allocated of a different size? */
@@ -116,12 +120,12 @@ int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
        * If TLS is enabled, then we must allocate aligned stacks.
        */
 
-#ifdef CONFIG_TLS_ALIGNED
+#if defined(CONFIG_TLS_ALIGNED) || (CONFIG_STACK_ALIGN_SIZE > 0)
       tcb->stack_alloc_ptr =
-        group_memalign(tcb->group, TLS_STACK_ALIGN, stack_size);
-#else
+        group_memalign(tcb->group, alignment, stack_size);
+#else /* CONFIG_TLS_ALIGNED || CONFIG_STACK_ALIGN_SIZE > 0 */
       tcb->stack_alloc_ptr = group_malloc(tcb->group, stack_size);
-#endif
+#endif /* CONFIG_TLS_ALIGNED || CONFIG_STACK_ALIGN_SIZE > 0 */
 
 #ifdef CONFIG_DEBUG_FEATURES
       /* Was the allocation successful? */
