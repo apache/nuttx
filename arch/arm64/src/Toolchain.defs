@@ -347,6 +347,10 @@ ifeq ($(CONFIG_ARCH_TOOLCHAIN_GCC),y)
   endif
 endif
 
+ifeq ($(shell expr "$(GCCVER)" \>= 12),1)
+  ARCHCXXFLAGS += -Wno-alloc-size-larger-than
+endif
+
 # Add the builtin library
 
 EXTRA_LIBS += $(wildcard $(shell $(CC) $(ARCHCPUFLAGS) --print-libgcc-file-name))
