@@ -1231,8 +1231,8 @@ static int gd32_transmit(struct gd32_driver_s *priv)
 
       /* The DLC may round the length up: pad with zeros up to it */
 
-      dlc    = g_len_to_can_dlc[len];
-      nbytes = g_can_dlc_to_len[dlc];
+      dlc    = can_bytes2dlc(len);
+      nbytes = can_dlc2bytes(dlc);
       if (nbytes > len)
         {
           memset(&frame->data[len], 0, nbytes - len);
@@ -1434,8 +1434,8 @@ static void gd32_receive(struct gd32_driver_s *priv, uint32_t flags)
                               CAN_MDES1_ID_STD_SHIFT;
             }
 
-          frame->len   = g_can_dlc_to_len[(cs & CAN_MDES0_DLC_MASK) >>
-                                          CAN_MDES0_DLC_SHIFT];
+          frame->len   = can_dlc2bytes((cs & CAN_MDES0_DLC_MASK) >>
+                                       CAN_MDES0_DLC_SHIFT);
           frame->flags = ((cs & CAN_MDES0_BRS) ? CANFD_BRS : 0) |
                          ((cs & CAN_MDES0_ESI) ? CANFD_ESI : 0);
 
