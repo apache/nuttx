@@ -904,7 +904,7 @@ static int s32k3xx_transmit(struct s32k3xx_driver_s *priv)
       cs.rtr = frame->can_id & FLAGRTR ? 1 : 0;
       cs.brs = frame->flags & CANFD_BRS ? 1 : 0;
 
-      cs.dlc = g_len_to_can_dlc[len];
+      cs.dlc = can_bytes2dlc(len);
 
       frame_data_word = (uint32_t *)&frame->data[0];
 
@@ -1055,7 +1055,7 @@ static void s32k3xx_receive(struct s32k3xx_driver_s *priv, uint32_t flags)
               frame->can_id |= FLAGRTR;
             }
 
-          frame->len = g_can_dlc_to_len[rf->cs.dlc];
+          frame->len = can_dlc2bytes(rf->cs.dlc);
 
           frame_data_word = (uint32_t *)&frame->data[0];
 
