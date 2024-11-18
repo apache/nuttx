@@ -78,9 +78,10 @@ SECTION_FUNC(text, up_saveusercontext)
     mov    x4,  sp
     stp    x30, x4,  [x0, #8 * REG_X30]
 
-    /* ELR and SPSR */
+    /* Always save LR as ELR, so ELR alone is enough to restore PC */
+    mov    x4,  x30
 
-    mrs    x4,  elr_elx
+    /* ELR and SPSR */
     mrs    x5,  spsr_elx
     stp    x4,  x5,  [x0, #8 * REG_ELR]
 
