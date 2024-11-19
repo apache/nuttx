@@ -220,7 +220,7 @@ static int backtrace(uintptr_t *base, uintptr_t *limit,
 
   for (; i < size && fp != NULL; fp = next_fp)
     {
-      if (fp > limit || fp < base)
+      if (fp == NULL || fp > limit || fp < base)
         {
           /* fp is outside [base, limit].  Report it back through
            * *bridge and stop; the caller decides what to do with it.
