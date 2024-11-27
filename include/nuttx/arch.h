@@ -1493,6 +1493,25 @@ int up_addrenv_ustackswitch(FAR struct tcb_s *tcb);
 #endif
 
 /****************************************************************************
+ * Name: up_addrenv_kstackswitch
+ *
+ * Description:
+ *   This function may be called to config the mpu for each thread after
+ *   each context switch.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread that requires the stack address environment.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_KSTACK_PROTECT)
+int up_addrenv_kstackswitch(FAR struct tcb_s *tcb);
+#endif
+
+/****************************************************************************
  * Name: up_addrenv_ustackalloc
  *
  * Description:
