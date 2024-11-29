@@ -26,4 +26,8 @@ if(CONFIG_SMP)
   list(APPEND SRCS goldfish_cpuboot.c)
 endif()
 
+if(CONFIG_ARCH_IDLE_CUSTOM)
+  list(APPEND SRCS goldfish_idle.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
