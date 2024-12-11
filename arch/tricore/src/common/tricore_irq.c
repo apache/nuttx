@@ -63,7 +63,7 @@ static inline void tricore_color_intstack(void)
     {
       if (!TC_CONTEXT_ALIGNED(ptr))
         {
-          *ptr = INTSTACK_COLOR;
+          *ptr = STACK_COLOR;
         }
 
       ptr++;

@@ -100,7 +100,6 @@
  */
 
 #define STACK_COLOR         0xdeadbeef
-#define INTSTACK_COLOR      0xdeadbeef
 #define HEAP_COLOR          'h'
 
 #define getreg8(p)          inb(p)
