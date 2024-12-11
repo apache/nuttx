@@ -75,7 +75,6 @@
  */
 
 #define STACK_COLOR    0xdeadbeef
-#define INTSTACK_COLOR 0xdeadbeef
 #define HEAP_COLOR     'h'
 
 #define STACK_FRAME_SIZE __XSTR(STACKFRAME_ALIGN)
