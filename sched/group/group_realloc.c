@@ -34,7 +34,7 @@
 #include "sched/sched.h"
 #include "group/group.h"
 
-#ifdef CONFIG_MM_KERNEL_HEAP
+#if defined(CONFIG_MM_KERNEL_HEAP) || defined(CONFIG_MM_TASK_HEAP)
 
 /****************************************************************************
  * Public Functions
@@ -79,8 +79,12 @@ FAR void *group_realloc(FAR struct task_group_s *group, FAR void *oldmem,
        * allocator.
        */
 
+#ifdef CONFIG_MM_TASK_HEAP
+      return mm_realloc(group->tg_heap, oldmem, newsize);
+#else
       return kumm_realloc(oldmem, newsize);
+#endif
     }
 }
 
-#endif /* CONFIG_MM_KERNEL_HEAP */
+#endif /* defined(CONFIG_MM_KERNEL_HEAP) || defined(CONFIG_MM_TASK_HEAP) */
