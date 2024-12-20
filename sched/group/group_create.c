@@ -218,6 +218,19 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype)
       return -ENOMEM;
     }
 
+#ifdef CONFIG_MM_TASK_HEAP
+  if (ttype == TCB_FLAG_TTYPE_TASK)
+    {
+      ret = group_heap_initialize(&group->tg_heap,
+                                  CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                  CONFIG_MM_TASK_HEAP_DEFAULT_SIZE);
+      if (ret < 0)
+        {
+          goto errout_with_group;
+        }
+    }
+#endif
+
 #if defined(CONFIG_MM_KERNEL_HEAP)
   /* If this group is being created for a privileged thread, then all
    * elements of the group must be created for privileged access.
