@@ -294,6 +294,12 @@ struct mm_heap_s
   /* Kasan is disable or enable for this heap */
 
   bool mm_nokasan;
+
+#ifdef CONFIG_MM_TASK_HEAP
+  /* Number of task groups sharing this heap */
+
+  unsigned int mm_refs;
+#endif
 };
 
 /* This describes the callback for mm_foreach */

@@ -27,6 +27,8 @@
 #include <nuttx/config.h>
 
 #include <nuttx/mm/mm.h>
+#include <nuttx/tls.h>
+#include <nuttx/userspace.h>
 
 #include "umm_heap/umm_heap.h"
 
@@ -58,3 +60,25 @@ DEFINE_PER_CPU_BMP(FAR struct mm_heap_s *, g_mmheap);
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+#ifdef CONFIG_MM_TASK_HEAP
+FAR struct mm_heap_s **umm_getheap(void)
+{
+  FAR struct task_info_s *info = task_get_info();
+
+  if (info != NULL && info->ta_heap != NULL)
+    {
+      return &info->ta_heap;
+    }
+
+  /* Before the running task owns a heap (early initialization), fall back
+   * to the single system heap.
+   */
+
+#if defined(CONFIG_BUILD_PROTECTED) && defined(__KERNEL__)
+  return &USERSPACE_HEAP;
+#else
+  return &g_mmheap;
+#endif
+}
+#endif

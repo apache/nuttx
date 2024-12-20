@@ -226,6 +226,9 @@ struct task_info_s
   rmutex_t         ta_modlock; /* Protects ta_modules */
   struct list_node ta_modules; /* Objects this task group loaded */
 #endif
+#ifdef CONFIG_MM_TASK_HEAP
+  FAR struct mm_heap_s *ta_heap; /* Heap this task allocates from */
+#endif
 };
 
 /* struct tls_cleanup_s *****************************************************/

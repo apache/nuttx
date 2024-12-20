@@ -30,7 +30,7 @@
 
 #include "group/group.h"
 
-#ifdef CONFIG_MM_KERNEL_HEAP
+#if defined(CONFIG_MM_KERNEL_HEAP) || defined(CONFIG_MM_TASK_HEAP)
 
 /****************************************************************************
  * Public Functions
@@ -50,6 +50,7 @@
 FAR void *group_zalloc(FAR struct task_group_s *group, size_t nbytes)
 {
   FAR void *mem = group_malloc(group, nbytes);
+
   if (mem)
     {
       memset(mem, 0, nbytes);

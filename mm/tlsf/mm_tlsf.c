@@ -40,6 +40,7 @@
 #include <nuttx/fs/procfs.h>
 #include <nuttx/lib/lib.h>
 #include <nuttx/mutex.h>
+#include <nuttx/atomic.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/mm/kasan.h>
 #include <nuttx/mm/mempool.h>
@@ -174,6 +175,12 @@ struct mm_heap_s
   /* Kasan is disable or enable for this heap */
 
   bool mm_nokasan;
+
+#ifdef CONFIG_MM_TASK_HEAP
+  /* Number of task groups sharing this heap */
+
+  unsigned int mm_refs;
+#endif
 };
 
 #ifdef CONFIG_MM_RECORD
@@ -1298,6 +1305,10 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
 
   heap->mm_nokasan = config->nokasan;
 
+#ifdef CONFIG_MM_TASK_HEAP
+  heap->mm_refs = 1;
+#endif
+
   /* Allocate and create TLSF context */
 
   DEBUGASSERT(heapsize > tlsf_size());
@@ -1331,6 +1342,21 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
 
   return heap;
 }
+
+#ifdef CONFIG_MM_TASK_HEAP
+/****************************************************************************
+ * Name: mm_heap_ref
+ *
+ * Description:
+ *   Add a reference to a task heap and return the new count.
+ *
+ ****************************************************************************/
+
+unsigned int mm_heap_ref(FAR struct mm_heap_s *heap, int delta)
+{
+  return atomic_add(&heap->mm_refs, delta) + delta;
+}
+#endif
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
 FAR struct mm_heap_s *

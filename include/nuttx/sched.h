@@ -633,6 +633,12 @@ struct task_group_s
 
   spinlock_t tg_lock;               /* SpinLock for group */
   rmutex_t   tg_mutex;              /* Mutex for group */
+
+  /* Task group heap ********************************************************/
+
+#ifdef CONFIG_MM_TASK_HEAP
+  FAR struct mm_heap_s *tg_heap;    /* Task group heap */
+#endif
 };
 
 /* struct tcb_s *************************************************************/

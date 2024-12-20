@@ -32,6 +32,7 @@
 
 #include <nuttx/lib/lib.h>
 #include <nuttx/sched_note.h>
+#include <nuttx/atomic.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/mm/kasan.h>
 
@@ -311,6 +312,10 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
   memset(heap, 0, sizeof(struct mm_heap_s));
   heap->mm_nokasan = config->nokasan;
 
+#ifdef CONFIG_MM_TASK_HEAP
+  heap->mm_refs = 1;
+#endif
+
   /* Initialize the node array */
 
   for (i = 1; i < MM_NNODES; i++)
@@ -351,6 +356,21 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
 
   return heap;
 }
+
+#ifdef CONFIG_MM_TASK_HEAP
+/****************************************************************************
+ * Name: mm_heap_ref
+ *
+ * Description:
+ *   Add a reference to a task heap and return the new count.
+ *
+ ****************************************************************************/
+
+unsigned int mm_heap_ref(FAR struct mm_heap_s *heap, int delta)
+{
+  return atomic_add(&heap->mm_refs, delta) + delta;
+}
+#endif
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
 FAR struct mm_heap_s *
