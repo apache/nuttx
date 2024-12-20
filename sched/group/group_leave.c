@@ -330,6 +330,14 @@ void group_drop(FAR struct task_group_s *group)
       kmm_free(group->tg_sigfds);
 #endif
 
+#ifdef CONFIG_MM_TASK_HEAP
+      if (group->tg_heap != NULL &&
+          (group->tg_flags & GROUP_FLAG_VFORK) == 0)
+        {
+          group_heap_uninitialize(group->tg_heap);
+        }
+#endif
+
       /* Release the group container itself */
 
       kmm_free(group);

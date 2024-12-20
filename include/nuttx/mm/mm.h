@@ -31,6 +31,7 @@
 #include <nuttx/compiler.h>
 #include <nuttx/sched.h>
 #include <nuttx/userspace.h>
+#include <nuttx/tls.h>
 
 #include <sys/types.h>
 #include <stdbool.h>
@@ -121,7 +122,9 @@ typedef CODE void (*mm_delaycb_t)(FAR void *mem);
 
 #define mm_memdump_s malltask
 
-#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
+#ifdef CONFIG_MM_TASK_HEAP
+#  define USR_HEAP (*umm_getheap())
+#elif defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
 /* In the kernel build, there are multiple user heaps; one for each task
  * group.  In this build configuration, the user heap structure lies
  * in a reserved region at the beginning of the .bss/.data address
@@ -143,6 +146,10 @@ typedef CODE void (*mm_delaycb_t)(FAR void *mem);
 /* Otherwise, the user heap data structures are in common .bss */
 
 #  define USR_HEAP g_mmheap
+#endif
+
+#ifdef CONFIG_MM_TASK_HEAP
+FAR struct mm_heap_s **umm_getheap(void);
 #endif
 
 /* MM_INTERNAL_HEAP() selects the heaps whose failed allocations mm_malloc()
@@ -275,7 +282,7 @@ DECLARE_PER_CPU_BMP(unsigned long, g_mm_seqno);
  * (with a reference in the userspace interface).
  */
 
-#if defined(CONFIG_BUILD_FLAT) || !defined(__KERNEL__)
+#if !defined(CONFIG_BUILD_PROTECTED) || !defined(__KERNEL__)
 /* Otherwise, the user heap data structures are in common .bss */
 
 DECLARE_PER_CPU_BMP(FAR struct mm_heap_s *, g_mmheap);
