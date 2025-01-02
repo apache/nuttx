@@ -142,7 +142,7 @@ struct procfs_meminfo_entry_s
   struct mallinfo (*mallinfo)(FAR struct mm_heap_s *);
   void (*memdump)(FAR struct mm_heap_s *,
                   FAR const struct mm_memdump_s *);
-#if CONFIG_MM_RECORD_STACK > 0
+#ifdef CONFIG_MM_RECORD_STACK
 
   /* This is dynamic control flag whether to turn on backtrace in the heap,
    * you can set it by /proc/memdump.
