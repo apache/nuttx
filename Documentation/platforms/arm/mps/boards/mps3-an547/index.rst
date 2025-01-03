@@ -73,6 +73,18 @@ Configuring and Running (Single Core)
    RAM region is placed in the larger PSRAM.  The console input needs the
    UART interrupt order that matches the QEMU version, see Precautions.
 
+6. Gdbstub demo::
+
+     ./tools/configure.sh mps3-an547:gdbstub
+     make -j20
+     qemu-system-arm -M mps3-an547 -m 2G -nographic -kernel nuttx  -serial pty -serial pty
+     QEMU 8.2.0 monitor - type 'help' for more information
+     char device redirected to /dev/pts/14 (label serial0)
+     char device redirected to /dev/pts/20 (label serial1)
+     arm-none-eabi-gdb nuttx -ex "target remote /dev/pts/20"
+     (gdb) c
+     sudo minicom -b 115200 -D /dev/pts/14
+
 Precautions
 ===========
 
