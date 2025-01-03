@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm64/src/qemu/qemu_initialize.c
+ * arch/arm64/src/qemu/qemu_idle.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -25,24 +25,21 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/arch.h>
 #include <nuttx/power/pm.h>
 #include <stdbool.h>
 
 /****************************************************************************
- * Public Functions
+ * Private Functions
  ****************************************************************************/
-
-void arm64_pminitialize(void)
-{
-  pm_initialize();
-}
 
 #ifdef CONFIG_SMP
 static bool pm_idle_handler(int cpu,
-                               enum pm_state_e cpu_state,
-                               enum pm_state_e system_state)
+                            enum pm_state_e cpu_state,
+                            enum pm_state_e system_state)
 {
   bool first = false;
+
   switch (cpu_state)
     {
       case PM_NORMAL:
@@ -99,7 +96,6 @@ static bool pm_idle_handler(int cpu,
   return first;
 }
 #else
-
 static void pm_idle_handler(enum pm_state_e state)
 {
   switch (state)
@@ -109,8 +105,11 @@ static void pm_idle_handler(enum pm_state_e state)
         break;
     }
 }
+#endif /* CONFIG_SMP */
 
-#endif
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
 
 void up_idle(void)
 {
