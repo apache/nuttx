@@ -34,3 +34,7 @@ endif
 ifeq ($(CONFIG_ARCH_IDLE_CUSTOM),y)
 CHIP_CSRCS += goldfish_idle.c
 endif
+
+ifeq ($(CONFIG_PM),y)
+CHIP_CSRCS += goldfish_pminitialize.c
+endif
