@@ -116,8 +116,10 @@ void mm_dump_handler(FAR struct tcb_s *tcb, FAR void *arg)
   struct malltask task;
 
   task.pid = tcb ? tcb->pid : PID_MM_LEAK;
+#ifdef CONFIG_MM_BACKTRACE_SEQNO
   task.seqmin = 0;
   task.seqmax = ULONG_MAX;
+#endif
   info = mm_mallinfo_task(arg, &task);
   mwarn("pid:%5d, used:%10d, nused:%10d\n",
         task.pid, info.uordblks, info.aordblks);
@@ -361,11 +363,12 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 #  ifdef CONFIG_MM_DUMP_DETAILS_ON_FAILURE
       struct mm_memdump_s dump =
       {
-#if CONFIG_MM_BACKTRACE >= 0
-        PID_MM_ALLOC, 0, ULONG_MAX
-#else
-        PID_MM_ALLOC
-#endif
+#  if CONFIG_MM_BACKTRACE >= 0
+        PID_MM_ALLOC,
+#    ifdef CONFIG_MM_BACKTRACE_SEQNO
+        0, ULONG_MAX
+#    endif
+#  endif
       };
 #  endif
 #endif
