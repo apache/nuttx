@@ -1518,6 +1518,7 @@ static void noteram_dump(FAR struct noteram_driver_s *drv)
   struct lib_syslograwstream_s stream;
   struct note_max_s note;
 
+  memset(&ctx, 0, sizeof(ctx));
   lib_syslograwstream_open(&stream);
   lib_sprintf(&stream.common, "# tracer:nop\n#\n");
 
