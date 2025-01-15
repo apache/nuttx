@@ -676,6 +676,11 @@ CXXELFFLAGS = $(filter-out --fixed-r9,$(CXXFLAGS)) -fvisibility=hidden \
 CXXELFFLAGS += -fno-use-cxa-atexit
 CXXMODULEFLAGS += -fno-use-cxa-atexit
 
+ifeq ($(CONFIG_UNWINDER_ARM),y)
+  CELFFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
+  CXXELFFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
+endif
+
 ifeq ($(CONFIG_PIC),y)
   # ARCHCFLAGS, not CFLAGS: board Make.defs reassign CFLAGS with ':='
   # after including this file, which would discard the flag.
