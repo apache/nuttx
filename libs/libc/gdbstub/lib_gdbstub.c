@@ -110,10 +110,10 @@ struct gdb_state_s
   FAR char *tx_buf;                       /* TX coalescing buffer */
   size_t tx_size;                         /* TX buffer size */
   size_t tx_pos;                          /* Current TX buffer position */
-  size_t size;                            /* Size of registers */
   int panic_timeout;                      /* <0 infinite, 0 disabled, >0 s */
   struct notifier_block nb;               /* Panic notifier block */
-  uintptr_t registers[0];                 /* Registers of other threads */
+  FAR void *xcpregs;                      /* Pointer to the registers in
+                                           * context. */
 };
 
 struct gdb_debugpoint_s
@@ -1189,7 +1189,6 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
 {
   FAR struct tcb_s *tcb = nxsched_get_tcb(state->pid);
   FAR uint8_t *reg;
-  int i;
 
   reg = (FAR uint8_t *)tcb->xcp.regs;
   if (state->pid == _SCHED_GETTID())
@@ -1205,29 +1204,23 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
         }
     }
 
-  memset(state->registers, 0, state->size);
+  state->xcpregs = reg;
+}
 
-  /* The g/G packet is positional: fill the slot the register number of
-   * the reginfo points at, not the slot of the table entry, so the
-   * registers the table does not carry stay zero instead of shifting
-   * the ones after them.
-   */
+static FAR const struct reginfo_s *gdb_find_reginfo(int regnum)
+{
+  size_t i;
 
   for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
-      FAR const struct reginfo_s *r = &g_tcbinfo.u.reginfo[i];
-      size_t slot = r->regnum;
-
-      if (r->toffset != REGINFO_OFFSET_INVALID &&
-          slot < state->size / sizeof(uintptr_t))
+      if (g_tcbinfo.u.reginfo[i].regnum == regnum &&
+          g_tcbinfo.u.reginfo[i].goffset != REGINFO_OFFSET_INVALID)
         {
-          memcpy(&state->registers[slot],
-                 (FAR uint8_t *)reg + r->toffset,
-                 MIN(r->size, sizeof(state->registers[slot])));
+          return &g_tcbinfo.u.reginfo[i];
         }
     }
 
-  nxsched_put_tcb(tcb);
+  return NULL;
 }
 
 /****************************************************************************
@@ -1249,18 +1242,41 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
 
 static int gdb_read_registers(FAR struct gdb_state_s *state)
 {
+  FAR const char *xcpregs = state->xcpregs;
+  ssize_t offset = 0; /* Offset in g/G packet */
+  size_t i;
   int ret;
 
-  ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
-                    state->registers, state->size);
-  if (ret < 0)
+  memset(state->pkt_buf, 'x', state->pkt_size);
+
+  for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
-      return ret;
+      FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
+      uintptr_t value = 0;
+
+      if (reg->goffset == REGINFO_OFFSET_INVALID)
+        {
+          continue;
+        }
+      else if (reg->goffset != REGINFO_OFFSET_AUTO)
+        {
+          offset = reg->goffset;
+        }
+
+      memcpy(&value, xcpregs + reg->toffset, reg->size);
+      ret = gdb_bin2hex(&state->pkt_buf[offset * 2],
+                        state->pkt_size - offset,
+                        &value, reg->size);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      offset += reg->size;
     }
 
-  state->pkt_len = ret;
+  state->pkt_len = offset * 2;
   gdb_send_packet(state);
-
   return 0;
 }
 
@@ -1284,13 +1300,28 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
 
 static int gdb_write_registers(FAR struct gdb_state_s *state)
 {
+  FAR char *xcpregs = state->xcpregs;
+  ssize_t offset = 0; /* Offset in g/G packet */
+  size_t i;
   int ret;
 
-  ret = gdb_hex2bin(state->registers, state->size,
-                    state->pkt_buf + 1, state->pkt_len - 1);
-  if (ret < 0)
+  for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
-      return ret;
+      FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
+      uintptr_t value = 0;
+
+      offset = reg->goffset > 0 ? reg->goffset : offset;
+      ret = gdb_hex2bin(&value, sizeof(value),
+                        state->pkt_buf + offset, state->pkt_len - offset);
+      if (ret < 0)
+        {
+          /* xxxx means to register value not available. */
+
+          continue;
+        }
+
+      memcpy(xcpregs + reg->toffset, &value, reg->size);
+      offset += reg->size;
     }
 
   gdb_send_ok_packet(state);
@@ -1316,23 +1347,29 @@ static int gdb_write_registers(FAR struct gdb_state_s *state)
 
 static int gdb_read_register(FAR struct gdb_state_s *state)
 {
-  uintptr_t addr;
+  FAR const char *xcpregs = state->xcpregs;
+  FAR const struct reginfo_s *reg;
+  uintptr_t value = 0;
+  uintptr_t regnum;
   int ret;
 
   state->pkt_next++;
-  ret = gdb_expect_integer(state, &addr);
+  ret = gdb_expect_integer(state, &regnum);
   if (ret < 0)
     {
       return ret;
     }
 
-  if (addr >= state->size)
+  reg = gdb_find_reginfo(regnum);
+  if (reg == NULL)
     {
-      return 0;
+      return -EINVAL;
     }
 
+  memcpy(&value, xcpregs + reg->toffset, reg->size);
+
   ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
-                    &state->registers[addr], sizeof(state->registers[addr]));
+                    &value, reg->size);
   if (ret < 0)
     {
       return ret;
@@ -1364,15 +1401,24 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
 
 static int gdb_write_register(FAR struct gdb_state_s *state)
 {
-  uintptr_t addr;
+  FAR char *xcpregs = state->xcpregs;
+  FAR const struct reginfo_s *reg;
+  uintptr_t value = 0;
+  uintptr_t regnum;
   int ret;
 
   state->pkt_next++;
 
-  ret = gdb_expect_integer(state, &addr);
+  ret = gdb_expect_integer(state, &regnum);
   if (ret < 0)
     {
       return ret;
+    }
+
+  reg = gdb_find_reginfo(regnum);
+  if (reg == NULL)
+    {
+      return -EINVAL;
     }
 
   ret = gdb_expect_separator(state, '=');
@@ -1381,18 +1427,14 @@ static int gdb_write_register(FAR struct gdb_state_s *state)
       return ret;
     }
 
-  if (addr > state->size / sizeof(uintptr_t) - 1)
-    {
-      return -EINVAL;
-    }
-
-  ret = gdb_hex2bin(&state->registers[addr], sizeof(uintptr_t),
+  ret = gdb_hex2bin(&value, sizeof(uintptr_t),
                     state->pkt_next, gdb_remaining_len(state));
-
   if (ret < 0)
     {
       return ret;
     }
+
+  memcpy(xcpregs + reg->toffset, &value, reg->size);
 
   gdb_send_ok_packet(state);
   return 0;
@@ -2276,10 +2318,9 @@ int gdb_debugpoint_remove(int type, FAR void *addr, size_t size)
 FAR struct gdb_state_s *gdb_state_init(
     FAR const struct gdb_state_init_s *init)
 {
-  size_t size = g_tcbinfo.regs_num * sizeof(uintptr_t);
   size_t pkt_size = init->pkt_size ? init->pkt_size : BUFSIZE;
   size_t extra = pkt_size + (init->packet ? 3 * pkt_size + 4 : 0);
-  size_t total = sizeof(struct gdb_state_s) + size + extra;
+  size_t total = sizeof(struct gdb_state_s) + extra;
   FAR struct gdb_state_s *state = lib_memalign(XCPTCONTEXT_ALIGN, total);
 
   if (state == NULL)
@@ -2288,14 +2329,13 @@ FAR struct gdb_state_s *gdb_state_init(
     }
 
   memset(state, 0, total);
-  state->size = size;
   state->send = init->send;
   state->recv = init->recv;
   state->nonblock = init->nonblock;
   state->priv = init->priv;
   state->monitor = init->monitor;
   state->pkt_size = pkt_size;
-  state->pkt_buf = (FAR char *)state + sizeof(*state) + size;
+  state->pkt_buf = (FAR char *)state + sizeof(*state);
 
   if (init->packet)
     {
