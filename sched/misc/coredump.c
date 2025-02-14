@@ -301,7 +301,7 @@ static int elf_get_ntcb(void)
 
   for (i = 0; i < g_npidhash; i++)
     {
-      if (g_pidhash[i] != NULL)
+      if (nxsched_verify_pid(i))
         {
           count++;
         }
@@ -447,6 +447,7 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
 static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 {
   int i;
+  FAR struct tcb_s *tcb;
 
   if (cinfo->pid == INVALID_PROCESS_ID)
     {
@@ -464,10 +465,13 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_note(cinfo, g_pidhash[i]);
+              elf_emit_tcb_note(cinfo, tcb);
             }
+
+          nxsched_put_tcb(tcb);
         }
     }
   else
@@ -549,6 +553,7 @@ static void elf_emit_tcb_stack(FAR struct elf_dumpinfo_s *cinfo,
 static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
 {
   int i;
+  FAR struct tcb_s *tcb;
 
   if (cinfo->pid == INVALID_PROCESS_ID)
     {
@@ -561,10 +566,13 @@ static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+              elf_emit_tcb_stack(cinfo, tcb);
             }
+
+          nxsched_put_tcb(tcb);
         }
     }
   else
@@ -733,6 +741,7 @@ static void elf_emit_tcb_phdr(FAR struct elf_dumpinfo_s *cinfo,
 static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
                           int stksegs, int memsegs)
 {
+  FAR struct tcb_s *tcb;
   off_t offset = cinfo->stream->nput +
                  (stksegs + memsegs + 1 + 1) * sizeof(Elf_Phdr);
   Elf_Phdr phdr;
@@ -759,10 +768,13 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_phdr(cinfo, g_pidhash[i], &phdr, &offset);
+              elf_emit_tcb_phdr(cinfo, tcb, &phdr, &offset);
             }
+
+          nxsched_put_tcb(tcb);
         }
     }
   else
