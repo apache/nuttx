@@ -301,6 +301,14 @@ static int elf_loadbinary(FAR struct binary_s *binp,
     }
 #endif
 
+#ifdef HAVE_LIBC_ELF_NAMES
+  /* Save the filename in the module for debugging tools */
+
+  strlcpy(binp->mod.modname, strrchr(filename, '/') == NULL ?
+          filename : strrchr(filename, '/') + 1,
+          sizeof(binp->mod.modname));
+#endif
+
 #ifdef HAVE_LIBC_ELF_PIN
   /* Past the last thing that can fail, so the module owns the pin: it is
    * given back when the task that runs the module exits.
