@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <assert.h>
 #include <execinfo.h>
+#include <sys/prctl.h>
 
 #include <nuttx/debug.h>
 #include <nuttx/mm/mm.h>
@@ -312,32 +313,19 @@ void mm_memdump(FAR struct mm_heap_s *heap,
       default:
         if (pid >= 0)
           {
-            FAR struct tcb_s *tcb = NULL;
+            char name[CONFIG_TASK_NAME_SIZE + 1];
 
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-            tcb = nxsched_get_tcb(pid);
-#endif
+            memset(name, 0, sizeof(name));
 
-            if (tcb == NULL)
+            if (prctl(PR_GET_NAME_EXT, name, pid) < 0)
               {
-                syslog(LOG_INFO, "Memdump task Unknown\n");
+                syslog(LOG_INFO, "Memdump task Unknown %d\n", get_errno());
               }
             else
               {
-                syslog(LOG_INFO, "Memdump task stack_alloc_ptr: %p,"
-                                " adj_stack_size: %zu, name: %s\n",
-                                tcb->stack_alloc_ptr, tcb->adj_stack_size,
-                                get_task_name(tcb));
+                syslog(LOG_INFO, "Memdump task %s\n", name);
               }
 
-            /* mm/ is compiled for user space too, but only the kernel has
-             * nxsched_put_tcb().  nxsched_get_tcb() above has the same
-             * condition.
-             */
-
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-            nxsched_put_tcb(tcb);
-#endif
             memdump_info_pool(&priv, heap);
           }
         else
