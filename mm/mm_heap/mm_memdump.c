@@ -32,6 +32,7 @@
 
 #include <nuttx/debug.h>
 #include <nuttx/mm/mm.h>
+#include <nuttx/sched.h>
 #include <nuttx/mm/kasan.h>
 
 #include "mm_heap/mm.h"
@@ -329,6 +330,7 @@ void mm_memdump(FAR struct mm_heap_s *heap,
                                 get_task_name(tcb));
               }
 
+            nxsched_put_tcb(tcb);
             memdump_info_pool(&priv, heap);
           }
         else

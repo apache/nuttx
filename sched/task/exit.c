@@ -100,5 +100,7 @@ void _exit(int status)
 
   enter_critical_section();
 
+  nxsched_releasepid(tcb->pid);
+
   up_exit(status);
 }
