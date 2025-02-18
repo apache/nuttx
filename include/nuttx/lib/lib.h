@@ -140,6 +140,16 @@ void lib_put_tempbuffer(FAR void *buffer);
 FAR char *lib_realpath(FAR const char *path, FAR char *resolved,
                        bool notfollow);
 
+/* Functions defined in lib_cxx_initialize.c ********************************/
+
+#ifdef CONFIG_HAVE_CXXINITIALIZE
+void lib_cxx_initialize(void);
+#else
+static inline void lib_cxx_initialize(void)
+{
+}
+#endif
+
 #ifdef __cplusplus
 }
 #endif
