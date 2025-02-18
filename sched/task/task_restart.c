@@ -72,6 +72,7 @@ static int restart_handler(FAR void *cookie)
       /* There is no TCB with this pid or, if there is, it is not a task. */
 
       leave_critical_section(flags);
+      nxsched_put_tcb(tcb);
       return -ESRCH;
     }
 
@@ -83,6 +84,8 @@ static int restart_handler(FAR void *cookie)
   nxsched_remove_readytorun(tcb);
 
   leave_critical_section(flags);
+
+  nxsched_put_tcb(tcb);
 
   return OK;
 }
@@ -193,7 +196,7 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
 static int nxtask_restart(pid_t pid)
 {
   FAR struct tcb_s *rtcb;
-  FAR struct tcb_s *tcb;
+  FAR struct tcb_s *tcb = NULL;
   irqstate_t flags;
   int ret;
 
@@ -238,6 +241,7 @@ static int nxtask_restart(pid_t pid)
       tcb->cpu != this_cpu())
     {
       struct restart_arg_s arg;
+      int cpu = tcb->cpu;
 
       arg.pid = tcb->pid;
       if (atomic_or(&tcb->shared_flags, TCB_FLAG_CPU_LOCKED) &
@@ -250,7 +254,8 @@ static int nxtask_restart(pid_t pid)
           arg.need_restore = true;
         }
 
-      nxsched_cpu_call_single(tcb->cpu, restart_handler, &arg);
+      nxsched_put_tcb(tcb);
+      nxsched_cpu_call_single(cpu, restart_handler, &arg);
 
       tcb = nxsched_get_tcb(pid);
       if (!tcb || tcb->task_state != TSTATE_TASK_INVALID ||
@@ -268,7 +273,7 @@ static int nxtask_restart(pid_t pid)
       /* Activate the task. */
 
       nxtask_activate(tcb);
-
+      nxsched_put_tcb(tcb);
       return OK;
     }
 #endif /* CONFIG_SMP */
@@ -309,9 +314,11 @@ static int nxtask_restart(pid_t pid)
   /* Activate the task. */
 
   nxtask_activate(tcb);
+  nxsched_put_tcb(tcb);
   return OK;
 
 errout_with_lock:
+  nxsched_put_tcb(tcb);
   leave_critical_section(flags);
   return ret;
 }

@@ -508,9 +508,16 @@ bool nxsched_may_control(pid_t pid);
 #  define nxsched_may_control(pid) true
 #endif
 
-/* TCB operations */
+/****************************************************************************
+ * Name: nxsched_verify_pid
+ *
+ * Description:
+ *   Given a task ID, this function will check whether the
+ *   TCB corresponding to the PID exists.
+ *
+ ****************************************************************************/
 
-bool nxsched_verify_tcb(FAR struct tcb_s *tcb);
+bool nxsched_verify_pid(pid_t pid);
 
 /* Obtain TLS from kernel */
 

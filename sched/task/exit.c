@@ -99,6 +99,7 @@ void _exit(int status)
   atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
 
   nxtask_exithook(tcb, status);
+  nxsched_releasepid(tcb->pid);
 
   up_exit(status);
 }

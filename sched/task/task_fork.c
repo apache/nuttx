@@ -214,7 +214,7 @@ static void fork_restore_parent_env(void)
 FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 {
   FAR struct tcb_s *ptcb = this_task();
-  FAR struct tcb_s *parent;
+  FAR struct tcb_s *parent = NULL;
   FAR struct mm_heap_s *share = NULL;
   FAR struct tcb_s *child;
   FAR char **argv;
@@ -380,6 +380,10 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
    * the task information of its parent has the environment in it.
    */
 
+  nxtask_joininit(child);
+
+  nxsem_init(&ptcb->exit_sem, 0, 0);
+
   if (child->group->tg_info != parent->group->tg_info)
     {
       ret = env_dup(child->group->tg_info, environ);
@@ -507,6 +511,11 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
   group_initialize(child);
   sinfo("parent=%p, returning child=%p\n", parent, child);
+  if (parent != ptcb)
+    {
+      nxsched_put_tcb(parent);
+    }
+
   return child;
 
 errout_with_tcb:
@@ -525,6 +534,11 @@ errout_with_tcb:
 
   nxsched_release_tcb((FAR struct tcb_s *)child, ttype);
 errout:
+  if (parent != ptcb)
+    {
+      nxsched_put_tcb(parent);
+    }
+
   set_errno(-ret);
   return NULL;
 }

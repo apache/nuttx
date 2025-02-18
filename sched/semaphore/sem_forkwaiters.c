@@ -142,7 +142,7 @@ bool nxsem_drop_copied_waiters(FAR sem_t *sem)
    * waits on a kernel semaphore.
    */
 
-  if (nxsched_verify_tcb(wtcb))
+  if (g_pidhash[PIDHASH(wtcb->pid)] == wtcb)
     {
       if (wtcb->addrenv_own == rtcb->addrenv_own ||
           wtcb->addrenv_own == NULL)

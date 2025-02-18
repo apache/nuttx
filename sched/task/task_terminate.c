@@ -46,7 +46,7 @@
 #ifdef CONFIG_SMP
 struct terminat_arg_s
 {
-  pid_t pid;
+  FAR struct tcb_s *tcb;
   bool need_restore;
 };
 
@@ -57,20 +57,10 @@ struct terminat_arg_s
 static int terminat_handler(FAR void *cookie)
 {
   FAR struct terminat_arg_s *arg = cookie;
-  pid_t pid = arg->pid;
-  FAR struct tcb_s *tcb;
+  FAR struct tcb_s *tcb = arg->tcb;
   irqstate_t flags;
 
   flags = enter_critical_section();
-  tcb = nxsched_get_tcb(pid);
-
-  if (!tcb)
-    {
-      /* There is no TCB with this pid or, if there is, it is not a task. */
-
-      leave_critical_section(flags);
-      return -ESRCH;
-    }
 
   /* The thread can have entered a system call meanwhile: then it ends
    * when the call is over.  It does not run now, so its flags can change.
@@ -145,17 +135,24 @@ int nxtask_terminate(pid_t pid)
   uint8_t task_state;
   irqstate_t flags;
 
-  flags = enter_critical_section();
-
   /* Find for the TCB associated with matching PID */
 
   dtcb = nxsched_get_tcb(pid);
   if (!dtcb || (atomic_or(&dtcb->shared_flags, TCB_FLAG_EXIT_PROCESSING) &
                 TCB_FLAG_EXIT_PROCESSING) != 0)
     {
-      leave_critical_section(flags);
+      nxsched_put_tcb(dtcb);
       return -ESRCH;
     }
+
+  /* Even if we decrease the reference count here, dtcb won't be released
+   * elsewhere, because it already has TCB_FLAG_EXIT_PROCESSING.
+   */
+
+  nxsched_put_tcb(dtcb);
+  nxsched_releasepid(pid);
+
+  flags = enter_critical_section();
 
   /* The thread can have entered a system call since the caller looked at
    * it (pthread_completejoin() can block): it ends when the call is over.
@@ -173,6 +170,12 @@ int nxtask_terminate(pid_t pid)
       return OK;
     }
 
+  /* Set under the lock, after the system call check: a thread that ends
+   * at the end of its call must not stop at its last nxsched_put_tcb().
+   */
+
+  atomic_or(&dtcb->shared_flags, TCB_FLAG_KILL_PROCESSING);
+
   /* Remove dtcb from tasklist, let remove_readtorun() do the job */
 
   task_state = dtcb->task_state;
@@ -185,7 +188,7 @@ int nxtask_terminate(pid_t pid)
       int ret;
 
       tcb_flags = atomic_or(&dtcb->shared_flags, TCB_FLAG_CPU_LOCKED);
-      arg.pid = pid;
+      arg.tcb = dtcb;
       arg.need_restore = (tcb_flags & TCB_FLAG_CPU_LOCKED) == 0;
 
       ret = nxsched_cpu_call_single(dtcb->cpu, terminat_handler, &arg);
@@ -194,6 +197,8 @@ int nxtask_terminate(pid_t pid)
           /* It entered a system call meanwhile, and it ends when the call
            * is over (terminat_handler()).
            */
+
+          atomic_and(&dtcb->shared_flags, ~TCB_FLAG_KILL_PROCESSING);
 
           leave_critical_section(flags);
           return OK;

@@ -129,6 +129,7 @@
 #define TCB_FLAG_FORCED_CANCEL     (1 << 6)                      /* Bit 6: Pthread cancel is forced */
 #define TCB_FLAG_JOIN_COMPLETED    (1 << 7)                      /* Bit 7: Pthread join completed */
 #define TCB_FLAG_REAPED            (1 << 8)                      /* Bit 8: Exit waited for by parent */
+#define TCB_FLAG_KILL_PROCESSING   (1 << 9)                      /* Bit 9: tcb is killed */
 
 /* Values for struct task_group tg_flags */
 
@@ -706,6 +707,14 @@ struct tcb_s
   cpu_set_t affinity;                    /* Bit set of permitted CPUs       */
 #endif
   atomic_t shared_flags;                 /* Flags written by other tasks    */
+
+  /* The total number that we are referenced by other tasks */
+
+  atomic_t refs;
+
+  /* When we exit, we need post this sem. */
+
+  sem_t    exit_sem;
   int16_t  lockcount;                    /* 0=preemptible (not-locked)      */
 #ifdef CONFIG_IRQCOUNT
   int16_t  irqcount;                     /* 0=Not in critical section       */
@@ -1053,22 +1062,29 @@ FAR struct tcb_s *nxsched_self(void);
 void nxsched_foreach(nxsched_foreach_t handler, FAR void *arg);
 
 /****************************************************************************
- * Name: nxsched_get_tcb
+ * Name: nxsched_get_tcb/nxsched_put_tcb
  *
  * Description:
- *   Given a task ID, this function will return the a pointer to the
- *   corresponding TCB (or NULL if there is no such task ID).
- *
- *   NOTE:  This function holds a critical section while examining TCB data
- *   data structures but releases that critical section before returning.
- *   When it is released, the TCB may become unstable.  If the caller
- *   requires absolute stability while using the TCB, then the caller
- *   should establish the critical section BEFORE calling this function and
- *   hold that critical section as long as necessary.
+ *   Given a task ID,
+ *   Obtain a valid TCB and increment the corresponding reference count to
+ *   prevent it from being released. nxsched_get_tcb and nxsched_put_tcb
+ *   must be called in pairs to ensure the proper release of the TCB.
  *
  ****************************************************************************/
 
 FAR struct tcb_s *nxsched_get_tcb(pid_t pid);
+void nxsched_put_tcb(FAR struct tcb_s *tcb);
+
+/****************************************************************************
+ * Name: nxsched_verify_pid
+ *
+ * Description:
+ *   Given a task ID, this function will check whether the
+ *   TCB corresponding to the PID exists.
+ *
+ ****************************************************************************/
+
+bool nxsched_verify_pid(pid_t pid);
 
 /****************************************************************************
  * Name:  nxsched_releasepid

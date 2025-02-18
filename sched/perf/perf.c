@@ -1026,6 +1026,11 @@ int perf_event_open(FAR struct perf_event_attr_s *attr, pid_t pid,
 
   event->id = event_fd;
 
+  if (pid > 0)
+    {
+      nxsched_put_tcb(tcb);
+    }
+
   if (group_file != NULL)
     {
       file_put(group_file);
@@ -1038,6 +1043,11 @@ err_with_event:
   perf_free_event(event);
 
 exit:
+  if (pid > 0)
+    {
+      nxsched_put_tcb(tcb);
+    }
+
   if (group_file != NULL)
     {
       file_put(group_file);

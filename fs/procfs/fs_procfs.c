@@ -1014,7 +1014,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
        */
 
       while (priv->index < priv->nentries &&
-             (nxsched_get_tcb(level0->pid[priv->index]) == NULL ||
+             (!nxsched_verify_pid(level0->pid[priv->index]) ||
               nxsig_kill_target(level0->pid[priv->index]) < 0))
         {
           priv->index++;
