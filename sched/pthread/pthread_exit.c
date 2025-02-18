@@ -37,6 +37,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/pthread.h>
+#include <nuttx/sched.h>
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
@@ -98,6 +99,28 @@ void nx_pthread_exit(FAR void *exit_value)
 
       _exit(EXIT_FAILURE);
     }
+
+  if ((atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING) &
+       TCB_FLAG_EXIT_PROCESSING) != 0)
+    {
+      /* If the TCB is already in the exiting state, we
+       * should allow the killing task to execute normally first.
+       * We stop the execution here.
+       */
+
+      for (; ; )
+        {
+          usleep(1000);
+        }
+    }
+
+  /* Make sure that we are in a critical section with local interrupts.
+   * The IRQ state will be restored when the next task is started.
+   */
+
+  nxsched_releasepid(tcb->pid);
+
+  enter_critical_section();
 
   /* Perform common task termination logic.  This will get called again later
    * through logic kicked off by up_exit().

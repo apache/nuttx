@@ -130,6 +130,12 @@ static void release_tcb_cb(FAR void *arg)
   FAR struct tcb_s *tcb = arg;
 
   release_tcb_resources(tcb);
+
+  /* The last reference holder has dropped its reference: the exit
+   * semaphore is not waited on any more, destroy it with the TCB.
+   */
+
+  nxsem_destroy(&tcb->exit_sem);
 }
 
 /****************************************************************************
@@ -147,7 +153,9 @@ void nxsched_releasepid(pid_t pid)
 {
   irqstate_t flags = enter_critical_section();
   int hash_ndx = PIDHASH(pid);
+  FAR struct tcb_s *tcb = g_pidhash[hash_ndx];
 
+  DEBUGASSERT(tcb);
 #ifndef CONFIG_SCHED_CPULOAD_NONE
   /* Decrement the total CPU load count held by this thread from the
    * total for all threads.
@@ -162,8 +170,17 @@ void nxsched_releasepid(pid_t pid)
    */
 
   g_pidhash[hash_ndx] = NULL;
+  DEBUGASSERT(atomic_read(&tcb->refs) > 0);
+  atomic_sub(&tcb->refs, 1);
 
   leave_critical_section(flags);
+
+  /* Wait tcb->refs to be 0 */
+
+  while (atomic_read(&tcb->refs))
+    {
+      nxsem_wait(&tcb->exit_sem);
+    }
 }
 
 /****************************************************************************
@@ -203,13 +220,11 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
       DEBUGASSERT(tcb->holdsem == NULL);
 #endif
 
-      /* Release the task's process ID if one was assigned.  PID
-       * zero is reserved for the IDLE task.  The TCB of the IDLE
-       * task is never release so a value of zero simply means that
-       * the process ID was never allocated to this TCB.
+      /* Release the pid of a TCB that never ran: the exit paths release
+       * it themselves, after nxtask_exithook(), and clear tcb->pid.
        */
 
-      if (tcb->pid)
+      if (tcb->pid != 0 && g_pidhash[PIDHASH(tcb->pid)] == tcb)
         {
           nxsched_releasepid(tcb->pid);
         }

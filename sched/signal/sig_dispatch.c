@@ -80,6 +80,7 @@ static int sig_handler(FAR void *cookie)
       /* There is no TCB with this pid or, if there is, it is not a task. */
 
       leave_critical_section(flags);
+      nxsched_put_tcb(tcb);
       return -ESRCH;
     }
 
@@ -94,6 +95,8 @@ static int sig_handler(FAR void *cookie)
     }
 
   leave_critical_section(flags);
+  nxsched_put_tcb(tcb);
+
   return OK;
 }
 #endif
@@ -683,6 +686,7 @@ static int nxsig_wake_waiter(pid_t pid, FAR void *arg)
         }
     }
 
+  nxsched_put_tcb(tcb);
   return 0;
 }
 #endif
@@ -1182,6 +1186,7 @@ int nxsig_dispatch(pid_t pid, FAR siginfo_t *info, bool thread,
       if (stcb != NULL)
         {
           ret = nxsig_tcbdispatch(stcb, info, false, source, limit);
+          nxsched_put_tcb(stcb);
         }
     }
 
@@ -1217,6 +1222,7 @@ bool nxsig_source_queued(pid_t pid, FAR const void *source, int signo)
   if (group == NULL)
     {
       leave_critical_section(flags);
+      nxsched_put_tcb(tcb);
       return false;
     }
 
@@ -1248,6 +1254,7 @@ bool nxsig_source_queued(pid_t pid, FAR const void *source, int signo)
 
   spin_unlock(&group->tg_lock);
   leave_critical_section(flags);
+  nxsched_put_tcb(tcb);
   return found;
 }
 
