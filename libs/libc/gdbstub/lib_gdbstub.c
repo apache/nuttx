@@ -1252,6 +1252,8 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
             *(FAR uintptr_t *)(reg + g_tcbinfo.reg_off.p[i]);
         }
     }
+
+  nxsched_put_tcb(tcb);
 }
 
 /****************************************************************************
@@ -1709,6 +1711,7 @@ static int gdb_query(FAR struct gdb_state_s *state)
 
       state->pkt_len = ret;
       gdb_send_packet(state);
+      nxsched_put_tcb(tcb);
     }
   else if (state->monitor != NULL &&
            memcmp(&state->pkt_buf[1], r_cmd, sizeof(r_cmd) - 1) == 0)
@@ -1787,6 +1790,7 @@ static int gdb_is_thread_active(FAR struct gdb_state_s *state)
 
   state->pid = pid;
   gdb_send_ok_packet(state);
+  nxsched_put_tcb(tcb);
   return ret;
 }
 
@@ -1853,6 +1857,7 @@ static int gdb_thread_context(FAR struct gdb_state_s *state)
   gdb_update_regcache(state);
 
   gdb_send_ok_packet(state);
+  nxsched_put_tcb(tcb);
   return 0;
 }
 

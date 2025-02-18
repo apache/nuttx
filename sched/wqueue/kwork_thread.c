@@ -936,6 +936,7 @@ int work_queue_priority_wq(FAR struct kwork_wqueue_s *wqueue)
 {
   FAR struct kworker_s *worker;
   FAR struct tcb_s *tcb;
+  int pri;
 
   if (wqueue == NULL)
     {
@@ -953,7 +954,10 @@ int work_queue_priority_wq(FAR struct kwork_wqueue_s *wqueue)
       return -ESRCH;
     }
 
-  return (int)tcb->sched_priority;
+  pri = (int)tcb->sched_priority;
+  nxsched_put_tcb(tcb);
+
+  return pri;
 }
 
 int work_queue_priority(int qid)
