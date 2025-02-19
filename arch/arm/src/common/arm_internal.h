@@ -317,6 +317,8 @@ void arm_pminitialize(void);
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 7 || !defined(CONFIG_UP)
 void weak_function arm_initialize_stack(void);
+#else
+#  define arm_initialize_stack()
 #endif
 
 /* Interrupt acknowledge and dispatch */
