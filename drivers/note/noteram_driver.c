@@ -661,10 +661,10 @@ static ssize_t noteram_read(FAR struct file *filep, FAR char *buffer,
                                  (FAR struct lib_outstream_s *)&stream, ctx);
         }
       while (ret == 0);
+
+      return stream.common.nput;
     }
 #endif
-
-  return ret;
 }
 
 /****************************************************************************
