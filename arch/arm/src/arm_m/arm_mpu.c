@@ -352,11 +352,24 @@ void mpu_initialize(const struct mpu_region_s *table, size_t count,
 
 uint8_t mpu_log2regionceil(size_t size)
 {
-  uint8_t l2size;
+  uint8_t l2size = 5;
 
   /* The minimum permitted region size is 32 bytes (log2(32) = 5. */
 
-  for (l2size = 5; l2size < 32 && size > (1U << l2size); l2size++);
+  if (size > 32)
+    {
+      __asm__ __volatile__ ("clz %0, %1" : "=r"(l2size) : "r"(size));
+
+      l2size = 32 - l2size;
+
+      /* If the input size is a power of 2, no need to round up */
+
+      if ((size & (size - 1)) == 0)
+        {
+          l2size--;
+        }
+    }
+
   return l2size;
 }
 
