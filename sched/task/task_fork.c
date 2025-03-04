@@ -382,7 +382,7 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
   nxtask_joininit(child);
 
-  nxsem_init(&ptcb->exit_sem, 0, 0);
+  nxsem_init(&child->exit_sem, 0, 0);
 
   if (child->group->tg_info != parent->group->tg_info)
     {
