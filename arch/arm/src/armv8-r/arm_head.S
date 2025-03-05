@@ -264,10 +264,10 @@ __cpu0_start:
 	mcr		CP15_VBAR(r0)
 
 	bl		sctlr_initialize
-	bl		arm_boot
 
-	mov		lr, #0				/* LR = return address (none) */
-	b		nx_start			/* Branch to nx_start */
+	/* Branch to arm_boot and never return like armv7-r */
+
+	b		arm_boot
 
 #if defined(CONFIG_ARM_BUSY_WAIT) && defined(CONFIG_SMP)
 	ldr		r0, =CONFIG_ARM_BUSY_WAIT_FLAG_ADDR
