@@ -37,6 +37,7 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/irq.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/mm/mm.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/sched.h>
 
@@ -265,12 +266,34 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
         }
       else
         {
-          ret = group_heap_initialize(&group->tg_heap,
-                                      CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
-                                      heapsize);
-          if (ret < 0)
+#  ifdef CONFIG_ARCH_ADDRENV
+          if (tcb->addrenv_curr != NULL &&
+              tcb->addrenv_curr->addrenv.heap != 0)
             {
-              goto errout_with_group;
+              group->tg_heap = (FAR struct mm_heap_s *)
+                               tcb->addrenv_curr->addrenv.heap;
+            }
+          else
+#  endif
+            {
+              ret = group_heap_initialize(&group->tg_heap,
+                                          CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                          heapsize);
+              if (ret < 0)
+                {
+                  goto errout_with_group;
+                }
+
+#  ifdef CONFIG_ARCH_ADDRENV
+              if (tcb->addrenv_curr != NULL)
+                {
+                  tcb->addrenv_curr->addrenv.heap =
+                    (uintptr_t)group->tg_heap;
+                  tcb->addrenv_curr->addrenv.heapsize =
+                    group->tg_heap != GROUP_HEAP ?
+                    mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
+                }
+#  endif
             }
         }
 #endif
@@ -399,12 +422,21 @@ errout_with_group:
   if (group != &g_kthread_group)
     {
 #if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
-      /* Drop this group's reference to its heap. */
+      /* Drop this group's reference to its heap unless an address
+       * environment owns it and will release it in up_addrenv_destroy().
+       */
 
-      if (group->tg_heap != NULL &&
-          group_heap_release(group->tg_heap))
+#  ifdef CONFIG_ARCH_ADDRENV
+      if (tcb->addrenv_curr == NULL ||
+          group->tg_heap != (FAR struct mm_heap_s *)
+                            tcb->addrenv_curr->addrenv.heap)
+#  endif
         {
-          group_heap_uninitialize(group->tg_heap);
+          if (group->tg_heap != NULL &&
+              group_heap_release(group->tg_heap))
+            {
+              group_heap_uninitialize(group->tg_heap);
+            }
         }
 #endif
 

@@ -322,9 +322,10 @@ void group_drop(FAR struct task_group_s *group)
       kmm_free(group->tg_sigfds);
 #endif
 
-#if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
-      /* Release this group's reference to its heap; the last group using
-       * it frees it.
+#if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL) && \
+    !defined(CONFIG_ARCH_ADDRENV)
+      /* Kernel build not use group_heap_initialize.
+       * If use addrenv, it will uninitialized in up_addrenv_destroy.
        */
 
       if (group->tg_heap != NULL &&
