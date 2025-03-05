@@ -33,6 +33,7 @@
 #include <arch/barriers.h>
 #include <arch/irq.h>
 #include <arch/chip/chip.h>
+#include <nuttx/init.h>
 
 #include "arm_internal.h"
 
@@ -105,4 +106,6 @@ void arm_boot(void)
 #ifdef CONFIG_ARCH_PERF_EVENTS
   up_perf_init((void *)CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC);
 #endif
+
+  nx_start();
 }
