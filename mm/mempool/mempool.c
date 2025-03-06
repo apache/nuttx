@@ -44,7 +44,15 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#ifdef CONFIG_MM_RECORD_PID
+#  define MEMDUMP_PID_FORMAT      "%6d"
+#  define MEMDUMP_PID_ARG(n)      (n),
+#else
+#  define MEMDUMP_PID_FORMAT      ""
+#  define MEMDUMP_PID_ARG(n)
+#endif
+
+#ifdef CONFIG_MM_RECORD_SEQNO
 #  define MEMDUMP_SEQNO_FORMAT    "%12lu"
 #  define MEMDUMP_SEQNO_ARG(n)    (n),
 #else
@@ -52,7 +60,7 @@
 #  define MEMDUMP_SEQNO_ARG(n)
 #endif
 
-#if CONFIG_MM_BACKTRACE >= 0
+#ifdef CONFIG_MM_RECORD
 #define MEMPOOL_MAGIC_FREE  0x55555555
 #define MEMPOOL_MAGIC_ALLOC 0xAAAAAAAA
 
@@ -61,7 +69,7 @@
  ****************************************************************************/
 
 typedef void (*mempool_callback_t)(FAR struct mempool_s *pool,
-                                   FAR struct mempool_backtrace_s *buf,
+                                   FAR struct mempool_record_s *buf,
                                    FAR const void *input, FAR void *output);
 #endif
 
@@ -118,9 +126,9 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
 {
   while (nblks-- > 0)
     {
-#if CONFIG_MM_BACKTRACE >= 0
-      FAR struct mempool_backtrace_s *buf =
-       (FAR struct mempool_backtrace_s *)
+#ifdef CONFIG_MM_RECORD
+      FAR struct mempool_record_s *buf =
+       (FAR struct mempool_record_s *)
        (base + nblks * blocksize + pool->blocksize);
 
       buf->magic = MEMPOOL_MAGIC_FREE;
@@ -129,23 +137,30 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
     }
 }
 
-#if CONFIG_MM_BACKTRACE >= 0
-static inline void mempool_add_backtrace(FAR struct mempool_s *pool,
-                                         FAR struct mempool_backtrace_s *buf)
+#ifdef CONFIG_MM_RECORD
+static inline void mempool_record(FAR struct mempool_s *pool,
+                                  FAR struct mempool_record_s *buf)
 {
+#  if defined(CONFIG_MM_RECORD_STACK) || defined(CONFIG_MM_RECORD_PID)
+  pid_t pid = _SCHED_GETTID();
+#  endif
   DEBUGASSERT(buf->magic == MEMPOOL_MAGIC_FREE);
   buf->magic = MEMPOOL_MAGIC_ALLOC;
-  buf->pid = _SCHED_GETTID();
+#  ifdef CONFIG_MM_RECORD_PID
+  buf->pid = pid;
+#  endif
+
   MM_INCSEQNO(buf);
-#  if CONFIG_MM_BACKTRACE > 0
+
+#  if CONFIG_MM_RECORD_STACK > 0
 #    if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
   if (pool->procfs.backtrace)
     {
-      int result = sched_backtrace(buf->pid, buf->backtrace,
-                                   CONFIG_MM_BACKTRACE,
-                                   CONFIG_MM_HEAP_MEMPOOL_BACKTRACE_SKIP);
+      int result = sched_backtrace(pid, buf->backtrace,
+                                   CONFIG_MM_RECORD_STACK,
+                                   CONFIG_MM_HEAP_MEMPOOL_RECORD_STACK_SKIP);
 
-      if (result < CONFIG_MM_BACKTRACE)
+      if (result < CONFIG_MM_RECORD_STACK)
         {
           buf->backtrace[result] = NULL;
         }
@@ -164,7 +179,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
 {
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   size_t chunksize = pool->expandsize;
-  FAR struct mempool_backtrace_s *buf;
+  FAR struct mempool_record_s *buf;
   FAR sq_entry_t *entry;
   FAR char *base ;
   size_t nblks;
@@ -174,7 +189,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
       nblks = pool->interruptsize / blocksize;
       while (nblks--)
         {
-          buf = (FAR struct mempool_backtrace_s *)
+          buf = (FAR struct mempool_record_s *)
                   (pool->ibase + nblks * blocksize + pool->blocksize);
 
           callback(pool, buf, input, output);
@@ -191,7 +206,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
           base = pool->initialbase;
           while (nblks--)
             {
-              buf = (FAR struct mempool_backtrace_s *)
+              buf = (FAR struct mempool_record_s *)
                       (base + nblks * blocksize + pool->blocksize);
               callback(pool, buf, input, output);
             }
@@ -211,7 +226,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
 
       while (nblks--)
         {
-          buf = (FAR struct mempool_backtrace_s *)
+          buf = (FAR struct mempool_record_s *)
                   (base + nblks * blocksize + pool->blocksize);
           callback(pool, buf, input, output);
         }
@@ -220,8 +235,9 @@ static void mempool_foreach(FAR struct mempool_s *pool,
     }
 }
 
+#ifdef CONFIG_MM_RECORD_PID
 static void mempool_info_task_callback(FAR struct mempool_s *pool,
-                                       FAR struct mempool_backtrace_s *buf,
+                                       FAR struct mempool_record_s *buf,
                                        FAR const void *input,
                                        FAR void *output)
 {
@@ -241,14 +257,16 @@ static void mempool_info_task_callback(FAR struct mempool_s *pool,
       info->uordblks += blocksize;
     }
 }
+#endif
 
 static void mempool_memdump_callback(FAR struct mempool_s *pool,
-                                     FAR struct mempool_backtrace_s *buf,
+                                     FAR struct mempool_record_s *buf,
                                      FAR const void *input, FAR void *output)
 {
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   size_t overhead = blocksize - pool->blocksize;
   FAR const struct mm_memdump_s *dump = input;
+  UNUSED(dump);
 
   if (buf->magic == MEMPOOL_MAGIC_FREE)
     {
@@ -258,19 +276,20 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
   if ((MM_DUMP_ASSIGN(dump, buf) || MM_DUMP_ALLOC(dump, buf) ||
        MM_DUMP_LEAK(dump, buf)) && MM_DUMP_SEQNO(dump, buf))
     {
-#  if CONFIG_MM_BACKTRACE > 0
-      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_BACKTRACE)];
+#  if CONFIG_MM_RECORD_STACK > 0
+      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
 
       backtrace_format(tmp, sizeof(tmp), buf->backtrace,
-                       CONFIG_MM_BACKTRACE);
+                       CONFIG_MM_RECORD_STACK);
 #  else
       FAR const char *tmp = "";
 #  endif
 
-      syslog(LOG_INFO, "%6d%12zu%9zu"
+      syslog(LOG_INFO, MEMDUMP_PID_FORMAT "%12zu%9zu"
              MEMDUMP_SEQNO_FORMAT
              "%*p %s\n",
-             buf->pid, blocksize, overhead,
+             MEMDUMP_PID_ARG(buf->pid)
+             blocksize, overhead,
              MEMDUMP_SEQNO_ARG(buf->seqno)
              BACKTRACE_PTR_FMT_WIDTH,
              ((FAR char *)buf - pool->blocksize), tmp);
@@ -279,7 +298,7 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
 
 static void
 mempool_memdump_free_callback(FAR struct mempool_s *pool,
-                              FAR struct mempool_backtrace_s *buf,
+                              FAR struct mempool_record_s *buf,
                               FAR const void *input, FAR void *output)
 {
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
@@ -460,9 +479,9 @@ int mempool_init(FAR struct mempool_s *pool)
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
   mempool_procfs_register(&pool->procfs, pool->name);
-#  ifdef CONFIG_MM_BACKTRACE_DEFAULT
+#  ifdef CONFIG_MM_RECORD_STACK_DEFAULT
   pool->procfs.backtrace = true;
-#  elif CONFIG_MM_BACKTRACE > 0
+#  elif CONFIG_MM_RECORD_STACK > 0
   pool->procfs.backtrace = false;
 #  endif
 #endif
@@ -575,8 +594,8 @@ retry:
   pool->nalloc++;
   spin_unlock_irqrestore(&pool->lock, flags);
 
-#if CONFIG_MM_BACKTRACE >= 0
-  mempool_add_backtrace(pool, (FAR struct mempool_backtrace_s *)
+#ifdef CONFIG_MM_RECORD
+  mempool_record(pool, (FAR struct mempool_record_s *)
                               ((FAR char *)blk + pool->blocksize));
 #endif
 
@@ -634,9 +653,9 @@ FAR void *mempool_zallocate(FAR struct mempool_s *pool, unsigned int timeout)
 void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 {
   irqstate_t flags = spin_lock_irqsave(&pool->lock);
-#if CONFIG_MM_BACKTRACE >= 0
-  FAR struct mempool_backtrace_s *buf =
-    (FAR struct mempool_backtrace_s *)((FAR char *)blk + pool->blocksize);
+#ifdef CONFIG_MM_RECORD
+  FAR struct mempool_record_s *buf =
+    (FAR struct mempool_record_s *)((FAR char *)blk + pool->blocksize);
 
   /* Check double free or out of out of bounds */
 
@@ -816,7 +835,7 @@ mempool_info_task(FAR struct mempool_s *pool,
       info.aordblks += nalloc;
       info.uordblks += nalloc * blocksize;
     }
-#if CONFIG_MM_BACKTRACE >= 0
+#ifdef CONFIG_MM_RECORD_PID
   else
     {
       mempool_foreach(pool, mempool_info_task_callback, task, &info);
@@ -850,7 +869,7 @@ void mempool_memdump(FAR struct mempool_s *pool,
 {
   mempool_init(pool);
 
-#if CONFIG_MM_BACKTRACE >= 0
+#ifdef CONFIG_MM_RECORD
   if (dump->pid == PID_MM_FREE)
     {
       mempool_foreach(pool, mempool_memdump_free_callback, NULL, NULL);
@@ -863,7 +882,12 @@ void mempool_memdump(FAR struct mempool_s *pool,
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   size_t overhead = blocksize - pool->blocksize;
 
-  /* Avoid race condition */
+  /* Avoid race condition.
+   * When backtrace is not enabled, printing all nodes requires traversing
+   * the linked list, but there is no safe way to protect it. So we only
+   * print the block dump when backtrace is enabled, and this is done by
+   * magic to perform a safe traversal.
+   */
 
   syslog(LOG_INFO, "%12zu%9zu%*p skip block dump\n",
          blocksize, overhead, BACKTRACE_PTR_FMT_WIDTH, pool);

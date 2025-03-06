@@ -40,7 +40,17 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#ifdef CONFIG_MM_RECORD_PID
+#  define MEMDUMP_PID_FORMAT      "%6d"
+#  define MEMDUMP_PID_HEADER      "%6s"
+#  define MEMDUMP_PID_ARG(n)      (n),
+#else
+#  define MEMDUMP_PID_FORMAT      ""
+#  define MEMDUMP_PID_HEADER      ""
+#  define MEMDUMP_PID_ARG(n)
+#endif
+
+#ifdef CONFIG_MM_RECORD_SEQNO
 #  define MEMDUMP_SEQNO_FORMAT    "%12lu"
 #  define MEMDUMP_SEQNO_HEADER    "%12s"
 #  define MEMDUMP_SEQNO_ARG(n)    (n),
@@ -48,6 +58,14 @@
 #  define MEMDUMP_SEQNO_FORMAT    ""
 #  define MEMDUMP_SEQNO_HEADER    ""
 #  define MEMDUMP_SEQNO_ARG(n)
+#endif
+
+#if CONFIG_MM_RECORD_STACK > 0
+#  define MEMDUMP_STACK_HEADER    "%s"
+#  define MEMDUMP_STACK_ARG(s)    , (s)
+#else
+#  define MEMDUMP_STACK_HEADER    ""
+#  define MEMDUMP_STACK_ARG(s)
 #endif
 
 /****************************************************************************
@@ -72,32 +90,23 @@ static void memdump_allocnode(FAR struct mm_allocnode_s *node)
 {
   size_t nodesize = MM_SIZEOF_NODE(node);
   size_t overhead = MM_SIZEOF_ALLOCNODE;
-#if CONFIG_MM_BACKTRACE < 0
-  syslog(LOG_INFO, "%12zu%9zu%*p\n",
-         nodesize, overhead, BACKTRACE_PTR_FMT_WIDTH,
-         (FAR const char *)node + MM_SIZEOF_ALLOCNODE);
-#elif CONFIG_MM_BACKTRACE == 0
-  syslog(LOG_INFO, "%6d%12zu%9zu"
-         MEMDUMP_SEQNO_FORMAT
-         "%*p\n",
-         node->pid, nodesize, overhead,
-         MEMDUMP_SEQNO_ARG(node->seqno)
-         BACKTRACE_PTR_FMT_WIDTH,
-         (FAR const char *)node + MM_SIZEOF_ALLOCNODE);
-#else
-  char buf[BACKTRACE_BUFFER_SIZE(CONFIG_MM_BACKTRACE)];
 
+#if CONFIG_MM_RECORD_STACK > 0
+  char buf[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
   backtrace_format(buf, sizeof(buf), node->backtrace,
-                   CONFIG_MM_BACKTRACE);
+                   CONFIG_MM_RECORD_STACK);
+#else
+  const char *buf = "";
+#endif
 
-  syslog(LOG_INFO, "%6d%12zu%9zu"
+  syslog(LOG_INFO, MEMDUMP_PID_FORMAT "%12zu%9zu"
          MEMDUMP_SEQNO_FORMAT
          "%*p %s\n",
-         node->pid, nodesize, overhead,
+         MEMDUMP_PID_ARG(node->pid)
+         nodesize, overhead,
          MEMDUMP_SEQNO_ARG(node->seqno)
          BACKTRACE_PTR_FMT_WIDTH,
          (FAR const char *)node + MM_SIZEOF_ALLOCNODE, buf);
-#endif
 }
 
 #if CONFIG_MM_HEAP_BIGGEST_COUNT > 0
@@ -182,14 +191,7 @@ static void memdump_handler(FAR struct mm_allocnode_s *node, FAR void *arg)
   if (MM_NODE_IS_ALLOC(node))
     {
       DEBUGASSERT(nodesize >= MM_SIZEOF_ALLOCNODE);
-      if ((MM_DUMP_ASSIGN(dump, node) || MM_DUMP_ALLOC(dump, node) ||
-           MM_DUMP_LEAK(dump, node)) && MM_DUMP_SEQNO(dump, node))
-        {
-          priv->info.aordblks++;
-          priv->info.uordblks += nodesize;
-          memdump_allocnode(node);
-        }
-      else if(dump->pid == PID_MM_ORPHAN && MM_DUMP_SEQNO(dump, node))
+      if (dump->pid == PID_MM_ORPHAN && MM_DUMP_SEQNO(dump, node))
         {
           FAR struct mm_allocnode_s *next = (FAR struct mm_allocnode_s *)
                                             ((FAR char *)node + nodesize);
@@ -205,6 +207,13 @@ static void memdump_handler(FAR struct mm_allocnode_s *node, FAR void *arg)
       else if (dump->pid == PID_MM_BIGGEST && MM_DUMP_SEQNO(dump, node))
         {
           memdump_record_biggest(priv, node);
+        }
+      else if ((MM_DUMP_ASSIGN(dump, node) || MM_DUMP_ALLOC(dump, node) ||
+                MM_DUMP_LEAK(dump, node)) && MM_DUMP_SEQNO(dump, node))
+        {
+          priv->info.aordblks++;
+          priv->info.uordblks += nodesize;
+          memdump_allocnode(node);
         }
 #endif
     }
@@ -255,7 +264,7 @@ void mm_memdump(FAR struct mm_heap_s *heap,
   memset(&priv, 0, sizeof(struct mm_memdump_priv_s));
   priv.dump.pid = pid;
 
-#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#ifdef CONFIG_MM_RECORD_SEQNO
   if (dump->seqmin == 0 && dump->seqmax == 0)
     {
       priv.dump.seqmax = ULONG_MAX;
@@ -324,18 +333,14 @@ void mm_memdump(FAR struct mm_heap_s *heap,
       syslog(LOG_INFO, "Dump allocated orphan nodes\n");
     }
 
-#if CONFIG_MM_BACKTRACE < 0
-  syslog(LOG_INFO, "%12s%9s%*s\n", "Size", "Overhead",
-                   BACKTRACE_PTR_FMT_WIDTH,
-                   "Address");
-#else
-  syslog(LOG_INFO, "%6s%12s%9s"
+  syslog(LOG_INFO, MEMDUMP_PID_HEADER "%12s%9s"
                    MEMDUMP_SEQNO_HEADER
-                   "%*s %s\n", "PID", "Size", "Overhead",
+                   "%*s " MEMDUMP_STACK_HEADER "\n",
+                   MEMDUMP_PID_ARG("PID")
+                   "Size", "Overhead",
                    MEMDUMP_SEQNO_ARG("Sequence")
                     BACKTRACE_PTR_FMT_WIDTH,
-                   "Address", "Backtrace");
-#endif
+                   "Address" MEMDUMP_STACK_ARG(" Backtrace"));
 
   memdump_dump_pool(&priv, heap);
 
