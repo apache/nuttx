@@ -181,6 +181,15 @@ if(NOT COMMAND nuttx_add_elf_app)
                           nx_mode=${MODE})
         endif()
       endif()
+      if(CONFIG_MM_TASK_HEAP)
+        if(HEAPSIZE)
+          set(SYMBOL_HEAPSIZE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                              nx_heapsize=${HEAPSIZE})
+        else()
+          set(SYMBOL_HEAPSIZE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                              nx_heapsize=${CONFIG_MM_TASK_HEAP_DEFAULT_SIZE})
+        endif()
+      endif()
       # send the emulated TLS calls to libc, see tools/Config.mk
       if(CONFIG_TLS_EMUTLS)
         set(EMUTLS_WRAP
@@ -206,6 +215,7 @@ if(NOT COMMAND nuttx_add_elf_app)
           ${SYMBOL_UID}
           ${SYMBOL_GID}
           ${SYMBOL_MODE}
+          ${SYMBOL_HEAPSIZE}
           ${EMUTLS_WRAP}
           # link startup obj if m&kernel link
           $<$<AND:$<TARGET_EXISTS:STARTUP_OBJS>,$<NOT:$<BOOL:${DYNLIB_ELF_MODE}>>>:$<TARGET_OBJECTS:STARTUP_OBJS>>
@@ -234,7 +244,7 @@ if(NOT COMMAND nuttx_add_elf_app)
           # loader can still read them, see NX_KEEP in Application.mk
         COMMAND
           ${CMAKE_STRIP} -K nx_stacksize -K nx_priority -K nx_uid -K nx_gid -K
-          nx_mode ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
+          nx_mode -K nx_heapsize ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
           # match the Application.mk install rule: ld -r output is not marked
           # executable, but filesystem images built from bin/ must carry the
           # execute permission
