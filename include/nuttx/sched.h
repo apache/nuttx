@@ -1160,6 +1160,29 @@ int nxtask_init(FAR struct tcb_s *tcb, const char *name, int priority,
                 FAR const posix_spawn_file_actions_t *actions);
 
 /****************************************************************************
+ * Name: nxtask_init_with_heapsize
+ *
+ * Description:
+ *   This function is identical to nxtask_init() except that the initial
+ *   size of the task's private heap is specified.
+ *
+ * Input Parameters:
+ *   heapsize - Size of the task's private heap, or 0 for the default
+ *
+ * Returned Value:
+ *   See nxtask_init().
+ *
+ ****************************************************************************/
+
+int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
+                              int priority, FAR void *stack,
+                              uint32_t stack_size, main_t entry,
+                              FAR char * const argv[],
+                              FAR char * const envp[],
+                              FAR const posix_spawn_file_actions_t *actions,
+                              size_t heapsize);
+
+/****************************************************************************
  * Name: nxtask_uninit
  *
  * Description:

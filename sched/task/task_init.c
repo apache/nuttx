@@ -86,7 +86,7 @@ static void nxtask_drop_child(FAR struct tcb_s *tcb)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: nxtask_init
+ * Name: nxtask_init_with_heapsize
  *
  * Description:
  *   This function initializes a Task Control Block (TCB) in preparation for
@@ -113,6 +113,7 @@ static void nxtask_drop_child(FAR struct tcb_s *tcb)
  *   argv       - A pointer to an array of input parameters.  The array
  *                should be terminated with a NULL argv[] value. If no
  *                parameters are required, argv may be NULL.
+ *   heapsize   - Size of the task's private heap, or 0 for the default
  *
  * Returned Value:
  *   OK on success; negative error value on failure appropriately.  (See
@@ -123,11 +124,13 @@ static void nxtask_drop_child(FAR struct tcb_s *tcb)
  *
  ****************************************************************************/
 
-int nxtask_init(FAR struct tcb_s *tcb, const char *name, int priority,
-                FAR void *stack, uint32_t stack_size,
-                main_t entry, FAR char * const argv[],
-                FAR char * const envp[],
-                FAR const posix_spawn_file_actions_t *actions)
+int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
+                              int priority, FAR void *stack,
+                              uint32_t stack_size, main_t entry,
+                              FAR char * const argv[],
+                              FAR char * const envp[],
+                              FAR const posix_spawn_file_actions_t *actions,
+                              size_t heapsize)
 {
   uint8_t ttype = tcb->flags & TCB_FLAG_TTYPE_MASK;
   int ret;
@@ -161,7 +164,7 @@ int nxtask_init(FAR struct tcb_s *tcb, const char *name, int priority,
 
   /* Create a new task group */
 
-  ret = group_allocate(tcb, tcb->flags);
+  ret = group_allocate(tcb, tcb->flags, heapsize);
   if (ret < 0)
     {
       sched_trace_end();
@@ -304,6 +307,26 @@ errout_with_group:
 
   sched_trace_end();
   return ret;
+}
+
+/****************************************************************************
+ * Name: nxtask_init
+ *
+ * Description:
+ *   This function is identical to nxtask_init_with_heapsize() except that
+ *   no explicit heap size is provided; the task heap uses the default
+ *   configuration.
+ *
+ ****************************************************************************/
+
+int nxtask_init(FAR struct tcb_s *tcb, const char *name, int priority,
+                FAR void *stack, uint32_t stack_size,
+                main_t entry, FAR char * const argv[],
+                FAR char * const envp[],
+                FAR const posix_spawn_file_actions_t *actions)
+{
+  return nxtask_init_with_heapsize(tcb, name, priority, stack, stack_size,
+                                   entry, argv, envp, actions, 0);
 }
 
 /****************************************************************************

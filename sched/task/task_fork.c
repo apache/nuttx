@@ -218,6 +218,7 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
   FAR struct tcb_s *child;
   FAR char **argv;
   size_t stack_size;
+  size_t heap_size;
   uint8_t ttype;
   int priority;
   int ret;
@@ -271,7 +272,14 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
   /* Allocate a new task group with the same privileges as the parent */
 
-  ret = group_allocate(child, ttype);
+#if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
+  heap_size = parent->group != NULL && parent->group->tg_heap != NULL ?
+              group_heap_size(parent->group->tg_heap) : 0;
+#else
+  heap_size = 0;
+#endif
+
+  ret = group_allocate(child, ttype, heap_size);
   if (ret < 0)
     {
       goto errout_with_tcb;

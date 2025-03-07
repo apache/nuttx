@@ -91,6 +91,7 @@ static int nxtask_spawn_create(FAR const char *name, int priority,
                               FAR const posix_spawnattr_t *attr)
 {
   FAR struct tcb_s *tcb;
+  size_t heapsize = 0;
   pid_t pid;
   int ret;
 
@@ -114,8 +115,16 @@ static int nxtask_spawn_create(FAR const char *name, int priority,
 
   /* Initialize the task */
 
-  ret = nxtask_init(tcb, name, priority, stack_addr, stack_size,
-                    entry, argv, envp, actions);
+#ifdef CONFIG_MM_TASK_HEAP
+  if (attr != NULL)
+    {
+      heapsize = attr->heapsize;
+    }
+#endif
+
+  ret = nxtask_init_with_heapsize(tcb, name, priority, stack_addr,
+                                  stack_size, entry, argv, envp, actions,
+                                  heapsize);
   if (ret < OK)
     {
       kmm_free(tcb);
