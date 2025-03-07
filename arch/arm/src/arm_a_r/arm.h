@@ -79,6 +79,8 @@
 #define PSR_Z_BIT         (1 << 30) /* Bit 30: Zero condition flag */
 #define PSR_N_BIT         (1 << 31) /* Bit 31: Negative condition flag */
 
+#define arm_finish_busy_wait()    /* To unify chip boot flow */
+
 /****************************************************************************
  * Inline Functions
  ****************************************************************************/
