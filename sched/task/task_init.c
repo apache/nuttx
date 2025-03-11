@@ -160,6 +160,18 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
     {
       tcb->addrenv_own = NULL;
     }
+  else if (tcb->addrenv_own == NULL)
+    {
+      FAR struct addrenv_s *addrenv = addrenv_allocate();
+
+      if (addrenv == NULL)
+        {
+          ret = -ENOMEM;
+          goto errout;
+        }
+
+      addrenv_attach(tcb, addrenv);
+    }
 #endif
 
   /* Create a new task group */
@@ -167,8 +179,7 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
   ret = group_allocate(tcb, tcb->flags, heapsize, NULL);
   if (ret < 0)
     {
-      sched_trace_end();
-      return ret;
+      goto errout;
     }
 
 #ifndef CONFIG_DISABLE_PTHREAD
@@ -305,6 +316,7 @@ errout_with_group:
 
   group_leave(tcb);
 
+errout:
 #ifdef CONFIG_ARCH_ADDRENV
   addrenv_drop(tcb->addrenv_own, false);
 #endif
