@@ -79,18 +79,20 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
 
   if (dtcb->stack_alloc_ptr && (dtcb->flags & TCB_FLAG_FREE_STACK))
     {
-#ifdef CONFIG_MM_KERNEL_HEAP
-      /* Use the kernel allocator if this is a kernel thread */
+      /* group_leave() detaches the group before the TCB is released, so
+       * fall back to the type-based allocator when it is already gone.
+       */
 
-      if (ttype == TCB_FLAG_TTYPE_KERNEL)
+      if (dtcb->group != NULL)
+        {
+          group_free(dtcb->group, dtcb->stack_alloc_ptr);
+        }
+      else if (ttype == TCB_FLAG_TTYPE_KERNEL)
         {
           kmm_free(dtcb->stack_alloc_ptr);
         }
       else
-#endif
         {
-          /* Use the user-space allocator if this is a task or pthread */
-
           kumm_free(dtcb->stack_alloc_ptr);
         }
     }

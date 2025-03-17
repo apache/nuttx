@@ -33,7 +33,6 @@
 #include <nuttx/kmalloc.h>
 
 #include "xtensa.h"
-#include "xtensa_mm.h"
 
 /****************************************************************************
  * Public Functions
@@ -76,20 +75,26 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
 
   if (dtcb->stack_alloc_ptr && (dtcb->flags & TCB_FLAG_FREE_STACK))
     {
-#ifdef CONFIG_MM_KERNEL_HEAP
-      /* Use the kernel allocator if this is a kernel thread */
+#ifdef CONFIG_XTENSA_IMEM_USE_SEPARATE_HEAP
+      xtensa_imm_free(dtcb->stack_alloc_ptr);
+#else
+      /* group_leave() detaches the group before the TCB is released, so
+       * fall back to the type-based allocator when it is already gone.
+       */
 
-      if (ttype == TCB_FLAG_TTYPE_KERNEL)
+      if (dtcb->group != NULL)
+        {
+          group_free(dtcb->group, dtcb->stack_alloc_ptr);
+        }
+      else if (ttype == TCB_FLAG_TTYPE_KERNEL)
         {
           kmm_free(dtcb->stack_alloc_ptr);
         }
       else
-#endif
         {
-          /* Use the user-space allocator if this is a task or pthread */
-
-          UMM_FREE(dtcb->stack_alloc_ptr);
+          kumm_free(dtcb->stack_alloc_ptr);
         }
+#endif
     }
 
   /* Mark the stack freed */
