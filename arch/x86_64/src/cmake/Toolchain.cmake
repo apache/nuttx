@@ -27,11 +27,33 @@ set(CMAKE_SYSTEM_VERSION 1)
 
 set(ARCH_SUBDIR intel64)
 
-# host toolchain linker and strip, used for standalone ELF applications;
+# cross-development toolchain selection
+
+if(CONFIG_X86_64_TOOLCHAIN_GNU_NONE)
+  set(CROSSDEV x86_64-none-elf-)
+elseif(CONFIG_WINDOWS_CYGWIN)
+  set(CROSSDEV i486-nuttx-elf-)
+elseif(CONFIG_HOST_MACOS)
+  set(CROSSDEV x86_64-elf-)
+else()
+  set(CROSSDEV)
+endif()
+
 # --strip-unneeded keeps the symbols required for relocation processing
 # (CONFIG_BINFMT_ELF_RELOCATABLE binaries are loaded from ET_REL objects)
-set(CMAKE_LD ld)
-set(CMAKE_STRIP strip --strip-unneeded)
+
+set(CMAKE_C_COMPILER ${CROSSDEV}gcc)
+set(CMAKE_CXX_COMPILER ${CROSSDEV}g++)
+set(CMAKE_ASM_COMPILER ${CMAKE_C_COMPILER})
+set(CMAKE_PREPROCESSOR ${CROSSDEV}gcc -E -P -x c)
+set(CMAKE_STRIP ${CROSSDEV}strip --strip-unneeded)
+set(CMAKE_OBJCOPY ${CROSSDEV}objcopy)
+set(CMAKE_OBJDUMP ${CROSSDEV}objdump)
+set(CMAKE_LINKER ${CROSSDEV}ld)
+set(CMAKE_LD ${CROSSDEV}ld)
+set(CMAKE_AR ${CROSSDEV}ar)
+set(CMAKE_NM ${CROSSDEV}nm)
+set(CMAKE_RANLIB ${CROSSDEV}ranlib)
 
 # override the ARCHIVE command
 set(CMAKE_ARCHIVE_COMMAND "<CMAKE_AR> rcs <TARGET> <LINK_FLAGS> <OBJECTS>")
