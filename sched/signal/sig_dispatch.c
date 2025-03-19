@@ -1174,7 +1174,10 @@ int nxsig_dispatch(pid_t pid, FAR siginfo_t *info, bool thread,
 
       FAR struct task_group_s *group = task_getgroup(pid);
 
-      if (group != NULL)
+      /* Did we locate the group, and is it not on its way out? */
+
+      if (group != NULL &&
+          (group->tg_flags & GROUP_FLAG_EXITING) == 0)
         {
           ret = group_signal(group, info, source, limit);
         }
