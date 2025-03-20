@@ -163,7 +163,9 @@ void up_allocate_heap(void **heap_start, size_t *heap_size)
 
   /* Allow user-mode access to the user heap memory */
 
+#ifndef CONFIG_MM_TASK_HEAP
   mpu_user_intsram(ubase, usize);
+#endif
 
 #  if defined(CONFIG_ARCH_USE_TEXT_HEAP) || defined(CONFIG_ARCH_USE_DATA_HEAP)
   /* A module loaded for a user task runs out of the text and data heaps in
