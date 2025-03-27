@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-ifeq ($(CONFIG_ARCH_CHIP_TC4X),y)
+ifeq ($(CONFIG_ARCH_CHIP_TC4DX),y)
   ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
     ARCHCPUFLAGS += --misrac-version=2004 --user-mode=hypervisor
     ARCHCPUFLAGS += --default-near-size=0
@@ -29,7 +29,17 @@ ifeq ($(CONFIG_ARCH_CHIP_TC4X),y)
   else
     ARCHCPUFLAGS += -mcpu=tc4DAx
     ARCHCPUFLAGS += -mtc18
-endif
+  endif
+else ifeq ($(CONFIG_ARCH_CHIP_TC48X),y)
+  ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
+    ARCHCPUFLAGS += --misrac-version=2004 --user-mode=hypervisor
+    ARCHCPUFLAGS += --default-near-size=0
+    LDFLAGS      += -Ctc48x
+    LDFLAGS      += -Wl--user-provided-initialization-code
+  else
+    ARCHCPUFLAGS += -mcpu=tc48xx
+    ARCHCPUFLAGS += -mtc18
+  endif
 endif
 
 include $(TOPDIR)/arch/tricore/src/common/Toolchain.defs
