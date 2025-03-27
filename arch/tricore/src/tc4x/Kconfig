@@ -31,10 +31,14 @@ choice
 config ARCH_CHIP_TC4DX
 	bool "TC4Dx SoC"
 
+config ARCH_CHIP_TC48X
+	bool "TC48x SoC"
+
 endchoice
 
 comment "TC4X Configuration Options"
 
 config CPU_CLOCK_FREQUENCY
 	int "CPU clock frequency (Hz)"
+	default 400000000 if ARCH_CHIP_TC48X
 	default 500000000
