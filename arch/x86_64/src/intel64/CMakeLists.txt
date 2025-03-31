@@ -51,6 +51,10 @@ if(CONFIG_ENABLE_ALL_SIGNALS)
   list(APPEND SRCS intel64_schedulesigaction.c intel64_sigdeliver.c)
 endif()
 
+if(CONFIG_ARCH_HAVE_HWP)
+  list(APPEND SRCS intel64_hwp.c)
+endif()
+
 if(CONFIG_BOARDCTL_POWEROFF)
   list(APPEND SRCS intel64_systempoweroff.c)
 endif()
