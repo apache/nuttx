@@ -20,6 +20,8 @@
 #
 ############################################################################
 
+CSRCS += arch_elf.c
+
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
 TRICORE_SUBDIR = tasking
 else
