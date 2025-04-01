@@ -156,7 +156,7 @@ int munlockall(void)
 int mprotect(FAR void *addr, size_t len, int prot)
 {
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_MM_PGALLOC)
-  FAR struct addrenv_s *addrenv = nxsched_self()->addrenv_own;
+  FAR struct addrenv_s *addrenv = nxsched_self()->group->tg_addrenv_own;
 #endif
   uintptr_t start = (uintptr_t)addr;
   long pagesize = sysconf(_SC_PAGESIZE);

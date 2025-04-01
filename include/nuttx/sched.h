@@ -691,6 +691,12 @@ struct task_group_s
   spinlock_t tg_lock;               /* SpinLock for group */
   rmutex_t   tg_mutex;              /* Mutex for group */
 
+  /* Address environments ***************************************************/
+
+#ifdef CONFIG_ARCH_ADDRENV
+  FAR struct addrenv_s *tg_addrenv_own;  /* Task(group) own memory mappings */
+#endif
+
   /* Task group heap ********************************************************/
 
 #ifdef CONFIG_MM_TASK_HEAP
@@ -735,7 +741,6 @@ struct tcb_s
   /* Address Environment ****************************************************/
 
 #ifdef CONFIG_ARCH_ADDRENV
-  FAR struct addrenv_s *addrenv_own;     /* Task(group) own memory mappings */
   FAR struct addrenv_s *addrenv_curr;    /* Current active memory mappings  */
 #endif
 

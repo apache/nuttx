@@ -199,8 +199,8 @@ do \
   { \
     irqstate_t _flags = up_irq_save(); \
     struct tcb_s *tcb_ = nxsched_self(); \
-    if (tcb_ && tcb_->addrenv_own != NULL && \
-        tcb_->addrenv_own->addrenv.data) \
+    if (tcb_ && tcb_->group && tcb_->group->tg_addrenv_own != NULL && \
+        tcb_->group->tg_addrenv_own->addrenv.data) \
       { \
         mpu_control(false); \
         mpu_set_active_set(MPU_APP_SET); \

@@ -138,7 +138,7 @@ bool group_heap_release(FAR struct mm_heap_s *heap)
 
 void group_heap_uninitialize(FAR struct mm_heap_s *heap)
 {
-  if (heap != GROUP_HEAP)
+  if (heap != NULL && heap != GROUP_HEAP)
     {
       mm_uninitialize(heap);
       if (mm_heapmember(GROUP_HEAP, heap))

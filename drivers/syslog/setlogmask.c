@@ -65,9 +65,9 @@ static void task_syslogmask(FAR struct tcb_s *tcb, FAR void *arg)
    * environment.
    */
 
-  if (tcb->addrenv_own != NULL)
+  if (group->tg_addrenv_own != NULL)
     {
-      addrenv_select(tcb->addrenv_own, &oldenv);
+      addrenv_select(group->tg_addrenv_own, &oldenv);
     }
   else if ((group->tg_flags & GROUP_FLAG_PRIVILEGED) == 0)
     {
@@ -78,7 +78,7 @@ static void task_syslogmask(FAR struct tcb_s *tcb, FAR void *arg)
   group->tg_info->ta_syslog_mask = (uint8_t)(*(FAR const int *)arg);
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (tcb->addrenv_own != NULL)
+  if (group->tg_addrenv_own != NULL)
     {
       addrenv_restore(oldenv);
     }

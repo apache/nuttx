@@ -57,6 +57,11 @@
 
 bool mm_heapmember(FAR struct mm_heap_s *heap, FAR void *mem)
 {
+  if (heap == NULL || mem == NULL)
+    {
+      return false;
+    }
+
   mem = kasan_clear_tag(mem);
 #if CONFIG_MM_REGIONS > 1
   int i;

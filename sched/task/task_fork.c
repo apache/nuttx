@@ -143,7 +143,7 @@ static void fork_inherit_tls(FAR struct tcb_s *child, FAR char **argv)
 
 static void fork_restore_parent_env(void)
 {
-  addrenv_restore(this_task()->addrenv_own);
+  addrenv_restore(this_task()->group->tg_addrenv_own);
 }
 #endif /* CONFIG_ARCH_ADDRENV && CONFIG_ARCH_HAVE_FORK */
 
@@ -320,7 +320,7 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
               FAR struct addrenv_s *oldenv;
 
-              ret = addrenv_select(child->addrenv_own, &oldenv);
+              ret = addrenv_select(child->group->tg_addrenv_own, &oldenv);
             }
         }
 #else
@@ -499,7 +499,8 @@ errout_with_tcb:
    */
 
   if (!vfork && ttype != TCB_FLAG_TTYPE_KERNEL &&
-      child->addrenv_own != NULL)
+      child->group != NULL &&
+      child->group->tg_addrenv_own != NULL)
     {
       fork_restore_parent_env();
     }
@@ -663,8 +664,9 @@ void nxtask_abort_fork(FAR struct tcb_s *child, int errcode)
    * unwinding.  See nxtask_setup_fork().
    */
 
-  if (child->addrenv_own != NULL &&
-      child->addrenv_own != this_task()->addrenv_own)
+  if (child->group != NULL && child->group->tg_addrenv_own != NULL &&
+      (this_task()->group == NULL ||
+       child->group->tg_addrenv_own != this_task()->group->tg_addrenv_own))
     {
       fork_restore_parent_env();
     }

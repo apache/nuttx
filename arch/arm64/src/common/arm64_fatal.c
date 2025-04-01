@@ -702,7 +702,8 @@ static bool arm64_syscall_user_fault(struct tcb_s *tcb, uint64_t *regs,
          (tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL &&
          (tcb->flags & TCB_FLAG_SYSCALL) != 0 &&
          (atomic_read(&tcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) == 0 &&
-         tcb->addrenv_curr == tcb->addrenv_own &&
+         tcb->group != NULL &&
+         tcb->addrenv_curr == tcb->group->tg_addrenv_own &&
          (up_addrenv_user_vaddr(far) ||
           (fsc == ESR_ELX_FSC_FAULT &&
            (arm64_in_memcpy(elr) || arm64_in_memset(elr))));

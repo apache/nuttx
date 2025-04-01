@@ -66,14 +66,14 @@
 bool nxsem_waiter_select(FAR struct tcb_s *wtcb,
                          FAR struct addrenv_s **oldenv)
 {
-  if (wtcb->addrenv_own == NULL ||
-      wtcb->addrenv_own == this_task()->addrenv_curr ||
+  if (wtcb->group == NULL || wtcb->group->tg_addrenv_own == NULL ||
+      wtcb->group->tg_addrenv_own == this_task()->addrenv_curr ||
       !up_addrenv_user_vaddr((uintptr_t)wtcb->waitobj))
     {
       return false;
     }
 
-  addrenv_select(wtcb->addrenv_own, oldenv);
+  addrenv_select(wtcb->group->tg_addrenv_own, oldenv);
   return true;
 }
 

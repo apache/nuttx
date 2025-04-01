@@ -198,15 +198,16 @@ void nxsem_recover_mholder(FAR struct tcb_s *tcb)
 
       if (up_addrenv_user_vaddr((uintptr_t)sem))
         {
-          if (wtcb->addrenv_own == NULL ||
-              wtcb->addrenv_own != tcb->addrenv_own)
+          if (tcb->group == NULL || tcb->group->tg_addrenv_own == NULL ||
+              wtcb->group == NULL || wtcb->group->tg_addrenv_own == NULL ||
+              wtcb->group->tg_addrenv_own != tcb->group->tg_addrenv_own)
             {
               continue;
             }
 
           if (!selected)
             {
-              addrenv_select(tcb->addrenv_own, &oldenv);
+              addrenv_select(tcb->group->tg_addrenv_own, &oldenv);
               selected = true;
             }
         }

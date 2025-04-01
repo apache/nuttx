@@ -1658,7 +1658,8 @@ static int proc_groupenv_callback(FAR void *arg, FAR const char *pair)
   DEBUGASSERT(arg != NULL && pair != NULL);
 
 #ifdef CONFIG_ARCH_ADDRENV
-  switchenv = info->tcb->addrenv_own != NULL;
+  switchenv = info->tcb->group != NULL &&
+              info->tcb->group->tg_addrenv_own != NULL;
 #endif
 
   /* This callback is invoked by env_foreach() with info->tcb's own address
@@ -1711,7 +1712,7 @@ static int proc_groupenv_callback(FAR void *arg, FAR const char *pair)
 #ifdef CONFIG_ARCH_ADDRENV
   if (switchenv)
     {
-      addrenv_select(nxsched_self()->addrenv_own, &targetenv);
+      addrenv_select(nxsched_self()->group->tg_addrenv_own, &targetenv);
     }
 #endif
 
@@ -1758,7 +1759,7 @@ static ssize_t proc_groupenv(FAR struct proc_file_s *procfile,
   DEBUGASSERT(group != NULL);
 
 #ifdef CONFIG_ARCH_ADDRENV
-  addrenv = tcb->addrenv_own;
+  addrenv = group->tg_addrenv_own;
 #endif
 
   /* Initialize the info structure */
@@ -1777,7 +1778,8 @@ static ssize_t proc_groupenv(FAR struct proc_file_s *procfile,
    * switch to it so the strings it points to are actually reachable,
    * since the caller (e.g. nsh reading another task's /proc node) may
    * be running under a different address environment.  The caller's own
-   * environment is recovered on demand via nxsched_self()->addrenv_own
+   * environment is recovered on demand via
+   * nxsched_self()->group->tg_addrenv_own
    * in proc_groupenv_callback(), since whichever task runs that callback
    * is by definition the caller.
    */

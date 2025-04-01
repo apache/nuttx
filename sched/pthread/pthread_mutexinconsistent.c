@@ -81,7 +81,8 @@ static bool pthread_mutex_accessible(FAR struct tcb_s *tcb,
     }
 
 #ifdef CONFIG_BUILD_KERNEL
-  if (!uaccess_ok(ptr, size) || tcb->addrenv_own == NULL ||
+  if (!uaccess_ok(ptr, size) || tcb->group == NULL ||
+      tcb->group->tg_addrenv_own == NULL ||
       (start < ARCH_TEXT_VEND && end >= CONFIG_ARCH_TEXT_VBASE))
     {
       return false;
@@ -95,7 +96,8 @@ static bool pthread_mutex_accessible(FAR struct tcb_s *tcb,
   end = MM_PGALIGNDOWN(end);
   for (; ; start += MM_PGSIZE)
     {
-      if (up_addrenv_find_page(&tcb->addrenv_own->addrenv, start) == 0)
+      if (up_addrenv_find_page(&tcb->group->tg_addrenv_own->addrenv,
+                               start) == 0)
         {
           return false;
         }

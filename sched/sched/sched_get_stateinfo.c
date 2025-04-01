@@ -89,9 +89,9 @@ void nxsched_get_stateinfo(FAR struct tcb_s *tcb, FAR char *state,
 #ifdef CONFIG_ARCH_ADDRENV
   FAR struct addrenv_s *oldenv;
 
-  if (tcb->addrenv_own)
+  if (tcb->group != NULL && tcb->group->tg_addrenv_own != NULL)
     {
-      addrenv_select(tcb->addrenv_own, &oldenv);
+      addrenv_select(tcb->group->tg_addrenv_own, &oldenv);
     }
 #endif
 
@@ -115,7 +115,7 @@ void nxsched_get_stateinfo(FAR struct tcb_s *tcb, FAR char *state,
     }
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (tcb->addrenv_own)
+  if (tcb->group != NULL && tcb->group->tg_addrenv_own != NULL)
     {
       addrenv_restore(oldenv);
     }

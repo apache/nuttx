@@ -186,7 +186,7 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
   chtcb->group->tg_info->ta_pid = chtcb->group->tg_pid;
 
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
-  addrenv_select(ptcb->addrenv_own, &oldenv);
+  addrenv_select(ptcb->group->tg_addrenv_own, &oldenv);
 #endif
 
   info = (FAR struct tls_info_s *)ptcb->stack_alloc_ptr;

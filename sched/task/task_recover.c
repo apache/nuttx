@@ -71,8 +71,8 @@ void nxtask_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
    * and an unmapped waitobj must be accessed in the victim's environment.
    */
 
-  if (tcb->addrenv_own != NULL &&
-      addrenv_select(tcb->addrenv_own, &oldenv) < 0)
+  if (tcb->group != NULL && tcb->group->tg_addrenv_own != NULL &&
+      addrenv_select(tcb->group->tg_addrenv_own, &oldenv) < 0)
     {
       addrenv_restore(oldenv);
       return;
@@ -107,7 +107,7 @@ void nxtask_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
 #endif
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (tcb->addrenv_own != NULL)
+  if (tcb->group != NULL && tcb->group->tg_addrenv_own != NULL)
     {
       addrenv_restore(oldenv);
     }

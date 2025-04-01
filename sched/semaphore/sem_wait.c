@@ -150,7 +150,8 @@ static int nxsem_holder_check(FAR struct tcb_s *rtcb,
     }
 
 #if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_ADDRENV)
-  if (htcb->addrenv_own != rtcb->addrenv_own && !shared)
+  if ((htcb->group != NULL ? htcb->group->tg_addrenv_own : NULL) !=
+      (rtcb->group != NULL ? rtcb->group->tg_addrenv_own : NULL) && !shared)
     {
       return (sem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT ?
              -EPERM : NXSEM_HOLDER_FOREIGN;
