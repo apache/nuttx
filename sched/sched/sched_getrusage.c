@@ -164,7 +164,8 @@ void nxsched_exec_usage(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
 void nxsched_update_maxrss(FAR struct tcb_s *tcb)
 {
   FAR struct task_group_s *group = tcb->group;
-  FAR struct addrenv_s *addrenv = tcb->addrenv_own;
+  FAR struct addrenv_s *addrenv = group != NULL ?
+                                  group->tg_addrenv_own : NULL;
   irqstate_t flags;
   size_t maxrss;
 

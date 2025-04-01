@@ -60,9 +60,18 @@
 static bool nxsem_same_object(FAR struct tcb_s *wtcb, FAR sem_t *sem)
 {
   FAR struct tcb_s *rtcb = this_task();
+  FAR struct addrenv_s *renv = rtcb->group != NULL ?
+                              rtcb->group->tg_addrenv_own : NULL;
+  FAR struct addrenv_s *wenv = wtcb->group != NULL ?
+                              wtcb->group->tg_addrenv_own : NULL;
   uintptr_t page;
 
-  page = up_addrenv_find_page(&rtcb->addrenv_own->addrenv, (uintptr_t)sem);
+  if (renv == NULL || wenv == NULL)
+    {
+      return false;
+    }
+
+  page = up_addrenv_find_page(&renv->addrenv, (uintptr_t)sem);
   if (page == 0)
     {
       return false;
@@ -84,7 +93,7 @@ static bool nxsem_same_object(FAR struct tcb_s *wtcb, FAR sem_t *sem)
 #else
   /* waitobj is the address of the semaphore in the memory of the waiter */
 
-  return up_addrenv_find_page(&wtcb->addrenv_own->addrenv,
+  return up_addrenv_find_page(&wenv->addrenv,
                               (uintptr_t)wtcb->waitobj) == page;
 #endif
 }
@@ -118,13 +127,15 @@ bool nxsem_drop_copied_waiters(FAR sem_t *sem)
 {
   FAR struct tcb_s *rtcb = this_task();
   FAR struct tcb_s *wtcb;
+  FAR struct addrenv_s *renv = rtcb->group != NULL ?
+                              rtcb->group->tg_addrenv_own : NULL;
   int32_t count;
 
   /* Only a semaphore in user memory has copies.  An interrupt handler and
    * a kernel thread post kernel semaphores only.
    */
 
-  if (up_interrupt_context() || rtcb->addrenv_own == NULL ||
+  if (up_interrupt_context() || renv == NULL ||
       !up_addrenv_user_vaddr((uintptr_t)sem))
     {
       return false;
@@ -144,8 +155,10 @@ bool nxsem_drop_copied_waiters(FAR sem_t *sem)
 
   if (g_pidhash[PIDHASH(wtcb->pid)] == wtcb)
     {
-      if (wtcb->addrenv_own == rtcb->addrenv_own ||
-          wtcb->addrenv_own == NULL)
+      FAR struct addrenv_s *wenv = wtcb->group != NULL ?
+                                  wtcb->group->tg_addrenv_own : NULL;
+
+      if (wenv == renv || wenv == NULL)
         {
           return false;
         }

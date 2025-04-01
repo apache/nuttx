@@ -261,8 +261,8 @@ void group_leave(FAR struct tcb_s *tcb)
            */
 
           if ((group->tg_flags & GROUP_FLAG_VFORK) != 0 &&
-              (tcb->addrenv_own == NULL ||
-               tcb->addrenv_own != this_task()->addrenv_curr))
+              (group->tg_addrenv_own == NULL ||
+               group->tg_addrenv_own != this_task()->addrenv_curr))
             {
               group->tg_flags &= ~GROUP_FLAG_VFORK;
               tcb->flags &= ~TCB_FLAG_FREE_STACK;

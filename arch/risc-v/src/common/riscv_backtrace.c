@@ -484,7 +484,8 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
 #endif
 
   BACKTRACE_ADD_RANGE(segment, ubase, ulimit,
-                      self ? NULL : tcb->addrenv_own);
+                      self || tcb->group == NULL ? NULL :
+                      tcb->group->tg_addrenv_own);
 
 #ifdef CONFIG_LIB_SYSCALL
   /* The main chain above stops at the nearest ecall boundary --
@@ -502,7 +503,8 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
                                       (uintptr_t *)tcb->xcp.sregs[REG_EPC]);
 
       BACKTRACE_ADD_RANGE(segment, ubase, ulimit,
-                          self ? NULL : tcb->addrenv_own);
+                          self || tcb->group == NULL ? NULL :
+                          tcb->group->tg_addrenv_own);
     }
 #endif
 

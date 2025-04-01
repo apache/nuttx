@@ -68,10 +68,10 @@ static void release_tcb_resources(FAR struct tcb_s *tcb)
   if (tcb->stack_alloc_ptr)
     {
 #if defined(CONFIG_ARCH_ADDRENV)
-      if (tcb->addrenv_own != NULL &&
-          tcb->addrenv_own != this_task()->addrenv_curr)
+      if (tcb->group != NULL && tcb->group->tg_addrenv_own != NULL &&
+          tcb->group->tg_addrenv_own != this_task()->addrenv_curr)
         {
-          addrenv_select(tcb->addrenv_own, &oldenv);
+          addrenv_select(tcb->group->tg_addrenv_own, &oldenv);
           switched = true;
         }
 

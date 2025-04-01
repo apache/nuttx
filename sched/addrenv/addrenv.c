@@ -438,10 +438,16 @@ FAR struct addrenv_s *addrenv_allocate(void)
 
 int addrenv_attach(FAR struct tcb_s *tcb, FAR struct addrenv_s *addrenv)
 {
-  /* Attach the address environment */
+  FAR struct task_group_s *group = tcb->group;
 
-  tcb->addrenv_own = addrenv;
-  tcb->addrenv_curr = tcb->addrenv_own;
+  /* Attach the address environment to the group if it already exists */
+
+  if (group != NULL)
+    {
+      group->tg_addrenv_own = addrenv;
+    }
+
+  tcb->addrenv_curr = addrenv;
 
   return OK;
 }
@@ -476,12 +482,12 @@ int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
     {
       /* Take a reference to the address environment */
 
-      addrenv_take(ptcb->addrenv_own);
+      addrenv_take(ptcb->group->tg_addrenv_own);
 
       /* Share the parent's address environment */
 
-      tcb->addrenv_own = ptcb->addrenv_own;
-      tcb->addrenv_curr = tcb->addrenv_own;
+      tcb->group->tg_addrenv_own = ptcb->group->tg_addrenv_own;
+      tcb->addrenv_curr = tcb->group->tg_addrenv_own;
     }
 
   return ret;
@@ -525,7 +531,8 @@ int addrenv_fork(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
   FAR struct addrenv_s *addrenv;
   int ret;
 
-  DEBUGASSERT(ptcb->addrenv_own != NULL);
+  DEBUGASSERT(ptcb->group != NULL &&
+              ptcb->group->tg_addrenv_own != NULL);
 
   addrenv = addrenv_allocate();
   if (addrenv == NULL)
@@ -537,7 +544,8 @@ int addrenv_fork(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
    * the same virtual addresses.
    */
 
-  ret = up_addrenv_fork(&ptcb->addrenv_own->addrenv, &addrenv->addrenv);
+  ret = up_addrenv_fork(&ptcb->group->tg_addrenv_own->addrenv,
+                        &addrenv->addrenv);
   if (ret < 0)
     {
       berr("ERROR: up_addrenv_fork failed: %d\n", ret);
@@ -577,8 +585,11 @@ int addrenv_leave(FAR struct tcb_s *tcb)
 
   /* Then drop the address environment */
 
-  addrenv_drop(tcb->addrenv_own, false);
-  tcb->addrenv_own = NULL;
+  if (tcb->group != NULL)
+    {
+      addrenv_drop(tcb->group->tg_addrenv_own, false);
+      tcb->group->tg_addrenv_own = NULL;
+    }
 
   return ret;
 }

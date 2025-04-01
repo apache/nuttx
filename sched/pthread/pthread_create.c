@@ -546,6 +546,16 @@ errout_with_tcb:
     }
 #endif
 
+#ifdef CONFIG_ARCH_ADDRENV
+  /* Drop the reference taken by addrenv_join() while group is still bound */
+
+  if (ptcb->group != NULL && ptcb->addrenv_curr != NULL)
+    {
+      addrenv_drop(ptcb->group->tg_addrenv_own, false);
+      ptcb->addrenv_curr = NULL;
+    }
+#endif
+
   /* Since we do not join the group, assign group to NULL to clear binding */
 
   ptcb->group = NULL;

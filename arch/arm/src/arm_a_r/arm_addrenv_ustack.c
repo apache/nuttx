@@ -136,7 +136,7 @@ int up_addrenv_ustackalloc(struct tcb_s *tcb, size_t stacksize)
 
   DEBUGASSERT(tcb);
 
-  addrenv = tcb->addrenv_own;
+  addrenv = &tcb->group->tg_addrenv_own->addrenv;
 
   /* Create a mmu page and store entry in task l1 table.
    * Page will be enable once task addrenv/mmu l1 table selected.
@@ -181,7 +181,7 @@ int up_addrenv_ustackfree(struct tcb_s *tcb)
   binfo("tcb=%p\n", tcb);
   DEBUGASSERT(tcb);
 
-  addrenv = tcb->addrenv_own;
+  addrenv = &tcb->group->tg_addrenv_own->addrenv;
 
   /* Destroy the stack region */
 

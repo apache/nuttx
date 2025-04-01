@@ -237,6 +237,9 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
 #ifdef CONFIG_MM_TASK_HEAP
   if (ttype == TCB_FLAG_TTYPE_TASK)
     {
+#ifdef CONFIG_ARCH_ADDRENV
+      group->tg_addrenv_own = tcb->addrenv_curr;
+#endif
 #if defined(CONFIG_BUILD_KERNEL)
       FAR struct addrenv_s *addrenv;
 
@@ -267,11 +270,11 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
       else
         {
 #  ifdef CONFIG_ARCH_ADDRENV
-          if (tcb->addrenv_curr != NULL &&
-              tcb->addrenv_curr->addrenv.heap != 0)
+          if (group->tg_addrenv_own != NULL &&
+              group->tg_addrenv_own->addrenv.heap != 0)
             {
               group->tg_heap = (FAR struct mm_heap_s *)
-                               tcb->addrenv_curr->addrenv.heap;
+                               group->tg_addrenv_own->addrenv.heap;
             }
           else
 #  endif
@@ -285,11 +288,11 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
                 }
 
 #  ifdef CONFIG_ARCH_ADDRENV
-              if (tcb->addrenv_curr != NULL)
+              if (group->tg_addrenv_own != NULL)
                 {
-                  tcb->addrenv_curr->addrenv.heap =
+                  group->tg_addrenv_own->addrenv.heap =
                     (uintptr_t)group->tg_heap;
-                  tcb->addrenv_curr->addrenv.heapsize =
+                  group->tg_addrenv_own->addrenv.heapsize =
                     group->tg_heap != GROUP_HEAP ?
                     mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
                 }
@@ -427,9 +430,9 @@ errout_with_group:
        */
 
 #  ifdef CONFIG_ARCH_ADDRENV
-      if (tcb->addrenv_curr == NULL ||
+      if (group->tg_addrenv_own == NULL ||
           group->tg_heap != (FAR struct mm_heap_s *)
-                            tcb->addrenv_curr->addrenv.heap)
+                            group->tg_addrenv_own->addrenv.heap)
 #  endif
         {
           if (group->tg_heap != NULL &&

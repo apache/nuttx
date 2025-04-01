@@ -319,8 +319,8 @@ uintptr_t pgalloc(uintptr_t brkaddr, unsigned int npages)
   uintptr_t       vaddr;
   unsigned int    index;
 
-  DEBUGASSERT(tcb && tcb->addrenv_own);
-  addrenv = &tcb->addrenv_own->addrenv;
+  DEBUGASSERT(tcb && tcb->addrenv_curr);
+  addrenv = &tcb->addrenv_curr->addrenv;
 
   /* brkaddr = 0 means that no heap has yet been allocated */
 
