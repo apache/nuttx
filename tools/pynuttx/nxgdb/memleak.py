@@ -215,7 +215,7 @@ class MMLeak(gdb.Command):
                 "backtrace": [],
             }
 
-            if mm.CONFIG_MM_RECORD_STACK > 0 and node.backtrace and node.backtrace[0]:
+            if mm.MM_RECORD_STACK_DEPTH > 0 and node.backtrace and node.backtrace[0]:
                 bt = utils.Backtrace(node.backtrace)
                 info["backtrace"] = [
                     {
