@@ -35,111 +35,38 @@
  ****************************************************************************/
 
 #if defined(CONFIG_HOST_X86_64) && !defined(CONFIG_SIM_M32)
-static const uint16_t g_reg_offs[] =
+static const struct reginfo_s g_reginfo[] =
 {
-  UINT16_MAX,            /* RAX */
-  TCB_REG_OFF(JB_RBX),   /* RBX */
-  UINT16_MAX,            /* RCX */
-  UINT16_MAX,            /* RDX */
-  UINT16_MAX,            /* RSI */
-  UINT16_MAX,            /* RDI */
-  TCB_REG_OFF(JB_RBP),   /* RBP */
-  TCB_REG_OFF(JB_RSP),   /* RSP */
-  UINT16_MAX,            /* R8 */
-  UINT16_MAX,            /* R9 */
-  UINT16_MAX,            /* R10 */
-  UINT16_MAX,            /* R11 */
-  TCB_REG_OFF(JB_R12),   /* R12 */
-  TCB_REG_OFF(JB_R13),   /* R13 */
-  TCB_REG_OFF(JB_R15),   /* R14 */
-  TCB_REG_OFF(JB_R15),   /* R15 */
-  TCB_REG_OFF(JB_RIP),   /* RIP */
-  UINT16_MAX,            /* EFLAGS */
-  UINT16_MAX,            /* CS */
-  UINT16_MAX,            /* SS */
-  UINT16_MAX,            /* DS */
-  UINT16_MAX,            /* ES */
-  UINT16_MAX,            /* FS */
+  REGINFO("rbx", 8, 1,  TCB_REG_OFF(JB_RBX), 8,   REGINFO_OFFSET_AUTO),
+  REGINFO("rbp", 8, 6,  TCB_REG_OFF(JB_RBP), 48,  REGINFO_OFFSET_AUTO),
+  REGINFO("rsp", 8, 7,  TCB_REG_OFF(JB_RSP), 56,  REGINFO_OFFSET_AUTO),
+  REGINFO("r12", 8, 12, TCB_REG_OFF(JB_R12), 96,  REGINFO_OFFSET_AUTO),
+  REGINFO("r13", 8, 13, TCB_REG_OFF(JB_R13), 104, REGINFO_OFFSET_AUTO),
+  REGINFO("r14", 8, 14, TCB_REG_OFF(JB_R14), 112, REGINFO_OFFSET_AUTO),
+  REGINFO("r15", 8, 15, TCB_REG_OFF(JB_R15), 120, REGINFO_OFFSET_AUTO),
+  REGINFO("rip", 8, 16, TCB_REG_OFF(JB_RIP), 128, REGINFO_OFFSET_AUTO),
 };
 #elif defined(CONFIG_HOST_X86) || defined(CONFIG_SIM_M32)
-static const uint16_t g_reg_offs[] =
+static const struct reginfo_s g_reginfo[] =
 {
-  UINT16_MAX,            /* RAX */
-  UINT16_MAX,            /* RCX */
-  UINT16_MAX,            /* RDX */
-  TCB_REG_OFF(JB_EBX),   /* RBX */
-  TCB_REG_OFF(JB_ESP),   /* ESP */
-  TCB_REG_OFF(JB_EBP),   /* EBP */
-  TCB_REG_OFF(JB_ESI),   /* ESI */
-  TCB_REG_OFF(JB_EDI),   /* EDI */
-  TCB_REG_OFF(JB_EIP),   /* EIP */
-  UINT16_MAX,            /* EFLAGS */
-  UINT16_MAX,            /* CS */
-  UINT16_MAX,            /* SS */
-  UINT16_MAX,            /* DS */
-  UINT16_MAX,            /* ES */
-  UINT16_MAX,            /* FS */
+  REGINFO("ebx", 4, 3, TCB_REG_OFF(JB_EBX), 12, REGINFO_OFFSET_AUTO),
+  REGINFO("esp", 4, 4, TCB_REG_OFF(JB_ESP), 16, REGINFO_OFFSET_AUTO),
+  REGINFO("ebp", 4, 5, TCB_REG_OFF(JB_EBP), 20, REGINFO_OFFSET_AUTO),
+  REGINFO("esi", 4, 6, TCB_REG_OFF(JB_ESI), 24, REGINFO_OFFSET_AUTO),
+  REGINFO("edi", 4, 7, TCB_REG_OFF(JB_EDI), 28, REGINFO_OFFSET_AUTO),
+  REGINFO("eip", 4, 8, TCB_REG_OFF(JB_EIP), 32, REGINFO_OFFSET_AUTO),
 };
 #elif defined(CONFIG_HOST_ARM64)
-static const uint16_t g_reg_offs[] =
+static const struct reginfo_s g_reginfo[] =
 {
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  TCB_REG_OFF(JB_SP),
-  TCB_REG_OFF(JB_PC),
-  UINT16_MAX,
-  UINT16_MAX,
+  REGINFO("sp", 8, 31, TCB_REG_OFF(JB_SP), REGINFO_OFFSET_INVALID,
+          REGINFO_OFFSET_AUTO),
+  REGINFO("pc", 8, 32, TCB_REG_OFF(JB_PC), REGINFO_OFFSET_INVALID,
+          REGINFO_OFFSET_AUTO),
 };
 #elif defined(CONFIG_HOST_ARM)
-static const uint16_t g_reg_offs[] =
+static const struct reginfo_s g_reginfo[] =
 {
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
-  UINT16_MAX,
 };
 #endif
 
@@ -156,9 +83,9 @@ const struct tcbinfo_s g_tcbinfo used_data =
   .stack_off      = TCB_STACK_OFF,
   .stack_size_off = TCB_STACK_SIZE_OFF,
   .regs_off       = TCB_REGS_OFF,
-  .regs_num       = nitems(g_reg_offs),
+  .regs_num       = nitems(g_reginfo),
   {
-    .p = g_reg_offs,
+    .reginfo      = g_reginfo,
   },
 };
 

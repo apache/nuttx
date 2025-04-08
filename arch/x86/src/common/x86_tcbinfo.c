@@ -34,23 +34,21 @@
  * Private Data
  ****************************************************************************/
 
-static const uint16_t g_reg_offs[] =
+static const struct reginfo_s g_reginfo[] =
 {
-  TCB_REG_OFF(REG_EAX),    /* RAX */
-  TCB_REG_OFF(REG_ECX),    /* RCX */
-  TCB_REG_OFF(REG_EDX),    /* RDX */
-  TCB_REG_OFF(REG_EBP),    /* RBX */
-  TCB_REG_OFF(REG_ESP),    /* ESP */
-  TCB_REG_OFF(REG_EBP),    /* EBP */
-  TCB_REG_OFF(REG_ESI),    /* ESI */
-  TCB_REG_OFF(REG_EDI),    /* EDI */
-  TCB_REG_OFF(REG_EIP),    /* EIP */
-  TCB_REG_OFF(REG_EFLAGS), /* EFLAGS */
-  TCB_REG_OFF(REG_CS),     /* CS */
-  TCB_REG_OFF(REG_SS),     /* SS */
-  TCB_REG_OFF(REG_DS),     /* DS */
-  UINT16_MAX,              /* ES */
-  UINT16_MAX,              /* FS */
+  REGINFO_AUTO("eax",    4, 0,  TCB_REG_OFF(REG_EAX)),
+  REGINFO_AUTO("ecx",    4, 1,  TCB_REG_OFF(REG_ECX)),
+  REGINFO_AUTO("edx",    4, 2,  TCB_REG_OFF(REG_EDX)),
+  REGINFO_AUTO("ebx",    4, 3,  TCB_REG_OFF(REG_EBP)), /* RBX: master maps it to EBP */
+  REGINFO_AUTO("esp",    4, 4,  TCB_REG_OFF(REG_ESP)),
+  REGINFO_AUTO("ebp",    4, 5,  TCB_REG_OFF(REG_EBP)),
+  REGINFO_AUTO("esi",    4, 6,  TCB_REG_OFF(REG_ESI)),
+  REGINFO_AUTO("edi",    4, 7,  TCB_REG_OFF(REG_EDI)),
+  REGINFO_AUTO("eip",    4, 8,  TCB_REG_OFF(REG_EIP)),
+  REGINFO_AUTO("eflags", 4, 9,  TCB_REG_OFF(REG_EFLAGS)),
+  REGINFO_AUTO("cs",     4, 10, TCB_REG_OFF(REG_CS)),
+  REGINFO_AUTO("ss",     4, 11, TCB_REG_OFF(REG_SS)),
+  REGINFO_AUTO("ds",     4, 12, TCB_REG_OFF(REG_DS)),
 };
 
 /****************************************************************************
@@ -66,9 +64,9 @@ const struct tcbinfo_s g_tcbinfo =
   .stack_off      = TCB_STACK_OFF,
   .stack_size_off = TCB_STACK_SIZE_OFF,
   .regs_off       = TCB_REGS_OFF,
-  .regs_num       = nitems(g_reg_offs),
+  .regs_num       = nitems(g_reginfo),
   {
-    .p = g_reg_offs,
+    .reginfo = g_reginfo,
   },
 };
 

@@ -250,6 +250,14 @@
 #  define is_idle_task(t)            false
 #endif
 
+#define REGINFO_OFFSET_INVALID       -2 /* Special value for N/A offset value */
+#define REGINFO_OFFSET_AUTO          -1 /* Calculate the offset in GDB g/G packet automatically */
+
+#define REGINFO(name, size, regnum, toffset, goffset, coffset) \
+  {name, size, regnum, toffset, goffset, coffset}
+#define REGINFO_AUTO(name, size, regnum, toffset) \
+  {name, size, regnum, toffset, REGINFO_OFFSET_AUTO, REGINFO_OFFSET_AUTO}
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -874,6 +882,25 @@ struct pthread_entry_s
 };
 #endif /* !CONFIG_DISABLE_PTHREAD */
 
+/* struct reginfo_s *********************************************************/
+
+/* The structure describes the register name and size.
+ *
+ * For NuttX GDB python plugin, we also use this information to understand
+ * values in tcb context.
+ */
+
+struct reginfo_s
+{
+  const char  name[8];  /* Register name, must follow GDB, normally in lowercase */
+  uint8_t     size;     /* Register size in bytes */
+  uint8_t     regnum;   /* Remote register number as seen by GDB */
+  int16_t     toffset;  /* Register byte offset in context registers. */
+                        /* value of REGINFO_OFFSET_INVALID: This register is not provided by NuttX */
+  int16_t     goffset;  /* Register byte offset in g/G packet, default to 0 that means register in order. */
+  int16_t     coffset;  /* Register byte offset in coredump pr_regs */
+};
+
 /* struct tcbinfo_s *********************************************************/
 
 /* The structure save key filed offset of tcb_s while can be used by
@@ -904,10 +931,9 @@ begin_packed_struct struct aligned_data(8) tcbinfo_s
   begin_packed_struct
   union
   {
-    uint8_t             u[8];
-    FAR const uint16_t *p;
-  }
-  end_packed_struct reg_off; /* Refer to https://sourceware.org/gdb/current/onlinedocs/gdb.html/Standard-Target-Features.html */
+    uint8_t                     u[8];
+    FAR const struct reginfo_s *reginfo; /* Register information          */
+  } u;
 } end_packed_struct;
 
 /* This is the callback type used by nxsched_foreach() */

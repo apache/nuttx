@@ -1240,16 +1240,25 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
         }
     }
 
-  for (i = 0; i < state->size / sizeof(uintptr_t); i++)
+  memset(state->registers, 0, state->size);
+
+  /* The g/G packet is positional: fill the slot the register number of
+   * the reginfo points at, not the slot of the table entry, so the
+   * registers the table does not carry stay zero instead of shifting
+   * the ones after them.
+   */
+
+  for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
-      if (g_tcbinfo.reg_off.p[i] == UINT16_MAX)
+      FAR const struct reginfo_s *r = &g_tcbinfo.u.reginfo[i];
+      size_t slot = r->regnum;
+
+      if (r->toffset != REGINFO_OFFSET_INVALID &&
+          slot < state->size / sizeof(uintptr_t))
         {
-          state->registers[i] = 0;
-        }
-      else
-        {
-          state->registers[i] =
-            *(FAR uintptr_t *)(reg + g_tcbinfo.reg_off.p[i]);
+          memcpy(&state->registers[slot],
+                 (FAR uint8_t *)reg + r->toffset,
+                 MIN(r->size, sizeof(state->registers[slot])));
         }
     }
 }
