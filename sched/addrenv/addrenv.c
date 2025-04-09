@@ -577,6 +577,7 @@ int addrenv_fork(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
 
 int addrenv_leave(FAR struct tcb_s *tcb)
 {
+  uint8_t ttype = tcb->flags & TCB_FLAG_TTYPE_MASK;
   int ret;
 
   /* Detach from the address environment */
@@ -588,7 +589,10 @@ int addrenv_leave(FAR struct tcb_s *tcb)
   if (tcb->group != NULL)
     {
       addrenv_drop(tcb->group->tg_addrenv_own, false);
-      tcb->group->tg_addrenv_own = NULL;
+      if (ttype == TCB_FLAG_TTYPE_TASK)
+        {
+          tcb->group->tg_addrenv_own = NULL;
+        }
     }
 
   return ret;
