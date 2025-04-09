@@ -32,6 +32,7 @@
 #include <nuttx/debug.h>
 #include <nuttx/userspace.h>
 #include <nuttx/tls.h>
+#include <nuttx/addrenv.h>
 #include <syscall.h>
 
 #include <arch/barriers.h>
@@ -136,6 +137,11 @@ void tricore_svcall(volatile void *trap)
         tricore_set_tls_info((uintptr_t)tcb->stack_alloc_ptr +
                              sizeof(struct tls_info_s));
         *running_task = tcb;
+
+#ifdef CONFIG_ARCH_ADDRENV
+        addrenv_switch(tcb);
+#endif
+
         break;
 
 #ifdef CONFIG_LIB_SYSCALL

@@ -86,6 +86,10 @@ ifeq ($(CONFIG_ARCH_USE_MPU),y)
   CMN_CSRCS += tricore_mpu.c
 endif
 
+ifeq ($(CONFIG_ARCH_ADDRENV),y)
+  CMN_CSRCS += tricore_addrenv.c
+endif
+
 ifeq ($(CONFIG_ARCH_HAVE_FPU),y)
   CMN_CSRCS += tricore_fpu.c
 endif

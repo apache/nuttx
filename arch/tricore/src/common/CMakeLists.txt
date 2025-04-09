@@ -71,6 +71,10 @@ if(CONFIG_ARCH_USE_MPU)
   list(APPEND SRCS tricore_mpu.c)
 endif()
 
+if(CONFIG_ARCH_ADDRENV)
+  list(APPEND SRCS tricore_addrenv.c)
+endif()
+
 if(CONFIG_ARCH_HAVE_FPU)
   list(APPEND SRCS tricore_fpu.c)
 endif()
