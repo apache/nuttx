@@ -24,6 +24,7 @@
 # Include SYSLOG Infrastructure
 
 CSRCS += setlogmask.c
+CSRCS += syslog_initialize.c
 
 ifeq ($(CONFIG_ARCH_LOWPUTC),y)
   CSRCS += syslog_early.c
@@ -42,10 +43,6 @@ endif
 
 ifeq ($(CONFIG_SYSLOG_INTBUFFER),y)
   CSRCS += syslog_intbuffer.c
-endif
-
-ifeq ($(CONFIG_SYSLOG),y)
-  CSRCS += syslog_initialize.c
 endif
 
 # The RAMLOG device is usable as a system logging device or standalone
