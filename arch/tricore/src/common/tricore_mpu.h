@@ -51,6 +51,11 @@
 #define REGION_ATTR_WO      REGION_ATTR_WE
 #define REGION_ATTR_RW      (REGION_ATTR_RE | REGION_ATTR_WE)
 
+#define MPU_KSET            0   /* kernel set */
+#define MPU_USET            1   /* user set */
+#define MPU_APP_SET         2   /* app set */
+#define MPU_BUILTIN_SETS    3   /* first allocatable set for mpu_alloc_set() */
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
