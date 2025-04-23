@@ -29,6 +29,7 @@
 
 #include <syslog.h>
 #include <nuttx/debug.h>
+#include <fcntl.h>
 
 #include <nuttx/coredump.h>
 #include <nuttx/elf.h>
