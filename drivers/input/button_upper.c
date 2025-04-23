@@ -63,7 +63,7 @@ struct btn_upperhalf_s
 
   btn_buttonset_t bu_sample; /* Last sampled button states */
   bool bu_enabled;
-  spinlock_t lock;            /* Lock for this button driver */
+  struct rspinlock_s lock;    /* Lock for this button driver */
 
   /* The following is a singly linked list of open references to the
    * button device.
@@ -171,7 +171,7 @@ static void btn_enable(FAR struct btn_upperhalf_s *priv)
    * interrupts must be disabled.
    */
 
-  flags = spin_lock_irqsave(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   /* Visit each opened reference to the device */
 
@@ -222,7 +222,7 @@ static void btn_enable(FAR struct btn_upperhalf_s *priv)
       lower->bl_enable(lower, 0, 0, NULL, NULL);
     }
 
-  spin_unlock_irqrestore(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
 }
 
 /****************************************************************************
@@ -349,7 +349,7 @@ static int btn_open(FAR struct file *filep)
   lower = priv->bu_lower;
   DEBUGASSERT(lower && lower->bl_supported);
 
-  flags = spin_lock_irqsave(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   supported = lower->bl_supported(lower);
   opriv->bo_pollevents.bp_press   = supported;
@@ -369,7 +369,7 @@ static int btn_open(FAR struct file *filep)
 
   btn_enable(priv);
 
-  spin_unlock_irqrestore(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
   return OK;
 }
 
@@ -394,7 +394,7 @@ static int btn_close(FAR struct file *filep)
 
   /* Get exclusive access to the driver structure */
 
-  flags = spin_lock_irqsave_nopreempt(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
 #if CONFIG_INPUT_BUTTONS_DEBOUNCE_DELAY
   wd_cancel(&priv->bu_wdog);
@@ -410,7 +410,7 @@ static int btn_close(FAR struct file *filep)
   if (!curr)
     {
       ierr("ERROR: Failed to find open entry\n");
-      spin_unlock_irqrestore_nopreempt(&priv->lock, flags);
+      rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
       return -ENOENT;
     }
 
@@ -429,7 +429,7 @@ static int btn_close(FAR struct file *filep)
 
   btn_enable(priv);
 
-  spin_unlock_irqrestore_nopreempt(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
 
   /* Cancel any pending notification */
 
@@ -475,7 +475,7 @@ static ssize_t btn_read(FAR struct file *filep, FAR char *buffer,
 
   /* Get exclusive access to the driver structure */
 
-  flags = spin_lock_irqsave(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   /* Read and return the current state of the buttons */
 
@@ -484,7 +484,7 @@ static ssize_t btn_read(FAR struct file *filep, FAR char *buffer,
   *(FAR btn_buttonset_t *)buffer = lower->bl_buttons(lower);
   opriv->bo_pending = false;
 
-  spin_unlock_irqrestore(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
   return (ssize_t)sizeof(btn_buttonset_t);
 }
 
@@ -519,7 +519,7 @@ static ssize_t btn_write(FAR struct file *filep, FAR const char *buffer,
 
   /* Get exclusive access to the driver structure */
 
-  flags = spin_lock_irqsave(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   /* Write the current state of the buttons */
 
@@ -534,7 +534,7 @@ static ssize_t btn_write(FAR struct file *filep, FAR const char *buffer,
       ret = -ENOSYS;
     }
 
-  spin_unlock_irqrestore(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
   return (ssize_t)ret;
 }
 
@@ -559,7 +559,7 @@ static int btn_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
   /* Get exclusive access to the driver structure */
 
-  flags = spin_lock_irqsave_nopreempt(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   /* Handle the ioctl command */
 
@@ -665,7 +665,7 @@ static int btn_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         break;
     }
 
-  spin_unlock_irqrestore_nopreempt(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
   return ret;
 }
 
@@ -691,7 +691,7 @@ static int btn_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
   /* Get exclusive access to the driver structure */
 
-  flags = spin_lock_irqsave(&priv->lock);
+  flags = rspin_lock_irqsave_nopreempt(&priv->lock);
 
   /* Are we setting up the poll?  Or tearing it down? */
 
@@ -755,7 +755,7 @@ static int btn_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
   btn_enable(priv);
 
 errout:
-  spin_unlock_irqrestore(&priv->lock, flags);
+  rspin_unlock_irqrestore_nopreempt(&priv->lock, flags);
   return ret;
 }
 
@@ -819,6 +819,6 @@ int btn_register(FAR const char *devname,
       kmm_free(priv);
     }
 
-  spin_lock_init(&priv->lock);
+  rspin_lock_init(&priv->lock);
   return ret;
 }
