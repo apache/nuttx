@@ -43,7 +43,7 @@
 #define VIRT_FLASH_PSECTION      0x00600000  /* 0x00600000-0x08000000 */
 #define VIRT_IO_PSECTION         0x08000000  /* 0x08000000-0x0f000000 */
 #define VIRT_PCIE_PSECTION       0x10000000  /* 0x10000000-0x40000000 */
-#define VIRT_DDR_PSECTION        0x40000000  /* 0x40000000-0x50000000 */
+#define VIRT_DDR_PSECTION        0x40000000  /* 0x40000000-0x60000000 */
 
 /* Goldfish virt Virtual Memory Map *****************************************/
 
@@ -57,7 +57,7 @@
 #define VIRT_FLASH_SECSIZE       (122*1024*1024)
 #define VIRT_IO_SECSIZE          (112*1024*1024)
 #define VIRT_PCIE_SECSIZE        (3*256*1024*1024)
-#define VIRT_DDR_SECSIZE         (256*1024*1024)
+#define VIRT_DDR_SECSIZE         (512*1024*1024)
 
 /****************************************************************************
  * Public Function Prototypes
