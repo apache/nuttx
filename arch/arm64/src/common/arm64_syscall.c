@@ -230,14 +230,15 @@ uint64_t *arm64_syscall(uint64_t *regs)
     {
       case SYS_restore_context:
 
-        /* Restore the cpu lock */
-
-        restore_critical_section(tcb, this_cpu());
 #ifdef CONFIG_ARCH_ADDRENV
         addrenv_switch(tcb);
         tcb = this_task();
         *running_task = tcb;
 #endif
+
+        /* Restore the cpu lock */
+
+        restore_critical_section(tcb, this_cpu());
         break;
 
       case SYS_switch_context:
