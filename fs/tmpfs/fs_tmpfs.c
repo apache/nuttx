@@ -2685,6 +2685,16 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
   map->munmap = tmpfs_unmap;
   map->msync = tmpfs_msync;
 
+  if (mm_map_find(get_current_mm(), map->vaddr, map->length) != NULL)
+    {
+      /* Reuse the existing mapping entry; only entries in the list own
+       * tfo_refs/tfo_maps references that munmap() will drop.
+       */
+
+      ret = 0;
+      goto errout_with_lock;
+    }
+
   ret = mm_map_add(get_current_mm(), map);
   if (ret >= 0)
     {
