@@ -118,7 +118,9 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
 {
   FAR struct tcb_s *rtcb;
   FAR struct tcb_s *tcb;
+#ifdef CONFIG_SCHED_SPORADIC
   irqstate_t flags;
+#endif
   int ret = OK;
 
   if (param == NULL)
@@ -160,7 +162,6 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
         {
           /* Get the TCB associated with this PID */
 
-          flags = enter_critical_section();
           tcb = nxsched_get_tcb(pid);
           if (!tcb)
             {
@@ -182,11 +183,17 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
 #endif
 
 #ifdef CONFIG_SCHED_SPORADIC
+              /* The sporadic state may be modified concurrently, e.g. by
+               * sched_setscheduler() from another CPU, so it must be
+               * protected.
+               */
+
+              flags = enter_critical_section();
               nxsched_get_sporadic_param(tcb, param);
+              leave_critical_section(flags);
 #endif
             }
 
-          leave_critical_section(flags);
           nxsched_put_tcb(tcb);
         }
     }

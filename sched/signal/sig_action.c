@@ -538,12 +538,6 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
         }
 #endif
 
-      /* We do require a critical section to muck with the TCB values that
-       * can be modified by the child thread.
-       */
-
-      flags = enter_critical_section();
-
       if (nocldwait)
         {
           /* Mark that status should be not be retained */
@@ -558,8 +552,6 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
         {
           atomic_and(&group->tg_flags, ~GROUP_FLAG_NOCLDWAIT);
         }
-
-      leave_critical_section(flags);
     }
 #endif
 

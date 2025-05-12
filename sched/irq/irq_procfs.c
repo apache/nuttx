@@ -184,7 +184,6 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
   FAR struct irq_file_s *irqfile = (FAR struct irq_file_s *)arg;
   struct irq_info_s copy;
   struct timespec delta;
-  irqstate_t flags;
   size_t linesize;
   unsigned long intpart = 0;
   unsigned long fracpart = 0;
@@ -200,9 +199,7 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
 
   /* Take a snapshot */
 
-  flags = enter_critical_section();
   memcpy(&copy, info, sizeof(struct irq_info_s));
-  leave_critical_section(flags);
 
   /* Don't bother if count == 0 */
 

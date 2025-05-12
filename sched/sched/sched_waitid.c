@@ -461,7 +461,6 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
                    int options, FAR struct sched_usage_s *usage)
 {
   FAR struct tcb_s *rtcb = this_task();
-  irqstate_t flags;
   int ret;
 
   if (idtype == P_PGID && id == 0)
@@ -474,19 +473,12 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
       memset(usage, 0, sizeof(*usage));
     }
 
-  /* NOTE: sched_lock() is not enough for SMP
-   * because the child task is running on another CPU
-   */
-
-  flags = enter_critical_section();
-
   ret = check_children(rtcb, idtype, id);
   if (ret == OK)
     {
       ret = waittcb(rtcb, idtype, id, info, options, usage);
     }
 
-  leave_critical_section(flags);
   return ret;
 }
 
