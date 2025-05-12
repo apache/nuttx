@@ -225,17 +225,10 @@ int task_reparent(pid_t ppid, pid_t chpid)
   FAR struct tcb_s *chtcb = NULL;
   FAR struct tcb_s *otcb = NULL;
   pid_t opid;
-  irqstate_t flags;
 #ifndef CONFIG_SCHED_CHILD_STATUS
   irqstate_t tgflags;
 #endif
   int ret;
-
-  /* Disable interrupts so that nothing can change in the relationship of
-   * the three task:  Child, current parent, and new parent.
-   */
-
-  flags = enter_critical_section();
 
   /* Get the child tasks TCB (chtcb) */
 
@@ -348,7 +341,6 @@ int task_reparent(pid_t ppid, pid_t chpid)
     }
 
 errout_with_ints:
-  leave_critical_section(flags);
   nxsched_put_tcb(ptcb);
   nxsched_put_tcb(otcb);
   nxsched_put_tcb(chtcb);

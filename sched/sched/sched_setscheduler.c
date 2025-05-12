@@ -136,7 +136,6 @@ int nxsched_set_scheduler(pid_t pid, int policy,
                           FAR const struct sched_param *param)
 {
   FAR struct tcb_s *tcb;
-  irqstate_t flags;
   int ret = -EINVAL;
 
   if (param == NULL)
@@ -184,8 +183,6 @@ int nxsched_set_scheduler(pid_t pid, int policy,
            * while we set up scheduling policy.
            */
 
-          flags = enter_critical_section();
-
           switch (policy)
             {
               case SCHED_OTHER:
@@ -230,8 +227,6 @@ int nxsched_set_scheduler(pid_t pid, int policy,
                 break;
 #endif
             }
-
-          leave_critical_section(flags);
         }
     }
   else
