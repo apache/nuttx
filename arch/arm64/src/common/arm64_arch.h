@@ -484,7 +484,7 @@ void arm64_cpu_enable(void);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
+#ifdef CONFIG_ARCH_HAVE_MULTICPU
 uint64_t arm64_get_mpid(int cpu);
 #else
 #  define arm64_get_mpid(cpu) ((void)(cpu), (GET_MPIDR() & MPIDR_ID_MASK))
@@ -498,7 +498,7 @@ uint64_t arm64_get_mpid(int cpu);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
+#ifdef CONFIG_ARCH_HAVE_MULTICPU
 int arm64_get_cpuid(uint64_t mpid);
 #endif
 
