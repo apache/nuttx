@@ -121,6 +121,7 @@ static struct memory_region_s g_memory_region[] =
   };
 #endif
 static const struct memory_region_s *g_regions;
+static bool g_stream_initialized;
 
 /****************************************************************************
  * Private Functions
@@ -1131,6 +1132,7 @@ int coredump_initialize(void)
              CONFIG_BOARD_COREDUMP_DEVPATH, ret);
     }
 
+  g_stream_initialized = true;
 #endif
 
   return ret;
@@ -1152,6 +1154,12 @@ void coredump_dump(pid_t pid)
   /* Disable KASAN to avoid false positive */
 
   kasan_stop();
+
+  if (!g_stream_initialized)
+    {
+      _alert("Coredump device is not initialized.\n");
+      return;
+    }
 
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
