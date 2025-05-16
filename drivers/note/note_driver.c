@@ -38,17 +38,14 @@
 #include <nuttx/sched.h>
 #include <nuttx/clock.h>
 #include <nuttx/note/note_driver.h>
-#include <nuttx/note/noteram_driver.h>
-#include <nuttx/note/notelog_driver.h>
-#include <nuttx/note/notestream_driver.h>
 #ifdef CONFIG_DRIVERS_NOTENET
 #  include <nuttx/note/notenet_driver.h>
 #endif
-#include <nuttx/spinlock.h>
 #include <nuttx/sched_note.h>
+#include <nuttx/spinlock.h>
 
+#include "note_driver.h"
 #include "sched/sched.h"
-#include "noterpmsg.h"
 
 /****************************************************************************
  * Pre-processor Definitions
