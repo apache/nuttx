@@ -280,7 +280,7 @@ done
 # Remove prefix from the skip section symbols
 if [[ ${#remove_prefix_args[@]} -ne 0 ]]; then
   for rename in "$output"/*; do
-    if [[ "$rename" == *.a || "$rename" == *.o ]]; then
+    if file "$rename" | grep -qE "ar archive|relocatable"; then
       $OBJCOPY "${remove_prefix_args[@]}" "$rename" "$rename"
     fi
   done
@@ -306,7 +306,7 @@ if [[ ${#skip_symbols[@]} -ne 0 ]]; then
     done
 
     for rename in "$output"/*; do
-      if [[ "$rename" == *.a || "$rename" == *.o ]]; then
+      if file "$rename" | grep -qE "ar archive|relocatable"; then
         echo $OBJCOPY "${remove_prefix_args[@]}" "$rename" "$rename"
         $OBJCOPY "${remove_prefix_args[@]}" "$rename" "$rename"
       fi
