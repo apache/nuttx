@@ -29,13 +29,11 @@
 #include <nuttx/instrument.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/note/noteram_driver.h>
-#include <nuttx/note/notectl_driver.h>
-#include <nuttx/note/notesnap_driver.h>
 #include <nuttx/note/notestream_driver.h>
 #include <nuttx/rtt.h>
 #include <nuttx/trace32/note_fdx.h>
 
-#include "noterpmsg.h"
+#include "note_driver.h"
 
 /****************************************************************************
  * Private Function Prototypes
