@@ -94,6 +94,13 @@ else
     READELF=readelf
 fi
 
+if [ -n "$AR" ]; then
+    echo "AR is defined: $AR"
+else
+    echo "AR is not defined, using default ar"
+    AR=ar
+fi
+
 # Check input files exist
 for input in "${inputs[@]}"; do
     if [ ! -f "$input" ]; then
@@ -200,13 +207,13 @@ extract_lib_files() {
     local instances
 
     cd "$path" || return
-    for file in $(ar t "$lib" | sort | uniq -c | awk '{print $2}'); do
-        instances=$(ar t "$lib" | grep -c "^$file$")
+    for file in $($AR t "$lib" | sort | uniq -c | awk '{print $2}'); do
+        instances=$($AR t "$lib" | grep -c "^$file$")
         if [ "$instances" -eq 1 ]; then
-            ar xN 1 "$lib" "$file"
+            $AR xN 1 "$lib" "$file"
         else
             for ((count = 1; count <= instances; count++)); do
-                ar xN $count "$lib" "$file"
+                $AR xN $count "$lib" "$file"
                 mv "$file" "${file}.${count}"
             done
         fi
@@ -242,7 +249,7 @@ for input in "${inputs[@]}"; do
             # keep the order of the file in the archive; only members
             # that were numbered during extraction carry a suffix
             final_output=$(realpath "$final_output")
-            ar t "$lib" | awk '
+            $AR t "$lib" | awk '
                 { line[NR] = $0; total[$0]++ }
                 END {
                     for (i = 1; i <= NR; i++)
@@ -255,7 +262,7 @@ for input in "${inputs[@]}"; do
                     }
                 }' > "$temp_dir/file_list.txt"
             cd "$temp_dir"
-            ar rcs "$final_output" $(cat "$temp_dir/file_list.txt")
+            $AR rcs "$final_output" $(cat "$temp_dir/file_list.txt")
             cd "$OLDPWD"
         fi
 
