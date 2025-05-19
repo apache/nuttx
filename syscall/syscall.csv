@@ -125,7 +125,7 @@
 "open","fcntl.h","","int","FAR const char *|path","int","...","mode_t"
 "pause","unistd.h","!defined(CONFIG_DISABLE_ALL_SIGNALS)","int"
 "perf_event_open", "nuttx/perf.h", "defined(CONFIG_PERF_EVENTS)", "int", "FAR struct perf_event_attr_s *", "pid_t", "int", "int", "unsigned long"
-"perf_gettime","nuttx/clock.h","","clock_t"
+"perf_gettime","nuttx/clock.h","!defined(CONFIG_ARCH_HAVE_PERF_EVENTS_USER_ACCESS)","clock_t"
 "perf_convert","nuttx/clock.h","","void","clock_t","FAR struct timespec *"
 "pgalloc", "nuttx/arch.h", "defined(CONFIG_BUILD_KERNEL)", "uintptr_t", "uintptr_t", "unsigned int"
 "pipe2","unistd.h","defined(CONFIG_PIPES) && CONFIG_DEV_PIPE_SIZE > 0","int","int [2]|FAR int *","int"
