@@ -416,6 +416,21 @@ void libelf_getsymtab(FAR const struct symtab_s **symtab, FAR int *nsymbols);
 void libelf_setsymtab(FAR const struct symtab_s *symtab, int nsymbols);
 
 /****************************************************************************
+ * Name: libelf_load_vma
+ *
+ * Description:
+ *   Loads the binary into memory, allocating memory, performing relocations
+ *   and initializing the data and bss segments.
+ *
+ * Returned Value:
+ *   0 (OK) is returned on success and a negated errno is returned on
+ *   failure.
+ *
+ ****************************************************************************/
+
+int libelf_load_vma(FAR struct mod_loadinfo_s *loadinfo, bool is_vma);
+
+/****************************************************************************
  * Name: libelf_load
  *
  * Description:
@@ -428,7 +443,7 @@ void libelf_setsymtab(FAR const struct symtab_s *symtab, int nsymbols);
  *
  ****************************************************************************/
 
-int libelf_load(FAR struct mod_loadinfo_s *loadinfo);
+#define libelf_load(l) libelf_load_vma(l, false)
 
 /****************************************************************************
  * Name: libelf_load_with_addrenv
@@ -444,9 +459,10 @@ int libelf_load(FAR struct mod_loadinfo_s *loadinfo);
  ****************************************************************************/
 
 #ifdef CONFIG_ARCH_ADDRENV
-int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo);
+int libelf_load_with_addrenv(FAR struct mod_loadinfo_s
+                             *loadinfo, bool is_vma);
 #else
-#  define libelf_load_with_addrenv(l) libelf_load(l)
+#  define libelf_load_with_addrenv(l, v) libelf_load(l)
 #endif
 
 /****************************************************************************

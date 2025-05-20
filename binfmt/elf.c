@@ -132,7 +132,7 @@ static int elf_loadbinary(FAR struct binary_s *binp,
 
   /* Load the program binary */
 
-  ret = libelf_load_with_addrenv(&loadinfo);
+  ret = libelf_load_with_addrenv(&loadinfo, false);
   libelf_dumploadinfo(&loadinfo);
   if (ret != 0)
     {
