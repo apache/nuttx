@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/sim/src/sim/posix/sim_host_v4l2.c
+ * arch/sim/src/sim/posix/sim_hostv4l2.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
