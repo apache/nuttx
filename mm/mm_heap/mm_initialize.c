@@ -296,6 +296,9 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
       heapstart = (FAR char *)heap_adj + sizeof(struct mm_heap_s);
 
       DEBUGASSERT(MM_MIN_CHUNK >= MM_SIZEOF_ALLOCNODE);
+
+      memset(*heap, 0, sizeof(struct mm_heap_s));
+      (*heap)->mm_curused = sizeof(struct mm_heap_s);
     }
   else
     {
@@ -306,11 +309,12 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
         {
           return;
         }
+
+      memset(*heap, 0, sizeof(struct mm_heap_s));
     }
 
   /* Set up global variables */
 
-  memset(*heap, 0, sizeof(struct mm_heap_s));
   (*heap)->mm_nokasan = config->nokasan;
 
 #ifdef CONFIG_MM_TASK_HEAP
@@ -336,7 +340,6 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
 
   /* Add the initial region of memory to the heap */
 
-  (*heap)->mm_curused = sizeof(struct mm_heap_s);
   mm_addregion(*heap, heapstart, heapsize);
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
