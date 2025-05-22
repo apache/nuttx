@@ -42,7 +42,7 @@
 #include <linux/usb/ch9.h>
 
 #include "sim_internal.h"
-#include "sim_usbdev.h"
+#include "sim_hostusbdev.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -289,6 +289,7 @@ static uint8_t *host_raw_fifoalloc(struct usb_raw_fifo_s *fifo)
 static int host_raw_open(void)
 {
   int fd = host_uninterruptible(open, "/dev/raw-gadget", O_RDWR);
+
   if (fd < 0)
     {
       ERROR("open fail");
@@ -309,6 +310,7 @@ static void host_raw_init(int fd, enum usb_device_speed speed,
                           const char *driver, const char *device)
 {
   struct usb_raw_init_s arg;
+
   host_uninterruptible_no_return(strcpy,
                                  (char *)&arg.driver_name[0],
                                  driver);
@@ -317,6 +319,7 @@ static void host_raw_init(int fd, enum usb_device_speed speed,
                                  device);
   arg.speed = speed;
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_INIT, &arg);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_INIT) fail");
@@ -326,6 +329,7 @@ static void host_raw_init(int fd, enum usb_device_speed speed,
 static int host_raw_run(int fd)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_RUN, 0);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_RUN) fail");
@@ -337,6 +341,7 @@ static int host_raw_run(int fd)
 static int host_raw_eventfetch(int fd, struct usb_raw_event_s *event)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EVENT_FETCH, event);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EVENT_FETCH) fail");
@@ -348,6 +353,7 @@ static int host_raw_eventfetch(int fd, struct usb_raw_event_s *event)
 static int host_raw_ep0read(int fd, struct usb_raw_ep_io_s *io)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP0_READ, io);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP0_READ)");
@@ -359,6 +365,7 @@ static int host_raw_ep0read(int fd, struct usb_raw_ep_io_s *io)
 static int host_raw_ep0write(int fd, struct usb_raw_ep_io_s *io)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP0_WRITE, io);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP0_WRITE) fail");
@@ -370,6 +377,7 @@ static int host_raw_ep0write(int fd, struct usb_raw_ep_io_s *io)
 static int host_raw_epenable(int fd, struct usb_endpoint_descriptor *desc)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP_ENABLE, desc);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP_ENABLE) fail");
@@ -381,6 +389,7 @@ static int host_raw_epenable(int fd, struct usb_endpoint_descriptor *desc)
 static int host_raw_epdisable(int fd, uint8_t epno)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP_DISABLE, epno);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP_DISABLE) fail");
@@ -392,6 +401,7 @@ static int host_raw_epdisable(int fd, uint8_t epno)
 static int host_raw_epread(int fd, struct usb_raw_ep_io_s *io)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP_READ, io);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP_READ) fail");
@@ -403,6 +413,7 @@ static int host_raw_epread(int fd, struct usb_raw_ep_io_s *io)
 static int host_raw_epwrite(int fd, struct usb_raw_ep_io_s *io)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP_WRITE, io);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP_WRITE) fail");
@@ -414,6 +425,7 @@ static int host_raw_epwrite(int fd, struct usb_raw_ep_io_s *io)
 static void host_raw_configure(int fd)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_CONFIGURE, 0);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_CONFIGURED) fail");
@@ -423,6 +435,7 @@ static void host_raw_configure(int fd)
 static void host_raw_vbusdraw(int fd, uint32_t power)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_VBUS_DRAW, power);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_VBUS_DRAW) fail");
@@ -432,6 +445,7 @@ static void host_raw_vbusdraw(int fd, uint32_t power)
 static int host_raw_epsinfo(int fd, struct usb_raw_eps_info_s *info)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EPS_INFO, info);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EPS_INFO) fail");
@@ -443,6 +457,7 @@ static int host_raw_epsinfo(int fd, struct usb_raw_eps_info_s *info)
 static int host_raw_ep0stall(int fd)
 {
   int rv = host_uninterruptible(ioctl, fd, USB_RAW_IOCTL_EP0_STALL, 0);
+
   if (rv < 0)
     {
       ERROR("ioctl(USB_RAW_IOCTL_EP0_STALL) fail");
@@ -815,6 +830,7 @@ int host_usbdev_epdisable(uint8_t epno)
   if (dev->fd >= 0)
     {
       struct usb_raw_ep_entry_s *entry = &dev->eps_entry[epno];
+
       ret = host_raw_epdisable(dev->fd, entry->raw_epid);
     }
 
@@ -947,5 +963,6 @@ struct host_usb_ctrlreq_s *host_usbdev_ep0read(void)
 void host_usbdev_epread_end(uint8_t epno)
 {
   struct usb_raw_gadget_dev_t *dev = &g_raw_gadget_dev;
+
   USB_RAW_FIFO_POP(&dev->eps_entry[epno].fifo);
 }

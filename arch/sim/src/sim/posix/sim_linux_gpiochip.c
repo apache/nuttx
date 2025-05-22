@@ -40,7 +40,7 @@
 #include <linux/types.h>
 #include <linux/gpio.h>
 
-#include "sim_gpiochip.h"
+#include "sim_hostgpiochip.h"
 #include "sim_internal.h"
 
 /****************************************************************************
@@ -308,6 +308,7 @@ bool host_gpiochip_irq_active(struct host_gpiochip_dev *priv, uint8_t pin)
     {
       struct gpio_v2_line_event ev;
       int fd = priv->line_fd[pin];
+
       memset(&ev, 0, sizeof(ev));
       if (host_uninterruptible(read, fd, &ev, sizeof(ev)) == sizeof(ev))
         {

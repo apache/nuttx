@@ -46,7 +46,7 @@
  * Public Types
  ****************************************************************************/
 
-struct sim_can_s
+struct host_can_s
 {
   int fd;
   bool ifup;
@@ -58,12 +58,12 @@ struct sim_can_s
 
 /* Host CAN interface */
 
-int host_can_init(struct sim_can_s *can, int devidx);
-int host_can_read(struct sim_can_s *can, void *frame);
-int host_can_send(struct sim_can_s *can, void *frame, size_t len);
-int host_can_ifup(struct sim_can_s *can);
-int host_can_ifdown(struct sim_can_s *can);
-bool host_can_avail(struct sim_can_s *can);
-int host_can_loopback(struct sim_can_s *can, bool enable);
+int host_can_init(struct host_can_s *can, int devidx);
+int host_can_read(struct host_can_s *can, void *frame);
+int host_can_send(struct host_can_s *can, void *frame, size_t len);
+int host_can_ifup(struct host_can_s *can);
+int host_can_ifdown(struct host_can_s *can);
+bool host_can_avail(struct host_can_s *can);
+int host_can_loopback(struct host_can_s *can, bool enable);
 
 #endif /* __ARCH_SIM_SRC_SIM_CAN_H */

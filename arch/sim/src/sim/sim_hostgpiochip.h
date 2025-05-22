@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/sim/src/sim/sim_gpiochip.h
+ * arch/sim/src/sim/sim_hostgpiochip.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,8 +20,8 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_SIM_SRC_SIM_GPIOCHIP_H
-#define __ARCH_SIM_SRC_SIM_GPIOCHIP_H
+#ifndef __ARCH_SIM_SRC_SIM_HOSTGPIOCHIP_H
+#define __ARCH_SIM_SRC_SIM_HOSTGPIOCHIP_H
 
 /****************************************************************************
  * Included Files

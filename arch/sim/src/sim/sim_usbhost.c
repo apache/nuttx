@@ -46,7 +46,7 @@
 #include <nuttx/usb/usbhost_trace.h>
 #include <nuttx/wqueue.h>
 
-#include "sim_usbhost.h"
+#include "sim_hostusbhost.h"
 #include "sim_internal.h"
 
 /****************************************************************************
