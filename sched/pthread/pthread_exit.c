@@ -129,6 +129,10 @@ void nx_pthread_exit(FAR void *exit_value)
 
   nxtask_exithook(tcb, status);
 
+  /* In nxtask_exithook, nxmutex_lock is used, and nxmutex_lock depends
+   * on nxsched_get_tcb. Therefore, release the PID after the hook.
+   */
+
   nxsched_releasepid(tcb->pid);
   up_exit(EXIT_SUCCESS);
 }
