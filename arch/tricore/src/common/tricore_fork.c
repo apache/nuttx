@@ -73,8 +73,6 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
   uintptr_t newtop;
   uintptr_t newsp;
   uintptr_t newbase;
-  uintptr_t pcxi;
-  irqstate_t flags;
   bool is_upper;
   int csa_cnt;
   int i;
@@ -90,16 +88,10 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
   DEBUGASSERT(oldtop > oldsp && oldsp >= oldbase);
   stackutil = oldtop - oldsp;
 
-  csa_cnt = 0;
-  for (pcxi = context->lcsa[TRICORE_CSA_NEXT]; (pcxi & FCX_FREE) != 0;
-       pcxi = tricore_csa2addr(pcxi)[TRICORE_CSA_NEXT])
-    {
-      csa_cnt++;
-    }
+  csa_cnt = ((uintptr_t)context->pucsa - oldbase) / TC_CONTEXT_SIZE;
+  csa_cnt++;
 
   sinfo("parent_csa_cnt=%d\n", csa_cnt);
-
-  uintptr_t *csa_list[csa_cnt + 1];
 
   /* Allocate and initialize a TCB & stack for the child task. */
 
@@ -122,52 +114,21 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
 
   sinfo("sp from=%zX to=%zX size=%zX\n", oldsp, newsp, stackutil);
 
-  flags = up_irq_save();
-
-  /* Release the initial context, the child resumes from the copied one */
-
-  tricore_reclaim_csa(tricore_addr2csa(child->xcp.regs));
-
-  /* Take csa_cnt + 1 CSAs from the free list, they are already linked */
-
-  UP_DSB();
-
-  pcxi      = tricore_mfcr(TRICORE_CPU_FCX);
-  csa_child = tricore_csa2addr(pcxi);
-
-  for (i = 0; i <= csa_cnt; i++)
-    {
-      DEBUGASSERT((pcxi & FCX_FREE) != 0);
-      csa_list[i] = csa_child;
-      pcxi      = csa_child[TRICORE_CSA_NEXT];
-      csa_child = tricore_csa2addr(pcxi);
-    }
-
-  tricore_mtcr(TRICORE_CPU_FCX, pcxi);
-
-  UP_ISB();
-
-  up_irq_restore(flags);
+  csa_parent = (void *)STACK_ALIGN_UP(oldbase);
+  csa_child  = (void *)STACK_ALIGN_UP(newbase);
 
   /* Copy whole csa chain */
 
-  csa_parent = tricore_csa2addr(context->lcsa[TRICORE_CSA_NEXT]);
-
-  for (i = csa_cnt - 1; i >= 0; i--)
-    {
-      uintptr_t *regs = csa_list[csa_cnt - i];
-
-      memcpy(regs, csa_parent, TC_CONTEXT_SIZE);
-      csa_parent = tricore_csa2addr(csa_parent[TRICORE_CSA_NEXT]);
-    }
+  memcpy(csa_child, csa_parent, TC_CONTEXT_SIZE * csa_cnt);
 
   /* Copy backuped parent csa */
 
-  memcpy(csa_list[0], (void *)context->lcsa, TC_CONTEXT_SIZE);
+  memcpy(&csa_child[TC_CONTEXT_REGS * csa_cnt], (void *)context->lcsa,
+         TC_CONTEXT_SIZE);
 
   /* Clear the Return value of child thread */
 
-  csa_list[0][REG_D2] = 0;
+  csa_child[csa_cnt * TC_CONTEXT_REGS + REG_D2] = 0;
 
   /* Increase the csa_cnt backuped from lcsa */
 
@@ -177,7 +138,7 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
 
   for (i = 0; i < csa_cnt; i++)
     {
-      uintptr_t *regs = csa_list[csa_cnt - 1 - i];
+      uintptr_t *regs = &csa_child[i * TC_CONTEXT_REGS];
       uintptr_t next_value;
 
       next_value  = regs[TRICORE_CSA_NEXT] & TRICORE_CSA_CHAIN_MASK;
@@ -192,7 +153,7 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
 
   for (i = csa_cnt - 1; i >= 0; i--)
     {
-      uintptr_t *regs = csa_list[csa_cnt - 1 - i];
+      uintptr_t *regs = &csa_child[i * TC_CONTEXT_REGS];
 
       if (is_upper)
         {
@@ -217,18 +178,10 @@ static pid_t tricore_fork(bool vfork, const struct fork_s *context)
       child->xcp.nsyscalls = parent->xcp.nsyscalls;
       for (index = 0; index < parent->xcp.nsyscalls; index++)
         {
-          csa_parent = (uintptr_t *)context->lcsa;
-          for (i = 0; i < csa_cnt; i++)
-            {
-              if (parent->xcp.syscall_regs[index] == csa_parent)
-                {
-                  child->xcp.syscall_regs[index] = csa_list[i];
-                  break;
-                }
+          uintptr_t syscall_reg = (uintptr_t)parent->xcp.syscall_regs[index];
 
-              csa_parent =
-                tricore_csa2addr(csa_parent[TRICORE_CSA_NEXT]);
-            }
+          syscall_reg = syscall_reg - oldbase + newbase;
+          child->xcp.syscall_regs[index] = (uintptr_t *)syscall_reg;
         }
     }
 #endif

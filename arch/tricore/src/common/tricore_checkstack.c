@@ -84,12 +84,11 @@ size_t tricore_stack_check(uintptr_t alloc, size_t size)
 
   /* Get the adjusted size based on the top and bottom of the stack */
 
-  size  = end - start;
+  size  = (end - start) >> 2;
 
-  /* RISC-V uses a push-down stack:  the stack grows toward lower addresses
-   * in memory.  We need to start at the lowest address in the stack memory
-   * allocation and search to higher addresses.  The first word we encounter
-   * that does not have the magic value is the high water mark.
+  /* In tricore, a csa linked list built on task's stack, so it is
+   * necessary to traverse the entire stack space instead of counting
+   * to the first non-STACK_COLOR address.
    */
 
   for (ptr = (uint32_t *)start, mark = (size >> 2);
@@ -150,7 +149,8 @@ size_t up_check_intstack(int cpu, size_t check_size)
       check_size = CONFIG_ARCH_INTERRUPTSTACK & ~15;
     }
 
-  return tricore_stack_check(up_get_intstackbase(cpu), check_size);
+  return tricore_stack_check(up_get_intstackbase(cpu),
+                             CONFIG_ARCH_INTERRUPTSTACK & ~15);
 }
 #endif
 

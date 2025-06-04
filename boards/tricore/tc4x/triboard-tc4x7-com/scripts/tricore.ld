@@ -28,8 +28,8 @@ ENTRY(__start)
 
 /* CPU0 only: program flash bank A, the data scratchpad RAM and a window of the
  * DLMU of CPU0.
- * The CSA, the interrupt stack and the idle stack are at the top of the
- * data scratchpad RAM, the heap below them.
+ * The interrupt stack and the idle stack are at the top of the data
+ * scratchpad RAM, the heap below them.
  */
 
 #define DSPR_ORIGIN 0x70000000
@@ -44,13 +44,10 @@ MEMORY
 
 REGION_ALIAS("DATA", dlmu)
 
-__csa_size    = 40K;
 __istack_size = CONFIG_ARCH_INTERRUPTSTACK;
 __ustack_size = CONFIG_IDLETHREAD_STACKSIZE;
 
-__csa_end     = ORIGIN(dspr) + LENGTH(dspr);
-__csa_begin   = __csa_end - __csa_size;
-__istack      = __csa_begin;
+__istack      = ORIGIN(dspr) + LENGTH(dspr);
 __ustack      = __istack - __istack_size;
 
 __ustack_end  = __ustack - __ustack_size;
@@ -180,11 +177,6 @@ SECTIONS
   .istack __istack - __istack_size (NOLOAD) :
   {
     . += __istack_size;
-  } > dspr
-
-  .csa __csa_begin (NOLOAD) :
-  {
-    . += __csa_size;
   } > dspr
 
   .clear_table :

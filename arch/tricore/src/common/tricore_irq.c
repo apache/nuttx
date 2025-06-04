@@ -61,7 +61,12 @@ static inline void tricore_color_intstack(void)
        size > 0;
        size -= sizeof(uint32_t))
     {
-      *ptr++ = INTSTACK_COLOR;
+      if (!TC_CONTEXT_ALIGNED(ptr))
+        {
+          *ptr = INTSTACK_COLOR;
+        }
+
+      ptr++;
     }
 }
 #else
@@ -287,6 +292,9 @@ void up_irqinitialize(void)
   tricore_cpucallinitialize();
 #  endif
 #endif
+
+  tricore_region_csainit((void *)up_get_intstackbase(this_cpu()),
+                         CONFIG_ARCH_INTERRUPTSTACK);
 
   tricore_color_intstack();
 

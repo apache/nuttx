@@ -329,8 +329,10 @@ noinstrument_function
 void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
 {
   struct tricore_trap_s trap;
+  uintptr_t saved_fcx;
+  uintptr_t saved_lcx;
   uintptr_t *regs;
-  bool from_task;
+  bool switch_csa;
 
   trap.taddr  = (uintptr_t)taddr;
   trap.tid    = tid;
@@ -343,12 +345,23 @@ void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
 
   regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
 
-  from_task = !(tricore_csa2addr(regs[REG_LPCXI])[REG_PSW] & PSW_IS);
-  if (from_task)
+  switch_csa = !(tricore_csa2addr(regs[REG_LPCXI])[REG_PSW] & PSW_IS);
+  if (switch_csa)
     {
+      uintptr_t istackbase = up_get_intstackbase(this_cpu());
+
       /* Update the current task's regs */
 
       g_running_task->xcp.regs = regs;
+
+      saved_fcx = tricore_mfcr(TRICORE_CPU_FCX);
+      saved_lcx = tricore_mfcr(TRICORE_CPU_LCX);
+
+      tricore_mtcr(TRICORE_CPU_FCX, tricore_addr2csa(istackbase));
+      tricore_mtcr(TRICORE_CPU_LCX,
+                   tricore_addr2csa(istackbase - FCD_RESERVE_SIZE +
+                                    CONFIG_ARCH_INTERRUPTSTACK));
+      UP_ISB();
     }
 
   /* Save trap info for coredump */
@@ -378,8 +391,12 @@ void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
         break;
     }
 
-  if (from_task)
+  if (switch_csa)
     {
+      tricore_mtcr(TRICORE_CPU_FCX, saved_fcx);
+      tricore_mtcr(TRICORE_CPU_LCX, saved_lcx);
+      UP_ISB();
+
       /* g_running_tasks[]->xcp.regs is about to become invalid
        * and will be marked as NULL to avoid misusage.
        */
