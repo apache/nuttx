@@ -43,6 +43,73 @@
 #include "tricore_internal.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* Define a csa switch wrapper function for isr. */
+
+#define TRICORE_INTERRUPT_DEFINE(isr)                                    \
+  static inline_function void isr##_internal(void);                      \
+  void isr(void)                                                         \
+  {                                                                      \
+    uintptr_t *regs =                                                    \
+      tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));                  \
+    uintptr_t saved_pcx;                                                 \
+    uintptr_t saved_lcx;                                                 \
+    bool switch_csa;                                                     \
+                                                                         \
+    switch_csa = !(tricore_csa2addr(regs[REG_LPCXI])[REG_PSW] & PSW_IS); \
+    if (switch_csa)                                                      \
+      {                                                                  \
+        uintptr_t istackbase = up_get_intstackbase(this_cpu());          \
+                                                                         \
+        saved_pcx = tricore_mfcr(TRICORE_CPU_PCXI);                      \
+        saved_lcx = tricore_mfcr(TRICORE_CPU_LCX);                       \
+        tricore_mtcr(TRICORE_CPU_FCX, tricore_addr2csa(istackbase));     \
+        tricore_mtcr(TRICORE_CPU_LCX,                                    \
+                     tricore_addr2csa(istackbase +                       \
+                                      CONFIG_ARCH_INTERRUPTSTACK -       \
+                                      FCD_RESERVE_SIZE));                \
+        UP_ISB();                                                        \
+      }                                                                  \
+                                                                         \
+    isr##_internal();                                                    \
+                                                                         \
+    if (switch_csa)                                                      \
+      {                                                                  \
+        if (g_switchcsa.pcx)                                             \
+          {                                                              \
+            saved_pcx = g_switchcsa.pcx;                                 \
+            saved_lcx = g_switchcsa.lcx;                                 \
+            g_switchcsa.pcx = 0;                                         \
+          }                                                              \
+        tricore_mtcr(TRICORE_CPU_PCXI, saved_pcx);                       \
+        tricore_mtcr(TRICORE_CPU_FCX, saved_pcx + 1);                    \
+        tricore_mtcr(TRICORE_CPU_LCX, saved_lcx);                        \
+        UP_ISB();                                                        \
+      }                                                                  \
+    tricore_jump_backto_link();                                          \
+  }                                                                      \
+  static inline_function void isr##_internal(void)
+
+/****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+struct csa_info
+{
+  uintptr_t pcx;
+  uintptr_t lcx;
+};
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static DEFINE_PER_CPU_BSS_BMP(struct csa_info, g_switchcsa);
+#define g_switchcsa this_cpu_var_bmp(g_switchcsa)
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -59,10 +126,8 @@
  *
  ****************************************************************************/
 
-void tricore_irq_direct(void)
+TRICORE_INTERRUPT_DEFINE(tricore_irq_direct)
 {
-  struct tcb_s **running_task = &g_running_task;
-  uintptr_t *regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
   int irq = tricore_irq_from_lasr();
 
   up_irq_enable();
@@ -70,7 +135,7 @@ void tricore_irq_direct(void)
   tricore_ack_irq(irq);
   irq_dispatch(irq, regs);
 
-  if (*running_task != this_task())
+  if (g_running_task != this_task())
     {
       cpu_set_t cpuset;
 
@@ -78,8 +143,6 @@ void tricore_irq_direct(void)
       CPU_SET(up_cpu_index(), &cpuset);
       up_trigger_irq(TRICORE_SCHEDIRQ, cpuset);
     }
-
-  tricore_jump_backto_link();
 }
 
 #endif /* CONFIG_ARCH_IRQPRIO */
@@ -100,14 +163,16 @@ void tricore_irq_direct(void)
  *
  ****************************************************************************/
 
-void tricore_irq_sched(void)
+TRICORE_INTERRUPT_DEFINE(tricore_irq_sched)
 {
   struct tcb_s **running_task = &g_running_task;
-  uintptr_t *regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
   struct tcb_s *tcb;
+  uintptr_t *regs;
 #ifndef CONFIG_ARCH_IRQPRIO
   int irq = tricore_irq_from_lasr();
 #endif
+
+  regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
 
   if (*running_task != NULL)
     {
@@ -168,20 +233,14 @@ void tricore_irq_sched(void)
       *running_task = tcb;
     }
 
-  /* The saved context may also reference a signal-delivery CSA. */
-
   tricore_restore_pprs(tcb);
-  tricore_mtcr(TRICORE_CPU_PCXI, tricore_addr2csa(tcb->xcp.regs));
-  UP_ISB();
+  g_switchcsa.pcx = tricore_addr2csa(tcb->xcp.regs);
+  g_switchcsa.lcx = tricore_addr2csa((uintptr_t)tcb->stack_base_ptr +
+                                     tcb->adj_stack_size -
+                                     FCD_RESERVE_SIZE);
 
-  /* (*running_task)->xcp.regs is about to become invalid and
-   * will be marked as NULL to avoid misusage. the same applies
-   * to (*running_task)->xcp.pprs.
-   */
-
-  (*running_task)->xcp.regs = NULL;
+  tcb->xcp.regs = NULL;
   tricore_change_pprs(*running_task, UINT32_MAX);
 
   board_autoled_off(LED_INIRQ);
-  tricore_jump_backto_link();
 }

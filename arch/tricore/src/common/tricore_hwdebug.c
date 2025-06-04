@@ -289,20 +289,17 @@ used_code static void tricore_trevt_match(void)
   uintptr_t *regs;
   bool switch_csa;
   int evtsrc;
-  int cpu;
 
   /* Save lower csa context. */
 
   __asm__ __volatile__ ("svlcx\n\t");
-
-  cpu = this_cpu();
 
   /* Switch to istack csa list. */
 
   switch_csa = !(g_trevt_debug.dcx[1] & PSW_IS);
   if (switch_csa)
     {
-      uintptr_t istackbase = up_get_intstackbase(cpu);
+      uintptr_t istackbase = up_get_intstackbase(this_cpu());
 
       saved_fcx = tricore_mfcr(TRICORE_CPU_FCX);
       saved_lcx = tricore_mfcr(TRICORE_CPU_LCX);
@@ -316,8 +313,8 @@ used_code static void tricore_trevt_match(void)
 
   /* Save regs by software due to separate hardware process of debug trap */
 
-  regs = tricore_csa2addr(
-           tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI))[0]);
+  regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
+  regs = tricore_csa2addr(regs[0]);
   memcpy(context, regs, XCPTCONTEXT_SIZE);
 
   context[REG_UPCXI]                 = g_trevt_debug.dcx[0];

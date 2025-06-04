@@ -333,19 +333,23 @@ tricore_boot_cpu:
 	mtcr	TRICORE_CPU_PSW, %d0			/* psw */
 	isync
 
-	mov32d	%d1, __csa_begin
-	mov32d	%d2, __csa_end
-	mov	%d0, %d1
-	addr2csa	%d0, %d4
-	mtcr	TRICORE_CPU_FCX, %d0			/* fcx */
+	/* Set up CSA-related registers. */
+
+	mov.d	%d1, %a2
+	addi	%d2, %d1, -CONFIG_IDLETHREAD_STACKSIZE
+	addr2csa	%d2, %d4
+	mtcr	TRICORE_CPU_FCX, %d2			/* fcx */
 	isync
 
-	addi	%d3, %d2, -FCD_RESERVE_SIZE
-	addr2csa	%d3, %d4
-	mtcr	TRICORE_CPU_LCX, %d3			/* lcx */
+	addi	%d2, %d1, -FCD_RESERVE_SIZE
+	addr2csa	%d2, %d4
+	mtcr	TRICORE_CPU_LCX, %d2			/* lcx */
 	isync
 
-	mov.a	%a2, %d1
+	addi	%d0, %d1, -CONFIG_IDLETHREAD_STACKSIZE + TC_CONTEXT_SIZE - 1
+	andn	%d0, %d0, TC_CONTEXT_SIZE - 1
+	andn	%d2, %d1, TC_CONTEXT_SIZE - 1
+	mov.a	%a2, %d0
 	mov.a	%a3, %d2
 	tricore_csainit	%a2, %a3, %d5, %d4
 

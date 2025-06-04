@@ -26,8 +26,8 @@
 
 /* The memory map of tricore.ld for the TASKING locator.
  * CPU0 only: program flash bank A and the data scratchpad RAM of CPU0.
- * The CSA, the interrupt stack and the idle stack are at the top of the
- * data scratchpad RAM, the heap below them.
+ * The interrupt stack and the idle stack are at the top of the data
+ * scratchpad RAM, the heap below them.
  */
 
 #define PFLS_BASE       0x80000000
@@ -36,13 +36,10 @@
 #define DSPR_BASE     0x70000000
 #define DSPR_SIZE     240k
 
-#define CSA_SIZE        40k
 #define ISTACK_SIZE     CONFIG_ARCH_INTERRUPTSTACK
 #define USTACK_SIZE     CONFIG_IDLETHREAD_STACKSIZE
 
-#define CSA0_END        (DSPR_BASE + DSPR_SIZE)
-#define CSA0            (CSA0_END - CSA_SIZE)
-#define ISTACK0         CSA0
+#define ISTACK0         (DSPR_BASE + DSPR_SIZE)
 #define ISTACK0_END     (ISTACK0 - ISTACK_SIZE)
 #define USTACK0         ISTACK0_END
 #define USTACK0_END     (USTACK0 - USTACK_SIZE)
@@ -160,11 +157,6 @@ section_layout mpe:tc0:linear
     reserved "istack" (size = ISTACK_SIZE);
   }
 
-  group csa_area (ordered, run_addr = CSA0)
-  {
-    reserved "csa" (size = CSA_SIZE);
-  }
-
   "__traptab_cpu" := PFLS_BASE + 0x2000;
 #ifdef CONFIG_ARCH_IRQPRIO
   "__inttab_cpu" := PFLS_BASE;
@@ -184,8 +176,6 @@ section_layout mpe:tc0:linear
   "_eheap" := USTACK0_END;
   "__ustack" := USTACK0;
   "__istack" := ISTACK0;
-  "__csa_begin" := CSA0;
-  "__csa_end" := CSA0_END;
   "__ustack_end" := USTACK0_END;
   "__istack_end" := ISTACK0_END;
 
