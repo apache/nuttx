@@ -49,12 +49,13 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
   FAR struct mm_delayhead_s *delay;
   FAR struct mm_delaynode_s *tmp = mem;
   irqstate_t flags;
+  bool bypass;
 
   /* Delay the deallocation until a more appropriate time. */
 
   flags = mm_lock_irq(heap);
   delay = get_delayhead(heap);
-  kasan_bypass(true);
+  bypass = kasan_bypass(true);
 
 #ifdef CONFIG_DEBUG_ASSERTIONS
 #  ifdef CONFIG_MM_HEAP_MEMPOOL
@@ -87,7 +88,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
   delay->delaycount++;
 #endif
 
-  kasan_bypass(false);
+  kasan_bypass(bypass);
   mm_unlock_irq(heap, flags);
 #endif
 }
@@ -111,6 +112,7 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
   FAR struct mm_freenode_s *next;
   size_t nodesize;
   size_t prevsize;
+  bool bypass;
 
   /* Free mempool blk first */
 
@@ -132,7 +134,7 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
       return;
     }
 
-  kasan_bypass(true);
+  bypass = kasan_bypass(true);
   nodesize = mm_malloc_size(heap, mem);
 #if defined(CONFIG_MM_FILL_ALLOCATIONS) && CONFIG_MM_FREE_DELAYCOUNT_MAX == 0
   /* With the delay count enabled, mm_free() has already filled and
@@ -239,7 +241,7 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   mm_addfreechunk(heap, node);
 
-  kasan_bypass(false);
+  kasan_bypass(bypass);
   mm_unlock(heap);
 }
 
