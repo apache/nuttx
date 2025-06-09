@@ -908,11 +908,13 @@ FAR void *mempool_zallocate_throttled(FAR struct mempool_s *pool,
 void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 {
   irqstate_t flags;
+  bool bypass;
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
 
   /* Backward to real record, not really free, blk don't have to update */
 
+  bypass = kasan_bypass(true);
   record = mempool_get_record_from_block(blk);
 
   /* Check double free or out of out of bounds */
@@ -926,6 +928,8 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
     }
 
   mempool_record(pool, record, MEMPOOL_MAGIC_FREE);
+#else
+  bypass = kasan_bypass(true);
 #endif
 
   flags = spin_lock_irqsave_notrace(&pool->lock);
@@ -944,6 +948,7 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
   sq_addlast(blk, &pool->queue);
 
   kasan_poison(blk, pool->blocksize);
+  kasan_bypass(bypass);
   spin_unlock_irqrestore_notrace(&pool->lock, flags);
   if (mempool_can_wait(pool))
     {
@@ -1098,11 +1103,13 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
 {
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   irqstate_t flags;
+  bool bypass;
 
   DEBUGASSERT(pool != NULL && info != NULL);
   mempool_try_init(pool);
 
   flags = spin_lock_irqsave_notrace(&pool->lock);
+  bypass = kasan_bypass(true);
   info->ordblks = sq_count(&pool->queue);
   info->aordblks = pool->nalloc;
   info->arena = sq_count(&pool->equeue) * MEMPOOL_HEADER_SIZE +
@@ -1114,6 +1121,7 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
       info->throttle = info->ordblks - pool->throttle;
     }
 
+  kasan_bypass(bypass);
   spin_unlock_irqrestore_notrace(&pool->lock, flags);
   info->sizeblks = blocksize;
   if (mempool_can_wait(pool))
@@ -1347,9 +1355,12 @@ int mempool_deinit(FAR struct mempool_s *pool)
   FAR sq_entry_t *blk;
   size_t count = 0;
   int ret = -EBUSY;
+  bool bypass;
 
   if (pool->nalloc == 0u)
     {
+      bypass = kasan_bypass(true);
+
       /* The initial blocks are only queued when mempool_init() allocated
        * them; a caller-provided initialbase is not part of equeue, so the
        * queued chunks are all expansions of expandsize blocks.
@@ -1390,6 +1401,7 @@ int mempool_deinit(FAR struct mempool_s *pool)
           nxsem_destroy(&pool->waitsem);
         }
 
+      kasan_bypass(bypass);
       pool->init = false;
       ret = OK;
     }
