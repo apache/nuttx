@@ -61,6 +61,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
   size_t mask;
   size_t allocsize;
   size_t newsize;
+  bool bypass;
 
   /* Treat zero as a request for the natural malloc alignment.  Some
    * internal callers pass zero when no extra alignment is required.
@@ -166,7 +167,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
       return NULL;
     }
 
-  kasan_bypass(true);
+  bypass = kasan_bypass(true);
 
   /* Get the node associated with the allocation and the next node after
    * the allocation.
@@ -299,7 +300,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
   sched_note_heap_alloc(heap, (FAR void *)alignedchunk, size,
                         heap->mm_curused);
 
-  kasan_bypass(false);
+  kasan_bypass(bypass);
   mm_unlock(heap);
 
   MM_RECORD(heap, node);
