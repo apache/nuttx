@@ -448,7 +448,6 @@ void up_irqinitialize(void)
   irq_attach(IMX9_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(IMX9_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(IMX9_IRQ_PENDSV, imx9_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(IMX9_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(IMX9_IRQ_RESERVED, imx9_reserved, NULL);
 #endif

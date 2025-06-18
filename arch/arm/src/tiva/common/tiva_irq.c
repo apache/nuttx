@@ -469,7 +469,6 @@ void up_irqinitialize(void)
   irq_attach(TIVA_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(TIVA_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(TIVA_IRQ_PENDSV, tiva_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(TIVA_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(TIVA_IRQ_RESERVED, tiva_reserved, NULL);
 #endif

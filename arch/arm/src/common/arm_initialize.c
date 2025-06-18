@@ -130,6 +130,10 @@ void up_initialize(void)
 
   arm_l2ccinitialize();
 
+#ifdef CONFIG_ARCH_HAVE_DEBUG
+  arm_enable_dbgmonitor();
+#endif
+
   /* Register the panic notifier that switches to the non-secure world on a
    * secure-world crash.  Resolves to a no-op when no secure-monitor backend
    * is linked (e.g. ARMv8-A AArch32 where the monitor lives in TF-A).

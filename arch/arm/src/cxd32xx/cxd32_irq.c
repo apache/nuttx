@@ -307,7 +307,6 @@ void up_irqinitialize(void)
   irq_attach(CXD32_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(CXD32_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(CXD32_IRQ_PENDSV, cxd32_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(CXD32_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(CXD32_IRQ_RESERVED, cxd32_reserved, NULL);
 #endif
@@ -339,6 +338,7 @@ void up_disable_irq(int irq)
   if (irq >= CXD32_IRQ_EXTINT)
     {
       irqstate_t flags = spin_lock_irqsave(&g_cxd32_lock);
+
       irq -= CXD32_IRQ_EXTINT;
       bit  = 1 << (irq & 0x1f);
 
@@ -378,6 +378,7 @@ void up_enable_irq(int irq)
   if (irq >= CXD32_IRQ_EXTINT)
     {
       irqstate_t flags = spin_lock_irqsave(&g_cxd32_lock);
+
       irq -= CXD32_IRQ_EXTINT;
       bit  = 1 << (irq & 0x1f);
 
