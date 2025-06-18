@@ -487,7 +487,6 @@ void up_irqinitialize(void)
   irq_attach(GD32W51X_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(GD32W51X_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(GD32W51X_IRQ_PENDSV, gd32w51x_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(GD32W51X_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(GD32W51X_IRQ_RESERVED, gd32w51x_reserved, NULL);
 #endif

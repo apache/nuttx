@@ -491,7 +491,6 @@ void up_irqinitialize(void)
   irq_attach(NXXX_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(NXXX_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(NXXX_IRQ_PENDSV, nxxx_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(NXXX_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(NXXX_IRQ_RESERVED, nxxx_reserved, NULL);
 #endif

@@ -341,7 +341,6 @@ void up_irqinitialize(void)
   irq_attach(LPC43_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(LPC43_IRQ_USAGEFAULT, arm_usagefault, NULL);
   irq_attach(LPC43_IRQ_PENDSV, lpc43_pendsv, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(LPC43_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(LPC43_IRQ_RESERVED, lpc43_reserved, NULL);
 #endif

@@ -349,7 +349,6 @@ void up_irqinitialize(void)
 #endif
   irq_attach(NRF54L_IRQ_BUSFAULT, arm_busfault, NULL);
   irq_attach(NRF54L_IRQ_USAGEFAULT, arm_usagefault, NULL);
-  arm_enable_dbgmonitor();
   irq_attach(NRF54L_IRQ_DBGMONITOR, arm_dbgmonitor, NULL);
   irq_attach(NRF54L_IRQ_RESERVED, nrf54l_reserved, NULL);
 #endif
