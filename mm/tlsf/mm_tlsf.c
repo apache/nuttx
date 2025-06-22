@@ -209,6 +209,17 @@ struct mm_memdump_priv_s
 #endif
 };
 
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static int mm_lock(FAR struct mm_heap_s *heap);
+static void mm_unlock(FAR struct mm_heap_s *heap);
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
 static inline_function
 void memdump_info_pool(FAR struct mm_memdump_priv_s *priv,
@@ -230,17 +241,6 @@ void memdump_dump_pool(FAR struct mm_memdump_priv_s *priv,
 #  define memdump_info_pool(priv,heap)
 #  define memdump_dump_pool(priv,heap)
 #endif
-
-/****************************************************************************
- * Private Function Prototypes
- ****************************************************************************/
-
-static int mm_lock(FAR struct mm_heap_s *heap);
-static void mm_unlock(FAR struct mm_heap_s *heap);
-
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
 
 #if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
 
@@ -353,11 +353,9 @@ static void memdump_dump_biggestnodes(FAR struct mm_memdump_priv_s *priv)
 
   priv->info.aordblks = priv->filled;
 }
-
 #endif
 
 #ifdef CONFIG_MM_RECORD
-
 /****************************************************************************
  * Name: memdump_backtrace
  ****************************************************************************/
@@ -365,11 +363,11 @@ static void memdump_dump_biggestnodes(FAR struct mm_memdump_priv_s *priv)
 static void memdump_backtrace(FAR struct mm_heap_s *heap,
                               FAR struct memdump_record_s *buf)
 {
-#ifdef CONFIG_MM_RECORD_PID
+#  ifdef CONFIG_MM_RECORD_PID
   buf->pid = _SCHED_GETTID();
-#endif
+#  endif
   MM_INCSEQNO(buf);
-#ifdef CONFIG_MM_RECORD_STACK
+#  ifdef CONFIG_MM_RECORD_STACK
   if (heap->mm_procfs.backtrace)
     {
       buf->stack = backtrace_record(CONFIG_MM_RECORD_STACK_SKIP);
@@ -519,7 +517,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
 
   /* Test if the delayed is empty */
 
-  ret = tmp != NULL;
+  ret = !!tmp;
 
   while (tmp)
     {
@@ -652,17 +650,17 @@ static int mm_lock(FAR struct mm_heap_s *heap)
 
   if (up_interrupt_context())
     {
-#if !defined(CONFIG_SMP)
+#  ifndef CONFIG_SMP
       /* Check the mutex value, if held by someone, then return false.
        * Or, touch the heap internal data directly.
        */
 
       return nxmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
-#else
+#  else
       /* Can't take mutex in SMP interrupt handler */
 
       return -EAGAIN;
-#endif
+#  endif
     }
   else
 #endif
@@ -1455,7 +1453,7 @@ struct mallinfo_task mm_mallinfo_task(FAR struct mm_heap_s *heap,
 #if CONFIG_MM_REGIONS > 1
   int region;
 #else
-#define region 0
+#  define region 0
 #endif
 
   free_delaylist(heap, true);
@@ -2032,10 +2030,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
                              heap->mm_curused);
     }
 
-#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
-#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+#if defined(CONFIG_FS_PROCFS) && (defined(CONFIG_BUILD_FLAT) || \
+    defined(__KERNEL__)) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
   procfs_unregister_meminfo(&heap->mm_procfs);
-#  endif
 #endif
   nxmutex_destroy(&heap->mm_lock);
   tlsf_destroy(&heap->mm_tlsf);
