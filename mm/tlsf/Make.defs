@@ -33,6 +33,8 @@ $(TLSF):
 	$(Q) patch -p0 < tlsf/0003-Support-customize-FL_INDEX_MAX-to-reduce-the-memory-.patch
 	$(Q) patch -p0 < tlsf/0004-Add-tlsf_extend_pool-function.patch
 	$(Q) patch -p0 < tlsf/0005-Fix-warnining-on-implicit-pointer-conversion.patch
+	$(Q) patch -p0 < tlsf/0006-Add-tlsf_largest_free_block-api.patch
+	$(Q) patch -p0 < tlsf/0007-Floor-tlsf_largest_free_block-to-a-satisfiable-request-size.patch
 context::$(TLSF)
 
 distclean::

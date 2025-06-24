@@ -1,0 +1,78 @@
+From 5ff93823ca241d81f7962fe701a8cf3abad0e613 Mon Sep 17 00:00:00 2001
+From: Bowen Wang <wangbowen6@xiaomi.com>
+Date: Thu, 25 Jun 2026 10:52:21 +0800
+Subject: [PATCH] tlsf: floor tlsf_largest_free_block to a satisfiable request
+ size
+
+tlsf_largest_free_block returned the raw size of the largest free block,
+but tlsf_malloc rounds a request up to the next second-level size class
+before searching and only visits lists at or above that class. A request
+equal to the raw block size therefore lands in a higher, empty class and
+fails, so the returned value could not be passed straight to tlsf_malloc.
+
+Round the result down to the block's own size-class boundary, which is
+the largest request the block is guaranteed to satisfy. No header size is
+subtracted: a used block borrows the next block's prev_phys_block field,
+so block_size already is the usable payload.
+
+Signed-off-by: Bowen Wang <wangbowen6@xiaomi.com>
+---
+ tlsf.c | 29 +++++++++++++++++++++++++++--
+ 1 file changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/tlsf.c tlsf/tlsf/tlsf.c
+index 27bbd13..837b6fa 100644
+--- a/tlsf.c
++++ tlsf/tlsf/tlsf.c
+@@ -949,6 +949,31 @@ TLSF_API size_t tlsf_block_size(void* ptr)
+ 	return size;
+ }
+ 
++/*
++** Floor a free block's size to the largest request that tlsf_malloc is
++** guaranteed to satisfy from that block. tlsf_malloc rounds the request up
++** to the next second-level size class before searching, and the search only
++** visits lists at or above that class, so a request equal to the raw block
++** size lands in a higher (empty) class and fails. Rounding down to the
++** block's own class boundary keeps the request in the same class so the
++** block can serve it. The block size needs no header subtraction: a used
++** block borrows the next block's prev_phys_block field, so block_size is the
++** usable payload.
++*/
++static size_t block_request_floor(size_t block_sz)
++{
++	size_t step;
++	if (block_sz < SMALL_BLOCK_SIZE)
++	{
++		step = ALIGN_SIZE;
++	}
++	else
++	{
++		step = (size_t)1 << (tlsf_fls_sizet(block_sz) - SL_INDEX_COUNT_LOG2);
++	}
++	return block_sz & ~(step - 1);
++}
++
+ TLSF_API size_t tlsf_largest_free_block(tlsf_t tlsf)
+ {
+ 	control_t* control = tlsf_cast(control_t*, tlsf);
+@@ -973,14 +998,14 @@ TLSF_API size_t tlsf_largest_free_block(tlsf_t tlsf)
+ 					max_block = block_sz;
+ 					if (max_block >= upper_bound)
+ 					{
+-						return max_block;
++						return block_request_floor(max_block);
+ 					}
+ 				}
+ 				block = block->next_free;
+ 			}
+ 		}
+ 	}
+-	return max_block;
++	return block_request_floor(max_block);
+ }
+ 
+ TLSF_API int tlsf_check_pool(pool_t pool)
+-- 
+2.43.0
+
