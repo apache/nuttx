@@ -130,8 +130,6 @@ extern "C"
 {
 #endif
 
-extern struct hostent g_hostent;
-extern char g_hostbuffer[CONFIG_NETDB_BUFSIZE];
 extern const struct services_db_s g_services_db[];
 
 /****************************************************************************
