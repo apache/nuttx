@@ -92,9 +92,10 @@ static int get_path_tokens(FAR char *path,
                            FAR char **tokens, size_t max_tokens)
 {
   size_t token_count = 0;
+  FAR char *saveptr;
   FAR char *token;
 
-  token = strtok(path, "/");
+  token = strtok_r(path, "/", &saveptr);
   while (token != NULL)
     {
       if (token_count >= max_tokens)
@@ -103,7 +104,7 @@ static int get_path_tokens(FAR char *path,
         }
 
       tokens[token_count++] = token;
-      token = strtok(NULL, "/");
+      token = strtok_r(NULL, "/", &saveptr);
     }
 
   tokens[token_count] = NULL;

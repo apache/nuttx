@@ -829,11 +829,13 @@ int stm32_rtc_rdalarm(FAR struct alm_rdalarm_s *alminfo)
     {
       case 0:
         {
+          struct tm tm;
+
           regvals.cnth = getreg16(STM32_RTC_ALRH);
           regvals.cntl = getreg16(STM32_RTC_ALRL);
           tp.tv_sec    = regvals.cnth << 16 | regvals.cntl;
-          memcpy(alminfo->ar_time, gmtime(&tp.tv_sec),
-                 sizeof(struct tm));
+          gmtime_r(&tp.tv_sec, &tm);
+          memcpy(alminfo->ar_time, &tm, sizeof(struct tm));
           ret = OK;
         }
         break;

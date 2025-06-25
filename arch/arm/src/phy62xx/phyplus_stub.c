@@ -92,6 +92,7 @@ static int phyplus_parse_gpio_param(char *buff,
                 struct phyplus_gpio_param_s *gpio_param)
 {
   char *ptr;
+  char *saveptr;
   int temp_val;
 
   /* setup default params.. */
@@ -101,7 +102,7 @@ static int phyplus_parse_gpio_param(char *buff,
   gpio_param->trig_mode = POL_FALLING;
   gpio_param->default_val = 0;
   gpio_param->pin_pull = GPIO_FLOATING;
-  ptr = strtok(buff, ",");
+  ptr = strtok_r(buff, ",", &saveptr);
   if (ptr != NULL)
     {
       if (0 == strncmp("idx", ptr, 3))
@@ -202,7 +203,7 @@ static int phyplus_parse_gpio_param(char *buff,
       return -1;
     }
 
-  while ((ptr = strtok(NULL, ",")))
+  while ((ptr = strtok_r(NULL, ",", &saveptr)))
     {
       if (0 == strncmp("idx", ptr, 3))
         {
@@ -311,6 +312,7 @@ static int phyplus_parse_timer_param(
                char *buff, struct AP_TIM_TYPEDEF *timer_param)
 {
   char *ptr;
+  char *saveptr;
   int temp_val;
 
   /* setup default params.. */
@@ -321,7 +323,7 @@ static int phyplus_parse_timer_param(
   timer_param->mode = 0;       /* 0:freerun, 1:count */
   timer_param->value = 0;
 
-  ptr = strtok(buff, ",");
+  ptr = strtok_r(buff, ",", &saveptr);
   if (ptr != NULL)
     {
       if (0 == strncmp("idx", ptr, 3))
@@ -397,7 +399,7 @@ static int phyplus_parse_timer_param(
         }
     }
 
-  while (ptr = strtok(NULL, ","))
+  while (ptr = strtok_r(NULL, ",", &saveptr))
     {
       if (ptr != NULL)
         {
@@ -609,6 +611,7 @@ static ssize_t phyplus_stub_write(struct file *filep,
 
   int ret = 0;
   static int cmd_pos = 0;
+
   inode = filep->f_inode;
   DEBUGASSERT(inode->i_private != NULL);
 
@@ -687,51 +690,53 @@ static off_t phyplus_stub_seek(struct file *filep, off_t offset,
 static int phyplus_stub_ioctl(struct file *filep, int cmd,
                               unsigned long arg)
 {
-    struct inode *inode;
-    int ret = 0;
+  struct inode *inode;
+  int ret = 0;
 
-      /* irqstate_t flags;
-       * pid_t pid;
-       * int i;
-       * int j = 0;
-       */
+  /* irqstate_t flags;
+   * pid_t pid;
+   * int i;
+   * int j = 0;
+   */
 
-    inode = filep->f_inode;
-    DEBUGASSERT(inode->i_private != NULL);
+  inode = filep->f_inode;
+  DEBUGASSERT(inode->i_private != NULL);
 
-    struct phyplus_gpio_param_s *phyplus_gpio =
-            (struct phyplus_gpio_param_s *)arg;
+  struct phyplus_gpio_param_s *phyplus_gpio =
+          (struct phyplus_gpio_param_s *)arg;
 #if 0
-    struct phyplus_timer_param_s *phyplus_timer =
-            (struct phyplus_timer_param_s *)arg;
+  struct phyplus_timer_param_s *phyplus_timer =
+          (struct phyplus_timer_param_s *)arg;
 #endif
 
-    switch (cmd)
+  switch (cmd)
     {
-        case PHYPLUS_GPIO_REGISTER:
-            ret = phyplus_gpio_register(phyplus_gpio);
-            break;
+      case PHYPLUS_GPIO_REGISTER:
+        ret = phyplus_gpio_register(phyplus_gpio);
+        break;
 
-        case PHYPLUS_GPIO_UNREGISTER:
-            ret = phyplus_gpio_unregister(phyplus_gpio);
-            break;
-        case PHYPLUS_TIMER_REGISTER:
+      case PHYPLUS_GPIO_UNREGISTER:
+        ret = phyplus_gpio_unregister(phyplus_gpio);
+        break;
+
+      case PHYPLUS_TIMER_REGISTER:
 
         /* ret = phyplus_timer_register(phyplus_timer); */
 
-            break;
-        case PHYPLUS_TIMER_UNREGISTER:
+        break;
+
+      case PHYPLUS_TIMER_UNREGISTER:
 
         /* ret = phyplus_timer_unregister(phyplus_timer); */
 
-            break;
+        break;
 
-        /* Unrecognized command */
+      /* Unrecognized command */
 
       default:
         ret = -ENOTTY;
         break;
-      }
+    }
 
   return ret;
 }
@@ -751,6 +756,7 @@ static int phyplus_stub_ioctl(struct file *filep, int cmd,
 int phyplus_stub_register(void)
 {
   char devname[16];
+
   snprintf(devname, sizeof(devname), "/dev/phyplus");
   return register_driver(devname, &g_stub_drvrops, 0600, NULL);
 }
@@ -773,6 +779,7 @@ int phyplus_stub_register(void)
 void phyplus_stub_unregister(void)
 {
   char devname[16];
+
   snprintf(devname, sizeof(devname), "/dev/phyplus");
   unregister_driver(devname);
 }
@@ -780,6 +787,7 @@ void phyplus_stub_unregister(void)
 int phyplus_stub_init(void)
 {
   int ret = 0;
+
   phyplus_stub_register();
 
   return ret;
