@@ -46,10 +46,19 @@
  *                 most significant to least significant.
  */
 
+/* The double-underscore names alias the canonical macros rather than
+ * repeating their values: a third-party header that defines them
+ * again after this one then matches token for token, not a conflict.
+ */
+
 #define LITTLE_ENDIAN         1234
-#define __LITTLE_ENDIAN       1234
+#ifndef __LITTLE_ENDIAN
+#  define __LITTLE_ENDIAN     LITTLE_ENDIAN
+#endif
 #define BIG_ENDIAN            4321
-#define __BIG_ENDIAN          4321
+#ifndef __BIG_ENDIAN
+#  define __BIG_ENDIAN        BIG_ENDIAN
+#endif
 
 /* Common byte swapping macros */
 
@@ -91,7 +100,9 @@
 /* Big-endian byte order */
 
 #  define BYTE_ORDER          BIG_ENDIAN
-#  define __BYTE_ORDER        __BIG_ENDIAN
+#ifndef __BYTE_ORDER
+#  define __BYTE_ORDER        BYTE_ORDER
+#endif
 
 /* Big-endian byte order macros */
 
@@ -114,7 +125,9 @@
 /* Little-endian byte order */
 
 #  define BYTE_ORDER          LITTLE_ENDIAN
-#  define __BYTE_ORDER        __LITTLE_ENDIAN
+#ifndef __BYTE_ORDER
+#  define __BYTE_ORDER        BYTE_ORDER
+#endif
 
 /* Little-endian byte order macros */
 

@@ -58,13 +58,6 @@ extern "C"
 {
 #endif
 
-/* Data for non-reentrant group functions */
-
-extern int g_passwd_index;
-extern struct passwd g_passwd;
-extern struct spwd g_spwd;
-extern char g_passwd_buffer[CONFIG_LIBC_PASSWD_LINESIZE];
-
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

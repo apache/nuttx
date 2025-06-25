@@ -1993,23 +1993,23 @@ static void get_current_framesize(FAR struct isx012_dev_s *priv,
                                   FAR uint16_t *h)
 {
   uint16_t w_addr = HSIZE_MONI;
-  uint16_t h_addr = VSIZE_MONI;
+  uint16_t haddr = VSIZE_MONI;
 
   switch (priv->mode)
     {
       case REGVAL_MODESEL_MON:
         w_addr = HSIZE_MONI;
-        h_addr = VSIZE_MONI;
+        haddr = VSIZE_MONI;
         break;
 
       case REGVAL_MODESEL_MOV:
         w_addr = HSIZE_MOVIE;
-        h_addr = VSIZE_MOVIE;
+        haddr = VSIZE_MOVIE;
         break;
 
       case REGVAL_MODESEL_CAP:
         w_addr = HSIZE_CAP;
-        h_addr = VSIZE_CAP;
+        haddr = VSIZE_CAP;
         break;
 
       default:
@@ -2020,7 +2020,7 @@ static void get_current_framesize(FAR struct isx012_dev_s *priv,
     }
 
   *w = isx012_getreg(priv, w_addr, 2);
-  *h = isx012_getreg(priv, h_addr, 2);
+  *h = isx012_getreg(priv, haddr, 2);
 }
 
 static uint32_t restore_spot_position(uint8_t regval,

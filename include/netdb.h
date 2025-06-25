@@ -305,9 +305,11 @@ extern "C"
  * Issue 7, 2018 edition.
  */
 
-/* REVISIT:  This should at least be per-task? */
-
+#ifdef CONFIG_LIBC_NETDB
+#  define h_errno (*get_h_errno())
+#else
 extern int h_errno;
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
@@ -320,8 +322,8 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
              sa_family_t af);
 
 #ifdef CONFIG_LIBC_NETDB
+FAR int             *get_h_errno(void);
 #if 0 /* None of these are yet supported */
-
 void                 endhostent(void);
 void                 endnetent(void);
 void                 endprotoent(void);

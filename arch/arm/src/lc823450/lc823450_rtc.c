@@ -172,6 +172,7 @@ volatile bool g_rtc_enabled = false;
 static void tm_divider(struct tm *tm, int divn, int divm)
 {
   time_t tt;
+
   tt = timegm(tm);
   tt = tt * divn / divm;
   gmtime_r(&tt, tm);
@@ -206,8 +207,8 @@ static void rtc_pmnotify(struct pm_callback_s *cb, enum pm_state_e pmstate)
         up_rtc_set_default_datetime(&tm);
         break;
 
-    default:
-      break;
+      default:
+        break;
     }
 }
 #endif /* CONFIG_RTC_SAVE_DEFAULT */
@@ -231,6 +232,7 @@ static void rtc_pmnotify(struct pm_callback_s *cb, enum pm_state_e pmstate)
 static int rtc_interrupt(int irq, void *context, void *arg)
 {
   struct tm tm;
+
   up_rtc_getdatetime(&tm);
 
   rtcinfo("RTCSTAT = 0x%02x (%04d/%02d/%02d %02d:%02d:%02d)\n",
@@ -513,12 +515,13 @@ int up_rtc_getdatetime(struct tm *tp)
 int up_rtc_settime(const struct timespec *ts)
 {
   struct tm *tp;
+  struct tm tm;
 
 #ifdef CONFIG_ALARM_DEV
   alarm_before_rtc_change();
 #endif /* CONFIG_ALARM_DEV */
 
-  tp = gmtime(&ts->tv_sec);
+  tp = gmtime_r(&ts->tv_sec, &tm);
 
 #ifdef CONFIG_RTC_DIV
   tm_divider(tp, CONFIG_RTC_DIV_M, CONFIG_RTC_DIV_N);
@@ -585,13 +588,14 @@ int up_rtc_setalarm(const struct timespec *ts, alarmcb_t callback)
 {
   irqstate_t   flags;
   struct tm *tp;
+  struct tm tm;
 
   if (g_alarmcb)
     {
       return -EBUSY;
     }
 
-  tp = gmtime(&ts->tv_sec);
+  tp = gmtime_r(&ts->tv_sec, &tm);
 
 #ifdef CONFIG_RTC_DIV
   tm_divider(tp, CONFIG_RTC_DIV_M, CONFIG_RTC_DIV_N);
@@ -641,6 +645,7 @@ int up_rtc_setalarm(const struct timespec *ts, alarmcb_t callback)
 int up_rtc_cancelalarm(void)
 {
   irqstate_t   flags;
+
   flags = spin_lock_irqsave(&g_alarmcb_lock);
   g_alarmcb = NULL;
 

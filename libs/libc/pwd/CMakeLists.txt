@@ -25,7 +25,6 @@ set(SRCS
     lib_getpwuid.c
     lib_getpwuidr.c
     lib_getpwent.c
-    lib_pwd_globals.c
     lib_getspnam.c
     lib_getlogin.c)
 

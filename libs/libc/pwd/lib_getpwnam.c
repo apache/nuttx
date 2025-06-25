@@ -29,6 +29,8 @@
 #include <string.h>
 #include <pwd.h>
 
+#include <nuttx/tls.h>
+
 #include "pwd/lib_pwd.h"
 
 /****************************************************************************
@@ -57,16 +59,18 @@
 FAR struct passwd *getpwnam(FAR const char *name)
 {
 #ifdef CONFIG_LIBC_PASSWD_FILE
+  FAR struct task_info_s *info = task_get_info();
   int ret;
 
-  ret = pwd_findby_name(name, &g_passwd, g_passwd_buffer,
+  task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  ret = pwd_findby_name(name, &info->ta_passwd, info->ta_passwd_buffer,
                         CONFIG_LIBC_PASSWD_LINESIZE);
   if (ret != 1)
     {
       return NULL;
     }
 
-  return &g_passwd;
+  return &info->ta_passwd;
 #else
   if (strcmp(name, ROOT_NAME))
     {
