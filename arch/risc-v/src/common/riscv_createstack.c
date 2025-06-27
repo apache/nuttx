@@ -42,6 +42,77 @@
 #include "riscv_internal.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: create_shadow_stack
+ *
+ * Description:
+ *   Allocate a shadow stack for a new thread and setup shadow stack-related
+ *   information in the TCB.
+ *
+ *   The following TCB fields must be initialized by this function:
+ *
+ *   - sstack_alloc_ptr: Pointer to allocated shadow stack
+ *   - sstack_top_ptr: Adjusted shadow stack top pointer after alignment
+ *
+ * Input Parameters:
+ *   - tcb: The TCB of new task
+ *   - stack_size: The requested shadow stack size. At least this much
+ *     must be allocated.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+static int create_shadow_stack(struct tcb_s *tcb, size_t stack_size)
+{
+  /* Allocate shadow stack for all thread types */
+
+  tcb->xcp.sstack_alloc_ptr = kmm_malloc(stack_size);
+
+#ifdef CONFIG_DEBUG_FEATURES
+  /* Was the allocation successful? */
+
+  if (!tcb->xcp.sstack_alloc_ptr)
+    {
+      serr("ERROR: Failed to allocate shadow stack, size %zu\n", stack_size);
+    }
+#endif /* CONFIG_DEBUG_FEATURES */
+
+  /* Did we successfully allocate a shadow stack? */
+
+  if (tcb->xcp.sstack_alloc_ptr)
+    {
+      uintreg_t top_of_sstack;
+
+      /* RISC-V uses a push-down stack: the stack grows toward lower
+       * addresses in memory. The stack pointer register points to the
+       * lowest, valid working address (the "top" of the stack). Items on
+       * the stack are referenced as positive word offsets from SP.
+       */
+
+      top_of_sstack = (uintreg_t)tcb->xcp.sstack_alloc_ptr + stack_size;
+
+      /* The RISC-V shadow stack must be aligned at 16-byte boundaries.
+       * If necessary top_of_sstack must be rounded down to the
+       * next boundary.
+       */
+
+      top_of_sstack = STACKFRAME_ALIGN_DOWN(top_of_sstack);
+
+      /* Save the adjusted shadow stack values in the struct tcb_s */
+
+      tcb->xcp.sstack_top_ptr = (uintreg_t *)top_of_sstack;
+
+      return OK;
+    }
+
+  return ERROR;
+}
+#endif /* CONFIG_ARCH_RV_SHADOW_STACK */
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -197,6 +268,19 @@ int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
 
 #endif /* CONFIG_STACK_COLORATION */
       tcb->flags |= TCB_FLAG_FREE_STACK;
+
+#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+      /* Create shadow stack for this thread.
+       * Shadow stack only needs to store link registers, so use half
+       * the size of the main stack.
+       */
+
+      if (create_shadow_stack(tcb, stack_size / 2) != OK)
+        {
+          serr("ERROR: Failed to create shadow stack\n");
+          return ERROR;
+        }
+#endif /* CONFIG_ARCH_RV_SHADOW_STACK */
 
       board_autoled_on(LED_STACKCREATED);
       return OK;
