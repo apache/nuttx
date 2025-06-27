@@ -47,12 +47,20 @@
 #define _START_TBSS  _stbss
 #define _END_TBSS    _etbss
 
+#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+#  define SMP_SHADOW_STACK_SIZE (CONFIG_IDLETHREAD_STACKSIZE / 2)
+#else
+#  define SMP_SHADOW_STACK_SIZE (0)
+#endif
+
 /**
  * SMP_STACK_SIZE: Total per-CPU idle stack size (aligned to 16 bytes),
- * including both the normal and shadow stacks.
+ * including both the normal stack (CONFIG_IDLETHREAD_STACKSIZE) and the
+ * shadow stack (SMP_SHADOW_STACK_SIZE, if enabled).
  */
 
-#define SMP_STACK_SIZE STACKFRAME_ALIGN_UP(CONFIG_IDLETHREAD_STACKSIZE)
+#define SMP_STACK_SIZE \
+   STACKFRAME_ALIGN_UP(CONFIG_IDLETHREAD_STACKSIZE + SMP_SHADOW_STACK_SIZE)
 
 /****************************************************************************
  * Public Types
@@ -64,12 +72,46 @@ extern "C"
 #endif
 
 #ifndef __ASSEMBLY__
+
+/* Memory layout for idle stacks (from low to high address):
+ *
+ * Low Address
+ * +-------------------------+
+ * | CPU0 Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE bytes
+ * +-------------------------+
+ * | CPU0 Shadow Stack       | SMP_SHADOW_STACK_SIZE bytes (if enabled)
+ * +-------------------------+
+ * | CPU1 Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE bytes
+ * +-------------------------+
+ * | CPU1 Shadow Stack       | SMP_SHADOW_STACK_SIZE bytes (if enabled)
+ * +-------------------------+
+ * | ...                     |
+ * +-------------------------+
+ * | CPUn Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE bytes
+ * +-------------------------+
+ * | CPUn Shadow Stack       | SMP_SHADOW_STACK_SIZE bytes (if enabled)
+ * +-------------------------+ <- g_idle_topstack
+ * High Address
+ *
+ * Each CPU gets SMP_STACK_SIZE bytes total (aligned to 16-byte boundary):
+ * - CONFIG_IDLETHREAD_STACKSIZE bytes for normal stack
+ * - SMP_SHADOW_STACK_SIZE bytes for shadow stack
+ *     (if CONFIG_ARCH_RV_SHADOW_STACK enabled)
+ */
+
 extern uintptr_t g_idle_topstack;
 
 /* Address of per-cpu idle stack base */
 
 #define g_cpux_idlestack(cpuid) \
    (g_idle_topstack - SMP_STACK_SIZE * (CPU_SETSIZE - (cpuid)))
+
+/* Address of per-cpu idle shadow stack base */
+
+#define SMP_IDLE_STACK_SIZE (SMP_STACK_SIZE - SMP_SHADOW_STACK_SIZE)
+
+#define g_cpux_idleshadowstack(cpuid) \
+   (g_cpux_idlestack(cpuid) + SMP_IDLE_STACK_SIZE)
 
 /* Address of the saved user stack pointer */
 
