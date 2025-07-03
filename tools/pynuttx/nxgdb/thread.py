@@ -251,8 +251,7 @@ class Nxinfothreads(gdb.Command):
             if tcb["task_state"] == gdb.parse_and_eval("TSTATE_WAIT_SEM"):
                 mutex = tcb["waitobj"].cast(utils.lookup_type("sem_t").pointer())
                 if mutex["flags"] & SEM_TYPE_MUTEX:
-                    mutex = tcb["waitobj"].cast(utils.lookup_type("mutex_t").pointer())
-                    statename = f"Waiting,Mutex:{mutex['holder']}"
+                    statename = f"Waiting,Mutex:{utils.mutex_get_holder(mutex)}"
 
             try:
                 """Maybe tcb not have name member, or name is not utf-8"""
@@ -488,7 +487,7 @@ class Ps(gdb.Command):
         )
 
         waiter = (
-            str(int(cast2ptr(tcb["waitobj"], "mutex_t")["holder"]))
+            str(utils.mutex_get_holder(cast2ptr(tcb["waitobj"], "sem_t")))
             if tcb["waitobj"]
             and cast2ptr(tcb["waitobj"], "sem_t")["flags"] & get_macro("SEM_TYPE_MUTEX")
             else ""

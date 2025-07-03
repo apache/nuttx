@@ -811,6 +811,12 @@ def get_task_name(tcb):
         return ""
 
 
+# sem
+def mutex_get_holder(sem):
+    NXSEM_MBLOCKING_BIT = 1 << 31
+    return sem["val"]["mholder"] & ~NXSEM_MBLOCKING_BIT
+
+
 def switch_inferior(inferior):
     state = suppress_cli_notifications(True)
 
