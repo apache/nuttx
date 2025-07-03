@@ -2198,7 +2198,7 @@ str_lpad:
                       {
                         FAR struct va_format *vaf = (FAR void *)(uintptr_t)x;
 
-                        total_len += lib_bsprintf(stream, vaf->fmt,
+                        total_len += lib_osprintf(stream, vaf->fmt,
                                                   vaf->va);
                         continue;
                       }
