@@ -191,7 +191,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #define note_driver_event(driver, tag, event, buf, len) \
         note_driver_event_ip(driver, tag, SCHED_NOTE_IP, event, buf, len)
 #define note_driver_vprintf(driver, tag, fmt, va) \
-        note_driver_vprintf_ip(driver, tag, SCHED_NOTE_IP, fmt, va)
+        note_driver_vprintf_ip(driver, tag, SCHED_NOTE_IP, 0, fmt, va)
 #define note_driver_printf(driver, tag, fmt, ...) \
         note_driver_printf_ip(driver, tag, SCHED_NOTE_IP, 0, fmt, ##__VA_ARGS__)
 
