@@ -1543,7 +1543,7 @@
 #  endif
 
 #  define offsetof(a, b) ((size_t)(&(((a *)(0))->b)))
-#  define return_address(x) 0
+#  define return_address(x) __get_return_address()
 
 #  define PRAGMA(x)
 #  define unroll_loop(n)
