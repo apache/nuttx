@@ -68,6 +68,12 @@ config ARCH_CHIP_INTEL64_QEMU
 		for development, testing, and debugging purposes. Choose this
 		if you plan to use 'qemu-system-x86_64' to run the NuttX image.
 
+config ARCH_CHIP_GOLDFISH_X86_64
+	bool "goldfish x86_64 chip"
+	select ARCH_INTEL64
+	---help---
+		Select this option if the platform is GOLDFISH.
+
 config ARCH_CHIP_INTEL64
 	bool "Intel64 x86_64 chip"
 	select ARCH_INTEL64
@@ -87,6 +93,7 @@ endchoice
 config ARCH_CHIP
 	string
 	default "qemu"              if ARCH_CHIP_INTEL64_QEMU
+	default "goldfish"          if ARCH_CHIP_GOLDFISH_X86_64
 	default "intel64"           if ARCH_CHIP_INTEL64
 
 if SCHED_BACKTRACE
@@ -168,6 +175,10 @@ endif # ARCH_INTEL64
 
 if ARCH_CHIP_INTEL64_QEMU
 source "arch/x86_64/src/qemu/Kconfig"
+endif
+
+if ARCH_CHIP_GOLDFISH_X86_64
+source "arch/x86_64/src/goldfish/Kconfig"
 endif
 
 config ARCH_X86_64_X2APIC
