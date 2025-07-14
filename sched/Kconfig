@@ -426,10 +426,6 @@ config IRQ_WORK_STACKSIZE
 	---help---
 		The default stack size for isr wqueue.
 
-config IRQCOUNT
-	bool
-	default n
-
 choice
 	prompt "Multi-Processing Support"
 	default UP
@@ -442,7 +438,6 @@ config SMP
 	depends on ARCH_HAVE_MULTICPU
 	depends on ARCH_INTERRUPTSTACK != 0
 	select SPINLOCK
-	select IRQCOUNT
 	---help---
 		Enables support for Symmetric Multi-Processing (SMP) on a multi-CPU
 		platform.
@@ -1191,7 +1186,6 @@ config SCHED_IRQMONITOR_PROCFS
 config SCHED_CRITMONITOR
 	bool "Enable Critical Section monitoring"
 	default n
-	select IRQCOUNT
 	---help---
 		Enables logic that monitors the duration of time that a thread keeps
 		interrupts or pre-emption disabled.  These global locks can have
@@ -1550,7 +1544,6 @@ config SCHED_INSTRUMENTATION_CSECTION
 	bool "Critical section monitor hooks"
 	default n
 	select SCHED_INSTRUMENTATION
-	select IRQCOUNT
 	---help---
 		Enables additional hooks for entry and exit from critical sections.
 		Interrupts are disabled while within a critical section.  Board-

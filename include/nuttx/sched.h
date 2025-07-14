@@ -771,9 +771,6 @@ struct tcb_s
 
   sem_t    exit_sem;
   int16_t  lockcount;                    /* 0=preemptible (not-locked)      */
-#ifdef CONFIG_IRQCOUNT
-  int16_t  irqcount;                     /* 0=Not in critical section       */
-#endif
   int16_t  errcode;                      /* Used to pass error information  */
 #if defined(CONFIG_LIB_SYSCALL) && \
     defined(CONFIG_ARCH_HAVE_SYSCALL_THREAD_RETURN)

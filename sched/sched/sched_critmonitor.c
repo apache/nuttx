@@ -463,32 +463,6 @@ void nxsched_suspend_critmon(FAR struct tcb_s *tcb)
     }
 
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION */
-
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-
-  /* Is this task in a critical section? */
-
-  if (tcb->irqcount > 0)
-    {
-      /* Possibly leaving .. Check for the max elapsed time */
-
-      elapsed = current - tcb->irqdis_start;
-      if (elapsed > tcb->irqdis_max)
-        {
-          tcb->irqdis_max        = elapsed;
-          tcb->irqdis_max_caller = tcb->irqdis_caller;
-          CHECK_IRQDIS(tcb->pid, elapsed);
-        }
-
-      /* Check for the global max elapsed time */
-
-      if (elapsed > g_irqdis_max)
-        {
-          g_irqdis_max = elapsed;
-        }
-    }
-
-#endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE */
 }
 
 /****************************************************************************
@@ -534,13 +508,6 @@ void nxsched_resume_critmon(FAR struct tcb_s *tcb)
       tcb->preemp_start = current;
     }
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION */
-
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-  if (tcb->irqcount > 0)
-    {
-      tcb->irqdis_start = current;
-    }
-#endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE */
 }
 
 /****************************************************************************
