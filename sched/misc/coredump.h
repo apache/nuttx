@@ -52,9 +52,10 @@ int coredump_initialize(void);
  *
  * Input Parameters:
  *   pid - The task/thread ID of the thread to dump
+ *   regs - Pointer to the task's saved context
  *
  ****************************************************************************/
 
-void coredump_dump(pid_t pid);
+void coredump_dump(pid_t pid, FAR void *regs);
 
 #endif /* __SCHED_MISC_COREDUMP_H */

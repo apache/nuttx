@@ -334,12 +334,12 @@ static int elf_get_info_note_size(void)
 
 noinline_function
 static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
-                              FAR struct tcb_s *tcb)
+                              FAR struct tcb_s *tcb, FAR void *regs)
 {
   char name[COREDUMP_INFONAME_SIZE];
   elf_prstatus_t status;
   elf_prpsinfo_t info;
-  FAR uintptr_t *regs;
+  ssize_t offset;
   Elf_Nhdr nhdr;
   int i;
 
@@ -381,8 +381,13 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
 
   status.pr_pid = tcb->pid == 0 ? PID0_REPLACE : tcb->pid;
 
-  if (running_task() == tcb)
+  if (running_task() != tcb)
     {
+      regs = (FAR void *)tcb->xcp.regs;
+    }
+  else if (regs == NULL)
+    {
+      regs = (FAR void *)g_running_regs;
       if (up_interrupt_context())
         {
           regs = (FAR uintptr_t *)running_regs();
@@ -393,33 +398,28 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
           regs = (FAR uintptr_t *)g_running_regs;
         }
     }
-  else
-    {
-      regs = (FAR uintptr_t *)tcb->xcp.regs;
-    }
 
-  if (regs != NULL)
-    {
-      ssize_t offset = 0;
+  /* Otherwise keep the context the caller handed down: it is the one the
+   * active assert trapped with, and it matches the registers it printed.
+   */
 
-      memset(status.pr_regs, 0, sizeof(status.pr_regs));
-      for (i = 0; i < g_tcbinfo.regs_num; i++)
+  memset(status.pr_regs, 0, sizeof(status.pr_regs));
+  for (i = 0, offset = 0; i < g_tcbinfo.regs_num; i++)
+    {
+      FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
+
+      if (reg->coffset != REGINFO_OFFSET_AUTO)
         {
-          FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
-
-          if (reg->coffset != REGINFO_OFFSET_AUTO)
-            {
-              offset = reg->coffset;
-            }
-
-          if (reg->toffset != REGINFO_OFFSET_INVALID)
-            {
-              memcpy((FAR char *)status.pr_regs + offset,
-                     (uint8_t *)regs + reg->toffset, reg->size);
-            }
-
-          offset += reg->size;
+          offset = reg->coffset;
         }
+
+      if (reg->toffset != REGINFO_OFFSET_INVALID)
+        {
+          memcpy((FAR char *)status.pr_regs + offset,
+                  (uint8_t *)regs + reg->toffset, reg->size);
+        }
+
+      offset += reg->size;
     }
 
   elf_emit(cinfo, &status, sizeof(status));
@@ -433,7 +433,7 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
  *
  ****************************************************************************/
 
-static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
+static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo, FAR void *regs)
 {
   int i;
 
@@ -448,20 +448,20 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 
       if (rtcb != NULL)
         {
-          elf_emit_tcb_note(cinfo, rtcb);
+          elf_emit_tcb_note(cinfo, rtcb, regs);
         }
 
       for (i = 0; i < g_npidhash; i++)
         {
           if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
             {
-              elf_emit_tcb_note(cinfo, g_pidhash[i]);
+              elf_emit_tcb_note(cinfo, g_pidhash[i], regs);
             }
         }
     }
   else
     {
-      elf_emit_tcb_note(cinfo, cinfo->tcb);
+      elf_emit_tcb_note(cinfo, cinfo->tcb, regs);
     }
 }
 
@@ -823,7 +823,11 @@ coredump_print_memory_regions(FAR const struct memory_region_s *regions)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-static void coredump_dump_syslog(pid_t pid)
+static int coredump_i(FAR const struct memory_region_s *regions,
+                      FAR struct lib_outstream_s *stream,
+                      pid_t pid, FAR void *regs);
+
+static void coredump_dump_syslog(pid_t pid, FAR void *regs)
 {
   FAR void *stream;
   FAR const char *streamname;
@@ -857,7 +861,7 @@ static void coredump_dump_syslog(pid_t pid)
 
   /* Do core dump */
 
-  coredump(g_regions, stream, pid);
+  coredump_i(g_regions, stream, pid, regs);
 
 #  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   _alert("Coredump finish (Compression Enabled). %s formatted\n",
@@ -879,7 +883,7 @@ static void coredump_dump_syslog(pid_t pid)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
-static void coredump_dump_dev(pid_t pid)
+static void coredump_dump_dev(pid_t pid, FAR void *regs)
 {
   FAR void *stream = &g_devstream;
   int ret;
@@ -909,7 +913,7 @@ static void coredump_dump_dev(pid_t pid)
   stream = &g_lzfstream;
 # endif
 
-  ret = coredump(g_regions, stream, pid);
+  ret = coredump_i(g_regions, stream, pid, regs);
   if (ret < 0)
     {
       _alert("Coredump fail %d\n", ret);
@@ -1144,10 +1148,11 @@ int coredump_initialize(void)
  *
  * Input Parameters:
  *   pid - The task/thread ID of the thread to dump
+ *   regs - Pointer to the task's saved context
  *
  ****************************************************************************/
 
-void coredump_dump(pid_t pid)
+void coredump_dump(pid_t pid, FAR void *regs)
 {
   /* Disable KASAN to avoid false positive */
 
@@ -1158,9 +1163,9 @@ void coredump_dump(pid_t pid)
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-  coredump_dump_syslog(pid);
+  coredump_dump_syslog(pid, regs);
 #elif defined(CONFIG_BOARD_COREDUMP_DEV)
-  coredump_dump_dev(pid);
+  coredump_dump_dev(pid, regs);
 #endif
 }
 
@@ -1172,9 +1177,9 @@ void coredump_dump(pid_t pid)
  *
  ****************************************************************************/
 
-int coredump(FAR const struct memory_region_s *regions,
-             FAR struct lib_outstream_s *stream,
-             pid_t pid)
+static int coredump_i(FAR const struct memory_region_s *regions,
+                      FAR struct lib_outstream_s *stream,
+                      pid_t pid, FAR void *regs)
 {
   struct elf_dumpinfo_s cinfo;
   irqstate_t flags;
@@ -1226,7 +1231,7 @@ int coredump(FAR const struct memory_region_s *regions,
 
   /* Fill note information */
 
-  elf_emit_note(&cinfo);
+  elf_emit_note(&cinfo, regs);
 
   /* Align to page */
 
@@ -1255,4 +1260,19 @@ int coredump(FAR const struct memory_region_s *regions,
   leave_critical_section(flags);
 
   return OK;
+}
+
+/****************************************************************************
+ * Name: coredump
+ *
+ * Description:
+ *   This function for generating core dump stream.
+ *
+ ****************************************************************************/
+
+int coredump(FAR const struct memory_region_s *regions,
+             FAR struct lib_outstream_s *stream,
+             pid_t pid)
+{
+  return coredump_i(regions, stream, pid, NULL);
 }
