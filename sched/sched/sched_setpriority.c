@@ -109,12 +109,12 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
           DEBUGASSERT(switch_needed == false);
 
           DEBUGASSERT(tcb != this_task());
-          up_switch_context(this_task(), tcb);
+          nxscehd_switch(this_task(), tcb);
           UNUSED(switch_needed);
         }
       else if (nxsched_deliver_task(this_cpu(), tcb->cpu, SWITCH_EQUAL))
         {
-          up_switch_context(this_task(), tcb);
+          nxscehd_switch(this_task(), tcb);
         }
 #else
       FAR struct tcb_s *rtcb = this_task();
@@ -149,7 +149,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
 
           if (nxsched_reprioritize_rtr(tcb, sched_priority))
             {
-              up_switch_context(this_task(), rtcb);
+              nxscehd_switch(this_task(), rtcb);
             }
         }
 #endif
@@ -197,7 +197,7 @@ static void nxsched_readytorun_setpriority(FAR struct tcb_s *tcb,
   if (nxsched_reprioritize_rtr(tcb, sched_priority))
 #endif
     {
-      up_switch_context(this_task(), rtcb);
+      nxscehd_switch(this_task(), rtcb);
     }
 }
 

@@ -99,7 +99,7 @@ void sched_unlock(void)
           if (ptcb && nxsched_merge_pending())
 #endif
             {
-              up_switch_context(this_task(), rtcb);
+              nxscehd_switch(this_task(), rtcb);
             }
 
 #if CONFIG_RR_INTERVAL > 0

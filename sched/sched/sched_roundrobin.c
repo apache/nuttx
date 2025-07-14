@@ -84,7 +84,7 @@ static int nxsched_roundrobin_handler(FAR void *cookie)
   if (tcb->task_state == TSTATE_TASK_RUNNING && tcb->cpu == this_cpu() &&
       nxsched_switch_running(tcb->cpu, true))
     {
-      up_switch_context(this_task(), tcb);
+      nxscehd_switch(this_task(), tcb);
     }
 
   nxsched_put_tcb(tcb);
@@ -217,7 +217,7 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
             {
               if (nxsched_reprioritize_rtr(tcb, tcb->sched_priority))
                 {
-                  up_switch_context(this_task(), rtcb);
+                  nxscehd_switch(this_task(), rtcb);
                 }
             }
 #endif
