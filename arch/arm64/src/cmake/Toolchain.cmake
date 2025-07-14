@@ -55,4 +55,6 @@ if(CONFIG_ARCH_TOOLCHAIN_CLANG)
   include(${CMAKE_CURRENT_LIST_DIR}/clang.cmake)
 elseif(CONFIG_ARCH_TOOLCHAIN_GCC) # gcc
   include(${CMAKE_CURRENT_LIST_DIR}/gcc.cmake)
+elseif(CONFIG_ARCH_TOOLCHAIN_ARMCLANG) # armclang
+  include(${CMAKE_CURRENT_LIST_DIR}/armclang.cmake)
 endif()
