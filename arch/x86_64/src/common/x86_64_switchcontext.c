@@ -46,7 +46,8 @@
 
 static void noinline_function x86_64_unlock(struct tcb_s *tcb)
 {
-  restore_critical_section(tcb, this_cpu());
+  UNUSED(tcb);
+  break_critical_section();
 }
 
 /****************************************************************************

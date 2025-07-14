@@ -66,25 +66,19 @@ void nxsched_process_delivered(int cpu)
 {
   enum task_deliver_e priority;
 
-  DEBUGASSERT(g_cpu_nestcount[cpu] == 0);
   DEBUGASSERT(up_interrupt_context());
 
-  if ((g_cpu_irqset & (1 << cpu)) == 0)
-    {
-      /* If CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0,
-       * start counting time of busy-waiting.
-       */
+  /* If CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0,
+   * start counting time of busy-waiting.
+   */
 
-      nxsched_critmon_busywait(true, return_address(0));
+  nxsched_critmon_busywait(true, return_address(0));
 
-      spin_lock_notrace(&g_cpu_irqlock);
+  spin_lock_notrace(&g_cpu_irqlock);
 
-      /* Get the lock, end counting busy-waiting */
+  /* Get the lock, end counting busy-waiting */
 
-      nxsched_critmon_busywait(false, return_address(0));
-
-      g_cpu_irqset |= (1 << cpu);
-    }
+  nxsched_critmon_busywait(false, return_address(0));
 
   priority = per_cpu_var_smp(g_delivertasks, cpu);
   per_cpu_var_smp(g_delivertasks, cpu) = SWITCH_NONE;
@@ -118,8 +112,5 @@ void nxsched_process_delivered(int cpu)
         }
     }
 
-  if (current_task(cpu)->irqcount <= 0)
-    {
-      cpu_irqlock_clear();
-    }
+  spin_unlock_notrace(&g_cpu_irqlock);
 }

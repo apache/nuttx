@@ -57,16 +57,8 @@ void x86_64_sigdeliver(void)
 {
   struct tcb_s *rtcb = this_task();
   uint64_t regs_area[XCPTCONTEXT_REGS + 8];
+  irqstate_t flags;
   uint64_t *regs;
-
-#ifdef CONFIG_SMP
-  /* In the SMP case, we must terminate the critical section while the signal
-   * handler executes, but we also need to restore the irqcount when the
-   * we resume the main thread of the task.
-   */
-
-  int16_t saved_irqcount;
-#endif
 
   board_autoled_on(LED_SIGNAL);
 
@@ -87,24 +79,6 @@ void x86_64_sigdeliver(void)
   x86_64_copystate(regs, rtcb->xcp.regs);
 
 retry:
-#ifdef CONFIG_SMP
-  /* Save the pre-incremented irqcount so we can restore it before resuming
-   * the interrupted thread.
-   */
-
-  saved_irqcount = rtcb->irqcount;
-  DEBUGASSERT(saved_irqcount >= 0);
-
-  /* Now we need call leave_critical_section() repeatedly to get the irqcount
-   * to zero, freeing all global spinlocks that enforce the critical section.
-   */
-
-  while (rtcb->irqcount > 0)
-    {
-      leave_critical_section((uint8_t)regs[REG_RFLAGS]);
-    }
-#endif /* CONFIG_SMP */
-
 #ifndef CONFIG_SUPPRESS_INTERRUPTS
   /* Then make sure that interrupts are enabled.  Signal handlers must always
    * run with interrupts enabled.
@@ -124,20 +98,6 @@ retry:
 
   sinfo("Resuming\n");
 
-#ifdef CONFIG_SMP
-  /* Restore the saved 'irqcount' plus one extra to enforce the critical
-   * section while we check for any newly queued signal actions and modify
-   * the saved regs. The extra is dropped below with a final
-   * leave_critical_section(), yielding net irqcount == saved_irqcount.
-   */
-
-  DEBUGASSERT(rtcb->irqcount == 0);
-  while (rtcb->irqcount < saved_irqcount + 1)
-    {
-      enter_critical_section();
-    }
-#endif
-
 #ifndef CONFIG_SUPPRESS_INTERRUPTS
   up_irq_save();
 #endif
@@ -149,12 +109,11 @@ retry:
    * skip this if we are already delivering.
    */
 
+  flags = enter_critical_section();
   if (!sq_empty(&rtcb->sigpendactionq) &&
       (rtcb->flags & TCB_FLAG_SIGNAL_ACTION) == 0)
     {
-#ifdef CONFIG_SMP
-      leave_critical_section(up_irq_save());
-#endif
+      leave_critical_section(flags);
       goto retry;
     }
 
@@ -175,14 +134,11 @@ retry:
   regs[REG_SS]     = rtcb->xcp.saved_ss;
   rtcb->sigdeliver = NULL;  /* Allows next handler to be scheduled */
 
-#ifdef CONFIG_SMP
-  /* We need to keep the IRQ lock until task switching */
-
-  leave_critical_section(up_irq_save());
-#endif
-
   /* Then restore the correct state for this thread of execution. */
 
   board_autoled_off(LED_SIGNAL);
+
+  break_critical_section();
+
   x86_64_fullcontextrestore(regs);
 }
