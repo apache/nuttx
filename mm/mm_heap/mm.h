@@ -251,7 +251,7 @@ struct mm_heap_s
 {
   /* Mutex for controlling access to this heap */
 
-  mutex_t mm_lock;
+  rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
   /* Mutex for the growth of the heap with sbrk() */

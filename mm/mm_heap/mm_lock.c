@@ -69,7 +69,7 @@ int mm_lock(FAR struct mm_heap_s *heap)
        * Or, touch the heap internal data directly.
        */
 
-      return nxmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
+      return nxrmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
 #  else
       /* Can't take mutex in SMP interrupt handler */
 
@@ -94,25 +94,7 @@ int mm_lock(FAR struct mm_heap_s *heap)
     }
   else
     {
-      int ret;
-
-      /* A signal must not make the caller run without the lock.  Not
-       * nxmutex_lock(): it retries -ECANCELED, and the end of the process
-       * must end the wait for a heap in user memory (see mm_malloc()).
-       */
-
-      do
-        {
-          ret = nxsem_wait(&heap->mm_lock.sem);
-        }
-      while (ret == -EINTR);
-
-      if (ret >= 0)
-        {
-          nxmutex_add_backtrace(&heap->mm_lock);
-        }
-
-      return ret;
+      return nxrmutex_lock(&heap->mm_lock);
     }
 }
 
@@ -133,7 +115,7 @@ void mm_unlock(FAR struct mm_heap_s *heap)
     }
 #endif
 
-  DEBUGVERIFY(nxmutex_unlock(&heap->mm_lock));
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************

@@ -132,7 +132,7 @@ struct mm_heap_s
    * the following un-named mutex.
    */
 
-  mutex_t mm_lock;
+  rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
   /* Mutex for the growth of the heap with sbrk() */
@@ -729,7 +729,7 @@ static int mm_lock(FAR struct mm_heap_s *heap)
        * Or, touch the heap internal data directly.
        */
 
-      return nxmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
+      return nxrmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
 #  else
       /* Can't take mutex in SMP interrupt handler */
 
@@ -755,25 +755,7 @@ static int mm_lock(FAR struct mm_heap_s *heap)
     }
   else
     {
-      int ret;
-
-      /* Not nxmutex_lock(): it retries -ECANCELED, and the end of the
-       * process must end the wait for a heap in user memory (see
-       * mm_malloc()).
-       */
-
-      do
-        {
-          ret = nxsem_wait(&heap->mm_lock.sem);
-        }
-      while (ret == -EINTR);
-
-      if (ret >= 0)
-        {
-          nxmutex_add_backtrace(&heap->mm_lock);
-        }
-
-      return ret;
+      return nxrmutex_lock(&heap->mm_lock);
     }
 }
 
@@ -794,7 +776,7 @@ static void mm_unlock(FAR struct mm_heap_s *heap)
     }
 #endif
 
-  DEBUGVERIFY(nxmutex_unlock(&heap->mm_lock));
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -1478,7 +1460,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
    * a-time access to private data sets).
    */
 
-  nxmutex_init(&(*heap)->mm_lock);
+  nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_init(&(*heap)->mm_brklock);
 #endif
@@ -2323,7 +2305,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   procfs_unregister_meminfo(heap->mm_procfs);
 #  endif
 #endif
-  nxmutex_destroy(&heap->mm_lock);
+  nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
