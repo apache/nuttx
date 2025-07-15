@@ -353,7 +353,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
    * a-time access to private data sets).
    */
 
-  nxmutex_init(&(*heap)->mm_lock);
+  nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_init(&(*heap)->mm_brklock);
 #endif
@@ -503,7 +503,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   procfs_unregister_meminfo(heap->mm_procfs);
 #  endif
 #endif
-  nxmutex_destroy(&heap->mm_lock);
+  nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
