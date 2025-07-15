@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/coresight/coresight_replicator.h
+ * include/nuttx/hwtracing/coresight/coresight_replicator.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,14 +20,14 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_REPLICATOR_H
-#define __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_REPLICATOR_H
+#ifndef __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_REPLICATOR_H
+#define __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_REPLICATOR_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/coresight/coresight.h>
+#include <nuttx/hwtracing/hwtracing.h>
 
 /****************************************************************************
  * Public Types
@@ -35,7 +35,7 @@
 
 struct coresight_replicator_dev_s
 {
-  struct coresight_dev_s csdev;
+  struct hwtracing_dev_s htdev;
   uint8_t port_refcnt[0];            /* Port refcnt. */
 };
 
@@ -58,7 +58,7 @@ struct coresight_replicator_dev_s
  ****************************************************************************/
 
 FAR struct coresight_replicator_dev_s *
-replicator_register(FAR const struct coresight_desc_s *desc);
+replicator_register(FAR const struct hwtracing_desc_s *desc);
 
 /****************************************************************************
  * Name: replicator_unregister
@@ -73,4 +73,4 @@ replicator_register(FAR const struct coresight_desc_s *desc);
 
 void replicator_unregister(FAR struct coresight_replicator_dev_s *repdev);
 
-#endif  //__INCLUDE_NUTTX_CORESIGHT_CORESIGHT_REPLICATOR_H
+#endif  //__INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_REPLICATOR_H

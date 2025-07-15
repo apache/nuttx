@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/coresight/coresight_funnel.h
+ * include/nuttx/hwtracing/coresight/coresight_etb.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,25 +20,29 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_FUNNEL_H
-#define __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_FUNNEL_H
+#ifndef __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_ETB_H
+#define __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_ETB_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/coresight/coresight.h>
+#include <nuttx/mutex.h>
+#include <nuttx/hwtracing/hwtracing.h>
 
 /****************************************************************************
  * Public Types
  ****************************************************************************/
 
-struct coresight_funnel_dev_s
+struct coresight_etb_dev_s
 {
-  struct coresight_dev_s csdev;
-  uint32_t priority;                 /* Port selection order. */
-  uint8_t port_num;                  /* Port number. */
-  uint8_t port_refcnt[0];            /* Port refcnt. */
+  struct hwtracing_dev_s htdev;
+  uint32_t trigger_cntr;             /* Amount of words to store after a trigger */
+  uint32_t buffer_depth;             /* ETB buffer depth. */
+  uint32_t available;                /* Available buffer size. */
+  FAR uint32_t *bufptr;              /* Buffer that ETB content sends to. */
+  mutex_t lock;                      /* Mutex for driver's open/close. */
+  uint8_t opencnt;                   /* ETB device's open count. */
 };
 
 /****************************************************************************
@@ -46,49 +50,33 @@ struct coresight_funnel_dev_s
  ****************************************************************************/
 
 /****************************************************************************
- * Name: set_funnel_priority
+ * Name: etb_register
  *
  * Description:
- *   Set funnel ports priority. It should to be called when port has not been
- *   enabled.
- *
- * Input Parameters:
- *   fundev  - Pointer to the funnel coresight device.
- *   priority- Priority to set.
- *
- ****************************************************************************/
-
-void set_funnel_priority(FAR struct coresight_funnel_dev_s *fundev,
-                         uint32_t priority);
-
-/****************************************************************************
- * Name: funnel_register
- *
- * Description:
- *   Register an funnel devices.
+ *   Register an etb devices.
  *
  * Input Parameters:
  *   desc  - A description of this coresight device.
  *
  * Returned Value:
- *   Pointer to a funnel device on success; NULL on failure.
+ *   Pointer to an etb device on success; NULL on failure.
  *
  ****************************************************************************/
 
-FAR struct coresight_funnel_dev_s *
-funnel_register(FAR const struct coresight_desc_s *desc);
+FAR struct coresight_etb_dev_s *
+etb_register(FAR const struct hwtracing_desc_s *desc);
 
 /****************************************************************************
- * Name: funnel_unregister
+ * Name: etb_unregister
  *
  * Description:
- *   Unregister a funnel devices.
+ *   Unregister an etb devices.
  *
  * Input Parameters:
- *   fundev  - Pointer to the funnel device.
+ *   etbdev  - Pointer to the etb device.
  *
  ****************************************************************************/
 
-void funnel_unregister(FAR struct coresight_funnel_dev_s *fundev);
+void etb_unregister(FAR struct coresight_etb_dev_s *etbdev);
 
-#endif  //__INCLUDE_NUTTX_CORESIGHT_CORESIGHT_FUNNEL_H
+#endif  //__INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_ETB_H

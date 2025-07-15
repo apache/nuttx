@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/coresight/coresight_etb.h
+ * include/nuttx/hwtracing/coresight/coresight_tpiu.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,29 +20,22 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_ETB_H
-#define __INCLUDE_NUTTX_CORESIGHT_CORESIGHT_ETB_H
+#ifndef __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_TPIU_H
+#define __INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_TPIU_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/mutex.h>
-#include <nuttx/coresight/coresight.h>
+#include <nuttx/hwtracing/hwtracing.h>
 
 /****************************************************************************
  * Public Types
  ****************************************************************************/
 
-struct coresight_etb_dev_s
+struct coresight_tpiu_dev_s
 {
-  struct coresight_dev_s csdev;
-  uint32_t trigger_cntr;             /* Amount of words to store after a trigger */
-  uint32_t buffer_depth;             /* ETB buffer depth. */
-  uint32_t available;                /* Available buffer size. */
-  FAR uint32_t *bufptr;              /* Buffer that ETB content sends to. */
-  mutex_t lock;                      /* Mutex for driver's open/close. */
-  uint8_t opencnt;                   /* ETB device's open count. */
+  struct hwtracing_dev_s htdev;
 };
 
 /****************************************************************************
@@ -50,33 +43,33 @@ struct coresight_etb_dev_s
  ****************************************************************************/
 
 /****************************************************************************
- * Name: etb_register
+ * Name: tpiu_register
  *
  * Description:
- *   Register an etb devices.
+ *   Register a tpiu devices.
  *
  * Input Parameters:
  *   desc  - A description of this coresight device.
  *
  * Returned Value:
- *   Pointer to an etb device on success; NULL on failure.
+ *   Pointer to a tpiu device on success; NULL on failure.
  *
  ****************************************************************************/
 
-FAR struct coresight_etb_dev_s *
-etb_register(FAR const struct coresight_desc_s *desc);
+FAR struct coresight_tpiu_dev_s *
+tpiu_register(FAR const struct hwtracing_desc_s *desc);
 
 /****************************************************************************
- * Name: etb_unregister
+ * Name: tpiu_unregister
  *
  * Description:
- *   Unregister an etb devices.
+ *   Unregister a tpiu devices.
  *
  * Input Parameters:
- *   etbdev  - Pointer to the etb device.
+ *   tpiudev  - Pointer to the tpiu device.
  *
  ****************************************************************************/
 
-void etb_unregister(FAR struct coresight_etb_dev_s *etbdev);
+void tpiu_unregister(FAR struct coresight_tpiu_dev_s *tpiudev);
 
-#endif  //__INCLUDE_NUTTX_CORESIGHT_CORESIGHT_ETB_H
+#endif  //__INCLUDE_NUTTX_HWTRACING_CORESIGHT_CORESIGHT_TPIU_H
