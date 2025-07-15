@@ -88,6 +88,7 @@ include reset/Make.defs
 include pci/Make.defs
 include ivshmem/Make.defs
 include coresight/Make.defs
+include hwtracing/Make.defs
 include aie/Make.defs
 include tee/Make.defs
 include trace32/Make.defs
