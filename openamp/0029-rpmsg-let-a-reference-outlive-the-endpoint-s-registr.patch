@@ -10,6 +10,11 @@ nor take a reference before the endpoint was registered.
 
 - Change refcnt atomically, declared as atomic_uint, so no lock is
   needed around rpmsg_ept_incref() and rpmsg_ept_decref().
+- Drop the reference outside the device lock in
+  rpmsg_unregister_endpoint(), the name service handler and the
+  rpmsg_virtio rx callback, so release_cb() does not run with the lock
+  held: the NuttX metal_mutex is a spinlock, and a release_cb() that
+  blocks or takes the device lock again cannot run under it.
 - Clear rdev in rpmsg_unregister_endpoint() instead of when the last
   reference goes, so that it means "no longer registered" rather than
   "no longer allocated". A second rpmsg_destroy_ept() is then a no-op
@@ -21,9 +26,11 @@ nor take a reference before the endpoint was registered.
 Signed-off-by: Bowen Wang <wangbowen6@xiaomi.com>
 ---
  lib/include/openamp/rpmsg.h |  3 ++-
- lib/rpmsg/rpmsg.c           | 21 ++++++++++-----------
- lib/rpmsg/rpmsg_internal.h  |  2 --
- 3 files changed, 12 insertions(+), 14 deletions(-)
+ lib/rpmsg/rpmsg.c           | 23 +++++++++++------------
+ lib/rpmsg/rpmsg_internal.h  |  3 +--
+ lib/rpmsg/rpmsg_ns.c        |  5 +----
+ lib/rpmsg/rpmsg_virtio.c    |  2 +-
+ 5 files changed, 16 insertions(+), 20 deletions(-)
 
 diff --git a/lib/include/openamp/rpmsg.h open-amp/lib/include/openamp/rpmsg.h
 index 5737066..7fc72a2 100644
@@ -47,7 +54,7 @@ index 5737066..7fc72a2 100644
  	/** Callback to inform the user that the endpoint allocation can be safely removed */
  	rpmsg_ept_release_cb release_cb;
 diff --git a/lib/rpmsg/rpmsg.c open-amp/lib/rpmsg/rpmsg.c
-index feb69a4..0c82897 100644
+index feb69a4..d0cb81d 100644
 --- a/lib/rpmsg/rpmsg.c
 +++ open-amp/lib/rpmsg/rpmsg.c
 @@ -10,6 +10,7 @@
@@ -83,16 +90,19 @@ index feb69a4..0c82897 100644
  }
  
  int rpmsg_send_offchannel_raw(struct rpmsg_endpoint *ept, uint32_t src,
-@@ -306,6 +301,9 @@ static void rpmsg_unregister_endpoint(struct rpmsg_endpoint *ept)
+@@ -306,8 +301,11 @@ static void rpmsg_unregister_endpoint(struct rpmsg_endpoint *ept)
  		rpmsg_release_address(rdev->bitmap, RPMSG_ADDR_BMP_SIZE,
  				      ept->addr);
  	metal_list_del(&ept->node);
+-	rpmsg_ept_decref(ept);
 +
 +	/* No longer registered, which is not the same as no longer allocated */
 +	ept->rdev = NULL;
- 	rpmsg_ept_decref(ept);
  	metal_mutex_release(&rdev->lock);
++	rpmsg_ept_decref(ept);
  }
+ 
+ void rpmsg_register_endpoint(struct rpmsg_device *rdev,
 @@ -322,7 +320,8 @@ void rpmsg_register_endpoint(struct rpmsg_device *rdev,
  	else
  		ept->name[0] = 0;
@@ -104,7 +114,7 @@ index feb69a4..0c82897 100644
  	ept->dest_addr = dest;
  	ept->cb = cb;
 diff --git a/lib/rpmsg/rpmsg_internal.h open-amp/lib/rpmsg/rpmsg_internal.h
-index 9a9d2cd..686ef07 100644
+index 9a9d2cd..7d99f78 100644
 --- a/lib/rpmsg/rpmsg_internal.h
 +++ open-amp/lib/rpmsg/rpmsg_internal.h
 @@ -156,7 +156,6 @@ rpmsg_get_ept_from_addr(struct rpmsg_device *rdev, uint32_t addr)
@@ -115,14 +125,44 @@ index 9a9d2cd..686ef07 100644
   *
   * @param ept	pointer to rpmsg endpoint
   *
-@@ -169,7 +168,6 @@ void rpmsg_ept_incref(struct rpmsg_endpoint *ept);
+@@ -169,7 +168,7 @@ void rpmsg_ept_incref(struct rpmsg_endpoint *ept);
   * @brief Decrease the end point reference count
   *
   * This function is used to avoid calling ept_cb after release lock causes race condition
 - * it should be called under lock protection.
++ * it should not be called under lock protection.
   *
   * @param ept	pointer to rpmsg endpoint
   */
+diff --git a/lib/rpmsg/rpmsg_ns.c open-amp/lib/rpmsg/rpmsg_ns.c
+index 7e6831b..bb6764c 100644
+--- a/lib/rpmsg/rpmsg_ns.c
++++ open-amp/lib/rpmsg/rpmsg_ns.c
+@@ -74,9 +74,6 @@ void rpmsg_ns_handle_msg(struct rpmsg_device *rdev,
+ 			metal_mutex_release(&rdev->lock);
+ 	}
+ 
+-	if (ept_to_release) {
+-		metal_mutex_acquire(&rdev->lock);
++	if (ept_to_release)
+ 		rpmsg_ept_decref(ept);
+-		metal_mutex_release(&rdev->lock);
+-	}
+ }
+diff --git a/lib/rpmsg/rpmsg_virtio.c open-amp/lib/rpmsg/rpmsg_virtio.c
+index 8fd79ef..4ba0515 100644
+--- a/lib/rpmsg/rpmsg_virtio.c
++++ open-amp/lib/rpmsg/rpmsg_virtio.c
+@@ -516,8 +516,8 @@ static void rpmsg_virtio_rx_callback(struct virtqueue *vq)
+ 				     "unexpected callback status\r\n");
+ 		}
+ 
+-		metal_mutex_acquire(&rdev->lock);
+ 		rpmsg_ept_decref(ept);
++		metal_mutex_acquire(&rdev->lock);
+ 		if (status != RPMSG_SUCCESS_BUFFER_RELEASED &&
+ 			rpmsg_virtio_buf_held_dec_test(rp_hdr)) {
+ 			rpmsg_virtio_release_rx_buffer_nolock(rvdev, rp_hdr);
 -- 
 2.34.1
 
