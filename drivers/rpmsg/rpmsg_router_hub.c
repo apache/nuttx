@@ -137,15 +137,12 @@ static void rpmsg_router_hub_ept_release(FAR struct rpmsg_endpoint *ept)
 static void rpmsg_router_hub_unbind(FAR struct rpmsg_endpoint *ept)
 {
   FAR struct rpmsg_endpoint *peer_ept = ept->priv;
-  FAR struct rpmsg_device *rdev = peer_ept->rdev;
 
   rpmsg_destroy_ept(ept);
   if (peer_ept->cb)
     {
       rpmsg_send_ns_message(peer_ept, RPMSG_NS_DESTROY);
-      metal_mutex_acquire(&rdev->lock);
       rpmsg_ept_decref(peer_ept);
-      metal_mutex_release(&rdev->lock);
     }
   else
     {
@@ -168,8 +165,6 @@ static void rpmsg_router_hub_unbind(FAR struct rpmsg_endpoint *ept)
 static void rpmsg_router_hub_bound(FAR struct rpmsg_endpoint *ept)
 {
   FAR struct rpmsg_endpoint *src_ept = ept->priv;
-  FAR struct rpmsg_device *src_rdev = src_ept->rdev;
-  FAR struct rpmsg_device *rdev = ept->rdev;
   int ret;
 
   /* Create endpoint (r:peer_cpu:name) and send ACK to source edge core */
@@ -179,13 +174,8 @@ static void rpmsg_router_hub_bound(FAR struct rpmsg_endpoint *ept)
                          rpmsg_router_hub_cb, rpmsg_router_hub_unbind);
   DEBUGASSERT(ret == RPMSG_SUCCESS);
 
-  metal_mutex_acquire(&rdev->lock);
   rpmsg_ept_incref(ept);
-  metal_mutex_release(&rdev->lock);
-
-  metal_mutex_acquire(&src_rdev->lock);
   rpmsg_ept_incref(src_ept);
-  metal_mutex_release(&src_rdev->lock);
 }
 
 /****************************************************************************
