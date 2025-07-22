@@ -548,6 +548,9 @@ endif
 ifeq ($(CONFIG_HOST_MACOS),y)
 	$(Q) python3 $(ARCH_SRCDIR)/patch_macho_initsection.py $(TOPDIR)/$@
 endif
+ifeq ($(CONFIG_DRIVERS_NOTE_STRIP_FORMAT),y)
+	$(Q) $(TOPDIR)/tools/mknotetype.py -e $(NUTTX) -c $(OBJCOPY)
+endif
 	$(Q) $(NM) $(TOPDIR)/$@ | \
 		grep -v '\(compiled\)\|\(\.o$$\)\|\( [aUw] \)\|\(\.\.ng$$\)\|\(LASH[RL]DI\)' | \
 		sort > $(TOPDIR)/System.map

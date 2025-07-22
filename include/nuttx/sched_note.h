@@ -74,81 +74,24 @@
 #define NOTE_PRINTF_GET_TYPE(tag, index) (((tag) >> (index) * 2) & 0x03)
 #define NOTE_PRINTF_GET_COUNT(tag)       (((tag) >> 28) & 0x0f)
 
-/* Promote an argument as "arg + 0" does, but also accept a pointer to an
- * incomplete type, which "arg + 0" rejects.
- */
-
-#define NOTE_PRINTF_PROMOTE(arg) (0 ? 0 : (arg))
-
-/* Check if a variable is 32-bit or 64-bit */
-
-#define NOTE_PRINTF_INT_TYPE(arg) (sizeof(NOTE_PRINTF_PROMOTE(arg)) <= \
-                                   sizeof(uint32_t) ? \
-                                   NOTE_PRINTF_UINT32 : NOTE_PRINTF_UINT64)
-
-/* Use the object size to mark strings of known size.  This is the builtin:
- * a program can expand this macro, and NUTTX_NO_EXTENSIONS removes
- * object_size().
- */
-
-#define NOTE_PRINTF_OBJECT_SIZE(arg) \
-        __builtin_object_size((FAR void *)(uintptr_t)(arg), 2)
-
-/* Use _Generic to determine the type of the parameter */
-
-#define NOTE_PRINTF_ARG_TYPE(__arg__) \
-        _Generic(NOTE_PRINTF_PROMOTE(__arg__), \
-                 float : NOTE_PRINTF_DOUBLE, \
-                 double: NOTE_PRINTF_DOUBLE, \
-                 char *: ({NOTE_PRINTF_OBJECT_SIZE(__arg__) > 0 ? \
-                         NOTE_PRINTF_STRING : \
-                         NOTE_PRINTF_INT_TYPE(__arg__);}), \
-                 const char *: ({NOTE_PRINTF_OBJECT_SIZE(__arg__) > 0 ? \
-                               NOTE_PRINTF_STRING : \
-                               NOTE_PRINTF_INT_TYPE(__arg__);}), \
-                 default: NOTE_PRINTF_INT_TYPE(__arg__))
-
-/* Set the type of each parameter */
-
-#define NOTE_PRINTF_TYPE(_, arg, index) + ((NOTE_PRINTF_ARG_TYPE(arg) << (index) * 2))
-#define NOTE_PRINTF_TYPES(...)        0 FOREACH_ARG(NOTE_PRINTF_TYPE, _, ##__VA_ARGS__)
-
-/* Using macro expansion to calculate the expression of tag, tag will
- * be a constant at compile time, which will reduce the number of
- * size in the code.
- */
-
-#define NOTE_PRINTF_TAG(...) \
-        ((GET_ARG_COUNT(__VA_ARGS__) << 28) + NOTE_PRINTF_TYPES(__VA_ARGS__))
-
 #define sched_note_event(tag, level, event, buf, len) \
         sched_note_event_ip(tag, level, up_getpc(), event, buf, len)
 #define sched_note_vprintf(tag, level, fmt, va) \
         sched_note_vprintf_ip(tag, level, up_getpc(), fmt, 0, &(va))
 
 #if defined(CONFIG_DRIVERS_NOTE_STRIP_FORMAT) && !defined(__cplusplus)
-/* The type tag describes at most 14 arguments.  A call with more arguments
- * keeps its format string and gives type 0.  C++ has no _Generic, so C++
- * calls keep their format string too.
- */
-
-#  define sched_note_printf(tag, level, fmt, ...) \
-          do \
-            { \
-              if (GET_ARG_COUNT(__VA_ARGS__) > 14) \
-                { \
-                  sched_note_printf_ip(tag, level, up_getpc(), fmt, 0, \
-                                       ##__VA_ARGS__); \
-                } \
-              else \
-                { \
-                  static const locate_data(".printf_format") \
-                  char __fmt__[] = fmt; \
-                  uint32_t __type__ = NOTE_PRINTF_TAG(__VA_ARGS__); \
-                  sched_note_printf_ip(tag, level, up_getpc(), __fmt__, \
-                                       __type__, ##__VA_ARGS__); \
-                } \
-            } \
+#  define sched_note_printf(tag, level, fmt, ...)                           \
+          do                                                                \
+            {                                                               \
+              locate_data("note_format") static const char __fmt__[] = fmt; \
+              locate_data("note_type") static const                         \
+              uint32_t __type__ = (uint32_t)__fmt__;                        \
+              static_assert(GET_ARG_COUNT(__VA_ARGS__) <= 14,               \
+                            "The number of sched_note_nprintf "             \
+                            "parameters needs to be less than 14");         \
+              sched_note_printf_ip(tag, level, up_getpc(), __fmt__,         \
+                                  __type__, ##__VA_ARGS__);                 \
+            }                                                               \
           while (0)
 #else
 #  define sched_note_printf(tag, level, fmt, ...) \
