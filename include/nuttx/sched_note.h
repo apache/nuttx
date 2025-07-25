@@ -542,11 +542,9 @@ void sched_note_csection_leave(FAR struct tcb_s *tcb);
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_SPINLOCKS) && \
     defined(CONFIG_DRIVERS_NOTE)
-void sched_note_spinlock(FAR struct tcb_s *tcb,
-                         FAR volatile spinlock_t *spinlock,
-                         int type);
+void sched_note_spinlock(FAR volatile spinlock_t *spinlock, int type);
 #else
-#  define sched_note_spinlock(tcb, spinlock, type)
+#  define sched_note_spinlock(spinlock, type)
 #endif
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL) && \
