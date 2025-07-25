@@ -140,22 +140,52 @@ uint8_t nxmutex_is_hold(FAR mutex_t *mutex)
 
 int nxmutex_ticklock(FAR mutex_t *mutex, uint32_t delay)
 {
+  uint64_t end;
   int ret;
 
-  /* Wait until we get the lock or until the timeout expires */
+  /* If delay is zero, then this function is equivalent to sem_trywait() */
 
-  if (delay)
-    {
-      ret = nxsem_tickwait(&mutex->sem, delay);
-    }
-  else
+  if (delay == 0)
     {
       ret = nxsem_trywait(&mutex->sem);
+      if (ret >= 0)
+        {
+          nxmutex_add_backtrace(mutex);
+        }
+
+      return ret;
     }
 
-  if (ret >= 0)
+  /* Wait until we get the lock or until the timeout expires.
+   * clock() is used because clock_systime_ticks() is not available
+   * to user space in the protected build.
+   */
+
+  end = (uint64_t)clock() + TICK2USEC((uint64_t)delay);
+
+  for (; ; )
     {
-      nxmutex_add_backtrace(mutex);
+      ret = nxsem_tickwait(&mutex->sem, delay);
+      if (ret >= 0)
+        {
+          nxmutex_add_backtrace(mutex);
+          break;
+        }
+      else if (ret != -EINTR && ret != -ECANCELED)
+        {
+          break;
+        }
+
+      {
+        int64_t remaining = (int64_t)(end - (uint64_t)clock());
+
+        if (remaining < 0)
+          {
+            remaining = 0;
+          }
+
+        delay = (uint32_t)(remaining / USEC_PER_TICK);
+      }
     }
 
   return ret;
@@ -193,18 +223,26 @@ int nxmutex_clocklock(FAR mutex_t *mutex, clockid_t clockid,
 
   /* Wait until we get the lock or until the timeout expires */
 
-  if (abstime)
+  for (; ; )
     {
-      ret = nxsem_clockwait(&mutex->sem, clockid, abstime);
-    }
-  else
-    {
-      ret = nxsem_wait(&mutex->sem);
-    }
+      if (abstime)
+        {
+          ret = nxsem_clockwait(&mutex->sem, clockid, abstime);
+        }
+      else
+        {
+          ret = nxsem_wait(&mutex->sem);
+        }
 
-  if (ret >= 0)
-    {
-      nxmutex_add_backtrace(mutex);
+      if (ret >= 0)
+        {
+          nxmutex_add_backtrace(mutex);
+          break;
+        }
+      else if (ret != -EINTR && ret != -ECANCELED)
+        {
+          break;
+        }
     }
 
   return ret;
