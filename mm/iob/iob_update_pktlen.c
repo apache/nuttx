@@ -198,7 +198,7 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
   /* Update size of each iob */
 
   next = iob;
-  while (next != NULL && pktlen >= 0)
+  do
     {
       if (pktlen + next->io_offset > IOB_BUFSIZE(next))
         {
@@ -213,6 +213,7 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
       pktlen      -= len;
       next         = IOB_LINK_GET(next);
     }
+  while (next != NULL && pktlen > 0);
 
   /* Adjust final pktlen if it's not fully increased (e.g. alloc fail) */
 
