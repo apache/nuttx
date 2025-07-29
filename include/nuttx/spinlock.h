@@ -680,6 +680,8 @@ uint16_t rspin_lock_count(FAR volatile rspinlock_t *lock)
  *     Equivalent to irq_save() + sched_lock().
  *     Will only sched_lock once when first called.
  *
+ *   NOTE: This function is only allowed to execute with irq disabled.
+ *
  * Input Parameters:
  *   lock - Caller specific rspinlock_s. not NULL.
  *
