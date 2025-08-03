@@ -33,7 +33,6 @@
 
 #include <nuttx/board.h>
 #include <nuttx/input/buttons.h>
-#include <nuttx/spinlock.h>
 #include <nuttx/irq.h>
 
 #if CONFIG_INPUT_BUTTONS_LOWER
@@ -57,7 +56,6 @@ static int btn_interrupt(int irq, FAR void *context, FAR void *arg);
  ****************************************************************************/
 
 static uint32_t g_btnnum;
-static struct rspinlock_s g_btnlower_enable_lock = RSPINLOCK_INITIALIZER;
 
 /* This is the button button lower half driver interface */
 
@@ -120,12 +118,10 @@ static void btn_enable(FAR const struct btn_lowerhalf_s *lower,
 {
   btn_buttonset_t mask;
   btn_buttonset_t either = press | release;
-  irqstate_t flags;
   uint32_t id;
 
   /* Start with all interrupts disabled */
 
-  flags = rspin_lock_irqsave_nopreempt(&g_btnlower_enable_lock);
   btn_disable();
 
   iinfo("press: %02" PRIx32 " release: %02" PRIx32 " handler: %p arg: %p\n",
@@ -153,8 +149,6 @@ static void btn_enable(FAR const struct btn_lowerhalf_s *lower,
             }
         }
     }
-
-  rspin_unlock_irqrestore_nopreempt(&g_btnlower_enable_lock, flags);
 }
 
 /****************************************************************************
@@ -167,12 +161,10 @@ static void btn_enable(FAR const struct btn_lowerhalf_s *lower,
 
 static void btn_disable(void)
 {
-  irqstate_t flags;
   uint32_t id;
 
   /* Disable each button interrupt */
 
-  flags = rspin_lock_irqsave_nopreempt(&g_btnlower_enable_lock);
   for (id = 0; id < g_btnnum; id++)
     {
       board_button_irq(id, NULL, NULL);
@@ -182,7 +174,6 @@ static void btn_disable(void)
 
   g_btnhandler = NULL;
   g_btnarg     = NULL;
-  rspin_unlock_irqrestore_nopreempt(&g_btnlower_enable_lock, flags);
 }
 
 /****************************************************************************
