@@ -31,6 +31,7 @@
 #include <string.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/irq.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/mm/kasan.h>
 #include <nuttx/sched.h>
@@ -68,7 +69,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
 
   /* Move the delay list to local */
 
-  flags = mm_lock_irq(heap);
+  flags = irq_save();
   delay = get_delayhead(heap);
   bypass = kasan_bypass(true);
 
@@ -78,7 +79,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
   if (tmp == NULL || (!force &&
       delay->delaycount < CONFIG_MM_FREE_DELAYCOUNT_MAX))
     {
-      mm_unlock_irq(heap, flags);
+      irq_restore(flags);
       return false;
     }
 
@@ -88,7 +89,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
   delay->head = NULL;
 
   kasan_bypass(bypass);
-  mm_unlock_irq(heap, flags);
+  irq_restore(flags);
 
   /* Test if the delayed is empty */
 
@@ -220,15 +221,9 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 
   DEBUGASSERT(alignsize >= MM_ALIGN);
 
-  /* We need to hold the MM mutex while we muck with the nodelist.  The
-   * wait for the lock of a heap in user memory ends with ECANCELED when the
-   * end of the process cancels the caller: then there is no memory.
-   */
+  /* We need to hold the MM mutex while we muck with the nodelist. */
 
-  if (mm_lock(heap) < 0)
-    {
-      return NULL;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -348,7 +343,7 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
     }
 
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   if (ret)
     {

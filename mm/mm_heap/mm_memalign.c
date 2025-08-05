@@ -162,15 +162,9 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 
   /* We need to hold the MM mutex while we muck with the chunks and
    * nodelist.
-   * When the lock fails (see mm_malloc()), give the chunk back:  mm_free()
-   * keeps it for later when it cannot lock.
    */
 
-  if (mm_lock(heap) < 0)
-    {
-      mm_free(heap, (FAR void *)rawchunk);
-      return NULL;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -307,7 +301,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 
   MM_RECORD(heap, node);
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   alignedchunk = (uintptr_t)kasan_unpoison((FAR const void *)alignedchunk,
                                            size - MM_ALLOCNODE_OVERHEAD);
