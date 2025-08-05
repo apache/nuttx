@@ -147,6 +147,7 @@ FAR void *group_zalloc(FAR struct task_group_s *group, size_t nbytes);
 /* Functions defined in group/group_free.c **********************************/
 
 void group_free(FAR struct task_group_s *group, FAR void *mem);
+void group_delayfree(FAR struct task_group_s *group, FAR void *mem);
 
 /* Functions defined in group/group_memalign.c ******************************/
 
@@ -161,6 +162,7 @@ FAR void *group_memalign(FAR struct task_group_s *group, size_t alignment,
 #  define group_realloc(g,p,s)   kumm_realloc((p),(s))
 #  define group_zalloc(g,n)      kumm_zalloc(n)
 #  define group_free(g,m)        kumm_free(m)
+#  define group_delayfree(g,m)    kumm_delayfree(m)
 #  define group_memalign(g,a,n)  kumm_memalign(a,n)
 #endif
 
