@@ -66,7 +66,7 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
 
   if (dtcb->stack_alloc_ptr && (dtcb->flags & TCB_FLAG_FREE_STACK))
     {
-      kumm_free(dtcb->stack_alloc_ptr);
+      kumm_delayfree(dtcb->stack_alloc_ptr);
     }
 
   /* Mark the stack freed */

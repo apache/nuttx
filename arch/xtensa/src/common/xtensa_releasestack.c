@@ -76,7 +76,7 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
   if (dtcb->stack_alloc_ptr && (dtcb->flags & TCB_FLAG_FREE_STACK))
     {
 #ifdef CONFIG_XTENSA_IMEM_USE_SEPARATE_HEAP
-      xtensa_imm_free(dtcb->stack_alloc_ptr);
+      xtensa_imm_delayfree(dtcb->stack_alloc_ptr);
 #else
       /* group_leave() detaches the group before the TCB is released, so
        * fall back to the type-based allocator when it is already gone.
@@ -84,7 +84,7 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
 
       if (dtcb->group != NULL)
         {
-          group_free(dtcb->group, dtcb->stack_alloc_ptr);
+          group_delayfree(dtcb->group, dtcb->stack_alloc_ptr);
         }
       else if (ttype == TCB_FLAG_TTYPE_KERNEL)
         {
