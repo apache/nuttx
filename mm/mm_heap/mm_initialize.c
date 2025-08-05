@@ -132,12 +132,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 #if CONFIG_MM_REGIONS > 1
   int idx;
 
-  /* The lock can fail (see mm_malloc()): then add nothing */
-
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -149,19 +144,14 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
   if (idx >= CONFIG_MM_REGIONS)
     {
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
 #else
 #  define idx 0
 
-  /* The lock can fail (see mm_malloc()): then add nothing */
-
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 #endif
@@ -200,7 +190,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                  2 * MM_SIZEOF_ALLOCNODE)
     {
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
@@ -269,7 +259,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                       heap->mm_curused);
 
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************

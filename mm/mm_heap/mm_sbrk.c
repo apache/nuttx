@@ -87,8 +87,7 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
     }
 
   /* Other threads of the process, and the kernel, can grow the heap at the
-   * same time.  Hold the break until the heap includes the new pages.  Not
-   * nxmutex_lock(): see mm_lock().
+   * same time.  Hold the break until the heap includes the new pages.
    */
 
   do
