@@ -36,6 +36,10 @@ ifeq ($(CONFIG_FS_PROCFS_PROFILER),y)
 CSRCS += fs_procfsprofile.c
 endif
 
+ifeq ($(CONFIG_FS_PROCFS_REGISTER),y)
+CSRCS += fs_procfssimple.c
+endif
+
 # Include procfs build support
 
 DEPPATH += --dep-path procfs
