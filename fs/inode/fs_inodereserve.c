@@ -40,8 +40,11 @@
  * Private Data
  ****************************************************************************/
 
-static ino_t g_ino;
-static struct inode g_root_inode_storage;
+static DEFINE_PER_CPU_BSS_BMP(ino_t, g_ino);
+#define g_ino this_cpu_var_bmp(g_ino)
+
+static DEFINE_PER_CPU_BSS_BMP(struct inode, g_root_inode_storage);
+#define g_root_inode_storage this_cpu_var_bmp(g_root_inode_storage)
 
 /****************************************************************************
  * Private Functions

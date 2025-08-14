@@ -65,10 +65,11 @@ static int fs_reboot_handler(FAR struct notifier_block *nb,
  * Private Data
  ****************************************************************************/
 
-static struct notifier_block g_fs_reboot_nb =
+static DEFINE_PER_CPU_BMP(struct notifier_block, g_fs_reboot_nb) =
 {
   fs_reboot_handler
 };
+#define g_fs_reboot_nb this_cpu_var_bmp(g_fs_reboot_nb)
 
 /****************************************************************************
  * Public Functions
