@@ -153,7 +153,9 @@ const struct procfs_operations g_memdump_operations =
 };
 #endif
 
-static FAR struct procfs_meminfo_entry_s *g_procfs_meminfo = NULL;
+static DEFINE_PER_CPU_BSS_BMP(FAR struct procfs_meminfo_entry_s *,
+                              g_procfs_meminfo);
+#define g_procfs_meminfo this_cpu_var_bmp(g_procfs_meminfo)
 
 /****************************************************************************
  * Private Functions

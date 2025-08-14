@@ -139,7 +139,8 @@ extern "C"
 {
 #endif
 
-extern FAR struct inode *g_root_inode;
+DECLARE_PER_CPU_BMP(FAR struct inode *, g_root_inode);
+#define g_root_inode this_cpu_var_bmp(g_root_inode)
 
 /****************************************************************************
  * Public Function Prototypes
