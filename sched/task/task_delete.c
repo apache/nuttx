@@ -68,6 +68,7 @@ int nxtask_delete(pid_t pid)
 {
   FAR struct tcb_s *dtcb;
   FAR struct tcb_s *rtcb;
+  int ret = OK;
 
   /* Check if the task to delete is the calling task:  PID=0 means to delete
    * the calling task.  In this case, task_delete() is much like exit()
@@ -89,51 +90,57 @@ int nxtask_delete(pid_t pid)
        * has probably already exited.
        */
 
-      return -ESRCH;
+      ret = -ESRCH;
     }
-
-  /* Only tasks and kernel threads can be deleted with this interface
-   * (The semantics of the call should be sufficient to prohibit this).
-   */
-
-  DEBUGASSERT((dtcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_PTHREAD);
-
-  /* Non-privileged tasks and pthreads may not delete privileged kernel
-   * threads.
-   *
-   * REVISIT: We will need to look at this again in the future if/when
-   * permissions are supported and a user task might also be privileged.
-   */
-
-  if (((rtcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL) &&
-      ((dtcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL))
+  else
     {
-      return -EACCES;
-    }
-
-  /* Check if the task to delete is the calling task */
-
-  if (pid == rtcb->pid)
-    {
-      /* If it is, then what we really wanted to do was exit. Note that we
-       * don't bother to unlock the TCB since it will be going away.
+      /* Only tasks and kernel threads can be deleted with this interface
+       * (The semantics of the call should be sufficient to prohibit this).
        */
 
-      _exit(EXIT_SUCCESS);
+      DEBUGASSERT((dtcb->flags & TCB_FLAG_TTYPE_MASK) !=
+                  TCB_FLAG_TTYPE_PTHREAD);
+
+      /* Non-privileged tasks and pthreads may not delete privileged kernel
+       * threads.
+       *
+       * REVISIT: We will need to look at this again in the future if/when
+       * permissions are supported and a user task might also be privileged.
+       */
+
+      if (((rtcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL) &&
+          ((dtcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL))
+        {
+          ret = -EACCES;
+        }
+      else if (pid == rtcb->pid)
+        {
+          /* Check if the task to delete is the calling task.  If it is,
+           * then what we really wanted to do was exit. Note that we
+           * don't bother to unlock the TCB since it will be going away.
+           */
+
+          _exit(EXIT_SUCCESS);
+        }
+      else if (nxnotify_cancellation(dtcb))
+        {
+          /* Notify the target if the non-cancelable or deferred
+           * cancellation set.
+           */
+
+          ret = OK;
+        }
+      else
+        {
+          /* Otherwise, perform the asynchronous cancellation, letting
+           * nxtask_terminate() do all of the heavy lifting.
+           */
+
+          ret = nxtask_terminate(pid);
+        }
     }
 
-  /* Notify the target if the non-cancelable or deferred cancellation set */
-
-  if (nxnotify_cancellation(dtcb))
-    {
-      return OK;
-    }
-
-  /* Otherwise, perform the asynchronous cancellation, letting
-   * nxtask_terminate() do all of the heavy lifting.
-   */
-
-  return nxtask_terminate(pid);
+  return ret;
 }
 
 /****************************************************************************
