@@ -48,11 +48,7 @@
 #  define DATA_START DATA
 #endif
 
-#if defined(CONFIG_LIBC_ARCH_ELF_64BIT)
-#  define SECTIONS_ALIGN 8
-#else
-#  define SECTIONS_ALIGN 4
-#endif
+#define SECTIONS_ALIGN CONFIG_LIBC_ELF_SECTION_ALIGNMENT
 
 /* An FDPIC module is a shared object whose read-only and writable segments
  * the loader places independently: the read-only one runs where the

@@ -101,6 +101,15 @@ config LIBC_ELF_SYMBOL_CACHECOUNT
 		This is an cache that is used to store elf symbol table to
 		reduce access fs. Default: 256
 
+config LIBC_ELF_SECTION_ALIGNMENT
+	int "ELF SECTIONS alignment"
+	default 8 if ARCH_64BIT
+	default 4
+	---help---
+		This setting determines the alignment of sections in memory.
+		For 64-bit architectures, the default alignment is 8 bytes.
+		For other architectures, the default alignment is 4 bytes.
+
 if LIBC_ELF_HAVE_SYMTAB
 
 config LIBC_ELF_SYMTAB_ARRAY
