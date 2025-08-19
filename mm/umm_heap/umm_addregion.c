@@ -53,5 +53,16 @@
 
 void umm_addregion(FAR void *heap_start, size_t heap_size)
 {
+#if defined(CONFIG_MM_TASK_HEAP) && \
+    (!defined(CONFIG_BUILD_PROTECTED) || !defined(__KERNEL__))
+  /* With per-task heaps there is no single per-process heap to add the
+   * region to; grow the system heap instead.  Without the task heap, or
+   * in the kernel side of a protected build, USR_HEAP names the heap of
+   * the process.
+   */
+
+  mm_addregion(g_mmheap, heap_start, heap_size);
+#else
   mm_addregion(USR_HEAP, heap_start, heap_size);
+#endif
 }
