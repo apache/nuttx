@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 # ##############################################################################
 # arch/arm64/src/fvp-v8r/CMakeLists.txt
 #
@@ -18,6 +19,10 @@
 #
 # ##############################################################################
 set(SRCS fvp_boot.c fvp_serial.c)
+
+if(CONFIG_BUILD_PROTECTED)
+  list(APPEND SRCS fvp_userspace.c)
+endif()
 
 if(CONFIG_ARCH_EARLY_PRINT)
   list(APPEND SRCS fvp_lowputc.S)
