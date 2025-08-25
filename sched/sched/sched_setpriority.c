@@ -92,7 +92,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
 #endif
     {
 #ifdef CONFIG_SMP
-      tcb->sched_priority = (uint8_t)sched_priority;
+      tcb->sched_priority = sched_priority;
 
       /* If the task no longer is eligible to run on this CPU, then
        * we need to perform the context switch unconditionally.
@@ -141,7 +141,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
 
           /* Change the task priority */
 
-          tcb->sched_priority = (uint8_t)sched_priority;
+          tcb->sched_priority = sched_priority;
         }
       else
         {
@@ -161,7 +161,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
     {
       /* Change the task priority */
 
-      tcb->sched_priority = (uint8_t)sched_priority;
+      tcb->sched_priority = sched_priority;
     }
 }
 
@@ -246,7 +246,7 @@ static inline void nxsched_blocked_setpriority(FAR struct tcb_s *tcb,
 
       /* Change the task priority */
 
-      tcb->sched_priority = (uint8_t)sched_priority;
+      tcb->sched_priority = sched_priority;
 
       /* Put it back into the prioritized list at the correct position. */
 
@@ -264,7 +264,7 @@ static inline void nxsched_blocked_setpriority(FAR struct tcb_s *tcb,
     {
       /* Just change the task's priority */
 
-      tcb->sched_priority = (uint8_t)sched_priority;
+      tcb->sched_priority = sched_priority;
     }
 }
 

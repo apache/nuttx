@@ -416,8 +416,8 @@ static int nxthread_setup_scheduler(FAR struct tcb_s *tcb, int priority,
     {
       /* Save task priority and entry point in the TCB */
 
-      tcb->sched_priority = (uint8_t)priority;
-      tcb->init_priority  = (uint8_t)priority;
+      tcb->sched_priority = priority;
+      tcb->init_priority  = priority;
 #ifdef CONFIG_PRIORITY_INHERITANCE
       tcb->base_priority  = (uint8_t)priority;
 #endif
