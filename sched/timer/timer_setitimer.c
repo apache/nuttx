@@ -140,7 +140,7 @@ int setitimer(int which, FAR const struct itimerval *value,
 
       nxrmutex_lock(&rtcb->group->tg_mutex);
 
-      if (*itimer == NULL)
+      if (*itimer == 0u)
         {
           ret = setitimer_create(which, itimer);
         }
