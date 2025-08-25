@@ -134,7 +134,7 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
         {
           /* Return the priority of the calling task. */
 
-          param->sched_priority = (int)rtcb->sched_priority;
+          param->sched_priority = rtcb->sched_priority;
 
 #ifdef CONFIG_SCHED_SPORADIC
           /* The sporadic state may be modified concurrently, e.g. by
@@ -165,7 +165,7 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
             {
               /* Return the priority of the task */
 
-              param->sched_priority = (int)tcb->sched_priority;
+              param->sched_priority = tcb->sched_priority;
 
 #ifdef CONFIG_SCHED_SPORADIC
               nxsched_get_sporadic_param(tcb, param);
