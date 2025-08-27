@@ -282,7 +282,6 @@ tricore_systimer_initialize(uintptr_t tbase, uintptr_t fr_tbase,
 /* Debug ********************************************************************/
 
 #ifdef CONFIG_STACK_COLORATION
-size_t tricore_stack_check(uintptr_t alloc, size_t size);
 void tricore_stack_color(void *stackbase, size_t nbytes);
 #endif
 
