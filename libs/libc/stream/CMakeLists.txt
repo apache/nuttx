@@ -41,7 +41,7 @@ list(
   lib_syslogstream.c
   lib_hexdumpstream.c
   lib_base64outstream.c
-  lib_fileinstream.c
+  lib_filesistream.c
   lib_fileoutstream.c
   lib_libbsprintf.c
   lib_libosprintf.c
