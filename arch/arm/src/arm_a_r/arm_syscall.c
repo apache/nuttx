@@ -38,6 +38,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/macro.h>
 #include <nuttx/sched.h>
+#include <nuttx/tls.h>
 
 #include "addrenv.h"
 #include "arm.h"

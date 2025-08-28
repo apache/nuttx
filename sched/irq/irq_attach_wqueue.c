@@ -32,6 +32,7 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/wqueue.h>
+#include <nuttx/tls.h>
 #include <nuttx/debug.h>
 #include <nuttx/kmalloc.h>
 

@@ -28,6 +28,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include "xtensa.h"
 #include "esp_attr.h"
@@ -326,6 +327,7 @@ int map_rom_segments(uint32_t app_drom_start, uint32_t app_drom_vaddr,
 
   cache_bus_mask_t bus_mask = cache_ll_l1_get_bus(0, app_drom_vaddr_aligned,
                                                   app_drom_size);
+
   cache_ll_l1_enable_bus(0, bus_mask);
   bus_mask = cache_ll_l1_get_bus(0, app_irom_vaddr_aligned, app_irom_size);
   cache_ll_l1_enable_bus(0, bus_mask);
