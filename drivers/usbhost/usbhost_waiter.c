@@ -30,6 +30,7 @@
 #include <stdbool.h>
 #include <nuttx/debug.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include <nuttx/kthread.h>
 #include <nuttx/usb/usbdev.h>

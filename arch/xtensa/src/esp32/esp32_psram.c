@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <strings.h>
 #include <assert.h>
 
@@ -845,6 +846,7 @@ static int psram_cmd_config(psram_spi_num_t spi_num, psram_cmd_t *data)
       /* Load send buffer */
 
       int len = (data->tx_data_bit_len + 31) / 32;
+
       if (p_tx_val != NULL)
         {
           memcpy((void *) SPI_W0_REG(spi_num), p_tx_val, len * 4);
@@ -952,6 +954,7 @@ static void psram_disable_qio_mode(psram_spi_num_t spi_num)
 static void psram_read_id(uint64_t *dev_id)
 {
   psram_spi_num_t spi_num = PSRAM_SPI_1;
+
   psram_disable_qio_mode(spi_num);
   uint32_t dummy_bits = 0 + extra_dummy;
   uint32_t psram_id[2] =
@@ -962,6 +965,7 @@ static void psram_read_id(uint64_t *dev_id)
   psram_cmd_t ps_cmd;
 
   uint32_t addr = 0;
+
   ps_cmd.addr_bit_len = 3 * 8;
   ps_cmd.cmd = PSRAM_DEVICE_ID;
   ps_cmd.cmd_bit_len = 8;
@@ -1044,6 +1048,7 @@ static void spi_user_psram_write(psram_spi_num_t spi_num, uint32_t address,
 {
   uint32_t addr = (PSRAM_QUAD_WRITE << 24) | (address & 0x7fffff);
   psram_cmd_t ps_cmd;
+
   ps_cmd.cmd_bit_len = 0;
   ps_cmd.cmd = 0;
   ps_cmd.addr = &addr;
@@ -1076,6 +1081,7 @@ static void spi_user_psram_read(psram_spi_num_t spi_num, uint32_t address,
   uint32_t dummy_bits = PSRAM_FAST_READ_QUAD_DUMMY + 1;
 
   psram_cmd_t ps_cmd;
+
   ps_cmd.cmd_bit_len = 0;
   ps_cmd.cmd = 0;
   ps_cmd.addr = &addr;
@@ -1108,6 +1114,7 @@ psram_2t_mode_enable(psram_spi_num_t spi_num)
   /* configure psram clock as 5 MHz */
 
   uint32_t div = rtc_clk_apb_freq_get() / 5000000;
+
   esp_rom_spiflash_config_clk(div, spi_num);
 
   psram_cmd_t ps_cmd;
@@ -1444,6 +1451,7 @@ static void IRAM_ATTR psram_gpio_config(psram_io_t *psram_io,
 
 #if 0
   uint32_t flash_id = g_rom_flashchip.device_id;
+
   if (flash_id == FLASH_ID_GD25LQ32C)
     {
       /* Set drive ability for 1.8v flash in 80Mhz. */
@@ -1720,6 +1728,7 @@ psram_enable(int mode, int vaddrmode)   /* psram init */
           putreg32(32 << 24, SPI_ADDR_REG(PSRAM_SPI_NUM));
           modifyreg32(SPI_CMD_REG(PSRAM_SPI_NUM), 0, SPI_FLASH_READ_M);
           uint32_t spi_status;
+
           while (1)
             {
               spi_status = getreg32(SPI_EXT2_REG(PSRAM_SPI_NUM));

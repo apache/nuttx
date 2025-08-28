@@ -115,15 +115,11 @@ int task_init_info(FAR struct task_group_s *group)
 
   /* Allocate task info for group */
 
-#ifdef CONFIG_MM_KERNEL_HEAP
   info = group_zalloc(group, sizeof(struct task_info_s));
   if (info == NULL)
     {
       ret = -ENOMEM;
     }
-#else
-  info = &group->tg_info_;
-#endif
 
   if (ret == OK)
     {

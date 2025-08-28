@@ -28,6 +28,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include <nuttx/arch.h>
 #include <nuttx/init.h>

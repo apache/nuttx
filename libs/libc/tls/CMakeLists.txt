@@ -20,7 +20,7 @@
 #
 # ##############################################################################
 
-set(SRCS task_getinfo.c tls_getinfo.c)
+set(SRCS tls_getinfo.c)
 
 # Send the calls to __emutls_get_address() to the per-thread version of libc
 # (see tools/Config.mk).
