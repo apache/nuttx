@@ -31,6 +31,7 @@
 #include <stdbool.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdlib.h>
 #include <assert.h>
 #include <errno.h>
 #include <nuttx/debug.h>
@@ -405,7 +406,8 @@ static void up_disableallints(struct up_dev_s *priv, uint32_t *ie)
 
 static void up_sci_config(struct up_dev_s *priv)
 {
-  uint8_t   div_baud[4] = {
+  uint8_t   div_baud[4] =
+  {
     12, 16, 32, 64
   };
 
@@ -498,29 +500,29 @@ static void up_sci_config(struct up_dev_s *priv)
   up_serialout(priv, R_SCI_SMR_OFFSET, regval);
   switch (best_i)
     {
-    case 0:
-    {
-      regval = R_SCI_SEMR_ABCSE;
-    }
-    break;
+      case 0:
+        {
+          regval = R_SCI_SEMR_ABCSE;
+        }
+        break;
 
-    case 1:
-    {
-      regval = R_SCI_SEMR_BGDM | R_SCI_SEMR_ABCS;
-    }
-    break;
+      case 1:
+        {
+          regval = R_SCI_SEMR_BGDM | R_SCI_SEMR_ABCS;
+        }
+        break;
 
-    case 2:
-    {
-      regval = R_SCI_SEMR_BGDM;
-    }
-    break;
+      case 2:
+        {
+          regval = R_SCI_SEMR_BGDM;
+        }
+        break;
 
-    case 3:
-    {
-      regval = 0;
-    }
-    break;
+      case 3:
+        {
+          regval = 0;
+        }
+        break;
     }
 
   up_serialout(priv, R_SCI_SEMR_OFFSET, regval);
@@ -849,7 +851,7 @@ static void up_txint(struct uart_dev_s *dev, bool enable)
        * interrupts disabled (note this may recurse).
        */
 
-       uart_xmitchars(dev);
+      uart_xmitchars(dev);
 
 #endif
     }

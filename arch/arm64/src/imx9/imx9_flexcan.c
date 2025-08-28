@@ -32,6 +32,7 @@
 #include <unistd.h>
 #include <time.h>
 #include <string.h>
+#include <stdlib.h>
 #include <nuttx/debug.h>
 #include <errno.h>
 

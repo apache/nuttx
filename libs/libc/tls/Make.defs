@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-CSRCS += task_getinfo.c tls_getinfo.c
+CSRCS += tls_getinfo.c
 
 ifeq ($(CONFIG_TLS_EMUTLS),y)
 CSRCS += tls_emutls.c

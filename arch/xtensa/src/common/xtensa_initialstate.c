@@ -32,6 +32,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/nuttx.h>
+#include <nuttx/tls.h>
 #include <arch/irq.h>
 #include <arch/xtensa/core.h>
 #include <arch/chip/core-isa.h>
