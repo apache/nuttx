@@ -31,7 +31,6 @@
 #include <nuttx/compiler.h>
 #include <nuttx/sched.h>
 #include <nuttx/userspace.h>
-#include <nuttx/tls.h>
 
 #include <sys/types.h>
 #include <stdbool.h>
