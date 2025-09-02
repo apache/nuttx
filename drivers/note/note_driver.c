@@ -1912,7 +1912,7 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
 }
 
 void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint32_t type,
+                            uint8_t level, uintptr_t ip, uint64_t type,
                             FAR const char *fmt, FAR va_list *va)
 {
   FAR struct tcb_s *tcb = running_task();
@@ -2045,7 +2045,7 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
 }
 
 void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint32_t type,
+                           uint8_t level, uintptr_t ip, uint64_t type,
                            FAR const char *fmt, ...)
 {
   va_list va;
@@ -2074,7 +2074,7 @@ void sched_note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip,
 }
 
 void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
-                           FAR const char *fmt, uint32_t type,
+                           FAR const char *fmt, uint64_t type,
                            FAR va_list *va)
 {
   FAR struct note_driver_s **driver;

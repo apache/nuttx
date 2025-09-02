@@ -68,11 +68,11 @@
 
 /* Get/set printf tag. each parameter occupies 2 bits. The highest
  * four bits are used to represent the number of parameters, So up to
- * 14 variable arguments can be passed.
+ * 30 variable arguments can be passed.
  */
 
 #define NOTE_PRINTF_GET_TYPE(tag, index) (((tag) >> (index) * 2) & 0x03)
-#define NOTE_PRINTF_GET_COUNT(tag)       (((tag) >> 28) & 0x0f)
+#define NOTE_PRINTF_GET_COUNT(tag)       ((tag) >> 60)
 
 /* Promote an argument as "arg + 0" does, but also accept a pointer to an
  * incomplete type, which "arg + 0" rejects.
@@ -144,7 +144,7 @@
                 { \
                   static const locate_data(".printf_format") \
                   char __fmt__[] = fmt; \
-                  uint32_t __type__ = NOTE_PRINTF_TAG(__VA_ARGS__); \
+                  uint64_t __type__ = NOTE_PRINTF_TAG(__VA_ARGS__); \
                   sched_note_printf_ip(tag, level, up_getpc(), __fmt__, \
                                        __type__, ##__VA_ARGS__); \
                 } \
@@ -155,6 +155,11 @@
           sched_note_printf_ip(tag, level, up_getpc(),                      \
                                fmt, 0, ##__VA_ARGS__)
 #endif
+
+#define sched_note_event(tag, level, event, buf, len) \
+        sched_note_event_ip(tag, level, up_getpc(), event, buf, len)
+#define sched_note_vprintf(tag, level, fmt, va) \
+        sched_note_vprintf_ip(tag, level, up_getpc(), fmt, 0, &(va))
 
 #define sched_note_begin(tag) \
         sched_note_event(tag, LOG_INFO, NOTE_DUMP_BEGIN, NULL, 0)
@@ -380,7 +385,7 @@ struct note_printf_s
   uintptr_t npt_fmt;            /* Printf format string */
   uint8_t npt_tag;              /* Printf tag */
   uint8_t npt_level;            /* Event level */
-  uint32_t npt_type;            /* Printf parameter type */
+  uint64_t npt_type;            /* Printf parameter type */
   char npt_data[2];             /* Print arguments */
 };
 
@@ -556,7 +561,7 @@ void sched_note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip,
                          uint8_t event, FAR const void *buf,
                          size_t len);
 void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
-                           FAR const char *fmt, uint32_t type,
+                           FAR const char *fmt, uint64_t type,
                            va_list *va) printf_like(4, 0);
 #else
 #  define sched_note_event_ip(t,l,i,e,b,n)
@@ -565,7 +570,7 @@ void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
 void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
-                          FAR const char *fmt, uint32_t type, ...)
+                          FAR const char *fmt, uint64_t type, ...)
                           printf_like(4, 6);
 
 void sched_note_event_ip_ratelimit(uint8_t tag, uint8_t level, uintptr_t ip,
