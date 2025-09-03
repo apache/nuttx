@@ -124,6 +124,13 @@ void up_timer_initialize(void)
 
   apic_write(APIC_LVTT, vector);
 
+#ifdef CONFIG_ARCH_INTEL64_APIC_FREQ_HV
+  /* The Hyper-V frequency is the undivided APIC timer rate */
+
+  apic_write(APIC_TDCR,
+             (apic_read(APIC_TDCR) & ~APIC_TDCR_DIV_MASK) | APIC_TDCR_DIV_1);
+#endif
+
   __asm__ volatile("mfence" : : : "memory");
 
   apic_timer_set(NS_PER_MSEC);

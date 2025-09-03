@@ -292,6 +292,7 @@
 #define MSR_IA32_PECI_HWP_REQUEST_INFO 0x775
 #define MSR_IA32_HWP_CTL               0x776
 #define MSR_IA32_HWP_STATUS            0x777
+#define MSR_HV_APIC_FREQUENCY          0x40000023 /* Hyper-V: APIC timer frequency in Hz */
 
 /* APIC */
 
@@ -362,6 +363,8 @@
 #define APIC_TMICT                     0x0380
 #define APIC_TMCCT                     0x0390
 #define APIC_TDCR                      0x03e0
+#  define APIC_TDCR_DIV_MASK           0x000b      /* Bits 0, 1 and 3 */
+#  define APIC_TDCR_DIV_1              0x000b      /* Divide by 1 */
 
 /* MSR */
 

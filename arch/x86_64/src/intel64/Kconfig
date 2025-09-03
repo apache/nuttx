@@ -122,9 +122,20 @@ config ARCH_INTEL64_TSC_FREQ_VMWARE
 
 if ARCH_INTEL64_TSC
 
+config ARCH_INTEL64_APIC_FREQ_HV
+	bool "Read the APIC timer frequency from Hyper-V"
+	default n
+	---help---
+		Read the APIC timer frequency from the Hyper-V synthetic MSR
+		HV_X64_MSR_APIC_FREQUENCY (0x40000023) and run the APIC timer
+		with a divider of 1, the rate that MSR reports.  The hypervisor
+		must provide the MSR: with QEMU/KVM add hv-frequencies to -cpu,
+		for example -cpu host,hv-frequencies.
+
 config ARCH_INTEL64_APIC_FREQ_KHZ
 	int "APIC timer frequency in kHz"
 	default 2000000
+	depends on !ARCH_INTEL64_APIC_FREQ_HV
 	---help---
 		The APIC timer frequency. This is used to set the APIC timer
 		frequency in case of no TSC DEADLINE timer is available.
