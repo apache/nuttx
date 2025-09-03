@@ -135,6 +135,7 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
       node = (FAR void *)mempool_get_block_from_record(record);
 #  ifdef CONFIG_MM_RECORD_STACK
       record->stack = NULL;
+      record->freestack = NULL;
 #  endif
       record->magic = MEMPOOL_MAGIC_FREE;
 #endif
@@ -147,25 +148,38 @@ static inline void mempool_record(FAR struct mempool_s *pool,
                                   FAR struct mempool_record_s *record,
                                   unsigned int magic)
 {
-  record->magic = magic;
-#  ifdef CONFIG_MM_RECORD_PID
-  record->pid = _SCHED_GETTID();
+#  ifdef CONFIG_MM_RECORD_STACK
+  FAR void **stack;
 #  endif
 
-  backtrace_remove(record->stack);
+  record->magic = magic;
+#  ifdef CONFIG_MM_RECORD_PID
+  if (magic == MEMPOOL_MAGIC_ALLOC)
+    {
+      record->pid = _SCHED_GETTID();
+    }
+  else
+    {
+      record->freepid = _SCHED_GETTID();
+    }
+#  endif
+
   MM_INCSEQNO(record);
 
 #  ifdef CONFIG_MM_RECORD_STACK
+  stack = (magic == MEMPOOL_MAGIC_ALLOC ?
+           &record->stack : &record->freestack);
+  backtrace_remove(*stack);
 #    if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
   if (pool->procfs.backtrace)
     {
-      record->stack = backtrace_record(
+      *stack = backtrace_record(
           CONFIG_MM_HEAP_MEMPOOL_RECORD_STACK_SKIP);
     }
   else
 #    endif
     {
-      record->stack = NULL;
+      *stack = NULL;
     }
 #  endif
 }
@@ -280,7 +294,7 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
       int stacksize;
 
       stack = backtrace_get(record->stack, &stacksize);
-      if (stacksize)
+      if (stack && stacksize)
         {
           backtrace_format(tmp, sizeof(tmp), stack, stacksize);
         }
@@ -309,9 +323,23 @@ mempool_memdump_free_callback(FAR struct mempool_s *pool,
 
   if (record->magic == MEMPOOL_MAGIC_FREE)
     {
-      syslog(LOG_INFO, "%12zu%9zu%*p\n",
+#ifdef CONFIG_MM_RECORD_STACK
+      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_BACKTRACE_DEPTH)] = "";
+      FAR void **stack;
+      int stacksize;
+
+      stack = backtrace_get(record->freestack, &stacksize);
+      if (stack && stacksize)
+        {
+          backtrace_format(tmp, sizeof(tmp), stack, stacksize);
+        }
+#else
+      FAR const char *tmp = "";
+#endif
+      syslog(LOG_INFO, MEMDUMP_PID_FORMAT "%12zu%9zu%*p %s\n",
+             MEMDUMP_PID_ARG(record->freepid)
              blocksize, overhead, BACKTRACE_PTR_FMT_WIDTH,
-             mempool_get_block_from_record(record));
+             mempool_get_block_from_record(record), tmp);
     }
 }
 #endif
