@@ -286,7 +286,7 @@ static void memdump_allocnode(FAR void *ptr, size_t size)
   int stacksize;
 
   stack = backtrace_get(buf->stack, &stacksize);
-  if (stacksize)
+  if (stack && stacksize)
     {
       backtrace_format(tmp, sizeof(tmp), stack, stacksize);
     }
