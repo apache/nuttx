@@ -150,7 +150,11 @@ void x86_64_timer_calibrate_freq(void)
 #ifdef CONFIG_ARCH_INTEL64_TSC_DEADLINE
   g_x86_64_timer_freq = g_x86_64_tsc_freq;
 #elif defined(CONFIG_ARCH_INTEL64_TSC)
+#  ifdef CONFIG_ARCH_INTEL64_APIC_FREQ_HV
+  g_x86_64_timer_freq = read_msr(MSR_APIC_FREQUENCY);
+#  else
   g_x86_64_timer_freq = CONFIG_ARCH_INTEL64_APIC_FREQ_KHZ * 1000ul;
+#  endif
 #endif
 
 #ifdef CONFIG_ARCH_INTEL64_HAVE_TSC
