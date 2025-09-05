@@ -128,7 +128,7 @@ static int msgsnd_wait(FAR struct msgq_s *msgq, size_t msgsz, int msgflg)
 
       /* Now, perform the context switch */
 
-      nxscehd_switch(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
 
       /* When we resume at this point, either (1) the message queue
        * is no longer empty, or (2) the wait has been interrupted by

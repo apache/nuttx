@@ -704,7 +704,7 @@ static int nxsig_wake_waiter(pid_t pid, FAR void *arg)
 
       if (nxsched_add_readytorun(tcb))
         {
-          nxscehd_switch(this_task(), rtcb);
+          nxsched_switch(this_task(), rtcb);
         }
     }
 
@@ -842,7 +842,7 @@ static void nxsig_wakeup_task(FAR struct tcb_s *stcb,
 
   if (nxsched_add_readytorun(stcb))
     {
-      nxscehd_switch(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
     }
 }
 
@@ -1166,7 +1166,7 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
 
               if (nxsched_add_readytorun(stcb))
                 {
-                  nxscehd_switch(this_task(), rtcb);
+                  nxsched_switch(this_task(), rtcb);
                 }
 #endif
             }

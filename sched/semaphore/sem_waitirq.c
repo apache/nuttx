@@ -227,7 +227,7 @@ void nxsem_wait_irq(FAR struct tcb_s *wtcb, int errcode)
 
       if (nxsched_add_readytorun(wtcb))
         {
-          nxscehd_switch(this_task(), rtcb);
+          nxsched_switch(this_task(), rtcb);
         }
     }
 }
