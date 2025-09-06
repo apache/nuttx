@@ -687,7 +687,7 @@ FAR void *mempool_zallocate(FAR struct mempool_s *pool, unsigned int timeout)
 
 void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 {
-  irqstate_t flags = spin_lock_irqsave(&pool->lock);
+  irqstate_t flags;
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
 
@@ -701,6 +701,8 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 
   mempool_record(pool, record, MEMPOOL_MAGIC_FREE);
 #endif
+
+  flags = spin_lock_irqsave(&pool->lock);
 
   pool->nalloc--;
 
