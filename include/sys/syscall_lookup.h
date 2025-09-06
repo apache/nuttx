@@ -446,8 +446,8 @@ SYSCALL_LOOKUP(signal,                     2)
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-  SYSCALL_LOOKUP(sched_note_vprintf_ip,    5)
-  SYSCALL_LOOKUP(sched_note_event_ip,      5)
+  SYSCALL_LOOKUP(sched_note_vprintf_ip,    6)
+  SYSCALL_LOOKUP(sched_note_event_ip,      6)
 #endif
 
 /* NIS domain name */

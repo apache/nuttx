@@ -45,38 +45,40 @@ static DEFINE_RATELIMIT_STATE(g_ratelimit,
  * Public Functions
  ****************************************************************************/
 
-void sched_note_printf_ip(uint32_t tag, uintptr_t ip,
+void sched_note_printf_ip(uint32_t tag, uint8_t level, uintptr_t ip,
                           FAR const char *fmt,
                           uint32_t type, ...)
 {
   va_list va;
 
   va_start(va, type);
-  sched_note_vprintf_ip(tag, ip, fmt, type, &va);
+  sched_note_vprintf_ip(tag, level, ip, fmt, type, &va);
   va_end(va);
 }
 
-void sched_note_event_ip_ratelimit(uint32_t tag, uintptr_t ip, uint8_t event,
-                                   FAR const void *buf, size_t len)
+void sched_note_event_ip_ratelimit(uint32_t tag, uint8_t level,
+                                   uintptr_t ip, uint8_t event,
+                                   FAR const void *buf,
+                                   size_t len)
 {
   if (!ratelimit_islimited(&g_ratelimit))
     {
-      sched_note_event_ip(tag, ip, event, buf, len);
+      sched_note_event_ip(tag, level, ip, event, buf, len);
     }
 }
 
-void sched_note_vprintf_ip_ratelimit(uint32_t tag, uintptr_t ip,
-                                     FAR const char *fmt,
+void sched_note_vprintf_ip_ratelimit(uint32_t tag, uint8_t level,
+                                     uintptr_t ip, FAR const char *fmt,
                                      uint64_t type, va_list *va)
 {
   if (!ratelimit_islimited(&g_ratelimit))
     {
-      sched_note_vprintf_ip(tag, ip, fmt, type, va);
+      sched_note_vprintf_ip(tag, level, ip, fmt, type, va);
     }
 }
 
-void sched_note_printf_ip_ratelimit(uint32_t tag, uintptr_t ip,
-                                    FAR const char *fmt,
+void sched_note_printf_ip_ratelimit(uint32_t tag, uint8_t level,
+                                    uintptr_t ip, FAR const char *fmt,
                                     uint64_t type, ...)
 {
   if (!ratelimit_islimited(&g_ratelimit))
@@ -84,7 +86,7 @@ void sched_note_printf_ip_ratelimit(uint32_t tag, uintptr_t ip,
       va_list va;
 
       va_start(va, type);
-      sched_note_vprintf_ip(tag, ip, fmt, type, &va);
+      sched_note_vprintf_ip(tag, level, ip, fmt, type, &va);
       va_end(va);
     }
 }
