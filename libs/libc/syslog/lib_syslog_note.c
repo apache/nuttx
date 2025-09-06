@@ -58,7 +58,7 @@ void vsyslog(int priority, FAR const IPTR char *fmt, va_list ap)
    */
 
   va_copy(copy, ap);
-  sched_note_vprintf(NOTE_TAG_LOG + priority, fmt, copy);
+  sched_note_vprintf(NOTE_TAG_LOG, priority, fmt, copy);
   va_end(copy);
 }
 
