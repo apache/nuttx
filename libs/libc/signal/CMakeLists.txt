@@ -32,6 +32,7 @@ if(NOT CONFIG_DISABLE_ALL_SIGNALS)
       sig_xorset.c
       sig_isemptyset.c
       sig_killpg.c
+      sig_longjmp.c
       sig_altstack.c
       sig_hold.c
       sig_ismember.c
