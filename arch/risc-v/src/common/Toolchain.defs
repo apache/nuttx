@@ -582,6 +582,14 @@ LDELFFLAGS += -T $(call CONVERT_PATH,$(TOPDIR)/libs/libc/elf/gnu-elf.ld)
 LDMODULEFLAGS += $(EMUTLS_LDFLAGS)
 LDELFFLAGS += $(EMUTLS_LDFLAGS)
 
+ifneq ($(CONFIG_BINFMT_ELF_RELOCATABLE)$(CONFIG_LTO_FULL),)
+  # Lto not support in relocatable elf
+
+  CMODULEFLAGS += -fno-lto
+  CELFFLAGS += -fno-lto
+  CXXELFFLAGS += -fno-lto
+endif
+
 # Zig toolchain
 
 include $(TOPDIR)/tools/Zig.defs

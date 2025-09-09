@@ -1,6 +1,8 @@
 # ##############################################################################
 # arch/arm64/src/cmake/elf.cmake
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more contributor
 # license agreements.  See the NOTICE file distributed with this work for
 # additional information regarding copyright ownership.  The ASF licenses this
@@ -38,5 +40,10 @@ nuttx_elf_link_options_ifdef(CONFIG_BUILD_KERNEL ${ELF_LD_OPTION}-Bstatic)
 
 nuttx_elf_link_options_ifdef(CONFIG_DEBUG_OPT_UNUSED_SECTIONS
                              ${ELF_LD_OPTION}--gc-sections)
+
+if(CONFIG_BINFMT_ELF_RELOCATABLE)
+  nuttx_elf_compile_options_ifdef(CONFIG_LTO_FULL -fno-lto)
+endif()
+nuttx_mod_compile_options_ifdef(CONFIG_LTO_FULL -fno-lto)
 
 nuttx_elf_link_options(-e _start)
