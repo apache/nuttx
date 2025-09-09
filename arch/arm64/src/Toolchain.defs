@@ -391,6 +391,14 @@ LDELFFLAGS += -T $(call CONVERT_PATH,$(TOPDIR)$(DELIM)libs$(DELIM)libc$(DELIM)el
 LDMODULEFLAGS += $(EMUTLS_LDFLAGS)
 LDELFFLAGS += $(EMUTLS_LDFLAGS)
 
+ifneq ($(CONFIG_BINFMT_ELF_RELOCATABLE)$(CONFIG_LTO_FULL),)
+  # Lto not support in relocatable elf
+
+  CMODULEFLAGS += -fno-lto
+  CELFFLAGS += -fno-lto
+  CXXELFFLAGS += -fno-lto
+endif
+
 # Thread pointer access method
 
 ifeq ($(CONFIG_SCHED_THREAD_LOCAL),y)
