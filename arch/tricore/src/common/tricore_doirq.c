@@ -172,7 +172,8 @@ TRICORE_INTERRUPT_DEFINE(tricore_irq_sched)
   int irq = tricore_irq_from_lasr();
 #endif
 
-  regs = tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI));
+  regs = tricore_csa2addr(
+    tricore_csa2addr(tricore_mfcr(TRICORE_CPU_PCXI))[REG_LPCXI]);
 
   if (*running_task != NULL)
     {
@@ -234,7 +235,7 @@ TRICORE_INTERRUPT_DEFINE(tricore_irq_sched)
     }
 
   tricore_restore_pprs(tcb);
-  g_switchcsa.pcx = tricore_addr2csa(tcb->xcp.regs);
+  g_switchcsa.pcx = tricore_addr2csa(tcb->xcp.regs + TC_CONTEXT_REGS);
   g_switchcsa.lcx = tricore_addr2csa((uintptr_t)tcb->stack_base_ptr +
                                      tcb->adj_stack_size -
                                      FCD_RESERVE_SIZE);

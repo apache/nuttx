@@ -117,7 +117,7 @@ void tricore_svcall(volatile void *trap)
 
   if (cmd != SYS_restore_context)
     {
-      (*running_task)->xcp.regs = plregs;
+      (*running_task)->xcp.regs = puregs;
       tricore_store_pprs(*running_task);
     }
   else
@@ -148,11 +148,10 @@ void tricore_svcall(volatile void *trap)
           puregs[REG_UPCXI] = 0;
           tricore_reclaim_csa(tricore_addr2csa(plregs));
 
-          plregs = rtcb->xcp.syscall_regs[index];
-          puregs = tricore_csa2addr(plregs[REG_LPCXI]);
+          puregs = rtcb->xcp.syscall_regs[index];
           puregs[REG_D8] = ret;
           rtcb->xcp.nsyscalls = index;
-          rtcb->xcp.regs = plregs;
+          rtcb->xcp.regs = puregs;
           tricore_change_pprs(rtcb,
                               tricore_syscall_load_pprs(rtcb, index));
         }
@@ -346,20 +345,20 @@ void tricore_svcall(volatile void *trap)
 
           tricore_syscall_store_pprs(rtcb, index);
 
-          rtcb->xcp.syscall_regs[index] = plregs;
+          rtcb->xcp.syscall_regs[index] = puregs;
           rtcb->xcp.nsyscalls = index + 1;
 
           /* New plregs and puregs to dispatch_syscall */
 
-          plregs = tricore_alloc_csa(
+          puregs = tricore_alloc_csa(
             rtcb,
             (uintptr_t)dispatch_syscall,
             STACK_ALIGN_DOWN(puregs[REG_SP]),
             (puregs[REG_PSW] & (~PSW_MODE_MASK) & (~PSW_PRS_MASK)) |
             (PSW_IO_SUPERVISOR),
             !(plregs[REG_LPCXI] & PCXI_PIE));
-          puregs = tricore_csa2addr(plregs[REG_LPCXI]);
-          rtcb->xcp.regs = plregs;
+          rtcb->xcp.regs = puregs;
+          plregs = puregs + TC_CONTEXT_REGS;
           tricore_change_pprs(rtcb, PSW_PRS_KERNEL_SET);
 
           /* Args passed to dispatch_syscall */
@@ -382,9 +381,10 @@ void tricore_svcall(volatile void *trap)
 
   /* Reserve CSAs for FCD depletion threshold. */
 
-  tricore_mtcr(TRICORE_CPU_PCXI, tricore_addr2csa(tcb->xcp.regs));
-  tricore_mtcr(TRICORE_CPU_FCX,
+  tricore_mtcr(TRICORE_CPU_PCXI,
                tricore_addr2csa(tcb->xcp.regs + TC_CONTEXT_REGS));
+  tricore_mtcr(TRICORE_CPU_FCX,
+               tricore_addr2csa(tcb->xcp.regs + XCPTCONTEXT_REGS));
   tricore_mtcr(TRICORE_CPU_LCX,
                tricore_addr2csa((uintptr_t)tcb->stack_base_ptr +
                                 tcb->adj_stack_size - FCD_RESERVE_SIZE));

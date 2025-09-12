@@ -352,7 +352,7 @@ void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
 
       /* Update the current task's regs */
 
-      g_running_task->xcp.regs = regs;
+      g_running_task->xcp.regs = regs - TC_CONTEXT_REGS;
 
       saved_fcx = tricore_mfcr(TRICORE_CPU_FCX);
       saved_lcx = tricore_mfcr(TRICORE_CPU_LCX);
