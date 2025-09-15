@@ -46,6 +46,7 @@ list(
   lib_getfullpath.c
   lib_openat.c
   lib_mkdirat.c
+  lib_ratelimit.c
   lib_utimensat.c
   lib_mallopt.c
   lib_getnprocs.c
