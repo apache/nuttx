@@ -247,7 +247,9 @@ void arm64_mpu_enable(void)
 
   val = read_sysreg(sctlr_el1);
   val |= (SCTLR_M_BIT
+#ifdef CONFIG_ARM64_BACKGROUND_REGION
           | SCTLR_BR_BIT             /* Background region enable */
+#endif
          );
   write_sysreg(val, sctlr_el1);
   UP_MB();
