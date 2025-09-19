@@ -42,15 +42,24 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ATOMIC_NOTIFIER_INIT(name) {NULL, RSPINLOCK_INITIALIZER}
+#define ATOMIC_NOTIFIER_INITVALUE {NULL, RSPINLOCK_INITIALIZER}
+#define ATOMIC_NOTIFIER_INIT(name) ATOMIC_NOTIFIER_INITVALUE
 
 #define ATOMIC_NOTIFIER_HEAD(name) \
   struct atomic_notifier_head name = ATOMIC_NOTIFIER_INIT(name)
 
-#define BLOCKING_NOTIFIER_INIT(name) { \
+#define ATOMIC_INIT_NOTIFIER_HEAD(name) \
+  do \
+    { \
+      (name)->head = NULL; \
+    } \
+  while (0)
+
+#define BLOCKING_NOTIFIER_INITVALUE { \
     NXMUTEX_INITIALIZER, \
     NULL \
   }
+#define BLOCKING_NOTIFIER_INIT(name) BLOCKING_NOTIFIER_INITVALUE
 
 #define BLOCKING_NOTIFIER_HEAD(name) \
   struct blocking_notifier_head name = BLOCKING_NOTIFIER_INIT(name)
