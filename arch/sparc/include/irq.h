@@ -125,7 +125,8 @@ static inline_function uint32_t up_getsp(void)
  * such value for each processor that can receive an interrupt.
  */
 
-extern volatile uint32_t *g_current_regs[CPU_SETSIZE];
+DECLARE_PER_CPU(volatile uint32_t *, g_current_regs);
+#define g_current_regs this_cpu_var(g_current_regs)
 
 /****************************************************************************
  * Public Function Prototypes
@@ -149,20 +150,12 @@ int up_cpu_index(void) noinstrument_function;
 
 static inline_function uint32_t *up_current_regs(void)
 {
-#ifdef CONFIG_SMP
-  return (uint32_t *)g_current_regs[up_cpu_index()];
-#else
-  return (uint32_t *)g_current_regs[0];
-#endif
+  return (uint32_t *)g_current_regs;
 }
 
 static inline_function void up_set_current_regs(uint32_t *regs)
 {
-#ifdef CONFIG_SMP
-  g_current_regs[up_cpu_index()] = regs;
-#else
-  g_current_regs[0] = regs;
-#endif
+  g_current_regs = regs;
 }
 
 /****************************************************************************

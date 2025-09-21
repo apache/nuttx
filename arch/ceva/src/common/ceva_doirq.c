@@ -41,7 +41,8 @@
  * [get/set]_current_regs for portability.
  */
 
-uint32_t *volatile g_current_regs[CPU_SETSIZE];
+#undef g_current_regs
+DEFINE_PER_CPU_BSS(uint32_t *volatile, g_current_regs);
 
 /****************************************************************************
  * Public Functions
