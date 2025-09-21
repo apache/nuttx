@@ -169,7 +169,27 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
   clock_t elapsed;
   uint32_t rate;
 #endif
-
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+#  ifdef CONFIG_SMP
+  clock_t *preemp_max = &per_cpu_var_smp(g_preemp_max, cpu);
+#  else
+  clock_t *preemp_max = &this_cpu_var(g_preemp_max);
+#  endif
+#endif
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+#  ifdef CONFIG_SMP
+  clock_t *irqdis_max = &per_cpu_var_smp(g_irqdis_max, cpu);
+#  else
+  clock_t *irqdis_max = &this_cpu_var(g_irqdis_max);
+#  endif
+#endif
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+#  ifdef CONFIG_SMP
+  clock_t *busywait_max = &per_cpu_var_smp(g_busywait_max, cpu);
+#  else
+  clock_t *busywait_max = &this_cpu_var(g_busywait_max);
+#  endif
+#endif
   UNUSED(maxtime);
   UNUSED(linesize);
   UNUSED(copysize);
@@ -193,9 +213,9 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
   /* Convert the for maximum time pre-emption disabled */
 
-  if (g_preemp_max[cpu] > 0)
+  if (*preemp_max > 0)
     {
-      perf_convert(g_preemp_max[cpu], &maxtime);
+      perf_convert(*preemp_max, &maxtime);
     }
   else
     {
@@ -223,9 +243,9 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
   /* Convert and generate output for maximum time in a critical section */
 
-  if (g_irqdis_max[cpu] > 0)
+  if (*irqdis_max > 0)
     {
-      perf_convert(g_irqdis_max[cpu], &maxtime);
+      perf_convert(*irqdis_max, &maxtime);
     }
   else
     {
@@ -253,9 +273,9 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
   /* Convert and generate output for max busywait time when trying spinlock */
 
-  if (g_busywait_max[cpu] > 0)
+  if (*busywait_max > 0)
     {
-      perf_convert(g_busywait_max[cpu], &maxtime);
+      perf_convert(*busywait_max, &maxtime);
     }
   else
     {
@@ -281,9 +301,9 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 
   /* Convert and generate output for all busywait time when trying spinlock */
 
-  if (g_busywait_total[cpu] > 0)
+  if (*busywait_max > 0)
     {
-      perf_convert(g_busywait_total[cpu], &all_time);
+      perf_convert(*busywait_max, &all_time);
     }
   else
     {
@@ -352,7 +372,9 @@ static ssize_t critmon_read(FAR struct file *filep, FAR char *buffer,
                                         &offset, cpu);
 
       ret += nbytes;
+#ifdef CONFIG_SMP
       if (ret > buflen)
+#endif
         {
           break;
         }
@@ -407,14 +429,26 @@ static ssize_t critmon_write(FAR struct file *filep, FAR const char *buffer,
 
   for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
-      g_preemp_max[cpu] = 0;
-#endif
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-      g_irqdis_max[cpu] = 0;
-#endif
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
-      g_busywait_max[cpu] = 0;
+#ifdef CONFIG_SMP
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+      per_cpu_var_smp(g_preemp_max, cpu) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+      per_cpu_var_smp(g_irqdis_max, cpu) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+      per_cpu_var_smp(g_busywait_max, cpu) = 0;
+#  endif
+#else
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+      this_cpu_var(g_preemp_max) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+      this_cpu_var(g_irqdis_max) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+      this_cpu_var(g_busywait_max) = 0;
+#  endif
 #endif
     }
 
