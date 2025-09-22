@@ -45,7 +45,7 @@ endchoice # ARM64 Toolchain Selection
 
 choice
 	prompt "ARM64 chip selection"
-	default ARCH_CHIP_QEMU
+	default ARCH_CHIP_QEMU_ARM64
 
 config ARCH_CHIP_AM62X
 	bool "TI AM62x"
@@ -103,7 +103,7 @@ config ARCH_CHIP_RK3588
 		Rockchip RK3588 and RK3588S SoCs with GICv3, PSCI and early
 		UART support.
 
-config ARCH_CHIP_QEMU
+config ARCH_CHIP_QEMU_ARM64
 	bool "QEMU virt platform (ARMv8a)"
 	select ARCH_HAVE_ADDRENV
 	select ARCH_HAVE_ELF_EXECUTABLE
@@ -430,7 +430,7 @@ config ARCH_CHIP
 	default "rk3399"    if ARCH_CHIP_RK3399
 	default "rk3588"    if ARCH_CHIP_RK3588
 	default "zynq-mpsoc" if ARCH_CHIP_ZYNQ_MPSOC
-	default "qemu"      if ARCH_CHIP_QEMU
+	default "qemu"      if ARCH_CHIP_QEMU_ARM64
 	default "goldfish"  if ARCH_CHIP_GOLDFISH_ARM64
 	default "fvp-v8r"   if ARCH_CHIP_FVP_ARMV8R
 	default "imx8"      if ARCH_CHIP_IMX8
@@ -589,7 +589,7 @@ if ARCH_CHIP_RK3588
 source "arch/arm64/src/rk3588/Kconfig"
 endif
 
-if ARCH_CHIP_QEMU
+if ARCH_CHIP_QEMU_ARM64
 source "arch/arm64/src/qemu/Kconfig"
 endif
 
