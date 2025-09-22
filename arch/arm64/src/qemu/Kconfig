@@ -24,7 +24,7 @@
 # see the file kconfig-language.txt in the NuttX tools repository.
 #
 
-if ARCH_CHIP_QEMU
+if ARCH_CHIP_QEMU_ARM64
 
 menu "Qemu Virt Chip Selection"
 
@@ -93,4 +93,4 @@ config QEMU_RTC_PL031_SYNC
 		With this option the boot waits (up to a second) for the RTC
 		second to change, so the time is correct to a few milliseconds.
 
-endif # ARCH_CHIP_QEMU
+endif # ARCH_CHIP_QEMU_ARM64
