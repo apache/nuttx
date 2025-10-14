@@ -36,6 +36,8 @@
 #  include <stdbool.h>
 #endif
 
+#include <nuttx/percpu.h>
+
 /* Include chip-specific IRQ definitions (including IRQ numbers) */
 
 #include <arch/chip/irq.h>
