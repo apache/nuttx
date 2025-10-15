@@ -44,6 +44,7 @@
 #include <netpacket/cangw.h>
 
 #include "devif/devif.h"
+#include "netforward/ieee1722acf.h"
 #include "netforward/netforward.h"
 
 /****************************************************************************
@@ -491,6 +492,10 @@ can_forward_match_bucket(FAR struct net_driver_s *dev,
           continue;
         }
 
+      /* Note: ccgw.filter and cegw.filter share the same offset in the
+       * union, so the filter check above is valid for all gateway types.
+       */
+
       *matched = true;
 
       switch (fwdrule->gwtype)
@@ -498,6 +503,12 @@ can_forward_match_bucket(FAR struct net_driver_s *dev,
           case CGW_TYPE_CAN_CAN:
             can_dev_forward(dev, fwdrule);
             break;
+
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+          case CGW_TYPE_CAN_ETH1722:
+            ieee1722acf_send(dev, fwdrule);
+            break;
+#endif
 
           default:
 
