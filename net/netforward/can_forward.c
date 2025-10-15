@@ -769,9 +769,10 @@ int modify_cangw_rule(FAR struct net_driver_s *dev,
 bool can_forward(FAR struct net_driver_s *dev)
 {
 #ifdef CONFIG_NET_CAN_CANFD
-  FAR struct canfd_frame *frame = NETLLBUF;
+  FAR struct canfd_frame *frame
+                            = (FAR struct canfd_frame *)IOB_DATA(dev->d_iob);
 #else
-  FAR struct can_frame *frame = NETLLBUF;
+  FAR struct can_frame *frame = (FAR struct can_frame *)IOB_DATA(dev->d_iob);
 #endif
   unsigned int bucket;
   bool recv = false;

@@ -62,6 +62,11 @@ config NET_CANFORWARD_HASH_BITS
 		inverted rules.  The table is allocated on the first rule added
 		to a device: (2^N + 1) * sizeof(dq_queue_t) bytes.
 
+config NET_CANFORWARD_IEEE1722ACF
+	bool "Enable ieee1722 acf function support"
+	default n
+	depends on NET_CANFORWARD
+
 config NET_IPFORWARD_BROADCAST
 	bool "Forward broadcast/multicast packets"
 	default n
