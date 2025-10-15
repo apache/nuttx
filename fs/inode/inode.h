@@ -486,6 +486,7 @@ FAR const char *inode_basename(FAR const char *name);
  *
  *   EINVAL - 'path' is invalid for this operation
  *   EEXIST - An inode already exists at 'path'
+ *   ENOENT - An intermediate directory of 'path' does not exist
  *   EACCES - Caller lacks permission on the parent directory
  *   ENOMEM - Failed to allocate in-memory resources for the operation
  *
@@ -493,6 +494,29 @@ FAR const char *inode_basename(FAR const char *name);
 
 int inode_reserve(FAR const char *path,
                   mode_t mode, FAR struct inode **inode);
+
+/****************************************************************************
+ * Name: inode_reserve_path
+ *
+ * Description:
+ *   Reserve an (initialized) inode the pseudo file system.
+ *   If the intermediate nodes do not exist, then create their inodes.
+ *
+ *   NOTE: Caller must hold the inode semaphore
+ *
+ * Input Parameters:
+ *   path - The path to the inode to create
+ *   mode - inmode privileges
+ *   inode - The location to return the inode pointer
+ *
+ * Returned Value:
+ *   Same as inode_reserve(), except that missing intermediate directories
+ *   are created instead of returning -ENOENT.
+ *
+ ****************************************************************************/
+
+int inode_reserve_path(FAR const char *path,
+                       mode_t mode, FAR struct inode **inode);
 
 /****************************************************************************
  * Name: inode_remove
