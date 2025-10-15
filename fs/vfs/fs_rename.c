@@ -55,6 +55,34 @@
  * Private Functions
  ****************************************************************************/
 
+#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
+/****************************************************************************
+ * Name: pseudorename_isdot
+ ****************************************************************************/
+
+static bool pseudorename_isdot(FAR const char *path)
+{
+  size_t len = strlen(path);
+
+  while (len > 1 && path[len - 1] == '/')
+    {
+      len--;
+    }
+
+  if (len > 0 && path[len - 1] == '.')
+    {
+      len--;
+      if (len > 0 && path[len - 1] == '.')
+        {
+          len--;
+        }
+
+      return len == 0 || path[len - 1] == '/';
+    }
+
+  return false;
+}
+
 /****************************************************************************
  * Name: pseudorename
  *
@@ -63,7 +91,6 @@
  *
  ****************************************************************************/
 
-#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
 static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
                         FAR struct inode *oldparent,
                         FAR const char *newpath)
@@ -71,9 +98,16 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
   struct inode_search_s newdesc;
   FAR struct inode *newinode;
   FAR struct inode *child;
+  FAR struct inode *parent;
   bool isdir = INODE_IS_PSEUDODIR(oldinode);
-  size_t oldlen;
   int ret;
+
+  /* The lookup removes dot components before the ancestry check. */
+
+  if (pseudorename_isdot(oldpath) || pseudorename_isdot(newpath))
+    {
+      return -EINVAL;
+    }
 
   /* Hold the inode tree lock across resolve / permission checks / mutate
    * so symbolic links cannot be swapped between check and use.
@@ -99,18 +133,29 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
       goto errout_with_newsearch;
     }
 
-  /* It is an error to rename an inode to a path below itself */
+  /* Path aliases must be resolved before checking directory ancestry. */
 
-  oldlen = strlen(oldpath);
-  if (strncmp(newpath, oldpath, oldlen) == 0 && newpath[oldlen] == '/')
+  ret = inode_search(&newdesc, &newinode);
+  if (ret < 0 && ret != -ENOENT)
     {
-      ret = -EINVAL;
       goto errout_with_newsearch;
+    }
+
+  if (isdir)
+    {
+      for (parent = newdesc.parent; parent != NULL;
+           parent = parent->i_parent)
+        {
+          if (parent == oldinode)
+            {
+              ret = -EINVAL;
+              goto errout_with_newsearch;
+            }
+        }
     }
 
   /* POSIX permits replacing a file or an empty directory. */
 
-  ret = inode_search(&newdesc, &newinode);
   if (ret >= 0)
     {
       FAR struct inode *oldtarget = oldinode;
