@@ -160,50 +160,17 @@ static void inode_insert(FAR struct inode *inode,
 }
 
 /****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: inode_root_reserve
+ * Name: inode_reserve_node
  *
  * Description:
- *   Reserve the root inode for the pseudo file system.
+ *   Reserve a new leaf inode at 'path'.  With 'mkpath', missing
+ *   intermediate directories are created; otherwise -ENOENT is returned.
+ *   Caller must hold the inode tree lock.
  *
  ****************************************************************************/
 
-void inode_root_reserve(void)
-{
-  inode_init(&g_root_inode_storage, 0777);
-  g_root_inode = &g_root_inode_storage;
-}
-
-/****************************************************************************
- * Name: inode_reserve
- *
- * Description:
- *   Reserve an (initialized) inode the pseudo file system.  The initial
- *   reference count on the new inode is zero.
- *
- * Input Parameters:
- *   path - The path to the inode to create
- *   mode - inmode privileges
- *   inode - The location to return the inode pointer
- *
- * Returned Value:
- *   Zero on success (with the inode point in 'inode'); A negated errno
- *   value is returned on failure:
- *
- *   EINVAL - 'path' is invalid for this operation
- *   EEXIST - An inode already exists at 'path'
- *   ENOMEM - Failed to allocate in-memory resources for the operation
- *
- * Assumptions:
- *   Caller must hold the inode semaphore
- *
- ****************************************************************************/
-
-int inode_reserve(FAR const char *path,
-                  mode_t mode, FAR struct inode **inode)
+static int inode_reserve_node(FAR const char *path, mode_t mode,
+                              FAR struct inode **inode, bool mkpath)
 {
   struct inode_search_s desc;
   FAR struct inode *left;
@@ -276,6 +243,12 @@ int inode_reserve(FAR const char *path,
 
       if (*nextname != '\0')
         {
+          if (!mkpath)
+            {
+              ret = -ENOENT;
+              break;
+            }
+
           /* Insert an operationless node */
 
           node = inode_alloc(name, 0777);
@@ -322,4 +295,87 @@ int inode_reserve(FAR const char *path,
 errout_with_search:
   inode_search_release(&desc);
   return ret;
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: inode_root_reserve
+ *
+ * Description:
+ *   Reserve the root inode for the pseudo file system.
+ *
+ ****************************************************************************/
+
+void inode_root_reserve(void)
+{
+  inode_init(&g_root_inode_storage, 0777);
+  g_root_inode = &g_root_inode_storage;
+}
+
+/****************************************************************************
+ * Name: inode_reserve
+ *
+ * Description:
+ *   Reserve an (initialized) inode the pseudo file system.  The initial
+ *   reference count on the new inode is zero.  The intermediate path must
+ *   already exist.
+ *
+ * Input Parameters:
+ *   path - The path to the inode to create
+ *   mode - inmode privileges
+ *   inode - The location to return the inode pointer
+ *
+ * Returned Value:
+ *   Zero on success (with the inode point in 'inode'); A negated errno
+ *   value is returned on failure:
+ *
+ *   EINVAL - 'path' is invalid for this operation
+ *   EEXIST - An inode already exists at 'path'
+ *   ENOENT - An intermediate directory of 'path' does not exist
+ *   ENOMEM - Failed to allocate in-memory resources for the operation
+ *
+ * Assumptions:
+ *   Caller must hold the inode semaphore
+ *
+ ****************************************************************************/
+
+int inode_reserve(FAR const char *path,
+                  mode_t mode, FAR struct inode **inode)
+{
+  return inode_reserve_node(path, mode, inode, false);
+}
+
+/****************************************************************************
+ * Name: inode_reserve_path
+ *
+ * Description:
+ *   Reserve an (initialized) inode the pseudo file system.
+ *   If the intermediate nodes do not exist, then create their inodes.
+ *   The initial reference count on the new inode is zero.
+ *
+ * Input Parameters:
+ *   path - The path to the inode to create
+ *   mode - inmode privileges
+ *   inode - The location to return the inode pointer
+ *
+ * Returned Value:
+ *   Zero on success (with the inode point in 'inode'); A negated errno
+ *   value is returned on failure:
+ *
+ *   EINVAL - 'path' is invalid for this operation
+ *   EEXIST - An inode already exists at 'path'
+ *   ENOMEM - Failed to allocate in-memory resources for the operation
+ *
+ * Assumptions:
+ *   Caller must hold the inode semaphore
+ *
+ ****************************************************************************/
+
+int inode_reserve_path(FAR const char *path,
+                       mode_t mode, FAR struct inode **inode)
+{
+  return inode_reserve_node(path, mode, inode, true);
 }

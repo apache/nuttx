@@ -184,7 +184,7 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
 
       /* Create an inode in the pseudo-filesystem at this path */
 
-      ret = inode_reserve(fullpath, mode & ~getumask(), &inode);
+      ret = inode_reserve_path(fullpath, mode & ~getumask(), &inode);
       if (ret < 0)
         {
           shmfs_free_object(object);

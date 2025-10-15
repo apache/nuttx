@@ -63,7 +63,7 @@ int register_pseudodir(FAR const char *path, mode_t mode)
   /* An inode with no operations is a pseudo directory */
 
   inode_lock();
-  ret = inode_reserve(path, mode, &node);
+  ret = inode_reserve_path(path, mode, &node);
   inode_unlock();
 
 #ifdef CONFIG_FS_NOTIFY

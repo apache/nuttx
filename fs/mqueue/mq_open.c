@@ -325,7 +325,7 @@ retry:
        */
 
       inode_lock();
-      ret = inode_reserve(fullpath, mode, &inode);
+      ret = inode_reserve_path(fullpath, mode, &inode);
       if (ret >= 0)
         {
           INODE_SET_MQUEUE(inode);
