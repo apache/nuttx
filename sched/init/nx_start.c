@@ -544,7 +544,7 @@ static void idle_group_initialize(void)
 
 void nx_start(void)
 {
-  int i;
+  size_t i;
 
   sinfo("Entry\n");
 
