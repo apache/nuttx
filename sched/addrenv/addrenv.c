@@ -443,19 +443,20 @@ int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
   if (ret < 0)
     {
       berr("ERROR: up_addrenv_attach failed: %d\n", ret);
-      return ret;
+    }
+  else
+    {
+      /* Take a reference to the address environment */
+
+      addrenv_take(ptcb->addrenv_own);
+
+      /* Share the parent's address environment */
+
+      tcb->addrenv_own = ptcb->addrenv_own;
+      tcb->addrenv_curr = tcb->addrenv_own;
     }
 
-  /* Take a reference to the address environment */
-
-  addrenv_take(ptcb->addrenv_own);
-
-  /* Share the parent's address environment */
-
-  tcb->addrenv_own = ptcb->addrenv_own;
-  tcb->addrenv_curr = tcb->addrenv_own;
-
-  return OK;
+  return ret;
 }
 
 #ifdef CONFIG_ARCH_HAVE_FORK
@@ -683,16 +684,9 @@ int addrenv_give(FAR struct addrenv_s *addrenv)
 
 void addrenv_drop(FAR struct addrenv_s *addrenv, bool deferred)
 {
-  if (addrenv == NULL)
-    {
-      /* No address environment, get out */
-
-      return;
-    }
-
   /* If no more users, the address environment can be dropped */
 
-  if (addrenv_give(addrenv) == 0)
+  if (addrenv != NULL && addrenv_give(addrenv) == 0)
     {
       /* Defer dropping if requested to do so, otherwise drop at once */
 
