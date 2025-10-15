@@ -94,6 +94,7 @@ struct nvs_fs
   mutex_t               nvs_lock;
   FAR struct pollfd_s   *fds;
   pollevent_t           events;
+  uint32_t              write_cnt;     /* Block write counter */
 #if CONFIG_MTD_CONFIG_CACHE_SIZE > 0
   uint32_t              cache[CONFIG_MTD_CONFIG_CACHE_SIZE];
 #endif
@@ -105,8 +106,15 @@ begin_packed_struct struct nvs_ate
 {
   uint32_t id;           /* Data id */
   uint16_t offset;       /* Data offset within block */
-  uint16_t len;          /* Data len within block */
-  uint16_t key_len;      /* Key string len */
+  union
+  {
+    struct
+    {
+      uint16_t len;      /* Data len within block */
+      uint16_t key_len;  /* Key string len */
+    };
+    uint32_t write_cnt;  /* Block write counter */
+  };
   uint8_t  data_crc8;    /* Crc8 check of the data */
   uint8_t  crc8;         /* Crc8 check of the ate entry */
   uint8_t  expired[0];
@@ -797,8 +805,7 @@ static bool nvs_ate_valid(FAR struct nvs_fs *fs,
 static bool nvs_close_ate_valid(FAR struct nvs_fs *fs,
                                FAR const struct nvs_ate *entry)
 {
-  if (!nvs_ate_valid(fs, entry) || entry->len != 0 ||
-      entry->id != nvs_special_ate_id(fs))
+  if (!nvs_ate_valid(fs, entry) || entry->id != nvs_special_ate_id(fs))
     {
       return false;
     }
@@ -1100,10 +1107,13 @@ static int nvs_block_close(FAR struct nvs_fs *fs)
 
   memset(close_ate, fs->erasestate, ate_size);
   close_ate->id = nvs_special_ate_id(fs);
-  close_ate->len = 0;
-  close_ate->key_len = 0;
-  close_ate->offset = (fs->ate_wra + ate_size) & NVS_ADDR_OFFS_MASK;
+  if (fs->ate_wra >> NVS_ADDR_BLOCK_SHIFT == 0)
+    {
+      fs->write_cnt++;
+    }
 
+  close_ate->write_cnt = fs->write_cnt;
+  close_ate->offset = (fs->ate_wra + ate_size) & NVS_ADDR_OFFS_MASK;
   fs->ate_wra &= NVS_ADDR_BLOCK_MASK;
   fs->ate_wra += fs->blocksize - ate_size;
 
@@ -1370,6 +1380,7 @@ static int nvs_startup(FAR struct nvs_fs *fs)
 
   NVS_ATE(second_ate, ate_size);
   NVS_ATE(last_ate, ate_size);
+  NVS_ATE(close_ate, ate_size);
 
   rc = MTD_IOCTL(fs->mtd, MTDIOC_ERASESTATE,
                  (unsigned long)((uintptr_t)&fs->erasestate));
@@ -1387,11 +1398,22 @@ static int nvs_startup(FAR struct nvs_fs *fs)
     {
       addr = (i << NVS_ADDR_BLOCK_SHIFT) +
              (uint16_t)(fs->blocksize - ate_size);
-      rc = nvs_flash_cmp_const(fs, addr, fs->erasestate, ate_size);
+      rc = nvs_flash_ate_rd(fs, addr, close_ate);
+      if (rc)
+        {
+          return rc;
+        }
+
+      rc = nvs_ate_cmp_const(close_ate, fs->erasestate, ate_size);
       fwarn("rc=%d\n", rc);
       if (rc)
         {
           /* Closed block */
+
+          if (fs->write_cnt == 0 && nvs_close_ate_valid(fs, close_ate))
+            {
+              fs->write_cnt = close_ate->write_cnt;
+            }
 
           closed_blocks++;
           nvs_block_advance(fs, &addr);
@@ -2439,7 +2461,12 @@ static int mtdconfig_ioctl(FAR struct file *filep, int cmd,
           {
             rc = nvs_startup(fs);
           }
+        break;
 
+      case MTDIOC_WRITECOUNT:
+        FAR uint32_t *count = (FAR uint32_t *)arg;
+
+        *count = fs->write_cnt;
         break;
     }
 
