@@ -478,17 +478,5 @@ int work_start_highpri(void);
 int work_start_lowpri(void);
 #endif
 
-/****************************************************************************
- * Name: work_initialize_notifier
- *
- * Description:
- *   Set up the notification data structures for normal operation.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_WQUEUE_NOTIFIER
-void work_initialize_notifier(void);
-#endif
-
 #endif /* CONFIG_SCHED_WORKQUEUE */
 #endif /* __SCHED_WQUEUE_WQUEUE_H */
