@@ -104,6 +104,13 @@ static void exec_ctors(void)
 {
   for (initializer_t *ctor = _sctors; ctor != _ectors; ctor++)
     {
+      /* Skip padding entries the toolchain may leave in the section. */
+
+      if (*ctor == NULL)
+        {
+          continue;
+        }
+
       (*ctor)();
     }
 }
@@ -120,6 +127,13 @@ static void exec_dtors(void)
 {
   for (initializer_t *dtor = _sdtors; dtor != _edtors; dtor++)
     {
+      /* Skip padding entries the toolchain may leave in the section. */
+
+      if (*dtor == NULL)
+        {
+          continue;
+        }
+
       (*dtor)();
     }
 }
