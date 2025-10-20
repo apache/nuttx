@@ -1397,7 +1397,7 @@
 
 /* Memory barrier. */
 
-#  define __nx_memory_barrier()
+#  define __nx_memory_barrier() _ReadWriteBarrier()
 
 /* long double is suppose to be same as double on MSVC. */
 
