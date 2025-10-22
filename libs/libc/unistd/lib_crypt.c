@@ -37,5 +37,11 @@ char *crypt(const char *key, const char *salt)
   FAR struct task_info_s *info = task_get_info();
 
   task_info_init_buffer(info->ta_passwd_buf, 128);
+  if (info->ta_passwd_buf == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   return crypt_r(key, salt, info->ta_passwd_buf);
 }

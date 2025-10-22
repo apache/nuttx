@@ -62,6 +62,12 @@ FAR struct passwd *getpwuid(uid_t uid)
   int ret;
 
   task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   ret = pwd_findby_uid(uid, &info->ta_passwd, info->ta_passwd_buffer,
                        CONFIG_LIBC_PASSWD_LINESIZE);
   if (ret != 1)

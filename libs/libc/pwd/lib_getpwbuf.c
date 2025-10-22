@@ -65,6 +65,12 @@ FAR struct passwd *getpwbuf(uid_t uid, gid_t gid, FAR const char *name,
   FAR struct passwd *pwd = NULL;
 
   task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   int ret = getpwbuf_r(uid, gid, name, gecos, dir, shell, passwd,
                        &info->ta_passwd, info->ta_passwd_buffer,
                        CONFIG_LIBC_PASSWD_LINESIZE, &pwd);

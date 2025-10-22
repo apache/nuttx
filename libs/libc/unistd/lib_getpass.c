@@ -30,11 +30,11 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+#include <nuttx/tls.h>
+
 /****************************************************************************
  * Private Data
  ****************************************************************************/
-
-static char g_password[128];
 
 /****************************************************************************
  * Public Functions
@@ -42,11 +42,19 @@ static char g_password[128];
 
 FAR char *getpass(FAR const char *prompt)
 {
+  FAR struct task_info_s *info = task_get_info();
   struct termios s;
   struct termios t;
   ssize_t total_bytes_read = 0;
   ssize_t bytes_read;
   int fd;
+
+  task_info_init_buffer(info->ta_pass, 128);
+  if (info->ta_pass == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
 
   if ((fd = open("/dev/console", O_RDONLY | O_NOCTTY)) < 0)
     {
@@ -67,10 +75,10 @@ FAR char *getpass(FAR const char *prompt)
       return 0;
     }
 
-  while ((bytes_read = read(fd, g_password + total_bytes_read,
-                            sizeof(g_password) - total_bytes_read)) > 0)
+  while ((bytes_read = read(fd, info->ta_pass + total_bytes_read,
+                            128 - total_bytes_read)) > 0)
     {
-      if (bytes_read > 0 && g_password[total_bytes_read] == '\n')
+      if (bytes_read > 0 && info->ta_pass[total_bytes_read] == '\n')
         {
           break;
         }
@@ -80,12 +88,13 @@ FAR char *getpass(FAR const char *prompt)
 
   if (total_bytes_read >= 0)
     {
-      if (total_bytes_read > 0 && g_password[total_bytes_read - 1] == '\n')
+      if (total_bytes_read > 0 &&
+          info->ta_pass[total_bytes_read - 1] == '\n')
         {
           total_bytes_read--;
         }
 
-      g_password[total_bytes_read] = 0;
+      info->ta_pass[total_bytes_read] = 0;
     }
 
   tcsetattr(fd, TCSAFLUSH, &s);
@@ -95,5 +104,5 @@ FAR char *getpass(FAR const char *prompt)
       close(fd);
     }
 
-  return g_password;
+  return info->ta_pass;
 }

@@ -108,6 +108,12 @@ FAR struct passwd *getpwent(void)
   FAR struct passwd *pwd;
 
   task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   getpwent_r(&info->ta_passwd, info->ta_passwd_buffer,
              CONFIG_LIBC_PASSWD_LINESIZE, &pwd);
   return pwd;

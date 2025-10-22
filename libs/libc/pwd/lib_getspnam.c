@@ -46,6 +46,12 @@ FAR struct spwd *getspnam(FAR const char *name)
   FAR struct task_info_s *info = task_get_info();
 
   task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   getspnam_r(name, &info->ta_spwd, info->ta_passwd_buffer,
              CONFIG_LIBC_PASSWD_LINESIZE, &result);
 #else
@@ -59,6 +65,12 @@ FAR struct spwd *getspnam(FAR const char *name)
 
       task_info_init_buffer(info->ta_passwd_buffer,
                             CONFIG_LIBC_PASSWD_LINESIZE);
+      if (info->ta_passwd_buffer == NULL)
+        {
+          set_errno(ENOMEM);
+          return NULL;
+        }
+
       result->sp_namp = info->ta_passwd_buffer;
       result->sp_pwdp = &info->ta_passwd_buffer[nsize];
 
