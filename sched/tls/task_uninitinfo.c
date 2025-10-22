@@ -215,12 +215,23 @@ void task_uninit_info(FAR struct task_group_s *group)
       group_free(group, info->ta_passwd_buffer);
     }
 
+  if (info->ta_group_buffer != NULL)
+    {
+      group_free(group, info->ta_group_buffer);
+    }
+
+  if (info->ta_pass != NULL)
+    {
+      group_free(group, info->ta_pass);
+    }
+
 #ifdef CONFIG_LIBC_NETDB
   if (info->ta_hostbuffer != NULL)
     {
       group_free(group, info->ta_hostbuffer);
     }
 #endif
+
 #ifdef CONFIG_CRYPTO
   if (info->ta_passwd_buf != NULL)
     {
