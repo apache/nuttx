@@ -31,6 +31,7 @@
 
 #include <errno.h>
 #include <pwd.h>
+#include <grp.h>
 #include <shadow.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -92,17 +93,6 @@
           buffer = lib_zalloc(size);        \
         }                                   \
     }                                       \
-  while (0)
-
-#define task_info_uninit_buffer(buffer) \
-  do                                    \
-    {                                   \
-      if (buffer != NULL)               \
-        {                               \
-          lib_free(buffer);             \
-          buffer = NULL;                \
-        }                               \
-    }                                   \
   while (0)
 
 /****************************************************************************
@@ -213,6 +203,13 @@ struct task_info_s
   struct passwd         ta_passwd;
   struct spwd           ta_spwd;
   FAR char             *ta_passwd_buffer;
+  struct group          ta_group;
+  FAR char             *ta_group_buffer;
+  FAR char             *ta_pass;
+  unsigned short int    ta_seed48[7];
+#ifndef CONFIG_DISABLE_PTHREAD
+  int                   ta_pthread_concurrency_level;
+#endif
 #if CONFIG_TLS_TASK_NELEM > 0
   uintptr_t             ta_telem[CONFIG_TLS_TASK_NELEM]; /* Task local storage elements */
 #endif

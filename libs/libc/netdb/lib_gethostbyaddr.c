@@ -70,6 +70,13 @@ FAR struct hostent *gethostbyaddr(FAR const void *addr,
   int ret;
 
   task_info_init_buffer(info->ta_hostbuffer, CONFIG_NETDB_BUFSIZE);
+  if (info->ta_hostbuffer == NULL)
+    {
+      set_errno(ENOMEM);
+      info->ta_h_errno = NO_RECOVERY;
+      return NULL;
+    }
+
   ret = gethostbyaddr_r(addr, len, type, &info->ta_hostent,
                         info->ta_hostbuffer, CONFIG_NETDB_BUFSIZE,
                         &res, &info->ta_h_errno);

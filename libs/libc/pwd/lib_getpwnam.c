@@ -63,6 +63,12 @@ FAR struct passwd *getpwnam(FAR const char *name)
   int ret;
 
   task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   ret = pwd_findby_name(name, &info->ta_passwd, info->ta_passwd_buffer,
                         CONFIG_LIBC_PASSWD_LINESIZE);
   if (ret != 1)
