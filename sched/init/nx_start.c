@@ -48,7 +48,6 @@
 #include <nuttx/binfmt/binfmt.h>
 #include <nuttx/drivers/drivers.h>
 #include <nuttx/init.h>
-#include <nuttx/lib/math32.h>
 #include <sys/boardctl.h>
 
 #ifdef CONFIG_PERF_EVENTS
@@ -724,7 +723,7 @@ static void memory_initialize(void)
 
   /* Initialize the logic that determine unique process IDs. */
 
-  i = 1 << LOG2_CEIL(CONFIG_PID_INITIAL_COUNT);
+  i = CONFIG_PID_INITIAL_COUNT;
 #if CPU_SETSIZE >= CONFIG_PID_INITIAL_COUNT
   while (i <= CPU_SETSIZE)
     {
