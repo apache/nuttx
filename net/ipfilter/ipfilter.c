@@ -423,6 +423,7 @@ static bool ipfilter_match_proto(FAR const struct ipfilter_entry_s *entry,
             return SPORT_MATCH(entry, NTOHS(udp->srcport)) &&
                    DPORT_MATCH(entry, NTOHS(udp->destport));
           }
+        break;
 
       case IP_PROTO_ICMP:
         if (entry->match_icmp)
@@ -431,6 +432,7 @@ static bool ipfilter_match_proto(FAR const struct ipfilter_entry_s *entry,
 
             return ICMP_MATCH(entry, icmp);
           }
+        break;
 
       case IP_PROTO_ICMP6:
         if (entry->match_icmp)
@@ -439,10 +441,13 @@ static bool ipfilter_match_proto(FAR const struct ipfilter_entry_s *entry,
 
             return ICMP_MATCH(entry, icmpv6);
           }
+        break;
 
       default:
-        return true;
+        break;
     }
+
+  return true;
 }
 
 /****************************************************************************
