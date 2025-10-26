@@ -142,7 +142,7 @@ retry:
    */
 
   leave_critical_section(flags);
-  pidhash = kmm_zalloc(g_npidhash * 2u * sizeof(*pidhash));
+  pidhash = kmm_zalloc((size_t)g_npidhash * 2u * sizeof(*pidhash));
   if (pidhash == NULL)
     {
       return -ENOMEM;
@@ -728,7 +728,7 @@ void nxtask_setup_name(FAR struct tcb_s *tcb, FAR const char *name)
 
   if (!name)
     {
-      name = (FAR char *)g_noname;
+      name = g_noname;
     }
 
   /* Copy the name into the TCB */
