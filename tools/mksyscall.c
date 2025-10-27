@@ -51,7 +51,7 @@ static bool is_vararg(const char *type)
 
 static bool is_union(const char *type)
 {
-  return strncmp(type, "union ", 6) == 0;
+  return strstr(type, "union") != NULL;
 }
 
 static bool is_path(const char *type)
