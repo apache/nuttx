@@ -60,7 +60,6 @@ static const struct file_operations g_devnull_fops =
   devnull_write, /* write */
   NULL,          /* seek */
   NULL,          /* ioctl */
-  NULL,          /* mmap */
   NULL,          /* truncate */
   devnull_poll,  /* poll */
   NULL,          /* readv */

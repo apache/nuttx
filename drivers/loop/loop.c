@@ -61,7 +61,6 @@ static const struct file_operations g_loop_fops =
   loop_write,    /* write */
   NULL,          /* seek */
   loop_ioctl,    /* ioctl */
-  NULL,          /* mmap */
   NULL,          /* truncate */
   NULL,          /* poll */
   NULL,          /* readv */

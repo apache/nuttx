@@ -115,11 +115,13 @@ const struct mountpt_operations g_xipfs_operations =
   xipfs_write,     /* write */
   xipfs_seek,      /* seek */
   xipfs_ioctl,     /* ioctl */
-  xipfs_mmap,      /* mmap */
   xipfs_truncate,  /* truncate */
   NULL,            /* poll */
   NULL,            /* readv */
   NULL,            /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  xipfs_mmap,      /* mmap */
+#endif
   xipfs_sync,      /* sync */
   xipfs_dup,       /* dup */
   xipfs_fstat,     /* fstat */

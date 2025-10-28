@@ -76,8 +76,10 @@ static ssize_t romfs_read(FAR struct file *filep, FAR char *buffer,
 static off_t   romfs_seek(FAR struct file *filep, off_t offset, int whence);
 static int     romfs_ioctl(FAR struct file *filep, int cmd,
                            unsigned long arg);
+#ifdef CONFIG_FS_FILEMAP
 static int     romfs_mmap(FAR struct file *filep,
                           FAR struct mm_map_entry_s *map);
+#endif
 
 static int     romfs_dup(FAR const struct file *oldp,
                          FAR struct file *newp);
@@ -124,11 +126,13 @@ const struct mountpt_operations g_romfs_operations =
   NULL,            /* write */
   romfs_seek,      /* seek */
   romfs_ioctl,     /* ioctl */
-  romfs_mmap,      /* mmap */
   NULL,            /* truncate */
   NULL,            /* poll */
   NULL,            /* readv */
   NULL,            /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  romfs_mmap,      /* mmap */
+#endif
 
   NULL,            /* sync */
   romfs_dup,       /* dup */
@@ -677,6 +681,7 @@ static int romfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
   return -ENOTTY;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 static int romfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
 {
 #ifdef CONFIG_BUILD_KERNEL
@@ -714,6 +719,7 @@ static int romfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
   return -ENOTTY;
 #endif
 }
+#endif
 
 /****************************************************************************
  * Name: romfs_dup

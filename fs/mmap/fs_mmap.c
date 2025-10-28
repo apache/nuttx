@@ -159,6 +159,7 @@ static int file_mmap_(FAR struct file *filep, FAR void *start,
    * rammap() below; a driver's own mmap() defines its own semantics.
    */
 
+#ifdef CONFIG_FS_FILEMAP
   if (filep->f_inode &&
       filep->f_inode->u.i_ops->mmap != NULL &&
       ((flags & MAP_SHARED) != 0 || (prot & PROT_WRITE) == 0 ||
@@ -166,6 +167,7 @@ static int file_mmap_(FAR struct file *filep, FAR void *start,
     {
       ret = filep->f_inode->u.i_ops->mmap(filep, &entry);
     }
+#endif
 
   if (ret == -ENOTTY)
     {

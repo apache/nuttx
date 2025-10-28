@@ -40,8 +40,10 @@ static int dma_buf_close(FAR struct file *filep);
 static off_t dma_buf_seek(FAR struct file *filep, off_t offset, int whence);
 static int dma_buf_ioctl(FAR struct file *filep, int cmd,
                          unsigned long arg);
+#ifdef CONFIG_FS_FILEMAP
 static int dma_buf_mmap(FAR struct file *filep,
                         FAR struct mm_map_entry_s *map);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -52,7 +54,9 @@ static const struct file_operations g_dma_buf_fops =
   .close  = dma_buf_close,
   .seek   = dma_buf_seek,
   .ioctl  = dma_buf_ioctl,
+#ifdef CONFIG_FS_FILEMAP
   .mmap   = dma_buf_mmap,
+#endif
 };
 
 static struct inode g_dma_buf_inode =
@@ -205,6 +209,7 @@ static int dma_buf_ioctl(FAR struct file *filep, int cmd,
     }
 }
 
+#ifdef CONFIG_FS_FILEMAP
 static int dma_buf_munmap(FAR struct task_group_s *group,
                           FAR struct mm_map_entry_s *entry,
                           FAR void *start, size_t length)
@@ -224,7 +229,9 @@ static int dma_buf_munmap(FAR struct task_group_s *group,
 
   return ret;
 }
+#endif
 
+#ifdef CONFIG_FS_FILEMAP
 static int dma_buf_mmap(FAR struct file *filep,
                         FAR struct mm_map_entry_s *map)
 {
@@ -251,6 +258,7 @@ static int dma_buf_mmap(FAR struct file *filep,
 
   return ret;
 }
+#endif
 
 /****************************************************************************
  * Public Functions
