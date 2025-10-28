@@ -34,6 +34,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <nuttx/compiler.h>
 #include <nuttx/signal.h>
 #include <nuttx/mutex.h>
 #include <nuttx/lib/lib.h>
@@ -345,6 +346,7 @@ void noreturn_function __assert_func(const char *file, int line,
                                      const char *func, const char *expr)
 {
   __assert(file, line, expr);
+  code_unreachable();
 }
 
 void _cleanup_r(struct _reent *r)

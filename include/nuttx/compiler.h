@@ -323,6 +323,13 @@
 
 #  define noreturn_function __attribute__((__noreturn__))
 
+/* If control flow reaches the point of the __builtin_unreachable,
+ * the program is undefined. It is useful in situations where
+ * the compiler cannot deduce the unreachability of the code.
+ */
+
+#define code_unreachable() __builtin_unreachable()
+
 /* The pure function attribute informs the compiler that
  * the function is pure or const.
  */
@@ -468,6 +475,17 @@
 
 #    undef nosanitize_address
 #    define nosanitize_address
+
+/* The avr32-gcc does not recognize the __builtin_unreachable() intrinsic,
+ * so it would emit an undefined reference to it.  The TriCore GCC has the
+ * same gap.
+ */
+
+#    undef code_unreachable
+#  endif
+
+#  if defined(__TRICORE__)
+#    undef code_unreachable
 #  endif
 
 /* The nosanitize_undefined attribute informs GCC don't sanitize it */
@@ -864,6 +882,7 @@
 #  define pure_function
 #  define const_function
 #  define __nx_predict_true(x) (x)
+#  define code_unreachable() for (; ; )
 #  define predict_false(x) (x)
 #  define __nx_is_constexpr(x)  (0)
 #  define __nx_compiler_assume(x)
@@ -1043,6 +1062,7 @@
 #  define pure_function
 #  define const_function
 #  define __nx_predict_true(x) (x)
+#  define code_unreachable() for (; ; )
 #  define predict_false(x) (x)
 #  define __nx_is_constexpr(x)  (0)
 #  define __nx_compiler_assume(x)
@@ -1178,6 +1198,7 @@
 #  define pure_function
 #  define const_function
 #  define __nx_predict_true(x) (x)
+#  define code_unreachable() for (; ; )
 #  define predict_false(x) (x)
 #  define __nx_is_constexpr(x) __builtin_constant_p(x)
 #  define __nx_compiler_assume(x)
@@ -1293,6 +1314,7 @@
 #  define pure_function
 #  define const_function
 #  define __nx_predict_true(x) (x)
+#  define code_unreachable() __assume(0)
 #  define predict_false(x) (x)
 #  define __nx_is_constexpr(x)  (0)
 #  define __nx_compiler_assume(x) __assume(x)
@@ -1455,6 +1477,7 @@
 #  define predict_false(x)              (_Pragma("assume_if false") (x) _Pragma("assume_if restore"))
 #  define __nx_is_constexpr(x)          __builtin_constant_p(x)
 #  define __nx_compiler_assume(x)
+#  define code_unreachable()            __builtin_unreachable()
 #  define aligned_data(n)               __attribute__((aligned(n)))
 #  define locate_code(n)                __attribute__((section(n)))
 #  define locate_data(n)                __attribute__((section(n)))
@@ -1570,6 +1593,7 @@
 #  define pure_function
 #  define const_function
 #  define __nx_predict_true(x) (x)
+#  define code_unreachable() for (; ; )
 #  define predict_false(x) (x)
 #  define __nx_is_constexpr(x)  (0)
 #  define __nx_compiler_assume(x)
@@ -1801,4 +1825,16 @@ extern "C"
 }
 #endif
 
+
+/* If the toolchain-specific branches above have not provided a
+ * code_unreachable() macro, fall back to a static inline that loops
+ * forever; the noreturn attribute keeps the control flow analysis happy.
+ */
+
+#if !defined(__ASSEMBLY__) && !defined(code_unreachable)
+noreturn_function static inline void code_unreachable(void)
+{
+  for (; ; );
+}
+#endif
 #endif /* __INCLUDE_NUTTX_COMPILER_H */
