@@ -86,7 +86,14 @@
 #endif
 
 #ifndef NUTTX_NO_EXTENSIONS
-#define PANIC() __assert(__ASSERT_FILE__, __ASSERT_LINE__, "panic")
+#define PANIC()                                                               \
+  do                                                                          \
+    {                                                                         \
+      __assert(__ASSERT_FILE__, __ASSERT_LINE__, "panic");                    \
+      code_unreachable();                                                     \
+    }                                                                         \
+  while (0)
+
 #define PANIC_WITH_MSG(msg) __assert(__ASSERT_FILE__, __ASSERT_LINE__, msg)
 #ifdef __KERNEL__
 #  define PANIC_WITH_REGS(msg, regs) nx_assert(__ASSERT_FILE__, \
@@ -95,10 +102,10 @@
 #endif
 
 #define __ASSERT__(f, file, line, _f) \
-  (predict_false(!(f))) ? __assert(file, line, _f) : ((void)0)
+  (predict_false(!(f))) ? (__assert(file, line, _f), code_unreachable()) : ((void)0)
 
 #define __VERIFY__(f, file, line, _f) \
-  (predict_false((f) < 0)) ? __assert(file, line, _f) : ((void)0)
+  (predict_false((f) < 0)) ? (__assert(file, line, _f), code_unreachable()) : ((void)0)
 
 /* The expression string is passed in so #f stringifies at the caller's
  * first macro level; in a two-level chain the argument would be
@@ -229,7 +236,7 @@ void nx_assert(FAR const char *filename, int linenum,
  ****************************************************************************/
 
 void __assert(FAR const char *filename, int linenum,
-              FAR const char *msg) noreturn_function;
+              FAR const char *msg);
 
 #ifdef __cplusplus
 }
