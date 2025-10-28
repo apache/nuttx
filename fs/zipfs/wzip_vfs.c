@@ -103,11 +103,13 @@ const struct mountpt_operations g_wzipfs_operations =
   wzipfs_write,          /* write */
   NULL,                  /* seek   -- write-only FS, no seeking mid-stream */
   NULL,                  /* ioctl  -- method= mount option replaces ioctl */
-  NULL,                  /* mmap */
   NULL,                  /* truncate */
   NULL,                  /* poll */
   NULL,                  /* readv */
   NULL,                  /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  NULL,                  /* mmap */
+#endif
   wzipfs_sync,           /* sync */
   NULL,                  /* dup */
   NULL,                  /* fstat  -- write-only FS */

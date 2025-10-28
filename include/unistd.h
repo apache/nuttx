@@ -99,15 +99,19 @@
 #  define _POSIX_SEMAPHORES -1
 #endif
 
-#ifdef CONFIG_FS_SHMFS
+/* shm_open() objects are shared through the shmfs mmap() */
+
+#if defined(CONFIG_FS_SHMFS) && defined(CONFIG_FS_FILEMAP)
 #  define _POSIX_SHARED_MEMORY_OBJECTS _POSIX_VERSION
 #else
 #  define _POSIX_SHARED_MEMORY_OBJECTS -1
 #endif
 
-/* mmap() of a regular file needs the file mapping emulation */
+/* mmap() of a file needs the file mapping emulation or the mmap() of a
+ * file system
+ */
 
-#ifdef CONFIG_FS_RAMMAP
+#if defined(CONFIG_FS_RAMMAP) || defined(CONFIG_FS_FILEMAP)
 #  define _POSIX_MAPPED_FILES _POSIX_VERSION
 #else
 #  define _POSIX_MAPPED_FILES -1
