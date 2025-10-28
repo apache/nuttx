@@ -69,7 +69,7 @@ extern "C"
  *
  ****************************************************************************/
 
-int utime(FAR const char *path, FAR const struct utimbuf *times);
+int utime(FAR const char *, FAR const struct utimbuf *);
 
 #if defined(__cplusplus)
 }

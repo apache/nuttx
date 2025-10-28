@@ -240,35 +240,33 @@ extern "C"
 {
 #endif
 
-int mkdir(FAR const char *pathname, mode_t mode);
-int mkdirat(int dirfd, FAR const char *pathname, mode_t mode);
-int mkfifo(FAR const char *pathname, mode_t mode);
-int mkfifoat(int dirfd, FAR const char *pathname, mode_t mode);
-int mknod(FAR const char *path, mode_t mode, dev_t dev);
-int mknodat(int dirfd, FAR const char *path, mode_t mode, dev_t dev);
-int stat(FAR const char *path, FAR struct stat *buf);
-int lstat(FAR const char *path, FAR struct stat *buf);
-int fstat(int fd, FAR struct stat *buf);
-int fstatat(int dirfd, FAR const char *path, FAR struct stat *buf,
-            int flags);
+int mkdir(FAR const char *, mode_t);
+int mkdirat(int, FAR const char *, mode_t);
+int mkfifo(FAR const char *, mode_t);
+int mkfifoat(int, FAR const char *, mode_t);
+int mknod(FAR const char *, mode_t, dev_t);
+int mknodat(int, FAR const char *, mode_t, dev_t);
+int stat(FAR const char *, FAR struct stat *);
+int lstat(FAR const char *, FAR struct stat *);
+int fstat(int, FAR struct stat *);
+int fstatat(int, FAR const char *, FAR struct stat *, int);
 int statx(int dirfd, FAR const char *path, int flags, unsigned int mask,
           FAR struct statx *buf);
-int chmod(FAR const char *path, mode_t mode);
-int lchmod(FAR const char *path, mode_t mode);
-int fchmod(int fd, mode_t mode);
-int fchmodat(int dirfd, FAR const char *path, mode_t mode, int flags);
-int utimensat(int dirfd, FAR const char *path,
-              const struct timespec times[2], int flags);
-int futimens(int fd, const struct timespec times[2]);
+int chmod(FAR const char *, mode_t);
+int lchmod(FAR const char *, mode_t);
+int fchmod(int, mode_t);
+int fchmodat(int, FAR const char *, mode_t, int);
+int utimensat(int, FAR const char *, const struct timespec[2], int);
+int futimens(int, const struct timespec[2]);
 
 /* Non-standard: not with NUTTX_NO_EXTENSIONS, see nuttx/compiler.h */
 
 #ifndef NUTTX_NO_EXTENSIONS
-int utimens(FAR const char *path, const struct timespec times[2]);
-int lutimens(FAR const char *path, const struct timespec times[2]);
+int utimens(FAR const char *, const struct timespec[2]);
+int lutimens(FAR const char *, const struct timespec[2]);
 #endif
 
-mode_t umask(mode_t mask);
+mode_t umask(mode_t);
 mode_t getumask(void);
 
 #if defined(__cplusplus)
