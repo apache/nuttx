@@ -20,4 +20,8 @@
 #
 # ##############################################################################
 
+target_include_directories(
+  nuttx_user PRIVATE ${NUTTX_DIR}/arch/arm/src ${NUTTX_DIR}/arch/arm/src/common
+                     ${NUTTX_DIR}/arch/arm/src/chip)
+
 target_sources(nuttx_user PRIVATE qemu_userspace.c)
