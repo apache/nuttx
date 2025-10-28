@@ -175,8 +175,10 @@ static int  tmpfs_fstat(FAR const struct file *filep, FAR struct stat *buf);
 static int  tmpfs_fchstat(FAR const struct file *filep,
               FAR const struct stat *buf, int flags);
 static int  tmpfs_truncate(FAR struct file *filep, off_t length);
+#ifdef CONFIG_FS_FILEMAP
 static int  tmpfs_mmap(FAR struct file *filep,
                        FAR struct mm_map_entry_s *map);
+#endif
 
 static int  tmpfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
               FAR struct fs_dirent_s **dir);
@@ -240,11 +242,13 @@ const struct mountpt_operations g_tmpfs_operations =
   NULL,             /* write */
   tmpfs_seek,       /* seek */
   tmpfs_ioctl,      /* ioctl */
-  tmpfs_mmap,       /* mmap */
   tmpfs_truncate,   /* truncate */
   NULL,             /* poll */
   tmpfs_readv,      /* readv */
   tmpfs_writev,     /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  tmpfs_mmap,       /* mmap */
+#endif
 
   tmpfs_sync,       /* sync */
   tmpfs_dup,        /* dup */
@@ -2412,6 +2416,7 @@ out:
   return position;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 /****************************************************************************
  * Name: tmpfs_release_mapping
  *
@@ -2633,6 +2638,7 @@ errout_with_mmlock:
   mm_map_unlock();
   return ret;
 }
+#endif /* CONFIG_FS_FILEMAP */
 
 /****************************************************************************
  * Name: tmpfs_ioctl

@@ -108,7 +108,6 @@ static const struct file_operations g_ptp_clock_file_ops =
   NULL,            /* write */
   NULL,            /* seek */
   ptp_clock_ioctl, /* ioctl */
-  NULL,            /* mmap */
   NULL,            /* truncate */
   ptp_clock_poll,  /* poll */
 };

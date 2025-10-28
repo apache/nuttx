@@ -122,7 +122,6 @@ static const struct file_operations g_timerfd_fops =
   NULL,          /* write */
   NULL,          /* seek */
   NULL,          /* ioctl */
-  NULL,          /* mmap */
   NULL,          /* truncate */
 #ifdef CONFIG_TIMER_FD_POLL
   timerfd_poll   /* poll */
