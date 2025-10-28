@@ -139,8 +139,10 @@ static int optee_ioctl(FAR struct file *filep, int cmd,
 /* File operation functions for shm fds. */
 
 static int optee_shm_close(FAR struct file *filep);
+#ifdef CONFIG_FS_FILEMAP
 static int optee_shm_mmap(FAR struct file *filep,
                           FAR struct mm_map_entry_s *map);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -156,15 +158,14 @@ static const struct file_operations g_optee_ops =
   NULL,            /* write */
   NULL,            /* seek */
   optee_ioctl,     /* ioctl */
-  NULL,            /* mmap */
-  NULL,            /* truncate */
-  NULL             /* poll */
 };
 
 static const struct file_operations g_optee_shm_ops =
 {
   .close = optee_shm_close,
+#ifdef CONFIG_FS_FILEMAP
   .mmap = optee_shm_mmap,
+#endif
 };
 
 static struct inode g_optee_shm_inode =
@@ -433,6 +434,7 @@ errout_with_msg:
   return ret;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 static int optee_shm_munmap(FAR struct task_group_s *group,
                             FAR struct mm_map_entry_s *entry,
                             FAR void *start,
@@ -449,6 +451,7 @@ static int optee_shm_munmap(FAR struct task_group_s *group,
   optee_shm_free(shm);
   return ret;
 }
+#endif
 
 /****************************************************************************
  * Name: optee_shm_close
@@ -477,6 +480,7 @@ static int optee_shm_close(FAR struct file *filep)
   return 0;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 /****************************************************************************
  * Name: optee_shm_mmap
  *
@@ -545,6 +549,7 @@ static int optee_shm_mmap(FAR struct file *filep,
 
   return ret;
 }
+#endif
 
 /****************************************************************************
  * Name: optee_open

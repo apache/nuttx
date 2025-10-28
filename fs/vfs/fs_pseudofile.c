@@ -71,12 +71,14 @@ static ssize_t pseudofile_read(FAR struct file *filep, FAR char *buffer,
                                size_t buflen);
 static off_t   pseudofile_seek(FAR struct file *filep, off_t offset,
                                int whence);
+#ifdef CONFIG_FS_FILEMAP
 static int     pseudofile_mmap(FAR struct file *filep,
                                FAR struct mm_map_entry_s *map);
 static int     pseudofile_munmap(FAR struct task_group_s *group,
                                  FAR struct mm_map_entry_s *map,
                                  FAR void *start,
                                  size_t length);
+#endif
 #ifndef CONFIG_PSEUDOFS_FILE_READONLY
 static int     pseudofile_truncate(FAR struct file *filep, off_t length);
 #endif
@@ -100,7 +102,6 @@ static const struct file_operations g_pseudofile_ops =
 #endif
   pseudofile_seek,     /* seek */
   NULL,                /* ioctl */
-  pseudofile_mmap,     /* mmap */
 #ifdef CONFIG_PSEUDOFS_FILE_READONLY
   NULL,                /* truncate */
 #else
@@ -109,6 +110,9 @@ static const struct file_operations g_pseudofile_ops =
   NULL,                /* poll */
   NULL,                /* readv */
   NULL,                /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  pseudofile_mmap,     /* mmap */
+#endif
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   pseudofile_unlink,   /* unlink */
 #endif
@@ -391,6 +395,7 @@ static off_t pseudofile_seek(FAR struct file *filep, off_t offset,
   return offset;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 static int pseudofile_mmap(FAR struct file *filep,
                            FAR struct mm_map_entry_s *map)
 {
@@ -464,6 +469,7 @@ static int pseudofile_munmap(FAR struct task_group_s *group,
 
   return ret;
 }
+#endif
 
 #ifndef CONFIG_PSEUDOFS_FILE_READONLY
 static int pseudofile_truncate(FAR struct file *filep, off_t length)

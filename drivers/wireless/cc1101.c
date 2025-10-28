@@ -321,7 +321,6 @@ static const struct file_operations g_cc1101ops =
   cc1101_file_write, /* write */
   NULL,              /* seek */
   cc1101_file_ioctl, /* ioctl */
-  NULL,              /* mmap */
   NULL,              /* truncate */
   cc1101_file_poll   /* poll */
 };

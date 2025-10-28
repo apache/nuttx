@@ -181,11 +181,13 @@ static const struct file_operations g_sht3xfops =
   sht3x_write,    /* write */
   NULL,           /* seek */
   sht3x_ioctl,    /* ioctl */
-  NULL,           /* mmap */
   NULL,           /* truncate */
   NULL,           /* poll */
   NULL,           /* readv */
   NULL            /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  , NULL          /* mmap */
+#endif
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   , sht3x_unlink  /* unlink */
 #endif

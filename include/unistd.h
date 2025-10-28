@@ -99,7 +99,9 @@
 #  define _POSIX_SEMAPHORES -1
 #endif
 
-#ifdef CONFIG_FS_SHMFS
+/* shm_open() objects are shared through the shmfs mmap() */
+
+#if defined(CONFIG_FS_SHMFS) && defined(CONFIG_FS_FILEMAP)
 #  define _POSIX_SHARED_MEMORY_OBJECTS _POSIX_VERSION
 #else
 #  define _POSIX_SHARED_MEMORY_OBJECTS -1

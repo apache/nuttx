@@ -187,7 +187,6 @@ static const struct file_operations g_stusb4500ops =
   stusb4500_write, /* write */
   NULL,            /* seek */
   stusb4500_ioctl, /* ioctl */
-  NULL,            /* mmap */
   NULL,            /* truncate */
   NULL             /* poll */
 };
