@@ -82,7 +82,7 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
 
   if (regs != tcb->xcp.regs)
     {
-      struct tcb_s **running_task = &g_running_tasks[this_cpu()];
+      struct tcb_s **running_task = &g_running_task;
 #if __ARM_ARCH >= 7
       uintptr_t tpidr;
 #endif
