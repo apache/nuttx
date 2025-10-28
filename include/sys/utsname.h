@@ -86,7 +86,7 @@ extern "C"
  * Public Function Prototypes
  ****************************************************************************/
 
-int uname(FAR struct utsname *name);
+int uname(FAR struct utsname *);
 
 #if defined(__cplusplus)
 }

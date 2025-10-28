@@ -334,7 +334,7 @@ struct fsid_s
 
 /* Task entry point */
 
-typedef CODE int (*main_t)(int argc, FAR char *argv[]);
+typedef CODE int (*main_t)(int, FAR char *[]);
 
 /* POSIX-like OS return values (not with NUTTX_NO_EXTENSIONS, see
  * nuttx/compiler.h):
