@@ -42,7 +42,8 @@ struct notertt_s
  ****************************************************************************/
 
 static void notertt_add(FAR struct note_driver_s *drv,
-                        FAR const void *note, size_t len);
+                        FAR const void *note, size_t len,
+                        bool noswitches);
 
 /****************************************************************************
  * Private Data
@@ -91,7 +92,8 @@ struct notertt_s g_notertt =
  ****************************************************************************/
 
 static void notertt_add(FAR struct note_driver_s *drv,
-                        FAR const void *buf, size_t notelen)
+                        FAR const void *buf, size_t notelen,
+                        bool noswitches)
 {
   FAR struct notertt_s *note = (FAR struct notertt_s *)drv;
 
