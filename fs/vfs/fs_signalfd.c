@@ -93,13 +93,14 @@ static const struct file_operations g_signalfd_fileops =
   signalfd_file_poll    /* poll */
 };
 
-static struct inode g_signalfd_inode =
+static DEFINE_PER_CPU_BMP(struct inode, g_signalfd_inode) =
 {
   .i_crefs = 1,
   .i_flags = FSNODEFLAG_TYPE_DRIVER,
   .u.i_ops = &g_signalfd_fileops,
   .i_mode  = 0444
 };
+#define g_signalfd_inode this_cpu_var_bmp(g_signalfd_inode)
 
 /****************************************************************************
  * Private Functions
