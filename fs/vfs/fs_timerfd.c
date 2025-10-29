@@ -129,13 +129,14 @@ static const struct file_operations g_timerfd_fops =
 #endif
 };
 
-static struct inode g_timerfd_inode =
+static DEFINE_PER_CPU_BMP(struct inode, g_timerfd_inode) =
 {
   .i_crefs = 1,
   .i_flags = FSNODEFLAG_TYPE_DRIVER,
   .u.i_ops = &g_timerfd_fops,
   .i_mode  = 0444
 };
+#define g_timerfd_inode this_cpu_var_bmp(g_timerfd_inode)
 
 /****************************************************************************
  * Private Functions
