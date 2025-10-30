@@ -179,6 +179,10 @@ uint32_t *arm_syscall(uint32_t *regs)
 
   up_set_interrupt_context(true);
 
+  /* Note to ram */
+
+  sched_note_irq_enter(NR_IRQS, arm_syscall);
+
   /* The SYSCALL command is in R0 on entry.  Parameters follow in R1..R7 */
 
   cmd = regs[REG_R0];
@@ -548,6 +552,10 @@ uint32_t *arm_syscall(uint32_t *regs)
   /* Report what happened */
 
   dump_syscall("Exit", cmd, regs);
+
+  /* Note to ram */
+
+  sched_note_irq_leave(NR_IRQS, arm_syscall);
 
   /* Set irq flag */
 
