@@ -24,14 +24,10 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-
 #include <assert.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/mm/mm.h>
-
-#ifdef CONFIG_MM_KERNEL_HEAP
 
 /****************************************************************************
  * Public Functions
@@ -70,5 +66,3 @@ void kmm_delayfreecb(FAR void *mem, mm_delaycb_t cb)
 {
   mm_delayfreecb(KNR_HEAP, mem, cb);
 }
-
-#endif /* CONFIG_MM_KERNEL_HEAP */
