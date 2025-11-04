@@ -114,7 +114,7 @@ extern "C"
 {
 #endif
 
-FAR char *nl_langinfo(nl_item item);
+FAR char *nl_langinfo(nl_item);
 
 #ifdef __cplusplus
 }
