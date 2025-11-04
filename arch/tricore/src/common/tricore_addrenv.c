@@ -282,14 +282,12 @@ int up_addrenv_select(const arch_addrenv_t *addrenv)
       conf.size = group_heap_size((struct mm_heap_s *)tcb->group->tg_heap);
       conf.flags[MPU_KSET] = REGION_TYPE_DATA | REGION_ATTR_RW;
       conf.flags[MPU_USET] = REGION_TYPE_DATA | REGION_ATTR_RW;
-      mpu_control(false);
       mpu_modify_region(MPU_KSET, g_addrenv_heap_region,
                         conf.base, conf.size, conf.flags[MPU_KSET]);
 #ifdef CONFIG_BUILD_PROTECTED
       mpu_modify_region(MPU_USET, g_addrenv_heap_region,
                         conf.base, conf.size, conf.flags[MPU_USET]);
 #endif
-      mpu_control(true);
     }
 #endif
 
@@ -461,14 +459,12 @@ int up_addrenv_ustackswitch(struct tcb_s *tcb)
       g_addrenv_stack_region = mpu_allocdataregion();
     }
 
-  mpu_control(false);
   mpu_modify_region(MPU_KSET, g_addrenv_stack_region,
                     conf.base, conf.size, conf.flags[MPU_KSET]);
 #ifdef CONFIG_BUILD_PROTECTED
   mpu_modify_region(MPU_USET, g_addrenv_stack_region,
                     conf.base, conf.size, conf.flags[MPU_USET]);
 #endif
-  mpu_control(true);
   return OK;
 }
 
@@ -507,14 +503,12 @@ int up_addrenv_kstackswitch(struct tcb_s *tcb)
       g_addrenv_stack_region = mpu_allocdataregion();
     }
 
-  mpu_control(false);
   mpu_modify_region(MPU_KSET, g_addrenv_stack_region,
                     conf.base, conf.size, conf.flags[MPU_KSET]);
 #ifdef CONFIG_BUILD_PROTECTED
   mpu_modify_region(MPU_USET, g_addrenv_stack_region,
                     conf.base, conf.size, conf.flags[MPU_USET]);
 #endif
-  mpu_control(true);
   return OK;
 }
 #endif
