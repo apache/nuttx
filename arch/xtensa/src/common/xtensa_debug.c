@@ -340,7 +340,6 @@ int up_debugpoint_add(int type, void *addr, size_t size,
                       debug_callback_t callback, void *arg)
 {
   int slot;
-  int ret = OK;
 
   switch (type)
     {
@@ -421,7 +420,7 @@ int up_debugpoint_remove(int type, void *addr, size_t size)
         break;
       default:
         return -EINVAL;
-  }
+    }
 
   return 0;
 }
