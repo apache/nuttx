@@ -37,6 +37,16 @@
 #  endif
 #endif
 
+/* The ELF fixup build extends this script: EXTERN_SYMBOLS resolves the
+ * symbols a fixed address program imports at their kernel addresses, and
+ * HEAPSIZE reserves the task heap when CONFIG_MM_TASK_HEAP is enabled.
+ * The ordinary ELF link passes neither, so define them away here.
+ */
+
+#ifndef EXTERN_SYMBOLS
+#  define EXTERN_SYMBOLS
+#endif
+
 /* A chip that selects CONFIG_ARCH_HAVE_TEXT_HEAP_WORD_ALIGNED_READ cannot
  * read its text region as data, so the loader puts every section that is not
  * executable in the data region.  A fully linked program is loaded at the
@@ -181,10 +191,24 @@ SECTIONS
 
   DATA_ALIGN
 
+#ifdef EXTERN_SYMBOLS
+  /* The fixed address image loads the data segment from flash, right after
+   * the read-only image, and the loader copies it to DATA at run time.
+   * The ordinary ELF link keeps the load address equal to the virtual one.
+   */
+
+  _eronly = ABSOLUTE(.);
+#endif
+
 #if DATA_AT != 0x0
   . = DATA_AT;
 #endif
+
+#ifdef EXTERN_SYMBOLS
+  .data : AT(_eronly) SUBALIGN(SECTIONS_ALIGN)
+#else
   .data : SUBALIGN(SECTIONS_ALIGN)
+#endif
     {
       _sdata = . ;
       *(.data)
@@ -250,7 +274,15 @@ SECTIONS
       *(COMMON)
       . = ALIGN(SECTIONS_ALIGN);
       _ebss = . ;
+
+#ifdef HEAPSIZE
+      _sheap = . ;
+      . = . + HEAPSIZE;
+      _eheap = . ;
+#endif
     } PHDR_DATA
+
+  EXTERN_SYMBOLS
 
     /* Stabs debugging sections.    */
 
