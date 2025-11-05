@@ -25,6 +25,8 @@ import gdb
 from . import utils
 from .lists import NxList
 
+CONFIG_RPMSG = utils.lookup_type("struct rpmsg_s") is not None
+
 
 class RPMsgDump(gdb.Command):
     """Dump rpmsg service"""
@@ -44,7 +46,7 @@ class RPMsgDump(gdb.Command):
     ENDPOINT_FORMATTER = "{:<20} {:<20} {:<12} {:<12} {:<40} {:<40} {:<40}"
 
     def __init__(self):
-        if utils.get_symbol_value("CONFIG_RPMSG"):
+        if CONFIG_RPMSG:
             super(RPMsgDump, self).__init__("rpmsgdump", gdb.COMMAND_USER)
 
     def print_headers(self, headers, formatter):

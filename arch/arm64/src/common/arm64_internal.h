@@ -95,7 +95,7 @@
  * logic.
  */
 
-#define STACK_COLOR    0xdeaddead
+#define STACK_COLOR    0xdeadbeef
 #define HEAP_COLOR     'h'
 
 #ifndef CONFIG_UP

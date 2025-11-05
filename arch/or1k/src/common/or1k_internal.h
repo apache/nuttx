@@ -89,7 +89,7 @@
  * logic.
  */
 
-#define STACK_COLOR    0x1bad1dea
+#define STACK_COLOR    0xdeadbeef
 #define INTSTACK_COLOR 0x1bad1dea
 #define HEAP_COLOR     'h'
 

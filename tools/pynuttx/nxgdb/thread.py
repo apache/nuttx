@@ -22,12 +22,33 @@
 
 import argparse
 import re
-from enum import Enum, auto
+from enum import Enum
 
 import gdb
 
 from . import utils
 from .stack import Stack
+
+# TCB flags in tcb->flags (see include/nuttx/sched.h)
+
+TCB_FLAG_TTYPE_SHIFT = 0
+TCB_FLAG_TTYPE_MASK = 3 << TCB_FLAG_TTYPE_SHIFT
+TCB_FLAG_TTYPE_TASK = 0 << TCB_FLAG_TTYPE_SHIFT
+TCB_FLAG_TTYPE_PTHREAD = 1 << TCB_FLAG_TTYPE_SHIFT
+TCB_FLAG_TTYPE_KERNEL = 2 << TCB_FLAG_TTYPE_SHIFT
+
+# TCB flags in tcb->shared_flags (see include/nuttx/sched.h)
+
+TCB_FLAG_POLICY_SHIFT = 0
+TCB_FLAG_POLICY_MASK = 3 << TCB_FLAG_POLICY_SHIFT
+TCB_FLAG_SCHED_FIFO = 0 << TCB_FLAG_POLICY_SHIFT
+TCB_FLAG_SCHED_RR = 1 << TCB_FLAG_POLICY_SHIFT
+TCB_FLAG_SCHED_SPORADIC = 2 << TCB_FLAG_POLICY_SHIFT
+TCB_FLAG_EXIT_PROCESSING = 1 << 3
+
+_SIGSET_NELEM = utils.get_field_nitems("struct sigset_s", "_elem")
+
+CONFIG_SCHED_CPULOAD_NONE = utils.lookup_type("struct cpuload_s") is None
 
 UINT16_MAX = 0xFFFF
 SEM_TYPE_MUTEX = 4
@@ -42,11 +63,39 @@ def is_thread_command_supported():
     return len(gdb.selected_inferior().threads()) > CPU_SETSIZE
 
 
+def get_task_state_desc(state):
+    """
+    Map task state enum to readable string, just like nxsched_get_stateinfo
+    Avoid using nxsched_get_stateinfo in case it's not available.
+
+    :param state: enum tstate_e
+    :return: readable string
+    """
+    tstate = utils.enum("enum tstate_e")
+    state = tstate(int(state))
+
+    return {
+        "TSTATE_TASK_INVALID": "Invalid",
+        "TSTATE_TASK_PENDING": "Waiting,Unlock",
+        "TSTATE_TASK_READYTORUN": "Ready",
+        "TSTATE_TASK_ASSIGNED": "Assigned",
+        "TSTATE_TASK_RUNNING": "Running",
+        "TSTATE_TASK_INACTIVE": "Inactive",
+        "TSTATE_WAIT_SEM": "Waiting,Semaphore",
+        "TSTATE_WAIT_SIG": "Waiting,Signal",
+        "TSTATE_WAIT_EVENT": "Waiting,Event",
+        "TSTATE_WAIT_MQNOTEMPTY": "Waiting,MQ empty",
+        "TSTATE_WAIT_MQNOTFULL": "Waiting,MQ full",
+        "TSTATE_WAIT_PAGEFILL": "Waiting,Paging fill",
+        "TSTATE_TASK_STOPPED": "Stopped",
+    }.get(state.name, "Unknown")
+
+
 class Registers:
     saved_regs = None
     reginfo = None
 
-    def __init__(self):
+    def _ensure_reginfo(self):
         if not Registers.reginfo:
             reginfo = {}
 
@@ -103,6 +152,7 @@ class Registers:
 
     def load(self, regs):
         """Load registers from context register address"""
+        self._ensure_reginfo()
         regs = int(regs)
         for name, info in Registers.reginfo.items():
             addr = regs + info["tcb_reg_off"]
@@ -138,6 +188,7 @@ class Registers:
             # Already saved
             return
 
+        self._ensure_reginfo()
         registers = {}
         frame = gdb.newest_frame()
         for name, _ in Registers.reginfo.items():
@@ -217,7 +268,6 @@ class Nxinfothreads(gdb.Command):
     def invoke(self, args, from_tty):
         npidhash = gdb.parse_and_eval("g_npidhash")
         pidhash = gdb.parse_and_eval("g_pidhash")
-        statenames = gdb.parse_and_eval("nxsched_get_stateinfo::g_statenames")
 
         if utils.is_target_smp():
             gdb.write(
@@ -246,7 +296,7 @@ class Nxinfothreads(gdb.Command):
 
             thread = f"Thread {hex(tcb)}"
 
-            statename = statenames[tcb["task_state"]].string()
+            statename = get_task_state_desc(tcb["task_state"])
             statename = f'\x1b{"[32;1m" if statename == "Running" else "[33;1m"}{statename}\x1b[m'
 
             if tcb["task_state"] == gdb.parse_and_eval("TSTATE_WAIT_SEM"):
@@ -425,29 +475,6 @@ class TaskSchedPolicy(Enum):
     SPORADIC = 2
 
 
-class TaskState(Enum):
-    Invalid = 0
-    Waiting_Unlock = auto()
-    Ready = auto()
-    if utils.get_symbol_value("CONFIG_SMP"):
-        Assigned = auto()
-    Running = auto()
-    Inactive = auto()
-    Waiting_Semaphore = auto()
-    Waiting_Signal = auto()
-    if utils.get_symbol_value("CONFIG_SCHED_EVENTS"):
-        Waiting_Event = auto()
-    if not utils.get_symbol_value(
-        "CONFIG_DISABLE_MQUEUE"
-    ) or not utils.get_symbol_value("CONFIG_DISABLE_MQUEUE_SYSV"):
-        Waiting_MQEmpty = auto()
-        Waiting_MQFull = auto()
-    if utils.get_symbol_value("CONFIG_PAGING"):
-        Waiting_PagingFill = auto()
-    if utils.get_symbol_value("CONFIG_SIG_SIGSTOP_ACTION"):
-        Stopped = auto()
-
-
 class Ps(gdb.Command):
     def __init__(self):
         super().__init__("ps", gdb.COMMAND_USER)
@@ -456,9 +483,6 @@ class Ps(gdb.Command):
         self._fmt_wx = "{0: >{width}}"
 
     def parse_and_show_info(self, tcb):
-        def get_macro(x):
-            return utils.get_symbol_value(x)
-
         def eval2str(cls, x):
             return cls(int(x)).name
 
@@ -471,32 +495,26 @@ class Ps(gdb.Command):
 
         policy = eval2str(
             TaskSchedPolicy,
-            (tcb["shared_flags"] & get_macro("TCB_FLAG_POLICY_MASK"))
-            >> get_macro("TCB_FLAG_POLICY_SHIFT"),
+            (tcb["shared_flags"] & TCB_FLAG_POLICY_MASK) >> TCB_FLAG_POLICY_SHIFT,
         )
 
         task_type = eval2str(
             TaskType,
-            (tcb["flags"] & get_macro("TCB_FLAG_TTYPE_MASK"))
-            >> get_macro("TCB_FLAG_TTYPE_SHIFT"),
+            (tcb["flags"] & TCB_FLAG_TTYPE_MASK) >> TCB_FLAG_TTYPE_SHIFT,
         )
 
-        npx = (
-            "P"
-            if (tcb["shared_flags"] & get_macro("TCB_FLAG_EXIT_PROCESSING"))
-            else "-"
-        )
+        npx = "P" if (tcb["shared_flags"] & TCB_FLAG_EXIT_PROCESSING) else "-"
 
         waiter = (
             str(utils.mutex_get_holder(cast2ptr(tcb["waitobj"], "sem_t")))
             if tcb["waitobj"]
-            and cast2ptr(tcb["waitobj"], "sem_t")["flags"] & get_macro("SEM_TYPE_MUTEX")
+            and cast2ptr(tcb["waitobj"], "sem_t")["flags"] & SEM_TYPE_MUTEX
             else ""
         )
-        state_and_event = eval2str(TaskState, (tcb["task_state"])) + (
+        state_and_event = get_task_state_desc(int(tcb["task_state"])) + (
             "@Mutex_Holder: " + waiter if waiter else ""
         )
-        state_and_event = state_and_event.split("_")
+        state_and_event = state_and_event.split(",")
 
         # Append a null str here so we don't need to worry
         # about the number of elements as we only want the first two
@@ -505,11 +523,8 @@ class Ps(gdb.Command):
         )
 
         sigmask = "{0:#0{1}x}".format(
-            sum(
-                int(tcb["sigprocmask"]["_elem"][i] << i)
-                for i in range(get_macro("_SIGSET_NELEM"))
-            ),
-            get_macro("_SIGSET_NELEM") * 8 + 2,
+            sum(int(tcb["sigprocmask"]["_elem"][i] << i) for i in range(_SIGSET_NELEM)),
+            _SIGSET_NELEM * 8 + 2,
         )[
             2:
         ]  # exclude "0x"
@@ -528,21 +543,19 @@ class Ps(gdb.Command):
         used = st.max_usage()
         filled = "{0:.2%}".format(st.max_usage() / st._stack_size)
 
-        cpu = int(tcb["cpu"]) if get_macro("CONFIG_SMP") else 0
+        cpu = int(tcb["cpu"]) if utils.is_target_smp() else 0
 
         # For a task we need to display its cmdline arguments, while for a thread we display
         # pointers to its entry and argument
         cmd = ""
         name = utils.get_task_name(tcb)
 
-        if int(tcb["flags"] & get_macro("TCB_FLAG_TTYPE_MASK")) == int(
-            get_macro("TCB_FLAG_TTYPE_PTHREAD")
-        ):
+        if int(tcb["flags"] & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_PTHREAD:
             entry = tcb["entry"]["main"]
             ptcb = cast2ptr(tcb, "struct pthread_tcb_s")
             arg = ptcb["arg"]
             cmd = " ".join((name, hex(entry), hex(arg)))
-        elif tcb["pid"] < get_macro("CPU_SETSIZE"):
+        elif tcb["pid"] < CPU_SETSIZE:
             # This must be the Idle Tasks, hence we just get its name
             cmd = name
         else:
@@ -560,7 +573,7 @@ class Ps(gdb.Command):
 
             cmd = " ".join([name] + args)
 
-        if not utils.get_symbol_value("CONFIG_SCHED_CPULOAD_NONE"):
+        if not CONFIG_SCHED_CPULOAD_NONE:
             load = "{0:.1%}".format(
                 int(tcb["ticks"]) / int(gdb.parse_and_eval("g_cpuload_total"))
             )
@@ -603,9 +616,7 @@ class Ps(gdb.Command):
                     self._fmt_wx.format("NPX", width=3),
                     self._fmt_wxl.format("STATE", width=8),
                     self._fmt_wxl.format("EVENT", width=9),
-                    self._fmt_wxl.format(
-                        "SIGMASK", width=utils.get_symbol_value("_SIGSET_NELEM") * 8
-                    ),
+                    self._fmt_wxl.format("SIGMASK", width=_SIGSET_NELEM * 8),
                     self._fmt_wx.format("STACK", width=7),
                     self._fmt_wx.format("USED", width=7),
                     self._fmt_wx.format("FILLED", width=3),

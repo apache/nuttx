@@ -349,7 +349,6 @@ def get_global_func_block(name: str) -> Optional[gdb.Block]:
     return gdb.block_for_pc(int(address))
 
 
-
 long_type = lookup_type("long")
 
 # Common Helper Functions
@@ -787,14 +786,13 @@ def is_target_arch(arch, exact=False):
 
 # Kernel Specific Helper Functions
 
+CONFIG_SMP_NCPUS = nitems(parse_and_eval("g_running_tasks"))
+
 
 def is_target_smp():
     """Return True if the target use smp"""
 
-    if gdb.lookup_global_symbol("g_assignedtasks"):
-        return True
-    else:
-        return False
+    return CONFIG_SMP_NCPUS > 1
 
 
 # FIXME: support RISC-V/X86/ARM64 etc.

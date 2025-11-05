@@ -26,9 +26,8 @@ import gdb
 
 from . import utils
 
-STACK_COLORATION_PATTERN = utils.get_symbol_value(
-    "STACK_COLOR", locspec="up_create_stack"
-)
+STACK_COLORATION_PATTERN = 0xDEADBEEF
+CONFIG_STACK_COLORATION = utils.get_global_symbol("up_check_tcbstack") is not None
 
 
 class Stack(object):
@@ -56,8 +55,8 @@ class Stack(object):
         ):
 
             gdb.write(
-                f"base: {self._stack_base}, \
-                size: {self._stack_size}, sp: {self._cur_sp}\n"
+                f"base: {self._stack_base}"
+                f",                 size: {self._stack_size}, sp: {self._cur_sp}\n"
             )
 
             raise gdb.GdbError("Inconsistent stack size...Maybe memory corruption?")
@@ -106,7 +105,7 @@ class Stack(object):
         return self._stack_size - spare
 
     def max_usage(self):
-        if not utils.get_symbol_value("CONFIG_STACK_COLORATION"):
+        if not CONFIG_STACK_COLORATION:
             return 0
 
         return self.check_max_usage()
