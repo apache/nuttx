@@ -320,14 +320,15 @@ mempool_multiple_get_dict(FAR struct mempool_multiple_s *mpool,
                           FAR void *blk)
 {
   FAR struct mpool_dict_s *ret = NULL;
-  FAR void *addr;
+  FAR char *addr;
   size_t index;
   size_t row;
   size_t col;
 
   if (mpool != NULL && blk != NULL && mpool->dict != NULL)
     {
-      addr = (FAR void *)ALIGN_DOWN((uintptr_t)blk, mpool->expandsize);
+      addr = (FAR char *)ALIGN_DOWN((uintptr_t)(FAR char *)blk,
+                                     mpool->expandsize);
 
       /* When blk is addr, It is not a memory block allocated by mempool
        * Because the blk is need not aligned with the expandsize
