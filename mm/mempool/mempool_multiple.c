@@ -112,7 +112,7 @@ mempool_multiple_find(FAR struct mempool_multiple_s *mpool, size_t size)
     }
 
   right = mpool->npools;
-  if (mpool->delta != 0)
+  if (mpool->delta != 0u)
     {
       left = mpool->pools[0].blocksize;
       if (left >= size)
@@ -120,7 +120,7 @@ mempool_multiple_find(FAR struct mempool_multiple_s *mpool, size_t size)
           return &mpool->pools[0];
         }
 
-      mid = (size - left + mpool->delta - 1) / mpool->delta;
+      mid = (size - left + mpool->delta - 1u) / mpool->delta;
       return mid < right ? &mpool->pools[mid] : NULL;
     }
 
@@ -133,7 +133,7 @@ mempool_multiple_find(FAR struct mempool_multiple_s *mpool, size_t size)
         }
       else
         {
-          left = mid + 1;
+          left = mid + 1u;
         }
     }
 
@@ -216,7 +216,7 @@ mempool_multiple_free_chunk(FAR struct mempool_multiple_s *mpool,
       chunk = (FAR struct mpool_chunk_s *)entry;
       if (ptr >= chunk->start && ptr < chunk->next)
         {
-          if (--chunk->used == 0)
+          if (--chunk->used == 0u)
             {
               sq_rem(&chunk->entry, &mpool->chunk_queue);
               mpool->free(mpool->arg, chunk->start);
@@ -258,7 +258,7 @@ static FAR void *mempool_multiple_alloc_callback(FAR struct mempool_s *pool,
     {
       mpool->dict[row] =
         mempool_multiple_alloc_chunk(mpool, sizeof(uintptr_t),
-                                     (1 << mpool->dict_col_num_log2)
+                                     (1u << mpool->dict_col_num_log2)
                                      * sizeof(struct mpool_dict_s));
     }
 
@@ -407,9 +407,9 @@ mempool_multiple_init(FAR const char *name,
   size_t minpoolsize;
   size_t mempoolsize;
   int ret;
-  int i;
+  size_t i;
 
-  if (expandsize & (expandsize - 1))
+  if (expandsize & (expandsize - 1u))
     {
       return NULL;
     }
@@ -474,11 +474,11 @@ mempool_multiple_init(FAR const char *name,
           goto err_with_pools;
         }
 
-      if (i + 1 != npools)
+      if (i + 1u != npools)
         {
-          size_t delta = poolsize[i + 1] - poolsize[i];
+          size_t delta = poolsize[i + 1u] - poolsize[i];
 
-          if (i == 0)
+          if (i == 0u)
             {
               mpool->delta = delta;
             }
@@ -508,7 +508,7 @@ mempool_multiple_init(FAR const char *name,
   return mpool;
 
 err_with_pools:
-  while (--i >= 0)
+  while (i-- > 0u)
     {
       mempool_deinit(pools + i);
     }
@@ -710,7 +710,7 @@ FAR void *mempool_multiple_memalign(FAR struct mempool_multiple_s *mpool,
   FAR struct mempool_s *end;
   FAR struct mempool_s *pool;
 
-  DEBUGASSERT((alignment & (alignment - 1)) == 0);
+  DEBUGASSERT((alignment & (alignment - 1u)) == 0u);
 
   pool = mempool_multiple_find(mpool, size + alignment);
   if (pool == NULL)
@@ -807,7 +807,7 @@ struct mallinfo_task
 mempool_multiple_info_task(FAR struct mempool_multiple_s *mpool,
                            FAR const struct malltask *task)
 {
-  int i;
+  size_t i;
   struct mallinfo_task info;
   struct mallinfo_task ret =
     {
