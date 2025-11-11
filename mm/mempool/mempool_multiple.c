@@ -674,7 +674,7 @@ ssize_t mempool_multiple_alloc_size(FAR struct mempool_multiple_s *mpool,
       return -EINVAL;
     }
 
-  return dict->pool->blocksize;
+  return (ssize_t)dict->pool->blocksize;
 }
 
 /****************************************************************************
