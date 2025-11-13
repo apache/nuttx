@@ -586,6 +586,13 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
       else if (!newisdir && oldinode->u.i_mops->unlink)
         {
           ret2 = oldinode->u.i_mops->unlink(oldinode, newrelpath);
+#ifdef CONFIG_FS_PATHCACHE
+          if (ret2 >= 0 && INODE_IS_PATHCACHE(oldinode))
+            {
+              pathcache_remove(newpath);
+            }
+#endif
+
 #ifdef CONFIG_FS_NOTIFY
           if (ret2 >= 0)
             {
@@ -614,6 +621,15 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
     {
       fs_cwd_renamed(oldpath, newpath);
     }
+
+#ifdef CONFIG_FS_PATHCACHE
+  if (ret >= 0 && INODE_IS_PATHCACHE(oldinode))
+    {
+      /* Rename will change the cache key */
+
+      pathcache_remove(oldpath);
+    }
+#endif
 
 errout_with_newinode:
   inode_release(newinode);

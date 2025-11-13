@@ -48,7 +48,7 @@
  * Private Functions
  ****************************************************************************/
 
-#ifdef CONFIG_FS_NOTIFY
+#if defined(CONFIG_FS_NOTIFY) || defined(CONFIG_FS_PATHCACHE)
 static FAR char *file_get_path(FAR struct file *filep)
 {
   FAR char *pathbuffer;
@@ -94,26 +94,25 @@ static FAR char *file_get_path(FAR struct file *filep)
 int file_close(FAR struct file *filep)
 {
   struct inode *inode;
-#ifdef CONFIG_FS_NOTIFY
-  FAR char *path;
-#endif
   int ret = OK;
 
   DEBUGASSERT(filep != NULL);
   inode = filep->f_inode;
 
-#ifdef CONFIG_FS_NOTIFY
-  /* We lose the path and inode during close and release, so obtain it
-   * in advance. Then we pass it to notify_close function.
-   */
-
-  path = file_get_path(filep);
-#endif
-
   /* Check if the struct file is open (i.e., assigned an inode) */
 
   if (inode)
     {
+#ifdef CONFIG_FS_NOTIFY
+      /* We lose the path and inode during close and release, so obtain it
+       * in advance. Then we pass it to notify_close or pathcache_close.
+       */
+
+      FAR char *path = file_get_path(filep);
+#elif defined(CONFIG_FS_PATHCACHE)
+      FAR char *path = INODE_IS_PATHCACHE(inode) ? file_get_path(filep) :
+                                                   NULL;
+#endif
       file_closelk(filep);
 
       /* Close the file, driver, or mountpoint. */
@@ -123,6 +122,15 @@ int file_close(FAR struct file *filep)
           clock_t start_time;
 
           FS_PROFILE_START(start_time);
+
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              /* The inode is using pathcache */
+
+              pathcache_close(filep, path);
+            }
+#endif
 
           /* Perform the close operation */
 
@@ -139,7 +147,12 @@ int file_close(FAR struct file *filep)
             {
               notify_close(path, filep->f_oflags);
             }
+        }
+#endif
 
+#if defined(CONFIG_FS_NOTIFY) || defined(CONFIG_FS_PATHCACHE)
+      if (path != NULL)
+        {
           lib_put_pathbuffer(path);
         }
 #endif

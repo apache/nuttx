@@ -112,4 +112,10 @@ if(CONFIG_FS_PROFILER)
   list(APPEND SRCS fs_profile.c)
 endif()
 
+# Pathcache support
+
+if(CONFIG_FS_PATHCACHE)
+  list(APPEND SRCS fs_pathcache.c)
+endif()
+
 target_sources(fs PRIVATE ${SRCS})

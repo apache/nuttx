@@ -224,4 +224,14 @@ void fs_profile_stop(FAR clock_t *start, FAR atomic64_t *total,
 
 #endif /* CONFIG_FS_PROFILER */
 
+#ifdef CONFIG_FS_PATHCACHE
+void pathcache_initialize(void);
+int pathcache_open(FAR struct file *filep, FAR const char *relpath,
+                   int oflags, mode_t mode, FAR const char *path);
+int pathcache_close(FAR struct file *filep, FAR const char *path);
+int pathcache_remove(FAR const char *path);
+void pathcache_error(FAR struct file *filep, int errcode);
+void pathcache_umount(FAR struct inode *mountpt);
+#endif /* CONFIG_FS_PATHCACHE */
+
 #endif /* __FS_VFS_VFS_H */

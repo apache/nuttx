@@ -135,6 +135,7 @@
  *   Bit 0-3: Inode type (Bit 3 indicates internal OS types)
  *   Bit 4:   Set if inode has been unlinked and is pending removal.
  *   Bit 5:   Set if a mount point was mounted with MS_NOEXEC.
+ *   Bit 6:   Set if pathcache is enabled on this inode.
  */
 
 #define FSNODEFLAG_TYPE_MASK         0x0000000f /* Isolates type field      */
@@ -152,6 +153,7 @@
 #define   FSNODEFLAG_TYPE_NAMEDEVENT 0x0000000b /*   Named event group      */
 #define   FSNODEFLAG_TYPE_HARDLINK   0x0000000c /*   Hard link              */
 #define FSNODEFLAG_NOEXEC            0x00000020 /* Mounted with MS_NOEXEC   */
+#define FSNODEFLAG_PATHCACHE         0x00000040 /* Enable pathcache         */
 
 #define INODE_IS_TYPE(i,t) \
   (((i)->i_flags & FSNODEFLAG_TYPE_MASK) == (t))
@@ -170,7 +172,7 @@
 #define INODE_IS_NAMEDEVENT(i) INODE_IS_TYPE(i,FSNODEFLAG_TYPE_NAMEDEVENT)
 #define INODE_IS_HARDLINK(i)   INODE_IS_TYPE(i,FSNODEFLAG_TYPE_HARDLINK)
 
-#define INODE_GET_TYPE(i)     ((i)->i_flags & FSNODEFLAG_TYPE_MASK)
+#define INODE_GET_TYPE(i)      ((i)->i_flags & FSNODEFLAG_TYPE_MASK)
 #define INODE_SET_TYPE(i,t) \
   do \
     { \
@@ -196,6 +198,14 @@
 /* A pipe, a FIFO or a socket has no file position (POSIX: ESPIPE) */
 
 #define INODE_IS_NOSEEK(i)      (INODE_IS_PIPE(i) || INODE_IS_SOCKET(i))
+
+#define INODE_IS_PATHCACHE(i)   (((i)->i_flags & FSNODEFLAG_PATHCACHE) != 0)
+#define INODE_ENABLE_PATHCACHE(i) \
+  do \
+    { \
+      (i)->i_flags |= FSNODEFLAG_PATHCACHE; \
+    } \
+  while (0)
 
 /* The status change flags.
  * These should be or-ed together to figure out what want to change.
