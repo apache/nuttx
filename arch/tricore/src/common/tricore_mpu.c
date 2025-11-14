@@ -29,8 +29,8 @@
 #include <nuttx/percpu.h>
 
 #include <arch/barriers.h>
+#include <arch/mpu.h>
 
-#include "tricore_mpu.h"
 #include "tricore_internal.h"
 
 /****************************************************************************

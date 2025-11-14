@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/tricore/src/common/tricore_mpu.h
+ * arch/tricore/include/mpu.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,8 +20,8 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_TRICORE_SRC_COMMON_TRICORE_MPU_H
-#define __ARCH_TRICORE_SRC_COMMON_TRICORE_MPU_H
+#ifndef __ARCH_TRICORE_INCLUDE_MPU_H
+#define __ARCH_TRICORE_INCLUDE_MPU_H
 
 /****************************************************************************
  * Included Files
@@ -387,4 +387,4 @@ void mpu_set_active_set(unsigned int set);
 
 void mpu_initialize(const struct mpu_region_s *table, size_t count);
 
-#endif /* __ARCH_TRICORE_SRC_COMMON_TRICORE_MPU_H */
+#endif /* __ARCH_TRICORE_INCLUDE_MPU_H */
