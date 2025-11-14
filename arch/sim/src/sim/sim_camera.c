@@ -32,7 +32,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/nuttx.h>
-#include <nuttx/wdog.h>
+#include <nuttx/wqueue.h>
 #include <nuttx/video/v4l2_cap.h>
 #include <nuttx/video/imgsensor.h>
 #include <nuttx/video/imgdata.h>
@@ -62,7 +62,7 @@ struct sim_camera_priv_s
   uint32_t buf_size;
   uint8_t *next_buf;
   struct host_video_dev_s *vdev;
-  struct wdog_s wdog;
+  struct work_s work;
   bool capture_started;
   int index;
   char devpath[32];
@@ -127,7 +127,7 @@ static int sim_camera_data_set_buf(struct imgdata_s *data,
                                    uint8_t nr_datafmts,
                                    imgdata_format_t *datafmts,
                                    uint8_t *addr, uint32_t size);
-static void sim_camera_interrupt(wdparm_t arg);
+static void sim_camera_work(void *arg);
 
 /****************************************************************************
  * Private Data
@@ -494,8 +494,8 @@ static int sim_camera_data_start_capture(struct imgdata_s *data,
     }
 
   priv->capture_started = true;
-  wd_start(&priv->wdog, SIM_CAMERA_PERIOD, sim_camera_interrupt,
-           (wdparm_t)priv);
+  work_queue_wq(g_work_queue, &priv->work, sim_camera_work, priv,
+                       SIM_CAMERA_PERIOD);
   return 0;
 }
 
@@ -504,7 +504,7 @@ static int sim_camera_data_stop_capture(struct imgdata_s *data)
   sim_camera_priv_t *priv = container_of(data, sim_camera_priv_t, data);
 
   priv->capture_started = false;
-  wd_cancel(&priv->wdog);
+  work_cancel_wq(g_work_queue, &priv->work);
 
   priv->capture_cb = NULL;
   priv->capture_arg = NULL;
@@ -514,7 +514,7 @@ static int sim_camera_data_stop_capture(struct imgdata_s *data)
   return 0;
 }
 
-static void sim_camera_interrupt(wdparm_t arg)
+static void sim_camera_work(void *arg)
 {
   sim_camera_priv_t *priv = (sim_camera_priv_t *)arg;
   struct timespec ts;
@@ -537,8 +537,8 @@ static void sim_camera_interrupt(wdparm_t arg)
 
   if (priv->capture_started)
     {
-      wd_start(&priv->wdog, SIM_CAMERA_PERIOD, sim_camera_interrupt,
-               (wdparm_t)priv);
+      work_queue_next_wq(g_work_queue, &priv->work, sim_camera_work, priv,
+                       SIM_CAMERA_PERIOD);
     }
 }
 

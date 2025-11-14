@@ -38,7 +38,7 @@
 
 #include <nuttx/nuttx.h>
 #include <nuttx/kmalloc.h>
-#include <nuttx/wdog.h>
+#include <nuttx/wqueue.h>
 #include <nuttx/net/bluetooth.h>
 #include <nuttx/wireless/bluetooth/bt_driver.h>
 #include <nuttx/wireless/bluetooth/bt_uart.h>
@@ -51,7 +51,7 @@
  ****************************************************************************/
 
 #define SIM_BTHCI_RX_FRAMELEN 2048
-#define SIM_BTHCI_WDOG_DELAY  USEC2TICK(1000)
+#define SIM_BTHCI_WORK_DELAY  USEC2TICK(1000)
 
 /****************************************************************************
  * Private Types
@@ -75,7 +75,7 @@ struct bthcisock_s
 
   /* Wd timer for transmit */
 
-  struct wdog_s        wdog;
+  struct work_s work;
 };
 
 /****************************************************************************
@@ -88,7 +88,7 @@ static int  bthcisock_send(struct bt_driver_s *drv,
 static int  bthcisock_open(struct bt_driver_s *drv);
 static void bthcisock_close(struct bt_driver_s *drv);
 static int  bthcisock_receive(struct bt_driver_s *drv);
-static void sim_bthcisock_interrupt(wdparm_t arg);
+static void sim_bthcisock_work(void *arg);
 
 /****************************************************************************
  * Private Functions
@@ -128,7 +128,7 @@ static void bthcisock_close(struct bt_driver_s *drv)
 {
   struct bthcisock_s *dev = (struct bthcisock_s *)drv;
 
-  wd_cancel(&dev->wdog);
+  work_cancel_wq(g_work_queue, &dev->work);
   host_bthcisock_close(dev->fd);
   dev->fd = -1;
 }
@@ -219,7 +219,8 @@ static int bthcisock_open(struct bt_driver_s *drv)
     }
 
   dev->fd = fd;
-  wd_start(&dev->wdog, 0, sim_bthcisock_interrupt, (wdparm_t)dev);
+  work_queue_wq(g_work_queue, &dev->work, sim_bthcisock_work, dev,
+                    SIM_BTHCI_WORK_DELAY);
 
   return OK;
 }
@@ -250,7 +251,7 @@ static struct bthcisock_s *bthcisock_alloc(int dev_id)
 
 static void bthcisock_free(struct bthcisock_s *dev)
 {
-  wd_cancel(&dev->wdog);
+  work_cancel_wq(g_work_queue, &dev->work);
   if (dev->fd >= 0)
     {
       host_bthcisock_close(dev->fd);
@@ -260,14 +261,14 @@ static void bthcisock_free(struct bthcisock_s *dev)
 }
 
 /****************************************************************************
- * Name: sim_bthcisock_interrupt
+ * Name: sim_bthcisock_work
  *
  * Description:
  *   Feed pending packets on the host sockets into the Bluetooth stack.
  *
  ****************************************************************************/
 
-static void sim_bthcisock_interrupt(wdparm_t arg)
+static void sim_bthcisock_work(void *arg)
 {
   struct bthcisock_s *dev = (struct bthcisock_s *)arg;
 
@@ -276,8 +277,8 @@ static void sim_bthcisock_interrupt(wdparm_t arg)
       bthcisock_receive(&dev->drv);
     }
 
-  wd_start_next(&dev->wdog, SIM_BTHCI_WDOG_DELAY,
-                sim_bthcisock_interrupt, arg);
+  work_queue_next_wq(g_work_queue, &dev->work, sim_bthcisock_work, arg,
+                         SIM_BTHCI_WORK_DELAY);
 }
 
 /****************************************************************************
