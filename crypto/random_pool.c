@@ -263,8 +263,8 @@ static void initentropy(FAR blake2s_state *S)
 static void rng_reseed(void)
 {
   blake2s_param P =
-    {
-    };
+  {
+  };
 
   /* Reset output node counter. */
 
