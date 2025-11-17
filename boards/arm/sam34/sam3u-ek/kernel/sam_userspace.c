@@ -32,6 +32,8 @@
 #include <nuttx/wqueue.h>
 #include <nuttx/mm/mm.h>
 
+#include <arch/elf.h>
+
 #if defined(CONFIG_BUILD_PROTECTED) && !defined(__KERNEL__)
 
 /****************************************************************************
@@ -87,6 +89,11 @@ const struct userspace_s userspace used_data locate_data(".userspace") =
   .us_dataend       = (uintptr_t)_edata,
   .us_bssstart      = (uintptr_t)_sbss,
   .us_bssend        = (uintptr_t)_ebss,
+
+#ifdef CONFIG_ARM_UNWINDER_EXIDX
+  .us_unwindstart   = (uintptr_t)__exidx_start,
+  .us_unwindend     = (uintptr_t)__exidx_end,
+#endif
 
   /* User data memory structure */
 
