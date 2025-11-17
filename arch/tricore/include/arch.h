@@ -164,6 +164,65 @@ typedef struct arch_addrenv_s arch_addrenv_t;
  * Public Function Prototypes
  ****************************************************************************/
 
+#ifndef __ASSEMBLY__
+#if defined(CONFIG_BUILD_FLAT) && defined(CONFIG_ARCH_ADDRENV)
+
+/****************************************************************************
+ * Name: up_addrenv_enter_kernel
+ *
+ * Description:
+ *   Enter kernel address environment.
+ *
+ ****************************************************************************/
+
+#define up_addrenv_enter_kernel() \
+do \
+  { \
+    irqstate_t _flags = up_irq_save(); \
+    mpu_control(false); \
+    mpu_set_active_set(MPU_KSET); \
+    mpu_control(true); \
+    up_irq_restore(_flags); \
+  } \
+while (0)
+
+/****************************************************************************
+ * Name: up_addrenv_leave_kernel
+ *
+ * Description:
+ *   Leave kernel address environment.
+ *
+ ****************************************************************************/
+
+#define up_addrenv_leave_kernel() \
+do \
+  { \
+    irqstate_t _flags = up_irq_save(); \
+    struct tcb_s *tcb_ = nxsched_self(); \
+    if (tcb_ && tcb_->addrenv_own != NULL && \
+        tcb_->addrenv_own->addrenv.data) \
+      { \
+        mpu_control(false); \
+        mpu_set_active_set(MPU_APP_SET); \
+        mpu_control(true); \
+      } \
+    up_irq_restore(_flags); \
+  } \
+while (0)
+
+#endif
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+/* Add mpu.h later to avoid circular dependency of percpu */
+
+#include <arch/irq.h>
+#include <arch/mpu.h>
+
+#endif /* __ASSEMBLY__ */
+
 #ifdef __cplusplus
 extern "C"
 {
