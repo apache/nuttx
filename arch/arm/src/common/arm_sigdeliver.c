@@ -55,8 +55,12 @@
 
 void arm_sigdeliver(void)
 {
-  struct tcb_s *rtcb = this_task();
-  uint32_t *regs = rtcb->xcp.saved_regs;
+  struct tcb_s *rtcb;
+  uint32_t *regs;
+
+  up_addrenv_enter_kernel();
+  rtcb = this_task();
+  regs = rtcb->xcp.saved_regs;
 
 #ifdef CONFIG_SMP
   /* In the SMP case, we must terminate the critical section while the signal
@@ -171,6 +175,7 @@ retry:
 
   rtcb->xcp.regs = rtcb->xcp.saved_regs;
   rtcb->xcp.saved_regs = NULL;
+  up_addrenv_leave_kernel();
   arm_fullcontextrestore();
   UNUSED(regs);
 }

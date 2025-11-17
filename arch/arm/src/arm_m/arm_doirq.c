@@ -212,6 +212,7 @@ void exception_direct(void)
   uint32_t exc_lr;
 
   __asm__ __volatile__("mov %0, lr" : "=r"(exc_lr));
+  up_addrenv_enter_kernel();
 
   arm_enter_irq(exc_lr);
 
@@ -243,13 +244,17 @@ void exception_direct(void)
       arm_leave_irq(exc_lr);
     }
 
+  up_addrenv_leave_kernel();
   UNUSED(exc_lr);
 }
 
 uint32_t *arm_doirq(int irq, uint32_t *regs)
 {
   struct tcb_s **running_task = &g_running_tasks[this_cpu()];
-  struct tcb_s *tcb           = *running_task;
+  struct tcb_s *tcb;
+
+  up_addrenv_enter_kernel();
+  tcb = *running_task;
 
 #ifdef CONFIG_BUILD_PROTECTED
   if (irq == NVIC_IRQ_SVCALL && (regs[REG_CONTROL] & CONTROL_NPRIV) != 0 &&
@@ -257,6 +262,7 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
       !USER_SIGRETURN(tcb, regs[REG_R0]))
     {
       regs[REG_R0] = -ENOSYS;
+      up_addrenv_leave_kernel();
       return regs;
     }
 #endif
@@ -368,6 +374,6 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
 
   (*running_task)->xcp.regs = NULL;
   arm_leave_irq(regs[REG_EXC_RETURN]);
-
+  up_addrenv_leave_kernel();
   return regs;
 }
