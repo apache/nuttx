@@ -136,6 +136,16 @@ config LIBC_ELF_LOADTO_LMA
 		relocate .data section to the final address(VMA) and zero .bss section
 		by self.
 
+config LIBC_ELF_GOT
+	bool "Find the GOT when loading an ELF module"
+	default y
+	---help---
+		Look for the .got section while loading an ELF module.  The loader
+		then adjusts its entries and may leave the read-only part of the
+		object where the file system holds it.  Disable this when the
+		modules never carry a GOT, for example compressed objects that
+		cannot be kept in place, to avoid that work.
+
 config LIBC_ELF_EXIDX_SECTNAME
 	string "ELF Section Name for Exception Index"
 	default ".ARM.exidx"

@@ -935,6 +935,7 @@ int libelf_load(FAR struct mod_loadinfo_s *loadinfo)
       goto errout_with_buffers;
     }
 
+#ifdef CONFIG_LIBC_ELF_GOT
   /* An object with a GOT is position independent, thus its read-only part
    * may be able to stay where the filesystem holds it.  Keep the index:
    * libelf_loadfile() notes the section once it has placed it.
@@ -946,6 +947,9 @@ int libelf_load(FAR struct mod_loadinfo_s *loadinfo)
       binfo("GOT section found! index %d\n", gotidx);
       libelf_xipacquire(loadinfo);
     }
+#else
+  gotidx = -1;
+#endif
 
   /* Count the slots of the GOT that the loader makes */
 
@@ -1202,6 +1206,7 @@ int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo)
       goto errout_with_buffers;
     }
 
+#ifdef CONFIG_LIBC_ELF_GOT
   /* An object with a GOT is position independent, thus its read-only part
    * may be able to stay where the filesystem holds it.  Keep the index:
    * libelf_loadfile() notes the section once it has placed it.
@@ -1213,6 +1218,9 @@ int libelf_load_with_addrenv(FAR struct mod_loadinfo_s *loadinfo)
       binfo("GOT section found! index %d\n", gotidx);
       libelf_xipacquire(loadinfo);
     }
+#else
+  gotidx = -1;
+#endif
 
   /* Count the slots of the GOT that the loader makes */
 
