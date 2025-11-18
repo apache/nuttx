@@ -87,6 +87,9 @@
 void umm_initialize(FAR void *heap_start, size_t heap_size)
 {
   struct mm_heap_config_s config;
+#if !defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_MM_POOL_PARAM)
+  const struct mm_pool_config_s pool_config = CONFIG_MM_POOL_PARAM;
+#endif
 
   memset(&config, 0, sizeof(config));
   config.start = heap_start;
@@ -96,7 +99,11 @@ void umm_initialize(FAR void *heap_start, size_t heap_size)
   mm_initialize_pool(&config, NULL, &USR_HEAP);
 #else
   config.name = "Umem";
+#  ifdef CONFIG_MM_POOL_PARAM
+  mm_initialize_pool(&config, &pool_config, &USR_HEAP);
+#  else
   mm_initialize_pool(&config, NULL, &USR_HEAP);
+#  endif
 #endif
 }
 
