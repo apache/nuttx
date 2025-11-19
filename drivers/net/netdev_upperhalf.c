@@ -51,7 +51,8 @@
 #  include <nuttx/net/phy.h>
 #endif
 
-#if defined(CONFIG_DRIVERS_NOTENET) || defined(CONFIG_SYSLOG_NETDEV)
+#if defined(CONFIG_DRIVERS_NOTENET) || defined(CONFIG_SYSLOG_NETDEV) || \
+    defined(CONFIG_GDBSTUB_NETDEV)
 #  include "netdev_drivers.h"
 #endif
 
@@ -1682,7 +1683,8 @@ static int netdev_upper_ifup(FAR struct net_driver_s *dev)
   upper->ifdown = false;
   netdev_upper_queue_work(dev);
 
-#if defined(CONFIG_DRIVERS_NOTENET) || defined(CONFIG_SYSLOG_NETDEV)
+#if defined(CONFIG_DRIVERS_NOTENET) || defined(CONFIG_SYSLOG_NETDEV) || \
+    defined(CONFIG_GDBSTUB_NETDEV)
   /* Bind the netdev drivers.  The interface is already up, so a failure
    * here must not fail ifup.
    */
