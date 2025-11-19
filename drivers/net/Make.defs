@@ -28,7 +28,7 @@ ifeq ($(CONFIG_NET),y)
 
 ifeq ($(CONFIG_MM_IOB),y)
   CSRCS += netdev_upperhalf.c
-ifeq ($(CONFIG_DRIVERS_NOTENET),y)
+ifneq ($(CONFIG_DRIVERS_NOTENET)$(CONFIG_SYSLOG_NETDEV),)
   CSRCS += netdev_drivers.c
 endif
 endif

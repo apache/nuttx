@@ -27,7 +27,7 @@ if(CONFIG_NET)
 
   if(CONFIG_MM_IOB)
     list(APPEND SRCS netdev_upperhalf.c)
-    if(CONFIG_DRIVERS_NOTENET)
+    if(CONFIG_DRIVERS_NOTENET OR CONFIG_SYSLOG_NETDEV)
       list(APPEND SRCS netdev_drivers.c)
     endif()
   endif()
