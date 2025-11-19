@@ -27,13 +27,19 @@ if(CONFIG_NET)
 
   if(CONFIG_MM_IOB)
     list(APPEND SRCS netdev_upperhalf.c)
-    if(CONFIG_DRIVERS_NOTENET OR CONFIG_SYSLOG_NETDEV)
+    if(CONFIG_DRIVERS_NOTENET
+       OR CONFIG_SYSLOG_NETDEV
+       OR CONFIG_GDBSTUB_NETDEV)
       list(APPEND SRCS netdev_drivers.c)
     endif()
   endif()
 
   if(CONFIG_MDIO_BUS)
     list(APPEND SRCS mdio.c)
+  endif()
+
+  if(CONFIG_GDBSTUB_NETDEV)
+    list(APPEND SRCS netdev_gdbstub.c)
   endif()
 
   if(CONFIG_NET_LOOPBACK)

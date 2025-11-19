@@ -28,13 +28,17 @@ ifeq ($(CONFIG_NET),y)
 
 ifeq ($(CONFIG_MM_IOB),y)
   CSRCS += netdev_upperhalf.c
-ifneq ($(CONFIG_DRIVERS_NOTENET)$(CONFIG_SYSLOG_NETDEV),)
+ifneq ($(CONFIG_DRIVERS_NOTENET)$(CONFIG_SYSLOG_NETDEV)$(CONFIG_GDBSTUB_NETDEV),)
   CSRCS += netdev_drivers.c
 endif
 endif
 
 ifeq ($(CONFIG_MDIO_BUS),y)
   CSRCS += mdio.c
+endif
+
+ifeq ($(CONFIG_GDBSTUB_NETDEV),y)
+  CSRCS += netdev_gdbstub.c
 endif
 
 ifeq ($(CONFIG_NET_LOOPBACK),y)
