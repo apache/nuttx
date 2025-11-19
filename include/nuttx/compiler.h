@@ -491,10 +491,6 @@
 #  endif
 
 #  if defined(__TRICORE__)
-#    undef code_unreachable
-#  endif
-
-#  if defined(__TRICORE__)
 #    undef nooptimiziation_function
 #    define nooptimiziation_function
 #  endif
@@ -1482,6 +1478,7 @@
 
 #  undef  CONFIG_CPP_HAVE_WARNING
 #  undef  CONFIG_HAVE_WEAKFUNCTIONS
+#  undef  code_unreachable
 #  define weak_alias(name, aliasname)
 #  define weak_data                     __attribute__((weak))
 #  define weak_function                 __attribute__((weak))
@@ -1495,7 +1492,6 @@
 #  define predict_false(x)              (_Pragma("assume_if false") (x) _Pragma("assume_if restore"))
 #  define __nx_is_constexpr(x)          __builtin_constant_p(x)
 #  define __nx_compiler_assume(x)
-#  define code_unreachable()            __builtin_unreachable()
 #  define aligned_data(n)               __attribute__((aligned(n)))
 #  define locate_code(n)                __attribute__((section(n)))
 #  define locate_data(n)                __attribute__((section(n)))
