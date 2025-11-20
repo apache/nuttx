@@ -46,6 +46,20 @@ config MM_BUMP_ALLOCATOR
 		Select a free-mode below to control how free/realloc calls
 		are handled at link time and runtime.
 
+config MM_POOL_MANAGER
+	bool "Pool only memory manager"
+	depends on MM_POOL_PARAM != ""
+	depends on !BUILD_KERNEL
+	depends on !MM_KERNEL_HEAP || MM_POOL_PARAM_KERNEL != ""
+	depends on MM_HEAP_MEMPOOL_THRESHOLD > 0
+	---help---
+		NuttX memory manager strategy that serves every allocation from
+		multi-level memory pools; there is no general free list.  Every
+		heap needs a pool layout: the user heap takes it from
+		MM_POOL_PARAM and the kernel heap from MM_POOL_PARAM_KERNEL.
+		A kernel build has one on-demand heap per process and cannot
+		use this manager.
+
 config MM_CUSTOMIZE_MANAGER
 	bool "Customized heap manager"
 	---help---
