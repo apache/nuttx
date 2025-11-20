@@ -29,8 +29,12 @@
 #  define DATA CONFIG_ARCH_DATA_VBASE + ARCH_DATA_RESERVE_SIZE
 
 #else
-#  define TEXT 0x0
-#  define DATA
+#  ifndef TEXT
+#    define TEXT 0x0
+#  endif
+#  ifndef DATA
+#    define DATA 0x0
+#  endif
 #endif
 
 /* A chip that selects CONFIG_ARCH_HAVE_TEXT_HEAP_WORD_ALIGNED_READ cannot
@@ -41,11 +45,11 @@
  */
 
 #ifdef CONFIG_ARCH_HAVE_TEXT_HEAP_WORD_ALIGNED_READ
-#  define RODATA     DATA
-#  define DATA_START
+#  define RODATA_AT  DATA
+#  define DATA_AT    0x0
 #else
-#  define RODATA
-#  define DATA_START DATA
+#  define RODATA_AT  0x0
+#  define DATA_AT    DATA
 #endif
 
 #define SECTIONS_ALIGN CONFIG_LIBC_ELF_SECTION_ALIGNMENT
@@ -87,7 +91,10 @@ PHDRS
 
 SECTIONS
 {
-  .text TEXT : SUBALIGN(SECTIONS_ALIGN)
+#if TEXT != 0x0
+  . = TEXT;
+#endif
+  .text : SUBALIGN(SECTIONS_ALIGN)
     {
       _stext = . ;
       *(.literal)
@@ -111,7 +118,10 @@ SECTIONS
       _etext = . ;
     } PHDR_TEXT
 
-  .rodata RODATA :
+#if RODATA_AT != 0x0
+  . = RODATA_AT;
+#endif
+  .rodata :
     {
       _srodata = . ;
       *(.rodata)
@@ -171,7 +181,10 @@ SECTIONS
 
   DATA_ALIGN
 
-  .data DATA_START : SUBALIGN(SECTIONS_ALIGN)
+#if DATA_AT != 0x0
+  . = DATA_AT;
+#endif
+  .data : SUBALIGN(SECTIONS_ALIGN)
     {
       _sdata = . ;
       *(.data)
