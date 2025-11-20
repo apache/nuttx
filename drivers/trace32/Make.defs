@@ -22,6 +22,7 @@
 
 ifeq ($(CONFIG_TRACE32_FDX),y)
   CSRCS += t32fdx.c
+  CSRCS += t32fdx_gettime.c
   DEPPATH += --dep-path trace32/t32fdx
   VPATH += :trace32/t32fdx
 endif
