@@ -259,7 +259,7 @@ static inline void set_initstate(uint8_t state)
 }
 
 /****************************************************************************
- * Name: tasklist_initialize
+ * Name: tasklist_table_initialize
  *
  * Description:
  *   Initialization of table of task lists.  This table is indexed by the
@@ -270,7 +270,7 @@ static inline void set_initstate(uint8_t state)
  *
  ****************************************************************************/
 
-static void tasklist_initialize(void)
+static void tasklist_table_initialize(void)
 {
   FAR struct tasklist_s *tlist = (FAR void *)&g_tasklisttable;
 
@@ -607,15 +607,67 @@ static void idle_group_initialize(void)
 #endif
 
 /****************************************************************************
+ * Name: tasklist_initialize
+ *
+ * Description:
+ *   Tramsition to the OSINIT_TASKLISTS state.
+ *
+ ****************************************************************************/
+
+static void tasklist_initialize(void)
+{
+  /* Initialize the IDLE task TCB *******************************************/
+
+  idle_task_initialize();
+
+  /* Initialize wdog list ***************************************************/
+
+  wdlist_initialize();
+
+  /* Initialize hrtimer *****************************************************/
+
+  hrtimer_initialize();
+
+#ifdef CONFIG_SCHED_WORKQUEUE
+  /* Initialize wqueue list *************************************************/
+
+  work_initialize();
+#endif
+
+  /* Initialize task list table *********************************************/
+
+  tasklist_table_initialize();
+
+  /* Initialize early drivers ***********************************************/
+
+  drivers_early_initialize();
+
+  /* Initialize RTOS facilities *********************************************/
+
+  /* Initialize the semaphore facility.  This has to be done very early
+   * because many subsystems depend upon fully functional semaphores.
+   */
+
+  nxsem_initialize();
+
+  /* Task lists are initialized */
+
+  set_initstate(OSINIT_TASKLISTS);
+  sched_trace_mark("TASKLISTS");
+}
+
+/****************************************************************************
  * Name: memory_initialize
  *
  * Description:
- *   Initialize the memory manager.
+ *   Tramsition to the OSINIT_MEMORY state.
  *
  ****************************************************************************/
 
 static void memory_initialize(void)
 {
+  int i;
+
 #if defined(MM_KERNEL_USRHEAP_INIT) || defined(CONFIG_MM_KERNEL_HEAP) || \
     defined(CONFIG_MM_PGALLOC)
   /* Initialize the memory manager */
@@ -667,97 +719,7 @@ static void memory_initialize(void)
 #ifdef CONFIG_PERF_EVENTS
   perf_event_init();
 #endif
-}
 
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: nx_start
- *
- * Description:
- *   This function is called to initialize the operating system and to spawn
- *   the user initialization thread of execution.  This is the initial entry
- *   point into NuttX.
- *
- * Input Parameters:
- *   None
- *
- * Returned Value:
- *   Does not return.
- *
- ****************************************************************************/
-
-void nx_start(void)
-{
-  int i;
-
-  sinfo("Entry\n");
-
-  /* Boot up is complete */
-
-  set_initstate(OSINIT_BOOT);
-  sched_trace_mark("BOOT");
-
-#ifdef CONFIG_SCHED_WORKQUEUE
-  work_initialize();
-#endif
-
-  /* Initialize wdog list ***************************************************/
-
-  wdlist_initialize();
-
-  /* Initialize hrtimer *****************************************************/
-
-  hrtimer_initialize();
-
-  /* Initialize task list table *********************************************/
-
-  tasklist_initialize();
-
-  /* Initialize the IDLE task TCB *******************************************/
-
-  idle_task_initialize();
-
-  /* Task lists are initialized */
-
-  set_initstate(OSINIT_TASKLISTS);
-  sched_trace_mark("TASKLISTS");
-
-  /* Initialize RTOS Data ***************************************************/
-
-  drivers_early_initialize();
-
-  sched_trace_begin();
-
-  /* Initialize RTOS facilities *********************************************/
-
-  /* Initialize the semaphore facility.  This has to be done very early
-   * because many subsystems depend upon fully functional semaphores.
-   */
-
-  nxsem_initialize();
-
-  /* Initialize the memory manager. */
-
-  memory_initialize();
-
-#ifdef CONFIG_MM_KMAP
-  /* Initialize the kernel dynamic mapping module */
-
-  kmm_map_initialize();
-#endif
-
-#ifdef CONFIG_ARCH_HAVE_EXTRA_HEAPS
-  /* Initialize any extra heap. */
-
-  up_extraheaps_init();
-#endif
-
-#ifdef CONFIG_PERF_EVENTS
-  perf_event_init();
-#endif
   /* Initialize the logic that determine unique process IDs. */
 
   i = 1 << LOG2_CEIL(CONFIG_PID_INITIAL_COUNT);
@@ -783,7 +745,18 @@ void nx_start(void)
 
   set_initstate(OSINIT_MEMORY);
   sched_trace_mark("MEMORY");
+}
 
+/****************************************************************************
+ * Name: hardware_initialize
+ *
+ * Description:
+ *   Tramsition to the OSINIT_HARDWARE state.
+ *
+ ****************************************************************************/
+
+static void hardware_initialize(void)
+{
   /* Initialize tasking data structures */
 
   task_initialize();
@@ -861,6 +834,52 @@ void nx_start(void)
 
   set_initstate(OSINIT_HARDWARE);
   sched_trace_mark("HARDWARE");
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: nx_start
+ *
+ * Description:
+ *   This function is called to initialize the operating system and to spawn
+ *   the user initialization thread of execution.  This is the initial entry
+ *   point into NuttX.
+ *
+ * Input Parameters:
+ *   None
+ *
+ * Returned Value:
+ *   Does not return.
+ *
+ ****************************************************************************/
+
+void nx_start(void)
+{
+#ifdef CONFIG_SMP
+  int i;
+#endif
+
+  /* Boot up is complete */
+
+  set_initstate(OSINIT_BOOT);
+  sched_trace_mark("BOOT");
+  sched_trace_begin();
+  sinfo("Entry\n");
+
+  /* Head of ready-to-run/assigned task lists valid */
+
+  tasklist_initialize();
+
+  /* The memory manager has been initialized */
+
+  memory_initialize();
+
+  /* MCU-specific hardware is initialized */
+
+  hardware_initialize();
 
   /* Setup for Multi-Tasking ************************************************/
 
