@@ -1,6 +1,8 @@
 ############################################################################
 # tools/Directories.mk
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.  The
@@ -110,16 +112,11 @@ endif
 
 endif
 
-ifeq ($(CONFIG_LIB_SYSCALL),y)
-CONTEXTDIRS += syscall
-USERDEPDIRS += syscall
-else
-ifeq ($(CONFIG_SCHED_INSTRUMENTATION_SYSCALL),y)
-CONTEXTDIRS += syscall
-USERDEPDIRS += syscall
-else
+ifeq ($(CONFIG_LIB_SYSCALL)$(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)$(CONFIG_LIB_SYSCALL_WRAPPER),)
 CLEANDIRS += syscall
-endif
+else
+CONTEXTDIRS += syscall
+USERDEPDIRS += syscall
 endif
 
 CONTEXTDIRS += libs$(DELIM)libc libs$(DELIM)libbuiltin
