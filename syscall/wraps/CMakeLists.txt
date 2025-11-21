@@ -52,7 +52,7 @@ if(CONFIG_ARCH_SIM)
     COMMAND
       bash -c
       "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap=/-Wl,--wrap=/g' ${WRAP_LD_CMD}tmp > ${WRAP_LD_CMD}"
-    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h
+    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h ${LOOKUPFILE}
     VERBATIM)
 
   add_custom_target(wrap_ld_cmd DEPENDS ${WRAP_LD_CMD})
@@ -66,7 +66,7 @@ else()
 
   nuttx_generate_preprocess_target(
     SOURCE_FILE ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h TARGET_FILE
-    ${SYSCALLWRAPS}tmp)
+    ${SYSCALLWRAPS}tmp DEPENDS ${LOOKUPFILE})
 
   add_custom_command(
     OUTPUT ${SYSCALLWRAPS}

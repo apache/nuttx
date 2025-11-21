@@ -14947,7 +14947,6 @@ include/sys/stat.h xiaoxiang@xiaomi.com abdelatif.guettouche@gmail.com pelle.win
 include/sys/statfs.h alin.jerpelea@sony.com masayuki.ishikawa@gmail.com xiaoxiang@xiaomi.com
 include/sys/statvfs.h xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 include/sys/syscall.h xiaoxiang@xiaomi.com Yuuichi.A.Nakamura@sony.com joao@tritao.eu jussi.kivilinna@haltian.com
-include/sys/syscall_lookup.h xiaoxiang@xiaomi.com ville.juven@unikie.com anchao@xiaomi.com huangqi3@xiaomi.com
 include/sys/sysinfo.h xiaoxiang@xiaomi.com anchao@xiaomi.com chenrun1@xiaomi.com zhanghongyu@xiaomi.com alin.jerpelea@sony.com
 include/sys/sysmacros.h dongjiuzhu1@xiaomi.com alin.jerpelea@sony.com
 include/sys/time.h liuhaitao@xiaomi.com xiaoxiang@xiaomi.com manuel.stuehn@gmx.net
