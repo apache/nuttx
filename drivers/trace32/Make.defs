@@ -35,6 +35,10 @@ ifeq ($(CONFIG_STREAM_FDX),y)
   CSRCS += stream_fdx.c
 endif
 
+ifeq ($(CONFIG_SYSLOG_FDX),y)
+  CSRCS += syslog_fdx.c
+endif
+
 ifneq ($(CONFIG_TRACE32_FDX_NOTE_SECTION),"")
   CFLAGS += ${DEFINE_PREFIX}TRACE32_FDX_NOTE_SECTION
 endif
