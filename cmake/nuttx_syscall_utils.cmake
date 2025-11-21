@@ -85,15 +85,15 @@ function(generate_syscall_files)
     set(ARG_OUTPATH "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
 
-  if(NOT ARG_MODE MATCHES "^(STUB|PROXY|WRAP)$")
-    message(FATAL_ERROR "MODE must be either STUB, PROXY or WRAP")
+  if(NOT ARG_MODE MATCHES "^(STUB|PROXY|WRAP|LOOKUP)$")
+    message(FATAL_ERROR "MODE must be either STUB, PROXY, WRAP or LOOKUP")
   endif()
 
   if(NOT ARG_CSV_FILES)
     message(FATAL_ERROR "At least one CSV file must be specified")
   endif()
 
-  if(NOT ARG_ALL_SYSCALLS)
+  if(NOT ARG_MODE STREQUAL "LOOKUP" AND NOT ARG_ALL_SYSCALLS)
     message(FATAL_ERROR "At least one syscall must be specified")
   endif()
 
@@ -103,9 +103,12 @@ function(generate_syscall_files)
   elseif(ARG_MODE STREQUAL "PROXY")
     list(TRANSFORM ARG_ALL_SYSCALLS PREPEND "${ARG_OUTPATH}/PROXY_")
     set(MKSYSCALL_MODE "-p")
-  else()
+  elseif(ARG_MODE STREQUAL "WRAP")
     list(TRANSFORM ARG_ALL_SYSCALLS PREPEND "${ARG_OUTPATH}/WRAP_")
     set(MKSYSCALL_MODE "-w")
+  else()
+    set(ARG_ALL_SYSCALLS "${ARG_OUTPATH}/syscall_lookup.h")
+    set(MKSYSCALL_MODE "-l")
   endif()
 
   # Generate the custom command for all files
@@ -114,7 +117,7 @@ function(generate_syscall_files)
     COMMAND ${CMAKE_BINARY_DIR}/bin_host/mksyscall ${MKSYSCALL_MODE}
             ${ARG_CSV_FILES}
     WORKING_DIRECTORY ${ARG_OUTPATH}
-    DEPENDS mksyscall
+    DEPENDS mksyscall ${ARG_CSV_FILES}
     COMMENT "Generating system call ${ARG_MODE}s")
 
   # Set output variable

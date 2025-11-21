@@ -469,6 +469,13 @@ staging:
 	$(Q) $(MAKE) -C $(patsubst %.context,%,$@) TOPDIR="$(TOPDIR)" context
 	$(Q) touch $@
 
+# The generated syscall_lookup.h is needed by other context directories,
+# so syscall/.context must be built first.
+
+ifneq ($(filter syscall,$(CONTEXTDIRS)),)
+$(filter-out syscall\.context,$(CONTEXTDIRS_DEPS)): | syscall\.context
+endif
+
 # clean_context
 #
 # This is part of the distclean target.  It removes all of the header files
