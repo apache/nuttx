@@ -38,6 +38,7 @@
 #  include <stdint.h>
 #  include <stdbool.h>
 #  include <arch/syscall.h>
+#  include <nuttx/percpu.h>
 #endif
 
 /* Include NuttX-specific IRQ definitions */
@@ -220,6 +221,13 @@ extern "C"
  * Public Data
  ****************************************************************************/
 
+DECLARE_PER_CPU(volatile bool, g_interrupt_context);
+#define g_interrupt_context this_cpu_var(g_interrupt_context)
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
 struct xcptcontext
 {
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
@@ -314,6 +322,10 @@ typedef struct mcontext_s
 #endif
 } mcontext_t;
 
+/****************************************************************************
+ * Inline functions
+ ****************************************************************************/
+
 /* Return program counter */
 
 static inline_function uint64_t up_getpc(void)
@@ -402,6 +414,19 @@ static inline_function uintptr_t up_getsp(void)
   return sp;
 }
 
+static inline_function bool up_interrupt_context(void)
+{
+#ifdef CONFIG_SMP
+  irqstate_t flags = up_irq_save();
+#endif
+  bool ret = g_interrupt_context;
+
+#ifdef CONFIG_SMP
+  up_irq_restore(flags);
+#endif
+  return ret;
+}
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -414,9 +439,7 @@ static inline_function uintptr_t up_getsp(void)
  * interrupt context and 0 indicates being in a thread context.
  ****************************************************************************/
 
-#define up_this_task()         ((struct tcb_s *)(read_sysreg(tpidr_el1) & ~1ul))
-#define up_update_task(t)      modify_sysreg(t, ~1ul, tpidr_el1)
-#define up_interrupt_context() (read_sysreg(tpidr_el1) & 1)
+#define up_tls_info() ((struct tls_info_s *)read_sysreg(tpidr_el0))
 
 #define up_switch_context(tcb, rtcb)                                      \
   do                                                                      \

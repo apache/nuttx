@@ -187,7 +187,7 @@ uint64_t *arm64_syscall(uint64_t *regs)
 
   /* Set irq flag */
 
-  write_sysreg((uintptr_t)tcb | 1, tpidr_el1);
+  g_interrupt_context = true;
 
   /* Nested interrupts are not supported */
 
@@ -359,7 +359,7 @@ uint64_t *arm64_syscall(uint64_t *regs)
 
           /* Clear irq flag */
 
-          write_sysreg((uintptr_t)tcb & ~1ul, tpidr_el1);
+          g_interrupt_context = false;
           return 0;
         }
         break;
@@ -375,6 +375,11 @@ uint64_t *arm64_syscall(uint64_t *regs)
 
   /* Clear irq flag */
 
-  write_sysreg((uintptr_t)tcb & ~1ul, tpidr_el1);
+  g_interrupt_context = false;
+
+  /* Update the TLS pointer */
+
+  write_sysreg(tcb->stack_alloc_ptr, tpidr_el0);
+
   return regs;
 }
