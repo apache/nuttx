@@ -70,7 +70,6 @@
  * Stub Function Prototypes
  ****************************************************************************/
 
-#define SYSCALL_LOOKUP1(f,n) STUB_PROT(f, n);
 #define SYSCALL_LOOKUP(f,n)  STUB_PROT(f, n);
 #include <sys/syscall_lookup.h>
 #undef SYSCALL_LOOKUP1
@@ -87,8 +86,7 @@
 
 const uintptr_t g_stublookup[SYS_nsyscalls] =
 {
-#  define SYSCALL_LOOKUP1(f,n) (uintptr_t)STUB_NAME(f)
-#  define SYSCALL_LOOKUP(f,n)  , (uintptr_t)STUB_NAME(f)
+#  define SYSCALL_LOOKUP(f,n)  (uintptr_t)STUB_NAME(f),
 #  include <sys/syscall_lookup.h>
 #  undef SYSCALL_LOOKUP1
 #  undef SYSCALL_LOOKUP
