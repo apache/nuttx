@@ -79,7 +79,7 @@ const struct userspace_s userspace used_data locate_data(".userspace") =
 {
   /* General memory map */
 
-  .us_entrypoint    = CONFIG_INIT_ENTRYPOINT,
+  .us_entrypoint    = nxuser_init,
   .us_textstart     = (uintptr_t)_stext,
   .us_textend       = (uintptr_t)_etext,
   .us_datasource    = (uintptr_t)_eronly,

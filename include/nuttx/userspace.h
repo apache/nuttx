@@ -196,6 +196,16 @@ extern "C"
 int CONFIG_INIT_ENTRYPOINT(int argc, FAR char *argv[]);
 #endif
 
+/****************************************************************************
+ * Name: nxuser_init
+ *
+ * Description:
+ *   User-space application entry point.
+ *
+ ****************************************************************************/
+
+int nxuser_init(int argc, char *argv[]);
+
 #ifdef __cplusplus
 }
 #endif

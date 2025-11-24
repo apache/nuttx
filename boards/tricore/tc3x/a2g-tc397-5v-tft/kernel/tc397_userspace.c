@@ -57,7 +57,7 @@ extern uint8_t _eheap[];
 
 const struct userspace_s userspace locate_data(".userspace") =
 {
-  .us_entrypoint    = CONFIG_INIT_ENTRYPOINT,
+  .us_entrypoint    = nxuser_init,
   .us_textstart     = (uintptr_t)_stext,
   .us_textend       = (uintptr_t)_etext,
   .us_datasource    = (uintptr_t)_eronly,
