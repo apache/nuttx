@@ -104,7 +104,7 @@ ifeq ($(CONFIG_SCHED_DUMP_ON_EXIT),y)
 CSRCS += sched_dumponexit.c
 endif
 
-ifeq ($(CONFIG_SMP),y)
+ifneq ($(CONFIG_UP),y)
 CSRCS += sched_smp.c
 endif
 

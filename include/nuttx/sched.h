@@ -912,7 +912,7 @@ typedef CODE void (*nxsched_foreach_t)(FAR struct tcb_s *tcb, FAR void *arg);
 
 /* This is the callback type used by nxsched_smp_call() */
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 typedef CODE int (*nxsched_smp_call_t)(FAR void *arg);
 
 struct smp_call_cookie_s;
@@ -921,7 +921,7 @@ struct smp_call_data_s
   nxsched_smp_call_t            func;
   FAR void                     *arg;
   FAR struct smp_call_cookie_s *cookie;
-  sq_entry_t                    node[CPU_SETSIZE];
+  sq_entry_t                    node[CONFIG_NCPUS];
 };
 
 struct smp_call_delay_data_s
@@ -1767,7 +1767,7 @@ void nxsched_dumponexit(void);
 #  define nxsched_dumponexit()
 #endif /* CONFIG_SCHED_DUMP_ON_EXIT */
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 /****************************************************************************
  * Name: nxsched_smp_call_handler
  *
