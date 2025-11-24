@@ -60,33 +60,26 @@
 
 void lib_cxx_initialize(void)
 {
-  static int inited = 0;
+  initializer_t *initp;
 
-  if (inited == 0)
+  sinfo("_sinit: %p _einit: %p\n", _sinit, _einit);
+
+  /* Visit each entry in the initialization table */
+
+  for (initp = _sinit; initp < _einit; initp++)
     {
-      initializer_t *initp;
+      initializer_t initializer = *initp;
 
-      sinfo("_sinit: %p _einit: %p\n", _sinit, _einit);
+      sinfo("initp: %p initializer: %p\n", initp, initializer);
 
-      /* Visit each entry in the initialization table */
+      /* Make sure that the address is non-NULL. Some toolchains may put
+       * NULL values or counts in the initialization table.
+       */
 
-      for (initp = _sinit; initp < _einit; initp++)
+      if (initializer)
         {
-          initializer_t initializer = *initp;
-
-          sinfo("initp: %p initializer: %p\n", initp, initializer);
-
-          /* Make sure that the address is non-NULL. Some toolchains may put
-           * NULL values or counts in the initialization table.
-           */
-
-          if (initializer)
-            {
-              sinfo("Calling %p\n", initializer);
-              initializer();
-            }
+          sinfo("Calling %p\n", initializer);
+          initializer();
         }
-
-      inited = 1;
     }
 }
