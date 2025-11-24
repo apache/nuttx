@@ -26,7 +26,7 @@
  * configuration
  */
 
-SYSCALL_LOOKUP1(_exit,                     1)
+SYSCALL_LOOKUP(_exit,                      1)
 SYSCALL_LOOKUP(_assert,                    3)
 SYSCALL_LOOKUP(prctl,                      2)
 
