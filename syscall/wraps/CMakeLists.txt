@@ -31,7 +31,7 @@ generate_syscall_files(
   ALL_SYSCALLS
   ${SYSCALLS}
   CSV_FILES
-  ${CMAKE_CURRENT_LIST_DIR}/../syscall.csv)
+  ${SYSCALLFILES})
 
 set(WRAP_LD_CMD "${CMAKE_BINARY_DIR}/syscall_wraps.ldcmd")
 

@@ -478,7 +478,10 @@ CONTEXTDIRS_DEPS = $(patsubst %,%/.context,$(CONTEXTDIRS))
 # symbols to wrap, and the wrapper sources, before anything is compiled.
 
 MKSYSCALL = "$(TOPDIR)$(DELIM)tools$(DELIM)mksyscall$(HOSTEXEEXT)"
-CSVFILE = "$(TOPDIR)$(DELIM)syscall$(DELIM)syscall.csv"
+CSVFILE = $(TOPDIR)$(DELIM)syscall$(DELIM)syscall.csv
+ifneq ($(CONFIG_LIB_SYSCALL_FILES),"")
+  CSVFILE += $(addprefix $(TOPDIR)$(DELIM),$(subst ",,$(subst ;, ,$(CONFIG_LIB_SYSCALL_FILES))))
+endif
 SYSCALLWRAPS = wrapsymbol.cmd
 
 wrapper_symbol: include/nuttx/config.h .dirlinks
