@@ -65,6 +65,26 @@ config SYS_NNEST
 		current design so the default maximum nesting level of 2 should be
 		more than sufficient.
 
+config LIB_SYSCALL_FILES
+	string "system call csv files"
+	default ""
+	---help---
+		This allows users to define syscalls in flat, protected, or kernel
+		build modes without modifying the original library syscalls or
+		the reserved architecture-specific syscalls.
+		It comes helpful when you have some custom libraries
+		that require syscalls to trap into the kernel for privileged handling.
+		Another scenario is that you need to perform simple benchmarking
+		for context switching to inject test logic to verify proper user/kernel
+		mode switching.
+		With the custom syscall extension mechanism, you can meet these
+		specialized requirements without altering the built-in or common syscalls.
+		To use this feature, only define one or more syscall CSV files and use
+		';' to separate them.
+		For the csv file format, please see syscall.csv for example.
+		e.g. CONFIG_LIB_SYSCALL_FILES="<path relative to nuttx>/syscall_ext1.csv;
+		<path relative to nuttx>/syscall_ext2.csv"
+
 endif # LIB_SYSCALL
 
 config LIB_SYSCALL_WRAPPER
