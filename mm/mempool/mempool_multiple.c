@@ -69,6 +69,7 @@ mempool_multiple_find(FAR struct mempool_multiple_s *mpool, size_t size)
 
   if (mpool != NULL)
     {
+      size = size + mpool->headsize;
       right = mpool->npools;
       if (mpool->delta != 0u)
         {
@@ -224,12 +225,14 @@ static FAR void *mempool_multiple_alloc_callback(FAR struct mempool_s *pool,
   FAR void *ret = NULL;
   size_t row;
   size_t col;
+  size_t align;
 
   if (nxrmutex_lock(&mpool->lock) >= 0)
     {
-      ret = mempool_multiple_alloc_chunk(mpool, mpool->expandsize,
-                                        mpool->minpoolsize + size);
-      if (ret != NULL)
+      align = MAX(pool->expandsize + mpool->minpoolsize, MM_ALIGN);
+      ret = mempool_multiple_alloc_chunk(mpool, align,
+                                         mpool->minpoolsize + size);
+      if (ret != NULL && mpool->dict != NULL)
         {
           row = mpool->dict_used >> mpool->dict_col_num_log2;
 
@@ -268,9 +271,17 @@ static FAR void *mempool_multiple_alloc_callback(FAR struct mempool_s *pool,
                   mpool->dict[row][col].addr = ret;
                   mpool->dict[row][col].size = mpool->minpoolsize + size;
                   *(FAR size_t *)ret = mpool->dict_used++;
-                  ret = (FAR char *)ret + mpool->minpoolsize;
                 }
             }
+        }
+
+      /* Keep a failed allocation NULL; adding minpoolsize to NULL would
+       * hand the caller a small bogus pointer.
+       */
+
+      if (ret != NULL)
+        {
+          ret = (FAR char *)ret + mpool->minpoolsize;
         }
 
       nxrmutex_unlock(&mpool->lock);
@@ -347,6 +358,76 @@ mempool_multiple_get_dict(FAR struct mempool_multiple_s *mpool,
 }
 
 /****************************************************************************
+ * Name: mempool_multiple_pool_check
+ *
+ * Description:
+ *   Check the pool is valid in multiple_pool
+ *
+ * Input Parameters:
+ *   mpool - The handle of the multiple memory pool to be used.
+ *   pool  - The pointer of pool to be checked.
+ *
+ * Returned Value:
+ *   True if the pool pointer is valid, or false if not.
+ *
+ ****************************************************************************/
+
+static bool
+mempool_multiple_pool_check(FAR struct mempool_multiple_s *mpool,
+                            FAR struct mempool_s *pool)
+{
+  FAR struct mempool_s *start = &mpool->pools[0];
+  FAR struct mempool_s *end = &mpool->pools[mpool->npools - 1];
+  bool ret = false;
+
+  if (pool >= start && pool <= end &&
+      ((uintptr_t)pool - (uintptr_t)start) % sizeof(struct mempool_s) == 0)
+    {
+      ret = true;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: mempool_multiple_get_pool
+ *
+ * Description:
+ *   Obtain the pool through mpool and blk
+ *
+ * Input Parameters:
+ *   mpool - The handle of the multiple memory pool to be used.
+ *   blk   - The pointer of memory block.
+ *
+ * Returned Value:
+ *   Address of the pool to be used or NULL is not find.
+ *
+ ****************************************************************************/
+
+static FAR struct mempool_s *
+mempool_multiple_get_pool(FAR struct mempool_multiple_s *mpool,
+                          FAR void *blk)
+{
+  FAR struct mempool_s *pool = NULL;
+  bool   bypass;
+
+  if (mpool != NULL && blk != NULL && mpool->headsize != 0)
+    {
+      bypass = kasan_bypass(true);
+      pool = *(struct mempool_s **)((uintptr_t)(FAR char *)blk -
+                                      mpool->headsize);
+      if (!mempool_multiple_pool_check(mpool, pool))
+        {
+          pool = NULL;
+        }
+
+      kasan_bypass(bypass);
+    }
+
+  return pool;
+}
+
+/****************************************************************************
  * Name: mempool_multiple_check
  *
  * Description:
@@ -405,6 +486,7 @@ mempool_multiple_init(FAR const char *name,
   FAR struct mempool_s *pools;
   size_t minpoolsize;
   size_t mempoolsize;
+  size_t headsize = 0;
   size_t i;
 
   if (config == NULL || config->poolsize == NULL || config->npools == 0u)
@@ -414,15 +496,14 @@ mempool_multiple_init(FAR const char *name,
 
   if (!(config->expandsize & (config->expandsize - 1u)))
     {
-      if (config->expandsize == 0u ||
-          config->dict_expandsize < sizeof(struct mpool_dict_s))
-        {
-          return NULL;
-        }
-
       minpoolsize = config->poolsize[0];
       for (i = 0; i < config->npools; i++)
         {
+          if (config->poolcount && config->poolcount[i])
+            {
+              headsize = sizeof(FAR struct mempool_s *);
+            }
+
           if (i > 0u &&
               config->poolsize[i] < config->poolsize[i - 1u])
             {
@@ -437,12 +518,19 @@ mempool_multiple_init(FAR const char *name,
             }
         }
 
+      if (config->expandsize == 0u ||
+          (headsize == 0u &&
+           config->dict_expandsize < sizeof(struct mpool_dict_s)))
+        {
+          return NULL;
+        }
+
       /* The dictionary index sits at the start of every chunk and the
        * first block starts minpoolsize bytes later, so the chunk header
        * must be at least one index wide.
        */
 
-      if (minpoolsize < sizeof(size_t))
+      if (headsize == 0u && minpoolsize < sizeof(size_t))
         {
           minpoolsize = sizeof(size_t);
         }
@@ -485,13 +573,37 @@ mempool_multiple_init(FAR const char *name,
           mpool->pools = pools;
           mpool->npools = config->npools;
           mpool->minpoolsize = minpoolsize;
+          mpool->headsize = headsize;
+          nxrmutex_init(&mpool->lock);
 
           for (i = 0; i < config->npools; i++)
             {
-              pools[i].blocksize = config->poolsize[i];
-              pools[i].expandsize = config->expandsize - mpool->minpoolsize;
+              pools[i].blocksize = config->poolsize[i] +
+                                   mpool->headsize;
               pools[i].throttle = config->throttle;
               pools[i].priv = mpool;
+              if (config->poolcount && config->poolcount[i] != 0)
+                {
+                  pools[i].expandsize = 0;
+                  pools[i].initialsize =
+                              MEMPOOL_REALBLOCKSIZE(pools[i].blocksize) *
+                              config->poolcount[i];
+                  pools[i].initialbase = mempool_multiple_alloc_callback(
+                                          &pools[i],
+                                          pools[i].initialsize);
+                  if (pools[i].initialbase == NULL)
+                    {
+                      break;
+                    }
+
+                  mpool->alloced += pools[i].initialsize;
+                }
+              else
+                {
+                  pools[i].expandsize = config->expandsize -
+                                        mpool->minpoolsize;
+                }
+
               pools[i].name = name;
               pools[i].alloc = mempool_multiple_alloc_callback;
               pools[i].free = mempool_multiple_free_callback;
@@ -520,18 +632,21 @@ mempool_multiple_init(FAR const char *name,
                 }
               else
                 {
-                  while (i > 0u)
-                    {
-                      mempool_deinit(pools + --i);
-                    }
-
-                  free(arg, mpool);
-                  mpool = NULL;
                   break;
                 }
             }
 
-          if (mpool)
+          if (i < config->npools)
+            {
+              while (i > 0u)
+                {
+                  mempool_deinit(pools + --i);
+                }
+
+              free(arg, mpool);
+              mpool = NULL;
+            }
+          else if (mpool->headsize == 0)
             {
               mpool->dict_col_num_log2 = fls(config->dict_expandsize /
                                             sizeof(struct mpool_dict_s));
@@ -546,7 +661,6 @@ mempool_multiple_init(FAR const char *name,
                 {
                   memset(mpool->dict, 0, mpool->dict_row_num *
                                          sizeof(FAR struct mpool_dict_s *));
-                  nxrmutex_init(&mpool->lock);
                 }
               else
                 {
@@ -605,6 +719,12 @@ mempool_multiple_alloc_throttled(FAR struct mempool_multiple_s *mpool,
 
           if (blk)
             {
+              if (mpool->headsize)
+                {
+                  *(struct mempool_s **)blk = pool;
+                  blk = (void *)((uintptr_t)(char *)blk + mpool->headsize);
+                }
+
               break;
             }
         }
@@ -704,21 +824,36 @@ int mempool_multiple_free(FAR struct mempool_multiple_s *mpool,
                           FAR void *blk)
 {
   FAR struct mpool_dict_s *dict;
+  FAR struct mempool_s *pool = NULL;
   int ret = -EINVAL;
+  FAR char *start;
 
   dict = mempool_multiple_get_dict(mpool, blk);
   if (dict != NULL)
     {
+      start = (char *)dict->addr + mpool->minpoolsize;
+      pool = dict->pool;
+    }
+  else
+    {
+      pool = mempool_multiple_get_pool(mpool, blk);
+      if (pool != NULL)
+        {
+          start = pool->initialbase;
+        }
+    }
+
+  if (pool)
+    {
       blk = (FAR char *)blk - ((size_t)((FAR char *)kasan_clear_tag(blk) -
-                                ((FAR char *)kasan_clear_tag(dict->addr) +
-                                 mpool->minpoolsize)) %
-                               MEMPOOL_REALBLOCKSIZE(dict->pool->blocksize));
+                                (FAR char *)kasan_clear_tag(start)) %
+                               MEMPOOL_REALBLOCKSIZE(pool->blocksize));
 
 #ifdef CONFIG_MM_RECORD
       blk = mempool_get_block_from_record(blk);
 #endif
 
-      mempool_release(dict->pool, blk);
+      mempool_release(pool, blk);
       ret = 0;
     }
 
@@ -820,7 +955,14 @@ FAR void *mempool_multiple_memalign(FAR struct mempool_multiple_s *mpool,
 
           if (blk != NULL)
             {
-              ret = (FAR char *)ALIGN_UP((uintptr_t)blk, alignment);
+              ret = (FAR char *)ALIGN_UP((uintptr_t)blk + mpool->headsize,
+                                          alignment);
+              if (mpool->headsize)
+                {
+                  *(struct mempool_s **)((uintptr_t)ret - mpool->headsize) =
+                           pool;
+                }
+
               break;
             }
         }
@@ -1025,5 +1167,6 @@ void mempool_multiple_deinit(FAR struct mempool_multiple_s *mpool)
 bool mempool_multiple_member(FAR struct mempool_multiple_s *mpool,
                              FAR void *blk)
 {
-  return mempool_multiple_get_dict(mpool, blk) != NULL;
+  return (mempool_multiple_get_dict(mpool, blk) != NULL ||
+          mempool_multiple_get_pool(mpool, blk) != NULL);
 }
