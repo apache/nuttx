@@ -151,6 +151,13 @@ config DRIVERS_NOTERAM_TEXT_DUMP
 		binary mode (NOTE_MODE_READ_BINARY) is available, saving code
 		size.
 
+config DRIVERS_NOTERAM_POLLTIMEOUT_MS
+	int "The timeout ms if poll requested and no data avaliable"
+	default 0
+	---help---
+		Default 0 to disable this feature, positive value (ms) to make noteram trigger a
+		wdog to enable idle timeout notify poll waiter.
+
 endif # DRIVERS_NOTERAM
 
 config DRIVERS_NOTE_STRIP_FORMAT
