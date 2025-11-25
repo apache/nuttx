@@ -339,6 +339,21 @@ emulator, using framebuffer, USB HID keyboard in event mode (``/dev/kbda``),
 and USB HID mouse.  See :doc:`/applications/graphics/microwindows/index` for
 details.
 
+eth_note
+--------
+
+Configuration demonstrates Note over e1000 network device.
+
+eth_syslog
+----------
+
+Configuration demonstrates Syslog over e1000 network device.
+
+eth_gdbstub
+-----------
+
+Configuration demonstrates GDBSTUB over e1000 network device.
+
 eth_console
 -----------
 
