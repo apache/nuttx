@@ -94,6 +94,10 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
       tcb = this_task();
 #endif
 
+      /* Update tls info */
+
+      CP15_SET(TPIDRURW, (uintptr_t)tcb->stack_alloc_ptr);
+
       /* Update scheduler parameters */
 
       nxsched_switch_context(*running_task, tcb);
