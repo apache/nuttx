@@ -576,6 +576,9 @@ uint32_t *arm_syscall(uint32_t *regs)
   /* Note to ram */
 
   sched_note_irq_leave(NR_IRQS, arm_syscall);
+  /* Update tls info */
+
+  CP15_SET(TPIDRURW, (uintptr_t)tcb->stack_alloc_ptr);
 
   /* Set irq flag */
 

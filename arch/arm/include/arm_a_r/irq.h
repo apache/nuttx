@@ -32,6 +32,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/percpu.h>
 
 #ifndef __ASSEMBLY__
 #  include <stdint.h>
@@ -214,6 +215,11 @@
  * Public Types
  ****************************************************************************/
 
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
 #ifndef __ASSEMBLY__
 
 /* This structure represents the return state from a system call */
@@ -342,9 +348,12 @@ struct xcptcontext
 #endif
 };
 
-#if __ARM_ARCH < 7
+/****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
 DECLARE_PER_CPU(volatile bool, g_interrupt_context);
-#endif
+#define g_interrupt_context this_cpu_var(g_interrupt_context)
 
 /****************************************************************************
  * Inline functions
@@ -499,53 +508,33 @@ static inline_function uintptr_t up_getusrsp(void *regs)
   return ptr[REG_SP];
 }
 
-/* Use TPIDRPRW for the task pointer and IRQ flag on ARMv7-A/R and later.
- * Earlier cores need not implement this register; leave task tracking to
- * the scheduler and keep the IRQ flag in memory instead.
+/* Keep the IRQ flag in per-CPU memory; TPIDRPRW stores the task pointer
+ * and TPIDRURW stores the TLS base on ARMv7-A/R and later.
  */
 
-#if __ARM_ARCH >= 7
 noinstrument_function
 static inline_function void up_set_interrupt_context(bool flag)
 {
-  CP15_MODIFY(flag, 1ul, TPIDRPRW);
+  g_interrupt_context = flag;
 }
 
 #define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
 #define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
-#define up_interrupt_context() (CP15_GET(TPIDRPRW) & 1)
+#define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW))
 
-#else
 noinstrument_function
 static inline_function bool up_interrupt_context(void)
 {
 #ifdef CONFIG_SMP
   irqstate_t flags = up_irq_save();
 #endif
-  bool ret = this_cpu_var(g_interrupt_context);
+  bool ret = g_interrupt_context;
 
 #ifdef CONFIG_SMP
   up_irq_restore(flags);
 #endif
-
   return ret;
 }
-
-noinstrument_function
-static inline_function void up_set_interrupt_context(bool flag)
-{
-  this_cpu_var(g_interrupt_context) = flag;
-}
-#endif
-
-/****************************************************************************
- * Public Data
- ****************************************************************************/
-
-#ifdef __cplusplus
-extern "C"
-{
-#endif
 
 /****************************************************************************
  * Public Function Prototypes

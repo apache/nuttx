@@ -37,6 +37,7 @@
 
 /* Keep one IRQ flag per CPU, including secondary CPUs in BMP builds. */
 
+#undef g_interrupt_context
 DEFINE_PER_CPU_BSS(volatile bool, g_interrupt_context);
 
 /****************************************************************************
