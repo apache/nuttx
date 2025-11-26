@@ -131,8 +131,6 @@ void tricore_svcall(volatile void *trap)
   switch (cmd)
     {
       case SYS_switch_context:
-        nxsched_switch_context(*running_task, tcb);
-
       case SYS_restore_context:
         tricore_set_tls_info((uintptr_t)tcb->stack_alloc_ptr +
                              sizeof(struct tls_info_s));
