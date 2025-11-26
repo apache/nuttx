@@ -1101,11 +1101,18 @@ size_t mempool_navail_throttled(FAR struct mempool_s *pool, bool throttled)
 
 int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
 {
-  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  size_t blocksize;
   irqstate_t flags;
   bool bypass;
 
   DEBUGASSERT(pool != NULL && info != NULL);
+
+  if (pool == NULL || info == NULL)
+    {
+      return -EINVAL;
+    }
+
+  blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   mempool_try_init(pool);
 
   flags = spin_lock_irqsave_notrace(&pool->lock);
