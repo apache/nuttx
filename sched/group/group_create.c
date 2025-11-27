@@ -204,6 +204,9 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
       group = &g_kthread_group;
       tcb->group = group;
       group->tg_flags |= GROUP_FLAG_KERNEL;
+#ifdef CONFIG_MM_TASK_HEAP
+      group->tg_heap = KNR_HEAP;
+#endif
 #ifdef CONFIG_SCHED_CAPABILITIES
       group->tg_caps = PR_CAP_ALL;
 #endif
