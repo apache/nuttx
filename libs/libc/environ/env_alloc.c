@@ -30,6 +30,7 @@
 #include <errno.h>
 #include <string.h>
 
+#include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
 
 #ifdef __KERNEL__
@@ -70,6 +71,17 @@ struct env_block_s
 static FAR struct env_block_s *env_heap_alloc(FAR struct task_info_s *info,
                                               size_t size)
 {
+#ifdef CONFIG_MM_TASK_HEAP
+  /* The task heap travels with the task information: the caller may be
+   * setting up the environment of another task (nxtask_init()).
+   */
+
+  if (info->ta_heap != NULL)
+    {
+      return mm_malloc(info->ta_heap, size);
+    }
+#endif
+
 #ifdef __KERNEL__
   return kmm_heapmember(info) ? kmm_malloc(size) : kumm_malloc(size);
 #else
@@ -85,6 +97,14 @@ static FAR struct env_block_s *env_heap_alloc(FAR struct task_info_s *info,
 static void env_heap_free(FAR struct task_info_s *info,
                           FAR struct env_block_s *block)
 {
+#ifdef CONFIG_MM_TASK_HEAP
+  if (info->ta_heap != NULL)
+    {
+      mm_free(info->ta_heap, block);
+      return;
+    }
+#endif
+
 #ifdef __KERNEL__
   if (kmm_heapmember(info))
     {
