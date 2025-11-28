@@ -85,6 +85,8 @@ extern "C"
 #define kumm_delayfree(p)        umm_delayfree(p)
 #define kumm_delayfreecb(p,cb)   umm_delayfreecb(p,cb)
 #define kumm_mallinfo()          mallinfo()
+#define kumm_memdump(p)          umm_memdump(p)
+#define kumm_heapmember(p)       umm_heapmember(p)
 
 /* This family of allocators is used to manage kernel protected memory */
 
@@ -131,8 +133,8 @@ extern "C"
 #  define kmm_delayfree(p)       kumm_delayfree(p)
 #  define kmm_delayfreecb(p,cb)  kumm_delayfreecb(p,cb)
 #  define kmm_mallinfo()         kumm_mallinfo()
-#  define kmm_heapmember(p)      kumm_umm_heapmember(p)
-#  define kmm_memdump(p)         kumm_umm_memdump(p)
+#  define kmm_heapmember(p)      kumm_heapmember(p)
+#  define kmm_memdump(p)         kumm_memdump(p)
 
 #else
 /* Otherwise, the kernel-space allocators are declared in
