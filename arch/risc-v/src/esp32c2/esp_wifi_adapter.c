@@ -34,7 +34,7 @@
 #include <nuttx/mqueue.h>
 #include <nuttx/irq.h>
 #include <nuttx/kthread.h>
-#include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "esp_irq.h"
 #include "esp_hr_timer.h"

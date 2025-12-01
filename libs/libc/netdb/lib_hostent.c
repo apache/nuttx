@@ -31,6 +31,7 @@
 #include <stdio.h>
 
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "netdb/lib_netdb.h"
 

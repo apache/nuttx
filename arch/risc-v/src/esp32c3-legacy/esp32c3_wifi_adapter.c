@@ -52,7 +52,7 @@
 #include <nuttx/signal.h>
 #include <nuttx/arch.h>
 #include <nuttx/wireless/wireless.h>
-#include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "riscv_internal.h"
 

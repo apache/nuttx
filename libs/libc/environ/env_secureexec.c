@@ -34,6 +34,7 @@
 
 #include <nuttx/environ.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "environ/environ.h"
 

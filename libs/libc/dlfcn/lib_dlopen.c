@@ -35,6 +35,7 @@
 #include <nuttx/lib/elf.h>
 #include <nuttx/lib/lib.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "libc.h"
 

@@ -28,6 +28,7 @@
 
 #include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/userspace.h>
 
 #include "umm_heap/umm_heap.h"

@@ -29,6 +29,7 @@
 #include <nuttx/debug.h>
 #include <nuttx/arch.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/irq.h>
 #include <nuttx/irq_monitor.h>
 #include <nuttx/mm/mm.h>

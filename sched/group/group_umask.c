@@ -27,6 +27,7 @@
 #include <sys/stat.h>
 
 #include <nuttx/sched.h>
+#include <nuttx/tls_task.h>
 
 /****************************************************************************
  * Public Functions

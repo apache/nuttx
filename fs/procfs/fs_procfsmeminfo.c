@@ -46,6 +46,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/procfs.h>
 #include <nuttx/spinlock.h>

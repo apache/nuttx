@@ -33,6 +33,7 @@
 
 #include <nuttx/syslog/syslog.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/ratelimit.h>
 
 /* Define the function, not the kernel macro of <syslog.h> */

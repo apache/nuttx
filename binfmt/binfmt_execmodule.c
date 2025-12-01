@@ -40,6 +40,7 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <group/group.h>
 #include <sched/sched.h>
 #include <task/spawn.h>

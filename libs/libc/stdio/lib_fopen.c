@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/tls_task.h>
 
 #include <stdio.h>
 #include <stdlib.h>

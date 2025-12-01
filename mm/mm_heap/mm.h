@@ -37,6 +37,7 @@
 #include <nuttx/mm/mempool.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include <assert.h>
 #include <execinfo.h>
