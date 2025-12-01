@@ -31,7 +31,7 @@
 #include <nuttx/note/noteram_driver.h>
 #include <nuttx/note/notestream_driver.h>
 #include <nuttx/rtt.h>
-#include <nuttx/trace32/note_fdx.h>
+#include <nuttx/t32.h>
 
 #include "note_driver.h"
 
