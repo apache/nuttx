@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 /****************************************************************************
  * Public Functions

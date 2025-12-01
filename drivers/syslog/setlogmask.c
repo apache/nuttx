@@ -31,6 +31,7 @@
 #include <syslog.h>
 
 #include <nuttx/addrenv.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/sched.h>
 #include <nuttx/syslog/syslog.h>
 #include <nuttx/tls.h>

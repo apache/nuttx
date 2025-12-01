@@ -110,6 +110,8 @@ extern "C"
 #ifdef CONFIG_FILE_STREAM
 /* Functions contained in lib_getstreams.c **********************************/
 
+struct streamlist;             /* See include/nuttx/tls_task.h */
+
 FAR struct streamlist *lib_get_streams(void);
 FAR struct file_struct *lib_get_stream(int fd);
 #endif /* CONFIG_FILE_STREAM */

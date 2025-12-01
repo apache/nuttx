@@ -42,7 +42,7 @@
 #include <nuttx/wqueue.h>
 #include <nuttx/sched.h>
 #include <nuttx/arch.h>
-#include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #include "xtensa.h"
 #include "hardware/esp32_dport.h"

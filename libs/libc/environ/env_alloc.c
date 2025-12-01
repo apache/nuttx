@@ -32,6 +32,7 @@
 
 #include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 
 #ifdef __KERNEL__
 #  include <nuttx/kmalloc.h>

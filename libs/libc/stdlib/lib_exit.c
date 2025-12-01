@@ -34,6 +34,7 @@
 #include <unistd.h>
 
 #include <nuttx/tls.h>
+#include <nuttx/tls_task.h>
 #include <nuttx/pthread.h>
 #include <nuttx/lib/elf.h>
 

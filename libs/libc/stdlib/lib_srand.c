@@ -30,6 +30,7 @@
 #include <stdint.h>
 
 #include <nuttx/lib/lib.h>
+#include <nuttx/tls_task.h>
 
 /****************************************************************************
  * Private Data

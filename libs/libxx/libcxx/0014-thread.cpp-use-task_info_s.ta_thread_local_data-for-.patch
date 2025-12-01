@@ -20,7 +20,7 @@ index 028d36e3bf..29f5f64e93 100644
  #endif
  
 +#if defined(__NuttX__) && !defined(CONFIG_BUILD_KERNEL)
-+#  include <nuttx/tls.h>
++#  include <nuttx/tls_task.h>
 +#endif
 +
  #if defined(_LIBCPP_WIN32API)
@@ -32,7 +32,7 @@ index 028d36e3bf..29f5f64e93 100644
  
 +#if defined(__NuttX__) && !defined(CONFIG_BUILD_KERNEL)
 +
-+#include <nuttx/tls.h>
++#include <nuttx/tls_task.h>
 +
 +static void __free_thread_local_data(void* data) {
 +  __thread_specific_ptr<__thread_struct>* __p = static_cast<__thread_specific_ptr<__thread_struct>*>(data);
