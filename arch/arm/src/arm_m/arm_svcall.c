@@ -64,11 +64,9 @@
 
 int arm_svcall(int irq, void *context, void *arg)
 {
-  uint32_t *regs = (uint32_t *)context;
-  struct tcb_s *tcb;
-  uint32_t cmd;
-
-  cmd = regs[REG_R0];
+  uint32_t *regs    = (uint32_t *)context;
+  struct tcb_s *tcb = this_task();
+  uint32_t cmd      = regs[REG_R0];
 
   /* The SVCall software interrupt is called with R0 = system call command
    * and R1..R7 =  variable number of arguments depending on the system call.
@@ -99,10 +97,9 @@ int arm_svcall(int irq, void *context, void *arg)
       case SYS_switch_context:
         {
 #ifdef CONFIG_ARCH_ADDRENV
-          tcb = this_task();
           addrenv_switch(tcb); /* this_task maybe changed */
-#endif
           tcb = this_task();
+#endif
           restore_critical_section(tcb, this_cpu());
 
 #ifdef CONFIG_DEBUG_SYSCALL_INFO
@@ -126,8 +123,7 @@ int arm_svcall(int irq, void *context, void *arg)
 #ifdef CONFIG_LIB_SYSCALL
       case SYS_syscall_return:
         {
-          struct tcb_s *rtcb = this_task();
-          int index = (int)rtcb->xcp.nsyscalls - 1;
+          int index = (int)tcb->xcp.nsyscalls - 1;
 
           /* Make sure that there is a saved syscall return address. */
 
@@ -137,10 +133,10 @@ int arm_svcall(int irq, void *context, void *arg)
            * the original mode.
            */
 
-          regs[REG_PC]         = rtcb->xcp.syscall[index].sysreturn;
-          regs[REG_EXC_RETURN] = rtcb->xcp.syscall[index].excreturn;
-          regs[REG_CONTROL]    = rtcb->xcp.syscall[index].ctrlreturn;
-          rtcb->xcp.nsyscalls  = index;
+          regs[REG_PC]         = tcb->xcp.syscall[index].sysreturn;
+          regs[REG_EXC_RETURN] = tcb->xcp.syscall[index].excreturn;
+          regs[REG_CONTROL]    = tcb->xcp.syscall[index].ctrlreturn;
+          tcb->xcp.nsyscalls = index;
 
           /* The return value must be in R0-R1.  arm_dispatch_syscall()
            * temporarily moved the value for R0 into R2.
@@ -153,16 +149,16 @@ int arm_svcall(int irq, void *context, void *arg)
            * caller-saved registers, but user code may rely on them.
            */
 
-          regs[REG_R1]         = rtcb->xcp.syscall[index].r1;
-          regs[REG_R2]         = rtcb->xcp.syscall[index].r2;
-          regs[REG_R3]         = rtcb->xcp.syscall[index].r3;
-          regs[REG_R12]        = rtcb->xcp.syscall[index].r12;
+          regs[REG_R1]         = tcb->xcp.syscall[index].r1;
+          regs[REG_R2]         = tcb->xcp.syscall[index].r2;
+          regs[REG_R3]         = tcb->xcp.syscall[index].r3;
+          regs[REG_R12]        = tcb->xcp.syscall[index].r12;
 
           /* Handle any signal actions that were deferred while processing
            * the system call.
            */
 
-          rtcb->flags          &= ~TCB_FLAG_SYSCALL;
+          tcb->flags &= ~TCB_FLAG_SYSCALL;
           nxsig_unmask_pendingsignal();
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
@@ -171,21 +167,21 @@ int arm_svcall(int irq, void *context, void *arg)
            * final return to user code.
            */
 
-          if (index == 0 && rtcb->xcp.ustkptr != NULL)
+          if (index == 0 && tcb->xcp.ustkptr != NULL)
             {
-              regs[REG_SP] = (uint32_t)rtcb->xcp.ustkptr;
+              regs[REG_SP] = (uint32_t)tcb->xcp.ustkptr;
 #  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
               /* Restore PSPLIM back to the user stack base so the
                * hardware stack-limit check matches the user stack we
                * are about to return to.
                */
 
-              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr +
+              regs[REG_SPLIM] = (uint32_t)tcb->stack_alloc_ptr +
                                tls_size();
 #  endif
-              memcpy(rtcb->xcp.ustkptr, regs, XCPTCONTEXT_SIZE);
-              rtcb->xcp.regs = rtcb->xcp.ustkptr;
-              rtcb->xcp.ustkptr = NULL;
+              memcpy(tcb->xcp.ustkptr, regs, XCPTCONTEXT_SIZE);
+              tcb->xcp.regs = tcb->xcp.ustkptr;
+              tcb->xcp.ustkptr = NULL;
             }
 #endif
         }
@@ -286,12 +282,10 @@ int arm_svcall(int irq, void *context, void *arg)
 #if defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_ENABLE_ALL_SIGNALS)
       case SYS_signal_handler:
         {
-          struct tcb_s *rtcb   = this_task();
-
           /* Remember the caller's return address */
 
-          DEBUGASSERT(rtcb->xcp.sigreturn == 0);
-          rtcb->xcp.sigreturn  = regs[REG_PC];
+          DEBUGASSERT(tcb->xcp.sigreturn == 0);
+          tcb->xcp.sigreturn = regs[REG_PC];
 
           /* Set up to return to the user-space trampoline function in
            * unprivileged mode.
@@ -322,15 +316,15 @@ int arm_svcall(int irq, void *context, void *arg)
            * information to make this decision.
            */
 
-          if (rtcb->xcp.kstack != NULL && rtcb->xcp.ustkptr != NULL)
+          if (tcb->xcp.kstack != NULL && tcb->xcp.ustkptr != NULL)
             {
               uint32_t usp;
 
-              DEBUGASSERT(rtcb->xcp.kstkptr == NULL);
+              DEBUGASSERT(tcb->xcp.kstkptr == NULL);
 
               /* Copy "info" into user stack */
 
-              usp = (uint32_t)rtcb->xcp.ustkptr;
+              usp = (uint32_t)tcb->xcp.ustkptr;
 
               /* Create a frame for info and copy the kernel info */
 
@@ -339,16 +333,16 @@ int arm_svcall(int irq, void *context, void *arg)
 
               /* Now set the updated SP and user copy of "info" to R2 */
 
-              rtcb->xcp.kstkptr = (uint32_t *)regs;
+              tcb->xcp.kstkptr = (uint32_t *)regs;
 
               regs[REG_SP] = usp + sizeof(siginfo_t);
               regs[REG_R2] = usp;
 #  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
-              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr +
+              regs[REG_SPLIM] = (uint32_t)tcb->stack_alloc_ptr +
                                tls_size();
 #  endif
               memcpy((void *)regs[REG_SP], regs, XCPTCONTEXT_SIZE);
-              rtcb->xcp.regs = (void *)regs[REG_SP];
+              tcb->xcp.regs = (void *)regs[REG_SP];
             }
 #endif
         }
@@ -367,38 +361,36 @@ int arm_svcall(int irq, void *context, void *arg)
 #if defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_ENABLE_ALL_SIGNALS)
       case SYS_signal_handler_return:
         {
-          struct tcb_s *rtcb   = this_task();
-
           /* Set up to return to the kernel-mode signal dispatching logic. */
 
-          DEBUGASSERT(rtcb->xcp.sigreturn != 0);
+          DEBUGASSERT(tcb->xcp.sigreturn != 0);
 
-          regs[REG_PC]         = rtcb->xcp.sigreturn & ~1;
+          regs[REG_PC]         = tcb->xcp.sigreturn & ~1;
           regs[REG_EXC_RETURN] = EXC_RETURN_THREAD;
 
           /* Return privileged mode */
 
           regs[REG_CONTROL]    = (getcontrol() & ~CONTROL_NPRIV) |
                                  CONTROL_PACBTI_MASK;
-          rtcb->xcp.sigreturn  = 0;
+          tcb->xcp.sigreturn = 0;
 #ifdef CONFIG_ARCH_KERNEL_STACK
           /* We must enter here be using the user stack.  We need to switch
            * to back to the kernel user stack before returning to the kernel
            * mode signal trampoline.
            */
 
-          if (rtcb->xcp.kstack != NULL && rtcb->xcp.kstkptr != NULL)
+          if (tcb->xcp.kstack != NULL && tcb->xcp.kstkptr != NULL)
             {
-              DEBUGASSERT(rtcb->xcp.kstkptr != NULL);
+              DEBUGASSERT(tcb->xcp.kstkptr != NULL);
 
-              regs[REG_SP]      = (uint32_t)rtcb->xcp.kstkptr;
-              rtcb->xcp.kstkptr = NULL;
+              regs[REG_SP]      = (uint32_t)tcb->xcp.kstkptr;
+              tcb->xcp.kstkptr = NULL;
 
 #  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
-              regs[REG_SPLIM] = (uint32_t)rtcb->xcp.kstack;
+              regs[REG_SPLIM] = (uint32_t)tcb->xcp.kstack;
 #  endif
-              rtcb->xcp.regs = (void *)regs[REG_SP];
-              memcpy((void *)rtcb->xcp.regs, regs, XCPTCONTEXT_SIZE);
+              tcb->xcp.regs = (void *)regs[REG_SP];
+              memcpy((void *)tcb->xcp.regs, regs, XCPTCONTEXT_SIZE);
             }
 #endif
         }
@@ -413,8 +405,7 @@ int arm_svcall(int irq, void *context, void *arg)
       default:
         {
 #ifdef CONFIG_LIB_SYSCALL
-          struct tcb_s *rtcb = this_task();
-          int index = rtcb->xcp.nsyscalls;
+          int index = tcb->xcp.nsyscalls;
 
           if (cmd < CONFIG_SYS_RESERVED || cmd >= SYS_maxsyscall ||
               index >= CONFIG_SYS_NNEST)
@@ -431,9 +422,9 @@ int arm_svcall(int irq, void *context, void *arg)
 
           /* Setup to return to arm_dispatch_syscall in privileged mode. */
 
-          rtcb->xcp.syscall[index].sysreturn  = regs[REG_PC];
-          rtcb->xcp.syscall[index].excreturn  = regs[REG_EXC_RETURN];
-          rtcb->xcp.syscall[index].ctrlreturn = regs[REG_CONTROL];
+          tcb->xcp.syscall[index].sysreturn = regs[REG_PC];
+          tcb->xcp.syscall[index].excreturn = regs[REG_EXC_RETURN];
+          tcb->xcp.syscall[index].ctrlreturn = regs[REG_CONTROL];
 
           /* Save R1-R3, R12 so they can be restored on
            * SYS_syscall_return.  The two-stage syscall dispatch
@@ -441,18 +432,18 @@ int arm_svcall(int irq, void *context, void *arg)
            * registers, but user code may rely on them.
            */
 
-          rtcb->xcp.syscall[index].r1         = regs[REG_R1];
-          rtcb->xcp.syscall[index].r2         = regs[REG_R2];
-          rtcb->xcp.syscall[index].r3         = regs[REG_R3];
-          rtcb->xcp.syscall[index].r12        = regs[REG_R12];
+          tcb->xcp.syscall[index].r1 = regs[REG_R1];
+          tcb->xcp.syscall[index].r2 = regs[REG_R2];
+          tcb->xcp.syscall[index].r3 = regs[REG_R3];
+          tcb->xcp.syscall[index].r12 = regs[REG_R12];
 
 #ifdef CONFIG_SCHED_BACKTRACE
-          rtcb->xcp.syscall[index].fp        = regs[REG_FP];
-          rtcb->xcp.syscall[index].sp        = regs[REG_SP];
-          rtcb->xcp.syscall[index].lr        = regs[REG_LR];
+          tcb->xcp.syscall[index].fp = regs[REG_FP];
+          tcb->xcp.syscall[index].sp = regs[REG_SP];
+          tcb->xcp.syscall[index].lr = regs[REG_LR];
 #endif
 
-          rtcb->xcp.nsyscalls  = index + 1;
+          tcb->xcp.nsyscalls = index + 1;
 
           regs[REG_PC]         = (uint32_t)arm_dispatch_syscall & ~1;
           regs[REG_EXC_RETURN] = EXC_RETURN_THREAD;
@@ -468,16 +459,16 @@ int arm_svcall(int irq, void *context, void *arg)
 
           /* Indicate that we are in a syscall handler. */
 
-          rtcb->flags         |= TCB_FLAG_SYSCALL;
+          tcb->flags |= TCB_FLAG_SYSCALL;
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
           /* If this is the first SYSCALL and if there is an allocated
            * kernel stack, then switch to the kernel stack.
            */
 
-          if (index == 0 && rtcb->xcp.kstack)
+          if (index == 0 && tcb->xcp.kstack)
             {
-              regs[REG_SP] = (uint32_t)rtcb->xcp.kstack +
+              regs[REG_SP] = (uint32_t)tcb->xcp.kstack +
                              ARCH_KERNEL_STACKSIZE - XCPTCONTEXT_SIZE;
 #  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
               /* Switch PSPLIM to the kernel stack base. Otherwise the
@@ -486,11 +477,11 @@ int arm_svcall(int irq, void *context, void *arg)
                * below the saved user-stack limit.
                */
 
-              regs[REG_SPLIM] = (uint32_t)rtcb->xcp.kstack;
+              regs[REG_SPLIM] = (uint32_t)tcb->xcp.kstack;
 #  endif
-              memcpy((void *)regs[REG_SP], rtcb->xcp.regs, XCPTCONTEXT_SIZE);
-              rtcb->xcp.ustkptr = rtcb->xcp.regs;
-              rtcb->xcp.regs = (void *)regs[REG_SP];
+              memcpy((void *)regs[REG_SP], tcb->xcp.regs, XCPTCONTEXT_SIZE);
+              tcb->xcp.ustkptr = tcb->xcp.regs;
+              tcb->xcp.regs = (void *)regs[REG_SP];
             }
 #endif
 #else
