@@ -28,7 +28,6 @@ set(SRCS
     task_setcancelstate.c
     task_setcanceltype.c
     task_testcancel.c
-    task_gettid.c
     task_getpid.c
     sched_getcpu.c)
 

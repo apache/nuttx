@@ -28,8 +28,10 @@
  ****************************************************************************/
 
 #include <sys/types.h>
-#include <nuttx/compiler.h>
 #include <limits.h>
+
+#include <nuttx/compiler.h>
+#include <nuttx/tls.h>
 
 /* Programs use fd_set and select() after <unistd.h> alone */
 
@@ -481,7 +483,6 @@ pid_t   vfork(void);
 pid_t   getpid(void);
 pid_t   getpgid(pid_t);
 pid_t   getpgrp(void);
-pid_t   gettid(void);
 pid_t   getppid(void);
 pid_t   getsid(pid_t pid);
 int     setpgid(pid_t pid, pid_t pgid);
@@ -693,6 +694,30 @@ FAR char *crypt(FAR const char *, FAR const char *);
 FAR char *crypt_r(FAR const char *, FAR const char *, FAR char *);
 #endif
 #endif
+
+/****************************************************************************
+ * Inline Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: gettid
+ *
+ * Description:
+ *   Get the thread ID of the currently executing thread.
+ *
+ * Input parameters:
+ *   None
+ *
+ * Returned Value:
+ *   On success, returns the thread ID of the calling process.
+ *
+ ****************************************************************************/
+
+static inline_function pid_t gettid(void)
+{
+  FAR struct tls_info_s *tls = tls_get_info();
+  return tls ? tls->tl_tid : (pid_t)0;
+}
 
 #if CONFIG_FORTIFY_SOURCE > 0
 fortify_function(getcwd) FAR char *getcwd(FAR char *buf,
