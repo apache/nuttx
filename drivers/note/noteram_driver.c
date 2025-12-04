@@ -204,7 +204,7 @@ static const struct note_driver_ops_s g_noteram_ops =
  * Public Data
  ****************************************************************************/
 
-struct noteram_driver_s g_noteram_driver =
+DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 {
   {
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
@@ -240,6 +240,7 @@ struct noteram_driver_s g_noteram_driver =
   NOTE_MODE_OVERWRITE_ENABLE
 #endif
 };
+#define g_noteram_driver this_cpu_var_bmp(g_noteram_driver)
 
 /****************************************************************************
  * Private Functions
