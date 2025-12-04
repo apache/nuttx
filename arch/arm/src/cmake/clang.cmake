@@ -103,7 +103,15 @@ if(CONFIG_STACK_USAGE_WARNING AND NOT "${CONFIG_STACK_USAGE_WARNING}" STREQUAL
 endif()
 
 if(CONFIG_COVERAGE_ALL)
-  add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+  if(CONFIG_COVERAGE_SOURCE)
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+  elseif(CONFIG_COVERAGE_PGO)
+    if(EXISTS "${CMAKE_BINARY_DIR}/default.profdata")
+      add_compile_options(-fprofile-use)
+    else()
+      add_compile_options(-fprofile-generate)
+    endif()
+  endif()
 endif()
 
 if(CONFIG_PROFILE_ALL)
