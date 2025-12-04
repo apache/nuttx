@@ -1219,9 +1219,9 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
       return -EINVAL;
     }
 
-  blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   mempool_try_init(pool);
 
+  blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   flags = spin_lock_irqsave_notrace(&pool->lock);
   bypass = kasan_bypass(true);
   info->ordblks = sq_count(&pool->queue);

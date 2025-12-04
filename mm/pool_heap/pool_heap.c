@@ -372,27 +372,27 @@ void mm_initialize_pool(FAR const struct mm_heap_config_s *config,
 
   memcpy(&def, poolconfig, sizeof(struct mm_pool_config_s));
 
-  if (def.threshold == 0)
+  if (def.threshold == 0u)
     {
       def.threshold = CONFIG_MM_HEAP_MEMPOOL_THRESHOLD;
     }
 
-  if (def.chunksize == 0)
+  if (def.chunksize == 0u)
     {
       def.chunksize = CONFIG_MM_HEAP_MEMPOOL_CHUNK_SIZE;
     }
 
-  if (def.init_chunksize == 0)
+  if (def.init_chunksize == 0u)
     {
       def.init_chunksize = CONFIG_MM_HEAP_MEMPOOL_INIT_CHUNK_SIZE;
     }
 
-  if (def.expandsize == 0)
+  if (def.expandsize == 0u)
     {
       def.expandsize = CONFIG_MM_HEAP_MEMPOOL_EXPAND_SIZE;
     }
 
-  if (def.dict_expandsize == 0)
+  if (def.dict_expandsize == 0u)
     {
       def.dict_expandsize = CONFIG_MM_HEAP_MEMPOOL_DICTIONARY_EXPAND_SIZE;
     }
@@ -687,7 +687,7 @@ FAR void *mm_calloc(FAR struct mm_heap_s *heap, size_t n, size_t elem_size)
    * Refer to SEI CERT C Coding Standard.
    */
 
-  if (elem_size == 0 || n <= (SIZE_MAX / elem_size))
+  if (elem_size == 0u || n <= (SIZE_MAX / elem_size))
     {
       mem = mm_zalloc(heap, n * elem_size);
     }
@@ -812,7 +812,15 @@ size_t mm_heapfree_largest(FAR struct mm_heap_s *heap)
 
 size_t mm_malloc_size(FAR struct mm_heap_s *heap, FAR void *mem)
 {
-  return mempool_multiple_alloc_size(heap->mm_mpool, mem);
+  ssize_t size;
+
+  size = mempool_multiple_alloc_size(heap->mm_mpool, mem);
+  if (size < 0)
+    {
+      size = 0;
+    }
+
+  return (size_t)size;
 }
 
 /****************************************************************************
@@ -891,7 +899,7 @@ void mm_memdump(FAR struct mm_heap_s *heap,
          MM_DUMP_STACK_HARG
         );
 
-  if (info.aordblks > 0)
+  if (info.aordblks > 0u)
     {
       mempool_multiple_memdump(heap->mm_mpool, dump);
     }

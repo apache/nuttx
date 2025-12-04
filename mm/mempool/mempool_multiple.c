@@ -387,11 +387,11 @@ mempool_multiple_pool_check(FAR struct mempool_multiple_s *mpool,
                             FAR struct mempool_s *pool)
 {
   FAR struct mempool_s *start = &mpool->pools[0];
-  FAR struct mempool_s *end = &mpool->pools[mpool->npools - 1];
+  FAR struct mempool_s *end = &mpool->pools[mpool->npools - 1u];
   bool ret = false;
 
   if (pool >= start && pool <= end &&
-      ((uintptr_t)pool - (uintptr_t)start) % sizeof(struct mempool_s) == 0)
+      ((uintptr_t)pool - (uintptr_t)start) % sizeof(struct mempool_s) == 0u)
     {
       ret = true;
     }
@@ -632,7 +632,7 @@ mempool_multiple_init(FAR const char *name,
 
               pools[i].throttle = config->throttle;
               pools[i].priv = mpool;
-              if (config->poolcount && config->poolcount[i] != 0)
+              if (config->poolcount && config->poolcount[i] != 0u)
                 {
                   pools[i].expandsize = 0;
                   pools[i].initialsize =
