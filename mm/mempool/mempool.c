@@ -38,6 +38,7 @@
 #include <nuttx/mm/mempool.h>
 #include <nuttx/mutex.h>
 #include <nuttx/nuttx.h>
+#include <nuttx/percpu.h>
 #include <nuttx/sched.h>
 
 /****************************************************************************
@@ -467,6 +468,20 @@ int mempool_init(FAR struct mempool_s *pool)
       nxmutex_lock(&g_mempool_init_lock);
       if (!pool->init)
         {
+#ifdef CONFIG_PERCPU_SECTION
+          /* MEMPOOL_DEFINE_BMP puts the pool structure and its buffer in
+           * the per-CPU data sections.  The link-time initialbase points
+           * into CPU 0's copy, so relocate it for the CPU that is
+           * initializing this copy of the pool.
+           */
+
+          if (strncmp(pool->name, "bmp_", 4) == 0)
+            {
+              pool->initialbase = (FAR char *)pool->initialbase +
+                                  PERCPU_OFFSET * this_cpu();
+            }
+#endif
+
           if (pool->alloc == NULL && pool->free == NULL &&
               pool->check == NULL)
             {
