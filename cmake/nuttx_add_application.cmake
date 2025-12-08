@@ -39,6 +39,280 @@ if(NOT EXISTS ${NUTTX_BINARY_DIR}/bin_debug)
 endif()
 
 # ~~~
+# Allow external toolchain to provide custom nuttx_add_elf_app implementation
+#
+# External toolchains can define their own nuttx_add_elf_app by:
+# 1. Defining the function before this file is included
+# 2. The custom function MUST set RESULT_TARGET variable in parent scope
+#
+# Example in toolchain file:
+#   function(nuttx_add_elf_app)
+#     # ...  parse arguments
+#     # ...  custom implementation
+#     set(RESULT_TARGET "custom_target_name" PARENT_SCOPE)
+#   endfunction()
+#   include(nuttx_add_application.cmake)
+# ~~~
+
+if(NOT COMMAND nuttx_add_elf_app)
+  # ~~~
+  # nuttx_add_elf_app
+  #
+  # Description:
+  #   Creates a standalone executable application (loadable module, kernel ELF,
+  #   or dynamic library) as opposed to a static library.
+  #
+  #   This function can be overridden by external toolchains to provide custom
+  #   ELF building behavior.
+  #
+  # Usage:
+  #   nuttx_add_elf_app(
+  #     NAME <string>
+  #     MODULE <string>
+  #     DYNLIB <string>
+  #     SRCS <list>
+  #     [ PRIORITY <string> ]
+  #     [ STACKSIZE <string> ]
+  #     [ HEAPSIZE <string> ]
+  #     [ UID <string> ]
+  #     [ GID <string> ]
+  #     [ MODE <string> ]
+  #     [ COMPILE_FLAGS <list> ]
+  #     [ LINK_FLAGS <list> ]
+  #     [ INCLUDE_DIRECTORIES <list> ]
+  #     [ DEPENDS <list> ]
+  #     [ DEFINITIONS <list> ])
+  #
+  # Parameters:
+  #   NAME       : name of the application
+  #   MODULE     : module configuration ("m" for loadable)
+  #   DYNLIB     : dynamic library flag ("y" for dynlib)
+  #   SRCS       : source files
+  #   Other parameters: same as nuttx_add_application
+  #
+  # Returns:
+  #   Sets RESULT_TARGET variable in parent scope
+  # ~~~
+
+  function(nuttx_add_elf_app)
+    nuttx_parse_function_args(
+      FUNC
+      nuttx_add_elf_app
+      ONE_VALUE
+      NAME
+      PRIORITY
+      STACKSIZE
+      UID
+      GID
+      MODE
+      HEAPSIZE
+      MODULE
+      DYNLIB
+      MULTI_VALUE
+      COMPILE_FLAGS
+      LINK_FLAGS
+      INCLUDE_DIRECTORIES
+      SRCS
+      DEPENDS
+      DEFINITIONS
+      OPTIONS
+      ARGN
+      ${ARGN})
+
+    # create as standalone executable (loadable application or "module")
+    set(ELF_TARGET "${NAME}")
+
+    # determine the compiled elf mode
+    if(CONFIG_BUILD_KERNEL)
+      set(KERNEL_ELF_MODE True) # kernel elf will link all user libs
+    elseif("${MODULE}" STREQUAL "m")
+      set(LOADABLE_ELF_MODE True) # loadable elf only link extra libs
+    elseif("${DYNLIB}" STREQUAL "y")
+      set(DYNLIB_ELF_MODE True) # dynlib elf don't need start obj and other lib
+    endif()
+
+    # Use ELF capable toolchain, by building manually and overwriting the
+    # non-elf output
+    if(NOT CMAKE_C_ELF_COMPILER)
+      set(ELF_NAME "${NAME}")
+      set(ELF_TARGET "ELF_${NAME}")
+      add_library(${ELF_TARGET} ${SRCS})
+      add_dependencies(${ELF_TARGET} apps_post)
+      foreach(dep ${DEPENDS})
+        set_property(
+          TARGET ${ELF_TARGET}
+          APPEND
+          PROPERTY ELF_DEP_LINK_LIBRARIES $<TARGET_FILE:${dep}>)
+      endforeach()
+
+      if(TARGET STARTUP_OBJS)
+        add_dependencies(${ELF_TARGET} STARTUP_OBJS)
+      endif()
+      # A module may need a different linker from the one that links the
+      # firmware: an FDPIC module does, because the stock linker cannot produce
+      # one.  CMAKE_ELF_LD is that linker, and it is the ordinary one unless the
+      # architecture says otherwise.
+
+      if(NOT CMAKE_ELF_LD)
+        set(CMAKE_ELF_LD ${CMAKE_LD})
+      endif()
+      if(NOT "${CMAKE_ELF_LD}" MATCHES "gcc$")
+        set(USE_LINKER True)
+      endif()
+      if(STACKSIZE)
+        set(SYMBOL_STACKSIZE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                             nx_stacksize=${STACKSIZE})
+      endif()
+      if(PRIORITY AND NOT PRIORITY STREQUAL "SCHED_PRIORITY_DEFAULT")
+        set(SYMBOL_PRIORITY $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                            nx_priority=${PRIORITY})
+      endif()
+      if(CONFIG_SCHED_USER_IDENTITY)
+        if(UID)
+          set(SYMBOL_UID $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                         nx_uid=${UID})
+        endif()
+        if(GID)
+          set(SYMBOL_GID $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                         nx_gid=${GID})
+        endif()
+        if(MODE)
+          set(SYMBOL_MODE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
+                          nx_mode=${MODE})
+        endif()
+      endif()
+      # send the emulated TLS calls to libc, see tools/Config.mk
+      if(CONFIG_TLS_EMUTLS)
+        set(EMUTLS_WRAP
+            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--wrap=__emutls_get_address
+            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--wrap=__emutls_register_common)
+      endif()
+      # The command that links the ELF is built once here: it is run, and saved
+      # whole for elf_fixup.py.
+
+      set(ELF_LINK_ARGS
+          # add default link option
+          ${CMAKE_ELF_LD}
+          -T
+          ${NUTTX_BINARY_DIR}/gnu-elf.ld
+          # add global MOD link option if dynlib link
+          $<$<BOOL:${DYNLIB_ELF_MODE}>:$<TARGET_PROPERTY:nuttx_global,NUTTX_MOD_APP_LINK_OPTIONS>>
+          # add global ELF link option if m&kernel link
+          $<$<OR:$<BOOL:${KERNEL_ELF_MODE}>,$<BOOL:${LOADABLE_ELF_MODE}>>:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_LINK_OPTIONS>>
+          # add local link option last
+          ${LINK_FLAGS}
+          ${SYMBOL_STACKSIZE}
+          ${SYMBOL_PRIORITY}
+          ${SYMBOL_UID}
+          ${SYMBOL_GID}
+          ${SYMBOL_MODE}
+          ${EMUTLS_WRAP}
+          # link startup obj if m&kernel link
+          $<$<AND:$<TARGET_EXISTS:STARTUP_OBJS>,$<NOT:$<BOOL:${DYNLIB_ELF_MODE}>>>:$<TARGET_OBJECTS:STARTUP_OBJS>>
+          $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--start-group
+          # link user lib if kernel link
+          $<$<BOOL:${KERNEL_ELF_MODE}>:$<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_LIBRARIES>>>
+          # link elf dependent target libs
+          $<GENEX_EVAL:$<TARGET_PROPERTY:${ELF_TARGET},ELF_DEP_LINK_LIBRARIES>>
+          # always link extra libs
+          $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_EXTRA_LIBRARIES>>
+          $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--whole-archive
+          $<TARGET_FILE:${ELF_TARGET}>
+          $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--no-whole-archive
+          $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--end-group
+          -o
+          ${NUTTX_BINARY_DIR}/bin_debug/${ELF_NAME})
+
+      add_custom_command(
+        TARGET ${ELF_TARGET}
+        POST_BUILD
+        COMMAND ${ELF_LINK_ARGS}
+        COMMAND
+          ${CMAKE_COMMAND} -E copy ${NUTTX_BINARY_DIR}/bin_debug/${ELF_NAME}
+          ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
+          # keep the application attribute symbols through strip so the binary
+          # loader can still read them, see NX_KEEP in Application.mk
+        COMMAND
+          ${CMAKE_STRIP} -K nx_stacksize -K nx_priority -K nx_uid -K nx_gid -K
+          nx_mode ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
+          # match the Application.mk install rule: ld -r output is not marked
+          # executable, but filesystem images built from bin/ must carry the
+          # execute permission
+        COMMAND chmod +x ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
+        COMMENT "Building ELF:${ELF_NAME}"
+        COMMAND_EXPAND_LISTS)
+
+      # Save the link command for elf_fixup.py, which relinks the application at
+      # a fixed address.
+
+      nuttx_save_link_command(${ELF_NAME} "${ELF_LINK_ARGS}")
+    else()
+      add_executable(${ELF_TARGET} ${SRCS})
+      target_link_options(
+        ${ELF_TARGET} PRIVATE
+        $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_LINK_OPTIONS>>
+      )
+    endif()
+
+    # easy access to final ELF, regardless of how it was created
+    set_property(TARGET ${ELF_TARGET}
+                 PROPERTY ELF_BINARY ${CMAKE_CURRENT_BINARY_DIR}/${ELF_TARGET})
+
+    nuttx_add_library_internal(${ELF_TARGET})
+
+    # loadable build requires applying ELF flags to all applications
+
+    if(CONFIG_MODULES)
+      target_compile_options(
+        ${ELF_TARGET}
+        PRIVATE
+          $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_COMPILE_OPTIONS>>
+      )
+    endif()
+
+    if(DYNLIB_ELF_MODE)
+      target_compile_options(
+        ${ELF_TARGET}
+        PRIVATE
+          $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_MOD_APP_COMPILE_OPTIONS>>
+      )
+    endif()
+
+    # A partial link (-r) of LTO objects keeps only LTO data, which the loader
+    # cannot use: compile the module and its crt0 to machine code.
+
+    if(NO_LTO
+       AND (CONFIG_LTO_FULL
+            OR CONFIG_LTO_THIN
+            OR CONFIG_LTO_FAT))
+      target_compile_options(${ELF_TARGET} PRIVATE ${NO_LTO})
+      if(TARGET STARTUP_OBJS)
+        target_compile_options(STARTUP_OBJS PRIVATE ${NO_LTO})
+      endif()
+    endif()
+
+    install(TARGETS ${ELF_TARGET})
+    set_property(
+      TARGET nuttx
+      APPEND
+      PROPERTY NUTTX_LOADABLE_APPS ${ELF_TARGET})
+
+    # return target name to parent scope
+    set(RESULT_TARGET
+        ${ELF_TARGET}
+        PARENT_SCOPE)
+
+  endfunction()
+
+  # Mark that the default implementation has been defined
+  set(NUTTX_DEFAULT_ELF_BUILD_DEFINED
+      TRUE
+      CACHE INTERNAL "Default nuttx_add_elf_app is defined")
+else()
+  message(STATUS "Using custom nuttx_add_elf_app implementation")
+endif()
+
+# ~~~
 # nuttx_add_application
 #
 # Description:
@@ -154,6 +428,11 @@ function(nuttx_add_application)
   if(SRCS)
     file(GLOB SRCS_EXIST ${SRCS})
   endif()
+
+  # initialize TARGET and NO_COMPILABLE_TARGET
+  set(TARGET "")
+  set(NO_COMPILABLE_TARGET FALSE)
+
   # create target
 
   if(SRCS_EXIST)
@@ -161,185 +440,40 @@ function(nuttx_add_application)
        AND ("${MODULE}" STREQUAL "m")
        OR CONFIG_BUILD_KERNEL
        OR "${DYNLIB}" STREQUAL "y")
-      # create as standalone executable (loadable application or "module")
-      set(TARGET "${NAME}")
-
-      # determine the compiled elf mode
-      if(CONFIG_BUILD_KERNEL)
-        set(KERNEL_ELF_MODE True) # kernel elf will link all user libs
-      elseif("${MODULE}" STREQUAL "m")
-        set(LOADABLE_ELF_MODE True) # loadable elf only link extra libs
-      elseif("${DYNLIB}" STREQUAL "y")
-        set(DYNLIB_ELF_MODE True) # dynlib elf dont need start obj and other lib
-      endif()
-
-      # Use ELF capable toolchain, by building manually and overwriting the
-      # non-elf output
-      if(NOT CMAKE_C_ELF_COMPILER)
-        set(ELF_NAME "${NAME}")
-        set(TARGET "ELF_${TARGET}")
-        add_library(${TARGET} ${SRCS})
-        add_dependencies(${TARGET} apps_post)
-        foreach(dep ${DEPENDS})
-          set_property(
-            TARGET ${TARGET}
-            APPEND
-            PROPERTY ELF_DEP_LINK_LIBRARIES $<TARGET_FILE:${dep}>)
-        endforeach()
-
-        if(TARGET STARTUP_OBJS)
-          add_dependencies(${TARGET} STARTUP_OBJS)
-        endif()
-        # A module may need a different linker from the one that links the
-        # firmware: an FDPIC module does, because the stock linker cannot
-        # produce one.  CMAKE_ELF_LD is that linker, and it is the ordinary one
-        # unless the architecture says otherwise.
-
-        if(NOT CMAKE_ELF_LD)
-          set(CMAKE_ELF_LD ${CMAKE_LD})
-        endif()
-        if(NOT "${CMAKE_ELF_LD}" MATCHES "gcc$")
-          set(USE_LINKER True)
-        endif()
-        if(STACKSIZE)
-          set(SYMBOL_STACKSIZE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
-                               nx_stacksize=${STACKSIZE})
-        endif()
-        if(PRIORITY AND NOT PRIORITY STREQUAL "SCHED_PRIORITY_DEFAULT")
-          set(SYMBOL_PRIORITY $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
-                              nx_priority=${PRIORITY})
-        endif()
-        if(CONFIG_SCHED_USER_IDENTITY)
-          if(UID)
-            set(SYMBOL_UID $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
-                           nx_uid=${UID})
-          endif()
-          if(GID)
-            set(SYMBOL_GID $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
-                           nx_gid=${GID})
-          endif()
-          if(MODE)
-            set(SYMBOL_MODE $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--defsym
-                            nx_mode=${MODE})
-          endif()
-        endif()
-        # send the emulated TLS calls to libc, see tools/Config.mk
-        if(CONFIG_TLS_EMUTLS)
-          set(EMUTLS_WRAP
-              $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--wrap=__emutls_get_address
-              $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--wrap=__emutls_register_common
-          )
-        endif()
-        # The command that links the ELF is built once here: it is run, and
-        # saved whole for elf_fixup.py.
-
-        set(ELF_LINK_ARGS
-            # add default link option
-            ${CMAKE_ELF_LD}
-            -T
-            ${NUTTX_BINARY_DIR}/gnu-elf.ld
-            # add global MOD link option if dynlib link
-            $<$<BOOL:${DYNLIB_ELF_MODE}>:$<TARGET_PROPERTY:nuttx_global,NUTTX_MOD_APP_LINK_OPTIONS>>
-            # add global ELF link option if m&kernel link
-            $<$<OR:$<BOOL:${KERNEL_ELF_MODE}>,$<BOOL:${LOADABLE_ELF_MODE}>>:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_LINK_OPTIONS>>
-            # add local link option last
-            ${LINK_FLAGS}
-            ${SYMBOL_STACKSIZE}
-            ${SYMBOL_PRIORITY}
-            ${SYMBOL_UID}
-            ${SYMBOL_GID}
-            ${SYMBOL_MODE}
-            ${EMUTLS_WRAP}
-            # link startup obj if m&kernel link
-            $<$<AND:$<TARGET_EXISTS:STARTUP_OBJS>,$<NOT:$<BOOL:${DYNLIB_ELF_MODE}>>>:$<TARGET_OBJECTS:STARTUP_OBJS>>
-            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--start-group
-            # link user lib if kernel link
-            $<$<BOOL:${KERNEL_ELF_MODE}>:$<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_LIBRARIES>>>
-            # link elf dependent target libs
-            $<GENEX_EVAL:$<TARGET_PROPERTY:${TARGET},ELF_DEP_LINK_LIBRARIES>>
-            # always link extra libs
-            $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_EXTRA_LIBRARIES>>
-            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--whole-archive
-            $<TARGET_FILE:${TARGET}>
-            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--no-whole-archive
-            $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--end-group
-            -o
-            ${NUTTX_BINARY_DIR}/bin_debug/${ELF_NAME})
-
-        add_custom_command(
-          TARGET ${TARGET}
-          POST_BUILD
-          COMMAND ${ELF_LINK_ARGS}
-          COMMAND
-            ${CMAKE_COMMAND} -E copy ${NUTTX_BINARY_DIR}/bin_debug/${ELF_NAME}
-            ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
-            # keep the application attribute symbols through strip so the binary
-            # loader can still read them, see NX_KEEP in Application.mk
-          COMMAND
-            ${CMAKE_STRIP} -K nx_stacksize -K nx_priority -K nx_uid -K nx_gid -K
-            nx_mode ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
-            # match the Application.mk install rule: ld -r output is not marked
-            # executable, but filesystem images built from bin/ must carry the
-            # execute permission
-          COMMAND chmod +x ${NUTTX_BINARY_DIR}/bin/${ELF_NAME}
-          COMMENT "Building ELF:${ELF_NAME}"
-          COMMAND_EXPAND_LISTS)
-
-        # Save the link command for elf_fixup.py, which relinks the application
-        # at a fixed address.
-
-        nuttx_save_link_command(${ELF_NAME} "${ELF_LINK_ARGS}")
-      else()
-        add_executable(${TARGET} ${SRCS})
-        target_link_options(
-          ${TARGET}
-          PRIVATE
-          $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_LINK_OPTIONS>>
-        )
-      endif()
-
-      # easy access to final ELF, regardless of how it was created
-      set_property(TARGET ${TARGET}
-                   PROPERTY ELF_BINARY ${CMAKE_CURRENT_BINARY_DIR}/${TARGET})
-
-      nuttx_add_library_internal(${TARGET})
-
-      # loadable build requires applying ELF flags to all applications
-
-      if(CONFIG_MODULES)
-        target_compile_options(
-          ${TARGET}
-          PRIVATE
-            $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_COMPILE_OPTIONS>>
-        )
-      endif()
-
-      if(DYNLIB_ELF_MODE)
-        target_compile_options(
-          ${TARGET}
-          PRIVATE
-            $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_MOD_APP_COMPILE_OPTIONS>>
-        )
-      endif()
-
-      # A partial link (-r) of LTO objects keeps only LTO data, which the loader
-      # cannot use: compile the module and its crt0 to machine code.
-
-      if(NO_LTO
-         AND (CONFIG_LTO_FULL
-              OR CONFIG_LTO_THIN
-              OR CONFIG_LTO_FAT))
-        target_compile_options(${TARGET} PRIVATE ${NO_LTO})
-        if(TARGET STARTUP_OBJS)
-          target_compile_options(STARTUP_OBJS PRIVATE ${NO_LTO})
-        endif()
-      endif()
-
-      install(TARGETS ${TARGET})
-      set_property(
-        TARGET nuttx
-        APPEND
-        PROPERTY NUTTX_LOADABLE_APPS ${TARGET})
+      # build as standalone executable (loadable application or "module")
+      nuttx_add_elf_app(
+        NAME
+        ${NAME}
+        MODULE
+        ${MODULE}
+        DYNLIB
+        ${DYNLIB}
+        SRCS
+        ${SRCS}
+        PRIORITY
+        ${PRIORITY}
+        STACKSIZE
+        ${STACKSIZE}
+        UID
+        ${UID}
+        GID
+        ${GID}
+        MODE
+        ${MODE}
+        HEAPSIZE
+        ${HEAPSIZE}
+        COMPILE_FLAGS
+        ${COMPILE_FLAGS}
+        LINK_FLAGS
+        ${LINK_FLAGS}
+        INCLUDE_DIRECTORIES
+        ${INCLUDE_DIRECTORIES}
+        DEPENDS
+        ${DEPENDS}
+        DEFINITIONS
+        ${DEFINITIONS})
+      # get the target name returned by nuttx_add_elf_app
+      set(TARGET ${RESULT_TARGET})
     else()
       # create as library to be archived into libapps.a
       set(TARGET "apps_${NAME}")
