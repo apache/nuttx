@@ -30,10 +30,10 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 #include <nuttx/fs/ioctl.h>
 #include <nuttx/note/note_driver.h>
-#include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
 #include <nuttx/streams.h>
 
