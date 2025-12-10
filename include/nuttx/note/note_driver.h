@@ -32,7 +32,6 @@
 #include <stddef.h>
 
 #include <nuttx/fs/ioctl.h>
-#include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
 
 /* For system call numbers definition */
@@ -454,6 +453,7 @@ struct note_filter_named_syscall_s
  * NOTECTL_SETIRQFILTER ioctls
  */
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
 struct note_filter_irq_s
 {
   uint8_t irq_mask[(NR_IRQS + 7) / 8];
@@ -464,6 +464,7 @@ struct note_filter_named_irq_s
   char name[NAME_MAX];
   struct note_filter_irq_s irq_mask;
 };
+#endif
 
 struct note_filter_tag_s
 {
@@ -490,10 +491,10 @@ struct note_filter_s
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
   struct note_filter_irq_s irq_mask;
-#  endif
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
   struct note_filter_syscall_s syscall_mask;
-#  endif
+#endif
 };
 
 struct note_driver_s
@@ -570,6 +571,7 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
  ****************************************************************************/
 
 int note_driver_register(FAR struct note_driver_s *driver);
+#endif
 
 /****************************************************************************
  * Name: note_driver_unregister
@@ -659,4 +661,5 @@ void note_filter_irq(FAR struct note_filter_named_irq_s *oldf,
 void note_filter_tag(FAR struct note_filter_named_tag_s *oldf,
                      FAR struct note_filter_named_tag_s *newf);
 #endif
+
 #endif /* __INCLUDE_NUTTX_NOTE_NOTE_DRIVER_H */
