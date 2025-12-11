@@ -67,6 +67,20 @@ config UIO_IVSHMEM_NPOLLWAITERS
 	default 2
 	depends on UIO_IVSHMEM
 
+config PCI_NOTERAM_IVSHMEM
+	bool "PCI noteram ivshmem driver"
+	default n
+	depends on PCI_IVSHMEM && DRIVERS_NOTERAM
+	---help---
+		Enable noteram ivshemem
+
+config PCI_NOTERAM_IVSHMEM_IDX
+	int "The ivshmem id for note ram"
+	default 2
+	depends on PCI_NOTERAM_IVSHMEM
+	---help---
+		The index of the ivshmem pci device used for noteram share memory.
+
 config IVSHMEM_FLAT
 	bool "QEMU ivshmem-flat driver"
 	default n
