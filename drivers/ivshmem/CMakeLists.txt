@@ -34,5 +34,9 @@ if(CONFIG_IVSHMEM)
     list(APPEND SRCS ivshmem_flat.c)
   endif()
 
+  if(CONFIG_PCI_NOTERAM_IVSHMEM)
+    list(APPEND SRCS pci_noteram_ivshmem.c)
+  endif()
+
   target_sources(drivers PRIVATE ${SRCS})
 endif()
