@@ -510,6 +510,12 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint32_t tag,
 int note_driver_register(FAR struct note_driver_s *driver);
 
 /****************************************************************************
+ * Name: note_driver_unregister
+ ****************************************************************************/
+
+void note_driver_unregister(FAR struct note_driver_s *driver);
+
+/****************************************************************************
  * Name: note_filter_mode
  *
  * Description:
