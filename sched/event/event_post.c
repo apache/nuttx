@@ -103,8 +103,8 @@ int nxevent_post(FAR nxevent_t *event, nxevent_mask_t events,
 
       /* Check if this task's wait condition is satisfied */
 
-      if ((!waitall && (wtcb->expect & event->events) != 0) ||
-          (waitall && ((wtcb->expect & event->events) == wtcb->expect)))
+      if (waitall ? (wtcb->expect & event->events) == wtcb->expect
+                  : (wtcb->expect & event->events) != 0)
         {
           dq_rem((FAR dq_entry_t *)wtcb, waitlist);
 
