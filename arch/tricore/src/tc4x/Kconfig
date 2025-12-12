@@ -34,6 +34,9 @@ config ARCH_CHIP_TC4DX
 config ARCH_CHIP_TC48X
 	bool "TC48x SoC"
 
+config ARCH_CHIP_TC4ZX
+	bool "TC4Zx SoC"
+
 endchoice
 
 comment "TC4X Configuration Options"
