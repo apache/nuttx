@@ -471,7 +471,27 @@ endif
 
 CONTEXTDIRS_DEPS = $(patsubst %,%/.context,$(CONTEXTDIRS))
 
-context: tools/incdir$(HOSTEXEEXT) include/nuttx/config.h include/nuttx/version.h .dirlinks $(CONTEXTDIRS_DEPS) | staging
+# wrapper_symbol
+#
+# When CONFIG_LIB_SYSCALL_WRAPPER is enabled, every object file is
+# post-processed to rename the syscall symbols in it.  Generate the list of
+# symbols to wrap, and the wrapper sources, before anything is compiled.
+
+MKSYSCALL = "$(TOPDIR)$(DELIM)tools$(DELIM)mksyscall$(HOSTEXEEXT)"
+CSVFILE = "$(TOPDIR)$(DELIM)syscall$(DELIM)syscall.csv"
+SYSCALLWRAPS = wrapsymbol.cmd
+
+wrapper_symbol: include/nuttx/config.h .dirlinks
+ifeq ($(CONFIG_LIB_SYSCALL_WRAPPER),y)
+	$(Q) $(MAKE) -C $(TOPDIR)$(DELIM)tools -f Makefile.host mksyscall
+	$(Q) $(MAKE) -C $(TOPDIR)$(DELIM)tools -f Makefile.host wrapsymbol
+	$(Q) (cd $(TOPDIR)$(DELIM)syscall$(DELIM)wraps; $(MKSYSCALL) -w $(CSVFILE);)
+	$(Q) $(CPP) $(CPPFLAGS) $(TOPDIR)$(DELIM)syscall$(DELIM)syscall_wraps.h | \
+	  sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /--wrap=/g' > \
+	  $(TOPDIR)$(DELIM)syscall$(DELIM)$(SYSCALLWRAPS)
+endif
+
+context: tools/incdir$(HOSTEXEEXT) include/nuttx/config.h include/nuttx/version.h wrapper_symbol .dirlinks $(CONTEXTDIRS_DEPS) | staging
 
 staging:
 	$(Q) mkdir -p $@
@@ -934,6 +954,7 @@ ifeq ($(CONFIG_ARCH_HAVE_BOOTLOADER),y)
 endif
 	$(Q) $(MAKE) clean_context
 	$(Q) $(MAKE) -C tools -f Makefile.host clean
+	$(call DELFILE, syscall$(DELIM)$(SYSCALLWRAPS))
 	$(call DELFILE, Make.defs)
 	$(call DELFILE, defconfig)
 	$(call DELFILE, defconfig.tmp.bak)
