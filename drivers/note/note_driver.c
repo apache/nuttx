@@ -159,6 +159,9 @@ FAR static struct note_driver_s *
 #ifdef CONFIG_DRIVERS_NOTENET
   (FAR struct note_driver_s *)&g_notenet,
 #endif
+#ifdef CONFIG_DRIVERS_NOTET32FDX
+  (FAR struct note_driver_s *)&g_notefdx,
+#endif
   NULL
 };
 
