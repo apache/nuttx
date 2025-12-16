@@ -1028,6 +1028,13 @@ config ARCH_CHIP_RTL8721F
 		network-processor core.  Shares the IC-agnostic ameba glue in
 		arch/arm/src/common/ameba.
 
+config ARCH_CHIP_NRF51
+	bool "Nordic nRF51 (Cortex-M0)"
+	select ARCH_CORTEXM0
+	select ARM_SYSTICK
+	---help---
+		Nordic nRF51 SoC (nRF51822) with ARM Cortex-M0.
+
 config ARCH_CHIP_QEMU_ARM
 	bool "QEMU virt platform (ARMv7a)"
 	select ARCH_HAVE_POWEROFF
@@ -1578,6 +1585,7 @@ config ARCH_CHIP
 	default "max326xx"	if ARCH_CHIP_MAX326XX
 	default "moxart"	if ARCH_CHIP_MOXART
 	default "n32h7"		if ARCH_CHIP_N32H7
+	default "nrf51"		if ARCH_CHIP_NRF51
 	default "nrf52"		if ARCH_CHIP_NRF52
 	default "nrf53"		if ARCH_CHIP_NRF53
 	default "nrf54l"	if ARCH_CHIP_NRF54L
@@ -2479,6 +2487,9 @@ source "arch/arm/src/qemu/Kconfig"
 endif
 if ARCH_CHIP_RTL8730E
 source "arch/arm/src/rtl8730e/Kconfig"
+endif
+if ARCH_CHIP_NRF51
+source "arch/arm/src/nrf51/Kconfig"
 endif
 if ARCH_CHIP_MPS
 source "arch/arm/src/mps/Kconfig"

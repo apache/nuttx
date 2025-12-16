@@ -2934,6 +2934,14 @@ config ARCH_BOARD_RTL8721F_EVB
 		board featuring the Realtek RTL8721F (SDK codename Green2;
 		km4tz application/host core, Cortex-M33).
 
+config ARCH_BOARD_NRF51_MICROBIT
+	bool "NRF51 microbit"
+	depends on ARCH_CHIP_NRF51
+	select ARCH_HAVE_IRQBUTTONS
+	---help---
+		This option selects support for the qemu:microbit board
+		based on nRF51822 (ARM Cortex-M0).
+
 config ARCH_BOARD_SABRE_6QUAD
 	bool "NXP/Freescale i.MX6 Sabre-6Quad board"
 	depends on ARCH_CHIP_IMX6_6QUAD
@@ -4603,6 +4611,7 @@ config ARCH_BOARD
 	default "mps2-an500"                   if ARCH_BOARD_MPS2_AN500
 	default "mps2-an521"                   if ARCH_BOARD_MPS2_AN521
 	default "mps3-an547"                   if ARCH_BOARD_MPS3_AN547
+	default "nrf51-microbit"            if ARCH_BOARD_NRF51_MICROBIT
 	default "pke8721daf"                   if ARCH_BOARD_PKE8721DAF
 	default "rtl8720f_evb"                 if ARCH_BOARD_RTL8720F_EVB
 	default "rtl8721f_evb"                 if ARCH_BOARD_RTL8721F_EVB
@@ -4911,6 +4920,9 @@ source "boards/arm/rtl8720f/rtl8720f_evb/Kconfig"
 endif
 if ARCH_BOARD_RTL8721F_EVB
 source "boards/arm/rtl8721f/rtl8721f_evb/Kconfig"
+endif
+if ARCH_BOARD_NRF51_MICROBIT
+source "boards/arm/nrf51/nrf51-microbit/Kconfig"
 endif
 if ARCH_BOARD_QEMU_ARMV7A
 source "boards/arm/qemu/qemu-armv7a/Kconfig"
