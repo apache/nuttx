@@ -39,7 +39,7 @@ all: b16$(HOSTEXEEXT) bdf-converter$(HOSTEXEEXT) cmpconfig$(HOSTEXEEXT) \
     initialconfig$(HOSTEXEEXT) gencromfs$(HOSTEXEEXT) \
     convert-comments$(HOSTEXEEXT) lowhex$(HOSTEXEEXT) \
     detab$(HOSTEXEEXT) rmcr$(HOSTEXEEXT) incdir$(HOSTEXEEXT) \
-    mknxflat$(HOSTEXEEXT) jlink-nuttx$(HOSTDYNEXT)
+    mknxflat$(HOSTEXEEXT) wrapsymbol$(HOSTEXEEXT) jlink-nuttx$(HOSTDYNEXT)
 default: mkconfig$(HOSTEXEEXT) mksyscall$(HOSTEXEEXT) mkdeps$(HOSTEXEEXT) \
     cnvwindeps$(HOSTEXEEXT) incdir$(HOSTEXEEXT)
 
@@ -47,7 +47,7 @@ ifdef HOSTEXEEXT
 .PHONY: b16 bdf-converter cmpconfig clean configure kconfig2html mkconfig \
     mkdeps mksymtab mksyscall mkversion mkpasswd cnvwindeps nxstyle \
     initialconfig gencromfs convert-comments lowhex detab rmcr incdir \
-    mknxflat ldnxflat
+    mknxflat ldnxflat wrapsymbol
 endif
 ifdef HOSTDYNEXT
 .PHONY: jlink-nuttx
@@ -267,6 +267,15 @@ ifdef HOSTDYNEXT
 jlink-nuttx: jlink-nuttx$(HOSTDYNEXT)
 endif
 
+# wrapsymbol - Rename symbols to __wrap_ and __real_ in an object file
+
+wrapsymbol$(HOSTEXEEXT): wrapsymbol.c
+	$(Q) $(HOSTCC) $(HOSTCFLAGS) -o wrapsymbol$(HOSTEXEEXT) wrapsymbol.c -lelf
+
+ifdef HOSTEXEEXT
+wrapsymbol: wrapsymbol$(HOSTEXEEXT)
+endif
+
 clean:
 	$(call DELFILE, b16)
 	$(call DELFILE, b16.exe)
@@ -309,6 +318,8 @@ clean:
 	$(call DELFILE, nxstyle.exe)
 	$(call DELFILE, rmcr)
 	$(call DELFILE, rmcr.exe)
+	$(call DELFILE, wrapsymbol)
+	$(call DELFILE, wrapsymbol.exe)
 	$(call DELFILE, jlink-nuttx.so)
 	$(call DELFILE, jlink-nuttx.dll)
 ifneq ($(CONFIG_WINDOWS_NATIVE),y)

@@ -41,6 +41,7 @@ option(NUTTX_INCLUDE_MKPASSWD "Build mkpasswd" OFF)
 option(NUTTX_INCLUDE_MKSYSCALL "Build mksyscall" OFF)
 option(NUTTX_INCLUDE_MKVERSION "Build mkversion" OFF)
 option(NUTTX_INCLUDE_NXSTYLE "Build nxstyle" OFF)
+option(NUTTX_INCLUDE_WRAPSYMBOL "Build wrapsymbol" OFF)
 
 message(STATUS "NuttX Host Tools")
 
@@ -187,4 +188,14 @@ if(NUTTX_INCLUDE_ALL_TOOLS OR NUTTX_INCLUDE_NXSTYLE)
   add_executable(nxstyle nxstyle.c)
   target_compile_definitions(nxstyle PRIVATE TOOLS_DIR=${TOOLS_DIR})
   install(TARGETS nxstyle DESTINATION bin)
+endif()
+
+# ============================================================================
+# wrapsymbol binaries Rename symbols to __wrap_ and __real_ in an object file
+# ============================================================================
+
+if(NUTTX_INCLUDE_ALL_TOOLS OR NUTTX_INCLUDE_WRAPSYMBOL)
+  add_executable(wrapsymbol wrapsymbol.c)
+  target_link_libraries(wrapsymbol PRIVATE elf)
+  install(TARGETS wrapsymbol DESTINATION bin)
 endif()
