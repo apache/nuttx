@@ -46,8 +46,8 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define NOTE_ALIGN(a) (((a) + sizeof(uintptr_t) - 1) & \
-                       ~(sizeof(uintptr_t) - 1))
+#define NOTE_ALIGN(a) (((a) + sizeof(uint64_t) - 1) & \
+                       ~(sizeof(uint64_t) - 1))
 
 /* Printf argument type */
 
