@@ -42,6 +42,7 @@
 #include <nuttx/net/net.h>
 #include <nuttx/sched.h>
 #include <nuttx/signal.h>
+#include <unistd.h>
 
 #include "socket/socket.h"
 
@@ -326,7 +327,7 @@ void psock_sigpipe(FAR struct socket *psock, ssize_t ret, int flags)
       (nxsched_self()->flags & TCB_FLAG_TTYPE_MASK) !=
       TCB_FLAG_TTYPE_KERNEL)
     {
-      nxsig_tgkill(nxsched_getpid(), nxsched_gettid(), SIGPIPE);
+      nxsig_tgkill(nxsched_getpid(), gettid(), SIGPIPE);
     }
 #endif
 }

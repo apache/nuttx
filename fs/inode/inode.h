@@ -51,7 +51,7 @@
 #  define FS_ADD_BACKTRACE(fdp) \
      do \
        { \
-          FAR struct tcb_s *tcb = nxsched_get_tcb(nxsched_gettid()); \
+          FAR struct tcb_s *tcb = nxsched_get_tcb(gettid()); \
           if (tcb != NULL && tcb->group != NULL && \
               (tcb->group->tg_flags & GROUP_FLAG_FD_BACKTRACE) != 0) \
             { \

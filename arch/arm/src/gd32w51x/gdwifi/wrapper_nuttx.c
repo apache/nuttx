@@ -69,6 +69,7 @@
 #include <nuttx/signal.h>
 #include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
+#include <unistd.h>
 
 #include "wrapper_os.h"
 
@@ -159,7 +160,7 @@ static inline void *gdwifi_pid2handle(pid_t pid)
 
 static inline pid_t gdwifi_handle2pid(void *task)
 {
-  return task == NULL ? nxsched_gettid() : (pid_t)((uintptr_t)task - 1);
+  return task == NULL ? gettid() : (pid_t)((uintptr_t)task - 1);
 }
 
 static struct gdwifi_task_s *gdwifi_task_find(pid_t pid)
@@ -317,7 +318,7 @@ static int gdwifi_task_trampoline(int argc, char *argv[])
   int i;
 
   t = (struct gdwifi_task_s *)(uintptr_t)strtoul(argv[1], NULL, 16);
-  t->pid = nxsched_gettid();
+  t->pid = gettid();
 
   /* Register the task before the creator resumes: it may run first, at a
    * higher priority, and post to or wait on the mailbox right away.
@@ -542,7 +543,7 @@ void sys_task_delete(void *task)
 {
   pid_t pid = gdwifi_handle2pid(task);
   struct gdwifi_task_s *t = gdwifi_task_find(pid);
-  bool self = pid == nxsched_gettid();
+  bool self = pid == gettid();
   int ret;
 
   /* Another task: kill it first, then free what it owns.  If it cannot be
@@ -581,7 +582,7 @@ void sys_task_list(char *pwrite_buf)
 
 int32_t sys_task_wait(uint32_t timeout_ms, void *msg_ptr)
 {
-  struct gdwifi_task_s *t = gdwifi_task_find(nxsched_gettid());
+  struct gdwifi_task_s *t = gdwifi_task_find(gettid());
 
   if (t == NULL || t->mbox == NULL)
     {

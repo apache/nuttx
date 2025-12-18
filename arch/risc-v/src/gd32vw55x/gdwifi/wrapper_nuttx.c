@@ -71,6 +71,7 @@
 #include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/sched.h>
+#include <unistd.h>
 
 #include "wrapper_os.h"
 
@@ -178,7 +179,7 @@ static struct nx_task_s *task_slot_find(pid_t pid)
 
 static struct nx_task_s *task_slot_from_handle(void *task)
 {
-  pid_t pid = (task == NULL) ? nxsched_gettid() :
+  pid_t pid = (task == NULL) ? gettid() :
               (pid_t)(uintptr_t)task - 1;
 
   return task_slot_find(pid);
@@ -302,7 +303,7 @@ static int task_trampoline(int argc, char *argv[])
   int i;
 
   t = (struct nx_task_s *)(uintptr_t)strtoul(argv[1], NULL, 16);
-  t->pid = nxsched_gettid();
+  t->pid = gettid();
 
   /* Register ourselves BEFORE signalling the creator: this task may have
    * higher priority and call sys_task_wait/wait_notification immediately.
@@ -543,7 +544,7 @@ void sys_task_delete(void *task)
 {
   struct nx_task_s *t = task_slot_from_handle(task);
   bool self = (task == NULL) ||
-              ((pid_t)(uintptr_t)task - 1 == nxsched_gettid());
+              ((pid_t)(uintptr_t)task - 1 == gettid());
   int i;
 
   if (t != NULL)
@@ -584,7 +585,7 @@ void sys_task_delete(void *task)
 char *sys_task_name_get(void *task)
 {
 #if CONFIG_TASK_NAME_SIZE > 0
-  struct tcb_s *tcb = nxsched_get_tcb(task == NULL ? nxsched_gettid() :
+  struct tcb_s *tcb = nxsched_get_tcb(task == NULL ? gettid() :
                                       (pid_t)(uintptr_t)task - 1);
   char *name = tcb ? tcb->name : NULL;
 
@@ -605,12 +606,12 @@ void sys_task_list(char *pwrite_buf)
 
 int32_t sys_task_wait(uint32_t timeout_ms, void *msg_ptr)
 {
-  struct nx_task_s *t = task_slot_find(nxsched_gettid());
+  struct nx_task_s *t = task_slot_find(gettid());
   int ret;
 
   if (t == NULL || t->mbox == NULL)
     {
-      WTRACE("gdwifi: wait pid=%d NO MBOX\n", (int)nxsched_gettid());
+      WTRACE("gdwifi: wait pid=%d NO MBOX\n", (int)gettid());
       return OS_ERROR;
     }
 
@@ -669,7 +670,7 @@ int32_t sys_task_msg_num(void *task, uint8_t from_isr)
 
 os_task_t sys_current_task_handle_get(void)
 {
-  return pid_to_handle(nxsched_gettid());
+  return pid_to_handle(gettid());
 }
 
 int32_t sys_current_task_stack_depth(unsigned long cur_sp)
@@ -689,7 +690,7 @@ int sys_task_init_notification(void *task)
 
 int sys_task_wait_notification(int timeout)
 {
-  struct nx_task_s *t = task_slot_find(nxsched_gettid());
+  struct nx_task_s *t = task_slot_find(gettid());
   int count = 0;
   int sval;
 
@@ -744,7 +745,7 @@ uint8_t sys_task_exist(const uint8_t *name)
 
 void sys_priority_set(void *task, os_prio_t priority)
 {
-  pid_t pid = (task == NULL) ? nxsched_gettid() :
+  pid_t pid = (task == NULL) ? gettid() :
               (pid_t)(uintptr_t)task - 1;
   struct sched_param param;
 
@@ -754,7 +755,7 @@ void sys_priority_set(void *task, os_prio_t priority)
 
 os_prio_t sys_priority_get(void *task)
 {
-  pid_t pid = (task == NULL) ? nxsched_gettid() :
+  pid_t pid = (task == NULL) ? gettid() :
               (pid_t)(uintptr_t)task - 1;
   struct sched_param param;
 

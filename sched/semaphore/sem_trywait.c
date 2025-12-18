@@ -34,6 +34,7 @@
 #include <nuttx/init.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
+#include <unistd.h>
 
 #include "sched/sched.h"
 #include "semaphore/semaphore.h"
@@ -88,7 +89,7 @@ int nxsem_trywait_slow(FAR sem_t *sem)
               break;
             }
 
-          new = NXSEM_MAKE_MHOLDER(nxsched_gettid());
+          new = NXSEM_MAKE_MHOLDER(gettid());
         }
       else
         {

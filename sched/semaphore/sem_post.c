@@ -32,6 +32,7 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
+#include <unistd.h>
 
 #include "sched/sched.h"
 #include "semaphore/semaphore.h"
@@ -97,7 +98,7 @@ int nxsem_post_slow(FAR sem_t *sem)
 
   if (nxsem_drop_copied_waiters(sem) && mutex)
     {
-      atomic_set(NXSEM_MHOLDER(sem), NXSEM_MAKE_MHOLDER(nxsched_gettid()));
+      atomic_set(NXSEM_MHOLDER(sem), NXSEM_MAKE_MHOLDER(gettid()));
     }
 #endif
 
@@ -113,8 +114,7 @@ int nxsem_post_slow(FAR sem_t *sem)
 
       /* Mutex post from another thread is not allowed, unless
        * called from nxsem_reset.  The comparison uses the same encoding
-       * as the lock side so that a context whose id is -ESRCH, which is
-       * what a task being torn down reports, still matches its own lock.
+       * as the lock side so that the holder id always matches its own lock.
        *
        * Not for a mutex in user memory: user code can write the holder
        * word, and pthread_mutex_unlock() of a normal mutex can come from a
@@ -124,7 +124,7 @@ int nxsem_post_slow(FAR sem_t *sem)
       DEBUGASSERT(NXSEM_USER(sem) ||
                   mholder == (NXSEM_MBLOCKING_BIT | NXSEM_NO_MHOLDER) ||
                   (mholder & (~NXSEM_MBLOCKING_BIT)) ==
-                  NXSEM_MAKE_MHOLDER(nxsched_gettid()));
+                  NXSEM_MAKE_MHOLDER(gettid()));
 
       blocking = NXSEM_MBLOCKING(mholder);
 

@@ -42,6 +42,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/arch.h>
 #include <nuttx/tls_task.h>
+#include <unistd.h>
 
 #include "xtensa.h"
 #include "esp_attr.h"
@@ -1506,7 +1507,7 @@ static int32_t esp_task_ms_to_tick(uint32_t ms)
 
 static void *esp_task_get_current_task(void)
 {
-  pid_t pid = nxsched_gettid();
+  pid_t pid = gettid();
 
   return (void *)((uintptr_t)pid);
 }
