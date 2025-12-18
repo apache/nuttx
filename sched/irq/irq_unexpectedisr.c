@@ -51,8 +51,14 @@ int irq_unexpected_isr(int irq, FAR void *context, FAR void *arg)
   UNUSED(context);
   UNUSED(arg);
 
+#if defined(CONFIG_IRQ_UNEXPECTED_PANIC) || defined(CONFIG_ARCH_NOINTC)
   irq_save();
   _err("ERROR irq: %d\n", irq);
   PANIC();
-  return OK; /* Won't get here */
+#else
+  _err("ERROR irq: %d\n", irq);
+  up_disable_irq(irq);
+#endif
+
+  return OK;
 }

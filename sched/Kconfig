@@ -396,6 +396,16 @@ config PREALLOC_IRQCHAIN
 
 endif # IRQCHAIN
 
+config IRQ_UNEXPECTED_PANIC
+	bool "Panic when an unexpected IRQ occurs"
+	default y
+	depends on !ARCH_NOINTC
+	---help---
+		An unexpected IRQ is an interrupt with no handler attached.  If
+		selected, the system panics when one occurs (the default behavior).
+		If not selected, the error is logged and the IRQ is disabled with
+		up_disable_irq() so that the system keeps running.
+
 config IRQ_NWORKS
 	int "Max num of active irq wqueue"
 	default 8
