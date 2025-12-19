@@ -129,7 +129,7 @@ static struct work_s g_wkfragtimeout;
 
 /* Remember the number of I/O buffers currently in reassembly cache */
 
-static uint8_t       g_bufoccupy;
+static uint16_t      g_bufoccupy;
 
 /* Queue header definition, it links all fragments of all NICs by ascending
  * ipid.
