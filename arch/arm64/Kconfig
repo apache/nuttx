@@ -114,6 +114,7 @@ config ARCH_CHIP_QEMU
 	select ARCH_HAVE_TEXT_HEAP
 	select ARM64_HAVE_PSCI
 	select ARCH_HAVE_IRQPRIO
+	select ARCH_HAVE_SHADOWSTACK
 	---help---
 		QEMU virt platform (ARMv8a)
 

@@ -205,6 +205,14 @@ static pid_t arm64_fork_direct(bool vfork, struct tcb_s *parent,
   newsp  = context->sp + offset;
   newfp  = arm64_fork_reloc(parent, context->fp, context->sp, offset);
 
+#ifdef CONFIG_ARCH_SHADOW_STACK
+  DEBUGASSERT(context->regs[REG_X18] >= parent->shadow_base_ptr);
+  DEBUGASSERT(context->regs[REG_X18] <= parent->shadow_top_ptr);
+  stackutil = context->regs[REG_X18] - parent->shadow_base_ptr;
+  memcpy((void *)child->shadow_base_ptr, (void *)parent->shadow_base_ptr,
+         stackutil);
+#endif
+
   /* Update the stack pointer, frame pointer, and volatile registers.  When
    * the child TCB was initialized, all of the values were set to zero.
    * up_initial_state() altered a few values, but the return value in R0
@@ -244,6 +252,10 @@ static pid_t arm64_fork_direct(bool vfork, struct tcb_s *parent,
   child->xcp.regs[REG_X27]    = context->regs[REG_X27];
   child->xcp.regs[REG_X28]    = context->regs[REG_X28];
   child->xcp.regs[REG_FP]     = newfp;
+
+#ifdef CONFIG_ARCH_SHADOW_STACK
+  child->xcp.regs[REG_X18]    = child->shadow_base_ptr + stackutil;
+#endif
 
 #if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
   child->xcp.regs[REG_SPSR]   = SPSR_MODE_EL3H;
