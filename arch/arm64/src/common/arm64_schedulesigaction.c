@@ -78,6 +78,10 @@ static void arm64_init_signal_process(struct tcb_s *tcb, uint64_t *regs)
   tcb->xcp.regs[REG_SP_ELX] = regs[REG_SP_ELX] - XCPTCONTEXT_SIZE;
   tcb->xcp.regs[REG_SCTLR_EL1] = regs[REG_SCTLR_EL1];
   tcb->xcp.regs[REG_TPIDR_EL0] = regs[REG_TPIDR_EL0];
+
+#ifdef CONFIG_ARCH_SHADOW_STACK
+  tcb->xcp.regs[REG_X18]    = regs[REG_X18];
+#endif
 }
 
 /****************************************************************************
