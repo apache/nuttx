@@ -49,7 +49,7 @@ if(CONFIG_ARCH_SIM)
       ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h > ${WRAP_LD_CMD}tmp
     COMMAND
       bash -c
-      "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /-Wl,--wrap=/g' ${WRAP_LD_CMD}tmp > ${WRAP_LD_CMD}"
+      "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap=/-Wl,--wrap=/g' ${WRAP_LD_CMD}tmp > ${WRAP_LD_CMD}"
     DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h
     VERBATIM)
 
@@ -70,7 +70,7 @@ else()
     OUTPUT ${SYSCALLWRAPS}
     COMMAND
       bash -c
-      "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /--wrap=/g' ${SYSCALLWRAPS}tmp > ${SYSCALLWRAPS}"
+      "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' ${SYSCALLWRAPS}tmp > ${SYSCALLWRAPS}"
     DEPENDS ${SYSCALLWRAPS}tmp wrapsymbol
     VERBATIM)
 
