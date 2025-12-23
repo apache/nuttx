@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/include/armv7-a/irq.h
+ * arch/arm/include/arm_a_r/irq.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -24,8 +24,8 @@
  * through nuttx/irq.h
  */
 
-#ifndef __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H
-#define __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H
+#ifndef __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H
+#define __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H
 
 /****************************************************************************
  * Included Files
@@ -44,7 +44,11 @@
  ****************************************************************************/
 
 #ifdef __ghs__
-#  define __ARM_ARCH 7
+#  if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV7R)
+#    define __ARM_ARCH 7
+#  elif defined(CONFIG_ARCH_ARMV8R)
+#    define __ARM_ARCH 8
+#  endif
 #endif
 
 /* IRQ Stack Frame Format:
@@ -216,7 +220,7 @@
 #ifdef CONFIG_LIB_SYSCALL
 struct xcpt_syscall_s
 {
-#ifdef CONFIG_BUILD_KERNEL
+#ifndef CONFIG_BUILD_FLAT
   uint32_t cpsr;        /* The CPSR value */
 #endif
   uint32_t sysreturn;   /* The return PC */
@@ -251,7 +255,7 @@ struct xcptcontext
 
   uint32_t *saved_regs;
 
-#ifdef CONFIG_BUILD_KERNEL
+#ifndef CONFIG_BUILD_FLAT
   /* This is the saved address to use when returning from a user-space
    * signal handler.
    */
@@ -366,6 +370,7 @@ static inline_function irqstate_t irqstate(void)
 /* Disable IRQs and return the previous IRQ state */
 
 noinstrument_function static inline_function irqstate_t up_irq_save(void)
+#if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV7R) || defined(CONFIG_ARCH_ARMV8R)
 {
   unsigned int cpsr;
 
@@ -384,10 +389,26 @@ noinstrument_function static inline_function irqstate_t up_irq_save(void)
 
   return cpsr;
 }
+#else
+{
+  unsigned int cpsr;
+  unsigned int temp;
+  __asm__ __volatile__
+    (
+     "\tmrs    %0, cpsr\n"
+     "\torr    %1, %0, #128\n"
+     "\tmsr    cpsr_c, %1"
+     : "=r" (cpsr), "=r" (temp)
+     :
+     : "cc", "memory");
+  return cpsr;
+}
+#endif
 
 /* Enable IRQs and return the previous IRQ state */
 
 static inline_function irqstate_t up_irq_enable(void)
+#if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV7R) || defined(CONFIG_ARCH_ARMV8R)
 {
   unsigned int cpsr;
 
@@ -408,23 +429,27 @@ static inline_function irqstate_t up_irq_enable(void)
 
   return cpsr;
 }
+#else
+{
+  unsigned int cpsr;
+  unsigned int temp;
+  __asm__ __volatile__
+    (
+     "\tmrs    %0, cpsr\n"
+     "\tbic    %1, %0, #128\n"
+     "\tmsr    cpsr_c, %1"
+     : "=r" (cpsr), "=r" (temp)
+     :
+     : "cc", "memory");
+  return cpsr;
+}
+#endif
 
 /* Disable IRQs and return the previous IRQ state */
 
 static inline_function irqstate_t up_irq_disable(void)
 {
-  unsigned int cpsr;
-
-  __asm__ __volatile__
-    (
-      "\tmrs    %0, cpsr\n"
-      "\tcpsid  i\n"
-      : "=r" (cpsr)
-      :
-      : "memory"
-    );
-
-  return cpsr;
+  return up_irq_save();
 }
 
 /* Restore saved IRQ & FIQ state */
@@ -503,4 +528,4 @@ extern "C"
 #endif
 #endif /* __ASSEMBLY__ */
 
-#endif /* __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H */
+#endif /* __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H */
