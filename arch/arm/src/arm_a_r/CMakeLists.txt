@@ -19,9 +19,10 @@
 # the License.
 #
 # ##############################################################################
+set(CSRCS arm_vectors.S)
 
 if(CONFIG_ENABLE_ALL_SIGNALS)
-  set(CSRCS arm_schedulesigaction.c arm_sigdeliver.c)
+  list(APPEND arm_schedulesigaction.c arm_sigdeliver.c)
 endif()
 
 if(CONFIG_ARCH_HAVE_DEBUG)
