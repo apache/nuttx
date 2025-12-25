@@ -27,7 +27,7 @@ target_sources(nuttx PRIVATE arm_vectortab.S)
 
 # Common assembly language files
 
-list(APPEND SRCS arm_cpuhead.S arm_vectors.S arm_saveusercontext.S)
+list(APPEND SRCS arm_cpuhead.S arm_saveusercontext.S)
 
 # Common C source files
 
