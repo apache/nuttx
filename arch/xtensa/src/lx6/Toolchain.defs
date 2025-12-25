@@ -119,7 +119,7 @@ ifeq ($(CONFIG_COVERAGE_ALL),y)
       ifneq ($(wildcard $(TOPDIR)/default.profdata),)
         ARCHOPTIMIZATION += -fprofile-use
       else
-        ARCHOPTIMIZATION += -fprofile-generate
+        ARCHOPTIMIZATION += -fprofile-generate -fprofile-update=atomic
       endif
     endif
   endif
