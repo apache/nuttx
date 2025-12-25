@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-r/arm_vectors.S
+ * arch/arm/src/arm_a_r/arm_vectors.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -28,6 +28,7 @@
 #include <nuttx/irq.h>
 
 #include "arm.h"
+#include "chip.h"
 
 	.file	"arm_vectors.S"
 
@@ -53,9 +54,15 @@
  ****************************************************************************/
 
 #if !defined(CONFIG_SMP) && CONFIG_ARCH_INTERRUPTSTACK > 7
+#ifdef __ghs__
+	.macro	setirqstack tmp1 tmp2
+	ldr		sp, .Lirqstacktop		/* SP = IRQ stack top */
+	.endm
+#else
 	.macro	setirqstack, tmp1, tmp2
 	ldr		sp, .Lirqstacktop		/* SP = IRQ stack top */
 	.endm
+#endif
 #endif
 
 /****************************************************************************
@@ -68,9 +75,15 @@
  ****************************************************************************/
 
 #if !defined(CONFIG_SMP) && CONFIG_ARCH_INTERRUPTSTACK > 7
+#ifdef __ghs__
+	.macro	setfiqstack tmp1 tmp2
+	ldr		sp, .Lfiqstacktop		/* SP = FIQ stack top */
+	.endm
+#else
 	.macro	setfiqstack, tmp1, tmp2
 	ldr		sp, .Lfiqstacktop		/* SP = FIQ stack top */
 	.endm
+#endif
 #endif
 
 /****************************************************************************
@@ -82,6 +95,26 @@
  ****************************************************************************/
 
 #ifdef CONFIG_ARCH_FPU
+#ifdef __ghs__
+	.macro	savefpu out tmp
+	/* Store all floating point registers.  Registers are stored in numeric order,
+	 * s0, s1, ... in increasing address order.
+	 */
+
+	/* Store the floating point control and status register. */
+
+	vmrs		tmp, fpscr			/* Fetch the FPSCR */
+	str		tmp, [out, #-4]! 		/* Save the floating point control and status register */
+
+#ifdef CONFIG_ARM_DPFPU32
+	vstmdb.64	out!, {d16-d31}		/* Save the full FP context */
+	vstmdb.64	out!, {d0-d15}
+#else
+	vstmdb		out!, {s0-s31}			/* Save the full FP context */
+#endif
+
+	.endm
+#else /* __ghs__ */
 	.macro	savefpu, out, tmp
 	/* Store all floating point registers.  Registers are stored in numeric order,
 	 * s0, s1, ... in increasing address order.
@@ -100,6 +133,7 @@
 #endif
 
 	.endm
+#endif /* __ghs__ */
 #endif
 
 /****************************************************************************
@@ -111,6 +145,27 @@
  ****************************************************************************/
 
 #ifdef CONFIG_ARCH_FPU
+#ifdef __ghs__
+	.macro	restorefpu in tmp
+	/* Load all floating point registers.  Registers are loaded in numeric order,
+	 * s0, s1, ... in increasing address order.
+	 */
+
+#ifdef CONFIG_ARM_DPFPU32
+	vldmia.64	in!, {d0-d15}			/* Restore the full FP context */
+	vldmia.64	in!, {d16-d31}
+#else
+	vldmia		in!, {s0-s31}			/* Restore the full FP context */
+#endif
+
+	/* Load the floating point control and status register.   At the end of the
+	 * vstmia, \in will point to the FPSCR storage location.
+	 */
+
+	ldr		tmp, [in], #4			/* Fetch the floating point control and status register */
+	vmsr		fpscr, tmp			/* Restore the FPSCR */
+	.endm
+#else
 	.macro	restorefpu, in, tmp
 	/* Load all floating point registers.  Registers are loaded in numeric order,
 	 * s0, s1, ... in increasing address order.
@@ -130,6 +185,7 @@
 	ldr		\tmp, [\in], #4			/* Fetch the floating point control and status register */
 	vmsr		fpscr, \tmp			/* Restore the FPSCR */
 	.endm
+#endif /* __ghs__ */
 #endif
 
 /****************************************************************************
@@ -137,7 +193,9 @@
  ****************************************************************************/
 
 	.text
+#ifndef __ghs__
 	.syntax	unified
+#endif
 	.arm
 
 /****************************************************************************
@@ -154,9 +212,15 @@
 
 	.globl	arm_decodeirq
 	.globl	arm_vectorirq
+#ifdef __ghs__
+	.type	arm_vectorirq, $function
+#else
 	.type	arm_vectorirq, %function
+#endif
 
 arm_vectorirq:
+	.cfi_sections	.debug_frame
+	.cfi_startproc
 
 	/* Save the LR and SPSR onto the SYS mode stack before switch. */
 
@@ -165,10 +229,10 @@ arm_vectorirq:
 
 	/* Switch to SYS mode */
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
-	cpsid		if, #PSR_MODE_SYS
-#else
+#ifdef CONFIG_ARCH_HIPRI_INTERRUPT
 	cpsid		i, #PSR_MODE_SYS
+#else
+	cpsid		if, #PSR_MODE_SYS
 #endif
 
 	/* Create a context structure.  First set aside a stack frame
@@ -218,6 +282,11 @@ arm_vectorirq:
 #endif
 
 	bic		sp, sp, #7			/* Force 8-byte alignment */
+	mov		fp, r0
+	.cfi_def_cfa	fp, 0				/* Register in fp, so we just set fp as frame */
+	.cfi_offset	pc, REG_PC * 4
+	.cfi_offset	sp, REG_SP * 4
+	.cfi_offset	lr, REG_LR * 4
 	bl		arm_decodeirq			/* Call the handler */
 	mov		sp, r4				/* Restore the possibly unaligned stack pointer */
 
@@ -251,9 +320,14 @@ arm_vectorirq:
 .Lirqstacktop:
 	.word	g_intstacktop
 #endif
+	.cfi_endproc
 	.size	arm_vectorirq, . - arm_vectorirq
 
+#ifdef __ghs__
+	.align	32
+#else
 	.align	5
+#endif
 
 /****************************************************************************
  * Function: arm_vectorsvc
@@ -265,7 +339,11 @@ arm_vectorirq:
 
 	.globl	arm_syscall
 	.globl	arm_vectorsvc
+#ifdef __ghs__
+	.type	arm_vectorsvc, $function
+#else
 	.type	arm_vectorsvc, %function
+#endif
 
 arm_vectorsvc:
 
@@ -275,10 +353,10 @@ arm_vectorsvc:
 
 	/* Switch to SYS mode */
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
-	cpsid		if, #PSR_MODE_SYS
-#else
+#ifdef CONFIG_ARCH_HIPRI_INTERRUPT
 	cpsid		i, #PSR_MODE_SYS
+#else
+	cpsid		if, #PSR_MODE_SYS
 #endif
 
 	/* Create a context structure.  First set aside a stack frame
@@ -360,7 +438,11 @@ arm_vectorsvc:
 	rfeia		r14
 	.size	arm_vectorsvc, . - arm_vectorsvc
 
+#ifdef __ghs__
+	.align	32
+#else
 	.align	5
+#endif
 
 /****************************************************************************
  * Name: arm_vectordata
@@ -375,7 +457,11 @@ arm_vectorsvc:
 
 	.globl	arm_dataabort
 	.globl	arm_vectordata
+#ifdef __ghs__
+	.type	arm_vectordata, $function
+#else
 	.type	arm_vectordata, %function
+#endif
 
 arm_vectordata:
 	.cfi_sections	.debug_frame
@@ -388,10 +474,10 @@ arm_vectordata:
 
 	/* Switch to SYS mode */
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
-	cpsid		if, #PSR_MODE_SYS
-#else
+#ifdef CONFIG_ARCH_HIPRI_INTERRUPT
 	cpsid		i, #PSR_MODE_SYS
+#else
+	cpsid		if, #PSR_MODE_SYS
 #endif
 
 	/* Create a context structure.  First set aside a stack frame
@@ -417,12 +503,13 @@ arm_vectordata:
 	 * void arm_dataabort(struct xcptcontext *xcp)
 	 */
 
+	mov		fp, #0				/* Init frame pointer */
 	mov		r0, sp				/* Get r0=xcp */
 	mrc		CP15_DFAR(r1)			/* Get R1=DFAR */
 	mrc		CP15_DFSR(r2)			/* Get r2=DFSR */
 	mov		r4, sp				/* Save the SP in a preserved register */
 	bic		sp, sp, #7			/* Force 8-byte alignment */
-	mov		fp, r0
+	mov		fp, r0				/* Init frame pointer */
 	.cfi_def_cfa	fp, 0				/* Register in fp, so we just set fp as frame */
 	.cfi_offset	pc, REG_PC * 4
 	.cfi_offset	sp, REG_SP * 4
@@ -458,7 +545,11 @@ arm_vectordata:
 	.cfi_endproc
 	.size	arm_vectordata, . - arm_vectordata
 
+#ifdef __ghs__
+	.align	32
+#else
 	.align	5
+#endif
 
 /****************************************************************************
  * Name: arm_vectorprefetch
@@ -473,7 +564,11 @@ arm_vectordata:
 
 	.globl	arm_prefetchabort
 	.globl	arm_vectorprefetch
+#ifdef __ghs__
+	.type	arm_vectorprefetch, $function
+#else
 	.type	arm_vectorprefetch, %function
+#endif
 
 arm_vectorprefetch:
 	.cfi_sections	.debug_frame
@@ -509,12 +604,13 @@ arm_vectorprefetch:
 	 * void arm_prefetchabort(struct xcptcontext *xcp)
 	 */
 
+	mov		fp, #0				/* Init frame pointer */
 	mov		r0, sp				/* Get r0=xcp */
 	mrc		CP15_IFAR(r1)			/* Get R1=IFAR */
 	mrc		CP15_IFSR(r2)			/* Get r2=IFSR */
 	mov		r4, sp				/* Save the SP in a preserved register */
 	bic		sp, sp, #7			/* Force 8-byte alignment */
-	mov		fp, r0
+	mov		fp, r0				/* Init frame pointer */
 	.cfi_def_cfa	fp, 0				/* Register in fp, so we just set fp as frame */
 	.cfi_offset	pc, REG_PC * 4
 	.cfi_offset	sp, REG_SP * 4
@@ -550,7 +646,11 @@ arm_vectorprefetch:
 	.cfi_endproc
 	.size	arm_vectorprefetch, . - arm_vectorprefetch
 
+#ifdef __ghs__
+	.align	32
+#else
 	.align	5
+#endif
 
 /****************************************************************************
  * Name: arm_vectorundefinsn
@@ -563,7 +663,11 @@ arm_vectorprefetch:
 
 	.globl	arm_undefinedinsn
 	.globl	arm_vectorundefinsn
+#ifdef __ghs__
+	.type	arm_vectorundefinsn, $function
+#else
 	.type	arm_vectorundefinsn, %function
+#endif
 
 arm_vectorundefinsn:
 	.cfi_sections	.debug_frame
@@ -598,10 +702,11 @@ arm_vectorundefinsn:
 	 * void arm_undefinedinsn(struct xcptcontext *xcp)
 	 */
 
+	mov		fp, #0				/* Init frame pointer */
 	mov		r0, sp				/* Get r0=xcp */
 	mov		r4, sp				/* Save the SP in a preserved register */
 	bic		sp, sp, #7			/* Force 8-byte alignment */
-	mov		fp, r0
+	mov		fp, r0				/* Init frame pointer */
 	.cfi_def_cfa	fp, 0				/* Register in fp, so we just set fp as frame */
 	.cfi_offset	pc, REG_PC * 4
 	.cfi_offset	sp, REG_SP * 4
@@ -637,7 +742,11 @@ arm_vectorundefinsn:
 	.cfi_endproc
 	.size	arm_vectorundefinsn, . - arm_vectorundefinsn
 
+#ifdef __ghs__
+	.align	32
+#else
 	.align	5
+#endif
 
 /****************************************************************************
  * Name: arm_vectorfiq
@@ -648,16 +757,20 @@ arm_vectorundefinsn:
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#ifdef CONFIG_ARCH_HIPRI_INTERRUPT
 	.globl	arm_decodefiq
 #endif
 	.globl	arm_vectorfiq
+#ifdef __ghs__
+	.type	arm_vectorfiq, $function
+#else
 	.type	arm_vectorfiq, %function
+#endif
 
 arm_vectorfiq:
 	.cfi_sections	.debug_frame
 	.cfi_startproc
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#ifdef CONFIG_ARCH_HIPRI_INTERRUPT
 
 	/* Save the LR and SPSR onto the SYS mode stack before switch. */
 
@@ -687,6 +800,7 @@ arm_vectorfiq:
 
 	/* Then call the FIQ handler with interrupts disabled. */
 
+	mov		fp, #0				/* Init frame pointer */
 	mov		r0, sp				/* Get r0=xcp */
 
 	mov		r4, sp				/* Save the SP in a preserved register */
@@ -698,7 +812,7 @@ arm_vectorfiq:
 #endif
 
 	bic		sp, sp, #7			/* Force 8-byte alignment */
-	mov		fp, r0
+	mov		fp, r0				/* Init frame pointer */
 	.cfi_def_cfa	fp, 0				/* Register in fp, so we just set fp as frame */
 	.cfi_offset	pc, REG_PC * 4
 	.cfi_offset	sp, REG_SP * 4
@@ -756,7 +870,12 @@ arm_vectorfiq:
  ****************************************************************************/
 
 	.globl	arm_vectoraddrexcptn
+#ifdef __ghs__
+	.type	arm_vectoraddrexcptn, $function
+#else
 	.type	arm_vectoraddrexcptn, %function
+#endif
+
 arm_vectoraddrexcptn:
 	b		arm_vectoraddrexcptn
 	.size	arm_vectoraddrexcptn, . - arm_vectoraddrexcptn
@@ -770,9 +889,17 @@ arm_vectoraddrexcptn:
 	.balign	8
 
 	.globl	g_intstackalloc
+#ifdef __ghs__
+	.type	g_intstackalloc, $object
+#else
 	.type	g_intstackalloc, object
+#endif
 	.globl	g_intstacktop
+#ifdef __ghs__
+	.type	g_intstacktop, $object
+#else
 	.type	g_intstacktop, object
+#endif
 
 g_intstackalloc:
 	.skip	((CONFIG_ARCH_INTERRUPTSTACK + 4) & ~7)
@@ -784,11 +911,19 @@ g_intstacktop:
  *  Name: g_fiqstackalloc/g_fiqstacktop
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#if defined(CONFIG_ARCH_TRUSTZONE_SECURE) || defined(CONFIG_ARCH_HIPRI_INTERRUPT)
 	.globl	g_fiqstackalloc
+#ifdef __ghs__
+	.type	g_fiqstackalloc, $object
+#else
 	.type	g_fiqstackalloc, object
+#endif
 	.globl	g_fiqstacktop
+#ifdef __ghs__
+	.type	g_fiqstacktop, $object
+#else
 	.type	g_fiqstacktop, object
+#endif
 
 g_fiqstackalloc:
 	.skip	((CONFIG_ARCH_INTERRUPTSTACK + 4) & ~7)
