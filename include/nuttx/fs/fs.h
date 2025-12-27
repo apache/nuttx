@@ -41,6 +41,7 @@
 #include <time.h>
 #include <dirent.h>
 
+#include <nuttx/atomic.h>
 #include <nuttx/mutex.h>
 #include <nuttx/poll.h>
 #include <nuttx/semaphore.h>

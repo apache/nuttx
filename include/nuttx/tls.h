@@ -29,11 +29,8 @@
 
 #include <nuttx/config.h>
 
-#include <sys/types.h>
 #include <nuttx/compiler.h>
-
-#include <arch/arch.h>
-#include <arch/irq.h>
+#include <nuttx/sched.h>
 
 /****************************************************************************
  * Pre-processor Definitions
