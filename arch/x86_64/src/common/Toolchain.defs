@@ -186,16 +186,29 @@ ifeq ($(CONFIG_MM_KASAN_INSTRUMENT_ALL),y)
   endif
 endif
 
-CC = $(CROSSDEV)gcc
-CXX = $(CROSSDEV)g++
-CPP = $(CROSSDEV)gcc -E -P -x c
-LD = $(CROSSDEV)ld
-STRIP = $(CROSSDEV)strip --strip-unneeded
-AR = $(CROSSDEV)ar rcs
-UNAR = $(CROSSDEV)ar x
-NM = $(CROSSDEV)nm
-OBJCOPY = $(CROSSDEV)objcopy
-OBJDUMP = $(CROSSDEV)objdump
+ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),)
+  CC = $(CROSSDEV)gcc
+  CXX = $(CROSSDEV)g++
+  CPP = $(CROSSDEV)gcc -E -P -x c
+  LD = $(CROSSDEV)ld
+  STRIP = $(CROSSDEV)strip --strip-unneeded
+  AR = $(CROSSDEV)ar rcs
+  UNAR = $(CROSSDEV)ar x
+  NM = $(CROSSDEV)nm
+  OBJCOPY = $(CROSSDEV)objcopy
+  OBJDUMP = $(CROSSDEV)objdump
+else
+  CC = clang
+  CXX = clang++
+  CPP = clang -E -P -x c
+  LD = ld.lld
+  STRIP = llvm-strip --strip-unneeded
+  AR = llvm-ar rcs
+  UNAR = llvm-ar x
+  NM = llvm-nm
+  OBJCOPY = llvm-objcopy
+  OBJDUMP = llvm-objdump
+endif
 
 ifeq ($(CONFIG_ARCH_TOOLCHAIN_GNU),y)
   ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),)
@@ -280,6 +293,10 @@ CFLAGS := $(ARCHWARNINGS) $(ARCHOPTIMIZATION) $(ARCHCPUFLAGS) $(ARCHINCLUDES) $(
 CXXFLAGS := $(ARCHOPTIMIZATION) $(ARCHCXXFLAGS) $(ARCHXXINCLUDES) $(ARCHDEFINES) $(EXTRAFLAGS)
 CPPFLAGS := $(ARCHINCLUDES) $(ARCHDEFINES) $(EXTRAFLAGS)
 AFLAGS := $(CFLAGS) -D__ASSEMBLY__ -Wa,--divide
+
+ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),y)
+  AFLAGS += -fno-integrated-as
+endif
 
 # Loadable module definitions
 

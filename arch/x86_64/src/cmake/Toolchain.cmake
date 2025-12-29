@@ -42,18 +42,33 @@ endif()
 # --strip-unneeded keeps the symbols required for relocation processing
 # (CONFIG_BINFMT_ELF_RELOCATABLE binaries are loaded from ET_REL objects)
 
-set(CMAKE_C_COMPILER ${CROSSDEV}gcc)
-set(CMAKE_CXX_COMPILER ${CROSSDEV}g++)
-set(CMAKE_ASM_COMPILER ${CMAKE_C_COMPILER})
-set(CMAKE_PREPROCESSOR ${CROSSDEV}gcc -E -P -x c)
-set(CMAKE_STRIP ${CROSSDEV}strip --strip-unneeded)
-set(CMAKE_OBJCOPY ${CROSSDEV}objcopy)
-set(CMAKE_OBJDUMP ${CROSSDEV}objdump)
-set(CMAKE_LINKER ${CROSSDEV}ld)
-set(CMAKE_LD ${CROSSDEV}ld)
-set(CMAKE_AR ${CROSSDEV}ar)
-set(CMAKE_NM ${CROSSDEV}nm)
-set(CMAKE_RANLIB ${CROSSDEV}ranlib)
+if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+  set(CMAKE_ASM_COMPILER clang)
+  set(CMAKE_C_COMPILER clang)
+  set(CMAKE_CXX_COMPILER clang++)
+  set(CMAKE_PREPROCESSOR clang -E -P -x c)
+  set(CMAKE_STRIP llvm-strip --strip-unneeded)
+  set(CMAKE_OBJCOPY llvm-objcopy)
+  set(CMAKE_OBJDUMP llvm-objdump)
+  set(CMAKE_LINKER ld.lld)
+  set(CMAKE_LD ld.lld)
+  set(CMAKE_AR llvm-ar)
+  set(CMAKE_NM llvm-nm)
+  set(CMAKE_RANLIB llvm-ranlib)
+else()
+  set(CMAKE_C_COMPILER ${CROSSDEV}gcc)
+  set(CMAKE_CXX_COMPILER ${CROSSDEV}g++)
+  set(CMAKE_ASM_COMPILER ${CMAKE_C_COMPILER})
+  set(CMAKE_PREPROCESSOR ${CROSSDEV}gcc -E -P -x c)
+  set(CMAKE_STRIP ${CROSSDEV}strip --strip-unneeded)
+  set(CMAKE_OBJCOPY ${CROSSDEV}objcopy)
+  set(CMAKE_OBJDUMP ${CROSSDEV}objdump)
+  set(CMAKE_LINKER ${CROSSDEV}ld)
+  set(CMAKE_LD ${CROSSDEV}ld)
+  set(CMAKE_AR ${CROSSDEV}ar)
+  set(CMAKE_NM ${CROSSDEV}nm)
+  set(CMAKE_RANLIB ${CROSSDEV}ranlib)
+endif()
 
 # override the ARCHIVE command
 set(CMAKE_ARCHIVE_COMMAND "<CMAKE_AR> rcs <TARGET> <LINK_FLAGS> <OBJECTS>")
@@ -177,8 +192,13 @@ add_compile_options(
   -Wundef
   -Wno-attributes
   -Wno-unknown-pragmas
-  $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>
-  $<$<COMPILE_LANGUAGE:ASM>:-Wa,--divide>)
+  $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>)
+
+if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+  add_compile_options($<$<COMPILE_LANGUAGE:ASM>:-fno-integrated-as>)
+else()
+  add_compile_options($<$<COMPILE_LANGUAGE:ASM>:-Wa,--divide>)
+endif()
 
 # LLVM target definitions
 set(LLVM_ARCHTYPE "x86_64")
