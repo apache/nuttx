@@ -162,6 +162,21 @@ int arm_svcall(int irq, void *context, void *arg)
 
           rtcb->flags          &= ~TCB_FLAG_SYSCALL;
           nxsig_unmask_pendingsignal();
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* If this is the outermost SYSCALL and if there is a saved user
+           * stack pointer, then restore the user stack pointer on this
+           * final return to user code.
+           */
+
+          if (index == 0 && rtcb->xcp.ustkptr != NULL)
+            {
+              regs[REG_SP] = (uint32_t)rtcb->xcp.ustkptr;
+              memcpy(rtcb->xcp.ustkptr, regs, XCPTCONTEXT_SIZE);
+              rtcb->xcp.regs = rtcb->xcp.ustkptr;
+              rtcb->xcp.ustkptr = NULL;
+            }
+#endif
         }
         break;
 #endif
@@ -287,6 +302,40 @@ int arm_svcall(int irq, void *context, void *arg)
           regs[REG_R1]         = regs[REG_R2]; /* signal */
           regs[REG_R2]         = regs[REG_R3]; /* info */
           regs[REG_R3]         = regs[REG_R4]; /* ucontext */
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* If we are signalling a user process, then we must be operating
+           * on the kernel stack now.  We need to switch back to the user
+           * stack before dispatching the signal handler to the user code.
+           * The existence of an allocated kernel stack is sufficient
+           * information to make this decision.
+           */
+
+          if (rtcb->xcp.kstack != NULL && rtcb->xcp.ustkptr != NULL)
+            {
+              uint32_t usp;
+
+              DEBUGASSERT(rtcb->xcp.kstkptr == NULL);
+
+              /* Copy "info" into user stack */
+
+              usp = (uint32_t)rtcb->xcp.ustkptr;
+
+              /* Create a frame for info and copy the kernel info */
+
+              usp = usp - sizeof(siginfo_t);
+              memcpy((void *)usp, (void *)regs[REG_R2], sizeof(siginfo_t));
+
+              /* Now set the updated SP and user copy of "info" to R2 */
+
+              rtcb->xcp.kstkptr = (uint32_t *)regs;
+
+              regs[REG_SP] = usp + sizeof(siginfo_t);
+              regs[REG_R2] = usp;
+              memcpy((void *)regs[REG_SP], regs, XCPTCONTEXT_SIZE);
+              rtcb->xcp.regs = (void *)regs[REG_SP];
+            }
+#endif
         }
         break;
 #endif
@@ -317,6 +366,23 @@ int arm_svcall(int irq, void *context, void *arg)
           regs[REG_CONTROL]    = (getcontrol() & ~CONTROL_NPRIV) |
                                  CONTROL_PACBTI_MASK;
           rtcb->xcp.sigreturn  = 0;
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* We must enter here be using the user stack.  We need to switch
+           * to back to the kernel user stack before returning to the kernel
+           * mode signal trampoline.
+           */
+
+          if (rtcb->xcp.kstack != NULL && rtcb->xcp.kstkptr != NULL)
+            {
+              DEBUGASSERT(rtcb->xcp.kstkptr != NULL);
+
+              regs[REG_SP]      = (uint32_t)rtcb->xcp.kstkptr;
+              rtcb->xcp.kstkptr = NULL;
+
+              rtcb->xcp.regs = (void *)regs[REG_SP];
+              memcpy((void *)rtcb->xcp.regs, regs, XCPTCONTEXT_SIZE);
+            }
+#endif
         }
         break;
 #endif
@@ -385,6 +451,21 @@ int arm_svcall(int irq, void *context, void *arg)
           /* Indicate that we are in a syscall handler. */
 
           rtcb->flags         |= TCB_FLAG_SYSCALL;
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* If this is the first SYSCALL and if there is an allocated
+           * kernel stack, then switch to the kernel stack.
+           */
+
+          if (index == 0 && rtcb->xcp.kstack)
+            {
+              regs[REG_SP] = (uint32_t)rtcb->xcp.kstack +
+                             ARCH_KERNEL_STACKSIZE - XCPTCONTEXT_SIZE;
+              memcpy((void *)regs[REG_SP], rtcb->xcp.regs, XCPTCONTEXT_SIZE);
+              rtcb->xcp.ustkptr = rtcb->xcp.regs;
+              rtcb->xcp.regs = (void *)regs[REG_SP];
+            }
+#endif
 #else
           svcerr("ERROR: Bad SYS call: %" PRId32 "\n", regs[REG_R0]);
 #endif
