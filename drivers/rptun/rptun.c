@@ -779,7 +779,7 @@ rptun_create_heap(FAR struct rptun_priv_s *priv, FAR char *name,
       config.nokasan   = true;
       config.allocheap = true;
 
-      heap = mm_initialize_heap(&config);
+      mm_initialize_heap(&config, &heap);
       if (heap != NULL)
         {
           rptuninfo("INFO: heap=%p name=%s va=%p size=%zu\n",

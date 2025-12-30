@@ -68,7 +68,7 @@ void kmm_initialize(FAR void *heap_start, size_t heap_size)
   config.name  = "Kmem";
   config.start = heap_start;
   config.size  = heap_size;
-  g_kmmheap    = mm_initialize_pool(&config, NULL);
+  mm_initialize_pool(&config, NULL, &g_kmmheap);
 }
 
 #endif /* CONFIG_MM_KERNEL_HEAP */

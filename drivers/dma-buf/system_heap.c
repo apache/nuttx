@@ -126,7 +126,7 @@ system_heap_reserve_initialize(void)
   config.start = p;
   config.size = CONFIG_DMABUF_SYSTEM_HEAP_RESERVE_SIZE;
   config.allocheap = false;
-  mm = mm_initialize_heap(&config);
+  mm_initialize_heap(&config, &mm);
   return mm;
 }
 

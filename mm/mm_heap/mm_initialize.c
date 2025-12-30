@@ -261,18 +261,18 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
  *
  * Input Parameters:
  *   config - The heap config structure
+ *   heap - The heap instance
  *
  * Returned Value:
- *   Return the address of a new heap instance.
+ *   None
  *
  * Assumptions:
  *
  ****************************************************************************/
 
-FAR struct mm_heap_s *
-mm_initialize_heap(FAR const struct mm_heap_config_s *config)
+void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
+                        FAR struct mm_heap_s **heap)
 {
-  FAR struct mm_heap_s *heap;
   FAR const char *name = config->name;
   FAR void *heapstart = config->start;
   size_t heapsize = config->size;
@@ -290,7 +290,7 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
       /* Reserve a block space for mm_heap_s context */
 
       DEBUGASSERT(heapsize > sizeof(struct mm_heap_s));
-      heap = (FAR struct mm_heap_s *)heap_adj;
+      *heap = (FAR struct mm_heap_s *)heap_adj;
       heapsize -= sizeof(struct mm_heap_s);
       heapstart = (FAR char *)heap_adj + sizeof(struct mm_heap_s);
 
@@ -300,61 +300,59 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
     {
       /* malloc() alignment is sufficient, and memalign() adds code */
 
-      heap = lib_malloc(sizeof(struct mm_heap_s));
-      if (heap == NULL)
+      *heap = lib_malloc(sizeof(struct mm_heap_s));
+      if (*heap == NULL)
         {
-          return NULL;
+          return;
         }
     }
 
   /* Set up global variables */
 
-  memset(heap, 0, sizeof(struct mm_heap_s));
-  heap->mm_nokasan = config->nokasan;
+  memset(*heap, 0, sizeof(struct mm_heap_s));
+  (*heap)->mm_nokasan = config->nokasan;
 
 #ifdef CONFIG_MM_TASK_HEAP
-  heap->mm_refs = 1;
+  (*heap)->mm_refs = 1;
 #endif
 
   /* Initialize the node array */
 
   for (i = 1; i < MM_NNODES; i++)
     {
-      heap->mm_nodelist[i - 1].flink = &heap->mm_nodelist[i];
-      heap->mm_nodelist[i].blink     = &heap->mm_nodelist[i - 1];
+      (*heap)->mm_nodelist[i - 1].flink = &(*heap)->mm_nodelist[i];
+      (*heap)->mm_nodelist[i].blink     = &(*heap)->mm_nodelist[i - 1];
     }
 
   /* Initialize the malloc mutex to one (to support one-at-
    * a-time access to private data sets).
    */
 
-  nxmutex_init(&heap->mm_lock);
+  nxmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
-  nxmutex_init(&heap->mm_brklock);
+  nxmutex_init(&(*heap)->mm_brklock);
 #endif
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
 #  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-  heap->mm_procfs.name = name;
-  heap->mm_procfs.heap = heap;
+  (*heap)->mm_procfs.name = name;
+  (*heap)->mm_procfs.heap = *heap;
 #    ifdef CONFIG_MM_RECORD_STACK_DEFAULT
-  heap->mm_procfs.backtrace = true;
+  (*heap)->mm_procfs.backtrace = true;
 #    endif
 #  endif
 #endif
 
   /* Add the initial region of memory to the heap */
 
-  heap->mm_curused = sizeof(struct mm_heap_s);
-  mm_addregion(heap, heapstart, heapsize);
+  (*heap)->mm_curused = sizeof(struct mm_heap_s);
+  mm_addregion(*heap, heapstart, heapsize);
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
 #  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-  procfs_register_meminfo(&heap->mm_procfs);
+  procfs_register_meminfo(&(*heap)->mm_procfs);
 #  endif
 #endif
-
-  return heap;
 }
 
 #ifdef CONFIG_MM_TASK_HEAP
@@ -373,11 +371,10 @@ unsigned int mm_heap_ref(FAR struct mm_heap_s *heap, int delta)
 #endif
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
-FAR struct mm_heap_s *
-mm_initialize_pool(FAR const struct mm_heap_config_s *config,
-                   FAR const struct mm_pool_config_s *poolconfig)
+void mm_initialize_pool(FAR const struct mm_heap_config_s *config,
+                        FAR const struct mm_pool_config_s *poolconfig,
+                        FAR struct mm_heap_s **heap)
 {
-  FAR struct mm_heap_s *heap;
 #if CONFIG_MM_HEAP_MEMPOOL_THRESHOLD > 0
   size_t poolsize[MEMPOOL_NPOOLS];
 #endif
@@ -432,22 +429,20 @@ mm_initialize_pool(FAR const struct mm_heap_config_s *config,
     }
 #endif
 
-  heap = mm_initialize_heap(config);
+  mm_initialize_heap(config, heap);
 
   /* Initialize the multiple mempool in heap */
 
-  heap->mm_threshold = def.threshold;
+  (*heap)->mm_threshold = def.threshold;
   if (def.poolsize != NULL && def.npools != 0)
     {
-      heap->mm_mpool = mempool_multiple_init(config->name,
-                                            &def,
-                                            mempool_memalign,
-                                            mempool_malloc_size,
-                                            mempool_free,
-                                            heap);
+      (*heap)->mm_mpool = mempool_multiple_init(config->name,
+                                                &def,
+                                                mempool_memalign,
+                                                mempool_malloc_size,
+                                                mempool_free,
+                                                *heap);
     }
-
-  return heap;
 }
 #endif
 
