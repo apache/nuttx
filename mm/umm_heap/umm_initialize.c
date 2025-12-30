@@ -93,10 +93,10 @@ void umm_initialize(FAR void *heap_start, size_t heap_size)
   config.size  = heap_size;
 #ifdef CONFIG_BUILD_KERNEL
   config.nokasan = true;
-  USR_HEAP = mm_initialize_pool(&config, NULL);
+  mm_initialize_pool(&config, NULL, &USR_HEAP);
 #else
   config.name = "Umem";
-  USR_HEAP = mm_initialize_pool(&config, NULL);
+  mm_initialize_pool(&config, NULL, &USR_HEAP);
 #endif
 }
 

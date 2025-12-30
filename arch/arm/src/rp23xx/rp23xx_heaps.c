@@ -172,7 +172,7 @@ void up_extraheaps_init(void)
       config.name  = "psram";
       config.start = PSRAM_START;
       config.size  = psram_size;
-      g_psramheap  = mm_initialize_heap(&config);
+      mm_initialize_heap(&config, &g_psramheap);
     }
 }
 #endif
