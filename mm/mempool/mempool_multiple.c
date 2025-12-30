@@ -741,9 +741,9 @@ mempool_multiple_init(FAR const char *name,
                                                 pools[i].initialbase);
                 }
 
-              while (i-- >= 1u)
+              while (i > 0u)
                 {
-                  mempool_multiple_deinit_pool(pools + i);
+                  mempool_multiple_deinit_pool(pools + --i);
                 }
 
               free(arg, mpool);
