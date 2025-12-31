@@ -195,18 +195,6 @@ static void mempool_foreach(FAR struct mempool_s *pool,
   FAR char *base;
   size_t nblks;
 
-  if (pool->ibase != NULL)
-    {
-      nblks = pool->interruptsize / blocksize;
-      while (nblks--)
-        {
-          record = (FAR struct mempool_record_s *)
-                   (pool->ibase + nblks * blocksize);
-
-          callback(pool, record, input, output);
-        }
-    }
-
   if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
     {
       if (pool->initialbase != NULL)
@@ -395,7 +383,7 @@ static void mempool_check_callback(FAR struct mempool_s *pool,
  * Description:
  *   Initialize a memory pool.
  *   The user needs to specify the initialization information of mempool
- *   including blocksize, initialsize, expandsize, interruptsize.
+ *   including blocksize, initialsize, expandsize.
  *   This function is also used to auto init the mempool if user do not
  *   call the mempool_init() explicitly.
  *   And if user do not specified the `priv`, `alloc`, `free` and `check`
@@ -438,44 +426,20 @@ int mempool_init(FAR struct mempool_s *pool)
             }
 
           sq_init(&pool->queue);
-          sq_init(&pool->iqueue);
           sq_init(&pool->equeue);
           pool->nalloc = 0;
 
           /* Without an alloc callback the pool has no memory for its
-           * interrupt reserve, for its initial blocks when there is no
-           * initialbase, or to expand with.
+           * initial blocks when there is no initialbase, or to expand
+           * with.
            */
 
           if (pool->alloc == NULL &&
-              (pool->interruptsize >= blocksize ||
-               (pool->initialbase == NULL &&
+              ((pool->initialbase == NULL &&
                 pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE) ||
                pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE))
             {
               ret = -EINVAL;
-            }
-
-          if (ret >= 0 && pool->interruptsize >= blocksize)
-            {
-              size_t ninterrupt = pool->interruptsize / blocksize;
-              size_t size = ninterrupt * blocksize;
-
-              pool->ibase = pool->alloc(pool, size);
-              if (pool->ibase == NULL)
-                {
-                  ret = -ENOMEM;
-                }
-              else
-                {
-                  mempool_add_queue(pool, &pool->iqueue,
-                                    pool->ibase, ninterrupt, blocksize);
-                  kasan_poison(pool->ibase, size);
-                }
-            }
-          else
-            {
-              pool->ibase = NULL;
             }
 
           if (ret >= 0 &&
@@ -491,11 +455,6 @@ int mempool_init(FAR struct mempool_s *pool)
                   base = pool->alloc(pool, size);
                   if (base == NULL)
                     {
-                      if (pool->ibase)
-                        {
-                          pool->free(pool, pool->ibase);
-                        }
-
                       ret = -ENOMEM;
                     }
                   else
@@ -589,15 +548,20 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
             {
               if (up_interrupt_context())
                 {
-                  blk = mempool_remove_queue(pool, &pool->iqueue);
-                  if (blk == NULL)
+                  size_t nexpand = (pool->expandsize -
+                                    MEMPOOL_HEADER_SIZE) / blocksize;
+                  size_t size = nexpand * blocksize +
+                                MEMPOOL_HEADER_SIZE;
+                  FAR char *base = pool->alloc(pool, size);
+
+                  if (base != NULL)
                     {
                       spin_unlock_irqrestore(&pool->lock, flags);
                     }
                 }
               else
                 {
-                  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+                  int ret;
 
                   spin_unlock_irqrestore(&pool->lock, flags);
                   if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
@@ -621,22 +585,13 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
                     }
                   else if (mempool_can_wait(pool) && timeout)
                     {
-                      int ret;
+                      ret = nxsem_tickwait_uninterruptible
+                              (&pool->waitsem, MSEC2TICK(timeout));
+                    }
 
-                      if (timeout == UINT_MAX)
-                        {
-                          ret = nxsem_wait_uninterruptible(&pool->waitsem);
-                        }
-                      else
-                        {
-                          ret = nxsem_tickwait_uninterruptible
-                                  (&pool->waitsem, MSEC2TICK(timeout));
-                        }
-
-                      if (ret >= 0)
-                        {
-                          retry = true;
-                        }
+                  if (ret >= 0)
+                    {
+                      retry = true;
                     }
                 }
             }
@@ -737,22 +692,7 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
   memset(blk, MM_FREE_MAGIC, pool->blocksize);
 #endif
 
-  if (pool->ibase)
-    {
-      if ((FAR char *)blk >= pool->ibase &&
-          (FAR char *)blk < pool->ibase + pool->interruptsize)
-        {
-          sq_addlast(blk, &pool->iqueue);
-        }
-      else
-        {
-          sq_addlast(blk, &pool->queue);
-        }
-    }
-  else
-    {
-      sq_addlast(blk, &pool->queue);
-    }
+  sq_addlast(blk, &pool->queue);
 
   kasan_poison(blk, pool->blocksize);
   spin_unlock_irqrestore(&pool->lock, flags);
@@ -796,18 +736,11 @@ size_t mempool_navail(FAR struct mempool_s *pool)
   blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   flags = spin_lock_irqsave(&pool->lock);
 
-  /* A pool that cannot expand has only the free blocks of its queues, as
-   * mempool_allocate() takes them: the interrupt queue only in an
-   * interrupt.
-   */
+  /* A pool that cannot expand has only the free blocks of its queue. */
 
   if (pool->expandsize < blocksize + MEMPOOL_HEADER_SIZE)
     {
       ret = sq_count(&pool->queue);
-      if (up_interrupt_context())
-        {
-          ret += sq_count(&pool->iqueue);
-        }
     }
 
   if (pool->maxalloc > 0u)
@@ -844,10 +777,9 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
 
   flags = spin_lock_irqsave(&pool->lock);
   info->ordblks = sq_count(&pool->queue);
-  info->iordblks = sq_count(&pool->iqueue);
   info->aordblks = pool->nalloc;
   info->arena = sq_count(&pool->equeue) * MEMPOOL_HEADER_SIZE +
-    (info->aordblks + info->ordblks + info->iordblks) * blocksize;
+    (info->aordblks + info->ordblks) * blocksize;
   info->maxalloc = pool->maxalloc;
   spin_unlock_irqrestore(&pool->lock, flags);
   info->sizeblks = blocksize;
@@ -885,8 +817,7 @@ mempool_info_task(FAR struct mempool_s *pool,
   if (task->pid == PID_MM_FREE)
     {
       irqstate_t flags = spin_lock_irqsave(&pool->lock);
-      size_t count = sq_count(&pool->queue) +
-                     sq_count(&pool->iqueue);
+      size_t count = sq_count(&pool->queue);
 
       spin_unlock_irqrestore(&pool->lock, flags);
       info.aordblks += count;
@@ -1007,13 +938,6 @@ int mempool_deinit(FAR struct mempool_s *pool)
             {
               count = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
             }
-        }
-
-      if (pool->ibase)
-        {
-          pool->ibase = kasan_unpoison(pool->ibase,
-                          pool->interruptsize / blocksize * blocksize);
-          pool->free(pool, pool->ibase);
         }
 
       if (mempool_can_wait(pool))

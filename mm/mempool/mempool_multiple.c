@@ -386,8 +386,8 @@ static void mempool_multiple_check(FAR struct mempool_s *pool,
  * Description:
  *   Initialize multiple memory pool, each element represents a memory pool.
  *   The user needs to specify the initialization information of each mempool
- *   in the array, including blocksize, initialsize, expandsize,
- *   interruptsize, wait. These mempool will be initialized by mempool_init.
+ *   in the array, including blocksize, initialsize, expandsize, wait.
+ *   These mempool will be initialized by mempool_init.
  *   The name of all mempool are "name".
  *
  *   This function will initialize the member delta by detecting the
@@ -817,9 +817,8 @@ mempool_multiple_mallinfo(FAR struct mempool_multiple_s *mpool)
               struct mempoolinfo_s poolinfo;
 
               mempool_info(mpool->pools + i, &poolinfo);
-              info.fordblks += (poolinfo.ordblks + poolinfo.iordblks)
-                              * poolinfo.sizeblks;
-              info.ordblks += poolinfo.ordblks + poolinfo.iordblks;
+              info.fordblks += poolinfo.ordblks * poolinfo.sizeblks;
+              info.ordblks += poolinfo.ordblks;
               info.aordblks += poolinfo.aordblks;
               if (info.mxordblk < poolinfo.sizeblks)
                 {
