@@ -1,6 +1,8 @@
 # ##############################################################################
 # cmake/nuttx_toolchain.cmake
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more contributor
 # license agreements.  See the NOTICE file distributed with this work for
 # additional information regarding copyright ownership.  The ASF licenses this
@@ -122,12 +124,19 @@ if(NOT NUTTX_TOOLCHAIN_PREPROCESS_DEFINED)
       list(APPEND depfile_args DEPFILE ${preprocess_depfile})
     endif()
 
+    get_target_property(NUTTX_INCLUDES nuttx NUTTX_INCLUDE_DIRECTORIES)
+    if(NUTTX_INCLUDES)
+      list(TRANSFORM NUTTX_INCLUDES PREPEND -I)
+    else()
+      set(NUTTX_INCLUDES "")
+    endif()
     add_custom_command(
       OUTPUT ${TARGET_FILE}
       COMMAND
         ${PREPROCESS} ${DEFINES} ${preprocess_depflags}
         -I${NUTTX_BINARY_DIR}/include -I${NUTTX_DIR}/include
-        -I${NUTTX_CHIP_ABS_DIR} ${SOURCE_FILE} > ${TARGET_FILE}
+        -I${NUTTX_CHIP_ABS_DIR} ${NUTTX_INCLUDES} ${SOURCE_FILE} >
+        ${TARGET_FILE}
       DEPENDS ${SOURCE_FILE} ${DEPENDS} ${depfile_args}
       COMMAND_EXPAND_LISTS)
 
