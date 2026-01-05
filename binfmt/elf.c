@@ -243,6 +243,10 @@ static int elf_loadbinary(FAR struct binary_s *binp,
     {
       binp->heapsize = sym.st_value;
     }
+  else
+    {
+      binp->heapsize = 0;
+    }
 #endif
 
   /* Add the ELF allocation to the alloc[] only if there is no address
