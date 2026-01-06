@@ -368,6 +368,7 @@ static int notesnap_notifier(FAR struct notifier_block *nb,
  * Name: notesnap_notify_register
  ****************************************************************************/
 
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
 void notesnap_notify_register(void)
 {
 #ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
@@ -375,6 +376,7 @@ void notesnap_notify_register(void)
   panic_notifier_chain_register(&g_notesnap.nb);
 #endif
 }
+#endif
 
 /****************************************************************************
  * Name: notesnap_dump_with_stream

@@ -221,7 +221,7 @@ int noteram_register(void);
  * Name: notesnap_notify_register
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTESNAP
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
 void notesnap_notify_register(void);
 #endif
 
