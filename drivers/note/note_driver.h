@@ -157,11 +157,6 @@ int noteram_register(void);
 
 #ifdef CONFIG_DRIVERS_NOTESNAP
 int notesnap_register(void);
-
-/****************************************************************************
- * Name: notesnap_dump_with_stream
- ****************************************************************************/
-
 void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
 #endif
 

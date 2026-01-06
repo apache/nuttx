@@ -238,15 +238,6 @@ static inline void notesnap_common(FAR struct note_driver_s *drv,
  * Name: notesnap_*
  ****************************************************************************/
 
-static void notesnap_dump(void)
-{
-  struct lib_syslograwstream_s stream;
-
-  lib_syslograwstream_open(&stream);
-  notesnap_dump_with_stream(&stream.common);
-  lib_syslograwstream_close(&stream);
-}
-
 static void notesnap_start(FAR struct note_driver_s *drv,
                            FAR struct tcb_s *tcb)
 {
@@ -337,6 +328,16 @@ static void notesnap_syscall_leave(FAR struct note_driver_s *drv, int nr,
 }
 #endif
 
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
+static void notesnap_dump(void)
+{
+  struct lib_syslograwstream_s stream;
+
+  lib_syslograwstream_open(&stream);
+  notesnap_dump_with_stream(&stream.common);
+  lib_syslograwstream_close(&stream);
+}
+
 static int notesnap_notifier(FAR struct notifier_block *nb,
                              unsigned long action, FAR void *data)
 {
@@ -347,6 +348,7 @@ static int notesnap_notifier(FAR struct notifier_block *nb,
 
   return 0;
 }
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -358,8 +360,10 @@ static int notesnap_notifier(FAR struct notifier_block *nb,
 
 int notesnap_register(void)
 {
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
   g_notesnap.nb.notifier_call = notesnap_notifier;
   panic_notifier_chain_register(&g_notesnap.nb);
+#endif
   return note_driver_register(&g_notesnap.driver);
 }
 
