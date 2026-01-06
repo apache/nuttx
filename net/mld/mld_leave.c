@@ -147,7 +147,7 @@ int mld_leavegroup(FAR const struct ipv6_mreq *mrec)
            * present.
            */
 
-          if (IS_MLD_LASTREPORT(group->flags))
+          if (IFF_IS_UP(dev->d_flags) && IS_MLD_LASTREPORT(group->flags))
             {
               mldinfo("Schedule Done message\n");
 
@@ -165,10 +165,13 @@ int mld_leavegroup(FAR const struct ipv6_mreq *mrec)
             }
 
           /* Remove the group address from the Ethernet drivers MAC filter
-           * set
+           * set.  mld_devdown() has removed it if the device is down.
            */
 
-          mld_removemcastmac(dev, mrec->ipv6mr_multiaddr.s6_addr16);
+          if (IFF_IS_UP(dev->d_flags))
+            {
+              mld_removemcastmac(dev, mrec->ipv6mr_multiaddr.s6_addr16);
+            }
 
           /* Perform additional the number of members not on this host is
            * also zero.

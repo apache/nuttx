@@ -237,6 +237,29 @@ struct mld_mcast_listen_done_s;      /* Forward reference */
 void mld_devinit(FAR struct net_driver_s *dev);
 
 /****************************************************************************
+ * Name:  mld_devup
+ *
+ * Description:
+ *   Called when the device is brought up: set the MAC filters of all
+ *   groups, start the general query timer and send the start-up Reports
+ *   for each group that this host joined.
+ *
+ ****************************************************************************/
+
+void mld_devup(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Name:  mld_devdown
+ *
+ * Description:
+ *   Called when the device is taken down: stop the timers and remove the
+ *   MAC filters.  The groups are kept for the next mld_devup().
+ *
+ ****************************************************************************/
+
+void mld_devdown(FAR struct net_driver_s *dev);
+
+/****************************************************************************
  * Name: mld_query
  *
  * Description:

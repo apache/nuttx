@@ -165,9 +165,15 @@ int igmp_leavegroup(struct net_driver_s *dev,
 
       igmp_grpfree(dev, group);
 
-      /* And remove the group address from the drivers MAC filter set */
+      /* And remove the group address from the drivers MAC filter set.
+       * igmp_devdown() has removed it if the device is down.
+       */
 
-      igmp_removemcastmac(dev, (FAR in_addr_t *)&grpaddr->s_addr);
+      if (IFF_IS_UP(dev->d_flags))
+        {
+          igmp_removemcastmac(dev, (FAR in_addr_t *)&grpaddr->s_addr);
+        }
+
       netdev_unlock(dev);
       return OK;
     }

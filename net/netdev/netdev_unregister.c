@@ -38,6 +38,7 @@
 #include <nuttx/net/netdev.h>
 
 #include "devif/devif.h"
+#include "igmp/igmp.h"
 #include "mld/mld.h"
 #include "utils/utils.h"
 #include "netdev/netdev.h"
@@ -155,6 +156,15 @@ int netdev_unregister(FAR struct net_driver_s *dev)
 #endif
 
       netdev_list_unlock();
+
+#ifdef CONFIG_NET_IGMP
+      if ((dev->d_flags & IFF_MULTICAST) != 0)
+        {
+          /* Free the IGMP groups that netdev_register() created */
+
+          igmp_grpfree_all(dev);
+        }
+#endif
 
 #ifdef CONFIG_NET_MLD
       if ((dev->d_flags & IFF_MULTICAST) != 0)
