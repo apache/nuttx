@@ -63,6 +63,13 @@ static int mld_group_startup(FAR const struct ipv6_mreq *mrec,
 {
   int ret;
 
+  /* A device that is down is not polled: mld_devup() reports the group */
+
+  if (!IFF_IS_UP(dev->d_flags))
+    {
+      return OK;
+    }
+
   /* Send the Version 2 Multicast Listener Report (Assumes MLDv2 mode
    * initially).
    */

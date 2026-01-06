@@ -37,6 +37,7 @@
 
 #include "devif/devif.h"
 #include "inet/inet.h"
+#include "netdev/netdev.h"
 #include "mld/mld.h"
 
 /****************************************************************************
@@ -83,15 +84,104 @@ void mld_devinit(struct net_driver_s *dev)
       group->njoins = 1;
     }
 
-  /* Allow the MLD messages at the MAC level */
+  /* mld_grpalloc() starts the general query timer for the first group.
+   * The device is down here: mld_devup() starts it.
+   */
+
+  wd_cancel(&dev->d_mld.gendog);
+}
+
+/****************************************************************************
+ * Name:  mld_devup
+ *
+ * Description:
+ *   Called when the device is brought up: set the MAC filters of all
+ *   groups, start the general query timer and send the start-up Reports
+ *   for each group that this host joined.
+ *
+ * Assumptions:
+ *   The device is locked.
+ *
+ ****************************************************************************/
+
+void mld_devup(FAR struct net_driver_s *dev)
+{
+  FAR struct mld_group_s *group;
 
   mld_addmcastmac(dev, g_ipv6_allnodes);
   mld_addmcastmac(dev, g_ipv6_allrouters);
   mld_addmcastmac(dev, g_ipv6_allmldv2routers);
 
-#ifdef CONFIG_NET_MLD_ROUTER
-  /* Start the general query timer. */
+  for (group = (FAR struct mld_group_s *)dev->d_mld.grplist.head;
+       group != NULL;
+       group = group->next)
+    {
+      /* The all-nodes group is never reported */
+
+      if (group->njoins == 0 ||
+          net_ipv6addr_cmp(group->grpaddr, g_ipv6_allnodes))
+        {
+          continue;
+        }
+
+      mld_addmcastmac(dev, group->grpaddr);
+
+      /* The poll timer sends the start-up Reports, as on a join.  A
+       * message that waits since before the ifdown is sent first: the
+       * timer must not schedule another one before it is out.
+       */
+
+      SET_MLD_STARTUP(group->flags);
+      group->count = MLD_UNSOLREPORT_COUNT - 1;
+      if (IS_MLD_SCHEDMSG(group->flags))
+        {
+          netdev_txnotify(dev, MLD_POLL);
+          mld_start_polltimer(group, MSEC2TICK(MLD_UNSOLREPORT_MSEC));
+        }
+      else
+        {
+          mld_start_polltimer(group, 1);
+        }
+    }
 
   mld_start_gentimer(dev, MSEC2TICK(MLD_QUERY_MSEC));
-#endif
+}
+
+/****************************************************************************
+ * Name:  mld_devdown
+ *
+ * Description:
+ *   Called when the device is taken down: stop the timers and remove the
+ *   MAC filters.  The groups are kept for the next mld_devup().
+ *
+ * Assumptions:
+ *   The device is locked.
+ *
+ ****************************************************************************/
+
+void mld_devdown(FAR struct net_driver_s *dev)
+{
+  FAR struct mld_group_s *group;
+
+  wd_cancel(&dev->d_mld.gendog);
+  wd_cancel(&dev->d_mld.v1dog);
+  CLR_MLD_V1COMPAT(dev->d_mld.flags);
+
+  for (group = (FAR struct mld_group_s *)dev->d_mld.grplist.head;
+       group != NULL;
+       group = group->next)
+    {
+      CLR_MLD_STARTUP(group->flags);
+      wd_cancel(&group->polldog);
+      work_cancel(LPWORK, &group->work);
+      if (group->njoins > 0 &&
+          !net_ipv6addr_cmp(group->grpaddr, g_ipv6_allnodes))
+        {
+          mld_removemcastmac(dev, group->grpaddr);
+        }
+    }
+
+  mld_removemcastmac(dev, g_ipv6_allnodes);
+  mld_removemcastmac(dev, g_ipv6_allrouters);
+  mld_removemcastmac(dev, g_ipv6_allmldv2routers);
 }

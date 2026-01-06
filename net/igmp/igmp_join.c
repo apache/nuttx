@@ -129,6 +129,17 @@ int igmp_joingroup(struct net_driver_s *dev,
 
       IGMP_STATINCR(g_netstats.igmp.joins);
 
+      /* A device that is down is not polled: igmp_devup() reports the
+       * group.
+       */
+
+      if (!IFF_IS_UP(dev->d_flags))
+        {
+          group->njoins++;
+          netdev_unlock(dev);
+          return OK;
+        }
+
       /* Send the Membership Report */
 
       IGMP_STATINCR(g_netstats.igmp.report_sched);

@@ -158,6 +158,29 @@ void igmp_initialize(void);
 void igmp_devinit(FAR struct net_driver_s *dev);
 
 /****************************************************************************
+ * Name:  igmp_devup
+ *
+ * Description:
+ *   Called when the device is brought up: set the MAC filters of all
+ *   groups and send a Membership Report for each group that this host
+ *   joined.
+ *
+ ****************************************************************************/
+
+void igmp_devup(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Name:  igmp_devdown
+ *
+ * Description:
+ *   Called when the device is taken down: stop the group timers and remove
+ *   the MAC filters.  The groups are kept for the next igmp_devup().
+ *
+ ****************************************************************************/
+
+void igmp_devdown(FAR struct net_driver_s *dev);
+
+/****************************************************************************
  * Name:  igmp_input
  *
  * Description:
@@ -211,6 +234,16 @@ FAR struct igmp_group_s *igmp_grpallocfind(FAR struct net_driver_s *dev,
 
 void igmp_grpfree(FAR struct net_driver_s *dev,
                   FAR struct igmp_group_s *group);
+
+/****************************************************************************
+ * Name:  igmp_grpfree_all
+ *
+ * Description:
+ *   Release all groups in the group list.
+ *
+ ****************************************************************************/
+
+void igmp_grpfree_all(FAR struct net_driver_s *dev);
 
 /****************************************************************************
  * Name: igmp_schedmsg

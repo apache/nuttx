@@ -85,6 +85,7 @@
 #include "netdev/netdev.h"
 #include "devif/devif.h"
 #include "igmp/igmp.h"
+#include "mld/mld.h"
 #include "icmpv6/icmpv6.h"
 #include "route/route.h"
 #include "netlink/netlink.h"
@@ -2244,6 +2245,26 @@ int netdev_ifup(FAR struct net_driver_s *dev)
 
               dev->d_flags |= IFF_UP;
 
+              if (IFF_IS_MULTICAST(dev->d_flags))
+                {
+#ifdef CONFIG_NET_IGMP
+                  /* Set the IGMP MAC filters and report the groups */
+
+                  igmp_devup(dev);
+#endif
+#ifdef CONFIG_NET_MLD
+                  /* Set the MLD MAC filters and report the groups */
+
+                  mld_devup(dev);
+#endif
+                }
+
+#ifdef NET_ICMPv6_HAVE_STACK
+              /* Configure the device for ICMPv6 support */
+
+              icmpv6_devinit(dev);
+#endif
+
               /* Update the driver status */
 
               netlink_device_notify(dev);
@@ -2274,6 +2295,20 @@ int netdev_ifdown(FAR struct net_driver_s *dev)
 
           if ((ret = dev->d_ifdown(dev)) == OK)
             {
+              if (IFF_IS_MULTICAST(dev->d_flags))
+                {
+#ifdef CONFIG_NET_IGMP
+                  /* Stop IGMP, keep the groups for the next ifup */
+
+                  igmp_devdown(dev);
+#endif
+#ifdef CONFIG_NET_MLD
+                  /* Stop MLD, keep the groups for the next ifup */
+
+                  mld_devdown(dev);
+#endif
+                }
+
               /* Mark the interface as down */
 
               dev->d_flags &= ~(IFF_UP | IFF_RUNNING);

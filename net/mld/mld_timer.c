@@ -133,6 +133,14 @@ static void mld_gendog_work(FAR void *arg)
 
   netdev_lock(dev);
 
+  /* mld_devup() starts the timer again */
+
+  if (!IFF_IS_UP(dev->d_flags))
+    {
+      netdev_unlock(dev);
+      return;
+    }
+
   /* Check for an Other Querier Present Timeout.  This timer is set in non-
    * Querier mode to detect the case where we have lost the Querier.
    */
