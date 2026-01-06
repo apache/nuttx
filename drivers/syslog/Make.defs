@@ -23,6 +23,8 @@
 ############################################################################
 # Include SYSLOG Infrastructure
 
+CSRCS += setlogmask.c
+
 ifeq ($(CONFIG_ARCH_LOWPUTC),y)
   CSRCS += syslog_early.c
 endif

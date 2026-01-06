@@ -115,6 +115,7 @@ int nx_setlogmask(int mask)
   return oldmask;
 }
 
+#ifdef CONFIG_SYSLOG
 /****************************************************************************
  * Name: nx_syslog
  *
@@ -135,3 +136,4 @@ void nx_syslog(int priority, FAR const IPTR char *fmt, ...)
       va_end(ap);
     }
 }
+#endif
