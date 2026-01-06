@@ -192,9 +192,7 @@ struct __res_state;
 struct task_info_s
 {
   rmutex_t        ta_lock;
-#ifdef CONFIG_SYSLOG
   uint8_t         ta_syslog_mask; /* Mask of setlogmask() */
-#endif
   FAR char             *ta_strtokptr;
   char                  ta_asctime[26];
   char                  ta_ttyname[TTY_NAME_MAX];
@@ -210,6 +208,7 @@ struct task_info_s
 #ifndef CONFIG_DISABLE_PTHREAD
   int                   ta_pthread_concurrency_level;
 #endif
+
 #if CONFIG_TLS_TASK_NELEM > 0
   uintptr_t             ta_telem[CONFIG_TLS_TASK_NELEM]; /* Task local storage elements */
 #endif
