@@ -166,18 +166,6 @@ static void noteram_timeout_handler(wdparm_t arg);
  * Private Data
  ****************************************************************************/
 
-static const struct file_operations g_noteram_fops =
-{
-  noteram_open,  /* open */
-  noteram_close, /* close */
-  noteram_read,  /* read */
-  NULL,          /* write */
-  NULL,          /* seek */
-  noteram_ioctl, /* ioctl */
-  NULL,          /* truncate */
-  noteram_poll,  /* poll */
-};
-
 static
 #ifdef DRIVERS_NOTERAM_SECTION
 locate_data(CONFIG_DRIVERS_NOTERAM_SECTION)
@@ -190,7 +178,12 @@ struct noteram_buffer_s
 
 static const struct note_driver_ops_s g_noteram_ops =
 {
-  noteram_add
+  .add = noteram_add,
+  .open = noteram_open,
+  .close = noteram_close,
+  .read = noteram_read,
+  .ioctl = noteram_ioctl,
+  .poll = noteram_poll,
 };
 
 /****************************************************************************
@@ -200,8 +193,8 @@ static const struct note_driver_ops_s g_noteram_ops =
 DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "ram",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
@@ -799,20 +792,6 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         *(FAR unsigned long *)arg = perf_getfreq();
         ret = OK;
         break;
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-      case NOTE_GETLEVEL:
-        *(FAR unsigned long *)arg = drv->driver.filter.level.level;
-        ret = OK;
-        break;
-
-      case NOTE_SETLEVEL:
-        drv->driver.filter.level.level = *(FAR unsigned long *)arg;
-        ret = OK;
-        break;
-#endif
-#endif
 
       default:
         break;
@@ -1581,8 +1560,7 @@ int noteram_register(void)
 #ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
   noteram_crash_dump_register(&g_noteram_driver);
 #endif
-  return register_driver("/dev/note/ram", &g_noteram_fops, 0400,
-                         &g_noteram_driver);
+  return 0;
 }
 
 /****************************************************************************
@@ -1593,7 +1571,7 @@ int noteram_register(void)
  *   application to read data from the circular note buffer.
  *
  * Input Parameters:
- *  devpath: The path of the Noteram device
+ *  devname: The name of the Noteram device
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
  *  crashdump: If used by the crash dump
@@ -1605,7 +1583,7 @@ int noteram_register(void)
  ****************************************************************************/
 
 FAR struct note_driver_s *
-noteram_initialize(FAR const char *devpath, size_t bufsize,
+noteram_initialize(FAR const char *devname, size_t bufsize,
                    bool overwrite, bool crashdump, bool regnote)
 {
   FAR void *buffer;
@@ -1617,7 +1595,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
       return NULL;
     }
 
-  return noteram_initialize_with_buffer(devpath, buffer, bufsize,
+  return noteram_initialize_with_buffer(devname, buffer, bufsize,
                                         overwrite, crashdump, regnote);
 }
 
@@ -1629,7 +1607,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
  *   application to read data from the circular note buffer.
  *
  * Input Parameters:
- *  devpath: The path of the Noteram device
+ *  devname: The name of the Noteram device
  *  buffer: The buffer to use by the noteram driver
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
@@ -1642,7 +1620,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
  ****************************************************************************/
 
 FAR struct note_driver_s *
-noteram_initialize_with_buffer(FAR const char *devpath,
+noteram_initialize_with_buffer(FAR const char *devname,
                                FAR void *buffer, size_t bufsize,
                                bool overwrite, bool crashdump, bool regnote)
 {
@@ -1655,9 +1633,9 @@ noteram_initialize_with_buffer(FAR const char *devpath,
       return NULL;
     }
 
-  if (devpath)
+  if (devname)
     {
-      len = strlen(devpath) + 1;
+      len = strlen(devname) + 1;
     }
 
   drv = kmm_zalloc(sizeof(*drv) + len);
@@ -1666,13 +1644,14 @@ noteram_initialize_with_buffer(FAR const char *devpath,
       return NULL;
     }
 
-  if (devpath)
+  if (devname)
     {
-      memcpy(drv + 1, devpath, len);
+      memcpy(drv + 1, devname, len);
     }
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.name = (FAR const char *)(drv + 1);
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.filter.mode.type_mask =
     CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
 
@@ -1713,18 +1692,6 @@ noteram_initialize_with_buffer(FAR const char *devpath,
           kmm_free(drv);
           return NULL;
         }
-    }
-
-  if (devpath == NULL)
-    {
-      return &drv->driver;
-    }
-
-  ret = register_driver(devpath, &g_noteram_fops, 0400, drv);
-  if (ret < 0)
-    {
-      kmm_free(drv);
-      return NULL;
     }
 
   return &drv->driver;
