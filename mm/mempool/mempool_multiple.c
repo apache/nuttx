@@ -735,6 +735,15 @@ FAR void *mempool_multiple_memalign(FAR struct mempool_multiple_s *mpool,
 
   DEBUGASSERT((alignment & (alignment - 1u)) == 0u);
 
+  /* Guard against size + alignment wrapping around, which would select a
+   * pool whose blocks are too small for the caller.
+   */
+
+  if (size > SIZE_MAX - alignment)
+    {
+      return NULL;
+    }
+
   pool = mempool_multiple_find(mpool, size + alignment);
   if (pool != NULL)
     {
