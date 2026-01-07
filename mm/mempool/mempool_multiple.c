@@ -415,22 +415,15 @@ mempool_multiple_init(FAR const char *name,
 {
   FAR struct mempool_multiple_s *mpool = NULL;
   FAR struct mempool_s *pools;
-  size_t maxpoolszie;
   size_t minpoolsize;
   size_t mempoolsize;
   size_t i;
 
   if (!(config->expandsize & (config->expandsize - 1u)))
     {
-      maxpoolszie = config->poolsize[0];
       minpoolsize = config->poolsize[0];
       for (i = 0; i < config->npools; i++)
         {
-          if (maxpoolszie < config->poolsize[i])
-            {
-              maxpoolszie = config->poolsize[i];
-            }
-
           if (minpoolsize > config->poolsize[i])
             {
               minpoolsize = config->poolsize[i];
