@@ -181,7 +181,11 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 
 void nxsched_switch(FAR struct tcb_s *tcb, FAR struct tcb_s *rtcb)
 {
-  nxsched_suspend_scheduler(rtcb);
+  if (!up_interrupt_context())
+    {
+      nxsched_suspend_scheduler(rtcb);
+      nxsched_resume_scheduler(tcb);
+    }
+
   up_switch_context(tcb, rtcb);
-  nxsched_resume_scheduler(rtcb);
 }
