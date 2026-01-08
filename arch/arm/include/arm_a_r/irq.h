@@ -520,7 +520,7 @@ static inline_function void up_set_interrupt_context(bool flag)
 
 #define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
 #define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
-#define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW))
+#define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW) - 1)
 
 noinstrument_function
 static inline_function bool up_interrupt_context(void)
