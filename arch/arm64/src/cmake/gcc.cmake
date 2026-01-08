@@ -230,3 +230,9 @@ if(CONFIG_ARCH_TOOLCHAIN_GNU AND NOT CONFIG_ARCH_TOOLCHAIN_CLANG)
 endif()
 
 set(PREPROCESS ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} -E -P -x c)
+
+# Thread pointer access method
+
+if(CONFIG_SCHED_THREAD_LOCAL)
+  add_compile_options(-mtp=tpidr_el0)
+endif()

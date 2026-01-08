@@ -342,3 +342,9 @@ LDELFFLAGS += -T $(call CONVERT_PATH,$(TOPDIR)$(DELIM)libs$(DELIM)libc$(DELIM)el
 
 LDMODULEFLAGS += $(EMUTLS_LDFLAGS)
 LDELFFLAGS += $(EMUTLS_LDFLAGS)
+
+# Thread pointer access method
+
+ifeq ($(CONFIG_SCHED_THREAD_LOCAL),y)
+  ARCHOPTIMIZATION += -mtp=tpidr_el0
+endif
