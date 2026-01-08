@@ -270,7 +270,8 @@ static pid_t arm64_fork_direct(bool vfork, struct tcb_s *parent,
     read_sysreg(sctlr_elx) | SCTLR_TCF1_BIT;
 #endif
 
-  child->xcp.regs[REG_TPIDR_EL0] = (uint64_t)child->stack_alloc_ptr;
+  child->xcp.regs[REG_TPIDR_EL0] = (uint64_t)child->stack_alloc_ptr +
+                                  sizeof(struct tls_info_s);
   child->xcp.regs[REG_SP_ELX]    = newsp - XCPTCONTEXT_SIZE;
 #ifdef CONFIG_ARCH_KERNEL_STACK
   child->xcp.regs[REG_SP_EL0]    = (uint64_t)child->xcp.ustkptr;
@@ -385,7 +386,8 @@ static pid_t arm64_fork_syscall(bool vfork, struct tcb_s *parent)
 
   child->xcp.regs[REG_X0]        = 0;
   child->xcp.regs[REG_FP]        = newfp;
-  child->xcp.regs[REG_TPIDR_EL0] = (uint64_t)child->stack_alloc_ptr;
+  child->xcp.regs[REG_TPIDR_EL0] = (uint64_t)child->stack_alloc_ptr +
+                                  sizeof(struct tls_info_s);
   child->xcp.regs[REG_SP_ELX]    = regtop - XCPTCONTEXT_SIZE;
 
   if ((sregs[REG_SPSR] & SPSR_MODE_MASK) == SPSR_MODE_EL0T)
