@@ -214,6 +214,16 @@ if(CONFIG_PIC)
     $<$<NOT:$<BOOL:$<TARGET_PROPERTY:ELF_BINARY>>>:-ffixed-r9>)
 endif()
 
+# Thread pointer access method
+
+if(CONFIG_SCHED_THREAD_LOCAL)
+  if(CONFIG_ARCH_ARM_A_R)
+    add_compile_options(-mtp=tpidrurw)
+  else()
+    add_compile_options(-mtp=soft)
+  endif()
+endif()
+
 add_compile_options(
   -Wno-attributes -Wno-unknown-pragmas
   $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>
