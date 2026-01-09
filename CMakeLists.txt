@@ -678,17 +678,17 @@ if(CONFIG_LIB_SYSCALL_WRAPPER AND NOT CONFIG_ARCH_SIM)
 
   set(CMAKE_C_COMPILE_OBJECT
       ${CMAKE_C_COMPILE_OBJECT}
-      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd --cflags=\"<DEFINES>\""
   )
 
   set(CMAKE_ASM_COMPILE_OBJECT
       ${CMAKE_ASM_COMPILE_OBJECT}
-      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd --cflags=\"<DEFINES>\""
   )
 
   set(CMAKE_CXX_COMPILE_OBJECT
       ${CMAKE_CXX_COMPILE_OBJECT}
-      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd --cflags=\"<DEFINES>\""
   )
 endif()
 
