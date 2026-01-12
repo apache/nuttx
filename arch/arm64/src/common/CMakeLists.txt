@@ -71,6 +71,10 @@ if(CONFIG_ARM64_PSCI
   list(APPEND SRCS arm64_smccc.S)
 endif()
 
+if(CONFIG_SCHED_THREAD_LOCAL)
+  list(APPEND SRCS arm64_tls.c)
+endif()
+
 if(CONFIG_ARCH_HAVE_BOOT_ENTRY)
   list(APPEND SRCS arm64_boot_image.S)
 endif()
