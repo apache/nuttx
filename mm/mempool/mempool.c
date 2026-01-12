@@ -428,6 +428,7 @@ int mempool_init(FAR struct mempool_s *pool)
           sq_init(&pool->queue);
           sq_init(&pool->equeue);
           pool->nalloc = 0;
+          pool->ntotal = 0;
 
           /* Without an alloc callback the pool has no memory for its
            * initial blocks when there is no initialbase, or to expand
@@ -461,6 +462,7 @@ int mempool_init(FAR struct mempool_s *pool)
                     {
                       mempool_add_queue(pool, &pool->queue, base,
                                         ninitial, blocksize);
+                      pool->ntotal = ninitial;
                       sq_addlast((FAR sq_entry_t *)(base + ninitial *
                                  blocksize), &pool->equeue);
                       kasan_poison(base, size);
@@ -472,6 +474,7 @@ int mempool_init(FAR struct mempool_s *pool)
                   base = pool->initialbase;
                   mempool_add_queue(pool, &pool->queue, base, ninitial,
                                     blocksize);
+                  pool->ntotal = ninitial;
                 }
             }
 
@@ -503,10 +506,14 @@ int mempool_init(FAR struct mempool_s *pool)
 }
 
 /****************************************************************************
- * Name: mempool_allocate
+ * Name: mempool_allocate_throttled
  *
  * Description:
  *   Allocate an block from a specific memory pool.
+ *
+ *   If `throttled` is true, the allocation will be denied and return NULL
+ *   if the number of currently free blocks is less than or equal to the
+ *   throttle limit.
  *
  *   If there isn't enough memory blocks, This function will expand memory
  *   pool if expandsize isn't zero.
@@ -515,13 +522,15 @@ int mempool_init(FAR struct mempool_s *pool)
  *   pool    - Address of the memory pool to be used.
  *   timeout - The maximum time (ms) to wait for a buffer to become
  *             available.
+ *   throttled - An indication of the mempool allocation is "throttled".
  *
  * Returned Value:
  *   The pointer to the allocated block on success; NULL on any failure.
  *
  ****************************************************************************/
 
-FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
+FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
+                                     unsigned int timeout, bool throttled)
 {
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
@@ -541,6 +550,13 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
           spin_unlock_irqrestore(&pool->lock, flags);
           merr("ERROR: mempool_allocate: maxalloc=%zu\n", pool->maxalloc);
         }
+      else if (throttled && pool->throttle &&
+               (pool->ntotal - pool->nalloc <= pool->throttle))
+        {
+          spin_unlock_irqrestore(&pool->lock, flags);
+          merr("ERROR: mempool_allocate: free:%zu throttle=%zu\n",
+               pool->ntotal - pool->nalloc, pool->throttle);
+        }
       else
         {
           blk = mempool_remove_queue(pool, &pool->queue);
@@ -556,7 +572,16 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
 
                   if (base != NULL)
                     {
-                      spin_unlock_irqrestore(&pool->lock, flags);
+                      kasan_poison(base, size);
+
+                      flags = spin_lock_irqsave(&pool->lock);
+
+                      mempool_add_queue(pool, &pool->queue,
+                                        base, nexpand, blocksize);
+                      pool->ntotal += nexpand;
+                      sq_addlast((FAR sq_entry_t *)(base + nexpand *
+                                 blocksize), &pool->equeue);
+                      blk = mempool_remove_queue(pool, &pool->queue);
                     }
                 }
               else
@@ -578,6 +603,7 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
                           flags = spin_lock_irqsave(&pool->lock);
                           mempool_add_queue(pool, &pool->queue,
                                             base, nexpand, blocksize);
+                          pool->ntotal += nexpand;
                           sq_addlast((FAR sq_entry_t *)(base + nexpand *
                                      blocksize), &pool->equeue);
                           blk = mempool_remove_queue(pool, &pool->queue);
@@ -620,11 +646,15 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
 }
 
 /****************************************************************************
- * Name: mempool_zallocate
+ * Name: mempool_zallocate_throttled
  *
  * Description:
  *   Allocate an block from a specific memory pool and zero the allocated
  *   block.
+ *
+ *   If `throttled` is true, the allocation will be denied and return NULL
+ *   if the number of currently free blocks is less than or equal to the
+ *   throttle limit.
  *
  *   If there isn't enough memory blocks, This function will expand memory
  *   pool if expandsize isn't zero.
@@ -633,15 +663,18 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
  *   pool    - Address of the memory pool to be used.
  *   timeout - The maximum time (ms) to wait for a buffer to become
  *             available.
+ *   throttled - An indication of the mempool allocation is "throttled".
  *
  * Returned Value:
  *   The pointer to the allocated block on success; NULL on any failure.
  *
  ****************************************************************************/
 
-FAR void *mempool_zallocate(FAR struct mempool_s *pool, unsigned int timeout)
+FAR void *mempool_zallocate_throttled(FAR struct mempool_s *pool,
+                                      unsigned int timeout,
+                                      bool throttled)
 {
-  FAR void *blk = mempool_allocate(pool, timeout);
+  FAR void *blk = mempool_allocate_throttled(pool, timeout, throttled);
 
   if (blk != NULL)
     {
@@ -781,6 +814,12 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
   info->arena = sq_count(&pool->equeue) * MEMPOOL_HEADER_SIZE +
     (info->aordblks + info->ordblks) * blocksize;
   info->maxalloc = pool->maxalloc;
+  info->throttle = 0;
+  if (info->ordblks > pool->throttle)
+    {
+      info->throttle = info->ordblks - pool->throttle;
+    }
+
   spin_unlock_irqrestore(&pool->lock, flags);
   info->sizeblks = blocksize;
   if (mempool_can_wait(pool))
@@ -817,7 +856,7 @@ mempool_info_task(FAR struct mempool_s *pool,
   if (task->pid == PID_MM_FREE)
     {
       irqstate_t flags = spin_lock_irqsave(&pool->lock);
-      size_t count = sq_count(&pool->queue);
+      size_t count = pool->ntotal - pool->nalloc;
 
       spin_unlock_irqrestore(&pool->lock, flags);
       info.aordblks += count;
