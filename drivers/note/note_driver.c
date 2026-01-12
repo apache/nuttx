@@ -173,10 +173,7 @@ FAR static struct note_driver_s *
 static struct note_taskname_s g_note_taskname;
 #endif
 
-#if defined(CONFIG_SCHED_INSTRUMENTATION_FILTER) || \
-    defined(CONFIG_SCHED_INSTRUMENTATION_PREEMPTION)
 static spinlock_t g_note_lock;
-#endif
 
 #if CONFIG_DRIVERS_NOTE_CLOCKID >= 0
 static clock_t g_note_perf_offset;
