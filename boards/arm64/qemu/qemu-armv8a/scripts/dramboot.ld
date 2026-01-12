@@ -128,6 +128,18 @@ SECTIONS
   . = ALIGN(4096);
 #endif
 
+  .tdata : {
+      _stdata = ABSOLUTE(.);
+      *(.tdata .tdata.* .gnu.linkonce.td.*);
+      _etdata = ABSOLUTE(.);
+  } :text
+
+  .tbss : {
+      _stbss = ABSOLUTE(.);
+      *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon);
+      _etbss = ABSOLUTE(.);
+  } :text
+
   _eronly = .;  /* End of read-only data */
 
   . = ALIGN(4096);
