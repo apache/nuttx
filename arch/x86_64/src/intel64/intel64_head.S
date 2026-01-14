@@ -30,6 +30,8 @@
 #include <arch/multiboot2.h>
 #include <sys/types.h>
 
+#include "x86_64_internal.h"
+
 	.file "intel64_head.S"
 
 /****************************************************************************
@@ -389,6 +391,10 @@ start64:
 	movabs  $g_idle_topstack,    %rbx
 	mov     (%rbx),   %rsp
 
+#ifdef CONFIG_ARCH_SAFE_STACK
+  leaq    -IDLETHREAD_UNSAFE_SIZE(%rsp), %rsp
+#endif
+
 	/* Start RSP below the IDLE register save area which up_initial_state()
 	 * places at ALIGN_DOWN(topstack - XCPTCONTEXT_SIZE).
 	 */
@@ -419,6 +425,10 @@ ap_start:
 	movl    %edi, %eax
 	imulq   $CONFIG_IDLETHREAD_STACKSIZE, %rax, %rax
 	add     %rax, %rsp
+
+#ifdef CONFIG_ARCH_SAFE_STACK
+  leaq    -IDLETHREAD_UNSAFE_SIZE(%rsp), %rsp
+#endif
 
 	/* Start RSP below the IDLE register save area which up_initial_state()
 	 * places at ALIGN_DOWN(topstack - 8 - XCPTCONTEXT_SIZE) for AP CPUs
