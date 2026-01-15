@@ -97,7 +97,6 @@ int main(int argc, char **argv)
   int nbytes;
   int i;
 
-  iob_initialize();
   iob = iob_alloc(false);
 
   for (i = 0; i < 4096; i++)
