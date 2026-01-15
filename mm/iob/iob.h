@@ -40,6 +40,15 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifdef CONFIG_IOB_ALLOC
+#  define IOB_ALIGN_SIZE(blksize) ALIGN_UP(ALIGN_UP(sizeof(struct iob_s), \
+                                           IOB_ALIGNMENT) + blksize, \
+                                           IOB_ALIGNMENT)
+#else
+#  define IOB_ALIGN_SIZE(blksize) ALIGN_UP(offsetof(struct iob_s, io_data) + \
+                                           blksize, IOB_ALIGNMENT)
+#endif
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
