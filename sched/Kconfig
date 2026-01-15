@@ -864,7 +864,7 @@ config TASK_MAX_ARGS
 		exec(), posix_spawn() or task_create().  A longer list fails with
 		E2BIG.
 
-config TASK_NAMEPOOL_BUFSIZE
+config TASK_NAMEPOOL_SIZE
 	int "Task name cache buffer size"
 	default 0
 	depends on TASK_NAME_SIZE > 0
