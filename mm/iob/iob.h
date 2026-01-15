@@ -32,8 +32,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/mm/iob.h>
-#include <nuttx/semaphore.h>
-#include <nuttx/spinlock.h>
+#include <nuttx/mm/mempool.h>
 
 #ifdef CONFIG_MM_IOB
 
@@ -45,31 +44,9 @@
  * Public Data
  ****************************************************************************/
 
-/* A list of all free, unallocated I/O buffers */
+/* Multiple mempool for I/O buffers */
 
-extern FAR struct iob_s *g_iob_freelist;
-
-/* A list of I/O buffers that are committed for allocation */
-
-extern FAR struct iob_s *g_iob_committed;
-
-/* semaphores that IOBs need wait */
-
-extern sem_t g_iob_sem;
-
-/* Counts free I/O buffers */
-
-extern int16_t g_iob_count;
-
-#if CONFIG_IOB_THROTTLE > 0
-extern sem_t g_throttle_sem;
-
-/* Wait Counts for throttle */
-
-extern int16_t g_throttle_wait;
-#endif
-
-extern volatile spinlock_t g_iob_lock;
+extern FAR struct mempool_s *g_iob_pool[];
 
 /****************************************************************************
  * Public Function Prototypes

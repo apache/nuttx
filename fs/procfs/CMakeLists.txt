@@ -27,7 +27,6 @@ if(NOT CONFIG_DISABLE_MOUNTPOINT)
         fs_procfscpuinfo.c
         fs_procfscpuload.c
         fs_procfsfdt.c
-        fs_procfsiobinfo.c
         fs_procfsmeminfo.c
         fs_procfsproc.c
         fs_procfstcbinfo.c

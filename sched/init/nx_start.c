@@ -590,12 +590,6 @@ static void memory_initialize(void)
 #ifdef CONFIG_PERF_EVENTS
   perf_event_init();
 #endif
-
-#ifdef CONFIG_MM_IOB
-  /* Initialize IO buffering */
-
-  iob_initialize();
-#endif
 }
 
 /****************************************************************************
@@ -672,6 +666,21 @@ void nx_start(void)
 
   memory_initialize();
 
+#ifdef CONFIG_MM_KMAP
+  /* Initialize the kernel dynamic mapping module */
+
+  kmm_map_initialize();
+#endif
+
+#ifdef CONFIG_ARCH_HAVE_EXTRA_HEAPS
+  /* Initialize any extra heap. */
+
+  up_extraheaps_init();
+#endif
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_init();
+#endif
   /* Initialize the logic that determine unique process IDs. */
 
   i = 1 << LOG2_CEIL(CONFIG_PID_INITIAL_COUNT);
