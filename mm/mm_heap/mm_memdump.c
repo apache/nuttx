@@ -339,14 +339,22 @@ void mm_memdump(FAR struct mm_heap_s *heap,
       syslog(LOG_INFO, "Dump allocated orphan nodes\n");
     }
 
-  syslog(LOG_INFO, MEMDUMP_PID_HEADER "%12s%9s"
-                   MEMDUMP_SEQNO_HEADER
-                   "%*s " MEMDUMP_STACK_HEADER "\n",
-                   MEMDUMP_PID_ARG("PID")
-                   "Size", "Overhead",
-                   MEMDUMP_SEQNO_ARG("Sequence")
-                    BACKTRACE_PTR_FMT_WIDTH,
-                   "Address" MEMDUMP_STACK_ARG(" Backtrace"));
+  if (pid != PID_MM_FREE)
+    {
+      syslog(LOG_INFO, MEMDUMP_PID_HEADER "%12s%9s"
+                       MEMDUMP_SEQNO_HEADER
+                       "%*s " MEMDUMP_STACK_HEADER "\n",
+                       MEMDUMP_PID_ARG("PID")
+                       "Size", "Overhead",
+                       MEMDUMP_SEQNO_ARG("Sequence")
+                       BACKTRACE_PTR_FMT_WIDTH,
+                       "Address" MEMDUMP_STACK_ARG(" Backtrace"));
+    }
+  else
+    {
+      syslog(LOG_INFO, "%12s%9s%*s\n",
+             "Size", "Overhead", BACKTRACE_PTR_FMT_WIDTH, "Address");
+    }
 
   memdump_dump_pool(&priv, heap);
 
