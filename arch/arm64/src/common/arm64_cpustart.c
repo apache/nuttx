@@ -254,6 +254,10 @@ void arm64_boot_secondary_c_routine(void)
   arm64_mmu_init(false);
 #endif
 
+#ifdef CONFIG_ARM64_MTE
+  arm64_mte_init();
+#endif
+
 #ifndef CONFIG_ARM64_DCACHE_DISABLE
   up_enable_dcache();
 #endif
