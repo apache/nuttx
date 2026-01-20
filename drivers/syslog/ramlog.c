@@ -78,7 +78,7 @@ struct ramlog_ratelimit_s
 
 struct ramlog_header_s
 {
-  uint32_t          rl_magic;    /* The rl_magic number for ramlog buffer init */
+  atomic_t          rl_magic;    /* The rl_magic number for ramlog buffer init */
   volatile uint32_t rl_head;     /* The head index (where data is added,natural growth) */
   spinlock_t        rl_lock;     /* The lock for ramlog */
   char              rl_buffer[]; /* Circular RAM buffer */
@@ -223,6 +223,42 @@ static void ramlog_timeout_handler(wdparm_t arg)
 #else
 #  define ramlog_timeout_reset(dev)
 #endif
+
+/****************************************************************************
+ * Name: ramlog_header_init
+ *
+ * Description:
+ *   Initialize the header of circular buffer.
+ *
+ * Input Parameters:
+ *   driver - The channel of note driver
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static inline_function void ramlog_header_init(FAR struct ramlog_dev_s *dev)
+{
+  uint32_t magic;
+  irqstate_t flags;
+
+  while ((magic = atomic_read_acquire(&dev->rl_header->rl_magic)) !=
+         RAMLOG_MAGIC_READY)
+    {
+      flags = up_irq_save();
+      while (magic != RAMLOG_MAGIC_INIT &&
+             atomic_cmpxchg_relaxed(&dev->rl_header->rl_magic, &magic,
+                                    RAMLOG_MAGIC_INIT))
+        {
+          dev->rl_header->rl_head = 0;
+          spin_lock_init(&dev->rl_header->rl_lock);
+          atomic_set_release(&dev->rl_header->rl_magic, RAMLOG_MAGIC_READY);
+        }
+
+        up_irq_restore(flags);
+    }
+}
 
 /****************************************************************************
  * Name: ramlog_ratelimit
@@ -418,6 +454,15 @@ static ssize_t ramlog_addbuf(FAR struct ramlog_dev_s *priv,
   size_t buflen = len;
   irqstate_t flags;
 
+  /* Initialize the ramlog header if it has not been initialized yet. */
+
+#ifdef CONFIG_RAMLOG_SYSLOG
+  if (priv == &g_sysdev)
+    {
+      ramlog_header_init(priv);
+    }
+#endif
+
   /* Disable interrupts (in case we are NOT called from interrupt handler).
    *
    * Not the spinlock: spin_lock_irqsave_nopreempt() locks the scheduler,
@@ -449,14 +494,6 @@ static ssize_t ramlog_addbuf(FAR struct ramlog_dev_s *priv,
 
       return len;
     }
-
-#ifdef CONFIG_RAMLOG_SYSLOG
-  if (header->rl_magic != RAMLOG_MAGIC_READY && priv == &g_sysdev)
-    {
-      memset(header, 0, sizeof(g_sysbuffer));
-      header->rl_magic = RAMLOG_MAGIC_READY;
-    }
-#endif
 
   if (buflen > priv->rl_bufsize)
     {
@@ -885,6 +922,10 @@ int ramlog_register(FAR const char *devpath, FAR char *buffer, size_t buflen)
 
       priv->rl_bufsize = buflen - sizeof(struct ramlog_header_s);
       priv->rl_header = (FAR struct ramlog_header_s *)buffer;
+
+      /* Initialize the ramlog header if it has not been initialized yet. */
+
+      ramlog_header_init(priv);
 
       /* Register the character driver */
 
