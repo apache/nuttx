@@ -128,6 +128,7 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
   while (nblks-- > 0u)
     {
       FAR sq_entry_t *node = (FAR sq_entry_t *)(base + blocksize * nblks);
+      bool bypass;
 #ifdef CONFIG_MM_RECORD
       FAR struct mempool_record_s *record = (FAR void *)node;
 
@@ -140,7 +141,9 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
 #  endif
       record->magic = MEMPOOL_MAGIC_FREE;
 #endif
+      bypass = kasan_bypass(true);
       sq_addlast(node, queue);
+      kasan_bypass(bypass);
     }
 }
 
@@ -557,6 +560,7 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
 #endif
   FAR sq_entry_t *blk = NULL;
   irqstate_t flags;
+  bool bypass;
   bool retry;
 
   mempool_try_init(pool);
@@ -574,6 +578,8 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
         }
       else
         {
+          bypass = kasan_bypass(true);
+
           blk = mempool_remove_queue(pool, &pool->queue);
           if (blk == NULL)
             {
@@ -581,13 +587,16 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
 
               if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
                 {
+                  kasan_bypass(bypass);
                   spin_unlock_irqrestore(&pool->lock, flags);
                   merr("ERROR: mempool_allocate: maxalloc=%zu\n",
                        pool->maxalloc);
                   break;
                 }
 
-              if (up_interrupt_context())
+              kasan_bypass(bypass);
+              spin_unlock_irqrestore(&pool->lock, flags);
+              if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
                 {
                   size_t nexpand = (pool->expandsize -
                                     MEMPOOL_HEADER_SIZE) / blocksize;
@@ -600,6 +609,7 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                       kasan_poison(base, size);
 
                       flags = spin_lock_irqsave(&pool->lock);
+                      bypass = kasan_bypass(true);
 
                       mempool_add_queue(pool, &pool->queue,
                                         base, nexpand, blocksize);
@@ -609,47 +619,23 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                       blk = mempool_remove_queue(pool, &pool->queue);
                     }
                 }
-              else
+              else if (mempool_can_wait(pool) && timeout)
                 {
-                  spin_unlock_irqrestore(&pool->lock, flags);
-                  if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
-                    {
-                      size_t nexpand = (pool->expandsize -
-                                        MEMPOOL_HEADER_SIZE) / blocksize;
-                      size_t size = nexpand * blocksize +
-                                    MEMPOOL_HEADER_SIZE;
-                      FAR char *base = pool->alloc(pool, size);
+                  int ret;
 
-                      if (base != NULL)
-                        {
-                          kasan_poison(base, size);
-                          flags = spin_lock_irqsave(&pool->lock);
-                          mempool_add_queue(pool, &pool->queue,
-                                            base, nexpand, blocksize);
-                          pool->ntotal += nexpand;
-                          sq_addlast((FAR sq_entry_t *)(base + nexpand *
-                                     blocksize), &pool->equeue);
-                          blk = mempool_remove_queue(pool, &pool->queue);
-                        }
+                  if (timeout == UINT_MAX)
+                    {
+                      ret = nxsem_wait_uninterruptible(&pool->waitsem);
                     }
-                  else if (mempool_can_wait(pool) && timeout)
+                  else
                     {
-                      int ret;
+                      ret = nxsem_tickwait_uninterruptible
+                              (&pool->waitsem, MSEC2TICK(timeout));
+                    }
 
-                      if (timeout == UINT_MAX)
-                        {
-                          ret = nxsem_wait_uninterruptible(&pool->waitsem);
-                        }
-                      else
-                        {
-                          ret = nxsem_tickwait_uninterruptible
-                                  (&pool->waitsem, MSEC2TICK(timeout));
-                        }
-
-                      if (ret >= 0)
-                        {
-                          retry = true;
-                        }
+                  if (ret >= 0)
+                    {
+                      retry = true;
                     }
                 }
             }
@@ -660,13 +646,13 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
   if (blk != NULL)
     {
       pool->nalloc++;
-      spin_unlock_irqrestore(&pool->lock, flags);
-
 #ifdef CONFIG_MM_RECORD
       record = mempool_get_record_from_block(blk);
       DEBUGASSERT(record->magic == MEMPOOL_MAGIC_FREE);
       mempool_record(pool, record, MEMPOOL_MAGIC_ALLOC);
 #endif
+      kasan_bypass(bypass);
+      spin_unlock_irqrestore(&pool->lock, flags);
 
       blk = kasan_unpoison(blk, pool->blocksize);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
