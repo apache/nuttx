@@ -171,7 +171,7 @@ void up_initial_state(struct tcb_s *tcb)
    * data instead of silently corrupting it first.
    */
 
-  xcp->regs[REG_SPLIM]   = (uint32_t)tcb->stack_alloc_ptr + tls_info_size();
+  xcp->regs[REG_SPLIM]   = (uint32_t)tcb->stack_alloc_ptr + tls_size();
 #endif
 
   /* Save the task entry point (stripping off the thumb bit) */

@@ -172,6 +172,20 @@ SECTIONS
        _ebss = .;
   } > RAM
 
+  _ertonly = LOADADDR(.tdata);
+
+  .tdata : {
+      _stdata = ABSOLUTE(.);
+      *(.tdata .tdata.* .gnu.linkonce.td.*);
+      _etdata = ABSOLUTE(.);
+  } > ROM
+
+  .tbss : {
+      _stbss = ABSOLUTE(.);
+      *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon);
+      _etbss = ABSOLUTE(.);
+  } > ROM
+
   /* Sections to be discarded */
   /DISCARD/ : {
        *(.exit.text)

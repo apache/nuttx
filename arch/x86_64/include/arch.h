@@ -64,6 +64,8 @@
 #define ARCH_PGT_MAX_LEVELS 4
 #define ARCH_SPGTS          (ARCH_PGT_MAX_LEVELS - 1)
 
+#define ARCH_TP_OFFSET (0)
+
 /****************************************************************************
  * Inline functions
  ****************************************************************************/
