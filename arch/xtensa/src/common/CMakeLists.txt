@@ -101,10 +101,6 @@ if(CONFIG_SCHED_BACKTRACE)
   list(APPEND SRCS xtensa_backtrace.c)
 endif()
 
-if(CONFIG_SCHED_THREAD_LOCAL)
-  list(APPEND SRCS xtensa_tls.c)
-endif()
-
 if(CONFIG_SMP)
   list(APPEND SRCS xtensa_cpucall.c)
 endif()

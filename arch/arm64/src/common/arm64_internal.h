@@ -221,6 +221,7 @@ extern uint8_t _srodata[];          /* Start of .rodata */
 extern uint8_t _erodata[];          /* End+1 of .rodata */
 extern uint8_t _szrodata[];         /* Size of .rodata */
 extern const uint8_t _eronly[];     /* End+1 of read only section (.text + .rodata) */
+extern const uint8_t _ertonly[];    /* End+1 of read only section + data section */
 extern uint8_t _sdata[];            /* Start of .data */
 extern uint8_t _edata[];            /* End+1 of .data */
 extern uint8_t _sbss[];             /* Start of .bss */

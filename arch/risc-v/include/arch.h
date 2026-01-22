@@ -124,6 +124,8 @@ extern struct riscv_percpu_s g_percpu;
 #  define UP_SEV() __asm__ __volatile__ ("fence rw, rw" ::: "memory")
 #endif
 
+#define ARCH_TP_OFFSET (0)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

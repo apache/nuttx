@@ -201,6 +201,7 @@ extern uint8_t g_intstacktop[];   /* Initial top of interrupt stack */
 extern uint8_t _stext[];           /* Start of .text */
 extern uint8_t _etext[];           /* End_1 of .text + .rodata */
 extern const uint8_t _eronly[];    /* End+1 of read only section (.text + .rodata) */
+extern const uint8_t _ertonly[];   /* End+1 of read only section + data section */
 extern uint8_t _sdata[];           /* Start of .data */
 extern uint8_t _edata[];           /* End+1 of .data */
 extern uint8_t _sbss[];            /* Start of .bss */

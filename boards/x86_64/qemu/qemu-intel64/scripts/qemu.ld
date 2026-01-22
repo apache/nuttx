@@ -138,6 +138,8 @@ SECTIONS
     }
 
     . = ALIGN(8);
+    _ertonly = LOADADDR(.tdata_tbss);
+
     .tdata_tbss ALIGN(0x1000) :
     {
         _stdata = ABSOLUTE(.);

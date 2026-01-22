@@ -78,10 +78,6 @@ ifneq ($(CONFIG_ARM64_PSCI)$(CONFIG_ARCH_TRUSTZONE_NONSECURE)$(CONFIG_ARCH_TRUST
   CMN_ASRCS += arm64_smccc.S
 endif
 
-ifeq ($(CONFIG_SCHED_THREAD_LODAL),y)
-CMN_ASRCS += arm64_tls.c
-endif
-
 ifeq ($(CONFIG_ARCH_HAVE_BOOT_ENTRY),y)
 CMN_ASRCS += arm64_boot_image.S
 endif
