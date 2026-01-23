@@ -62,7 +62,7 @@ struct kasan_region_s
  ****************************************************************************/
 
 static FAR struct kasan_region_s *g_region[CONFIG_MM_KASAN_REGIONS];
-static atomic_t g_region_count;
+static size_t g_region_count;
 static spinlock_t g_lock;
 
 /****************************************************************************
@@ -84,7 +84,7 @@ static inline uint8_t kasan_random_tag(void)
 static inline_function FAR uint8_t *
 kasan_mem_to_shadow(uintptr_t addr, size_t size)
 {
-  size_t count = atomic_read(&g_region_count);
+  size_t count = g_region_count;
   int i;
 
   addr = (uintptr_t)kasan_clear_tag((FAR const void *)addr);
@@ -270,7 +270,7 @@ void kasan_register(FAR void *addr, FAR size_t *size)
   uintptr_t start = (uintptr_t)kasan_clear_tag(addr);
   uintptr_t end;
   irqstate_t flags;
-  size_t count = atomic_read(&g_region_count);
+  size_t count = g_region_count;
   size_t i;
   size_t idx;
 
@@ -309,7 +309,7 @@ void kasan_register(FAR void *addr, FAR size_t *size)
   region->end   = region->begin + *size;
 
   flags = spin_lock_irqsave(&g_lock);
-  idx = atomic_read(&g_region_count);
+  idx = g_region_count;
 
   for (i = 0; i < idx; i++)
     {
@@ -324,7 +324,7 @@ void kasan_register(FAR void *addr, FAR size_t *size)
     {
       DEBUGASSERT(idx < CONFIG_MM_KASAN_REGIONS);
       g_region[idx] = region;
-      atomic_add(&g_region_count, 1);
+      g_region_count++;
     }
 
   spin_unlock_irqrestore(&g_lock, flags);
