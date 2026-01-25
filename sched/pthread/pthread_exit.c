@@ -66,6 +66,7 @@
 void nx_pthread_exit(FAR void *exit_value)
 {
   FAR struct tcb_s *tcb = this_task();
+  irqstate_t flags;
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   sigset_t set;
 #endif
@@ -103,7 +104,7 @@ void nx_pthread_exit(FAR void *exit_value)
    * The IRQ state will be restored when the next task is started.
    */
 
-  enter_critical_section();
+  flags = enter_critical_section();
 
   /* Perform common task termination logic.  This will get called again later
    * through logic kicked off by up_exit().
@@ -118,6 +119,12 @@ void nx_pthread_exit(FAR void *exit_value)
    */
 
   nxtask_exithook(tcb, status);
+
+  /* Enable interrupts to reduce irq latency */
+
+  leave_critical_section(flags);
+
+  enter_critical_section();
 
   up_exit(EXIT_SUCCESS);
 }
