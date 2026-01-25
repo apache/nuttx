@@ -433,7 +433,7 @@ static int init_storage_partition(void)
    * write into flash.
    */
 
-  const char *path = CONFIG_TESTING_MTD_CONFIG_FAIL_SAFE_MOUNTPT_NAME;
+  const char *path = CONFIG_TESTING_MTD_CONFIG_MOUNTPT_NAME;
 
   ret = register_mtddriver(path, mtd, 0777, NULL);
   if (ret < 0)
