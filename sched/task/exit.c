@@ -56,6 +56,7 @@
 void _exit(int status)
 {
   FAR struct tcb_s *tcb = this_task();
+  irqstate_t flags;
 
   /* Only the lower 8-bits of status are used */
 
@@ -82,7 +83,7 @@ void _exit(int status)
    * The IRQ state will be restored when the next task is started.
    */
 
-  enter_critical_section();
+  flags = enter_critical_section();
 
   /* Perform common task termination logic.  This will get called again later
    * through logic kicked off by up_exit().
@@ -99,6 +100,12 @@ void _exit(int status)
   atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
 
   nxtask_exithook(tcb, status);
+
+  /* Enable interrupts to reduce irq latency */
+
+  leave_critical_section(flags);
+
+  enter_critical_section();
 
   up_exit(status);
 }
