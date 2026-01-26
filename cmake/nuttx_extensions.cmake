@@ -470,6 +470,38 @@ add_custom_target(
     "'$<TARGET_PROPERTY:nuttx_target_interface,ALL_TARGETS>'" >> target_dump
   WORKING_DIRECTORY ${NUTTX_BINARY_DIR})
 
+# Function: nuttx_target_compile_definitions_with_include
+#
+# According to the CMake documentation CMake does not allow macro definitions
+# containing function declarations as they are considered unsafe.
+#
+# For example: -DFUNC(str)=WRAP_FUNC(COND, str) It is not allowed.
+#
+# Therefore, we encapsulate a macro to add function declarations as temporary
+# header files resolving this through compiler include.
+#
+# Usage: set(FUNCTION_DEF "#define FUNC(str)=WRAP_FUNC(COND, str)")
+# nuttx_target_compile_definitions_with_include(my_target FUNCTION_DEF)
+#
+macro(nuttx_target_compile_definitions_with_include target defvar)
+  string(RANDOM LENGTH 8 RANDOM_STR)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h
+       "${${defvar}}")
+  if(CONFIG_ARCH_TOOLCHAIN_TASKING)
+    target_compile_options(
+      ${target}
+      PRIVATE
+        "SHELL:--include-file ${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h"
+    )
+  else()
+    target_compile_options(
+      ${target}
+      PRIVATE
+        "SHELL:-include ${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h"
+    )
+  endif()
+endmacro()
+
 # Generate host tools CMake binary directory
 execute_process(COMMAND ${CMAKE_COMMAND} -B ${NUTTX_BINARY_DIR}/bin_host -S
                         ${NUTTX_DIR}/tools)
