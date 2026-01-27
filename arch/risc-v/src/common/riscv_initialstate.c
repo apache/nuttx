@@ -73,7 +73,7 @@ void up_initial_state(struct tcb_s *tcb)
   uintptr_t *kstack = xcp->kstack;
 #endif
 
-#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
   uintreg_t *sstack_alloc = xcp->sstack_alloc_ptr;
   uintreg_t *sstack_top = xcp->sstack_top_ptr;
 #endif
@@ -82,7 +82,7 @@ void up_initial_state(struct tcb_s *tcb)
 
   memset(xcp, 0, sizeof(struct xcptcontext));
 
-#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
   xcp->sstack_alloc_ptr = sstack_alloc;
   xcp->sstack_top_ptr = sstack_top;
 #endif
@@ -118,14 +118,14 @@ void up_initial_state(struct tcb_s *tcb)
       tcb->stack_base_ptr  = tcb->stack_alloc_ptr;
       tcb->adj_stack_size  = SMP_IDLE_STACK_SIZE;
 
-#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
       /* Setup shadow stack for idle task */
 
       xcp->sstack_alloc_ptr =
         (uintreg_t *)g_cpux_idleshadowstack(this_cpu());
       xcp->sstack_top_ptr = (uintreg_t *)((uintptr_t)xcp->sstack_alloc_ptr +
                                           SMP_SHADOW_STACK_SIZE);
-#endif /* CONFIG_ARCH_RV_SHADOW_STACK */
+#endif /* CONFIG_ARCH_HW_SHADOW_STACK */
 
 #ifdef CONFIG_STACK_COLORATION
       /* If stack debug is enabled, then fill the stack with a
@@ -196,7 +196,7 @@ void up_initial_state(struct tcb_s *tcb)
   regval = riscv_get_newintctx();
   xcp->regs[REG_INT_CTX] = regval;
 
-#ifdef CONFIG_ARCH_RV_SHADOW_STACK
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
   xcp->regs[REG_SSP] = (uintreg_t)xcp->sstack_top_ptr;
 #endif
 
