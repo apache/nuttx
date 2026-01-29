@@ -2080,10 +2080,7 @@ int gdb_debugpoint_remove(int type, FAR void *addr, size_t size)
  *   Initialize the GDB state structure.
  *
  * Input Parameters:
- *   send    - The pointer to the send function.
- *   recv    - The pointer to the receive function.
- *   monitor - The pointer to the monitor_cmd function.
- *   priv    - The pointer to the private data.
+ *   init - The pointer to the initialization configuration structure.
  *
  * Returned Value:
  *   The pointer to the GDB state structure on success.
@@ -2091,10 +2088,8 @@ int gdb_debugpoint_remove(int type, FAR void *addr, size_t size)
  *
  ****************************************************************************/
 
-FAR struct gdb_state_s *gdb_state_init(gdb_send_func_t send,
-                                       gdb_recv_func_t recv,
-                                       gdb_monitor_func_t monitor,
-                                       FAR void *priv)
+FAR struct gdb_state_s *gdb_state_init(
+    FAR const struct gdb_state_init_s *init)
 {
   size_t size = g_tcbinfo.regs_num * sizeof(uintptr_t);
   FAR struct gdb_state_s *state = lib_memalign(XCPTCONTEXT_ALIGN,
@@ -2107,10 +2102,10 @@ FAR struct gdb_state_s *gdb_state_init(gdb_send_func_t send,
 
   memset(state, 0, sizeof(*state) + size);
   state->size = size;
-  state->send = send;
-  state->recv = recv;
-  state->priv = priv;
-  state->monitor = monitor;
+  state->send = init->send;
+  state->recv = init->recv;
+  state->priv = init->priv;
+  state->monitor = init->monitor;
 
 #ifdef CONFIG_LIBC_GDBSTUB_DEBUG
   lib_syslograwstream_open(&state->stream);
