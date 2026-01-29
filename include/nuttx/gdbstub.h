@@ -56,6 +56,18 @@ typedef CODE int (*gdb_monitor_func_t)(FAR struct gdb_state_s *state,
                                        FAR const char *cmd);
 
 /****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+struct gdb_state_init_s
+{
+  gdb_send_func_t    send;     /* Send function pointer */
+  gdb_recv_func_t    recv;     /* Receive function pointer */
+  gdb_monitor_func_t monitor;  /* Monitor function pointer */
+  FAR void          *priv;     /* Private data pointer */
+};
+
+/****************************************************************************
  * Name: gdbstub_debugpoint_add
  ****************************************************************************/
 
@@ -75,10 +87,7 @@ int gdb_debugpoint_remove(int type, void *addr, size_t size);
  *   Initialize the GDB state structure.
  *
  * Input Parameters:
- *   send    - The pointer to the send function.
- *   recv    - The pointer to the receive function.
- *   monitor - The pointer to the monitor function.
- *   priv    - The pointer to the private data.
+ *   init - The pointer to the initialization configuration structure.
  *
  * Returned Value:
  *   The pointer to the GDB state structure on success.
@@ -86,10 +95,8 @@ int gdb_debugpoint_remove(int type, void *addr, size_t size);
  *
  ****************************************************************************/
 
-FAR struct gdb_state_s *gdb_state_init(gdb_send_func_t send,
-                                       gdb_recv_func_t recv,
-                                       gdb_monitor_func_t monitor,
-                                       FAR void *priv);
+FAR struct gdb_state_s *gdb_state_init(
+    FAR const struct gdb_state_init_s *init);
 
 /****************************************************************************
  * Name: gdb_state_uninit
