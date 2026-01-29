@@ -89,6 +89,7 @@ struct gdb_state_s
 #endif
   gdb_send_func_t send;                   /* Send buffer to gdb */
   gdb_recv_func_t recv;                   /* Recv buffer from gdb */
+  bool nonblock;                          /* Recv returns 0 if no data */
   FAR void *priv;                         /* Private data for transport */
   gdb_monitor_func_t monitor;             /* Monitor will be called when gdb
                                            * receive a monitor command
@@ -97,7 +98,8 @@ struct gdb_state_s
   FAR void *last_stopaddr;                /* Last stop address */
   pid_t pid;                              /* Current NuttX thread pid */
   FAR char *pkt_next;                     /* Pointer to next byte in packet */
-  char pkt_buf[BUFSIZE];                  /* Packet buffer */
+  FAR char *pkt_buf;                      /* Packet buffer */
+  size_t pkt_size;                        /* Packet buffer size */
   size_t pkt_len;                         /* Packet send and receive length */
   FAR char *rx_buf;                       /* RX read-ahead buffer */
   size_t rx_size;                         /* RX buffer size */
@@ -456,7 +458,12 @@ static int gdb_getchar(FAR struct gdb_state_s *state)
         {
           ret = state->recv(state->priv, &tmp, 1);
         }
-      while (ret == 0);
+      while (ret == 0 && state->nonblock);
+
+      if (ret == 0)
+        {
+          return -ECONNRESET;
+        }
 
       return ret > 0 ? tmp : ret;
     }
@@ -477,6 +484,10 @@ static int gdb_getchar(FAR struct gdb_state_s *state)
       if (ret < 0)
         {
           return ret;
+        }
+      else if (ret == 0 && !state->nonblock)
+        {
+          return -ECONNRESET;
         }
 
       state->rx_len = ret;
@@ -694,7 +705,7 @@ static int gdb_recv_packet(FAR struct gdb_state_s *state)
 
           /* Normal or escaped data */
 
-          if (state->pkt_len >= sizeof(state->pkt_buf))
+          if (state->pkt_len >= state->pkt_size)
             {
               GDB_DEBUG(state, "packet buffer overflow\n");
               return -EOVERFLOW;
@@ -1151,7 +1162,7 @@ static int gdb_send_signal_packet(FAR struct gdb_state_s *state,
   int ret;
 
   state->pkt_buf[0] = 'S';
-  ret = gdb_bin2hex(&state->pkt_buf[1], sizeof(state->pkt_buf) - 1,
+  ret = gdb_bin2hex(&state->pkt_buf[1], state->pkt_size - 1,
                     &signal, 1);
   if (ret < 0)
     {
@@ -1184,7 +1195,7 @@ static int gdb_send_error_packet(FAR struct gdb_state_s *state,
   int ret;
 
   state->pkt_buf[0] = 'E';
-  ret = gdb_bin2hex(&state->pkt_buf[1], sizeof(state->pkt_buf) - 1,
+  ret = gdb_bin2hex(&state->pkt_buf[1], state->pkt_size - 1,
                     &error, 1);
   if (ret < 0)
     {
@@ -1264,7 +1275,7 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
 {
   int ret;
 
-  ret = gdb_bin2hex(state->pkt_buf, sizeof(state->pkt_buf),
+  ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
                     state->registers, state->size);
   if (ret < 0)
     {
@@ -1344,7 +1355,7 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
       return 0;
     }
 
-  ret = gdb_bin2hex(state->pkt_buf, sizeof(state->pkt_buf),
+  ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
                     &state->registers[addr], sizeof(state->registers[addr]));
   if (ret < 0)
     {
@@ -1441,7 +1452,7 @@ static int gdb_read_memory(FAR struct gdb_state_s *state)
       return ret;
     }
 
-  ret = gdb_get_memory(state, state->pkt_buf, sizeof(state->pkt_buf),
+  ret = gdb_get_memory(state, state->pkt_buf, state->pkt_size,
                        addr, length, gdb_bin2hex);
   if (ret < 0)
     {
@@ -1485,7 +1496,7 @@ static int gdb_read_bin_memory(FAR struct gdb_state_s *state)
     }
 
   state->pkt_buf[0] = 'b';
-  ret = gdb_get_memory(state, state->pkt_buf + 1, sizeof(state->pkt_buf) - 1,
+  ret = gdb_get_memory(state, state->pkt_buf + 1, state->pkt_size - 1,
                        addr, length, NULL);
   if (ret < 0)
     {
@@ -1652,11 +1663,11 @@ static int gdb_query(FAR struct gdb_state_s *state)
 #ifdef CONFIG_ARCH_HAVE_DEBUG
       state->pkt_len = sprintf(state->pkt_buf,
                                "binary-upload+;hwbreak+;PacketSize=%zx",
-                               sizeof(state->pkt_buf));
+                               state->pkt_size);
 #else
       state->pkt_len = sprintf(state->pkt_buf,
                                "binary-upload+;PacketSize=%zx",
-                               sizeof(state->pkt_buf));
+                               state->pkt_size);
 #endif
       gdb_send_packet(state);
     }
@@ -1693,7 +1704,7 @@ static int gdb_query(FAR struct gdb_state_s *state)
                 get_task_name(tcb), thread_state, tcb->sched_priority,
                 tcb->adj_stack_size);
 
-      ret = gdb_bin2hex(state->pkt_buf, sizeof(state->pkt_buf),
+      ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
                         thread_info, strlen(thread_info));
 
       state->pkt_len = ret;
@@ -2287,7 +2298,8 @@ FAR struct gdb_state_s *gdb_state_init(
     FAR const struct gdb_state_init_s *init)
 {
   size_t size = g_tcbinfo.regs_num * sizeof(uintptr_t);
-  size_t extra = init->packet ? 3 * BUFSIZE + 4 : 0;
+  size_t pkt_size = init->pkt_size ? init->pkt_size : BUFSIZE;
+  size_t extra = pkt_size + (init->packet ? 3 * pkt_size + 4 : 0);
   size_t total = sizeof(struct gdb_state_s) + size + extra;
   FAR struct gdb_state_s *state = lib_memalign(XCPTCONTEXT_ALIGN, total);
 
@@ -2300,8 +2312,11 @@ FAR struct gdb_state_s *gdb_state_init(
   state->size = size;
   state->send = init->send;
   state->recv = init->recv;
+  state->nonblock = init->nonblock;
   state->priv = init->priv;
   state->monitor = init->monitor;
+  state->pkt_size = pkt_size;
+  state->pkt_buf = (FAR char *)state + sizeof(*state) + size;
 
   if (init->packet)
     {
@@ -2309,10 +2324,10 @@ FAR struct gdb_state_s *gdb_state_init(
        * buffer holds read-ahead bytes.
        */
 
-      state->tx_size = 2 * BUFSIZE + 4;
-      state->tx_buf = (FAR char *)state + sizeof(*state) + size;
+      state->tx_buf = state->pkt_buf + pkt_size;
+      state->tx_size = 2 * pkt_size + 4;
       state->rx_buf = state->tx_buf + state->tx_size;
-      state->rx_size = BUFSIZE;
+      state->rx_size = pkt_size;
     }
 
   if (init->panic_timeout != 0)
@@ -2383,7 +2398,7 @@ int gdb_console_message(FAR struct gdb_state_s *state, FAR const char *msg)
     }
 
   state->pkt_buf[0] = 'O';
-  ret = gdb_bin2hex(&state->pkt_buf[1], sizeof(state->pkt_buf) - 1,
+  ret = gdb_bin2hex(&state->pkt_buf[1], state->pkt_size - 1,
                     msg, strlen(msg));
   if (ret < 0)
     {
