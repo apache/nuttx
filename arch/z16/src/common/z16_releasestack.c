@@ -83,7 +83,7 @@ void up_release_stack(FAR struct tcb_s *dtcb, uint8_t ttype)
 
       if (dtcb->group != NULL)
         {
-          group_delayfree(dtcb->group, dtcb->stack_alloc_ptr);
+          group_free(dtcb->group, dtcb->stack_alloc_ptr);
         }
       else if (ttype == TCB_FLAG_TTYPE_KERNEL)
         {
