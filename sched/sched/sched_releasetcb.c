@@ -47,6 +47,17 @@
 static void release_tcb_resources(FAR struct tcb_s *tcb)
 {
   FAR struct task_group_s *group = tcb->group;
+  int ttype = tcb->flags & TCB_FLAG_TTYPE_MASK;
+
+  /* Delete the thread's stack if one has been allocated.  This runs from
+   * release_tcb_cb() on the mm delay list, in a normal task context, and
+   * while the group reference above is still valid.
+   */
+
+  if (tcb->stack_alloc_ptr)
+    {
+      up_release_stack(tcb, ttype);
+    }
 
 #ifdef CONFIG_PIC
   /* Delete the task's allocated DSpace region (external modules only) */
@@ -192,20 +203,10 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
       nxtask_resume_vfork(tcb);
 #endif
 
-      /* Free the stack while the address environment of the exiting task
-       * is still selected: kumm_free() resolves the user heap from the
-       * current task in the kernel build, so releasing it later from an
-       * unrelated task's context would free into the wrong heap.
-       */
-
-      if (tcb->stack_alloc_ptr)
-        {
-          up_release_stack(tcb, ttype);
-        }
-
       /* Schedule the release on the mm delay list: the callback runs on
-       * the next allocation, outside of any spinlock.  The heap manager
-       * frees the TCB block itself after the callback returns.
+       * the next allocation, outside of any spinlock, and releases the
+       * stack together with the other resources.  The heap manager frees
+       * the TCB block itself after the callback returns.
        */
 
       if (tcb->flags & TCB_FLAG_FREE_TCB)
