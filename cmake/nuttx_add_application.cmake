@@ -152,6 +152,13 @@ function(nuttx_add_application)
         set(TARGET "ELF_${TARGET}")
         add_library(${TARGET} ${SRCS})
         add_dependencies(${TARGET} apps_post)
+        foreach(dep ${DEPENDS})
+          set_property(
+            TARGET ${TARGET}
+            APPEND
+            PROPERTY ELF_DEP_LINK_LIBRARIES $<TARGET_FILE:${dep}>)
+        endforeach()
+
         if(TARGET STARTUP_OBJS)
           add_dependencies(${TARGET} STARTUP_OBJS)
         endif()
@@ -213,6 +220,8 @@ function(nuttx_add_application)
             $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--start-group
             # link user lib if kernel link
             $<$<BOOL:${KERNEL_ELF_MODE}>:$<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_LIBRARIES>>>
+            # link elf dependent target libs
+            $<GENEX_EVAL:$<TARGET_PROPERTY:${TARGET},ELF_DEP_LINK_LIBRARIES>>
             # always link extra libs
             $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_LINK_EXTRA_LIBRARIES>>
             $<$<NOT:$<BOOL:${USE_LINKER}>>:-Wl,>--whole-archive
