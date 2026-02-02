@@ -110,6 +110,8 @@ SECTIONS
         __exidx_end = ABSOLUTE(.);
     } > flash
 
+    _ertonly = LOADADDR(.tdata);
+
     .tdata :
     {
         _stdata = ABSOLUTE(.);
