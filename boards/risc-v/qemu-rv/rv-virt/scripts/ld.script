@@ -94,6 +94,8 @@ SECTIONS
       _erodata = . ;
     }
 
+  _ertonly = LOADADDR(.tdata);
+
   .tdata :
     {
       _stdata = ABSOLUTE(.);
