@@ -65,8 +65,6 @@ config ARCH_ARM64
 	select ARCH_HAVE_TCBINFO
 	select ARCH_HAVE_THREAD_LOCAL
 	select ARCH_HAVE_PERF_EVENTS if !SMP || ARCH_CLUSTER_PMU
-	select ONESHOT
-	select ONESHOT_COUNT
 	---help---
 		The ARM64 architectures
 
