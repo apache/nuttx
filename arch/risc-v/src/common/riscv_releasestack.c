@@ -47,43 +47,6 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: release_shadow_stack
- *
- * Description:
- *   Release the shadow stack allocated for a task and clear shadow
- *   stack-related information in the TCB.
- *
- *   The following TCB fields are cleared by this function:
- *
- *   - sstack_alloc_ptr: Pointer to allocated shadow stack
- *   - sstack_top_ptr: Adjusted shadow stack top pointer
- *
- * Input Parameters:
- *   - dtcb: The TCB containing information about the shadow stack to be
- *       released
- *
- ****************************************************************************/
-
-#ifdef CONFIG_ARCH_HW_SHADOW_STACK
-static void release_shadow_stack(struct tcb_s *dtcb)
-{
-  /* Is there a shadow stack allocated? */
-
-  if (dtcb->shadow_base_ptr)
-    {
-      /* Free the shadow stack */
-
-      kmm_delayfree((void *)dtcb->shadow_base_ptr);
-
-      /* Clear the shadow stack pointers */
-
-      dtcb->shadow_base_ptr = 0;
-      dtcb->shadow_top_ptr = 0;
-    }
-}
-#endif /* CONFIG_ARCH_HW_SHADOW_STACK */
-
-/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -159,6 +122,7 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
   /* Release shadow stack */
 
 #ifdef CONFIG_ARCH_HW_SHADOW_STACK
-  release_shadow_stack(dtcb);
+  dtcb->shadow_base_ptr = 0;
+  dtcb->shadow_top_ptr = 0;
 #endif /* CONFIG_ARCH_HW_SHADOW_STACK */
 }
