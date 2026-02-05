@@ -506,7 +506,7 @@ can_forward_match_bucket(FAR struct net_driver_s *dev,
 
 #ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
           case CGW_TYPE_CAN_ETH1722:
-            ieee1722acf_send(dev, fwdrule);
+            ieee1722acf_send(dev, fwdrule, dev->d_iob);
             break;
 #endif
 

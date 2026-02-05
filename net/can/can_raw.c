@@ -65,6 +65,10 @@
 #include "socket/socket.h"
 #include <nuttx/mm/mempool.h>
 
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+#include "netforward/ieee1722acf.h"
+#endif
+
 #include "utils/utils.h"
 
 /****************************************************************************
@@ -1521,6 +1525,40 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
       goto errout_with_wrb;
     }
 
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+  if (psock->s_proto == CAN_1722ACF)
+    {
+      FAR struct sockaddr_can *canaddr =
+          (FAR struct sockaddr_can *)msg->msg_name;
+      struct cangw_rule_s fwdrule;
+
+      if (canaddr == NULL || canaddr->can_family != AF_CAN)
+        {
+          nerr("ERROR: CAN 1722ACF setting is not right\n");
+          goto errout_with_wrb;
+        }
+
+      fwdrule.dest_dev = dev;
+      fwdrule.gwtype = CGW_TYPE_CAN_ETH1722;
+      fwdrule.gw.cegw.stream_index =
+          canaddr->can_addr.eth1722acf.stream_index;
+      fwdrule.gw.cegw.acf_msg_type =
+          canaddr->can_addr.eth1722acf.acf_msg_type;
+      fwdrule.gw.cegw.can_bus_id = canaddr->can_addr.eth1722acf.can_bus_id;
+
+      ret = ieee1722acf_send(dev, &fwdrule, wb_iob);
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to send can msg into acf stream: %d\n", ret);
+          goto errout_with_wrb;
+        }
+
+      iob_free_chain(wb_iob);
+      conn_dev_unlock(&conn->sconn, dev);
+      return msg->msg_iov->iov_len;
+    }
+#endif
+
   /* Check if the write queue is empty */
 
   empty = (iob_get_queue_entry_count(&conn->write_q) == 0);
@@ -2129,6 +2167,7 @@ static int can_raw_setup(FAR struct socket *psock)
       case 0:            /* INET subsystem for netlib_ifup */
       case CAN_RAW:      /* RAW sockets */
       case CAN_ISOTP:    /* ISO 15765-2 Transport Protocol */
+      case CAN_1722ACF:  /* IEEE 1722 AVTP CAN ACF */
         break;
 
       default:
