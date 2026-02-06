@@ -30,4 +30,34 @@ config NET_IPv6_NCONF_ENTRIES
 	int "Number of IPv6 neighbors"
 	default 8
 
+config NET_ICMPv6_NEIGHBOR
+	bool "Solicit destination addresses"
+	default n
+	depends on NET_ICMPv6 && !NET_ICMPv6_NO_STACK
+	---help---
+		Enable logic to send ICMPv6 neighbor solicitation requests if
+		the target IPv6 address mapping does not appear in the Neighbor
+		table.
+
+if NET_ICMPv6_NEIGHBOR
+
+config ICMPv6_NEIGHBOR_MAXTRIES
+	int "ICMPv6 neighbor solicitation retries"
+	default 5
+	---help---
+		Send the Neighbor solicitation this number of times before giving
+		up and deciding that the target IP6 address is non reachable.
+
+config ICMPv6_NEIGHBOR_DELAYMSEC
+	int "ICMPv6 neighbor re-solicit delay"
+	default 1000
+	---help---
+		Wait this number of milliseconds after sending the Neighbor
+		Solicitation before checking if the IPv6 address mapping is present
+		in the Neighbor Table, and before the next Neighbor Solicitation.
+		RFC 4861 limits the retransmissions to one per RetransTimer, which
+		defaults to RETRANS_TIMER (1000 ms).
+
+endif # NET_ICMPv6_NEIGHBOR
+
 endif # NET_IPv6
