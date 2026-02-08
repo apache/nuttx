@@ -105,9 +105,10 @@ mempool_remove_queue(FAR struct mempool_s *pool, FAR sq_queue_t *queue)
         {
           queue->tail = NULL;
         }
-      else if (pool->initialbase == NULL || addr < pool->initialbase ||
-               addr >= (void *)((char *)pool->initialbase +
-                                pool->initialsize))
+      else if (pool->check != NULL &&
+               (pool->initialbase == NULL || addr < pool->initialbase ||
+                addr >= (void *)((char *)pool->initialbase +
+                                 pool->initialsize)))
         {
           pool->check(pool, addr);
         }
@@ -374,6 +375,25 @@ static void mempool_check_callback(FAR struct mempool_s *pool,
 }
 
 /****************************************************************************
+ * Name: mempool_try_init
+ *
+ * Description:
+ *   Try to initialize the memory pool if it is not initialized.
+ *
+ * Input Parameters:
+ *   pool - Address of the memory pool to be used.
+ *
+ ****************************************************************************/
+
+static inline_function void mempool_try_init(FAR struct mempool_s *pool)
+{
+  if (!pool->init)
+    {
+      mempool_init(pool);
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -539,19 +559,14 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
   irqstate_t flags;
   bool retry;
 
-  mempool_init(pool);
+  mempool_try_init(pool);
 
   do
     {
       retry = false;
       flags = spin_lock_irqsave(&pool->lock);
-      if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
-        {
-          spin_unlock_irqrestore(&pool->lock, flags);
-          merr("ERROR: mempool_allocate: maxalloc=%zu\n", pool->maxalloc);
-        }
-      else if (throttled && pool->throttle &&
-               (pool->ntotal - pool->nalloc <= pool->throttle))
+      if (throttled && pool->throttle &&
+          (pool->ntotal - pool->nalloc <= pool->throttle))
         {
           spin_unlock_irqrestore(&pool->lock, flags);
           minfo("INFO: mempool_allocate: free:%zu throttle=%zu\n",
@@ -562,6 +577,16 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           blk = mempool_remove_queue(pool, &pool->queue);
           if (blk == NULL)
             {
+              size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+
+              if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
+                {
+                  spin_unlock_irqrestore(&pool->lock, flags);
+                  merr("ERROR: mempool_allocate: maxalloc=%zu\n",
+                       pool->maxalloc);
+                  break;
+                }
+
               if (up_interrupt_context())
                 {
                   size_t nexpand = (pool->expandsize -
@@ -586,8 +611,6 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                 }
               else
                 {
-                  int ret;
-
                   spin_unlock_irqrestore(&pool->lock, flags);
                   if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
                     {
@@ -611,13 +634,22 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                     }
                   else if (mempool_can_wait(pool) && timeout)
                     {
-                      ret = nxsem_tickwait_uninterruptible
-                              (&pool->waitsem, MSEC2TICK(timeout));
-                    }
+                      int ret;
 
-                  if (ret >= 0)
-                    {
-                      retry = true;
+                      if (timeout == UINT_MAX)
+                        {
+                          ret = nxsem_wait_uninterruptible(&pool->waitsem);
+                        }
+                      else
+                        {
+                          ret = nxsem_tickwait_uninterruptible
+                                  (&pool->waitsem, MSEC2TICK(timeout));
+                        }
+
+                      if (ret >= 0)
+                        {
+                          retry = true;
+                        }
                     }
                 }
             }
@@ -764,7 +796,7 @@ size_t mempool_navail(FAR struct mempool_s *pool)
   size_t ret = SIZE_MAX;
 
   DEBUGASSERT(pool != NULL);
-  mempool_init(pool);
+  mempool_try_init(pool);
 
   blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   flags = spin_lock_irqsave(&pool->lock);
@@ -806,7 +838,7 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
   irqstate_t flags;
 
   DEBUGASSERT(pool != NULL && info != NULL);
-  mempool_init(pool);
+  mempool_try_init(pool);
 
   flags = spin_lock_irqsave(&pool->lock);
   info->ordblks = sq_count(&pool->queue);
@@ -851,7 +883,7 @@ mempool_info_task(FAR struct mempool_s *pool,
       0, 0
     };
 
-  mempool_init(pool);
+  mempool_try_init(pool);
 
   if (task->pid == PID_MM_FREE)
     {
@@ -904,7 +936,7 @@ mempool_info_task(FAR struct mempool_s *pool,
 void mempool_memdump(FAR struct mempool_s *pool,
                      FAR const struct mm_memdump_s *dump)
 {
-  mempool_init(pool);
+  mempool_try_init(pool);
 
 #ifdef CONFIG_MM_RECORD
   if (dump->pid == PID_MM_FREE)
