@@ -36,6 +36,7 @@
 #include <nuttx/sched_note.h>
 
 #include "sched/sched.h"
+#include "group/group.h"
 #include "signal/signal.h"
 #include "task/task.h"
 
@@ -234,6 +235,13 @@ int nxtask_terminate(pid_t pid)
   nxtask_exithook(dtcb, EXIT_SUCCESS);
 
   leave_critical_section(flags);
+
+  /* Leave the task group.  Perhaps discarding any un-reaped child
+   * status (no zombies here!)
+   */
+
+  group_leave(dtcb);
+
   /* Since all tasks pass through this function as the final step in their
    * exit sequence, this is an appropriate place to inform any
    * instrumentation layer that the task no longer exists.
