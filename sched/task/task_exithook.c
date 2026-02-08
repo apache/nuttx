@@ -562,12 +562,6 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 
   aio_cleanup(tcb->pid);
 
-  /* Leave the task group.  Perhaps discarding any un-reaped child
-   * status (no zombies here!)
-   */
-
-  group_leave(tcb);
-
   /* Deallocate anything left in the TCB's queues */
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS

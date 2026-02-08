@@ -105,6 +105,12 @@ void _exit(int status)
 
   leave_critical_section(flags);
 
+  /* Leave the task group.  Perhaps discarding any un-reaped child
+   * status (no zombies here!)
+   */
+
+  group_leave(tcb);
+
   enter_critical_section();
 
   up_exit(status);
