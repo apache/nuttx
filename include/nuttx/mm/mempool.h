@@ -65,18 +65,22 @@
  *   dynalloc: The number per dynamic allocations
  *   throttle: The throttle number when mempool is exhausted,
  *             0 means no limit
+ *   alignsize: The alignment size of each node in the mempool
+ *   section:  The section attribute of the mempool buffer,
  */
 
-#define MEMPOOL_DEFINE_WITH_THROTTLE(name, blksize, prealloc, maxalloc, \
-                                     dynalloc, throttle) \
+#define MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_ATTR(name, blksize, \
+                                               prealloc, maxalloc, \
+                                               dynalloc, throttle, \
+                                               alignsize, attr) \
   static char CONCATENATE(name, _buffer) \
   [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE] \
-  aligned_data(MM_ALIGN); \
+  aligned_data(alignsize) attr; \
   static struct mempool_s name = \
     { \
       CONCATENATE(name, _buffer), \
       MEMPOOL_REALBLOCKSIZE(blksize) * (prealloc) + MEMPOOL_HEADER_SIZE, \
-      ALIGN_UP((blksize), MM_ALIGN), \
+      ALIGN_UP((blksize), alignsize), \
       MEMPOOL_REALBLOCKSIZE(blksize) * (dynalloc) + MEMPOOL_HEADER_SIZE, \
       (maxalloc), \
       (throttle), \
@@ -88,9 +92,24 @@
       NULL, \
     }
 
+#define MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN(name, blksize, prealloc, \
+                                          maxalloc, dynalloc, throttle, \
+                                          alignsize) \
+  MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_ATTR(name, blksize, prealloc, \
+                                          maxalloc, dynalloc, throttle, \
+                                          alignsize, )
+
+#define MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_SECTION(name, blksize, \
+                                                   prealloc, maxalloc, \
+                                                   dynalloc, throttle, \
+                                                   alignsize, section) \
+  MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_ATTR(name, blksize, prealloc, \
+                                          maxalloc, dynalloc, throttle, \
+                                          alignsize, locate_data(section))
+
 #define MEMPOOL_DEFINE(name, blksize, prealloc, maxalloc, dynalloc) \
-  MEMPOOL_DEFINE_WITH_THROTTLE(name, blksize, prealloc, maxalloc, \
-                               dynalloc, 0)
+  MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN(name, blksize, prealloc, \
+                                     maxalloc, dynalloc, 0, MM_ALIGN)
 
 /* Static mempool definition related macros for bmp mode, in which:
  *   name:     The name of the static mempool
@@ -100,18 +119,22 @@
  *   dynalloc: The number per dynamic allocations
  *   throttle: The throttle number when mempool is exhausted,
  *             0 means no limit
+ *   alignsize: The alignment size of each node in the mempool
+ *   section:  The section attribute of the mempool buffer,
  */
 
-#define MEMPOOL_DEFINE_BMP_WITH_THROTTLE(name, blksize, prealloc, \
-                                         maxalloc, dynalloc, throttle) \
+#define MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_ATTR(name, blksize, \
+                                                   prealloc, maxalloc, \
+                                                   dynalloc, throttle, \
+                                                   alignsize, attr) \
   static DEFINE_PER_CPU_BSS_BMP(char, CONCATENATE(name, _buffer) \
   [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE] \
-  aligned_data(MM_ALIGN)); \
+  aligned_data(alignsize) attr; \
   static DEFINE_PER_CPU_BMP(struct mempool_s, name) = \
     { \
       CONCATENATE(name, _buffer), \
       MEMPOOL_REALBLOCKSIZE(blksize) * (prealloc) + MEMPOOL_HEADER_SIZE, \
-      (blksize), \
+      ALIGN_UP((blksize), alignsize), \
       MEMPOOL_REALBLOCKSIZE(blksize) * (dynalloc) + MEMPOOL_HEADER_SIZE, \
       (maxalloc), \
       (throttle), \
@@ -123,9 +146,25 @@
       NULL, \
     }
 
+#define MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN(name, blksize, prealloc, \
+                                              maxalloc, dynalloc, throttle, \
+                                              alignsize) \
+  MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_ATTR(name, blksize, prealloc, \
+                                              maxalloc, dynalloc, throttle, \
+                                              alignsize, )
+
+#define MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_SECTION(name, blksize, \
+                                                       prealloc, maxalloc, \
+                                                       dynalloc, throttle, \
+                                                       alignsize, section) \
+  MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_ATTR(name, blksize, prealloc, \
+                                              maxalloc, dynalloc, throttle, \
+                                              alignsize, locate_data(section))
+
 #define MEMPOOL_DEFINE_BMP(name, blksize, prealloc, maxalloc, dynalloc) \
-  MEMPOOL_DEFINE_BMP_WITH_THROTTLE(name, blksize, prealloc, maxalloc, \
-                                   dynalloc, 0)
+  MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN(name, blksize, prealloc, \
+                                         maxalloc, dynalloc, 0, MM_ALIGN)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
