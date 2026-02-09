@@ -462,6 +462,10 @@ struct net_driver_s
   struct iob_queue_s d_arpout;
 #endif
 
+#ifdef CONFIG_NET_IPv6_NEIGHBOR_SEND_QUEUE
+  struct iob_queue_s d_neighout;
+#endif
+
   /* The d_buf array is used to hold incoming and outgoing packets. The
    * device driver should place incoming data into this buffer.  When sending
    * data, the device driver should read the link level headers and the
