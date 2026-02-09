@@ -45,7 +45,7 @@
 #include "mpcore.h"
 #include "arm_internal.h"
 
-#ifdef CONFIG_ARMV7R_HAVE_GICv2
+#ifdef CONFIG_ARM_HAVE_GICv2
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -833,5 +833,5 @@ void arm_gic_dump(const char *msg, bool all, int irq);
 #endif
 #endif /* __ASSEMBLY__ */
 
-#endif /* CONFIG_ARMV7R_HAVE_GICv2 */
+#endif /* CONFIG_ARM_HAVE_GICv2 */
 #endif /* __ARCH_ARM_SRC_ARMV7_R_GIC_H */

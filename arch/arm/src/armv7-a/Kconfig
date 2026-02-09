@@ -26,17 +26,7 @@
 
 comment "ARMv7-A Configuration Options"
 
-config ARMV7A_HAVE_GICv2
-	bool
-	select ARCH_HAVE_IRQTRIGGER
-	select ARCH_HAVE_IRQPRIO
-	select ARCH_HAVE_HIPRI_INTERRUPT
-	default n
-	---help---
-		Selected by the configuration tool if the architecture supports the
-		Generic Interrupt Controller (GIC)
-
-if ARMV7A_HAVE_GICv2
+if ARM_HAVE_GICv2
 
 config ARMV7A_GICv2_DUMP
 	bool "Dump the gic register"
@@ -55,7 +45,7 @@ config ARMV7A_GICV2_LEGACY_IRQ0
 	---help---
 		The qemu pci legacy irq0 default is 35. -1 means disable
 
-endif # ARMV7A_HAVE_GICv2
+endif # ARM_HAVE_GICv2
 
 config ARMV7A_HAVE_GTM
 	bool

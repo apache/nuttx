@@ -26,15 +26,7 @@
 
 comment "ARMv7-R Configuration Options"
 
-config ARMV7R_HAVE_GICv2
-	bool "ARMV7R_GICv2 support"
-	select ARCH_HAVE_IRQTRIGGER
-	default n
-	---help---
-		Selected by the configuration tool if the architecture supports the
-		Generic Interrupt Controller (GIC)
-
-if ARMV7R_HAVE_GICv2
+if ARM_HAVE_GICv2
 
 config ARMV7R_GIC_EOIMODE
 	bool
