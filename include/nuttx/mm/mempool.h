@@ -56,6 +56,18 @@
 #  define MEMPOOL_REALBLOCKSIZE(s) (ALIGN_UP((s), MM_ALIGN))
 #endif
 
+/* Helper macros to support optional section argument in static mempool
+ * definition. If section is specified, the mempool will be placed in the
+ * section, otherwise it will be placed in the default data section.
+ */
+
+#define MEMPOOL_LOCATE_DATA_0()
+#define MEMPOOL_LOCATE_DATA_1(section) locate_data(section)
+#define MEMPOOL_LOCATE_DATA_APPLY(count)  \
+        CONCATENATE(MEMPOOL_LOCATE_DATA_, count)
+#define MEMPOOL_LOCATE_DATA(...) \
+        MEMPOOL_LOCATE_DATA_APPLY(GET_ARG_COUNT(__VA_ARGS__))(__VA_ARGS__)
+
 /* Static mempool definition related macros, in which:
  *   name:     The name of the static mempool
  *   blksize:  The size of each node in the mempool
@@ -101,11 +113,11 @@
 #define MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_SECTION(name, priv, blksize, \
                                                    prealloc, maxalloc, \
                                                    dynalloc, throttle, \
-                                                   alignsize, section) \
+                                                   alignsize, ...) \
   MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_ATTR(name, priv, blksize, prealloc, \
                                           maxalloc, dynalloc, throttle, \
                                           alignsize, NULL, NULL, \
-                                          locate_data(section))
+                                          MEMPOOL_LOCATE_DATA(__VA_ARGS__))
 
 #define MEMPOOL_DEFINE(name, blksize, prealloc, maxalloc, dynalloc) \
   MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN(name, NULL, blksize, prealloc, \
@@ -163,11 +175,11 @@
 #define MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_SECTION(name, priv, blksize, \
                                                        prealloc, maxalloc, \
                                                        dynalloc, throttle, \
-                                                       alignsize, section) \
+                                                       alignsize, ...) \
   MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN_ATTR(name, priv, blksize, prealloc, \
                                               maxalloc, dynalloc, throttle, \
                                               alignsize, NULL, NULL, \
-                                              locate_data(section))
+                                              MEMPOOL_LOCATE_DATA(__VA_ARGS__))
 
 #define MEMPOOL_DEFINE_BMP(name, blksize, prealloc, maxalloc, dynalloc) \
   MEMPOOL_DEFINE_BMP_WITH_THROTTLE_ALIGN(name, NULL, blksize, prealloc, \
