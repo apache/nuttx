@@ -1921,6 +1921,16 @@ config ARM_STACKCHECK_BREAKPOINT
 		and diagnose the issue before the hardfault handler is called (and
 		context information is lost).
 
+config ARM_HAVE_GICv2
+	bool
+	select ARCH_HAVE_IRQTRIGGER
+	select ARCH_HAVE_IRQPRIO
+	select ARCH_HAVE_HIPRI_INTERRUPT
+	default n
+	---help---
+		Selected by the configuration tool if the architecture supports the
+		Generic Interrupt Controller (GIC)
+
 config ARM_GICv2M
 	bool "gic support msi irq"
 	depends on PCI_MSIX

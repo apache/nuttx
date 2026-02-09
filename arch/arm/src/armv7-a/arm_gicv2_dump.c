@@ -33,7 +33,7 @@
 #include "arm_internal.h"
 #include "gic.h"
 
-#if defined(CONFIG_ARMV7A_HAVE_GICv2) && defined(CONFIG_ARMV7A_GICv2_DUMP)
+#if defined(CONFIG_ARM_HAVE_GICv2) && defined(CONFIG_ARMV7A_GICv2_DUMP)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -306,4 +306,4 @@ void arm_gic_dump(const char *msg, bool all, int irq)
   arm_gic_dump_distributor(all, irq, nlines);
 }
 
-#endif /* CONFIG_ARMV7A_HAVE_GICv2 && CONFIG_ARMV7A_GICv2_DUMP */
+#endif /* CONFIG_ARM_HAVE_GICv2 && CONFIG_ARMV7A_GICv2_DUMP */
