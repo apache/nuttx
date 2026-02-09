@@ -76,6 +76,10 @@ extern const struct ether_addr g_ipv6_ethallrouters;  /* All link local routers 
 #endif /* CONFIG_NET_ICMPv6_AUTOCONF || CONFIG_NET_ICMPv6_ROUTER || CONFIG_NET_MLD */
 #endif /* CONFIG_NET_IPv6 */
 
+#ifdef CONFIG_NET_ETHERNET
+extern const struct ether_addr g_zero_ethaddr;         /* All zero Ethernet address */
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
