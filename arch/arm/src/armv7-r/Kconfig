@@ -45,15 +45,6 @@ config ARMV7R_GIC_EOIMODE
 
 endif # ARMV7R_GIC_EOIMODE
 
-config ARMV7R_HAVE_PTM
-	bool
-	default n
-	select ONESHOT
-	select ONESHOT_COUNT
-	---help---
-		Selected by the configuration tool if the architecture supports the
-		per-processor Private Timers (PTMs)
-
 config ARMV7R_MEMINIT
 	bool
 	default BOOT_SDRAM_DATA

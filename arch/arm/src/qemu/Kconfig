@@ -44,7 +44,7 @@ config ARCH_CHIP_QEMU_CORTEXA7
 	select ARM_HAVE_PSCI
 	select ARMV7A_HAVE_GICv2
 	select ARMV7A_HAVE_GTM
-	select ARMV7A_HAVE_PTM
+	select ARM_HAVE_PTM
 
 config ARCH_CHIP_QEMU_CORTEXR5
 	bool "Qemu virtual Processor (cortex-r5)"
@@ -53,7 +53,7 @@ config ARCH_CHIP_QEMU_CORTEXR5
 	select ARCH_HAVE_LOWVECTORS
 	select ARM_SEMIHOSTING_POWEROFF
 	select ARMV7R_HAVE_GICv2
-	select ARMV7R_HAVE_PTM
+	select ARM_HAVE_PTM
 
 config ARCH_CHIP_QEMU_CORTEXR52
 	bool "Qemu virtual Processor (cortex-r52)"
@@ -65,6 +65,7 @@ config ARCH_CHIP_QEMU_CORTEXR52
 	select ARCH_HAVE_MULTICPU
 	select ARMV8R_HAVE_DECODEFIQ
 	select ARMV8R_HAVE_GICv3
+	select ARM_HAVE_PTM
 
 endchoice # Qemu Chip Selection
 
