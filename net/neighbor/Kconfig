@@ -39,7 +39,15 @@ config NET_ICMPv6_NEIGHBOR
 		the target IPv6 address mapping does not appear in the Neighbor
 		table.
 
-if NET_ICMPv6_NEIGHBOR
+config NET_IPv6_NEIGHBOR_SEND_QUEUE
+	bool "IPv6 neighbor solicitation queue"
+	default n
+	depends on MM_IOB
+	---help---
+		Enable logic to queue packets while waiting for neighbor solicitation
+		response. This prevents packet loss during address resolution.
+
+if NET_ICMPv6_NEIGHBOR || NET_IPv6_NEIGHBOR_SEND_QUEUE
 
 config ICMPv6_NEIGHBOR_MAXTRIES
 	int "ICMPv6 neighbor solicitation retries"
@@ -67,6 +75,6 @@ config NET_NEIGHBOR_MAXAGE_UNREACHABLE
 		During this time, no new Neighbor Solicitation is sent for the same
 		destination.
 
-endif # NET_ICMPv6_NEIGHBOR
+endif # NET_ICMPv6_NEIGHBOR || NET_IPv6_NEIGHBOR_SEND_QUEUE
 
 endif # NET_IPv6
