@@ -49,6 +49,7 @@ list(
   arm_undefinedinsn.c
   arm_allocpage.c
   arm_prefetchabort.c
+  arm_gicv2_dump.c
   arm_perf.c)
 
 target_sources(arch PRIVATE ${CSRCS})
