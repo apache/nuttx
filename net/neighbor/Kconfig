@@ -58,6 +58,15 @@ config ICMPv6_NEIGHBOR_DELAYMSEC
 		RFC 4861 limits the retransmissions to one per RetransTimer, which
 		defaults to RETRANS_TIMER (1000 ms).
 
+config NET_NEIGHBOR_MAXAGE_UNREACHABLE
+	int "Max unreachable Neighbor entry age"
+	default 1
+	---help---
+		The maximum age of unreachable Neighbor table entries in units of
+		10 seconds.  The default value of 1 corresponds to 10 seconds.
+		During this time, no new Neighbor Solicitation is sent for the same
+		destination.
+
 endif # NET_ICMPv6_NEIGHBOR
 
 endif # NET_IPv6

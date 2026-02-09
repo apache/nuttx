@@ -59,6 +59,7 @@
 
 #include "netdev/netdev.h"
 #include "netlink/netlink.h"
+#include "inet/inet.h"
 #include "arp/arp.h"
 
 #ifdef CONFIG_NET_ARP
@@ -89,13 +90,6 @@ struct arp_table_info_s
 /* The table of known address mappings */
 
 static struct arp_entry_s g_arptable[CONFIG_NET_ARPTAB_SIZE];
-
-static const struct ether_addr g_zero_ethaddr =
-{
-  {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-  }
-};
 
 /****************************************************************************
  * Private Functions
