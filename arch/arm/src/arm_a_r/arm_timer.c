@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_timer.c
+ * arch/arm/src/arm_a_r/arm_timer.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -197,5 +197,7 @@ struct oneshot_lowerhalf_s *arm_timer_initialize(unsigned int freq)
 
 void arm_timer_secondary_init(unsigned int freq)
 {
+#ifdef CONFIG_SCHED_TICKLESS
   arm_timer_initialize_per_cpu(freq);
+#endif
 }

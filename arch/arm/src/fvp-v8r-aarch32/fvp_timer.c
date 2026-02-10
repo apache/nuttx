@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-r/arm_timer.h
+ * arch/arm/src/fvp-v8r-aarch32/fvp_timer.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,58 +20,21 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_ARM_SRC_ARMV7_R_ARM_TIMER_H
-#define __ARCH_ARM_SRC_ARMV7_R_ARM_TIMER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
 #include <nuttx/config.h>
-#include <nuttx/timers/oneshot.h>
+#include <nuttx/timers/arch_alarm.h>
 
-#include <arch/arm_a_r/cp15.h>
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#define arm_timer_get_freq() CP15_GET(CNTFRQ)
+#include "arm_timer.h"
 
 /****************************************************************************
- * Public Function Prototypes
+ * Public Functions
  ****************************************************************************/
 
-#ifdef __cplusplus
-extern "C"
+void up_timer_initialize(void)
 {
-#endif
-
-/****************************************************************************
- * Name: arm_timer_initialize
- *
- * Description:
- *   This function initialize generic timer hardware module
- *   and return an instance of a "lower half" timer interface.
- *
- * Input parameters:
- *   freq - The clock frequency in Hz. If freq is zero, get the value
- *     from CNTFRQ register.
- *
- * Returned Value:
- *   On success, a non-NULL oneshot_lowerhalf_s is returned to the caller.
- *   In the event of any failure, a NULL value is returned.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_ARM_HAVE_PTM
-struct oneshot_lowerhalf_s *arm_timer_initialize(unsigned int freq);
-#else
-#  define arm_timer_initialize(freq) NULL
-#endif
-
-#ifdef __cplusplus
+  up_alarm_set_lowerhalf(arm_timer_initialize(0));
 }
-#endif
 
-#endif /* __ARCH_ARM_SRC_ARMV7_R_ARM_TIMER_H */
