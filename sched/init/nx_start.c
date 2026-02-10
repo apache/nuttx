@@ -492,19 +492,21 @@ static void idle_group_initialize(void)
       nxtask_joininit(tcb);
 
 #ifdef CONFIG_SMP
-      /* Create a stack for all CPU IDLE threads (except CPU0 which already
-       * has a stack).
+      /* Create a stack for all CPU IDLE threads except CPU0, which already
+       * has a stack.
        */
 
       if (i > 0)
         {
           DEBUGVERIFY(up_cpu_idlestack(i, tcb, CONFIG_IDLETHREAD_STACKSIZE));
         }
+      else
 #endif
+        {
+          /* Initialize the processor-specific portion of the TCB */
 
-      /* Initialize the processor-specific portion of the TCB */
-
-      up_initial_state(tcb);
+          up_initial_state(tcb);
+        }
 
       /* Initialize the thread local storage */
 
