@@ -36,10 +36,6 @@ if(NOT CONFIG_ARCH_CHIP STREQUAL tms570)
   list(APPEND SRCS arm_gicv2.c)
 endif()
 
-if(CONFIG_ARM_HAVE_PTM)
-  list(APPEND SRCS arm_timer.c)
-endif()
-
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS arm_mpu.c)
 endif()
