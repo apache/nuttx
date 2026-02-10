@@ -26,17 +26,6 @@
 
 comment "ARMv7-R Configuration Options"
 
-if ARM_HAVE_GICv2
-
-config ARMV7R_GIC_EOIMODE
-	bool
-	default n
-	---help---
-		Enable GICC_CTLR.EOImode, this will separates the priority drop and interrupt
-		deactivation operations.
-
-endif # ARMV7R_GIC_EOIMODE
-
 config ARMV7R_MEMINIT
 	bool
 	default BOOT_SDRAM_DATA
