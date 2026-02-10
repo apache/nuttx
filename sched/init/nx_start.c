@@ -492,8 +492,8 @@ static void idle_group_initialize(void)
       nxtask_joininit(tcb);
 
 #ifdef CONFIG_SMP
-      /* Create a stack for all CPU IDLE threads (except CPU0 which already
-       * has a stack).
+      /* Create a stack for all CPU IDLE threads except CPU0, which already
+       * has a stack.
        */
 
       if (i > 0)
