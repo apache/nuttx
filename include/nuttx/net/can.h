@@ -155,14 +155,7 @@ int can_input(FAR struct net_driver_s *dev);
  *
  ****************************************************************************/
 
-#if CONFIG_NET_CAN_NBUFFERS > 0
-struct socket_conn_s; /* Forward reference */
-FAR struct iob_s *can_iob_timedalloc(bool throttled, unsigned int timeout,
-                                     FAR struct socket_conn_s *sconn,
-                                     FAR struct net_driver_s *dev);
-#else
 #define can_iob_timedalloc(th,t,s,d) conn_dev_iobtimedalloc(th, t, s, d)
-#endif
 
 /****************************************************************************
  * Name: can_iob_clone
@@ -172,11 +165,7 @@ FAR struct iob_s *can_iob_timedalloc(bool throttled, unsigned int timeout,
  *
  ****************************************************************************/
 
-#if CONFIG_NET_CAN_NBUFFERS > 0
-FAR struct iob_s *can_iob_clone(FAR struct net_driver_s *dev);
-#else
 #define can_iob_clone(d) netdev_iob_clone(d, false)
-#endif
 
 /****************************************************************************
  * Name: can_iob_navail
@@ -186,11 +175,7 @@ FAR struct iob_s *can_iob_clone(FAR struct net_driver_s *dev);
  *
  ****************************************************************************/
 
-#if CONFIG_NET_CAN_NBUFFERS > 0
-int can_iob_navail(void);
-#else
 #define can_iob_navail() iob_navail(false)
-#endif
 
 #ifdef __cplusplus
 }

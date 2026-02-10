@@ -105,7 +105,6 @@ valid for the I/O buffer at the head of the chain.
 Public Function Prototypes
 ==========================
 
-  - :c:func:`iob_initialize()`
   - :c:func:`iob_alloc()`
   - :c:func:`iob_tryalloc()`
   - :c:func:`iob_free()`
@@ -133,10 +132,6 @@ Public Function Prototypes
   - :c:func:`iob_contig()`
   - :c:func:`iob_count()`
   - :c:func:`iob_dump()`
-
-.. c:function:: void iob_initialize(void);
-
-  Set up the I/O buffers for normal operations.
 
 .. c:function:: FAR struct iob_s *iob_alloc(bool throttled);
 

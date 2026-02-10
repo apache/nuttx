@@ -240,17 +240,14 @@ The iob subdirectory contains a simple allocator of I/O buffers.  These
 I/O buffers, IOBs, are used extensively for networking but are generally
 available for usage by drivers.  The I/O buffers have these properties:
 
-#. Uses a pool of a fixed number of fixed fixed size buffers.
-#. Free buffers are retained in free list:  When a buffer is allocated
-   it is removed from the free list; when a buffer is freed it is
-   returned to the free list.
+#. Uses one or more pools of fixed size buffers (CONFIG_IOB_NPOOLS).
+#. Free buffers are retained in the memory pools:  when a buffer is
+   allocated it is removed from the pool queue; when a buffer is freed it
+   is returned to the pool it came from.
 #. The calling application will wait if there are not free buffers.
 #. IOBs can be chained together to form larger buffers.
-#. The extension interface ``iob_init_with_data`` supports external
-   buffer init as iob structure when CONFIG_IOB_ALLOC is enabled. This
-   interface allows different protocol modules to use their own unique
-   I/O buffer sources and allocation strategies without interfering with
-   each other.
+#. ``iob_alloc_with_size()`` and ``iob_tryalloc_with_size()`` pick the
+   pool that best fits the requested payload size.
 
 .. toctree::
    :maxdepth: 1

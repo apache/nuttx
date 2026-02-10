@@ -29,12 +29,6 @@ ifeq ($(CONFIG_NET_CAN),y)
 SOCK_CSRCS += can_sockif.c
 SOCK_CSRCS += can_raw.c
 
-ifdef CONFIG_NET_CAN_NBUFFERS
-ifneq (${CONFIG_NET_CAN_NBUFFERS},0)
-SOCK_CSRCS += can_bufpool.c
-endif
-endif
-
 NET_CSRCS += can.c
 
 # Include can build support
