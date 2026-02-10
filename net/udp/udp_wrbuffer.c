@@ -168,7 +168,7 @@ FAR struct udp_wrbuffer_s *udp_wrbuffer_tryalloc(void)
   /* Now get the first I/O buffer for the write buffer structure */
 
 #ifdef CONFIG_NET_JUMBO_FRAME
-  wrb->wb_iob = iob_alloc_dynamic(len);
+  wrb->wb_iob = iob_tryalloc_with_size(len, false);
 #else
   wrb->wb_iob = iob_tryalloc(false);
 #endif

@@ -103,7 +103,7 @@ static void sendto_request(FAR struct net_driver_s *dev,
   FAR struct icmp_hdr_s *icmp;
 
 #ifdef CONFIG_NET_JUMBO_FRAME
-  netdev_iob_prepare_dynamic(dev, pstate->snd_buflen + IPv4_HDRLEN);
+  netdev_iob_prepare_with_size(dev, pstate->snd_buflen + IPv4_HDRLEN);
 #endif
 
   /* Set-up to send that amount of data. */

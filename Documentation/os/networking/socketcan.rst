@@ -105,7 +105,6 @@ To enable SocketCAN, configure the following options:
 
 -  ``CONFIG_NET_CAN`` - Enable SocketCAN support
 -  ``CONFIG_NET_CAN_NOTIFIER`` - Enable CAN notifier (optional)
--  ``CONFIG_NET_CAN_NBUFFERS`` - Number of CAN buffers
 -  ``CONFIG_NET_RECV_BUFSIZE`` - Receive buffer size
 
 Usage Notes

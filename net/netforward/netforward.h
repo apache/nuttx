@@ -45,14 +45,8 @@
 #  define CONFIG_NET_FORWARD_NSTRUCT 4
 #endif
 
-#if defined(CONFIG_NET_CANFORWARD) && defined(CONFIG_NET_CAN_NBUFFERS)
-static_assert(CONFIG_IOB_NBUFFERS + CONFIG_NET_CAN_NBUFFERS >
-              CONFIG_NET_FORWARD_NSTRUCT,
-              "net forward may consume all the IOB and break netdev logic");
-#else
 static_assert(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT,
               "net forward may consume all the IOB and break netdev logic");
-#endif
 
 /* Allocate a new IP forwarding data callback */
 
