@@ -32,10 +32,6 @@ list(APPEND SRCS arm_head.S arm_vectors.S arm_saveusercontext.S)
 
 list(APPEND SRCS arm_cache.c arm_cpuinfo.c cp15_cacheops.c)
 
-if(NOT CONFIG_ARCH_CHIP STREQUAL tms570)
-  list(APPEND SRCS arm_gicv2.c)
-endif()
-
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS arm_mpu.c)
 endif()
