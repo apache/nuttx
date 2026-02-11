@@ -19,7 +19,7 @@
 # the License.
 #
 # ##############################################################################
-set(CSRCS arm_vectors.S)
+set(CSRCS arm_vectors.S arm_saveusercontext.S)
 
 if(CONFIG_ENABLE_ALL_SIGNALS)
   list(APPEND arm_schedulesigaction.c arm_sigdeliver.c)

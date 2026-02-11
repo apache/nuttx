@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-r/arm_saveusercontext.S
+ * arch/arm/src/arm_a_r/arm_saveusercontext.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
