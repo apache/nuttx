@@ -213,6 +213,31 @@ and/or (2) support for multi-cast address filtering.
 * NXP LPC17xx
 
 
+Neighbor Address Resolution
+===========================
+
+When the Neighbor Table has no entry for the next hop of an outgoing IPv6
+packet, ``neighbor_out()`` replaces the packet with a Neighbor
+Solicitation.  Two options keep the packet from being lost:
+
+* ``CONFIG_NET_NEIGHBOR_SEND``: the socket send calls (TCP, UDP, ICMPv6)
+  call ``neighbor_send()`` first.  It sends the solicitation and waits for
+  the Neighbor Advertisement, up to ``CONFIG_NET_NEIGHBOR_MAXTRIES`` times
+  ``CONFIG_NET_NEIGHBOR_DELAYMSEC`` milliseconds.  While one resolution
+  runs, other senders to the same address wait for it.  A failed
+  resolution is remembered for ``CONFIG_NET_NEIGHBOR_MAXAGE_UNREACHABLE``
+  times 10 seconds, and sends to that address fail at once with
+  ``EHOSTUNREACH``.
+* ``CONFIG_NET_NEIGHBOR_SEND_QUEUE``: the packet is queued on the Neighbor
+  Table entry and sent when the advertisement arrives, so the send call
+  does not wait.  This is the IPv6 counterpart of
+  ``CONFIG_NET_ARP_SEND_QUEUE``.
+
+These options were named ``CONFIG_NET_ICMPv6_NEIGHBOR``,
+``CONFIG_ICMPv6_NEIGHBOR_MAXTRIES`` and ``CONFIG_ICMPv6_NEIGHBOR_DELAYMSEC``
+before.  A configuration that still uses the old names loses them on
+``make olddefconfig``; rename them and run ``tools/refresh.sh``.
+
 Board Configurations
 ====================
 

@@ -15876,9 +15876,9 @@ net/icmpv6/icmpv6_initialize.c wengzhe@xiaomi.com alin.jerpelea@sony.com
 net/icmpv6/icmpv6_input.c zhanghongyu@xiaomi.com anchao@xiaomi.com luojun1@xiaomi.com xiaoxiang@xiaomi.com
 net/icmpv6/icmpv6_ioctl.c zhanghongyu@xiaomi.com wengzhe@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 net/icmpv6/icmpv6_linkipaddr.c xiaoxiang@xiaomi.com wangjunfeng3@xiaomi.com devel@sumpfralle.de alin.jerpelea@sony.com
-net/icmpv6/icmpv6_neighbor.c xiaoxiang@xiaomi.com wengzhe@xiaomi.com zhanghongyu@xiaomi.com anchao@xiaomi.com
+net/neighbor/neighbor_send.c xiaoxiang@xiaomi.com wengzhe@xiaomi.com zhanghongyu@xiaomi.com anchao@xiaomi.com
 net/icmpv6/icmpv6_netpoll.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com anchao@xiaomi.com wangbowen6@xiaomi.com
-net/icmpv6/icmpv6_notify.c xiaoxiang@xiaomi.com anjiahao@xiaomi.com alin.jerpelea@sony.com
+net/neighbor/neighbor_notify.c xiaoxiang@xiaomi.com anjiahao@xiaomi.com alin.jerpelea@sony.com
 net/icmpv6/icmpv6_pmtu.c wangchen41@xiaomi.com alin.jerpelea@sony.com
 net/icmpv6/icmpv6_poll.c alin.jerpelea@sony.com anchao@xiaomi.com anchao@pinecone.net alexanderlunev@mail.ru
 net/icmpv6/icmpv6_radvertise.c sakari.kapanen@optofidelity.com zhanghongyu@xiaomi.com wengzhe@xiaomi.com xiaoxiang@xiaomi.com
