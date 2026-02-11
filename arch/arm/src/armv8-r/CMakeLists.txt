@@ -28,10 +28,6 @@ list(APPEND SRCS arm_gicv3.c)
 
 list(APPEND SRCS arm_head.S)
 
-if(CONFIG_ARCH_FPU)
-  list(APPEND SRCS arm_fpucmp.c arm_fpuconfig.S)
-endif()
-
 if(CONFIG_ARCH_HIPRI_INTERRUPT)
   list(APPEND SRCS arm_dofiq.c)
 endif()
