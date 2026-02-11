@@ -26,7 +26,7 @@ target_sources(nuttx PRIVATE arm_vectortab.S)
 
 # Common C source files
 
-list(APPEND SRCS arm_cpuinfo.c arm_gicv3.c cp15_cacheops.c)
+list(APPEND SRCS arm_gicv3.c cp15_cacheops.c)
 
 # Common assembly language files
 
