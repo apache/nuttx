@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/cp15_cacheops.c
+ * arch/arm/src/arm_a_r/cp15_cacheops.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
