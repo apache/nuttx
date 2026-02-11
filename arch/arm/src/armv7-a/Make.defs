@@ -85,7 +85,6 @@ endif
 
 ifeq ($(CONFIG_SMP),y)
   CMN_CSRCS += arm_cpustart.c arm_smpcall.c
-  CMN_CSRCS += arm_scu.c
 endif
 
 ifeq ($(CONFIG_ARM_PSCI),y)
