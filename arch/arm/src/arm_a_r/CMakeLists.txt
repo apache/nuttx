@@ -19,6 +19,9 @@
 # the License.
 #
 # ##############################################################################
+
+target_sources(nuttx PRIVATE arm_vectortab.S)
+
 set(CSRCS arm_vectors.S arm_saveusercontext.S)
 
 if(CONFIG_ENABLE_ALL_SIGNALS)
