@@ -32,7 +32,7 @@ HEAD_ASRC += arm_vectortab.S
 
 # Common assembly language files
 
-CMN_CSRCS += arm_cache.c arm_cpuinfo.c
+CMN_CSRCS += arm_cpuinfo.c
 CMN_CSRCS += cp15_cacheops.c
 
 # Common C source files
