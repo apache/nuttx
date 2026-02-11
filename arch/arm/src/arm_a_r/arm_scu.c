@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv8-r/arm_scu.c
+ * arch/arm/src/arm_a_r/arm_scu.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -58,14 +58,6 @@ void arm_enable_smp(int cpu)
 {
   uint32_t regval;
 
-  /* We need to confirm that current_task has been initialized. */
-
-  while (!current_task(this_cpu()));
-
-  /* Init idle task to percpu reg */
-
-  up_update_task(current_task(cpu));
-
   /* Handle actions unique to CPU0 which comes up first */
 
   if (cpu == 0)
@@ -114,19 +106,31 @@ void arm_enable_smp(int cpu)
       /* Wait for the SCU to be enabled by the primary processor -- should
        * not be necessary.
        */
+
+      /* We need to confirm that current_task has been initialized. */
+
+      while (!current_task(this_cpu()));
+
+      /* Init idle task to percpu reg */
+
+      up_update_task(current_task(cpu));
     }
 
   /* Enable the data cache, set the SMP mode with ACTLR.SMP=1.
    *
-   *   SMP - Sgnals if the processor is taking part in coherency
+   *   SMP - Sgnals if the Cortex-A9 processor is taking part in coherency
    *         or not.
+   *
+   * Cortex-A9 also needs  ACTLR.FW=1
    *
    *   FW  - Cache and TLB maintenance broadcast.
    */
 
   regval  = CP15_GET(ACTLR);
   regval |= ACTLR_SMP;
+#ifdef CONFIG_ARCH_CORTEXA9
   regval |= ACTLR_FW;
+#endif
   CP15_SET(ACTLR, regval);
 
   regval  = CP15_GET(SCTLR);
