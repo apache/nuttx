@@ -28,6 +28,13 @@ CMN_CSRCS += arm_prefetchabort.c arm_cpuidlestack.c arm_initialstate.c
 CMN_CSRCS += arm_undefinedinsn.c arm_allocpage.c arm_perf.c
 CMN_CSRCS += arm_gicv2_dump.c
 
+ifeq ($(CONFIG_ARM_GIC_VERSION),2)
+  CMN_CSRCS += arm_gicv2.c
+  ifeq ($(CONFIG_ARM_GICv2M),y)
+    CMN_CSRCS += arm_gicv2m.c
+  endif
+endif
+
 ifeq ($(CONFIG_ARM_HAVE_PTM),y)
   CMN_CSRCS += arm_timer.c
 endif
