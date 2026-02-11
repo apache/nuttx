@@ -36,7 +36,6 @@ CMN_ASRCS += arm_head.S arm_vectors.S arm_saveusercontext.S
 
 # Common C source files
 
-CMN_CSRCS += arm_cpuinfo.c
 CMN_CSRCS += arm_gicv3.c
 CMN_CSRCS += cp15_cacheops.c
 

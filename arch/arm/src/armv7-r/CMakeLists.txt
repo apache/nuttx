@@ -30,7 +30,7 @@ list(APPEND SRCS arm_head.S arm_vectors.S arm_saveusercontext.S)
 
 # Common C source files
 
-list(APPEND SRCS arm_cpuinfo.c cp15_cacheops.c)
+list(APPEND SRCS cp15_cacheops.c)
 
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS arm_mpu.c)
