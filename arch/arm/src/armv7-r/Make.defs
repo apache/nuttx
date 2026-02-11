@@ -32,11 +32,9 @@ HEAD_ASRC += arm_vectortab.S
 
 # Common assembly language files
 
-CMN_CSRCS += cp15_cacheops.c
+CMN_ASRCS += arm_head.S arm_vectors.S arm_saveusercontext.S
 
 # Common C source files
-
-CMN_ASRCS += arm_head.S arm_vectors.S arm_saveusercontext.S
 
 ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_BUILD_PROTECTED)),)
   CMN_CSRCS += arm_mpu.c

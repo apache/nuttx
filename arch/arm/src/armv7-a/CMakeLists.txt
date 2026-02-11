@@ -31,7 +31,7 @@ list(APPEND SRCS arm_cpuhead.S arm_vectors.S arm_saveusercontext.S)
 
 # Common C source files
 
-list(APPEND SRCS arm_mmu.c cp15_cacheops.c)
+list(APPEND SRCS arm_mmu.c)
 
 if(CONFIG_ARMV7A_L2CC_PL310)
   list(APPEND SRCS arm_l2cc_pl310.c)
