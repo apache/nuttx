@@ -45,7 +45,7 @@ if(CONFIG_ARCH_FPU)
 endif()
 
 if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpuhead.S arm_cpustart.c)
+  list(APPEND SRCS arm_cpuhead.S)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
