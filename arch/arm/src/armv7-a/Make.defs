@@ -25,11 +25,6 @@
 include common/Make.defs
 include arm_a_r/Make.defs
 
-# The vector table is the "head" object, i.e., the one that must forced into
-# the link in order to draw in all of the other components
-
-HEAD_ASRC += arm_vectortab.S
-
 # Common assembly language files
 
 CMN_ASRCS += arm_cpuhead.S

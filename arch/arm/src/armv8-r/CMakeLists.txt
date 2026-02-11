@@ -20,10 +20,6 @@
 #
 # ##############################################################################
 
-# The vector table
-
-target_sources(nuttx PRIVATE arm_vectortab.S)
-
 # Common C source files
 
 list(APPEND SRCS arm_gicv3.c)
