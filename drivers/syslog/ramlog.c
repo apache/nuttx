@@ -640,7 +640,7 @@ static int ramlog_file_ioctl(FAR struct file *filep, int cmd,
             *(FAR unsigned int *)arg = priv->rl_bufsize;
           }
         break;
-      case BIOC_FLUSH:
+      case SYSLOGIOC_CLEAR:
         ramlog_bufferflush(priv);
         break;
 
