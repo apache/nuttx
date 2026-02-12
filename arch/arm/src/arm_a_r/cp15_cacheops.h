@@ -1,9 +1,9 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/cp15_cacheops.h
+ * arch/arm/src/arm_a_r/cp15_cacheops.h
  *
  * SPDX-License-Identifier: BSD-3-Clause
- * SPDX-FileCopyrightText: 2013-2014 Gregory Nutt.
- * SPDX-FileCopyrightText: Copyright (c) 2012, Atmel Corporation
+ * SPDX-FileCopyrightText: 2015 Gregory Nutt.
+ * SPDX-FileCopyrightText: 2012, Atmel Corporation.
  * SPDX-FileContributor: Gregory Nutt <gnutt@nuttx.org>
  *
  * Redistribution and use in source and binary forms, with or without
@@ -37,15 +37,13 @@
 
 /* References:
  *
- *  "Cortex-A5 MPCore, Technical Reference Manual", Revision: r0p1,
- *   Copyright 2010 ARM. All rights reserved. ARM DDI 0434B (ID101810)
  *  "ARM Architecture Reference Manual, ARMv7-A and ARMv7-R edition",
- *   Copyright 1996-1998, 2000, 2004-2012 ARM.
- * All rights reserved. ARM DDI 0406C.b (ID072512)
+ *   Copyright 1996-1998, 2000, 2004-2012 ARM. All rights reserved.
+ *   ARM DDI 0406C.c (ID051414)
  */
 
-#ifndef __ARCH_ARM_SRC_ARMV7_A_CP15_CACHEOPS_H
-#define __ARCH_ARM_SRC_ARMV7_A_CP15_CACHEOPS_H
+#ifndef __ARCH_ARM_SRC_ARMV8_R_CP15_CACHEOPS_H
+#define __ARCH_ARM_SRC_ARMV8_R_CP15_CACHEOPS_H
 
 /****************************************************************************
  * Included Files
@@ -69,10 +67,7 @@
 
 /* CP15 Registers ***********************************************************/
 
-/* Reference: Cortex-A5 MPCore
- * Paragraph 4.1.5, "Cache Operations Registers."
- *
- * Terms:
+/* Terms:
  * 1) Point of coherency (PoC)
  *    The PoC is the point at which all agents that can access memory are
  *    guaranteed to see the same copy of a memory location
@@ -101,6 +96,10 @@
  *   Description:     Invalidate instruction cache by VA to PoU.
  *   Register Format: VA
  *   Instruction:     MCR p15, 0, <Rd>, c7, c5, 1
+ * CP15 Register:     CP15ISB
+ *   Description:     Instruction Synchronization Barrier operation
+ *   NOTE:            Deprecated and no longer documented
+ *   Instruction:     MCR p15, 0, <Rd>, c7, c5, 4
  * CP15 Register:     BPIALL
  *   Description:     Invalidate entire branch predictor array.
  *   Register Format: Should be zero (SBZ)
@@ -125,6 +124,14 @@
  *   Description:     Clean data cache line by Set/Way.
  *   Register Format: Set/Way
  *   Instruction:     MCR p15, 0, <Rd>, c7, c10, 2
+ * CP15 Register:     CP15DSB
+ *   Description:     Data Synchronization Barrier operation
+ *   NOTE:            Deprecated and no longer documented
+ *   Instruction:     MCR p15, 0, <Rd>, c7, c10, 4
+ * CP15 Register:     CP15DMB
+ *   Description:     Data Memory Barrier operation
+ *   NOTE:            Deprecated and no longer documented
+ *   Instruction:     MCR p15, 0, <Rd>, c7, c10, 5
  * CP15 Register:     DCCMVAU
  *   Description:     Clean data or unified cache line by VA to PoU.
  *   Register Format: VA
@@ -217,12 +224,21 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_enable_dcache tmp
+  mrc p15, 0, tmp, c1, c0, 0 /* Read SCTLR */
+  orr tmp, tmp, #(0x1 << 2)  /* Enable D cache */
+  mcr p15, 0, tmp, c1, c0, 0 /* Update the SCTLR */
+  isb
+.endm
+#else
 .macro cp15_enable_dcache, tmp
   mrc p15, 0, \tmp, c1, c0, 0 /* Read SCTLR */
   orr \tmp, \tmp, #(0x1 << 2) /* Enable D cache */
   mcr p15, 0, \tmp, c1, c0, 0 /* Update the SCTLR */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_disable_dcache
@@ -238,12 +254,21 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_disable_dcache tmp
+  mrc p15, 0, tmp, c1, c0, 0 /* Read SCTLR */
+  bic tmp, tmp, #(0x1 << 2)  /* Disable D cache */
+  mcr p15, 0, tmp, c1, c0, 0 /* Update the SCTLR */
+  isb
+.endm
+#else
 .macro cp15_disable_dcache, tmp
   mrc p15, 0, \tmp, c1, c0, 0 /* Read SCTLR */
   bic \tmp, \tmp, #(0x1 << 2) /* Disable D cache */
   mcr p15, 0, \tmp, c1, c0, 0 /* Update the SCTLR */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_enable_icache
@@ -259,12 +284,21 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_enable_icache tmp
+  mrc p15, 0, tmp, c1, c0, 0  /* Read SCTLR */
+  orr tmp, tmp, #(0x1 << 12)  /* Enable I cache */
+  mcr p15, 0, tmp, c1, c0, 0  /* Update the SCTLR */
+  isb
+.endm
+#else
 .macro cp15_enable_icache, tmp
   mrc p15, 0, \tmp, c1, c0, 0  /* Read SCTLR */
   orr \tmp, \tmp, #(0x1 << 12) /* Enable I cache */
   mcr p15, 0, \tmp, c1, c0, 0  /* Update the SCTLR */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_disable_icache
@@ -280,12 +314,21 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_disable_icache tmp
+  mrc p15, 0, tmp, c1, c0, 0  /* Read SCTLR */
+  bic tmp, tmp, #(0x1 << 12)  /* Disable I cache */
+  mcr p15, 0, tmp, c1, c0, 0  /* Update the SCTLR */
+  isb
+.endm
+#else
 .macro cp15_disable_icache, tmp
   mrc p15, 0, \tmp, c1, c0, 0  /* Read SCTLR */
   bic \tmp, \tmp, #(0x1 << 12) /* Disable I cache */
   mcr p15, 0, \tmp, c1, c0, 0  /* Update the SCTLR */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_icache_inner_sharable
@@ -301,11 +344,19 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_icache_inner_sharable tmp
+  mov tmp, #0
+  mrc p15, 0, tmp, c7, c1, 0 /* ICIALLUIS */
+  isb
+.endm
+#else
 .macro cp15_invalidate_icache_inner_sharable, tmp
   mov \tmp, #0
   mrc p15, 0, \tmp, c7, c1, 0 /* ICIALLUIS */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_btb_inner_sharable
@@ -321,11 +372,19 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_btb_inner_sharable tmp
+  mov tmp, #0
+  mrc p15, 0, tmp, c7, c1, 6 /* BPIALLIS */
+  isb
+.endm
+#else
 .macro cp15_invalidate_btb_inner_sharable, tmp
   mov \tmp, #0
   mrc p15, 0, \tmp, c7, c1, 6 /* BPIALLIS */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_icache_all
@@ -342,11 +401,19 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_icache_all tmp
+  mov tmp, #0
+  mrc p15, 0, tmp, c7, c5, 0 /* ICIALLU */
+  isb
+.endm
+#else
 .macro cp15_invalidate_icache_all, tmp
   mov \tmp, #0
   mrc p15, 0, \tmp, c7, c5, 0 /* ICIALLU */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_icache_bymva
@@ -362,10 +429,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_icache_bymva va
+  mrc p15, 0, va, c7, c5, 1 /* ICIMVAU */
+  isb
+.endm
+#else
 .macro cp15_invalidate_icache_bymva, va
   mrc p15, 0, \va, c7, c5, 1 /* ICIMVAU */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_flush_btb
@@ -381,11 +455,19 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_flush_btb tmp
+  mov tmp, #0
+  mrc p15, 0, tmp, c7, c5, 6 /* BPIALL */
+  isb
+.endm
+#else
 .macro cp15_flush_btb, tmp
   mov \tmp, #0
   mrc p15, 0, \tmp, c7, c5, 6 /* BPIALL */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_flush_btb_bymva
@@ -401,10 +483,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_flush_btb_bymva va
+  mrc p15, 0, va, c7, c5, 7 /* BPIMVA */
+  isb
+.endm
+#else
 .macro cp15_flush_btb_bymva, va
   mrc p15, 0, \va, c7, c5, 7 /* BPIMVA */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_dcacheline_bymva
@@ -420,10 +509,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_dcacheline_bymva va
+  mrc p15, 0, va, c7, c6, 1 /* DCIMVAC */
+  isb
+.endm
+#else
 .macro cp15_invalidate_dcacheline_bymva, va
   mrc p15, 0, \va, c7, c6, 1 /* DCIMVAC */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_invalidate_dcacheline_bysetway
@@ -439,10 +535,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_invalidate_dcacheline_bysetway setway
+  mrc p15, 0, setway, c7, c6, 2 /* DCISW */
+  isb
+.endm
+#else
 .macro cp15_invalidate_dcacheline_bysetway, setway
   mrc p15, 0, \setway, c7, c6, 2 /* DCISW */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_clean_dcache_bymva
@@ -458,10 +561,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_clean_dcache_bymva va
+  mrc p15, 0, va, c7, c10, 1 /* DCCMVAC */
+  isb
+.endm
+#else
 .macro cp15_clean_dcache_bymva, va
   mrc p15, 0, \va, c7, c10, 1 /* DCCMVAC */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_clean_dcache_bysetway
@@ -477,10 +587,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_clean_dcache_bysetway setway
+  mrc p15, 0, setway, c7, c10, 2 /* DCCSW */
+  isb
+.endm
+#else
 .macro cp15_clean_dcache_bysetway, setway
   mrc p15, 0, \setway, c7, c10, 2 /* DCCSW */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_clean_ucache_bymva
@@ -496,10 +613,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_clean_ucache_bymva va
+  mrc p15, 0, va, c7, c11, 1 /* DCCMVAU */
+  isb
+.endm
+#else
 .macro cp15_clean_ucache_bymva, va
   mrc p15, 0, \va, c7, c11, 1 /* DCCMVAU */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_cleaninvalidate_dcacheline_bymva
@@ -515,10 +639,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_cleaninvalidate_dcacheline_bymva va
+  mrc p15, 0, va, c7, c14, 1 /* DCCIMVAC */
+  isb
+.endm
+#else
 .macro cp15_cleaninvalidate_dcacheline_bymva, va
   mrc p15, 0, \va, c7, c14, 1 /* DCCIMVAC */
   isb
 .endm
+#endif
 
 /****************************************************************************
  * Name: cp15_cleaninvalidate_dcacheline
@@ -534,10 +665,17 @@
  *
  ****************************************************************************/
 
+#ifdef __ghs__
+.macro cp15_cleaninvalidate_dcacheline setway
+  mrc p15, 0, setway, c7, c14, 2 /* DCCISW */
+  isb
+.endm
+#else
 .macro cp15_cleaninvalidate_dcacheline, setway
   mrc p15, 0, \setway, c7, c14, 2 /* DCCISW */
   isb
 .endm
+#endif
 
 #endif /* __ASSEMBLY__ */
 
@@ -1171,4 +1309,4 @@ uint32_t cp15_dcache_linesize(void);
 #endif
 #endif /* __ASSEMBLY__ */
 
-#endif /* __ARCH_ARM_SRC_ARMV7_A_CP15_CACHEOPS_H */
+#endif /* __ARCH_ARM_SRC_ARMV8_R_CP15_CACHEOPS_H */
