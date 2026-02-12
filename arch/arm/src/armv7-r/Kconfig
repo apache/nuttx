@@ -25,27 +25,3 @@
 #
 
 comment "ARMv7-R Configuration Options"
-
-config ARMV7R_SCTLR_CCP15BEN
-	bool "Enable CP15 Barrier at __start"
-	default y
-
-config ARMV7R_BACKGROUND_REGION
-	bool "Enable MPU Background region at __start"
-	default y
-
-config ARMV7R_DIV0_FAULT
-	bool "Enable DIV0 Fault at __start"
-	default n
-
-config ARMV7R_FAST_INTERRUPT
-	bool "Enable Fast Interrupts at __start"
-	default n
-
-config ARMV7R_IMPL_VECTORS
-	bool "Enable Interrupt Vector at __start"
-	default n
-
-config ARMV7R_NONMASKABLE_FIQ
-	bool "Enable Non-maskable FIQ Support at __start"
-	default n
