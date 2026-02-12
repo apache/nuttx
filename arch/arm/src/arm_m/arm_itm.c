@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv8-m/arm_itm.c
+ * arch/arm/src/arm_m/arm_itm.c
  *
  * SPDX-License-Identifier: BSD-3-Clause
  * SPDX-FileCopyrightText: 2009 - 2013 ARM LIMITED

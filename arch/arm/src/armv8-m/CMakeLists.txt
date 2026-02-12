@@ -20,11 +20,7 @@
 #
 # ##############################################################################
 
-set(SRCS arm_itm.c)
-
-if(CONFIG_ARMV8M_ITMSYSLOG)
-  list(APPEND SRCS arm_itm_syslog.c)
-endif()
+set(SRCS)
 
 if(CONFIG_ARM_PACBTI)
   list(APPEND SRCS arm_pacbticonfig.c)
