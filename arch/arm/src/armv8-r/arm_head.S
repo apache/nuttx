@@ -392,7 +392,7 @@ hsctlr_initialize:
 	orr		r0, r0, #(SCTLR_C)
 #endif
 
-#if !defined(CONFIG_ARMV8R_ICACHE_DISABLE)
+#if !defined(CONFIG_ARM_ICACHE_DISABLE)
 	/* Icache enable
 	 *
 	 *   SCTLR_I    Bit 12: ICache enable
@@ -492,7 +492,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_CCP15BEN)
 #endif
 
-#if !defined(CONFIG_ARMV8R_ICACHE_DISABLE) && !defined(CONFIG_SMP)
+#if !defined(CONFIG_ARM_ICACHE_DISABLE) && !defined(CONFIG_SMP)
 	/* Icache enable
 	 *
 	 *   SCTLR_I    Bit 12: ICache enable
