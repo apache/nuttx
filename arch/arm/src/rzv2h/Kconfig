@@ -79,7 +79,7 @@ config RZV2H_DCACHE
 	depends on ARM_MPU
 	---help---
 		rzv2h_mpuinit() turns on the D-cache once the MPU map is in
-		place (MMIO Device, SRAM write-back).  ARMV7R_DCACHE_DISABLE stays
+		place (MMIO Device, SRAM write-back).  ARM_DCACHE_DISABLE stays
 		set so that __start does not enable it earlier. DMA memory must
 		be non-cacheable or maintained by its driver. GBETH keeps its
 		descriptor rings in the non-cacheable .dma region; its packet
@@ -402,7 +402,7 @@ config RZV2H_SDIO_DMA
 	bool "SDHI internal DMA"
 	default n
 	depends on RZV2H_SDIO_BOARD_DMA
-	depends on BUILD_FLAT && !SMP && ARMV7R_DCACHE_DISABLE
+	depends on BUILD_FLAT && !SMP && ARM_DCACHE_DISABLE
 	select SDIO_DMA
 	---help---
 		Use the internal DMAC on board-supported SDHI0/SDHI1 controllers.
