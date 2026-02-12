@@ -26,10 +26,6 @@
 
 comment "ARM Configuration Options"
 
-config ARM_ALIGNMENT_TRAP
-	bool "Enable Alignment Check at __start"
-	default n
-
 config ARM_CACHE_ROUND_ROBIN
 	bool "Enable Cache Round Robin Replacement Policy at __start"
 	default n
