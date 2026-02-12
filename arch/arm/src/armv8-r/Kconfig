@@ -26,10 +26,6 @@
 
 comment "ARMv8-R Configuration Options"
 
-config ARMV8R_CACHE_ROUND_ROBIN
-	bool "Enable Cache Round Robin Replacement Policy at __start"
-	default n
-
 config ARMV8R_DCACHE_DISABLE
 	bool "Disable DCACHE at __start"
 	default n
