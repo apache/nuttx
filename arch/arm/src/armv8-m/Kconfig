@@ -104,29 +104,6 @@ config ARMV8M_STACKCHECK_BREAKPOINT
 		and diagnose the issue before the hardfault handler is called (and
 		context information is lost).
 
-config ARMV8M_ITMSYSLOG
-	bool "ITM SYSLOG support"
-	default n
-	select SYSLOG_REGISTER
-	---help---
-		Enable hooks to support ITM syslog output.  This requires additional
-		MCU support in order to be used.  See arch/arm/src/armv8-m/itm_syslog.h
-		for additional initialization information.
-
-if ARMV8M_ITMSYSLOG
-
-config ARMV8M_ITMSYSLOG_PORT
-	int "ITM SYSLOG Port"
-	default 0
-	range 0 31
-
-config ARMV8M_ITMSYSLOG_SWODIV
-	int "ITM SYSLOG SWO divider"
-	default 15
-	range 1 8192
-
-endif # ARMV8M_ITMSYSLOG
-
 config ARMV8M_SYSTICK
 	bool "SysTick timer driver"
 	depends on TIMER
