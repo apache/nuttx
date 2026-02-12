@@ -25,15 +25,10 @@
 include common/Make.defs
 include arm_m/Make.defs
 
-CMN_CSRCS += arm_cache.c arm_dbgmonitor.c arm_itm.c arm_perf.c
+CMN_CSRCS += arm_cache.c arm_dbgmonitor.c arm_itm.c
 
 ifeq ($(CONFIG_ARMV8M_ITMSYSLOG),y)
   CMN_CSRCS += arm_itm_syslog.c
-endif
-
-ifeq ($(CONFIG_ARCH_FPU),y)
-  CMN_CSRCS += arm_fpuconfig.c
-  CMN_CSRCS += arm_fpucmp.c
 endif
 
 ifeq ($(CONFIG_ARM_PACBTI),y)

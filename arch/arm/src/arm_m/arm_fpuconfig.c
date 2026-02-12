@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv8-m/arm_fpuconfig.c
+ * arch/arm/src/arm_m/arm_fpuconfig.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
