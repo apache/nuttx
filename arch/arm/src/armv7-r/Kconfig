@@ -26,10 +26,6 @@
 
 comment "ARMv7-R Configuration Options"
 
-config ARMV7R_ALIGNMENT_TRAP
-	bool "Enable Alignment Check at __start"
-	default n
-
 config ARMV7R_CACHE_ROUND_ROBIN
 	bool "Enable Cache Round Robin Replacement Policy at __start"
 	default n
