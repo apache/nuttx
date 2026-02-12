@@ -63,6 +63,10 @@ if(NOT CONFIG_UP)
   list(APPEND CSRCS arm_scu.c arm_smpcall.c arm_cpustart.c)
 endif()
 
+if(CONFIG_ARM_L2CC_PL310)
+  list(APPEND CSRCS arm_l2cc_pl310.c)
+endif()
+
 list(
   APPEND
   CSRCS
