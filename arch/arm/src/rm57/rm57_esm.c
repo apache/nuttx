@@ -137,7 +137,7 @@ void rm57_esm_initialize(void)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#ifdef CONFIG_ARM_DECODEFIQ
 int rm57_esm_interrupt(int irq, void *context, void *arg)
 {
   unsigned int guard = ESM_NCHANNELS;
@@ -216,4 +216,4 @@ int rm57_esm_interrupt(int irq, void *context, void *arg)
 
   return OK;
 }
-#endif /* CONFIG_ARMV7R_DECODEFIQ */
+#endif /* CONFIG_ARM_DECODEFIQ */

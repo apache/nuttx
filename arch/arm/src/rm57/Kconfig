@@ -174,7 +174,7 @@ config RM57_GIO_IRQ
 config RM57_ESM_PANIC
 	bool "Panic on ESM error"
 	default n
-	depends on ARMV7R_DECODEFIQ
+	depends on ARM_DECODEFIQ
 	---help---
 		Call PANIC() after reporting a latched ESM error instead of
 		clearing it and continuing.  Leave this off while debugging so
@@ -184,7 +184,7 @@ config RM57_ESM_PANIC
 config RM57_SELFTEST
 	bool "Start-up diagnostics (CCM-R5F, STC, PBIST, eFuse, L2RAMW)"
 	default n
-	select ARMV7R_DECODEFIQ
+	select ARM_DECODEFIQ
 	---help---
 		Run the device's safety diagnostics on every boot, before the OS
 		starts, and print the outcome on the console.
@@ -193,7 +193,7 @@ config RM57_SELFTEST
 		prove that it would be reported, which pulses the nERROR pin low
 		for the ESM low time on each boot.
 
-		This also builds in the ESM FIQ handler (ARMV7R_DECODEFIQ), so
+		This also builds in the ESM FIQ handler (ARM_DECODEFIQ), so
 		that a lockstep compare error at run time - an ESM group2,
 		non-maskable error - is reported instead of leaving FIQ asserted.
 
