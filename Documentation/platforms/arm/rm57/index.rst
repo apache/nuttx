@@ -30,7 +30,7 @@ Core           Lockstep-safe start-up, PLL (300MHz GCLK, 150MHz HCLK,
                75MHz VCLK), SRAM ECC, MPU, VIM interrupt controller and
                RTI system tick. Tested on hardware with ``ostest``.
 ESM            Error Signalling Module. With
-               ``CONFIG_ARMV7R_DECODEFIQ`` a FIQ handler reports and
+               ``CONFIG_ARM_DECODEFIQ`` a FIQ handler reports and
                clears group 1/2 errors (``CONFIG_RM57_ESM_PANIC`` panics
                instead). Tested on hardware. See `Safety diagnostics`_.
 Self test      Optional start-up diagnostics (``CONFIG_RM57_SELFTEST``):
@@ -105,7 +105,7 @@ detected on the board. The ``selftest`` board configuration shows the
 console output.
 
 At run time, VIM channel 0 (the ESM high-level interrupt) is hard-wired
-to FIQ. With ``CONFIG_ARMV7R_DECODEFIQ`` the ESM handler decodes,
+to FIQ. With ``CONFIG_ARM_DECODEFIQ`` the ESM handler decodes,
 reports and clears each pending channel. Without that option the FIQ
 vector does nothing, and a latched nonmaskable group 2 error is never
 acknowledged.

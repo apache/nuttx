@@ -27,7 +27,7 @@
  *
  * The ESM (Error Signaling Module) high-level interrupt arrives on channel
  * 0, which the VIM hard-wires to FIQ (FIRQPR bits 0/1 ignore writes), so it
- * is attached below only when CONFIG_ARMV7R_DECODEFIQ provides a real FIQ
+ * is attached below only when CONFIG_ARM_DECODEFIQ provides a real FIQ
  * vector body.  Without that, arm_vectorfiq is a bare "subs pc, lr, #4" and
  * a latched nonmaskable group2 error would livelock the CPU.
  */
@@ -125,7 +125,7 @@ void up_irqinitialize(void)
 
   rm57_gioirq_initialize();
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#ifdef CONFIG_ARM_DECODEFIQ
   /* Attach the ESM high-level interrupt.  Channel 0 is already unmasked
    * above; up_enable_fiq() additionally asserts its FIRQPR bit so the
    * routing is explicit rather than relying on the hard-wired default.
@@ -184,7 +184,7 @@ uint32_t *arm_decodeirq(uint32_t *regs)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_HAVE_DECODEFIQ
+#ifdef CONFIG_ARCH_HAVE_HIPRI_INTERRUPT
 uint32_t *arm_decodefiq(uint32_t *regs)
 {
   int vector;
@@ -253,7 +253,7 @@ void up_enable_irq(int channel)
   channel = VIM_REGBIT(channel);
   bitmask = (1 << channel);
 
-#ifdef CONFIG_ARMV7R_HAVE_DECODEFIQ
+#ifdef CONFIG_ARCH_HAVE_HIPRI_INTERRUPT
   /* Select IRQ (vs FIQ) by clearing the corresponding FIRQPR bit */
 
   regaddr = RM57_VIM_FIRQPR(regndx);
@@ -278,7 +278,7 @@ void up_enable_irq(int channel)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_HAVE_DECODEFIQ
+#ifdef CONFIG_ARCH_HAVE_HIPRI_INTERRUPT
 void up_enable_fiq(int channel)
 {
   uintptr_t regaddr;

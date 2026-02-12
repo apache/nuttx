@@ -57,7 +57,7 @@ void rm57_esm_initialize(void);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7R_DECODEFIQ
+#ifdef CONFIG_ARM_DECODEFIQ
 int rm57_esm_interrupt(int irq, void *context, void *arg);
 #endif
 
