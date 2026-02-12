@@ -884,7 +884,6 @@ config ARCH_CHIP_TMS570
 	select ENDIAN_BIG
 	select ARCH_HAVE_LOWVECTORS
 	select ARCH_HAVE_RAMFUNCS
-	select ARMV7R_MEMINIT
 	select ARCH_HAVE_HIPRI_INTERRUPT
 	---help---
 		TI TMS570 family
@@ -901,7 +900,6 @@ config ARCH_CHIP_RM57
 	bool "TI Hercules RM57"
 	select ARCH_HAVE_LOWVECTORS
 	select ARCH_HAVE_FETCHADD
-	select ARMV7R_MEMINIT
 	select ARCH_HAVE_HIPRI_INTERRUPT
 	---help---
 		TI Hercules RM57 family (ARM Cortex-R5F)
