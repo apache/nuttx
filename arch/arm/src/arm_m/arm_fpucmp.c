@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-m/arm_fpucmp.c
+ * arch/arm/src/arm_m/arm_fpucmp.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *

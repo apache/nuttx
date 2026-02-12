@@ -41,11 +41,15 @@ ifeq ($(CONFIG_ARM_STACKCHECK),y)
 endif
 
 ifneq ($(CONFIG_ARCH_ARMV6M),y)
-  CMN_CSRCS += arm_usagefault.c arm_memfault.c
+  CMN_CSRCS += arm_usagefault.c arm_memfault.c arm_perf.c
 endif
 
 ifeq ($(CONFIG_ARCH_ARMV8M),y)
   CMN_CSRCS += arm_securefault.c arm_sau.c arm_secure_irq.c
+endif
+
+ifeq ($(CONFIG_ARCH_FPU),y)
+  CMN_CSRCS += arm_fpucmp.c arm_fpuconfig.c
 endif
 
 ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
