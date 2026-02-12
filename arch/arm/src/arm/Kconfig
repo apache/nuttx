@@ -30,10 +30,6 @@ config ARM_ALIGNMENT_TRAP
 	bool "Enable Alignment Check at __start"
 	default n
 
-config ARM_DCACHE_WRITETHROUGH
-	bool "Enable DCACHE Write-Through at __start"
-	default n
-
 config ARM_CACHE_ROUND_ROBIN
 	bool "Enable Cache Round Robin Replacement Policy at __start"
 	default n
