@@ -50,10 +50,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifndef CONFIG_ARMV7R_MEMINIT
-#error CONFIG_ARMV7R_MEMINIT is required by this architecture.
-#endif
-
 /****************************************************************************
  * Private Functions
  ****************************************************************************/

@@ -223,8 +223,10 @@ __cpu0_start:
 	bl		arm_fpuconfig
 #endif
 
+#ifndef CONFIG_BOOT_SDRAM_DATA
 	/* Initialize .bss and .data assumt that RAM that is ready to use. */
 	bl		arm_data_initialize
+#endif
 
 	/* Platform hook for highest EL */
 	bl		arm_el_init
