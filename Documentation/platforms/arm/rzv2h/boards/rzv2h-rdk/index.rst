@@ -566,7 +566,7 @@ The preset enables internal DMA. The relevant settings are:
 
 .. code-block:: kconfig
 
-   CONFIG_ARMV7R_DCACHE_DISABLE=y
+  CONFIG_ARM_DCACHE_DISABLE=y
    CONFIG_RZV2H_SDIO_DMA=y
 
 DMA needs a flat, single-core build with D-cache disabled during early startup.
