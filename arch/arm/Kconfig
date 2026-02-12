@@ -2131,6 +2131,10 @@ config ARM_DCACHE_DISABLE
 	bool "Disable DCACHE at __start"
 	default n
 
+config ARM_ICACHE_DISABLE
+	bool "Disable ICACHE at __start"
+	default n
+
 if ARCH_ARM_M
 source "arch/arm/src/arm_m/Kconfig"
 endif
