@@ -41,7 +41,7 @@ ifeq ($(CONFIG_ARM_STACKCHECK),y)
 endif
 
 ifneq ($(CONFIG_ARCH_ARMV6M),y)
-  CMN_CSRCS += arm_usagefault.c arm_memfault.c arm_perf.c
+  CMN_CSRCS += arm_usagefault.c arm_memfault.c arm_perf.c arm_cache.c
 endif
 
 ifeq ($(CONFIG_ARCH_ARMV8M),y)
