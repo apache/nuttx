@@ -81,6 +81,16 @@ endif()
 
 if(CONFIG_ARCH_HAVE_MMU)
   list(APPEND SRCS arm64_mmu.c)
+  if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+    set_source_files_properties(
+      arm64_mmu.c DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../../..
+      PROPERTIES COMPILE_FLAGS
+                 "-fno-profile-instr-generate -fno-coverage-mapping")
+  else()
+    set_source_files_properties(
+      arm64_mmu.c DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/../../..
+      PROPERTIES COMPILE_FLAGS "-fno-profile-arcs")
+  endif()
 
   # Outside a kernel build, drivers/misc/addrenv.c defines the same entry point
   # from a table.
