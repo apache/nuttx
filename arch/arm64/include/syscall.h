@@ -208,176 +208,188 @@ enum arm_smccc_conduit
  * Inline functions
  ****************************************************************************/
 
+/* Evaluate arguments before binding x0-x6: a function call in an argument
+ * can overwrite any of these caller-saved registers.
+ */
+
 /* SVC with SYS_ call number and no parameters */
 
-static inline uintptr_t sys_call0(unsigned int nbr)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call0(nbr)                                           \
+({                                                               \
+  uintptr_t __nr = (unsigned int)(nbr);                          \
+  register uintptr_t reg0 __asm__("x0") = __nr;                  \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0)                                \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and one parameter */
 
-static inline uintptr_t sys_call1(unsigned int nbr, uintptr_t parm1)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call1(nbr, parm1)                                    \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1)}; \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1)                     \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and two parameters */
 
-static inline uintptr_t sys_call2(unsigned int nbr, uintptr_t parm1,
-                                  uintptr_t parm2)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg2 __asm__("x2") = (uint64_t)(parm2);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call2(nbr, parm1, parm2)                             \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1), \
+                        (uintptr_t)(parm2)};                     \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+  register uintptr_t reg2 __asm__("x2") = __args[2];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2)          \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and three parameters */
 
-static inline uintptr_t sys_call3(unsigned int nbr, uintptr_t parm1,
-                                  uintptr_t parm2, uintptr_t parm3)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg3 __asm__("x3") = (uint64_t)(parm3);
-  register uint64_t reg2 __asm__("x2") = (uint64_t)(parm2);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),
-      "r"(reg3)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call3(nbr, parm1, parm2, parm3)                      \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1), \
+                        (uintptr_t)(parm2), (uintptr_t)(parm3)}; \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+  register uintptr_t reg2 __asm__("x2") = __args[2];             \
+  register uintptr_t reg3 __asm__("x3") = __args[3];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),         \
+      "r"(reg3)                                                  \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and four parameters */
 
-static inline uintptr_t sys_call4(unsigned int nbr, uintptr_t parm1,
-                                  uintptr_t parm2, uintptr_t parm3,
-                                  uintptr_t parm4)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg4 __asm__("x4") = (uint64_t)(parm4);
-  register uint64_t reg3 __asm__("x3") = (uint64_t)(parm3);
-  register uint64_t reg2 __asm__("x2") = (uint64_t)(parm2);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),
-      "r"(reg3), "r"(reg4)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call4(nbr, parm1, parm2, parm3, parm4)               \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1), \
+                        (uintptr_t)(parm2), (uintptr_t)(parm3),  \
+                        (uintptr_t)(parm4)};                     \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+  register uintptr_t reg2 __asm__("x2") = __args[2];             \
+  register uintptr_t reg3 __asm__("x3") = __args[3];             \
+  register uintptr_t reg4 __asm__("x4") = __args[4];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),         \
+      "r"(reg3), "r"(reg4)                                       \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and five parameters */
 
-static inline uintptr_t sys_call5(unsigned int nbr, uintptr_t parm1,
-                                  uintptr_t parm2, uintptr_t parm3,
-                                  uintptr_t parm4, uintptr_t parm5)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg5 __asm__("x5") = (uint64_t)(parm5);
-  register uint64_t reg4 __asm__("x4") = (uint64_t)(parm4);
-  register uint64_t reg3 __asm__("x3") = (uint64_t)(parm3);
-  register uint64_t reg2 __asm__("x2") = (uint64_t)(parm2);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),
-      "r"(reg3), "r"(reg4), "r"(reg5)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call5(nbr, parm1, parm2, parm3, parm4, parm5)        \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1), \
+                        (uintptr_t)(parm2), (uintptr_t)(parm3),  \
+                        (uintptr_t)(parm4), (uintptr_t)(parm5)}; \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+  register uintptr_t reg2 __asm__("x2") = __args[2];             \
+  register uintptr_t reg3 __asm__("x3") = __args[3];             \
+  register uintptr_t reg4 __asm__("x4") = __args[4];             \
+  register uintptr_t reg5 __asm__("x5") = __args[5];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),         \
+      "r"(reg3), "r"(reg4), "r"(reg5)                            \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* SVC with SYS_ call number and six parameters */
 
-static inline uintptr_t sys_call6(unsigned int nbr, uintptr_t parm1,
-                                  uintptr_t parm2, uintptr_t parm3,
-                                  uintptr_t parm4, uintptr_t parm5,
-                                  uintptr_t parm6)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg6 __asm__("x6") = (uint64_t)(parm6);
-  register uint64_t reg5 __asm__("x5") = (uint64_t)(parm5);
-  register uint64_t reg4 __asm__("x4") = (uint64_t)(parm4);
-  register uint64_t reg3 __asm__("x3") = (uint64_t)(parm3);
-  register uint64_t reg2 __asm__("x2") = (uint64_t)(parm2);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm1);
-
-  __asm__ __volatile__
-  (
-    "svc %1"
-    : "=r"(reg0)
-    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),
-      "r"(reg3), "r"(reg4), "r"(reg5), "r"(reg6)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define sys_call6(nbr, parm1, parm2, parm3, parm4, parm5, parm6) \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm1), \
+                        (uintptr_t)(parm2), (uintptr_t)(parm3),  \
+                        (uintptr_t)(parm4), (uintptr_t)(parm5),  \
+                        (uintptr_t)(parm6)};                     \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+  register uintptr_t reg2 __asm__("x2") = __args[2];             \
+  register uintptr_t reg3 __asm__("x3") = __args[3];             \
+  register uintptr_t reg4 __asm__("x4") = __args[4];             \
+  register uintptr_t reg5 __asm__("x5") = __args[5];             \
+  register uintptr_t reg6 __asm__("x6") = __args[6];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "svc %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_syscall), "r"(reg0), "r"(reg1), "r"(reg2),         \
+      "r"(reg3), "r"(reg4), "r"(reg5), "r"(reg6)                 \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  reg0;                                                          \
+})
 
 /* semihosting(SMH) call with call number and one parameter */
 
-static inline long smh_call(unsigned int nbr, void *parm)
-{
-  register uint64_t reg0 __asm__("x0") = (uint64_t)(nbr);
-  register uint64_t reg1 __asm__("x1") = (uint64_t)(parm);
-
-  __asm__ __volatile__
-  (
-  "hlt %1"
-    : "=r"(reg0)
-    : "i"(SYS_smhcall), "r"(reg0), "r"(reg1)
-    : "memory", "x30"
-  );
-
-  return reg0;
-}
+#define smh_call(nbr, parm)                                      \
+({                                                               \
+  uintptr_t __args[] = {(unsigned int)(nbr), (uintptr_t)(parm)}; \
+  register uintptr_t reg0 __asm__("x0") = __args[0];             \
+  register uintptr_t reg1 __asm__("x1") = __args[1];             \
+                                                                 \
+  __asm__ __volatile__                                           \
+  (                                                              \
+    "hlt %1"                                                     \
+    : "=r"(reg0)                                                 \
+    : "i"(SYS_smhcall), "r"(reg0), "r"(reg1)                     \
+    : "memory", "x30"                                            \
+  );                                                             \
+                                                                 \
+  (long)reg0;                                                    \
+})
 
 /****************************************************************************
  * Public Data
