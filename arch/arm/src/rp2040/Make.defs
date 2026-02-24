@@ -39,7 +39,7 @@ CHIP_CSRCS += rp2040_hwspinlock.c
 
 ifeq ($(CONFIG_SMP),y)
 CHIP_CSRCS += rp2040_cpustart.c
-CHIP_CSRCS += rp2040_smpcall.c
+CHIP_CSRCS += rp2040_cpucall.c
 endif
 
 ifeq ($(CONFIG_ARCH_HAVE_MULTICPU),y)

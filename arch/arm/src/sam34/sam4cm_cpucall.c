@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/xtensa/src/common/xtensa_smpcall.c
+ * arch/arm/src/sam34/sam4cm_cpucall.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -28,16 +28,29 @@
 
 #include <stdint.h>
 #include <assert.h>
+#include <nuttx/debug.h>
+#include <string.h>
+#include <stdio.h>
 
 #include <nuttx/arch.h>
-#include <nuttx/sched.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/sched_note.h>
 
-#include "xtensa.h"
 #include "sched/sched.h"
+#include "arm_internal.h"
+#include "hardware/sam4cm_ipc.h"
 
 #ifdef CONFIG_SMP
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#if 0
+#  define DPRINTF(fmt, args...) _err(fmt, ##args)
+#else
+#  define DPRINTF(fmt, args...) do {} while (0)
+#endif
 
 /****************************************************************************
  * Private Data
@@ -48,17 +61,37 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: xtensa_smp_call_handler
+ * Name: sam4cm_cpu_call_handler
  *
  * Description:
- *   This is the handler for smp.
+ *   This is the handler for CPU_CALL.
  *
  ****************************************************************************/
 
-void xtensa_smp_call_handler(int irq, void *context, void *arg)
+int sam4cm_cpu_call_handler(int irq, void *c, void *arg)
 {
-  nxsched_smp_call_handler(irq, context, arg);
-  nxsched_process_delivered(this_cpu());
+  int cpu = this_cpu();
+
+  nxsched_cpu_call_handler(irq, c, arg);
+
+  /* Clear : Pause IRQ */
+
+  /* IPC Interrupt Clear Command Register (write-only) */
+
+  if (1 == cpu)
+    {
+      DPRINTF("CPU0 -> CPU1\n");
+      putreg32(0x1, SAM_IPC1_ICCR);
+    }
+  else
+    {
+      DPRINTF("CPU1 -> CPU0\n");
+      putreg32(0x1, SAM_IPC0_ICCR);
+    }
+
+  nxsched_process_delivered(cpu);
+
+  return OK;
 }
 
 /****************************************************************************
@@ -82,15 +115,24 @@ void xtensa_smp_call_handler(int irq, void *context, void *arg)
 
 int up_send_smp_sched(int cpu)
 {
-  /* Execute the intercpu interrupt */
+  /* Execute Pause IRQ to CPU(cpu) */
 
-  xtensa_intercpu_interrupt(cpu, CPU_INTCODE_PAUSE);
+  /* Set IPC Interrupt (IRQ0) (write-only) */
+
+  if (cpu == 1)
+    {
+      putreg32(0x1, SAM_IPC1_ISCR);
+    }
+  else
+    {
+      putreg32(0x1, SAM_IPC0_ISCR);
+    }
 
   return OK;
 }
 
 /****************************************************************************
- * Name: up_send_smp_call
+ * Name: up_send_cpu_call
  *
  * Description:
  *   Send smp call to target cpu.
@@ -103,7 +145,7 @@ int up_send_smp_sched(int cpu)
  *
  ****************************************************************************/
 
-void up_send_smp_call(cpu_set_t cpuset)
+void up_send_cpu_call(cpu_set_t cpuset)
 {
   int cpu;
 

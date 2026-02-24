@@ -45,13 +45,13 @@
  ****************************************************************************/
 
 /* Cross-CPU call function type.  On SMP this must match the
- * nxsched_smp_call_t signature consumed by nxsched_smp_call_single(); on
+ * nxsched_cpu_call_t signature consumed by nxsched_cpu_call_single(); on
  * single-core builds a plain function pointer with the same signature is
  * used and the callback is invoked directly.
  */
 
 #ifdef CONFIG_SMP
-typedef nxsched_smp_call_t perf_call_func_t;
+typedef nxsched_cpu_call_t perf_call_func_t;
 #else
 typedef CODE int (*perf_call_func_t)(FAR void *arg);
 #endif

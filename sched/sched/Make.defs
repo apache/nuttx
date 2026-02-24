@@ -105,7 +105,7 @@ CSRCS += sched_dumponexit.c
 endif
 
 ifneq ($(CONFIG_UP),y)
-CSRCS += sched_smp.c
+CSRCS += sched_cpucall.c
 endif
 
 # Include sched build support

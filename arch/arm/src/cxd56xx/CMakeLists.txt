@@ -44,7 +44,7 @@ set(SRCS
     cxd56_atomic.c)
 
 if(CONFIG_SMP)
-  list(APPEND SRCS cxd56_smpcall.c)
+  list(APPEND SRCS cxd56_cpucall.c)
   list(APPEND SRCS cxd56_cpustart.c)
 endif()
 

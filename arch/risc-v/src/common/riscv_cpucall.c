@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/x86_64/src/intel64/intel64_smpcall.c
+ * arch/risc-v/src/common/riscv_cpucall.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -32,16 +32,14 @@
 #include <string.h>
 #include <stdio.h>
 
-#include <arch/irq.h>
-
 #include <nuttx/arch.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/sched_note.h>
 
 #include "sched/sched.h"
-
-#include "x86_64_internal.h"
-#include "intel64.h"
+#include "riscv_internal.h"
+#include "riscv_ipi.h"
+#include "chip.h"
 
 /****************************************************************************
  * Public Data
@@ -52,45 +50,29 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: x86_64_smp_call_handler
+ * Name: riscv_cpu_call_handler
  *
  * Description:
- *   This is the handler for SMP_CALL.
+ *   This is the handler for CPU_CALL.
  *
  ****************************************************************************/
 
-int x86_64_smp_call_handler(int irq, void *c, void *arg)
+int riscv_cpu_call_handler(int irq, void *c, void *arg)
 {
-  nxsched_smp_call_handler(irq, c, arg);
-
-  return OK;
-}
-
-/****************************************************************************
- * Name: x86_64_smp_sched_handler
- *
- * Description:
- *   This is the handler for smp.
- *
- *   1. It saves the current task state at the head of the current assigned
- *      task list.
- *   2. It processes g_delivertasks
- *   3. Returns from interrupt, restoring the state of the new task at the
- *      head of the ready to run list.
- *
- * Input Parameters:
- *   Standard interrupt handling
- *
- * Returned Value:
- *   Zero on success; a negated errno value on failure.
- *
- ****************************************************************************/
-
-int x86_64_smp_sched_handler(int irq, void *c, void *arg)
-{
+  struct tcb_s *tcb;
   int cpu = this_cpu();
 
+  nxsched_cpu_call_handler(irq, c, arg);
+
+  /* Clear IPI (Inter-Processor-Interrupt) */
+
+  riscv_ipi_clear(cpu);
+
+  tcb = current_task(cpu);
+  riscv_savecontext(tcb);
   nxsched_process_delivered(cpu);
+  tcb = current_task(cpu);
+  riscv_restorecontext(tcb);
 
   return OK;
 }
@@ -116,18 +98,15 @@ int x86_64_smp_sched_handler(int irq, void *c, void *arg)
 
 int up_send_smp_sched(int cpu)
 {
-  cpu_set_t cpuset;
+  /* Execute Pause IRQ to CPU(cpu) */
 
-  CPU_ZERO(&cpuset);
-  CPU_SET(cpu, &cpuset);
-
-  up_trigger_irq(SMP_IPI_SCHED_IRQ, cpuset);
+  riscv_ipi_send(cpu);
 
   return OK;
 }
 
 /****************************************************************************
- * Name: up_send_smp_call
+ * Name: up_send_cpu_call
  *
  * Description:
  *   Send smp call to target cpu.
@@ -140,7 +119,13 @@ int up_send_smp_sched(int cpu)
  *
  ****************************************************************************/
 
-void up_send_smp_call(cpu_set_t cpuset)
+void up_send_cpu_call(cpu_set_t cpuset)
 {
-  up_trigger_irq(SMP_IPI_CALL_IRQ, cpuset);
+  int cpu;
+
+  for (; cpuset != 0; cpuset &= ~(1 << cpu))
+    {
+      cpu = ffs(cpuset) - 1;
+      up_send_smp_sched(cpu);
+    }
 }

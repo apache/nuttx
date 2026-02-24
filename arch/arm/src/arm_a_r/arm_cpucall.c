@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm64/src/common/arm64_smpcall.c
+ * arch/arm/src/arm_a_r/arm_cpucall.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -28,16 +28,17 @@
 
 #include <stdint.h>
 #include <assert.h>
-#include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
 #include <nuttx/sched.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/sched_note.h>
 
-#include "arm64_internal.h"
-#include "arm64_gic.h"
+#include "arm_internal.h"
+#include "gic.h"
 #include "sched/sched.h"
+
+#ifdef CONFIG_SMP
 
 /****************************************************************************
  * Private Data
@@ -48,7 +49,7 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: arm64_smp_sched_handler
+ * Name: arm_smp_sched_handler
  *
  * Description:
  *   This is the handler for sched.
@@ -67,13 +68,11 @@
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
-int arm64_smp_sched_handler(int irq, void *context, void *arg)
+int arm_smp_sched_handler(int irq, void *context, void *arg)
 {
   nxsched_process_delivered(this_cpu());
   return OK;
 }
-#endif
 
 /****************************************************************************
  * Name: up_send_smp_sched
@@ -96,15 +95,13 @@ int arm64_smp_sched_handler(int irq, void *context, void *arg)
 
 int up_send_smp_sched(int cpu)
 {
-  /* Execute SGI2 */
-
-  up_trigger_irq(GIC_SMP_SCHED, (1 << cpu));
+  arm_cpu_sgi(GIC_SMP_SCHED, (1 << cpu));
 
   return OK;
 }
 
 /****************************************************************************
- * Name: up_send_smp_call
+ * Name: up_send_cpu_call
  *
  * Description:
  *   Send smp call to target cpu.
@@ -117,7 +114,9 @@ int up_send_smp_sched(int cpu)
  *
  ****************************************************************************/
 
-void up_send_smp_call(cpu_set_t cpuset)
+void up_send_cpu_call(cpu_set_t cpuset)
 {
-  up_trigger_irq(GIC_SMP_CALL, cpuset);
+  up_trigger_irq(GIC_CPU_CALL, cpuset);
 }
+
+#endif /* CONFIG_SMP */

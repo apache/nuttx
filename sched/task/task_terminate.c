@@ -188,7 +188,7 @@ int nxtask_terminate(pid_t pid)
       arg.pid = pid;
       arg.need_restore = (tcb_flags & TCB_FLAG_CPU_LOCKED) == 0;
 
-      ret = nxsched_smp_call_single(dtcb->cpu, terminat_handler, &arg);
+      ret = nxsched_cpu_call_single(dtcb->cpu, terminat_handler, &arg);
       if (ret == -EINPROGRESS)
         {
           /* It entered a system call meanwhile, and it ends when the call

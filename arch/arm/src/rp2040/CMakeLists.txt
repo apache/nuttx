@@ -36,7 +36,7 @@ list(
   rp2040_pll.c)
 
 if(CONFIG_SMP)
-  list(APPEND SRCS rp2040_cpustart.c rp2040_smpcall.c)
+  list(APPEND SRCS rp2040_cpustart.c rp2040_cpucall.c)
 endif()
 
 if(CONFIG_ARCH_HAVE_MULTICPU)

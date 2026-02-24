@@ -120,7 +120,7 @@ void up_irqinitialize(void)
    */
 
   irq_attach(RISCV_IRQ_EXT + RISCV_IMSIC_IPI_ID,
-             riscv_smp_call_handler, NULL);
+             riscv_cpu_call_handler, NULL);
   riscv_imsic_local_eie_enable(RISCV_IMSIC_IPI_ID);
 #else
   up_enable_irq(RISCV_IRQ_SOFT);

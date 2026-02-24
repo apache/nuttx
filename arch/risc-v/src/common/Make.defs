@@ -56,7 +56,7 @@ ifneq ($(CONFIG_ARCH_IDLE_CUSTOM),y)
 endif
 
 ifeq ($(CONFIG_SMP),y)
-CMN_CSRCS += riscv_smpcall.c riscv_cpustart.c
+CMN_CSRCS += riscv_cpucall.c riscv_cpustart.c
 endif
 
 ifeq ($(CONFIG_ARCH_HAVE_MULTICPU),y)

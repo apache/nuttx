@@ -458,7 +458,7 @@ static int perf_task_function_call(FAR struct tcb_s *tcb,
 #ifdef CONFIG_SMP
   if (tcb->cpu != this_cpu())
     {
-      return nxsched_smp_call_single(tcb->cpu, func, event);
+      return nxsched_cpu_call_single(tcb->cpu, func, event);
     }
 #endif
 
@@ -488,7 +488,7 @@ static int perf_cpu_function_call(int cpu, FAR struct perf_event_s *event,
 #ifdef CONFIG_SMP
   if (cpu != this_cpu())
     {
-      return nxsched_smp_call_single(cpu, func, event);
+      return nxsched_cpu_call_single(cpu, func, event);
     }
 #endif
 
