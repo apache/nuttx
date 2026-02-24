@@ -68,7 +68,7 @@
 
 static volatile bool g_core1_boot;
 
-extern int rp2040_smp_call_handler(int irq, void *c, void *arg);
+extern int rp2040_cpu_call_handler(int irq, void *c, void *arg);
 
 /****************************************************************************
  * Private Functions
@@ -156,8 +156,8 @@ static void core1_boot(void)
 
   /* Enable inter-processor FIFO interrupt */
 
-  irq_attach(RP2040_SMP_CALL_PROC1, rp2040_smp_call_handler, NULL);
-  up_enable_irq(RP2040_SMP_CALL_PROC1);
+  irq_attach(RP2040_CPU_CALL_PROC1, rp2040_cpu_call_handler, NULL);
+  up_enable_irq(RP2040_CPU_CALL_PROC1);
 
   g_core1_boot = true;
 
@@ -252,8 +252,8 @@ int up_cpu_start(int cpu)
 
   /* Enable inter-processor FIFO interrupt */
 
-  irq_attach(RP2040_SMP_CALL_PROC0, rp2040_smp_call_handler, NULL);
-  up_enable_irq(RP2040_SMP_CALL_PROC0);
+  irq_attach(RP2040_CPU_CALL_PROC0, rp2040_cpu_call_handler, NULL);
+  up_enable_irq(RP2040_CPU_CALL_PROC0);
 
   while (!g_core1_boot);
 

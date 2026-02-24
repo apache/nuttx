@@ -41,8 +41,8 @@ list(
   rp23xx_pll.c)
 
 if(CONFIG_SMP)
-  list(REMOVE_ITEM SRCS riscv_smpcall.c riscv_cpustart.c)
-  list(APPEND SRCS rp23xx_cpustart.c rp23xx_smpcall.c)
+  list(REMOVE_ITEM SRCS riscv_cpucall.c riscv_cpustart.c)
+  list(APPEND SRCS rp23xx_cpustart.c rp23xx_cpucall.c)
 endif()
 
 if(CONFIG_RP23XX_RV_DMAC)

@@ -1990,7 +1990,7 @@ arch/arm/src/cxd56xx/cxd56_serial.c Nobuto.Kobayashi@sony.com 41312067+SPRESENSE
 arch/arm/src/cxd56xx/cxd56_serial.h Nobuto.Kobayashi@sony.com alin.jerpelea@sony.com
 arch/arm/src/cxd56xx/cxd56_sfc.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com 41312067+SPRESENSE@users.noreply.github.com yamamoto@midokura.com anchao@xiaomi.com
 arch/arm/src/cxd56xx/cxd56_sfc.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-arch/arm/src/cxd56xx/cxd56_smpcall.c hujun5@xiaomi.com alin.jerpelea@sony.com
+arch/arm/src/cxd56xx/cxd56_cpucall.c hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/cxd56xx/cxd56_sph.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com petro.karashchenko@gmail.com masayuki.ishikawa@gmail.com
 arch/arm/src/cxd56xx/cxd56_sph.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/src/cxd56xx/cxd56_spi.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com masayuki.ishikawa@gmail.com anjiahao@xiaomi.com 41312067+SPRESENSE@users.noreply.github.com
@@ -2712,7 +2712,7 @@ arch/arm/src/lc823450/lc823450_sddrv_if.h masayuki.ishikawa@gmail.com Masayuki.I
 arch/arm/src/lc823450/lc823450_sddrv_type.h Masayuki.Ishikawa@jp.sony.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com masayuki.ishikawa@gmail.com
 arch/arm/src/lc823450/lc823450_serial.c Masayuki.Ishikawa@jp.sony.com masayuki.ishikawa@gmail.com xiaoxiang@xiaomi.com yangsong8@xiaomi.com
 arch/arm/src/lc823450/lc823450_serial.h Masayuki.Ishikawa@jp.sony.com masayuki.ishikawa@gmail.com alin.jerpelea@sony.com
-arch/arm/src/lc823450/lc823450_smpcall.c hujun5@xiaomi.com alin.jerpelea@sony.com
+arch/arm/src/lc823450/lc823450_cpucall.c hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/lc823450/lc823450_spi.c Masayuki.Ishikawa@jp.sony.com xiaoxiang@xiaomi.com petro.karashchenko@gmail.com masayuki.ishikawa@gmail.com
 arch/arm/src/lc823450/lc823450_spi.h Masayuki.Ishikawa@jp.sony.com masayuki.ishikawa@gmail.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com
 arch/arm/src/lc823450/lc823450_spifi2.c masayuki.ishikawa@gmail.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
@@ -3754,7 +3754,7 @@ arch/arm/src/rp2040/rp2040_pwm.h 58759586+curuvar@users.noreply.github.com alin.
 arch/arm/src/rp2040/rp2040_rom.h 58759586+curuvar@users.noreply.github.com alin.jerpelea@sony.com
 arch/arm/src/rp2040/rp2040_serial.c y.512.nakamura@gmail.com xiaoxiang@xiaomi.com yangsong8@xiaomi.com anchao@lixiang.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/src/rp2040/rp2040_serial.h y.512.nakamura@gmail.com alin.jerpelea@sony.com
-arch/arm/src/rp2040/rp2040_smpcall.c hujun5@xiaomi.com alin.jerpelea@sony.com
+arch/arm/src/rp2040/rp2040_cpucall.c hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/rp2040/rp2040_spi.c y.512.nakamura@gmail.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/rp2040/rp2040_spi.h y.512.nakamura@gmail.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/rp2040/rp2040_start.c y.512.nakamura@gmail.com xiaoxiang@xiaomi.com masayuki.ishikawa@gmail.com alin.jerpelea@sony.com fangxinyong@xiaomi.com
@@ -4848,7 +4848,7 @@ arch/arm64/src/common/arm64_sigdeliver.c qinwei1@xiaomi.com hujun5@xiaomi.com wa
 arch/arm64/src/common/arm64_signal_dispatch.c ville.juven@unikie.com alin.jerpelea@sony.com
 arch/arm64/src/common/arm64_smccc.S qinwei1@xiaomi.com alin.jerpelea@sony.com
 arch/arm64/src/common/arm64_smp.h qinwei1@xiaomi.com ouyangxiangzhen@xiaomi.com alin.jerpelea@sony.com fangxinyong@xiaomi.com
-arch/arm64/src/common/arm64_smpcall.c hujun5@xiaomi.com devel@sumpfralle.de alin.jerpelea@sony.com
+arch/arm64/src/common/arm64_cpucall.c hujun5@xiaomi.com devel@sumpfralle.de alin.jerpelea@sony.com
 arch/arm64/src/common/arm64_stackframe.c qinwei1@xiaomi.com alin.jerpelea@sony.com
 arch/arm64/src/common/arm64_syscall.c qinwei1@xiaomi.com ville.juven@unikie.com liguiding1@xiaomi.com hujun5@xiaomi.com xiaoxiang781216@gmail.com
 arch/arm64/src/common/arm64_task_start.c ville.juven@unikie.com alin.jerpelea@sony.com
@@ -5781,7 +5781,7 @@ arch/risc-v/src/common/riscv_semihost.S masayuki.ishikawa@gmail.com alin.jerpele
 arch/risc-v/src/common/riscv_sigdeliver.c huangqi3@xiaomi.com hujun5@xiaomi.com wangzhi16@xiaomi.com ville.juven@unikie.com jukka.laitinen@tii.ae
 arch/risc-v/src/common/riscv_signal_dispatch.c huangqi3@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 arch/risc-v/src/common/riscv_signal_handler.S huangqi3@xiaomi.com petro.karashchenko@gmail.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-arch/risc-v/src/common/riscv_smpcall.c hujun5@xiaomi.com alin.jerpelea@sony.com
+arch/risc-v/src/common/riscv_cpucall.c hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/risc-v/src/common/riscv_stackframe.c abdelatif.guettouche@gmail.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com gustavo.nihei@espressif.com anchao@xiaomi.com
 arch/risc-v/src/common/riscv_swint.c ville.juven@unikie.com huangqi3@xiaomi.com hujun5@xiaomi.com zhangyuan21@xiaomi.com petro.karashchenko@gmail.com
 arch/risc-v/src/common/riscv_switchcontext.c zhangyuan21@xiaomi.com liguiding1@xiaomi.com ville.juven@unikie.com hujun5@xiaomi.com masayuki.ishikawa@gmail.com
@@ -6338,7 +6338,7 @@ arch/sparc/src/s698pm/s698pm_cpustart.c fft@feedforward.com.cn xiaoxiang@xiaomi.
 arch/sparc/src/s698pm/s698pm_exceptions.S fft@feedforward.com.cn zhangyuan21@xiaomi.com devel@sumpfralle.de alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/sparc/src/s698pm/s698pm_head.S fft@feedforward.com.cn devel@sumpfralle.de alin.jerpelea@sony.com
 arch/sparc/src/s698pm/s698pm_irq.h fft@feedforward.com.cn alin.jerpelea@sony.com
-arch/sparc/src/s698pm/s698pm_smpcall.c hujun5@xiaomi.com alin.jerpelea@sony.com
+arch/sparc/src/s698pm/s698pm_cpucall.c hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/sparc/src/s698pm/s698pm_tim.c fft@feedforward.com.cn zhangyuan21@xiaomi.com alin.jerpelea@sony.com
 arch/sparc/src/s698pm/s698pm_tim.h fft@feedforward.com.cn alin.jerpelea@sony.com
 arch/sparc/src/s698pm/s698pm_tim_lowerhalf.c fft@feedforward.com.cn alin.jerpelea@sony.com
@@ -16452,7 +16452,7 @@ sched/sched/sched_setaffinity.c hujun5@xiaomi.com yamamoto@midokura.com masayuki
 sched/sched/sched_setparam.c alin.jerpelea@sony.com liguiding1@xiaomi.com xiaoxiang@xiaomi.com jussi.kivilinna@haltian.com
 sched/sched/sched_setpriority.c hujun5@xiaomi.com jukka.laitinen@tii.ae sukrubahadirarslan@gmail.com petro.karashchenko@gmail.com
 sched/sched/sched_setscheduler.c xiaoxiang@xiaomi.com yintao@xiaomi.com anchao.archer@bytedance.com liguiding1@xiaomi.com
-sched/sched/sched_smp.c zhangyuan21@xiaomi.com hujun5@xiaomi.com xuxingliang@xiaomi.com dulibo1@xiaomi.com alin.jerpelea@sony.com
+sched/sched/sched_cpucall.c zhangyuan21@xiaomi.com hujun5@xiaomi.com xuxingliang@xiaomi.com dulibo1@xiaomi.com alin.jerpelea@sony.com
 sched/sched/sched_sporadic.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com gustavo.nihei@espressif.com liguiding@fishsemi.com
 sched/sched/sched_suspend.c hujun5@xiaomi.com zhangyuan21@xiaomi.com jukka.laitinen@tii.ae anchao@lixiang.com
 sched/sched/sched_suspendscheduler.c alin.jerpelea@sony.com buxiasen@xiaomi.com hujun5@xiaomi.com

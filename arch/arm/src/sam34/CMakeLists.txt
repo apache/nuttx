@@ -144,7 +144,7 @@ if(CONFIG_ARCH_CHIP_SAM4CM)
 
   if(CONFIG_SMP)
     list(APPEND SRCS sam4cm_cpuidlestack.c)
-    list(APPEND SRCS sam4cm_smpcall.c sam4cm_cpustart.c)
+    list(APPEND SRCS sam4cm_cpucall.c sam4cm_cpustart.c)
     if(NOT CONFIG_ARCH_IDLE_CUSTOM)
       list(APPEND SRCS sam4cm_idle.c)
     endif()

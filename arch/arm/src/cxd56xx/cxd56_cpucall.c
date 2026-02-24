@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/cxd56xx/cxd56_smpcall.c
+ * arch/arm/src/cxd56xx/cxd56_cpucall.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -120,21 +120,21 @@ static bool handle_irqreq(int cpu)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: cxd56_smp_call_handler
+ * Name: cxd56_cpu_call_handler
  *
  * Description:
- *   This is the handler for SMP_CALL.
+ *   This is the handler for CPU_CALL.
  *
  ****************************************************************************/
 
-int cxd56_smp_call_handler(int irq, void *c, void *arg)
+int cxd56_cpu_call_handler(int irq, void *c, void *arg)
 {
   int cpu = this_cpu();
   int ret = OK;
 
   handle_irqreq(cpu);
 
-  nxsched_smp_call_handler(irq, c, arg);
+  nxsched_cpu_call_handler(irq, c, arg);
 
   DPRINTF("cpu%d will be paused\n", cpu);
 
@@ -176,7 +176,7 @@ int up_send_smp_sched(int cpu)
 }
 
 /****************************************************************************
- * Name: up_send_smp_call
+ * Name: up_send_cpu_call
  *
  * Description:
  *   Send smp call to target cpu.
@@ -189,7 +189,7 @@ int up_send_smp_sched(int cpu)
  *
  ****************************************************************************/
 
-void up_send_smp_call(cpu_set_t cpuset)
+void up_send_cpu_call(cpu_set_t cpuset)
 {
   int cpu;
 

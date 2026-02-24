@@ -121,8 +121,8 @@ static uint32_t page0_page = INVALID_PHY_PAGE;
 
 #ifdef CONFIG_SMP
 static int pause_cpu_handler(void *cookie);
-static struct smp_call_data_s g_call_data =
-SMP_CALL_INITIALIZER(pause_cpu_handler, NULL);
+static struct cpu_call_data_s g_call_data =
+CPU_CALL_INITIALIZER(pause_cpu_handler, NULL);
 #endif
 
 #ifdef CONFIG_XTENSA_EXTMEM_BSS
@@ -354,7 +354,7 @@ int IRAM_ATTR cache_dbus_mmu_map(int vaddr, int paddr, int num)
     {
       g_cpu_wait  = true;
       g_cpu_pause = false;
-      nxsched_smp_call_single_async(other_cpu, &g_call_data);
+      nxsched_cpu_call_single_async(other_cpu, &g_call_data);
       while (!g_cpu_pause);
     }
 

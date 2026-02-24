@@ -38,7 +38,7 @@ CHIP_CSRCS += rp23xx_pll.c
 
 ifeq ($(CONFIG_SMP),y)
 CHIP_CSRCS += rp23xx_cpustart.c
-CHIP_CSRCS += rp23xx_smpcall.c
+CHIP_CSRCS += rp23xx_cpucall.c
 endif
 
 ifeq ($(CONFIG_ARCH_HAVE_MULTICPU),y)
