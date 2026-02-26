@@ -219,6 +219,37 @@ static inline_function void tricore_gpsrinitialize(void)
 #endif
 }
 
+#  ifndef CONFIG_UP
+/****************************************************************************
+ * Name: tricore_cpucallinitialize
+ *
+ * Description:
+ *   Initialize the cpucall feature, attach cpu call handler to the event irq
+ *
+ ****************************************************************************/
+
+static inline_function void tricore_cpucallinitialize(void)
+{
+  int cpu = up_cpu_index();
+  int irq = TRICORE_CPUCALL_IRQNUM(cpu);
+
+  /* GPSR{cpu}_SR7 is available on all TC4xx variants; GPSR7 is absent
+   * on TC48X/TC4ZX.
+   */
+
+  tricore_src_init(irq, TRICORE_SRC_TOS_CPU(cpu),
+                   tricore_irq_to_srpn(irq));
+
+  if (irq_attach(irq, nxsched_cpu_call_handler, NULL) >= 0)
+    {
+      up_enable_irq(irq);
+    }
+  else
+    {
+      PANIC();
+    }
+}
+#  endif
 #endif
 
 /****************************************************************************
@@ -252,6 +283,9 @@ void up_irqinitialize(void)
 {
 #ifdef CONFIG_ARCH_HAVE_IRQTRIGGER
   tricore_gpsrinitialize();
+#  ifndef CONFIG_UP
+  tricore_cpucallinitialize();
+#  endif
 #endif
 
   tricore_color_intstack();

@@ -92,6 +92,12 @@ ifeq ($(CONFIG_ARCH_HAVE_DEBUG),y)
   CMN_CSRCS += tricore_hwdebug.c
 endif
 
+ifneq ($(CONFIG_UP),y)
+ifeq ($(CONFIG_ARCH_HAVE_IRQTRIGGER),y)
+  CMN_CSRCS += tricore_cpucall.c
+endif
+endif
+
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_GNU),y)
   LDFLAGS += -u memcpy -u memset -u memmove -u memcmp
 endif
