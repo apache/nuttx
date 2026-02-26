@@ -1433,6 +1433,7 @@ config ARCH_ARMV8R
 	select ALARM_ARCH
 	select ARM_HAVE_WFE_SEV
 	select ARCH_HAVE_DEBUG
+	select ARM_HAVE_EL2
 
 config ARM_GIC_VERSION
 	int "GIC version"
@@ -2158,6 +2159,13 @@ config ARM_IMPL_VECTORS
 config ARM_NONMASKABLE_FIQ
 	bool "Enable Non-maskable FIQ Support at __start"
 	default n
+
+config ARM_HAVE_EL2
+	bool
+	default n
+	---help---
+		Selected by the configuration tool if the architecture supports
+		the ARM Exception Level 2 (EL2) execution mode.
 
 if ARCH_ARM_M
 source "arch/arm/src/arm_m/Kconfig"

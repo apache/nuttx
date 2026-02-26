@@ -65,7 +65,7 @@ if(CONFIG_ARCH_HAVE_DEBUG)
   list(APPEND SRCS arm64_hwdebug.c)
 endif()
 
-if(CONFIG_ARCH_HAVE_EL3)
+if(CONFIG_ARM64_HAVE_EL3)
   list(APPEND SRCS arm64_smccc.S)
 endif()
 

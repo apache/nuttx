@@ -541,7 +541,7 @@ static void arm64_get_exception_info(uint64_t el, uint64_t *esr,
           break;
         }
 
-#ifdef CONFIG_ARCH_HAVE_EL3
+#ifdef CONFIG_ARM64_HAVE_EL3
       case MODE_EL3:
         {
           if (el_str != NULL)

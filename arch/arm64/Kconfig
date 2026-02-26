@@ -235,7 +235,7 @@ endif # ARCH_CHIP_SUNXI
 config ARCH_ARMV8A
 	bool
 	default n
-	select ARCH_HAVE_EL3
+	select ARM64_HAVE_EL3
 
 config ARCH_ARMV8R
 	bool
@@ -285,7 +285,7 @@ config ARM64_TBI
 	bool "Top Byte Ignore support"
 	default n
 
-config ARCH_HAVE_EL3
+config ARM64_HAVE_EL3
 	bool
 	default n
 	---help---
