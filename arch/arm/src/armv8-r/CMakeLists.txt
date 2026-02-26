@@ -32,8 +32,4 @@ if(CONFIG_ARCH_HIPRI_INTERRUPT)
   list(APPEND SRCS arm_dofiq.c)
 endif()
 
-if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpuhead.S)
-endif()
-
 target_sources(arch PRIVATE ${SRCS})
