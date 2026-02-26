@@ -41,8 +41,4 @@ ifeq ($(CONFIG_ARCH_HIPRI_INTERRUPT),y)
   CMN_CSRCS += arm_dofiq.c
 endif
 
-ifeq ($(CONFIG_SMP),y)
-  CMN_ASRCS += arm_cpuhead.S
-endif
-
 VPATH += arm_a_r

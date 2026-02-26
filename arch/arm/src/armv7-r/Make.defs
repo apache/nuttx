@@ -35,8 +35,4 @@ ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_BUILD_PROTECTED)),)
   CMN_CSRCS += arm_mpu.c
 endif
 
-ifeq ($(CONFIG_SMP),y)
-  CMN_ASRCS += arm_cpuhead.S
-endif
-
 VPATH += arm_a_r
