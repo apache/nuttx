@@ -188,7 +188,8 @@ static inline void up_fdpic_invoke(uintptr_t arg, uintptr_t entry,
   while (0)
 #endif
 
-#define ARCH_TP_OFFSET (2 * sizeof(void *))
+#define ARCH_TP_OFFSET  (2 * sizeof(void *))
+#define ARCH_TP_PADDING (0)
 
 /****************************************************************************
  * Inline functions
