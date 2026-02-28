@@ -25,8 +25,4 @@
 include common/Make.defs
 include arm_m/Make.defs
 
-ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_ARM_MPU_EARLY_RESET)),)
-  CMN_CSRCS += arm_mpu.c
-endif
-
 VPATH += arm_m
