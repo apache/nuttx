@@ -127,9 +127,6 @@ void x86_64_ap_boot(void)
 {
   struct tcb_s *tcb;
   uint8_t cpu = 0;
-#ifdef CONFIG_SCHED_THREAD_LOCAL
-  uintptr_t fsbase;
-#endif
 
   /* Get CPU ID */
 
@@ -157,10 +154,7 @@ void x86_64_ap_boot(void)
 #ifdef CONFIG_SCHED_THREAD_LOCAL
   /* Make sure that FS_BASE is not null */
 
-  fsbase = (uintptr_t)tcb->stack_alloc_ptr + sizeof(struct tls_info_s) +
-                      (_END_TBSS - _START_TDATA);
-  *(uintptr_t *)fsbase = fsbase;
-  write_fsbase(fsbase);
+  x86_64_tp_boot(cpu);
 #endif
 
   /* Configure interrupts */
