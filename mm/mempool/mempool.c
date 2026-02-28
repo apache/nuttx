@@ -347,7 +347,11 @@ mempool_memdump_free_callback(FAR struct mempool_s *pool,
 static FAR void *mempool_alloc_callback(FAR struct mempool_s *pool,
                                         size_t size)
 {
-  return mm_malloc(pool->priv, size);
+#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+  return kmm_malloc(size);
+#else
+  return malloc(size);
+#endif
 }
 
 /****************************************************************************
@@ -360,7 +364,11 @@ static FAR void *mempool_alloc_callback(FAR struct mempool_s *pool,
 
 static void mempool_free_callback(FAR struct mempool_s *pool, FAR void *addr)
 {
-  mm_free(pool->priv, addr);
+#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+  kmm_free(addr);
+#else
+  free(addr);
+#endif
 }
 
 /****************************************************************************
@@ -374,7 +382,11 @@ static void mempool_free_callback(FAR struct mempool_s *pool, FAR void *addr)
 static void mempool_check_callback(FAR struct mempool_s *pool,
                                    FAR void *addr)
 {
-  DEBUGASSERT(mm_heapmember(pool->priv, addr));
+#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+  DEBUGASSERT(kmm_heapmember(addr));
+#else
+  DEBUGASSERT(umm_heapmember(addr));
+#endif
 }
 
 /****************************************************************************
@@ -433,16 +445,11 @@ int mempool_init(FAR struct mempool_s *pool)
       nxmutex_lock(&g_mempool_init_lock);
       if (!pool->init)
         {
-          if (pool->priv == NULL && pool->alloc == NULL &&
-              pool->free == NULL && pool->check == NULL)
+          if (pool->alloc == NULL && pool->free == NULL &&
+              pool->check == NULL)
             {
               /* Default dynamic expand feature */
 
-#ifdef __KERNEL__
-              pool->priv = KNR_HEAP;
-#else
-              pool->priv = USR_HEAP;
-#endif
               pool->alloc = mempool_alloc_callback;
               pool->free  = mempool_free_callback;
               pool->check = mempool_check_callback;
