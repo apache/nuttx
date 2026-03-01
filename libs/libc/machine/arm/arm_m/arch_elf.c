@@ -1,5 +1,5 @@
 /****************************************************************************
- * libs/libc/machine/arm/armv7-m/arch_elf.c
+ * libs/libc/machine/arm/arm_m/arch_elf.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -298,10 +298,13 @@ int up_relocate(const Elf32_Rel *rel, const Elf32_Sym *sym, uintptr_t addr,
         }
         break;
 
-#ifdef CONFIG_ARMV7M_TARGET2_PREL
-      case R_ARM_TARGET2:  /* TARGET2 is a platform-specific relocation: gcc-arm-none-eabi
-                            * performs a self relocation */
+#if defined(CONFIG_ARMV7M_TARGET2_PREL) || defined(CONFIG_ARMV8M_TARGET2_PREL)
+      case R_ARM_TARGET2:
         {
+          /* TARGET2 is platform-specific.  gcc-arm-none-eabi performs a
+           * self relocation.
+           */
+
           binfo("Performing TARGET2 link "
                 "at addr=%08" PRIx32 " [%08" PRIx32 "] to "
                 "sym=%p st_value=%08" PRIx32 "\n",
