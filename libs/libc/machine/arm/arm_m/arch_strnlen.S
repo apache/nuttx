@@ -1,5 +1,5 @@
 /****************************************************************************
- * libs/libc/machine/arm/armv8-m/arch_strchrnul.S
+ * libs/libc/machine/arm/arm_m/arch_strnlen.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -22,7 +22,7 @@
 
 #include "libc.h"
 
-#ifdef LIBC_BUILD_STRCHRNUL
+#ifdef LIBC_BUILD_STRNLEN
 
 /* Assumptions:
  *
@@ -46,17 +46,16 @@
 	.endm
 
 #define src		r0
-#define ch		r1
+#define maxlen		r1
 #define data		r2
 #define tmp		r3
 #define const_m1	r4
 #define const_h		r5
-#define repc		r6
-#define syndrome	r7
+#define ptr		r6
 
 	.thumb
 	.syntax unified
-def_fn ARCH_LIBCFUN(strchrnul)
+def_fn ARCH_LIBCFUN(strnlen)
 	.cfi_sections .debug_frame
 	.cfi_startproc
 #if __ARM_FEATURE_PAC_DEFAULT
@@ -66,66 +65,72 @@ def_fn ARCH_LIBCFUN(strchrnul)
 	pac	ip, lr, sp
 #  endif
 #endif
-	push	{r4, r5, r6, r7, lr}
-	.cfi_def_cfa_offset 20
+	push	{r4, r5, r6, lr}
+	.cfi_def_cfa_offset 16
 	.cfi_offset lr, -4
-	.cfi_offset r4, -20
-	.cfi_offset r5, -16
-	.cfi_offset r6, -12
-	.cfi_offset r7, -8
-	and	ch, ch, #0xff
+	.cfi_offset r4, -16
+	.cfi_offset r5, -12
+	.cfi_offset r6, -8
 	movw	const_m1, #:lower16:0x01010101
 	movt	const_m1, #:upper16:0x01010101
 	movw	const_h, #:lower16:0x80808080
 	movt	const_h, #:upper16:0x80808080
-	mul	repc, ch, const_m1	/* ch replicated to all 4 bytes */
-
-	/* Byte-scan the misaligned head until src is word-aligned.  */
-	ands	tmp, src, #3
-	beq	.Lword_loop
+	mov	ptr, src			/* ptr = src */
+	cbz	maxlen, .Lzero
+	/* Byte-scan the misaligned head until ptr is word-aligned.  */
+	ands	tmp, ptr, #3
+	beq	.Lcheck4
 .Lhead:
-	ldrb	data, [src], #1
-	cmp	data, ch
-	beq	.Lret
-	cmp	data, #0
-	beq	.Lret
-	ands	tmp, src, #3
+	ldrb	data, [ptr]
+	cbz	data, .Ldone			/* NUL found, ptr at NUL */
+	adds	ptr, #1
+	subs	maxlen, #1
+	beq	.Ldone				/* maxlen exhausted */
+	ands	tmp, ptr, #3
 	bne	.Lhead
-
-	.p2align 2
-.Lword_loop:
-	ldr	data, [src], #4
-	/* NUL test: syndrome = (data - const_m1) & ~data.  */
-	sub	syndrome, data, const_m1
-	bic	syndrome, syndrome, data
-	tst	syndrome, const_h
-	bne	.Lscan
-	/* Search-byte test: zero-byte test on data ^ repc.  */
-	eor	tmp, data, repc
-	sub	syndrome, tmp, const_m1
-	bic	syndrome, syndrome, tmp
-	tst	syndrome, const_h
-	bne	.Lscan
-	b	.Lword_loop
-
-.Lscan:
-	/* Rescan the word byte-by-byte to locate the match or NUL.  */
-	sub	src, src, #4
-.Lscan_loop:
-	ldrb	data, [src], #1
-	cmp	data, ch
-	beq	.Lret
-	cmp	data, #0
-	bne	.Lscan_loop
-
-.Lret:
-	sub	src, src, #1		/* src was post-incremented */
+.Lcheck4:
+	cmp	maxlen, #4
+	blo	.Lbyte_tail
+.Lwl:
+	ldr	data, [ptr]
+	sub	tmp, data, const_m1
+	bic	tmp, tmp, data
+	tst	tmp, const_h
+	bne	.Lnulword			/* NUL in this word */
+	adds	ptr, #4
+	subs	maxlen, #4
+	cmp	maxlen, #4
+	bhs	.Lwl
+.Lbyte_tail:
+	cbz	maxlen, .Ldone
+.Lbloop:
+	ldrb	data, [ptr]
+	cbz	data, .Ldone
+	adds	ptr, #1
+	subs	maxlen, #1
+	bne	.Lbloop
+	b	.Ldone
+.Lnulword:
+	/* NUL in this word (ptr at word start): rescan bytes to locate it.  */
+.Lnul_scan:
+	ldrb	data, [ptr]
+	cbz	data, .Ldone
+	adds	ptr, #1
+	b	.Lnul_scan
+.Ldone:
+	sub	src, ptr, src			/* len = ptr - src */
 #if __ARM_FEATURE_PAC_DEFAULT
 	aut	ip, lr, sp
 #endif
-	pop	{r4, r5, r6, r7, pc}
+	pop	{r4, r5, r6, pc}
+.Lzero:
+	mov	src, #0
+#if __ARM_FEATURE_PAC_DEFAULT
+	aut	ip, lr, sp
+#endif
+	pop	{r4, r5, r6, pc}
 
 	.cfi_endproc
-	.size ARCH_LIBCFUN(strchrnul), . - ARCH_LIBCFUN(strchrnul)
+	.size ARCH_LIBCFUN(strnlen), . - ARCH_LIBCFUN(strnlen)
 
 #endif

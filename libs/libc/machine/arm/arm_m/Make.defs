@@ -1,5 +1,5 @@
 ############################################################################
-# libs/libc/machine/arm/armv8-m/Make.defs
+# libs/libc/machine/arm/arm_m/Make.defs
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -20,27 +20,55 @@
 #
 ############################################################################
 
-ifeq ($(CONFIG_ARMV8M_MEMCMP),y)
+ifeq ($(CONFIG_ARM_M_MEMCHR),y)
+ASRCS += arch_memchr.S
+endif
+
+ifeq ($(CONFIG_ARM_M_MEMCPY),y)
+ASRCS += arch_memcpy.S
+endif
+
+ifeq ($(CONFIG_ARM_M_MEMSET),y)
+ASRCS += arch_memset.S
+endif
+
+ifeq ($(CONFIG_ARM_M_MEMMOVE),y)
+ASRCS += arch_memmove.S
+endif
+
+ifeq ($(CONFIG_ARM_M_STRCMP),y)
+ASRCS += arch_strcmp.S
+endif
+
+ifeq ($(CONFIG_ARM_M_STRCPY),y)
+ASRCS += arch_strcpy.S
+endif
+
+ifeq ($(CONFIG_ARM_M_STRLEN),y)
+ASRCS += arch_strlen.S
+endif
+
+ifeq ($(CONFIG_ARM_M_MEMCMP),y)
 ASRCS += arch_memcmp.S
 endif
 
-ifeq ($(CONFIG_ARMV8M_STRCHR),y)
+ifeq ($(CONFIG_ARM_M_STRCHR),y)
 ASRCS += arch_strchr.S
 endif
 
-ifeq ($(CONFIG_ARMV8M_STRCHRNUL),y)
+ifeq ($(CONFIG_ARM_M_STRCHRNUL),y)
 ASRCS += arch_strchrnul.S
 endif
 
-ifeq ($(CONFIG_ARMV8M_STRNCMP),y)
+ifeq ($(CONFIG_ARM_M_STRNCMP),y)
 ASRCS += arch_strncmp.S
 endif
 
-ifeq ($(CONFIG_ARMV8M_STRNLEN),y)
+ifeq ($(CONFIG_ARM_M_STRNLEN),y)
 ASRCS += arch_strnlen.S
 endif
 
-ifeq ($(CONFIG_ARMV8M_STRRCHR),y)
+ifeq ($(CONFIG_ARM_M_STRRCHR),y)
 ASRCS += arch_strrchr.S
 endif
 
@@ -48,33 +76,5 @@ ifeq ($(CONFIG_LIBC_ARCH_ELF),y)
 CSRCS += arch_elf.c
 endif
 
-ifeq ($(CONFIG_ARMV8M_MEMCHR),y)
-ASRCS += arch_memchr.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_MEMCPY),y)
-ASRCS += arch_memcpy.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_MEMSET),y)
-ASRCS += arch_memset.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_MEMMOVE),y)
-ASRCS += arch_memmove.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_STRCMP),y)
-ASRCS += arch_strcmp.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_STRCPY),y)
-ASRCS += arch_strcpy.S
-endif
-
-ifeq ($(CONFIG_ARMV8M_STRLEN),y)
-ASRCS += arch_strlen.S
-endif
-
-DEPPATH += --dep-path machine/arm/armv8-m
-VPATH += :machine/arm/armv8-m
+DEPPATH += --dep-path machine/arm/arm_m
+VPATH += :machine/arm/arm_m

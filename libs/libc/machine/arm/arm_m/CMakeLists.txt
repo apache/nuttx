@@ -1,5 +1,5 @@
 # ##############################################################################
-# libs/libc/machine/arm/armv7-m/CMakeLists.txt
+# libs/libc/machine/arm/arm_m/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -22,55 +22,55 @@
 
 set(SRCS)
 
-if(CONFIG_ARMV7M_MEMCHR)
+if(CONFIG_ARM_M_MEMCHR)
   list(APPEND SRCS arch_memchr.S)
 endif()
 
-if(CONFIG_ARMV7M_MEMCPY)
+if(CONFIG_ARM_M_MEMCPY)
   list(APPEND SRCS arch_memcpy.S)
 endif()
 
-if(CONFIG_ARMV7M_MEMSET)
+if(CONFIG_ARM_M_MEMSET)
   list(APPEND SRCS arch_memset.S)
 endif()
 
-if(CONFIG_ARMV7M_MEMMOVE)
+if(CONFIG_ARM_M_MEMMOVE)
   list(APPEND SRCS arch_memmove.S)
 endif()
 
-if(CONFIG_ARMV7M_STRCMP)
+if(CONFIG_ARM_M_STRCMP)
   list(APPEND SRCS arch_strcmp.S)
 endif()
 
-if(CONFIG_ARMV7M_STRCPY)
+if(CONFIG_ARM_M_STRCPY)
   list(APPEND SRCS arch_strcpy.S)
 endif()
 
-if(CONFIG_ARMV7M_STRLEN)
+if(CONFIG_ARM_M_STRLEN)
   list(APPEND SRCS arch_strlen.S)
 endif()
 
-if(CONFIG_ARMV7M_MEMCMP)
+if(CONFIG_ARM_M_MEMCMP)
   list(APPEND SRCS arch_memcmp.S)
 endif()
 
-if(CONFIG_ARMV7M_STRCHR)
+if(CONFIG_ARM_M_STRCHR)
   list(APPEND SRCS arch_strchr.S)
 endif()
 
-if(CONFIG_ARMV7M_STRCHRNUL)
+if(CONFIG_ARM_M_STRCHRNUL)
   list(APPEND SRCS arch_strchrnul.S)
 endif()
 
-if(CONFIG_ARMV7M_STRNCMP)
+if(CONFIG_ARM_M_STRNCMP)
   list(APPEND SRCS arch_strncmp.S)
 endif()
 
-if(CONFIG_ARMV7M_STRNLEN)
+if(CONFIG_ARM_M_STRNLEN)
   list(APPEND SRCS arch_strnlen.S)
 endif()
 
-if(CONFIG_ARMV7M_STRRCHR)
+if(CONFIG_ARM_M_STRRCHR)
   list(APPEND SRCS arch_strrchr.S)
 endif()
 

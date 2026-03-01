@@ -1,5 +1,5 @@
 /****************************************************************************
- * libs/libc/machine/arm/armv7-m/arch_strncmp.S
+ * libs/libc/machine/arm/arm_m/arch_strncmp.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
