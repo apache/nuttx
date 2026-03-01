@@ -1,5 +1,5 @@
 /****************************************************************************
- * libs/libc/machine/arm/armv7-m/arch_strchrnul.S
+ * libs/libc/machine/arm/arm_m/arch_strrchr.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -22,7 +22,7 @@
 
 #include "libc.h"
 
-#ifdef LIBC_BUILD_STRCHRNUL
+#ifdef LIBC_BUILD_STRRCHR
 
 /* Assumptions:
  *
@@ -52,11 +52,11 @@
 #define const_m1	r4
 #define const_h		r5
 #define repc		r6
-#define syndrome	r7
+#define last		r7
 
 	.thumb
 	.syntax unified
-def_fn ARCH_LIBCFUN(strchrnul)
+def_fn ARCH_LIBCFUN(strrchr)
 	.cfi_sections .debug_frame
 	.cfi_startproc
 #if __ARM_FEATURE_PAC_DEFAULT
@@ -74,6 +74,7 @@ def_fn ARCH_LIBCFUN(strchrnul)
 	.cfi_offset r6, -12
 	.cfi_offset r7, -8
 	and	ch, ch, #0xff
+	mov	last, #0
 	movw	const_m1, #:lower16:0x01010101
 	movt	const_m1, #:upper16:0x01010101
 	movw	const_h, #:lower16:0x80808080
@@ -86,7 +87,9 @@ def_fn ARCH_LIBCFUN(strchrnul)
 .Lhead:
 	ldrb	data, [src], #1
 	cmp	data, ch
-	beq	.Lret
+	bne	.Lh1
+	sub	last, src, #1		/* record match (src post-incremented) */
+.Lh1:
 	cmp	data, #0
 	beq	.Lret
 	ands	tmp, src, #3
@@ -96,36 +99,51 @@ def_fn ARCH_LIBCFUN(strchrnul)
 .Lword_loop:
 	ldr	data, [src], #4
 	/* NUL test: syndrome = (data - const_m1) & ~data.  */
-	sub	syndrome, data, const_m1
-	bic	syndrome, syndrome, data
-	tst	syndrome, const_h
-	bne	.Lscan
+	sub	tmp, data, const_m1
+	bic	tmp, tmp, data
+	tst	tmp, const_h
+	bne	.Lterm
 	/* Search-byte test: zero-byte test on data ^ repc.  */
-	eor	tmp, data, repc
-	sub	syndrome, tmp, const_m1
-	bic	syndrome, syndrome, tmp
-	tst	syndrome, const_h
-	bne	.Lscan
+	eor	data, data, repc
+	sub	tmp, data, const_m1
+	bic	tmp, tmp, data
+	tst	tmp, const_h
+	bne	.Lmatch_word
 	b	.Lword_loop
 
-.Lscan:
-	/* Rescan the word byte-by-byte to locate the match or NUL.  */
+.Lmatch_word:
+	/* Match (no NUL): rescan the 4 bytes to update last.  */
+	sub	tmp, src, #4
+.Lmw_scan:
+	ldrb	data, [tmp], #1
+	cmp	data, ch
+	bne	.Lmw1
+	sub	last, tmp, #1
+.Lmw1:
+	cmp	tmp, src
+	bne	.Lmw_scan
+	b	.Lword_loop
+
+.Lterm:
+	/* NUL in this word: rescan bytes tracking last match until NUL.  */
 	sub	src, src, #4
-.Lscan_loop:
+.Lterm_scan:
 	ldrb	data, [src], #1
 	cmp	data, ch
-	beq	.Lret
+	bne	.Lt1
+	sub	last, src, #1
+.Lt1:
 	cmp	data, #0
-	bne	.Lscan_loop
+	bne	.Lterm_scan
 
 .Lret:
-	sub	src, src, #1		/* src was post-incremented */
+	mov	src, last
 #if __ARM_FEATURE_PAC_DEFAULT
 	aut	ip, lr, sp
 #endif
 	pop	{r4, r5, r6, r7, pc}
 
 	.cfi_endproc
-	.size ARCH_LIBCFUN(strchrnul), . - ARCH_LIBCFUN(strchrnul)
+	.size ARCH_LIBCFUN(strrchr), . - ARCH_LIBCFUN(strrchr)
 
 #endif
