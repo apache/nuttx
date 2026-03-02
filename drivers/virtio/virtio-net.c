@@ -190,6 +190,9 @@ static int virtio_net_ioctl(FAR struct netdev_lowerhalf_s *dev,
                             int cmd, unsigned long arg);
 #endif
 static void virtio_net_txfree(FAR struct netdev_lowerhalf_s *dev);
+#ifdef CONFIG_NET_NETPOLL
+static void virtio_net_txpoll(FAR struct netdev_lowerhalf_s *dev);
+#endif
 
 static int  virtio_net_probe(FAR struct virtio_device *vdev);
 static void virtio_net_remove(FAR struct virtio_device *vdev);
@@ -222,7 +225,7 @@ static const struct netdev_ops_s g_virtio_net_ops =
   virtio_net_ioctl,
 #endif
 #ifdef CONFIG_NET_NETPOLL
-  virtio_net_txfree,  /* txpoll */
+  virtio_net_txpoll,  /* txpoll */
 #endif
 };
 
@@ -466,6 +469,33 @@ static void virtio_net_free_vq_buffers(FAR struct virtio_device *vdev)
         }
     }
 }
+
+/****************************************************************************
+ * Name: virtio_net_txpoll
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_NETPOLL
+static void virtio_net_txpoll(FAR struct netdev_lowerhalf_s *dev)
+{
+  FAR struct virtio_net_priv_s *priv = (FAR struct virtio_net_priv_s *)dev;
+  FAR struct virtqueue *vq = priv->vdev->vrings_info[VIRTIO_NET_TX].vq;
+  FAR netpkt_t *pkt;
+
+  /* Busy-poll until at least one TX buffer completes. */
+
+  for (; ; )
+    {
+      pkt = virtqueue_get_buffer_lock(vq, NULL, NULL,
+                                      &priv->lock[VIRTIO_NET_TX]);
+      if (pkt != NULL)
+        {
+          netpkt_free(dev, pkt, NETPKT_TX);
+          vrtinfo("TxPoll free, pkt: %p\n", pkt);
+          break;
+        }
+    }
+}
+#endif
 
 /****************************************************************************
  * Name: virtio_net_ifup
