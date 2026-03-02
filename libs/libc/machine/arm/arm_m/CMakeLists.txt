@@ -74,6 +74,10 @@ if(CONFIG_ARM_M_STRRCHR)
   list(APPEND SRCS arch_strrchr.S)
 endif()
 
+if(CONFIG_ARCH_ARMV6M)
+  list(TRANSFORM SRCS PREPEND "thumb1/")
+endif()
+
 if(CONFIG_LIBC_ARCH_ELF)
   list(APPEND SRCS arch_elf.c)
 endif()
