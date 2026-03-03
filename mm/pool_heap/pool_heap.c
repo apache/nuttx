@@ -352,10 +352,9 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
   (*heap)->mm_heapnext[0] = heapstart;
   mm_addregion(*heap, heapstart, heapsize);
 
-#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
-#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO) && \
+    (!defined(CONFIG_BUILD_KERNEL) || defined(__KERNEL__))
   (*heap)->mm_procfs = procfs_register_meminfo(name, *heap, NULL, NULL);
-#  endif
 #endif
 }
 
@@ -462,8 +461,8 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
                              heap->mm_curused);
     }
 
-#if defined(CONFIG_FS_PROCFS) && (defined(CONFIG_BUILD_FLAT) || \
-    defined(__KERNEL__)) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
+#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO) && \
+    (!defined(CONFIG_BUILD_KERNEL) || defined(__KERNEL__))
   procfs_unregister_meminfo(heap->mm_procfs);
 #endif
 
