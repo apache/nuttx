@@ -84,7 +84,6 @@ void iob_notifier_signal(void);
  *
  * Input Parameters:
  *   size - Requested buffer size.
- *   idx  - Location to return the index of the selected pool.
  *
  * Returned Value:
  *   The mempool on success; NULL if no pool can serve the size.
@@ -93,7 +92,7 @@ void iob_notifier_signal(void);
 
 static inline_function
 FAR struct mempool_s *
-iob_find_mempool(size_t size, FAR int *idx)
+iob_find_mempool(size_t size)
 {
   int i = CONFIG_IOB_NPOOLS - 1;
 
@@ -103,7 +102,6 @@ iob_find_mempool(size_t size, FAR int *idx)
     }
   else if (CONFIG_IOB_NPOOLS == 1)
     {
-      *idx = 0;
       return g_iob_pool[0];
     }
 
@@ -111,7 +109,6 @@ iob_find_mempool(size_t size, FAR int *idx)
     {
       if (IOB_ALIGN_SIZE(size) <= g_iob_pool[i]->blocksize)
         {
-          *idx = i;
           return g_iob_pool[i];
         }
     }

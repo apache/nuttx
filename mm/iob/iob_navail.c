@@ -48,9 +48,8 @@
 int iob_navail_with_size(size_t size, bool throttled)
 {
   FAR struct mempool_s *mempool;
-  int idx;
 
-  mempool = iob_find_mempool(size, &idx);
+  mempool = iob_find_mempool(size);
   if (!mempool)
     {
       return -EINVAL;
