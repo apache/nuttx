@@ -30,6 +30,12 @@ SYSCALL_LOOKUP1(_exit,                     1)
 SYSCALL_LOOKUP(_assert,                    3)
 SYSCALL_LOOKUP(prctl,                      2)
 
+#if defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_FS_PROCFS) && \
+    !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
+  SYSCALL_LOOKUP(procfs_register_meminfo,  4)
+  SYSCALL_LOOKUP(procfs_unregister_meminfo, 1)
+#endif
+
 #ifdef CONFIG_SCHED_HAVE_PARENT
   SYSCALL_LOOKUP(getppid,                  0)
 #endif
