@@ -128,7 +128,8 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
 
       while (next != NULL && nrequire > ninqueue)
         {
-          newnext = iob_tryalloc(throttled);
+          newnext = iob_tryalloc_with_size(IOB_BUFSIZE(iob),
+                                          throttled);
 
           /* Add the new, empty I/O buffer to the end of the buffer chain.
            * Carry over any queue flags (e.g. IOB_CHAIN_END) from the
