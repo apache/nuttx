@@ -154,3 +154,7 @@ ifeq ($(CONFIG_ARCH_PERF_EVENTS_USER_ACCESS),y)
     CMN_UCSRCS += arm_perf.c
   endif
 endif
+
+ifeq ($(CONFIG_ARM_PMUV2),y)
+  CMN_CSRCS += arm_pmuv2.c
+endif
