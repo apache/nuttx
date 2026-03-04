@@ -50,6 +50,7 @@
 #define MS_DIRSYNC      0x0080 /* Directory modifications are synchronous */
 #define MS_NOSYMFOLLOW  0x0100 /* Do not follow symlinks */
 #define MS_NOATIME      0x0400 /* Do not update access times. */
+#define MS_PATHCACHE    0x0800 /* Enable path cache for this mount */
 
 /* Un-mount flags
  *
