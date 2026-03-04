@@ -1269,6 +1269,7 @@ config ARCH_ARMV7A
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
 	select ARM_HAVE_WFE_SEV
+	select ARM_PMUV2 if PERF_EVENTS
 
 config ARCH_CORTEXA5
 	bool
@@ -1324,6 +1325,7 @@ config ARCH_ARMV7R
 	select ARCH_HAVE_PERF_EVENTS
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
 	select ARM_HAVE_WFE_SEV
+	select ARM_PMUV2 if PERF_EVENTS
 
 config ARCH_CORTEXR4
 	bool
@@ -2222,6 +2224,10 @@ config ARM_MONITOR_STACK_SIZE
 if ARCH_ARM_A_R
 source "arch/arm/src/arm_a_r/Kconfig"
 endif
+
+config ARM_PMUV2
+	bool
+
 if ARCH_ARM_M
 source "arch/arm/src/arm_m/Kconfig"
 endif
