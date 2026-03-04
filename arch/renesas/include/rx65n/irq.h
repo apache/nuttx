@@ -1079,6 +1079,7 @@ static inline_function void up_irq_enable(void)
 
 /* Return the current interrupt enable state and disable interrupts */
 
+noinstrument_function
 static inline_function irqstate_t up_irq_save(void)
 {
   irqstate_t flags = __getsr();
@@ -1088,6 +1089,7 @@ static inline_function irqstate_t up_irq_save(void)
 
 /* Restore saved interrupt state */
 
+noinstrument_function
 static inline_function void up_irq_restore(irqstate_t flags)
 {
   if (RX65N_PSW_INTERRUPT == (flags & RX65N_PSW_INTERRUPT))
