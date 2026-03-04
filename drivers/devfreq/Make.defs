@@ -38,6 +38,14 @@ CSRCS += devfreq_ondemand.c
 
 endif
 
+ifeq ($(CONFIG_DEVFREQ_RPMSG),y)
+CSRCS += devfreq_rpmsg.c
+endif
+
+ifeq ($(CONFIG_DEVFREQ_RPMSG_SERVER),y)
+CSRCS += devfreq_rpmsg_server.c
+endif
+
 DEPPATH += --dep-path devfreq
 VPATH += devfreq
 
