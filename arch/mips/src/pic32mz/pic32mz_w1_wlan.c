@@ -1609,7 +1609,7 @@ void DRV_PIC32MZW_MACEthernetSendPacket(FAR const uint8_t *frame,
       if (ret >= 0)
         {
           flags = spin_lock_irqsave(&g_wlan.rxlock);
-          ret = netpkt_tryadd_queue(pkt, &g_wlan.rxqueue);
+          netpkt_add_queue(pkt, &g_wlan.rxqueue);
           spin_unlock_irqrestore(&g_wlan.rxlock, flags);
         }
 

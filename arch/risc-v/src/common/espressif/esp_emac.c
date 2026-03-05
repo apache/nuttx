@@ -294,15 +294,8 @@ static esp_err_t emac_stack_input(esp_eth_handle_t hdl,
     }
 
   flags = spin_lock_irqsave(&priv->lock);
-  ret = netpkt_tryadd_queue(pkt, &priv->rxq);
+  netpkt_add_queue(pkt, &priv->rxq);
   spin_unlock_irqrestore(&priv->lock, flags);
-
-  if (ret < 0)
-    {
-      nerr("ERROR: emac RX queue full\n");
-      netpkt_free(&priv->dev, pkt, NETPKT_RX);
-      return ESP_ERR_NO_MEM;
-    }
 
   netdev_lower_rxready(&priv->dev);
   return ESP_OK;

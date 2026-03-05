@@ -296,14 +296,8 @@ void ameba_wlan_rxframe(int idx, const unsigned char *buf, unsigned int len)
     }
 
   flags = spin_lock_irqsave(&priv->rx_lock);
-  ret = netpkt_tryadd_queue(pkt, &priv->rxq);
+  netpkt_add_queue(pkt, &priv->rxq);
   spin_unlock_irqrestore(&priv->rx_lock, flags);
-
-  if (ret < 0)
-    {
-      netpkt_free(&priv->dev, pkt, NETPKT_RX);
-      return;
-    }
 
   netdev_lower_rxready(&priv->dev);
 }
