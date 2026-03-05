@@ -60,7 +60,7 @@ struct pressure_file_s
  ****************************************************************************/
 
 static dq_queue_t g_pressure_memory_queue;
-static spinlock_t g_pressure_lock;
+static spinlock_t g_pressure_lock = SP_UNLOCKED;
 
 /****************************************************************************
  * Private Function Prototypes
