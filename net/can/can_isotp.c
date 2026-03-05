@@ -971,12 +971,7 @@ static int isotp_tx_enqueue(FAR struct isotp_conn_s *isotp,
       iob->io_len    = frame_size;
       iob->io_pktlen = frame_size;
 
-      if (iob_tryadd_queue(iob, &isotp->tx_q) < 0)
-        {
-          iob_free_chain(iob);
-          ret = -EAGAIN;
-          break;
-        }
+      iob_add_queue(iob, &isotp->tx_q);
 
       /* isotp_encode_frame() returns 0 when the message is fully encoded. */
 

@@ -324,13 +324,8 @@ static void morse_rx_callback(FAR struct mmpkt *mmpkt, FAR void *arg)
     }
 
   flags = spin_lock_irqsave(&priv->rxlock);
-  ret = netpkt_tryadd_queue(pkt, &priv->rxq);
+  netpkt_add_queue(pkt, &priv->rxq);
   spin_unlock_irqrestore(&priv->rxlock, flags);
-  if (ret < 0)
-    {
-      netpkt_free(&priv->dev, pkt, NETPKT_RX);
-      goto out;
-    }
 
   netdev_lower_rxready(&priv->dev);
 

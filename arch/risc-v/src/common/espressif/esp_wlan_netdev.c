@@ -1016,7 +1016,7 @@ static int wlan_rx_done(struct esp_wlan_priv_s *priv,
     }
 
   flags = spin_lock_irqsave(&priv->rx_lock);
-  ret = netpkt_tryadd_queue(pkt, &priv->netdev_rx_queue);
+  netpkt_add_queue(pkt, &priv->netdev_rx_queue);
   spin_unlock_irqrestore(&priv->rx_lock, flags);
   if (ret < 0)
     {

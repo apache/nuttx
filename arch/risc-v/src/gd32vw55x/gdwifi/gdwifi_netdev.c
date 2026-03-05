@@ -420,7 +420,7 @@ int net_if_input(net_buf_rx_t *buf, void *net_if, void *addr, uint16_t len,
   free_fn(buf);                 /* Return the DMA buffer to the MAC */
 
   flags = spin_lock_irqsave(&priv->rx_lock);
-  netpkt_tryadd_queue(pkt, &priv->rx_queue);
+  netpkt_add_queue(pkt, &priv->rx_queue);
   spin_unlock_irqrestore(&priv->rx_lock, flags);
 
   netdev_lower_rxready(&priv->dev);

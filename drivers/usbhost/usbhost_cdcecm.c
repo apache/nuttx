@@ -449,12 +449,7 @@ static void usbhost_bulkin_work(FAR void *arg)
             }
           else
             {
-              ret = netpkt_tryadd_queue(pkt, &priv->rx_queue);
-              if (ret != 0)
-                {
-                  netpkt_free(&priv->dev, pkt, NETPKT_RX);
-                  pkt = NULL;
-                }
+              netpkt_add_queue(pkt, &priv->rx_queue);
             }
         }
     }

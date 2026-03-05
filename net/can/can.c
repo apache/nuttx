@@ -585,36 +585,30 @@ int can_datahandler(FAR struct net_driver_s *dev,
 
   /* Concat the iob to readahead */
 
-  ret = iob_tryadd_queue(iob, &conn->readahead);
-  if (ret >= 0)
-    {
+  iob_add_queue(iob, &conn->readahead);
+
 #ifdef CONFIG_NET_CAN_NOTIFIER
-      /* Provide notification(s) that additional CAN read-ahead data is
-       * available.
-       */
+  /* Provide notification(s) that additional CAN read-ahead data is
+   * available.
+   */
 
-      can_readahead_signal(conn);
+  can_readahead_signal(conn);
 #endif
-      ret = iob->io_pktlen;
+  ret = iob->io_pktlen;
 
-      /* Device buffer has been enqueued, clear the handle */
+  /* Device buffer has been enqueued, clear the handle */
 
-      netdev_iob_clear(dev);
-    }
-  else
-    {
-      nerr("ERROR: Failed to queue the I/O buffer chain: %d\n", ret);
-      ret = 0;
-      goto errout;
-    }
+  netdev_iob_clear(dev);
 
   conn_unlock(&conn->sconn);
   return ret;
 
+#if CONFIG_NET_RECV_BUFSIZE > 0
 errout:
   netdev_iob_release(dev);
   conn_unlock(&conn->sconn);
   return ret;
+#endif
 }
 
 /****************************************************************************
