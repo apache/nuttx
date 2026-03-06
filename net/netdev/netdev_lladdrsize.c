@@ -32,6 +32,7 @@
 
 #include <net/if.h>
 
+#include <nuttx/debug.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
 #include <nuttx/net/radiodev.h>
@@ -73,6 +74,7 @@ static inline int netdev_pktradio_addrlen(FAR struct net_driver_s *dev)
   ret = radio->r_properties(radio, &properties);
   if (ret < 0)
     {
+      nwarn("WARNING: Failed to get radio address length: %d\n", ret);
       return ret;
     }
 
