@@ -76,5 +76,49 @@ extern FAR struct mempool_s *g_iob_pool[];
 void iob_notifier_signal(void);
 #endif
 
+/****************************************************************************
+ * Name: iob_find_mempool
+ *
+ * Description:
+ *   Find the mempool that serves the requested buffer size.
+ *
+ * Input Parameters:
+ *   size - Requested buffer size.
+ *   idx  - Location to return the index of the selected pool.
+ *
+ * Returned Value:
+ *   The mempool on success; NULL if no pool can serve the size.
+ *
+ ****************************************************************************/
+
+static inline_function
+FAR struct mempool_s *
+iob_find_mempool(size_t size, FAR int *idx)
+{
+  int i = CONFIG_IOB_NPOOLS - 1;
+
+  if (size > CONFIG_IOB_BUFSIZE)
+    {
+      return NULL;
+    }
+  else if (CONFIG_IOB_NPOOLS == 1)
+    {
+      *idx = 0;
+      return g_iob_pool[0];
+    }
+
+  do
+    {
+      if (IOB_ALIGN_SIZE(size) <= g_iob_pool[i]->blocksize)
+        {
+          *idx = i;
+          return g_iob_pool[i];
+        }
+    }
+  while (--i >= 0);
+
+  return NULL;
+}
+
 #endif /* CONFIG_MM_IOB */
 #endif /* __MM_IOB_IOB_H */
