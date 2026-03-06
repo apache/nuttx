@@ -31,6 +31,7 @@
 #include <errno.h>
 #include <stdbool.h>
 
+#include <nuttx/debug.h>
 #include <nuttx/net/net.h>
 
 #include "socket/socket.h"
@@ -67,6 +68,7 @@ int psock_poll(FAR struct socket *psock, FAR struct pollfd_s *fds,
   DEBUGASSERT(psock->s_sockif != NULL);
   if (psock->s_sockif->si_poll == NULL)
     {
+      nwarn("WARNING: si_poll not supported\n");
       return -EOPNOTSUPP;
     }
 
