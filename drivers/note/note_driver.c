@@ -263,6 +263,7 @@ static void note_drivers_initialize(void)
 
 static int note_driver_fs_register(FAR struct note_driver_s *driver)
 {
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   char devpath[32];
   int ret = 0;
 
@@ -276,6 +277,9 @@ static int note_driver_fs_register(FAR struct note_driver_s *driver)
     }
 
   return ret;
+#else
+  return 0;
+#endif
 }
 
 /****************************************************************************
@@ -288,10 +292,12 @@ static int note_driver_fs_register(FAR struct note_driver_s *driver)
 
 static void note_driver_fs_unregister(FAR struct note_driver_s *driver)
 {
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   char devpath[32];
 
   snprintf(devpath, sizeof(devpath), "/dev/note/%s", driver->name);
   unregister_driver(devpath);
+#endif
 }
 
 /****************************************************************************
