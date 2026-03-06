@@ -92,6 +92,12 @@ struct notenet_driver_s g_notenet =
         CONFIG_SCHED_INSTRUMENTATION_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL
+      },
+#  endif
     },
 #endif
     &g_notenetdev_ops
