@@ -31,7 +31,7 @@
 #elif defined(CONFIG_HOST_X86) || defined(CONFIG_SIM_M32)
 #  include "../x86/arch_elf.c"
 #elif defined(CONFIG_HOST_ARM)
-#  include "../arm/arm/arch_elf.c"
+#  include "../arm/arm_a_r/arch_elf.c"
 #elif defined(CONFIG_HOST_ARM64)
 #  include "../arm64/arch_elf.c"
 #endif
