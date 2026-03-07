@@ -787,24 +787,21 @@ arch/arm/include/am335x/am335x_irq.h petro.karashchenko@gmail.com alin.jerpelea@
 arch/arm/include/am335x/chip.h alin.jerpelea@sony.com petro.karashchenko@gmail.com
 arch/arm/include/am335x/irq.h petro.karashchenko@gmail.com alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/include/arch.h xiaoxiang@xiaomi.com alin.jerpelea@sony.com ville.juven@unikie.com
-arch/arm/include/arm/barriers.h v-tangmeng@xiaomi.com
 arch/arm/include/arm/irq.h hujun5@xiaomi.com alin.jerpelea@sony.com buxiasen@xiaomi.com
+arch/arm/include/arm_a_r/barriers.h v-tangmeng@xiaomi.com lipengfei28@xiaomi.com
+arch/arm/include/arm_a_r/cp14.h wangmingrong1@xiaomi.com
 arch/arm/include/armv6-m/barriers.h lipengfei28@xiaomi.com
 arch/arm/include/armv6-m/irq.h hujun5@xiaomi.com buxiasen@xiaomi.com alin.jerpelea@sony.com
-arch/arm/include/armv7-a/barriers.h lipengfei28@xiaomi.com
-arch/arm/include/armv7-a/cp14.h wangmingrong1@xiaomi.com
 arch/arm/include/armv7-a/cp15.h anchao@lixiang.com wangmingrong1@xiaomi.com hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/include/armv7-a/irq.h zhangyuan21@xiaomi.com hujun5@xiaomi.com anchao@xiaomi.com alin.jerpelea@sony.com
 arch/arm/include/armv7-m/barriers.h lipengfei28@xiaomi.com
 arch/arm/include/armv7-m/irq.h hujun5@xiaomi.com xiaoxiang@xiaomi.com buxiasen@xiaomi.com
 arch/arm/include/armv7-m/nvicpri.h dave@marples.net alin.jerpelea@sony.com hujun5@xiaomi.com petro.karashchenko@gmail.com
-arch/arm/include/armv7-r/barriers.h lipengfei28@xiaomi.com
 arch/arm/include/armv7-r/cp15.h anchao@lixiang.com wangmingrong1@xiaomi.com p-liuyanfeng9@xiaomi.com hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/include/armv7-r/irq.h zhangyuan21@xiaomi.com hujun5@xiaomi.com anchao@xiaomi.com anchao@lixiang.com
 arch/arm/include/armv8-m/barriers.h lipengfei28@xiaomi.com
 arch/arm/include/armv8-m/irq.h qiaowei@xiaomi.com hujun5@xiaomi.com xiaoxiang@xiaomi.com buxiasen@xiaomi.com anjiahao@xiaomi.com
 arch/arm/include/armv8-m/nvicpri.h qiaowei@xiaomi.com alin.jerpelea@sony.com hujun5@xiaomi.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com
-arch/arm/include/armv8-r/barriers.h lipengfei28@xiaomi.com
 arch/arm/include/armv8-r/cp15.h anchao@lixiang.com wangmingrong1@xiaomi.com lijinliang1@lixiang.com hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/include/armv8-r/irq.h alexander.merkle@lauterbach.com hujun5@xiaomi.com anchao@lixiang.com guoshichao@xiaomi.com buxiasen@xiaomi.com
 arch/arm/include/at32/at32f43xxx_irq.h 407652334@qq.com 101105604+simbit18@users.noreply.github.com alin.jerpelea@sony.com
