@@ -68,9 +68,5 @@ ifeq ($(CONFIG_ARM_A_R_STRRCHR),y)
 ASRCS += arch_strrchr.S
 endif
 
-ifeq ($(CONFIG_LIBC_ARCH_ELF),y)
-CSRCS += arch_elf.c
-endif
-
 DEPPATH += --dep-path machine/arm/arm_a_r
 VPATH += :machine/arm/arm_a_r

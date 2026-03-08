@@ -78,8 +78,4 @@ if(CONFIG_ARCH_ARMV6M)
   list(TRANSFORM SRCS PREPEND "thumb1/")
 endif()
 
-if(CONFIG_LIBC_ARCH_ELF)
-  list(APPEND SRCS arch_elf.c)
-endif()
-
 target_sources(c PRIVATE ${SRCS})
