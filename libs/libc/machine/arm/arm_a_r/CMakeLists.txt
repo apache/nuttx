@@ -70,8 +70,4 @@ if(CONFIG_ARM_A_R_STRRCHR)
   list(APPEND SRCS arch_strrchr.S)
 endif()
 
-if(CONFIG_LIBC_ARCH_ELF)
-  list(APPEND SRCS arch_elf.c)
-endif()
-
 target_sources(c PRIVATE ${SRCS})

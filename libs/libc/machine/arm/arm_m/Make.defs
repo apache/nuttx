@@ -72,10 +72,6 @@ ifeq ($(CONFIG_ARM_M_STRRCHR),y)
 ASRCS += arch_strrchr.S
 endif
 
-ifeq ($(CONFIG_LIBC_ARCH_ELF),y)
-CSRCS += arch_elf.c
-endif
-
 ifeq ($(CONFIG_ARCH_ARMV6M),y)
 DEPPATH += --dep-path machine/arm/arm_m/thumb1
 VPATH += :machine/arm/arm_m/thumb1
