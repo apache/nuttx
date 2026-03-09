@@ -37,7 +37,7 @@
  * chip
  */
 
-#define ARMV6M_PERIPHERAL_INTERRUPTS 25
+#define ARM_PERIPHERAL_INTERRUPTS 25
 
 /* Include the memory map file.  Other chip hardware files should then
  * include this file for the proper setup.

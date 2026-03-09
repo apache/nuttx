@@ -38,6 +38,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS HT32_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS HT32_IRQ_NEXTINT
 
 #endif /* __ARCH_ARM_SRC_HT32F491X3_CHIP_H */

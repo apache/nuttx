@@ -39,7 +39,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS NXXX_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS NXXX_IRQ_NEXTINT
 
 /****************************************************************************
  * Macro Definitions

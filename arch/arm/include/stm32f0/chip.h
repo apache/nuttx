@@ -23,7 +23,7 @@
 #ifndef __ARCH_ARM_INCLUDE_STM32F0_CHIP_H
 #define __ARCH_ARM_INCLUDE_STM32F0_CHIP_H
 
-#define ARMV6M_PERIPHERAL_INTERRUPTS 32
+#define ARM_PERIPHERAL_INTERRUPTS 32
 
 /****************************************************************************
  * Included Files

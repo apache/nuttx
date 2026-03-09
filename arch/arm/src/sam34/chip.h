@@ -50,6 +50,6 @@
  * IRQ header file included by arch/sam34/irq.h.
  */
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS  SAM_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS SAM_IRQ_NEXTINT
 
 #endif /* __ARCH_ARM_SRC_SAM34_CHIP_H */

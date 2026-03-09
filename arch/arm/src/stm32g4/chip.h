@@ -54,6 +54,6 @@
  * from the chip-specific * IRQ header file included by arch/stm32/irq.h.
  */
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS  STM32_IRQ_NEXTINTS
+#define ARM_PERIPHERAL_INTERRUPTS  STM32_IRQ_NEXTINTS
 
 #endif /* __ARCH_ARM_SRC_STM32G4_CHIP_H */

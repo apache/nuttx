@@ -47,6 +47,6 @@
 
 /* Number of external interrupt vectors, for the armv8-m vector table */
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS GD32W51X_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS GD32W51X_IRQ_NEXTINT
 
 #endif /* __ARCH_ARM_SRC_GD32W51X_CHIP_H */
