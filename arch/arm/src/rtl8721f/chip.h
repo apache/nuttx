@@ -34,6 +34,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS NR_IRQS
+#define ARM_PERIPHERAL_INTERRUPTS NR_IRQS
 
 #endif /* __ARCH_ARM_SRC_RTL8721F_CHIP_H */

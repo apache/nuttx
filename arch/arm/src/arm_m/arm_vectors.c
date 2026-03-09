@@ -50,14 +50,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifdef CONFIG_ARCH_ARMV6M
-#  define ARM_PERIPHERAL_INTERRUPTS ARMV6M_PERIPHERAL_INTERRUPTS
-#elif defined(CONFIG_ARCH_ARMV7M)
-#  define ARM_PERIPHERAL_INTERRUPTS ARMV7M_PERIPHERAL_INTERRUPTS
-#elif defined(CONFIG_ARCH_ARMV8M)
-#  define ARM_PERIPHERAL_INTERRUPTS ARMV8M_PERIPHERAL_INTERRUPTS
-#endif
-
 /* The base of the IDLE stack.  Boards may override this to place the
  * IDLE stack at a specific address; defaults to the end of .bss.
  */

@@ -48,7 +48,7 @@
  * arch/stm32c5/chip.h header file.
  */
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
+#define ARM_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
 
 /* DMA instance parameters.  DMA1 and DMA2 are the LPDMA1 and LPDMA2
  * instances.

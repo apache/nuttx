@@ -36,6 +36,6 @@
 #define NVIC_SYSH_PRIORITY_MAX     0x00 /* All bits [7:4] cleared: highest priority (0) */
 #define NVIC_SYSH_PRIORITY_STEP    0x10 /* One step per priority level */
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS 52
+#define ARM_PERIPHERAL_INTERRUPTS 52
 
 #endif /* __ARCH_ARM_INCLUDE_RP23XX_CHIP_H */

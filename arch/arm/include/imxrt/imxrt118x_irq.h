@@ -280,10 +280,6 @@
 
 #define IMXRT_IRQ_NEXTINT        (240)
 
-/* Interrupt count for the M33 core on imxrt118x. */
-
-#define ARMV8M_PERIPHERAL_INTERRUPTS IMXRT_IRQ_NEXTINT
-
 /* No GPIO interrupts are wired up in the minimal port. */
 
 #define IMXRT_GPIO_IRQ_FIRST     (IMXRT_IRQ_EXTINT + IMXRT_IRQ_NEXTINT)

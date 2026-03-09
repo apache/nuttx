@@ -54,6 +54,6 @@
  * IRQ header file included by arch/at32/irq.h.
  */
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS  AT32_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS AT32_IRQ_NEXTINT
 
 #endif /* __ARCH_ARM_SRC_AT32_CHIP_H */

@@ -48,7 +48,7 @@
  * arch/stm32n6/chip.h header file.
  */
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
+#define ARM_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
 
 /* Cache line sizes for Cortex-M55 (32 bytes). */
 

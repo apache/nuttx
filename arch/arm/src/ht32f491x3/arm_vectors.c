@@ -103,6 +103,6 @@ const void * const _vectors[] locate_data(".vectors")
   [NVIC_IRQ_SVCALL ... NVIC_IRQ_DBGMONITOR] = &exception_common,
   [13]                                   = HT32_VECTOR_RESERVED,
   [NVIC_IRQ_PENDSV]                      = &exception_common,
-  [NVIC_IRQ_SYSTICK ... (15 + ARMV7M_PERIPHERAL_INTERRUPTS)]
+  [NVIC_IRQ_SYSTICK ... (15 + ARM_PERIPHERAL_INTERRUPTS)]
                                          = &exception_direct
 };

@@ -48,7 +48,7 @@
  * arch/stm32h5/chip.h header file.
  */
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
+#define ARM_PERIPHERAL_INTERRUPTS STM32_IRQ_NEXTINTS
 
 /* GPDMA instance parameters */
 

@@ -38,7 +38,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define ARMV8M_PERIPHERAL_INTERRUPTS NRF54L_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS NRF54L_IRQ_NEXTINT
 
 #ifdef CONFIG_ARCH_CHIP_NRF54L15
 #  define NRF54L_GPIO_NPORTS 3

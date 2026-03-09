@@ -35,7 +35,7 @@
 
 /* Number of peripheral interrupts */
 
-#define ARMV6M_PERIPHERAL_INTERRUPTS 32
+#define ARM_PERIPHERAL_INTERRUPTS 32
 
 /* Get the flash size for each supported chip */
 

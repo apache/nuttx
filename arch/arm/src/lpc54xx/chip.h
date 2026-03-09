@@ -39,12 +39,12 @@
 #include "hardware/lpc54_memorymap.h"
 
 /* The common ARMv7-M vector handling logic expects the following definition
- * in this file.  ARMV7M_PERIPHERAL_INTERRUPTS provides the number of
+ * in this file.  ARM_PERIPHERAL_INTERRUPTS provides the number of
  * supported external interrupts which, for this architecture, is provided in
  * the arch/lpc54xx/irq.h header file.
  */
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS LPC54_IRQ_NEXTINT
+#define ARM_PERIPHERAL_INTERRUPTS LPC54_IRQ_NEXTINT
 
 /****************************************************************************
  * Pre-processor Definitions

@@ -50,6 +50,6 @@
  * IRQ header file included by arch/ra4/irq.h.
  */
 
-#define ARMV7M_PERIPHERAL_INTERRUPTS  53
+#define ARM_PERIPHERAL_INTERRUPTS  53
 
 #endif /* __ARCH_ARM_SRC_RA_CHIP_H */
