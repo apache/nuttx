@@ -38,6 +38,10 @@ if(NOT CONFIG_DISABLE_MOUNTPOINT)
       list(APPEND SRCS fs_procfscritmon.c)
     endif()
 
+    if(CONFIG_DEBUG_IOB)
+      list(APPEND SRCS fs_procfsiobinfo.c)
+    endif()
+
     if(CONFIG_FS_PROCFS_INCLUDE_PRESSURE)
       list(APPEND SRCS fs_procfspressure.c)
     endif()
