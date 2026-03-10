@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_va2pte.c
+ * arch/arm/src/arm_a_r/arm_virtpgaddr.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,70 +26,39 @@
 
 #include <nuttx/config.h>
 
-#include <stdint.h>
-#include <assert.h>
-#include <nuttx/debug.h>
+#include "pgalloc.h"
 
-#include <nuttx/sched.h>
-#include <nuttx/page.h>
-
-#include "chip.h"
-#include "arm_internal.h"
-
-#ifdef CONFIG_LEGACY_PAGING
+#ifdef CONFIG_MM_PGALLOC
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: arm_va2pte
+ * Name: up_addrenv_pa_to_va
  *
  * Description:
- *  Convert a virtual address within the paged text region into a pointer to
- *  the corresponding page table entry.
- *
- * Input Parameters:
- *   vaddr - The virtual address within the paged text region.
- *
- * Returned Value:
- *   A pointer to  the corresponding page table entry.
- *
- * Assumptions:
- *   - This function is called from the normal tasking context (but with
- *     interrupts disabled).  The implementation must take whatever actions
- *     are necessary to assure that the operation is safe within this
- *     context.
+ *   Check if the physical address lies in the page pool and, if so
+ *   get the mapping to the virtual address in the user data area.
  *
  ****************************************************************************/
 
-uint32_t *arm_va2pte(uintptr_t vaddr)
+void *up_addrenv_pa_to_va(uintptr_t paddr)
 {
-  uint32_t L1;
-  uint32_t *L2;
-  unsigned int ndx;
-
-  /* The virtual address is expected to lie in the paged text region */
-
-  DEBUGASSERT(vaddr >= PG_PAGED_VBASE && vaddr < PG_PAGED_VEND);
-
-  /* Get the L1 table entry associated with this virtual address */
-
-  L1 = *(uint32_t *)PG_POOL_VA2L1VADDR(vaddr);
-
-  /* Get the address of the L2 page table from the L1 entry */
-
-  L2 = (uint32_t *)PG_POOL_L12VPTABLE(L1);
-
-  /* Get the index into the L2 page table.  Each L1 entry maps
-   * 256 x 4Kb or 1024 x 1Kb pages.
+  /* REVISIT: Not implemented correctly.  The reverse lookup from physical
+   * to virtual.  This will return a kernel accessible virtual address, but
+   * not an address usable by the user code.
+   *
+   * The correct solutions is complex and, perhaps, will never be needed.
    */
 
-  ndx = (vaddr & 0x000fffff) >> PAGESHIFT;
+  if (paddr >= CONFIG_ARCH_PGPOOL_PBASE && paddr < CONFIG_ARCH_PGPOOL_PEND)
+    {
+      return (void *)(paddr - CONFIG_ARCH_PGPOOL_PBASE +
+                      CONFIG_ARCH_PGPOOL_VBASE);
+    }
 
-  /* Return true if this virtual address is mapped. */
-
-  return &L2[ndx];
+  return (void *)paddr;
 }
 
-#endif /* CONFIG_LEGACY_PAGING */
+#endif /* CONFIG_MM_PGALLOC */

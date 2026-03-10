@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_pginitialize.c
+ * arch/arm/src/arm_a_r/arm_addrenv_perms.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,45 +26,41 @@
 
 #include <nuttx/config.h>
 
-#include <nuttx/debug.h>
+#include <nuttx/arch.h>
+#include <nuttx/compiler.h>
 
-#include <nuttx/sched.h>
-#include <nuttx/page.h>
-
-#include "arm_internal.h"
-
-#ifdef CONFIG_LEGACY_PAGING
+#include <sys/mman.h>
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: arm_pginitialize()
+ * Name: up_addrenv_mprot
  *
  * Description:
- *  Initialize the MMU for on-demand paging support..
+ *   Modify access rights to an address range.
  *
  * Input Parameters:
- *   None.
+ *   addrenv - The address environment to be modified.
+ *   addr - Base address of the region.
+ *   len - Size of the region.
+ *   prot - Access right flags.
  *
  * Returned Value:
- *   None.  This function will crash if any errors are detected during MMU
- *   initialization
- *
- * Assumptions:
- *   - Called early in the platform initialization sequence so that no
- *     special concurrency protection is required.
+ *   Zero (OK) on success; a negated errno value on failure.
  *
  ****************************************************************************/
 
-void arm_pginitialize(void)
+int up_addrenv_mprot(arch_addrenv_t *addrenv, uintptr_t addr, size_t len,
+                     int prot)
 {
-  /* None needed at present.  This file is just retained in case the need
-   * arises in the future.  Nothing calls arm_pginitialize() now.  If needed,
-   * if should be called early in arm_boot.c to assure that all paging is
-   * ready.
-   */
-}
+  /* Nothing needs to be done */
 
-#endif /* CONFIG_LEGACY_PAGING */
+  UNUSED(addrenv);
+  UNUSED(addr);
+  UNUSED(len);
+  UNUSED(prot);
+
+  return OK;
+}

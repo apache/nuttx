@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_addrenv_perms.c
+ * arch/arm/src/arm_a_r/arm_va2pte.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,41 +26,70 @@
 
 #include <nuttx/config.h>
 
-#include <nuttx/arch.h>
-#include <nuttx/compiler.h>
+#include <stdint.h>
+#include <assert.h>
+#include <nuttx/debug.h>
 
-#include <sys/mman.h>
+#include <nuttx/sched.h>
+#include <nuttx/page.h>
+
+#include "chip.h"
+#include "arm_internal.h"
+
+#ifdef CONFIG_LEGACY_PAGING
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: up_addrenv_mprot
+ * Name: arm_va2pte
  *
  * Description:
- *   Modify access rights to an address range.
+ *  Convert a virtual address within the paged text region into a pointer to
+ *  the corresponding page table entry.
  *
  * Input Parameters:
- *   addrenv - The address environment to be modified.
- *   addr - Base address of the region.
- *   len - Size of the region.
- *   prot - Access right flags.
+ *   vaddr - The virtual address within the paged text region.
  *
  * Returned Value:
- *   Zero (OK) on success; a negated errno value on failure.
+ *   A pointer to  the corresponding page table entry.
+ *
+ * Assumptions:
+ *   - This function is called from the normal tasking context (but with
+ *     interrupts disabled).  The implementation must take whatever actions
+ *     are necessary to assure that the operation is safe within this
+ *     context.
  *
  ****************************************************************************/
 
-int up_addrenv_mprot(arch_addrenv_t *addrenv, uintptr_t addr, size_t len,
-                     int prot)
+uint32_t *arm_va2pte(uintptr_t vaddr)
 {
-  /* Nothing needs to be done */
+  uint32_t L1;
+  uint32_t *L2;
+  unsigned int ndx;
 
-  UNUSED(addrenv);
-  UNUSED(addr);
-  UNUSED(len);
-  UNUSED(prot);
+  /* The virtual address is expected to lie in the paged text region */
 
-  return OK;
+  DEBUGASSERT(vaddr >= PG_PAGED_VBASE && vaddr < PG_PAGED_VEND);
+
+  /* Get the L1 table entry associated with this virtual address */
+
+  L1 = *(uint32_t *)PG_POOL_VA2L1VADDR(vaddr);
+
+  /* Get the address of the L2 page table from the L1 entry */
+
+  L2 = (uint32_t *)PG_POOL_L12VPTABLE(L1);
+
+  /* Get the index into the L2 page table.  Each L1 entry maps
+   * 256 x 4Kb or 1024 x 1Kb pages.
+   */
+
+  ndx = (vaddr & 0x000fffff) >> PAGESHIFT;
+
+  /* Return true if this virtual address is mapped. */
+
+  return &L2[ndx];
 }
+
+#endif /* CONFIG_LEGACY_PAGING */

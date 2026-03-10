@@ -1129,7 +1129,7 @@ arch/arm/src/arm/arm_dataabort.c hujun5@xiaomi.com tiago.medicci@espressif.com y
 arch/arm/src/arm/arm_doirq.c hujun5@xiaomi.com zhangyuan21@xiaomi.com anchao@xiaomi.com xiaoxiang@xiaomi.com
 arch/arm/src/arm/arm_head.S xiaoxiang@xiaomi.com alin.jerpelea@sony.com tiago.medicci@espressif.com zhangyuan21@xiaomi.com
 arch/arm/src/arm/arm_initialstate.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com anchao@xiaomi.com petro.karashchenko@gmail.com
-arch/arm/src/arm/arm_nommuhead.S xiaoxiang@xiaomi.com alin.jerpelea@sony.com anchao@xiaomi.com
+arch/arm/src/arm_a_r/arm_nommuhead.S xiaoxiang@xiaomi.com alin.jerpelea@sony.com anchao@xiaomi.com
 arch/arm/src/arm/arm_pginitialize.c tiago.medicci@espressif.com alin.jerpelea@sony.com
 arch/arm/src/arm/arm_prefetchabort.c hujun5@xiaomi.com tiago.medicci@espressif.com yamamoto@midokura.com alin.jerpelea@sony.com
 arch/arm/src/arm/arm_saveusercontext.S xiaoxiang@xiaomi.com zhangyuan21@xiaomi.com alin.jerpelea@sony.com anchao@xiaomi.com

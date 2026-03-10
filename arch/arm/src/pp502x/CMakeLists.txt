@@ -64,4 +64,4 @@ if(CONFIG_PP502X_ONESHOT)
   list(APPEND SRCS pp502x_oneshot.c)
 endif()
 
-target_sources(arch PRIVATE ${SRCS} ../arm/arm_nommuhead.S)
+target_sources(arch PRIVATE ${SRCS} ../arm_a_r/arm_nommuhead.S)
