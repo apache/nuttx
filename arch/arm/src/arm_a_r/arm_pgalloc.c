@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_pgalloc.c
+ * arch/arm/src/arm_a_r/arm_pgalloc.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *

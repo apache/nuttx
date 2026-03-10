@@ -19,9 +19,3 @@
 # the License.
 #
 # ##############################################################################
-
-if(CONFIG_PAGING)
-  list(APPEND SRCS arm_pginitialize.c arm_va2pte.c)
-endif()
-
-target_sources(arch PRIVATE ${SRCS})

@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_pghead.S
+ * arch/arm/src/arm_a_r/arm_pghead.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *

@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/arm/arm_nommuhead.S
+ * arch/arm/src/arm_a_r/arm_nommuhead.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
