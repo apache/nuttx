@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_smccc.S
+ * arch/arm/src/arm_a_r/arm_smccc.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *

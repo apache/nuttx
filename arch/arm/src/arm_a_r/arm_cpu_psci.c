@@ -1,5 +1,5 @@
 /***************************************************************************
- * arch/arm/src/armv7-a/arm_cpu_psci.c
+ * arch/arm/src/arm_a_r/arm_cpu_psci.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -50,26 +50,18 @@ static int psci_to_dev_err(int ret)
 {
   switch (ret)
     {
-    case PSCI_RET_SUCCESS:
-      {
+      case PSCI_RET_SUCCESS:
         return 0;
-      }
 
-    case PSCI_RET_NOT_SUPPORTED:
-      {
+      case PSCI_RET_NOT_SUPPORTED:
         return -ENOTSUP;
-      }
 
-    case PSCI_RET_INVALID_PARAMS:
-    case PSCI_RET_INVALID_ADDRESS:
-      {
+      case PSCI_RET_INVALID_PARAMS:
+      case PSCI_RET_INVALID_ADDRESS:
         return -EINVAL;
-      }
 
-    case PSCI_RET_DENIED:
-      {
+      case PSCI_RET_DENIED:
         return -EPERM;
-      }
     }
 
   return -EINVAL;

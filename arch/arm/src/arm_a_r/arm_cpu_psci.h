@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv7-a/arm_cpu_psci.h
+ * arch/arm/src/arm_a_r/arm_cpu_psci.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,8 +20,8 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_ARM_SRC_ARMV7_A_ARM_CPU_PSCI_H
-#define __ARCH_ARM_SRC_ARMV7_A_ARM_CPU_PSCI_H
+#ifndef __ARCH_ARM_SRC_ARM_A_R_ARM_CPU_PSCI_H
+#define __ARCH_ARM_SRC_ARM_A_R_ARM_CPU_PSCI_H
 
 /****************************************************************************
  * Included Files
@@ -105,4 +105,4 @@ int psci_cpu_on(unsigned long cpuid, uintptr_t entry_point);
 int psci_sys_poweroff(void);
 int psci_sys_reset(void);
 
-#endif /* __ARCH_ARM_SRC_ARMV7_A_ARM_CPU_PSCI_H */
+#endif /* __ARCH_ARM_SRC_ARM_A_R_ARM_CPU_PSCI_H */
