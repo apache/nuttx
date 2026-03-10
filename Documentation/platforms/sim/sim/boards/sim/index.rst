@@ -245,17 +245,14 @@ This ``nuttx-names.dat`` file is used by the ``objcopy`` program between pass 1
 and pass 2 to rename all of the symbols in the ``nuttx.rel`` object so that they
 do not collide with names provided by the host OS in the host PC domain.
 
-Occasionally, as you test new functionality, you will find that you need to add
-more names to the ``nuttx-names.dat`` file. If there is a missing name mapping
-in ``nuttx-names.dat``, the symptoms may be very obscure and difficult to debug.
-What happens in this case is that when logic in ``nuttx.rel`` intended to call
-the NuttX domain function, it instead calls into the host OS function of the
-same name.
-
-Often you can survive such events. For example, it really should not matter
-which version of ``strlen()`` you call. Other times, it can cause subtle,
-mysterious errors. Usually, however, callng the wrong function in the wrong OS
-results in a fatal crash.
+``nuttx-names.dat`` is generated when ``nuttx.rel`` is linked, by
+``arch/sim/src/gen-nuttx-names.sh``. Every global symbol defined in
+``nuttx.rel`` is renamed, except the symbols that the host domain calls in the
+objects listed in ``REQUIREDOBJS`` (for example ``sim_doirq()``). A NuttX domain
+file whose functions are called from the host domain must therefore be built as
+one of these objects (``REQUIREDSRCS`` in ``arch/sim/src/Makefile``,
+``sim_requiredobjs`` in ``arch/sim/src/sim/CMakeLists.txt``); otherwise the
+host domain code fails to link.
 
 On macOS, instead of ``objcopy``, ``-unexported_symbols_list`` linker option is
 used to hide symbols in the NuttX domain, using the same list of symbols from
