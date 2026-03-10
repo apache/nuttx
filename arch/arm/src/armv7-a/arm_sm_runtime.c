@@ -48,7 +48,7 @@
 #define SM_STACK_RESERVE_SIZE     sizeof(struct arm_sm_ctx)
 #define MONITOR_STACK_OFFS        SM_STACK_RESERVE_SIZE
 #define CFG_MONITOR_STACK_EXTRA   0
-#define MONITOR_STACK_SIZE        (CONFIG_ARMV7A_MONITOR_STACK_SIZE + \
+#define MONITOR_STACK_SIZE        (CONFIG_ARM_MONITOR_STACK_SIZE + \
                                    MONITOR_STACK_OFFS + \
                                    CFG_MONITOR_STACK_EXTRA)
 #define STACK_CANARY_SIZE         (4 * sizeof(long))
