@@ -41,8 +41,8 @@ if(CONFIG_BOARDCTL)
   target_sources(board PRIVATE boardctl.c)
 endif()
 
-# Obtain the chip, architecture family, and common family include directories
-# exported by libarch.
+# Use the include directories from libarch rather than selecting the
+# architecture family directory again for board sources.
 target_include_directories(board
                            PRIVATE $<TARGET_PROPERTY:arch,INCLUDE_DIRECTORIES>)
 
