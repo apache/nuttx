@@ -1377,7 +1377,7 @@ arch/arm/src/armv8-r/arm_doirq.c alexander.merkle@lauterbach.com hujun5@xiaomi.c
 arch/arm/src/armv8-r/arm_fpucmp.c alexander.merkle@lauterbach.com alin.jerpelea@sony.com
 arch/arm/src/armv8-r/arm_fpuconfig.S alexander.merkle@lauterbach.com wangming9@xiaomi.com anchao@lixiang.com alin.jerpelea@sony.com
 arch/arm/src/armv8-r/arm_gic.h alexander.merkle@lauterbach.com hujun5@xiaomi.com fanjiangang@lixiang.com lijinliang1@lixiang.com alin.jerpelea@sony.com
-arch/arm/src/armv8-r/arm_gicv3.c alexander.merkle@lauterbach.com lijinliang1@lixiang.com hujun5@xiaomi.com anchao@lixiang.com caoshen000@gmail.com
+arch/arm/src/arm_a_r/arm_gicv3.c alexander.merkle@lauterbach.com lijinliang1@lixiang.com hujun5@xiaomi.com anchao@lixiang.com caoshen000@gmail.com
 arch/arm/src/armv8-r/arm_head.S alexander.merkle@lauterbach.com lijinliang1@lixiang.com anchao@lixiang.com hujun5@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/armv8-r/arm_initialstate.c alexander.merkle@lauterbach.com lijinliang1@lixiang.com anchao@lixiang.com alin.jerpelea@sony.com
 arch/arm/src/armv8-r/arm_l2cc_pl310.c wangming9@xiaomi.com wangzhi16@xiaomi.com lipengfei28@xiaomi.com alin.jerpelea@sony.com

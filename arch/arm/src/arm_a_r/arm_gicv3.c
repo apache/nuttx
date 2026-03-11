@@ -1,5 +1,5 @@
 /***************************************************************************
- * arch/arm/src/armv8-r/arm_gicv3.c
+ * arch/arm/src/arm_a_r/arm_gicv3.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
