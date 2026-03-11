@@ -20,26 +20,16 @@
 #
 # ##############################################################################
 
-# ARCH_SUBDIR_ARM contains shared sources for the ARM A/R and ARM M families.
 add_subdirectory(${ARCH_SUBDIR})
 add_subdirectory(${NUTTX_CHIP_ABS_DIR} exclude_chip EXCLUDE_FROM_ALL)
 add_subdirectory(common)
-if(ARCH_SUBDIR_ARM)
-  add_subdirectory(${ARCH_SUBDIR_ARM})
-endif()
 
 # Include directories (before system ones) as PUBLIC so that it can be exposed
 # to libboard
 target_include_directories(arch BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR} common
                                               ${ARCH_SUBDIR})
-if(ARCH_SUBDIR_ARM)
-  target_include_directories(arch BEFORE PUBLIC ${ARCH_SUBDIR_ARM})
-endif()
 
 if(NOT CONFIG_BUILD_FLAT)
   target_include_directories(arch_interface BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR}
                                                           common ${ARCH_SUBDIR})
-  if(ARCH_SUBDIR_ARM)
-    target_include_directories(arch_interface BEFORE PUBLIC ${ARCH_SUBDIR_ARM})
-  endif()
 endif()
