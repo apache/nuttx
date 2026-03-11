@@ -28,13 +28,22 @@ list(TRANSFORM SYSCALLS APPEND ".c")
 nuttx_build_host_target(mksyscall ${NUTTX_DIR}/tools/mksyscall.c)
 
 if(CONFIG_LIB_SYSCALL)
-  add_subdirectory(proxies)
+  # The proxies trap into the kernel with sys_callN(), which a flat build does
+  # not have: there, the kernel and the applications are linked into a single
+  # image and call each other directly.
+
+  if(NOT CONFIG_BUILD_FLAT)
+    add_subdirectory(proxies)
+  endif()
+
   add_subdirectory(stubs)
 
   target_sources(stubs PRIVATE syscall_stublookup.c)
 
   if(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
-    target_sources(proxies PRIVATE syscall_names.c)
+    if(NOT CONFIG_BUILD_FLAT)
+      target_sources(proxies PRIVATE syscall_names.c)
+    endif()
     target_sources(stubs PRIVATE syscall_names.c)
   endif()
 endif()
