@@ -27,7 +27,7 @@ HEAD_ASRC =
 
 # Common ARM and Cortex-M4 files (copied from stm32/Make.defs)
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 include common/stm32/Make.defs
 
 # Required STM32L5 files

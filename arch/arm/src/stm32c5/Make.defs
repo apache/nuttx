@@ -24,7 +24,7 @@ HEAD_ASRC =
 
 # Common ARM and Cortex-M33 files
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 include common/stm32/Make.defs
 
 CHIP_ASRCS  =

@@ -21,11 +21,7 @@
 #
 ############################################################################
 
-ifeq ($(CONFIG_ARCH_ARMV7M),y)
-  include armv7-m/Make.defs
-else ifeq ($(CONFIG_ARCH_ARMV8M),y)
-  include armv8-m/Make.defs
-endif
+include arm_m/Make.defs
 
 # i.MX9-specific C source files
 

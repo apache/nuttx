@@ -40,7 +40,7 @@ include $(TOPDIR)/tools/Config.mk
 AMEBA_SOC_NAME = amebadplus
 include $(TOPDIR)/arch/arm/src/common/ameba/ameba_sdk.mk
 
-include $(TOPDIR)/arch/arm/src/armv8-m/Toolchain.defs
+include $(TOPDIR)/arch/arm/src/arm_m/Toolchain.defs
 
 ############################################################################
 # Linker script

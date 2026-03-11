@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include arm/Make.defs
+include arm_a_r/Make.defs
 
 # The vector table lives in the start-up file (its reset slot must be a
 # relative branch), which ends in the common entry point, and the idle loop

@@ -22,7 +22,7 @@
 
 HEAD_ASRC =
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 include common/stm32/Make.defs
 
 CHIP_ASRCS  =

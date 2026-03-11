@@ -22,7 +22,7 @@
 
 include ${TOPDIR}/.config
 include ${TOPDIR}/tools/Config.mk
-include ${TOPDIR}/arch/arm/src/armv8-m/Toolchain.defs
+include ${TOPDIR}/arch/arm/src/arm_m/Toolchain.defs
 
 ifeq ($(CONFIG_BUILD_PROTECTED),y)
   ARCHSCRIPT += $(BOARD_DIR)$(DELIM)scripts$(DELIM)memory.ld

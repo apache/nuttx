@@ -25,7 +25,7 @@
 
 # Common ARM and Cortex-M7 files
 
-include armv7-m/Make.defs
+include arm_m/Make.defs
 include common/stm32/Make.defs
 
 # Required STM32F7 files

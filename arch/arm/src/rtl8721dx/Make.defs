@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 
 # IC-agnostic Ameba glue (os_wrapper backend, netdev, KV, flash MTD, ...) is
 # shared by every ameba ARM chip from arch/arm/src/common/ameba/.  Put it on

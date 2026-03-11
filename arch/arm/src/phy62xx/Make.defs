@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv6-m/Make.defs
+include arm_m/Make.defs
 
 CMN_ASRCS += phy62xx_exception.S phy62xx_start.S
 

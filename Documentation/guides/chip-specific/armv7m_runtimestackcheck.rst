@@ -162,7 +162,7 @@ This is done for a given architecture in nuttx/arch/arm/src/<arch>/Make.defs:
     CMN_CSRCS += up_stackcheck.c
     endif
 
-The compiler flags are added in the nuttx/arch/arm/src/armv7-m/Toolchain.defs
+The compiler flags are added in ``nuttx/arch/arm/src/arm_m/Toolchain.defs``.
 
 .. code-block:: makefile
 

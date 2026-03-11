@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 
 CFLAGS += -Wno-array-bounds
 
