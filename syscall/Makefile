@@ -64,7 +64,10 @@ BIN1 = libproxies$(LIBEXT)
 BIN2 = libstubs$(LIBEXT)
 BIN3 = libwraps$(LIBEXT)
 
-all: $(BIN1) $(BIN2) $(BIN3)
+all: $(BIN2) $(BIN3)
+ifneq ($(CONFIG_BUILD_FLAT),y)
+all: $(BIN1)
+endif
 .PHONY: context depend clean distclean
 
 $(AOBJS): %$(OBJEXT): %.S
@@ -95,7 +98,9 @@ depend: .depend
 .context: syscall.csv
 	$(Q) $(MAKE) -C $(TOPDIR)$(DELIM)tools -f Makefile.host mksyscall
 ifeq ($(CONFIG_LIB_SYSCALL),y)
+ifneq ($(CONFIG_BUILD_FLAT),y)
 	$(Q) (cd proxies; $(MKSYSCALL) -p $(CSVFILE);)
+endif
 	$(Q) (cd stubs; $(MKSYSCALL) -s $(CSVFILE);)
 endif
 	$(Q) touch $@
