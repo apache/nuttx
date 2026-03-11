@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 
 CHIP_CSRCS += nrf54l_start.c nrf54l_clockconfig.c nrf54l_oscconfig.c nrf54l_irq.c
 CHIP_CSRCS += nrf54l_allocateheap.c nrf54l_gpio.c nrf54l_lowputc.c

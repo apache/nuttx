@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include arm/Make.defs
+include arm_a_r/Make.defs
 
 ifeq ($(CONFIG_LEGACY_PAGING),y)
 	# The two-pass linker script places arm_head.o in locked text.

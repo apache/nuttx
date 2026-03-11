@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv7-m/Make.defs
+include arm_m/Make.defs
 
 CHIP_CSRCS  = gd32h7_start.c gd32h7_pmu.c gd32h7_clockconfig.c
 CHIP_CSRCS += gd32h7_irq.c gd32h7_timerisr.c gd32h7_allocateheap.c

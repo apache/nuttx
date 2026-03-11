@@ -27,10 +27,10 @@ include $(TOPDIR)/tools/Config.mk
 # M33 build) and the matching per-core linker script.
 
 ifeq ($(CONFIG_ARCH_CORTEXM33),y)
-include $(TOPDIR)/arch/arm/src/armv8-m/Toolchain.defs
+include $(TOPDIR)/arch/arm/src/arm_m/Toolchain.defs
 LDSCRIPT = flash-m33.ld
 else
-include $(TOPDIR)/arch/arm/src/armv7-m/Toolchain.defs
+include $(TOPDIR)/arch/arm/src/arm_m/Toolchain.defs
 LDSCRIPT = flash.ld
 endif
 

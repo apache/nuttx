@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv6-m/Make.defs
+include arm_m/Make.defs
 
 CHIP_CSRCS  = kl_clockconfig.c kl_gpio.c kl_irq.c kl_lowputc.c
 CHIP_CSRCS += kl_serial.c kl_start.c kl_cfmconfig.c

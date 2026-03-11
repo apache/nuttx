@@ -20,7 +20,7 @@
 #
 ############################################################################
 
-include armv8-m/Make.defs
+include arm_m/Make.defs
 
 CHIP_CSRCS  = efr32_start.c efr32_clockconfig.c efr32_irq.c
 CHIP_CSRCS += efr32_timerisr.c efr32_lowputc.c efr32_gpio.c

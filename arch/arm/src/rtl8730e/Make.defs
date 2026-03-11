@@ -21,11 +21,11 @@
 ############################################################################
 
 ifeq ($(CONFIG_ARCH_ARMV7A),y)
-include armv7-a/Make.defs
+include arm_a_r/Make.defs
 endif
 
 ifeq ($(CONFIG_ARCH_ARMV7R),y)
-include armv7-r/Make.defs
+include arm_a_r/Make.defs
 endif
 
 # IC-agnostic Ameba glue (os_wrapper backend, netdev, flash MTD, ...) is

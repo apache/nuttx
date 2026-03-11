@@ -28,7 +28,7 @@ CFLAGS += $(INCLUDES)
 CFLAGS += -Wno-undef
 
 ifeq ($(CONFIG_ARCH_ARMV7R),y)
-include armv7-r/Make.defs
+include arm_a_r/Make.defs
 endif
 
 # rzv2h-specific C source files

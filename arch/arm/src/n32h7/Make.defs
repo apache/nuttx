@@ -22,7 +22,7 @@
 
 # Common ARM and Cortex-M7 files
 
-include armv7-m/Make.defs
+include arm_m/Make.defs
 
 CHIP_CSRCS = n32_allocateheap.c n32_exti_gpio.c n32_gpio.c n32_irq.c \
         n32_rcc.c n32_lowputc.c n32_serial.c n32_cordic.c n32_uid.c \

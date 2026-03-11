@@ -22,11 +22,7 @@
 
 # Common ARM and Cortex-M7/M33 files
 
-ifeq ($(CONFIG_ARCH_CORTEXM33),y)
-include armv8-m/Make.defs
-else
-include armv7-m/Make.defs
-endif
+include arm_m/Make.defs
 
 # Required i.MX RT files
 

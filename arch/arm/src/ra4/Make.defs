@@ -24,7 +24,7 @@
 
 # Common ARM and Cortex-M4 files
 
-include armv7-m/Make.defs
+include arm_m/Make.defs
 
 # Required RA files
 

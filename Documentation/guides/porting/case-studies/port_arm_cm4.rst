@@ -635,7 +635,7 @@ Appendix : out-of-tree code
   +
   +include $(TOPDIR)/.config
   +include $(TOPDIR)/tools/Config.mk
-  +include $(TOPDIR)/arch/arm/src/armv7-m/Toolchain.defs
+  +include $(TOPDIR)/arch/arm/src/arm_m/Toolchain.defs
   +
   +LDSCRIPT = cb2sdb2.ld
   +
