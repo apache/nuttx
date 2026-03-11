@@ -20,6 +20,9 @@
 #
 # ##############################################################################
 
+# All classic ARM and Cortex-A/R targets enter this directory directly via
+# ARCH_SUBDIR.  Unlike Make.defs, the parent CMakeLists.txt adds common/.
+
 target_sources(nuttx PRIVATE arm_vectortab.S)
 
 set(CSRCS arm_vectors.S arm_saveusercontext.S arm_head.S)
