@@ -309,6 +309,10 @@ static int cc1101_file_ioctl(FAR struct file *filep, int cmd,
 static int cc1101_ioctl_apply_power(FAR struct cc1101_dev_s *dev,
                                     uint8_t pwr_idx);
 
+static uint8_t cc1101_strobe(struct cc1101_dev_s *dev, uint8_t command);
+static int cc1101_access(FAR struct cc1101_dev_s *dev, uint8_t addr,
+                         FAR uint8_t *buf, int length);
+
 /****************************************************************************
  * Private Data
  ****************************************************************************/
@@ -343,6 +347,11 @@ static const uint8_t g_cc1101_pa_calibration[4][8] =
   { 0x12, 0x0e, 0x1c, 0x34, 0x69, 0x60, 0x84, 0xc0 }, /* Index 1: 433 MHz (corrected) */
   { 0x03, 0x0f, 0x1e, 0x27, 0x67, 0x50, 0x81, 0xc2 }, /* Index 2: 868 MHz */
   { 0x03, 0x0e, 0x1e, 0x27, 0x39, 0x8e, 0xcd, 0xc0 }, /* Index 3: 915 MHz */
+};
+
+static const struct c1101_rfsettings_s g_cc1101_rfsettings_default =
+{
+  0
 };
 
 /****************************************************************************
@@ -449,6 +458,7 @@ static ssize_t cc1101_file_write(FAR struct file *filep,
 {
   FAR struct inode *inode;
   FAR struct cc1101_dev_s *dev;
+  uint8_t packetlen;
   int ret;
 
   wlinfo("write CC1101 dev\n");
@@ -466,8 +476,31 @@ static ssize_t cc1101_file_write(FAR struct file *filep,
       return ret;
     }
 
-  ret = cc1101_write(dev, (FAR const uint8_t *)buffer, buflen);
-  cc1101_send(dev);
+  if (dev->flags & FLAGS_RXONLY)
+    {
+      nxmutex_unlock(&dev->devlock);
+      return -EPERM;
+    }
+
+  cc1101_strobe(dev, CC1101_SIDLE);
+  cc1101_strobe(dev, CC1101_SFTX);
+  dev->status = CC1101_SEND;
+
+  /* The length byte and payload must fit in the TX FIFO. */
+
+  if (buflen > CC1101_PACKET_MAXTOTALLEN)
+    {
+      packetlen = CC1101_PACKET_MAXTOTALLEN;
+    }
+  else
+    {
+      packetlen = buflen;
+    }
+
+  cc1101_access(dev, CC1101_TXFIFO, &packetlen, -1);
+  cc1101_access(dev, CC1101_TXFIFO, (FAR uint8_t *)buffer, -packetlen);
+
+  ret = cc1101_send(dev);
   nxmutex_unlock(&dev->devlock);
   return ret;
 }
@@ -751,7 +784,7 @@ errout:
  *
  ****************************************************************************/
 
-void cc1101_access_begin(FAR struct cc1101_dev_s *dev)
+static void cc1101_access_begin(FAR struct cc1101_dev_s *dev)
 {
   SPI_LOCK(dev->spi, true);
   SPI_SELECT(dev->spi, dev->dev_id, true);
@@ -776,7 +809,7 @@ void cc1101_access_begin(FAR struct cc1101_dev_s *dev)
  *
  ****************************************************************************/
 
-void cc1101_access_end(FAR struct cc1101_dev_s *dev)
+static void cc1101_access_end(FAR struct cc1101_dev_s *dev)
 {
   SPI_SELECT(dev->spi, dev->dev_id, false);
   SPI_LOCK(dev->spi, false);
@@ -801,8 +834,8 @@ void cc1101_access_end(FAR struct cc1101_dev_s *dev)
  *
  ****************************************************************************/
 
-int cc1101_access(FAR struct cc1101_dev_s *dev, uint8_t addr,
-                  FAR uint8_t *buf, int length)
+static int cc1101_access(FAR struct cc1101_dev_s *dev, uint8_t addr,
+                         FAR uint8_t *buf, int length)
 {
   int stabyte;
 
@@ -874,7 +907,7 @@ int cc1101_access(FAR struct cc1101_dev_s *dev, uint8_t addr,
  *
  ****************************************************************************/
 
-uint8_t cc1101_strobe(struct cc1101_dev_s *dev, uint8_t command)
+static uint8_t cc1101_strobe(struct cc1101_dev_s *dev, uint8_t command)
 {
   uint8_t status;
 
@@ -895,7 +928,7 @@ uint8_t cc1101_strobe(struct cc1101_dev_s *dev, uint8_t command)
  *
  ****************************************************************************/
 
-int cc1101_reset(struct cc1101_dev_s *dev)
+static int cc1101_reset(struct cc1101_dev_s *dev)
 {
   cc1101_strobe(dev, CC1101_SRES);
   return OK;
@@ -908,7 +941,7 @@ int cc1101_reset(struct cc1101_dev_s *dev)
  *
  ****************************************************************************/
 
-int cc1101_checkpart(struct cc1101_dev_s *dev)
+static int cc1101_checkpart(struct cc1101_dev_s *dev)
 {
   uint8_t partnum;
   uint8_t version;
@@ -956,7 +989,8 @@ int cc1101_checkpart(struct cc1101_dev_s *dev)
  *
  ****************************************************************************/
 
-void cc1101_dumpregs(struct cc1101_dev_s *dev, uint8_t addr, uint8_t length)
+static void cc1101_dumpregs(struct cc1101_dev_s *dev, uint8_t addr,
+                            uint8_t length)
 {
   char outbuf[3 * 16 + 1];
   uint8_t regbuf[16];
@@ -997,7 +1031,7 @@ void cc1101_dumpregs(struct cc1101_dev_s *dev, uint8_t addr, uint8_t length)
  *
  ****************************************************************************/
 
-void cc1101_setpacketctrl(struct cc1101_dev_s *dev)
+static void cc1101_setpacketctrl(struct cc1101_dev_s *dev)
 {
   uint8_t values[3];
 
@@ -1080,8 +1114,20 @@ int cc1101_init2(FAR struct cc1101_dev_s *dev)
   cc1101_setgdo(dev, CC1101_PIN_GDO0, CC1101_GDO_HIZ);
   cc1101_setgdo(dev, CC1101_PIN_GDO1, CC1101_GDO_HIZ);
   cc1101_setgdo(dev, CC1101_PIN_GDO2, CC1101_GDO_HIZ);
-  cc1101_setrf(dev, dev->rfsettings);
-  cc1101_setpacketctrl(dev);
+
+  if (dev->rfsettings == NULL)
+    {
+      /* Keep reset values until the application supplies its settings. */
+
+      dev->rfsettings = &g_cc1101_rfsettings_default;
+      cc1101_strobe(dev, CC1101_SFSTXON);
+    }
+  else
+    {
+      cc1101_setrf(dev, dev->rfsettings);
+      cc1101_setpacketctrl(dev);
+    }
+
   cc1101_setgdo(dev, dev->gdo, CC1101_GDO_SYNC);
   cc1101_dumpregs(dev, CC1101_PIN_GDO2, 39);
   dev->status = CC1101_IDLE;
@@ -1736,6 +1782,8 @@ int cc1101_unregister(FAR struct cc1101_dev_s *dev)
 
 int cc1101_register(FAR const char *path, FAR struct cc1101_dev_s *dev)
 {
+  int ret;
+
   DEBUGASSERT(path);
   DEBUGASSERT(dev);
 
@@ -1744,6 +1792,7 @@ int cc1101_register(FAR const char *path, FAR struct cc1101_dev_s *dev)
       kmm_malloc(CC1101_FIFO_SIZE * CONFIG_WL_CC1101_RXFIFO_LEN);
   if (dev->rx_buffer == NULL)
     {
+      kmm_free(dev);
       return -ENOMEM;
     }
 
@@ -1755,18 +1804,27 @@ int cc1101_register(FAR const char *path, FAR struct cc1101_dev_s *dev)
   nxsem_init(&dev->sem_rx, 0, 0);
   nxsem_init(&dev->sem_tx, 0, 0);
 
-  if (cc1101_init2(dev) < 0)
+  ret = cc1101_init2(dev);
+  if (ret >= 0)
+    {
+      ret = register_driver(path, &g_cc1101ops, 0600, dev);
+    }
+  else
+    {
+      ret = -ENODEV;
+    }
+
+  if (ret < 0)
     {
       nxmutex_destroy(&dev->devlock);
       nxmutex_destroy(&dev->lock_rx_buffer);
       nxsem_destroy(&dev->sem_rx);
       nxsem_destroy(&dev->sem_tx);
+      kmm_free(dev->rx_buffer);
       kmm_free(dev);
-      wlerr("ERROR: Failed to initialize cc1101_init\n");
-      return -ENODEV;
     }
 
-  return register_driver(path, &g_cc1101ops, 0600, dev);
+  return ret;
 }
 
 /****************************************************************************
