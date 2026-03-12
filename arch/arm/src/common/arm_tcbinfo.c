@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/arm_a_r/arm_tcbinfo.c
+ * arch/arm/src/common/arm_tcbinfo.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -52,11 +52,38 @@ static const struct reginfo_s g_reginfo[] =
   REGINFO_AUTO("sp",   4, 13, TCB_REG_OFF(REG_R13)),
   REGINFO_AUTO("lr",   4, 14, TCB_REG_OFF(REG_R14)),
   REGINFO_AUTO("pc",   4, 15, TCB_REG_OFF(REG_R15)),
+#ifdef CONFIG_ARCH_ARM_M
+  REGINFO_AUTO("xpsr", 4, 25, TCB_REG_OFF(REG_XPSR)),
 
+#  ifdef CONFIG_ARCH_FPU
+
+  /* S0-S31 are saved as consecutive 32-bit words in the ARM-M context.
+   * D0-D15 are the GDB remote names for the same storage.
+   */
+
+  REGINFO_AUTO("d0",  8, 26, TCB_REG_OFF(REG_S0)),
+  REGINFO_AUTO("d1",  8, 27, TCB_REG_OFF(REG_S2)),
+  REGINFO_AUTO("d2",  8, 28, TCB_REG_OFF(REG_S4)),
+  REGINFO_AUTO("d3",  8, 29, TCB_REG_OFF(REG_S6)),
+  REGINFO_AUTO("d4",  8, 30, TCB_REG_OFF(REG_S8)),
+  REGINFO_AUTO("d5",  8, 31, TCB_REG_OFF(REG_S10)),
+  REGINFO_AUTO("d6",  8, 32, TCB_REG_OFF(REG_S12)),
+  REGINFO_AUTO("d7",  8, 33, TCB_REG_OFF(REG_S14)),
+  REGINFO_AUTO("d8",  8, 34, TCB_REG_OFF(REG_S16)),
+  REGINFO_AUTO("d9",  8, 35, TCB_REG_OFF(REG_S18)),
+  REGINFO_AUTO("d10", 8, 36, TCB_REG_OFF(REG_S20)),
+  REGINFO_AUTO("d11", 8, 37, TCB_REG_OFF(REG_S22)),
+  REGINFO_AUTO("d12", 8, 38, TCB_REG_OFF(REG_S24)),
+  REGINFO_AUTO("d13", 8, 39, TCB_REG_OFF(REG_S26)),
+  REGINFO_AUTO("d14", 8, 40, TCB_REG_OFF(REG_S28)),
+  REGINFO_AUTO("d15", 8, 41, TCB_REG_OFF(REG_S30)),
+  REGINFO_AUTO("fpscr", 4, 42, TCB_REG_OFF(REG_FPSCR)),
+#  endif
+#else
   REGINFO_AUTO("cpsr", 4, 41, TCB_REG_OFF(REG_CPSR)),
 
-#if defined(CONFIG_ARCH_FPU) || defined(CONFIG_ARM_DPFPU32)
-#  ifdef CONFIG_ARCH_FPU
+#  if defined(CONFIG_ARCH_FPU) || defined(CONFIG_ARM_DPFPU32)
+#    ifdef CONFIG_ARCH_FPU
   REGINFO_AUTO("d0",  8, 42, TCB_REG_OFF(REG_D0)),
   REGINFO_AUTO("d1",  8, 43, TCB_REG_OFF(REG_D1)),
   REGINFO_AUTO("d2",  8, 44, TCB_REG_OFF(REG_D2)),
@@ -73,9 +100,9 @@ static const struct reginfo_s g_reginfo[] =
   REGINFO_AUTO("d13",  8, 55, TCB_REG_OFF(REG_D13)),
   REGINFO_AUTO("d14",  8, 56, TCB_REG_OFF(REG_D14)),
   REGINFO_AUTO("d15",  8, 57, TCB_REG_OFF(REG_D15)),
-#  endif
+#    endif
 
-#  ifdef CONFIG_ARM_DPFPU32
+#    ifdef CONFIG_ARM_DPFPU32
   REGINFO_AUTO("d16",  8, 58, TCB_REG_OFF(REG_D16)),
   REGINFO_AUTO("d17",  8, 59, TCB_REG_OFF(REG_D17)),
   REGINFO_AUTO("d18",  8, 60, TCB_REG_OFF(REG_D18)),
@@ -92,10 +119,11 @@ static const struct reginfo_s g_reginfo[] =
   REGINFO_AUTO("d29",  8, 71, TCB_REG_OFF(REG_D29)),
   REGINFO_AUTO("d30",  8, 72, TCB_REG_OFF(REG_D30)),
   REGINFO_AUTO("d31",  8, 73, TCB_REG_OFF(REG_D31)),
-#  endif
+#    endif
 
-#  ifdef CONFIG_ARCH_FPU
+#    ifdef CONFIG_ARCH_FPU
   REGINFO_AUTO("fpscr", 4, 74, TCB_REG_OFF(REG_FPSCR)),
+#    endif
 #  endif
 #endif
 };

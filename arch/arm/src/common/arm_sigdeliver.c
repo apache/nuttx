@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/arm_m/arm_sigdeliver.c
+ * arch/arm/src/common/arm_sigdeliver.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -89,7 +89,11 @@ retry:
 
   while (rtcb->irqcount > 0)
     {
+#ifdef CONFIG_ARCH_ARM_M
       leave_critical_section((irqstate_t)regs[REG_IRQSTATE]);
+#else
+      leave_critical_section(regs[REG_CPSR]);
+#endif
     }
 #endif /* CONFIG_SMP */
 
@@ -135,7 +139,11 @@ retry:
       (rtcb->flags & TCB_FLAG_SIGNAL_ACTION) == 0)
     {
 #ifdef CONFIG_SMP
+#  ifdef CONFIG_ARCH_ARM_M
       leave_critical_section((irqstate_t)regs[REG_IRQSTATE]);
+#  else
+      leave_critical_section(regs[REG_CPSR]);
+#  endif
 #endif
       goto retry;
     }
@@ -152,9 +160,7 @@ retry:
 
   rtcb->sigdeliver = NULL;  /* Allows next handler to be scheduled */
 
-  /* Then restore the correct state for this thread of
-   * execution.
-   */
+  /* Then restore the correct state for this thread of execution. */
 
   board_autoled_off(LED_SIGNAL);
 #ifdef CONFIG_SMP
