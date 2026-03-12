@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/arm_m/arm_fpucmp.c
+ * arch/arm/src/common/arm_fpucmp.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -37,6 +37,12 @@
  ****************************************************************************/
 
 #ifdef CONFIG_ARCH_FPU
+
+/* Number of callee-saved FPU registers (S16-S31) */
+
+#ifndef SW_FPU_REGS
+#  define SW_FPU_REGS (16)
+#endif
 
 /****************************************************************************
  * Public Functions
