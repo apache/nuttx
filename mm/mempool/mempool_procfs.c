@@ -29,8 +29,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-#include <debug.h>
+#include <string.h>
 
+#include <nuttx/debug.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mm/mempool.h>
 #include <nuttx/nuttx.h>
@@ -158,6 +159,8 @@ static ssize_t mempool_write(FAR struct file *filep, FAR const char *buffer,
                              size_t buflen)
 {
   FAR const struct mempool_procfs_entry_s *entry;
+  char cmd[64];
+  size_t len;
   struct mm_memdump_s dump =
     {
       PID_MM_ALLOC,
@@ -169,42 +172,21 @@ static ssize_t mempool_write(FAR struct file *filep, FAR const char *buffer,
 
   DEBUGASSERT(buffer != NULL && buflen > 0);
 
-  if (strncmp(buffer, "dump ", 5) == 0)
+  /* The buffer is not NUL-terminated and may carry the newline written by
+   * echo, so copy it and strip the trailing blanks before parsing.
+   */
+
+  len = buflen < sizeof(cmd) - 1 ? buflen : sizeof(cmd) - 1;
+  memcpy(cmd, buffer, len);
+  cmd[len] = '\0';
+
+  while (len > 0 && (cmd[len - 1] == '\n' || cmd[len - 1] == '\r' ||
+                     cmd[len - 1] == ' '))
     {
-      if (strncmp(buffer + 5, "all", 3) == 0)
-        {
-          for (entry = g_mempool_procfs; entry != NULL;
-               entry = entry->next)
-            {
-              FAR struct mempool_s *pool = container_of(entry,
-                                                        struct mempool_s,
-                                                        procfs);
-
-              syslog(LOG_INFO, "== %s ==\n", entry->name);
-              mempool_memdump(pool, &dump);
-            }
-        }
-      else
-        {
-          FAR const char *name = buffer + 5;
-
-          for (entry = g_mempool_procfs; entry != NULL;
-               entry = entry->next)
-            {
-              if (strncmp(entry->name, name, buflen - 5) == 0)
-                {
-                  FAR struct mempool_s *pool = container_of(entry,
-                                                            struct mempool_s,
-                                                            procfs);
-
-                  syslog(LOG_INFO, "== %s ==\n", entry->name);
-                  mempool_memdump(pool, &dump);
-                  break;
-                }
-            }
-        }
+      cmd[--len] = '\0';
     }
-  else if (strncmp(buffer, "info", 4) == 0)
+
+  if (strcmp(cmd, "info") == 0)
     {
       syslog(LOG_INFO, "%13s%11s%9s%9s%9s%9s%9s%9s\n", "", "total",
              "bsize", "nused", "nfree",
@@ -227,6 +209,38 @@ static ssize_t mempool_write(FAR struct file *filep, FAR const char *buffer,
                  poolinfo.aordblks, poolinfo.ordblks,
                  poolinfo.nwaiter, poolinfo.maxalloc,
                  poolinfo.throttle);
+        }
+    }
+  else if (strcmp(cmd, "dump") == 0 || strcmp(cmd, "dump all") == 0)
+    {
+      for (entry = g_mempool_procfs; entry != NULL;
+           entry = entry->next)
+        {
+          FAR struct mempool_s *pool = container_of(entry,
+                                                    struct mempool_s,
+                                                    procfs);
+
+          syslog(LOG_INFO, "== %s ==\n", entry->name);
+          mempool_memdump(pool, &dump);
+        }
+    }
+  else if (strncmp(cmd, "dump ", 5) == 0)
+    {
+      FAR const char *name = cmd + 5;
+
+      for (entry = g_mempool_procfs; entry != NULL;
+           entry = entry->next)
+        {
+          if (strcmp(entry->name, name) == 0)
+            {
+              FAR struct mempool_s *pool = container_of(entry,
+                                                        struct mempool_s,
+                                                        procfs);
+
+              syslog(LOG_INFO, "== %s ==\n", entry->name);
+              mempool_memdump(pool, &dump);
+              break;
+            }
         }
     }
 
