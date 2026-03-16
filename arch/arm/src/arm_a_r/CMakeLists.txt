@@ -51,6 +51,10 @@ if(CONFIG_ARM_HAVE_PTM)
   list(APPEND CSRCS arm_timer.c)
 endif()
 
+if(CONFIG_ARM_HAVE_VIC)
+  list(APPEND CSRCS arm_vic.c)
+endif()
+
 if(CONFIG_ARM_GIC_VERSION EQUAL 2)
   list(APPEND CSRCS arm_gicv2.c arm_gicv2_dump.c)
   if(CONFIG_ARM_GICv2M)
