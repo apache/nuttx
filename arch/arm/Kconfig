@@ -1565,6 +1565,7 @@ default "rtl8730e"	if ARCH_CHIP_RTL8730E
 config ARM_THUMB
 	bool "Thumb Mode"
 	default n
+	select ARCH_HAVE_JUMP_LABEL
 
 config ARM_HAVE_PSCI
 	bool "ARM PSCI (Power State Coordination Interface) Support"
