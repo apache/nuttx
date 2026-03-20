@@ -147,7 +147,8 @@ list(
   sim_hostmemory.c
   sim_hostmisc.c
   sim_hosttime.c
-  sim_hostuart.c)
+  sim_hostuart.c
+  sim_main.c)
 
 if(CONFIG_HOST_MACOS AND CONFIG_HAVE_CXXINITIALIZE)
   # Keep classic __mod_init_func format so post-link lief patching works

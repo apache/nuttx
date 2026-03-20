@@ -129,7 +129,7 @@ endif
 HOSTCFLAGS += -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64
 
 HOSTSRCS  = sim_hostirq.c sim_hostmemory.c sim_hostmisc.c sim_hosttime.c sim_hostuart.c
-HOSTSRCS += sim_hostfs.c sim_errno.c
+HOSTSRCS += sim_main.c sim_hostfs.c sim_errno.c
 
 ifeq ($(CONFIG_SIM_BSIM_TIME),y)
   HOSTSRCS += sim_bsimtime.c
