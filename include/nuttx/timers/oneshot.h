@@ -510,20 +510,8 @@ int oneshot_start_absolute(FAR struct oneshot_lowerhalf_s *lower,
   uint32_t freq     = lower->frequency;
   clkcnt_t expected = ts->tv_sec * freq +
                       clkcnt_delta_time2cnt(ts->tv_nsec, freq, NSEC_PER_SEC);
-
-  if (lower->ops->start_absolute)
-    {
-      lower->ops->start_absolute(lower, expected);
-    }
-  else
-    {
-      /* IRQ should be disable or the timer will be fired too late. */
-
-      irqstate_t flags = irq_save();
-      clkcnt_t   delay = expected - lower->ops->current(lower);
-      lower->ops->start(lower, delay);
-      irq_restore(flags);
-    }
+  DEBUGASSERT(lower->ops->start_absolute);
+  lower->ops->start_absolute(lower, expected);
 #else
   struct timespec curr =
   {
@@ -648,19 +636,8 @@ int oneshot_tick_absolute(FAR struct oneshot_lowerhalf_s *lower,
   int ret = OK;
 #ifdef CONFIG_ONESHOT_COUNT
   clkcnt_t expected = clkcnt_tick2cnt(tick, lower->frequency);
-  if (lower->ops->start_absolute)
-    {
-      lower->ops->start_absolute(lower, expected);
-    }
-  else
-    {
-      /* IRQ should be disable or the timer will be fired too late. */
-
-      irqstate_t flags = irq_save();
-      clkcnt_t   delay = expected - lower->ops->current(lower);
-      lower->ops->start(lower, delay);
-      irq_restore(flags);
-    }
+  DEBUGASSERT(lower->ops->start_absolute);
+  lower->ops->start_absolute(lower, expected);
 #else
   struct timespec ts;
   clock_ticks2time(&ts, tick);
