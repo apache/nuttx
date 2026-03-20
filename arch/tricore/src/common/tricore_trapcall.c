@@ -61,7 +61,8 @@ static DEFINE_PER_CPU_BMP(struct tricore_trap_s, g_trapinfo);
 
 /* Bus trap hook for safety test modules (e.g., BusMonTst). */
 
-static tricore_bustrap_hook_t g_bustrap_hook;
+static DEFINE_PER_CPU_BMP(tricore_bustrap_hook_t, g_bustrap_hook);
+#define g_bustrap_hook this_cpu_var_bmp(g_bustrap_hook)
 
 /* Trap reason description tables. */
 
