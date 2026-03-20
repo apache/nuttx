@@ -92,6 +92,14 @@ extern uint8_t _etdata[];          /* End+1 of .tdata */
 extern uint8_t _stbss[];           /* Start of .tbss */
 extern uint8_t _etbss[];           /* End+1 of .tbss */
 
+#ifdef CONFIG_PERCPU_SECTION
+extern uint8_t _ldata_percpu[];    /* Load address of .percpu_data */
+extern uint8_t _sdata_percpu[];    /* Start of .percpu_data */
+extern uint8_t _edata_percpu[];    /* End+1 of .percpu_data */
+extern uint8_t _sbss_percpu[];     /* Start of .percpu_bss */
+extern uint8_t _ebss_percpu[];     /* End+1 of .percpu_bss */
+#endif
+
 #endif /* __ASSEMBLY__ */
 
 #ifdef __cplusplus
