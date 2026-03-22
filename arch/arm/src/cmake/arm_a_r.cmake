@@ -206,6 +206,8 @@ elseif(CONFIG_ARCH_ARMV8A)
 
 elseif(CONFIG_ARCH_ARM7TDMI)
   list(APPEND PLATFORM_FLAGS -mcpu=arm7tdmi -mfloat-abi=soft)
+elseif(CONFIG_ARCH_ARM926EJS)
+  list(APPEND PLATFORM_FLAGS -mtune=arm926ej-s -march=armv5te -mfloat-abi=soft)
 
 endif()
 

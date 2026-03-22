@@ -936,6 +936,14 @@ config ARCH_CHIP_TIVA
 	---help---
 		TI Tiva TM4C architectures (ARM Cortex-M4)
 
+config ARCH_CHIP_VERSATILE
+	bool "ARM Versatile"
+	select ARCH_ARM926EJS
+	select ARCH_HAVE_LOWVECTORS
+	select ARM_HAVE_VIC
+	---help---
+		ARM Versatile Platform Baseboard (ARM926EJ-S)
+
 config ARCH_CHIP_XMC4
 	bool "Infineon XMC4xxx"
 	select ARCH_CORTEXM4
@@ -1139,6 +1147,7 @@ config ARCH_ARM926EJS
 	default n
 	select ARCH_DCACHE
 	select ARCH_ICACHE
+	select ARCH_HAVE_CPUINFO
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_MMU
 	select ARCH_USE_MMU
@@ -1629,6 +1638,7 @@ config ARCH_CHIP
 	default "tms570"	if ARCH_CHIP_TMS570
 	default "rzv2h"		if ARCH_CHIP_RZV2H
 	default "rm57"		if ARCH_CHIP_RM57
+	default "versatile"	if ARCH_CHIP_VERSATILE
 	default "xmc4"		if ARCH_CHIP_XMC4
 	default "mx8mp"		if ARCH_CHIP_MX8MP
 	default "cxd56xx"	if ARCH_CHIP_CXD56XX
@@ -2496,6 +2506,9 @@ source "arch/arm/src/rzv2h/Kconfig"
 endif
 if ARCH_CHIP_RM57
 source "arch/arm/src/rm57/Kconfig"
+endif
+if ARCH_CHIP_VERSATILE
+source "arch/arm/src/versatile/Kconfig"
 endif
 if ARCH_CHIP_XMC4
 source "arch/arm/src/xmc4/Kconfig"

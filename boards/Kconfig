@@ -4107,6 +4107,13 @@ config ARCH_BOARD_VERDIN_MX8MP
 	---help---
 		Toradex Verdin i.MX8MP
 
+config ARCH_BOARD_VERSATILE_PB
+	bool "ARM Versatile Platform Baseboard"
+	depends on ARCH_CHIP_VERSATILE
+	---help---
+		ARM Versatile Platform Baseboard (VersatilePB) with ARM926EJ-S
+		processor.  Supports QEMU emulation via qemu-system-arm -M versatilepb.
+
 config ARCH_BOARD_Z16F2800100ZCOG
 	bool "Zilog Z16F2800100ZCOG Development Kit"
 	depends on ARCH_CHIP_Z16F2811
@@ -4775,6 +4782,7 @@ config ARCH_BOARD
 	default "csk6011a-nano"                if ARCH_BOARD_CSK6011A_NANO
 	default "frdm-mcxn236"                 if ARCH_BOARD_FRDM_MCXN236
 	default "devebox-stm32h743"            if ARCH_BOARD_DEVEBOX_STM32H743
+	default "versatile-pb"              if ARCH_BOARD_VERSATILE_PB
 
 comment "Common Board Options"
 
@@ -4929,6 +4937,9 @@ source "boards/arm/qemu/qemu-armv7a/Kconfig"
 endif
 if ARCH_BOARD_RTL8730E_EVB
 source "boards/arm/rtl8730e/rtl8730e_evb/Kconfig"
+endif
+if ARCH_BOARD_VERSATILE_PB
+source "boards/arm/versatile/versatile-pb/Kconfig"
 endif
 if ARCH_BOARD_QEMU_ARMV8A
 source "boards/arm64/qemu/qemu-armv8a/Kconfig"
