@@ -37,7 +37,7 @@ mode. While write-back gives better performance, the reason of the switch are th
 drivers that can arise because this mode is not correctly supported yet. This happens for example
 when selecting ``CONFIG_SAMV7_EMAC`` (Ethernet MAC driver).
 
-Data cache can also be switched to write-through mode manually by setting ARMV7M_DCACHE_WRITETHROUGH.
+Data cache can also be switched to write-through mode manually by setting ARCH_DCACHE_WRITETHROUGH.
 
 Tickless OS
 ===========

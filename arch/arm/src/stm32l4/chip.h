@@ -53,8 +53,8 @@
 
 /* Cache line sizes (in bytes) for the STM32L4 */
 
-#define ARMV7M_DCACHE_LINESIZE 0  /* no cache */
-#define ARMV7M_ICACHE_LINESIZE 0  /* no cache */
+#define ARCH_DCACHE_LINESIZE 0  /* no cache */
+#define ARCH_ICACHE_LINESIZE 0  /* no cache */
 
 /* Maximum SPI clock as per specifications for all SPIs */
 

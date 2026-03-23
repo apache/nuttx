@@ -136,7 +136,7 @@ You may notice in ``/arch/arm/src/armv7-m/cache.h``:
 
 .. code-block:: c
 
-    #if defined(CONFIG_ARMV7M_DCACHE) && !defined(CONFIG_ARMV7M_DCACHE_WRITETHROUGH)
+    #if defined(CONFIG_ARCH_DCACHE) && !defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
     void arch_clean_dcache(uintptr_t start, uintptr_t end);
     #else
     #  define arch_clean_dcache(s,e)
@@ -265,7 +265,7 @@ the buffers to the Cortex-M7 D-Cache line size:
    * 32 bytes in size if the enhanced descriptor format is used (it is not).
    */
     
-    #define DMA_BUFFER_MASK    (ARMV7M_DCACHE_LINESIZE - 1)
+    #define DMA_BUFFER_MASK    (ARCH_DCACHE_LINESIZE - 1)
     #define DMA_ALIGN_UP(n)    (((n) + DMA_BUFFER_MASK) & ~DMA_BUFFER_MASK)
     #define DMA_ALIGN_DOWN(n)  ((n) & ~DMA_BUFFER_MASK)
     
@@ -330,16 +330,16 @@ Then, finally, the new buffers are defined by the following globals:
     /* Descriptor allocations */
     
     static union stm32_rxdesc_u g_rxtable[RXTABLE_SIZE]
-    __attribute__((aligned(ARMV7M_DCACHE_LINESIZE)));
+    __attribute__((aligned(ARCH_DCACHE_LINESIZE)));
     static union stm32_txdesc_u g_txtable[TXTABLE_SIZE]
-    __attribute__((aligned(ARMV7M_DCACHE_LINESIZE)));
+    __attribute__((aligned(ARCH_DCACHE_LINESIZE)));
     
     /* Buffer allocations */
     
     static uint8_t g_rxbuffer[RXBUFFER_ALLOC]
-    __attribute__((aligned(ARMV7M_DCACHE_LINESIZE)));
+    __attribute__((aligned(ARCH_DCACHE_LINESIZE)));
     static uint8_t g_txbuffer[TXBUFFER_ALLOC]
-    __attribute__((aligned(ARMV7M_DCACHE_LINESIZE)));
+    __attribute__((aligned(ARCH_DCACHE_LINESIZE)));
 
 This does, of course, force additional changes to the functions 
 that initialize the buffer chains, but I will leave that to the 

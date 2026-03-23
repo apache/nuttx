@@ -35,7 +35,7 @@ choice
 config ARCH_CHIP_N236
 	bool "MCXN236 Processor"
 	select ARCH_HAVE_RESET
-	select ARMV8M_HAVE_ICACHE
+	select ARCH_HAVE_ICACHE
 
 endchoice # MCX NXXx Chip Selection
 

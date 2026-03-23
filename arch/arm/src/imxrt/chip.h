@@ -47,13 +47,8 @@
 
 /* Cache line sizes (in bytes) for the i.MX RT. */
 
-#ifdef CONFIG_ARCH_CORTEXM33
-#  define ARMV8M_DCACHE_LINESIZE 32  /* 32 bytes (8 words) */
-#  define ARMV8M_ICACHE_LINESIZE 32  /* 32 bytes (8 words) */
-#else
-#  define ARMV7M_DCACHE_LINESIZE 32  /* 32 bytes (8 words) */
-#  define ARMV7M_ICACHE_LINESIZE 32  /* 32 bytes (8 words) */
-#endif
+#define ARCH_DCACHE_LINESIZE 32  /* 32 bytes (8 words) */
+#define ARCH_ICACHE_LINESIZE 32  /* 32 bytes (8 words) */
 
 /****************************************************************************
  * Pre-processor Definitions

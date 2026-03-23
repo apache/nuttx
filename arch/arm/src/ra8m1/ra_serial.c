@@ -1472,7 +1472,7 @@ static int up_receive(struct uart_dev_s *dev, unsigned int *status)
 
       /* The DTC writes this byte directly to SRAM, bypassing the CPU
        * cache: invalidate before reading it back.  Only safe as-is
-       * while CONFIG_ARMV8M_DCACHE is unset (true for every config
+       * while CONFIG_ARCH_DCACHE is unset (true for every config
        * tested so far) -- dtcrxbyte shares a cache line with CPU-
        * written fields (e.g. rxdtc_pending), so invalidating it would
        * also discard those writes (TODO: give dtcrxbyte its own cache

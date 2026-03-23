@@ -554,9 +554,9 @@ static const struct uart_ops_s g_uart_ops =
  */
 #ifdef CONFIG_N32H7_USART1
 static char locate_data(".axi_ram") g_usart1rxbuffer[CONFIG_USART1_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart1txbuffer[CONFIG_USART1_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart1priv =
 {
@@ -607,9 +607,9 @@ static struct up_dev_s g_usart1priv =
 
 #ifdef CONFIG_N32H7_USART2
 static char locate_data(".axi_ram") g_usart2rxbuffer[CONFIG_USART2_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart2txbuffer[CONFIG_USART2_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart2priv =
 {
@@ -660,9 +660,9 @@ static struct up_dev_s g_usart2priv =
 
 #ifdef CONFIG_N32H7_USART3
 static char locate_data(".axi_ram") g_usart3rxbuffer[CONFIG_USART3_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart3txbuffer[CONFIG_USART3_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart3priv =
 {
@@ -713,9 +713,9 @@ static struct up_dev_s g_usart3priv =
 
 #ifdef CONFIG_N32H7_USART4
 static char locate_data(".axi_ram") g_usart4rxbuffer[CONFIG_USART4_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart4txbuffer[CONFIG_USART4_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart4priv =
 {
@@ -766,9 +766,9 @@ static struct up_dev_s g_usart4priv =
 
 #ifdef CONFIG_N32H7_USART5
 static char locate_data(".axi_ram") g_usart5rxbuffer[CONFIG_USART5_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart5txbuffer[CONFIG_USART5_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart5priv =
 {
@@ -819,9 +819,9 @@ static struct up_dev_s g_usart5priv =
 
 #ifdef CONFIG_N32H7_USART6
 static char locate_data(".axi_ram") g_usart6rxbuffer[CONFIG_USART6_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart6txbuffer[CONFIG_USART6_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart6priv =
 {
@@ -872,9 +872,9 @@ static struct up_dev_s g_usart6priv =
 
 #ifdef CONFIG_N32H7_USART7
 static char locate_data(".axi_ram") g_usart7rxbuffer[CONFIG_USART7_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart7txbuffer[CONFIG_USART7_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart7priv =
 {
@@ -925,9 +925,9 @@ static struct up_dev_s g_usart7priv =
 
 #ifdef CONFIG_N32H7_USART8
 static char locate_data(".axi_ram") g_usart8rxbuffer[CONFIG_USART8_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_usart8txbuffer[CONFIG_USART8_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_usart8priv =
 {
@@ -978,9 +978,9 @@ static struct up_dev_s g_usart8priv =
 
 #ifdef CONFIG_N32H7_UART9
 static char locate_data(".axi_ram") g_uart9rxbuffer[CONFIG_UART9_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart9txbuffer[CONFIG_UART9_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart9priv =
 {
@@ -1031,9 +1031,9 @@ static struct up_dev_s g_uart9priv =
 
 #ifdef CONFIG_N32H7_UART10
 static char locate_data(".axi_ram") g_uart10rxbuffer[CONFIG_UART10_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart10txbuffer[CONFIG_UART10_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart10priv =
 {
@@ -1084,9 +1084,9 @@ static struct up_dev_s g_uart10priv =
 
 #ifdef CONFIG_N32H7_UART11
 static char locate_data(".axi_ram") g_uart11rxbuffer[CONFIG_UART11_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart11txbuffer[CONFIG_UART11_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart11priv =
 {
@@ -1137,9 +1137,9 @@ static struct up_dev_s g_uart11priv =
 
 #ifdef CONFIG_N32H7_UART12
 static char locate_data(".axi_ram") g_uart12rxbuffer[CONFIG_UART12_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart12txbuffer[CONFIG_UART12_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart12priv =
 {
@@ -1190,9 +1190,9 @@ static struct up_dev_s g_uart12priv =
 
 #ifdef CONFIG_N32H7_UART13
 static char locate_data(".axi_ram") g_uart13rxbuffer[CONFIG_UART13_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart13txbuffer[CONFIG_UART13_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart13priv =
 {
@@ -1243,9 +1243,9 @@ static struct up_dev_s g_uart13priv =
 
 #ifdef CONFIG_N32H7_UART14
 static char locate_data(".axi_ram") g_uart14rxbuffer[CONFIG_UART14_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart14txbuffer[CONFIG_UART14_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart14priv =
 {
@@ -1296,9 +1296,9 @@ static struct up_dev_s g_uart14priv =
 
 #ifdef CONFIG_N32H7_UART15
 static char locate_data(".axi_ram") g_uart15rxbuffer[CONFIG_UART15_RXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 static char locate_data(".axi_ram") g_uart15txbuffer[CONFIG_UART15_TXBUFSIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static struct up_dev_s g_uart15priv =
 {
@@ -2273,7 +2273,7 @@ static void up_dma_receive(struct uart_dev_s *dev)
 
   if (nextrx != 0)
     {
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
       /* If the data cache is enabled, then we will also need to manage
        * cache coherency.  Are any bytes available in the currently coherent
        * region of the data cache?

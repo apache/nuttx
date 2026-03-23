@@ -96,8 +96,8 @@
 
 #ifdef HAVE_SERIAL_RXDMA
 #  define RXDMA_BUFFER_SIZE \
-     ((CONFIG_GD32H7_SERIAL_RXDMA_BUFFER_SIZE + ARMV7M_DCACHE_LINESIZE - 1) & \
-      ~(ARMV7M_DCACHE_LINESIZE - 1))
+     ((CONFIG_GD32H7_SERIAL_RXDMA_BUFFER_SIZE + ARCH_DCACHE_LINESIZE - 1) & \
+      ~(ARCH_DCACHE_LINESIZE - 1))
 #  define RXDMA_CTL \
      (DMA_CHCTL_TM_P2M | DMA_CHCTL_CMEN | DMA_CHCTL_MNAGA | \
       DMA_CHCTL_PWIDTH_8BIT | DMA_CHCTL_MWIDTH_8BIT | DMA_CHCTL_PRIO_HIGH)
@@ -207,7 +207,7 @@ static char g_usart0rxbuffer[CONFIG_USART0_RXBUFSIZE];
 static char g_usart0txbuffer[CONFIG_USART0_TXBUFSIZE];
 #ifdef CONFIG_USART0_RXDMA
 static char g_usart0rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_usart0priv =
@@ -255,7 +255,7 @@ static char g_usart1rxbuffer[CONFIG_USART1_RXBUFSIZE];
 static char g_usart1txbuffer[CONFIG_USART1_TXBUFSIZE];
 #ifdef CONFIG_USART1_RXDMA
 static char g_usart1rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_usart1priv =
@@ -303,7 +303,7 @@ static char g_usart2rxbuffer[CONFIG_USART2_RXBUFSIZE];
 static char g_usart2txbuffer[CONFIG_USART2_TXBUFSIZE];
 #ifdef CONFIG_USART2_RXDMA
 static char g_usart2rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_usart2priv =
@@ -351,7 +351,7 @@ static char g_uart3rxbuffer[CONFIG_UART3_RXBUFSIZE];
 static char g_uart3txbuffer[CONFIG_UART3_TXBUFSIZE];
 #ifdef CONFIG_UART3_RXDMA
 static char g_uart3rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_uart3priv =
@@ -399,7 +399,7 @@ static char g_uart4rxbuffer[CONFIG_UART4_RXBUFSIZE];
 static char g_uart4txbuffer[CONFIG_UART4_TXBUFSIZE];
 #ifdef CONFIG_UART4_RXDMA
 static char g_uart4rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_uart4priv =
@@ -447,7 +447,7 @@ static char g_usart5rxbuffer[CONFIG_USART5_RXBUFSIZE];
 static char g_usart5txbuffer[CONFIG_USART5_TXBUFSIZE];
 #ifdef CONFIG_USART5_RXDMA
 static char g_usart5rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_usart5priv =
@@ -495,7 +495,7 @@ static char g_uart6rxbuffer[CONFIG_UART6_RXBUFSIZE];
 static char g_uart6txbuffer[CONFIG_UART6_TXBUFSIZE];
 #ifdef CONFIG_UART6_RXDMA
 static char g_uart6rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_uart6priv =
@@ -543,7 +543,7 @@ static char g_uart7rxbuffer[CONFIG_UART7_RXBUFSIZE];
 static char g_uart7txbuffer[CONFIG_UART7_TXBUFSIZE];
 #ifdef CONFIG_UART7_RXDMA
 static char g_uart7rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 static struct gd32_usart_s g_uart7priv =

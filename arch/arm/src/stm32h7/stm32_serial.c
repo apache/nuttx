@@ -194,24 +194,24 @@
  * the FIFO receives half this number of bytes.
  *
  * This buffer size should be an even multiple of the Cortex-M7 D-Cache line
- * size, ARMV7M_DCACHE_LINESIZE, so that it can be individually invalidated.
+ * size, ARCH_DCACHE_LINESIZE, so that it can be individually invalidated.
  *
- * Should there be a Cortex-M7 without a D-Cache, ARMV7M_DCACHE_LINESIZE
+ * Should there be a Cortex-M7 without a D-Cache, ARCH_DCACHE_LINESIZE
  * would be zero!
  */
 
-#  if !defined(ARMV7M_DCACHE_LINESIZE) || ARMV7M_DCACHE_LINESIZE == 0
-#    undef ARMV7M_DCACHE_LINESIZE
-#    define ARMV7M_DCACHE_LINESIZE 32
+#  if !defined(ARCH_DCACHE_LINESIZE) || ARCH_DCACHE_LINESIZE == 0
+#    undef ARCH_DCACHE_LINESIZE
+#    define ARCH_DCACHE_LINESIZE 32
 #  endif
 
 #  if !defined(CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE) || \
-      (CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE < ARMV7M_DCACHE_LINESIZE)
+      (CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE < ARCH_DCACHE_LINESIZE)
 #    undef CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE
-#    define CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE ARMV7M_DCACHE_LINESIZE
+#    define CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE ARCH_DCACHE_LINESIZE
 #  endif
 
-#  define RXDMA_BUFFER_MASK   (ARMV7M_DCACHE_LINESIZE - 1)
+#  define RXDMA_BUFFER_MASK   (ARCH_DCACHE_LINESIZE - 1)
 #  define RXDMA_BUFFER_SIZE   ((CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE \
                                 + RXDMA_BUFFER_MASK) & ~RXDMA_BUFFER_MASK)
 
@@ -358,29 +358,29 @@
 /* The DMA buffer size when using TX DMA.
  *
  * This TX buffer size should be an even multiple of the Cortex-M7 D-Cache
- * line size, ARMV7M_DCACHE_LINESIZE, so that it can be individually
+ * line size, ARCH_DCACHE_LINESIZE, so that it can be individually
  * invalidated.
  *
- * Should there be a Cortex-M7 without a D-Cache, ARMV7M_DCACHE_LINESIZE
+ * Should there be a Cortex-M7 without a D-Cache, ARCH_DCACHE_LINESIZE
  * would be zero!
  */
 
-#if !defined(ARMV7M_DCACHE_LINESIZE) || ARMV7M_DCACHE_LINESIZE == 0
-#  undef ARMV7M_DCACHE_LINESIZE
-#  define ARMV7M_DCACHE_LINESIZE 32
+#if !defined(ARCH_DCACHE_LINESIZE) || ARCH_DCACHE_LINESIZE == 0
+#  undef ARCH_DCACHE_LINESIZE
+#  define ARCH_DCACHE_LINESIZE 32
 #endif
 
-#define TXDMA_BUFFER_MASK   (ARMV7M_DCACHE_LINESIZE - 1)
+#define TXDMA_BUFFER_MASK   (ARCH_DCACHE_LINESIZE - 1)
 #define TXDMA_BUFFER_SIZE   ((CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE \
                               + RXDMA_BUFFER_MASK) & ~RXDMA_BUFFER_MASK)
 
-/* If built with CONFIG_ARMV7M_DCACHE Buffers need to be aligned and
- * multiples of ARMV7M_DCACHE_LINESIZE
+/* If built with CONFIG_ARCH_DCACHE Buffers need to be aligned and
+ * multiples of ARCH_DCACHE_LINESIZE
  */
 
-#if defined(CONFIG_ARMV7M_DCACHE)
+#if defined(CONFIG_ARCH_DCACHE)
 #  define TXDMA_BUF_SIZE(b) (((b) + TXDMA_BUFFER_MASK) & ~TXDMA_BUFFER_MASK)
-#  define TXDMA_BUF_ALIGN   aligned_data(ARMV7M_DCACHE_LINESIZE)
+#  define TXDMA_BUF_ALIGN   aligned_data(ARCH_DCACHE_LINESIZE)
 #else
 #  define TXDMA_BUF_SIZE(b)  (b)
 #  define TXDMA_BUF_ALIGN
@@ -644,7 +644,7 @@ struct up_dev_s
   bool              rxdmasusp;      /* Rx DMA suspended */
 #endif
   uint32_t          rxdmanext;      /* Next byte in the DMA buffer to be read */
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   uint32_t          rxdmaavail;     /* Number of bytes available without need to
                                      * to invalidate the data cache */
 #endif
@@ -830,42 +830,42 @@ static const struct uart_ops_s g_uart_txdma_ops =
 
 #ifdef CONFIG_USART1_RXDMA
 static char g_usart1rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 # ifdef CONFIG_USART2_RXDMA
 static char g_usart2rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_USART3_RXDMA
 static char g_usart3rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_UART4_RXDMA
 static char g_uart4rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_UART5_RXDMA
 static char g_uart5rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_USART6_RXDMA
 static char g_usart6rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_UART7_RXDMA
 static char g_uart7rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 #ifdef CONFIG_UART8_RXDMA
 static char g_uart8rxfifo[RXDMA_BUFFER_SIZE]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 #endif
 
 /* Receive/Transmit buffers */
@@ -2275,7 +2275,7 @@ static int up_dma_setup(struct uart_dev_s *dev)
 
       priv->rxdmanext = 0;
       priv->rxpending = false;
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
       priv->rxdmaavail = 0;
 #endif
 
@@ -3220,7 +3220,7 @@ static int up_dma_receive(struct uart_dev_s *dev, unsigned int *status)
 
   if (nextrx != priv->rxdmanext)
     {
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
       /* If the data cache is enabled, then we will also need to manage
        * cache coherency.  Are any bytes available in the currently coherent
        * region of the data cache?
@@ -3312,7 +3312,7 @@ static void up_dma_reenable(struct up_dev_s *priv)
 
   priv->rxdmanext  = 0;
   priv->rxpending  = false;
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   priv->rxdmaavail = 0;
 #endif
 

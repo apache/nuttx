@@ -49,16 +49,16 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#if !defined(ARMV7M_DCACHE_LINESIZE) || ARMV7M_DCACHE_LINESIZE == 0
-#  undef ARMV7M_DCACHE_LINESIZE
-#  define ARMV7M_DCACHE_LINESIZE 32
+#if !defined(ARCH_DCACHE_LINESIZE) || ARCH_DCACHE_LINESIZE == 0
+#  undef ARCH_DCACHE_LINESIZE
+#  define ARCH_DCACHE_LINESIZE 32
 #endif
 
 /* CAAM writes the result by DMA, so the landing buffer is a whole number
  * of cache lines and nothing else shares them.
  */
 
-#define RNG_BLOCKLEN ARMV7M_DCACHE_LINESIZE
+#define RNG_BLOCKLEN ARCH_DCACHE_LINESIZE
 
 /* Prefilled before every request. Zero could not be told apart from an
  * a block of genuine zeros, so an untouched buffer reports separately.
@@ -95,7 +95,7 @@ static struct rng_dev_s g_rngdev =
 };
 
 static uint8_t g_rngbuf[RNG_BLOCKLEN]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static const struct file_operations g_rngops =
 {

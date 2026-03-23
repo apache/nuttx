@@ -257,7 +257,7 @@ is too small for the rings.  Recommended settings:
   RX ring for one frame.  Without this reserve the TCP receive window takes
   all free IOBs and received frames are dropped.
 
-With the D-Cache (``CONFIG_ARMV7M_DCACHE`` or ``CONFIG_ARMV8M_DCACHE``),
+With the D-Cache (``CONFIG_ARCH_DCACHE``),
 also in the write-through mode, ``CONFIG_IOB_ALIGNMENT`` and
 ``CONFIG_IOB_BUFSIZE`` must be multiples of the D-Cache line size, for
 example ``CONFIG_IOB_ALIGNMENT=32`` and ``CONFIG_IOB_BUFSIZE=224``: the RX

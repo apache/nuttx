@@ -454,8 +454,11 @@ config ARCH_HAVE_IRQPRIO
 	bool
 	default n
 
-config ARCH_ICACHE
+config ARCH_HAVE_ICACHE
 	bool
+
+config ARCH_ICACHE
+	bool "Use I-Cache" if ARCH_HAVE_ICACHE
 	default n
 
 config ARCH_ICACHE_LOCK
@@ -463,9 +466,17 @@ config ARCH_ICACHE_LOCK
 	depends on ARCH_ICACHE
 	default n
 
-config ARCH_DCACHE
+config ARCH_HAVE_DCACHE
 	bool
+
+config ARCH_DCACHE
+	bool "Use D-Cache" if ARCH_HAVE_DCACHE
 	default n
+
+config ARCH_DCACHE_WRITETHROUGH
+	bool "D-Cache Write-Through" if ARCH_HAVE_DCACHE
+	default n
+	depends on ARCH_DCACHE
 
 config ARCH_DCACHE_LOCK
 	bool

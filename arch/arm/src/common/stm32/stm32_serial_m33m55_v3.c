@@ -95,7 +95,7 @@
  * every time the FIFO receives half this number of bytes.
  *
  * On a device with D-cache, the buffer size and alignment are a multiple
- * of ARMV8M_DCACHE_LINESIZE, so that it can be individually invalidated.
+ * of ARCH_DCACHE_LINESIZE, so that it can be individually invalidated.
  */
 
 #  if !defined(CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE) || \
@@ -105,8 +105,8 @@
 #    define RXDMA_BUFFER_SIZE ((CONFIG_STM32_SERIAL_RXDMA_BUFFER_SIZE + 31) & ~31)
 #  endif
 
-#  ifdef CONFIG_ARMV8M_DCACHE
-#    define RXDMA_BUF_ALIGN aligned_data(ARMV8M_DCACHE_LINESIZE)
+#  ifdef CONFIG_ARCH_DCACHE
+#    define RXDMA_BUF_ALIGN aligned_data(ARCH_DCACHE_LINESIZE)
 #  else
 #    define RXDMA_BUF_ALIGN
 #  endif
@@ -231,7 +231,7 @@ struct stm32_serial_s
   bool              rxdmasusp; /* Rx DMA suspended */
 #endif
   uint32_t          rxdmanext; /* Next byte in the DMA buffer to be read */
-#ifdef CONFIG_ARMV8M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   uint32_t          rxdmaavail; /* Bytes readable without invalidation */
 #endif
   uint16_t          rxdma_req; /* DMA request number */
@@ -2268,7 +2268,7 @@ static int stm32serial_dmasetup(struct uart_dev_s *dev)
   stm32_dmasetup(priv->rxdma, &dmacfg);
 
   priv->rxdmanext = 0;
-#ifdef CONFIG_ARMV8M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   priv->rxdmaavail = 0;
 #endif
 
@@ -3360,7 +3360,7 @@ static int stm32serial_dmareceive(struct uart_dev_s *dev,
 
   if (next != priv->rxdmanext)
     {
-#ifdef CONFIG_ARMV8M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
       /* Invalidate the bytes that the DMA wrote since the last
        * invalidation.
        */
@@ -3437,7 +3437,7 @@ static void stm32serial_dmareenable(struct stm32_serial_s *priv)
    */
 
   priv->rxdmanext = 0;
-#ifdef CONFIG_ARMV8M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   priv->rxdmaavail = 0;
 #endif
 

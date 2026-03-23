@@ -153,13 +153,13 @@
 
 #  define STM32_SPI_DMA_MAX_XFER  65535u
 
-/* With CONFIG_ARMV7M_DCACHE the DMA buffers must be aligned to and a
+/* With CONFIG_ARCH_DCACHE the DMA buffers must be aligned to and a
  * multiple of the D-cache line size
  */
 
-#  ifdef CONFIG_ARMV7M_DCACHE
-#    define SPIDMA_BUFFER_MASK   (ARMV7M_DCACHE_LINESIZE - 1)
-#    define SPIDMA_BUF_ALIGN     aligned_data(ARMV7M_DCACHE_LINESIZE)
+#  ifdef CONFIG_ARCH_DCACHE
+#    define SPIDMA_BUFFER_MASK   (ARCH_DCACHE_LINESIZE - 1)
+#    define SPIDMA_BUF_ALIGN     aligned_data(ARCH_DCACHE_LINESIZE)
 #  else
 #    define SPIDMA_BUFFER_MASK   (4 - 1)
 #    define SPIDMA_BUF_ALIGN     aligned_data(4)

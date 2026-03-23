@@ -52,17 +52,6 @@
 #  define STR(m) STR2(m)
 #endif
 
-/* The M7 core is Armv7-M and the M33 core is Armv8-M; pick whichever
- * D-Cache line size macro chip.h provided for the core we're building
- * for.
- */
-
-#if defined(ARMV8M_DCACHE_LINESIZE)
-#  define DCACHE_LINESIZE ARMV8M_DCACHE_LINESIZE
-#else
-#  define DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
-#endif
-
 #define ELE_RNG_TIMEOUT_US    5000
 #define ELE_RNG_SLEEP_US      100
 #define ELE_TRNG_STATUS_READY 0x3
@@ -85,7 +74,7 @@ struct ele_trng_state
 
 static struct ele_msg g_msg;
 static uint8_t g_info[ELE_GET_INFO_BYTES]
-  aligned_data(DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 #ifdef CONFIG_IMXRT_ELE_LOAD_FW
 /* Embeds the NXP EdgeLock Enclave firmware AHAB container (path from
@@ -323,13 +312,13 @@ int imxrt118x_ele_get_key(uint8_t *key, size_t key_size,
       return -EINVAL;
     }
 
-  if (!IS_ALIGNED((uintptr_t)key, DCACHE_LINESIZE))
+  if (!IS_ALIGNED((uintptr_t)key, ARCH_DCACHE_LINESIZE))
     {
       _err("Invalid key alignment\n");
       return -EINVAL;
     }
 
-  if (!IS_ALIGNED((uintptr_t)ctx, DCACHE_LINESIZE))
+  if (!IS_ALIGNED((uintptr_t)ctx, ARCH_DCACHE_LINESIZE))
     {
       _err("Invalid context alignment\n");
       return -EINVAL;

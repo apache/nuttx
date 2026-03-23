@@ -40,8 +40,8 @@
  * There is no generic data cache.
  */
 
-#define ARMV8M_ICACHE_LINESIZE 16  /* 16 bytes (4 words, Cortex-M33 only) */
-#define ARMV8M_DCACHE_LINESIZE 32  /* 32 bytes (8 words, FlexSPI only) */
+#define ARCH_ICACHE_LINESIZE 16  /* 16 bytes (4 words, Cortex-M33 only) */
+#define ARCH_DCACHE_LINESIZE 32  /* 32 bytes (8 words, FlexSPI only) */
 
 /* NVIC priority levels *****************************************************/
 
