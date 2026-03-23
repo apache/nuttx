@@ -965,6 +965,22 @@ config ARCH_TRUSTZONE_NONSECURE
 
 endchoice # TrustZone Configuration
 
+config ARCH_TRUSTZONE_HYBRID
+	bool "Hybrid with secure and non-secure."
+	default n
+	depends on SMP && ARCH_HAVE_TRUSTZONE
+	---help---
+		Enable the hybrid with secure and non-secure domain.
+		In SMP mode, you can enable this configuration when one
+		core supports secure and the other does not.
+
+config ARCH_TRUSTZONE_CPU_BITMASK
+	hex "Security support bitmap for multicore."
+	depends on ARCH_TRUSTZONE_HYBRID
+	default 0
+	---help---
+		Set Security bitmap for multicore, bit 0 means core 0.
+
 config ARCH_FPU
 	bool "FPU support"
 	default y
