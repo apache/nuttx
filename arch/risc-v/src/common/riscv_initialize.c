@@ -106,4 +106,8 @@ void up_initialize(void)
     }
 
   board_autoled_on(LED_IRQSENABLED);
+
+#ifdef CONFIG_RISCV_PMU
+  riscv_pmu_initialize();
+#endif
 }
