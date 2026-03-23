@@ -94,7 +94,7 @@
 #include "arm_internal.h"
 #include "stm32_tim.h"
 
-#if defined(CONFIG_ARMV7M_SYSTICK) || defined(CONFIG_ARMV8M_SYSTICK)
+#ifdef CONFIG_ARM_SYSTICK
 #  include "systick.h"
 #  include "stm32_systick.h"
 #endif
@@ -627,8 +627,7 @@ void up_timer_initialize(void)
   STM32_TIM_ACKINT(g_tickless.tch, ~0);
   STM32_TIM_ENABLEINT(g_tickless.tch, GTIM_DIER_UIE);
 
-#if (defined(CONFIG_ARMV7M_SYSTICK) || defined(CONFIG_ARMV8M_SYSTICK)) && \
-    defined(CONFIG_CPULOAD_PERIOD)
+#if defined(CONFIG_ARM_SYSTICK) && defined(CONFIG_CPULOAD_PERIOD)
   nxsched_period_extclk(systick_initialize(STM32_SYSTICK_CORECLK,
                                            STM32_SYSTICK_CLOCK, -1));
 #endif

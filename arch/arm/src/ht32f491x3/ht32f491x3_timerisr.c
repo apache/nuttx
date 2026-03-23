@@ -53,7 +53,7 @@
  * Private Functions
  ****************************************************************************/
 
-#if !defined(CONFIG_ARMV7M_SYSTICK) && !defined(CONFIG_TIMER_ARCH)
+#if !defined(CONFIG_ARM_SYSTICK) && !defined(CONFIG_TIMER_ARCH)
 static int ht32f491x3_timerisr(int irq, FAR void *context, FAR void *arg)
 {
   UNUSED(irq);
@@ -78,7 +78,7 @@ void up_timer_initialize(void)
   regval |= (NVIC_SYSH_PRIORITY_DEFAULT << NVIC_SYSH_PRIORITY_PR15_SHIFT);
   putreg32(regval, NVIC_SYSH12_15_PRIORITY);
 
-#if defined(CONFIG_ARMV7M_SYSTICK) && defined(CONFIG_TIMER_ARCH)
+#if defined(CONFIG_ARM_SYSTICK) && defined(CONFIG_TIMER_ARCH)
   up_timer_set_lowerhalf(systick_initialize(true, HT32_HCLK_FREQUENCY, -1));
 #else
   putreg32(HT32_SYSTICK_RELOAD, NVIC_SYSTICK_RELOAD);
