@@ -53,7 +53,7 @@
 #  error SYSTICK_RELOAD exceeds the range of the RELOAD register
 #endif
 
-#if defined(CONFIG_ARMV7M_SYSTICK) && defined(CONFIG_TIMER_ARCH)
+#if defined(CONFIG_ARM_SYSTICK) && defined(CONFIG_TIMER_ARCH)
 #  define USE_SYSTICK_LOWERHALF 1
 #endif
 

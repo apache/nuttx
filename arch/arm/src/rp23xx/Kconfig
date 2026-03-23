@@ -93,7 +93,7 @@ config RP23XX_SYSTIMER_SYSTICK
 	default n
 	select TIMER_ARCH
 	select TIMER
-	select ARMV8M_SYSTICK
+	select ARM_SYSTICK
 	---help---
 		Use ARM SysTick.
 

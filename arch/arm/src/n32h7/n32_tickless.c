@@ -491,7 +491,7 @@ void up_timer_initialize(void)
 
   tmrinfo("Tickless timer initialized\n");
 
-#if defined(CONFIG_ARMV7M_SYSTICK) && defined(CONFIG_CPULOAD_PERIOD)
+#if defined(CONFIG_ARM_SYSTICK) && defined(CONFIG_CPULOAD_PERIOD)
   nxsched_period_extclk(systick_initialize(true, N32_M7CPU_FREQUENCY, -1));
 #endif
 }

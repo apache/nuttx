@@ -339,7 +339,7 @@ config NRF54L_SYSTIMER_SYSTICK
 	bool "SysTick"
 	select TIMER
 	select TIMER_ARCH
-	select ARMV8M_SYSTICK
+	select ARM_SYSTICK
 
 config NRF54L_SYSTIMER_GRTC
 	bool "GRTC"
