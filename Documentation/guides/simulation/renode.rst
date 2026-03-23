@@ -88,7 +88,7 @@ Known issues:
 stm32f746g-disco
 ================
 
-``CONFIG_ARMV7M_BASEPRI_WAR=y`` must be set.
+``CONFIG_ARM_BASEPRI_WAR=y`` must be set.
 
 Renode script::
 
