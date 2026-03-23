@@ -197,8 +197,8 @@ config ARCH_FAMILY_S32K3XX_BASE
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_ICACHE
 	select ARCH_HAVE_DCACHE
-	select ARMV7M_HAVE_ITCM
-	select ARMV7M_HAVE_DTCM
+	select ARCH_HAVE_ITCM
+	select ARCH_HAVE_DTCM
 
 # Chip Capabilities
 

@@ -43,12 +43,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (1024*1024)  /* 1024Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -62,12 +62,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (1024*1024)  /* 1024Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -81,12 +81,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (1024*1024)  /* 1024Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -100,12 +100,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (1024*1024)  /* 1024Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -119,12 +119,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (1024*1024)  /* 1024Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -138,12 +138,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (2016*1024)  /* 2016Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -157,12 +157,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (2016*1024)  /* 2016Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -176,12 +176,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (2016*1024)  /* 2016Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -195,12 +195,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (2016*1024)  /* 2016Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */
@@ -214,12 +214,12 @@
 #  define RA_RAM_SIZE         (896*1024)   /* 896Kb RAM */
 #  define RA_FLASH_SIZE       (2016*1024)  /* 2016Kb FLASH */
 #  define RA_DATA_FLASH_SIZE  (12*1024)    /* 12Kb DATA_FLASH */
-#  if defined(CONFIG_ARMV8M_HAVE_ITCM)
+#  if defined(CONFIG_ARCH_HAVE_ITCM)
 #      define RA_ITCM_SIZE    (64*1024)    /* 64Kb ITCM on TCM interface */
 #  else
 #      define RA_ITCM_SIZE    (0)          /* No ITCM on TCM interface */
 #  endif
-#  if defined(CONFIG_ARMV8M_HAVE_DTCM)
+#  if defined(CONFIG_ARCH_HAVE_DTCM)
 #      define RA_DTCM_SIZE    (64*1024)    /* 64Kb DTCM on TCM interface */
 #  else
 #      define RA_DTCM_SIZE    (0)          /* No DTCM on TCM interface */

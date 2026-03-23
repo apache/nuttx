@@ -37,16 +37,16 @@ config ARCH_CHIP_IMX95_M7
 	select ARCH_HAVE_DPFPU
 	select ARCH_HAVE_ICACHE
 	select ARCH_HAVE_DCACHE
-	select ARMV7M_HAVE_ITCM
-	select ARMV7M_HAVE_DTCM
+	select ARCH_HAVE_ITCM
+	select ARCH_HAVE_DTCM
 	select ARMV7M_HAVE_STACKCHECK
 	select IMX9_HAVE_MU
 
 config ARCH_CHIP_IMX93_M33
 	bool "i.MX93 Cortex-M33 Processor"
 	select ARCH_CORTEXM33
-	select ARMV8M_HAVE_ITCM
-	select ARMV8M_HAVE_DTCM
+	select ARCH_HAVE_ITCM
+	select ARCH_HAVE_DTCM
 	select IMX9_HAVE_MU
 
 endchoice # i.MX9 Core Selection

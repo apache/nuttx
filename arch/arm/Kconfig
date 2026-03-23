@@ -214,8 +214,8 @@ config ARCH_CHIP_GD32H7
 	select ARM_HAVE_MPU_UNIFIED
 	select ARCH_HAVE_ICACHE
 	select ARCH_HAVE_DCACHE
-	select ARMV7M_HAVE_ITCM
-	select ARMV7M_HAVE_DTCM
+	select ARCH_HAVE_ITCM
+	select ARCH_HAVE_DTCM
 	select ARMV7M_HAVE_STACKCHECK
 	select ARM_MPU
 	---help---
@@ -956,8 +956,8 @@ config ARCH_CHIP_MX8MP
 	select ARM_HAVE_MPU_UNIFIED
 	select ARCH_HAVE_ICACHE
 	select ARCH_HAVE_DCACHE
-	select ARMV7M_HAVE_ITCM
-	select ARMV7M_HAVE_DTCM
+	select ARCH_HAVE_ITCM
+	select ARCH_HAVE_DTCM
 	select ARMV7M_HAVE_STACKCHECK
 	---help---
 		NXP i.MX8MP (ARM Cortex-M7) architectures

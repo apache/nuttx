@@ -134,7 +134,7 @@ static inline void stm32_tcmenable(void)
 
   /* Enabled/disabled ITCM */
 
-#ifdef CONFIG_ARMV7M_ITCM
+#ifdef CONFIG_ARCH_ITCM
   regval  = NVIC_TCMCR_EN | NVIC_TCMCR_RMW | NVIC_TCMCR_RETEN;
 #else
   regval  = getreg32(NVIC_ITCMCR);
@@ -144,7 +144,7 @@ static inline void stm32_tcmenable(void)
 
   /* Enabled/disabled DTCM */
 
-#ifdef CONFIG_ARMV7M_DTCM
+#ifdef CONFIG_ARCH_DTCM
   /* As DTCM RAM on STM32F7 does not have ECC, so do not enable
    * read-modify-write.
    */
@@ -158,7 +158,7 @@ static inline void stm32_tcmenable(void)
 
   UP_MB();
 
-#ifdef CONFIG_ARMV7M_ITCM
+#ifdef CONFIG_ARCH_ITCM
   /* Copy TCM code from flash to ITCM */
 
 #warning Missing logic

@@ -770,8 +770,8 @@ Configuration sub-directories
        CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
        CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 
-       # CONFIG_ARMV7M_ITCM is not set       : Support not yet in place
-       # CONFIG_ARMV7M_DTCM is not set       : Support not yet in place
+       # CONFIG_ARCH_ITCM is not set       : Support not yet in place
+       # CONFIG_ARCH_DTCM is not set       : Support not yet in place
 
        Stack sizes are also large to simplify the bring-up and should be
        tuned for better memory usages.
