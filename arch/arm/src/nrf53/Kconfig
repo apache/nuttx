@@ -497,8 +497,7 @@ config NRF53_CACHE
 		in-tree progmem driver handles this, but code outside the kernel
 		that programs flash, or a board that maps QSPI into the XIP
 		window and writes it, must invalidate the cache itself. Left off
-		by default for that reason, matching ARMV7M_ICACHE and
-		ARMV8M_ICACHE/DCACHE.
+		by default for that reason, matching ARCH_ICACHE and ARCH_DCACHE.
 
 config NRF53_FLASH_PREFETCH
 	bool "Enable FLASH Pre-fetch"

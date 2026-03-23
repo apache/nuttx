@@ -52,8 +52,8 @@
 
 /* Cache line sizes for Cortex-M55 (32 bytes). */
 
-#define ARMV8M_ICACHE_LINESIZE 32
-#define ARMV8M_DCACHE_LINESIZE 32
+#define ARCH_ICACHE_LINESIZE 32
+#define ARCH_DCACHE_LINESIZE 32
 
 /* DMA instances for the common GPDMA driver: DMA1 is GPDMA1, DMA2 is
  * HPDMA1.  Both have 16 channels with one interrupt per channel.

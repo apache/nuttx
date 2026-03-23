@@ -335,20 +335,14 @@
 #  error "The Ethernet DMA buffers must be word aligned"
 #endif
 
-#ifdef ARMV8M_DCACHE_LINESIZE
-#  define ETH_DCACHE_LINESIZE ARMV8M_DCACHE_LINESIZE
-#else
-#  define ETH_DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
-#endif
-
 /* With the D-Cache, the data of each IOB must fill whole D-Cache lines:
  * the RX DMA corrupts other data in the lines of its buffers, also in the
  * write-through mode.
  */
 
-#if (defined(CONFIG_ARMV7M_DCACHE) || defined(CONFIG_ARMV8M_DCACHE)) && \
-    ((CONFIG_IOB_ALIGNMENT % ETH_DCACHE_LINESIZE) != 0 || \
-     (CONFIG_IOB_BUFSIZE % ETH_DCACHE_LINESIZE) != 0 || \
+#if defined(CONFIG_ARCH_DCACHE) && \
+    ((CONFIG_IOB_ALIGNMENT % ARCH_DCACHE_LINESIZE) != 0 || \
+     (CONFIG_IOB_BUFSIZE % ARCH_DCACHE_LINESIZE) != 0 || \
      defined(CONFIG_IOB_ALLOC))
 #  error "The IOBs must be aligned to the D-Cache lines"
 #endif
@@ -403,7 +397,7 @@
  * The TX and RX descriptors are 16 bytes in size
  */
 
-#define DMA_BUFFER_MASK    (ETH_DCACHE_LINESIZE - 1)
+#define DMA_BUFFER_MASK    (ARCH_DCACHE_LINESIZE - 1)
 #define DMA_ALIGN_UP(n)    (((n) + DMA_BUFFER_MASK) & ~DMA_BUFFER_MASK)
 
 /* The RX descriptor errors that make a received frame unusable */
@@ -908,9 +902,9 @@ struct stm32_ethmac_s
 /* Descriptor allocations */
 
 static union stm32_desc_u g_rxtable[RXTABLE_SIZE]
-aligned_data(ETH_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static union stm32_desc_u g_txtable[TXTABLE_SIZE]
-aligned_data(ETH_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 
 /* These are the pre-allocated Ethernet device structures */
 

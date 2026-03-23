@@ -206,19 +206,13 @@ const struct trace_msg_t g_usb_trace_strings_intdecode[] =
 };
 #endif
 
-#if defined(CONFIG_ARMV7M_DCACHE)
-#  define USB_DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
-#elif defined(CONFIG_ARMV8M_DCACHE)
-#  define USB_DCACHE_LINESIZE ARMV8M_DCACHE_LINESIZE
-#endif
-
-#if defined(CONFIG_ARMV7M_DCACHE) || defined(CONFIG_ARMV8M_DCACHE)
+#if defined(CONFIG_ARCH_DCACHE)
 #  define cache_aligned_alloc(s) \
-     kmm_memalign(USB_DCACHE_LINESIZE, \
-                  (((s) + USB_DCACHE_LINESIZE - 1) & \
-                   ~(USB_DCACHE_LINESIZE - 1)))
-#  define CACHE_ALIGNED_DATA     aligned_data(USB_DCACHE_LINESIZE)
-#  define DCACHE_LINEMASK        (USB_DCACHE_LINESIZE - 1)
+     kmm_memalign(ARCH_DCACHE_LINESIZE, \
+                  (((s) + ARCH_DCACHE_LINESIZE - 1) & \
+                   ~(ARCH_DCACHE_LINESIZE - 1)))
+#  define CACHE_ALIGNED_DATA     aligned_data(ARCH_DCACHE_LINESIZE)
+#  define DCACHE_LINEMASK        (ARCH_DCACHE_LINESIZE - 1)
 #  define DCACHE_ALIGN_UP(a)     (((a) + DCACHE_LINEMASK) & ~DCACHE_LINEMASK)
 #  define IS_CACHE_ALIGNED(x,y) \
      (((uintptr_t)(x) & DCACHE_LINEMASK) == 0 && \
@@ -791,7 +785,7 @@ static inline void imxrt_writedtd(struct imxrt_dtd_s *dtd,
                                   const uint8_t *data,
                                   uint32_t nbytes)
 {
-#if defined(CONFIG_ARMV7M_DCACHE)
+#if defined(CONFIG_ARCH_DCACHE)
   DEBUGASSERT(data == NULL ||
               IS_CACHE_ALIGNED(data, DCACHE_ALIGN_UP(nbytes)));
 #endif

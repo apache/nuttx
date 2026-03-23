@@ -45,8 +45,8 @@
  * Pre-processor Definitions
  *****************************************************************************/
 
-#ifndef ARMV7M_DCACHE_LINESIZE
-#  define ARMV7M_DCACHE_LINESIZE 32
+#ifndef ARCH_DCACHE_LINESIZE
+#  define ARCH_DCACHE_LINESIZE 32
 #endif
 
 /* One entry each way. A ring deeper than that would only let a second
@@ -59,7 +59,7 @@
  * lines and shares them with nothing.
  */
 
-#define CAAM_RNG_BLOCKLEN     ARMV7M_DCACHE_LINESIZE
+#define CAAM_RNG_BLOCKLEN     ARCH_DCACHE_LINESIZE
 
 #define CAAM_DESC_WORDS       8
 
@@ -95,16 +95,16 @@
  */
 
 static uint32_t g_input_ring[CAAM_RING_ENTRIES]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static uint32_t g_output_ring[CAAM_RING_ENTRIES * 2]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static uint32_t g_desc[CAAM_DESC_WORDS]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static uint8_t g_rngbuf[CAAM_RNG_BLOCKLEN]
-  aligned_data(ARMV7M_DCACHE_LINESIZE);
+  aligned_data(ARCH_DCACHE_LINESIZE);
 
 static bool g_initialized;
 

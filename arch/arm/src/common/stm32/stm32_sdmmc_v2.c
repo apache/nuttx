@@ -171,22 +171,8 @@
 
 /* Data cache maintenance for ARMv7-M and ARMv8-M cores */
 
-#if defined(CONFIG_ARMV7M_DCACHE)
-#  define SDMMC_HAVE_DCACHE 1
-#  if defined(CONFIG_ARMV7M_DCACHE_WRITETHROUGH)
-#    define SDMMC_DCACHE_WRITETHROUGH 1
-#  endif
-#elif defined(CONFIG_ARMV8M_DCACHE)
-#  define SDMMC_HAVE_DCACHE 1
-#  if defined(CONFIG_ARMV8M_DCACHE_WRITETHROUGH)
-#    define SDMMC_DCACHE_WRITETHROUGH 1
-#  endif
-#endif
-
-#if defined(ARMV7M_DCACHE_LINESIZE)
-#  define SDMMC_DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
-#elif defined(ARMV8M_DCACHE_LINESIZE)
-#  define SDMMC_DCACHE_LINESIZE ARMV8M_DCACHE_LINESIZE
+#if defined(ARCH_DCACHE_LINESIZE)
+#  define SDMMC_DCACHE_LINESIZE ARCH_DCACHE_LINESIZE
 #else
 #  define SDMMC_DCACHE_LINESIZE 32
 #endif
@@ -3237,7 +3223,7 @@ errout_with_waitints:
         {
           DEBUGASSERT(priv->receivecnt <= SDMMC_IDMA_BUFFER_SIZE);
 
-#  if defined(SDMMC_HAVE_DCACHE)
+#  if defined(CONFIG_ARCH_DCACHE)
           up_invalidate_dcache((uintptr_t)priv->sdmmc_idmabuffer,
                                (uintptr_t)priv->sdmmc_idmabuffer +
                                priv->receivecnt);
@@ -3392,7 +3378,7 @@ static bool stm32_idma_bounce_required(struct stm32_dev_s *priv,
       return true;
     }
 
-#if defined(SDMMC_HAVE_DCACHE)
+#if defined(CONFIG_ARCH_DCACHE)
   return (start & (SDMMC_DCACHE_LINESIZE - 1)) != 0 ||
          (buflen & (SDMMC_DCACHE_LINESIZE - 1)) != 0;
 #else
@@ -3453,7 +3439,7 @@ static int stm32_dmapreflight(struct sdio_dev_s *dev,
       return -EFAULT;
     }
 
-#if defined(SDMMC_HAVE_DCACHE) && !defined(SDMMC_DCACHE_WRITETHROUGH)
+#if defined(CONFIG_ARCH_DCACHE) && !defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
   /* buffer alignment is required for DMA transfers with dcache in buffered
    * mode (not write-through) because a) arch_invalidate_dcache could lose
    * buffered writes and b) arch_flush_dcache could corrupt adjacent memory
@@ -3516,7 +3502,7 @@ static int stm32_dmarecvsetup(struct sdio_dev_s *dev,
   priv->bounce_rx = stm32_idma_bounce_required(priv, buffer, buflen);
   priv->unaligned_rx = false;
 
-#  if defined(SDMMC_HAVE_DCACHE)
+#  if defined(CONFIG_ARCH_DCACHE)
   if (priv->bounce_rx)
     {
       up_invalidate_dcache((uintptr_t)priv->sdmmc_idmabuffer,
@@ -3528,7 +3514,7 @@ static int stm32_dmarecvsetup(struct sdio_dev_s *dev,
     }
 #  endif
 #else
-#  if defined(SDMMC_HAVE_DCACHE)
+#  if defined(CONFIG_ARCH_DCACHE)
   if (((uintptr_t)buffer & (SDMMC_DCACHE_LINESIZE - 1)) != 0 ||
       (buflen & (SDMMC_DCACHE_LINESIZE - 1)) != 0)
     {
@@ -3658,8 +3644,8 @@ static int stm32_dmasendsetup(struct sdio_dev_s *dev,
 
   /* Flush cache to physical memory when not in DTCM memory */
 
-#if defined(SDMMC_HAVE_DCACHE) && \
-      !defined(SDMMC_DCACHE_WRITETHROUGH)
+#if defined(CONFIG_ARCH_DCACHE) && \
+      !defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
 #  if defined(DTCM_START)
   if ((uintptr_t)dma_buffer < DTCM_START ||
       (uintptr_t)dma_buffer + buflen > DTCM_END)

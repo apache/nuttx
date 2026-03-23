@@ -141,14 +141,14 @@
 
 /* Data cache maintenance */
 
-#if defined(CONFIG_ARMV7M_DCACHE)
+#if defined(CONFIG_ARCH_DCACHE)
 #  define SDIO_HAVE_DCACHE 1
-#  if defined(CONFIG_ARMV7M_DCACHE_WRITETHROUGH)
+#  if defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
 #    define SDIO_DCACHE_WRITETHROUGH 1
 #  endif
 #endif
 
-#define SDIO_DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
+#define SDIO_DCACHE_LINESIZE ARCH_DCACHE_LINESIZE
 
 /* Memory that the IDMA uses: the AXI SRAM, with the part of the shared RAM
  * given to it, and SRAM0/1 (SDIO1 only).

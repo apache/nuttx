@@ -44,7 +44,7 @@
  * not be cacheable.
  */
 
-#if defined(CONFIG_STM32_LTDC) && defined(CONFIG_ARMV8M_DCACHE)
+#if defined(CONFIG_STM32_LTDC) && defined(CONFIG_ARCH_DCACHE)
 #  ifndef CONFIG_ARM_MPU
 #    error "The LTDC framebuffer with the D-cache needs CONFIG_ARM_MPU"
 #  endif

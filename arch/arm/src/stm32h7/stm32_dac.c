@@ -779,7 +779,7 @@ static int stm32_dac_ioctl(struct dac_dev_s *dev, int cmd, unsigned long arg)
 
         uint32_t len = chan->buffer_len * sizeof(uint16_t);
         memcpy(chan->dmabuffer, buffer, len);
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
         up_clean_dcache((uintptr_t)chan->dmabuffer,
                         (uintptr_t)chan->dmabuffer + len);
 #endif
@@ -828,7 +828,7 @@ static int stm32_dac_ioctl(struct dac_dev_s *dev, int cmd, unsigned long arg)
         uint16_t *dst = chan->dmabuffer + req->half * half_len;
 
         memcpy(dst, req->buffer, half_len * sizeof(uint16_t));
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
         up_clean_dcache((uintptr_t)dst,
                         (uintptr_t)dst + half_len * sizeof(uint16_t));
 #endif
@@ -988,7 +988,7 @@ static void stm32_dac_dma_start(struct stm32_chan_s *chan, bool halfint)
 
   chan->result = -EBUSY;
 
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   up_clean_dcache((uintptr_t)chan->dmabuffer,
                   (uintptr_t)chan->dmabuffer +
                   chan->buffer_len * sizeof(uint16_t));

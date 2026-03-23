@@ -124,7 +124,7 @@
 #  ifndef CONFIG_SAMV7_SERIAL_RXDMA_BUFFER
 #    define CONFIG_SAMV7_SERIAL_RXDMA_BUFFER 128
 #  endif
-#define RXDMA_CACHE_SIZE    (ARMV7M_DCACHE_LINESIZE/sizeof(uint32_t))
+#define RXDMA_CACHE_SIZE    (ARCH_DCACHE_LINESIZE/sizeof(uint32_t))
 #define RXDMA_MUTIPLE       (sizeof(uint32_t) > RXDMA_CACHE_SIZE ? \
                              sizeof(uint32_t) : RXDMA_CACHE_SIZE)
 #define RXDMA_MUTIPLE_MASK  (RXDMA_MUTIPLE - 1)
@@ -615,7 +615,7 @@ static char g_uart0rxbuffer[CONFIG_UART0_RXBUFSIZE];
 static char g_uart0txbuffer[CONFIG_UART0_TXBUFSIZE];
 #  ifdef CONFIG_UART0_RXDMA
 static uint32_t g_uart0rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_uart0rxdesc[2];
 #  endif
 #endif
@@ -624,7 +624,7 @@ static char g_uart1rxbuffer[CONFIG_UART1_RXBUFSIZE];
 static char g_uart1txbuffer[CONFIG_UART1_TXBUFSIZE];
 #  ifdef CONFIG_UART1_RXDMA
 static uint32_t g_uart1rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_uart1rxdesc[2];
 #  endif
 #endif
@@ -633,7 +633,7 @@ static char g_uart2rxbuffer[CONFIG_UART2_RXBUFSIZE];
 static char g_uart2txbuffer[CONFIG_UART2_TXBUFSIZE];
 #  ifdef CONFIG_UART2_RXDMA
 static uint32_t g_uart2rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_uart2rxdesc[2];
 #  endif
 #endif
@@ -642,7 +642,7 @@ static char g_uart3rxbuffer[CONFIG_UART3_RXBUFSIZE];
 static char g_uart3txbuffer[CONFIG_UART3_TXBUFSIZE];
 #  ifdef CONFIG_UART3_RXDMA
 static uint32_t g_uart3rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_uart3rxdesc[2];
 #  endif
 #endif
@@ -651,7 +651,7 @@ static char g_uart4rxbuffer[CONFIG_UART4_RXBUFSIZE];
 static char g_uart4txbuffer[CONFIG_UART4_TXBUFSIZE];
 #  ifdef CONFIG_UART4_RXDMA
 static uint32_t g_uart4rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_uart4rxdesc[2];
 #  endif
 #endif
@@ -660,7 +660,7 @@ static char g_usart0rxbuffer[CONFIG_USART0_RXBUFSIZE];
 static char g_usart0txbuffer[CONFIG_USART0_TXBUFSIZE];
 #  ifdef CONFIG_USART0_RXDMA
 static uint32_t g_usart0rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_usart0rxdesc[2];
 #  endif
 #endif
@@ -669,7 +669,7 @@ static char g_usart1rxbuffer[CONFIG_USART1_RXBUFSIZE];
 static char g_usart1txbuffer[CONFIG_USART1_TXBUFSIZE];
 #  ifdef CONFIG_USART1_RXDMA
 static uint32_t g_usart1rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_usart1rxdesc[2];
 #  endif
 #endif
@@ -678,7 +678,7 @@ static char g_usart2rxbuffer[CONFIG_USART2_RXBUFSIZE];
 static char g_usart2txbuffer[CONFIG_USART2_TXBUFSIZE];
 #  ifdef CONFIG_USART2_RXDMA
 static uint32_t g_usart2rxbuf[2][RXDMA_BUFFER_SIZE]
-aligned_data(ARMV7M_DCACHE_LINESIZE);
+aligned_data(ARCH_DCACHE_LINESIZE);
 static struct chnext_view1_s g_usart2rxdesc[2];
 #  endif
 #endif

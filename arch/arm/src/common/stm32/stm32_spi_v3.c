@@ -167,10 +167,8 @@
 #    error "Unknown STM32 DMA"
 #  endif
 
-#  if defined(ARMV7M_DCACHE_LINESIZE)
-#    define SPIDMA_DCACHE_LINESIZE ARMV7M_DCACHE_LINESIZE
-#  elif defined(ARMV8M_DCACHE_LINESIZE)
-#    define SPIDMA_DCACHE_LINESIZE ARMV8M_DCACHE_LINESIZE
+#  if defined(ARCH_DCACHE_LINESIZE)
+#    define SPIDMA_DCACHE_LINESIZE ARCH_DCACHE_LINESIZE
 #  else
 #    define SPIDMA_DCACHE_LINESIZE 4  /* No D-cache: one word for rxdummy */
 #  endif
@@ -179,7 +177,7 @@
  * the D-cache line size
  */
 
-#  if defined(CONFIG_ARMV7M_DCACHE) || defined(CONFIG_ARMV8M_DCACHE)
+#  if defined(CONFIG_ARCH_DCACHE)
 #    define SPIDMA_BUFFER_MASK   (SPIDMA_DCACHE_LINESIZE - 1)
 #    define SPIDMA_SIZE(b) (((b) + SPIDMA_BUFFER_MASK) & ~SPIDMA_BUFFER_MASK)
 #    define SPIDMA_BUF_ALIGN   aligned_data(SPIDMA_DCACHE_LINESIZE)

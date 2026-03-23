@@ -40,7 +40,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifndef CONFIG_ARMV7M_DCACHE
+#ifndef CONFIG_ARCH_DCACHE
   /*  With Dcache off:
    *  Cacheable (MPU_RASR_C) and Bufferable (MPU_RASR_B) needs to be off
    */
@@ -49,7 +49,7 @@
 #  define RASR_B_VALUE  0
 #  define RASR_C_VALUE  0
 #else
-#  ifndef CONFIG_ARMV7M_DCACHE_WRITETHROUGH
+#  ifndef CONFIG_ARCH_DCACHE_WRITETHROUGH
   /*  With Dcache on:
    *  Cacheable (MPU_RASR_C) and Bufferable (MPU_RASR_B) needs to be on
    */
@@ -105,7 +105,7 @@ void s32k3xx_mpuinitialize(void)
 
   mpu_showtype();
 
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   /* Memory barrier */
 
   UP_DMB();

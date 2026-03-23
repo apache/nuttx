@@ -764,9 +764,9 @@ Configuration sub-directories
 
     5. Performance-related Configuration settings:
 
-       CONFIG_ARMV7M_ICACHE=y                : Instruction cache is enabled
-       CONFIG_ARMV7M_DCACHE=y                : Data cache is enabled
-       CONFIG_ARMV7M_DCACHE_WRITETHROUGH=n   : Write back mode
+       CONFIG_ARCH_ICACHE=y                : Instruction cache is enabled
+       CONFIG_ARCH_DCACHE=y                : Data cache is enabled
+       CONFIG_ARCH_DCACHE_WRITETHROUGH=n   : Write back mode
        CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
        CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 

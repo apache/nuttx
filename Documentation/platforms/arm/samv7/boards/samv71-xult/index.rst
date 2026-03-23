@@ -567,7 +567,7 @@ configuration options were enabled to test the on-chip FLASH support: ::
 
 D-Cache must be configured in write-through mode: ::
 
-  CONFIG_ARMV7M_DCACHE_WRITETHROUGH=y
+  CONFIG_ARCH_DCACHE_WRITETHROUGH=y
 
 The total FLASH on the SAMV71 is organized as 128KB/sector x 16 sectors
 = 2MB.  The sectors are all uniform (except for sector zero which will
@@ -961,7 +961,7 @@ settings:
 As noted above, this driver will not work correctly if the write back
 data cache is enabled. You must have: ::
 
-    CONFIG_ARMV7M_DCACHE_WRITETHROUGH=y
+    CONFIG_ARCH_DCACHE_WRITETHROUGH=y
 
 In order to be usable, you must all enabled some class driver(s) for the
 USBHS device controller.  Here, for example, is how to configure the CDC/ACM
@@ -2203,9 +2203,9 @@ netnsh
 
   9. Performance-related Configuration settings: ::
 
-         CONFIG_ARMV7M_ICACHE=y                : Instruction cache is enabled
-         CONFIG_ARMV7M_DCACHE=y                : Data cache is enabled
-         CONFIG_ARMV7M_DCACHE_WRITETHROUGH=y   : Write through mode
+         CONFIG_ARCH_ICACHE=y                : Instruction cache is enabled
+         CONFIG_ARCH_DCACHE=y                : Data cache is enabled
+         CONFIG_ARCH_DCACHE_WRITETHROUGH=y   : Write through mode
          CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
          CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 
@@ -2399,9 +2399,9 @@ nsh
 
   8. Performance-related Configuration settings: ::
 
-       CONFIG_ARMV7M_ICACHE=y                : Instruction cache is enabled
-       CONFIG_ARMV7M_DCACHE=y                : Data cache is enabled
-       CONFIG_ARMV7M_DCACHE_WRITETHROUGH=n   : Write back mode
+       CONFIG_ARCH_ICACHE=y                : Instruction cache is enabled
+       CONFIG_ARCH_DCACHE=y                : Data cache is enabled
+       CONFIG_ARCH_DCACHE_WRITETHROUGH=n   : Write back mode
        CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
        CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 

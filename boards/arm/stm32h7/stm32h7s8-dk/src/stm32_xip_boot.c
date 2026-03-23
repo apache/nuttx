@@ -119,10 +119,10 @@ static void xip_jump(const struct xip_vector_s *vector)
       putreg32(0xffffffff, NVIC_IRQ_CLRPEND(i));
     }
 
-#ifdef CONFIG_ARMV7M_DCACHE
+#ifdef CONFIG_ARCH_DCACHE
   up_disable_dcache();
 #endif
-#ifdef CONFIG_ARMV7M_ICACHE
+#ifdef CONFIG_ARCH_ICACHE
   up_disable_icache();
 #endif
 

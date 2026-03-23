@@ -178,7 +178,7 @@ void usbdev_dma_free(void *mem)
 #ifdef CONFIG_FAT_DMAMEMORY
 void *fat_dma_alloc(size_t size)
 {
-  return kmm_memalign(ARMV7M_DCACHE_LINESIZE, size);
+  return kmm_memalign(ARCH_DCACHE_LINESIZE, size);
 }
 
 void fat_dma_free(void *memory, size_t size)

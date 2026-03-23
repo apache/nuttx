@@ -861,8 +861,8 @@ static bool gd32_spi_dma_usable(struct gd32_spidev_s *priv,
       return false;
     }
 
-#if defined(CONFIG_ARMV7M_DCACHE) && \
-    !defined(CONFIG_ARMV7M_DCACHE_WRITETHROUGH)
+#if defined(CONFIG_ARCH_DCACHE) && \
+    !defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
   /* With a write-back cache, invalidating a line that the receive buffer
    * shares with other data would lose the dirty data of the neighbours.
    */

@@ -991,7 +991,7 @@ static bool gd32_i2c_dma_usable(struct gd32_i2c_priv_s *priv,
       return false;
     }
 
-#if defined(CONFIG_ARMV7M_DCACHE) && !defined(CONFIG_ARMV7M_DCACHE_WRITETHROUGH)
+#if defined(CONFIG_ARCH_DCACHE) && !defined(CONFIG_ARCH_DCACHE_WRITETHROUGH)
   /* With a write-back cache, invalidating a line that the buffer shares
    * with other data would lose the dirty data of the neighbours.
    */

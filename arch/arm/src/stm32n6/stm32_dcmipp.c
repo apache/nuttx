@@ -1857,7 +1857,7 @@ static int dcmipp_set_buf(struct imgdata_s *data,
    */
 
   if (addr == NULL ||
-      ((uintptr_t)addr & (ARMV8M_DCACHE_LINESIZE - 1)) != 0 ||
+      ((uintptr_t)addr & (ARCH_DCACHE_LINESIZE - 1)) != 0 ||
       size < framesize)
     {
       return -EINVAL;
@@ -1909,7 +1909,7 @@ static int dcmipp_validate_frame_setting(struct imgdata_s *data,
    */
 
   if ((fmt->width * fmt->height * dcmipp_bypp(fmt->pixelformat)) %
-      ARMV8M_DCACHE_LINESIZE != 0)
+      ARCH_DCACHE_LINESIZE != 0)
     {
       return -EINVAL;
     }
@@ -2389,7 +2389,7 @@ static int dcmipp_p2_checkfmt(uint32_t pixelformat, uint32_t width,
    */
 
   if ((width * bypp) % 16 != 0 ||
-      (width * height * bypp) % ARMV8M_DCACHE_LINESIZE != 0)
+      (width * height * bypp) % ARCH_DCACHE_LINESIZE != 0)
     {
       return -EINVAL;
     }
@@ -2734,7 +2734,7 @@ static int dcmipp_p2_set_buf(struct imgdata_s *data,
   /* The buffer must be cache-line aligned, see dcmipp_set_buf() */
 
   if (addr == NULL ||
-      ((uintptr_t)addr & (ARMV8M_DCACHE_LINESIZE - 1)) != 0 ||
+      ((uintptr_t)addr & (ARCH_DCACHE_LINESIZE - 1)) != 0 ||
       framesize == 0 || size < framesize)
     {
       return -EINVAL;

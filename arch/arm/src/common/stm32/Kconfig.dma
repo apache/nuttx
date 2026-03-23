@@ -108,7 +108,7 @@ endif # STM32_DMA2D
 
 config STM32_DMACAPABLE_ASSUME_CACHE_ALIGNED
 	bool "Do not disqualify DMA capability based on cache alignment"
-	depends on STM32_COMMON_F7_H7 && STM32_DMACAPABLE && ARMV7M_DCACHE && !ARMV7M_DCACHE_WRITETHROUGH
+	depends on STM32_COMMON_F7_H7 && STM32_DMACAPABLE && ARCH_DCACHE && !ARCH_DCACHE_WRITETHROUGH
 	---help---
 		This option configures the stm32_dmacapable to not disqualify
 		DMA operations on memory that is not dcache aligned based solely
