@@ -53,8 +53,6 @@
 
 #define IGROUPR_SGI_SECURE_VAL 0x00000fffu
 
-#ifdef CONFIG_ARM_HAVE_GICv2
-
 /****************************************************************************
  * Private Data
  ****************************************************************************/
@@ -921,5 +919,3 @@ int up_get_legacy_irq(uint32_t devfn, uint8_t line, uint8_t pin)
 
   return -ENOTSUP;
 }
-
-#endif /* CONFIG_ARM_HAVE_GICv2 */
