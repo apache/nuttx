@@ -179,7 +179,7 @@ static inline void rcc_enableahb1(void)
   regval |= RCC_AHB1ENR_BKPSRAMEN;
 #endif
 
-#ifdef CONFIG_ARMV7M_DTCM
+#ifdef CONFIG_ARCH_DTCM
   /* DTCM data RAM clock enable */
 
   regval |= RCC_AHB1ENR_DTCMRAMEN;
@@ -218,7 +218,7 @@ static inline void rcc_enableahb1(void)
 #endif
 
 #ifdef CONFIG_STM32_OTGFSHS
-#  if defined(CONFIG_STM32_INTERNAL_ULPI) ||
+#  if defined(CONFIG_STM32_INTERNAL_ULPI) || \
       defined(CONFIG_STM32_EXTERNAL_ULPI)
 
   /* Enable clocking for  USB OTG HS and external PHY */

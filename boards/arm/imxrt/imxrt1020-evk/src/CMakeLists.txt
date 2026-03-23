@@ -55,7 +55,7 @@ endif()
 
 target_sources(board PRIVATE ${SRCS})
 
-if(NOT CONFIG_ARMV7M_DTCM)
+if(NOT CONFIG_ARCH_DTCM)
   set_property(GLOBAL PROPERTY LD_SCRIPT
                                "${NUTTX_BOARD_DIR}/scripts/flash-ocram.ld")
 endif()

@@ -614,7 +614,7 @@ endchoice # DTCM size taken from the shared RAM
 config GD32H7_DTCM_HEAP
 	bool "Add the DTCM to the heap"
 	default n
-	depends on ARMV7M_DTCM
+	depends on ARCH_DTCM
 	---help---
 		Add the DTCM as a separate heap region (CONFIG_MM_REGIONS must
 		allow it).  Only the CPU and the MDMA (AHBS port) reach the

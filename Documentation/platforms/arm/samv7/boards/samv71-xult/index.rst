@@ -2209,8 +2209,8 @@ netnsh
          CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
          CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 
-         # CONFIG_ARMV7M_ITCM is not set       : Support not yet in place
-         # CONFIG_ARMV7M_DTCM is not set       : Support not yet in place
+         # CONFIG_ARCH_ITCM is not set       : Support not yet in place
+         # CONFIG_ARCH_DTCM is not set       : Support not yet in place
 
      I- and D-Caches are enabled but the D-Cache must be enabled in write-
      through mode.  This is to work around issues with the RX and TX
@@ -2405,8 +2405,8 @@ nsh
        CONFIG_ARCH_FPU=y                     : H/W floating point support is enabled
        CONFIG_ARCH_DPFPU=y                   : 64-bit H/W floating point support is enabled
 
-       # CONFIG_ARMV7M_ITCM is not set       : Support not yet in place
-       # CONFIG_ARMV7M_DTCM is not set       : Support not yet in place
+       # CONFIG_ARCH_ITCM is not set       : Support not yet in place
+       # CONFIG_ARCH_DTCM is not set       : Support not yet in place
 
        Stack sizes are also large to simplify the bring-up and should be
        tuned for better memory usages.
