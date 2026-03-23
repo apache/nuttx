@@ -994,7 +994,7 @@ config GDBSTUB_NETDEV_PORT
 		The RX CAN ID is GDBSTUB_NETDEV_PORT + 1.
 
 config GDBSTUB_NETDEV_PANIC_TIMEOUT
-	int "GDBSTUB netdev panic timeout"
+	int "LIBC_GDBSTUB netdev panic timeout"
 	default 10
 	---help---
 		Timeout in seconds to wait for GDB connection during panic.
