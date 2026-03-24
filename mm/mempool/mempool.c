@@ -449,7 +449,7 @@ static inline_function void mempool_try_init(FAR struct mempool_s *pool)
 
 int mempool_init(FAR struct mempool_s *pool)
 {
-  static mutex_t g_mempool_init_lock = NXMUTEX_INITIALIZER;
+  static spinlock_t g_mempool_init_lock = SP_UNLOCKED;
   size_t blocksize;
   int ret = OK;
 
@@ -466,7 +466,9 @@ int mempool_init(FAR struct mempool_s *pool)
 
   if (!pool->init)
     {
-      nxmutex_lock(&g_mempool_init_lock);
+      irqstate_t flags;
+
+      flags = spin_lock_irqsave_notrace(&g_mempool_init_lock);
       if (!pool->init)
         {
 #ifdef CONFIG_PERCPU_SECTION
@@ -567,7 +569,7 @@ int mempool_init(FAR struct mempool_s *pool)
             }
         }
 
-      nxmutex_unlock(&g_mempool_init_lock);
+      spin_unlock_irqrestore_notrace(&g_mempool_init_lock, flags);
     }
 
   return ret;
