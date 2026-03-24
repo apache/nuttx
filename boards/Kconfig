@@ -4114,6 +4114,13 @@ config ARCH_BOARD_VERSATILE_PB
 		ARM Versatile Platform Baseboard (VersatilePB) with ARM926EJ-S
 		processor.  Supports QEMU emulation via qemu-system-arm -M versatilepb.
 
+config ARCH_BOARD_REALVIEW_EB
+	bool "ARM RealView Emulation Baseboard"
+	depends on ARCH_CHIP_REALVIEW
+	---help---
+		ARM RealView Emulation Baseboard with ARM926EJ-S or ARM1136
+		processor.  Supports QEMU emulation via qemu-system-arm -M realview-eb.
+
 config ARCH_BOARD_Z16F2800100ZCOG
 	bool "Zilog Z16F2800100ZCOG Development Kit"
 	depends on ARCH_CHIP_Z16F2811
@@ -4783,6 +4790,7 @@ config ARCH_BOARD
 	default "frdm-mcxn236"                 if ARCH_BOARD_FRDM_MCXN236
 	default "devebox-stm32h743"            if ARCH_BOARD_DEVEBOX_STM32H743
 	default "versatile-pb"              if ARCH_BOARD_VERSATILE_PB
+	default "realview-eb"               if ARCH_BOARD_REALVIEW_EB
 
 comment "Common Board Options"
 
@@ -4940,6 +4948,9 @@ source "boards/arm/rtl8730e/rtl8730e_evb/Kconfig"
 endif
 if ARCH_BOARD_VERSATILE_PB
 source "boards/arm/versatile/versatile-pb/Kconfig"
+endif
+if ARCH_BOARD_REALVIEW_EB
+source "boards/arm/realview/realview-eb/Kconfig"
 endif
 if ARCH_BOARD_QEMU_ARMV8A
 source "boards/arm64/qemu/qemu-armv8a/Kconfig"

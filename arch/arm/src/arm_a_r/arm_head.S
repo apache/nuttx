@@ -50,10 +50,14 @@
 #  include "chip.h"
 #endif
 
-#if __ARM_ARCH < 7
-/* ARMv5 does not have the isb instruction, define as empty */
+#if __ARM_ARCH < 6
+/* ARMv4T/ARMv5 do not have an instruction synchronization barrier. */
 
 #  define isb
+#elif __ARM_ARCH == 6
+/* ARMv6 provides the instruction synchronization barrier through CP15 */
+
+#  define isb mcr p15, 0, r0, c7, c5, 4
 #endif
 
 #ifndef IDLE_STACK_BASE

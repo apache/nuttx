@@ -944,6 +944,13 @@ config ARCH_CHIP_VERSATILE
 	---help---
 		ARM Versatile Platform Baseboard (ARM926EJ-S)
 
+config ARCH_CHIP_REALVIEW
+	bool "ARM RealView"
+	select ARCH_HAVE_LOWVECTORS
+	---help---
+		ARM RealView Emulation Baseboard.
+		Supports QEMU emulation via qemu-system-arm -M realview-eb.
+
 config ARCH_CHIP_XMC4
 	bool "Infineon XMC4xxx"
 	select ARCH_CORTEXM4
@@ -1542,7 +1549,8 @@ config ARM_GIC_VERSION
 	default 1 if ARCH_CORTEXA5 || ARCH_CORTEXA8
 	default 2
 	range 1 4
-	depends on ARCH_ARMV7A || ARCH_ARMV7R || ARCH_ARMV8R || ARCH_ARMV8A
+	depends on ARCH_ARMV7A || ARCH_ARMV7R || ARCH_ARMV8R || \
+		ARCH_ARMV8A || ARCH_CHIP_REALVIEW
 	---help---
 		Version of Generic Interrupt Controller (GIC) supported.
 
@@ -1639,6 +1647,7 @@ config ARCH_CHIP
 	default "rzv2h"		if ARCH_CHIP_RZV2H
 	default "rm57"		if ARCH_CHIP_RM57
 	default "versatile"	if ARCH_CHIP_VERSATILE
+	default "realview"	if ARCH_CHIP_REALVIEW
 	default "xmc4"		if ARCH_CHIP_XMC4
 	default "mx8mp"		if ARCH_CHIP_MX8MP
 	default "cxd56xx"	if ARCH_CHIP_CXD56XX
@@ -2509,6 +2518,9 @@ source "arch/arm/src/rm57/Kconfig"
 endif
 if ARCH_CHIP_VERSATILE
 source "arch/arm/src/versatile/Kconfig"
+endif
+if ARCH_CHIP_REALVIEW
+source "arch/arm/src/realview/Kconfig"
 endif
 if ARCH_CHIP_XMC4
 source "arch/arm/src/xmc4/Kconfig"
