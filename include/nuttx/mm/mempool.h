@@ -128,7 +128,7 @@
                                                    dynalloc, throttle, \
                                                    alignsize, attr) \
   static DEFINE_PER_CPU_BSS_BMP(char, CONCATENATE(name, _buffer) \
-  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE] \
+  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE]) \
   aligned_data(alignsize) attr; \
   static DEFINE_PER_CPU_BMP(struct mempool_s, name) = \
     { \
