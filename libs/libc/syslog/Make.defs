@@ -22,11 +22,7 @@
 
 # Add the internal C files to the build
 
-CSRCS += lib_openlog.c lib_setlogmask.c
-
-ifeq ($(CONFIG_SYSLOG),y)
-CSRCS += lib_syslog.c
-endif
+CSRCS += lib_openlog.c lib_setlogmask.c lib_syslog.c
 
 ifeq ($(CONFIG_SYSLOG_NONE),y)
 CSRCS += lib_syslog_none.c

@@ -20,11 +20,7 @@
 #
 # ##############################################################################
 
-target_sources(c PRIVATE lib_openlog.c lib_setlogmask.c)
-
-if(CONFIG_SYSLOG)
-  target_sources(c PRIVATE lib_syslog.c)
-endif()
+target_sources(c PRIVATE lib_openlog.c lib_setlogmask.c lib_syslog.c)
 
 if(CONFIG_SYSLOG_NONE)
   target_sources(c PRIVATE lib_syslog_none.c)
