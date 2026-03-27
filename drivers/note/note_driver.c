@@ -1222,6 +1222,9 @@ void sched_note_suspend(FAR struct tcb_s *tcb)
 {
   struct note_suspend_s note;
   FAR struct note_driver_s **driver;
+#if CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE > 0
+  int n;
+#endif
   bool formatted = false;
 
   note_drivers_initialize();
@@ -1247,9 +1250,21 @@ void sched_note_suspend(FAR struct tcb_s *tcb)
       if (!formatted)
         {
           formatted = true;
-          note_common(tcb, &note.nsu_cmn, sizeof(struct note_suspend_s),
-                      NOTE_SUSPEND);
+          note_common(tcb, &note.nsu_cmn,
+                      sizeof(struct note_suspend_s), NOTE_SUSPEND);
           note.nsu_state = tcb->task_state;
+#if CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE > 0
+          n = sched_backtrace(tcb->pid,
+                (FAR void **)note.nsu_backtrace,
+                CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE,
+                2);
+          if (n < CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE)
+            {
+              memset(&note.nsu_backtrace[n], 0,
+                (CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE
+                 - n) * sizeof(uintptr_t));
+            }
+#endif
         }
 
       /* Add the note to circular buffer */
