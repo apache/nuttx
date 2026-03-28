@@ -57,7 +57,7 @@ NUTTX = $(call CONVERT_PATH,$(TOPDIR)$(DELIM)nuttx$(EXEEXT))
 # there are a fews that must be included because they
 # are called only from the host OS-specific logic(HOSTOBJS)
 
-REQUIREDSRCS = sim_head.c sim_doirq.c
+REQUIREDSRCS = sim_head.c sim_irq.c
 ifeq ($(CONFIG_SIM_NETUSRSOCK),y)
   REQUIREDSRCS += sim_usrsock.c
 endif
