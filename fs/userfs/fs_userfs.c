@@ -2697,8 +2697,8 @@ static int userfs_link(FAR struct inode *mountpt,
   req->req       = USERFS_REQ_LINK;
   req->newoffset = path1len;
 
-  strlcpy(req->relpath1, relpath1, path1len);
-  strlcpy(&req->relpath1[path1len], relpath2, path2len);
+  memcpy(req->relpath1, relpath1, path1len);
+  memcpy(&req->relpath1[path1len], relpath2, path2len);
 
   nsent = psock_sendto(&priv->psock, priv->iobuffer,
                        SIZEOF_USERFS_LINK_REQUEST_S(path1len, path2len),
@@ -2788,8 +2788,8 @@ static int userfs_symlink(FAR struct inode *mountpt,
   req->req       = USERFS_REQ_SYMLINK;
   req->newoffset = path1len;
 
-  strlcpy(req->path1, path1, path1len);
-  strlcpy(&req->path1[path1len], relpath2, path2len);
+  memcpy(req->path1, path1, path1len);
+  memcpy(&req->path1[path1len], relpath2, path2len);
 
   nsent = psock_sendto(&priv->psock, priv->iobuffer,
                        SIZEOF_USERFS_SYMLINK_REQUEST_S(path1len, path2len),
@@ -2856,7 +2856,7 @@ static ssize_t userfs_readlink(FAR struct inode *mountpt,
   /* Check the path length */
 
   DEBUGASSERT(relpath != NULL);
-  pathlen = strlen(relpath);
+  pathlen = strlen(relpath) + 1;
   if (pathlen > priv->mxwrite)
     {
       return -E2BIG;
@@ -2876,10 +2876,10 @@ static ssize_t userfs_readlink(FAR struct inode *mountpt,
   req->req     = USERFS_REQ_READLINK;
   req->bufsize = bufsize;
 
-  strlcpy(req->relpath, relpath, priv->mxwrite);
+  memcpy(req->relpath, relpath, pathlen);
 
   nsent = psock_sendto(&priv->psock, priv->iobuffer,
-                       SIZEOF_USERFS_READLINK_REQUEST_S(pathlen + 1), 0,
+                       SIZEOF_USERFS_READLINK_REQUEST_S(pathlen), 0,
                        (FAR struct sockaddr *)&priv->server,
                        sizeof(priv->server));
   if (nsent < 0)
@@ -2957,7 +2957,7 @@ static int userfs_lstat(FAR struct inode *mountpt,
   /* Check the path length */
 
   DEBUGASSERT(relpath != NULL);
-  pathlen = strlen(relpath);
+  pathlen = strlen(relpath) + 1;
   if (pathlen > priv->mxwrite)
     {
       return -E2BIG;
@@ -2976,10 +2976,10 @@ static int userfs_lstat(FAR struct inode *mountpt,
   req      = (FAR struct userfs_lstat_request_s *)priv->iobuffer;
   req->req = USERFS_REQ_LSTAT;
 
-  strlcpy(req->relpath, relpath, priv->mxwrite);
+  memcpy(req->relpath, relpath, pathlen);
 
   nsent = psock_sendto(&priv->psock, priv->iobuffer,
-                       SIZEOF_USERFS_LSTAT_REQUEST_S(pathlen + 1), 0,
+                       SIZEOF_USERFS_LSTAT_REQUEST_S(pathlen), 0,
                        (FAR struct sockaddr *)&priv->server,
                        sizeof(priv->server));
   if (nsent < 0)
