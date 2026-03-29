@@ -106,7 +106,7 @@ void up_lowputc(int ch)
  * Private Functions
  ****************************************************************************/
 
-#ifdef CONFIG_ARMV7M_STACKCHECK
+#ifdef CONFIG_ARM_STACKCHECK
 /* we need to get r10 set before we can allow instrumentation calls */
 
 void __start(void) noinstrument_function;
@@ -242,7 +242,7 @@ static noinline_function void n32_startup_m7(void)
   const uint32_t *src;
   uint32_t *dest;
 
-#ifdef CONFIG_ARMV7M_STACKCHECK
+#ifdef CONFIG_ARM_STACKCHECK
   /* Set the stack limit before we attempt to call any functions */
 
   __asm__ volatile("sub r10, sp, %0" : :
@@ -293,7 +293,7 @@ static noinline_function void n32_startup_m7(void)
     }
 #endif
 
-#ifdef CONFIG_ARMV7M_STACKCHECK
+#ifdef CONFIG_ARM_STACKCHECK
   arm_stack_check_init();
 #endif
   /* Configure the UART so that we can get debug output as soon as possible */

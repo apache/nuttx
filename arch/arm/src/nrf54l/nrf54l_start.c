@@ -78,7 +78,7 @@ void __start(void)
   const uint32_t *src;
   uint32_t *dest;
 
-#ifdef CONFIG_ARMV8M_STACKCHECK
+#ifdef CONFIG_ARM_STACKCHECK
   /* Set the stack limit before calling instrumented functions. */
 
   __asm__ volatile("sub r10, sp, %0" : :
@@ -101,7 +101,7 @@ void __start(void)
       *dest++ = *src++;
     }
 
-#ifdef CONFIG_ARMV8M_STACKCHECK
+#ifdef CONFIG_ARM_STACKCHECK
   arm_stack_check_init();
 #endif
 
