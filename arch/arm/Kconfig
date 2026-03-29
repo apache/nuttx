@@ -149,6 +149,7 @@ config ARCH_CHIP_CSK6
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	select ARCH_CORTEXM33
 	---help---
@@ -175,7 +176,7 @@ config ARCH_CHIP_EFR32
 	select ARCH_HAVE_RESET
 	select ARM_HAVE_DSP
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV8M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		Silicon Labs EFR32 Series 2 wireless SoCs (ARM Cortex-M33).
 
@@ -198,7 +199,7 @@ config ARCH_CHIP_GD32F4
 	select ARCH_HAVE_SPI_BITORDER
 	select ARCH_HAVE_TICKLESS
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		GD32MCU GD32 architectures (ARM Cortex-M4).
 
@@ -216,7 +217,7 @@ config ARCH_CHIP_GD32H7
 	select ARCH_HAVE_DCACHE
 	select ARCH_HAVE_ITCM
 	select ARCH_HAVE_DTCM
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARM_MPU
 	---help---
 		GigaDevice GD32H7 MCUs (ARM Cortex-M7): the GD32H73x/75x line
@@ -239,7 +240,7 @@ config ARCH_CHIP_GD32W51X
 	select ARCH_IDLE_CUSTOM
 	select ARM_HAVE_DSP
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV8M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		GigaDevice GD32W51x Wi-Fi MCUs (ARM Cortex-M33).
 
@@ -326,7 +327,7 @@ config ARCH_CHIP_LPC17XX_40XX
 	bool "NXP LPC17xx/LPC40xx"
 	select ARCH_HAVE_MPU
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		NXP LPC17xx & LPC40xx architectures (ARM Cortex-M3/4)
 
@@ -391,7 +392,7 @@ config ARCH_CHIP_N32H7
 #	select ARCH_HAVE_HEAPCHECK
 	select ARCH_HAVE_SPI_BITORDER
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	---help---
@@ -402,7 +403,7 @@ config ARCH_CHIP_NRF52
 	bool "Nordic nRF52"
 	select ARCH_CORTEXM4
 	select ARCH_HAVE_TICKLESS
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	#select ARCH_HAVE_MPU
 	#select ARM_HAVE_MPU_UNIFIED
 	select ARCH_HAVE_SPI_BITORDER
@@ -415,6 +416,7 @@ config ARCH_CHIP_NRF52
 config ARCH_CHIP_NRF53
 	bool "Nordic nRF53"
 	select ARCH_CORTEXM33
+	select ARM_HAVE_STACKCHECK
 	select ARCH_DMA_NO_FLASH_TRANSFER
 	depends on EXPERIMENTAL
 	---help---
@@ -426,6 +428,7 @@ config ARCH_CHIP_NRF54L
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_SERIAL_TERMIOS
 	select ARM_HAVE_DSP
+	select ARM_HAVE_STACKCHECK
 	select ARCH_DMA_NO_FLASH_TRANSFER
 	---help---
 		Nordic nRF54L application Cortex-M33, standalone secure image.
@@ -437,6 +440,7 @@ config ARCH_CHIP_NRF91
 	select ARCH_HAVE_TICKLESS
 	select ARCH_DMA_NO_FLASH_TRANSFER
 	select ARCH_HAVE_FPU
+	select ARM_HAVE_STACKCHECK
 	depends on EXPERIMENTAL
 	---help---
 		Nordic nRF91 architectures (ARM Cortex-M33 with integrated
@@ -453,6 +457,7 @@ config ARCH_CHIP_MCX_NXXX
 	select ARCH_CORTEXM33
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_DFPU
+	select ARM_HAVE_STACKCHECK
 	---help---
 		NXXx architectures (Cortex-M33)
 
@@ -568,7 +573,7 @@ config ARCH_CHIP_SAM34
 	select ARCH_HAVE_MPU
 	select ARM_HAVE_MPU_UNIFIED
 	select ARCH_HAVE_RAMFUNCS
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		Atmel SAM3 (ARM Cortex-M3) and SAM4 (ARM Cortex-M4) architectures
 
@@ -582,7 +587,7 @@ config ARCH_CHIP_SAMV7
 	select ARCH_HAVE_I2CRESET
 	select ARCH_HAVE_SPI_CS_CONTROL
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		Atmel SAMV7 (ARM Cortex-M7) architectures
@@ -606,7 +611,7 @@ config ARCH_CHIP_STM32F1
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32F1 architectures (ARM Cortex-M3).
@@ -622,7 +627,7 @@ config ARCH_CHIP_STM32F2
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32F2 architectures (ARM Cortex-M3).
@@ -638,7 +643,7 @@ config ARCH_CHIP_STM32F3
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32F3 architectures (ARM Cortex-M4).
@@ -654,7 +659,7 @@ config ARCH_CHIP_STM32F4
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32F4 architectures (ARM Cortex-M4).
@@ -670,7 +675,7 @@ config ARCH_CHIP_STM32G4
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32G4 architectures (ARM Cortex-M4).
@@ -686,7 +691,7 @@ config ARCH_CHIP_STM32L1
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_ADJTIME
 	---help---
 		STMicro STM32L1 architectures (ARM Cortex-M3).
@@ -742,7 +747,7 @@ config ARCH_CHIP_STM32F7
 	select ARCH_HAVE_PROGMEM
 	select ARCH_HAVE_SPI_BITORDER
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	---help---
@@ -757,7 +762,7 @@ config ARCH_CHIP_STM32H7
 #	select ARCH_HAVE_HEAPCHECK
 	select ARCH_HAVE_SPI_BITORDER
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	---help---
@@ -775,7 +780,7 @@ config ARCH_CHIP_STM32L4
 	select ARCH_HAVE_SPI_BITORDER
 	select ARCH_HAVE_TICKLESS
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		STMicro STM32 architectures (ARM Cortex-M4).
 
@@ -791,6 +796,7 @@ config ARCH_CHIP_STM32H5
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TRUSTZONE
 	select ARM_HAVE_MPU_UNIFIED
+	select ARM_HAVE_STACKCHECK
 	---help---
 		STMicro STM32 H5 architectures (ARM Cortex-M33).
 
@@ -821,6 +827,7 @@ config ARCH_CHIP_STM32L5
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TRUSTZONE
 	select ARM_HAVE_MPU_UNIFIED
+	select ARM_HAVE_STACKCHECK
 	---help---
 		STMicro STM32 L5 architectures (ARM Cortex-M33).
 
@@ -836,6 +843,7 @@ config ARCH_CHIP_STM32U5
 	select ARCH_HAVE_SPI_BITORDER
 	select ARCH_HAVE_TICKLESS
 	select ARM_HAVE_MPU_UNIFIED
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_TRUSTZONE
 	---help---
 		STMicro STM32 U5 architectures (ARM Cortex-M33).
@@ -877,7 +885,7 @@ config ARCH_CHIP_STM32WB
 	select ARCH_HAVE_SPI_BITORDER
 	select ARCH_HAVE_TICKLESS
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		STMicro STM32WB architectures (ARM Cortex-M4).
 
@@ -892,7 +900,7 @@ config ARCH_CHIP_STM32WL5
 	select ARCH_HAVE_SPI_BITORDER
 	select ARCH_HAVE_TICKLESS
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		STMicro STM32WL5 architectures (dual CPU ARM Cortex-M4 Cortex-M0).
 
@@ -942,7 +950,7 @@ config ARCH_CHIP_XMC4
 	select ARCH_HAVE_RAMFUNCS
 	select ARCH_HAVE_I2CRESET
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	select ARCH_HAVE_TICKLESS
 	---help---
 		Infineon XMC4xxx(ARM Cortex-M4) architectures
@@ -958,7 +966,7 @@ config ARCH_CHIP_MX8MP
 	select ARCH_HAVE_DCACHE
 	select ARCH_HAVE_ITCM
 	select ARCH_HAVE_DTCM
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		NXP i.MX8MP (ARM Cortex-M7) architectures
 
@@ -1000,7 +1008,6 @@ config ARCH_CHIP_RTL8721DX
 	bool "Realtek RTL8721Dx"
 	select ARCH_CORTEXM33
 	select ARCH_HAVE_FPU
-	select ARMV8M_HAVE_STACKCHECK
 	select OTHER_UART_SERIALDRIVER
 	---help---
 		Realtek RTL8721Dx (KM4 application core, ARMv8-M.main /
@@ -1010,7 +1017,6 @@ config ARCH_CHIP_RTL8720F
 	bool "Realtek RTL8720F"
 	select ARCH_CORTEXM33
 	select ARCH_HAVE_FPU
-	select ARMV8M_HAVE_STACKCHECK
 	select OTHER_UART_SERIALDRIVER
 	---help---
 		Realtek RTL8720F (km4tz application/host core, ARMv8-M.main /
@@ -1021,7 +1027,6 @@ config ARCH_CHIP_RTL8720F
 config ARCH_CHIP_RTL8721F
 	bool "Realtek RTL8721F"
 	select ARCH_CORTEXM33
-	select ARMV8M_HAVE_STACKCHECK
 	select OTHER_UART_SERIALDRIVER
 	---help---
 		Realtek RTL8721F (SDK codename Green2 / amebagreen2; km4tz
@@ -1065,7 +1070,7 @@ config ARCH_CHIP_AT32
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_TIMEKEEPING
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
+	select ARM_HAVE_STACKCHECK
 	---help---
 		Artery AT32 architectures (ARM Cortex-M4)
 
@@ -1907,17 +1912,20 @@ endchoice # Choose ARM unwinder
 
 endif # SCHED_BACKTRACE
 
-config ARM_STACKCHECK
+config ARM_HAVE_STACKCHECK
 	bool
+	---help---
+		Selected by chips that initialize R10 with the stack limit
+		before calling instrumented functions during startup.
+
+config ARM_STACKCHECK
+	bool "Check for stack overflow on each function call"
 	default n
+	depends on ARM_HAVE_STACKCHECK && (ARCH_ARMV7M || ARCH_ARMV8M)
 	---help---
 		This check uses R10 to check for a stack overflow within each
 		function call. This has performances and code size impacts, but it
 		will be able to catch hard to find stack overflows.
-
-		Currently only available only for the STM32, SAM3/4 and SAMA5D
-		architectures.  The changes are not complex and patches for
-		other architectures will be accepted.
 
 		This option requires that you are using a GCC toolchain and that
 		you also include -finstrument-functions in your CFLAGS when you
@@ -1925,7 +1933,7 @@ config ARM_STACKCHECK
 		to the definition of the CFFLAGS in your board Make.defs file.
 
 config ARM_STACKCHECK_BREAKPOINT
-	bool
+	bool "Breakpoint on stack overflow"
 	default n
 	depends on ARM_STACKCHECK
 	---help---

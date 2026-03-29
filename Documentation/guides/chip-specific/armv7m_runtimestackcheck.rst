@@ -49,7 +49,7 @@ This brings us the next method of stack checking.
 Per function Call
 -----------------
 This method of stack checking leverages the profiler hook mechanism supported 
-by the compiler. Once enabled using ``CONFIG_ARMV7M_STACKCHECK``, one register 
+by the compiler. Once enabled using ``CONFIG_ARM_STACKCHECK``, one register
 is set aside (``R10`` is the default) and the value of the base of stack is 
 saved there (``rBS``). Then every function call will have a preamble and a
 postamble code added to it. The preamble (``__cyg_profile_func_enter``) checks 
@@ -103,7 +103,7 @@ gcc attribute:
 
 .. code-block:: c
 
-    #ifdef CONFIG_ARMV7M_STACKCHECK
+    #ifdef CONFIG_ARM_STACKCHECK
     /* we need to get r10 set before we can allow instrumentation calls */
     
     void __start(void) __attribute__ ((no_instrument_function));
@@ -118,7 +118,7 @@ gcc attribute:
       const uint32_t *src;
       uint32_t *dest;
     
-    #ifdef CONFIG_ARMV7M_STACKCHECK
+    #ifdef CONFIG_ARM_STACKCHECK
     
       /* Set the stack limit before we attempt to call any functions */
     
@@ -145,7 +145,7 @@ For the creation of a task's context the following code is needed to set up
 
       xcp->regs[REG_SP]      = (uint32_t)tcb->adj_stack_ptr;
 
-    #ifdef CONFIG_ARMV7M_STACKCHECK
+    #ifdef CONFIG_ARM_STACKCHECK
       /* Set the stack limit value */
 
       xcp->regs[REG_R10]     = (uint32_t)tcb->stack_alloc_ptr + 64;
@@ -158,7 +158,7 @@ This is done for a given architecture in nuttx/arch/arm/src/<arch>/Make.defs:
 
 .. code-block:: makefile
 
-    ifeq ($(CONFIG_ARMV7M_STACKCHECK),y)
+    ifeq ($(CONFIG_ARM_STACKCHECK),y)
     CMN_CSRCS += up_stackcheck.c
     endif
 
@@ -167,7 +167,7 @@ The compiler flags are added in ``nuttx/arch/arm/src/arm_m/Toolchain.defs``.
 .. code-block:: makefile
 
     # enable precise stack overflow tracking
-    ifeq ($(CONFIG_ARMV7M_STACKCHECK),y)
+    ifeq ($(CONFIG_ARM_STACKCHECK),y)
     INSTRUMENTATIONDEFINES   = -finstrument-functions -ffixed-r10
     endif
 
@@ -176,5 +176,5 @@ Other Considerations
 
 If using the export build feature of Nuttx: For the runtime stack checking both 
 the Application and Nuttx need to be built with the 
-``CONFIG_ARMV7M_STACKCHECK`` option set the same state, enabled or disabled. 
+``CONFIG_ARM_STACKCHECK`` option set the same state, enabled or disabled.
 Any mismatch will created either compile time or runtime issues.

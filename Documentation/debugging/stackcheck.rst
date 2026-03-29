@@ -47,7 +47,7 @@ Stack Overflow Software Check During Function Call
     __cyg_profile_func_exit
 
     Usage:
-        Enable CONFIG_ARMV8M_STACKCHECK or CONFIG_ARMV7M_STACKCHECK
+        Enable CONFIG_ARM_STACKCHECK
 
 Stack Overflow Software Check During Context Switching
 ------------------------------------------------------
