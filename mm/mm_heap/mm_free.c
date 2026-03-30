@@ -160,8 +160,8 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   if (!MM_NODE_IS_ALLOC(node))
     {
-      mm_trace_diag(DIAG_MM_FREE_FAIL, "address:%p, reason:%s",
-                    mem, "double-free");
+      mm_trace_event(LOG_EMERG, DIAG_MM_FREE_FAIL,
+                     "address:%p, reason:double-free", mem);
       kasan_bypass(bypass);
       mm_unlock(heap);
       DEBUGPANIC();
