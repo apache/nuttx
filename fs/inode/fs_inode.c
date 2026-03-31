@@ -146,22 +146,6 @@ int fs_checkopenperm(uid_t owner, gid_t group, mode_t mode, int oflags)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: inode_initialize
- *
- * Description:
- *   This is called from the OS initialization logic to configure the file
- *   system.
- *
- ****************************************************************************/
-
-void inode_initialize(void)
-{
-  /* Reserve the root node */
-
-  inode_root_reserve();
-}
-
-/****************************************************************************
  * Name: inode_lock
  *
  * Description:
