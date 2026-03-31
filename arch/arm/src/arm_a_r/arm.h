@@ -116,6 +116,11 @@ extern "C"
  ****************************************************************************/
 
 void arm_boot(void);
+void arm_boot_primary(void);
+
+#ifdef CONFIG_ARCH_PERF_EVENTS
+void arm_perf_init(void);
+#endif
 
 /****************************************************************************
  * Name: arm_data_initialize

@@ -74,19 +74,30 @@ static void open_uart(void)
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: arm_earlyserialinit
+ *
+ * Description:
+ *   Initialize the console UART before the serial driver is registered.
+ *
+ ****************************************************************************/
+
+void arm_earlyserialinit(void)
+{
+  u16550_earlyserialinit();
+  open_uart();
+}
+
+/****************************************************************************
  * Name: arm_serialinit
  *
  * Description:
- *   Initialize the serial port by performing early initialization, main
- *   initialization, and opening the UART.
+ *   Register the serial driver after early console initialization.
  *
  ****************************************************************************/
 
 void arm_serialinit(void)
 {
-  u16550_earlyserialinit();
   u16550_serialinit();
-  open_uart();
 }
 
 /****************************************************************************

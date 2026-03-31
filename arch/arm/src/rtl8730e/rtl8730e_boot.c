@@ -67,25 +67,11 @@
 
 void arm_boot(void)
 {
-#ifdef CONFIG_ARCH_PERF_EVENTS
-  /* Perf init */
-
-  up_perf_init(0);
-#endif
-
 #ifdef CONFIG_ARCH_ARMV7A
   /* Set the page table for section */
 
   rtl8730e_setupmappings();
 #endif
-
-#ifdef CONFIG_SMP
-  /* Enable SMP cache coherency for CPU0 */
-
-  arm_enable_smp(0);
-#endif
-
-  arm_fpuconfig();
 
 #ifdef CONFIG_ARM_PSCI
   /* The CA32 runs in the normal world under the ATF SP_MIN secure monitor,
@@ -100,22 +86,8 @@ void arm_boot(void)
   fdt_register((const char *)0x40000000);
 #endif
 
-#ifdef USE_EARLYSERIALINIT
-  /* Perform early serial initialization if we are going to use the serial
-   * driver.
-   */
-
-  arm_earlyserialinit();
-#endif
-
 #ifdef CONFIG_BUILD_PROTECTED
   rtl8730e_userspace();
-#endif
-
-#ifdef CONFIG_ARCH_ARMV7R
-  /* dont return per armv7-r/arm_head.S design */
-
-  nx_start();
 #endif
 }
 
