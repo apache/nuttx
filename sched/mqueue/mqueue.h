@@ -142,7 +142,37 @@ void nxmq_notify_send(FAR struct mqueue_inode_s *msgq);
 
 /* mq_recover.c *************************************************************/
 
-void nxmq_recover(FAR struct tcb_s *tcb);
+static inline_function void nxmq_recover(FAR struct tcb_s *tcb)
+{
+  FAR struct mqueue_inode_s *msgq;
+
+  /* If were were waiting for a timed message queue event, then the
+   * timer was canceled and deleted in nxtask_recover() before this
+   * function was called.
+   */
+
+  /* Was the task waiting for a message queue to become non-empty? */
+
+  msgq = tcb->waitobj;
+
+  if (tcb->task_state == TSTATE_WAIT_MQNOTEMPTY)
+    {
+      /* Decrement the count of waiters */
+
+      DEBUGASSERT(msgq && msgq->cmn.nwaitnotempty > 0);
+      msgq->cmn.nwaitnotempty--;
+    }
+
+  /* Was the task waiting for a message queue to become non-full? */
+
+  else if (tcb->task_state == TSTATE_WAIT_MQNOTFULL)
+    {
+      /* Decrement the count of waiters */
+
+      DEBUGASSERT(msgq && msgq->cmn.nwaitnotfull > 0);
+      msgq->cmn.nwaitnotfull--;
+    }
+}
 
 #ifdef __cplusplus
 }
