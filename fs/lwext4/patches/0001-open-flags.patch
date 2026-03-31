@@ -1,0 +1,58 @@
+From 8eb8354b2a28be4275615c1a28b6c24e9c598f16 Mon Sep 17 00:00:00 2001
+From: jingfei <jingfei@xiaomi.com>
+Date: Tue, 31 Mar 2026 15:15:35 +0800
+Subject: [PATCH] fs/lwext4:fix O_ACCMODE checks in ftruncate/fread/fwrite
+
+
+Signed-off-by: jingfei <jingfei@xiaomi.com>
+---
+ include/ext4_oflags.h | 4 ++++
+ src/ext4.c            | 6 +++---
+ 2 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/include/ext4_oflags.h b/include/ext4_oflags.h
+index 7f7be7e..2fd9297 100644
+--- a/include/ext4_oflags.h
++++ b/include/ext4_oflags.h
+@@ -57,6 +57,10 @@ extern "C" {
+  #define O_RDWR 02
+  #endif
+ 
++ #ifndef O_ACCMODE
++ #define O_ACCMODE 03
++ #endif
++
+  #ifndef O_CREAT
+  #define O_CREAT 0100
+  #endif
+diff --git a/src/ext4.c b/src/ext4.c
+index 90ce45e..96178f9 100644
+--- a/src/ext4.c
++++ b/src/ext4.c
+@@ -1653,7 +1653,7 @@ int ext4_ftruncate(ext4_file *f, uint64_t size)
+ 	if (f->mp->fs.read_only)
+ 		return EROFS;
+ 
+-	if (f->flags & O_RDONLY)
++	if ((f->flags & O_ACCMODE) == O_RDONLY)
+ 		return EPERM;
+ 
+ 	EXT4_MP_LOCK(f->mp);
+@@ -1686,7 +1686,7 @@ int ext4_fread(ext4_file *file, void *buf, size_t size, size_t *rcnt)
+ 
+ 	ext4_assert(file && file->mp);
+ 
+-	if (file->flags & O_WRONLY)
++	if ((file->flags & O_ACCMODE) == O_WRONLY)
+ 		return EPERM;
+ 
+ 	if (!size)
+@@ -1849,7 +1849,7 @@ int ext4_fwrite(ext4_file *file, const void *buf, size_t size, size_t *wcnt)
+ 	if (file->mp->fs.read_only)
+ 		return EROFS;
+ 
+-	if (file->flags & O_RDONLY)
++	if ((file->flags & O_ACCMODE) == O_RDONLY)
+ 		return EPERM;
+ 
+ 	if (!size)
