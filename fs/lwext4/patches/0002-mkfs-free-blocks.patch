@@ -1,0 +1,45 @@
+From fa5660b7c4efc4276bdc75f28522a366b057a777 Mon Sep 17 00:00:00 2001
+From: jingfei <jingfei@xiaomi.com>
+Date: Tue, 31 Mar 2026 15:17:59 +0800
+Subject: [PATCH] fs/lwext4: fix last-block-group free blocks count for mkfs
+
+
+Signed-off-by: jingfei <jingfei@xiaomi.com>
+---
+ src/ext4_mkfs.c | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/src/ext4_mkfs.c b/src/ext4_mkfs.c
+index 0dfc91f..3847ea1 100644
+--- a/src/ext4_mkfs.c
++++ b/src/ext4_mkfs.c
+@@ -357,17 +357,25 @@ static int write_bgroups(struct ext4_blockdev *bd, struct fs_aux_info *aux_info,
+ 		uint64_t bg_start_block = aux_info->first_data_block +
+ 			aux_info->first_data_block + i * info->blocks_per_group;
+ 		uint32_t blk_off = 0;
++		uint32_t blocks_in_group;
+ 
+ 		bg_desc = (void *)(aux_info->bg_desc_blk + k * dsc_size);
+-		bg_free_blk = info->blocks_per_group -
++
++		/* Last group may have fewer blocks than blocks_per_group */
++		if (i < aux_info->groups - 1) {
++			blocks_in_group = info->blocks_per_group;
++		} else {
++			blocks_in_group = (uint32_t)(aux_info->len_blocks
++				- aux_info->first_data_block
++				- (uint64_t)i * info->blocks_per_group);
++		}
++
++		bg_free_blk = blocks_in_group -
+ 				aux_info->inode_table_blocks;
+ 
+ 		bg_free_blk -= 2;
+ 		blk_off += aux_info->bg_desc_blocks;
+ 
+-		if (i == (aux_info->groups - 1))
+-			bg_free_blk -= aux_info->first_data_block;
+-
+ 		if (has_superblock(info, i)) {
+ 			bg_start_block++;
+ 			blk_off += info->bg_desc_reserve_blocks;
