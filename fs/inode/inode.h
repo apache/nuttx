@@ -146,6 +146,16 @@ extern FAR struct inode *g_root_inode;
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: inode_root_reserve
+ *
+ * Description:
+ *   Reserve the root node for the pseudo file system.
+ *
+ ****************************************************************************/
+
+void inode_root_reserve(void);
+
+/****************************************************************************
  * Name: inode_initialize
  *
  * Description:
@@ -154,7 +164,10 @@ extern FAR struct inode *g_root_inode;
  *
  ****************************************************************************/
 
-void inode_initialize(void);
+static inline void inode_initialize(void)
+{
+  inode_root_reserve();
+}
 
 /****************************************************************************
  * Name: inode_lock
@@ -364,16 +377,6 @@ const char *inode_nextname(FAR const char *name);
  ****************************************************************************/
 
 FAR const char *inode_basename(FAR const char *name);
-
-/****************************************************************************
- * Name: inode_root_reserve
- *
- * Description:
- *   Reserve the root node for the pseudo file system.
- *
- ****************************************************************************/
-
-void inode_root_reserve(void);
 
 /****************************************************************************
  * Name: inode_reserve
