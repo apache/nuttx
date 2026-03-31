@@ -135,7 +135,10 @@ static inline_function bool iob_claim_chain_end(FAR struct iob_s *iob)
  ****************************************************************************/
 
 #ifdef CONFIG_IOB_NOTIFIER
-void iob_notifier_signal(void);
+static inline_function void iob_notifier_signal(void)
+{
+  work_notifier_signal(WORK_IOB_AVAIL, NULL);
+}
 #endif
 
 /****************************************************************************
