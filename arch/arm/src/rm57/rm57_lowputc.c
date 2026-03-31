@@ -223,6 +223,19 @@ void rm57_lowflush(void)
 }
 
 /****************************************************************************
+ * Name: arm_earlyserialinit
+ *
+ * Description:
+ *   Initialize the console SCI before the serial driver is registered.
+ *
+ ****************************************************************************/
+
+void arm_earlyserialinit(void)
+{
+  rm57_lowsetup();
+}
+
+/****************************************************************************
  * Name: rm57_lowsetup
  *
  * Description:

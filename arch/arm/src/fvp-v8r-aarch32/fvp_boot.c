@@ -81,31 +81,18 @@ void arm_el_init(void)
  *
  ****************************************************************************/
 
-void arm_boot(void)
+#ifdef CONFIG_ARCH_PERF_EVENTS
+void arm_perf_init(void)
 {
-  /* MAP IO and DRAM, enable MPU. */
-
-#ifdef CONFIG_ARCH_FPU
-  arm_fpuconfig();
+  up_perf_init((void *)CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC);
+}
 #endif
 
+void arm_boot(void)
+{
   /* Perform board-specific device initialization. This would include
    * configuration of board specific resources such as GPIOs, LEDs, etc.
    */
 
   fvp_board_initialize();
-
-#ifdef USE_EARLYSERIALINIT
-  /* Perform early serial initialization if we are going to use the serial
-   * driver.
-   */
-
-  arm_earlyserialinit();
-#endif
-
-#ifdef CONFIG_ARCH_PERF_EVENTS
-  up_perf_init((void *)CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC);
-#endif
-
-  nx_start();
 }

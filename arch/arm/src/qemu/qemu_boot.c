@@ -74,44 +74,20 @@
  *
  ****************************************************************************/
 
+#ifdef CONFIG_ARCH_PERF_EVENTS
+void arm_perf_init(void)
+{
+  up_perf_init((void *)QEMU_PMU_CYCLES_PER_SEC);
+}
+#endif
+
 void arm_boot(void)
 {
-  arm_fpuconfig();
-
-  /* Percpu section init */
-
-#ifdef CONFIG_PERCPU_SECTION
-  int cpu = 0;
-
-  for (; cpu < CONFIG_NCPUS; cpu++)
-    {
-      memcpy((void *)((uintptr_t)_sdata_percpu + PERCPU_OFFSET * cpu),
-            _ldata_percpu,
-            (uintptr_t)_edata_percpu - (uintptr_t)_sdata_percpu);
-      memset((void *)(uintptr_t)_sbss_percpu + PERCPU_OFFSET * cpu,
-            0, (uintptr_t)_ebss_percpu - (uintptr_t)_sbss_percpu);
-    }
-#endif
-
-#ifdef CONFIG_ARCH_PERF_EVENTS
-  /* Perf init */
-
-  up_perf_init((void *)QEMU_PMU_CYCLES_PER_SEC);
-#endif
-
 #if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV8A)
   /* Set the page table for section */
 
   qemu_setupmappings();
 #endif
-
-#ifdef CONFIG_SMP
-  /* Enable SMP cache coherency for CPU0 */
-
-  arm_enable_smp(0);
-#endif
-
-  arm_fpuconfig();
 
 #ifdef CONFIG_ARM_PSCI
 #  ifdef CONFIG_ARCH_TRUSTZONE_NONSECURE
@@ -125,19 +101,9 @@ void arm_boot(void)
   fdt_register((const char *)0x40000000);
 #endif
 
-#ifdef USE_EARLYSERIALINIT
-  /* Perform early serial initialization if we are going to use the serial
-   * driver.
-   */
-
-  arm_earlyserialinit();
-#endif
-
 #ifdef CONFIG_BUILD_PROTECTED
   qemu_userspace();
 #endif
-
-  nx_start();
 }
 
 #if defined(CONFIG_ARM_PSCI) && defined(CONFIG_SMP)

@@ -966,16 +966,11 @@ __cpu0_start:
 	cps		#PSR_MODE_SYS
 #endif
 
-	/* Perform early C-level, platform-specific initialization.  Logic
-	 * within arm_boot() must configure SDRAM and call arm_data_initialize().
+	/* Complete boot sequence: early init, platform init, nx_start.
+	 * arm_boot_primary() does not return.
 	 */
 
-	bl		arm_boot
-
-	/* Finally branch to the OS entry point */
-
-	mov		lr, #0				/* LR = return address (none) */
-	b		nx_start			/* Branch to nx_start */
+	bl		arm_boot_primary
 	.size	.Lvstart, .-.Lvstart
 
 /***************************************************************************

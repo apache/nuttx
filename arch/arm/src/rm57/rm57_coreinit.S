@@ -157,9 +157,10 @@ arm_boot:
 	mov	r2, #0
 	mov	lr, #0
 
-	/* Continue in C.  rm57_boot_c() does not return. */
+	/* Continue in C. */
 
-	b	rm57_boot_c
+	bl	rm57_boot_c
+	bx	lr
 
 	.size	arm_boot, . - arm_boot
 	.end
