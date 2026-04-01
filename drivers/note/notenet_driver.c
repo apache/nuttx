@@ -270,7 +270,10 @@ static int note_netdev_add(FAR struct note_driver_s *driver,
 
   flags = spin_lock_irqsave_notrace(&drv->lock);
 
-  if (!drv->bound)
+  /* Ignore data if device is not ready */
+
+  if (!drv->pkt || drv->np.lower == NULL ||
+      IFF_IS_RUNNING(drv->np.lower->netdev.d_flags) == 0)
     {
       spin_unlock_irqrestore_notrace(&drv->lock, flags);
       return -ENODEV;
