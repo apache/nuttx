@@ -166,8 +166,8 @@
         NXTAG_MASK_ZERO((s)->tag_mask)
 #define NOTE_FILTER_TAGMASK_FILL(s) \
         NXTAG_MASK_FILL((s)->tag_mask)
-#define NOTE_FILTER_LEVEL_SET(level, s) \
-        ((s)->level = (level))
+#define NOTE_FILTER_LEVEL_SET(l, s) \
+        ((s)->level = (l))
 
 /* perf_gettime()/perf_convert() are system calls unless user space
  * reads the perf counter itself: syscall.csv excludes them with
