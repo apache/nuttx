@@ -43,6 +43,101 @@
 #include "utils/utils.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_MLD
+/****************************************************************************
+ * Name: ipv6_setsockopt_mcast
+ *
+ * Description:
+ *   Join or leave an IPv6 multicast group and record it in the UDP
+ *   connection.
+ *
+ ****************************************************************************/
+
+static int ipv6_setsockopt_mcast(FAR struct socket *psock, bool join,
+                                 FAR const struct ipv6_mreq *mrec)
+{
+  FAR struct udp_conn_s *conn = psock->s_conn;
+  int ret;
+  int i;
+
+  if (join)
+    {
+      int slot = -ENOBUFS;
+
+      conn_lock(&conn->sconn);
+
+      for (i = 0; i < CONFIG_NET_MCAST_MAX_GROUPS; i++)
+        {
+          if (conn->mreq6[i].ipv6mr_interface ==
+                  mrec->ipv6mr_interface &&
+              net_ipv6addr_cmp(
+                   conn->mreq6[i].ipv6mr_multiaddr.in6_u.u6_addr16,
+                               mrec->ipv6mr_multiaddr.in6_u.u6_addr16))
+            {
+              /* Already a member, silently ignore */
+
+              slot = -EADDRINUSE;
+              break;
+            }
+
+          if (slot < 0 &&
+              net_ipv6addr_cmp(
+                   conn->mreq6[i].ipv6mr_multiaddr.in6_u.u6_addr16,
+                               g_ipv6_unspecaddr))
+            {
+              slot = i;
+            }
+        }
+
+      if (slot < 0)
+        {
+          conn_unlock(&conn->sconn);
+          ret = slot;
+        }
+      else
+        {
+          ret = mld_joingroup(mrec);
+          if (ret == OK)
+            {
+              memcpy(&conn->mreq6[slot], mrec,
+                     sizeof(struct ipv6_mreq));
+            }
+
+          conn_unlock(&conn->sconn);
+        }
+    }
+  else
+    {
+      ret = mld_leavegroup(mrec);
+      conn_lock(&conn->sconn);
+      if (ret == OK)
+        {
+          for (i = 0; i < CONFIG_NET_MCAST_MAX_GROUPS; i++)
+            {
+              if (conn->mreq6[i].ipv6mr_interface ==
+                      mrec->ipv6mr_interface &&
+                  net_ipv6addr_cmp(
+                   conn->mreq6[i].ipv6mr_multiaddr.in6_u.u6_addr16,
+                                 mrec->ipv6mr_multiaddr.in6_u.u6_addr16))
+                {
+                  memset(&conn->mreq6[i], 0,
+                         sizeof(struct ipv6_mreq));
+                  break;
+                }
+            }
+        }
+
+      conn_unlock(&conn->sconn);
+    }
+
+  return ret;
+}
+#endif
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -94,13 +189,10 @@ int ipv6_setsockopt(FAR struct socket *psock, int option,
           {
             ret = -EINVAL;
           }
-        else if (option == IPV6_JOIN_GROUP)
-          {
-            ret = mld_joingroup(value);
-          }
         else
           {
-            ret = mld_leavegroup(value);
+            ret = ipv6_setsockopt_mcast(psock, option == IPV6_JOIN_GROUP,
+                                        value);
           }
         break;
 
@@ -127,14 +219,8 @@ int ipv6_setsockopt(FAR struct socket *psock, int option,
                                    &greq->gr_group)->sin6_addr;
           mrec.ipv6mr_interface = greq->gr_interface;
 
-          if (option == MCAST_JOIN_GROUP)
-            {
-              ret = mld_joingroup(&mrec);
-            }
-          else
-            {
-              ret = mld_leavegroup(&mrec);
-            }
+          ret = ipv6_setsockopt_mcast(psock, option == MCAST_JOIN_GROUP,
+                                      &mrec);
         }
         break;
 
@@ -189,7 +275,7 @@ int ipv6_setsockopt(FAR struct socket *psock, int option,
             }
 
           conn_lock(&conn->sconn);
-          conn->mreq.imr_ifindex = ifindex;
+          conn->mcast_ifindex = ifindex;
           conn_unlock(&conn->sconn);
 
           ret = OK;
