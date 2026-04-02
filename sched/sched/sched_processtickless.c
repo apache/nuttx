@@ -343,39 +343,15 @@ clock_t nxsched_process_scheduler(clock_t ticks, clock_t elapsed,
 
 void nxsched_process_timer(void)
 {
-#ifdef CONFIG_HRTIMER
-  uint64_t nsec = clock_systime_nsec();
-  clock_t ticks = NSEC2TICK(nsec);
+  uint64_t        nsec;
+  struct timespec ts;
 
-  clock_update_sched_ticks(ticks);
+  up_timer_gettime(&ts);
+  nsec = clock_time2nsec(&ts);
+
+  clock_update_sched_ticks(NSEC2TICK(nsec));
 
   hrtimer_process(nsec);
-#else
-  irqstate_t flags;
-  clock_t ticks;
-
-  flags = enter_critical_section();
-
-#ifdef CONFIG_CLOCK_TIMEKEEPING
-  /* Process wall time */
-
-  clock_update_wall_time();
-#endif
-
-  /* Do not move the up_timer_gettick out of the critical section,
-   * it will violate the invariant that the g_timer_tick should be monotonic.
-   */
-
-  up_timer_gettick(&ticks);
-
-  /* Update sched ticks */
-
-  clock_update_sched_ticks(ticks);
-
-  wd_timer(ticks);
-
-  leave_critical_section(flags);
-#endif
 }
 
 /****************************************************************************

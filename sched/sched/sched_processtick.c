@@ -186,11 +186,7 @@ void nxsched_process_timer(void)
 
   /* Process watchdogs */
 
-#ifdef CONFIG_HRTIMER
   hrtimer_process(clock_systime_nsec());
-#else
-  wd_timer(clock_systime_ticks());
-#endif
 
 #ifdef CONFIG_SYSTEMTICK_HOOK
   /* Call out to a user-provided function in order to perform board-specific,
