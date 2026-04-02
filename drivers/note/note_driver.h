@@ -57,11 +57,11 @@ static_assert(NOTE_BUFFER_SIZE >= sizeof(struct note_event_s),
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
 void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint32_t type,
+                           uint8_t level, uintptr_t ip, uint64_t type,
                            FAR const char *fmt, ...) printf_like(6, 7);
 
 void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint32_t type,
+                            uint8_t level, uintptr_t ip, uint64_t type,
                             FAR const char *fmt,
                             va_list *va) printf_like(6, 0);
 
@@ -72,6 +72,18 @@ size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
 #  define note_driver_printf_ip(d,t,l,i,p,f,a)
 #  define note_driver_vprintf_ip(d,t,l,i,p,f,a)
 #  define note_driver_event_ip(d,t,l,i,e,b,n)
+#endif
+
+/* Sometimes perf_getime is not a syscall */
+
+#ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
+#  define NOTE_PERF_GETTIME perf_gettime
+#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
+#else
+clock_t UP_REALSYM(perf_gettime)(void);
+void UP_REALSYM(perf_convert)(clock_t elapsed, FAR struct timespec *ts);
+#  define NOTE_PERF_GETTIME UP_REALSYM(perf_gettime)
+#  define NOTE_PERF_CONVERT(e, t) UP_REALSYM(perf_convert)(e, t)
 #endif
 
 /****************************************************************************

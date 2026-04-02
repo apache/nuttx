@@ -444,10 +444,6 @@ void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
-                          FAR const char *fmt, uint64_t type,
-                          ...) printf_like(4, 6);
-
 void sched_note_event_ip_ratelimit(uint8_t tag, uint8_t level, uintptr_t ip,
                                    uint8_t event, FAR const void *buf,
                                    size_t len);
