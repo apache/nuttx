@@ -213,39 +213,6 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
 #endif
 
-#define note_driver_event(driver, tag, event, buf, len) \
-        note_driver_event_ip(driver, tag, up_getpc(), event, buf, len)
-#define note_driver_vprintf(driver, tag, fmt, va) \
-        note_driver_vprintf_ip(driver, tag, up_getpc(), 0, fmt, va)
-#define note_driver_printf(driver, tag, fmt, ...) \
-        note_driver_printf_ip(driver, tag, up_getpc(), 0, fmt, ##__VA_ARGS__)
-
-#define note_driver_begin(driver, tag) \
-        note_driver_event(driver, tag, NOTE_DUMP_BEGIN, NULL, 0)
-#define note_driver_end(driver, tag) \
-        note_driver_event(driver, tag, NOTE_DUMP_END, NULL, 0)
-#define note_driver_mark(driver, tag, buf) \
-        note_driver_event(driver, tag, NOTE_DUMP_MARK, buf, strlen(buf))
-#define note_driver_binary(driver, tag, buf, len) \
-        do \
-          { \
-            FAR const char *_nb_p = (FAR const char *)(buf); \
-            size_t _nb_n = (len); \
-            while (_nb_n > 0) \
-              { \
-                size_t _nb_w = note_driver_event_ip(driver, tag, 0, \
-                                  up_getpc(), NOTE_DUMP_BINARY, \
-                                  _nb_p, _nb_n); \
-                if (_nb_w == 0 || _nb_w > _nb_n) \
-                  { \
-                    break; \
-                  } \
-                _nb_p += _nb_w; \
-                _nb_n -= _nb_w; \
-              } \
-          } \
-        while (0)
-
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
 
 /* Global filter macros - single check per event type.
@@ -279,6 +246,45 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #  define note_filter_irq(irq) (0)
 #  define note_filter_dump(tag) (0)
 #endif /* CONFIG_SCHED_INSTRUMENTATION_FILTER */
+
+/* Per-driver dump convenience macros */
+
+#define note_driver_event(driver, tag, event, buf, len) \
+        note_driver_event_ip(driver, tag, 0, up_getpc(), \
+                             event, buf, len)
+#define note_driver_vprintf(driver, tag, fmt, va) \
+        note_driver_vprintf_ip(driver, tag, 0, up_getpc(), \
+                               0, fmt, va)
+#define note_driver_printf(driver, tag, fmt, ...) \
+        note_driver_printf_ip(driver, tag, 0, up_getpc(), \
+                              0, fmt, ##__VA_ARGS__)
+#define note_driver_begin(driver, tag) \
+        note_driver_event(driver, tag, NOTE_DUMP_BEGIN, NULL, 0)
+#define note_driver_end(driver, tag) \
+        note_driver_event(driver, tag, NOTE_DUMP_END, NULL, 0)
+#define note_driver_mark(driver, tag, buf) \
+        note_driver_event(driver, tag, NOTE_DUMP_MARK, \
+                          buf, strlen(buf))
+#define note_driver_binary(driver, tag, buf, len) \
+        do \
+          { \
+            FAR const char *_nb_p = (FAR const char *)(buf); \
+            size_t _nb_n = (len); \
+            while (_nb_n > 0) \
+              { \
+                size_t _nb_w = note_driver_event_ip(driver, tag, 0, \
+                                  up_getpc(), NOTE_DUMP_BINARY, \
+                                  _nb_p, _nb_n); \
+                if (_nb_w == 0 || _nb_w > _nb_n) \
+                  { \
+                    break; \
+                  } \
+                _nb_p += _nb_w; \
+                _nb_n -= _nb_w; \
+              } \
+          } \
+        while (0)
+
 /* IOCTL Commands ***********************************************************/
 
 /* NOTE_CLEAR
@@ -843,25 +849,6 @@ int note_early_initialize(void);
 
 int note_initialize(void);
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                           uint8_t level, uintptr_t ip, uint64_t type,
-                           FAR const char *fmt, ...) printf_like(6, 7);
-
-void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint64_t type,
-                            FAR const char *fmt,
-                            va_list *va) printf_like(6, 0);
-
-size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
-                            uint8_t level, uintptr_t ip, uint8_t event,
-                            FAR const void *buf, size_t len);
-#else
-#  define note_driver_printf_ip(d,t,l,i,p,f,a)
-#  define note_driver_vprintf_ip(d,t,l,i,p,f,a)
-#  define note_driver_event_ip(d,t,l,i,e,b,n)
-#endif
-
 /****************************************************************************
  * Name: note_driver_register
  ****************************************************************************/
@@ -959,10 +946,29 @@ void note_heap(uint8_t event, FAR void *heap, FAR void *mem,
 #endif
 
 /****************************************************************************
- * Name: note_event_ip/vprintf_ip/printf_ip
+ * Name: note_driver_event_ip/vprintf_ip/printf_ip (per-driver)
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+size_t note_driver_event_ip(FAR struct note_driver_s *driver,
+                            uint8_t tag, uint8_t level,
+                            uintptr_t ip, uint8_t event,
+                            FAR const void *buf, size_t len);
+void note_driver_vprintf_ip(FAR struct note_driver_s *driver,
+                            uint8_t tag, uint8_t level,
+                            uintptr_t ip, uint64_t type,
+                            FAR const char *fmt,
+                            va_list *va) printf_like(6, 0);
+void note_driver_printf_ip(FAR struct note_driver_s *driver,
+                           uint8_t tag, uint8_t level,
+                           uintptr_t ip, uint64_t type,
+                           FAR const char *fmt, ...)
+                           printf_like(6, 7);
+
+/****************************************************************************
+ * Name: note_event_ip/vprintf_ip/printf_ip
+ ****************************************************************************/
+
 void note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip, uint8_t event,
                    FAR const void *buf, size_t len);
 void note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
