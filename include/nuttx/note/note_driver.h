@@ -311,6 +311,17 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #define NOTE_CLEARSTATS                  _NOTEIOC(0x18)
 #define NOTE_COMMIT                      _NOTEIOC(0x19)
 
+/* NOTE_CREATE
+ *              - Dynamically create a new note backend device
+ *                Argument: Backend-specific configuration pointer
+ * NOTE_DESTROY
+ *              - Dynamically destroy a note backend device
+ *                Argument: A read-only pointer to the device name string
+ */
+
+#define NOTE_CREATE                      _NOTEIOC(0x13)
+#define NOTE_DESTROY                     _NOTEIOC(0x14)
+
 /* Overwrite mode definitions */
 
 #define NOTE_MODE_OVERWRITE_DISABLE      0
