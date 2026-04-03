@@ -175,6 +175,7 @@ int irq_attach(int irq, xcpt_t isr, FAR void *arg)
           g_irqvector[ndx].handler = isr;
           g_irqvector[ndx].arg     = arg;
     #ifdef CONFIG_SCHED_IRQMONITOR
+          g_irqvector[ndx].monitor = true;
           g_irqvector[ndx].start   = clock_systime_ticks();
           g_irqvector[ndx].time    = 0;
           g_irqvector[ndx].count   = 0;
