@@ -170,13 +170,6 @@ config MM_DEFAULT_ALIGNMENT
 		The default is 16 on 64-bit architectures: malloc() must return
 		memory aligned for every type, and alignof(max_align_t) is 16 there.
 
-config MM_NODE_GUARDSIZE
-	int "Memory node guard size"
-	default 0
-	---help---
-		After it is enabled, the front and rear nodes will maintain a safety
-		distance of at least CONFIG_MM_NODE_GUARDSIZE.
-
 config MM_SMALL
 	bool "Small memory model"
 	default n

@@ -43,8 +43,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define MEMPOOL_HEADER_SIZE        (sizeof(sq_entry_t) + \
-                                    (size_t)CONFIG_MM_NODE_GUARDSIZE)
+#define MEMPOOL_HEADER_SIZE        ALIGN_UP(sizeof(sq_entry_t), MM_ALIGN)
 
 #ifdef CONFIG_MM_RECORD
 #  define MEMPOOL_RECORD_SIZE         (ALIGN_UP( \
