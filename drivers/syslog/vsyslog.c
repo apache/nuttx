@@ -104,6 +104,13 @@ int nx_vsyslog(int priority, FAR const IPTR char *fmt, FAR va_list *ap)
 #  endif
 #endif
 
+  /* Per-tag filtering */
+
+  if (!syslog_is_enabled(priority))
+    {
+      return 0;
+    }
+
   /* Save errno so that nx_vsyslog does not clobber it. The syslog
    * formatting path calls libc functions (e.g. strftime -> tzset -> open)
    * that may modify errno as a side effect.

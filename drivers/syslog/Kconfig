@@ -80,6 +80,17 @@ config SYSLOG_DEFAULT_MASK
 	hex "syslog mask default value"
 	default 0xff
 
+config SYSLOG_PER_TAG_MASK
+	bool "Per-subsystem syslog mask"
+	default n
+	depends on SYSLOG
+	---help---
+		Keep a separate syslog mask for each subsystem tag (NXTAG_*), so
+		that each subsystem can be filtered at runtime independently with
+		setlogmask() using a tag-encoded priority.  This costs one byte of
+		.data per kernel tag.  If disabled, a single system-wide mask
+		applies to all output, as before.
+
 config SYSLOG_OPENLOG
 	bool "openlog() ident and options"
 	default !DEFAULT_SMALL
