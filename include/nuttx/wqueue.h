@@ -36,6 +36,7 @@
 #include <nuttx/list_type.h>
 #include <nuttx/clock.h>
 #include <nuttx/wdog.h>
+#include <nuttx/hrtimer.h>
 
 /****************************************************************************
  * Pre-processor Definitions

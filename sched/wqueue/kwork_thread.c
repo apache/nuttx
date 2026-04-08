@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/nuttx.h>
 
 #include <unistd.h>
 #include <sched.h>
@@ -488,31 +489,18 @@ void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_HRTIMER
 uint64_t work_timer_expired(FAR const hrtimer_t *timer, uint64_t expired)
-{
-  FAR struct kwork_wqueue_s *wq =
-    container_of(timer, struct kwork_wqueue_s, timer);
-
-  UNUSED(expired);
-
-  /* Wake up at least one worker thread to dispatch the expired work. */
-
-  nxsem_post(&wq->sem);
-  return 0;
-}
-#else
-void work_timer_expired(wdparm_t arg)
 {
   /* The work time expired callback will wake up at least one worker thread
    * to dispatch the expired work.
    */
 
-  FAR struct kwork_wqueue_s *wq = (FAR struct kwork_wqueue_s *)arg;
+  FAR struct kwork_wqueue_s *wq = container_of(timer, struct kwork_wqueue_s,
+                                               timer);
 
   nxsem_post(&wq->sem);
+  return 0;
 }
-#endif
 
 /****************************************************************************
  * Name: work_queue_alloc
@@ -547,7 +535,7 @@ static FAR struct kwork_wqueue_s *work_queue_alloc(int nthreads)
 
   list_initialize(&wqueue->expired);
   list_initialize(&wqueue->pending);
-  wqueue->timer.func = NULL;
+  hrtimer_init(&wqueue->timer);
   nxsem_init(&wqueue->sem, 0, 0);
   nxsem_init(&wqueue->exsem, 0, 0);
   wqueue->nthreads = nthreads;

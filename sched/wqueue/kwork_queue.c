@@ -77,7 +77,7 @@ static int work_qqueue(FAR struct kwork_wqueue_s *wqueue,
   bool retimer;
 
   if (wqueue == NULL || work == NULL || worker == NULL ||
-      delay < 0 || delay > WDOG_MAX_DELAY)
+      (uint64_t)delay > HRTIMER_MAX_DELAY / NSEC_PER_TICK)
     {
       return -EINVAL;
     }
