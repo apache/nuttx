@@ -38,10 +38,7 @@
 #include <nuttx/list.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/spinlock.h>
-
-#ifdef CONFIG_HRTIMER
-#  include <nuttx/hrtimer.h>
-#endif
+#include <nuttx/hrtimer.h>
 
 #ifdef CONFIG_SCHED_WORKQUEUE
 
@@ -90,11 +87,7 @@ struct kwork_wqueue_s
 #ifdef CONFIG_SMP
   atomic_t         nposting;  /* Wakeups posted after the unlock */
 #endif
-#ifdef CONFIG_HRTIMER
-  hrtimer_t        timer;     /* Timer of the pending queue */
-#else
-  struct wdog_s    timer;     /* Timer of the pending queue */
-#endif
+  struct hrtimer_s timer;     /* Timer of the pending queue */
 };
 
 /* This structure defines the state of one high-priority work queue.  This
@@ -296,11 +289,7 @@ bool work_remove(FAR struct kwork_wqueue_s *wqueue,
  *
  ****************************************************************************/
 
-#ifdef CONFIG_HRTIMER
 uint64_t work_timer_expired(FAR const hrtimer_t *timer, uint64_t expired);
-#else
-void work_timer_expired(wdparm_t arg);
-#endif
 
 /****************************************************************************
  * Name: work_timer_isactive/work_timer_cancel/work_timer_cancel_sync
@@ -311,16 +300,10 @@ void work_timer_expired(wdparm_t arg);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_HRTIMER
-#  define work_timer_isactive(wqueue) ((wqueue)->timer.func != NULL)
+#  define work_timer_isactive(wqueue) hrtimer_is_active(&(wqueue)->timer)
 #  define work_timer_cancel(wqueue)   hrtimer_cancel(&(wqueue)->timer)
 #  define work_timer_cancel_sync(wqueue) \
      hrtimer_cancel_sync(&(wqueue)->timer)
-#else
-#  define work_timer_isactive(wqueue) WDOG_ISACTIVE(&(wqueue)->timer)
-#  define work_timer_cancel(wqueue)   wd_cancel(&(wqueue)->timer)
-#  define work_timer_cancel_sync(wqueue) wd_cancel(&(wqueue)->timer)
-#endif
 
 /****************************************************************************
  * Name: work_timer_start
@@ -329,10 +312,9 @@ void work_timer_expired(wdparm_t arg);
  *   Internal public function to start the timer of the workqueue at the
  *   absolute tick of the first pending work.
  *
- *   With CONFIG_HRTIMER the timer is an hrtimer, which has its own lock.
- *   So the caller can hold wqueue->lock: the order is always wqueue->lock
- *   first, the hrtimer lock second.  wd_start_abstick() enters the
- *   critical section instead.
+ *   The timer is an hrtimer, which has its own lock.  So the caller can
+ *   hold wqueue->lock: the order is always wqueue->lock first, the
+ *   hrtimer lock second.
  *
  * Input Parameters:
  *   wqueue - The work queue.
@@ -346,13 +328,8 @@ void work_timer_expired(wdparm_t arg);
 static inline_function
 void work_timer_start(FAR struct kwork_wqueue_s *wqueue, clock_t qtime)
 {
-#ifdef CONFIG_HRTIMER
   hrtimer_start(&wqueue->timer, work_timer_expired, TICK2NSEC(qtime),
                 HRTIMER_MODE_ABS);
-#else
-  wd_start_abstick(&wqueue->timer, qtime,
-                   work_timer_expired, (wdparm_t)wqueue);
-#endif
 }
 
 /****************************************************************************
