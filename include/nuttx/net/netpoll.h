@@ -39,7 +39,7 @@ struct netpoll_s
 
   FAR struct netdev_lowerhalf_s *lower;
 
-  size_t    maxlen;                  /* Maximum MTU size */
+  size_t    maxlen;                  /* Max payload bytes per packet/frame */
   size_t    hdrlen;                  /* Total header length */
   uint16_t  srcport;                 /* Source port number */
   uint16_t  destport;                /* Destination port number */
@@ -57,23 +57,6 @@ extern "C"
 #endif
 
 /****************************************************************************
- * Name: netpoll_pkt_alloc
- *
- * Description:
- *   Allocate a TX packet for netpoll.
- *   When there are no free IOBs, this function tries to free one netpkt.
- *
- * Input Parameters:
- *   dev - The lower half device driver structure
- *
- * Returned Value:
- *   Pointer to the packet, NULL on failure
- *
- ****************************************************************************/
-
-FAR netpkt_t *netpoll_pkt_alloc(FAR struct netdev_lowerhalf_s *dev);
-
-/****************************************************************************
  * Name: netpoll_get_maxlen
  *
  * Description:
@@ -88,6 +71,47 @@ FAR netpkt_t *netpoll_pkt_alloc(FAR struct netdev_lowerhalf_s *dev);
  ****************************************************************************/
 
 #define netpoll_get_maxlen(np) ((np)->maxlen)
+
+/****************************************************************************
+ * Name: netpoll_pkt_alloc
+ *
+ * Description:
+ *   Allocate a TX packet for netpoll, with np->hdrlen bytes reserved at
+ *   the front for the header.  When no packet is available, ask the
+ *   driver to complete its pending transmissions and try again a bounded
+ *   number of times.
+ *
+ * Input Parameters:
+ *   np - pointer to netpoll data
+ *
+ * Returned Value:
+ *   Pointer to the packet, NULL on failure
+ *
+ ****************************************************************************/
+
+FAR netpkt_t *netpoll_pkt_alloc(FAR struct netpoll_s *np);
+
+/****************************************************************************
+ * Name: netpoll_queue_copyin
+ *
+ * Description:
+ *   Append 'len' bytes of data to the packet queue. The queue grows as
+ *   needed, splitting at np->maxlen boundaries (one queue entry per wire
+ *   packet/frame).
+ *
+ * Input Parameters:
+ *   np   - pointer to netpoll data
+ *   pktq - packet queue to append into
+ *   src  - The source buffer
+ *   len  - How many bytes to copy
+ *
+ * Returned Value:
+ *   0:Success; negated errno on failure
+ *
+ ****************************************************************************/
+
+int netpoll_queue_copyin(FAR struct netpoll_s *np, FAR netpkt_queue_t *pktq,
+                         FAR const void *src, size_t len);
 
 /****************************************************************************
  * Name: netpoll_pkt_copy
@@ -196,6 +220,29 @@ int netpoll_udp_send(FAR struct netpoll_s *np,
 
 ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf,
                          size_t len);
+
+/****************************************************************************
+ * Name: netpoll_udp_queue_send
+ *
+ * Description:
+ *   Send queued packets as UDP packets with netpoll.
+ *
+ * Input Parameters:
+ *   np  - pointer to netpoll data
+ *   pktq - packet queue to send
+ *
+ * Returned Value:
+ *   OK on success; negative errno on failure
+ *
+ * Assumptions:
+ *   Packets in queue are ready to send. All packet headers are complete,
+ *   only UDP payload length can change.
+ *   Same as netpoll_udp_pkt_send() for the lock.
+ *
+ ****************************************************************************/
+
+int netpoll_udp_queue_send(FAR struct netpoll_s *np,
+                           FAR netpkt_queue_t *pktq);
 
 /****************************************************************************
  * Name: netpoll_udp_pkt_send
