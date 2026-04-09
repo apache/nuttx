@@ -152,10 +152,6 @@ int netpoll_udp_init(FAR struct netpoll_s *np,
   np->destipaddr = htonl(destipaddr);
   np->destport   = htons(destport);
 
-  /* Store lower half reference */
-
-  np->lower = lower;
-
   /* Store header length for later */
 
   np->hdrlen = NET_LL_HDRLEN(&lower->netdev) + IPv4UDP_HDRLEN;
@@ -163,6 +159,10 @@ int netpoll_udp_init(FAR struct netpoll_s *np,
   /* Get maximum UDP packet length for this device */
 
   np->maxlen = NETDEV_PKTSIZE(&lower->netdev) - np->hdrlen;
+
+  /* Set lower last */
+
+  np->lower = lower;
 
   return OK;
 }
@@ -183,22 +183,7 @@ int netpoll_udp_init(FAR struct netpoll_s *np,
 
 FAR netpkt_t *netpoll_udp_pkt_alloc(FAR struct netpoll_s *np)
 {
-  FAR struct netdev_lowerhalf_s *lower = np->lower;
-  FAR netpkt_t                  *pkt;
-
-  /* Get packet */
-
-  pkt = netpoll_pkt_alloc(lower);
-  if (!pkt)
-    {
-      return NULL;
-    }
-
-  /* Initialize packet with header length */
-
-  netpkt_setdatalen(lower, pkt, np->hdrlen);
-
-  return pkt;
+  return netpoll_pkt_alloc(np);
 }
 
 /****************************************************************************
@@ -258,6 +243,72 @@ int netpoll_udp_pkt_send(FAR struct netpoll_s *np, FAR netpkt_t *pkt)
 }
 
 /****************************************************************************
+ * Name: netpoll_udp_queue_send
+ *
+ * Description:
+ *   Send queued packets as UDP packets with netpoll.
+ *
+ * Input Parameters:
+ *   np  - pointer to netpoll data
+ *   pktq - packet queue to send
+ *
+ * Returned Value:
+ *   OK on success; negative errno on failure
+ *
+ * Assumption:
+ *   Packets in queue are ready to send. All packet headers are complete,
+ *   only UDP payload length can change.
+ *
+ ****************************************************************************/
+
+int netpoll_udp_queue_send(FAR struct netpoll_s *np,
+                           FAR netpkt_queue_t *pktq)
+{
+  FAR struct netdev_lowerhalf_s *lower = np->lower;
+  FAR netpkt_t                  *pkt;
+  int                            ret;
+
+  /* Same as netpoll_udp_pkt_send(): the caller holds netdev_lock(),
+   * except on the final panic path.
+   */
+
+  DEBUGASSERT(OSINIT_IS_PANIC() ||
+              nxrmutex_is_hold(&lower->netdev.d_lock));
+
+  /* Don't send data if device is not ready */
+
+  if (!IFF_IS_RUNNING(lower->netdev.d_flags))
+    {
+      iob_free_queue(pktq);
+      return -ENODEV;
+    }
+
+  while ((pkt = iob_remove_queue(pktq)) != NULL)
+    {
+      NETDEV_TXPACKETS(&lower->netdev);
+
+      /* Fill header */
+
+      netpoll_udp_build_header(np, pkt);
+
+      /* Transmit packet */
+
+      ret = lower->ops->transmit(lower, pkt);
+      if (ret < 0)
+        {
+          NETDEV_TXERRORS(&lower->netdev);
+          netpkt_free(lower, pkt, NETPKT_TX);
+          iob_free_queue(pktq);
+          return ret;
+        }
+
+      NETDEV_TXDONE(&lower->netdev);
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: netpoll_udp_send
  *
  * Description:
@@ -276,27 +327,24 @@ int netpoll_udp_pkt_send(FAR struct netpoll_s *np, FAR netpkt_t *pkt)
 int netpoll_udp_send(FAR struct netpoll_s *np, FAR const void *buf,
                      size_t len)
 {
-  FAR netpkt_t *pkt;
-  int           ret;
+  netpkt_queue_t pktq;
+  int            ret;
 
-  /* Get packet */
+  IOB_QINIT(&pktq);
 
-  pkt = netpoll_udp_pkt_alloc(np);
-  if (!pkt)
+  ret = netpoll_queue_copyin(np, &pktq, buf, len);
+  if (ret < 0)
     {
-      return -ENOMEM;
+      iob_free_queue(&pktq);
+      return ret;
     }
-
-  /* Fill with data */
-
-  netpoll_pkt_copy(np, pkt, buf, len, 0);
 
   /* Send packet */
 
-  ret = netpoll_udp_pkt_send(np, pkt);
+  ret = netpoll_udp_queue_send(np, &pktq);
   if (ret < 0)
     {
-      netpkt_free(np->lower, pkt, NETPKT_TX);
+      return ret;
     }
 
   return ret;
@@ -358,6 +406,8 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
           continue;
         }
 
+      NETDEV_RXPACKETS(&lower->netdev);
+
       /* Get IO data */
 
       data = netpkt_getdata(lower, pkt);
@@ -369,6 +419,7 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
 
       if (eth->type != htons(ETHTYPE_IP))
         {
+          NETDEV_RXDROPPED(&lower->netdev);
           goto errout;
         }
 
@@ -382,6 +433,7 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
       addr = net_ip4addr_conv32(ipv4->destipaddr);
       if (!net_ipv4addr_cmp(addr, lower->netdev.d_ipaddr))
         {
+          NETDEV_RXDROPPED(&lower->netdev);
           goto errout;
         }
 
@@ -389,6 +441,7 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
 
       if (ipv4->proto != IP_PROTO_UDP)
         {
+          NETDEV_RXDROPPED(&lower->netdev);
           goto errout;
         }
 
@@ -399,6 +452,7 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
 
       if (udp->destport != np->srcport)
         {
+          NETDEV_RXDROPPED(&lower->netdev);
           goto errout;
         }
 
