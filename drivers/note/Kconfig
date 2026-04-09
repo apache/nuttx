@@ -320,7 +320,7 @@ endif
 
 config DRIVERS_NOTENET
 	bool "Note to netdev"
-	depends on NETDEVICES && NET_NETPOLL
+	depends on NETDEVICES && NET_NETPOLL && NET_UDP
 	depends on SCHED_WORKQUEUE
 	default n
 	---help---

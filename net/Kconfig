@@ -90,7 +90,7 @@ config NET_DEFAULT_MAX_PORT
 
 config NET_NETPOLL
 	bool "Support Netpoll interface"
-	depends on NET_IPv4 && NET_ETHERNET
+	depends on (NET_IPv4 && NET_ETHERNET && NET_UDP) || NET_CAN
 	default n
 	---help---
 		Support Netpoll interface based on NETDEV lower-half interface.
