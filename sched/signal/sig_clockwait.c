@@ -204,7 +204,8 @@ int nxsig_clockwait(int clockid, int flags,
   bool own_unbinfo = false;
 #endif
 
-  if (rqtp && !clock_timespec_validate(rqtp))
+  if (rqtp && (!clock_timespec_validate(rqtp) ||
+               rqtp->tv_sec >= TICK2SEC(WDOG_MAX_DELAY)))
     {
       ret = -EINVAL;
     }

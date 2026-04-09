@@ -166,6 +166,27 @@ static int timer_cpu_settime(FAR struct posix_timer_s *timer, int flags,
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0 */
 
 /****************************************************************************
+ * Name: timer_delay_validate
+ *
+ * Description:
+ *   Validate that a delay fits the watchdog.
+ *
+ * Input Parameters:
+ *   ts - Pointer to the timespec to validate.
+ *
+ * Returned Value:
+ *   true if the delay is valid, false otherwise.
+ *
+ ****************************************************************************/
+
+static inline_function bool
+timer_delay_validate(FAR const struct timespec *ts)
+{
+  DEBUGASSERT(ts);
+  return ts->tv_sec < TICK2SEC(WDOG_MAX_DELAY);
+}
+
+/****************************************************************************
  * Name: timer_signotify
  *
  * Description:
@@ -437,17 +458,17 @@ int timer_settime(timer_t timerid, int flags,
 {
   FAR struct posix_timer_s *timer = timer_gethandle(timerid);
   clock_t delay;
-  int ret = OK;
+  int ret = -EINVAL;
 
   /* Some sanity checks */
 
-  if (!timer || !value)
+  if (timer != NULL && value != NULL &&
+      clock_timespec_validate(&value->it_interval) &&
+      clock_timespec_validate(&value->it_value) &&
+      timer_delay_validate(&value->it_interval))
     {
-      set_errno(EINVAL);
-      ret = -EINVAL;
-    }
-  else
-    {
+      ret = OK;
+
       if (ovalue)
         {
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
@@ -511,6 +532,8 @@ int timer_settime(timer_t timerid, int flags,
                    * absolute time in 'value'.
                    */
 
+                  /* Note the timespec->tick conversion here may overflow. */
+
                   clock_abstime2ticks(timer->pt_clock, &value->it_value,
                                       &delay);
                 }
@@ -529,8 +552,8 @@ int timer_settime(timer_t timerid, int flags,
 
               /* Then start the watchdog */
 
-              ret = wd_start_abstick(&timer->pt_wdog, timer->pt_expected,
-                                    timer_timeout, (wdparm_t)timer);
+              ret = wd_start(&timer->pt_wdog, delay, timer_timeout,
+                             (wdparm_t)timer);
             }
         }
     }
