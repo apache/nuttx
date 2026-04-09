@@ -155,28 +155,18 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
   struct irq_info_s copy;
   struct timespec delta;
   irqstate_t flags;
-  clock_t elapsed;
-  clock_t now;
   size_t linesize;
   size_t copysize;
-  unsigned long intpart;
-  unsigned long fracpart;
+  unsigned long intpart = 0;
+  unsigned long fracpart = 0;
   unsigned long count;
-  uint64_t intcount;
 
   DEBUGASSERT(irqfile != NULL);
 
-  /* Take a snapshot and reset the counts */
+  /* Take a snapshot */
 
   flags = enter_critical_section();
   memcpy(&copy, info, sizeof(struct irq_info_s));
-  now         = perf_gettime();
-  info->start = now;
-  info->time  = 0;
-  info->count = 0;
-#ifdef CONFIG_ARCH_IRQPRIO
-  info->nests = 0;
-#endif
   leave_critical_section(flags);
 
   /* Don't bother if count == 0.
@@ -202,25 +192,10 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
       return 0;
     }
 
-  /* Calculate the interrupt rate from the interrupt count and the elapsed
-   * time.
-   *
-   * REVISIT: If these counts have not been samples and reset in a long time
-   * then the following will likely overflow.
-   */
+  /* Get the interrupt frequency and reset the counters */
 
-  elapsed = now - copy.start;
+  irq_monitor_get_freq(irq, true, &intpart, &fracpart);
   perf_convert(copy.time, &delta);
-
-  /* elapsed = <current-time> - <start-time>, units=perf ticks
-   * rate    = <interrupt-count> * perf_getfreq() / elapsed
-   */
-
-  elapsed  = elapsed ? elapsed : 1;
-  intcount = (uint32_t)atomic_read(&copy.count) * (uint64_t)perf_getfreq();
-  intpart  = intcount / elapsed;
-  intcount = intcount - intpart * elapsed;
-  fracpart = intcount * 1000 / elapsed;
 
   /* Make sure that the count is representable with snprintf format */
 
