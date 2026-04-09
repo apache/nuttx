@@ -645,7 +645,7 @@ config SYSLOG_ITM
 
 config SYSLOG_NETDEV
 	bool "SYSLOG to netdev"
-	depends on NETDEVICES && NET_NETPOLL
+	depends on NETDEVICES && NET_NETPOLL && NET_UDP
 	default n
 	---help---
 		Use the netdev as a SYSLOG output device.  With the default
