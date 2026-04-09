@@ -170,7 +170,7 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
 
   flags = enter_critical_section();
   memcpy(&copy, info, sizeof(struct irq_info_s));
-  now         = clock_systime_ticks();
+  now         = perf_gettime();
   info->start = now;
   info->time  = 0;
   info->count = 0;
@@ -212,12 +212,12 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
   elapsed = now - copy.start;
   perf_convert(copy.time, &delta);
 
-  /* elapsed = <current-time> - <start-time>, units=clock ticks
-   * rate    = <interrupt-count> * TICKS_PER_SEC / elapsed
+  /* elapsed = <current-time> - <start-time>, units=perf ticks
+   * rate    = <interrupt-count> * perf_getfreq() / elapsed
    */
 
   elapsed  = elapsed ? elapsed : 1;
-  intcount = (uint32_t)atomic_read(&copy.count) * (uint64_t)TICK_PER_SEC;
+  intcount = (uint32_t)atomic_read(&copy.count) * (uint64_t)perf_getfreq();
   intpart  = intcount / elapsed;
   intcount = intcount - intpart * elapsed;
   fracpart = intcount * 1000 / elapsed;
