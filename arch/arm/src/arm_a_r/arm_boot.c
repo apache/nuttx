@@ -28,9 +28,11 @@
 
 #include <nuttx/cache.h>
 #include <nuttx/init.h>
+#include <nuttx/userspace.h>
 
 #include "arm.h"
 #include "arm_internal.h"
+#include "init/init.h"
 #include "scu.h"
 #include "smp.h"
 
@@ -123,5 +125,71 @@ void arm_boot_primary(void)
   arm_earlyserialinit();
 #endif
 
+#ifdef CONFIG_BUILD_PROTECTED
+  arm_userspace();
+#endif
+
   nx_start();
 }
+
+/****************************************************************************
+ * Name: arm_boot_secondary
+ *
+ * Description:
+ *   Complete boot sequence for secondary CPUs on ARM-A/R SMP/BMP
+ *   platforms. Called from arm_cpuhead.S. This function does not return.
+ *   Chip-specific initialization is performed by arm_cpu_boot().
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_SMP) || defined(CONFIG_BMP)
+void arm_boot_secondary(int cpu)
+{
+  arm_fpuconfig();
+
+#ifdef CONFIG_PERCPU_SECTION
+#  ifdef CONFIG_BUILD_PROTECTED
+  CP15_SET(TPIDRURW, USERSPACE->us_offset_percpu * cpu);
+#  endif
+
+#  ifdef CONFIG_BMP
+  memcpy((void *)((uintptr_t)_sdata_percpu + PERCPU_OFFSET * cpu),
+         (void *)_ldata_percpu,
+         (uintptr_t)_edata_percpu - (uintptr_t)_sdata_percpu);
+  memset((void *)((uintptr_t)_sbss_percpu + PERCPU_OFFSET * cpu),
+         0, (uintptr_t)_ebss_percpu - (uintptr_t)_sbss_percpu);
+#  endif
+#endif
+
+#ifdef CONFIG_ARM_MPU
+  mpu_priv_flash((uintptr_t)_stext,
+                 (uintptr_t)_etext - (uintptr_t)_stext);
+#endif
+
+#ifdef CONFIG_ARCH_PERF_EVENTS
+#  ifdef CONFIG_SMP
+  arm_perf_secondary_init();
+#  else
+  up_perf_init(0);
+#  endif
+#endif
+
+#undef g_nx_initstate
+  while (!OSINIT_MM_READY());
+
+  arm_enable_smp(cpu);
+
+  /* Chip-specific secondary CPU initialization */
+
+  arm_cpu_boot(cpu);
+
+#ifdef CONFIG_BMP
+#  ifdef CONFIG_BUILD_PROTECTED
+  arm_userspace();
+#  endif
+  nx_start();
+#else
+  nx_idle_trampoline();
+#endif
+}
+#endif
