@@ -216,6 +216,10 @@ ifeq ($(CONFIG_RISCV_TOOLCHAIN),GNU_RVG)
     endif
   endif
 
+  ifeq ($(CONFIG_RISCV_CACHE_ZICBOM),y)
+    ARCHCPUEXTFLAGS := $(ARCHCPUEXTFLAGS)_zicbom
+  endif
+
   ifeq ($(CONFIG_ARCH_RV_ISA_ZBA),y)
     ARCHCPUEXTFLAGS := $(ARCHCPUEXTFLAGS)_zba
   endif
