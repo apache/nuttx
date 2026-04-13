@@ -37,7 +37,7 @@
 #ifdef CONFIG_DRIVERS_NOTEFILE
 struct notestream_file_s
 {
-  struct notestream_driver_s driver;
+  struct note_driver_s driver;
   struct lib_fileoutstream_s filestream;
 };
 #endif
@@ -63,62 +63,18 @@ static const struct note_driver_ops_s g_notestream_ops =
  * Public Data
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTELOWEROUT
-DEFINE_PER_CPU_BMP(struct notestream_driver_s, g_notestream_lowerout) =
-{
-  {
-    "lowerout",
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-    {
-      {
-        CONFIG_DRIVERS_NOTELOWEROUT_FILTER_DEFAULT_MODE,
-#    ifndef CONFIG_UP
-        CONFIG_DRIVERS_NOTELOWEROUT_CPUSET
-#    endif
-      },
-
-#    ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-      {
-        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
-      },
-#    endif
-    },
-#  endif
-    &g_notestream_ops
-  },
-#  ifndef CONFIG_BMP
-  &g_lowoutstream
-#  endif
-};
-#  define g_notestream_lowerout this_cpu_var_bmp(g_notestream_lowerout)
-#endif
-
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
-
-#if defined(CONFIG_BMP) && defined(CONFIG_DRIVERS_NOTELOWEROUT)
-static void notestream_lowerout_initialize(void)
-{
-  if (g_notestream_lowerout.stream == NULL)
-    {
-      g_notestream_lowerout.stream = &g_lowoutstream;
-    }
-}
-#else
-#  define notestream_lowerout_initialize()
-#endif
 
 static void notestream_add(FAR struct note_driver_s *drv,
                            FAR const void *note, size_t len,
                            bool noswitches)
 {
-  FAR struct notestream_driver_s *drivers =
-      (FAR struct notestream_driver_s *)drv;
+  FAR struct notestream_file_s *filep =
+      (FAR struct notestream_file_s *)drv;
 
-  notestream_lowerout_initialize();
-
-  lib_stream_puts(drivers->stream, note, len);
+  lib_stream_puts(&filep->filestream, note, len);
 }
 
 /****************************************************************************
@@ -144,12 +100,12 @@ int notefile_register(FAR const char *filename)
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   memcpy(notefile + 1, filename, len);
-  notefile->driver.driver.name  = (FAR const char *)(notefile + 1);
-  notefile->driver.driver.filter.mode.type_mask =
+  notefile->driver.name  = (FAR const char *)(notefile + 1);
+  notefile->driver.filter.mode.type_mask =
                       CONFIG_DRIVERS_NOTEFILE_FILTER_DEFAULT_MODE;
 
 #  ifndef CONFIG_UP
-  notefile->driver.driver.filter.mode.cpuset =
+  notefile->driver.filter.mode.cpuset =
                       CONFIG_DRIVERS_NOTEFILE_CPUSET;
 #  endif
 
@@ -160,8 +116,7 @@ int notefile_register(FAR const char *filename)
 
 #endif
 
-  notefile->driver.stream = &notefile->filestream.common;
-  notefile->driver.driver.ops = &g_notestream_ops;
+  notefile->driver.ops = &g_notestream_ops;
   ret = lib_fileoutstream_open(&notefile->filestream,
                                filename, O_WRONLY, 0666);
   if (ret < 0)
@@ -170,7 +125,14 @@ int notefile_register(FAR const char *filename)
       return ret;
     }
 
-  return note_driver_register(&notefile->driver.driver);
+  ret = note_driver_register(&notefile->driver);
+  if (ret < 0)
+    {
+      lib_fileoutstream_close(&notefile->filestream);
+      kmm_free(notefile);
+    }
+
+  return ret;
 }
 #endif
 
