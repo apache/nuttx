@@ -166,6 +166,38 @@ static DEFINE_PER_CPU_BSS(unsigned int, g_note_disabled_irq_nest);
 #  define g_note_disabled_irq_nest this_cpu_var(g_note_disabled_irq_nest)
 #endif
 
+#if defined(CONFIG_DRIVERS_NOTESTREAM) && defined(CONFIG_DRIVERS_NOTEBUF)
+static DEFINE_PER_CPU_BMP(struct notebuf_driver_s, g_notebufstream) =
+{
+  {
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "stream",
+    {
+      {
+        CONFIG_DRIVERS_NOTESTREAM_FILTER_DEFAULT_MODE,
+#    ifndef CONFIG_UP
+        CONFIG_DRIVERS_NOTESTREAM_CPUSET,
+#    endif
+      },
+#    ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#    endif
+    },
+#  endif
+    &g_notebuf_ops,
+  },
+  (FAR struct note_driver_s *)&g_notestream,
+  SP_UNLOCKED,
+#  ifdef CONFIG_DRIVERS_NOTESTREAM_IRQSAFE
+  true,
+#  endif
+};
+
+#  define g_notebufstream this_cpu_var_bmp(g_notebufstream)
+#endif
+
 FAR static DEFINE_PER_CPU_BMP(note_drivers_t, g_note_drivers) =
 {
 #ifndef CONFIG_BMP
