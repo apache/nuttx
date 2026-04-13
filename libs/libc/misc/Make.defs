@@ -94,6 +94,12 @@ ifeq ($(CONFIG_FDCHECK),y)
 CSRCS += lib_fdcheck.c
 endif
 
+# Jump label (static keys) support
+
+ifeq ($(CONFIG_ARCH_JUMP_LABEL),y)
+CSRCS += jump_label.c
+endif
+
 # Note support
 
 ifeq ($(CONFIG_SCHED_INSTRUMENTATION_DUMP),y)

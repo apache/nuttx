@@ -149,6 +149,10 @@ if(CONFIG_SCHED_INSTRUMENTATION_DUMP)
   list(APPEND SRCS lib_note.c)
 endif()
 
+if(CONFIG_ARCH_JUMP_LABEL)
+  list(APPEND SRCS jump_label.c)
+endif()
+
 if(NOT CONFIG_LIBC_UNAME_DISABLE_TIMESTAMP)
   add_custom_target(
     always_rebuild_lib_utsname
