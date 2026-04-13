@@ -227,7 +227,7 @@
 .endif
 	srsdb		sp!, #PSR_MODE_SYS
 
-#  if defined(CONFIG_ARM_DECODEFIQ) && !defined(CONFIG_ARCH_HIPRI_INTERRUPT)
+#  ifdef CONFIG_ARCH_TRUSTZONE_SECURE
 	cpsid		if, #PSR_MODE_SYS
 #  else
 	cpsid		i, #PSR_MODE_SYS
@@ -667,7 +667,7 @@ arm_vectorundefinsn:
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ARM_DECODEFIQ
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
 	.globl	arm_decodefiq
 #endif
 	.globl	arm_vectorfiq
@@ -680,7 +680,7 @@ arm_vectorundefinsn:
 arm_vectorfiq:
 	.cfi_sections	.debug_frame
 	.cfi_startproc
-#ifdef CONFIG_ARM_DECODEFIQ
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
 
 	/* On entry: FIQ mode, spsr = SVC CPSR, lr = SVC PC */
 
@@ -742,7 +742,7 @@ arm_vectorfiq:
 #endif
 
 #else
-	subs	pc, lr, #4
+	subs	pc, lr, #4	/* Chip-specific vectors may branch here. */
 #endif
 	.cfi_endproc
 	.size	arm_vectorfiq, . - arm_vectorfiq
@@ -799,7 +799,7 @@ g_intstacktop:
  *  Name: g_fiqstackalloc/g_fiqstacktop
  ****************************************************************************/
 
-#ifdef CONFIG_ARM_DECODEFIQ
+#if defined(CONFIG_ARCH_TRUSTZONE_SECURE) || defined(CONFIG_ARCH_HIPRI_INTERRUPT)
 	.globl	g_fiqstackalloc
 #ifdef __ghs__
 	.type	g_fiqstackalloc, $object
