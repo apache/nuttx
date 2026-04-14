@@ -163,23 +163,6 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
       return -EINVAL;
     }
 
-#ifdef CONFIG_ARCH_ADDRENV
-  /* Kernel threads do not own any address environment */
-
-  if (ttype == TCB_FLAG_TTYPE_TASK && tcb->addrenv_curr == NULL)
-    {
-      FAR struct addrenv_s *addrenv = addrenv_allocate();
-
-      if (addrenv == NULL)
-        {
-          ret = -ENOMEM;
-          goto errout;
-        }
-
-      addrenv_attach(tcb, addrenv);
-    }
-#endif
-
   /* Create a new task group */
 
   ret = group_allocate(tcb, tcb->flags, heapsize, NULL, NULL);
