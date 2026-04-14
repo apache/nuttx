@@ -444,6 +444,11 @@ int addrenv_attach(FAR struct tcb_s *tcb, FAR struct addrenv_s *addrenv)
 
   if (group != NULL)
     {
+      if (group->tg_addrenv_own != NULL && group->tg_addrenv_own != addrenv)
+        {
+          addrenv_drop(group->tg_addrenv_own, false);
+        }
+
       group->tg_addrenv_own = addrenv;
     }
 
@@ -480,6 +485,19 @@ int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
     }
   else
     {
+      /* A fork child group may hold a fresh addrenv pre-created by
+       * group_allocate(); replace it with the parent's shared environment.
+       * Pthreads join their parent's group (same group pointer).
+       */
+
+      if (tcb->group != NULL && tcb->group != ptcb->group &&
+          tcb->group->tg_addrenv_own != NULL &&
+          tcb->group->tg_addrenv_own != ptcb->group->tg_addrenv_own)
+        {
+          addrenv_drop(tcb->group->tg_addrenv_own, false);
+          tcb->group->tg_addrenv_own = NULL;
+        }
+
       /* Take a reference to the address environment */
 
       addrenv_take(ptcb->group->tg_addrenv_own);

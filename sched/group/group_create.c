@@ -196,6 +196,9 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
                    FAR struct task_info_s *info)
 {
   FAR struct task_group_s *group;
+#ifdef CONFIG_ARCH_ADDRENV
+  bool new_addrenv = false;
+#endif
   int ret;
 
   DEBUGASSERT(tcb && !tcb->group);
@@ -234,13 +237,43 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
       return -ENOMEM;
     }
 
-#ifdef CONFIG_MM_TASK_HEAP
+#ifdef CONFIG_ARCH_ADDRENV
   if (ttype == TCB_FLAG_TTYPE_TASK)
     {
-#ifdef CONFIG_ARCH_ADDRENV
-      group->tg_addrenv_own = tcb->addrenv_curr;
-#endif
-#if defined(CONFIG_BUILD_KERNEL)
+#  if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
+      if (share != NULL)
+        {
+          /* Fork shares the parent heap; lifetime belongs to addrenv */
+
+          group->tg_heap = share;
+        }
+      else
+        {
+          ret = group_heap_initialize(&group->tg_heap,
+                                      CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                      heapsize);
+          if (ret < 0)
+            {
+              goto errout_with_group;
+            }
+
+          group->tg_addrenv_own = addrenv_allocate();
+          if (group->tg_addrenv_own == NULL)
+            {
+              group_heap_uninitialize(group->tg_heap);
+              group->tg_heap = NULL;
+              ret = -ENOMEM;
+              goto errout_with_group;
+            }
+
+          new_addrenv = true;
+          group->tg_addrenv_own->addrenv.heap =
+            (uintptr_t)group->tg_heap;
+          group->tg_addrenv_own->addrenv.heapsize =
+            group->tg_heap != GROUP_HEAP ?
+            mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
+        }
+#  elif defined(CONFIG_MM_TASK_HEAP)
       FAR struct addrenv_s *addrenv;
 
       addrenv = tcb->addrenv_curr != NULL ?
@@ -257,7 +290,48 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
         {
           goto errout_with_group;
         }
-#else
+#  endif
+
+      if (group->tg_addrenv_own == NULL)
+        {
+          if (tcb->addrenv_curr != NULL)
+            {
+              group->tg_addrenv_own = tcb->addrenv_curr;
+            }
+          else
+            {
+              group->tg_addrenv_own = addrenv_allocate();
+              if (group->tg_addrenv_own == NULL)
+                {
+                  ret = -ENOMEM;
+                  goto errout_with_group;
+                }
+
+              new_addrenv = true;
+            }
+        }
+    }
+#elif defined(CONFIG_MM_TASK_HEAP)
+  if (ttype == TCB_FLAG_TTYPE_TASK)
+    {
+#  if defined(CONFIG_BUILD_KERNEL)
+      FAR struct addrenv_s *addrenv;
+
+      addrenv = tcb->addrenv_curr != NULL ?
+                tcb->addrenv_curr : this_task()->addrenv_curr;
+      if (addrenv == NULL)
+        {
+          ret = -EINVAL;
+          goto errout_with_group;
+        }
+
+      ret = up_addrenv_vheap(&addrenv->addrenv,
+                             (FAR void **)&group->tg_heap);
+      if (ret < 0)
+        {
+          goto errout_with_group;
+        }
+#  else
       if (share != NULL)
         {
           /* The child runs in the memory image of the parent: share its
@@ -269,37 +343,15 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
         }
       else
         {
-#  ifdef CONFIG_ARCH_ADDRENV
-          if (group->tg_addrenv_own != NULL &&
-              group->tg_addrenv_own->addrenv.heap != 0)
+          ret = group_heap_initialize(&group->tg_heap,
+                                      CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                      heapsize);
+          if (ret < 0)
             {
-              group->tg_heap = (FAR struct mm_heap_s *)
-                               group->tg_addrenv_own->addrenv.heap;
-            }
-          else
-#  endif
-            {
-              ret = group_heap_initialize(&group->tg_heap,
-                                          CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
-                                          heapsize);
-              if (ret < 0)
-                {
-                  goto errout_with_group;
-                }
-
-#  ifdef CONFIG_ARCH_ADDRENV
-              if (group->tg_addrenv_own != NULL)
-                {
-                  group->tg_addrenv_own->addrenv.heap =
-                    (uintptr_t)group->tg_heap;
-                  group->tg_addrenv_own->addrenv.heapsize =
-                    group->tg_heap != GROUP_HEAP ?
-                    mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
-                }
-#  endif
+              goto errout_with_group;
             }
         }
-#endif
+#  endif
     }
 #endif
 
@@ -424,23 +476,26 @@ errout_with_group:
 
   if (group != &g_kthread_group)
     {
-#if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
-      /* Drop this group's reference to its heap unless an address
-       * environment owns it and will release it in up_addrenv_destroy().
+#ifdef CONFIG_ARCH_ADDRENV
+      /* Heap lifetime belongs to up_addrenv_destroy() with ARCH_ADDRENV.
+       * Drop here only an addrenv allocated by group_allocate() itself;
+       * one adopted from tcb->addrenv_curr stays owned by the caller.
        */
 
-#  ifdef CONFIG_ARCH_ADDRENV
-      if (group->tg_addrenv_own == NULL ||
-          group->tg_heap != (FAR struct mm_heap_s *)
-                            group->tg_addrenv_own->addrenv.heap)
-#  endif
+      if (new_addrenv && group->tg_addrenv_own != NULL)
         {
-          if (group->tg_heap != NULL &&
-              group_heap_release(group->tg_heap))
-            {
-              group_heap_uninitialize(group->tg_heap);
-            }
+          addrenv_drop(group->tg_addrenv_own, false);
+          group->tg_addrenv_own = NULL;
+          tcb->addrenv_curr = NULL;
         }
+#else
+#  if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
+      if (group->tg_heap != NULL &&
+          group_heap_release(group->tg_heap))
+        {
+          group_heap_uninitialize(group->tg_heap);
+        }
+#  endif
 #endif
 
       kmm_free(group);
