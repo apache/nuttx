@@ -1556,7 +1556,7 @@ void sched_note_csection_leave(FAR struct tcb_s *tcb)
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SPINLOCKS
-void note_spinlock(FAR volatile spinlock_t *spinlock, int type)
+void note_spinlock(FAR volatile void *spinlock, int type)
 {
   FAR struct tcb_s *tcb = running_task();
   struct note_spinlock_s note;
