@@ -409,6 +409,11 @@ config ARCH_CORTEX_R82
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS if !SMP && !ARCH_CLUSTER_PMU
 	select CORESIGHT_HAVE_TRACE_FILTER if CORESIGHT
 
+config ARCH_CORTEX_R82AE
+	bool
+	default n
+	select ARCH_CORTEX_R82
+
 config ARCH_CPU_UNKNOWN
 	bool
 	default n
