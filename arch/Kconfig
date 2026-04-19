@@ -1712,6 +1712,7 @@ config ARCH_HIPRI_INTERRUPT
 	bool "High priority interrupts"
 	default n
 	depends on ARCH_HAVE_HIPRI_INTERRUPT && ARCH_HAVE_IRQPRIO
+	depends on !ARCH_TRUSTZONE_SECURE
 	select ARCH_IRQPRIO
 	---help---
 		NOTE: This description is currently unique to the Cortex-M family
