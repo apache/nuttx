@@ -73,6 +73,15 @@ static void release_tcb_resources(FAR struct tcb_s *tcb)
 
   addrenv_leave(tcb);
 #endif
+
+  /* Drop the group only after the stack is gone: the group owns the heap
+   * the stack is freed into.
+   */
+
+  if (tcb->flags & TCB_FLAG_FREE_GROUP)
+    {
+      group_drop(tcb->group);
+    }
 }
 
 static void release_tcb_cb(FAR void *arg)

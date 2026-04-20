@@ -171,10 +171,6 @@ static inline void group_release(FAR struct task_group_s *group)
   /* Mark the group as deleted now */
 
   group->tg_flags |= GROUP_FLAG_DELETED;
-
-  /* Then drop the group freeing the allocated memory */
-
-  group_drop(group);
 }
 
 /****************************************************************************
@@ -272,6 +268,7 @@ void group_leave(FAR struct tcb_s *tcb)
 #endif
 
           group_release(group);
+          tcb->flags |= TCB_FLAG_FREE_GROUP;
         }
     }
 }

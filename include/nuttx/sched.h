@@ -111,6 +111,7 @@
 #define TCB_FLAG_EXIT_COUNTED      (1U << 9)                      /* Bit 9: Counted as exited in group */
 #define TCB_FLAG_USER_FAULT        (1U << 10)                     /* Bit 10: Bad user address in syscall */
 #define TCB_FLAG_MUTEX_WAIT        (1U << 11)                     /* Bit 11: The semaphore wait is a mutex wait */
+#define TCB_FLAG_FREE_GROUP        (1U << 12)                     /* Bit 12: Free group before tcb free */
 
 /* Values for the struct tcb_s shared_flags bits.  Other tasks and CPUs
  * change them, so they are accessed with atomic operations.  They are
