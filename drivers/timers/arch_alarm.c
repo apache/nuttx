@@ -125,19 +125,13 @@ static void udelay_coarse(useconds_t microseconds)
     }
 }
 
-static void ndelay_accurate(unsigned long nanoseconds)
+static void ndelay_accurate(uint64_t delay_ns)
 {
-  struct timespec now;
-  struct timespec end;
-  struct timespec delta;
+  uint64_t expected = clock_systime_nsec() + delay_ns;
 
-  ONESHOT_CURRENT(g_oneshot_lower, &now);
-  clock_nsec2time(&delta, nanoseconds);
-  clock_timespec_add(&now, &delta, &end);
-
-  while (clock_timespec_compare(&now, &end) < 0)
+  while (expected - clock_systime_nsec() <= delay_ns)
     {
-      ONESHOT_CURRENT(g_oneshot_lower, &now);
+      /* CPU Relax */
     }
 }
 
