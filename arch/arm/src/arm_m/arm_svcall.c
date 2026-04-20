@@ -172,6 +172,14 @@ int arm_svcall(int irq, void *context, void *arg)
           if (index == 0 && rtcb->xcp.ustkptr != NULL)
             {
               regs[REG_SP] = (uint32_t)rtcb->xcp.ustkptr;
+#  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
+              /* Restore PSPLIM back to the user stack base so the
+               * hardware stack-limit check matches the user stack we
+               * are about to return to.
+               */
+
+              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr;
+#  endif
               memcpy(rtcb->xcp.ustkptr, regs, XCPTCONTEXT_SIZE);
               rtcb->xcp.regs = rtcb->xcp.ustkptr;
               rtcb->xcp.ustkptr = NULL;
@@ -332,6 +340,9 @@ int arm_svcall(int irq, void *context, void *arg)
 
               regs[REG_SP] = usp + sizeof(siginfo_t);
               regs[REG_R2] = usp;
+#  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
+              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr;
+#  endif
               memcpy((void *)regs[REG_SP], regs, XCPTCONTEXT_SIZE);
               rtcb->xcp.regs = (void *)regs[REG_SP];
             }
@@ -379,6 +390,9 @@ int arm_svcall(int irq, void *context, void *arg)
               regs[REG_SP]      = (uint32_t)rtcb->xcp.kstkptr;
               rtcb->xcp.kstkptr = NULL;
 
+#  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
+              regs[REG_SPLIM] = (uint32_t)rtcb->xcp.kstack;
+#  endif
               rtcb->xcp.regs = (void *)regs[REG_SP];
               memcpy((void *)rtcb->xcp.regs, regs, XCPTCONTEXT_SIZE);
             }
@@ -461,6 +475,15 @@ int arm_svcall(int irq, void *context, void *arg)
             {
               regs[REG_SP] = (uint32_t)rtcb->xcp.kstack +
                              ARCH_KERNEL_STACKSIZE - XCPTCONTEXT_SIZE;
+#  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
+              /* Switch PSPLIM to the kernel stack base. Otherwise the
+               * first 'sub sp' in arm_dispatch_syscall would trip the
+               * hardware stack-limit check when the kernel stack lives
+               * below the saved user-stack limit.
+               */
+
+              regs[REG_SPLIM] = (uint32_t)rtcb->xcp.kstack;
+#  endif
               memcpy((void *)regs[REG_SP], rtcb->xcp.regs, XCPTCONTEXT_SIZE);
               rtcb->xcp.ustkptr = rtcb->xcp.regs;
               rtcb->xcp.regs = (void *)regs[REG_SP];
