@@ -1726,6 +1726,10 @@ noteram_initialize_with_buffer(FAR const char *devpath,
   drv->driver.filter.mode.cpuset =
     CONFIG_SCHED_INSTRUMENTATION_CPUSET;
 #  endif
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  drv->driver.filter.level.level = CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
+#  endif
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTERAM_CRASH_DUMP
