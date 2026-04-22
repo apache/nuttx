@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <stdbool.h>
 #include <string.h>
 #include <errno.h>
 #include <nuttx/debug.h>
@@ -62,7 +63,7 @@ void netdev_ipv4_txnotify(in_addr_t lipaddr, in_addr_t ripaddr,
 {
   /* Find the device driver that serves the subnet of the remote address */
 
-  netdev_txnotify_dev(netdev_findby_ripv4addr(lipaddr, ripaddr), polltype);
+  netdev_txnotify(netdev_findby_ripv4addr(lipaddr, ripaddr), polltype);
 }
 #endif /* CONFIG_NET_IPv4 */
 
@@ -89,29 +90,39 @@ void netdev_ipv6_txnotify(FAR const net_ipv6addr_t lipaddr,
 {
   /* Find the device driver that serves the subnet of the remote address */
 
-  netdev_txnotify_dev(netdev_findby_ripv6addr(lipaddr, ripaddr), polltype);
+  netdev_txnotify(netdev_findby_ripv6addr(lipaddr, ripaddr), polltype);
 }
 #endif /* CONFIG_NET_IPv6 */
 
 /****************************************************************************
- * Name: netdev_txnotify_dev
+ * Name: netdev_txnotify_defer
  *
  * Description:
  *   Notify the device driver that new TX data is available.  This variant
  *   would be called when the upper level logic already understands how the
  *   packet will be routed.
  *
+ *   When defer is false, d_txavail is called immediately to trigger TX.
+ *   When defer is true and the device uses the netdev upper half
+ *   (NETDEV_UPPERHALF), only the poll type flags are set: the upper half
+ *   runs the TX poll after the current RX run.  Other drivers do not poll
+ *   after RX, so d_txavail is called at once, with d_iob and d_len saved
+ *   and restored around the call because the RX path still uses them.
+ *
  * Input Parameters:
- *   dev - The network device driver state structure.
+ *   dev      - The network device driver state structure.
+ *   polltype - The type of poll to be triggered for the device.
+ *   defer    - If true, only set flags without calling d_txavail.
  *
  * Returned Value:
  *  None
  *
  ****************************************************************************/
 
-void netdev_txnotify_dev(FAR struct net_driver_s *dev, uint32_t polltype)
+void netdev_txnotify_defer(FAR struct net_driver_s *dev, uint32_t polltype,
+                           bool defer)
 {
-  if (dev != NULL && dev->d_txavail != NULL)
+  if (dev != NULL)
     {
       ninfo("txnotify dev: %s\n", dev->d_ifname);
 
@@ -119,8 +130,40 @@ void netdev_txnotify_dev(FAR struct net_driver_s *dev, uint32_t polltype)
 
       dev->d_polltype |= polltype;
 
-      /* Notify the device driver that new TX data is available. */
+      /* Nothing to send */
 
-      dev->d_txavail(dev);
+      if (dev->d_polltype == 0 || dev->d_txavail == NULL)
+        {
+          return;
+        }
+
+      if (!defer)
+        {
+          dev->d_txavail(dev);
+        }
+      else if ((dev->d_features & NETDEV_UPPERHALF) == 0)
+        {
+          FAR struct iob_s *iob = dev->d_iob;
+          uint16_t len = dev->d_len;
+
+          /* No TX poll after RX: send now.  A driver that polls from
+           * d_txavail overwrites d_iob and d_len, which the RX path still
+           * uses.
+           */
+
+          if (iob != NULL)
+            {
+              dev->d_iob = NULL;
+              dev->d_buf = NULL;
+            }
+
+          dev->d_txavail(dev);
+
+          if (iob != NULL)
+            {
+              netdev_iob_replace(dev, iob);
+              dev->d_len = len;
+            }
+        }
     }
 }

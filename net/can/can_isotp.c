@@ -420,7 +420,7 @@ isotp_rx_input_fc(FAR struct isotp_conn_s *isotp,
 
   if (kick)
     {
-      netdev_txnotify_dev(dev, CAN_POLL);
+      netdev_txnotify(dev, CAN_POLL);
     }
 
   return 0;
@@ -721,7 +721,7 @@ static void isotp_tx_resume(FAR void *arg)
 
   if (isotp->conn.dev != NULL)
     {
-      netdev_txnotify_dev(isotp->conn.dev, CAN_POLL);
+      netdev_txnotify(isotp->conn.dev, CAN_POLL);
     }
 }
 
@@ -883,7 +883,7 @@ static int isotp_tx_start(FAR struct isotp_conn_s *isotp)
   isotp->tx_bs_remaining = 0;
   isotp->tx_state        = ISOTP_TX_SENDING;
 
-  netdev_txnotify_dev(dev, CAN_POLL);
+  netdev_txnotify(dev, CAN_POLL);
 
   conn_dev_unlock(&conn->sconn, dev);
   return OK;
@@ -1064,7 +1064,7 @@ static uint32_t isotp_input(FAR struct can_conn_s *conn,
 
   if (isotp->rx_fc_pending && isotp->tx_cb != NULL)
     {
-      netdev_txnotify_dev(dev, CAN_POLL);
+      netdev_txnotify(dev, CAN_POLL);
     }
 
   return flags;
