@@ -753,7 +753,7 @@ void tcp_send_txnotify(FAR struct socket *psock,
 {
   if (conn->dev != NULL)
     {
-      netdev_txnotify_dev(conn->dev, TCP_POLL);
+      netdev_txnotify(conn->dev, TCP_POLL);
       return;
     }
 
