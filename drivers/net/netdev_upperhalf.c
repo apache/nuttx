@@ -1603,6 +1603,7 @@ int netdev_lower_register(FAR struct netdev_lowerhalf_s *dev,
   dev->netdev.d_ifup    = netdev_upper_ifup;
   dev->netdev.d_ifdown  = netdev_upper_ifdown;
   dev->netdev.d_txavail = netdev_upper_txavail;
+  dev->netdev.d_features |= NETDEV_UPPERHALF;
 #ifdef CONFIG_NET_MCASTGROUP
   dev->netdev.d_addmac  = netdev_upper_addmac;
   dev->netdev.d_rmmac   = netdev_upper_rmmac;
@@ -1777,6 +1778,17 @@ void netdev_lower_rxready(FAR struct netdev_lowerhalf_s *dev)
   if (dev->rxtype == NETDEV_RX_DIRECT)
     {
       netdev_upper_rxpoll_work(dev->netdev.d_private);
+
+      /* After all RX packets are processed, if any protocol processing
+       * (e.g. ARP/neighbor resolution) has set d_polltype flags for
+       * deferred TX work, trigger txavail to flush pending packets
+       * outside the RX loop.
+       */
+
+      if (dev->netdev.d_polltype != 0)
+        {
+          netdev_upper_txavail_work(dev->netdev.d_private);
+        }
     }
   else
     {

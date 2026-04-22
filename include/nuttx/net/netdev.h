@@ -85,12 +85,17 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Hardware features bits */
+/* Hardware features bits.  NETDEV_UPPERHALF is not a hardware feature:
+ * netdev_lower_register() sets it for the drivers of the netdev upper half,
+ * which run a TX poll after each RX run.  netdev_txnotify_defer() relies on
+ * it to defer the TX poll.
+ */
 
-#define NETDEV_TX_CSUM  (1 << 1) /* Netdev support hardware tx checksum */
-#define NETDEV_RX_CSUM  (1 << 2) /* Netdev support hardware rx checksum */
-#define NETDEV_RX_STAMP (1 << 3) /* Netdev support hardware timestamp */
-#define NETDEV_TX_STAMP (1 << 4) /* Netdev provides hardware TX timestamps */
+#define NETDEV_UPPERHALF (1 << 0) /* Netdev uses the netdev upper half */
+#define NETDEV_TX_CSUM   (1 << 1) /* Netdev support hardware tx checksum */
+#define NETDEV_RX_CSUM   (1 << 2) /* Netdev support hardware rx checksum */
+#define NETDEV_RX_STAMP  (1 << 3) /* Netdev support hardware timestamp */
+#define NETDEV_TX_STAMP  (1 << 4) /* Netdev provides hardware TX timestamps */
 
 /* The link layers with an address: struct net_driver_s has d_mac */
 
