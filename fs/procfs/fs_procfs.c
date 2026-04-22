@@ -62,10 +62,14 @@
 extern const struct procfs_operations g_clk_operations;
 extern const struct procfs_operations g_cpuinfo_operations;
 extern const struct procfs_operations g_cpuload_operations;
+#ifdef CONFIG_SCHED_CRITMONITOR_PROCFS
 extern const struct procfs_operations g_critmon_operations;
+#endif
 extern const struct procfs_operations g_fdt_operations;
 extern const struct procfs_operations g_iobinfo_operations;
+#ifdef CONFIG_SCHED_IRQMONITOR_PROCFS
 extern const struct procfs_operations g_irq_operations;
+#endif
 #if defined(CONFIG_LIBC_BACKTRACE_DEPTH) && CONFIG_LIBC_BACKTRACE_DEPTH > 0
 extern const struct procfs_operations g_backtrace_operations;
 #endif
@@ -130,7 +134,7 @@ static const struct procfs_entry_s g_procfs_entries[] =
   { "cpuload",      &g_cpuload_operations,  PROCFS_FILE_TYPE,   0444 },
 #endif
 
-#ifdef CONFIG_SCHED_CRITMONITOR
+#ifdef CONFIG_SCHED_CRITMONITOR_PROCFS
   { "critmon",      &g_critmon_operations,  PROCFS_FILE_TYPE,   0666 },
 #endif
 
@@ -158,7 +162,7 @@ static const struct procfs_entry_s g_procfs_entries[] =
   { "iobinfo",      &g_iobinfo_operations,  PROCFS_FILE_TYPE,   0444 },
 #endif
 
-#ifdef CONFIG_SCHED_IRQMONITOR
+#ifdef CONFIG_SCHED_IRQMONITOR_PROCFS
   { "irqs",         &g_irq_operations,      PROCFS_FILE_TYPE,   0444 },
 #endif
 
