@@ -324,11 +324,11 @@ static int route_ipv4_entry(FAR struct net_route_ipv4_s *route,
  * Description:
  *   Format:
  *
- *            11111111112222222222333333333344444444445555
- *   12345678901234567890123456789012345678901234567890123
- *   nnnn. target:  xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
- *         netmask: xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
- *         router:  xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
+ *            1111111111222222222233333333334444444444555
+ *   1234567890123456789012345678901234567890123456789012
+ *   nnnn. TARGET  xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
+ *         NETMASK xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
+ *         ROUTER  xxxx:xxxx:xxxx:xxxxxxxx:xxxx:xxxx:xxxx
  *
  ****************************************************************************/
 
@@ -537,20 +537,20 @@ static ssize_t route_read(FAR struct file *filep, FAR char *buffer,
   switch (procfile->node)
     {
 #ifdef CONFIG_NET_IPv4
-    case PROC_ROUTE_IPv4: /* IPv4 routing table */
-      ret = route_ipv4_table(procfile, buffer, buflen, filep->f_pos);
-      break;
+      case PROC_ROUTE_IPv4: /* IPv4 routing table */
+        ret = route_ipv4_table(procfile, buffer, buflen, filep->f_pos);
+        break;
 #endif
 
 #ifdef CONFIG_NET_IPv6
-    case PROC_ROUTE_IPv6: /* IPv6 routing table */
-      ret = route_ipv6_table(procfile, buffer, buflen, filep->f_pos);
-      break;
+      case PROC_ROUTE_IPv6: /* IPv6 routing table */
+        ret = route_ipv6_table(procfile, buffer, buflen, filep->f_pos);
+        break;
 #endif
 
-     default:
-      ret = -EINVAL;
-      break;
+      default:
+        ret = -EINVAL;
+        break;
     }
 
   /* Update the file offset */
