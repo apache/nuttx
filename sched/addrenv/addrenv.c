@@ -476,7 +476,14 @@ int addrenv_attach(FAR struct tcb_s *tcb, FAR struct addrenv_s *addrenv)
 
 int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
 {
+  FAR struct task_group_s *group = tcb->group;
   int ret;
+
+  if (group == NULL)
+    {
+      berr("ERROR: group is NULL for tcb=%p\n", tcb);
+      return -EINVAL;
+    }
 
   ret = up_addrenv_attach(ptcb, tcb);
   if (ret < 0)
@@ -490,12 +497,11 @@ int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
        * Pthreads join their parent's group (same group pointer).
        */
 
-      if (tcb->group != NULL && tcb->group != ptcb->group &&
-          tcb->group->tg_addrenv_own != NULL &&
-          tcb->group->tg_addrenv_own != ptcb->group->tg_addrenv_own)
+      if (group != ptcb->group && group->tg_addrenv_own != NULL &&
+          group->tg_addrenv_own != ptcb->group->tg_addrenv_own)
         {
-          addrenv_drop(tcb->group->tg_addrenv_own, false);
-          tcb->group->tg_addrenv_own = NULL;
+          addrenv_drop(group->tg_addrenv_own, false);
+          group->tg_addrenv_own = NULL;
         }
 
       /* Take a reference to the address environment */
@@ -504,8 +510,8 @@ int addrenv_join(FAR struct tcb_s *ptcb, FAR struct tcb_s *tcb)
 
       /* Share the parent's address environment */
 
-      tcb->group->tg_addrenv_own = ptcb->group->tg_addrenv_own;
-      tcb->addrenv_curr = tcb->group->tg_addrenv_own;
+      group->tg_addrenv_own = ptcb->group->tg_addrenv_own;
+      tcb->addrenv_curr = group->tg_addrenv_own;
     }
 
   return ret;
