@@ -465,7 +465,7 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          tcb = nxsched_get_tcb(i);
+          tcb = nxsched_get_tcb_by_index(i);
           if (tcb != NULL && tcb != rtcb)
             {
               elf_emit_tcb_note(cinfo, tcb);
@@ -566,7 +566,7 @@ static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          tcb = nxsched_get_tcb(i);
+          tcb = nxsched_get_tcb_by_index(i);
           if (tcb != NULL && tcb != rtcb)
             {
               elf_emit_tcb_stack(cinfo, tcb);
@@ -746,6 +746,7 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
                  (stksegs + memsegs + 1 + 1) * sizeof(Elf_Phdr);
   Elf_Phdr phdr;
   int i;
+  FAR struct tcb_s *tcb;
 
   memset(&phdr, 0, sizeof(Elf_Phdr));
 
@@ -768,7 +769,7 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
 
       for (i = 0; i < g_npidhash; i++)
         {
-          tcb = nxsched_get_tcb(i);
+          tcb = nxsched_get_tcb_by_index(i);
           if (tcb != NULL && tcb != rtcb)
             {
               elf_emit_tcb_phdr(cinfo, tcb, &phdr, &offset);
