@@ -447,6 +447,7 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
 static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 {
   int i;
+  FAR struct tcb_s *tcb;
 
   if (cinfo->pid == INVALID_PROCESS_ID)
     {
@@ -464,9 +465,10 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb_by_index(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_note(cinfo, g_pidhash[i]);
+              elf_emit_tcb_note(cinfo, tcb);
             }
         }
     }
@@ -549,6 +551,7 @@ static void elf_emit_tcb_stack(FAR struct elf_dumpinfo_s *cinfo,
 static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
 {
   int i;
+  FAR struct tcb_s *tcb;
 
   if (cinfo->pid == INVALID_PROCESS_ID)
     {
@@ -561,9 +564,10 @@ static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb_by_index(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+              elf_emit_tcb_stack(cinfo, tcb);
             }
         }
     }
@@ -737,6 +741,7 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
                  (stksegs + memsegs + 1 + 1) * sizeof(Elf_Phdr);
   Elf_Phdr phdr;
   int i;
+  FAR struct tcb_s *tcb;
 
   memset(&phdr, 0, sizeof(Elf_Phdr));
 
@@ -759,9 +764,10 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo,
 
       for (i = 0; i < g_npidhash; i++)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          tcb = nxsched_get_tcb_by_index(i);
+          if (tcb != NULL && tcb != rtcb)
             {
-              elf_emit_tcb_phdr(cinfo, g_pidhash[i], &phdr, &offset);
+              elf_emit_tcb_phdr(cinfo, tcb, &phdr, &offset);
             }
         }
     }
