@@ -41,6 +41,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/timers/clkcnt.h>
 #include <nuttx/note/note_driver.h>
+#include <nuttx/note/notebuf_driver.h>
 #include <nuttx/reboot_notifier.h>
 
 #ifdef CONFIG_DRIVERS_NOTENET
@@ -63,7 +64,8 @@
     defined(CONFIG_DRIVERS_NOTESNAP) + defined(CONFIG_DRIVERS_NOTERTT) + \
     defined(CONFIG_SEGGER_SYSVIEW) + defined(CONFIG_DRIVERS_NOTELOWEROUT) + \
     defined(CONFIG_DRIVERS_NOTERPMSG) + defined(CONFIG_DRIVERS_NOTET32FDX) + \
-    defined(CONFIG_DRIVERS_NOTENET) > CONFIG_DRIVERS_NOTE_MAX
+    defined(CONFIG_DRIVERS_NOTENET) + defined(CONFIG_DRIVERS_NOTESTREAM) \
+    > CONFIG_DRIVERS_NOTE_MAX
 #  error "Maximum channel number exceeds. "
 #endif
 
@@ -176,7 +178,7 @@ static DEFINE_PER_CPU_BMP(struct notebuf_driver_s, g_notebufstream) =
 {
   {
 #  ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-    "stream",
+    CONFIG_DRIVERS_NOTESTREAM_PATH,
     {
       {
         CONFIG_DRIVERS_NOTESTREAM_FILTER_DEFAULT_MODE,
@@ -184,11 +186,6 @@ static DEFINE_PER_CPU_BMP(struct notebuf_driver_s, g_notebufstream) =
         CONFIG_DRIVERS_NOTESTREAM_CPUSET,
 #    endif
       },
-#    ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-      {
-        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
-      },
-#    endif
     },
 #  endif
     &g_notebuf_ops,
@@ -226,6 +223,13 @@ FAR static DEFINE_PER_CPU_BMP(note_drivers_t, g_note_drivers) =
 #  endif
 #  ifdef CONFIG_DRIVERS_NOTESNAP
   (FAR struct note_driver_s *)&g_notesnap,
+#  endif
+#  ifdef CONFIG_DRIVERS_NOTESTREAM
+#    ifdef CONFIG_DRIVERS_NOTEBUF
+  (FAR struct note_driver_s *)&g_notebufstream,
+#    else
+  (FAR struct note_driver_s *)&g_notestream,
+#    endif
 #  endif
 #endif
   NULL
@@ -443,6 +447,13 @@ static void note_drivers_initialize(void)
 #  endif
 #  ifdef CONFIG_DRIVERS_NOTESNAP
       g_note_drivers[i++] = (FAR struct note_driver_s *)&g_notesnap;
+#  endif
+#  ifdef CONFIG_DRIVERS_NOTESTREAM
+#    ifdef CONFIG_DRIVERS_NOTEBUF
+      g_note_drivers[i++] = (FAR struct note_driver_s *)&g_notebufstream;
+#    else
+      g_note_drivers[i++] = (FAR struct note_driver_s *)&g_notestream;
+#    endif
 #  endif
     }
 }
