@@ -204,6 +204,7 @@ static inline_function
 FAR struct mempool_s *
 iob_find_mempool(size_t size)
 {
+  FAR struct mempool_s **pool = g_iob_pool;
   int i = CONFIG_IOB_NPOOLS - 1;
 
   if (size > CONFIG_IOB_BUFSIZE)
@@ -212,14 +213,15 @@ iob_find_mempool(size_t size)
     }
   else if (CONFIG_IOB_NPOOLS == 1)
     {
-      return g_iob_pool[0];
+      return pool[0];
     }
 
   do
     {
-      if (IOB_ALIGN_SIZE(size) <= g_iob_pool[i]->blocksize)
+      if (pool[i] != NULL && pool[i]->blocksize > 0 &&
+          IOB_ALIGN_SIZE(size) <= pool[i]->blocksize)
         {
-          return g_iob_pool[i];
+          return pool[i];
         }
     }
   while (--i >= 0);
