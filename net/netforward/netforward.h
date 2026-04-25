@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/mm/iob.h>
 
 #include <assert.h>
 #include <stdint.h>
@@ -45,7 +46,7 @@
 #  define CONFIG_NET_FORWARD_NSTRUCT 4
 #endif
 
-static_assert(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT,
+static_assert(CONFIG_IOB_NBUFFERS_MAX > CONFIG_NET_FORWARD_NSTRUCT,
               "net forward may consume all the IOB and break netdev logic");
 
 /* Allocate a new IP forwarding data callback */
