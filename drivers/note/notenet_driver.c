@@ -59,10 +59,11 @@ struct notenet_driver_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static void notenetdev_work(FAR void *arg);
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches);
+static bool notenetdev_transfer(FAR struct notenet_driver_s *drv);
+static void notenetdev_work(FAR void *priv);
+static int note_netdev_add(FAR struct note_driver_s *driver,
+                           FAR const void *note, size_t notelen,
+                           bool noswitches);
 static int netdev_note_panic_callback(FAR struct notifier_block *nb,
                                       unsigned long action,
                                       FAR void *data);
@@ -257,9 +258,9 @@ static void notenetdev_work(FAR void *arg)
  *
  ****************************************************************************/
 
-static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen,
-                            bool noswitches)
+static int note_netdev_add(FAR struct note_driver_s *driver,
+                           FAR const void *note, size_t notelen,
+                           bool noswitches)
 {
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
@@ -272,7 +273,7 @@ static void note_netdev_add(FAR struct note_driver_s *driver,
   if (!drv->bound)
     {
       spin_unlock_irqrestore_notrace(&drv->lock, flags);
-      return;
+      return -ENODEV;
     }
 
   /* Drop the note if there is no packet or the packet is full, and let
@@ -313,6 +314,8 @@ kick:
     {
       work_queue(HPWORK, &drv->work, notenetdev_work, drv, delay);
     }
+
+  return 0;
 }
 
 /****************************************************************************
