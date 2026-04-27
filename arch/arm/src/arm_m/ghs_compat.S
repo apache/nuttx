@@ -1,6 +1,8 @@
 /****************************************************************************
  * arch/arm/src/arm_m/ghs_compat.S
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -23,6 +25,12 @@
     .endm
 
     .macro  .cfi_startproc
+    .endm
+
+    .macro  .cfi_signal_frame
+    .endm
+
+    .macro  .cfi_return_column val
     .endm
 
     .macro  .cfi_def_cfa val1 val2
