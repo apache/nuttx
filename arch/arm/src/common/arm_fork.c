@@ -216,6 +216,12 @@ static pid_t arm_fork_direct(bool vfork, struct tcb_s *parent,
           child->xcp.syscall[index].r3  = parent->xcp.syscall[index].r3;
           child->xcp.syscall[index].r12 = parent->xcp.syscall[index].r12;
 
+#ifdef CONFIG_SCHED_BACKTRACE
+          child->xcp.syscall[index].fp  = parent->xcp.syscall[index].fp;
+          child->xcp.syscall[index].sp  = parent->xcp.syscall[index].sp;
+          child->xcp.syscall[index].lr  = parent->xcp.syscall[index].lr;
+#endif
+
           /* REVISIT:  This logic is *not* common. */
 
 #if defined(CONFIG_ARCH_ARMV7A)
