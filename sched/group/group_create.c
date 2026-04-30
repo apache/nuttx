@@ -267,6 +267,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
             }
 
           new_addrenv = true;
+          tcb->addrenv_curr = group->tg_addrenv_own;
           group->tg_addrenv_own->addrenv.heap =
             (uintptr_t)group->tg_heap;
           group->tg_addrenv_own->addrenv.heapsize =
@@ -308,6 +309,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
                 }
 
               new_addrenv = true;
+              tcb->addrenv_curr = group->tg_addrenv_own;
             }
         }
     }
