@@ -937,7 +937,11 @@ void nx_assert(FAR const char *filename, int linenum,
 
   if (OSINIT_IS_PANIC())
     {
-      /* Already in fatal state, reset board directly. */
+      if (!OSINIT_IS_FATAL())
+        {
+          g_nx_initstate = OSINIT_FATAL;
+          syslog_flush();
+        }
 
       reset_board(); /* Should not return. */
     }
