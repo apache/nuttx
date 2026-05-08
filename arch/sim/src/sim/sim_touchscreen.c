@@ -120,7 +120,7 @@ int sim_tsc_initialize(int minor)
   snprintf(devname, sizeof(devname), DEV_FORMAT, minor);
   iinfo("Registering %s\n", devname);
 
-  ret = touch_register(&priv->lower, devname, 1);
+  ret = touch_register(&priv->lower, devname, 8);
   if (ret < 0)
     {
       ierr("ERROR: touch_register() failed: %d\n", ret);
@@ -239,9 +239,9 @@ void sim_buttonevent(int x, int y, int buttons)
         }
       else
         {
-           priv->contact = TOUCH_MOVE;
-           sample.point[0].flags = TOUCH_MOVE | TOUCH_ID_VALID |
-                                   TOUCH_POS_VALID | TOUCH_PRESSURE_VALID;
+          priv->contact = TOUCH_MOVE;
+          sample.point[0].flags = TOUCH_MOVE | TOUCH_ID_VALID |
+                                  TOUCH_POS_VALID | TOUCH_PRESSURE_VALID;
         }
     }
 
