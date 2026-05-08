@@ -166,9 +166,6 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
                             FAR struct lib_outstream_s *s,
                             FAR struct noteram_dump_context_s *ctx);
 #endif
-static uint32_t noteram_unread_length(FAR struct noteram_driver_s *drv,
-                                      uint32_t read);
-#endif
 
 #if CONFIG_DRIVERS_NOTERAM_POLLTIMEOUT_MS > 0
 static void noteram_timeout_handler(wdparm_t arg);
@@ -1546,6 +1543,22 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
                                  buf, get_pid(cctx->next_pid), cpu);
               cctx->pendingswitch = true;
             }
+        }
+        break;
+
+      case NOTE_READY:
+        {
+          /* This note informs the task to be ready to run.
+           * Output sched_waking using the note's own pid/priority,
+           * which identifies the task that just became runnable.
+           */
+
+          nxtask_namepool_get(pid, buf, TASK_NAME_SIZE);
+          ret += noteram_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "sched_waking: comm=%s "
+                             "pid=%d prio=%d target_cpu=%d\n",
+                             buf, get_pid(pid),
+                             note->nc_priority, cpu);
         }
         break;
 #endif
