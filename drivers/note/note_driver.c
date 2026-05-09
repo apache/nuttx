@@ -139,6 +139,7 @@ struct note_taskname_foreach_s
  * Private Function Prototypes
  ****************************************************************************/
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
 static int note_driver_open(FAR struct file *filep);
 static int note_driver_close(FAR struct file *filep);
 static ssize_t note_driver_read(FAR struct file *filep,
@@ -722,6 +723,14 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         break;
 #endif
 
+      case NOTE_FLUSH:
+        spin_unlock_irqrestore_notrace(&g_note_lock, irq_mask);
+        if (driver->ops->flush)
+          {
+            driver->ops->flush(driver);
+          }
+
+        return OK;
 #endif /* CONFIG_SCHED_INSTRUMENTATION_FILTER */
 
       default:
