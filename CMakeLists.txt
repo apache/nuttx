@@ -1096,3 +1096,47 @@ if(CONFIG_BUILD_KERNEL)
   # TODO: generate nuttx-export-xxx.tar.gz for userland development
 
 endif()
+
+if(CONFIG_ELF_FIXUP
+   AND NOT CONFIG_ELF_FIXUP_CUSTOM_TABLE
+   AND CONFIG_INTELHEX_BINARY)
+  get_target_property(NUTTX_INCLUDES nuttx NUTTX_INCLUDE_DIRECTORIES)
+  if(NUTTX_INCLUDES)
+    list(TRANSFORM NUTTX_INCLUDES PREPEND -I)
+  else()
+    set(NUTTX_INCLUDES "")
+  endif()
+  get_property(NUTTX_EXTRA_FLAGS GLOBAL PROPERTY NUTTX_EXTRA_FLAGS)
+  set(CMAKE_C_ELF_FLAGS
+      -I${CMAKE_SOURCE_DIR}/include -I${CMAKE_BINARY_DIR}/include
+      ${NUTTX_INCLUDES} ${NUTTX_EXTRA_FLAGS})
+
+  # elf_fixup.py takes CFLAGS as one environment string, split on spaces.
+
+  string(REPLACE ";" " " CMAKE_C_ELF_FLAGS "${CMAKE_C_ELF_FLAGS}")
+
+  if(CONFIG_BUILD_PROTECTED)
+    set(ELF_FIXUP_FINAL_ELF nuttx_user)
+  else()
+    set(ELF_FIXUP_FINAL_ELF nuttx)
+  endif()
+
+  # Run the generator after the Intel HEX image is written and let it replace
+  # that image with the firmware, the fixed address applications and the fixup
+  # table.
+
+  add_custom_command(
+    TARGET ${ELF_FIXUP_FINAL_ELF}-hex
+    POST_BUILD
+    COMMAND
+      ${CMAKE_COMMAND} -E env "OBJCOPY=${CMAKE_OBJCOPY}"
+      "CFLAGS=${CMAKE_C_ELF_FLAGS}" "LD=${CMAKE_LINKER}"
+      "CC=${CMAKE_C_COMPILER}" ${NUTTX_DIR}/tools/elf_fixup.py --indir
+      ${CMAKE_BINARY_DIR}/bin_debug --flash_start
+      ${CONFIG_ELF_FIXUP_FLASH_START} --flash_size
+      ${CONFIG_ELF_FIXUP_FLASH_SIZE} --ram_start ${CONFIG_ELF_FIXUP_RAM_START}
+      --ram_size ${CONFIG_ELF_FIXUP_RAM_SIZE} --elf ${ELF_FIXUP_FINAL_ELF}
+      --outdir ${CMAKE_BINARY_DIR}/bin_fixup --output
+      ${CMAKE_BINARY_DIR}/${ELF_FIXUP_FINAL_ELF}.hex --custom_layout
+      "${CONFIG_ELF_FIXUP_CUSTOM_LAYOUT}")
+endif()
