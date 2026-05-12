@@ -35,6 +35,8 @@
 #include <nuttx/clock.h>
 #include <nuttx/list.h>
 #include <nuttx/wqueue.h>
+#include <nuttx/semaphore.h>
+#include <nuttx/sched_note.h>
 
 #include "wqueue/wqueue.h"
 
@@ -109,6 +111,10 @@ static int work_qqueue(FAR struct kwork_wqueue_s *wqueue,
 
   work->worker = worker; /* Work callback. non-NULL means queued */
   work->arg    = arg;    /* Callback argument */
+
+  /* Record enqueue trace for scheduling latency analysis */
+
+  sched_note_wqueue(NOTE_WQUEUE_START, (FAR void *)worker, arg);
 
   if (period)
     {
