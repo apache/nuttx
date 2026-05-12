@@ -97,7 +97,11 @@ void arm_boot(void)
   arm_fpuconfig();
 
 #ifdef CONFIG_ARM_PSCI
+#  ifdef CONFIG_ARCH_TRUSTZONE_NONSECURE
+  arm_psci_init("smc");
+#  else
   arm_psci_init("hvc");
+#  endif
 #endif
 
 #ifdef CONFIG_DEVICE_TREE
