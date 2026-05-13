@@ -133,7 +133,7 @@ static void pkt_recvfrom_newdata(FAR struct net_driver_s *dev,
                                  FAR struct pkt_recvfrom_s *pstate)
 {
   size_t pktlen = dev->d_len;
-  size_t recvlen;
+  ssize_t recvlen;
   int offset = 0;
 
 #ifdef CONFIG_NET_TIMESTAMP
@@ -170,6 +170,11 @@ static void pkt_recvfrom_newdata(FAR struct net_driver_s *dev,
 
   recvlen = iob_copyout(pstate->pr_msg->msg_iov->iov_base,
                         dev->d_iob, recvlen, offset);
+
+  if (recvlen <= 0)
+    {
+      return;
+    }
 
   ninfo("Received %d bytes (of %d)\n", (int)recvlen, (int)pktlen);
 
