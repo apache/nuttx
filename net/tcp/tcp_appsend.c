@@ -81,12 +81,12 @@
  ****************************************************************************/
 
 void tcp_appsend(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
-                 uint16_t result)
+                 uint32_t result)
 {
   uint8_t hdrlen;
 
-  ninfo("result: %04x d_sndlen: %d conn->tx_unacked: %" PRId32 "\n",
-        result, dev->d_sndlen, (uint32_t)conn->tx_unacked);
+  ninfo("result: %08" PRIx32 " d_sndlen: %d conn->tx_unacked: %" PRId32
+        "\n", result, dev->d_sndlen, (uint32_t)conn->tx_unacked);
 
   /* Need to update the recv window? */
 
@@ -271,12 +271,12 @@ void tcp_appsend(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
  ****************************************************************************/
 
 void tcp_rexmit(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
-                uint16_t result)
+                uint32_t result)
 {
   uint8_t hdrlen;
 
-  ninfo("result: %04x d_sndlen: %d conn->tx_unacked: %" PRId32 "\n",
-        result, dev->d_sndlen, (uint32_t)conn->tx_unacked);
+  ninfo("result: %08" PRIx32 " d_sndlen: %d conn->tx_unacked: %" PRId32
+        "\n", result, dev->d_sndlen, (uint32_t)conn->tx_unacked);
 
   /* Get the IP header length associated with the IP domain configured for
    * this TCP connection.
