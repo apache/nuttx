@@ -57,22 +57,22 @@
 static void notebuf_skip(FAR struct notebuf_driver_s *buf, size_t len)
 {
 #ifdef CONFIG_DRIVERS_NOTEBUF_NOOVERWRITE
-  DEBUGASSERT(ring_space(&buf->ring) >= len);
+  DEBUGASSERT(ring_space(buf->ring) >= len);
 #else
   irqstate_t flags;
   uint8_t skip;
 
   flags = spin_lock_irqsave_notrace(&buf->lock);
-  while (ring_space(&buf->ring) < len)
+  while (ring_space(buf->ring) < len)
     {
-      if (ring_mpsc_dequeue(&buf->ring, &skip, 1) == 0)
+      if (ring_mpsc_dequeue(buf->ring, &skip, 1) == 0)
         {
           break;
         }
 
       if (skip > 1)
         {
-          ring_mpsc_skip(&buf->ring, skip - 1);
+          ring_mpsc_dequeue_skip(buf->ring, skip - 1);
         }
     }
 
@@ -86,8 +86,8 @@ static void notebuf_flush(FAR void *arg)
   FAR struct note_driver_s *lower = buf->lower;
   struct ring_buf_s rb;
 
-  ring_mpsc_dequeue_start(&buf->ring,
-                          ring_count(&buf->ring), &rb);
+  ring_mpsc_dequeue_start(buf->ring,
+                          ring_count(buf->ring), 1, &rb);
   if (rb.len1 > 0)
     {
       lower->ops->add(lower, rb.ptr1, rb.len1, false);
@@ -98,7 +98,7 @@ static void notebuf_flush(FAR void *arg)
       lower->ops->add(lower, rb.ptr2, rb.len2, false);
     }
 
-  ring_mpsc_dequeue_finish(&buf->ring, &rb);
+  ring_mpsc_dequeue_finish(buf->ring, &rb);
 }
 
 static void notebuf_flush_all(FAR struct note_driver_s *drv)
@@ -138,10 +138,10 @@ static int notebuf_add(FAR struct note_driver_s *drv,
     }
 
   notebuf_skip(buf, len);
-  ring_mpsc_enqueue(&buf->ring, note, len);
+  ring_mpsc_enqueue(buf->ring, note, len);
 
 #if CONFIG_DRIVERS_NOTEBUF_FLUSH_DELAY > 0
-  if (ring_space(&buf->ring) <= ring_capacity(&buf->ring) / 2
+  if (ring_space(buf->ring) <= ring_capacity(buf->ring) / 2
       && work_available(&buf->work))
     {
       work_queue(NOTEBUF_HPWORK, &buf->work,
@@ -163,7 +163,7 @@ static int notebuf_ioctl(FAR struct file *filep, int cmd,
   switch (cmd)
     {
       case NOTE_CLEAR:
-        ring_reset(&buf->ring);
+        ring_reset(buf->ring);
         return OK;
 
       default:
