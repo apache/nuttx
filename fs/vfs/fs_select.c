@@ -171,7 +171,7 @@ int nx_select(int nfds, FAR fd_set *readfds, FAR fd_set *writefds,
 
   /* Initialize the descriptor list for poll() */
 
-  for (fd = 0, ndx = 0; fd < nfds; fd++)
+  for (fd = 0, ndx = 0; pollset != NULL && fd < nfds; fd++)
     {
       int incr = 0;
 
