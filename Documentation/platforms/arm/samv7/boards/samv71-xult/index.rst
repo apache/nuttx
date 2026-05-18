@@ -1926,8 +1926,6 @@ mrf24j40-starhub
        CONFIG_RAMLOG=y             : Enable the RAM-based logging feature.
        CONFIG_RAMLOG_SYSLOG=y      : This enables the RAM-based logger as the
                                    system logger.
-       CONFIG_RAMLOG_NONBLOCKING=y : Needs to be non-blocking for dmesg
-       CONFIG_RAMLOG_BUFSIZE=8192  : Buffer size is 8KiB
 
      NOTE: This RAMLOG feature is really only of value if debug output
      is enabled.  But, by default, no debug output is disabled in this

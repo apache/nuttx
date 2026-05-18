@@ -4225,7 +4225,6 @@ Configurations
        CONFIG_RAMLOG=y             : Enable the RAM-based logging feature.
        CONFIG_RAMLOG_SYSLOG=y      : This enables the RAM-based logger as the
                                      system logger.
-       CONFIG_RAMLOG_NONBLOCKING=y : Needs to be non-blocking for dmesg
        CONFIG_RAMLOG_BUFSIZE=16384 : Buffer size is 16KiB
 
        NOTE: This RAMLOG feature is really only of value if debug output

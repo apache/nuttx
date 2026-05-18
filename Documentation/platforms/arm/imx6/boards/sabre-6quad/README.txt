@@ -99,8 +99,6 @@ Status
     -CONFIG_RAMLOG=y
     -CONFIG_RAMLOG_SYSLOG=y
     -CONFIG_RAMLOG_BUFSIZE=16384
-    -CONFIG_RAMLOG_NONBLOCKING=y
-    -CONFIG_RAMLOG_NPOLLWAITERS=4
 
   I would also disable debug output from CPU0 so that I could better see the
   debug output from CPU1.  In drivers/syslog/vsyslog.c:
