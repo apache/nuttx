@@ -89,7 +89,6 @@ These enables the RAMLOG and configure it for use as the syslog device
 
     CONFIG_RAMLOG=y
     CONFIG_RAMLOG_CONSOLE_BUFSIZE=8192
-    CONFIG_RAMLOG_NONBLOCKING=y
     CONFIG_RAMLOG_SYSLOG=y
     #CONFIG_SYSLOG_CHAR undefined, else duplicate output with syslog_write()
 

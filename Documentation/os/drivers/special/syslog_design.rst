@@ -533,10 +533,6 @@ Other miscellaneous settings:
 
 * ``CONFIG_RAMLOG_CRLF`` - Prepend a carriage return before every linefeed
   that goes into the RAM log.
-* ``CONFIG_RAMLOG_NONBLOCKING`` - Reading from the RAMLOG will never block
-  if the RAMLOG is empty. If the RAMLOG is empty, then zero is returned
-  (usually interpreted as end-of-file). If you do not define this, the NSH
-  ``dmsg`` command will lock up when called! So you probably do want this!
 * ``CONFIG_RAMLOG_NPOLLWAITERS`` - The maximum number of threads that
   may be waiting on the poll method.
 
