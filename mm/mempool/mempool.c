@@ -909,7 +909,7 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
   DEBUGASSERT(pool != NULL && info != NULL);
   mempool_try_init(pool);
 
-  flags = spin_lock_irqsave(&pool->lock);
+  flags = spin_lock_irqsave_notrace(&pool->lock);
   info->ordblks = sq_count(&pool->queue);
   info->aordblks = pool->nalloc;
   info->arena = sq_count(&pool->equeue) * MEMPOOL_HEADER_SIZE +
@@ -921,7 +921,7 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
       info->throttle = info->ordblks - pool->throttle;
     }
 
-  spin_unlock_irqrestore(&pool->lock, flags);
+  spin_unlock_irqrestore_notrace(&pool->lock, flags);
   info->sizeblks = blocksize;
   if (mempool_can_wait(pool))
     {
@@ -956,19 +956,19 @@ mempool_info_task(FAR struct mempool_s *pool,
 
   if (task->pid == PID_MM_FREE)
     {
-      irqstate_t flags = spin_lock_irqsave(&pool->lock);
+      irqstate_t flags = spin_lock_irqsave_notrace(&pool->lock);
       size_t count = pool->ntotal - pool->nalloc;
 
-      spin_unlock_irqrestore(&pool->lock, flags);
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
       info.aordblks += count;
       info.uordblks += count * blocksize;
     }
   else if (task->pid == PID_MM_ALLOC)
     {
-      irqstate_t flags = spin_lock_irqsave(&pool->lock);
+      irqstate_t flags = spin_lock_irqsave_notrace(&pool->lock);
       size_t nalloc = pool->nalloc;
 
-      spin_unlock_irqrestore(&pool->lock, flags);
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
 
       info.aordblks += nalloc;
       info.uordblks += nalloc * blocksize;
