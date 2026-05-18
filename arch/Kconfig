@@ -981,6 +981,16 @@ config ARCH_TRUSTZONE_CPU_BITMASK
 	---help---
 		Set Security bitmap for multicore, bit 0 means core 0.
 
+config ARCH_TRUSTZONE_MONITOR
+	bool "TrustZone execution timing monitor"
+	default n
+	depends on ARCH_ARMV8M && ARCH_HAVE_TRUSTZONE && !ARCH_TRUSTZONE_DISABLED
+	---help---
+		Track Secure execution intervals at exception boundaries. For
+		cross-domain accounting, both images must place .trustzone_monitor
+		at the same address in shared SRAM. Enable FS_PROCFS_REGISTER to
+		make the statistics available through /proc/trustzone.
+
 config ARCH_FPU
 	bool "FPU support"
 	default y
