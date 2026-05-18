@@ -39,6 +39,10 @@
 #  include <nuttx/mtd/mtd.h>
 #endif
 
+#ifdef CONFIG_NET_NETPOLL
+#  include <netinet/in.h>
+#endif
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -343,6 +347,19 @@ struct lib_mtdsostream_s
   FAR struct inode      *inode;
   struct mtd_geometry_s  geo;
   FAR unsigned char     *cache;
+};
+#endif
+
+#ifdef CONFIG_NET_NETPOLL
+struct netpoll_s;
+struct lib_netpolloutstream_s
+{
+  struct lib_outstream_s common;
+  FAR struct netpoll_s *np;
+  FAR const char *intf;
+  uint16_t port;
+  in_addr_t ipaddr;
+  FAR const char *mac;
 };
 #endif
 
@@ -809,6 +826,30 @@ int lib_mtdsostream_open(FAR struct lib_mtdsostream_s *stream,
 
 #ifdef CONFIG_MTD
 void lib_mtdsostream_close(FAR struct lib_mtdsostream_s *stream);
+#endif
+
+#ifdef CONFIG_NET_NETPOLL
+/****************************************************************************
+ * Name: lib_netpolloutstream_init
+ *
+ * Description:
+ *   Initialize a netpoll output stream backend from a named network device.
+ *
+ * Input Parameters:
+ *   stream    - User allocated stream instance.
+ *   intf      - Network interface name.
+ *   port      - UDP port or CAN ISO-TP TX ID.
+ *   ipaddr    - UDP destination IP address.
+ *   mac       - UDP destination MAC address.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int lib_netpolloutstream_init(FAR struct lib_netpolloutstream_s *stream,
+                              FAR const char *intf, uint16_t port,
+                              in_addr_t ipaddr, FAR const char *mac);
 #endif
 
 /****************************************************************************
