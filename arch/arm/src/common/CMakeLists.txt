@@ -43,6 +43,10 @@ set(SRCS
     arm_poweroff.c
     ${ARCH_TOOLCHAIN_PATH}/fork.S)
 
+if(CONFIG_ARCH_TRUSTZONE_MONITOR)
+  list(APPEND SRCS arm_trustzone_monitor.c)
+endif()
+
 if(CONFIG_STACK_COLORATION)
   list(APPEND SRCS arm_checkstack.c)
 endif()
