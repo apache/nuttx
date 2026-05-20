@@ -119,3 +119,37 @@ config NET_FORWARD_ALLOC_STRUCT
 		Note: maximum number of allocated forwarding structures is limited
 		to CONFIG_IOB_NBUFFERS - CONFIG_IOB_THROTTLE to avoid consuming all
 		the IOBs.
+
+config NET_CANFORWARD_ASYNC
+	bool "Enable async CAN gateway forwarding"
+	default n
+	depends on NET_CANFORWARD
+	---help---
+		Enable async forwarding for CAN gateway rules.
+		When enabled, rules with CGW_FLAGS_CAN_ASYNC flag set in
+		their flags field are forwarded asynchronously via a dedicated
+		workqueue instead of being forwarded synchronously in the RX
+		path. This reduces RX path latency for fan-out scenarios such
+		as 1722-to-CAN. When disabled, all rules are forwarded
+		synchronously (original behavior).
+
+if NET_CANFORWARD_ASYNC
+
+config NET_CANFORWARD_WORK_PRIORITY
+	int "CAN gateway async forwarding work priority"
+	default 200
+	---help---
+		Priority of the dedicated CAN gateway workqueue thread used
+		for async forwarding. Must be lower than any real-time
+		periodic task that must not be preempted (e.g. 1ms cyclic
+		task at priority 201). Default 200 ensures the forwarding
+		worker yields to such tasks while still running at a
+		reasonably high priority.
+
+config NET_CANFORWARD_WORK_STACKSIZE
+	int "CAN gateway async forwarding work stack size"
+	default DEFAULT_TASK_STACKSIZE
+	---help---
+		Stack size of the dedicated CAN gateway workqueue thread.
+
+endif # NET_CANFORWARD_ASYNC

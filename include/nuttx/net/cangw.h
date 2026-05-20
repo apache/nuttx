@@ -82,6 +82,9 @@ struct cangw_stats_s
   net_stats_t drop;         /* Number of dropped msg */
   net_stats_t forward;      /* Number of forward msg */
   net_stats_t recv;         /* Number of received msg */
+#ifdef CONFIG_NET_CANFORWARD_ASYNC
+  net_stats_t async;        /* Number of frames enqueued to async path */
+#endif
 };
 #endif
 
