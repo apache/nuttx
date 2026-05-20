@@ -113,6 +113,9 @@ static inline_function void syslog_rpmsg_dump(FAR const void *buffer)
   up_invalidate_dcache((uintptr_t)header->buffer,
                        (uintptr_t)header->buffer + header->size);
 
+  _alert("Dump syslog rpmsg header:%p head:%" PRIu32 " tail:%" PRIu32
+         " size:%" PRIu32 "\n", header, head, tail, size);
+
   if (head > tail)
     {
       _alert("%.*s\n", (int)(head - tail), &header->buffer[tail]);
