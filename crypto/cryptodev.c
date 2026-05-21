@@ -705,14 +705,7 @@ static int cryptodev_op(FAR struct fcrypt *fcr,
       crde->crd_flags &= ~CRD_F_IV_EXPLICIT;
     }
 
-  /* An asynchronous request reports its outcome through CIOCCRYPTRET,
-   * not through the submission.
-   */
-
-  if (scrp == NULL && !error && crp->crp_etype != 0)
-    {
-      error = crp->crp_etype;
-    }
+  cop->status = crp->crp_etype;
 
   if (error && scrp)
     {
@@ -839,7 +832,6 @@ static int cryptodev_getopstatus(FAR struct fcrypt *fcr,
                                  FAR struct crypt_op *cop)
 {
   FAR struct cryptop *crp = fcrypt_dequeue_op(fcr, cop->reqid);
-  int error;
 
   if (crp == NULL)
     {
@@ -856,9 +848,9 @@ static int cryptodev_getopstatus(FAR struct fcrypt *fcr,
       memcpy(cop->mac, crp->crp_mac, crp->crp_olen);
     }
 
-  error = crp->crp_etype;
+  cop->status = crp->crp_etype;
   kmm_free(crp);
-  return error;
+  return OK;
 }
 
 static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
@@ -1137,7 +1129,6 @@ static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
 
   if (krp->krp_status != 0)
     {
-      error = krp->krp_status;
       goto fail;
     }
 
