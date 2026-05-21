@@ -845,6 +845,18 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         return OK;
 #endif /* CONFIG_SCHED_INSTRUMENTATION_FILTER */
 
+      /* NOTE_GETFREQ
+       *   Report the cycle counter frequency that timestamps in note
+       *   records are encoded in.  Lets the host pipeline
+       *   (nxtrace --freq=auto) discover the conversion ratio without
+       *   hard-coding it on the launcher side.  Backend independent --
+       *   all backends share the same perf timestamp source.
+       */
+
+      case NOTE_GETFREQ:
+        *(FAR unsigned long *)arg = perf_getfreq();
+        break;
+
       default:
         ret = -ENOTTY;
         break;
