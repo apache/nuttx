@@ -115,6 +115,10 @@ SECTIONS
         *(.ram_vectors)
     } > sram1
 
+    .irq_stack (NOLOAD) : {
+        *(.irq_stack .irq_stack.*)
+    } > sram1
+
     .data : ALIGN(4) {
         _sdata = ABSOLUTE(.);
         *(.data .data.*)
