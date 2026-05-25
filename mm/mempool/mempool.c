@@ -602,13 +602,22 @@ FAR void *mempool_tryallocate_throttled(FAR struct mempool_s *pool,
   if (blk != NULL)
     {
       pool->nalloc++;
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
+
+      /* mempool_record() may sleep via backtrace_record() ->
+       * backtrace_expand() -> mm_malloc(), so it must run after the
+       * pool spinlock is released to avoid sleep-in-atomic deadlock.
+       * kasan_bypass is kept active across this call so that reading
+       * record->magic does not trip a kasan poison check on the
+       * record area.
+       */
+
 #ifdef CONFIG_MM_RECORD
       record = mempool_get_record_from_block(blk);
       DEBUGASSERT(record->magic == MEMPOOL_MAGIC_FREE);
       mempool_record(pool, record, MEMPOOL_MAGIC_ALLOC);
 #endif
       kasan_bypass(bypass);
-      spin_unlock_irqrestore_notrace(&pool->lock, flags);
 
       blk = kasan_unpoison(blk, pool->blocksize);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
@@ -742,13 +751,22 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
   if (blk != NULL)
     {
       pool->nalloc++;
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
+
+      /* mempool_record() may sleep via backtrace_record() ->
+       * backtrace_expand() -> mm_malloc(), so it must run after the
+       * pool spinlock is released to avoid sleep-in-atomic deadlock.
+       * kasan_bypass is kept active across this call so that reading
+       * record->magic does not trip a kasan poison check on the
+       * record area.
+       */
+
 #ifdef CONFIG_MM_RECORD
       record = mempool_get_record_from_block(blk);
       DEBUGASSERT(record->magic == MEMPOOL_MAGIC_FREE);
       mempool_record(pool, record, MEMPOOL_MAGIC_ALLOC);
 #endif
       kasan_bypass(bypass);
-      spin_unlock_irqrestore_notrace(&pool->lock, flags);
 
       blk = kasan_unpoison(blk, pool->blocksize);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
