@@ -29,7 +29,6 @@
 #include <debug.h>
 #include <errno.h>
 #include <sys/endian.h>
-#include <syslog.h>
 
 #include <nuttx/atomic.h>
 #include <nuttx/kmalloc.h>
@@ -737,7 +736,7 @@ static void virtio_spi_dump(FAR struct virtio_device *vdev)
 {
   FAR struct virtio_spi_priv_s *priv = vdev->priv;
 
-  syslog(LOG_EMERG, "    idx=%d\n", priv->idx);
+  _emerg("    idx=%d\n", priv->idx);
 }
 
 /****************************************************************************
