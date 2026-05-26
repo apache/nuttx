@@ -29,7 +29,6 @@
 #include <debug.h>
 #include <errno.h>
 #include <sys/endian.h>
-#include <syslog.h>
 
 #include <nuttx/atomic.h>
 #include <nuttx/i2c/i2c_master.h>
@@ -513,7 +512,7 @@ static void virtio_i2c_dump(FAR struct virtio_device *vdev)
 {
   FAR struct virtio_i2c_priv_s *priv = vdev->priv;
 
-  syslog(LOG_EMERG, "    idx=%d\n", priv->idx);
+  _emerg("    idx=%d\n", priv->idx);
 }
 
 /****************************************************************************
