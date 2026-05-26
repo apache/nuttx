@@ -30,6 +30,7 @@
 #include <nuttx/lib/lib.h>
 #include <nuttx/signal.h>
 
+#include <debug.h>
 #include <inttypes.h>
 #include <string.h>
 #include <sys/param.h>
@@ -192,7 +193,7 @@ static void rpmsg_ping_logout(FAR const char *s, clock_t value)
 
   perf_convert(value, &ts);
 
-  syslog(LOG_EMERG, "%s: %jd s, %ld ns\n",
+  _emerg("%s: %jd s, %ld ns\n",
          s, (intmax_t)ts.tv_sec, ts.tv_nsec);
 }
 
@@ -209,7 +210,7 @@ static void rpmsg_ping_logout_rate(uint64_t len, clock_t avg)
   rateint = ratebits / 1000000;
   ratedec = ratebits - rateint * 1000000;
 
-  syslog(LOG_EMERG, "rate: %zu.%06zu Mbits/sec\n", rateint, ratedec);
+  _emerg("rate: %zu.%06zu Mbits/sec\n", rateint, ratedec);
 }
 
 /****************************************************************************
@@ -245,7 +246,7 @@ int rpmsg_ping(FAR struct rpmsg_ping_dev_s *dev,
 
   seq = atomic_add(&dev->seq, 1) + 1;
   clock_systime_timespec(&ts);
-  syslog(LOG_EMERG, "ping #%d start at %" PRIu64 ".%09ld: %s <-> %s, "
+  _emerg("ping #%d start at %" PRIu64 ".%09ld: %s <-> %s, "
          "times %d, len %d, cmd 0x%x, sleep %d ms\n", seq,
          (uint64_t)ts.tv_sec, ts.tv_nsec,
          rpmsg_get_local_cpuname(ept->rdev), rpmsg_get_cpuname(ept->rdev),
@@ -272,8 +273,8 @@ int rpmsg_ping(FAR struct rpmsg_ping_dev_s *dev,
         }
     }
 
-  syslog(LOG_EMERG, "ping times: %d\n", ping->times);
-  syslog(LOG_EMERG, "buffer_len: %" PRIu32 ", send_len: %d\n",
+  _emerg("ping times: %d\n", ping->times);
+  _emerg("buffer_len: %" PRIu32 ", send_len: %d\n",
                     buf_len, send_len);
 
   rpmsg_ping_logout("avg", total / ping->times);
@@ -283,7 +284,7 @@ int rpmsg_ping(FAR struct rpmsg_ping_dev_s *dev,
 
 out:
   clock_systime_timespec(&ts);
-  syslog(LOG_EMERG, "ping #%d end at %" PRIu64 ".%09ld: %d of %d done, "
+  _emerg("ping #%d end at %" PRIu64 ".%09ld: %d of %d done, "
          "ret %d\n", seq, (uint64_t)ts.tv_sec, ts.tv_nsec, i, ping->times,
          MIN(send_len, 0));
   return MIN(send_len, 0);

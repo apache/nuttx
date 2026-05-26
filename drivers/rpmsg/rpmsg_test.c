@@ -27,8 +27,8 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <debug.h>
 #include <string.h>
-#include <syslog.h>
 #include <time.h>
 
 #include <nuttx/clock.h>
@@ -121,7 +121,7 @@ static void rpmsg_test_hold_rx_work(FAR void *arg)
    * all the held rx buffers.
    */
 
-  syslog(LOG_EMERG, "Rpmsg Test: release rx buffers start\n");
+  _emerg("Rpmsg Test: release rx buffers start\n");
 
   while (!list_is_empty(&priv->rxhead))
     {
@@ -131,7 +131,7 @@ static void rpmsg_test_hold_rx_work(FAR void *arg)
       rpmsg_release_rx_buffer(priv->ept, msg);
     }
 
-  syslog(LOG_EMERG, "Rpmsg Test: release rx buffers end\n");
+  _emerg("Rpmsg Test: release rx buffers end\n");
 }
 
 /****************************************************************************
@@ -158,7 +158,7 @@ static void rpmsg_test_hold_rx_cb(FAR struct rpmsg_endpoint *ept,
 
   if (value == RPMSG_TEST_VAL_HOLD_RX_END)
     {
-      syslog(LOG_EMERG, "Rpmsg Test: hold rx buffer finish\n");
+      _emerg("Rpmsg Test: hold rx buffer finish\n");
 
       /* Delay 10ms to release all the rx buffers, to make sure
        * the hold rx buffer api is valid.
@@ -205,7 +205,7 @@ static int rpmsg_test_hold_rx(FAR struct rpmsg_test_priv_s *priv)
   int num = 0;
   int ret;
 
-  syslog(LOG_EMERG, "Rpmsg Test: start send\n");
+  _emerg("Rpmsg Test: start send\n");
 
   /* Send all the tx buffer to remote core, remote core will hold this
    * buffer.
@@ -236,10 +236,10 @@ static int rpmsg_test_hold_rx(FAR struct rpmsg_test_priv_s *priv)
       space = nspace;
     }
 
-  syslog(LOG_EMERG, "Rpmsg Test: tx buffer num=%d space=%" PRIu32 "\n",
+  _emerg("Rpmsg Test: tx buffer num=%d space=%" PRIu32 "\n",
          num, space);
 
-  syslog(LOG_EMERG, "Rpmsg Test: send finish\n");
+  _emerg("Rpmsg Test: send finish\n");
   return 0;
 }
 
