@@ -774,6 +774,8 @@ arm_vectoraddrexcptn:
  ****************************************************************************/
 
 #ifdef CONFIG_ARM_DECODEFIQ
+	.bss
+	.balign	8
 	.globl	g_fiqstackalloc
 #ifdef __ghs__
 	.type	g_fiqstackalloc, $object
