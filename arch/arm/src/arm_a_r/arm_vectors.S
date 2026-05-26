@@ -800,6 +800,8 @@ arm_vectoraddrexcptn:
  ****************************************************************************/
 
 #if defined(CONFIG_ARCH_TRUSTZONE_SECURE) || defined(CONFIG_ARCH_HIPRI_INTERRUPT)
+	.bss
+	.balign	8
 	.globl	g_fiqstackalloc
 #ifdef __ghs__
 	.type	g_fiqstackalloc, $object
