@@ -29,7 +29,6 @@
 #include <nuttx/debug.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include <syslog.h>
 
 #include <nuttx/kmalloc.h>
 #include <nuttx/nuttx.h>
@@ -372,17 +371,17 @@ static void rpmsg_virtio_dump_buffer(FAR struct rpmsg_virtio_device *rvdev,
 
   if (rx)
     {
-      syslog(LOG_EMERG, "    RX buffer total %u\n", vq->vq_nentries);
-      syslog(LOG_EMERG, "      unretrieved %u\n", unretrieved);
-      syslog(LOG_EMERG, "      retrieved %u\n", vq->vq_queued_cnt);
-      syslog(LOG_EMERG, "      pending %u:\n", num);
+      _emerg("    RX buffer total %u\n", vq->vq_nentries);
+      _emerg("      unretrieved %u\n", unretrieved);
+      _emerg("      retrieved %u\n", vq->vq_queued_cnt);
+      _emerg("      pending %u:\n", num);
     }
   else
     {
-      syslog(LOG_EMERG, "    TX buffer total %u\n", vq->vq_nentries);
-      syslog(LOG_EMERG, "      unretrieved %u\n", unretrieved);
-      syslog(LOG_EMERG, "      retrieved %u\n", vq->vq_free_cnt);
-      syslog(LOG_EMERG, "      sent %u:\n", num);
+      _emerg("    TX buffer total %u\n", vq->vq_nentries);
+      _emerg("      unretrieved %u\n", unretrieved);
+      _emerg("      retrieved %u\n", vq->vq_free_cnt);
+      _emerg("      sent %u:\n", num);
     }
 
   for (i = 0u; i < num; i++)
@@ -414,7 +413,7 @@ static void rpmsg_virtio_dump_buffer(FAR struct rpmsg_virtio_device *rvdev,
 
       if (desc_idx >= vq->vq_nentries)
         {
-          syslog(LOG_EMERG, "    %s buffer[%u] invalid desc_idx %u >= %u\n",
+          _emerg("    %s buffer[%u] invalid desc_idx %u >= %u\n",
                  rx ? "RX" : "TX", i, desc_idx, vq->vq_nentries);
           continue;
         }
@@ -430,7 +429,7 @@ static void rpmsg_virtio_dump_buffer(FAR struct rpmsg_virtio_device *rvdev,
                                         rx ? hdr->dst : hdr->src);
           if (ept)
             {
-              syslog(LOG_EMERG, "        %s buffer %p hold by %s\n",
+              _emerg("        %s buffer %p hold by %s\n",
                      rx ? "RX" : "TX", hdr, ept->name);
             }
         }
@@ -448,7 +447,7 @@ static void rpmsg_virtio_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
   FAR struct rpmsg_virtio_device *rvdev = &priv->rvdev;
   FAR struct rpmsg_device *rdev = &rvdev->rdev;
 
-  syslog(LOG_EMERG, "Local: %s Remote: %s Headrx %u Headtx %u\n",
+  _emerg("Local: %s Remote: %s Headrx %u Headtx %u\n",
          priv->rpmsg.local_cpuname, priv->rpmsg.cpuname, priv->headrx,
          priv->headtx);
 
@@ -457,22 +456,21 @@ static void rpmsg_virtio_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
       metal_mutex_acquire(&rdev->lock);
       if (verbose)
         {
-          syslog(LOG_EMERG,
-                 "Dump rpmsg info between cpu (master: %s)%s <==> %s:\n",
+          _emerg("Dump rpmsg info between cpu (master: %s)%s <==> %s:\n",
                  VIRTIO_ROLE_IS_DRIVER(rvdev->vdev) ? "yes" : "no",
                  priv->rpmsg.local_cpuname, priv->rpmsg.cpuname);
 
           rpmsg_dump_epts(rdev);
         }
 
-      syslog(LOG_EMERG, "rpmsg vq RX:\n");
+      _emerg("rpmsg vq RX:\n");
       virtqueue_dump(rvdev->rvq);
-      syslog(LOG_EMERG, "rpmsg vq TX:\n");
+      _emerg("rpmsg vq TX:\n");
       virtqueue_dump(rvdev->svq);
 
       if (verbose)
         {
-          syslog(LOG_EMERG, "  rpmsg buffer list:\n");
+          _emerg("  rpmsg buffer list:\n");
           rpmsg_virtio_dump_buffer(rvdev, true);
           rpmsg_virtio_dump_buffer(rvdev, false);
         }

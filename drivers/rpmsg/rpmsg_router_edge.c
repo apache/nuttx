@@ -32,7 +32,6 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdbool.h>
-#include <syslog.h>
 
 #include <nuttx/kmalloc.h>
 #include <nuttx/nuttx.h>
@@ -258,10 +257,10 @@ static void rpmsg_router_edge_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
   FAR struct rpmsg_device *rdev = &edge->rdev;
   bool needunlock = false;
 
-  syslog(LOG_EMERG, "Dump rpmsg router edge:\n");
-  syslog(LOG_EMERG, "local: %s remote: %s name: %s\n",
+  _emerg("Dump rpmsg router edge:\n");
+  _emerg("local: %s remote: %s name: %s\n",
          edge->rpmsg.local_cpuname, edge->rpmsg.cpuname, edge->name);
-  syslog(LOG_EMERG, "tx_len: %" PRIu32 " rx_len: %" PRIu32 " hubdev: %p\n",
+  _emerg("tx_len: %" PRIu32 " rx_len: %" PRIu32 " hubdev: %p\n",
          edge->tx_len, edge->rx_len, edge->hubdev);
 
   if (verbose)
