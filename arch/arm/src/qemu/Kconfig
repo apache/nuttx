@@ -78,6 +78,7 @@ config ARCH_CHIP_QEMU_CORTEXR52
 	select ARCH_HAVE_MULTICPU
 	select ARMV8R_HAVE_GICv3
 	select ARM_HAVE_PTM
+	select ARM_HAVE_NEON
 
 endchoice # Qemu Chip Selection
 
