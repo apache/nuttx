@@ -470,6 +470,10 @@ config ARCH_DCACHE_LOCK
 	depends on ARCH_DCACHE
 	default n
 
+config ARCH_DCACHE_ZERO
+	bool
+	default n
+
 config ARCH_L2CACHE
 	bool
 	default n
