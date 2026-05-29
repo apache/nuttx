@@ -75,11 +75,10 @@ static spinlock_t g_lock;
  ****************************************************************************/
 
 static inline_function FAR uintptr_t *
-kasan_mem_to_shadow(FAR const void *ptr, size_t size,
+kasan_mem_to_shadow(uintptr_t addr, size_t size,
                     FAR unsigned int *bit)
 {
   size_t count = atomic_read(&g_region_count);
-  uintptr_t addr = (uintptr_t)ptr;
   size_t i;
 
   for (i = 0; i < count; i++)
@@ -100,7 +99,7 @@ kasan_mem_to_shadow(FAR const void *ptr, size_t size,
 }
 
 static inline_function bool
-kasan_is_poisoned(FAR const void *addr, size_t size)
+kasan_is_poisoned(uintptr_t addr, size_t size)
 {
   FAR uintptr_t *p;
   unsigned int bit;
@@ -149,7 +148,7 @@ kasan_is_poisoned(FAR const void *addr, size_t size)
   return false;
 }
 
-static void kasan_set_poison(FAR const void *addr, size_t size,
+static void kasan_set_poison(uintptr_t addr, size_t size,
                              bool poisoned)
 {
   FAR uintptr_t *p;
@@ -239,7 +238,7 @@ static void kasan_show_shadow_memory(FAR const void *addr, size_t size,
       for (i = 0; i < 16; i++)
         {
           FAR const uint8_t *cur = p + i * KASAN_SHADOW_SCALE;
-          bool poisoned = kasan_is_poisoned(cur, 1);
+          bool poisoned = kasan_is_poisoned((uintptr_t)cur, 1);
 
           if (cur == (FAR const uint8_t *)
               ((uintptr_t)addr & ~(KASAN_SHADOW_SCALE - 1)))
@@ -289,12 +288,12 @@ FAR void *kasan_clear_tag(FAR const void *addr)
 
 void kasan_poison(FAR const void *addr, size_t size)
 {
-  kasan_set_poison(addr, size, true);
+  kasan_set_poison((uintptr_t)addr, size, true);
 }
 
 FAR void *kasan_unpoison(FAR const void *addr, size_t size)
 {
-  kasan_set_poison(addr, size, false);
+  kasan_set_poison((uintptr_t)addr, size, false);
   return (FAR void *)addr;
 }
 
