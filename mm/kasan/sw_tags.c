@@ -82,13 +82,12 @@ static inline uint8_t kasan_random_tag(void)
 }
 
 static inline_function FAR uint8_t *
-kasan_mem_to_shadow(FAR const void *ptr, size_t size)
+kasan_mem_to_shadow(uintptr_t addr, size_t size)
 {
   size_t count = atomic_read(&g_region_count);
-  uintptr_t addr;
   int i;
 
-  addr = (uintptr_t)kasan_clear_tag(ptr);
+  addr = (uintptr_t)kasan_clear_tag((FAR const void *)addr);
 
   for (i = 0; i < count; i++)
     {
@@ -106,12 +105,12 @@ kasan_mem_to_shadow(FAR const void *ptr, size_t size)
 }
 
 static inline_function bool
-kasan_is_poisoned(FAR const void *addr, size_t size)
+kasan_is_poisoned(uintptr_t addr, size_t size)
 {
   FAR uint8_t *p;
   uint8_t tag;
 
-  tag = kasan_get_tag(addr);
+  tag = kasan_get_tag((FAR const void *)addr);
 
 #ifdef CONFIG_MM_KASAN_SKIP_ZERO_TAGS
   if (tag == 0)
@@ -138,7 +137,7 @@ kasan_is_poisoned(FAR const void *addr, size_t size)
   return false;
 }
 
-static void kasan_set_poison(FAR const void *addr,
+static void kasan_set_poison(uintptr_t addr,
                              size_t size, uint8_t value)
 {
   irqstate_t flags;
@@ -197,7 +196,7 @@ static void kasan_show_shadow_memory(FAR const void *addr, size_t size,
       for (i = 0; i < 16; i++)
         {
           FAR const uint8_t *cur = p + i * KASAN_SHADOW_SCALE;
-          bool poisoned = kasan_is_poisoned(cur, 1);
+          bool poisoned = kasan_is_poisoned((uintptr_t)cur, 1);
 
           if (cur == (FAR const uint8_t *)
               ((uintptr_t)addr & ~(KASAN_SHADOW_SCALE - 1)))
@@ -238,7 +237,7 @@ FAR void *kasan_set_tag(FAR const void *addr, uint8_t tag)
 
 void kasan_poison(FAR const void *addr, size_t size)
 {
-  kasan_set_poison(addr, size, 0xff);
+  kasan_set_poison((uintptr_t)addr, size, 0xff);
 }
 
 FAR void *kasan_clear_tag(FAR const void *addr)
@@ -261,7 +260,7 @@ FAR void *kasan_unpoison(FAR const void *addr, size_t size)
 {
   uint8_t tag = kasan_random_tag();
 
-  kasan_set_poison(addr, size, tag);
+  kasan_set_poison((uintptr_t)addr, size, tag);
   return kasan_set_tag(addr, tag);
 }
 
