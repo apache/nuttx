@@ -24,7 +24,16 @@ nuttx_collect_extra_flags()
 
 separate_arguments(CMAKE_C_FLAG_ARGS NATIVE_COMMAND ${CMAKE_C_FLAGS})
 
-nuttx_find_toolchain_lib()
+if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+  execute_process(
+    COMMAND ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} ${NUTTX_EXTRA_FLAGS}
+            --print-libgcc-file-name -rtlib=compiler-rt
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    OUTPUT_VARIABLE extra_lib_path)
+  nuttx_add_extra_library(${extra_lib_path})
+else()
+  nuttx_find_toolchain_lib()
+endif()
 
 if(CONFIG_LIBM_TOOLCHAIN)
   nuttx_find_toolchain_lib(libm.a)
