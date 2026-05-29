@@ -98,6 +98,10 @@ ifeq ($(CONFIG_ARCH_HAVE_IRQTRIGGER),y)
 endif
 endif
 
+ifeq ($(CONFIG_ARCH_JUMP_LABEL),y)
+  CMN_CSRCS += tricore_jump_label.c
+endif
+
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_GNU),y)
   LDFLAGS += -u memcpy -u memset -u memmove -u memcmp
 endif

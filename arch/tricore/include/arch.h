@@ -40,6 +40,9 @@
 
 #include <arch/barriers.h>
 #include <arch/csfr.h>
+#ifdef CONFIG_ARCH_JUMP_LABEL
+#  include <arch/jump_label.h>
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
