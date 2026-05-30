@@ -199,17 +199,24 @@ int netpoll_can_init(FAR struct netpoll_s *np,
  *   pktq - packet queue to send
  *
  * Returned Value:
- *   OK on success; negative errno on failure.
+ *   On success or partial transmit, returns the cumulative wire-byte count
+ *   (sum of pkt->io_pktlen) of packets actually handed to the lower-half
+ *   transmit().  On a transmit() failure midway through the queue, the
+ *   already-transmitted prefix is reported and the remaining tail is
+ *   freed.  A negative errno is only returned when no packet was
+ *   transmitted at all (e.g. -ENODEV when the device is not running, or
+ *   the first transmit() call failed).  The caller never has to free
+ *   pktq; ownership is consumed on every path.
  *
  ****************************************************************************/
 
-int netpoll_can_queue_send(FAR struct netpoll_s *np,
-                           FAR netpkt_queue_t *pktq)
+ssize_t netpoll_can_queue_send(FAR struct netpoll_s *np,
+                               FAR netpkt_queue_t *pktq)
 {
   FAR struct netdev_lowerhalf_s *lower = np->lower;
   FAR netpkt_t                  *pkt;
   canid_t                        can_id;
-  int                            ret;
+  ssize_t                        ret = 0;
 
   /* Same as netpoll_udp_pkt_send(): the caller holds netdev_lock(),
    * except on the final panic path.
@@ -235,16 +242,26 @@ int netpoll_can_queue_send(FAR struct netpoll_s *np,
 
   while ((pkt = iob_remove_queue(pktq)) != NULL)
     {
-      ret = netpoll_can_pkt_send(np, pkt, can_id);
-      if (ret < 0)
+      size_t pktlen = pkt->io_pktlen;
+      int err = netpoll_can_pkt_send(np, pkt, can_id);
+
+      if (err < 0)
         {
           netpkt_free(lower, pkt, NETPKT_TX);
           iob_free_queue(pktq);
-          return ret;
+
+          /* Preserve the original errno when nothing has been sent yet
+           * so the caller can distinguish device errors; otherwise
+           * report the already-transmitted prefix as a partial accept.
+           */
+
+          return ret > 0 ? ret : err;
         }
+
+      ret += pktlen - np->hdrlen;
     }
 
-  return OK;
+  return ret;
 }
 
 /****************************************************************************
@@ -259,12 +276,14 @@ int netpoll_can_queue_send(FAR struct netpoll_s *np,
  *   len - length of data to send
  *
  * Returned Value:
- *   OK on success; Negated errno on failure.
+ *   On success or partial transmit, returns the cumulative payload byte
+ *   count actually handed to the lower-half transmit().  A negative errno
+ *   is only returned when no payload was transmitted at all.
  *
  ****************************************************************************/
 
-int netpoll_can_send(FAR struct netpoll_s *np, FAR const void *buf,
-                     size_t len)
+ssize_t netpoll_can_send(FAR struct netpoll_s *np, FAR const void *buf,
+                         size_t len)
 {
   netpkt_queue_t pktq;
   int            ret;
@@ -282,11 +301,5 @@ int netpoll_can_send(FAR struct netpoll_s *np, FAR const void *buf,
       return ret;
     }
 
-  ret = netpoll_can_queue_send(np, &pktq);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  return OK;
+  return netpoll_can_queue_send(np, &pktq);
 }
