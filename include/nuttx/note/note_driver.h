@@ -119,11 +119,17 @@
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
 #  define NOTE_FILTER_SYSCALLMASK_SET(nr, s) \
-          ((s)->syscall_mask[(nr) / NOTE_BPL] |= (1ul << ((nr) % NOTE_BPL)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] |= \
+            (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_CLR(nr, s) \
-          ((s)->syscall_mask[(nr) / NOTE_BPL] &= ~(1ul << ((nr) % NOTE_BPL)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] &= \
+            ~(1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_ISSET(nr, s) \
-          ((s)->syscall_mask[(nr) / NOTE_BPL] & (1ul << ((nr) % NOTE_BPL)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] & \
+            (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_ZERO(s) \
           memset((s), 0, sizeof(struct note_filter_syscall_s))
 #  define NOTE_FILTER_SYSCALLMASK_FILL(s) \
