@@ -28,6 +28,7 @@
 
 #include <sys/ioctl.h>
 
+#include <nuttx/atomic.h>
 #include <nuttx/mm/iob.h>
 #include <nuttx/percpu.h>
 #include <nuttx/net/netpoll.h>
@@ -133,6 +134,8 @@ static ssize_t note_netdev_add(FAR struct note_driver_s *driver,
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
   size_t       maxlen = netpoll_get_maxlen(&drv->np);
+  size_t       dropped;
+  ssize_t      sent;
   irqstate_t   flags;
   ssize_t      ret;
 
@@ -155,25 +158,47 @@ static ssize_t note_netdev_add(FAR struct note_driver_s *driver,
   ret = netpoll_queue_copyin(&drv->np, &drv->pktq, note, notelen);
   if (ret < 0)
     {
-      iob_free_queue(&drv->pktq);
+      /* On copy failure (e.g. IOB exhaustion), netpoll_queue_copyin()
+       * has already stamped the partial tail and left the queue in a
+       * walkable state.  Keep previously-queued bytes for the next
+       * flush; the current note's bytes are accounted for by the
+       * dispatcher via the negative return code.
+       */
+
       spin_unlock_irqrestore_notrace(&drv->lock, flags);
       return ret;
     }
 
-  /* Send when the queue holds more than 75% of one packet, so a full
-   * frame goes out in one piece and the queue never grows unbounded.
+  dropped = iob_get_queue_size(&drv->pktq);
+  if (dropped <= 3 * maxlen / 4)
+    {
+      spin_unlock_irqrestore_notrace(&drv->lock, flags);
+      return notelen;
+    }
+
+  /* Drain pktq.  Bytes that older (already-accounted) notes left behind
+   * but that fail to reach the wire are charged to drop_bytes here so
+   * they don't pollute this call's ssize-style return.
    */
 
-  UNUSED(noswitches);
-
-  if (iob_get_queue_size(&drv->pktq) > 3 * maxlen / 4)
+  sent = netpoll_udp_queue_send(&drv->np, &drv->pktq);
+  if (sent < 0)
     {
-      netpoll_udp_queue_send(&drv->np, &drv->pktq);
+      sent = 0;
+    }
+
+  dropped -= sent;
+  if (dropped > notelen)
+    {
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+      atomic_add_relaxed(&drv->driver.stats.drop_bytes, dropped - notelen);
+#endif
+      dropped = notelen;
     }
 
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
-  return notelen;
+  return notelen - dropped;
 }
 
 /****************************************************************************
@@ -188,13 +213,26 @@ static void note_netdev_flush(FAR struct note_driver_s *driver)
 {
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
-  irqstate_t flags;
+  size_t       qsize;
+  ssize_t      sent;
+  irqstate_t   flags;
 
   flags = spin_lock_irqsave_notrace(&drv->lock);
 
-  if (!IOB_QEMPTY(&drv->pktq))
+  qsize = iob_get_queue_size(&drv->pktq);
+  if (qsize > 0)
     {
-      netpoll_udp_queue_send(&drv->np, &drv->pktq);
+      sent = netpoll_udp_queue_send(&drv->np, &drv->pktq);
+      if (sent < 0)
+        {
+          sent = 0;
+        }
+
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+      atomic_add_relaxed(&drv->driver.stats.drop_bytes, qsize - sent);
+#else
+      UNUSED(sent);
+#endif
     }
 
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
@@ -229,6 +267,10 @@ static int note_netdev_ioctl(FAR struct file *filep, int cmd,
     {
       case NOTE_CLEAR:
         flags = spin_lock_irqsave_notrace(&drv->lock);
+#ifdef CONFIG_DRIVERS_NOTE_STATS
+        atomic_add_relaxed(&drv->driver.stats.drop_bytes,
+                           iob_get_queue_size(&drv->pktq));
+#endif
         iob_free_queue(&drv->pktq);
         spin_unlock_irqrestore_notrace(&drv->lock, flags);
         return OK;
