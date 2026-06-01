@@ -104,6 +104,7 @@ static ssize_t noteitm_add(FAR struct note_driver_s *drv,
                            bool noswitches)
 {
   FAR struct noteitm_s *note = (FAR struct noteitm_s *)drv;
+
   return itm_send(note->stimulus, buf, notelen);
 }
 

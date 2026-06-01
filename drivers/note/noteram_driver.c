@@ -335,6 +335,7 @@ static void noteram_timeout_handler(wdparm_t arg)
         {
           rspin_unlock_irqrestore_notrace(&drv->lock, flags);
           poll_notify(&ctx->pfd, 1, POLLIN);
+          noteram_timeout_reset(drv);
           flags = rspin_lock_irqsave_notrace(&drv->lock);
         }
     }
@@ -342,8 +343,6 @@ static void noteram_timeout_handler(wdparm_t arg)
   atomic_sub(&drv->poll_ref, 1);
 
   rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-
-  noteram_timeout_reset(drv);
 }
 #else
 #  define noteram_timeout_reset(drv)
@@ -957,27 +956,6 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           }
         break;
 
-      case FIONREAD:
-        if (arg == 0)
-          {
-            ret = -EINVAL;
-          }
-        else
-          {
-            flags = rspin_lock_irqsave_notrace(&drv->lock);
-            *(FAR unsigned int *)arg = noteram_unread_length(drv, ctx->read);
-            rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-            ret = OK;
-          }
-        break;
-
-      case PIPEIOC_POLLINTHRD:
-        flags = spin_lock_irqsave_notrace(&ctx->lock);
-        ctx->threshold = (uint32_t)arg;
-        spin_unlock_irqrestore_notrace(&ctx->lock, flags);
-        ret = OK;
-        break;
-
       case NOTE_GETRATELIMIT:
         if (arg == 0)
           {
@@ -1489,21 +1467,21 @@ static int noteram_dump_one(FAR const struct note_max_s *p,
         }
         break;
 
-    case NOTE_TASKNAME:
-      {
-        FAR const char *name =
-          (FAR const char *)p + sizeof(struct note_common_s);
+      case NOTE_TASKNAME:
+        {
+          FAR const char *name =
+            (FAR const char *)p + sizeof(struct note_common_s);
 
-        ret += noteram_dump_header(s, note, ctx);
-        ret += lib_sprintf(s, "task_rename: pid=%d comm=%s\n",
-                           get_pid(pid), name);
-      }
-      break;
+          ret += noteram_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "task_rename: pid=%d comm=%s\n",
+                             get_pid(pid), name);
+        }
+        break;
 
-    case NOTE_SUSPEND:
-      {
-        FAR struct note_suspend_s *nsu = (FAR struct note_suspend_s *)p;
-        int i;
+      case NOTE_SUSPEND:
+        {
+          FAR struct note_suspend_s *nsu = (FAR struct note_suspend_s *)p;
+          int i;
 
           UNUSED(i);
 

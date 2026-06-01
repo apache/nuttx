@@ -219,7 +219,7 @@ static DEFINE_PER_CPU_BMP(struct notebuf_driver_s, g_notebufstream) =
     &g_notebuf_ops,
   },
   (FAR struct note_driver_s *)&g_notestream,
-  (FAR struct ring_s *)&g_notebuf_buffer,
+  &g_notebuf_buffer.ring,
 #  ifdef CONFIG_DRIVERS_NOTESTREAM_IRQSAFE
   true,
 #  endif
@@ -544,8 +544,9 @@ static void note_drivers_initialize(void)
 #  ifdef CONFIG_DRIVERS_NOTESTREAM
 #    ifdef CONFIG_DRIVERS_NOTEBUF
       g_notebufstream.lower = (FAR struct note_driver_s *)&g_notestream;
-      g_notebufstream.ring = (FAR struct ring_s *)&g_notebuf_buffer;
-      ring_init(g_notebufstream.ring, CONFIG_DRIVERS_NOTEBUF_BUFSIZE);
+      g_notebufstream.ring = &g_notebuf_buffer.ring;
+      ring_mpsc_init(&g_notebufstream.ring, g_notebuf_buffer.buf,
+                     sizeof(g_notebuf_buffer), 0);
       g_note_drivers[i++] = (FAR struct note_driver_s *)&g_notebufstream;
 #    else
       g_note_drivers[i++] = (FAR struct note_driver_s *)&g_notestream;
@@ -695,6 +696,7 @@ static void note_sync_taskname_cb(FAR const void *data,
                                   size_t len, FAR void *arg)
 {
   FAR struct note_driver_s *driver = arg;
+
   note_do_add(driver, data, len, false);
 }
 #endif

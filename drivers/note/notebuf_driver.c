@@ -56,8 +56,7 @@ static void notebuf_flush(FAR void *arg)
   FAR struct note_driver_s *lower = buf->lower;
   struct ring_buf_s rb;
 
-  ring_mpmc_dequeue_start(buf->ring,
-                          ring_count(buf->ring), 1, &rb);
+  ring_mpmc_dequeue_start(buf->ring, ring_count(buf->ring), &rb);
   if (rb.len1 > 0)
     {
       lower->ops->add(lower, rb.ptr1, rb.len1, false);
@@ -127,7 +126,7 @@ static ssize_t notebuf_add(FAR struct note_driver_s *drv,
 #ifdef CONFIG_DRIVERS_NOTEBUF_NOOVERWRITE
   written += ring_mpmc_enqueue(buf->ring, note, len);
 #else
-  written += ring_mpmc_enqueue_overwrite(buf->ring, note, len);
+  written += ring_mpmc_overwrite(buf->ring, note, len);
 #endif
 
 #if CONFIG_DRIVERS_NOTEBUF_FLUSH_WATERMARK > 0

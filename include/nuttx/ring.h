@@ -279,9 +279,9 @@
 #define RING_DEFINE_BMP(name, cap)                       \
   DEFINE_PER_CPU_BMP(struct                              \
   {                                                      \
-    struct ring_s base;                                  \
+    struct ring_s ring;                                  \
     char          buf[cap];                              \
-  }, name) = RING_INIT(cap)
+  }, name)
 
 /* RING_BASE - convert a RING_DECLARE/RING_DEFINE variable to
  * struct ring_s pointer for use with internal APIs.
