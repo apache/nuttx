@@ -94,6 +94,7 @@
 #include "igmp/igmp.h"
 
 #include "netforward/netforward.h"
+#include "netdev/netdev.h"
 #include "devif/devif.h"
 #include "nat/nat.h"
 #include "ipfilter/ipfilter.h"
@@ -463,6 +464,18 @@ static int ipv4_in(FAR struct net_driver_s *dev)
           goto drop;
         }
     }
+#ifdef CONFIG_NET_IPFORWARD
+  else if (netdev_findby_ipv4addr(destipaddr) != NULL)
+    {
+      /* The destination IP belongs to another local interface.  In a
+       * multi-interface configuration the packet may arrive on one
+       * interface but be destined for an IP assigned to another local
+       * interface.  Deliver it locally: forwarding such a packet via
+       * ipv4_dev_forward() is incorrect and can cause a recursive assert
+       * on some platforms.
+       */
+    }
+#endif
   else
     {
 #ifdef CONFIG_NET_IPFORWARD
