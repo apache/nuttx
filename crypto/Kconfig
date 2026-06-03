@@ -124,6 +124,16 @@ config CRYPTO_RSA_MAX_BITS
 		per-operation heap buffers scale with this value: about 7 KB at
 		4096 bits, half of that at 2048.
 
+config CRYPTO_SESSION_POOL_COUNT
+	int "Static session pool size (0=use heap)"
+	default 0
+	depends on CRYPTO_CRYPTODEV
+	---help---
+		Number of pre-allocated csession objects. When > 0,
+		sessions are drawn from a static mempool with no runtime
+		heap allocation. 0 falls back to kmm_malloc. Each
+		session is approximately 280 bytes.
+
 config CRYPTO_SW_AES
 	bool "Software AES library"
 	depends on ALLOW_BSD_COMPONENTS
