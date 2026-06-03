@@ -226,10 +226,10 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 /* NOTE_CLEAR
  *              - Clear all contents of the circular buffer
  *                Argument: Ignored
- * NOTE_GETMODE
+ * NOTE_GETOVERWRITE
  *              - Get overwrite mode
  *                Argument: A writable pointer to unsigned int
- * NOTE_SETMODE
+ * NOTE_SETOVERWRITE
  *              - Set overwrite mode
  *                Argument: A read-only pointer to unsigned int
  * NOTE_GETREADMODE
@@ -263,8 +263,8 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  */
 
 #define NOTE_CLEAR                       _NOTEIOC(0x01)
-#define NOTE_GETMODE                     _NOTEIOCR(0x02, unsigned int)
-#define NOTE_SETMODE                     _NOTEIOCW(0x03, unsigned int)
+#define NOTE_GETOVERWRITE                _NOTEIOCR(0x02, unsigned int)
+#define NOTE_SETOVERWRITE                _NOTEIOCW(0x03, unsigned int)
 #define NOTE_GETREADMODE                 _NOTEIOCR(0x04, unsigned int)
 #define NOTE_SETREADMODE                 _NOTEIOCW(0x05, unsigned int)
 #define NOTE_GETFILTER                   _NOTEIOCR(0x06, struct note_filter_mode_s)
