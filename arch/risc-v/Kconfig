@@ -669,6 +669,20 @@ config ARCH_RV_MACHINE_ISA_1_13
 		This version defined hardware error and software check exception codes,
 		which extend the range of exception codes from 0 ~ 15 to 0 ~ 19.
 
+config ARCH_RV_ISA_ZACAS
+	bool "Enable Zacas (atomic compare-and-swap) extension"
+	default n
+	depends on ARCH_RV_ISA_A
+	---help---
+		Enable the RISC-V Zacas extension, which provides compare-and-swap
+		instructions (amocas.w, amocas.d and amocas.q).  This appends
+		"_zacas" to -march, so that a compiler that supports the extension
+		can implement compare-and-swap with amocas instead of an LR/SC
+		retry loop.
+
+		Clang 21 generates amocas for __atomic_compare_exchange.  GCC 13
+		accepts the option but still generates LR/SC loops.
+
 config ARCH_RV_ISA_ZICSR_ZIFENCEI
 	bool "Enable Zicsr and Zifencei extensions (GCC >= 12.1.0.)"
 	default y
