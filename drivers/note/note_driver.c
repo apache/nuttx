@@ -31,6 +31,7 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <time.h>
 #include <syslog.h>
 #include <sys/param.h>
@@ -1375,6 +1376,146 @@ note_driver_isenabled_dump(FAR struct note_driver_s *driver, uint8_t tag,
 }
 #endif
 
+#ifdef CONFIG_DRIVERS_NOTE_TEXT_DUMP
+
+/****************************************************************************
+ * Name: note_dump_header
+ ****************************************************************************/
+
+static int note_dump_header(FAR struct lib_outstream_s *s,
+                            FAR const struct note_common_s *note,
+                            FAR struct note_dump_context_s *ctx)
+{
+  struct timespec ts;
+  char buf[TASK_NAME_SIZE];
+  pid_t pid;
+  int ret;
+
+  NOTE_PERF_CONVERT(note->nc_systime, &ts);
+  pid = note->nc_pid;
+#ifdef CONFIG_SMP
+  int cpu = note->nc_cpu;
+#else
+  int cpu = 0;
+#endif
+
+  nxtask_namepool_get(pid, buf, TASK_NAME_SIZE);
+
+  ret = lib_sprintf(s, "%8s-%-3u [%d] %3jd.%09lu: ",
+                    buf, get_pid(pid), cpu,
+                    ts.tv_sec, ts.tv_nsec);
+
+  return ret;
+}
+
+#if defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH) || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER)
+/****************************************************************************
+ * Name: note_dump_sched_switch
+ ****************************************************************************/
+
+static int note_dump_sched_switch(FAR struct lib_outstream_s *s,
+                                  FAR const struct note_common_s *note,
+                                  FAR struct note_dump_context_s *ctx)
+{
+  FAR struct note_dump_cpu_context_s *cctx;
+  char current_buf[TASK_NAME_SIZE];
+  char next_buf[TASK_NAME_SIZE];
+  uint8_t current_priority;
+  uint8_t next_priority;
+  pid_t current_pid;
+  pid_t next_pid;
+  int ret;
+#ifdef CONFIG_SMP
+  int cpu = note->nc_cpu;
+#else
+  int cpu = 0;
+#endif
+
+  cctx = &ctx->cpu[cpu];
+  current_pid = cctx->current_pid;
+  next_pid = cctx->next_pid;
+
+  current_priority = cctx->current_priority;
+  next_priority = cctx->next_priority;
+
+  nxtask_namepool_get(current_pid, current_buf, TASK_NAME_SIZE);
+  nxtask_namepool_get(next_pid, next_buf, TASK_NAME_SIZE);
+
+  ret = lib_sprintf(s, "sched_switch: prev_comm=%s prev_pid=%u "
+                    "prev_prio=%u prev_state=%c ==> "
+                    "next_comm=%s next_pid=%u next_prio=%u\n",
+                    current_buf, get_pid(current_pid),
+                    current_priority, get_task_state(cctx->current_state),
+                    next_buf, get_pid(next_pid),
+                    next_priority);
+
+  cctx->current_pid = cctx->next_pid;
+  cctx->current_priority = cctx->next_priority;
+  cctx->pendingswitch = false;
+  return ret;
+}
+#endif
+
+/****************************************************************************
+ * Name: note_dump_printf
+ ****************************************************************************/
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+static int note_dump_printf(FAR struct lib_outstream_s *s,
+                            FAR struct note_printf_s *note)
+{
+  size_t ret = 0;
+
+  if (note->npt_type == 0)
+    {
+      ret = lib_osprintf(s, (FAR const char *)note->npt_fmt, note->npt_data);
+    }
+  else
+    {
+      size_t count = NOTE_PRINTF_GET_COUNT(note->npt_type);
+      char fmt[128];
+      size_t i;
+
+      fmt[0] = '\0';
+      ret += lib_sprintf(s, "%p", (FAR void *)note->npt_fmt);
+      for (i = 0; i < count; i++)
+        {
+          int type = NOTE_PRINTF_GET_TYPE(note->npt_type, i);
+
+          switch (type)
+            {
+              case NOTE_PRINTF_UINT32:
+                {
+                  strcat(fmt, " %u");
+                }
+                break;
+              case NOTE_PRINTF_UINT64:
+                {
+                  strcat(fmt, " %llu");
+                }
+                break;
+              case NOTE_PRINTF_STRING:
+                {
+                  strcat(fmt, " %s");
+                }
+                break;
+              case NOTE_PRINTF_DOUBLE:
+                {
+                  strcat(fmt, " %f");
+                }
+            }
+        }
+
+      ret += lib_osprintf(s, fmt, note->npt_data);
+    }
+
+  return ret;
+}
+#endif
+
+#endif /* CONFIG_DRIVERS_NOTE_TEXT_DUMP */
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -1443,6 +1584,540 @@ void note_common(FAR struct tcb_s *tcb, FAR struct note_common_s *note,
   note->nc_systime = perftime;
 #endif
 }
+
+#ifdef CONFIG_DRIVERS_NOTE_TEXT_DUMP
+
+/****************************************************************************
+ * Name: note_dump_*
+ *
+ * Description:
+ *   Shared binary-note to ftrace-text parser used by the noteram and
+ *   notesnap drivers.
+ *
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: note_dump_context_init
+ ****************************************************************************/
+
+void note_dump_context_init(FAR struct note_dump_context_s *ctx)
+{
+  int cpu;
+
+  /* Initialize the trace dump context */
+
+  for (cpu = 0; cpu < NCPUS; cpu++)
+    {
+      ctx->cpu[cpu].intr_nest = 0;
+      ctx->cpu[cpu].pendingswitch = false;
+      ctx->cpu[cpu].current_state = TSTATE_TASK_RUNNING;
+      ctx->cpu[cpu].current_pid = -1;
+      ctx->cpu[cpu].next_pid = -1;
+      ctx->cpu[cpu].current_priority = -1;
+      ctx->cpu[cpu].next_priority = -1;
+    }
+}
+
+/****************************************************************************
+ * Name: note_dump_one
+ ****************************************************************************/
+
+int note_dump_one(FAR const struct note_max_s *p,
+                  FAR struct lib_outstream_s *s,
+                  FAR struct note_dump_context_s *ctx)
+{
+  FAR const struct note_common_s *note = &p->cmn;
+  FAR struct note_dump_cpu_context_s *cctx;
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
+  char buf[TASK_NAME_SIZE];
+#endif
+#ifdef CONFIG_SMP
+  int cpu = note->nc_cpu;
+#else
+  int cpu = 0;
+#endif
+  int ret = 0;
+  pid_t pid;
+
+  cctx = &ctx->cpu[cpu];
+  pid = note->nc_pid;
+
+  if (cctx->current_pid < 0)
+    {
+      cctx->current_pid = pid;
+    }
+
+  /* Output one note */
+
+  switch (note->nc_type)
+    {
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
+      case NOTE_START:
+        {
+          nxtask_namepool_get(pid, buf, TASK_NAME_SIZE);
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "sched_wakeup_new: comm=%s pid=%d "
+                             "target_cpu=%d\n",
+                             buf, get_pid(pid), cpu);
+        }
+        break;
+
+      case NOTE_STOP:
+        {
+          /* This note informs the task to be stopped.
+           * Change current task state for the succeeding NOTE_RESUME.
+           */
+
+          cctx->current_state = 0;
+        }
+        break;
+
+      case NOTE_TASKNAME:
+        {
+          FAR const char *name =
+            (FAR const char *)p + sizeof(struct note_common_s);
+
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "task_rename: pid=%d comm=%s\n",
+                             get_pid(pid), name);
+        }
+        break;
+
+      case NOTE_SUSPEND:
+        {
+          FAR struct note_suspend_s *nsu = (FAR struct note_suspend_s *)p;
+          int i;
+
+          UNUSED(i);
+
+          /* This note informs the task to be suspended.
+           * Preserve the information for the succeeding NOTE_RESUME.
+           */
+
+          cctx->current_state = nsu->nsu_state;
+
+#if CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE > 0
+          ret += lib_sprintf(s, "   <-");
+          for (i = 0; i < CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE; i++)
+            {
+              if (nsu->nsu_backtrace[i] == 0)
+                {
+                  break;
+                }
+
+              ret += lib_sprintf(s, " 0x%" PRIxPTR, nsu->nsu_backtrace[i]);
+            }
+
+          ret += lib_sprintf(s, "\n");
+#endif
+        }
+        break;
+
+      case NOTE_RESUME:
+        {
+          /* This note informs the task to be resumed.
+           * The task switch timing depends on the running context.
+           */
+
+          cctx->next_pid = pid;
+          cctx->next_priority = note->nc_priority;
+
+          if (cctx->intr_nest == 0)
+            {
+              /* If not in the interrupt context, the task switch is
+               * executed immediately.
+               */
+
+              ret += note_dump_header(s, note, ctx);
+              ret += note_dump_sched_switch(s, note, ctx);
+            }
+          else
+            {
+              /* If in the interrupt context, the task switch is postponed
+               * until leaving the interrupt handler.
+               */
+
+              nxtask_namepool_get(cctx->next_pid, buf, TASK_NAME_SIZE);
+              ret += note_dump_header(s, note, ctx);
+              ret += lib_sprintf(s, "sched_waking: comm=%s "
+                                 "pid=%d target_cpu=%d\n",
+                                 buf, get_pid(cctx->next_pid), cpu);
+              cctx->pendingswitch = true;
+            }
+        }
+        break;
+
+      case NOTE_READY:
+        {
+          /* This note informs the task to be ready to run.
+           * Output sched_waking using the note's own pid/priority,
+           * which identifies the task that just became runnable.
+           */
+
+          nxtask_namepool_get(pid, buf, TASK_NAME_SIZE);
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "sched_waking: comm=%s "
+                             "pid=%d prio=%d target_cpu=%d\n",
+                             buf, get_pid(pid), note->nc_priority, cpu);
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+      case NOTE_SYSCALL_ENTER:
+        {
+          FAR struct note_syscall_enter_s *nsc;
+          int i;
+
+          UNUSED(i);
+          nsc = (FAR struct note_syscall_enter_s *)p;
+          if (nsc->nsc_nr < CONFIG_SYS_RESERVED ||
+              nsc->nsc_nr >= SYS_maxsyscall)
+            {
+              break;
+            }
+
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "sys_%s(",
+                             g_funcnames[nsc->nsc_nr - CONFIG_SYS_RESERVED]);
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
+          for (i = 0; i < nsc->nsc_argc; i++)
+            {
+              uintptr_t arg;
+
+              arg = nsc->nsc_args[i];
+              if (i == 0)
+                {
+                  ret += lib_sprintf(s, "arg%d: 0x%" PRIxPTR, i, arg);
+                }
+              else
+                {
+                  ret += lib_sprintf(s, ", arg%d: 0x%" PRIxPTR, i, arg);
+                }
+            }
+#endif
+
+          ret += lib_sprintf(s, ")\n");
+        }
+        break;
+
+      case NOTE_SYSCALL_LEAVE:
+        {
+          FAR struct note_syscall_leave_s *nsc;
+          uintptr_t result;
+
+          nsc = (FAR struct note_syscall_leave_s *)p;
+          if (nsc->nsc_nr < CONFIG_SYS_RESERVED ||
+              nsc->nsc_nr >= SYS_maxsyscall)
+            {
+              break;
+            }
+
+          ret += note_dump_header(s, note, ctx);
+          result = nsc->nsc_result;
+          ret += lib_sprintf(s, "sys_%s -> 0x%" PRIxPTR "\n",
+                             g_funcnames[nsc->nsc_nr - CONFIG_SYS_RESERVED],
+                             result);
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
+      case NOTE_IRQ_ENTER:
+        {
+          FAR struct note_irqhandler_s *nih;
+
+          nih = (FAR struct note_irqhandler_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "irq_handler_entry: irq=%u name=%pS\n",
+                             nih->nih_irq, (FAR void *)nih->nih_handler);
+          cctx->intr_nest++;
+        }
+        break;
+
+      case NOTE_IRQ_LEAVE:
+        {
+          FAR struct note_irqhandler_s *nih;
+
+          nih = (FAR struct note_irqhandler_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "irq_handler_exit: irq=%u ret=handled\n",
+                             nih->nih_irq);
+          cctx->intr_nest--;
+
+          if (cctx->intr_nest <= 0)
+            {
+              cctx->intr_nest = 0;
+              if (cctx->pendingswitch)
+                {
+                  /* If the pending task switch exists, it is executed here */
+
+                  ret += note_dump_header(s, note, ctx);
+                  ret += note_dump_sched_switch(s, note, ctx);
+                }
+            }
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+      case NOTE_WDOG_START:
+      case NOTE_WDOG_CANCEL:
+        {
+          FAR struct note_wdog_s *nw;
+
+          nw = (FAR struct note_wdog_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|"
+                             "wdog_%s: handler=%pS arg=0x%" PRIxPTR "\n",
+                             pid,
+                             note->nc_type == NOTE_WDOG_START
+                             ? "start" : "cancel",
+                             (FAR void *)nw->handler, nw->arg);
+        }
+        break;
+      case NOTE_WDOG_ENTER:
+      case NOTE_WDOG_LEAVE:
+        {
+          FAR struct note_wdog_s *nw;
+
+          nw = (FAR struct note_wdog_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: %c|%d|"
+                             "wdog: handler=%pS arg=0x%" PRIxPTR "\n",
+                             note->nc_type == NOTE_WDOG_ENTER ? 'B' : 'E',
+                             pid, (FAR void *)nw->handler, nw->arg);
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
+      case NOTE_CSECTION_ENTER:
+      case NOTE_CSECTION_LEAVE:
+        {
+          struct note_csection_s *ncs;
+
+          ncs = (FAR struct note_csection_s *)p;
+          ret += note_dump_header(s, &ncs->ncs_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: %c|%d|"
+                             "critical_section\n",
+                             note->nc_type == NOTE_CSECTION_ENTER ?
+                             'B' : 'E', pid);
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
+      case NOTE_PREEMPT_LOCK:
+      case NOTE_PREEMPT_UNLOCK:
+        {
+          struct note_preempt_s *npr;
+          int16_t count;
+
+          npr = (FAR struct note_preempt_s *)p;
+          count = npr->npr_count;
+          ret += note_dump_header(s, &npr->npr_cmn, ctx);
+          ret += lib_sprintf(s,  "tracing_mark_write: %c|%d|sched_lock:%d\n",
+                            note->nc_type == NOTE_PREEMPT_LOCK ?
+                            'B' : 'E', pid, count);
+        }
+        break;
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      case NOTE_DUMP_PRINTF:
+        {
+          FAR struct note_printf_s *npt;
+
+          npt = (FAR struct note_printf_s *)p;
+          ret += note_dump_header(s, &npt->npt_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|", pid);
+          ret += note_dump_printf(s, npt);
+          lib_stream_putc(s, '\n');
+          ret++;
+        }
+        break;
+      case NOTE_DUMP_BEGIN:
+      case NOTE_DUMP_END:
+        {
+          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
+          char c = note->nc_type == NOTE_DUMP_BEGIN ? 'B' : 'E';
+          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
+          uintptr_t ip;
+
+          ip = nbi->nev_ip;
+          ret += note_dump_header(s, &nbi->nev_cmn, ctx);
+          if (len > 0)
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: %c|%d|%.*s\n",
+                                 c, pid, len, (FAR const char *)
+                                 nbi->nev_data);
+            }
+          else
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: %c|%d|%pS\n",
+                                 c, pid, (FAR void *)ip);
+            }
+        }
+        break;
+      case NOTE_DUMP_MARK:
+        {
+          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
+          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
+
+          ret += note_dump_header(s, &nbi->nev_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|%.*s\n",
+                             pid, len, (FAR const char *)nbi->nev_data);
+        }
+        break;
+      case NOTE_DUMP_BINARY:
+        {
+          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
+          int len = note->nc_length - SIZEOF_NOTE_EVENT(0);
+          int i;
+
+          ret += note_dump_header(s, &nbi->nev_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|", pid);
+
+          for (i = 0; i < len; i++)
+            {
+              ret += lib_sprintf(s, "%02x ", nbi->nev_data[i]);
+            }
+
+          lib_stream_putc(s, '\n');
+          ret++;
+        }
+        break;
+      case NOTE_DUMP_COUNTER:
+        {
+          FAR struct note_event_s *nbi = (FAR struct note_event_s *)p;
+          FAR struct note_counter_s *counter;
+
+          counter = (FAR struct note_counter_s *)nbi->nev_data;
+          ret += note_dump_header(s, &nbi->nev_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: C|%d|%s|%" PRId64 "\n",
+                             pid, counter->name, counter->value);
+        }
+        break;
+      case NOTE_DUMP_THREADTIME:
+        {
+          FAR struct note_event_s *nev = (FAR struct note_event_s *)p;
+          FAR struct note_threadtime_s *nts =
+              (FAR struct note_threadtime_s *)nev->nev_data;
+
+          ret += note_dump_header(s, &nev->nev_cmn, ctx);
+
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|elapsed:%llu\n",
+                             pid, (unsigned long long)nts->elapsed);
+        }
+        break;
+      case NOTE_DUMP_ASYNC_BEGIN:
+      case NOTE_DUMP_ASYNC_END:
+        {
+          FAR struct note_event_s *nev = (FAR struct note_event_s *)p;
+          FAR struct note_async_s *nas = (FAR struct note_async_s *)
+                                         nev->nev_data;
+          size_t total = note->nc_length - SIZEOF_NOTE_EVENT(0)
+                           - sizeof(struct note_async_s);
+          int32_t cookie;
+          size_t nlen;
+
+          if (note->nc_length <= SIZEOF_NOTE_EVENT(0)
+                + sizeof(struct note_async_s))
+            {
+              break;
+            }
+
+          cookie = nas->cookie;
+          nlen = strnlen(nas->names, total) + 1;
+          if (nlen > total)
+            {
+              nlen = total;
+            }
+
+          ret += note_dump_header(s, &nev->nev_cmn, ctx);
+          if (nlen < total)
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: "
+                                 "%c|%d|%s|%s|%" PRId32 "\n",
+                                 note->nc_type == NOTE_DUMP_ASYNC_BEGIN
+                                 ? 'G' : 'H',
+                                 pid, nas->names,
+                                 nas->names + nlen, cookie);
+            }
+          else
+            {
+              ret += lib_sprintf(s, "tracing_mark_write: "
+                                 "%c|%d|%s|%" PRId32 "\n",
+                                 note->nc_type == NOTE_DUMP_ASYNC_BEGIN
+                                 ? 'S' : 'F',
+                                 pid, nas->names, cookie);
+            }
+        }
+        break;
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_WQUEUE
+      case NOTE_WQUEUE_START:
+      case NOTE_WQUEUE_CANCEL:
+        {
+          FAR struct note_wqueue_s *nwq;
+
+          nwq = (FAR struct note_wqueue_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: I|%d|"
+                             "wqueue_%s: worker=%pS arg=0x%" PRIxPTR "\n",
+                             pid, note->nc_type == NOTE_WQUEUE_START
+                             ? "enqueue" : "cancel",
+                             (FAR void *)nwq->worker, nwq->arg);
+        }
+        break;
+      case NOTE_WQUEUE_ENTER:
+      case NOTE_WQUEUE_LEAVE:
+        {
+          FAR struct note_wqueue_s *nwq;
+
+          nwq = (FAR struct note_wqueue_s *)p;
+          ret += note_dump_header(s, note, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: %c|%d|"
+                             "wqueue: worker=%pS arg=0x%" PRIxPTR "\n",
+                             note->nc_type == NOTE_WQUEUE_ENTER ? 'B' : 'E',
+                             pid, (FAR void *)nwq->worker, nwq->arg);
+        }
+        break;
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+      case NOTE_HEAP_ADD:
+      case NOTE_HEAP_REMOVE:
+      case NOTE_HEAP_ALLOC:
+      case NOTE_HEAP_FREE:
+        {
+          FAR struct note_heap_s *nmm = (FAR struct note_heap_s *)p;
+          FAR const char *name[] =
+            {
+              "add", "remove", "malloc", "free"
+            };
+
+          ret += note_dump_header(s, &nmm->nhp_cmn, ctx);
+          ret += lib_sprintf(s, "tracing_mark_write: C|%d|Heap Usage|%zu|%s"
+                             ": heap: 0x%" PRIxPTR
+                             " size: %zu, address: 0x%" PRIxPTR "\n",
+                             pid, nmm->used,
+                             name[note->nc_type - NOTE_HEAP_ADD],
+                             nmm->heap, nmm->size, nmm->mem);
+        }
+        break;
+#endif
+      default:
+        break;
+    }
+
+  /* Return the length of the processed note */
+
+  return ret;
+}
+
+#endif /* CONFIG_DRIVERS_NOTE_TEXT_DUMP */
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION
 

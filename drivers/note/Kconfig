@@ -31,6 +31,15 @@ config DRIVERS_NOTE
 	---help---
 		Note Driver Support, enable this option to enable note driver.
 
+config DRIVERS_NOTE_TEXT_DUMP
+	bool
+	default n
+	---help---
+		Select this to build the shared binary-note to ftrace-text parser
+		(note_dump_one) in note_driver.c.  Selected by any backend that
+		dumps notes in human-readable text (noteram text/crash dump,
+		notesnap).
+
 config DRIVERS_NOTE_MAX
 	int "Maximum number of sched_note drivers"
 	default 1
@@ -166,6 +175,7 @@ config DRIVERS_NOTERAM_DEFAULT_NOOVERWRITE
 
 config DRIVERS_NOTERAM_TEXT_DUMP
 	bool "Enable text format read mode"
+	select DRIVERS_NOTE_TEXT_DUMP
 	default y
 	---help---
 		Enable human-readable text dump via read(). When disabled, only
