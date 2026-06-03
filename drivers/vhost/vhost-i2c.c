@@ -123,6 +123,8 @@ static int virtio_i2c_decode(FAR const struct virtio_i2c_out_hdr_s *out,
 
   msg->buffer = data;
   msg->length = buflen;
+  msg->callback = NULL;
+  msg->arg = NULL;
 
   return OK;
 }
