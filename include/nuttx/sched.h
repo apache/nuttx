@@ -47,6 +47,7 @@
 #include <nuttx/event.h>
 #include <nuttx/queue.h>
 #include <nuttx/wdog.h>
+#include <nuttx/hrtimer.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/mm/map.h>
 #include <nuttx/tls.h>
