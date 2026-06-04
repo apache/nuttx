@@ -35,6 +35,7 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
+#include <nuttx/spinlock.h>
 #include <nuttx/init.h>
 
 #include "group/group.h"
@@ -77,7 +78,10 @@ void nx_idle_trampoline(void)
 
   /* wait until cpu0 in idle() */
 
-  while (!OSINIT_IDLELOOP());
+  while (!OSINIT_IDLELOOP())
+    {
+      SPIN_WAIT();
+    }
 
   /* A task delivered to this CPU before it could take interrupts may have
    * lost its inter-processor interrupt.  Clear the stale request, which

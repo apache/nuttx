@@ -238,6 +238,7 @@ int nxsched_cpu_call_handler(int irq, FAR void *context,
           up_send_cpu_call(1 << cookie->cpu);
 #else
           nxsem_post(&cookie->sem);
+          SPIN_KICK();
 #endif
         }
     }
