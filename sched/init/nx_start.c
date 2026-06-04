@@ -35,6 +35,7 @@
 #include <nuttx/board.h>
 #include <nuttx/compiler.h>
 #include <nuttx/sched.h>
+#include <nuttx/spinlock.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/net/net.h>
 #include <nuttx/mm/iob.h>
@@ -244,6 +245,12 @@ DEFINE_PER_CPU_BSS(struct tcb_s, g_idletcb);
 #if CONFIG_TASK_NAME_SIZE > 0 && !defined(CONFIG_SMP)
 static const char g_idlename[] = "Idle_Task";
 #endif
+
+static inline void set_initstate(uint8_t state)
+{
+  g_nx_initstate = state;
+  SPIN_KICK();
+}
 
 /****************************************************************************
  * Name: tasklist_initialize
@@ -550,7 +557,7 @@ void nx_start(void)
 
   /* Boot up is complete */
 
-  g_nx_initstate = OSINIT_BOOT;
+  set_initstate(OSINIT_BOOT);
   sched_trace_mark("BOOT");
 
 #ifdef CONFIG_SCHED_WORKQUEUE
@@ -575,7 +582,7 @@ void nx_start(void)
 
   /* Task lists are initialized */
 
-  g_nx_initstate = OSINIT_TASKLISTS;
+  set_initstate(OSINIT_TASKLISTS);
   sched_trace_mark("TASKLISTS");
 
   /* Initialize RTOS Data ***************************************************/
@@ -675,7 +682,7 @@ void nx_start(void)
 
   /* The memory manager is available */
 
-  g_nx_initstate = OSINIT_MEMORY;
+  set_initstate(OSINIT_MEMORY);
   sched_trace_mark("MEMORY");
 
   /* Initialize tasking data structures */
@@ -753,7 +760,7 @@ void nx_start(void)
 
   /* Hardware resources are now available */
 
-  g_nx_initstate = OSINIT_HARDWARE;
+  set_initstate(OSINIT_HARDWARE);
   sched_trace_mark("HARDWARE");
 
   /* Setup for Multi-Tasking ************************************************/
@@ -801,7 +808,7 @@ void nx_start(void)
 
   /* The OS is fully initialized and we are beginning multi-tasking */
 
-  g_nx_initstate = OSINIT_OSREADY;
+  set_initstate(OSINIT_OSREADY);
   sched_trace_mark("OSREADY");
 
   /* Create initial tasks and bring-up the system */
@@ -810,7 +817,7 @@ void nx_start(void)
 
   /* Enter to idleloop */
 
-  g_nx_initstate = OSINIT_IDLELOOP;
+  set_initstate(OSINIT_IDLELOOP);
   sched_trace_mark("IDLELOOP");
 
   /* Let other threads have access to the memory manager */
