@@ -94,6 +94,11 @@ do { \
 #  define ARCH_SPGTS          (ARCH_PGT_MAX_LEVELS - 1)
 #endif
 
+#ifdef CONFIG_ARCH_RV_ISA_ZIHINTPAUSE
+#  define UP_WFE() __asm__ __volatile__ ("pause" ::: "memory")
+#  define UP_SEV() __asm__ __volatile__ ("fence rw, rw" ::: "memory")
+#endif
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
