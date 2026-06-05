@@ -1,0 +1,115 @@
+From 1c08a6b826761fa4231ae24c1e21bb82a9b982ff Mon Sep 17 00:00:00 2001
+From: v-zhangxiaomeng5 <v-zhangxiaomeng5@xiaomi.com>
+Date: Mon, 25 May 2026 21:02:26 +0800
+Subject: [PATCH 3/3] [libunwind] support unwind section discovery via
+ dl_iterate_phdr
+
+VELAPLATFO-91663
+
+Use _LIBUNWIND_USE_DL_ITERATE_PHDR path for both ARM32 EHABI and
+DWARF. dl_iterate_phdr is the single interface for discovering
+unwind information at runtime.
+
+Quick path: binary search for .ARM.exidx or .eh_frame_hdr(if supports).
+Slow path: linear search for .eh_frame when .eh_frame_hdr is unavailable,
+e.g. modules linked with -r or compilers doesn't support --eh-frame-hdr.
+
+Changes:
+- config.h: guard _LIBUNWIND_SUPPORT_DWARF_INDEX for RISC-V GNU ld
+  which does not support --eh-frame-hdr; use alloca and simplified
+  ABORT/LOG macros
+- AddressSpace.hpp: disable dladdr; add dlpi_eh_frame fallback in
+  findUnwindSectionsByPhdr when standard unwind segment is not found
+
+Change-Id: I7c28734080ca2ad2e8cb088a724e2e1e457a454f
+Signed-off-by: v-zhangxiaomeng5 <v-zhangxiaomeng5@xiaomi.com>
+---
+ src/AddressSpace.hpp | 20 +++++++++++++++++++-
+ src/config.h         | 11 +++++++----
+ 2 files changed, 26 insertions(+), 5 deletions(-)
+
+diff --git a/src/AddressSpace.hpp b/src/AddressSpace.hpp
+index 5551c7d..91d0a07 100644
+--- a/src/AddressSpace.hpp
++++ b/src/AddressSpace.hpp
+@@ -432,6 +432,9 @@ static bool checkForUnwindInfoSegment(const Elf_Phdr *phdr, size_t image_base,
+     return true;
+   }
+   return false;
++#elif !defined(_LIBUNWIND_SUPPORT_DWARF_INDEX)
++  // Fall back to linear search for .eh_frame
++  return false;
+ #else
+ #error Need one of _LIBUNWIND_SUPPORT_DWARF_INDEX or _LIBUNWIND_ARM_EHABI
+ #endif
+@@ -475,8 +478,23 @@ static int findUnwindSectionsByPhdr(struct dl_phdr_info *pinfo,
+       break;
+     }
+   }
+-  if (!found_unwind)
++  if (!found_unwind) {
++#if defined(_LIBUNWIND_SUPPORT_DWARF_UNWIND)
++    // Fallback: use raw .eh_frame when .eh_frame_hdr is unavailable
++    // e.g. modules linked with -r or .eh_frame_hdr is not supported
++    if (pinfo_size >= sizeof(struct dl_phdr_info) &&
++        pinfo->dlpi_eh_frame != 0) {
++      cbdata->sects->dwarf_section = pinfo->dlpi_eh_frame;
++      cbdata->sects->dwarf_section_length = pinfo->dlpi_eh_frame_len;
++#if defined(_LIBUNWIND_SUPPORT_DWARF_INDEX)
++      cbdata->sects->dwarf_index_section = 0;
++      cbdata->sects->dwarf_index_section_length = 0;
++#endif
++      return 1;
++    }
++#endif
+     return 0;
++  }
+ 
+ #if defined(_LIBUNWIND_USE_FRAME_HEADER_CACHE)
+   TheFrameHeaderCache.add(cbdata->sects);
+diff --git a/src/config.h b/src/config.h
+index deb5a4d..404d3d5 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -57,7 +57,10 @@
+   #define _LIBUNWIND_USE_DL_ITERATE_PHDR 1
+   #if !defined(_LIBUNWIND_ARM_EHABI)
+     #define _LIBUNWIND_SUPPORT_DWARF_UNWIND 1
+-    #define _LIBUNWIND_SUPPORT_DWARF_INDEX 1
++    // RISC-V GNU ld doesn't support .eh_frame_hdr
++    #if !defined(__riscv) || defined(__clang__)
++      #define _LIBUNWIND_SUPPORT_DWARF_INDEX 1
++    #endif
+   #endif
+ #endif
+ 
+@@ -126,7 +129,7 @@
+ #ifndef _LIBUNWIND_REMEMBER_HEAP_ALLOC
+ #if defined(_LIBUNWIND_REMEMBER_STACK_ALLOC) || defined(__APPLE__) ||          \
+     defined(__linux__) || defined(__ANDROID__) || defined(__MINGW32__) ||      \
+-    defined(_LIBUNWIND_IS_BAREMETAL)
++    defined(_LIBUNWIND_IS_BAREMETAL) || defined(__NuttX__)
+ #define _LIBUNWIND_REMEMBER_ALLOC(_size) __builtin_alloca(_size)
+ #define _LIBUNWIND_REMEMBER_FREE(_ptr)                                         \
+   do {                                                                         \
+@@ -146,7 +149,7 @@
+ #define _LIBUNWIND_REMEMBER_CLEANUP_NEEDED
+ #endif
+ 
+-#if defined(NDEBUG) && defined(_LIBUNWIND_IS_BAREMETAL)
++#if defined(NDEBUG) && (defined(_LIBUNWIND_IS_BAREMETAL) || defined(__NuttX__))
+ #define _LIBUNWIND_ABORT(msg)                                                  \
+   do {                                                                         \
+     abort();                                                                   \
+@@ -160,7 +163,7 @@
+   } while (0)
+ #endif
+ 
+-#if defined(NDEBUG) && defined(_LIBUNWIND_IS_BAREMETAL)
++#if defined(NDEBUG) && (defined(_LIBUNWIND_IS_BAREMETAL) || defined(__NuttX__))
+ #define _LIBUNWIND_LOG0(msg)
+ #define _LIBUNWIND_LOG(msg, ...)
+ #else
+-- 
+2.34.1
+

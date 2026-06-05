@@ -32,6 +32,9 @@ config LIB_BUILTIN
 config LIB_COMPILER_RT
 	bool
 
+config LIB_LIBUNWIND
+	bool
+
 choice
 	prompt "Builtin toolchain support"
 	default BUILTIN_TOOLCHAIN
@@ -193,3 +196,8 @@ config LIB_COMPILER_RT_HAS_BFLOAT16
 	bool "Enable support for bfloat16 in Compiler-rt"
 	depends on LIB_COMPILER_RT
 	default n
+
+config LIB_LIBUNWIND_VERSION
+	string "Select LLVM libunwind version"
+	depends on LIB_LIBUNWIND
+	default "21.1.8"

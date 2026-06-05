@@ -1,0 +1,53 @@
+From 3c15e3af6fab2949a622fad0e798565b8f755cc3 Mon Sep 17 00:00:00 2001
+From: v-zhangxiaomeng5 <v-zhangxiaomeng5@xiaomi.com>
+Date: Mon, 25 May 2026 20:52:46 +0800
+Subject: [PATCH 2/3] [Cortex-A] add .arm directive to fix GCC -mthumb assembly
+ errors
+
+VELAPLATFO-91663
+
+NuttX ARM32 builds use -mthumb globally, causing GCC to assemble
+libunwind's register save/restore in Thumb mode where ARM-only
+instructions (stm r0,{r0-r12}) are invalid. Add .arm when
+__ARM_ARCH_ISA_ARM is defined. Cortex-M (Thumb-only) unaffected.
+
+Change-Id: Ibf829061a9b5a9a53818f78983654f4f08191f2a
+Signed-off-by: v-zhangxiaomeng5 <v-zhangxiaomeng5@xiaomi.com>
+---
+ src/UnwindRegistersRestore.S | 4 +++-
+ src/UnwindRegistersSave.S    | 4 +++-
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/UnwindRegistersRestore.S b/src/UnwindRegistersRestore.S
+index 1bcd205..828cb52 100644
+--- a/src/UnwindRegistersRestore.S
++++ b/src/UnwindRegistersRestore.S
+@@ -698,7 +698,9 @@ Lnogcs:
+ 
+ #elif defined(__arm__) && !defined(__APPLE__)
+ 
+-#if !defined(__ARM_ARCH_ISA_ARM)
++#if defined(__ARM_ARCH_ISA_ARM)
++  .arm
++#else
+ #if (__ARM_ARCH_ISA_THUMB == 2)
+   .syntax unified
+ #endif
+diff --git a/src/UnwindRegistersSave.S b/src/UnwindRegistersSave.S
+index 5139a55..928613d 100644
+--- a/src/UnwindRegistersSave.S
++++ b/src/UnwindRegistersSave.S
+@@ -811,7 +811,9 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
+ 
+ #elif defined(__arm__) && !defined(__APPLE__)
+ 
+-#if !defined(__ARM_ARCH_ISA_ARM)
++#if defined(__ARM_ARCH_ISA_ARM)
++  .arm
++#else
+ #if (__ARM_ARCH_ISA_THUMB == 2)
+   .syntax unified
+ #endif
+-- 
+2.34.1
+
