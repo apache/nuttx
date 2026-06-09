@@ -202,7 +202,7 @@ void notesnap_notify_register(void)
  * Name: notesnap_dump_with_stream
  ****************************************************************************/
 
-void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
+static void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
 {
   FAR struct notesnap_s *snap = &g_notesnap;
   struct note_dump_context_s ctx;
@@ -237,3 +237,35 @@ void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
 
   atomic_set(&snap->dumping, false);
 }
+
+static int notesnap_notifier(FAR struct notifier_block *nb,
+                             unsigned long action, FAR void *data)
+{
+  if (action == PANIC_KERNEL)
+    {
+      struct lib_syslograwstream_s stream;
+
+      lib_syslograwstream_open(&stream);
+      notesnap_dump_with_stream(&stream.common);
+      lib_syslograwstream_close(&stream);
+    }
+
+  return 0;
+}
+#endif
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: notesnap_notify_register
+ ****************************************************************************/
+
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
+void notesnap_notify_register(void)
+{
+  g_notesnap.nb.notifier_call = notesnap_notifier;
+  panic_notifier_chain_register(&g_notesnap.nb);
+}
+#endif
