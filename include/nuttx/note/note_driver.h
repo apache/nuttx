@@ -339,7 +339,6 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #endif
 #define NOTE_GETTAGFILTER                _NOTEIOCR(0x0C, struct note_filter_tag_s)
 #define NOTE_SETTAGFILTER                _NOTEIOCW(0x0D, struct note_filter_tag_s)
-#define NOTE_GETFREQ                     _NOTEIOCR(0x0E, unsigned long)
 #define NOTE_GETRATELIMIT                _NOTEIOCR(0x0F, struct note_ratelimit_s)
 #define NOTE_SETRATELIMIT                _NOTEIOCW(0x10, struct note_ratelimit_s)
 #define NOTE_GETLEVEL                    _NOTEIOCR(0x11, struct note_filter_level_s)
