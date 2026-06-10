@@ -553,6 +553,10 @@ static void virtio_input_dump(FAR struct virtio_device *vdev)
     {
       type = "touch";
     }
+  else if (priv->eventhandler == virtio_input_send_tablet_event)
+    {
+      type = "tablet";
+    }
 
   syslog(LOG_EMERG, "    name=%s, type=%s, evtnum=%zu\n",
          priv->name, type, priv->evtnum);
