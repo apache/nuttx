@@ -345,7 +345,11 @@ if(CONFIG_MM_KASAN_INSTRUMENT_ALL)
   endif()
 
   foreach(param IN LISTS KASAN_PARAM)
-    add_compile_options("--param=${param}")
+    if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+      add_compile_options($<$<NOT:$<COMPILE_LANGUAGE:ASM>>:-mllvm=-${param}>)
+    else()
+      add_compile_options("--param=${param}")
+    endif()
   endforeach()
 endif()
 
