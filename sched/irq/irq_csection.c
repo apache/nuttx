@@ -288,7 +288,7 @@ irqstate_t enter_critical_section_notrace(void)
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
     CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
     defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
-irqstate_t enter_critical_section(void)
+__jumpfunc__ irqstate_t enter_critical_section(void)
 {
   FAR struct tcb_s *rtcb;
   irqstate_t flags;
@@ -471,7 +471,7 @@ void leave_critical_section_notrace(irqstate_t flags)
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
     defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
-void leave_critical_section(irqstate_t flags)
+__jumpfunc__ void leave_critical_section(irqstate_t flags)
 {
   FAR struct tcb_s *rtcb;
 
