@@ -160,16 +160,6 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
 
       DEBUGASSERT(tcb->flink == NULL && tcb->blink == NULL);
 
-#ifndef CONFIG_DISABLE_POSIX_TIMERS
-      /* Release any timers that the task might hold.  We do this
-       * before release the PID because it may still be trying to
-       * deliver signals (although interrupts are should be
-       * disabled here).
-       */
-
-      timer_deleteall(tcb->pid);
-#endif
-
 #ifdef CONFIG_PRIORITY_INHERITANCE
       /* No holder record stays after the TCB (nxsem_add_holder_tcb()) */
 
