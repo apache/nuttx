@@ -59,11 +59,23 @@
 #define NOTE_PRINTF_STRING 3
 
 /* Get/set printf tag. each parameter occupies 2 bits. The highest
+<<<<<<< HEAD
  * four bits are used to represent the number of parameters, So up to
  * 14 variable arguments can be passed.
+=======
+ * bits are used to represent the number of parameters.
+ * On 32-bit platforms (uintptr_t = 4 bytes): 4-bit count, up to 14 args.
+ * On 64-bit platforms (uintptr_t = 8 bytes): 5-bit count, up to 29 args.
+>>>>>>> f4adbb49eb9 (note: change npt_type from uint64_t to uintptr_t)
  */
 
+#define NOTE_PRINTF_COUNT_BITS \
+    (sizeof(uintptr_t) >= 8 ? 5 : 4)
+#define NOTE_PRINTF_COUNT_SHIFT \
+    (sizeof(uintptr_t) * 8 - NOTE_PRINTF_COUNT_BITS)
+
 #define NOTE_PRINTF_GET_TYPE(tag, index) (((tag) >> (index) * 2) & 0x03)
+<<<<<<< HEAD
 #define NOTE_PRINTF_GET_COUNT(tag)       (((tag) >> 28) & 0x0f)
 
 /* Promote an argument as "arg + 0" does, but also accept a pointer to an
@@ -112,6 +124,9 @@
 
 #define NOTE_PRINTF_TAG(...) \
         ((GET_ARG_COUNT(__VA_ARGS__) << 28) + NOTE_PRINTF_TYPES(__VA_ARGS__))
+=======
+#define NOTE_PRINTF_GET_COUNT(tag)       ((tag) >> NOTE_PRINTF_COUNT_SHIFT)
+>>>>>>> f4adbb49eb9 (note: change npt_type from uint64_t to uintptr_t)
 
 #define sched_note_event(tag, level, event, buf, len) \
         sched_note_event_ip(tag, level, up_getpc(), event, buf, len)
@@ -382,7 +397,7 @@
               static const struct { uint8_t sz; char str[sizeof(f)]; } \
               fmt = { sizeof(f) - 1, f }; \
               locate_data("note_type") used_data \
-              static const union { FAR const char *fmt; uint64_t type; } \
+              static const union { FAR const char *fmt; uintptr_t type; } \
               ft = { .fmt = fmt.str }; \
               note_vprintf_ip(t,l,i,fmt.str,ft.type,&(v)); \
             } \
@@ -394,7 +409,7 @@
               static const struct { uint8_t sz; char str[sizeof(f)]; } \
               fmt = { sizeof(f) - 1, f }; \
               locate_data("note_type") used_data \
-              static const union { FAR const char *fmt; uint64_t type; } \
+              static const union { FAR const char *fmt; uintptr_t type; } \
               ft = { .fmt = fmt.str }; \
               note_printf_ip(t,l,i,fmt.str,ft.type,##__VA_ARGS__); \
             } \
