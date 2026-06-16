@@ -31,6 +31,7 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <string.h>
+#include <inttypes.h>
 #include <assert.h>
 #include <nuttx/debug.h>
 #include <errno.h>
@@ -57,12 +58,22 @@
  * NOTE:  This assumes that an address can be represented in 32-bits.  The
  * COUNT field may not be wide enough.
  */
-#ifndef CONFIG_ARCH_IRQPRIO
+#if !defined(CONFIG_ARCH_IRQPRIO) && !defined(CONFIG_PM)
 #  define HDR_FMT "IRQ HANDLER  ARGUMENT      COUNT       RATE  TIME\n"
 #  define IRQ_FMT "%3u %08lx %08lx %10lu %6lu.%03lu %5lu\n"
-#else
+#elif defined(CONFIG_ARCH_IRQPRIO) && !defined(CONFIG_PM)
 #  define HDR_FMT "IRQ HANDLER  ARGUMENT      COUNT       RATE  TIME  NEST\n"
 #  define IRQ_FMT "%3u %08lx %08lx %10lu %6lu.%03lu %5lu %5lu\n"
+#elif !defined(CONFIG_ARCH_IRQPRIO) && defined(CONFIG_PM)
+#  define HDR_FMT "IRQ HANDLER  ARGUMENT      COUNT       RATE  TIME" \
+                  "   IDLE STANDBY   SLEEP\n"
+#  define IRQ_FMT "%3u %08lx %08lx %10lu %6lu.%03lu %5lu %6" PRId32 \
+                  " %7" PRId32 " %7" PRId32 "\n"
+#else
+#  define HDR_FMT "IRQ HANDLER  ARGUMENT      COUNT       RATE  TIME  NEST" \
+                  "   IDLE STANDBY   SLEEP\n"
+#  define IRQ_FMT "%3u %08lx %08lx %10lu %6lu.%03lu %5lu %5lu %6" PRId32 \
+                  " %7" PRId32 " %7" PRId32 "\n"
 #endif
 
 /* Determines the size of an intermediate buffer that must be large enough
@@ -70,10 +81,14 @@
  * bytes).
  */
 
-#ifndef CONFIG_ARCH_IRQPRIO
+#if !defined(CONFIG_ARCH_IRQPRIO) && !defined(CONFIG_PM)
 #  define IRQ_LINELEN 53
-#else
+#elif defined(CONFIG_ARCH_IRQPRIO) && !defined(CONFIG_PM)
 #  define IRQ_LINELEN 58
+#elif !defined(CONFIG_ARCH_IRQPRIO) && defined(CONFIG_PM)
+#  define IRQ_LINELEN 90
+#else
+#  define IRQ_LINELEN 96
 #endif
 
 /* This is the number of entries in the interrupt vector table */
@@ -205,6 +220,11 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
 #ifdef CONFIG_ARCH_IRQPRIO
                              , (unsigned long)
                                (uint32_t)atomic_read(&copy.nests)
+#endif
+#ifdef CONFIG_PM
+                             , atomic_read(&copy.nwakeup[PM_IDLE])
+                             , atomic_read(&copy.nwakeup[PM_STANDBY])
+                             , atomic_read(&copy.nwakeup[PM_SLEEP])
 #endif
                              );
 
