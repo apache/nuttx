@@ -532,6 +532,12 @@ config ARM64_SEMIHOSTING_HOSTFS_CACHE_COHERENCE
 
 endif # ARM64_SEMIHOSTING_HOSTFS
 
+config ARM64_SEMIHOSTING_POWEROFF
+	bool "Semihosting POWEROFF support"
+	default n
+	---help---
+		Enable use of semihosting function to poweroff target.
+
 config ARM64_DCACHE_DISABLE
 	bool "Disable DCACHE at __start"
 	default n
