@@ -245,6 +245,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
        * performed... we don't have any idea how long this will take!
        */
 
+      DEBUGASSERT(worker != NULL);
       CALL_WORKER(worker, arg);
       flags = wqueue_lock(wqueue, true);
 
