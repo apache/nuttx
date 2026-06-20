@@ -420,7 +420,7 @@ static inline_function irqstate_t up_irq_enable(void)
 #if __ARM_ARCH >= 6
   __asm__ __volatile__(
       "\tmrs    %0, cpsr\n"
-#  if defined(CONFIG_ARCH_HIPRI_INTERRUPT) || defined(CONFIG_ARCH_TRUSTZONE_SECURE)
+#  if defined(CONFIG_ARCH_HIPRI_INTERRUPT) || defined(CONFIG_ARM_HAVE_EL3_MONITOR)
       "\tcpsie  if\n"
 #  else
       "\tcpsie  i\n"
