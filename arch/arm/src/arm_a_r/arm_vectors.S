@@ -228,7 +228,7 @@
 	srsdb		sp!, #PSR_MODE_SYS
 
 #  ifdef CONFIG_ARCH_TRUSTZONE_SECURE
-	cpsid		f, #PSR_MODE_SYS
+	cpsid		if, #PSR_MODE_SYS
 #  else
 	cpsid		i, #PSR_MODE_SYS
 #  endif
