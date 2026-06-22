@@ -114,4 +114,11 @@ int fuse_request(FAR struct fuse_conn_s *conn, FAR struct fuse_req_s *req,
                  FAR const struct iovec *vin, size_t vin_cnt,
                  FAR const struct iovec *vout, size_t out_cnt);
 
+#ifdef CONFIG_FS_FUSE_DEV
+/* Implemented by fs/fuse/fuse_dev.c */
+
+int fuse_dev_connect(FAR struct fuse_conn_s *conn, FAR const char *options);
+int fuse_dev_initialize(void);
+#endif
+
 #endif /* __FS_FUSE_FUSE_H */

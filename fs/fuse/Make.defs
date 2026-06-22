@@ -24,6 +24,10 @@ ifeq ($(CONFIG_FS_FUSE),y)
 
 CSRCS += fuse.c
 
+ifeq ($(CONFIG_FS_FUSE_DEV),y)
+CSRCS += fuse_dev.c
+endif
+
 DEPPATH += --dep-path fuse
 VPATH += :fuse
 
