@@ -1962,8 +1962,20 @@ static int fuse_bind(FAR struct inode *blkdriver, FAR const void *data,
   spin_lock_init(&conn->polllock);
   list_initialize(&conn->polls);
 
+  /* Select the transport from the mount options.  Each transport claims a
+   * distinct option keyword: "fd=" for the local /dev/fuse character
+   * device, "tag=" for the virtio-conn device.
+   */
+
 #ifdef CONFIG_FS_FUSE_DEV
   ret = fuse_dev_connect(conn, data);
+#endif
+
+#ifdef CONFIG_FS_VIRTIOFS
+  if (ret < 0)
+    {
+      ret = fuse_virtio_connect(conn, data);
+    }
 #endif
 
   if (ret < 0)
