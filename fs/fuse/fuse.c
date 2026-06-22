@@ -1601,6 +1601,10 @@ static int fuse_bind(FAR struct inode *blkdriver, FAR const void *data,
   spin_lock_init(&conn->lock);
   conn->max_write = FUSE_MAX_WRITE_BUFFER;
 
+#ifdef CONFIG_FS_FUSE_DEV
+  ret = fuse_dev_connect(conn, data);
+#endif
+
   if (ret < 0)
     {
       fs_heap_free(conn);
