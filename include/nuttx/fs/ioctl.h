@@ -118,6 +118,7 @@
 #define _OCUIOCBASE     (0x4b00) /* OCU (Output Compare Unit) ioctl commands */
 #define _SENTIOCBASE    (0x4c00) /* SENT modules ioctl commands */
 #define _PERFBASE       (0x4d00) /* Perf ioctl commands */
+#define _FUSEIOCBASE    (0x4e00) /* FUSE modules ioctl commands */
 #define _RPTUNBASE      (0x5000) /* Remote processor tunneling ioctl commands */
 #define _VIRTIOBASE     (0x5100) /* VirtIO ioctl commands */
 #define _WLIOCBASE      (0x8b00) /* Wireless modules ioctl network commands */

@@ -616,7 +616,7 @@ they require:
    littlefs.
 2. They require MTD drivers. They include romfs, spiffs, littlefs, xipfs.
 3. They require neither block nor MTD drivers. They include nxffs, tmpfs, nfs
-   binfs, procfs, userfs, hostfs, cromfs, unionfs, rpmsgfs, and zipfs.
+   binfs, procfs, userfs, hostfs, cromfs, unionfs, rpmsgfs, fuse, and zipfs.
 
 The requirements are specified by declaring the filesystem in the proper
 array in ``fs/mount/fs_mount.c``.
@@ -629,6 +629,7 @@ array in ``fs/mount/fs_mount.c``.
   chroot.rst
   cromfs.rst
   fat.rst
+  fuse.rst
   hostfs.rst
   littlefs.rst
   mmap.rst
