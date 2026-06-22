@@ -45,3 +45,15 @@ config FS_FUSE_DEV
 		Register the /dev/fuse character device transport.  A userspace
 		FUSE server (for example libfuse) opens /dev/fuse and mounts a
 		filesystem with the "fd=<n>" mount option to drive the FUSE core.
+
+config FS_VIRTIOFS
+	bool "virtio-fs guest transport"
+	default n
+	depends on FS_FUSE
+	select DRIVERS_VIRTIO
+	---help---
+		Register the virtio-fs guest transport.  Mount a host directory
+		shared through a virtio-fs device with the "tag=<name>" mount
+		option; the FUSE protocol is carried over the request virtqueue
+		to the host server (for example QEMU virtiofsd or the vhost-fs
+		host service).

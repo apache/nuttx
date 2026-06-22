@@ -119,4 +119,11 @@ int fuse_dev_connect(FAR struct fuse_conn_s *conn, FAR const char *options);
 int fuse_dev_initialize(void);
 #endif
 
+#ifdef CONFIG_FS_VIRTIOFS
+/* Implemented by fs/fuse/fuse_virtio.c */
+
+int fuse_virtio_connect(FAR struct fuse_conn_s *conn,
+                        FAR const char *options);
+#endif
+
 #endif /* __FS_FUSE_FUSE_H */

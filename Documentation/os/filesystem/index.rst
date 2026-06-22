@@ -651,6 +651,7 @@ array in ``fs/mount/fs_mount.c``.
   unionfs.rst
   userfs.rst
   xipfs.rst
+  virtiofs.rst
   zipfs.rst
   inotify.rst
   nuttxfs.rst
