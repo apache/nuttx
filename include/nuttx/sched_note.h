@@ -59,14 +59,9 @@
 #define NOTE_PRINTF_STRING 3
 
 /* Get/set printf tag. each parameter occupies 2 bits. The highest
-<<<<<<< HEAD
- * four bits are used to represent the number of parameters, So up to
- * 14 variable arguments can be passed.
-=======
  * bits are used to represent the number of parameters.
  * On 32-bit platforms (uintptr_t = 4 bytes): 4-bit count, up to 14 args.
  * On 64-bit platforms (uintptr_t = 8 bytes): 5-bit count, up to 29 args.
->>>>>>> f4adbb49eb9 (note: change npt_type from uint64_t to uintptr_t)
  */
 
 #define NOTE_PRINTF_COUNT_BITS \
@@ -75,58 +70,7 @@
     (sizeof(uintptr_t) * 8 - NOTE_PRINTF_COUNT_BITS)
 
 #define NOTE_PRINTF_GET_TYPE(tag, index) (((tag) >> (index) * 2) & 0x03)
-<<<<<<< HEAD
-#define NOTE_PRINTF_GET_COUNT(tag)       (((tag) >> 28) & 0x0f)
-
-/* Promote an argument as "arg + 0" does, but also accept a pointer to an
- * incomplete type, which "arg + 0" rejects.
- */
-
-#define NOTE_PRINTF_PROMOTE(arg) (0 ? 0 : (arg))
-
-/* Check if a variable is 32-bit or 64-bit */
-
-#define NOTE_PRINTF_INT_TYPE(arg) (sizeof(NOTE_PRINTF_PROMOTE(arg)) <= \
-                                   sizeof(uint32_t) ? \
-                                   NOTE_PRINTF_UINT32 : NOTE_PRINTF_UINT64)
-
-/* Use the object size to mark strings of known size.  This is the builtin:
- * a program can expand this macro, and NUTTX_NO_EXTENSIONS removes
- * object_size().
- */
-
-#define NOTE_PRINTF_OBJECT_SIZE(arg) \
-        __builtin_object_size((FAR void *)(uintptr_t)(arg), 2)
-
-/* Use _Generic to determine the type of the parameter */
-
-#define NOTE_PRINTF_ARG_TYPE(__arg__) \
-        _Generic(NOTE_PRINTF_PROMOTE(__arg__), \
-                 float : NOTE_PRINTF_DOUBLE, \
-                 double: NOTE_PRINTF_DOUBLE, \
-                 char *: ({NOTE_PRINTF_OBJECT_SIZE(__arg__) > 0 ? \
-                         NOTE_PRINTF_STRING : \
-                         NOTE_PRINTF_INT_TYPE(__arg__);}), \
-                 const char *: ({NOTE_PRINTF_OBJECT_SIZE(__arg__) > 0 ? \
-                               NOTE_PRINTF_STRING : \
-                               NOTE_PRINTF_INT_TYPE(__arg__);}), \
-                 default: NOTE_PRINTF_INT_TYPE(__arg__))
-
-/* Set the type of each parameter */
-
-#define NOTE_PRINTF_TYPE(_, arg, index) + ((NOTE_PRINTF_ARG_TYPE(arg) << (index) * 2))
-#define NOTE_PRINTF_TYPES(...)        0 FOREACH_ARG(NOTE_PRINTF_TYPE, _, ##__VA_ARGS__)
-
-/* Using macro expansion to calculate the expression of tag, tag will
- * be a constant at compile time, which will reduce the number of
- * size in the code.
- */
-
-#define NOTE_PRINTF_TAG(...) \
-        ((GET_ARG_COUNT(__VA_ARGS__) << 28) + NOTE_PRINTF_TYPES(__VA_ARGS__))
-=======
 #define NOTE_PRINTF_GET_COUNT(tag)       ((tag) >> NOTE_PRINTF_COUNT_SHIFT)
->>>>>>> f4adbb49eb9 (note: change npt_type from uint64_t to uintptr_t)
 
 #define sched_note_event(tag, level, event, buf, len) \
         sched_note_event_ip(tag, level, up_getpc(), event, buf, len)
@@ -418,7 +362,6 @@
 #    define sched_note_vprintf_ip(t,l,i,f,v) \
          do \
            { \
-             locate_data("note_format") used_data \
              static const struct { uint8_t sz; char str[sizeof(f)]; } \
              fmt = { sizeof(f) - 1, f }; \
              note_vprintf_ip(t,l,i,fmt.str,0,&(v)); \
@@ -427,7 +370,6 @@
 #    define sched_note_printf_ip(t,l,i,f,...) \
          do \
            { \
-             locate_data("note_format") used_data \
              static const struct { uint8_t sz; char str[sizeof(f)]; } \
              fmt = { sizeof(f) - 1, f }; \
              note_printf_ip(t,l,i,fmt.str,0,##__VA_ARGS__); \
