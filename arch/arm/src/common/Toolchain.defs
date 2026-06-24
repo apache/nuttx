@@ -146,7 +146,7 @@ ifeq ($(CONFIG_ARCH_INSTRUMENT_ALL),y)
   ARCHOPTIMIZATION += -finstrument-functions
 endif
 
-ifeq ($(CONFIG_UNWINDER_ARM),y)
+ifeq ($(CONFIG_ARM_UNWINDER_EXIDX),y)
   ifeq ($(CONFIG_ARCH_TOOLCHAIN_GHS),y)
     ARCHOPTIMIZATION += -gtws
   else
@@ -706,6 +706,11 @@ CXXELFFLAGS = $(filter-out --fixed-r9,$(CXXFLAGS)) -fvisibility=hidden \
 
 CXXELFFLAGS += -fno-use-cxa-atexit
 CXXMODULEFLAGS += -fno-use-cxa-atexit
+
+ifeq ($(CONFIG_ARM_UNWINDER_EXIDX),y)
+  CELFFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
+  CXXELFFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
+endif
 
 ifeq ($(CONFIG_PIC),y)
   # ARCHCFLAGS, not CFLAGS: board Make.defs reassign CFLAGS with ':='
