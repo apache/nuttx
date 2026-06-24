@@ -189,7 +189,7 @@ set_property(
 # -funwind-tables ARCHCXXFLAGS += -fno-rtti -funwind-tables ifneq
 # ($(CONFIG_DEBUG_NOOPT),y) ARCHOPTIMIZATION += -fno-strength-reduce endif endif
 
-if(CONFIG_UNWINDER_ARM)
+if(CONFIG_ARM_UNWINDER_EXIDX)
   set_property(
     TARGET nuttx
     APPEND

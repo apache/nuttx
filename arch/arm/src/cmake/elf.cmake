@@ -26,7 +26,7 @@ nuttx_elf_compile_options(-fvisibility=hidden -mlong-calls)
 
 nuttx_mod_compile_options(-fvisibility=hidden -mlong-calls)
 
-nuttx_elf_compile_options_ifdef(CONFIG_UNWINDER_ARM -fno-unwind-tables
+nuttx_elf_compile_options_ifdef(CONFIG_ARM_UNWINDER_EXIDX -fno-unwind-tables
                                 -fno-asynchronous-unwind-tables)
 
 # With LTO the compiler driver links the module: a linker option needs the -Wl,
