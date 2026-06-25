@@ -425,7 +425,7 @@ int exec_module(FAR struct binary_s *binp,
 
   if (attr)
     {
-      ret = spawn_execattrs(pid, attr);
+      ret = spawn_execattrs(tcb, attr);
       if (ret < 0)
         {
           goto errout_with_tcbinit;

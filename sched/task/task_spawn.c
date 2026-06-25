@@ -139,7 +139,7 @@ static int nxtask_spawn_create(FAR const char *name, int priority,
 
   if (attr)
     {
-      ret = spawn_execattrs(pid, attr);
+      ret = spawn_execattrs(tcb, attr);
       if (ret < 0)
         {
           goto errout_with_taskinit;
