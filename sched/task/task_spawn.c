@@ -223,17 +223,9 @@ static int nxtask_spawn_exec(FAR pid_t *pidp, FAR const char *name,
     }
   else
     {
-      struct sched_param param;
-
       /* Set the default priority to the same priority as this task */
 
-      ret = nxsched_get_param(0, &param);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      priority  = param.sched_priority;
+      priority  = this_task()->sched_priority;
       stacksize = CONFIG_POSIX_SPAWN_DEFAULT_STACKSIZE;
     }
 
@@ -246,10 +238,7 @@ static int nxtask_spawn_exec(FAR pid_t *pidp, FAR const char *name,
 
   if (priority == 0)
     {
-      struct sched_param param;
-
-      nxsched_get_param(0, &param);
-      priority = param.sched_priority;
+      priority = this_task()->sched_priority;
     }
 
   if (stacksize == 0)
