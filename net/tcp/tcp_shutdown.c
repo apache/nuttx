@@ -231,6 +231,16 @@ int tcp_shutdown(FAR struct socket *psock, int how)
       return -EOPNOTSUPP;
     }
 
+  /* shutdown() is idempotent: if the requested direction(s) have already
+   * been shut down on this connection, there is nothing new to do.  Return
+   * success immediately without re-arming the FIN logic.
+   */
+
+  if ((conn->shutdown & how) == how)
+    {
+      return OK;
+    }
+
   oldshutdown     = conn->shutdown;
   conn->shutdown |= how;
 
