@@ -30,7 +30,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/irq.h>
 #include <nuttx/sched.h>
-#include <nuttx/wdog.h>
+#include <nuttx/hrtimer.h>
 
 /****************************************************************************
  * Preprocessors
@@ -57,13 +57,13 @@
 
 struct perf_s
 {
-  struct wdog_s wdog;
+  hrtimer_t              timer;
+  uint64_t               period_ns;
 #ifdef CONFIG_SMP
   struct cpu_call_data_s call;
 #endif
-  unsigned long last;
-  clock_t overflow;
-  clock_t timeout;
+  unsigned long          last;
+  clock_t                overflow;
 };
 
 /****************************************************************************
@@ -94,19 +94,19 @@ static int perf_update_cpu(FAR void *arg)
  * perf_update
  ****************************************************************************/
 
-static void perf_update(wdparm_t arg)
+static uint64_t perf_update(FAR const hrtimer_t *timer, uint64_t expired)
 {
-  FAR struct perf_s *perf = (FAR struct perf_s *)arg;
+  FAR struct perf_s *perf = container_of(timer, struct perf_s, timer);
 
 #ifdef CONFIG_SMP
-  /* The watchdog can run on any CPU: read the counter of the state's CPU */
+  /* The timer can fire on any CPU: read the counter of the state's CPU */
 
   nxsched_cpu_call_single_async(perf - g_perf, &perf->call);
 #else
   perf_gettime();
 #endif
 
-  wd_start_next(&perf->wdog, perf->timeout, perf_update, arg);
+  return perf->period_ns;
 }
 
 /****************************************************************************
@@ -124,19 +124,23 @@ clock_t perf_gettime(void)
   clock_t now = up_perf_gettime();
   clock_t result;
 
-  if (perf->timeout == 0)
+  if (perf->period_ns == 0)
     {
-      perf->timeout =
-        ((clock_t)1 << (CONFIG_ARCH_PERF_COUNT_BITWIDTH - 1)) *
-        TICK_PER_SEC / up_perf_getfreq();
-
 #ifdef CONFIG_SMP
       nxsched_cpu_call_init(&perf->call, perf_update_cpu, NULL);
 #endif
 
       /* Periodic check for overflow */
 
-      wd_start(&perf->wdog, perf->timeout, perf_update, (wdparm_t)perf);
+      perf->period_ns =
+        ((uint64_t)1 << (CONFIG_ARCH_PERF_COUNT_BITWIDTH - 1)) *
+        NSEC_PER_SEC / up_perf_getfreq();
+
+      /* In case of starvation of the periodic timer */
+
+      DEBUGASSERT(perf->period_ns >= NSEC_PER_TICK);
+      hrtimer_start(&perf->timer, perf_update, perf->period_ns,
+                    HRTIMER_MODE_REL);
     }
   else if (now < perf->last)
     {
