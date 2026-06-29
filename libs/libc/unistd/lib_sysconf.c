@@ -338,8 +338,14 @@ long sysconf(int name)
       case _SC_SEM_VALUE_MAX:
         return SEM_VALUE_MAX;
 
+      /* NuttX collapses duplicate pending signals per signo and never
+       * returns EAGAIN from sigqueue(); there is no enforced queue
+       * limit. Per POSIX, report "no limit" as -1 without setting
+       * errno (only an invalid name sets errno).
+       */
+
       case _SC_SIGQUEUE_MAX:
-        return SIGQUEUE_MAX;
+        return ERROR;
 
       case _SC_STREAM_MAX:
         return STREAM_MAX;
