@@ -172,6 +172,13 @@
 
   addi       t1,  t1, VPU_XCPT_SIZE
 
+  /* -march does not include V (see Toolchain.defs), so that the
+   * compiler never generates vector code on its own.  Enable V here only
+   * to save the vector registers.
+   */
+
+  .option    push
+  .option    arch, +v
   vsetvli    t2,  x0, e8, m8, ta, ma
 
   vse8.v     v0,  (t1)
@@ -181,6 +188,7 @@
   vse8.v     v16, (t1)
   add        t1,  t1, t2
   vse8.v     v24, (t1)
+  .option    pop
 
 .endm
 
@@ -305,6 +313,12 @@
   mv         t0, \out
   addi       t1, t0, VPU_XCPT_SIZE
 
+  /* -march does not include V, enable it here only to restore the vector
+   * registers.
+   */
+
+  .option    push
+  .option    arch, +v
   vsetvli    t2, x0, e8, m8, ta, ma
 
   vle8.v     v0,  (t1)
@@ -320,6 +334,7 @@
   REGLOAD    t0, REG_VTYPE(t1)
   REGLOAD    t3, REG_VL(t1)
   vsetvl     x0, t3, t0
+  .option    pop
 
   REGLOAD    t0, REG_VSTART(t1)
   csrw       CSR_VSTART, t0
