@@ -50,4 +50,14 @@ config FS_SHMFS_NO_ALIGN
 		performed on their contents. Callers that need DMA-safe shm
 		buffers must not enable this.
 
+config FS_SHMFS_NAME_INITIAL_SLASH
+	bool "shm object name (starts with '/')"
+	default n
+	---help---
+		POSIX.1-2001 requires that shm object names must start with a '/'
+		character. When enabled, creating/opening a shared memory object
+		with a name not starting with '/' will return an error.
+		POSIX.1-2008 makes non-slash names implementation-defined.
+		Disabled by default to maintain backward compatibility.
+
 endif # FS_SHMFS
