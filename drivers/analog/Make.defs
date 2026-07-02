@@ -117,6 +117,10 @@ endif
 ifeq ($(CONFIG_ADC_NPCM7XX),y)
   CSRCS += npcm_adc.c
 endif
+
+ifeq ($(CONFIG_MCAL_ADC),y)
+  CSRCS += adc_mcal.c
+endif
 endif
 
 ifeq ($(CONFIG_LMP92001),y)

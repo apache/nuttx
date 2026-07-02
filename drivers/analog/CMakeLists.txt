@@ -105,6 +105,10 @@ if(CONFIG_ADC)
   if(CONFIG_ADC_NPCM7XX)
     list(APPEND SRCS npcm_adc.c)
   endif()
+
+  if(CONFIG_MCAL_ADC)
+    list(APPEND SRCS adc_mcal.c)
+  endif()
 endif()
 
 if(CONFIG_LMP92001)

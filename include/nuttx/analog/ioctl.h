@@ -116,6 +116,11 @@
 #define AN_MCP3008_FIRST (AN_SAMV7_AFEC_FIRST + AN_SAMV7_AFEC_NCMDS)
 #define AN_MCP3008_NCMDS 1
 
+/* See include/nuttx/analog/adc_mcal.h */
+
+#define AN_MCAL_ADC_FIRST (AN_MCP3008_FIRST + AN_MCP3008_NCMDS)
+#define AN_MCAL_ADC_NCMDS 6
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

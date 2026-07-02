@@ -34,6 +34,63 @@ config ADC
 
 if ADC
 
+config MCAL_ADC
+	bool "AUTOSAR MCAL ADC Adaptation Layer"
+	default n
+	depends on ADC
+	---help---
+		Enables the AUTOSAR MCAL ADC adaptation layer that bridges the
+		NuttX ADC upper-half driver to the AUTOSAR Adc MCAL module.
+		Board-level code provides per-group mapping (group ID, IRQ
+		number and optional vendor ISR) via struct mcal_adc_config_s.
+
+config MCAL_ADC_CALIBRATION
+	bool "Run ADC startup calibration"
+	default n
+	depends on MCAL_ADC
+	---help---
+		Enable the startup calibration handshake between the board and
+		the adaptation layer.  The board supplies an optional calibration
+		start hook and a status hook (struct mcal_adc_calib_ops_s).
+
+		The adaptation layer calls the start hook once from
+		mcal_adc_initialize() and waits for the status hook to report
+		MCAL_ADC_CALIB_DONE on the first open(), bounded by
+		CONFIG_MCAL_ADC_CALIB_TIMEOUT_MS.
+
+		When this option is disabled, the hooks are ignored and open()
+		never waits for calibration.
+
+config MCAL_ADC_MAX_DEVICES
+	int "Maximum number of MCAL ADC devices"
+	default 8
+	range 1 32
+	depends on MCAL_ADC
+	---help---
+		Maximum number of ADC group devices one core may register
+		through the MCAL ADC adaptation layer.
+
+config MCAL_ADC_CALIB_TIMEOUT_MS
+	int "Startup calibration wait timeout (ms)"
+	default 100
+	range 1 1000
+	depends on MCAL_ADC
+	---help---
+		Maximum time open() waits for the MCAL ADC startup calibration
+		to complete.  The vendor API offers no completion notification,
+		so the wait is bounded and open() fails with -ETIMEDOUT when it
+		expires.
+
+config MCAL_ADC_CALIB_POLL_MS
+	int "Startup calibration poll interval (ms)"
+	default 1
+	range 1 100
+	depends on MCAL_ADC
+	---help---
+		Sleeping interval between startup calibration status checks.
+		Each check is followed by nxsig_usleep() of this duration, so
+		the CPU stays schedulable while open() waits.
+
 config ADC_FIFOSIZE
 	int "ADC buffer size"
 	default 8
