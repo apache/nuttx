@@ -1222,11 +1222,13 @@ int rpmsg_queue_work(FAR struct rpmsg_s *rpmsg, int priority,
           break;
         }
 
+#if CONFIG_RPMSG_WQUEUE_NUMBER > 1
       if (i != idx && abs(priority - wqueues[i].priority) <
           abs(priority - wqueues[idx].priority))
         {
           idx = i;
         }
+#endif
     }
 
 #ifdef CONFIG_RPMSG_WQUEUE_GLOBAL
