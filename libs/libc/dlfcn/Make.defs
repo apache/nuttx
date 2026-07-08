@@ -31,6 +31,13 @@ endif
 
 CSRCS += lib_dlfind_object.c
 
+ifneq ($(CONFIG_HOST_WINDOWS),y)
+ifeq ($(CONFIG_LIB_LIBUNWIND),y)
+  CSRCS += lib_dl_iterate_phdr.c
+endif
+endif
+
+
 # Add the dlfcn.h directory to the build
 
 DEPPATH += --dep-path dlfcn

@@ -1028,6 +1028,13 @@ static const char *g_white_files[] =
   /* Skip libcxx support header (C++ file, not NuttX style) */
 
   "from_chars_support.h",
+
+  /* Skip Mixed case
+   * nuttx/include/link.h:54:7: error: Mixed case identifier found
+   */
+
+  "link.h",
+
   NULL
 };
 

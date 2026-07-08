@@ -24,3 +24,7 @@ if(CONFIG_LIBC_DLFCN)
                            lib_dlsymtab.c lib_dladdr.c)
 endif()
 target_sources(c PRIVATE lib_dlfind_object.c)
+
+if(CONFIG_LIB_LIBUNWIND AND NOT MSVC)
+  target_sources(c PRIVATE lib_dl_iterate_phdr.c)
+endif()
