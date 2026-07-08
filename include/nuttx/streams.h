@@ -228,6 +228,18 @@ struct lib_rawoutstream_s
   int                    fd;
 };
 
+struct lib_rawsistream_s
+{
+  struct lib_sistream_s  common;
+  int                    fd;
+};
+
+struct lib_rawsostream_s
+{
+  struct lib_sostream_s  common;
+  int                    fd;
+};
+
 #ifndef CONFIG_DISABLE_MOUNTPOINT
 struct lib_filesistream_s
 {
@@ -240,18 +252,7 @@ struct lib_fileoutstream_s
   struct lib_outstream_s common;
   struct file            file;
 };
-
-struct lib_rawsistream_s
-{
-  struct lib_sistream_s  common;
-  int                    fd;
-};
-
-struct lib_rawsostream_s
-{
-  struct lib_sostream_s  common;
-  int                    fd;
-};
+#endif
 
 #if CONFIG_STREAM_OUT_BUFFER_SIZE > 0
 struct lib_bufferedoutstream_s
@@ -320,6 +321,15 @@ struct lib_lzfoutstream_s
 #endif
 
 #ifdef CONFIG_FS_BLOCK_DRIVER
+struct lib_blksistream_s
+{
+  struct lib_sistream_s  common;
+  FAR struct inode      *inode;
+  struct geometry        geo;
+  FAR unsigned char     *cache;
+  off_t                  sector;
+};
+
 struct lib_blkoutstream_s
 {
   struct lib_sostream_s  common;
@@ -477,6 +487,7 @@ void lib_filesistream_close(FAR struct lib_filesistream_s *stream);
 int lib_fileoutstream_open(FAR struct lib_fileoutstream_s *stream,
                            FAR const char *path, int oflag, mode_t mode);
 void lib_fileoutstream_close(FAR struct lib_fileoutstream_s *stream);
+#endif
 
 /****************************************************************************
  * Name: lib_rawinstream, lib_rawoutstream, lib_rawsistream, and
@@ -712,25 +723,35 @@ void lib_lzfoutstream(FAR struct lib_lzfoutstream_s *stream,
 #ifdef CONFIG_FS_BLOCK_DRIVER
 int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
                           FAR const char *name);
-#endif
+void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
 
 /****************************************************************************
- * Name: lib_blkoutstream_close
+ * Name: lib_blksistream_open
  *
  * Description:
- *  close block driver stream backend
+ *   Open a seekable block device input stream.
  *
  * Input Parameters:
- *   stream  - User allocated, uninitialized instance of struct
- *                lib_blkoutstream_s to be initialized.
- *
- * Returned Value:
- *   None (User allocated instance initialized).
+ *   stream  - User allocated instance of struct lib_blksistream_s.
+ *   name    - Block device path (e.g., "/dev/virtblk2").
  *
  ****************************************************************************/
 
-#ifdef CONFIG_FS_BLOCK_DRIVER
-void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
+int lib_blksistream_open(FAR struct lib_blksistream_s *stream,
+                         FAR const char *name);
+
+/****************************************************************************
+ * Name: lib_blksistream_close
+ *
+ * Description:
+ *   Close a block device input stream and release resources.
+ *
+ * Input Parameters:
+ *   stream  - Instance previously opened with lib_blksistream_open.
+ *
+ ****************************************************************************/
+
+void lib_blksistream_close(FAR struct lib_blksistream_s *stream);
 #endif
 
 /****************************************************************************

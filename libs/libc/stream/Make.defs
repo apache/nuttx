@@ -56,8 +56,13 @@ ifeq ($(CONFIG_LIBC_LZF),y)
 CSRCS += lib_lzfcompress.c
 endif
 
+<<<<<<< HEAD
 ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
 CSRCS += lib_blkoutstream.c
+=======
+ifeq ($(CONFIG_DISABLE_MOUNTPOINT),)
+CSRCS += lib_blkoutstream.c lib_blksistream.c
+>>>>>>> 44a1050bd19 (libs/libc/stream: add block device input stream adapter)
 endif
 
 ifeq ($(CONFIG_MTD),y)
