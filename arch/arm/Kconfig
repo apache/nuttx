@@ -1956,10 +1956,9 @@ config ARM_SEMIHOSTING_HOSTFS_CACHE_COHERENCE
 
 endif # ARM_SEMIHOSTING_HOSTFS
 
-if SCHED_BACKTRACE
-
 choice
 	prompt "Choose ARM unwinder"
+	depends on SCHED_BACKTRACE
 	default ARM_UNWINDER_EXIDX
 	---help---
 		This determines which method will be used for unwinding nuttx stack
@@ -1986,6 +1985,13 @@ config ARM_UNWINDER_EXIDX
 		compiler. The resulting nuttx image is slightly bigger but
 		the performance is not affected. Currently, this feature
 		only works with EABI compilers.
+
+config ARM_UNWINDER_LIBUNWIND
+	bool "llvm-libunwind unwinder"
+	select LIB_LIBUNWIND
+	---help---
+		This option enables llvm-libunwind(based on .ARM.exidx) for
+		unwinding nuttx stack traces.
 
 endchoice # Choose ARM unwinder
 
@@ -2022,8 +2028,6 @@ config ARM_UNWINDER_STACK_POINTER_PROLOGUE_WINDOW
 		land in.  Lowering it reduces the cost of a backtrace and raises
 		the number of frames that fall back; raising it beyond the size of
 		the largest function buys nothing.
-
-endif # SCHED_BACKTRACE
 
 config ARM_HAVE_STACKCHECK
 	bool

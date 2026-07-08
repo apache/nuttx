@@ -146,7 +146,7 @@ ifeq ($(CONFIG_ARCH_INSTRUMENT_ALL),y)
   ARCHOPTIMIZATION += -finstrument-functions
 endif
 
-ifeq ($(CONFIG_ARM_UNWINDER_EXIDX),y)
+ifneq ($(filter y,$(CONFIG_ARM_UNWINDER_EXIDX) $(CONFIG_ARM_UNWINDER_LIBUNWIND)),)
   ifeq ($(CONFIG_ARCH_TOOLCHAIN_GHS),y)
     ARCHOPTIMIZATION += -gtws
   else
