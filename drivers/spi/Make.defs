@@ -51,6 +51,10 @@ ifeq ($(CONFIG_SPI_RPMSG_SERVER),y)
   CSRCS += spi_rpmsg_server.c
 endif
 
+ifeq ($(CONFIG_MCAL_SPI),y)
+  CSRCS += spi_mcal.c
+endif
+
 # Include the selected SPI drivers
 
 ifeq ($(CONFIG_SPI_BITBANG),y)

@@ -259,6 +259,21 @@ config SPI_RPMSG_SERVER
 	---help---
 		Export a local SPI lower-half to remote RPMSG SPI clients.
 
+config MCAL_SPI
+	bool "Enable the MCAL Spi adaptation layer"
+	default n
+	depends on SPI
+	depends on SPI_DRIVER
+	---help---
+		Enable the MCAL Spi adaptation layer.
+		Bridges AUTOSAR Spi Handler/Driver (LEVEL=2 / EB only) to
+		NuttX SPI upper-half (struct spi_dev_s + spi_ops_s),
+		registering each MCAL HWUnit as /dev/spi<bus_id>.
+
+		SPI_DRIVER provides the required SPI_EXCHANGE interface.
+		Optional SPI operations are compiled only when their
+		corresponding configuration options are enabled.
+
 config SPI_ICE40
 	bool "SPI iCE40 driver"
 	default n

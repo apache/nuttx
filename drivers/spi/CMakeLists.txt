@@ -47,6 +47,10 @@ if(CONFIG_SPI)
     list(APPEND SRCS spi_rpmsg_server.c)
   endif()
 
+  if(CONFIG_MCAL_SPI)
+    list(APPEND SRCS spi_mcal.c)
+  endif()
+
   # Include the selected SPI drivers
 
   if(CONFIG_SPI_BITBANG)
