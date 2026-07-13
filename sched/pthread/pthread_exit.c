@@ -40,8 +40,6 @@
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
-#include "timer/timer.h"
-#include "group/group.h"
 #include "task/task.h"
 #include "pthread/pthread.h"
 
@@ -101,15 +99,6 @@ void nx_pthread_exit(FAR void *exit_value)
       _exit(EXIT_FAILURE);
     }
 
-#ifndef CONFIG_DISABLE_POSIX_TIMERS
-  /* Release any timers that the task might hold.  We do this
-   * before release the PID because it may still be trying to
-   * deliver signals.
-   */
-
-  timer_deleteall(tcb->pid);
-#endif
-
   /* Perform common task termination logic.  This will get called again later
    * through logic kicked off by up_exit().
    *
@@ -124,11 +113,9 @@ void nx_pthread_exit(FAR void *exit_value)
 
   nxtask_exithook(tcb, status);
 
-  /* Leave the task group.  Perhaps discarding any un-reaped child
-   * status (no zombies here!)
+  /* Make sure that we are in a critical section with local interrupts.
+   * The IRQ state will be restored when the next task is started.
    */
-
-  group_leave(tcb);
 
   enter_critical_section();
 

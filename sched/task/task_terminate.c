@@ -36,9 +36,7 @@
 #include <nuttx/sched_note.h>
 
 #include "sched/sched.h"
-#include "group/group.h"
 #include "signal/signal.h"
-#include "timer/timer.h"
 #include "task/task.h"
 
 /****************************************************************************
@@ -238,22 +236,7 @@ int nxtask_terminate(pid_t pid)
       return ret;
     }
 
-#ifndef CONFIG_DISABLE_POSIX_TIMERS
-  /* Release any timers that the task might hold.  We do this
-   * before release the PID because it may still be trying to
-   * deliver signals.
-   */
-
-  timer_deleteall(dtcb->pid);
-#endif
-
   nxtask_exithook(dtcb, EXIT_SUCCESS);
-
-  /* Leave the task group.  Perhaps discarding any un-reaped child
-   * status (no zombies here!)
-   */
-
-  group_leave(dtcb);
 
   /* Since all tasks pass through this function as the final step in their
    * exit sequence, this is an appropriate place to inform any
