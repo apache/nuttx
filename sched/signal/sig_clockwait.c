@@ -42,6 +42,7 @@
 #include <nuttx/wdog.h>
 #include <nuttx/signal.h>
 #include <nuttx/cancelpt.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/queue.h>
 
 #include "sched/sched.h"
@@ -69,28 +70,22 @@
  *
  ****************************************************************************/
 
-static void nxsig_timeout(wdparm_t arg)
+static uint64_t nxsig_timeout(FAR const hrtimer_t *timer, uint64_t expired)
 {
-  FAR struct tcb_s *wtcb = (FAR struct tcb_s *)(uintptr_t)arg;
-
-  irqstate_t flags;
-
-  /* We must be in a critical section in order to call up_switch_context()
-   * below.
-   */
-
-  flags = enter_critical_section();
+  FAR struct tcb_s *wtcb  = container_of(timer, struct tcb_s, waittimer);
+  irqstate_t        flags = enter_critical_section();
 
   /* There may be a race condition -- make sure the task is
    * still waiting for a signal
    */
 
-  if (wtcb->task_state == TSTATE_WAIT_SIG)
+  if (expired == timer->expired && wtcb->task_state == TSTATE_WAIT_SIG)
     {
       nxsig_wait_irq(wtcb, SIG_WAIT_TIMEOUT, SI_TIMER, ETIMEDOUT);
     }
 
   leave_critical_section(flags);
+  return 0;
 }
 
 /****************************************************************************
@@ -198,8 +193,8 @@ int nxsig_clockwait(int clockid, int flags,
 {
   FAR struct tcb_s *rtcb;
   irqstate_t        iflags;
-  clock_t expect = 0u;
-  clock_t stop   = 0u;
+  uint64_t expect = 0u;
+  uint64_t stop   = 0u;
   int ret = OK;
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   siginfo_t unbinfo;
@@ -337,30 +332,17 @@ int nxsig_clockwait(int clockid, int flags,
 
       if (rqtp)
         {
-          /* Start the watchdog timer */
+          /* Start the timer */
 
           if ((flags & TIMER_ABSTIME) == 0)
             {
-              expect = clock_delay2abstick(clock_time2ticks(rqtp));
-            }
-          else if (clockid == CLOCK_REALTIME)
-            {
-#ifdef CONFIG_CLOCK_TIMEKEEPING
-              clock_t delay;
-
-              clock_abstime2ticks(CLOCK_REALTIME, rqtp, &delay);
-              expect = clock_delay2abstick(delay);
-#else
-              clock_realtime2absticks(rqtp, &expect);
-#endif
+              expect = clock_time2nsec(rqtp) + clock_systime_nsec();
+              tcb_timer_start_absnsec(rtcb, expect, nxsig_timeout);
             }
           else
             {
-              expect = clock_time2ticks(rqtp);
+              tcb_timer_start_abstime(rtcb, clockid, rqtp, nxsig_timeout);
             }
-
-          wd_start_abstick(&rtcb->waitdog, expect,
-                           nxsig_timeout, (uintptr_t)rtcb);
         }
 
       /* Remove the tcb task from the ready-to-run list. */
@@ -380,7 +362,7 @@ int nxsig_clockwait(int clockid, int flags,
 
       if (rqtp)
         {
-          stop = clock_systime_ticks();
+          stop = clock_systime_nsec();
         }
 
       /* Retrieve the wake reason before dropping the critical section */
@@ -396,8 +378,7 @@ int nxsig_clockwait(int clockid, int flags,
 
       if (rqtp && rmtp && expect)
         {
-          clock_ticks2time(rmtp,
-                           clock_compare(stop, expect) ? expect - stop : 0);
+          clock_nsec2time(rmtp, expect > stop ? expect - stop : 0u);
         }
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS

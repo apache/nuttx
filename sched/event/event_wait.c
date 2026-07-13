@@ -28,6 +28,7 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/clock.h>
+#include <nuttx/nuttx.h>
 
 #include "sched/sched.h"
 
@@ -52,31 +53,22 @@
  *
  ****************************************************************************/
 
-static void nxevent_timeout(wdparm_t arg)
+static uint64_t nxevent_timeout(FAR const hrtimer_t *timer, uint64_t expired)
 {
-  FAR struct tcb_s *wtcb;
-  irqstate_t flags;
-
-  /* Get waiting tcb from parameter */
-
-  wtcb = (FAR struct tcb_s *)(uintptr_t)arg;
-
-  /* We must be in a critical section in order to call up_switch_context()
-   * below.
-   */
-
-  flags = enter_critical_section();
+  FAR struct tcb_s *wtcb  = container_of(timer, struct tcb_s, waittimer);
+  irqstate_t        flags = enter_critical_section();
 
   /* There may be a race condition -- make sure the task is
    * still waiting for a signal
    */
 
-  if (wtcb->task_state == TSTATE_WAIT_EVENT)
+  if (expired == timer->expired && wtcb->task_state == TSTATE_WAIT_EVENT)
     {
       nxevent_wait_irq(wtcb, ETIMEDOUT);
     }
 
   leave_critical_section(flags);
+  return 0;
 }
 
 /****************************************************************************
@@ -167,7 +159,7 @@ nxevent_mask_t nxevent_tickwait(FAR nxevent_t *event, nxevent_mask_t events,
     {
       /* Start the watchdog with interrupts still disabled */
 
-      wd_start(&rtcb->waitdog, delay, nxevent_timeout, (uintptr_t)rtcb);
+      tcb_timer_start(rtcb, delay, nxevent_timeout);
 
       /* First, verify that the task is not already waiting on a
        * event

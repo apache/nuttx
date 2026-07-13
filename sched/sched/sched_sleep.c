@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/nuttx.h>
 #include <nuttx/config.h>
 
 #include <nuttx/irq.h>
@@ -50,9 +51,19 @@
  *
  ****************************************************************************/
 
-static void nxsched_timeout(wdparm_t arg)
+static uint64_t nxsched_timeout(FAR const hrtimer_t *timer, uint64_t expired)
 {
-  nxsched_wakeup((FAR struct tcb_s *)(uintptr_t)arg);
+  FAR struct tcb_s *tcb  = container_of(timer, struct tcb_s, waittimer);
+  irqstate_t        flags = enter_critical_section();
+
+  if (expired == timer->expired)
+    {
+      nxsched_wakeup(tcb);
+    }
+
+  leave_critical_section(flags);
+
+  return 0;
 }
 
 /****************************************************************************
@@ -109,7 +120,8 @@ void nxsched_abstick_sleep(clock_t ticks)
 
   rtcb = this_task();
 
-  wd_start_abstick(&rtcb->waitdog, ticks, nxsched_timeout, (uintptr_t)rtcb);
+  tcb_timer_start_absnsec(rtcb, TICK2NSEC(ticks),
+                          nxsched_timeout);
 
   /* Remove the tcb task from the ready-to-run list. */
 
@@ -124,7 +136,7 @@ void nxsched_abstick_sleep(clock_t ticks)
 
   up_switch_context(this_task(), rtcb);
 
-  wd_cancel(&rtcb->waitdog);
+  tcb_timer_cancel(rtcb);
 
   leave_critical_section(flags);
 }
@@ -163,7 +175,7 @@ void nxsched_wakeup(FAR struct tcb_s *tcb)
 
       dq_rem((FAR dq_entry_t *)tcb, list_waitingforsignal());
 
-      wd_cancel(&tcb->waitdog);
+      tcb_timer_cancel(tcb);
 
       /* Add the task to ready-to-run task list, and
        * perform the context switch if one is needed

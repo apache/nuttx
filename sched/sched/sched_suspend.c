@@ -157,7 +157,7 @@ void nxsched_suspend(FAR struct tcb_s *tcb)
             }
 
           sigemptyset(&tcb->sigwaitmask);
-          wd_cancel(&tcb->waitdog);
+          tcb_timer_cancel(tcb);
         }
 #endif
 

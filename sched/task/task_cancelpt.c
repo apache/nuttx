@@ -464,9 +464,9 @@ void nxtask_kcancel(void)
    * nxtask_delete() ends does not end its group.
    */
 
-  enter_critical_section();
   atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
   nxtask_exithook(tcb, EXIT_SUCCESS);
+  enter_critical_section();
   up_exit(EXIT_SUCCESS);
 }
 #endif

@@ -178,7 +178,7 @@ static void nxmsg_wakeup_list(FAR dq_queue_t *list, FAR int16_t *nwait)
       btcb = (FAR struct tcb_s *)dq_remfirst(list);
       DEBUGASSERT(btcb != NULL);
 
-      wd_cancel(&btcb->waitdog);
+      tcb_timer_cancel(btcb);
       (*nwait)--;
       btcb->waitobj = NULL;
 

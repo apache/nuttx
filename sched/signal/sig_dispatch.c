@@ -667,10 +667,7 @@ static int nxsig_wake_waiter(pid_t pid, FAR void *arg)
         }
 
       sigemptyset(&tcb->sigwaitmask);
-      if (WDOG_ISACTIVE(&tcb->waitdog))
-        {
-          wd_cancel(&tcb->waitdog);
-        }
+      tcb_timer_cancel(tcb);
 
       /* Remove the task from waiting list */
 
@@ -732,10 +729,7 @@ static void nxsig_wakeup_task(FAR struct tcb_s *stcb,
     }
 
   sigemptyset(&stcb->sigwaitmask);
-  if (WDOG_ISACTIVE(&stcb->waitdog))
-    {
-      wd_cancel(&stcb->waitdog);
-    }
+  tcb_timer_cancel(stcb);
 
   /* Remove the task from waiting list */
 
