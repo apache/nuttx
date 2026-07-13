@@ -108,6 +108,44 @@ static int terminat_handler(FAR void *cookie)
 }
 #endif
 
+static inline_function int remove_running_task(FAR struct tcb_s *dtcb)
+{
+  int           ret = OK;
+  tstate_t task_state = dtcb->task_state;
+  irqstate_t  flags = enter_critical_section();
+
+#ifdef CONFIG_SMP
+  if (task_state == TSTATE_TASK_RUNNING && dtcb->cpu != this_cpu())
+    {
+      struct terminat_arg_s arg;
+      int32_t tcb_flags;
+
+      tcb_flags = atomic_or(&dtcb->shared_flags, TCB_FLAG_CPU_LOCKED);
+      arg.pid = dtcb->pid;
+      arg.need_restore = (tcb_flags & TCB_FLAG_CPU_LOCKED) == 0;
+
+      ret = nxsched_cpu_call_single(dtcb->cpu, terminat_handler, &arg);
+      if (ret >= 0)
+        {
+          if ((tcb_flags & TCB_FLAG_CPU_LOCKED) == 0)
+            {
+              atomic_and(&dtcb->shared_flags, ~TCB_FLAG_CPU_LOCKED);
+            }
+
+          dtcb->task_state = task_state;
+        }
+    }
+  else
+#endif
+    {
+      nxsched_remove_readytorun(dtcb);
+      dtcb->task_state = task_state;
+    }
+
+  leave_critical_section(flags);
+  return ret;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -149,8 +187,8 @@ static int terminat_handler(FAR void *cookie)
 int nxtask_terminate(pid_t pid)
 {
   FAR struct tcb_s *dtcb;
-  uint8_t task_state;
   irqstate_t flags;
+  int ret;
 
   flags = enter_critical_section();
 
@@ -182,60 +220,23 @@ int nxtask_terminate(pid_t pid)
 
   /* Remove dtcb from tasklist, let remove_readtorun() do the job */
 
-  task_state = dtcb->task_state;
-#ifdef CONFIG_SMP
-  if (task_state == TSTATE_TASK_RUNNING &&
-      dtcb->cpu != this_cpu())
-    {
-      struct terminat_arg_s arg;
-      int32_t tcb_flags;
-      int ret;
-
-      tcb_flags = atomic_or(&dtcb->shared_flags, TCB_FLAG_CPU_LOCKED);
-      arg.pid = pid;
-      arg.need_restore = (tcb_flags & TCB_FLAG_CPU_LOCKED) == 0;
-
-      ret = nxsched_cpu_call_single(dtcb->cpu, terminat_handler, &arg);
-      if (ret == -EINPROGRESS)
-        {
-          /* It entered a system call meanwhile, and it ends when the call
-           * is over (terminat_handler()).
-           */
-
-          leave_critical_section(flags);
-          return OK;
-        }
-      else if (ret < 0)
-        {
-          /* Already terminate */
-
-          leave_critical_section(flags);
-          return ret;
-        }
-
-      if ((tcb_flags & TCB_FLAG_CPU_LOCKED) == 0)
-        {
-          atomic_and(&dtcb->shared_flags, ~TCB_FLAG_CPU_LOCKED);
-        }
-    }
-  else
-#endif
-    {
-      nxsched_remove_readytorun(dtcb);
-    }
-
-  dtcb->task_state = task_state;
-
-  /* Perform common task termination logic.  We need to do
-   * this as early as possible so that higher level clean-up logic
-   * can run in a healthy tasking environment.
-   *
-   * I suppose EXIT_SUCCESS is an appropriate return value???
-   */
-
-  nxtask_exithook(dtcb, EXIT_SUCCESS);
-
   leave_critical_section(flags);
+
+  ret = remove_running_task(dtcb);
+  if (ret == -EINPROGRESS)
+    {
+      /* It entered a system call meanwhile, and it ends when the call
+       * is over (terminat_handler()).
+       */
+
+      return OK;
+    }
+  else if (ret < 0)
+    {
+      /* Already terminate */
+
+      return ret;
+    }
 
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
   /* Release any timers that the task might hold.  We do this
@@ -245,6 +246,8 @@ int nxtask_terminate(pid_t pid)
 
   timer_deleteall(dtcb->pid);
 #endif
+
+  nxtask_exithook(dtcb, EXIT_SUCCESS);
 
   /* Leave the task group.  Perhaps discarding any un-reaped child
    * status (no zombies here!)
