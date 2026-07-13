@@ -51,6 +51,7 @@
 #include "group/group.h"
 #include "signal/signal.h"
 #include "task/task.h"
+#include "timer/timer.h"
 
 /****************************************************************************
  * Private Functions
@@ -501,7 +502,7 @@ static inline void nxtask_exitwakeup(FAR struct tcb_s *tcb, int status)
 
 void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 {
-  irqstate_t flags = enter_critical_section();
+  irqstate_t flags;
 #ifdef CONFIG_SCHED_DUMP_LEAK
   struct mm_memdump_s dump =
   {
@@ -512,6 +513,17 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 #  endif
   };
 #endif
+
+#ifndef CONFIG_DISABLE_POSIX_TIMERS
+  /* Release any timers that the task might hold.  We do this before the
+   * PID is released because the timers may still be trying to deliver
+   * signals.
+   */
+
+  timer_deleteall(tcb->pid);
+#endif
+
+  flags = enter_critical_section();
 
   /* Under certain conditions, nxtask_exithook() can be called multiple
    * times.  A bit in the TCB was set the first time this function was
@@ -563,12 +575,6 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 
   aio_cleanup(tcb->pid);
 
-  /* Leave the task group.  Perhaps discarding any un-reaped child
-   * status (no zombies here!)
-   */
-
-  group_leave(tcb);
-
   /* Deallocate anything left in the TCB's queues */
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
@@ -587,4 +593,10 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 #endif
 
   leave_critical_section(flags);
+
+  /* Leave the task group.  Perhaps discarding any un-reaped child
+   * status (no zombies here!)
+   */
+
+  group_leave(tcb);
 }
