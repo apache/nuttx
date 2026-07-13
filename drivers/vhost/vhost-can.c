@@ -38,6 +38,7 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
+#include <nuttx/percpu.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/vhost/vhost.h>
 #include <nuttx/virtio/virtio.h>
@@ -105,12 +106,13 @@ static void vhost_can_remove(FAR struct vhost_device *hdev);
  * Private Data
  ****************************************************************************/
 
-static struct vhost_driver g_vhost_can_driver =
+static DEFINE_PER_CPU_BMP(struct vhost_driver, g_vhost_can_driver) =
 {
   VIRTIO_ID_CAN,    /* Device id */
   vhost_can_probe,  /* Probe */
   vhost_can_remove, /* Remove */
 };
+#define g_vhost_can_driver this_cpu_var_bmp(g_vhost_can_driver)
 
 /****************************************************************************
  * Private Functions
