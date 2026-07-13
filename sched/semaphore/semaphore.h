@@ -111,7 +111,7 @@ static inline void nxsem_waiter_restore(FAR struct tcb_s *rtcb,
 
 /* Handle semaphore timer expiration */
 
-void nxsem_timeout(wdparm_t arg);
+uint64_t nxsem_timeout(FAR const hrtimer_t *timer, uint64_t expired);
 
 /* Recover semaphore resources with a task or thread is destroyed */
 

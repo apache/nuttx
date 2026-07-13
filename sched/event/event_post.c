@@ -110,10 +110,7 @@ int nxevent_post(FAR nxevent_t *event, nxevent_mask_t events,
 
           /* Stop timeout watchdog */
 
-          if (WDOG_ISACTIVE(&wtcb->waitdog))
-            {
-              wd_cancel(&wtcb->waitdog);
-            }
+          tcb_timer_cancel(wtcb);
 
           wtcb->waitobj = NULL;
 

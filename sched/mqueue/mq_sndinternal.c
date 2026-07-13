@@ -40,6 +40,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/sched.h>
 #include <nuttx/cancelpt.h>
+#include <nuttx/nuttx.h>
 
 #include "sched/sched.h"
 #include "mqueue/mqueue.h"
@@ -66,31 +67,24 @@
  *
  ****************************************************************************/
 
-static void nxmq_sndtimeout(wdparm_t arg)
+static uint64_t nxmq_sndtimeout(FAR const hrtimer_t *timer, uint64_t expired)
 {
-  FAR struct tcb_s *wtcb = (FAR struct tcb_s *)(uintptr_t)arg;
-  irqstate_t flags;
-
-  /* Disable interrupts.  This is necessary because an interrupt handler may
-   * attempt to send a message while we are doing this.
-   */
-
-  flags = enter_critical_section();
+  FAR struct tcb_s *wtcb  = container_of(timer, struct tcb_s, waittimer);
+  irqstate_t        flags = enter_critical_section();
 
   /* It is also possible that an interrupt/context switch beat us to the
    * punch and already changed the task's state.
    */
 
-  if (wtcb->task_state == TSTATE_WAIT_MQNOTFULL)
+  if (expired == timer->expired && wtcb->task_state == TSTATE_WAIT_MQNOTFULL)
     {
       /* Restart with task with a timeout error */
 
       nxmq_wait_irq(wtcb, ETIMEDOUT);
     }
 
-  /* Interrupts may now be re-enabled. */
-
   leave_critical_section(flags);
+  return 0;
 }
 
 /****************************************************************************
@@ -157,13 +151,12 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
 
   if (abstime)
     {
-      wd_start_realtime(&rtcb->waitdog, abstime,
-                        nxmq_sndtimeout, (wdparm_t)rtcb);
+      tcb_timer_start_abstime(rtcb, CLOCK_REALTIME, abstime,
+                              nxmq_sndtimeout);
     }
   else if (ticks >= 0)
     {
-      wd_start(&rtcb->waitdog, ticks,
-               nxmq_sndtimeout, (wdparm_t)rtcb);
+      tcb_timer_start(rtcb, ticks, nxmq_sndtimeout);
     }
 
   /* Verify that the queue is indeed full as the caller thinks */
@@ -221,7 +214,7 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
 
   if (abstime || ticks >= 0)
     {
-      wd_cancel(&rtcb->waitdog);
+      tcb_timer_cancel(rtcb);
     }
 
   return -rtcb->errcode;
@@ -296,10 +289,7 @@ void nxmq_notify_send(FAR struct mqueue_inode_s *msgq)
 
       DEBUGASSERT(btcb);
 
-      if (WDOG_ISACTIVE(&btcb->waitdog))
-        {
-          wd_cancel(&btcb->waitdog);
-        }
+      tcb_timer_cancel(btcb);
 
       msgq->cmn.nwaitnotempty--;
 

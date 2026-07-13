@@ -523,6 +523,13 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
   timer_deleteall(tcb->pid);
 #endif
 
+  /* The task is being deleted.  Cancel pending timeout events
+   * synchronously so that no in-flight timer callback can touch the TCB
+   * after it is freed.
+   */
+
+  tcb_timer_cancel_sync(tcb);
+
   flags = enter_critical_section();
 
   /* Under certain conditions, nxtask_exithook() can be called multiple
