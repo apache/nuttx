@@ -501,6 +501,7 @@ static inline void nxtask_exitwakeup(FAR struct tcb_s *tcb, int status)
 
 void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 {
+  irqstate_t flags = enter_critical_section();
 #ifdef CONFIG_SCHED_DUMP_LEAK
   struct mm_memdump_s dump =
   {
@@ -562,6 +563,12 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 
   aio_cleanup(tcb->pid);
 
+  /* Leave the task group.  Perhaps discarding any un-reaped child
+   * status (no zombies here!)
+   */
+
+  group_leave(tcb);
+
   /* Deallocate anything left in the TCB's queues */
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
@@ -578,4 +585,6 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
       umm_memdump(&dump);
     }
 #endif
+
+  leave_critical_section(flags);
 }
