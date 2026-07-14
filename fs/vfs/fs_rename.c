@@ -582,6 +582,12 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
       if (newisdir && oldinode->u.i_mops->rmdir)
         {
           ret2 = oldinode->u.i_mops->rmdir(oldinode, newrelpath);
+#ifdef CONFIG_FS_PATHCACHE
+          if (ret2 >= 0 && INODE_IS_PATHCACHE(oldinode))
+            {
+              pathcache_remove_parent(newpath, true);
+            }
+#endif
         }
       else if (!newisdir && oldinode->u.i_mops->unlink)
         {
@@ -589,7 +595,7 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 #ifdef CONFIG_FS_PATHCACHE
           if (ret2 >= 0 && INODE_IS_PATHCACHE(oldinode))
             {
-              pathcache_remove(newpath);
+              pathcache_remove_parent(newpath, true);
             }
 #endif
 
@@ -625,9 +631,14 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 #ifdef CONFIG_FS_PATHCACHE
   if (ret >= 0 && INODE_IS_PATHCACHE(oldinode))
     {
-      /* Rename will change the cache key */
+      /* Rename changes the cache key of the moved entry, and changes the
+       * contents of both the source and destination parent directories
+       * (an entry leaves the old parent and appears in the new parent).
+       * Invalidate the entry itself plus both parent directory listings.
+       */
 
-      pathcache_remove(oldpath);
+      pathcache_remove_parent(oldpath, true);
+      pathcache_remove_parent(newpath, false);
     }
 #endif
 
