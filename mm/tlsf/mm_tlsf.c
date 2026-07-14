@@ -524,8 +524,20 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   if (tlsf_block_is_free(mem))
     {
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+      FAR void *bt[8];
+
+      mm_trace_backtrace(NULL, bt, nitems(bt));
+      mm_trace_diag(DIAG_MM_FREE_FAIL,
+                    "address:%p, reason:%s,"
+                    "Backtrace:%p %p %p %p %p %p %p %p",
+                    mem, "double-free", bt[0], bt[1], bt[2], bt[3],
+                    bt[4], bt[5], bt[6], bt[7]);
+#else
       mm_trace_diag(DIAG_MM_FREE_FAIL, "address:%p, reason:%s",
                     mem, "double-free");
+#endif
       mm_unlock(heap);
       DEBUGPANIC();
       return;
