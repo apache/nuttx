@@ -712,6 +712,9 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           spin_unlock_irqrestore_notrace(&pool->lock, flags);
           merr("ERROR: mempool_allocate: maxalloc=%zu\n",
                pool->maxalloc);
+          mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+                        "Pool:%p,BlockSize:%zu,Total:%zu,Alloc:%zu",
+                        pool, pool->blocksize, pool->ntotal, pool->nalloc);
           break;
         }
       else
@@ -746,6 +749,13 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                       sq_addlast((FAR sq_entry_t *)(base + nexpand *
                                  blocksize), &pool->equeue);
                       blk = mempool_remove_queue(pool, &pool->queue);
+                    }
+                  else
+                    {
+                      mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+                                    "Pool:%p,BlockSize:%zu,Total:%zu,"
+                                    "Alloc:%zu", pool, pool->blocksize,
+                                    pool->ntotal, pool->nalloc);
                     }
                 }
               else if (mempool_can_wait(pool) && timeout)
