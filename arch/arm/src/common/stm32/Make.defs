@@ -509,6 +509,12 @@ CHIP_CSRCS += stm32_i2c_v2_slave.c
 endif
 endif
 
+ifeq ($(CONFIG_STM32_DMA2D),y)
+ifeq ($(CONFIG_STM32_HAVE_IP_DMA2D_V1),y)
+CHIP_CSRCS += stm32_dma2d_v1.c
+endif
+endif
+
 ifeq ($(CONFIG_ARCH_CORTEXM0),y)
 
 CHIP_CSRCS += stm32_irq_m0_v1.c
