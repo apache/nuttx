@@ -979,6 +979,12 @@ config STM32_HAVE_HASH
 
 # SPI capabilities
 
+config STM32_HAVE_SPI_INTERRUPTS
+	bool
+	default y if STM32_COMMON_FULL_FEATURED
+	default y if ARCH_CHIP_STM32WL5
+	default y if ARCH_CHIP_STM32WB && (STM32_SPI1 || STM32_SPI2)
+
 config STM32_HAVE_IP_SPI_V1
 	bool
 	---help---
