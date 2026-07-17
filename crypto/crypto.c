@@ -104,6 +104,12 @@ int crypto_newsession(FAR uint64_t *sid,
               continue;
             }
 
+          if (cri->cri_cap != 0 &&
+              (cpc->cc_flags & cri->cri_cap) != cri->cri_cap)
+            {
+              continue;
+            }
+
           if (cpc->cc_flags & CRYPTOCAP_F_SOFTWARE)
             {
               /* Thread round of search only for software */
@@ -568,6 +574,12 @@ int crypto_kinvoke(FAR struct cryptkop *krp)
   nxmutex_lock(&g_crypto_lock);
   for (hid = 0; hid < crypto_drivers_num; hid++)
     {
+      if (krp->krp_cap != 0 &&
+          (crypto_drivers[hid].cc_flags & krp->krp_cap) != krp->krp_cap)
+        {
+          continue;
+        }
+
       if ((crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE) &&
           cryptodevallowsoft == 0)
         {

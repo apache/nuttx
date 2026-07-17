@@ -164,6 +164,7 @@ struct cryptoini
   int cri_sid;
   int cri_op;
   int cri_flags;     /* ie. CRD_F_KEYID */
+  uint32_t cri_cap;  /* Desired driver capability (CRYPTOCAP_F_*), 0 = any */
   caddr_t cri_key;   /* key to use */
   union
   {
@@ -311,6 +312,7 @@ struct crypt_kop
   u_int crk_flags;
   struct crparam crk_param[CRK_MAXPARAM];
   uint32_t crk_reqid;
+  uint32_t crk_cap;    /* Desired driver capability (CRYPTOCAP_F_*), 0 = any */
   FAR void *crk_arg;   /* callback parameter */
 };
 
@@ -391,6 +393,7 @@ struct cryptkop
   FAR struct fcrypt *krp_fcr;
   u_int krp_flags;     /* same as cryptop */
   uint32_t krp_reqid;  /* distinguish tasks in asynchronous calling */
+  uint32_t krp_cap;    /* Desired driver capability (CRYPTOCAP_F_*), 0 = any */
   FAR void *krp_opaque;
 };
 
@@ -441,6 +444,7 @@ struct session_op
   caddr_t mackey;
   int flags;          /* ie. SOP_F_KEYID */
 
+  uint32_t cap;       /* Desired driver capability (CRYPTOCAP_F_*), 0 = any */
   uint32_t ses;       /* returns: session # */
 };
 
