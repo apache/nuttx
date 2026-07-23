@@ -437,13 +437,27 @@ static inline_function int can_forward_filter(FAR struct can_filter *filter,
  * Name: can_forward_match_bucket
  *
  * Description:
- *   Forward the frame with every enabled rule of one bucket that matches it.
+ *   Traverse all rules in a single hash bucket and forward matching frames.
+ *   For each matching rule the local-delivery intent is accumulated into
+ *   *recv (logical OR across all matches) and *matched is set to true.
+ *
+ *   Local-delivery intent per matching rule:
+ *     - without CGW_FLAGS_CAN_NO_RECV: deliver locally (legacy default).
+ *     - with CGW_FLAGS_CAN_NO_RECV: no local delivery (route-only).
+ *
+ * Input Parameters:
+ *   dev     - The source device on which the frame was received.
+ *   bucket  - The hash bucket to traverse.
+ *   id      - CAN msg ID.
+ *   recv    - Accumulates the local-delivery decision (OR across matches).
+ *   matched - Set to true if at least one rule matched.
  *
  ****************************************************************************/
 
 static inline_function void
 can_forward_match_bucket(FAR struct net_driver_s *dev,
-                         FAR hash_head_t *bucket, canid_t id)
+                         FAR hash_head_t *bucket, canid_t id,
+                         FAR bool *recv, FAR bool *matched)
 {
   FAR struct cangw_rule_s *fwdrule;
 
@@ -454,21 +468,38 @@ can_forward_match_bucket(FAR struct net_driver_s *dev,
           continue;
         }
 
+      if (!can_forward_filter(&fwdrule->gw.ccgw.filter, id))
+        {
+          continue;
+        }
+
+      *matched = true;
+
       switch (fwdrule->gwtype)
         {
           case CGW_TYPE_CAN_CAN:
-            if (can_forward_filter(&fwdrule->gw.ccgw.filter, id))
-              {
-                can_dev_forward(dev, fwdrule);
-#ifdef CONFIG_NET_STATISTICS
-                g_netstats.cangw.recv++;
-#endif
-              }
+            can_dev_forward(dev, fwdrule);
             break;
 
           default:
-            break;
+
+            /* Unknown gateway type: neither forward nor deliver locally. */
+
+            continue;
         }
+
+      /* A rule matched.  Deliver locally unless the rule is marked
+       * route-only, and count it as received.
+       */
+
+      if (!(fwdrule->flags & CGW_FLAGS_CAN_NO_RECV))
+        {
+          *recv = true;
+        }
+
+#ifdef CONFIG_NET_STATISTICS
+      g_netstats.cangw.recv++;
+#endif
     }
 }
 
@@ -712,11 +743,12 @@ int modify_cangw_rule(FAR struct net_driver_s *dev,
  *   - dev->d_len holds the length of the received packet.
  *
  * Returned Value:
- *   Always return Zero to let the packet be continue received by can_input;
+ *   true  - The frame should be delivered to local listeners by can_input.
+ *   false - The frame is route-only (or filtered) and must not be received.
  *
  ****************************************************************************/
 
-int can_forward(FAR struct net_driver_s *dev)
+bool can_forward(FAR struct net_driver_s *dev)
 {
 #ifdef CONFIG_NET_CAN_CANFD
   FAR struct canfd_frame *frame = NETLLBUF;
@@ -724,6 +756,8 @@ int can_forward(FAR struct net_driver_s *dev)
   FAR struct can_frame *frame = NETLLBUF;
 #endif
   unsigned int bucket;
+  bool recv = false;
+  bool matched = false;
 
   /* Check if forwarding is enabled on the source device. */
 
@@ -731,19 +765,29 @@ int can_forward(FAR struct net_driver_s *dev)
     {
       nwarn("WARNING: CAN forwarding disabled on source device %s\n",
             dev->d_ifname);
-      return -EOPNOTSUPP;
+
+      /* Forwarding disabled on this device: skip the gateway path entirely
+       * and deliver locally, keeping NOSRC_FORWARD purely a "no routing"
+       * switch without overriding the receive decision.
+       */
+
+      return true;
     }
 
   if (dev->d_iob->io_conn != NULL || (frame->can_id & CAN_ERR_FLAG) != 0)
     {
-      /* Do not forward transmit confirmation frames & error frames */
+      /* Do not forward transmit confirmation frames & error frames, but
+       * they must still be delivered to local listeners.
+       */
 
-      return OK;
+      return true;
     }
+
+  /* No rules configured: native CAN RX delivers locally by default. */
 
   if (dev->d_cangw_rules == NULL)
     {
-      return OK;
+      return true;
     }
 
   /* The exact-match bucket of this ID first, then the wildcard bucket.
@@ -752,16 +796,18 @@ int can_forward(FAR struct net_driver_s *dev)
    */
 
   bucket = HASH(frame->can_id, CONFIG_NET_CANFORWARD_HASH_BITS);
-  can_forward_match_bucket(dev, &dev->d_cangw_rules[bucket],
-                           frame->can_id);
-  bucket = NET_CANFORWARD_WILDCARD_BUCKET;
-  can_forward_match_bucket(dev, &dev->d_cangw_rules[bucket],
-                           frame->can_id);
+  can_forward_match_bucket(dev, &dev->d_cangw_rules[bucket], frame->can_id,
+                           &recv, &matched);
 
-  /* Return success. can_input will return to the network driver with
-   * dev->d_len set to the packet size and the network driver will perform
-   * the transfer.
+  /* Step 2: Traverse the wildcard bucket (partial-mask/INV rules) */
+
+  can_forward_match_bucket(dev,
+    &dev->d_cangw_rules[NET_CANFORWARD_WILDCARD_BUCKET],
+    frame->can_id, &recv, &matched);
+
+  /* When at least one rule matched, honor the aggregated receive decision;
+   * otherwise deliver locally (native CAN RX legacy behavior).
    */
 
-  return OK;
+  return matched ? recv : true;
 }
