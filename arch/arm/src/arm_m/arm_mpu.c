@@ -33,6 +33,8 @@
 
 #include <arch/barriers.h>
 
+#include <nuttx/percpu.h>
+
 #include "mpu.h"
 #include "arm_internal.h"
 
@@ -78,7 +80,8 @@ static const uint8_t g_ls_regionmask[9] =
 
 /* The available region bitmap */
 
-static unsigned int g_mpu_region;
+static DEFINE_PER_CPU_BSS_BMP(unsigned int, g_mpu_region);
+#define g_mpu_region this_cpu_var_bmp(g_mpu_region)
 
 /****************************************************************************
  * Private Functions
