@@ -97,6 +97,7 @@ struct vhost_rpmb_priv_s
 
 static int  vhost_rpmb_probe(FAR struct vhost_device *hdev);
 static void vhost_rpmb_remove(FAR struct vhost_device *hdev);
+static void vhost_rpmb_dump(FAR struct vhost_device *hdev);
 
 /****************************************************************************
  * Private Data
@@ -107,6 +108,7 @@ static DEFINE_PER_CPU_BMP(struct vhost_driver, g_vhost_rpmb_driver) =
   VIRTIO_ID_RPMB,                               /* device id */
   vhost_rpmb_probe,                             /* probe */
   vhost_rpmb_remove,                            /* remove */
+  vhost_rpmb_dump,                              /* dump */
 };
 #define g_vhost_rpmb_driver this_cpu_var_bmp(g_vhost_rpmb_driver)
 
@@ -438,6 +440,17 @@ static void vhost_rpmb_remove(FAR struct vhost_device *hdev)
   file_close(&priv->bdev);
   nxsem_destroy(&priv->semrx);
   kmm_free(priv);
+}
+
+/****************************************************************************
+ * Name: vhost_rpmb_dump
+ ****************************************************************************/
+
+static void vhost_rpmb_dump(FAR struct vhost_device *hdev)
+{
+  FAR struct vhost_rpmb_priv_s *priv = hdev->priv;
+
+  _emerg("    path=%s pid=%d\n", priv->path, priv->pid);
 }
 
 /****************************************************************************
