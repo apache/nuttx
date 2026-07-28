@@ -28,6 +28,10 @@ set(KCONFIG_ENV
     "APPSDIR=${NUTTX_APPS_DIR}" "DRIVERS_PLATFORM_DIR=dummy"
     "APPSBINDIR=${NUTTX_APPS_BINDIR}" "BINDIR=${NUTTX_BINARY_DIR}")
 
+# Top-level Kconfig: the layered aggregate root when present
+
+nuttx_kconfig_top(KCONFIG_TOP)
+
 # Use qconfig instead of menuconfig since PowerShell not support curses
 # redirection. An MSYS2 shell (MSYSTEM is set by its terminals) does provide a
 # curses capable terminal, so keep menuconfig there.
@@ -40,7 +44,7 @@ endif()
 
 add_custom_target(
   menuconfig
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} ${MENUCONFIG}
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} ${MENUCONFIG} ${KCONFIG_TOP}
   COMMAND ${CMAKE_COMMAND} -E remove -f
           ${NUTTX_BINARY_DIR}/include/nuttx/config.h # invalidate existing
                                                      # config
@@ -52,7 +56,7 @@ add_custom_target(
 
 add_custom_target(
   qconfig
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} guiconfig
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} guiconfig ${KCONFIG_TOP}
   COMMAND ${CMAKE_COMMAND} -E remove -f
           ${NUTTX_BINARY_DIR}/include/nuttx/config.h # invalidate existing
                                                      # config
@@ -65,7 +69,7 @@ add_custom_target(
 # board defconfig (see resetconfig for that).
 add_custom_target(
   olddefconfig
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig ${KCONFIG_TOP}
   COMMAND ${CMAKE_COMMAND} -E remove -f
           ${NUTTX_BINARY_DIR}/include/nuttx/config.h
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_PARENT_LIST_FILE}
@@ -76,7 +80,7 @@ add_custom_target(
   resetconfig
   COMMAND ${CMAKE_COMMAND} -E copy ${NUTTX_DEFCONFIG}
           ${NUTTX_BINARY_DIR}/.config
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig ${KCONFIG_TOP}
   COMMAND ${CMAKE_COMMAND} -E copy ${NUTTX_BINARY_DIR}/.config
           ${NUTTX_BINARY_DIR}/.config.orig
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_PARENT_LIST_FILE}
@@ -103,9 +107,9 @@ add_custom_target(
   COMMAND ${CMAKE_COMMAND} -E remove -f ${NUTTX_BINARY_DIR}/.config
   COMMAND ${CMAKE_COMMAND} -E copy ${NUTTX_DEFCONFIG}
           ${NUTTX_BINARY_DIR}/.config
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} savedefconfig --out
-          ${NUTTX_BINARY_DIR}/defconfig.tmp
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} olddefconfig ${KCONFIG_TOP}
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} savedefconfig --kconfig
+          ${KCONFIG_TOP} --out ${NUTTX_BINARY_DIR}/defconfig.tmp
   COMMAND ${CMAKE_COMMAND} -P ${NUTTX_DIR}/cmake/savedefconfig.cmake
           ${NUTTX_BINARY_DIR}/.config ${NUTTX_BINARY_DIR}/defconfig.tmp
   WORKING_DIRECTORY ${NUTTX_DIR})
@@ -113,8 +117,8 @@ add_custom_target(
 # utility target to replace defconfig to board's defconfig
 add_custom_target(
   savedefconfig
-  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} savedefconfig --out
-          ${NUTTX_BINARY_DIR}/defconfig.tmp
+  COMMAND ${CMAKE_COMMAND} -E env ${KCONFIG_ENV} savedefconfig --kconfig
+          ${KCONFIG_TOP} --out ${NUTTX_BINARY_DIR}/defconfig.tmp
   COMMAND ${CMAKE_COMMAND} -P ${NUTTX_DIR}/cmake/savedefconfig.cmake
           ${NUTTX_BINARY_DIR}/.config ${NUTTX_BINARY_DIR}/defconfig.tmp
   COMMAND
