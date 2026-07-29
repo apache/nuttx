@@ -353,11 +353,6 @@ static int gdb_putchar_flush(FAR struct gdb_state_s *state)
   if (state->tx_pos > 0)
     {
       ret = state->send(state->priv, state->tx_buf, state->tx_pos);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
       state->tx_pos = 0;
     }
 
@@ -2283,6 +2278,11 @@ static int gdb_panic_callback(FAR struct notifier_block *nb,
         }
     }
 
+  /* Process first received packet. */
+
+  state->rx_len = ret;
+  state->rx_pos = 0;
+
   gdb_process(state, GDB_STOPREASON_NONE, NULL);
   return 0;
 }
@@ -2486,9 +2486,10 @@ int gdb_process(FAR struct gdb_state_s *state, int stopreason,
 {
   int ret;
 
+  state->pid = _SCHED_GETTID();
+
   if (stopreason != GDB_STOPREASON_NONE)
     {
-      state->pid = _SCHED_GETTID();
       gdb_update_regcache(state);
       gdb_send_stop(state, stopreason, stopaddr);
     }
