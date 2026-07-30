@@ -606,7 +606,8 @@ static int  fdcan_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
                                 FAR netpkt_t *pkt);
 static void fdcan_sock_reclaim(FAR struct netdev_lowerhalf_s *dev);
 #ifdef CONFIG_NET_NETPOLL
-static void fdcan_sock_txpoll(FAR struct netdev_lowerhalf_s *dev);
+static void fdcan_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                            enum netpkt_type_e type);
 #endif
 static int  fdcan_sock_interrupt(int irq, FAR void *context,
                                  FAR void *arg);
@@ -632,7 +633,7 @@ static const struct netdev_ops_s g_fdcan_sock_ops =
   .transmit = fdcan_sock_transmit,
   .receive  = fdcan_sock_receive,
 #ifdef CONFIG_NET_NETPOLL
-  .txpoll   = fdcan_sock_txpoll,
+  .poll     = fdcan_sock_poll,
 #endif
 };
 
@@ -2023,7 +2024,7 @@ static int fdcan_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
  *
  * Description:
  *   Free the packets of the finished TX buffers.  Called with interrupts
- *   disabled: from transmit, the TX interrupt and fdcan_sock_txpoll().
+ *   disabled: from transmit, the TX interrupt and fdcan_sock_poll().
  *
  ****************************************************************************/
 
@@ -2053,7 +2054,7 @@ static void fdcan_sock_reclaim(FAR struct netdev_lowerhalf_s *dev)
 }
 
 /****************************************************************************
- * Name: fdcan_sock_txpoll
+ * Name: fdcan_sock_poll
  *
  * Description:
  *   NuttX callback: free the packets of the finished TX buffers for
@@ -2062,10 +2063,19 @@ static void fdcan_sock_reclaim(FAR struct netdev_lowerhalf_s *dev)
  ****************************************************************************/
 
 #ifdef CONFIG_NET_NETPOLL
-static void fdcan_sock_txpoll(FAR struct netdev_lowerhalf_s *dev)
+static void fdcan_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                            enum netpkt_type_e type)
 {
-  irqstate_t flags = enter_critical_section();
+  irqstate_t flags;
 
+  /* receive() reads the hardware directly: nothing to do for RX */
+
+  if (type != NETPKT_TX)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
   fdcan_sock_reclaim(dev);
   leave_critical_section(flags);
 }

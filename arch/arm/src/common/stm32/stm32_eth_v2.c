@@ -946,7 +946,8 @@ static netpkt_t *stm32_receive(struct netdev_lowerhalf_s *dev);
 static int  stm32_freeframe(struct stm32_ethmac_s *priv);
 static int  stm32_txreap(struct stm32_ethmac_s *priv);
 #ifdef CONFIG_NET_NETPOLL
-static void stm32_txpoll(struct netdev_lowerhalf_s *dev);
+static void stm32_poll(struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type);
 #endif
 static void stm32_txdone(struct stm32_ethmac_s *priv);
 #ifdef CONFIG_STM32_ETH_TIMESTAMP_RX
@@ -1044,7 +1045,7 @@ static const struct netdev_ops_s g_stm32_ops =
   .ioctl    = stm32_ioctl,
 #endif
 #ifdef CONFIG_NET_NETPOLL
-  .txpoll   = stm32_txpoll,
+  .poll     = stm32_poll,
 #endif
 };
 
@@ -2346,7 +2347,7 @@ static int stm32_txreap(struct stm32_ethmac_s *priv)
 }
 
 /****************************************************************************
- * Function: stm32_txpoll
+ * Function: stm32_poll
  *
  * Description:
  *   NuttX Callback: free the packets of completed transfers for netpoll.
@@ -2362,9 +2363,17 @@ static int stm32_txreap(struct stm32_ethmac_s *priv)
  ****************************************************************************/
 
 #ifdef CONFIG_NET_NETPOLL
-static void stm32_txpoll(struct netdev_lowerhalf_s *dev)
+static void stm32_poll(struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type)
 {
   struct stm32_ethmac_s *priv = (struct stm32_ethmac_s *)dev;
+
+  /* receive() reads the hardware directly: nothing to do for RX */
+
+  if (type != NETPKT_TX)
+    {
+      return;
+    }
 
   if (nxmutex_trylock(&priv->lock) == OK)
     {
