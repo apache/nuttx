@@ -71,9 +71,54 @@
 
 #define PID0_REPLACE  INT32_MAX
 
+/* Number of regions the coredump facility always emits by itself. */
+
+#if CONFIG_ARCH_INTERRUPTSTACK > 0
+#  define COREDUMP_BUILTIN_REGIONS  2
+#else
+#  define COREDUMP_BUILTIN_REGIONS  1
+#endif
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
+
+#if defined(CONFIG_FS_PROCFS_REGISTER) && defined(CONFIG_BOARD_COREDUMP_DEVPATH)
+struct coredump_procfs_s
+{
+  struct procfs_entry_s  entry;
+  struct coredump_info_s info;
+  off_t                  offset;
+  char                   path[64];
+};
+
+struct coredump_procfs_rfile_s
+{
+  struct procfs_file_s base;
+  FAR struct coredump_procfs_s *ctx;
+  struct lib_wrapsistream_s wrapstream;
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+  struct lib_blksistream_s instream;
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+  struct lib_mtdsistream_s instream;
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  struct lib_filesistream_s instream;
+#endif
+};
+
+struct coredump_procfs_wfile_s
+{
+  struct procfs_file_s base;
+  FAR struct coredump_procfs_s *ctx;
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+  struct lib_blkoutstream_s outstream;
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+  struct lib_mtdoutstream_s outstream;
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  struct lib_fileoutstream_s outstream;
+#endif
+};
+#endif
 
 /* This struct provides a description of the dump information of
  * memory regions.
@@ -82,14 +127,23 @@
 struct elf_dumpinfo_s
 {
   FAR const struct memory_region_s *regions;
-  FAR struct lib_outstream_s       *stream;
-  FAR struct tcb_s                 *tcb;
-  int                               stksegs;
-  int                               memsegs;
+  struct memory_region_s builtin_regions[COREDUMP_BUILTIN_REGIONS];
+  FAR struct lib_outstream_s *stream;
+  FAR struct tcb_s           *tcb;
+  int                         stksegs;
+  int                         memsegs;
+  off_t                       written;
 };
 
 typedef uint8_t running_regs_t[XCPTCONTEXT_SIZE]
                 aligned_data(XCPTCONTEXT_ALIGN);
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static DEFINE_PER_CPU_BSS_BMP(running_regs_t, g_running_regs);
+#define g_running_regs this_cpu_var_bmp(g_running_regs)
 
 /* Per-CPU coredump context - all mutable per-cpu state in one struct */
 
@@ -119,11 +173,33 @@ struct coredump_context_s
   struct lib_netpolloutstream_s netpollstream;
 #endif
 
+#ifdef CONFIG_BOARD_COREDUMP_DEVPATH
+  uint32_t seqno;
+  off_t    next;
+  off_t    devsize;
+  off_t    align;
+#endif
+
   FAR const struct memory_region_s *regions;
   mutex_t regions_lock;
-  bool stream_initialized;
   bool enabled;
 };
+
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+#if defined(CONFIG_FS_PROCFS_REGISTER) && defined(CONFIG_BOARD_COREDUMP_DEVPATH)
+static int coredump_procfs_open(FAR struct file *filep,
+                                FAR const char *relpath,
+                                int oflags, mode_t mode);
+static int coredump_procfs_close(FAR struct file *filep);
+static ssize_t coredump_procfs_read(FAR struct file *filep,
+                                    FAR char *buffer, size_t buflen);
+static ssize_t coredump_procfs_write(FAR struct file *filep,
+                                     FAR const char *buffer,
+                                     size_t buflen);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -137,6 +213,16 @@ static const struct memory_region_s g_memory_region[] =
   {
     CONFIG_BOARD_MEMORY_RANGE
   };
+#endif
+
+#if defined(CONFIG_FS_PROCFS_REGISTER) && defined(CONFIG_BOARD_COREDUMP_DEVPATH)
+static const struct procfs_operations g_coredump_procfs_ops =
+{
+  coredump_procfs_open,
+  coredump_procfs_close,
+  coredump_procfs_read,
+  coredump_procfs_write,
+};
 #endif
 
 /****************************************************************************
@@ -165,22 +251,23 @@ static int elf_emit(FAR struct elf_dumpinfo_s *cinfo,
                     FAR const void *buf, size_t len)
 {
   FAR const uint8_t *ptr = buf;
-  size_t total = len;
+  size_t total = 0;
   int ret = 0;
 
-  while (total > 0)
+  while (total < len)
     {
-      ret = lib_stream_puts(cinfo->stream, ptr, total);
-      if (ret <= 0)
+      ret = lib_stream_puts(cinfo->stream, ptr, len - total);
+      if (ret < 0)
         {
           break;
         }
 
-      total -= ret;
+      total += ret;
       ptr   += ret;
     }
 
-  return ret < 0 ? ret : len - total;
+  cinfo->written += total;
+  return ret < 0 ? ret : total;
 }
 
 /****************************************************************************
@@ -194,8 +281,8 @@ static int elf_emit(FAR struct elf_dumpinfo_s *cinfo,
 noinline_function
 static int elf_emit_align(FAR struct elf_dumpinfo_s *cinfo)
 {
-  off_t align = ALIGN_UP(cinfo->stream->nput,
-                         ELF_PAGESIZE) - cinfo->stream->nput;
+  off_t pos = cinfo->written;
+  off_t align = ALIGN_UP(pos, ELF_PAGESIZE) - pos;
   unsigned char null[256];
   off_t total = align;
   off_t ret = 0;
@@ -236,6 +323,11 @@ static int elf_emit_hdr(FAR struct elf_dumpinfo_s *cinfo)
   ehdr.e_ident[EI_DATA]    = ELF_DATA;
   ehdr.e_ident[EI_VERSION] = EV_CURRENT;
   ehdr.e_ident[EI_OSABI]   = ELF_OSABI;
+
+#ifdef CONFIG_BOARD_COREDUMP_DEV
+  memcpy(&ehdr.e_ident[EI_PAD], &g_coredump.seqno, sizeof(uint32_t));
+  g_coredump.seqno++;
+#endif
 
   ehdr.e_type              = ET_CORE;
   ehdr.e_machine           = EM_ARCH;
@@ -396,7 +488,7 @@ static void elf_emit_tcb_note(FAR struct elf_dumpinfo_s *cinfo,
     {
       if (up_interrupt_context())
         {
-          regs = (FAR uintptr_t *)running_regs();
+          regs = (FAR uintptr_t *)g_running_regs;
         }
       else
         {
@@ -659,7 +751,7 @@ static void elf_emit_info_note(FAR struct elf_dumpinfo_s *cinfo)
   strlcpy(name, "NuttX", sizeof(name));
   elf_emit(cinfo, name, sizeof(name));
 
-  info.size = cinfo->stream->nput + sizeof(info);
+  info.size = cinfo->written + sizeof(info);
   clock_gettime(CLOCK_REALTIME, &info.time);
   uname(&info.name);
 
@@ -736,12 +828,12 @@ static void elf_emit_tcb_phdr(FAR struct elf_dumpinfo_s *cinfo,
 
 static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo)
 {
-  off_t offset = cinfo->stream->nput +
-                 (cinfo->stksegs + cinfo->memsegs + 1 + 1) *
-                 sizeof(Elf_Phdr);
+  off_t offset = cinfo->written + sizeof(Elf_Phdr) *
+                 (cinfo->stksegs + cinfo->memsegs + 1 + 1);
+  FAR const struct memory_region_s *region;
+  FAR struct tcb_s *tcb;
   Elf_Phdr phdr;
   int i;
-  FAR struct tcb_s *tcb;
 
   memset(&phdr, 0, sizeof(Elf_Phdr));
 
@@ -780,13 +872,17 @@ static void elf_emit_phdr(FAR struct elf_dumpinfo_s *cinfo)
 
   for (i = 0; i < cinfo->memsegs; i++)
     {
+      region = i < COREDUMP_BUILTIN_REGIONS ?
+               &cinfo->builtin_regions[i] :
+               &cinfo->regions[i - COREDUMP_BUILTIN_REGIONS];
+
       phdr.p_type   = PT_LOAD;
       phdr.p_offset = ALIGN_UP(offset, ELF_PAGESIZE);
-      phdr.p_vaddr  = cinfo->regions[i].start;
+      phdr.p_vaddr  = region->start;
       phdr.p_paddr  = phdr.p_vaddr;
-      phdr.p_filesz = cinfo->regions[i].end - cinfo->regions[i].start;
+      phdr.p_filesz = region->end - region->start;
       phdr.p_memsz  = phdr.p_filesz;
-      phdr.p_flags  = cinfo->regions[i].flags;
+      phdr.p_flags  = region->flags;
       offset       += ALIGN_UP(phdr.p_memsz, ELF_PAGESIZE);
       elf_emit(cinfo, &phdr, sizeof(phdr));
     }
@@ -847,6 +943,7 @@ static int elf_setup_dumpinfo(FAR struct elf_dumpinfo_s *cinfo,
   cinfo->regions = regions;
   cinfo->stream  = stream;
   cinfo->tcb     = tcb;
+  cinfo->written = 0;
   cinfo->memsegs = 0;
 
   if (cinfo->tcb != NULL)
@@ -1031,25 +1128,19 @@ static void coredump_dump_syslog(FAR struct tcb_s *tcb)
 #ifdef CONFIG_BOARD_COREDUMP_DEV
 static void coredump_dump_dev(FAR struct tcb_s *tcb)
 {
-  FAR void *stream = &g_coredump.devstream;
+  FAR struct lib_outstream_s *stream;
+  struct lib_wrapsostream_s wrapstream;
   int ret;
 
-# if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || defined(CONFIG_BOARD_COREDUMP_MTDDEV)
-  if (g_coredump.devstream.inode == NULL)
-    {
-      _alert("Coredump device not found\n");
-      return;
-    }
+  /* Wrap output in a stream that automatically wraps around
+   * to the beginning when the device end is reached.
+   */
 
-# if defined(CONFIG_BOARD_COREDUMP_MEMDEV) && \
-     !defined(CONFIG_BOARD_COREDUMP_OVERWRITE)
-  if (elf_exist_hdr((FAR struct lib_instream_s *)&g_coredump.devinstream))
-    {
-      _alert("Coredump memory device already exist:%s\n",
-             CONFIG_BOARD_COREDUMP_DEVPATH);
-      return;
-    }
-# endif
+  lib_wrapsostream_init(&wrapstream,
+                       (FAR struct lib_sostream_s *)&g_coredump.devstream);
+  lib_stream_seek(&wrapstream, g_coredump.next, SEEK_SET);
+
+  stream = (FAR struct lib_outstream_s *)&wrapstream;
 
 # ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   lib_lzfoutstream(&g_coredump.lzfstream, stream);
@@ -1063,8 +1154,13 @@ static void coredump_dump_dev(FAR struct tcb_s *tcb)
       return;
     }
 
-  _alert("Coredump finish, write %" PRIdOFF " bytes to %s\n",
-         g_coredump.devstream.common.nput, CONFIG_BOARD_COREDUMP_DEVPATH);
+  lib_stream_flush(stream);
+
+  g_coredump.next = ALIGN_UP(lib_stream_nput(&wrapstream),
+                             g_coredump.align) % g_coredump.devsize;
+
+  _alert("Coredump finish, write %" PRIuOFF " bytes to %s\n",
+         lib_stream_nput(stream), CONFIG_BOARD_COREDUMP_DEVPATH);
 }
 #endif
 
@@ -1240,6 +1336,492 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
   return -ENOENT;
 }
 
+#if defined(CONFIG_FS_PROCFS_REGISTER) && defined(CONFIG_BOARD_COREDUMP_DEVPATH)
+/****************************************************************************
+ * Name: coredump_get_info
+ *
+ * Description:
+ *   Scan a device for a valid coredump and extract its metadata.
+ *   Supports both raw ELF and LZF-compressed formats.
+ *
+ ****************************************************************************/
+
+static int coredump_get_info(FAR struct lib_sistream_s *stream,
+                             off_t base,
+                             FAR struct coredump_info_s *info,
+                             FAR bool *compressed,
+                             FAR uint32_t *seqno)
+{
+#ifdef CONFIG_LIBC_LZF
+  struct lib_lzfsistream_s lzfstream;
+#endif
+  char name[COREDUMP_INFONAME_SIZE];
+  char magic[2];
+  Elf_Ehdr ehdr;
+  Elf_Phdr phdr;
+  Elf_Nhdr nhdr;
+  int ret;
+
+  /* Seek to the base offset before reading */
+
+  lib_stream_seek(stream, base, SEEK_SET);
+
+  /* Detect format by reading the first 2 bytes */
+
+  ret = lib_stream_gets(stream, magic, sizeof(magic));
+  if (ret != sizeof(magic))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  lib_stream_seek(stream, base, SEEK_SET);
+
+  *compressed = false;
+  if (magic[0] == 'Z' && magic[1] == 'V')
+    {
+      *compressed = true;
+#ifdef CONFIG_LIBC_LZF
+      lib_lzfsistream(&lzfstream, stream);
+      stream = (FAR struct lib_sistream_s *)&lzfstream;
+#else
+      return -ENOTSUP;
+#endif
+    }
+
+  ret = lib_stream_gets(stream, &ehdr, sizeof(ehdr));
+  if (ret != sizeof(ehdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (memcmp(ehdr.e_ident, ELFMAG, EI_MAGIC_SIZE) != 0)
+    {
+      return -EINVAL;
+    }
+
+  /* Extract seqno from ELF header padding area */
+
+  if (seqno != NULL)
+    {
+      memcpy(seqno, &ehdr.e_ident[EI_PAD], sizeof(*seqno));
+    }
+
+  /* The last program header contains the info note.
+   * For uncompressed streams, offsets are device-absolute (base + offset).
+   * For compressed (LZF) streams, offsets are relative to decompressed
+   * content (base is already incorporated in the backend position).
+   */
+
+  if (*compressed)
+    {
+      base = 0;
+    }
+
+  ret = lib_stream_seek(stream, base + ehdr.e_phoff +
+                       ehdr.e_phentsize * (ehdr.e_phnum - 1),
+                       SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &phdr, sizeof(phdr));
+  if (ret != sizeof(phdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  ret = lib_stream_seek(stream, base + phdr.p_offset, SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &nhdr, sizeof(nhdr));
+  if (ret != sizeof(nhdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (nhdr.n_type != COREDUMP_MAGIC ||
+      nhdr.n_namesz != COREDUMP_INFONAME_SIZE ||
+      nhdr.n_descsz != sizeof(struct coredump_info_s))
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, name, nhdr.n_namesz);
+  if (ret != nhdr.n_namesz)
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (strncmp(name, "NuttX", 6) != 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, info, sizeof(*info));
+  if (ret != sizeof(*info))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_read / coredump_procfs_write
+ *
+ * Description:
+ *   procfs callbacks for coredump file read and clear operations.
+ *
+ ****************************************************************************/
+
+static int coredump_procfs_open(FAR struct file *filep,
+                               FAR const char *relpath,
+                               int oflags, mode_t mode)
+{
+  FAR struct procfs_entry_s *entry =
+    (FAR struct procfs_entry_s *)filep->f_priv;
+  FAR struct coredump_procfs_s *ctx =
+    container_of(entry, struct coredump_procfs_s, entry);
+  int ret;
+
+  if ((oflags & O_RDWR) == O_RDWR)
+    {
+      return -EINVAL;
+    }
+
+  if ((oflags & O_WRONLY) == 0)
+    {
+      /* Read mode - open input stream */
+
+      FAR struct coredump_procfs_rfile_s *file;
+
+      file = kmm_zalloc(sizeof(*file));
+      if (file == NULL)
+        {
+          return -ENOMEM;
+        }
+
+      file->ctx = ctx;
+
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+      ret = lib_blksistream_open(&file->instream,
+                                 CONFIG_BOARD_COREDUMP_DEVPATH);
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+      ret = lib_mtdsistream_open(&file->instream,
+                                 CONFIG_BOARD_COREDUMP_DEVPATH);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+      ret = lib_filesistream_open(&file->instream,
+                                  CONFIG_BOARD_COREDUMP_DEVPATH,
+                                  O_RDONLY | O_CLOEXEC, 0600);
+#endif
+      if (ret < 0)
+        {
+          kmm_free(file);
+          return ret;
+        }
+
+      lib_wrapsistream_init(&file->wrapstream,
+                            (FAR struct lib_sistream_s *)&file->instream);
+      lib_stream_seek(&file->wrapstream, ctx->offset, SEEK_SET);
+      filep->f_priv = file;
+    }
+  else
+    {
+      /* Write mode - open output stream */
+
+      FAR struct coredump_procfs_wfile_s *file;
+
+      file = kmm_zalloc(sizeof(*file));
+      if (file == NULL)
+        {
+          return -ENOMEM;
+        }
+
+      file->ctx = ctx;
+
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+      ret = lib_blkoutstream_open(&file->outstream,
+                                  CONFIG_BOARD_COREDUMP_DEVPATH);
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+      ret = lib_mtdoutstream_open(&file->outstream,
+                                  CONFIG_BOARD_COREDUMP_DEVPATH);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+      ret = lib_fileoutstream_open(&file->outstream,
+                                   CONFIG_BOARD_COREDUMP_DEVPATH,
+                                   O_WRONLY | O_CLOEXEC, 0600);
+#endif
+      if (ret < 0)
+        {
+          kmm_free(file);
+          return ret;
+        }
+
+      filep->f_priv = file;
+    }
+
+  return OK;
+}
+
+static int coredump_procfs_close(FAR struct file *filep)
+{
+  if ((filep->f_oflags & O_WRONLY) == 0)
+    {
+      FAR struct coredump_procfs_rfile_s *file = filep->f_priv;
+
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+      lib_blksistream_close(&file->instream);
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+      lib_mtdsistream_close(&file->instream);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+      lib_filesistream_close(&file->instream);
+#endif
+      kmm_free(file);
+    }
+  else
+    {
+      FAR struct coredump_procfs_wfile_s *file = filep->f_priv;
+
+      lib_stream_flush(&file->outstream);
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+      lib_blkoutstream_close(&file->outstream);
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+      lib_mtdoutstream_close(&file->outstream);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+      lib_fileoutstream_close(&file->outstream);
+#endif
+      kmm_free(file);
+    }
+
+  return OK;
+}
+
+static ssize_t coredump_procfs_read(FAR struct file *filep,
+                                    FAR char *buffer, size_t buflen)
+{
+  FAR struct coredump_procfs_rfile_s *file = filep->f_priv;
+  FAR struct coredump_procfs_s *ctx = file->ctx;
+  off_t offset = filep->f_pos;
+  ssize_t nread;
+
+  if (offset >= ctx->info.size)
+    {
+      return 0;
+    }
+
+  if (buflen > ctx->info.size - offset)
+    {
+      buflen = ctx->info.size - offset;
+    }
+
+  nread = lib_stream_gets(&file->wrapstream, buffer, buflen);
+  if (nread > 0)
+    {
+      filep->f_pos += nread;
+    }
+
+  return nread;
+}
+
+static ssize_t coredump_procfs_write(FAR struct file *filep,
+                                     FAR const char *buffer, size_t buflen)
+{
+  FAR struct coredump_procfs_wfile_s *file = filep->f_priv;
+  FAR struct coredump_procfs_s *ctx = file->ctx;
+  char zero[EI_MAGIC_SIZE] =
+    {
+      0
+    };
+
+  if (buflen < 5 || strncmp(buffer, "clear", 5) != 0)
+    {
+      return -EINVAL;
+    }
+
+  /* Clear file header magic at the slot offset */
+
+  lib_stream_seek(&file->outstream, ctx->offset, SEEK_SET);
+  lib_stream_puts(&file->outstream, zero, EI_MAGIC_SIZE);
+  lib_stream_flush(&file->outstream);
+
+  return buflen;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_register
+ *
+ * Description:
+ *   Register a coredump procfs entry for a single valid dump at the given
+ *   offset and size.
+ *
+ ****************************************************************************/
+
+static void coredump_procfs_register(FAR const struct coredump_info_s *info,
+                                     uint32_t seqno, bool compressed,
+                                     off_t offset, off_t size)
+{
+  FAR struct coredump_procfs_s *ctx;
+  FAR const char *ext;
+  int ret;
+
+  ctx = kmm_zalloc(sizeof(*ctx));
+  if (ctx == NULL)
+    {
+      return;
+    }
+
+  ctx->info   = *info;
+  ctx->offset = offset;
+
+  ext = compressed ? "lzf" : "core";
+
+  snprintf(ctx->path, sizeof(ctx->path),
+           "coredump/%" PRIu32 "-%.16s-%jx.%s", seqno,
+           info->name.version, (intmax_t)info->time.tv_sec, ext);
+
+  /* Replace spaces and colons with dashes in filename */
+
+  for (ret = 0; ctx->path[ret] != '\0'; ret++)
+    {
+      if (ctx->path[ret] == ' ' || ctx->path[ret] == ':')
+        {
+          ctx->path[ret] = '-';
+        }
+    }
+
+  ctx->entry.pathpattern = ctx->path;
+  ctx->entry.ops = &g_coredump_procfs_ops;
+  ctx->entry.type = PROCFS_FILE_TYPE;
+  ctx->entry.mode = 0600;
+
+  procfs_register(&ctx->entry);
+}
+
+/****************************************************************************
+ * Name: coredump_boot_scan
+ *
+ * Description:
+ *   Iterate all slots on the device, find valid coredumps, register them
+ *   in procfs, and determine the next write position (wptr) and sequence.
+ *
+ ****************************************************************************/
+
+static void coredump_boot_scan(void)
+{
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+  struct lib_blksistream_s scanstream;
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+  struct lib_mtdsistream_s scanstream;
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  struct lib_filesistream_s scanstream;
+#endif
+  struct lib_wrapsistream_s wrapstream;
+  char magic[EI_MAGIC_SIZE];
+  off_t blkalign;
+  int nslots;
+  int ret;
+  int i;
+
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+  ret = lib_blksistream_open(&scanstream, CONFIG_BOARD_COREDUMP_DEVPATH);
+  blkalign = scanstream.geo.geo_sectorsize;
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+  ret = lib_mtdsistream_open(&scanstream, CONFIG_BOARD_COREDUMP_DEVPATH);
+  blkalign = scanstream.geo.erasesize;
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  ret = lib_filesistream_open(&scanstream, CONFIG_BOARD_COREDUMP_DEVPATH,
+                              O_RDONLY | O_CLOEXEC, 0);
+  blkalign = 512;
+#endif
+  if (ret < 0)
+    {
+      return;
+    }
+
+  /* Compute device size and slot size.
+   * Each slot is devsize/NSLOTS rounded up to hardware block alignment.
+   * A coredump always starts at a slot boundary and may span multiple slots.
+   */
+
+  g_coredump.devsize = lib_stream_seek(&scanstream, 0, SEEK_END);
+  lib_stream_seek(&scanstream, 0, SEEK_SET);
+
+  g_coredump.align = ALIGN_DOWN(
+      g_coredump.devsize / CONFIG_BOARD_COREDUMP_NSLOTS, blkalign);
+
+  /* Actual slot count may be less if align-up causes overflow */
+
+  nslots = g_coredump.devsize / g_coredump.align;
+
+  lib_wrapsistream_init(&wrapstream,
+                       (FAR struct lib_sistream_s *)&scanstream);
+
+  /* Scan each slot start position for a valid coredump magic */
+
+  for (i = 0; i < nslots; i++)
+    {
+      struct coredump_info_s info;
+      uint32_t seqno;
+      bool compressed;
+      ssize_t nread;
+      off_t pos;
+
+      pos = i * g_coredump.align;
+      lib_stream_seek(&wrapstream, pos, SEEK_SET);
+
+      nread = lib_stream_gets(&wrapstream, magic, EI_MAGIC_SIZE);
+      if (nread < EI_MAGIC_SIZE)
+        {
+          continue;
+        }
+
+      if (memcmp(magic, ELFMAG, EI_MAGIC_SIZE) != 0
+#ifdef CONFIG_LIBC_LZF
+          && !(magic[0] == 'Z' && magic[1] == 'V')
+#endif
+         )
+        {
+          continue;
+        }
+
+      ret = coredump_get_info(
+              (FAR struct lib_sistream_s *)&wrapstream,
+              pos, &info, &compressed, &seqno);
+      if (ret < 0 || info.size == 0)
+        {
+          continue;
+        }
+
+      coredump_procfs_register(&info, seqno, compressed,
+                               pos, info.size);
+
+      if (seqno + 1 > g_coredump.seqno)
+        {
+          g_coredump.seqno = seqno + 1;
+          g_coredump.next  =
+            ALIGN_UP(pos + info.size, g_coredump.align) %
+            g_coredump.devsize;
+        }
+
+      /* Skip slots occupied by this dump */
+
+      i += ALIGN_UP(info.size, g_coredump.align) / g_coredump.align - 1;
+    }
+
+#if defined(CONFIG_BOARD_COREDUMP_BLKDEV)
+  lib_blksistream_close(&scanstream);
+#elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+  lib_mtdsistream_close(&scanstream);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  lib_filesistream_close(&scanstream);
+#endif
+}
+
+#endif /* CONFIG_FS_PROCFS_REGISTER && CONFIG_BOARD_COREDUMP_DEVPATH */
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -1257,13 +1839,15 @@ int coredump_initialize(void)
 {
   int ret = 0;
 
-  g_coredump.enabled = true;
-
   ret = coredump_initialize_memory_region();
   if (ret < 0)
     {
       return ret;
     }
+
+#if defined(CONFIG_FS_PROCFS_REGISTER) && defined(CONFIG_BOARD_COREDUMP_DEVPATH)
+  coredump_boot_scan();
+#endif
 
 #ifdef CONFIG_BOARD_COREDUMP_BLKDEV
   ret = lib_blkoutstream_open(&g_coredump.devstream,
@@ -1308,14 +1892,14 @@ int coredump_initialize(void)
       _alert("%s Coredump device init failed:%d\n",
              CONFIG_BOARD_COREDUMP_DEVPATH, ret);
     }
-
+  else
 #endif
-
-  g_coredump.stream_initialized = true;
-
+    {
+      g_coredump.enabled = true;
 #ifdef CONFIG_FS_PROCFS_REGISTER
-  procfs_create_bool("coredump/ctl", 0644, &g_coredump.enabled);
+      procfs_create_bool("coredump/ctl", 0644, &g_coredump.enabled);
 #endif
+    }
 
   return ret;
 }
@@ -1333,12 +1917,6 @@ int coredump_initialize(void)
 
 void coredump_dump(FAR struct tcb_s *tcb)
 {
-  if (!g_coredump.stream_initialized)
-    {
-      _alert("Coredump device is not initialized.\n");
-      return;
-    }
-
   if (!g_coredump.enabled)
     {
       _alert("Coredump is disabled.\n");
