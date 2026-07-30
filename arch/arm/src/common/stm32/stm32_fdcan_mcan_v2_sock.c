@@ -427,7 +427,8 @@ static bool g_apb1h_init = false;
 static int  fdcan_transmit(struct netdev_lowerhalf_s *dev, netpkt_t *pkt);
 static void fdcan_reclaim(struct netdev_lowerhalf_s *dev);
 #ifdef CONFIG_NET_NETPOLL
-static void fdcan_txpoll(struct netdev_lowerhalf_s *dev);
+static void fdcan_poll(struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type);
 #endif
 
 /* Helper functions */
@@ -502,7 +503,7 @@ static const struct netdev_ops_s g_fdcan_ops =
   .ioctl    = fdcan_netdev_ioctl,
 #endif
 #ifdef CONFIG_NET_NETPOLL
-  .txpoll   = fdcan_txpoll,
+  .poll     = fdcan_poll,
 #endif
 };
 
@@ -952,7 +953,7 @@ static int fdcan_transmit(struct netdev_lowerhalf_s *dev, netpkt_t *pkt)
  * Description:
  *   Free the packets of the finished or cancelled TX elements.  Called with
  *   interrupts disabled: from transmit, the TX interrupt, the TX deadline
- *   work and fdcan_txpoll().
+ *   work and fdcan_poll().
  *
  ****************************************************************************/
 
@@ -989,7 +990,7 @@ static void fdcan_reclaim(struct netdev_lowerhalf_s *dev)
 }
 
 /****************************************************************************
- * Function: fdcan_txpoll
+ * Function: fdcan_poll
  *
  * Description:
  *   NuttX callback: free the packets of the finished TX elements for
@@ -998,10 +999,19 @@ static void fdcan_reclaim(struct netdev_lowerhalf_s *dev)
  ****************************************************************************/
 
 #ifdef CONFIG_NET_NETPOLL
-static void fdcan_txpoll(struct netdev_lowerhalf_s *dev)
+static void fdcan_poll(struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type)
 {
-  irqstate_t flags = enter_critical_section();
+  irqstate_t flags;
 
+  /* receive() reads the hardware directly: nothing to do for RX */
+
+  if (type != NETPKT_TX)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
   fdcan_reclaim(dev);
   leave_critical_section(flags);
 }

@@ -186,16 +186,24 @@ struct netdev_ops_s
                     unsigned long arg);
 #endif
 #ifdef CONFIG_NET_NETPOLL
-  /* txpoll - Complete the pending transmissions and release the finished
-   *          TX packets.
+  /* poll - Advance TX or RX in a polled (interrupt-disabled) context.
    *
    *   Used only by netpoll, which may run with interrupts disabled and
    *   without the network stack (e.g. on the panic path), where the
-   *   driver's TX-done interrupt cannot run.  It must not depend on
-   *   interrupts or on the upper half.
+   *   driver's interrupts cannot run.  It must not depend on interrupts
+   *   or on the upper half.
+   *
+   *   type == NETPKT_TX: complete the pending transmissions and release
+   *                      the finished TX packets.
+   *   type == NETPKT_RX: service the RX path so a following receive() can
+   *                      succeed without interrupts (move frames from HW
+   *                      into the driver, refill descriptors).  Drivers
+   *                      whose receive() already polls the hardware
+   *                      directly may leave this a no-op.
    */
 
-  CODE void (*txpoll)(FAR struct netdev_lowerhalf_s *dev);
+  CODE void (*poll)(FAR struct netdev_lowerhalf_s *dev,
+                    enum netpkt_type_e type);
 #endif
 };
 

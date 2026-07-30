@@ -196,7 +196,8 @@ static int  stm32can_transmit(struct netdev_lowerhalf_s *dev,
                               netpkt_t *pkt);
 static netpkt_t *stm32can_receive(struct netdev_lowerhalf_s *dev);
 #ifdef CONFIG_NET_NETPOLL
-static void stm32can_txpoll(struct netdev_lowerhalf_s *dev);
+static void stm32can_poll(struct netdev_lowerhalf_s *dev,
+                          enum netpkt_type_e type);
 #endif
 #ifdef CONFIG_NETDEV_IOCTL
 static int  stm32can_netdev_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
@@ -214,7 +215,7 @@ static const struct netdev_ops_s g_can_ops =
   .transmit = stm32can_transmit,
   .receive  = stm32can_receive,
 #ifdef CONFIG_NET_NETPOLL
-  .txpoll   = stm32can_txpoll,
+  .poll     = stm32can_poll,
 #endif
 #ifdef CONFIG_NETDEV_IOCTL
   .ioctl    = stm32can_netdev_ioctl,
@@ -1004,7 +1005,7 @@ static int stm32can_transmit(struct netdev_lowerhalf_s *dev, netpkt_t *pkt)
  *
  * Description:
  *   Free the packets of the finished TX mailboxes.  Called with interrupts
- *   disabled: from the TX interrupt and stm32can_txpoll().
+ *   disabled: from the TX interrupt and stm32can_poll().
  *
  * Input Parameters:
  *   priv - reference to the private CAN driver state structure
@@ -1055,7 +1056,7 @@ static int stm32can_reclaim(struct stm32_can_s *priv)
 }
 
 /****************************************************************************
- * Name: stm32can_txpoll
+ * Name: stm32can_poll
  *
  * Description:
  *   NuttX callback: free the packets of the finished TX mailboxes for
@@ -1064,10 +1065,19 @@ static int stm32can_reclaim(struct stm32_can_s *priv)
  ****************************************************************************/
 
 #ifdef CONFIG_NET_NETPOLL
-static void stm32can_txpoll(struct netdev_lowerhalf_s *dev)
+static void stm32can_poll(struct netdev_lowerhalf_s *dev,
+                          enum netpkt_type_e type)
 {
-  irqstate_t flags = enter_critical_section();
+  irqstate_t flags;
 
+  /* receive() reads the hardware directly: nothing to do for RX */
+
+  if (type != NETPKT_TX)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
   stm32can_reclaim((struct stm32_can_s *)dev);
   leave_critical_section(flags);
 }

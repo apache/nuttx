@@ -104,7 +104,7 @@ FAR netpkt_t *netpoll_pkt_alloc(FAR struct netpoll_s *np)
 
       /* Try to release TX packets the driver has finished with */
 
-      lower->ops->txpoll(lower);
+      lower->ops->poll(lower, NETPKT_TX);
     }
 
   return NULL;

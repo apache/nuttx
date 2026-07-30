@@ -12,9 +12,12 @@ which can be used to implement kernel debugging features over network interface.
 The NuttX implementation is based on the ``struct netdev_lowerhalf_s`` which
 means that the network interface using netpoll must be based on
 the :ref:`Netdev Lowerhalf <netdriver>` implementation.
-The driver must implement ``transmit``, ``receive``, and ``txpoll``.
-``txpoll`` is called when IOBs or TX quota are exhausted; it must retire
-at least one pending TX descriptor and free its packet.
+The driver must implement ``transmit``, ``receive``, and ``poll``.
+``poll(dev, NETPKT_TX)`` is called when no TX packet can be allocated or
+the driver refuses a packet with ``-EBUSY``; it releases the packets of
+the finished transmissions.  ``poll(dev, NETPKT_RX)`` is called before
+every ``receive`` attempt, so a driver that stages received frames from
+its interrupt handler can make progress with interrupts disabled.
 
 Configuration
 =============
