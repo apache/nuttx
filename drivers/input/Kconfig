@@ -122,6 +122,25 @@ config INPUT_KEYBOARD
 	bool "Enable keyboard support"
 	default n
 
+config INPUT_KEYBOARD_BYTESTREAM
+	bool "Deliver a byte stream instead of keyboard events"
+	default n
+	depends on INPUT_KEYBOARD && LIBC_KBDCODEC
+	---help---
+		By default a keyboard device delivers struct keyboard_event_s
+		events on read().  Select this to make it deliver the byte stream
+		defined by include/nuttx/input/kbd_codec.h instead, which is what
+		the USB HID keyboard driver provided before it moved to the
+		keyboard upper half.
+
+		This is meant for applications that have not been converted yet.
+		The byte stream cannot express a key release, so an application
+		that needs one has to read the events.
+
+		This applies to every keyboard in the build, so it cannot be used
+		to mix a byte stream consumer and an event consumer in the same
+		configuration.
+
 config INPUT_UINPUT
 	bool
 	default n
