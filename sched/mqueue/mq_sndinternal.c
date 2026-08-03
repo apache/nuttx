@@ -157,7 +157,7 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
     }
   else if (ticks >= 0)
     {
-      tcb_timer_start(rtcb, ticks, nxmq_sndtimeout);
+      tcb_timer_start_ticks(rtcb, ticks, nxmq_sndtimeout);
     }
 
   /* Verify that the queue is indeed full as the caller thinks */
