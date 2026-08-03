@@ -58,10 +58,11 @@
  *   becomes non-full.
  *
  * Input Parameters:
- *   arg - The argument that was provided when the timeout was configured.
+ *   timer   - The hrtimer that expired.
+ *   expired - The expiration time snapshot captured at dispatch time.
  *
  * Returned Value:
- *   None
+ *   0 (no periodic re-arm).
  *
  * Assumptions:
  *
