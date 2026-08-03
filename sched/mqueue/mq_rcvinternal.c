@@ -160,7 +160,7 @@ int nxmq_wait_receive(FAR struct mqueue_inode_s *msgq,
     }
   else if (ticks >= 0)
     {
-      tcb_timer_start(rtcb, ticks, nxmq_rcvtimeout);
+      tcb_timer_start_ticks(rtcb, ticks, nxmq_rcvtimeout);
     }
 
   /* Get the message from the head of the queue */

@@ -120,8 +120,8 @@ void nxsched_abstick_sleep(clock_t ticks)
 
   rtcb = this_task();
 
-  tcb_timer_start_absnsec(rtcb, TICK2NSEC(ticks),
-                          nxsched_timeout);
+  hrtimer_start(&rtcb->waittimer, nxsched_timeout,
+                TICK2NSEC(ticks), HRTIMER_MODE_ABS);
 
   /* Remove the tcb task from the ready-to-run list. */
 
