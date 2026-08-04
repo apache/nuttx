@@ -51,6 +51,7 @@ config ARCH_ARM64
 	select ARCH_64BIT
 	select ARCH_HAVE_BACKTRACE
 	select ARCH_HAVE_HIPRI_INTERRUPT
+	select ARCH_HAVE_BOOT_ENTRY
 	select ARCH_HAVE_INTERRUPTSTACK
 	select ARCH_HAVE_VFORK
 	select ARCH_HAVE_STACKCHECK
@@ -766,6 +767,13 @@ config ARCH_PERF_COUNT_BITWIDTH
 config ARCH_HAVE_BOOTLOADER
 	bool
 	default n
+
+config ARCH_HAVE_BOOT_ENTRY
+	bool
+	default n
+	---help---
+		Selected by an architecture that provides up_boot_entry(), the
+		hand-off to an already loaded image used by BOARDCTL_BOOT_ENTRY.
 
 config ARCH_HAVE_CPUINFO
 	bool
