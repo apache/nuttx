@@ -39,6 +39,7 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/circbuf.h>
 #include <nuttx/crc32.h>
+#include <nuttx/list.h>
 #include <nuttx/rpmsg/rpmsg.h>
 #include <nuttx/mutex.h>
 #include <nuttx/percpu.h>
@@ -124,16 +125,14 @@ struct rpmsg_socket_conn_s
   FAR struct circbuf_s           recvbuf;
 
   FAR struct rpmsg_socket_conn_s *server;
-  FAR struct rpmsg_socket_conn_s *next;
 
-  /* Connections that have been created by rpmsg_socket_ns_bind() but have
-   * not yet sent their SYNC message, so are not on the accept queue yet.
-   * The listening socket owns this list so that it can detach them if it
-   * is closed first.  Only valid on a listening socket (backlog > 0).
+  /* A child is linked by node into one of its listener's two queues: pend
+   * while it waits for the peer to answer, ready once accept() can take it.
    */
 
-  FAR struct rpmsg_socket_conn_s *pendlist;
-  FAR struct rpmsg_socket_conn_s *pendnext;
+  struct list_node               node;
+  struct list_node               pend;
+  struct list_node               ready;
 
   /* Entry in g_rpmsg_socket_server while the socket is listening */
 
@@ -175,12 +174,6 @@ struct rpmsg_socket_conn_s
 
 static int        rpmsg_socket_setup(FAR struct socket *psock);
 static sockcaps_t rpmsg_socket_sockcaps(FAR struct socket *psock);
-static void       rpmsg_socket_pend_add(
-                    FAR struct rpmsg_socket_conn_s *server,
-                    FAR struct rpmsg_socket_conn_s *conn);
-static bool       rpmsg_socket_pend_remove(
-                    FAR struct rpmsg_socket_conn_s *server,
-                    FAR struct rpmsg_socket_conn_s *conn);
 static void       rpmsg_socket_addref(FAR struct socket *psock);
 static int        rpmsg_socket_bind(FAR struct socket *psock,
                                     FAR const struct sockaddr *addr,
@@ -324,6 +317,9 @@ static FAR struct rpmsg_socket_conn_s *rpmsg_socket_alloc(void)
   nxsem_init(&conn->sendsem, 0, 0);
   nxsem_init(&conn->recvsem, 0, 0);
 
+  list_initialize(&conn->pend);
+  list_initialize(&conn->ready);
+
   conn->recvsize = CONFIG_NET_RPMSG_RXBUF_SIZE;
   conn->crefs = 1;
   conn->priority = CONFIG_NET_RPMSG_EPT_PRIORITY;
@@ -339,6 +335,48 @@ static void rpmsg_socket_free(FAR struct rpmsg_socket_conn_s *conn)
   conn_uninit(&conn->sconn);
 
   kmm_free(conn);
+}
+
+/****************************************************************************
+ * Name: rpmsg_socket_remove_child
+ *
+ * Description:
+ *   Take the child at the head of one of a listener's queues off it, and
+ *   return it, or NULL once the queue is empty.  Leaving the queue means
+ *   giving up the backlog slot that went with it and the link back to the
+ *   listener, so that the three stay in step wherever a child comes off.
+ *
+ *   The queue is emptied under the listener's lock, which is what tells a
+ *   concurrent SYNC that the child is no longer queued, and the link is
+ *   cleared under the child's own lock, which is the lock it is read
+ *   under.  Neither may be held on the way in.
+ *
+ ****************************************************************************/
+
+static FAR struct rpmsg_socket_conn_s *
+rpmsg_socket_remove_child(FAR struct rpmsg_socket_conn_s *server,
+                          FAR struct list_node *queue)
+{
+  FAR struct rpmsg_socket_conn_s *child;
+  irqstate_t flags;
+
+  flags = spin_lock_irqsave(&server->recvlock);
+  child = list_remove_head_type(queue, struct rpmsg_socket_conn_s, node);
+  if (child != NULL)
+    {
+      server->pending--;
+    }
+
+  spin_unlock_irqrestore(&server->recvlock, flags);
+
+  if (child != NULL)
+    {
+      flags = spin_lock_irqsave(&child->recvlock);
+      child->server = NULL;
+      spin_unlock_irqrestore(&child->recvlock, flags);
+    }
+
+  return child;
 }
 
 static int rpmsg_socket_wakeup(FAR struct rpmsg_socket_conn_s *conn)
@@ -453,10 +491,8 @@ static int rpmsg_socket_ept_cb(FAR struct rpmsg_endpoint *ept,
 
       if (server != NULL)
         {
-          FAR struct rpmsg_socket_conn_s *tmp;
-
           flags = spin_lock_irqsave_nopreempt(&server->recvlock);
-          if (!rpmsg_socket_pend_remove(server, conn))
+          if (!list_in_list(&conn->node))
             {
               /* Already detached by the listener. */
 
@@ -464,8 +500,12 @@ static int rpmsg_socket_ept_cb(FAR struct rpmsg_endpoint *ept,
               return 0;
             }
 
-          for (tmp = server; tmp->next; tmp = tmp->next);
-          tmp->next = conn;
+          /* Queued at the tail: accept() takes from the head, so a
+           * connection established earlier has to come out first.
+           */
+
+          list_delete(&conn->node);
+          list_add_tail(&server->ready, &conn->node);
           rpmsg_socket_post(&server->recvsem);
           rpmsg_socket_poll_notify(server, POLLIN);
           spin_unlock_irqrestore_nopreempt(&server->recvlock, flags);
@@ -594,57 +634,6 @@ static inline void rpmsg_socket_destroy_ept(
   rpmsg_destroy_ept(&conn->ept);
 }
 
-/****************************************************************************
- * Name: rpmsg_socket_pend_add
- *
- * Description:
- *   Track a connection that is waiting for its SYNC message on the
- *   listening socket, so that the listener can detach it if it is closed
- *   before the SYNC arrives.
- *
- * Assumptions:
- *   server->recvlock is held by the caller.
- *
- ****************************************************************************/
-
-static void rpmsg_socket_pend_add(FAR struct rpmsg_socket_conn_s *server,
-                                  FAR struct rpmsg_socket_conn_s *conn)
-{
-  conn->pendnext   = server->pendlist;
-  server->pendlist = conn;
-}
-
-/****************************************************************************
- * Name: rpmsg_socket_pend_remove
- *
- * Description:
- *   Take a connection off the listening socket's waiting-for-SYNC list.
- *   Returns true if it was found, i.e. if the listener had not already
- *   detached it.
- *
- * Assumptions:
- *   server->recvlock is held by the caller.
- *
- ****************************************************************************/
-
-static bool rpmsg_socket_pend_remove(FAR struct rpmsg_socket_conn_s *server,
-                                     FAR struct rpmsg_socket_conn_s *conn)
-{
-  FAR struct rpmsg_socket_conn_s **pp;
-
-  for (pp = &server->pendlist; *pp != NULL; pp = &(*pp)->pendnext)
-    {
-      if (*pp == conn)
-        {
-          *pp = conn->pendnext;
-          conn->pendnext = NULL;
-          return true;
-        }
-    }
-
-  return false;
-}
-
 static void rpmsg_socket_ns_bound(struct rpmsg_endpoint *ept)
 {
   FAR struct rpmsg_socket_conn_s *conn = ept->priv;
@@ -736,8 +725,9 @@ static void rpmsg_socket_ns_unbind(FAR struct rpmsg_endpoint *ept)
   if (server != NULL)
     {
       flags = spin_lock_irqsave_nopreempt(&server->recvlock);
-      if (rpmsg_socket_pend_remove(server, conn))
+      if (list_in_list(&conn->node))
         {
+          list_delete(&conn->node);
           server->pending--;
           spin_unlock_irqrestore_nopreempt(&server->recvlock, flags);
 
@@ -956,8 +946,8 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
    * the listening socket is closed.
    */
 
+  list_add_tail(&server->pend, &new->node);
   server->pending++;
-  rpmsg_socket_pend_add(server, new);
   spin_unlock_irqrestore(&server->recvlock, flags);
 
   /* The accepted connection inherits the listener's priority, so that
@@ -988,8 +978,9 @@ errout_with_pending:
    */
 
   flags = spin_lock_irqsave(&server->recvlock);
-  if (rpmsg_socket_pend_remove(server, new))
+  if (list_in_list(&new->node))
     {
+      list_delete(&new->node);
       server->pending--;
     }
 
@@ -1233,21 +1224,9 @@ static int rpmsg_socket_accept(FAR struct socket *psock,
 
   while (1)
     {
-      FAR struct rpmsg_socket_conn_s *conn = NULL;
-      irqstate_t iflags;
+      FAR struct rpmsg_socket_conn_s *conn;
 
-      iflags = spin_lock_irqsave(&server->recvlock);
-
-      if (server->next)
-        {
-          conn = server->next;
-          server->next = conn->next;
-          conn->next = NULL;
-          server->pending--;
-        }
-
-      spin_unlock_irqrestore(&server->recvlock, iflags);
-
+      conn = rpmsg_socket_remove_child(server, &server->ready);
       if (conn && conn->sendsize > 0)
         {
           newsock->s_domain = psock->s_domain;
@@ -1316,7 +1295,7 @@ static int rpmsg_socket_poll(FAR struct socket *psock,
       if (_SS_ISLISTENING(conn->sconn.s_flags))
         {
           flags = spin_lock_irqsave(&conn->recvlock);
-          if (conn->next)
+          if (!list_is_empty(&conn->ready))
             {
               eventset |= POLLIN;
             }
@@ -1808,7 +1787,6 @@ static int rpmsg_socket_close(FAR struct socket *psock)
   if (conn->backlog > 0)
     {
       FAR struct rpmsg_socket_conn_s *child;
-      FAR struct rpmsg_socket_conn_s *pend;
       irqstate_t flags;
 
       nxmutex_lock(&g_rpmsg_socket_lock);
@@ -1819,45 +1797,41 @@ static int rpmsg_socket_close(FAR struct socket *psock)
        * pointer to this listening socket which is about to be freed.
        */
 
-      flags = spin_lock_irqsave(&conn->recvlock);
-      while ((pend = conn->pendlist) != NULL)
+      /* Drain pend first: a SYNC moves a child from pend to ready, so
+       * nothing can land on a queue already drained.  Each child is taken
+       * off under the listener's lock, which is what tells a concurrent
+       * SYNC that it is no longer queued.
+       */
+
+      for (; ; )
         {
-          conn->pendlist = pend->pendnext;
-          pend->pendnext = NULL;
-          conn->pending--;
-
-          spin_lock(&pend->recvlock);
-          pend->server = NULL;
-          spin_unlock(&pend->recvlock);
-
-          spin_unlock_irqrestore(&conn->recvlock, flags);
+          child = rpmsg_socket_remove_child(conn, &conn->pend);
+          if (child == NULL)
+            {
+              break;
+            }
 
           /* A pending connection still holds the reference taken by
            * rpmsg_socket_alloc(), so clear it before destroying the
            * endpoint;  otherwise release_cb will not free it.
            */
 
-          pend->crefs = 0;
-          rpmsg_socket_destroy_ept(pend);
-          flags = spin_lock_irqsave(&conn->recvlock);
-        }
-
-      /* Drop the connections that completed the handshake but were never
-       * accepted.  Nothing else refers to them.
-       */
-
-      child = conn->next;
-      conn->next = NULL;
-      spin_unlock_irqrestore(&conn->recvlock, flags);
-
-      while (child != NULL)
-        {
-          FAR struct rpmsg_socket_conn_s *next = child->next;
-
-          child->next  = NULL;
           child->crefs = 0;
           rpmsg_socket_destroy_ept(child);
-          child = next;
+        }
+
+      /* Drain the children already waiting for accept() */
+
+      for (; ; )
+        {
+          child = rpmsg_socket_remove_child(conn, &conn->ready);
+          if (child == NULL)
+            {
+              break;
+            }
+
+          child->crefs = 0;
+          rpmsg_socket_destroy_ept(child);
         }
     }
   else
