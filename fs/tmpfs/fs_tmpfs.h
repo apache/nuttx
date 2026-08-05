@@ -166,7 +166,6 @@ struct tmpfs_file_s
   /* Remaining fields are unique to a directory object */
 
   nlink_t       tfo_nlink; /* Directory entries referring to this object */
-  uint8_t       tfo_maps;  /* Number of mappings of tfo_data */
   size_t        tfo_size;  /* Valid file size */
   FAR uint8_t  *tfo_data;  /* File data starts here */
 };
