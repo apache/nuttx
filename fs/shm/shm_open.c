@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/sched.h>
 
 #include <stdio.h>
 #include <fcntl.h>
@@ -145,7 +146,7 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
 
           /* A mapping points into the backing store, so keep it */
 
-          if (atomic_read(&object->nmaps) > 0)
+          if (mm_map_exist(get_current_mm(), inode))
             {
               nxmutex_unlock(&object->lock);
               ret = -EBUSY;

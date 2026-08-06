@@ -322,8 +322,7 @@ static int shmfs_close(FAR struct file *filep)
 static int shmfs_truncate(FAR struct file *filep, off_t length)
 {
   FAR struct shmfs_object_s *object;
-  FAR void *paddr = NULL;
-  int ret;
+  int ret = OK;
 
   if (length < 0)
     {
@@ -338,36 +337,29 @@ static int shmfs_truncate(FAR struct file *filep, off_t length)
   object = filep->f_inode->i_private;
   DEBUGASSERT(object != NULL);
 
-  ret = nxmutex_lock(&object->lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
+  nxmutex_lock(&object->lock);
 
-  if (object->paddr != NULL && object->length == length)
+  if (object->length == length)
     {
       goto out;
     }
 
-  /* A mapping points into the backing store, so it can only be replaced
-   * while the object is not mapped.
-   */
-
-  if (atomic_read(&object->nmaps) > 0)
+  if (mm_map_exist(get_current_mm(), filep->f_inode))
     {
       ret = -EBUSY;
       goto out;
     }
 
-  /* Resize by moving the data to a new buffer; the new part reads back as
-   * zeros because shmfs_alloc_buffer() clears it.  Length 0 drops the
-   * backing store.
-   */
-
-  if (length > 0)
+  if (length == 0)
     {
-      paddr = shmfs_alloc_buffer(length);
-      if (paddr == NULL)
+      shmfs_free_buffer(object);
+      filep->f_inode->i_size = 0;
+    }
+  else
+    {
+      FAR void *newpaddr = shmfs_alloc_buffer(length);
+
+      if (newpaddr == NULL)
         {
           ret = -ENOMEM;
           goto out;
@@ -375,15 +367,15 @@ static int shmfs_truncate(FAR struct file *filep, off_t length)
 
       if (object->paddr != NULL)
         {
-          shmfs_copy_buffer(paddr, object,
+          shmfs_copy_buffer(newpaddr, object,
                             MIN(object->length, (size_t)length));
         }
-    }
 
-  shmfs_free_buffer(object);
-  object->paddr  = paddr;
-  object->length = length;
-  filep->f_inode->i_size = length;
+      shmfs_free_buffer(object);
+      object->paddr = newpaddr;
+      object->length = length;
+      filep->f_inode->i_size = length;
+    }
 
 out:
   nxmutex_unlock(&object->lock);
@@ -497,23 +489,14 @@ static int shmfs_mmap(FAR struct file *filep,
   object = filep->f_inode->i_private;
   DEBUGASSERT(object != NULL);
 
-  /* Keep the inode when mmapped, increase refcount */
-
-  inode_addref(filep->f_inode);
-
-  ret = nxmutex_lock(&object->lock);
-  if (ret < 0)
-    {
-      inode_release(filep->f_inode);
-      return ret;
-    }
+  nxmutex_lock(&object->lock);
 
   /* Not truncated yet */
 
   if (object->paddr == NULL)
     {
-      ret = -EINVAL;
-      goto out;
+      nxmutex_unlock(&object->lock);
+      return -EINVAL;
     }
 
 #ifndef CONFIG_BUILD_KERNEL
@@ -524,29 +507,26 @@ static int shmfs_mmap(FAR struct file *filep,
 
   if (entry->length > ALIGN_UP(object->length, sysconf(_SC_PAGESIZE)))
     {
-      ret = -EINVAL;
-      goto out;
+      nxmutex_unlock(&object->lock);
+      return -EINVAL;
     }
 #endif
 
   ret = shmfs_map_object(object, &entry->vaddr);
-  if (ret >= 0)
-    {
-      atomic_add(&object->nmaps, 1);
-    }
 
-out:
   nxmutex_unlock(&object->lock);
 
-  if (ret >= 0 && (ret = shmfs_add_map(entry, filep->f_inode)) < 0)
+  if (ret >= 0)
     {
-      shmfs_unmap_area(nxsched_self()->group, entry->vaddr, entry->length);
-      atomic_sub(&object->nmaps, 1);
-    }
+      ret = shmfs_add_map(entry, filep->f_inode);
+      if (ret < 0)
+        {
+          shmfs_unmap_area(nxsched_self()->group, entry->vaddr,
+                           entry->length);
+          return ret;
+        }
 
-  if (ret < 0)
-    {
-      inode_release(filep->f_inode);
+      inode_addref(filep->f_inode);
     }
 
   return ret;
@@ -604,7 +584,6 @@ static int shmfs_munmap_partial(FAR struct task_group_s *group,
                                 FAR void *start, size_t length)
 {
   FAR struct mm_map_s *mm = get_group_mm(group);
-  FAR struct shmfs_object_s *object;
   FAR char *entry_end = (FAR char *)entry->vaddr + entry->length;
   FAR char *unmap_end = (FAR char *)start + length;
   off_t head;
@@ -669,9 +648,6 @@ static int shmfs_munmap_partial(FAR struct task_group_s *group,
 
       entry->length = head;
       inode_addref((FAR struct inode *)entry->priv.p);
-
-      object = ((FAR struct inode *)entry->priv.p)->i_private;
-      atomic_add(&object->nmaps, 1);
       return OK;
     }
 
@@ -704,7 +680,6 @@ static int shmfs_munmap(FAR struct task_group_s *group,
                         FAR void *start,
                         size_t length)
 {
-  FAR struct shmfs_object_s *object;
   FAR struct inode *inode;
   int ret;
 
@@ -726,9 +701,6 @@ static int shmfs_munmap(FAR struct task_group_s *group,
 
   if (ret == OK)
     {
-      object = inode->i_private;
-      atomic_sub(&object->nmaps, 1);
-
       ret = shmfs_release(inode);
     }
 
