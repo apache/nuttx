@@ -79,13 +79,6 @@ struct ftl_struct_s
   bool                  unlinked; /* The driver has been unlinked */
   FAR uint8_t          *eblock;   /* One, in-memory erase block */
   int                   oflags;
-
-#ifdef CONFIG_FTL_BBM
-  /* The block map between logic block and physical block */
-
-  FAR off_t            *lptable;
-  off_t                 lpcount;
-#endif
 };
 
 /****************************************************************************
@@ -135,83 +128,32 @@ static const struct block_operations g_bops =
  * Private Functions
  ****************************************************************************/
 
-#ifdef CONFIG_FTL_BBM
-
 /****************************************************************************
- * Name: ftl_init_map
+ * Name: ftl_destroy
  *
- * Description: Allocate logical block and physical block mapping table
- *              space, and scan the entire MTD device to establish the
- *              mapping relationship between logical block and physical
- *              good block.
+ * Description: Release all resources held by the FTL instance
  *
  ****************************************************************************/
 
-static int ftl_init_map(FAR struct ftl_struct_s *dev)
+static void ftl_destroy(FAR struct ftl_struct_s *dev)
 {
-  int j = 0;
-  int i;
-
-  if (dev->lptable == NULL)
-    {
-      dev->lptable = kmm_malloc(dev->geo.neraseblocks * sizeof(off_t));
-      if (dev->lptable == NULL)
-        {
-          return -ENOMEM;
-        }
-    }
-
-  for (i = 0; i < dev->geo.neraseblocks; i++)
-    {
-      if (!MTD_ISBAD(dev->mtd, i))
-        {
-          dev->lptable[j++] = i;
-        }
-    }
-
-  dev->lpcount = j;
-  return 0;
-}
-
-/****************************************************************************
- * Name: ftl_update_map
- *
- * Description: Update the lptable from the specified location, remap the
- *              relationship between logical blocks and physical good blocks.
- *
- ****************************************************************************/
-
-static void ftl_update_map(FAR struct ftl_struct_s *dev, off_t start)
-{
-  DEBUGASSERT(start < dev->lpcount);
-  memmove(&dev->lptable[start], &dev->lptable[start + 1],
-          (--dev->lpcount - start) * sizeof(dev->lptable[0]));
-}
-
-/****************************************************************************
- * Name: ftl_get_cblock
- *
- * Description: Get the number of consecutive eraseblocks from lptable.
- *
- ****************************************************************************/
-
-static size_t ftl_get_cblock(FAR struct ftl_struct_s *dev, off_t start,
-                             size_t count)
-{
-  off_t i;
-
-  count = MIN(count, dev->lpcount - start);
-  for (i = start; i < start + count - 1; i++)
-    {
-      if (dev->lptable[i + 1] - dev->lptable[i] != 1)
-        {
-          return i - start + 1;
-        }
-    }
-
-  return count;
-}
+#ifdef FTL_HAVE_RWBUFFER
+  rwb_uninitialize(&dev->rwb);
 #endif
+
+  if (dev->eblock)
+    {
+      kmm_free(dev->eblock);
+    }
+
+  /* Releases the bad block management wrapper if 'mtd' is one.  A device
+   * this layer did not create is left alone.
+   */
+
+  mtd_bbm_uninitialize(dev->mtd);
+
+  kmm_free(dev);
+}
 
 /****************************************************************************
  * Name: ftl_open
@@ -260,18 +202,7 @@ static int ftl_close(FAR struct inode *inode)
 
   if (--dev->refs == 0 && dev->unlinked)
     {
-#ifdef FTL_HAVE_RWBUFFER
-      rwb_uninitialize(&dev->rwb);
-#endif
-#ifdef CONFIG_FTL_BBM
-      kmm_free(dev->lptable);
-#endif
-      if (dev->eblock)
-        {
-          kmm_free(dev->eblock);
-        }
-
-      kmm_free(dev);
+      ftl_destroy(dev);
     }
 
   return ret;
@@ -281,137 +212,32 @@ static int ftl_close(FAR struct inode *inode)
  * Name: ftl_mtd_bread
  *
  * Description:
- *   Read the specified number of sectors. If mtd device is nor flash, it
- *   can be read once time. If mtd device is nand flash, it can be read one
- *   block every time and need to skip bad block until the specified number
- *   of sectors finish.
+ *   Read the specified number of sectors.  Bad block handling, if any, is
+ *   performed by the underlying MTD device (see CONFIG_FTL_BBM).
  *
  ****************************************************************************/
 
 static ssize_t ftl_mtd_bread(FAR struct ftl_struct_s *dev, off_t startblock,
                              size_t nblocks, FAR uint8_t *buffer)
 {
-#ifdef CONFIG_FTL_BBM
-  off_t mask = dev->blkper - 1;
-  size_t nread = nblocks;
-#endif
-  ssize_t ret = OK;
-
-#ifdef CONFIG_FTL_BBM
-  if (dev->lptable == NULL)
-#endif
-    {
-      ret = MTD_BREAD(dev->mtd, startblock, nblocks, buffer);
-      if (ret != nblocks)
-        {
-          ferr("ERROR: Read %zu blocks starting at block %" PRIdOFF
-               " failed: %zd\n", nblocks, startblock, ret);
-        }
-
-      return ret;
-    }
-
-#ifdef CONFIG_FTL_BBM
-  while (nblocks > 0)
-    {
-      off_t startphysicalblock;
-      off_t starteraseblock;
-      off_t offset;
-      size_t count;
-
-      starteraseblock = startblock / dev->blkper;
-      if (starteraseblock >= dev->lpcount)
-        {
-          ret = -ENOSPC;
-          break;
-        }
-
-      offset = startblock & mask;
-      count = ftl_get_cblock(dev, starteraseblock,
-                             (offset + nblocks + mask) / dev->blkper);
-      count = MIN(count * dev->blkper - offset, nblocks);
-      startphysicalblock = dev->lptable[starteraseblock] *
-                           dev->blkper + offset;
-      ret = MTD_BREAD(dev->mtd, startphysicalblock, count, buffer);
-      if (ret == count || ret == -EUCLEAN)
-        {
-          nblocks -= count;
-          startblock += count;
-          buffer += count * dev->geo.blocksize;
-        }
-      else
-        {
-          ftl_update_map(dev, starteraseblock);
-          break;
-        }
-    }
-
-  return nblocks != nread ? nread - nblocks : ret;
-#endif
-}
-
-/****************************************************************************
- * Name: ftl_mtd_bwrite
- *
- * Description:
- *   Write the specified eraseblocks. If mtd device is nor flash, it
- *   can be written once time. If mtd device is nand flash, it can be write
- *   one block every time and need to skip bad block until writing success.
- *
- ****************************************************************************/
-
-static ssize_t ftl_mtd_bwrite(FAR struct ftl_struct_s *dev, off_t startblock,
-                              FAR const uint8_t *buffer)
-{
-#ifdef CONFIG_FTL_BBM
-  off_t starteraseblock;
-#endif
   ssize_t ret;
 
-#ifdef CONFIG_FTL_BBM
-  if (dev->lptable == NULL)
-#endif
+  ret = MTD_BREAD(dev->mtd, startblock, nblocks, buffer);
+  if (ret != nblocks)
     {
-      ret = MTD_BWRITE(dev->mtd, startblock, dev->blkper, buffer);
-      if (ret != dev->blkper)
-        {
-          ferr("ERROR: Write block %" PRIdOFF " failed: %zd\n",
-               startblock, ret);
-        }
-
-      return ret;
+      ferr("ERROR: Read %zu blocks starting at block %" PRIdOFF
+           " failed: %zd\n", nblocks, startblock, ret);
     }
 
-#ifdef CONFIG_FTL_BBM
-  starteraseblock = startblock / dev->blkper;
-  while (1)
-    {
-      if (starteraseblock >= dev->lpcount)
-        {
-          return -ENOSPC;
-        }
-
-      ret = MTD_BWRITE(dev->mtd, dev->lptable[starteraseblock] * dev->blkper,
-                       dev->blkper, buffer);
-      if (ret == dev->blkper)
-        {
-          return ret;
-        }
-
-      MTD_MARKBAD(dev->mtd, dev->lptable[starteraseblock]);
-      ftl_update_map(dev, starteraseblock);
-    }
-#endif
+  return ret;
 }
 
 /****************************************************************************
  * Name: ftl_mtd_erase
  *
  * Description:
- *   Erase the specified number of sectors. If mtd device is nor flash, it
- *   can be erased once time. If mtd device is nand flash, it can be erased
- *   one block every time and need to skip bad block until the specified
- *   number of sectors finish.
+ *   Erase one erase block.  Bad block handling, if any, is performed by
+ *   the underlying MTD device (see CONFIG_FTL_BBM).
  *
  ****************************************************************************/
 
@@ -419,39 +245,39 @@ static ssize_t ftl_mtd_erase(FAR struct ftl_struct_s *dev, off_t startblock)
 {
   ssize_t ret;
 
-#ifdef CONFIG_FTL_BBM
-  if (dev->lptable == NULL)
-#endif
+  ret = MTD_ERASE(dev->mtd, startblock, 1);
+  if (ret < 0 && ret != -ENOSYS)
     {
-      ret = MTD_ERASE(dev->mtd, startblock, 1);
-      if (ret < 0 && ret != -ENOSYS)
-        {
-          ferr("ERROR: Erase block %" PRIdOFF " failed: %zd\n",
-               startblock, ret);
-          return ret;
-        }
-
-      return OK;
+      ferr("ERROR: Erase block %" PRIdOFF " failed: %zd\n",
+           startblock, ret);
+      return ret;
     }
 
-#ifdef CONFIG_FTL_BBM
-  while (1)
+  return OK;
+}
+
+/****************************************************************************
+ * Name: ftl_mtd_bwrite
+ *
+ * Description:
+ *   Write one full erase block.  Bad block handling, if any, is performed
+ *   by the underlying MTD device (see CONFIG_FTL_BBM).
+ *
+ ****************************************************************************/
+
+static ssize_t ftl_mtd_bwrite(FAR struct ftl_struct_s *dev, off_t startblock,
+                              FAR const uint8_t *buffer)
+{
+  ssize_t ret;
+
+  ret = MTD_BWRITE(dev->mtd, startblock, dev->blkper, buffer);
+  if (ret != dev->blkper)
     {
-      if (startblock >= dev->lpcount)
-        {
-          return -ENOSPC;
-        }
-
-      ret = MTD_ERASE(dev->mtd, dev->lptable[startblock], 1);
-      if (ret >= 0 || ret == -ENOSYS)
-        {
-          return OK;
-        }
-
-      MTD_MARKBAD(dev->mtd, dev->lptable[startblock]);
-      ftl_update_map(dev, startblock);
+      ferr("ERROR: Write block %" PRIdOFF " failed: %zd\n",
+           startblock, ret);
     }
-#endif
+
+  return ret;
 }
 
 /****************************************************************************
@@ -501,10 +327,7 @@ static ssize_t ftl_read(FAR struct inode *inode, unsigned char *buffer,
 }
 
 /****************************************************************************
- * Name: ftl_flush
- *
- * Description: Write the specified number of sectors
- *
+ * Name: ftl_alloc_eblock
  ****************************************************************************/
 
 static int ftl_alloc_eblock(FAR struct ftl_struct_s *dev)
@@ -553,37 +376,13 @@ static ssize_t ftl_flush_direct(FAR struct ftl_struct_s *dev,
             }
         }
 
-#ifdef CONFIG_FTL_BBM
-      if (dev->lptable == NULL)
-#endif
+      ret = MTD_BWRITE(dev->mtd, startblock, count, buffer);
+      if (ret != count)
         {
-          ret = MTD_BWRITE(dev->mtd, startblock, count, buffer);
-          if (ret != count)
-            {
-              ferr("ERROR: Write block %"PRIdOFF" failed: %zd\n",
-                   startblock, ret);
-              return ret;
-            }
+          ferr("ERROR: Write block %"PRIdOFF" failed: %zd\n",
+               startblock, ret);
+          return ret;
         }
-#ifdef CONFIG_FTL_BBM
-      else
-        {
-          if (starteraseblock >= dev->lpcount)
-            {
-              return -ENOSPC;
-            }
-
-          ret = MTD_BWRITE(dev->mtd,
-                           dev->lptable[starteraseblock] * dev->blkper
-                           + offset, count, buffer);
-          if (ret != count)
-            {
-              MTD_MARKBAD(dev->mtd, dev->lptable[starteraseblock]);
-              ftl_update_map(dev, starteraseblock);
-              continue;
-            }
-        }
-#endif
 
       remaining -= count;
       startblock += count;
@@ -607,11 +406,7 @@ static ssize_t ftl_flush(FAR void *priv, FAR const uint8_t *buffer,
   int    nbytes;
   int    ret;
 
-#ifdef CONFIG_FTL_BBM
-  if (dev->mtd->erase == NULL && dev->lptable == NULL)
-#else
   if (dev->mtd->erase == NULL)
-#endif
     {
       ret = MTD_BWRITE(dev->mtd, startblock, nblocks, buffer);
       if (ret != nblocks)
@@ -926,18 +721,7 @@ static int ftl_unlink(FAR struct inode *inode)
   dev->unlinked = true;
   if (dev->refs == 0)
     {
-#ifdef FTL_HAVE_RWBUFFER
-      rwb_uninitialize(&dev->rwb);
-#endif
-#ifdef CONFIG_FTL_BBM
-      kmm_free(dev->lptable);
-#endif
-      if (dev->eblock)
-        {
-          kmm_free(dev->eblock);
-        }
-
-      kmm_free(dev);
+      ftl_destroy(dev);
     }
 
   return OK;
@@ -964,7 +748,7 @@ int ftl_initialize_by_path(FAR const char *path, FAR struct mtd_dev_s *mtd,
                            int oflags)
 {
   struct ftl_struct_s *dev;
-  int ret = -ENOMEM;
+  int ret;
 
   /* Sanity check */
 
@@ -978,28 +762,38 @@ int ftl_initialize_by_path(FAR const char *path, FAR struct mtd_dev_s *mtd,
   /* Allocate a FTL device structure */
 
   dev = kmm_zalloc(sizeof(struct ftl_struct_s));
-  if (dev)
+  if (dev == NULL)
     {
-      /* Initialize the FTL device structure */
+      return -ENOMEM;
+    }
 
-      dev->mtd = mtd;
-      dev->oflags = oflags;
+  /* Initialize the FTL device structure.  Bad block management is added on
+   * top of the device: the wrapper hands back the device unchanged when it
+   * reports no bad blocks, so 'dev->mtd' ends up operating on a contiguous
+   * logical address space that contains good blocks only.
+   */
 
-      /* Get the device geometry. (casting to uintptr_t first eliminates
-       * complaints on some architectures where the sizeof long is different
-       * from the size of a pointer).
-       */
+  dev->oflags = oflags;
+  dev->mtd = mtd_bbm_initialize(mtd);
+  if (dev->mtd == NULL)
+    {
+      ferr("ERROR: mtd_bbm_initialize failed\n");
+      kmm_free(dev);
+      return -ENOMEM;
+    }
 
-      ret = MTD_IOCTL(mtd, MTDIOC_GEOMETRY,
-                      (unsigned long)((uintptr_t)&dev->geo));
-      if (ret < 0)
-        {
-          ferr("ERROR: MTD ioctl(MTDIOC_GEOMETRY) failed: %d\n", ret);
-          kmm_free(dev);
-          return ret;
-        }
+  /* Get the device geometry. (casting to uintptr_t first eliminates
+   * complaints on some architectures where the sizeof long is different
+   * from the size of a pointer).
+   */
 
-      /* Get the number of R/W blocks per erase block */
+  ret = MTD_IOCTL(dev->mtd, MTDIOC_GEOMETRY,
+                  (unsigned long)((uintptr_t)&dev->geo));
+  if (ret < 0)
+    {
+      ferr("ERROR: MTD ioctl(MTDIOC_GEOMETRY) failed: %d\n", ret);
+      goto err;
+    }
 
       if (dev->geo.blocksize == 0 ||
           dev->geo.erasesize < dev->geo.blocksize)
@@ -1014,61 +808,52 @@ int ftl_initialize_by_path(FAR const char *path, FAR struct mtd_dev_s *mtd,
       dev->blkper = dev->geo.erasesize / dev->geo.blocksize;
       DEBUGASSERT(dev->blkper * dev->geo.blocksize == dev->geo.erasesize);
 
-      /* Configure read-ahead/write buffering */
+  dev->blkper = dev->geo.erasesize / dev->geo.blocksize;
+  DEBUGASSERT(dev->blkper * dev->geo.blocksize == dev->geo.erasesize);
+
+  /* Configure read-ahead/write buffering */
 
 #ifdef FTL_HAVE_RWBUFFER
-      dev->rwb.blocksize     = dev->geo.blocksize;
-      dev->rwb.nblocks       = dev->geo.neraseblocks * dev->blkper;
-      dev->rwb.dev           = (FAR void *)dev;
-      dev->rwb.wrflush       = ftl_flush;
-      dev->rwb.rhreload      = ftl_reload;
+  dev->rwb.blocksize     = dev->geo.blocksize;
+  dev->rwb.nblocks       = dev->geo.neraseblocks * dev->blkper;
+  dev->rwb.dev           = (FAR void *)dev;
+  dev->rwb.wrflush       = ftl_flush;
+  dev->rwb.rhreload      = ftl_reload;
 
 #if defined(CONFIG_FTL_WRITEBUFFER)
-      dev->rwb.wrmaxblocks   = dev->blkper;
-      dev->rwb.wralignblocks = dev->blkper;
+  dev->rwb.wrmaxblocks   = dev->blkper;
+  dev->rwb.wralignblocks = dev->blkper;
 #endif
 
 #ifdef CONFIG_FTL_READAHEAD
-      dev->rwb.rhmaxblocks   = dev->blkper;
+  dev->rwb.rhmaxblocks   = dev->blkper;
 #endif
 
-      ret = rwb_initialize(&dev->rwb);
-      if (ret < 0)
-        {
-          ferr("ERROR: rwb_initialize failed: %d\n", ret);
-          kmm_free(dev);
-          return ret;
-        }
+  ret = rwb_initialize(&dev->rwb);
+  if (ret < 0)
+    {
+      ferr("ERROR: rwb_initialize failed: %d\n", ret);
+      goto err;
+    }
 #endif
 
-#ifdef CONFIG_FTL_BBM
-      if (dev->mtd->isbad != NULL)
-        {
-          ret = ftl_init_map(dev);
-          if (ret < 0)
-            {
-              goto out;
-            }
-        }
-#endif
+  /* Inode private data is a reference to the FTL device structure */
 
-      /* Inode private data is a reference to the FTL device structure */
-
-      ret = register_blockdriver(path, &g_bops, 0, dev);
-      if (ret < 0)
-        {
-          ferr("ERROR: register_blockdriver failed: %d\n", -ret);
-#ifdef CONFIG_FTL_BBM
-          kmm_free(dev->lptable);
-out:
-#endif
+  ret = register_blockdriver(path, &g_bops, 0, dev);
+  if (ret < 0)
+    {
+      ferr("ERROR: register_blockdriver failed: %d\n", -ret);
 #ifdef FTL_HAVE_RWBUFFER
-          rwb_uninitialize(&dev->rwb);
+      rwb_uninitialize(&dev->rwb);
 #endif
-          kmm_free(dev);
-        }
+      goto err;
     }
 
+  return ret;
+
+err:
+  mtd_bbm_uninitialize(dev->mtd);
+  kmm_free(dev);
   return ret;
 }
 
