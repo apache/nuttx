@@ -764,6 +764,13 @@ static inline_function
 void tcb_timer_cancel(FAR struct tcb_s *tcb)
 {
   hrtimer_cancel(&tcb->waittimer);
+
+  /* The waiter is in a task state that fails the timeout wakeup state
+   * check.  Corrupt the expiration snapshot as well, so the callback
+   * rejects itself on the next check.
+   */
+
+  tcb->waittimer.expired += INT64_MAX;
 }
 
 /****************************************************************************
