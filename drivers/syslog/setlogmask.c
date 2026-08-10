@@ -125,7 +125,7 @@ int nx_setlogmask(int mask)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SYSLOG
+#if defined(CONFIG_SYSLOG) || defined(CONFIG_BINARY_SYSLOG)
 void nx_syslog(int priority, FAR const IPTR char *fmt, ...)
 {
   va_list ap;

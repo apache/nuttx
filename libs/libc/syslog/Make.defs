@@ -24,7 +24,7 @@
 
 CSRCS += lib_openlog.c lib_setlogmask.c
 
-ifeq ($(CONFIG_SYSLOG),y)
+ifeq ($(CONFIG_SYSLOG)$(CONFIG_BINARY_SYSLOG),y)
 CSRCS += lib_syslog.c
 endif
 

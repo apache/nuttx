@@ -264,7 +264,7 @@ void syslog_ratelimit(int priority,
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SYSLOG
+#if defined(CONFIG_SYSLOG) || defined(CONFIG_BINARY_SYSLOG)
 void nx_syslog(int priority, FAR const IPTR char *fmt, ...)
      syslog_like(2, 3);
 #  ifdef __KERNEL__
