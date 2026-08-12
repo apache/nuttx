@@ -211,6 +211,11 @@ int exec_module(FAR struct binary_s *binp,
   posix_spawnattr_t kattr;
 #endif
   FAR void *stackaddr = NULL;
+#ifdef CONFIG_MM_TASK_HEAP
+  size_t heapsize = binp->heapsize;
+#else
+  size_t heapsize = 0;
+#endif
 #if defined(CONFIG_BINFMT_LOADABLE) && defined(CONFIG_BUILD_FLAT)
   FAR struct list_node *node;
 #endif
@@ -315,15 +320,17 @@ int exec_module(FAR struct binary_s *binp,
 
   if (argv && argv[0])
     {
-      ret = nxtask_init(tcb, argv[0], binp->priority, stackaddr,
-                        binp->stacksize, binp->entrypt, &argv[1],
-                        envp, actions);
+      ret = nxtask_init_with_heapsize(tcb, argv[0], binp->priority,
+                                      stackaddr, binp->stacksize,
+                                      binp->entrypt, &argv[1], envp,
+                                      actions, heapsize);
     }
   else
     {
-      ret = nxtask_init(tcb, filename, binp->priority, stackaddr,
-                        binp->stacksize, binp->entrypt, argv,
-                        envp, actions);
+      ret = nxtask_init_with_heapsize(tcb, filename, binp->priority,
+                                      stackaddr, binp->stacksize,
+                                      binp->entrypt, argv, envp, actions,
+                                      heapsize);
     }
 
   if (ret < 0)
