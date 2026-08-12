@@ -98,6 +98,9 @@ struct binary_s
 
   uint8_t priority;                    /* Task execution priority */
   size_t stacksize;                    /* Size of the stack in bytes (unallocated) */
+#ifdef CONFIG_MM_TASK_HEAP
+  size_t heapsize;                     /* Task heap size (unallocated) */
+#endif
 
 #ifdef CONFIG_BINFMT_STORE_FILENAME
   char fname[NAME_MAX];
