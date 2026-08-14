@@ -267,7 +267,7 @@ void mm_delayfreecb(FAR struct mm_heap_s *heap, FAR void *mem,
       return;
     }
 
-  if (mm_skip_operation(heap))
+  if (mm_skip_operation(heap, mem, 0))
     {
       return;
     }
@@ -296,7 +296,7 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
       return;
     }
 
-  if (mm_skip_operation(heap))
+  if (mm_skip_operation(heap, mem, 0))
     {
       return;
     }
@@ -375,15 +375,20 @@ bool mm_heap_is_forbid(FAR struct mm_heap_s *heap)
  *
  * Input Parameters:
  *   heap - The heap the operation targets.
+ *   mem  - The address of the allocation or deallocation.
+ *   size - The size of the operation.
  *
  * Returned Value:
  *   false - allow the operation to proceed.
  *
  ****************************************************************************/
 
-bool weak_function board_heap_forbid_hook(FAR struct mm_heap_s *heap)
+bool weak_function board_heap_forbid_hook(FAR struct mm_heap_s *heap,
+                                          FAR void *mem, size_t size)
 {
   UNUSED(heap);
+  UNUSED(mem);
+  UNUSED(size);
 
   return false;
 }
