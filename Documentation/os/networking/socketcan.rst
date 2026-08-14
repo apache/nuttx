@@ -201,3 +201,17 @@ Segmentation, flow control, and reassembly are handled transparently by the
 kernel. TX waits up to 15000 ms for a Flow Control frame after a First Frame
 (N_Bs); RX waits up to 1000 ms for Consecutive Frames after a First Frame
 (N_Cr).
+
+RPMsg CAN
+=========
+
+Exposes a remote CAN controller as a local SocketCAN interface over RPMsg,
+using the generic net rpmsg driver.
+
+Enable ``CONFIG_NET_RPMSG_DRV`` on both sides: the client registers the
+interface with ``net_rpmsg_drv_init(cpuname, name, NET_LL_CAN)``, and the
+side that owns the bus bridges a local SocketCAN interface with
+``net_rpmsg_bridge_init(cpuname, name, ifname)``.
+
+The remote bus follows the client interface: bringing the client up or down
+brings the far interface up or down with it.
