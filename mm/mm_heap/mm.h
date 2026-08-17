@@ -280,7 +280,7 @@ struct mm_heap_s
 
   /* Free delay list, as sometimes we can't do free immdiately. */
 
-  mm_delaylist_t delay;
+  mm_delaylist_t mm_delay;
 
   /* The is a multiple mempool of the heap */
 
@@ -294,7 +294,7 @@ struct mm_heap_s
 #endif
 
 #ifndef CONFIG_MM_HEAP_FORBID_NONE
-  atomic_t mm_heapforbid;
+  atomic_t mm_forbid;
 #endif
 
   /* Kasan is disable or enable for this heap */
@@ -360,7 +360,7 @@ void mm_addfreechunk(FAR struct mm_heap_s *heap,
 static inline_function bool mm_skip_operation(FAR struct mm_heap_s *heap,
                                               FAR void *mem, size_t size)
 {
-  if (atomic_read(&heap->mm_heapforbid) == 0)
+  if (atomic_read(&heap->mm_forbid) == 0)
     {
       return false;
     }
@@ -436,7 +436,7 @@ void mm_addfreechunk(FAR struct mm_heap_s *heap,
 static inline_function
 FAR struct mm_delayhead_s *get_delayhead(FAR struct mm_heap_s *heap)
 {
-  return &heap->delay[CPU_SETSIZE > 1 ? this_cpu() : 0];
+  return &heap->mm_delay[CPU_SETSIZE > 1 ? this_cpu() : 0];
 }
 
 #endif /* __MM_MM_HEAP_MM_H */
