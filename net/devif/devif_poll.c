@@ -321,6 +321,51 @@ static void can_loopback(FAR struct net_driver_s *dev, FAR struct iob_s *iob)
 #endif /* CONFIG_NET_CAN */
 
 /****************************************************************************
+ * Name: devif_can_send
+ *
+ * Description:
+ *   Send the CAN frame held in dev->d_iob to the driver and, when loopback
+ *   is requested, deliver a copy to the local CAN sockets.
+ *
+ * Input Parameters:
+ *   dev      - NIC Device instance holding the frame in dev->d_iob.
+ *   callback - the actual sending API provided by each NIC driver.
+ *   loopback - true to also deliver a copy of the frame to ourself.
+ *
+ * Returned Value:
+ *   Zero indicates the polling will continue, else stop the polling.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_CAN
+static int devif_can_send(FAR struct net_driver_s *dev,
+                          devif_poll_callback_t callback, bool loopback)
+{
+  FAR struct iob_s *iob = NULL;
+  int bstop;
+
+  if (loopback)
+    {
+      iob = can_iob_clone(dev);
+    }
+
+  /* The frame is always sent: the callback either sends it or, for drivers
+   * with a flat buffer, leaves it in d_iob for devif_poll() to send.  Its
+   * return value only tells whether to stop the poll.
+   */
+
+  bstop = callback(dev);
+
+  if (iob != NULL)
+    {
+      can_loopback(dev, iob);
+    }
+
+  return bstop;
+}
+#endif
+
+/****************************************************************************
  * Name: devif_poll_can_connections
  *
  * Description:
@@ -359,31 +404,13 @@ devif_poll_can_connections(FAR struct net_driver_s *dev,
 
           if (dev->d_len > 0)
             {
-              if (!IFF_IS_LOOPBACK(dev->d_flags)
+              bool loopback = !IFF_IS_LOOPBACK(dev->d_flags)
 #ifdef CONFIG_NET_CANPROTO_OPTIONS
                   && _SO_GETOPT(can_conn->sconn.s_options, CAN_RAW_LOOPBACK)
 #endif
-                 )
-                {
-                  FAR struct iob_s *iob = can_iob_clone(dev);
+                  ;
 
-                  /* The frame is always sent: the callback either sends it
-                   * or, for drivers with a flat buffer, leaves it in d_iob
-                   * for devif_poll() to send.  Its return value only tells
-                   * whether to stop the poll.
-                   */
-
-                  bstop = callback(dev);
-
-                  if (iob != NULL)
-                    {
-                      can_loopback(dev, iob);
-                    }
-                }
-              else
-                {
-                  bstop = callback(dev);
-                }
+              bstop = devif_can_send(dev, callback, loopback);
             }
         }
     }
@@ -391,7 +418,7 @@ devif_poll_can_connections(FAR struct net_driver_s *dev,
   can_conn_list_unlock();
   return bstop;
 }
-#endif /* CONFIG_NET_PKT */
+#endif /* CONFIG_NET_CAN */
 
 /****************************************************************************
  * Name: devif_poll_bluetooth_connections
@@ -951,6 +978,66 @@ static inline_function int devif_poll_neighbor(FAR struct net_driver_s *dev,
 #endif
 
 /****************************************************************************
+ * Name: devif_poll_txq
+ *
+ * Description:
+ *   Send one frame that has been queued in dev->d_txq.  The CAN stack is
+ *   the first user of this path: its poll moves all pending write buffers
+ *   of a connection into dev->d_txq and they are transmitted one by one
+ *   from here.
+ *
+ * Input Parameters:
+ *   dev      - NIC Device instance.
+ *   callback - the actual sending API provided by each NIC driver.
+ *
+ * Returned Value:
+ *   Zero indicates the polling will continue, else stop the polling.
+ *
+ * Assumptions:
+ *   This function is called from the MAC device driver with the network
+ *   locked and dev->d_txq is not empty.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_CAN
+static int devif_poll_txq(FAR struct net_driver_s *dev,
+                          devif_poll_callback_t callback)
+{
+  FAR struct iob_s *iob;
+  bool loopback;
+
+  /* Dequeue one outgoing frame from the device TX queue */
+
+  iob = iob_remove_queue(&dev->d_txq);
+  if (iob == NULL)
+    {
+      return 0;
+    }
+
+  /* Install it as the current device buffer and update lengths.  The iob
+   * may carry extra trailing data (e.g. a TX deadline appended after the
+   * frame), so d_len is the CAN frame length while d_sndlen covers the
+   * whole payload.
+   */
+
+  netdev_iob_replace(dev, iob);
+  dev->d_sndlen = iob->io_pktlen;
+  dev->d_len    = can_iob_framelen(iob);
+
+  /* Send it, cloning for loopback if the sending socket requested it */
+
+  loopback = !IFF_IS_LOOPBACK(dev->d_flags)
+#ifdef CONFIG_NET_CANPROTO_OPTIONS
+      && iob->io_conn != NULL
+      && _SO_GETOPT(iob->io_conn->s_options, CAN_RAW_LOOPBACK)
+#endif
+      ;
+
+  return devif_can_send(dev, callback, loopback);
+}
+#endif /* CONFIG_NET_CAN */
+
+/****************************************************************************
  * Name: devif_poll_connections
  *
  * Description:
@@ -991,6 +1078,21 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
 
   while (!bstop)
     {
+#ifdef CONFIG_NET_CAN
+      /* If there are frames already queued for transmission on this
+       * device, send one of them first before polling the sub protocol
+       * stacks for more.  The CAN stack moves all pending write buffers of
+       * a connection into dev->d_txq and they are sent one by one from
+       * here.
+       */
+
+      if (!IOB_QEMPTY(&dev->d_txq))
+        {
+          bstop = devif_poll_txq(dev, callback);
+          continue;
+        }
+#endif
+
       i = ffsl(dev->d_polltype);
       if (i == 0)
         {
@@ -1030,7 +1132,11 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
 #ifdef CONFIG_NET_CAN
           case CAN_POLL:
 
-            /* Check for pending CAN socket transfer */
+            /* Check for pending CAN socket transfer.  The CAN poll moves
+             * all pending TX frames of a connection into dev->d_txq; they
+             * are drained from there on the following iterations of this
+             * loop.
+             */
 
             bstop = devif_poll_can_connections(dev, callback);
             break;
