@@ -1110,7 +1110,7 @@ void tcp_free_rx_buffers(FAR struct tcp_conn_s *conn)
 #endif /* CONFIG_NET_TCP_OUT_OF_ORDER */
 
 #ifdef CONFIG_NET_TCP_SELECTIVE_ACK
-  conn->nsacks = 0;
+  tcp_sack_reset(conn);
 #endif
 }
 
