@@ -45,6 +45,7 @@
  */
 
 #define USBIP_VHCI_DEVPATH   "/dev/usbip-vhci"
+#define USBIP_STUB_DEVPATH   "/dev/usbip-stub"
 
 /* The well-known USB/IP TCP port */
 
@@ -95,6 +96,31 @@
 #define USBIPIOC_VHCI_NPORTS    _USBIPIOC(0x0003)
 #define USBIPIOC_VHCI_PORTINFO  _USBIPIOC(0x0004)
 #define USBIPIOC_VHCI_DEVLIST   _USBIPIOC(0x0005)
+
+/* /dev/usbip-stub ioctl commands *******************************************/
+
+/* USBIPIOC_STUB_NDEVS
+ *   Description: Return the number of exportable device slots.
+ *   Argument:    A pointer to a writable int.
+ *
+ * USBIPIOC_STUB_DEVINFO
+ *   Description: Return the description of one exportable device.  Returns
+ *                -ENODEV for an empty slot.
+ *   Argument:    A pointer to a struct usbip_devinfo_s with 'index' set.
+ *
+ * USBIPIOC_STUB_START
+ *   Description: Start serving the exportable devices to remote clients.
+ *   Argument:    The TCP port to listen on, or zero for USBIP_PORT.
+ *
+ * USBIPIOC_STUB_UNEXPORT
+ *   Description: Disconnect the client that imported a device.
+ *   Argument:    A pointer to a read-only struct usbip_busid_s.
+ */
+
+#define USBIPIOC_STUB_NDEVS     _USBIPIOC(0x0010)
+#define USBIPIOC_STUB_DEVINFO   _USBIPIOC(0x0011)
+#define USBIPIOC_STUB_START     _USBIPIOC(0x0012)
+#define USBIPIOC_STUB_UNEXPORT  _USBIPIOC(0x0013)
 
 /****************************************************************************
  * Public Types
@@ -169,6 +195,22 @@ struct usbip_portinfo_s
   char     busid[USBIP_BUSID_SIZE];    /* OUT: Remote bus ID */
 };
 
+/* Argument to USBIPIOC_STUB_UNEXPORT */
+
+struct usbip_busid_s
+{
+  char     busid[USBIP_BUSID_SIZE];    /* IN:  Bus ID of the device */
+};
+
+/* Argument to USBIPIOC_STUB_DEVINFO */
+
+struct usbip_devinfo_s
+{
+  int      index;                      /* IN:  0 .. ndevs - 1 */
+  bool     exported;                   /* OUT: True: currently exported */
+  struct usbip_device_s dev;           /* OUT: Device record */
+};
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -193,6 +235,23 @@ extern "C"
  ****************************************************************************/
 
 int usbip_vhci_initialize(void);
+#endif
+
+#ifdef CONFIG_USBIP_STUB
+/****************************************************************************
+ * Name: usbip_stub_initialize
+ *
+ * Description:
+ *   Register the USB/IP stub host class driver and the
+ *   USBIP_STUB_DEVPATH character device.
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success; a negated errno value is returned on
+ *   any failure.
+ *
+ ****************************************************************************/
+
+int usbip_stub_initialize(void);
 #endif
 
 #if defined(__cplusplus)

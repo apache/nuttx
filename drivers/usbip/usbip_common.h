@@ -68,6 +68,7 @@
 /* Bits of the 'transfer_flags' field */
 
 #define USBIP_XFER_ISO_ASAP        0x00000002  /* Ignore 'start_frame' */
+#define USBIP_XFER_ZLP             0x00000040  /* End OUT on a short packet */
 #define USBIP_XFER_DIR_IN          0x00000200
 
 /* Wire sizes.  The PDU is packed and unaligned on the wire, so it is always
@@ -256,6 +257,21 @@ int usbip_xfermode(FAR struct socket *psock);
 int usbip_recvhdr(FAR struct socket *psock, FAR uint8_t *pdu);
 
 /****************************************************************************
+ * Name: usbip_drain
+ *
+ * Description:
+ *   Discard exactly 'len' bytes from a connected socket.  Used when a PDU
+ *   carries a payload that cannot be delivered, since leaving it in the
+ *   stream would desynchronize every subsequent PDU.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int usbip_drain(FAR struct socket *psock, size_t len);
+
+/****************************************************************************
  * Name: usbip_status2errno
  *
  * Description:
@@ -265,6 +281,17 @@ int usbip_recvhdr(FAR struct socket *psock, FAR uint8_t *pdu);
  ****************************************************************************/
 
 int usbip_status2errno(int32_t status);
+
+/****************************************************************************
+ * Name: usbip_errno2status
+ *
+ * Description:
+ *   Convert a negated NuttX errno value to the USB/IP status field value (a
+ *   negated errno) to report to the peer.
+ *
+ ****************************************************************************/
+
+int32_t usbip_errno2status(int err);
 
 /****************************************************************************
  * Name: usbip_send_op / usbip_recv_op
@@ -283,23 +310,25 @@ int usbip_send_op(FAR struct socket *psock, uint16_t code,
 int usbip_recv_op(FAR struct socket *psock, FAR uint16_t *code);
 
 /****************************************************************************
- * Name: usbip_recv_ndevs
+ * Name: usbip_send_ndevs / usbip_recv_ndevs
  *
  * Description:
- *   Receive the device count that follows an OP_REP_DEVLIST header.
+ *   Exchange the device count that follows an OP_REP_DEVLIST header.
  *
  * Returned Value:
  *   Zero (OK) on success, or a negated errno value on failure.
  *
  ****************************************************************************/
 
+int usbip_send_ndevs(FAR struct socket *psock, uint32_t ndevs);
 int usbip_recv_ndevs(FAR struct socket *psock, FAR uint32_t *ndevs);
 
 /****************************************************************************
- * Name: usbip_send_busid
+ * Name: usbip_send_busid / usbip_recv_busid
  *
  * Description:
- *   Send the bus ID that follows an OP_REQ_IMPORT header.
+ *   Exchange the bus ID that follows an OP_REQ_IMPORT header.  The receive
+ *   buffer must hold USBIP_BUSID_SIZE bytes and is always terminated.
  *
  * Returned Value:
  *   Zero (OK) on success, or a negated errno value on failure.
@@ -307,12 +336,13 @@ int usbip_recv_ndevs(FAR struct socket *psock, FAR uint32_t *ndevs);
  ****************************************************************************/
 
 int usbip_send_busid(FAR struct socket *psock, FAR const char *busid);
+int usbip_recv_busid(FAR struct socket *psock, FAR char *busid);
 
 /****************************************************************************
- * Name: usbip_recv_device
+ * Name: usbip_send_device / usbip_recv_device
  *
  * Description:
- *   Receive one usbip_usb_device record into a struct usbip_device_s,
+ *   Exchange one struct usbip_device_s as a usbip_usb_device record,
  *   followed by its interface records when 'ifs' is true.
  *
  * Returned Value:
@@ -320,6 +350,8 @@ int usbip_send_busid(FAR struct socket *psock, FAR const char *busid);
  *
  ****************************************************************************/
 
+int usbip_send_device(FAR struct socket *psock,
+                      FAR const struct usbip_device_s *dev, bool ifs);
 int usbip_recv_device(FAR struct socket *psock,
                       FAR struct usbip_device_s *dev, bool ifs);
 

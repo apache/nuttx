@@ -30,6 +30,11 @@ ifeq ($(CONFIG_USBIP_VHCI),y)
 CSRCS += usbip_vhci.c usbip_vhci_rx.c usbip_vhci_dev.c usbip_vhci_op.c
 endif
 
+ifeq ($(CONFIG_USBIP_STUB),y)
+CSRCS += usbip_stub.c usbip_stub_rx.c usbip_stub_tx.c usbip_stub_dev.c
+CSRCS += usbip_stub_srv.c
+endif
+
 # Include USB/IP build support
 
 DEPPATH += --dep-path usbip

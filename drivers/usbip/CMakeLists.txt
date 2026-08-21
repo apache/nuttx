@@ -31,6 +31,17 @@ if(CONFIG_USBIP)
          usbip_vhci_op.c)
   endif()
 
+  if(CONFIG_USBIP_STUB)
+    list(
+      APPEND
+      SRCS
+      usbip_stub.c
+      usbip_stub_rx.c
+      usbip_stub_tx.c
+      usbip_stub_dev.c
+      usbip_stub_srv.c)
+  endif()
+
   target_sources(drivers PRIVATE ${SRCS})
   target_include_directories(drivers PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 endif()

@@ -351,6 +351,10 @@ void drivers_initialize(void)
   usbip_vhci_initialize();
 #endif
 
+#ifdef CONFIG_USBIP_STUB
+  usbip_stub_initialize();
+#endif
+
 #if defined(CONFIG_PCI) && !defined(CONFIG_PCI_LATE_DRIVERS_REGISTER)
   pci_register_drivers();
 #endif

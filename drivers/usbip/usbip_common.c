@@ -44,6 +44,10 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* Size of the stack buffer used to discard an undeliverable payload */
+
+#define USBIP_DRAIN_BUFSIZE  64
+
 /* Which receive timeouts usbip_recv() retries */
 
 #define USBIP_WAIT_NONE      0  /* None: a handshake must not hang */
@@ -376,6 +380,30 @@ int usbip_recvhdr(FAR struct socket *psock, FAR uint8_t *pdu)
 }
 
 /****************************************************************************
+ * Name: usbip_drain
+ ****************************************************************************/
+
+int usbip_drain(FAR struct socket *psock, size_t len)
+{
+  uint8_t scratch[USBIP_DRAIN_BUFSIZE];
+
+  while (len > 0)
+    {
+      size_t chunk = MIN(len, sizeof(scratch));
+      int ret = usbip_recvall(psock, scratch, chunk);
+
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      len -= chunk;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: usbip_status2errno
  ****************************************************************************/
 
@@ -410,6 +438,43 @@ int usbip_status2errno(int32_t status)
       default:
         uwarn("WARNING: Unmapped USB/IP status %" PRId32 "\n", status);
         return -EIO;
+    }
+}
+
+/****************************************************************************
+ * Name: usbip_errno2status
+ ****************************************************************************/
+
+int32_t usbip_errno2status(int err)
+{
+  if (err >= 0)
+    {
+      return 0;
+    }
+
+  switch (err)
+    {
+      case -EPIPE:
+      case -ENODEV:
+      case -ENOENT:
+      case -ENOMEM:
+      case -EINVAL:
+      case -EXDEV:
+      case -EPROTO:
+      case -EOVERFLOW:
+      case -EILSEQ:
+      case -ECONNRESET:
+      case -ESHUTDOWN:
+      case -ETIMEDOUT:
+      case -EREMOTEIO:
+      case -ECANCELED:
+        return err;
+
+      default:
+
+        /* Report anything else as a stall, which every USB stack handles */
+
+        return -EPIPE;
     }
 }
 
@@ -463,6 +528,18 @@ int usbip_recv_op(FAR struct socket *psock, FAR uint16_t *code)
 }
 
 /****************************************************************************
+ * Name: usbip_send_ndevs
+ ****************************************************************************/
+
+int usbip_send_ndevs(FAR struct socket *psock, uint32_t ndevs)
+{
+  uint8_t buf[4];
+
+  usbip_put32(buf, ndevs);
+  return usbip_sendall(psock, buf, sizeof(buf));
+}
+
+/****************************************************************************
  * Name: usbip_recv_ndevs
  ****************************************************************************/
 
@@ -493,6 +570,78 @@ int usbip_send_busid(FAR struct socket *psock, FAR const char *busid)
   strlcpy(buf, busid, sizeof(buf));
 
   return usbip_sendall(psock, buf, sizeof(buf));
+}
+
+/****************************************************************************
+ * Name: usbip_recv_busid
+ ****************************************************************************/
+
+int usbip_recv_busid(FAR struct socket *psock, FAR char *busid)
+{
+  int ret;
+
+  ret = usbip_recv(psock, busid, USBIP_BUSID_SIZE, USBIP_WAIT_NONE);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  busid[USBIP_BUSID_SIZE - 1] = '\0';
+  return OK;
+}
+
+/****************************************************************************
+ * Name: usbip_send_device
+ ****************************************************************************/
+
+int usbip_send_device(FAR struct socket *psock,
+                      FAR const struct usbip_device_s *dev, bool ifs)
+{
+  uint8_t buf[USBIP_SIZEOF_DEVICE];
+  int ret;
+  int i;
+
+  memset(buf, 0, sizeof(buf));
+  strlcpy((FAR char *)buf, dev->path, USBIP_PATH_SIZE);
+  strlcpy((FAR char *)buf + USBIP_PATH_SIZE, dev->busid, USBIP_BUSID_SIZE);
+
+  usbip_put32(buf + 288, dev->busnum);
+  usbip_put32(buf + 292, dev->devnum);
+  usbip_put32(buf + 296, dev->speed);
+  usbip_put16(buf + 300, dev->idvendor);
+  usbip_put16(buf + 302, dev->idproduct);
+  usbip_put16(buf + 304, dev->bcddevice);
+
+  buf[306] = dev->dclass;
+  buf[307] = dev->dsubclass;
+  buf[308] = dev->dproto;
+  buf[309] = dev->cfgvalue;
+  buf[310] = dev->ncfgs;
+  buf[311] = dev->nifs;
+
+  ret = usbip_sendall(psock, buf, sizeof(buf));
+  if (ret < 0 || !ifs)
+    {
+      return ret;
+    }
+
+  for (i = 0; i < dev->nifs; i++)
+    {
+      uint8_t ifbuf[USBIP_SIZEOF_INTERFACE];
+
+      ifbuf[0] = dev->ifs[i].iclass;
+      ifbuf[1] = dev->ifs[i].isubclass;
+      ifbuf[2] = dev->ifs[i].iproto;
+      ifbuf[3] = 0;
+
+      ret = usbip_sendall(psock, ifbuf, sizeof(ifbuf));
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  return OK;
 }
 
 /****************************************************************************
