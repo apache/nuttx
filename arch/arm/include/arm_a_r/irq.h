@@ -513,6 +513,14 @@ static inline_function uintptr_t up_getusrsp(void *regs)
   return ptr[REG_SP];
 }
 
+/* Return the interrupted PC.  arm_a_r has no separate hardware exception
+ * frame to recover from, so when regs is NULL fall back to the saved
+ * context of the running task.
+ */
+
+#define up_getusrpc(regs) \
+    (((uint32_t *)((regs) ? (regs) : running_regs()))[REG_PC])
+
 /* Keep the IRQ flag in per-CPU memory.  TPIDRPRW stores the task pointer
  * and TPIDRURW stores the TLS base on ARMv7-A/R and later.  Earlier cores
  * need not implement these registers; leave task tracking to the scheduler

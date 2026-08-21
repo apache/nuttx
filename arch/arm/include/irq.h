@@ -92,13 +92,6 @@ extern "C"
 {
 #endif
 
-/****************************************************************************
- * Name: up_getusrpc
- ****************************************************************************/
-
-#define up_getusrpc(regs) \
-    (((uint32_t *)((regs) ? (regs) : running_regs()))[REG_PC])
-
 #endif /* __ASSEMBLY__ */
 
 #ifdef __cplusplus
