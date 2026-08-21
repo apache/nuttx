@@ -67,7 +67,7 @@ static inline int usbhost_configdesc(const uint8_t *configdesc, int desclen,
 static inline int usbhost_classbind(FAR struct usbhost_hubport_s *hport,
               FAR const uint8_t *configdesc, int desclen,
               FAR struct usbhost_id_s *id,
-              FAR struct usbhost_class_s **devclass);
+              FAR struct usbhost_class_s **devclass, bool exact);
 
 /****************************************************************************
  * Private Functions
@@ -490,7 +490,8 @@ static void usbhost_announce(FAR struct usbhost_hubport_s *hport,
 static inline int usbhost_classbind(FAR struct usbhost_hubport_s *hport,
                                     const uint8_t *configdesc, int desclen,
                                     struct usbhost_id_s *id,
-                                    FAR struct usbhost_class_s **usbclass)
+                                    FAR struct usbhost_class_s **usbclass,
+                                    bool exact)
 {
   FAR struct usbhost_class_s *devclass;
   FAR const struct usbhost_registry_s *reg;
@@ -498,7 +499,7 @@ static inline int usbhost_classbind(FAR struct usbhost_hubport_s *hport,
 
   /* Is there is a class implementation registered to support this device. */
 
-  reg = usbhost_findclass(id);
+  reg = exact ? usbhost_findclass_exact(id) : usbhost_findclass(id);
   uinfo("usbhost_findclass: %p\n", reg);
   if (reg != NULL)
     {
@@ -845,6 +846,7 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
 
       uint8_t ninterfaces = ((struct usb_cfgdesc_s *)buffer)->ninterfaces;
       uint8_t ifnum = 0;
+      bool ifbound = false;
 
       for (ifnum = 0; ifnum < ninterfaces; ifnum++)
         {
@@ -856,20 +858,34 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
               goto errout;
             }
 
-          ret = usbhost_classbind(hport, buffer, cfglen, &id, devclass);
+          /* Each bind replaces *devclass, so a wildcard class may only
+           * take the device when no interface has a driver of its own.
+           */
+
+          ret = usbhost_classbind(hport, buffer, cfglen, &id, devclass,
+                                  true);
           if (ret < 0)
             {
               uerr("ERROR: usbhost_classbind failed %d\n", ret);
             }
-#ifdef CONFIG_USBHOST_ANNOUNCE
           else
             {
-              bound = true;
+              ifbound = true;
             }
-#endif
 
           ret = OK;
         }
+
+      if (!ifbound &&
+          usbhost_configdesc(buffer, cfglen, 0, &ifnum, &id) >= 0)
+        {
+          ifbound = usbhost_classbind(hport, buffer, cfglen, &id, devclass,
+                                      false) >= 0;
+        }
+
+#ifdef CONFIG_USBHOST_ANNOUNCE
+      bound = ifbound;
+#endif
     }
   else
     {
@@ -904,7 +920,8 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
            * device.
            */
 
-          ret = usbhost_classbind(hport, buffer, cfglen, &id, devclass);
+          ret = usbhost_classbind(hport, buffer, cfglen, &id, devclass,
+                                  false);
           if (ret < 0)
             {
               uerr("ERROR: usbhost_classbind failed %d\n", ret);

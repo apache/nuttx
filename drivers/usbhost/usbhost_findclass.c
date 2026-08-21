@@ -98,34 +98,21 @@ static bool usbhost_idmatch(const struct usbhost_id_s *classid,
 }
 
 /****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: usbhost_findclass
+ * Name: usbhost_findclass_internal
  *
  * Description:
- *   Find a USB host class implementation previously registered by
- *   usbhost_registerclass().  On success, an instance of struct
- *   usbhost_registry_s will be returned.  That instance will contain all of
- *   the information that will be needed to obtain and bind a struct
- *   usbhost_class_s instance for the device.
- *
- * Input Parameters:
- *   id - Identifies the USB device class that has connect to the USB host.
- *
- * Returned Value:
- *   On success this function will return a non-NULL instance of struct
- *   usbhost_registry_s.  NULL will be returned on failure.  This function
- *   can only fail if (1) id is NULL, or (2) no USB host class is registered
- *   that matches the device class ID.
+ *   Common implementation of the registry search.  When 'wildcard' is true,
+ *   a registry entry with nids == 0 is remembered as a lowest-priority
+ *   "match anything" fallback and returned only if no entry matches the
+ *   device ID exactly.
  *
  ****************************************************************************/
 
-const struct usbhost_registry_s *usbhost_findclass(
-                                             const struct usbhost_id_s *id)
+static const struct usbhost_registry_s *
+usbhost_findclass_internal(const struct usbhost_id_s *id, bool wildcard)
 {
   struct usbhost_registry_s *usbclass;
+  struct usbhost_registry_s *fallback = NULL;
   irqstate_t flags;
   int ndx;
 
@@ -145,11 +132,25 @@ const struct usbhost_registry_s *usbhost_findclass(
 
   for (usbclass = g_classregistry; usbclass; usbclass = usbclass->flink)
     {
+      /* An entry with no IDs matches nothing exactly; it is the wildcard
+       * fallback tier.  Remember it and keep looking for an exact match.
+       */
+
+      uinfo("Checking class:%p nids:%d\n", usbclass, usbclass->nids);
+      if (usbclass->nids == 0)
+        {
+          if (wildcard)
+            {
+              fallback = usbclass;
+            }
+
+          continue;
+        }
+
       /* If the registered class supports more than one ID, subclass, or
        * protocol, then try each.
        */
 
-      uinfo("Checking class:%p nids:%d\n", usbclass, usbclass->nids);
       for (ndx = 0; ndx < usbclass->nids; ndx++)
         {
           /* Did we find a matching ID? */
@@ -164,8 +165,67 @@ const struct usbhost_registry_s *usbhost_findclass(
         }
     }
 
-  /* Not found... restore interrupts and return NULL */
+  /* No exact match... restore interrupts and return the wildcard fallback,
+   * if any.
+   */
 
   spin_unlock_irqrestore_nopreempt(&g_classregistry_lock, flags);
-  return NULL;
+  return fallback;
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: usbhost_findclass
+ *
+ * Description:
+ *   Find a USB host class implementation previously registered by
+ *   usbhost_registerclass().  On success, an instance of struct
+ *   usbhost_registry_s will be returned.  That instance will contain all of
+ *   the information that will be needed to obtain and bind a struct
+ *   usbhost_class_s instance for the device.
+ *
+ *   A registry entry with nids == 0 is a lowest-priority "match anything"
+ *   fallback: it is returned only when no registered class matches the
+ *   device ID exactly.
+ *
+ * Input Parameters:
+ *   id - Identifies the USB device class that has connect to the USB host.
+ *
+ * Returned Value:
+ *   On success this function will return a non-NULL instance of struct
+ *   usbhost_registry_s.  NULL will be returned on failure.  This function
+ *   can only fail if (1) id is NULL, or (2) no USB host class is registered
+ *   that matches the device class ID.
+ *
+ ****************************************************************************/
+
+const struct usbhost_registry_s *usbhost_findclass(
+                                             const struct usbhost_id_s *id)
+{
+  return usbhost_findclass_internal(id, true);
+}
+
+/****************************************************************************
+ * Name: usbhost_findclass_exact
+ *
+ * Description:
+ *   Like usbhost_findclass(), but never returns the wildcard fallback.
+ *   Used where the question is "is this specific device ID supported?",
+ *   such as when the composite wrapper probes each member interface.
+ *
+ * Input Parameters:
+ *   id - Identifies the USB device class that has connect to the USB host.
+ *
+ * Returned Value:
+ *   A registry entry whose ID table matches, or NULL.
+ *
+ ****************************************************************************/
+
+const struct usbhost_registry_s *usbhost_findclass_exact(
+                                             const struct usbhost_id_s *id)
+{
+  return usbhost_findclass_internal(id, false);
 }
