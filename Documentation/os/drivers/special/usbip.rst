@@ -3,8 +3,8 @@ USB/IP Device Sharing
 =====================
 
 USB/IP carries USB traffic over TCP/IP so that a device physically attached
-to one machine can be used by another. NuttX implements the client half of
-the protocol, and interoperates with the Linux ``usbip`` tools and the
+to one machine can be used by another. NuttX implements both halves of the
+protocol, and interoperates with the Linux ``usbip`` tools and the
 ``vhci-hcd`` and ``usbip-host`` kernel modules.
 
 The protocol is the one described in ``Documentation/usb/usbip_protocol.rst``
@@ -22,20 +22,33 @@ vhci (client)
   as ``CONFIG_USBHOST_CDCACM`` or ``CONFIG_USBHOST_MSC`` bind to them without
   modification.
 
+stub (server)
+  ``CONFIG_USBIP_STUB`` exports locally attached USB devices. A wildcard
+  host class driver -- a registry entry with ``nids == 0``, the
+  lowest-priority "match anything" fallback -- claims any device that no
+  specific class driver wants, caches its descriptors, and serves transfers
+  arriving over TCP with the blocking ``DRVR_`` methods through a small
+  worker pool. A device that a local class driver matches exactly stays
+  local; detaching it from that driver at runtime is not supported.
+
 User space interface
 ====================
 
-The driver owns the whole protocol, including the TCP connection. User
-space only issues ioctls on ``/dev/usbip-vhci``.
+The drivers own the whole protocol, including the TCP connections. User
+space only issues ioctls on ``/dev/usbip-vhci`` and ``/dev/usbip-stub``.
 
 ``apps/system/usbip`` is the tool that issues them::
 
   usbip list   -r <host> [-p <port>]        List a remote host's devices
+  usbip list   -l                           List local exportable devices
   usbip attach -r <host> -b <busid>         Import a device
   usbip detach -P <port>                    Release an imported device
   usbip port                                Show the virtual ports
+  usbip unexport -b <busid>                 Disconnect a device's client
+  usbip server [-p <port>]                  Start serving local devices
 
-``<host>`` is an IPv4 or IPv6 address.
+``<host>`` is an IPv4 or IPv6 address. With both families enabled, the stub
+server listens on both.
 
 Interface
 =========
@@ -51,6 +64,17 @@ Command                      Argument
 ``USBIPIOC_VHCI_NPORTS``     ``int *`` (out)
 ``USBIPIOC_VHCI_PORTINFO``   ``struct usbip_portinfo_s *`` (in/out)
 ``USBIPIOC_VHCI_DEVLIST``    ``struct usbip_devlist_s *`` (in/out)
+============================ ==============================================
+
+The stub driver registers ``/dev/usbip-stub`` and accepts:
+
+============================ ==============================================
+Command                      Argument
+============================ ==============================================
+``USBIPIOC_STUB_NDEVS``      ``int *`` (out)
+``USBIPIOC_STUB_DEVINFO``    ``struct usbip_devinfo_s *`` (in/out)
+``USBIPIOC_STUB_START``      TCP port, or zero for the default
+``USBIPIOC_STUB_UNEXPORT``   ``struct usbip_busid_s *``
 ============================ ==============================================
 
 Configuration
@@ -80,6 +104,31 @@ Configuration
 ``CONFIG_USBIP_VHCI_CANCEL_TIMEOUT``
   How long ``cancel()`` waits for the peer to acknowledge
   ``USBIP_CMD_UNLINK`` before the peer is disconnected.
+
+``CONFIG_USBIP_STUB``
+  Enable the device exporter. Requires ``CONFIG_USBHOST`` and
+  ``CONFIG_NET_TCP``.
+
+``CONFIG_USBIP_STUB_NDEVS``
+  Number of exportable device slots.
+
+``CONFIG_USBIP_STUB_NXFERS``
+  Transfer containers per exported device. One is held from the arrival of
+  a ``USBIP_CMD_SUBMIT`` until its reply is sent, so this bounds how many
+  transfers a client may queue.
+
+``CONFIG_USBIP_STUB_XFERSIZE``
+  Largest transfer passed to the host controller in one call. A longer transfer
+  from the client is issued in chunks of this size.
+
+``CONFIG_USBIP_STUB_NWORKERS``
+  Most worker threads per exported device. One serves the control endpoint
+  and one more starts for each other endpoint the client uses. Set it above
+  the number of endpoints on which the client keeps a transfer pending.
+
+``CONFIG_USBIP_STUB_BUFSIZE``
+  Most bytes the queued transfers of one exported device may hold. A larger
+  transfer is refused with ``-EOVERFLOW``.
 
 Network settings
   Set ``CONFIG_NET_TCP_WINDOW_SCALE``, ``CONFIG_NET_TCP_OUT_OF_ORDER`` and
@@ -116,6 +165,12 @@ Isochronous transfers
   per packet with that packet's length, and a lost packet is reported with
   length zero. ``DRVR_TRANSFER`` is not available on such an endpoint.
 
+Stub teardown has one owner
+  The stub's receive thread reaps the workers, drains the queues and
+  closes the socket as the last thing it does, whether the export ends by
+  a peer disconnect, a stream error or an unexport request. The unexport
+  path only forces the receive thread out of the socket and waits for it.
+
 Limitations
 ===========
 
@@ -125,6 +180,12 @@ Limitations
 - Only TCP is supported, which is all the protocol defines.
 - A hub behind a virtual port is not supported. Each virtual port hosts
   exactly one device.
+- The stub reports the requested length as ``actual_length`` for a
+  successful control IN transfer: the blocking control methods of
+  ``struct usbhost_driver_s`` do not report a transfer count. The unused
+  buffer tail is zero filled.
+- The stub cannot take a device away from a class driver that matched it
+  exactly; only devices left to the wildcard fallback are exportable.
 
 Example
 =======
