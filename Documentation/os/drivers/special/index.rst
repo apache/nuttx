@@ -49,6 +49,7 @@ following section.
   uvc.rst
   uvc_host.rst
   usbhost.rst
+  usbip.rst
   usbmisc.rst
   usbmonitor.rst
   usrsock.rst
