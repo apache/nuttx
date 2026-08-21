@@ -1,0 +1,86 @@
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config USBIP
+	bool
+	default n
+	---help---
+		Selected by USBIP_VHCI and USBIP_STUB to pull in the shared
+		USB/IP protocol codec.
+
+menu "USB/IP Support"
+
+config USBIP_VHCI
+	bool "USB/IP virtual host controller (client)"
+	default n
+	depends on USBHOST && NET && NET_TCP
+	select USBIP
+	select NET_SOCKOPTS
+	select USBHOST_HAVE_ASYNCH
+	select USBHOST_WAITER
+	---help---
+		Import USB devices exported by a remote USB/IP server and present
+		them to the NuttX USB host stack as if they were locally attached.
+		Ordinary class drivers such as USBHOST_CDCACM or USBHOST_MSC bind
+		to them without modification.
+
+		The driver connects to the server itself; see apps/system/usbip
+		for the tool that issues the /dev/usbip-vhci ioctls.
+
+if USBIP_VHCI
+
+config USBIP_VHCI_NPORTS
+	int "Number of virtual ports"
+	default 2
+	range 1 8
+	---help---
+		Each virtual port hosts one imported remote device over its own
+		TCP connection.
+
+config USBIP_VHCI_NXFERS
+	int "Preallocated transfers per port"
+	default 8
+	range 2 64
+	---help---
+		Number of in-flight transfer containers per port.  One is consumed
+		for the duration of every transfer.
+
+config USBIP_VHCI_DESCBUF
+	int "Descriptor buffer size"
+	default 512
+	range 256 4096
+	---help---
+		Size of the buffers returned by the DRVR_ALLOC method.  Enumeration
+		fails with -E2BIG if a device's configuration descriptor does not
+		fit, so do not reduce this below the largest descriptor you expect.
+
+config USBIP_VHCI_XFER_TIMEOUT
+	int "Transfer timeout (msec)"
+	default 5000
+	range 100 600000
+	---help---
+		How long a blocking transfer waits for USBIP_RET_SUBMIT before it
+		is cancelled and fails with -ETIMEDOUT.
+
+config USBIP_VHCI_CANCEL_TIMEOUT
+	int "Cancel timeout (msec)"
+	default 2000
+	range 100 600000
+	---help---
+		How long cancel() waits for the peer to answer USBIP_CMD_UNLINK.
+		A peer that does not answer in time is disconnected, so this
+		should stay well above the round trip time.
+
+config USBIP_VHCI_PRIO
+	int "Receive thread priority"
+	default 100
+
+config USBIP_VHCI_STACKSIZE
+	int "Receive thread stack size"
+	default 4096
+
+endif # USBIP_VHCI
+
+endmenu # USB/IP Support
