@@ -841,7 +841,7 @@ static int foc_notifier(FAR struct foc_dev_s *dev,
 
           nxsem_reset(&dev->statesem, 0);
         }
-      else
+      else if (sval < 0)
         {
           /* Loop until all of the waiting threads have been restarted. */
 
@@ -857,6 +857,21 @@ static int foc_notifier(FAR struct foc_dev_s *dev,
 
               sval += 1;
             }
+        }
+      else if (sval == 0)
+        {
+          /* No thread is waiting yet - buffer exactly one notification so
+           * a notifier that fires between a reader returning from
+           * FOCIOC_GET_STATE and re-entering the wait is not lost.  A
+           * lower half that notifies once per external event (rather
+           * than periodically from a PWM/ADC interrupt) never
+           * retransmits a dropped notification, which would leave the
+           * waiter blocked forever.  A count above one is still not
+           * accumulated, so a fast notifier cannot grow the semaphore
+           * unbounded.
+           */
+
+          nxsem_post(&dev->statesem);
         }
     }
 
