@@ -40,6 +40,7 @@
 #include <nuttx/circbuf.h>
 #include <nuttx/crc32.h>
 #include <nuttx/list.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/rpmsg/rpmsg.h>
 #include <nuttx/mutex.h>
 #include <nuttx/percpu.h>
@@ -108,6 +109,12 @@ struct rpmsg_socket_conn_s
 
   struct sockaddr_rpmsg          rpaddr;
   char                           nameid[RPMSG_SOCKET_NAME_LEN];
+
+  /* crefs says when to tear the connection down.  What keeps the conn in
+   * memory is counted by the endpoint inside it: the descriptors, the
+   * rpmsg device, and a listener queue holding a child.
+   */
+
   uint16_t                       crefs;
   uint32_t                       how;
 
@@ -172,6 +179,7 @@ struct rpmsg_socket_conn_s
  * Private Function Prototypes
  ****************************************************************************/
 
+static void       rpmsg_socket_ept_release(FAR struct rpmsg_endpoint *ept);
 static int        rpmsg_socket_setup(FAR struct socket *psock);
 static sockcaps_t rpmsg_socket_sockcaps(FAR struct socket *psock);
 static void       rpmsg_socket_addref(FAR struct socket *psock);
@@ -319,6 +327,14 @@ static FAR struct rpmsg_socket_conn_s *rpmsg_socket_alloc(void)
 
   list_initialize(&conn->pend);
   list_initialize(&conn->ready);
+
+  /* Held by the builder.  A conn must be releasable before it reaches
+   * rpmsg_create_ept(), which a listener never does.
+   */
+
+  rpmsg_ept_incref(&conn->ept);
+  conn->ept.priv = conn;
+  conn->ept.release_cb = rpmsg_socket_ept_release;
 
   conn->recvsize = CONFIG_NET_RPMSG_RXBUF_SIZE;
   conn->crefs = 1;
@@ -732,13 +748,12 @@ static void rpmsg_socket_ns_unbind(FAR struct rpmsg_endpoint *ept)
           spin_unlock_irqrestore_nopreempt(&server->recvlock, flags);
 
           /* conn->ept is still registered:  openamp drops its reference
-           * after this callback returns, and release_cb then frees the
-           * connection.  Clear crefs so that it actually does, and do not
-           * free here.
+           * after this callback returns.  Drop the queue's reference too;
+           * release_cb frees the connection once nothing holds it.
            */
 
-          conn->crefs = 0;
           rpmsg_destroy_ept(&conn->ept);
+          rpmsg_ept_decref(&conn->ept);
           return;
         }
 
@@ -748,21 +763,9 @@ static void rpmsg_socket_ns_unbind(FAR struct rpmsg_endpoint *ept)
 
 static void rpmsg_socket_ept_release(FAR struct rpmsg_endpoint *ept)
 {
-  FAR struct rpmsg_socket_conn_s *conn = ept->priv;
+  /* Nothing needs the conn any more */
 
-  /* Detach the ept from its rpmsg device: the conn may outlive the device
-   * when a file descriptor is still open, and a stale rdev would keep all
-   * the "if (conn->ept.rdev)" guards passing on freed memory.
-   */
-
-  ept->rdev = NULL;
-
-  /* Release conn only when close is called */
-
-  if (!conn->crefs)
-    {
-      rpmsg_socket_free(conn);
-    }
+  rpmsg_socket_free(container_of(ept, struct rpmsg_socket_conn_s, ept));
 }
 
 static void rpmsg_socket_format_name(FAR struct rpmsg_socket_conn_s *conn,
@@ -798,9 +801,7 @@ static void rpmsg_socket_device_created(FAR struct rpmsg_device *rdev,
 
   if (strcmp(conn->rpaddr.rp_cpu, rpmsg_get_cpuname(rdev)) == 0)
     {
-      conn->ept.priv = conn;
       conn->ept.ns_bound_cb = rpmsg_socket_ns_bound;
-      conn->ept.release_cb = rpmsg_socket_ept_release;
       rpmsg_socket_format_name(conn, namebuf);
 
       rpmsg_set_priority(&conn->ept, conn->priority);
@@ -895,15 +896,12 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
   ret = circbuf_resize(&new->recvbuf, server->recvsize);
   if (ret < 0)
     {
-      rpmsg_socket_free(new);
+      rpmsg_ept_decref(&new->ept);
       return;
     }
 
   new->server   = server;
   new->priority = server->priority;
-  new->ept.priv = new;
-  new->ept.release_cb = rpmsg_socket_ept_release;
-
   new->rpaddr.rp_family = AF_RPMSG;
   strlcpy(new->rpaddr.rp_cpu, rpmsg_get_cpuname(rdev),
           sizeof(new->rpaddr.rp_cpu));
@@ -929,7 +927,6 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
       nerr("Reject the connection from %s (ept:%s), max listen %d\n",
            rpmsg_get_cpuname(rdev), name, server->backlog);
       spin_unlock_irqrestore(&server->recvlock, flags);
-
       new->server = NULL;
       if (rpmsg_create_ept(&new->ept, rdev, name, RPMSG_ADDR_ANY, dest,
                            rpmsg_socket_ept_cb,
@@ -938,7 +935,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
           rpmsg_destroy_ept(&new->ept);
         }
 
-      rpmsg_socket_free(new);
+      rpmsg_ept_decref(&new->ept);
       return;
     }
 
@@ -946,6 +943,11 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
    * the listening socket is closed.
    */
 
+  /* The queue needs a reference: the child has no descriptor until
+   * accept().
+   */
+
+  rpmsg_ept_incref(&new->ept);
   list_add_tail(&server->pend, &new->node);
   server->pending++;
   spin_unlock_irqrestore(&server->recvlock, flags);
@@ -969,12 +971,14 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
     }
 
   rpmsg_socket_ns_bound(&new->ept);
+  rpmsg_ept_decref(&new->ept);
   return;
 
 errout_with_pending:
 
   /* The endpoint was never created, so nothing will call release_cb.
-   * Give the backlog slot back and drop the connection.
+   * Give the backlog slot and the queue's reference back and drop the
+   * connection.
    */
 
   flags = spin_lock_irqsave(&server->recvlock);
@@ -985,7 +989,8 @@ errout_with_pending:
     }
 
   spin_unlock_irqrestore(&server->recvlock, flags);
-  rpmsg_socket_free(new);
+  rpmsg_ept_decref(&new->ept);
+  rpmsg_ept_decref(&new->ept);
 }
 
 static void rpmsg_socket_ns_bind(FAR struct rpmsg_device *rdev,
@@ -1229,6 +1234,8 @@ static int rpmsg_socket_accept(FAR struct socket *psock,
       conn = rpmsg_socket_remove_child(server, &server->ready);
       if (conn && conn->sendsize > 0)
         {
+          /* The queue's reference becomes the descriptor's */
+
           newsock->s_domain = psock->s_domain;
           newsock->s_sockif = psock->s_sockif;
           newsock->s_type   = SOCK_STREAM;
@@ -1811,13 +1818,8 @@ static int rpmsg_socket_close(FAR struct socket *psock)
               break;
             }
 
-          /* A pending connection still holds the reference taken by
-           * rpmsg_socket_alloc(), so clear it before destroying the
-           * endpoint;  otherwise release_cb will not free it.
-           */
-
-          child->crefs = 0;
           rpmsg_socket_destroy_ept(child);
+          rpmsg_ept_decref(&child->ept);
         }
 
       /* Drain the children already waiting for accept() */
@@ -1830,8 +1832,8 @@ static int rpmsg_socket_close(FAR struct socket *psock)
               break;
             }
 
-          child->crefs = 0;
           rpmsg_socket_destroy_ept(child);
+          rpmsg_ept_decref(&child->ept);
         }
     }
   else
@@ -1843,15 +1845,10 @@ static int rpmsg_socket_close(FAR struct socket *psock)
                                 NULL);
     }
 
-  if (conn->ept.rdev)
-    {
-      rpmsg_socket_destroy_ept(conn);
-    }
-  else
-    {
-      rpmsg_socket_free(conn);
-    }
+  /* Tearing down is a no-op once the endpoint has left its device */
 
+  rpmsg_socket_destroy_ept(conn);
+  rpmsg_ept_decref(&conn->ept);
   return 0;
 }
 
