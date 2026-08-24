@@ -698,20 +698,20 @@ void motor_sobserver_pll_b16(FAR struct motor_sobserver_b16_s *o,
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi_b16(&angle, -b16PI, -b16PI);
+  angle_norm_2pi_b16(&angle, -b16PI, b16PI);
 
   delta_theta = angle - so->pll_phase;
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi_b16(&delta_theta, -b16PI, -b16PI);
+  angle_norm_2pi_b16(&delta_theta, -b16PI, b16PI);
 
   so->pll_phase += b16mulb16((o->speed + b16mulb16(so->pll_kp, delta_theta)),
                              o->per);
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi_b16(&so->pll_phase, -b16PI, -b16PI);
+  angle_norm_2pi_b16(&so->pll_phase, -b16PI, b16PI);
 
   o->speed += b16mulb16(b16mulb16(so->pll_ki, delta_theta), o->per);
 }
