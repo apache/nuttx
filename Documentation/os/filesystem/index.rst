@@ -632,6 +632,7 @@ array in ``fs/mount/fs_mount.c``.
   binfs.rst
   chroot.rst
   cromfs.rst
+  ext4.rst
   fat.rst
   fuse.rst
   hostfs.rst

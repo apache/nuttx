@@ -55,7 +55,8 @@
  */
 
 #if defined(CONFIG_FS_FAT) || defined(CONFIG_FS_ROMFS) || \
-    defined(CONFIG_FS_SMARTFS) || defined(CONFIG_FS_LITTLEFS)
+    defined(CONFIG_FS_SMARTFS) || defined(CONFIG_FS_LITTLEFS) || \
+    defined(CONFIG_FS_LWEXT4)
 #  define BDFS_SUPPORT 1
 #endif
 
@@ -109,6 +110,10 @@ extern const struct mountpt_operations g_smartfs_operations;
 extern const struct mountpt_operations g_littlefs_operations;
 #endif
 
+#ifdef CONFIG_FS_LWEXT4
+extern const struct mountpt_operations g_lwext4_operations;
+#endif
+
 static const struct fsmap_t g_bdfsmap[] =
 {
 #ifdef CONFIG_FS_FAT
@@ -122,6 +127,9 @@ static const struct fsmap_t g_bdfsmap[] =
 #endif
 #ifdef CONFIG_FS_LITTLEFS
     { "littlefs", &g_littlefs_operations },
+#endif
+#ifdef CONFIG_FS_LWEXT4
+    { "ext4", &g_lwext4_operations },
 #endif
     { NULL,   NULL },
 };
