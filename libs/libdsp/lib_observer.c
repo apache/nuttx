@@ -692,13 +692,13 @@ void motor_sobserver_pll(FAR struct motor_sobserver_f32_s *o, float angle)
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi(&angle, -M_PI_F, -M_PI_F);
+  angle_norm_2pi(&angle, -M_PI_F, M_PI_F);
 
   delta_theta = angle - so->pll_phase;
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi(&delta_theta, -M_PI_F, -M_PI_F);
+  angle_norm_2pi(&delta_theta, -M_PI_F, M_PI_F);
 
   NAN_ZERO(o->speed);
 
@@ -706,7 +706,7 @@ void motor_sobserver_pll(FAR struct motor_sobserver_f32_s *o, float angle)
 
   /* Normalize angle to range <-PI, PI> */
 
-  angle_norm_2pi(&so->pll_phase, -M_PI_F, -M_PI_F);
+  angle_norm_2pi(&so->pll_phase, -M_PI_F, M_PI_F);
 
   o->speed += so->pll_ki * delta_theta * o->per;
 }
