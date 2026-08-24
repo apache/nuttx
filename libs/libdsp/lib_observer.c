@@ -582,10 +582,10 @@ void motor_aobserver_nfo(FAR struct motor_aobserver_f32_s *o,
   float x1_dot;
   float x2_dot;
 
-  float l_ia = (3.0f / 2.0f) * phy->ind * i_ab->a;
-  float l_ib = (3.0f / 2.0f) * phy->ind * i_ab->b;
-  float r_ia = (3.0f / 2.0f) * phy->res * i_ab->a;
-  float r_ib = (3.0f / 2.0f) * phy->res * i_ab->b;
+  float l_ia = phy->ind * i_ab->a;
+  float l_ib = phy->ind * i_ab->b;
+  float r_ia = phy->res * i_ab->a;
+  float r_ib = phy->res * i_ab->b;
 
   LIBDSP_DEBUGASSERT(nfo != NULL);
 
