@@ -73,9 +73,8 @@
                                                prealloc, maxalloc, \
                                                dynalloc, throttle, \
                                                alignsize, attr) \
-  static char CONCATENATE(name, _buffer) \
-  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE] \
-  aligned_data(alignsize) attr; \
+  attr aligned_data(alignsize) static char CONCATENATE(name, _buffer) \
+  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE]; \
   static struct mempool_s name = \
     { \
       CONCATENATE(name, _buffer), \
@@ -127,9 +126,9 @@
                                                    prealloc, maxalloc, \
                                                    dynalloc, throttle, \
                                                    alignsize, attr) \
+  attr aligned_data(alignsize) \
   static DEFINE_PER_CPU_BSS_BMP(char, CONCATENATE(name, _buffer) \
-  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE]) \
-  aligned_data(alignsize) attr; \
+  [(prealloc) * MEMPOOL_REALBLOCKSIZE(blksize) + MEMPOOL_HEADER_SIZE]); \
   static DEFINE_PER_CPU_BMP(struct mempool_s, name) = \
     { \
       CONCATENATE(name, _buffer), \
