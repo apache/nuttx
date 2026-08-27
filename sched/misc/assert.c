@@ -105,6 +105,22 @@
 #  define DUMP_FORMAT " %016" PRIxPTR ""
 #endif
 
+/* up_puts() bypasses SYSLOG, so prepend the prefix here */
+
+#ifdef CONFIG_SYSLOG_PREFIX
+#  define DUMP_PREFIX "[" CONFIG_SYSLOG_PREFIX_STRING "] "
+#else
+#  define DUMP_PREFIX ""
+#endif
+
+/* up_puts() bypasses SYSLOG, so prepend the prefix here */
+
+#ifdef CONFIG_SYSLOG_PREFIX
+#  define DUMP_PREFIX "[" CONFIG_SYSLOG_PREFIX_STRING "] "
+#else
+#  define DUMP_PREFIX ""
+#endif
+
 /* Architecture can overwrite the default XCPTCONTEXT alignment */
 
 #ifndef XCPTCONTEXT_ALIGN
@@ -921,7 +937,7 @@ static void dump_mini_info(FAR uintptr_t *regs)
       up_puts("\r\n");
     }
 #else
-  up_puts("Reset board on recursive assert:\r\n");
+  up_puts(DUMP_PREFIX "Reset board on recursive assert:\r\n");
 
   for (i = 0; i < XCPTCONTEXT_REGS; i++)
     {
