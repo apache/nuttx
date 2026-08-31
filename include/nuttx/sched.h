@@ -143,6 +143,7 @@
 #define GROUP_FLAG_VFORK           (1U << 7)                      /* Bit 7: In the address environment of the vfork() parent */
 #define GROUP_FLAG_EXECED          (1U << 8)                      /* Bit 8: The process image came from exec() */
 #define GROUP_FLAG_STOPPED         (1U << 9)                      /* Bit 9: Stopped, the parent knows it */
+#define GROUP_FLAG_KERNEL          (1U << 10)                     /* Bit 10: Kernel task group (not user) */
 
 /* Values for struct child_status_s ch_flags */
 
@@ -487,6 +488,7 @@ struct task_group_s
   pid_t tg_pid;                     /* The ID of the task within the group      */
   pid_t tg_ppid;                    /* This is the ID of the parent thread      */
   uint16_t tg_flags;                /* See GROUP_FLAG_* definitions             */
+  atomic_t tg_refs;                 /* Group lifetime reference count           */
 #ifdef CONFIG_SCHED_CAPABILITIES
   uint8_t tg_caps;                  /* See PR_CAP_* definitions                 */
 #endif

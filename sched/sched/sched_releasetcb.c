@@ -46,6 +46,8 @@
 
 static void release_tcb_resources(FAR struct tcb_s *tcb)
 {
+  FAR struct task_group_s *group = tcb->group;
+
 #ifdef CONFIG_PIC
   /* Delete the task's allocated DSpace region (external modules only) */
 
@@ -74,13 +76,15 @@ static void release_tcb_resources(FAR struct tcb_s *tcb)
   addrenv_leave(tcb);
 #endif
 
-  /* Drop the group only after the stack is gone: the group owns the heap
-   * the stack is freed into.
+  /* All accesses to tcb->group are done; null it out before dropping the
+   * group reference so any subsequent stray access faults visibly rather
+   * than silently reading stale data.
    */
 
-  if (tcb->flags & TCB_FLAG_FREE_GROUP)
+  tcb->group = NULL;
+  if (group != NULL)
     {
-      group_drop(tcb->group);
+      group_drop(group);
     }
 }
 
