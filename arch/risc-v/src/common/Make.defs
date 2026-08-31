@@ -128,6 +128,10 @@ ifeq ($(CONFIG_ARCH_RV_IMSIC_PCI),y)
 CMN_CSRCS += riscv_imsic_pci.c
 endif
 
+ifneq ($(CONFIG_ARCH_RV_HAVE_PLIC)$(CONFIG_ARCH_RV_HAVE_APLIC),)
+CMN_CSRCS += riscv_irq_dispatch.c
+endif
+
 ifeq ($(CONFIG_RISCV_SEMIHOSTING_HOSTFS),y)
 CMN_ASRCS += riscv_semihost.S
 CMN_CSRCS += riscv_hostfs.c

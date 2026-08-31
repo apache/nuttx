@@ -26,7 +26,6 @@ list(
   APPEND
   SRCS
   qemu_rv_start.c
-  qemu_rv_irq_dispatch.c
   qemu_rv_irq.c
   qemu_rv_timerisr.c
   qemu_rv_allocateheap.c
