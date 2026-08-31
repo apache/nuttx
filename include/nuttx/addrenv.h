@@ -531,11 +531,11 @@ int addrenv_give(FAR struct addrenv_s *addrenv);
  *              no:  The address environment can be dropped at once
  *
  * Returned Value:
- *   None.
+ *   true if the address environment was actually destroyed, false otherwise.
  *
  ****************************************************************************/
 
-void addrenv_drop(FAR struct addrenv_s *addrenv, bool deferred);
+bool addrenv_drop(FAR struct addrenv_s *addrenv, bool deferred);
 
 #ifdef CONFIG_BUILD_KERNEL
 bool uaccess_ok(FAR const void *ptr, size_t len);
