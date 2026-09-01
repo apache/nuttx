@@ -331,8 +331,12 @@ void group_drop(FAR struct task_group_s *group)
 #endif
 
 #ifdef CONFIG_MM_TASK_HEAP
+      /* Release this group's reference to its heap; the last group using
+       * it frees it.
+       */
+
       if (group->tg_heap != NULL &&
-          (group->tg_flags & GROUP_FLAG_VFORK) == 0)
+          group_heap_release(group->tg_heap))
         {
           group_heap_uninitialize(group->tg_heap);
         }
