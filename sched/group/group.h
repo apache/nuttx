@@ -60,7 +60,7 @@ void task_initialize(void);
 /* Task group data structure management */
 
 int  group_allocate(FAR struct tcb_s *tcb, uint8_t ttype,
-                    size_t heapsize);
+                    size_t heapsize, FAR struct mm_heap_s *share);
 void group_init_rlimit(FAR struct task_group_s *group,
                        FAR struct task_group_s *parent);
 void group_initialize(FAR struct tcb_s *tcb);
@@ -71,6 +71,13 @@ void group_join(FAR struct tcb_s *tcb);
 void group_leave(FAR struct tcb_s *tcb);
 void group_drop(FAR struct task_group_s *group);
 #ifdef CONFIG_MM_TASK_HEAP
+
+#if defined(CONFIG_BUILD_PROTECTED) && defined(__KERNEL__)
+#  define GROUP_HEAP USERSPACE_HEAP
+#else
+#  define GROUP_HEAP g_mmheap
+#endif
+
 int  group_heap_initialize(FAR struct mm_heap_s **heap,
                            size_t alignment, size_t heapsize);
 int  group_heap_size(FAR struct mm_heap_s *heap);
