@@ -32,16 +32,6 @@
 #include "group/group.h"
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#if defined(CONFIG_BUILD_PROTECTED) && defined(__KERNEL__)
-#  define GROUP_HEAP (*USERSPACE->us_heap)
-#else
-#  define GROUP_HEAP g_mmheap
-#endif
-
-/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -64,9 +54,20 @@
 int group_heap_initialize(FAR struct mm_heap_s **heap,
                           size_t alignment, size_t heapsize)
 {
+  /* A heapsize of zero means use the default size, which may itself be
+   * zero to share the user heap.  The shared heap must never be
+   * uninitialized, see group_heap_uninitialize().
+   */
+
   if (heapsize == 0)
     {
       heapsize = CONFIG_MM_TASK_HEAP_DEFAULT_SIZE;
+    }
+
+  if (heapsize == 0)
+    {
+      *heap = GROUP_HEAP;
+      return OK;
     }
 
   if (alignment == 0)
@@ -90,22 +91,38 @@ int group_heap_initialize(FAR struct mm_heap_s **heap,
 }
 
 /****************************************************************************
- * Name: group_heap_size
+ * Name: group_heap_share
  *
  * Description:
- *   This function returns the size of the group heap.
- *
- * Input Parameters:
- *   heap - The heap to query.
- *
- * Returned Value:
- *   The size of the heap.
+ *   Add a reference to a task heap that another group will share.
  *
  ****************************************************************************/
 
-int group_heap_size(FAR struct mm_heap_s *heap)
+void group_heap_share(FAR struct mm_heap_s *heap)
 {
-  return mm_malloc_size(GROUP_HEAP, heap);
+  if (heap != GROUP_HEAP)
+    {
+      mm_heap_ref(heap, 1);
+    }
+}
+
+/****************************************************************************
+ * Name: group_heap_release
+ *
+ * Description:
+ *   Drop a reference to a task heap.  Returns true when this was the last
+ *   reference and the caller must uninitialize the heap.
+ *
+ ****************************************************************************/
+
+bool group_heap_release(FAR struct mm_heap_s *heap)
+{
+  if (heap == GROUP_HEAP)
+    {
+      return false;
+    }
+
+  return mm_heap_ref(heap, -1) == 0;
 }
 
 /****************************************************************************
@@ -121,6 +138,12 @@ int group_heap_size(FAR struct mm_heap_s *heap)
 
 void group_heap_uninitialize(FAR struct mm_heap_s *heap)
 {
-  mm_uninitialize(heap);
-  mm_free(GROUP_HEAP, heap);
+  if (heap != GROUP_HEAP)
+    {
+      mm_uninitialize(heap);
+      if (mm_heapmember(GROUP_HEAP, heap))
+        {
+          mm_free(GROUP_HEAP, heap);
+        }
+    }
 }

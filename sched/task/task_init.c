@@ -164,7 +164,7 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
 
   /* Create a new task group */
 
-  ret = group_allocate(tcb, tcb->flags, heapsize);
+  ret = group_allocate(tcb, tcb->flags, heapsize, NULL);
   if (ret < 0)
     {
       sched_trace_end();

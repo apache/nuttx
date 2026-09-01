@@ -187,7 +187,8 @@ static int group_inherit_chroot(FAR struct task_group_s *group,
  *
  ****************************************************************************/
 
-int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize)
+int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
+                   FAR struct mm_heap_s *share)
 {
   FAR struct task_group_s *group;
   int ret;
@@ -223,12 +224,24 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize)
 #ifdef CONFIG_MM_TASK_HEAP
   if (ttype == TCB_FLAG_TTYPE_TASK)
     {
-      ret = group_heap_initialize(&group->tg_heap,
-                                  CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
-                                  heapsize);
-      if (ret < 0)
+      if (share != NULL)
         {
-          goto errout_with_group;
+          /* The child runs in the memory image of the parent: share its
+           * heap and release it when the last group using it ends.
+           */
+
+          group->tg_heap = share;
+          group_heap_share(share);
+        }
+      else
+        {
+          ret = group_heap_initialize(&group->tg_heap,
+                                      CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                      heapsize);
+          if (ret < 0)
+            {
+              goto errout_with_group;
+            }
         }
     }
 #endif
@@ -348,10 +361,10 @@ errout_with_group:
   if (group != &g_kthread_group)
     {
 #ifdef CONFIG_MM_TASK_HEAP
-      /* The heap belongs to this group and is not shared: release it. */
+      /* Drop this group's reference to its heap. */
 
       if (group->tg_heap != NULL &&
-          (group->tg_flags & GROUP_FLAG_VFORK) == 0)
+          group_heap_release(group->tg_heap))
         {
           group_heap_uninitialize(group->tg_heap);
         }
