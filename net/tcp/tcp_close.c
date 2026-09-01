@@ -459,7 +459,7 @@ static inline int tcp_close_disconnect(FAR struct socket *psock)
       conn->flags |= TCP_CLOSE_ARRANGED;
       conn->tcpstateflags = TCP_CLOSED;
       work_queue(LPWORK, &conn->clswork, tcp_close_work, conn,
-                 HSEC2TICK(conn->timer));
+                 DSEC2TICK(conn->timer));
       conn_dev_unlock(&conn->sconn, conn->dev);
     }
   else
