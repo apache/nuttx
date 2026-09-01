@@ -134,23 +134,18 @@ int nx_unlink(FAR const char *pathname)
 
       if (inode->u.i_mops->unlink)
         {
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              pathcache_remove(pathname, PATHCACHE_SELF | PATHCACHE_PARENT);
+            }
+#endif
+
           ret = inode->u.i_mops->unlink(inode, desc.relpath);
           if (ret < 0)
             {
               goto errout_with_inode;
             }
-
-#ifdef CONFIG_FS_PATHCACHE
-          if (INODE_IS_PATHCACHE(inode))
-            {
-              /* Remove the file's own cache entry and invalidate its
-               * parent directory's cached listing (its contents changed
-               * as an entry was removed).
-               */
-
-              pathcache_remove_parent(pathname, true);
-            }
-#endif
         }
       else
         {
