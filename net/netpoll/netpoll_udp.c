@@ -36,6 +36,14 @@
 #include "inet/inet.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* How many times to retry a packet the driver refuses with -EBUSY */
+
+#define NETPOLL_UDP_TX_RETRY 8
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -297,6 +305,7 @@ ssize_t netpoll_udp_queue_send(FAR struct netpoll_s *np,
   while ((pkt = iob_remove_queue(pktq)) != NULL)
     {
       size_t pktlen = pkt->io_pktlen;
+      int    retry;
       int    err;
 
       NETDEV_TXPACKETS(&lower->netdev);
@@ -305,9 +314,21 @@ ssize_t netpoll_udp_queue_send(FAR struct netpoll_s *np,
 
       netpoll_udp_build_header(np, pkt);
 
-      /* Transmit packet */
+      /* Transmit packet.  A full device refuses it with -EBUSY without
+       * consuming it: release the finished transmissions and try again.
+       */
 
-      err = lower->ops->transmit(lower, pkt);
+      for (retry = 0; ; retry++)
+        {
+          err = lower->ops->transmit(lower, pkt);
+          if (err != -EBUSY || retry >= NETPOLL_UDP_TX_RETRY)
+            {
+              break;
+            }
+
+          lower->ops->txpoll(lower);
+        }
+
       if (err < 0)
         {
           NETDEV_TXERRORS(&lower->netdev);
