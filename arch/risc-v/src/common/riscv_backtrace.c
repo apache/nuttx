@@ -400,6 +400,7 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
   struct tcb_s *rtcb = running_task();
   struct backtrace_segment_s segments[BACKTRACE_MAX_SEGMENTS];
   struct backtrace_segment_s *segment;
+  uintreg_t *regs = NULL;
   uintptr_t *ubase;
   uintptr_t *ulimit;
   bool self = (tcb == NULL || tcb == rtcb);
@@ -422,6 +423,15 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
     {
       tcb = rtcb;
     }
+  else
+    {
+      regs = (uintreg_t *)tcb->xcp.regs;
+
+      if (regs == NULL)
+        {
+          return 0;
+        }
+    }
 
   ubase  = tcb->stack_base_ptr;
   ulimit = (uintptr_t *)((uintptr_t)tcb->stack_base_ptr +
@@ -442,9 +452,9 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
 
   segment = backtrace_new_segment(segments, &nsegments,
                                   self ? (uintptr_t *)getfp() :
-                                  (uintptr_t *)tcb->xcp.regs[REG_FP],
+                                  (uintptr_t *)regs[REG_FP],
                                   self ? NULL :
-                                  (uintptr_t *)tcb->xcp.regs[REG_EPC]);
+                                  (uintptr_t *)regs[REG_EPC]);
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 15
   if (self)
