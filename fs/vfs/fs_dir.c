@@ -261,7 +261,13 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
     {
       if (inode->u.i_mops->rewinddir != NULL)
         {
-          inode->u.i_mops->rewinddir(inode, dir);
+          int ret = inode->u.i_mops->rewinddir(inode, dir);
+
+          if (ret < 0)
+            {
+              return ret;
+            }
+
           pos = 0;
         }
       else
