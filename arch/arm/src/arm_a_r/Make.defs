@@ -60,6 +60,10 @@ ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
   CMN_CSRCS += arm_schedulesigaction.c arm_sigdeliver.c
 endif
 
+ifeq ($(CONFIG_ARCH_HAVE_BOOT_ENTRY),y)
+  CMN_ASRCS += arm_boot_image.S
+endif
+
 ifeq ($(CONFIG_LIB_SYSCALL),y)
   CMN_ASRCS += arm_dispatch_syscall.S
 endif
