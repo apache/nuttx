@@ -1465,6 +1465,7 @@ config ARCH_ARMV8A
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS if !SMP
 	select ARM_HAVE_WFE_SEV
 	select ARM_HAVE_EL3_MONITOR if ARCH_TRUSTZONE_SECURE
+	select ALARM_ARCH
 	---help---
 		ARMv8-A architecture running in AArch32 state. This is a superset
 		of ARMv7-A with additional features such as cryptography extensions
