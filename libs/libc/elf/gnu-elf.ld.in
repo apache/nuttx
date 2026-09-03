@@ -109,6 +109,13 @@ SECTIONS
       _stext = . ;
       *(.literal)
       *(.literal.*)
+#ifdef CONFIG_ARCH_TRICORE
+      /* TriCore compiler-generated startup/trap sections would otherwise
+       * be orphaned when libapps.a pulls in the SDK bring-up objects.
+       */
+
+      *(.startup)
+#endif
       *(.text)
       *(.text.*)
       *(.gnu.warning)
@@ -216,6 +223,15 @@ SECTIONS
       *(.data.*)
       *(.sdata .sdata.*)
       *(.gnu.linkonce.d*)
+#ifdef CONFIG_ARCH_TRICORE
+      /* TriCore small-data (per-core .sdataN) and zero-init data sections */
+
+      *(.sdata2)
+      *(.sdata3)
+      *(.sdata4)
+      *(.zdata)
+      *(.zdata.*)
+#endif
       . = ALIGN(SECTIONS_ALIGN);
       _edata = . ;
     } PHDR_DATA
@@ -270,6 +286,15 @@ SECTIONS
       *(.bss.*)
       *(.sbss)
       *(.sbss.*)
+#ifdef CONFIG_ARCH_TRICORE
+      /* TriCore per-core small-bss and zero-init bss sections */
+
+      *(.sbss2)
+      *(.sbss3)
+      *(.sbss4)
+      *(.zbss)
+      *(.zbss.*)
+#endif
       *(.gnu.linkonce.b*)
       *(COMMON)
       . = ALIGN(SECTIONS_ALIGN);
