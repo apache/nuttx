@@ -139,9 +139,22 @@ class Toolchain(ABC):
         link_cmd = link_cmd.replace(";", " ")
 
         link_cmd = re.sub(r"\s+-r\s+", " ", link_cmd)
-        link_cmd = re.sub(
+        link_cmd, nsub = re.subn(
             self.ld_script_pattern, self.ld_script_format.format(new_ld), link_cmd
         )
+        if nsub == 0:
+            # A FLAT module is originally linked relocatable (-r) without
+            # any linker script; append the generated one instead of
+            # silently falling back to the toolchain's internal default
+            # layout.  Suppress the C runtime startup files as well: the
+            # driver pulls crt0 in once -r is gone, and crt0 references
+            # linker-script symbols (e.g. __copy_table) that a module
+            # script never provides.
+
+            link_cmd += (
+                f" -nostartfiles -nostdlib {self.ld_script_format.format(new_ld)}"
+            )
+
         link_cmd = re.sub(r"-o\s+\S+", f"-o {out_elf}", link_cmd)
         cmd = shlex.split(link_cmd)
         original_cwd = os.getcwd()
@@ -881,7 +894,29 @@ def parse_args():
     args.indir = Path(args.indir)
     args.cc = os.environ.get("CC", "gcc")
     args.objcopy = os.environ.get("OBJCOPY", "objcopy")
-    args.cflags = list(dict.fromkeys(os.environ.get("CFLAGS", "").split()))
+
+    # The toolchain-probed INCDIR_PREFIX may be a separated "-I " on some
+    # ports (e.g. TriCore), which shell word splitting turns into a bare
+    # "-I" followed by the directory.  Deduplicating those tokens would
+    # keep a single "-I" and turn every later directory into an input
+    # file; merge each prefix with its argument first.
+
+    def merge_prefix_flags(tokens: list[str]) -> list[str]:
+        merged = []
+        i = 0
+        while i < len(tokens):
+            if tokens[i] in ("-I", "-L", "-isystem", "-iquote") and i + 1 < len(tokens):
+                merged.append(tokens[i] + tokens[i + 1])
+                i += 2
+            else:
+                merged.append(tokens[i])
+                i += 1
+
+        return merged
+
+    args.cflags = list(
+        dict.fromkeys(merge_prefix_flags(os.environ.get("CFLAGS", "").split()))
+    )
     args.ld = os.environ.get("LD", "ld")
 
     elf = elf_parse(str(args.elf))
