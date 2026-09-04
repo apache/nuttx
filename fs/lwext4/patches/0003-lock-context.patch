@@ -1,0 +1,57 @@
+From f6172fa5a3027b8ed3531dccbfa5d5aa61b40416 Mon Sep 17 00:00:00 2001
+From: jingfei <jingfei@xiaomi.com>
+Date: Fri, 4 Sep 2026 23:24:03 +0800
+Subject: [PATCH] fs/lwext4: pass the ext4_lock to os lock callbacks
+
+The ext4_lock lock/unlock callbacks took no argument, so a caller
+could only serialize all mount points on a single global lock.  Pass
+the registered struct ext4_lock back to the callbacks from
+EXT4_MP_LOCK/UNLOCK, so each mount point can install its own lock and
+recover its enclosing context with container_of(), without carrying a
+separate opaque argument.
+
+
+Signed-off-by: jingfei <jingfei@xiaomi.com>
+---
+ include/ext4.h | 4 ++--
+ src/ext4.c     | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/include/ext4.h b/include/ext4.h
+index 18e756e..2443c70 100644
+--- a/include/ext4.h
++++ b/include/ext4.h
+@@ -59,10 +59,10 @@ extern "C" {
+ struct ext4_lock {
+ 
+ 	/**@brief   Lock access to mount point.*/
+-	void (*lock)(void);
++	void (*lock)(const struct ext4_lock *lock);
+ 
+ 	/**@brief   Unlock access to mount point.*/
+-	void (*unlock)(void);
++	void (*unlock)(const struct ext4_lock *lock);
+ };
+ 
+ /********************************FILE DESCRIPTOR*****************************/
+diff --git a/src/ext4.c b/src/ext4.c
+index 96178f9..507680c 100644
+--- a/src/ext4.c
++++ b/src/ext4.c
+@@ -61,14 +61,14 @@
+ #define EXT4_MP_LOCK(_m)                                                       \
+ 	do {                                                                   \
+ 		if ((_m)->os_locks)                                            \
+-			(_m)->os_locks->lock();                                \
++			(_m)->os_locks->lock((_m)->os_locks);                  \
+ 	} while (0)
+ 
+ /**@brief   Mount point OS dependent unlock*/
+ #define EXT4_MP_UNLOCK(_m)                                                     \
+ 	do {                                                                   \
+ 		if ((_m)->os_locks)                                            \
+-			(_m)->os_locks->unlock();                              \
++			(_m)->os_locks->unlock((_m)->os_locks);                \
+ 	} while (0)
+ 
+ /**@brief   Mount point descriptor.*/
