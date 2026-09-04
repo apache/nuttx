@@ -1017,7 +1017,7 @@ static void arm_gic_init(void)
   int       err;
 
   cpu               = this_cpu();
-  g_gic_rdists[cpu] = CONFIG_GICR_BASE +
+  g_gic_rdists[cpu] = GIC_RDIST_BASE +
                       up_cpu_index() * CONFIG_GICR_OFFSET;
 
   err = gic_validate_redist_version();
