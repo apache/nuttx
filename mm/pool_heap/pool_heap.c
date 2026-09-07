@@ -325,6 +325,106 @@ void mm_initialize_pool(FAR const struct mm_heap_config_s *config,
 #endif
 
 /****************************************************************************
+ * Name: mm_uninitialize
+ *
+ * Description:
+ *   Uninitialize the selected heap data structures.
+ *
+ * Input Parameters:
+ *   heap - The heap to uninitialize
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void mm_uninitialize(FAR struct mm_heap_s *heap)
+{
+  int i;
+
+  if (heap->mm_mpool != NULL)
+    {
+      mempool_multiple_deinit(heap->mm_mpool);
+    }
+
+  for (i = 0; i < CONFIG_MM_REGIONS; i++)
+    {
+      if (heap->mm_heapstart[i] == NULL)
+        {
+          continue;
+        }
+
+      if (!heap->mm_nokasan)
+        {
+          kasan_unregister(heap->mm_heapstart[i]);
+        }
+
+      sched_note_heap_remove(heap, heap->mm_heapstart[i],
+                             (uintptr_t)heap->mm_heapend[i] -
+                             (uintptr_t)heap->mm_heapstart[i],
+                             heap->mm_curused);
+    }
+
+#if defined(CONFIG_FS_PROCFS) && (defined(CONFIG_BUILD_FLAT) || \
+    defined(__KERNEL__)) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
+  procfs_unregister_meminfo(heap->mm_procfs);
+#endif
+
+  nxrmutex_destroy(&heap->mm_lock);
+
+  if (heap->mm_allocheap)
+    {
+      lib_free(heap);
+    }
+}
+
+#ifdef CONFIG_MM_TASK_HEAP
+/****************************************************************************
+ * Name: mm_heap_ref
+ *
+ * Description:
+ *   Add a reference to a task heap and return the new count.
+ *
+ ****************************************************************************/
+
+unsigned int mm_heap_ref(FAR struct mm_heap_s *heap, int delta)
+{
+  return atomic_add(&heap->mm_refs, delta) + delta;
+}
+#endif
+
+#ifdef CONFIG_DEBUG_MM
+/****************************************************************************
+ * Name: mm_checkcorruption
+ *
+ * Description:
+ *   Stub -- the pool allocator relies on mempool integrity and exposes no
+ *   general free list to corrupt here.
+ *
+ ****************************************************************************/
+
+void mm_checkcorruption(FAR struct mm_heap_s *heap)
+{
+  UNUSED(heap);
+}
+#endif
+
+#ifdef CONFIG_FS_PROCFS_INCLUDE_PRESSURE
+/****************************************************************************
+ * Name: mm_notify_pressure
+ *
+ * Description:
+ *   Stub -- there is no free list that can report memory pressure.
+ *
+ ****************************************************************************/
+
+void mm_notify_pressure(FAR struct mm_heap_s *heap)
+{
+  UNUSED(heap);
+}
+#endif
+
+/****************************************************************************
  * Name: mm_heapmember
  *
  * Description:
@@ -480,8 +580,11 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
  * Name: mm_delayfreecb
  *
  * Description:
- *   Free mem that a caller could not release directly.  The pool allocator
- *   reclaims it immediately, so the callback is not used.
+ *   Add mem to delaylist, mem will be freed after a while.
+ *   If cb is provided, cb(mem) is invoked before the memory is released so
+ *   that any resources associated with mem (e.g. a task stack) are cleaned
+ *   up. Unlike the bump allocator, the pool allocator actually reclaims mem,
+ *   so the callback must not be dropped.
  *
  ****************************************************************************/
 
@@ -493,7 +596,11 @@ void mm_delayfreecb(FAR struct mm_heap_s *heap, FAR void *mem,
       return;
     }
 
-  UNUSED(cb);
+  if (cb != NULL)
+    {
+      cb(mem);
+    }
+
   mm_free(heap, mem);
 }
 
