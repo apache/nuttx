@@ -28,43 +28,11 @@ menuconfig RPTUN
 	bool "Remote Proc Tunnel Driver Support"
 	default n
 	select RPMSG_VIRTIO
+	select RESET_IPC
 	---help---
 		RPTUN driver is used for multi-cores' communication.
 
 if RPTUN
-
-choice RPTUN_AUTO_RESET
-	prompt "rptun auto reset peer"
-	default RPTUN_AUTO_RESET_IN_REBOOT_NOTIFIER if BMP
-	default RPTUN_AUTO_RESET_IN_PANIC_NOTIFIER
-
-config RPTUN_AUTO_RESET_DISABLE
-	bool "rptun auto reset feature disabled"
-
-config RPTUN_AUTO_RESET_IN_PANIC_NOTIFIER
-	bool "rptun panic other core in panic notifier"
-	---help---
-		Panic peer in the panic notifier and Reboot/Poweroff peer in
-		the reboot notifier. This mode is used for the case that the
-		main core do the coredump after panic all the peer cores.
-
-config RPTUN_AUTO_RESET_IN_REBOOT_NOTIFIER
-	bool "rptun panic other core in reboot notifier"
-	---help---
-		Panic/Reboot/Poweroff peer all in the reboot notifier.
-		This mode is used for the case that all the core do its
-		coredump by itself.
-
-endchoice # RPTUN_AUTO_RESET
-
-config RPTUN_REMOTE_PANIC_SILENT
-	bool "Silence syslog on remote-triggered panic"
-	default n
-	---help---
-		When a remote core asks this core to panic, set the system
-		wide log mask to LOG_NONE first, so that only the core that
-		crashed prints its crash log. The mask is not restored; a
-		coredump to syslog still prints, as it raises the mask itself.
 
 config RPTUN_BMP
 	bool "rptun bmp support"
@@ -153,10 +121,6 @@ config RPTUN_STACKSIZE
 	int "rptun stack size"
 	default 8192 if ARCH_64BIT
 	default 4096
-
-config RPTUN_STATUS_TIMEOUT_MS
-	int "rptun status timeout ms"
-	default 5000
 
 config RPTUN_LOADER
 	bool "rptun loader support"

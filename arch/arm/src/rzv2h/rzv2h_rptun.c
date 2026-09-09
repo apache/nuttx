@@ -473,7 +473,7 @@ int rzv2h_rptun_initialize(
    */
 
   ret = nxsem_tickwait_uninterruptible(
-    &priv->startup_sem, MSEC2TICK(CONFIG_RPTUN_STATUS_TIMEOUT_MS));
+    &priv->startup_sem, MSEC2TICK(CONFIG_RESET_IPC_STATUS_TIMEOUT_MS));
   if (ret < 0)
     {
       rptunwarn("startup synchronization timed out: %d\n", ret);
