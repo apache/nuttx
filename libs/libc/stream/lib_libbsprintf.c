@@ -228,17 +228,12 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
 
               /* copy the va_list member to the buffer */
 
-#  ifdef va_copy
               va_list copy;
 
               va_copy(copy, *vaf->va);
               ret = lib_bsprintf(buff + next, length - next,
                                  vaf->fmt, copy);
               va_end(copy);
-#  else
-              ret = lib_bsprintf(buff + next, length - next,
-                                 vaf->fmt, vaf->va);
-#  endif
               if (ret < 0)
                 {
                   return ret;

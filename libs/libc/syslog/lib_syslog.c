@@ -134,22 +134,11 @@ void vsyslog(int priority, FAR const IPTR char *fmt, va_list ap)
   if (info == NULL ||
       (info->ta_syslog_mask & LOG_MASK(LOG_PRI(priority))) != 0)
     {
-      /* Yes.. Perform the nx_vsyslog system call.
-       *
-       * NOTE:  The va_list parameter is passed by reference.  That is
-       * because the va_list is a structure in some compilers and passing
-       * of structures in the NuttX syscalls does not work.
-       */
-
-#ifdef va_copy
       va_list copy;
 
       va_copy(copy, ap);
       nx_vsyslog(priority, fmt, &copy);
       va_end(copy);
-#else
-      nx_vsyslog(priority, fmt, &ap);
-#endif
 
 #if defined(CONFIG_SYSLOG_OPENLOG) && !defined(__KERNEL__)
       vsyslog_perror(fmt, ap);
