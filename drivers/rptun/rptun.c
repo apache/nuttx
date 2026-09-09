@@ -33,13 +33,14 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <string.h>
-#include <sys/boardctl.h>
 #include <sys/param.h>
 #include <sys/wait.h>
 
 #include <nuttx/clock.h>
 #include <nuttx/coredump.h>
 #include <nuttx/init.h>
+#include <nuttx/reset/reset.h>
+#include <nuttx/reset/reset_ipc.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/kthread.h>
 #include <nuttx/mm/mm.h>
@@ -50,9 +51,7 @@
 #include <nuttx/rptun/rptun.h>
 #include <nuttx/vhost/vhost.h>
 #include <nuttx/virtio/virtio.h>
-#include <nuttx/panic_notifier.h>
-#include <nuttx/reboot_notifier.h>
-#include <nuttx/syslog/syslog.h>
+#include <nuttx/sched.h>
 #include <nuttx/syslog/syslog_rpmsg.h>
 #include <openamp/remoteproc_loader.h>
 #include <openamp/remoteproc_virtio.h>
@@ -64,17 +63,21 @@
 
 #define RPTUN_RETRY_PERIOD_US    1000
 
-#define RPTUN_STATUS_CHECK(s, v) (((s) & (1u << (v))) != 0)
-#define RPTUN_STATUS_SET(s, v)   ((s) |= (1u << (v)))
-#define RPTUN_REASON_GET(s)      (ffs(s) - 1u)
+/* reserved[] (uint32_t[2]) of the resource table carries the master/slave
+ * reset_ipc status, handed over as an address.
+ */
 
 #define RPTUN_RSC2STATUS(r)      \
-  ((FAR struct rptun_status_s *)&((FAR struct resource_table *)(r))->reserved[0])
+  ((uintptr_t)&((FAR struct resource_table *)(r))->reserved[0])
 
 #define rptunvbs(format, ...)    syslog(LOG_ALERT, format, ##__VA_ARGS__)
 
-#define RPTUN_STATUS_PAUSE       BOARDIOC_SOFTRESETCAUSE_MAX
-#define RPTUN_STATUS_STOP        (BOARDIOC_SOFTRESETCAUSE_MAX + 1)
+/* STOP is rptun's own: the master asks a slave to bring its channel down,
+ * without resetting the core.  reset_ipc reserves the status for its
+ * transport but leaves the meaning to us.
+ */
+
+#define RPTUN_STATUS_STOP        RESET_REASON_PRIVATE
 
 /****************************************************************************
  * Private Types
@@ -92,7 +95,8 @@ struct rptun_priv_s
   FAR struct rptun_dev_s      *dev;
   struct remoteproc           rproc;
   dq_entry_t                  entry;
-  uint32_t                    lstatus;
+  struct reset_ipc_s          reset;
+  reset_ipc_callback_t        reset_callback;
   bool                        stop;
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   bool                        unlinked;
@@ -100,7 +104,6 @@ struct rptun_priv_s
 #endif
   pid_t                       pid;
   FAR const void             *trace_va;
-  struct work_s               work;
   FAR struct mm_heap_s       *heap;
   char                        poolname[RPROC_MAX_NAME_LEN];
 };
@@ -110,12 +113,6 @@ struct rptun_store_s
   struct file file;
   FAR char   *buf;
 };
-
-begin_packed_struct struct rptun_status_s
-{
-  uint32_t master;
-  uint32_t slave;
-} end_packed_struct;
 
 /****************************************************************************
  * Private Function Prototypes
@@ -140,6 +137,8 @@ rptun_get_mem(FAR struct remoteproc *rproc,
 
 static int rptun_dev_start(FAR struct rptun_priv_s *priv);
 static int rptun_dev_stop(FAR struct remoteproc *rproc);
+static void rptun_dev_dump(FAR struct rptun_priv_s *priv,
+                           unsigned long arg);
 static int rptun_dev_ioctl(FAR struct file *filep, int cmd,
                            unsigned long arg);
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
@@ -177,13 +176,14 @@ static void rptun_unmap_buf(FAR struct virtio_device *vdev,
 static int rptun_get_shm_region(FAR struct virtio_device *vdev, uint8_t id,
                                 FAR struct virtio_shm_region *region);
 
-static void rptun_set_status_notify(FAR struct rptun_priv_s *priv,
-                                    unsigned long reason);
-
-#ifndef CONFIG_RPTUN_AUTO_RESET_DISABLE
-static int rptun_notifier(FAR struct notifier_block *block,
-                          unsigned long action, void *data);
-#endif
+static void rptun_reset_notify(FAR struct reset_ipc_s *reset);
+static int rptun_reset_set_status(FAR struct reset_ipc_s *reset,
+                                  unsigned int status);
+static void rptun_reset_handle_status(FAR struct reset_ipc_s *reset,
+                                      unsigned int status);
+static void rptun_reset_dump(FAR struct reset_ipc_s *reset);
+static void rptun_reset_register_callback(FAR struct reset_ipc_s *reset,
+                                          reset_ipc_callback_t callback);
 
 /****************************************************************************
  * Private Data
@@ -232,28 +232,19 @@ static const struct virtio_memory_ops g_rptun_mmops =
   .get_shm_region = rptun_get_shm_region,
 };
 
+static const struct reset_ipc_ops_s g_rptun_reset_ops =
+{
+  .notify            = rptun_reset_notify,
+  .set_status        = rptun_reset_set_status,
+  .handle_status     = rptun_reset_handle_status,
+  .dump              = rptun_reset_dump,
+  .register_callback = rptun_reset_register_callback,
+};
+
 static DEFINE_PER_CPU_BSS_BMP(dq_queue_t, g_rptun_priv);
 #define g_rptun_priv this_cpu_var_bmp(g_rptun_priv)
 static DEFINE_PER_CPU_BMP(rmutex_t, g_rptun_lock) = NXRMUTEX_INITIALIZER;
 #define g_rptun_lock this_cpu_var_bmp(g_rptun_lock)
-
-#ifdef CONFIG_RPTUN_AUTO_RESET_IN_PANIC_NOTIFIER
-static DEFINE_PER_CPU_BMP(struct notifier_block, g_rptun_panic_nb) =
-{
-  .notifier_call = rptun_notifier,
-  .priority = INT_MIN, /* Panic notifier should be called at the last */
-};
-#  define g_rptun_panic_nb this_cpu_var_bmp(g_rptun_panic_nb)
-#endif
-
-#ifndef CONFIG_RPTUN_AUTO_RESET_DISABLE
-static DEFINE_PER_CPU_BMP(struct notifier_block, g_rptun_reboot_nb) =
-{
-  .notifier_call = rptun_notifier,
-  .priority = INT_MIN, /* Reboot notifier should be called at the last */
-};
-#  define g_rptun_reboot_nb this_cpu_var_bmp(g_rptun_reboot_nb)
-#endif
 
 /****************************************************************************
  * Private Functions
@@ -319,7 +310,7 @@ static int rptun_stop(FAR struct remoteproc *rproc)
 
       if (ret == -ENOTSUP)
         {
-          rptun_set_status_notify(priv, RPTUN_STATUS_STOP);
+          reset_control_reset_reason(priv->reset.rstc, RPTUN_STATUS_STOP);
           ret = OK;
         }
     }
@@ -1291,63 +1282,6 @@ static int rptun_create_devices(FAR struct rptun_priv_s *priv)
   return ret;
 }
 
-static inline_function uint32_t
-rptun_get_peer_status(FAR struct rptun_priv_s *priv)
-{
-  FAR struct rptun_status_s *status =
-    RPTUN_RSC2STATUS(priv->rproc.rsc_table);
-
-  RPTUN_INVALIDATE(status, sizeof(*status));
-
-  return RPTUN_IS_MASTER(priv->dev) ?
-         status->slave : status->master;
-}
-
-static inline_function void rptun_set_status(FAR struct rptun_priv_s *priv,
-                                             unsigned long reason)
-{
-  FAR struct rptun_status_s *status;
-
-  if (priv->rproc.rsc_table == NULL)
-    {
-      return;
-    }
-
-  status = RPTUN_RSC2STATUS(priv->rproc.rsc_table);
-
-  if (RPTUN_IS_MASTER(priv->dev))
-    {
-      RPTUN_STATUS_SET(status->master, reason);
-    }
-  else
-    {
-      RPTUN_STATUS_SET(status->slave, reason);
-    }
-
-  RPTUN_FLUSH(status, sizeof(*status));
-}
-
-static void rptun_set_status_notify(FAR struct rptun_priv_s *priv,
-                                    unsigned long reason)
-{
-  rptun_set_status(priv, reason);
-  rptun_notify(&priv->rproc, RPTUN_NOTIFY_ALL);
-}
-
-#if defined(CONFIG_BOARDCTL_RESET) || defined(CONFIG_BOARDCTL_POWEROFF)
-static void rptun_boardctl_work(FAR void *arg)
-{
-  if ((unsigned long)arg == BOARDIOC_SOFTRESETCAUSE_POWEROFF)
-    {
-      boardctl(BOARDIOC_POWEROFF, 0u);
-    }
-  else
-    {
-      boardctl(BOARDIOC_RESET, (unsigned long)arg);
-    }
-}
-#endif
-
 static void rptun_stop_work(FAR void *arg)
 {
   FAR struct rptun_priv_s *priv = arg;
@@ -1355,97 +1289,97 @@ static void rptun_stop_work(FAR void *arg)
   rptun_dev_stop(&priv->rproc);
 }
 
-static void rptun_check_peer_status(FAR struct rptun_priv_s *priv)
+static void rptun_reset_notify(FAR struct reset_ipc_s *reset)
 {
-  uint32_t status;
+  FAR struct rptun_priv_s *priv =
+    container_of(reset, struct rptun_priv_s, reset);
 
-  if (priv->rproc.rsc_table == NULL)
+  RPTUN_NOTIFY(priv->dev, RPTUN_NOTIFY_ALL);
+}
+
+/****************************************************************************
+ * Name: rptun_reset_handle_status
+ *
+ * Description:
+ *   Tear the channel down on a STOP from the peer.  Any other status is
+ *   left alone.
+ *
+ ****************************************************************************/
+
+static void rptun_reset_handle_status(FAR struct reset_ipc_s *reset,
+                                      unsigned int status)
+{
+  FAR struct rptun_priv_s *priv =
+    container_of(reset, struct rptun_priv_s, reset);
+
+  if (status == RPTUN_STATUS_STOP)
     {
-      return;
-    }
-
-  status = rptun_get_peer_status(priv);
-  status = status & ~priv->lstatus;
-  priv->lstatus |= status;
-
-  if (RPTUN_STATUS_CHECK(status, RPTUN_STATUS_PAUSE))
-    {
-      int timeout = CONFIG_RPTUN_STATUS_TIMEOUT_MS;
-
-      /* Wait for the crashing core to finish printing its log */
-
-      while (timeout-- > 0 &&
-             (!RPTUN_STATUS_CHECK(status, BOARDIOC_SOFTRESETCAUSE_PANIC)))
-        {
-          status = rptun_get_peer_status(priv);
-          up_udelay(1000);
-        }
-
-      if (!RPTUN_STATUS_CHECK(status, BOARDIOC_SOFTRESETCAUSE_PANIC))
-        {
-          _emerg("FATAL: Timeout waiting for remote core panic: %s\n",
-                 RPTUN_GET_CPUNAME(priv->dev));
-          return;
-        }
-    }
-
-  if (RPTUN_STATUS_CHECK(status, BOARDIOC_SOFTRESETCAUSE_PANIC))
-    {
-      char msg[64];
-
-#ifdef CONFIG_RPTUN_REMOTE_PANIC_SILENT
-      /* Keep this passive panic out of the crashing core's log */
-
-      nx_setlogmask(LOG_NONE);
-#endif
-
-      snprintf(msg, sizeof(msg), "Panic by remote core: %s",
-               RPTUN_GET_CPUNAME(priv->dev));
-      PANIC_WITH_MSG(msg);
-    }
-  else if (RPTUN_STATUS_CHECK(status, RPTUN_STATUS_STOP))
-    {
-      /* Remote requested channel stop, stop local side.
-       * Clear rsc_table to prevent re-triggering from shared
-       * interrupt line (function returns early if rsc_table is NULL).
+      /* Repeated STOP on the shared interrupt line is filtered by the
+       * shadow that check_peer updated before invoking us.  Clear
+       * rsc_table to mark the teardown for the restart path, then defer
+       * the teardown itself since we may run in interrupt context.
        */
 
-      priv->rproc.rsc_table = NULL;
       _emerg("Stop by remote core: %s\n", RPTUN_GET_CPUNAME(priv->dev));
-      work_queue(HPWORK, &priv->work, rptun_stop_work, priv, 0);
+      priv->rproc.rsc_table = NULL;
+      work_queue(HPWORK, &priv->reset.work, rptun_stop_work, priv, 0);
     }
-  else if(status != 0u)
+}
+
+static int rptun_reset_set_status(FAR struct reset_ipc_s *reset,
+                                  unsigned int status)
+{
+  FAR struct rptun_priv_s *priv =
+    container_of(reset, struct rptun_priv_s, reset);
+
+  /* Only a reset cause maps to the platform reset op.  PAUSE and the
+   * private STOP are not causes, so fall back to the shared status word.
+   */
+
+  if (status >= BOARDIOC_SOFTRESETCAUSE_MAX ||
+      priv->dev->ops->reset == NULL)
     {
-      _emerg("FATAL: Reset by remote core: %s reason: %u\n",
-             RPTUN_GET_CPUNAME(priv->dev), RPTUN_REASON_GET(status));
-      if (RPTUN_STATUS_CHECK(status, BOARDIOC_SOFTRESETCAUSE_POWEROFF))
-        {
-#ifdef CONFIG_BOARDCTL_POWEROFF
-          work_queue(HPWORK, &priv->work, rptun_boardctl_work,
-            (FAR void *)(uintptr_t)BOARDIOC_SOFTRESETCAUSE_POWEROFF, 0);
-#else
-          rptun_set_status_notify(priv,
-            (unsigned long)BOARDIOC_SOFTRESETCAUSE_POWEROFF);
-#endif
-        }
-      else
-        {
-#ifdef CONFIG_BOARDCTL_RESET
-          work_queue(HPWORK, &priv->work, rptun_boardctl_work,
-                     (FAR void *)(uintptr_t)RPTUN_REASON_GET(status), 0);
-#else
-          rptun_set_status_notify(priv,
-            (unsigned long)RPTUN_REASON_GET(status));
-#endif
-        }
+      return -ENOTSUP;
     }
+
+  return priv->dev->ops->reset(priv->dev, status);
+}
+
+/****************************************************************************
+ * Name: rptun_reset_register_callback
+ *
+ * Description:
+ *   Keep the reset_ipc callback, so the mbox path can run it without rptun
+ *   having to reach into reset_ipc itself.
+ *
+ ****************************************************************************/
+
+static void rptun_reset_register_callback(FAR struct reset_ipc_s *reset,
+                                          reset_ipc_callback_t callback)
+{
+  FAR struct rptun_priv_s *priv =
+    container_of(reset, struct rptun_priv_s, reset);
+
+  priv->reset_callback = callback;
+}
+
+static void rptun_reset_dump(FAR struct reset_ipc_s *reset)
+{
+  FAR struct rptun_priv_s *priv =
+    container_of(reset, struct rptun_priv_s, reset);
+
+  rptun_dev_dump(priv, RPTUN_DUMP_SYSLOG);
 }
 
 static int rptun_callback(FAR void *arg, uint32_t vqid)
 {
   FAR struct rptun_priv_s *priv = arg;
 
-  rptun_check_peer_status(priv);
+  if (priv->reset_callback != NULL)
+    {
+      priv->reset_callback(&priv->reset);
+    }
+
   return remoteproc_get_notification(&priv->rproc, vqid);
 }
 
@@ -1589,6 +1523,29 @@ static int rptun_do_start(FAR struct remoteproc *rproc)
                */
 
               rptun_update_coredump_regions(priv, true);
+#endif
+
+              /* The resource table is in place, so the shared status words
+               * are addressable now.  Register before the mbox callback,
+               * which runs the callback reset_ipc hands us here.
+               */
+
+              if (reset_ipc_register(&priv->reset, &g_rptun_reset_ops,
+                                     RPTUN_GET_CPUNAME(priv->dev),
+                                     RPTUN_RSC2STATUS(rsc),
+                                     RPTUN_IS_MASTER(priv->dev)) < 0)
+                {
+                  rptunerr("rptun reset_ipc register failed\n");
+                }
+
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+              /* Secure and non-secure worlds share the CPU: pausing would
+               * stall the non-secure side too.  Marking PAUSE as handled
+               * drops it both ways.  Must follow the register above, which
+               * starts the shadow clean.
+               */
+
+              priv->reset.shadow = RESET_IPC_PAUSE;
 #endif
 
               /* Register callback to mbox for receiving remote message */
@@ -1742,70 +1699,12 @@ static int rptun_dev_stop(FAR struct remoteproc *rproc)
       rptun_update_coredump_regions(priv, false);
 #endif
       remoteproc_shutdown(rproc);
-    }
 
-  return ret;
-}
+      /* Balances the reset_ipc_register() in rptun_do_start().  Safe
+       * here: the mbox callback is already gone, so no check_peer can run.
+       */
 
-static int rptun_dev_reset(FAR struct rptun_priv_s *priv, unsigned long val)
-{
-  int timeout = CONFIG_RPTUN_STATUS_TIMEOUT_MS;
-  int ret = -ENOTSUP;
-
-  if (priv->rproc.rsc_table == NULL)
-    {
-      return -EINVAL;
-    }
-
-  if (priv->dev->ops->reset)
-    {
-      _emerg("Rptun driver reset remote %s reason: %lu\n",
-             RPTUN_GET_CPUNAME(priv->dev), val);
-      ret = priv->dev->ops->reset(priv->dev, val);
-      _emerg("Rptun driver reset remote %s ret %d\n",
-             RPTUN_GET_CPUNAME(priv->dev), ret);
-    }
-
-  if (ret == -ENOTSUP)
-    {
-      if (RPTUN_STATUS_CHECK(priv->lstatus, val))
-        {
-          rptun_set_status(priv, val);
-          return OK;
-        }
-
-      RPTUN_STATUS_SET(priv->lstatus, val);
-      rptun_set_status_notify(priv, val);
-
-      if (val == RPTUN_STATUS_PAUSE)
-        {
-          return OK;
-        }
-
-      ret = -ETIMEDOUT;
-      while (timeout-- > 0)
-        {
-          if (RPTUN_STATUS_CHECK(rptun_get_peer_status(priv), val))
-            {
-              ret = OK;
-              break;
-            }
-
-          if (timeout % 1000 == 0)
-            {
-              _emerg("Waiting %s reset, timeout left %d ms\n",
-                     RPTUN_GET_CPUNAME(priv->dev), timeout);
-            }
-
-          if (up_interrupt_context())
-            {
-              up_udelay(1000);
-            }
-          else
-            {
-              nxsig_usleep(1000);
-            }
-        }
+      reset_ipc_unregister(&priv->reset);
     }
 
   return ret;
@@ -1857,7 +1756,7 @@ static int rptun_do_ioctl(FAR struct rptun_priv_s *priv, int cmd,
         ret = rptun_dev_stop(&priv->rproc);
         break;
       case RPTUNIOC_RESET:
-        ret = rptun_dev_reset(priv, arg);
+        ret = reset_control_reset_reason(priv->reset.rstc, arg);
         break;
       case RPTUNIOC_DUMP:
         rptun_dev_dump(priv, arg);
@@ -1921,7 +1820,6 @@ static int rptun_dev_unlink(FAR struct inode *inode)
   nxrmutex_unlock(&g_rptun_lock);
 
   remoteproc_remove(&priv->rproc);
-  work_cancel_sync(HPWORK, &priv->work);
 
   /* An open file keeps the inode, and so priv, until its last close */
 
@@ -2115,51 +2013,6 @@ static metal_phys_addr_t rptun_da_to_pa(FAR struct rptun_dev_s *dev,
   return pa;
 }
 
-#ifndef CONFIG_RPTUN_AUTO_RESET_DISABLE
-static int rptun_notifier(FAR struct notifier_block *block,
-                          unsigned long action, void *data)
-{
-  unsigned long val;
-
-  if (block == &g_rptun_reboot_nb)
-    {
-      if (action == SYS_POWER_OFF)
-        {
-          val = BOARDIOC_SOFTRESETCAUSE_POWEROFF;
-        }
-      else if (action == SYS_HALT)
-        {
-          val = BOARDIOC_SOFTRESETCAUSE_PANIC;
-        }
-      else
-        {
-          val = (unsigned long)data;
-        }
-
-      rptun_ioctl_foreach(NULL, RPTUNIOC_RESET, val);
-
-      if (action == SYS_HALT)
-        {
-          rptun_ioctl_foreach(NULL, RPTUNIOC_DUMP, RPTUN_DUMP_SYSLOG);
-        }
-    }
-  else if (action == PANIC_KERNEL)
-    {
-      rptun_ioctl_foreach(NULL, RPTUNIOC_RESET,
-                          (unsigned long)RPTUN_STATUS_PAUSE);
-    }
-#ifdef CONFIG_RPTUN_AUTO_RESET_IN_PANIC_NOTIFIER
-  else if (action == PANIC_KERNEL_FINAL)
-    {
-      rptun_ioctl_foreach(NULL, RPTUNIOC_RESET,
-                          (unsigned long)BOARDIOC_SOFTRESETCAUSE_PANIC);
-    }
-#endif
-
-  return 0;
-}
-#endif
-
 static void rptun_dump_vdev_rsc(FAR void *rsc, uint32_t index)
 {
   FAR struct fw_rsc_vdev *vdev = rsc;
@@ -2228,14 +2081,6 @@ int rptun_initialize(FAR struct rptun_dev_s *dev)
   priv = kmm_zalloc(sizeof(struct rptun_priv_s));
   if (priv != NULL)
     {
-#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
-      /* Secure and Non-secure worlds share the same CPU. If the
-       * secure side handles PAUSE, the CPU stalls in secure world
-       * blocking the non-secure side as well.
-       */
-
-      RPTUN_STATUS_SET(priv->lstatus, RPTUN_STATUS_PAUSE);
-#endif
       priv->dev = dev;
       priv->pid = -EINVAL;
       remoteproc_init(&priv->rproc, &g_rptun_ops, priv);
@@ -2259,13 +2104,6 @@ int rptun_initialize(FAR struct rptun_dev_s *dev)
 
           if (ret >= 0)
             {
-#ifdef CONFIG_RPTUN_AUTO_RESET_IN_PANIC_NOTIFIER
-              panic_notifier_chain_register(&g_rptun_panic_nb);
-#endif
-#ifndef CONFIG_RPTUN_AUTO_RESET_DISABLE
-              register_reboot_notifier(&g_rptun_reboot_nb);
-#endif
-
               nxrmutex_lock(&g_rptun_lock);
               dq_addlast(&priv->entry, &g_rptun_priv);
               nxrmutex_unlock(&g_rptun_lock);
