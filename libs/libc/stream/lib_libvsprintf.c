@@ -2229,16 +2229,11 @@ str_lpad:
                     case 'V':
                       {
                         FAR struct va_format *vaf = (FAR void *)(uintptr_t)x;
-#  ifdef va_copy
                         va_list copy;
 
                         va_copy(copy, *vaf->va);
                         total_len += lib_vsprintf(stream, vaf->fmt, copy);
                         va_end(copy);
-#  else
-                        total_len += lib_vsprintf(stream, vaf->fmt,
-                                                  *vaf->va);
-#  endif
                         continue;
                       }
 

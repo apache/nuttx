@@ -58,18 +58,12 @@ void vwarn(FAR const char *fmt, va_list ap)
 #ifdef CONFIG_LIBC_PRINT_EXTENSION
   int error = get_errno();
   struct va_format vaf;
-
-#  ifdef va_copy
   va_list copy;
 
   va_copy(copy, ap);
 
   vaf.fmt = fmt;
   vaf.va  = &copy;
-#  else
-  vaf.fmt = fmt;
-  vaf.va  = &ap;
-#  endif
 
 #  ifdef CONFIG_FILE_STREAM
   fprintf(stderr, "%d: %pV: %s\n", _SCHED_GETTID(), &vaf, strerror(error));
@@ -78,9 +72,7 @@ void vwarn(FAR const char *fmt, va_list ap)
                                           &vaf, strerror(error));
 #  endif
 
-#  ifdef va_copy
   va_end(copy);
-#  endif
 #else
 #  ifdef CONFIG_FILE_STREAM
   vfprintf(stderr, fmt, ap);
@@ -98,18 +90,12 @@ void vwarnx(FAR const char *fmt, va_list ap)
 {
 #ifdef CONFIG_LIBC_PRINT_EXTENSION
   struct va_format vaf;
-
-#  ifdef va_copy
   va_list copy;
 
   va_copy(copy, ap);
 
   vaf.fmt = fmt;
   vaf.va  = &copy;
-#  else
-  vaf.fmt = fmt;
-  vaf.va  = &ap;
-#  endif
 
 #  ifdef CONFIG_FILE_STREAM
   fprintf(stderr, "%d: %pV\n", _SCHED_GETTID(), &vaf);
@@ -117,9 +103,7 @@ void vwarnx(FAR const char *fmt, va_list ap)
   dprintf(STDERR_FILENO, "%d: %pV\n", _SCHED_GETTID(), &vaf);
 #  endif
 
-#  ifdef va_copy
   va_end(copy);
-#  endif
 #else
 #  ifdef CONFIG_FILE_STREAM
   vfprintf(stderr, fmt, ap);
