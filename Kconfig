@@ -2957,6 +2957,10 @@ config TRACE_WIRELESS
 	bool "Enable tracepoints in wireless"
 	default n
 
+config TRACE_BOOT
+	bool "Enable boot/shutdown timing tracepoints"
+	default n
+
 endif #TRACE
 
 config DIAG

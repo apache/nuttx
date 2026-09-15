@@ -107,7 +107,8 @@
   X(VIDEO,       "video")       \
   X(VIRTIO,      "virtio")      \
   X(WATCHDOG,    "watchdog")    \
-  X(WIRELESS,    "wireless")
+  X(WIRELESS,    "wireless")    \
+  X(BOOT,        "boot")
 
 #define NXTAG_ENUM_ENTRY(id, name) NXTAG_##id,
 

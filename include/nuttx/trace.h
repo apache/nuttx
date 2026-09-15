@@ -27,6 +27,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <stdbool.h>
 #include <string.h>
 
 #include <nuttx/arch.h>
@@ -1621,6 +1622,47 @@
 #  define wireless_trace_async_end_track(track, name, cookie)
 #endif
 
+#ifdef CONFIG_TRACE_BOOT
+#  define boot_trace_begin() trace_begin(NXTAG_BOOT)
+#  define boot_trace_end() trace_end(NXTAG_BOOT)
+#  define boot_trace_beginex(name) trace_beginex(NXTAG_BOOT, name)
+#  define boot_trace_endex(name) trace_endex(NXTAG_BOOT, name)
+#  define boot_trace_mark(s) sched_note_mark(NXTAG_BOOT, s)
+#  define boot_trace_printf(fmt, ...) \
+     trace_printf(NXTAG_BOOT, fmt, ##__VA_ARGS__)
+#  define boot_trace_async_begin(name, cookie) \
+     trace_async_begin(NXTAG_BOOT, name, cookie)
+#  define boot_trace_async_end(name, cookie) \
+     trace_async_end(NXTAG_BOOT, name, cookie)
+#  define boot_trace_async_begin_track(track, name, cookie) \
+     trace_async_begin_track(NXTAG_BOOT, track, name, cookie)
+#  define boot_trace_async_end_track(track, name, cookie) \
+     trace_async_end_track(NXTAG_BOOT, track, name, cookie)
+#  define boot_trace_mark_once(s) \
+     do \
+       { \
+         static bool _boot_trace_done; \
+         if (!_boot_trace_done) \
+           { \
+             _boot_trace_done = true; \
+             boot_trace_mark(s); \
+           } \
+       } \
+     while (0)
+#else
+#  define boot_trace_begin()
+#  define boot_trace_end()
+#  define boot_trace_beginex(name)
+#  define boot_trace_endex(name)
+#  define boot_trace_mark(s)
+#  define boot_trace_printf(...)
+#  define boot_trace_async_begin(name, cookie)
+#  define boot_trace_async_end(name, cookie)
+#  define boot_trace_async_begin_track(track, name, cookie)
+#  define boot_trace_async_end_track(track, name, cookie)
+#  define boot_trace_mark_once(s)
+#endif
+
 /* xxx_trace_diag — per-module DFX fault reporting wrappers.
  * Controlled solely by CONFIG_DIAG via the underlying trace_diag macro.
  */
@@ -1633,6 +1675,8 @@
     trace_diag(NXTAG_BATTERY, level, id, fmt, ##__VA_ARGS__)
 #define binfmt_trace_diag(level, id, fmt, ...) \
     trace_diag(NXTAG_BINFMT, level, id, fmt, ##__VA_ARGS__)
+#define boot_trace_diag(level, id, fmt, ...) \
+    trace_diag(NXTAG_BOOT, level, id, fmt, ##__VA_ARGS__)
 #define can_trace_diag(level, id, fmt, ...) \
     trace_diag(NXTAG_CAN, level, id, fmt, ##__VA_ARGS__)
 #define capture_trace_diag(level, id, fmt, ...) \
