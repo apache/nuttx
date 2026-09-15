@@ -93,7 +93,6 @@ CHIP_CSRCS += lc823450_sleep.c
 endif
 
 ifeq ($(CONFIG_SMP),y)
-CHIP_CSRCS += lc823450_cpuidlestack.c
 CHIP_CSRCS += lc823450_smpcall.c
 CHIP_CSRCS += lc823450_cpustart.c
 endif
