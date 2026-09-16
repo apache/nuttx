@@ -176,7 +176,7 @@ struct mm_heap_s
   FAR struct procfs_meminfo_entry_s *mm_procfs;
 #endif
 
-#ifndef CONFIG_MM_HEAP_FORBID_NONE
+#ifdef CONFIG_MM_HEAP_FORBID
   atomic_t mm_forbid;
 #endif
 
@@ -241,25 +241,34 @@ static void mm_unlock(FAR struct mm_heap_s *heap);
  * Private Functions
  ****************************************************************************/
 
-#ifdef CONFIG_MM_HEAP_FORBID_NONE
+#ifndef CONFIG_MM_HEAP_FORBID
 #  define mm_skip_operation(heap, mem, size) false
 #else
 static inline_function bool mm_skip_operation(FAR struct mm_heap_s *heap,
                                               FAR void *mem, size_t size)
 {
-  if (atomic_read(&heap->mm_forbid) == 0)
+  int mask = atomic_read(&heap->mm_forbid);
+  int type;
+
+  if (mask == MM_FORBID_NONE)
     {
       return false;
     }
 
-#  if defined(CONFIG_MM_HEAP_FORBID_PANIC)
-  PANIC();
-  return true;
-#  elif defined(CONFIG_MM_HEAP_FORBID_HOOK)
+  /* Classify the operation by its (mem, size) encoding:
+   *   free:     (mem != NULL && size == 0)     -> MM_FORBID_FREE
+   *   alloc:    (mem == NULL && size != 0)     -> MM_FORBID_ALLOC
+   *   realloc:  (mem != NULL && size != 0)     -> MM_FORBID_BOTH
+   */
+
+  type = MM_FORBID_TYPE(mem, size);
+
+  if ((mask & type) == 0)
+    {
+      return false;
+    }
+
   return board_heap_forbid_hook(heap, mem, size);
-#  else
-#    error "Invalid MM_HEAP_FORBID config"
-#  endif
 }
 #endif
 
@@ -1241,30 +1250,32 @@ void mm_delayfreecb(FAR struct mm_heap_s *heap, FAR void *mem,
  * Name: mm_heap_forbid
  *
  * Description:
- *   Forbid or allow dynamic memory allocation and free.
+ *   Set the forbid mask for a heap. Any alloc/free whose type is in the
+ *   mask will invoke board_heap_forbid_hook() when attempted.
  *
  * Parameters:
- *   heap   - The heap to control.
- *   forbid - true to forbid malloc/free, false to allow.
+ *   heap - The heap to control.
+ *   mask - Bitmask of MM_FORBID_ALLOC / MM_FORBID_FREE (MM_FORBID_NONE
+ *          to allow all).
  *
  * Return:
- *   The previous forbid status.
+ *   The previous forbid mask.
  *
  ****************************************************************************/
 
-#ifndef CONFIG_MM_HEAP_FORBID_NONE
-bool mm_heap_forbid(FAR struct mm_heap_s *heap, bool forbid)
+#ifdef CONFIG_MM_HEAP_FORBID
+int mm_heap_forbid(FAR struct mm_heap_s *heap, int mask)
 {
   DEBUGASSERT(heap != NULL);
 
-  return atomic_xchg(&heap->mm_forbid, forbid) != 0;
+  return atomic_xchg(&heap->mm_forbid, mask);
 }
 
-bool mm_heap_is_forbid(FAR struct mm_heap_s *heap)
+int mm_heap_is_forbid(FAR struct mm_heap_s *heap)
 {
   DEBUGASSERT(heap != NULL);
 
-  return atomic_read(&heap->mm_forbid) != 0;
+  return atomic_read(&heap->mm_forbid);
 }
 #endif
 
@@ -1406,6 +1417,10 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
 
 #ifdef CONFIG_MM_TASK_HEAP
   (*heap)->mm_refs = 1;
+#endif
+
+#ifdef CONFIG_MM_HEAP_FORBID
+  atomic_set(&(*heap)->mm_forbid, MM_FORBID_INIT);
 #endif
 
   /* Allocate and create TLSF context */
