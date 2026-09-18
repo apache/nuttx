@@ -51,6 +51,13 @@ def try_extract(filepath) -> io.BytesIO:
     Parse log file lines, and try to extract coredump data text
     Return extracted coredump binary data or None if not found
 
+    Two console layouts are handled:
+      - syslog stream: every flush is syslog()-formatted into a
+        "[ts] [CPUx] <data>" line; the log prefix is stripped per line
+      - raw stream: the whole payload is one contiguous run without
+        line breaks, and the finish text follows the data on the same
+        line
+
     Note: if multiple core dump found in file, only the first one is extracted
     """
     in_coredump = False
@@ -66,17 +73,33 @@ def try_extract(filepath) -> io.BytesIO:
                 if coredump:
                     print("Warning: multiple core dump found.")
                     break
-            elif "Coredump finish" in line:
+                continue
+            if "Coredump finish" in line:
                 bas64 = "base64 formatted" in line
-                line = line.strip("\n\r")
-                print(f"Found Coredump finish marker at '{line}'")
+                print("Found Coredump finish marker")
+                line = line[: line.find("Coredump finish")]
+                # A raw-stream dump carries the whole payload on the
+                # same line as the finish text, followed by the finish
+                # message's own "[ts] [CPUx] func: " log prefix; base64
+                # and hex payloads contain no "[", so the first one
+                # marks the prefix start.  A syslog-stream dump was
+                # already collected per line and holds only the log
+                # prefix there, so keep the data in the former case
+                # only.
+                raw_stream = in_coredump and not coredump
                 in_coredump = False
-            elif in_coredump:
-                index = line.rfind(" ")
+                if not raw_stream:
+                    continue
+                index = line.find("[")
                 if index > 0:
-                    line = line[index + 1 :]
-                if line:
-                    coredump += line
+                    line = line[:index]
+            elif not in_coredump:
+                continue
+            index = line.rfind(" ")
+            if index > 0:
+                line = line[index + 1 :]
+            if line:
+                coredump.append(line)
 
     print(f"Found {len(coredump)} lines of coredump data")
 

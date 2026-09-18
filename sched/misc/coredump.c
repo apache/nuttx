@@ -95,7 +95,12 @@ static struct lib_lzfoutstream_s  g_lzfstream;
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-static struct lib_syslogstream_s  g_syslogstream;
+
+/* Only the crashing core writes the dump; two cores panicking at once
+ * would interleave (accepted, same as g_lzfstream).
+ */
+
+static struct lib_syslograwstream_s g_rawstream;
 #  ifdef CONFIG_BOARD_COREDUMP_BASE64STREAM
 static struct lib_base64outstream_s g_base64stream;
 #  else
@@ -821,8 +826,8 @@ static void coredump_dump_syslog(pid_t pid)
 
   /* Initialize hex output stream */
 
-  lib_syslogstream(&g_syslogstream, LOG_EMERG);
-  stream = &g_syslogstream;
+  lib_syslograwstream_open(&g_rawstream);
+  stream = &g_rawstream.common;
 #ifdef CONFIG_BOARD_COREDUMP_BASE64STREAM
   lib_base64outstream(&g_base64stream, stream);
   stream = &g_base64stream;
@@ -844,6 +849,8 @@ static void coredump_dump_syslog(pid_t pid)
   /* Do core dump */
 
   coredump(g_regions, stream, pid);
+
+  lib_syslograwstream_close(&g_rawstream);
 
 #  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   _alert("Coredump finish (Compression Enabled). %s formatted\n",
