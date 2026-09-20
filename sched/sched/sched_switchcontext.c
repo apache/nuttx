@@ -82,13 +82,13 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
   if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC &&
       from->sporadic != NULL)
     {
-      DEBUGVERIFY(nxsched_suspend_sporadic(from));
+      nxsched_suspend_sporadic(from, clock_systime_ticks());
     }
 
   if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC &&
       to->sporadic != NULL)
     {
-      DEBUGVERIFY(nxsched_resume_sporadic(to));
+      nxsched_resume_sporadic(to, clock_systime_ticks());
     }
 #endif
 

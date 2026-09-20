@@ -73,7 +73,6 @@ int process_sporadic(FAR struct tcb_s *tcb,
 
   if (ret >= 0)
     {
-      nxsched_set_policy(tcb, TCB_FLAG_SCHED_SPORADIC);
       tcb->timeslice         = budget_ticks;
 
       sporadic               = tcb->sporadic;

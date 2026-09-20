@@ -209,16 +209,6 @@ static clock_t nxsched_cpu_scheduler(int cpu, clock_t ticks,
 
       DEBUGASSERT(sporadic);
 
-      /* Save the last time that the scheduler ran.  This time was saved
-       * higher in the calling hierarchy but cannot be applied until here.
-       * That is because there are cases that context switches may occur
-       * between then and before we get here.  So we can't positive of
-       * which task TCB to save the time in until we are here and
-       * committed to updating the scheduler for this TCB.
-       */
-
-      sporadic->eventtime = ticks;
-
       /* Yes, check if the currently executing task has exceeded its
        * budget.  No time elapsed in the second pass after a context
        * switch (and, with SMP, for the tasks of the other CPUs then):
@@ -227,12 +217,10 @@ static clock_t nxsched_cpu_scheduler(int cpu, clock_t ticks,
 
       if (elapsed > 0)
         {
-          ret = nxsched_process_sporadic(rtcb, elapsed, noswitches);
+          nxsched_process_sporadic(rtcb, elapsed, noswitches);
         }
-      else if (rtcb->timeslice > 0)
-        {
-          ret = rtcb->timeslice;
-        }
+
+      ret = rtcb->timeslice > 0 ? rtcb->timeslice : CLOCK_MAX;
     }
 #endif
 
