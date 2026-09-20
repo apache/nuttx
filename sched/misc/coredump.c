@@ -190,11 +190,9 @@ static int elf_emit_align(FAR struct elf_dumpinfo_s *cinfo)
 {
   off_t align = ALIGN_UP(cinfo->stream->nput,
                          ELF_PAGESIZE) - cinfo->stream->nput;
-  unsigned char null[256];
+  static const unsigned char null[256];
   off_t total = align;
   off_t ret = 0;
-
-  memset(null, 0, sizeof(null));
 
   while (total > 0)
     {
