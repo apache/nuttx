@@ -743,7 +743,12 @@ static void dump_assert_info(FAR struct tcb_s *rtcb,
                              FAR const char *msg, FAR void *regs)
 {
   FAR struct tcb_s *ptcb = NULL;
-  struct utsname name;
+
+  /* Off the stack: this runs on the panic path; uname() refills
+   * every field on entry.
+   */
+
+  static struct utsname name;
 
   if (rtcb->group &&
       (rtcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
@@ -921,7 +926,10 @@ void nx_assert(FAR const char *filename, int linenum,
 {
   const bool os_ready = OSINIT_OS_READY();
   FAR struct tcb_s *rtcb = running_task();
-  struct panic_notifier_s notifier_data;
+
+  /* Off the stack: panic path; every field is set before each use. */
+
+  static struct panic_notifier_s notifier_data;
   irqstate_t flags;
 
   if (OSINIT_IS_PANIC())
