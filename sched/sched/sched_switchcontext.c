@@ -79,12 +79,14 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 #ifdef CONFIG_SCHED_SPORADIC
   /* Perform sporadic schedule operations */
 
-  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC)
+  if (nxsched_get_policy(from) == TCB_FLAG_SCHED_SPORADIC &&
+      from->sporadic != NULL)
     {
       DEBUGVERIFY(nxsched_suspend_sporadic(from));
     }
 
-  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC)
+  if (nxsched_get_policy(to) == TCB_FLAG_SCHED_SPORADIC &&
+      to->sporadic != NULL)
     {
       DEBUGVERIFY(nxsched_resume_sporadic(to));
     }
