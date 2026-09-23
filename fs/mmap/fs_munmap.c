@@ -82,12 +82,17 @@ static int file_munmap_(FAR void *start, size_t length,
           goto unlock;
         }
 
-      do
-        {
-          DEBUGASSERT(entry->munmap);
-          ret = entry->munmap(group, entry, start, length);
-        }
-      while (ret == OK && (entry = mm_map_find(mm, start, length)));
+      /* Unmap exactly one entry.  Several entries may carry the same
+       * address (e.g. shmfs registers one entry per mmap and, on flat
+       * builds, every mapping of one object resolves to the same
+       * address); each owns its own reference, and one munmap call
+       * retires exactly one of them.  Sweeping all same-address entries
+       * here would drop the references of mappings the caller never
+       * asked to unmap.
+       */
+
+      DEBUGASSERT(entry->munmap);
+      ret = entry->munmap(group, entry, start, length);
 
 unlock:
       mm_map_unlock();
