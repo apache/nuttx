@@ -79,8 +79,16 @@ void iob_dump(FAR const char *msg, FAR struct iob_s *iob, unsigned int len,
               unsigned int offset)
 {
   FAR struct iob_s *head;
-  uint8_t data[IOB_NITEMS];
-  char buf[IOB_LINESIZE];
+  uint8_t data[IOB_NITEMS] =
+    {
+      0
+    };
+
+  char buf[IOB_LINESIZE] =
+    {
+      0
+    };
+
   unsigned int maxlen;
   unsigned int nbytes;
   unsigned int lndx;
