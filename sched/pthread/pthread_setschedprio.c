@@ -66,7 +66,11 @@
 
 int pthread_setschedprio(pthread_t thread, int prio)
 {
-  struct sched_param param;
+  struct sched_param param =
+  {
+    0
+  };
+
   int ret;
 
   if (!nxsched_may_control((pid_t)thread))
