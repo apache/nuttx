@@ -288,7 +288,19 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
            * there may not be a successor node.
            */
 
-          DEBUGASSERT(prev && prev->blink);
+          if (prev == NULL || prev->blink == NULL)
+            {
+              /* The previous free chunk cannot be removed from the free
+               * list.  Bail out with an error instead of dereferencing a
+               * NULL pointer; nothing has been modified yet, so the
+               * original allocation is left in place as realloc requires.
+               */
+
+              kasan_bypass(bypass);
+              DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
+              return NULL;
+            }
+
           prev->blink->flink = prev->flink;
           if (prev->flink)
             {
