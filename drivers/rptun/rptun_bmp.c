@@ -160,14 +160,20 @@ static int rptun_bmp_set_irq(FAR void *arg)
 {
   FAR struct rptun_bmp_dev_s *priv = arg;
 
+  /* With IRQCHAIN the line may be shared, e.g. with rpmsg_bmp, so a stop
+   * leaves it on; rptun_bmp_interrupt() ignores it without a callback.
+   */
+
   if (priv->callback)
     {
       up_enable_irq(priv->irq_event);
     }
+#ifndef CONFIG_IRQCHAIN
   else
     {
       up_disable_irq(priv->irq_event);
     }
+#endif
 
   return 0;
 }
@@ -272,7 +278,7 @@ int rptun_bmp_init(FAR const char *cpuname, bool master,
   return ret;
 
 err_init:
-  irq_detach(dev->irq_event);
+  irqchain_detach(dev->irq_event, rptun_bmp_interrupt, dev);
 err_irq:
   unregister_reboot_notifier(&dev->rebootnb);
   kmm_free(dev);

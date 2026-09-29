@@ -73,6 +73,7 @@ struct rpmsg_work_s
   FAR struct rpmsg_s           *rpmsg;
   rpmsg_worker_t               worker;
   FAR void                     *arg;
+  uint8_t                      priority; /* Picks the queue to cancel on */
 };
 
 struct rpmsg_s
@@ -158,6 +159,9 @@ void rpmsg_deinit_wqueues(FAR struct rpmsg_s *rpmsg);
 int rpmsg_queue_work(FAR struct rpmsg_s *rpmsg, int priority,
                      FAR struct work_s *work, worker_t worker,
                      FAR void *arg);
+void rpmsg_cancel_work(FAR struct rpmsg_s *rpmsg, int priority,
+                       FAR struct work_s *work);
+void rpmsg_cancel_rx_works(FAR struct rpmsg_s *rpmsg, uint16_t nrx);
 void rpmsg_rx_worker(FAR void *arg);
 
 int rpmsg_foreach(rpmsg_foreach_t handler, FAR void *args);
@@ -223,6 +227,7 @@ void rpmsg_queue_rx_work(FAR struct rpmsg_s *rpmsg, uint8_t priority,
   work->arg = arg;
   work->rpmsg = rpmsg;
   work->worker = worker;
+  work->priority = priority;
 
   rpmsg_queue_work(rpmsg, priority, &work->work, rpmsg_rx_worker, work);
 }
