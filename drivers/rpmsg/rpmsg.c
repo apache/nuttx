@@ -1189,8 +1189,8 @@ void rpmsg_deinit_wqueues(FAR struct rpmsg_s *rpmsg)
 #endif
 }
 
-int rpmsg_queue_work(FAR struct rpmsg_s *rpmsg, int priority,
-                     FAR struct work_s *work, worker_t worker, FAR void *arg)
+static FAR struct kwork_wqueue_s *
+rpmsg_get_wqueue(FAR struct rpmsg_s *rpmsg, int priority)
 {
   FAR struct rpmsg_wqueue_s *wqueues = rpmsg_get_wqueues(rpmsg);
 #ifdef CONFIG_RPMSG_WQUEUE_GLOBAL
@@ -1235,5 +1235,43 @@ int rpmsg_queue_work(FAR struct rpmsg_s *rpmsg, int priority,
   spin_unlock_irqrestore(&g_rpmsg_wqueue_lock, flags);
 #endif
 
-  return work_queue_wq(wqueues[idx].kwqueue, work, worker, arg, 0);
+  return wqueues[idx].kwqueue;
+}
+
+int rpmsg_queue_work(FAR struct rpmsg_s *rpmsg, int priority,
+                     FAR struct work_s *work, worker_t worker, FAR void *arg)
+{
+  return work_queue_wq(rpmsg_get_wqueue(rpmsg, priority), work, worker,
+                       arg, 0);
+}
+
+void rpmsg_cancel_work(FAR struct rpmsg_s *rpmsg, int priority,
+                       FAR struct work_s *work)
+{
+  /* priority must be the one passed to rpmsg_queue_work(): a queue's
+   * priority never changes once set, so it maps to the same queue, the
+   * only one that may hold or run the work.
+   */
+
+  work_cancel_sync_wq(rpmsg_get_wqueue(rpmsg, priority), work);
+}
+
+void rpmsg_cancel_rx_works(FAR struct rpmsg_s *rpmsg, uint16_t nrx)
+{
+  FAR struct rpmsg_work_s *workrx = rpmsg->workrx;
+  uint16_t i;
+
+  /* A free slot is not queued, so cancelling it only waits if it still
+   * runs.  A slot never queued (zeroed worker) is skipped: its priority
+   * would claim an unused queue.  nrx must be the count passed to
+   * rpmsg_register().
+   */
+
+  for (i = 0; workrx != NULL && i < nrx; i++)
+    {
+      if (workrx[i].worker != NULL)
+        {
+          rpmsg_cancel_work(rpmsg, workrx[i].priority, &workrx[i].work);
+        }
+    }
 }

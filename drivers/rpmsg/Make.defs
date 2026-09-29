@@ -58,6 +58,10 @@ ifeq ($(CONFIG_RPMSG_ROUTER),y)
 CSRCS += rpmsg_router_hub.c rpmsg_router_edge.c
 endif
 
+ifeq ($(CONFIG_RPMSG_BMP),y)
+CSRCS += rpmsg_bmp.c
+endif
+
 ifeq ($(CONFIG_RPMSG_PORT),y)
 CSRCS += rpmsg_port.c
 endif

@@ -45,6 +45,10 @@ if(CONFIG_RPMSG)
     list(APPEND SRCS rpmsg_heap.c)
   endif()
 
+  if(CONFIG_RPMSG_BMP)
+    list(APPEND SRCS rpmsg_bmp.c)
+  endif()
+
   if(CONFIG_RPMSG_PORT)
     list(APPEND SRCS rpmsg_port.c)
   endif()

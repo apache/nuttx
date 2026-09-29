@@ -177,6 +177,15 @@ config RPMSG_ROUTER
 		Rpmsg router driver for enabling communication
 		without physical channels.
 
+config RPMSG_BMP
+	bool "rpmsg bmp transport support"
+	default n
+	select RPMSG
+	---help---
+		Rpmsg BMP transport layer for communication between CPUs
+		in BMP (Bound Multi-Processing) environments. Uses lockfree
+		MPSC/SPMC queues and CPUCALL for efficient cross-core messaging.
+
 config RPMSG_PORT
 	bool
 	default n
