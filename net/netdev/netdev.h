@@ -35,10 +35,6 @@
 #include <nuttx/net/ip.h>
 #include <nuttx/net/netdev.h>
 
-#ifdef CONFIG_NETDOWN_NOTIFIER
-#  include <nuttx/wqueue.h>
-#endif
-
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -492,78 +488,6 @@ int netdev_ipv4_ifconf(FAR struct ifconf *ifc);
 #ifdef CONFIG_NET_IPv6
 struct lifconf;  /* Forward reference */
 int netdev_ipv6_ifconf(FAR struct lifconf *lifc);
-#endif
-
-/****************************************************************************
- * Name: netdown_notifier_setup
- *
- * Description:
- *   Set up to perform a callback to the worker function when the network
- *   goes down.  The worker function will execute on the high priority
- *   worker thread.
- *
- * Input Parameters:
- *   worker - The worker function to execute on the high priority work
- *            queue when data is available in the UDP readahead buffer.
- *   dev   - The network driver to be monitored
- *   arg    - A user-defined argument that will be available to the worker
- *            function when it runs.
- * Returned Value:
- *   > 0   - The signal notification is in place.  The returned value is a
- *           key that may be used later in a call to
- *           netdown_notifier_teardown().
- *   == 0  - The the device is already down.  No signal notification will
- *           be provided.
- *   < 0   - An unexpected error occurred and no signal will be sent.  The
- *           returned value is a negated errno value that indicates the
- *           nature of the failure.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_NETDOWN_NOTIFIER
-int netdown_notifier_setup(worker_t worker, FAR struct net_driver_s *dev,
-                           FAR void *arg);
-#endif
-
-/****************************************************************************
- * Name: netdown_notifier_teardown
- *
- * Description:
- *   Eliminate a network down notification previously setup by
- *   netdown_notifier_setup().  This function should only be called if the
- *   notification should be aborted prior to the notification.  The
- *   notification will automatically be torn down after the signal is sent.
- *
- * Input Parameters:
- *   key - The key value returned from a previous call to
- *         netdown_notifier_setup().
- *
- * Returned Value:
- *   None.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_NETDOWN_NOTIFIER
-void netdown_notifier_teardown(int key);
-#endif
-
-/****************************************************************************
- * Name: netdown_notifier_signal
- *
- * Description:
- *   A network has gone down has been buffered.  Execute worker thread
- *   functions for all threads monitoring the state of the device.
- *
- * Input Parameters:
- *   dev  - The TCP connection where read-ahead data was just buffered.
- *
- * Returned Value:
- *   None.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_NETDOWN_NOTIFIER
-void netdown_notifier_signal(FAR struct net_driver_s *dev);
 #endif
 
 /****************************************************************************

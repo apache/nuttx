@@ -268,7 +268,8 @@ struct work_s
 enum work_evtype_e
 {
   WORK_IOB_AVAIL  = 1,     /* Notify availability of an IOB */
-  WORK_NET_DOWN,           /* Notify that the network is down */
+  WORK_NET_DOWN,           /* Notify that a network interface went down */
+  WORK_NET_UP,             /* Notify that a network interface came up */
   WORK_TCP_READAHEAD,      /* Notify that TCP read-ahead data is available */
   WORK_TCP_WRITEBUFFER,    /* Notify that TCP write buffer is empty */
   WORK_TCP_DISCONNECT,     /* Notify loss of TCP connection */

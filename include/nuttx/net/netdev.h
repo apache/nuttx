@@ -80,8 +80,8 @@
 #  define CONFIG_NETDEV_STATISTICS_LOG_PERIOD 0
 #endif
 
-#if CONFIG_NETDEV_STATISTICS_LOG_PERIOD > 0
-#  include <nuttx/wqueue.h>
+#if CONFIG_NETDEV_STATISTICS_LOG_PERIOD > 0 || defined(CONFIG_NETDEV_NOTIFIER)
+#  include <nuttx/wqueue.h>   /* worker_t for the carrier notifier below */
 #endif
 
 /****************************************************************************
@@ -1028,6 +1028,38 @@ int netdev_ifdown(FAR struct net_driver_s *dev);
 
 void netdev_carrier_on(FAR struct net_driver_s *dev);
 void netdev_carrier_off(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Network device carrier notifier (shared UP / DOWN)
+ *
+ * A thin wrapper over the generic work_notifier, superseding the old
+ * netdown_notifier and adding the UP direction.  An in-kernel consumer
+ * subscribes to a carrier UP or DOWN event with netdev_notifier_setup(); its
+ * worker runs on the low priority work queue when netdev_carrier_on() /
+ * netdev_carrier_off() (or an administrative ifdown) flips IFF_RUNNING.  A
+ * typical UP consumer depends on a late-created / late-brought-up interface
+ * (e.g. the netdev console depending on a VLAN sub-interface created by the
+ * board bring-up code after the console is registered) and uses the event to
+ * perform deferred setup instead of failing early or racing the bring-up.
+ *
+ * DOWN subscribers name the interface they monitor (as the old
+ * netdown_notifier did) and are matched on that device.  UP subscribers
+ * cannot: the interface may not exist at subscribe time, so they pass a NULL
+ * device to be woken for any interface coming up, then resolve and filter it
+ * in their own worker (e.g. via netdev_findbyname()).  The notification is
+ * one-shot (see work_notifier_setup): the worker re-arms itself for more.
+ ****************************************************************************/
+
+#ifdef CONFIG_NETDEV_NOTIFIER
+
+/* 'event' is a work_notifier event type: WORK_NET_UP or WORK_NET_DOWN. */
+
+int  netdev_notifier_setup(worker_t worker, enum work_evtype_e event,
+                           FAR struct net_driver_s *dev, FAR void *arg);
+void netdev_notifier_teardown(int key);
+void netdev_notifier_signal(FAR struct net_driver_s *dev,
+                            enum work_evtype_e event);
+#endif
 
 /****************************************************************************
  * Name: chksum
