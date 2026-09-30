@@ -65,6 +65,19 @@ void netdev_carrier_on(FAR struct net_driver_s *dev)
       ninfo("Carrier on for %s\n", dev->d_ifname);
       dev->d_flags |= IFF_RUNNING;
       netlink_device_notify(dev);
+
+#ifdef CONFIG_NETDEV_NOTIFIER
+      /* Notify consumers waiting for the interface to become usable.
+       * Signalled here (carrier on / IFF_RUNNING) rather than at ifup
+       * (IFF_UP) because a consumer that must actually send/receive
+       * (e.g. the netdev console binding its UDP socket) needs the
+       * physical link up, not merely the administrative up state.  The
+       * signal only queues the subscriber's work item, so it is safe to
+       * call while holding the device lock.
+       */
+
+      netdev_notifier_signal(dev, WORK_NET_UP);
+#endif
     }
 }
 
@@ -104,5 +117,17 @@ void netdev_carrier_off(FAR struct net_driver_s *dev)
        */
 
       arp_cleanup(dev, true);
+
+#ifdef CONFIG_NETDEV_NOTIFIER
+      /* Notify carrier-down subscribers.  Carrier loss (physical link)
+       * and an administrative ifdown are both IFF_RUNNING 1->0
+       * transitions and both signal DOWN; a consumer's callback is
+       * idempotent, so a device that never had carrier up (guarded by
+       * IFF_IS_RUNNING above) simply never reaches here.  The signal
+       * only queues work, so it is safe under the device lock.
+       */
+
+      netdev_notifier_signal(dev, WORK_NET_DOWN);
+#endif
     }
 }

@@ -2325,12 +2325,14 @@ int netdev_ifdown(FAR struct net_driver_s *dev)
 
               arp_cleanup(dev, false);
 
-#ifdef CONFIG_NETDOWN_NOTIFIER
-              /* Provide signal notifications to threads that want to be
-               * notified of the network down state via signal.
+#ifdef CONFIG_NETDEV_NOTIFIER
+              /* Notify carrier-down subscribers of this administrative
+               * ifdown.  Like carrier loss it is an IFF_RUNNING 1->0
+               * transition; both paths signal DOWN and consumers are
+               * idempotent.
                */
 
-              netdown_notifier_signal(dev);
+              netdev_notifier_signal(dev, WORK_NET_DOWN);
 #endif
             }
           else

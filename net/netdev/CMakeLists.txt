@@ -41,8 +41,8 @@ if(CONFIG_MM_IOB)
   list(APPEND SRCS netdev_input.c netdev_iob.c)
 endif()
 
-if(CONFIG_NETDOWN_NOTIFIER)
-  list(APPEND SRCS netdown_notifier.c)
+if(CONFIG_NETDEV_NOTIFIER)
+  list(APPEND SRCS netdev_notifier.c)
 endif()
 
 if(CONFIG_NET_IPv4)

@@ -127,15 +127,27 @@ config NETDEV_MAX_IPv6_ADDR
 		network device. Normally a link-local address and a global address
 		are needed.
 
-config NETDOWN_NOTIFIER
-	bool "Support network down notifications"
+config NETDEV_NOTIFIER
+	bool "Support network device carrier notifications"
 	default n
 	depends on SCHED_WORKQUEUE
 	select WQUEUE_NOTIFIER
 	---help---
-		Enable building of logic that will execute on the low priority work
-		thread when the network is taken down.  This is is a general purpose
-		notifier, but was developed specifically to support SIGHUP poll()
-		logic.
+		Enable a carrier-state notifier for in-kernel consumers, shared by
+		the UP and DOWN directions.  A subscriber's callback runs on the low
+		priority work queue when an interface's carrier comes up (IFF_RUNNING
+		set from netdev_carrier_on()) or goes down (cleared from
+		netdev_carrier_off() or an administrative ifdown).
+
+		The generic layer wakes every subscriber of the matching direction
+		and passes the triggering device as a hint; a consumer that targets a
+		specific interface filters in its callback.  It lets a consumer that
+		depends on a late-created / late-brought-up interface (e.g. the netdev
+		console depending on a VLAN sub-interface created by board bring-up
+		code) defer its socket bind/connect until that interface is usable,
+		and lets a consumer react to carrier loss, instead of failing early
+		or racing the bring-up.
+
+		Developed originally to support SIGHUP poll() logic on network down.
 
 endmenu # Network Device Operations
