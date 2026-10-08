@@ -117,6 +117,15 @@ void umm_initialize(FAR void *heap_start, size_t heap_size)
   mm_initialize_pool(&config, NULL, &USR_HEAP);
 #  endif
 #endif
+
+#ifdef CONFIG_MM_HEAP_FORBID
+  /* Apply the configured initial forbid mask to the user heap. Heaps are
+   * created in the "allow all" state, so the MM_HEAP_FORBID_INIT_* default
+   * only takes effect on the system heaps that opt in here.
+   */
+
+  mm_heap_forbid(USR_HEAP, MM_FORBID_INIT);
+#endif
 }
 
 /****************************************************************************
