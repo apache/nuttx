@@ -116,7 +116,6 @@
 #define TCB_FLAG_SYSCALL           (1U << 3)                      /* Bit 3: In a system call */
 #define TCB_FLAG_FREE_STACK        (1U << 4)                      /* Bit 4: Free stack after exit */
 #define TCB_FLAG_FREE_TCB          (1U << 5)                      /* Bit 5: Free tcb after exit */
-#define TCB_FLAG_PREEMPT_SCHED     (1U << 6)                      /* Bit 6: tcb is PREEMPT_SCHED */
 #define TCB_FLAG_SIGMASK_SAVED     (1U << 7)                      /* Bit 7: sigsavedmask to restore */
 #define TCB_FLAG_UNINTERRUPTIBLE   (1U << 8)                      /* Bit 8: Blocking wait ignores signals */
 #define TCB_FLAG_EXIT_COUNTED      (1U << 9)                      /* Bit 9: Counted as exited in group */
@@ -393,8 +392,8 @@ struct sporadic_s
 
   /* Fires when the head chunk becomes eligible while the thread runs at
    * the background priority (the "replenishment" event of the algorithm).
-   * The "exhaustion" event is provided by the generic scheduler event
-   * timer armed with the remaining timeslice.
+   * The "exhaustion" event is provided by the per-task hrtimer armed
+   * with the remaining timeslice.
    */
 
   hrtimer_t replenishment;

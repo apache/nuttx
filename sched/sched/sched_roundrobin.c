@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/nuttx.h>
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -36,34 +37,30 @@
 #include <nuttx/clock.h>
 #include <nuttx/percpu.h>
 #include <nuttx/atomic.h>
+#include <nuttx/hrtimer.h>
 
 #include "sched/sched.h"
+#include "clock/clock.h"
 
 #if CONFIG_RR_INTERVAL > 0
 
 #ifdef CONFIG_SMP
 
 /****************************************************************************
- * Private Data
+ * Private Type Declarations
  ****************************************************************************/
 
 struct roundrobin_call_s
 {
   struct cpu_call_data_s data;
   pid_t                  pid;
-  atomic_t               pending;
 };
-
-static DEFINE_PER_CPU_SMP(struct roundrobin_call_s, g_call_data);
 
 /****************************************************************************
- * Private Types
+ * Private Data
  ****************************************************************************/
 
-struct roundrobin_arg_s
-{
-  pid_t pid;
-};
+static DEFINE_PER_CPU_SMP(struct roundrobin_call_s, g_call_data);
 
 /****************************************************************************
  * Private Functions
@@ -72,29 +69,27 @@ struct roundrobin_arg_s
 static int nxsched_roundrobin_handler(FAR void *cookie)
 {
   FAR struct roundrobin_call_s *call = cookie;
-  pid_t pid = call->pid;
-  FAR struct tcb_s *tcb;
-  irqstate_t flags;
+  irqstate_t        flags = enter_critical_section();
+  pid_t             pid   = call->pid;
+  FAR struct tcb_s *tcb   = nxsched_get_tcb(pid);
 
-  atomic_set_release(&call->pending, false);
+  /* Clear the pid to indicate the handler has completed. */
 
-  flags = enter_critical_section();
-  tcb = nxsched_get_tcb(pid);
+  DEBUGASSERT(pid != 0);
 
-  if (!tcb || tcb->task_state == TSTATE_TASK_INVALID ||
-      (atomic_read(&tcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) != 0)
+  call->pid = 0;
+
+  if (pid != 0 && tcb && tcb->task_state != TSTATE_TASK_INVALID &&
+      nxsched_get_policy(tcb) == TCB_FLAG_SCHED_RR &&
+      (atomic_read(&tcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) == 0)
     {
       /* There is no TCB with this pid or, if there is, it is not a task. */
 
-      nxsched_put_tcb(tcb);
-      leave_critical_section(flags);
-      return OK;
-    }
-
-  if (tcb->task_state == TSTATE_TASK_RUNNING && tcb->cpu == this_cpu() &&
-      nxsched_switch_running(tcb->cpu, true))
-    {
-      up_switch_context(this_task(), tcb);
+      if (tcb->task_state == TSTATE_TASK_RUNNING && tcb->cpu == this_cpu() &&
+          nxsched_switch_running(tcb->cpu, true))
+        {
+          up_switch_context(this_task(), tcb);
+        }
     }
 
   nxsched_put_tcb(tcb);
@@ -119,15 +114,9 @@ static int nxsched_roundrobin_handler(FAR void *cookie)
  *   noswitches - True: Can't do context switches now.
  *
  * Returned Value:
- *   The number if ticks remaining until the next time slice expires.
- *   CLOCK_MAX is returned if there is no time slicing (i.e., the task at
- *   the head of the ready-to-run list does not support round robin
- *   scheduling).
- *
- *   The value one may returned under certain circumstances that probably
- *   can't happen.  The value one is the minimal timer setup and it means
- *   that a context switch is needed now, but cannot be performed because
- *   noswitches == true.
+ *   The number of ticks remaining until the next time slice expires.
+ *   Zero is returned if a context switch occurred or no time slicing is
+ *   possible right now.
  *
  * Assumptions:
  *   - Interrupts are disabled
@@ -144,11 +133,6 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
 
   /* How much can we decrement the timeslice delay?  If 'ticks' is greater
    * than the timeslice value, then we ignore any excess amount.
-   *
-   * 'ticks' should not be greater than the remaining timeslice.  But that
-   * event seems to be possible, perhaps in cases where pre-emption has been
-   * disabled or the noswitches flag is set.  This might cause jitter of a
-   * few ticks in the slicing because the excess amount is not handled.
    */
 
   DEBUGASSERT(tcb != NULL);
@@ -161,22 +145,18 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
   /* Did decrementing the timeslice counter cause the timeslice to expire? */
 
   ret = tcb->timeslice;
-  if (tcb->timeslice <= 0 && !nxsched_islocked_tcb(tcb))
+  if (tcb->timeslice <= 0)
     {
-      /* We will also suppress context switches if we were called via one
-       * of the unusual cases handled by nxsched_reassess_timer().  In that
-       * case, we will return a value of one so that the timer will expire
-       * as soon as possible and we can perform this action in the normal
-       * timer expiration context.
-       *
-       * This is kind of kludge, but I am not to concerned because I hope
-       * that the situation is impossible or at least could only occur on
-       * rare corner-cases.
+      /* The timeslice expired but the reset (and the possible rotation)
+       * cannot be performed if the scheduler is locked or the caller is
+       * mid-switch.  Return 0: nothing is to be timed; sched_unlock() (or
+       * the resume path) resets the timeslice and re-arms the roundrobin
+       * timer.
        */
 
-      if (noswitches)
+      if (nxsched_islocked_tcb(tcb) || noswitches)
         {
-          ret = 0;
+          ret = 0u;
         }
       else
         {
@@ -200,8 +180,7 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
            * we cannot check it to find the next task.  If the task is
            * running on a different CPU, send an SMP call to that CPU.
            * Otherwise, directly call nxsched_switch_running() to find the
-           * directly call nxsched_switch_running() to find the next eligible
-           * task from the ready-to-run list and switch to it.
+           * next eligible task from the ready-to-run list and switch to it.
            */
 
           DEBUGASSERT(tcb->task_state == TSTATE_TASK_RUNNING);
@@ -210,41 +189,39 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
               FAR struct roundrobin_call_s *call =
                 &per_cpu_var_smp(g_call_data, tcb->cpu);
 
-              if (atomic_xchg(&call->pending, true))
+              if (call->pid == 0)
                 {
-                  return ret;
+                  call->pid = tcb->pid;
+                  nxsched_cpu_call_init(&call->data,
+                                        nxsched_roundrobin_handler,
+                                        call);
+                  nxsched_cpu_call_single_async(tcb->cpu, &call->data);
+                  ret = 0u;
                 }
-
-              call->pid = tcb->pid;
-              nxsched_cpu_call_init(&call->data,
-                                    nxsched_roundrobin_handler, call);
-              nxsched_cpu_call_single_async(tcb->cpu, &call->data);
             }
           else if (nxsched_switch_running(tcb->cpu, true))
             {
               up_switch_context(this_task(), rtcb);
+              ret = 0u;
             }
 #else
-          /* Just resetting the task priority to its current value.
-           * This will cause the task to be rescheduled behind any
-           * other tasks at the same priority.
-           */
-
           if (tcb->flink &&
               tcb->flink->sched_priority >= tcb->sched_priority)
             {
               if (nxsched_reprioritize_rtr(tcb, tcb->sched_priority))
                 {
                   up_switch_context(this_task(), rtcb);
+                  ret = 0u;
                 }
             }
 #endif
         }
     }
-  else if (tcb->timeslice == 0)
-    {
-      ret = CLOCK_MAX;
-    }
+
+  /* If a context switch occurred, the roundrobin timer has been re-armed
+   * by nxsched_resume_roundrobin() for the new task.  Return 0 to prevent
+   * the caller from re-arming it again.
+   */
 
   return ret;
 }
@@ -252,30 +229,64 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
 #ifdef CONFIG_SCHED_TICKLESS
 
 /****************************************************************************
- * Name:  nxsched_suspend_roundrobin
- *
- * Description:
- *   Called when a task using round-robin scheduling is being switched out.
- *   Accounts for the time consumed since the timeslice was last assessed
- *   so that only actual CPU execution time is charged against the task.
- *
- * Input Parameters:
- *   tcb - The TCB of the thread that is being suspended.
- *
- * Returned Value:
- *   None
- *
- * Assumption:
- *   This function is called from the critical section.
- *
+ * Private Types
  ****************************************************************************/
 
-void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb)
+struct roundrobin_event_s
 {
-  clock_t now     = clock_systime_ticks();
-  clock_t elapsed = now - tcb->starttime;
+  hrtimer_t         timer;
+  FAR struct tcb_s *tcb;
+};
 
-  nxsched_process_roundrobin(tcb, elapsed, true);
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static DEFINE_PER_CPU_BSS_SMP(struct roundrobin_event_s, g_roundrobin_event);
+#define g_roundrobin_event this_cpu_var_smp(g_roundrobin_event)
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+static uint64_t roundrobin_timer_expired(FAR const hrtimer_t *timer,
+                                         uint64_t expired)
+{
+  FAR struct roundrobin_event_s *event =
+    container_of(timer, struct roundrobin_event_s, timer);
+  clock_t            now   = div_const(expired, NSEC_PER_TICK);
+  irqstate_t         flags = enter_critical_section();
+  FAR struct tcb_s  *tcb   = event->tcb;
+  clock_t            delay = 0u;
+
+  /* Skip a timer that was cancelled or re-armed. */
+
+  if (expired != timer->expired)
+    {
+      leave_critical_section(flags);
+      return 0u;
+    }
+
+  if (tcb && nxsched_get_policy(tcb) == TCB_FLAG_SCHED_RR)
+    {
+      clock_t elapsed = now - tcb->starttime;
+
+      event->tcb      = NULL;
+      tcb->starttime  = now;
+
+      delay = nxsched_process_roundrobin(tcb, elapsed, false);
+
+      if (delay != 0u)
+        {
+          /* Re-arm the round-robin timer. */
+
+          event->tcb = tcb;
+        }
+    }
+
+  leave_critical_section(flags);
+
+  return TICK2NSEC((uint64_t)delay);
 }
 
 /****************************************************************************
@@ -283,29 +294,64 @@ void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb)
  *
  * Description:
  *   Called when a task using round-robin scheduling is being switched in.
- *   Restarts the scheduler timer for the task's remaining timeslice so
- *   that the timer is always armed while an RR task is running.
+ *   Subtracts the elapsed suspension time from the task's timeslice so
+ *   that only actual CPU execution time is counted.
  *
  * Input Parameters:
  *   tcb - The TCB of the thread that is being resumed.
+ *   now - The current time in ticks.
  *
  * Returned Value:
  *   None
  *
- * Assumption:
- *   This function is called from the critical section.
+ ****************************************************************************/
+
+void nxsched_resume_roundrobin(FAR struct tcb_s *tcb, clock_t now)
+{
+  DEBUGASSERT(tcb->timeslice >= 0);
+  tcb->starttime = now;
+
+  g_roundrobin_event.tcb = tcb;
+  hrtimer_start(&g_roundrobin_event.timer, roundrobin_timer_expired,
+                TICK2NSEC((uint64_t)now + tcb->timeslice),
+                HRTIMER_MODE_ABS);
+}
+
+/****************************************************************************
+ * Name:  nxsched_suspend_roundrobin
+ *
+ * Description:
+ *   Called when a task using round-robin scheduling is being switched out.
+ *   Records the current time so that the elapsed time can be subtracted
+ *   from the timeslice when the task is resumed.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread that is being suspended.
+ *   now - The current time in ticks.
+ *
+ * Returned Value:
+ *   None
  *
  ****************************************************************************/
 
-void nxsched_resume_roundrobin(FAR struct tcb_s *tcb)
+void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb, clock_t now)
 {
-  clock_t now = clock_systime_ticks();
+  clock_t elapsed = now - tcb->starttime;
 
-  DEBUGASSERT(tcb->timeslice >= 0);
+  if (g_roundrobin_event.tcb != NULL)
+    {
+      g_roundrobin_event.tcb = NULL;
+      hrtimer_cancel(&g_roundrobin_event.timer);
+      g_roundrobin_event.timer.expired += INT64_MAX;
+    }
+
   tcb->starttime = now;
-  nxsched_timer_start(now, tcb->timeslice);
+
+  if (elapsed > 0)
+    {
+      nxsched_process_roundrobin(tcb, elapsed, true);
+    }
 }
 
 #endif /* CONFIG_SCHED_TICKLESS */
-
 #endif /* CONFIG_RR_INTERVAL > 0 */

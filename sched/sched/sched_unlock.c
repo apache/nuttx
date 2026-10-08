@@ -124,14 +124,6 @@ void sched_unlock(void)
                 {
                   rtcb->timeslice = MSEC2TICK(CONFIG_RR_INTERVAL);
                 }
-#  ifdef CONFIG_SCHED_TICKLESS
-              else if ((rtcb->flags & TCB_FLAG_PREEMPT_SCHED) == 0)
-                {
-                  rtcb->flags |= TCB_FLAG_PREEMPT_SCHED;
-                  nxsched_reassess_timer();
-                  rtcb->flags &= ~TCB_FLAG_PREEMPT_SCHED;
-                }
-#  endif
             }
 #endif
 
@@ -154,20 +146,6 @@ void sched_unlock(void)
                */
 
               nxsched_sporadic_lowpriority(rtcb);
-
-#  ifdef CONFIG_SCHED_TICKLESS
-              /* Make sure that the call to nxsched_merge_pending() did not
-               * change the currently active task.
-               */
-
-              if (rtcb == this_task() &&
-                  (rtcb->flags & TCB_FLAG_PREEMPT_SCHED) == 0)
-                {
-                  rtcb->flags |= TCB_FLAG_PREEMPT_SCHED;
-                  nxsched_reassess_timer();
-                  rtcb->flags &= ~TCB_FLAG_PREEMPT_SCHED;
-                }
-#  endif
             }
 #endif
 
