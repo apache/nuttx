@@ -2956,6 +2956,13 @@ config ARCH_BOARD_RTL8721F_EVB
 		board featuring the Realtek RTL8721F (SDK codename Green2;
 		km4tz application/host core, Cortex-M33).
 
+config ARCH_BOARD_QEMU_VIRT_M
+	bool "QEMU virt-m (M-profile, multi-core)"
+	depends on ARCH_CHIP_QEMU_M
+	---help---
+		QEMU virt-m board: single board shared by the
+		cortex-m7/m33/m55 chip variants.
+
 config ARCH_BOARD_NRF51_MICROBIT
 	bool "NRF51 microbit"
 	depends on ARCH_CHIP_NRF51
@@ -4648,6 +4655,7 @@ config ARCH_BOARD
 	default "mps2-an500"                   if ARCH_BOARD_MPS2_AN500
 	default "mps2-an521"                   if ARCH_BOARD_MPS2_AN521
 	default "mps3-an547"                   if ARCH_BOARD_MPS3_AN547
+	default "virt-m"                    if ARCH_BOARD_QEMU_VIRT_M
 	default "nrf51-microbit"            if ARCH_BOARD_NRF51_MICROBIT
 	default "pke8721daf"                   if ARCH_BOARD_PKE8721DAF
 	default "rtl8720f_evb"                 if ARCH_BOARD_RTL8720F_EVB
@@ -4960,6 +4968,9 @@ source "boards/arm/rtl8720f/rtl8720f_evb/Kconfig"
 endif
 if ARCH_BOARD_RTL8721F_EVB
 source "boards/arm/rtl8721f/rtl8721f_evb/Kconfig"
+endif
+if ARCH_BOARD_QEMU_VIRT_M
+source "boards/arm/qemu-m/virt-m/Kconfig"
 endif
 if ARCH_BOARD_NRF51_MICROBIT
 source "boards/arm/nrf51/nrf51-microbit/Kconfig"

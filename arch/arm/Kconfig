@@ -1043,6 +1043,15 @@ config ARCH_CHIP_RTL8721F
 		network-processor core.  Shares the IC-agnostic ameba glue in
 		arch/arm/src/common/ameba.
 
+config ARCH_CHIP_QEMU_M
+	bool "QEMU virt-m platform (M-profile, multi-core)"
+	select ARCH_HAVE_POWEROFF
+	select ARCH_HAVE_RESET
+	select ARCH_HAVE_MULTICPU
+	---help---
+		QEMU virt-m: M-profile synthetic SoC with N cores
+		(cortex-m7/m33/m55).
+
 config ARCH_CHIP_NRF51
 	bool "Nordic nRF51 (Cortex-M0)"
 	select ARCH_CORTEXM0
@@ -1655,6 +1664,7 @@ config ARCH_CHIP
 	default "tlsr82"	if ARCH_CHIP_TLSR82
 	default "qemu"		if ARCH_CHIP_QEMU_ARM
 default "rtl8730e"	if ARCH_CHIP_RTL8730E
+	default "qemu-m"	if ARCH_CHIP_QEMU_M
 	default "mps"		if ARCH_CHIP_MPS
 	default "rtl8721dx"	if ARCH_CHIP_RTL8721DX
 	default "rtl8720f"	if ARCH_CHIP_RTL8720F
@@ -2608,6 +2618,9 @@ source "arch/arm/src/rtl8720f/Kconfig"
 endif
 if ARCH_CHIP_RTL8721F
 source "arch/arm/src/rtl8721f/Kconfig"
+endif
+if ARCH_CHIP_QEMU_M
+source "arch/arm/src/qemu-m/Kconfig"
 endif
 if ARCH_CHIP_GOLDFISH_ARM
 source "arch/arm/src/goldfish/Kconfig"
