@@ -151,7 +151,7 @@ kasan_is_poisoned(uintptr_t addr, size_t size)
 static void kasan_set_poison(uintptr_t addr, size_t size,
                              bool poisoned)
 {
-  FAR uintptr_t *p;
+  FAR volatile uintptr_t *p;
   irqstate_t flags;
   unsigned int bit;
   unsigned int nbit;
