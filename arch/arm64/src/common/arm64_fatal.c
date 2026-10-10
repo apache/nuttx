@@ -356,31 +356,31 @@ static int default_debug_handler(uint64_t *regs, uint64_t far, uint64_t esr)
   return -1; /* "fault" */
 }
 
-static int arm64_el1_abort(uint64_t *regs, uint64_t esr)
+static int arm64_abort(uint64_t *regs, uint64_t esr)
 {
-  uint64_t                  far = read_sysreg(far_el1);
+  uint64_t                  far = read_sysreg(far_elx);
   struct fatal_handle_info *inf = g_fatal_handler + (esr & ESR_ELX_FSC);
 
   return inf->handle_fn(regs, far, esr);
 }
 
-static int arm64_el1_pc(uint64_t *regs, uint64_t esr)
+static int arm64_pc(uint64_t *regs, uint64_t esr)
 {
-  uint64_t far = read_sysreg(far_el1);
+  uint64_t far = read_sysreg(far_elx);
 
   serr("SP/PC alignment exception at 0x%" PRIx64 "\n", far);
   return -EINVAL; /* "fault" */
 }
 
-static int arm64_el1_bti(uint64_t *regs, uint64_t esr)
+static int arm64_bti(uint64_t *regs, uint64_t esr)
 {
-  uint64_t far = read_sysreg(far_el1);
+  uint64_t far = read_sysreg(far_elx);
 
   serr("BTI exception at 0x%" PRIx64 "\n", far);
   return -EINVAL; /* "fault" */
 }
 
-static int arm64_el1_undef(uint64_t *regs, uint64_t esr)
+static int arm64_undef(uint64_t *regs, uint64_t esr)
 {
   uint64_t elr = regs[REG_ELR];
   uint32_t insn;
@@ -410,9 +410,9 @@ static int arm64_el1_undef(uint64_t *regs, uint64_t esr)
   return -1;
 }
 
-static int arm64_el1_fpac(uint64_t *regs, uint64_t esr)
+static int arm64_fpac(uint64_t *regs, uint64_t esr)
 {
-  uint64_t far = read_sysreg(far_el1);
+  uint64_t far = read_sysreg(far_elx);
 
   /* Unexpected FPAC exception in the kernel. */
 
@@ -420,28 +420,27 @@ static int arm64_el1_fpac(uint64_t *regs, uint64_t esr)
   return -EINVAL;
 }
 
-static int arm64_el1_dbg(uint64_t *regs, uint64_t esr)
+static int arm64_dbg(uint64_t *regs, uint64_t esr)
 {
-  uint64_t                  far = read_sysreg(far_el1);
+  uint64_t                  far = read_sysreg(far_elx);
   struct fatal_handle_info *inf = g_debug_handler + DBG_ESR_EVT(esr);
 
   return inf->handle_fn(regs, far, esr);
 }
 
-static int arm64_el1_exception_handler(uint64_t esr,
-                                       uint64_t *regs)
+static int arm64_sync_exception_handler(uint64_t esr, uint64_t *regs)
 {
   uint32_t  ec = ESR_ELX_EC(esr);
   int       ret;
 
   switch (ec)
     {
-      /* Data/Instruction Abort at EL1 */
+      /* Data/Instruction Abort at ELx */
 
       case ESR_ELX_EC_DABT_CUR:
       case ESR_ELX_EC_IABT_CUR:
         {
-          ret = arm64_el1_abort(regs, esr);
+          ret = arm64_abort(regs, esr);
           break;
         }
 
@@ -449,7 +448,7 @@ static int arm64_el1_exception_handler(uint64_t esr,
 
       case ESR_ELX_EC_PC_ALIGN:
         {
-          ret = arm64_el1_pc(regs, esr);
+          ret = arm64_pc(regs, esr);
           break;
         }
 
@@ -460,7 +459,7 @@ static int arm64_el1_exception_handler(uint64_t esr,
       case ESR_ELX_EC_SYS64:
       case ESR_ELX_EC_UNKNOWN:
         {
-          ret = arm64_el1_undef(regs, esr);
+          ret = arm64_undef(regs, esr);
           break;
         }
 
@@ -468,7 +467,7 @@ static int arm64_el1_exception_handler(uint64_t esr,
 
       case ESR_ELX_EC_BTI:
         {
-          ret = arm64_el1_bti(regs, esr);
+          ret = arm64_bti(regs, esr);
           break;
         }
 
@@ -488,7 +487,7 @@ static int arm64_el1_exception_handler(uint64_t esr,
         {
           /* BRK instruction execution in AArch64 state */
 
-          ret = arm64_el1_dbg(regs, esr);
+          ret = arm64_dbg(regs, esr);
           break;
         }
 
@@ -498,13 +497,13 @@ static int arm64_el1_exception_handler(uint64_t esr,
            * instruction authentication failure
            */
 
-          ret = arm64_el1_fpac(regs, esr);
+          ret = arm64_fpac(regs, esr);
           break;
         }
 
       default:
         {
-          serr("64-bit el1h sync, esr = 0x%x", ec);
+          serr("sync exception, EC = 0x%" PRIx32 "\n", ec);
           ret = -EINVAL;
         }
     }
@@ -620,24 +619,21 @@ static void arm64_get_exception_info(uint64_t el, uint64_t *esr,
 
 static int arm64_exception_handler(uint64_t *regs)
 {
-  uint64_t    el;
-  uint64_t    esr;
-  uint64_t    elr;
-  uint64_t    far;
+  uint64_t esr;
+  uint64_t elr;
+  uint64_t far;
   const char *el_str;
-  int         ret = -EINVAL;
+  int      el;
+  int      ret = -EINVAL;
 
   el = arm64_current_el();
   arm64_get_exception_info(el, &esr, &far, &elr, &el_str);
 
-  if (el == MODE_EL1)
-    {
-      ret = arm64_el1_exception_handler(esr, regs);
-    }
+  ret = arm64_sync_exception_handler(esr, regs);
 
   if (ret != 0)
     {
-      serr("CurrentEL: %s\n", el_str);
+      serr("CurrentEL: %d\n", el);
       serr("ESR_ELn: 0x%" PRIx64 "\n", esr);
       serr("FAR_ELn: 0x%" PRIx64 "\n", far);
       serr("ELR_ELn: 0x%" PRIx64 "\n", elr);
