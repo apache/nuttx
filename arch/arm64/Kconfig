@@ -235,7 +235,6 @@ endif # ARCH_CHIP_SUNXI
 config ARCH_ARMV8A
 	bool
 	default n
-	select ARM64_HAVE_EL3
 
 config ARCH_ARMV8R
 	bool
@@ -284,15 +283,6 @@ config ARCH_SINGLE_SECURITY_STATE
 config ARM64_TBI
 	bool "Top Byte Ignore support"
 	default n
-
-config ARM64_HAVE_EL3
-	bool
-	default n
-	---help---
-		Some ARM aarch64 Cortex-family processors only supports
-		EL0~El2(eg. Cortex-R82). For these Processors, the code
-		running at EL3 is not necessary and system register for EL3
-		is not accessible
 
 config ARCH_HAVE_CLUSTER_PMU
 	bool

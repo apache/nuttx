@@ -79,18 +79,14 @@ SECTION_FUNC(text, up_saveusercontext)
     stp    x30, x4,  [x0, #8 * REG_X30]
 
     /* ELR and SPSR */
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
-    mrs    x4,  elr_el3
-    mrs    x5,  spsr_el3
-#else
-    mrs    x4,  elr_el1
-    mrs    x5,  spsr_el1
-#endif
+
+    mrs    x4,  elr_elx
+    mrs    x5,  spsr_elx
     stp    x4,  x5,  [x0, #8 * REG_ELR]
 
 #ifdef CONFIG_ARM64_MTE
-    mrs    x4,  sctlr_el1
-    str    x4,  [x0, #8 * REG_SCTLR_EL1]
+    mrs    x4,  sctlr_elx
+    str    x4,  [x0, #8 * REG_SCTLR_ELX]
 #endif
 
     mrs    x4,  tpidr_el0
@@ -137,8 +133,8 @@ SECTION_FUNC(text, arm64_jump_to_user)
     str x0,  [sp, #8 * REG_SPSR]
 
 #ifdef CONFIG_ARM64_MTE
-    mrs x0,  sctlr_el1
-    str x0,  [sp, #8 * REG_SCTLR_EL1]
+    mrs x0,  sctlr_elx
+    str x0,  [sp, #8 * REG_SCTLR_ELX]
 #endif
 
     /* The thread has used this area as stack since its initial context
@@ -205,11 +201,7 @@ SECTION_FUNC(text, arm64_sync_exc)
 
     /* checking the EC value to see which exception need to be handle */
 
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
-    mrs    x9, esr_el3
-#else
-    mrs    x9, esr_el1
-#endif
+    mrs    x9, esr_elx
     lsr    x10, x9, #26
 
     /* 0x15 = SVC system call */
@@ -228,7 +220,7 @@ SECTION_FUNC(text, arm64_sync_exc)
 
     /* Call dispatch_syscall() on the kernel stack with interrupts enabled */
 
-    mrs    x10, spsr_el1
+    mrs    x10, spsr_elx
     and    x10, x10, #IRQ_SPSR_MASK
     cmp    x10, xzr
     bne    1f

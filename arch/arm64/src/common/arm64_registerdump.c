@@ -95,6 +95,6 @@ void up_dump_register(void *dumpregs)
   _alert("SP_ELX:    0x%-16"PRIx64"\n", regs[REG_SP_ELX]);
 
 #ifdef CONFIG_ARM64_MTE
-  _alert("SCTLR_EL1: 0x%-16"PRIx64"\n", regs[REG_SCTLR_EL1]);
+  _alert("SCTLR_ELX: 0x%-16"PRIx64"\n", regs[REG_SCTLR_ELX]);
 #endif
 }
