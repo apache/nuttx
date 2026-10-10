@@ -242,7 +242,7 @@ uintptr_t g_kernel_pgt_pbase = (uintptr_t)&base_xlat_table;
 
 /* Translation table control register settings */
 
-static uint64_t get_tcr(int el)
+static uint64_t get_tcr(void)
 {
   uint64_t tcr;
   uint64_t va_bits = CONFIG_ARM64_VA_BITS;
@@ -250,20 +250,15 @@ static uint64_t get_tcr(int el)
 
   tcr_ps_bits = TCR_PS_BITS;
 
-  if (el == 1)
-    {
-      tcr = (tcr_ps_bits << TCR_EL1_IPS_SHIFT);
+  tcr = (tcr_ps_bits << TCR_ELX_IPS_SHIFT);
 
-      /* TCR_EL1.EPD1: Disable translation table walk for addresses
-       * that are translated using TTBR1_EL1.
-       */
+#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 1
+  /* TCR_EL1.EPD1: Disable translation table walk for addresses
+   * that are translated using TTBR1_EL1.
+   */
 
-      tcr |= TCR_EPD1_DISABLE;
-    }
-  else
-    {
-      tcr = (tcr_ps_bits << TCR_EL3_PS_SHIFT);
-    }
+  tcr |= TCR_EPD1_DISABLE;
+#endif
 
   tcr |= TCR_T0SZ(va_bits);
 
@@ -604,8 +599,7 @@ static void setup_page_tables(void)
     }
 }
 
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
-static void enable_mmu_el3(unsigned int flags)
+static void enable_mmu(unsigned int flags)
 {
   uint64_t value;
 
@@ -613,9 +607,9 @@ static void enable_mmu_el3(unsigned int flags)
 
   /* Set MAIR, TCR and TBBR registers */
 
-  write_sysreg(MEMORY_ATTRIBUTES, mair_el3);
-  write_sysreg(get_tcr(3), tcr_el3);
-  write_sysreg((uint64_t)base_xlat_table, ttbr0_el3);
+  write_sysreg(MEMORY_ATTRIBUTES, mair_elx);
+  write_sysreg(get_tcr(), tcr_elx);
+  write_sysreg((uint64_t)base_xlat_table, ttbr0_elx);
 
   /* Ensure these changes are seen before MMU is enabled */
 
@@ -623,8 +617,8 @@ static void enable_mmu_el3(unsigned int flags)
 
   /* Enable the MMU and data cache */
 
-  value = read_sysreg(sctlr_el3);
-  write_sysreg((value | SCTLR_M_BIT), sctlr_el3);
+  value = read_sysreg(sctlr_elx);
+  write_sysreg((value | SCTLR_M_BIT), sctlr_elx);
 
   /* Ensure the MMU enable takes effect immediately */
 
@@ -633,36 +627,6 @@ static void enable_mmu_el3(unsigned int flags)
   sinfo("MMU enabled with dcache\n");
 #endif
 }
-#else
-static void enable_mmu_el1(unsigned int flags)
-{
-  uint64_t value;
-
-  UNUSED(flags);
-
-  /* Set MAIR, TCR and TBBR registers */
-
-  write_sysreg(MEMORY_ATTRIBUTES, mair_el1);
-  write_sysreg(get_tcr(1), tcr_el1);
-  write_sysreg((uint64_t)base_xlat_table, ttbr0_el1);
-
-  /* Ensure these changes are seen before MMU is enabled */
-
-  UP_MB();
-
-  /* Enable the MMU and data cache */
-
-  value = read_sysreg(sctlr_el1);
-  write_sysreg((value | SCTLR_M_BIT), sctlr_el1);
-
-  /* Ensure the MMU enable takes effect immediately */
-
-  UP_ISB();
-#ifdef CONFIG_MMU_DEBUG
-  sinfo("MMU enabled with dcache\n");
-#endif
-}
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -699,31 +663,20 @@ int arm64_mmu_set_memregion(const struct arm_mmu_region *region)
 
 int arm64_mmu_init(bool is_primary_core)
 {
-  uint64_t val;
   uint64_t el;
   unsigned flags = 0;
 
-  /* Current MMU code supports EL1 and EL3 */
+  /* Verify the CPU is running at the configured exception level */
 
   __asm__ volatile ("mrs %0, CurrentEL" : "=r" (el));
 
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
-  __MMU_ASSERT(GET_EL(el) == MODE_EL3,
-               "Exception level not EL3, MMU not enabled!\n");
+  __MMU_ASSERT(GET_EL(el) == CONFIG_ARCH_ARM64_EXCEPTION_LEVEL,
+               "Exception level mismatch, MMU not enabled!\n");
 
-  /* Ensure that MMU is already not enabled */
+  /* Ensure that MMU is already not enabled. */
 
-  __asm__ volatile ("mrs %0, sctlr_el3" : "=r" (val));
-  __MMU_ASSERT((val & SCTLR_M_BIT) == 0, "MMU is already enabled\n");
-#else
-  __MMU_ASSERT(GET_EL(el) == MODE_EL1,
-               "Exception level not EL1, MMU not enabled!\n");
-
-  /* Ensure that MMU is already not enabled */
-
-  __asm__ volatile ("mrs %0, sctlr_el1" : "=r" (val));
-  __MMU_ASSERT((val & SCTLR_M_BIT) == 0, "MMU is already enabled\n");
-#endif
+  __MMU_ASSERT((read_sysreg(sctlr_elx) & SCTLR_M_BIT) == 0,
+               "MMU is already enabled\n");
 
 #ifdef CONFIG_MMU_DEBUG
   sinfo("xlat tables:\n");
@@ -740,13 +693,7 @@ int arm64_mmu_init(bool is_primary_core)
       setup_page_tables();
     }
 
-  /* Currently EL1 and EL3 are supported */
-
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
-  enable_mmu_el3(flags);
-#else
-  enable_mmu_el1(flags);
-#endif
+  enable_mmu(flags);
 
   return 0;
 }
