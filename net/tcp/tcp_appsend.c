@@ -122,11 +122,16 @@ void tcp_appsend(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
        *    traffic and better performance but seems non-compliant.
        */
 
+      /* TCP_ACKDATA only reports that the peer acknowledged outgoing data.
+       * It does not require an immediate ACK for the incoming data.
+       */
+
       if (conn->rx_unackseg < CONFIG_NET_TCP_ACK_FREQUENCY - 1 &&
           dev->d_sndlen == 0 &&
-          result == TCP_SNDACK && (conn->tcpstateflags == TCP_ESTABLISHED ||
-                                   conn->tcpstateflags == TCP_FIN_WAIT_1 ||
-                                   conn->tcpstateflags == TCP_FIN_WAIT_2))
+          (result & ~TCP_ACKDATA) == TCP_SNDACK &&
+          (conn->tcpstateflags == TCP_ESTABLISHED ||
+           conn->tcpstateflags == TCP_FIN_WAIT_1 ||
+           conn->tcpstateflags == TCP_FIN_WAIT_2))
         {
           /* This is only an ACK and there is no TX data being sent.
            * Count one more un-ACKed segment and don't send anything now.
