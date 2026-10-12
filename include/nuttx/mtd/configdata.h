@@ -195,6 +195,76 @@ int mtdconfig_register_by_path(FAR struct mtd_dev_s *mtd,
 
 int mtdconfig_unregister_by_path(FAR const char *path);
 
+/****************************************************************************
+ * Name: mtdconfig_rram_register
+ *
+ * Description:
+ *   RRAM variant of mtdconfig_register(): binds the MTD device to the
+ *   "/dev/config_rram" device.
+ *
+ * Input Parameters:
+ *   mtd - Pointer to the MTD device to bind with the /dev/config_rram device
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_MTD_CONFIG_RRAM
+int mtdconfig_rram_register(FAR struct mtd_dev_s *mtd);
+
+/****************************************************************************
+ * Name: mtdconfig_rram_register_by_path
+ *
+ * Description:
+ *   RRAM variant of mtdconfig_register_by_path(): binds the MTD device to
+ *   the path specified device.
+ *
+ * Input Parameters:
+ *   mtd  - Pointer to the MTD device to bind with the path device
+ *   path - Path name of the file backing the MTD device
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int mtdconfig_rram_register_by_path(FAR struct mtd_dev_s *mtd,
+                                    FAR const char *path);
+
+/****************************************************************************
+ * Name: mtdconfig_rram_unregister
+ *
+ * Description:
+ *   RRAM variant of mtdconfig_unregister(): unregisters the
+ *   "/dev/config_rram" device.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int mtdconfig_rram_unregister(void);
+
+/****************************************************************************
+ * Name: mtdconfig_rram_unregister_by_path
+ *
+ * Description:
+ *   RRAM variant of mtdconfig_unregister_by_path(): unregisters the path
+ *   specified device.
+ *
+ * Input Parameters:
+ *   path - Path name of the file backing the MTD device
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int mtdconfig_rram_unregister_by_path(FAR const char *path);
+
+#endif /* CONFIG_MTD_CONFIG_RRAM */
+
 #undef EXTERN
 #ifdef __cplusplus
 }

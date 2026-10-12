@@ -931,11 +931,11 @@ static int rram_mount(FAR struct rram_fs *fs)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: mtdconfig_register_by_path
+ * Name: mtdconfig_rram_register_by_path
  ****************************************************************************/
 
-int mtdconfig_register_by_path(FAR struct mtd_dev_s *mtd,
-                               FAR const char *path)
+int mtdconfig_rram_register_by_path(FAR struct mtd_dev_s *mtd,
+                                    FAR const char *path)
 {
   FAR struct rram_fs *fs;
   int rc;
@@ -1005,19 +1005,19 @@ mutex_err:
 }
 
 /****************************************************************************
- * Name: mtdconfig_register
+ * Name: mtdconfig_rram_register
  ****************************************************************************/
 
-int mtdconfig_register(FAR struct mtd_dev_s *mtd)
+int mtdconfig_rram_register(FAR struct mtd_dev_s *mtd)
 {
-  return mtdconfig_register_by_path(mtd, "/dev/config");
+  return mtdconfig_rram_register_by_path(mtd, "/dev/config_rram");
 }
 
 /****************************************************************************
- * Name: mtdconfig_unregister_by_path
+ * Name: mtdconfig_rram_unregister_by_path
  ****************************************************************************/
 
-int mtdconfig_unregister_by_path(FAR const char *path)
+int mtdconfig_rram_unregister_by_path(FAR const char *path)
 {
   FAR struct inode *inode;
   FAR struct rram_fs *fs;
@@ -1046,10 +1046,10 @@ int mtdconfig_unregister_by_path(FAR const char *path)
 }
 
 /****************************************************************************
- * Name: mtdconfig_unregister
+ * Name: mtdconfig_rram_unregister
  ****************************************************************************/
 
-int mtdconfig_unregister(void)
+int mtdconfig_rram_unregister(void)
 {
-  return mtdconfig_unregister_by_path("/dev/config");
+  return mtdconfig_rram_unregister_by_path("/dev/config_rram");
 }

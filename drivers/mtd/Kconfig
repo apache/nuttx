@@ -198,20 +198,21 @@ config MTD_CONFIG_NVS2
 		like RRAM and MRAM that do not require a separate erase operation
 		at all.
 
+config MTD_CONFIG_NONE
+	bool "None MTD config"
+
+endchoice
+
 config MTD_CONFIG_RRAM
 	bool "RRAM"
+	default n
 	---help---
 		A lightweight fixed-slot KV store for byte overwrite-in-place,
 		erase-free memory (RRAM/MRAM). No GC, no wear leveling, no dual
 		backup: every KV occupies one fixed-size slot whose size is derived
 		from the configured maximum value size.
 
-config MTD_CONFIG_NONE
-	bool "None MTD config"
-
-endchoice
-
-if !MTD_CONFIG_NONE
+if !MTD_CONFIG_NONE || MTD_CONFIG_RRAM
 
 config MTD_CONFIG_RAM_CONSOLIDATE
 	bool "Always use RAM consolidation method (work in progress)"
