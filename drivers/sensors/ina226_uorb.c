@@ -320,7 +320,7 @@ static void ina226_uorb_worker(FAR void *arg)
   voltage.voltage   = sensor_data_divi(sensor_data_itof(bus_uv), 1000000);
 
   current.timestamp = timestamp;
-  current.current   = sensor_data_divi(sensor_data_itof(shunt_ua), 1000000);
+  current.current_a = sensor_data_divi(sensor_data_itof(shunt_ua), 1000000);
 
   /* Watts, from the two above.  This part can compute power itself, but
    * only once its calibration register has been given a current scale,
@@ -328,7 +328,7 @@ static void ina226_uorb_worker(FAR void *arg)
    */
 
   power.timestamp = timestamp;
-  power.power     = sensor_data_mul(voltage.voltage, current.current);
+  power.power     = sensor_data_mul(voltage.voltage, current.current_a);
 
   priv->voltage.lower.push_event(priv->voltage.lower.priv,
                                  &voltage, sizeof(voltage));

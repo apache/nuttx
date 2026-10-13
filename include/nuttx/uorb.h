@@ -1138,7 +1138,7 @@ struct sensor_voltage        /* Type: Voltage */
 struct sensor_current        /* Type: Current */
 {
   uint64_t      timestamp;   /* Unit is microseconds */
-  sensor_data_t current;     /* in SI units A, signed */
+  sensor_data_t current_a;   /* in SI units A, signed */
 };
 
 struct sensor_power          /* Type: Power */
