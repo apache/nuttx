@@ -725,4 +725,14 @@ config GPIO_LOWER_HALF_INTTYPE
 
 endif
 
+config GPIO_GROUP
+	bool "GPIO group driver"
+	default n
+	depends on IOEXPANDER
+	---help---
+		Character driver that reads or drives a fixed group of I/O
+		expander pins at once: one read() returns a uint32_t with one
+		bit per pin.  Lower halves with IOEXPANDER_MULTIPIN access the
+		group in one operation.
+
 endmenu # IO Expander/GPIO Support

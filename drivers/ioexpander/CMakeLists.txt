@@ -98,6 +98,10 @@ if(CONFIG_IOEXPANDER)
   if(CONFIG_IOEXPANDER_AW9523B)
     list(APPEND SRCS aw9523b.c)
   endif()
+
+  if(CONFIG_GPIO_GROUP)
+    list(APPEND SRCS gpio_group.c)
+  endif()
 endif()
 
 # GPIO test device driver (independent of IOEXPANDERS)

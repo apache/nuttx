@@ -34,6 +34,10 @@ ifeq ($(CONFIG_IOEXPANDER_DUMMY),y)
   CSRCS += ioe_dummy.c
 endif
 
+ifeq ($(CONFIG_GPIO_GROUP),y)
+  CSRCS += gpio_group.c
+endif
+
 ifeq ($(CONFIG_IOEXPANDER_ICJX),y)
   CSRCS += icjx.c
 endif
