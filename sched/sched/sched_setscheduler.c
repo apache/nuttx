@@ -194,6 +194,15 @@ int nxsched_set_scheduler(pid_t pid, int policy,
 
           flags = enter_critical_section();
 
+#if CONFIG_RR_INTERVAL > 0
+          /* Cancel any on-going round-robin scheduling */
+
+          if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_RR)
+            {
+              nxsched_stop_roundrobin(tcb);
+            }
+#endif
+
           switch (policy)
             {
               case SCHED_OTHER:
@@ -217,20 +226,17 @@ int nxsched_set_scheduler(pid_t pid, int policy,
                   }
 #endif
 
-                /* Set the new policy flag */
+#if CONFIG_RR_INTERVAL > 0
+                if (policy == SCHED_RR)
+                  {
+                    nxsched_start_roundrobin(tcb);
+                    break;
+                  }
+#endif
 
-                nxsched_set_policy(tcb, policy << TCB_FLAG_POLICY_SHIFT);
-
-                /* Configure timeslice based on policy */
+                nxsched_set_policy(tcb, TCB_FLAG_SCHED_FIFO);
 #if CONFIG_RR_INTERVAL > 0 || defined(CONFIG_SCHED_SPORADIC)
-                if (policy == SCHED_FIFO)
-                  {
-                    tcb->timeslice = 0;
-                  }
-                else
-                  {
-                    tcb->timeslice = MSEC2TICK(CONFIG_RR_INTERVAL);
-                  }
+                tcb->timeslice = 0;
 #endif
                 break;
 
