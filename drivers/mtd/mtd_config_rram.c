@@ -210,6 +210,45 @@ static inline bool rram_ate_valid(FAR const struct rram_ate *ate)
 }
 
 /****************************************************************************
+ * Name: rram_flash_brd
+ ****************************************************************************/
+
+static int rram_flash_brd(FAR struct rram_fs *fs, off_t off,
+                          FAR uint8_t *buf, size_t len)
+{
+  int rc;
+
+#ifdef CONFIG_MTD_BYTE_WRITE
+  rc = MTD_READ(fs->mtd, off, len, buf);
+#else
+  rc = MTD_BREAD(fs->mtd, off / fs->progsize, len / fs->progsize, buf);
+#endif
+  if (rc == -EBADMSG)
+    {
+      /* ECC fail first time
+       * try again to avoid transient electronic interference
+       */
+
+#ifdef CONFIG_MTD_BYTE_WRITE
+      rc = MTD_READ(fs->mtd, off, len, buf);
+#else
+      rc = MTD_BREAD(fs->mtd, off / fs->progsize, len / fs->progsize, buf);
+#endif
+      if (rc == -EBADMSG)
+        {
+          /* ECC fail second time
+           * fill ~erasestate so the CRC checks reject the data
+           */
+
+          memset(buf, ~fs->erasestate, len);
+          rc = 0;
+        }
+    }
+
+  return rc < 0 ? rc : 0;
+}
+
+/****************************************************************************
  * Name: rram_flash_read
  *
  * Description:
@@ -220,20 +259,44 @@ static inline bool rram_ate_valid(FAR const struct rram_ate *ate)
 static int rram_flash_read(FAR struct rram_fs *fs, off_t off, FAR void *buf,
                            size_t len)
 {
-  ssize_t ret;
+  FAR uint8_t *buf8 = (FAR uint8_t *)buf;
 
-  ret = MTD_READ(fs->mtd, off, len, buf);
-  if (ret == -EBADMSG)
+#ifdef CONFIG_MTD_BYTE_WRITE
+  return rram_flash_brd(fs, off, buf8, len);
+#else
+  uint8_t tmp[RRAM_BUFFER_SIZE(fs)];
+  size_t bytes_to_rd;
+  int rc;
+
+  DEBUGASSERT(off % fs->progsize == 0);
+
+  if (len >= fs->progsize)
     {
-      ret = MTD_READ(fs->mtd, off, len, buf);
-      if (ret == -EBADMSG)
+      bytes_to_rd = len / fs->progsize * fs->progsize;
+      rc = rram_flash_brd(fs, off, buf8, bytes_to_rd);
+      if (rc < 0)
         {
-          memset(buf, ~fs->erasestate, len);
-          return 0;
+          return rc;
         }
+
+      off += bytes_to_rd;
+      buf8 += bytes_to_rd;
+      len -= bytes_to_rd;
     }
 
-  return ret == len ? 0 : (ret < 0 ? ret : -EIO);
+  if (len > 0)
+    {
+      rc = rram_flash_brd(fs, off, tmp, fs->progsize);
+      if (rc < 0)
+        {
+          return rc;
+        }
+
+      memcpy(buf8, tmp, len);
+    }
+
+  return 0;
+#endif
 }
 
 /****************************************************************************
