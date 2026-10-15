@@ -1005,8 +1005,9 @@ config GDBSTUB_NETDEV_PANIC_TIMEOUT
 config GDBSTUB_NETDEV_WAIT_CONNECT
 	bool "GDBSTUB netdev wait for connection"
 	default n
+	depends on NETDEV_NOTIFIER
 	---help---
-		Wait for gdbstub to connect before continuing boot.
+		Use the netdev notifier to wait for a GDB connection.
 
 endif
 

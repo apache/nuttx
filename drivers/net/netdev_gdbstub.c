@@ -30,9 +30,21 @@
 #include <nuttx/net/netdev_gdbstub.h>
 #include <nuttx/net/netpoll.h>
 
+#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+#  include <nuttx/wqueue.h>
+#  include <nuttx/net/net.h>
+#  include <nuttx/net/netdev.h>
+#endif
+
 /****************************************************************************
  * Pre-processor definitions
  ****************************************************************************/
+
+#ifdef CONFIG_SCHED_LPWORK
+#  define NETDEV_GDBSTUB_WORK LPWORK
+#else
+#  define NETDEV_GDBSTUB_WORK HPWORK
+#endif
 
 /****************************************************************************
  * Private Types
@@ -42,6 +54,10 @@ struct netdev_gdbstub_s
 {
   FAR struct gdb_state_s *state;
   struct netpoll_s        np;
+
+#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+  struct work_s           work;
+#endif
 
   /* Send data via netpoll */
 
@@ -103,6 +119,59 @@ static ssize_t netdev_gdbstub_send(FAR void *priv, FAR const char *buf,
 
   return gdbstub->send(&gdbstub->np, buf, len);
 }
+
+#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+/****************************************************************************
+ * Name: netdev_gdbstub_wait_work
+ *
+ * Description:
+ *   Run the blocking wait-for-connect gdb session.  Executes on a work
+ *   queue (NETDEV_GDBSTUB_WORK), not in the carrier-up callback, because
+ *   gdb_process() blocks on the gdb exchange and should not run in the
+ *   network RX path.
+ *
+ ****************************************************************************/
+
+static void netdev_gdbstub_wait_work(FAR void *arg)
+{
+  FAR struct netdev_gdbstub_s *gdbstub = arg;
+
+  /* Upstream netpoll TX asserts netdev_lock() outside panic;
+   * nxrmutex cannot be taken with interrupts disabled.
+   */
+
+  netdev_lock(&gdbstub->np.lower->netdev);
+  gdb_process(gdbstub->state, GDB_STOPREASON_NONE, NULL);
+  netdev_unlock(&gdbstub->np.lower->netdev);
+}
+
+/****************************************************************************
+ * Name: netdev_gdbstub_notifier_setup
+ *
+ * Description:
+ *   Schedule wait-for-connect when the bound interface is running; otherwise
+ *   subscribe to the next carrier-up notification.  A scheduled session is
+ *   one-shot and is not subscribed again.
+ *
+ ****************************************************************************/
+
+static void netdev_gdbstub_notifier_setup(FAR void *arg)
+{
+  FAR struct netdev_gdbstub_s *gdbstub = arg;
+
+  if (gdbstub->np.lower != NULL &&
+      IFF_IS_RUNNING(gdbstub->np.lower->netdev.d_flags))
+    {
+      work_queue(NETDEV_GDBSTUB_WORK, &gdbstub->work,
+                 netdev_gdbstub_wait_work, gdbstub, 0);
+    }
+  else
+    {
+      netdev_notifier_setup(netdev_gdbstub_notifier_setup,
+                            WORK_NET_UP, NULL, gdbstub);
+    }
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -186,11 +255,7 @@ int netdev_gdbstub_init(FAR struct netdev_lowerhalf_s *dev)
   init.monitor       = NULL;
   init.packet        = true;
   init.pkt_size      = pkt_size;
-#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
-  init.wait          = CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT;
-#else
   init.wait          = false;
-#endif
   init.priv          = gdbstub;
   init.panic_timeout = CONFIG_GDBSTUB_NETDEV_PANIC_TIMEOUT;
 
@@ -199,6 +264,12 @@ int netdev_gdbstub_init(FAR struct netdev_lowerhalf_s *dev)
     {
       return -ENOMEM;
     }
+
+#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+  /* Wait for GDB connection through netdev notifier. */
+
+  netdev_gdbstub_notifier_setup(gdbstub);
+#endif
 
   return OK;
 }
