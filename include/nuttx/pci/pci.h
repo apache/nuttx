@@ -197,7 +197,8 @@
   do \
     { \
       pci_bus_write_io_dword((dev)->bus, addr, (uint32_t)(val)); \
-      pci_bus_write_io_dword((dev)->bus, (uintptr_t)(addr) + sizeof(uint32_t), (val) >> 32); \
+      pci_bus_write_io_dword((dev)->bus, (uintptr_t)(addr) + sizeof(uint32_t), \
+                             (uint32_t)((uint64_t)(val) >> 32)); \
     } \
   while (0)
 
@@ -215,7 +216,8 @@
     { \
       (void)(dev); \
       *((FAR volatile uint32_t *)(addr)) = (uint32_t)(val); \
-      *((FAR volatile uint32_t *)((FAR char *)(addr) + sizeof(uint32_t))) = (val) >> 32; \
+      *((FAR volatile uint32_t *)((FAR char *)(addr) + sizeof(uint32_t))) = \
+        (uint32_t)((uint64_t)(val) >> 32); \
     } \
   while (0)
 
