@@ -220,10 +220,11 @@
 /* IOCTL */
 
 #define FUSE_DEV_IOC_MAGIC            _FUSEIOCBASE
-#define FUSE_DEV_IOC_CLONE            _IOC(FUSE_DEV_IOC_MAGIC, 0)
-#define FUSE_DEV_IOC_BACKING_OPEN     _IOC(FUSE_DEV_IOC_MAGIC, 1)
-#define FUSE_DEV_IOC_BACKING_CLOSE    _IOC(FUSE_DEV_IOC_MAGIC, 2)
-#define FUSE_DEV_IOC_SYNC_INIT        _IOC(FUSE_DEV_IOC_MAGIC, 3)
+#define FUSE_DEV_IOC_CLONE            _IOR(FUSE_DEV_IOC_MAGIC, 0, uint32_t)
+#define FUSE_DEV_IOC_BACKING_OPEN     _IOW(FUSE_DEV_IOC_MAGIC, 1, \
+                                           struct fuse_backing_map)
+#define FUSE_DEV_IOC_BACKING_CLOSE    _IOW(FUSE_DEV_IOC_MAGIC, 2, uint32_t)
+#define FUSE_DEV_IOC_SYNC_INIT        _IO(FUSE_DEV_IOC_MAGIC, 3)
 
 /* DAX mapping flags */
 

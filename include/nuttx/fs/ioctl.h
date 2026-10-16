@@ -38,111 +38,167 @@
 
 /* General ioctl definitions ************************************************/
 
-/* Each NuttX ioctl commands are uint16_t's consisting of an 8-bit type
- * identifier and an 8-bit command number.  All command type identifiers are
- * defined below:
+/* NuttX ioctl commands follow the Linux layout built by _IOC() below: a
+ * 2-bit direction, a 14-bit argument size, an 8-bit type identifier and an
+ * 8-bit command number.  All command type identifiers are defined below:
  */
 
-#define _TIOCBASE       (0x0100) /* Terminal I/O ioctl commands */
-#define _WDIOCBASE      (0x0200) /* Watchdog driver ioctl commands */
-#define _FIOCBASE       (0x0300) /* File system ioctl commands */
-#define _DIOCBASE       (0x0400) /* Character driver ioctl commands */
-#define _BIOCBASE       (0x0500) /* Block driver ioctl commands */
-#define _MTDIOCBASE     (0x0600) /* MTD ioctl commands */
-#define _SIOCBASE       (0x0700) /* Socket ioctl commands */
-#define _ARPIOCBASE     (0x0800) /* ARP ioctl commands */
-#define _TSIOCBASE      (0x0900) /* Touchscreen ioctl commands */
-#define _SNIOCBASE      (0x0a00) /* Sensor ioctl commands */
-#define _ANIOCBASE      (0x0b00) /* Analog (DAC/ADC) ioctl commands */
-#define _PWMIOCBASE     (0x0c00) /* PWM ioctl commands */
-#define _CAIOCBASE      (0x0d00) /* CDC/ACM ioctl commands */
-#define _BATIOCBASE     (0x0e00) /* Battery driver ioctl commands */
-#define _QEIOCBASE      (0x0f00) /* Quadrature encoder ioctl commands */
-#define _AUDIOIOCBASE   (0x1000) /* Audio ioctl commands */
-#define _LCDIOCBASE     (0x1100) /* LCD character driver ioctl commands */
-#define _SLCDIOCBASE    (0x1200) /* Segment LCD ioctl commands */
-#define _CAPIOCBASE     (0x1300) /* Capture ioctl commands */
-#define _WLCIOCBASE     (0x1400) /* Wireless modules ioctl character driver commands */
-#define _CFGDIOCBASE    (0x1500) /* Config Data device (app config) ioctl commands */
-#define _TCIOCBASE      (0x1600) /* Timer ioctl commands */
-#define _JOYBASE        (0x1700) /* Joystick ioctl commands */
-#define _PIPEBASE       (0x1800) /* FIFO/pipe ioctl commands */
-#define _RTCBASE        (0x1900) /* RTC ioctl commands */
-#define _RELAYBASE      (0x1a00) /* Relay devices ioctl commands */
-#define _CANBASE        (0x1b00) /* CAN ioctl commands */
-#define _BTNBASE        (0x1c00) /* Button ioctl commands */
-#define _ULEDBASE       (0x1d00) /* User LED ioctl commands */
-#define _ZCBASE         (0x1e00) /* Zero Cross ioctl commands */
-#define _LOOPBASE       (0x1f00) /* Loop device commands */
-#define _MODEMBASE      (0x2000) /* Modem ioctl commands */
-#define _I2CBASE        (0x2100) /* I2C driver commands */
-#define _SPIBASE        (0x2200) /* SPI driver commands */
-#define _GPIOBASE       (0x2300) /* GPIO driver commands */
-#define _CLIOCBASE      (0x2400) /* Contactless modules ioctl commands */
-#define _USBCBASE       (0x2500) /* USB-C controller ioctl commands */
-#define _MAC802154BASE  (0x2600) /* 802.15.4 MAC ioctl commands */
-#define _PWRBASE        (0x2700) /* Power-related ioctl commands */
-#define _FBIOCBASE      (0x2800) /* Frame buffer character driver ioctl commands */
-#define _NXTERMBASE     (0x2900) /* NxTerm character driver ioctl commands */
-#define _RFIOCBASE      (0x2a00) /* RF devices ioctl commands */
-#define _RPMSGBASE      (0x2b00) /* Remote processor message ioctl commands */
-#define _NOTEBASE       (0x2c00) /* Note ioctl commands */
-#define _RCIOCBASE      (0x2e00) /* Remote Control device ioctl commands */
-#define _HIMEMBASE      (0x2f00) /* Himem device ioctl commands */
-#define _EFUSEBASE      (0x3000) /* Efuse device ioctl commands */
-#define _MTRIOBASE      (0x3100) /* Motor device ioctl commands */
-#define _MATHIOBASE     (0x3200) /* MATH device ioctl commands */
-#define _MMCSDIOBASE    (0x3300) /* MMCSD device ioctl commands */
-#define _BLUETOOTHBASE  (0x3400) /* Bluetooth ioctl commands */
-#define _PKTRADIOBASE   (0x3500) /* Packet radio ioctl commands */
-#define _LTEBASE        (0x3600) /* LTE device ioctl commands */
-#define _VIDIOCBASE     (0x3700) /* Video device ioctl commands */
-#define _CELLIOCBASE    (0x3800) /* Cellular device ioctl commands */
-#define _MIPIDSIBASE    (0x3900) /* Mipidsi device ioctl commands */
-#define _SEIOCBASE      (0x3a00) /* Secure element ioctl commands */
-#define _SYSLOGBASE     (0x3c00) /* Syslog device ioctl commands */
-#define _STEPIOBASE     (0x3d00) /* Stepper device ioctl commands */
-#define _FPGACFGBASE    (0x3e00) /* FPGA configuration ioctl commands */
-#define _FFIOCBASE      (0x3f00) /* Force feedback ioctl commands */
-#define _PINCTRLBASE    (0x4000) /* Pinctrl driver ioctl commands */
-#define _PCIBASE        (0x4100) /* Pci ioctl commands */
-#define _I3CBASE        (0x4200) /* I3C driver ioctl commands */
-#define _MSIOCBASE      (0x4300) /* Mouse ioctl commands */
+#define _TIOCBASE       (0x01) /* Terminal I/O ioctl commands */
+#define _WDIOCBASE      (0x02) /* Watchdog driver ioctl commands */
+#define _FIOCBASE       (0x03) /* File system ioctl commands */
+#define _DIOCBASE       (0x04) /* Character driver ioctl commands */
+#define _BIOCBASE       (0x05) /* Block driver ioctl commands */
+#define _MTDIOCBASE     (0x06) /* MTD ioctl commands */
+#define _SIOCBASE       (0x07) /* Socket ioctl commands */
+#define _ARPIOCBASE     (0x08) /* ARP ioctl commands */
+#define _TSIOCBASE      (0x09) /* Touchscreen ioctl commands */
+#define _SNIOCBASE      (0x0a) /* Sensor ioctl commands */
+#define _ANIOCBASE      (0x0b) /* Analog (DAC/ADC) ioctl commands */
+#define _PWMIOCBASE     (0x0c) /* PWM ioctl commands */
+#define _CAIOCBASE      (0x0d) /* CDC/ACM ioctl commands */
+#define _BATIOCBASE     (0x0e) /* Battery driver ioctl commands */
+#define _QEIOCBASE      (0x0f) /* Quadrature encoder ioctl commands */
+#define _AUDIOIOCBASE   (0x10) /* Audio ioctl commands */
+#define _LCDIOCBASE     (0x11) /* LCD character driver ioctl commands */
+#define _SLCDIOCBASE    (0x12) /* Segment LCD ioctl commands */
+#define _CAPIOCBASE     (0x13) /* Capture ioctl commands */
+#define _WLCIOCBASE     (0x14) /* Wireless modules ioctl character driver commands */
+#define _CFGDIOCBASE    (0x15) /* Config Data device (app config) ioctl commands */
+#define _TCIOCBASE      (0x16) /* Timer ioctl commands */
+#define _JOYBASE        (0x17) /* Joystick ioctl commands */
+#define _PIPEBASE       (0x18) /* FIFO/pipe ioctl commands */
+#define _RTCBASE        (0x19) /* RTC ioctl commands */
+#define _RELAYBASE      (0x1a) /* Relay devices ioctl commands */
+#define _CANBASE        (0x1b) /* CAN ioctl commands */
+#define _BTNBASE        (0x1c) /* Button ioctl commands */
+#define _ULEDBASE       (0x1d) /* User LED ioctl commands */
+#define _ZCBASE         (0x1e) /* Zero Cross ioctl commands */
+#define _LOOPBASE       (0x1f) /* Loop device commands */
+#define _MODEMBASE      (0x20) /* Modem ioctl commands */
+#define _I2CBASE        (0x21) /* I2C driver commands */
+#define _SPIBASE        (0x22) /* SPI driver commands */
+#define _GPIOBASE       (0x23) /* GPIO driver commands */
+#define _CLIOCBASE      (0x24) /* Contactless modules ioctl commands */
+#define _USBCBASE       (0x25) /* USB-C controller ioctl commands */
+#define _MAC802154BASE  (0x26) /* 802.15.4 MAC ioctl commands */
+#define _PWRBASE        (0x27) /* Power-related ioctl commands */
+#define _FBIOCBASE      (0x28) /* Frame buffer character driver ioctl commands */
+#define _NXTERMBASE     (0x29) /* NxTerm character driver ioctl commands */
+#define _RFIOCBASE      (0x2a) /* RF devices ioctl commands */
+#define _RPMSGBASE      (0x2b) /* Remote processor message ioctl commands */
+#define _NOTEBASE       (0x2c) /* Note ioctl commands */
+#define _RCIOCBASE      (0x2e) /* Remote Control device ioctl commands */
+#define _HIMEMBASE      (0x2f) /* Himem device ioctl commands */
+#define _EFUSEBASE      (0x30) /* Efuse device ioctl commands */
+#define _MTRIOBASE      (0x31) /* Motor device ioctl commands */
+#define _MATHIOBASE     (0x32) /* MATH device ioctl commands */
+#define _MMCSDIOBASE    (0x33) /* MMCSD device ioctl commands */
+#define _BLUETOOTHBASE  (0x34) /* Bluetooth ioctl commands */
+#define _PKTRADIOBASE   (0x35) /* Packet radio ioctl commands */
+#define _LTEBASE        (0x36) /* LTE device ioctl commands */
+#define _VIDIOCBASE     (0x37) /* Video device ioctl commands */
+#define _CELLIOCBASE    (0x38) /* Cellular device ioctl commands */
+#define _MIPIDSIBASE    (0x39) /* Mipidsi device ioctl commands */
+#define _SEIOCBASE      (0x3a) /* Secure element ioctl commands */
+#define _SYSLOGBASE     (0x3c) /* Syslog device ioctl commands */
+#define _STEPIOBASE     (0x3d) /* Stepper device ioctl commands */
+#define _FPGACFGBASE    (0x3e) /* FPGA configuration ioctl commands */
+#define _FFIOCBASE      (0x3f) /* Force feedback ioctl commands */
+#define _PINCTRLBASE    (0x40) /* Pinctrl driver ioctl commands */
+#define _PCIBASE        (0x41) /* Pci ioctl commands */
+#define _I3CBASE        (0x42) /* I3C driver ioctl commands */
+#define _MSIOCBASE      (0x43) /* Mouse ioctl commands */
 #define _I2SOCBASE      (0x4400) /* I2S driver ioctl commands */
 #define _1WIREBASE      (0x4500) /* 1WIRE ioctl commands */
 #define _EEPIOCBASE     (0x4600) /* EEPROM driver ioctl commands */
-#define _PTPBASE        (0x4700) /* PTP ioctl commands */
+#define _PTPBASE        (0x47) /* PTP ioctl commands */
 #define _DSHOTIOCBASE   (0x4800) /* Dshot device ioctl commands */
-#define _PULSECOUNTBASE (0x4900) /* Pulse count driver ioctl commands */
+#define _PULSECOUNTBASE (0x49) /* Pulse count driver ioctl commands */
 #define _NPZEROIOCBASE  (0x4a00) /* nPZero power-saving IC ioctl commands */
-#define _OCUIOCBASE     (0x4b00) /* OCU (Output Compare Unit) ioctl commands */
-#define _SENTIOCBASE    (0x4c00) /* SENT modules ioctl commands */
-#define _PERFBASE       (0x4d00) /* Perf ioctl commands */
-#define _FUSEIOCBASE    (0x4e00) /* FUSE modules ioctl commands */
-#define _RPTUNBASE      (0x5000) /* Remote processor tunneling ioctl commands */
-#define _VIRTIOBASE     (0x5100) /* VirtIO ioctl commands */
-#define _WLIOCBASE      (0x8b00) /* Wireless modules ioctl network commands */
-#define _DMABUFBASE     (0x8d00) /* DMA-Buf modules ioctl commands */
+#define _OCUIOCBASE     (0x4b) /* OCU (Output Compare Unit) ioctl commands */
+#define _SENTIOCBASE    (0x4c) /* SENT modules ioctl commands */
+#define _PERFBASE       (0x4d) /* Perf ioctl commands */
+#define _FUSEIOCBASE    (0x4e) /* FUSE modules ioctl commands */
+#define _RPTUNBASE      (0x50) /* Remote processor tunneling ioctl commands */
+#define _VIRTIOBASE     (0x51) /* VirtIO ioctl commands */
+#define _WLIOCBASE      (0x8b) /* Wireless modules ioctl network commands */
+#define _DMABUFBASE     (0x8d) /* DMA-Buf modules ioctl commands */
 
 /* boardctl() commands share the same number space */
 
-#define _BOARDBASE      (0xff00) /* boardctl commands */
+#define _BOARDBASE      (0xff) /* boardctl commands */
 
 /* Macros used to manage ioctl commands.  IOCTL commands are divided into
  * groups of 256 commands for major, broad functional areas.  That makes
  * them a limited resource.
  */
 
-#define _IOC_MASK       (0x00ff)
-#define _IOC_TYPE(cmd)  ((cmd) & ~_IOC_MASK)
-#define _IOC_NR(cmd)    ((cmd) & _IOC_MASK)
+#define _IOC_NRSHIFT    0
+#define _IOC_TYPESHIFT  8
+#define _IOC_SIZESHIFT  16
+#define _IOC_DIRSHIFT   30
 
-#define _IOC(type,nr)   ((type)|(nr))
+#define _IOC_NRMASK     0xff
+#define _IOC_TYPEMASK   0xff
+#define _IOC_SIZEMASK   0x3fff
+#define _IOC_DIRMASK    0x3
+
+#define _IOC_NONE       0U
+#define _IOC_WRITE      1U
+#define _IOC_READ       2U
+
+/* An int of 16 bits cannot hold the direction and size, so those targets
+ * keep the plain type and number; they run no ioctl forwarders.
+ */
+
+#if INT_MAX > 32767
+#  define _IOC(dir,type,nr,size) \
+     ((int)(((dir) << _IOC_DIRSHIFT) | ((type) << _IOC_TYPESHIFT) | \
+            ((nr) << _IOC_NRSHIFT) | ((size) << _IOC_SIZESHIFT)))
+#else
+#  define _IOC(dir,type,nr,size) \
+     ((int)(((type) << _IOC_TYPESHIFT) | ((nr) << _IOC_NRSHIFT)))
+#endif
+
+/* _IO() is for commands without an argument buffer: the argument is
+ * ignored or is passed by value.  A command whose argument has a variable
+ * length, or a type that its header cannot see, keeps its direction with
+ * size 0, e.g. _IOC(_IOC_READ, type, nr, 0), and the forwarders take the
+ * length from ioctl_arglen().
+ */
+
+/* An argument type larger than the size field makes the command a
+ * division by zero, which is not a constant, instead of spilling into the
+ * direction bits.  Linux uses a negative array size; zig translate-c
+ * cannot read that.
+ */
+
+#define _IOC_TYPECHECK(t) \
+  ((unsigned int)sizeof(t) / (unsigned int)(sizeof(t) <= _IOC_SIZEMASK))
+
+#define _IO(type,nr)        _IOC(_IOC_NONE,type,nr,0)
+#define _IOR(type,nr,size)  _IOC(_IOC_READ,type,nr,_IOC_TYPECHECK(size))
+#define _IOW(type,nr,size)  _IOC(_IOC_WRITE,type,nr,_IOC_TYPECHECK(size))
+#define _IOWR(type,nr,size) \
+  _IOC(_IOC_READ|_IOC_WRITE,type,nr,_IOC_TYPECHECK(size))
+
+#define _IOC_TYPE(cmd)  (((cmd) >> _IOC_TYPESHIFT) & _IOC_TYPEMASK)
+#define _IOC_NR(cmd)    (((cmd) >> _IOC_NRSHIFT) & _IOC_NRMASK)
+#if INT_MAX > 32767
+#  define _IOC_DIR(cmd)  (((cmd) >> _IOC_DIRSHIFT) & _IOC_DIRMASK)
+#  define _IOC_SIZE(cmd) (((cmd) >> _IOC_SIZESHIFT) & _IOC_SIZEMASK)
+#else
+#  define _IOC_DIR(cmd)  _IOC_NONE
+#  define _IOC_SIZE(cmd) 0
+#endif
+
+#define _IOC_IS_READ(cmd)  ((_IOC_DIR(cmd) & _IOC_READ) != 0)
+#define _IOC_IS_WRITE(cmd) ((_IOC_DIR(cmd) & _IOC_WRITE) != 0)
 
 /* Terminal I/O ioctl commands **********************************************/
 
 #define _TIOCVALID(c)   (_IOC_TYPE(c)==_TIOCBASE)
-#define _TIOC(nr)       _IOC(_TIOCBASE,nr)
+#define _TIOC(nr)       _IO(_TIOCBASE,nr)
 
 /* Terminal I/O IOCTL definitions are retained in tioctl.h */
 
@@ -155,12 +211,12 @@
 /* Watchdog driver ioctl commands *******************************************/
 
 #define _WDIOCVALID(c)  (_IOC_TYPE(c)==_WDIOCBASE)
-#define _WDIOC(nr)      _IOC(_WDIOCBASE,nr)
+#define _WDIOC(nr)      _IO(_WDIOCBASE,nr)
 
 /* NuttX file system ioctl definitions **************************************/
 
 #define _FIOCVALID(c)   (_IOC_TYPE(c)==_FIOCBASE)
-#define _FIOC(nr)       _IOC(_FIOCBASE,nr)
+#define _FIOC(nr)       _IO(_FIOCBASE,nr)
 
 #define FIOC_REFORMAT   _FIOC(0x0001)     /* IN:  None
                                            * OUT: None
@@ -292,7 +348,7 @@
 /* NuttX character driver ioctl definitions *********************************/
 
 #define _DIOCVALID(c)   (_IOC_TYPE(c)==_DIOCBASE)
-#define _DIOC(nr)       _IOC(_DIOCBASE,nr)
+#define _DIOC(nr)       _IO(_DIOCBASE,nr)
 
 #define DIOC_GETPRIV    _DIOC(0x0001)     /* IN:  Location to return handle (void **)
                                            * OUT: Reference to internal data
@@ -311,7 +367,7 @@
 /* NuttX block driver ioctl definitions *************************************/
 
 #define _BIOCVALID(c)   (_IOC_TYPE(c)==_BIOCBASE)
-#define _BIOC(nr)       _IOC(_BIOCBASE,nr)
+#define _BIOC(nr)       _IO(_BIOCBASE,nr)
 
 #define BIOC_XIPBASE    _BIOC(0x0001)     /* Perform mapping to random access memory.
                                            * IN:  Pointer to pointer to void in
@@ -410,134 +466,134 @@
 /* NuttX MTD driver ioctl definitions ***************************************/
 
 #define _MTDIOCVALID(c)   (_IOC_TYPE(c)==_MTDIOCBASE)
-#define _MTDIOC(nr)       _IOC(_MTDIOCBASE,nr)
+#define _MTDIOC(nr)       _IO(_MTDIOCBASE,nr)
 
 /* Socket IOCTLs ************************************************************/
 
 /* See include/nuttx/net/ioctl.h */
 
 #define _SIOCVALID(c)    (_IOC_TYPE(c)==_SIOCBASE)
-#define _SIOC(nr)        _IOC(_SIOCBASE,nr)
+#define _SIOC(nr)        _IO(_SIOCBASE,nr)
 
 /* NuttX ARP driver ioctl definitions (see netinet/arp.h) *******************/
 
 #define _ARPIOCVALID(c)   (_IOC_TYPE(c)==_ARPIOCBASE)
-#define _ARPIOC(nr)       _IOC(_ARPIOCBASE,nr)
+#define _ARPIOC(nr)       _IO(_ARPIOCBASE,nr)
 
 /* NuttX touchscreen ioctl definitions (see nuttx/input/touchscreen.h) ******/
 
 #define _TSIOCVALID(c)    (_IOC_TYPE(c)==_TSIOCBASE)
-#define _TSIOC(nr)        _IOC(_TSIOCBASE,nr)
+#define _TSIOC(nr)        _IO(_TSIOCBASE,nr)
 
 /* NuttX mouse ioctl definitions (see nuttx/input/mouse.h) ******************/
 
 #define _MSIOCVALID(c)    (_IOC_TYPE(c)==_MSIOCBASE)
-#define _MSIOC(nr)        _IOC(_MSIOCBASE,nr)
+#define _MSIOC(nr)        _IO(_MSIOCBASE,nr)
 
 /* Perf ioctl definitions (see nuttx/perf.h) ********************************/
 
 #define _PERFIOCVALID(c)    (_IOC_TYPE(c)==_PERFBASE)
-#define _PERFIOC(nr)        _IOC(_PERFBASE,nr)
+#define _PERFIOC(nr)        _IO(_PERFBASE,nr)
 
 /* NuttX sensor ioctl definitions (see nuttx/sensor/ioctl.h) ****************/
 
 #define _SNIOCVALID(c)    (_IOC_TYPE(c)==_SNIOCBASE)
-#define _SNIOC(nr)        _IOC(_SNIOCBASE,nr)
+#define _SNIOC(nr)        _IO(_SNIOCBASE,nr)
 
 /* NuttX SENT ioctl definitions (see nuttx/sent/sent.h) *********************/
 
 #define _SENTIOCVALID(c)  (_IOC_TYPE(c)==_SENTIOCBASE)
-#define _SENTIOC(nr)      _IOC(_SENTIOCBASE,nr)
+#define _SENTIOC(nr)      _IO(_SENTIOCBASE,nr)
 
 /* NuttX Analog (DAC/ADC) ioctl commands (see nuttx/analog/ioctl.h **********/
 
 #define _ANIOCVALID(c)    (_IOC_TYPE(c)==_ANIOCBASE)
-#define _ANIOC(nr)        _IOC(_ANIOCBASE,nr)
+#define _ANIOC(nr)        _IO(_ANIOCBASE,nr)
 
 /* NuttX PWM ioctl definitions (see nuttx/timers/pwm.h) *********************/
 
 #define _PWMIOCVALID(c)   (_IOC_TYPE(c)==_PWMIOCBASE)
-#define _PWMIOC(nr)       _IOC(_PWMIOCBASE,nr)
+#define _PWMIOC(nr)       _IO(_PWMIOCBASE,nr)
 
 /* NuttX Capture ioctl definitions (see nuttx/timers/capture.h) *************/
 
 #define _CAPIOCVALID(c)   (_IOC_TYPE(c)==_CAPIOCBASE)
-#define _CAPIOC(nr)       _IOC(_CAPIOCBASE,nr)
+#define _CAPIOC(nr)       _IO(_CAPIOCBASE,nr)
 
 /* NuttX USB CDC/ACM serial driver ioctl definitions ************************/
 
 /* (see nuttx/usb/cdcacm.h) */
 
 #define _CAIOCVALID(c)    (_IOC_TYPE(c)==_CAIOCBASE)
-#define _CAIOC(nr)        _IOC(_CAIOCBASE,nr)
+#define _CAIOC(nr)        _IO(_CAIOCBASE,nr)
 
 /* NuttX battery driver ioctl definitions ***********************************/
 
 /* (see nuttx/power/battery.h) */
 
 #define _BATIOCVALID(c)   (_IOC_TYPE(c)==_BATIOCBASE)
-#define _BATIOC(nr)       _IOC(_BATIOCBASE,nr)
+#define _BATIOC(nr)       _IO(_BATIOCBASE,nr)
 
 /* NuttX Quadrature Encoder driver ioctl definitions ************************/
 
 /* (see nuttx/power/battery.h) */
 
 #define _QEIOCVALID(c)    (_IOC_TYPE(c)==_QEIOCBASE)
-#define _QEIOC(nr)        _IOC(_QEIOCBASE,nr)
+#define _QEIOC(nr)        _IO(_QEIOCBASE,nr)
 
 /* NuttX Audio driver ioctl definitions *************************************/
 
 /* (see nuttx/audio/audio.h) */
 
 #define _AUDIOIOCVALID(c) (_IOC_TYPE(c)==_AUDIOIOCBASE)
-#define _AUDIOIOC(nr)     _IOC(_AUDIOIOCBASE,nr)
+#define _AUDIOIOC(nr)     _IO(_AUDIOIOCBASE,nr)
 
 /* LCD character driver ioctl definitions ***********************************/
 
 /* (see nuttx/include/lcd/slcd_codec.h */
 
 #define _LCDIOCVALID(c)   (_IOC_TYPE(c)==_LCDIOCBASE)
-#define _LCDIOC(nr)       _IOC(_LCDIOCBASE,nr)
+#define _LCDIOC(nr)       _IO(_LCDIOCBASE,nr)
 
 /* Segment LCD driver ioctl definitions *************************************/
 
 /* (see nuttx/include/lcd/slcd_codec.h */
 
 #define _SLCDIOCVALID(c)  (_IOC_TYPE(c)==_SLCDIOCBASE)
-#define _SLCDIOC(nr)      _IOC(_SLCDIOCBASE,nr)
+#define _SLCDIOC(nr)      _IO(_SLCDIOCBASE,nr)
 
 /* Wireless driver character driver ioctl definitions ***********************/
 
 /* (see nuttx/include/wireless/ioctl.h */
 
 #define _WLCIOCVALID(c)   (_IOC_TYPE(c)==_WLCIOCBASE)
-#define _WLCIOC(nr)       _IOC(_WLCIOCBASE,nr)
+#define _WLCIOC(nr)       _IO(_WLCIOCBASE,nr)
 
 /* Application Config Data driver ioctl definitions *************************/
 
 /* (see nuttx/include/configdata.h */
 
 #define _CFGDIOCVALID(c)  (_IOC_TYPE(c)==_CFGDIOCBASE)
-#define _CFGDIOC(nr)      _IOC(_CFGDIOCBASE,nr)
+#define _CFGDIOC(nr)      _IO(_CFGDIOCBASE,nr)
 
 /* Timer driver ioctl commands **********************************************/
 
 /* (see nuttx/include/timer.h */
 
 #define _TCIOCVALID(c)    (_IOC_TYPE(c)==_TCIOCBASE)
-#define _TCIOC(nr)        _IOC(_TCIOCBASE,nr)
+#define _TCIOC(nr)        _IO(_TCIOCBASE,nr)
 
 /* Joystick driver ioctl definitions ****************************************/
 
 /* Discrete Joystick (see nuttx/include/input/djoystick.h */
 
 #define _JOYIOCVALID(c)   (_IOC_TYPE(c)==_JOYBASE)
-#define _JOYIOC(nr)       _IOC(_JOYBASE,nr)
+#define _JOYIOC(nr)       _IO(_JOYBASE,nr)
 
 /* FIFOs and pipe driver ioctl definitions **********************************/
 
 #define _PIPEIOCVALID(c)    (_IOC_TYPE(c)==_PIPEBASE)
-#define _PIPEIOC(nr)        _IOC(_PIPEBASE,nr)
+#define _PIPEIOC(nr)        _IO(_PIPEBASE,nr)
 
 #define PIPEIOC_POLICY      _PIPEIOC(0x0001)  /* Set buffer policy
                                                * IN: unsigned long integer
@@ -587,248 +643,248 @@
 /* (see nuttx/include/rtc.h */
 
 #define _RTCIOCVALID(c)       (_IOC_TYPE(c)==_RTCBASE)
-#define _RTCIOC(nr)           _IOC(_RTCBASE,nr)
+#define _RTCIOC(nr)           _IO(_RTCBASE,nr)
 
 /* Relay driver ioctl definitions *******************************************/
 
 /* (see nuttx/power/relay.h */
 
 #define _RELAYIOCVALID(c)     (_IOC_TYPE(c)==_RELAYBASE)
-#define _RELAYIOC(nr)         _IOC(_RELAYBASE,nr)
+#define _RELAYIOC(nr)         _IO(_RELAYBASE,nr)
 
 /* CAN driver ioctl definitions *********************************************/
 
 /* (see nuttx/can/can.h */
 
 #define _CANIOCVALID(c)       (_IOC_TYPE(c)==_CANBASE)
-#define _CANIOC(nr)           _IOC(_CANBASE,nr)
+#define _CANIOC(nr)           _IO(_CANBASE,nr)
 
 /* Button driver ioctl definitions ******************************************/
 
 /* (see nuttx/input/buttons.h */
 
 #define _BTNIOCVALID(c)       (_IOC_TYPE(c)==_BTNBASE)
-#define _BTNIOC(nr)           _IOC(_BTNBASE,nr)
+#define _BTNIOC(nr)           _IO(_BTNBASE,nr)
 
 /* User LED driver ioctl definitions ****************************************/
 
 /* (see nuttx/leds/usersled.h */
 
 #define _ULEDIOCVALID(c)      (_IOC_TYPE(c)==_ULEDBASE)
-#define _ULEDIOC(nr)          _IOC(_ULEDBASE,nr)
+#define _ULEDIOC(nr)          _IO(_ULEDBASE,nr)
 
 /* Zero Cross driver ioctl definitions **************************************/
 
 /* (see nuttx/include/sensor/zerocross.h */
 
 #define _ZCIOCVALID(c)        (_IOC_TYPE(c)==_ZCBASE)
-#define _ZCIOC(nr)            _IOC(_ZCBASE,nr)
+#define _ZCIOC(nr)            _IO(_ZCBASE,nr)
 
 /* Loop driver ioctl definitions ********************************************/
 
 /* (see nuttx/include/fs/loop.h */
 
 #define _LOOPIOCVALID(c)      (_IOC_TYPE(c)==_LOOPBASE)
-#define _LOOPIOC(nr)          _IOC(_LOOPBASE,nr)
+#define _LOOPIOC(nr)          _IO(_LOOPBASE,nr)
 
 /* Modem driver ioctl definitions *******************************************/
 
 /* see nuttx/include/modem/ioctl.h */
 
 #define _MODEMIOCVALID(c)     (_IOC_TYPE(c)==_MODEMBASE)
-#define _MODEMIOC(nr)         _IOC(_MODEMBASE,nr)
+#define _MODEMIOC(nr)         _IO(_MODEMBASE,nr)
 
 /* I2C driver ioctl definitions *********************************************/
 
 /* see nuttx/include/i2c/i2c_master.h */
 
 #define _I2CIOCVALID(c)       (_IOC_TYPE(c)==_I2CBASE)
-#define _I2CIOC(nr)           _IOC(_I2CBASE,nr)
+#define _I2CIOC(nr)           _IO(_I2CBASE,nr)
 
 /* SPI driver ioctl definitions *********************************************/
 
 /* see nuttx/include/spi/spi_transfer.h */
 
 #define _SPIIOCVALID(c)       (_IOC_TYPE(c)==_SPIBASE)
-#define _SPIIOC(nr)           _IOC(_SPIBASE,nr)
+#define _SPIIOC(nr)           _IO(_SPIBASE,nr)
 
 /* GPIO driver command definitions ******************************************/
 
 /* see nuttx/include/ioexpander/gpio.h */
 
 #define _GPIOCVALID(c)        (_IOC_TYPE(c)==_GPIOBASE)
-#define _GPIOC(nr)            _IOC(_GPIOBASE,nr)
+#define _GPIOC(nr)            _IO(_GPIOBASE,nr)
 
 /* Contactless driver ioctl definitions *************************************/
 
 /* (see nuttx/include/contactless/ioctl.h */
 
 #define _CLIOCVALID(c)        (_IOC_TYPE(c)==_CLIOCBASE)
-#define _CLIOC(nr)            _IOC(_CLIOCBASE,nr)
+#define _CLIOC(nr)            _IO(_CLIOCBASE,nr)
 
 /* USB-C controller driver ioctl definitions ********************************/
 
 /* (see nuttx/include/usb/xxx.h */
 
 #define _USBCIOCVALID(c)      (_IOC_TYPE(c)==_USBCBASE)
-#define _USBCIOC(nr)          _IOC(_USBCBASE,nr)
+#define _USBCIOC(nr)          _IO(_USBCBASE,nr)
 
 /* 802.15.4 MAC driver ioctl definitions ************************************/
 
 /* (see nuttx/include/wireless/ieee802154/ieee802154_mac.h */
 
 #define _MAC802154IOCVALID(c) (_IOC_TYPE(c)==_MAC802154BASE)
-#define _MAC802154IOC(nr)     _IOC(_MAC802154BASE,nr)
+#define _MAC802154IOC(nr)     _IO(_MAC802154BASE,nr)
 
 /* Power-Related IOCTLs *****************************************************/
 
 #define _PWRIOCVALID(c)       (_IOC_TYPE(c)==_PWRBASE)
-#define _PWRIOC(nr)           _IOC(_PWRBASE,nr)
+#define _PWRIOC(nr)           _IO(_PWRBASE,nr)
 
 /* Frame buffer character drivers *******************************************/
 
 #define _FBIOCVALID(c)        (_IOC_TYPE(c)==_FBIOCBASE)
-#define _FBIOC(nr)            _IOC(_FBIOCBASE,nr)
+#define _FBIOC(nr)            _IO(_FBIOCBASE,nr)
 
 /* NxTerm character drivers *************************************************/
 
 #define _NXTERMVALID(c)       (_IOC_TYPE(c)==_NXTERMBASE)
-#define _NXTERMIOC(nr)        _IOC(_NXTERMBASE,nr)
+#define _NXTERMIOC(nr)        _IO(_NXTERMBASE,nr)
 
 /* NuttX RF ioctl definitions (see nuttx/rf/ioctl.h) ************************/
 
 #define _RFIOCVALID(c)        (_IOC_TYPE(c)==_RFIOCBASE)
-#define _RFIOC(nr)            _IOC(_RFIOCBASE,nr)
+#define _RFIOC(nr)            _IO(_RFIOCBASE,nr)
 
 /* Rpmsg drivers ************************************************************/
 
 #define _RPMSGIOCVALID(c)     (_IOC_TYPE(c)==_RPMSGBASE)
-#define _RPMSGIOC(nr)         _IOC(_RPMSGBASE,nr)
+#define _RPMSGIOC(nr)         _IO(_RPMSGBASE,nr)
 
 /* Note drivers *************************************************************/
 
 #define _NOTEIOCVALID(c)      (_IOC_TYPE(c) == _NOTEBASE)
-#define _NOTEIOC(nr)          _IOC(_NOTEBASE, nr)
+#define _NOTEIOC(nr)          _IO(_NOTEBASE, nr)
 
 /* Remote Control drivers ***************************************************/
 
 #define _RCIOCVALID(c)        (_IOC_TYPE(c)==_RCIOCBASE)
-#define _RCIOC(nr)            _IOC(_RCIOCBASE,nr)
+#define _RCIOC(nr)            _IO(_RCIOCBASE,nr)
 
 /* Hime drivers *************************************************************/
 
 #define _HIMEMIOCVALID(c)     (_IOC_TYPE(c) == _HIMEMBASE)
-#define _HIMEMIOC(nr)         _IOC(_HIMEMBASE, nr)
+#define _HIMEMIOC(nr)         _IO(_HIMEMBASE, nr)
 
 /* Efuse drivers ************************************************************/
 
 #define _EFUSEIOCVALID(c)     (_IOC_TYPE(c) == _EFUSEBASE)
-#define _EFUSEIOC(nr)         _IOC(_EFUSEBASE, nr)
+#define _EFUSEIOC(nr)         _IO(_EFUSEBASE, nr)
 
 /* Motor drivers ************************************************************/
 
 #define _MTRIOCVALID(c)       (_IOC_TYPE(c) == _MTRIOBASE)
-#define _MTRIOC(nr)           _IOC(_MTRIOBASE, nr)
+#define _MTRIOC(nr)           _IO(_MTRIOBASE, nr)
 
 /* Stepper drivers **********************************************************/
 
 #define _STEPIOCVALID(c)      (_IOC_TYPE(c) == _STEPIOBASE)
-#define _STEPIOC(nr)          _IOC(_STEPIOBASE, nr)
+#define _STEPIOC(nr)          _IO(_STEPIOBASE, nr)
 
 /* MATH drivers *************************************************************/
 
 #define _MATHIOCVALID(c)      (_IOC_TYPE(c) == _MATHIOBASE)
-#define _MATHIOC(nr)          _IOC(_MATHIOBASE, nr)
+#define _MATHIOC(nr)          _IO(_MATHIOBASE, nr)
 
 /* MMCSD drivers ************************************************************/
 
 #define _MMCSDIOCVALID(c)     (_IOC_TYPE(c) == _MMCSDIOBASE)
-#define _MMCSDIOC(nr)         _IOC(_MMCSDIOBASE, nr)
+#define _MMCSDIOC(nr)         _IO(_MMCSDIOBASE, nr)
 
 /* Bluetooth ioctl definitions **********************************************/
 
 #define _BLUETOOTHIOCVALID(c) (_IOC_TYPE(c)==_BLUETOOTHBASE)
-#define _BLUETOOTHIOC(nr)     _IOC(_BLUETOOTHBASE,nr)
+#define _BLUETOOTHIOC(nr)     _IO(_BLUETOOTHBASE,nr)
 
 /* Packet radio ioctl definitions *******************************************/
 
 #define _PKRADIOIOCVALID(c)   (_IOC_TYPE(c)==_PKTRADIOBASE)
-#define _PKRADIOIOC(nr)       _IOC(_PKTRADIOBASE,nr)
+#define _PKRADIOIOC(nr)       _IO(_PKTRADIOBASE,nr)
 
 /* LTE device ioctl definitions *********************************************/
 
 #define _LTEIOCVALID(c)       (_IOC_TYPE(c)==_LTEBASE)
-#define _LTEIOC(nr)           _IOC(_LTEBASE,nr)
+#define _LTEIOC(nr)           _IO(_LTEBASE,nr)
 
 /* Video device ioctl definitions *******************************************/
 
 #define _VIDIOCVALID(c)       (_IOC_TYPE(c)==_VIDIOCBASE)
-#define _VIDIOC(nr)           _IOC(_VIDIOCBASE,nr)
+#define _VIDIOC(nr)           _IO(_VIDIOCBASE,nr)
 
 /* cellularctl() command definitions ****************************************/
 
 #define _CELLIOCVALID(c)      (_IOC_TYPE(c)==_CELLIOCBASE)
-#define _CELLIOC(nr)          _IOC(_CELLIOCBASE,nr)
+#define _CELLIOC(nr)          _IO(_CELLIOCBASE,nr)
 
 /* mipidsi driver ioctl definitions *****************************************/
 
 #define _MIPIDSIIOCVALID(c)   (_IOC_TYPE(c)==_MIPIDSIBASE)
-#define _MIPIDSIIOC(nr)       _IOC(_MIPIDSIBASE,nr)
+#define _MIPIDSIIOC(nr)       _IO(_MIPIDSIBASE,nr)
 
 /* Secure element ioctl definitions *****************************************/
 
 /* (see nuttx/include/crypto/se05x.h */
 
 #define _SEIOCVALID(c)        (_IOC_TYPE(c)==_SEIOCBASE)
-#define _SEIOC(nr)            _IOC(_SEIOCBASE,nr)
+#define _SEIOC(nr)            _IO(_SEIOCBASE,nr)
 
 /* syslog driver ioctl definitions ******************************************/
 
 #define _SYSLOGVALID(c)       (_IOC_TYPE(c)==_SYSLOGBASE)
-#define _SYSLOGIOC(nr)        _IOC(_SYSLOGBASE,nr)
+#define _SYSLOGIOC(nr)        _IO(_SYSLOGBASE,nr)
 
 /* Wireless driver network ioctl definitions ********************************/
 
 /* (see nuttx/include/wireless/wireless.h */
 
 #define _WLIOCVALID(c)        (_IOC_TYPE(c)==_WLIOCBASE)
-#define _WLIOC(nr)            _IOC(_WLIOCBASE,nr)
+#define _WLIOC(nr)            _IO(_WLIOCBASE,nr)
 
 /* boardctl() command definitions *******************************************/
 
 #define _BOARDIOCVALID(c)     (_IOC_TYPE(c)==_BOARDBASE)
-#define _BOARDIOC(nr)         _IOC(_BOARDBASE,nr)
+#define _BOARDIOC(nr)         _IO(_BOARDBASE,nr)
 
 /* FPAG configuration ioctl definitions *************************************/
 
 #define _FPGACFGVALID(c)      (_IOC_TYPE(c) == _FPGACFGBASE)
-#define _FPGACFGIOC(nr)       _IOC(_FPGACFGBASE, nr)
+#define _FPGACFGIOC(nr)       _IO(_FPGACFGBASE, nr)
 
 /* Pci controller drivers ***************************************************/
 
 #define _PCIIOCVALID(c)       (_IOC_TYPE(c)==_PCIBASE)
-#define _PCIIOC(nr)           _IOC(_PCIBASE,nr)
+#define _PCIIOC(nr)           _IO(_PCIBASE,nr)
 
 /* I3C driver ioctl definitions *********************************************/
 
 /* see nuttx/include/i3c/i3c_driver.h */
 
 #define _I3CIOCVALID(c)       (_IOC_TYPE(c)==_I3CBASE)
-#define _I3CIOC(nr)           _IOC(_I3CBASE,nr)
+#define _I3CIOC(nr)           _IO(_I3CBASE,nr)
 
 /* Force Feedback driver command definitions ********************************/
 
 /* see nuttx/include/input/ff.h */
 
 #define _FFIOCVALID(c)        (_IOC_TYPE(c)==_FFIOCBASE)
-#define _FFIOC(nr)            _IOC(_FFIOCBASE,nr)
+#define _FFIOC(nr)            _IO(_FFIOCBASE,nr)
 
 /* Pinctrl driver command definitions ***************************************/
 
 /* see nuttx/include/pinctrl/pinctrl.h */
 
 #define _PINCTRLIOCVALID(c)   (_IOC_TYPE(c)==_PINCTRLBASE)
-#define _PINCTRLIOC(nr)       _IOC(_PINCTRLBASE,nr)
+#define _PINCTRLIOC(nr)       _IO(_PINCTRLBASE,nr)
 
 /* NuttX i2s driver ioctl definitions ***************************************/
 
@@ -856,7 +912,7 @@
 /* see nuttx/include/ptp_clock.h */
 
 #define _PTPIOCVALID(c)       (_IOC_TYPE(c)==_PTPBASE)
-#define _PTPIOC(nr)           _IOC(_PTPBASE,nr)
+#define _PTPIOC(nr)           _IO(_PTPBASE,nr)
 
 /* DSHOT ioctl definitions (see nuttx/timers/dshot.h) ***********************/
 
@@ -868,7 +924,7 @@
 /* Pulse count driver ioctl definitions *************************************/
 
 #define _PULSECOUNTIOCVALID(c) (_IOC_TYPE(c)==_PULSECOUNTBASE)
-#define _PULSECOUNTIOC(nr)     _IOC(_PULSECOUNTBASE,nr)
+#define _PULSECOUNTIOC(nr)     _IO(_PULSECOUNTBASE,nr)
 
 /* nPZero power-saving IC driver ioctl definitions **************************/
 
@@ -882,26 +938,26 @@
 /* see nuttx/include/nuttx/timers/ocu.h */
 
 #define _OCUIOCVALID(c)       (_IOC_TYPE(c)==_OCUIOCBASE)
-#define _OCUIOC(nr)           _IOC(_OCUIOCBASE,nr)
+#define _OCUIOC(nr)           _IO(_OCUIOCBASE,nr)
 
 /* Rptun drivers ************************************************************/
 
 #define _RPTUNIOCVALID(c)     (_IOC_TYPE(c)==_RPTUNBASE)
-#define _RPTUNIOC(nr)         _IOC(_RPTUNBASE,nr)
+#define _RPTUNIOC(nr)         _IO(_RPTUNBASE,nr)
 
 /* VirtIO driver ioctl definitions ******************************************/
 
 /* see nuttx/include/nuttx/virtio/virtio.h */
 
 #define _VIRTIOIOCVALID(c)    (_IOC_TYPE(c)==_VIRTIOBASE)
-#define _VIRTIOIOC(nr)        _IOC(_VIRTIOBASE,nr)
+#define _VIRTIOIOC(nr)        _IO(_VIRTIOBASE,nr)
 
 /* DMA-Buf driver ioctl definitions *****************************************/
 
 /* see nuttx/include/nuttx/dma-buf.h */
 
 #define _DMABUFIOCVALID(c)    (_IOC_TYPE(c)==_DMABUFBASE)
-#define _DMABUFIOC(nr)        _IOC(_DMABUFBASE,nr)
+#define _DMABUFIOC(nr)        _IO(_DMABUFBASE,nr)
 
 /****************************************************************************
  * Public Type Definitions
