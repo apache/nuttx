@@ -467,6 +467,9 @@
 
 #define _MTDIOCVALID(c)   (_IOC_TYPE(c)==_MTDIOCBASE)
 #define _MTDIOC(nr)       _IO(_MTDIOCBASE,nr)
+#define _MTDIOCR(nr,t)    _IOR(_MTDIOCBASE,nr,t)
+#define _MTDIOCW(nr,t)    _IOW(_MTDIOCBASE,nr,t)
+#define _MTDIOCWR(nr,t)   _IOWR(_MTDIOCBASE,nr,t)
 
 /* Socket IOCTLs ************************************************************/
 
