@@ -1067,7 +1067,8 @@ static int rpmsgdev_ioctl_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsgdev_ioctl_s *rsp = data;
 
   cookie->result = header->result;
-  if (cookie->result >= 0 && rsp->arglen > 0)
+  if (cookie->result >= 0 && rsp->arglen > 0 &&
+      _IOC_IS_READ(rsp->request))
     {
       if (_CFGDIOCVALID(rsp->request) &&
           _IOC_NR(rsp->request) >= _IOC_NR(CFGDIOC_GETCONFIG) &&
