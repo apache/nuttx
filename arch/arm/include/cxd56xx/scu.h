@@ -35,10 +35,10 @@
  * Pre-processor Prototypes
  ****************************************************************************/
 
-#define _SCUIOCBASE   (0xa000)
+#define _SCUIOCBASE   (0xa0)
 
 #define _SCUIOCVALID(c)   (_IOC_TYPE(c)==_SCUIOCBASE)
-#define _SCUIOC(nr)       _IOC(_SCUIOCBASE,nr)
+#define _SCUIOC(nr)       _IO(_SCUIOCBASE,nr)
 
 /* Set FIFO size used by sequencer
  *

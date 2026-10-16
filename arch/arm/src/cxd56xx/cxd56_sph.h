@@ -33,8 +33,8 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define _HSIOCVALID(c) (_IOC_TYPE(c)==0x7f00)
-#define _HSIOC(nr)     _IOC(0x7f00,nr)
+#define _HSIOCVALID(c) (_IOC_TYPE(c)==0x7f)
+#define _HSIOC(nr)     _IO(0x7f,nr)
 
 #define HSLOCK         _HSIOC(0x01)
 #define HSTRYLOCK      _HSIOC(0x02)
