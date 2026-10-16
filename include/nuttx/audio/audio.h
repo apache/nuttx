@@ -97,34 +97,48 @@
  *   ioctl argument:  None
  */
 
-#define AUDIOIOC_GETCAPS            _AUDIOIOC(1)
-#define AUDIOIOC_RESERVE            _AUDIOIOC(2)
+#define AUDIOIOC_GETCAPS            _AUDIOIOCWR(1, struct audio_caps_s)
+#define AUDIOIOC_RESERVE            _AUDIOIOCR(2, FAR void *)
 #define AUDIOIOC_RELEASE            _AUDIOIOC(3)
-#define AUDIOIOC_CONFIGURE          _AUDIOIOC(4)
+#define AUDIOIOC_CONFIGURE          _AUDIOIOCW(4, struct audio_caps_desc_s)
 #define AUDIOIOC_SHUTDOWN           _AUDIOIOC(5)
 #define AUDIOIOC_START              _AUDIOIOC(6)
 #define AUDIOIOC_STOP               _AUDIOIOC(7)
 #define AUDIOIOC_PAUSE              _AUDIOIOC(8)
 #define AUDIOIOC_RESUME             _AUDIOIOC(9)
-#define AUDIOIOC_GETBUFFERINFO      _AUDIOIOC(10)
-#define AUDIOIOC_ALLOCBUFFER        _AUDIOIOC(11)
-#define AUDIOIOC_FREEBUFFER         _AUDIOIOC(12)
-#define AUDIOIOC_ENQUEUEBUFFER      _AUDIOIOC(13)
+#define AUDIOIOC_GETBUFFERINFO      _AUDIOIOCR(10, struct ap_buffer_info_s)
+#define AUDIOIOC_ALLOCBUFFER        _AUDIOIOCW(11, struct audio_buf_desc_s)
+#define AUDIOIOC_FREEBUFFER         _AUDIOIOCW(12, struct audio_buf_desc_s)
+#define AUDIOIOC_ENQUEUEBUFFER      _AUDIOIOCW(13, struct audio_buf_desc_s)
 #define AUDIOIOC_REGISTERMQ         _AUDIOIOC(14)
 #define AUDIOIOC_UNREGISTERMQ       _AUDIOIOC(15)
 #define AUDIOIOC_HWRESET            _AUDIOIOC(16)
-#define AUDIOIOC_SETBUFFERINFO      _AUDIOIOC(17)
-#define AUDIOIOC_SETPARAMTER        _AUDIOIOC(18)
-#define AUDIOIOC_GETLATENCY         _AUDIOIOC(19)
+#define AUDIOIOC_SETBUFFERINFO      _AUDIOIOCW(17, struct ap_buffer_info_s)
+#define AUDIOIOC_GETLATENCY         _AUDIOIOCR(19, long)
 #define AUDIOIOC_FLUSH              _AUDIOIOC(20)
-#define AUDIOIOC_GETPOSITION        _AUDIOIOC(21)
-#define AUDIOIOC_GETAUDIOINFO       _AUDIOIOC(22)
-#define AUDIOIOC_GETSTATUS          _AUDIOIOC(23)
+#define AUDIOIOC_GETPOSITION        _AUDIOIOCR(21, long)
+#define AUDIOIOC_GETAUDIOINFO       _AUDIOIOCR(22, struct audio_info_s)
+#define AUDIOIOC_GETSTATUS          _AUDIOIOCR(23, struct audio_status_s)
 #define AUDIOIOC_RESETSTATUS        _AUDIOIOC(24)
-#define AUDIOIOC_DUMP               _AUDIOIOC(25)
-#define AUDIOIOC_RECEIVEMSG         _AUDIOIOC(26)
-#define AUDIOIOC_GETPARAMTER        _AUDIOIOC(27)
+#define AUDIOIOC_RECEIVEMSG         _AUDIOIOCWR(26, struct audio_msg_timeout_s)
 
+/* A parameter is a "key=value" string of at most AUDIO_PARAM_MAX bytes
+ * including the terminating NUL.  AUDIOIOC_SETPARAMTER takes the string,
+ * often a shorter literal, so no size is encoded and ioctl_arglen() gives
+ * the length.  AUDIOIOC_GETPARAMTER passes the key in and gets
+ * "key=value" back in the same buffer of AUDIO_PARAM_MAX bytes.
+ */
+
+#define AUDIOIOC_SETPARAMTER        _IOC(_IOC_WRITE, _AUDIOIOCBASE, 18, 0)
+#define AUDIOIOC_GETPARAMTER        _AUDIOIOCWR(27, char[AUDIO_PARAM_MAX])
+
+/* The dump path is at most CONFIG_PATH_MAX bytes, which differs between
+ * builds, so no size is encoded and ioctl_arglen() gives the length.
+ */
+
+#define AUDIOIOC_DUMP               _IOC(_IOC_WRITE, _AUDIOIOCBASE, 25, 0)
+
+#define AUDIO_PARAM_MAX             64
 #define AUDIO_MQ_KERNEL             ((mqd_t)-1)
 
 /* Audio Device Types *******************************************************/

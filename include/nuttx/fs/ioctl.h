@@ -550,6 +550,9 @@
 
 #define _AUDIOIOCVALID(c) (_IOC_TYPE(c)==_AUDIOIOCBASE)
 #define _AUDIOIOC(nr)     _IO(_AUDIOIOCBASE,nr)
+#define _AUDIOIOCR(nr,t)  _IOR(_AUDIOIOCBASE,nr,t)
+#define _AUDIOIOCW(nr,t)  _IOW(_AUDIOIOCBASE,nr,t)
+#define _AUDIOIOCWR(nr,t) _IOWR(_AUDIOIOCBASE,nr,t)
 
 /* LCD character driver ioctl definitions ***********************************/
 
