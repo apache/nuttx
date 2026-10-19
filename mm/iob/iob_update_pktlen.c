@@ -25,6 +25,9 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+
+#include <assert.h>
+
 #include <nuttx/mm/iob.h>
 
 #include "iob.h"
@@ -65,6 +68,17 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
     {
       return -EINVAL;
     }
+
+  /* Nothing to adjust, so nothing is written: a shared buffer may be asked
+   * for the length it already carries.
+   */
+
+  if (iob->io_pktlen == pktlen)
+    {
+      return pktlen;
+    }
+
+  IOB_ASSERT_DATA_UNSHARED(iob);
 
   /* Calculate the total entries of the data in the I/O buffer chain.  The
    * walk ends at this chain's own end: inside a queue io_flink carries the

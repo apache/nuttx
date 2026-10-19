@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/atomic.h>
 #include <nuttx/compiler.h>
 
 #include <stdint.h>
@@ -123,6 +124,20 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
    } while (0)
 #define IOB_FLAG_TEST(iob, flag) (IOB_FLAG_GET(iob) & (flag))
 
+/* io_refs is the number of holders.  Enqueueing adds none: the caller's
+ * reference becomes the queue's, and IOB_CHAIN_END on the chain's last
+ * buffer records that a queue is the holder.
+ */
+
+#define IOB_IS_SHARED(iob) (atomic_read(&(iob)->io_refs) > 1)
+
+/* Guard for rewriting a buffer's per-holder metadata.  This tree hands out
+ * no head over someone else's payload, so the buffer whose count it tests
+ * is also the owner of the bytes.
+ */
+
+#define IOB_ASSERT_UNSHARED(iob) DEBUGASSERT(!IOB_IS_SHARED(iob))
+
 #if CONFIG_IOB_NPOOLS > 1
 #  define IOB_BUFSIZE(p) ((size_t)(uintptr_t)(p)->io_pool->priv)
 #else
@@ -138,6 +153,23 @@ typedef CODE void (*iob_free_cb_t)(FAR void *data);
 /* Represents one I/O buffer.  A packet is contained by one or more I/O
  * buffers in a chain.  The io_pktlen is only valid for the I/O buffer at
  * the head of the chain.
+ *
+ * Shared ownership
+ * ================
+ *
+ * io_refs counts the holders, on every buffer of a chain and not only on
+ * its head.  Only io_data[] is shared; io_offset, io_len, io_pktlen,
+ * io_conn, io_time and io_flink are per-holder state that happens to live
+ * inside the shared object, so while io_refs > 1 the buffer is READ-ONLY,
+ * metadata included.  iob_unshare() is how a holder gets metadata of its
+ * own: a copy, since this tree has no spare head to hand out over the same
+ * payload.
+ *
+ * Neither consequence is assertable: io_flink carries queue membership, so
+ * a chain belongs to at most one iob_queue_s; and the headroom in front of
+ * io_offset is written through bare pointers (arp_out, driver TX cookies,
+ * VLAN tags, socket metadata), so an egress that writes it must be excluded
+ * by capability before sharing.
  */
 
 struct iob_s
@@ -156,6 +188,8 @@ struct iob_s
   uint16_t io_offset;   /* Data begins at this offset */
 #endif
   unsigned int io_pktlen; /* Total length of the packet */
+
+  atomic_t io_refs;       /* Holder count */
 
   FAR struct socket_conn_s *io_conn;
 
@@ -335,12 +369,57 @@ int iob_navail(bool throttled)
  * Name: iob_free
  *
  * Description:
- *   Free the I/O buffer at the head of a buffer chain returning it to the
- *   free list.  The link to  the next I/O buffer in the chain is return.
+ *   Drop the caller's reference to the I/O buffer at the head of a buffer
+ *   chain, returning it to the free list once the last holder is gone.
+ *
+ * Returned Value:
+ *   The next I/O buffer in the chain, on which the caller still holds its
+ *   reference, or NULL at the end of the chain.
  *
  ****************************************************************************/
 
 FAR struct iob_s *iob_free(FAR struct iob_s *iob);
+
+/****************************************************************************
+ * Name: iob_ref
+ *
+ * Description:
+ *   Make the caller a holder of a packet instead of copying it.  The packet
+ *   is read-only for every holder, metadata included; a holder that moves
+ *   the offsets calls iob_unshare() first.  Queueing is allowed outright.
+ *
+ * Input Parameters:
+ *   iob - The packet to hold, which must be a chain head.
+ *
+ * Returned Value:
+ *   The same buffer, for use as 'x = iob_ref(y)'.  Never fails.
+ *
+ ****************************************************************************/
+
+FAR struct iob_s *iob_ref(FAR struct iob_s *iob);
+
+/****************************************************************************
+ * Name: iob_unshare
+ *
+ * Description:
+ *   Give the caller buffers of its own over a packet, and drop its
+ *   reference to what it held before.  A shared packet is copied: this
+ *   tree has no spare head that could show the same payload, so 'data'
+ *   does not choose between a head and a copy and both cases take the
+ *   copy.  A sole holder is left alone.
+ *
+ * Input Parameters:
+ *   iob  - Address of the caller's buffer pointer.  Replaced with the
+ *          copy's head when one had to be made, left untouched otherwise.
+ *   data - true if the caller will trim, grow or write the packet.
+ *
+ * Returned Value:
+ *   OK on success, or a negated errno value if nothing could be allocated,
+ *   in which case the caller's pointer still refers to the shared packet.
+ *
+ ****************************************************************************/
+
+int iob_unshare(FAR struct iob_s **iob, bool data);
 
 /****************************************************************************
  * Name: iob_notifier_setup
@@ -410,7 +489,10 @@ void iob_free_chain(FAR struct iob_s *iob);
  * Name: iob_add_queue
  *
  * Description:
- *   Add one I/O buffer chain to the end of a queue.
+ *   Add one I/O buffer chain to the end of a queue.  The caller's reference
+ *   is transferred, so iob must not be used after this call.  A chain
+ *   another holder has already queued is copied, and dropped if it cannot
+ *   be.
  *
  ****************************************************************************/
 
@@ -420,7 +502,8 @@ void iob_add_queue(FAR struct iob_s *iob, FAR struct iob_queue_s *iobq);
  * Name: iob_add_queue_head
  *
  * Description:
- *   Add one I/O buffer chain to the head of a queue.
+ *   Add one I/O buffer chain to the head of a queue.  Ownership and failure
+ *   semantics are those of iob_add_queue().
  *
  ****************************************************************************/
 

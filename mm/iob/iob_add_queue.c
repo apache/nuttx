@@ -31,6 +31,69 @@
 #include "iob.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: iob_queue_claim
+ *
+ * Description:
+ *   Claim the link field of an I/O buffer chain for a queue.  Of the
+ *   holders iob_ref() handed the buffer to, the first to mark the chain's
+ *   end keeps it and a later one is given a copy of its own.  The caller's
+ *   reference is transferred either way.
+ *
+ * Input Parameters:
+ *   iob  - The chain the caller wants to enqueue.
+ *   last - Receives the buffer that ends the returned chain, already marked
+ *          by the claim, so the caller need not walk the chain again.
+ *
+ * Returned Value:
+ *   The chain to enqueue, or NULL if a private one could not be allocated,
+ *   in which case the reference is dropped and the packet lost.
+ *
+ ****************************************************************************/
+
+static FAR struct iob_s *iob_queue_claim(FAR struct iob_s *iob,
+                                         FAR struct iob_s **last)
+{
+  FAR struct iob_s *end = iob_chain_end(iob);
+  bool claimed;
+
+  /* The walk that finds the chain's end is also what tests the claim. */
+
+  if (iob_claim_chain_end(end))
+    {
+      *last = end;
+      return iob;
+    }
+
+  /* Give up this holder's reference for a private copy.  Nobody else can
+   * give it up: iob_add_queue() is void and its caller treats the
+   * reference as handed over, so failing here has to drop it.
+   */
+
+  if (iob_unshare(&iob, false) < 0)
+    {
+      iob_free_chain(iob);
+      return NULL;
+    }
+
+  /* Claim again rather than ask how many holders are left: a holder that
+   * dequeues in between drops its reference, and the count that follows
+   * cannot tell a queue's claim apart from this caller's own.  Nothing
+   * else holds what came back, so only a caller with no reference to give
+   * can lose this claim.
+   */
+
+  *last = iob_chain_end(iob);
+  claimed = iob_claim_chain_end(*last);
+  DEBUGASSERT(claimed);
+
+  return iob;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -48,21 +111,15 @@ void iob_add_queue(FAR struct iob_s *iob, FAR struct iob_queue_s *iobq)
 
   DEBUGASSERT(iob != NULL && iobq != NULL);
 
-  /* Find the last IOB in this chain */
-
-  last = iob;
-  while (IOB_LINK_GET(last) != NULL)
+  iob = iob_queue_claim(iob, &last);
+  if (iob == NULL)
     {
-      last = IOB_LINK_GET(last);
+      return;
     }
 
-  /* Mark this IOB as the end of a chain in the queue using
-   * io_flink low bits
+  /* The claim left 'last' marked, with a null link.  Add to the end of the
+   * queue.
    */
-
-  IOB_FLAG_SET(last, NULL, IOB_CHAIN_END);
-
-  /* Add to the end of the queue */
 
   if (iobq->qh_head == NULL)
     {
@@ -164,12 +221,10 @@ void iob_add_queue_head(FAR struct iob_s *iob,
 
   DEBUGASSERT(iob != NULL && iobq != NULL);
 
-  /* Find the last IOB in this chain */
-
-  last = iob;
-  while (IOB_LINK_GET(last) != NULL)
+  iob = iob_queue_claim(iob, &last);
+  if (iob == NULL)
     {
-      last = IOB_LINK_GET(last);
+      return;
     }
 
   /* Link this chain's tail to the current head (NULL if empty) */

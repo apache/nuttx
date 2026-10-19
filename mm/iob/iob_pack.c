@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <assert.h>
 #include <string.h>
 
 #include <nuttx/mm/iob.h>
@@ -52,6 +53,8 @@ FAR struct iob_s *iob_pack(FAR struct iob_s *iob)
   FAR struct iob_s *next;
   unsigned int ncopy;
   unsigned int navail;
+
+  IOB_ASSERT_DATA_UNSHARED(iob);
 
   /* Handle special cases, preserve at least one iob. */
 

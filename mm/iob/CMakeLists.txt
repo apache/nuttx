@@ -45,6 +45,7 @@ if(CONFIG_MM_IOB)
       iob_tailroom.c
       iob_get_queue_info.c
       iob_reserve.c
+      iob_share.c
       iob_update_pktlen.c
       iob_count.c)
 

@@ -69,7 +69,9 @@ FAR struct iob_s *iob_remove_queue(FAR struct iob_queue_s *iobq)
           iobq->qh_tail = NULL;
         }
 
-      /* Detach this chain - clear io_flink (flags are in low bits) */
+      /* Detach this chain.  Clearing the link releases the queue's claim
+       * on it too: both live in that field.
+       */
 
       last->io_flink = NULL;
     }

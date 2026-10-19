@@ -60,6 +60,7 @@ int iob_contig(FAR struct iob_s *iob, unsigned int len)
    */
 
   DEBUGASSERT(len <= IOB_BUFSIZE(iob));
+  IOB_ASSERT_DATA_UNSHARED(iob);
 
   /* Check if there is already sufficient, contiguous space at the beginning
    * of the packet

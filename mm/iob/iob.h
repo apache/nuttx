@@ -48,6 +48,13 @@
 #define IOB_IS_SINGLE(iob) (IOB_FLAG_TEST(iob, IOB_CHAIN_END) || \
                             IOB_LINK_GET(iob) == NULL)
 
+/* Guard for writing the payload or resizing the packet, which only the sole
+ * holder of the bytes does.  This tree hands out no head over someone
+ * else's payload, so the buffer whose count it tests owns the bytes.
+ */
+
+#define IOB_ASSERT_DATA_UNSHARED(iob) DEBUGASSERT(!IOB_IS_SHARED(iob))
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -55,6 +62,53 @@
 /* Multiple mempool for I/O buffers */
 
 extern FAR struct mempool_s *g_iob_pool[];
+
+/****************************************************************************
+ * Inline Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: iob_chain_end
+ *
+ * Description:
+ *   Find the buffer that ends a chain.  Stopping at IOB_CHAIN_END keeps the
+ *   walk inside this chain: the link past it belongs to the chain behind.
+ *
+ ****************************************************************************/
+
+static inline_function FAR struct iob_s *
+iob_chain_end(FAR struct iob_s *iob)
+{
+  while (!IOB_IS_SINGLE(iob))
+    {
+      iob = IOB_LINK_GET(iob);
+    }
+
+  return iob;
+}
+
+/****************************************************************************
+ * Name: iob_claim_chain_end
+ *
+ * Description:
+ *   Mark the buffer that ends a chain, which records the chain boundary and
+ *   claims io_flink for the queue in one step: shared holders may enqueue
+ *   concurrently, and a loser has nothing to undo since the bit was already
+ *   set.  A shared chain cannot be relinked, so no other io_flink access
+ *   races this one.
+ *
+ * Returned Value:
+ *   true if this caller took the claim, false if a queue already held it.
+ *
+ ****************************************************************************/
+
+static inline_function bool iob_claim_chain_end(FAR struct iob_s *iob)
+{
+  uintptr_t prev = atomic_ptr_or((FAR atomic_ptr_t *)&iob->io_flink,
+                                 IOB_CHAIN_END);
+
+  return (prev & IOB_CHAIN_END) == 0;
+}
 
 /****************************************************************************
  * Public Function Prototypes

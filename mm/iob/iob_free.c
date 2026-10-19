@@ -70,17 +70,36 @@
  * Name: iob_free
  *
  * Description:
- *   Free the I/O buffer at the head of a buffer chain returning it to the
- *   free list.  The link to  the next I/O buffer in the chain is return.
+ *   Drop the caller's reference to the I/O buffer at the head of a buffer
+ *   chain, returning it to the free list once the last holder is gone.  The
+ *   link to the next I/O buffer in the chain is returned.
  *
  ****************************************************************************/
 
 FAR struct iob_s *iob_free(FAR struct iob_s *iob)
 {
-  FAR struct iob_s *next = IOB_LINK_GET(iob);
+  FAR struct iob_s *next;
 #ifdef CONFIG_IOB_NOTIFIER
   int navail;
 #endif
+
+  /* A holder that is not the last goes on to release the rest of its
+   * chain.  Its link is read while this buffer is still held, so it cannot
+   * change, and stops at IOB_CHAIN_END, past which is another chain.
+   */
+
+  next = iob_chain_next(iob);
+  if (atomic_sub(&iob->io_refs, 1) > 1)
+    {
+      return next;
+    }
+
+  /* The last holder hands back the raw link, which iob_pack() and
+   * iob_contig() relink with, and only now may read it: before the drop it
+   * could still have been a queue's link.
+   */
+
+  next = IOB_LINK_GET(iob);
 
   iobinfo("iob=%p io_pktlen=%u io_len=%u next=%p\n",
           iob, iob->io_pktlen, iob->io_len, next);
