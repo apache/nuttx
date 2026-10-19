@@ -25,6 +25,9 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+
+#include <assert.h>
+
 #include <nuttx/mm/iob.h>
 
 #include "iob.h"
@@ -46,6 +49,8 @@ void iob_reserve(FAR struct iob_s *iob, unsigned int reserved)
   FAR struct iob_s *head = iob;
   unsigned int offset;
   int trimlen;
+
+  IOB_ASSERT_UNSHARED(iob);
 
   /* Update offset and adjust packet length. */
 

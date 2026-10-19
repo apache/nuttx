@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <assert.h>
 #include <string.h>
 #include <nuttx/debug.h>
 
@@ -56,6 +57,8 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
 
   if (iob && trimlen > 0)
     {
+      IOB_ASSERT_DATA_UNSHARED(iob);
+
       len = trimlen;
 
       /* Loop until complete the trim */

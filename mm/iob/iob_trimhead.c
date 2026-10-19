@@ -54,6 +54,8 @@ FAR struct iob_s *iob_trimhead(FAR struct iob_s *iob, unsigned int trimlen)
 
   if (iob && trimlen > 0)
     {
+      IOB_ASSERT_DATA_UNSHARED(iob);
+
       /* Trim from the head of the I/O buffer chain */
 
       pktlen = iob->io_pktlen;

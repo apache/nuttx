@@ -79,6 +79,7 @@ static FAR struct iob_s *iob_alloc_internal(size_t size, bool throttled,
 
       /* Initialize the IOB */
 
+      atomic_set(&iob->io_refs, 1);
 #if CONFIG_IOB_NPOOLS > 1
       iob->io_pool   = mempool;
 #endif
