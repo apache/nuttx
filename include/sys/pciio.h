@@ -34,12 +34,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define PCIOCREAD      _PCIIOC(1)
-#define PCIOCWRITE     _PCIIOC(2)
-#define PCIOCGETROMLEN _PCIIOC(3)
-#define PCIOCGETROM    _PCIIOC(4)
-#define PCIOCREADMASK  _PCIIOC(5)
-#define PCIOCGETVPD    _PCIIOC(6)
+#define PCIOCREAD      _PCIIOCWR(1, struct pci_io)
+#define PCIOCWRITE     _PCIIOCW(2, struct pci_io)
+#define PCIOCGETROMLEN _PCIIOCWR(3, struct pci_rom)
+#define PCIOCGETROM    _PCIIOCWR(4, struct pci_rom)
+#define PCIOCREADMASK  _PCIIOCWR(5, struct pci_io)
+#define PCIOCGETVPD    _PCIIOCW(6, struct pci_vpd_req)
 
 /****************************************************************************
  * Public Type Declarations

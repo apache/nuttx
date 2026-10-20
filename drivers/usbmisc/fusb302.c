@@ -381,14 +381,6 @@ struct fusb302_result_s
   enum fusb302_state_e state;
 };
 
-struct fusb302_setup_s
-{
-  uint8_t drp_toggle_timing;
-  uint8_t host_current;
-  uint8_t int_mask;
-  bool global_int_mask;
-};
-
 enum fusb302_reg_address_e
 {
   FUSB302_DEV_ID_REG      = 0x01,
