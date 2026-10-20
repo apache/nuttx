@@ -28,6 +28,8 @@
  ****************************************************************************/
 
 #include <nuttx/atomic.h>
+#include <nuttx/dma-heap.h>
+#include <nuttx/fs/ioctl.h>
 #include <nuttx/list.h>
 #include <nuttx/mm/map.h>
 #include <nuttx/mutex.h>
@@ -36,9 +38,9 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define DMA_BUF_IOCTL_SYNC            _DMABUFIOC(0x1)
-#define DMA_BUF_SET_NAME              _DMABUFIOC(0x2)
-#define DMA_BUF_HEAP_IOCTL_ALLOC      _DMABUFIOC(0x3)
+#define DMA_BUF_IOCTL_SYNC            _DMABUFIOCW(0x1, struct dma_buf_sync)
+#define DMA_BUF_SET_NAME              _IOC(_IOC_WRITE, _DMABUFBASE, 0x2, 0)
+#define DMA_BUF_HEAP_IOCTL_ALLOC      _DMABUFIOCWR(0x3, struct dma_heap_allocation_data)
 
 #define DMA_BUF_SYNC_READ             (1 << 0)
 #define DMA_BUF_SYNC_WRITE            (2 << 0)

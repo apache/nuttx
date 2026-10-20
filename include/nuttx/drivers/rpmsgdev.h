@@ -43,7 +43,7 @@ extern "C"
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define RPMSGDEV_PRIVATE_IOCTL  _RPMSGIOC(255)
+#define RPMSGDEV_PRIVATE_IOCTL  _RPMSGIOCWR(255, struct rpmsgdev_private_ioctl)
 
 /****************************************************************************
  * Public Types

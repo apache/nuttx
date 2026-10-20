@@ -39,8 +39,8 @@
  * aliased.
  */
 
-#define MATHIOC_CORDIC_CALC     _MATHIOC(1)
-#define MATHIOC_FFT_CALC        _MATHIOC(2)
-#define MATHIOC_MPI_CALC        _MATHIOC(3)
+#define MATHIOC_CORDIC_CALC     _MATHIOCWR(1, struct cordic_calc_s)
+#define MATHIOC_FFT_CALC        _MATHIOCWR(2, struct fft_calc_s)
+#define MATHIOC_MPI_CALC        _MATHIOCWR(3, struct mpi_calc_s)
 
 #endif /* __INCLUDE_NUTTX_MATH_MATH_IOCTL_H */
