@@ -51,7 +51,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ZCIOC_REGISTER   _ZCIOC(0x0001)
+#define ZCIOC_REGISTER   _ZCIOCW(0x0001, struct sigevent)
 
 /****************************************************************************
  * Public Types

@@ -62,11 +62,11 @@
  *   Argument: qe_index_s structure (refer below)
  */
 
-#define QEIOC_POSITION     _QEIOC(0x0001) /* Arg: int32_t* pointer */
-#define QEIOC_RESET        _QEIOC(0x0002) /* Arg: None */
-#define QEIOC_SETPOSMAX    _QEIOC(0x0003) /* Arg: uint32_t */
-#define QEIOC_SETINDEX     _QEIOC(0x0004) /* Arg: uint32_t */
-#define QEIOC_GETINDEX     _QEIOC(0x0005) /* Arg: qe_index_s struct */
+#define QEIOC_POSITION     _QEIOCR(0x0001, int32_t)           /* Arg: int32_t* pointer */
+#define QEIOC_RESET        _QEIOC(0x0002)                     /* Arg: None */
+#define QEIOC_SETPOSMAX    _QEIOC(0x0003)                     /* Arg: uint32_t */
+#define QEIOC_SETINDEX     _QEIOC(0x0004)                     /* Arg: uint32_t */
+#define QEIOC_GETINDEX     _QEIOCR(0x0005, struct qe_index_s) /* Arg: qe_index_s struct */
 
 #define QE_FIRST           0x0001         /* First required command */
 #define QE_NCMDS           5              /* 5 required commands */

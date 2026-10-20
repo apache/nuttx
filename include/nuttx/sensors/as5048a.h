@@ -57,21 +57,21 @@
 
 /* IOCTL Commands ***********************************************************/
 
-/* Arg: int32_t* pointer */
+/* Arg: int* pointer */
 
-#define QEIOC_AS5048A_ZEROPOSITION    _QEIOC(QE_AS5048A_FIRST+0)
+#define QEIOC_AS5048A_ZEROPOSITION    _QEIOCR(QE_AS5048A_FIRST+0, int)
 
-/* Arg: uint8_t* pointer */
+/* Arg: uint16_t* pointer */
 
-#define QEIOC_AS5048A_AUTOGAINCTL     _QEIOC(QE_AS5048A_FIRST+1)
+#define QEIOC_AS5048A_AUTOGAINCTL     _QEIOCR(QE_AS5048A_FIRST+1, uint16_t)
 
-/* Arg: uint8_t* pointer */
+/* Arg: uint16_t* pointer */
 
-#define QEIOC_AS5048A_DIAGNOSTICS     _QEIOC(QE_AS5048A_FIRST+2)
+#define QEIOC_AS5048A_DIAGNOSTICS     _QEIOCR(QE_AS5048A_FIRST+2, uint16_t)
 
-/* Arg: int32_t* pointer */
+/* Arg: int* pointer */
 
-#define QEIOC_AS5048A_MAGNITUDE       _QEIOC(QE_AS5048A_FIRST+3)
+#define QEIOC_AS5048A_MAGNITUDE       _QEIOCR(QE_AS5048A_FIRST+3, int)
 
 /* Resolution ***************************************************************/
 
