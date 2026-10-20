@@ -28,10 +28,16 @@ OUTPUT_ARCH(aarch64)
 ENTRY(__start)
 EXTERN(__start)
 
+/* The kernel heap takes the RAM after the image, up to CONFIG_RAM_START +
+ * CONFIG_RAM_SIZE, so the image can use all of that RAM.
+ */
+
 MEMORY
 {
-  dram (rwx)  : ORIGIN = CONFIG_LOAD_BASE, LENGTH = 2M
-  pgram (rwx) : ORIGIN = CONFIG_RAM_START + 0x800000, LENGTH = 4M
+  dram (rwx)  : ORIGIN = CONFIG_LOAD_BASE,
+                LENGTH = CONFIG_RAM_START + CONFIG_RAM_SIZE - CONFIG_LOAD_BASE
+  pgram (rwx) : ORIGIN = CONFIG_ARCH_PGPOOL_PBASE,
+                LENGTH = CONFIG_ARCH_PGPOOL_SIZE   /* w/ cache */
 }
 
 PHDRS
