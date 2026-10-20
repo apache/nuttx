@@ -54,7 +54,7 @@
  * value among all over _DIOC() values?
  */
 
-#define RX65N_SBRAM_GETDESC_IOCTL _DIOC(0x0010) /* Returns a sbramd_s */
+#define RX65N_SBRAM_GETDESC_IOCTL _DIOCR(0x0010, struct sbramd_s) /* Returns a sbramd_s */
 
 /****************************************************************************
  * Public Types
