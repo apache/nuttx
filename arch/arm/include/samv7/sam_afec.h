@@ -35,7 +35,7 @@
  *
  */
 
-#define ANIOC_SAMV7_AFEC_IOCTRL_GAIN           _ANIOC(AN_SAMV7_AFEC_FIRST + 0)
+#define ANIOC_SAMV7_AFEC_IOCTRL_GAIN _ANIOCW(AN_SAMV7_AFEC_FIRST + 0, sam_afec_gain_param_tds)
 
 /****************************************************************************
  * Public Types

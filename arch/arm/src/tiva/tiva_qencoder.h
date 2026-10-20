@@ -47,8 +47,8 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define QEIOC_DIRECTION     _QEIOC(QE_TIVA_FIRST)
-#define QEIOC_VELOCITY      _QEIOC(QE_TIVA_FIRST+1)
+#define QEIOC_DIRECTION     _QEIOCR(QE_TIVA_FIRST, unsigned long)
+#define QEIOC_VELOCITY      _QEIOCR(QE_TIVA_FIRST+1, unsigned long)
 #define QEIOC_RESETATPPR    _QEIOC(QE_TIVA_FIRST+2)
 #define QEIOC_RESETATMAXPOS _QEIOC(QE_TIVA_FIRST+3)
 #define QEIOC_RESETATINDEX  _QEIOC(QE_TIVA_FIRST+4)

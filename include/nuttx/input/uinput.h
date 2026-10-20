@@ -40,7 +40,7 @@
  ****************************************************************************/
 
 #ifdef CONFIG_UINPUT_TOUCH
-#  define UINPUT_TSIOC_SETRESOLUTION _TSIOC(TSC_NCMDS + 1)
+#  define UINPUT_TSIOC_SETRESOLUTION _TSIOCW(TSC_NCMDS + 1, struct touch_resolution_s)
 #endif
 
 /****************************************************************************

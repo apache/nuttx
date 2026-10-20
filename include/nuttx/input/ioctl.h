@@ -44,7 +44,10 @@
 
 #define _DJOYIOCVALID(c)     (_IOC_TYPE(c)==_JOYBASE && \
                               (_IOC_NR(c) & ~_JOYIOC_MASK)==_DJOYBASE)
-#define _DJOYIOC(nr)         _IO(_JOYBASE, _DJOYBASE + (nr))
+#define _DJOYIOC(nr)         _JOYIOC(_DJOYBASE + (nr))
+#define _DJOYIOCR(nr,t)      _IOR(_JOYBASE, _DJOYBASE + (nr), t)
+#define _DJOYIOCW(nr,t)      _IOW(_JOYBASE, _DJOYBASE + (nr), t)
+#define _DJOYIOCWR(nr,t)     _IOWR(_JOYBASE, _DJOYBASE + (nr), t)
 
 /* Analog Joystick (see nuttx/include/input/ajoystick.h */
 
@@ -52,7 +55,10 @@
 
 #define _AJOYIOCVALID(c)     (_IOC_TYPE(c)==_JOYBASE && \
                               (_IOC_NR(c) & ~_JOYIOC_MASK)==_AJOYBASE)
-#define _AJOYIOC(nr)         _IO(_JOYBASE, _AJOYBASE + (nr))
+#define _AJOYIOC(nr)         _JOYIOC(_AJOYBASE + (nr))
+#define _AJOYIOCR(nr,t)      _IOR(_JOYBASE, _AJOYBASE + (nr), t)
+#define _AJOYIOCW(nr,t)      _IOW(_JOYBASE, _AJOYBASE + (nr), t)
+#define _AJOYIOCWR(nr,t)     _IOWR(_JOYBASE, _AJOYBASE + (nr), t)
 
 /* Nunchuck Wii controller */
 
@@ -60,6 +66,9 @@
 
 #define _NUNCHUCKIOCVALID(c) (_IOC_TYPE(c)==_JOYBASE && \
                               (_IOC_NR(c) & ~_JOYIOC_MASK)==_NUNCKIOCBASE)
-#define _NUNCHUCKIOC(nr)     _IO(_JOYBASE, _NUNCKIOCBASE + (nr))
+#define _NUNCHUCKIOC(nr)     _JOYIOC(_NUNCKIOCBASE + (nr))
+#define _NUNCHUCKIOCR(nr,t)  _IOR(_JOYBASE, _NUNCKIOCBASE + (nr), t)
+#define _NUNCHUCKIOCW(nr,t)  _IOW(_JOYBASE, _NUNCKIOCBASE + (nr), t)
+#define _NUNCHUCKIOCWR(nr,t) _IOWR(_JOYBASE, _NUNCKIOCBASE + (nr), t)
 
 #endif /* __INCLUDE_NUTTX_INPUT_IOCTL_H */

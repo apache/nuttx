@@ -613,11 +613,17 @@
 
 #define _TSIOCVALID(c)    (_IOC_TYPE(c)==_TSIOCBASE)
 #define _TSIOC(nr)        _IO(_TSIOCBASE,nr)
+#define _TSIOCR(nr,t)     _IOR(_TSIOCBASE,nr,t)
+#define _TSIOCW(nr,t)     _IOW(_TSIOCBASE,nr,t)
+#define _TSIOCWR(nr,t)    _IOWR(_TSIOCBASE,nr,t)
 
 /* NuttX mouse ioctl definitions (see nuttx/input/mouse.h) ******************/
 
 #define _MSIOCVALID(c)    (_IOC_TYPE(c)==_MSIOCBASE)
 #define _MSIOC(nr)        _IO(_MSIOCBASE,nr)
+#define _MSIOCR(nr,t)     _IOR(_MSIOCBASE,nr,t)
+#define _MSIOCW(nr,t)     _IOW(_MSIOCBASE,nr,t)
+#define _MSIOCWR(nr,t)    _IOWR(_MSIOCBASE,nr,t)
 
 /* Perf ioctl definitions (see nuttx/perf.h) ********************************/
 
@@ -636,11 +642,17 @@
 
 #define _SENTIOCVALID(c)  (_IOC_TYPE(c)==_SENTIOCBASE)
 #define _SENTIOC(nr)      _IO(_SENTIOCBASE,nr)
+#define _SENTIOCR(nr,t)   _IOR(_SENTIOCBASE,nr,t)
+#define _SENTIOCW(nr,t)   _IOW(_SENTIOCBASE,nr,t)
+#define _SENTIOCWR(nr,t)  _IOWR(_SENTIOCBASE,nr,t)
 
 /* NuttX Analog (DAC/ADC) ioctl commands (see nuttx/analog/ioctl.h **********/
 
 #define _ANIOCVALID(c)    (_IOC_TYPE(c)==_ANIOCBASE)
 #define _ANIOC(nr)        _IO(_ANIOCBASE,nr)
+#define _ANIOCR(nr,t)     _IOR(_ANIOCBASE,nr,t)
+#define _ANIOCW(nr,t)     _IOW(_ANIOCBASE,nr,t)
+#define _ANIOCWR(nr,t)    _IOWR(_ANIOCBASE,nr,t)
 
 /* NuttX PWM ioctl definitions (see nuttx/timers/pwm.h) *********************/
 
@@ -678,6 +690,9 @@
 
 #define _QEIOCVALID(c)    (_IOC_TYPE(c)==_QEIOCBASE)
 #define _QEIOC(nr)        _IO(_QEIOCBASE,nr)
+#define _QEIOCR(nr,t)     _IOR(_QEIOCBASE,nr,t)
+#define _QEIOCW(nr,t)     _IOW(_QEIOCBASE,nr,t)
+#define _QEIOCWR(nr,t)    _IOWR(_QEIOCBASE,nr,t)
 
 /* NuttX Audio driver ioctl definitions *************************************/
 
@@ -824,6 +839,9 @@
 
 #define _BTNIOCVALID(c)       (_IOC_TYPE(c)==_BTNBASE)
 #define _BTNIOC(nr)           _IO(_BTNBASE,nr)
+#define _BTNIOCR(nr,t)        _IOR(_BTNBASE,nr,t)
+#define _BTNIOCW(nr,t)        _IOW(_BTNBASE,nr,t)
+#define _BTNIOCWR(nr,t)       _IOWR(_BTNBASE,nr,t)
 
 /* User LED driver ioctl definitions ****************************************/
 
@@ -838,6 +856,9 @@
 
 #define _ZCIOCVALID(c)        (_IOC_TYPE(c)==_ZCBASE)
 #define _ZCIOC(nr)            _IO(_ZCBASE,nr)
+#define _ZCIOCR(nr,t)         _IOR(_ZCBASE,nr,t)
+#define _ZCIOCW(nr,t)         _IOW(_ZCBASE,nr,t)
+#define _ZCIOCWR(nr,t)        _IOWR(_ZCBASE,nr,t)
 
 /* Loop driver ioctl definitions ********************************************/
 
@@ -1067,6 +1088,9 @@
 
 #define _FFIOCVALID(c)        (_IOC_TYPE(c)==_FFIOCBASE)
 #define _FFIOC(nr)            _IO(_FFIOCBASE,nr)
+#define _FFIOCR(nr,t)         _IOR(_FFIOCBASE,nr,t)
+#define _FFIOCW(nr,t)         _IOW(_FFIOCBASE,nr,t)
+#define _FFIOCWR(nr,t)        _IOWR(_FFIOCBASE,nr,t)
 
 /* Pinctrl driver command definitions ***************************************/
 

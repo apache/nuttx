@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/analog/adc.h>
 #include <nuttx/analog/ioctl.h>
 
 /****************************************************************************
@@ -52,7 +53,7 @@
 #define ANIOC_MAX1161X_ADD_CHAN      _ANIOC(AN_MAX1161X_FIRST + 4)
 #define ANIOC_MAX1161X_REMOVE_CHAN   _ANIOC(AN_MAX1161X_FIRST + 5)
 #define ANIOC_MAX1161X_SET_SNGDIF    _ANIOC(AN_MAX1161X_FIRST + 6)
-#define ANIOC_MAX1161X_READ_CHANNEL  _ANIOC(AN_MAX1161X_FIRST + 7)
+#define ANIOC_MAX1161X_READ_CHANNEL  _ANIOCWR(AN_MAX1161X_FIRST + 7, struct adc_msg_s)
 
 /****************************************************************************
  * Public Types

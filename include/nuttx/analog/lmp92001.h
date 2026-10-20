@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/analog/adc.h>
 #include <nuttx/analog/ioctl.h>
 
 /****************************************************************************
@@ -51,7 +52,7 @@
 #define ANIOC_LMP92001_ADC_ENABLE           _ANIOC(AN_LMP92001_FIRST + 3)
 #define ANIOC_LMP92001_ADC_SINGLESHOT_CONV  _ANIOC(AN_LMP92001_FIRST + 4)
 #define ANIOC_LMP92001_ADC_CONTINUOUS_CONV  _ANIOC(AN_LMP92001_FIRST + 5)
-#define ANIOC_LMP92001_ADC_READ_CHANNEL     _ANIOC(AN_LMP92001_FIRST + 6)
+#define ANIOC_LMP92001_ADC_READ_CHANNEL     _ANIOCWR(AN_LMP92001_FIRST + 6, struct adc_msg_s)
 
 /****************************************************************************
  * Public Types

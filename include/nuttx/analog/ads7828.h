@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/analog/adc.h>
 #include <nuttx/analog/ioctl.h>
 
 /****************************************************************************
@@ -48,7 +49,7 @@
 #define ANIOC_ADS7828_POWER_SAVE    _ANIOC(AN_ADS7828_FIRST + 2)
 #define ANIOC_ADS7828_ADD_CHAN      _ANIOC(AN_ADS7828_FIRST + 3)
 #define ANIOC_ADS7828_REMOVE_CHAN   _ANIOC(AN_ADS7828_FIRST + 4)
-#define ANIOC_ADS7828_READ_CHANNEL  _ANIOC(AN_ADS7828_FIRST + 5)
+#define ANIOC_ADS7828_READ_CHANNEL  _ANIOCWR(AN_ADS7828_FIRST + 5, struct adc_msg_s)
 
 /****************************************************************************
  * Public Types
