@@ -47,7 +47,7 @@
  *              with the errno value set appropriately.
  */
 
-#define EFUSEIOC_READ_FIELD      _EFUSEIOC(0x0001)
+#define EFUSEIOC_READ_FIELD      _EFUSEIOCW(0x0001, struct efuse_param_s)
 
 /* Command:     EFUSEIOC_WRITE_FIELD
  * Description: Write a blob of bits to an efuse's field
@@ -57,7 +57,7 @@
  *              with the errno value set appropriately.
  */
 
-#define EFUSEIOC_WRITE_FIELD     _EFUSEIOC(0x0002)
+#define EFUSEIOC_WRITE_FIELD     _EFUSEIOCW(0x0002, struct efuse_param_s)
 
 /* Command:     EFUSEIOC_MASK
  * Description: Masks fuse registers to prevent them from being read.

@@ -84,16 +84,16 @@
 
 /* Get a list of syslog channels */
 
-#define SYSLOGIOC_GETCHANNELS _SYSLOGIOC(0x0001)
+#define SYSLOGIOC_GETCHANNELS _SYSLOGIOCR(0x0001, struct syslog_channel_info_s)
 
 /* Set syslog channel filter */
 
-#define SYSLOGIOC_SETFILTER _SYSLOGIOC(0x0002)
+#define SYSLOGIOC_SETFILTER _SYSLOGIOCW(0x0002, struct syslog_channel_info_s)
 
 /* Set/Get syslog ratelimit */
 
-#define SYSLOGIOC_SETRATELIMIT _SYSLOGIOC(0x0003)
-#define SYSLOGIOC_GETRATELIMIT _SYSLOGIOC(0x0004)
+#define SYSLOGIOC_SETRATELIMIT _SYSLOGIOCW(0x0003, struct syslog_ratelimit_s)
+#define SYSLOGIOC_GETRATELIMIT _SYSLOGIOCR(0x0004, struct syslog_ratelimit_s)
 #define SYSLOGIOC_CLEAR        _SYSLOGIOC(0x0005)
 #define SYSLOGIOC_SETPRESERVE  _SYSLOGIOC(0x0006)
 
