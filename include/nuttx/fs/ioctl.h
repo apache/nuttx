@@ -29,6 +29,9 @@
 
 #include <nuttx/config.h>
 
+#include <fcntl.h>
+#include <limits.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -220,6 +223,9 @@
 
 #define _FIOCVALID(c)   (_IOC_TYPE(c)==_FIOCBASE)
 #define _FIOC(nr)       _IO(_FIOCBASE,nr)
+#define _FIOCR(nr,t)    _IOR(_FIOCBASE,nr,t)
+#define _FIOCW(nr,t)    _IOW(_FIOCBASE,nr,t)
+#define _FIOCWR(nr,t)   _IOWR(_FIOCBASE,nr,t)
 
 #define FIOC_REFORMAT   _FIOC(0x0001)     /* IN:  None
                                            * OUT: None
@@ -228,9 +234,13 @@
                                            *      (ignored on most file systems)
                                            * OUT: None
                                            */
-#define FIOC_FILEPATH   _FIOC(0x0003)     /* IN:  FAR char *(length >= PATH_MAX)
-                                           * OUT: The full file path
-                                           */
+
+/* IN:  FAR char *(length >= PATH_MAX)
+ * OUT: The full file path
+ */
+
+#define FIOC_FILEPATH   _FIOCR(0x0003, char[PATH_MAX])
+
 #define FIOC_INTEGRITY  _FIOC(0x0004)     /* Run a consistency check on the
                                            *      file system media.
                                            * IN:  None
@@ -240,110 +250,167 @@
                                            * IN:  None
                                            * OUT: None
                                            */
-#define FIONREAD        _FIOC(0x0006)     /* IN:  Location to return value (int *)
-                                           * OUT: Bytes readable from this fd
-                                           */
-#define FIONWRITE       _FIOC(0x0007)     /* IN:  Location to return value (int *)
-                                           * OUT: Number bytes in send queue
-                                           */
-#define FIONSPACE       _FIOC(0x0008)     /* IN:  Location to return value (int *)
-                                           * OUT: Free space in send queue.
-                                           */
-#define FIONUSERFS      _FIOC(0x0009)     /* IN:  Pointer to struct usefs_config_s
-                                           *      holding userfs configuration.
-                                           * OUT: Instance number is returned on
-                                           *      success.
-                                           */
-#define FIONBIO         _FIOC(0x000a)     /* IN:  Boolean option takes an
-                                           *      int value.
-                                           * OUT: Origin option.
-                                           */
+
+/* IN:  Location to return value (int *)
+ * OUT: Bytes readable from this fd
+ */
+
+#define FIONREAD        _FIOCR(0x0006, int)
+
+/* IN:  Location to return value (int *)
+ * OUT: Number bytes in send queue
+ */
+
+#define FIONWRITE       _FIOCR(0x0007, int)
+
+/* IN:  Location to return value (int *)
+ * OUT: Free space in send queue.
+ */
+
+#define FIONSPACE       _FIOCR(0x0008, int)
+
+/* IN:  Pointer to struct usefs_config_s
+ *      holding userfs configuration.
+ * OUT: Instance number is returned on
+ *      success.
+ */
+
+#define FIONUSERFS      _IOC(_IOC_WRITE, _FIOCBASE, 0x0009, 0)
+
+/* IN:  Boolean option takes an
+ *      int value.
+ * OUT: Origin option.
+ */
+
+#define FIONBIO         _FIOCW(0x000a, int)
+
 #define FIOCLEX         _FIOC(0x000b)     /* IN:  None
                                            * OUT: None
                                            */
 #define FIONCLEX        _FIOC(0x000c)     /* IN:  None
                                            * OUT: None
                                            */
-#define FIOC_NOTIFY     _FIOC(0x000d)     /* IN:  Pointer to struct automount_notify_s
-                                           *      holding automount notification
-                                           *      configuration
-                                           * OUT: None
-                                           */
+
+/* IN:  Pointer to struct automount_notify_s
+ *      holding automount notification
+ *      configuration
+ * OUT: None
+ */
+
+#define FIOC_NOTIFY     _FIOCW(0x000d, struct automount_notify_s)
 
 #ifdef CONFIG_FDSAN
-#define FIOC_SETTAG_FDSAN _FIOC(0x000e)   /* IN:  FAR uint64_t *
-                                           * Pointer to file tag
-                                           * OUT: None
-                                           */
 
-#define FIOC_GETTAG_FDSAN _FIOC(0x000f)   /* IN:  FAR uint64_t *
-                                           * Pointer to file tag
-                                           * OUT: None
-                                           */
+/* IN:  FAR uint64_t *
+ * Pointer to file tag
+ * OUT: None
+ */
+
+#define FIOC_SETTAG_FDSAN _FIOCW(0x000e, uint64_t)
+
+/* IN:  FAR uint64_t *
+ * Pointer to file tag
+ * OUT: None
+ */
+
+#define FIOC_GETTAG_FDSAN _FIOCR(0x000f, uint64_t)
+
 #endif
 
 #ifdef CONFIG_FDCHECK
-#define FIOC_SETTAG_FDCHECK _FIOC(0x0010) /* IN:  FAR uint8_t *
-                                           * Pointer to file fdcheck tag
-                                           * OUT: None
-                                           */
 
-#define FIOC_GETTAG_FDCHECK _FIOC(0x0011) /* IN:  FAR uint8_t *
-                                           * Pointer to file fdcheck tag
-                                           * OUT: None
-                                           */
+/* IN:  FAR uint8_t *
+ * Pointer to file fdcheck tag
+ * OUT: None
+ */
+
+#define FIOC_SETTAG_FDCHECK _FIOCW(0x0010, uint8_t)
+
+/* IN:  FAR uint8_t *
+ * Pointer to file fdcheck tag
+ * OUT: None
+ */
+
+#define FIOC_GETTAG_FDCHECK _FIOCR(0x0011, uint8_t)
+
 #endif
 
-#define FIOC_SETLK          _FIOC(0x0012) /* IN:  Pointer to flock
-                                           * OUT: None
-                                           */
-#define FIOC_GETLK          _FIOC(0x0013) /* IN:  Pointer to flock
-                                           * OUT: None
-                                           */
-#define FIOC_SETLKW         _FIOC(0x0014) /* IN:  Pointer to flock
-                                           * OUT: None
-                                           */
-#define FIOC_XIPBASE        _FIOC(0x0015) /* IN:  uinptr_t *
-                                           * OUT: Current file xip base address
-                                           */
+/* IN:  Pointer to flock
+ * OUT: None
+ */
 
-#define FIOC_GETFLAGS       _FIOC(0x0016) /* IN:  None
-                                           * OUT: None
-                                           */
-#define FIOC_SETFLAGS       _FIOC(0x0017) /* IN:  The flags that need to set to file
-                                           * OUT: None
-                                           */
-#define FIOGCLEX            _FIOC(0x0018) /* IN:  FAR int *
-                                           * OUT: None
-                                           */
+#define FIOC_SETLK          _FIOCW(0x0012, struct flock)
+
+/* IN:  Pointer to flock
+ * OUT: None
+ */
+
+#define FIOC_GETLK          _FIOCWR(0x0013, struct flock)
+
+/* IN:  Pointer to flock
+ * OUT: None
+ */
+
+#define FIOC_SETLKW         _FIOCW(0x0014, struct flock)
+
+/* IN:  uinptr_t *
+ * OUT: Current file xip base address
+ */
+
+#define FIOC_XIPBASE        _FIOCR(0x0015, uintptr_t)
+
+/* IN:  None
+ * OUT: None
+ */
+
+#define FIOC_GETFLAGS       _FIOCR(0x0016, int)
+
+/* IN:  The flags that need to set to file
+ * OUT: None
+ */
+
+#define FIOC_SETFLAGS       _FIOCW(0x0017, int)
+
+/* IN:  FAR int *
+ * OUT: None
+ */
+
+#define FIOGCLEX            _FIOCR(0x0018, int)
 
 /* XIPFS specific commands.  See include/nuttx/fs/xipfs.h for the argument
  * structures.
  */
 
-#define XIPFSIOC_DEFRAG     _FIOC(0x0019) /* IN:  FAR struct
-                                           *      xipfs_defrag_arg_s *
-                                           * OUT: Defragmentation result
-                                           */
-#define XIPFSIOC_LISTPINNED _FIOC(0x001a) /* IN:  FAR struct
-                                           *      xipfs_pinned_arg_s *
-                                           * OUT: Extents holding XIP pins
-                                           */
-#define XIPFSIOC_EXTENTINFO _FIOC(0x001b) /* IN:  FAR struct
-                                           *      xipfs_extent_info_s *
-                                           * OUT: Physical extent placement
-                                           */
+/* IN:  FAR struct xipfs_defrag_arg_s *
+ * OUT: Defragmentation result
+ */
+
+#define XIPFSIOC_DEFRAG     _FIOCWR(0x0019, struct xipfs_defrag_arg_s)
+
+/* IN:  FAR struct xipfs_pinned_arg_s *
+ * OUT: Extents holding XIP pins
+ */
+
+#define XIPFSIOC_LISTPINNED _FIOCWR(0x001a, struct xipfs_pinned_arg_s)
+
+/* IN:  FAR struct xipfs_extent_info_s *
+ * OUT: Physical extent placement
+ */
+
+#define XIPFSIOC_EXTENTINFO _FIOCR(0x001b, struct xipfs_extent_info_s)
 
 /* IN:  FAR struct xipfs_fault_s * (op countdown and tear mode)
  * OUT: None
  */
 
-#define XIPFSIOC_FAULTINJECT _FIOC(0x001c)
+#define XIPFSIOC_FAULTINJECT _FIOCW(0x001c, struct xipfs_fault_s)
 
-#define XIPFSIOC_PIN        _FIOC(0x001d) /* IN:  FAR uintptr_t *
-                                           * OUT: Flash address; pins the
-                                           *      extent in place
-                                           */
+/* IN:  FAR uintptr_t *
+ * OUT: Flash address; pins the extent in place
+ */
+
+#define XIPFSIOC_PIN        _FIOCR(0x001d, uintptr_t)
+
 #define XIPFSIOC_UNPIN      _FIOC(0x001e) /* IN:  None
                                            * OUT: Releases one pin
                                            */
@@ -352,32 +419,47 @@
 
 #define _DIOCVALID(c)   (_IOC_TYPE(c)==_DIOCBASE)
 #define _DIOC(nr)       _IO(_DIOCBASE,nr)
+#define _DIOCR(nr,t)    _IOR(_DIOCBASE,nr,t)
+#define _DIOCW(nr,t)    _IOW(_DIOCBASE,nr,t)
+#define _DIOCWR(nr,t)   _IOWR(_DIOCBASE,nr,t)
 
-#define DIOC_GETPRIV    _DIOC(0x0001)     /* IN:  Location to return handle (void **)
-                                           * OUT: Reference to internal data
-                                           *      structure.  May have a reference
-                                           *      incremented.
-                                           */
+/* IN:  Location to return handle (void **)
+ * OUT: Reference to internal data
+ *      structure.  May have a reference
+ *      incremented.
+ */
+
+#define DIOC_GETPRIV    _DIOCR(0x0001, FAR void *)
+
 #define DIOC_RELPRIV    _DIOC(0x0003)     /* IN:  None
                                            * OUT: None, reference obtained by
                                            *      FIOC_GETPRIV released.
                                            */
 
-#define DIOC_SETKEY     _DIOC(0X0004)     /* IN:  Encryption key
-                                           * OUT: None
-                                           */
+/* IN:  Encryption key
+ * OUT: None
+ */
+
+#define DIOC_SETKEY     _IOC(_IOC_WRITE, _DIOCBASE, 0X0004, 0)
 
 /* NuttX block driver ioctl definitions *************************************/
 
 #define _BIOCVALID(c)   (_IOC_TYPE(c)==_BIOCBASE)
 #define _BIOC(nr)       _IO(_BIOCBASE,nr)
+#define _BIOCR(nr,t)    _IOR(_BIOCBASE,nr,t)
+#define _BIOCW(nr,t)    _IOW(_BIOCBASE,nr,t)
+#define _BIOCWR(nr,t)   _IOWR(_BIOCBASE,nr,t)
 
-#define BIOC_XIPBASE    _BIOC(0x0001)     /* Perform mapping to random access memory.
-                                           * IN:  Pointer to pointer to void in
-                                           *      which to received the XIP base.
-                                           * OUT: If media is directly accessible,
-                                           *      return (void *) base address
-                                           *      of device memory */
+/* Perform mapping to random access memory.
+ * IN:  Pointer to pointer to void in
+ *      which to received the XIP base.
+ * OUT: If media is directly accessible,
+ *      return (void *) base address
+ *      of device memory
+ */
+
+#define BIOC_XIPBASE    _BIOCR(0x0001, uintptr_t)
+
 #define BIOC_PROBE      _BIOC(0x0002)     /* Re-probe and interface; check for media
                                            * in the slot
                                            * IN:  None
@@ -391,11 +473,16 @@
                                            * IN:  None
                                            * OUT: None (ioctl return value provides
                                            *      success/failure indication). */
-#define BIOC_GETFORMAT  _BIOC(0x0005)     /* Returns SMART flash format information
-                                           * such as format status, logical sector
-                                           * size, total sectors, free sectors, etc.
-                                           * IN:  None
-                                           * OUT: Pointer to the format information. */
+
+/* Returns SMART flash format information
+ * such as format status, logical sector
+ * size, total sectors, free sectors, etc.
+ * IN:  None
+ * OUT: Pointer to the format information.
+ */
+
+#define BIOC_GETFORMAT  _BIOCR(0x0005, struct smart_format_s)
+
 #define BIOC_ALLOCSECT  _BIOC(0x0006)     /* Allocate a logical sector from the block
                                            * device.
                                            * IN:  None
@@ -404,63 +491,96 @@
                                            * device.
                                            * IN:  None
                                            * OUT: Logical sector number allocated. */
-#define BIOC_READSECT   _BIOC(0x0008)     /* Read a logical sector from the block
-                                           * device.
-                                           * IN:  Pointer to sector read data (the
-                                           *      logical sector number, count and
-                                           *      read buffer address
-                                           * OUT: Number of bytes read or error */
-#define BIOC_WRITESECT  _BIOC(0x0009)     /* Write to data to a logical sector
-                                           * IN:  Pointer to sector write data (the
-                                           *      logical sector number and write
-                                           *      buffer address
-                                           * OUT: None (ioctl return value provides
-                                           *      success/failure indication). */
-#define BIOC_GETPROCFSD _BIOC(0x000a)     /* Get ProcFS data specific to the
-                                           * block device.
-                                           * IN:  Pointer to a struct defined for
-                                           *      the block to load with it's
-                                           *      ProcFS data.
-                                           * OUT: None (ioctl return value provides
-                                           *      success/failure indication). */
-#define BIOC_DEBUGCMD   _BIOC(0x000b)     /* Send driver specific debug command /
-                                           * data to the block device.
-                                           * IN:  Pointer to a struct defined for
-                                           *      the block with specific debug
-                                           *      command and data.
-                                           * OUT: None.  */
-#define BIOC_GEOMETRY   _BIOC(0x000c)     /* Used only by BCH to return the
-                                           * geometry of the contained block
-                                           * driver.
-                                           * IN:  Pointer to writable instance
-                                           *      of struct geometry in which
-                                           *      to return geometry.
-                                           * OUT: Data return in user-provided
-                                           *      buffer. */
+
+/* Read a logical sector from the block
+ * device.
+ * IN:  Pointer to sector read data (the
+ *      logical sector number, count and
+ *      read buffer address
+ * OUT: Number of bytes read or error
+ */
+
+#define BIOC_READSECT   _BIOCW(0x0008, struct smart_read_write_s)
+
+/* Write to data to a logical sector
+ * IN:  Pointer to sector write data (the
+ *      logical sector number and write
+ *      buffer address
+ * OUT: None (ioctl return value provides
+ *      success/failure indication).
+ */
+
+#define BIOC_WRITESECT  _BIOCW(0x0009, struct smart_read_write_s)
+
+/* Get ProcFS data specific to the
+ * block device.
+ * IN:  Pointer to a struct defined for
+ *      the block to load with it's
+ *      ProcFS data.
+ * OUT: None (ioctl return value provides
+ *      success/failure indication).
+ */
+
+#define BIOC_GETPROCFSD _BIOCR(0x000a, struct mtd_smart_procfs_data_s)
+
+/* Send driver specific debug command /
+ * data to the block device.
+ * IN:  Pointer to a struct defined for
+ *      the block with specific debug
+ *      command and data.
+ * OUT: None.
+ */
+
+#define BIOC_DEBUGCMD   _BIOCW(0x000b, struct mtd_smart_debug_data_s)
+
+/* Used only by BCH to return the
+ * geometry of the contained block
+ * driver.
+ * IN:  Pointer to writable instance
+ *      of struct geometry in which
+ *      to return geometry.
+ * OUT: Data return in user-provided
+ *      buffer.
+ */
+
+#define BIOC_GEOMETRY   _BIOCR(0x000c, struct geometry)
+
 #define BIOC_FLUSH      _BIOC(0x000d)     /* Flush the block device write buffer
                                            * IN:  None
                                            * OUT: None (ioctl return value provides
                                            *      success/failure indication). */
-#define BIOC_PARTINFO   _BIOC(0x000e)     /* Retrieve partition information from the
-                                           * block device.
-                                           * IN:  Pointer to writable struct
-                                           *      partition_info_s in which to
-                                           *      receive partition information data
-                                           * OUT: Partition information structure
-                                           *      populated with data from the block
-                                           *      device partition */
-#define BIOC_BLKSSZGET  _BIOC(0x000f)     /* Get block device sector size.
-                                           * IN:  Pointer to writable instance
-                                           *      of sector size in which
-                                           *      to return sector size.
-                                           * OUT: Data return in user-provided
-                                           *      buffer. */
-#define BIOC_BLKGETSIZE _BIOC(0x0010)     /* Get block device sector numbers.
-                                           * IN:  Pointer to writable instance
-                                           *      of sector numbers in which
-                                           *      to return sector numbers.
-                                           * OUT: Data return in user-provided
-                                           *      buffer. */
+
+/* Retrieve partition information from the
+ * block device.
+ * IN:  Pointer to writable struct
+ *      partition_info_s in which to
+ *      receive partition information data
+ * OUT: Partition information structure
+ *      populated with data from the block
+ *      device partition
+ */
+
+#define BIOC_PARTINFO   _BIOCR(0x000e, struct partition_info_s)
+
+/* Get block device sector size.
+ * IN:  Pointer to writable instance
+ *      of sector size in which
+ *      to return sector size.
+ * OUT: Data return in user-provided
+ *      buffer.
+ */
+
+#define BIOC_BLKSSZGET  _BIOCR(0x000f, blksize_t)
+
+/* Get block device sector numbers.
+ * IN:  Pointer to writable instance
+ *      of sector numbers in which
+ *      to return sector numbers.
+ * OUT: Data return in user-provided
+ *      buffer.
+ */
+
+#define BIOC_BLKGETSIZE _BIOCR(0x0010, blkcnt_t)
 #define BIOC_DISCARD    _BIOC(0x0011)     /* Discards the block device read buffer
                                            * IN:  None
                                            * OUT: None (ioctl return value provides
@@ -603,6 +723,9 @@
 
 #define _PIPEIOCVALID(c)    (_IOC_TYPE(c)==_PIPEBASE)
 #define _PIPEIOC(nr)        _IO(_PIPEBASE,nr)
+#define _PIPEIOCR(nr,t)     _IOR(_PIPEBASE,nr,t)
+#define _PIPEIOCW(nr,t)     _IOW(_PIPEBASE,nr,t)
+#define _PIPEIOCWR(nr,t)    _IOWR(_PIPEBASE,nr,t)
 
 #define PIPEIOC_POLICY      _PIPEIOC(0x0001)  /* Set buffer policy
                                                * IN: unsigned long integer
@@ -629,17 +752,23 @@
                                                *     threshold.
                                                * OUT: None */
 
-#define PIPEIOC_PEEK        _PIPEIOC(0x0004)  /* Pipe peek interface
-                                               * IN: pipe_peek_s
-                                               * OUT: Length of data */
+/* Pipe peek interface
+ * IN: pipe_peek_s
+ * OUT: Length of data
+ */
+
+#define PIPEIOC_PEEK        _PIPEIOCW(0x0004, struct pipe_peek_s)
 
 #define PIPEIOC_SETSIZE     _PIPEIOC(0x0005)  /* Pipe get size interface
                                                * IN: size_t
                                                * OUT: None */
 
-#define PIPEIOC_GETSIZE     _PIPEIOC(0x0006)  /* Pipe get size interface
-                                               * IN: None
-                                               * OUT: int */
+/* Pipe get size interface
+ * IN: None
+ * OUT: int
+ */
+
+#define PIPEIOC_GETSIZE     _PIPEIOCR(0x0006, unsigned int)
 
 #define PIPEIOC_ATOMICWRITE _PIPEIOC(0x0007)  /* Set atomic writev mode
                                                * IN: unsigned long (0 to
@@ -695,6 +824,9 @@
 
 #define _LOOPIOCVALID(c)      (_IOC_TYPE(c)==_LOOPBASE)
 #define _LOOPIOC(nr)          _IO(_LOOPBASE,nr)
+#define _LOOPIOCR(nr,t)       _IOR(_LOOPBASE,nr,t)
+#define _LOOPIOCW(nr,t)       _IOW(_LOOPBASE,nr,t)
+#define _LOOPIOCWR(nr,t)      _IOWR(_LOOPBASE,nr,t)
 
 /* Modem driver ioctl definitions *******************************************/
 
@@ -808,7 +940,10 @@
 /* MMCSD drivers ************************************************************/
 
 #define _MMCSDIOCVALID(c)     (_IOC_TYPE(c) == _MMCSDIOBASE)
-#define _MMCSDIOC(nr)         _IO(_MMCSDIOBASE, nr)
+#define _MMCSDIOC(nr)         _IO(_MMCSDIOBASE,nr)
+#define _MMCSDIOCR(nr,t)      _IOR(_MMCSDIOBASE,nr,t)
+#define _MMCSDIOCW(nr,t)      _IOW(_MMCSDIOBASE,nr,t)
+#define _MMCSDIOCWR(nr,t)     _IOWR(_MMCSDIOBASE,nr,t)
 
 /* Bluetooth ioctl definitions **********************************************/
 
