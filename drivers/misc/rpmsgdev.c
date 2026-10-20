@@ -772,7 +772,9 @@ static int rpmsgdev_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
   if (arglen > 0)
     {
-      if (cmd >= CFGDIOC_GETCONFIG && cmd <= CFGDIOC_NEXTCONFIG)
+      if (_CFGDIOCVALID(cmd) &&
+          _IOC_NR(cmd) >= _IOC_NR(CFGDIOC_GETCONFIG) &&
+          _IOC_NR(cmd) <= _IOC_NR(CFGDIOC_NEXTCONFIG))
         {
           rpmsgdev_marshal_cfgdata(msg->buf, argp);
         }
@@ -1067,8 +1069,9 @@ static int rpmsgdev_ioctl_handler(FAR struct rpmsg_endpoint *ept,
   cookie->result = header->result;
   if (cookie->result >= 0 && rsp->arglen > 0)
     {
-      if (rsp->request >= CFGDIOC_GETCONFIG &&
-          rsp->request <= CFGDIOC_NEXTCONFIG)
+      if (_CFGDIOCVALID(rsp->request) &&
+          _IOC_NR(rsp->request) >= _IOC_NR(CFGDIOC_GETCONFIG) &&
+          _IOC_NR(rsp->request) <= _IOC_NR(CFGDIOC_NEXTCONFIG))
         {
           rpmsgdev_unmarshal_cfgdata(rsp->buf, cookie->data);
         }

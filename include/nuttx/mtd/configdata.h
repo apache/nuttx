@@ -69,14 +69,14 @@
  *                    unconditionally.
  */
 
-#define CFGDIOC_GETCONFIG    _CFGDIOC(1)
-#define CFGDIOC_SETCONFIG    _CFGDIOC(2)
-#define CFGDIOC_DELCONFIG    _CFGDIOC(3)
-#define CFGDIOC_FINDCONFIG   _CFGDIOC(4)
-#define CFGDIOC_FIRSTCONFIG  _CFGDIOC(5)
-#define CFGDIOC_NEXTCONFIG   _CFGDIOC(6)
-#define CFGDIOC_SETCONFIG_FORCE _CFGDIOC(7)
-#define CFGDIOC_GETSTATE     _CFGDIOC(8)
+#define CFGDIOC_GETCONFIG       _CFGDIOCWR(1, struct config_data_s)
+#define CFGDIOC_SETCONFIG       _CFGDIOCW(2, struct config_data_s)
+#define CFGDIOC_DELCONFIG       _CFGDIOCW(3, struct config_data_s)
+#define CFGDIOC_FINDCONFIG      _CFGDIOCW(4, struct config_data_s)
+#define CFGDIOC_FIRSTCONFIG     _CFGDIOCWR(5, struct config_data_s)
+#define CFGDIOC_NEXTCONFIG      _CFGDIOCWR(6, struct config_data_s)
+#define CFGDIOC_SETCONFIG_FORCE _CFGDIOCW(7, struct config_data_s)
+#define CFGDIOC_GETSTATE        _CFGDIOCR(8, struct config_state_s)
 
 /****************************************************************************
  * Public Types
