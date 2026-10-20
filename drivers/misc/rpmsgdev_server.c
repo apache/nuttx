@@ -499,8 +499,9 @@ static int rpmsgdev_ioctl_handler(FAR struct rpmsg_endpoint *ept,
 {
   FAR struct rpmsgdev_ioctl_s *msg = data;
   FAR struct file *filep = (FAR struct file *)(uintptr_t)msg->filep;
-  bool   is_cfg = (msg->request >= CFGDIOC_GETCONFIG &&
-                   msg->request <= CFGDIOC_NEXTCONFIG);
+  bool   is_cfg = (_CFGDIOCVALID(msg->request) &&
+                   _IOC_NR(msg->request) >= _IOC_NR(CFGDIOC_GETCONFIG) &&
+                   _IOC_NR(msg->request) <= _IOC_NR(CFGDIOC_NEXTCONFIG));
   size_t cfglen = 0;
 
   if (is_cfg)

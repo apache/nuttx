@@ -704,6 +704,9 @@
 
 #define _CFGDIOCVALID(c)  (_IOC_TYPE(c)==_CFGDIOCBASE)
 #define _CFGDIOC(nr)      _IO(_CFGDIOCBASE,nr)
+#define _CFGDIOCR(nr,t)   _IOR(_CFGDIOCBASE,nr,t)
+#define _CFGDIOCW(nr,t)   _IOW(_CFGDIOCBASE,nr,t)
+#define _CFGDIOCWR(nr,t)  _IOWR(_CFGDIOCBASE,nr,t)
 
 /* Timer driver ioctl commands **********************************************/
 
