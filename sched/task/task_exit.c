@@ -91,6 +91,19 @@ __jumpfunc__ int nxtask_exit(void)
    * ready-to-run with state == TSTATE_TASK_RUNNING
    */
 
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+  /* Close the IRQ-disabled measurement of the exiting task while it is
+   * still the head of the ready-to-run list.  After
+   * nxsched_remove_self(), running_task() returns the successor, whose
+   * irqdis_start was taken before it went to sleep and has not been
+   * refreshed by nxsched_resume_critmon() yet: closing it here would
+   * charge the successor's whole sleep as IRQ-disabled time and also
+   * leave its irqdis_count off by one.
+   */
+
+  nxsched_critmon_irqdisable(false, false, return_address(0));
+#endif
+
   nxsched_remove_self(dtcb);
 
   /* Get the new task at the head of the ready to run list */
@@ -119,10 +132,6 @@ __jumpfunc__ int nxtask_exit(void)
 #ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
   sched_note_csection_leave(dtcb);
 #endif
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-  nxsched_critmon_irqdisable(false, false, return_address(0));
-#endif
-
   sched_note_stop(dtcb);
 
   ret = nxsched_release_tcb(dtcb, atomic_read(&dtcb->flags) &
