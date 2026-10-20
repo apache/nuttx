@@ -30,10 +30,21 @@
 #include <nuttx/net/netdev_gdbstub.h>
 #include <nuttx/net/netpoll.h>
 
-#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+#if defined(CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT) || \
+    defined(CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH)
 #  include <nuttx/wqueue.h>
 #  include <nuttx/net/net.h>
 #  include <nuttx/net/netdev.h>
+#  include <nuttx/irq.h>
+#endif
+
+#ifdef CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH
+#  include <debug.h>
+#  include <poll.h>
+#  include <string.h>
+#  include <sys/socket.h>
+#  include <netinet/in.h>
+#  include <nuttx/net/net.h>
 #endif
 
 /****************************************************************************
@@ -55,8 +66,15 @@ struct netdev_gdbstub_s
   FAR struct gdb_state_s *state;
   struct netpoll_s        np;
 
-#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+#if defined(CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT) || \
+    defined(CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH)
   struct work_s           work;
+  int                     stopreason;
+#endif
+
+#ifdef CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH
+  struct socket           psock;
+  struct pollfd_s         fds;
 #endif
 
   /* Send data via netpoll */
@@ -120,31 +138,43 @@ static ssize_t netdev_gdbstub_send(FAR void *priv, FAR const char *buf,
   return gdbstub->send(&gdbstub->np, buf, len);
 }
 
-#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
+#if defined(CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT) || \
+    defined(CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH)
 /****************************************************************************
- * Name: netdev_gdbstub_wait_work
+ * Name: netdev_gdbstub_work
  *
  * Description:
- *   Run the blocking wait-for-connect gdb session.  Executes on a work
- *   queue (NETDEV_GDBSTUB_WORK), not in the carrier-up callback, because
- *   gdb_process() blocks on the gdb exchange and should not run in the
- *   network RX path.
+ *   Enter the GDB stub on a work queue.
  *
  ****************************************************************************/
 
-static void netdev_gdbstub_wait_work(FAR void *arg)
+static void netdev_gdbstub_work(FAR void *arg)
 {
   FAR struct netdev_gdbstub_s *gdbstub = arg;
+  irqstate_t flags;
+
+#ifdef CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH
+  char buf[16];
+
+  /* Drain anything the wake-up socket buffered. */
+
+  while (psock_recvfrom(&gdbstub->psock, buf, sizeof(buf),
+                        MSG_DONTWAIT, NULL, NULL) > 0);
+#endif
 
   /* Upstream netpoll TX asserts netdev_lock() outside panic;
    * nxrmutex cannot be taken with interrupts disabled.
    */
 
   netdev_lock(&gdbstub->np.lower->netdev);
-  gdb_process(gdbstub->state, GDB_STOPREASON_NONE, NULL);
+  flags = up_irq_save();
+  gdb_process(gdbstub->state, gdbstub->stopreason, NULL);
+  up_irq_restore(flags);
   netdev_unlock(&gdbstub->np.lower->netdev);
 }
+#endif
 
+#ifdef CONFIG_GDBSTUB_NETDEV_WAIT_CONNECT
 /****************************************************************************
  * Name: netdev_gdbstub_notifier_setup
  *
@@ -162,13 +192,91 @@ static void netdev_gdbstub_notifier_setup(FAR void *arg)
   if (gdbstub->np.lower != NULL &&
       IFF_IS_RUNNING(gdbstub->np.lower->netdev.d_flags))
     {
+      gdbstub->stopreason = GDB_STOPREASON_NONE;
       work_queue(NETDEV_GDBSTUB_WORK, &gdbstub->work,
-                 netdev_gdbstub_wait_work, gdbstub, 0);
+                 netdev_gdbstub_work, gdbstub, 0);
     }
   else
     {
       netdev_notifier_setup(netdev_gdbstub_notifier_setup,
                             WORK_NET_UP, NULL, gdbstub);
+    }
+}
+#endif
+
+#ifdef CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH
+/****************************************************************************
+ * Name: netdev_gdbstub_poll
+ *
+ * Description:
+ *   Wake-up socket poll callback.
+ *
+ ****************************************************************************/
+
+static void netdev_gdbstub_poll(FAR struct pollfd_s *fds)
+{
+  FAR struct netdev_gdbstub_s *gdbstub = fds->arg;
+
+  if ((fds->revents & POLLIN) != 0)
+    {
+      gdbstub->stopreason = GDB_STOPREASON_CTRLC;
+      work_queue(NETDEV_GDBSTUB_WORK, &gdbstub->work,
+                 netdev_gdbstub_work, gdbstub, 0);
+    }
+
+  fds->revents = 0;
+}
+
+/****************************************************************************
+ * Name: netdev_gdbstub_attach
+ *
+ * Description:
+ *   Open the wake-up socket on the gdbstub port.
+ *
+ ****************************************************************************/
+
+static void netdev_gdbstub_attach(FAR void *arg)
+{
+  FAR struct netdev_gdbstub_s *gdbstub = arg;
+  int ret;
+
+#ifdef CONFIG_NET_UDP
+  struct sockaddr_in addr;
+
+  ret = psock_socket(AF_INET, SOCK_DGRAM, 0, &gdbstub->psock);
+  if (ret < 0)
+    {
+      nerr("ERROR: gdbstub auto attach failed: %d\n", ret);
+      return;
+    }
+
+  memset(&addr, 0, sizeof(addr));
+  addr.sin_family      = AF_INET;
+  addr.sin_port        = htons(CONFIG_GDBSTUB_NETDEV_PORT);
+  addr.sin_addr.s_addr = htonl(INADDR_ANY);
+
+  ret = psock_bind(&gdbstub->psock,
+                   (FAR struct sockaddr *)&addr, sizeof(addr));
+  if (ret >= 0)
+    {
+      gdbstub->fds.arg    = gdbstub;
+      gdbstub->fds.events = POLLIN;
+      gdbstub->fds.cb     = netdev_gdbstub_poll;
+
+      ret = psock_poll(&gdbstub->psock, &gdbstub->fds, true);
+    }
+
+  if (ret < 0)
+    {
+      psock_close(&gdbstub->psock);
+    }
+#else
+  ret = -ENOTSUP;
+#endif
+
+  if (ret < 0)
+    {
+      nerr("ERROR: gdbstub auto attach failed: %d\n", ret);
     }
 }
 #endif
@@ -269,6 +377,10 @@ int netdev_gdbstub_init(FAR struct netdev_lowerhalf_s *dev)
   /* Wait for GDB connection through netdev notifier. */
 
   netdev_gdbstub_notifier_setup(gdbstub);
+#endif
+
+#ifdef CONFIG_GDBSTUB_NETDEV_AUTO_ATTACH
+  netdev_gdbstub_attach(gdbstub);
 #endif
 
   return OK;

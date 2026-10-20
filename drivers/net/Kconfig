@@ -1002,6 +1002,13 @@ config GDBSTUB_NETDEV_PANIC_TIMEOUT
 		Zero: disable panic gdbstub (no notifier registered).
 		Positive value: wait specified seconds, then continue panic flow.
 
+config GDBSTUB_NETDEV_AUTO_ATTACH
+	bool "GDBSTUB netdev auto attach"
+	default n
+	depends on SCHED_WORKQUEUE
+	---help---
+		Listen for GDB on the gdbstub port while the system is running.
+
 config GDBSTUB_NETDEV_WAIT_CONNECT
 	bool "GDBSTUB netdev wait for connection"
 	default n
