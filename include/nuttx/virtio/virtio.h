@@ -40,13 +40,13 @@
 
 /* VirtIO ioctl command definitions */
 
-#define VIRTIOIOC_DUMP        _VIRTIOIOC(1)
+#define VIRTIOIOC_DUMP        _IOC(_IOC_WRITE, _VIRTIOBASE, 1, 0)
 
 /* Run a ping measurement.  arg is a struct virtio_ping_s, which names the
  * target device, since /dev/virtio is a single global node.
  */
 
-#define VIRTIOIOC_PING        _VIRTIOIOC(2)
+#define VIRTIOIOC_PING        _VIRTIOIOCW(2, struct virtio_ping_s)
 
 /* Instance name length, NUL included.  The name selects one ping device
  * out of several and is shown by "virtio dump" / "vhost dump".

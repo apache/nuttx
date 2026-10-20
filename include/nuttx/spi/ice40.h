@@ -57,7 +57,7 @@
 #define ICE_SPI_MAX_XFER 4096
 
 #define FPGAIOC_WRITE_INIT _FPGACFGIOC(0x0001)
-#define FPGAIOC_WRITE _FPGACFGIOC(0x0002)
+#define FPGAIOC_WRITE _IOC(_IOC_WRITE, _FPGACFGBASE, 0x0002, 0)
 #define FPGAIOC_WRITE_COMPLETE _FPGACFGIOC(0x0003)
 
 /****************************************************************************

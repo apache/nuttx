@@ -623,6 +623,9 @@
 
 #define _PERFIOCVALID(c)    (_IOC_TYPE(c)==_PERFBASE)
 #define _PERFIOC(nr)        _IO(_PERFBASE,nr)
+#define _PERFIOCR(nr,t)     _IOR(_PERFBASE,nr,t)
+#define _PERFIOCW(nr,t)     _IOW(_PERFBASE,nr,t)
+#define _PERFIOCWR(nr,t)    _IOWR(_PERFBASE,nr,t)
 
 /* NuttX sensor ioctl definitions (see nuttx/sensor/ioctl.h) ****************/
 
@@ -919,11 +922,17 @@
 
 #define _RPMSGIOCVALID(c)     (_IOC_TYPE(c)==_RPMSGBASE)
 #define _RPMSGIOC(nr)         _IO(_RPMSGBASE,nr)
+#define _RPMSGIOCR(nr,t)      _IOR(_RPMSGBASE,nr,t)
+#define _RPMSGIOCW(nr,t)      _IOW(_RPMSGBASE,nr,t)
+#define _RPMSGIOCWR(nr,t)     _IOWR(_RPMSGBASE,nr,t)
 
 /* Note drivers *************************************************************/
 
 #define _NOTEIOCVALID(c)      (_IOC_TYPE(c) == _NOTEBASE)
-#define _NOTEIOC(nr)          _IO(_NOTEBASE, nr)
+#define _NOTEIOC(nr)          _IO(_NOTEBASE,nr)
+#define _NOTEIOCR(nr,t)       _IOR(_NOTEBASE,nr,t)
+#define _NOTEIOCW(nr,t)       _IOW(_NOTEBASE,nr,t)
+#define _NOTEIOCWR(nr,t)      _IOWR(_NOTEBASE,nr,t)
 
 /* Remote Control drivers ***************************************************/
 
@@ -933,12 +942,18 @@
 /* Hime drivers *************************************************************/
 
 #define _HIMEMIOCVALID(c)     (_IOC_TYPE(c) == _HIMEMBASE)
-#define _HIMEMIOC(nr)         _IO(_HIMEMBASE, nr)
+#define _HIMEMIOC(nr)         _IO(_HIMEMBASE,nr)
+#define _HIMEMIOCR(nr,t)      _IOR(_HIMEMBASE,nr,t)
+#define _HIMEMIOCW(nr,t)      _IOW(_HIMEMBASE,nr,t)
+#define _HIMEMIOCWR(nr,t)     _IOWR(_HIMEMBASE,nr,t)
 
 /* Efuse drivers ************************************************************/
 
 #define _EFUSEIOCVALID(c)     (_IOC_TYPE(c) == _EFUSEBASE)
-#define _EFUSEIOC(nr)         _IO(_EFUSEBASE, nr)
+#define _EFUSEIOC(nr)         _IO(_EFUSEBASE,nr)
+#define _EFUSEIOCR(nr,t)      _IOR(_EFUSEBASE,nr,t)
+#define _EFUSEIOCW(nr,t)      _IOW(_EFUSEBASE,nr,t)
+#define _EFUSEIOCWR(nr,t)     _IOWR(_EFUSEBASE,nr,t)
 
 /* Motor drivers ************************************************************/
 
@@ -953,7 +968,10 @@
 /* MATH drivers *************************************************************/
 
 #define _MATHIOCVALID(c)      (_IOC_TYPE(c) == _MATHIOBASE)
-#define _MATHIOC(nr)          _IO(_MATHIOBASE, nr)
+#define _MATHIOC(nr)          _IO(_MATHIOBASE,nr)
+#define _MATHIOCR(nr,t)       _IOR(_MATHIOBASE,nr,t)
+#define _MATHIOCW(nr,t)       _IOW(_MATHIOBASE,nr,t)
+#define _MATHIOCWR(nr,t)      _IOWR(_MATHIOBASE,nr,t)
 
 /* MMCSD drivers ************************************************************/
 
@@ -999,11 +1017,17 @@
 
 #define _SEIOCVALID(c)        (_IOC_TYPE(c)==_SEIOCBASE)
 #define _SEIOC(nr)            _IO(_SEIOCBASE,nr)
+#define _SEIOCR(nr,t)         _IOR(_SEIOCBASE,nr,t)
+#define _SEIOCW(nr,t)         _IOW(_SEIOCBASE,nr,t)
+#define _SEIOCWR(nr,t)        _IOWR(_SEIOCBASE,nr,t)
 
 /* syslog driver ioctl definitions ******************************************/
 
 #define _SYSLOGVALID(c)       (_IOC_TYPE(c)==_SYSLOGBASE)
 #define _SYSLOGIOC(nr)        _IO(_SYSLOGBASE,nr)
+#define _SYSLOGIOCR(nr,t)     _IOR(_SYSLOGBASE,nr,t)
+#define _SYSLOGIOCW(nr,t)     _IOW(_SYSLOGBASE,nr,t)
+#define _SYSLOGIOCWR(nr,t)    _IOWR(_SYSLOGBASE,nr,t)
 
 /* Wireless driver network ioctl definitions ********************************/
 
@@ -1020,7 +1044,10 @@
 /* FPAG configuration ioctl definitions *************************************/
 
 #define _FPGACFGVALID(c)      (_IOC_TYPE(c) == _FPGACFGBASE)
-#define _FPGACFGIOC(nr)       _IO(_FPGACFGBASE, nr)
+#define _FPGACFGIOC(nr)       _IO(_FPGACFGBASE,nr)
+#define _FPGACFGIOCR(nr,t)    _IOR(_FPGACFGBASE,nr,t)
+#define _FPGACFGIOCW(nr,t)    _IOW(_FPGACFGBASE,nr,t)
+#define _FPGACFGIOCWR(nr,t)   _IOWR(_FPGACFGBASE,nr,t)
 
 /* Pci controller drivers ***************************************************/
 
@@ -1137,6 +1164,9 @@
 
 #define _VIRTIOIOCVALID(c)    (_IOC_TYPE(c)==_VIRTIOBASE)
 #define _VIRTIOIOC(nr)        _IO(_VIRTIOBASE,nr)
+#define _VIRTIOIOCR(nr,t)     _IOR(_VIRTIOBASE,nr,t)
+#define _VIRTIOIOCW(nr,t)     _IOW(_VIRTIOBASE,nr,t)
+#define _VIRTIOIOCWR(nr,t)    _IOWR(_VIRTIOBASE,nr,t)
 
 /* DMA-Buf driver ioctl definitions *****************************************/
 
@@ -1144,6 +1174,9 @@
 
 #define _DMABUFIOCVALID(c)    (_IOC_TYPE(c)==_DMABUFBASE)
 #define _DMABUFIOC(nr)        _IO(_DMABUFBASE,nr)
+#define _DMABUFIOCR(nr,t)     _IOR(_DMABUFBASE,nr,t)
+#define _DMABUFIOCW(nr,t)     _IOW(_DMABUFBASE,nr,t)
+#define _DMABUFIOCWR(nr,t)    _IOWR(_DMABUFBASE,nr,t)
 
 /****************************************************************************
  * Public Type Definitions

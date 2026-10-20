@@ -42,19 +42,19 @@
  */
 
 #define SEIOC_GET_INFO         _SEIOC(0x0000) /* Arg: device specific */
-#define SEIOC_GET_UID          _SEIOC(0x0001) /* Arg: se_uid_s */
-#define SEIOC_GENERATE_KEYPAIR _SEIOC(0x0002) /* Arg: se_generate_keypair_s */
-#define SEIOC_SET_KEY          _SEIOC(0x0003) /* Arg: se_key_transmission_s */
-#define SEIOC_SET_DATA         _SEIOC(0x0004) /* Arg: se_key_transmission_s */
-#define SEIOC_GET_KEY          _SEIOC(0x0005) /* Arg: se_key_transmission_s */
-#define SEIOC_GET_DATA         _SEIOC(0x0006) /* Arg: se_key_transmission_s */
+#define SEIOC_GET_UID          _SEIOCR(0x0001, struct se_uid_s)
+#define SEIOC_GENERATE_KEYPAIR _SEIOCW(0x0002, struct se_generate_keypair_s)
+#define SEIOC_SET_KEY          _SEIOCW(0x0003, struct se_key_transmission_s)
+#define SEIOC_SET_DATA         _SEIOCW(0x0004, struct se_key_transmission_s)
+#define SEIOC_GET_KEY          _SEIOCWR(0x0005, struct se_key_transmission_s)
+#define SEIOC_GET_DATA         _SEIOCWR(0x0006, struct se_key_transmission_s)
 #define SEIOC_DELETE_KEY       _SEIOC(0x0007) /* Arg: uint32_t key_id */
-#define SEIOC_CREATE_SIGNATURE _SEIOC(0x0008) /* Arg: se_signature_s */
-#define SEIOC_VERIFY_SIGNATURE _SEIOC(0x0009) /* Arg: se_signature_s */
-#define SEIOC_DERIVE_SYMM_KEY  _SEIOC(0x000a) /* Arg: se_derive_key_s */
-#define SEIOC_GET_CONFIG       _SEIOC(0x000b) /* Arg: se_buffer_s */
-#define SEIOC_SET_CONFIG       _SEIOC(0x000c) /* Arg: se_buffer_s */
-#define SEIOC_LOCK             _SEIOC(0x000d) /* Arg: se_lock_s */
+#define SEIOC_CREATE_SIGNATURE _SEIOCWR(0x0008, struct se_signature_s)
+#define SEIOC_VERIFY_SIGNATURE _SEIOCW(0x0009, struct se_signature_s)
+#define SEIOC_DERIVE_SYMM_KEY  _SEIOCWR(0x000a, struct se_derive_key_s)
+#define SEIOC_GET_CONFIG       _SEIOCWR(0x000b, struct se_buffer_s)
+#define SEIOC_SET_CONFIG       _SEIOCW(0x000c, struct se_buffer_s)
+#define SEIOC_LOCK             _SEIOCW(0x000d, struct se_lock_s)
 
 #define SE_UID_SIZE            18
 

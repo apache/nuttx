@@ -177,23 +177,27 @@
  */
 
 #define NOTE_CLEAR                       _NOTEIOC(0x01)
-#define NOTE_GETMODE                     _NOTEIOC(0x02)
-#define NOTE_SETMODE                     _NOTEIOC(0x03)
-#define NOTE_GETREADMODE                 _NOTEIOC(0x04)
-#define NOTE_SETREADMODE                 _NOTEIOC(0x05)
-#define NOTE_GETFILTER                   _NOTEIOC(0x06)
-#define NOTE_SETFILTER                   _NOTEIOC(0x07)
-#define NOTE_GETSYSCALLFILTER            _NOTEIOC(0x08)
-#define NOTE_SETSYSCALLFILTER            _NOTEIOC(0x09)
-#define NOTE_GETIRQFILTER                _NOTEIOC(0x0A)
-#define NOTE_SETIRQFILTER                _NOTEIOC(0x0B)
-#define NOTE_GETTAGFILTER                _NOTEIOC(0x0C)
-#define NOTE_SETTAGFILTER                _NOTEIOC(0x0D)
-#define NOTE_GETFREQ                     _NOTEIOC(0x0E)
-#define NOTE_GETRATELIMIT                _NOTEIOC(0x0F)
-#define NOTE_SETRATELIMIT                _NOTEIOC(0x10)
-#define NOTE_GETLEVEL                    _NOTEIOC(0x11)
-#define NOTE_SETLEVEL                    _NOTEIOC(0x12)
+#define NOTE_GETMODE                     _NOTEIOCR(0x02, unsigned int)
+#define NOTE_SETMODE                     _NOTEIOCW(0x03, unsigned int)
+#define NOTE_GETREADMODE                 _NOTEIOCR(0x04, unsigned int)
+#define NOTE_SETREADMODE                 _NOTEIOCW(0x05, unsigned int)
+#define NOTE_GETFILTER                   _NOTEIOCR(0x06, struct note_filter_mode_s)
+#define NOTE_SETFILTER                   _NOTEIOCW(0x07, struct note_filter_mode_s)
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+#  define NOTE_GETSYSCALLFILTER          _NOTEIOCR(0x08, struct note_filter_syscall_s)
+#  define NOTE_SETSYSCALLFILTER          _NOTEIOCW(0x09, struct note_filter_syscall_s)
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
+#  define NOTE_GETIRQFILTER              _NOTEIOCR(0x0A, struct note_filter_irq_s)
+#  define NOTE_SETIRQFILTER              _NOTEIOCW(0x0B, struct note_filter_irq_s)
+#endif
+#define NOTE_GETTAGFILTER                _NOTEIOCR(0x0C, struct note_filter_tag_s)
+#define NOTE_SETTAGFILTER                _NOTEIOCW(0x0D, struct note_filter_tag_s)
+#define NOTE_GETFREQ                     _NOTEIOCR(0x0E, unsigned long)
+#define NOTE_GETRATELIMIT                _NOTEIOCR(0x0F, struct note_ratelimit_s)
+#define NOTE_SETRATELIMIT                _NOTEIOCW(0x10, struct note_ratelimit_s)
+#define NOTE_GETLEVEL                    _NOTEIOCR(0x11, struct note_filter_level_s)
+#define NOTE_SETLEVEL                    _NOTEIOCW(0x12, struct note_filter_level_s)
 
 /* NOTE_CREATE
  *              - Dynamically create a new note backend device
@@ -206,8 +210,8 @@
  *                Argument: Ignored
  */
 
-#define NOTE_CREATE                      _NOTEIOC(0x13)
-#define NOTE_DESTROY                     _NOTEIOC(0x14)
+#define NOTE_CREATE                      _NOTEIOCW(0x13, struct noteram_config_s)
+#define NOTE_DESTROY                     _IOC(_IOC_WRITE, _NOTEBASE, 0x14, 0)
 #define NOTE_SYNCTASKNAME                _NOTEIOC(0x15)
 #define NOTE_FLUSH                       _NOTEIOC(0x16)
 
@@ -223,7 +227,7 @@
  *                Argument: Ignored (0)
  */
 
-#define NOTE_GETSTATS                    _NOTEIOC(0x17)
+#define NOTE_GETSTATS                    _NOTEIOCR(0x17, struct note_stats_s)
 #define NOTE_CLEARSTATS                  _NOTEIOC(0x18)
 #define NOTE_COMMIT                      _NOTEIOC(0x19)
 
