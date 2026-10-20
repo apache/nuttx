@@ -60,11 +60,11 @@ extern "C"
 
 /* IOCTL Commands ***********************************************************/
 
-#define SNIOC_SETTHRESHOLD      _SNIOC(0x0001)   /* Set proximity threshold */
-#define SNIOC_SETPERSISTENCE    _SNIOC(0x0002)   /* Set proximity interrupt persistence */
-#define SNIOC_STARTMEASUREMENT  _SNIOC(0x0003)   /* Start proximity measurement */
-#define SNIOC_STOPMEASUREMENT   _SNIOC(0x0004)   /* Stop proximity measurement */
-#define SNIOC_GETINTSTATUS      _SNIOC(0x0005)   /* Get proximity interrupt status */
+#define SNIOC_SETTHRESHOLD      _SNIOC(0x0001)           /* Set proximity threshold */
+#define SNIOC_SETPERSISTENCE    _SNIOC(0x0002)           /* Set proximity interrupt persistence */
+#define SNIOC_STARTMEASUREMENT  _SNIOC(0x0003)           /* Start proximity measurement */
+#define SNIOC_STOPMEASUREMENT   _SNIOC(0x0004)           /* Stop proximity measurement */
+#define SNIOC_GETINTSTATUS      _SNIOCR(0x0005, uint8_t) /* Get proximity interrupt status */
 
 /****************************************************************************
  * Name: rpr0521rs_init

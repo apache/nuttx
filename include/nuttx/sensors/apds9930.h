@@ -61,13 +61,13 @@ extern "C"
 
 /* These commands are valid for CONFIG_APDS9930_PROXIMITY_INTERRUPT=y */
 
-#define SNIOC_SETPSLTHRESHOLD    _SNIOC(0x0001)  /* Set low threshold */
-#define SNIOC_SETPSHTHRESHOLD    _SNIOC(0x0002)  /* Set high threshold */
-#define SNIOC_SETPSPERSISTENCE   _SNIOC(0x0003)  /* Set persistence(0-15) */
-#define SNIOC_STARTPSMEASUREMENT _SNIOC(0x0004)  /* Start measurement */
-#define SNIOC_STOPPSMEASUREMENT  _SNIOC(0x0005)  /* Stop measurement */
-#define SNIOC_GETINTSTATUS       _SNIOC(0x0006)  /* Get interrupt status */
-#define SNIOC_CLEARPSINT         _SNIOC(0x0007)  /* Clear interrupt */
+#define SNIOC_SETPSLTHRESHOLD    _SNIOC(0x0001)           /* Set low threshold */
+#define SNIOC_SETPSHTHRESHOLD    _SNIOC(0x0002)           /* Set high threshold */
+#define SNIOC_SETPSPERSISTENCE   _SNIOC(0x0003)           /* Set persistence(0-15) */
+#define SNIOC_STARTPSMEASUREMENT _SNIOC(0x0004)           /* Start measurement */
+#define SNIOC_STOPPSMEASUREMENT  _SNIOC(0x0005)           /* Stop measurement */
+#define SNIOC_GETINTSTATUS       _SNIOCR(0x0006, uint8_t) /* Get interrupt status */
+#define SNIOC_CLEARPSINT         _SNIOC(0x0007)           /* Clear interrupt */
 
 /****************************************************************************
  * Name: apds9930_init

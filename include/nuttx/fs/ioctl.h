@@ -643,6 +643,9 @@
 
 #define _SNIOCVALID(c)    (_IOC_TYPE(c)==_SNIOCBASE)
 #define _SNIOC(nr)        _IO(_SNIOCBASE,nr)
+#define _SNIOCR(nr,t)     _IOR(_SNIOCBASE,nr,t)
+#define _SNIOCW(nr,t)     _IOW(_SNIOCBASE,nr,t)
+#define _SNIOCWR(nr,t)    _IOWR(_SNIOCBASE,nr,t)
 
 /* NuttX SENT ioctl definitions (see nuttx/sent/sent.h) *********************/
 

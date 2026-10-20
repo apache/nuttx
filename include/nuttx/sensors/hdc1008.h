@@ -45,13 +45,13 @@
 
 /* IOCTL commands */
 
-#define SNIOC_RESET                 _SNIOC(0x0001) /* Soft Reset */
-#define SNIOC_SET_OPERATIONAL_MODE  _SNIOC(0x0002) /* Mode: 0, 1, 2 */
-#define SNIOC_SET_RESOLUTION_T      _SNIOC(0x0003) /* Resolution: 11, 14 */
-#define SNIOC_SET_RESOLUTION_RH     _SNIOC(0x0004) /* Resolution: 8, 11, 14 */
-#define SNIOC_SET_HEATER_MODE       _SNIOC(0x0005) /* Heater on or off */
-#define SNIOC_GET_CONFIGURATION     _SNIOC(0x0006) /* Read config register */
-#define SNIOC_MEASURE               _SNIOC(0x0007) /* Perform measurement */
+#define SNIOC_RESET                 _SNIOC(0x0001)                              /* Soft Reset */
+#define SNIOC_SET_OPERATIONAL_MODE  _SNIOC(0x0002)                              /* Mode: 0, 1, 2 */
+#define SNIOC_SET_RESOLUTION_T      _SNIOC(0x0003)                              /* Resolution: 11, 14 */
+#define SNIOC_SET_RESOLUTION_RH     _SNIOC(0x0004)                              /* Resolution: 8, 11, 14 */
+#define SNIOC_SET_HEATER_MODE       _SNIOC(0x0005)                              /* Heater on or off */
+#define SNIOC_GET_CONFIGURATION     _SNIOCR(0x0006, uint16_t)                   /* Read config register */
+#define SNIOC_MEASURE               _SNIOCR(0x0007, struct hdc1008_conv_data_s) /* Perform measurement */
 
 /****************************************************************************
  * Public Types

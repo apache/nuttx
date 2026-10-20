@@ -30,8 +30,6 @@
 #include <nuttx/config.h>
 #include <nuttx/sensors/ioctl.h>
 
-#if defined(CONFIG_I2C) && defined(CONFIG_SENSORS_MCP9844)
-
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -83,6 +81,8 @@ extern "C"
 {
 #endif
 
+#if defined(CONFIG_I2C) && defined(CONFIG_SENSORS_MCP9844)
+
 /****************************************************************************
  * Name: mcp9844_register
  *
@@ -102,9 +102,10 @@ extern "C"
 int mcp9844_register(FAR const char *devpath, FAR struct i2c_master_s *i2c,
                      uint8_t addr);
 
+#endif /* CONFIG_I2C && CONFIG_SENSORS_MCP9844 */
+
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* CONFIG_I2C && CONFIG_SENSORS_MCP9844 */
 #endif /* __INCLUDE_NUTTX_SENSORS_MCP9844_H */
