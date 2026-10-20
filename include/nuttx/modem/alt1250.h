@@ -57,10 +57,10 @@
 #  define m_info(...)
 #endif
 
-#define ALT1250_IOC_POWER           _MODEMIOC(1)
-#define ALT1250_IOC_SEND            _MODEMIOC(2)
-#define ALT1250_IOC_SETEVTBUFF      _MODEMIOC(3)
-#define ALT1250_IOC_EXCHGCONTAINER  _MODEMIOC(4)
+#define ALT1250_IOC_POWER           _MODEMIOCW(1, struct alt_power_s)
+#define ALT1250_IOC_SEND            _MODEMIOCWR(2, alt_container_t)
+#define ALT1250_IOC_SETEVTBUFF      _MODEMIOCW(3, struct alt_evtbuffer_s)
+#define ALT1250_IOC_EXCHGCONTAINER  _MODEMIOCWR(4, FAR alt_container_t *)
 
 #define ALT1250_EVTBIT_RESET      (1ULL << 63)
 #define ALT1250_EVTBIT_REPLY      (1ULL << 62)
