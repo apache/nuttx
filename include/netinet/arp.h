@@ -43,9 +43,9 @@
  * pointer to a 'struct arpreq' as its parameter.
  */
 
-#define SIOCSARP        _ARPIOC(1) /* Set a ARP mapping */
-#define SIOCDARP        _ARPIOC(2) /* Delete an ARP mapping */
-#define SIOCGARP        _ARPIOC(3) /* Get an ARP mapping */
+#define SIOCSARP        _ARPIOCW(1, struct arpreq)  /* Set a ARP mapping */
+#define SIOCDARP        _ARPIOCW(2, struct arpreq)  /* Delete an ARP mapping */
+#define SIOCGARP        _ARPIOCWR(3, struct arpreq) /* Get an ARP mapping */
 
 /* Definitions for bits in field arp_flags of struct arpreq.  If the
  * ATF_NETMASK flag is set, then arp_netmask should be valid.  This should
