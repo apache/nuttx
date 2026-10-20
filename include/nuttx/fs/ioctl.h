@@ -199,6 +199,9 @@
 
 #define _TIOCVALID(c)   (_IOC_TYPE(c)==_TIOCBASE)
 #define _TIOC(nr)       _IO(_TIOCBASE,nr)
+#define _TIOCR(nr,t)    _IOR(_TIOCBASE,nr,t)
+#define _TIOCW(nr,t)    _IOW(_TIOCBASE,nr,t)
+#define _TIOCWR(nr,t)   _IOWR(_TIOCBASE,nr,t)
 
 /* Terminal I/O IOCTL definitions are retained in tioctl.h */
 
