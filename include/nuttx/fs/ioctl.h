@@ -725,6 +725,9 @@
 
 #define _LCDIOCVALID(c)   (_IOC_TYPE(c)==_LCDIOCBASE)
 #define _LCDIOC(nr)       _IO(_LCDIOCBASE,nr)
+#define _LCDIOCR(nr,t)    _IOR(_LCDIOCBASE,nr,t)
+#define _LCDIOCW(nr,t)    _IOW(_LCDIOCBASE,nr,t)
+#define _LCDIOCWR(nr,t)   _IOWR(_LCDIOCBASE,nr,t)
 
 /* Segment LCD driver ioctl definitions *************************************/
 
@@ -732,6 +735,9 @@
 
 #define _SLCDIOCVALID(c)  (_IOC_TYPE(c)==_SLCDIOCBASE)
 #define _SLCDIOC(nr)      _IO(_SLCDIOCBASE,nr)
+#define _SLCDIOCR(nr,t)   _IOR(_SLCDIOCBASE,nr,t)
+#define _SLCDIOCW(nr,t)   _IOW(_SLCDIOCBASE,nr,t)
+#define _SLCDIOCWR(nr,t)  _IOWR(_SLCDIOCBASE,nr,t)
 
 /* Wireless driver character driver ioctl definitions ***********************/
 
@@ -967,11 +973,17 @@
 
 #define _FBIOCVALID(c)        (_IOC_TYPE(c)==_FBIOCBASE)
 #define _FBIOC(nr)            _IO(_FBIOCBASE,nr)
+#define _FBIOCR(nr,t)         _IOR(_FBIOCBASE,nr,t)
+#define _FBIOCW(nr,t)         _IOW(_FBIOCBASE,nr,t)
+#define _FBIOCWR(nr,t)        _IOWR(_FBIOCBASE,nr,t)
 
 /* NxTerm character drivers *************************************************/
 
 #define _NXTERMVALID(c)       (_IOC_TYPE(c)==_NXTERMBASE)
 #define _NXTERMIOC(nr)        _IO(_NXTERMBASE,nr)
+#define _NXTERMIOCR(nr,t)     _IOR(_NXTERMBASE,nr,t)
+#define _NXTERMIOCW(nr,t)     _IOW(_NXTERMBASE,nr,t)
+#define _NXTERMIOCWR(nr,t)    _IOWR(_NXTERMBASE,nr,t)
 
 /* NuttX RF ioctl definitions (see nuttx/rf/ioctl.h) ************************/
 
@@ -1066,6 +1078,9 @@
 
 #define _VIDIOCVALID(c)       (_IOC_TYPE(c)==_VIDIOCBASE)
 #define _VIDIOC(nr)           _IO(_VIDIOCBASE,nr)
+#define _VIDIOCR(nr,t)        _IOR(_VIDIOCBASE,nr,t)
+#define _VIDIOCW(nr,t)        _IOW(_VIDIOCBASE,nr,t)
+#define _VIDIOCWR(nr,t)       _IOWR(_VIDIOCBASE,nr,t)
 
 /* cellularctl() command definitions ****************************************/
 
@@ -1076,6 +1091,9 @@
 
 #define _MIPIDSIIOCVALID(c)   (_IOC_TYPE(c)==_MIPIDSIBASE)
 #define _MIPIDSIIOC(nr)       _IO(_MIPIDSIBASE,nr)
+#define _MIPIDSIIOCR(nr,t)    _IOR(_MIPIDSIBASE,nr,t)
+#define _MIPIDSIIOCW(nr,t)    _IOW(_MIPIDSIBASE,nr,t)
+#define _MIPIDSIIOCWR(nr,t)   _IOWR(_MIPIDSIBASE,nr,t)
 
 /* Secure element ioctl definitions *****************************************/
 

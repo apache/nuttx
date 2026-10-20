@@ -214,36 +214,66 @@
 
 /* ioctls */
 
-#define FBIOGET_VIDEOINFO     _FBIOC(0x0001)  /* Get color plane info */
-                                              /* Argument: writable struct
-                                               *           fb_videoinfo_s */
-#define FBIOGET_PLANEINFO     _FBIOC(0x0002)  /* Get video plane info */
-                                              /* Argument: writable struct
-                                               *           fb_planeinfo_s */
+/* Get color plane info
+ * Argument: writable struct
+ *           fb_videoinfo_s
+ */
+
+#define FBIOGET_VIDEOINFO     _FBIOCR(0x0001, struct fb_videoinfo_s)
+
+/* Get video plane info
+ * Argument: writable struct
+ *           fb_planeinfo_s
+ */
+
+#define FBIOGET_PLANEINFO     _FBIOCWR(0x0002, struct fb_planeinfo_s)
 
 #ifdef CONFIG_FB_CMAP
-#  define FBIOGET_CMAP        _FBIOC(0x0003)  /* Get RGB color mapping */
-                                              /* Argument: writable struct
-                                               *           fb_cmap_s */
-#  define FBIOPUT_CMAP        _FBIOC(0x0004)  /* Put RGB color mapping */
-                                              /* Argument: read-only struct
-                                               *           fb_cmap_s */
+
+/* Get RGB color mapping
+ * Argument: writable struct
+ *           fb_cmap_s
+ */
+
+#  define FBIOGET_CMAP        _FBIOCWR(0x0003, struct fb_cmap_s)
+
+/* Put RGB color mapping
+ * Argument: read-only struct
+ *           fb_cmap_s
+ */
+
+#  define FBIOPUT_CMAP        _FBIOCW(0x0004, struct fb_cmap_s)
+
 #endif
 
 #ifdef CONFIG_FB_HWCURSOR
-#  define FBIOGET_CURSOR      _FBIOC(0x0005)  /* Get cursor attributes */
-                                              /* Argument: writable struct
-                                               *           fb_cursorattrib_s */
-#  define FBIOPUT_CURSOR      _FBIOC(0x0006)  /* Set cursor attributes */
-                                              /* Argument: read-only struct
-                                               *           fb_setcursor_s */
+
+/* Get cursor attributes
+ * Argument: writable struct
+ *           fb_cursorattrib_s
+ */
+
+#  define FBIOGET_CURSOR      _FBIOCR(0x0005, struct fb_cursorattrib_s)
+
+/* Set cursor attributes
+ * Argument: read-only struct
+ *           fb_setcursor_s
+ */
+
+#  define FBIOPUT_CURSOR      _FBIOCW(0x0006, struct fb_setcursor_s)
+
 #endif
 
 #ifdef CONFIG_FB_UPDATE
-#  define FBIO_UPDATE         _FBIOC(0x0007)  /* Update a rectangular region in
-                                               * the framebuffer
-                                               * Argument: read-only struct
-                                               *           fb_area_s */
+
+/* Update a rectangular region in
+ * the framebuffer
+ * Argument: read-only struct
+ *           fb_area_s
+ */
+
+#  define FBIO_UPDATE         _FBIOCW(0x0007, struct fb_area_s)
+
 #endif
 
 #ifdef CONFIG_FB_SYNC
@@ -251,44 +281,85 @@
 #endif
 
 #ifdef CONFIG_FB_OVERLAY
-#  define FBIOGET_OVERLAYINFO _FBIOC(0x0009)  /* Get video overlay info */
-                                              /* Argument: writable struct
-                                               *           fb_overlayinfo_s */
+
+/* Get video overlay info
+ * Argument: writable struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOGET_OVERLAYINFO _FBIOCWR(0x0009, struct fb_overlayinfo_s)
+
 #  define FBIO_SELECT_OVERLAY _FBIOC(0x000a)  /* Select overlay */
                                               /* Argument: read-only
                                                *           unsigned long */
-#  define FBIOSET_TRANSP      _FBIOC(0x000b)  /* Set opacity or transparency
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
-#  define FBIOSET_CHROMAKEY   _FBIOC(0x000c)  /* Set chroma key
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
-#  define FBIOSET_COLOR       _FBIOC(0x000d)  /* Set color
-                                               * Aŕgument: read-only struct
-                                               *           fb_overlayinfo_s */
-#  define FBIOSET_BLANK       _FBIOC(0x000e)  /* Blank or unblank
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
-#  define FBIOSET_AREA        _FBIOC(0x000f)  /* Set active overlay area
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
-#  define FBIOSET_DESTAREA    _FBIOC(0x0010)  /* Set destination area on
-                                               * primary FB.
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
+
+/* Set opacity or transparency
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_TRANSP      _FBIOCW(0x000b, struct fb_overlayinfo_s)
+
+/* Set chroma key
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_CHROMAKEY   _FBIOCW(0x000c, struct fb_overlayinfo_s)
+
+/* Set color
+ * Aŕgument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_COLOR       _FBIOCW(0x000d, struct fb_overlayinfo_s)
+
+/* Blank or unblank
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_BLANK       _FBIOCW(0x000e, struct fb_overlayinfo_s)
+
+/* Set active overlay area
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_AREA        _FBIOCW(0x000f, struct fb_overlayinfo_s)
+
+/* Set destination area on
+ * primary FB.
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#  define FBIOSET_DESTAREA    _FBIOCW(0x0010, struct fb_overlayinfo_s)
 
 #ifdef CONFIG_FB_OVERLAY_BLIT
-#  define FBIOSET_BLIT        _FBIOC(0x0011)  /* Blit area between overlays
-                                               * Argument: read-only struct
-                                               *           fb_overlayblit_s */
-#  define FBIOSET_BLEND       _FBIOC(0x0012)  /* Blend area between overlays
-                                               * Argument: read-only struct
-                                               *           fb_overlayblend_s */
+
+/* Blit area between overlays
+ * Argument: read-only struct
+ *           fb_overlayblit_s
+ */
+
+#  define FBIOSET_BLIT        _FBIOCW(0x0011, struct fb_overlayblit_s)
+
+/* Blend area between overlays
+ * Argument: read-only struct
+ *           fb_overlayblend_s
+ */
+
+#  define FBIOSET_BLEND       _FBIOCW(0x0012, struct fb_overlayblend_s)
+
 #endif
 
-#define FBIOPAN_OVERLAY       _FBIOC(0x0013)  /* Pan display for overlay
-                                               * Argument: read-only struct
-                                               *           fb_overlayinfo_s */
+/* Pan display for overlay
+ * Argument: read-only struct
+ *           fb_overlayinfo_s
+ */
+
+#define FBIOPAN_OVERLAY       _FBIOCW(0x0013, struct fb_overlayinfo_s)
 
 #endif /* CONFIG_FB_OVERLAY */
 
@@ -296,16 +367,28 @@
 
 #define FBIOSET_POWER         _FBIOC(0x0014)  /* Set panel power
                                                * Argument:             int */
-#define FBIOGET_POWER         _FBIOC(0x0015)  /* Get panel current power
-                                               * Argument:            int* */
+
+/* Get panel current power
+ * Argument:            int*
+ */
+
+#define FBIOGET_POWER         _FBIOCR(0x0015, int)
+
 #define FBIOSET_FRAMERATE     _FBIOC(0x0016)  /* Set frame rate
                                                * Argument:             int */
-#define FBIOGET_FRAMERATE     _FBIOC(0x0017)  /* Get frame rate
-                                               * Argument:            int* */
 
-#define FBIOPAN_DISPLAY       _FBIOC(0x0018)  /* Pan display
-                                               * Argument: read-only struct
-                                               *           fb_planeinfo_s* */
+/* Get frame rate
+ * Argument:            int*
+ */
+
+#define FBIOGET_FRAMERATE     _FBIOCR(0x0017, int)
+
+/* Pan display
+ * Argument: read-only struct
+ *           fb_planeinfo_s*
+ */
+
+#define FBIOPAN_DISPLAY       _FBIOCW(0x0018, struct fb_planeinfo_s)
 
 #define FBIOPAN_CLEAR         _FBIOC(0x0019)  /* Pan clear */
                                               /* Argument: read-only
@@ -317,17 +400,28 @@
 #define FBIOSET_ROTATION      _FBIOC(0x001e)  /* Set display rotation
                                                * Argument:             int */
 
-#define FBIOGET_ROTATION      _FBIOC(0x001f)  /* Get display rotation
-                                               * Argument:            int* */
+/* Get display rotation
+ * Argument:            int*
+ */
+
+#define FBIOGET_ROTATION      _FBIOCR(0x001f, int)
 
 /* Linux Support ************************************************************/
 
-#define FBIOGET_VSCREENINFO   _FBIOC(0x001b)  /* Get video variable info */
-                                              /* Argument: writable struct
-                                               *           fb_var_screeninfo */
-#define FBIOGET_FSCREENINFO   _FBIOC(0x001c)  /* Get video fix info */
-                                              /* Argument: writable struct
-                                               *           fb_fix_screeninfo */
+/* Get video variable info
+ * Argument: writable struct
+ *           fb_var_screeninfo
+ */
+
+#define FBIOGET_VSCREENINFO   _FBIOCR(0x001b, struct fb_var_screeninfo)
+
+/* Get video fix info
+ * Argument: writable struct
+ *           fb_fix_screeninfo
+ */
+
+#define FBIOGET_FSCREENINFO   _FBIOCR(0x001c, struct fb_fix_screeninfo)
+
 #define FBIOGET_PANINFOCNT    _FBIOC(0x001d)  /* Get pan info count */
                                               /* Argument: read-only
                                                *           unsigned long */
