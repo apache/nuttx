@@ -79,21 +79,21 @@
  * WARNING: May change TCIOC_SETTIMEOUT to pass pointer to 64bit nanoseconds
  * or timespec structure.
  *
- * NOTE: _TCIOC(0x0001) through _TCIOC(0x001f) are reserved for use by the
- * timer driver to assure that the values are unique.  Other timer drivers,
- * such as the oneshot timer, must not use IOCTL commands in this numeric
- * range.
+ * NOTE: _TCIOC(0x0001, dir) through _TCIOC(0x001f, dir) are reserved for
+ * use by the timer driver to assure that the values are unique.  Other
+ * timer drivers, such as the oneshot timer, must not use IOCTL commands in
+ * this numeric range.
  */
 
 #define TCIOC_START           _TCIOC(0x0001)
 #define TCIOC_STOP            _TCIOC(0x0002)
-#define TCIOC_GETSTATUS       _TCIOC(0x0003)
+#define TCIOC_GETSTATUS       _TCIOCR(0x0003, struct timer_status_s)
 #define TCIOC_SETTIMEOUT      _TCIOC(0x0004)
-#define TCIOC_NOTIFICATION    _TCIOC(0x0005)
-#define TCIOC_MAXTIMEOUT      _TCIOC(0x0006)
-#define TCIOC_TICK_GETSTATUS  _TCIOC(0x0007)
+#define TCIOC_NOTIFICATION    _TCIOCW(0x0005, struct timer_notify_s)
+#define TCIOC_MAXTIMEOUT      _TCIOCR(0x0006, uint32_t)
+#define TCIOC_TICK_GETSTATUS  _TCIOCR(0x0007, struct timer_status_s)
 #define TCIOC_TICK_SETTIMEOUT _TCIOC(0x0008)
-#define TCIOC_TICK_MAXTIMEOUT _TCIOC(0x0009)
+#define TCIOC_TICK_MAXTIMEOUT _TCIOCR(0x0009, uint32_t)
 
 /* Bit Settings *************************************************************/
 
