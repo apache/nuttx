@@ -104,4 +104,10 @@
 #  define __is_same(_Tp, _Up) __is_same_as(_Tp, _Up)
 #endif
 
+// tricore-gcc rejects the init_priority attribute in its backend while __has_attribute
+// still answers yes for it before GCC 13, so defines it as empty (no-op)
+#ifdef __tricore__
+#  define _LIBCPP_INIT_PRIORITY_MAX
+#endif
+
 #endif // _LIBCPP___CONFIG_SITE
