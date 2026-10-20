@@ -66,6 +66,17 @@ config ARCH_CHIP_JZ4780
 	---help---
 		Ingenic JZ4780 (MIPS32)
 
+config ARCH_CHIP_QEMU_MIPS
+	bool "QEMU MIPS (MIPS32)"
+	select ARCH_MIPS32
+	select ARCH_MIPS_24K
+	select MIPS32_CP0_TIMER
+	select MIPS32_USE_SYSCALL_INSTRUCTION
+	---help---
+		QEMU "-M malta" little-endian MIPS32 virtual board.  Uses the
+		standard MIPS32 CP0 interrupt model (no EIC) and a generic 16550
+		UART console.
+
 config ARCH_CHIP_MIPS_CUSTOM
 	bool "Custom MIPS chip"
 	select ARCH_CHIP_CUSTOM
@@ -129,11 +140,13 @@ config ARCH_CHIP
 	default "pic32mx"	if ARCH_CHIP_PIC32MX
 	default "pic32mz"	if ARCH_CHIP_PIC32MZ
 	default "jz4780"	if ARCH_CHIP_JZ4780
+	default "qemu"		if ARCH_CHIP_QEMU_MIPS
 
 source "arch/mips/src/common/Kconfig"
 source "arch/mips/src/mips32/Kconfig"
 source "arch/mips/src/pic32mx/Kconfig"
 source "arch/mips/src/pic32mz/Kconfig"
 source "arch/mips/src/jz4780/Kconfig"
+source "arch/mips/src/qemu/Kconfig"
 
 endif

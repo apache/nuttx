@@ -1,0 +1,141 @@
+/****************************************************************************
+ * boards/mips/qemu/malta/scripts/ld.script
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+/* QEMU "-kernel" loads the ELF image and jumps to its entry point, which is
+ * __start at KSEG0 0x80100000.  The image starts 1MiB above the base of RAM
+ * (physical 0x100000, not 0x0) because QEMU Malta plants a non-removable PROM
+ * bootstrap in the low 1MiB (physical 0x2000..0x3040) to pass argc/memsize and
+ * jump to the kernel; linking at 0x80000000 collides with it.  This mirrors
+ * the mainline MIPS/Linux Malta load address.  The CP0 general exception
+ * vector lives a fixed 0x180 bytes above EBASE, which the startup code points
+ * at this same base, so _gen_exception must land exactly there.
+ *
+ * NuttX feeds this script to the linker with -T and does NOT run it through
+ * the C preprocessor, so CONFIG_RAM_START is not visible here; the base
+ * address is written literally.  It must stay equal to CONFIG_RAM_START in
+ * the board defconfig, which head.S (preprocessed) uses to program EBASE.
+ */
+
+/* Quote "mips" so the CMake flow's cpp pass does not expand it: GCC
+ * predefines the legacy macro mips=1, which would otherwise turn this into
+ * OUTPUT_ARCH(1).  GNU ld accepts the quoted form, and the Makefile flow
+ * (which does not preprocess this script on MIPS) is unaffected.
+ */
+
+OUTPUT_FORMAT("elf32-littlemips")
+OUTPUT_ARCH("mips")
+ENTRY(__start)
+
+SECTIONS
+{
+  . = 0x80100000;
+
+  .reset :
+    {
+      KEEP(*(.reset))
+    }
+
+  /* The CP0 general exception vector is pinned at EBASE + 0x180 */
+
+  . = 0x80100000 + 0x180;
+
+  .gen_excpt :
+    {
+      KEEP(*(.gen_excpt))
+    }
+
+  .text :
+    {
+      _stext = ABSOLUTE(.);
+      *(.text .text.*)
+      *(.gnu.warning)
+      *(.stub)
+      *(.glue_7)
+      *(.glue_7t)
+      *(.jcr)
+      *(.gnu.linkonce.t.*)
+      *(.init)
+      *(.fini)
+      _etext = ABSOLUTE(.);
+    }
+
+  .init_section :
+    {
+      _sinit = ABSOLUTE(.);
+      KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*) SORT_BY_INIT_PRIORITY(.ctors.*)))
+      KEEP(*(.init_array .ctors))
+      _einit = ABSOLUTE(.);
+    }
+
+  .rodata :
+    {
+      _srodata = ABSOLUTE(.);
+      *(.rodata .rodata.*)
+      *(.rodata1)
+      *(.gnu.linkonce.r.*)
+      _erodata = ABSOLUTE(.);
+    }
+
+  _eronly = ABSOLUTE(.);
+
+  .data :
+    {
+      _sdata = ABSOLUTE(.);
+      *(.data .data.*)
+      *(.data1)
+      *(.gnu.linkonce.d.*)
+      . = ALIGN(4);
+
+      /* _gp sits in the middle of the small-data region so that gp-relative
+       * accesses reach the whole +/-32KiB window.
+       */
+
+      _gp = ABSOLUTE(. + 0x7ff0);
+      *(.sdata .sdata.* .sdata2.*)
+      *(.gnu.linkonce.s.*)
+      . = ALIGN(4);
+      _edata = ABSOLUTE(.);
+    }
+
+  .bss :
+    {
+      _sbss = ABSOLUTE(.);
+      *(.sbss .sbss.*)
+      *(.scommon)
+      *(.bss .bss.*)
+      *(.gnu.linkonce.b.*)
+      *(COMMON)
+      . = ALIGN(4);
+      _ebss = ABSOLUTE(.);
+    }
+
+  /* Debug sections */
+
+  .stab 0 : { *(.stab) }
+  .stabstr 0 : { *(.stabstr) }
+  .comment 0 : { *(.comment) }
+  .debug_abbrev 0 : { *(.debug_abbrev) }
+  .debug_info 0 : { *(.debug_info) }
+  .debug_line 0 : { *(.debug_line) }
+  .debug_pubnames 0 : { *(.debug_pubnames) }
+  .debug_aranges 0 : { *(.debug_aranges) }
+}
