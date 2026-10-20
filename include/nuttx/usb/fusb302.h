@@ -49,11 +49,11 @@ extern "C"
 
 /* IOCTL Commands ***********************************************************/
 
-#define USBCIOC_READ_DEVID    _USBCIOC(0x0001)  /* Arg: uint8_t* pointer */
-#define USBCIOC_SETUP         _USBCIOC(0x0002)  /* Arg: uint8_t* pointer */
-#define USBCIOC_READ_STATUS   _USBCIOC(0x0005)  /* Arg: uint8_t* pointer*/
-#define USBCIOC_RESET         _USBCIOC(0x0007)  /* Arg: None */
-#define USBCIOC_SET_POLL_MODE _USBCIOC(0x0008)  /* Arg: uint8_t value */
+#define USBCIOC_READ_DEVID    _USBCIOCR(0x0001, uint8_t)                /* Arg: uint8_t* pointer */
+#define USBCIOC_SETUP         _USBCIOCW(0x0002, struct fusb302_setup_s) /* Arg: uint8_t* pointer */
+#define USBCIOC_READ_STATUS   _USBCIOCR(0x0005, uint8_t)                /* Arg: uint8_t* pointer*/
+#define USBCIOC_RESET         _USBCIOC(0x0007)                          /* Arg: None */
+#define USBCIOC_SET_POLL_MODE _USBCIOC(0x0008)                          /* Arg: uint8_t value */
 
 /****************************************************************************
  * Public Types
@@ -87,6 +87,16 @@ enum fusb_connect_status_e
   BC_LEVEL_CHANGE_REQUSTED,
   UNKNOWN_CONNECTED,
   CONNECT_ERROR,
+};
+
+/* Argument of USBCIOC_SETUP */
+
+struct fusb302_setup_s
+{
+  uint8_t drp_toggle_timing;
+  uint8_t host_current;
+  uint8_t int_mask;
+  bool global_int_mask;
 };
 
 struct fusb302_config_s
