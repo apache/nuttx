@@ -209,10 +209,10 @@
  * CONFIGURATION: CONFIG_NXTERM
  */
 
-#define _NXTERMIOC(nr)    _IO(_NXTERMBASE,nr)
-#define NXTERMIOC_NXTERM_REDRAW     _NXTERMIOC(0x0000)
-#define NXTERMIOC_NXTERM_KBDIN      _NXTERMIOC(0x0001)
-#define NXTERMIOC_NXTERM_RESIZE     _NXTERMIOC(0x0002)
+#define _NXTERMIOC(nr)     _IO(_NXTERMBASE,nr)
+#define NXTERMIOC_NXTERM_REDRAW     _NXTERMIOCW(0x0000, struct nxtermioc_redraw_s)
+#define NXTERMIOC_NXTERM_KBDIN      _NXTERMIOCW(0x0001, struct nxtermioc_kbdin_s)
+#define NXTERMIOC_NXTERM_RESIZE     _NXTERMIOCW(0x0002, struct nxtermioc_resize_s)
 
 /****************************************************************************
  * Public Types
@@ -244,7 +244,6 @@ struct nxtermioc_redraw_s
   bool more;                                /* True: More redraw commands follow */
 };
 
-#ifdef CONFIG_NXTERM_NXKBDIN
 /* Arguments passed with the NXTERMIOC_NXTERM_KBDIN command */
 
 struct nxtermioc_kbdin_s
@@ -253,7 +252,6 @@ struct nxtermioc_kbdin_s
   FAR const uint8_t *buffer;                /* Buffered keyboard data */
   uint8_t buflen;                           /* Amount of data in buffer */
 };
-#endif
 
 /* Arguments passed with the NXTERMIOC_NXTERM_RESIZE command */
 

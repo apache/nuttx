@@ -52,7 +52,7 @@
  *   Returns:      None
  */
 
-#define TDA19988_IOC_VIDEOMODE _LCDIOC(TDA19988_NIOCTL_BASE + 0)
+#define TDA19988_IOC_VIDEOMODE _LCDIOCW(TDA19988_NIOCTL_BASE + 0, struct videomode_s)
 
 /****************************************************************************
  * Public Types
