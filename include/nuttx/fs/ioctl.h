@@ -683,6 +683,9 @@
 
 #define _BATIOCVALID(c)   (_IOC_TYPE(c)==_BATIOCBASE)
 #define _BATIOC(nr)       _IO(_BATIOCBASE,nr)
+#define _BATIOCR(nr,t)    _IOR(_BATIOCBASE,nr,t)
+#define _BATIOCW(nr,t)    _IOW(_BATIOCBASE,nr,t)
+#define _BATIOCWR(nr,t)   _IOWR(_BATIOCBASE,nr,t)
 
 /* NuttX Quadrature Encoder driver ioctl definitions ************************/
 
@@ -825,6 +828,9 @@
 
 #define _RELAYIOCVALID(c)     (_IOC_TYPE(c)==_RELAYBASE)
 #define _RELAYIOC(nr)         _IO(_RELAYBASE,nr)
+#define _RELAYIOCR(nr,t)      _IOR(_RELAYBASE,nr,t)
+#define _RELAYIOCW(nr,t)      _IOW(_RELAYBASE,nr,t)
+#define _RELAYIOCWR(nr,t)     _IOWR(_RELAYBASE,nr,t)
 
 /* CAN driver ioctl definitions *********************************************/
 
@@ -849,6 +855,9 @@
 
 #define _ULEDIOCVALID(c)      (_IOC_TYPE(c)==_ULEDBASE)
 #define _ULEDIOC(nr)          _IO(_ULEDBASE,nr)
+#define _ULEDIOCR(nr,t)       _IOR(_ULEDBASE,nr,t)
+#define _ULEDIOCW(nr,t)       _IOW(_ULEDBASE,nr,t)
+#define _ULEDIOCWR(nr,t)      _IOWR(_ULEDBASE,nr,t)
 
 /* Zero Cross driver ioctl definitions **************************************/
 
@@ -897,6 +906,9 @@
 
 #define _GPIOCVALID(c)        (_IOC_TYPE(c)==_GPIOBASE)
 #define _GPIOC(nr)            _IO(_GPIOBASE,nr)
+#define _GPIOCR(nr,t)         _IOR(_GPIOBASE,nr,t)
+#define _GPIOCW(nr,t)         _IOW(_GPIOBASE,nr,t)
+#define _GPIOCWR(nr,t)        _IOWR(_GPIOBASE,nr,t)
 
 /* Contactless driver ioctl definitions *************************************/
 
@@ -923,6 +935,9 @@
 
 #define _PWRIOCVALID(c)       (_IOC_TYPE(c)==_PWRBASE)
 #define _PWRIOC(nr)           _IO(_PWRBASE,nr)
+#define _PWRIOCR(nr,t)        _IOR(_PWRBASE,nr,t)
+#define _PWRIOCW(nr,t)        _IOW(_PWRBASE,nr,t)
+#define _PWRIOCWR(nr,t)       _IOWR(_PWRBASE,nr,t)
 
 /* Frame buffer character drivers *******************************************/
 
@@ -979,12 +994,18 @@
 /* Motor drivers ************************************************************/
 
 #define _MTRIOCVALID(c)       (_IOC_TYPE(c) == _MTRIOBASE)
-#define _MTRIOC(nr)           _IO(_MTRIOBASE, nr)
+#define _MTRIOC(nr)           _IO(_MTRIOBASE,nr)
+#define _MTRIOCR(nr,t)        _IOR(_MTRIOBASE,nr,t)
+#define _MTRIOCW(nr,t)        _IOW(_MTRIOBASE,nr,t)
+#define _MTRIOCWR(nr,t)       _IOWR(_MTRIOBASE,nr,t)
 
 /* Stepper drivers **********************************************************/
 
 #define _STEPIOCVALID(c)      (_IOC_TYPE(c) == _STEPIOBASE)
-#define _STEPIOC(nr)          _IO(_STEPIOBASE, nr)
+#define _STEPIOC(nr)          _IO(_STEPIOBASE,nr)
+#define _STEPIOCR(nr,t)       _IOR(_STEPIOBASE,nr,t)
+#define _STEPIOCW(nr,t)       _IOW(_STEPIOBASE,nr,t)
+#define _STEPIOCWR(nr,t)      _IOWR(_STEPIOBASE,nr,t)
 
 /* MATH drivers *************************************************************/
 
@@ -1098,6 +1119,9 @@
 
 #define _PINCTRLIOCVALID(c)   (_IOC_TYPE(c)==_PINCTRLBASE)
 #define _PINCTRLIOC(nr)       _IO(_PINCTRLBASE,nr)
+#define _PINCTRLIOCR(nr,t)    _IOR(_PINCTRLBASE,nr,t)
+#define _PINCTRLIOCW(nr,t)    _IOW(_PINCTRLBASE,nr,t)
+#define _PINCTRLIOCWR(nr,t)   _IOWR(_PINCTRLBASE,nr,t)
 
 /* NuttX i2s driver ioctl definitions ***************************************/
 

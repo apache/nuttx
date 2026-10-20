@@ -35,20 +35,20 @@
 
 /* ioctl commands */
 
-#define BATIOC_GET_CHGVOLTAGE    _BATIOC(0x0020)
-#define BATIOC_GET_CHGCURRENT    _BATIOC(0x0021)
-#define BATIOC_GET_RECHARGEVOL   _BATIOC(0x0022)
-#define BATIOC_SET_RECHARGEVOL   _BATIOC(0x0023)
-#define BATIOC_GET_COMPCURRENT   _BATIOC(0x0024)
-#define BATIOC_SET_COMPCURRENT   _BATIOC(0x0025)
-#define BATIOC_GET_TEMPTABLE     _BATIOC(0x0026)
-#define BATIOC_SET_TEMPTABLE     _BATIOC(0x0027)
-#define BATIOC_GET_CURRENT       _BATIOC(0x0028)
+#define BATIOC_GET_CHGVOLTAGE    _BATIOCR(0x0020, int)
+#define BATIOC_GET_CHGCURRENT    _BATIOCR(0x0021, int)
+#define BATIOC_GET_RECHARGEVOL   _BATIOCR(0x0022, int)
+#define BATIOC_SET_RECHARGEVOL   _BATIOCW(0x0023, int)
+#define BATIOC_GET_COMPCURRENT   _BATIOCR(0x0024, int)
+#define BATIOC_SET_COMPCURRENT   _BATIOCW(0x0025, int)
+#define BATIOC_GET_TEMPTABLE     _BATIOCR(0x0026, struct battery_temp_table_s)
+#define BATIOC_SET_TEMPTABLE     _BATIOCW(0x0027, struct battery_temp_table_s)
+#define BATIOC_GET_CURRENT       _BATIOCR(0x0028, int)
 
-#define BATIOC_MONITOR_ENABLE    _BATIOC(0x0030)
-#define BATIOC_MONITOR_STATUS    _BATIOC(0x0031)
-#define BATIOC_MONITOR_SET       _BATIOC(0x0032)
-#define BATIOC_MONITOR_GET       _BATIOC(0x0033)
+#define BATIOC_MONITOR_ENABLE    _BATIOCW(0x0030, struct bat_monitor_enable_s)
+#define BATIOC_MONITOR_STATUS    _BATIOCR(0x0031, struct bat_monitor_status_s)
+#define BATIOC_MONITOR_SET       _BATIOCW(0x0032, struct bat_monitor_set_s)
+#define BATIOC_MONITOR_GET       _BATIOCWR(0x0033, struct bat_monitor_log_s)
 
 #define BATIOC_DEBUG             _BATIOC(0x00db)
 
