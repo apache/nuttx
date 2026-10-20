@@ -603,11 +603,17 @@
 
 #define _SIOCVALID(c)    (_IOC_TYPE(c)==_SIOCBASE)
 #define _SIOC(nr)        _IO(_SIOCBASE,nr)
+#define _SIOCR(nr,t)     _IOR(_SIOCBASE,nr,t)
+#define _SIOCW(nr,t)     _IOW(_SIOCBASE,nr,t)
+#define _SIOCWR(nr,t)    _IOWR(_SIOCBASE,nr,t)
 
 /* NuttX ARP driver ioctl definitions (see netinet/arp.h) *******************/
 
 #define _ARPIOCVALID(c)   (_IOC_TYPE(c)==_ARPIOCBASE)
 #define _ARPIOC(nr)       _IO(_ARPIOCBASE,nr)
+#define _ARPIOCR(nr,t)    _IOR(_ARPIOCBASE,nr,t)
+#define _ARPIOCW(nr,t)    _IOW(_ARPIOCBASE,nr,t)
+#define _ARPIOCWR(nr,t)   _IOWR(_ARPIOCBASE,nr,t)
 
 /* NuttX touchscreen ioctl definitions (see nuttx/input/touchscreen.h) ******/
 
