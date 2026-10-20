@@ -39,32 +39,32 @@
  * Type Definitions
  ****************************************************************************/
 
-#define LCDDEVIO_PUTRUN       _LCDIOC(0)  /* Arg: const struct lcddev_run_s* */
-#define LCDDEVIO_PUTAREA      _LCDIOC(1)  /* Arg: const struct lcddev_area_s* */
-#define LCDDEVIO_GETRUN       _LCDIOC(2)  /* Arg: struct lcddev_run_s* */
-#define LCDDEVIO_GETAREA      _LCDIOC(3)  /* Arg: struct lcddev_area_s* */
-#define LCDDEVIO_GETPOWER     _LCDIOC(4)  /* Arg: int* */
-#define LCDDEVIO_SETPOWER     _LCDIOC(5)  /* Arg: int */
-#define LCDDEVIO_GETCONTRAST  _LCDIOC(6)  /* Arg: int* */
-#define LCDDEVIO_SETCONTRAST  _LCDIOC(7)  /* Arg: unsigned int */
-#define LCDDEVIO_GETPLANEINFO _LCDIOC(8)  /* Arg: struct lcd_planeinfo_s* */
-#define LCDDEVIO_GETVIDEOINFO _LCDIOC(9)  /* Arg: struct fb_videoinfo_s* */
-#define LCDDEVIO_SETPLANENO   _LCDIOC(10) /* Arg: int */
+#define LCDDEVIO_PUTRUN       _LCDIOCW(0, struct lcddev_run_s)    /* Arg: const struct lcddev_run_s* */
+#define LCDDEVIO_PUTAREA      _LCDIOCW(1, struct lcddev_area_s)   /* Arg: const struct lcddev_area_s* */
+#define LCDDEVIO_GETRUN       _LCDIOCW(2, struct lcddev_run_s)    /* Arg: struct lcddev_run_s* */
+#define LCDDEVIO_GETAREA      _LCDIOCW(3, struct lcddev_area_s)   /* Arg: struct lcddev_area_s* */
+#define LCDDEVIO_GETPOWER     _LCDIOCR(4, int)                    /* Arg: int* */
+#define LCDDEVIO_SETPOWER     _LCDIOC(5)                          /* Arg: int */
+#define LCDDEVIO_GETCONTRAST  _LCDIOCR(6, int)                    /* Arg: int* */
+#define LCDDEVIO_SETCONTRAST  _LCDIOC(7)                          /* Arg: unsigned int */
+#define LCDDEVIO_GETPLANEINFO _LCDIOCR(8, struct lcd_planeinfo_s) /* Arg: struct lcd_planeinfo_s* */
+#define LCDDEVIO_GETVIDEOINFO _LCDIOCR(9, struct fb_videoinfo_s)  /* Arg: struct fb_videoinfo_s* */
+#define LCDDEVIO_SETPLANENO   _LCDIOC(10)                         /* Arg: int */
 
 #ifdef CONFIG_FB_CMAP
-#define LCDDEVIO_GETCMAP      _LCDIOC(11) /* Arg: struct fb_cmap_s* */
-#define LCDDEVIO_PUTCMAP      _LCDIOC(12) /* Arg: const struct fb_cmap_s* */
+#define LCDDEVIO_GETCMAP      _LCDIOCWR(11, struct fb_cmap_s) /* Arg: struct fb_cmap_s* */
+#define LCDDEVIO_PUTCMAP      _LCDIOCW(12, struct fb_cmap_s)  /* Arg: const struct fb_cmap_s* */
 #endif
 
 #ifdef CONFIG_FB_HWCURSOR
-#define LCDDEVIO_GETCURSOR    _LCDIOC(13) /* Arg: struct fb_cursorattrib_s* */
-#define LCDDEVIO_SETCURSOR    _LCDIOC(14) /* Arg: struct fb_setcursor_s* */
+#define LCDDEVIO_GETCURSOR    _LCDIOCR(13, struct fb_cursorattrib_s) /* Arg: struct fb_cursorattrib_s* */
+#define LCDDEVIO_SETCURSOR    _LCDIOCW(14, struct fb_setcursor_s)    /* Arg: struct fb_setcursor_s* */
 #endif
 
-#define LCDDEVIO_SETFRAMERATE _LCDIOC(15) /* Arg: int */
-#define LCDDEVIO_GETFRAMERATE _LCDIOC(16) /* Arg: int* */
+#define LCDDEVIO_SETFRAMERATE _LCDIOC(15)       /* Arg: int */
+#define LCDDEVIO_GETFRAMERATE _LCDIOCR(16, int) /* Arg: int* */
 
-#define LCDDEVIO_GETAREAALIGN _LCDIOC(17) /* Arg: struct lcddev_area_align_s* */
+#define LCDDEVIO_GETAREAALIGN _LCDIOCR(17, struct lcddev_area_align_s) /* Arg: struct lcddev_area_align_s* */
 
 /****************************************************************************
  * Public Data

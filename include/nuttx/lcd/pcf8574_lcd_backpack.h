@@ -79,7 +79,7 @@
  * argument:  pointer to slcd_createchar_s structure (defined below)
  */
 
-#define SLCDIOC_CREATECHAR _SLCDIOC(0x80)
+#define SLCDIOC_CREATECHAR _SLCDIOCW(0x80, struct slcd_createchar_s)
 
 /****************************************************************************
  * Public Types
