@@ -62,11 +62,11 @@ extern "C"
  *   These commands are valid for CONFIG_LT1PA01_PROXIMITY_INTERRUPT=y
  */
 
-#define SNIOC_SETPROXLTHRESHOLD    _SNIOC(0x0001)  /* Set low threshold */
-#define SNIOC_SETPROXHTHRESHOLD    _SNIOC(0x0002)  /* Set high threshold */
-#define SNIOC_STARTPROXMEASUREMENT _SNIOC(0x0003)  /* Start measurement */
-#define SNIOC_STOPPROXMEASUREMENT  _SNIOC(0x0004)  /* Stop measurement */
-#define SNIOC_GETINTSTATUS         _SNIOC(0x0005)  /* Get interrupt status */
+#define SNIOC_SETPROXLTHRESHOLD    _SNIOC(0x0001)           /* Set low threshold */
+#define SNIOC_SETPROXHTHRESHOLD    _SNIOC(0x0002)           /* Set high threshold */
+#define SNIOC_STARTPROXMEASUREMENT _SNIOC(0x0003)           /* Start measurement */
+#define SNIOC_STOPPROXMEASUREMENT  _SNIOC(0x0004)           /* Stop measurement */
+#define SNIOC_GETINTSTATUS         _SNIOCR(0x0005, uint8_t) /* Get interrupt status */
 
 /****************************************************************************
  * Name: lt1pa01_init
