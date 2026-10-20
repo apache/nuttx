@@ -45,7 +45,7 @@
  *   Output:        Properties returned in struct pktradio_ifreq_s instance
  */
 
-#define SIOCPKTRADIOGGPROPS  _PKRADIOIOC(0)
+#define SIOCPKTRADIOGGPROPS  _PKRADIOIOCWR(0, struct pktradio_ifreq_s)
 
 /* SIOCPKTRADIOGSNODE
  *   Description:   Set the radio node address
@@ -53,7 +53,7 @@
  *   Output:        None
  */
 
-#define SIOCPKTRADIOSNODE    _PKRADIOIOC(1)
+#define SIOCPKTRADIOSNODE    _PKRADIOIOCW(1, struct pktradio_ifreq_s)
 
 /* SIOCPKTRADIOGGNODE
  *   Description:   Get the radio node address
@@ -61,7 +61,7 @@
  *   Output:        Node address return in struct pktradio_ifreq_s instance
  */
 
-#define SIOCPKTRADIOGNODE    _PKRADIOIOC(2)
+#define SIOCPKTRADIOGNODE    _PKRADIOIOCWR(2, struct pktradio_ifreq_s)
 
 /* Memory Pools */
 

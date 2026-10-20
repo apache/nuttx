@@ -56,35 +56,35 @@
 
 /* arg: Pointer to int */
 
-#define SX127XIOC_RSSIGET       _WLCIOC(SX127X_FIRST+0)
+#define SX127XIOC_RSSIGET       _WLCIOCR(SX127X_FIRST+0, int16_t)
 
 /* arg: Pointer to enum sx127x_modulation_e */
 
-#define SX127XIOC_MODULATIONSET _WLCIOC(SX127X_FIRST+1)
-#define SX127XIOC_MODULATIONGET _WLCIOC(SX127X_FIRST+2)
+#define SX127XIOC_MODULATIONSET _WLCIOCW(SX127X_FIRST+1, uint8_t)
+#define SX127XIOC_MODULATIONGET _WLCIOCR(SX127X_FIRST+2, uint8_t)
 
 /* arg: Pointer to enum sx127x_opmode_fskook_e */
 
-#define SX127XIOC_OPMODESET     _WLCIOC(SX127X_FIRST+3)
-#define SX127XIOC_OPMODEGET     _WLCIOC(SX127X_FIRST+4)
+#define SX127XIOC_OPMODESET     _WLCIOCW(SX127X_FIRST+3, uint8_t)
+#define SX127XIOC_OPMODEGET     _WLCIOCR(SX127X_FIRST+4, uint8_t)
 
 /* arg: Pointer to struct sx127x_chanscan_ioc_s */
 
-#define SX127XIOC_CHANSCAN      _WLCIOC(SX127X_FIRST+5)
+#define SX127XIOC_CHANSCAN      _WLCIOCWR(SX127X_FIRST+5, struct sx127x_chanscan_ioc_s)
 
 /* arg: Pointer to uint32_t */
 
-#define SX127XIOC_PREAMBLESET   _WLCIOC(SX127X_FIRST+6)
-#define SX127XIOC_PREAMBLEGET   _WLCIOC(SX127X_FIRST+7)
+#define SX127XIOC_PREAMBLESET   _WLCIOCW(SX127X_FIRST+6, int)
+#define SX127XIOC_PREAMBLEGET   _WLCIOCR(SX127X_FIRST+7, int)
 
 /* arg: Pointer to struct sx127x_syncword_ioc_s */
 
-#define SX127XIOC_SYNCWORDSET   _WLCIOC(SX127X_FIRST+8)
-#define SX127XIOC_SYNCWORDGET   _WLCIOC(SX127X_FIRST+9)
+#define SX127XIOC_SYNCWORDSET   _WLCIOCW(SX127X_FIRST+8, struct sx127x_syncword_ioc_s)
+#define SX127XIOC_SYNCWORDGET   _WLCIOCR(SX127X_FIRST+9, struct sx127x_syncword_ioc_s)
 
 /* arg: Pointer to uint32_t */
 
-#define SX127XIOC_RANDOMGET     _WLCIOC(SX127X_FIRST+10)
+#define SX127XIOC_RANDOMGET     _WLCIOCR(SX127X_FIRST+10, uint32_t)
 
 /* TODO SX127X IOC:
  * - CRC ON/OFF

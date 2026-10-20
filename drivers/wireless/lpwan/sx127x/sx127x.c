@@ -432,7 +432,7 @@ static uint8_t sx127x_modulation_get(FAR struct sx127x_dev_s *dev);
 static int16_t sx127x_rssi_get(FAR struct sx127x_dev_s *dev);
 static int sx127x_frequency_set(FAR struct sx127x_dev_s *dev, uint32_t freq);
 static uint32_t sx127x_frequency_get(FAR struct sx127x_dev_s *dev);
-static int sx127x_power_set(FAR struct sx127x_dev_s *dev, int8_t power);
+static int sx127x_power_set(FAR struct sx127x_dev_s *dev, int32_t power);
 static int8_t sx127x_power_get(FAR struct sx127x_dev_s *dev);
 static void sx127x_preamble_set(FAR struct sx127x_dev_s *dev, uint32_t len);
 static int sx127x_preamble_get(FAR struct sx127x_dev_s *dev);
@@ -1045,11 +1045,11 @@ static int sx127x_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-      /* Set TX power. arg: Pointer to int8_t power value */
+      /* Set TX power. arg: Pointer to int32_t power value */
 
       case WLIOC_SETTXPOWER:
         {
-          FAR int8_t *ptr = (FAR int8_t *)((uintptr_t)arg);
+          FAR int32_t *ptr = (FAR int32_t *)((uintptr_t)arg);
 
           DEBUGASSERT(ptr != NULL);
 
@@ -1057,11 +1057,11 @@ static int sx127x_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-      /* Get current TX power. arg: Pointer to int8_t power value */
+      /* Get current TX power. arg: Pointer to int32_t power value */
 
       case WLIOC_GETTXPOWER:
         {
-          FAR int8_t *ptr = (FAR int8_t *)((uintptr_t)arg);
+          FAR int32_t *ptr = (FAR int32_t *)((uintptr_t)arg);
 
           DEBUGASSERT(ptr != NULL);
 
@@ -3931,7 +3931,7 @@ static int sx127x_frequency_set(FAR struct sx127x_dev_s *dev, uint32_t freq)
  * Name: sx127x_power_set
  ****************************************************************************/
 
-static int sx127x_power_set(FAR struct sx127x_dev_s *dev, int8_t power)
+static int sx127x_power_set(FAR struct sx127x_dev_s *dev, int32_t power)
 {
 #ifndef CONFIG_LPWAN_SX127X_TXSUPPORT
   return -ENOSYS;
@@ -4000,7 +4000,7 @@ static int sx127x_power_set(FAR struct sx127x_dev_s *dev, int8_t power)
         }
     }
 
-  wlinfo("power %d->%d, pa=%d, dac=%d\n",
+  wlinfo("power %d->%" PRId32 ", pa=%d, dac=%d\n",
          dev->power, power, pa_select, pa_dac);
 
   sx127x_lock(dev->spi);

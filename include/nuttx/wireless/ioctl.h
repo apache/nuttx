@@ -60,20 +60,41 @@
 
 /* Commands */
 
-#define WLIOC_SETRADIOFREQ  _WLIOC_COM(0) /* arg: Pointer to uint32_t, */
-                                          /* frequency value (in Hz) */
-#define WLIOC_GETRADIOFREQ  _WLIOC_COM(1) /* arg: Pointer to uint32_t, */
-                                          /* frequency value (in Hz) */
+/* arg: Pointer to uint32_t,
+ * frequency value (in Hz)
+ */
 
-#define WLIOC_SETADDR       _WLIOC_COM(2) /* arg: Pointer to address value, format
-                                           * of the address is driver specific */
-#define WLIOC_GETADDR       _WLIOC_COM(3) /* arg: Pointer to address value, format
-                                           * of the address is driver specific */
+#define WLIOC_SETRADIOFREQ  _WLCIOCW(_WLIOC_COM_OFFS + 0, uint32_t)
 
-#define WLIOC_SETTXPOWER    _WLIOC_COM(4) /* arg: Pointer to int32_t, */
-                                          /* Set output power in dBm */
-#define WLIOC_GETTXPOWER    _WLIOC_COM(5) /* arg: Pointer to int32_t, */
-                                          /* Get output power in dBm */
+/* arg: Pointer to uint32_t,
+ * frequency value (in Hz)
+ */
+
+#define WLIOC_GETRADIOFREQ  _WLCIOCR(_WLIOC_COM_OFFS + 1, uint32_t)
+
+/* arg: Pointer to address value, format
+ * of the address is driver specific
+ */
+
+#define WLIOC_SETADDR       _IOC(_IOC_WRITE, _WLCIOCBASE, _WLIOC_COM_OFFS + 2, 0)
+
+/* arg: Pointer to address value, format
+ * of the address is driver specific
+ */
+
+#define WLIOC_GETADDR       _IOC(_IOC_READ, _WLCIOCBASE, _WLIOC_COM_OFFS + 3, 0)
+
+/* arg: Pointer to int32_t,
+ * Set output power in dBm
+ */
+
+#define WLIOC_SETTXPOWER    _WLCIOCW(_WLIOC_COM_OFFS + 4, int32_t)
+
+/* arg: Pointer to int32_t,
+ * Get output power in dBm
+ */
+
+#define WLIOC_GETTXPOWER    _WLCIOCR(_WLIOC_COM_OFFS + 5, int32_t)
 
 #define WLIOC_SETFINEPOWER  _WLIOC_COM(6) /* arg: Pointer to int32_t,
                                            * Set power in steps of 0.01 dBm */

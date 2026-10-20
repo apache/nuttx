@@ -49,8 +49,8 @@
  * by the socket() interface.
  */
 
-#define SIOCSCELLNETDEV     _CELLIOC(0x0000)  /* Set info in dev */
-#define SIOCGCELLNETDEV     _CELLIOC(0x0001)  /* Get info in dev */
+#define SIOCSCELLNETDEV     _CELLIOCW(0x0000, struct icellreq)  /* Set info in dev */
+#define SIOCGCELLNETDEV     _CELLIOCWR(0x0001, struct icellreq) /* Get info in dev */
 
 /* cell member for struct icellreq */
 
