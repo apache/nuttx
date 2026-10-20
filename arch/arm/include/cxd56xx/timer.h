@@ -39,7 +39,7 @@
  * return ioctl return value provides success/failure indication
  */
 
-#define TCIOC_SETHANDLER _TCIOC(0x0020)
+#define TCIOC_SETHANDLER _TCIOCW(0x0020, struct timer_sethandler_s)
 
 /****************************************************************************
  * Public Types

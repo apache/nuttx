@@ -120,7 +120,7 @@
  *           time.
  */
 
-#define RTC_RD_TIME        _RTCIOC(0x0001)
+#define RTC_RD_TIME        _RTCIOCR(0x0001, struct rtc_time)
 
 /* RTC_SET_TIME sets the RTC's time
  *
@@ -128,7 +128,7 @@
  *           new time to be set.
  */
 
-#define RTC_SET_TIME       _RTCIOC(0x0002)
+#define RTC_SET_TIME       _RTCIOCW(0x0002, struct rtc_time)
 
 /* RTC_HAVE_SET_TIME checks if RTC's time had been set
  *
@@ -136,7 +136,7 @@
  *           value of the check.
  */
 
-#define RTC_HAVE_SET_TIME  _RTCIOC(0x0003)
+#define RTC_HAVE_SET_TIME  _RTCIOCR(0x0003, bool)
 
 /* RTC_SET_ALARM sets the alarm time (for RTCs that support alarms).
  *
@@ -144,7 +144,7 @@
  *           new alarm time to be set.
  */
 
-#define RTC_SET_ALARM      _RTCIOC(0x0004)
+#define RTC_SET_ALARM      _RTCIOCW(0x0004, struct rtc_setalarm_s)
 
 /* RTC_SET_RELATIVE sets the alarm time relative to the current time.
  *
@@ -152,7 +152,7 @@
  *           the new relative alarm time to be set.
  */
 
-#define RTC_SET_RELATIVE   _RTCIOC(0x0005)
+#define RTC_SET_RELATIVE   _RTCIOCW(0x0005, struct rtc_setrelative_s)
 
 /* RTC_CANCEL_ALARM cancel the alarm.
  *
@@ -166,7 +166,7 @@
  * Argument: An ALARM ID value that indicates which alarm should be queried.
  */
 
-#define RTC_RD_ALARM       _RTCIOC(0x0007)
+#define RTC_RD_ALARM       _RTCIOCWR(0x0007, struct rtc_rdalarm_s)
 
 /* RTC_SET_PERIODIC set a periodic wakeup.
  *
@@ -174,7 +174,7 @@
  *           the new wakeup period to be set.
  */
 
-#define RTC_SET_PERIODIC     _RTCIOC(0x0008)
+#define RTC_SET_PERIODIC     _RTCIOCW(0x0008, struct rtc_setperiodic_s)
 
 /* RTC_CANCEL_PERIODIC cancel the periodic wakeup.
  *
@@ -224,7 +224,6 @@ struct rtc_time
 #endif
 };
 
-#ifdef CONFIG_RTC_ALARM
 /* Structure used with the RTC_RD_ALARM IOCTL command and with
  * rdalarm() method.
  */
@@ -255,6 +254,8 @@ struct rtc_setrelative_s
   struct sigevent event;     /* Describe the way a task is to be notified */
   time_t reltime;            /* Relative time in seconds */
 };
+
+#ifdef CONFIG_RTC_ALARM
 
 /* Callback type used by the RTC hardware to notify the RTC driver when the
  * alarm expires.
@@ -292,8 +293,6 @@ struct lower_rdalarm_s
 };
 #endif
 
-#ifdef CONFIG_RTC_PERIODIC
-
 /* Structure used with the RTC_SET_PERIODIC IOCTL command. */
 
 struct rtc_setperiodic_s
@@ -303,6 +302,8 @@ struct rtc_setperiodic_s
   struct sigevent event;     /* Describe the way a task is to be notified */
   struct timespec period;    /* Period between wakeups */
 };
+
+#ifdef CONFIG_RTC_PERIODIC
 
 /* Callback type used by the RTC hardware to notify the RTC driver when the
  * wakeup period expires.

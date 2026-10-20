@@ -179,18 +179,18 @@
 
 /* IOCTL commands */
 
-#define PWMIOC_ENABLE               _PWMIOC(0) /* true/false                */
-#define PWMIOC_RESET                _PWMIOC(1) /* no args                   */
-#define PWMIOC_CONFIG               _PWMIOC(2) /* lin/log
-                                                * pwm dither
-                                                * Imax
-                                                * Power Save                */
-#define PWMIOC_ENABLE_LED_BANK_MODE _PWMIOC(3) /* led(0..11)                */
-#define PWMIOC_SET_LED_COLOUR       _PWMIOC(4) /* led(0..35), Colour(0..255)*/
-#define PWMIOC_SET_RGB_COLOUR       _PWMIOC(5) /* led(0..11), Colour HTML RGB*/
-#define PWMIOC_SET_RGB_BRIGHTNESS   _PWMIOC(6) /* led(0..11), level(0..255) */
-#define PWMIOC_SET_BANK_MIX_COLOUR  _PWMIOC(7) /* bank(A/B/C),level(0-255)  */
-#define PWMIOC_SET_BANK_BRIGHTNESS  _PWMIOC(8) /* level(0-255)              */
+#define PWMIOC_ENABLE               _PWMIOCW(0, struct ioctl_arg_s) /* true/false                */
+#define PWMIOC_RESET                _PWMIOC(1)                      /* no args                   */
+#define PWMIOC_CONFIG               _PWMIOC(2)                      /* lin/log
+                                                                     * pwm dither
+                                                                     * Imax
+                                                                     * Power Save                */
+#define PWMIOC_ENABLE_LED_BANK_MODE _PWMIOCW(3, struct ioctl_arg_s) /* led(0..11)                */
+#define PWMIOC_SET_LED_COLOUR       _PWMIOCW(4, struct ioctl_arg_s) /* led(0..35), Colour(0..255)*/
+#define PWMIOC_SET_RGB_COLOUR       _PWMIOCW(5, struct ioctl_arg_s) /* led(0..11), Colour HTML RGB*/
+#define PWMIOC_SET_RGB_BRIGHTNESS   _PWMIOCW(6, struct ioctl_arg_s) /* led(0..11), level(0..255) */
+#define PWMIOC_SET_BANK_MIX_COLOUR  _PWMIOCW(7, struct ioctl_arg_s) /* bank(A/B/C),level(0-255)  */
+#define PWMIOC_SET_BANK_BRIGHTNESS  _PWMIOCW(8, struct ioctl_arg_s) /* level(0-255)              */
 
 /****************************************************************************
  * Public Types

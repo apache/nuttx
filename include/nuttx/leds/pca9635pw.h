@@ -101,7 +101,7 @@
 
 /* IOCTL commands */
 
-#define PWMIOC_SETLED_BRIGHTNESS   _PWMIOC(1)                 /* Arg: pca9635pw_brightness_s * pointer */
+#define PWMIOC_SETLED_BRIGHTNESS   _PWMIOCW(1, struct pca9635pw_brightness_s) /* Arg: pca9635pw_brightness_s * pointer */
 
 /****************************************************************************
  * Public Types

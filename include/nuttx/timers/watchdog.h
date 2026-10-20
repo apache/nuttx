@@ -75,11 +75,11 @@
 
 #define WDIOC_START      _WDIOC(0x001)
 #define WDIOC_STOP       _WDIOC(0x002)
-#define WDIOC_GETSTATUS  _WDIOC(0x003)
+#define WDIOC_GETSTATUS  _WDIOCR(0x003, struct watchdog_status_s)
 #define WDIOC_SETTIMEOUT _WDIOC(0x004)
-#define WDIOC_CAPTURE    _WDIOC(0x005)
+#define WDIOC_CAPTURE    _WDIOCWR(0x005, struct watchdog_capture_s)
 #define WDIOC_KEEPALIVE  _WDIOC(0x006)
-#define WDIOC_SETWINDOW  _WDIOC(0x008)
+#define WDIOC_SETWINDOW  _WDIOCW(0x008, struct watchdog_window_s)
 
 #define WDIOC_MINTIME    _WDIOC(0x080)
 
