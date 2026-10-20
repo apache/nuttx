@@ -39,23 +39,23 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define PTP_CLOCK_SETTIME        _PTPIOC(0x1)
-#define PTP_CLOCK_GETTIME        _PTPIOC(0x2)
-#define PTP_CLOCK_GETRES         _PTPIOC(0x3)
-#define PTP_CLOCK_ADJTIME        _PTPIOC(0x4)
+#define PTP_CLOCK_SETTIME        _PTPIOCW(0x1, struct timespec)
+#define PTP_CLOCK_GETTIME        _PTPIOCR(0x2, struct timespec)
+#define PTP_CLOCK_GETRES         _PTPIOCR(0x3, struct timespec)
+#define PTP_CLOCK_ADJTIME        _PTPIOCWR(0x4, struct timex)
 
-#define PTP_CLOCK_GETCAPS        _PTPIOC(0x5)
-#define PTP_SYS_OFFSET           _PTPIOC(0x6)
-#define PTP_SYS_OFFSET_PRECISE   _PTPIOC(0x7)
-#define PTP_SYS_OFFSET_EXTENDED  _PTPIOC(0x8)
+#define PTP_CLOCK_GETCAPS        _PTPIOCR(0x5, struct ptp_clock_caps)
+#define PTP_SYS_OFFSET           _PTPIOCWR(0x6, struct ptp_sys_offset)
+#define PTP_SYS_OFFSET_PRECISE   _PTPIOCR(0x7, struct ptp_sys_offset_precise)
+#define PTP_SYS_OFFSET_EXTENDED  _PTPIOCWR(0x8, struct ptp_sys_offset_extended)
 
-#define PTP_CLOCK_GETCAPS2       _PTPIOC(0x9)
-#define PTP_SYS_OFFSET2          _PTPIOC(0xa)
-#define PTP_SYS_OFFSET_PRECISE2  _PTPIOC(0xb)
-#define PTP_SYS_OFFSET_EXTENDED2 _PTPIOC(0xc)
+#define PTP_CLOCK_GETCAPS2       _PTPIOCR(0x9, struct ptp_clock_caps)
+#define PTP_SYS_OFFSET2          _PTPIOCWR(0xa, struct ptp_sys_offset)
+#define PTP_SYS_OFFSET_PRECISE2  _PTPIOCR(0xb, struct ptp_sys_offset_precise)
+#define PTP_SYS_OFFSET_EXTENDED2 _PTPIOCWR(0xc, struct ptp_sys_offset_extended)
 
-#define PTP_CLOCK_SETSTATS       _PTPIOC(0xd)
-#define PTP_CLOCK_GETSTATS       _PTPIOC(0xe)
+#define PTP_CLOCK_SETSTATS       _PTPIOCW(0xd, struct ptp_statistics_s)
+#define PTP_CLOCK_GETSTATS       _PTPIOCR(0xe, struct ptp_statistics_s)
 
 /* External timestamp (EXTTS), periodic output (PEROUT) and PPS requests.
  * These follow the Linux PTP hardware clock API: once an external
@@ -64,11 +64,11 @@
  * the /dev/ptpX device as a struct ptp_extts_event.
  */
 
-#define PTP_EXTTS_REQUEST        _PTPIOC(0xf)
-#define PTP_PEROUT_REQUEST       _PTPIOC(0x10)
+#define PTP_EXTTS_REQUEST        _PTPIOCW(0xf, struct ptp_extts_request)
+#define PTP_PEROUT_REQUEST       _PTPIOCW(0x10, struct ptp_perout_request)
 #define PTP_ENABLE_PPS           _PTPIOC(0x11)
-#define PTP_EXTTS_REQUEST2       _PTPIOC(0x12)
-#define PTP_PEROUT_REQUEST2      _PTPIOC(0x13)
+#define PTP_EXTTS_REQUEST2       _PTPIOCW(0x12, struct ptp_extts_request)
+#define PTP_PEROUT_REQUEST2      _PTPIOCW(0x13, struct ptp_perout_request)
 #define PTP_ENABLE_PPS2          _PTPIOC(0x14)
 
 /* Bits of the ptp_extts_request.flags field */

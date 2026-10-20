@@ -44,7 +44,7 @@
  *              with the errno value set appropriately.
  */
 
-#define CAPIOC_DUTYCYCLE _CAPIOC(1)
+#define CAPIOC_DUTYCYCLE _IOC(_IOC_READ, _CAPIOCBASE, 1, 0)
 
 /* Command:     CAPIOC_FREQUENCY
  * Description: Get the pulse frequency from the capture.
@@ -53,7 +53,7 @@
  *              with the errno value set appropriately.
  */
 
-#define CAPIOC_FREQUENCY _CAPIOC(2)
+#define CAPIOC_FREQUENCY _IOC(_IOC_READ, _CAPIOCBASE, 2, 0)
 
 /* Command:     CAPIOC_EDGES
  * Description: Get the pwm edges from the capture.
@@ -62,7 +62,7 @@
  *              with the errno value set appropriately.
  */
 
-#define CAPIOC_EDGES     _CAPIOC(3)
+#define CAPIOC_EDGES     _IOC(_IOC_READ, _CAPIOCBASE, 3, 0)
 
 /* Command:     CAPIOC_ALL
  * Description: Get the pwm duty, pulse frequency, pwm edges, from
@@ -72,7 +72,7 @@
  *              with the errno value set appropriately.
  */
 
-#define CAPIOC_ALL       _CAPIOC(4)
+#define CAPIOC_ALL       _IOC(_IOC_READ, _CAPIOCBASE, 4, 0)
 
 /* Command:     CAPIOC_PULSES
  * Description: Read pulse count value.
@@ -80,7 +80,7 @@
  * Return:      OK on success; ERROR on failure.
  */
 
-#define CAPIOC_PULSES    _CAPIOC(5)
+#define CAPIOC_PULSES    _CAPIOCR(5, int)
 
 /* Command:     CAPIOC_CLR_CNT
  * Description: Clear pulse count value. Stop counting and then starting
@@ -122,7 +122,7 @@
  * Return:      OK on success; ERROR on failure.
  */
 
-#define CAPIOC_REGISTER  _CAPIOC(10)
+#define CAPIOC_REGISTER  _IOC(_IOC_WRITE, _CAPIOCBASE, 10, 0)
 
 /* Command:     CAPIOC_UNREGISTER
  * Description: Unregister capture event notification.
@@ -163,7 +163,7 @@
  * Return:      OK on success; ERROR on failure.
  */
 
-#define CAPIOC_GET_INPUT_STATE _CAPIOC(15)
+#define CAPIOC_GET_INPUT_STATE _IOC(_IOC_READ, _CAPIOCBASE, 15, 0)
 
 /****************************************************************************
  * Public Types

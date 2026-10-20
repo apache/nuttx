@@ -218,6 +218,9 @@
 
 #define _WDIOCVALID(c)  (_IOC_TYPE(c)==_WDIOCBASE)
 #define _WDIOC(nr)      _IO(_WDIOCBASE,nr)
+#define _WDIOCR(nr,t)   _IOR(_WDIOCBASE,nr,t)
+#define _WDIOCW(nr,t)   _IOW(_WDIOCBASE,nr,t)
+#define _WDIOCWR(nr,t)  _IOWR(_WDIOCBASE,nr,t)
 
 /* NuttX file system ioctl definitions **************************************/
 
@@ -640,11 +643,17 @@
 
 #define _PWMIOCVALID(c)   (_IOC_TYPE(c)==_PWMIOCBASE)
 #define _PWMIOC(nr)       _IO(_PWMIOCBASE,nr)
+#define _PWMIOCR(nr,t)    _IOR(_PWMIOCBASE,nr,t)
+#define _PWMIOCW(nr,t)    _IOW(_PWMIOCBASE,nr,t)
+#define _PWMIOCWR(nr,t)   _IOWR(_PWMIOCBASE,nr,t)
 
 /* NuttX Capture ioctl definitions (see nuttx/timers/capture.h) *************/
 
 #define _CAPIOCVALID(c)   (_IOC_TYPE(c)==_CAPIOCBASE)
 #define _CAPIOC(nr)       _IO(_CAPIOCBASE,nr)
+#define _CAPIOCR(nr,t)    _IOR(_CAPIOCBASE,nr,t)
+#define _CAPIOCW(nr,t)    _IOW(_CAPIOCBASE,nr,t)
+#define _CAPIOCWR(nr,t)   _IOWR(_CAPIOCBASE,nr,t)
 
 /* NuttX USB CDC/ACM serial driver ioctl definitions ************************/
 
@@ -714,6 +723,9 @@
 
 #define _TCIOCVALID(c)    (_IOC_TYPE(c)==_TCIOCBASE)
 #define _TCIOC(nr)        _IO(_TCIOCBASE,nr)
+#define _TCIOCR(nr,t)     _IOR(_TCIOCBASE,nr,t)
+#define _TCIOCW(nr,t)     _IOW(_TCIOCBASE,nr,t)
+#define _TCIOCWR(nr,t)    _IOWR(_TCIOCBASE,nr,t)
 
 /* Joystick driver ioctl definitions ****************************************/
 
@@ -785,6 +797,9 @@
 
 #define _RTCIOCVALID(c)       (_IOC_TYPE(c)==_RTCBASE)
 #define _RTCIOC(nr)           _IO(_RTCBASE,nr)
+#define _RTCIOCR(nr,t)        _IOR(_RTCBASE,nr,t)
+#define _RTCIOCW(nr,t)        _IOW(_RTCBASE,nr,t)
+#define _RTCIOCWR(nr,t)       _IOWR(_RTCBASE,nr,t)
 
 /* Relay driver ioctl definitions *******************************************/
 
@@ -1069,6 +1084,9 @@
 
 #define _PTPIOCVALID(c)       (_IOC_TYPE(c)==_PTPBASE)
 #define _PTPIOC(nr)           _IO(_PTPBASE,nr)
+#define _PTPIOCR(nr,t)        _IOR(_PTPBASE,nr,t)
+#define _PTPIOCW(nr,t)        _IOW(_PTPBASE,nr,t)
+#define _PTPIOCWR(nr,t)       _IOWR(_PTPBASE,nr,t)
 
 /* DSHOT ioctl definitions (see nuttx/timers/dshot.h) ***********************/
 
@@ -1084,6 +1102,9 @@
 
 #define _PULSECOUNTIOCVALID(c) (_IOC_TYPE(c)==_PULSECOUNTBASE)
 #define _PULSECOUNTIOC(nr)     _IO(_PULSECOUNTBASE,nr)
+#define _PULSECOUNTIOCR(nr,t)  _IOR(_PULSECOUNTBASE,nr,t)
+#define _PULSECOUNTIOCW(nr,t)  _IOW(_PULSECOUNTBASE,nr,t)
+#define _PULSECOUNTIOCWR(nr,t) _IOWR(_PULSECOUNTBASE,nr,t)
 
 /* nPZero power-saving IC driver ioctl definitions **************************/
 
@@ -1101,6 +1122,9 @@
 
 #define _OCUIOCVALID(c)       (_IOC_TYPE(c)==_OCUIOCBASE)
 #define _OCUIOC(nr)           _IO(_OCUIOCBASE,nr)
+#define _OCUIOCR(nr,t)        _IOR(_OCUIOCBASE,nr,t)
+#define _OCUIOCW(nr,t)        _IOW(_OCUIOCBASE,nr,t)
+#define _OCUIOCWR(nr,t)       _IOWR(_OCUIOCBASE,nr,t)
 
 /* Rptun drivers ************************************************************/
 
