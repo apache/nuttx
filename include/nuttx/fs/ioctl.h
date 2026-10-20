@@ -745,6 +745,9 @@
 
 #define _WLCIOCVALID(c)   (_IOC_TYPE(c)==_WLCIOCBASE)
 #define _WLCIOC(nr)       _IO(_WLCIOCBASE,nr)
+#define _WLCIOCR(nr,t)    _IOR(_WLCIOCBASE,nr,t)
+#define _WLCIOCW(nr,t)    _IOW(_WLCIOCBASE,nr,t)
+#define _WLCIOCWR(nr,t)   _IOWR(_WLCIOCBASE,nr,t)
 
 /* Application Config Data driver ioctl definitions *************************/
 
@@ -906,6 +909,9 @@
 
 #define _MODEMIOCVALID(c)     (_IOC_TYPE(c)==_MODEMBASE)
 #define _MODEMIOC(nr)         _IO(_MODEMBASE,nr)
+#define _MODEMIOCR(nr,t)      _IOR(_MODEMBASE,nr,t)
+#define _MODEMIOCW(nr,t)      _IOW(_MODEMBASE,nr,t)
+#define _MODEMIOCWR(nr,t)     _IOWR(_MODEMBASE,nr,t)
 
 /* I2C driver ioctl definitions *********************************************/
 
@@ -943,6 +949,9 @@
 
 #define _CLIOCVALID(c)        (_IOC_TYPE(c)==_CLIOCBASE)
 #define _CLIOC(nr)            _IO(_CLIOCBASE,nr)
+#define _CLIOCR(nr,t)         _IOR(_CLIOCBASE,nr,t)
+#define _CLIOCW(nr,t)         _IOW(_CLIOCBASE,nr,t)
+#define _CLIOCWR(nr,t)        _IOWR(_CLIOCBASE,nr,t)
 
 /* USB-C controller driver ioctl definitions ********************************/
 
@@ -960,6 +969,9 @@
 
 #define _MAC802154IOCVALID(c) (_IOC_TYPE(c)==_MAC802154BASE)
 #define _MAC802154IOC(nr)     _IO(_MAC802154BASE,nr)
+#define _MAC802154IOCR(nr,t)  _IOR(_MAC802154BASE,nr,t)
+#define _MAC802154IOCW(nr,t)  _IOW(_MAC802154BASE,nr,t)
+#define _MAC802154IOCWR(nr,t) _IOWR(_MAC802154BASE,nr,t)
 
 /* Power-Related IOCTLs *****************************************************/
 
@@ -989,6 +1001,9 @@
 
 #define _RFIOCVALID(c)        (_IOC_TYPE(c)==_RFIOCBASE)
 #define _RFIOC(nr)            _IO(_RFIOCBASE,nr)
+#define _RFIOCR(nr,t)         _IOR(_RFIOCBASE,nr,t)
+#define _RFIOCW(nr,t)         _IOW(_RFIOCBASE,nr,t)
+#define _RFIOCWR(nr,t)        _IOWR(_RFIOCBASE,nr,t)
 
 /* Rpmsg drivers ************************************************************/
 
@@ -1010,6 +1025,9 @@
 
 #define _RCIOCVALID(c)        (_IOC_TYPE(c)==_RCIOCBASE)
 #define _RCIOC(nr)            _IO(_RCIOCBASE,nr)
+#define _RCIOCR(nr,t)         _IOR(_RCIOCBASE,nr,t)
+#define _RCIOCW(nr,t)         _IOW(_RCIOCBASE,nr,t)
+#define _RCIOCWR(nr,t)        _IOWR(_RCIOCBASE,nr,t)
 
 /* Hime drivers *************************************************************/
 
@@ -1063,16 +1081,25 @@
 
 #define _BLUETOOTHIOCVALID(c) (_IOC_TYPE(c)==_BLUETOOTHBASE)
 #define _BLUETOOTHIOC(nr)     _IO(_BLUETOOTHBASE,nr)
+#define _BLUETOOTHIOCR(nr,t)  _IOR(_BLUETOOTHBASE,nr,t)
+#define _BLUETOOTHIOCW(nr,t)  _IOW(_BLUETOOTHBASE,nr,t)
+#define _BLUETOOTHIOCWR(nr,t) _IOWR(_BLUETOOTHBASE,nr,t)
 
 /* Packet radio ioctl definitions *******************************************/
 
 #define _PKRADIOIOCVALID(c)   (_IOC_TYPE(c)==_PKTRADIOBASE)
 #define _PKRADIOIOC(nr)       _IO(_PKTRADIOBASE,nr)
+#define _PKRADIOIOCR(nr,t)    _IOR(_PKTRADIOBASE,nr,t)
+#define _PKRADIOIOCW(nr,t)    _IOW(_PKTRADIOBASE,nr,t)
+#define _PKRADIOIOCWR(nr,t)   _IOWR(_PKTRADIOBASE,nr,t)
 
 /* LTE device ioctl definitions *********************************************/
 
 #define _LTEIOCVALID(c)       (_IOC_TYPE(c)==_LTEBASE)
 #define _LTEIOC(nr)           _IO(_LTEBASE,nr)
+#define _LTEIOCR(nr,t)        _IOR(_LTEBASE,nr,t)
+#define _LTEIOCW(nr,t)        _IOW(_LTEBASE,nr,t)
+#define _LTEIOCWR(nr,t)       _IOWR(_LTEBASE,nr,t)
 
 /* Video device ioctl definitions *******************************************/
 
@@ -1086,6 +1113,9 @@
 
 #define _CELLIOCVALID(c)      (_IOC_TYPE(c)==_CELLIOCBASE)
 #define _CELLIOC(nr)          _IO(_CELLIOCBASE,nr)
+#define _CELLIOCR(nr,t)       _IOR(_CELLIOCBASE,nr,t)
+#define _CELLIOCW(nr,t)       _IOW(_CELLIOCBASE,nr,t)
+#define _CELLIOCWR(nr,t)      _IOWR(_CELLIOCBASE,nr,t)
 
 /* mipidsi driver ioctl definitions *****************************************/
 

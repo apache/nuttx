@@ -43,7 +43,7 @@
 #define MODEM_IOC_POWERON    _MODEMIOC(1)
 #define MODEM_IOC_POWEROFF   _MODEMIOC(2)
 #define MODEM_IOC_RESET      _MODEMIOC(3)
-#define MODEM_IOC_GETSTATUS  _MODEMIOC(4)
+#define MODEM_IOC_GETSTATUS  _MODEMIOCWR(4, struct ubxmdm_status)
 
 /* Unrecognized IOCTL commands are forwarded to the lower half driver.  These
  * may include the modem commands from include/nuttx/serial/ioctl.h such as
