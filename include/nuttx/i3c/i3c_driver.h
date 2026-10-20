@@ -52,7 +52,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_PRIV_XFERS      _I3CIOC(0x0001)
+#define I3CIOC_PRIV_XFERS      _I3CIOCW(0x0001, struct i3c_transfer_s)
 
 /* Command:      I3CIOC_EN_IBI
  * Description:  Perform an I3C bus IBI enabled operation
@@ -61,7 +61,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_EN_IBI         _I3CIOC(0x0002)
+#define I3CIOC_EN_IBI         _I3CIOCW(0x0002, struct i3c_transfer_s)
 
 /* Command:      I3CIOC_DIS_IBI
  * Description:  Perform an I3C bus IBI disabled operation
@@ -70,7 +70,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_DIS_IBI         _I3CIOC(0x0003)
+#define I3CIOC_DIS_IBI         _I3CIOCW(0x0003, struct i3c_transfer_s)
 
 /* Command:      I3CIOC_REQ_IBI
  * Description:  Perform an I3C bus IBI requested operation
@@ -79,7 +79,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_REQ_IBI         _I3CIOC(0x0004)
+#define I3CIOC_REQ_IBI         _I3CIOCW(0x0004, struct i3c_transfer_s)
 
 /* Command:      I3CIOC_FREE_IBI
  * Description:  Perform an I3C bus IBI free operation
@@ -88,7 +88,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_FREE_IBI         _I3CIOC(0x0005)
+#define I3CIOC_FREE_IBI         _I3CIOCW(0x0005, struct i3c_transfer_s)
 
 /* Command:      I3CIOC_GET_DEVINFO
  * Description:  Get an I3C bus dev information
@@ -97,7 +97,7 @@
  * Dependencies:
  */
 
-#define I3CIOC_GET_DEVINFO      _I3CIOC(0x0006)
+#define I3CIOC_GET_DEVINFO      _I3CIOCW(0x0006, struct i3c_transfer_s)
 
 /****************************************************************************
  * Public Types

@@ -52,7 +52,7 @@
  * Dependencies: CONFIG_SPI_DRIVER
  */
 
-#define SPIIOC_TRANSFER _SPIIOC(0x0001)
+#define SPIIOC_TRANSFER _SPIIOCW(0x0001, struct spi_sequence_s)
 
 /****************************************************************************
  * Public Types

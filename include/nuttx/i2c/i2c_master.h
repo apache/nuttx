@@ -118,7 +118,7 @@
  * Dependencies: CONFIG_I2C_DRIVER
  */
 
-#define I2CIOC_TRANSFER      _I2CIOC(0x0001)
+#define I2CIOC_TRANSFER      _I2CIOCW(0x0001, struct i2c_transfer_s)
 
 /* Command:      I2CIOC_RESET
  * Description:  Perform an I2C bus reset in an attempt to break loose stuck

@@ -676,6 +676,9 @@
 
 #define _CAIOCVALID(c)    (_IOC_TYPE(c)==_CAIOCBASE)
 #define _CAIOC(nr)        _IO(_CAIOCBASE,nr)
+#define _CAIOCR(nr,t)     _IOR(_CAIOCBASE,nr,t)
+#define _CAIOCW(nr,t)     _IOW(_CAIOCBASE,nr,t)
+#define _CAIOCWR(nr,t)    _IOWR(_CAIOCBASE,nr,t)
 
 /* NuttX battery driver ioctl definitions ***********************************/
 
@@ -838,6 +841,9 @@
 
 #define _CANIOCVALID(c)       (_IOC_TYPE(c)==_CANBASE)
 #define _CANIOC(nr)           _IO(_CANBASE,nr)
+#define _CANIOCR(nr,t)        _IOR(_CANBASE,nr,t)
+#define _CANIOCW(nr,t)        _IOW(_CANBASE,nr,t)
+#define _CANIOCWR(nr,t)       _IOWR(_CANBASE,nr,t)
 
 /* Button driver ioctl definitions ******************************************/
 
@@ -892,6 +898,9 @@
 
 #define _I2CIOCVALID(c)       (_IOC_TYPE(c)==_I2CBASE)
 #define _I2CIOC(nr)           _IO(_I2CBASE,nr)
+#define _I2CIOCR(nr,t)        _IOR(_I2CBASE,nr,t)
+#define _I2CIOCW(nr,t)        _IOW(_I2CBASE,nr,t)
+#define _I2CIOCWR(nr,t)       _IOWR(_I2CBASE,nr,t)
 
 /* SPI driver ioctl definitions *********************************************/
 
@@ -899,6 +908,9 @@
 
 #define _SPIIOCVALID(c)       (_IOC_TYPE(c)==_SPIBASE)
 #define _SPIIOC(nr)           _IO(_SPIBASE,nr)
+#define _SPIIOCR(nr,t)        _IOR(_SPIBASE,nr,t)
+#define _SPIIOCW(nr,t)        _IOW(_SPIBASE,nr,t)
+#define _SPIIOCWR(nr,t)       _IOWR(_SPIBASE,nr,t)
 
 /* GPIO driver command definitions ******************************************/
 
@@ -923,6 +935,9 @@
 
 #define _USBCIOCVALID(c)      (_IOC_TYPE(c)==_USBCBASE)
 #define _USBCIOC(nr)          _IO(_USBCBASE,nr)
+#define _USBCIOCR(nr,t)       _IOR(_USBCBASE,nr,t)
+#define _USBCIOCW(nr,t)       _IOW(_USBCBASE,nr,t)
+#define _USBCIOCWR(nr,t)      _IOWR(_USBCBASE,nr,t)
 
 /* 802.15.4 MAC driver ioctl definitions ************************************/
 
@@ -1095,6 +1110,9 @@
 
 #define _PCIIOCVALID(c)       (_IOC_TYPE(c)==_PCIBASE)
 #define _PCIIOC(nr)           _IO(_PCIBASE,nr)
+#define _PCIIOCR(nr,t)        _IOR(_PCIBASE,nr,t)
+#define _PCIIOCW(nr,t)        _IOW(_PCIBASE,nr,t)
+#define _PCIIOCWR(nr,t)       _IOWR(_PCIBASE,nr,t)
 
 /* I3C driver ioctl definitions *********************************************/
 
@@ -1102,6 +1120,9 @@
 
 #define _I3CIOCVALID(c)       (_IOC_TYPE(c)==_I3CBASE)
 #define _I3CIOC(nr)           _IO(_I3CBASE,nr)
+#define _I3CIOCR(nr,t)        _IOR(_I3CBASE,nr,t)
+#define _I3CIOCW(nr,t)        _IOW(_I3CBASE,nr,t)
+#define _I3CIOCWR(nr,t)       _IOWR(_I3CBASE,nr,t)
 
 /* Force Feedback driver command definitions ********************************/
 

@@ -45,13 +45,13 @@ extern "C"
 
 /* IOCTL Commands ***********************************************************/
 
-#define USBCIOC_READ_DEVID    _USBCIOC(0x0001)  /* Arg: uint8_t* pointer */
-#define USBCIOC_SETUP         _USBCIOC(0x0002)  /* Arg: uint8_t* pointer */
-#define USBCIOC_SET_MODE      _USBCIOC(0x0003)  /* Arg: uint8_t value */
-#define USBCIOC_SET_STATE     _USBCIOC(0x0004)  /* Arg: uint8_t value */
-#define USBCIOC_READ_STATUS   _USBCIOC(0x0005)  /* Arg: uint8_t* pointer*/
-#define USBCIOC_READ_DEVTYPE  _USBCIOC(0x0006)  /* Arg: uint8_t* pointer*/
-#define USBCIOC_RESET         _USBCIOC(0x0007)  /* Arg: None */
+#define USBCIOC_READ_DEVID    _USBCIOCR(0x0001, uint8_t)                /* Arg: uint8_t* pointer */
+#define USBCIOC_SETUP         _USBCIOCW(0x0002, struct fusb303_setup_s) /* Arg: uint8_t* pointer */
+#define USBCIOC_SET_MODE      _USBCIOC(0x0003)                          /* Arg: uint8_t value */
+#define USBCIOC_SET_STATE     _USBCIOC(0x0004)                          /* Arg: uint8_t value */
+#define USBCIOC_READ_STATUS   _USBCIOCR(0x0005, uint8_t)                /* Arg: uint8_t* pointer*/
+#define USBCIOC_READ_DEVTYPE  _USBCIOCR(0x0006, uint8_t)                /* Arg: uint8_t* pointer*/
+#define USBCIOC_RESET         _USBCIOC(0x0007)                          /* Arg: None */
 
 /****************************************************************************
  * Public Types
