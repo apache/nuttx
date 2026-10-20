@@ -51,8 +51,8 @@
  * Dependencies: The loop device must be enabled (CONFIG_DEV_LOOP=y)
  */
 
-#define LOOPIOC_SETUP     _LOOPIOC(0x0001)
-#define LOOPIOC_TEARDOWN  _LOOPIOC(0x0002)
+#define LOOPIOC_SETUP     _LOOPIOCW(0x0001, struct losetup_s)
+#define LOOPIOC_TEARDOWN  _IOC(_IOC_WRITE, _LOOPBASE, 0x0002, 0)
 
 #endif
 
