@@ -30,6 +30,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 #include <errno.h>
+#include <string.h>
 
 #include <nuttx/sched.h>
 #include <nuttx/arch.h>
@@ -214,6 +215,10 @@ FAR void *shmat(int shmid, FAR const void *shmaddr, int shmflg)
   unsigned int npages;
   int ret;
   struct mm_map_entry_s entry;
+
+  /* The mapping has only the fields that are set below */
+
+  memset(&entry, 0, sizeof(entry));
 
   /* Get the region associated with the shmid */
 
