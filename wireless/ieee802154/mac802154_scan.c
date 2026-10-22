@@ -428,6 +428,75 @@ void mac802154_txdone_scancmd(FAR struct ieee802154_privmac_s *priv,
 }
 
 /****************************************************************************
+ * Name: mac802154_rx_beaconreq
+ *
+ * Description:
+ *   Function called from the generic RX Frame worker to handle the
+ *   reception of a Beacon Request MAC command frame.
+ *
+ ****************************************************************************/
+
+void mac802154_rx_beaconreq(FAR struct ieee802154_privmac_s *priv,
+                            FAR struct ieee802154_data_ind_s *ind)
+{
+  FAR struct ieee802154_beaconframe_s *beacon;
+  FAR struct ieee802154_txdesc_s *txdesc;
+  FAR struct iob_s *iob;
+
+  nxmutex_lock(&priv->lock);
+
+  /* A coordinator of a nonbeacon-enabled PAN transmits a single beacon
+   * frame using unslotted CSMA-CA, a coordinator of a beacon-enabled PAN
+   * ignores the command (IEEE 802.15.4-2003 7.5.2.1.2).  No beacon
+   * without a short address (7.5.2.4) or during a scan.
+   */
+
+  if (priv->devmode == IEEE802154_DEVMODE_ENDPOINT ||
+      priv->curr_op == MAC802154_OP_SCAN ||
+      priv->sfspec.beaconorder < 15 ||
+      priv->addr.mode == IEEE802154_ADDRMODE_NONE ||
+      IEEE802154_SADDRCMP(priv->addr.saddr, IEEE802154_SADDR_UNSPEC))
+    {
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
+
+  /* The answer is best effort, the scanning device repeats the request */
+
+  iob = iob_tryalloc(false);
+  if (iob == NULL)
+    {
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
+
+  if (mac802154_txdesc_tryalloc(priv, &txdesc) < 0)
+    {
+      iob_free(iob);
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
+
+  /* The radio sets the beacon sequence number */
+
+  mac802154_updatebeacon(priv);
+  beacon = &priv->beaconframe[priv->bf_ind];
+
+  memcpy(iob->io_data, beacon->bf_data, beacon->bf_len);
+  iob->io_len = beacon->bf_len;
+
+  txdesc->frame = iob;
+  txdesc->frametype = IEEE802154_FRAME_BEACON;
+  txdesc->ackreq = false;
+  txdesc->destaddr.mode = IEEE802154_ADDRMODE_NONE;
+
+  sq_addlast((FAR sq_entry_t *)txdesc, &priv->csma_queue);
+  priv->radio->txnotify(priv->radio, false);
+
+  nxmutex_unlock(&priv->lock);
+}
+
+/****************************************************************************
  * Name: mac802154_rx_realign
  *
  * Description:

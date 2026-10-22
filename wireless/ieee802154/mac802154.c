@@ -1542,6 +1542,7 @@ static void mac802154_rxframe_worker(FAR void *arg)
 
                   case IEEE802154_CMD_BEACON_REQ:
                     wlinfo("Beacon request received\n");
+                    mac802154_rx_beaconreq(priv, ind);
                     break;
 
                   case IEEE802154_CMD_COORD_REALIGN:
