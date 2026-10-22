@@ -137,7 +137,7 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
            * where n is the value of the ScanDuration parameter. [1] pg. 25
            */
 
-          mac802154_rxenable(priv);
+          mac802154_oprxenable(priv);
           mac802154_timerstart(priv,
                                priv->scansymdur,
                                mac802154_scantimeout);
@@ -203,6 +203,11 @@ void mac802154_scanfinish(FAR struct ieee802154_privmac_s *priv,
 {
   FAR struct ieee802154_primitive_s * primitive;
   FAR struct ieee802154_scan_conf_s *scanconf;
+
+  /* The scan can end before the timeout of the current channel */
+
+  mac802154_timercancel(priv);
+  mac802154_oprxdisable(priv);
 
   primitive = ieee802154_primitive_allocate();
   scanconf = &primitive->u.scanconf;
@@ -338,13 +343,19 @@ static void mac802154_scantimeout(FAR void *arg)
   FAR struct ieee802154_privmac_s *priv =
              (FAR struct ieee802154_privmac_s *)arg;
 
-  DEBUGASSERT(priv->curr_op == MAC802154_OP_SCAN);
-
   nxmutex_lock(&priv->lock);
+
+  /* The scan may have finished while the timeout was pending */
+
+  if (priv->curr_op != MAC802154_OP_SCAN)
+    {
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
 
   /* If we got here it means we are done scanning that channel */
 
-  mac802154_rxdisable(priv);
+  mac802154_oprxdisable(priv);
   priv->scanindex++;
 
   /* Check to see if this was the last channel to scan */
@@ -372,7 +383,7 @@ static void mac802154_scantimeout(FAR void *arg)
    * where n is the value of the ScanDuration parameter. [1] pg. 25
    */
 
-  mac802154_rxenable(priv);
+  mac802154_oprxenable(priv);
   mac802154_timerstart(priv, priv->scansymdur, mac802154_scantimeout);
   nxmutex_unlock(&priv->lock);
 }
