@@ -40,6 +40,7 @@
 #include "mac802154.h"
 #include "mac802154_internal.h"
 #include "mac802154_assoc.h"
+#include "mac802154_disassoc.h"
 #include "mac802154_scan.h"
 #include "mac802154_data.h"
 #include "mac802154_poll.h"
@@ -410,8 +411,8 @@ void mac802154_notify(FAR struct ieee802154_privmac_s *priv,
  *
  ****************************************************************************/
 
-static bool mac802154_iscoord(FAR struct ieee802154_privmac_s *priv,
-                              FAR const struct ieee802154_addr_s *addr)
+bool mac802154_iscoord(FAR struct ieee802154_privmac_s *priv,
+                       FAR const struct ieee802154_addr_s *addr)
 {
   if (addr->mode == IEEE802154_ADDRMODE_SHORT)
     {
@@ -867,7 +868,9 @@ static void mac802154_purge_worker(FAR void *arg)
 
           sq_remfirst(&priv->indirect_queue);
 
-          /* A purged data frame is confirmed with TRANSACTION_EXPIRED */
+          /* A purged data frame or disassociation is confirmed with
+           * TRANSACTION_EXPIRED
+           */
 
           if (txdesc->frametype == IEEE802154_FRAME_DATA)
             {
@@ -875,6 +878,12 @@ static void mac802154_purge_worker(FAR void *arg)
               primitive = mac802154_txdesc_takeconf(txdesc);
               primitive->type = IEEE802154_PRIMITIVE_CONF_DATA;
               mac802154_notify(priv, primitive);
+            }
+          else if (txdesc->frametype == IEEE802154_FRAME_COMMAND &&
+                   mac802154_txcmdid(txdesc) == IEEE802154_CMD_DISASSOC_NOT)
+            {
+              txdesc->conf->status = IEEE802154_STATUS_TRANSACTION_EXPIRED;
+              mac802154_txdone_disassoc(priv, txdesc);
             }
 
           /* Free the tx descriptor with the frame and an unused confirm */
@@ -1080,6 +1089,10 @@ static void mac802154_txdone_worker(FAR void *arg)
                 {
                   case IEEE802154_CMD_ASSOC_REQ:
                     mac802154_txdone_assocreq(priv, txdesc);
+                    break;
+
+                  case IEEE802154_CMD_DISASSOC_NOT:
+                    mac802154_txdone_disassoc(priv, txdesc);
                     break;
 
                   case IEEE802154_CMD_DATA_REQ:
@@ -1406,6 +1419,7 @@ static void mac802154_rxframe_worker(FAR void *arg)
 
                   case IEEE802154_CMD_DISASSOC_NOT:
                     wlinfo("Disassoc primitive received\n");
+                    mac802154_rx_disassoc(priv, ind);
                     break;
 
                   case IEEE802154_CMD_DATA_REQ:

@@ -330,6 +330,9 @@ int  mac802154_mhrlen(enum ieee802154_addrmode_e dmode,
 void mac802154_notify(FAR struct ieee802154_privmac_s *priv,
                       FAR struct ieee802154_primitive_s *primitive);
 
+bool mac802154_iscoord(FAR struct ieee802154_privmac_s *priv,
+                       FAR const struct ieee802154_addr_s *addr);
+
 /****************************************************************************
  * Helper Macros/Inline Functions
  ****************************************************************************/
@@ -759,6 +762,20 @@ mac802154_setcoordaddr(FAR struct ieee802154_privmac_s *priv,
                        (FAR const union ieee802154_attr_u *)addr->eaddr);
   priv->radio->setattr(priv->radio, IEEE802154_ATTR_MAC_COORD_SADDR,
                        (FAR const union ieee802154_attr_u *)addr->saddr);
+}
+
+/* Remove the PAN and coordinator addresses, the extended address stays */
+
+static inline void
+mac802154_resetpanaddr(FAR struct ieee802154_privmac_s *priv)
+{
+  priv->addr.mode = IEEE802154_ADDRMODE_EXTENDED;
+  mac802154_setsaddr(priv, IEEE802154_SADDR_UNSPEC);
+  mac802154_setpanid(priv, IEEE802154_PANID_UNSPEC);
+
+  priv->pandesc.coordaddr.mode = IEEE802154_ADDRMODE_NONE;
+  mac802154_setcoordeaddr(priv, IEEE802154_EADDR_UNSPEC);
+  mac802154_setcoordsaddr(priv, IEEE802154_SADDR_UNSPEC);
 }
 
 static inline void

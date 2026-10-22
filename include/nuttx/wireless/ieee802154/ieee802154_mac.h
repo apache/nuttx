@@ -454,6 +454,16 @@ enum ieee802154_cmdid_e
   IEEE802154_CMD_GTS_REQ,
 };
 
+/* Disassociation reasons (IEEE 802.15.4-2003 7.3.1.3.2) */
+
+enum ieee802154_disassoc_reason_e
+{
+  IEEE802154_DISASSOC_COORD_LEAVE  = 0x01,  /* The coordinator wishes the
+                                             * device to leave the PAN */
+  IEEE802154_DISASSOC_DEVICE_LEAVE = 0x02,  /* The device wishes to leave
+                                             * the PAN */
+};
+
 enum ieee802154_devmode_e
 {
   IEEE802154_DEVMODE_ENDPOINT = 0x00,
@@ -1054,9 +1064,9 @@ struct ieee802154_disassoc_req_s
 
   struct ieee802154_addr_s dev_addr;
 
-  /* Reason for the disassosiation */
+  /* Reason for the disassociation */
 
-  enum ieee802154_status_e disassoc_reason;
+  enum ieee802154_disassoc_reason_e disassoc_reason;
 
   uint8_t tx_indirect;        /* 0=Send Direct, 1=Send Indirect */
 
@@ -1085,9 +1095,9 @@ struct ieee802154_disassoc_ind_s
 
   struct ieee802154_addr_s dev_addr;
 
-  /* Reason for the disassosiation */
+  /* Reason for the disassociation */
 
-  enum ieee802154_status_e disassoc_reason;
+  enum ieee802154_disassoc_reason_e disassoc_reason;
 
 #ifdef CONFIG_IEEE802154_SECURITY
   /* Security information if enabled */
