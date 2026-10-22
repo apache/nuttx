@@ -53,4 +53,7 @@ void mac802154_txdone_scancmd(FAR struct ieee802154_privmac_s *priv,
 void mac802154_rx_realign(FAR struct ieee802154_privmac_s *priv,
                           FAR struct ieee802154_data_ind_s *ind);
 
+void mac802154_rx_beaconreq(FAR struct ieee802154_privmac_s *priv,
+                            FAR struct ieee802154_data_ind_s *ind);
+
 #endif /* __WIRELESS_IEEE802154__MAC802154_SCAN_H */
