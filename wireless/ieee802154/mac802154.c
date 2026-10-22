@@ -566,8 +566,8 @@ void mac802154_updatebeacon(FAR struct ieee802154_privmac_s *priv)
     }
   else
     {
-      IEEE802154_EADDRCOPY(&beacon->bf_data[beacon->bf_len],
-                           priv->addr.eaddr);
+      mac802154_copyeaddr(&beacon->bf_data[beacon->bf_len],
+                          priv->addr.eaddr);
       beacon->bf_len += IEEE802154_EADDRSIZE;
     }
 
@@ -626,8 +626,8 @@ void mac802154_updatebeacon(FAR struct ieee802154_privmac_s *priv)
       else if (txdesc->destaddr.mode == IEEE802154_ADDRMODE_EXTENDED)
         {
           pendeaddr++;
-          IEEE802154_EADDRCOPY(&beacon->bf_data[beacon->bf_len],
-                               txdesc->destaddr.eaddr);
+          mac802154_copyeaddr(&beacon->bf_data[beacon->bf_len],
+                              txdesc->destaddr.eaddr);
           beacon->bf_len += IEEE802154_EADDRSIZE;
         }
 
