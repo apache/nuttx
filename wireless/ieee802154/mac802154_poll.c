@@ -165,7 +165,8 @@ int mac802154_req_poll(MACHANDLE mac, FAR struct ieee802154_poll_req_s *req)
  * Description:
  *   Handle the completion (success/failure) of transmitting a data request
  *   command in an effort to extract data from the coordinator triggered by
- *   a POLL.request from the next highest layer
+ *   a POLL.request from the next highest layer, or automatically by a
+ *   beacon announcing pending data (macAutoRequest), which has no confirm.
  *
  * Assumptions:
  *   Called with the MAC locked.
@@ -175,8 +176,7 @@ int mac802154_req_poll(MACHANDLE mac, FAR struct ieee802154_poll_req_s *req)
 void mac802154_txdone_datareq_poll(FAR struct ieee802154_privmac_s *priv,
                                    FAR struct ieee802154_txdesc_s *txdesc)
 {
-  FAR struct ieee802154_primitive_s * primitive =
-    (FAR struct ieee802154_primitive_s *)txdesc->conf;
+  FAR struct ieee802154_primitive_s *primitive;
   enum ieee802154_status_e status;
 
   /* If the data request failed to be sent, notify the next layer
@@ -199,17 +199,21 @@ void mac802154_txdone_datareq_poll(FAR struct ieee802154_privmac_s *priv,
           status = IEEE802154_STATUS_NO_DATA;
         }
 
-      primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
-      primitive->u.pollconf.status = status;
-
       /* We are now done the operation, and can release the command */
 
       mac802154_timercancel(priv);
       mac802154_oprxdisable(priv);
+
+      if (priv->curr_op == MAC802154_OP_POLL)
+        {
+          primitive = mac802154_txdesc_takeconf(txdesc);
+          primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
+          primitive->u.pollconf.status = status;
+          mac802154_notify(priv, primitive);
+        }
+
       priv->curr_op = MAC802154_OP_NONE;
       nxsem_post(&priv->opsem);
-
-      mac802154_notify(priv, mac802154_txdesc_takeconf(txdesc));
     }
   else
     {
@@ -237,6 +241,7 @@ void mac802154_txdone_datareq_poll(FAR struct ieee802154_privmac_s *priv,
  * Description:
  *   Function registered with MAC timer that gets called via the work queue
  *   to handle a timeout for extracting a response from the Coordinator.
+ *   Only a POLL.request is confirmed, an automatic extraction just ends.
  *
  ****************************************************************************/
 
@@ -257,20 +262,23 @@ void mac802154_polltimeout(FAR void *arg)
       return;
     }
 
-  DEBUGASSERT(priv->curr_op == MAC802154_OP_POLL);
-
-  primitive = ieee802154_primitive_allocate();
-  primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
-  primitive->u.pollconf.status = IEEE802154_STATUS_NO_DATA;
+  DEBUGASSERT(priv->curr_op == MAC802154_OP_POLL ||
+              priv->curr_op == MAC802154_OP_AUTOEXTRACT);
 
   nxmutex_lock(&priv->lock);
 
-  /* We are no longer performing the poll operation */
+  if (priv->curr_op == MAC802154_OP_POLL)
+    {
+      primitive = ieee802154_primitive_allocate();
+      primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
+      primitive->u.pollconf.status = IEEE802154_STATUS_NO_DATA;
+      mac802154_notify(priv, primitive);
+    }
+
+  /* We are no longer performing the extraction */
 
   priv->curr_op = MAC802154_OP_NONE;
   nxsem_post(&priv->opsem);
   mac802154_oprxdisable(priv);
-
-  mac802154_notify(priv, primitive);
   nxmutex_unlock(&priv->lock);
 }
