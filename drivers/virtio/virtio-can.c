@@ -113,6 +113,7 @@ struct virtio_can_priv_s
 {
   struct netdev_lowerhalf_s dev;
   FAR struct virtio_device *vdev;
+  bool                      fd;   /* VIRTIO_CAN_F_CAN_FD negotiated */
   bool                      rtr;  /* VIRTIO_CAN_F_RTR_FRAMES negotiated */
   spinlock_t                vqlock[VIRTIO_CAN_NUM_VQ];
 
@@ -190,8 +191,26 @@ static size_t virtio_can_frame2wire(FAR struct virtio_can_priv_s *priv,
       FAR struct canfd_frame *cfd = (FAR struct canfd_frame *)data;
 
       canid = cfd->can_id;
-      dlen  = MIN(cfd->len, CANFD_MAX_DLEN);
-      flags = VIRTIO_CAN_FLAGS_FD;
+
+      if (cfd->flags & CANFD_FDF)
+        {
+          if (!priv->fd)
+            {
+              return 0;
+            }
+
+          dlen  = MIN(cfd->len, CANFD_MAX_DLEN);
+          flags = VIRTIO_CAN_FLAGS_FD;
+
+          if (cfd->flags & CANFD_BRS)
+            {
+              flags |= VIRTIO_CAN_FLAGS_BRS;
+            }
+        }
+      else
+        {
+          dlen = MIN(cfd->len, CAN_MAX_DLEN);
+        }
     }
   else
     {
@@ -268,9 +287,15 @@ static size_t virtio_can_wire2frame(FAR const struct virtio_can_rx_s *rx,
 
       cfd->can_id = canid;
       cfd->len    = MIN(le16toh(rx->length), CANFD_MAX_DLEN);
-      cfd->flags  = 0;
+      cfd->flags  = CANFD_FDF;
       cfd->__res0 = 0;
       cfd->__res1 = 0;
+
+      if (flags & VIRTIO_CAN_FLAGS_BRS)
+        {
+          cfd->flags |= CANFD_BRS;
+        }
+
       return sizeof(struct canfd_frame);
     }
   else
@@ -827,6 +852,7 @@ static int virtio_can_probe(FAR struct virtio_device *vdev)
                             (1UL << VIRTIO_CAN_F_CAN_FD) |
                             (1UL << VIRTIO_CAN_F_RTR_FRAMES), NULL);
   virtio_set_status(vdev, VIRTIO_CONFIG_FEATURES_OK);
+  priv->fd  = virtio_has_feature(vdev, VIRTIO_CAN_F_CAN_FD);
   priv->rtr = virtio_has_feature(vdev, VIRTIO_CAN_F_RTR_FRAMES);
 
   /* The spec requires at least one frame type to be negotiated. */
