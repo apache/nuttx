@@ -56,6 +56,11 @@ int mac802154_req_start(MACHANDLE mac,
 {
   FAR struct ieee802154_privmac_s *priv =
     (FAR struct ieee802154_privmac_s *)mac;
+  struct ieee802154_superframespec_s sfspec;
+  union ieee802154_attr_u chan;
+  uint8_t panid[IEEE802154_PANIDSIZE];
+  uint8_t addrmode;
+  uint8_t devmode;
   int ret;
 
   /* Get exclusive access to the MAC */
@@ -104,6 +109,16 @@ int mac802154_req_start(MACHANDLE mac,
       ret = -ENOTTY;
       goto errout;
     }
+
+  /* Keep the PIB attributes changed below, the start of a beacon-enabled
+   * PAN can still fail.
+   */
+
+  IEEE802154_PANIDCOPY(panid, priv->addr.panid);
+  priv->radio->getattr(priv->radio, IEEE802154_ATTR_PHY_CHAN, &chan);
+  addrmode = priv->addr.mode;
+  devmode  = priv->devmode;
+  memcpy(&sfspec, &priv->sfspec, sizeof(struct ieee802154_superframespec_s));
 
   /* Set the PANID attribute */
 
@@ -184,10 +199,24 @@ int mac802154_req_start(MACHANDLE mac,
 
       mac802154_updatebeacon(priv);
 
-      /* Tell the radio to start transmitting beacon frames */
+      /* Tell the radio to start transmitting beacon frames.  If it
+       * cannot, the superframe, device mode, address mode, channel and
+       * PAN ID are restored.
+       */
 
-      priv->radio->beaconstart(priv->radio, &priv->sfspec,
-                               &priv->beaconframe[priv->bf_ind]);
+      ret = priv->radio->beaconstart(priv->radio, &priv->sfspec,
+                                     &priv->beaconframe[priv->bf_ind]);
+      if (ret < 0)
+        {
+          memcpy(&priv->sfspec, &sfspec,
+                 sizeof(struct ieee802154_superframespec_s));
+          mac802154_setdevmode(priv, devmode);
+          priv->addr.mode = addrmode;
+          priv->radio->setattr(priv->radio, IEEE802154_ATTR_PHY_CHAN,
+                               &chan);
+          mac802154_setpanid(priv, panid);
+          goto errout;
+        }
     }
 
   nxmutex_unlock(&priv->lock);
