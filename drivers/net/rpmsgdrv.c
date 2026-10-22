@@ -176,10 +176,8 @@ net_rpmsg_drv_receive(FAR struct netdev_lowerhalf_s *dev);
 #ifdef CONFIG_NET_MCASTGROUP
 static int  net_rpmsg_drv_addmac(FAR struct netdev_lowerhalf_s *dev,
                                  FAR const uint8_t *mac);
-#ifdef CONFIG_NET_IGMP
 static int  net_rpmsg_drv_rmmac(FAR struct netdev_lowerhalf_s *dev,
                                 FAR const uint8_t *mac);
-#endif
 #endif
 #ifdef CONFIG_NETDEV_IOCTL
 static int  net_rpmsg_drv_ioctl(FAR struct netdev_lowerhalf_s *dev, int cmd,
