@@ -81,7 +81,8 @@ int mac802154_req_start(MACHANDLE mac,
     {
       /* TODO: Finish the realignment functionality */
 
-      return -ENOTTY;
+      ret = -ENOTTY;
+      goto errout;
     }
 
   /* Set the PANID attribute */
