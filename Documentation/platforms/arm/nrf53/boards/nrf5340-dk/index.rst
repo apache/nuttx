@@ -105,6 +105,37 @@ IEEE 802.15.4 MAC on the network core with the ``i8sak`` tool on
 ``/dev/ieee0`` (console on J-Link VCOM1). The application core must run a
 configuration that boots the network core, for example ``nsh_cpuapp``.
 
+ieee802154_rpmsg_cpuapp
+-----------------------
+
+IPv6 on the application core over the RPMSG net driver (``eth0``), with
+``ping6`` and the ``udp`` and ``nettest`` examples. Pair with
+``ieee802154_rpmsg_cpunet``.
+
+ieee802154_rpmsg_cpunet
+-----------------------
+
+6LoWPAN on the network core (``wpan0``) with the RPMSG net driver server
+(``eth0``) and IPv6 forwarding between the two interfaces, with ``i8sak``
+and ``ping6``. Pair with ``ieee802154_rpmsg_cpuapp``.
+
+Example, the network core is the PAN coordinator and a remote node
+associated with it got the short address ``0B:00``::
+
+  cpunet: i8 /dev/ieee0 startpan cd:ab
+  cpunet: i8 set saddr 0A:00
+  cpunet: i8 acceptassoc
+  remote: i8 /dev/ieee0 assoc -p cd:ab -s 0A:00
+  remote: ifup wpan0
+  remote: ifconfig wpan0 inet6 fd00:2::ff:fe00:b prefixlen 64 dr fd00:2::ff:fe00:a
+  cpunet: ifup wpan0
+  cpunet: ifconfig wpan0 inet6 fd00:2::ff:fe00:a prefixlen 64
+  cpunet: ifconfig eth0 inet6 fd00:1::1 prefixlen 64
+  cpunet: ifup eth0
+  cpuapp: ifconfig eth0 inet6 fd00:1::2 prefixlen 64 dr fd00:1::1
+  cpuapp: ifup eth0
+  cpuapp: ping6 fd00:2::ff:fe00:b
+
 ieee802154_starhub_cpunet
 -------------------------
 

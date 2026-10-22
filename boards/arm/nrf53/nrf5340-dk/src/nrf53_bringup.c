@@ -63,6 +63,10 @@
 #  include "nrf53_rptun.h"
 #endif
 
+#ifdef CONFIG_NET_RPMSG_DRV
+#  include <nuttx/net/rpmsgdrv.h>
+#endif
+
 #ifdef CONFIG_NRF53_PROGMEM
 #  include "nrf53_progmem.h"
 #endif
@@ -234,6 +238,13 @@ int nrf53_bringup(void)
 #else
   nrf53_rptun_init("appcore");
 #endif
+#endif
+
+#if defined(CONFIG_NRF53_APPCORE) && defined(CONFIG_NET_RPMSG_DRV)
+  if (net_rpmsg_drv_init("netcore", "eth0", NET_LL_ETHERNET) == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: net_rpmsg_drv_init() failed\n");
+    }
 #endif
 
 #if defined(CONFIG_TIMER) && defined(CONFIG_NRF53_TIMER0) && \
