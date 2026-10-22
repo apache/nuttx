@@ -1394,38 +1394,6 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
       priv->curr_op == MAC802154_OP_ASSOC ||
       priv->curr_op == MAC802154_OP_AUTOEXTRACT)
     {
-      /* If we are in promiscuous mode, we need to check if the
-       * frame is even for us first. If the address is not ours,
-       * then handle the frame like a normal transaction.
-       */
-
-      if (priv->promisc)
-        {
-          if (!IEEE802154_PANIDCMP(ind->dest.panid, priv->addr.panid))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-
-          if (ind->dest.mode == IEEE802154_ADDRMODE_SHORT &&
-              !IEEE802154_SADDRCMP(ind->dest.saddr, priv->addr.saddr))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-          else if (ind->dest.mode == IEEE802154_ADDRMODE_EXTENDED &&
-                   !IEEE802154_EADDRCMP(ind->dest.eaddr, priv->addr.eaddr))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-          else
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-        }
-
       /* If this was our extracted data, the source addressing field can only
        * be NONE if we are trying to extract data from the PAN coordinator.
        * A PAN coordinator shouldn't be sending us a frame if it wasn't
