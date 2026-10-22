@@ -1069,6 +1069,7 @@ static void mac802154_txdone_worker(FAR void *arg)
                           break;
 
                         case MAC802154_OP_POLL:
+                        case MAC802154_OP_AUTOEXTRACT:
                           mac802154_txdone_datareq_poll(priv, txdesc);
                           break;
 
