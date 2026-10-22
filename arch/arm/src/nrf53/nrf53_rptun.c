@@ -56,7 +56,7 @@
 #define VRINGS                   (2)           /* Number of vrings */
 #define VRING_ALIGN              (8)           /* Vring alignment */
 #define VRING_NR                 (8)           /* Number of descriptors */
-#define VRING_SIZE               (512)         /* Size of one descriptor */
+#define VRING_SIZE               CONFIG_NRF53_RPTUN_BUFSIZE
 
 /* This is the RPMSG default channel used with only one RPMSG channel.
  * We use the last 32kB of the App core RAM as a shared memory.

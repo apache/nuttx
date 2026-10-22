@@ -715,6 +715,21 @@ endif # NRF53_SAADC
 
 endmenu # SAADC Configuration
 
+menu "RPTUN Configuration"
+	depends on RPTUN
+
+config NRF53_RPTUN_BUFSIZE
+	int "RPMSG buffer size"
+	default 512
+	range 512 1984
+	---help---
+		Size of one RPMSG buffer.  16 buffers are allocated in the
+		32 KB shared memory region.  An IPv6 link over the RPMSG net
+		driver needs at least 1330 (1280-byte IPv6 packet, Ethernet
+		header and RPMSG headers).
+
+endmenu # RPTUN Configuration
+
 menu "RADIO Configuration"
 
 if NRF53_RADIO
