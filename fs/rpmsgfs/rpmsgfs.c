@@ -262,13 +262,38 @@ static void rpmsgfs_mkpath(FAR struct rpmsgfs_mountpt_s *fs,
                            FAR const char *relpath,
                            FAR char *path, int pathlen)
 {
+  size_t len;
+
   /* Copy base host path to output and append relative path directly.
    * Note: Both ".." segments and leading slashes are already resolved
    * by the VFS layer (_inode_canonicalize + inode_nextname) before
    * relpath reaches here.
+   *
+   * The VFS hands opendir a relpath without a leading '/', but open and
+   * friends may receive one (e.g. from a stacked fs passing its own
+   * relpath through).  Normalize: insert the separator only when the
+   * relpath lacks it, so both forms resolve to the same host path.
    */
 
   strlcpy(path, fs->fs_root, pathlen);
+
+  /* Join with exactly one separator: strip the root's trailing '/' (keep
+   * "/") and add one only when the relpath lacks it.  A doubled '//' in
+   * the host path makes the remote-side VFS resolve the prefix as a
+   * directory, and reads on it return 0.
+   */
+
+  len = strlen(path);
+  while (len > 1 && path[len - 1] == '/')
+    {
+      path[--len] = '\0';
+    }
+
+  if (relpath[0] != '\0' && relpath[0] != '/')
+    {
+      strlcat(path, "/", pathlen);
+    }
+
   strlcat(path, relpath, pathlen);
 
   while (fs->timeout > 0)
