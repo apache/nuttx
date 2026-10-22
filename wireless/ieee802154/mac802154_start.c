@@ -85,6 +85,26 @@ int mac802154_req_start(MACHANDLE mac,
       goto errout;
     }
 
+  /* Check the parameters before any PIB attribute is changed.  The
+   * SuperframeOrder range is 0 to BeaconOrder or 15 (IEEE 802.15.4-2003
+   * 7.1.14.1.1).  A beacon start of a coordinator that is not the PAN
+   * coordinator, at StartTime, is not supported.
+   */
+
+  if (req->beaconorder > 15 ||
+      (req->beaconorder < 15 && req->superframeorder > req->beaconorder &&
+       req->superframeorder != 15))
+    {
+      ret = -EINVAL;
+      goto errout;
+    }
+
+  if (req->beaconorder < 15 && !req->pancoord)
+    {
+      ret = -ENOTTY;
+      goto errout;
+    }
+
   /* Set the PANID attribute */
 
   mac802154_setpanid(priv, req->panid);
@@ -114,12 +134,6 @@ int mac802154_req_start(MACHANDLE mac,
 
   /* Set the beacon order */
 
-  if (req->beaconorder > 15)
-    {
-      ret = -EINVAL;
-      goto errout;
-    }
-
   priv->sfspec.beaconorder = req->beaconorder;
 
   /* The value of macSuperframeOrder shall be ignored if
@@ -129,12 +143,6 @@ int mac802154_req_start(MACHANDLE mac,
   if (priv->sfspec.beaconorder < 15)
     {
       /* Set the superframe order */
-
-      if (req->superframeorder > 15)
-        {
-          ret = -EINVAL;
-          goto errout;
-        }
 
       priv->sfspec.sforder = req->superframeorder;
     }
@@ -168,24 +176,14 @@ int mac802154_req_start(MACHANDLE mac,
        * the StartTime parameter and begins beacon transmissions immediately.
        */
 
-      if (req->pancoord)
-        {
-          /* Update the beacon frame to start sending */
+      /* Update the beacon frame to start sending */
 
-          mac802154_updatebeacon(priv);
+      mac802154_updatebeacon(priv);
 
-          /* Tell the radio to start transmitting beacon frames */
+      /* Tell the radio to start transmitting beacon frames */
 
-          priv->radio->beaconstart(priv->radio, &priv->sfspec,
-                                   &priv->beaconframe[priv->bf_ind]);
-        }
-      else
-        {
-          /* TODO: Finish non-PAN coordinator delayed start */
-
-          ret = -ENOTTY;
-          goto errout;
-        }
+      priv->radio->beaconstart(priv->radio, &priv->sfspec,
+                               &priv->beaconframe[priv->bf_ind]);
     }
 
   nxmutex_unlock(&priv->lock);
