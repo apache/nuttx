@@ -136,8 +136,8 @@ int mac802154_req_start(MACHANDLE mac,
 
   priv->sfspec.beaconorder = req->beaconorder;
 
-  /* The value of macSuperframeOrder shall be ignored if
-   * macBeaconOrder = 15. pg. 19
+  /* The SuperframeOrder parameter is ignored if macBeaconOrder is 15 and
+   * macSuperframeOrder is set to 15 too (IEEE 802.15.4-2003 7.1.14.1.3).
    */
 
   if (priv->sfspec.beaconorder < 15)
@@ -145,6 +145,10 @@ int mac802154_req_start(MACHANDLE mac,
       /* Set the superframe order */
 
       priv->sfspec.sforder = req->superframeorder;
+    }
+  else
+    {
+      priv->sfspec.sforder = 15;
     }
 
   if (req->pancoord)
