@@ -91,6 +91,19 @@ ieee802154_mac
 
 IEEE 802.15.4 MAC with the ``i8sak`` tool on ``/dev/ieee0``.
 
+ieee802154_starhub
+------------------
+
+6LoWPAN star hub (``wpan0``), run on the PAN coordinator. It forwards
+packets between the ``ieee802154_starpoint`` nodes. Applications as in
+``ieee802154_6lowpan``.
+
+ieee802154_starpoint
+--------------------
+
+6LoWPAN star point (``wpan0``). It sends all packets to the PAN
+coordinator it associated with. Applications as in ``ieee802154_6lowpan``.
+
 Flash & Debug
 =============
 
