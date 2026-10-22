@@ -69,7 +69,7 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
     (FAR struct ieee802154_privmac_s *)mac;
   int ret;
 
-  if (req->duration > 15 || req->numchan < 0 || req->numchan > 15)
+  if (req->duration > 15 || req->numchan == 0 || req->numchan > 15)
     {
       ret = -EINVAL;
       goto errout;
@@ -87,8 +87,6 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
       goto errout;
     }
 
-  priv->curr_op = MAC802154_OP_SCAN;
-
   /* Get exclusive access to the MAC */
 
   ret = nxmutex_lock(&priv->lock);
@@ -97,6 +95,8 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
       nxsem_post(&priv->opsem);
       goto errout;
     }
+
+  priv->curr_op = MAC802154_OP_SCAN;
 
   /* Copy the request so we have a reference */
 
@@ -187,6 +187,7 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
   return OK;
 
 errout_with_lock:
+  priv->curr_op = MAC802154_OP_NONE;
   nxmutex_unlock(&priv->lock);
   nxsem_post(&priv->opsem);
 errout:
