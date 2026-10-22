@@ -314,6 +314,9 @@ struct ieee802154_privmac_s
 int  mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
                             FAR struct ieee802154_txdesc_s **txdesc);
 
+int  mac802154_txdesc_tryalloc(FAR struct ieee802154_privmac_s *priv,
+                               FAR struct ieee802154_txdesc_s **txdesc);
+
 void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
                              FAR struct ieee802154_txdesc_s *txdesc);
 

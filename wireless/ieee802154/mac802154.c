@@ -166,6 +166,40 @@ static void mac802154_resetqueues(FAR struct ieee802154_privmac_s *priv)
 }
 
 /****************************************************************************
+ * Name: mac802154_txdesc_take
+ *
+ * Description:
+ *   Unlink a tx descriptor reserved from txdesc_sem and allocate its data
+ *   confirmation primitive.
+ *
+ * Assumptions:
+ *   priv MAC struct is locked when calling.
+ *
+ ****************************************************************************/
+
+static void mac802154_txdesc_take(FAR struct ieee802154_privmac_s *priv,
+                                  FAR struct ieee802154_txdesc_s **txdesc)
+{
+  FAR struct ieee802154_primitive_s *primitive;
+
+  *txdesc =
+    (FAR struct ieee802154_txdesc_s *)sq_remfirst(&priv->txdesc_queue);
+
+  /* The primitive for the data confirmation is allocated together with the
+   * tx descriptor, but not freed together.
+   */
+
+  primitive = ieee802154_primitive_allocate();
+
+  (*txdesc)->purgetime = 0;
+  (*txdesc)->retrycount = priv->maxretries;
+  (*txdesc)->indirect = false;
+  (*txdesc)->internal = false;
+
+  (*txdesc)->conf = &primitive->u.dataconf;
+}
+
+/****************************************************************************
  * Name: mac802154_txdesc_pool
  *
  * Description:
@@ -187,7 +221,6 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
                            FAR struct ieee802154_txdesc_s **txdesc)
 {
   int ret;
-  FAR struct ieee802154_primitive_s *primitive;
 
   /* Try and take a count from the semaphore.  If this succeeds, we have
    * "reserved" the structure, but still need to unlink it from the free
@@ -196,12 +229,7 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
    */
 
   ret = nxsem_trywait(&priv->txdesc_sem);
-  if (ret == OK)
-    {
-      *txdesc =
-        (FAR struct ieee802154_txdesc_s *)sq_remfirst(&priv->txdesc_queue);
-    }
-  else
+  if (ret < 0)
     {
       /* Unlock MAC so that other work can be done to free a notification */
 
@@ -234,27 +262,37 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
           nxsem_post(&priv->txdesc_sem);
           return ret;
         }
-
-      /* We can now safely unlink the next structure from the free list */
-
-      *txdesc =
-        (FAR struct ieee802154_txdesc_s *)sq_remfirst(&priv->txdesc_queue);
     }
 
-  /* We have now successfully allocated the tx descriptor.  Now we need to
-   * allocate the primitive for the data confirmation that gets passed along
-   * with the tx descriptor. These are allocated together, but not freed
-   * together.
-   */
+  mac802154_txdesc_take(priv, txdesc);
+  return OK;
+}
 
-  primitive = ieee802154_primitive_allocate();
+/****************************************************************************
+ * Name: mac802154_txdesc_tryalloc
+ *
+ * Description:
+ *   Allocate a tx descriptor like mac802154_txdesc_alloc() without waiting
+ *   and without releasing the MAC.  Used by the work queue handlers, which
+ *   would otherwise wait for the TX done worker to free a descriptor.
+ *
+ * Returned Value:
+ *   OK, or -EAGAIN if no tx descriptor is free.
+ *
+ * Assumptions:
+ *   priv MAC struct is locked when calling.
+ *
+ ****************************************************************************/
 
-  (*txdesc)->purgetime = 0;
-  (*txdesc)->retrycount = priv->maxretries;
-  (*txdesc)->indirect = false;
-  (*txdesc)->internal = false;
+int mac802154_txdesc_tryalloc(FAR struct ieee802154_privmac_s *priv,
+                              FAR struct ieee802154_txdesc_s **txdesc)
+{
+  if (nxsem_trywait(&priv->txdesc_sem) < 0)
+    {
+      return -EAGAIN;
+    }
 
-  (*txdesc)->conf = &primitive->u.dataconf;
+  mac802154_txdesc_take(priv, txdesc);
   return OK;
 }
 
@@ -1853,9 +1891,14 @@ static void mac802154_rxdatareq(FAR struct ieee802154_privmac_s *priv,
                       IEEE802154_FRAMECTRL_SHIFT_SADDR);
     }
 
-  /* Allocate the txdesc, waiting if necessary, allow interruptions */
+  /* Without a free tx descriptor the device times out waiting */
 
-  mac802154_txdesc_alloc(priv, &txdesc);
+  if (mac802154_txdesc_tryalloc(priv, &txdesc) < 0)
+    {
+      iob_free(iob);
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
 
   txdesc->frame = iob;
   txdesc->frametype = IEEE802154_FRAME_DATA;
@@ -2232,17 +2275,22 @@ static void mac802154_rxbeaconframe(FAR struct ieee802154_privmac_s *priv,
 
       if (priv->curr_op == MAC802154_OP_ASSOC && pending_eaddr)
         {
-          mac802154_txdesc_alloc(priv, &respdesc);
-          mac802154_createdatareq(priv, &priv->pandesc.coordaddr,
-                                 IEEE802154_ADDRMODE_EXTENDED, respdesc);
+          /* Without a free tx descriptor the association times out */
 
-          /* Link the transaction into the CSMA transaction list */
+          if (mac802154_txdesc_tryalloc(priv, &respdesc) == OK)
+            {
+              mac802154_createdatareq(priv, &priv->pandesc.coordaddr,
+                                      IEEE802154_ADDRMODE_EXTENDED,
+                                      respdesc);
 
-          sq_addlast((FAR sq_entry_t *)respdesc, &priv->csma_queue);
+              /* Link the transaction into the CSMA transaction list */
 
-          /* Notify the radio driver that there is data available */
+              sq_addlast((FAR sq_entry_t *)respdesc, &priv->csma_queue);
 
-          priv->radio->txnotify(priv->radio, false);
+              /* Notify the radio driver that there is data available */
+
+              priv->radio->txnotify(priv->radio, false);
+            }
         }
       else
         {
@@ -2262,13 +2310,13 @@ static void mac802154_rxbeaconframe(FAR struct ieee802154_privmac_s *priv,
               /* If we have data pending for us, attempt to extract it.  If
                * for some reason we have data pending under our short
                * address and our extended address, let the short address
-               * arbitrarily take precedence
+               * arbitrarily take precedence.  Without a free tx descriptor
+               * the next beacon tries again.
                */
 
-              if (pending_saddr | pending_eaddr)
+              if ((pending_saddr | pending_eaddr) &&
+                  mac802154_txdesc_tryalloc(priv, &respdesc) == OK)
                 {
-                  mac802154_txdesc_alloc(priv, &respdesc);
-
                   if (priv->curr_op == MAC802154_OP_NONE)
                     {
                       int sval;
