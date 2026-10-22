@@ -172,8 +172,11 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
         break;
       case IEEE802154_SCANTYPE_ORPHAN:
         {
-          ret = -ENOTTY;
-          goto errout_with_lock;
+          wlinfo("MLME: Starting Orphan Scan\n");
+
+          mac802154_setchpage(priv, req->chpage);
+          mac802154_setchannel(priv, req->channels[priv->scanindex]);
+          mac802154_scanchannel(priv);
         }
         break;
       default:
@@ -368,7 +371,7 @@ bool mac802154_edscan_onresult(FAR struct ieee802154_privmac_s *priv,
  *
  * Description:
  *   Handle the transmission of the beacon request command of an active
- *   scan.
+ *   scan or of the orphan notification command of an orphan scan.
  *
  * Assumptions:
  *   Called with the MAC locked.
@@ -392,18 +395,116 @@ void mac802154_txdone_scancmd(FAR struct ieee802154_privmac_s *priv,
   if (status == IEEE802154_STATUS_SUCCESS)
     {
       /* The device shall then enable its receiver for at most
-       * [aBaseSuperframeDuration * (2n + 1)] symbols
-       * (IEEE 802.15.4-2003 7.5.2.1.2).
+       * [aBaseSuperframeDuration * (2n + 1)] symbols, or aResponseWaitTime
+       * symbols for an orphan scan (IEEE 802.15.4-2003 7.5.2.1.2,
+       * 7.5.2.1.4).
        */
 
       mac802154_oprxenable(priv);
-      mac802154_timerstart(priv, priv->scansymdur, mac802154_scantimeout);
+
+      if (priv->currscan.type == IEEE802154_SCANTYPE_ORPHAN)
+        {
+          mac802154_timerstart(priv, priv->resp_waittime *
+                               IEEE802154_BASE_SUPERFRAME_DURATION,
+                               mac802154_scantimeout);
+        }
+      else
+        {
+          mac802154_timerstart(priv, priv->scansymdur,
+                               mac802154_scantimeout);
+        }
     }
   else
     {
       priv->scanskip |= 1 << priv->scanindex;
       mac802154_scannext(priv);
     }
+}
+
+/****************************************************************************
+ * Name: mac802154_rx_realign
+ *
+ * Description:
+ *   Function called from the generic RX Frame worker to handle the
+ *   reception of a Coordinator Realignment MAC command frame.  It ends an
+ *   orphan scan and updates the MAC PIB with the PAN information
+ *   (IEEE 802.15.4-2003 7.5.4.3).
+ *
+ ****************************************************************************/
+
+void mac802154_rx_realign(FAR struct ieee802154_privmac_s *priv,
+                          FAR struct ieee802154_data_ind_s *ind)
+{
+  FAR struct iob_s *iob = ind->frame;
+  uint8_t panid[IEEE802154_PANIDSIZE];
+  uint8_t coordsaddr[IEEE802154_SADDRSIZE];
+  uint8_t saddr[IEEE802154_SADDRSIZE];
+  uint8_t chan;
+
+  /* A realignment to an orphaned device is sent to its extended address,
+   * a broadcast one announces a change of the PAN configuration and is
+   * not supported.  PAN Identifier, Coordinator Short Address, Logical
+   * Channel and Short Address fields follow (IEEE 802.15.4-2003 7.3.2.5).
+   */
+
+  if (ind->src.mode != IEEE802154_ADDRMODE_EXTENDED ||
+      ind->dest.mode != IEEE802154_ADDRMODE_EXTENDED ||
+      !IEEE802154_EADDRCMP(ind->dest.eaddr, priv->addr.eaddr) ||
+      iob->io_len - iob->io_offset < 7)
+    {
+      return;
+    }
+
+  nxmutex_lock(&priv->lock);
+
+  /* Only an orphan scan waits for the realignment */
+
+  if (priv->curr_op != MAC802154_OP_SCAN ||
+      priv->currscan.type != IEEE802154_SCANTYPE_ORPHAN)
+    {
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
+
+  mac802154_takepanid(iob, panid);
+  mac802154_takesaddr(iob, coordsaddr);
+  chan = iob->io_data[iob->io_offset++];
+  mac802154_takesaddr(iob, saddr);
+
+  mac802154_setpanid(priv, panid);
+  mac802154_setcoordsaddr(priv, coordsaddr);
+  mac802154_setcoordeaddr(priv, ind->src.eaddr);
+  mac802154_setsaddr(priv, saddr);
+
+  if (IEEE802154_SADDRCMP(coordsaddr, IEEE802154_SADDR_BCAST))
+    {
+      priv->pandesc.coordaddr.mode = IEEE802154_ADDRMODE_EXTENDED;
+    }
+  else
+    {
+      priv->pandesc.coordaddr.mode = IEEE802154_ADDRMODE_SHORT;
+    }
+
+  IEEE802154_PANIDCOPY(priv->pandesc.coordaddr.panid, panid);
+
+  if (IEEE802154_SADDRCMP(saddr, IEEE802154_SADDR_BCAST))
+    {
+      priv->addr.mode = IEEE802154_ADDRMODE_EXTENDED;
+    }
+  else
+    {
+      priv->addr.mode = IEEE802154_ADDRMODE_SHORT;
+    }
+
+  priv->isassoc = true;
+
+  mac802154_setchannel(priv, chan);
+
+  /* The orphan scan terminates, this channel was scanned */
+
+  priv->scanindex++;
+  mac802154_scanfinish(priv, IEEE802154_STATUS_SUCCESS);
+  nxmutex_unlock(&priv->lock);
 }
 
 /****************************************************************************
@@ -414,8 +515,9 @@ void mac802154_txdone_scancmd(FAR struct ieee802154_privmac_s *priv,
  * Name: mac802154_scancmd
  *
  * Description:
- *   Send the beacon request command of an active scan
- *   (IEEE 802.15.4-2003 7.3.2.4).
+ *   Send the beacon request command of an active scan, or the orphan
+ *   notification command of an orphan scan (IEEE 802.15.4-2003 7.3.2.4,
+ *   7.3.2.3).
  *
  * Returned Value:
  *   OK, or -EAGAIN if no tx descriptor is free.
@@ -442,6 +544,12 @@ static int mac802154_scancmd(FAR struct ieee802154_privmac_s *priv)
   iob->io_data[1] = 0;
   IEEE802154_SETFTYPE(iob->io_data, 0, IEEE802154_FRAME_COMMAND);
   IEEE802154_SETDADDRMODE(iob->io_data, 0, IEEE802154_ADDRMODE_SHORT);
+
+  if (priv->currscan.type == IEEE802154_SCANTYPE_ORPHAN)
+    {
+      IEEE802154_SETSADDRMODE(iob->io_data, 0, IEEE802154_ADDRMODE_EXTENDED);
+    }
+
   iob->io_len = 2;
 
   iob->io_data[iob->io_len++] = priv->dsn++;
@@ -449,7 +557,18 @@ static int mac802154_scancmd(FAR struct ieee802154_privmac_s *priv)
   mac802154_putpanid(iob, IEEE802154_PANID_UNSPEC);
   mac802154_putsaddr(iob, IEEE802154_SADDR_UNSPEC);
 
-  iob->io_data[iob->io_len++] = IEEE802154_CMD_BEACON_REQ;
+  if (priv->currscan.type == IEEE802154_SCANTYPE_ORPHAN)
+    {
+      /* Both PAN IDs are the broadcast PAN ID, not compressed */
+
+      mac802154_putpanid(iob, IEEE802154_PANID_UNSPEC);
+      mac802154_puteaddr(iob, priv->addr.eaddr);
+      iob->io_data[iob->io_len++] = IEEE802154_CMD_ORPHAN_NOT;
+    }
+  else
+    {
+      iob->io_data[iob->io_len++] = IEEE802154_CMD_BEACON_REQ;
+    }
 
   txdesc->frame = iob;
   txdesc->frametype = IEEE802154_FRAME_COMMAND;
@@ -469,8 +588,8 @@ static int mac802154_scancmd(FAR struct ieee802154_privmac_s *priv)
  * Name: mac802154_scanchannel
  *
  * Description:
- *   Scan the current channel of an active or passive scan.  A channel whose
- *   beacon request is not sent is not scanned.
+ *   Scan the current channel of an active, passive or orphan scan.  A
+ *   channel whose scan command is not sent is not scanned.
  *
  * Assumptions:
  *   Called with the MAC locked.
@@ -479,7 +598,8 @@ static int mac802154_scancmd(FAR struct ieee802154_privmac_s *priv)
 
 static void mac802154_scanchannel(FAR struct ieee802154_privmac_s *priv)
 {
-  if (priv->currscan.type == IEEE802154_SCANTYPE_ACTIVE)
+  if (priv->currscan.type == IEEE802154_SCANTYPE_ACTIVE ||
+      priv->currscan.type == IEEE802154_SCANTYPE_ORPHAN)
     {
       /* The receiver is enabled once the command is sent */
 
