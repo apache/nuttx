@@ -143,6 +143,8 @@ Device Information in procfs
 
 With ``CONFIG_USBHOST_PROCFS=y`` every enumerated device is listed under
 ``/proc/usb``, in the layout Linux uses under ``/sys/bus/usb/devices``.
+The ``lsusb`` command (:doc:`/applications/system/lsusb/index`) reads this
+directory.
 
 Each device holding a USB address has a directory named
 ``<bus>-<devpath>``, where ``devpath`` is the dot-separated path of port
