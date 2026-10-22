@@ -1401,25 +1401,23 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
        * to NONE, we process it as our extracted frame
        */
 
-      if (ind->src.mode != priv->cmd_destaddr.mode)
+      if (ind->src.mode != IEEE802154_ADDRMODE_NONE &&
+          ind->src.mode != priv->cmd_destaddr.mode)
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                 ind);
+          goto notify;
         }
 
       if (ind->src.mode == IEEE802154_ADDRMODE_SHORT &&
           !IEEE802154_SADDRCMP(ind->src.saddr,
                                priv->cmd_destaddr.saddr))
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                  ind);
+          goto notify;
         }
       else if (ind->src.mode == IEEE802154_ADDRMODE_EXTENDED &&
                !IEEE802154_EADDRCMP(ind->src.eaddr,
                                     priv->cmd_destaddr.eaddr))
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                 ind);
+          goto notify;
         }
 
       /* If we've gotten this far, the frame is our extracted data. Cancel
@@ -1481,12 +1479,16 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
           ieee802154_primitive_free(
             (FAR struct ieee802154_primitive_s *)ind);
         }
-    }
-  else
-    {
-      mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)ind);
+
+      nxmutex_unlock(&priv->lock);
+      return;
     }
 
+notify:
+
+  /* Not extracted data, handle the frame like a normal transaction */
+
+  mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)ind);
   nxmutex_unlock(&priv->lock);
 }
 
