@@ -133,6 +133,11 @@ struct ieee802154_privmac_s
 
   uint8_t scanindex;
   uint8_t edlist[15];
+  uint16_t scanskip;              /* Channels not scanned, bit per index */
+
+  /* The beacon request or orphan notification of the current scan */
+
+  FAR struct ieee802154_txdesc_s *scancmd;
   uint8_t npandesc;
   struct ieee802154_pandesc_s pandescs[MAC802154_NPANDESC];
   uint8_t panidbeforescan[IEEE802154_PANIDSIZE];

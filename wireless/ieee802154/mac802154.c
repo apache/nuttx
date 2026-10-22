@@ -1133,6 +1133,10 @@ static void mac802154_txdone_worker(FAR void *arg)
                     mac802154_txdone_disassoc(priv, txdesc);
                     break;
 
+                  case IEEE802154_CMD_BEACON_REQ:
+                    mac802154_txdone_scancmd(priv, txdesc);
+                    break;
+
                   case IEEE802154_CMD_DATA_REQ:
                     /* Data requests can be sent for 3 different reasons.
                      *
