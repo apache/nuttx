@@ -83,8 +83,8 @@ Stop advertising with ``bt bnep0 advertise stop`` before restarting it with
 ieee802154_6lowpan
 ------------------
 
-6LoWPAN over the IEEE 802.15.4 MAC (``wpan0``), with the ``udp`` and
-``nettest`` examples.
+6LoWPAN over the IEEE 802.15.4 MAC (``wpan0``), with ``ping6`` and the
+``udp`` and ``nettest`` examples.
 
 ieee802154_mac
 --------------

@@ -94,8 +94,9 @@ ieee802154_6lowpan_cpunet
 -------------------------
 
 6LoWPAN over the IEEE 802.15.4 MAC on the network core (``wpan0``), with
-the ``udp`` and ``nettest`` examples. The application core must run a
-configuration that boots the network core, for example ``nsh_cpuapp``.
+``ping6`` and the ``udp`` and ``nettest`` examples. The application core
+must run a configuration that boots the network core, for example
+``nsh_cpuapp``.
 
 ieee802154_mac_cpunet
 ---------------------
