@@ -1296,6 +1296,12 @@ struct ieee802154_orphan_resp_s
 
   uint8_t orphan_addr[8];
 
+  /* Short address allocated to the orphaned device */
+
+  uint8_t short_addr[IEEE802154_SADDRSIZE];
+
+  bool assoc_member;          /* Orphan associated with this coordinator */
+
 #ifdef CONFIG_IEEE802154_SECURITY
   /* Security information if enabled */
 
