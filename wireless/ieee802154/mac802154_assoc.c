@@ -754,6 +754,19 @@ void mac802154_rx_assocresp(FAR struct ieee802154_privmac_s *priv,
       return;
     }
 
+  /* The response comes from the extended address of the coordinator the
+   * request was sent to (IEEE 802.15.4-2003 7.3.1.2.1)
+   */
+
+  if (ind->src.mode != IEEE802154_ADDRMODE_EXTENDED ||
+      (priv->cmd_destaddr.mode == IEEE802154_ADDRMODE_EXTENDED &&
+       !IEEE802154_EADDRCMP(ind->src.eaddr, priv->cmd_destaddr.eaddr)))
+    {
+      wlinfo("Ignoring association response of another coordinator\n");
+
+      return;
+    }
+
   /* Cancel the timeout used if we didn't get a response */
 
   mac802154_timercancel(priv);
@@ -796,15 +809,7 @@ void mac802154_rx_assocresp(FAR struct ieee802154_privmac_s *priv,
   if (primitive->u.assocconf.status == IEEE802154_STATUS_SUCCESS)
     {
       priv->isassoc = true;
-
-      /* The response is sent from the coordinator extended address
-       * (IEEE 802.15.4-2003 7.3.1.2.1)
-       */
-
-      if (ind->src.mode == IEEE802154_ADDRMODE_EXTENDED)
-        {
-          mac802154_setcoordeaddr(priv, ind->src.eaddr);
-        }
+      mac802154_setcoordeaddr(priv, ind->src.eaddr);
     }
   else
     {
