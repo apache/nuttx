@@ -799,6 +799,7 @@ static void mac802154_purge_worker(FAR void *arg)
 {
   FAR struct ieee802154_privmac_s *priv =
     (FAR struct ieee802154_privmac_s *)arg;
+  FAR struct ieee802154_primitive_s *primitive;
   FAR struct ieee802154_txdesc_s *txdesc;
 
   /* Get exclusive access to the driver structure.  We don't care about any
@@ -831,7 +832,17 @@ static void mac802154_purge_worker(FAR void *arg)
 
           sq_remfirst(&priv->indirect_queue);
 
-          /* Free the tx descriptor with the frame and the confirm */
+          /* A purged data frame is confirmed with TRANSACTION_EXPIRED */
+
+          if (txdesc->frametype == IEEE802154_FRAME_DATA)
+            {
+              txdesc->conf->status = IEEE802154_STATUS_TRANSACTION_EXPIRED;
+              primitive = mac802154_txdesc_takeconf(txdesc);
+              primitive->type = IEEE802154_PRIMITIVE_CONF_DATA;
+              mac802154_notify(priv, primitive);
+            }
+
+          /* Free the tx descriptor with the frame and an unused confirm */
 
           mac802154_txdesc_free(priv, txdesc);
           priv->beaconupdate = true;
