@@ -26,13 +26,8 @@
 
 #include <nuttx/config.h>
 
-#include <stdlib.h>
-#include <assert.h>
-#include <errno.h>
-#include <nuttx/debug.h>
-#include <string.h>
-
 #include "mac802154.h"
+#include "mac802154_internal.h"
 
 #include <nuttx/wireless/ieee802154/ieee802154_mac.h>
 
@@ -45,22 +40,64 @@
  *
  * Description:
  *   The MCPS-PURGE.request primitive allows the next higher layer to purge
- *   an MSDU from the transaction queue. Confirmation is returned via
- *   the struct mac802154_maccb_s->conf_purge callback.
+ *   an MSDU from the transaction queue.
  *
  *   NOTE: The standard specifies that confirmation should be indicated via
- *   the asynchronous MLME-PURGE.confirm primitive.  However, in our
+ *   the asynchronous MCPS-PURGE.confirm primitive.  However, in our
  *   implementation we synchronously return the status from the request.
- *   Therefore, we merge the functionality of the MLME-PURGE.request and
- *   MLME-PURGE.confirm primitives together.
+ *   Therefore, we merge the functionality of the MCPS-PURGE.request and
+ *   MCPS-PURGE.confirm primitives together.
+ *
+ * Returned Value:
+ *   IEEE802154_STATUS_SUCCESS or IEEE802154_STATUS_INVALID_HANDLE
+ *   (IEEE 802.15.4-2003 7.1.1.4.3),
+ *   a negated errno value on failure.
  *
  ****************************************************************************/
 
 int mac802154_req_purge(MACHANDLE mac, uint8_t msdu_handle)
 {
-#if 0
   FAR struct ieee802154_privmac_s *priv =
     (FAR struct ieee802154_privmac_s *)mac;
-#endif
-  return -ENOTTY;
+  FAR struct ieee802154_txdesc_s *txdesc;
+  int ret;
+
+  ret = nxmutex_lock(&priv->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* The transaction queue holds the indirect transactions */
+
+  txdesc = (FAR struct ieee802154_txdesc_s *)sq_peek(&priv->indirect_queue);
+  while (txdesc != NULL)
+    {
+      if (txdesc->frametype == IEEE802154_FRAME_DATA &&
+          txdesc->conf->handle == msdu_handle)
+        {
+          break;
+        }
+
+      txdesc = (FAR struct ieee802154_txdesc_s *)
+                 sq_next((FAR sq_entry_t *)txdesc);
+    }
+
+  if (txdesc == NULL)
+    {
+      nxmutex_unlock(&priv->lock);
+      return IEEE802154_STATUS_INVALID_HANDLE;
+    }
+
+  sq_rem((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+
+  mac802154_txdesc_free(priv, txdesc);
+
+  if (priv->sfspec.beaconorder < 15)
+    {
+      priv->beaconupdate = true;
+    }
+
+  nxmutex_unlock(&priv->lock);
+  return IEEE802154_STATUS_SUCCESS;
 }

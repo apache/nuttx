@@ -52,7 +52,8 @@
  *   arg - The argument for the IOCTL command
  *
  * Returned Value:
- *   OK on success; Negated errno on failure.
+ *   OK on success; Negated errno on failure.  The purge request returns
+ *   the MCPS-PURGE.confirm status instead.
  *
  ****************************************************************************/
 
@@ -138,6 +139,11 @@ int mac802154_ioctl(MACHANDLE mac, int cmd, unsigned long arg)
           case MAC802154IOC_MLME_POLL_REQUEST:
             {
               ret = mac802154_req_poll(mac, &macarg->pollreq);
+            }
+            break;
+          case MAC802154IOC_MCPS_PURGE_REQUEST:
+            {
+              ret = mac802154_req_purge(mac, macarg->purgereq.msdu_handle);
             }
             break;
           default:
