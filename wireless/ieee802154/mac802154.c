@@ -244,6 +244,7 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
 
   (*txdesc)->purgetime = 0;
   (*txdesc)->retrycount = priv->maxretries;
+  (*txdesc)->indirect = false;
 
   (*txdesc)->conf = &primitive->u.dataconf;
   return OK;
@@ -683,6 +684,7 @@ void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
    */
 
   sq_addlast((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+  txdesc->indirect = true;
   txdesc->retrycount = 0;
 
   /* Update the timestamp for purging the transaction */
@@ -731,6 +733,54 @@ void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
       work_queue(HPWORK, &priv->purge_work, mac802154_purge_worker,
                 (FAR void *)priv, ticks);
     }
+}
+
+/****************************************************************************
+ * Name: mac802154_requeueindirect
+ *
+ * Description:
+ *   Put an indirect transaction whose transmission failed back in the
+ *   indirect list, ordered by its purge time (IEEE 802.15.4-2003 7.5.6.5).
+ *
+ * Assumptions:
+ *   Called with the MAC locked
+ *
+ ****************************************************************************/
+
+static void mac802154_requeueindirect(FAR struct ieee802154_privmac_s *priv,
+                                      FAR struct ieee802154_txdesc_s *txdesc)
+{
+  FAR struct ieee802154_txdesc_s *prev = NULL;
+  FAR struct ieee802154_txdesc_s *next;
+
+  next = (FAR struct ieee802154_txdesc_s *)sq_peek(&priv->indirect_queue);
+  while (next != NULL && next->purgetime <= txdesc->purgetime)
+    {
+      prev = next;
+      next = (FAR struct ieee802154_txdesc_s *)
+               sq_next((FAR sq_entry_t *)next);
+    }
+
+  if (prev == NULL)
+    {
+      sq_addfirst((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+    }
+  else
+    {
+      sq_addafter((FAR sq_entry_t *)prev, (FAR sq_entry_t *)txdesc,
+                  &priv->indirect_queue);
+    }
+
+  if (priv->sfspec.beaconorder < 15)
+    {
+      priv->beaconupdate = true;
+    }
+
+  /* The purge worker reschedules itself for the first transaction */
+
+  work_cancel(HPWORK, &priv->purge_work);
+  work_queue(HPWORK, &priv->purge_work, mac802154_purge_worker,
+             (FAR void *)priv, 0);
 }
 
 /****************************************************************************
@@ -947,6 +997,15 @@ static void mac802154_txdone_worker(FAR void *arg)
 
       wlinfo("Tx status: %s\n",
              g_ieee802154_status_string[txdesc->conf->status]);
+
+      /* An unacknowledged indirect frame stays pending */
+
+      if (txdesc->indirect &&
+          txdesc->conf->status == IEEE802154_STATUS_NO_ACK)
+        {
+          mac802154_requeueindirect(priv, txdesc);
+          continue;
+        }
 
       switch (txdesc->frametype)
         {
