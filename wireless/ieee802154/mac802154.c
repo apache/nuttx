@@ -127,7 +127,7 @@ static void mac802154_rxcmdextract(FAR struct ieee802154_privmac_s *priv,
 static void mac802154_extractdone(FAR struct ieee802154_privmac_s *priv,
                                   enum ieee802154_status_e status);
 static bool mac802154_scanreject(FAR struct ieee802154_privmac_s *priv,
-                                 uint8_t ftype);
+                                 FAR struct iob_s *iob, uint8_t ftype);
 
 static void mac802154_notify_worker(FAR void *arg);
 
@@ -1136,6 +1136,7 @@ static void mac802154_txdone_worker(FAR void *arg)
                     break;
 
                   case IEEE802154_CMD_BEACON_REQ:
+                  case IEEE802154_CMD_ORPHAN_NOT:
                     mac802154_txdone_scancmd(priv, txdesc);
                     break;
 
@@ -1293,12 +1294,13 @@ static bool mac802154_mhrvalid(FAR struct iob_s *iob)
  * Description:
  *   Check if a received frame is discarded by the scan in progress: all
  *   frames during an ED scan, all but beacons during an active or passive
- *   scan (IEEE 802.15.4-2003 7.5.2.1).
+ *   scan, all but coordinator realignment commands during an orphan scan
+ *   (IEEE 802.15.4-2003 7.5.2.1).
  *
  ****************************************************************************/
 
 static bool mac802154_scanreject(FAR struct ieee802154_privmac_s *priv,
-                                 uint8_t ftype)
+                                 FAR struct iob_s *iob, uint8_t ftype)
 {
   bool reject = false;
 
@@ -1315,6 +1317,12 @@ static bool mac802154_scanreject(FAR struct ieee802154_privmac_s *priv,
           case IEEE802154_SCANTYPE_ACTIVE:
           case IEEE802154_SCANTYPE_PASSIVE:
             reject = ftype != IEEE802154_FRAME_BEACON;
+            break;
+
+          case IEEE802154_SCANTYPE_ORPHAN:
+            reject = ftype != IEEE802154_FRAME_COMMAND ||
+                     iob->io_data[iob->io_offset] !=
+                     IEEE802154_CMD_COORD_REALIGN;
             break;
 
           default:
@@ -1467,7 +1475,7 @@ static void mac802154_rxframe_worker(FAR void *arg)
       ftype = (*frame_ctrl & IEEE802154_FRAMECTRL_FTYPE) >>
               IEEE802154_FRAMECTRL_SHIFT_FTYPE;
 
-      if (mac802154_scanreject(priv, ftype))
+      if (mac802154_scanreject(priv, iob, ftype))
         {
           ieee802154_primitive_free((FAR struct ieee802154_primitive_s *)
                                     ind);
@@ -1532,6 +1540,7 @@ static void mac802154_rxframe_worker(FAR void *arg)
 
                   case IEEE802154_CMD_COORD_REALIGN:
                     wlinfo("Coord realign received\n");
+                    mac802154_rx_realign(priv, ind);
                     break;
 
                   case IEEE802154_CMD_GTS_REQ:
