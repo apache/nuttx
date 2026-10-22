@@ -119,6 +119,12 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
                                   FAR struct ieee802154_data_ind_s *ind);
 static void mac802154_rxbeaconframe(FAR struct ieee802154_privmac_s *priv,
                                     FAR struct ieee802154_data_ind_s *ind);
+static bool mac802154_isextractsrc(FAR struct ieee802154_privmac_s *priv,
+                                   FAR const struct ieee802154_addr_s *src);
+static void mac802154_rxcmdextract(FAR struct ieee802154_privmac_s *priv,
+                                   FAR struct ieee802154_data_ind_s *ind);
+static void mac802154_extractdone(FAR struct ieee802154_privmac_s *priv,
+                                  enum ieee802154_status_e status);
 
 static void mac802154_notify_worker(FAR void *arg);
 
@@ -391,6 +397,34 @@ void mac802154_notify(FAR struct ieee802154_privmac_s *priv,
       work_queue(LPWORK, &priv->notifwork, mac802154_notify_worker,
                  (FAR void *)priv, 0);
     }
+}
+
+/****************************************************************************
+ * Name: mac802154_iscoord
+ *
+ * Description:
+ *   Check if an address is macCoordShortAddress or macCoordExtendedAddress.
+ *
+ * Assumptions:
+ *   Called with the MAC locked.
+ *
+ ****************************************************************************/
+
+static bool mac802154_iscoord(FAR struct ieee802154_privmac_s *priv,
+                              FAR const struct ieee802154_addr_s *addr)
+{
+  if (addr->mode == IEEE802154_ADDRMODE_SHORT)
+    {
+      return IEEE802154_SADDRCMP(addr->saddr,
+                                 priv->pandesc.coordaddr.saddr);
+    }
+  else if (addr->mode == IEEE802154_ADDRMODE_EXTENDED)
+    {
+      return IEEE802154_EADDRCMP(addr->eaddr,
+                                 priv->pandesc.coordaddr.eaddr);
+    }
+
+  return false;
 }
 
 /****************************************************************************
@@ -1354,6 +1388,10 @@ static void mac802154_rxframe_worker(FAR void *arg)
 
               uint8_t cmdtype = iob->io_data[iob->io_offset++];
 
+              /* Before the command changes the coordinator address */
+
+              mac802154_rxcmdextract(priv, ind);
+
               switch (cmdtype)
                 {
                   case IEEE802154_CMD_ASSOC_REQ:
@@ -1437,6 +1475,113 @@ static void mac802154_rxframe_worker(FAR void *arg)
 }
 
 /****************************************************************************
+ * Name: mac802154_isextractsrc
+ *
+ * Description:
+ *   Check if a frame is sent by the coordinator polled for data, addressed
+ *   as polled or by one of its addresses.
+ *
+ * Assumptions:
+ *   Called with the MAC locked.
+ *
+ ****************************************************************************/
+
+static bool mac802154_isextractsrc(FAR struct ieee802154_privmac_s *priv,
+                                   FAR const struct ieee802154_addr_s *src)
+{
+  FAR const struct ieee802154_addr_s *coord = &priv->cmd_destaddr;
+
+  if (src->mode == coord->mode &&
+      ((src->mode == IEEE802154_ADDRMODE_SHORT &&
+        IEEE802154_SADDRCMP(src->saddr, coord->saddr)) ||
+       (src->mode == IEEE802154_ADDRMODE_EXTENDED &&
+        IEEE802154_EADDRCMP(src->eaddr, coord->eaddr))))
+    {
+      return true;
+    }
+
+  return mac802154_iscoord(priv, src);
+}
+
+/****************************************************************************
+ * Name: mac802154_extractdone
+ *
+ * Description:
+ *   End the data extraction of the current operation: a POLL is confirmed
+ *   with the status, an ASSOC with NO_DATA, an automatic extraction has no
+ *   confirm.
+ *
+ * Assumptions:
+ *   Called with the MAC locked.
+ *
+ ****************************************************************************/
+
+static void mac802154_extractdone(FAR struct ieee802154_privmac_s *priv,
+                                  enum ieee802154_status_e status)
+{
+  FAR struct ieee802154_primitive_s *primitive = NULL;
+
+  mac802154_timercancel(priv);
+  mac802154_oprxdisable(priv);
+
+  if (priv->curr_op == MAC802154_OP_POLL)
+    {
+      primitive = ieee802154_primitive_allocate();
+      primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
+      primitive->u.pollconf.status = status;
+    }
+  else if (priv->curr_op == MAC802154_OP_ASSOC)
+    {
+      /* A data frame as the response to the association request means
+       * there was no data.
+       */
+
+      primitive = ieee802154_primitive_allocate();
+      primitive->type = IEEE802154_PRIMITIVE_CONF_ASSOC;
+      primitive->u.assocconf.status = IEEE802154_STATUS_NO_DATA;
+      IEEE802154_SADDRCOPY(primitive->u.assocconf.saddr,
+                           &IEEE802154_SADDR_UNSPEC);
+    }
+
+  /* We are no longer performing the operation */
+
+  priv->curr_op = MAC802154_OP_NONE;
+  nxsem_post(&priv->opsem);
+
+  if (primitive != NULL)
+    {
+      mac802154_notify(priv, primitive);
+    }
+}
+
+/****************************************************************************
+ * Name: mac802154_rxcmdextract
+ *
+ * Description:
+ *   A command frame received from the coordinator polled for data ends the
+ *   extraction, the MLME-POLL.confirm status is NO_DATA
+ *   (IEEE 802.15.4-2003 7.1.16.1.3).
+ *
+ ****************************************************************************/
+
+static void mac802154_rxcmdextract(FAR struct ieee802154_privmac_s *priv,
+                                   FAR struct ieee802154_data_ind_s *ind)
+{
+  nxmutex_lock(&priv->lock);
+
+  if ((priv->curr_op != MAC802154_OP_POLL &&
+       priv->curr_op != MAC802154_OP_AUTOEXTRACT) ||
+      !mac802154_isextractsrc(priv, &ind->src))
+    {
+      nxmutex_unlock(&priv->lock);
+      return;
+    }
+
+  mac802154_extractdone(priv, IEEE802154_STATUS_NO_DATA);
+  nxmutex_unlock(&priv->lock);
+}
+
+/****************************************************************************
  * Name: mac802154_rxdataframe
  *
  * Description:
@@ -1448,8 +1593,6 @@ static void mac802154_rxframe_worker(FAR void *arg)
 static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
                                   FAR struct ieee802154_data_ind_s *ind)
 {
-  FAR struct ieee802154_primitive_s *primitive;
-
   /* Get exclusive access to the MAC */
 
   nxmutex_lock(&priv->lock);
@@ -1483,80 +1626,21 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
        */
 
       if (ind->src.mode != IEEE802154_ADDRMODE_NONE &&
-          ind->src.mode != priv->cmd_destaddr.mode)
+          !mac802154_isextractsrc(priv, &ind->src))
         {
           goto notify;
         }
 
-      if (ind->src.mode == IEEE802154_ADDRMODE_SHORT &&
-          !IEEE802154_SADDRCMP(ind->src.saddr,
-                               priv->cmd_destaddr.saddr))
-        {
-          goto notify;
-        }
-      else if (ind->src.mode == IEEE802154_ADDRMODE_EXTENDED &&
-               !IEEE802154_EADDRCMP(ind->src.eaddr,
-                                    priv->cmd_destaddr.eaddr))
-        {
-          goto notify;
-        }
-
-      /* If we've gotten this far, the frame is our extracted data. Cancel
-       * the timeout
+      /* If we've gotten this far, the frame is our extracted data.  If a
+       * frame is received from the coordinator with a zero length payload
+       * or if the frame is a MAC command frame, the MLME will issue the
+       * MLME-POLL.confirm primitive with a status of NO_DATA. [1] pg. 111
        */
 
-      mac802154_timercancel(priv);
-
-      /* If a frame is received from the coordinator with a zero length
-       * payload or if the frame is a MAC command frame, the MLME will issue
-       * the MLME-POLL.confirm primitive with a status of NO_DATA. [1] pg.
-       * 111
-       */
-
-      /* No confirm for automatic extraction (macAutoRequest) */
-
-      primitive = NULL;
-
-      if (priv->curr_op == MAC802154_OP_POLL)
-        {
-          primitive = ieee802154_primitive_allocate();
-          primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
-
-          if (ind->frame->io_offset == ind->frame->io_len)
-            {
-              primitive->u.pollconf.status = IEEE802154_STATUS_NO_DATA;
-            }
-          else
-            {
-              primitive->u.pollconf.status = IEEE802154_STATUS_SUCCESS;
-            }
-        }
-      else if (priv->curr_op == MAC802154_OP_ASSOC)
-        {
-          /* If we ever receive a data frame back as a response to the
-           * association request, we assume it means there wasn't any data.
-           */
-
-          primitive = ieee802154_primitive_allocate();
-          primitive->type = IEEE802154_PRIMITIVE_CONF_ASSOC;
-          primitive->u.assocconf.status = IEEE802154_STATUS_NO_DATA;
-          IEEE802154_SADDRCOPY(primitive->u.assocconf.saddr,
-                               &IEEE802154_SADDR_UNSPEC);
-        }
-
-      mac802154_oprxdisable(priv);
-
-      /* We are no longer performing the operation */
-
-      priv->curr_op = MAC802154_OP_NONE;
-      nxsem_post(&priv->opsem);
-
-      /* Release the MAC and notify the next highest layer */
-
-      if (primitive != NULL)
-        {
-          mac802154_notify(priv, primitive);
-        }
+      mac802154_extractdone(priv,
+                            ind->frame->io_offset == ind->frame->io_len ?
+                            IEEE802154_STATUS_NO_DATA :
+                            IEEE802154_STATUS_SUCCESS);
 
       /* If there was data, pass it along */
 
