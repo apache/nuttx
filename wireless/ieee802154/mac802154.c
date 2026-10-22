@@ -41,6 +41,7 @@
 #include "mac802154_internal.h"
 #include "mac802154_assoc.h"
 #include "mac802154_disassoc.h"
+#include "mac802154_orphan.h"
 #include "mac802154_scan.h"
 #include "mac802154_data.h"
 #include "mac802154_poll.h"
@@ -1140,6 +1141,10 @@ static void mac802154_txdone_worker(FAR void *arg)
                     mac802154_txdone_scancmd(priv, txdesc);
                     break;
 
+                  case IEEE802154_CMD_COORD_REALIGN:
+                    mac802154_txdone_realign(priv, txdesc);
+                    break;
+
                   case IEEE802154_CMD_DATA_REQ:
                     /* Data requests can be sent for 3 different reasons.
                      *
@@ -1532,6 +1537,7 @@ static void mac802154_rxframe_worker(FAR void *arg)
 
                   case IEEE802154_CMD_ORPHAN_NOT:
                     wlinfo("Orphan primitive received\n");
+                    mac802154_rx_orphannot(priv, ind);
                     break;
 
                   case IEEE802154_CMD_BEACON_REQ:
