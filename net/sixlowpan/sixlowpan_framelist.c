@@ -621,12 +621,17 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
         {
           uint16_t fragn_hdrlen;
 
-          /* Allocate an IOB to hold the next fragment, waiting if
-           * necessary.
+          /* Allocate an IOB to hold the next fragment.  Waiting with the
+           * fragments held can block forever once the IOBs run out.
            */
 
-          iob = conn_dev_ioballoc(false, NULL, &radio->r_dev);
-          DEBUGASSERT(iob != NULL);
+          iob = iob_tryalloc(false);
+          if (iob == NULL)
+            {
+              nerr("ERROR: No IOB for the next fragment\n");
+              iob_free_chain(qhead);
+              return -ENOMEM;
+            }
 
           /* Initialize the IOB */
 
