@@ -796,6 +796,15 @@ void mac802154_rx_assocresp(FAR struct ieee802154_privmac_s *priv,
   if (primitive->u.assocconf.status == IEEE802154_STATUS_SUCCESS)
     {
       priv->isassoc = true;
+
+      /* The response is sent from the coordinator extended address
+       * (IEEE 802.15.4-2003 7.3.1.2.1)
+       */
+
+      if (ind->src.mode == IEEE802154_ADDRMODE_EXTENDED)
+        {
+          mac802154_setcoordeaddr(priv, ind->src.eaddr);
+        }
     }
   else
     {
