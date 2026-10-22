@@ -356,14 +356,22 @@ void mac802154_notify(FAR struct ieee802154_privmac_s *priv,
  * be sent in reverse-canonical form.
  */
 
-#define mac802154_puteaddr(iob, eaddr) \
+#define mac802154_copyeaddr(dst, eaddr) \
   do \
     { \
       int index; \
-      for (index = IEEE802154_EADDRSIZE - 1; index >= 0; index--) \
+      for (index = 0; index < IEEE802154_EADDRSIZE; index++) \
         { \
-          iob->io_data[iob->io_len++] = eaddr[index]; \
+          (dst)[index] = (eaddr)[IEEE802154_EADDRSIZE - 1 - index]; \
         } \
+    } \
+  while(0)
+
+#define mac802154_puteaddr(iob, eaddr) \
+  do \
+    { \
+      mac802154_copyeaddr(&iob->io_data[iob->io_len], eaddr); \
+      iob->io_len += IEEE802154_EADDRSIZE; \
     } \
   while(0)
 
