@@ -526,15 +526,14 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
 
       FAR struct iob_s *qhead;
       FAR struct iob_s *qtail;
-      FAR uint8_t *frame1;
       FAR uint8_t *fragptr;
-      uint16_t frag1_hdrlen;
 
       /* The outbound IPv6 packet is too large to fit into a single 15.4
        * packet, so we fragment it into multiple packets and send them.
        * The first fragment contains frag1 dispatch, then
        * IPv6/HC1/HC06/HC_UDP dispatches/headers.
-       * The following fragments contain only the fragn dispatch.
+       * The following fragments contain only the fragn dispatch and the
+       * payload at its offset in the uncompressed packet (RFC 4944 5.3).
        */
 
       ninfo("Sending fragmented packet length %zd\n", buflen);
@@ -558,7 +557,7 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
        *   2. Datagram tag identifies the set of fragments and is used to
        *      match fragments of the same payload.
        *   3. Datagram offset identifies the fragment's offset within the
-       *      unfragmented payload.
+       *      uncompressed packet in units of 8 bytes.
        *
        * The fragment header length is 4 bytes for the first header and 5
        * bytes for all subsequent headers.
@@ -614,9 +613,6 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
 
       /* Create following fragments */
 
-      frame1         = iob->io_data;
-      frag1_hdrlen   = g_frame_hdrlen;
-
       while (outlen < (buflen + protosize))
         {
           uint16_t fragn_hdrlen;
@@ -633,32 +629,24 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
           iob->io_offset = framer_hdrlen;
           fptr           = iob->io_data;
 
-          /* Copy the HC1/HC06/IPv6 header the frame header from first
-           * frame, into the correct location after the FRAGN header
-           * of subsequent frames.
+          /* Setup up the FRAGN header after the frame header.  The offset
+           * is in units of 8 bytes of the uncompressed packet.
            */
 
           fragptr = fptr + framer_hdrlen;
-          memcpy(fragptr + SIXLOWPAN_FRAGN_HDR_LEN,
-                 frame1 + framer_hdrlen + SIXLOWPAN_FRAG1_HDR_LEN,
-                 frag1_hdrlen - framer_hdrlen);
-          fragn_hdrlen = frag1_hdrlen - SIXLOWPAN_FRAG1_HDR_LEN;
-
-          /* Setup up the FRAGN header after the frame header. */
-
           PUTHOST16(fragptr, SIXLOWPAN_FRAG_DISPATCH_SIZE,
                     ((SIXLOWPAN_DISPATCH_FRAGN << 8) | pktlen));
           PUTHOST16(fragptr, SIXLOWPAN_FRAG_TAG, radio->r_dgramtag);
-          fragptr[SIXLOWPAN_FRAG_OFFSET] = outlen >> 3;
+          fragptr[SIXLOWPAN_FRAG_OFFSET] = (g_uncomp_hdrlen + outlen) >> 3;
 
-          fragn_hdrlen += SIXLOWPAN_FRAGN_HDR_LEN;
+          fragn_hdrlen = framer_hdrlen + SIXLOWPAN_FRAGN_HDR_LEN;
 
           /* Copy payload and enqueue.
            *
            * Check for the last fragment.
            */
 
-          paysize = (framelen - fragn_hdrlen) & SIXLOWPAN_DISPATCH_FRAG_MASK;
+          paysize = (framelen - fragn_hdrlen) & ~7;
           if (paysize > buflen - outlen + protosize)
             {
               /* Last fragment, truncate to the correct length */
@@ -675,7 +663,8 @@ int sixlowpan_queue_frames(FAR struct radio_driver_s *radio,
           outlen     += paysize;
 
           ninfo("Fragment offset=%d, paysize=%d, dgramtag=%d\n",
-                outlen >> 3, paysize, radio->r_dgramtag);
+                (g_uncomp_hdrlen + outlen) >> 3, paysize,
+                radio->r_dgramtag);
 
           sixlowpan_dumpbuffer("Outgoing frame",
                                (FAR const uint8_t *)iob->io_data,
