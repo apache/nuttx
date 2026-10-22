@@ -103,13 +103,7 @@ int mac802154_req_reset(MACHANDLE mac, bool resetattr)
        * below.
        */
 
-      priv->addr.mode = IEEE802154_ADDRMODE_EXTENDED;
-      mac802154_setsaddr(priv, IEEE802154_SADDR_UNSPEC);
-      mac802154_setpanid(priv, IEEE802154_PANID_UNSPEC);
-
-      priv->pandesc.coordaddr.mode = IEEE802154_ADDRMODE_NONE;
-      mac802154_setcoordeaddr(priv, IEEE802154_EADDR_UNSPEC);
-      mac802154_setcoordsaddr(priv, IEEE802154_SADDR_UNSPEC);
+      mac802154_resetpanaddr(priv);
 
       mac802154_setdevmode(priv, IEEE802154_DEVMODE_ENDPOINT);
 
