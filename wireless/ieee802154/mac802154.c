@@ -2112,10 +2112,13 @@ static void mac802154_rxbeaconframe(FAR struct ieee802154_privmac_s *priv,
 
   else
     {
-      /* Check superframe structure and update the appropriate attributes. */
+      /* Check superframe structure and update the appropriate attributes.
+       * The PAN coordinator keeps its own superframe.
+       */
 
-      if (memcmp(&priv->sfspec, &beacon->pandesc.sfspec,
-                  sizeof(struct ieee802154_superframespec_s)) != 0)
+      if (priv->devmode != IEEE802154_DEVMODE_PANCOORD &&
+          memcmp(&priv->sfspec, &beacon->pandesc.sfspec,
+                 sizeof(struct ieee802154_superframespec_s)) != 0)
         {
           /* Copy in the new superframe spec */
 
