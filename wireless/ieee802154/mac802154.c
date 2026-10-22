@@ -1432,10 +1432,13 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
        * 111
        */
 
-      primitive = ieee802154_primitive_allocate();
+      /* No confirm for automatic extraction (macAutoRequest) */
+
+      primitive = NULL;
 
       if (priv->curr_op == MAC802154_OP_POLL)
         {
+          primitive = ieee802154_primitive_allocate();
           primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
 
           if (ind->frame->io_offset == ind->frame->io_len)
@@ -1453,6 +1456,7 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
            * association request, we assume it means there wasn't any data.
            */
 
+          primitive = ieee802154_primitive_allocate();
           primitive->type = IEEE802154_PRIMITIVE_CONF_ASSOC;
           primitive->u.assocconf.status = IEEE802154_STATUS_NO_DATA;
         }
@@ -1466,7 +1470,10 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
 
       /* Release the MAC and notify the next highest layer */
 
-      mac802154_notify(priv, primitive);
+      if (primitive != NULL)
+        {
+          mac802154_notify(priv, primitive);
+        }
 
       /* If there was data, pass it along */
 
