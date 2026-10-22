@@ -670,11 +670,6 @@ void mac802154_rx_assocreq(FAR struct ieee802154_privmac_s *priv,
   FAR struct ieee802154_primitive_s *primitive;
   uint8_t cap;
 
-  /* Allocate a notification to pass to the next highest layer */
-
-  primitive = ieee802154_primitive_allocate();
-  primitive->type = IEEE802154_PRIMITIVE_IND_ASSOC;
-
   /* Association Requests should always be sent from a device with source
    * addressing mode set to extended mode. Throw out any request received
    * without addressing set to extended
@@ -684,6 +679,11 @@ void mac802154_rx_assocreq(FAR struct ieee802154_privmac_s *priv,
     {
       return;
     }
+
+  /* Allocate a notification to pass to the next highest layer */
+
+  primitive = ieee802154_primitive_allocate();
+  primitive->type = IEEE802154_PRIMITIVE_IND_ASSOC;
 
   /* Copy the extended address of the requesting device */
 
