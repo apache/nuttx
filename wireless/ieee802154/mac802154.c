@@ -678,9 +678,12 @@ void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
   uint32_t ticks;
   uint32_t symbols;
 
-  /* Link the tx descriptor into the list */
+  /* Link the tx descriptor into the list.  A failed indirect transmission
+   * is not retransmitted (IEEE 802.15.4-2003 7.5.6.5).
+   */
 
   sq_addlast((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+  txdesc->retrycount = 0;
 
   /* Update the timestamp for purging the transaction */
 
