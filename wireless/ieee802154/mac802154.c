@@ -245,6 +245,7 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
   (*txdesc)->purgetime = 0;
   (*txdesc)->retrycount = priv->maxretries;
   (*txdesc)->indirect = false;
+  (*txdesc)->internal = false;
 
   (*txdesc)->conf = &primitive->u.dataconf;
   return OK;
@@ -1022,6 +1023,13 @@ static void mac802154_txdone_worker(FAR void *arg)
         {
           case IEEE802154_FRAME_DATA:
             {
+              /* The next layer did not request the MAC generated frames */
+
+              if (txdesc->internal)
+                {
+                  break;
+                }
+
               /* The data confirm goes to the next layer */
 
               primitive = mac802154_txdesc_takeconf(txdesc);
@@ -1752,6 +1760,7 @@ static void mac802154_rxdatareq(FAR struct ieee802154_privmac_s *priv,
   txdesc->frame = iob;
   txdesc->frametype = IEEE802154_FRAME_DATA;
   txdesc->ackreq = false;
+  txdesc->internal = true;
 
   nxmutex_unlock(&priv->lock);
 
