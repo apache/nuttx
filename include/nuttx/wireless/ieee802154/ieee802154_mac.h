@@ -125,6 +125,7 @@
 #define MAC802154IOC_MLME_DPS_REQUEST          _MAC802154IOC(0x000d)
 #define MAC802154IOC_MLME_SOUNDING_REQUEST     _MAC802154IOC(0x000e)
 #define MAC802154IOC_MLME_CALIBRATE_REQUEST    _MAC802154IOC(0x000f)
+#define MAC802154IOC_MCPS_PURGE_REQUEST        _MAC802154IOC(0x0010)
 
 /* Non-standard MAC ioctl calls */
 
@@ -1699,6 +1700,7 @@ union ieee802154_macarg_u
                                                 /* MAC802154IOC_MLME_DPS_REQUEST */
                                                 /* MAC802154IOC_MLME_SOUNDING_REQUEST */
                                                 /* MAC802154IOC_MLME_CALIBRATE_REQUEST */
+  struct ieee802154_purge_req_s    purgereq;    /* MAC802154IOC_MCPS_PURGE_REQUEST */
 
   struct sigevent                  event;       /* MAC802154IOC_NOTIFY_REGISTER */
   struct ieee802154_primitive_s    primitive;   /* MAC802154IOC_GET_EVENT */
