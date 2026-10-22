@@ -338,77 +338,6 @@ static FAR const char *usbhost_classname(FAR const struct usbhost_id_s *id)
 }
 
 /****************************************************************************
- * Name: usbhost_getstring
- *
- * Description:
- *   Fetch one string descriptor and render it as plain text.
- *
- *   String descriptors are UTF-16.  Anything outside ASCII is replaced
- *   rather than dropped, so the rendered length matches the descriptor.
- *   Index zero means the device has no such string.
- *
- ****************************************************************************/
-
-static int usbhost_getstring(FAR struct usbhost_hubport_s *hport,
-                             FAR struct usb_ctrlreq_s *ctrlreq,
-                             FAR uint8_t *buffer, uint8_t index,
-                             uint16_t langid, FAR char *out, size_t outlen)
-{
-  size_t len;
-  size_t i;
-  int    ret;
-
-  out[0] = '\0';
-
-  if (index == 0)
-    {
-      return -ENOENT;
-    }
-
-  ctrlreq->type = USB_REQ_DIR_IN | USB_REQ_RECIPIENT_DEVICE;
-  ctrlreq->req  = USB_REQ_GETDESCRIPTOR;
-  usbhost_putle16(ctrlreq->value, (USB_DESC_TYPE_STRING << 8) | index);
-  usbhost_putle16(ctrlreq->index, langid);
-  usbhost_putle16(ctrlreq->len, 255);
-
-  ret = DRVR_CTRLIN(hport->drvr, hport->ep0, ctrlreq, buffer);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  /* buffer[0] is the whole descriptor including its own two byte header, so
-   * anything shorter than that header is not a descriptor.
-   */
-
-  if (buffer[0] < 2)
-    {
-      return -EIO;
-    }
-
-  len = (buffer[0] - 2) / 2;
-  if (len > outlen - 1)
-    {
-      len = outlen - 1;
-    }
-
-  for (i = 0; i < len; i++)
-    {
-      uint16_t ch = buffer[2 + i * 2] | (buffer[3 + i * 2] << 8);
-
-      out[i] = (ch >= 0x20 && ch < 0x7f) ? (char)ch : '?';
-    }
-
-  while (len > 0 && out[len - 1] == ' ')
-    {
-      len--;
-    }
-
-  out[len] = '\0';
-  return OK;
-}
-
-/****************************************************************************
  * Name: usbhost_announce
  *
  * Description:
@@ -537,6 +466,93 @@ static inline int usbhost_classbind(FAR struct usbhost_hubport_s *hport,
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+#ifdef CONFIG_USBHOST_ANNOUNCE
+/****************************************************************************
+ * Name: usbhost_getstring
+ *
+ * Description:
+ *   Fetch one string descriptor and render it as plain text.
+ *
+ *   String descriptors are UTF-16.  Anything outside ASCII is replaced
+ *   rather than dropped, so the rendered length matches the descriptor.
+ *   Index zero means the device has no such string.
+ *
+ * Input Parameters:
+ *   hport   - The hub port of an addressed device.
+ *   ctrlreq - A control request buffer obtained with DRVR_ALLOC.
+ *   buffer  - A data buffer of at least 255 bytes obtained with DRVR_ALLOC.
+ *             It holds the raw descriptor on return.
+ *   index   - The string descriptor index.
+ *   langid  - The language ID; zero when reading the language list.
+ *   out     - Where the rendered string is stored.
+ *   outlen  - The size of out, including the terminator.
+ *
+ * Returned Value:
+ *   OK on success; -ENOENT for index zero; another negated errno value if
+ *   the transfer failed or the descriptor is malformed.
+ *
+ ****************************************************************************/
+
+int usbhost_getstring(FAR struct usbhost_hubport_s *hport,
+                      FAR struct usb_ctrlreq_s *ctrlreq,
+                      FAR uint8_t *buffer, uint8_t index,
+                      uint16_t langid, FAR char *out, size_t outlen)
+{
+  size_t len;
+  size_t i;
+  int    ret;
+
+  out[0] = '\0';
+
+  if (index == 0)
+    {
+      return -ENOENT;
+    }
+
+  ctrlreq->type = USB_REQ_DIR_IN | USB_REQ_RECIPIENT_DEVICE;
+  ctrlreq->req  = USB_REQ_GETDESCRIPTOR;
+  usbhost_putle16(ctrlreq->value, (USB_DESC_TYPE_STRING << 8) | index);
+  usbhost_putle16(ctrlreq->index, langid);
+  usbhost_putle16(ctrlreq->len, 255);
+
+  ret = DRVR_CTRLIN(hport->drvr, hport->ep0, ctrlreq, buffer);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* buffer[0] is the whole descriptor including its own two byte header, so
+   * anything shorter than that header is not a descriptor.
+   */
+
+  if (buffer[0] < 2)
+    {
+      return -EIO;
+    }
+
+  len = (buffer[0] - 2) / 2;
+  if (len > outlen - 1)
+    {
+      len = outlen - 1;
+    }
+
+  for (i = 0; i < len; i++)
+    {
+      uint16_t ch = buffer[2 + i * 2] | (buffer[3 + i * 2] << 8);
+
+      out[i] = (ch >= 0x20 && ch < 0x7f) ? (char)ch : '?';
+    }
+
+  while (len > 0 && out[len - 1] == ' ')
+    {
+      len--;
+    }
+
+  out[len] = '\0';
+  return OK;
+}
+#endif
 
 /****************************************************************************
  * Name: usbhost_enumerate

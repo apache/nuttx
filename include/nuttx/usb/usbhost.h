@@ -1406,6 +1406,39 @@ int usbhost_bthci_initialize(void);
 
 int usbhost_wlaninit(void);
 
+#ifdef CONFIG_USBHOST_ANNOUNCE
+/****************************************************************************
+ * Name: usbhost_getstring
+ *
+ * Description:
+ *   Fetch one string descriptor and render it as plain text.
+ *
+ *   String descriptors are UTF-16.  Anything outside ASCII is replaced
+ *   rather than dropped, so the rendered length matches the descriptor.
+ *   Index zero means the device has no such string.
+ *
+ * Input Parameters:
+ *   hport   - The hub port of an addressed device.
+ *   ctrlreq - A control request buffer obtained with DRVR_ALLOC.
+ *   buffer  - A data buffer of at least 255 bytes obtained with DRVR_ALLOC.
+ *             It holds the raw descriptor on return.
+ *   index   - The string descriptor index.
+ *   langid  - The language ID; zero when reading the language list.
+ *   out     - Where the rendered string is stored.
+ *   outlen  - The size of out, including the terminator.
+ *
+ * Returned Value:
+ *   OK on success; -ENOENT for index zero; another negated errno value if
+ *   the transfer failed or the descriptor is malformed.
+ *
+ ****************************************************************************/
+
+int usbhost_getstring(FAR struct usbhost_hubport_s *hport,
+                      FAR struct usb_ctrlreq_s *ctrlreq,
+                      FAR uint8_t *buffer, uint8_t index,
+                      uint16_t langid, FAR char *out, size_t outlen);
+#endif
+
 /****************************************************************************
  * Name: usbhost_enumerate
  *
