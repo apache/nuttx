@@ -260,10 +260,15 @@ int chmod(FAR const char *, mode_t);
 int fchmod(int, mode_t);
 int lchmod(FAR const char *, mode_t);
 int fchmodat(int, FAR const char *, mode_t, int);
-int utimens(FAR const char *, const struct timespec[2]);
 int utimensat(int, FAR const char *, const struct timespec[2], int);
-int lutimens(FAR const char *, const struct timespec[2]);
 int futimens(int, const struct timespec[2]);
+
+/* Non-standard: not with NUTTX_NO_EXTENSIONS, see nuttx/compiler.h */
+
+#ifndef NUTTX_NO_EXTENSIONS
+int utimens(FAR const char *, const struct timespec[2]);
+int lutimens(FAR const char *, const struct timespec[2]);
+#endif
 
 mode_t umask(mode_t);
 mode_t getumask(void);
