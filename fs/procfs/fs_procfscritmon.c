@@ -82,6 +82,8 @@ static int     critmon_open(FAR struct file *filep, FAR const char *relpath,
 static int     critmon_close(FAR struct file *filep);
 static ssize_t critmon_read(FAR struct file *filep, FAR char *buffer,
                  size_t buflen);
+static ssize_t critmon_write(FAR struct file *filep, FAR const char *buffer,
+                 size_t buflen);
 
 /****************************************************************************
  * Public Data
@@ -97,6 +99,7 @@ const struct procfs_operations g_critmon_operations =
   critmon_open,       /* open */
   critmon_close,      /* close */
   critmon_read,       /* read */
+  critmon_write,      /* write */
 };
 
 /****************************************************************************
@@ -113,18 +116,6 @@ static int critmon_open(FAR struct file *filep, FAR const char *relpath,
   FAR struct critmon_file_s *attr;
 
   finfo("Open '%s'\n", relpath);
-
-  /* PROCFS is read-only.  Any attempt to open with any kind of write
-   * access is not permitted.
-   *
-   * REVISIT:  Write-able proc files could be quite useful.
-   */
-
-  if ((oflags & O_ACCMODE) != O_RDONLY)
-    {
-      ferr("ERROR: Only O_RDONLY supported\n");
-      return -EACCES;
-    }
 
   /* Allocate a container to hold the file attributes */
 
@@ -232,10 +223,6 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
       maxtime.tv_nsec = 0;
     }
 
-  /* Reset the maximum */
-
-  *premp_max = 0;
-
   /* Generate output for maximum time pre-emption disabled */
 
   linesize = procfs_snprintf(attr->line, CRITMON_LINELEN, ",%lu.%09lu",
@@ -266,10 +253,6 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
       maxtime.tv_nsec = 0;
     }
 
-  /* Reset the maximum */
-
-  *irqdis_max = 0;
-
   /* Generate output for maximum time in a critical section */
 
   linesize = procfs_snprintf(attr->line, CRITMON_LINELEN, ",%lu.%09lu",
@@ -299,10 +282,6 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
       maxtime.tv_sec = 0;
       maxtime.tv_nsec = 0;
     }
-
-  /* Reset the maximum */
-
-  *busywait_max = 0;
 
   /* Generate output for max busywait time to enter csection(get spinlock) */
 
@@ -407,4 +386,72 @@ static ssize_t critmon_read(FAR struct file *filep, FAR char *buffer,
     }
 
   return ret;
+}
+
+/****************************************************************************
+ * Name: critmon_reset_tcb
+ ****************************************************************************/
+
+static void critmon_reset_tcb(FAR struct tcb_s *tcb, FAR void *arg)
+{
+  UNUSED(arg);
+
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+  tcb->premp_max = 0;
+#endif
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+  tcb->irqdis_max = 0;
+#endif
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+  tcb->busywait_max = 0;
+#endif
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+  tcb->run_max = 0;
+#endif
+}
+
+/****************************************************************************
+ * Name: critmon_write
+ *
+ * Description:
+ *   Any write clears the per-CPU maxima and the maxima of every task, so
+ *   that reading /proc/critmon or /proc/<pid>/critmon has no side effect.
+ *
+ ****************************************************************************/
+
+static ssize_t critmon_write(FAR struct file *filep, FAR const char *buffer,
+                             size_t buflen)
+{
+  int cpu;
+
+  UNUSED(filep);
+  UNUSED(buffer);
+
+  for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
+    {
+#ifdef CONFIG_SMP
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+      per_cpu_var_smp(g_premp_max, cpu) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+      per_cpu_var_smp(g_irqdis_max, cpu) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+      per_cpu_var_smp(g_busywait_max, cpu) = 0;
+#  endif
+#else
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
+      this_cpu_var(g_premp_max) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
+      this_cpu_var(g_irqdis_max) = 0;
+#  endif
+#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
+      this_cpu_var(g_busywait_max) = 0;
+#  endif
+#endif
+    }
+
+  nxsched_foreach(critmon_reset_tcb, NULL);
+  return buflen;
 }
