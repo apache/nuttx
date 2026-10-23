@@ -475,7 +475,7 @@ int32_t ipv6_fragin(FAR struct net_driver_s *dev)
 {
   FAR struct ip_fragsnode_s *node = NULL;
   FAR struct ip_fraglink_s *fraginfo = NULL;
-  bool restartwdog;
+  bool starttimeout;
 
   if (dev->d_len != dev->d_iob->io_pktlen)
     {
@@ -498,7 +498,7 @@ int32_t ipv6_fragin(FAR struct net_driver_s *dev)
 
   /* Need to restart reassembly worker if the original linked list is empty */
 
-  restartwdog = ip_fragin_enqueue(dev, fraginfo);
+  starttimeout = ip_fragin_enqueue(dev, fraginfo);
 
   node = fraginfo->fragsnode;
   if (node->verifyflag & IP_FRAGVERIFY_RECVDALLFRAGS)
@@ -533,11 +533,11 @@ int32_t ipv6_fragin(FAR struct net_driver_s *dev)
 
   nxmutex_unlock(&g_ipfrag_lock);
 
-  if (restartwdog)
+  if (starttimeout)
     {
       /* Restart the work queue for fragment processing */
 
-      ip_frag_startwdog();
+      ip_frag_starttimeout();
     }
 
   return OK;

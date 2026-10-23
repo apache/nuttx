@@ -117,12 +117,10 @@ do  \
  * Private Data
  ****************************************************************************/
 
-/* A timeout timer used to start a worker which is used to check
- * whether the assembly time of those fragments within one node is expired,
- * if so, free all resources of this node.
+/* Reassembly timeout work: queued with a delay, so the work queue acts as
+ * the timer which checks whether the assembly time of those fragments
+ * within one node is expired, if so, free all resources of this node.
  */
-
-static struct wdog_s g_wdfragtimeout;
 
 /* Reassembly timeout work */
 
@@ -158,7 +156,6 @@ mutex_t              g_ipfrag_lock = NXMUTEX_INITIALIZER;
  * Private Function Prototypes
  ****************************************************************************/
 
-static void ip_fragin_timerout_expiry(wdparm_t arg);
 static void ip_fragin_timerwork(FAR void *arg);
 static inline FAR struct ip_fraglink_s *
 ip_fragin_freelink(FAR struct ip_fraglink_s *fraglink);
@@ -170,26 +167,6 @@ ip_fragout_allocfragbuf(FAR struct iob_queue_s *fragq);
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
-
-/****************************************************************************
- * Name: ip_fragin_timerout_expiry
- *
- * Description:
- *   Schedule the timeout checking and handling on the low priority work
- *   queue.
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static void ip_fragin_timerout_expiry(wdparm_t arg)
-{
-  if (g_wkfragtimeout.worker == NULL)
-    {
-      work_queue(IPFRAGWORK, &g_wkfragtimeout, ip_fragin_timerwork, NULL, 0);
-    }
-}
 
 /****************************************************************************
  * Name: ip_fragin_timerwork
@@ -351,8 +328,8 @@ static void ip_fragin_timerwork(FAR void *arg)
         }
 
       ninfo("Reschedule reassembly work queue\n");
-      wd_start(&g_wdfragtimeout, delay, ip_fragin_timerout_expiry,
-               (wdparm_t)NULL);
+      work_queue(IPFRAGWORK, &g_wkfragtimeout, ip_fragin_timerwork, NULL,
+                 delay);
     }
   else
     {
@@ -1073,22 +1050,22 @@ allocfail:
 }
 
 /****************************************************************************
- * Name: ip_frag_startwdog
+ * Name: ip_frag_starttimeout
  *
  * Description:
- *   Start the reassembly timeout timer
+ *   Start the reassembly timeout work if it is not already pending
  *
  * Returned Value:
  *   None
  *
  ****************************************************************************/
 
-void ip_frag_startwdog(void)
+void ip_frag_starttimeout(void)
 {
-  if (!WDOG_ISACTIVE(&g_wdfragtimeout))
+  if (work_available(&g_wkfragtimeout))
     {
-      wd_start(&g_wdfragtimeout, REASSEMBLY_TIMEOUT_TICKS,
-               ip_fragin_timerout_expiry, (wdparm_t)NULL);
+      work_queue(IPFRAGWORK, &g_wkfragtimeout, ip_fragin_timerwork, NULL,
+                 REASSEMBLY_TIMEOUT_TICKS);
     }
 }
 
@@ -1109,13 +1086,14 @@ int32_t ip_frag_uninit(void)
 
   ninfo("Uninitialize frag processing module\n");
 
-  /* Stop work queue */
+  /* Stop the reassembly timeout work.  The executor blanks work->worker
+   * while it runs, so work_available() would report it idle and skip a
+   * plain work_cancel() -- letting the tail of a running cycle re-queue
+   * itself.  work_cancel_sync() retries until the work is cancelled and
+   * no cycle is left to reschedule.
+   */
 
-  if (!work_available(&g_wkfragtimeout))
-    {
-      ninfo("Cancel reassembly work queue\n");
-      work_cancel(IPFRAGWORK, &g_wkfragtimeout);
-    }
+  work_cancel_sync(IPFRAGWORK, &g_wkfragtimeout);
 
   /* Release frag processing resources of each NIC */
 

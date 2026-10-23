@@ -321,7 +321,7 @@ int32_t ipv4_fragout(FAR struct net_driver_s *dev, uint16_t mtu);
 int32_t ipv6_fragout(FAR struct net_driver_s *dev, uint16_t mtu);
 
 /****************************************************************************
- * Name: ip_frag_startwdog
+ * Name: ip_frag_starttimeout
  *
  * Description:
  *   Start the reassembly timeout timer
@@ -331,7 +331,7 @@ int32_t ipv6_fragout(FAR struct net_driver_s *dev, uint16_t mtu);
  *
  ****************************************************************************/
 
-void ip_frag_startwdog(void);
+void ip_frag_starttimeout(void);
 
 /****************************************************************************
  * Name: ip_frag_stop
