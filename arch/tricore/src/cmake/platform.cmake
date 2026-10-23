@@ -64,7 +64,17 @@ if(CONFIG_TRICORE_TOOLCHAIN_GNU)
 
   nuttx_add_extra_library(${EXTRA_LIB})
 
-  set(PREPROCESS ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} -E -P -x c)
+  # The platform flags name the instruction set, which the headers read, so the
+  # preprocessor has to be told about it as well as the compiler.
+
+  set(PREPROCESS
+      ${CMAKE_C_COMPILER}
+      ${CMAKE_C_FLAG_ARGS}
+      ${PLATFORM_FLAGS}
+      -E
+      -P
+      -x
+      c)
 elseif(CONFIG_TRICORE_TOOLCHAIN_TASKING)
   set(PREPROCESS ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} -E
                  --preprocess=+noline)
