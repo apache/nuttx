@@ -37,7 +37,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 
-#include <nuttx/wdog.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/mutex.h>
@@ -80,7 +80,6 @@ struct automounter_state_s
 {
   FAR const struct automount_lower_s *lower; /* Board level interfaces */
   struct work_s work;                        /* Work queue support */
-  struct wdog_s wdog;                        /* Delay to retry un-mounts */
   bool mounted;                              /* True: Volume has been mounted */
   bool inserted;                             /* True: Media has been inserted */
 
@@ -131,7 +130,6 @@ static int  automount_ioctl(FAR struct file *filep, int cmd,
 static int  automount_findinode(FAR const char *path);
 static void automount_mount(FAR struct automounter_state_s *priv);
 static int  automount_unmount(FAR struct automounter_state_s *priv);
-static void automount_timeout(wdparm_t arg);
 static void automount_worker(FAR void *arg);
 static int  automount_interrupt(FAR const struct automount_lower_s *lower,
                                 FAR void *arg, bool inserted);
@@ -577,13 +575,15 @@ static int automount_unmount(FAR struct automounter_state_s *priv)
               {
                 finfo("WARNING: Volume is busy, try again later\n");
 
-                /* Start a timer to retry the umount2 after a delay */
+                /* Schedule the worker again to retry the umount2 after a
+                 * delay
+                 */
 
-                ret = wd_start(&priv->wdog, lower->udelay,
-                               automount_timeout, (wdparm_t)priv);
+                ret = work_queue(LPWORK, &priv->work, automount_worker,
+                                 priv, lower->udelay);
                 if (ret < 0)
                   {
-                    ferr("ERROR: wd_start failed: %d\n", ret);
+                    ferr("ERROR: Failed to schedule work: %d\n", ret);
                     return ret;
                   }
               }
@@ -620,53 +620,6 @@ static int automount_unmount(FAR struct automounter_state_s *priv)
       default:
         ferr("ERROR: automount_findinode failed: %d\n", ret);
         return ret;
-    }
-}
-
-/****************************************************************************
- * Name: automount_timeout
- *
- * Description:
- *   A previous unmount failed because the volume was busy... busy meaning
- *   the volume could not be unmounted because there are open references
- *   the files or directories in the volume.  When this failure occurred,
- *   the unmount logic setup a delay and this function is called as a result
- *   of that delay timeout.
- *
- *   This function will attempt the unmount again.
- *
- * Input Parameters:
- *   Standard wdog timeout parameters
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static void automount_timeout(wdparm_t arg)
-{
-  FAR struct automounter_state_s *priv =
-    (FAR struct automounter_state_s *)arg;
-  int ret;
-
-  finfo("Timeout!\n");
-  DEBUGASSERT(priv);
-
-  /* Check the state of things.  This timeout at the interrupt level and
-   * will cancel the timeout if there is any change in the insertion
-   * state.  So we should still have the saved state as NOT inserted and
-   * there should be no pending work.
-   */
-
-  finfo("inserted=%d\n", priv->inserted);
-  DEBUGASSERT(!priv->inserted && work_available(&priv->work));
-
-  /* Queue work to occur immediately. */
-
-  ret = work_queue(LPWORK, &priv->work, automount_worker, priv, 0);
-  if (ret < 0)
-    {
-      ferr("ERROR: Failed to schedule work: %d\n", ret);
     }
 }
 
@@ -778,12 +731,6 @@ static int automount_interrupt(FAR const struct automount_lower_s *lower,
   if (ret < 0)
     {
       ferr("ERROR: Failed to schedule work: %d\n", ret);
-    }
-  else
-    {
-      /* Cancel any retry delays */
-
-      wd_cancel(&priv->wdog);
     }
 
   return OK;
@@ -941,9 +888,9 @@ void automount_uninitialize(FAR void *handle)
   nxmutex_destroy(&priv->lock);
 #endif /* CONFIG_FS_AUTOMOUNTER_DRIVER */
 
-  /* Cancel the watchdog timer */
+  /* Drain any pending retry work before freeing the state structure */
 
-  wd_cancel(&priv->wdog);
+  work_cancel_sync(LPWORK, &priv->work);
 
   /* And free the state structure */
 
