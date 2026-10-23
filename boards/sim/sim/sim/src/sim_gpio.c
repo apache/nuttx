@@ -31,7 +31,8 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/clock.h>
-#include <nuttx/wdog.h>
+#include <nuttx/nuttx.h>
+#include <nuttx/hrtimer.h>
 #include <nuttx/ioexpander/gpio.h>
 
 #include "sim.h"
@@ -52,7 +53,7 @@ struct simgpio_dev_s
 struct simgpint_dev_s
 {
   struct simgpio_dev_s simgpio;
-  struct wdog_s wdog;
+  hrtimer_t hrtimer;
   pin_interrupt_t callback;
 };
 
@@ -131,14 +132,18 @@ static struct simgpint_dev_s g_gpint =
  * Private Functions
  ****************************************************************************/
 
-static void sim_interrupt(wdparm_t arg)
+static uint64_t sim_interrupt(const hrtimer_t *hrtimer,
+                              uint64_t expired)
 {
-  struct simgpint_dev_s *simgpint = (struct simgpint_dev_s *)arg;
+  struct simgpint_dev_s *simgpint = container_of(hrtimer,
+                                                 struct simgpint_dev_s,
+                                                 hrtimer);
 
   DEBUGASSERT(simgpint != NULL && simgpint->callback != NULL);
   gpioinfo("Interrupt! callback=%p\n", simgpint->callback);
 
   simgpint->callback(&simgpint->simgpio.gpio, simgpint->simgpio.id);
+  return 0;
 }
 
 static int gpin_read(struct gpio_dev_s *dev, bool *value)
@@ -171,7 +176,8 @@ static int gpint_attach(struct gpio_dev_s *dev,
   struct simgpint_dev_s *simgpint = (struct simgpint_dev_s *)dev;
 
   gpioinfo("Cancel 1 second timer\n");
-  wd_cancel(&simgpint->wdog);
+
+  hrtimer_cancel_sync(&simgpint->hrtimer);
 
   gpioinfo("Attach %p\n", callback);
   simgpint->callback = callback;
@@ -187,14 +193,14 @@ static int gpint_enable(struct gpio_dev_s *dev, bool enable)
       if (simgpint->callback != NULL)
         {
           gpioinfo("Start 1 second timer\n");
-          wd_start(&simgpint->wdog, SEC2TICK(1),
-                   sim_interrupt, (wdparm_t)dev);
+          hrtimer_start(&simgpint->hrtimer, sim_interrupt,
+                        NSEC_PER_SEC, HRTIMER_MODE_REL);
         }
     }
   else
     {
-       gpioinfo("Cancel 1 second timer\n");
-      wd_cancel(&simgpint->wdog);
+      gpioinfo("Cancel 1 second timer\n");
+      hrtimer_cancel_sync(&simgpint->hrtimer);
     }
 
   return OK;
