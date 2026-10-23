@@ -36,6 +36,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <malloc.h>
+#include <string.h>
 
 /****************************************************************************
  * Pre-processor Definitions
