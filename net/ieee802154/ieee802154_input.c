@@ -28,6 +28,7 @@
 
 #include <string.h>
 #include <assert.h>
+#include <errno.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/mm/iob.h>
@@ -218,10 +219,8 @@ static int ieee802154_queue_frame(FAR struct ieee802154_conn_s *conn,
  *               must apply to all of the frames in the list.
  *
  * Returned Value:
- *   OK    The IEEE 802.15.4 has been processed  and can be deleted
- *   ERROR Hold the IEEE 802.15.4 and try again later. There is a listening
- *         socket but no recv in place to catch the IEEE 802.15.4 yet.
- *         Useful when a packet arrives before a recv call is in place.
+ *   OK      The frames were taken by a socket and are freed by it.
+ *   -ENOENT No socket listens for the frames, they are left to the caller.
  *
  * Assumptions:
  *   Called from the network diver with the network locked.
@@ -286,7 +285,10 @@ int ieee802154_input(FAR struct radio_driver_s *radio,
     }
   else
     {
+      /* The frames are left to the caller */
+
       nwarn("WARNING: No listener\n");
+      ret = -ENOENT;
     }
 
   return ret;
