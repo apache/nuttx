@@ -397,6 +397,12 @@ static int lo_loopback(FAR struct net_driver_s *dev)
           nerr("ERROR: sixlowpan_input returned %d\n", ret);
           NETDEV_TXERRORS(&priv->lo_radio.r_dev);
           NETDEV_ERRORS(&priv->lo_radio.r_dev);
+
+#ifndef CONFIG_NET_6LOWPAN
+          /* No socket took the frame and nothing else wants it */
+
+          iob_free(iob);
+#endif
         }
     }
 
