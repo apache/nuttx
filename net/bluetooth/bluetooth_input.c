@@ -260,8 +260,11 @@ int bluetooth_input(FAR struct radio_driver_s *radio,
           ret = bluetooth_queue_frame(conn, frame, meta);
           if (ret < 0)
             {
+              /* The frame is dropped, the others are still delivered */
+
               nerr("ERROR: Failed to queue frame: %d\n", ret);
               iob_free(frame);
+              ret = OK;
             }
         }
 
