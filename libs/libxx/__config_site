@@ -110,4 +110,9 @@
 #  define _LIBCPP_INIT_PRIORITY_MAX
 #endif
 
+// skip overridden operator new detection for tricore-gcc and TASKING
+#if defined(__tricore__) || defined(__TASKING__)
+#  define _LIBCPP_CAN_DETECT_OVERRIDDEN_FUNCTION 0
+#endif
+
 #endif // _LIBCPP___CONFIG_SITE
