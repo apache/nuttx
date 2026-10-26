@@ -46,15 +46,15 @@ int ivshmem_uio_register(void);
 #endif
 
 /****************************************************************************
- * Name: pci_register_noteram_ivshmem_driver
+ * Name: ivshmem_noteram_register
  *
  * Description:
- *   Register noteram ivshmem device pci driver
+ *   Register noteram ivshmem device driver
  *
  ****************************************************************************/
 
-#ifdef CONFIG_PCI_NOTERAM_IVSHMEM
-int pci_register_noteram_ivshmem_driver(void);
+#ifdef CONFIG_NOTERAM_IVSHMEM
+int ivshmem_noteram_register(void);
 #endif
 
 /****************************************************************************
