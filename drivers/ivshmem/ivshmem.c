@@ -406,11 +406,11 @@ void ivshmem_register_drivers(void)
     }
 #endif
 
-#ifdef CONFIG_PCI_NOTERAM_IVSHMEM
-  ret = pci_register_noteram_ivshmem_driver();
+#ifdef CONFIG_NOTERAM_IVSHMEM
+  ret = ivshmem_noteram_register();
   if (ret < 0)
     {
-      pcierr("pci_register_noteram_ivshmem_driver failed, ret=%d\n", ret);
+      _err("ivshmem_noteram_register failed, ret=%d\n", ret);
     }
 #endif
 
