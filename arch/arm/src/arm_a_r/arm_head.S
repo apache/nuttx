@@ -259,6 +259,7 @@ __start:
 	/* Get cpuindex, cpu0 continue boot, others wait event from cpu0 */
 
 	mrc		CP15_MPIDR(r0)
+	mov		r0, r0, lsr #MPIDR_CPUID_SHIFT
 	and		r0, r0, #0x7
 	cmp		r0, #0
 	beq		__cpu0_start
