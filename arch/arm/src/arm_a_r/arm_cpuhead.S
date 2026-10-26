@@ -269,6 +269,7 @@ __cpu7_start:
 
 __el1_boot:
   mrc   CP15_MPIDR(r0)      /* Get cpuindex */
+  mov   r0, r0, lsr #MPIDR_CPUID_SHIFT
   and   r0, r0, #0x7
   cmp   r0, #1
   beq   __cpu1_boot
