@@ -57,40 +57,38 @@ int set_sporadic_param(FAR const struct sched_param *param,
   if (nxsched_get_policy(tcb) == TCB_FLAG_SCHED_SPORADIC)
     {
       ret = nxsched_validate_sporadic(param, &repl_ticks, &budget_ticks);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      /* Stop/reset current sporadic scheduling */
-
-      flags = enter_critical_section();
-      ret = nxsched_reset_sporadic(tcb);
       if (ret >= 0)
         {
-          /* Save the sporadic scheduling parameters and reset to the
-           * beginning to the replenishment interval.
-           */
+          /* Stop/reset current sporadic scheduling */
 
-          tcb->timeslice         = budget_ticks;
+          flags = enter_critical_section();
+          ret = nxsched_reset_sporadic(tcb);
+          if (ret >= 0)
+            {
+              /* Save the sporadic scheduling parameters and reset to the
+               * beginning to the replenishment interval.
+               */
 
-          sporadic = tcb->sporadic;
-          DEBUGASSERT(sporadic != NULL);
+              tcb->timeslice         = budget_ticks;
 
-          sporadic->hi_priority  = param->sched_priority;
-          sporadic->low_priority = param->sched_ss_low_priority;
-          sporadic->max_repl     = param->sched_ss_max_repl;
-          sporadic->repl_period  = repl_ticks;
-          sporadic->budget       = budget_ticks;
+              sporadic = tcb->sporadic;
+              DEBUGASSERT(sporadic != NULL);
 
-          /* And restart at the next replenishment interval */
+              sporadic->hi_priority  = param->sched_priority;
+              sporadic->low_priority = param->sched_ss_low_priority;
+              sporadic->max_repl     = param->sched_ss_max_repl;
+              sporadic->repl_period  = repl_ticks;
+              sporadic->budget       = budget_ticks;
 
-          ret = nxsched_start_sporadic(tcb);
+              /* And restart at the next replenishment interval */
+
+              ret = nxsched_start_sporadic(tcb);
+            }
+
+          /* Restore interrupts and handle any pending work */
+
+          leave_critical_section(flags);
         }
-
-      /* Restore interrupts and handle any pending work */
-
-      leave_critical_section(flags);
     }
 
   return ret;
