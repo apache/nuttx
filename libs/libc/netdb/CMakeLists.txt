@@ -50,7 +50,10 @@ if(CONFIG_LIBC_NETDB)
     lib_dn.c
     lib_resmkquery.c
     lib_proto.c
-    lib_protor.c)
+    lib_protor.c
+    lib_hostent.c
+    lib_servent.c
+    lib_netent.c)
 
   # Add async getaddrinfo (getaddrinfo_a) support
 
