@@ -556,7 +556,16 @@ int     profil(FAR unsigned short *, size_t, size_t, unsigned int);
 FAR char *getpass(FAR const char *);
 #ifdef CONFIG_CRYPTO
 FAR char *crypt(FAR const char *, FAR const char *);
+
+/* NuttX's crypt_r() writes to a buffer of the caller.  glibc and
+ * libxcrypt have crypt_r(key, salt, FAR struct crypt_data *) in
+ * <crypt.h>: with NUTTX_NO_EXTENSIONS this declaration is left out, so
+ * that theirs can be used.
+ */
+
+#ifndef NUTTX_NO_EXTENSIONS /* See nuttx/compiler.h */
 FAR char *crypt_r(FAR const char *, FAR const char *, FAR char *);
+#endif
 #endif
 
 /****************************************************************************
