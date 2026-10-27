@@ -824,7 +824,7 @@ int uart_rpmsg_init(FAR const char *cpuname, FAR const char *devname,
   memset(priv, 0, sizeof(*priv));
   memset(buf, 0, sizeof(struct ring_blob_s));
 
-  ring_spsc_init(&priv->ring, buf, buf_size, 0);
+  ring_spsc_init(&priv->ring, buf, buf_size, 0, false);
 
   spin_lock_init(&priv->lock);
   nxsem_init(&priv->recvsem, 0, 0);
