@@ -281,6 +281,10 @@ struct task_info_s
   int                   ta_h_errno;
   struct servent        ta_servent;
   struct protoent       ta_protoent;
+  int                   ta_servindex;  /* The next entry of getservent() */
+#  ifdef CONFIG_NETDB_HOSTFILE
+  FAR FILE             *ta_hoststream; /* The hosts file of gethostent() */
+#  endif
 #endif
 #ifdef CONFIG_NET
   char                  ta_ether_ntoa_buf[20];

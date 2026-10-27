@@ -323,12 +323,9 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
 
 #ifdef CONFIG_LIBC_NETDB
 FAR int             *get_h_errno(void);
-#if 0 /* None of these are yet supported */
 void                 endhostent(void);
 void                 endnetent(void);
-void                 endprotoent(void);
 void                 endservent(void);
-#endif
 void                 freeaddrinfo(FAR struct addrinfo *ai);
 FAR const char      *gai_strerror(int);
 int                  getaddrinfo(FAR const char *nodename,
@@ -395,16 +392,14 @@ FAR struct protoent *getprotobyname(FAR const char *name);
 FAR struct protoent *getprotobynumber(int proto);
 FAR struct protoent *getprotoent(void);
 
-#if 0 /* None of these are yet supported */
 FAR struct hostent  *gethostent(void);
 FAR struct netent   *getnetbyaddr(uint32_t net, int type);
 FAR struct netent   *getnetbyname(FAR const char *name);
 FAR struct netent   *getnetent(void);
 FAR struct servent  *getservent(void);
-void                 sethostent(int);
+void                 sethostent(int stayopen);
 void                 setnetent(int stayopen);
-void                 setservent(int);
-#endif /* None of these are yet supported */
+void                 setservent(int stayopen);
 
 /* Non-standard interfaces similar to Glibc 2 interfaces */
 
