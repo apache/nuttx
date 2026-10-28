@@ -170,6 +170,8 @@ static ssize_t filemtd_write(FAR struct file_dev_s *priv, size_t offset,
   uint8_t            srcvalue;
   uint8_t            newvalue;
   size_t             seekpos;
+  size_t             total = len;
+  ssize_t            ret;
 
   /* Set the starting location in the file */
 
@@ -181,8 +183,8 @@ static ssize_t filemtd_write(FAR struct file_dev_s *priv, size_t offset,
         {
           /* Read more data from the file */
 
-          file_seek(&priv->mtdfile, seekpos, SEEK_SET);
-          buflen = file_read(&priv->mtdfile, buf, MIN(len, sizeof(buf)));
+          buflen = file_pread(&priv->mtdfile, buf, MIN(len, sizeof(buf)),
+                              seekpos);
 
           /* A negative errno or EOF must not reach the guards below,
            * which would let pout run past buf[] and corrupt the stack.
@@ -235,8 +237,12 @@ static ssize_t filemtd_write(FAR struct file_dev_s *priv, size_t offset,
 
       if (remain == 0)
         {
-          file_seek(&priv->mtdfile, seekpos, SEEK_SET);
-          file_write(&priv->mtdfile, buf, buflen);
+          ret = file_pwrite(&priv->mtdfile, buf, buflen, seekpos);
+          if (ret != buflen)
+            {
+              return ret < 0 ? ret : -EIO;
+            }
+
           seekpos += buflen;
           buflen = 0;
         }
@@ -246,11 +252,14 @@ static ssize_t filemtd_write(FAR struct file_dev_s *priv, size_t offset,
 
   if (buflen != 0)
     {
-      file_seek(&priv->mtdfile, seekpos, SEEK_SET);
-      file_write(&priv->mtdfile, buf, buflen);
+      ret = file_pwrite(&priv->mtdfile, buf, buflen, seekpos);
+      if (ret != buflen)
+        {
+          return ret < 0 ? ret : -EIO;
+        }
     }
 
-  return len;
+  return total;
 }
 
 /****************************************************************************
@@ -261,11 +270,18 @@ static ssize_t filemtd_read(FAR struct file_dev_s *priv,
                             FAR unsigned char *buffer, size_t offsetbytes,
                             unsigned int nbytes)
 {
-  /* Set the starting location in the file */
+  ssize_t ret;
 
-  file_seek(&priv->mtdfile, priv->offset + offsetbytes, SEEK_SET);
+  ret = file_pread(&priv->mtdfile, buffer, nbytes,
+                   priv->offset + offsetbytes);
+  if (ret >= 0 && ret != nbytes)
+    {
+      /* The file is sized to the whole device, a short read is an error */
 
-  return file_read(&priv->mtdfile, buffer, nbytes);
+      ret = -EIO;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -303,12 +319,21 @@ static int filemtd_erase(FAR struct mtd_dev_s *dev, off_t startblock,
 
   /* Then erase the data in the file */
 
-  file_seek(&priv->mtdfile, priv->offset + offset, SEEK_SET);
   memset(buffer, CONFIG_FILEMTD_ERASESTATE, sizeof(buffer));
+  offset += priv->offset;
   while (nbytes > 0)
     {
-      file_write(&priv->mtdfile, buffer, MIN(nbytes, sizeof(buffer)));
-      nbytes -= MIN(nbytes, sizeof(buffer));
+      size_t len = MIN(nbytes, sizeof(buffer));
+      ssize_t ret;
+
+      ret = file_pwrite(&priv->mtdfile, buffer, len, offset);
+      if (ret != len)
+        {
+          return ret < 0 ? ret : -EIO;
+        }
+
+      offset += len;
+      nbytes -= len;
     }
 
   return OK;
@@ -325,6 +350,7 @@ static ssize_t filemtd_bread(FAR struct mtd_dev_s *dev, off_t startblock,
   off_t offset;
   off_t maxblock;
   size_t nbytes;
+  ssize_t ret;
 
   DEBUGASSERT(dev && buf);
 
@@ -350,8 +376,8 @@ static ssize_t filemtd_bread(FAR struct mtd_dev_s *dev, off_t startblock,
 
   /* Then read the data from the file */
 
-  filemtd_read(priv, buf, offset, nbytes);
-  return nblocks;
+  ret = filemtd_read(priv, buf, offset, nbytes);
+  return ret < 0 ? ret : nblocks;
 }
 
 /****************************************************************************
@@ -365,6 +391,7 @@ static ssize_t filemtd_bwrite(FAR struct mtd_dev_s *dev, off_t startblock,
   off_t offset;
   off_t maxblock;
   size_t nbytes;
+  ssize_t ret;
 
   DEBUGASSERT(dev && buf);
 
@@ -390,8 +417,8 @@ static ssize_t filemtd_bwrite(FAR struct mtd_dev_s *dev, off_t startblock,
 
   /* Then write the data to the file */
 
-  filemtd_write(priv, offset, buf, nbytes);
-  return nblocks;
+  ret = filemtd_write(priv, offset, buf, nbytes);
+  return ret < 0 ? ret : nblocks;
 }
 
 /****************************************************************************
@@ -419,8 +446,7 @@ static ssize_t filemtd_byteread(FAR struct mtd_dev_s *dev, off_t offset,
       nbytes = maxoffset - offset;
     }
 
-  filemtd_read(priv, buf, offset, nbytes);
-  return nbytes;
+  return filemtd_read(priv, buf, offset, nbytes);
 }
 
 /****************************************************************************
@@ -451,8 +477,7 @@ static ssize_t file_bytewrite(FAR struct mtd_dev_s *dev, off_t offset,
 
   /* Then write the data to the file */
 
-  filemtd_write(priv, offset, buf, nbytes);
-  return nbytes;
+  return filemtd_write(priv, offset, buf, nbytes);
 }
 #endif
 
