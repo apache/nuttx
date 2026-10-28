@@ -825,6 +825,12 @@ set(CMAKE_EXECUTABLE_SUFFIX "")
 if(NOT CONFIG_ARCH_SIM)
   # TODO: nostart/nodefault not applicable to nuttx toolchain
   if(CONFIG_ARCH_TOOLCHAIN_TASKING)
+    get_target_property(nuttx_includes nuttx NUTTX_INCLUDE_DIRECTORIES)
+    if(nuttx_includes)
+      list(TRANSFORM nuttx_includes PREPEND "-I")
+      target_link_options(nuttx PRIVATE ${nuttx_includes})
+    endif()
+
     set(ldscript_lsl "")
     foreach(script ${ldscript})
       list(APPEND ldscript_lsl --lsl-file=${script})

@@ -579,3 +579,47 @@ macro(nuttx_check_cpp_version)
     set(CPP_STD_23_OR_ABOVE TRUE)
   endif()
 endmacro()
+
+# Function: nuttx_linker_include_dir_register
+#
+# Register a directory containing linker-script fragments.  Relative paths are
+# resolved against the caller's source directory.
+#
+# Usage: nuttx_linker_include_dir_register(<directory>)
+function(nuttx_linker_include_dir_register linker_include_dir)
+  if(NOT ARGC EQUAL 1 OR "${linker_include_dir}" STREQUAL "")
+    message(FATAL_ERROR "nuttx_linker_include_dir_register: "
+                        "exactly one directory is required")
+  endif()
+
+  get_filename_component(linker_include_dir "${linker_include_dir}" ABSOLUTE
+                         BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+
+  if(NOT IS_DIRECTORY "${linker_include_dir}")
+    message(
+      FATAL_ERROR
+        "nuttx_linker_include_dir_register: directory does not exist: "
+        "${linker_include_dir}")
+  endif()
+
+  get_filename_component(linker_include_dir "${linker_include_dir}" REALPATH)
+
+  set_property(
+    TARGET nuttx
+    APPEND
+    PROPERTY NUTTX_INCLUDE_DIRECTORIES "${linker_include_dir}")
+
+  file(GLOB_RECURSE linker_include_files "${linker_include_dir}/*.ld"
+       "${linker_include_dir}/*.lsl")
+  if(linker_include_files)
+    set_property(
+      TARGET nuttx
+      APPEND
+      PROPERTY LINK_DEPENDS ${linker_include_files})
+  endif()
+
+  set_property(
+    DIRECTORY
+    APPEND
+    PROPERTY CMAKE_CONFIGURE_DEPENDS "${linker_include_dir}")
+endfunction()
