@@ -73,7 +73,7 @@ ifeq ($(CONFIG_GOLDFISH_CAMERA),y)
 endif
 
 ifeq ($(CONFIG_VIDEO_FAKE),y)
-  CSRCS += video_fake.c
+  CSRCS += video_fake.c video_fake_stream.c
 endif
 
 include video/vnc/Make.defs

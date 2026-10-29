@@ -65,7 +65,7 @@ if(CONFIG_DRIVERS_VIDEO)
   endif()
 
   if(CONFIG_VIDEO_FAKE)
-    list(APPEND SRCS video_fake.c)
+    list(APPEND SRCS video_fake.c video_fake_stream.c)
   endif()
   # These video drivers depend on SPI support
 
