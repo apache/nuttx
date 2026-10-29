@@ -88,6 +88,17 @@ int nxsem_post_slow(FAR sem_t *sem)
 
   flags = enter_critical_section();
 
+  /* A semaphore that fork() copied has the waiters of the parent.  The
+   * holder of a copied mutex is a thread of the parent: usually the thread
+   * that called fork(), which is the caller in the child.  Thus the caller
+   * releases it.
+   */
+
+  if (nxsem_drop_copied_waiters(sem) && mutex)
+    {
+      atomic_set(NXSEM_MHOLDER(sem), NXSEM_MAKE_MHOLDER(nxsched_gettid()));
+    }
+
   if (mutex)
     {
       /* Mutex post from interrupt context is not allowed */
