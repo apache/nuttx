@@ -2184,6 +2184,7 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_process_s *msg = data;
   FAR struct cryptop *crp;
+  size_t dstlen = 0;
 
   session = rpmsg_crypto_check_session(rdev, header);
   if (session == NULL)
@@ -2242,14 +2243,20 @@ static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
 {
   FAR struct rpmsg_crypto_header_s *header = data;
   FAR struct rpmsg_crypto_stateless_s *rsp = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
   FAR struct rpmsg_crypto_s *rdev = ept->priv;
-  FAR struct cryptop *crp = session->data;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptop *crp;
   size_t dstlen = 0;
   size_t maclen = 0;
   int ret;
 
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
+
+  crp = session->data;
   if (crp == NULL)
     {
       return OK;
