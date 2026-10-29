@@ -35,6 +35,10 @@ set(CSRCS
     sem_waitirq.c
     sem_rw.c)
 
+if(CONFIG_ARCH_HAVE_FORK)
+  list(APPEND CSRCS sem_forkwaiters.c)
+endif()
+
 if(CONFIG_PRIORITY_INHERITANCE)
   list(APPEND CSRCS sem_initialize.c sem_holder.c sem_setprotocol.c)
 endif()

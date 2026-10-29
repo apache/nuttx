@@ -119,6 +119,10 @@ int nxsem_wait_slow(FAR sem_t *sem)
 
   flags = enter_critical_section();
 
+  /* A semaphore that fork() copied has the waiters of the parent */
+
+  nxsem_drop_copied_waiters(sem);
+
   /* Make sure we were supplied with a valid semaphore. */
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
