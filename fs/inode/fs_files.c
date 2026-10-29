@@ -75,30 +75,16 @@
 
 static FAR void *file_pool_alloc(FAR struct mempool_s *pool, size_t size);
 static void file_pool_free(FAR struct mempool_s *pool, FAR void *addr);
-static void file_pool_check(FAR struct mempool_s *pool, FAR void *addr);
 
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
-static char g_file_pool_buffer[CONFIG_FS_PREALLOC_FILES *
-  MEMPOOL_REALBLOCKSIZE(FILE_POOL_BLOCKSIZE) + MEMPOOL_HEADER_SIZE]
-  aligned_data(MM_ALIGN);
-
-static struct mempool_s g_file_mempool =
-{
-  .initialbase = g_file_pool_buffer,
-  .initialsize = sizeof(g_file_pool_buffer),
-  .blocksize   = FILE_POOL_BLOCKSIZE,
-  .expandsize  = CONFIG_FS_ALLOC_FILES *
-                 MEMPOOL_REALBLOCKSIZE(FILE_POOL_BLOCKSIZE) +
-                 MEMPOOL_HEADER_SIZE,
-  .maxalloc    = CONFIG_FS_MAX_FILES,
-  .name        = "file",
-  .alloc       = file_pool_alloc,
-  .free        = file_pool_free,
-  .check       = file_pool_check,
-};
+MEMPOOL_DEFINE_BMP_WITH_ALLOC(g_file_mempool, FILE_POOL_BLOCKSIZE,
+                              CONFIG_FS_PREALLOC_FILES, CONFIG_FS_MAX_FILES,
+                              CONFIG_FS_ALLOC_FILES,
+                              file_pool_alloc, file_pool_free);
+#define g_file_mempool this_cpu_var_bmp(g_file_mempool)
 #endif
 
 /****************************************************************************
@@ -122,15 +108,6 @@ static FAR void *file_pool_alloc(FAR struct mempool_s *pool, size_t size)
 static void file_pool_free(FAR struct mempool_s *pool, FAR void *addr)
 {
   fs_heap_free(addr);
-}
-
-/****************************************************************************
- * Name: file_pool_check
- ****************************************************************************/
-
-static void file_pool_check(FAR struct mempool_s *pool, FAR void *addr)
-{
-  DEBUGASSERT(fs_heap_member(addr));
 }
 #endif
 

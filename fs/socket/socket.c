@@ -80,7 +80,6 @@ static ssize_t sock_file_writev(FAR struct file *filep,
 #if CONFIG_FS_PREALLOC_SOCKETS > 0 || CONFIG_FS_ALLOC_SOCKETS > 0
 static FAR void *socket_pool_alloc(FAR struct mempool_s *pool, size_t size);
 static void socket_pool_free(FAR struct mempool_s *pool, FAR void *addr);
-static void socket_pool_check(FAR struct mempool_s *pool, FAR void *addr);
 #endif
 
 /****************************************************************************
@@ -88,24 +87,12 @@ static void socket_pool_check(FAR struct mempool_s *pool, FAR void *addr);
  ****************************************************************************/
 
 #if CONFIG_FS_PREALLOC_SOCKETS > 0 || CONFIG_FS_ALLOC_SOCKETS > 0
-static char g_socket_pool_buffer[CONFIG_FS_PREALLOC_SOCKETS *
-  MEMPOOL_REALBLOCKSIZE(SOCKET_POOL_BLOCKSIZE) + MEMPOOL_HEADER_SIZE]
-  aligned_data(MM_ALIGN);
-
-static struct mempool_s g_socket_mempool =
-{
-  .initialbase = g_socket_pool_buffer,
-  .initialsize = sizeof(g_socket_pool_buffer),
-  .blocksize   = SOCKET_POOL_BLOCKSIZE,
-  .expandsize  = CONFIG_FS_ALLOC_SOCKETS *
-                 MEMPOOL_REALBLOCKSIZE(SOCKET_POOL_BLOCKSIZE) +
-                 MEMPOOL_HEADER_SIZE,
-  .maxalloc    = CONFIG_FS_MAX_SOCKETS,
-  .name        = "socket",
-  .alloc       = socket_pool_alloc,
-  .free        = socket_pool_free,
-  .check       = socket_pool_check,
-};
+MEMPOOL_DEFINE_BMP_WITH_ALLOC(g_socket_mempool, SOCKET_POOL_BLOCKSIZE,
+                              CONFIG_FS_PREALLOC_SOCKETS,
+                              CONFIG_FS_MAX_SOCKETS,
+                              CONFIG_FS_ALLOC_SOCKETS,
+                              socket_pool_alloc, socket_pool_free);
+#define g_socket_mempool this_cpu_var_bmp(g_socket_mempool)
 #endif
 
 static const struct file_operations g_sock_fileops =
