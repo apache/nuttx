@@ -252,6 +252,31 @@ config VIDEO_REQBUFS_COUNT_MAX
 	int "Maximum Video reqbuf buffers count"
 	default 3
 
+config VIDEO_MIPI_CSI
+	bool "Enable MIPI-CSI2"
+	default n
+	---help---
+		Enable this on SoCs with a MIPI CSI-2 receiver (e.g. STM32N6 DCMIPP)
+		when using a MIPI CSI-2 sensor. Leave disabled for parallel / DVP /
+		USB / simulated cameras.
+
+config VIDEO_MIPI_CSI_SCALING
+	bool "MIPI-CSI2 receiver scales the frames"
+	default n
+	depends on VIDEO_MIPI_CSI
+	---help---
+		The MIPI CSI-2 receiver can downscale the frames of the sensor.
+		A frame size smaller than a sensor mode is then accepted and
+		served from the smallest mode that is large enough.
+
+config VIDEO_MIPI_CSI_REGDEBUG
+	bool "Log every CCI register access"
+	default n
+	depends on VIDEO_MIPI_CSI
+	---help---
+		Emit a syslog line for every MIPI CSI-2 sensor CCI register
+		read/write. Very noisy; use only for bring-up.
+
 config VIDEO_SCENE_BACKLIGHT
 	bool "Enable backlight scene"
 	default y
