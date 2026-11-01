@@ -3046,6 +3046,17 @@ static int capture_try_fmt(FAR struct file *filep,
         break;
 
       default:
+#ifdef CONFIG_VIDEO_MIPI_CSI
+        if (cmng->imgsensor->mipi_csi_modes != NULL)
+          {
+            nr_fmt = 1;
+            vf[CAPTURE_FMT_MAIN].width       = fmt->fmt.pix.width;
+            vf[CAPTURE_FMT_MAIN].height      = fmt->fmt.pix.height;
+            vf[CAPTURE_FMT_MAIN].pixelformat = fmt->fmt.pix.pixelformat;
+            break;
+          }
+
+#endif
         return -EINVAL;
     }
 
