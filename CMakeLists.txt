@@ -558,7 +558,7 @@ if(CONFIG_LIB_SYSCALL_WRAPPER)
   )
 
   set(CMAKE_ASM_COMPILE_OBJECT
-      ${CMAKE_C_COMPILE_OBJECT}
+      ${CMAKE_ASM_COMPILE_OBJECT}
       "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${CMAKE_BINARY_DIR}/<OBJECT> @${CMAKE_BINARY_DIR}/wrapsymbol.cmd --cflags='<DEFINES>'"
   )
 
