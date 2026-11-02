@@ -121,6 +121,10 @@ if(CONFIG_STM32_SPI_SLAVE)
   list(APPEND SRCS stm32_spi_v3_slave.c)
 endif()
 
+if(CONFIG_STM32_XSPI AND CONFIG_STM32_HAVE_IP_XSPI_V1)
+  list(APPEND SRCS stm32_xspi_v1.c)
+endif()
+
 if(CONFIG_STM32_ETHMAC AND CONFIG_STM32_HAVE_IP_ETHMAC_V2)
   list(APPEND SRCS stm32_eth_v2.c)
 endif()
