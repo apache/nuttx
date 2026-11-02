@@ -196,10 +196,11 @@ static void pkt_recvfrom_newdata(FAR struct net_driver_s *dev,
  *
  ****************************************************************************/
 
-static inline void pkt_recvfrom_sender(int ifindex, FAR void *llhdr,
-                                       unsigned int llhdrlen,
+static inline void pkt_recvfrom_sender(int ifindex, FAR struct iob_s *iob,
+                                       int l2offset, size_t framelen,
                                        FAR struct pkt_recvfrom_s *pstate)
 {
+  struct eth_hdr_s ethhdr;
   struct sockaddr_ll from;
   socklen_t copylen;
 
@@ -211,10 +212,11 @@ static inline void pkt_recvfrom_sender(int ifindex, FAR void *llhdr,
       from.sll_protocol = pstate->pr_type;
       from.sll_halen    = ETH_ALEN;
 
-      if (llhdr != NULL && llhdrlen >= sizeof(struct eth_hdr_s))
+      if (iob != NULL && framelen >= sizeof(ethhdr) &&
+          iob_copyout((FAR uint8_t *)&ethhdr, iob, sizeof(ethhdr),
+                      l2offset) == sizeof(ethhdr))
         {
-          FAR struct eth_hdr_s *ethhdr = (FAR struct eth_hdr_s *)llhdr;
-          memcpy(from.sll_addr, ethhdr->src, ETH_ALEN);
+          memcpy(from.sll_addr, ethhdr.src, ETH_ALEN);
         }
 
       /* POSIX allows a too-small address buffer: copy at most the number
@@ -283,8 +285,8 @@ static uint32_t pkt_recvfrom_eventhandler(FAR struct net_driver_s *dev,
 
           /* Save the sender's address in the caller's 'from' location */
 
-          pkt_recvfrom_sender(dev->d_ifindex, dev->d_buf, dev->d_len,
-                              pstate);
+          pkt_recvfrom_sender(dev->d_ifindex, dev->d_iob,
+                              -NET_LL_HDRLEN(dev), dev->d_len, pstate);
 
           /* indicate that the data has been consumed */
 
@@ -492,7 +494,7 @@ static inline int pkt_readdata(FAR struct pkt_recvfrom_s *pstate,
 
       if (dev != NULL && pstate->pr_msg->msg_name != NULL)
         {
-          pkt_recvfrom_sender(dev->d_ifindex, IOB_DATA(iob),
+          pkt_recvfrom_sender(dev->d_ifindex, iob, 0,
                               iob->io_pktlen, pstate);
         }
 
