@@ -65,6 +65,17 @@ function(nuttx_add_library_internal target)
     ${target} SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/include
                              ${CMAKE_BINARY_DIR}/include)
 
+  # Append the newlib fenv header directories (populated by libs/libm/newlib) as
+  # SYSTEM includes AFTER NuttX's own include above. Because GCC searches
+  # -isystem directories left-to-right, keeping these after
+  # ${CMAKE_SOURCE_DIR}/include guarantees NuttX's own standard headers (ctype.h
+  # / stdio.h / sys/*.h ...) win over the full copies shipped under newlib's
+  # libc/include, while libc/include/fenv.h (which NuttX does not provide) still
+  # resolves.  See libs/libm/newlib/CMakeLists.txt.
+  target_include_directories(
+    ${target} SYSTEM
+    PRIVATE $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx,NUTTX_FENV_SYSTEM_INCDIRS>>)
+
   # Set global compile options & definitions We use the "nuttx" target to hold
   # these properties so that libraries added after this property is set can read
   # the final value at build time. The GENEX_EVAL allows the property to hold

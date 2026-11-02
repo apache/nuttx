@@ -771,6 +771,69 @@ endif
 ifeq ($(CONFIG_LIBM_NEWLIB),y)
   ARCHINCLUDES += ${INCSYSDIR_PREFIX}$(TOPDIR)$(DELIM)include$(DELIM)newlib
   ARCHXXINCLUDES += ${INCSYSDIR_PREFIX}$(TOPDIR)$(DELIM)include$(DELIM)newlib
+
+  # sim has no newlib machine/sim; it runs on the build host and reuses the
+  # host arch's newlib machine fenv.  Expose newlib's own fenv headers to
+  # applications so they see the exact same <fenv.h> ABI libm is built
+  # against, reusing the existing newlib headers instead of shipping a
+  # hand-written one:
+  #   * libc/machine/<arch>/sys  -> the functional machine <sys/fenv.h>
+  #     (fenv_t / fexcept_t / FE_*)
+  #   * libc/include             -> the generic <fenv.h> that declares the
+  #     fe*() prototypes and pulls in <sys/fenv.h>
+  #
+  # libc/include also ships full copies of ctype.h / stdio.h / sys/_types.h /
+  # ... that would otherwise shadow NuttX's own headers.  This is resolved
+  # purely by include search priority: every directory here is added with
+  # -isystem (INCSYSDIR_PREFIX), and GCC searches -isystem dirs in command
+  # line order, first match wins.  NuttX's own $(TOPDIR)/include is emitted
+  # earlier (see "default C/C++ search path" above), so NuttX's ctype.h /
+  # stdio.h / sys/*.h are always found first and the duplicates under
+  # libc/include can never take effect.  libc/include/fenv.h, which has no
+  # NuttX counterpart, is still reachable.  The machine sys dir is placed
+  # BEFORE libc/include so that the <sys/fenv.h> included by libc/include's
+  # fenv.h resolves to the functional machine header, not the degenerate
+  # placeholder in libc/include/sys/fenv.h.
+  ifeq ($(CONFIG_ARCH),sim)
+    ifeq ($(CONFIG_HOST_X86_64)$(CONFIG_SIM_M32),y)
+      NEWLIB_FENV_MACHINE = shared_x86
+    else ifneq ($(CONFIG_HOST_X86)$(CONFIG_SIM_M32),)
+      NEWLIB_FENV_MACHINE = shared_x86
+    else ifeq ($(CONFIG_HOST_ARM),y)
+      NEWLIB_FENV_MACHINE = arm
+    else ifeq ($(CONFIG_HOST_ARM64),y)
+      NEWLIB_FENV_MACHINE = aarch64
+    endif
+    ifneq ($(NEWLIB_FENV_MACHINE),)
+      NEWLIB_DIR = $(TOPDIR)$(DELIM)libs$(DELIM)libm$(DELIM)newlib$(DELIM)newlib$(DELIM)newlib
+      NEWLIB_FENV_MACHINE_DIR = $(NEWLIB_DIR)$(DELIM)libc$(DELIM)machine$(DELIM)$(NEWLIB_FENV_MACHINE)
+      NEWLIB_LIBC_INCLUDE_DIR = $(NEWLIB_DIR)$(DELIM)libc$(DELIM)include
+      # Machine root first (provides functional <sys/fenv.h>), then libc/include
+      # (generic <fenv.h> prototypes).  The machine root is the machine dir
+      # itself (NOT its sys/ subdir) so that the "#include <sys/fenv.h>" inside
+      # libc/include/fenv.h resolves to machine/<arch>/sys/fenv.h.  Both are
+      # after $(TOPDIR)/include so the NuttX standard headers keep priority over
+      # libc/include's copies.  The machine root holds nothing but sys/fenv.h.
+      ARCHINCLUDES += ${INCSYSDIR_PREFIX}$(NEWLIB_FENV_MACHINE_DIR)
+      ARCHXXINCLUDES += ${INCSYSDIR_PREFIX}$(NEWLIB_FENV_MACHINE_DIR)
+      ARCHINCLUDES += ${INCSYSDIR_PREFIX}$(NEWLIB_LIBC_INCLUDE_DIR)
+      ARCHXXINCLUDES += ${INCSYSDIR_PREFIX}$(NEWLIB_LIBC_INCLUDE_DIR)
+      # newlib's machine <sys/fenv.h> types fexcept_t via __uint32_t (and the
+      # arm/aarch64 headers reach __uint64_t through <sys/_types.h>); these are
+      # normally from newlib's heavy <sys/_types.h>.  Although libc/include is
+      # now on the path, its sys/_types.h is shadowed by NuttX's own header
+      # (higher -isystem priority), so it never provides these.  libm itself
+      # already gets these defines; give applications the same, backed by
+      # NuttX's <stdint.h>.  The header also gates declarations on newlib's
+      # visibility macros; define them explicitly (keep BSD extensions, hide
+      # MISC/GNU) so apps built with -Werror=undef compile cleanly.
+      ARCHDEFINES += ${DEFINE_PREFIX}__uint32_t=uint32_t
+      ARCHDEFINES += ${DEFINE_PREFIX}__uint64_t=uint64_t
+      ARCHDEFINES += ${DEFINE_PREFIX}__BSD_VISIBLE=1
+      ARCHDEFINES += ${DEFINE_PREFIX}__MISC_VISIBLE=0
+      ARCHDEFINES += ${DEFINE_PREFIX}__GNU_VISIBLE=0
+    endif
+  endif
 endif
 
 #libmcs`s math.h should include after libcxx, or it will override libcxx/include/math.h and build error

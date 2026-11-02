@@ -43,6 +43,7 @@ newlib/newlib: $(NEWLIB_BASENAME)-$(NEWLIB_VERSION).tar.gz
 	$(Q) patch -p0 < newlib/0002-newlib-libm-remove-include-reent.h.patch
 	$(Q) patch -p0 < newlib/0003-newlib-fix-compilation-for-x86.patch
 	$(Q) patch -p0 < newlib/0004-newlib-disable-optmisation-for-sincos.patch
+	$(Q) patch -p0 < newlib/0005-newlib-fix-stdatomic-for-gcc.patch
 	$(Q) touch $@
 endif
 
@@ -88,9 +89,70 @@ VPATH += :newlib/newlib/newlib/libm/complex
 DEPPATH += --dep-path newlib/newlib/newlib/libm/common
 DEPPATH += --dep-path newlib/newlib/newlib/libm/complex
 
-CSRCS += $(wildcard newlib/newlib/newlib/libm/fenv/*.c)
-VPATH += :newlib/newlib/newlib/libm/fenv
-DEPPATH += --dep-path newlib/newlib/newlib/libm/fenv
+# newlib's generic libm/fenv/ is non-functional stubs; each arch overrides
+# them from libm/machine/<arch>/.  sim has no machine/sim and runs on the
+# build host, so map it to the host arch and reuse that arch's newlib machine
+# fenv (fenv files only, to skip math helpers needing libc-private headers).
+# The app-visible ABI comes from newlib's machine <sys/fenv.h>, reached by
+# both libm and applications by adding that arch's machine sys directory to
+# the include search path (libm below, applications in tools/Config.mk), so
+# no hand-written <fenv.h> is shipped.
+ifeq ($(CONFIG_ARCH),sim)
+  ifeq ($(CONFIG_HOST_X86_64)$(CONFIG_SIM_M32),y)
+    SIM_FENV_ARCH = x86_64
+    SIM_FENV_MACHINE = shared_x86
+  else ifneq ($(CONFIG_HOST_X86)$(CONFIG_SIM_M32),)
+    SIM_FENV_ARCH = i386
+    SIM_FENV_MACHINE = shared_x86
+  else ifeq ($(CONFIG_HOST_ARM),y)
+    SIM_FENV_ARCH = arm
+    SIM_FENV_MACHINE = arm
+  else ifeq ($(CONFIG_HOST_ARM64),y)
+    SIM_FENV_ARCH = aarch64
+    SIM_FENV_MACHINE = aarch64
+  else
+    $(error libm/newlib: unsupported sim host for newlib fenv; add a mapping \
+            from this host to its newlib libm/machine/<arch>)
+  endif
+  CSRCS += $(wildcard newlib/newlib/newlib/libm/machine/$(SIM_FENV_ARCH)/fe*.c)
+  VPATH += :newlib/newlib/newlib/libm/machine/$(SIM_FENV_ARCH)
+  DEPPATH += --dep-path newlib/newlib/newlib/libm/machine/$(SIM_FENV_ARCH)
+  # The x86 machine fenv has no fe_dfl_env.c of its own; its <sys/fenv.h>
+  # defines the FE_DFL_ENV macro as _fe_dfl_env, whose definition (and the
+  # backing __fe_dfl_env object) lives only in the generic fe_dfl_env.c, so
+  # add it to satisfy the link.  arm/aarch64 ship their own machine
+  # fe_dfl_env.c (matched by the wildcard above).
+  ifneq ($(filter $(SIM_FENV_ARCH),x86_64 i386),)
+    CSRCS += newlib/newlib/newlib/libm/fenv/fe_dfl_env.c
+    VPATH += :newlib/newlib/newlib/libm/fenv
+    DEPPATH += --dep-path newlib/newlib/newlib/libm/fenv
+  endif
+  # include/fenv.h is not shipped by hand.  Instead expose the host-arch
+  # newlib machine sys directory on the search path and let include priority
+  # pick the right header: <fenv.h> then resolves to machine/<arch>/sys/fenv.h,
+  # which carries fenv_t / fexcept_t / FE_*.  For shared_x86 that directory
+  # contains nothing but fenv.h, so it cannot shadow any other header.  This
+  # is the same mechanism the x86/riscv targets use below for libm; the same
+  # directory is additionally exported to applications from tools/Config.mk.
+  # libc/include is intentionally NOT put on the search path, as it ships full
+  # copies of ctype.h / stdio.h / sys/_types.h / ... that would shadow NuttX's
+  # own headers.
+  #
+  # The 5 newlib fenv visibility/type macros are defined globally for sim in
+  # tools/Config.mk (ARCHDEFINES), so libm gets -D__GNU_VISIBLE=0 too.  But the
+  # x86 machine fenv source (shared_x86/fenv.c) does "#define __GNU_VISIBLE 1"
+  # itself (it needs FE_NOMASK_ENV), which clashes with the command-line macro
+  # under -Werror.  Cancel it for libm only so that source keeps full control,
+  # mirroring the same -U__GNU_VISIBLE applied on the CMake side (see
+  # CMakeLists.txt); __GNU_VISIBLE is an internal implementation choice, not
+  # part of the advertised ABI (governed by __BSD_VISIBLE / __MISC_VISIBLE).
+  CFLAGS += -U__GNU_VISIBLE
+  CFLAGS += ${INCDIR_PREFIX}newlib/newlib/newlib/libc/machine/$(SIM_FENV_MACHINE)/sys
+else
+  CSRCS += $(wildcard newlib/newlib/newlib/libm/fenv/*.c)
+  VPATH += :newlib/newlib/newlib/libm/fenv
+  DEPPATH += --dep-path newlib/newlib/newlib/libm/fenv
+endif
 
 ifneq ($(CONFIG_ARCH_X86_64)$(CONFIG_ARCH_X86),)
 CFLAGS += ${INCDIR_PREFIX}newlib/newlib/newlib/libc/machine/shared_x86/sys
@@ -130,4 +192,4 @@ CSRCS := $(shell echo $(notdir $(CSRCS) | tr " " "\n" | sort | uniq))
 
 CFLAGS += -Wno-undef -Wno-unused-but-set-variable -Wno-unused-const-variable
 CFLAGS += ${INCDIR_PREFIX}newlib/newlib/newlib/libm/common
-CFLAGS += -D__int32_t=int32_t -D__uint32_t=uint32_t -D_REENT=0 -D_REENT_THREAD_LOCAL=1
+CFLAGS += -D__int32_t=int32_t -D__uint32_t=uint32_t -D__uint64_t=uint64_t -D_REENT=0 -D_REENT_THREAD_LOCAL=1
