@@ -184,6 +184,8 @@ int board_power_off(int status)
   rptun_reset(NULL, BOARDIOC_SOFTRESETCAUSE_POWEROFF);
 #endif
 
+  sim_uartuninit();
+
   /* Abort simulator */
 
   host_abort(status);
@@ -203,6 +205,7 @@ int board_reset(int status)
 
   /* Reset simulator */
 
+  sim_uartuninit();
   host_reset(status);
   return 0;
 }

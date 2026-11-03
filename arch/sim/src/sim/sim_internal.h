@@ -321,6 +321,7 @@ void sim_timer_update(void);
 /* sim_uart.c ***************************************************************/
 
 void sim_uartinit(void);
+void sim_uartuninit(void);
 
 /* sim_hostuart.c ***********************************************************/
 
