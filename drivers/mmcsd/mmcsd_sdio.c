@@ -90,7 +90,10 @@
  */
 
 #define MMCSD_SCR_DATADELAY     (100)      /* Wait up to 100MS to get SCR */
-#define MMCSD_BLOCK_RDATADELAY  (100)      /* Wait up to 100MS to get one data block */
+
+/* Wait timeout to read one data block */
+
+#define MMCSD_BLOCK_RDATADELAY  CONFIG_MMCSD_BLOCK_RDATADELAY
 
 /* Wait timeout to write one data block */
 
