@@ -39,19 +39,19 @@
 
 #include <nuttx/clock.h>
 #include <nuttx/fs/fs.h>
-#include <nuttx/kmalloc.h>
+#include <nuttx/hrtimer.h>
 #include <nuttx/irq.h>
+#include <nuttx/kmalloc.h>
 #include <nuttx/lib/lib.h>
 #include <nuttx/list.h>
+#include <nuttx/mutex.h>
 #include <nuttx/panic_notifier.h>
 #include <nuttx/power/pm.h>
-#include <nuttx/mutex.h>
 #include <nuttx/spinlock.h>
-#include <nuttx/wdog.h>
-#include <nuttx/wqueue.h>
 #include <nuttx/timers/oneshot.h>
 #include <nuttx/timers/timer.h>
 #include <nuttx/timers/watchdog.h>
+#include <nuttx/wqueue.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -73,6 +73,8 @@
        (WATCHDOG_AUTOMONITOR_PING_INTERVAL)
 #    define WATCHDOG_AUTOMONITOR_PING_INTERVAL_TICK \
        MSEC2TICK(WATCHDOG_AUTOMONITOR_PING_INTERVAL)
+#    define WATCHDOG_AUTOMONITOR_PING_INTERVAL_NSEC \
+       ((uint64_t)WATCHDOG_AUTOMONITOR_PING_INTERVAL * NSEC_PER_MSEC)
 #  endif
 #endif
 
@@ -80,8 +82,8 @@
 #  define WATCHDOG_NOTIFIER_ACTION WATCHDOG_KEEPALIVE_BY_ONESHOT
 #elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_TIMER)
 #  define WATCHDOG_NOTIFIER_ACTION WATCHDOG_KEEPALIVE_BY_TIMER
-#elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG)
-#  define WATCHDOG_NOTIFIER_ACTION WATCHDOG_KEEPALIVE_BY_WDOG
+#elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER)
+#  define WATCHDOG_NOTIFIER_ACTION WATCHDOG_KEEPALIVE_BY_HRTIMER
 #elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_LPWORK) || \
       defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HPWORK)
 #  define WATCHDOG_NOTIFIER_ACTION WATCHDOG_KEEPALIVE_BY_WORKER
@@ -131,8 +133,8 @@ struct watchdog_upperhalf_s
   FAR struct oneshot_lowerhalf_s *oneshot;
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_TIMER)
   FAR struct timer_lowerhalf_s   *timer;
-#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG)
-  struct wdog_s                   wdog;
+#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER)
+  hrtimer_t                       hrtimer;
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_LPWORK) || \
         defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HPWORK)
   struct work_s                   work;
@@ -408,17 +410,21 @@ static bool watchdog_automonitor_timer(FAR uint32_t *next_interval_us,
 
   return upper->monitor;
 }
-#elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG)
-static void watchdog_automonitor_wdog(wdparm_t arg)
+#elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER)
+static uint64_t watchdog_automonitor_hrtimer(FAR const hrtimer_t *hrtimer,
+                                             uint64_t expired)
 {
-  FAR struct watchdog_upperhalf_s *upper = (FAR void *)arg;
+  FAR struct watchdog_upperhalf_s *upper =
+    container_of(hrtimer, struct watchdog_upperhalf_s, hrtimer);
+  uint64_t ret = 0u;
 
   if (upper->monitor)
     {
       watchdog_automonitor_keepalive(upper);
-      wd_start(&upper->wdog, WATCHDOG_AUTOMONITOR_PING_INTERVAL_TICK,
-               watchdog_automonitor_wdog, (wdparm_t)upper);
+      ret = WATCHDOG_AUTOMONITOR_PING_INTERVAL_NSEC;
     }
+
+  return ret;
 }
 #elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_LPWORK) || \
       defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HPWORK)
@@ -488,9 +494,10 @@ watchdog_automonitor_start(FAR struct watchdog_upperhalf_s *upper)
       timer->ops->setcallback(timer, watchdog_automonitor_timer, upper);
       timer->ops->settimeout(timer, WATCHDOG_AUTOMONITOR_PING_INTERVAL_MSEC);
       timer->ops->start(timer);
-#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG)
-      wd_start(&upper->wdog, WATCHDOG_AUTOMONITOR_PING_INTERVAL_TICK,
-               watchdog_automonitor_wdog, (wdparm_t)upper);
+#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER)
+      hrtimer_start(&upper->hrtimer, watchdog_automonitor_hrtimer,
+                    WATCHDOG_AUTOMONITOR_PING_INTERVAL_NSEC,
+                    HRTIMER_MODE_REL);
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HPWORK)
       work_queue(HPWORK, &upper->work, watchdog_automonitor_worker,
                  upper, WATCHDOG_AUTOMONITOR_PING_INTERVAL_TICK);
@@ -522,8 +529,8 @@ static void watchdog_automonitor_stop(FAR struct watchdog_upperhalf_s *upper)
       ONESHOT_CANCEL(upper->oneshot, NULL);
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_TIMER)
       upper->timer->ops->stop(upper->timer);
-#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG)
-      wd_cancel(&upper->wdog);
+#  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER)
+      hrtimer_cancel(&upper->hrtimer);
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_HPWORK)
       work_cancel(HPWORK, &upper->work);
 #  elif defined(CONFIG_WATCHDOG_AUTOMONITOR_BY_LPWORK)
