@@ -1,0 +1,10 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Native_Nativeapp_Appstart_System",
+      "Vela_Native_Thirdapp_Appinstall_Integration",
+      "Vela_Native_Thirdapp_Appstart_System"
+    ],
+    "comment": "libxx"
+  }
+}
