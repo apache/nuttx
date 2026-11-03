@@ -60,18 +60,33 @@
 
 void netdev_carrier_on(FAR struct net_driver_s *dev)
 {
-  if (dev)
+  if (dev == NULL)
     {
-      netdev_lock(dev);
-      if (!IFF_IS_RUNNING(dev->d_flags))
-        {
-          ninfo("Carrier on for %s\n", dev->d_ifname);
-          dev->d_flags |= IFF_RUNNING;
-          netlink_device_notify(dev);
-        }
-
-      netdev_unlock(dev);
+      return;
     }
+
+  /* d_lock is only usable between netdev_register() and
+   * netdev_unregister().  Unlike carrier-down, reporting carrier-up
+   * outside that window is a driver bug:  the netlink notification would
+   * name a device the stack cannot resolve.  Report it, but still bail out
+   * rather than block forever on a zeroed lock.
+   */
+
+  if (!nxrmutex_is_valid(&dev->d_lock))
+    {
+      DEBUGPANIC();
+      return;
+    }
+
+  netdev_lock(dev);
+  if (!IFF_IS_RUNNING(dev->d_flags))
+    {
+      ninfo("Carrier on for %s\n", dev->d_ifname);
+      dev->d_flags |= IFF_RUNNING;
+      netlink_device_notify(dev);
+    }
+
+  netdev_unlock(dev);
 }
 
 /****************************************************************************
@@ -88,33 +103,39 @@ void netdev_carrier_on(FAR struct net_driver_s *dev)
 
 void netdev_carrier_off(FAR struct net_driver_s *dev)
 {
-  if (dev)
+  /* Drivers park a fresh device in the down state before registering it,
+   * while d_lock is still zeroed, so test the lock without taking it.
+   */
+
+  if (dev == NULL || !nxrmutex_is_valid(&dev->d_lock))
     {
-      netdev_lock(dev);
-      if (IFF_IS_RUNNING(dev->d_flags))
-        {
-          ninfo("Carrier off for %s\n", dev->d_ifname);
-          dev->d_flags &= ~IFF_RUNNING;
-          netlink_device_notify(dev);
+      return;
+    }
+
+  netdev_lock(dev);
+  if (IFF_IS_RUNNING(dev->d_flags))
+    {
+      ninfo("Carrier off for %s\n", dev->d_ifname);
+      dev->d_flags &= ~IFF_RUNNING;
+      netlink_device_notify(dev);
 
 #ifdef CONFIG_NET_IPFRAG
-          /* Clean up fragment data for this NIC (if any) */
+      /* Clean up fragment data for this NIC (if any) */
 
-          ip_frag_stop(dev);
+      ip_frag_stop(dev);
 #endif
 
-          /* Notify clients that the network has been taken down */
+      /* Notify clients that the network has been taken down */
 
-          devif_dev_event(dev, NETDEV_DOWN);
+      devif_dev_event(dev, NETDEV_DOWN);
 
-          /* Carrier loss is a physical-link event, not an administrative
-           * down.  Preserve permanent (static) ARP entries and flush only
-           * the dynamic ones.
-           */
+      /* Carrier loss is a physical-link event, not an administrative down.
+       * Preserve permanent (static) ARP entries and flush only the dynamic
+       * ones.
+       */
 
-          arp_cleanup(dev, true);
-        }
-
-      netdev_unlock(dev);
+      arp_cleanup(dev, true);
     }
+
+  netdev_unlock(dev);
 }

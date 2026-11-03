@@ -567,6 +567,32 @@ static inline_function bool nxmutex_is_locked(FAR mutex_t *mutex)
 }
 
 /****************************************************************************
+ * Name: nxmutex_is_valid
+ *
+ * Description:
+ *   Validate a mutex_t object:  nxmutex_init() sets SEM_TYPE_MUTEX and
+ *   nxsem_destroy() sets SEM_FLAG_DESTROYED while preserving the former,
+ *   so both flags are needed to tell a usable mutex apart.
+ *
+ *   This matters most where the mutex lives in a structure zeroed by its
+ *   owner and initialized by another layer later on:  an all-zero mutex_t
+ *   encodes "held by tid 0", so locking one blocks forever.
+ *
+ * Parameters:
+ *   mutex - mutex descriptor.
+ *
+ * Return Value:
+ *   True if the mutex is initialized and not destroyed.
+ *
+ ****************************************************************************/
+
+static inline_function bool nxmutex_is_valid(FAR mutex_t *mutex)
+{
+  return NXSEM_IS_MUTEX(&mutex->sem) &&
+         (mutex->sem.flags & SEM_FLAG_DESTROYED) == 0;
+}
+
+/****************************************************************************
  * Name: nxmutex_destroy
  *
  * Description:
@@ -831,6 +857,25 @@ static inline_function int nxrmutex_get_holder(FAR rmutex_t *rmutex)
 static inline_function bool nxrmutex_is_locked(FAR rmutex_t *rmutex)
 {
   return nxmutex_is_locked(&rmutex->mutex);
+}
+
+/****************************************************************************
+ * Name: nxrmutex_is_valid
+ *
+ * Description:
+ *   Validate a rmutex_t object.  See nxmutex_is_valid().
+ *
+ * Parameters:
+ *   rmutex - Recursive mutex descriptor.
+ *
+ * Return Value:
+ *   True if the recursive mutex is initialized and not destroyed.
+ *
+ ****************************************************************************/
+
+static inline_function bool nxrmutex_is_valid(FAR rmutex_t *rmutex)
+{
+  return nxmutex_is_valid(&rmutex->mutex);
 }
 
 /****************************************************************************

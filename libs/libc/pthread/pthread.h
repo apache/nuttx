@@ -32,6 +32,8 @@
 #include <pthread.h>
 #include <sched.h>
 
+#include <nuttx/mutex.h>
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -124,19 +126,15 @@
  *
  * This macro checks:
  * - The mutex pointer is not NULL
- * - The underlying semaphore is a mutex,
- *   when initialized, the flag SEM_TYPE_MUTEX is set.
- *   when destroyed, the flag SEM_TYPE_MUTEX is cleared.
+ * - The underlying mutex is initialized and not destroyed
  */
 
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES
 #  define PTHREAD_MUTEX_IS_VALID(mutex) \
-    ((mutex) != NULL && \
-     ((mutex)->mutex.mutex.sem.flags & SEM_TYPE_MUTEX))
+    ((mutex) != NULL && nxrmutex_is_valid(&(mutex)->mutex))
 #else
 #  define PTHREAD_MUTEX_IS_VALID(mutex) \
-    ((mutex) != NULL && \
-     ((mutex)->mutex.sem.flags & SEM_TYPE_MUTEX))
+    ((mutex) != NULL && nxmutex_is_valid(&(mutex)->mutex))
 #endif
 
 /****************************************************************************
