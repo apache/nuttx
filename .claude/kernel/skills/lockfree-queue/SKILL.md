@@ -43,7 +43,7 @@ When writing or modifying lock-free queue headers:
 - Brace style: opening brace on next line, indented 2 spaces from parent; code inside indented 2 more
 - Use `container_of()` for intrusive node-to-data conversion; never allocate separate queue entries
 - Prefer `_release` / `_acquire` memory ordering over `seq_cst` for producer-consumer patterns. Verify semantics via `nuttx/include/nuttx/atomic.h` (Cortex-M uses DMB, RISC-V uses fence). TriCore has strong TSO ordering; for multi-cluster setups verify CCI-400 snoop filter configuration.
-- Ring buffer capacity must be power-of-2 (enforced by `static_assert` in `RING_DEFINE`; for dynamic `init`, caller must validate capacity before calling)
+- `ring.h` is a byte queue: capacity, every count and every return value are bytes. Capacity can be any size up to `RING_SIZE_MAX` (2^24); power-of-2 sizes wrap with a mask, others with modulo. `items` may be any pointer type; `count` is always a byte count, never an element count
 
 ## Algorithm Taxonomy
 
@@ -100,7 +100,7 @@ N producers, 1 consumer?
     as MPMC — no DCAS / tagged pointer / hazard pointer needed.
 
 N producers, N consumers?
-  → Bounded/pre-allocated needed? → Ring (ring.h) with RING_F_MPMC
+  → Bounded/pre-allocated needed? → Ring (ring.h), ring_mpmc_* macros
     Warning: 4 CAS per round-trip, expensive with non-inlined atomics.
     Tail-wait mitigation: uses RTS (Relaxed Tail Sync), no IRQ disabling needed.
   → Unbounded OK? → MPMC Michael-Scott (mpmc.h)
@@ -141,7 +141,11 @@ Two mitigation strategies are used in this codebase:
 
 - Using MPMC when MPSC suffices. The consumer side is often single (e.g., one CPU's IRQ handler). MPSC dequeue is dramatically cheaper.
 - Forgetting the no-recycle node-lifetime constraint shared by `spsc.h`, `spmc.h`, and `mpmc.h`. A node returned by `*_dequeue()` becomes the new head sentinel and **must not** be freed or re-enqueued until `*_node_reclaimable(q, node)` returns true (or the standard defer-free-prev pattern advances past it). For SPSC the next successful dequeue alone is enough; for SPMC and MPMC each consumer must hold its own `prev` and may need to poll `*_node_reclaimable()` because a peer consumer can still be holding the stale value as a CAS expectation. MPSC (`mpsc.h`) is the exception — it recycles the stub internally and returns a fully detached node, so the caller may free immediately.
-- Using `ring.h` with runtime flags from `r->flags`. The compiler cannot eliminate dead SP/SC code paths. Use `ring_enqueue_tf` / `ring_dequeue_tf` macros with compile-time constant flags for dead-code elimination.
+- Mixing `ring.h` prefixes on one side. The mode is fixed at compile time by the macro prefix (`ring_spsc_` / `ring_mpsc_` / `ring_spmc_` / `ring_mpmc_`); SP stores `prod_tail` directly while MP advances it through `prod_head` CAS + RTS, so mixing SP and MP (or SC and MC) callers on one ring corrupts the indices. A task and an IRQ writing the same side count as multiple producers.
+- Using `ring.h` overwrite as "always keeps the newest". Two known limits:
+  - `ring_mpmc_overwrite` can only evict data before `prod_tail`. RTS keeps `prod_tail` still while any producer is between start and finish, so if an IRQ preempts a producer on the same CPU and the IRQ also overwrites, it finds nothing to evict and drops its own new request (returns the full count). The task's data and everything after it land once the task finishes.
+  - Overwrite sizes free space from `cons_head`, not `cons_tail`, while new data is written at `prod_head`, which maps onto the oldest slots. A reader that reserved slots with `dequeue_start` / `dequeue` can have them overwritten mid-copy, and those bytes are not counted as dropped.
+  - Readers of an overwrite ring should therefore not reserve slots: use `ring_mpmc_peek` with their own index, then `ring_mpmc_skipto`. `ring_mc_peek` re-checks `cons_tail` after the copy and retries if it was overwritten.
 - Holding IRQ lock across the entire MPSC enqueue including unrelated work. The `mpsc.h` enqueue only needs IRQ protection around the 2 atomic operations (xchg + store-release). Do not extend the IRQ-disabled window to cover caller logic:
   ```c
   /* ✗ Bad: IRQ disabled too long */
@@ -173,25 +177,24 @@ Two mitigation strategies are used in this codebase:
 - Bounded queues (SPSC, Ring): enqueue/dequeue return actual count transferred. Always check return value — partial operations are possible in batch mode, and 0 means queue full/empty.
 - Intrusive linked lists (MPSC, SPMC, MPMC): dequeue returns `NULL` on empty queue — this is expected, not an error. Do not assert on NULL dequeue. For SPMC and MPMC the publication point is the link CAS on `prev->next`, so a NULL return means the queue is genuinely empty (no transient-empty window). MPSC is different: there is a transient-empty window between a producer's xchg on `q->tail` and its subsequent `prev->next` store, so a NULL return can mean either empty or a producer in flight — use `mpsc_dequeue_spin` / `mpsc_dequeue_yield` if the caller cannot tolerate transient NULL.
 - Always drain the queue before shutdown to avoid leaking nodes. For intrusive queues, orphaned nodes mean the owning data structures are leaked.
-- Ring `init` with non-power-of-2 capacity triggers DEBUGASSERT in debug builds and causes incorrect index wrapping in release builds (use-after-free risk). Always validate with `DEBUGASSERT((cap & (cap - 1)) == 0)` before calling `xxx_init()`.
+- Ring init takes the whole blob size, header included: usable capacity is `buflen - sizeof(struct ring_blob_s)` (192 bytes of header with the default `RING_BLOB_ALIGN = 64`), and the same holds for `ring_alloc()`. The blob must be `RING_BLOB_ALIGN` aligned and its capacity `<= RING_SIZE_MAX`; both are only `DEBUGASSERT`ed. Only the `ring_spsc_*` macros check `ring_is_ready()`; MP/MC callers must init first.
 
 ## Design Conventions for New Queue Implementations
 
 These conventions apply when creating new queue variants (based on DPDK rte_ring unified design):
 
-- Descriptor struct contains a `void *ring` (or typed `type *buffer`) pointer field, plus capacity, mask, and index fields. Descriptor and ring buffer are always separate objects.
-- `DEFINE` macro expands to two separate declarations: a static array and a struct initializer using C designated initializers. Not a composite struct. No init call needed for static definitions.
-- `init` function signature: `xxx_init(struct xxx_queue_s *q, void *ring, uint32_t cap, uint32_t elem_size)` — assigns ring pointer into descriptor. Used only for manual ring specification (shared memory, dynamic allocation).
-- Unified API: `xxx_enqueue(q, items, count)` / `xxx_dequeue(q, items, count)`. Count=1 for single, count>1 for batch. Returns `uint32_t` actual count (not bool). No separate `_ext` variants.
-- Four-index pattern: `prod_head`, `prod_tail`, `cons_head`, `cons_tail`. For SP/SC sides, the private index is plain `uint32_t`; for MP/MC sides, the shared index is `atomic_t`.
+- Split state into a shared blob and a per-user handle. `ring.h`: `struct ring_blob_s` holds magic, geometry and the indices, followed by `data[]`, and may live in cross-core memory; `struct ring_s` is a small per-user handle (`magic` + `blob` pointer) in ordinary RAM. Geometry lives in the blob so a peer, debugger or crash dump can read it without a handle.
+- No static initializer: caller declares blob and handle, then calls init. `ring.h`: `ring_mpmc_init(r, buf, buflen, rewind)` (CAS, multi-core safe; `mpsc`/`spmc` alias it) or `ring_spsc_init(r, buf, buflen, rewind)` (plain stores, each side calls it once). `buflen` includes the header; `rewind` replays already-consumed bytes on a warm restart.
+- Unified API: `xxx_enqueue(r, items, count)` / `xxx_dequeue(r, items, count)` return the actual count; `_bulk` variants are all-or-nothing (count or 0). Zero-copy `_start` / `_finish` hand out up to two segments (`ptr1/len1`, `ptr2/len2`). No separate `_ext` variants.
+- Four-index pattern: `prod_head`, `prod_tail`, `cons_head`, `cons_tail`. SP/SC sides use plain stores plus barriers; MP/MC sides CAS a packed `{cnt:8, idx:24}` `atomic_t`.
 - Cache-line padding between producer and consumer index groups to avoid false sharing.
 
-Example usage:
+Example usage (`ring.h`):
 ```c
-/* Static definition — no init call needed */
-SPSC_DEFINE(my_queue, struct data_s *, 32);
+static char g_blob[sizeof(struct ring_blob_s) + 4096]
+  aligned_data(RING_BLOB_ALIGN);
+static struct ring_s g_ring;
 
-/* Dynamic init — for shared memory or runtime allocation */
-struct ring_queue_s q;
-ring_init(&q, shared_mem_buf, 64, sizeof(void *));
+ring_mpmc_init(&g_ring, g_blob, sizeof(g_blob), 0);   /* 4096 bytes usable */
+ring_mpmc_enqueue_bulk(&g_ring, msg, len, NULL);         /* len in bytes */
 ```
