@@ -670,10 +670,10 @@ config WATCHDOG_WDOG
 		Build a watchdog timer on top of the wdog timers, for the platforms
 		that have no watchdog hardware, e.g. the simulator. It cannot detect
 		a system where the tick stopped. Not to be confused with
-		WATCHDOG_AUTOMONITOR_BY_WDOG, where a wdog feeds a real watchdog. It
-		is not available with the oneshot and timer auto-monitors, which
-		change the watchdog_register() prototype. Call
-		watchdog_wdog_initialize() from the board to register it.
+		WATCHDOG_AUTOMONITOR_BY_HRTIMER, where an hrtimer feeds a real
+		watchdog. It is not available with the oneshot and timer
+		auto-monitors, which change the watchdog_register() prototype.
+		Call watchdog_wdog_initialize() from the board to register it.
 
 if WATCHDOG_WDOG
 
@@ -747,7 +747,7 @@ config WATCHDOG_TIMEOUT_NOTIFIER
 
 choice
 	prompt "Auto-monitor keepalive by"
-	default WATCHDOG_AUTOMONITOR_BY_WDOG
+	default WATCHDOG_AUTOMONITOR_BY_HRTIMER
 
 config WATCHDOG_AUTOMONITOR_BY_CAPTURE
 	bool "Capture callback"
@@ -766,10 +766,10 @@ config WATCHDOG_AUTOMONITOR_BY_TIMER
 	---help---
 		Feed watchdog through timer_lowerhalf_s functions periodically
 
-config WATCHDOG_AUTOMONITOR_BY_WDOG
-	bool "Wdog callback"
+config WATCHDOG_AUTOMONITOR_BY_HRTIMER
+	bool "Hrtimer callback"
 	---help---
-		Feed watchdog through wdog functions periodically
+		Feed watchdog through an hrtimer periodically
 
 config WATCHDOG_AUTOMONITOR_BY_LPWORK
 	bool "Low priority worker callback"

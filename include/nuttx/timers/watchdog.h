@@ -144,8 +144,8 @@
  *                                      oneshot timer.
  * WATCHDOG_KEEPALIVE_BY_TIMER        - The watchdog timer is keepalive by
  *                                      timer.
- * WATCHDOG_KEEPALIVE_BY_WDOG         - The watchdog timer is keepalive by
- *                                      wdog.
+ * WATCHDOG_KEEPALIVE_BY_HRTIMER      - The watchdog timer is keepalive by
+ *                                      hrtimer.
  * WATCHDOG_KEEPALIVE_BY_WORKER       - The watchdog timer is keepalive by
  *                                      worker queue.
  * WATCHDOG_KEEPALIVE_BY_CAPTURE      - The watchdog timer is keepalive by
@@ -156,7 +156,7 @@
 
 #define WATCHDOG_KEEPALIVE_BY_ONESHOT 0
 #define WATCHDOG_KEEPALIVE_BY_TIMER   1
-#define WATCHDOG_KEEPALIVE_BY_WDOG    2
+#define WATCHDOG_KEEPALIVE_BY_HRTIMER 2
 #define WATCHDOG_KEEPALIVE_BY_WORKER  3
 #define WATCHDOG_KEEPALIVE_BY_CAPTURE 4
 #define WATCHDOG_KEEPALIVE_BY_IDLE    5
