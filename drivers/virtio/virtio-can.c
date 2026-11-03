@@ -472,7 +472,6 @@ static void virtio_can_tx_reap(FAR struct virtio_can_priv_s *priv)
   FAR struct virtqueue *vq = priv->vdev->vrings_info[VIRTIO_CAN_TXQ].vq;
   FAR spinlock_t *lock = &priv->vqlock[VIRTIO_CAN_TXQ];
   FAR struct virtio_can_txbuf_s *buf;
-  FAR uint8_t *wire;
   FAR uint8_t *fb;
   irqstate_t flags;
   bool reaped = false;
@@ -482,13 +481,12 @@ static void virtio_can_tx_reap(FAR struct virtio_can_priv_s *priv)
       /* The device reports a rejected frame in the result byte. */
 
       fb = netpkt_getdata(&priv->dev, buf->pkt) - VIRTIO_CAN_LLGUARDSIZE;
-      if (fb[0] != VIRTIO_CAN_RESULT_OK)
+      if (*(FAR uint8_t *)buf->paymap != VIRTIO_CAN_RESULT_OK)
         {
           NETDEV_TXERRORS(&priv->dev.netdev);
         }
 
-      wire = fb + VIRTIO_CAN_WOFF;
-      virtio_unmap_buf(priv->vdev, wire, buf->wirelen,
+      virtio_unmap_buf(priv->vdev, fb, VIRTIO_CAN_WOFF + buf->wirelen,
                        VIRTIO_DMA_TO_DEVICE, buf->paymap);
       netpkt_free(&priv->dev, buf->pkt, NETPKT_TX);
 
@@ -620,7 +618,7 @@ static int virtio_can_transmit(FAR struct netdev_lowerhalf_s *dev,
   FAR spinlock_t *lock = &priv->vqlock[VIRTIO_CAN_TXQ];
   FAR struct virtio_can_txbuf_s *buf = NULL;
   struct virtqueue_buf vb[2];
-  FAR uint8_t *wire;
+  FAR uint8_t *map;
   FAR uint8_t *fb;
   size_t wirelen;
   irqstate_t flags;
@@ -672,28 +670,32 @@ retry:
       goto err;
     }
 
+  /* Map from the result byte so a bounce carries it into shared memory
+   * along with the wire message.
+   */
+
   fb = netpkt_getdata(dev, pkt) - VIRTIO_CAN_LLGUARDSIZE;
-  wire = fb + VIRTIO_CAN_WOFF;
-  ret = virtio_map_buf(priv->vdev, wire, wirelen, VIRTIO_DMA_TO_DEVICE,
-                       &buf->paymap);
+  fb[0] = VIRTIO_CAN_RESULT_NOT_OK;
+  ret = virtio_map_buf(priv->vdev, fb, VIRTIO_CAN_WOFF + wirelen,
+                       VIRTIO_DMA_TO_DEVICE, &buf->paymap);
   if (ret < 0)
     {
       goto err;
     }
 
   buf->wirelen = wirelen;
-  fb[0] = VIRTIO_CAN_RESULT_NOT_OK;
+  map = buf->paymap;
 
-  vb[0].buf = buf->paymap;
+  vb[0].buf = map + VIRTIO_CAN_WOFF;
   vb[0].len = wirelen;
-  vb[1].buf = fb;
-  vb[1].len = sizeof(fb[0]);
+  vb[1].buf = map;
+  vb[1].len = sizeof(map[0]);
 
   ret = virtqueue_add_buffer_lock(vq, vb, 1, 1, buf, lock);
   if (ret < 0)
     {
-      virtio_unmap_buf(priv->vdev, wire, wirelen, VIRTIO_DMA_TO_DEVICE,
-                       buf->paymap);
+      virtio_unmap_buf(priv->vdev, fb, VIRTIO_CAN_WOFF + wirelen,
+                       VIRTIO_DMA_TO_DEVICE, buf->paymap);
       goto err;
     }
 
