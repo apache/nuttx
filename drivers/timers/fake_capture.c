@@ -39,11 +39,12 @@
 #include <stdio.h>
 #include <errno.h>
 
+#include <nuttx/nuttx.h>
 #include <nuttx/clock.h>
 #include <nuttx/debug.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/spinlock.h>
-#include <nuttx/wdog.h>
+#include <nuttx/hrtimer.h>
 #include <nuttx/timers/capture.h>
 
 /****************************************************************************
@@ -73,7 +74,7 @@ struct fake_capture_s
 {
   struct cap_lowerhalf_s lower;   /* Lower half capture driver */
   spinlock_t             lock;    /* For mutually exclusive access */
-  struct wdog_s          wdog;    /* For timing capture events */
+  hrtimer_t              timer;   /* For timing capture events */
   capture_notify_t       cb;      /* Capture event callback function pointer */
   FAR void              *priv;    /* Pointer to private data */
   enum cap_type_e        type;    /* Edge type for the capture channel */
@@ -217,28 +218,35 @@ static inline int64_t fake_capture_time(FAR struct fake_capture_s *capture,
 }
 
 /****************************************************************************
- * Name: fake_capture_schedule
+ * Name: fake_capture_delay
  *
  * Description:
- *   Start the watchdog for the edge that follows the last one.  One more
- *   tick makes sure that the watchdog does not expire before the edge.
+ *   Return the delay until the edge that follows the last one.  One more
+ *   nanosecond makes sure that the timer does not expire before the edge.
+ *   A non-zero value returned from the timer callback re-arms the timer.
  *
  ****************************************************************************/
 
-static void fake_capture_isr(wdparm_t arg);
+static uint64_t fake_capture_isr(FAR const hrtimer_t *hrtimer,
+                                 uint64_t expired);
 
-static void fake_capture_schedule(FAR struct fake_capture_s *capture,
-                                  int64_t now)
+static uint64_t fake_capture_delay(FAR struct fake_capture_s *capture,
+                                   int64_t now)
 {
   int64_t delay = fake_capture_time(capture, capture->edge + 1) - now;
 
-  wd_start(&capture->wdog, NSEC2TICK(delay) + 1, fake_capture_isr,
-           (wdparm_t)capture);
+  /* One more nanosecond makes sure that the timer does not expire before
+   * the edge.
+   */
+
+  return delay > 0 ? (uint64_t)delay + 1 : 1;
 }
 
-static void fake_capture_isr(wdparm_t arg)
+static uint64_t fake_capture_isr(FAR const hrtimer_t *hrtimer,
+                                 uint64_t expired)
 {
-  FAR struct fake_capture_s *capture = (FAR struct fake_capture_s *)arg;
+  FAR struct fake_capture_s *capture =
+    container_of(hrtimer, struct fake_capture_s, timer);
   int64_t now = fake_capture_now();
   int64_t edge = fake_capture_edge(capture, now);
   irqstate_t flags;
@@ -268,7 +276,7 @@ static void fake_capture_isr(wdparm_t arg)
 
   spin_unlock_irqrestore(&capture->lock, flags);
 
-  fake_capture_schedule(capture, now);
+  return fake_capture_delay(capture, now);
 }
 
 /****************************************************************************
@@ -301,7 +309,8 @@ static int fake_capture_start(FAR struct cap_lowerhalf_s *lower)
 
   spin_unlock_irqrestore(&capture->lock, flags);
 
-  fake_capture_schedule(capture, now);
+  hrtimer_start(&capture->timer, fake_capture_isr,
+                fake_capture_delay(capture, now), HRTIMER_MODE_REL);
   return OK;
 }
 
@@ -324,7 +333,7 @@ static int fake_capture_stop(FAR struct cap_lowerhalf_s *lower)
 {
   FAR struct fake_capture_s *capture = (FAR struct fake_capture_s *)lower;
 
-  wd_cancel(&capture->wdog);
+  hrtimer_cancel_sync(&capture->timer);
   return OK;
 }
 
