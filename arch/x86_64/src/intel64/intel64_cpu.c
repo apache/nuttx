@@ -41,6 +41,10 @@
 
 #include "x86_64_internal.h"
 
+#ifdef CONFIG_BUILD_KERNEL
+#  include "addrenv.h"
+#endif
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -255,7 +259,7 @@ void x86_64_cpu_init(void)
 #ifdef CONFIG_ARCH_HAVE_SYSCALL
           priv->ustack    = NULL;
 #  ifdef CONFIG_BUILD_KERNEL
-          priv->uvbase    = (uint64_t *)CONFIG_ARCH_TEXT_VBASE;
+          priv->uvbase    = (uint64_t *)ARCH_ADDRENV_VBASE;
 #  endif
 #endif
 #ifdef CONFIG_ARCH_KERNEL_STACK
