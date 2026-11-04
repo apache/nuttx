@@ -320,27 +320,30 @@ int timer_wdog_initialize(int timer_id)
 {
   FAR struct timer_wdog_dev_s *dev;
   char name[64];
+  int ret = OK;
 
   dev = kmm_zalloc(sizeof(struct timer_wdog_dev_s));
   if (dev == NULL)
     {
       tmrerr("zalloc failed for timer id = %d!\n", timer_id);
-      return -ENOMEM;
+      ret = -ENOMEM;
     }
-
-  dev->lower.ops = &g_timer_wdog_ops;
-  dev->arg       = NULL;
-  dev->period    = 0u;
-
-  spin_lock_init(&dev->lock);
-
-  snprintf(name, sizeof(name), "/dev/timer%d", timer_id);
-
-  if (timer_register(name, &dev->lower) == NULL)
+  else
     {
-      kmm_free(dev);
-      return -EEXIST;
+      dev->lower.ops = &g_timer_wdog_ops;
+      dev->arg       = NULL;
+      dev->period    = 0u;
+
+      spin_lock_init(&dev->lock);
+
+      snprintf(name, sizeof(name), "/dev/timer%d", timer_id);
+
+      if (timer_register(name, &dev->lower) == NULL)
+        {
+          kmm_free(dev);
+          ret = -EEXIST;
+        }
     }
 
-  return OK;
+  return ret;
 }
