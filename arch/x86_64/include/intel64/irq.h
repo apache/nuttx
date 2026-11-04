@@ -529,6 +529,8 @@ struct xcptcontext
   uint64_t saved_rip;
   uint64_t saved_rflags;
   uint64_t saved_rsp;
+  uint64_t saved_cs;
+  uint64_t saved_ss;
 #endif /* CONFIG_ENABLE_ALL_SIGNALS */
 
 #ifdef CONFIG_ARCH_KERNEL_STACK

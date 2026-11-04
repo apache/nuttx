@@ -87,13 +87,18 @@ void up_schedule_sigaction(struct tcb_s *tcb)
   tcb->xcp.saved_rip        = tcb->xcp.regs[REG_RIP];
   tcb->xcp.saved_rsp        = sp;
   tcb->xcp.saved_rflags     = tcb->xcp.regs[REG_RFLAGS];
+  tcb->xcp.saved_cs         = tcb->xcp.regs[REG_CS];
+  tcb->xcp.saved_ss         = tcb->xcp.regs[REG_SS];
 
   /* Then set up to vector to the trampoline with interrupts
-   * disabled
+   * disabled.  The trampoline is kernel code: when the task was interrupted
+   * in user mode, the return must not stay in the user code segment.
    */
 
   tcb->xcp.regs[REG_RIP]    = (uint64_t)x86_64_sigdeliver;
   tcb->xcp.regs[REG_RFLAGS] = 0;
+  tcb->xcp.regs[REG_CS]     = X86_GDT_CODE_SEL;
+  tcb->xcp.regs[REG_SS]     = X86_GDT_DATA_SEL;
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* Run the trampoline on the thread kernel stack when the thread was
