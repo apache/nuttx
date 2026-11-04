@@ -63,7 +63,7 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* Update kernel stack top pointer */
 
-  x86_64_set_ktopstk(tcb->xcp.ktopstk);
+  x86_64_set_ktopstk(tcb->xcp.kstkptr);
 #endif
 
   /* Are we in an interrupt handler? */

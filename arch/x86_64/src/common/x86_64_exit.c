@@ -106,7 +106,7 @@ void up_exit(int status)
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* Update kernel stack top pointer */
 
-  x86_64_set_ktopstk(tcb->xcp.ktopstk);
+  x86_64_set_ktopstk(tcb->xcp.kstkptr);
 #endif
 
   /* Restore the cpu lock.  This must come last and the final jump must
