@@ -171,6 +171,8 @@ retry:
   regs[REG_RIP]    = rtcb->xcp.saved_rip;
   regs[REG_RSP]    = rtcb->xcp.saved_rsp;
   regs[REG_RFLAGS] = rtcb->xcp.saved_rflags;
+  regs[REG_CS]     = rtcb->xcp.saved_cs;
+  regs[REG_SS]     = rtcb->xcp.saved_ss;
   rtcb->sigdeliver = NULL;  /* Allows next handler to be scheduled */
 
 #ifdef CONFIG_SMP
