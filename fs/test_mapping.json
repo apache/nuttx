@@ -1,0 +1,10 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Fs_Fs_Integration",
+      "Vela_System_Fs_Fdsan_Simple_Integration",
+      "Vela_System_Fs_Poweroff_Integration"
+    ],
+    "comment": "VFS, fdsan and power-off protection"
+  }
+}
