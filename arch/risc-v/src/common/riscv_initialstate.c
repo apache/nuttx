@@ -175,9 +175,8 @@ void up_initial_state(struct tcb_s *tcb)
 
   /* Setup thread local storage pointer */
 
-#ifdef CONFIG_SCHED_THREAD_LOCAL
-  xcp->regs[REG_TP]      = (uintptr_t)tcb->stack_alloc_ptr +
-                                     sizeof(struct tls_info_s);
+#if defined(CONFIG_SCHED_THREAD_LOCAL) || !defined(CONFIG_BUILD_FLAT)
+  xcp->regs[REG_TP]      = riscv_user_tp(tcb);
 #endif
 
   /* Set the initial value of the interrupt context register.
