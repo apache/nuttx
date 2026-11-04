@@ -105,6 +105,23 @@ extern struct riscv_percpu_s g_percpu;
 #  endif
 #endif
 
+/* The kernel keeps the end of the TLS info of a user thread in its tp
+ * register, so user code finds the TLS info without a system call, whatever
+ * stack it runs on.  With CONFIG_SCHED_THREAD_LOCAL this is also the thread
+ * pointer: the thread local data starts there.  In a flat build this code
+ * also runs in threads that do not have this tp.
+ */
+
+#if !defined(__ASSEMBLY__) && !defined(__KERNEL__) && \
+    !defined(CONFIG_BUILD_FLAT)
+#  define up_tls_info() \
+    ({ \
+      struct tls_info_s *__info; \
+      __asm__ __volatile__("mv %0, tp" : "=r" (__info)); \
+      __info - 1; \
+    })
+#endif
+
 /* Provide the maximum amount of page table levels per MMU type */
 
 #ifdef CONFIG_ARCH_MMU_TYPE_SV39

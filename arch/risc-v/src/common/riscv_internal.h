@@ -100,6 +100,14 @@
 #  endif
 #endif
 
+/* The value of tp in a user thread: the end of its TLS info (see
+ * up_tls_info()).  With CONFIG_SCHED_THREAD_LOCAL the thread local data
+ * starts there.
+ */
+
+#define riscv_user_tp(tcb) \
+  ((uintptr_t)(tcb)->stack_alloc_ptr + sizeof(struct tls_info_s))
+
 /* Return values from riscv_check_pmp_access */
 
 #define PMP_ACCESS_OFF      (0)     /* Access for area not set */
@@ -465,6 +473,7 @@ void *riscv_perform_syscall(uintreg_t *regs);
  *   a2    - Parameter 2 for the process.
  *   sp    - User stack pointer.
  *   regs  - Integer register save area to use.
+ *   tp    - User thread pointer.
  *
  * Returned Value:
  *   None
@@ -473,7 +482,7 @@ void *riscv_perform_syscall(uintreg_t *regs);
 
 void riscv_jump_to_user(uintptr_t entry, uintreg_t a0, uintreg_t a1,
                         uintreg_t a2, uintreg_t sp,
-                        uintreg_t *regs) noreturn_function;
+                        uintreg_t *regs, uintreg_t tp) noreturn_function;
 
 /* Context switching via system calls ***************************************/
 

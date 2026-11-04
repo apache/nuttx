@@ -36,6 +36,7 @@
 #include <nuttx/addrenv.h>
 #include <nuttx/sched.h>
 #include <nuttx/userspace.h>
+#include <nuttx/tls.h>
 
 #ifdef CONFIG_LIB_SYSCALL
 #  include <syscall.h>
@@ -214,6 +215,10 @@ int riscv_swint(int irq, void *context, void *arg)
           regs[REG_EPC]        = (uintptr_t)ARCH_DATA_RESERVE->ar_sigtramp;
 #endif
           regs[REG_INT_CTX]   &= ~STATUS_PPP; /* User mode */
+
+          /* This context comes from the kernel, where tp has another use */
+
+          regs[REG_TP]         = riscv_user_tp(rtcb);
 
           /* Change the parameter ordering to match the expectation of struct
            * userpace_s signal_handler.
