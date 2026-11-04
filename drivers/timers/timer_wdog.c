@@ -338,6 +338,7 @@ int timer_wdog_initialize(int timer_id)
 
   if (timer_register(name, &dev->lower) == NULL)
     {
+      kmm_free(dev);
       return -EEXIST;
     }
 
