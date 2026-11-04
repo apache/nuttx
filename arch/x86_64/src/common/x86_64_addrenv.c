@@ -90,7 +90,8 @@
  * Bit mask for PT is 0x001ff000.
  */
 
-#if (((CONFIG_ARCH_TEXT_VBASE & 0xffffffffffe00000) !=  \
+#if (CONFIG_ARCH_TEXT_VBASE != 0x0) && (CONFIG_ARCH_HEAP_VBASE != 0x0) && \
+    (((CONFIG_ARCH_TEXT_VBASE & 0xffffffffffe00000) !=  \
       (CONFIG_ARCH_DATA_VBASE & 0xffffffffffe00000)) || \
      ((CONFIG_ARCH_TEXT_VBASE & 0xffffffffffe00000) !=  \
       (CONFIG_ARCH_HEAP_VBASE & 0xffffffffffe00000)))
