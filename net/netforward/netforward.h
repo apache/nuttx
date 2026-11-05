@@ -32,6 +32,8 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <sys/types.h>
+#include <sys/socket.h>
 
 #undef HAVE_FWDALLOC
 #ifdef CONFIG_NET_FORWARD
@@ -48,6 +50,24 @@
 
 static_assert(CONFIG_IOB_NBUFFERS_MAX > CONFIG_NET_FORWARD_NSTRUCT,
               "net forward may consume all the IOB and break netdev logic");
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+/* Bit of an interface in an egress interface bitmap of the multicast
+ * forwarding table.  Interface indices start at one.
+ */
+
+#  define NETFWD_MCAST_IFBIT(ifindex) ((uint32_t)1 << ((ifindex) - 1))
+
+/* Number of virtual interfaces of each family, MAXVIFS and MAXMIFS */
+
+#  define NETFWD_MCAST_MAXVIFS        32
+
+/* Parent that matches an entry whatever its parent: vif 0 is a valid
+ * parent, as on Linux, where mr_mfc_find_parent() takes -1 for this.
+ */
+
+#  define NETFWD_MCAST_ANYPARENT      (-1)
+#endif
 
 /* Allocate a new IP forwarding data callback */
 
@@ -381,6 +401,234 @@ void ipv4_dropstats(FAR struct ipv4_hdr_s *ipv4);
 #else
 #  define ipv4_dropstats(ipv4)
 #endif
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+
+/* The functions below implement the multicast routing table of Linux for
+ * (*,G) entries.  Each address family has an owner, the connection that
+ * configures it, a set of virtual interfaces (vifs), each one a network
+ * device, and entries that give the vif a group arrives on (its parent)
+ * and a bitmap of the vifs it is forwarded to.
+ *
+ * Unless stated otherwise, they return zero (OK) on success or a negated
+ * errno value on failure and never take the network lock.  The functions
+ * from netfwd_mcast_init() to netfwd_mcast_flush() must be called with the
+ * lock of the table held, see netfwd_mcast_lock(), and do not take it: the
+ * caller checks the owner with netfwd_mcast_isowner() and makes the change
+ * with the lock held all the while, as netfwd_mroute_setsockopt() does.
+ * Only netfwd_mcast_done() checks the owner itself.  The errno values are
+ * those of the matching MRT_* socket option on Linux.
+ *
+ * Locking order: the device list lock, if it is needed, then the lock of
+ * the table.  Nothing else is locked with the lock of the table held.
+ */
+
+struct net_driver_s; /* Forward reference */
+
+/****************************************************************************
+ * Name: netfwd_mcast_lock
+ *
+ * Description:
+ *   Take the lock of the multicast routing table, and netfwd_mcast_unlock()
+ *   releases it.  It is not recursive.
+ *
+ ****************************************************************************/
+
+void netfwd_mcast_lock(void);
+void netfwd_mcast_unlock(void);
+
+/****************************************************************************
+ * Name: netfwd_mcast_init
+ *
+ * Description:
+ *   Make a connection the owner of the multicast routing of a family.
+ *
+ * Input Parameters:
+ *   family - AF_INET or AF_INET6
+ *   owner  - The owning connection
+ *
+ * Returned Value:
+ *   -EADDRINUSE if the family already has an owner.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_init(sa_family_t family, FAR const void *owner);
+
+/****************************************************************************
+ * Name: netfwd_mcast_done
+ *
+ * Description:
+ *   Release the multicast routing of a family and delete all of its vifs
+ *   and entries.  This is called for MRT_DONE and when the owner is
+ *   closed.
+ *
+ * Input Parameters:
+ *   family - AF_INET or AF_INET6
+ *   owner  - The owning connection
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_done(sa_family_t family, FAR const void *owner);
+
+/****************************************************************************
+ * Name: netfwd_mcast_isowner
+ *
+ * Description:
+ *   Check if a connection is the owner of the multicast routing of a
+ *   family.  The lock of the table must be held.
+ *
+ * Returned Value:
+ *   true if it is.
+ *
+ ****************************************************************************/
+
+bool netfwd_mcast_isowner(sa_family_t family, FAR const void *owner);
+
+/****************************************************************************
+ * Name: netfwd_mcast_addvif
+ *
+ * Description:
+ *   Add a virtual interface for a network device.  The device list lock
+ *   must be held, taken before the lock of the table.
+ *
+ * Input Parameters:
+ *   family  - AF_INET or AF_INET6
+ *   vif     - The index of the vif
+ *   ifindex - The interface index of the device
+ *
+ * Returned Value:
+ *   -ENFILE if vif is out of range, -EADDRINUSE if the vif exists or the
+ *   device has a vif already (a device has one vif at most, unlike Linux),
+ *   -EADDRNOTAVAIL if there is no such device.
+ *
+ * Assumptions:
+ *   Takes the device list lock, then the lock of the table.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_addvif(sa_family_t family, unsigned int vif, int ifindex);
+
+/****************************************************************************
+ * Name: netfwd_mcast_delvif
+ *
+ * Description:
+ *   Delete a virtual interface.  The entries keep it in their vif bitmaps.
+ *
+ * Returned Value:
+ *   -EADDRNOTAVAIL if the vif does not exist.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_delvif(sa_family_t family, unsigned int vif);
+
+/****************************************************************************
+ * Name: netfwd_mcast_addmfc
+ *
+ * Description:
+ *   Add the (*,G) entry of a group, or update it if it exists: its parent
+ *   and thresholds are replaced.  Only the vifs that exist are kept.
+ *
+ * Input Parameters:
+ *   family      - AF_INET or AF_INET6
+ *   group       - The group address: a pointer to an in_addr_t for AF_INET
+ *                 or to a net_ipv6addr_t for AF_INET6, a multicast address
+ *   parent      - The vif the group arrives on, 0 to
+ *                 NETFWD_MCAST_MAXVIFS - 1
+ *   matchparent - The parent of the entry to update, as the _PROXY options
+ *                 do, or NETFWD_MCAST_ANYPARENT to update the first entry
+ *                 of the group, whatever its parent
+ *   ttls        - The TTL threshold of each vif, an array of
+ *                 NETFWD_MCAST_MAXVIFS values.  A packet is forwarded to
+ *                 vif n if its TTL is above ttls[n].  0 and 255 mean that
+ *                 the group is not forwarded to the vif.
+ *
+ * Returned Value:
+ *   -EINVAL if the group is not a multicast address, -ENOMEM if the table
+ *   is full.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_addmfc(sa_family_t family, FAR const void *group,
+                        int parent, int matchparent,
+                        FAR const uint8_t *ttls);
+
+/****************************************************************************
+ * Name: netfwd_mcast_delmfc
+ *
+ * Description:
+ *   Delete the (*,G) entry of a group.  If parent is not
+ *   NETFWD_MCAST_ANYPARENT, only an entry with that parent is deleted, as
+ *   the _PROXY options do; see netfwd_mcast_addmfc() for the other
+ *   parameters.
+ *
+ * Returned Value:
+ *   -ENOENT if there is no such entry.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_delmfc(sa_family_t family, FAR const void *group,
+                        int parent);
+
+/****************************************************************************
+ * Name: netfwd_mcast_flush
+ *
+ * Description:
+ *   Delete all entries (mfc) and/or all vifs (vifs) of a family.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_flush(sa_family_t family, bool mfc, bool vifs);
+
+/****************************************************************************
+ * Name: netfwd_mcast_lookup
+ *
+ * Description:
+ *   Get the egress interfaces of a multicast packet.  The packet must have
+ *   arrived on a vif, the group must have an entry whose parent is a vif
+ *   of the receiving device and which also lists the arrival vif, as Linux
+ *   requires of a (*,G) entry.  The
+ *   packet is forwarded to the vifs of the entry whose threshold is below
+ *   its TTL.  The receiving device can be among the egress interfaces: the
+ *   forwarding path never sends a packet back out the device that it came
+ *   in on.
+ *
+ * Input Parameters:
+ *   family - AF_INET or AF_INET6
+ *   group  - The group address, see netfwd_mcast_addmfc()
+ *   dev    - The device that received the packet
+ *   ttl    - The TTL or hop limit of the packet, before it is decremented
+ *
+ * Returned Value:
+ *   The bitmap of the egress interfaces: the bit NETFWD_MCAST_IFBIT(ifindex)
+ *   is set for each interface the packet is to be forwarded to.  Zero if
+ *   the family has no owner or nothing matches.
+ *
+ * Assumptions:
+ *   Called on the packet path, with the lock of the receiving device held.
+ *   It takes the lock of the table itself.
+ *
+ ****************************************************************************/
+
+uint32_t netfwd_mcast_lookup(sa_family_t family, FAR const void *group,
+                             FAR const struct net_driver_s *dev,
+                             uint8_t ttl);
+
+/****************************************************************************
+ * Name: netfwd_mcast_unregister
+ *
+ * Description:
+ *   Delete the vifs of a network device that is unregistered.  The entries
+ *   keep them in their vif bitmaps.
+ *
+ * Assumptions:
+ *   Called with the device list lock held, before the interface index of
+ *   the device is freed.  It takes the lock of the table itself.
+ *
+ ****************************************************************************/
+
+void netfwd_mcast_unregister(FAR struct net_driver_s *dev);
+
+#endif /* CONFIG_NET_IPFORWARD_MULTICAST */
 
 #endif /* CONFIG_NET_IPFORWARD */
 #endif /* __NET_IPFORWARD_IPFORWARD_H */
