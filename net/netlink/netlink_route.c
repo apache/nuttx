@@ -1628,21 +1628,42 @@ static int netlink_add_cangw_rule(FAR struct rtcanmsg *rt_msg,
 
   ret = -ENODEV;
 
-  /* specifying two interfaces is mandatory */
+  /* The source interface is always mandatory. */
 
-  if (!tb[CGW_SRC_IF] || !tb[CGW_DST_IF])
+  if (!tb[CGW_SRC_IF])
     {
       goto errout_with_rule;
     }
 
   src_if = *(FAR uint32_t *)nla_data(tb[CGW_SRC_IF]);
-  dst_if = *(FAR uint32_t *)nla_data(tb[CGW_DST_IF]);
-
   src_dev = netdev_findbyindex(src_if);
-  cgw_rule->dest_dev = netdev_findbyindex(dst_if);
-
-  if (src_dev == NULL || cgw_rule->dest_dev == NULL)
+  if (src_dev == NULL)
     {
+      goto errout_with_rule;
+    }
+
+  /* The destination interface determines whether the rule forwards.  It is
+   * mandatory for every gateway type except CAN-CAN, where a rule without a
+   * destination is a valid receive-only rule.  A receive-only rule that also
+   * disables local delivery (CGW_FLAGS_CAN_NO_RECV) is a no-op and rejected.
+   */
+
+  if (tb[CGW_DST_IF])
+    {
+      dst_if = *(FAR uint32_t *)nla_data(tb[CGW_DST_IF]);
+      cgw_rule->dest_dev = netdev_findbyindex(dst_if);
+      if (cgw_rule->dest_dev == NULL)
+        {
+          goto errout_with_rule;
+        }
+    }
+  else if (cgw_rule->gwtype != CGW_TYPE_CAN_CAN)
+    {
+      goto errout_with_rule;
+    }
+  else if (cgw_rule->flags & CGW_FLAGS_CAN_NO_RECV)
+    {
+      ret = -EINVAL;
       goto errout_with_rule;
     }
 

@@ -308,6 +308,28 @@ void netfwd_dropstats(FAR struct forward_s *fwd);
 
 #ifdef CONFIG_NET_CANFORWARD
 bool can_forward(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Name: can_forward_match
+ *
+ * Description:
+ *   Lightweight pre-filter used by the IEEE1722 ACF input path to decide,
+ *   before allocating and parsing a CAN IOB, whether a CAN frame with the
+ *   given id matches any enabled gateway rule on the device.  No forwarding
+ *   or local delivery is performed here.
+ *
+ * Returned Value:
+ *   true if at least one enabled rule matches; false otherwise (including
+ *   when no rule is configured, so unmatched ACF frames are dropped early).
+ *
+ * Assumptions:
+ *   Caller holds netdev_lock(dev).
+ *
+ ****************************************************************************/
+
+#  ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+bool can_forward_match(FAR struct net_driver_s *dev, uint32_t id);
+#  endif
 #endif
 
 /****************************************************************************

@@ -102,6 +102,7 @@ struct cangw_stats_s
   net_stats_t acf_ntscf_recv; /* Number of received ntscf acf packet */
   net_stats_t acf_tscf_recv;  /* Number of received tscf acf packet */
   net_stats_t acf_can_recv;   /* Number of received can msg from acf packet */
+  net_stats_t acf_can_drop;   /* Number of acf can msg dropped by prefilter */
 };
 #endif
 
