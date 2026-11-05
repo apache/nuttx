@@ -118,6 +118,16 @@
 #  define IRQ_STACK_SIZE CONFIG_ARCH_INTERRUPTSTACK
 #endif
 
+/* The top of the stack of the exceptions, kept for the GS base of the CPU
+ * (irq_common_anygs).  The value must keep the stack aligned to 16 bytes.
+ */
+
+#ifdef CONFIG_BUILD_KERNEL
+#  define X86_64_IST_RESERVE 16
+#else
+#  define X86_64_IST_RESERVE 0
+#endif
+
 /* Linker defined section addresses */
 
 #define _START_TEXT  _stext
@@ -398,6 +408,12 @@ void x86_64_boardinitialize(void);
 /* Defined in files with the same name as the function */
 
 void x86_64_copystate(uint64_t *dest, uint64_t *src);
+
+#ifdef CONFIG_BUILD_KERNEL
+void x86_64_switch_ugsbase(struct tcb_s *rtcb, struct tcb_s *tcb);
+#else
+#  define x86_64_switch_ugsbase(rtcb, tcb)
+#endif
 void x86_64_decodeirq(uint64_t *regs);
 #ifdef CONFIG_ARCH_DMA
 void weak_function x86_64_dmainitialize(void);

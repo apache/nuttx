@@ -572,7 +572,14 @@ x86_64_syscall_entry:
 	cmpq   g_cpu_priv+X86_64_CPUPRIV_UVBASE_OFFSET(%rip), %rcx
 	jb     syscall_from_kernel
 
-	/* User code: its RSP can have any value, so never use it */
+	/* User code: take the GS base of the kernel.  The lfence on both paths
+	 * stops a wrong prediction of the jump from reaching a GS access with the
+	 * wrong base.
+	 */
+	swapgs
+	lfence
+
+	/* Its RSP can have any value, so never use it */
 	movq   %rsp, %gs:X86_64_CPUPRIV_USTACK_OFFSET
 #  ifdef CONFIG_ARCH_KERNEL_STACK
 	movq   %gs:X86_64_CPUPRIV_KTOPSTK_OFFSET, %rsp
@@ -580,6 +587,7 @@ x86_64_syscall_entry:
 	jmp    syscall_stack_ready
 
 syscall_from_kernel:
+	lfence
 #endif
 	/* Store current RSP on CPU private data first */
 	movq   %rsp, %gs:X86_64_CPUPRIV_USTACK_OFFSET
@@ -688,6 +696,15 @@ syscall_stack_ready:
 	/* Return value from syscall stored in rax */
 	movq    %rcx, %rdi
 	call    x86_64_syscall
+
+#ifdef CONFIG_BUILD_KERNEL
+	/* x86_64_syscall() can leave interrupts on.  No interrupt may come after
+	 * the swapgs below: its entry code would see kernel mode and keep the GS
+	 * base of the user.
+	 */
+	cli
+#endif
+
 	movq    %rax, %rdi
 
 #ifndef CONFIG_ARCH_X86_64_HAVE_XSAVE
@@ -733,7 +750,11 @@ syscall_stack_ready:
 	movq    (8*REG_RDI)(%rdi), %rdi
 	jz      syscall_no_ring3
 
-	/* Return to user code pointed in RCX */
+	/* Return to user code pointed in RCX, with its GS base */
+	swapgs
+
+	.globl  x86_64_sysret_user
+x86_64_sysret_user:
 	sysretq
 
 syscall_no_ring3:

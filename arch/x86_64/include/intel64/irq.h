@@ -574,6 +574,14 @@ struct xcptcontext
   uintptr_t *kstkptr;  /* Saved kernel stack pointer */
 #  endif
 #endif
+
+#ifdef CONFIG_BUILD_KERNEL
+  /* The GS base of the user code of this thread, while the thread does not
+   * run (x86_64_switch_ugsbase()).
+   */
+
+  uint64_t ugsbase;
+#endif
 };
 #endif
 

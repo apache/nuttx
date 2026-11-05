@@ -97,6 +97,10 @@ static uint64_t *common_handler(int irq, uint64_t *regs)
       tcb = this_task();
 #endif
 
+      /* The GS base of the user code of the threads */
+
+      x86_64_switch_ugsbase(*running_task, tcb);
+
       /* Update scheduler parameters */
 
       nxsched_switch_context(*running_task, tcb);

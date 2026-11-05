@@ -483,7 +483,7 @@ static inline void x86_64_color_intstack(void)
   x86_64_stack_color((void *)up_get_intstackbase(this_cpu()),
                      IRQ_STACK_SIZE);
   x86_64_stack_color((void *)x86_64_get_isrstackbase(this_cpu()),
-                     IRQ_STACK_SIZE);
+                     IRQ_STACK_SIZE - X86_64_IST_RESERVE);
 }
 #else
 #  define x86_64_color_intstack()

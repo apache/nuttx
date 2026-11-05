@@ -58,3 +58,31 @@ void x86_64_restore_auxstate(struct tcb_s *rtcb)
   set_pcid(rtcb->pid);
 #endif
 }
+
+/****************************************************************************
+ * Name: x86_64_switch_ugsbase
+ *
+ * Description:
+ *   While the kernel runs, MSR_KERNELGS_BASE has the GS base of the user
+ *   code of the thread that runs.  Save it for the thread rtcb, which can be
+ *   NULL, and load the one of the thread tcb.  Almost no program changes its
+ *   GS base, so the write, which is slow, is rarely necessary.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BUILD_KERNEL
+void x86_64_switch_ugsbase(struct tcb_s *rtcb, struct tcb_s *tcb)
+{
+  uint64_t base = read_msr(MSR_KERNELGS_BASE);
+
+  if (rtcb != NULL)
+    {
+      rtcb->xcp.ugsbase = base;
+    }
+
+  if (tcb->xcp.ugsbase != base)
+    {
+      write_msr(MSR_KERNELGS_BASE, tcb->xcp.ugsbase);
+    }
+}
+#endif
