@@ -85,15 +85,13 @@ int psock_close(FAR struct socket *psock)
   if (psock->s_conn != NULL)
     {
       FAR struct socket_conn_s *conn = psock->s_conn;
+      bool was_initd = _SS_INITD(conn->s_flags);
 
-      /* Assume that the socket close operation will be successful.  Save
-       * the current flags and mark the socket uninitialized.  This avoids
-       * race conditions in the SMP case.  We save the flags as a type
-       * unsigned int in case the size of s_flags changes in the future
-       * (currently uint8_t).
+      /* Mark the socket uninitialized to avoid race conditions in the
+       * SMP case.  Only the _SF_INITD bit is touched: on the success
+       * path the connection may be released by si_close(), so a full
+       * save/restore of s_flags would be use-after-free.
        */
-
-      unsigned int saveflags = conn->s_flags;
 
       conn->s_flags &= ~_SF_INITD;
 
@@ -108,9 +106,17 @@ int psock_close(FAR struct socket *psock)
 
       if (ret < 0)
         {
-          /* No.. restore the socket flags */
+          /* No.. restore the _SF_INITD bit if it was set on entry.  Some
+           * si_close() implementations release the connection and clear
+           * psock->s_conn even on failure, so only touch conn if it is
+           * still attached to the socket.
+           */
 
-          conn->s_flags = saveflags;
+          if (was_initd && psock->s_conn == conn)
+            {
+              conn->s_flags |= _SF_INITD;
+            }
+
           return ret;
         }
     }

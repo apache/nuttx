@@ -226,6 +226,7 @@ static int usrsock_sockif_close(FAR struct socket *psock)
 
       conn->crefs = 0;
       usrsock_free(psock->s_conn);
+      psock->s_conn = NULL;
 
       if (ret < 0)
         {
