@@ -352,7 +352,7 @@ static int ipv4_in(FAR struct net_driver_s *dev)
            netdev_ipv4_is_broadcast(dev, destipaddr))
     {
 #ifdef CONFIG_NET_IPFORWARD_BROADCAST
-      ipv4_forward_broadcast(dev, ipv4);
+      bool forwarded = ipv4_forward_broadcast(dev, ipv4);
 #endif
 
       if (isfrag)
@@ -368,9 +368,15 @@ static int ipv4_in(FAR struct net_driver_s *dev)
         }
 #endif
 
-#ifdef CONFIG_NET_STATISTICS
-      g_netstats.ipv4.drop++;
+#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+      if (!forwarded)
 #endif
+        {
+#ifdef CONFIG_NET_STATISTICS
+          g_netstats.ipv4.drop++;
+#endif
+        }
+
       goto drop;
     }
   else if (IN_MULTICAST(NTOHL(destipaddr)))
@@ -385,9 +391,21 @@ static int ipv4_in(FAR struct net_driver_s *dev)
       else
 #endif
         {
-#ifdef CONFIG_NET_STATISTICS
-          g_netstats.ipv4.drop++;
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+          /* The group was not joined on this device, but the packet may
+           * still have egress interfaces in the forwarding table.
+           */
+
+          bool forwarded = ipv4_forward_broadcast(dev, ipv4);
+
+          if (!forwarded)
 #endif
+            {
+#ifdef CONFIG_NET_STATISTICS
+              g_netstats.ipv4.drop++;
+#endif
+            }
+
           goto drop;
         }
     }
