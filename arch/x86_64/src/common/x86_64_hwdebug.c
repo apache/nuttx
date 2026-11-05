@@ -327,6 +327,16 @@ static int x86_64_debug_handler(int irq, void *c, void *arg)
       dr6.s.bs = 0;
       set_dr6(dr6.u64);
 
+      /* User code can set TF itself.  No debugger asked for this step, so
+       * there is no callback: clear the flag and go on.
+       */
+
+      if (!dbg->step.used)
+        {
+          ((uint64_t *)c)[REG_RFLAGS] &= ~X86_64_RFLAGS_TF;
+          return 0;
+        }
+
       /* Free step trigger */
 
       dbg->step.used = false;
