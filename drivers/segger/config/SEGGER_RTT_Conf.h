@@ -107,29 +107,6 @@ extern ptrdiff_t g_segger_offset;
 
 #define RTT_USE_ASM                     0
 
-#define SEGGER_RTT_FLAG_UP(ch)          (((FAR SEGGER_RTT_BUFFER_UP *)((FAR char *) \
-                                         &_SEGGER_RTT.aUp[ch] + SEGGER_RTT_UNCACHED_OFF))->Flags)
-#define SEGGER_RTT_RDOFF_UP(ch)         (((FAR SEGGER_RTT_BUFFER_UP *)((FAR char *) \
-                                         &_SEGGER_RTT.aUp[ch] + SEGGER_RTT_UNCACHED_OFF))->RdOff)
-
-#define SEGGER_RTT_IS_CONNECTED(ch)     (SEGGER_RTT_RDOFF_UP(ch) != 0)
-#define SEGGER_RTT_IS_FIFO_MODE(ch)     (SEGGER_RTT_FLAG_UP(ch) == SEGGER_RTT_MODE_BLOCK_IF_FIFO_FULL)
-
-/* Determine whether JLink is connected, and use FIFO mode
-  * after connection to ensure that data is not lost.
-  */
-
-#define SEGGER_RTT_BLOCK_IF_FIFO_FULL(ch) \
-  do \
-    { \
-      if (!SEGGER_RTT_IS_FIFO_MODE(ch) && SEGGER_RTT_IS_CONNECTED(ch)) \
-        { \
-          SEGGER_RTT_SetFlagsUpBuffer(ch, SEGGER_RTT_MODE_BLOCK_IF_FIFO_FULL); \
-          SEGGER_RTT_SetFlagsDownBuffer(ch, SEGGER_RTT_MODE_BLOCK_IF_FIFO_FULL); \
-        } \
-    } \
-  while (0)
-
 #define SEGGER_SYSVIEW_PRINTF_IMPLICIT_FORMAT 1
 
 /* Segger sysview post-mortem (circular buffer) mode */
