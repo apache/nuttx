@@ -460,6 +460,10 @@ static inline_function int can_forward_filter(FAR struct can_filter *filter,
  *   For each matching rule the local-delivery intent is accumulated into
  *   *recv (logical OR across all matches) and *matched is set to true.
  *
+ *   Forwarding intent is derived from the presence of a destination
+ *   device: a rule with dest_dev != NULL forwards, a rule with
+ *   dest_dev == NULL does not (receive-only rule).
+ *
  *   Local-delivery intent per matching rule:
  *     - without CGW_FLAGS_CAN_NO_RECV: deliver locally (legacy default).
  *     - with CGW_FLAGS_CAN_NO_RECV: no local delivery (route-only).
@@ -501,7 +505,17 @@ can_forward_match_bucket(FAR struct net_driver_s *dev,
       switch (fwdrule->gwtype)
         {
           case CGW_TYPE_CAN_CAN:
-            can_dev_forward(dev, fwdrule);
+
+            /* Forward only when the rule has a destination device.  A rule
+             * without one (dest_dev == NULL) is a receive-only rule and
+             * must not dereference dest_dev.
+             */
+
+            if (fwdrule->dest_dev != NULL)
+              {
+                can_dev_forward(dev, fwdrule);
+              }
+
             break;
 
 #ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
@@ -802,6 +816,64 @@ int modify_cangw_rule(FAR struct net_driver_s *dev,
   netdev_unlock(dev);
   return count > 0 ? count : -ENOENT;
 }
+
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+
+/****************************************************************************
+ * Name: can_forward_match
+ *
+ * Description:
+ *   Lightweight pre-filter for the IEEE1722 ACF input path.  Returns
+ *   whether a CAN frame with the given id matches any enabled gateway rule
+ *   on the device, without performing any forwarding or local delivery.
+ *   This lets the ACF parser drop unmatched CAN messages before allocating
+ *   and parsing a CAN IOB.
+ *
+ * Input Parameters:
+ *   dev - The (ethernet) device on which the ACF frame was received.
+ *   id  - The CAN id (CAN_EFF_FLAG set for extended frames, matching the
+ *         add_cangw_rule() hash convention).
+ *
+ * Returned Value:
+ *   true if at least one enabled rule matches; false otherwise.
+ *
+ * Assumptions:
+ *   Caller holds netdev_lock(dev).
+ *
+ ****************************************************************************/
+
+bool can_forward_match(FAR struct net_driver_s *dev, canid_t id)
+{
+  FAR struct cangw_rule_s *fwdrule;
+  int i;
+
+  if (dev->d_cangw_rules == NULL)
+    {
+      return false;
+    }
+
+  /* Exact-match bucket then wildcard bucket, same as can_forward(). */
+
+  for (i = 0; i < 2; i++)
+    {
+      FAR hash_head_t *bucket = (i == 0) ?
+        &dev->d_cangw_rules[HASH(id, CONFIG_NET_CANFORWARD_HASH_BITS)] :
+        &dev->d_cangw_rules[NET_CANFORWARD_WILDCARD_BUCKET];
+
+      sq_for_every_entry(bucket, fwdrule, struct cangw_rule_s, node)
+        {
+          if (!(fwdrule->flags & CGW_FLAGS_CAN_DISABLED) &&
+              can_forward_filter(&fwdrule->gw.ccgw.filter, id))
+            {
+              return true;
+            }
+        }
+    }
+
+  return false;
+}
+
+#endif /* CONFIG_NET_CANFORWARD_IEEE1722ACF */
 
 /****************************************************************************
  * Name: can_forward

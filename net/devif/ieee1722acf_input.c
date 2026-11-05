@@ -54,27 +54,136 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: ieee1722acf_can_parse
+ * Name: ieee1722acf_parse_can_hdr
  *
  * Description:
- *   This function is to parse the CAN payload from AVTP ACF packet.
+ *   Parse the header portion of an ACF CAN message directly from the AVTP
+ *   IOB (no CAN IOB required): read the CAN common header and CAN id, and
+ *   locate the CAN data payload.  This is the shared "front half" used by
+ *   both the input pre-filter (which only needs the CAN id) and
+ *   ieee1722acf_fill_can_frame() (which builds the CAN frame), so the ACF
+ *   header is read only once per message.
  *
  * Input Parameters:
- *   dev       - The device on which the packet was received and which
- *               contains the packet.
- *   can_iob   - The iob buffer to contain the can frame to be forwarded.
- *   start     - The data start offset of the CAN payload in AVTP ACF pkt.
- *   msg_hdr   - The AVTP ACF message header.
+ *   dev         - The device holding the received AVTP frame in dev->d_iob.
+ *   offset      - Offset of the ACF message header within the AVTP payload.
+ *   msg_hdr     - The already-copied ACF message header.
+ *   can_hdr     - Location to return the CAN common header.
+ *   canid       - Location to return the CAN id (CAN_EFF_FLAG set for
+ *                 extended frames, matching the gateway hash convention).
+ *   data_offset - Location to return the offset of the CAN data payload
+ *                 within dev->d_iob.
+ *   data_len    - Location to return the CAN data length in bytes.
  *
  * Returned Value:
- *   The offset of next message in the AVTP ACF pkt if parsed successfully;
+ *   Zero on success; a negated errno value on failure.
  *
  ****************************************************************************/
 
-static int ieee1722acf_can_parse(FAR struct net_driver_s *dev,
-                                 FAR struct iob_s *can_iob,
-                                 int offset,
-                                 FAR struct ieee1722acf_msg_hdr_s *msg_hdr)
+static int
+ieee1722acf_parse_can_hdr(FAR struct net_driver_s *dev, int offset,
+                          FAR struct ieee1722acf_msg_hdr_s *msg_hdr,
+                          FAR struct ieee1722acf_can_common_hdr_s *can_hdr,
+                          FAR canid_t *canid, FAR int *data_offset,
+                          FAR size_t *data_len)
+{
+  uint16_t total_len;
+  uint16_t hrd_size;
+  uint32_t can_id;
+  int id_offset;
+  int ret;
+
+  /* Copy CAN common header */
+
+  ret = iob_copyout((FAR uint8_t *)can_hdr, dev->d_iob, sizeof(*can_hdr),
+                    offset + sizeof(struct ieee1722acf_msg_hdr_s));
+  if (ret != sizeof(*can_hdr))
+    {
+      nerr("ERROR: Failed to copyout acf can common hdr\n");
+      return ret < 0 ? ret : -EINVAL;
+    }
+
+  switch (msg_hdr->acf_msg_type)
+    {
+      case IEEE1722ACF_TYPE_CAN_BRIEF:
+        id_offset = offset +
+                       offsetof(struct ieee1722acf_canbrief_hdr_s, canid);
+        hrd_size = sizeof(struct ieee1722acf_canbrief_hdr_s);
+        break;
+
+      case IEEE1722ACF_TYPE_CAN:
+        id_offset = offset +
+                       offsetof(struct ieee1722acf_can_hdr_s, canid);
+        hrd_size = sizeof(struct ieee1722acf_can_hdr_s);
+        break;
+
+      default:
+        nerr("ERROR: Invalid acf can msg type %d\n", msg_hdr->acf_msg_type);
+        return -EINVAL;
+    }
+
+  /* Total message length (headers + data + padding) as encoded in the
+   * message header, in IEEE1722ACF_MSG_LEN_ALIGN units.
+   */
+
+  total_len = (msg_hdr->acf_msg_lenth_l + (msg_hdr->acf_msg_lenth_h << 8))
+              * IEEE1722ACF_MSG_LEN_ALIGN;
+  if (total_len < hrd_size + can_hdr->padding)
+    {
+      nerr("ERROR: Malformed acf can msg length %u\n", total_len);
+      return -EINVAL;
+    }
+
+  /* Copy CAN message id */
+
+  ret = iob_copyout((FAR uint8_t *)&can_id, dev->d_iob,
+                    sizeof(can_id), id_offset);
+  if (ret != sizeof(can_id))
+    {
+      nerr("ERROR: Failed to copyout acf can id\n");
+      return ret < 0 ? ret : -EINVAL;
+    }
+
+  can_id = HTONL(can_id);
+  if (can_hdr->eff)
+    {
+      *canid = (can_id & CAN_EFF_MASK) | CAN_EFF_FLAG;
+    }
+  else
+    {
+      *canid = can_id & CAN_SFF_MASK;
+    }
+
+  *data_offset = id_offset + sizeof(can_id);
+  *data_len    = total_len - can_hdr->padding - hrd_size;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: ieee1722acf_fill_can_frame
+ *
+ * Description:
+ *   Build a CAN frame in the provided CAN IOB from a message previously
+ *   parsed by ieee1722acf_parse_can_hdr(), and copy the CAN data payload.
+ *
+ * Input Parameters:
+ *   dev         - The device holding the received AVTP frame in dev->d_iob.
+ *   can_iob     - The CAN IOB to populate.
+ *   can_hdr     - The CAN common header parsed from the ACF message.
+ *   canid       - The CAN id (already in NuttX canonical form).
+ *   data_offset - Offset of the CAN data payload within dev->d_iob.
+ *   data_len    - CAN data length in bytes.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int
+ieee1722acf_fill_can_frame(FAR struct net_driver_s *dev,
+                           FAR struct iob_s *can_iob,
+                           FAR struct ieee1722acf_can_common_hdr_s *can_hdr,
+                           canid_t canid, int data_offset, size_t data_len)
 {
 #ifdef CONFIG_NET_CAN_CANFD
   FAR struct canfd_frame *can_frame =
@@ -83,133 +192,60 @@ static int ieee1722acf_can_parse(FAR struct net_driver_s *dev,
   FAR struct can_frame *can_frame =
       (FAR struct can_frame *)IOB_DATA(can_iob);
 #endif
-  FAR struct ieee1722acf_can_common_hdr_s can_hdr;
-  uint32_t can_id;
-  size_t data_len;
   int ret;
-
-  /* Copy CAN common header */
-
-  ret = iob_copyout((uint8_t *)&can_hdr, dev->d_iob,
-                    sizeof(struct ieee1722acf_can_common_hdr_s),
-                    offset + sizeof(struct ieee1722acf_msg_hdr_s));
-  if (ret != sizeof(struct ieee1722acf_can_common_hdr_s))
-    {
-      nerr("ERROR: Failed to copyout acf can common hdr\n");
-      return ret < 0 ? ret : -EINVAL;
-    }
-
-  data_len = (msg_hdr->acf_msg_lenth_l + (msg_hdr->acf_msg_lenth_h << 8))
-              * IEEE1722ACF_MSG_LEN_ALIGN - can_hdr.padding;
-
-  switch (msg_hdr->acf_msg_type)
-    {
-      case IEEE1722ACF_TYPE_CAN_BRIEF:
-        {
-          offset += offsetof(struct ieee1722acf_canbrief_hdr_s, canid);
-          data_len -= sizeof(struct ieee1722acf_canbrief_hdr_s);
-        }
-      break;
-      case IEEE1722ACF_TYPE_CAN:
-        {
-          /* CAN message timestamp offset */
-
-          offset += offsetof(struct ieee1722acf_can_hdr_s, canid);
-          data_len -= sizeof(struct ieee1722acf_can_hdr_s);
-        }
-      break;
-      default:
-        {
-          nerr("ERROR: Invalid acf can msg type %d\n",
-               msg_hdr->acf_msg_type);
-          return -EINVAL;
-        }
-      break;
-    }
-
-  /* Copy CAN message id */
-
-  ret = iob_copyout((uint8_t *)&can_id, dev->d_iob,
-                    sizeof(can_id), offset);
-  if (ret != sizeof(can_id))
-    {
-      nerr("ERROR: Failed to copyout acf can id\n");
-      return ret < 0 ? ret : -EINVAL;
-    }
-
-  offset += sizeof(can_id);
 
 #ifdef CONFIG_NET_CAN_CANFD
   can_frame->flags = 0;
 
-  if (can_hdr.esi)
+  if (can_hdr->esi)
     {
       can_frame->flags |= CANFD_ESI;
     }
-  else
-    {
-      can_frame->flags &= ~CANFD_ESI;
-    }
 
-  if (can_hdr.brs)
+  if (can_hdr->brs)
     {
       can_frame->flags |= CANFD_BRS;
     }
-  else
-    {
-      can_frame->flags &= ~CANFD_BRS;
-    }
 
-  if (can_hdr.fdf)
+  if (can_hdr->fdf)
     {
       can_frame->flags |= CANFD_FDF;
     }
-  else
-    {
-      can_frame->flags &= ~CANFD_FDF;
-    }
 #endif
 
-  if (can_hdr.eff)
-    {
-      can_frame->can_id = HTONL(can_id) & CAN_EFF_MASK;
-      can_frame->can_id |= CAN_EFF_FLAG;
-    }
-  else
-    {
-      can_frame->can_id = HTONL(can_id) & CAN_SFF_MASK;
-    }
+  can_frame->can_id = canid;
 
 #ifdef CONFIG_NET_CAN_CANFD
-  can_frame->len = data_len;
-  if (can_frame->len > 64)
+  if (data_len > 64)
     {
-      nerr("ERROR: Invalid CAN-FD data len %d\n", can_frame->len);
+      nerr("ERROR: Invalid CAN-FD data len %zu\n", data_len);
       return -EINVAL;
     }
 
+  can_frame->len = data_len;
   iob_update_pktlen(can_iob, CANFD_MTU - CANFD_MAX_DLEN + data_len, true);
 #else
-  can_frame->can_dlc = data_len;
-  if (can_frame->can_dlc > 8)
+  if (data_len > 8)
     {
-      nerr("ERROR: Invalid CAN data len %d\n", can_frame->can_dlc);
+      nerr("ERROR: Invalid CAN data len %zu\n", data_len);
       return -EINVAL;
     }
 
+  can_frame->can_dlc = data_len;
   iob_update_pktlen(can_iob, CAN_MTU - CAN_MAX_DLEN + data_len, true);
 #endif
+
   /* Copy CAN message data */
 
-  ret = iob_copyout((uint8_t *)&can_frame->data, dev->d_iob,
-                    data_len, offset);
+  ret = iob_copyout((FAR uint8_t *)&can_frame->data, dev->d_iob,
+                    data_len, data_offset);
   if (ret != data_len)
     {
       nerr("ERROR: Failed to copyout acf can msg data\n");
       return ret < 0 ? ret : -EINVAL;
     }
 
-  return offset + data_len + can_hdr.padding;
+  return OK;
 }
 
 /****************************************************************************
@@ -241,6 +277,12 @@ static inline void ieee1722acf_canforward(FAR struct net_driver_s *dev,
 #endif
 
   dev->d_iob = can_iob;
+
+  /* The frame already passed the pre-filter (can_forward_match) before the
+   * CAN IOB was built, so it matches a gateway rule.  Deliver it via the
+   * normal input path; can_forward() applies the per-rule route/receive
+   * (four-quadrant) decision.
+   */
 
   can_input(dev);
 
@@ -282,6 +324,7 @@ int ieee1722acf_input(FAR struct net_driver_s *dev, uint8_t subtype)
   struct ieee1722acf_msg_hdr_s msg_hdr;
   FAR struct iob_s *can_iob = NULL;
   size_t payload_len;
+  canid_t canid;
   int offset;
   int ret = OK;
 
@@ -372,6 +415,11 @@ int ieee1722acf_input(FAR struct net_driver_s *dev, uint8_t subtype)
   while (dev->d_iob->io_pktlen - offset >
          sizeof(struct ieee1722acf_msg_hdr_s))
     {
+      struct ieee1722acf_can_common_hdr_s can_hdr;
+      int data_offset;
+      int next;
+      size_t data_len;
+
       ret = iob_copyout((uint8_t *)&msg_hdr, dev->d_iob,
                         sizeof(struct ieee1722acf_msg_hdr_s), offset);
 
@@ -389,6 +437,36 @@ int ieee1722acf_input(FAR struct net_driver_s *dev, uint8_t subtype)
                 msg_hdr.acf_msg_type);
           ret = -ENOTSUP;
           goto out;
+        }
+
+      /* Parse the ACF/CAN header once.  The pre-filter below only needs the
+       * CAN id; the parsed offset/length are reused when building the CAN
+       * frame, so the header is never read twice.
+       */
+
+      ret = ieee1722acf_parse_can_hdr(dev, offset, &msg_hdr, &can_hdr,
+                                      &canid, &data_offset, &data_len);
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to parse acf can hdr\n");
+          goto out;
+        }
+
+      /* Offset of the next ACF message in the packet */
+
+      next = data_offset + data_len + can_hdr.padding;
+
+      /* Pre-filter: drop CAN messages that match no gateway rule before a
+       * CAN IOB is ever allocated, so unwanted traffic costs nothing.
+       */
+
+      if (!can_forward_match(dev, canid))
+        {
+          offset = next;
+#ifdef CONFIG_NET_STATISTICS
+          g_netstats.cangw.acf_can_drop++;
+#endif
+          continue;
         }
 
       can_iob = can_iob_timedalloc(true, 0, NULL, NULL);
@@ -417,15 +495,16 @@ int ieee1722acf_input(FAR struct net_driver_s *dev, uint8_t subtype)
         }
 #endif
 
-      offset = ieee1722acf_can_parse(dev, can_iob, offset, &msg_hdr);
-      if (offset < 0)
+      ret = ieee1722acf_fill_can_frame(dev, can_iob, &can_hdr, canid,
+                                       data_offset, data_len);
+      if (ret < 0)
         {
-          nerr("ERROR: Failed to parse acf can payload\n");
+          nerr("ERROR: Failed to build acf can frame\n");
           iob_free_chain(can_iob);
-          ret = offset;
           goto out;
         }
 
+      offset = next;
       ieee1722acf_canforward(dev, can_iob);
     }
 
