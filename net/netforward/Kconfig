@@ -70,6 +70,46 @@ config NET_IPFORWARD_BROADCAST
 		If selected, broadcast packets received on one network device will
 		be forwarded though other network devices.
 
+config NET_IPFORWARD_MULTICAST
+	bool "Receiver-aware multicast forwarding"
+	default n
+	depends on NET_IPFORWARD_BROADCAST && NET_SOCKOPTS && (!NET_IPv4 || NET_IGMP_SOCKET) && (!NET_IPv6 || NET_ICMPv6_SOCKET)
+	select NETDEV_IFINDEX
+	---help---
+		If selected, multicast packets are forwarded only as configured by
+		a multicast routing application, with the MRT_* socket options of
+		Linux (MRT6_* for IPv6).  The application owns the configuration:
+		it opens a raw IPPROTO_IGMP socket (IPPROTO_ICMPV6 for IPv6),
+		enables multicast routing with MRT_INIT, adds the network devices
+		that take part as virtual interfaces and adds (*,G) entries that
+		list the interface a group arrives on and the interfaces it is
+		forwarded to.
+
+		A multicast packet is forwarded only if an entry of its group
+		matches the interface that it arrived on.  Nothing is forwarded
+		while no application owns the configuration, and everything is
+		removed when the owner closes its socket.  Broadcast packets are
+		not affected and are still forwarded through all devices.
+
+		Local delivery of multicast packets is not changed by this option:
+		it is still controlled by the groups that were joined on the
+		receiving device with IGMP or MLD.
+
+		If this option is not selected, multicast packets are forwarded
+		through all network devices as before, and no additional code or
+		data is built.
+
+config NET_IPFORWARD_MULTICAST_NENTRIES
+	int "Number of multicast forwarding entries"
+	default 8
+	range 1 255
+	depends on NET_IPFORWARD_MULTICAST
+	---help---
+		The maximum number of (*,G) entries of the multicast forwarding
+		table, for IPv4 and IPv6 together.  The table is statically
+		allocated, each entry takes 24 bytes with IPv6 and 12 bytes
+		without.
+
 config NET_FORWARD_NCALLBACKS
 	int "Temporary cached forward callbacks max number"
 	default 0
