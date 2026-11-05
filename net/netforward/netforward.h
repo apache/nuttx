@@ -195,12 +195,12 @@ bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
  *   - ipv6 points to the IPv6 header with dev->d_buf.
  *
  * Returned Value:
- *   None
+ *   True if the packet was forwarded through at least one device.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPFORWARD_BROADCAST
-void ipv6_forward_broadcast(FAR struct net_driver_s *dev,
+bool ipv6_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv6_hdr_s *ipv6);
 #endif
 
