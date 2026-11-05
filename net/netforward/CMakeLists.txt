@@ -43,5 +43,9 @@ if(CONFIG_NET_FORWARD)
     list(APPEND SRCS netfwd_dropstats.c)
   endif()
 
+  if(CONFIG_NET_IPFORWARD_MULTICAST)
+    list(APPEND SRCS netfwd_mcast.c)
+  endif()
+
   target_sources(net PRIVATE ${SRCS})
 endif()
