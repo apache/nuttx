@@ -39,7 +39,7 @@
 /* Hash function related definitions. */
 
 #define GOLDEN_RATIO_32 0x61C88647 /* Negative golden ratio, used by Linux. */
-#define HASH(val, bits) ((uint32_t)((val) * GOLDEN_RATIO_32) >> (32 - (bits)))
+#define HASH(val, bits) (((uint32_t)(val) * GOLDEN_RATIO_32) >> (32 - (bits)))
 
 /* Hashtable related definitions. */
 
