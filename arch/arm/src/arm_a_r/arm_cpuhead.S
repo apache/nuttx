@@ -577,6 +577,13 @@ __cpu7_boot:
   mov  r0, #DACR_CLIENT(0)
   mcr  CP15_DACR(r0)    /* Set domain access register */
 #else
+#ifdef CONFIG_BOOT_RUNFROMFLASH
+  /* Configure cache way allocation before enabling the caches. */
+
+  ldr   r0, =IMP_CSCTLR_INIT
+  mcr   CP15_CSCTLR(r0)
+#endif
+
   /* Set lr = Resume at .Lcpu_vstart */
 
   ldr   lr, .LCcpu_vstart   /* Abs. address */

@@ -1103,6 +1103,14 @@ __el2_boot:
 	.type	hsctlr_initialize, #function
 
 hsctlr_initialize:
+
+#if !defined(CONFIG_ARCH_HAVE_MMU) && defined(CONFIG_BOOT_RUNFROMFLASH)
+	/* Configure cache way allocation before enabling the caches. */
+
+	ldr   r0, =IMP_CSCTLR_INIT
+	mcr   CP15_CSCTLR(r0)
+#endif
+
 	mrc		CP15_HSCTLR(r0)		/* Get Hyp System Control Register */
 
 #if !defined(CONFIG_ARM_DCACHE_DISABLE)
