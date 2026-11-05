@@ -68,6 +68,34 @@ config RESET_IPC
 
 if RESET_IPC
 
+choice RESET_IPC_AUTO_RESET
+	prompt "reset_ipc auto reset peer"
+	default RESET_IPC_AUTO_RESET_IN_REBOOT_NOTIFIER if BMP
+	default RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER if !BMP
+
+config RESET_IPC_AUTO_RESET_DISABLE
+	bool "reset_ipc auto reset feature disabled"
+	---help---
+		Neither a panic nor a reboot of this core takes the peer down.
+
+config RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER
+	bool "reset_ipc panic other core in panic notifier"
+	---help---
+		Pause the peer at PANIC_KERNEL and panic it at
+		PANIC_KERNEL_FINAL, before this core's coredump, then
+		reboot/poweroff it in the reboot notifier. This mode is used
+		for the case that the main core does the coredump after
+		panicking all the peer cores.
+
+config RESET_IPC_AUTO_RESET_IN_REBOOT_NOTIFIER
+	bool "reset_ipc panic other core in reboot notifier"
+	---help---
+		Panic/Reboot/Poweroff the peer all in the reboot notifier,
+		after this core's coredump. This mode is used for the case
+		that every core does its coredump by itself.
+
+endchoice # RESET_IPC_AUTO_RESET
+
 config RESET_IPC_REMOTE_PANIC_SILENT
 	bool "Silence syslog on remote-triggered panic"
 	default n
