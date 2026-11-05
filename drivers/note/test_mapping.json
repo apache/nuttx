@@ -1,0 +1,9 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Debug_Trace_Integration",
+      "Vela_System_Debug_Integration"
+    ],
+    "comment": "note instrumentation drivers (noteram, notenet, noterpmsg, etc.)"
+  }
+}

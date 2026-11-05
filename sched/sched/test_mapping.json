@@ -1,0 +1,8 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Arch_Os_Critmon_Integration"
+    ],
+    "comment": "critical section monitor (sched_critmonitor.c)"
+  }
+}

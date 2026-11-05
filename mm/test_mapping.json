@@ -1,0 +1,11 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Mm_Integration",
+      "Vela_System_Mm_Cachetest_Integration",
+      "Vela_System_Mm_Mmstress_Stress",
+      "Vela_System_Mm_Stability"
+    ],
+    "comment": "memory management heaps, gran, pools, KASAN, UBSAN"
+  }
+}

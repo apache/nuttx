@@ -1,0 +1,11 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Os_Exception_Crash_Integration",
+      "Vela_System_Reboot_Crash_System",
+      "Vela_System_Tools_Vtf_Coredumphandler_Integration",
+      "Vela_System_Tools_Vtf_Coredumprecovery_Crashed_Endtoend_Integration"
+    ],
+    "comment": "coredump dump logic and crash recovery support"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Debug_Trace_Integration",
+      "Vela_System_Debug_Integration"
+    ],
+    "comment": "scheduler instrumentation (sched_note, backtrace, context switch hooks)"
+  }
+}
