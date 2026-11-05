@@ -730,19 +730,21 @@ void up_irqinitialize(void)
     {
       /* Attach default handlers for faults.
        *
-       * ISR6, ISR13 and ISR14 are attributable to the instruction that
-       * raised them, so an unprivileged task that raises one is killed on
-       * its own and the system runs on.  The double fault is not:  it says
-       * an exception could not be delivered at all, and there is nothing
-       * left to trust.
+       * ISR6, ISR12, ISR13, ISR14 and ISR19 are attributable to the
+       * instruction that raised them, so an unprivileged task that raises
+       * one is killed on its own and the system runs on.  The double fault
+       * is not:  it says an exception could not be delivered at all, and
+       * there is nothing left to trust.
        */
 
       irq_attach(ISR0, x86_64_fault_kill_isr, NULL);
       irq_attach(ISR6, x86_64_fault_user_isr, NULL);
       irq_attach(ISR8, x86_64_fault_panic_isr, NULL);
+      irq_attach(ISR12, x86_64_fault_user_isr, NULL);
       irq_attach(ISR13, x86_64_fault_user_isr, NULL);
       irq_attach(ISR14, x86_64_fault_user_isr, NULL);
       irq_attach(ISR16, x86_64_fault_kill_isr, NULL);
+      irq_attach(ISR19, x86_64_fault_user_isr, NULL);
 
 #ifdef CONFIG_SMP
       /* Attach TLB shootdown and SMP call handlers.  IPIs don't use the
