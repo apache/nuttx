@@ -107,7 +107,18 @@
  */
 
 #if defined(__cplusplus)
-#  define PRINTF_ARG_DECAY(a) (+(a))
+
+/* +(a) rejects C++ scoped enums; a by-value template decays arrays and
+ * functions yet accepts any type (used only in decltype/sizeof). The
+ * extern "C++" keeps it valid when included under extern "C".
+ */
+
+extern "C++"
+{
+  template < typename T > T printf_arg_decay_fn(T);
+}
+
+#  define PRINTF_ARG_DECAY(a) (printf_arg_decay_fn(a))
 #else
 #  define PRINTF_ARG_DECAY(a) (1 ? (a) : (a))
 #endif
