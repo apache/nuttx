@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -62,6 +63,10 @@ static_assert(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT,
  */
 
 #  define NETFWD_MCAST_IFBIT(ifindex) ((uint32_t)1 << ((ifindex) - 1))
+
+/* Egress interface bitmap that selects every interface */
+
+#  define NETFWD_MCAST_ALLIF          UINT32_MAX
 #endif
 
 /* Allocate a new IP forwarding data callback */
@@ -136,6 +141,11 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   function will forward the broadcast packet to other networks through
  *   other network devices.
  *
+ *   If CONFIG_NET_IPFORWARD_MULTICAST is enabled, a multicast packet is
+ *   forwarded only through the devices that its group has in the multicast
+ *   forwarding table, and nothing is forwarded if the group has no entry.
+ *   Broadcast packets are still forwarded through all devices.
+ *
  * Input Parameters:
  *   dev   - The device on which the packet was received and which contains
  *           the IPv4 packet.
@@ -149,12 +159,12 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   - ipv4 points to the IPv4 header with dev->d_buf.
  *
  * Returned Value:
- *   None
+ *   True if the packet was forwarded through at least one device.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPFORWARD_BROADCAST
-void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
+bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv4_hdr_s *ipv4);
 #endif
 
