@@ -476,8 +476,15 @@ void x86_64_cpu_priv_set(uint8_t cpu)
             MSR_STAR_CSSYSRET((X86_GDT_USERDATA_SEL - 8) |
                               X86_GDT_RPL_USER));
 
-  /* Mask applied to RFLAGS when making a syscall */
+  /* Mask applied to RFLAGS when making a syscall.  User code can set each of
+   * these flags, and kernel code cannot run with them: TF traps on each
+   * kernel instruction, NT makes iretq fault, and AC would turn off a check
+   * of user memory if SMAP were on.  R11 keeps the flags of the caller for
+   * the return.
+   */
 
-  write_msr(MSR_FMASK, X86_64_RFLAGS_IF | X86_64_RFLAGS_DF);
+  write_msr(MSR_FMASK, X86_64_RFLAGS_IF | X86_64_RFLAGS_DF |
+            X86_64_RFLAGS_TF | X86_64_RFLAGS_NT | X86_64_RFLAGS_AC |
+            X86_64_RFLAGS_IOPL_MASK);
 #endif
 }
