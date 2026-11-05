@@ -86,6 +86,7 @@
 #include "devif/devif.h"
 #include "igmp/igmp.h"
 #include "icmpv6/icmpv6.h"
+#include "netforward/netforward.h"
 #include "route/route.h"
 #include "netlink/netlink.h"
 #include "utils/utils.h"
@@ -2223,6 +2224,12 @@ int netdev_ifdown(FAR struct net_driver_s *dev)
               /* Mark the interface as down */
 
               dev->d_flags &= ~(IFF_UP | IFF_RUNNING);
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+              /* Stop forwarding multicast packets through this device */
+
+              netfwd_mcast_ifdown(dev);
+#endif
 
               /* Update the driver status */
 
