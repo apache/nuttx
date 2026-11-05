@@ -57,6 +57,10 @@ struct video_framebuff_s
   vbuf_container_t *vbuf_top;
   vbuf_container_t *vbuf_tail;
   vbuf_container_t *vbuf_next;
+
+  /* Number of containers from vbuf_next onwards handed to the driver */
+
+  int inflight;
 };
 
 typedef struct video_framebuff_s video_framebuff_t;
@@ -87,6 +91,8 @@ vbuf_container_t *video_framebuff_dq_valid_container
                        (video_framebuff_t *fbuf);
 vbuf_container_t *video_framebuff_get_vacant_container
                        (video_framebuff_t *fbuf);
+vbuf_container_t *video_framebuff_push_inflight
+                       (video_framebuff_t *fbuf, int max_inflight);
 vbuf_container_t *video_framebuff_pop_curr_container
                        (video_framebuff_t *fbuf);
 void              video_framebuff_capture_done
