@@ -1045,7 +1045,7 @@ static int start_capture(FAR struct capture_mng_s *cmng,
                          FAR video_format_t *fmt,
                          FAR struct v4l2_rect *clip,
                          FAR struct v4l2_fract *interval,
-                         uintptr_t bufaddr, uint32_t bufsize)
+                         FAR video_framebuff_t *bufinf)
 {
   video_format_t c_fmt[MAX_CAPTURE_FMT] =
     {
@@ -1065,6 +1065,9 @@ static int start_capture(FAR struct capture_mng_s *cmng,
   imgdata_interval_t di;
   imgsensor_interval_t si;
   imgsensor_stream_type_t stream_type;
+  FAR vbuf_container_t *container;
+  FAR capture_type_inf_t *type_inf = get_capture_type_inf(cmng, type);
+  int max_inflight = cmng->imgdata->max_inflight;
   int ret;
 
   ASSERT(fmt && interval && cmng->imgsensor && cmng->imgdata);
@@ -1110,11 +1113,26 @@ static int start_capture(FAR struct capture_mng_s *cmng,
         }
     }
 
-  ret = IMGDATA_SET_BUF(cmng->imgdata, nr_fmt, df,
-                        (FAR uint8_t *)bufaddr, bufsize);
-  if (ret < 0)
+  bufinf->inflight = 0;
+  container = video_framebuff_push_inflight(bufinf, max_inflight);
+  if (container == NULL)
     {
-      return ret;
+      return -ENOBUFS;
+    }
+
+  while (container != NULL)
+    {
+      ret = IMGDATA_SET_BUF(cmng->imgdata, nr_fmt, df,
+                            (FAR uint8_t *)container->buf.m.userptr,
+                            container->buf.length);
+      if (ret < 0)
+        {
+          bufinf->inflight = 0;
+          return ret;
+        }
+
+      container->buf.sequence = type_inf->seqnum++;
+      container = video_framebuff_push_inflight(bufinf, max_inflight);
     }
 
   ret = IMGDATA_START_CAPTURE(cmng->imgdata, nr_fmt, df, &di,
@@ -1123,6 +1141,7 @@ static int start_capture(FAR struct capture_mng_s *cmng,
     {
       /* Nothing started, so there is nothing to unwind. */
 
+      bufinf->inflight = 0;
       return ret;
     }
 
@@ -1136,6 +1155,7 @@ static int start_capture(FAR struct capture_mng_s *cmng,
        */
 
       IMGDATA_STOP_CAPTURE(cmng->imgdata);
+      bufinf->inflight = 0;
     }
 
   return ret;
@@ -1167,20 +1187,18 @@ static int change_capture_state(FAR capture_mng_t *cmng,
 
       if (container != NULL)
         {
+          cmng->capture_inf.seqnum = 0;
           ret = start_capture(cmng,
                               V4L2_BUF_TYPE_VIDEO_CAPTURE,
                               cmng->capture_inf.nr_fmt,
                               cmng->capture_inf.fmt,
                               &cmng->capture_inf.clip,
                               &cmng->capture_inf.frame_interval,
-                              container->buf.m.userptr,
-                              container->buf.length);
+                              &cmng->capture_inf.bufinf);
           if (ret < 0)
             {
               return ret;
             }
-
-          cmng->capture_inf.seqnum = 0;
         }
       else
         {
@@ -2337,6 +2355,76 @@ static int save_scene_param(FAR capture_mng_t *cmng,
   return OK;
 }
 
+/* Give a buffer, or none for IMGDATA_CAP_DROP_FRAME, to the driver */
+
+static void capture_set_buf(FAR capture_mng_t *cmng,
+                            FAR capture_type_inf_t *type_inf,
+                            FAR vbuf_container_t *container)
+{
+  imgdata_format_t df[MAX_CAPTURE_FMT] =
+    {
+      0
+    };
+
+  video_format_t c_fmt[MAX_CAPTURE_FMT] =
+    {
+      0
+    };
+
+  get_clipped_format(type_inf->nr_fmt,
+                     type_inf->fmt,
+                     &type_inf->clip,
+                     c_fmt);
+
+  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_MAIN],
+                        &df[IMGDATA_FMT_MAIN], cmng->imgsensor);
+  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_SUB],
+                        &df[IMGDATA_FMT_SUB], cmng->imgsensor);
+
+  IMGDATA_SET_BUF(cmng->imgdata,
+    type_inf->nr_fmt,
+    df,
+    container ? (FAR uint8_t *)container->buf.m.userptr : NULL,
+    container ? container->buf.length : 0);
+  if (container != NULL)
+    {
+      container->buf.sequence = type_inf->seqnum++;
+    }
+}
+
+/* A driver that takes several buffers gets one queued while it has a frame
+ * in flight now, not at the next frame end.
+ */
+
+static void capture_refill(FAR capture_mng_t *cmng,
+                           FAR capture_type_inf_t *type_inf)
+{
+  FAR vbuf_container_t *container;
+  irqstate_t flags;
+
+  if (cmng->imgdata->max_inflight <= 1)
+    {
+      return;
+    }
+
+  nxmutex_lock(&cmng->mutex);
+  flags = spin_lock_irqsave_nopreempt(&cmng->lock);
+
+  if (type_inf->state == CAPTURE_STATE_CAPTURE &&
+      type_inf->bufinf.inflight > 0)
+    {
+      container = video_framebuff_push_inflight(&type_inf->bufinf,
+                                                cmng->imgdata->max_inflight);
+      if (container != NULL)
+        {
+          capture_set_buf(cmng, type_inf, container);
+        }
+    }
+
+  spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
+  nxmutex_unlock(&cmng->mutex);
+}
+
 /* Callback function which device driver call when capture has done. */
 
 static int complete_capture(uint8_t err_code,
@@ -2349,15 +2437,6 @@ static int complete_capture(uint8_t err_code,
   FAR vbuf_container_t *container = NULL;
   enum v4l2_buf_type buf_type;
   irqstate_t           flags;
-  imgdata_format_t df[MAX_CAPTURE_FMT] =
-    {
-      0
-    };
-
-  video_format_t c_fmt[MAX_CAPTURE_FMT] =
-    {
-      0
-    };
 
   flags = spin_lock_irqsave_nopreempt(&cmng->lock);
 
@@ -2434,35 +2513,22 @@ set_next_buf:
     }
   else
     {
-      container = video_framebuff_get_vacant_container(&type_inf->bufinf);
-      if (container == NULL &&
-          (cmng->imgdata->caps & IMGDATA_CAP_DROP_FRAME) == 0)
+      container = video_framebuff_push_inflight(&type_inf->bufinf,
+                                                cmng->imgdata->max_inflight);
+      if (container != NULL ||
+          (cmng->imgdata->caps & IMGDATA_CAP_DROP_FRAME) != 0)
+        {
+          capture_set_buf(cmng, type_inf, container);
+        }
+      else if (type_inf->bufinf.inflight == 0)
         {
           stop_capture(cmng, buf_type);
           type_inf->state = CAPTURE_STATE_STREAMON;
         }
-      else
-        {
-          get_clipped_format(type_inf->nr_fmt,
-                             type_inf->fmt,
-                             &type_inf->clip,
-                             c_fmt);
 
-          convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_MAIN],
-                                &df[IMGDATA_FMT_MAIN], cmng->imgsensor);
-          convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_SUB],
-                                &df[IMGDATA_FMT_SUB], cmng->imgsensor);
-
-          IMGDATA_SET_BUF(cmng->imgdata,
-            type_inf->nr_fmt,
-            df,
-            container ? (FAR uint8_t *)container->buf.m.userptr : NULL,
-            container ? container->buf.length : 0);
-          if (container != NULL)
-            {
-              container->buf.sequence = type_inf->seqnum++;
-            }
-        }
+      /* Else a frame is still in flight: capture_refill() gives the driver
+       * the next buffer queued.
+       */
     }
 
   spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
@@ -2853,21 +2919,24 @@ static int capture_qbuf(FAR struct file *filep,
             video_framebuff_get_vacant_container(&type_inf->bufinf);
           if (container != NULL)
             {
+              type_inf->seqnum = 0;
               ret = start_capture(cmng,
                                   buf->type,
                                   type_inf->nr_fmt,
                                   type_inf->fmt,
                                   &type_inf->clip,
                                   &type_inf->frame_interval,
-                                  container->buf.m.userptr,
-                                  container->buf.length);
+                                  &type_inf->bufinf);
               if (ret == OK)
                 {
-                  type_inf->seqnum = 0;
                   type_inf->state = CAPTURE_STATE_CAPTURE;
                 }
             }
         }
+    }
+  else if (type_inf->state == CAPTURE_STATE_CAPTURE)
+    {
+      capture_refill(cmng, type_inf);
     }
 
   if (ret < 0 &&
@@ -3421,17 +3490,16 @@ static int capture_takepict_start(FAR struct file *filep,
         video_framebuff_get_vacant_container(&cmng->still_inf.bufinf);
       if (ret == OK && container != NULL)
         {
+          cmng->still_inf.seqnum = 0;
           ret = start_capture(cmng,
                               V4L2_BUF_TYPE_STILL_CAPTURE,
                               cmng->still_inf.nr_fmt,
                               cmng->still_inf.fmt,
                               &cmng->still_inf.clip,
                               &cmng->still_inf.frame_interval,
-                              container->buf.m.userptr,
-                              container->buf.length);
+                              &cmng->still_inf.bufinf);
           if (ret == OK)
             {
-              cmng->still_inf.seqnum = 0;
               cmng->still_inf.state = CAPTURE_STATE_CAPTURE;
             }
         }

@@ -162,6 +162,13 @@ struct imgdata_s
 {
   FAR const struct imgdata_ops_s *ops;
   uint32_t caps;
+
+  /* Max buffers passed via set_buf() ahead of completion (0 means 1).
+   * With more than 1, set_buf() also comes from thread context while a
+   * frame is in flight, for a buffer queued after the frame end.
+   */
+
+  uint8_t max_inflight;
 };
 
 #ifdef __cplusplus
