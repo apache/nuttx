@@ -40,9 +40,17 @@
 
 #include "x86_64_internal.h"
 
+#ifdef CONFIG_BUILD_KERNEL
+#  include "addrenv.h"
+#endif
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+/* The selector that SYSRET gives to user code */
+
+#define X86_64_USER_CS      (X86_GDT_USERCODE_SEL | X86_GDT_RPL_USER)
 
 /* Red zone the System V AMD64 ABI reserves below the user stack pointer */
 
@@ -118,10 +126,24 @@ uint64_t *x86_64_syscall(uint64_t *regs)
   uint64_t     arg4 = regs[REG_R10];
   uint64_t     arg5 = regs[REG_R8];
   uint64_t     arg6 = regs[REG_R9];
+#ifdef CONFIG_BUILD_KERNEL
+  bool         user;
+#endif
 
   UNUSED(arg4);
   UNUSED(arg5);
   UNUSED(arg6);
+
+#ifdef CONFIG_BUILD_KERNEL
+  /* RCX is the address after the SYSCALL instruction, and user code cannot
+   * run at a kernel address: it tells who called.  The saved CS tells
+   * x86_64_syscall_entry() where to return to.  It is not decided from the
+   * return address, because that address can come from user code.
+   */
+
+  user = regs[REG_RCX] >= ARCH_ADDRENV_VBASE;
+  regs[REG_CS] = user ? X86_64_USER_CS : X86_GDT_CODE_SEL;
+#endif
 
   /* The syscall command is in RAX on entry */
 
@@ -147,6 +169,14 @@ uint64_t *x86_64_syscall(uint64_t *regs)
 
       case SYS_task_start:
         {
+          /* Only the kernel starts a task */
+
+          if (user)
+            {
+              regs[REG_RAX] = -ENOSYS;
+              break;
+            }
+
           /* Set up to return to the user-space _start function in
            * unprivileged mode.  We need:
            *
@@ -159,6 +189,7 @@ uint64_t *x86_64_syscall(uint64_t *regs)
           regs[REG_RDI] = arg2;
           regs[REG_RSI] = arg3;
           regs[REG_RCX] = arg1;
+          regs[REG_CS]  = X86_64_USER_CS;
 
           /* Align the user stack pointer: the entry point is entered as
            * if it was called, so the stack must be 16 byte aligned with
@@ -186,6 +217,14 @@ uint64_t *x86_64_syscall(uint64_t *regs)
 
       case SYS_pthread_start:
         {
+          /* Only the kernel starts a thread */
+
+          if (user)
+            {
+              regs[REG_RAX] = -ENOSYS;
+              break;
+            }
+
           /* Set up to enter the user-space pthread start-up function in
            * unprivileged mode. We need:
            *
@@ -197,6 +236,7 @@ uint64_t *x86_64_syscall(uint64_t *regs)
           regs[REG_RDI] = arg2;
           regs[REG_RSI] = arg3;
           regs[REG_RCX] = arg1;
+          regs[REG_CS]  = X86_64_USER_CS;
 
           /* Align the user stack pointer, see SYS_task_start */
 
@@ -224,6 +264,14 @@ uint64_t *x86_64_syscall(uint64_t *regs)
         {
           struct tcb_s *rtcb = nxsched_self();
 
+          /* Only the kernel enters a signal handler */
+
+          if (user)
+            {
+              regs[REG_RAX] = -ENOSYS;
+              break;
+            }
+
           /* Remember the caller's return address */
 
           DEBUGASSERT(rtcb->xcp.sigreturn == 0);
@@ -234,6 +282,7 @@ uint64_t *x86_64_syscall(uint64_t *regs)
            */
 
           regs[REG_RCX] = (uint64_t)ARCH_DATA_RESERVE->ar_sigtramp;
+          regs[REG_CS]  = X86_64_USER_CS;
 
           /* Change the parameter ordering to match the expectation of struct
            * userpace_s signal_handler.
@@ -302,11 +351,21 @@ uint64_t *x86_64_syscall(uint64_t *regs)
 
           struct tcb_s *rtcb = nxsched_self();
 
-          /* Set up to return to the kernel-mode signal dispatching logic. */
+          /* This is valid only in a signal handler of user code */
 
-          DEBUGASSERT(rtcb->xcp.sigreturn != 0);
+          if (!user || rtcb->xcp.sigreturn == 0)
+            {
+              regs[REG_RAX] = -ENOSYS;
+              break;
+            }
+
+          /* Set up to return to the kernel-mode signal dispatching logic,
+           * with the flags of kernel code, not those of the handler.
+           */
 
           regs[REG_RCX]       = rtcb->xcp.sigreturn;
+          regs[REG_R11]       = X86_64_RFLAGS_IF;
+          regs[REG_CS]        = X86_GDT_CODE_SEL;
           rtcb->xcp.sigreturn = 0;
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
@@ -407,6 +466,19 @@ uint64_t *x86_64_syscall(uint64_t *regs)
           break;
         }
     }
+
+#ifdef CONFIG_BUILD_KERNEL
+  /* SYSRET in kernel mode faults on a return address that is not canonical.
+   * Such an address can come from user code: a thread entry point or the
+   * target of a jump out of a signal handler.  Go to address 0 instead, so
+   * that the fault comes in user mode and ends the caller.
+   */
+
+  if (regs[REG_CS] == X86_64_USER_CS && (regs[REG_RCX] >> 47) != 0)
+    {
+      regs[REG_RCX] = 0;
+    }
+#endif
 
   dump_syscall("Exit", regs);
 
