@@ -67,6 +67,16 @@ int devif_iob_send(FAR struct net_driver_s *dev, FAR struct iob_s *iob,
       goto errout;
     }
 
+  /* Unlike devif_send() this one does not prepare dev->d_iob, and the clone
+   * below dereferences it unconditionally.
+   */
+
+  if (dev->d_iob == NULL)
+    {
+      ret = -ENOMEM;
+      goto errout;
+    }
+
   if (len == 0)
     {
       ret = -EINVAL;
