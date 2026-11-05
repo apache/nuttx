@@ -345,12 +345,10 @@ static int reset_ipc_panic_notifier(FAR struct notifier_block *nb,
 
       reset_ipc_set_status(ipc, RESET_IPC_PAUSE);
     }
-#ifndef CONFIG_BMP
+#ifdef CONFIG_RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER
   else if (action == PANIC_KERNEL_FINAL)
     {
-      /* This core collects the peers' dumps, so panic them here.  Under
-       * BMP each core dumps itself and the peer waits for the reboot.
-       */
+      /* This core collects the peers' dumps, so panic them here. */
 
       reset_ipc_send(ipc, BOARDIOC_SOFTRESETCAUSE_PANIC);
     }
@@ -466,8 +464,12 @@ int reset_ipc_register(FAR struct reset_ipc_s *ipc,
   ipc->reboot_nb.notifier_call = reset_ipc_reboot_notifier;
   ipc->reboot_nb.priority      = INT_MIN;
 
+#ifdef CONFIG_RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER
   panic_notifier_chain_register(&ipc->panic_nb);
+#endif
+#ifndef CONFIG_RESET_IPC_AUTO_RESET_DISABLE
   register_reboot_notifier(&ipc->reboot_nb);
+#endif
 
   return OK;
 }
