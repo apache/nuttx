@@ -405,11 +405,10 @@ void svm3_current_correct_b16(FAR struct svm3_state_b16_s *s,
 
       default:
         {
-          /* We should not get here. */
-
-          *c0 = 0;
-          *c1 = 0;
-          *c2 = 0;
+          /* Sector 0: no modulation has been calculated since svm3_init(),
+           * so there is no phase with a shortened V0 state to drop.
+           * Keep the samples as they are.
+           */
 
           break;
         }
