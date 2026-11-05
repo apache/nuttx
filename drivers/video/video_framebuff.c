@@ -45,6 +45,7 @@ static void init_buf_chain(video_framebuff_t *fbuf)
   fbuf->vbuf_next  = NULL;
   fbuf->vbuf_top   = NULL;
   fbuf->vbuf_tail  = NULL;
+  fbuf->inflight   = 0;
 
   tmp = fbuf->vbuf_alloced;
   for (i = 1; i < fbuf->container_size; i++)
@@ -319,6 +320,50 @@ video_framebuff_get_vacant_container(video_framebuff_t *fbuf)
   return ret;
 }
 
+vbuf_container_t *video_framebuff_push_inflight(video_framebuff_t *fbuf,
+                                                int max_inflight)
+{
+  vbuf_container_t *ret = NULL;
+  irqstate_t flags;
+  int i;
+
+  flags = spin_lock_irqsave(&fbuf->lock_queue);
+  if (fbuf->inflight == 0 || fbuf->inflight < max_inflight)
+    {
+      ret = fbuf->vbuf_next;
+      for (i = 0; ret != NULL && i < fbuf->inflight; i++)
+        {
+          ret = ret->next;
+
+          /* In RING mode the chain wraps back onto the in-flight head */
+
+          if (ret == fbuf->vbuf_next)
+            {
+              ret = NULL;
+            }
+        }
+
+      if (ret != NULL)
+        {
+          /* RING mode: take the oldest undequeued buffer out of the
+           * dequeueable range before handing it out, as capture_done()
+           * does for vbuf_next.
+           */
+
+          if (fbuf->inflight > 0 && ret == fbuf->vbuf_top)
+            {
+              fbuf->vbuf_top  = fbuf->vbuf_top->next;
+              fbuf->vbuf_tail = fbuf->vbuf_tail->next;
+            }
+
+          fbuf->inflight++;
+        }
+    }
+
+  spin_unlock_irqrestore(&fbuf->lock_queue, flags);
+  return ret;
+}
+
 void video_framebuff_capture_done(video_framebuff_t *fbuf)
 {
   irqstate_t flags;
@@ -326,6 +371,11 @@ void video_framebuff_capture_done(video_framebuff_t *fbuf)
   flags = spin_lock_irqsave(&fbuf->lock_queue);
   if (fbuf->vbuf_next != NULL)
     {
+      if (fbuf->inflight > 0)
+        {
+          fbuf->inflight--;
+        }
+
       fbuf->vbuf_next = fbuf->vbuf_next->next;
       if (fbuf->vbuf_next == fbuf->vbuf_top)  /* RING mode case. */
         {
