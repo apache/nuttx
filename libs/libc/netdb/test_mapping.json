@@ -1,0 +1,10 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Curl_Curlbasic_Integration",
+      "Vela_Net_Libuvnet_Integration",
+      "Vela_Net_Ping_Integration"
+    ],
+    "comment": "libc netdb: getaddrinfo/getnameinfo/gethostbyname"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Libuvnet_Integration",
+      "Vela_Net_Iperf2_Iperf2tcpbasic_Integration"
+    ],
+    "comment": "UDP protocol stack"
+  }
+}

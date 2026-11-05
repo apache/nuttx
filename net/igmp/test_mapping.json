@@ -1,0 +1,8 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Libuvnet_Integration"
+    ],
+    "comment": "IGMP multicast"
+  }
+}

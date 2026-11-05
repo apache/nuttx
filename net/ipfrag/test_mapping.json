@@ -1,0 +1,8 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Ping_Integration"
+    ],
+    "comment": "IP fragmentation for ping MTU tests"
+  }
+}

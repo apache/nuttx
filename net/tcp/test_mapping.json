@@ -1,0 +1,10 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Tcp_Integration",
+      "Vela_Net_Iperf2_Iperf2tcpbasic_Integration",
+      "Vela_Net_Libuvnet_Integration"
+    ],
+    "comment": "NuttX TCP protocol implementation"
+  }
+}

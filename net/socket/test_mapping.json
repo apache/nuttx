@@ -1,0 +1,19 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_Net_Curl_Curlbasic_Integration",
+      "Vela_Net_Iperf2_Iperf2tcpbasic_Integration",
+      "Vela_Net_Libssh_Libsshbuffer_Integration",
+      "Vela_Net_Libssh_Libsshbytearray_Integration",
+      "Vela_Net_Libssh_Libsshoptions_Integration",
+      "Vela_Net_Libssh_Libsshpacketfilter_Integration",
+      "Vela_Net_Libssh_Libsshpacket_Integration",
+      "Vela_Net_Libuvnet_Integration",
+      "Vela_Net_Mqtt_Integration",
+      "Vela_Net_Nghttp2_Integration",
+      "Vela_Net_Ping_Integration",
+      "Vela_Net_Tcp_Integration"
+    ],
+    "comment": "NuttX socket interface"
+  }
+}
