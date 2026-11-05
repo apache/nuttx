@@ -48,6 +48,25 @@
 #if defined(CONFIG_NET_IPFORWARD) && defined(CONFIG_NET_IPv4)
 
 /****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+/* This is the argument of ipv4_forward_callback() */
+
+struct ipv4_fwdarg_s
+{
+  FAR struct net_driver_s *dev;       /* Device that received the packet */
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  uint32_t                 oifmap;    /* Egress interfaces, see
+                                       * NETFWD_MCAST_IFBIT() */
+#endif
+  bool                     forwarded; /* True if the packet was forwarded
+                                       * through at least one device */
+};
+#endif
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -424,7 +443,8 @@ errout:
 static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
                                  FAR void *arg)
 {
-  FAR struct net_driver_s *dev = (FAR struct net_driver_s *)arg;
+  FAR struct ipv4_fwdarg_s *fwdarg = (FAR struct ipv4_fwdarg_s *)arg;
+  FAR struct net_driver_s *dev = fwdarg->dev;
   int ret;
 
   DEBUGASSERT(fwddev != NULL);
@@ -445,6 +465,18 @@ static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
 
   if (fwddev != dev)
     {
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+      /* Skip the devices that are not egress interfaces of the group.  This
+       * is checked after the receiving device was excluded above, so a
+       * packet never goes back out the device that it came in on.
+       */
+
+      if ((fwdarg->oifmap & NETFWD_MCAST_IFBIT(fwddev->d_ifindex)) == 0)
+        {
+          return OK;
+        }
+#endif
+
       /* Send a copy asynchrously on the forwarding device; dev keeps the
        * original for the remaining devices and local delivery.
        */
@@ -455,6 +487,8 @@ static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
           nwarn("WARNING: ipv4_dev_forward failed: %d\n", ret);
           return ret;
         }
+
+      fwdarg->forwarded = true;
     }
 
   return OK;
@@ -645,14 +679,25 @@ reply:
  *   - ipv4 points to the IPv4 header with dev->d_buf.
  *
  * Returned Value:
- *   None
+ *   True if the packet was forwarded through at least one device.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPFORWARD_BROADCAST
-void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
+bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv4_hdr_s *ipv4)
 {
+  struct ipv4_fwdarg_s fwdarg;
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  in_addr_t destipaddr;
+#endif
+
+  fwdarg.dev       = dev;
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  fwdarg.oifmap    = NETFWD_MCAST_ALLIF;
+#endif
+  fwdarg.forwarded = false;
+
   /* Check if source device supports IP forwarding capability.
    * Broadcast/multicast forwarding is only allowed if the receiving
    * device has SRC_FORWARD enabled. This is consistent with the unicast
@@ -663,7 +708,7 @@ void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
     {
       nwarn("WARNING: IP broadcast forwarding disabled "
             "on source device %s\n", dev->d_ifname);
-      return;
+      return false;
     }
 
   /* Do not forward link-local multicast packets (224.0.0.0/24).
@@ -675,19 +720,41 @@ void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
   if ((net_ip4addr_conv32(ipv4->destipaddr) &
        HTONL(0xffffff00)) == HTONL(0xe0000000))
     {
-      return;
+      return false;
     }
 
   /* Don't bother if the TTL would expire */
 
   if (ipv4->ttl > 1)
     {
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+      /* A multicast packet is forwarded only through the egress interfaces
+       * that the table gives for its group and its arrival device.  Find
+       * them once here and do nothing if there is none.  A broadcast
+       * packet is forwarded through all devices.
+       */
+
+      destipaddr = net_ip4addr_conv32(ipv4->destipaddr);
+      if (IN_MULTICAST(NTOHL(destipaddr)))
+        {
+          fwdarg.oifmap = netfwd_mcast_lookup(AF_INET, &destipaddr, dev,
+                                              ipv4->ttl);
+          if (fwdarg.oifmap == 0)
+            {
+              return false;
+            }
+        }
+
+#endif
+
       /* Forward the broadcast/multicast packet to all devices except,
        * of course, the device that received the packet.
        */
 
-      netdev_foreach_unlocked(ipv4_forward_callback, dev);
+      netdev_foreach_unlocked(ipv4_forward_callback, &fwdarg);
     }
+
+  return fwdarg.forwarded;
 }
 #endif
 
