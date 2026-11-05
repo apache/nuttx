@@ -176,6 +176,16 @@ void x86_64_cpu_tss_init(int cpu)
 
   ist64->IST2 = (uintptr_t)(g_isrstackalloc + ((cpu + 1) * IRQ_STACK_SIZE));
 
+#ifdef CONFIG_BUILD_KERNEL
+  /* The exceptions run on IST2.  Keep the GS base of this CPU above their
+   * frame, for irq_common_anygs: the word at the value of IST2.  The CPU
+   * aligns the stack to 16 bytes before it pushes the frame.
+   */
+
+  ist64->IST2 = (ist64->IST2 & ~(uint64_t)15) - X86_64_IST_RESERVE;
+  *(uint64_t *)ist64->IST2 = (uintptr_t)&per_cpu_var_smp(g_cpu_priv, cpu);
+#endif
+
   /* Now load TSS */
 
   x86_64_cpu_tss_load(cpu);
@@ -434,6 +444,10 @@ void x86_64_cpu_priv_set(uint8_t cpu)
   write_gsbase((uintptr_t)&per_cpu_var_smp(g_cpu_priv, cpu));
 
 #ifdef CONFIG_BUILD_KERNEL
+  /* The GS base of the user, while the kernel runs */
+
+  write_msr(MSR_KERNELGS_BASE, 0);
+
   /* Each CPU has its own CR4: no kernel fetch from user pages */
 
   x86_64_cpu_smep_init();

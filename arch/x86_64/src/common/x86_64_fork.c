@@ -478,6 +478,12 @@ static pid_t x86_64_fork_syscall(bool vfork, struct tcb_s *parent)
   child->xcp.ustkptr = (uintptr_t *)newsp;
 #endif
 
+#ifdef CONFIG_BUILD_KERNEL
+  /* A child has the registers of its parent, the GS base too */
+
+  child->xcp.ugsbase = read_msr(MSR_KERNELGS_BASE);
+#endif
+
   /* And, finally, start the child task.  On a failure, nxtask_start_fork()
    * will discard the TCB by calling nxtask_abort_fork().
    */

@@ -111,6 +111,33 @@ x86_64_fullcontextrestore:
 
 	leaq    (8*REG_RIP)(%rdi), %rsp
 
+#ifdef CONFIG_BUILD_KERNEL
+	/* Return to user mode: give back the GS base of the user.  iretq faults
+	 * in kernel mode on a return address that is not canonical.  Such an
+	 * address can come from user code, so go to address 0 instead: the fault
+	 * then comes in user mode and ends the program, not the system.  RDI is
+	 * free here, and the frame is on the kernel stack of this task.
+	 */
+
+	testb   $3, (8*(REG_CS - REG_RIP))(%rsp)
+	jz      fullcontextrestore_kernel
+
+	movq    (%rsp), %rdi
+	shrq    $47, %rdi
+	jz      fullcontextrestore_user
+	movq    $0, (%rsp)
+
+fullcontextrestore_user:
+	movq    (8*(REG_RDI - REG_RIP))(%rsp), %rdi
+	swapgs
+
+	.globl  x86_64_iret_user
+x86_64_iret_user:
+	iretq
+
+fullcontextrestore_kernel:
+#endif
+
 	/* Restore the correct value of RDI */
 
 	movq    (8*REG_RDI)(%rdi), %rdi

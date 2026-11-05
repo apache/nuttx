@@ -103,6 +103,10 @@ void up_exit(int status)
 
   x86_64_restore_auxstate(tcb);
 
+  /* The thread that exits does not need its GS base */
+
+  x86_64_switch_ugsbase(NULL, tcb);
+
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* Update kernel stack top pointer */
 

@@ -109,6 +109,41 @@ vector_isr\intno:
 	jmp     irq_common          /* Go to the common IRQ handler code. */
 	.endm
 
+	/* The same for an exception that can come at any point of the kernel,
+	 * where the GS base can be the one of the user: see irq_common_anygs.
+	 * It is irq_common in a build without user mode.
+	 */
+
+#ifndef CONFIG_BUILD_KERNEL
+#  define irq_common_anygs irq_common
+#endif
+
+	.macro ISR_NOERRCODE_ANYGS, intno
+	.globl vector_isr\intno
+vector_isr\intno:
+	cli               /* Disable interrupts firstly. */
+
+	pushq  $0         /* Push a dummy error code. */
+
+	/* Save rdi, rsi */
+	pushq   %rdi
+	pushq   %rsi
+	movq    $\intno,   %rsi     /* INT Number is saved to 2nd parameter of function call */
+	jmp     irq_common_anygs    /* Go to the common IRQ handler code. */
+	.endm
+
+	.macro  ISR_ERRCODE_ANYGS, intno
+	.globl  vector_isr\intno
+vector_isr\intno:
+	cli               /* Disable interrupts firstly. */
+
+	/* Save rdi, rsi */
+	pushq   %rdi
+	pushq   %rsi
+	movq    $\intno,   %rsi     /* INT Number is saved to 2nd parameter of function call */
+	jmp     irq_common_anygs    /* Go to the common IRQ handler code. */
+	.endm
+
 /****************************************************************************
  * IDT Vectors
  ****************************************************************************/
@@ -116,9 +151,9 @@ vector_isr\intno:
 
 	ISR_NOERRCODE     ISR0
 	.balign 16
-	ISR_NOERRCODE     ISR1
+	ISR_NOERRCODE_ANYGS ISR1
 	.balign 16
-	ISR_NOERRCODE     ISR2
+	ISR_NOERRCODE_ANYGS ISR2
 	.balign 16
 	ISR_NOERRCODE     ISR3
 	.balign 16
@@ -130,7 +165,7 @@ vector_isr\intno:
 	.balign 16
 	ISR_NOERRCODE     ISR7
 	.balign 16
-	ISR_ERRCODE       ISR8
+	ISR_ERRCODE_ANYGS ISR8
 	.balign 16
 	ISR_NOERRCODE     ISR9
 	.balign 16
@@ -150,7 +185,7 @@ vector_isr\intno:
 	.balign 16
 	ISR_NOERRCODE     ISR17
 	.balign 16
-	ISR_NOERRCODE     ISR18
+	ISR_NOERRCODE_ANYGS ISR18
 	.balign 16
 	ISR_NOERRCODE     ISR19
 	.balign 16
@@ -703,6 +738,39 @@ vector_isr\intno:
 
 .cfi_sections .debug_frame
 
+#ifdef CONFIG_BUILD_KERNEL
+/****************************************************************************
+ * Name: irq_common_anygs
+ *
+ * Description:
+ *   The entry of the exceptions that can come with interrupts off, at any
+ *   point of the kernel: debug, NMI, double fault, machine check.  From
+ *   kernel mode, the GS base can be the one of the user, around a swapgs of
+ *   the entry and exit code.  The saved RIP does not tell it in all cases,
+ *   so take the GS base of this CPU from the top of the exception stack of
+ *   this CPU (x86_64_cpu_tss_init()).  This is the word above the frame,
+ *   which is the first thing on that stack.
+ *
+ *   The old GS base is not restored.  These exceptions do not return, except
+ *   a debug exception from a debugger of the kernel.  If one returns in the
+ *   exit code, the next entry from user mode still takes the GS base of the
+ *   kernel, because MSR_KERNELGS_BASE has it at that point.
+ *
+ ****************************************************************************/
+
+	.type   irq_common_anygs, @function
+irq_common_anygs:
+	testb   $3, 32(%rsp)
+	jnz     irq_common
+
+	pushq   %rax
+	pushq   %rdx
+	movq    80(%rsp), %rax
+	wrgsbase %rax
+	jmp     irq_common_gs_ready
+	.size   irq_common_anygs, . - irq_common_anygs
+#endif
+
 	.type   irq_common, @function
 irq_common:
 	/* Already swap to the interrupt stack
@@ -735,6 +803,33 @@ irq_common:
 	.cfi_adjust_cfa_offset 8
 	pushq   %rdx
 	.cfi_adjust_cfa_offset 8
+
+#ifdef CONFIG_BUILD_KERNEL
+	/* From user mode, take the GS base of the kernel.  From kernel mode, the
+	 * kernel has it already, and only the instruction after the swapgs of
+	 * the exit code is different: these instructions fault in kernel mode
+	 * with the GS base of the user.  The stack now has RDX, RAX, RSI, RDI,
+	 * the error code, RIP and CS.
+	 */
+
+	testb   $3, 48(%rsp)
+	jnz     irq_common_swapgs
+	leaq    x86_64_iret_user(%rip), %rax
+	cmpq    %rax, 40(%rsp)
+	je      irq_common_swapgs
+	leaq    x86_64_sysret_user(%rip), %rax
+	cmpq    %rax, 40(%rsp)
+	jne     irq_common_gs_ready
+
+irq_common_swapgs:
+	swapgs
+
+irq_common_gs_ready:
+	/* A wrong prediction of the jumps above must not reach a GS access */
+
+	lfence
+#endif
+
 	call    irq_xcp_regs
 	movq    %rax, %rdi
 
