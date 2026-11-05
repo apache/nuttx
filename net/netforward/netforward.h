@@ -107,7 +107,8 @@ struct netfwd_bcastarg_s
   uint32_t                 oifmap;    /* Egress interfaces, see
                                        * NETFWD_MCAST_IFBIT() */
   bool                     forwarded; /* True if the packet was forwarded
-                                       * through at least one device */
+                                       * through at least one device (only
+                                       * used for IPv4) */
 };
 #endif
 

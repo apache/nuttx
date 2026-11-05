@@ -515,7 +515,12 @@ errout:
 static int ipv6_forward_callback(FAR struct net_driver_s *fwddev,
                                  FAR void *arg)
 {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  FAR struct netfwd_bcastarg_s *fwdarg = (FAR struct netfwd_bcastarg_s *)arg;
+  FAR struct net_driver_s *dev = fwdarg->dev;
+#else
   FAR struct net_driver_s *dev = (FAR struct net_driver_s *)arg;
+#endif
   FAR struct ipv6_hdr_s *ipv6;
   FAR struct iob_s *iob;
   int ret;
@@ -538,6 +543,18 @@ static int ipv6_forward_callback(FAR struct net_driver_s *fwddev,
 
   if (fwddev != dev)
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      /* Skip the devices that are not egress interfaces of the group.  This
+       * is checked after the receiving device was excluded above, so a
+       * packet never goes back out the device that it came in on.
+       */
+
+      if ((fwdarg->oifmap & NETFWD_MCAST_IFBIT(fwddev->d_ifindex)) == 0)
+        {
+          return OK;
+        }
+#endif
+
       /* Backup the forward IP packet */
 
       iob = netdev_iob_clone(dev, true);
@@ -798,6 +815,14 @@ reply:
 void ipv6_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv6_hdr_s *ipv6)
 {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  struct netfwd_bcastarg_s fwdarg;
+
+  fwdarg.dev       = dev;
+  fwdarg.oifmap    = NETFWD_MCAST_ALLIF;
+  fwdarg.forwarded = false;
+#endif
+
   /* Check if source device supports IP forwarding capability.
    * Broadcast/multicast forwarding is only allowed if the receiving
    * device has SRC_FORWARD enabled. This is consistent with the unicast
@@ -826,11 +851,35 @@ void ipv6_forward_broadcast(FAR struct net_driver_s *dev,
 
   if (ipv6->ttl > 1)
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      /* A multicast packet is forwarded only through the egress interfaces
+       * of its group.  Find them once here, without the receiving device,
+       * and do nothing if there is none.  Every address that gets here is
+       * a multicast address, there is no IPv6 broadcast.
+       */
+
+      if (net_is_addr_mcast(ipv6->destipaddr))
+        {
+          fwdarg.oifmap = netfwd_mcast_lookup(AF_INET6, ipv6->destipaddr) &
+                          ~NETFWD_MCAST_IFBIT(dev->d_ifindex);
+          if (fwdarg.oifmap == 0)
+            {
+              return;
+            }
+        }
+
+      /* Forward the multicast packet to all selected devices except, of
+       * course, the device that received the packet.
+       */
+
+      netdev_foreach(ipv6_forward_callback, &fwdarg);
+#else
       /* Forward the broadcast/multicast packet to all devices except,
        * of course, the device that received the packet.
        */
 
       netdev_foreach(ipv6_forward_callback, dev);
+#endif
     }
 }
 #endif
