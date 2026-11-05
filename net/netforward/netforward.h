@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -62,6 +63,10 @@ static_assert(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT,
  */
 
 #  define NETFWD_MCAST_IFBIT(ifindex) ((uint32_t)1 << ((ifindex) - 1))
+
+/* Egress interface bitmap that selects every interface */
+
+#  define NETFWD_MCAST_ALLIF          UINT32_MAX
 #endif
 
 /* Allocate a new IP forwarding data callback */
@@ -90,6 +95,21 @@ struct forward_s
   uint8_t                      f_domain;  /* Domain: PF_INET or PF_INET6
                                            * or PF_CAN */
 };
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+/* This is the argument of the callbacks that forward a broadcast or
+ * multicast packet through a network device.
+ */
+
+struct netfwd_bcastarg_s
+{
+  FAR struct net_driver_s *dev;       /* Device that received the packet */
+  uint32_t                 oifmap;    /* Egress interfaces, see
+                                       * NETFWD_MCAST_IFBIT() */
+  bool                     forwarded; /* True if the packet was forwarded
+                                       * through at least one device */
+};
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
@@ -136,6 +156,11 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   function will forward the broadcast packet to other networks through
  *   other network devices.
  *
+ *   If CONFIG_NET_IPFORWARD_MCAST is enabled, a multicast packet is
+ *   forwarded only through the devices that its group has in the multicast
+ *   forwarding table, and nothing is forwarded if the group has no entry.
+ *   Broadcast packets are still forwarded through all devices.
+ *
  * Input Parameters:
  *   dev   - The device on which the packet was received and which contains
  *           the IPv4 packet.
@@ -149,11 +174,15 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   - ipv4 points to the IPv4 header with dev->d_buf.
  *
  * Returned Value:
- *   None
+ *   None, unless CONFIG_NET_IPFORWARD_MCAST is enabled.  In that case, true
+ *   is returned if the packet was forwarded through at least one device.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
+                            FAR struct ipv4_hdr_s *ipv4);
+#elif defined(CONFIG_NET_IPFORWARD_BROADCAST)
 void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv4_hdr_s *ipv4);
 #endif

@@ -377,7 +377,12 @@ errout:
 static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
                                  FAR void *arg)
 {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  FAR struct netfwd_bcastarg_s *fwdarg = (FAR struct netfwd_bcastarg_s *)arg;
+  FAR struct net_driver_s *dev = fwdarg->dev;
+#else
   FAR struct net_driver_s *dev = (FAR struct net_driver_s *)arg;
+#endif
   FAR struct ipv4_hdr_s *ipv4;
   FAR struct iob_s *iob;
   int ret;
@@ -400,6 +405,18 @@ static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
 
   if (fwddev != dev)
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      /* Skip the devices that are not egress interfaces of the group.  This
+       * is checked after the receiving device was excluded above, so a
+       * packet never goes back out the device that it came in on.
+       */
+
+      if ((fwdarg->oifmap & NETFWD_MCAST_IFBIT(fwddev->d_ifindex)) == 0)
+        {
+          return OK;
+        }
+#endif
+
       /* Backup the forward IP packet */
 
       iob = netdev_iob_clone(dev, true);
@@ -428,6 +445,10 @@ static int ipv4_forward_callback(FAR struct net_driver_s *fwddev,
       /* Restore device iob with backup iob */
 
       netdev_iob_replace(dev, iob);
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      fwdarg->forwarded = true;
+#endif
     }
 
   return OK;
@@ -622,10 +643,24 @@ reply:
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
+                            FAR struct ipv4_hdr_s *ipv4)
+#elif defined(CONFIG_NET_IPFORWARD_BROADCAST)
 void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv4_hdr_s *ipv4)
+#endif
+#ifdef CONFIG_NET_IPFORWARD_BROADCAST
 {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  struct netfwd_bcastarg_s fwdarg;
+  in_addr_t destipaddr;
+
+  fwdarg.dev       = dev;
+  fwdarg.oifmap    = NETFWD_MCAST_ALLIF;
+  fwdarg.forwarded = false;
+#endif
+
   /* Check if source device supports IP forwarding capability.
    * Broadcast/multicast forwarding is only allowed if the receiving
    * device has SRC_FORWARD enabled. This is consistent with the unicast
@@ -636,7 +671,11 @@ void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
     {
       nwarn("WARNING: IP broadcast forwarding disabled "
             "on source device %s\n", dev->d_ifname);
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      return false;
+#else
       return;
+#endif
     }
 
   /* Do not forward link-local multicast packets (224.0.0.0/24).
@@ -648,19 +687,52 @@ void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
   if ((net_ip4addr_conv32(ipv4->destipaddr) &
        HTONL(0xffffff00)) == HTONL(0xe0000000))
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      return false;
+#else
       return;
+#endif
     }
 
   /* Don't bother if the TTL would expire */
 
   if (ipv4->ttl > 1)
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      /* A multicast packet is forwarded only through the egress interfaces
+       * of its group.  Find them once here, without the receiving device,
+       * and do nothing if there is none.  A broadcast packet is forwarded
+       * through all devices.
+       */
+
+      destipaddr = net_ip4addr_conv32(ipv4->destipaddr);
+      if (IN_MULTICAST(NTOHL(destipaddr)))
+        {
+          fwdarg.oifmap = netfwd_mcast_lookup(AF_INET, &destipaddr) &
+                          ~NETFWD_MCAST_IFBIT(dev->d_ifindex);
+          if (fwdarg.oifmap == 0)
+            {
+              return false;
+            }
+        }
+
+      /* Forward the broadcast/multicast packet to all selected devices
+       * except, of course, the device that received the packet.
+       */
+
+      netdev_foreach(ipv4_forward_callback, &fwdarg);
+#else
       /* Forward the broadcast/multicast packet to all devices except,
        * of course, the device that received the packet.
        */
 
       netdev_foreach(ipv4_forward_callback, dev);
+#endif
     }
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  return fwdarg.forwarded;
+#endif
 }
 #endif
 
