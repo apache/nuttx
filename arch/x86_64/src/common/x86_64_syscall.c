@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
 #include <inttypes.h>
 #include <stdint.h>
 #include <string.h>
@@ -337,9 +338,19 @@ uint64_t *x86_64_syscall(uint64_t *regs)
         {
 #ifdef CONFIG_LIB_SYSCALL
           int             nbr  = cmd - CONFIG_SYS_RESERVED;
-          syscall_stub_t  stub = (syscall_stub_t)g_stublookup[nbr];
           struct tcb_s   *rtcb = nxsched_self();
+          syscall_stub_t  stub;
           uint64_t       *sregs;
+
+          /* The number comes from the caller */
+
+          if (cmd < CONFIG_SYS_RESERVED || cmd >= SYS_maxsyscall)
+            {
+              regs[REG_RAX] = -ENOSYS;
+              break;
+            }
+
+          stub = (syscall_stub_t)g_stublookup[nbr];
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
           /* Store reference to user RSP for signals */
