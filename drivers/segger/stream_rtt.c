@@ -46,7 +46,6 @@ static void rttstream_putc(FAR struct lib_outstream_s *self, int ch)
   FAR struct lib_rttoutstream_s *stream =
                                  (FAR struct lib_rttoutstream_s *)self;
 
-  SEGGER_RTT_BLOCK_IF_FIFO_FULL(0);
   stream->common.nput += SEGGER_RTT_PutChar(stream->channel, ch);
 }
 
@@ -61,7 +60,6 @@ static ssize_t rttstream_puts(FAR struct lib_outstream_s *self,
                                 (FAR struct lib_rttoutstream_s *)self;
   ssize_t ret;
 
-  SEGGER_RTT_BLOCK_IF_FIFO_FULL(0);
   ret = SEGGER_RTT_Write(stream->channel, buf, len);
   stream->common.nput += ret;
   return ret;
