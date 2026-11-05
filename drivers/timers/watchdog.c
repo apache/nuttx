@@ -35,7 +35,6 @@
 #include <assert.h>
 #include <errno.h>
 #include <debug.h>
-#include <assert.h>
 
 #include <nuttx/fs/fs.h>
 #include <nuttx/kmalloc.h>
@@ -77,15 +76,6 @@
  * Private Type Definitions
  ****************************************************************************/
 
-/* This structure describes user info of watchdog */
-
-struct watchdog_user_s
-{
-  uint32_t      timeout;
-  bool          soft;
-  struct wdog_s wdog;
-};
-
 /* This structure describes the state of the upper half driver */
 
 struct watchdog_upperhalf_s
@@ -111,8 +101,9 @@ struct watchdog_upperhalf_s
   bool                            monitor;
 #endif
 
-  FAR char *path;     /* Registration path */
+  uint8_t   crefs;    /* The number of times the device has been opened */
   mutex_t   lock;     /* Supports mutual exclusion */
+  FAR char *path;     /* Registration path */
 
   /* The contained lower-half driver */
 
@@ -346,12 +337,6 @@ static int wdog_notifier(FAR struct notifier_block *nb, unsigned long action,
 }
 #endif
 
-static void wdog_callback(wdparm_t arg)
-{
-  wdinfo("Watchdog timeout,the system will PANIC ... \n");
-  PANIC();
-}
-
 /****************************************************************************
  * Name: wdog_open
  *
@@ -362,14 +347,45 @@ static void wdog_callback(wdparm_t arg)
 
 static int wdog_open(FAR struct file *filep)
 {
-  filep->f_priv = kmm_zalloc(sizeof(struct watchdog_user_s));
-  if (!filep->f_priv)
+  FAR struct inode                *inode = filep->f_inode;
+  FAR struct watchdog_upperhalf_s *upper = inode->i_private;
+  uint8_t                          tmp;
+  int                              ret;
+
+  wdinfo("crefs: %d\n", upper->crefs);
+
+  /* Get exclusive access to the device structures */
+
+  ret = nxmutex_lock(&upper->lock);
+  if (ret < 0)
     {
-      wderr("ERROR: Allocation failed\n");
-      return -ENOMEM;
+      goto errout;
     }
 
-  return OK;
+  /* Increment the count of references to the device.  If this the first
+   * time that the driver has been opened for this device, then initialize
+   * the device.
+   */
+
+  tmp = upper->crefs + 1;
+  if (tmp == 0)
+    {
+      /* More than 255 opens; uint8_t overflows to zero */
+
+      ret = -EMFILE;
+      goto errout_with_lock;
+    }
+
+  /* Save the new open count */
+
+  upper->crefs = tmp;
+  ret = OK;
+
+errout_with_lock:
+  nxmutex_unlock(&upper->lock);
+
+errout:
+  return ret;
 }
 
 /****************************************************************************
@@ -382,9 +398,34 @@ static int wdog_open(FAR struct file *filep)
 
 static int wdog_close(FAR struct file *filep)
 {
-  kmm_free(filep->f_priv);
+  FAR struct inode                *inode = filep->f_inode;
+  FAR struct watchdog_upperhalf_s *upper = inode->i_private;
+  int                              ret;
 
-  return OK;
+  wdinfo("crefs: %d\n", upper->crefs);
+
+  /* Get exclusive access to the device structures */
+
+  ret = nxmutex_lock(&upper->lock);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
+  /* Decrement the references to the driver.  If the reference count will
+   * decrement to 0, then uninitialize the driver.
+   */
+
+  if (upper->crefs > 0)
+    {
+      upper->crefs--;
+    }
+
+  nxmutex_unlock(&upper->lock);
+  ret = OK;
+
+errout:
+  return ret;
 }
 
 /****************************************************************************
@@ -472,7 +513,6 @@ static ssize_t wdog_write(FAR struct file *filep, FAR const char *buffer,
 static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 {
   FAR struct inode                *inode = filep->f_inode;
-  FAR struct watchdog_user_s      *user = filep->f_priv;
   FAR struct watchdog_upperhalf_s *upper;
   FAR struct watchdog_lowerhalf_s *lower;
   int                              ret;
@@ -507,14 +547,7 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
          * timeout
          */
 
-        if (user->soft)
-          {
-            ret = wd_start(&user->wdog, user->timeout, wdog_callback, 0);
-          }
-        else
-          {
-            ret = WD_START(lower);
-          }
+        ret = WD_START(lower);
       }
       break;
 
@@ -527,14 +560,7 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       {
         /* Stop the watchdog timer */
 
-        if (user->soft)
-          {
-            ret = wd_cancel(&user->wdog);
-          }
-        else
-          {
-            ret = WD_STOP(lower);
-          }
+        ret = WD_STOP(lower);
       }
       break;
 
@@ -552,16 +578,7 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         status = (FAR struct watchdog_status_s *)((uintptr_t)arg);
         if (status)
           {
-            if (user->soft)
-              {
-                status->flags = WDOG_ISACTIVE(&user->wdog);
-                status->timeout = user->timeout;
-                status->timeleft = wd_gettime(&user->wdog);
-              }
-            else
-              {
-                ret = WD_GETSTATUS(lower, status);
-              }
+            ret = WD_GETSTATUS(lower, status);
           }
         else
           {
@@ -579,16 +596,7 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       {
         /* Set a new timeout value (and reset the watchdog timer) */
 
-        if (user->soft)
-          {
-            user->timeout = (uint32_t)arg;
-            ret =
-              wd_start(&user->wdog, user->timeout, wdog_callback, 0);
-          }
-        else
-          {
-            ret = WD_SETTIMEOUT(lower, (uint32_t)arg);
-          }
+        ret = WD_SETTIMEOUT(lower, (uint32_t)arg);
       }
       break;
 
@@ -611,15 +619,9 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
             capture = (FAR struct watchdog_capture_s *)((uintptr_t)arg);
             if (capture)
               {
-                if (user->soft)
-                  {
-                    ret = -EINVAL;
-                  }
-                else
-                  {
-                    capture->oldhandler =
-                      lower->ops->capture(lower, capture->newhandler);
-                  }
+                capture->oldhandler =
+                  lower->ops->capture(lower, capture->newhandler);
+                ret = OK;
               }
             else
               {
@@ -645,29 +647,10 @@ static int wdog_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
          * "pinging" the watchdog timer or "petting the dog".
          */
 
-        if (user->soft)
-          {
-            ret =
-              wd_start(&user->wdog, user->timeout, wdog_callback, 0);
-          }
-        else
-          {
-            ret = WD_KEEPALIVE(lower);
-          }
+        ret = WD_KEEPALIVE(lower);
       }
       break;
 
-    case WDIOC_SETSOFT:
-      {
-        /* The goal is to set the watchdog type, where by default the
-         * hardware watchdog (HW watchdog) is used, and the software
-         * watchdog (SW watchdog) takes effect only when explicitly set
-         * by the application.
-         */
-
-        user->soft = (bool)arg;
-      }
-      break;
     /* Any unrecognized IOCTL commands might be platform-specific ioctl
      * commands
      */
