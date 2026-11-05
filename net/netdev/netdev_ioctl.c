@@ -47,6 +47,7 @@
 #include <nuttx/net/netdev.h>
 #include <nuttx/net/radiodev.h>
 #include <nuttx/net/bridge.h>
+#include <nuttx/net/netfwd_mcast.h>
 #include <nuttx/net/vlan.h>
 
 #ifdef CONFIG_NET_6LOWPAN
@@ -2081,6 +2082,15 @@ int psock_vioctl(FAR struct socket *psock, int cmd, va_list ap)
   if (ret == -ENOTTY)
     {
       ret = bridge_ioctl(cmd, arg);
+    }
+#endif
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+  /* Check for a multicast forwarding table command */
+
+  if (ret == -ENOTTY)
+    {
+      ret = netfwd_mcast_ioctl(cmd, arg);
     }
 #endif
 
