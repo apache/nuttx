@@ -38,6 +38,7 @@
 #include <nuttx/net/netdev.h>
 
 #include "mld/mld.h"
+#include "netforward/netforward.h"
 #include "utils/utils.h"
 #include "netdev/netdev.h"
 
@@ -147,6 +148,16 @@ int netdev_unregister(FAR struct net_driver_s *dev)
 
           curr->flink = NULL;
         }
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      /* Remove the device from the multicast forwarding table before its
+       * interface index can be assigned to another device.  This is done
+       * with the list lock held, like the SIOCADDMCFWD ioctl, so that the
+       * ioctl cannot add the index again after it was removed.
+       */
+
+      netfwd_mcast_ifdown(dev);
+#endif
 
 #ifdef CONFIG_NETDEV_IFINDEX
       free_ifindex(dev->d_ifindex);
