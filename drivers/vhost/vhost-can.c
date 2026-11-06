@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <debug.h>
 #include <errno.h>
 #include <poll.h>
 #include <string.h>
@@ -832,6 +833,47 @@ static void vhost_can_rxkick(FAR struct virtqueue *vq)
 }
 
 /****************************************************************************
+ * Name: vhost_can_setfilter
+ *
+ * Description:
+ *   Apply the RX filters of the device config to the bridge socket.  A list
+ *   that cannot be applied is logged and every frame is received.
+ *
+ ****************************************************************************/
+
+static void vhost_can_setfilter(FAR struct vhost_can_priv_s *priv)
+{
+  struct can_filter filters[CONFIG_NET_CAN_RAW_FILTER_MAX];
+  uint16_t num = 0;
+  int ret;
+
+  vhost_read_config_member(priv->hdev, struct vhost_can_config_s,
+                           filter_num, &num);
+  if (num == 0)
+    {
+      return;
+    }
+
+  if (num > nitems(filters))
+    {
+      vhosterr("%s: %u RX filters exceed %d, receiving all\n",
+               priv->dev->d_ifname, num, CONFIG_NET_CAN_RAW_FILTER_MAX);
+      return;
+    }
+
+  memset(filters, 0, sizeof(filters));
+  vhost_read_config(priv->hdev, offsetof(struct vhost_can_config_s, filters),
+                    filters, num * sizeof(filters[0]));
+  ret = psock_setsockopt(&priv->sock, SOL_CAN_RAW, CAN_RAW_FILTER,
+                         filters, num * sizeof(filters[0]));
+  if (ret < 0)
+    {
+      vhosterr("%s: set RX filters failed %d, receiving all\n",
+               priv->dev->d_ifname, ret);
+    }
+}
+
+/****************************************************************************
  * Name: vhost_can_probe
  ****************************************************************************/
 
@@ -843,6 +885,7 @@ static int vhost_can_probe(FAR struct vhost_device *hdev)
   char ifname[VIRTIO_CAN_IFNAME_SIZE];
   FAR struct net_driver_s *dev;
   struct sockaddr_can addr;
+  uint64_t features;
   int on = 1;
   int ret;
   int i;
@@ -891,6 +934,12 @@ static int vhost_can_probe(FAR struct vhost_device *hdev)
                    &on, sizeof(on));
   psock_setsockopt(&priv->sock, SOL_CAN_RAW, CAN_RAW_FD_FRAMES,
                    &on, sizeof(on));
+
+  vhost_get_features(hdev, &features);
+  if (vhost_has_feature(hdev, VIRTIO_CAN_F_RX_FILTER))
+    {
+      vhost_can_setfilter(priv);
+    }
 
   memset(&addr, 0, sizeof(addr));
   addr.can_family  = AF_CAN;

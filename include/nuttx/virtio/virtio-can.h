@@ -46,6 +46,7 @@
 #define VIRTIO_CAN_F_RTR_FRAMES        2
 #define VIRTIO_CAN_F_LATE_TX_ACK       3
 #define VIRTIO_CAN_F_IFNAME            4
+#define VIRTIO_CAN_F_RX_FILTER         5
 
 #define VIRTIO_CAN_RESULT_OK           0
 #define VIRTIO_CAN_RESULT_NOT_OK       1
@@ -56,6 +57,7 @@
 #define VIRTIO_CAN_FLAGS_BRS           0x1000
 
 #define VIRTIO_CAN_IFNAME_SIZE         16
+#define VIRTIO_CAN_FILTER_MAX          32
 
 #define VIRTIO_CAN_TX                  0x0001
 #define VIRTIO_CAN_RX                  0x0101
@@ -80,14 +82,17 @@ begin_packed_struct struct virtio_can_config_s
 } end_packed_struct;
 
 /* NuttX-private device config: the OASIS config followed by the name of
- * the local CAN interface the vhost backend bridges to.  A standard driver
- * reads only the leading spec config.
+ * the local CAN interface the vhost backend bridges to, and the RX filters
+ * the backend applies to it. A standard driver reads only the leading
+ * spec config.
  */
 
 begin_packed_struct struct vhost_can_config_s
 {
   struct virtio_can_config_s config;
   char ifname[VIRTIO_CAN_IFNAME_SIZE];
+  uint16_t filter_num; /* Valid entries of filters */
+  struct can_filter filters[VIRTIO_CAN_FILTER_MAX];
 } end_packed_struct;
 
 begin_packed_struct struct virtio_can_tx_out_s

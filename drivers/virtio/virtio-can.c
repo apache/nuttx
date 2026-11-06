@@ -848,7 +848,8 @@ static int virtio_can_probe(FAR struct virtio_device *vdev)
                             (1UL << VIRTIO_CAN_F_CAN_CLASSIC) |
                             (1UL << VIRTIO_CAN_F_CAN_FD) |
                             (1UL << VIRTIO_CAN_F_RTR_FRAMES) |
-                            (1UL << VIRTIO_CAN_F_IFNAME), NULL);
+                            (1UL << VIRTIO_CAN_F_IFNAME) |
+                            (1UL << VIRTIO_CAN_F_RX_FILTER), NULL);
   virtio_set_status(vdev, VIRTIO_CONFIG_FEATURES_OK);
   priv->rtr = virtio_has_feature(vdev, VIRTIO_CAN_F_RTR_FRAMES);
 
