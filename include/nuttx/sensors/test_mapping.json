@@ -1,0 +1,9 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Driver_Uorb_Topic_Integration",
+      "Vela_System_Driver_Uorb_Uorb_Integration"
+    ],
+    "comment": "sensor / uORB driver interfaces"
+  }
+}
