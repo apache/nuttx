@@ -50,6 +50,7 @@
 #include "virtio-rng.h"
 #include "virtio-rpmb.h"
 #include "virtio-rpmsg.h"
+#include "virtio-rtc.h"
 #include "virtio-serial.h"
 #include "virtio-snd.h"
 #include "virtio-spi.h"
@@ -367,6 +368,14 @@ void virtio_register_drivers(void)
   if (ret < 0)
     {
       vrterr("virtio_register_rng_driver failed, ret=%d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_DRIVERS_VIRTIO_RTC
+  ret = virtio_register_rtc_driver();
+  if (ret < 0)
+    {
+      vrterr("virtio_register_rtc_driver failed, ret=%d\n", ret);
     }
 #endif
 
