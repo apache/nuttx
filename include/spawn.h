@@ -128,7 +128,7 @@ int posix_spawnattr_setpriority(FAR posix_spawnattr_t *attr,
                                 int priority)
 {
   attr->priority = priority;
-  return OK;
+  return 0;
 }
 
 /****************************************************************************
@@ -197,7 +197,7 @@ int posix_spawnattr_init(FAR posix_spawnattr_t *attr);
 static inline_function
 int posix_spawnattr_destroy(FAR posix_spawnattr_t *attr)
 {
-  return OK;
+  return 0;
 }
 
 /* Get spawn attributes interfaces */
@@ -207,7 +207,7 @@ int posix_spawnattr_getflags(FAR const posix_spawnattr_t *attr,
                              FAR short *flags)
 {
   *flags = (short)attr->flags;
-  return OK;
+  return 0;
 }
 #define posix_spawnattr_getpgroup(attr,group) (ENOSYS)
 int posix_spawnattr_getschedparam(FAR const posix_spawnattr_t *attr,
@@ -217,7 +217,7 @@ int posix_spawnattr_getschedpolicy(FAR const posix_spawnattr_t *attr,
                                    FAR int *policy)
 {
   *policy = attr->policy;
-  return OK;
+  return 0;
 }
 #define posix_spawnattr_getsigdefault(attr,sigdefault) (ENOSYS)
 static inline_function
@@ -225,7 +225,7 @@ int posix_spawnattr_getsigmask(FAR const posix_spawnattr_t *attr,
                                FAR sigset_t *sigmask)
 {
   *sigmask = attr->sigmask;
-  return OK;
+  return 0;
 }
 
 /* Set spawn attributes interfaces */
@@ -234,7 +234,7 @@ static inline_function
 int posix_spawnattr_setflags(FAR posix_spawnattr_t *attr, short flags)
 {
   attr->flags = (uint8_t)flags;
-  return OK;
+  return 0;
 }
 #define posix_spawnattr_setpgroup(attr,group) (ENOSYS)
 int posix_spawnattr_setschedparam(FAR posix_spawnattr_t *attr,
@@ -243,7 +243,7 @@ static inline_function
 int posix_spawnattr_setschedpolicy(FAR posix_spawnattr_t *attr, int policy)
 {
   attr->policy = policy;
-  return OK;
+  return 0;
 }
 #define posix_spawnattr_setsigdefault(attr,sigdefault) (ENOSYS)
 static inline_function
@@ -251,7 +251,7 @@ int posix_spawnattr_setsigmask(FAR posix_spawnattr_t *attr,
                                FAR const sigset_t *sigmask)
 {
   attr->sigmask = *sigmask;
-  return OK;
+  return 0;
 }
 
 /* Non-standard get/set spawn attributes interfaces */
@@ -261,7 +261,7 @@ int posix_spawnattr_getstacksize(FAR const posix_spawnattr_t *attr,
                                  FAR size_t *stacksize)
 {
   *stacksize = attr->stacksize;
-  return OK;
+  return 0;
 }
 
 static inline_function
@@ -269,7 +269,7 @@ int posix_spawnattr_setstacksize(FAR posix_spawnattr_t *attr,
                                  size_t stacksize)
 {
   attr->stacksize = stacksize;
-  return OK;
+  return 0;
 }
 
 static inline_function
@@ -284,7 +284,7 @@ int posix_spawnattr_getstackaddr(FAR const posix_spawnattr_t *attr,
                                  FAR void **stackaddr)
 {
   *stackaddr = attr->stackaddr;
-  return OK;
+  return 0;
 }
 
 static inline_function
@@ -292,7 +292,7 @@ int posix_spawnattr_setstackaddr(FAR posix_spawnattr_t *attr,
                                  FAR void *stackaddr)
 {
   attr->stackaddr = stackaddr;
-  return OK;
+  return 0;
 }
 #else
 #  define posix_spawnattr_getstackaddr(attr, addr) (*(addr) = NULL, 0)
@@ -305,7 +305,7 @@ int posix_spawnattr_setheapsize(FAR posix_spawnattr_t *attr,
                                 size_t heapsize)
 {
   attr->heapsize = heapsize ? heapsize : CONFIG_MM_TASK_HEAP_DEFAULT_SIZE;
-  return OK;
+  return 0;
 }
 
 static inline_function
@@ -313,7 +313,7 @@ int posix_spawnattr_getheapsize(FAR const posix_spawnattr_t *attr,
                                 FAR size_t *heapsize)
 {
   *heapsize = attr->heapsize;
-  return OK;
+  return 0;
 }
 #else
 #  define posix_spawnattr_setheapsize(attr, heapsize) (0)

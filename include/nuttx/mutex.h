@@ -673,7 +673,7 @@ int nxmutex_breaklock(FAR mutex_t *mutex, FAR unsigned int *locked);
 static inline_function int nxmutex_restorelock(FAR mutex_t *mutex,
                                                unsigned int locked)
 {
-  return locked ? nxmutex_lock(mutex) : OK;
+  return locked ? nxmutex_lock(mutex) : 0;
 }
 
 /****************************************************************************

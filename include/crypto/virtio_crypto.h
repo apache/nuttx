@@ -294,7 +294,7 @@ int virtio_crypto_get_errcode(int verr)
   switch (verr)
   {
     case VIRTIO_CRYPTO_OK:
-      return OK;
+      return 0;
     case VIRTIO_CRYPTO_ERR:
       return -ENOSYS;
     case VIRTIO_CRYPTO_BADMSG:

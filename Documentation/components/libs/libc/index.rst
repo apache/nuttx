@@ -86,7 +86,8 @@ one of these macros before its first ``#include``:
   ``set_errno()`` and ``get_errno()`` (``errno.h``), ``zalloc()``
   (``stdlib.h``), ``O_TEXT`` and ``O_BINARY`` (``fcntl.h``), ``utimens()``
   and ``lutimens()`` (``sys/stat.h``), the file system types ``*_MAGIC``
-  (``sys/statfs.h``), ``PANIC()``, ``PANIC_WITH_REGS()``,
+  (``sys/statfs.h``), ``PANIC()``, ``PANIC_WITH_MSG()``,
+  ``PANIC_WITH_REGS()``,
   ``ASSERT()``, ``VERIFY()``, ``COMPILE_TIME_ASSERT()`` and
   ``BUILD_BUG_ON_ZERO()`` (``assert.h``), the NuttX ``crypt_r()``
   (``unistd.h``; its third argument is the output buffer, not the

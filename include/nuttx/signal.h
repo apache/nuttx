@@ -200,7 +200,7 @@ static inline_function int nxsig_addset(FAR sigset_t *set, int signo)
   else
     {
       set->_elem[_SIGSET_NDX(signo)] |= _SIGNO2SET(signo);
-      return OK;
+      return 0;
     }
 }
 
@@ -235,7 +235,7 @@ static inline_function int nxsig_delset(FAR sigset_t *set, int signo)
   else
     {
       set->_elem[_SIGSET_NDX(signo)] &= ~_SIGNO2SET(signo);
-      return OK;
+      return 0;
     }
 }
 
@@ -271,7 +271,7 @@ int nxsig_nandset(FAR sigset_t *dest, FAR const sigset_t *left,
       dest->_elem[ndx] = left->_elem[ndx] & ~right->_elem[ndx];
     }
 
-  return OK;
+  return 0;
 }
 
 /****************************************************************************
@@ -306,7 +306,7 @@ int nxsig_xorset(FAR sigset_t *dest, FAR const sigset_t *left,
       dest->_elem[ndx] = left->_elem[ndx] ^ right->_elem[ndx];
     }
 
-  return OK;
+  return 0;
 }
 
 /****************************************************************************

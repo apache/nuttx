@@ -65,8 +65,6 @@
 #  undef const_function
 #  pragma push_macro("farcall_function")
 #  undef farcall_function
-#  pragma push_macro("compiler_assume")
-#  undef compiler_assume
 #  pragma push_macro("locate_code")
 #  undef locate_code
 #  pragma push_macro("reentrant_function")
@@ -1670,7 +1668,8 @@
  * not define ERROR and OK (sys/types.h), set_errno() and get_errno()
  * (errno.h), zalloc() (stdlib.h), O_TEXT and O_BINARY (fcntl.h), utimens()
  * and lutimens() (sys/stat.h), the file system types *_MAGIC
- * (sys/statfs.h), PANIC(), PANIC_WITH_REGS(), ASSERT(), VERIFY(),
+ * (sys/statfs.h), PANIC(), PANIC_WITH_MSG(), PANIC_WITH_REGS(), ASSERT(),
+ * VERIFY(),
  * COMPILE_TIME_ASSERT() and BUILD_BUG_ON_ZERO() (assert.h), crypt_r()
  * (unistd.h), the types unchar and s_char (sys/types.h),
  * builtin_function() and builtin_original() (above: string.h then declares
@@ -1693,7 +1692,6 @@
 #  undef pure_function
 #  undef const_function
 #  undef farcall_function
-#  undef compiler_assume
 #  undef locate_code
 #  undef reentrant_function
 #  undef naked_function
@@ -1727,7 +1725,6 @@
 #  pragma pop_macro("pure_function")
 #  pragma pop_macro("const_function")
 #  pragma pop_macro("farcall_function")
-#  pragma pop_macro("compiler_assume")
 #  pragma pop_macro("locate_code")
 #  pragma pop_macro("reentrant_function")
 #  pragma pop_macro("naked_function")

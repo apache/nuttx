@@ -530,7 +530,7 @@ SEMAPHORE_INLINE int nxmutex_wait(FAR sem_t *sem)
 
       if (atomic_try_cmpxchg_acquire(val, &old, gettid()))
         {
-          return OK;
+          return 0;
         }
     }
 
@@ -577,7 +577,7 @@ SEMAPHORE_INLINE int nxmutex_post(FAR sem_t *sem)
 
       if (atomic_try_cmpxchg_release(val, &old, NXSEM_NO_MHOLDER))
         {
-          return OK;
+          return 0;
         }
     }
 
@@ -661,7 +661,7 @@ SEMAPHORE_INLINE int nxsem_wait(FAR sem_t *sem)
         {
           if (atomic_try_cmpxchg_acquire(val, &old, old - 1))
             {
-              ret = OK;
+              ret = 0;
             }
         }
     }
@@ -736,7 +736,7 @@ SEMAPHORE_INLINE int nxsem_post(FAR sem_t *sem)
             }
           else if (atomic_try_cmpxchg_release(val, &old, old + 1))
             {
-              ret = OK;
+              ret = 0;
             }
         }
     }
@@ -1035,7 +1035,7 @@ int nxsem_wait_uninterruptible(FAR sem_t *sem);
 static inline_function int nxsem_get_value(FAR sem_t *sem, FAR int *sval)
 {
   *sval = atomic_read(NXSEM_COUNT(sem));
-  return OK;
+  return 0;
 }
 
 #undef EXTERN
