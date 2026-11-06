@@ -57,6 +57,9 @@
 #include <nuttx/net/dns.h>
 #include <nuttx/ratelimit.h>
 #include <nuttx/trace.h>
+#if CONFIG_TLS_NCLEANUP > 0
+#  include <nuttx/tls.h>
+#endif
 
 #include "netdb/lib_dns.h"
 
@@ -1010,6 +1013,7 @@ try_stream:
                 {
                   if (!stream && should_try_stream)
                     {
+                      close(sd);
                       stream = true;
                       goto try_stream; /* Don't consume retry count */
                     }
@@ -1069,6 +1073,7 @@ try_stream:
                 {
                   if (!stream && should_try_stream)
                     {
+                      close(sd);
                       stream = true;
                       goto try_stream; /* Don't consume retry count */
                     }
@@ -1144,7 +1149,9 @@ int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
       return -ENOMEM;
     }
 
+#if CONFIG_TLS_NCLEANUP > 0
   tls_cleanup_push(tls_get_info(), lib_free, qdata);
+#endif
 
   /* Set up the query info structure */
 
@@ -1195,7 +1202,10 @@ int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
 
   /* Free the query data */
 
-  tls_cleanup_pop(tls_get_info(), 1);
+#if CONFIG_TLS_NCLEANUP > 0
+  tls_cleanup_pop(tls_get_info(), 0);
+#endif
+  lib_free(qdata);
 
   return ret;
 }

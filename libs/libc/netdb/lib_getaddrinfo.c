@@ -405,10 +405,9 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
   if (ret != OK)
     {
 #if CONFIG_TLS_NCLEANUP > 0
-      tls_cleanup_pop(tls_get_info(), 1);
-#else
-      lib_free(hostbuffer);
+      tls_cleanup_pop(tls_get_info(), 0);
 #endif
+      lib_free(hostbuffer);
       return ret;
     }
 
@@ -433,10 +432,9 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
             }
 
 #if CONFIG_TLS_NCLEANUP > 0
-          tls_cleanup_pop(tls_get_info(), 1);
-#else
-          lib_free(hostbuffer);
+          tls_cleanup_pop(tls_get_info(), 0);
 #endif
+          lib_free(hostbuffer);
           return EAI_MEMORY;
         }
 
@@ -466,9 +464,8 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
     }
 
 #if CONFIG_TLS_NCLEANUP > 0
-  tls_cleanup_pop(tls_get_info(), 1);
-#else
-  lib_free(hostbuffer);
+  tls_cleanup_pop(tls_get_info(), 0);
 #endif
+  lib_free(hostbuffer);
   return (*res != NULL) ? OK : EAI_FAMILY;
 }
