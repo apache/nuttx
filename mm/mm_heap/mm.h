@@ -307,6 +307,7 @@ struct mm_heap_s
   /* Kasan is disable or enable for this heap */
 
   bool mm_nokasan;
+  bool mm_allocheap;
 };
 
 /* This describes the callback for mm_foreach */

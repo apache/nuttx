@@ -286,6 +286,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
     }
 
   (*heap)->mm_nokasan = config->nokasan;
+  (*heap)->mm_allocheap = config->allocheap;
 
   /* Initialize the node array */
 
@@ -436,4 +437,9 @@ __jumpfunc__ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #  endif
 #endif
   nxrmutex_destroy(&heap->mm_lock);
+
+  if (heap->mm_allocheap)
+    {
+      lib_free(heap);
+    }
 }
