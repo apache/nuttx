@@ -326,6 +326,24 @@ static int rpmsg_port_send_offchannel_raw(FAR struct rpmsg_device *rdev,
 }
 
 /****************************************************************************
+ * Name: rpmsg_port_hdr_reserved
+ *
+ * Description:
+ *   Return the address of the packed rpmsg_hdr.reserved field.  Pointer
+ *   arithmetic is used instead of a packed-member reference because the
+ *   compiler cannot prove that a packed member is aligned enough for the
+ *   atomic builtins (-Waddress-of-packed-member).
+ *
+ ****************************************************************************/
+
+static inline FAR uint32_t *
+rpmsg_port_hdr_reserved(FAR struct rpmsg_hdr *rphdr)
+{
+  return (FAR uint32_t *)((FAR uint8_t *)rphdr +
+                          offsetof(struct rpmsg_hdr, reserved));
+}
+
+/****************************************************************************
  * Name: rpmsg_port_hold_rx_buffer
  ****************************************************************************/
 
@@ -334,7 +352,7 @@ static void rpmsg_port_hold_rx_buffer(FAR struct rpmsg_device *rdev,
 {
   FAR struct rpmsg_hdr *rphdr = RPMSG_LOCATE_HDR(rxbuf);
 
-  atomic_add(&rphdr->reserved, 1 << RPMSG_BUF_HELD_SHIFT);
+  atomic_add(rpmsg_port_hdr_reserved(rphdr), 1 << RPMSG_BUF_HELD_SHIFT);
 }
 
 /****************************************************************************
@@ -348,7 +366,7 @@ static void rpmsg_port_release_rx_buffer(FAR struct rpmsg_device *rdev,
   FAR struct rpmsg_hdr *rphdr = RPMSG_LOCATE_HDR(rxbuf);
   FAR struct rpmsg_port_header_s *hdr = rpmsg_port_hdr_from_buf(rphdr);
   uint32_t reserved =
-    atomic_sub(&rphdr->reserved, 1 << RPMSG_BUF_HELD_SHIFT);
+    atomic_sub(rpmsg_port_hdr_reserved(rphdr), 1 << RPMSG_BUF_HELD_SHIFT);
 
   if ((reserved & RPMSG_BUF_HELD_MASK) == (1 << RPMSG_BUF_HELD_SHIFT))
     {
