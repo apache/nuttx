@@ -65,6 +65,10 @@ if(CONFIG_DRIVERS_VIRTIO_RNG)
   list(APPEND SRCS virtio-rng.c)
 endif()
 
+if(CONFIG_DRIVERS_VIRTIO_RTC)
+  list(APPEND SRCS virtio-rtc.c)
+endif()
+
 if(CONFIG_DRIVERS_VIRTIO_GPIO)
   list(APPEND SRCS virtio-gpio.c)
 endif()

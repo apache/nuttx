@@ -138,6 +138,38 @@ config DRIVERS_VIRTIO_PING
 		between the vring/notification layer and the RPMSG framework.
 		Requires the peer core to enable DRIVERS_VHOST_PING.
 
+config DRIVERS_VIRTIO_RTC
+	bool "Virtio RTC support"
+	default n
+	depends on RTC_DRIVER && RTC_EXTERNAL && !RTC_HIRES
+	depends on !RTC_ALARM || RTC_NALARMS = 1
+	select DRIVERS_VIRTIO
+	select ARCH_HAVE_RTC_SUBSECONDS
+	---help---
+		Driver side of the VirtIO RTC device (VIRTIO_ID_CLOCK).  Uses the
+		peer's RTC as this core's RTC.  Implements the VirtIO RTC
+		specification as is, with no vendor extension, so it works with any
+		conforming device, including Linux virtio_rtc and vhost-device-rtc.
+
+		The specification has no request to write the time, so this core
+		cannot set the time and the settime method is left out.  The wire
+		also carries one alarm per clock, so only a single RTC alarm is
+		supported.  Use RTC_RPMSG instead if the consumer core has to set
+		the time.
+
+if DRIVERS_VIRTIO_RTC
+
+config DRIVERS_VIRTIO_RTC_SYNC_PERIOD_S
+	int "Re-read the device clock every N seconds (0 disables)"
+	default 0
+	---help---
+		The specification has no time change notification, so the only way
+		to follow the device clock is to read it again.  Zero syncs once at
+		discovery and never again.  A shorter period tracks the device more
+		closely at the cost of more cross core traffic.
+
+endif # DRIVERS_VIRTIO_RTC
+
 config DRIVERS_VIRTIO_RNG
 	bool "Virtio rng support"
 	default n

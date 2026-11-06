@@ -66,6 +66,10 @@ ifeq ($(CONFIG_DRIVERS_VIRTIO_RNG),y)
   CSRCS += virtio-rng.c
 endif
 
+ifeq ($(CONFIG_DRIVERS_VIRTIO_RTC),y)
+  CSRCS += virtio-rtc.c
+endif
+
 ifeq ($(CONFIG_DRIVERS_VIRTIO_RPMB),y)
   CSRCS += virtio-rpmb.c
 endif
