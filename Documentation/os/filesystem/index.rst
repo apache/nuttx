@@ -506,6 +506,9 @@ belonging to a unified interface:
 
   Renames a file or a directory
 
+  This method is optional. If a file system leaves it ``NULL``, ``rename()``
+  fails with ``EPERM`` after the VFS checks the two paths.
+
   :param FAR struct inode * mountpt: Mount point inode of the file system.
   :param FAR const char * oldrelpath: Existing path of the file or directory.
   :param FAR const char * newrelpath: New path of the file or directory.
