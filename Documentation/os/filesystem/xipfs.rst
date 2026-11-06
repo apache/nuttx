@@ -259,7 +259,8 @@ Limitations
 * A directory costs one of the volume's fixed number of entries, since it is
   a metadata record. On a 4 KiB sector with 256-byte pages that supply is 60
   entries, files and directories together.
-* No random writes, appends, growth, or rename.
+* No random writes, appends, growth, or rename.  ``rename()`` fails with
+  ``EPERM``.
 * A file occupies a whole number of erase blocks, so a small file consumes
   a full block.  This is accepted deliberately: it means no block ever
   holds a mix of live and dead data, which is what makes delete, relocate
