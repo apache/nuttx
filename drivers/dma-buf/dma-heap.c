@@ -25,6 +25,9 @@
  ****************************************************************************/
 
 #include <debug.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
 
 #include <nuttx/fs/fs.h>
 #include <nuttx/dma-buf.h>
@@ -41,6 +44,8 @@
  * Private Function Prototypes
  ****************************************************************************/
 
+static int dma_heap_open(FAR struct file *filep);
+static int dma_heap_close(FAR struct file *filep);
 static int dma_heap_ioctl(FAR struct file *filep, int cmd,
                           unsigned long arg);
 
@@ -50,12 +55,55 @@ static int dma_heap_ioctl(FAR struct file *filep, int cmd,
 
 static const struct file_operations g_dma_heap_fops =
 {
+  .open  = dma_heap_open,
+  .close = dma_heap_close,
   .ioctl = dma_heap_ioctl
 };
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+static void dma_heap_free(FAR struct dma_heap *heap)
+{
+  if (heap->release != NULL)
+    {
+      heap->release(heap);
+    }
+
+  kmm_free(heap);
+}
+
+static int dma_heap_path(FAR const char *name, FAR char *path, size_t len)
+{
+  int n = snprintf(path, len, "%s/%s", DMA_HEAP_DEVNAME, name);
+
+  return n < 0 || n >= len ? -ENAMETOOLONG : OK;
+}
+
+static int dma_heap_open(FAR struct file *filep)
+{
+  FAR struct dma_heap *heap = filep->f_inode->i_private;
+
+  atomic_add(&heap->refs, 1);
+  return OK;
+}
+
+static int dma_heap_close(FAR struct file *filep)
+{
+  FAR struct dma_heap *heap = filep->f_inode->i_private;
+
+  /* atomic_sub() returns the value before the subtraction: a 1 means
+   * this close dropped the last reference.
+   */
+
+  if (atomic_sub(&heap->refs, 1) == 1)
+    {
+      dma_heap_free(heap);
+    }
+
+  return OK;
+}
 
 static int dma_heap_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 {
@@ -144,6 +192,13 @@ dma_heap_add(FAR const struct dma_heap_export_info *exp_info)
       return NULL;
     }
 
+  ret = dma_heap_path(exp_info->name, path, sizeof(path));
+  if (ret < 0)
+    {
+      dmaerr("dma_heap: Heap name too long: %s\n", exp_info->name);
+      return NULL;
+    }
+
   heap = kmm_zalloc(sizeof(*heap));
   if (heap == NULL)
     {
@@ -154,8 +209,14 @@ dma_heap_add(FAR const struct dma_heap_export_info *exp_info)
   heap->name = exp_info->name;
   heap->allocate = exp_info->allocate;
   heap->priv = exp_info->priv;
+  heap->release = exp_info->release;
 
-  snprintf(path, sizeof(path), "%s/%s", DMA_HEAP_DEVNAME, heap->name);
+  /* One reference for the registration itself; dma_heap_remove() drops
+   * it the same way a close() drops its own.
+   */
+
+  atomic_set(&heap->refs, 1);
+
   ret = register_driver(path, &g_dma_heap_fops, 0666, heap);
   if (ret < 0)
     {
@@ -165,4 +226,51 @@ dma_heap_add(FAR const struct dma_heap_export_info *exp_info)
     }
 
   return heap;
+}
+
+/****************************************************************************
+ * Name: dma_heap_remove
+ *
+ * Description:
+ *   Remove a heap added by dma_heap_add: unregister its device node.  The
+ *   descriptor is freed here, or by the close of the last open handle.
+ *
+ * Input Parameters:
+ *   heap - Heap descriptor returned by dma_heap_add
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+int dma_heap_remove(FAR struct dma_heap *heap)
+{
+  char path[64];
+  int ret = -EINVAL;
+
+  if (heap == NULL || heap->name == NULL ||
+      (ret = dma_heap_path(heap->name, path, sizeof(path))) < 0)
+    {
+      dmaerr("dma_heap: Cannot remove an invalid heap\n");
+      return ret;
+    }
+
+  ret = unregister_driver(path);
+  if (ret < 0 && ret != -EBUSY && ret != -ENOENT)
+    {
+      dmaerr("dma_heap: Failed to unregister %s: %d\n", path, ret);
+      return ret;
+    }
+
+  /* The node is out of the path either way (-EBUSY only means a handle
+   * still pins the inode); drop the registration's own reference, same
+   * as a close() drops its own.
+   */
+
+  if (atomic_sub(&heap->refs, 1) == 1)
+    {
+      dma_heap_free(heap);
+    }
+
+  return OK;
 }

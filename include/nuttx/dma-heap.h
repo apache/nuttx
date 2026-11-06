@@ -29,6 +29,8 @@
 
 #include <fcntl.h>
 
+#include <nuttx/atomic.h>
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -54,14 +56,23 @@ struct dma_heap_export_info
   FAR void *priv;                     /* heap exporter private data */
   CODE FAR struct dma_buf *(*allocate)(FAR struct dma_heap *heap, size_t len,
                                        int fd_flags, int heap_flags);
+
+  /* Optional cleanup for priv, called once just before the heap is
+   * freed.  Must be NULL, not left uninitialized, when unused.
+   */
+
+  CODE void (*release)(FAR struct dma_heap *heap);
 };
 
 struct dma_heap
 {
-  FAR const char *name;               /* used for device-node name */
-  FAR void *priv;                     /* heap exporter private data */
+  FAR const char *name;                /* used for device-node name */
+  FAR void *priv;                      /* heap exporter private data */
   CODE FAR struct dma_buf *(*allocate)(FAR struct dma_heap *heap, size_t len,
                                        int fd_flags, int heap_flags);
+  CODE void (*release)(FAR struct dma_heap *heap);
+
+  atomic_t refs;               /* open handles + the registration itself */
 };
 
 /* Metadata of allocations to dma-heap, Provided by userspace as an
@@ -95,6 +106,28 @@ struct dma_heap_allocation_data
 
 FAR struct dma_heap *
 dma_heap_add(FAR const struct dma_heap_export_info *exp_info);
+
+/****************************************************************************
+ * Name: dma_heap_remove
+ *
+ * Description:
+ *   Remove a heap added by dma_heap_add: unregister its device node.  The
+ *   heap descriptor stays valid for handles that are still open and is
+ *   freed, after calling its release hook, when the last of them closes.
+ *   The caller must not use heap afterwards.
+ *
+ * Input Parameters:
+ *   heap - Heap descriptor returned by dma_heap_add
+ *
+ * Returned Value:
+ *   OK on success, including when the removal is deferred to the last
+ *   close; a negated errno if the device node itself could not be
+ *   unregistered, in which case it is still registered and heap is still
+ *   usable.
+ *
+ ****************************************************************************/
+
+int dma_heap_remove(FAR struct dma_heap *heap);
 
 /****************************************************************************
  * Name: dmabuf_system_heap_create
