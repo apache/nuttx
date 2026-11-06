@@ -315,6 +315,7 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
   /* Set up global variables */
 
   heap->mm_nokasan = config->nokasan;
+  heap->mm_allocheap = config->allocheap;
 
 #ifdef CONFIG_MM_TASK_HEAP
   heap->mm_refs = 1;
@@ -499,4 +500,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
+
+  if (heap->mm_allocheap)
+    {
+      lib_free(heap);
+    }
 }
