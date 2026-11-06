@@ -866,6 +866,28 @@ config WATCHDOG_CMSDK
 		raises an early-warning interrupt and, if the counter is not
 		reloaded, the second expiry asserts a system reset.
 
+config RPMSG_WDT
+	bool "Rpmsg watchdog client"
+	default n
+	depends on RPMSG
+	depends on !WATCHDOG_AUTOMONITOR_BY_CAPTURE && !WATCHDOG_AUTOMONITOR_BY_IDLE
+	depends on !WATCHDOG_AUTOMONITOR_BY_ONESHOT && !WATCHDOG_AUTOMONITOR_BY_TIMER
+	depends on !WATCHDOG_AUTOMONITOR_BY_WDOG
+	---help---
+		Register a watchdog device driving a watchdog of a remote cpu, see
+		rpmsg_wdt_register(). Every request waits for the reply of the
+		remote cpu, so the auto-monitor can only feed it from a work queue.
+
+config RPMSG_WDT_SERVER
+	bool "Rpmsg watchdog server"
+	default n
+	depends on RPMSG
+	---help---
+		Serve the local watchdog devices to the remote cpus: every remote cpu
+		gets a channel of its own on the device, so the device should be
+		supervised by the auto-monitor (WATCHDOG_AUTOMONITOR_TASKS). See
+		rpmsg_wdt_server_init() and rpmsg_wdt_export().
+
 endif # WATCHDOG
 
 config TIMERS_CS2100CP
