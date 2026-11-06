@@ -396,17 +396,6 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 
   DEBUGASSERT(oldinode->u.i_mops);
 
-  /* If the file system does not support the rename() method, then bail now.
-   * As of this writing, only NXFFS does not support the rename method.  A
-   * good fallback might be to copy the oldrelpath to the correct location,
-   * then unlink it.
-   */
-
-  if (oldinode->u.i_mops->rename == NULL)
-    {
-      return -ENOSYS;
-    }
-
   /* Get an inode for the new relpath -- it should lie on the same
    * mountpoint
    */
@@ -565,6 +554,16 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
         }
     }
 
+  /* A file system without the rename method cannot rename.  Check this
+   * after the paths, so that EXDEV and ENOENT come first.
+   */
+
+  if (oldinode->u.i_mops->rename == NULL)
+    {
+      ret = -EPERM;
+      goto errout_with_newinode;
+    }
+
   /* Perform the rename operation using the relative paths at the common
    * mountpoint.  The file system replaces an existing newrelpath in one
    * step if it can.
@@ -692,7 +691,7 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
       ret = pseudorename(oldpath, oldinode, olddesc.parent, newpath);
 #else
-      ret = -ENXIO;
+      ret = -EPERM;
 #endif
     }
 
