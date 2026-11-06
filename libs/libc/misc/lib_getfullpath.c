@@ -74,30 +74,14 @@ int lib_getfullpath(int dirfd, FAR const char *path,
     {
       /* The dirfd is the special value AT_FDCWD, then pathname is
        * interpreted relative to the current working directory of the
-       * calling process.
+       * calling process: the kernel does it with the relative path.
        */
 
-      FAR char *pwd = "";
-
-#ifndef CONFIG_DISABLE_ENVIRON
-      pwd = getenv("PWD");
-      if (pwd == NULL)
+      if (strlcpy(fullpath, path, fulllen) >= fulllen)
         {
-          /* Not set: the home directory.  But if the lock of the
-           * environment failed (ECANCELED, see getenv()), the directory is
-           * not known.
-           */
-
-          if (get_errno() == ECANCELED)
-            {
-              return -ECANCELED;
-            }
-
-          pwd = CONFIG_LIBC_HOMEDIR;
+          return -ENAMETOOLONG;
         }
-#endif
 
-      snprintf(fullpath, fulllen, "%s/%s", pwd, path);
       return 0;
     }
   else
