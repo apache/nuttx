@@ -1,4 +1,4 @@
-<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@8260436d5668 src=37fb1adb605bfa8c out=531d5eb3c3620d3c -->
+<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@4c0706ee139e src=d948cadb1c8c37ac out=5e827fb6edfafea3 -->
 
 ## 第三方代码评审规则
 

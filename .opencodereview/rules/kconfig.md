@@ -1,4 +1,4 @@
-<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@8260436d5668 src=37fb1adb605bfa8c out=531d5eb3c3620d3c -->
+<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@4c0706ee139e src=d948cadb1c8c37ac out=5e827fb6edfafea3 -->
 
 ## Vela Kconfig 评审规则
 
@@ -22,6 +22,15 @@
 
 #### [D3.7] 循环依赖（high）
 新增的 `depends on` 与已有依赖形成环。
+
+#### [D3.18] 新增限值选项默认值为 0（low）
+新增 `int` 类型的上限、个数或缓冲区大小选项，`default 0` 使功能打开后实际不可用，应给一个能直接使用的非零默认值。0 在 help 中明确表示「不限制」或「关闭」时不报。
+
+#### [D3.19] 遗留合并冲突标记（high）
+新增内容中出现以 `<<<<<<<`、`=======`、`>>>>>>>` 开头的行，通常三者成组出现。
+
+#### [D3.20] depends on 与真实依赖不符（medium）
+新增选项的 `depends on` 或所在 `if` 块用的符号不是该功能真正依赖的能力：用了子系统顶层开关、单一后端符号，或比真实依赖更严。只在能指出真实依赖符号时报。
 
 ### nuttx 仓库专项
 

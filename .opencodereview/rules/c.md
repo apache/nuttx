@@ -1,4 +1,4 @@
-<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@8260436d5668 src=37fb1adb605bfa8c out=531d5eb3c3620d3c -->
+<!-- 由 vela/.claude aicr-rules/build.py 生成，勿手改；改 .claude/aicr-rules/ 或 vela/.claude aicr-rules/common/ 后重新生成。common=vela/.claude@4c0706ee139e src=d948cadb1c8c37ac out=5e827fb6edfafea3 -->
 
 ## Vela C 代码评审规则
 
@@ -8,6 +8,7 @@
 - 不报：格式、缩进、命名风格、注释措辞（由 nxstyle 等工具负责）；NuttX 里正常的写法，如 `FAR`、`CODE`、`aligned_data`、`locate_data`、GCC `__attribute__`、`nitems()`。
 - severity 按每条规则括号里的级别填写。同一函数里同一类问题只报一次，并列出所有出现位置。
 - 标注了「适用条件」的规则，只在条件成立时检查。
+- 「本次其他变更文件」指 prompt 中的 other_changed_files 列表；「commit message」指 Requirement Background 中的内容。
 
 ### 内存安全
 
@@ -74,6 +75,9 @@ memset(buf, 0, sizeof(buf));       /* Bad：buf 是 char *，sizeof 只是指针
 #### [C-04] 非对齐访问（high）
 把字节缓冲区强转为 `uint32_t *`、`uint16_t *` 或结构体指针后直接读写，偏移未对齐时在部分架构上会触发 fault。应使用 `memcpy` 或逐字节组装。
 
+#### [C-27] 调整顺序后共享状态在填充前被使用（medium）
+本次移动代码或调整调用顺序后，读取共享状态（结构体字段、全局表、注册结果）的操作排到了填充它的操作之前。
+
 ### 并发与线程安全
 
 #### [P-09] 共享变量无锁访问（high）
@@ -129,6 +133,12 @@ ISR 与任务之间、或多核之间共享的标志用普通变量读写；或�
 #### [C-10] 阻塞调用放错上下文（medium）
 在高优先级工作队列（`HPWORK`）、持有自旋锁或临界区期间，执行阻塞 IO、`usleep` 或长时间轮询。
 
+#### [C-25] 用判空代替加锁修复竞争（medium）
+commit message 或 diff 表明是在修复并发导致的空指针或数据损坏，但修改只是在调用点增加 `if (ptr == NULL)` 一类的判断，没有在数据所属的结构上加锁或调整对象生命周期。判空只缩小了窗口，竞争仍在。
+
+#### [C-26] 用信号屏蔽代替忽略（low）
+为丢弃不需要的信号而用 `sigprocmask`/`pthread_sigmask` 阻塞它。阻塞只推迟递送，且只作用于当前线程；需要丢弃时应 `signal(sig, SIG_IGN)`。
+
 ### 资源管理
 
 #### [P-16] 文件描述符在错误路径泄漏（high）
@@ -180,6 +190,9 @@ kmm_free(priv);
 #### [C-12] fd 或句柄有效性判断错误（high）
 用 `if (fd)`、`fd > 0` 或 `fd != 0` 判断 fd 是否有效（fd 为 0 是合法的），应使用 `fd >= 0`/`fd < 0`；或者把无效值初始化为 0 而不是 -1。
 
+#### [C-31] open 标志超出需要（low）
+新增的 `open` 之后只读却用了 `O_RDWR`/`O_WRONLY`，或不需要创建文件却带了 `O_CREAT`。
+
 ### 错误处理
 
 #### [P-30] errno 被中间调用覆盖（medium）
@@ -211,6 +224,12 @@ NuttX 内核 API（如 `nxsem_wait`、`file_*`）失败时返回负的 errno，�
 
 #### [C-15] 内核与用户态错误码约定混用（medium）
 适用条件：nuttx 内核代码（`drivers/`、`fs/`、`sched/`、`mm/`、`net/`、`arch/`）。内核内部函数应返回负的 errno，不应设置 errno 或返回 -1；内核内部应调用 `file_*`/`nx_*` 系列接口，而不是会设置 errno 的用户态接口。
+
+#### [C-28] 函数改为返回错误后调用点未处理（medium）
+本次把函数从 `void` 改为返回错误码，或给它新增了错误返回路径，但 diff 和本次其他变更文件里的调用点仍忽略返回值。只报本次改动的函数；其他关键返回值未检查按 C-14 报。
+
+#### [C-29] 底层错误码被重映射（low）
+底层调用失败返回的 `-errno` 被改写成自定义错误码、固定的 `-1` 或 `ERROR` 再返回给调用者，丢失了失败原因。正负号约定问题按 P-33 报。
 
 ### 整数安全
 
@@ -245,6 +264,9 @@ if (offset < 0 || (size_t)offset >= bufsize)
 
 #### [C-18] 外部枚举值或整数未校验就使用（high）
 来自外部（ioctl、报文、配置）的枚举值或整数，没有校验是否在定义范围内，就用作数组下标或 switch 分发。
+
+#### [C-30] POSIX I/O 返回值类型错误（medium）
+`read`、`write`、`recv`、`send`、`recvfrom` 等返回 `ssize_t` 的调用结果，用 `int`、`size_t` 或无符号类型接收，负值判断失效或被截断。截断后用作长度或协议字段按 P-42 报。
 
 ### 输入校验与字符串
 
@@ -322,6 +344,9 @@ ioctl 等分发型 `switch` 没有 `default:`，未知命令会返回 `OK` 或�
 #### [C-23] 指针与整数互转（medium）
 指针强转为 `int`/`uint32_t`/`long` 保存，或反过来，在 64 位平台（sim）上会截断。应使用 `uintptr_t`。
 
+#### [C-42] 格式符与参数类型不一致（high）
+`printf`/`syslog`/`snprintf`/`_info`/`_err` 等的格式符与参数类型不匹配：`size_t`/`ssize_t` 没用 `%zu`/`%zd`，`off_t` 没用 `PRIdOFF`，`uint64_t`/`int64_t` 没用 `PRIu64`/`PRId64`，`uintptr_t` 没用 `PRIxPTR`；修正长度修饰时改变了原有进制（如把 `%x` 改成 `%zu`）；或用 `#ifdef CONFIG_ARCH_SIM` 等平台条件在 `%lu` 与 `%llu` 之间切换，应改用 `<inttypes.h>` 的宏。
+
 ### 嵌入式专项
 
 适用条件：代码涉及 DMA、cache、RPMSG、共享内存、ISR、PM 回调、硬件寄存器。不涉及时跳过本节。
@@ -374,9 +399,6 @@ RPMSG 负载结构体只在一端的源码里定义或修改，没有放进两�
 #### [DP-03] 公共头文件泄露实现细节（medium）
 `include/nuttx/` 等公共头文件里暴露了私有结构体、私有枚举、寄存器定义或内部辅助函数声明。
 
-#### [DP-04] 内部符号缺少 static（medium）
-只在本文件使用的函数和变量没有声明为 `static`；或者通过临时的 `extern` 声明引用其他模块的内部符号，而不是通过公共头文件。
-
 #### [DP-05] 通用代码里写了板级或产品逻辑（high）
 通用的 `drivers/`、`fs/`、`sched/` 代码里出现 `CONFIG_ARCH_BOARD_*` 等板级条件，或者写死了 GPIO、总线号、片选、寄存器地址、板级延时。应通过 board 配置、platform data、ops 回调或 Kconfig 注入。
 
@@ -412,9 +434,52 @@ RPMSG 负载结构体只在一端的源码里定义或修改，没有放进两�
 #### [D8.3] goto 向后跳（low）
 新增的 `goto` 跳向它前面的标签，等于手写循环。紧邻 `EINTR`/`EAGAIN` 判断的短重试除外。
 
+#### [C-24] 遗留合并冲突标记（high）
+新增内容中出现以 `<<<<<<<`、`=======`、`>>>>>>>` 开头的行，通常三者成组出现。
+
+#### [C-32] 公共宏使用保留标识符（low）
+公共头文件中新增的宏以 `__` 或「`_` + 大写字母」开头，这类名字由 C/POSIX 保留。include guard 以及编译器、工具链已有的宏除外。
+
+#### [C-33] 新文件头注释与文件不符（low）
+新增文件头部注释中的路径不是该文件的实际路径，或描述照抄自另一个文件、与本文件内容不符。
+
+#### [C-34] 函数改名后注释 banner 仍是旧名（low）
+函数改名后，它上方 NuttX 风格注释 banner 里的函数名仍是旧名字。
+
+#### [C-35] 缺少声明所用符号的头文件，或手写 extern 原型（medium）
+新使用的 API、类型或宏所在的头文件没有被直接 include，只靠其他头文件间接带入；或在 `.c` 文件里用 `extern` 手写其他模块的公共函数原型，应 include 声明它的公共头文件。仓库另有头文件自包含规则时，头文件本身缺少依赖的情况按该规则报。
+
+#### [C-36] 同组相关函数只部分加了配置保护（medium）
+本次用 `CONFIG_*` 保护一组相关函数（同一功能的 init/uninit、注册/注销、读/写），但组内有的函数被保护、有的没有，关闭配置后出现未定义引用或无用代码。整个源文件缺少保护按 B-01 报。
+
+#### [C-37] 条件保护符号与真实依赖不符（medium）
+新增的 `#if`/`#ifdef CONFIG_*` 保护可选代码时，用的符号不是代码真正依赖的能力：用了子系统顶层开关（只用到 IPv6 却用 `CONFIG_NET`）、单一后端符号（已有覆盖所有后端的能力符号却用 `CONFIG_SYSLOG_RPMSG`），或比真实依赖更严（只需 `CONFIG_NET` 却用 `CONFIG_NET_TCP`）。只在能指出真实依赖符号时报。缺少保护按 D3.12 报。
+
+#### [C-38] 库代码新增可变全局状态（medium）
+适用条件：变更位于会被多个任务、线程或应用同时调用的库代码中，具体目录见仓库专项说明。
+新增可写的全局或文件级 `static` 变量保存运行时状态。`const` 表、TLS、已有锁保护的状态、只属于某个 `main` 程序的状态不报。
+
+#### [C-39] 公共结构体新增可选字段没有配置保护（low）
+适用条件：修改公共头文件中的结构体。
+为可选功能新增的字段增大了结构体，但没有用对应的 `CONFIG_*` 保护，关闭该功能的配置也要承担内存开销。仓库专项对特定结构体另有规则时，按仓库规则报。
+
+#### [C-40] 提交内容与 commit message 不符（medium）
+适用条件：Requirement Background 中给出了 commit message。
+diff 中有 commit message 没有提到、且与本次目的无关的改动（无关的重构或格式调整、另一个 bug 的修复、在 defconfig 里顺带打开新功能、一次提交多个互不相关的功能或 example），或 commit message 声称的修改在 diff 中找不到。在第一处无关改动上报一次，列出所有无关改动的位置。
+
+#### [C-41] 遗留调试代码或被注释掉的代码（medium）
+新增被注释掉的代码（`/* foo(); */`、`#if 0` 块）、临时调试打印（追踪用的 `printf`/`_alert`/`syslog(LOG_EMERG, ...)`）或 `TODO`/`FIXME`/`XXX` 标记。禁用的代码应连同因此变得无用的变量和声明一起删除。
+
+#### [C-43] IPv4 与 IPv6 路径未同步修改（medium）
+适用条件：修改了只属于一个协议族的代码，如 `ipv4_*`/`ipv6_*` 文件、`icmp/`/`icmpv6/`、`#ifdef CONFIG_NET_IPv4`/`CONFIG_NET_IPv6` 分支、`sockaddr_in`/`sockaddr_in6`、ping/ping6。
+修复只改了一侧，同一 diff 和本次其他变更文件里都没有另一侧的对应修改，commit message 也没有说明另一侧不需要改。
+
+#### [DP-04] 内部符号缺少 static（medium）
+只在本文件使用的函数和变量没有声明为 `static`；或者通过临时的 `extern` 声明引用其他模块的内部符号，而不是通过公共头文件。手写其他模块公共函数的 `extern` 原型按 C-35 报。
+
 ### nuttx 仓库专项
 
-「本次其他变更文件」指 prompt 中的 other_changed_files 列表；「commit message」指 Requirement Background 中的内容。
+C-38 中的库代码在本仓库指 `libs/` 下的代码。
 
 #### [NX-01] 自旋锁或调度锁在提前退出路径未释放（critical）
 `spin_lock_irqsave`/`spin_lock`/`sched_lock`/`nxmutex_lock` 之后，保护区内的 `break`、`continue`、`return`、`goto` 路径没有调用对应的 `spin_unlock_irqrestore`/`spin_unlock`/`sched_unlock`/`nxmutex_unlock`。循环体内加锁时要逐个检查每个出口。`enter_critical_section` 的同类问题按 C-11 报，不重复报。
@@ -426,28 +491,18 @@ RPMSG 负载结构体只在一端的源码里定义或修改，没有放进两�
 适用条件：变更涉及 `include/nuttx/fs/ioctl.h` 或各子系统的 `_xxxIOC(nr)` 命令定义。
 修改了已有命令的 `nr`、在已有命令中间插入新命令使后续编号顺延，或修改了其他子系统的 `_xxxIOCBASE`。这会破坏已编译应用和对端核的 ABI。新命令应追加在本子系统已有编号之后，留出空号也不要重排。
 
-#### [NX-04] 格式符与参数类型不一致（high）
-`printf`/`syslog`/`snprintf`/`_info`/`_err` 等的格式符与参数类型不匹配：`size_t`/`ssize_t` 没用 `%zu`/`%zd`，`off_t` 没用 `PRIdOFF`，`uint64_t`/`int64_t` 没用 `PRIu64`/`PRId64`，`uintptr_t` 没用 `PRIxPTR`；或修正长度修饰时改变了原有进制（如把 `%x` 改成 `%zu`）。
-
 #### [NX-05] 改为栈变量或部分赋值后未清零（high）
 把 `kmm_zalloc`/`zalloc` 分配的结构体改成栈变量后没有 `memset` 清零；或栈上的结构体、union 只赋值了部分字段就整体传出（拷贝给用户态、作为 RPMSG 消息发送、`memcpy` 到共享内存），未赋值字段和填充字节会带出栈上残留数据。
 
 #### [NX-06] goto 跳过了错误检查（high）
 `goto` 的目标标签位于错误检查或部分清理代码之后，跳转后返回值没有被检查、已获取的资源没有释放；或在给 `ret` 赋值之前就跳到返回 `ret` 的标签。
 
-#### [NX-07] 遗留调试代码或被注释掉的代码（medium）
-新增被注释掉的代码（`/* foo(); */`、`#if 0` 块）、临时调试打印（追踪用的 `printf`/`_alert`/`syslog(LOG_EMERG, ...)`）或 `TODO`/`FIXME`/`XXX` 标记。禁用的代码应连同因此变得无用的变量和声明一起删除。
-
 #### [NX-08] 公共结构体新增字段没有配置保护（medium）
 适用条件：修改 `include/nuttx/` 下被大量实例化的结构体，如 `struct tcb_s`、`struct file`、`struct inode`、`struct net_driver_s`、`struct iob_s`。
-新增字段只服务于某个可选特性，却没有用对应的 `CONFIG_*` 包起来，关闭该特性的配置也要承担内存开销。
+新增字段只服务于某个可选特性，却没有用对应的 `CONFIG_*` 包起来，关闭该特性的配置也要承担内存开销。其他公共结构体按 C-39 报。
 
 #### [NX-09] 唤醒或通知无条件调用（medium）
 `nxsem_post`、`poll_notify`、`work_queue` 等唤醒或通知调用，没有放在真正需要它的条件下（有等待者、状态确实发生变化），导致虚假唤醒或信号量计数持续增长。
-
-#### [NX-10] IPv4 与 IPv6 路径未同步修改（medium）
-适用条件：变更位于 `net/`，且修改了只属于一个协议族的文件或分支（`ipv4_*`/`ipv6_*`、`icmp/`/`icmpv6/`、`#ifdef CONFIG_NET_IPv4`/`CONFIG_NET_IPv6` 分支）。
-修复只改了一侧，同一 diff 和本次其他变更文件里都没有另一侧的对应修改，commit message 也没有说明另一侧不需要改。
 
 #### [NX-11] 只修复了 switch 中的一处贯穿（medium）
 本次 diff 为某个 `case` 补上了 `break` 或 `return`，但同一个 switch 里还有其他 case 存在同样未标注的贯穿。
@@ -456,6 +511,29 @@ RPMSG 负载结构体只在一端的源码里定义或修改，没有放进两�
 适用条件：新增或修改 `include/` 下的头文件。
 头文件里新使用了某个类型或宏（`size_t`、`bool`、`FAR`、`CONFIG_*`），却没有 include 定义它的头文件（`<nuttx/config.h>`、`<stddef.h>`、`<stdbool.h>`、`<nuttx/compiler.h>`），依赖使用方先 include。
 
-#### [NX-13] 提交内容与 commit message 不符（medium）
-适用条件：Requirement Background 中给出了 commit message。
-diff 中有 commit message 没有提到、且与本次目的无关的改动（无关的重构或格式调整、另一个 bug 的修复、在 `boards/` 的 defconfig 里顺带打开新功能），或 commit message 声称的修改在 diff 中找不到。在第一处无关改动上报一次，列出所有无关改动的位置。
+#### [NX-14] 改名或移除宏、标志、配置保护后残留旧用法（medium）
+本次删除、改名或改变语义的预处理宏、标志位或 `#ifdef` 保护，在 diff 涉及的头文件、C++ 包装（`include/cxx/`）、`syscall/syscall.csv` 和本次其他变更文件中仍有旧用法，声明和实现会不一致。Kconfig 选项本身的改名和删除按 K-NX-02 报，不重复报。
+
+#### [NX-15] 跨架构重复实现只改了一个副本（medium）
+适用条件：变更位于 `arch/<arch>/`，且修改的是各架构各有一份的实现，如 setjmp/longjmp 寄存器集、上下文保存结构、`up_*` 通用入口。
+新增上下文字段或修复 bug 只改了一个架构，本次其他变更文件里没有其他架构的对应修改，commit message 也没有说明其他架构不受影响。IPv4/IPv6 按 C-43 报。
+
+#### [NX-16] 标准接口名称拼写错误（medium）
+`include/` 下新增或修改的、与 POSIX/C 标准同名的函数、类型或宏，拼写与标准不一致，会导致链接到错误符号或链接失败。
+
+#### [NX-17] 回调或通知状态放在文件级变量（medium）
+驱动或子系统支持多个实例（如注册函数带 minor、devno 或接受多个 lower-half），但新增的回调指针、通知对象或每设备状态写成了文件级 `static` 变量，多个实例会互相覆盖。应放进实例结构体。
+
+#### [NX-18] 新增全模式 syscall 位置或保留计数错误（medium）
+适用条件：变更涉及 `syscall/syscall.csv` 或 `include/sys/syscall.h`。
+新增的、需要在所有构建模式（含 `CONFIG_BUILD_FLAT`）都可用的 syscall 被放在条件 syscall 之后，或相关的保留计数（如 `CONFIG_SYS_RESERVED`）没有同步，已有 syscall 的编号会随配置变化。
+
+#### [NX-19] 在调用点压制 stub 宏引起的告警（low）
+功能关闭时的 stub 宏展开为它的参数，导致未使用变量告警，修改却在调用点加 `UNUSED()` 或 `(void)`，没有修正 stub 宏本身。应让 stub 宏不引用参数，如展开为 `((void)0)`。
+
+#### [NX-20] 诊断输出格式随配置变化（low）
+procfs 或诊断输出的格式串、列数被 `#ifdef CONFIG_*` 分成不同版本，输出布局随配置变化。格式串应保持不变，关闭的功能在 `#else` 分支里给对应类型的 0。
+
+#### [NX-21] sensor 数据结构用窄类型引入填充（low）
+适用条件：修改 `include/nuttx/sensors/` 或 `include/nuttx/uorb.h` 中的数据结构。
+新增字段使用 `int8_t`、`int16_t` 等窄类型，造成隐式填充，结构布局在不同架构上不一致。跨核共享的结构按 P-52 报。

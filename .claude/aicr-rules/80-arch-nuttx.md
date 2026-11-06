@@ -12,9 +12,6 @@
 #### [DP-03] 公共头文件泄露实现细节（medium）
 `include/nuttx/` 等公共头文件里暴露了私有结构体、私有枚举、寄存器定义或内部辅助函数声明。
 
-#### [DP-04] 内部符号缺少 static（medium）
-只在本文件使用的函数和变量没有声明为 `static`；或者通过临时的 `extern` 声明引用其他模块的内部符号，而不是通过公共头文件。
-
 #### [DP-05] 通用代码里写了板级或产品逻辑（high）
 通用的 `drivers/`、`fs/`、`sched/` 代码里出现 `CONFIG_ARCH_BOARD_*` 等板级条件，或者写死了 GPIO、总线号、片选、寄存器地址、板级延时。应通过 board 配置、platform data、ops 回调或 Kconfig 注入。
 
