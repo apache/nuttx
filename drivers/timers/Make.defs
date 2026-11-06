@@ -27,6 +27,12 @@ ifeq ($(CONFIG_WATCHDOG),y)
   ifeq ($(CONFIG_WATCHDOG_WDOG),y)
     CSRCS += watchdog_wdog.c
   endif
+  ifeq ($(CONFIG_RPMSG_WDT),y)
+    CSRCS += rpmsg_wdt.c
+  endif
+  ifeq ($(CONFIG_RPMSG_WDT_SERVER),y)
+    CSRCS += rpmsg_wdt_server.c
+  endif
   TMRDEPPATH = --dep-path timers
   TMRVPATH = :timers
 endif

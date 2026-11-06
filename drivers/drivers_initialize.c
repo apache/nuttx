@@ -62,6 +62,7 @@
 #include <nuttx/timers/ptp_clock_dummy.h>
 #include <nuttx/timers/ptp_pps.h>
 #include <nuttx/timers/capture.h>
+#include <nuttx/timers/rpmsg_wdt.h>
 #include <nuttx/t32.h>
 #include <nuttx/trace.h>
 #include <nuttx/usrsock/usrsock_rpmsg.h>
@@ -303,6 +304,10 @@ void drivers_initialize(void)
 
 #ifdef CONFIG_DEV_RPMSG_SERVER
   rpmsgdev_server_init();
+#endif
+
+#ifdef CONFIG_RPMSG_WDT_SERVER
+  rpmsg_wdt_server_init();
 #endif
 
 #ifdef CONFIG_BLK_RPMSG_SERVER
