@@ -1,0 +1,10 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Driver_Timer_Integration",
+      "Vela_System_Driver_Rtc_Integration",
+      "Vela_System_Driver_Oneshot_Integration"
+    ],
+    "comment": "timer / rtc / oneshot drivers"
+  }
+}

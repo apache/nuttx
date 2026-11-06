@@ -1,0 +1,8 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Driver_Gpio_Integration"
+    ],
+    "comment": "gpio / ioexpander drivers"
+  }
+}

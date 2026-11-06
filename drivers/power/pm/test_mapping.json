@@ -1,0 +1,8 @@
+{
+  "admission": {
+    "modules": [
+      "Vela_System_Driver_Pm_Integration"
+    ],
+    "comment": "power management and pm_runtime"
+  }
+}
