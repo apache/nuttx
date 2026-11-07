@@ -34,6 +34,7 @@
 #include <nuttx/clock.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/percpu.h>
+#include <nuttx/sched.h>
 #include <nuttx/virtio/virtio-pci.h>
 
 #include "virtio-pci.h"
@@ -303,7 +304,7 @@ static int virtio_pci_probe(FAR struct pci_device_s *dev)
   if (virtio_get_status(vdev, &status) != 0 ||
       status != VIRTIO_CONFIG_STATUS_RESET)
     {
-      virtio_set_status(vdev, VIRTIO_CONFIG_STATUS_RESET);
+      virtio_pci_reset_device(vdev);
     }
 
   virtio_set_status(vdev, VIRTIO_CONFIG_STATUS_ACK);
@@ -545,7 +546,16 @@ virtio_pci_negotiate_features(FAR struct virtio_device *vdev,
 
 void virtio_pci_reset_device(FAR struct virtio_device *vdev)
 {
-  vdev->func->set_features(vdev, VIRTIO_CONFIG_STATUS_RESET);
+  /* VirtIO v1.2, 4.1.4.3.2: after it writes 0 to device_status, the
+   * driver waits until device_status reads 0.  On a legacy device the read
+   * also flushes the write.
+   */
+
+  vdev->func->set_status(vdev, VIRTIO_CONFIG_STATUS_RESET);
+  while (vdev->func->get_status(vdev) != VIRTIO_CONFIG_STATUS_RESET)
+    {
+      nxsched_usleep(USEC_PER_MSEC);
+    }
 }
 
 /****************************************************************************
