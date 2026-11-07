@@ -99,7 +99,7 @@
 #define SCNu32      "u"
 #define SCNu64      "lu"
 
-#define SCNuPTR     "u"
+#define SCNuPTR     "lu"
 
 #define SCNx8       "hhx"
 #define SCNx16      "hx"
