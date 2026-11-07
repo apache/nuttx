@@ -484,6 +484,17 @@ static void sporadic_budget_expire(wdparm_t arg)
        */
 
       unrealized = clock_systime_ticks() - sporadic->eventtime;
+
+      /* The thread cannot lose more than the budget.  The time can be
+       * longer if the timer expires late, for example when the system is
+       * under a heavy interrupt load or runs in an emulator.
+       */
+
+      if (unrealized > sporadic->budget)
+        {
+          unrealized = sporadic->budget;
+        }
+
       if (unrealized > 0)
         {
           /* Allocate a new replenishment timer.  This will limit us to the
