@@ -423,6 +423,8 @@ static int virtio_9p_probe(FAR struct virtio_device *vdev)
 
 static void virtio_9p_remove(FAR struct virtio_device *vdev)
 {
-  virtio_delete_virtqueues(vdev);
+  /* Stop the device before the rings are freed */
+
   virtio_reset_device(vdev);
+  virtio_delete_virtqueues(vdev);
 }
