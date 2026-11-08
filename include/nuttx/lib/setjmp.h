@@ -95,6 +95,14 @@ void siglongjmp(sigjmp_buf, int);
     _ret;                                           \
   })
 
+/* _setjmp() and _longjmp() do not save and restore the signal mask (they
+ * were in XSI, and Linux and the BSDs have them).  setjmp() and longjmp()
+ * do not either, so they are the same.
+ */
+
+#define _setjmp(env)       setjmp(env)
+#define _longjmp(env, val) longjmp(env, val)
+
 #endif
 
 #endif /* __INCLUDE_NUTTX_LIB_SETJMP_H */
