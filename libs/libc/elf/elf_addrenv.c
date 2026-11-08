@@ -142,6 +142,12 @@ int libelf_addrenv_alloc(FAR struct mod_loadinfo_s *loadinfo,
 
 errout_with_addrenv:
   addrenv_drop(loadinfo->addrenv, false);
+
+  /* The caller unloads the module after this error (libelf_unload()): the
+   * address environment is freed now, so it must not drop it again.
+   */
+
+  loadinfo->addrenv = NULL;
   return ret;
 }
 
