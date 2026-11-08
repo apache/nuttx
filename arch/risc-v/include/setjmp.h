@@ -58,7 +58,16 @@ typedef struct setjmp_buf_s jmp_buf[1];
  * Public Function Prototypes
  ****************************************************************************/
 
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
 int setjmp(jmp_buf env);
 void longjmp(jmp_buf env, int val) noreturn_function;
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
