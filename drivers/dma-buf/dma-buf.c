@@ -113,7 +113,10 @@ static off_t dma_buf_seek(FAR struct file *filep, off_t offset, int whence)
       return -EINVAL;
     }
 
-  return base + offset;
+  /* lseek() returns the file position, so the position must change here */
+
+  filep->f_pos = base;
+  return base;
 }
 
 /****************************************************************************
