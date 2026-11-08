@@ -317,10 +317,11 @@
 #  endif
 
 /* The noreturn attribute informs GCC that the function will not return.
- * C11 adds _Noreturn keyword (see stdnoreturn.h)
+ * C11 adds _Noreturn keyword (see stdnoreturn.h).  The attribute uses the
+ * reserved spelling: <stdnoreturn.h> defines noreturn as a macro.
  */
 
-#  define noreturn_function __attribute__((noreturn))
+#  define noreturn_function __attribute__((__noreturn__))
 
 /* The pure function attribute informs the compiler that
  * the function is pure or const.
