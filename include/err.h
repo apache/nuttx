@@ -69,10 +69,14 @@ void vwarnx(FAR const char *fmt, va_list ap) printf_like(1, 0);
 
 /* Likewise, and then exit with STATUS.  */
 
-void err(int status, FAR const char *fmt, ...) printf_like(2, 3);
-void verr(int status, FAR const char *fmt, va_list ap) printf_like(2, 0);
-void errx(int status, FAR const char *fmt, ...) printf_like(2, 3);
-void verrx(int status, FAR const char *fmt, va_list ap) printf_like(2, 0);
+void err(int status, FAR const char *fmt, ...)
+  noreturn_function printf_like(2, 3);
+void verr(int status, FAR const char *fmt, va_list ap)
+  noreturn_function printf_like(2, 0);
+void errx(int status, FAR const char *fmt, ...)
+  noreturn_function printf_like(2, 3);
+void verrx(int status, FAR const char *fmt, va_list ap)
+  noreturn_function printf_like(2, 0);
 
 #ifdef __cplusplus
 }
