@@ -36,6 +36,7 @@
 #include <nuttx/can.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mm/iob.h>
+#include <nuttx/mm/mempool.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/percpu.h>
 #include <nuttx/net/can.h>
@@ -125,6 +126,7 @@ struct virtio_can_priv_s
   FAR uint8_t                   **rxfb;   /* The RX frame buffers */
   uint16_t                        txnum;
   uint16_t                        rxnum;
+  struct mempool_s                txpool; /* TX frame buffers */
 };
 
 /****************************************************************************
@@ -323,7 +325,7 @@ static void virtio_can_tx_free(FAR void *arg, FAR void *data)
 {
   FAR struct virtio_can_priv_s *priv = arg;
 
-  virtio_free_buf(priv->vdev, data);
+  mempool_release(&priv->txpool, data);
 }
 
 /****************************************************************************
@@ -348,7 +350,7 @@ static FAR struct iob_s *virtio_can_iobnext(FAR void *arg, uint16_t size,
  * Name: virtio_can_alloc
  *
  * Description:
- *   Supply a device-visible TX buffer; NULL falls back to the pool.
+ *   Supply a device-visible TX buffer; NULL when the TX pool is empty.
  *
  ****************************************************************************/
 
@@ -365,21 +367,67 @@ static FAR netpkt_t *virtio_can_alloc(FAR struct netdev_lowerhalf_s *dev,
       return NULL;
     }
 
-  fb = virtio_zalloc_buf(priv->vdev, VIRTIO_CAN_FRAMESZ, 16);
+  fb = mempool_tryallocate(&priv->txpool);
   if (fb == NULL)
     {
       return NULL;
     }
 
+  memset(fb, 0, VIRTIO_CAN_FRAMESZ);
+
   iob = iob_alloc_with_data(fb, VIRTIO_CAN_FRAMESZ, virtio_can_iobnext,
                             virtio_can_tx_free, priv);
   if (iob == NULL)
     {
-      virtio_free_buf(priv->vdev, fb);
+      virtio_can_tx_free(priv, fb);
       return NULL;
     }
 
   return (FAR netpkt_t *)iob;
+}
+
+/****************************************************************************
+ * Name: virtio_can_txpool_init
+ *
+ * Description:
+ *   Carve one TX frame buffer per TX ring entry out of the shared memory.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno on failure.
+ *
+ ****************************************************************************/
+
+static int virtio_can_txpool_init(FAR struct virtio_can_priv_s *priv)
+{
+  FAR struct mempool_s *pool = &priv->txpool;
+  size_t num = priv->vdev->vrings_info[VIRTIO_CAN_TXQ].vq->vq_nentries;
+  size_t size = num * MEMPOOL_REALBLOCKSIZE(VIRTIO_CAN_FRAMESZ) +
+                MEMPOOL_HEADER_SIZE;
+  FAR void *base;
+  int ret;
+
+  base = virtio_malloc_buf(priv->vdev, size, MM_ALIGN);
+  if (base == NULL)
+    {
+      vrtwarn("WARNING: no shared memory for the TX pool\n");
+      return -ENOMEM;
+    }
+
+  pool->initialbase = base;
+  pool->initialsize = size;
+  pool->blocksize   = VIRTIO_CAN_FRAMESZ;
+  pool->name        = "virtio-can-tx";
+
+  ret = mempool_init(pool);
+  if (ret < 0)
+    {
+      vrtwarn("WARNING: TX pool init failed\n");
+      virtio_free_buf(priv->vdev, base);
+      memset(pool, 0, sizeof(*pool));
+      return ret;
+    }
+
+  return 0;
 }
 
 /****************************************************************************
@@ -400,6 +448,15 @@ static void virtio_can_free_bufs(FAR struct virtio_can_priv_s *priv)
           netpkt_free(&priv->dev, buf->pkt, NETPKT_TX);
           buf->pkt = NULL;
         }
+    }
+
+  /* TX buffers still held by the stack keep the pool busy; those are left
+   * to the carveout teardown.
+   */
+
+  if (mempool_deinit(&priv->txpool) == OK)
+    {
+      virtio_free_buf(vdev, priv->txpool.initialbase);
     }
 
   for (i = 0; priv->rxfb != NULL && i < priv->rxnum; i++)
@@ -920,6 +977,12 @@ static int virtio_can_probe(FAR struct virtio_device *vdev)
           ret = -ENOMEM;
           goto err_with_vq;
         }
+    }
+
+  ret = virtio_can_txpool_init(priv);
+  if (ret < 0)
+    {
+      goto err_with_vq;
     }
 
   virtio_set_status(vdev, VIRTIO_CONFIG_STATUS_DRIVER_OK);
