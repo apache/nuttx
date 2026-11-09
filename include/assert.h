@@ -115,7 +115,7 @@
 #  define DEBUGVERIFY(f) _VERIFY(f, __DEBUG_ASSERT_FILE__, __DEBUG_ASSERT_LINE__)
 #else
 #  define DEBUGPANIC()
-#  define DEBUGASSERT(f) ((void)(1 || (f)))
+#  define DEBUGASSERT(f) ((void)(true || (f)))
 #  define DEBUGVERIFY(f) ((void)(f))
 #endif
 
