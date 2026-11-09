@@ -219,7 +219,6 @@ static size_t vhost_can_wire2frame(FAR struct vhost_can_priv_s *priv,
                                    FAR void **frame)
 {
   FAR struct canfd_frame *cfd;
-  uint64_t features;
   uint32_t flags;
   uint32_t canid;
   uint16_t len;
@@ -247,29 +246,20 @@ static size_t vhost_can_wire2frame(FAR struct vhost_can_priv_s *priv,
   canid = le32toh(out->can_id);
   len   = le16toh(out->length);
 
-  /* The negotiated set lives in the shared resource table; the cached
-   * vdev->features field is not maintained for the device role.
-   */
-
-  if (vhost_get_features(priv->hdev, &features) < 0)
-    {
-      return 0;
-    }
-
   /* Reject a frame type that was not negotiated, and an out of range
    * can_id or sdu length.  The spec forbids scheduling any of these.
+   * hdev->features holds the negotiated set, refreshed at probe.
    */
 
-  if ((features & (1ULL << ((flags & VIRTIO_CAN_FLAGS_FD) != 0 ?
-                            VIRTIO_CAN_F_CAN_FD :
-                            VIRTIO_CAN_F_CAN_CLASSIC))) == 0)
+  if (!vhost_has_feature(priv->hdev, (flags & VIRTIO_CAN_FLAGS_FD) != 0 ?
+                         VIRTIO_CAN_F_CAN_FD : VIRTIO_CAN_F_CAN_CLASSIC))
     {
       return 0;
     }
 
   if ((flags & VIRTIO_CAN_FLAGS_RTR) != 0 &&
       ((flags & VIRTIO_CAN_FLAGS_FD) != 0 ||
-       (features & (1ULL << VIRTIO_CAN_F_RTR_FRAMES)) == 0))
+       !vhost_has_feature(priv->hdev, VIRTIO_CAN_F_RTR_FRAMES)))
     {
       return 0;
     }
