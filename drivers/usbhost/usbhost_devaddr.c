@@ -37,6 +37,8 @@
 #include <nuttx/usb/usbhost.h>
 #include <nuttx/usb/usbhost_devaddr.h>
 
+#include "usbhost_procfs.h"
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -309,6 +311,8 @@ void usbhost_devaddr_destroy(FAR struct usbhost_hubport_s *hport,
       DEBUGASSERT(hport);
       devgen = usbhost_devaddr_gen(hport);
       DEBUGASSERT(devgen);
+
+      usbhost_procfs_remove(hport, devaddr);
 
       /* Get exclusive access to the root hub port device address data */
 

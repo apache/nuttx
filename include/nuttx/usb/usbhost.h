@@ -1406,7 +1406,7 @@ int usbhost_bthci_initialize(void);
 
 int usbhost_wlaninit(void);
 
-#ifdef CONFIG_USBHOST_ANNOUNCE
+#if defined(CONFIG_USBHOST_ANNOUNCE) || defined(CONFIG_USBHOST_PROCFS_STRINGS)
 /****************************************************************************
  * Name: usbhost_getstring
  *

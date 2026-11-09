@@ -46,6 +46,7 @@
 #include <nuttx/usb/usbhost_devaddr.h>
 
 #include "usbhost_composite.h"
+#include "usbhost_procfs.h"
 
 #ifdef CONFIG_USBHOST_CONFIGURATION_SELECTION
 #  include <nuttx/board.h>
@@ -467,7 +468,7 @@ static inline int usbhost_classbind(FAR struct usbhost_hubport_s *hport,
  * Public Functions
  ****************************************************************************/
 
-#ifdef CONFIG_USBHOST_ANNOUNCE
+#if defined(CONFIG_USBHOST_ANNOUNCE) || defined(CONFIG_USBHOST_PROCFS_STRINGS)
 /****************************************************************************
  * Name: usbhost_getstring
  *
@@ -588,6 +589,7 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
                       FAR struct usbhost_class_s **devclass)
 {
   FAR struct usb_ctrlreq_s *ctrlreq = NULL;
+  struct usb_devdesc_s devdesc;
   struct usbhost_id_s id;
   size_t maxlen;
   unsigned int cfglen;
@@ -723,7 +725,8 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
    * a device to support multiple, different classes.
    */
 
-  usbhost_devdesc((struct usb_devdesc_s *)buffer, &id);
+  memcpy(&devdesc, buffer, sizeof(devdesc));
+  usbhost_devdesc(&devdesc, &id);
 
   /* Assign a function address to the device connected to this port */
 
@@ -847,6 +850,8 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
   /* Some devices may require some delay before initialization */
 
   nxsched_usleep(100 * 1000);
+
+  usbhost_procfs_add(hport, ctrlreq, &devdesc, buffer, cfglen);
 
   /* Was the class identification information provided in the device
    * descriptor? Or do we need to find it in the interface descriptor(s)?

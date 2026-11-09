@@ -138,6 +138,65 @@ enumerating devices.
 **Examples**: ``drivers/usbhost/usbhost_cdcecm.c``,
 ``boards/arm/stm32h5/nucleo-h563zi/configs/nshusbnet/defconfig``.
 
+Device Information in procfs
+============================
+
+With ``CONFIG_USBHOST_PROCFS=y`` every enumerated device is listed under
+``/proc/usb``, in the layout Linux uses under ``/sys/bus/usb/devices``.
+
+Each device holding a USB address has a directory named
+``<bus>-<devpath>``, where ``devpath`` is the dot-separated path of port
+numbers from the root hub, as the host controller and the hubs number
+them::
+
+    nsh> ls /proc/usb
+    /proc/usb:
+     1-5.1/
+     1-5/
+     1-6/
+    nsh> cat /proc/usb/1-6/idVendor
+    0627
+
+The directory holds one file per attribute, with the names and value
+formats of Linux sysfs:
+
+=======================  ==================================================
+``busnum``               Bus number, the controller number plus one
+``devnum``               Device address
+``devpath``              Port path from the root hub, e.g. ``5.1``
+``speed``                ``1.5``, ``12``, ``480``, ``5000`` or ``10000``
+                         (Mbit/s), or ``unknown``
+``version``              ``bcdUSB``, e.g. ``2.00``
+``idVendor``             Vendor ID, four hex digits
+``idProduct``            Product ID, four hex digits
+``bcdDevice``            Device release, four hex digits
+``bDeviceClass``         Device class, two hex digits; likewise
+                         ``bDeviceSubClass`` and ``bDeviceProtocol``
+``bMaxPacketSize0``      Maximum packet size of endpoint 0
+``bNumConfigurations``   Number of configurations
+``bConfigurationValue``  Value of the active configuration
+``bNumInterfaces``       Interfaces of the active configuration
+``bmAttributes``         Attributes of the active configuration, hex
+``bMaxPower``            Maximum power of the active configuration, in mA
+``manufacturer``         Manufacturer string, if the device has one
+``product``              Product string, if the device has one
+``serial``               Serial number string, if the device has one
+``descriptors``          Binary: the device descriptor followed by the
+                         complete configuration descriptor of the active
+                         configuration, as read from the device
+=======================  ==================================================
+
+Every value but ``descriptors`` ends with a newline.  The strings are read
+in US English (language ID 0x0409) during enumeration, and only with
+``CONFIG_USBHOST_PROCFS_STRINGS=y``.
+
+A directory appears once the device is configured and is removed when its
+address is released; a file that is open at that time fails its reads
+from then on.  A device whose class is given in its device descriptor and
+that no class driver accepts releases its address during enumeration, so
+it is not listed.  Unlike Linux there are no root hub or interface
+directories, and ``/proc/usb`` only exists while a device is attached.
+
 USB Host Controller Drivers
 ===========================
 
