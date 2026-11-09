@@ -56,10 +56,11 @@ int vfscanf(FAR FILE *stream, FAR const IPTR char *fmt, va_list ap)
       n = lib_vscanf(&stdinstream.common, &lastc, fmt, ap);
 
       /* The lib_vscanf function reads always one character more, this
-       * character needs to be written back.
+       * character needs to be written back.  A negative value is the end
+       * of the input or an error, not a character.
        */
 
-      if (lastc != EOF)
+      if (lastc >= 0)
         {
           ungetc(lastc, stream);
         }
