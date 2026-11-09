@@ -220,10 +220,19 @@ static clock_t nxsched_cpu_scheduler(int cpu, clock_t ticks,
       sporadic->eventtime = ticks;
 
       /* Yes, check if the currently executing task has exceeded its
-       * budget.
+       * budget.  No time elapsed in the second pass after a context
+       * switch (and, with SMP, for the tasks of the other CPUs then):
+       * nothing to charge, only the time that is left.
        */
 
-      ret = nxsched_process_sporadic(rtcb, elapsed, noswitches);
+      if (elapsed > 0)
+        {
+          ret = nxsched_process_sporadic(rtcb, elapsed, noswitches);
+        }
+      else if (rtcb->timeslice > 0)
+        {
+          ret = rtcb->timeslice;
+        }
     }
 #endif
 
