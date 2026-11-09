@@ -63,7 +63,7 @@
       FAR struct list_node *__list = (list); \
       __list->prev = __list->next = __list; \
     } \
-  while(0)
+  while (false)
 
 #define list_clear_node(item) \
   do \
@@ -71,7 +71,7 @@
       FAR struct list_node *__item = (item); \
       __item->prev = __item->next = NULL; \
     } \
-  while (0)
+  while (false)
 
 #define list_is_head(list, item) ((list)->next == (item))
 #define list_is_tail(list, item) ((list)->prev == (item))
@@ -105,7 +105,7 @@
       __list->next->prev = __item; \
       __list->next       = __item; \
     } \
-  while (0)
+  while (false)
 
 #define list_add_before(entry, new_entry) list_add_tail(entry, new_entry)
 #define list_add_tail(list, item) \
@@ -118,7 +118,7 @@
       __list->prev->next = __item; \
       __list->prev       = __item; \
     } \
-  while (0)
+  while (false)
 
 #define list_delete_fast(item) \
   do \
@@ -127,7 +127,7 @@
       __item->next->prev = __item->prev; \
       __item->prev->next = __item->next; \
     } \
-  while (0)
+  while (false)
 
 #define list_delete(item) \
   do \
@@ -135,7 +135,7 @@
       list_delete_fast(item); \
       list_clear_node(item); \
     } \
-  while (0)
+  while (false)
 
 #define list_delete_init(item) \
   do \
@@ -143,7 +143,7 @@
       list_delete_fast(item); \
       list_initialize(item); \
     } \
-  while (0)
+  while (false)
 
 #define list_remove_head_type(list, type, member) \
   ({ \
@@ -315,7 +315,7 @@
      (__head)->prev->next = (__head); \
      (__item)->prev = (__list); \
    } \
- while (0)
+ while (false)
 
 /* Move all items from one list to another */
 
@@ -331,7 +331,7 @@
          list_split(from, (from)->next, to); \
        } \
    } \
- while (0)
+ while (false)
 
 /****************************************************************************
  * Inline Functions
