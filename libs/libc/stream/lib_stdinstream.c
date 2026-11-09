@@ -52,10 +52,23 @@ static int stdinstream_getc(FAR struct lib_instream_s *self)
     {
       self->nget++;
     }
-  else
+  else if (ferror(stream->handle))
     {
+      /* A read error: return the negated errno value, as the other
+       * streams do, but never zero or a positive value, which the caller
+       * would take for a character.
+       */
+
       ret = _NX_GETERRVAL(ret);
+      if (ret >= 0)
+        {
+          ret = EOF;
+        }
     }
+
+  /* At the end of the file, return EOF.  errno has no meaning there: it
+   * can be zero, or hold the value of an earlier call.
+   */
 
   return ret;
 }
