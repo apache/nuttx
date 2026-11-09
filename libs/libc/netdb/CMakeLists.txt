@@ -52,7 +52,9 @@ if(CONFIG_LIBC_NETDB)
 
   # Add async getaddrinfo (getaddrinfo_a) support
 
-  if(NOT CONFIG_DISABLE_PTHREAD AND CONFIG_CANCELLATION_POINTS)
+  if(NOT CONFIG_DISABLE_PTHREAD
+     AND CONFIG_CANCELLATION_POINTS
+     AND CONFIG_TLS_NCLEANUP GREATER 2)
     list(APPEND SRCS lib_getaddrinfo_a.c)
   endif()
 

@@ -38,7 +38,9 @@ CSRCS += lib_proto.c lib_protor.c
 
 ifneq ($(CONFIG_DISABLE_PTHREAD),y)
 ifeq ($(CONFIG_CANCELLATION_POINTS),y)
+ifeq ($(filter 0 1 2,$(CONFIG_TLS_NCLEANUP)),)
 CSRCS += lib_getaddrinfo_a.c
+endif
 endif
 endif
 
