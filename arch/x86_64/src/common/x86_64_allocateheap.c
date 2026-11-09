@@ -97,9 +97,9 @@ void up_allocate_heap(void **heap_start, size_t *heap_size)
 
 #ifdef CONFIG_ARCH_PGPOOL_PBASE
   *heap_size = (size_t)(CONFIG_ARCH_PGPOOL_PBASE -
-                        (hstart - X86_64_LOAD_OFFSET - 1));
+                        (hstart - X86_64_LOAD_OFFSET));
 #else
   *heap_size = (size_t)(X86_64_PGPOOL_BASE -
-                        (hstart - X86_64_LOAD_OFFSET - 1));
+                        (hstart - X86_64_LOAD_OFFSET));
 #endif
 }
