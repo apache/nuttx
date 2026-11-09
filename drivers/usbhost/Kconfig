@@ -120,6 +120,36 @@ config USBHOST_WAITER_STACKSIZE
 
 endif # USBHOST_WAITER
 
+config USBHOST_PROCFS
+	bool "USB host procfs support"
+	default n
+	depends on FS_PROCFS_REGISTER
+	---help---
+		List every enumerated device under /proc/usb/<bus>-<devpath>/, one
+		file per attribute with the names and formats of Linux sysfs, and
+		its device and configuration descriptors in the descriptors file.
+		This is the data source of the lsusb command.
+
+if USBHOST_PROCFS
+
+config USBHOST_PROCFS_STRINGS
+	bool "Read manufacturer, product and serial strings"
+	default y
+	---help---
+		Read the manufacturer, product and serial number string
+		descriptors (language 0x0409) during enumeration and show them in
+		/proc/usb/<bus>-<devpath>/.  This costs up to three additional
+		control transfers per device.
+
+config USBHOST_PROCFS_STRLEN
+	int "Maximum cached string length"
+	default 64
+	depends on USBHOST_PROCFS_STRINGS
+	---help---
+		Strings longer than this are truncated.
+
+endif # USBHOST_PROCFS
+
 config USBHOST_HUB
 	bool "USB Hub Support"
 	default n
