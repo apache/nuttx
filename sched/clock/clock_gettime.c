@@ -93,12 +93,17 @@ static clock_t clock_process_runtime(FAR struct tcb_s *tcb)
 
 int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
 {
+  struct timespec ts;
   int ret = 0;
 
   if (tp == NULL)
     {
       return -EINVAL;
     }
+
+  /* Get the time into ts, and write tp only at the end, with no lock held:
+   * tp can be a bad address of the caller.
+   */
 
   if (clock_id == CLOCK_MONOTONIC || clock_id == CLOCK_BOOTTIME)
     {
@@ -107,14 +112,14 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
        * while no timeout is armed on SCHED_TICKLESS.
        */
 
-      clock_systime_timespec(tp);
+      clock_systime_timespec(&ts);
 
 #ifndef CONFIG_CLOCK_TIMEKEEPING
       {
         irqstate_t flags;
 
         flags = spin_lock_irqsave(&g_basetime_lock);
-        clock_timespec_add(&g_monotonic_basetime, tp, tp);
+        clock_timespec_add(&g_monotonic_basetime, &ts, &ts);
         spin_unlock_irqrestore(&g_basetime_lock, flags);
       }
 #endif
@@ -124,7 +129,7 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
 #ifndef CONFIG_CLOCK_TIMEKEEPING
       irqstate_t flags;
 
-      clock_systime_timespec(tp);
+      clock_systime_timespec(&ts);
 
       /* Add the base time to this.  The base time is the time-of-day
        * setting.  When added to the elapsed time since the time-of-day
@@ -132,10 +137,10 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
        */
 
       flags = spin_lock_irqsave(&g_basetime_lock);
-      clock_timespec_add(&g_basetime, tp, tp);
+      clock_timespec_add(&g_basetime, &ts, &ts);
       spin_unlock_irqrestore(&g_basetime_lock, flags);
 #else
-      clock_timekeeping_get_wall_time(tp);
+      clock_timekeeping_get_wall_time(&ts);
 #endif
     }
 #ifdef CONFIG_PTP_CLOCK
@@ -149,7 +154,7 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
           return ret;
         }
 
-      ret = file_ioctl(filep, PTP_CLOCK_GETTIME, tp);
+      ret = file_ioctl(filep, PTP_CLOCK_GETTIME, &ts);
       file_put(filep);
     }
 #endif
@@ -173,11 +178,11 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
         {
           if (clock_type == CLOCK_PROCESS_CPUTIME_ID)
             {
-              perf_convert(clock_process_runtime(tcb), tp);
+              perf_convert(clock_process_runtime(tcb), &ts);
             }
           else if (clock_type == CLOCK_THREAD_CPUTIME_ID)
             {
-              perf_convert(nxsched_critmon_runtime(tcb), tp);
+              perf_convert(nxsched_critmon_runtime(tcb), &ts);
             }
           else
             {
@@ -196,6 +201,11 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
 #else
       ret = -EINVAL;
 #endif
+    }
+
+  if (ret >= 0)
+    {
+      *tp = ts;
     }
 
   return ret;
