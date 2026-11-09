@@ -202,12 +202,12 @@
  * fixed MPU regions at build-time.
  */
 
-#define REGION_DEVICE_ATTR                                \
-  {                                                       \
-    /* AP, XN, SH */                                      \
-    .rbar = NOT_EXEC | P_RW_U_NA_MSK | NON_SHAREABLE_MSK, \
-    /* Cache-ability */                                   \
-    .mair_idx = MPU_MAIR_INDEX_DEVICE,                    \
+#define REGION_DEVICE_ATTR                                           \
+  {                                                                  \
+    /* AP, XN, SH */                                                 \
+    .rbar = (uint8_t)(NOT_EXEC | P_RW_U_NA_MSK | NON_SHAREABLE_MSK), \
+    /* Cache-ability */                                              \
+    .mair_idx = MPU_MAIR_INDEX_DEVICE,                               \
   }
 
 #ifdef CONFIG_SMP
@@ -216,49 +216,49 @@
 # define SHAREABLE_MSK NON_SHAREABLE_MSK
 #endif
 
-#define REGION_RW_NA_ATTR                             \
-  {                                                   \
-    /* AP, XN, SH */                                  \
-    .rbar = NOT_EXEC | P_RW_U_NA_MSK | SHAREABLE_MSK, \
-    /* Cache-ability */                               \
-    .mair_idx = MPU_MAIR_INDEX_SRAM,                  \
+#define REGION_RW_NA_ATTR                                        \
+  {                                                              \
+    /* AP, XN, SH */                                             \
+    .rbar = (uint8_t)(NOT_EXEC | P_RW_U_NA_MSK | SHAREABLE_MSK), \
+    /* Cache-ability */                                          \
+    .mair_idx = MPU_MAIR_INDEX_SRAM,                             \
   }
-#define REGION_RW_RW_ATTR                             \
-  {                                                   \
-    /* AP, XN, SH */                                  \
-    .rbar = NOT_EXEC | P_RW_U_RW_MSK | SHAREABLE_MSK, \
-    /* Cache-ability */                               \
-    .mair_idx = MPU_MAIR_INDEX_SRAM,                  \
+#define REGION_RW_RW_ATTR                                        \
+  {                                                              \
+    /* AP, XN, SH */                                             \
+    .rbar = (uint8_t)(NOT_EXEC | P_RW_U_RW_MSK | SHAREABLE_MSK), \
+    /* Cache-ability */                                          \
+    .mair_idx = MPU_MAIR_INDEX_SRAM,                             \
   }
-#define REGION_RO_RO_ATTR                             \
-  {                                                   \
-    /* AP, XN, SH */                                  \
-    .rbar = NOT_EXEC | P_RO_U_RO_MSK | SHAREABLE_MSK, \
-    /* Cache-ability */                               \
-    .mair_idx = MPU_MAIR_INDEX_SRAM,                  \
+#define REGION_RO_RO_ATTR                                        \
+  {                                                              \
+    /* AP, XN, SH */                                             \
+    .rbar = (uint8_t)(NOT_EXEC | P_RO_U_RO_MSK | SHAREABLE_MSK), \
+    /* Cache-ability */                                          \
+    .mair_idx = MPU_MAIR_INDEX_SRAM,                             \
   }
-#define REGION_RO_NA_ATTR                             \
+#define REGION_RO_NA_ATTR                                        \
+  {                                                              \
+    /* AP, XN, SH */                                             \
+    .rbar = (uint8_t)(NOT_EXEC | P_RO_U_NA_MSK | SHAREABLE_MSK), \
+    /* Cache-ability */                                          \
+    .mair_idx = MPU_MAIR_INDEX_SRAM,                             \
+  }
+
+#define REGION_KTEXT_ATTR                             \
   {                                                   \
     /* AP, XN, SH */                                  \
-    .rbar = NOT_EXEC | P_RO_U_NA_MSK | SHAREABLE_MSK, \
     /* Cache-ability */                               \
+    .rbar = (uint8_t)(P_RO_U_NA_MSK | SHAREABLE_MSK), \
     .mair_idx = MPU_MAIR_INDEX_SRAM,                  \
   }
 
-#define REGION_KTEXT_ATTR                  \
-  {                                        \
-    /* AP, XN, SH */                       \
-    /* Cache-ability */                    \
-    .rbar = P_RO_U_NA_MSK | SHAREABLE_MSK, \
-    .mair_idx = MPU_MAIR_INDEX_SRAM,       \
-  }
-
-#define REGION_UTEXT_ATTR                  \
-  {                                        \
-    /* AP, XN, SH */                       \
-    .rbar = P_RO_U_RO_MSK | SHAREABLE_MSK, \
-    /* Cache-ability */                    \
-    .mair_idx = MPU_MAIR_INDEX_SRAM,       \
+#define REGION_UTEXT_ATTR                             \
+  {                                                   \
+    /* AP, XN, SH */                                  \
+    .rbar = (uint8_t)(P_RO_U_RO_MSK | SHAREABLE_MSK), \
+    /* Cache-ability */                               \
+    .mair_idx = MPU_MAIR_INDEX_SRAM,                  \
   }
 
 #ifdef CONFIG_ARCH_STACK_PROTECT
