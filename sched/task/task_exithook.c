@@ -356,83 +356,71 @@ static inline void nxtask_signalparent(FAR struct tcb_s *ctcb, int status)
 #endif
 
 /****************************************************************************
- * Name: nxtask_exitwakeup
+ * Name: nxtask_saveexitstatus
  *
  * Description:
- *   Wakeup any tasks waiting for this task to exit
+ *   Record the exit status for a task waiting in waitpid()
  *
  ****************************************************************************/
 
 #if defined(CONFIG_SCHED_WAITPID) && !defined(CONFIG_SCHED_HAVE_PARENT)
-static inline void nxtask_exitwakeup(FAR struct tcb_s *tcb, int status)
+static inline void nxtask_saveexitstatus(FAR struct tcb_s *tcb,
+                                            int status)
 {
   FAR struct task_group_s *group = tcb->group;
   irqstate_t flags;
-  int nwaiters;
 
   flags = spin_lock_irqsave_nopreempt(&group->tg_lock);
 
-  /* Have we already left the group? */
+  /* Only tasks (and kernel threads) return valid status.  tg_statloc is
+   * not nullified here, so no other task can register for the status
+   * before the waiters are woken.
+   */
 
-  if (group)
+#ifndef CONFIG_DISABLE_PTHREAD
+  if ((atomic_read(&tcb->flags) & TCB_FLAG_TTYPE_MASK) !=
+      TCB_FLAG_TTYPE_PTHREAD)
+#endif
     {
-      /* Only tasks (and kernel threads) return valid status.  Record the
-       * exit status when the task exists.  The group, however, may still
-       * be executing.
-       */
-
-#ifndef CONFIG_DISABLE_PTHREAD
-      if ((atomic_read(&tcb->flags) & TCB_FLAG_TTYPE_MASK) !=
-          TCB_FLAG_TTYPE_PTHREAD)
-#endif
+      if (group->tg_statloc != NULL)
         {
-          /* Report the exit status.  We do not nullify tg_statloc here
-           * because we want to prevent other tasks from registering for
-           * the return status.  There is only one task per task group,
-           * there for, this logic should execute exactly once in the
-           * lifetime of the task group.
-           *
-           * "If more than one thread is suspended in waitpid() awaiting
-           *  termination of the same process, exactly one thread will
-           *  return the process status at the time of the target process
-           *  termination."
-           *
-           *  Hmmm.. what do we return to the others?
-           */
-
-          if (group->tg_statloc != NULL)
-            {
-              *group->tg_statloc = status << 8;
-            }
-        }
-
-      /* Is this the last thread in the group? */
-
-#ifndef CONFIG_DISABLE_PTHREAD
-      if (sq_is_singular(&group->tg_members))
-#endif
-        {
-          /* Yes.. Wakeup any tasks waiting for this task to exit */
-
-          group->tg_statloc   = NULL;
-          group->tg_waitflags = 0;
-          nwaiters = group->tg_nwaiters;
-
-          while (nwaiters > 0)
-            {
-              nwaiters--;
-
-              /* Wake up the thread */
-
-              nxsem_post(&group->tg_exitsem);
-            }
+          *group->tg_statloc = status << 8;
         }
     }
 
   spin_unlock_irqrestore_nopreempt(&group->tg_lock, flags);
 }
+
+/****************************************************************************
+ * Name: nxtask_exitwakeup
+ *
+ * Description:
+ *   Wakeup any tasks waiting for this task group to exit
+ *
+ ****************************************************************************/
+
+static inline void nxtask_exitwakeup(FAR struct task_group_s *group)
+{
+  irqstate_t flags;
+  int nwaiters;
+
+  flags = spin_lock_irqsave_nopreempt(&group->tg_lock);
+
+  group->tg_statloc   = NULL;
+  group->tg_waitflags = 0;
+  nwaiters = group->tg_nwaiters;
+
+  while (nwaiters > 0)
+    {
+      nwaiters--;
+      nxsem_post(&group->tg_exitsem);
+    }
+
+  spin_unlock_irqrestore_nopreempt(&group->tg_lock, flags);
+}
 #else
-#  define nxtask_exitwakeup(tcb, status)
+#  define nxtask_saveexitstatus(tcb, status)
+#  define nxtask_exitwakeup(group)
 #endif
 
 /****************************************************************************
@@ -520,9 +508,11 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
 
   nxtask_signalparent(tcb, status);
 
-  /* Wakeup any tasks waiting for this task to exit */
+  /* Record the exit status for waitpid(); the waiters are woken only
+   * after the group has been left and its files closed.
+   */
 
-  nxtask_exitwakeup(tcb, status);
+  nxtask_saveexitstatus(tcb, status);
 
   sched_unlock();
 
@@ -556,14 +546,18 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
    * status (no zombies here!)
    */
 
-#if defined(CONFIG_SCHED_HAVE_PARENT) && defined(HAVE_GROUP_MEMBERS)
+  /* group_leave() decides "last" under tg_lock, so exactly one exiting
+   * member notifies, and only after the files are closed.
+   */
+
   if (group_leave(tcb))
     {
+#if defined(CONFIG_SCHED_HAVE_PARENT) && defined(HAVE_GROUP_MEMBERS)
       nxtask_groupexit_notify(tcb->group);
-    }
 #else
-  group_leave(tcb);
+      nxtask_exitwakeup(tcb->group);
 #endif
+    }
 
   /* Release the task's PID sequence should align with
    * nx_pthread_exit, with in critical_section and after exit hook.
