@@ -459,8 +459,26 @@ static void virtio_can_rx_free(FAR void *arg, FAR void *data)
 static void virtio_can_rx_ready(FAR struct virtqueue *vq)
 {
   FAR struct virtio_can_priv_s *priv = vq->vq_dev->priv;
+  FAR spinlock_t *lock = &priv->vqlock[VIRTIO_CAN_RXQ];
+  FAR uint8_t *fb;
 
-  virtqueue_disable_cb_lock(vq, &priv->vqlock[VIRTIO_CAN_RXQ]);
+  /* A stopped controller receives nothing: recycle what the device
+   * delivered and keep the callback armed, so no worker is woken while
+   * the interface is down and the ring never fills up.
+   */
+
+  if (!IFF_IS_UP(priv->dev.netdev.d_flags))
+    {
+      while ((fb = virtqueue_get_buffer_lock(vq, NULL, NULL, lock)) != NULL)
+        {
+          virtio_can_rx_post(priv, fb);
+          NETDEV_RXDROPPED(&priv->dev.netdev);
+        }
+
+      return;
+    }
+
+  virtqueue_disable_cb_lock(vq, lock);
   netdev_lower_rxready(&priv->dev);
 }
 
