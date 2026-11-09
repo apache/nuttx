@@ -358,12 +358,24 @@ config MTDLOG_BREAD_FALLBACK
 
 config MTDLOG_IRQ_SUPPORT
 	bool "Allow mtdlog access from interrupt context"
-	default y
+	default n
 	depends on MTDLOG
 	---help---
-		Enable used spinlock (IRQ-safe, flash I/O runs with IRQs disabled).
-		disable it used nxmutex lock. Disable if mtdlog is never
-		accessed from an interrupt handler.
+		Select the lock that serializes mtdlog access.
+
+		If disabled (default), mtdlog uses an nxmutex. Interrupts stay
+		enabled during flash I/O and the lower-half MTD driver may sleep
+		(e.g. usleep or a rwsem while polling erase/write completion).
+		mtdlog can then only be accessed from thread context.
+
+		If enabled, mtdlog uses spin_lock_irqsave so it can be accessed
+		from interrupt context. Interrupts stay disabled for the whole
+		flash operation, which can last for a full block erase. Only
+		enable this if mtdlog really must be accessed from an interrupt
+		handler AND the underlying MTD driver never sleeps or blocks
+		while the lock is held. Otherwise the holder can be switched out
+		with the spinlock held and another caller on the same CPU will
+		spin with interrupts disabled forever.
 
 comment "MTD Device Drivers"
 
