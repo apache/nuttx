@@ -32,8 +32,7 @@
 #include <fcntl.h>
 #include <assert.h>
 #include <limits.h>
-#include <net/if.h>
-#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include <termios.h>
@@ -42,8 +41,6 @@
 #include <nuttx/drivers/rpmsgdev.h>
 #include <nuttx/input/mouse.h>
 #include <nuttx/mtd/mtd.h>
-#include <nuttx/net/ioctl.h>
-#include <nuttx/power/battery_ioctl.h>
 #include <nuttx/video/fb.h>
 
 #include "inode/inode.h"
@@ -304,31 +301,6 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
 {
   switch (cmd)
     {
-      case FIONBIO:
-      case FIONWRITE:
-      case FIONREAD:
-      case FIONSPACE:
-      case FBIOGET_POWER:
-      case BATIOC_CURRENT:
-      case BATIOC_VOLTAGE:
-      case BATIOC_TEMPERATURE:
-      case BATIOC_INPUT_CURRENT:
-      case BATIOC_STATE:
-      case BATIOC_CAPACITY:
-      case BATIOC_CHIPID:
-      case BATIOC_GET_PROTOCOL:
-        return sizeof(int);
-
-      case BATIOC_ONLINE:
-        return sizeof(bool);
-
-      case FIOC_FILEPATH:
-        return PATH_MAX;
-
-      case TUNSETIFF:
-      case TUNGETIFF:
-        return sizeof(struct ifreq);
-
       case FBIOSET_POWER:
       case TCDRN:
       case TCFLSH:
@@ -340,35 +312,10 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
       case BIOC_FREESECT:
       case BIOC_FLUSH:
       case MTDIOC_BULKERASE:
+#ifdef CONFIG_AUDIO
+      case AUDIOIOC_HWRESET:
+#endif
         return 0;
-
-      case TCGETS:
-      case TCSETS:
-        return sizeof(struct termios);
-
-      case FIOC_SETLK:
-      case FIOC_GETLK:
-      case FIOC_SETLKW:
-        return sizeof(struct flock);
-
-      case BIOC_XIPBASE:
-        return sizeof(uintptr_t);
-
-      case BIOC_PARTINFO:
-        return sizeof(struct partition_info_s);
-
-      case BIOC_BLKSSZGET:
-        return sizeof(blksize_t);
-
-      case MTDIOC_ERASESTATE:
-        return sizeof(uint8_t);
-
-      case MTDIOC_PROTECT:
-      case MTDIOC_UNPROTECT:
-        return sizeof(struct mtd_protect_s);
-
-      case BATIOC_OPERATE:
-        return sizeof(struct batio_operate_msg_s);
 
       case MSIOC_VENDOR:
         {
@@ -399,17 +346,10 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
 #endif
 
 #ifdef CONFIG_AUDIO
-      case AUDIOIOC_HWRESET:
-        return 0;
-
-      case AUDIOIOC_GETBUFFERINFO:
-      case AUDIOIOC_SETBUFFERINFO:
-        return sizeof(struct ap_buffer_info_s);
-
-      case AUDIOIOC_GETAUDIOINFO:
-        return sizeof(struct audio_info_s);
-
+      case AUDIOIOC_DUMP:
       case AUDIOIOC_SETPARAMTER:
+#endif
+      case MTDIOC_SWITCH_BOOT:
         {
           size_t len;
 
@@ -422,10 +362,8 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
           return ioctl_arglen_add(1, len);
         }
 
-#endif
-
       default:
-        return -ENOTTY;
+        return _IOC_SIZE(cmd) == 0 ? -ENOTTY : _IOC_SIZE(cmd);
     }
 }
 
