@@ -205,6 +205,16 @@ int aio_fsync(int op, FAR struct aiocb *aiocbp)
       return ERROR;
     }
 
+  /* aio_fsync() ignores every aiocb member except aio_fildes and
+   * aio_sigevent, so the caller may leave aio_reqprio/aio_offset with any
+   * value.  Normalize them so that aio_error(), whose aio_reqprio/aio_offset
+   * checks are meant for aio_read()/aio_write(), reports the real fsync
+   * status instead of EINVAL.
+   */
+
+  aiocbp->aio_reqprio = 0;
+  aiocbp->aio_offset  = 0;
+
   /* The result -EINPROGRESS means that the transfer has not yet completed */
 
   sigwork_init(&aiocbp->aio_sigwork);
