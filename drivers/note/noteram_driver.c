@@ -50,6 +50,7 @@
 #include <nuttx/nuttx.h>
 #include <nuttx/panic_notifier.h>
 #include <nuttx/ratelimit.h>
+#include <nuttx/semaphore.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/streams.h>
 #include <nuttx/queue.h>
@@ -113,6 +114,9 @@ struct noteram_driver_s
   dq_queue_t poll_list;     /* Registered poll users list */
   rspinlock_t lock;
   atomic_t poll_ref;        /* Poll notify in-flight reference */
+  atomic_t drain_waiters;   /* Drain waiters registered under drv->lock */
+  sem_t drain_sem;          /* Zeroed == count-0 semaphore (SEM_PRIO_NONE
+                             * is 0); wakes teardown draining poll_ref */
 #if CONFIG_DRIVERS_NOTERAM_POLLTIMEOUT_MS > 0
   struct wdog_s wdog;
 #endif
@@ -257,6 +261,28 @@ static void noteram_driver_initialize(void)
 #  define noteram_driver_initialize()
 #endif
 
+/****************************************************************************
+ * Name: noteram_drain_done
+ ****************************************************************************/
+
+static void noteram_drain_done(FAR struct noteram_driver_s *drv)
+{
+  int waiters = atomic_read(&drv->drain_waiters);
+
+  /* One post per registered waiter.  A waiter registers while holding
+   * drv->lock and reads poll_ref in the same lock hold, so any walk
+   * whose decrement that read did not observe is serialized after the
+   * registration: its exit posts one wakeup for this waiter whether it
+   * is already blocked or not.  Quiet systems bank nothing; a surplus
+   * post only costs a later waiter one no-op loop pass.
+   */
+
+  while (waiters-- > 0)
+    {
+      nxsem_post(&drv->drain_sem);
+    }
+}
+
 #if CONFIG_DRIVERS_NOTERAM_POLLTIMEOUT_MS > 0
 static inline_function
 void noteram_timeout_reset(FAR struct noteram_driver_s *drv)
@@ -300,6 +326,8 @@ static void noteram_timeout_handler(wdparm_t arg)
   atomic_sub(&drv->poll_ref, 1);
 
   rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+
+  noteram_drain_done(drv);
   noteram_timeout_reset(drv);
 }
 #else
@@ -715,14 +743,29 @@ int noteram_close(FAR struct file *filep)
     {
       irqstate_t flags;
 
+      /* The drain must finish: close is the last context that can take
+       * this ctx off poll_list.  A pending cancellation only makes the
+       * wait return without blocking -- the same bounded retry as the
+       * poll path; teardown never depends on the wait succeeding.
+       */
+
       flags = rspin_lock_irqsave_notrace(&drv->lock);
+
+      /* Register under the lock, before reading poll_ref: every walk
+       * whose decrement the read below does not observe is serialized
+       * after the registration, so its exit posts one wakeup for us.
+       */
+
+      atomic_add(&drv->drain_waiters, 1);
 
       while (atomic_read(&drv->poll_ref) > 0)
         {
           rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-          sched_yield();
+          nxsem_wait_uninterruptible(&drv->drain_sem);
           flags = rspin_lock_irqsave_notrace(&drv->lock);
         }
+
+      atomic_sub(&drv->drain_waiters, 1);
 
       ctx->pfd = NULL;
       dq_rem(&ctx->poll_node, &drv->poll_list);
@@ -987,7 +1030,6 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                         bool setup)
 {
-  int ret = 0;
   FAR struct inode *inode;
   FAR struct noteram_driver_s *drv;
   FAR struct noteram_dump_context_s *ctx;
@@ -1009,12 +1051,28 @@ static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
   flags = rspin_lock_irqsave_notrace(&drv->lock);
 
+  /* Register under the lock, before reading poll_ref: every walk whose
+   * decrement the read below does not observe is serialized after the
+   * registration, so its exit posts one wakeup for us.
+   */
+
+  atomic_add(&drv->drain_waiters, 1);
+
   while (atomic_read(&drv->poll_ref) > 0)
     {
       rspin_unlock_irqrestore_notrace(&drv->lock, flags);
-      sched_yield();
+
+      /* A failed wait (cancellation pending) neither blocks nor
+       * consumes a wakeup: retry until the in-flight walk confirmed
+       * under the lock exits.  The cancellation stays pending for the
+       * next cancellation point up the caller's stack.
+       */
+
+      nxsem_wait_uninterruptible(&drv->drain_sem);
       flags = rspin_lock_irqsave_notrace(&drv->lock);
     }
+
+  atomic_sub(&drv->drain_waiters, 1);
 
   if (setup)
     {
@@ -1046,7 +1104,7 @@ static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
   noteram_timeout_reset(drv);
 
-  return ret;
+  return OK;
 }
 
 /****************************************************************************
@@ -1148,6 +1206,13 @@ static void noteram_add(FAR struct note_driver_s *driver,
         }
 
       atomic_sub(&drv->poll_ref, 1);
+      rspin_unlock_irqrestore_notrace(&drv->lock, flags);
+
+      /* Post only after the unlock: a woken higher-priority waiter must
+       * never spin on drv->lock held by a walker it just preempted.
+       */
+
+      noteram_drain_done(drv);
     }
 
 out:
@@ -1927,6 +1992,7 @@ noteram_initialize_with_buffer(FAR const char *devname,
 
   drv->overwrite = overwrite;
   dq_init(&drv->poll_list);
+  nxsem_init(&drv->drain_sem, 0, 0);
 
   if (regnote)
     {
