@@ -40,12 +40,6 @@
 #include "sim_internal.h"
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#define HOSTFS_RETRY_DELAY_US 10000
-
-/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -199,21 +193,23 @@ static int host_ioctl_fcntl(int fd, int request, unsigned long arg)
   hostlock.l_len = lock->l_len;
   hostlock.l_pid = lock->l_pid;
 
-  for (; ; )
-    {
-      ret = fcntl(fd, request == NUTTX_FIOC_GETLK ? F_GETLK : F_SETLK,
-                  &hostlock);
-      if (ret >= 0 || request != NUTTX_FIOC_SETLKW ||
-          (errno != EAGAIN && errno != EACCES))
-        {
-          break;
-        }
+  /* Do not wait for F_SETLKW here: hostfs tries again, so that a signal
+   * can end the wait.
+   */
 
-      usleep(HOSTFS_RETRY_DELAY_US);
-    }
-
+  ret = fcntl(fd, request == NUTTX_FIOC_GETLK ? F_GETLK : F_SETLK,
+              &hostlock);
   if (ret < 0)
     {
+      /* The lock is busy: POSIX allows EACCES or EAGAIN.  Give the NuttX
+       * value, the host value can differ (macOS).
+       */
+
+      if (errno == EACCES || errno == EAGAIN)
+        {
+          return -NUTTX_EAGAIN;
+        }
+
       return host_errno_convert(-errno);
     }
 

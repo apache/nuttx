@@ -43,10 +43,17 @@
 #include <nuttx/fs/fat.h>
 #include <nuttx/fs/ioctl.h>
 #include <nuttx/fs/hostfs.h>
+#include <nuttx/signal.h>
 
 #include "inode/inode.h"
 #include "hostfs.h"
 #include "fs_heap.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#define HOSTFS_RETRY_DELAY_US       10000
 
 /****************************************************************************
  * Private Types
@@ -596,9 +603,36 @@ static int hostfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       return ret;
     }
 
-  /* Call our internal routine to perform the ioctl */
+  /* Call our internal routine to perform the ioctl.  The host does not
+   * wait for a lock, so try F_SETLKW again until the lock is free.
+   */
 
-  ret = host_ioctl(hf->fd, cmd, arg);
+  for (; ; )
+    {
+      ret = host_ioctl(hf->fd, cmd, arg);
+      if (cmd != FIOC_SETLKW || ret != -EAGAIN)
+        {
+          break;
+        }
+
+      /* Do not hold the lock of the mount during the wait.  A signal ends
+       * the wait with -EINTR, a cancel with -ECANCELED.
+       */
+
+      nxmutex_unlock(&fs->fs_lock);
+      ret = nxsig_usleep(HOSTFS_RETRY_DELAY_US);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      ret = nxmutex_lock(&fs->fs_lock);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
   if (ret < 0)
     {
       switch (cmd)
