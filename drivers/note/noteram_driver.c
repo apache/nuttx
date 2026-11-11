@@ -431,6 +431,17 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         }
         break;
 
+      /* NOTE_COMMIT
+       *      - Persist the caller's read position across reboot by
+       *        advancing the reboot-persistent cons_tail to it
+       *        Argument: Ignored
+       */
+
+      case NOTE_COMMIT:
+        ring_mpmc_skipto(drv->ring, ctx->stream.pos);
+        ret = OK;
+        break;
+
       /* NOTE_GETOVERWRITE
        *      - Get overwrite mode
        *        Argument: A writable pointer to unsigned int

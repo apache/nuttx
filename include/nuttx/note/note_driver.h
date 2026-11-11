@@ -376,10 +376,15 @@
  * NOTE_CLEARSTATS
  *              - Clear cumulative note statistics counters
  *                Argument: Ignored (0)
+ * NOTE_COMMIT
+ *              - Persist the caller's read position across reboot by
+ *                advancing the reboot-persistent cons_tail to it
+ *                Argument: Ignored (0)
  */
 
 #define NOTE_GETSTATS                    _NOTEIOC(0x17)
 #define NOTE_CLEARSTATS                  _NOTEIOC(0x18)
+#define NOTE_COMMIT                      _NOTEIOC(0x19)
 
 /* Overwrite mode definitions */
 
