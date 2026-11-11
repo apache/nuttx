@@ -194,6 +194,7 @@ static void tricore_trap_panic(uint32_t cls, uint32_t tid, void *regs)
 static void tricore_defaulttrap(enum tricore_trap_class_e cls, uint32_t tid,
                                 void *context)
 {
+  context = tricore_csa2addr(((uintptr_t *)context)[REG_LPCXI]);
   tricore_trap_alert(cls, tid, context);
   tricore_trap_panic(cls, tid, context);
 }
