@@ -63,9 +63,11 @@
 #ifdef CONFIG_ARCH_RV32
 #  define REGLOAD   __STR(lw)
 #  define REGSTORE  __STR(sw)
+#  define REGSC     __STR(sc.w)
 #else
 #  define REGLOAD   __STR(ld)
 #  define REGSTORE  __STR(sd)
+#  define REGSC     __STR(sc.d)
 #endif
 
 /* This is the value used to mark the stack for subsequent stack monitoring
