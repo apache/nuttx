@@ -54,7 +54,7 @@
 #if defined(CONFIG_STACK_COLORATION) && CONFIG_ARCH_INTERRUPTSTACK > 15
 static inline void tricore_color_intstack(void)
 {
-  uint32_t *ptr = (uint32_t *)up_get_intstackbase(up_cpu_index());
+  uint32_t *ptr = (uint32_t *)up_get_intstackbase(this_cpu());
   ssize_t size;
 
   for (size = (CONFIG_ARCH_INTERRUPTSTACK & ~15);
