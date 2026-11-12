@@ -94,7 +94,8 @@ time_t weak_function up_rtc_time(void)
     {
       struct rtc_time rtctime;
 
-      if (g_rtc_lower->ops->rdtime(g_rtc_lower, &rtctime) == 0)
+      if (g_rtc_lower->ops->rdtime != NULL &&
+          g_rtc_lower->ops->rdtime(g_rtc_lower, &rtctime) == 0)
         {
           time = timegm((FAR struct tm *)&rtctime);
         }
@@ -131,6 +132,11 @@ int weak_function up_rtc_gettime(FAR struct timespec *tp)
         {
           0
         };
+
+      if (g_rtc_lower->ops->rdtime == NULL)
+        {
+          return -ENOSYS;
+        }
 
       ret = g_rtc_lower->ops->rdtime(g_rtc_lower, &rtctime);
       if (ret == 0)
@@ -175,6 +181,11 @@ int weak_function up_rtc_getdatetime(FAR struct tm *tp)
   if (g_rtc_lower != NULL)
     {
       struct rtc_time rtctime;
+
+      if (g_rtc_lower->ops->rdtime == NULL)
+        {
+          return -ENOSYS;
+        }
 
       ret = g_rtc_lower->ops->rdtime(g_rtc_lower, &rtctime);
       if (ret == 0)
@@ -224,6 +235,11 @@ int weak_function up_rtc_getdatetime_with_subseconds(FAR struct tm *tp,
           0
         };
 
+      if (g_rtc_lower->ops->rdtime == NULL)
+        {
+          return -ENOSYS;
+        }
+
       ret = g_rtc_lower->ops->rdtime(g_rtc_lower, &rtctime);
       if (ret == 0)
         {
@@ -258,6 +274,11 @@ int weak_function up_rtc_settime(FAR const struct timespec *tp)
   if (g_rtc_lower != NULL)
     {
       struct rtc_time rtctime;
+
+      if (g_rtc_lower->ops->settime == NULL)
+        {
+          return -ENOSYS;
+        }
 
       gmtime_r(&tp->tv_sec, (FAR struct tm *)&rtctime);
 #if defined(CONFIG_RTC_HIRES) || defined(CONFIG_ARCH_HAVE_RTC_SUBSECONDS)
