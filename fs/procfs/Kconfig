@@ -185,9 +185,11 @@ config FS_PROCFS_PREALLOC_LEVEL0
 		Number of statically pre-allocated slots for procfs top-level
 		directory operations (opendir /proc). When set to a non-zero
 		value, opendir("/proc") will use pre-allocated buffers instead
-		of dynamic heap allocation. If all slots are in use or
-		g_npidhash exceeds LEVEL0_MAX_PIDS, opendir will fail with
-		ENOMEM.
+		of dynamic heap allocation. If all slots are in use, or the
+		pid hash table has grown beyond FS_PROCFS_LEVEL0_MAX_PIDS,
+		opendir falls back to heap allocation.
+
+		With BMP, each CPU has its own set of slots.
 
 		Set to 0 to use dynamic allocation (original behavior).
 		Typical value: 2~4 for systems requiring zero dynamic allocation
@@ -198,9 +200,12 @@ config FS_PROCFS_LEVEL0_MAX_PIDS
 	default PID_INITIAL_COUNT
 	depends on FS_PROCFS_PREALLOC_LEVEL0 > 0
 	---help---
-		Maximum number of PIDs that can be stored in each pre-allocated
-		level0 slot. Should be set to cover the expected maximum number
-		of concurrent tasks. If g_npidhash grows beyond this at runtime,
-		opendir("/proc") will fail with ENOMEM.
+		Capacity in PIDs of each pre-allocated level0 slot. It is
+		compared against the pid hash table size (g_npidhash), not the
+		number of live tasks, so it must be >= the initial table size:
+		PID_INITIAL_COUNT, doubled until it exceeds NCPUS when
+		NCPUS > PID_INITIAL_COUNT. If the table grows beyond this value
+		at runtime (more concurrent tasks than the pid hash table size),
+		opendir("/proc") falls back to heap allocation.
 
 endif # FS_PROCFS
