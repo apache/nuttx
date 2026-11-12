@@ -302,6 +302,22 @@ return_from_exception:
   REGLOAD    s0, REG_EPC(sp)      /* restore sepc */
   csrw       CSR_EPC, s0
 
+#ifdef CONFIG_ARCH_RV_ISA_A
+  /* Clear the load reservation of this hart.  The code that ran before can
+   * have left one: a thread that was preempted between its lr and sc, or a
+   * compare-and-swap that failed and branched over its sc.  The context
+   * that runs now can be between its own lr and sc on the same address:
+   * its sc must not succeed with a reservation that it did not make (it
+   * would store a value that it computed from an old load).  The RISC-V
+   * unprivileged specification asks for a store-conditional to a scratch
+   * word at a preemptive context switch.  The scratch word is REG_EPC of
+   * the context: if the store succeeds, it stores the value that is there.
+   */
+
+  addi       s1, sp, REG_EPC
+  REGSC      zero, s0, (s1)
+#endif
+
   REGLOAD    s0, REG_INT_CTX(sp)  /* restore status */
   csrw       CSR_STATUS, s0
 #ifdef CONFIG_ARCH_RV_HAVE_CLIC
