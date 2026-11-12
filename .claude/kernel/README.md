@@ -12,6 +12,7 @@
 | `nuttx-coding` | `kernel:nuttx-coding` | 同步原语（spinlock / mutex / semaphore / atomic）与异步模式（work_queue 等）选型与评审 |
 | `lockfree-queue` | `kernel:lockfree-queue` | 多核无锁队列（SPSC / MPSC / SPMC / MPMC / Ring）选型、性能分析与代码审查 |
 | `port-thirdparty-lib` | `kernel:port-thirdparty-lib` | 开源三方库移植到 Vela/NuttX 的完整流程（目录规划、构建系统、头文件适配） |
+| `fs-community-sync` | `kernel:fs-community-sync` | 文件系统社区上下行同步：按 Apache 规范提 PR、本地测试通过才上传、在同步工作总表认领与登记状态和链接 |
 
 驱动与子系统开发见同一 marketplace 的 `driver` 插件。
 
