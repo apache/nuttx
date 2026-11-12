@@ -169,7 +169,7 @@
                   (dest_cpu) * TRICORE_SRC_SPACING)
 
 #ifdef CONFIG_ARCH_IRQPRIO
-#  define TRICORE_SCHEDIRQ TRICORE_GPSR2IRQ(up_this_cpu(), up_this_cpu())
+#  define TRICORE_SCHEDIRQ TRICORE_GPSR2IRQ(up_cpu_index(), up_cpu_index())
 #endif
 
 /* TriCore interrupt priority range, higher value means higher priority. */

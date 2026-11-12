@@ -1402,7 +1402,7 @@ void mpu_set_active_set(unsigned int set)
 void mpu_initialize(const struct mpu_region_s *table, size_t count)
 {
   const struct mpu_region_s *conf;
-  unsigned int cpu = this_cpu();
+  unsigned int cpu = up_cpu_index();
   unsigned int region;
   int set;
   int index;

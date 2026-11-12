@@ -75,7 +75,7 @@ void up_initial_state(struct tcb_s *tcb)
 
   if (tcb->pid == IDLE_PROCESS_ID)
     {
-      up_cpu_idlestack(up_cpu_index(), tcb,
+      up_cpu_idlestack(this_cpu(), tcb,
                        CONFIG_IDLETHREAD_STACKSIZE);
       tricore_set_tls_info((uintptr_t)tcb->stack_alloc_ptr +
                            sizeof(struct tls_info_s));
