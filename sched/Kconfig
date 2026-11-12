@@ -522,7 +522,7 @@ config NCPUS
 	default 1
 	range 1 32
 	---help---
-		Number of physical CPU cores the image supports.
+		Number of logical CPU cores the image supports.
 
 		SMP    : a single scheduler drives all of them and tasks migrate
 		         freely between cores.

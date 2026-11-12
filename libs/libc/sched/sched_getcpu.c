@@ -39,8 +39,8 @@
  * Name: sched_getcpu
  *
  * Description:
- *    sched_getcpu() returns the number of the CPU on which the calling
- *    thread is currently executing.
+ *    sched_getcpu() returns the logical number of the CPU on which the
+ *    calling thread is currently executing.
  *
  *    The return CPU number is guaranteed to be valid only at the time of
  *    the call.  Unless the CPU affinity has been fixed using
@@ -63,7 +63,7 @@
 
 int sched_getcpu(void)
 {
-  return up_cpu_index();  /* Does not fail */
+  return this_cpu();  /* Does not fail */
 }
 
 #endif /* CONFIG_ARCH_SCHED_GETCPU_USER_ACCESS */
