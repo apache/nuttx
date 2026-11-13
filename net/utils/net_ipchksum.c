@@ -88,7 +88,8 @@ uint16_t ipv4_upperlayer_header_chksum(FAR struct net_driver_s *dev,
 
   /* Sum IP source and destination addresses. */
 
-  return chksum(sum, (FAR uint8_t *)&ipv4->srcipaddr, 2 * sizeof(in_addr_t));
+  sum = chksum(sum, (FAR uint8_t *)ipv4->srcipaddr, sizeof(in_addr_t));
+  return chksum(sum, (FAR uint8_t *)ipv4->destipaddr, sizeof(in_addr_t));
 }
 
 /****************************************************************************
@@ -207,8 +208,9 @@ uint16_t ipv6_upperlayer_header_chksum(FAR struct net_driver_s *dev,
 
   /* Sum IP source and destination addresses. */
 
-  return chksum(sum, (FAR uint8_t *)&ipv6->srcipaddr,
-                2 * sizeof(net_ipv6addr_t));
+  sum = chksum(sum, (FAR uint8_t *)ipv6->srcipaddr, sizeof(net_ipv6addr_t));
+  return chksum(sum, (FAR uint8_t *)ipv6->destipaddr,
+                sizeof(net_ipv6addr_t));
 }
 
 /****************************************************************************
