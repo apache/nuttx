@@ -268,6 +268,15 @@ static inline void tcp_readahead(struct tcp_recvfrom_s *pstate)
        */
 
       recvlen = iob_copyout(pstate->ir_buffer, iob, pstate->ir_buflen, 0);
+      if (recvlen <= 0)
+        {
+          /* Nothing copied out, stop rather than spin on the same IOB. */
+
+          nerr("ERROR: read-ahead copy failed: %d (of %u)\n",
+               recvlen, iob->io_pktlen);
+          break;
+        }
+
       ninfo("Received %d bytes (of %d)\n", recvlen, iob->io_pktlen);
 
       /* Update the accumulated size of the data read */
