@@ -612,6 +612,12 @@ static int vhost_crypto_process_cipher(
   uint32_t len;
   int ret;
 
+  crde->crd_alg = virtio_crypto_get_cipher_alg(data->header.algo);
+  if (crde->crd_alg < 0)
+    {
+      return crde->crd_alg;
+    }
+
   if (data->header.opcode == VIRTIO_CRYPTO_CIPHER_ENCRYPT)
     {
       crde->crd_flags |= CRD_F_ENCRYPT;
@@ -704,6 +710,12 @@ static int vhost_crypto_process_hash(
   FAR void *buf;
   uint32_t len;
   int ret;
+
+  crda->crd_alg = virtio_crypto_get_hash_alg(data->header.algo);
+  if (crda->crd_alg < 0)
+    {
+      return crda->crd_alg;
+    }
 
   crp->crp_sid = sess->tid;
   crp->crp_desc = crda;

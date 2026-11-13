@@ -271,28 +271,40 @@ static int rpmsg_crypto_dispatch(
     FAR struct rpmsg_crypto_process_s *msg,
     FAR struct rpmsg_crypto_process_s *rsp, uint32_t rsplen)
 {
+  int ret;
+
   rcsdata->ept = ept;
   rcsdata->rxbuf = msg;
   rcsdata->rsplen = rsplen;
 
   if (msg->data.header.flag & CRYPTO_F_CBIMM)
     {
-      /* Async path: hold rx buffer, set callback, let ISR send response */
+      /* Async path: hold rx buffer, set callback, let ISR send response.
+       * A request that never reached a driver gets no callback, so it is
+       * answered here.
+       */
 
       rcsdata->rsp = rsp;
       rcsdata->crp.crp_flags |= CRYPTO_F_CBIMM;
       rcsdata->crp.crp_callback = rpmsg_crypto_done_cb;
       rcsdata->crp.crp_opaque = rcsdata;
       rpmsg_hold_rx_buffer(ept, msg);
-      crypto_invoke(&rcsdata->crp);
+      ret = crypto_invoke(&rcsdata->crp);
+      if (ret < 0)
+        {
+          rcsdata->rsp = NULL;
+          rsp->header.result = ret;
+          rpmsg_send_nocopy(ept, rsp, rsplen);
+          rpmsg_release_rx_buffer(ept, msg);
+        }
     }
   else
     {
       /* Sync path: invoke and send response directly */
 
       rcsdata->crp.crp_flags &= ~CRYPTO_F_CBIMM;
-      crypto_invoke(&rcsdata->crp);
-      rsp->header.result = rcsdata->crp.crp_etype;
+      ret = crypto_invoke(&rcsdata->crp);
+      rsp->header.result = ret < 0 ? ret : rcsdata->crp.crp_etype;
       rpmsg_send_nocopy(ept, rsp, rsplen);
     }
 

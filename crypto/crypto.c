@@ -730,51 +730,24 @@ found:
 
 int crypto_invoke(FAR struct cryptop *crp)
 {
-  FAR struct cryptodesc *crd;
-  uint64_t nid;
   uint32_t hid;
   int error;
 
-  /* Sanity checks. */
+  /* Sanity checks. A request that cannot reach a driver fails here, in
+   * the return value; crp_etype carries what the driver reports.
+   */
 
-  if (crp == NULL)
+  if (crp == NULL || crp->crp_desc == NULL || crypto_drivers == NULL)
     {
       return -EINVAL;
     }
 
-  /* A stateless op has no session; its descriptors pick the driver. */
-
-  if (crp->crp_flags & CRYPTO_F_STATELESS)
-    {
-      return crypto_invoke_stateless(crp);
-    }
-
   nxmutex_lock(&g_crypto_lock);
-  if (crp->crp_desc == NULL || crypto_drivers == NULL)
-    {
-      crp->crp_etype = -EINVAL;
-      nxmutex_unlock(&g_crypto_lock);
-      return 0;
-    }
-
   hid = (crp->crp_sid >> 32) & 0xffffffff;
-  if (hid >= crypto_drivers_num)
+  if (hid >= crypto_drivers_num || crypto_drivers[hid].cc_process == NULL)
     {
       nxmutex_unlock(&g_crypto_lock);
-      goto migrate;
-    }
-
-  if (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_CLEANUP)
-    {
-      nxmutex_unlock(&g_crypto_lock);
-      crypto_freesession(crp->crp_sid);
-      goto migrate;
-    }
-
-  if (crypto_drivers[hid].cc_process == NULL)
-    {
-      nxmutex_unlock(&g_crypto_lock);
-      goto migrate;
+      return -ENODEV;
     }
 
   crypto_drivers[hid].cc_operations++;
@@ -782,39 +755,8 @@ int crypto_invoke(FAR struct cryptop *crp)
   nxmutex_unlock(&g_crypto_lock);
 
   error = crypto_drivers[hid].cc_process(crp);
-  if (error)
-    {
-      if (error == -ERESTART)
-        {
-          /* Unregister driver and migrate session. */
 
-          crypto_unregister(hid, CRYPTO_ALGORITHM_MAX + 1);
-          goto migrate;
-        }
-      else
-        {
-          crp->crp_etype = error;
-        }
-    }
-
-  return 0;
-
-migrate:
-
-  /* Migrate session. */
-
-  for (crd = crp->crp_desc; crd->crd_next; crd = crd->crd_next)
-    {
-      crd->CRD_INI.cri_next = &(crd->crd_next->CRD_INI);
-    }
-
-  if (crypto_newsession(&nid, &(crp->crp_desc->CRD_INI), 0) == 0)
-    {
-      crp->crp_sid = nid;
-    }
-
-  crp->crp_etype = -EAGAIN;
-  return 0;
+  return error;
 }
 
 int crypto_getfeat(FAR int *featp)
