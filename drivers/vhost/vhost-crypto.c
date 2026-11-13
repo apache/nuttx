@@ -548,6 +548,7 @@ static int vhost_crypto_process_cipher(
   FAR struct cryptop *crp = &sess->u.sym.crp;
   FAR void *buf;
   uint32_t len;
+  int ret;
 
   crde->crd_alg = virtio_crypto_get_cipher_alg(data->header.algo);
   if (crde->crd_alg < 0)
@@ -620,7 +621,13 @@ static int vhost_crypto_process_cipher(
 
   crp->crp_dst = buf;
 
-  return crypto_invoke(crp);
+  ret = crypto_invoke(crp);
+  if (ret == 0)
+    {
+      ret = crp->crp_etype;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -640,6 +647,7 @@ static int vhost_crypto_process_hash(
   FAR struct cryptop *crp = &sess->u.sym.crp;
   FAR void *buf;
   uint32_t len;
+  int ret;
 
   crda->crd_alg = virtio_crypto_get_hash_alg(data->header.algo);
   if (crda->crd_alg < 0)
@@ -691,7 +699,13 @@ static int vhost_crypto_process_hash(
       crda->crd_flags |= CRD_F_UPDATE;
     }
 
-  return crypto_invoke(crp);
+  ret = crypto_invoke(crp);
+  if (ret == 0)
+    {
+      ret = crp->crp_etype;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -712,6 +726,7 @@ static int vhost_crypto_process_mac(
   FAR struct cryptop *crp = &sess->u.sym.crp;
   FAR void *buf;
   uint32_t len;
+  int ret;
 
   if (crda->crd_alg == CRYPTO_AES_128_CMAC ||
       crda->crd_alg == CRYPTO_AES_256_CMAC)
@@ -766,7 +781,13 @@ static int vhost_crypto_process_mac(
       crda->crd_flags |= CRD_F_UPDATE;
     }
 
-  return crypto_invoke(crp);
+  ret = crypto_invoke(crp);
+  if (ret == 0)
+    {
+      ret = crp->crp_etype;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
