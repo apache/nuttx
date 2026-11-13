@@ -110,10 +110,7 @@ void nx_pthread_exit(FAR void *exit_value)
   if ((atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING) &
        TCB_FLAG_EXIT_PROCESSING) != 0)
     {
-      for (; ; )
-        {
-          usleep(1000);
-        }
+      nxsched_park_task(tcb);
     }
 
   /* A thread leaving on its own must have dropped every reference it
