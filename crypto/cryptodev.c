@@ -146,6 +146,8 @@ static int csefree(FAR struct csession *);
 static int cryptodev_op(FAR struct fcrypt *,
                         FAR struct csession *,
                         FAR struct crypt_op *);
+static int cryptodev_check_alg(FAR const struct session_op *sop,
+                               FAR bool *txform, FAR bool *thash);
 static int cryptodev_cancel(FAR struct fcrypt *, uint32_t);
 static int cryptodevop_cb(FAR struct cryptop *);
 static int cryptodev_getopstatus(FAR struct fcrypt *,
@@ -329,68 +331,10 @@ static int cryptof_ioctl(FAR struct file *filep,
     {
       case CIOCGSESSION:
         sop = (FAR struct session_op *)arg;
-        switch (sop->cipher)
+        error = cryptodev_check_alg(sop, &txform, &thash);
+        if (error < 0)
           {
-            case 0:
-              break;
-            case CRYPTO_3DES_CBC:
-            case CRYPTO_BLF_CBC:
-            case CRYPTO_CAST_CBC:
-            case CRYPTO_AES_CBC:
-            case CRYPTO_AES_192_CBC:
-            case CRYPTO_AES_256_CBC:
-            case CRYPTO_AES_CMAC:
-            case CRYPTO_AES_CTR:
-            case CRYPTO_AES_CTR_SSH:
-            case CRYPTO_AES_XTS:
-            case CRYPTO_AES_GCM_16:
-            case CRYPTO_AES_OFB:
-            case CRYPTO_AES_CFB_8:
-            case CRYPTO_AES_CFB_128:
-            case CRYPTO_CHACHA20:
-            case CRYPTO_CHACHA20_DJB:
-            case CRYPTO_CHACHA20_POLY1305:
-            case CRYPTO_NULL:
-              txform = true;
-              break;
-            default:
-              return -EINVAL;
-          }
-
-        switch (sop->mac)
-          {
-            case 0:
-              break;
-            case CRYPTO_MD5_HMAC:
-            case CRYPTO_SHA1_HMAC:
-            case CRYPTO_RIPEMD160_HMAC:
-            case CRYPTO_SHA2_224_HMAC:
-            case CRYPTO_SHA2_256_HMAC:
-            case CRYPTO_SHA2_384_HMAC:
-            case CRYPTO_SHA2_512_HMAC:
-            case CRYPTO_AES_128_GMAC:
-            case CRYPTO_AES_192_GMAC:
-            case CRYPTO_AES_256_GMAC:
-            case CRYPTO_AES_128_CMAC:
-            case CRYPTO_AES_256_CMAC:
-            case CRYPTO_CHACHA20_POLY1305_MAC:
-            case CRYPTO_MD5:
-            case CRYPTO_POLY1305:
-            case CRYPTO_RIPEMD160:
-            case CRYPTO_SHA1:
-            case CRYPTO_SHA2_224:
-            case CRYPTO_SHA2_256:
-            case CRYPTO_SHA2_384:
-            case CRYPTO_SHA2_512:
-            case CRYPTO_CRC8:
-            case CRYPTO_CRC16:
-            case CRYPTO_CRC32:
-            case CRYPTO_PBKDF2_HMAC_SHA1:
-            case CRYPTO_PBKDF2_HMAC_SHA256:
-              thash = true;
-              break;
-            default:
-              return -EINVAL;
+            return error;
           }
 
         bzero(&crie, sizeof(crie));
@@ -510,6 +454,79 @@ static int cryptof_ioctl(FAR struct file *filep,
     }
 
   return error;
+}
+
+static int cryptodev_check_alg(FAR const struct session_op *sop,
+                               FAR bool *txform, FAR bool *thash)
+{
+  *txform = false;
+  *thash = false;
+
+  switch (sop->cipher)
+    {
+      case 0:
+        break;
+      case CRYPTO_3DES_CBC:
+      case CRYPTO_BLF_CBC:
+      case CRYPTO_CAST_CBC:
+      case CRYPTO_AES_CBC:
+      case CRYPTO_AES_192_CBC:
+      case CRYPTO_AES_256_CBC:
+      case CRYPTO_AES_CMAC:
+      case CRYPTO_AES_CTR:
+      case CRYPTO_AES_CTR_SSH:
+      case CRYPTO_AES_XTS:
+      case CRYPTO_AES_GCM_16:
+      case CRYPTO_AES_OFB:
+      case CRYPTO_AES_CFB_8:
+      case CRYPTO_AES_CFB_128:
+      case CRYPTO_CHACHA20:
+      case CRYPTO_CHACHA20_DJB:
+      case CRYPTO_CHACHA20_POLY1305:
+      case CRYPTO_NULL:
+        *txform = true;
+        break;
+      default:
+        return -EINVAL;
+    }
+
+  switch (sop->mac)
+    {
+      case 0:
+        break;
+      case CRYPTO_MD5_HMAC:
+      case CRYPTO_SHA1_HMAC:
+      case CRYPTO_RIPEMD160_HMAC:
+      case CRYPTO_SHA2_224_HMAC:
+      case CRYPTO_SHA2_256_HMAC:
+      case CRYPTO_SHA2_384_HMAC:
+      case CRYPTO_SHA2_512_HMAC:
+      case CRYPTO_AES_128_GMAC:
+      case CRYPTO_AES_192_GMAC:
+      case CRYPTO_AES_256_GMAC:
+      case CRYPTO_AES_128_CMAC:
+      case CRYPTO_AES_256_CMAC:
+      case CRYPTO_CHACHA20_POLY1305_MAC:
+      case CRYPTO_MD5:
+      case CRYPTO_POLY1305:
+      case CRYPTO_RIPEMD160:
+      case CRYPTO_SHA1:
+      case CRYPTO_SHA2_224:
+      case CRYPTO_SHA2_256:
+      case CRYPTO_SHA2_384:
+      case CRYPTO_SHA2_512:
+      case CRYPTO_CRC8:
+      case CRYPTO_CRC16:
+      case CRYPTO_CRC32:
+      case CRYPTO_PBKDF2_HMAC_SHA1:
+      case CRYPTO_PBKDF2_HMAC_SHA256:
+        *thash = true;
+        break;
+      default:
+        return -EINVAL;
+    }
+
+  return OK;
 }
 
 static int cryptodev_op(FAR struct fcrypt *fcr,
