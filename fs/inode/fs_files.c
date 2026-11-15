@@ -189,7 +189,12 @@ retry:
       return 0;
     }
 
-  if (CONFIG_NFILE_DESCRIPTORS_PER_BLOCK * row > OPEN_MAX)
+  /* A row is needed when its first descriptor is below OPEN_MAX.  The last
+   * row can go past OPEN_MAX when the row size does not divide it: the
+   * allocation keeps every descriptor below the limit.
+   */
+
+  if (CONFIG_NFILE_DESCRIPTORS_PER_BLOCK * (row - 1) >= OPEN_MAX)
     {
       fdlist_dump(list);
       return -EMFILE;
