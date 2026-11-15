@@ -1128,6 +1128,15 @@ ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
       offset += response.count;
       bufptr += response.count;
       buflen -= response.count;
+
+      /* Fewer bytes than asked: the end of the file.  Another request
+       * would only return 0.
+       */
+
+      if (response.count < request.count)
+        {
+          break;
+        }
     }
 
   return nread ? nread : ret;
