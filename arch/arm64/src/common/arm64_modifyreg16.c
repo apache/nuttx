@@ -51,7 +51,7 @@ static spinlock_t g_modifyreg_lock = SP_UNLOCKED;
  *
  ****************************************************************************/
 
-void modifyreg16(unsigned int addr, uint16_t clearbits, uint16_t setbits)
+void modifyreg16(uintptr_t addr, uint16_t clearbits, uint16_t setbits)
 {
   irqstate_t flags;
   uint16_t   regval;
