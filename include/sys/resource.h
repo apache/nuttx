@@ -70,8 +70,9 @@
 #define RLIMIT_SIGPENDING 13        /* Limit on queued signals */
 #define RLIMIT_RTPRIO   14          /* Limit on RT tasks priority */
 #define RLIMIT_RTTIME   15          /* Limit on timeout for RT tasks (us) */
+#define RLIMIT_MSGQUEUE 16          /* Limit on bytes in message queues */
 
-#define RLIM_NLIMITS    16          /* Limits of all supported kinds */
+#define RLIM_NLIMITS    17          /* Limits of all supported kinds */
 
 #if defined(CONFIG_FS_LARGEFILE)
 #  define RLIM_INFINITY    UINT64_MAX /* No limit */

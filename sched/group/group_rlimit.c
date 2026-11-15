@@ -143,6 +143,7 @@ int getrlimit(int resource, FAR struct rlimit *rlp)
       case RLIMIT_NPROC:
       case RLIMIT_LOCKS:
       case RLIMIT_SIGPENDING:
+      case RLIMIT_MSGQUEUE:
         rlp->rlim_cur = RLIM_INFINITY;
         rlp->rlim_max = RLIM_INFINITY;
         break;
