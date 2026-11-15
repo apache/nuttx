@@ -169,7 +169,7 @@ int nxsig_kill_target(pid_t pid)
         {
           ret = 1;
         }
-      else if ((tflags & TCB_FLAG_REAPED) == 0 && tcb->group != NULL)
+      else if ((tflags & (TCB_FLAG_REAPED | TCB_FLAG_GROUP_LEFT)) == 0)
         {
           ret = 0;
         }

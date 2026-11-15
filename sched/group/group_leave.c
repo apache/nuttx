@@ -245,6 +245,12 @@ void group_leave(FAR struct tcb_s *tcb)
         }
 #endif
 
+      /* tcb->group stays valid until the TCB is released, so kill() needs
+       * this mark to see that the thread has left its group.
+       */
+
+      atomic_or(&tcb->shared_flags, TCB_FLAG_GROUP_LEFT);
+
       if (release)
         {
           /* Yes.. Release all of the resource held by the task group */
