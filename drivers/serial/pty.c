@@ -304,6 +304,47 @@ static int pty_pipe(FAR struct pty_devpair_s *devpair)
 }
 
 /****************************************************************************
+ * Name: pty_reopen
+ *
+ * Description:
+ *   Open the pipe ends of one side of the pair again, on the pipes of the
+ *   other side: the last close of that side closed them while the other
+ *   side stayed open.
+ *
+ ****************************************************************************/
+
+static int pty_reopen(FAR struct pty_dev_s *dev, FAR struct pty_dev_s *peer)
+{
+  struct file end;
+  int ret;
+
+  /* The read end of the pipe that the peer writes to.  file_dup2() opens
+   * the pipe again with the access mode of the source file, so give it a
+   * copy of the peer's end with the access mode of this end.
+   */
+
+  end = peer->pd_sink;
+  end.f_oflags = O_RDONLY | O_CLOEXEC;
+  ret = file_dup2(&end, &dev->pd_src);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* The write end of the pipe that the peer reads from */
+
+  end = peer->pd_src;
+  end.f_oflags = O_WRONLY | O_CLOEXEC;
+  ret = file_dup2(&end, &dev->pd_sink);
+  if (ret < 0)
+    {
+      file_close(&dev->pd_src);
+    }
+
+  return ret;
+}
+
+/****************************************************************************
  * Name: pty_open
  ****************************************************************************/
 
@@ -374,6 +415,16 @@ static int pty_open(FAR struct file *filep)
       /* Yes, create the internal pipe */
 
       ret = pty_pipe(devpair);
+    }
+  else if (dev->pd_src.f_inode == NULL)
+    {
+      /* The last close of this side closed its pipe ends while the other
+       * side stayed open: a slave opened again after its last close.
+       * Open the ends again on the pipes of the other side.
+       */
+
+      ret = pty_reopen(dev, dev->pd_master ? &devpair->pp_slave :
+                                             &devpair->pp_master);
     }
 
   /* Increment the count of open references on the driver */
