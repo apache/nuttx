@@ -57,7 +57,7 @@ static mutex_t g_crypto_lock = NXMUTEX_INITIALIZER;
  * Private Functions
  ****************************************************************************/
 
-/* Pick the driver for a session; called with
+/* Pick the driver for a session or a stateless op; called with
  * g_crypto_lock held. Returns the driver id, or -1 if none fits.
  */
 
@@ -185,6 +185,64 @@ static int crypto_select_driver(FAR struct cryptoini *cri, int hard)
   while (turn < 2 || (turn == 2 && !hard));
 
   return hid2;
+}
+
+/* Link the cryptoini embedded in each descriptor into a chain and give
+ * its head; a driver is selected from it.
+ */
+
+static FAR struct cryptoini *crypto_desc_ini(FAR struct cryptop *crp)
+{
+  FAR struct cryptodesc *crd;
+
+  for (crd = crp->crp_desc; crd->crd_next != NULL; crd = crd->crd_next)
+    {
+      crd->CRD_INI.cri_next = &crd->crd_next->CRD_INI;
+    }
+
+  crd->CRD_INI.cri_next = NULL;
+  return &crp->crp_desc->CRD_INI;
+}
+
+/* Run a stateless op: pick a driver from its descriptors and hand it the
+ * request. A negative return means it never reached a driver; otherwise
+ * the driver must finish the op before returning (outputs written,
+ * crp_etype set) so the caller can collect the result at once.
+ */
+
+static int crypto_invoke_stateless(FAR struct cryptop *crp)
+{
+  FAR struct cryptoini *ini;
+  int hid;
+
+  ini = crypto_desc_ini(crp);
+  ini->cri_cap |= CRYPTOCAP_F_STATELESS;
+
+  nxmutex_lock(&g_crypto_lock);
+  hid = crypto_select_driver(ini, 1);
+  if (hid < 0)
+    {
+      nxmutex_unlock(&g_crypto_lock);
+      return -ENOTSUP;
+    }
+
+  /* The selector only checks cc_newsession; reject a driver without
+   * cc_process the same way crypto_invoke() does for sessions.
+   */
+
+  if (crypto_drivers[hid].cc_process == NULL)
+    {
+      nxmutex_unlock(&g_crypto_lock);
+      return -ENODEV;
+    }
+
+  crypto_drivers[hid].cc_operations++;
+  crypto_drivers[hid].cc_bytes += crp->crp_ilen;
+  nxmutex_unlock(&g_crypto_lock);
+
+  crp->crp_sid = (uint64_t)hid << 32;
+  crp->crp_etype = 0;
+  return crypto_drivers[hid].cc_process(crp);
 }
 
 /****************************************************************************
@@ -677,6 +735,13 @@ int crypto_invoke(FAR struct cryptop *crp)
   if (crp == NULL)
     {
       return -EINVAL;
+    }
+
+  /* A stateless op has no session; its descriptors pick the driver. */
+
+  if (crp->crp_flags & CRYPTO_F_STATELESS)
+    {
+      return crypto_invoke_stateless(crp);
     }
 
   nxmutex_lock(&g_crypto_lock);

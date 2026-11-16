@@ -179,6 +179,8 @@ static void cryptodev_req_copyout(FAR struct crypt_op *cop,
 static int cryptodev_dispatch(FAR struct cryptop *crp);
 static int cryptodev_dispatch_async(FAR struct fcrypt *fcr,
                                     FAR struct cryptodev_req *req);
+static int cryptodev_stateless(FAR struct fcrypt *,
+                               FAR struct crypt_stateless *);
 static int cryptodev_cancel(FAR struct fcrypt *, uint32_t);
 static int cryptodevop_cb(FAR struct cryptop *);
 static int cryptodev_getopstatus(FAR struct fcrypt *,
@@ -452,6 +454,9 @@ static int cryptof_ioctl(FAR struct file *filep,
           }
 
         error = cryptodev_op(fcr, cse, cop);
+        break;
+      case CIOCCRYPTSTATELESS:
+        error = cryptodev_stateless(fcr, (FAR struct crypt_stateless *)arg);
         break;
       case CIOCCRYPTRET:
         error = cryptodev_getopstatus(fcr, (FAR struct crypt_op *)arg);
@@ -860,6 +865,57 @@ static int cryptodev_dispatch_async(FAR struct fcrypt *fcr,
     }
 
   return OK;
+}
+
+/****************************************************************************
+ * Name: cryptodev_stateless
+ *
+ * Description:
+ *   Run one complete op without a session, built from the session_op and
+ *   crypt_op the caller passes together. It completes inside the ioctl.
+ *
+ ****************************************************************************/
+
+static int cryptodev_stateless(FAR struct fcrypt *fcr,
+                               FAR struct crypt_stateless *cst)
+{
+  FAR struct session_op *sop = &cst->sop;
+  FAR struct crypt_op *cop = &cst->cop;
+  FAR struct cryptodev_req *req;
+  bool txform;
+  bool thash;
+  int error;
+
+  /* A stateless op is one whole operation and gives its result at once,
+   * so the streaming flags do not apply.
+   */
+
+  cop->flags &= ~(COP_FLAG_UPDATE | COP_FLAG_UPDATE_AAD);
+
+  error = cryptodev_check_alg(sop, &txform, &thash);
+  if (error < 0)
+    {
+      return error;
+    }
+
+  req = cryptodev_req_alloc(cop);
+  if (req == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  cryptodev_req_copyin(req, cop);
+  cryptodev_build_op(req, sop, cop, txform, thash, 0);
+  req->crp.crp_flags |= CRYPTO_F_STATELESS;
+
+  error = crypto_invoke(&req->crp);
+  if (error >= 0)
+    {
+      cryptodev_req_copyout(cop, &req->crp);
+    }
+
+  cryptodev_req_free(&req->crp);
+  return error;
 }
 
 static int cryptodev_op(FAR struct fcrypt *fcr,

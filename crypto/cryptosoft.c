@@ -114,6 +114,12 @@ struct swcr_rsa_s
 #endif /* CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO */
 
 /****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static int swcr_process_stateless(FAR struct cryptop *crp);
+
+/****************************************************************************
  * Private Data
  ****************************************************************************/
 
@@ -2344,6 +2350,11 @@ int swcr_process(struct cryptop *crp)
       goto done;
     }
 
+  if (crp->crp_flags & CRYPTO_F_STATELESS)
+    {
+      return swcr_process_stateless(crp);
+    }
+
   lid = crp->crp_sid & 0xffffffff;
   if (lid >= swcr_sesnum || lid == 0 || swcr_sessions[lid] == NULL)
     {
@@ -2499,6 +2510,86 @@ done:
 /* HMAC over msg with the schedule of a PBKDF2 session: the ipad and
  * opad states were captured at setkey, so an iteration restores one
  * instead of rebuilding it.
+
+/* Whether alg is run by swcr_hash()/swcr_authcompute(), which absorb data
+ * only on CRD_F_UPDATE and write the digest on the next call.
+ */
+
+static bool swcr_is_digest(int alg)
+{
+  switch (alg)
+    {
+      case CRYPTO_MD5_HMAC:
+      case CRYPTO_SHA1_HMAC:
+      case CRYPTO_RIPEMD160_HMAC:
+      case CRYPTO_SHA2_224_HMAC:
+      case CRYPTO_SHA2_256_HMAC:
+      case CRYPTO_SHA2_384_HMAC:
+      case CRYPTO_SHA2_512_HMAC:
+      case CRYPTO_MD5:
+      case CRYPTO_POLY1305:
+      case CRYPTO_RIPEMD160:
+      case CRYPTO_SHA1:
+      case CRYPTO_SHA2_224:
+      case CRYPTO_SHA2_256:
+      case CRYPTO_SHA2_384:
+      case CRYPTO_SHA2_512:
+      case CRYPTO_CRC8:
+      case CRYPTO_CRC16:
+      case CRYPTO_CRC32:
+        return true;
+    }
+
+  return false;
+}
+
+/* Run a stateless op as newsession, process and freesession. */
+
+static int swcr_process_stateless(FAR struct cryptop *crp)
+{
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  FAR struct cryptodesc *next;
+  uint32_t lid;
+  int ret;
+
+  ret = swcr_newsession(&lid, &crd->CRD_INI);
+  if (ret < 0)
+    {
+      crp->crp_etype = ret;
+      return 0;
+    }
+
+  /* Run as a plain session op on lid. */
+
+  crp->crp_flags &= ~CRYPTO_F_STATELESS;
+  crp->crp_sid = (crp->crp_sid & 0xffffffff00000000ull) | lid;
+
+  /* Feed the data to the leading digest alone, as a session update would. */
+
+  if (swcr_is_digest(crd->crd_alg))
+    {
+      next = crd->crd_next;
+      crd->crd_next = NULL;
+      crd->crd_flags |= CRD_F_UPDATE;
+      swcr_process(crp);
+      crd->crd_flags &= ~CRD_F_UPDATE;
+      crd->crd_next = next;
+    }
+
+  if (crp->crp_etype == 0)
+    {
+      swcr_process(crp);
+    }
+
+  crp->crp_flags |= CRYPTO_F_STATELESS;
+  swcr_freesession(lid);
+  return 0;
+}
+
+/* Compute one HMAC using the precomputed inner/outer pad contexts stored in
+ * the session (sw_ictx / sw_octx). PBKDF2 keeps the HMAC key (the password)
+ * constant across all iterations, so the pad contexts are set up once during
+ * newsession and only the per-iteration message is fed here.
  */
 
 static void swcr_pbkdf2_hmac(FAR struct swcr_data *sw,
@@ -3396,7 +3487,7 @@ void swcr_init(void)
   int algs[CRYPTO_ALGORITHM_MAX + 1];
   int kalgs[CRK_ALGORITHM_MAX + 1];
   int flags = CRYPTOCAP_F_SOFTWARE | CRYPTOCAP_F_ENCRYPT_MAC |
-              CRYPTOCAP_F_MAC_ENCRYPT;
+              CRYPTOCAP_F_MAC_ENCRYPT | CRYPTOCAP_F_STATELESS;
 
   swcr_id = crypto_get_driverid(flags);
   if (swcr_id < 0)
