@@ -333,6 +333,7 @@ static int virtio_crypto_fill_crtlq_request(
 {
   int service = virtio_crypto_get_service(cri->cri_alg);
   int algo = virtio_crypto_get_alg(cri->cri_alg);
+  int taglen;
 
   if (service < 0)
     {
@@ -375,10 +376,16 @@ static int virtio_crypto_fill_crtlq_request(
         ctrl->op_flf.mac.auth_key_len = cri->cri_klen / 8;
         break;
       case VIRTIO_CRYPTO_SERVICE_AEAD:
+        taglen = virtio_crypto_get_tag_len(algo);
+        if (taglen < 0)
+          {
+            return taglen;
+          }
+
         ctrl->header.opcode = VIRTIO_CRYPTO_AEAD_CREATE_SESSION;
         ctrl->op_flf.aead.algo = algo;
         ctrl->op_flf.aead.key_len = cri->cri_klen / 8;
-        ctrl->op_flf.aead.tag_len = virtio_crypto_get_hash_result_len(algo);
+        ctrl->op_flf.aead.tag_len = taglen;
         ctrl->op_flf.aead.op = cri->cri_op == COP_ENCRYPT ?
                 VIRTIO_CRYPTO_OP_ENCRYPT : VIRTIO_CRYPTO_OP_DECRYPT;
         break;
@@ -667,10 +674,9 @@ virtio_crypto_process_aead_update_aad(FAR struct virtio_crypto_s *vcrypto,
   int ret;
 
   memset(&data, 0, sizeof(data));
-  data.header.algo = virtio_crypto_get_alg(crda->crd_alg);
+  data.header.algo = virtio_crypto_get_alg(crde->crd_alg);
   data.header.session_id = crp->crp_sid & 0xffffffff;
-  data.header.opcode =
-    (crde ? crde->crd_flags : crda->crd_flags) & CRD_F_ENCRYPT ?
+  data.header.opcode = crde->crd_flags & CRD_F_ENCRYPT ?
     VIRTIO_CRYPTO_AEAD_ENCRYPT : VIRTIO_CRYPTO_AEAD_DECRYPT;
   data.header.flag = CRD_F_UPDATE_AAD;
   data.op_flf.aead.iv_len = crp->crp_ivlen;
@@ -729,10 +735,9 @@ virtio_crypto_process_aead_update(FAR struct virtio_crypto_s *vcrypto,
     }
 
   memset(&data, 0, sizeof(data));
-  data.header.algo = virtio_crypto_get_alg(crda->crd_alg);
+  data.header.algo = virtio_crypto_get_alg(crde->crd_alg);
   data.header.session_id = crp->crp_sid & 0xffffffff;
-  data.header.opcode =
-    (crde ? crde->crd_flags : crda->crd_flags) & CRD_F_ENCRYPT ?
+  data.header.opcode = crde->crd_flags & CRD_F_ENCRYPT ?
     VIRTIO_CRYPTO_AEAD_ENCRYPT : VIRTIO_CRYPTO_AEAD_DECRYPT;
   data.header.flag = CRD_F_UPDATE;
   data.op_flf.aead.src_data_len = crp->crp_ilen;
@@ -779,28 +784,85 @@ virtio_crypto_process_aead_final(FAR struct virtio_crypto_s *vcrypto,
   struct virtio_crypto_op_data_req_s data;
   struct virtio_crypto_inhdr_s inhdr;
   struct virtio_crypto_req_s req;
+  bool encrypt = (crde->crd_flags & CRD_F_ENCRYPT) != 0;
+  bool verify;
+  int algo = virtio_crypto_get_alg(crde->crd_alg);
+  int taglen;
   int ret;
 
-  if (crp->crp_mac == NULL)
+  if (crp->crp_mac == NULL || (crp->crp_ilen > 0 && crp->crp_dst == NULL))
     {
       return -EINVAL;
     }
 
+  taglen = virtio_crypto_get_tag_len(algo);
+  if (taglen < 0)
+    {
+      return taglen;
+    }
+
+  /* A decrypt sends the expected tag at the src tail; the final step of
+   * a staged op carries no IV and gets the tag back at the dst tail
+   */
+
+  verify = !encrypt && crp->crp_ivlen > 0;
+
   memset(&data, 0, sizeof(data));
-  data.header.algo = virtio_crypto_get_alg(crda->crd_alg);
+  data.header.algo = algo;
   data.header.session_id = crp->crp_sid & 0xffffffff;
-  data.header.opcode =
-    (crde ? crde->crd_flags : crda->crd_flags) & CRD_F_ENCRYPT ?
+  data.header.opcode = encrypt ?
     VIRTIO_CRYPTO_AEAD_ENCRYPT : VIRTIO_CRYPTO_AEAD_DECRYPT;
   data.header.flag = 0;
-  data.op_flf.aead.tag_len = crp->crp_olen;
+  data.op_flf.aead.iv_len = crp->crp_ivlen;
+  data.op_flf.aead.aad_len = crp->crp_aadlen;
+  data.op_flf.aead.src_data_len = crp->crp_ilen;
+  data.op_flf.aead.dst_data_len = crp->crp_ilen;
+  data.op_flf.aead.tag_len = taglen;
+  if (verify)
+    {
+      data.op_flf.aead.src_data_len += taglen;
+    }
+  else
+    {
+      data.op_flf.aead.dst_data_len += taglen;
+    }
+
   inhdr.status = VIRTIO_CRYPTO_ERR;
 
-  /* tag inhdr */
+  /* [iv] [src] [tag] [aad] [dst] [tag] inhdr */
 
   virtio_crypto_req_init(&req, vcrypto->vdev);
   virtio_crypto_req_out(&req, &data, sizeof(data));
-  virtio_crypto_req_in(&req, crp->crp_mac, crp->crp_olen);
+  if (crp->crp_ivlen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_iv, crp->crp_ivlen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_buf, crp->crp_ilen);
+    }
+
+  if (verify)
+    {
+      virtio_crypto_req_out(&req, crp->crp_mac, taglen);
+    }
+
+  if (crp->crp_aadlen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_aad, crp->crp_aadlen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_in(&req, crp->crp_dst, crp->crp_ilen);
+    }
+
+  if (!verify)
+    {
+      virtio_crypto_req_in(&req, crp->crp_mac, taglen);
+    }
+
   virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
 
   ret = virtio_crypto_req_map(&req);
@@ -830,6 +892,13 @@ virtio_crypto_process_aead(FAR struct virtio_crypto_s *vcrypto,
                            FAR struct cryptop *crp)
 {
   uint32_t flags = crp->crp_desc->crd_flags;
+
+  /* An AEAD op carries the MAC descriptor, then the cipher one */
+
+  if (crp->crp_desc->crd_next == NULL)
+    {
+      return -EINVAL;
+    }
 
   if (flags & CRD_F_UPDATE_AAD)
     {
