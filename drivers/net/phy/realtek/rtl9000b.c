@@ -47,11 +47,29 @@
 
 #define RTL_UCODE_ITERS       2000
 
+/* Maximum GINSR drain passes per interrupt.  INTB stays asserted while any
+ * enabled status bit is pending, so a bit that latches during the handler
+ * keeps the line low without producing a new falling edge.  Re-reading the
+ * read-clear register a bounded number of times gives such a bit a chance
+ * to be serviced instead of being stranded.
+ */
+
+#define RTL_INTR_MAX_PASSES   4
+
+/* Operational mode state register (vendor RTL9000Bx_Get_OP_state()).
+ * Low byte: 0x20 = Standby, 0x30 = Normal, 0x31 = Safety.
+ */
+
+#define RTL_OPMR              0xdf10
+#define RTL_OPMR_STATE_MSK    0xff
+#define RTL_OPMR_STANDBY      0x20
+
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
 static int rtl9000b_config_init(FAR struct phy_device_s *phydev);
+static int rtl9000b_reinit(FAR struct phy_device_s *phydev);
 static int rtl9000b_config_aneg(FAR struct phy_device_s *phydev);
 static int rtl9000b_read_status(FAR struct phy_device_s *phydev);
 static int rtl9000b_config_power(FAR struct phy_device_s *phydev,
@@ -59,6 +77,7 @@ static int rtl9000b_config_power(FAR struct phy_device_s *phydev,
 static int rtl9000b_config_intr(FAR struct phy_device_s *phydev,
                                 bool enable);
 static int rtl9000b_handle_interrupt(FAR struct phy_device_s *phydev);
+static bool rtl9000b_config_lost(FAR struct phy_device_s *phydev);
 static int rtl9000b_read_page(FAR struct phy_device_s *phydev);
 static int rtl9000b_write_page(FAR struct phy_device_s *phydev, int page);
 
@@ -664,6 +683,13 @@ static int rtl9000b_config_init(FAR struct phy_device_s *phydev)
       return ret;
     }
 
+  ret = rtl9000b_set_op_mode(phydev, OP_CMD_STANDBY);
+  if (ret < 0)
+    {
+      nerr("ERROR: RTL9000B set OP mode failed: %d\n", ret);
+      return ret;
+    }
+
   ret = rtl9000b_write_config(phydev);
   if (ret < 0)
     {
@@ -709,6 +735,48 @@ static int rtl9000b_config_init(FAR struct phy_device_s *phydev)
   ninfo("RTL9000B config_init done: supported=0x%08" PRIx32 "\n",
         phydev->supported);
   return OK;
+}
+
+/****************************************************************************
+ * Name: rtl9000b_reinit
+ *
+ * Description:
+ *   Re-run the complete vendor initialization after an undervoltage event.
+ *   A UV glitch clears the PHY register context (uCode, DSP parameters,
+ *   convergence settings, interrupt configuration) even when the PHY stays
+ *   powered, so restoring the interrupt registers alone is not enough.
+ *
+ *   config_init() performs the full vendor sequence and ends in Normal
+ *   mode.  It does not program the interrupt registers, so config_intr()
+ *   must follow it.
+ *
+ * Input Parameters:
+ *   phydev - PHY device
+ *
+ * Returned Value:
+ *   OK on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int rtl9000b_reinit(FAR struct phy_device_s *phydev)
+{
+  int ret;
+
+  ninfo("RTL9000B: running full vendor init\n");
+
+  ret = rtl9000b_config_init(phydev);
+  if (ret < 0)
+    {
+      nerr("ERROR: RTL9000B re-init failed: %d\n", ret);
+      return ret;
+    }
+
+  /* config_init() does not program GINER/GINMR/OPINER/OPINMR, and the soft
+   * reset at the end of the vendor sequence clears them anyway, so the
+   * interrupt configuration has to be re-armed afterwards.
+   */
+
+  return rtl9000b_config_intr(phydev, true);
 }
 
 /****************************************************************************
@@ -928,74 +996,183 @@ static int rtl9000b_config_intr(FAR struct phy_device_s *phydev,
 }
 
 /****************************************************************************
+ * Name: rtl9000b_config_lost
+ *
+ * Description:
+ *   Report whether the PHY lost its register context.  A UV event can clear
+ *   the status bit that reported it before this driver gets a chance to read
+ *   it, so fall back to the state a reset leaves behind: the PHY sits in
+ *   Standby and the interrupt-enable registers are back at their defaults.
+ *
+ * Returned Value:
+ *   true if the configuration has to be re-applied.
+ *
+ ****************************************************************************/
+
+static bool rtl9000b_config_lost(FAR struct phy_device_s *phydev)
+{
+  uint16_t giner;
+  uint16_t ginmr;
+  uint16_t opmr;
+
+  if (rtl9000b_win_read(phydev, RTL_OPMR, &opmr) < 0)
+    {
+      return false;
+    }
+
+  if ((opmr & RTL_OPMR_STATE_MSK) == RTL_OPMR_STANDBY)
+    {
+      return true;
+    }
+
+  /* The reset default of GINER/GINMR reads back as 0xffff, which the LETH
+   * MDIO lower half reports as -EIO (it has no other error path).  Treat a
+   * failed read as that default so a cleared register bank is detected.
+   */
+
+  if (phy_read_paged(phydev, RTL_PAGE_DEFAULT, RTL_GINER, &giner) < 0)
+    {
+      giner = 0xffff;
+    }
+
+  if (phy_read_paged(phydev, RTL_PAGE_DEFAULT, RTL_GINMR, &ginmr) < 0)
+    {
+      ginmr = 0xffff;
+    }
+
+  /* Only compare the bits this driver programs: GINER must have every
+   * enabled source set, GINMR must leave them unmasked (0 = unmasked).
+   */
+
+  return (giner & RTL_GINTR_ENABLE) != RTL_GINTR_ENABLE ||
+         (ginmr & RTL_GINTR_ENABLE) != 0;
+}
+
+/****************************************************************************
  * Name: rtl9000b_handle_interrupt
  *
  * Description:
  *   Handle a pending PHY interrupt.  Reads GINSR (read-clear, releases
  *   INTB) and OPINSR1/2/3 for detailed source decode.
  *
+ *   A UV flag in OPINSR1 means the undervoltage event cleared the register
+ *   context, so the complete vendor initialization is re-run.
+ *
  ****************************************************************************/
 
 static int rtl9000b_handle_interrupt(FAR struct phy_device_s *phydev)
 {
   int ginsr;
-  uint16_t op1;
-  uint16_t op2;
-  uint16_t op3;
+  int ret;
+  uint16_t op1 = 0;
+  uint16_t op2 = 0;
+  uint16_t op3 = 0;
+  uint16_t dummy;
+  bool uv_event = false;
   bool link_event = false;
+  int pass;
 
-  ginsr = phy_read(phydev, RTL_GINSR);
-  if (ginsr < 0)
+  /* Drain the general status latch.  GINSR is read-clear and INTB stays
+   * asserted while any enabled bit is pending.  A status bit that latches
+   * during this handler, after the previous read, keeps INTB low without
+   * generating a new falling edge, so re-read the register here instead of
+   * stranding the event until the next edge.  The loop is bounded; a bit
+   * that latches after the final read is left to the MAC-side level
+   * watchdog.
+   */
+
+  for (pass = 0; pass < RTL_INTR_MAX_PASSES; pass++)
     {
-      return ginsr;
-    }
-
-  if (ginsr & RTL_GINTR_FATAL)
-    {
-      nerr("RTL9000B: PHY FATAL ERROR\n");
-      return -EIO;
-    }
-
-  if (ginsr & RTL_GINTR_LINK)
-    {
-      link_event = true;
-    }
-
-  if (ginsr & RTL_GINTR_PHY)
-    {
-      /* Read OP interrupt status for detailed source decode */
-
-      rtl9000b_win_read(phydev, RTL_OPINSR1, &op1);
-      rtl9000b_win_read(phydev, RTL_OPINSR2, &op2);
-      rtl9000b_win_read(phydev, RTL_OPINSR3, &op3);
-
-      if (op1 & RTL_UV_MASK)
+      ginsr = phy_read(phydev, RTL_GINSR);
+      if (ginsr < 0)
         {
-          nwarn("WARNING: RTL9000B UV SLEEP OPINSR1=0x%04x\n", op1);
+          return ginsr;
+        }
+
+      if (ginsr == 0)
+        {
+          break;
+        }
+
+      if (ginsr & RTL_GINTR_FATAL)
+        {
+          nerr("RTL9000B: PHY FATAL ERROR\n");
+          return -EIO;
+        }
+
+      if (ginsr & RTL_GINTR_LINK)
+        {
           link_event = true;
         }
 
-      if (op2 & RTL_OT_FLAG)
+      if (ginsr & RTL_GINTR_PHY)
         {
-          nwarn("WARNING: RTL9000B OVER TEMP\n");
-        }
-
-      if (op2 & RTL_REC_MASK)
-        {
-          ninfo("RTL9000B UV recovered, restoring Normal mode\n");
-
-          /* PHY auto-transitions Sleep → Standby on UV recovery.
-           * Must explicitly switch back to Normal mode for link training.
+          /* Read OP interrupt status for detailed source decode.  A failed
+           * window read leaves the value untouched; they are zero-
+           * initialised, so a failure is treated as "no UV".
            */
 
-          rtl9000b_set_op_mode(phydev, OP_CMD_NORMAL);
-          link_event = true;
+          (void)rtl9000b_win_read(phydev, RTL_OPINSR1, &op1);
+          (void)rtl9000b_win_read(phydev, RTL_OPINSR2, &op2);
+          (void)rtl9000b_win_read(phydev, RTL_OPINSR3, &op3);
+
+          if (op1 & RTL_UV_MASK)
+            {
+              nwarn("WARNING: RTL9000B UV SLEEP OPINSR1=0x%04x\n", op1);
+              uv_event = true;
+              link_event = true;
+            }
+
+          if (op2 & RTL_OT_FLAG)
+            {
+              nwarn("WARNING: RTL9000B OVER TEMP\n");
+            }
+
+          if (op2 & RTL_REC_MASK)
+            {
+              ninfo("RTL9000B UV recovered\n");
+              link_event = true;
+            }
+
+          if (op3)
+            {
+              link_event = true;
+            }
+        }
+    }
+
+  /* A UV glitch clears the PHY register context (uCode, DSP parameters,
+   * convergence settings) even though the PHY stays powered, so the driver
+   * has to re-run the complete vendor initialization.  The status bit that
+   * reported the event may already be gone -- a reset clears it as well --
+   * so also look at the state a reset leaves behind.  A failure is
+   * propagated: phylib then enters PHY_ERROR and the MAC side runs its
+   * stop/hard-reset/start recovery.
+   */
+
+  if (uv_event || rtl9000b_config_lost(phydev))
+    {
+      ret = rtl9000b_reinit(phydev);
+      if (ret < 0)
+        {
+          return ret;
         }
 
-      if (op3)
-        {
-          link_event = true;
-        }
+      /* The vendor init re-programs the status latches; drain anything that
+       * latched while it ran so INTB does not stay asserted.  A read failure
+       * is left to read_status(), which re-checks reachability.
+       */
+
+      (void)phy_read(phydev, RTL_GINSR);
+      (void)rtl9000b_win_read(phydev, RTL_OPINSR1, &dummy);
+      (void)rtl9000b_win_read(phydev, RTL_OPINSR2, &dummy);
+      (void)rtl9000b_win_read(phydev, RTL_OPINSR3, &dummy);
+
+      /* The soft reset at the end of the init always changes the link, so
+       * the state machine has to re-read the link status.
+       */
+
+      link_event = true;
     }
 
   return link_event;
