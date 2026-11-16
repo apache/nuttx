@@ -580,7 +580,8 @@ static int cryptodev_dispatch(FAR struct cryptop *crp)
 {
   uint32_t hid = (crp->crp_sid >> 32) & 0xffffffff;
 
-  if (hid >= crypto_drivers_num ||
+  if ((crp->crp_flags & CRYPTO_F_STATELESS) ||
+      hid >= crypto_drivers_num ||
       crypto_drivers[hid].cc_process == NULL ||
       (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE))
     {
@@ -872,7 +873,8 @@ static int cryptodev_dispatch_async(FAR struct fcrypt *fcr,
  *
  * Description:
  *   Run one complete op without a session, built from the session_op and
- *   crypt_op the caller passes together. It completes inside the ioctl.
+ *   crypt_op the caller passes together. It completes inside the ioctl,
+ *   or with COP_FLAG_CBIMM in the background like a session op.
  *
  ****************************************************************************/
 
@@ -885,6 +887,11 @@ static int cryptodev_stateless(FAR struct fcrypt *fcr,
   bool txform;
   bool thash;
   int error;
+
+  if (cop->flags & COP_FLAG_CANCEL)
+    {
+      return cryptodev_cancel(fcr, cop->reqid);
+    }
 
   /* A stateless op is one whole operation and gives its result at once,
    * so the streaming flags do not apply.
@@ -907,8 +914,12 @@ static int cryptodev_stateless(FAR struct fcrypt *fcr,
   cryptodev_req_copyin(req, cop);
   cryptodev_build_op(req, sop, cop, txform, thash, 0);
   req->crp.crp_flags |= CRYPTO_F_STATELESS;
+  if (cop->flags & COP_FLAG_CBIMM)
+    {
+      return cryptodev_dispatch_async(fcr, req);
+    }
 
-  error = crypto_invoke(&req->crp);
+  error = cryptodev_dispatch(&req->crp);
   if (error >= 0)
     {
       cryptodev_req_copyout(cop, &req->crp);
@@ -988,6 +999,13 @@ static int cryptodev_cancel(FAR struct fcrypt *fcr, uint32_t reqid)
     {
       if (crp->crp_reqid == reqid)
         {
+          if (crp->crp_flags & CRYPTO_F_STATELESS)
+            {
+              crp->crp_flags |= CRYPTO_F_CANCEL;
+              spin_unlock_irqrestore(&fcr->lock, flags);
+              return OK;
+            }
+
           sid = crp->crp_sid;
           crp->crp_flags |= CRYPTO_F_CANCEL;
           spin_unlock_irqrestore(&fcr->lock, flags);

@@ -205,9 +205,10 @@ static FAR struct cryptoini *crypto_desc_ini(FAR struct cryptop *crp)
 }
 
 /* Run a stateless op: pick a driver from its descriptors and hand it the
- * request. A negative return means it never reached a driver; otherwise
- * the driver must finish the op before returning (outputs written,
- * crp_etype set) so the caller can collect the result at once.
+ * request. A negative return means it never reached a driver, so a CBIMM
+ * op gets no callback; otherwise the driver finishes the op before
+ * returning (outputs written, crp_etype set), or with CRYPTO_F_CBIMM
+ * later through crp_callback.
  */
 
 static int crypto_invoke_stateless(FAR struct cryptop *crp)
