@@ -58,29 +58,19 @@
 #define UART_RPMSG_EPT_PREFIX           "rpmsg-tty"
 #define UART_RPMSG_NAME_SIZE            (RPMSG_NAME_SIZE - 10)
 
-#define UART_RPMSG_SYNC                 0  /* Handshake: pos == recv cap */
-#define UART_RPMSG_DATA                 1  /* Payload and/or position sync */
-
 /****************************************************************************
  * Private Types
  ****************************************************************************/
 
-/* Counter-based flow control protocol.  Each frame carries an explicit
- * command:
- *
- *   - SYNC : sent once after ns_bound, len == 0, pos == local recv
- *            capacity (recv.size - 1).  Establishes the peer send window.
- *   - DATA : pos always piggybacks the sender's consumed position
- *            (recvpos) to acknowledge the reverse stream.  len > 0 carries
- *            payload; len == 0 is a pure position sync (an ack with no
- *            payload).
+/* Counter-based flow control protocol.  Each side announces its recv ring
+ * capacity as the ns extra data, which becomes the peer send window.  Every
+ * frame then piggybacks the sender's consumed position to acknowledge the
+ * reverse stream; len == 0 is a pure ack with no payload.
  */
 
 begin_packed_struct struct uart_rpmsg_msg_s
 {
-  uint32_t cmd;                  /* UART_RPMSG_SYNC / DATA */
-  uint32_t pos;                  /* recvpos (piggyback ack); for SYNC:
-                                  * local recv buffer capacity */
+  uint32_t pos;                  /* Cumulative bytes consumed by the sender */
   uint32_t len;                  /* Payload length; 0 means position-only */
   char     data[];
 } end_packed_struct;
@@ -201,7 +191,6 @@ static int uart_rpmsg_send_ack(FAR struct uart_rpmsg_priv_s *priv)
   received = priv->received;
   spin_unlock_irqrestore(&priv->lock, flags);
 
-  msg.cmd = UART_RPMSG_DATA;
   msg.pos = received;
   msg.len = 0;
 
@@ -382,7 +371,7 @@ static ssize_t uart_rpmsg_write(FAR struct file *filep,
 
       flags = spin_lock_irqsave(&priv->lock);
 
-      /* Drop data until the peer SYNC arrives: waiting here deadlocks a core
+      /* Drop data until the peer is bound: waiting here deadlocks a core
        * that writes this tty before booting the peer it is connected to.
        */
 
@@ -440,7 +429,6 @@ static ssize_t uart_rpmsg_write(FAR struct file *filep,
           continue;
         }
 
-      msg->cmd = UART_RPMSG_DATA;
       msg->pos = received;
       msg->len = len;
 
@@ -637,16 +625,33 @@ errout:
  * RPMsg endpoint callbacks
  ****************************************************************************/
 
-static void uart_rpmsg_ns_bound(FAR struct rpmsg_endpoint *ept)
+static size_t uart_rpmsg_get_extra(FAR struct rpmsg_endpoint *ept,
+                                   FAR void *extra)
 {
   FAR struct uart_rpmsg_priv_s *priv = ept->priv;
-  struct uart_rpmsg_msg_s msg;
+  FAR uint32_t *capacity = extra;
 
-  msg.cmd = UART_RPMSG_SYNC;
-  msg.pos = ring_capacity(&priv->ring);
-  msg.len = 0;
+  *capacity = ring_capacity(&priv->ring);
+  return sizeof(*capacity);
+}
 
-  rpmsg_send(ept, &msg, sizeof(msg));
+static void uart_rpmsg_ns_bound(FAR struct rpmsg_endpoint *ept,
+                                FAR const void *extra, size_t extra_len)
+{
+  FAR struct uart_rpmsg_priv_s *priv = ept->priv;
+  irqstate_t flags;
+
+  if (extra_len < sizeof(uint32_t))
+    {
+      rpmsgerr("%s: peer announced no recv capacity\n", ept->name);
+      return;
+    }
+
+  flags = spin_lock_irqsave_nopreempt(&priv->lock);
+  priv->sendsize = *(FAR const uint32_t *)extra;
+  uart_rpmsg_post(&priv->sendsem);
+  poll_notify(priv->fds, CONFIG_RPMSG_UART_NPOLLWAITERS, POLLOUT);
+  spin_unlock_irqrestore_nopreempt(&priv->lock, flags);
 }
 
 static void uart_rpmsg_device_created(FAR struct rpmsg_device *rdev,
@@ -657,14 +662,10 @@ static void uart_rpmsg_device_created(FAR struct rpmsg_device *rdev,
 
   if (strcmp(priv->cpuname, rpmsg_get_cpuname(rdev)) == 0)
     {
-      /* Create the ept at default priority so the first callback (the peer
-       * SYNC) runs in the rpmsg work-queue thread, where dmasend may block
-       * to flush data queued before the link came up.  ept_cb raises it to
-       * RT once the initial backlog is drained.
-       */
-
       priv->ept.priv = priv;
-      priv->ept.ns_bound_cb = uart_rpmsg_ns_bound;
+      priv->ept.ns_get_extra_cb = uart_rpmsg_get_extra;
+      priv->ept.ns_bound_extra_cb = uart_rpmsg_ns_bound;
+      rpmsg_set_priority(&priv->ept, RPMSG_PRIO_RT);
       snprintf(eptname, sizeof(eptname), "%s%s",
                UART_RPMSG_EPT_PREFIX, priv->devname);
       rpmsg_create_ept(&priv->ept, rdev, eptname,
@@ -690,6 +691,8 @@ static void uart_rpmsg_device_destroy(FAR struct rpmsg_device *rdev,
       priv->sendsize = 0;
       priv->sendpos  = 0;
       priv->ackpos   = 0;
+      priv->received = 0;
+      priv->lastpos  = 0;
       spin_unlock_irqrestore(&priv->lock, flags);
 
       /* Destroying may wait on the endpoint refcount, so it stays outside */
@@ -746,53 +749,30 @@ static int uart_rpmsg_ept_cb(FAR struct rpmsg_endpoint *ept, FAR void *data,
 {
   FAR struct uart_rpmsg_priv_s *priv = ept->priv;
   FAR struct uart_rpmsg_msg_s *msg = data;
+  pollevent_t eventset = 0;
   irqstate_t flags;
 
   flags = spin_lock_irqsave_nopreempt(&priv->lock);
 
-  if (msg->cmd == UART_RPMSG_SYNC)
+  priv->ackpos = msg->pos;
+
+  if (msg->len > 0)
     {
-      /* Handshake: record the peer recv capacity as our send window and
-       * reset the position counters.
-       *
-       * This first callback runs in the rpmsg work-queue thread (the ept is
-       * created at default priority), so we can flush inline any data that
-       * was queued into the xmit ring before the link came up: dmasend may
-       * block on rpmsg_wait, whose recursive dispatch keeps servicing acks
-       * on the same work queue.  Once the backlog is drained, raise the ept
-       * to RT priority so steady-state tty traffic is dispatched
-       * synchronously with low latency.
-       */
-
-      priv->sendsize = msg->pos;
-      priv->sendpos  = 0;
-      priv->ackpos   = 0;
-      priv->received = 0;
-      priv->lastpos  = 0;
-      rpmsg_set_priority(&priv->ept, RPMSG_PRIO_RT);
-    }
-  else
-    {
-      /* The peer position always arrives; payload is optional.  Only DATA
-       * frames carry a payload (SYNC is always len 0), so the whole receive
-       * path lives in this branch.
-       */
-
-      priv->ackpos = msg->pos;
-
-      if (msg->len > 0)
-        {
-          ring_spsc_enqueue(&priv->ring, msg->data, msg->len);
-          uart_rpmsg_signal_check(priv, msg->data, msg->len);
-          uart_rpmsg_post(&priv->recvsem);
-          poll_notify(priv->fds, CONFIG_RPMSG_UART_NPOLLWAITERS, POLLIN);
-        }
+      ring_spsc_enqueue(&priv->ring, msg->data, msg->len);
+      uart_rpmsg_signal_check(priv, msg->data, msg->len);
+      uart_rpmsg_post(&priv->recvsem);
+      eventset |= POLLIN;
     }
 
   if (uart_rpmsg_get_space(priv) > 0)
     {
       uart_rpmsg_post(&priv->sendsem);
-      poll_notify(priv->fds, CONFIG_RPMSG_UART_NPOLLWAITERS, POLLOUT);
+      eventset |= POLLOUT;
+    }
+
+  if (eventset != 0)
+    {
+      poll_notify(priv->fds, CONFIG_RPMSG_UART_NPOLLWAITERS, eventset);
     }
 
   spin_unlock_irqrestore_nopreempt(&priv->lock, flags);
