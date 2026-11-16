@@ -2542,12 +2542,15 @@ static bool swcr_is_digest(int alg)
   return false;
 }
 
-/* Run a stateless op as newsession, process and freesession. */
+/* Run a stateless op as newsession, process and freesession. A CBIMM op
+ * is called back once, when it is done.
+ */
 
 static int swcr_process_stateless(FAR struct cryptop *crp)
 {
   FAR struct cryptodesc *crd = crp->crp_desc;
   FAR struct cryptodesc *next;
+  uint32_t flags = crp->crp_flags;
   uint32_t lid;
   int ret;
 
@@ -2555,12 +2558,12 @@ static int swcr_process_stateless(FAR struct cryptop *crp)
   if (ret < 0)
     {
       crp->crp_etype = ret;
-      return 0;
+      goto done;
     }
 
-  /* Run as a plain session op on lid. */
+  /* Run as a plain sync session op on lid. */
 
-  crp->crp_flags &= ~CRYPTO_F_STATELESS;
+  crp->crp_flags &= ~(CRYPTO_F_STATELESS | CRYPTO_F_CBIMM);
   crp->crp_sid = (crp->crp_sid & 0xffffffff00000000ull) | lid;
 
   /* Feed the data to the leading digest alone, as a session update would. */
@@ -2580,8 +2583,15 @@ static int swcr_process_stateless(FAR struct cryptop *crp)
       swcr_process(crp);
     }
 
-  crp->crp_flags |= CRYPTO_F_STATELESS;
+  crp->crp_flags |= flags & (CRYPTO_F_STATELESS | CRYPTO_F_CBIMM);
   swcr_freesession(lid);
+
+done:
+  if ((crp->crp_flags & CRYPTO_F_CBIMM) && crp->crp_callback != NULL)
+    {
+      crp->crp_callback(crp);
+    }
+
   return 0;
 }
 
