@@ -2040,9 +2040,19 @@ static int uart_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
           case TCFLSH:
             {
+              irqstate_t flags;
+
+              /* Only TCIFLUSH, TCOFLUSH and TCIOFLUSH are supported */
+
+              if (arg != TCIFLUSH && arg != TCOFLUSH && arg != TCIOFLUSH)
+                {
+                  ret = -EINVAL;
+                  break;
+                }
+
               /* Empty the tx/rx buffers */
 
-              irqstate_t flags = uart_spinlock(dev, true);
+              flags = uart_spinlock(dev, true);
 
               if (arg == TCIFLUSH || arg == TCIOFLUSH)
                 {
