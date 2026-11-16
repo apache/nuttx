@@ -42,6 +42,7 @@
 #define RPMSG_CRYPTO_KPROCESS        3
 #define RPMSG_CRYPTO_KEYPROCESS      4
 #define RPMSG_CRYPTO_CANCEL          5
+#define RPMSG_CRYPTO_STATELESS       6
 
 /****************************************************************************
  * Public Types
@@ -91,6 +92,20 @@ begin_packed_struct struct rpmsg_crypto_cancel_s
 {
   struct rpmsg_crypto_header_s header;
   uint32_t op;
+} end_packed_struct;
+
+begin_packed_struct struct rpmsg_crypto_stateless_s
+{
+  struct rpmsg_crypto_header_s header;
+  struct virtio_crypto_op_header_s op;
+  union
+    {
+      struct virtio_crypto_sym_data_flf_stateless_s sym;
+      struct virtio_crypto_hash_data_flf_stateless_s hash;
+      struct virtio_crypto_mac_data_flf_stateless_s mac;
+      struct virtio_crypto_aead_data_flf_stateless_s aead;
+    } flf;
+  char buf[];
 } end_packed_struct;
 
 #endif /* __DRIVERS_CRYPTO_RPMSG_CRYPTO_H */
