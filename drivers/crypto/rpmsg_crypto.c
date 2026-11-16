@@ -89,6 +89,9 @@ static int rpmsg_crypto_kprocess_handler(FAR struct rpmsg_endpoint *ept,
 static int rpmsg_crypto_keyprocess_handler(FAR struct rpmsg_endpoint *ept,
                                            FAR void *data, size_t len,
                                            uint32_t src, FAR void *priv);
+static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
+                                          FAR void *data, size_t len,
+                                          uint32_t src, FAR void *priv);
 
 /****************************************************************************
  * Private Data
@@ -103,6 +106,7 @@ static const rpmsg_ept_cb g_rpmsg_crypto_handler[] =
   [RPMSG_CRYPTO_FREESESSION] = rpmsg_crypto_freesession_handler,
   [RPMSG_CRYPTO_KPROCESS]    = rpmsg_crypto_kprocess_handler,
   [RPMSG_CRYPTO_KEYPROCESS]  = rpmsg_crypto_keyprocess_handler,
+  [RPMSG_CRYPTO_STATELESS]   = rpmsg_crypto_stateless_handler,
 };
 
 /****************************************************************************
@@ -971,24 +975,429 @@ rpmsg_crypto_process_aead(FAR struct rpmsg_crypto_s *rdev,
     }
 }
 
-static int rpmsg_crypto_process(FAR struct cryptop *crp)
+static int rpmsg_crypto_process_hash_stateless(
+    FAR struct rpmsg_crypto_s *rdev, FAR struct cryptop *crp)
 {
-  FAR struct rpmsg_crypto_s *rdev;
+  FAR struct rpmsg_crypto_stateless_s *msg;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  bool async = (crp->crp_flags & CRYPTO_F_CBIMM) != 0;
+  uint32_t space;
+  uint32_t len;
+  int algo;
+  int ret;
+  int sid;
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  msg = rpmsg_crypto_get_tx_payload_buffer(rdev, &space);
+  if (msg == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  if (space < sizeof(*msg) + (uint64_t)crp->crp_ilen)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return -E2BIG;
+    }
+
+  algo = virtio_crypto_get_alg(crd->crd_alg);
+  if (algo < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return algo;
+    }
+
+  memset(msg, 0, sizeof(*msg));
+  msg->op.opcode = VIRTIO_CRYPTO_HASH_STATELESS;
+  msg->op.algo = algo;
+  msg->flf.hash.sess_para.algo = algo;
+  msg->flf.hash.src_data_len = crp->crp_ilen;
+  msg->flf.hash.hash_result_len = crp->crp_olen;
+
+  if (crp->crp_ilen > 0)
+    {
+      memcpy(msg->buf, crp->crp_buf, crp->crp_ilen);
+    }
+
+  len = sizeof(*msg) + crp->crp_ilen;
+
+  sid = rpmsg_crypto_get_session(rdev);
+  if (sid < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return sid;
+    }
+
+  session = &rdev->sessions[sid];
+  session->data = crp;
+  session->result = 0;
+  ret = rpmsg_crypto_send_recv(rdev, session, &msg->header,
+                               RPMSG_CRYPTO_STATELESS, crp->crp_reqid,
+                               len, !async);
+  if (async && ret >= 0)
+    {
+      return OK;
+    }
+
+  if (session->result != 0)
+    {
+      ret = OK;
+    }
+
+  rpmsg_crypto_put_session(rdev, sid);
+  return ret;
+}
+
+static int rpmsg_crypto_process_mac_stateless(
+    FAR struct rpmsg_crypto_s *rdev, FAR struct cryptop *crp)
+{
+  FAR struct rpmsg_crypto_stateless_s *msg;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  bool async = (crp->crp_flags & CRYPTO_F_CBIMM) != 0;
+  uint32_t keylen = crd->crd_klen / 8;
+  uint32_t space;
+  uint32_t len;
+  int algo;
+  int ret;
+  int sid;
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  msg = rpmsg_crypto_get_tx_payload_buffer(rdev, &space);
+  if (msg == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  if (space < sizeof(*msg) + (uint64_t)keylen + crp->crp_ilen)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return -E2BIG;
+    }
+
+  algo = virtio_crypto_get_alg(crd->crd_alg);
+  if (algo < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return algo;
+    }
+
+  memset(msg, 0, sizeof(*msg));
+  msg->op.opcode = VIRTIO_CRYPTO_MAC_STATELESS;
+  msg->op.algo = algo;
+  msg->flf.mac.sess_para.algo = algo;
+  msg->flf.mac.sess_para.auth_key_len = keylen;
+  msg->flf.mac.src_data_len = crp->crp_ilen;
+  msg->flf.mac.hash_result_len = crp->crp_olen;
+  msg->flf.mac.iterations = crp->crp_iter;
+
+  if (keylen > 0)
+    {
+      memcpy(msg->buf, crd->crd_key, keylen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      memcpy(msg->buf + keylen, crp->crp_buf, crp->crp_ilen);
+    }
+
+  len = sizeof(*msg) + keylen + crp->crp_ilen;
+
+  sid = rpmsg_crypto_get_session(rdev);
+  if (sid < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return sid;
+    }
+
+  session = &rdev->sessions[sid];
+  session->data = crp;
+  session->result = 0;
+  ret = rpmsg_crypto_send_recv(rdev, session, &msg->header,
+                               RPMSG_CRYPTO_STATELESS, crp->crp_reqid,
+                               len, !async);
+  if (async && ret >= 0)
+    {
+      return OK;
+    }
+
+  if (session->result != 0)
+    {
+      ret = OK;
+    }
+
+  rpmsg_crypto_put_session(rdev, sid);
+  return ret;
+}
+
+static int rpmsg_crypto_process_cipher_stateless(
+    FAR struct rpmsg_crypto_s *rdev, FAR struct cryptop *crp)
+{
+  FAR struct rpmsg_crypto_stateless_s *msg;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  bool async = (crp->crp_flags & CRYPTO_F_CBIMM) != 0;
+  uint32_t op = crd->crd_flags & CRD_F_ENCRYPT ?
+                 VIRTIO_CRYPTO_OP_ENCRYPT : VIRTIO_CRYPTO_OP_DECRYPT;
+  uint32_t keylen = crd->crd_klen / 8;
+  uint32_t dstlen = crp->crp_ilen;
+  uint32_t space;
+  uint32_t len;
+  int algo;
+  int ret;
+  int sid;
+
+  if (crp->crp_dst == NULL)
+    {
+      return -EINVAL;
+    }
+
+  msg = rpmsg_crypto_get_tx_payload_buffer(rdev, &space);
+  if (msg == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  if (space < sizeof(*msg) + (uint64_t)keylen + crp->crp_ivlen +
+      crp->crp_ilen)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return -E2BIG;
+    }
+
+  algo = virtio_crypto_get_alg(crd->crd_alg);
+  if (algo < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return algo;
+    }
+
+  memset(msg, 0, sizeof(*msg));
+  msg->op.opcode =
+      op == VIRTIO_CRYPTO_OP_ENCRYPT ?
+      VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS :
+      VIRTIO_CRYPTO_CIPHER_DECRYPT_STATELESS;
+  msg->op.algo = algo;
+  msg->flf.sym.op_type = VIRTIO_CRYPTO_SYM_OP_CIPHER;
+  msg->flf.sym.op_type_flf.cipher.sess_para.algo = algo;
+  msg->flf.sym.op_type_flf.cipher.sess_para.key_len = keylen;
+  msg->flf.sym.op_type_flf.cipher.sess_para.op = op;
+  msg->flf.sym.op_type_flf.cipher.iv_len = crp->crp_ivlen;
+  msg->flf.sym.op_type_flf.cipher.src_data_len = crp->crp_ilen;
+  msg->flf.sym.op_type_flf.cipher.dst_data_len = dstlen;
+
+  len = sizeof(*msg);
+  if (keylen > 0)
+    {
+      memcpy(msg->buf, crd->crd_key, keylen);
+      len += keylen;
+    }
+
+  if (crp->crp_ivlen > 0)
+    {
+      memcpy(msg->buf + len - sizeof(*msg), crp->crp_iv, crp->crp_ivlen);
+      len += crp->crp_ivlen;
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      memcpy(msg->buf + len - sizeof(*msg), crp->crp_buf, crp->crp_ilen);
+      len += crp->crp_ilen;
+    }
+
+  sid = rpmsg_crypto_get_session(rdev);
+  if (sid < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return sid;
+    }
+
+  session = &rdev->sessions[sid];
+  session->data = crp;
+  session->result = 0;
+  ret = rpmsg_crypto_send_recv(rdev, session, &msg->header,
+                               RPMSG_CRYPTO_STATELESS, crp->crp_reqid,
+                               len, !async);
+  if (async && ret >= 0)
+    {
+      return OK;
+    }
+
+  if (session->result != 0)
+    {
+      ret = OK;
+    }
+
+  rpmsg_crypto_put_session(rdev, sid);
+  return ret;
+}
+
+static int rpmsg_crypto_process_aead_stateless(
+    FAR struct rpmsg_crypto_s *rdev, FAR struct cryptop *crp)
+{
+  FAR struct rpmsg_crypto_stateless_s *msg;
+  FAR struct rpmsg_crypto_session_s *session;
+  FAR struct cryptodesc *crda = crp->crp_desc;
+  FAR struct cryptodesc *crde = crda->crd_next;
+  bool async = (crp->crp_flags & CRYPTO_F_CBIMM) != 0;
+  uint32_t op = crde->crd_flags & CRD_F_ENCRYPT ?
+                 VIRTIO_CRYPTO_OP_ENCRYPT : VIRTIO_CRYPTO_OP_DECRYPT;
+  uint32_t keylen = crde->crd_klen / 8;
+  uint32_t dstlen = crp->crp_dst != NULL ? crp->crp_ilen : 0;
+  uint32_t space;
+  uint32_t len;
+  int algo;
+  int ret;
+  int sid;
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  msg = rpmsg_crypto_get_tx_payload_buffer(rdev, &space);
+  if (msg == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  if (space < sizeof(*msg) + (uint64_t)keylen + crp->crp_ivlen +
+      crp->crp_aadlen + crp->crp_ilen)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return -E2BIG;
+    }
+
+  algo = virtio_crypto_get_alg(crde->crd_alg);
+  if (algo < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return algo;
+    }
+
+  memset(msg, 0, sizeof(*msg));
+  msg->op.opcode =
+      op == VIRTIO_CRYPTO_OP_ENCRYPT ?
+      VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS :
+      VIRTIO_CRYPTO_AEAD_DECRYPT_STATELESS;
+  msg->op.algo = algo;
+  msg->flf.aead.sess_para.algo = algo;
+  msg->flf.aead.sess_para.key_len = keylen;
+  msg->flf.aead.sess_para.op = op;
+  msg->flf.aead.iv_len = crp->crp_ivlen;
+  msg->flf.aead.tag_len = crp->crp_olen;
+  msg->flf.aead.aad_len = crp->crp_aadlen;
+  msg->flf.aead.src_data_len = crp->crp_ilen;
+  msg->flf.aead.dst_data_len = dstlen + crp->crp_olen;
+
+  len = sizeof(*msg);
+  if (keylen > 0)
+    {
+      memcpy(msg->buf, crde->crd_key, keylen);
+      len += keylen;
+    }
+
+  if (crp->crp_ivlen > 0)
+    {
+      memcpy(msg->buf + len - sizeof(*msg), crp->crp_iv, crp->crp_ivlen);
+      len += crp->crp_ivlen;
+    }
+
+  if (crp->crp_aadlen > 0)
+    {
+      memcpy(msg->buf + len - sizeof(*msg), crp->crp_aad, crp->crp_aadlen);
+      len += crp->crp_aadlen;
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      memcpy(msg->buf + len - sizeof(*msg), crp->crp_buf, crp->crp_ilen);
+      len += crp->crp_ilen;
+    }
+
+  sid = rpmsg_crypto_get_session(rdev);
+  if (sid < 0)
+    {
+      rpmsg_release_tx_buffer(&rdev->ept, msg);
+      return sid;
+    }
+
+  session = &rdev->sessions[sid];
+  session->data = crp;
+  session->result = 0;
+  ret = rpmsg_crypto_send_recv(rdev, session, &msg->header,
+                               RPMSG_CRYPTO_STATELESS, crp->crp_reqid,
+                               len, !async);
+  if (async && ret >= 0)
+    {
+      return OK;
+    }
+
+  if (session->result != 0)
+    {
+      ret = OK;
+    }
+
+  rpmsg_crypto_put_session(rdev, sid);
+  return ret;
+}
+
+static int rpmsg_crypto_process_stateless(FAR struct rpmsg_crypto_s *rdev,
+                                          FAR struct cryptop *crp)
+{
+  int service = virtio_crypto_get_service(crp->crp_desc->crd_alg);
+
+  switch (service)
+    {
+      case VIRTIO_CRYPTO_SERVICE_HASH:
+        return rpmsg_crypto_process_hash_stateless(rdev, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_MAC:
+        return rpmsg_crypto_process_mac_stateless(rdev, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_CIPHER:
+        return rpmsg_crypto_process_cipher_stateless(rdev, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_AEAD:
+        if (crp->crp_desc->crd_next == NULL)
+          {
+            return -EINVAL;
+          }
+
+        return rpmsg_crypto_process_aead_stateless(rdev, crp);
+
+      default:
+        return -ENOTSUP;
+    }
+}
+
+/****************************************************************************
+ * Name: rpmsg_crypto_process_session
+ *
+ * Description:
+ *   Hand a session operation to the process function of its service.
+ *
+ ****************************************************************************/
+
+static int rpmsg_crypto_process_session(FAR struct rpmsg_crypto_s *rdev,
+                                        FAR struct cryptop *crp)
+{
   FAR struct rpmsg_crypto_session_s *session;
   struct rpmsg_crypto_process_s info;
-  uint32_t hid = (uint32_t)(crp->crp_sid >> 32);
   uint32_t sid = (uint32_t)crp->crp_sid;
   FAR void *opaque = crp->crp_opaque;
   int ret;
 
   memset(&info, 0, sizeof(info));
-  rdev = (FAR struct rpmsg_crypto_s *)crypto_driver_get_priv(hid);
-  if (rdev == NULL)
-    {
-      rpmsgerr("Invalid context\n");
-      return -EINVAL;
-    }
-
   if (sid >= rdev->sesnum || !rdev->sessions[sid].used)
     {
       rpmsgerr("Invalid sid\n");
@@ -1044,6 +1453,26 @@ static int rpmsg_crypto_process(FAR struct cryptop *crp)
 
   crp->crp_etype = session->result;
   return ret == session->result ? 0 : ret;
+}
+
+static int rpmsg_crypto_process(FAR struct cryptop *crp)
+{
+  FAR struct rpmsg_crypto_s *rdev;
+  uint32_t hid = (uint32_t)(crp->crp_sid >> 32);
+
+  rdev = (FAR struct rpmsg_crypto_s *)crypto_driver_get_priv(hid);
+  if (rdev == NULL)
+    {
+      rpmsgerr("Invalid context\n");
+      return -EINVAL;
+    }
+
+  if (crp->crp_flags & CRYPTO_F_STATELESS)
+    {
+      return rpmsg_crypto_process_stateless(rdev, crp);
+    }
+
+  return rpmsg_crypto_process_session(rdev, crp);
 }
 
 static int rpmsg_crypto_freesession(uint64_t tid)
@@ -1714,7 +2143,7 @@ rpmsg_crypto_free_stale_session(FAR struct rpmsg_crypto_s *rdev,
 
   if (rpmsg_trysend(&rdev->ept, &msg, sizeof(msg)) < 0)
     {
-      rpmsgerr("failed to free the stale session tid %" PRIu32 "\n", tid);
+      rpmsgerr("failed to free the stale session tid %" PRIu64 "\n", tid);
     }
 }
 
@@ -1755,7 +2184,6 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_process_s *msg = data;
   FAR struct cryptop *crp;
-  size_t dstlen = 0;
 
   session = rpmsg_crypto_check_session(rdev, header);
   if (session == NULL)
@@ -1805,6 +2233,71 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
       session->data = NULL;
     }
 
+  return rpmsg_post(ept, &session->sem);
+}
+
+static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
+                                          FAR void *data, size_t len,
+                                          uint32_t src, FAR void *priv)
+{
+  FAR struct rpmsg_crypto_header_s *header = data;
+  FAR struct rpmsg_crypto_stateless_s *rsp = data;
+  FAR struct rpmsg_crypto_session_s *session =
+    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct cryptop *crp = session->data;
+  size_t dstlen = 0;
+  size_t maclen = 0;
+  int ret;
+
+  if (crp == NULL)
+    {
+      return OK;
+    }
+
+  if (crp->crp_dst != NULL)
+    {
+      dstlen = crp->crp_ilen;
+    }
+
+  if (crp->crp_mac != NULL)
+    {
+      maclen = crp->crp_olen;
+    }
+
+  ret = header->result;
+  if (ret == 0 && len < sizeof(*rsp) + dstlen + maclen)
+    {
+      ret = -EIO;
+    }
+
+  crp->crp_etype = ret;
+  if (ret == 0)
+    {
+      if (dstlen > 0)
+        {
+          memcpy(crp->crp_dst, rsp->buf, dstlen);
+        }
+
+      if (maclen > 0)
+        {
+          memcpy(crp->crp_mac, rsp->buf + dstlen, maclen);
+        }
+    }
+
+  session->data = NULL;
+  if (crp->crp_flags & CRYPTO_F_CBIMM)
+    {
+      rpmsg_crypto_put_session(rdev, session - rdev->sessions);
+      if (crp->crp_callback != NULL)
+        {
+          crp->crp_callback(crp);
+        }
+
+      return OK;
+    }
+
+  session->result = ret;
   return rpmsg_post(ept, &session->sem);
 }
 
@@ -2146,7 +2639,8 @@ int rpmsg_crypto_register(FAR const char *remotecpu)
 
   /* Register NuttX driver for cipher */
 
-  rdev->devid = crypto_get_driverid(CRYPTOCAP_F_REMOTE);
+  rdev->devid = crypto_get_driverid(CRYPTOCAP_F_REMOTE |
+                                    CRYPTOCAP_F_STATELESS);
 
   crypto_driver_set_priv(rdev->devid, rdev);
 

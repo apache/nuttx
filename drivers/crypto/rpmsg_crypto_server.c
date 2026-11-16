@@ -123,6 +123,9 @@ static int rpmsg_crypto_kprocess_handler(FAR struct rpmsg_endpoint *ept,
 static int rpmsg_crypto_keyprocess_handler(FAR struct rpmsg_endpoint *ept,
                                            FAR void *data, size_t len,
                                            uint32_t src, FAR void *priv);
+static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
+                                          FAR void *data, size_t len,
+                                          uint32_t src, FAR void *priv);
 static int rpmsg_crypto_cancel_handler(FAR struct rpmsg_endpoint *ept,
                                        FAR void *data, size_t len,
                                        uint32_t src, FAR void *priv);
@@ -151,6 +154,7 @@ static const rpmsg_ept_cb g_rpmsg_crypto_handler[] =
   [RPMSG_CRYPTO_KPROCESS]    = rpmsg_crypto_kprocess_handler,
   [RPMSG_CRYPTO_KEYPROCESS]  = rpmsg_crypto_keyprocess_handler,
   [RPMSG_CRYPTO_CANCEL]      = rpmsg_crypto_cancel_handler,
+  [RPMSG_CRYPTO_STATELESS]   = rpmsg_crypto_stateless_handler,
 };
 
 /****************************************************************************
@@ -347,6 +351,96 @@ static int rpmsg_crypto_kdispatch(
 }
 
 /****************************************************************************
+ * Name: rpmsg_crypto_get_algs
+ *
+ * Description:
+ *   Map a virtio algorithm to cryptodev ones; the variant comes from the
+ *   key length. Same mapping as vhost_crypto_get_algs() in
+ *   vhost-crypto.c; keep the two in sync until the marshalling is
+ *   factored into a shared module.
+ *
+ ****************************************************************************/
+
+static int rpmsg_crypto_get_algs(uint32_t opcode, uint32_t algo,
+                                 uint32_t keylen, FAR int *txform,
+                                 FAR int *thash)
+{
+  *txform = 0;
+  *thash = 0;
+  switch (opcode >> 8)
+    {
+      case VIRTIO_CRYPTO_SERVICE_CIPHER:
+        *txform = virtio_crypto_get_cipher_alg(algo);
+        if (*txform == CRYPTO_AES_CBC && keylen == 24)
+          {
+            *txform = CRYPTO_AES_192_CBC;
+          }
+        else if (*txform == CRYPTO_AES_CBC && keylen == 32)
+          {
+            *txform = CRYPTO_AES_256_CBC;
+          }
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_HASH:
+        *thash = virtio_crypto_get_hash_alg(algo);
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_MAC:
+        *thash = virtio_crypto_get_mac_alg(algo);
+        if (*thash == CRYPTO_AES_128_CMAC)
+          {
+            *txform = CRYPTO_AES_CMAC;
+            if (keylen == 32)
+              {
+                *thash = CRYPTO_AES_256_CMAC;
+              }
+          }
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_AEAD:
+        *txform = virtio_crypto_get_aead_alg(algo);
+        if (*txform == CRYPTO_AES_GCM_16 && keylen == 16)
+          {
+            *thash = CRYPTO_AES_128_GMAC;
+          }
+        else if (*txform == CRYPTO_AES_GCM_16 && keylen == 24)
+          {
+            *thash = CRYPTO_AES_192_GMAC;
+          }
+        else if (*txform == CRYPTO_AES_GCM_16 && keylen == 32)
+          {
+            *thash = CRYPTO_AES_256_GMAC;
+          }
+        else if (*txform == CRYPTO_CHACHA20_POLY1305)
+          {
+            *thash = CRYPTO_CHACHA20_POLY1305_MAC;
+          }
+
+        if (*thash == 0)
+          {
+            return -EINVAL;
+          }
+
+        break;
+
+      default:
+        return -EINVAL;
+    }
+
+  if (*txform < 0)
+    {
+      return *txform;
+    }
+
+  if (*thash < 0)
+    {
+      return *thash;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: rpmsg_crypto_newsession_handler
  ****************************************************************************/
 
@@ -359,8 +453,9 @@ static int rpmsg_crypto_newsession_handler(FAR struct rpmsg_endpoint *ept,
   struct cryptoini cria;
   struct cryptoini crie;
   int keylen = 0;
-  int txform = 0;
-  int thash = 0;
+  int txform;
+  int thash;
+  int ret;
 
   rcsdata = rpmsg_crypto_data_alloc();
   if (rcsdata == NULL)
@@ -374,86 +469,25 @@ static int rpmsg_crypto_newsession_handler(FAR struct rpmsg_endpoint *ept,
 
   if (msg->ctrl.header.opcode == VIRTIO_CRYPTO_CIPHER_CREATE_SESSION)
     {
-      txform = virtio_crypto_get_cipher_alg(msg->ctrl.header.algo);
-      if (txform < 0)
-        {
-          msg->header.result = txform;
-          rpmsg_crypto_data_free(rcsdata);
-          goto out;
-        }
-      else if (txform == CRYPTO_AES_CBC)
-        {
-          if (msg->ctrl.op_flf.sym.op_flf.cipher.key_len == 24)
-            {
-              txform = CRYPTO_AES_192_CBC;
-            }
-          else if (msg->ctrl.op_flf.sym.op_flf.cipher.key_len == 32)
-            {
-              txform = CRYPTO_AES_256_CBC;
-            }
-        }
-
       keylen = msg->ctrl.op_flf.sym.op_flf.cipher.key_len;
-    }
-  else if (msg->ctrl.header.opcode == VIRTIO_CRYPTO_HASH_CREATE_SESSION)
-    {
-      thash = virtio_crypto_get_hash_alg(msg->ctrl.header.algo);
-      if (thash < 0)
-        {
-          msg->header.result = thash;
-          rpmsg_crypto_data_free(rcsdata);
-          goto out;
-        }
     }
   else if (msg->ctrl.header.opcode == VIRTIO_CRYPTO_MAC_CREATE_SESSION)
     {
       keylen = msg->ctrl.op_flf.mac.auth_key_len;
-
-      thash = virtio_crypto_get_mac_alg(msg->ctrl.header.algo);
-      if (thash < 0)
-        {
-          msg->header.result = thash;
-          rpmsg_crypto_data_free(rcsdata);
-          goto out;
-        }
-      else if (thash == CRYPTO_AES_128_CMAC)
-        {
-          txform = CRYPTO_AES_CMAC;
-          if (keylen == 16)
-            {
-              thash = CRYPTO_AES_128_CMAC;
-            }
-          else if (keylen == 32)
-            {
-              thash = CRYPTO_AES_256_CMAC;
-            }
-        }
     }
   else if (msg->ctrl.header.opcode == VIRTIO_CRYPTO_AEAD_CREATE_SESSION)
     {
-      txform = virtio_crypto_get_aead_alg(msg->ctrl.header.algo);
-      if (txform < 0)
-        {
-          msg->header.result = txform;
-          rpmsg_crypto_data_free(rcsdata);
-          goto out;
-        }
-      else if (txform == CRYPTO_AES_GCM_16)
-        {
-          keylen = msg->ctrl.op_flf.aead.key_len;
-          if (keylen == 16)
-            {
-              thash = CRYPTO_AES_128_GMAC;
-            }
-          else if (keylen == 24)
-            {
-              thash = CRYPTO_AES_192_GMAC;
-            }
-          else if (keylen == 32)
-            {
-              thash = CRYPTO_AES_256_GMAC;
-            }
-        }
+      keylen = msg->ctrl.op_flf.aead.key_len;
+    }
+
+  ret = rpmsg_crypto_get_algs(msg->ctrl.header.opcode,
+                              msg->ctrl.header.algo, keylen,
+                              &txform, &thash);
+  if (ret < 0)
+    {
+      msg->header.result = ret;
+      rpmsg_crypto_data_free(rcsdata);
+      goto out;
     }
 
   if (txform)
@@ -1691,6 +1725,413 @@ static int rpmsg_crypto_keyprocess_handler(FAR struct rpmsg_endpoint *ept,
     }
 
   return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp) + rsp->data.dst_data_len);
+}
+
+static int rpmsg_crypto_hash_stateless(FAR struct rpmsg_endpoint *ept,
+                                       FAR struct rpmsg_crypto_stateless_s
+                                         *msg,
+                                       size_t len)
+{
+  FAR struct rpmsg_crypto_stateless_s *rsp;
+  struct cryptodesc crd;
+  struct cryptop crp;
+  uint32_t ilen = msg->flf.hash.src_data_len;
+  uint32_t maclen = msg->flf.hash.hash_result_len;
+  uint32_t space;
+  int txform;
+  int thash;
+  int ret;
+
+  ret = rpmsg_crypto_get_algs(msg->op.opcode, msg->op.algo, 0,
+                              &txform, &thash);
+  if (ret < 0 || len < sizeof(*msg) + (uint64_t)ilen)
+    {
+      msg->header.result = ret < 0 ? ret : -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  rsp = rpmsg_crypto_server_get_tx_payload_buffer(ept, &space);
+  if (rsp == NULL)
+    {
+      msg->header.result = -ENOMEM;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  if (space < sizeof(*rsp) + (uint64_t)maclen)
+    {
+      rpmsg_release_tx_buffer(ept, rsp);
+      msg->header.result = -E2BIG;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  *rsp = *msg;
+
+  bzero(&crd, sizeof(crd));
+  bzero(&crp, sizeof(crp));
+
+  crd.crd_alg = thash;
+  crd.crd_len = ilen;
+
+  crp.crp_desc = &crd;
+  crp.crp_flags = CRYPTO_F_IOV | CRYPTO_F_STATELESS;
+  crp.crp_reqid = msg->header.reqid;
+  crp.crp_ilen = ilen;
+  crp.crp_buf = msg->buf;
+  crp.crp_olen = maclen;
+  crp.crp_mac = rsp->buf;
+
+  ret = crypto_invoke(&crp);
+  if (ret < 0)
+    {
+      rsp->header.result = ret;
+      return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp));
+    }
+
+  rsp->header.result = crp.crp_etype;
+  return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp) + maclen);
+}
+
+static int rpmsg_crypto_mac_stateless(FAR struct rpmsg_endpoint *ept,
+                                      FAR struct rpmsg_crypto_stateless_s
+                                        *msg,
+                                      size_t len)
+{
+  FAR struct rpmsg_crypto_stateless_s *rsp;
+  struct cryptodesc crda;
+  struct cryptodesc crde;
+  struct cryptop crp;
+  uint32_t keylen = msg->flf.mac.sess_para.auth_key_len;
+  uint32_t ilen = msg->flf.mac.src_data_len;
+  uint32_t maclen = msg->flf.mac.hash_result_len;
+  uint32_t space;
+  int txform;
+  int thash;
+  int ret;
+
+  ret = rpmsg_crypto_get_algs(msg->op.opcode, msg->op.algo, keylen,
+                              &txform, &thash);
+  if (ret < 0 || len < sizeof(*msg) + (uint64_t)keylen + ilen)
+    {
+      msg->header.result = ret < 0 ? ret : -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  rsp = rpmsg_crypto_server_get_tx_payload_buffer(ept, &space);
+  if (rsp == NULL)
+    {
+      msg->header.result = -ENOMEM;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  if (space < sizeof(*rsp) + (uint64_t)maclen)
+    {
+      rpmsg_release_tx_buffer(ept, rsp);
+      msg->header.result = -E2BIG;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  *rsp = *msg;
+
+  bzero(&crda, sizeof(crda));
+  bzero(&crde, sizeof(crde));
+  bzero(&crp, sizeof(crp));
+
+  if (txform != 0)
+    {
+      crda.crd_next = &crde;
+    }
+
+  crda.crd_alg = thash;
+  crda.crd_key = msg->buf;
+  crda.crd_klen = keylen * 8;
+  crda.crd_len = ilen;
+
+  if (txform != 0)
+    {
+      crde.crd_alg = txform;
+      crde.crd_key = msg->buf;
+      crde.crd_klen = keylen * 8;
+      crde.crd_len = ilen;
+      crde.CRD_INI.cri_op = COP_ENCRYPT;
+      crde.crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crp.crp_desc = &crda;
+  crp.crp_flags = CRYPTO_F_IOV | CRYPTO_F_STATELESS;
+  crp.crp_reqid = msg->header.reqid;
+  crp.crp_iter = msg->flf.mac.iterations;
+  crp.crp_ilen = ilen;
+  crp.crp_buf = msg->buf + keylen;
+  crp.crp_olen = maclen;
+  crp.crp_mac = rsp->buf;
+
+  ret = crypto_invoke(&crp);
+  if (ret < 0)
+    {
+      rsp->header.result = ret;
+      return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp));
+    }
+
+  rsp->header.result = crp.crp_etype;
+  return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp) + maclen);
+}
+
+static int rpmsg_crypto_cipher_stateless(FAR struct rpmsg_endpoint *ept,
+                                         FAR struct rpmsg_crypto_stateless_s
+                                           *msg,
+                                         size_t len)
+{
+  FAR struct rpmsg_crypto_stateless_s *rsp;
+  struct cryptodesc crd;
+  struct cryptop crp;
+  uint32_t keylen = msg->flf.sym.op_type_flf.cipher.sess_para.key_len;
+  uint32_t ivlen = msg->flf.sym.op_type_flf.cipher.iv_len;
+  uint32_t ilen = msg->flf.sym.op_type_flf.cipher.src_data_len;
+  uint32_t dstlen = msg->flf.sym.op_type_flf.cipher.dst_data_len;
+  uint32_t op = msg->op.opcode == VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS ?
+                COP_ENCRYPT : COP_DECRYPT;
+  uint32_t space;
+  FAR char *buf;
+  int txform;
+  int thash;
+  int ret;
+
+  if (msg->flf.sym.op_type != VIRTIO_CRYPTO_SYM_OP_CIPHER)
+    {
+      msg->header.result = -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  ret = rpmsg_crypto_get_algs(msg->op.opcode, msg->op.algo, keylen,
+                              &txform, &thash);
+  if (ret < 0 || dstlen < ilen ||
+      len < sizeof(*msg) + (uint64_t)keylen + ivlen + ilen)
+    {
+      msg->header.result = ret < 0 ? ret : -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  rsp = rpmsg_crypto_server_get_tx_payload_buffer(ept, &space);
+  if (rsp == NULL)
+    {
+      msg->header.result = -ENOMEM;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  if (space < sizeof(*rsp) + (uint64_t)dstlen)
+    {
+      rpmsg_release_tx_buffer(ept, rsp);
+      msg->header.result = -E2BIG;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  *rsp = *msg;
+
+  bzero(&crd, sizeof(crd));
+  bzero(&crp, sizeof(crp));
+
+  buf = msg->buf + keylen;
+  crd.crd_alg = txform;
+  crd.crd_key = msg->buf;
+  crd.crd_klen = keylen * 8;
+  crd.crd_len = ilen;
+  crd.CRD_INI.cri_op = op;
+  if (op == COP_ENCRYPT)
+    {
+      crd.crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crp.crp_desc = &crd;
+  crp.crp_flags = CRYPTO_F_IOV | CRYPTO_F_STATELESS;
+  crp.crp_reqid = msg->header.reqid;
+  crp.crp_ivlen = ivlen;
+  if (ivlen > 0)
+    {
+      crp.crp_iv = buf;
+      buf += ivlen;
+    }
+
+  crp.crp_ilen = ilen;
+  crp.crp_buf = buf;
+  if (dstlen > 0)
+    {
+      crp.crp_olen = dstlen;
+      crp.crp_dst = rsp->buf;
+    }
+
+  ret = crypto_invoke(&crp);
+  if (ret < 0)
+    {
+      rsp->header.result = ret;
+      return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp));
+    }
+
+  rsp->header.result = crp.crp_etype;
+  return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp) + dstlen);
+}
+
+static int rpmsg_crypto_aead_stateless(FAR struct rpmsg_endpoint *ept,
+                                       FAR struct rpmsg_crypto_stateless_s
+                                         *msg,
+                                       size_t len)
+{
+  FAR struct rpmsg_crypto_stateless_s *rsp;
+  struct cryptodesc crda;
+  struct cryptodesc crde;
+  struct cryptop crp;
+  uint32_t keylen = msg->flf.aead.sess_para.key_len;
+  uint32_t ivlen = msg->flf.aead.iv_len;
+  uint32_t aadlen = msg->flf.aead.aad_len;
+  uint32_t ilen = msg->flf.aead.src_data_len;
+  uint32_t maclen = msg->flf.aead.tag_len;
+  uint32_t dstlen;
+  uint32_t op = msg->op.opcode == VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS ?
+                COP_ENCRYPT : COP_DECRYPT;
+  uint32_t space;
+  FAR char *buf;
+  int txform;
+  int thash;
+  int ret;
+
+  if (msg->flf.aead.dst_data_len < maclen)
+    {
+      msg->header.result = -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  dstlen = msg->flf.aead.dst_data_len - maclen;
+
+  ret = rpmsg_crypto_get_algs(msg->op.opcode, msg->op.algo, keylen,
+                              &txform, &thash);
+  if (ret < 0 || dstlen < ilen ||
+      len < sizeof(*msg) + (uint64_t)keylen + ivlen + aadlen + ilen)
+    {
+      msg->header.result = ret < 0 ? ret : -EINVAL;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  rsp = rpmsg_crypto_server_get_tx_payload_buffer(ept, &space);
+  if (rsp == NULL)
+    {
+      msg->header.result = -ENOMEM;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  if (space < sizeof(*rsp) + (uint64_t)dstlen + maclen)
+    {
+      rpmsg_release_tx_buffer(ept, rsp);
+      msg->header.result = -E2BIG;
+      return rpmsg_send(ept, msg, sizeof(*msg));
+    }
+
+  *rsp = *msg;
+
+  bzero(&crda, sizeof(crda));
+  bzero(&crde, sizeof(crde));
+  bzero(&crp, sizeof(crp));
+
+  crde.crd_alg = txform;
+  crde.crd_key = msg->buf;
+  crde.crd_klen = keylen * 8;
+  crde.crd_len = ilen;
+  crde.CRD_INI.cri_op = op;
+  if (op == COP_ENCRYPT)
+    {
+      crde.crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crda.crd_next = &crde;
+  crda.crd_alg = thash;
+  crda.crd_key = msg->buf;
+  crda.crd_klen = keylen * 8;
+  crda.crd_len = ilen;
+  crp.crp_desc = &crda;
+
+  buf = msg->buf + keylen;
+  crp.crp_flags = CRYPTO_F_IOV | CRYPTO_F_STATELESS;
+  crp.crp_reqid = msg->header.reqid;
+  crp.crp_ivlen = ivlen;
+  if (ivlen > 0)
+    {
+      crp.crp_iv = buf;
+      buf += ivlen;
+    }
+
+  crp.crp_aadlen = aadlen;
+  if (aadlen > 0)
+    {
+      crp.crp_aad = buf;
+      buf += aadlen;
+    }
+
+  crp.crp_ilen = ilen;
+  crp.crp_buf = buf;
+  if (dstlen > 0)
+    {
+      crp.crp_dst = rsp->buf;
+    }
+
+  /* crp_olen is the tag length, as in the hash and mac handlers; the
+   * data output is sized by crd_len, not crp_olen.
+   */
+
+  if (maclen > 0)
+    {
+      crp.crp_olen = maclen;
+      crp.crp_mac = rsp->buf + dstlen;
+    }
+
+  ret = crypto_invoke(&crp);
+  if (ret < 0)
+    {
+      rsp->header.result = ret;
+      return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp));
+    }
+
+  rsp->header.result = crp.crp_etype;
+  return rpmsg_send_nocopy(ept, rsp, sizeof(*rsp) + dstlen + maclen);
+}
+
+/****************************************************************************
+ * Name: rpmsg_crypto_stateless_handler
+ *
+ * Description:
+ *   Run a whole symmetric op carried in one stateless request on the
+ *   local crypto framework and send one reply.
+ *
+ ****************************************************************************/
+
+static int rpmsg_crypto_stateless_handler(FAR struct rpmsg_endpoint *ept,
+                                          FAR void *data, size_t len,
+                                          uint32_t src, FAR void *priv)
+{
+  FAR struct rpmsg_crypto_stateless_s *msg = data;
+
+  if (len < sizeof(*msg))
+    {
+      return -EINVAL;
+    }
+
+  switch (msg->op.opcode)
+    {
+      case VIRTIO_CRYPTO_HASH_STATELESS:
+        return rpmsg_crypto_hash_stateless(ept, msg, len);
+
+      case VIRTIO_CRYPTO_MAC_STATELESS:
+        return rpmsg_crypto_mac_stateless(ept, msg, len);
+
+      case VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS:
+      case VIRTIO_CRYPTO_CIPHER_DECRYPT_STATELESS:
+        return rpmsg_crypto_cipher_stateless(ept, msg, len);
+
+      case VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS:
+      case VIRTIO_CRYPTO_AEAD_DECRYPT_STATELESS:
+        return rpmsg_crypto_aead_stateless(ept, msg, len);
+
+      default:
+        msg->header.result = -ENOTSUP;
+        return rpmsg_send(ept, msg, sizeof(*msg));
+    }
 }
 
 /****************************************************************************
