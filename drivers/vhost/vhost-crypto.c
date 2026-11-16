@@ -27,6 +27,7 @@
 #include <nuttx/debug.h>
 #include <errno.h>
 #include <string.h>
+#include <sys/param.h>
 
 #include <crypto/asn1.h>
 #include <crypto/cryptodev.h>
@@ -960,35 +961,132 @@ static int vhost_crypto_process_aead_final(
   FAR struct cryptodesc *crda = &sess->u.sym.crda;
   FAR struct cryptodesc *crde = &sess->u.sym.crde;
   FAR struct cryptop *crp = &sess->u.sym.crp;
+  FAR void *expect = NULL;
   FAR void *buf;
+  uint32_t taglen = data->op_flf.aead.tag_len;
+  uint32_t srclen = data->op_flf.aead.src_data_len;
+  uint32_t dstlen = data->op_flf.aead.dst_data_len;
+  uint32_t datalen;
+  uint8_t tag[AALG_MAX_RESULT_LEN];
+  bool verify;
   int ret;
 
-  crp->crp_ivlen = 0;
-  crp->crp_iv = NULL;
-  crp->crp_aadlen = 0;
-  crp->crp_aad = NULL;
-  crp->crp_ilen = 0;
-  crda->crd_len = 0;
-  crde->crd_len = 0;
   crda->crd_flags &= CRD_F_ENCRYPT;
-  crp->crp_buf = NULL;
-  crp->crp_olen = 0;
-  crp->crp_dst = NULL;
+  if (taglen == 0 || taglen > sizeof(tag))
+    {
+      return -EINVAL;
+    }
 
-  /* Get tag output buffer */
+  /* The longer stream carries the tag: dst when the device returns it,
+   * src when a decrypt sends the expected one
+   */
 
-  ret = vhost_crypto_next_seg(req, data->op_flf.aead.tag_len, &buf);
+  verify = srclen > dstlen;
+  datalen = MIN(srclen, dstlen);
+  if (MAX(srclen, dstlen) - datalen != taglen ||
+      (verify && (crda->crd_flags & CRD_F_ENCRYPT) != 0))
+    {
+      return -EINVAL;
+    }
+
+  /* Get IV buffer */
+
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.iv_len, &buf);
   if (ret < 0)
     {
       return ret;
     }
 
-  crp->crp_mac = buf;
+  crp->crp_ivlen = data->op_flf.aead.iv_len;
+  crp->crp_iv = buf;
+
+  /* Get input data */
+
+  ret = vhost_crypto_next_seg(req, datalen, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_ilen = datalen;
+  crda->crd_len = datalen;
+  crde->crd_len = datalen;
+  crp->crp_buf = buf;
+
+  /* Get expected tag */
+
+  if (verify)
+    {
+      ret = vhost_crypto_next_seg(req, taglen, &expect);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  /* Get AAD buffer */
+
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.aad_len, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_aadlen = data->op_flf.aead.aad_len;
+  crp->crp_aad = buf;
+
+  /* Get output buffer */
+
+  ret = vhost_crypto_next_seg(req, datalen, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_olen = datalen;
+  crp->crp_dst = buf;
+
+  /* Get tag output buffer */
+
+  if (verify)
+    {
+      /* The backend writes only the tag length of the algorithm */
+
+      memset(tag, 0, sizeof(tag));
+      crp->crp_mac = (caddr_t)tag;
+    }
+  else
+    {
+      ret = vhost_crypto_next_seg(req, taglen, &buf);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      crp->crp_mac = buf;
+    }
 
   ret = crypto_invoke(crp);
   if (ret == 0)
     {
       ret = crp->crp_etype;
+    }
+
+  if (verify)
+    {
+      /* A tag that does not match fails the op and drops its output */
+
+      if (ret == 0 && timingsafe_bcmp(tag, expect, taglen) != 0)
+        {
+          if (crp->crp_dst != NULL)
+            {
+              explicit_bzero(crp->crp_dst, crp->crp_olen);
+            }
+
+          ret = -EBADMSG;
+        }
+
+      crp->crp_mac = NULL;
     }
 
   return ret;
@@ -2236,6 +2334,10 @@ again:
 
           case -EBADF:
             inhdr->status = VIRTIO_CRYPTO_INVSESS;
+            break;
+
+          case -EBADMSG:
+            inhdr->status = VIRTIO_CRYPTO_BADMSG;
             break;
 
           default:
