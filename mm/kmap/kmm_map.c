@@ -450,6 +450,11 @@ FAR void *kmm_map_user(FAR struct tcb_s *tcb, FAR void *uaddr, size_t size)
       /* Yes, can simply return the kernel addressable virtual address */
 
       vaddr = (uintptr_t)map_single_user_page(tcb, vaddr);
+      if (!vaddr)
+        {
+          return NULL;
+        }
+
       return (FAR void *)(vaddr + offset);
     }
 
