@@ -32,6 +32,8 @@
 #include <arpa/inet.h>
 #include <nuttx/net/net.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/sched.h>
+#include <nuttx/semaphore.h>
 
 #include "client.h"
 
@@ -221,11 +223,24 @@ static int socket_9p_request(FAR struct v9fs_transport_s *transport,
                               (FAR struct socket_9p_priv_s *)transport;
   FAR char *header = payload->riov[0].iov_base;
   size_t size = payload->riov[0].iov_len;
+  FAR struct tcb_s *tcb;
+  uint32_t flags;
   size_t index;
   size_t len;
   int ret;
 
-  nxmutex_lock(&priv->lock);
+  /* The request and its reply go over the socket whole, or the stream is
+   * out of step for every later request of every process.  So no signal
+   * and no cancellation ends a wait of the transfer (a cancellation acts
+   * when the system call returns), as with virtio-9p.
+   */
+
+  NXSEM_SET_UNINTERRUPTIBLE(tcb, flags);
+  ret = nxmutex_lock(&priv->lock);
+  if (ret < 0)
+    {
+      goto errout;
+    }
 
   ret = socket_9p_xfer(&priv->psock, payload->wiov, payload->wcount, true);
   if (ret < 0)
@@ -288,6 +303,9 @@ static int socket_9p_request(FAR struct v9fs_transport_s *transport,
 out:
   payload->riov[0].iov_base = header;
   nxmutex_unlock(&priv->lock);
+
+errout:
+  NXSEM_RESTORE_UNINTERRUPTIBLE(tcb, flags);
   v9fs_transport_done(payload, ret < 0 ? ret : 0);
   return 0;
 }
