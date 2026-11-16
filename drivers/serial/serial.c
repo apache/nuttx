@@ -1327,7 +1327,7 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
 
               /* Echo if the character is not a control byte */
 
-              if (!iscntrl(ch & 0xff) || ch == '\n')
+              if (!iscntrl((unsigned char)ch) || ch == '\n')
                 {
                   nxmutex_lock(&dev->xmit.lock);
                   if (ch == '\n')
