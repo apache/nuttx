@@ -239,6 +239,7 @@ struct cryptop
 
 #define CRYPTO_F_NOT_EXPORTABLE 0x0080  /* Mark key unexportable from secure module */
 #define CRYPTO_F_WRITE_PROTECTED 0x0100 /* Key must reside in write-protected storage */
+#define CRYPTO_F_STATELESS 0x0200       /* No session, one op from crp_desc */
 #define CRYPTO_F_STD_ENCODING 0x0400    /* Asym big numbers (data and keys, not
                                          * key ids) are big-endian */
 
@@ -422,6 +423,7 @@ struct cryptocap
 #define CRYPTOCAP_F_MAC_ENCRYPT 0x08 /* Can do MAC-then-encrypt (TLS) */
 #define CRYPTOCAP_F_REMOTE      0x10 /* Remote core driver  */
 #define CRYPTOCAP_F_KEY_MGMT    0x20 /* Key management */
+#define CRYPTOCAP_F_STATELESS   0x40 /* Takes CRYPTO_F_STATELESS */
 
   CODE int (*cc_newsession)(FAR uint32_t *, FAR struct cryptoini *);
   CODE int (*cc_process)(FAR struct cryptop *);
@@ -495,6 +497,16 @@ struct crypt_op
   int32_t status;     /* hardware result (0=success, negative=error) */
 };
 
+/* CIOCCRYPTSTATELESS: sop gives the algorithm and key, cop the data; both
+ * ses fields are unused.
+ */
+
+struct crypt_stateless
+{
+  struct session_op sop;
+  struct crypt_op cop;
+};
+
 /* hamc buffer, software & hardware need it */
 
 extern const uint8_t hmac_ipad_buffer[HMAC_MAX_BLOCK_LEN];
@@ -518,6 +530,7 @@ extern const uint8_t hmac_opad_buffer[HMAC_MAX_BLOCK_LEN];
 #define CIOCASYMFEAT            106
 #define CIOCCLONE               107
 #define CIOCCRYPTRET            108
+#define CIOCCRYPTSTATELESS      109
 
 int crypto_newsession(FAR uint64_t *, FAR struct cryptoini *, int);
 int crypto_clonesession(uint64_t, FAR uint64_t *);
