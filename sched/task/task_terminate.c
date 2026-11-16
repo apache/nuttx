@@ -94,6 +94,13 @@ static int terminat_handler(FAR void *cookie)
       return -EINPROGRESS;
     }
 
+  /* The task is stopped here and can no longer rearm its wait timer.
+   * Cancel it before the task leaves its list, so a pending timeout
+   * cannot wake it again.
+   */
+
+  tcb_timer_cancel(tcb);
+
   /* Switch to the next task if the running task was removed */
 
   if (nxsched_remove_readytorun(tcb))
@@ -136,6 +143,13 @@ static inline_function int remove_running_task(FAR struct tcb_s *dtcb)
   else
 #endif
     {
+      /* Cancel the wait timer before dtcb leaves its wait list: once
+       * the critical section is left, a pending timer interrupt would
+       * run the timeout handler on a TCB that is in no list but still
+       * shows its old wait state, and put it back into g_readytorun.
+       */
+
+      tcb_timer_cancel(dtcb);
       nxsched_remove_readytorun(dtcb);
       dtcb->task_state = task_state;
     }
