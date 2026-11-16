@@ -112,6 +112,10 @@ if(CONFIG_SENSORS_QENCODER)
   endif()
 endif()
 
+if(CONFIG_SENSORS_HALL3PHASE)
+  list(APPEND SRCS board_hall3ph.c)
+endif()
+
 if(CONFIG_PWM AND NOT EXISTS ${NUTTX_BOARD_DIR}/src/stm32_pwm.c)
   list(APPEND SRCS board_pwm.c)
 endif()
