@@ -158,6 +158,19 @@
 #define VIRTIO_CRYPTO_AKCIPHER_DESTROY_SESSION \
        VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_AKCIPHER, 0x05)
 
+#define VIRTIO_CRYPTO_HASH_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_HASH, 0x10)
+#define VIRTIO_CRYPTO_MAC_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_MAC, 0x10)
+#define VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_CIPHER, 0x10)
+#define VIRTIO_CRYPTO_CIPHER_DECRYPT_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_CIPHER, 0x11)
+#define VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_AEAD, 0x10)
+#define VIRTIO_CRYPTO_AEAD_DECRYPT_STATELESS \
+       VIRTIO_CRYPTO_OPCODE(VIRTIO_CRYPTO_SERVICE_AEAD, 0x11)
+
 #define VIRTIO_CRYPTO_CTRLQ_OP_SPEC_HDR_LEGACY              56
 
 #define VIRTIO_CRYPTO_OP_ENCRYPT                            1
@@ -583,6 +596,10 @@ begin_packed_struct struct virtio_crypto_mac_data_flf_stateless_s
   /* hash result length */
 
   uint32_t hash_result_len;
+
+  /* PBKDF2 iteration count, 0 for a plain MAC */
+
+  uint32_t iterations;
 } end_packed_struct;
 
 begin_packed_struct struct virtio_crypto_cipher_data_flf_s
@@ -918,6 +935,19 @@ begin_packed_struct struct virtio_crypto_op_data_req_s
       struct virtio_crypto_aead_data_flf_s aead;
       struct virtio_crypto_akcipher_data_flf_s akcipher;
       uint8_t padding[VIRTIO_CRYPTO_DATAQ_OP_SPEC_HDR_LEGACY];
+    } op_flf;
+} end_packed_struct;
+
+begin_packed_struct struct virtio_crypto_op_data_req_stateless_s
+{
+  struct virtio_crypto_op_header_s header;
+
+  union
+    {
+      struct virtio_crypto_sym_data_flf_stateless_s sym;
+      struct virtio_crypto_hash_data_flf_stateless_s hash;
+      struct virtio_crypto_mac_data_flf_stateless_s mac;
+      struct virtio_crypto_aead_data_flf_stateless_s aead;
     } op_flf;
 } end_packed_struct;
 

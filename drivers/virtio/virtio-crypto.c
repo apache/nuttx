@@ -42,7 +42,7 @@
 #define VIRTIO_CRYPTO_RSA_KEYBITS_MAX  8192
 
 /* Largest number of virtqueue slots a single request uses. Bounded by the
- * AEAD path: header, iv, src, aad, dst, inhdr.
+ * stateless AEAD path: header, key, iv, aad, src, dst, mac, inhdr.
  */
 
 #define VIRTIO_CRYPTO_MAX_SEGS         8
@@ -204,6 +204,11 @@ static void virtio_crypto_req_out(FAR struct virtio_crypto_req_s *req,
   DEBUGASSERT(req->n_in == 0);
   DEBUGASSERT(req->n_out < VIRTIO_CRYPTO_MAX_SEGS);
 
+  if (len == 0)
+    {
+      return;
+    }
+
   req->buf[req->n_out] = buf;
   req->dir[req->n_out] = VIRTIO_DMA_TO_DEVICE;
   req->vb[req->n_out].len = len;
@@ -224,6 +229,11 @@ static void virtio_crypto_req_in(FAR struct virtio_crypto_req_s *req,
   int i = req->n_out + req->n_in;
 
   DEBUGASSERT(i < VIRTIO_CRYPTO_MAX_SEGS);
+
+  if (len == 0)
+    {
+      return;
+    }
 
   req->buf[i] = buf;
   req->dir[i] = VIRTIO_DMA_FROM_DEVICE;
@@ -667,7 +677,7 @@ virtio_crypto_process_aead_update_aad(FAR struct virtio_crypto_s *vcrypto,
   data.op_flf.aead.aad_len = crp->crp_aadlen;
   inhdr.status = VIRTIO_CRYPTO_ERR;
 
-  /* [iv] src(empty) aad dst(empty) inhdr */
+  /* [iv] aad inhdr */
 
   virtio_crypto_req_init(&req, vcrypto->vdev);
   virtio_crypto_req_out(&req, &data, sizeof(data));
@@ -676,9 +686,7 @@ virtio_crypto_process_aead_update_aad(FAR struct virtio_crypto_s *vcrypto,
       virtio_crypto_req_out(&req, crp->crp_iv, crp->crp_ivlen);
     }
 
-  virtio_crypto_req_out(&req, NULL, 0);
   virtio_crypto_req_out(&req, crp->crp_aad, crp->crp_aadlen);
-  virtio_crypto_req_in(&req, NULL, 0);
   virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
 
   ret = virtio_crypto_req_map(&req);
@@ -788,11 +796,10 @@ virtio_crypto_process_aead_final(FAR struct virtio_crypto_s *vcrypto,
   data.op_flf.aead.tag_len = crp->crp_olen;
   inhdr.status = VIRTIO_CRYPTO_ERR;
 
-  /* src(empty) tag inhdr */
+  /* tag inhdr */
 
   virtio_crypto_req_init(&req, vcrypto->vdev);
   virtio_crypto_req_out(&req, &data, sizeof(data));
-  virtio_crypto_req_out(&req, NULL, 0);
   virtio_crypto_req_in(&req, crp->crp_mac, crp->crp_olen);
   virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
 
@@ -838,20 +845,12 @@ virtio_crypto_process_aead(FAR struct virtio_crypto_s *vcrypto,
     }
 }
 
-static int virtio_crypto_process(FAR struct cryptop *crp)
+static int
+virtio_crypto_process_session(FAR struct virtio_crypto_s *vcrypto,
+                              FAR struct cryptop *crp)
 {
-  FAR struct virtio_crypto_s *vcrypto;
-  uint32_t hid = (uint32_t)(crp->crp_sid >> 32);
-  int service;
+  int service = virtio_crypto_get_service(crp->crp_desc->crd_alg);
 
-  vcrypto = crypto_driver_get_priv(hid);
-  if (vcrypto == NULL)
-    {
-      vrterr("Virtio Crypto process: Invalid context\n");
-      return -EINVAL;
-    }
-
-  service = virtio_crypto_get_service(crp->crp_desc->crd_alg);
   switch (service)
     {
       case VIRTIO_CRYPTO_SERVICE_CIPHER:
@@ -864,6 +863,386 @@ static int virtio_crypto_process(FAR struct cryptop *crp)
       default:
         return -ENOTSUP;
     }
+}
+
+static int
+virtio_crypto_process_hash_stateless(FAR struct virtio_crypto_s *vcrypto,
+                                     FAR struct cryptop *crp)
+{
+  FAR struct virtio_device *vdev = vcrypto->vdev;
+  FAR struct virtqueue *vq = vdev->vrings_info[0].vq;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  struct virtio_crypto_op_data_req_stateless_s data;
+  struct virtio_crypto_inhdr_s inhdr;
+  struct virtio_crypto_req_s req;
+  int algo = virtio_crypto_get_alg(crd->crd_alg);
+  int ret;
+
+  if (algo < 0)
+    {
+      return algo;
+    }
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  memset(&data, 0, sizeof(data));
+  data.header.opcode = VIRTIO_CRYPTO_HASH_STATELESS;
+  data.header.algo = algo;
+
+  data.op_flf.hash.sess_para.algo = algo;
+  data.op_flf.hash.src_data_len = crp->crp_ilen;
+  data.op_flf.hash.hash_result_len = crp->crp_olen;
+
+  inhdr.status = VIRTIO_CRYPTO_ERR;
+
+  virtio_crypto_req_init(&req, vdev);
+  virtio_crypto_req_out(&req, &data, sizeof(data));
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_buf, crp->crp_ilen);
+    }
+
+  virtio_crypto_req_in(&req, crp->crp_mac, crp->crp_olen);
+
+  virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
+
+  ret = virtio_crypto_req_map(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = virtio_crypto_send_recv(vcrypto, vq, req.vb, req.n_out, req.n_in);
+
+  virtio_crypto_req_unmap(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (inhdr.status != VIRTIO_CRYPTO_OK)
+    {
+      ret = virtio_crypto_get_errcode(inhdr.status);
+    }
+
+  return ret;
+}
+
+static int
+virtio_crypto_process_mac_stateless(FAR struct virtio_crypto_s *vcrypto,
+                                    FAR struct cryptop *crp)
+{
+  FAR struct virtio_device *vdev = vcrypto->vdev;
+  FAR struct virtqueue *vq = vdev->vrings_info[0].vq;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  struct virtio_crypto_op_data_req_stateless_s data;
+  struct virtio_crypto_inhdr_s inhdr;
+  struct virtio_crypto_req_s req;
+  uint32_t keylen = crd->crd_klen / 8;
+  int algo = virtio_crypto_get_alg(crd->crd_alg);
+  int ret;
+
+  if (algo < 0)
+    {
+      return algo;
+    }
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  memset(&data, 0, sizeof(data));
+  data.header.opcode = VIRTIO_CRYPTO_MAC_STATELESS;
+  data.header.algo = algo;
+
+  data.op_flf.mac.sess_para.algo = algo;
+  data.op_flf.mac.sess_para.auth_key_len = keylen;
+  data.op_flf.mac.src_data_len = crp->crp_ilen;
+  data.op_flf.mac.hash_result_len = crp->crp_olen;
+  data.op_flf.mac.iterations = crp->crp_iter;
+
+  inhdr.status = VIRTIO_CRYPTO_ERR;
+
+  virtio_crypto_req_init(&req, vdev);
+  virtio_crypto_req_out(&req, &data, sizeof(data));
+  if (keylen > 0)
+    {
+      virtio_crypto_req_out(&req, crd->crd_key, keylen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_buf, crp->crp_ilen);
+    }
+
+  virtio_crypto_req_in(&req, crp->crp_mac, crp->crp_olen);
+
+  virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
+
+  ret = virtio_crypto_req_map(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = virtio_crypto_send_recv(vcrypto, vq, req.vb, req.n_out, req.n_in);
+
+  virtio_crypto_req_unmap(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (inhdr.status != VIRTIO_CRYPTO_OK)
+    {
+      ret = virtio_crypto_get_errcode(inhdr.status);
+    }
+
+  return ret;
+}
+
+static int
+virtio_crypto_process_cipher_stateless(FAR struct virtio_crypto_s *vcrypto,
+                                       FAR struct cryptop *crp)
+{
+  FAR struct virtio_device *vdev = vcrypto->vdev;
+  FAR struct virtqueue *vq = vdev->vrings_info[0].vq;
+  FAR struct cryptodesc *crd = crp->crp_desc;
+  struct virtio_crypto_op_data_req_stateless_s data;
+  struct virtio_crypto_inhdr_s inhdr;
+  struct virtio_crypto_req_s req;
+  uint32_t op = crd->crd_flags & CRD_F_ENCRYPT ?
+                 VIRTIO_CRYPTO_OP_ENCRYPT : VIRTIO_CRYPTO_OP_DECRYPT;
+  uint32_t keylen = crd->crd_klen / 8;
+  uint32_t dstlen = crp->crp_ilen;
+  int algo = virtio_crypto_get_alg(crd->crd_alg);
+  int ret;
+
+  if (algo < 0)
+    {
+      return algo;
+    }
+
+  if (crp->crp_dst == NULL)
+    {
+      return -EINVAL;
+    }
+
+  memset(&data, 0, sizeof(data));
+  data.header.opcode =
+      op == VIRTIO_CRYPTO_OP_ENCRYPT ?
+      VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS :
+      VIRTIO_CRYPTO_CIPHER_DECRYPT_STATELESS;
+  data.header.algo = algo;
+
+  data.op_flf.sym.op_type = VIRTIO_CRYPTO_SYM_OP_CIPHER;
+  data.op_flf.sym.op_type_flf.cipher.sess_para.algo = algo;
+  data.op_flf.sym.op_type_flf.cipher.sess_para.key_len = keylen;
+  data.op_flf.sym.op_type_flf.cipher.sess_para.op = op;
+  data.op_flf.sym.op_type_flf.cipher.iv_len = crp->crp_ivlen;
+  data.op_flf.sym.op_type_flf.cipher.src_data_len = crp->crp_ilen;
+  data.op_flf.sym.op_type_flf.cipher.dst_data_len = dstlen;
+
+  inhdr.status = VIRTIO_CRYPTO_ERR;
+
+  virtio_crypto_req_init(&req, vdev);
+  virtio_crypto_req_out(&req, &data, sizeof(data));
+  if (keylen > 0)
+    {
+      virtio_crypto_req_out(&req, crd->crd_key, keylen);
+    }
+
+  if (crp->crp_ivlen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_iv, crp->crp_ivlen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_buf, crp->crp_ilen);
+    }
+
+  if (dstlen > 0)
+    {
+      virtio_crypto_req_in(&req, crp->crp_dst, dstlen);
+    }
+
+  virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
+
+  ret = virtio_crypto_req_map(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = virtio_crypto_send_recv(vcrypto, vq, req.vb, req.n_out, req.n_in);
+
+  virtio_crypto_req_unmap(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (inhdr.status != VIRTIO_CRYPTO_OK)
+    {
+      ret = virtio_crypto_get_errcode(inhdr.status);
+    }
+
+  return ret;
+}
+
+static int
+virtio_crypto_process_aead_stateless(FAR struct virtio_crypto_s *vcrypto,
+                                     FAR struct cryptop *crp)
+{
+  FAR struct virtio_device *vdev = vcrypto->vdev;
+  FAR struct virtqueue *vq = vdev->vrings_info[0].vq;
+  FAR struct cryptodesc *crda = crp->crp_desc;
+  FAR struct cryptodesc *crde = crda->crd_next;
+  struct virtio_crypto_op_data_req_stateless_s data;
+  struct virtio_crypto_inhdr_s inhdr;
+  struct virtio_crypto_req_s req;
+  uint32_t op = crde->crd_flags & CRD_F_ENCRYPT ?
+                 VIRTIO_CRYPTO_OP_ENCRYPT : VIRTIO_CRYPTO_OP_DECRYPT;
+  uint32_t keylen = crde->crd_klen / 8;
+  uint32_t dstlen = crp->crp_dst != NULL ? crp->crp_ilen : 0;
+  int algo = virtio_crypto_get_alg(crde->crd_alg);
+  int ret;
+
+  if (algo < 0)
+    {
+      return algo;
+    }
+
+  if (crp->crp_mac == NULL)
+    {
+      return -EINVAL;
+    }
+
+  memset(&data, 0, sizeof(data));
+  data.header.opcode =
+      op == VIRTIO_CRYPTO_OP_ENCRYPT ?
+      VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS :
+      VIRTIO_CRYPTO_AEAD_DECRYPT_STATELESS;
+  data.header.algo = algo;
+
+  data.op_flf.aead.sess_para.algo = algo;
+  data.op_flf.aead.sess_para.key_len = keylen;
+  data.op_flf.aead.sess_para.op = op;
+  data.op_flf.aead.iv_len = crp->crp_ivlen;
+  data.op_flf.aead.tag_len = crp->crp_olen;
+  data.op_flf.aead.aad_len = crp->crp_aadlen;
+  data.op_flf.aead.src_data_len = crp->crp_ilen;
+  data.op_flf.aead.dst_data_len = dstlen + crp->crp_olen;
+
+  inhdr.status = VIRTIO_CRYPTO_ERR;
+
+  virtio_crypto_req_init(&req, vdev);
+  virtio_crypto_req_out(&req, &data, sizeof(data));
+  if (keylen > 0)
+    {
+      virtio_crypto_req_out(&req, crde->crd_key, keylen);
+    }
+
+  if (crp->crp_ivlen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_iv, crp->crp_ivlen);
+    }
+
+  if (crp->crp_aadlen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_aad, crp->crp_aadlen);
+    }
+
+  if (crp->crp_ilen > 0)
+    {
+      virtio_crypto_req_out(&req, crp->crp_buf, crp->crp_ilen);
+    }
+
+  if (dstlen > 0)
+    {
+      virtio_crypto_req_in(&req, crp->crp_dst, dstlen);
+    }
+
+  virtio_crypto_req_in(&req, crp->crp_mac, crp->crp_olen);
+
+  virtio_crypto_req_in(&req, &inhdr, sizeof(inhdr));
+
+  ret = virtio_crypto_req_map(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = virtio_crypto_send_recv(vcrypto, vq, req.vb, req.n_out, req.n_in);
+
+  virtio_crypto_req_unmap(&req);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (inhdr.status != VIRTIO_CRYPTO_OK)
+    {
+      ret = virtio_crypto_get_errcode(inhdr.status);
+    }
+
+  return ret;
+}
+
+static int
+virtio_crypto_process_stateless(FAR struct virtio_crypto_s *vcrypto,
+                                FAR struct cryptop *crp)
+{
+  int service = virtio_crypto_get_service(crp->crp_desc->crd_alg);
+
+  switch (service)
+    {
+      case VIRTIO_CRYPTO_SERVICE_HASH:
+        return virtio_crypto_process_hash_stateless(vcrypto, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_MAC:
+        return virtio_crypto_process_mac_stateless(vcrypto, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_CIPHER:
+        return virtio_crypto_process_cipher_stateless(vcrypto, crp);
+
+      case VIRTIO_CRYPTO_SERVICE_AEAD:
+        if (crp->crp_desc->crd_next == NULL)
+          {
+            return -EINVAL;
+          }
+
+        return virtio_crypto_process_aead_stateless(vcrypto, crp);
+
+      default:
+        return -ENOTSUP;
+    }
+}
+
+static int virtio_crypto_process(FAR struct cryptop *crp)
+{
+  FAR struct virtio_crypto_s *vcrypto;
+  uint32_t hid = (uint32_t)(crp->crp_sid >> 32);
+
+  vcrypto = crypto_driver_get_priv(hid);
+  if (vcrypto == NULL)
+    {
+      vrterr("Virtio Crypto process: Invalid context\n");
+      return -EINVAL;
+    }
+
+  if (crp->crp_flags & CRYPTO_F_STATELESS)
+    {
+      return virtio_crypto_process_stateless(vcrypto, crp);
+    }
+
+  return virtio_crypto_process_session(vcrypto, crp);
 }
 
 static int virtio_crypto_rsa_get_session(FAR struct virtio_crypto_s *vcrypto,
@@ -1754,6 +2133,7 @@ static int virtio_crypto_probe(FAR struct virtio_device *vdev)
   FAR struct virtio_crypto_s *vcrypto;
   int algs[CRYPTO_ALGORITHM_MAX + 1];
   int kalgs[CRK_ALGORITHM_MAX + 1];
+  uint32_t flags = 0;
   int ret;
   int i;
 
@@ -1833,7 +2213,15 @@ static int virtio_crypto_probe(FAR struct virtio_device *vdev)
 
   /* Register NuttX driver */
 
-  vcrypto->dev_id = crypto_get_driverid(0);
+  if (virtio_has_feature(vdev, VIRTIO_CRYPTO_F_CIPHER_STATELESS_MODE) ||
+      virtio_has_feature(vdev, VIRTIO_CRYPTO_F_HASH_STATELESS_MODE) ||
+      virtio_has_feature(vdev, VIRTIO_CRYPTO_F_MAC_STATELESS_MODE) ||
+      virtio_has_feature(vdev, VIRTIO_CRYPTO_F_AEAD_STATELESS_MODE))
+    {
+      flags |= CRYPTOCAP_F_STATELESS;
+    }
+
+  vcrypto->dev_id = crypto_get_driverid(flags);
 
   crypto_driver_set_priv(vcrypto->dev_id, vcrypto);
 
