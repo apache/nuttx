@@ -29,6 +29,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/pgalloc.h>
 #include <nuttx/sched.h>
 
@@ -178,22 +179,28 @@ void up_addrenv_page_wipe(uintptr_t page)
  *
  * Description:
  *   Initialize the architecture specific part of the kernel mapping
- *   interface.
+ *   interface: make the page tables of the area.  An address environment
+ *   gets the entries of the kernel's level 1 table when it is created
+ *   (copy_kernel_mappings()), so the area's table must be there before
+ *   the first process.
  *
  * Input Parameters:
  *   None.
  *
  * Returned Value:
  *   Zero (OK) is returned on success; a negated errno value is returned
- *   on failure.
+ *   on failure: -EINVAL if the kernel maps memory in the area.
  *
  ****************************************************************************/
 
 int up_addrenv_kmap_init(void)
 {
   struct arch_addrenv_s *addrenv;
+  uintptr_t              lnvaddr;
+  uintptr_t              entry;
   uintptr_t              next;
   uintptr_t              vaddr;
+  uintptr_t              size;
   uintptr_t              l0;
   int                    i;
 
@@ -204,14 +211,72 @@ int up_addrenv_kmap_init(void)
   vaddr   =  CONFIG_ARCH_KMAP_VBASE;
   l0      =  mmu_get_base_pgt_level();
 
+  /* The area must be in one table of the last static level */
+
+  size = mmu_get_region_size(ARCH_SPGTS - 2);
+  if (ALIGN_DOWN_MASK(vaddr, size - 1) !=
+      ALIGN_DOWN_MASK(ARCH_KMAP_VEND, size - 1))
+    {
+      return -EINVAL;
+    }
+
   for (i = l0; i < ARCH_SPGTS; i++)
     {
       /* Connect the static page tables */
 
-      uintptr_t lnvaddr = arm64_pgvaddr(next);
-
       addrenv->spgtables[i] = next;
-      next = mmu_pte_to_paddr(mmu_ln_getentry(i, lnvaddr, vaddr));
+      if (i == ARCH_SPGTS - 1)
+        {
+          break;
+        }
+
+      lnvaddr = arm64_pgvaddr(next);
+      entry   = mmu_ln_getentry(i, lnvaddr, vaddr);
+      if ((entry & PTE_BLOCK_DESC) == 0)
+        {
+          /* No table there yet: the area gets its own */
+
+          next = mm_pgalloc(1);
+          if (next == 0)
+            {
+              return -ENOMEM;
+            }
+
+          arm64_pgwipe(next);
+          mmu_ln_setentry(i, lnvaddr, next, vaddr, MMU_KPGT_FLAGS);
+        }
+      else if ((entry & PTE_DESC_TYPE_MASK) != PTE_TABLE_DESC)
+        {
+          /* The kernel maps memory there with a block */
+
+          return -EINVAL;
+        }
+      else
+        {
+          next = mmu_pte_to_paddr(entry);
+        }
+    }
+
+  /* Then the tables of the last level for the whole area: a mapping never
+   * needs a new table later
+   */
+
+  size    = mmu_get_region_size(ARCH_SPGTS - 1);
+  lnvaddr = arm64_pgvaddr(addrenv->spgtables[ARCH_SPGTS - 1]);
+  for (vaddr = ALIGN_DOWN_MASK(CONFIG_ARCH_KMAP_VBASE, size - 1);
+       vaddr <= ARCH_KMAP_VEND && vaddr + size > vaddr;
+       vaddr += size)
+    {
+      entry = mmu_ln_getentry(ARCH_SPGTS - 1, lnvaddr, vaddr);
+      if ((entry & PTE_DESC_TYPE_MASK) == PTE_BLOCK_DESC)
+        {
+          return -EINVAL;
+        }
+
+      if (arm64_get_pgtable(addrenv, vaddr) == 0)
+        {
+          return -ENOMEM;
+        }
     }
 
   /* Set the page directory root */
