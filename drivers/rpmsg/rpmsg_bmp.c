@@ -40,6 +40,7 @@
 #include <nuttx/mpsc.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/rpmsg/rpmsg.h>
+#include <nuttx/reset/reset_ipc.h>
 #include <nuttx/rpmsg/rpmsg_bmp.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/wqueue.h>
@@ -76,6 +77,15 @@
  */
 
 #define RPMSG_BMP_WAIT_MS      20
+
+/* reset_ipc status pairs follow the last pool, one per CPU pair (lo, hi)
+ * at [lo * ncpu + hi]: word 0 written by lo, the master, word 1 by hi.
+ * Reserved even without RPMSG_BMP_RESET_IPC, so images built with and
+ * without it still agree on the layout.
+ */
+
+#define RPMSG_BMP_STATUS_SIZE(ncpu) \
+  RPMSG_BMP_ALIGN((ncpu) * (ncpu) * 2 * sizeof(uint32_t))
 
 /* Each slot fuses the buf_s node and its buffer:
  *
@@ -213,6 +223,14 @@ struct rpmsg_bmp_rx_s
   FAR struct rpmsg_bmp_s        *bmp;     /* NULL: no link with the peer */
   int                            irq;     /* Raised by the peer */
   uint8_t                        cpu;     /* Peer that raises this irq */
+
+#ifdef CONFIG_RPMSG_BMP_RESET_IPC
+  /* Panic/reset coordination with the peer: one channel per peer core */
+
+  int                            rirq;    /* Raised to notify the peer */
+  reset_ipc_callback_t           ipc_cb;  /* Run on each notification */
+  struct reset_ipc_s             ipc;
+#endif
 };
 
 /* Per-CPU private context, mirroring one rpmsg_bmp_config_s entry. */
@@ -973,6 +991,17 @@ static int rpmsg_bmp_interrupt(int irq, FAR void *context, FAR void *arg)
   FAR struct rpmsg_bmp_dev_s *dev;
   int i;
 
+#ifdef CONFIG_RPMSG_BMP_RESET_IPC
+  /* Before any link lock: on a peer panic this spins out the PAUSE and
+   * then panics this core too.
+   */
+
+  if (rx->ipc_cb != NULL)
+    {
+      rx->ipc_cb(&rx->ipc);
+    }
+#endif
+
   for (i = 0; i < bmp->ndev; i++)
     {
       dev  = bmp->devs[i];
@@ -1217,6 +1246,7 @@ rpmsg_bmp_validate(FAR void *base, size_t len,
         }
     }
 
+  size += RPMSG_BMP_STATUS_SIZE(rpmsg_bmp_get_ncpu(cfgs, ncfg));
   if (size > len)
     {
       rpmsgerr("shared memory too small: %zu < %zu\n", len, size);
@@ -1532,6 +1562,142 @@ err:
 }
 
 /****************************************************************************
+ * Name: rpmsg_bmp_get_peers
+ *
+ * Description:
+ *   CPUs this CPU links with on any channel.
+ *
+ ****************************************************************************/
+
+static cpu_set_t rpmsg_bmp_get_peers(FAR struct rpmsg_bmp_s *bmp)
+{
+  cpu_set_t peers = 0;
+  int devid;
+  int cpu;
+
+  for (devid = 0; devid < bmp->ndev; devid++)
+    {
+      for (cpu = 0; cpu < bmp->ncpu; cpu++)
+        {
+          if (bmp->devs[devid]->links[cpu] != NULL)
+            {
+              peers |= RPMSG_BMP_CPUBIT(cpu);
+            }
+        }
+    }
+
+  return peers;
+}
+
+#ifdef CONFIG_RPMSG_BMP_RESET_IPC
+/****************************************************************************
+ * Name: rpmsg_bmp_ipc_notify / rpmsg_bmp_ipc_register_callback
+ *
+ * Description:
+ *   reset_ipc transport ops.
+ *
+ ****************************************************************************/
+
+static void rpmsg_bmp_ipc_notify(FAR struct reset_ipc_s *ipc)
+{
+  FAR struct rpmsg_bmp_rx_s *rx =
+    container_of(ipc, struct rpmsg_bmp_rx_s, ipc);
+
+  up_trigger_irq(rx->rirq, RPMSG_BMP_CPUBIT(rx->cpu));
+}
+
+static void
+rpmsg_bmp_ipc_register_callback(FAR struct reset_ipc_s *ipc,
+                                reset_ipc_callback_t callback)
+{
+  FAR struct rpmsg_bmp_rx_s *rx =
+    container_of(ipc, struct rpmsg_bmp_rx_s, ipc);
+
+  rx->ipc_cb = callback;
+}
+
+static const struct reset_ipc_ops_s g_rpmsg_bmp_ipc_ops =
+{
+  .notify            = rpmsg_bmp_ipc_notify,
+  .register_callback = rpmsg_bmp_ipc_register_callback,
+};
+
+/****************************************************************************
+ * Name: rpmsg_bmp_ipc_unregister
+ ****************************************************************************/
+
+static void rpmsg_bmp_ipc_unregister(FAR struct rpmsg_bmp_s *bmp)
+{
+  int cpu;
+
+  /* A channel that never registered is left alone by reset_ipc */
+
+  for (cpu = 0; cpu < bmp->ncpu; cpu++)
+    {
+      reset_ipc_unregister(&bmp->rx[cpu].ipc);
+    }
+}
+
+/****************************************************************************
+ * Name: rpmsg_bmp_ipc_register
+ *
+ * Description:
+ *   Register one reset_ipc channel per peer core, so a panic or reboot on
+ *   this core brings its peers down too.  Must run before the RX irqs are
+ *   attached.  The status pair sits in the table after the last pool, at
+ *   the same address on both cores.
+ *
+ ****************************************************************************/
+
+static int
+rpmsg_bmp_ipc_register(FAR struct rpmsg_bmp_s *bmp, FAR void *base,
+                       FAR const struct rpmsg_bmp_config_s *cfgs, int ncfg)
+{
+  FAR const struct rpmsg_bmp_config_s *pcfg;
+  FAR struct rpmsg_bmp_rx_s *rx;
+  cpu_set_t peers = rpmsg_bmp_get_peers(bmp);
+  FAR uint32_t *status;
+  int ret;
+  int cpu;
+
+  /* The end of the last pool: pool_addr() of the entry after the table */
+
+  status = (FAR uint32_t *)rpmsg_bmp_pool_addr(base, cfgs, ncfg, 0);
+
+  for (cpu = 0; cpu < bmp->ncpu; cpu++)
+    {
+      if ((peers & RPMSG_BMP_CPUBIT(cpu)) == 0)
+        {
+          continue;
+        }
+
+      pcfg     = &cfgs[rpmsg_bmp_get_cfgid(cfgs, ncfg, cpu)];
+      rx       = &bmp->rx[cpu];
+      rx->cpu  = cpu;
+      rx->rirq = pcfg->irqs[bmp->cpu];
+
+      ret = reset_ipc_register(&rx->ipc, &g_rpmsg_bmp_ipc_ops,
+                               pcfg->cpuname,
+                               (uintptr_t)&status[2 *
+                               (MIN(bmp->cpu, cpu) * bmp->ncpu +
+                                MAX(bmp->cpu, cpu))],
+                               bmp->cpu < cpu);
+      if (ret < 0)
+        {
+          rpmsgerr("reset_ipc_register cpu%d failed: %d\n", cpu, ret);
+          rpmsg_bmp_ipc_unregister(bmp);
+          return ret;
+        }
+    }
+
+  return OK;
+}
+#else
+#  define rpmsg_bmp_ipc_register(bmp, base, cfgs, ncfg) OK
+#  define rpmsg_bmp_ipc_unregister(bmp)
+#endif
+
+/****************************************************************************
  * Name: rpmsg_bmp_detach_irqs
  ****************************************************************************/
 
@@ -1562,23 +1728,9 @@ static void rpmsg_bmp_detach_irqs(FAR struct rpmsg_bmp_s *bmp)
 static int rpmsg_bmp_attach_irqs(FAR struct rpmsg_bmp_s *bmp,
                                  FAR const int *irqs)
 {
-  FAR struct rpmsg_bmp_dev_s *dev;
-  cpu_set_t peers = 0;
-  int devid;
+  cpu_set_t peers = rpmsg_bmp_get_peers(bmp);
   int ret;
   int cpu;
-
-  for (devid = 0; devid < bmp->ndev; devid++)
-    {
-      dev = bmp->devs[devid];
-      for (cpu = 0; cpu < bmp->ncpu; cpu++)
-        {
-          if (dev->links[cpu] != NULL)
-            {
-              peers |= RPMSG_BMP_CPUBIT(cpu);
-            }
-        }
-    }
 
   for (cpu = 0; cpu < bmp->ncpu; cpu++)
     {
@@ -1701,9 +1853,16 @@ rpmsg_bmp_initialize(FAR void *base, size_t len,
         }
     }
 
+  ret = rpmsg_bmp_ipc_register(bmp, base, cfgs, ncfg);
+  if (ret < 0)
+    {
+      goto err;
+    }
+
   ret = rpmsg_bmp_attach_irqs(bmp, cfg->irqs);
   if (ret < 0)
     {
+      rpmsg_bmp_ipc_unregister(bmp);
       goto err;
     }
 
@@ -1744,6 +1903,7 @@ void rpmsg_bmp_uninitialize(FAR struct rpmsg_bmp_s *bmp)
     }
 
   rpmsg_bmp_detach_irqs(bmp);
+  rpmsg_bmp_ipc_unregister(bmp);
 
   for (devid = 0; devid < bmp->ndev; devid++)
     {

@@ -186,6 +186,14 @@ config RPMSG_BMP
 		in BMP (Bound Multi-Processing) environments. Uses lockfree
 		MPSC/SPMC queues and CPUCALL for efficient cross-core messaging.
 
+config RPMSG_BMP_RESET_IPC
+	bool "rpmsg bmp reset_ipc support"
+	default y
+	depends on RPMSG_BMP
+	select RESET_IPC
+	---help---
+		Coordinate panic and reboot with each peer through reset_ipc.
+
 config RPMSG_PORT
 	bool
 	default n
