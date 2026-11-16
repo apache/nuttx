@@ -31,6 +31,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <string.h>
 
 #include <nuttx/debug.h>
 
@@ -218,28 +219,11 @@ static int signalfd_file_poll(FAR struct file *filep,
   FAR struct signalfd_priv_s *dev = filep->f_priv;
   FAR struct task_group_s *group = nxsched_self()->group;
   FAR struct pollfd_s **cand = NULL;
+  FAR struct pollfd_s **old;
+  unsigned int ncand = 0;
   irqstate_t flags;
   sigset_t mask;
-  int ret = 0;
-  int i;
-
-  /* The waiter array is allocated lazily so a group that never polls a
-   * signalfd carries only a NULL pointer.  Allocate the candidate outside
-   * the critical section (allocation must not run under
-   * enter_critical_section); it is installed under the lock and freed here
-   * if another concurrent poll setup won the race.  tg_sigfds only ever
-   * transitions NULL->set (freed at group teardown), so the unlocked
-   * pre-check is a safe hint.
-   */
-
-  if (setup && group->tg_sigfds == NULL)
-    {
-      cand = kmm_zalloc(CONFIG_SIGNAL_FD_NPOLLWAITERS * sizeof(*cand));
-      if (cand == NULL)
-        {
-          return -ENOMEM;
-        }
-    }
+  unsigned int i;
 
   /* The poll waiters are anchored on the task group and are notified from
    * the signal dispatch path, which may run in interrupt context.  Use
@@ -248,58 +232,91 @@ static int signalfd_file_poll(FAR struct file *filep,
    * path could not take.
    */
 
-  flags = enter_critical_section();
   if (!setup)
     {
       /* This is a request to tear down the poll.  Locate our slot in the
        * group anchor by pointer and clear it.
        */
 
-      if (group->tg_sigfds != NULL)
+      flags = enter_critical_section();
+      for (i = 0; i < group->tg_nsigfds; i++)
         {
-          for (i = 0; i < CONFIG_SIGNAL_FD_NPOLLWAITERS; i++)
+          if (group->tg_sigfds[i] == fds)
             {
-              if (group->tg_sigfds[i] == fds)
-                {
-                  group->tg_sigfds[i] = NULL;
-                  break;
-                }
+              group->tg_sigfds[i] = NULL;
+              break;
             }
         }
 
       fds->priv = NULL;
-      goto out;
+      leave_critical_section(flags);
+      return OK;
     }
 
-  /* Install the lazily-allocated array if it is still missing. */
-
-  if (group->tg_sigfds == NULL)
-    {
-      group->tg_sigfds = cand;
-      cand             = NULL;
-    }
-
-  /* This is a request to set up the poll. Find an available slot in the
-   * group anchor and bind the poll structure to it.  The device pointer is
-   * stashed in fds->priv so signalfd_notify() can filter by this fd's mask;
-   * this is safe because an occupied slot implies poll_setup() holds a file
-   * reference, so the device cannot be closed/freed while bound.
+  /* This is a request to set up the poll.  Each signalfd that a thread of
+   * the group polls takes one entry (an event loop can poll one signalfd
+   * per signal).  The array is allocated lazily and grows when it is full.
+   * The allocation must not run under enter_critical_section(): allocate a
+   * bigger candidate outside it, then try again.
    */
 
-  for (i = 0; i < CONFIG_SIGNAL_FD_NPOLLWAITERS; i++)
+  for (; ; )
     {
-      if (!group->tg_sigfds[i])
+      flags = enter_critical_section();
+
+      /* Find an available entry and bind the poll structure to it.  The
+       * device pointer is stashed in fds->priv so signalfd_notify() can
+       * filter by this fd's mask; this is safe because an occupied entry
+       * implies poll_setup() holds a file reference, so the device cannot
+       * be closed/freed while bound.
+       */
+
+      for (i = 0; i < group->tg_nsigfds; i++)
+        {
+          if (group->tg_sigfds[i] == NULL)
+            {
+              break;
+            }
+        }
+
+      if (i < group->tg_nsigfds)
         {
           group->tg_sigfds[i] = fds;
           fds->priv           = dev;
           break;
         }
-    }
 
-  if (i >= CONFIG_SIGNAL_FD_NPOLLWAITERS)
-    {
-      ret = -EBUSY;
-      goto out;
+      /* The array is full.  Install the candidate if it is bigger; the
+       * dispatch path reads the array only in a critical section, so the
+       * old one is unused once the new one is in.
+       */
+
+      if (cand != NULL && ncand > group->tg_nsigfds)
+        {
+          if (group->tg_nsigfds > 0)
+            {
+              memcpy(cand, group->tg_sigfds,
+                     group->tg_nsigfds * sizeof(*cand));
+            }
+
+          old               = group->tg_sigfds;
+          group->tg_sigfds  = cand;
+          group->tg_nsigfds = ncand;
+          cand              = NULL;
+          leave_critical_section(flags);
+          kmm_free(old);
+          continue;
+        }
+
+      ncand = group->tg_nsigfds + CONFIG_SIGNAL_FD_NPOLLWAITERS;
+      leave_critical_section(flags);
+
+      kmm_free(cand);
+      cand = kmm_zalloc(ncand * sizeof(*cand));
+      if (cand == NULL)
+        {
+          return -ENOMEM;
+        }
     }
 
   /* Notify the POLLIN event if a subscribed signal is already pending */
@@ -311,17 +328,12 @@ static int signalfd_file_poll(FAR struct file *filep,
       poll_notify(&fds, 1, POLLIN);
     }
 
-out:
   leave_critical_section(flags);
 
-  /* Free the candidate array if another poll setup installed one first. */
+  /* Free a candidate that another poll setup made unnecessary. */
 
-  if (cand != NULL)
-    {
-      kmm_free(cand);
-    }
-
-  return ret;
+  kmm_free(cand);
+  return OK;
 }
 
 /****************************************************************************
@@ -345,7 +357,7 @@ out:
 void signalfd_notify(FAR struct task_group_s *group, int signo)
 {
   irqstate_t flags;
-  int i;
+  unsigned int i;
 
   /* A group that never set up a signalfd poll has no waiter array. */
 
@@ -355,7 +367,7 @@ void signalfd_notify(FAR struct task_group_s *group, int signo)
     }
 
   flags = enter_critical_section();
-  for (i = 0; i < CONFIG_SIGNAL_FD_NPOLLWAITERS; i++)
+  for (i = 0; i < group->tg_nsigfds; i++)
     {
       FAR struct pollfd_s *fds = group->tg_sigfds[i];
 
