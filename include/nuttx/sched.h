@@ -586,10 +586,12 @@ struct task_group_s
    *
    * The waiter array is allocated lazily on first signalfd poll setup and
    * freed at group teardown, so a group that never uses signalfd carries
-   * only this NULL pointer rather than a fixed-size array.
+   * only this NULL pointer rather than a fixed-size array.  It grows by
+   * CONFIG_SIGNAL_FD_NPOLLWAITERS entries when it is full.
    */
 
   FAR struct pollfd_s **tg_sigfds;
+  unsigned int tg_nsigfds;          /* Number of entries in tg_sigfds       */
 #endif
 
 #ifdef CONFIG_SIG_DEFAULT

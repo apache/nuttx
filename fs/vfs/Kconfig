@@ -83,7 +83,9 @@ config SIGNAL_FD_NPOLLWAITERS
 	int "Number of signalFD poll waiters"
 	default 2
 	---help---
-		Maximum number of threads that can be waiting on poll()
+		The number of entries the table of signalfd poll waiters of a
+		process gets at first, and by which it grows when it is full.
+		Each signalfd that a thread of the process polls takes one entry.
 
 endif # SIGNAL_FD
 
