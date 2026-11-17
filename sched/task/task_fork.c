@@ -51,9 +51,9 @@
  ****************************************************************************/
 
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_HAVE_FORK)
-static void fork_inherit_stack(FAR struct tcb_s *parent,
+static void fork_inherit_stack(FAR struct tcb_s *caller,
                                FAR struct tcb_s *child);
-static void fork_inherit_tls(FAR struct tcb_s *child);
+static void fork_inherit_tls(FAR struct tcb_s *child, FAR char **argv);
 static void fork_restore_parent_env(void);
 #endif
 
@@ -66,10 +66,13 @@ static void fork_restore_parent_env(void);
  * Name: fork_inherit_stack
  *
  * Description:
- *   Give the fork() child the parent's stack at the parent's virtual
+ *   Give the fork() child the stack of the calling thread at its virtual
  *   address rather than a relocated copy.  The child's address environment
- *   is a duplicate, so the parent's stack is already there -- same contents,
- *   same address, its own pages -- and nothing needs allocating or copying.
+ *   is a duplicate, so that stack is already there -- same contents, same
+ *   address, its own pages -- and nothing needs allocating or copying.
+ *
+ *   The child is a copy of the calling thread (POSIX), which need not be
+ *   the main task.  So the architecture code copies no stack.
  *
  *   A relocated stack would break plain C:  a pointer to a local taken
  *   before the fork would name the parent's copy, not the child's live
@@ -79,17 +82,17 @@ static void fork_restore_parent_env(void);
  *   image and is released with it, so up_release_stack() must not free it.
  *
  * Input Parameters:
- *   parent - The parent task's TCB
+ *   caller - The TCB of the calling thread
  *   child  - The child task's TCB
  *
  ****************************************************************************/
 
-static void fork_inherit_stack(FAR struct tcb_s *parent,
+static void fork_inherit_stack(FAR struct tcb_s *caller,
                                FAR struct tcb_s *child)
 {
-  child->stack_alloc_ptr = parent->stack_alloc_ptr;
-  child->stack_base_ptr  = parent->stack_base_ptr;
-  child->adj_stack_size  = parent->adj_stack_size;
+  child->stack_alloc_ptr = caller->stack_alloc_ptr;
+  child->stack_base_ptr  = caller->stack_base_ptr;
+  child->adj_stack_size  = caller->adj_stack_size;
   child->flags          &= ~TCB_FLAG_FREE_STACK;
 }
 
@@ -97,12 +100,15 @@ static void fork_inherit_stack(FAR struct tcb_s *parent,
  * Name: fork_inherit_tls
  *
  * Description:
- *   Retarget the thread-local storage the fork() child inherited.
+ *   Retarget the thread-local storage the fork() child inherited:  the
+ *   copy of the TLS of the calling thread (fork_inherit_stack()).
  *
  *   tls_dup_info() cannot be used:  it carves a fresh TLS block off the
  *   stack, which on an inherited stack would carve a second one and shift
- *   stack_base_ptr away from the parent's.  The child's copy is already in
- *   place, so only the fields naming the task itself need correcting.
+ *   stack_base_ptr away from the caller's.  The child's copy is already in
+ *   place, so only the fields naming the task itself need correcting.  The
+ *   child takes the argument vector of the main task of the parent:  the
+ *   TLS of a thread has none.
  *
  *   The write lands in user memory at an address the parent also occupies,
  *   so the child's address environment must be current for it -- otherwise
@@ -110,19 +116,18 @@ static void fork_inherit_stack(FAR struct tcb_s *parent,
  *
  * Input Parameters:
  *   child - The child task's TCB
- *
- * Returned Value:
- *   Zero (OK) on success; a negated errno value on failure.
+ *   argv  - The argument vector of the main task of the parent
  *
  ****************************************************************************/
 
-static void fork_inherit_tls(FAR struct tcb_s *child)
+static void fork_inherit_tls(FAR struct tcb_s *child, FAR char **argv)
 {
   FAR struct tls_info_s *info = (FAR struct tls_info_s *)
                                 child->stack_alloc_ptr;
 
   info->tl_task = child->group->tg_info;
   info->tl_tid  = child->pid;
+  info->tl_argv = argv;
 }
 
 /****************************************************************************
@@ -192,8 +197,8 @@ static void fork_restore_parent_env(void)
  *   - the address environment:  vfork() joins the parent's, fork()
  *     duplicates it.
  *   - the stack:  a vfork() child gets its own, which the architecture code
- *     fills with a relocated copy; a fork() child inherits the parent's
- *     address (fork_inherit_stack()).
+ *     fills with a relocated copy; a fork() child inherits the stack of the
+ *     calling thread at its address (fork_inherit_stack()).
  *
  * Input Parameters:
  *   retaddr - Address at which the child resumes
@@ -388,11 +393,12 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_HAVE_FORK)
   if (!vfork && ttype != TCB_FLAG_TTYPE_KERNEL)
     {
-      /* The child's copy of the parent's stack is already in place, at the
-       * parent's address, courtesy of the duplication above.
+      /* The child's copy of the stack of the calling thread is already in
+       * place, at its address, courtesy of the duplication above.  It is not
+       * the stack of the main task (parent) when a thread forks.
        */
 
-      fork_inherit_stack(parent, child);
+      fork_inherit_stack(ptcb, child);
       ret = OK;
     }
   else
@@ -446,14 +452,14 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
    * byte, at the addresses the parent has them at -- they came across with
    * the rest of the image.  Re-creating them would carve fresh frames off a
    * stack that already contains them, moving stack_base_ptr away from the
-   * parent's and undoing the inheritance.  Only the TLS fields that name
+   * caller's and undoing the inheritance.  Only the TLS fields that name
    * the task itself need correcting.
    */
 
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_HAVE_FORK)
   if (!vfork && ttype != TCB_FLAG_TTYPE_KERNEL)
     {
-      fork_inherit_tls(child);
+      fork_inherit_tls(child, argv);
     }
   else
 #endif
