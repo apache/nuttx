@@ -231,6 +231,8 @@ static int sim_encoder_capture_streamoff(void *priv)
   sim_encoder_t *sim_encoder = priv;
 
   sim_encoder->capture_on = false;
+  sim_encoder->flushing   = false;
+  work_cancel_sync(HPWORK, &sim_encoder->work);
   return x264_wrapper_streamoff(sim_encoder->encoder);
 }
 

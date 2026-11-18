@@ -192,6 +192,8 @@ static int sim_decoder_capture_streamoff(void *priv)
   sim_decoder_t *sim_decoder = priv;
 
   sim_decoder->capture_on = false;
+  sim_decoder->flushing   = false;
+  work_cancel_sync(HPWORK, &sim_decoder->work);
   return openh264_decoder_streamoff(sim_decoder->decoder);
 }
 
@@ -420,6 +422,7 @@ static int sim_decoder_process(sim_decoder_t *sim_decoder,
 
   if (ret < 1)
     {
+      dst_buf->bytesused = 0;
       codec_capture_put_buf(sim_decoder->cookie, dst_buf);
       return ret;
     }

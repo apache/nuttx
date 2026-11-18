@@ -79,6 +79,11 @@ int openh264_decoder_streamon(struct openh264_decoder_s *decoder)
   int level = WELS_LOG_RESV;
   int ret;
 
+  if (decoder->dec != NULL)
+    {
+      return -EBUSY;
+    }
+
   memset(&param, 0, sizeof(SDecodingParam));
   param.eEcActiveIdc = ERROR_CON_DISABLE;
   param.sVideoProperty.eVideoBsType = VIDEO_BITSTREAM_DEFAULT;
@@ -99,6 +104,7 @@ int openh264_decoder_streamon(struct openh264_decoder_s *decoder)
     {
       syslog(LOG_ERR, "Failed to initialize decoder\n");
       WelsDestroyDecoder(decoder->dec);
+      decoder->dec = NULL;
     }
 
   return ret;
@@ -106,8 +112,14 @@ int openh264_decoder_streamon(struct openh264_decoder_s *decoder)
 
 int openh264_decoder_streamoff(struct openh264_decoder_s *decoder)
 {
+  if (decoder->dec == NULL)
+    {
+      return 0;
+    }
+
   (*decoder->dec)->Uninitialize(decoder->dec);
   WelsDestroyDecoder(decoder->dec);
+  decoder->dec = NULL;
 
   decoder->remaining_frames = 0;
   return 0;
@@ -117,6 +129,11 @@ int openh264_decoder_enqueue(struct openh264_decoder_s *decoder,
                              void *data, int64_t pts, int size)
 {
   DECODING_STATE state;
+
+  if (decoder->dec == NULL)
+    {
+      return -EINVAL;
+    }
 
   memset(&decoder->bufinfo, 0, sizeof(SBufferInfo));
   memset(decoder->pdst, 0, sizeof(decoder->pdst));
