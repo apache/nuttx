@@ -281,7 +281,7 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
           header->flow_control,
           header->credit);
 
-  bcmf_hexdump((FAR uint8_t *)header, header->size, (unsigned int)header);
+  bcmf_hexdump((FAR uint8_t *)header, header->size, (unsigned long)header);
 #endif
 
   /* Process and validate header */
