@@ -24,6 +24,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <unistd.h>
+
 #include "mqueue/msg.h"
 
 /****************************************************************************
@@ -81,6 +83,10 @@ int msgget(key_t key, int msgflg)
         {
           msgq->key       = key;
           msgq->perm.mode = msgflg & IPC_MODE;
+          msgq->perm.uid  = geteuid();
+          msgq->perm.cuid = geteuid();
+          msgq->perm.gid  = getegid();
+          msgq->perm.cgid = getegid();
           msgq->ctime     = time(NULL);
         }
     }
