@@ -127,7 +127,10 @@ void up_initial_state(struct tcb_s *tcb)
    * 2. Clear the BEV bit (This bit should already be clear)
    * 3. Clear the UM bit so that the new task executes in kernel mode
    *   (This bit should already be clear)
-   * 4. Set the interrupt mask bits (depending on configuration)
+   * 4. Set the interrupt mask bits (depending on configuration).  Without
+   *    CONFIG_SUPPRESS_INTERRUPTS every interrupt is enabled: INT_ENALL is
+   *    IPL=0 in EIC mode but all IM bits set in compatibility mode, where
+   *    a cleared IM field would mask every hardware line instead.
    * 5. Set the EXL bit (This will not be set)
    *
    * The EXL bit is set because this new STATUS register will be
@@ -142,7 +145,7 @@ void up_initial_state(struct tcb_s *tcb)
 #else
   regval &= ~(CP0_STATUS_BEV | CP0_STATUS_UM);
   regval &= ~CP0_STATUS_INT_MASK;
-  regval |=  (CP0_STATUS_IE | CP0_STATUS_EXL);
+  regval |=  (CP0_STATUS_IE | CP0_STATUS_EXL | CP0_STATUS_INT_ENALL);
 #endif
   xcp->regs[REG_STATUS] = regval;
 }
