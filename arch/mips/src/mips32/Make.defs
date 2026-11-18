@@ -33,3 +33,7 @@ CMN_CSRCS += mips_swint0.c mips_switchcontext.c
 ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
 CMN_CSRCS += mips_schedulesigaction.c mips_sigdeliver.c
 endif
+
+ifeq ($(CONFIG_MIPS32_CP0_TIMER),y)
+CMN_CSRCS += mips_cp0timer.c
+endif

@@ -206,4 +206,15 @@ config MIPS32_CACHE_AUTOINFO
 	depends on MIPS32_ICACHE || MIPS32_DCACHE
 	default n
 
+config MIPS32_CP0_TIMER
+	bool
+	default n
+	select ONESHOT
+	select ONESHOT_COUNT
+	select ALARM_ARCH
+	---help---
+		The chip drives the system timer from the CP0 Count/Compare timer
+		through mips_cp0timer_initialize(), in both the tick and the
+		tickless mode.
+
 endif

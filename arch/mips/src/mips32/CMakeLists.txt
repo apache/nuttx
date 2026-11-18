@@ -37,4 +37,8 @@ if(NOT CONFIG_DISABLE_SIGNALS)
   list(APPEND SRCS mips_schedulesigaction.c mips_sigdeliver.c)
 endif()
 
+if(CONFIG_MIPS32_CP0_TIMER)
+  list(APPEND SRCS mips_cp0timer.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
