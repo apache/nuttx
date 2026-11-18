@@ -498,6 +498,55 @@ static inline_function void cp0_putcause(uint32_t cause)
 }
 
 /****************************************************************************
+ * Name: cp0_getcount
+ *
+ * Description:
+ *   Read the CP0 COUNT register (free-running processor cycle counter).
+ *
+ ****************************************************************************/
+
+static inline_function uint32_t cp0_getcount(void)
+{
+  register uint32_t count;
+  __asm__ __volatile__
+    (
+      "\t.set    push\n"
+      "\t.set    noat\n"
+      "\t mfc0   %0, $9, 0\n"            /* Get CP0 count register */
+      "\t.set    pop\n"
+      : "=r" (count)
+      :
+      : "memory"
+    );
+
+  return count;
+}
+
+/****************************************************************************
+ * Name: cp0_putcompare
+ *
+ * Description:
+ *   Write the CP0 COMPARE register.  The write also clears the pending
+ *   timer interrupt (Cause.TI), so it doubles as the acknowledge.
+ *
+ ****************************************************************************/
+
+static inline_function void cp0_putcompare(uint32_t compare)
+{
+  __asm__ __volatile__
+    (
+      "\t.set    push\n"
+      "\t.set    noat\n"
+      "\t.set    noreorder\n"
+      "\tmtc0   %0, $11, 0\n"            /* Set the compare value */
+      "\t.set    pop\n"
+      :
+      : "r" (compare)
+      : "memory"
+    );
+}
+
+/****************************************************************************
  * Public Data
  ****************************************************************************/
 
