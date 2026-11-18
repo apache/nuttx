@@ -52,6 +52,7 @@
 #  define MIPS32_CP0_CAUSE          $13,0  /* Cause of last general exception */
 #  define MIPS32_CP0_EPC            $14,0  /* Program counter at last exception */
 #  define MIPS32_CP0_PRID           $15,0  /* Processor identification and revision */
+#  define MIPS32_CP0_EBASE          $15,1  /* Exception vector base (MIPS32r2) */
 #  define MIPS32_CP0_CONFIG         $16,0  /* Configuration register */
 #  define MIPS32_CP0_CONFIG1        $16,1  /* Configuration register 1 */
 #  define MIPS32_CP0_CONFIG2        $16,2  /* Configuration register 3 */
