@@ -465,7 +465,7 @@ void nxtask_kcancel(void)
    */
 
   atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
-  nxtask_exithook(tcb, EXIT_SUCCESS);
+  nxtask_exithook(tcb, EXIT_SUCCESS, TSTATE_TASK_RUNNING);
   enter_critical_section();
   up_exit(EXIT_SUCCESS);
 }

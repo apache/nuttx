@@ -92,7 +92,7 @@ void _exit(int status)
 
   atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
 
-  nxtask_exithook(tcb, status);
+  nxtask_exithook(tcb, status, TSTATE_TASK_RUNNING);
 
   /* Make sure that we are in a critical section with local interrupts.
    * The IRQ state will be restored when the next task is started.
