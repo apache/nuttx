@@ -194,7 +194,7 @@
 
 	.global nx_start
 	.global	pic32mz_exception
-	.global pic32mz_decodeirq
+	.global mips_doirq
   .global pic32mz_lowinit
 #ifdef CONFIG_PIC32MZ_NMIHANDLER
 	.global	pic32mz_donmi
@@ -764,14 +764,14 @@ _int_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
 	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
-	la		t0, pic32mz_decodeirq	/* Call pic32mz_decodeirq(regs) */
+	la		t0, mips_doirq	/* Call mips_doirq(regs) */
 	jalr	ra, t0
 	nop
 #ifdef CONFIG_PIC32MZ_NESTED_INTERRUPTS
 	di								/* Prohibit nested interrupts from here */
 #endif
 	RESTORE_STACK t0, t1			/* Undo the operations of USE_STACK */
-	EXCPT_EPILOGUE v0				/* Return to the context returned by pic32mz_decodeirq() */
+	EXCPT_EPILOGUE v0				/* Return to the context returned by mips_doirq() */
 	.end	_int_handler
 
 /****************************************************************************
