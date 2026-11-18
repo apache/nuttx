@@ -155,6 +155,7 @@ int bcmf_upload_binary(FAR bcmf_interface_dev_t *ibus, uint32_t address,
       /* Set the backplane window to include the start address */
 
       int ret = bcmf_core_set_backplane_window(ibus, address);
+
       if (ret != OK)
         {
           wlerr("Backplane setting failed at %08" PRIx32 "\n", address);
@@ -167,7 +168,7 @@ int bcmf_upload_binary(FAR bcmf_interface_dev_t *ibus, uint32_t address,
         }
       else
         {
-           size = len;
+          size = len;
         }
 
       /* Transfer firmware data */
@@ -193,6 +194,7 @@ int bcmf_upload_binary(FAR bcmf_interface_dev_t *ibus, uint32_t address,
       /* Set the backplane window to include the start address */
 
       int ret = bcmf_core_set_backplane_window(ibus, validate_address);
+
       if (ret != OK)
         {
           wlerr("Backplane setting failed at %08x\n", validate_address);
@@ -459,6 +461,7 @@ int bcmf_read_sbreg(FAR bcmf_interface_dev_t *ibus, uint32_t address,
                     FAR uint8_t *reg, unsigned int len)
 {
   int ret = bcmf_core_set_backplane_window(ibus, address);
+
   if (ret != OK)
     {
       return ret;
@@ -484,6 +487,7 @@ int bcmf_write_sbreg(FAR bcmf_interface_dev_t *ibus, uint32_t address,
                      FAR uint8_t *reg, unsigned int len)
 {
   int ret = bcmf_core_set_backplane_window(ibus, address);
+
   if (ret != OK)
     {
       return ret;
