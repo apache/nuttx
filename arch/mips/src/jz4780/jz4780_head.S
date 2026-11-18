@@ -57,7 +57,7 @@
 
     .global     nx_start
     .global     jz4780_exception
-    .global     jz4780_decodeirq
+    .global     mips_doirq
     .global     jz4780_swint0
 
     /* This file contains 32-bit assembly code */
@@ -333,7 +333,7 @@ _swint_handler:
 _int_handler:
     EXCPT_PROLOGUE t0
     move        a0, sp
-    la          t0, jz4780_decodeirq
+    la          t0, mips_doirq
     jalr        ra, t0
     nop
     EXCPT_EPILOGUE v0

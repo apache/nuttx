@@ -230,17 +230,6 @@ void pic32mx_uartconfigure(uintptr_t uart_base, uint32_t baudrate,
 void pic32mx_boardinitialize(void);
 
 /****************************************************************************
- * Name: pic32mx_decodeirq
- *
- * Description:
- *   Called from assembly language logic when an interrupt exception occurs.
- *   This function decodes and dispatches the interrupt.
- *
- ****************************************************************************/
-
-uint32_t *pic32mx_decodeirq(uint32_t *regs);
-
-/****************************************************************************
  * Name: pic32mx_exception
  *
  * Description:

@@ -29,14 +29,10 @@
 #include <debug.h>
 
 #include <stdint.h>
-#include <assert.h>
 
-#include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
-#include <nuttx/board.h>
 #include <arch/board/board.h>
-#include <sched/sched.h>
 
 #include "mips_internal.h"
 #include "jz4780_gpio.h"
@@ -62,18 +58,16 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: jz4780_decodeirq
+ * Name: mips_decodeirq
  *
  * Description:
- *   Called from assembly language logic when an interrupt exception occurs.
- *   This function decodes and dispatches the interrupt.
+ *   Called from mips_doirq() when an interrupt exception occurs.  This
+ *   function decodes and dispatches the pending interrupts.
  *
  ****************************************************************************/
 
-uint32_t *jz4780_decodeirq(uint32_t *regs)
+void mips_decodeirq(uint32_t *regs)
 {
-  struct tcb_s *tcb = this_task();
-
   unsigned int source = getreg32(ICPR0);
   unsigned int source1 = getreg32(ICPR1);
 
@@ -87,20 +81,6 @@ uint32_t *jz4780_decodeirq(uint32_t *regs)
     {
       irq = 32 + 31 - __builtin_clz(source1);
     }
-
-  /* If the board supports LEDs, turn on an LED now to indicate that we are
-   * processing an interrupt.
-   */
-
-  board_autoled_on(LED_INIRQ);
-
-  /* Save the current value of g_current_regs (to support nested interrupt
-   * handling).  Then set g_current_regs to regs, indicating that this is
-   * the interrupted context that is being processed now.
-   */
-
-  DEBUGASSERT(up_current_regs() == NULL);
-  up_set_current_regs(regs);
 
   if (irq == JZ4780_IRQ_TCU1)
     {
@@ -137,52 +117,7 @@ uint32_t *jz4780_decodeirq(uint32_t *regs)
       /* Deliver the IRQ */
 
       irq_dispatch(irq, regs);
-      tcb = this_task();
     }
-
-  /* Check for a context switch.  If a context switch occurred, then
-   * g_current_regs will have a different value than it did on entry.  If an
-   * interrupt level context switch has occurred, then restore the floating
-   * point state and the establish the correct address environment before
-   * returning from the interrupt.
-   */
-
-  if (regs != up_current_regs())
-    {
-      struct tcb_s **running_task = &g_running_tasks[this_cpu()];
-
-#ifdef CONFIG_ARCH_FPU
-      /* Restore floating point registers */
-
-      up_restorefpu(up_current_regs());
-#endif
-
-#ifdef CONFIG_ARCH_ADDRENV
-      /* Make sure that the address environment for the previously
-       * running task is closed down gracefully (data caches dump,
-       * MMU flushed) and set up the address environment for the new
-       * thread at the head of the ready-to-run list.
-       */
-
-      addrenv_switch(tcb);
-      tcb = this_task();
-#endif
-
-      /* Update scheduler parameters. */
-
-      nxsched_switch_context(*running_task, tcb);
-
-      /* Record the new "running" task when context switch occurred.
-       */
-
-      *running_task = tcb;
-      regs = up_current_regs();
-    }
-
-  up_set_current_regs(NULL);
-  board_autoled_off(LED_INIRQ);
-
-  return regs;
 }
 
 /****************************************************************************
