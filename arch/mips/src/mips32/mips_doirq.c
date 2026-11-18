@@ -29,7 +29,6 @@
 #include <stdint.h>
 #include <assert.h>
 
-#include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
@@ -58,10 +57,28 @@
  * Public Functions
  ****************************************************************************/
 
-uint32_t *mips_doirq(int irq, uint32_t *regs)
+/****************************************************************************
+ * Name: mips_doirq
+ *
+ * Description:
+ *   Called from the assembly interrupt vector of every MIPS32 chip with the
+ *   register context saved on the interrupted stack.  The chip-specific
+ *   mips_decodeirq() finds and dispatches the pending interrupts; this
+ *   function does the bookkeeping around it that is the same on every chip.
+ *
+ * Returned Value:
+ *   The register context to restore.  It differs from regs if a context
+ *   switch occurred while the interrupts were being dispatched.
+ *
+ ****************************************************************************/
+
+uint32_t *mips_doirq(uint32_t *regs)
 {
   struct tcb_s **running_task = &g_running_tasks[this_cpu()];
-  struct tcb_s *tcb;
+
+  /* Keep the interrupted context in the TCB of the task that was running,
+   * where the common code expects the "running regs".
+   */
 
   if (*running_task != NULL)
     {
@@ -69,86 +86,41 @@ uint32_t *mips_doirq(int irq, uint32_t *regs)
     }
 
   board_autoled_on(LED_INIRQ);
-#ifdef CONFIG_SUPPRESS_INTERRUPTS
-  PANIC();
-#else
+
   /* Current regs non-zero indicates that we are processing an interrupt;
-   * g_current_regs is also used to manage interrupt level context switches.
-   *
-   * Nested interrupts are not supported
+   * it is also used to manage interrupt level context switches.  Nested
+   * interrupts are not supported.
    */
 
   DEBUGASSERT(up_current_regs() == NULL);
   up_set_current_regs(regs);
 
-  /* Disable further occurrences of this interrupt (until the interrupt
-   * source have been cleared by the driver).
-   */
+  mips_decodeirq(regs);
 
-  up_disable_irq(irq);
-
-  /* Deliver the IRQ */
-
-  irq_dispatch(irq, regs);
-
-  /* Check for a context switch.  If a context switch occurred, then
-   * g_current_regs will have a different value than it did on entry.  If an
-   * interrupt level context switch has occurred, then restore the floating
-   * point state and the establish the correct address environment before
-   * returning from the interrupt.
+  /* If an interrupt level context switch occurred, update the scheduler
+   * parameters.
    */
 
   if (regs != up_current_regs())
     {
-      tcb = this_task();
-
-#ifdef CONFIG_ARCH_FPU
-      /* Restore floating point registers */
-
-      up_restorefpu(up_current_regs());
-#endif
-
-#ifdef CONFIG_ARCH_ADDRENV
-      /* Make sure that the address environment for the previously
-       * running task is closed down gracefully (data caches dump,
-       * MMU flushed) and set up the address environment for the new
-       * thread at the head of the ready-to-run list.
-       */
-
-      addrenv_switch(tcb);
-      tcb = this_task();
-#endif
-
-      /* Update scheduler parameters. */
-
-      nxsched_switch_context(*running_task, tcb);
-
-      /* Record the new "running" task when context switch occurred.
-       * g_running_tasks[] is only used by assertion logic for reporting
-       * crashes.
-       */
-
-      *running_task = tcb;
+      nxsched_switch_context(*running_task, this_task());
     }
 
   /* If a context switch occurred while processing the interrupt then
-   * g_current_regs may have change value.  If we return any value different
-   * from the input regs, then the lower level will know that a context
-   * switch occurred during interrupt processing.
+   * the current regs may have changed.  Returning a value different from
+   * the input regs tells the lower level that a context switch occurred.
    */
 
   regs = up_current_regs();
 
-  /* Set g_current_regs to NULL to indicate that we are no longer in an
-   * interrupt handler.
+  /* Record the task that will run when the interrupt returns.  Its state
+   * is saved to its TCB on the next interrupt entry (see above).
    */
 
+  *running_task = this_task();
+
   up_set_current_regs(NULL);
-
-  /* Unmask the last interrupt (global interrupts are still disabled) */
-
-  up_enable_irq(irq);
-#endif
   board_autoled_off(LED_INIRQ);
+
   return regs;
 }
