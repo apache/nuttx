@@ -73,12 +73,10 @@ extern "C"
 
 struct ipc_perm
 {
-#if 0 /* User and group IDs not yet supported by NuttX */
   uid_t  uid;    /* Owner's user ID */
   gid_t  gid;    /* Owner's group ID */
   uid_t  cuid;   /* Creator's user ID */
   gid_t  cgid;   /* Creator's group ID */
-#endif
   mode_t mode;   /* Read/write permission */
 };
 

@@ -132,6 +132,13 @@ static int shm_reserve(key_t key, int shmflg)
 
           region->sr_ds.shm_perm.mode = shmflg & IPC_MODE;
 
+          /* Fill the owner/creator IDs as required by POSIX */
+
+          region->sr_ds.shm_perm.uid  = geteuid();
+          region->sr_ds.shm_perm.cuid = geteuid();
+          region->sr_ds.shm_perm.gid  = getegid();
+          region->sr_ds.shm_perm.cgid = getegid();
+
           /* The value of shm_segsz is left equal to zero for now because no
            * memory has yet been allocated.
            *
@@ -381,13 +388,6 @@ static int shm_create(key_t key, size_t size, int shmflg)
  *       A shared memory identifier is to be created, but the system-imposed
  *       limit on the maximum number of allowed shared memory identifiers
  *       system-wide would be exceeded.
- *
- * POSIX Deviations:
- *     - The values of shm_perm.cuid, shm_perm.uid, shm_perm.cgid, and
- *       shm_perm.gid should be set equal to the effective user ID and
- *       effective group ID, respectively, of the calling process.
- *       The NuttX ipc_perm structure, however, does not support these
- *       fields because user and group IDs are not yet supported by NuttX.
  *
  ****************************************************************************/
 
