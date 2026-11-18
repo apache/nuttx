@@ -308,7 +308,7 @@ int bcmf_driver_download_clm(FAR struct bcmf_dev_s *priv)
           goto errout_with_buffer;
         }
 
-      wlinfo("Read blob %d bytes on %d\n", nread, chunk_len);
+      wlinfo("Read blob %zd bytes on %u\n", nread, chunk_len);
 
       datalen -= chunk_len;
       if (datalen <= 0)
