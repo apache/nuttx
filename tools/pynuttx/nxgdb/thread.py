@@ -31,6 +31,7 @@ from .stack import Stack
 
 UINT16_MAX = 0xFFFF
 SEM_TYPE_MUTEX = 4
+NXSEM_NO_MHOLDER = 0x7FFFFFFF
 TSTATE_TASK_RUNNING = utils.get_symbol_value("TSTATE_TASK_RUNNING")
 CPU_SETSIZE = utils.get_symbol_value("CPU_SETSIZE") or 1
 
@@ -636,8 +637,10 @@ class DeadLock(gdb.Command):
             return False
 
         # It's waiting on a mutex
-        mutex = tcb["waitobj"].cast(utils.lookup_type("mutex_t").pointer())
-        holder = mutex["holder"]
+        holder = int(utils.mutex_get_holder(sem))
+        if (holder & NXSEM_NO_MHOLDER) == NXSEM_NO_MHOLDER:
+            return False
+
         if holder in self.holders:
             return True
 
