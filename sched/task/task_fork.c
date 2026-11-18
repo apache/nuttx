@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/sched.h>
 
 #include <sys/wait.h>
 #include <stdint.h>
@@ -209,7 +210,7 @@ static void fork_restore_parent_env(void)
 FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 {
   FAR struct tcb_s *ptcb = this_task();
-  FAR struct tcb_s *parent;
+  FAR struct tcb_s *parent = NULL;
   FAR struct tcb_s *child;
   FAR char **argv;
   size_t stack_size;
@@ -263,6 +264,8 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
   /* Initialize the task join */
 
   nxtask_joininit(child);
+
+  nxsem_init(&child->exit_sem, 0, 0);
 
   /* Allocate a new task group with the same privileges as the parent */
 
@@ -483,6 +486,11 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
   group_initialize(child);
   sinfo("parent=%p, returning child=%p\n", parent, child);
+  if (parent != ptcb)
+    {
+      nxsched_put_tcb(parent);
+    }
+
   return child;
 
 errout_with_tcb:
@@ -499,8 +507,22 @@ errout_with_tcb:
     }
 #endif
 
+  /* The pid hash slot may still hold the only reference: release it
+   * before the TCB, nxsched_release_tcb() no longer does it.
+   */
+
+  if (child->pid)
+    {
+      nxsched_releasepid(child->pid);
+    }
+
   nxsched_release_tcb((FAR struct tcb_s *)child, ttype);
 errout:
+  if (parent != ptcb)
+    {
+      nxsched_put_tcb(parent);
+    }
+
   set_errno(-ret);
   return NULL;
 }
@@ -660,6 +682,11 @@ void nxtask_abort_fork(FAR struct tcb_s *child, int errcode)
 #endif
 
   /* Release the TCB */
+
+  if (child->pid)
+    {
+      nxsched_releasepid(child->pid);
+    }
 
   nxsched_release_tcb(child, child->flags & TCB_FLAG_TTYPE_MASK);
   set_errno(errcode);
