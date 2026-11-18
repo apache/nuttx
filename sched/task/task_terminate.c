@@ -94,13 +94,6 @@ static int terminat_handler(FAR void *cookie)
       return -EINPROGRESS;
     }
 
-  /* The task is stopped here and can no longer rearm its wait timer.
-   * Cancel it before the task leaves its list, so a pending timeout
-   * cannot wake it again.
-   */
-
-  tcb_timer_cancel(tcb);
-
   /* Switch to the next task if the running task was removed */
 
   if (nxsched_remove_readytorun(tcb))
@@ -113,14 +106,16 @@ static int terminat_handler(FAR void *cookie)
 }
 #endif
 
-static inline_function int remove_running_task(FAR struct tcb_s *dtcb)
+static inline_function int remove_running_task(FAR struct tcb_s *dtcb,
+                                               FAR tstate_t *exit_state)
 {
   int           ret = OK;
-  tstate_t task_state = dtcb->task_state;
   irqstate_t  flags = enter_critical_section();
 
+  *exit_state = dtcb->task_state;
+
 #ifdef CONFIG_SMP
-  if (task_state == TSTATE_TASK_RUNNING && dtcb->cpu != this_cpu())
+  if (*exit_state == TSTATE_TASK_RUNNING && dtcb->cpu != this_cpu())
     {
       struct terminat_arg_s arg;
       int32_t tcb_flags;
@@ -136,22 +131,12 @@ static inline_function int remove_running_task(FAR struct tcb_s *dtcb)
             {
               atomic_and(&dtcb->shared_flags, ~TCB_FLAG_CPU_LOCKED);
             }
-
-          dtcb->task_state = task_state;
         }
     }
   else
 #endif
     {
-      /* Cancel the wait timer before dtcb leaves its wait list: once
-       * the critical section is left, a pending timer interrupt would
-       * run the timeout handler on a TCB that is in no list but still
-       * shows its old wait state, and put it back into g_readytorun.
-       */
-
-      tcb_timer_cancel(dtcb);
       nxsched_remove_readytorun(dtcb);
-      dtcb->task_state = task_state;
     }
 
   leave_critical_section(flags);
@@ -199,6 +184,7 @@ static inline_function int remove_running_task(FAR struct tcb_s *dtcb)
 int nxtask_terminate(pid_t pid)
 {
   FAR struct tcb_s *dtcb;
+  tstate_t exit_state;
   irqstate_t flags;
   int ret;
 
@@ -234,7 +220,7 @@ int nxtask_terminate(pid_t pid)
 
   leave_critical_section(flags);
 
-  ret = remove_running_task(dtcb);
+  ret = remove_running_task(dtcb, &exit_state);
   if (ret == -EINPROGRESS)
     {
       /* It entered a system call meanwhile, and it ends when the call
@@ -250,7 +236,7 @@ int nxtask_terminate(pid_t pid)
       return ret;
     }
 
-  nxtask_exithook(dtcb, EXIT_SUCCESS);
+  nxtask_exithook(dtcb, EXIT_SUCCESS, exit_state);
 
   /* Since all tasks pass through this function as the final step in their
    * exit sequence, this is an appropriate place to inform any
