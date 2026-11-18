@@ -33,8 +33,11 @@
 #include <nuttx/compiler.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/kmalloc.h>
+#include <netinet/in.h>
+
 #include <nuttx/mm/iob.h>
 #include <nuttx/net/ip.h>
+#include <nuttx/net/ethernet.h>
 #include <nuttx/net/netdev_lowerhalf.h>
 #include <nuttx/percpu.h>
 #include <nuttx/virtio/virtio.h>
@@ -86,6 +89,21 @@
 #else
 #  define VIRTIO_NET_ETH_HDRSIZE  ETH_HDRLEN
 #endif
+
+/* Channel model for the ethtool combined channel bitmap.
+ *
+ * The device owns a single RX/TX virtqueue pair, so it has exactly one
+ * channel and only bit 0 of the bitmap exists.  Every frame travels over
+ * that queue pair whatever its VLAN priority, unlike a MAC with several
+ * DMA channels that routes a frame to one of them by its Priority Code
+ * Point and therefore takes a wider map.  A caller that seeds its bitmap
+ * from what get_channels2() reports before writing it back only ever asks
+ * for channel 0 here.
+ */
+
+#define VIRTIO_NET_NCHANNELS        1
+#define VIRTIO_NET_CHN_MAP_MASK     ((1u << VIRTIO_NET_NCHANNELS) - 1)
+#define VIRTIO_NET_CHN_MAP_DEFAULT  VIRTIO_NET_CHN_MAP_MASK
 
 /****************************************************************************
  * Private Types
@@ -145,6 +163,20 @@ struct virtio_net_priv_s
   int                       bufnum;    /* TX and RX Buffer number */
   int                       rxnum;     /* RX buffers in the virtqueue */
   size_t                    hdrsize;   /* Virtio net header size */
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+  /* Enabled channel bitmap.  Written by virtio_net_setchns() from the
+   * ethtool ioctl in task context, and read on the TX path from the work
+   * queue (netdev_upper_txavail_work()) and on the RX path from the
+   * driver's own thread (netdev_upper_rxpoll_work()).  The accesses are
+   * deliberately unlocked: the gate is best effort, so a frame already in
+   * flight when the bitmap changes may still pass or be dropped, and
+   * callers get the new state from the next frame onwards.  Writes and
+   * reads are whole-word, aligned accesses to a uint32_t, so a reader
+   * never observes a partially updated bitmap.
+   */
+
+  uint32_t                  chns_map;
+#endif
 };
 
 /* The virtio net header is placed right before the ETH header, follow shows
@@ -189,6 +221,12 @@ static int virtio_net_rmmac(FAR struct netdev_lowerhalf_s *dev,
 static int virtio_net_ioctl(FAR struct netdev_lowerhalf_s *dev,
                             int cmd, unsigned long arg);
 #endif
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+static int virtio_net_getchns(FAR struct netdev_lowerhalf_s *dev,
+                              FAR struct ethtool_chns2 *chns);
+static int virtio_net_setchns(FAR struct netdev_lowerhalf_s *dev,
+                              FAR struct ethtool_chns2 *chns);
+#endif
 static void virtio_net_txfree(FAR struct netdev_lowerhalf_s *dev);
 #ifdef CONFIG_NET_NETPOLL
 static void virtio_net_poll(FAR struct netdev_lowerhalf_s *dev,
@@ -229,6 +267,14 @@ static const struct netdev_ops_s g_virtio_net_ops =
   virtio_net_poll,    /* poll */
 #endif
 };
+
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+static const struct ethtool_ops_s g_virtio_net_eth_ops =
+{
+  .get_channels2 = virtio_net_getchns,
+  .set_channels2 = virtio_net_setchns,
+};
+#endif
 
 #ifdef CONFIG_DRIVERS_WIFI_SIM
 static DEFINE_PER_CPU_BMP(uint8_t, g_netdev_num);
@@ -620,6 +666,19 @@ static int virtio_net_send(FAR struct netdev_lowerhalf_s *dev,
       return -EINVAL;
     }
 
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+
+  /* Software channel gating.  When the channel has been disabled via
+   * ethtool, reject the transmit with -ECHRNG, so the upper half frees the
+   * packet rather than treating it as queued.
+   */
+
+  if (priv->chns_map == 0)
+    {
+      return -ECHRNG;
+    }
+#endif
+
   /* Add buffer to vq and notify the other side */
 
   ret = virtio_net_addbuffer(dev, vq, pkt, VIRTIO_NET_TX);
@@ -705,6 +764,40 @@ static netpkt_t *virtio_net_recv(FAR struct netdev_lowerhalf_s *dev)
 
   netpkt_setdatalen(dev, pkt, len - priv->hdrsize);
   vrtinfo("Recv, pkt=%p, len=%" PRIu32 "\n", pkt, len);
+
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+
+  /* Software channel gating on RX: when the channel has been disabled via
+   * ethtool, drop the frame so the off state has an observable effect.
+   *
+   * Handle one frame per call and return NULL on a drop, the same way
+   * e1000/igb/igc report a discarded frame.  Looping for the next frame
+   * instead would let a peer keep this call busy for as long as it keeps
+   * sending, because rxfill() replenishes every dropped buffer, so the
+   * virtqueue never runs dry.
+   *
+   * Re-arm the RX callback as the empty-queue path above does, since the
+   * upper half ends its receive() loop on this NULL.  If frames arrived
+   * before the callback was enabled, no new notification is due for them;
+   * disable the callback again and ask the upper half to poll once more.
+   * netdev_lower_rxready() dispatches through either the work queue or the
+   * dedicated RX thread according to the configured receive mode.
+   */
+
+  if (priv->chns_map == 0)
+    {
+      netpkt_free(dev, pkt, NETPKT_RX);
+
+      if (virtqueue_enable_cb_lock(vq, &priv->lock[VIRTIO_NET_RX]))
+        {
+          virtqueue_disable_cb_lock(vq, &priv->lock[VIRTIO_NET_RX]);
+          netdev_lower_rxready(dev);
+        }
+
+      return NULL;
+    }
+#endif
+
   return pkt;
 }
 
@@ -739,6 +832,95 @@ static int virtio_net_ioctl(FAR struct netdev_lowerhalf_s *dev,
                             int cmd, unsigned long arg)
 {
   return -ENOTTY;
+}
+#endif
+
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+/****************************************************************************
+ * Name: virtio_net_getchns
+ *
+ * Description:
+ *   Get the enabled combined channel bitmap.
+ *
+ * Input Parameters:
+ *   dev  - The netdev lower half.
+ *   chns - Channel information to fill in.
+ *
+ * Returned Value:
+ *   OK on success; negated errno on failure.
+ *
+ ****************************************************************************/
+
+static int virtio_net_getchns(FAR struct netdev_lowerhalf_s *dev,
+                              FAR struct ethtool_chns2 *chns)
+{
+  FAR struct virtio_net_priv_s *priv = (FAR struct virtio_net_priv_s *)dev;
+
+  /* This is a combined-only model.  Clear the standalone RX/TX maps so a
+   * caller that reuses the same ethtool_chns2 buffer for a subsequent
+   * set_channels2() does not carry stale non-zero rx/tx bits, which
+   * virtio_net_setchns() would reject with -EINVAL.
+   */
+
+  chns->rx_chns_map       = 0;
+  chns->tx_chns_map       = 0;
+  chns->combined_chns_map = priv->chns_map;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: virtio_net_setchns
+ *
+ * Description:
+ *   Set the enabled combined channel bitmap.  Only channel 0 exists, so
+ *   bit 0 turns the single queue pair on or off; the bitmap drives the
+ *   software gating in the TX/RX paths.
+ *
+ * Input Parameters:
+ *   dev  - The netdev lower half.
+ *   chns - Channel information with the requested bitmap.
+ *
+ * Returned Value:
+ *   OK on success; negated errno on failure.
+ *
+ ****************************************************************************/
+
+static int virtio_net_setchns(FAR struct netdev_lowerhalf_s *dev,
+                              FAR struct ethtool_chns2 *chns)
+{
+  FAR struct virtio_net_priv_s *priv = (FAR struct virtio_net_priv_s *)dev;
+
+  /* Reject the request while the interface is down.  The bitmap only takes
+   * effect on the TX/RX paths, which are idle in that state, so accepting it
+   * would silently defer the change to the next ifup.
+   */
+
+  if (!IFF_IS_UP(dev->netdev.d_flags))
+    {
+      vrterr("ERROR: interface is down!\n");
+      return -ENETDOWN;
+    }
+
+  if ((chns->combined_chns_map & ~VIRTIO_NET_CHN_MAP_MASK) != 0)
+    {
+      vrterr("ERROR: channel map out of range!\n");
+      return -ECHRNG;
+    }
+
+  /* Channels are modeled as combined only; there are no standalone RX or TX
+   * channels, so a request carrying those maps cannot be honored.  Reject it
+   * instead of reporting success for work that was not done.  A zero
+   * combined map is valid: it turns every channel off.
+   */
+
+  if (chns->rx_chns_map != 0 || chns->tx_chns_map != 0)
+    {
+      vrterr("ERROR: only combined channels are supported!\n");
+      return -EINVAL;
+    }
+
+  priv->chns_map = chns->combined_chns_map;
+  return OK;
 }
 #endif
 
@@ -877,6 +1059,11 @@ static int virtio_net_probe(FAR struct virtio_device *vdev)
 
   netdev = (FAR struct netdev_lowerhalf_s *)priv;
   netdev->ops = &g_virtio_net_ops;
+
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+  netdev->eth_ops = &g_virtio_net_eth_ops;
+  priv->chns_map = VIRTIO_NET_CHN_MAP_DEFAULT;
+#endif
 
 #ifdef CONFIG_DRIVERS_WIFI_SIM
   /* If the WiFi interfaces has reached the setting value,
