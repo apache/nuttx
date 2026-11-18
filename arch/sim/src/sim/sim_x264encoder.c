@@ -69,6 +69,11 @@ int x264_wrapper_streamon(struct x264_wrapper_s *encoder,
 {
   int ret;
 
+  if (encoder->enc_ctx != NULL)
+    {
+      return -EBUSY;
+    }
+
   memset(&encoder->param, 0, sizeof(x264_param_t));
 
   ret = x264_param_default_preset(&encoder->param,
@@ -110,7 +115,13 @@ int x264_wrapper_streamon(struct x264_wrapper_s *encoder,
 
 int x264_wrapper_streamoff(struct x264_wrapper_s *encoder)
 {
+  if (encoder->enc_ctx == NULL)
+    {
+      return 0;
+    }
+
   x264_encoder_close(encoder->enc_ctx);
+  encoder->enc_ctx = NULL;
   x264_picture_clean(&encoder->pic_in);
   encoder->remaining_frames = 0;
 
@@ -121,6 +132,11 @@ int x264_wrapper_enqueue(struct x264_wrapper_s *encoder,
                          uint8_t *data, uint32_t size, int64_t pts)
 {
   int ret;
+
+  if (encoder->enc_ctx == NULL)
+    {
+      return -EINVAL;
+    }
 
   if (data != NULL)
     {
