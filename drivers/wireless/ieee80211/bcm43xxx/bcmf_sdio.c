@@ -919,6 +919,7 @@ exit_uninit_hw:
   sbus->tx_seq      = 0;
   sbus->rx_seq      = 0;
   sbus->flow_ctrl   = false;
+  sbus->rx_waiting  = false;
 
   return ret;
 }
@@ -993,9 +994,12 @@ int bcmf_sdio_thread(int argc, char **argv)
 
   while (true)
     {
-      /* Check if RX/TX frames are available */
+      /* Check if RX/TX frames are available.  A frame that waits in the
+       * chip for a free buffer is read when a buffer is freed, which
+       * posts thread_signal.
+       */
 
-      if ((sbus->intstatus & I_HMB_FRAME_IND) == 0 &&
+      if (((sbus->intstatus & I_HMB_FRAME_IND) == 0 || sbus->rx_waiting) &&
           list_is_empty(&sbus->tx_queue) &&
           !sbus->irq_pending)
         {
