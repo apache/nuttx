@@ -903,8 +903,22 @@ int bcmf_bus_sdio_active(FAR struct bcmf_dev_s *priv, bool active)
 
 exit_uninit_hw:
   sbus->ready = false;
+  bcmf_board_setup_oob_irq(sbus->minor, NULL, NULL);
   bcmf_hwuninitialize(sbus);
-  sbus->tx_seq = 0;
+
+  /* The next bring-up resets the chip and starts its firmware again:
+   * forget what this bring-up knew of the chip.
+   */
+
+  sbus->sleeping    = true;
+  sbus->kso_enable  = false;
+  sbus->support_sr  = false;
+  sbus->irq_pending = false;
+  sbus->intstatus   = 0;
+  sbus->max_seq     = 0;
+  sbus->tx_seq      = 0;
+  sbus->rx_seq      = 0;
+  sbus->flow_ctrl   = false;
 
   return ret;
 }
