@@ -62,7 +62,6 @@
 #define BCMF_CLOCK_SETUP_DELAY_MS  500
 
 #define BCMF_THREAD_NAME       "bcmf"
-#define BCMF_THREAD_STACK_SIZE 2048
 
 #define BCMF_LOWPOWER_TIMEOUT_TICK SEC2TICK(2)
 
@@ -702,7 +701,8 @@ static int bcmf_bus_sdio_initialize(FAR struct bcmf_dev_s *priv,
   argv[1] = NULL;
   ret = kthread_create(BCMF_THREAD_NAME,
                        CONFIG_IEEE80211_BROADCOM_SCHED_PRIORITY,
-                       BCMF_THREAD_STACK_SIZE, bcmf_sdio_thread,
+                       CONFIG_IEEE80211_BROADCOM_SCHED_STACKSIZE,
+                       bcmf_sdio_thread,
                        argv);
   if (ret <= 0)
     {

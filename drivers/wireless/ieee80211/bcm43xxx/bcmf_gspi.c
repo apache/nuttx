@@ -59,7 +59,6 @@
 
 #define BCMF_GSPI_READY_TRYS            10
 #define BCMF_GSPI_THREAD_NAME           "bcmf-gspi-thread"
-#define BCMF_GSPI_THREAD_STACK_SIZE     2048
 #define BCMF_GSPI_LOWPOWER_TIMEOUT_TICK SEC2TICK(2)
 
 #ifdef CONFIG_IEEE80211_INFINEON_CYW43439
@@ -976,7 +975,7 @@ int bcmf_bus_gspi_active(FAR struct bcmf_dev_s *priv,
   argv[1] = NULL;
   ret = kthread_create(BCMF_GSPI_THREAD_NAME,
                        CONFIG_IEEE80211_BROADCOM_SCHED_PRIORITY,
-                       BCMF_GSPI_THREAD_STACK_SIZE,
+                       CONFIG_IEEE80211_BROADCOM_SCHED_STACKSIZE,
                        bcmf_gspi_thread,
                        argv);
   if (ret <= 0)
