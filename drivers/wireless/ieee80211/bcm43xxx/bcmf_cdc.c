@@ -54,6 +54,13 @@
 
 #define BCMF_CONTROL_TIMEOUT_MS 10000
 
+/* A response comes within 20 ms (WLC_UP, the slowest seen; most take
+ * 0.3 ms).  The firmware sometimes never answers a request that comes
+ * right after the response to the one before: one resend after this time.
+ */
+
+#define BCMF_CONTROL_RESEND_MS  1000
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -153,7 +160,7 @@ int bcmf_cdc_sendframe(FAR struct bcmf_dev_s *priv, uint32_t cmd,
   header->cmd = cmd;
   header->len = cdc_data_len - sizeof(struct bcmf_cdc_header);
   header->status = 0;
-  header->flags = ++priv->control_reqid << BCMF_CONTROL_REQID_SHIFT;
+  header->flags = priv->control_reqid << BCMF_CONTROL_REQID_SHIFT;
   header->flags |= ifidx << BCMF_CONTROL_INTERFACE_SHIFT;
 
   if (set)
@@ -193,6 +200,8 @@ int bcmf_cdc_control_request_unsafe(FAR struct bcmf_dev_s *priv,
                                     FAR uint32_t *len)
 {
   int ret;
+  int attempt;
+  bool answered;
   irqstate_t flags;
   FAR struct bcmf_frame_s *frame;
   FAR uint8_t *rxbuf = NULL;
@@ -248,38 +257,79 @@ int bcmf_cdc_control_request_unsafe(FAR struct bcmf_dev_s *priv,
     }
 #endif
 
-  /* Setup buffer to store response */
-
-  priv->control_rxdata = rxbuf;
-  priv->control_rxdata_len = out_len;
-
-  /* Send control frame. iovar buffer is freed when sent */
-
-  ret = bcmf_cdc_sendframe(priv, cmd, ifidx, set, frame);
-  if (ret == OK)
+  for (attempt = 0; ; attempt++)
     {
-      ret = nxsem_tickwait_uninterruptible(&priv->control_timeout,
-                                  MSEC2TICK(BCMF_CONTROL_TIMEOUT_MS));
+      if (attempt > 0)
+        {
+          frame = bcmf_cdc_allocate_frame(priv, name, data, out_len);
+          if (!frame)
+            {
+              wlerr("Cannot allocate cdc frame\n");
+              ret = -ENOMEM;
+              break;
+            }
+        }
+
+      /* Setup buffer to store response, and a new request id: the
+       * response to an earlier request is not taken for this one.
+       */
+
+      flags = enter_critical_section();
+      priv->control_reqid++;
+      priv->control_rxdata = rxbuf;
+      priv->control_rxdata_len = out_len;
+      priv->control_pending = true;
+      leave_critical_section(flags);
+
+      /* Send control frame. iovar buffer is freed when sent */
+
+      ret = bcmf_cdc_sendframe(priv, cmd, ifidx, set, frame);
+      if (ret == OK)
+        {
+          ret = nxsem_tickwait_uninterruptible(&priv->control_timeout,
+                    MSEC2TICK(attempt == 0 ? BCMF_CONTROL_RESEND_MS :
+                              BCMF_CONTROL_TIMEOUT_MS -
+                              BCMF_CONTROL_RESEND_MS));
+        }
+      else
+        {
+          /* Free allocated iovar buffer */
+
+          wlerr("cdc send frame failed: %d\n", ret);
+          priv->bus->free_frame(priv, frame);
+        }
+
+      /* Take the buffer back from the bcmf thread: a response that comes
+       * later is neither copied nor posted
+       * (bcmf_cdc_process_control_frame()).  One that came as the wait
+       * timed out has posted: take its post.
+       */
+
+      flags = enter_critical_section();
+      answered = !priv->control_pending;
+      priv->control_pending = false;
+      priv->control_rxdata = NULL;
+      leave_critical_section(flags);
+
+      if (answered && ret == -ETIMEDOUT)
+        {
+          nxsem_trywait(&priv->control_timeout);
+          ret = OK;
+        }
+
+      if (ret == -ETIMEDOUT && attempt == 0)
+        {
+          wlwarn("No response to control %" PRIu32 ", sent again\n", cmd);
+          continue;
+        }
+
       if (ret < 0)
         {
           wlerr("Error while waiting for control response %d\n", ret);
         }
+
+      break;
     }
-  else
-    {
-      /* Free allocated iovar buffer */
-
-      wlerr("cdc send frame failed: %d\n", ret);
-      priv->bus->free_frame(priv, frame);
-    }
-
-  /* Take the buffer back from the bcmf thread: a response that comes
-   * later is not copied (bcmf_cdc_process_control_frame()).
-   */
-
-  flags = enter_critical_section();
-  priv->control_rxdata = NULL;
-  leave_critical_section(flags);
 
   if (ret == OK && rxbuf != NULL)
     {
@@ -343,6 +393,7 @@ int bcmf_cdc_process_control_frame(FAR struct bcmf_dev_s *priv,
 {
   unsigned int data_size;
   FAR struct bcmf_cdc_header *cdc_header;
+  irqstate_t flags;
 
   /* Check frame */
 
@@ -365,19 +416,19 @@ int bcmf_cdc_process_control_frame(FAR struct bcmf_dev_s *priv,
 
   /* TODO check interface ? */
 
-  if (cdc_header->flags >> BCMF_CONTROL_REQID_SHIFT == priv->control_reqid)
+  flags = enter_critical_section();
+  if (priv->control_pending &&
+      cdc_header->flags >> BCMF_CONTROL_REQID_SHIFT == priv->control_reqid)
     {
-      irqstate_t flags;
-
       /* Expected frame received, send it back to user */
 
       priv->control_status = cdc_header->status;
 
       /* The buffer is the kernel's (bcmf_cdc_control_request_unsafe());
-       * the requester takes it back in a critical section.
+       * the requester takes it back in a critical section.  It is posted
+       * once, in the critical section: a late response posts nothing.
        */
 
-      flags = enter_critical_section();
       if (priv->control_rxdata)
         {
           if (priv->control_rxdata_len > cdc_header->len)
@@ -391,11 +442,13 @@ int bcmf_cdc_process_control_frame(FAR struct bcmf_dev_s *priv,
                  priv->control_rxdata_len);
         }
 
-      leave_critical_section(flags);
+      priv->control_pending = false;
       nxsem_post(&priv->control_timeout);
+      leave_critical_section(flags);
       return OK;
     }
 
+  leave_critical_section(flags);
   wlinfo("Got unexpected control frame\n");
   return -EINVAL;
 }
