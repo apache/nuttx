@@ -733,7 +733,6 @@ __start:
 
 _exception_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
 	la		t0, pic32mz_exception	/* Call pic32mz_exception(regs) */
 	jalr	ra, t0
@@ -762,7 +761,6 @@ _exception_handler:
 
 _int_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
 	la		t0, mips_doirq	/* Call mips_doirq(regs) */
 	jalr	ra, t0
@@ -792,7 +790,6 @@ _int_handler:
 
 _nmi_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
 	la		t0, pic32mz_donmi		/* Call up_donmi(regs) */
 	jalr	ra, t0
