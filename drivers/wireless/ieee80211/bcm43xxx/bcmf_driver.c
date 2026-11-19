@@ -276,7 +276,8 @@ int bcmf_driver_download_clm(FAR struct bcmf_dev_s *priv)
                   O_RDONLY | O_CLOEXEC);
   if (ret < 0)
     {
-      wlerr("ERROR: Failed to open the FILE MTD file\n", ret);
+      wlerr("ERROR: Failed to open %s: %d\n",
+            CONFIG_IEEE80211_BROADCOM_FWCLMNAME, ret);
       return ret;
     }
 
