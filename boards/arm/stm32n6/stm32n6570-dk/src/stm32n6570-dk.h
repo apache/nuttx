@@ -223,7 +223,8 @@ int stm32_imu_initialize(void);
  *
  ****************************************************************************/
 
-#if defined(CONFIG_STM32_DCMIPP) && defined(CONFIG_VIDEO_IMX335)
+#if defined(CONFIG_STM32_DCMIPP) && (defined(CONFIG_VIDEO_IMX335) || \
+                                     defined(CONFIG_VIDEO_IMX219))
 int stm32_camera_initialize(void);
 #endif
 
