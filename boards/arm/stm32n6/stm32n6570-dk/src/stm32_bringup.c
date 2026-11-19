@@ -183,8 +183,9 @@ int stm32_bringup(void)
     }
 #endif
 
-#if defined(CONFIG_STM32_DCMIPP) && defined(CONFIG_VIDEO_IMX335)
-  /* Register the IMX335 camera, the DCMIPP and /dev/video */
+#if defined(CONFIG_STM32_DCMIPP) && (defined(CONFIG_VIDEO_IMX335) || \
+                                     defined(CONFIG_VIDEO_IMX219))
+  /* Register the camera sensor, the DCMIPP and /dev/video */
 
   ret = stm32_camera_initialize();
   if (ret < 0)
