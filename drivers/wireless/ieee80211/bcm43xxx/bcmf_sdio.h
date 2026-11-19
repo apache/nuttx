@@ -49,6 +49,10 @@
 #define FIRST_WORD_SIZE      4
 #define FC_UPDATE_PKT_LENGTH 12
 
+/* A transfer of 64 bytes or more moves whole blocks of this size */
+
+#define BCMF_SDIO_BLOCK_SIZE 64
+
 #define BCMF_UPLOAD_TRANSFER_SIZE (64 * 256)
 
 /****************************************************************************
