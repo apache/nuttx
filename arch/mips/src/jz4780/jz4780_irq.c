@@ -101,10 +101,9 @@ void up_irqinitialize(void)
   jz4780_gpioirqinitialize();
 #endif
 
-  /* Attach and enable software interrupts */
+  /* Attach the system call handler */
 
-  irq_attach(IRQ_SWINT0, mips_swint0, NULL);
-  up_enable_irq(IRQ_SWINT0);
+  irq_attach(MIPS_IRQ_SYSCALL, mips_swint0, NULL);
 
   /* And finally, enable interrupts */
 
@@ -228,9 +227,4 @@ void mips_clrpend_irq(int irq)
    * register.  It is necessary to do this BEFORE lowering the interrupt
    * priority level otherwise recursive interrupts would occur.
    */
-}
-
-void mips_clrpend_sw0(void)
-{
-  mips_clrpend_irq(IRQ_SWINT0);
 }
