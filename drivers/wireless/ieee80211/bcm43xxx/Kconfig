@@ -170,6 +170,15 @@ config IEEE80211_BROADCOM_SCHED_PRIORITY
 		This parameter should be set the bcmf daemon thread
 		schedule priority
 
+config IEEE80211_BROADCOM_SCHED_STACKSIZE
+	int "Broadcom BCMF daemon thread stack size"
+	depends on IEEE80211_BROADCOM_FULLMAC
+	default DEFAULT_TASK_STACKSIZE
+	---help---
+		The stack size of the bcmf daemon thread, which moves the frames
+		to and from the chip.  2048 bytes, the size it had before, is
+		too small on a 64-bit target.
+
 config IEEE80211_BROADCOM_SCAN_RESULT_ENTRIES
 	int "Broadcom BCMF escan result entries"
 	depends on IEEE80211_BROADCOM_FULLMAC
