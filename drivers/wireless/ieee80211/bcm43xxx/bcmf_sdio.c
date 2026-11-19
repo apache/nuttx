@@ -546,6 +546,13 @@ int bcmf_hwinitialize(FAR struct bcmf_sdio_dev_s *sbus)
 
   nxsched_usleep(BCMF_DEVICE_START_DELAY_MS * 1000);
 
+  /* The reset sets the chip's backplane window back to its default: the
+   * window cached by bcmf_core_set_backplane_window() is no longer the
+   * chip's.  Forget it, so that the first access sets the whole window.
+   */
+
+  sbus->backplane_current_addr = UINT32_MAX;
+
   return OK;
 }
 
