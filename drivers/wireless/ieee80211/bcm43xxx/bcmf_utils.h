@@ -27,6 +27,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
 #include <stdint.h>
 #include <sys/param.h>
 
@@ -34,7 +36,22 @@
  * Public Function Prototypes
  ****************************************************************************/
 
+/* A hex dump for the info output.  Without that output it would still
+ * format every byte, for nothing: it is not built then.
+ */
+
+#ifdef CONFIG_DEBUG_WIRELESS_INFO
 void bcmf_hexdump(FAR uint8_t *dat, unsigned int len, unsigned long offset);
+#else
+#  define bcmf_hexdump(dat, len, offset) \
+     do \
+       { \
+         (void)(dat); \
+         (void)(len); \
+         (void)(offset); \
+       } \
+     while (0)
+#endif
 
 static inline uint16_t bcmf_getle16(FAR void *val)
 {
