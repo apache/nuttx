@@ -31,6 +31,8 @@
 #include <errno.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/irq.h>
+#include <nuttx/kmalloc.h>
 #include <inttypes.h>
 #include <stddef.h>
 #include <string.h>
@@ -191,10 +193,27 @@ int bcmf_cdc_control_request_unsafe(FAR struct bcmf_dev_s *priv,
                                     FAR uint32_t *len)
 {
   int ret;
+  irqstate_t flags;
   FAR struct bcmf_frame_s *frame;
+  FAR uint8_t *rxbuf = NULL;
   uint32_t out_len = *len;
 
   *len = 0;
+
+  /* The bcmf thread receives the response.  It cannot write to the
+   * caller's buffer, which may be in the address environment of a user
+   * process: it writes to a buffer of the kernel, and the caller copies
+   * from there.
+   */
+
+  if (!set && out_len > 0)
+    {
+      rxbuf = kmm_malloc(out_len);
+      if (rxbuf == NULL)
+        {
+          return -ENOMEM;
+        }
+    }
 
   /* Prepare control frame */
 
@@ -202,6 +221,7 @@ int bcmf_cdc_control_request_unsafe(FAR struct bcmf_dev_s *priv,
   if (!frame)
     {
       wlerr("Cannot allocate cdc frame\n");
+      kmm_free(rxbuf);
       return -ENOMEM;
     }
 
@@ -230,26 +250,46 @@ int bcmf_cdc_control_request_unsafe(FAR struct bcmf_dev_s *priv,
 
   /* Setup buffer to store response */
 
-  priv->control_rxdata = set ? NULL : data;
+  priv->control_rxdata = rxbuf;
   priv->control_rxdata_len = out_len;
 
   /* Send control frame. iovar buffer is freed when sent */
 
   ret = bcmf_cdc_sendframe(priv, cmd, ifidx, set, frame);
-  if (ret != OK)
+  if (ret == OK)
+    {
+      ret = nxsem_tickwait_uninterruptible(&priv->control_timeout,
+                                  MSEC2TICK(BCMF_CONTROL_TIMEOUT_MS));
+      if (ret < 0)
+        {
+          wlerr("Error while waiting for control response %d\n", ret);
+        }
+    }
+  else
     {
       /* Free allocated iovar buffer */
 
       wlerr("cdc send frame failed: %d\n", ret);
       priv->bus->free_frame(priv, frame);
-      return ret;
     }
 
-  ret = nxsem_tickwait_uninterruptible(&priv->control_timeout,
-                                       MSEC2TICK(BCMF_CONTROL_TIMEOUT_MS));
+  /* Take the buffer back from the bcmf thread: a response that comes
+   * later is not copied (bcmf_cdc_process_control_frame()).
+   */
+
+  flags = enter_critical_section();
+  priv->control_rxdata = NULL;
+  leave_critical_section(flags);
+
+  if (ret == OK && rxbuf != NULL)
+    {
+      memcpy(data, rxbuf, priv->control_rxdata_len);
+    }
+
+  kmm_free(rxbuf);
+
   if (ret < 0)
     {
-      wlerr("Error while waiting for control response %d\n", ret);
       return ret;
     }
 
@@ -327,10 +367,17 @@ int bcmf_cdc_process_control_frame(FAR struct bcmf_dev_s *priv,
 
   if (cdc_header->flags >> BCMF_CONTROL_REQID_SHIFT == priv->control_reqid)
     {
+      irqstate_t flags;
+
       /* Expected frame received, send it back to user */
 
       priv->control_status = cdc_header->status;
 
+      /* The buffer is the kernel's (bcmf_cdc_control_request_unsafe());
+       * the requester takes it back in a critical section.
+       */
+
+      flags = enter_critical_section();
       if (priv->control_rxdata)
         {
           if (priv->control_rxdata_len > cdc_header->len)
@@ -344,6 +391,7 @@ int bcmf_cdc_process_control_frame(FAR struct bcmf_dev_s *priv,
                  priv->control_rxdata_len);
         }
 
+      leave_critical_section(flags);
       nxsem_post(&priv->control_timeout);
       return OK;
     }
