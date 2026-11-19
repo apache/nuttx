@@ -240,6 +240,15 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
 
   header = (struct bcmf_sdpcm_header *)iframe->data;
 
+  /* A frame longer than the buffer is not read: it is dropped */
+
+  if (len > iframe->header.len)
+    {
+      wlerr("Frame is too large, cancel %d %d\n", len, iframe->header.len);
+      ret = -ENOMEM;
+      goto exit_abort;
+    }
+
   /* Read the remaining frame data (the buffer is DMA aligned here) */
 
   if (len <= FIRST_WORD_SIZE)
@@ -259,13 +268,6 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
     }
 
   memcpy(header, &tmp_hdr, FIRST_WORD_SIZE);
-
-  if (len > iframe->header.len)
-    {
-      wlerr("Frame is too large, cancel %d %d\n", len, iframe->header.len);
-      ret = -ENOMEM;
-      goto exit_abort;
-    }
 
 #if 1
   wlinfo("Receive frame %p %d\n", iframe, len);
