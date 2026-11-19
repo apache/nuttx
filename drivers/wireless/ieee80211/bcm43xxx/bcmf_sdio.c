@@ -1091,6 +1091,15 @@ int bcmf_sdio_thread(int argc, char **argv)
           do
             {
               ret = bcmf_sdpcm_readframe(priv);
+
+              /* Send what is queued before the next read: the network
+               * answers each frame (a TCP acknowledgement), and the
+               * sender waits for these answers.  Sent only after a
+               * burst of reads, they left 8 ms after their frame on
+               * average.
+               */
+
+              while (bcmf_sdpcm_sendframe(priv) == OK);
             }
           while (ret == OK);
 
