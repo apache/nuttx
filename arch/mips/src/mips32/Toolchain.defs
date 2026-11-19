@@ -127,6 +127,8 @@ else ifeq ($(CONFIG_ARCH_MIPS_MICROAPTIV),y)
   MIPS_MPROCESSOR = elf32pic32mz
 else ifeq ($(CONFIG_ARCH_MIPS_XBURST1),y)
   MIPS_MARCH = mips32r2
+else ifeq ($(CONFIG_ARCH_MIPS_24K),y)
+  MIPS_MARCH = mips32r2
 else
   MIPS_MARCH = m4k
   MIPS_MPROCESSOR = elf32pic32mx
