@@ -68,28 +68,17 @@
  * 5) Idle thread stack:
  *    Start:   _ebss
  *    End(+1): _ebss+CONFIG_IDLETHREAD_STACKSIZE
- * 6) Optional interrupt stack
- *    Start:   _ebss+CONFIG_IDLETHREAD_STACKSIZE
- *    End(+1): _ebss+CONFIG_IDLETHREAD_STACKSIZE+(CONFIG_ARCH_INTERRUPTSTACK & ~3)
- * 6a) Heap (without interrupt stack)
+ * 6) Heap:
  *    Start:   _ebss+CONFIG_IDLETHREAD_STACKSIZE
  *    End(+1): to the end of memory
- * 6b) Heap (with interrupt stack)
- *    Start:   _ebss+CONFIG_IDLETHREAD_STACKSIZE+(CONFIG_ARCH_INTERRUPTSTACK & ~3)
- *    End(+1): to the end of memory
+ *
+ * The optional interrupt stack is in .bss.
  */
 
 #define PIC32MX_STACK_BASE      _ebss
 #define PIC32MX_STACK_TOP       _ebss+CONFIG_IDLETHREAD_STACKSIZE
 
-#if CONFIG_ARCH_INTERRUPTSTACK > 3
-#  define PIC32MX_INTSTACK_BASE PIC32MX_STACK_TOP
-#  define PIC32MX_INTSTACK_SIZE (CONFIG_ARCH_INTERRUPTSTACK & ~3)
-#  define PIC32MX_INTSTACK_TOP  PIC32MX_STACK_TOP+PIC32MX_INTSTACK_SIZE
-#  define PIC32MX_HEAP_BASE     PIC32MX_INTSTACK_TOP
-#else
-#  define PIC32MX_HEAP_BASE     PIC32MX_STACK_TOP
-#endif
+#define PIC32MX_HEAP_BASE       PIC32MX_STACK_TOP
 
 /****************************************************************************
  * Public Symbols
@@ -661,20 +650,17 @@ devconfig0:
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 3
 
-/* g_instacktop is a pointer to the final, aligned word of the interrupt
- * stack.
+/* The interrupt stack.  g_intstacktop is the first address past its
+ * (8-byte aligned) top.
  */
 
-	.sdata
+	.bss
+	.balign	8
 	.type	g_intstackalloc, object
 g_intstackalloc:
-	.long	PIC32MX_INTSTACK_BASE
+	.skip	(CONFIG_ARCH_INTERRUPTSTACK & ~7)
 	.size	g_intstackalloc, .-g_intstackalloc
-
-	.type	g_intstacktop, object
 g_intstacktop:
-	.long	PIC32MX_INTSTACK_TOP
-	.size	g_intstacktop, .-g_intstacktop
 
 /* g_nextlevel is the exception nesting level... the interrupt stack is not
  * available to nested exceptions.

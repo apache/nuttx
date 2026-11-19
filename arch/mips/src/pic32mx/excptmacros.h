@@ -376,9 +376,9 @@
  *   All interrupts should still be disabled.
  *
  * At completion:
- *   If the nesting level is 0, then (1) the user stack pointer is saved
- *   at the base of the interrupt stack and sp points to the interrupt stack.
- *   The values of tmp1, tmp2, tmp3, and sp have been altered
+ *   If the nesting level is 0, then sp points to the o32 argument save
+ *   area at the top of the interrupt stack.  The values of tmp1, tmp2,
+ *   and sp have been altered
  *
  ****************************************************************************/
 
@@ -397,14 +397,11 @@
   nop
 #endif
 
-  /* Use the interrupt stack, pushing the user stack pointer onto the
-   * interrupt stack first.
+  /* Use the interrupt stack.  The interrupted sp is in the register
+   * save area, where EXCPT_EPILOGUE restores it from.
    */
 
-  la \tmp3, g_intstacktop
-  lw \tmp4, (\tmp3)
-  sw sp, (\tmp4)
-  addiu sp, \tmp4, -XCPTCONTEXT_ARGSIZE
+  la sp, g_intstacktop - XCPTCONTEXT_ARGSIZE
 
 #ifdef CONFIG_PIC32MX_NESTED_INTERRUPTS
 1:
