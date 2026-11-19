@@ -101,7 +101,8 @@ void bcmf_board_reset(int minor, bool reset);
  * Input Parameters:
  *   minor - zero based minor device number which is unique
  *           for each wlan device.
- *   func  - WLAN chip callback function that must be called on gpio event
+ *   func  - WLAN chip callback function that must be called on gpio event,
+ *           or NULL to stop calling it
  *   arg   - WLAN chip internal structure that must be passed to callback
  *
  ****************************************************************************/
