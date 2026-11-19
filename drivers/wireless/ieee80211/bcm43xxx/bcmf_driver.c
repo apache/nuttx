@@ -488,6 +488,21 @@ int bcmf_wl_active(FAR struct bcmf_dev_s *priv, bool active)
       goto errout_in_sdio_active;
     }
 
+  /* Start as a station of an infrastructure network.  The CYW43455
+   * firmware of the Raspberry Pi 4B comes up in ad-hoc mode: there, a
+   * new SSID starts a cell of its own instead of joining the access
+   * point.
+   */
+
+  out_len = 4;
+  value   = 1;
+  ret     = bcmf_cdc_ioctl(priv, interface, true, WLC_SET_INFRA,
+                           (FAR uint8_t *)&value, &out_len);
+  if (ret != OK)
+    {
+      goto errout_in_sdio_active;
+    }
+
   /* TODO configure roaming if needed. Disable for now */
 
   out_len = 4;
