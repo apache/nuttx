@@ -30,6 +30,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/nuttx.h>
 
 #if defined(CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO)
 #include "bcmf_sdio.h"
@@ -37,6 +38,26 @@
 #include "bcmf_gspi.h"
 #else
 #error Must define IEEE80211_BROADCOM_FULLMAC_SDIO or IEEE80211_BROADCOM_FULLMAC_GSPI
+#endif
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The longest frame, and the size of a frame buffer.  An SDIO transfer
+ * moves whole blocks: a frame is read to data[FIRST_WORD_SIZE] and sent
+ * from data[0], so the buffer goes on to the end of the last block.
+ */
+
+#define BCMF_FRAME_MAXLEN  (HEADER_SIZE + MAX_NETDEV_PKTSIZE + \
+                            CONFIG_NET_GUARDSIZE)
+
+#ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
+#  define BCMF_FRAME_BUFSIZE (FIRST_WORD_SIZE + \
+                              ALIGN_UP(BCMF_FRAME_MAXLEN, \
+                                       BCMF_SDIO_BLOCK_SIZE))
+#else
+#  define BCMF_FRAME_BUFSIZE BCMF_FRAME_MAXLEN
 #endif
 
 /****************************************************************************
@@ -73,8 +94,7 @@ typedef struct bcmf_interface_frame_s
    * CONFIG_IEEE80211_BROADCOM_SDIO_DMA_BUF_ALIGNMENT parameter.
    */
 
-  uint8_t             data[HEADER_SIZE + MAX_NETDEV_PKTSIZE +
-                           CONFIG_NET_GUARDSIZE];
+  uint8_t             data[BCMF_FRAME_BUFSIZE];
 } bcmf_interface_frame_t;
 
 /****************************************************************************

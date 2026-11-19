@@ -807,12 +807,12 @@ int bcmf_transfer_bytes(FAR struct bcmf_sdio_dev_s *sbus, bool write,
 
   /* Find best block settings for transfer */
 
-  if (len >= 64)
+  if (len >= BCMF_SDIO_BLOCK_SIZE)
     {
       /* Use block mode */
 
-      blocklen = 64;
-      nblocks = (len + 63) / 64;
+      blocklen = BCMF_SDIO_BLOCK_SIZE;
+      nblocks = (len + BCMF_SDIO_BLOCK_SIZE - 1) / BCMF_SDIO_BLOCK_SIZE;
     }
   else
     {
