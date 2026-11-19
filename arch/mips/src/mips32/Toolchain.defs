@@ -148,7 +148,19 @@ endif
 # Generic GNU mip32 toolchain on macOS or Linux
 
 ifeq ($(CONFIG_MIPS32_TOOLCHAIN),GNU_ELF)
-  CROSSDEV ?= mips-elf-
+
+  # Prefer a bare-metal mipsel-unknown-elf toolchain if one is on PATH,
+  # falling back to the generic mips-elf- prefix.  The ecosystem never
+  # normalised MIPS to a single "-none-elf" name the way Arm/RISC-V did, so
+  # probe the vendored name before the historical default instead of
+  # hard-coding one.  -EL in ARCHCPUFLAGS forces little-endian output
+  # regardless of the toolchain's own default endianness.
+
+  ifeq ($(shell mipsel-unknown-elf-gcc --version > /dev/null 2>&1; echo $$?),0)
+    CROSSDEV ?= mipsel-unknown-elf-
+  else
+    CROSSDEV ?= mips-elf-
+  endif
   ARCHCPUFLAGS = -mlong32 -membedded-data -msoft-float -march=$(MIPS_MARCH) $(MIPS_MICROMIPS) -EL
   ARCHPICFLAGS = -fpic -membedded-pic
   LDSCRIPT = mips-elf-debug.ld
