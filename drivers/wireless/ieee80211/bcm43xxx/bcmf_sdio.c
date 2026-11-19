@@ -1051,6 +1051,33 @@ int bcmf_sdio_thread(int argc, char **argv)
             sbus,
             CORE_BUS_REG(sbus->chip->core_base[SDIOD_CORE_ID], intstatus),
             sbus->intstatus);
+
+          /* A mailbox message from the firmware: read it and acknowledge
+           * it.  What it says needs no action here: the frames are looked
+           * for below on every interrupt.
+           */
+
+          if (sbus->intstatus & I_HMB_HOST_INT)
+            {
+              uint32_t hmbdata = 0;
+
+              bcmf_read_sbregw(
+                sbus,
+                CORE_BUS_REG(sbus->chip->core_base[SDIOD_CORE_ID],
+                             tohostmailboxdata),
+                &hmbdata);
+              bcmf_write_sbregw(
+                sbus,
+                CORE_BUS_REG(sbus->chip->core_base[SDIOD_CORE_ID],
+                             tosbmailbox),
+                SMB_INT_ACK);
+            }
+
+          /* Look for frames on every interrupt: a frame can be waiting
+           * without a frame indication of its own.
+           */
+
+          sbus->intstatus |= I_HMB_FRAME_IND;
         }
 
       /* On frame indication, read available frames */
