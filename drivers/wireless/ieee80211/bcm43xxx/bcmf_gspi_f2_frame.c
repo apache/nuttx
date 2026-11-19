@@ -165,7 +165,10 @@ int bcmf_gspi_read_f2_frame(FAR struct bcmf_dev_s *priv, int frame_length)
 
   if (iframe == NULL)
     {
+      /* The allocation no longer pauses: pause here as before */
+
       wlinfo("fail alloc\n");
+      nxsched_usleep(10 * 1000);
       return -EAGAIN;
     }
 
