@@ -185,12 +185,14 @@ with PQ4 held low, which selects address 0x5d, and registered as
 Camera module
 =============
 
-The MB1854 module (Sony IMX335) is on the CSI-2 host (two lanes) and I2C1
-(0x1a).  PD2 enables the module and PC8 releases the sensor reset.  The
-DCMIPP converts the raw frames to RGB565 and scales them, with automatic
-exposure (``CONFIG_STM32_DCMIPP_AE``) and white balance
-(``CONFIG_STM32_DCMIPP_AWB``), switched off with ``V4L2_CID_EXPOSURE_AUTO``
-and ``V4L2_CID_AUTO_WHITE_BALANCE``.  The board registers ``/dev/video``.
+The MB1854 module (Sony IMX335, 2592x1944 or 2/2 binned 1296x972 RAW10) is
+on the CSI-2 host (two lanes) and I2C1 (0x1a).  PD2 enables the module and
+PC8 releases the sensor reset.  The DCMIPP converts the raw frames to RGB565
+and scales them, with automatic exposure (``CONFIG_STM32_DCMIPP_AE``) and
+white balance (``CONFIG_STM32_DCMIPP_AWB``), switched off with
+``V4L2_CID_EXPOSURE_AUTO`` and ``V4L2_CID_AUTO_WHITE_BALANCE``.  In manual
+mode the gain is set with ``V4L2_CID_GAIN`` or ``V4L2_CID_ANALOGUE_GAIN``.
+The board registers ``/dev/video``.
 
 The module's ISM330DLC IMU (I2C1, 0x6a) uses the LSM6DS3TR-C driver
 (``CONFIG_SENSORS_LSM6DS3TRC``), polled, as ``/dev/uorb/sensor_accel0`` and
