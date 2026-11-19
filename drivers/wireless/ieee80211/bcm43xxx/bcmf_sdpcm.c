@@ -143,6 +143,22 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
   FAR bcmf_interface_frame_t *iframe;
   FAR bcmf_interface_dev_t *ibus = (FAR bcmf_interface_dev_t *)priv->bus;
 
+  /* Take a frame buffer before reading anything.  A frame read without a
+   * buffer has to be dropped, and with TCP one drop costs the rest of the
+   * window.  Without a buffer the frame stays in the chip, and the thread
+   * reads it when bcmf_interface_free_frame() wakes it.  Only when the
+   * frames waiting to be sent hold the buffers and the chip gives no
+   * credit to send them is a frame read and dropped: its header carries
+   * the credit.
+   */
+
+  iframe = bcmf_interface_allocate_frame(priv, false, false);
+  if (iframe == NULL &&
+      (list_is_empty(&ibus->tx_queue) || ibus->tx_seq != ibus->max_seq))
+    {
+      return -ENOBUFS;
+    }
+
   /* Read the first 4 bytes of sdpcm header
    * to get the length of the following data to be read
    */
@@ -153,8 +169,8 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
   if (ret != OK)
     {
       wlinfo("Failed to read size\n");
-      bcmf_sdpcm_rxfail(ibus, false);
-      return -EIO;
+      ret = -EIO;
+      goto exit_abort;
     }
 
   len = tmp_hdr.size;
@@ -166,7 +182,8 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
     {
       wlinfo("No data\n");
 
-      return -ENODATA;
+      ret = -ENODATA;
+      goto exit_free_frame;
     }
 
   wlinfo("len: %d Header checksum: 0x%04x\n", len, checksum);
@@ -174,8 +191,8 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
   if (((~len & 0xffff) ^ checksum) || len < sizeof(struct bcmf_sdpcm_header))
     {
       wlerr("Invalid header checksum or len %d 0x%04x\n", len, checksum);
-      bcmf_sdpcm_rxfail(ibus, false);
-      return -EINVAL;
+      ret = -EINVAL;
+      goto exit_abort;
     }
 
   if (len == FC_UPDATE_PKT_LENGTH)
@@ -190,8 +207,8 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
       if (ret != OK)
         {
           wlinfo("Failed to read the rest 8 bytes\n");
-          bcmf_sdpcm_rxfail(ibus, false);
-          return -EIO;
+          ret = -EIO;
+          goto exit_abort;
         }
 
       ret = bcmf_sdpcm_process_header(ibus, &tmp_hdr);
@@ -199,15 +216,11 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
       if (ret != OK)
         {
           wlerr("Error while processing header %d\n", ret);
-          return -EINVAL;
+          ret = -EINVAL;
         }
 
-      return OK;
+      goto exit_free_frame;
     }
-
-  /* Request free frame buffer */
-
-  iframe = bcmf_interface_allocate_frame(priv, false, false);
 
   if (iframe == NULL)
     {
@@ -353,7 +366,11 @@ int bcmf_sdpcm_readframe(FAR struct bcmf_dev_s *priv)
 exit_abort:
   bcmf_sdpcm_rxfail(ibus, false);
 exit_free_frame:
-  bcmf_interface_free_frame(priv, iframe);
+  if (iframe != NULL)
+    {
+      bcmf_interface_free_frame(priv, iframe);
+    }
+
   return ret;
 }
 

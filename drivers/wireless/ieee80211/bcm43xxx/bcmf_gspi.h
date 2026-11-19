@@ -74,6 +74,7 @@
  *  struct list_node       tx_queue;       --- Queue of frames to transmit
  *  struct list_node       rx_queue;       --- Queue of frames for receiving
  *  volatile int           tx_queue_count; --- Count of items in TX queue
+ *  bool                   rx_waiting;     --- Receiver waits for a frame
  */
 
 typedef struct bcmf_gspi_dev_s
@@ -103,6 +104,8 @@ typedef struct bcmf_gspi_dev_s
   struct list_node tx_queue;       /* Queue of frames to transmit */
   struct list_node rx_queue;       /* Queue of frames used to receive */
   volatile int tx_queue_count;     /* Count of items in TX queue */
+  bool rx_waiting;                 /* A frame waits in the chip for a
+                                    * free buffer (under queue_lock) */
 } bcmf_gspi_dev_t;
 
 /****************************************************************************
