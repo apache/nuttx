@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <assert.h>
 
@@ -33,6 +34,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
 #include <arch/board/board.h>
+#include <arch/mips32/cp0.h>
 #include <sched/sched.h>
 
 #include "mips_internal.h"
@@ -66,6 +68,9 @@
  *   mips_decodeirq() finds and dispatches the pending interrupts; this
  *   function does the bookkeeping around it that is the same on every chip.
  *
+ *   With CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION, the chip also calls it for
+ *   the syscall exception, which is dispatched as MIPS_IRQ_SYSCALL.
+ *
  * Returned Value:
  *   The register context to restore.  It differs from regs if a context
  *   switch occurred while the interrupts were being dispatched.
@@ -75,6 +80,23 @@
 uint32_t *mips_doirq(uint32_t *regs)
 {
   struct tcb_s **running_task = &g_running_tasks[this_cpu()];
+#ifdef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
+  uint32_t cause = cp0_getcause();
+  bool syscall = (cause & CP0_CAUSE_EXCCODE_MASK) == CP0_CAUSE_EXCCODE_SYS;
+
+  if (syscall)
+    {
+      /* Return past the syscall instruction.  NuttX never issues it in a
+       * branch delay slot, where EPC would point to the branch instead.
+       * This must precede saving the context below, or a task switched
+       * out by the system call would resume at the syscall instruction and
+       * issue it again.
+       */
+
+      DEBUGASSERT((cause & CP0_CAUSE_BD) == 0);
+      regs[REG_EPC] += 4;
+    }
+#endif
 
   /* Keep the interrupted context in the TCB of the task that was running,
    * where the common code expects the "running regs".
@@ -95,7 +117,18 @@ uint32_t *mips_doirq(uint32_t *regs)
   DEBUGASSERT(up_current_regs() == NULL);
   up_set_current_regs(regs);
 
+#ifdef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
+  if (syscall)
+    {
+      irq_dispatch(MIPS_IRQ_SYSCALL, regs);
+    }
+  else
+    {
+      mips_decodeirq(regs);
+    }
+#else
   mips_decodeirq(regs);
+#endif
 
   /* If an interrupt level context switch occurred, update the scheduler
    * parameters.
