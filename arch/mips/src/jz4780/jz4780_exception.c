@@ -27,7 +27,6 @@
 #include <nuttx/config.h>
 
 #include <stdint.h>
-#include <syscall.h>
 #include <assert.h>
 #include <debug.h>
 
@@ -57,118 +56,32 @@ uint32_t *jz4780_exception(uint32_t *regs)
   uint32_t cause;
   uint32_t epc;
 
+  /* Get the cause of the exception from the CAUSE register */
+
+  asm volatile("\tmfc0 %0,$13,0\n" : "=r"(cause));
+  asm volatile("\tmfc0 %0,$14,0\n" : "=r"(epc));
+
+  /* A system call is dispatched as an interrupt, see
+   * CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION.
+   */
+
+  if ((cause & CP0_CAUSE_EXCCODE_MASK) == CP0_CAUSE_EXCCODE_SYS)
+    {
+      return mips_doirq(regs);
+    }
+
   /* If the board supports LEDs, turn on an LED now to indicate that we are
    * processing an interrupt.
    */
 
   board_autoled_on(LED_INIRQ);
 
-  /* Get the cause of the exception from the CAUSE register */
+  /* Report and crash with current_regs set, so that the register contents
+   * can be dumped, and so that an assertion while reporting is handled as
+   * one raised in an exception handler.
+   */
 
-  asm volatile("\tmfc0 %0,$13,0\n" : "=r"(cause));
-  asm volatile("\tmfc0 %0,$14,0\n" : "=r"(epc));
-
-  if ((cause & CP0_CAUSE_EXCCODE_MASK) == CP0_CAUSE_EXCCODE_SYS)
-    {
-      if (cause & CP0_CAUSE_BD)
-        {
-          /* Syscall in delay slot!
-           * EPC points to the Branch. We need to skip the Branch (4)
-           * AND the Syscall in the delay slot (4).
-           */
-
-          regs[REG_EPC] += 8;
-        }
-      else
-        {
-          /* Standard syscall. Just skip the syscall instruction itself. */
-
-          regs[REG_EPC] += 4;
-        }
-
-      switch (regs[REG_A0])
-        {
-          /* A0=SYS_save_context:  This is a save context command:
-           *
-           *   int up_saveusercontext(void *saveregs);
-           *
-           * At this point, the following values are saved in context:
-           *
-           *   A0 = SYS_save_context
-           *   A1 = saveregs
-           *
-           * In this case, we simply need to copy the current registers to
-           * the save register space references in the saved R1 and return.
-           */
-
-          case SYS_save_context:
-            {
-              DEBUGASSERT(regs[REG_A1] != 0);
-              mips_copystate((uint32_t *)regs[REG_A1], regs);
-            }
-            break;
-
-          /* A0=SYS_restore_context: This a restore context command:
-           *
-           * void
-           * up_fullcontextrestore(uint32_t *restoreregs) noreturn_function;
-           *
-           * At this point, the following values are saved in context:
-           *
-           *   A0 = SYS_restore_context
-           *   A1 = restoreregs
-           *
-           * In this case, we simply need to set g_current_regs to restore
-           * the register area referenced in the saved R1.
-           * context == g_current_regs is the normal exception return.  By
-           * setting g_current_regs equals to context[R1], we force the
-           * return to the saved context referenced in R1.
-           */
-
-          case SYS_restore_context:
-            {
-              DEBUGASSERT(regs[REG_A1] != 0);
-              up_set_current_regs((uint32_t *)regs[REG_A1]);
-            }
-            break;
-
-          /* A0=SYS_switch_context: This a switch context command:
-           *
-           *   void mips_switchcontext(uint32_t *saveregs,
-           *                           uint32_t *restoreregs);
-           *
-           * At this point, the following values are saved in context:
-           *
-           *   A0 = SYS_switch_context
-           *   A1 = saveregs
-           *   A2 = restoreregs
-           *
-           * In this case, we save the context registers to the save register
-           * area referenced by the saved contents of A1 and then set
-           * g_current_regs to the save register area referenced by the saved
-           * contents of A2.
-           */
-
-          case SYS_switch_context:
-            {
-              DEBUGASSERT(regs[REG_A1] != 0 && regs[REG_A2] != 0);
-              mips_copystate((uint32_t *)regs[REG_A1], regs);
-              up_set_current_regs((uint32_t *)regs[REG_A2]);
-            }
-            break;
-
-          default:
-            {
-              svcerr("ERROR: Bad SYS call: %" PRId32 "\n", regs[REG_A0]);
-            }
-            break;
-        }
-
-      regs = up_current_regs();
-      up_set_current_regs(NULL);
-      board_autoled_off(LED_INIRQ);
-      return regs;
-    }
+  up_set_current_regs(regs);
 
 #ifdef CONFIG_DEBUG_INFO
   switch (cause & CP0_CAUSE_EXCCODE_MASK)
@@ -260,12 +173,6 @@ uint32_t *jz4780_exception(uint32_t *regs)
   _alert("EXCEPTION: CAUSE: %x EPC: %x\n", cause, epc);
 #endif
   up_dump_register(regs);
-
-  /* Crash with currents_regs set so that we can dump the register
-   * contents.
-   */
-
-  up_set_current_regs(regs);
   PANIC_WITH_REGS("panic", regs);
   return regs; /* Won't get here */
 }

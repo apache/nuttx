@@ -185,7 +185,9 @@ void mips_sigdeliver(void);
 void mips_decodeirq(uint32_t *regs);
 bool mips_pending_irq(int irq);
 void mips_clrpend_irq(int irq);
+#ifndef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
 void mips_clrpend_sw0(void);
+#endif
 
 /* DMA */
 

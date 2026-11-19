@@ -122,6 +122,11 @@ config MIPS32_FRAMEPOINTER
 config MIPS32_USE_SYSCALL_INSTRUCTION
 	bool
 	default n
+	---help---
+		Issue system calls with the syscall instruction instead of
+		software interrupt 0.  A chip that selects this option routes the
+		syscall exception to mips_doirq() and defines MIPS_IRQ_SYSCALL,
+		the IRQ number that mips_swint0() is attached to.
 
 config MIPS32_USE_WAIT_INSTRUCTION
 	bool
