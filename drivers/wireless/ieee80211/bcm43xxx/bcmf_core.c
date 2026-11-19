@@ -346,13 +346,14 @@ int bcmf_upload_nvram(FAR bcmf_interface_dev_t *ibus)
 
   if (strlen(nvfile) <= 0)
     {
-      goto out;
+      goto upload;
     }
 
   ret = file_open(&finfo, nvfile, O_RDONLY | O_CLOEXEC);
   if (ret < 0)
     {
-      goto out;
+      wlwarn("WARNING: NVRAM file %s not opened: %d\n", nvfile, ret);
+      goto upload;
     }
 
   ret = file_fstat(&finfo, &stat);
@@ -410,6 +411,8 @@ int bcmf_upload_nvram(FAR bcmf_interface_dev_t *ibus)
 
 out:
   file_close(&finfo);
+
+upload:
 #endif
 
   /* Round up the size of the image */
