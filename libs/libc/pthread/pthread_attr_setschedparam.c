@@ -70,6 +70,30 @@ int pthread_attr_setschedparam(FAR pthread_attr_t *attr,
     {
       ret = EINVAL;
     }
+
+  /* A priority that does not fit in the 8-bit priority of the attributes
+   * would change into another one.  pthread_create() checks the priority
+   * for the policy.
+   */
+
+  else if (param->sched_priority < 0 ||
+           param->sched_priority > SCHED_PRIORITY_MAX)
+    {
+      ret = EINVAL;
+    }
+
+#ifdef CONFIG_SCHED_SPORADIC
+  /* The other members are only for SCHED_SPORADIC: a caller with another
+   * policy can leave them unset.
+   */
+
+  else if (attr->policy == SCHED_SPORADIC &&
+           (param->sched_ss_low_priority < 0 ||
+            param->sched_ss_low_priority > SCHED_PRIORITY_MAX))
+    {
+      ret = EINVAL;
+    }
+#endif
   else
     {
       attr->priority            = (short)param->sched_priority;
