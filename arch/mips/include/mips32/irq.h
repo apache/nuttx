@@ -155,6 +155,14 @@
 #endif
 #define XCPTCONTEXT_SIZE    (4 * XCPTCONTEXT_REGS)
 
+/* The o32 ABI lets a function store its a0-a3 arguments in 16 bytes that
+ * its caller reserves at the stack pointer.  The exception vectors
+ * allocate this area for their C handler together with the register
+ * context, right below it.
+ */
+
+#define XCPTCONTEXT_ARGSIZE 16
+
 /* In assembly language, values have to be referenced as byte address
  * offsets.  But in C, it is more convenient to reference registers as
  * register save table offsets.

@@ -289,7 +289,6 @@ __start:
 
 _exception_handler:
     EXCPT_PROLOGUE t0
-    move        a0, sp
     la          t0, jz4780_exception
     jalr        ra, t0
     nop
@@ -310,7 +309,6 @@ _exception_handler:
 
 _swint_handler:
     EXCPT_PROLOGUE t0
-    move        a0, sp
     la          t0, jz4780_swint0
     jalr        ra, t0
     nop
@@ -332,7 +330,6 @@ _swint_handler:
 
 _int_handler:
     EXCPT_PROLOGUE t0
-    move        a0, sp
     la          t0, mips_doirq
     jalr        ra, t0
     nop
