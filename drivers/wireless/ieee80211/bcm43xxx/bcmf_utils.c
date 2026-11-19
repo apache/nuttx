@@ -46,6 +46,7 @@
  * Name: bcmf_hexdump
  ****************************************************************************/
 
+#ifdef CONFIG_DEBUG_WIRELESS_INFO
 void bcmf_hexdump(FAR uint8_t *data, unsigned int len, unsigned long offset)
 {
   unsigned int i;
@@ -80,3 +81,4 @@ void bcmf_hexdump(FAR uint8_t *data, unsigned int len, unsigned long offset)
       wlinfo("%08lx: %s%s\n", offset + i - char_count, hex_line, char_line);
     }
 }
+#endif
