@@ -252,6 +252,7 @@ static const char *g_white_prefix[] =
   "R_MHU_B_NS_",
   "R_GPIO",
   "R_SPI_B_",
+  "R_ADC_E_",
 
   /* Ref:  apps/system/microros, apps/examples/microros_*
    * ROS 2 standard message package names and rosidl scalar type names
