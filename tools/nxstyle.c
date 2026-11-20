@@ -880,6 +880,13 @@ static const char *g_white_content_list[] =
 static const char *g_white_headers[] =
 {
   "windows.h",
+
+  /* Ref:
+   * apps/wireless/bluetooth/bluedroid/port/include/freertos/
+   * The FreeRTOS API that Espressif's Bluedroid is written against
+   */
+
+  "freertos/FreeRTOS",
   NULL
 };
 
