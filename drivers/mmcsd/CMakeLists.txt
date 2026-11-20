@@ -39,3 +39,7 @@ if(CONFIG_MMCSD)
 
   target_sources(drivers PRIVATE ${SRCS})
 endif()
+
+if(CONFIG_MMCSD_RPMB)
+  target_sources(drivers PRIVATE mmcsd_rpmb.c)
+endif()
