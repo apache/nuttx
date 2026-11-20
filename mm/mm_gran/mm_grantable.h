@@ -165,4 +165,23 @@ int gran_search(const gran_t *gran, size_t size);
 int gran_set(gran_t *gran, size_t posi, size_t size);
 int gran_clear(gran_t *gran, size_t posi, size_t size);
 
+/****************************************************************************
+ * Name: gran_is_start, gran_block_len
+ *
+ * Description:
+ *   Look up block boundaries in the CBM.  Only valid when the gran was
+ *   created with tracksize.
+ *
+ * Input Parameters:
+ *   gran   - Pointer to the gran state
+ *   posi   - Granule index
+ *
+ * Return value:
+ *   gran_is_start: true if posi is the first granule of a used block.
+ *   gran_block_len: number of granules of the block starting at posi.
+ ****************************************************************************/
+
+bool gran_is_start(const gran_t *gran, size_t posi);
+size_t gran_block_len(const gran_t *gran, size_t posi);
+
 #endif /* __MM_MM_GRAN_MM_GRANTABLE_H */

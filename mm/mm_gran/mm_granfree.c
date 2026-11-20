@@ -47,9 +47,9 @@ void gran_free(GRAN_HANDLE handle, FAR void *memory, size_t size)
   size_t posi;
   int    ret;
 
-  DEBUGASSERT(gran && memory && size);
+  DEBUGASSERT(gran && memory && (size || gran->cbm));
   DEBUGASSERT(GRAN_PRODUCT(gran, memory));
-  DEBUGASSERT(GRAN_INRANGE(gran, (((uintptr_t)memory) + size - 1)));
+  DEBUGASSERT(!size || GRAN_INRANGE(gran, (uintptr_t)memory + size - 1));
 
   posi  = MEM2GRAN(gran, memory);
   ngran = NGRANULE(gran, size);
@@ -63,6 +63,12 @@ void gran_free(GRAN_HANDLE handle, FAR void *memory, size_t size)
       DEBUGASSERT(ret == OK || ret == -ECANCELED);
     }
   while (ret < 0);  /* Retry upon task cancellation */
+
+  if (size == 0)
+    {
+      DEBUGASSERT(gran_is_start(gran, posi));
+      ngran = gran_block_len(gran, posi);
+    }
 
   /* check double free */
 
