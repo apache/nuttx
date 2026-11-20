@@ -23,7 +23,17 @@
 /****************************************************************************
  * Included Files
  ****************************************************************************/
-#ifndef CONFIG_WINDOWS_NATIVE
+
+/* uname() is not implemented in the Windows C library, which the MinGW and
+ * UCRT toolchains of an MSYS2 shell also link, so the operating system is
+ * taken from the build environment there as in a native Windows build.
+ */
+
+#if !defined(CONFIG_WINDOWS_NATIVE) && !defined(__MINGW32__)
+#  define HAVE_UNAME 1
+#endif
+
+#ifdef HAVE_UNAME
 #include <sys/utsname.h>
 #endif
 
@@ -121,7 +131,7 @@ static void show_help(const char *progname, int exitcode)
 
 static enum os_e get_os(void)
 {
-#ifdef CONFIG_WINDOWS_NATIVE
+#ifndef HAVE_UNAME
   return OS_WINDOWS;
 #else
   struct utsname buf;
@@ -133,6 +143,7 @@ static enum os_e get_os(void)
   if (ret < 0)
     {
       int errcode = errno;
+
       fprintf(stderr, "ERROR: uname failed: %s\n", strerror(errcode));
       exit(EXIT_FAILURE);
     }
@@ -286,13 +297,13 @@ int main(int argc, char **argv, char **envp)
         {
           case 'w':
 #ifdef HOST_CYGWIN
-          wintool = true;
+            wintool = true;
 #endif
-          break;
+            break;
 
           case 's':
-          pathtype = SYSTEM_PATH;
-          break;
+            pathtype = SYSTEM_PATH;
+            break;
 
           case 'h':
             show_help(progname, EXIT_SUCCESS);
@@ -383,7 +394,7 @@ int main(int argc, char **argv, char **envp)
       dirname = dirlist[i];
 
 #ifdef HOST_CYGWIN
-     /* Check if the path needs to be extended for Windows-based tools under
+      /* Check if the path needs to be extended for Windows-based tools under
        * Cygwin:
        *
        * wintool == true:  The platform is Cygwin and we are using a windows

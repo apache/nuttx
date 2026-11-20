@@ -29,9 +29,10 @@ set(KCONFIG_ENV
     "APPSBINDIR=${NUTTX_APPS_BINDIR}" "BINDIR=${NUTTX_BINARY_DIR}")
 
 # Use qconfig instead of menuconfig since PowerShell not support curses
-# redirection
+# redirection. An MSYS2 shell (MSYSTEM is set by its terminals) does provide a
+# curses capable terminal, so keep menuconfig there.
 
-if(WIN32)
+if(WIN32 AND NOT DEFINED ENV{MSYSTEM})
   set(MENUCONFIG guiconfig)
 else()
   set(MENUCONFIG menuconfig)

@@ -55,19 +55,30 @@
 #  define _POSIX_C_SOURCE 200809L
 #endif
 
+/* The Windows C library, which the MinGW and UCRT toolchains of an MSYS2
+ * shell also link, has neither getrandom() nor /dev/urandom, so its C
+ * runtime random number is used for the salt there.  _CRT_RAND_S must be
+ * defined before <stdlib.h> is included.
+ */
+
+#if defined(CONFIG_WINDOWS_NATIVE) || defined(__MINGW32__)
+#  define MKPASSWD_WINDOWS_LIBC 1
+#  define _CRT_RAND_S
+#endif
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
-#ifndef CONFIG_WINDOWS_NATIVE
+#ifdef MKPASSWD_WINDOWS_LIBC
+#  include <direct.h>
+#else
 #  include <fcntl.h>
 #  include <sys/random.h>
 #  include <sys/stat.h>
 #  include <unistd.h>
-#else
-#  include <direct.h>
 #endif
 
 /****************************************************************************
@@ -376,7 +387,27 @@ static int pbkdf2_hmac_sha256(const uint8_t *pass, size_t passlen,
 
 static int fill_random(uint8_t *buf, size_t len)
 {
-#ifndef CONFIG_WINDOWS_NATIVE
+#ifdef MKPASSWD_WINDOWS_LIBC
+  size_t i;
+
+  /* One rand_s() call fills one salt byte.  The salt is small so the extra
+   * calls are cheaper than the byte shifting they would avoid.
+   */
+
+  for (i = 0; i < len; i++)
+    {
+      unsigned int value;
+
+      if (rand_s(&value) != 0)
+        {
+          return -1;
+        }
+
+      buf[i] = (uint8_t)value;
+    }
+
+  return 0;
+#else
   ssize_t nread;
   int fd;
 
@@ -398,10 +429,6 @@ static int fill_random(uint8_t *buf, size_t len)
   close(fd);
 
   return nread == (ssize_t)len ? 0 : -1;
-#else
-  (void)buf;
-  (void)len;
-  return -1;
 #endif
 }
 
@@ -596,7 +623,7 @@ static int mkdir_p(const char *path)
       if (*p == '/')
         {
           *p = '\0';
-#ifndef CONFIG_WINDOWS_NATIVE
+#ifndef MKPASSWD_WINDOWS_LIBC
           mkdir(tmp, 0755);
 #else
           mkdir(tmp);
@@ -605,7 +632,7 @@ static int mkdir_p(const char *path)
         }
     }
 
-#ifndef CONFIG_WINDOWS_NATIVE
+#ifndef MKPASSWD_WINDOWS_LIBC
   mkdir(tmp, 0755);
 #else
   mkdir(tmp);

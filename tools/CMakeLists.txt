@@ -63,7 +63,11 @@ add_compile_options(-Wall -Wstrict-prototypes -Wshadow -Wundef)
 
 # configure according to platform
 
-if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
+# An MSYS2 MinGW or UCRT shell is a POSIX build environment for these tools even
+# though its compiler links the Windows C library, which they detect themselves.
+# Only a build started outside of MSYSTEM is a Windows native build here.
+
+if(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows" AND NOT DEFINED ENV{MSYSTEM})
   message("   HOST = WINDOWS NATIVE")
   add_compile_definitions(CONFIG_WINDOWS_NATIVE=y)
 else()
@@ -83,7 +87,7 @@ else()
   elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "CYGWIN")
     message("   HOST = WINDOWS CYGWIN")
     add_compile_definitions(HOST_CYGWIN=1)
-  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS")
+  elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS" OR DEFINED ENV{MSYSTEM})
     message("   HOST = WINDOWS MSYS")
   endif()
 endif()

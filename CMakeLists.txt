@@ -250,6 +250,11 @@ include(nuttx_parse_function_args)
 include(nuttx_add_subdirectory)
 include(nuttx_create_symlink)
 
+# Tell the user before generating anything else when the host cannot create
+# symbolic links, because the build then copies files instead of linking them.
+
+nuttx_check_symlink_support()
+
 # Add apps/ to the build (if present)
 
 if(NOT EXISTS ${NUTTX_APPS_BINDIR}/Kconfig)
