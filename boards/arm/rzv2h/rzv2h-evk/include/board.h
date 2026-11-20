@@ -615,6 +615,10 @@
   RZV2H_PIN_CFG(BSP_IO_PORT_10_PIN_03, \
                 BOARD_SDHI_OUTPUT_CFG(IOPORT_CFG_PORT_OUTPUT_HIGH))
 
+/* ADC_E external trigger input. */
+
+#define BOARD_ADC0_ADTRG_GPIO  GPIO_ADTRG_P0_5_M4
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
