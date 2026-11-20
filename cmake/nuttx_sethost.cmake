@@ -70,10 +70,13 @@ function(nuttx_sethost)
   elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS|CYGWIN|Windows")
     message("  Select HOST_WINDOWS=y")
     list(APPEND NUTTX_SYSTEM_SETHOST "HOST_WINDOWS=y")
+    # A MinGW or UCRT MSYS2 shell is reported as a Windows host by CMake, so
+    # MSYSTEM is what tells it apart from a cmd.exe native build.
+
     if(CMAKE_HOST_SYSTEM_NAME MATCHES "CYGWIN")
       message("  Select WINDOWS_CYGWIN=y")
       list(APPEND NUTTX_SYSTEM_SETHOST "WINDOWS_CYGWIN=y")
-    elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS")
+    elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "MSYS" OR DEFINED ENV{MSYSTEM})
       message("  Select WINDOWS_MSYS=y")
       list(APPEND NUTTX_SYSTEM_SETHOST "WINDOWS_MSYS=y")
     elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "Windows")
