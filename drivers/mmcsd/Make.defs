@@ -43,3 +43,9 @@ VPATH += :mmcsd
 CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)drivers$(DELIM)mmcsd
 
 endif
+
+ifeq ($(CONFIG_MMCSD_RPMB),y)
+CSRCS += mmcsd_rpmb.c
+DEPPATH += --dep-path mmcsd
+VPATH += :mmcsd
+endif

@@ -41,9 +41,27 @@
 #define MMC_IOC_CMD             _MMCSDIOC(0x0000)
 #define MMC_IOC_MULTI_CMD       _MMCSDIOC(0x0001)
 
+#define MMC_IOC_RPMB_AUTHKEY    _MMCSDIOC(0x0002)
+
 #define MMC_IOC_MAX_BYTES       (512L * 1024)
 #define MMC_IOC_MAX_CMDS        255
 #define mmc_ioc_cmd_set_data(ic, ptr) (ic).data_ptr = (uint64_t)(unsigned long)(ptr)
+
+/* RPMB operation result codes (JESD84-B51), struct rpmb_frame 'result'.
+ * MMC_RPMB_RES_NO_AUTH_KEY is the only valid result until the auth key
+ * has been programmed and cannot occur afterwards (Table 20), so it is
+ * an exclusive "device is keyless" discriminator.
+ */
+
+#define MMC_RPMB_RES_OK             0x0000
+#define MMC_RPMB_RES_AUTH_FAILURE   0x0002
+#define MMC_RPMB_RES_COUNT_FAILURE  0x0003
+#define MMC_RPMB_RES_WRITE_FAILURE  0x0005
+#define MMC_RPMB_RES_NO_AUTH_KEY    0x0007
+
+/* RPMB frame geometry (JESD84-B51): auth key / MAC length */
+
+#define MMC_RPMB_KEY_LEN            32
 
 /****************************************************************************
  * Public Types
@@ -134,6 +152,13 @@ struct mmc_ioc_multi_cmd
   struct mmc_ioc_cmd cmds[1];
 };
 
+/* Argument of MMC_IOC_RPMB_AUTHKEY: fixed-size JEDEC key material. */
+
+struct mmc_ioc_rpmb_authkey
+{
+  uint8_t key[MMC_RPMB_KEY_LEN];
+};
+
 /****************************************************************************
  * Public Functions Definitions
  ****************************************************************************/
@@ -181,6 +206,25 @@ int mmcsd_slotinitialize(int minor, FAR struct sdio_dev_s *dev);
 struct spi_dev_s; /* See nuttx/spi/spi.h */
 int mmcsd_spislotinitialize(int minor, int slotno,
                             FAR struct spi_dev_s *spi);
+
+/****************************************************************************
+ * Name: rpmbblk_initialize
+ *
+ * Description:
+ *   Register an RPMB-backed block device: the eMMC RPMB partition exposed
+ *   as a 512-byte-sector block device whose reads and writes are
+ *   authenticated RPMB transactions.  The RPMB connection to rpmbdev is
+ *   established lazily on the first open of the block device, so
+ *   registration does not depend on the RPMB device having appeared yet.
+ *
+ * Input Parameters:
+ *   blkdev  - block device node to register (e.g. "/dev/rpmbblk")
+ *   rpmbdev - RPMB character device serving the MMC ioctl protocol
+ *             (e.g. "/dev/rpmb")
+ *
+ ****************************************************************************/
+
+int rpmbblk_initialize(FAR const char *blkdev, FAR const char *rpmbdev);
 
 #if defined(__cplusplus)
 }
