@@ -685,6 +685,36 @@ static data):
    nsh> uorb_generator -n 10000 -r 1 -s -t sensor_baro0 timestamp:23191100,pressure:999.12,temperature:26.34 &
    nsh> baromonitor
 
+bluedroid
+---------
+
+The Bluedroid host stack of nuttx-apps
+(:doc:`/applications/wireless/bluedroid/index`) and its ``bluedroid``
+command, on a Bluetooth controller outside the simulator. The simulated
+UART ``/dev/ttySIM0`` carries the stack's H4 traffic. It opens a host
+pseudoterminal (``CONFIG_SIM_UART_PTY``), a new one each time it is
+opened, and prints its name. Join it to the controller, for instance with
+``socat`` to a serial port wired to a controller that is ready (firmware
+loaded, at the port's speed), or to a TCP relay of one::
+
+  $ ./nuttx
+  nsh> bluedroid
+  /dev/ttySIM0 connected to pseudotty: /dev/pts/5
+
+and, on the host, while the command waits for the controller::
+
+  $ socat /dev/pts/5,rawer /dev/ttyUSB0,rawer,b115200,crtscts=1
+
+The command then shows what it read::
+
+  HCI version 9 revision 0x017e, LMP version 9 subversion 0x6119, manufacturer 0x0131
+  Address: 11:22:33:44:55:66
+  Name: ESP32
+
+``bluedroid play <address> [seconds]`` also plays a melody to an A2DP
+sink. The stack keeps its settings and bonds in ``/tmp/bluedroid``, which
+lasts until the simulator exits.
+
 bluetooth
 ---------
 
