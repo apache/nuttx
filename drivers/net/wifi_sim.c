@@ -843,7 +843,7 @@ static int wifidriver_start_connect(FAR struct wifi_sim_s *wifidev)
               nerr("select no bss.");
               wifidev->error_code = WLAN_STA_CONNERR_NO_BSS;
 
-              ret = ERROR;
+              ret = -ECONNREFUSED;
               goto error;
             }
 
@@ -880,7 +880,7 @@ static int wifidriver_start_connect(FAR struct wifi_sim_s *wifidev)
               free(bss_info);
 
               nerr("wrong password for %s\n", wifidev->ssid);
-              ret = -EACCES;
+              ret = -EKEYREJECTED;
             }
 
 error:
