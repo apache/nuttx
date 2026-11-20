@@ -90,34 +90,34 @@ uint32_t lsb_mask(uint32_t n)
   return (-n & n) & GATCFULL;
 }
 
-/* set or clear a GAT cell with given bit mask */
+/* set or clear a GAT or CBM cell with given bit mask */
 
-static void cell_set(gran_t *gran, uint32_t cell, uint32_t mask, bool val)
+static void cell_set(uint32_t *tab, uint32_t cell, uint32_t mask, bool val)
 {
   if (val)
     {
-      gran->gat[cell] |= mask;
+      tab[cell] |= mask;
     }
   else
     {
-      gran->gat[cell] &= ~mask;
+      tab[cell] &= ~mask;
     }
 }
 
-/* set or clear a range of GAT bits */
+/* set or clear a range of GAT or CBM bits */
 
-static void gran_set_(gran_t *gran, gatr_t *rang, bool val)
+static void gran_set_(uint32_t *tab, gatr_t *rang, bool val)
 {
   uint32_t c;
 
-  cell_set(gran, rang->sidx, rang->smask, val);
+  cell_set(tab, rang->sidx, rang->smask, val);
   if (rang->sidx != rang->eidx)
     {
-      cell_set(gran, rang->eidx, rang->emask, val);
+      cell_set(tab, rang->eidx, rang->emask, val);
       c = rang->sidx + 1;
       for (; c < rang->eidx; c++)
         {
-          cell_set(gran, c, GATCFULL, val);
+          cell_set(tab, c, GATCFULL, val);
         }
     }
 
@@ -156,6 +156,16 @@ static size_t gran_next(const gran_t *gran, size_t posi, size_t limit,
 
   posi = c * width + ffsl(v) - 1;
   return posi < limit ? posi : limit;
+}
+
+static bool gran_test(const uint32_t *tab, size_t posi)
+{
+  return (tab[posi >> 5] & BIT(posi & 31)) != 0;
+}
+
+static void gran_bit_clear(uint32_t *tab, size_t posi)
+{
+  tab[posi >> 5] &= ~BIT(posi & 31);
 }
 
 /****************************************************************************
@@ -336,13 +346,21 @@ int gran_set(gran_t *gran, size_t posi, size_t size)
 
   if (ret == OK)
     {
-      gran_set_(gran, &rang, true);
+      gran_set_(gran->gat, &rang, true);
 
       /* The range took the lowest free granule: the next one is above it */
 
       if (gran->lowfree >= posi && gran->lowfree < posi + size)
         {
           gran->lowfree = posi + size;
+        }
+
+      /* The last granule of a block keeps its CBM bit clear. */
+
+      if (gran->cbm != NULL && size > 1)
+        {
+          gran_range(gran, posi, size - 1, &rang);
+          gran_set_(gran->cbm, &rang, true);
         }
     }
 
@@ -358,15 +376,63 @@ int gran_clear(gran_t *gran, size_t posi, size_t size)
 
   if (ret == OK)
     {
-      gran_set_(gran, &rang, false);
+      gran_set_(gran->gat, &rang, false);
 
       if (posi < gran->lowfree)
         {
           gran->lowfree = posi;
         }
+
+      if (gran->cbm != NULL)
+        {
+          gran_set_(gran->cbm, &rang, false);
+
+          /* A block cut on its right side now ends at posi - 1. */
+
+          if (posi > 0 && gran_test(gran->gat, posi - 1))
+            {
+              gran_bit_clear(gran->cbm, posi - 1);
+            }
+        }
     }
 
   return ret;
+}
+
+/* tell whether posi is the first granule of an allocated block */
+
+bool gran_is_start(const gran_t *gran, size_t posi)
+{
+  if (posi >= gran->ngranules || !gran_test(gran->gat, posi))
+    {
+      return false;
+    }
+
+  return posi == 0 || !gran_test(gran->gat, posi - 1) ||
+         !gran_test(gran->cbm, posi - 1);
+}
+
+/* return the number of granules of the block starting at posi */
+
+size_t gran_block_len(const gran_t *gran, size_t posi)
+{
+  size_t i = posi;
+  uint32_t v;
+
+  for (; ; )
+    {
+      v = ~gran->cbm[i >> 5] & (GATCFULL << (i & 31));
+      if (v != 0)
+        {
+          i = (i & ~31) + ffs(v) - 1;
+          break;
+        }
+
+      i = (i & ~31) + 32;
+    }
+
+  DEBUGASSERT(i < gran->ngranules);
+  return i - posi + 1;
 }
 
 #endif /* CONFIG_GRAN */

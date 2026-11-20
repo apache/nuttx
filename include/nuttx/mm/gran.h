@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef CONFIG_GRAN
@@ -66,6 +67,17 @@ struct graninfo_s
   uint32_t  ngranules; /* The total number of (aligned) granules in the heap */
   uint32_t  nfree;     /* The number of free granules */
   uint32_t  mxfree;    /* The longest sequence of free granules */
+};
+
+/* Parameters for gran_initialize_config() */
+
+struct gran_config_s
+{
+  FAR void *start;     /* Start of the granule allocation heap */
+  size_t    size;      /* Size of the heap in bytes */
+  uint8_t   log2gran;  /* Log base 2 of the size of one granule */
+  uint8_t   log2align; /* Log base 2 of required alignment */
+  bool      tracksize; /* Record block bounds so gran_free accepts size 0 */
 };
 
 /****************************************************************************
@@ -132,6 +144,26 @@ extern "C"
 
 GRAN_HANDLE gran_initialize(FAR void *heapstart, size_t heapsize,
                             uint8_t log2gran, uint8_t log2align);
+
+/****************************************************************************
+ * Name: gran_initialize_config
+ *
+ * Description:
+ *   Same as gran_initialize(), with the parameters passed in a config.
+ *   With config->tracksize set, the allocator also records where each
+ *   block ends, in a bitmap kept beside the allocation table.  The heap
+ *   memory itself still holds no allocator data.
+ *
+ * Input Parameters:
+ *   config - The allocator parameters
+ *
+ * Returned Value:
+ *   On success, a non-NULL handle is returned that may be used with other
+ *   granule allocator interfaces.
+ *
+ ****************************************************************************/
+
+GRAN_HANDLE gran_initialize_config(FAR const struct gran_config_s *config);
 
 /****************************************************************************
  * Name: gran_release
@@ -229,6 +261,9 @@ FAR void *gran_alloc_align(GRAN_HANDLE handle, size_t size, size_t align);
  * Input Parameters:
  *   handle - The handle previously returned by gran_initialize
  *   memory - A pointer to memory previously allocated by gran_alloc.
+ *   size   - The size of the region to free.  With tracksize, 0 frees the
+ *            whole block starting at memory; a non-zero size may free
+ *            part of a block.
  *
  * Returned Value:
  *   None
