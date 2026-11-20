@@ -192,6 +192,7 @@ ieee1722acf_fill_can_frame(FAR struct net_driver_s *dev,
   FAR struct can_frame *can_frame =
       (FAR struct can_frame *)IOB_DATA(can_iob);
 #endif
+  size_t frame_len;
   int ret;
 
 #ifdef CONFIG_NET_CAN_CANFD
@@ -216,24 +217,32 @@ ieee1722acf_fill_can_frame(FAR struct net_driver_s *dev,
   can_frame->can_id = canid;
 
 #ifdef CONFIG_NET_CAN_CANFD
-  if (data_len > 64)
+  if (data_len > CANFD_MAX_DLEN ||
+      (!can_hdr->fdf && data_len > CAN_MAX_DLEN))
     {
-      nerr("ERROR: Invalid CAN-FD data len %zu\n", data_len);
+      nerr("ERROR: Invalid CAN data len %zu\n", data_len);
       return -EINVAL;
     }
 
   can_frame->len = data_len;
-  iob_update_pktlen(can_iob, CANFD_MTU - CANFD_MAX_DLEN + data_len, true);
+
+  /* The packet length must be a whole CAN or CAN-FD frame, as the CAN
+   * stack tells the frame type by it.
+   */
+
+  frame_len = can_hdr->fdf ? CANFD_MTU : CAN_MTU;
 #else
-  if (data_len > 8)
+  if (data_len > CAN_MAX_DLEN)
     {
       nerr("ERROR: Invalid CAN data len %zu\n", data_len);
       return -EINVAL;
     }
 
   can_frame->can_dlc = data_len;
-  iob_update_pktlen(can_iob, CAN_MTU - CAN_MAX_DLEN + data_len, true);
+  frame_len = CAN_MTU;
 #endif
+
+  iob_update_pktlen(can_iob, frame_len, true);
 
   /* Copy CAN message data */
 
