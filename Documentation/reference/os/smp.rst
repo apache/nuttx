@@ -71,6 +71,13 @@ of bugs:
 
   :return: The hardware number of the currently executing CPU.
 
+.. c:function:: int up_phys_to_cpu(int phys)
+                int up_cpu_to_phys(int cpu)
+
+  Convert between the hardware number returned by up_cpu_index() and
+  the logical number returned by this_cpu(). The two are equal without
+  CONFIG_ARCH_CPUID_MAPPING; with it the architecture supplies them.
+
 .. c:function:: int up_cpu_start(int cpu)
 
   Start or wake the specified CPU.

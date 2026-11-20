@@ -847,14 +847,6 @@ config ARCH_RISCV_NO_TCONTROL
 		this for cores that do not implement it, so the trigger driver
 		does not trap when it enables M-mode triggers.
 
-config ARCH_RV_CPUID_MAP
-	bool "Enable CPUID mapping"
-	default n
-	---help---
-		Enable CPUID mapping for systems where the hardware CPU IDs
-		need to be mapped to logical CPU IDs. This is useful for
-		systems with non-contiguous or non-linear CPU numbering.
-
 config ARCH_RV_HARTID_BASE
 	int "Base hartid of this cluster"
 	default 0

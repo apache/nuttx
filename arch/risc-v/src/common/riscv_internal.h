@@ -437,7 +437,7 @@ int riscv_cpu_call_handler(int irq, void *c, void *arg);
 void riscv_timer_secondary_init(void);
 #endif
 
-#ifdef CONFIG_ARCH_RV_CPUID_MAP
+#ifdef CONFIG_ARCH_CPUID_MAPPING
 /****************************************************************************
  * Name: riscv_hartid_to_cpuid / riscv_cpuid_to_hartid
  *
@@ -452,7 +452,7 @@ int riscv_cpuid_to_hartid(int cpu);
 #else
 #define riscv_hartid_to_cpuid(hart) (hart)
 #define riscv_cpuid_to_hartid(cpu)  (cpu)
-#endif /* CONFIG_ARCH_RV_CPUID_MAP */
+#endif /* CONFIG_ARCH_CPUID_MAPPING */
 
 /* If kernel runs in Supervisor mode, a system call trampoline is needed */
 

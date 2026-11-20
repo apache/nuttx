@@ -58,7 +58,7 @@ if(CONFIG_ARCH_HAVE_MULTICPU)
   endif()
 endif()
 
-if(CONFIG_ARCH_RV_CPUID_MAP)
+if(CONFIG_ARCH_CPUID_MAPPING)
   list(APPEND SRCS riscv_cpuidmap.c)
 endif()
 

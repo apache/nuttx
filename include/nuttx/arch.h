@@ -85,7 +85,6 @@
 #include <arch/types.h>
 
 #include <nuttx/compiler.h>
-#include <nuttx/percpu.h>
 #include <nuttx/cache.h>
 #include <nuttx/sched.h>
 
