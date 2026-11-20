@@ -96,7 +96,41 @@
 GRAN_HANDLE gran_initialize(FAR void *heapstart, size_t heapsize,
                             uint8_t log2gran, uint8_t log2align)
 {
+  struct gran_config_s config;
+
+  config.start     = heapstart;
+  config.size      = heapsize;
+  config.log2gran  = log2gran;
+  config.log2align = log2align;
+  config.tracksize = false;
+
+  return gran_initialize_config(&config);
+}
+
+/****************************************************************************
+ * Name: gran_initialize_config
+ *
+ * Description:
+ *   Set up one granule allocator instance from a config, see
+ *   gran_initialize().
+ *
+ * Input Parameters:
+ *   config - The allocator parameters
+ *
+ * Returned Value:
+ *   On success, a non-NULL handle is returned that may be used with other
+ *   granule allocator interfaces.
+ *
+ ****************************************************************************/
+
+GRAN_HANDLE gran_initialize_config(FAR const struct gran_config_s *config)
+{
+  FAR void          *heapstart = config->start;
+  size_t             heapsize = config->size;
+  uint8_t            log2gran = config->log2gran;
+  uint8_t            log2align = config->log2align;
   FAR struct gran_s *priv;
+  size_t             cbmsize;
   uintptr_t          heapend;
   uintptr_t          alignedstart;
   size_t             mask;
@@ -136,7 +170,8 @@ GRAN_HANDLE gran_initialize(FAR void *heapstart, size_t heapsize,
    * correct size.
    */
 
-  priv = kmm_zalloc(SIZEOF_GRAN_S(ngranules));
+  cbmsize = config->tracksize ? SIZEOF_GAT(ngranules) * sizeof(uint32_t) : 0;
+  priv = kmm_zalloc(SIZEOF_GRAN_S(ngranules) + cbmsize);
   if (priv)
     {
       /* Initialize non-zero elements of the granules heap info structure */
@@ -145,6 +180,11 @@ GRAN_HANDLE gran_initialize(FAR void *heapstart, size_t heapsize,
       priv->log2align = log2align;
       priv->ngranules = ngranules;
       priv->heapstart = alignedstart;
+
+      if (config->tracksize)
+        {
+          priv->cbm = &priv->gat[SIZEOF_GAT(ngranules)];
+        }
 
       /* Initialize mutual exclusion support */
 

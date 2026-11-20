@@ -78,6 +78,10 @@ struct gran_s
   mutex_t    lock;       /* For exclusive access to the GAT */
 #endif
   uintptr_t  heapstart; /* The aligned start of the granule heap */
+
+  /* Block continuation bits, one per granule, NULL if untracked */
+
+  FAR uint32_t *cbm;
   uint32_t   gat[1];    /* Start of the granule allocation table */
 };
 
