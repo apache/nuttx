@@ -421,9 +421,11 @@ config HIDKBD_DEFPRIO
 
 config HIDKBD_STACKSIZE
 	int "Polling thread stack size"
-	default 1024
+	default DEFAULT_TASK_STACKSIZE
 	---help---
-		Stack size for polling thread.  Default: 1024
+		Stack size for polling thread.  The thread makes the transfers of
+		the keyboard through the host controller driver, which needs more
+		than 1 KiB on a 64-bit target.
 
 config HIDKBD_BUFSIZE
 	int "Event Buffer Size"
