@@ -294,7 +294,9 @@ struct stm32_lowerhalf_s
   uint32_t         index_pin;    /* Index pin GPIO */
   uint8_t          index_ch;     /* Index capture channel, 0: GPIO event */
   bool             index_use;    /* True: Index pin is configured */
+  bool             index_seen;   /* True: index_last holds an index edge */
   int32_t          index_offset; /* Index pin offset */
+  uint32_t         index_last;   /* The count at the last index edge */
 #endif
 
 #ifdef HAVE_EXTEND16BTIMERS
@@ -333,6 +335,8 @@ static struct stm32_lowerhalf_s *stm32_tim2lower(int tim);
 static int stm32_interrupt(int irq, void *context, void *arg);
 #endif
 #ifdef CONFIG_STM32_QENCODER_INDEX_PIN
+static void stm32_qe_index_edge(struct stm32_lowerhalf_s *priv,
+                                uint32_t count, bool both, bool over);
 static void stm32_qe_index_capture_setup(struct stm32_lowerhalf_s *priv);
 #endif
 
@@ -769,41 +773,29 @@ static int stm32_interrupt(int irq, void *context, void *arg)
     {
       uint32_t ccroffset;
       uint32_t ccr;
-      int64_t  period;
-      int64_t  pos;
+      uint16_t ovf;
 
       /* The counter value latched at the index edge.  Reading the capture
-       * register clears the capture flag.
+       * register clears the capture flag.  With the overcapture flag set
+       * the register holds the last of several edges; the flag is read
+       * again after the register, for an edge that came in between.
        */
 
       ccroffset = STM32_GTIM_CCR3_OFFSET + 4 * (priv->index_ch - 3);
       ccr       = stm32_getreg32(priv, ccroffset);
-      period    = (int64_t)stm32_getreg32(priv, STM32_GTIM_ARR_OFFSET) + 1;
+      ovf       = GTIM_SR_CC1OF << (priv->index_ch - 1);
+      sr       |= stm32_getreg16(priv, STM32_GTIM_SR_OFFSET) & ovf;
 
-      /* Shift the counter so that the index edge sits at the index offset.
-       * Counts taken since the edge are kept.  The counter is left alone
-       * when the index was captured where it is expected.
-       */
-
-      if (ccr != (uint32_t)priv->index_offset)
+      if ((sr & ovf) != 0)
         {
-          pos = (int64_t)stm32_getreg32(priv, STM32_GTIM_CNT_OFFSET) -
-                (int64_t)ccr + (int64_t)priv->index_offset;
-
-          /* Back into the counting range */
-
-          while (pos < 0)
-            {
-              pos += period;
-            }
-
-          while (pos >= period)
-            {
-              pos -= period;
-            }
-
-          stm32_putreg32(priv, STM32_GTIM_CNT_OFFSET, (uint32_t)pos);
+          stm32_putreg16(priv, STM32_GTIM_SR_OFFSET, ~ovf);
         }
+
+#ifdef HAVE_GTIM_CCXNP
+      stm32_qe_index_edge(priv, ccr, true, (sr & ovf) != 0);
+#else
+      stm32_qe_index_edge(priv, ccr, false, (sr & ovf) != 0);
+#endif
     }
 #endif
 
@@ -813,10 +805,138 @@ static int stm32_interrupt(int irq, void *context, void *arg)
 
 #ifdef CONFIG_STM32_QENCODER_INDEX_PIN
 /****************************************************************************
+ * Name: stm32_qe_index_edge
+ *
+ * Description:
+ *   Handle an edge of the index: if it is the reference flank, shift the
+ *   counter so that this flank sits at the index offset.
+ *
+ *   The index is a pulse with a width, so it has two flanks, some counts
+ *   apart.  Seen as "the rising edge" the reference is one flank when the
+ *   counter counts up and the other one when it counts down: the position
+ *   moves by the width of the pulse with the direction of the last pass.
+ *   The reference here is one physical flank, the one where the index
+ *   rises with the counter counting up.  The same flank is a falling edge
+ *   with the counter counting down; the other two combinations are the
+ *   other flank and correct nothing.
+ *
+ *   The direction is the DIR bit, which is the direction of the last
+ *   count.  A shaft that turns back within one count crosses a flank again
+ *   without a count in between, and the DIR bit does not show it: an edge
+ *   within one count of the previous edge is the same flank once more and
+ *   is not judged by the DIR bit (it carries nothing new: the counter
+ *   has moved by a count at most).  Several edges before one interrupt
+ *   (a pulse shorter than the interrupt latency, a glitch) cannot be told
+ *   apart and correct nothing either.
+ *
+ *   Where the flank falls together with an encoder edge the count latched
+ *   at it differs by one between the two directions.
+ *
+ *   A timer without the CCxNP bit captures the rising edge only.  There
+ *   the reference flank is seen on a pass counting up and no other pass
+ *   corrects.
+ *
+ * Input Parameters:
+ *   priv  - The lower half state
+ *   count - The counter value latched at the edge
+ *   both  - true: both edges of the index are captured
+ *           false: only the rising edge is
+ *   over  - true: more than one edge since the last call
+ *
+ ****************************************************************************/
+
+static void stm32_qe_index_edge(struct stm32_lowerhalf_s *priv,
+                                uint32_t count, bool both, bool over)
+{
+  int64_t period;
+  int64_t diff;
+  int64_t pos;
+  bool    same;
+  bool    high;
+  bool    up;
+
+  period = (int64_t)stm32_getreg32(priv, STM32_GTIM_ARR_OFFSET) + 1;
+  up     = (stm32_getreg16(priv, STM32_GTIM_CR1_OFFSET) & GTIM_CR1_DIR) == 0;
+  high   = stm32_gpioread(priv->index_pin);
+
+  /* The distance from the previous edge, the short way round */
+
+  diff = (int64_t)count - (int64_t)priv->index_last;
+  if (diff > period / 2)
+    {
+      diff -= period;
+    }
+  else if (diff < -(period / 2))
+    {
+      diff += period;
+    }
+
+  same = both && priv->index_seen && diff >= -1 && diff <= 1;
+
+  priv->index_last = count;
+  priv->index_seen = true;
+
+  if (over || same)
+    {
+      return;
+    }
+
+  /* The reference flank: rising when counting up, falling when counting
+   * down.  With the rising edge alone, only the pass counting up (and the
+   * pin still high: noise).
+   */
+
+  if (both ? (high != up) : (!high || !up))
+    {
+      return;
+    }
+
+  /* The counter is left alone when the flank is where it is expected */
+
+  if (count == (uint32_t)priv->index_offset)
+    {
+      return;
+    }
+
+  /* Shift the counter so that the flank sits at the index offset.  Counts
+   * taken since the edge are kept.
+   */
+
+  pos = (int64_t)stm32_getreg32(priv, STM32_GTIM_CNT_OFFSET) -
+        (int64_t)count + (int64_t)priv->index_offset;
+
+  /* Back into the counting range */
+
+  while (pos < 0)
+    {
+      pos += period;
+    }
+
+  while (pos >= period)
+    {
+      pos -= period;
+    }
+
+  stm32_putreg32(priv, STM32_GTIM_CNT_OFFSET, (uint32_t)pos);
+
+  /* The edge in the shifted count */
+
+  priv->index_last = (uint32_t)priv->index_offset;
+}
+
+/****************************************************************************
  * Name: stm32_qe_index_irq
  *
  * Description:
- *   Common encoder index pin interrupt.
+ *   Common encoder index pin interrupt (GPIO event on the rising edge).
+ *
+ *   The counter is forced to the index offset here, in the handler: the
+ *   counts taken between the edge and the handler are lost.  The rising
+ *   edge is taken in both directions, so the reference is one flank of the
+ *   index pulse counting up and the other one counting down, and the
+ *   position moves by the width of the pulse with the direction of the
+ *   last pass.  An index on a capture channel
+ *   (stm32_qe_index_capture_init()) has neither limitation.
  *
  ****************************************************************************/
 
@@ -853,8 +973,9 @@ static int stm32_qe_index_irq(int irq, void *context, void *arg)
  * Name: stm32_qe_index_capture_setup
  *
  * Description:
- *   Configure the index capture channel: capture on the rising edge of its
- *   own input, with the encoder input filter, and interrupt on capture.
+ *   Configure the index capture channel: capture on both edges of its own
+ *   input (the rising edge alone where the timer has no CCxNP bit), with
+ *   the encoder input filter, and interrupt on capture.
  *
  ****************************************************************************/
 
@@ -888,10 +1009,12 @@ static void stm32_qe_index_capture_setup(struct stm32_lowerhalf_s *priv)
             (STM32_QENCODER_ICF << GTIM_CCMR2_IC3F_SHIFT)) << ccmrshift;
   stm32_putreg32(priv, STM32_GTIM_CCMR2_OFFSET, ccmr2);
 
-  /* Rising edge, capture enabled */
+  /* Both edges (CCxP and CCxNP set), or the rising edge.  Capture
+   * enabled.
+   */
 
 #ifdef HAVE_GTIM_CCXNP
-  ccer &= ~((GTIM_CCER_CC1P | GTIM_CCER_CC1NP) << ccershift);
+  ccer |= (GTIM_CCER_CC1P | GTIM_CCER_CC1NP) << ccershift;
 #else
   ccer &= ~(GTIM_CCER_CC1P << ccershift);
 #endif
@@ -900,7 +1023,9 @@ static void stm32_qe_index_capture_setup(struct stm32_lowerhalf_s *priv)
 
   /* Drop a stale capture, then enable the capture interrupt */
 
-  stm32_putreg16(priv, STM32_GTIM_SR_OFFSET, ~(1 << priv->index_ch));
+  stm32_putreg16(priv, STM32_GTIM_SR_OFFSET,
+                 ~((1 << priv->index_ch) |
+                   (GTIM_SR_CC1OF << (priv->index_ch - 1))));
 
   dier  = stm32_getreg16(priv, STM32_GTIM_DIER_OFFSET);
   dier |= 1 << priv->index_ch;
@@ -1153,6 +1278,7 @@ static int stm32_setup(struct qe_lowerhalf_s *lower)
   /* At default index pin offset is 0 */
 
   priv->index_offset = 0;
+  priv->index_seen   = false;
 
   /* Capture the index, if it was registered on a capture channel */
 
@@ -1413,6 +1539,13 @@ static int stm32_reset(struct qe_lowerhalf_s *lower)
 
   stm32_putreg32(priv, STM32_GTIM_CNT_OFFSET, 0);
 #endif
+
+#ifdef CONFIG_STM32_QENCODER_INDEX_PIN
+  /* The count of the last index edge belongs to the old position */
+
+  priv->index_seen = false;
+#endif
+
   return OK;
 }
 
@@ -1445,6 +1578,7 @@ static int stm32_setindex(struct qe_lowerhalf_s *lower, uint32_t pos)
     }
 
   priv->index_offset = pos;
+  priv->index_seen   = false;
 
 errout:
   return ret;
@@ -1605,6 +1739,12 @@ errout:
  *   Register the encoder index on an input capture channel of the Qencoder
  *   timer.  The timer latches the count at the index edge, so the position
  *   is corrected without the interrupt latency, and no EXTI line is used.
+ *
+ *   The reference is one flank of the index pulse in both directions: the
+ *   one where the index rises with the counter counting up, which is its
+ *   falling edge with the counter counting down.  Timers that capture the
+ *   rising edge only (no CCxNP bit: STM32F1) are corrected on passes
+ *   counting up.
  *
  *   Must be called before the encoder device is opened.
  *

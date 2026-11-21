@@ -124,6 +124,12 @@ int stm32_qe_index_init(int tim, uint32_t gpio);
  *   timer.  The timer latches the count at the index edge, so the position
  *   is corrected without the interrupt latency, and no EXTI line is used.
  *
+ *   The reference is one flank of the index pulse in both directions: the
+ *   one where the index rises with the counter counting up, which is its
+ *   falling edge with the counter counting down.  Timers that capture the
+ *   rising edge only (no CCxNP bit: STM32F1) are corrected on passes
+ *   counting up.
+ *
  *   Must be called before the encoder device is opened.
  *
  * Input Parameters:
