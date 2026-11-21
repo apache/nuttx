@@ -526,7 +526,7 @@ static int mmcsd_get_scr(FAR struct mmcsd_state_s *priv, uint32_t scr[2])
 {
   int ret;
 #ifdef CONFIG_SDIO_DMA
-  bool drop = false;
+  bool drop = (priv->caps & SDIO_CAPS_DMASUPPORTED) == 0;
 #endif
 
 #if defined(CONFIG_SDIO_DMA) && defined(CONFIG_ARCH_HAVE_SDIO_PREFLIGHT)
@@ -534,7 +534,7 @@ static int mmcsd_get_scr(FAR struct mmcsd_state_s *priv, uint32_t scr[2])
    * will be able to before we commit the card to the operation.
    */
 
-  if ((priv->caps & SDIO_CAPS_DMASUPPORTED) != 0)
+  if (!drop)
     {
       ret = SDIO_DMAPREFLIGHT(priv->dev, (FAR uint8_t *)scr, 8);
       if (ret != OK)
@@ -558,7 +558,7 @@ static int mmcsd_get_scr(FAR struct mmcsd_state_s *priv, uint32_t scr[2])
 
   SDIO_BLOCKSETUP(priv->dev, 8, 1);
 #ifdef CONFIG_SDIO_DMA
-  if (!drop && (priv->caps & SDIO_CAPS_DMASUPPORTED) != 0)
+  if (!drop)
     {
       ret = SDIO_DMARECVSETUP(priv->dev, (FAR uint8_t *)scr, 8);
       if (ret != OK)
