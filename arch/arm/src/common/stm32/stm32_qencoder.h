@@ -115,6 +115,28 @@ int stm32_qeinitialize(const char *devpath, int tim);
  ****************************************************************************/
 
 int stm32_qe_index_init(int tim, uint32_t gpio);
+
+/****************************************************************************
+ * Name: stm32_qe_index_capture_init
+ *
+ * Description:
+ *   Register the encoder index on an input capture channel of the Qencoder
+ *   timer.  The timer latches the count at the index edge, so the position
+ *   is corrected without the interrupt latency, and no EXTI line is used.
+ *
+ *   Must be called before the encoder device is opened.
+ *
+ * Input Parameters:
+ *   tim     - The qenco timer number
+ *   channel - The capture channel the index is wired to (3 or 4)
+ *   gpio    - The channel input pin configuration (GPIO_TIMx_CHyIN)
+ *
+ * Returned Value:
+ *   Zero on success; A negated errno value is returned on failure.
+ *
+ ****************************************************************************/
+
+int stm32_qe_index_capture_init(int tim, int channel, uint32_t gpio);
 #endif
 
 #endif /* CONFIG_SENSORS_QENCODER */

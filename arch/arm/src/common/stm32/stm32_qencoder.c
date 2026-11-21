@@ -112,6 +112,13 @@
 #  define HAVE_EXTEND16BTIMERS 1
 #endif
 
+/* The timer interrupt serves the 16-bit extension and the index capture */
+
+#undef HAVE_QE_INTERRUPT
+#if defined(HAVE_EXTEND16BTIMERS) || defined(CONFIG_STM32_QENCODER_INDEX_PIN)
+#  define HAVE_QE_INTERRUPT 1
+#endif
+
 /* General timers have CCxNP bits on every family except F1 */
 
 #if !defined(HAVE_GTIM_CCXNP) && defined(GTIM_CCER_CC1NP) && \
@@ -285,6 +292,7 @@ struct stm32_lowerhalf_s
   bool             inuse;        /* True: The lower-half driver is in-use */
 #ifdef CONFIG_STM32_QENCODER_INDEX_PIN
   uint32_t         index_pin;    /* Index pin GPIO */
+  uint8_t          index_ch;     /* Index capture channel, 0: GPIO event */
   bool             index_use;    /* True: Index pin is configured */
   int32_t          index_offset; /* Index pin offset */
 #endif
@@ -321,8 +329,11 @@ static struct stm32_lowerhalf_s *stm32_tim2lower(int tim);
 
 /* Interrupt handling */
 
-#ifdef HAVE_EXTEND16BTIMERS
+#ifdef HAVE_QE_INTERRUPT
 static int stm32_interrupt(int irq, void *context, void *arg);
+#endif
+#ifdef CONFIG_STM32_QENCODER_INDEX_PIN
+static void stm32_qe_index_capture_setup(struct stm32_lowerhalf_s *priv);
 #endif
 
 /* Lower-half Quadrature Encoder Driver Methods */
@@ -713,36 +724,88 @@ static struct stm32_lowerhalf_s *stm32_tim2lower(int tim)
  *
  ****************************************************************************/
 
-#ifdef HAVE_EXTEND16BTIMERS
+#ifdef HAVE_QE_INTERRUPT
 static int stm32_interrupt(int irq, void *context, void *arg)
 {
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)arg;
-  uint16_t regval;
+  uint16_t sr;
 
   DEBUGASSERT(priv != NULL);
 
-  /* Verify that this is an update interrupt.  Nothing else is expected. */
+  sr = stm32_getreg16(priv, STM32_GTIM_SR_OFFSET);
 
-  regval = stm32_getreg16(priv, STM32_GTIM_SR_OFFSET);
-  DEBUGASSERT((regval & ATIM_SR_UIF) != 0);
-
-  /* Clear the UIF interrupt bit */
-
-  stm32_putreg16(priv, STM32_GTIM_SR_OFFSET, regval & ~GTIM_SR_UIF);
-
-  /* Check the direction bit in the CR1 register and add or subtract the
-   * maximum value + 1, as appropriate.
-   */
-
-  regval = stm32_getreg16(priv, STM32_GTIM_CR1_OFFSET);
-  if ((regval & ATIM_CR1_DIR) != 0)
+#ifdef HAVE_EXTEND16BTIMERS
+#ifdef HAVE_MIXEDWIDTH_TIMERS
+  if (priv->config->width != 32)
+#endif
     {
-      priv->position -= (int32_t)0x00010000;
+      if ((sr & GTIM_SR_UIF) != 0)
+        {
+          uint16_t cr1;
+
+          /* Clear the UIF interrupt bit */
+
+          stm32_putreg16(priv, STM32_GTIM_SR_OFFSET, ~GTIM_SR_UIF);
+
+          /* Check the direction bit in the CR1 register and add or
+           * subtract the maximum value + 1, as appropriate.
+           */
+
+          cr1 = stm32_getreg16(priv, STM32_GTIM_CR1_OFFSET);
+          if ((cr1 & ATIM_CR1_DIR) != 0)
+            {
+              priv->position -= (int32_t)0x00010000;
+            }
+          else
+            {
+              priv->position += (int32_t)0x00010000;
+            }
+        }
     }
-  else
+#endif
+
+#ifdef CONFIG_STM32_QENCODER_INDEX_PIN
+  if (priv->index_ch != 0 && (sr & (1 << priv->index_ch)) != 0)
     {
-      priv->position += (int32_t)0x00010000;
+      uint32_t ccroffset;
+      uint32_t ccr;
+      int64_t  period;
+      int64_t  pos;
+
+      /* The counter value latched at the index edge.  Reading the capture
+       * register clears the capture flag.
+       */
+
+      ccroffset = STM32_GTIM_CCR3_OFFSET + 4 * (priv->index_ch - 3);
+      ccr       = stm32_getreg32(priv, ccroffset);
+      period    = (int64_t)stm32_getreg32(priv, STM32_GTIM_ARR_OFFSET) + 1;
+
+      /* Shift the counter so that the index edge sits at the index offset.
+       * Counts taken since the edge are kept.  The counter is left alone
+       * when the index was captured where it is expected.
+       */
+
+      if (ccr != (uint32_t)priv->index_offset)
+        {
+          pos = (int64_t)stm32_getreg32(priv, STM32_GTIM_CNT_OFFSET) -
+                (int64_t)ccr + (int64_t)priv->index_offset;
+
+          /* Back into the counting range */
+
+          while (pos < 0)
+            {
+              pos += period;
+            }
+
+          while (pos >= period)
+            {
+              pos -= period;
+            }
+
+          stm32_putreg32(priv, STM32_GTIM_CNT_OFFSET, (uint32_t)pos);
+        }
     }
+#endif
 
   return OK;
 }
@@ -785,6 +848,66 @@ static int stm32_qe_index_irq(int irq, void *context, void *arg)
 }
 #endif
 
+#ifdef CONFIG_STM32_QENCODER_INDEX_PIN
+/****************************************************************************
+ * Name: stm32_qe_index_capture_setup
+ *
+ * Description:
+ *   Configure the index capture channel: capture on the rising edge of its
+ *   own input, with the encoder input filter, and interrupt on capture.
+ *
+ ****************************************************************************/
+
+static void stm32_qe_index_capture_setup(struct stm32_lowerhalf_s *priv)
+{
+  uint32_t ccmr2;
+  uint16_t ccer;
+  uint16_t dier;
+  int      ccmrshift;
+  int      ccershift;
+
+  if (priv->index_ch == 0)
+    {
+      return;
+    }
+
+  ccmrshift = 8 * (priv->index_ch - 3);
+  ccershift = 4 * (priv->index_ch - 1);
+
+  /* The channel must be disabled to select its input */
+
+  ccer  = stm32_getreg16(priv, STM32_GTIM_CCER_OFFSET);
+  ccer &= ~(GTIM_CCER_CC1E << ccershift);
+  stm32_putreg16(priv, STM32_GTIM_CCER_OFFSET, ccer);
+
+  ccmr2  = stm32_getreg32(priv, STM32_GTIM_CCMR2_OFFSET);
+  ccmr2 &= ~((GTIM_CCMR2_CC3S_MASK | GTIM_CCMR2_IC3PSC_MASK |
+              GTIM_CCMR2_IC3F_MASK) << ccmrshift);
+  ccmr2 |= ((GTIM_CCMR_CCS_CCIN1 << GTIM_CCMR2_CC3S_SHIFT) |
+            (GTIM_CCMR_ICPSC_NOPSC << GTIM_CCMR2_IC3PSC_SHIFT) |
+            (STM32_QENCODER_ICF << GTIM_CCMR2_IC3F_SHIFT)) << ccmrshift;
+  stm32_putreg32(priv, STM32_GTIM_CCMR2_OFFSET, ccmr2);
+
+  /* Rising edge, capture enabled */
+
+#ifdef HAVE_GTIM_CCXNP
+  ccer &= ~((GTIM_CCER_CC1P | GTIM_CCER_CC1NP) << ccershift);
+#else
+  ccer &= ~(GTIM_CCER_CC1P << ccershift);
+#endif
+  ccer |= GTIM_CCER_CC1E << ccershift;
+  stm32_putreg16(priv, STM32_GTIM_CCER_OFFSET, ccer);
+
+  /* Drop a stale capture, then enable the capture interrupt */
+
+  stm32_putreg16(priv, STM32_GTIM_SR_OFFSET, ~(1 << priv->index_ch));
+
+  dier  = stm32_getreg16(priv, STM32_GTIM_DIER_OFFSET);
+  dier |= 1 << priv->index_ch;
+  stm32_putreg16(priv, STM32_GTIM_DIER_OFFSET, dier);
+}
+#endif
+
 /****************************************************************************
  * Name: stm32_setup
  *
@@ -805,6 +928,8 @@ static int stm32_setup(struct qe_lowerhalf_s *lower)
   uint16_t cr1;
 #ifdef HAVE_EXTEND16BTIMERS
   uint16_t regval;
+#endif
+#ifdef HAVE_QE_INTERRUPT
   int ret;
 #endif
 
@@ -965,10 +1090,16 @@ static int stm32_setup(struct qe_lowerhalf_s *lower)
   dier &= ~GTIM_DIER_UIE;
   stm32_putreg16(priv, STM32_GTIM_DIER_OFFSET, dier);
 
-  /* There is no need for interrupts with 32-bit timers */
+  /* 32-bit timers need the interrupt for the index capture only */
 
-#ifdef HAVE_EXTEND16BTIMERS
-#ifdef HAVE_MIXEDWIDTH_TIMERS
+#ifdef HAVE_QE_INTERRUPT
+#if defined(CONFIG_STM32_QENCODER_INDEX_PIN) && defined(HAVE_32BIT_TIMERS)
+#  ifdef HAVE_MIXEDWIDTH_TIMERS
+  if (priv->config->width != 32 || priv->index_ch != 0)
+#  else
+  if (priv->index_ch != 0)
+#  endif
+#elif defined(HAVE_MIXEDWIDTH_TIMERS)
   if (priv->config->width != 32)
 #endif
     {
@@ -1022,6 +1153,10 @@ static int stm32_setup(struct qe_lowerhalf_s *lower)
   /* At default index pin offset is 0 */
 
   priv->index_offset = 0;
+
+  /* Capture the index, if it was registered on a capture channel */
+
+  stm32_qe_index_capture_setup(priv);
 #endif
 
   /* Enable the TIM Counter */
@@ -1457,6 +1592,74 @@ int stm32_qe_index_init(int tim, uint32_t gpio)
 
 errout:
   return ret;
+}
+
+/****************************************************************************
+ * Name: stm32_qe_index_capture_init
+ *
+ * Description:
+ *   Register the encoder index on an input capture channel of the Qencoder
+ *   timer.  The timer latches the count at the index edge, so the position
+ *   is corrected without the interrupt latency, and no EXTI line is used.
+ *
+ *   Must be called before the encoder device is opened.
+ *
+ * Input Parameters:
+ *   tim     - The qenco timer number
+ *   channel - The capture channel the index is wired to (3 or 4)
+ *   gpio    - The channel input pin configuration (GPIO_TIMx_CHyIN)
+ *
+ * Returned Value:
+ *   Zero on success; A negated errno value is returned on failure.
+ *
+ ****************************************************************************/
+
+int stm32_qe_index_capture_init(int tim, int channel, uint32_t gpio)
+{
+  struct stm32_lowerhalf_s *priv;
+
+  /* Find the pre-allocated timer state structure corresponding to this
+   * timer
+   */
+
+  priv = stm32_tim2lower(tim);
+  if (!priv)
+    {
+      snerr("ERROR: TIM%d support not configured\n", tim);
+      return -ENXIO;
+    }
+
+  if (priv->inuse == false)
+    {
+      snerr("ERROR: TIM%d is not in-use\n", tim);
+      return -EINVAL;
+    }
+
+  /* Channels 1 and 2 are the encoder inputs.  The advanced timers deliver
+   * captures on a separate interrupt vector, which is not handled here.
+   */
+
+  if (channel < 3 || channel > 4)
+    {
+      return -EINVAL;
+    }
+
+  if (priv->config->timid == 1 || priv->config->timid == 8)
+    {
+      return -ENOTSUP;
+    }
+
+  /* Configure QE index pin.  The channel itself is configured when the
+   * encoder device is opened.
+   */
+
+  priv->index_pin = gpio;
+  stm32_configgpio(priv->index_pin);
+
+  priv->index_ch  = channel;
+  priv->index_use = true;
+
+  return OK;
 }
 #endif
 
