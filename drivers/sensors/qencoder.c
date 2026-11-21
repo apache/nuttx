@@ -306,7 +306,8 @@ static int qe_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         }
         break;
 
-      /* QEIOC_SETPOSMAX - Set the maximum encoder position.
+      /* QEIOC_SETPOSMAX - Set the number of encoder positions (the
+       *   position wraps to 0 there).
        *   Argument: uint32
        */
 

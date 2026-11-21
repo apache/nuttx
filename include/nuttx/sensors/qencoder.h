@@ -52,8 +52,11 @@
  *   Argument: int32_t pointer to the location to return the position.
  * QEIOC_RESET - Reset the position to zero.
  *   Argument: None
- * QEIOC_SETPOSMAX - Set the maximum position for the encoder.
- *   Argument: uint32_t maximum position
+ * QEIOC_SETPOSMAX - Set the number of positions of the encoder (the counts
+ *   per revolution of a rotary encoder).  The position then runs from 0 to
+ *   this number less one and wraps there.  0 selects the full range of the
+ *   counter.
+ *   Argument: uint32_t number of positions
  * QEIOC_SETINDEX - Set the index position for the encoder.
  *   Argument: uint32_t index position
  * QEIOC_GETINDEX - Get the index position and count of the encoder.
@@ -127,7 +130,9 @@ struct qe_ops_s
 
   CODE int (*position)(FAR struct qe_lowerhalf_s *lower, FAR int32_t *pos);
 
-  /* Set the maximum encoder position. */
+  /* Set the number of encoder positions: the position wraps to 0 at pos,
+   * so pos - 1 is the largest one.  0 selects the full counter range.
+   */
 
   CODE int (*setposmax)(FAR struct qe_lowerhalf_s *lower, uint32_t pos);
 
