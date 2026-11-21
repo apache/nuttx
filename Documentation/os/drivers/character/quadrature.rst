@@ -115,8 +115,12 @@ This command resets the current encoder positition to zero.
 
 .. c:macro:: QEIOC_SETPOSMAX
 
-The ``QEIOC_SETPOSMAX`` call sets the maximum position for the encoder.
-An argument is an ``uint32_t`` variable with the maximum position value.
+The ``QEIOC_SETPOSMAX`` call sets the number of positions of the encoder:
+for a rotary encoder, its counts per revolution. The position then runs
+from 0 to this number less one and wraps there, so a position divided by
+this number is the fraction of a revolution. 0 selects the full range of
+the counter. An argument is an ``uint32_t`` variable with the number of
+positions.
 
 .. c:macro:: QEIOC_SETINDEX
 

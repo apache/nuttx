@@ -1339,13 +1339,17 @@ static int stm32_position(struct qe_lowerhalf_s *lower, int32_t *pos)
  * Name: stm32_setposmax
  *
  * Description:
- *   Set the maximum encoder position.
+ *   Set the number of encoder positions: the position runs from 0 to
+ *   pos - 1 and wraps there.  The counter counts from 0 to ARR, which is
+ *   ARR + 1 states, so ARR is pos - 1.  0 selects the full range of the
+ *   counter.
  *
  ****************************************************************************/
 
 static int stm32_setposmax(struct qe_lowerhalf_s *lower, uint32_t pos)
 {
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
+  uint32_t arr = pos - 1;
 
   /* ARR must stay at the full range on extended 16-bit timers */
 
@@ -1361,16 +1365,16 @@ static int stm32_setposmax(struct qe_lowerhalf_s *lower, uint32_t pos)
 #if defined(HAVE_MIXEDWIDTH_TIMERS)
   if (priv->config->width == 32)
     {
-      stm32_putreg32(priv, STM32_GTIM_ARR_OFFSET, pos);
+      stm32_putreg32(priv, STM32_GTIM_ARR_OFFSET, arr);
     }
   else
     {
-      stm32_putreg16(priv, STM32_GTIM_ARR_OFFSET, pos);
+      stm32_putreg16(priv, STM32_GTIM_ARR_OFFSET, arr);
     }
 #elif defined(HAVE_32BIT_TIMERS)
-  stm32_putreg32(priv, STM32_GTIM_ARR_OFFSET, pos);
+  stm32_putreg32(priv, STM32_GTIM_ARR_OFFSET, arr);
 #else
-  stm32_putreg16(priv, STM32_GTIM_ARR_OFFSET, pos);
+  stm32_putreg16(priv, STM32_GTIM_ARR_OFFSET, arr);
 #endif
 
   return OK;
