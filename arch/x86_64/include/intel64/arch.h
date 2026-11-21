@@ -169,6 +169,7 @@
 #define X86_CR4_FGSBASE                0x00010000
 #define X86_CR4_PCIDE                  0x00020000
 #define X86_CR4_OSXSAVE                0x00040000
+#define X86_CR4_SMEP                   0x00100000
 
 /* XCR0 */
 
@@ -239,6 +240,7 @@
 #  define X86_64_CPUID_01_APICID(ebx)  ((ebx) >> 24)
 #define X86_64_CPUID_EXTCAP            0x07
 #  define X86_64_CPUID_07_AVX2         (1 << 5)
+#  define X86_64_CPUID_07_SMEP         (1 << 7)
 #  define X86_64_CPUID_07_AVX512F      (1 << 16)
 #  define X86_64_CPUID_07_AVX512DQ     (1 << 17)
 #  define X86_64_CPUID_07_SMAP         (1 << 20)
