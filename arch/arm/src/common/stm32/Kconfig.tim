@@ -3791,6 +3791,15 @@ config STM32_QENCODER_INDEX_PIN
 		used to reset the encoder position to a known value when the index
 		pulse is detected.
 
+config STM32_QENCODER_INDEX_CAPTURE
+	bool "Enable QEncoder index on an input capture channel"
+	depends on STM32_QENCODER_INDEX_PIN
+	---help---
+		Enable stm32_qe_index_capture_init(): the index is wired to capture
+		channel 3 or 4 of the encoder timer.  The timer latches the count at
+		the index edge, so the position is corrected without the interrupt
+		latency, and no EXTI line is used.
+
 config STM32_TIM1_QE
 	bool "TIM1 QE"
 	depends on STM32_TIM1
