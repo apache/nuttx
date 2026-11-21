@@ -44,8 +44,8 @@
  * SRAM is split up into three blocks:
  *
  *   1)  128Kb of DTCM SRM beginning at address 0x2000:0000
- *   2) 368Kb of SRAM1 beginning at address 0x2001:0000
- *   3)  16Kb of SRAM2 beginning at address 0x2004:c000
+ *   2) 368Kb of SRAM1 beginning at address 0x2002:0000
+ *   3)  16Kb of SRAM2 beginning at address 0x2007:c000
  *
  * When booting from FLASH, FLASH memory is aliased to address 0x0000:0000
  * where the code expects to begin execution by jumping to the entry point in
@@ -57,8 +57,8 @@ MEMORY
   itcm  (rwx) : ORIGIN = 0x00200000, LENGTH = 2048K
   flash (rx)  : ORIGIN = 0x08000000, LENGTH = 2048K
   dtcm  (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
-  sram1 (rwx) : ORIGIN = 0x20010000, LENGTH = 368K
-  sram2 (rwx) : ORIGIN = 0x2004c000, LENGTH = 16K
+  sram1 (rwx) : ORIGIN = 0x20020000, LENGTH = 368K
+  sram2 (rwx) : ORIGIN = 0x2007c000, LENGTH = 16K
 }
 
 OUTPUT_ARCH(arm)
