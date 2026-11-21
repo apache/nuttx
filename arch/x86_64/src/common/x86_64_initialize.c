@@ -24,6 +24,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <syslog.h>
+
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
 #include <arch/board/board.h>
@@ -108,6 +110,10 @@ static void x86_64_addrenv_init(void)
 
 void up_initialize(void)
 {
+#ifdef CONFIG_BUILD_KERNEL
+  uint64_t cr4;
+#endif
+
   /* Add any extra memory fragments to the memory manager */
 
   x86_64_addregion();
@@ -115,6 +121,19 @@ void up_initialize(void)
   /* Initialzie addrenv */
 
   x86_64_addrenv_init();
+
+#ifdef CONFIG_BUILD_KERNEL
+  /* x86_64_cpu_priv_set() sets CR4.SMEP if the CPU has it.  Without it a
+   * fetch of kernel code from a user page does not fault.
+   */
+
+  __asm__ volatile ("mov %%cr4, %0" : "=r" (cr4));
+  if ((cr4 & X86_CR4_SMEP) == 0)
+    {
+      syslog(LOG_WARNING, "x86_64: no SMEP: the kernel can run user "
+                          "pages\n");
+    }
+#endif
 
 #ifdef CONFIG_PM
   /* Initialize the power management subsystem.  This MCU-specific function

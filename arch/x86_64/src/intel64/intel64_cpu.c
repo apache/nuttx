@@ -372,6 +372,44 @@ uint8_t x86_64_cpu_count_get(void)
   return g_cpu_count;
 }
 
+#ifdef CONFIG_BUILD_KERNEL
+/****************************************************************************
+ * Name: x86_64_cpu_smep_init
+ *
+ * Description:
+ *   Set CR4.SMEP on this CPU when the CPU has it (CPUID leaf 7, EBX bit 7).
+ *   Then an instruction fetch of ring 0 from a user page (X86_PAGE_USER at
+ *   each level) is a page fault: the kernel cannot run user code by
+ *   mistake.  Only the kernel build sets X86_PAGE_USER (MMU_USER_DEFAULT).
+ *   In the flat build all code runs in ring 0 on supervisor pages, and
+ *   SMEP has no effect.
+ *
+ ****************************************************************************/
+
+static void x86_64_cpu_smep_init(void)
+{
+  uint64_t cr4;
+  uint32_t eax;
+  uint32_t ebx;
+  uint32_t ecx;
+  uint32_t edx;
+
+  x86_64_cpuid(X86_64_CPUID_VENDOR, 0, &eax, &ebx, &ecx, &edx);
+  if (eax < X86_64_CPUID_EXTCAP)
+    {
+      return;
+    }
+
+  x86_64_cpuid(X86_64_CPUID_EXTCAP, 0, &eax, &ebx, &ecx, &edx);
+  if ((ebx & X86_64_CPUID_07_SMEP) != 0)
+    {
+      __asm__ volatile ("mov %%cr4, %0" : "=r" (cr4));
+      __asm__ volatile ("mov %0, %%cr4" : : "r" (cr4 | X86_CR4_SMEP)
+                        : "memory");
+    }
+}
+#endif
+
 /****************************************************************************
  * Name: x86_64_cpu_priv_set
  *
@@ -386,6 +424,12 @@ void x86_64_cpu_priv_set(uint8_t cpu)
   /* Store private data pointer to GSBASE */
 
   write_gsbase((uintptr_t)&g_cpu_priv[cpu]);
+
+#ifdef CONFIG_BUILD_KERNEL
+  /* Each CPU has its own CR4: no kernel fetch from user pages */
+
+  x86_64_cpu_smep_init();
+#endif
 
 #ifdef CONFIG_ARCH_HAVE_SYSCALL
   /* Configure SYSCALL instruction entry point */

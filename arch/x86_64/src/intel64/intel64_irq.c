@@ -57,6 +57,10 @@
 #define X86_64_MAR_DEST      0xfee00000
 #define X86_64_MDR_TYPE      0x4000
 
+/* The error code of a page fault */
+
+#define X86_64_PF_FETCH      (1 << 4) /* An instruction fetch */
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -548,6 +552,24 @@ static int x86_64_fault_user_isr(int irq, void *c, void *arg)
   if (((tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL) ||
       ((regs[REG_CS] & X86_GDT_PL_MASK) != X86_GDT_RPL_USER))
     {
+#ifdef CONFIG_BUILD_KERNEL
+      /* Kernel code that runs user code (CR4.SMEP), for example a jump
+       * through a bad function pointer: a page fault with the fetch bit
+       */
+
+      if (irq == ISR14 && (regs[REG_ERRCODE] & X86_64_PF_FETCH) != 0)
+        {
+          __asm__ volatile ("mov %%cr2, %%rax; mov %%rax, %0"
+                            : "=m"(cr2) :: "memory", "rax");
+
+          if (up_addrenv_user_vaddr(cr2))
+            {
+              _alert("Kernel fetch from a user page at %016" PRIx64 "\n",
+                     cr2);
+            }
+        }
+#endif
+
       return x86_64_fault_panic_isr(irq, c, arg);
     }
 
