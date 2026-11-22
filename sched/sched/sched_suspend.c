@@ -29,10 +29,12 @@
 #include <sys/types.h>
 #include <sched.h>
 #include <assert.h>
+#include <string.h>
 
 #include <nuttx/irq.h>
 #include <nuttx/sched.h>
 #include <nuttx/arch.h>
+#include <nuttx/wdog.h>
 
 #include "sched/sched.h"
 #include "sched/queue.h"
@@ -131,6 +133,26 @@ void nxsched_suspend(FAR struct tcb_s *tcb)
   if (tcb->task_state >= FIRST_BLOCKED_STATE &&
       tcb->task_state <= LAST_BLOCKED_STATE)
     {
+#ifndef CONFIG_DISABLE_ALL_SIGNALS
+      /* End a signal wait as a signal that the wait does not wait for:
+       * the waiter reads the cause of its wake in its siginfo when it runs
+       * again.  Else it reads a siginfo that nothing wrote.
+       */
+
+      if (tcb->task_state == TSTATE_WAIT_SIG)
+        {
+          if (tcb->sigunbinfo != NULL)
+            {
+              memset(tcb->sigunbinfo, 0, sizeof(siginfo_t));
+              tcb->sigunbinfo->si_signo = SIGSTOP;
+              tcb->sigunbinfo->si_code  = SI_USER;
+            }
+
+          sigemptyset(&tcb->sigwaitmask);
+          wd_cancel(&tcb->waitdog);
+        }
+#endif
+
       /* Remove the TCB from the blocked task list. */
 
       nxsched_remove_blocked(tcb);
