@@ -60,19 +60,24 @@
  *   variable, so it also works in memory that processes share
  *   (PTHREAD_PROCESS_SHARED).
  *
+ *   pshared does not change the lock, so the function does not check it.
+ *   All values other than PTHREAD_PROCESS_SHARED give a private lock, as
+ *   in glibc.  Programs written for Linux often give 0 as the private
+ *   value, but PTHREAD_PROCESS_PRIVATE is not 0 here.
+ *
  * Input Parameters:
  *   lock    - A reference to the spinlock object to be initialized.
- *   pshared - PTHREAD_PROCESS_PRIVATE or PTHREAD_PROCESS_SHARED
+ *   pshared - PTHREAD_PROCESS_SHARED, or any other value for a lock that
+ *             only the threads of one process use.
  *
  * Returned Value:
- *   Zero (OK) on success, EINVAL if an argument is not valid.
+ *   Zero (OK) on success, EINVAL if lock is NULL.
  *
  ****************************************************************************/
 
 int pthread_spin_init(FAR pthread_spinlock_t *lock, int pshared)
 {
-  if (lock == NULL || (pshared != PTHREAD_PROCESS_PRIVATE &&
-                       pshared != PTHREAD_PROCESS_SHARED))
+  if (lock == NULL)
     {
       return EINVAL;
     }
