@@ -635,9 +635,13 @@ void nxsem_add_holder_tcb(FAR struct tcb_s *htcb, FAR sem_t *sem)
    * thread, then do not add the holder.
    * If there are never holders of the semaphore, the priority
    * inheritance is effectively disabled.
+   *
+   * Also not for a thread that ends: its nxsem_release_all() can be done
+   * already, and a record added after it would stay after the TCB.
    */
 
-  if (!is_idle_task(htcb) && prioinherit == SEM_PRIO_INHERIT)
+  if (!is_idle_task(htcb) && prioinherit == SEM_PRIO_INHERIT &&
+      (atomic_read(&htcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) == 0)
     {
       /* Find or allocate a container for this new holder */
 
