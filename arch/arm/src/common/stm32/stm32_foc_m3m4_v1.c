@@ -1145,6 +1145,17 @@ static int stm32_foc_pwm_start(struct foc_dev_s *dev, bool state)
 
       PWM_ALL_OUTPUTS_ENABLE(pwm, state);
     }
+#ifdef CONFIG_STM32_FOC_ADC_CCR4
+  else if (state)
+    {
+      /* The bridge stays off, but CCR4 triggers the ADC and the ADC
+       * interrupt is the FOC worker loop: without this channel a device
+       * started with PWM off never notifies.
+       */
+
+      PWM_OUTPUTS_ENABLE(pwm, STM32_PWM_OUT4, true);
+    }
+#endif
 
   /* Call board-specific logic */
 
