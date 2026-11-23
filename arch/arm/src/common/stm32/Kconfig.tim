@@ -31,6 +31,19 @@ config STM32_PULSECOUNT
 	select ARCH_HAVE_PULSECOUNT
 	select PULSECOUNT
 
+config STM32_PULSECOUNT_GUARD_USEC
+	int "Pulse count interrupt guard time (microseconds)"
+	default 1000
+	range 1 1000000
+	depends on STM32_PULSECOUNT
+	---help---
+		A pulse train is given to the timer in batches, one load of the
+		repetition counter each.  The update interrupt at the start of a
+		batch prepares what follows that batch and has to be handled
+		before the batch ends.  The driver makes no batch that is
+		followed by another one shorter than this time, so this must be
+		longer than the worst interrupt latency of the system.
+
 config STM32_QE
 	bool
 	default n
