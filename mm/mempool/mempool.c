@@ -187,6 +187,87 @@ static bool mempool_is_used(FAR struct mempool_s *pool, FAR void *blkaddr)
 #endif
 }
 
+static void mempool_foreach_chunk(FAR struct mempool_s *pool,
+                                  FAR char *base, size_t nblks, bool used,
+                                  mempool_foreach_used_cb_t callback,
+                                  FAR void *arg)
+{
+  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  irqstate_t flags;
+  bool bypass;
+  bool match;
+  size_t n;
+
+  for (n = 0; n < nblks; n++)
+    {
+      FAR char *blkaddr = base + n * blocksize;
+
+      flags = spin_lock_irqsave_notrace(&pool->lock);
+      bypass = kasan_bypass(true);
+      match = mempool_is_used(pool, blkaddr) == used;
+      kasan_bypass(bypass);
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
+
+      if (match)
+        {
+#ifdef CONFIG_MM_RECORD
+          blkaddr += MEMPOOL_RECORD_SIZE;
+#endif
+          callback(blkaddr, arg);
+        }
+    }
+}
+
+/* Scan blocks chunk by chunk instead of walking pool->queue: the free list
+ * changes under concurrent alloc/free once the lock is dropped, while
+ * initialbase is fixed and equeue is append-only until mempool_deinit().
+ * The pool lock is only held to classify a block, so callbacks may sleep.
+ */
+
+static void mempool_foreach_block(FAR struct mempool_s *pool, bool used,
+                                  mempool_foreach_used_cb_t callback,
+                                  FAR void *arg)
+{
+  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  FAR sq_entry_t *entry;
+  FAR char *base;
+  size_t chunksize = pool->expandsize;
+  irqstate_t flags;
+  size_t nblks;
+
+  if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
+    {
+      if (pool->initialbase != NULL)
+        {
+          nblks = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
+          mempool_foreach_chunk(pool, pool->initialbase, nblks, used,
+                                callback, arg);
+        }
+      else
+        {
+          chunksize = pool->initialsize;
+        }
+    }
+
+  flags = spin_lock_irqsave_notrace(&pool->lock);
+  entry = sq_peek(&pool->equeue);
+  spin_unlock_irqrestore_notrace(&pool->lock, flags);
+
+  while (entry != NULL)
+    {
+      nblks = (chunksize - MEMPOOL_HEADER_SIZE) / blocksize;
+      base = (FAR char *)entry - (nblks * blocksize);
+
+      mempool_foreach_chunk(pool, base, nblks, used, callback, arg);
+
+      flags = spin_lock_irqsave_notrace(&pool->lock);
+      entry = sq_next(entry);
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
+
+      chunksize = pool->expandsize;
+    }
+}
+
 #ifdef CONFIG_MM_RECORD
 static inline void mempool_record(FAR struct mempool_s *pool,
                                   FAR struct mempool_record_s *record,
@@ -1245,7 +1326,9 @@ void mempool_memdump(FAR struct mempool_s *pool,
  *
  * Description:
  *   Iterate over all allocated (in-use) blocks in the mempool and invoke
- *   the callback for each one. The pool lock is held during iteration.
+ *   the callback for each one. The callback is invoked without holding
+ *   the pool lock, so it may sleep, but the block may be freed or
+ *   reallocated concurrently.
  *
  ****************************************************************************/
 
@@ -1253,74 +1336,17 @@ void mempool_foreach_used(FAR struct mempool_s *pool,
                           mempool_foreach_used_cb_t callback,
                           FAR void *arg)
 {
-  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
-  FAR sq_entry_t *entry;
-  FAR char *base;
-  size_t chunksize = pool->expandsize;
-  irqstate_t flags;
-  size_t nblks;
-  size_t n;
-
   mempool_try_init(pool);
-
-  flags = spin_lock_irqsave_notrace(&pool->lock);
-
-  if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
-    {
-      if (pool->initialbase != NULL)
-        {
-          nblks = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
-          base = pool->initialbase;
-
-          for (n = 0; n < nblks; n++)
-            {
-              FAR char *blkaddr = base + n * blocksize;
-
-              if (mempool_is_used(pool, blkaddr))
-                {
-#ifdef CONFIG_MM_RECORD
-                  blkaddr += MEMPOOL_RECORD_SIZE;
-#endif
-                  callback(blkaddr, arg);
-                }
-            }
-        }
-      else
-        {
-          chunksize = pool->initialsize;
-        }
-    }
-
-  sq_for_every(&pool->equeue, entry)
-    {
-      nblks = (chunksize - MEMPOOL_HEADER_SIZE) / blocksize;
-      base = (FAR char *)entry - (nblks * blocksize);
-
-      for (n = 0; n < nblks; n++)
-        {
-          FAR char *blkaddr = base + n * blocksize;
-
-          if (mempool_is_used(pool, blkaddr))
-            {
-#ifdef CONFIG_MM_RECORD
-              blkaddr += MEMPOOL_RECORD_SIZE;
-#endif
-              callback(blkaddr, arg);
-            }
-        }
-
-      chunksize = pool->expandsize;
-    }
-
-  spin_unlock_irqrestore_notrace(&pool->lock, flags);
+  mempool_foreach_block(pool, true, callback, arg);
 }
 
 /****************************************************************************
  * Name: mempool_foreach_free
  *
  * Description:
- *   Iterate over all free blocks in the mempool and invoke
- *   the callback for each one. The pool lock is held during iteration.
+ *   Iterate over all free blocks in the mempool and invoke the callback
+ *   for each one. The callback is invoked without holding the pool lock,
+ *   so it may sleep, but the block may be allocated concurrently.
  *
  ****************************************************************************/
 
@@ -1328,22 +1354,8 @@ void mempool_foreach_free(FAR struct mempool_s *pool,
                           mempool_foreach_free_cb_t callback,
                           FAR void *arg)
 {
-  FAR sq_entry_t *entry;
-  irqstate_t flags;
-  bool bypass;
-
   mempool_try_init(pool);
-
-  flags = spin_lock_irqsave_notrace(&pool->lock);
-  bypass = kasan_bypass(true);
-
-  sq_for_every(&pool->queue, entry)
-    {
-      callback((FAR void *)entry, arg);
-    }
-
-  kasan_bypass(bypass);
-  spin_unlock_irqrestore_notrace(&pool->lock, flags);
+  mempool_foreach_block(pool, false, callback, arg);
 }
 
 /****************************************************************************
