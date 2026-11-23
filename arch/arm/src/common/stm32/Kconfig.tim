@@ -2767,6 +2767,18 @@ config STM32_TIM1_PULSECOUNT_CHANNEL
 	---help---
 		Specifies the timer channel {1,..,4}.
 
+config STM32_TIM1_PULSECOUNT_NOUT
+	bool "TIM1 pulse count on the complementary output"
+	default n
+	depends on STM32_TIM1_PULSECOUNT_CHANNEL != 4
+	---help---
+		Generate the pulses on the complementary output of the
+		channel (CHxN) instead of on its output (CHx), for boards
+		that route only the complementary pin.  The output of the
+		channel stays disabled, and the polarity and idle state
+		options keep their meaning.  Channel 4 has no complementary
+		output.
+
 config STM32_TIM1_PULSECOUNT_POL
 	int "TIM1 pulse count output polarity"
 	default 0
@@ -2799,6 +2811,18 @@ config STM32_TIM8_PULSECOUNT_CHANNEL
 	range 1 4
 	---help---
 		Specifies the timer channel {1,..,4}.
+
+config STM32_TIM8_PULSECOUNT_NOUT
+	bool "TIM8 pulse count on the complementary output"
+	default n
+	depends on STM32_TIM8_PULSECOUNT_CHANNEL != 4
+	---help---
+		Generate the pulses on the complementary output of the
+		channel (CHxN) instead of on its output (CHx), for boards
+		that route only the complementary pin.  The output of the
+		channel stays disabled, and the polarity and idle state
+		options keep their meaning.  Channel 4 has no complementary
+		output.
 
 config STM32_TIM8_PULSECOUNT_POL
 	int "TIM8 pulse count output polarity"

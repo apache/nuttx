@@ -110,7 +110,8 @@ struct stm32_out_s
   uint8_t  in_use:1;
   uint8_t  pol:1;
   uint8_t  idle:1;
-  uint8_t  _res:5;
+  uint8_t  nout:1;    /* The complementary output (CHxN) of the channel */
+  uint8_t  _res:4;
   uint32_t pincfg;
 };
 
@@ -246,7 +247,12 @@ static struct stm32_tim_s g_pulsecount1dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM1_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM1_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM1_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM1_CH1NOUT,
+#else
       .pincfg  = GPIO_TIM1_CH1OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM1_PULSECOUNT_CHANNEL == 2
     .out1 =
@@ -254,7 +260,12 @@ static struct stm32_tim_s g_pulsecount1dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM1_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM1_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM1_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM1_CH2NOUT,
+#else
       .pincfg  = GPIO_TIM1_CH2OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM1_PULSECOUNT_CHANNEL == 3
     .out1 =
@@ -262,7 +273,12 @@ static struct stm32_tim_s g_pulsecount1dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM1_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM1_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM1_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM1_CH3NOUT,
+#else
       .pincfg  = GPIO_TIM1_CH3OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM1_PULSECOUNT_CHANNEL == 4
     .out1 =
@@ -297,7 +313,12 @@ static struct stm32_tim_s g_pulsecount8dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM8_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM8_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM8_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM8_CH1NOUT,
+#else
       .pincfg  = GPIO_TIM8_CH1OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM8_PULSECOUNT_CHANNEL == 2
     .out1 =
@@ -305,7 +326,12 @@ static struct stm32_tim_s g_pulsecount8dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM8_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM8_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM8_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM8_CH2NOUT,
+#else
       .pincfg  = GPIO_TIM8_CH2OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM8_PULSECOUNT_CHANNEL == 3
     .out1 =
@@ -313,7 +339,12 @@ static struct stm32_tim_s g_pulsecount8dev =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM8_PULSECOUNT_POL,
       .idle    = CONFIG_STM32_TIM8_PULSECOUNT_IDLE,
+#ifdef CONFIG_STM32_TIM8_PULSECOUNT_NOUT
+      .nout    = 1,
+      .pincfg  = GPIO_TIM8_CH3NOUT,
+#else
       .pincfg  = GPIO_TIM8_CH3OUT,
+#endif
     },
 #elif CONFIG_STM32_TIM8_PULSECOUNT_CHANNEL == 4
     .out1 =
@@ -909,6 +940,8 @@ static int pulsecount_output_configure(struct stm32_tim_s *priv,
 {
   uint32_t cr2  = 0;
   uint32_t ccer = 0;
+  uint32_t polbit  = 0;
+  uint32_t idlebit = 0;
   uint8_t  channel = 0;
 
   /* Get channel */
@@ -920,19 +953,36 @@ static int pulsecount_output_configure(struct stm32_tim_s *priv,
   cr2  = pulsecount_getreg(priv, STM32_GTIM_CR2_OFFSET);
   ccer = pulsecount_getreg(priv, STM32_GTIM_CCER_OFFSET);
 
-  /* | OISx | IDLE | advanced timers | CR2 register
-   * | CCxP | POL  | all pulsecount timers | CCER register
+  /* | OISx  | IDLE | advanced timers | CR2 register
+   * | CCxP  | POL  | all pulsecount timers | CCER register
+   * | OISxN | IDLE | advanced timers, complementary output | CR2 register
+   * | CCxNP | POL  | advanced timers, complementary output | CCER register
+   *
+   * With only the complementary output enabled (CCxE = 0, CCxNE = 1) that
+   * output is the output reference XOR CCxNP, so POL and IDLE mean the
+   * same on both outputs.
    */
+
+  if (chan->out1.nout == 1)
+    {
+      polbit  = (ATIM_CCER_CC1NP << ((channel - 1) * 4));
+      idlebit = (ATIM_CR2_OIS1N << ((channel - 1) * 2));
+    }
+  else
+    {
+      polbit  = (GTIM_CCER_CC1P << ((channel - 1) * 4));
+      idlebit = (ATIM_CR2_OIS1 << ((channel - 1) * 2));
+    }
 
   /* Configure output polarity (all pulsecount timers) */
 
   if (chan->out1.pol == PULSECOUNT_POL_NEG)
     {
-      ccer |= (GTIM_CCER_CC1P << ((channel - 1) * 4));
+      ccer |= polbit;
     }
   else
     {
-      ccer &= ~(GTIM_CCER_CC1P << ((channel - 1) * 4));
+      ccer &= ~polbit;
     }
 
   if (priv->timtype == TIMTYPE_ADVANCED)
@@ -941,11 +991,11 @@ static int pulsecount_output_configure(struct stm32_tim_s *priv,
 
       if (chan->out1.idle == PULSECOUNT_IDLE_ACTIVE)
         {
-          cr2 |= (ATIM_CR2_OIS1 << ((channel - 1) * 2));
+          cr2 |= idlebit;
         }
       else
         {
-          cr2 &= ~(ATIM_CR2_OIS1 << ((channel - 1) * 2));
+          cr2 &= ~idlebit;
         }
     }
 
@@ -990,6 +1040,12 @@ static int pulsecount_outputs_enable(struct pulsecount_lowerhalf_s *dev,
   regval |= ((outputs & (1 << 2))  ? GTIM_CCER_CC2E  : 0);
   regval |= ((outputs & (1 << 4))  ? GTIM_CCER_CC3E  : 0);
   regval |= ((outputs & (1 << 6))  ? GTIM_CCER_CC4E  : 0);
+
+  /* The complementary outputs (advanced timers) */
+
+  regval |= ((outputs & (1 << 1))  ? ATIM_CCER_CC1NE : 0);
+  regval |= ((outputs & (1 << 3))  ? ATIM_CCER_CC2NE : 0);
+  regval |= ((outputs & (1 << 5))  ? ATIM_CCER_CC3NE : 0);
 
   if (state == true)
     {
@@ -1049,7 +1105,11 @@ pulsecount_outputs_from_channels(struct stm32_tim_s *priv, uint8_t selected)
   if (channel != 0 && (selected == 0 || channel == selected) &&
       priv->channel.out1.in_use == 1)
     {
-      outputs = (1 << ((channel - 1) * 2));
+      /* Bit 2(n-1) is the output of channel n, bit 2(n-1)+1 is its
+       * complementary output.
+       */
+
+      outputs = (1 << ((channel - 1) * 2 + priv->channel.out1.nout));
     }
 
   return outputs;
