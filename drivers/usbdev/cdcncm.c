@@ -1729,9 +1729,11 @@ static int cdcncm_setconfig(FAR struct cdcncm_driver_s *self, uint8_t config)
   memcpy(self->dev.netdev.d_mac.ether.ether_addr_octet,
          "\x00\xe0\xde\xad\xbe\xef", IFHWADDRLEN);
 
-  /* Report link up to networking layer */
+  /* Report link up to networking layer.  Use the ifup of the upper half:
+   * after an ifdown, its worker uses the device only after that ifup.
+   */
 
-  if (cdcncm_ifup(&self->dev) == OK)
+  if (self->dev.netdev.d_ifup(&self->dev.netdev) == OK)
     {
       self->dev.netdev.d_flags |= IFF_UP;
     }
