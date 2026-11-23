@@ -64,6 +64,7 @@ struct pollfd_s;         /* Forward reference */
 struct pkt_poll_s
 {
   FAR struct pkt_conn_s       *conn; /* Needed to handle loss of connection */
+  FAR struct net_driver_s     *dev;  /* Needed to free the callback structure */
   FAR struct pollfd_s         *fds;  /* Needed to handle poll events */
   FAR struct devif_callback_s *cb;   /* Needed to teardown the poll */
   bool                         full; /* The last check found no free IOB */
