@@ -43,6 +43,7 @@
 #include "sched/sched.h"
 #include "task/task.h"
 #include "pthread/pthread.h"
+#include "signal/signal.h"
 
 /****************************************************************************
  * Public Functions
@@ -68,7 +69,7 @@ void nx_pthread_exit(FAR void *exit_value)
 {
   FAR struct tcb_s *tcb = this_task();
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
-  sigset_t set;
+  irqstate_t flags;
 #endif
   int status;
 
@@ -79,12 +80,14 @@ void nx_pthread_exit(FAR void *exit_value)
   nxtask_kcancel_exit(tcb);
 
   /* Block any signal actions that would awaken us while were
-   * are performing the JOIN handshake.
+   * are performing the JOIN handshake.  SIGKILL and SIGSTOP too: a signal
+   * for the process goes to another thread (nxsig_blockall()).
    */
 
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
-  sigfillset(&set);
-  nxsig_procmask(SIG_SETMASK, &set, NULL);
+  flags = enter_critical_section();
+  nxsig_blockall(tcb);
+  leave_critical_section(flags);
 #endif
 
   /* Complete pending join operations */

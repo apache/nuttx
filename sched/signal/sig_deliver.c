@@ -120,7 +120,8 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
 
       savesigprocmask   = stcb->sigprocmask;
       sigorset(&newsigprocmask, &savesigprocmask, &sigq->mask);
-      stcb->sigprocmask = newsigprocmask;
+      nxsig_setblocked(stcb, &newsigprocmask);
+      newsigprocmask    = stcb->sigprocmask;
 
 #ifndef CONFIG_BUILD_FLAT
       /* In the kernel build this has to be handled differently if we are
@@ -190,7 +191,8 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
       nxsig_xorset(&tmpset1, &stcb->sigprocmask, &newsigprocmask);
       sigandset(&tmpset2, &stcb->sigprocmask, &tmpset1);
       nxsig_nandset(&tmpset1, &savesigprocmask, &tmpset1);
-      sigorset(&stcb->sigprocmask, &tmpset1, &tmpset2);
+      sigorset(&tmpset1, &tmpset1, &tmpset2);
+      nxsig_setblocked(stcb, &tmpset1);
 
       /* Remove the signal structure from the sigpostedq */
 

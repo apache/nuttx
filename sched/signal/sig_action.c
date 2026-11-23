@@ -461,6 +461,13 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
       sigact->act.sa_mask    = act->sa_mask;
       sigact->act.sa_flags   = act->sa_flags;
       sigact->act.sa_user    = act->sa_user;
+
+      /* No handler blocks SIGKILL or SIGSTOP: they are not kept in its
+       * mask, and a later query of the action does not show them.
+       */
+
+      nxsig_delset(&sigact->act.sa_mask, SIGKILL);
+      nxsig_delset(&sigact->act.sa_mask, SIGSTOP);
     }
 
 #if defined(CONFIG_SCHED_HAVE_PARENT) && defined(CONFIG_SCHED_CHILD_STATUS)
