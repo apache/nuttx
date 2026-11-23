@@ -123,8 +123,8 @@ struct stm32_tim_s
   uint8_t              t_dts:3;
   uint8_t              _res:5;
   uint8_t              irq;
-  uint8_t              prev;
-  uint8_t              curr;
+  uint32_t             prev;
+  uint32_t             curr;
   uint32_t             count;
   uint32_t             frequency;
   uint32_t             base;
@@ -184,7 +184,7 @@ static int pulsecount_tim1interrupt(int irq, void *context, void *arg);
 #  ifdef CONFIG_STM32_TIM8_PULSECOUNT
 static int pulsecount_tim8interrupt(int irq, void *context, void *arg);
 #  endif
-static uint8_t pulsecount_count(uint32_t count);
+static uint32_t pulsecount_count(uint32_t count);
 
 /* Pulsecount driver methods */
 
@@ -1357,7 +1357,7 @@ static int pulsecount_tim8interrupt(int irq, void *context, void *arg)
  *
  ****************************************************************************/
 
-static uint8_t pulsecount_count(uint32_t count)
+static uint32_t pulsecount_count(uint32_t count)
 {
   /* Use the advanced-timer repetition counter limit. */
 
@@ -1367,7 +1367,7 @@ static uint8_t pulsecount_count(uint32_t count)
 
   if (count <= ATIM_RCR_REP_MAX)
     {
-      return (uint8_t)count;
+      return count;
     }
 
   /* Otherwise, we have to be careful.  We do not want a small number of
@@ -1379,14 +1379,14 @@ static uint8_t pulsecount_count(uint32_t count)
 
   else if (count < (3 * ATIM_RCR_REP_MAX / 2))
     {
-      return (uint8_t)((ATIM_RCR_REP_MAX + 1) >> 1);
+      return (ATIM_RCR_REP_MAX + 1) >> 1;
     }
 
   /* Otherwise, return the maximum.  The final count will be 64 or more */
 
   else
     {
-      return (uint8_t)ATIM_RCR_REP_MAX;
+      return ATIM_RCR_REP_MAX;
     }
 }
 
