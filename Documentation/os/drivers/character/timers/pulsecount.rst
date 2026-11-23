@@ -149,6 +149,27 @@ whether a pulse train is queued:
      bool queued;   /* True: a pulse train waits for the active one */
    };
 
+STM32
+-----
+
+The STM32 lower half (advanced timers) generates a pulse as the low time
+followed by the high time and leaves the output at its inactive level when
+no pulse train runs.  The timer stops by hardware after the last pulse.
+
+A queued train is handed over by the update event that ends the last pulse
+of the running train: prescaler, period, compare value and repetition
+counter are preloaded, the timer does not stop and the period is unbroken.
+This needs an update interrupt before the end of the running train to
+prepare it, with ``CONFIG_STM32_PULSECOUNT_GUARD_USEC`` to spare:
+
+- the running train must be at least twice the guard time long, and the
+  next one must be queued more than the guard time before its end;
+- the queued train must be at least the guard time long.
+
+Otherwise the timer stops after the running train and the queued one is
+started by the interrupt handler: the low time of its first pulse is longer
+by the interrupt latency.
+
 Example
 =======
 

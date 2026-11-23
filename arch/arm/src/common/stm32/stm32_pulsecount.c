@@ -144,11 +144,14 @@ struct stm32_tim_s
   uint8_t              _res:5;
   uint8_t              irq;
   bool                 stopping;  /* The timer stops after the active batch */
+  bool                 queued;    /* 'next' is to follow the running train */
+  bool                 chained;   /* 'next' is loaded on the next update */
   uint32_t             remaining; /* Pulses not yet given to the timer */
   uint32_t             guard;     /* Pulses in PULSECOUNT_GUARD_USEC */
   uint32_t             base;
   uint32_t             pclk;
   void                *handle;
+  struct stm32_train_s next;      /* The queued pulse train */
 };
 
 struct stm32_pulsecount_s
@@ -223,6 +226,8 @@ static int pulsecount_start(struct pulsecount_lowerhalf_s *dev,
 static int pulsecount_stop(struct pulsecount_lowerhalf_s *dev);
 static int pulsecount_ioctl(struct pulsecount_lowerhalf_s *dev,
                             int cmd, unsigned long arg);
+static int pulsecount_queue(struct pulsecount_lowerhalf_s *dev,
+                            const struct pulsecount_info_s *info);
 
 /****************************************************************************
  * Private Data
@@ -337,6 +342,7 @@ static const struct pulsecount_ops_s g_pulsecountops =
   .start       = pulsecount_start,
   .stop        = pulsecount_stop,
   .ioctl       = pulsecount_ioctl,
+  .queue       = pulsecount_queue,
 };
 
 #ifdef CONFIG_STM32_TIM1_PULSECOUNT
@@ -1237,18 +1243,52 @@ static int pulsecount_interrupt(struct pulsecount_lowerhalf_s *dev)
     {
       /* That was the end of the last batch: the timer has stopped itself
        * at this update event, after the last pulse, with its output
-       * inactive.  We are finished.
+       * inactive.
        */
 
       priv->stopping = false;
-      pulsecount_putreg(priv, STM32_GTIM_DIER_OFFSET, 0);
 
-      /* Then perform the callback into the upper half driver */
+      if (priv->queued)
+        {
+          /* A pulse train was queued after the last batch had started, or
+           * it is too short to be handed over by the update event.  Start
+           * it now: no pulse is lost or added, the low time of its first
+           * pulse is longer by the latency of this interrupt.
+           */
 
-      pulsecount_expired(priv->handle);
-      priv->handle = NULL;
+          priv->queued = false;
+          pulsecount_launch(priv, &priv->next);
+          pulsecount_next(priv->handle);
+        }
+      else
+        {
+          /* We are finished */
+
+          pulsecount_putreg(priv, STM32_GTIM_DIER_OFFSET, 0);
+
+          /* Then perform the callback into the upper half driver */
+
+          pulsecount_expired(priv->handle);
+          priv->handle = NULL;
+        }
+
+      return OK;
     }
-  else if (priv->remaining > 0)
+
+  if (priv->chained)
+    {
+      /* This update event has loaded the timing and the first batch of the
+       * queued pulse train, at the end of the last pulse of the train
+       * before it.
+       */
+
+      priv->chained = false;
+      priv->queued  = false;
+      priv->guard   = priv->next.guard;
+      pulsecount_next(priv->handle);
+    }
+
+  if (priv->remaining > 0)
     {
       /* The batch that was in the repetition counter register has started.
        * Set up the batch after it, which is loaded on the next update
@@ -1258,6 +1298,28 @@ static int pulsecount_interrupt(struct pulsecount_lowerhalf_s *dev)
       batch = pulsecount_batch(priv->remaining, priv->guard);
       pulsecount_putreg(priv, STM32_ATIM_RCR_OFFSET, batch - 1);
       priv->remaining -= batch;
+    }
+  else if (priv->queued && priv->next.count >= priv->next.guard)
+    {
+      /* The last batch has started and a pulse train is queued.  The
+       * prescaler, the period, the compare value and the repetition
+       * counter are all preloaded: the update event that ends the last
+       * pulse of this train loads the queued one and the timer runs on.
+       *
+       * A queued train that is shorter than the guard time is not handed
+       * over like this, because the interrupt of that update event has to
+       * prepare the end of it before it ends.
+       */
+
+      pulsecount_putreg(priv, STM32_GTIM_PSC_OFFSET, priv->next.psc);
+      pulsecount_putreg(priv, STM32_GTIM_ARR_OFFSET, priv->next.arr);
+      pulsecount_ccr_update(dev, priv->channel.channel, priv->next.ccr);
+
+      batch = pulsecount_batch(priv->next.count, priv->next.guard);
+      pulsecount_putreg(priv, STM32_ATIM_RCR_OFFSET, batch - 1);
+
+      priv->remaining = priv->next.count - batch;
+      priv->chained   = true;
     }
   else
     {
@@ -1628,6 +1690,8 @@ static int pulsecount_ll_stop(struct pulsecount_lowerhalf_s *dev)
   pulsecount_putreg(priv, STM32_GTIM_SR_OFFSET, 0);
 
   priv->stopping  = false;
+  priv->queued    = false;
+  priv->chained   = false;
   priv->remaining = 0;
 
   leave_critical_section(flags);
@@ -1732,6 +1796,41 @@ static int pulsecount_ioctl(struct pulsecount_lowerhalf_s *dev,
 
   return pulsecount_ll_ioctl((struct pulsecount_lowerhalf_s *)pulse->timer,
                              cmd, arg);
+}
+
+static int pulsecount_queue(struct pulsecount_lowerhalf_s *dev,
+                            const struct pulsecount_info_s *info)
+{
+  struct stm32_pulsecount_s *pulse = (struct stm32_pulsecount_s *)dev;
+  struct stm32_tim_s *priv = pulse->timer;
+  struct stm32_train_s train;
+  irqstate_t flags;
+  int ret;
+
+  ret = pulsecount_timing(priv, info, &train);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* The update interrupt takes the train from here: it never touches the
+   * timer registers at a time that is not known relative to the update
+   * events.
+   */
+
+  flags = enter_critical_section();
+  if (priv->queued)
+    {
+      ret = -EAGAIN;
+    }
+  else
+    {
+      priv->next   = train;
+      priv->queued = true;
+    }
+
+  leave_critical_section(flags);
+  return ret;
 }
 
 /****************************************************************************
