@@ -137,8 +137,7 @@ void lib_put_tempbuffer(FAR void *buffer);
 
 /* Functions defined in lib_realpath.c **************************************/
 
-FAR char *lib_realpath(FAR const char *path, FAR char *resolved,
-                       bool notfollow);
+int lib_realpath(FAR const char *path, FAR char *resolved, bool notfollow);
 
 /* Functions defined in lib_cxx_initialize.c ********************************/
 
