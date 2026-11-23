@@ -30,7 +30,9 @@
 #include <syslog.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/ioexpander/gpio.h>
 
+#include "aurix/tricore_gpio_port.h"
 #include "tricore_internal.h"
 #include "tc375.h"
 
@@ -55,6 +57,9 @@ void tricore_mpuinit(void)
 
 int tc375_bringup(void)
 {
+#ifdef CONFIG_GPIO_LOWER_HALF
+  FAR struct ioexpander_dev_s *port;
+#endif
   int ret;
 
 #ifdef CONFIG_FS_PROCFS
@@ -75,6 +80,33 @@ int tc375_bringup(void)
     {
       syslog(LOG_ERR, "ERROR: Failed to mount tmpfs at %s: %d\n",
              CONFIG_LIBC_TMPDIR, ret);
+    }
+#endif
+
+#ifdef CONFIG_GPIO_LOWER_HALF
+  /* The user LEDs as /dev/gpio0 and /dev/gpio1, off (high) at boot */
+
+  port = tricore_gpio_port_initialize(LED_PORT);
+  if (port == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to create the LED port\n");
+    }
+  else
+    {
+      IOEXP_WRITEPIN(port, LED1_PIN, true);
+      IOEXP_WRITEPIN(port, LED2_PIN, true);
+
+      ret = gpio_lower_half(port, LED1_PIN, GPIO_OUTPUT_PIN, 0);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: Failed to register LED1: %d\n", ret);
+        }
+
+      ret = gpio_lower_half(port, LED2_PIN, GPIO_OUTPUT_PIN, 1);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: Failed to register LED2: %d\n", ret);
+        }
     }
 #endif
 
