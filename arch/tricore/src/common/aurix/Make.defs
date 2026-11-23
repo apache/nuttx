@@ -25,4 +25,8 @@
 
 CHIP_CSRCS += tricore_serial.c
 
+ifeq ($(CONFIG_IOEXPANDER),y)
+CHIP_CSRCS += tricore_gpio_port.c
+endif
+
 VPATH += common$(DELIM)aurix
