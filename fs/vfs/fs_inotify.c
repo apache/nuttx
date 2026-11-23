@@ -753,7 +753,7 @@ static ssize_t inotify_read(FAR struct file *filp, FAR char *buffer,
             }
 
           nxmutex_unlock(&dev->lock);
-          ret = nxsem_wait_uninterruptible(&dev->sem);
+          ret = nxsem_wait(&dev->sem);
           nxmutex_lock(&dev->lock);
           if (ret < 0)
             {
