@@ -122,6 +122,17 @@ struct stm32_chan_s
   struct stm32_out_s out1;
 };
 
+/* The timing of a pulse train in timer units */
+
+struct stm32_train_s
+{
+  uint16_t psc;    /* Prescaler register value */
+  uint16_t arr;    /* Auto-reload register value: the period minus one */
+  uint16_t ccr;    /* Compare register value: the low time */
+  uint32_t count;  /* Number of pulses */
+  uint32_t guard;  /* Number of pulses in PULSECOUNT_GUARD_USEC */
+};
+
 /* This structure represents the state of one pulsecount timer */
 
 struct stm32_tim_s
@@ -169,12 +180,12 @@ static void pulsecount_dumpregs(struct pulsecount_lowerhalf_s *dev,
 
 static int pulsecount_ccr_update(struct pulsecount_lowerhalf_s *dev,
                                  uint8_t index, uint32_t ccr);
-static int pulsecount_duty_update(struct pulsecount_lowerhalf_s *dev,
-                                  uint8_t channel, ub16_t duty);
-static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
-                                       uint32_t frequency);
+static int pulsecount_timing(struct stm32_tim_s *priv,
+                             const struct pulsecount_info_s *info,
+                             struct stm32_train_s *train);
 static uint32_t pulsecount_batch(uint32_t remaining, uint32_t guard);
-static void pulsecount_launch(struct stm32_tim_s *priv);
+static void pulsecount_launch(struct stm32_tim_s *priv,
+                              const struct stm32_train_s *train);
 static int pulsecount_timer_configure(struct stm32_tim_s *priv);
 static int pulsecount_channel_configure(struct pulsecount_lowerhalf_s *dev,
                                         uint8_t channel);
@@ -591,154 +602,137 @@ static int pulsecount_ccr_update(struct pulsecount_lowerhalf_s *dev,
 }
 
 /****************************************************************************
- * Name: pulsecount_duty_update
+ * Name: pulsecount_timing
  *
  * Description:
- *   Try to change only channel duty
+ *   Convert the high and low time of a pulse train to the prescaler,
+ *   period and compare values of the timer.
+ *
+ *   The period in counts of the timer is the period in cycles of the timer
+ *   input clock divided by the prescaler:
+ *
+ *     period = high_ns + low_ns
+ *     counts = period * pclk / presc / 1000000000
+ *
+ *   The smallest prescaler that brings the period into the 16-bit counter
+ *   gives the best resolution, subject to:
+ *
+ *     1 <= presc  <= 65536
+ *     2 <= counts <= 65536
+ *
+ *   The times are rounded to the nearest count.  The high and the low time
+ *   are at least one count each.
+ *
+ *   Example:
+ *
+ *     pclk   = 56 MHz
+ *     period = 900 ms
+ *
+ *     cycles = 0.9 * 56,000,000
+ *            = 50,400,000
+ *     presc  = 50,400,000 / 65,536
+ *            = 769.04 (or 770 -- taking the ceiling always)
+ *     counts = 50,400,000 / 770
+ *            = 65,455 (65,454.5 rounded)
+ *     period = 65,455 * 770 / 56,000,000
+ *            = 900.006 ms
  *
  * Input Parameters:
- *   dev     - A reference to the lower half driver state structure
- *   channel - Channel to by updated
- *   duty    - New duty
+ *   priv  - A reference to the pulsecount block status
+ *   info  - The characteristics of the pulsed output
+ *   train - The location to return the timing in timer units
  *
  * Returned Value:
- *   Zero on success; a negated errno value on failure
+ *   Zero on success; -EINVAL if a time or the count is zero; -ERANGE if the
+ *   period is outside of the range of the timer.
  *
  ****************************************************************************/
 
-static int pulsecount_duty_update(struct pulsecount_lowerhalf_s *dev,
-                                  uint8_t channel, ub16_t duty)
+static int pulsecount_timing(struct stm32_tim_s *priv,
+                             const struct pulsecount_info_s *info,
+                             struct stm32_train_s *train)
 {
-  struct stm32_tim_s *priv = (struct stm32_tim_s *)dev;
-  uint32_t reload = 0;
-  uint32_t ccr    = 0;
+  uint64_t cycles;
+  uint64_t div;
+  uint32_t presc;
+  uint32_t period;
+  uint32_t high;
+  uint32_t guard;
 
-  /* We don't want compilation warnings if no DEBUGASSERT */
+  if (info->high_ns == 0 || info->low_ns == 0 || info->count == 0)
+    {
+      return -EINVAL;
+    }
 
-  UNUSED(priv);
+  /* The period in cycles of the timer input clock, and the prescaler */
 
-  DEBUGASSERT(priv != NULL);
+  cycles = pulsecount_period_ns(info) * priv->pclk;
+  presc  = (cycles / NSEC_PER_SEC + 65535) / 65536;
 
-  _info("TIM%u channel: %u duty: %08" PRIx32 "\n",
-          priv->timid, channel, duty);
+  if (presc < 1)
+    {
+      presc = 1;
+    }
+  else if (presc > 65536)
+    {
+      return -ERANGE;
+    }
 
-  /* Get the reload values */
+  /* The period and the high time in counts of the timer */
 
-  reload = pulsecount_getreg(priv, STM32_GTIM_ARR_OFFSET);
+  div    = (uint64_t)presc * NSEC_PER_SEC;
+  period = (cycles + div / 2) / div;
+  high   = ((uint64_t)info->high_ns * priv->pclk + div / 2) / div;
 
-  /* Duty cycle:
-   *
-   * duty cycle = high / reload (fractional value)
-   *
-   * The output is in PWM mode 2: it is inactive while the counter is below
+  if (period < 2)
+    {
+      return -ERANGE;
+    }
+  else if (period > 65536)
+    {
+      period = 65536;
+    }
+
+  if (high < 1)
+    {
+      high = 1;
+    }
+  else if (high > period - 1)
+    {
+      high = period - 1;
+    }
+
+  /* The number of pulses in the guard time.  The repetition counter has to
+   * hold two of them.
+   */
+
+  div   = (uint64_t)presc * period;
+  guard = ((uint64_t)priv->pclk * PULSECOUNT_GUARD_USEC / USEC_PER_SEC +
+           div - 1) / div;
+
+  if (guard < 1)
+    {
+      guard = 1;
+    }
+  else if (guard > ATIM_RCR_REP_MAX / 2)
+    {
+      guard = ATIM_RCR_REP_MAX / 2;
+    }
+
+  /* The output is in PWM mode 2: it is inactive while the counter is below
    * CCR and active from CCR to the end of the period, so the low time of
-   * the pulse comes first and CCR is the low time.  Both times are at
-   * least one count.
+   * the pulse comes first and CCR is the low time.
    */
 
-  ccr = b16toi(duty * reload + b16HALF);
-  if (ccr < 1)
-    {
-      ccr = 1;
-    }
-  else if (ccr > reload)
-    {
-      ccr = reload;
-    }
+  train->psc   = presc - 1;
+  train->arr   = period - 1;
+  train->ccr   = period - high;
+  train->count = info->count;
+  train->guard = guard;
 
-  ccr = reload + 1 - ccr;
-
-  _info("ccr: %" PRIu32 "\n", ccr);
-
-  /* Write corresponding CCR register */
-
-  return pulsecount_ccr_update(dev, channel, ccr);
-}
-
-/****************************************************************************
- * Name: pulsecount_frequency_update
- *
- * Description:
- *   Update a pulsecount timer frequency
- *
- ****************************************************************************/
-
-static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
-                                       uint32_t frequency)
-{
-  struct stm32_tim_s *priv = (struct stm32_tim_s *)dev;
-  uint32_t reload    = 0;
-  uint32_t timclk    = 0;
-  uint32_t prescaler = 0;
-
-  /* Calculate optimal values for the timer prescaler and for the timer
-   * reload register. If 'frequency' is the desired frequency, then
-   *
-   *   reload = timclk / frequency
-   *   timclk = pclk / presc
-   *
-   * Or,
-   *
-   *   reload = pclk / presc / frequency
-   *
-   * There are many solutions to this, but the best solution will be the one
-   * that has the largest reload value and the smallest prescaler value.
-   * That is the solution that should give us the most accuracy in the timer
-   * control.  Subject to:
-   *
-   *   0 <= presc  <= 65536
-   *   1 <= reload <= 65535
-   *
-   * So presc = pclk / 65535 / frequency would be optimal.
-   *
-   * Example:
-   *
-   *  pclk      = 42 MHz
-   *  frequency = 100 Hz
-   *
-   *  prescaler = 42,000,000 / 65,535 / 100
-   *            = 6.4 (or 7 -- taking the ceiling always)
-   *  timclk    = 42,000,000 / 7
-   *            = 6,000,000
-   *  reload    = 6,000,000 / 100
-   *            = 60,000
-   */
-
-  prescaler = (priv->pclk / frequency + 65534) / 65535;
-  if (prescaler < 1)
-    {
-      prescaler = 1;
-    }
-  else if (prescaler > 65536)
-    {
-      prescaler = 65536;
-    }
-
-  timclk = priv->pclk / prescaler;
-
-  reload = timclk / frequency;
-  if (reload < 2)
-    {
-      reload = 1;
-    }
-  else if (reload > 65535)
-    {
-      reload = 65535;
-    }
-  else
-    {
-      reload--;
-    }
-
-  _info("TIM%u PCLK: %" PRIu32" frequency: %" PRIu32
-          " TIMCLK: %" PRIu32 " "
-          "prescaler: %" PRIu32 " reload: %" PRIu32 "\n",
-          priv->timid, priv->pclk, frequency, timclk, prescaler, reload);
-
-  /* Set the reload and prescaler values */
-
-  pulsecount_putreg(priv, STM32_GTIM_ARR_OFFSET, reload);
-  pulsecount_putreg(priv, STM32_GTIM_PSC_OFFSET, (uint16_t)(prescaler - 1));
+  _info("TIM%u PCLK: %" PRIu32 " prescaler: %" PRIu32 " period: %" PRIu32
+        " high: %" PRIu32 " guard: %" PRIu32 "\n",
+        priv->timid, priv->pclk, presc, period, high, guard);
 
   return OK;
 }
@@ -1164,12 +1158,9 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
                             const struct pulsecount_info_s *info)
 {
   struct stm32_tim_s *priv = (struct stm32_tim_s *)dev;
+  struct stm32_train_s train;
   irqstate_t flags;
-  uint64_t   cycles;
-  uint64_t   guard;
-  ub16_t     duty    = 0;
-  uint8_t    channel = 0;
-  int        ret     = OK;
+  int ret;
 
   /* If we got here then the timer instance supports pulsecount output. */
 
@@ -1180,12 +1171,11 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
           priv->timid, priv->channel.channel, info->high_ns,
           info->low_ns, info->count);
 
-  DEBUGASSERT(pulsecount_frequency(info) > 0 && info->count > 0);
-
-  /* Channel specific setup */
-
-  duty    = pulsecount_duty(info);
-  channel = priv->channel.channel;
+  ret = pulsecount_timing(priv, info, &train);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   flags = enter_critical_section();
 
@@ -1197,57 +1187,18 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
   pulsecount_putreg(priv, STM32_GTIM_DIER_OFFSET, 0);
   pulsecount_putreg(priv, STM32_GTIM_SR_OFFSET, 0);
 
-  /* Set timer frequency */
-
-  ret = pulsecount_frequency_update(dev, pulsecount_frequency(info));
-  if (ret < 0)
-    {
-      goto errout;
-    }
-
-  /* Update duty cycle */
-
-  ret = pulsecount_duty_update(dev, channel, duty);
-  if (ret < 0)
-    {
-      goto errout;
-    }
-
-  /* The number of pulses in the guard time, from the period in cycles of
-   * the timer input clock.  The repetition counter has to hold two of
-   * them.
-   */
-
-  cycles = ((uint64_t)pulsecount_getreg(priv, STM32_GTIM_PSC_OFFSET) + 1) *
-           ((uint64_t)pulsecount_getreg(priv, STM32_GTIM_ARR_OFFSET) + 1);
-  guard  = ((uint64_t)priv->pclk * PULSECOUNT_GUARD_USEC / USEC_PER_SEC +
-            cycles - 1) / cycles;
-
-  if (guard < 1)
-    {
-      guard = 1;
-    }
-  else if (guard > ATIM_RCR_REP_MAX / 2)
-    {
-      guard = ATIM_RCR_REP_MAX / 2;
-    }
-
-  priv->guard     = guard;
-  priv->remaining = info->count;
-
   /* Start the pulse train */
 
-  pulsecount_launch(priv);
+  pulsecount_launch(priv, &train);
 
   /* And enable timer interrupts at the NVIC */
 
   up_enable_irq(priv->irq);
 
-  pulsecount_dumpregs(dev, "After starting");
-
-errout:
   leave_critical_section(flags);
-  return ret;
+
+  pulsecount_dumpregs(dev, "After starting");
+  return OK;
 }
 
 /****************************************************************************
@@ -1408,15 +1359,24 @@ static uint32_t pulsecount_batch(uint32_t remaining, uint32_t guard)
  * Name: pulsecount_launch
  *
  * Description:
- *   Start the stopped timer on a pulse train of priv->remaining pulses.
- *   The prescaler, period and compare registers hold the timing of the
- *   train.
+ *   Start the stopped timer on a pulse train.
  *
  ****************************************************************************/
 
-static void pulsecount_launch(struct stm32_tim_s *priv)
+static void pulsecount_launch(struct stm32_tim_s *priv,
+                              const struct stm32_train_s *train)
 {
   uint32_t batch;
+
+  /* The timing of the train */
+
+  pulsecount_putreg(priv, STM32_GTIM_PSC_OFFSET, train->psc);
+  pulsecount_putreg(priv, STM32_GTIM_ARR_OFFSET, train->arr);
+  pulsecount_ccr_update((struct pulsecount_lowerhalf_s *)priv,
+                        priv->channel.channel, train->ccr);
+
+  priv->guard     = train->guard;
+  priv->remaining = train->count;
 
   /* The first batch.  The update event generated here loads the prescaler,
    * the period, the compare value and the repetition counter, and puts the
