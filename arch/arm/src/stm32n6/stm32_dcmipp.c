@@ -33,12 +33,17 @@
  * formats and sizes, forwards the other controls to the raw sensor and
  * implements V4L2_CID_EXPOSURE_AUTO and V4L2_CID_AUTO_WHITE_BALANCE.
  *
+ * A monochrome sensor is not demosaiced: the colour matrix copies the pixel
+ * to grey RGB565, or the Y8 pixel packer gives 8-bit grey
+ * (V4L2_PIX_FMT_GREY).
+ *
  * The black level, colour matrix and initial white balance gains come
  * from the board.  The statistics unit averages R, G and B after the
  * demosaicing over the whole frame.  From these means a
  * worker adjusts the sensor exposure time and gain towards a target
  * luminance (CONFIG_STM32_DCMIPP_AE) and the red and blue gains for a grey
- * world (CONFIG_STM32_DCMIPP_AWB).
+ * world (CONFIG_STM32_DCMIPP_AWB).  A monochrome sensor has only the
+ * automatic exposure, from the mean of the pixel.
  */
 
 /****************************************************************************
@@ -90,6 +95,10 @@
 #define DCMIPP_DM_LINEV          0
 #define DCMIPP_DM_LINEH          0
 #define DCMIPP_DM_EDGE           0
+
+/* Bayer order of a monochrome sensor */
+
+#define DCMIPP_BAYER_MONO        0xff
 
 #if defined(CONFIG_STM32_DCMIPP_AE) || defined(CONFIG_STM32_DCMIPP_AWB)
 #  define HAVE_DCMIPP_AUTO
@@ -160,10 +169,11 @@ struct stm32_dcmipp_s
   struct imgdata_s data;              /* Must be first */
   struct imgsensor_s isp;             /* Sensor seen by V4L2 */
   FAR const char *ispname;
-  FAR imgsensor_mipi_csi_mode_t *ispmodes; /* Sensor frames as RGB565 */
+  FAR imgsensor_mipi_csi_mode_t *ispmodes; /* Sensor frames as RGB565, Y8 */
   FAR struct v4l2_frmsizeenum *frmsizes;
   FAR struct imgsensor_s *sensor;     /* Raw sensor */
   FAR const struct stm32_dcmipp_config_s *config;
+  bool mono;                          /* Monochrome sensor */
   imgdata_capture_t callback;         /* Frame completion callback */
   FAR void *arg;                      /* Callback argument */
   struct work_s stopwork;             /* Stop requested in the interrupt */
@@ -282,13 +292,17 @@ static const struct imgsensor_ops_s g_dcmipp_isp_ops =
   .set_value              = dcmipp_isp_set_value,
 };
 
-/* Pipe1 output format */
+/* Pipe1 output formats: RGB565 or, from a monochrome sensor, 8-bit grey */
 
 static const struct v4l2_fmtdesc g_dcmipp_fmtdescs[] =
 {
   {
     .pixelformat = V4L2_PIX_FMT_RGB565,
     .description = "RGB565",
+  },
+  {
+    .pixelformat = V4L2_PIX_FMT_GREY,
+    .description = "Y8",
   },
 };
 
@@ -387,13 +401,29 @@ static void dcmipp_setwb(FAR const uint16_t *gain)
  * Name: dcmipp_configisp
  *
  * Description:
- *   Program the static pipe1 image processing.
+ *   Program the static pipe1 image processing.  A monochrome pixel is not
+ *   demosaiced: it stays on the green lane and the colour matrix copies it
+ *   to red and blue, which gives grey RGB.
  *
  ****************************************************************************/
 
 static void dcmipp_configisp(FAR const struct stm32_dcmipp_config_s *cfg,
                              uint8_t bayer)
 {
+  static const int16_t greyccm[3][3] =
+  {
+    {
+      0, 256, 0
+    },
+    {
+      0, 256, 0
+    },
+    {
+      0, 256, 0
+    }
+  };
+
+  FAR const int16_t (*ccm)[3] = cfg->ccm;
   uint32_t regval;
 
   /* Black level */
@@ -414,25 +444,30 @@ static void dcmipp_configisp(FAR const struct stm32_dcmipp_config_s *cfg,
 
   /* Demosaicing */
 
-  putreg32(DCMIPP_P1DMCR_ENABLE |
-           ((uint32_t)bayer << DCMIPP_P1DMCR_TYPE_SHIFT) |
-           (DCMIPP_DM_PEAK << DCMIPP_P1DMCR_PEAK_SHIFT) |
-           (DCMIPP_DM_LINEV << DCMIPP_P1DMCR_LINEV_SHIFT) |
-           (DCMIPP_DM_LINEH << DCMIPP_P1DMCR_LINEH_SHIFT) |
-           ((uint32_t)DCMIPP_DM_EDGE << DCMIPP_P1DMCR_EDGE_SHIFT),
-           STM32_DCMIPP_P1DMCR);
+  if (bayer == DCMIPP_BAYER_MONO)
+    {
+      putreg32(0, STM32_DCMIPP_P1DMCR);
+      ccm = greyccm;
+    }
+  else
+    {
+      putreg32(DCMIPP_P1DMCR_ENABLE |
+               ((uint32_t)bayer << DCMIPP_P1DMCR_TYPE_SHIFT) |
+               (DCMIPP_DM_PEAK << DCMIPP_P1DMCR_PEAK_SHIFT) |
+               (DCMIPP_DM_LINEV << DCMIPP_P1DMCR_LINEV_SHIFT) |
+               (DCMIPP_DM_LINEH << DCMIPP_P1DMCR_LINEH_SHIFT) |
+               ((uint32_t)DCMIPP_DM_EDGE << DCMIPP_P1DMCR_EDGE_SHIFT),
+               STM32_DCMIPP_P1DMCR);
+    }
 
   /* Colour correction matrix, no offsets and no clamping */
 
-  putreg32(dcmipp_coef(cfg->ccm[0][0], cfg->ccm[0][1]),
-           STM32_DCMIPP_P1CCRR1);
-  putreg32(dcmipp_coef(cfg->ccm[0][2], 0), STM32_DCMIPP_P1CCRR2);
-  putreg32(dcmipp_coef(cfg->ccm[1][0], cfg->ccm[1][1]),
-           STM32_DCMIPP_P1CCGR1);
-  putreg32(dcmipp_coef(cfg->ccm[1][2], 0), STM32_DCMIPP_P1CCGR2);
-  putreg32(dcmipp_coef(cfg->ccm[2][0], cfg->ccm[2][1]),
-           STM32_DCMIPP_P1CCBR1);
-  putreg32(dcmipp_coef(cfg->ccm[2][2], 0), STM32_DCMIPP_P1CCBR2);
+  putreg32(dcmipp_coef(ccm[0][0], ccm[0][1]), STM32_DCMIPP_P1CCRR1);
+  putreg32(dcmipp_coef(ccm[0][2], 0), STM32_DCMIPP_P1CCRR2);
+  putreg32(dcmipp_coef(ccm[1][0], ccm[1][1]), STM32_DCMIPP_P1CCGR1);
+  putreg32(dcmipp_coef(ccm[1][2], 0), STM32_DCMIPP_P1CCGR2);
+  putreg32(dcmipp_coef(ccm[2][0], ccm[2][1]), STM32_DCMIPP_P1CCBR1);
+  putreg32(dcmipp_coef(ccm[2][2], 0), STM32_DCMIPP_P1CCBR2);
   putreg32(DCMIPP_P1CCCR_ENABLE, STM32_DCMIPP_P1CCCR);
 
   /* Gamma */
@@ -447,6 +482,10 @@ static void dcmipp_configisp(FAR const struct stm32_dcmipp_config_s *cfg,
  * Description:
  *   Average R, G and B after the demosaicing over the whole sensor frame
  *   (average metering).  The 24-bit sums / 256 hold a full 5 MP frame.
+ *   Without demosaicing the post-demosaicing green of a monochrome pixel
+ *   is not its value (it falls as the pixel saturates), so all three
+ *   average the post-demosaicing luminance, which is the pixel after the
+ *   black level, and the luminance in dcmipp_ae() is the pixel mean.
  *
  ****************************************************************************/
 
@@ -461,12 +500,15 @@ static void dcmipp_configstats(FAR struct stm32_dcmipp_s *priv,
            (height << DCMIPP_P1STSZR_VSIZE_SHIFT) | DCMIPP_P1STSZR_CROPEN,
            STM32_DCMIPP_P1STSZR);
 
-  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_SRC_POSTR |
-           DCMIPP_P1STCR_AVER_ALL, STM32_DCMIPP_P1ST1CR);
-  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_SRC_POSTG |
-           DCMIPP_P1STCR_AVER_ALL, STM32_DCMIPP_P1ST2CR);
-  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_SRC_POSTB |
-           DCMIPP_P1STCR_AVER_ALL, STM32_DCMIPP_P1ST3CR);
+  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_AVER_ALL |
+           (priv->mono ? DCMIPP_P1STCR_SRC_POSTL : DCMIPP_P1STCR_SRC_POSTR),
+           STM32_DCMIPP_P1ST1CR);
+  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_AVER_ALL |
+           (priv->mono ? DCMIPP_P1STCR_SRC_POSTL : DCMIPP_P1STCR_SRC_POSTG),
+           STM32_DCMIPP_P1ST2CR);
+  putreg32(DCMIPP_P1STCR_ENABLE | DCMIPP_P1STCR_AVER_ALL |
+           (priv->mono ? DCMIPP_P1STCR_SRC_POSTL : DCMIPP_P1STCR_SRC_POSTB),
+           STM32_DCMIPP_P1ST3CR);
 
   priv->statpixels = width * height;
 }
@@ -1215,7 +1257,8 @@ static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
  * Name: dcmipp_rawfmt
  *
  * Description:
- *   Bayer order and bits per pixel of a raw sensor fourcc.
+ *   Bayer order and bits per pixel of a raw sensor fourcc.  A monochrome
+ *   fourcc has the order DCMIPP_BAYER_MONO.
  *
  ****************************************************************************/
 
@@ -1224,6 +1267,12 @@ static int dcmipp_rawfmt(uint32_t fourcc, FAR uint8_t *bayer,
 {
   switch (fourcc)
     {
+      case V4L2_PIX_FMT_GREY:
+      case V4L2_PIX_FMT_Y10:
+      case V4L2_PIX_FMT_Y12:
+        *bayer = DCMIPP_BAYER_MONO;
+        break;
+
       case V4L2_PIX_FMT_SRGGB8:
       case V4L2_PIX_FMT_SRGGB10:
       case V4L2_PIX_FMT_SRGGB12:
@@ -1258,6 +1307,7 @@ static int dcmipp_rawfmt(uint32_t fourcc, FAR uint8_t *bayer,
       case V4L2_PIX_FMT_SGRBG8:
       case V4L2_PIX_FMT_SGBRG8:
       case V4L2_PIX_FMT_SBGGR8:
+      case V4L2_PIX_FMT_GREY:
         *bpp = 8;
         break;
 
@@ -1265,6 +1315,7 @@ static int dcmipp_rawfmt(uint32_t fourcc, FAR uint8_t *bayer,
       case V4L2_PIX_FMT_SGRBG10:
       case V4L2_PIX_FMT_SGBRG10:
       case V4L2_PIX_FMT_SBGGR10:
+      case V4L2_PIX_FMT_Y10:
         *bpp = 10;
         break;
 
@@ -1313,6 +1364,42 @@ dcmipp_findmode(FAR struct stm32_dcmipp_s *priv, uint32_t width,
     }
 
   return best;
+}
+
+/****************************************************************************
+ * Name: dcmipp_bypp
+ *
+ * Description:
+ *   Bytes per pixel of an output format.
+ *
+ ****************************************************************************/
+
+static uint32_t dcmipp_bypp(uint32_t pixelformat)
+{
+  return pixelformat == V4L2_PIX_FMT_GREY ? 1 : 2;
+}
+
+/****************************************************************************
+ * Name: dcmipp_selectmode
+ *
+ * Description:
+ *   The raw sensor mode that delivers an output format and size, or NULL.
+ *   RGB565, and Y8 from a monochrome sensor, are any size that pipe1 can
+ *   scale to.
+ *
+ ****************************************************************************/
+
+static FAR const imgsensor_mipi_csi_mode_t *
+dcmipp_selectmode(FAR struct stm32_dcmipp_s *priv, uint32_t pixelformat,
+                  uint32_t width, uint32_t height)
+{
+  if (pixelformat == V4L2_PIX_FMT_RGB565 ||
+      (pixelformat == V4L2_PIX_FMT_GREY && priv->mono))
+    {
+      return dcmipp_findmode(priv, width, height);
+    }
+
+  return NULL;
 }
 
 /****************************************************************************
@@ -1485,7 +1572,8 @@ static int dcmipp_set_buf(FAR struct imgdata_s *data,
   int ret;
 
   framesize = datafmts[IMGDATA_FMT_MAIN].width *
-              datafmts[IMGDATA_FMT_MAIN].height * 2;
+              datafmts[IMGDATA_FMT_MAIN].height *
+              dcmipp_bypp(datafmts[IMGDATA_FMT_MAIN].pixelformat);
 
   /* The buffer must be cache-line aligned so that the cache maintenance
    * cannot touch unrelated data.
@@ -1529,15 +1617,11 @@ static int dcmipp_validate_frame_setting(FAR struct imgdata_s *data,
     }
 
   fmt = &datafmts[IMGDATA_FMT_MAIN];
-  if (fmt->pixelformat != V4L2_PIX_FMT_RGB565)
-    {
-      return -EINVAL;
-    }
 
   /* The line pitch must be a multiple of 16 bytes */
 
-  mode = (fmt->width & 7) != 0 ? NULL :
-         dcmipp_findmode(priv, fmt->width, fmt->height);
+  mode = (fmt->width * dcmipp_bypp(fmt->pixelformat) & 15) != 0 ? NULL :
+         dcmipp_selectmode(priv, fmt->pixelformat, fmt->width, fmt->height);
   if (mode == NULL || dcmipp_getlink(priv, mode, interval, &csi) < 0)
     {
       return -EINVAL;
@@ -1547,7 +1631,8 @@ static int dcmipp_validate_frame_setting(FAR struct imgdata_s *data,
    * one.
    */
 
-  if ((fmt->width * fmt->height * 2) % ARMV8M_DCACHE_LINESIZE != 0)
+  if ((fmt->width * fmt->height * dcmipp_bypp(fmt->pixelformat)) %
+      ARMV8M_DCACHE_LINESIZE != 0)
     {
       return -EINVAL;
     }
@@ -1580,7 +1665,9 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
       return ret;
     }
 
-  if (priv->q.n == 0 || priv->framesize != fmt->width * fmt->height * 2)
+  if (priv->q.n == 0 ||
+      priv->framesize != fmt->width * fmt->height *
+                         dcmipp_bypp(fmt->pixelformat))
     {
       return -EINVAL;
     }
@@ -1589,7 +1676,7 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
 
   dcmipp_flushstop(priv);
 
-  mode = dcmipp_findmode(priv, fmt->width, fmt->height);
+  mode = dcmipp_selectmode(priv, fmt->pixelformat, fmt->width, fmt->height);
   ret  = dcmipp_getlink(priv, mode, interval, &csi);
   if (ret < 0)
     {
@@ -1604,8 +1691,11 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
 
   dcmipp_configscaler(mode->width, mode->height, fmt->width, fmt->height);
 
-  putreg32(DCMIPP_P1PPCR_FORMAT_RGB565, STM32_DCMIPP_P1PPCR);
-  putreg32(fmt->width * 2, STM32_DCMIPP_P1PPM0PR);
+  putreg32(fmt->pixelformat == V4L2_PIX_FMT_GREY ?
+           DCMIPP_P1PPCR_FORMAT_Y8 : DCMIPP_P1PPCR_FORMAT_RGB565,
+           STM32_DCMIPP_P1PPCR);
+  putreg32(fmt->width * dcmipp_bypp(fmt->pixelformat),
+           STM32_DCMIPP_P1PPM0PR);
 
 #ifdef HAVE_DCMIPP_AUTO
   dcmipp_autostart(priv);
@@ -1693,7 +1783,7 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
  * Name: dcmipp_isp_sensorfmt
  *
  * Description:
- *   Replace the pipe1 output format by the raw sensor frame.
+ *   Replace the output format by the raw sensor frame.
  *
  ****************************************************************************/
 
@@ -1704,14 +1794,14 @@ static int dcmipp_isp_sensorfmt(FAR struct stm32_dcmipp_s *priv,
 {
   FAR const imgsensor_mipi_csi_mode_t *mode;
 
-  if (nr_datafmts != 1 || fmts == NULL ||
-      fmts[IMGSENSOR_FMT_MAIN].pixelformat != V4L2_PIX_FMT_RGB565)
+  if (nr_datafmts != 1 || fmts == NULL)
     {
       return -EINVAL;
     }
 
-  mode = dcmipp_findmode(priv, fmts[IMGSENSOR_FMT_MAIN].width,
-                         fmts[IMGSENSOR_FMT_MAIN].height);
+  mode = dcmipp_selectmode(priv, fmts[IMGSENSOR_FMT_MAIN].pixelformat,
+                           fmts[IMGSENSOR_FMT_MAIN].width,
+                           fmts[IMGSENSOR_FMT_MAIN].height);
   if (mode == NULL)
     {
       return -EINVAL;
@@ -1836,6 +1926,8 @@ static int
 dcmipp_isp_get_supported_value(FAR struct imgsensor_s *sensor, uint32_t id,
                                FAR imgsensor_supported_value_t *val)
 {
+  int ret = OK;
+
   switch (id)
     {
 #ifdef CONFIG_STM32_DCMIPP_AE
@@ -1845,22 +1937,25 @@ dcmipp_isp_get_supported_value(FAR struct imgsensor_s *sensor, uint32_t id,
         val->u.range.maximum       = IMGSENSOR_EXPOSURE_MANUAL;
         val->u.range.step          = 1;
         val->u.range.default_value = IMGSENSOR_EXPOSURE_AUTO;
-        return OK;
+        break;
 #endif
 
 #ifdef CONFIG_STM32_DCMIPP_AWB
       case IMGSENSOR_ID_AUTO_WHITE_BALANCE:
         val->type                  = IMGSENSOR_CTRL_TYPE_BOOLEAN;
         val->u.range.minimum       = 0;
-        val->u.range.maximum       = 1;
+        val->u.range.maximum       = g_dcmipp.mono ? 0 : 1;
         val->u.range.step          = 1;
-        val->u.range.default_value = 1;
-        return OK;
+        val->u.range.default_value = g_dcmipp.mono ? 0 : 1;
+        break;
 #endif
 
       default:
-        return IMGSENSOR_GET_SUPPORTED_VALUE(g_dcmipp.sensor, id, val);
+        ret = IMGSENSOR_GET_SUPPORTED_VALUE(g_dcmipp.sensor, id, val);
+        break;
     }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -1935,6 +2030,11 @@ static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
 
 #ifdef CONFIG_STM32_DCMIPP_AWB
       case IMGSENSOR_ID_AUTO_WHITE_BALANCE:
+        if (g_dcmipp.mono && value.value32 != 0)
+          {
+            return -EINVAL;
+          }
+
         g_dcmipp.awbauto = value.value32 != 0;
         return OK;
 #endif
@@ -1984,10 +2084,11 @@ int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
 
   /* QVGA, VGA and the sizes of the raw sensor modes; any size accepted by
    * dcmipp_validate_frame_setting() can be set.  Each raw mode is delivered
-   * as RGB565 and scaled to any smaller size.
+   * as RGB565 and scaled to any smaller size; a monochrome mode also as
+   * Y8.
    */
 
-  priv->ispmodes = kmm_zalloc(sensor->mipi_csi_modes_num *
+  priv->ispmodes = kmm_zalloc(sensor->mipi_csi_modes_num * 2 *
                               sizeof(*priv->ispmodes));
   priv->frmsizes = kmm_zalloc((sensor->mipi_csi_modes_num + 2) *
                               sizeof(*priv->frmsizes));
@@ -2012,11 +2113,20 @@ int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
           continue;
         }
 
+      priv->mono = bayer == DCMIPP_BAYER_MONO;
+
       priv->ispmodes[nmodes].pixelformat = V4L2_PIX_FMT_RGB565;
       priv->ispmodes[nmodes].width       = raw->width;
       priv->ispmodes[nmodes].height      = raw->height;
       priv->ispmodes[nmodes].interval    = raw->interval;
       nmodes++;
+
+      if (priv->mono)
+        {
+          priv->ispmodes[nmodes] = priv->ispmodes[nmodes - 1];
+          priv->ispmodes[nmodes].pixelformat = V4L2_PIX_FMT_GREY;
+          nmodes++;
+        }
 
       for (j = 0; j < nsizes; j++)
         {
@@ -2041,6 +2151,12 @@ int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
       goto errout;
     }
 
+  /* The automatic white balance needs a colour sensor */
+
+#ifdef CONFIG_STM32_DCMIPP_AWB
+  priv->awbauto = !priv->mono;
+#endif
+
   for (i = 0; i < nsizes; i++)
     {
       priv->frmsizes[i].type = V4L2_FRMSIZE_TYPE_DISCRETE;
@@ -2053,7 +2169,7 @@ int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
     }
 
   priv->isp.ops                = &g_dcmipp_isp_ops;
-  priv->isp.fmtdescs_num       = nitems(g_dcmipp_fmtdescs);
+  priv->isp.fmtdescs_num       = priv->mono ? 2 : 1;
   priv->isp.fmtdescs           = g_dcmipp_fmtdescs;
   priv->isp.frmsizes_num       = nsizes;
   priv->isp.frmsizes           = priv->frmsizes;
