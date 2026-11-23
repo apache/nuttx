@@ -1193,6 +1193,12 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
 
   outputs = pulsecount_outputs_from_channels(priv, channel);
 
+  /* Enable the main output: it is switched off at the end of every pulse
+   * train.
+   */
+
+  pulsecount_moe_enable(dev, true);
+
   /* Enable output */
 
   ret = pulsecount_outputs_enable(dev, outputs, true);
