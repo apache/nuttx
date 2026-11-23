@@ -60,7 +60,8 @@
 struct stm32_dcmipp_config_s
 {
   uint8_t  blacklevel;     /* Black level subtracted (8-bit scale) */
-  uint16_t gain[3];        /* R, G, B white balance gains, 128 = 1.0 */
+  uint16_t gain[3];        /* R, G, B white balance gains, 128 = 1.0;
+                            * a monochrome sensor uses the green gain */
   int16_t  ccm[3][3];      /* Colour correction matrix, 256 = 1.0 */
   bool     gamma;          /* Enable the gamma correction */
   uint8_t  gainsteps;      /* Sensor gain steps doubling the gain (AE),
