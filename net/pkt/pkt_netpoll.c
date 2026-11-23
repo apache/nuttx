@@ -211,11 +211,6 @@ int pkt_pollsetup(FAR struct socket *psock, FAR struct pollfd_s *fds)
     }
 
   dev = pkt_find_device(conn);
-  if (dev == NULL)
-    {
-      nerr("ERROR: No device found for PKT connection\n");
-      return -ENODEV;
-    }
 
   conn_dev_lock(&conn->sconn, dev);
 
@@ -231,9 +226,18 @@ int pkt_pollsetup(FAR struct socket *psock, FAR struct pollfd_s *fds)
         }
     }
 
+  /* Get the device that will provide the NETDEV_DOWN event.
+   * NOTE: in the event that the socket is not bound to a device yet, the
+   * dev value will be NULL and there will be no NETDEV_DOWN notifications.
+   * Data events are still reported once the socket is bound because the
+   * callback is linked into the connection list.
+   */
+
+  info->dev = dev;
+
   /* Allocate a PKT callback structure */
 
-  cb = pkt_callback_alloc(dev, conn);
+  cb = pkt_callback_alloc(info->dev, conn);
   if (cb == NULL)
     {
       ret = -EBUSY;
@@ -346,21 +350,19 @@ int pkt_pollteardown(FAR struct socket *psock, FAR struct pollfd_s *fds)
       return -EINVAL;
     }
 
-  dev = pkt_find_device(conn);
-  if (dev == NULL)
-    {
-      nerr("ERROR: No device found for PKT connection\n");
-      return -ENODEV;
-    }
-
-  conn_dev_lock(&conn->sconn, dev);
-
   /* Recover the socket descriptor poll state info from the poll structure */
 
   info = (FAR struct pkt_poll_s *)fds->priv;
   DEBUGASSERT(info->fds != NULL && info->cb != NULL);
   if (info != NULL)
     {
+      /* Use the device saved at setup time, the socket may have been bound
+       * to a device since then.
+       */
+
+      dev = info->dev;
+      conn_dev_lock(&conn->sconn, dev);
+
       /* Release the callback */
 
       pkt_callback_free(dev, conn, info->cb);
@@ -372,9 +374,8 @@ int pkt_pollteardown(FAR struct socket *psock, FAR struct pollfd_s *fds)
       /* Then free the poll info container */
 
       info->conn = NULL;
+      conn_dev_unlock(&conn->sconn, dev);
     }
-
-  conn_dev_unlock(&conn->sconn, dev);
 
   return OK;
 }
