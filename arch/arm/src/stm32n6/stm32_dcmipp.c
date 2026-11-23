@@ -840,8 +840,9 @@ static void dcmipp_autostart(FAR struct stm32_dcmipp_s *priv)
  * Name: dcmipp_configscaler
  *
  * Description:
- *   Scale the sensor frame to the output size: decimate by powers of two
- *   until the remaining ratio fits the downsizer.
+ *   Scale the sensor frame to the output size: crop its centre to the
+ *   output aspect ratio, then decimate by powers of two until the
+ *   remaining ratio fits the downsizer.
  *
  ****************************************************************************/
 
@@ -850,16 +851,31 @@ static void dcmipp_configscaler(uint32_t srcw, uint32_t srch,
 {
   uint32_t hdec = 0;
   uint32_t vdec = 0;
+  uint32_t hstart = 0;
+  uint32_t vstart = 0;
   uint32_t hratio;
   uint32_t vratio;
   uint32_t hdiv;
   uint32_t vdiv;
 
-  /* Crop to the sensor frame, so that extra lines or columns sent by the
-   * sensor never reach the memory.
+  /* The crop also keeps extra lines or columns sent by the sensor out of
+   * the memory.
    */
 
-  putreg32(0, STM32_DCMIPP_P1CRSTR);
+  if (srcw * height > width * srch)
+    {
+      hstart = (srcw - srch * width / height) / 2;
+      srcw   = srch * width / height;
+    }
+  else
+    {
+      vstart = (srch - srcw * height / width) / 2;
+      srch   = srcw * height / width;
+    }
+
+  putreg32((hstart << DCMIPP_P1CRSTR_HSTART_SHIFT) |
+           (vstart << DCMIPP_P1CRSTR_VSTART_SHIFT),
+           STM32_DCMIPP_P1CRSTR);
   putreg32((srcw << DCMIPP_P1CRSZR_HSIZE_SHIFT) |
            (srch << DCMIPP_P1CRSZR_VSIZE_SHIFT) | DCMIPP_P1CRSZR_ENABLE,
            STM32_DCMIPP_P1CRSZR);
