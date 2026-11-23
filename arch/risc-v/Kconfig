@@ -639,6 +639,34 @@ config ARCH_RV_ISA_C
 	bool
 	default n
 
+config ARCH_RV_ISA_ZBA
+	bool "Zba address generation extension"
+	default n
+	---help---
+		Enable RISC-V Zba extension. Provides sh1add, sh2add, sh3add
+		instructions for address computation acceleration.
+
+config ARCH_RV_ISA_ZBB
+	bool "Zbb basic bit-manipulation extension"
+	default n
+	---help---
+		Enable RISC-V Zbb extension. Provides clz, ctz, cpop, rev8,
+		orc.b, min, max and other bit-manipulation instructions.
+
+config ARCH_RV_ISA_ZBS
+	bool "Zbs single-bit operation extension"
+	default n
+	---help---
+		Enable RISC-V Zbs extension. Provides bset, bclr, binv, bext
+		instructions for single-bit operations.
+
+config ARCH_RV_ISA_ZBC
+	bool "Zbc carry-less multiplication extension"
+	default n
+	---help---
+		Enable RISC-V Zbc extension. Provides clmul, clmulh, clmulr
+		instructions for CRC and cryptographic acceleration.
+
 config ARCH_RV_ISA_V
 	bool
 	default n
