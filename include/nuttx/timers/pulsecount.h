@@ -40,6 +40,7 @@
 #include <nuttx/compiler.h>
 #include <nuttx/clock.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <fixedmath.h>
 
@@ -66,19 +67,32 @@
  *   completes.  That blocking behavior can be overridden by opening the
  *   device with O_NONBLOCK.
  *
+ *   If a pulse train is running and the lower half can queue pulse trains,
+ *   the configured train is queued:  it follows the running train at a
+ *   pulse boundary, without a missing or an extra pulse.  One train can be
+ *   queued at a time; the command fails with EAGAIN while one is queued.
+ *   poll() reports POLLOUT when the command can be accepted.  With a lower
+ *   half that cannot queue, the command does nothing while a train runs.
+ *
  *   ioctl argument: None.
  *
- * PULSECOUNTIOC_STOP - Stop pulse generation and return immediately.
+ * PULSECOUNTIOC_STOP - Stop pulse generation and return immediately.  A
+ *   queued pulse train is dropped.
  *
  *   TODO: Support cancelling a blocking PULSECOUNTIOC_START.
  *
  *   ioctl argument: None.
+ *
+ * PULSECOUNTIOC_GETSTATUS - Get the state of the pulse generation.
+ *
+ *   ioctl argument: A writable reference to struct pulsecount_status_s.
  */
 
 #define PULSECOUNTIOC_SETCHARACTERISTICS _PULSECOUNTIOC(1)
 #define PULSECOUNTIOC_GETCHARACTERISTICS _PULSECOUNTIOC(2)
 #define PULSECOUNTIOC_START              _PULSECOUNTIOC(3)
 #define PULSECOUNTIOC_STOP               _PULSECOUNTIOC(4)
+#define PULSECOUNTIOC_GETSTATUS          _PULSECOUNTIOC(5)
 
 /****************************************************************************
  * Public Types
@@ -89,6 +103,12 @@ struct pulsecount_info_s
   uint32_t high_ns;        /* Pulse high time in nanoseconds */
   uint32_t low_ns;         /* Pulse low time in nanoseconds */
   uint32_t count;          /* Number of pulses to generate */
+};
+
+struct pulsecount_status_s
+{
+  bool started;            /* True: pulse output is active */
+  bool queued;             /* True: a pulse train waits for the active one */
 };
 
 /****************************************************************************
@@ -148,6 +168,19 @@ struct pulsecount_ops_s
 
   CODE int (*ioctl)(FAR struct pulsecount_lowerhalf_s *dev,
                     int cmd, unsigned long arg);
+
+  /* Queue a pulse train behind the one that is running.  This method is
+   * optional.  It is called between start() and the completion or stop()
+   * only, with interrupts disabled.  The lower half generates the queued
+   * train after the last pulse of the running one, with the pulse period
+   * unbroken where it can, and calls pulsecount_next() with the handle
+   * given to start() when the queued train begins, at which point another
+   * train can be queued.  pulsecount_expired() is called after the last
+   * train.  The method returns -EAGAIN if a train is queued already.
+   */
+
+  CODE int (*queue)(FAR struct pulsecount_lowerhalf_s *dev,
+                    FAR const struct pulsecount_info_s *info);
 };
 
 struct pulsecount_lowerhalf_s
@@ -177,6 +210,13 @@ int pulsecount_register(FAR const char *path,
  */
 
 void pulsecount_expired(FAR void *handle);
+
+/* This callback is called by the lower half when a queued pulse train has
+ * begun.  The handle must be the value passed to the lower half start()
+ * method.
+ */
+
+void pulsecount_next(FAR void *handle);
 
 #ifdef __cplusplus
 }

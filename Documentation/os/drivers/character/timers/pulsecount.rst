@@ -46,6 +46,7 @@ The driver is controlled through ``ioctl`` commands:
 - ``PULSECOUNTIOC_GETCHARACTERISTICS``
 - ``PULSECOUNTIOC_START``
 - ``PULSECOUNTIOC_STOP``
+- ``PULSECOUNTIOC_GETSTATUS``
 
 Pulse Characteristics
 =====================
@@ -85,7 +86,68 @@ pulse count completes.  Open the device with ``O_NONBLOCK`` to start the
 pulse train and return immediately.
 
 ``PULSECOUNTIOC_STOP`` stops pulse generation before the count completes.
+A queued pulse train is dropped.
 TODO: support cancelling a blocking ``PULSECOUNTIOC_START``.
+
+Queueing Pulse Trains
+=====================
+
+A pulse train with a rate that changes, the ramp of a stepper motor for
+example, is a sequence of trains with different timings that must follow
+each other without a missing or an extra pulse.  A lower half that provides
+the ``queue`` method supports this.  With such a lower half and the device
+opened with ``O_NONBLOCK``:
+
+- ``PULSECOUNTIOC_SETCHARACTERISTICS`` only stores the characteristics, it
+  has no effect on a running pulse train.
+- ``PULSECOUNTIOC_START`` while a pulse train is running queues the stored
+  train.  It begins when the last pulse of the running train has completed.
+- One train can be queued.  ``PULSECOUNTIOC_START`` fails with ``EAGAIN``
+  while a train is queued, until that train has begun.
+- ``poll()`` reports ``POLLOUT`` when ``PULSECOUNTIOC_START`` is accepted:
+  no train is running, or one is running and none is queued.
+
+.. code-block:: c
+
+   fd = open("/dev/pulsecount0", O_RDONLY | O_NONBLOCK);
+
+   for (i = 0; i < ntrains; i++)
+     {
+       ioctl(fd, PULSECOUNTIOC_SETCHARACTERISTICS,
+             (unsigned long)((uintptr_t)&info[i]));
+
+       while (ioctl(fd, PULSECOUNTIOC_START, 0) < 0 && errno == EAGAIN)
+         {
+           struct pollfd pfd;
+
+           pfd.fd     = fd;
+           pfd.events = POLLOUT;
+           poll(&pfd, 1, -1);
+         }
+     }
+
+The number of pulses is exact in every case.  Whether the pulse period is
+unbroken where one train ends and the next begins depends on the lower half
+and on when the train is queued: see the documentation of the lower half.
+A train that is queued after the running one has completed is started as a
+new train.
+
+With a lower half that has no ``queue`` method,
+``PULSECOUNTIOC_SETCHARACTERISTICS`` on a running pulse train applies the
+new characteristics as that lower half implements it, and
+``PULSECOUNTIOC_START`` does nothing while a train is running.
+
+``PULSECOUNTIOC_GETSTATUS`` takes a pointer to
+``struct pulsecount_status_s`` and tells whether pulse output is active and
+whether a pulse train is queued:
+
+.. code-block:: c
+
+   struct pulsecount_status_s
+   {
+     bool started;  /* True: pulse output is active */
+     bool queued;   /* True: a pulse train waits for the active one */
+   };
 
 Example
 =======

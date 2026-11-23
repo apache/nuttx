@@ -55,6 +55,14 @@ config PULSECOUNT
 		hardware will support a fixed pulse count, then this configuration
 		should be set to enable the capability.
 
+config PULSECOUNT_NPOLLWAITERS
+	int "Number of pulse count poll waiters"
+	default 1
+	depends on PULSECOUNT
+	---help---
+		The maximum number of threads that can wait in poll() for the
+		pulse count device to accept a pulse train.
+
 if PWM
 
 config PWM_FREQUENCY_FIXED

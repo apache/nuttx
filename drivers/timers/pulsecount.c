@@ -34,11 +34,14 @@
 #include <unistd.h>
 #include <string.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <assert.h>
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/irq.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/poll.h>
 #include <nuttx/mutex.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/fs/fs.h>
@@ -56,6 +59,8 @@ struct pulsecount_upperhalf_s
                                       * been opened */
   volatile bool started;            /* True: pulse output is active */
   volatile bool waiting;            /* True: a thread is waiting for expiry */
+  volatile bool queued;             /* True: a pulse train waits for the
+                                     * active one */
   mutex_t lock;                     /* Supports mutual exclusion */
   sem_t waitsem;                    /* Waits for finite pulse completion */
   struct pulsecount_info_s info;    /* Pulse output characteristics */
@@ -63,6 +68,10 @@ struct pulsecount_upperhalf_s
   /* Lower half state */
 
   FAR struct pulsecount_lowerhalf_s *dev;
+
+  /* Threads waiting in poll() for a pulse train to be accepted */
+
+  FAR struct pollfd_s *fds[CONFIG_PULSECOUNT_NPOLLWAITERS];
 };
 
 /****************************************************************************
@@ -79,6 +88,8 @@ static int pulsecount_start(FAR struct pulsecount_upperhalf_s *upper,
                             unsigned int oflags);
 static int pulsecount_ioctl(FAR struct file *filep, int cmd,
                             unsigned long arg);
+static int pulsecount_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
+                           bool setup);
 
 /****************************************************************************
  * Private Data
@@ -92,6 +103,8 @@ static const struct file_operations g_pulsecount_fops =
   pulsecount_write,  /* write */
   NULL,              /* seek */
   pulsecount_ioctl,  /* ioctl */
+  NULL,              /* truncate */
+  pulsecount_poll,   /* poll */
 };
 
 /****************************************************************************
@@ -194,6 +207,7 @@ static int pulsecount_start(FAR struct pulsecount_upperhalf_s *upper,
                             unsigned int oflags)
 {
   FAR struct pulsecount_lowerhalf_s *lower;
+  irqstate_t flags;
   int ret = OK;
 
   DEBUGASSERT(upper != NULL);
@@ -205,29 +219,71 @@ static int pulsecount_start(FAR struct pulsecount_upperhalf_s *upper,
       return -EINVAL;
     }
 
-  if (!upper->started)
+  for (; ; )
     {
-      upper->waiting = (oflags & O_NONBLOCK) == 0;
-      upper->started = true;
-
-      ret = lower->ops->start(lower, &upper->info, upper);
-      if (ret == OK)
+      if (!upper->started)
         {
-          while (upper->waiting)
+          upper->waiting = (oflags & O_NONBLOCK) == 0;
+          upper->queued  = false;
+          upper->started = true;
+
+          ret = lower->ops->start(lower, &upper->info, upper);
+          if (ret == OK)
             {
-              ret = nxsem_wait_uninterruptible(&upper->waitsem);
-              if (ret < 0)
+              while (upper->waiting)
                 {
-                  upper->started = false;
-                  upper->waiting = false;
+                  ret = nxsem_wait_uninterruptible(&upper->waitsem);
+                  if (ret < 0)
+                    {
+                      upper->started = false;
+                      upper->waiting = false;
+                    }
                 }
             }
+          else
+            {
+              upper->started = false;
+              upper->waiting = false;
+            }
+
+          break;
         }
-      else
+
+      if (lower->ops->queue == NULL)
         {
-          upper->started = false;
-          upper->waiting = false;
+          /* A pulse train is running and the lower half cannot queue */
+
+          break;
         }
+
+      /* A pulse train is running: queue this one behind it.  The running
+       * train may complete at any time, from the interrupt that calls
+       * pulsecount_expired().
+       */
+
+      flags = enter_critical_section();
+      if (upper->started)
+        {
+          if (upper->queued)
+            {
+              ret = -EAGAIN;
+            }
+          else
+            {
+              ret = lower->ops->queue(lower, &upper->info);
+              if (ret >= 0)
+                {
+                  upper->queued = true;
+                }
+            }
+
+          leave_critical_section(flags);
+          break;
+        }
+
+      /* It has just completed.  Start this train. */
+
+      leave_critical_section(flags);
     }
 
   return ret;
@@ -253,6 +309,7 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
         {
           FAR const struct pulsecount_info_s *info =
             (FAR const struct pulsecount_info_s *)((uintptr_t)arg);
+
           DEBUGASSERT(info != NULL);
 
           if (info->high_ns == 0 || info->low_ns == 0 ||
@@ -266,7 +323,7 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
                           upper->started);
           memcpy(&upper->info, info, sizeof(struct pulsecount_info_s));
 
-          if (upper->started)
+          if (upper->started && lower->ops->queue == NULL)
             {
               ret = lower->ops->start(lower, &upper->info, upper);
             }
@@ -277,6 +334,7 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct pulsecount_info_s *info =
             (FAR struct pulsecount_info_s *)((uintptr_t)arg);
+
           DEBUGASSERT(info != NULL);
 
           memcpy(info, &upper->info, sizeof(struct pulsecount_info_s));
@@ -300,7 +358,25 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
               ret = lower->ops->stop(lower);
               upper->started = false;
               upper->waiting = false;
+              upper->queued  = false;
+              poll_notify(upper->fds, CONFIG_PULSECOUNT_NPOLLWAITERS,
+                          POLLOUT);
             }
+        }
+        break;
+
+      case PULSECOUNTIOC_GETSTATUS:
+        {
+          FAR struct pulsecount_status_s *status =
+            (FAR struct pulsecount_status_s *)((uintptr_t)arg);
+          irqstate_t flags;
+
+          DEBUGASSERT(status != NULL);
+
+          flags = enter_critical_section();
+          status->started = upper->started;
+          status->queued  = upper->queued;
+          leave_critical_section(flags);
         }
         break;
 
@@ -313,6 +389,61 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
     }
 
   nxmutex_unlock(&upper->lock);
+  return ret;
+}
+
+static int pulsecount_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
+                           bool setup)
+{
+  FAR struct inode *inode = filep->f_inode;
+  FAR struct pulsecount_upperhalf_s *upper = inode->i_private;
+  irqstate_t flags;
+  int ret = OK;
+  int i;
+
+  flags = enter_critical_section();
+
+  if (setup)
+    {
+      /* Find an available slot for the poll structure reference */
+
+      for (i = 0; i < CONFIG_PULSECOUNT_NPOLLWAITERS; i++)
+        {
+          if (upper->fds[i] == NULL)
+            {
+              upper->fds[i] = fds;
+              fds->priv     = &upper->fds[i];
+              break;
+            }
+        }
+
+      if (i >= CONFIG_PULSECOUNT_NPOLLWAITERS)
+        {
+          fds->priv = NULL;
+          ret       = -EBUSY;
+          goto errout;
+        }
+
+      /* A pulse train is accepted when none is running, or when one is
+       * running and none is queued behind it.
+       */
+
+      if (!upper->started ||
+          (upper->dev->ops->queue != NULL && !upper->queued))
+        {
+          poll_notify(&fds, 1, POLLOUT);
+        }
+    }
+  else if (fds->priv != NULL)
+    {
+      FAR struct pollfd_s **slot = (FAR struct pollfd_s **)fds->priv;
+
+      *slot     = NULL;
+      fds->priv = NULL;
+    }
+
+errout:
+  leave_critical_section(flags);
   return ret;
 }
 
@@ -355,6 +486,20 @@ void pulsecount_expired(FAR void *handle)
         }
 
       upper->started = false;
+      upper->queued  = false;
+      poll_notify(upper->fds, CONFIG_PULSECOUNT_NPOLLWAITERS, POLLOUT);
+    }
+}
+
+void pulsecount_next(FAR void *handle)
+{
+  FAR struct pulsecount_upperhalf_s *upper =
+    (FAR struct pulsecount_upperhalf_s *)handle;
+
+  if (upper->started)
+    {
+      upper->queued = false;
+      poll_notify(upper->fds, CONFIG_PULSECOUNT_NPOLLWAITERS, POLLOUT);
     }
 }
 
