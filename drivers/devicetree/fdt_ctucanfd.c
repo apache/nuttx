@@ -24,47 +24,12 @@
  * Included Files
  ****************************************************************************/
 
-#include <debug.h>
 #include <errno.h>
-#include <stdbool.h>
 
-#include <nuttx/arch.h>
 #include <nuttx/can/ctucanfd_pci.h>
 #include <nuttx/fdt.h>
 
 #include <libfdt.h>
-
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: ctucanfd_enable_on_this_cpu
- *
- * Description:
- *   Return true if the FDT node's cpu-affinity property matches the
- *   current CPU.  Nodes without the property are enabled on all
- *   cores (no affinity restriction); a present-but-mismatched property
- *   filters the node to its owning core only.  The former is logged as
- *   info (a node that will be enabled by every core), while the
- *   latter is normal multi-core filtering noise and stays silent.
- *
- ****************************************************************************/
-
-static bool ctucanfd_enable_on_this_cpu(FAR const void *fdt, int offset)
-{
-  int len;
-  FAR const fdt32_t *prop = fdt_getprop(fdt, offset, "cpu-affinity", &len);
-
-  if (prop == NULL || len < (int)sizeof(fdt32_t))
-    {
-      caninfo("ctucanfd: FDT node at offset %d has no cpu-affinity "
-              "property\n", offset);
-      return true;
-    }
-
-  return fdt32_to_cpu(*prop) == up_cpu_index();
-}
 
 /****************************************************************************
  * Public Functions
@@ -85,8 +50,7 @@ static bool ctucanfd_enable_on_this_cpu(FAR const void *fdt, int offset)
  *   (compatible with the PCI path and older QEMU builds that do not
  *   emit can-id).
  *
- *   Each node's cpu-affinity property is checked against
- *   up_cpu_index(); only matching nodes are registered.
+ *   A node whose cpu-affinity names another CPU is skipped.
  *
  * Input Parameters:
  *   fdt      - Device tree handle
@@ -114,7 +78,7 @@ int fdt_ctucanfd_devices_register(FAR const void *fdt, int irqbase)
           break;
         }
 
-      if (!ctucanfd_enable_on_this_cpu(fdt, offset))
+      if (!fdt_device_on_this_cpu(fdt, offset))
         {
           continue;
         }

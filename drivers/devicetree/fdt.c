@@ -29,8 +29,10 @@
 #include <errno.h>
 #include <assert.h>
 #include <ctype.h>
+#include <nuttx/arch.h>
 #include <nuttx/compiler.h>
 #include <nuttx/fdt.h>
+#include <nuttx/percpu.h>
 #include <libfdt.h>
 
 /****************************************************************************
@@ -379,6 +381,7 @@ uintptr_t fdt_get_reg_base_by_path(FAR const void *fdt, FAR const char *path)
 bool fdt_device_is_available(FAR const void *fdt, int node)
 {
   FAR const char *status = fdt_getprop(fdt, node, "status", NULL);
+
   if (!status)
     {
       return true;
@@ -390,6 +393,20 @@ bool fdt_device_is_available(FAR const void *fdt, int node)
     }
 
   return false;
+}
+
+bool fdt_device_on_this_cpu(FAR const void *fdt, int node)
+{
+  FAR const fdt32_t *prop;
+  int len;
+
+  prop = fdt_getprop(fdt, node, "cpu-affinity", &len);
+  if (prop == NULL || len < (int)sizeof(fdt32_t))
+    {
+      return true;
+    }
+
+  return fdt32_to_cpu(*prop) == up_this_cpu();
 }
 
 FAR const char *fdt_get_node_label(FAR const void *fdt, int node)
@@ -506,6 +523,7 @@ int fdt_node_index_from_label(FAR const char *node_label, int count)
   for (int i = 0; i < count; i++)
     {
       int number = atoi(&node_label[label_length - i]);
+
       if (number)
         {
           dev_number = number;
@@ -563,7 +581,9 @@ int fdt_load_prop_u32(FAR const void *fdt, int offset,
   DEBUGASSERT(value);
 
   int length;
-  const fdt32_t *pv = fdt_getprop(fdt, offset, property, &length);
+  const fdt32_t *pv;
+
+  pv = fdt_getprop(fdt, offset, property, &length);
   if (!pv)
     {
       return -ENOENT;

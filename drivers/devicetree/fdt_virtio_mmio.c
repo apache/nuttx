@@ -45,7 +45,8 @@
  *
  * Description:
  *   This function is used to register the virtio mmio devices from the
- *   device tree
+ *   device tree.  A device whose node cpu-affinity names another CPU is
+ *   skipped.
  *
  * Input Parameters:
  *   fdt      - Device tree handle
@@ -61,6 +62,7 @@ int fdt_virtio_mmio_devices_register(FAR const void *fdt, int irqbase)
   uintptr_t addr;
   int offset = -1;
   int irqnum;
+  int node;
   int ret;
 
   for (; ; )
@@ -76,6 +78,21 @@ int fdt_virtio_mmio_devices_register(FAR const void *fdt, int irqbase)
       if (addr <= 0 || irqnum < 0)
         {
           return -EINVAL;
+        }
+
+      /* The first available child node describes the device */
+
+      node = fdt_first_subnode(fdt, offset);
+      if (!fdt_device_is_available(fdt, node))
+        {
+          node = -ENOENT;
+        }
+
+      /* No device node: register on every CPU as before */
+
+      if (node >= 0 && !fdt_device_on_this_cpu(fdt, node))
+        {
+          continue;
         }
 
       ret = virtio_register_mmio_device((FAR void *)addr, irqnum);
