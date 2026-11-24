@@ -1,0 +1,81 @@
+############################################################################
+# drivers/net/dwxgmac/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+menuconfig NET_DWXGMAC
+	bool "Synopsys DesignWare XGMAC support"
+	default n
+	select ARCH_HAVE_NETDEV_STATISTICS
+	---help---
+		Ethernet driver for the Synopsys DesignWare XGMAC and its DMA.
+		The chip code describes each MAC to dwxgmac_initialize.
+
+if NET_DWXGMAC
+
+config NET_DWXGMAC_NINTERFACES
+	int "Number of interfaces"
+	default 1
+	range 1 4
+
+config NET_DWXGMAC_NRXCHANNELS
+	int "Number of RX DMA channels"
+	default 1
+	range 1 8
+	---help---
+		RX DMA channels of an interface, each with the MTL RX queue of
+		the same number.  An 802.1Q tagged frame is received on the
+		channel of its PCP modulo the number of channels.
+
+config NET_DWXGMAC_NTXCHANNELS
+	int "Number of TX DMA channels"
+	default 1
+	range 1 8
+	---help---
+		TX DMA channels of an interface, each with the MTL TX queue of
+		the same number.
+
+config NET_DWXGMAC_NRXDESC
+	int "RX descriptors per channel"
+	default 8
+
+config NET_DWXGMAC_NTXDESC
+	int "TX descriptors per channel"
+	default 8
+
+config NET_DWXGMAC_DMA_SECTION
+	string "Linker section of the DMA descriptors"
+	---help---
+		Place the DMA descriptors in this linker section, for parts
+		where the Ethernet DMA cannot reach the memory of .bss.  The
+		packet buffers then need a reachable section as well, see
+		IOB_SECTION.  Empty for .bss.
+
+config NET_DWXGMAC_MDIO
+	bool "MDIO bus"
+	default n
+	---help---
+		Register the MDIO bus of the MAC with dwxgmac_mdio_initialize.
+
+endif # NET_DWXGMAC
