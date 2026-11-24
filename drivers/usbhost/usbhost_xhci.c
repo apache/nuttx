@@ -2256,6 +2256,39 @@ static int xhci_cmd_stopep(FAR struct usbhost_xhci_s *priv, uint8_t slot,
 }
 
 /****************************************************************************
+ * Name: xhci_ep_recover
+ *
+ * Description:
+ *   Bring a halted endpoint back into use after a STALL: reset it, and move
+ *   its dequeue pointer past the transfer that stalled.
+ *
+ ****************************************************************************/
+
+static void xhci_ep_recover(FAR struct usbhost_xhci_s *priv,
+                            FAR struct xhci_epinfo_s *epinfo)
+{
+  FAR struct xhci_ring_s *ring = &epinfo->td;
+  struct xhci_trb_s trb;
+
+  trb.d0 = 0;
+  trb.d1 = 0;
+  trb.d2 = XHCI_TRB_D2_TYPE_SET(XHCI_TRB_TYPE_RST_EP) |
+           XHCI_TRB_D2_SLOTID_SET(epinfo->slot) |
+           XHCI_TRB_D2_EP_SET(xhci_epno_get(epinfo));
+  xhci_command(priv, &trb, 100);
+
+  /* Bit 0 is the cycle state the controller is to expect there */
+
+  trb.d0 = htole64(up_addrenv_va_to_pa(&ring->ring[ring->i]) |
+                   (ring->ccs ? 1 : 0));
+  trb.d1 = 0;
+  trb.d2 = XHCI_TRB_D2_TYPE_SET(XHCI_TRB_TYPE_SET_TR_DEQ) |
+           XHCI_TRB_D2_SLOTID_SET(epinfo->slot) |
+           XHCI_TRB_D2_EP_SET(xhci_epno_get(epinfo));
+  xhci_command(priv, &trb, 100);
+}
+
+/****************************************************************************
  * Name: xhci_cmd_evalctx
  *
  * Description:
@@ -4791,6 +4824,11 @@ static int xhci_ctrl_xfer(FAR struct usbhost_driver_s *drvr,
 
   nbytes = xhci_transfer_wait(priv, ep0info);
 
+  if (nbytes == -EPERM)
+    {
+      xhci_ep_recover(priv, ep0info);
+    }
+
   /* As for bulk: the copy back belongs in the caller's context */
 
   xhci_dma_finish(ep0info);
@@ -4967,6 +5005,11 @@ static ssize_t xhci_transfer(FAR struct usbhost_driver_s *drvr,
   /* Then wait for the transfer to complete */
 
   nbytes = xhci_transfer_wait(priv, epinfo);
+
+  if (nbytes == -EPERM)
+    {
+      xhci_ep_recover(priv, epinfo);
+    }
 
   /* And bring back what it produced, here rather than in the completion,
    * because this is the context the caller's buffer belongs to.
