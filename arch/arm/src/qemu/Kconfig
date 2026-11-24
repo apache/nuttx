@@ -93,4 +93,21 @@ config ARCH_CHIP_QEMU_TRUSTZONE
 		TrustZone in qemu chip.
 
 
+config SHMEM_BASEADDR
+	hex "AP/TEE shared memory window base address"
+	default 0x45000000
+	depends on ARCH_TRUSTZONE_SECURE || ARCH_TRUSTZONE_NONSECURE
+	---help---
+		The physical base address of the memory window shared by the non-secure
+		and the secure image.  Both images must agree on it, as it carries the
+		rptun resource table they hand over to each other.
+
+config SHMEM_SIZE
+	hex "AP/TEE shared memory window size"
+	default 0x100000
+	depends on ARCH_TRUSTZONE_SECURE || ARCH_TRUSTZONE_NONSECURE
+	---help---
+		The size of the shared memory window.  It holds the rptun resource
+		table and the tee syslog buffer.
+
 endif # ARCH_CHIP_QEMU_ARM
