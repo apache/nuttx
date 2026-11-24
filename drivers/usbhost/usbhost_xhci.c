@@ -3435,6 +3435,13 @@ static void xhci_transfer_complete(FAR struct usbhost_xhci_s *priv,
   bool                      asynch = false;
 #endif
 
+  /* An isochronous ring running empty is not the result of a transfer */
+
+  if (ret == XHCI_TRB_CC_RUR || ret == XHCI_TRB_CC_ROV)
+    {
+      return;
+    }
+
   /* Get EP associated with this transfer */
 
   epinfo = priv->devs[slot - 1].epinfo[ep - 1];
