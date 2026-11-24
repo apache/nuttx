@@ -4833,6 +4833,31 @@ static void adc_sampletime_write(struct stm32_adc_dev_s *dev)
             }
 
 #elif defined(STM32_ADC_SMPR1_OFFSET) && defined(STM32_ADC_SMPR2_OFFSET)
+#  ifdef HAVE_IP_ADC_V1
+          /* ADC IPv1: SMPR1 holds the sample times of channels 10 and
+           * above, SMPR2 those of channels 0 to 9.
+           */
+
+          case (ADC_CHANNELS_NUMBER - 1):
+            {
+              adc_putreg(priv, STM32_ADC_SMPR1_OFFSET, value);
+              shift = 0;
+              value = 0;
+              break;
+            }
+
+          case 9:
+            {
+              adc_putreg(priv, STM32_ADC_SMPR2_OFFSET, value);
+              shift = 0;
+              value = 0;
+              break;
+            }
+#  else
+          /* ADC IPv2: SMPR1 holds the sample times of channels 0 to 9,
+           * SMPR2 those of channels 10 and above.
+           */
+
           case (ADC_CHANNELS_NUMBER - 1):
             {
               adc_putreg(priv, STM32_ADC_SMPR2_OFFSET, value);
@@ -4848,6 +4873,7 @@ static void adc_sampletime_write(struct stm32_adc_dev_s *dev)
               value = 0;
               break;
             }
+#  endif
 #else
 #  error "Not supported SMPRx configuration"
 #endif
