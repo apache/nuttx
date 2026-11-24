@@ -343,6 +343,15 @@ ssize_t up_progmem_eraseblock(size_t block)
     }
 
   modifyreg32(STM32_FLASH_CR, FLASH_CR_SER, 0);
+
+  /* The D-cache may hold what the block contained before: the erase does
+   * not go through it.
+   */
+
+  up_invalidate_dcache(up_progmem_getaddress(block),
+                       up_progmem_getaddress(block) +
+                       up_progmem_pagesize(block));
+
   nxmutex_unlock(&g_lock);
 
   /* Verify */
@@ -425,6 +434,12 @@ ssize_t up_progmem_write(size_t addr, const void *buf, size_t count)
           nxmutex_unlock(&g_lock);
           return -EROFS;
         }
+
+      /* Read the flash, not the D-cache: a cached line holds the byte as
+       * it was written, whatever the flash took.
+       */
+
+      up_invalidate_dcache(addr, addr + 1);
 
       if (getreg8(addr) != *byte)
         {
