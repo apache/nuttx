@@ -2554,7 +2554,9 @@ static int xhci_normal_setup(FAR struct xhci_rhport_s *rhport,
   pa   = up_addrenv_va_to_pa(buffer);
   left = buflen;
 
-  while (left > 0)
+  /* A zero-length transfer is one empty TRB */
+
+  do
     {
       chunk = XHCI_TD_LEN_MAX - (pa & (XHCI_TD_LEN_MAX - 1));
       if (chunk > left)
@@ -2589,6 +2591,7 @@ static int xhci_normal_setup(FAR struct xhci_rhport_s *rhport,
 
       xhci_add_trb(priv, &epinfo->td, &trb, 1);
     }
+  while (left > 0);
 
   /* Trigger transfer */
 
@@ -3311,7 +3314,7 @@ static FAR uint8_t *xhci_dma_prepare(FAR struct usbhost_xhci_s *priv,
    * controller can be pointed at as it stands.
    */
 
-  if (line == 0 && reachable)
+  if ((line == 0 && reachable) || buflen == 0)
     {
       return buffer;
     }
@@ -4872,7 +4875,7 @@ static ssize_t xhci_transfer(FAR struct usbhost_driver_s *drvr,
   ssize_t                    nbytes;
   int                        ret;
 
-  DEBUGASSERT(priv && rhport && epinfo && buffer && buflen > 0);
+  DEBUGASSERT(priv && rhport && epinfo && buffer);
 
   /* One transfer at a time on this endpoint, taken before the controller
    * lock and held across the wait.  See the note on epinfo->lock.
@@ -5010,7 +5013,7 @@ static int xhci_asynch(FAR struct usbhost_driver_s *drvr, usbhost_ep_t ep,
   FAR struct xhci_epinfo_s  *epinfo = (FAR struct xhci_epinfo_s *)ep;
   int                        ret;
 
-  DEBUGASSERT(priv && rhport && epinfo && buffer && buflen > 0);
+  DEBUGASSERT(priv && rhport && epinfo && buffer);
 
   /* We must have exclusive access to the xHCI hardware and data
    * structures.
