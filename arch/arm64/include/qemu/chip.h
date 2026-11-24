@@ -98,8 +98,17 @@
 #define CONFIG_PCI_IO_BASEADDR     0x3eff0000
 #define CONFIG_PCI_IO_SIZE         KB(64)
 
-#define CONFIG_SHMEM_BASEADDR      0x45000000
-#define CONFIG_SHMEM_SIZE          MB(1)
+/* Fallback for configurations that do not expose the TrustZone window
+ * options; the TrustZone image takes the values from .config instead.
+ */
+
+#ifndef CONFIG_SHMEM_BASEADDR
+#  define CONFIG_SHMEM_BASEADDR    0x45000000
+#endif
+
+#ifndef CONFIG_SHMEM_SIZE
+#  define CONFIG_SHMEM_SIZE        MB(1)
+#endif
 
 #ifdef CONFIG_ARCH_TRUSTZONE_SECURE
 /* When booting via TF-A (Trusted Firmware-A), BL2 and BL31 occupy the

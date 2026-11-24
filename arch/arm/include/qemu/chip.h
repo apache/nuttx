@@ -50,8 +50,17 @@
 
 #endif /* CONFIG_ARM_GIC_VERSION */
 
-#define CONFIG_SHMEM_BASEADDR      0x45000000
-#define CONFIG_SHMEM_SIZE          0x100000
+/* Fallback for configurations that do not expose the TrustZone window
+ * options; the TrustZone image takes the values from .config instead.
+ */
+
+#ifndef CONFIG_SHMEM_BASEADDR
+#  define CONFIG_SHMEM_BASEADDR    0x45000000
+#endif
+
+#ifndef CONFIG_SHMEM_SIZE
+#  define CONFIG_SHMEM_SIZE        0x100000
+#endif
 
 #define MPID_TO_CLUSTER_ID(mpid)  ((mpid) & ~0xff)
 
