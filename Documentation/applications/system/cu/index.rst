@@ -38,6 +38,8 @@ Options:
 ``-o``         Set odd parity
 ``-f``         Disable RTS/CTS flow control (default: on)
 ``-c``         Disable LF -> CRLF conversion (default: off)
+``-r``         Drop CR received from the device and keep the LF -> CRLF
+               conversion of the local console (default: off)
 ``-E <char>``  Set the escape character (default ``~``). Use ``-E ''``
                to eliminate the escape character (raw 8-bit transfers)
 ``-?``         Show help
@@ -45,6 +47,13 @@ Options:
 
 The ``-s``, ``-e``, ``-o`` and ``-f`` options require
 ``CONFIG_SERIAL_TERMIOS``.
+
+By default ``cu`` puts the local console into raw mode and forwards the
+device bytes untouched.  ``-r`` is for a line-oriented device that already
+sends CR-LF, when the console is shared with a background writer such as
+syslog: the console keeps translating LF to CR-LF for every writer, and
+the CR from the device is dropped so each line ends with a single CR-LF.
+A bare CR sent by the device (e.g. a progress indicator) is dropped too.
 
 Escape Sequences
 ^^^^^^^^^^^^^^^^
