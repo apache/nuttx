@@ -2,6 +2,19 @@
 # STM32 GPIO configuration options.
 #
 
+config STM32_GPIOCHIP
+	bool "GPIO ports as I/O expander"
+	default n
+	depends on IOEXPANDER && !STM32_STM32F10XX
+	---help---
+		Expose the on-chip GPIO ports as an I/O expander lower half, so
+		that the GPIO and GPIO group drivers can use port pins. With
+		IOEXPANDER_MULTIPIN a group of pins is read with one read of
+		each port's data register and driven with one write of each
+		port's set/reset register.
+
+		Not for the STM32F1, whose pin configuration is of another kind.
+
 config STM32_GPIO_HAVE_PORTD
 	bool
 

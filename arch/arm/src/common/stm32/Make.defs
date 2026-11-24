@@ -235,6 +235,10 @@ ifeq ($(CONFIG_STM32_PULSECOUNT),y)
 CHIP_CSRCS += stm32_pulsecount.c
 endif
 
+ifeq ($(CONFIG_STM32_GPIOCHIP),y)
+CHIP_CSRCS += stm32_gpiochip.c
+endif
+
 ifeq ($(CONFIG_STM32_1WIREDRIVER),y)
 CHIP_CSRCS += stm32_1wire_m3m4_v1.c
 endif

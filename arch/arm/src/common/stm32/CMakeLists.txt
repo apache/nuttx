@@ -226,6 +226,10 @@ if(CONFIG_STM32_PULSECOUNT)
   list(APPEND SRCS stm32_pulsecount.c)
 endif()
 
+if(CONFIG_STM32_GPIOCHIP)
+  list(APPEND SRCS stm32_gpiochip.c)
+endif()
+
 if(CONFIG_STM32_1WIREDRIVER)
   list(APPEND SRCS stm32_1wire_m3m4_v1.c)
 endif()

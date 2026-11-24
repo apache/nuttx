@@ -46,11 +46,8 @@
  ****************************************************************************/
 
 #ifdef __cplusplus
-#define EXTERN extern "C"
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 struct ioexpander_dev_s;
@@ -80,7 +77,6 @@ int gpio_group_register(FAR struct ioexpander_dev_s *ioe,
                         FAR const uint8_t *pins, uint8_t npins,
                         int direction, FAR const char *path);
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif
