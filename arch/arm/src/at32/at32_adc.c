@@ -4008,9 +4008,13 @@ static void adc_sampletime_write(struct at32_adc_dev_s *dev)
             }
 
 #elif defined(AT32_ADC_SMPR1_OFFSET) && defined(AT32_ADC_SMPR2_OFFSET)
+          /* SMPR1 holds the sample times of channels 10 and above, SMPR2
+           * those of channels 0 to 9.
+           */
+
           case (ADC_CHANNELS_NUMBER - 1):
             {
-              adc_putreg(priv, AT32_ADC_SMPR2_OFFSET, value);
+              adc_putreg(priv, AT32_ADC_SMPR1_OFFSET, value);
               shift = 0;
               value = 0;
               break;
@@ -4018,7 +4022,7 @@ static void adc_sampletime_write(struct at32_adc_dev_s *dev)
 
           case 9:
             {
-              adc_putreg(priv, AT32_ADC_SMPR1_OFFSET, value);
+              adc_putreg(priv, AT32_ADC_SMPR2_OFFSET, value);
               shift = 0;
               value = 0;
               break;
