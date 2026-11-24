@@ -332,6 +332,24 @@ uintptr_t fdt_get_reg_base_by_path(FAR const void *fdt,
 bool fdt_device_is_available(FAR const void * fdt, int offset);
 
 /****************************************************************************
+ * Name: fdt_device_on_this_cpu
+ *
+ * Description:
+ *   Test if a node belongs to the current CPU by its cpu-affinity property.
+ *
+ * Input Parameters:
+ *   fdt - The pointer to the raw FDT.
+ *   offset - The offset to the node to query.
+ *
+ * Returned Value:
+ *   true if the node has no cpu-affinity property or the property matches
+ *   the current CPU, false otherwise.
+ *
+ ****************************************************************************/
+
+bool fdt_device_on_this_cpu(FAR const void *fdt, int offset);
+
+/****************************************************************************
  * Name: fdt_get_node_label
  *
  * Description:
@@ -478,7 +496,8 @@ int fdt_pci_ecam_register_domain(FAR const void *fdt, uint16_t domain);
  *
  * Description:
  *   This function is used to register the virtio mmio devices from the
- *   device tree
+ *   device tree.  A device whose node cpu-affinity names another CPU is
+ *   skipped.
  *
  * Input Parameters:
  *   fdt      - Device tree handle
