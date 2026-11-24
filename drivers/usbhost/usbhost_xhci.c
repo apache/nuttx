@@ -4165,6 +4165,17 @@ static uint8_t xhci_interval(uint8_t speed, uint8_t xfrtype,
     }
 
   if ((speed == USB_SPEED_LOW || speed == USB_SPEED_FULL) &&
+      xfrtype == USB_EP_ATTR_XFER_ISOC)
+    {
+      /* An exponent counted from one, in frames: 2^3 microframes each.
+       * The Interval field stops at 15.
+       */
+
+      exp = interval > 0 ? interval - 1 + 3 : 3;
+      return exp > 15 ? 15 : exp;
+    }
+
+  if ((speed == USB_SPEED_LOW || speed == USB_SPEED_FULL) &&
       xfrtype == USB_EP_ATTR_XFER_INT)
     {
       /* Frames.  Round down to a power of two, and keep it inside what the
