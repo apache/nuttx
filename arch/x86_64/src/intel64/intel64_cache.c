@@ -409,12 +409,13 @@ void up_disable_dcache(void)
 #endif /* CONFIG_ARCH_DCACHE */
 
 /****************************************************************************
- * Name: up_invalidae_dcache
+ * Name: up_invalidate_dcache
  *
  * Description:
  *   Invalidate the data cache within the specified region; we will be
  *   performing a DMA operation in this region and we want to purge old data
- *   in the cache.
+ *   in the cache.  Nothing to do: DMA is cache-coherent on this
+ *   architecture.
  *
  * Input Parameters:
  *   start - virtual start address of region
@@ -428,7 +429,6 @@ void up_disable_dcache(void)
 #ifdef CONFIG_ARCH_DCACHE
 void up_invalidate_dcache(uintptr_t start, uintptr_t end)
 {
-  up_flush_dcache(start, end);
 }
 #endif /* CONFIG_ARCH_DCACHE */
 
