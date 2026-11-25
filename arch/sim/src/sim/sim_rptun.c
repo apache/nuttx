@@ -35,6 +35,7 @@
 #include <nuttx/spinlock.h>
 #include <nuttx/virtio/virtio.h>
 #include <nuttx/virtio/virtio-blk.h>
+#include <nuttx/virtio/virtio-can.h>
 #include <nuttx/virtio/virtio-ping.h>
 #include <nuttx/virtio/virtio-gpio.h>
 #include <nuttx/virtio/virtio-i2c.h>
@@ -61,7 +62,7 @@
  * the table can carry.
  */
 
-#define SIM_RPTUN_VIRTIO_NUM         9
+#define SIM_RPTUN_VIRTIO_NUM         10
 
 /* The gpio vdev is in the table even where no ioexpander frontend is
  * built, so it needs a pin count to name.
@@ -133,6 +134,17 @@ struct aligned_data(8) sim_rptun_rsc_s
   struct vhost_spi_config_s    spi0_config;
   struct fw_rsc_carveout       spi0_carveout;
   char                         spi0_shm[SIM_RPTUN_SHMEM_SIZE];
+  /* The packed resources ahead end at an odd offset, and the frontend
+   * reads the config status as a uint16_t.
+   */
+
+  struct fw_rsc_vdev           can0 aligned_data(8);
+  struct fw_rsc_vdev_vring     can0_vring0;
+  struct fw_rsc_vdev_vring     can0_vring1;
+  struct fw_rsc_vdev_vring     can0_vring2;
+  struct vhost_can_config_s    can0_config;
+  struct fw_rsc_carveout       can0_carveout;
+  char                         can0_shm[SIM_RPTUN_SHMEM_SIZE];
 };
 
 struct sim_rptun_shmem_s
@@ -509,6 +521,48 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->spi0_carveout.pa           = FW_RSC_U32_ADDR_ANY;
       rsc->spi0_carveout.len          = sizeof(priv->shmem->rsc.spi0_shm);
       memcpy(rsc->spi0_carveout.name, "vdev8buffer", 12);
+
+      /* Virtio Driver 9, VIRTIO_ID_CAN.  The interface name is what the
+       * vhost backend on the peer opens, and it is also the name this end
+       * registers its netdev under.
+       */
+
+      rsc->offset[18]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 can0);
+      rsc->can0.type                  = RSC_VDEV;
+      rsc->can0.id                    = VIRTIO_ID_CAN;
+      rsc->can0.notifyid              = RSC_NOTIFY_ID_ANY;
+      rsc->can0.dfeatures             = (1 << VIRTIO_CAN_F_CAN_CLASSIC) |
+                                        (1 << VIRTIO_CAN_F_IFNAME);
+      rsc->can0.config_len            = sizeof(struct vhost_can_config_s);
+      rsc->can0.num_of_vrings         = 3;
+      rsc->can0.reserved[0]           = VIRTIO_DEV_DRIVER;
+      rsc->can0.reserved[1]           = 0;
+      rsc->can0_vring0.align          = 16;
+      rsc->can0_vring0.num            = 8;
+      rsc->can0_vring0.notifyid       = RSC_NOTIFY_ID_ANY;
+      rsc->can0_vring0.da             = 0;
+      rsc->can0_vring1.align          = 16;
+      rsc->can0_vring1.num            = 8;
+      rsc->can0_vring1.notifyid       = RSC_NOTIFY_ID_ANY;
+      rsc->can0_vring1.da             = 0;
+      rsc->can0_vring2.align          = 16;
+      rsc->can0_vring2.num            = 8;
+      rsc->can0_vring2.notifyid       = RSC_NOTIFY_ID_ANY;
+      rsc->can0_vring2.da             = 0;
+      strlcpy(rsc->can0_config.ifname, "vcan0",
+              sizeof(rsc->can0_config.ifname));
+
+      /* Virtio Can0 share memory buffer */
+
+      rsc->offset[19]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 can0_carveout);
+      rsc->can0_carveout.type         = RSC_CARVEOUT;
+      rsc->can0_carveout.da           = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.can0_shm);
+      rsc->can0_carveout.pa           = FW_RSC_U32_ADDR_ANY;
+      rsc->can0_carveout.len          = sizeof(priv->shmem->rsc.can0_shm);
+      memcpy(rsc->can0_carveout.name, "vdev9buffer", 12);
 
       priv->shmem->base           = (uintptr_t)priv->shmem;
 
