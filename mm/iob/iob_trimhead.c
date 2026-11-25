@@ -75,10 +75,11 @@ FAR struct iob_s *iob_trimhead(FAR struct iob_s *iob, unsigned int trimlen)
               pktlen  -= iob->io_len;
               trimlen -= iob->io_len;
 
-              /* Check if this was the last entry in the chain */
+              /* io_flink also carries the queue's link to the chain
+               * behind, so the end is what IOB_CHAIN_END says.
+               */
 
-              next = IOB_LINK_GET(iob);
-              if (next == NULL)
+              if (IOB_IS_SINGLE(iob))
                 {
                   /* Yes.. break out of the loop returning the empty
                    * I/O buffer chain containing only one empty entry.
@@ -89,6 +90,8 @@ FAR struct iob_s *iob_trimhead(FAR struct iob_s *iob, unsigned int trimlen)
                   iob->io_offset = 0;
                   break;
                 }
+
+              next = IOB_LINK_GET(iob);
 
               /* Free this entry and set the next I/O buffer as the head */
 

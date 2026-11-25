@@ -47,8 +47,8 @@
 
 FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
 {
-  FAR struct iob_s *entry;
   FAR struct iob_s *penultimate;
+  FAR struct iob_s *behind;
   FAR struct iob_s *last;
   int len;
 
@@ -67,14 +67,16 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
            */
 
           penultimate = NULL;
-          last = NULL;
+          last = iob;
 
-          for (entry = iob; entry; entry = IOB_LINK_GET(entry))
+          /* Stop at this chain's own end: inside a queue io_flink carries
+           * the link to the chain behind it as well.
+           */
+
+          while (!IOB_IS_SINGLE(last))
             {
-              /* Remember the last and the next to the last in the chain */
-
               penultimate = last;
-              last = entry;
+              last = IOB_LINK_GET(last);
             }
 
           /* Trim from the last entry in the chain.  Do we trim this entire
@@ -90,7 +92,13 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
               len            -= last->io_len;
               last->io_len    = 0;
 
-              /* Free the last, empty buffer in the list */
+              /* Detach before freeing: iob_free() rewrites the io_pktlen
+               * of whatever io_flink points at, which inside a queue is the
+               * head of the chain behind this one.
+               */
+
+              behind = last->io_flink;
+              last->io_flink = NULL;
 
               iob_free(last);
 
@@ -103,9 +111,11 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
                   return NULL;
                 }
 
-              /* Unlink the penultimate from the freed buffer */
+              /* The new tail inherits the chain boundary, and the link to
+               * the chain behind where a queue holds this one.
+               */
 
-              penultimate->io_flink = NULL;
+              penultimate->io_flink = behind;
             }
 
           else

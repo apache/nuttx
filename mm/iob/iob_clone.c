@@ -153,7 +153,7 @@ int iob_clone_partial(FAR struct iob_s *iob1, unsigned int len,
   while (iob1 != NULL && (int)(offset1 - iob1->io_len) >= 0)
     {
       offset1 -= iob1->io_len;
-      iob1     = IOB_LINK_GET(iob1);
+      iob1     = iob_chain_next(iob1);
     }
 
   /* Skip requested offset from the destination iob */
@@ -231,7 +231,7 @@ int iob_clone_partial(FAR struct iob_s *iob1, unsigned int len,
             {
               /* Yes.. move to the next source I/O buffer */
 
-              iob1 = IOB_LINK_GET(iob1);
+              iob1 = iob_chain_next(iob1);
             }
           while (iob1 && iob1->io_len <= 0);
 

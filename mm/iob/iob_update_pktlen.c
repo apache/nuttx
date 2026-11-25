@@ -50,6 +50,8 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
                       bool throttled)
 {
   FAR struct iob_s *penultimate;
+  FAR struct iob_s *behind;
+  FAR struct iob_s *oldtail;
   FAR struct iob_s *newnext;
   FAR struct iob_s *next;
   int remain = pktlen;
@@ -64,10 +66,14 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
       return -EINVAL;
     }
 
-  /* Calculate the total entries of the data in the I/O buffer chain */
+  /* Calculate the total entries of the data in the I/O buffer chain.  The
+   * walk ends at this chain's own end: inside a queue io_flink carries the
+   * link to the chain behind it, and counting that one in would make the
+   * trim below free a chain the queue still holds.
+   */
 
   next = iob;
-  while (next != NULL)
+  for (; ; )
     {
       ninqueue++;
       penultimate = next;
@@ -77,8 +83,16 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
           remain -= IOB_BUFSIZE(next) - next->io_offset;
         }
 
+      if (IOB_IS_SINGLE(next))
+        {
+          break;
+        }
+
       next = IOB_LINK_GET(next);
     }
+
+  oldtail = penultimate;
+  behind  = oldtail->io_flink;
 
   if (remain > 0)
     {
@@ -103,9 +117,15 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
         {
           if (nrequire-- <= 0)
             {
+              /* Detach before freeing, then give the chain boundary and the
+               * link to the chain behind to the new tail.
+               */
+
+              oldtail->io_flink = NULL;
+
               if (penultimate != NULL)
                 {
-                  penultimate->io_flink = NULL;
+                  penultimate->io_flink = behind;
                 }
 
               iob_free_chain(next);
@@ -132,31 +152,27 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
                                           throttled);
 
           /* Add the new, empty I/O buffer to the end of the buffer chain.
-           * Carry over any queue flags (e.g. IOB_CHAIN_END) from the
-           * current tail to the new tail so that the chain boundary is
-           * preserved, then clear the flags on the old tail since it is
-           * no longer the last buffer in the chain.  This mirrors the
-           * chain-extension logic in iob_copyin(); without it, extending
-           * a chain that also sits in an iob_queue loses the IOB_CHAIN_END
-           * marker and corrupts the queue's chain boundaries, which can
-           * later make iob_add_queue()/iob_remove_queue() walk past the
-           * real chain end and dereference stale/freed IOB pointers.
+           * io_flink moves to the new tail whole: it carries the chain
+           * boundary (IOB_CHAIN_END) and, inside a queue, the link to the
+           * chain behind.  Losing either corrupts the queue's boundaries
+           * and later makes iob_add_queue()/iob_remove_queue() walk past
+           * the real chain end into freed buffers.
            */
 
           if (newnext != NULL)
             {
-              IOB_FLAG_SET(newnext, NULL, IOB_FLAG_GET(next));
-              next->io_flink = newnext;
-              next = newnext;
+              newnext->io_flink = next->io_flink;
+              next->io_flink    = newnext;
+              next              = newnext;
               ninqueue++;
             }
           else
             {
-              /* No more buffers available; stop extending.  The pktlen
-               * adjustment below accounts for the shortfall.
+              /* No more buffers available; stop extending.  The tail keeps
+               * the io_flink it already has.  The pktlen adjustment below
+               * accounts for the shortfall.
                */
 
-              next->io_flink = NULL;
               break;
             }
         }
