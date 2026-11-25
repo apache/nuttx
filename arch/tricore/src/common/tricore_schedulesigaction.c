@@ -81,7 +81,7 @@
 void up_schedule_sigaction(struct tcb_s *tcb)
 {
 #ifdef CONFIG_ARCH_IRQPRIO
-  if (tcb == g_running_tasks[this_cpu()] &&
+  if (tcb == g_running_task &&
       tricore_irq_from_lasr() != TRICORE_SCHEDIRQ)
     {
       cpu_set_t cpuset;

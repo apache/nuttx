@@ -305,7 +305,7 @@ void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
     {
       /* Update the current task's regs */
 
-      g_running_tasks[this_cpu()]->xcp.regs = regs;
+      g_running_task->xcp.regs = regs;
     }
 
   /* Save trap info for coredump */
@@ -337,7 +337,7 @@ void tricore_trapcall(void *taddr, uint32_t tid, uint32_t tclass)
        * and will be marked as NULL to avoid misusage.
        */
 
-      g_running_tasks[this_cpu()]->xcp.regs = NULL;
+      g_running_task->xcp.regs = NULL;
     }
 
   tricore_jump_backto_link();
