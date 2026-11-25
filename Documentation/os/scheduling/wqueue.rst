@@ -278,11 +278,62 @@ Work Queue Interfaces
 
   :return: A work queue handle on success; ``NULL`` on failure.
 
+.. c:function:: FAR struct kwork_wqueue_s *work_queue_init(int nthreads)
+
+  Create a custom work queue without worker threads. Work can be queued
+  at once; it runs when the threads that the caller creates call
+  ``work_queue_run()``; up to ``nthreads`` threads serve the queue. The
+  caller chooses the kind of thread, its name, priority and stack. In the
+  flat build, for example, the workers can be pthreads of the calling
+  task, so that the work runs with the file descriptors and the other
+  resources of that task. This is like ``kthread_init_worker()`` in Linux
+  and ``k_work_queue_init()`` in Zephyr, which allow one thread only.
+
+  To destroy the queue, call ``work_queue_stop()``, wait until the threads
+  that call ``work_queue_run()`` have ended (for example with
+  ``pthread_join()``), then call ``work_queue_free()``. If no thread could
+  be created, call ``work_queue_free()`` at once; if only some could, stop
+  the queue and join those before ``work_queue_free()``.
+
+  :return: A work queue handle on success; ``NULL`` on failure.
+
+.. c:function:: int work_queue_run(FAR struct kwork_wqueue_s *wqueue)
+
+  Make the calling thread a worker of a queue created by
+  ``work_queue_init()`` and run the work of the queue until the queue is
+  stopped. Up to ``nthreads`` threads serve the queue at the same time.
+
+  If the worker ends inside ``work_queue_run()``, ``work_queue_stop()``
+  blocks forever: for example when its task exits, or when a work
+  callback calls ``pthread_exit()`` or is cancelled. If the worker ends
+  with its task, stop the queue before the task exits.
+
+  :return: Zero after the queue was stopped, ``-EBUSY`` when ``nthreads``
+    threads already serve the queue or the queue was created by
+    ``work_queue_create()``, ``-EINVAL`` for a ``NULL`` handle, or
+    ``-ESHUTDOWN`` when the queue was stopped.
+
+.. c:function:: int work_queue_stop(FAR struct kwork_wqueue_s *wqueue)
+
+  Stop a custom queue: discard pending work and wait until the workers
+  have left the work loop. Later calls to ``work_queue_run()`` return
+  ``-ESHUTDOWN``. The handle stays valid until ``work_queue_free()``.
+
+  This interface must only be called from task context and cannot be
+  called from one of the queue's own callbacks.
+
+  :return: Zero on success, ``-EALREADY`` when the queue was already
+    stopped, ``-EINVAL`` for an invalid or predefined queue, or
+    ``-EDEADLK`` when called by one of the queue's workers.
+
 .. c:function:: int work_queue_free(FAR struct kwork_wqueue_s *wqueue)
 
   Destroy a custom queue, discard pending work, and wait for all running
-  callbacks and worker threads to finish. Pending work structures become
-  available for reuse before the function returns. The predefined
+  callbacks and worker threads to finish, as ``work_queue_stop()`` does
+  if the queue was not stopped yet. Pending work structures become
+  available for reuse before the function returns. For a queue of
+  ``work_queue_init()``, no thread may call ``work_queue_run()`` any
+  more. The predefined
   ``HPWORK``, ``LPWORK``, and ``USRWORK`` queues cannot be destroyed.
 
   This interface must only be called from task context and cannot be
@@ -366,15 +417,20 @@ Work Queue Interfaces
                FAR struct kwork_wqueue_s *wqueue)
 
   Return the common scheduling priority of a custom queue's worker pool.
+  For a queue created by ``work_queue_init()``, this is the priority of
+  the first thread in ``work_queue_run()``.
 
-  :return: The worker priority on success or a negated errno on failure.
+  :return: The worker priority on success or a negated errno on failure,
+    ``-ESRCH`` for a ``work_queue_init()`` queue that no thread serves.
 
 .. c:function:: int work_queue_setpriority_wq( \
                FAR struct kwork_wqueue_s *wqueue, int priority)
 
   Set the scheduling priority of every worker of a custom queue.
   ``work_queue_setpriority(qid, priority)`` does the same for ``HPWORK``
-  or ``LPWORK``. Kernel only.
+  or ``LPWORK``. Kernel only. For a queue created by ``work_queue_init()``,
+  only the threads already in ``work_queue_run()`` are changed; a thread
+  that calls it later keeps its own priority.
 
   :return: Zero on success or ``-EINVAL`` for an invalid queue or
     priority.
