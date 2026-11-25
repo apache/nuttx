@@ -549,8 +549,13 @@
 
 #define PWM_MODE_FOC       STM32_CHANMODE_PWM1
 #define PWM_MODE_ADC_TRG   STM32_CHANMODE_PWM1
-#define PWM_MODE_HSLO_LSHI STM32_CHANMODE_OCREFHI
-#define PWM_MODE_HSHI_LSLO STM32_CHANMODE_OCREFLO
+/* Forced output states, with the outputs at their default polarity (CCxP
+ * and CCxNP 0): the high-side output follows OCxREF, the low-side one its
+ * complement.
+ */
+
+#define PWM_MODE_HSLO_LSHI STM32_CHANMODE_OCREFLO
+#define PWM_MODE_HSHI_LSLO STM32_CHANMODE_OCREFHI
 
 /****************************************************************************
  * Private Types
@@ -1903,15 +1908,15 @@ static int stm32_foc_pwm_off(struct foc_dev_s *dev, bool off)
 
   if (off)
     {
-      /* Force all transistors to low state */
+      /* High-side transistors off, low-side transistors on */
 
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN1, PWM_MODE_HSHI_LSLO);
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN2, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN1, PWM_MODE_HSLO_LSHI);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN2, PWM_MODE_HSLO_LSHI);
 #if CONFIG_MOTOR_FOC_PHASES > 2
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN3, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN3, PWM_MODE_HSLO_LSHI);
 #endif
 #if CONFIG_MOTOR_FOC_PHASES > 3
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN4, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN4, PWM_MODE_HSLO_LSHI);
 #endif
 
       /* Disable complementary outputs */
