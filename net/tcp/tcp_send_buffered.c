@@ -1019,6 +1019,14 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
            */
 
           flags &= ~TCP_POLL;
+
+          /* Poll again while queued data still fits in the window */
+
+          if (!sq_empty(&conn->write_q) &&
+              TCP_SEQ_LT(seq + sndlen, snd_wnd_edge))
+            {
+              netdev_txnotify_defer(dev, TCP_POLL, true);
+            }
         }
     }
   else
