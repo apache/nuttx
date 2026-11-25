@@ -64,11 +64,13 @@
 #define RPTUN_RETRY_PERIOD_US    1000
 
 /* reserved[] (uint32_t[2]) of the resource table carries the master/slave
- * reset_ipc status, handed over as an address.
+ * reset_ipc status, handed over as an address.  The table is packed, so the
+ * member address carries an alignment qualifier that TASKING refuses to
+ * convert straight to an integer; land on a plain void * on the way.
  */
 
 #define RPTUN_RSC2STATUS(r)      \
-  ((uintptr_t)&((FAR struct resource_table *)(r))->reserved[0])
+  ((uintptr_t)(FAR void *)&((FAR struct resource_table *)(r))->reserved[0])
 
 #define rptunvbs(format, ...)    syslog(LOG_ALERT, format, ##__VA_ARGS__)
 
