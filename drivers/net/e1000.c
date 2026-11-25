@@ -134,6 +134,7 @@ struct e1000_driver_s
   size_t tx_now;
   size_t tx_done;
   size_t rx_now;
+  size_t rx_fill;        /* Descriptors given back but not yet in RDT */
 
   /* PCI data */
 
@@ -554,7 +555,8 @@ static void e1000_txclean(FAR struct e1000_driver_s *priv)
 
 static void e1000_rxclean(FAR struct e1000_driver_s *priv)
 {
-  priv->rx_now = 0;
+  priv->rx_now  = 0;
+  priv->rx_fill = 0;
 
   e1000_putreg_mem(priv, E1000_RDH, 0);
   e1000_putreg_mem(priv, E1000_RDT, E1000_RX_DESC - 1);
@@ -674,10 +676,17 @@ static FAR netpkt_t *e1000_receive(FAR struct netdev_lowerhalf_s *dev)
   rx = &priv->rx[desc];
   pkt = priv->rx_pkt[desc];
 
-  /* Check if descriptor done */
+  /* Check if descriptor done; return the batched descriptors if not */
 
   if (!(rx->status & E1000_RDESC_STATUS_DD))
     {
+      if (priv->rx_fill > 0)
+        {
+          priv->rx_fill = 0;
+          e1000_putreg_mem(priv, E1000_RDT,
+                           (desc + E1000_RX_DESC - 1) % E1000_RX_DESC);
+        }
+
       return NULL;
     }
 
@@ -735,9 +744,13 @@ static FAR netpkt_t *e1000_receive(FAR struct netdev_lowerhalf_s *dev)
   rx->len    = 0;
   rx->status = 0;
 
-  /* Update RX tail */
+  /* Update RX tail every few descriptors: each write is costly */
 
-  e1000_putreg_mem(priv, E1000_RDT, desc);
+  if (++priv->rx_fill >= E1000_RX_DESC / 8)
+    {
+      priv->rx_fill = 0;
+      e1000_putreg_mem(priv, E1000_RDT, desc);
+    }
 
   /* Handle errors */
 
