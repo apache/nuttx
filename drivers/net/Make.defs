@@ -162,6 +162,12 @@ ifeq ($(CONFIG_NET_PHY_MICROCHIP_KSZ9131),y)
   CSRCS += ksz9131.c
 endif
 
+ifeq ($(CONFIG_NET_PHY_NXP_TJA1120),y)
+  CSRCS += nxp/tja1120.c nxp/tja1120_fw.c
+  DEPPATH += --dep-path net/phy/nxp
+  VPATH += :net/phy/nxp
+endif
+
   DEPPATH += --dep-path net/phy/realtek
   VPATH += :net/phy/realtek
 endif
