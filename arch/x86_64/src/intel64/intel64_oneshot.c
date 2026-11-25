@@ -78,10 +78,19 @@ static spinlock_t                g_oneshot_spin;
 static int intel64_oneshot_handler(int irg_num, void * context, void *arg)
 {
   struct intel64_oneshot_s *oneshot = (struct intel64_oneshot_s *)arg;
-  void                     *oneshot_arg;
-  oneshot_handler_t         oneshot_handler;
+  void                     *oneshot_arg     = NULL;
+  oneshot_handler_t         oneshot_handler = NULL;
+  irqstate_t                flags;
 
   DEBUGASSERT(oneshot != NULL);
+
+  /* The check of running, the disable of the interrupt and the clear of
+   * running are one step under g_oneshot_spin.  intel64_oneshot_start() on
+   * another CPU can arm the timer again at the same time, and it sets
+   * running under the same lock.
+   */
+
+  flags = spin_lock_irqsave(&g_oneshot_spin);
 
   /* Additional check for spurious interrupts. We can't check interrupt
    * status here, because it doesn't work for FSB which is edge tirggered
@@ -93,10 +102,11 @@ static int intel64_oneshot_handler(int irg_num, void * context, void *arg)
       tmrinfo("Expired...\n");
 
 #ifndef CONFIG_INTEL64_HPET_FSB
-      /* Disable any further interrupts. */
+      /* Disable any further interrupts.  The handler stays attached:
+       * see intel64_oneshot_start().
+       */
 
       INTEL64_TIM_DISABLEINT(oneshot->tch, oneshot->chan);
-      INTEL64_TIM_SETISR(oneshot->tch, oneshot->chan, NULL, NULL, false);
       INTEL64_TIM_ACKINT(oneshot->tch, oneshot->chan);
 #endif
 
@@ -110,15 +120,23 @@ static int intel64_oneshot_handler(int irg_num, void * context, void *arg)
       oneshot->running = false;
       oneshot_handler  = (oneshot_handler_t)oneshot->handler;
       oneshot_arg      = (void *)oneshot->arg;
-
-      if (oneshot_handler != NULL)
-        {
-          oneshot_handler(oneshot_arg);
-        }
     }
   else
     {
       tmrinfo("Spurious...\n");
+
+#ifndef CONFIG_INTEL64_HPET_FSB
+      INTEL64_TIM_ACKINT(oneshot->tch, oneshot->chan);
+#endif
+    }
+
+  spin_unlock_irqrestore(&g_oneshot_spin, flags);
+
+  /* Call the upper half without the lock: it starts the timer again */
+
+  if (oneshot_handler != NULL)
+    {
+      oneshot_handler(oneshot_arg);
     }
 
   return OK;
@@ -218,6 +236,7 @@ int intel64_oneshot_initialize(struct intel64_oneshot_s *oneshot, int chan,
 
   oneshot->chan       = chan;
   oneshot->running    = false;
+  oneshot->attached   = false;
   oneshot->handler    = NULL;
   oneshot->arg        = NULL;
 
@@ -299,27 +318,14 @@ int intel64_oneshot_start(struct intel64_oneshot_s *oneshot,
   DEBUGASSERT(oneshot && handler && ts);
   DEBUGASSERT(oneshot->tch);
 
-  /* Was the oneshot already running? */
+  /* A oneshot that already runs gets a new comparator value below.  If the
+   * old value fires before that, the handler only runs a little early, and
+   * the scheduler starts the timer again.  This is the path of each context
+   * switch of a round-robin task: each register access can be slow, it is a
+   * trap to the hypervisor in a virtual machine.
+   */
 
   flags = spin_lock_irqsave(&g_oneshot_spin);
-  if (oneshot->running)
-    {
-      /* Yes.. then stop it.  Do NOT call intel64_oneshot_cancel() here:
-       * it takes g_oneshot_spin, which we already hold, and spinlocks are
-       * not recursive, so that deadlocks the CPU.  Everything else that
-       * cancel would do (ISR, comparator, interrupt enable) is
-       * reprogrammed below anyway.
-       */
-
-      tmrinfo("Already running... cancelling\n");
-
-#ifndef CONFIG_INTEL64_HPET_FSB
-      INTEL64_TIM_DISABLEINT(oneshot->tch, oneshot->chan);
-      INTEL64_TIM_SETISR(oneshot->tch, oneshot->chan, NULL, NULL, false);
-#endif
-
-      oneshot->running = false;
-    }
 
   /* Save the new handler and its argument */
 
@@ -353,10 +359,16 @@ int intel64_oneshot_start(struct intel64_oneshot_s *oneshot,
   compare = (usec * oneshot->frequency) / USEC_PER_SEC;
 
 #ifndef CONFIG_INTEL64_HPET_FSB
-  /* Set up to receive the callback when the interrupt occurs */
+  /* Set up to receive the callback when the interrupt occurs.  This masks
+   * and unmasks the interrupt controller, so do it only once.
+   */
 
-  INTEL64_TIM_SETISR(oneshot->tch, oneshot->chan, intel64_oneshot_handler,
-                     oneshot, false);
+  if (!oneshot->attached)
+    {
+      INTEL64_TIM_SETISR(oneshot->tch, oneshot->chan,
+                         intel64_oneshot_handler, oneshot, false);
+      oneshot->attached = true;
+    }
 #endif
 
   /* Set comparator ahead of the current counter */
@@ -366,7 +378,8 @@ int intel64_oneshot_start(struct intel64_oneshot_s *oneshot,
 
 #ifndef CONFIG_INTEL64_HPET_FSB
   /* Enable interrupts.  We should get the callback when the interrupt
-   * occurs.
+   * occurs.  Do it at each start, also when the timer runs: an armed
+   * timer must never stay with its interrupt disabled.
    */
 
   INTEL64_TIM_ENABLEINT(oneshot->tch, oneshot->chan);
@@ -440,7 +453,6 @@ int intel64_oneshot_cancel(struct intel64_oneshot_s *oneshot,
   /* Now we can disable the interrupt and stop the timer. */
 
   INTEL64_TIM_DISABLEINT(oneshot->tch, oneshot->chan);
-  INTEL64_TIM_SETISR(oneshot->tch, oneshot->chan, NULL, NULL, false);
 #endif
 
   oneshot->running = false;
