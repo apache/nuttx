@@ -377,7 +377,6 @@ static void netdev_upper_queue_tx(FAR struct net_driver_s *dev)
   IOB_SET_OWNER(dev->d_iob, "%s txq", dev->d_ifname);
   iob_add_queue(dev->d_iob, &dev->d_txq);
   netdev_iob_clear(dev);
-  netdev_upper_txavail(dev);
 }
 #endif
 
@@ -2093,7 +2092,7 @@ void netdev_lower_rxready(FAR struct netdev_lowerhalf_s *dev)
        * outside the RX loop.
        */
 
-      if (dev->netdev.d_polltype != 0)
+      if (dev->netdev.d_polltype != 0 || !IOB_QEMPTY(&dev->netdev.d_txq))
         {
           netdev_upper_txavail_work(dev->netdev.d_private);
         }
@@ -2375,6 +2374,11 @@ void netdev_lower_input(FAR struct netdev_lowerhalf_s *dev,
   netdev_upper_input(netdev);
   netdev_iob_release(netdev);
   netdev_unlock(netdev);
+
+  if (!IOB_QEMPTY(&netdev->d_txq))
+    {
+      netdev_upper_txavail_work(netdev->d_private);
+    }
 }
 
 /****************************************************************************
