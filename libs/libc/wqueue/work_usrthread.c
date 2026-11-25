@@ -36,6 +36,7 @@
 
 #include <nuttx/clock.h>
 #include <nuttx/list.h>
+#include <nuttx/sched.h>
 #include <nuttx/wqueue.h>
 
 #include "wqueue/wqueue.h"
@@ -91,7 +92,9 @@ struct usr_wqueue_s g_usrwork =
  *
  *   This is a user-mode work queue.  The predefined queue is started by
  *   application start-up logic through work_usrstart(); custom queues are
- *   started by work_queue_create().
+ *   served by the threads of work_queue_create() or by work_queue_run().
+ *   When a custom queue is stopped, the worker releases its slot and posts
+ *   exsem.
  *
  * Input Parameters:
  *   arg - Describes this worker and its parent queue
@@ -130,8 +133,7 @@ static pthread_addr_t work_pthread(pthread_addr_t arg)
 
       if (wqueue->exit)
         {
-          nxmutex_unlock(&wqueue->lock);
-          break;
+          goto out_with_lock;
         }
 
       /* And check each entry in the work queue.  Since we have locked the
@@ -222,8 +224,7 @@ static pthread_addr_t work_pthread(pthread_addr_t arg)
 
                   if (wqueue->exit)
                     {
-                      nxmutex_unlock(&wqueue->lock);
-                      return NULL;
+                      goto out_with_lock;
                     }
                 }
             }
@@ -263,6 +264,13 @@ static pthread_addr_t work_pthread(pthread_addr_t arg)
         }
     }
 
+out_with_lock:
+  worker->tid = INVALID_PROCESS_ID;
+  nxmutex_unlock(&wqueue->lock);
+
+  /* Last access: work_queue_stop() returns once exsem is posted */
+
+  nxsem_post(&wqueue->exsem);
   return NULL;
 }
 
@@ -331,6 +339,12 @@ static int work_thread_create(FAR const char *name, int priority,
       goto errout_with_attr;
     }
 
+  ret = pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+  if (ret != 0)
+    {
+      goto errout_with_attr;
+    }
+
   for (wndx = 0; wndx < wqueue->nthreads; wndx++)
     {
       FAR struct usr_worker_s *worker = &wqueue->worker[wndx];
@@ -377,12 +391,173 @@ errout_with_threads:
 
   for (wndx = 0; wndx < created; wndx++)
     {
-      pthread_join(wqueue->worker[wndx].tid, NULL);
+      nxsem_wait_uninterruptible(&wqueue->exsem);
     }
 
 errout_with_attr:
   pthread_attr_destroy(&attr);
   return -ret;
+}
+
+/****************************************************************************
+ * Name: work_queue_alloc
+ *
+ * Description:
+ *   Allocate a user-mode custom work queue with nthreads worker slots and
+ *   no worker.
+ *
+ ****************************************************************************/
+
+static FAR struct usr_wqueue_s *work_queue_alloc(int nthreads)
+{
+  FAR struct usr_wqueue_s *wqueue;
+  size_t allocsize;
+  int wndx;
+
+  if (nthreads < 1 ||
+      nthreads > (SIZE_MAX - sizeof(*wqueue)) / sizeof(struct usr_worker_s))
+    {
+      return NULL;
+    }
+
+  allocsize = sizeof(*wqueue) +
+              nthreads * sizeof(struct usr_worker_s);
+  wqueue = calloc(1, allocsize);
+  if (wqueue == NULL)
+    {
+      return NULL;
+    }
+
+  list_initialize(&wqueue->q);
+  nxmutex_init(&wqueue->lock);
+  nxsem_init(&wqueue->wake, 0, 0);
+  nxsem_init(&wqueue->exsem, 0, 0);
+  wqueue->worker = (FAR struct usr_worker_s *)(wqueue + 1);
+  wqueue->nthreads = nthreads;
+  wqueue->dynamic = true;
+
+  for (wndx = 0; wndx < nthreads; wndx++)
+    {
+      wqueue->worker[wndx].tid = INVALID_PROCESS_ID;
+      wqueue->worker[wndx].wqueue = wqueue;
+      nxsem_init(&wqueue->worker[wndx].wait, 0, 0);
+    }
+
+  return wqueue;
+}
+
+/****************************************************************************
+ * Name: work_queue_release
+ *
+ * Description:
+ *   Release a queue that no worker uses any more.
+ *
+ ****************************************************************************/
+
+static void work_queue_release(FAR struct usr_wqueue_s *wqueue)
+{
+  int wndx;
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      nxsem_destroy(&wqueue->worker[wndx].wait);
+    }
+
+  nxsem_destroy(&wqueue->exsem);
+  nxsem_destroy(&wqueue->wake);
+  nxmutex_destroy(&wqueue->lock);
+  free(wqueue);
+}
+
+/****************************************************************************
+ * Name: work_queue_check
+ *
+ * Description:
+ *   Check that a custom work queue may be stopped by the calling thread.
+ *
+ ****************************************************************************/
+
+static int work_queue_check(FAR struct usr_wqueue_s *wqueue)
+{
+  pid_t self = gettid();
+  int wndx;
+
+  if (wqueue == NULL || !wqueue->dynamic)
+    {
+      return -EINVAL;
+    }
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      if (self == wqueue->worker[wndx].tid)
+        {
+          return -EDEADLK;
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: work_queue_halt
+ *
+ * Description:
+ *   Discard the queued work and wait until the workers have left the work
+ *   loop.  Return -EALREADY if the queue was already stopped.
+ *
+ ****************************************************************************/
+
+static int work_queue_halt(FAR struct usr_wqueue_s *wqueue)
+{
+  FAR struct work_s *work;
+  FAR struct work_s *next;
+  int nworkers = 0;
+  int ret;
+  int wndx;
+
+  do
+    {
+      ret = nxmutex_lock(&wqueue->lock);
+    }
+  while (ret < 0);
+
+  if (wqueue->exit)
+    {
+      nxmutex_unlock(&wqueue->lock);
+      return -EALREADY;
+    }
+
+  wqueue->exit = true;
+
+  list_for_every_entry_safe(&wqueue->q, work, next, struct work_s, node)
+    {
+      list_delete(&work->node);
+      work->worker = NULL;
+    }
+
+  /* Only the workers that are in the loop now will post exsem */
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      if (wqueue->worker[wndx].tid != INVALID_PROCESS_ID)
+        {
+          nworkers++;
+        }
+    }
+
+  nxmutex_unlock(&wqueue->lock);
+
+  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+    {
+      nxsem_post(&wqueue->wake);
+    }
+
+  while (nworkers-- > 0)
+    {
+      nxsem_wait_uninterruptible(&wqueue->exsem);
+    }
+
+  return OK;
 }
 
 /****************************************************************************
@@ -404,52 +579,124 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
                                              int stack_size, int nthreads)
 {
   FAR struct usr_wqueue_s *wqueue;
-  size_t allocsize;
   int ret;
-  int wndx;
 
-  if (name == NULL || stack_size <= 0 || nthreads < 1 ||
-      nthreads > (SIZE_MAX - sizeof(*wqueue)) / sizeof(struct usr_worker_s))
+  if (name == NULL || stack_size <= 0)
     {
       return NULL;
     }
 
-  allocsize = sizeof(*wqueue) +
-              nthreads * sizeof(struct usr_worker_s);
-  wqueue = calloc(1, allocsize);
+  wqueue = work_queue_alloc(nthreads);
   if (wqueue == NULL)
     {
       return NULL;
     }
 
-  list_initialize(&wqueue->q);
-  nxmutex_init(&wqueue->lock);
-  nxsem_init(&wqueue->wake, 0, 0);
-  wqueue->worker = (FAR struct usr_worker_s *)(wqueue + 1);
-  wqueue->nthreads = nthreads;
-  wqueue->dynamic = true;
-
-  for (wndx = 0; wndx < nthreads; wndx++)
-    {
-      wqueue->worker[wndx].wqueue = wqueue;
-      nxsem_init(&wqueue->worker[wndx].wait, 0, 0);
-    }
-
   ret = work_thread_create(name, priority, stack_addr, stack_size, wqueue);
   if (ret < 0)
     {
-      for (wndx = 0; wndx < nthreads; wndx++)
-        {
-          nxsem_destroy(&wqueue->worker[wndx].wait);
-        }
-
-      nxsem_destroy(&wqueue->wake);
-      nxmutex_destroy(&wqueue->lock);
-      free(wqueue);
+      work_queue_release(wqueue);
       return NULL;
     }
 
   return (FAR struct kwork_wqueue_s *)wqueue;
+}
+
+/****************************************************************************
+ * Name: work_queue_init
+ *
+ * Description:
+ *   Create a user-mode custom work queue that up to nthreads threads of the
+ *   caller serve with work_queue_run().
+ *
+ ****************************************************************************/
+
+FAR struct kwork_wqueue_s *work_queue_init(int nthreads)
+{
+  return (FAR struct kwork_wqueue_s *)work_queue_alloc(nthreads);
+}
+
+/****************************************************************************
+ * Name: work_queue_run
+ *
+ * Description:
+ *   Serve a queue created by work_queue_init() on the calling thread until
+ *   the queue is stopped.
+ *
+ ****************************************************************************/
+
+int work_queue_run(FAR struct kwork_wqueue_s *handle)
+{
+  FAR struct usr_wqueue_s *wqueue = (FAR struct usr_wqueue_s *)handle;
+  FAR struct usr_worker_s *worker = NULL;
+  int ret;
+  int wndx;
+
+  if (wqueue == NULL)
+    {
+      return -EINVAL;
+    }
+
+  do
+    {
+      ret = nxmutex_lock(&wqueue->lock);
+    }
+  while (ret < 0);
+
+  /* Take a free worker slot.  All the slots of a queue of
+   * work_queue_create() are taken.
+   */
+
+  if (wqueue->exit)
+    {
+      ret = -ESHUTDOWN;
+    }
+  else
+    {
+      ret = -EBUSY;
+      for (wndx = 0; wndx < wqueue->nthreads; wndx++)
+        {
+          if (wqueue->worker[wndx].tid == INVALID_PROCESS_ID)
+            {
+              worker = &wqueue->worker[wndx];
+              worker->tid = gettid();
+              ret = OK;
+              break;
+            }
+        }
+    }
+
+  nxmutex_unlock(&wqueue->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  work_pthread(worker);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: work_queue_stop
+ *
+ * Description:
+ *   Stop a user-mode custom work queue.  The queue memory stays valid until
+ *   work_queue_free().
+ *
+ ****************************************************************************/
+
+int work_queue_stop(FAR struct kwork_wqueue_s *handle)
+{
+  FAR struct usr_wqueue_s *wqueue = (FAR struct usr_wqueue_s *)handle;
+  int ret;
+
+  ret = work_queue_check(wqueue);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return work_queue_halt(wqueue);
 }
 
 /****************************************************************************
@@ -465,55 +712,16 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
 int work_queue_free(FAR struct kwork_wqueue_s *handle)
 {
   FAR struct usr_wqueue_s *wqueue = (FAR struct usr_wqueue_s *)handle;
-  FAR struct work_s *work;
-  FAR struct work_s *next;
-  pid_t self = gettid();
   int ret;
-  int wndx;
 
-  if (wqueue == NULL || !wqueue->dynamic)
+  ret = work_queue_check(wqueue);
+  if (ret < 0)
     {
-      return -EINVAL;
+      return ret;
     }
 
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      if (self == wqueue->worker[wndx].tid)
-        {
-          return -EDEADLK;
-        }
-    }
-
-  do
-    {
-      ret = nxmutex_lock(&wqueue->lock);
-    }
-  while (ret < 0);
-
-  wqueue->exit = true;
-
-  list_for_every_entry_safe(&wqueue->q, work, next, struct work_s, node)
-    {
-      list_delete(&work->node);
-      work->worker = NULL;
-    }
-
-  nxmutex_unlock(&wqueue->lock);
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      nxsem_post(&wqueue->wake);
-    }
-
-  for (wndx = 0; wndx < wqueue->nthreads; wndx++)
-    {
-      pthread_join(wqueue->worker[wndx].tid, NULL);
-      nxsem_destroy(&wqueue->worker[wndx].wait);
-    }
-
-  nxsem_destroy(&wqueue->wake);
-  nxmutex_destroy(&wqueue->lock);
-  free(wqueue);
+  work_queue_halt(wqueue);
+  work_queue_release(wqueue);
   return OK;
 }
 #endif

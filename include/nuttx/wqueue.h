@@ -358,6 +358,82 @@ FAR struct kwork_wqueue_s *work_queue_create(FAR const char *name,
                                              int stack_size, int nthreads);
 
 /****************************************************************************
+ * Name: work_queue_init
+ *
+ * Description:
+ *   Create a custom work queue without worker threads and return its
+ *   handle.  Work can be queued at once; it runs when the threads that the
+ *   caller creates call work_queue_run().  The caller chooses the kind of
+ *   thread, its priority and its stack, so in the flat build the work can
+ *   run in a pthread of the calling task.
+ *
+ *   To destroy the queue, call work_queue_stop(), wait until the threads
+ *   that call work_queue_run() have ended (for example with
+ *   pthread_join()), then call work_queue_free().
+ *   User-mode custom queues require pthread support.
+ *
+ * Input Parameters:
+ *   nthreads - Number of threads that may serve the queue
+ *
+ * Returned Value:
+ *   The work queue handle returned on success.  Otherwise, NULL
+ *
+ ****************************************************************************/
+
+FAR struct kwork_wqueue_s *work_queue_init(int nthreads);
+
+/****************************************************************************
+ * Name: work_queue_run
+ *
+ * Description:
+ *   Make the calling thread a worker of a queue created by
+ *   work_queue_init(), and run the work of the queue until the queue is
+ *   stopped.  Up to nthreads threads serve the queue at the same time.
+ *
+ *   If the worker ends inside work_queue_run(), because its task exits, or
+ *   a work callback calls pthread_exit() or is cancelled,
+ *   work_queue_stop() blocks forever.
+ *
+ * Input Parameters:
+ *   wqueue - The work queue handle
+ *
+ * Returned Value:
+ *   Zero after the queue was stopped, a negated errno value on failure.
+ *
+ *   -EBUSY      - nthreads threads already serve the queue, or the queue
+ *                 was created by work_queue_create().
+ *   -EINVAL     - The handle is NULL.
+ *   -ESHUTDOWN  - The queue was stopped.
+ *
+ ****************************************************************************/
+
+int work_queue_run(FAR struct kwork_wqueue_s *wqueue);
+
+/****************************************************************************
+ * Name: work_queue_stop
+ *
+ * Description:
+ *   Stop a custom work queue.  Queued work is discarded, and the function
+ *   returns when the workers have left the work loop.  Later calls to
+ *   work_queue_run() return -ESHUTDOWN.  The handle stays valid until
+ *   work_queue_free().  This function must only be called from task
+ *   context and must not be called by one of the queue's own workers.
+ *
+ * Input Parameters:
+ *  wqueue - The work queue handle
+ *
+ * Returned Value:
+ *   Zero on success, a negated errno value on failure.
+ *
+ *   -EALREADY   - The queue was already stopped.
+ *   -EDEADLK    - Called by a worker of the queue.
+ *   -EINVAL     - The handle is NULL or a predefined queue.
+ *
+ ****************************************************************************/
+
+int work_queue_stop(FAR struct kwork_wqueue_s *wqueue);
+
+/****************************************************************************
  * Name: work_queue_dispatch
  *
  * Description:
@@ -379,9 +455,11 @@ void work_queue_dispatch(FAR struct kwork_wqueue_s *wqueue);
  * Name: work_queue_free
  *
  * Description:
- *   Destroy a custom work queue.  All worker threads are stopped and the
- *   queue is freed.  The handle is invalid after this function returns.
- *   Only a custom queue returned by work_queue_create() may be destroyed;
+ *   Destroy a custom work queue.  The queue is stopped as with
+ *   work_queue_stop(), if it was not yet, and freed.  The handle is invalid
+ *   after this function returns.  For a queue of work_queue_init(), no
+ *   thread may call work_queue_run() any more.  Only a custom queue
+ *   returned by work_queue_create() or work_queue_init() may be destroyed;
  *   the predefined HPWORK, LPWORK, and USRWORK queues cannot be destroyed.
  *   This function must only be called from task context and must not be
  *   called by one of the queue's own worker threads.
@@ -506,7 +584,9 @@ int work_queue_next_wq(FAR struct kwork_wqueue_s *wqueue,
  * Name: work_queue_priority/work_queue_priority_wq
  *
  * Description: Get priority of the wqueue. We believe that all worker
- *   threads have the same priority.
+ *   threads have the same priority.  For a queue created by
+ *   work_queue_init(), this is the priority of the first thread in
+ *   work_queue_run(); -ESRCH is returned when no thread serves it.
  *
  * Input Parameters:
  *  wqueue - The work queue handle
@@ -524,7 +604,10 @@ int work_queue_priority_wq(FAR struct kwork_wqueue_s *wqueue);
  * Name: work_queue_setpriority/work_queue_setpriority_wq
  *
  * Description:
- *   Set priority of all worker threads in the work queue.
+ *   Set priority of all worker threads in the work queue.  For a queue
+ *   created by work_queue_init(), only the threads already in
+ *   work_queue_run() are changed; a thread that calls it later keeps its
+ *   own priority.
  *
  * Input Parameters:
  *   qid      - The work queue ID (must be HPWORK or LPWORK)

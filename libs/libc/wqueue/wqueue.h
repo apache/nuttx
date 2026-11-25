@@ -74,6 +74,7 @@ struct usr_wqueue_s
   int                     nthreads; /* Number of worker threads */
   bool                    exit;     /* Request worker thread exit */
   bool                    dynamic;  /* Dynamically allocated queue */
+  sem_t                   exsem;    /* Posted when a worker returns */
 };
 
 /****************************************************************************
