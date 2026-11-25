@@ -899,19 +899,50 @@ config NET_PHY_REALTEK_RTL8211F
 config NET_PHY_REALTEK_RTL8221B
 	bool "Realtek RTL8221B 2.5Gbps PHY"
 	default n
-	depends on MDIO_CLAUSE_45
+	select MDIO_CLAUSE_45
 	---help---
 		Support for the Realtek RTL8221B 2.5Gbps Ethernet PHY.  Enable
-		only on boards that use an RTL8221B.  Includes the firmware patch
-		(ramcode) blob, which consumes a few KB of flash, so leaving this
-		disabled keeps flash/RAM usage minimal on embedded targets.
+		only on boards that use an RTL8221B.  Uses Clause 45 (MMD)
+		register access.  Includes the firmware patch (ramcode) blob,
+		which consumes a few KB of flash, so leaving this disabled
+		keeps flash/RAM usage minimal on embedded targets.
 
 config NET_PHY_REALTEK_RTL9000B
 	bool "Realtek RTL9000B 100BASE-T1 PHY"
 	default n
 	---help---
 		Support for the Realtek RTL9000B 100BASE-T1 automotive PHY.
-		Enable only on boards that use an RTL9000B.
+		Enable only on boards that use an RTL9000B.  This PHY uses
+		Clause 22 registers only and does not require Clause 45.
+
+config NET_PHY_NXP_TJA1120
+	bool "NXP TJA1120 1000BASE-T1 PHY"
+	default n
+	select MDIO_CLAUSE_45
+	---help---
+		Support for the NXP TJA1120 1000BASE-T1 automotive PHY.
+		Selects Clause 45 (MMD) register access, which the driver
+		requires for all register operations.
+
+if NET_PHY_NXP_TJA1120
+
+config NET_PHY_NXP_TJA1120_START_OP
+	bool "Issue START_OPERATION during config_init"
+	default y
+	---help---
+		Write PHY_CONTROL.START_OPERATION (MMD30 0x8100 bit0)
+		during config_init.  Required on boards strapped for
+		managed mode (CONFIG6 = L); harmless on autonomous boards.
+
+config NET_PHY_NXP_TJA1120_SJA1110_WA
+	bool "Apply SJA1110 PMAPMD unlock workaround"
+	default n
+	---help---
+		Write MMD30 0x01F8 = 1 and 0x01F9 = 2 before the ES
+		errata sequence.  This workaround is not described in the
+		TJA1120 datasheet; enable only after NXP confirmation.
+
+endif # NET_PHY_NXP_TJA1120
 
 config NET_PHY_MICROCHIP_KSZ9131
 	bool "Microchip KSZ9131 Gigabit RGMII PHY"
