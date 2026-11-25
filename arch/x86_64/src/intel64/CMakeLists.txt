@@ -110,6 +110,10 @@ if(CONFIG_ARCH_INTEL64_HPET_ALARM)
   list(APPEND SRCS intel64_hpet_alarm.c)
 endif()
 
+if(CONFIG_ARCH_INTEL64_HPET_ALARM_TSC)
+  list(APPEND SRCS intel64_tsc_oneshot.c intel64_tsc_probe.c)
+endif()
+
 if(CONFIG_INTEL64_ONESHOT)
   list(APPEND SRCS intel64_oneshot.c intel64_oneshot_lower.c)
 endif()

@@ -101,6 +101,10 @@ ifeq ($(CONFIG_ARCH_INTEL64_HPET_ALARM),y)
 CHIP_CSRCS += intel64_hpet_alarm.c
 endif
 
+ifeq ($(CONFIG_ARCH_INTEL64_HPET_ALARM_TSC),y)
+CHIP_CSRCS += intel64_tsc_oneshot.c intel64_tsc_probe.c
+endif
+
 ifeq ($(CONFIG_INTEL64_ONESHOT),y)
 CHIP_CSRCS += intel64_oneshot.c intel64_oneshot_lower.c
 endif

@@ -60,6 +60,13 @@
 
 #define TSC_DEADLINE_DISARM (0ull)
 
+/* The driver that the kernel can choose at boot always uses the deadline */
+
+#if defined(CONFIG_ARCH_INTEL64_HPET_ALARM_TSC) || \
+    defined(CONFIG_ARCH_INTEL64_TSC_DEADLINE)
+#  define INTEL64_TSC_USE_DEADLINE
+#endif
+
 /****************************************************************************
  * Private Data
  ****************************************************************************/
@@ -88,6 +95,12 @@ static struct oneshot_lowerhalf_s g_intel64_tsc_lowerhalf =
 
 static uint64_t g_tsc_offset;
 
+/* The driver counts in units of 2^g_tsc_shift TSC cycles, because the
+ * frequency of a one-shot lower half is 32 bits.
+ */
+
+static uint8_t g_tsc_shift;
+
 /****************************************************************************
  * Inline Functions
  ****************************************************************************/
@@ -97,7 +110,7 @@ extern unsigned long g_x86_64_timer_freq;
 #ifdef CONFIG_ARCH_INTEL64_HAVE_TSC_ADJUST
 static inline_function void intel64_tsc_set_offset(uint64_t offset)
 {
-  uint64_t val = read_msr(MSR_IA32_TSC_ADJUST) + offset;
+  uint64_t val = read_msr(MSR_IA32_TSC_ADJUST) + (offset << g_tsc_shift);
   write_msr(MSR_IA32_TSC_ADJUST, val);
 }
 
@@ -120,7 +133,7 @@ static inline_function void intel64_mask_tmr(void)
 {
   /* Disable TSC Deadline interrupt */
 
-#ifdef CONFIG_ARCH_INTEL64_TSC_DEADLINE
+#ifdef INTEL64_TSC_USE_DEADLINE
   apic_write(APIC_LVTT, TMR_IRQ | APIC_LVTT_TSC_DEADLINE |
              (1 << 16));
 #else
@@ -136,7 +149,7 @@ static inline_function void intel64_unmask_tmr(void)
 {
   /* Enable TSC Deadline interrupt */
 
-#ifdef CONFIG_ARCH_INTEL64_TSC_DEADLINE
+#ifdef INTEL64_TSC_USE_DEADLINE
   apic_write(APIC_LVTT, TMR_IRQ | APIC_LVTT_TSC_DEADLINE);
 #else
   apic_write(APIC_LVTT, TMR_IRQ);
@@ -149,16 +162,25 @@ static inline_function void intel64_unmask_tmr(void)
 
 static inline_function void intel64_tsc_set_compare(uint64_t deadline)
 {
-  write_msr(MSR_IA32_TSC_DEADLINE, deadline);
+  /* Never write 0 for a real deadline: it stops the timer */
+
+  deadline <<= g_tsc_shift;
+  write_msr(MSR_IA32_TSC_DEADLINE, deadline != 0 ? deadline : 1);
+}
+
+static inline_function void intel64_tsc_stop(void)
+{
+  write_msr(MSR_IA32_TSC_DEADLINE, TSC_DEADLINE_DISARM);
 }
 
 static inline_function uint64_t intel64_tsc_count(void)
 {
   /* We do not need the memory barrier here. */
 
-  return rdtsc();
+  return rdtsc() >> g_tsc_shift;
 }
 
+#ifndef CONFIG_ARCH_INTEL64_HPET_ALARM_TSC
 static inline_function uint64_t intel64_tsc_freq(void)
 {
 #if CONFIG_ARCH_INTEL64_CORE_FREQ_KHZ == 0
@@ -167,6 +189,7 @@ static inline_function uint64_t intel64_tsc_freq(void)
   return CONFIG_ARCH_INTEL64_CORE_FREQ_KHZ * 1000ull;
 #endif
 }
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -192,7 +215,7 @@ static int intel64_tsc_compare_isr(int irq, void *regs, void *arg)
 {
   struct oneshot_lowerhalf_s *priv = &g_intel64_tsc_lowerhalf;
 
-  intel64_tsc_set_compare(TSC_DEADLINE_DISARM);
+  intel64_tsc_stop();
 
   /* Then perform the callback */
 
@@ -209,7 +232,7 @@ static clkcnt_t intel64_tsc_max_delay(struct oneshot_lowerhalf_s *lower)
    * realistic TSC frequency.
    */
 
-  return INT64_MAX;
+  return INT64_MAX >> g_tsc_shift;
 }
 
 static clkcnt_t intel64_tsc_current(struct oneshot_lowerhalf_s *lower)
@@ -232,15 +255,16 @@ static void intel64_tsc_start(struct oneshot_lowerhalf_s *lower,
    * to the compare value, so it cannot set an overflow value.
    */
 
-  clkcnt_t now      = intel64_tsc_count() + intel64_tsc_get_offset();
-  clkcnt_t expected = now + delta >= now ? now + delta : INT64_MAX;
+  clkcnt_t now      = intel64_tsc_count();
+  clkcnt_t expected = now + delta >= now ? now + delta :
+                                          INT64_MAX >> g_tsc_shift;
 
   intel64_tsc_set_compare(expected);
 }
 
 static void intel64_tsc_cancel(struct oneshot_lowerhalf_s *lower)
 {
-  intel64_tsc_set_compare(TSC_DEADLINE_DISARM);
+  intel64_tsc_stop();
 }
 
 /****************************************************************************
@@ -260,43 +284,48 @@ static void intel64_tsc_cancel(struct oneshot_lowerhalf_s *lower)
  *
  ****************************************************************************/
 
-struct oneshot_lowerhalf_s *intel64_tsc_initialize(void)
+struct oneshot_lowerhalf_s *intel64_tsc_initialize(uint64_t freq)
 {
   struct oneshot_lowerhalf_s *priv = &g_intel64_tsc_lowerhalf;
-  uint64_t freq;
 
   tmrinfo("oneshot_initialize\n");
+
+  while ((freq >> g_tsc_shift) > UINT32_MAX)
+    {
+      g_tsc_shift++;
+    }
+
+  g_tsc_offset = 0ull - intel64_tsc_count();
 
   /* Attach handler */
 
   irq_attach(TMR_IRQ, (xcpt_t)intel64_tsc_compare_isr, NULL);
 
-  intel64_timer_secondary_init();
+  intel64_tsc_secondary_init();
 
-  freq = intel64_tsc_freq();
-
-  DEBUGASSERT(freq <= UINT32_MAX);
-
-  oneshot_count_init(priv, (uint32_t)freq);
+  oneshot_count_init(priv, (uint32_t)(freq >> g_tsc_shift));
 
   tmrinfo("oneshot_initialize ok %p \n", priv);
 
   return priv;
 }
 
+void intel64_tsc_secondary_init(void)
+{
+  intel64_tsc_set_offset(g_tsc_offset);
+
+  intel64_tsc_stop();
+  intel64_unmask_tmr();
+}
+
+#ifndef CONFIG_ARCH_INTEL64_HPET_ALARM_TSC
 void up_timer_initialize(void)
 {
-  uint64_t tsc = intel64_tsc_count();
-
-  g_tsc_offset = 0ull - tsc;
-
-  up_alarm_set_lowerhalf(intel64_tsc_initialize());
+  up_alarm_set_lowerhalf(intel64_tsc_initialize(intel64_tsc_freq()));
 }
 
 void intel64_timer_secondary_init(void)
 {
-  intel64_tsc_set_offset(g_tsc_offset);
-
-  intel64_tsc_set_compare(TSC_DEADLINE_DISARM);
-  intel64_unmask_tmr();
+  intel64_tsc_secondary_init();
 }
+#endif
