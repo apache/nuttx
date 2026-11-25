@@ -183,11 +183,12 @@ void notify_read(FAR struct file *filep);
 void notify_write(FAR struct file *filep);
 void notify_chstat(FAR struct file *filep);
 void notify_unlink(FAR const char *path);
+void notify_rmdir(FAR const char *path);
 void notify_unmount(FAR const char *path);
 void notify_mkdir(FAR const char *path);
 void notify_create(FAR const char *path);
-void notify_rename(FAR const char *oldpath, bool oldisdir,
-                   FAR const char *newpath, bool newisdir);
+void notify_rename(FAR const char *oldpath, FAR const char *newpath,
+                   bool isdir);
 void notify_initialize(void);
 #endif /* CONFIG_FS_NOTIFY */
 

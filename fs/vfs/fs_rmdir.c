@@ -183,7 +183,7 @@ int rmdir(FAR const char *pathname)
   inode_release(inode);
   inode_search_release(&desc);
 #ifdef CONFIG_FS_NOTIFY
-  notify_unlink(pathname);
+  notify_rmdir(pathname);
 #endif
 
   /* A current directory there is removed with it */

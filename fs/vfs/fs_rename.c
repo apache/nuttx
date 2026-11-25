@@ -358,7 +358,7 @@ errout_with_lock:
 #ifdef CONFIG_FS_NOTIFY
   if (ret >= 0)
     {
-      notify_rename(oldpath, isdir, newpath, isdir);
+      notify_rename(oldpath, newpath, isdir);
     }
 #endif
 
@@ -611,7 +611,7 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 #ifdef CONFIG_FS_NOTIFY
   if (ret >= 0)
     {
-      notify_rename(oldpath, oldisdir, newpath, newisdir);
+      notify_rename(oldpath, newpath, oldisdir);
     }
 #endif
 
