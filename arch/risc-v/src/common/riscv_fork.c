@@ -121,6 +121,15 @@ pid_t riscv_fork(bool vfork, const struct fork_s *context)
       return (pid_t)ERROR;
     }
 
+#ifdef CONFIG_SCHED_THREAD_LOCAL
+  /* Save child's thread pointer.  Read it before the copy of the stack:
+   * without a kernel stack the initial context is at the top of the stack
+   * of the child, and the copy overwrites it.
+   */
+
+  tp = child->xcp.regs[REG_TP];
+#endif
+
   if (child->stack_base_ptr == parent->stack_base_ptr)
     {
       /* A fork() child inherits the parent's stack address:  its copy of the
@@ -148,12 +157,6 @@ pid_t riscv_fork(bool vfork, const struct fork_s *context)
       memcpy((void *)newsp, (const void *)parent->xcp.sregs[REG_SP],
              stackutil);
     }
-
-#ifdef CONFIG_SCHED_THREAD_LOCAL
-  /* Save child's thread pointer */
-
-  tp = child->xcp.regs[REG_TP];
-#endif
 
   /* Determine the integer context save area */
 
