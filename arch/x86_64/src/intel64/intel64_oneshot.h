@@ -63,6 +63,7 @@ struct intel64_oneshot_s
   uint8_t                     chan;
   uint8_t                     cbndx;
   volatile bool               running;
+  bool                        attached;
   struct intel64_tim_dev_s   *tch;
   volatile oneshot_handler_t  handler;
   volatile void              *arg;
