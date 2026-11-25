@@ -104,6 +104,22 @@ config ARCH_INTEL64_HPET_ALARM
 
 endchoice # System Timer Source
 
+config ARCH_INTEL64_HPET_ALARM_TSC
+	bool "Use the TSC deadline timer when the CPU allows it"
+	default n
+	depends on ARCH_INTEL64_HPET_ALARM && SCHED_TICKLESS
+	---help---
+		The kernel chooses the timer at boot.  It uses the TSC as the clock
+		and the TSC deadline timer as the alarm if the CPU has the deadline
+		timer and the TSC is stable: the invariant TSC CPUID bit, or under KVM
+		a stable kvmclock.  The kernel measures the frequency of the TSC
+		against the HPET.  Otherwise it uses the HPET, which needs no
+		configured frequency and is available under emulation.
+
+		The HPET is a device: under a hypervisor each access is a trap, which
+		costs microseconds on each context switch of a round-robin task.
+		Reading the TSC costs nanoseconds.
+
 config ARCH_INTEL64_CORE_FREQ_KHZ
 	int "CPU Core frequency in kHz"
 	default 2000000

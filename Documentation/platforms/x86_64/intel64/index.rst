@@ -49,6 +49,18 @@ timer does not support ``CONFIG_SCHED_TICKLESS``.
 high resolution RTC counts the TSC and needs its frequency, which only these
 two timers set.
 
+With ``CONFIG_ARCH_INTEL64_HPET_ALARM_TSC=y`` the kernel chooses at boot.  It
+uses the TSC DEADLINE timer if the CPU has it and the TSC is stable, with a
+frequency that it measures against the HPET.  Otherwise it uses the HPET.  A
+TSC is stable if the CPU shows the invariant TSC, or under KVM if kvmclock shows
+a stable TSC.  If the time of a HPET read changes too much during the measure,
+the kernel uses the TSC frequency of kvmclock when it agrees with the measure,
+else the HPET.  The boot log shows the timer, the frequency and its source.
+This option is for a kernel that must run with and without a hypervisor that
+accelerates the CPU: under a hypervisor each access to the HPET is a trap, which
+costs microseconds, and a system with round-robin tasks accesses it on each
+context switch.
+
 SMP
 ---
 

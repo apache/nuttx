@@ -31,6 +31,10 @@
 
 #ifndef __ASSEMBLY__
 
+#include <stdint.h>
+
+struct oneshot_lowerhalf_s;
+
 #if defined(__cplusplus)
 extern "C"
 {
@@ -62,6 +66,45 @@ void intel64_lowsetup(void);
  ****************************************************************************/
 
 void intel64_timer_secondary_init(void);
+
+#ifdef CONFIG_ARCH_INTEL64_HPET_ALARM_TSC
+/****************************************************************************
+ * Name: intel64_tsc_probe
+ *
+ * Description:
+ *   Decide if the TSC can be the clock and the TSC deadline timer the alarm.
+ *   The HPET must be initialized.
+ *
+ * Input Parameters:
+ *   source - Where the frequency comes from, or why the TSC is not used.
+ *
+ * Returned Value:
+ *   The frequency of the TSC in Hz, or 0 if the TSC cannot be used.
+ *
+ ****************************************************************************/
+
+uint64_t intel64_tsc_probe(FAR const char **source);
+#endif
+
+/****************************************************************************
+ * Name: intel64_tsc_initialize
+ *
+ * Description:
+ *   Initialize the TSC deadline timer with a known frequency in Hz.
+ *
+ ****************************************************************************/
+
+struct oneshot_lowerhalf_s *intel64_tsc_initialize(uint64_t freq);
+
+/****************************************************************************
+ * Name: intel64_tsc_secondary_init
+ *
+ * Description:
+ *   Enable the TSC deadline timer on a secondary CPU.
+ *
+ ****************************************************************************/
+
+void intel64_tsc_secondary_init(void);
 
 #if defined(__cplusplus)
 }
