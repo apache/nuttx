@@ -57,9 +57,7 @@
 #    error "CONFIG_RTC_FREQUENCY is required for CONFIG_RTC_HIRES"
 #  endif
 
-/* The RTC divides TSC cycles by the TSC frequency (g_x86_64_timer_freq).
- * Only the TSC timers set it: with the HPET timer it is 0.
- */
+/* The RTC divides TSC cycles by the TSC frequency (g_x86_64_tsc_freq). */
 
 #  ifndef CONFIG_ARCH_INTEL64_HAVE_TSC
 #    error "CONFIG_RTC_HIRES needs a TSC system timer"
@@ -119,7 +117,7 @@ volatile bool g_rtc_enabled = false;
  * Private Functions
  ****************************************************************************/
 
-extern unsigned long g_x86_64_timer_freq;
+extern unsigned long g_x86_64_tsc_freq;
 static unsigned long rtc_last;
 
 /****************************************************************************
@@ -144,8 +142,8 @@ static unsigned long rtc_read(void)
   rtc_last = tmr;
   spin_unlock_irqrestore(&g_rtc_lock, flags);
 
-  return tmr / g_x86_64_timer_freq * NS_PER_SEC +
-         tmr % g_x86_64_timer_freq * NS_PER_SEC / g_x86_64_timer_freq;
+  return tmr / g_x86_64_tsc_freq * NS_PER_SEC +
+         tmr % g_x86_64_tsc_freq * NS_PER_SEC / g_x86_64_tsc_freq;
 }
 
 /****************************************************************************
