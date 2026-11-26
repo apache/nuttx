@@ -683,6 +683,15 @@ config ARCH_RV_ISA_ZICSR_ZIFENCEI
 		clang < 17 or GCC < 11.3.0, for which this is not possible or need
 		special treatment.
 
+config ARCH_RV_ISA_ZIHINTPAUSE
+	bool "Enable the Zihintpause extension"
+	default n
+	---help---
+		Use the PAUSE hint of the Zihintpause extension in spin-wait
+		loops (UP_RELAX()), so that the hart can reduce its power or
+		yield resources to other harts while it waits.  The toolchain
+		must support the extension (e.g. GCC >= 12, Clang >= 14).
+
 config ARCH_RV_EXPERIMENTAL_EXTENSIONS
 	string "LLVM RISC-V Experimental Extensions"
 	default ""

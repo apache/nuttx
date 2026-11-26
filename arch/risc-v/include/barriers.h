@@ -45,4 +45,10 @@
 #  define UP_ISB()       
 #endif
 
+/* UP_RELAX() is the hint used in spin-wait loops */
+
+#ifdef CONFIG_ARCH_RV_ISA_ZIHINTPAUSE
+#  define UP_RELAX()     __asm__ __volatile__ ("pause")
+#endif
+
 #endif /* __ARCH_RISCV_INCLUDE_BARRIERS_H */
