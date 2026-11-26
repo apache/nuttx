@@ -20,6 +20,8 @@
  *
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
 OUTPUT_ARCH(i386:x86-64)
 ENTRY(__pmode_entry)
 SECTIONS
@@ -88,6 +90,19 @@ SECTIONS
         . = ALIGN(4096);
         _einit = ABSOLUTE(.);
     }
+
+#ifdef CONFIG_MM_KASAN_GLOBAL
+    .kasan.unused : {
+        *(.data..LASANLOC*)
+    }
+    .kasan.global : {
+        KEEP (*(.data..LASAN0))
+        KEEP (*(.data.rel.local..LASAN0))
+    }
+    .kasan.shadows : {
+        *(.kasan.shadows)
+    }
+#endif
 
     .rodata ALIGN(0x1000) :
     {
