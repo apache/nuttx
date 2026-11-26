@@ -423,6 +423,23 @@ FAR struct netlink_response_s *
 netlink_tryget_response(FAR struct netlink_conn_s *conn);
 
 /****************************************************************************
+ * Name: netlink_restore_response
+ *
+ * Description:
+ *   Put a response back at the head of the pending response list, so that
+ *   the next receive returns it again (MSG_PEEK).
+ *
+ * Input Parameters:
+ *   conn - The Netlink connection
+ *   resp - The response that netlink_tryget_response() or
+ *          netlink_get_response() returned
+ *
+ ****************************************************************************/
+
+void netlink_restore_response(FAR struct netlink_conn_s *conn,
+                              FAR struct netlink_response_s *resp);
+
+/****************************************************************************
  * Name: netlink_get_response
  *
  * Description:

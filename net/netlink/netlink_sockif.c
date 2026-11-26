@@ -754,7 +754,7 @@ static ssize_t netlink_sendmsg(FAR struct socket *psock,
  * Input Parameters:
  *   psock    A pointer to a NuttX-specific, internal socket structure
  *   msg      Buffer to receive the message
- *   flags    Receive flags (ignored)
+ *   flags    Receive flags (MSG_DONTWAIT, MSG_PEEK, MSG_TRUNC)
  *
  ****************************************************************************/
 
@@ -845,7 +845,23 @@ static ssize_t netlink_recvmsg(FAR struct socket *psock,
       memcpy(buf, &entry->msg, len);
     }
 
-  kmm_free(entry);
+  /* With MSG_TRUNC, return the real length of the message, as Linux does */
+
+  if ((flags & MSG_TRUNC) != 0)
+    {
+      len = entry->msg.nlmsg_len;
+    }
+
+  /* With MSG_PEEK, keep the message: the next receive returns it again */
+
+  if ((flags & MSG_PEEK) != 0)
+    {
+      netlink_restore_response(psock->s_conn, entry);
+    }
+  else
+    {
+      kmm_free(entry);
+    }
 
   if (from != NULL)
     {
