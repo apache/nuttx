@@ -27,7 +27,7 @@ CHIP_ASRCS = qemu_rv_head.S
 
 # Specify our C code within this directory to be included
 CHIP_CSRCS  = qemu_rv_start.c qemu_rv_irq_dispatch.c qemu_rv_irq.c
-CHIP_CSRCS += qemu_rv_timerisr.c qemu_rv_allocateheap.c
+CHIP_CSRCS += qemu_rv_timerisr.c qemu_rv_allocateheap.c qemu_rv_systemreset.c
 
 ifeq ($(CONFIG_BUILD_KERNEL),y)
 CHIP_CSRCS += qemu_rv_mm_init.c
