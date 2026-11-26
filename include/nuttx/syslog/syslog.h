@@ -422,6 +422,37 @@ int syslog_flush(void);
 #endif
 
 /****************************************************************************
+ * Name: syslog_flush_intbuffer
+ *
+ * Description:
+ *   Output the data in the interrupt buffer to the SYSLOG channels.  The
+ *   data of one call is written with a single write, so a message that was
+ *   stored whole is not split by output from other tasks, provided that the
+ *   channel supports sc_write() and CRLF conversion is not used.
+ *
+ *   If another flush is already in progress, the call returns without
+ *   doing anything and the data is left to that flush.
+ *
+ * Input Parameters:
+ *   force - false: output with the write() method of the channels, which
+ *           takes the channel lock.  The caller must be in a context that
+ *           may block (not in an interrupt handler or the IDLE task).
+ *           true: output with the force() method of the channels, which
+ *           does not block and does not take the channel lock.  Use it
+ *           from interrupt handlers and crash handling logic.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SYSLOG_INTBUFFER
+void syslog_flush_intbuffer(bool force);
+#else
+#  define syslog_flush_intbuffer(force)
+#endif
+
+/****************************************************************************
  * Name: nx_vsyslog
  *
  * Description:
