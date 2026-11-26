@@ -115,6 +115,59 @@ config BOARD_STM32_IKS01A2_DEVNO
 
 endif # BOARD_STM32_IKS01A2
 
+menuconfig BOARD_STM32_EEPRMA1
+	bool "X-NUCLEO-EEPRMA1 EEPROM shield"
+	default n
+	depends on EEPROM
+	---help---
+		Register the X-NUCLEO-EEPRMA1 EEPROMs selected below.  The SPI
+		EEPROMs need their GPIOs in board.h and board_eeprma1_select()
+		called from the board SPI select function.
+
+if BOARD_STM32_EEPRMA1
+
+config BOARD_STM32_EEPRMA1_M95M01
+	bool "M95M01 SPI EEPROM (/dev/eeprom0)"
+	default n
+	depends on SPI_EE_25XX && STM32_SPI
+
+config BOARD_STM32_EEPRMA1_M95256
+	bool "M95256 SPI EEPROM (/dev/eeprom1)"
+	default n
+	depends on SPI_EE_25XX && STM32_SPI
+
+config BOARD_STM32_EEPRMA1_M95040
+	bool "M95040 SPI EEPROM (/dev/eeprom2)"
+	default n
+	depends on SPI_EE_25XX && STM32_SPI
+
+config BOARD_STM32_EEPRMA1_SPIBUS
+	int "SPI bus of the Arduino connector"
+	default 1
+	depends on BOARD_STM32_EEPRMA1_M95M01 || BOARD_STM32_EEPRMA1_M95256 || BOARD_STM32_EEPRMA1_M95040
+
+config BOARD_STM32_EEPRMA1_M24M01
+	bool "M24M01 I2C EEPROM (/dev/eeprom3)"
+	default n
+	depends on I2C_EE_24XX && STM32_I2C
+
+config BOARD_STM32_EEPRMA1_M24256
+	bool "M24256 I2C EEPROM (/dev/eeprom4)"
+	default n
+	depends on I2C_EE_24XX && STM32_I2C
+
+config BOARD_STM32_EEPRMA1_M24C02
+	bool "M24C02 I2C EEPROM (/dev/eeprom5)"
+	default n
+	depends on I2C_EE_24XX && STM32_I2C
+
+config BOARD_STM32_EEPRMA1_I2CBUS
+	int "I2C bus of the Arduino connector"
+	default 1
+	depends on BOARD_STM32_EEPRMA1_M24M01 || BOARD_STM32_EEPRMA1_M24256 || BOARD_STM32_EEPRMA1_M24C02
+
+endif # BOARD_STM32_EEPRMA1
+
 config STM32_ROMFS
 	bool "Automount baked-in ROMFS image"
 	default n
