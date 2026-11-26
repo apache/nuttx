@@ -344,7 +344,7 @@ static ssize_t gnss_read(FAR struct file *filep, FAR char *buffer,
   user = filep->f_priv;
 
   nxmutex_lock(&upper->bufferlock);
-  if (user->pos < upper->buffer.tail)
+  if ((ssize_t)(user->pos - upper->buffer.tail) < 0)
     {
       user->pos = upper->buffer.tail;
     }
@@ -445,7 +445,7 @@ static int gnss_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
       user->fds = fds;
       fds->priv = filep;
-      if (upper->buffer.head > user->pos)
+      if ((ssize_t)(upper->buffer.head - user->pos) > 0)
         {
           poll_notify(&fds, 1, POLLIN);
         }
