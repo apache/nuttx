@@ -104,8 +104,6 @@ config ARCH_INTEL64_HPET_ALARM
 
 endchoice # System Timer Source
 
-if ARCH_INTEL64_TSC_DEADLINE
-
 config ARCH_INTEL64_CORE_FREQ_KHZ
 	int "CPU Core frequency in kHz"
 	default 2000000
@@ -121,7 +119,6 @@ config ARCH_INTEL64_TSC_FREQ_VMWARE
 	---help---
 		Use CPUID 0x40000010 defined by VMware to get CPU Core frequency
 		in virtualized environments.
-endif
 
 if ARCH_INTEL64_TSC
 
