@@ -1355,6 +1355,8 @@ static void netdev_upper_exit_thread(FAR struct netdev_upperhalf_s *upper)
 
             if (t->tid >= 0)
               {
+                int ret;
+
                 /* Try to tear down the dedicated thread for work.  Wait
                  * until it has ended: it can still be in receive().  The
                  * wait is short, as the thread needs only t->sem and the
@@ -1364,7 +1366,17 @@ static void netdev_upper_exit_thread(FAR struct netdev_upperhalf_s *upper)
 
                 t->tid = INVALID_PROCESS_ID;
                 nxsem_post(&t->sem);
-                nxsem_wait_uninterruptible(&t->sem_exit);
+                ret = nxsem_wait_uninterruptible(&t->sem_exit);
+                if (ret < 0)
+                  {
+                    /* Only -ECANCELED/-EINVAL can land here.  The thread
+                     * may still be running, so report it rather than
+                     * silently proceeding to tear down its resources.
+                     */
+
+                    nerr("ERROR: Wait for thread %d exit failed: %d\n",
+                         cpu, ret);
+                  }
               }
           }
         break;
