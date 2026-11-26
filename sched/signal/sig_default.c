@@ -295,6 +295,19 @@ static void nxsig_stop_task(int signo)
   group = rtcb->group;
 #endif
 
+#ifdef CONFIG_SCHED_PROCESS_GROUPS
+  /* A process in an orphaned process group does not stop for SIGTSTP,
+   * SIGTTIN or SIGTTOU at the default action (POSIX): no process of its
+   * session can continue it.  The signal is discarded.  SIGSTOP still
+   * stops it.
+   */
+
+  if (signo != SIGSTOP && group_pgrp_orphaned(group->tg_pgid))
+    {
+      return;
+    }
+#endif
+
   /* Careful:  In the multi-threaded task, the signal may be handled on a
    * child pthread.
    */
