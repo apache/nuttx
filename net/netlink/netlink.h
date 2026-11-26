@@ -436,11 +436,13 @@ netlink_tryget_response(FAR struct netlink_conn_s *conn);
  *   conn     - The Netlink connection
  *   response - The next response from the head of the pending response list
  *              is returned.  This function will block until a response is
- *              received if the pending response list is empty.  NULL will be
- *              returned only in the event of a failure.
+ *              received if the pending response list is empty, or until the
+ *              receive timeout of the socket (SO_RCVTIMEO) expires.  NULL
+ *              will be returned only in the event of a failure.
  *
  * Returned Value:
  *   Zero (OK) is returned if the notification was successfully set up.
+ *   -EAGAIN is returned if the receive timeout expired.
  *   A negated error value is returned if an unexpected error occurred
  *
  ****************************************************************************/
