@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <nuttx/debug.h>
+#include <nuttx/sched.h>
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -102,6 +103,36 @@ static void netprocfs_udpline(FAR struct netprocfs_file_s *priv,
 }
 
 /****************************************************************************
+ * Name: netprocfs_udpnext
+ *
+ * Description:
+ *   Return the first connection after conn (or from the head of the list
+ *   if conn is NULL) that this read lists: its list id is after the one of
+ *   the last connection written and not after priv->limit.  NULL if there
+ *   is none.
+ *
+ * Assumptions:
+ *   The UDP connection list is locked.
+ *
+ ****************************************************************************/
+
+static FAR struct udp_conn_s *
+netprocfs_udpnext(FAR struct netprocfs_file_s *priv,
+                  FAR struct udp_conn_s *conn)
+{
+  while ((conn = udp_nextconn(conn)) != NULL)
+    {
+      if (NET_LISTID_AFTER(conn->listid, priv->last) &&
+          !NET_LISTID_AFTER(conn->listid, priv->limit))
+        {
+          break;
+        }
+    }
+
+  return conn;
+}
+
+/****************************************************************************
  * Name: netprocfs_udpstats
  *
  * Description:
@@ -112,14 +143,15 @@ static void netprocfs_udpline(FAR struct netprocfs_file_s *priv,
  *   the end, and it ends.
  *
  * Assumptions:
- *   The UDP connection list is locked.
+ *   The UDP connection list is locked; it may be unlocked and locked again
+ *   while another thread holds the lock of a connection.
  *
  ****************************************************************************/
 
 static ssize_t netprocfs_udpstats(FAR struct netprocfs_file_s *priv,
                                   FAR char *buffer, size_t buflen)
 {
-  FAR struct udp_conn_s *conn = NULL;
+  FAR struct udp_conn_s *conn;
   size_t len = 0;
 
   /* A line is written in priv->line[] and as much of it as fits is
@@ -127,23 +159,33 @@ static ssize_t netprocfs_udpstats(FAR struct netprocfs_file_s *priv,
    * read takes that part first.
    */
 
-  while ((conn = udp_nextconn(conn)) != NULL)
+  conn = netprocfs_udpnext(priv, NULL);
+  while (conn != NULL && len < buflen)
     {
-      if (!NET_LISTID_AFTER(conn->listid, priv->last) ||
-          NET_LISTID_AFTER(conn->listid, priv->limit))
+      /* The read-ahead and the write queue of a connection change under
+       * its lock.  udp_bind() locks the list with that lock held (to look
+       * for a free port), the reverse order, so it is only tried here.  If
+       * another thread holds it, the list is unlocked for one tick and the
+       * walk finds its place again by the list id.
+       */
+
+      if (conn_trylock(&conn->sconn) < 0)
         {
+          udp_conn_list_unlock();
+          nxsched_ticksleep(1);
+          udp_conn_list_lock();
+
+          conn = netprocfs_udpnext(priv, NULL);
           continue;
         }
 
-      if (len >= buflen)
-        {
-          break;
-        }
-
       netprocfs_udpline(priv, conn);
+      conn_unlock(&conn->sconn);
+
       len += netprocfs_read_line(priv, buffer + len, buflen - len);
       priv->last = conn->listid;
       priv->lines++;
+      conn = netprocfs_udpnext(priv, conn);
     }
 
   return len;
