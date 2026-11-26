@@ -245,6 +245,31 @@ if(CONFIG_ARCH_X86_64_AVX512VBMI)
   add_compile_options(-mavx512vbmi)
 endif()
 
+if(CONFIG_MM_KASAN_INSTRUMENT_ALL)
+  add_compile_options(-fsanitize=kernel-address)
+  set(KASAN_PARAM "")
+  list(APPEND KASAN_PARAM "asan-stack=0")
+  list(APPEND KASAN_PARAM "asan-instrumentation-with-call-threshold=0")
+
+  if(CONFIG_MM_KASAN_GLOBAL)
+    list(APPEND KASAN_PARAM "asan-globals=1")
+  else()
+    list(APPEND KASAN_PARAM "asan-globals=0")
+  endif()
+
+  if(CONFIG_MM_KASAN_DISABLE_READS_CHECK)
+    list(APPEND KASAN_PARAM "asan-instrument-reads=0")
+  endif()
+
+  if(CONFIG_MM_KASAN_DISABLE_WRITES_CHECK)
+    list(APPEND KASAN_PARAM "asan-instrument-writes=0")
+  endif()
+
+  foreach(param IN LISTS KASAN_PARAM)
+    add_compile_options("--param=${param}")
+  endforeach()
+endif()
+
 if(CONFIG_ARCH_TOOLCHAIN_GNU AND NOT CONFIG_ARCH_TOOLCHAIN_CLANG)
   if(NOT GCCVER)
     execute_process(COMMAND ${CMAKE_C_COMPILER} --version
