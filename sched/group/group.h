@@ -108,6 +108,7 @@ FAR struct task_group_s *task_getgroup(pid_t pid);
 #ifdef CONFIG_SCHED_PROCESS_GROUPS
 #  define group_getpgid(group) ((group)->tg_pgid)
 bool group_in_pgrp(FAR struct tcb_s *tcb, pid_t pgid);
+bool group_pgrp_orphaned(pid_t pgid);
 int  group_setpgid(pid_t pid, pid_t pgid);
 #else
 #  define group_getpgid(group) ((group)->tg_pid)
