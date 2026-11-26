@@ -162,8 +162,14 @@ static int acpi_open(struct file *filep, const char *relpath,
     }
 
   len = acpi_table_get(relpath, &acpifile->data);
+  if (len < 0)
+    {
+      kmm_free(acpifile);
+      return len;
+    }
+
   acpifile->length = len;
-  filep->f_pos     =  0;
+  filep->f_pos     = 0;
 
   /* Save the attributes as the open-specific state in filep->f_priv */
 
