@@ -78,6 +78,12 @@
       (nport) = HTONS(hport); \
     } while (0)
 
+/* True if the connection with list id a entered its connection list after
+ * the one with list id b (the ids wrap).
+ */
+
+#define NET_LISTID_AFTER(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)) > 0)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

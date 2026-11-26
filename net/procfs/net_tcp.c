@@ -39,6 +39,7 @@
 
 #include "procfs/procfs.h"
 #include "tcp/tcp.h"
+#include "utils/utils.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -130,8 +131,8 @@ netprocfs_tcpnext(FAR struct netprocfs_file_s *priv,
 {
   while ((conn = tcp_nextconn(conn)) != NULL)
     {
-      if (TCP_LISTID_AFTER(conn->listid, priv->last) &&
-          !TCP_LISTID_AFTER(conn->listid, priv->limit))
+      if (NET_LISTID_AFTER(conn->listid, priv->last) &&
+          !NET_LISTID_AFTER(conn->listid, priv->limit))
         {
           break;
         }

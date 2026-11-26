@@ -895,7 +895,7 @@ FAR struct udp_conn_s *udp_nextconn(FAR struct udp_conn_s *conn)
  * Description:
  *   Return the list id of the connection that entered the list of UDP
  *   connections last.  A connection with a later list id
- *   (UDP_LISTID_AFTER()) entered the list after this call.
+ *   (NET_LISTID_AFTER()) entered the list after this call.
  *
  * Assumptions:
  *   The UDP connection list is locked.

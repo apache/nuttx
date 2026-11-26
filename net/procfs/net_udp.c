@@ -38,6 +38,7 @@
 
 #include "procfs/procfs.h"
 #include "udp/udp.h"
+#include "utils/utils.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -128,8 +129,8 @@ static ssize_t netprocfs_udpstats(FAR struct netprocfs_file_s *priv,
 
   while ((conn = udp_nextconn(conn)) != NULL)
     {
-      if (!UDP_LISTID_AFTER(conn->listid, priv->last) ||
-          UDP_LISTID_AFTER(conn->listid, priv->limit))
+      if (!NET_LISTID_AFTER(conn->listid, priv->last) ||
+          NET_LISTID_AFTER(conn->listid, priv->limit))
         {
           continue;
         }
