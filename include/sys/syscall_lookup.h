@@ -455,3 +455,11 @@ SYSCALL_LOOKUP(setdomainname,              2)
   SYSCALL_LOOKUP(setsid,                   0)
   SYSCALL_LOOKUP(getsid,                   1)
 #endif
+
+/* Performance monitoring.  Placed at the end so that the numbers of the
+ * other system calls do not depend on CONFIG_PERF_EVENTS.
+ */
+
+#ifdef CONFIG_PERF_EVENTS
+  SYSCALL_LOOKUP(perf_event_open,          5)
+#endif

@@ -48,9 +48,15 @@
 #include <nuttx/drivers/drivers.h>
 #include <nuttx/init.h>
 #include <nuttx/lib/math32.h>
+#include <sys/boardctl.h>
+
+#ifdef CONFIG_PERF_EVENTS
+#  include <nuttx/perf.h>
+#endif
 
 #include "task/task.h"
 #include "sched/sched.h"
+#include "perf/perf.h"
 #include "wqueue/wqueue.h"
 #include "signal/signal.h"
 #include "semaphore/semaphore.h"
@@ -630,6 +636,10 @@ void nx_start(void)
   /* Initialize any extra heap. */
 
   up_extraheaps_init();
+#endif
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_init();
 #endif
 
 #ifdef CONFIG_MM_IOB

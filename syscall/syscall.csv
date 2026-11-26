@@ -120,6 +120,7 @@
 "nxsem_wait_slow","nuttx/semaphore.h","","int","FAR sem_t *"
 "open","fcntl.h","","int","FAR const char *|path","int","...","mode_t"
 "pause","unistd.h","!defined(CONFIG_DISABLE_ALL_SIGNALS)","int"
+"perf_event_open", "nuttx/perf.h", "defined(CONFIG_PERF_EVENTS)", "int", "FAR struct perf_event_attr_s *", "pid_t", "int", "int", "unsigned long"
 "pgalloc", "nuttx/arch.h", "defined(CONFIG_BUILD_KERNEL)", "uintptr_t", "uintptr_t", "unsigned int"
 "pipe2","unistd.h","defined(CONFIG_PIPES) && CONFIG_DEV_PIPE_SIZE > 0","int","int [2]|FAR int *","int"
 "poll","poll.h","","int","FAR struct pollfd *","nfds_t","int"
