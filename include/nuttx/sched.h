@@ -811,6 +811,13 @@ struct tcb_s
   void   *busywait_max_caller;           /* Caller of max busywait          */
 #endif
 
+  /* Perf support ***********************************************************/
+
+#ifdef CONFIG_PERF_EVENTS
+  FAR struct perf_event_context_s *perf_event_ctx;
+  mutex_t perf_event_mutex;
+#endif
+
   /* State save areas *******************************************************/
 
   /* The form and content of these fields are platform-specific.            */

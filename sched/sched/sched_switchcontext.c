@@ -28,9 +28,15 @@
 
 #include <nuttx/sched_note.h>
 
+#ifdef CONFIG_PERF_EVENTS
+#  include <nuttx/perf.h>
+#endif
+
 #ifdef CONFIG_SPINLOCK_DEBUG
 #  include <nuttx/spinlock.h>
 #endif
+
+#include "perf/perf.h"
 
 /****************************************************************************
  * Public Functions
@@ -105,5 +111,14 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
 #ifdef CONFIG_SCHED_INSTRUMENTATION
   sched_note_suspend(from);
   sched_note_resume(to);
+#endif
+
+  /* Activate the incoming task's perf event context and deactivate the
+   * outgoing task's.  The out hook also counts context switches.
+   */
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_task_sched_out(from);
+  perf_event_task_sched_in(to);
 #endif
 }

@@ -118,6 +118,7 @@
 #define _NPZEROIOCBASE  (0x4a00) /* nPZero power-saving IC ioctl commands */
 #define _OCUIOCBASE     (0x4b00) /* OCU (Output Compare Unit) ioctl commands */
 #define _SENTIOCBASE    (0x4c00) /* SENT modules ioctl commands */
+#define _PERFBASE       (0x4d00) /* Perf ioctl commands */
 #define _RPTUNBASE      (0x5000) /* Remote processor tunneling ioctl commands */
 #define _VIRTIOBASE     (0x5100) /* VirtIO ioctl commands */
 #define _WLIOCBASE      (0x8b00) /* Wireless modules ioctl network commands */
@@ -432,6 +433,11 @@
 
 #define _MSIOCVALID(c)    (_IOC_TYPE(c)==_MSIOCBASE)
 #define _MSIOC(nr)        _IOC(_MSIOCBASE,nr)
+
+/* Perf ioctl definitions (see nuttx/perf.h) ********************************/
+
+#define _PERFIOCVALID(c)    (_IOC_TYPE(c)==_PERFBASE)
+#define _PERFIOC(nr)        _IOC(_PERFBASE,nr)
 
 /* NuttX sensor ioctl definitions (see nuttx/sensor/ioctl.h) ****************/
 

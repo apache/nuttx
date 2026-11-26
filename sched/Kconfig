@@ -1105,6 +1105,18 @@ endmenu # Pthread Options
 
 menu "Performance Monitoring"
 
+config PERF_EVENTS
+	bool "Support Perf Events"
+	default n
+	select HRTIMER
+	---help---
+		Enable to support perf events: a Linux-perf-compatible event
+		framework under sched/perf.  Provides software PMUs (cpu-clock,
+		task-clock and software events), per-task inheritance, an mmap
+		ring buffer for sample records and the perf_event_open()
+		userspace API.  Hardware PMU backends register through the
+		pmu_ops_s registry.
+
 config SCHED_IRQMONITOR
 	bool "Enable IRQ monitoring"
 	default n

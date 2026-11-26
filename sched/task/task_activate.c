@@ -34,7 +34,12 @@
 #include <nuttx/arch.h>
 #include <nuttx/sched_note.h>
 
+#ifdef CONFIG_PERF_EVENTS
+#  include <nuttx/perf.h>
+#endif
+
 #include "sched/sched.h"
+#include "perf/perf.h"
 
 /****************************************************************************
  * Public Functions
@@ -80,6 +85,10 @@ void nxtask_activate(FAR struct tcb_s *tcb)
    */
 
   sched_note_start(tcb);
+#endif
+
+#ifdef CONFIG_PERF_EVENTS
+  perf_event_task_init(tcb);
 #endif
 
   /* Remove the task from waiting list */
