@@ -196,7 +196,7 @@ ssize_t netprocfs_read_udpstats(FAR struct netprocfs_file_s *priv,
 
       len = snprintf(priv->line, NET_LINELEN, "UDP sl "
                                      " flg   "
-#if CONFIG_NET_SEND_BUFSIZE > 0
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
                                      "txsz   "
 #endif
                                      "rxsz "
