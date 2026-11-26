@@ -836,8 +836,8 @@ int host_usbhost_open(void)
     }
 
   dev->config_desc = (struct libusb_config_descriptor **)
-                      malloc(dev->dev_desc.bNumConfigurations
-                      *(sizeof(struct libusb_config_descriptor *)));
+                      calloc(dev->dev_desc.bNumConfigurations,
+                             sizeof(struct libusb_config_descriptor *));
   if (!dev->config_desc)
     {
       ERROR("host_libusb_devinit() malloc failed: %s\n",
@@ -876,6 +876,17 @@ void host_usbhost_close(void)
 
   if (dev->config_desc)
     {
+      int i;
+
+      for (i = 0; i < dev->dev_desc.bNumConfigurations; i++)
+        {
+          if (dev->config_desc[i])
+            {
+              host_uninterruptible_no_return(libusb_free_config_descriptor,
+                                             dev->config_desc[i]);
+            }
+        }
+
       free(dev->config_desc);
       dev->config_desc = NULL;
     }
