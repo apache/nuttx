@@ -1888,7 +1888,7 @@ void tcp_add_active_conn(FAR struct tcp_conn_s *conn)
  * Description:
  *   Return the list id of the connection that entered the list of active
  *   TCP connections last.  A connection with a later list id
- *   (TCP_LISTID_AFTER()) entered the list after this call.
+ *   (NET_LISTID_AFTER()) entered the list after this call.
  *
  * Assumptions:
  *   The TCP connection list is locked.
@@ -1937,7 +1937,7 @@ tcp_syn_backlog_conn(FAR struct tcp_conn_s *listener, uint32_t lastid)
        conn != NULL;
        conn = (FAR struct tcp_conn_s *)conn->sconn.s_node.flink)
     {
-      if (!TCP_LISTID_AFTER(conn->listid, lastid) &&
+      if (!NET_LISTID_AFTER(conn->listid, lastid) &&
           tcp_is_syn_backlog(listener, conn))
         {
           return conn;

@@ -79,12 +79,6 @@
 #define UDPIPv4BUF ((FAR struct udp_hdr_s *)IPBUF(IPv4_HDRLEN))
 #define UDPIPv6BUF ((FAR struct udp_hdr_s *)IPBUF(IPv6_HDRLEN))
 
-/* True if the connection with list id a entered the list of UDP
- * connections after the one with list id b (the ids wrap).
- */
-
-#define UDP_LISTID_AFTER(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)) > 0)
-
 /* UDP read-ahead metadata layout:
  * |datalen|ifindex|src_addr_size|src_addr|[timestamp]|data|
  */

@@ -125,12 +125,6 @@
 #  define TCP_SEND_BUFSIZE  TCP_DEFAULT_BUFSIZE
 #endif
 
-/* True if the connection with list id a entered the list of active
- * connections after the one with list id b (the ids wrap).
- */
-
-#define TCP_LISTID_AFTER(a, b) ((int32_t)((uint32_t)(a) - (uint32_t)(b)) > 0)
-
 /* The error of a send on a TCP socket that is not connected: -ECONNRESET
  * if the peer reset the connection and this is not yet reported, -EPIPE if
  * the connection was closed (POSIX: the socket is no longer connected),
