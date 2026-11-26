@@ -43,6 +43,7 @@
  ****************************************************************************/
 
 unsigned long g_x86_64_timer_freq;
+unsigned long g_x86_64_tsc_freq;
 
 /****************************************************************************
  * Inline Functions
@@ -135,23 +136,25 @@ static inline uint64_t x86_64_timer_tsc_freq_15h(void)
 
 void x86_64_timer_calibrate_freq(void)
 {
-#ifdef CONFIG_ARCH_INTEL64_TSC_DEADLINE
-  g_x86_64_timer_freq = CONFIG_ARCH_INTEL64_CORE_FREQ_KHZ * 1000ul;
+  g_x86_64_tsc_freq = CONFIG_ARCH_INTEL64_CORE_FREQ_KHZ * 1000ul;
 
   if (CONFIG_ARCH_INTEL64_CORE_FREQ_KHZ == 0)
     {
-#  ifndef CONFIG_ARCH_INTEL64_TSC_FREQ_VMWARE
-      g_x86_64_timer_freq = x86_64_timer_tsc_freq_15h();
-#  else
-      g_x86_64_timer_freq = x86_64_timer_tsc_freq_vmware();
-#  endif
+#ifndef CONFIG_ARCH_INTEL64_TSC_FREQ_VMWARE
+      g_x86_64_tsc_freq = x86_64_timer_tsc_freq_15h();
+#else
+      g_x86_64_tsc_freq = x86_64_timer_tsc_freq_vmware();
+#endif
     }
+
+#ifdef CONFIG_ARCH_INTEL64_TSC_DEADLINE
+  g_x86_64_timer_freq = g_x86_64_tsc_freq;
 #elif defined(CONFIG_ARCH_INTEL64_TSC)
   g_x86_64_timer_freq = CONFIG_ARCH_INTEL64_APIC_FREQ_KHZ * 1000ul;
 #endif
 
 #ifdef CONFIG_ARCH_INTEL64_HAVE_TSC
-  if (g_x86_64_timer_freq == 0)
+  if (g_x86_64_timer_freq == 0 || g_x86_64_tsc_freq == 0)
     {
       /* The TSC frequency is not available */
 
