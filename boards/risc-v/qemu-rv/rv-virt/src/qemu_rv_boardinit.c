@@ -32,6 +32,7 @@
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/arch.h>
 #include <nuttx/board.h>
 #include <nuttx/drivers/ramdisk.h>
 #include <nuttx/virtio/virtio-mmio.h>
@@ -182,6 +183,15 @@ int board_power_off(int status)
 #endif
 
   UNUSED(status);
+  return 0;
+}
+#endif
+
+#ifdef CONFIG_BOARDCTL_RESET
+int board_reset(int status)
+{
+  UNUSED(status);
+  up_systemreset();
   return 0;
 }
 #endif
