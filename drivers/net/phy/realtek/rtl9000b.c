@@ -866,12 +866,18 @@ static int rtl9000b_config_intr(FAR struct phy_device_s *phydev,
                                 bool enable)
 {
   uint16_t dummy;
+  int ret;
 
   if (enable)
     {
       /* Clear all pending interrupts first (read-clear) */
 
-      phy_read(phydev, RTL_GINSR);
+      ret = phy_read(phydev, RTL_GINSR);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
       rtl9000b_win_read(phydev, RTL_OPINSR1, &dummy);
       rtl9000b_win_read(phydev, RTL_OPINSR2, &dummy);
       rtl9000b_win_read(phydev, RTL_OPINSR3, &dummy);
@@ -911,7 +917,11 @@ static int rtl9000b_config_intr(FAR struct phy_device_s *phydev,
 
       /* Clear any pending status */
 
-      phy_read(phydev, RTL_GINSR);
+      ret = phy_read(phydev, RTL_GINSR);
+      if (ret < 0)
+        {
+          return ret;
+        }
     }
 
   return OK;
