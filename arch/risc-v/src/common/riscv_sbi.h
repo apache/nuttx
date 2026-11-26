@@ -95,7 +95,7 @@
 
 #define SBI_SRST_TYPE_SHUTDOWN                  0
 #define SBI_SRST_TYPE_REBOOT_COLD               1
-#define SBI_SRST_TYPE_REBOOT_WARM               1
+#define SBI_SRST_TYPE_REBOOT_WARM               2
 
 /* SBI system reset reason */
 
