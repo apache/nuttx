@@ -41,7 +41,7 @@
 #include "utils/utils.h"
 #include "tcp/tcp.h"
 
-#ifdef CONFIG_NET_TCPPROTO_OPTIONS
+#if defined(CONFIG_NET_TCPPROTO_OPTIONS) && defined(CONFIG_NET_SOCKOPTS)
 
 /****************************************************************************
  * Public Functions
@@ -216,9 +216,12 @@ int tcp_getsockopt(FAR struct socket *psock, int option,
           {
             FAR int *nodelay   = (FAR int *)value;
 
-            /* Always true here since we do not support Nagle. */
+            /* TCP_NODELAY is always on (no Nagle algorithm).  TCP_CORK is
+             * only a hint: report what setsockopt() stored.
+             */
 
-            *nodelay           = option == TCP_NODELAY ? 1 : 0;
+            *nodelay           = option == TCP_NODELAY ? 1 :
+                                 _SO_GETOPT(conn->sconn.s_options, option);
             *value_len         = sizeof(int);
             ret                = OK;
           }
@@ -253,4 +256,4 @@ int tcp_getsockopt(FAR struct socket *psock, int option,
   return ret;
 }
 
-#endif /* CONFIG_NET_TCPPROTO_OPTIONS */
+#endif /* CONFIG_NET_TCPPROTO_OPTIONS && CONFIG_NET_SOCKOPTS */
