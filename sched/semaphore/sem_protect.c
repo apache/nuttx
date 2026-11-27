@@ -258,24 +258,13 @@ void nxsem_protect_release(FAR struct tcb_s *tcb, FAR sem_t *sem)
   tcb->pceil[i] = tcb->pceil[tcb->pcount];
 
   new_prio = nxsem_protect_effective_prio(tcb);
-  if (tcb->sched_priority != new_prio)
+  if (new_prio > tcb->sched_priority)
     {
-      if (tcb == this_task() && new_prio < SCHED_PRIORITY_MAX)
-        {
-          /* Temporary priority boost to trigger scheduler re-evaluation
-           * and prevent moving to the tail of the scheduling queue
-           */
-
-          nxsched_set_priority(tcb, new_prio + 1);
-
-          /* Restore priority while keeping queue position */
-
-          tcb->sched_priority = new_prio;
-        }
-      else
-        {
-          nxsched_set_priority(tcb, new_prio);
-        }
+      nxsched_set_priority(tcb, new_prio);
+    }
+  else if (new_prio < tcb->sched_priority)
+    {
+      nxsched_set_priority_notail(tcb, new_prio);
     }
 }
 
@@ -364,15 +353,7 @@ int nxsem_protect_setprioceiling(FAR sem_t *sem, int prioceiling,
                 }
               else if (new_prio < tcb->sched_priority)
                 {
-                  if (tcb == this_task() && new_prio < SCHED_PRIORITY_MAX)
-                    {
-                      nxsched_set_priority(tcb, new_prio + 1);
-                      tcb->sched_priority = new_prio;
-                    }
-                  else
-                    {
-                      nxsched_set_priority(tcb, new_prio);
-                    }
+                  nxsched_set_priority_notail(tcb, new_prio);
                 }
 
               break;
