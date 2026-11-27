@@ -202,6 +202,17 @@ config STM32_DCMIPP_ISP_INTERVAL
 		Frames ignored after each exposure or white balance update; it
 		must cover the sensor latency.
 
+config STM32_DCMIPP_PIPE1_CPU
+	bool "Pipe1 frames read by the CPU"
+	default y
+	---help---
+		Invalidate a pipe1 buffer in the data cache each time it is given
+		and when its frame is complete, for the CPU to read the frames.
+		Disable it when the frames only go to another bus master, such as
+		the NPU or the video encoder: a buffer is then invalidated only
+		the first time it is given, and an application that reads a frame
+		with the CPU has to invalidate it first.
+
 endmenu # DCMIPP Configuration
 
 endif # ARCH_CHIP_STM32N6
