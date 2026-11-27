@@ -443,10 +443,19 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
         }
 
       /* Apply the selected priority to the thread (hopefully back to the
-       * threads base_priority).
+       * threads base_priority).  Lowering a thread's priority on release
+       * of a priority-inherited mutex places it at the head of its new
+       * priority level per POSIX.
        */
 
-      nxsched_set_priority(htcb, hpriority);
+      if (hpriority < htcb->sched_priority)
+        {
+          nxsched_set_priority_notail(htcb, hpriority);
+        }
+      else
+        {
+          nxsched_set_priority(htcb, hpriority);
+        }
     }
 }
 
