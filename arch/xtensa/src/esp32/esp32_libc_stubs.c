@@ -37,6 +37,7 @@
 #include <nuttx/signal.h>
 #include <nuttx/mutex.h>
 #include <nuttx/lib/lib.h>
+#include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
 
 #include "rom/esp32_libc_stubs.h"
@@ -421,14 +422,18 @@ void esp_setup_syscall_table(void)
   /* Newlib 2.2.0 is used in ROM, the following lock symbols are defined: */
 
   extern _lock_t __sfp_lock;
+
   __sfp_lock = (_lock_t)&g_nxlock_recursive;
 
   extern _lock_t __sinit_lock;
+
   __sinit_lock = (_lock_t)&g_nxlock_recursive;
 
   extern _lock_t __env_lock_object;
+
   __env_lock_object = (_lock_t)&g_nxlock_recursive;
 
   extern _lock_t __tz_lock_object;
+
   __tz_lock_object = (_lock_t)&g_nxlock_common;
 }
