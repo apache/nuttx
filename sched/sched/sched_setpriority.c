@@ -65,9 +65,11 @@
  ****************************************************************************/
 
 static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
-                                               int sched_priority)
+                                               int sched_priority,
+                                               bool notail)
 {
   FAR struct tcb_s *nxttcb;
+  bool preempt;
 
   /* Get the TCB of the next highest priority, ready to run task */
 
@@ -78,17 +80,21 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
 #endif
 
   /* A context switch will occur:
-   * CASE 1. The new priority of the running task becomes less than or
-   * equal to the next highest priority ready to run task.
+   * CASE 1. The new priority of the running task becomes less than (or
+   * equal, unless notail is set) to the next highest priority ready to run
+   * task.
    * CASE 2. In SMP, the affinity of tcb has changed and no longer includes
    * the current cpu, also when no other task is ready to run.
    */
 
+  preempt = nxttcb != NULL &&
+            (notail ? sched_priority < nxttcb->sched_priority
+                    : sched_priority <= nxttcb->sched_priority);
+
 #ifdef CONFIG_SMP
-  if ((tcb->affinity & (1 << tcb->cpu)) == 0 ||
-      (nxttcb && sched_priority <= nxttcb->sched_priority))
+  if ((tcb->affinity & (1 << tcb->cpu)) == 0 || preempt)
 #else
-  if (nxttcb && sched_priority <= nxttcb->sched_priority)
+  if (preempt)
 #endif
     {
 #ifdef CONFIG_SMP
@@ -112,7 +118,8 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
           up_switch_context(this_task(), tcb);
           UNUSED(switch_needed);
         }
-      else if (nxsched_deliver_task(this_cpu(), tcb->cpu, SWITCH_EQUAL))
+      else if (nxsched_deliver_task(this_cpu(), tcb->cpu,
+                                    notail ? SWITCH_HIGHER : SWITCH_EQUAL))
         {
           up_switch_context(this_task(), tcb);
         }
@@ -297,7 +304,8 @@ static inline void nxsched_blocked_setpriority(FAR struct tcb_s *tcb,
  *
  ****************************************************************************/
 
-int nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority)
+static int nxsched_set_priority_internal(FAR struct tcb_s *tcb,
+                                         int sched_priority, bool notail)
 {
   irqstate_t flags;
   int ret = OK;
@@ -328,7 +336,7 @@ int nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority)
            */
 
           case TSTATE_TASK_RUNNING:
-            nxsched_running_setpriority(tcb, sched_priority);
+            nxsched_running_setpriority(tcb, sched_priority, notail);
             break;
 
           /* CASE 2. The task is ready-to-run (but not running) and a context
@@ -352,4 +360,32 @@ int nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority)
     }
 
   return ret;
+}
+
+int nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority)
+{
+  return nxsched_set_priority_internal(tcb, sched_priority, false);
+}
+
+/****************************************************************************
+ * Name:  nxsched_set_priority_notail
+ *
+ * Description:
+ *   Set the priority of a specified task without moving a running task to
+ *   the tail of its new priority level (or reordering equal-priority ready
+ *   peers).  Used when lowering a thread's priority upon unlocking a
+ *   PTHREAD_PRIO_PROTECT mutex per POSIX and Ada D.2.3.
+ *
+ * Input Parameters:
+ *   tcb - the TCB of task to reprioritize.
+ *   sched_priority - The new task priority
+ *
+ * Returned Value:
+ *   0 (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int nxsched_set_priority_notail(FAR struct tcb_s *tcb, int sched_priority)
+{
+  return nxsched_set_priority_internal(tcb, sched_priority, true);
 }
