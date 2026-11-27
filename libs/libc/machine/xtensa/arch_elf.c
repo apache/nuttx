@@ -202,6 +202,23 @@ int up_relocateadd(const Elf32_Rela *rel, const Elf32_Sym *sym,
             relotype);
         break;
 
+      case R_XTENSA_DIFF8:
+      case R_XTENSA_DIFF16:
+      case R_XTENSA_DIFF32:
+      case R_XTENSA_PDIFF8:
+      case R_XTENSA_PDIFF16:
+      case R_XTENSA_PDIFF32:
+      case R_XTENSA_NDIFF8:
+      case R_XTENSA_NDIFF16:
+      case R_XTENSA_NDIFF32:
+        {
+          /* Intra-section relaxation diff relocations (e.g. .eh_frame).
+           * No linker relaxation occurs at ELF load time, so the stored
+           * difference is already final.
+           */
+        }
+        break;
+
       case R_XTENSA_SLOT0_OP:
         p = (unsigned char *)up_textheap_data_address((void *)addr);
         if (is_l32r(p))
