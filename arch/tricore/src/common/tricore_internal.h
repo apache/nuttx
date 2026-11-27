@@ -161,6 +161,17 @@ extern uintptr_t        __istack[];
 extern uintptr_t        _sheap[]; /* Start of .heap */
 extern uintptr_t        _eheap[]; /* End+1 of .heap */
 
+#ifndef __TASKING__
+extern uintptr_t        __clear_table[];
+extern uintptr_t        __copy_table[];
+#endif
+
+#ifdef CONFIG_UP
+#  define g_idle_topstack ((uintptr_t)__ustack)
+#else
+extern uintptr_t        g_idle_topstack[CONFIG_NCPUS];
+#endif
+
 #endif
 
 /****************************************************************************
@@ -200,21 +211,21 @@ void tricore_src_init(int irq, uint8_t tos, uint8_t srpn);
 
 /* Startup ******************************************************************/
 
-/* tricore_head calls these on CPU0 in this order, and copies .data and
- * clears .bss itself before tricore_clockconfig.  tricore_wdt_disable and
- * tricore_ram_init (TC4xx only) run before .data and .bss, on TC4xx on the
- * boot stack and CSAs in the PSPR: they may only use registers and
- * constants.
- */
-
-void tricore_wdt_disable(void);    /* Chip: CPU and safety watchdogs off */
 void tricore_ram_init(void);       /* Chip: RAMs the boot firmware skips */
-int tricore_clockconfig(void);     /* Chip: oscillator, PLLs and dividers */
-void tricore_start(void);          /* Start the other cores, enter NuttX */
-void tricore_main(void);           /* Per core entry into NuttX */
+
+/* Low level initialization provided by the chip layer */
+
+void tricore_boot(void);
+void tricore_cpu_boot(int cpu);
+
+/* C entry from tricore_head.S */
+
+void tricore_boot_primary(void);
+void tricore_boot_secondary(void);
 
 /* Clocks *******************************************************************/
 
+int tricore_clockconfig(void);
 uint32_t tricore_clock_asclinf(void);
 
 /* Signal handling **********************************************************/

@@ -195,6 +195,10 @@ config TRICORE_TRAP_ALERT
 
 source "arch/tricore/src/common/aurix/Kconfig"
 
+config ARCH_RELEASE_CORES
+	bool "Release secondary cores at startup"
+	default n
+
 if ARCH_CHIP_TC3X
 source "arch/tricore/src/tc3x/Kconfig"
 endif
