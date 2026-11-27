@@ -418,7 +418,7 @@ static int nxthread_setup_scheduler(FAR struct tcb_s *tcb, int priority,
 
       tcb->sched_priority = (uint8_t)priority;
       tcb->init_priority  = (uint8_t)priority;
-#ifdef CONFIG_PRIORITY_INHERITANCE
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
       tcb->base_priority  = (uint8_t)priority;
 #endif
       tcb->start          = start;

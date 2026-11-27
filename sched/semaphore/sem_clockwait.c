@@ -111,6 +111,20 @@ int nxsem_clockwait(FAR sem_t *sem, clockid_t clockid,
     {
       flags = enter_critical_section();
 
+#ifdef CONFIG_PRIORITY_PROTECT
+      /* Refuse ceiling violation (-EINVAL) or held-cap overflow (-EAGAIN)
+       * before nxsem_trywait() so a cap -EAGAIN is not mistaken for
+       * contention.
+       */
+
+      ret = nxsem_protect_check(sem);
+      if (ret < 0)
+        {
+          leave_critical_section(flags);
+          return ret;
+        }
+#endif
+
       /* Try to take the semaphore without waiting. */
 
       ret = nxsem_trywait(sem);

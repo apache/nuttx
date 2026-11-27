@@ -43,6 +43,24 @@ static inline_function void reset_mutex(FAR sem_t *sem, int16_t count)
 
   DEBUGASSERT(count == 1);
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      uint32_t old_mholder = atomic_read(NXSEM_MHOLDER(sem));
+
+      if (NXSEM_MACQUIRED(old_mholder))
+        {
+          FAR struct tcb_s *htcb =
+            nxsched_get_tcb(old_mholder & (~NXSEM_MBLOCKING_BIT));
+
+          if (htcb != NULL)
+            {
+              nxsem_protect_release(htcb, sem);
+            }
+        }
+    }
+#endif
+
   /* Post the mutex once with holder value set to RESET | BLOCKS
    * so we know that it is ok in this case to call the post from
    * another thread.
