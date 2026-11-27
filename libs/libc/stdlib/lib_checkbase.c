@@ -71,21 +71,22 @@ int lib_checkbase(int base, FAR const char **pptr)
 
       if (*ptr == '0')
         {
-          /* Assume octal */
-
-          if (lib_isbasedigit(ptr[1], 8, NULL))
-            {
-              base = 8;
-              ptr++;
-            }
-
           /* Check for hexadecimal */
 
-          else if ((ptr[1] == 'X' || ptr[1] == 'x') &&
-                   lib_isbasedigit(ptr[2], 16, NULL))
+          if ((ptr[1] == 'X' || ptr[1] == 'x') &&
+              lib_isbasedigit(ptr[2], 16, NULL))
             {
               base = 16;
               ptr += 2;
+            }
+
+          /* Otherwise octal; keep ptr at '0' so "0", "08", and "0x" each
+           * convert the leading '0' digit and stop at the invalid digit.
+           */
+
+          else
+            {
+              base = 8;
             }
         }
     }
