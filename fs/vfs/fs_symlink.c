@@ -109,7 +109,8 @@ int symlink(FAR const char *path1, FAR const char *path2)
   if (ret >= 0)
     {
       /* Something exists at the path2 where we are trying to create the
-       * link.
+       * link.  inode_find() took a reference on it, which every way out of
+       * this branch has to give back.
        */
 
 #ifndef CONFIG_DISABLE_MOUNTPOINT
@@ -126,6 +127,8 @@ int symlink(FAR const char *path1, FAR const char *path2)
                 {
                   goto errout_with_inode;
                 }
+
+              inode_release(inode);
             }
           else
             {
