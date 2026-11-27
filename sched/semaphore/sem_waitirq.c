@@ -163,15 +163,17 @@ void nxsem_wait_irq(FAR struct tcb_s *wtcb, int errcode)
            nxtask_kcancel_uwait(wtcb);
   if (wakeup)
     {
+      /* Remove task from waiting list before restoring holder priorities so
+       * nxsem_canceled() computes the new highest remaining waiter.
+       */
+
+      dq_rem((FAR dq_entry_t *)wtcb, SEM_WAITLIST(sem));
+
       /* Restore the correct priority of all threads that hold references
        * to this semaphore.
        */
 
       nxsem_canceled(wtcb, sem);
-
-      /* Remove task from waiting list */
-
-      dq_rem((FAR dq_entry_t *)wtcb, SEM_WAITLIST(sem));
 
       /* Restore the semaphore state changed by the previous sem_wait().
        * For mutexes, the holder TID remains unchanged, but the blocking bit
