@@ -34,6 +34,7 @@
 
 #include <netpacket/cangw.h>
 #include <netpacket/netlink.h>
+#include <netpacket/rtnetlink.h>
 #include <nuttx/queue.h>
 #include <nuttx/net/icmpv6.h>
 #include <nuttx/net/netlink.h>
@@ -56,17 +57,6 @@
 #endif
 
 #ifdef CONFIG_NET_NETLINK
-
-/* nla_for_each_attr - iterate over a stream of attributes
- * pos: loop counter, set to current attribute
- * head: head of attribute stream
- * len: length of attribute stream
- * rem: initialized to len, holds bytes currently remaining in stream
- */
-
-#define nla_for_each_attr(pos, head, len, rem)  \
-  for (pos = head, rem = len; nla_ok(pos, rem); \
-       pos = nla_next(pos, &(rem)))
 
 /* Always use this macro, this allows later putting the
  * message into a separate section or such for things
@@ -194,6 +184,7 @@ struct netlink_conn_s
   uint32_t dst_pid;                  /* Destination port ID */
   uint32_t dst_groups;               /* Destination multicast groups mask */
   uint8_t crefs;                     /* Reference counts on this instance */
+  uint8_t protocol;                  /* Netlink protocol (NETLINK_ROUTE, etc) */
 
   /* poll() support */
 
@@ -560,6 +551,8 @@ void netlink_ipv6_prefix_notify(FAR struct net_driver_s *dev, int type,
                                 FAR const struct icmpv6_prefixinfo_s *pinfo);
 #endif
 
+#endif /* CONFIG_NETLINK_ROUTE */
+
 /****************************************************************************
  * Name: nla_next
  *
@@ -603,7 +596,21 @@ int nla_parse(FAR struct nlattr **tb, int maxtype,
 
 int nla_memcpy(FAR void *dest, FAR const struct nlattr *src, int count);
 
-#endif /* CONFIG_NETLINK_ROUTE */
+/****************************************************************************
+ * Name: netlink_generic_sendto
+ *
+ * Description:
+ *   Perform the sendto() operation for the NETLINK_GENERIC protocol.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NETLINK_GENERIC
+ssize_t netlink_generic_sendto(FAR struct netlink_conn_s *conn,
+                               FAR const struct nlmsghdr *msg,
+                               size_t len, int flags,
+                               FAR const struct sockaddr_nl *to,
+                               socklen_t tolen);
+#endif
 
 /****************************************************************************
  * Name: netlink_netfilter_sendto
