@@ -109,6 +109,25 @@ static inline void nxsem_waiter_restore(FAR struct tcb_s *rtcb,
 }
 #endif
 
+/* Tell if a user mutex is in a shared mapping, or check a user mutex
+ * holder before changing it.
+ */
+
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_VMA_MAPPING)
+bool nxsem_shared(FAR sem_t *sem);
+#else
+static inline bool nxsem_shared(FAR sem_t *sem)
+{
+  UNUSED(sem);
+  return false;
+}
+#endif
+
+#ifdef CONFIG_PRIORITY_PROTECT
+bool nxsem_holder_allowed(FAR struct tcb_s *rtcb, FAR struct tcb_s *htcb,
+                          FAR sem_t *sem, bool shared);
+#endif
+
 /* Handle semaphore timer expiration */
 
 uint64_t nxsem_timeout(FAR const hrtimer_t *timer, uint64_t expired);
@@ -138,6 +157,7 @@ void nxsem_add_holder(FAR sem_t *sem);
 void nxsem_add_holder_tcb(FAR struct tcb_s *htcb, FAR sem_t *sem);
 void nxsem_boost_priority(FAR sem_t *sem);
 void nxsem_release_holder(FAR sem_t *sem);
+int nxsem_holder_priority(FAR struct tcb_s *tcb);
 void nxsem_restore_baseprio(FAR struct tcb_s *stcb, FAR sem_t *sem);
 void nxsem_canceled(FAR struct tcb_s *stcb, FAR sem_t *sem);
 void nxsem_release_all(FAR struct tcb_s *stcb);
@@ -158,8 +178,14 @@ void nxsem_release_all(FAR struct tcb_s *stcb);
 #ifdef CONFIG_PRIORITY_PROTECT
 int nxsem_protect_check(FAR sem_t *sem);
 void nxsem_protect_acquire(FAR struct tcb_s *tcb, FAR sem_t *sem);
+void nxsem_protect_release(FAR struct tcb_s *tcb, FAR sem_t *sem);
+void nxsem_protect_release_all(FAR struct tcb_s *tcb);
+int nxsem_protect_maxceiling(FAR struct tcb_s *tcb);
 int nxsem_protect_wait(FAR sem_t *sem);
 void nxsem_protect_post(FAR sem_t *sem);
+#else
+#  define nxsem_protect_release_all(tcb)
+#  define nxsem_protect_maxceiling(tcb) (0)
 #endif
 
 #ifdef __cplusplus

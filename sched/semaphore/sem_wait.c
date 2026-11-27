@@ -47,14 +47,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* A mutex in memory that another process can map (nxsem_holder_check()) */
-
-#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_VMA_MAPPING)
-#  define NXSEM_SHARED(s) nxsem_shared(s)
-#else
-#  define NXSEM_SHARED(s) false
-#endif
-
 /* nxsem_holder_check(): the holder is a thread of another process, and the
  * mutex has no priority inheritance.  The caller waits, but the holder gets
  * no holder record.
@@ -83,7 +75,7 @@
  ****************************************************************************/
 
 #if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_VMA_MAPPING)
-static bool nxsem_shared(FAR sem_t *sem)
+bool nxsem_shared(FAR sem_t *sem)
 {
   FAR struct mm_map_entry_s *entry;
   bool shared = false;
@@ -129,7 +121,7 @@ static bool nxsem_shared(FAR sem_t *sem)
  *   rtcb   - The TCB of the calling thread
  *   htcb   - The TCB of the thread that the holder word names
  *   sem    - The mutex
- *   shared - True if the mutex is in a shared mapping (NXSEM_SHARED())
+ *   shared - True if the mutex is in a shared mapping (nxsem_shared())
  *
  * Returned Value:
  *   OK if the holder can get a holder record, NXSEM_HOLDER_FOREIGN if the
@@ -140,9 +132,9 @@ static bool nxsem_shared(FAR sem_t *sem)
  *
  ****************************************************************************/
 
-static int nxsem_holder_check(FAR struct tcb_s *rtcb,
-                              FAR struct tcb_s *htcb,
-                              FAR sem_t *sem, bool shared)
+static inline_function int
+nxsem_holder_check(FAR struct tcb_s *rtcb, FAR struct tcb_s *htcb,
+                   FAR sem_t *sem, bool shared)
 {
   if ((htcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
     {
@@ -160,6 +152,40 @@ static int nxsem_holder_check(FAR struct tcb_s *rtcb,
 
   return OK;
 }
+
+#ifdef CONFIG_PRIORITY_PROTECT
+/****************************************************************************
+ * Name: nxsem_holder_allowed
+ *
+ * Description:
+ *   Tell if the calling thread may release a holder's PRIO_PROTECT state
+ *   or update the holder's ceiling.  This applies the same rule as the
+ *   wait path: a kernel semaphore can be held by a kernel thread, while a
+ *   mutex in user memory must pass nxsem_holder_check().
+ *
+ * Input Parameters:
+ *   rtcb   - The TCB of the calling thread
+ *   htcb   - The TCB of the holder
+ *   sem    - The semaphore
+ *   shared - True if the semaphore is in a shared mapping
+ *
+ * Returned Value:
+ *   True if the caller may touch the holder, else false.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+bool nxsem_holder_allowed(FAR struct tcb_s *rtcb,
+                          FAR struct tcb_s *htcb,
+                          FAR sem_t *sem, bool shared)
+{
+  return htcb != NULL &&
+         (!NXSEM_USER(sem) ||
+          nxsem_holder_check(rtcb, htcb, sem, shared) == OK);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -215,7 +241,7 @@ int nxsem_wait_slow(FAR sem_t *sem)
 
   if (mutex && NXSEM_USER(sem))
     {
-      shared = NXSEM_SHARED(sem);
+      shared = nxsem_shared(sem);
     }
 
   /* The following operations must be performed with interrupts

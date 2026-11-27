@@ -832,6 +832,11 @@ int nxsem_getprioceiling(FAR const sem_t *sem, FAR int *prioceiling);
 int nxsem_setprioceiling(FAR sem_t *sem, int prioceiling,
                          FAR int *old_ceiling);
 
+#ifdef CONFIG_PRIORITY_PROTECT
+int nxsem_protect_setprioceiling(FAR sem_t *sem, int prioceiling,
+                                 FAR int *old_ceiling);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

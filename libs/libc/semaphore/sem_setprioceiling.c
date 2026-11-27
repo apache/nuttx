@@ -32,6 +32,11 @@
 
 #include <nuttx/semaphore.h>
 
+#if defined(CONFIG_PRIORITY_PROTECT) && !defined(CONFIG_BUILD_FLAT) && \
+    !defined(__KERNEL__)
+#  include <syscall.h>
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -59,18 +64,18 @@ int nxsem_setprioceiling(FAR sem_t *sem, int prioceiling,
 {
   DEBUGASSERT(sem != NULL);
 
-  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT &&
-      prioceiling >= sched_get_priority_min(SCHED_FIFO) &&
-      prioceiling <= sched_get_priority_max(SCHED_FIFO))
-    {
-      if (old_ceiling != NULL)
-        {
-          *old_ceiling = sem->ceiling;
-        }
-
-      sem->ceiling = prioceiling;
-      return OK;
-    }
-
+#ifdef CONFIG_PRIORITY_PROTECT
+#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+  return nxsem_protect_setprioceiling(sem, prioceiling, old_ceiling);
+#  else
+  return (int)sys_call3((unsigned int)SYS_nxsem_setprioceiling,
+                        (uintptr_t)sem, (uintptr_t)prioceiling,
+                        (uintptr_t)old_ceiling);
+#  endif
+#else
+  (void)sem;
+  (void)prioceiling;
+  (void)old_ceiling;
   return -EINVAL;
+#endif
 }

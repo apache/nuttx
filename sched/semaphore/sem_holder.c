@@ -30,6 +30,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/addrenv.h>
 #include <nuttx/arch.h>
 #include <nuttx/mm/kmap.h>
 
@@ -303,6 +304,64 @@ static int nxsem_foreachholder(FAR sem_t *sem, holderhandler_t handler,
 }
 
 /****************************************************************************
+ * Name: nxsem_holder_priority
+ *
+ * Description:
+ *   Return the highest scheduling priority of a thread waiting on any
+ *   semaphore held by tcb.  In a kernel build the holder records and wait
+ *   lists can be in the address environment of tcb, so select it for the
+ *   walk and restore the caller's environment before returning.
+ *
+ * Input Parameters:
+ *   tcb - TCB of the holder thread.
+ *
+ * Returned Value:
+ *   The highest waiting priority, or 0 if no thread is waiting.
+ *
+ * Assumptions:
+ *   Called in a critical section, in thread context.
+ *
+ ****************************************************************************/
+
+int nxsem_holder_priority(FAR struct tcb_s *tcb)
+{
+  FAR struct semholder_s *pholder;
+  int priority = 0;
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_ADDRENV)
+  FAR struct addrenv_s *oldenv = NULL;
+  bool selected = false;
+
+  if (tcb->holdsem != NULL && tcb->group != NULL &&
+      tcb->group->tg_addrenv_own != NULL &&
+      tcb->group->tg_addrenv_own != this_task()->addrenv_curr)
+    {
+      addrenv_select(tcb->group->tg_addrenv_own, &oldenv);
+      selected = true;
+    }
+#endif
+
+  for (pholder = tcb->holdsem; pholder != NULL; pholder = pholder->tlink)
+    {
+      FAR struct tcb_s *stcb =
+        (FAR struct tcb_s *)dq_peek(SEM_WAITLIST(pholder->sem));
+
+      if (stcb != NULL && stcb->sched_priority > priority)
+        {
+          priority = stcb->sched_priority;
+        }
+    }
+
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_ADDRENV)
+  if (selected)
+    {
+      addrenv_restore(oldenv);
+    }
+#endif
+
+  return priority;
+}
+
+/****************************************************************************
  * Name: nxsem_recoverholders
  ****************************************************************************/
 
@@ -396,6 +455,9 @@ static int nxsem_dumpholder(FAR struct semholder_s *pholder, FAR sem_t *sem,
 static void nxsem_restore_priority(FAR struct tcb_s *htcb)
 {
   int hpriority;
+#ifdef CONFIG_PRIORITY_PROTECT
+  int cmax;
+#endif
 
   /* We attempt to restore thread priority to its base priority.  If
    * there is any thread with the higher priority waiting for the
@@ -404,6 +466,15 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
 
   hpriority = htcb->boost_priority > htcb->base_priority ?
               htcb->boost_priority : htcb->base_priority;
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  cmax = nxsem_protect_maxceiling(htcb);
+
+  if (cmax > hpriority)
+    {
+      hpriority = cmax;
+    }
+#endif
 
   /* Was the priority of the holder thread boosted? If so, then drop its
    * priority back to the correct level.  What is the correct level?
