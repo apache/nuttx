@@ -1241,13 +1241,18 @@ config ESP32S3_RTC_HEAP
 
 config ESP32S3_DONT_USE_ROM_LIBC
 	bool "Don't use ROM libc functions"
-	default n
+	default y
 	---help---
 		If enabled, NuttX libc will be used instead of ROM newlib
-		functions (strdup, strndup, atoi, etc.).
+		functions (strdup, strndup, atoi, atol, strtol, strtoul, etc.).
 
-		This is required when using flat build with USER_HEAP mode
-		to avoid heap allocation issues with ROM strdup.
+		Enabled by default because the ESP32-S3 mask ROM newlib
+		conversion routines fail C17 7.22.1.4 ("0x" endptr rule) and
+		POSIX strtoul [EINVAL] base validation (base < 2 or > 36), and
+		ROM strdup/strndup allocate from the kernel heap under
+		CONFIG_ESP32S3_SPIRAM_USER_HEAP.  Pure routines in
+		esp32s3.rom.libc.ld (memset, memcpy, strlen, qsort, etc.)
+		remain in ROM.
 
 config ESP32S3_SPIRAM_MAP
 	bool "Remap the size and offset of SPIRAM virtual address"
