@@ -224,6 +224,7 @@ static int IRAM_ATTR esp_dedic_gpio_isr_default(int irq, void *context,
   while (status)
     {
       uint32_t channel = __builtin_ffs(status) - 1;
+
       if (platform->cbs[channel] != NULL)
         {
           platform->cbs[channel]((struct file *)
@@ -544,7 +545,7 @@ struct file *esp_dedic_gpio_new_bundle(
                        channels(%d)\n",
                       config->array_size,
                       DEDIC_GPIO_CAPS_GET(OUT_CHANS_PER_CPU));
-              free(priv);
+              kmm_free(priv);
               return NULL;
             }
 
@@ -573,7 +574,7 @@ struct file *esp_dedic_gpio_new_bundle(
           if (out_mask == 0)
             {
               gpioerr("ERROR: no free outward channels\n");
-              free(priv);
+              kmm_free(priv);
               return NULL;
             }
 
@@ -597,7 +598,7 @@ struct file *esp_dedic_gpio_new_bundle(
                        channels(%d)\n",
                       config->array_size,
                       DEDIC_GPIO_CAPS_GET(IN_CHANS_PER_CPU));
-              free(priv);
+              kmm_free(priv);
               return NULL;
             }
 
@@ -626,7 +627,7 @@ struct file *esp_dedic_gpio_new_bundle(
           if (in_mask == 0)
             {
               gpioerr("ERROR: no free inward channels\n");
-              free(priv);
+              kmm_free(priv);
               return NULL;
             }
 
@@ -669,7 +670,7 @@ struct file *esp_dedic_gpio_new_bundle(
           if (ret != OK)
             {
               gpioerr("Failed to initialize interrupt\n");
-              free(priv);
+              kmm_free(priv);
               return NULL;
             }
         }
@@ -730,7 +731,7 @@ int esp_dedic_gpio_del_bundle(struct file *dev)
 #endif
     }
 
-  free(priv);
+  kmm_free(priv);
   priv = NULL;
   spin_unlock_irqrestore(&dedic_gpio_common[cpu].spinlock, flags);
 
