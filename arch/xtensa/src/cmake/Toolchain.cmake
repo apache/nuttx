@@ -89,6 +89,24 @@ if(CONFIG_ESP32_SPIRAM)
   add_compile_options(-mfix-esp32-psram-cache-issue)
 endif()
 
+if(CONFIG_ESP32S3_SPIRAM)
+  execute_process(
+    COMMAND ${CMAKE_C_COMPILER} -mdisable-hardware-atomics -E -x c /dev/null -o
+            /dev/null
+    RESULT_VARIABLE XTENSA_DISABLE_HW_ATOMICS_RESULT
+    OUTPUT_QUIET ERROR_QUIET)
+  if(XTENSA_DISABLE_HW_ATOMICS_RESULT EQUAL 0)
+    add_compile_options(-mdisable-hardware-atomics)
+  else()
+    message(
+      FATAL_ERROR
+        "CONFIG_ESP32S3_SPIRAM=y requires a compiler supporting "
+        "-mdisable-hardware-atomics (e.g. Espressif xtensa-esp-elf GCC) "
+        "because ESP32-S3 s32c1i is not atomic on "
+        "external PSRAM; ${CMAKE_C_COMPILER} does not support it")
+  endif()
+endif()
+
 if(CONFIG_MM_KASAN_INSTRUMENT_ALL)
   add_compile_options(-fsanitize=kernel-address)
   set(KASAN_PARAM "")
