@@ -1632,10 +1632,15 @@ static int proc_groupenv_callback(FAR void *arg, FAR const char *pair)
   size_t copysize;
   int namelen;
 #ifdef CONFIG_ARCH_ADDRENV
-  FAR struct addrenv_s *targetenv;
+  FAR struct addrenv_s *targetenv = NULL;
+  bool switchenv;
 #endif
 
   DEBUGASSERT(arg != NULL && pair != NULL);
+
+#ifdef CONFIG_ARCH_ADDRENV
+  switchenv = info->tcb->addrenv_own != NULL;
+#endif
 
   /* This callback is invoked by env_foreach() with info->tcb's own address
    * environment selected, since "pair" points into info->tcb's user heap
@@ -1685,7 +1690,7 @@ static int proc_groupenv_callback(FAR void *arg, FAR const char *pair)
    */
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (info->tcb->addrenv_own != NULL)
+  if (switchenv)
     {
       addrenv_select(nxsched_self()->addrenv_own, &targetenv);
     }
@@ -1696,7 +1701,7 @@ static int proc_groupenv_callback(FAR void *arg, FAR const char *pair)
                                   &info->offset);
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (info->tcb->addrenv_own != NULL)
+  if (switchenv)
     {
       addrenv_restore(targetenv);
     }
@@ -1727,10 +1732,15 @@ static ssize_t proc_groupenv(FAR struct proc_file_s *procfile,
   FAR struct task_group_s *group = tcb->group;
   struct proc_envinfo_s info;
 #ifdef CONFIG_ARCH_ADDRENV
-  FAR struct addrenv_s *oldenv;
+  FAR struct addrenv_s *addrenv;
+  FAR struct addrenv_s *oldenv = NULL;
 #endif
 
   DEBUGASSERT(group != NULL);
+
+#ifdef CONFIG_ARCH_ADDRENV
+  addrenv = tcb->addrenv_own;
+#endif
 
   /* Initialize the info structure */
 
@@ -1754,9 +1764,9 @@ static ssize_t proc_groupenv(FAR struct proc_file_s *procfile,
    */
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (tcb->addrenv_own != NULL)
+  if (addrenv != NULL)
     {
-      addrenv_select(tcb->addrenv_own, &oldenv);
+      addrenv_select(addrenv, &oldenv);
     }
 #endif
 
@@ -1765,7 +1775,7 @@ static ssize_t proc_groupenv(FAR struct proc_file_s *procfile,
   env_foreach(group->tg_info, proc_groupenv_callback, &info);
 
 #ifdef CONFIG_ARCH_ADDRENV
-  if (tcb->addrenv_own != NULL)
+  if (addrenv != NULL)
     {
       addrenv_restore(oldenv);
     }
