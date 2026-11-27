@@ -73,7 +73,7 @@ static uintptr_t * const g_tricore_entry[] =
 
 static void tricore_core_sync(volatile uint32_t *sync)
 {
-  uint32_t core = tricore_core_id();
+  uint32_t core = up_cpu_index();
 #if TRICORE_CORE_SYNC_TIMEOUT > 0
   uint32_t start = getreg32(TRICORE_STM_BASE(0) + TRICORE_STM_TIM0_OFFSET);
 #endif
@@ -133,7 +133,7 @@ void tricore_main(void)
 
   tricore_core_sync(&g_sync_event);
 
-  if (tricore_core_index() == 0)
+  if (up_cpu_index() == 0)
     {
       tricore_earlyserialinit();
 #ifdef CONFIG_BUILD_PROTECTED
