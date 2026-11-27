@@ -135,6 +135,53 @@ ssize_t psock_sendto(FAR struct socket *psock, FAR const void *buf,
 }
 
 /****************************************************************************
+ * Name: psock_sendto_user
+ *
+ * Description:
+ *   psock_sendto() for a buffer in user memory, in a kernel build.  It
+ *   sends through psock_sendmsg_user().
+ *
+ * Input Parameters:
+ *   psock     A pointer to a NuttX-specific, internal socket structure
+ *   buf       Data to send
+ *   len       Length of data to send
+ *   flags     Send flags
+ *   to        Address of recipient
+ *   tolen     The length of the address structure
+ *
+ * Returned Value:
+ *   The same as psock_sendto().
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BUILD_KERNEL
+ssize_t psock_sendto_user(FAR struct socket *psock, FAR const void *buf,
+                          size_t len, int flags,
+                          FAR const struct sockaddr *to, socklen_t tolen)
+{
+  struct iovec iov;
+  struct msghdr msg;
+
+  if (tolen != 0 && to == NULL)
+    {
+      return -EINVAL;
+    }
+
+  iov.iov_base = (FAR void *)buf;
+  iov.iov_len = len;
+  msg.msg_name = (FAR struct sockaddr *)to;
+  msg.msg_namelen = tolen;
+  msg.msg_iov = &iov;
+  msg.msg_iovlen = 1;
+  msg.msg_control = NULL;
+  msg.msg_controllen = 0;
+  msg.msg_flags = 0;
+
+  return psock_sendmsg_user(psock, &msg, flags);
+}
+#endif
+
+/****************************************************************************
  * Name: sendto
  *
  * Description:

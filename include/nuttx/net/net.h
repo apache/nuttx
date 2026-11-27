@@ -55,6 +55,9 @@
                                        *        connection state of the
                                        *        socket in accept() and
                                        *        connect(). */
+#define SOCKCAP_SENDCOPY    (1 << 2)  /* Bit 2: The send copies the data
+                                       *        to kernel memory before it
+                                       *        returns. */
 
 /* Definitions of 8-bit socket flags */
 
@@ -939,6 +942,62 @@ void psock_sigpipe(FAR struct socket *psock, ssize_t ret, int flags);
 
 ssize_t psock_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
                       int flags);
+
+/****************************************************************************
+ * Name: psock_sendmsg_user, psock_recvmsg_user, psock_sendto_user and
+ *       psock_recvfrom_user
+ *
+ * Description:
+ *   psock_sendmsg() and psock_recvmsg() for a message in user memory, for
+ *   the socket interfaces of the user.  In a kernel build, they copy the
+ *   data through kernel memory, because the network can complete the I/O
+ *   in another task, where the memory of the caller is not mapped.  A send
+ *   on a socket with SOCKCAP_SENDCOPY is not copied, because the socket
+ *   copies the data before the send returns.  In the other builds, they are
+ *   psock_sendmsg() and psock_recvmsg().  Kernel code calls psock_sendmsg()
+ *   and psock_recvmsg() directly.  psock_sendto_user(),
+ *   psock_recvfrom_user(), psock_send_user() and psock_recv_user() are the
+ *   same for psock_sendto(), psock_recvfrom(), psock_send() and
+ *   psock_recv().
+ *
+ * Input Parameters:
+ *   psock     A pointer to a NuttX-specific, internal socket structure
+ *   msg       Message to send, or buffer to receive data
+ *   flags     Send or receive flags
+ *
+ * Returned Value:
+ *   The same as psock_sendmsg() and psock_recvmsg().
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BUILD_KERNEL
+ssize_t psock_sendmsg_user(FAR struct socket *psock,
+                           FAR const struct msghdr *msg, int flags);
+ssize_t psock_recvmsg_user(FAR struct socket *psock, FAR struct msghdr *msg,
+                           int flags);
+ssize_t psock_sendto_user(FAR struct socket *psock, FAR const void *buf,
+                          size_t len, int flags,
+                          FAR const struct sockaddr *to, socklen_t tolen);
+ssize_t psock_recvfrom_user(FAR struct socket *psock, FAR void *buf,
+                            size_t len, int flags, FAR struct sockaddr *from,
+                            FAR socklen_t *fromlen);
+#  define psock_send_user(psock, buf, len, flags) \
+     psock_sendto_user(psock, buf, len, flags, NULL, 0)
+#else
+#  define psock_sendmsg_user(psock, msg, flags) \
+     psock_sendmsg(psock, msg, flags)
+#  define psock_recvmsg_user(psock, msg, flags) \
+     psock_recvmsg(psock, msg, flags)
+#  define psock_sendto_user(psock, buf, len, flags, to, tolen) \
+     psock_sendto(psock, buf, len, flags, to, tolen)
+#  define psock_recvfrom_user(psock, buf, len, flags, from, fromlen) \
+     psock_recvfrom(psock, buf, len, flags, from, fromlen)
+#  define psock_send_user(psock, buf, len, flags) \
+     psock_send(psock, buf, len, flags)
+#endif
+
+#define psock_recv_user(psock, buf, len, flags) \
+  psock_recvfrom_user(psock, buf, len, flags, NULL, NULL)
 
 /****************************************************************************
  * Name: psock_send
