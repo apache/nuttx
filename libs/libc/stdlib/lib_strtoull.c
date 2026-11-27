@@ -57,9 +57,10 @@
 unsigned long long strtoull(FAR const char *nptr,
                             FAR char **endptr, int base)
 {
+  FAR const char *origin = nptr;
   unsigned long long accum = 0;
   unsigned long long limit;
-  int value;
+  int value = -1;
   int last_digit;
   char sign = 0;
   bool overflow = false;
@@ -126,15 +127,7 @@ unsigned long long strtoull(FAR const char *nptr,
 
   if (endptr)
     {
-      if (sign)
-        {
-          if (*(nptr - 1) == sign)
-            {
-              nptr--;
-            }
-        }
-
-      *endptr = (FAR char *)nptr;
+      *endptr = (FAR char *)(value == -1 ? origin : nptr);
     }
 
   return accum;
