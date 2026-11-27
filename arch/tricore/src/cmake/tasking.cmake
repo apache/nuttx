@@ -262,16 +262,19 @@ add_link_options(-lrt)
 # cptc W1315: ["include/libcxx/new" 183] function declared with "noreturn" does return (throw triggered)
 # cptc W1698: ["libcxx/src/chrono.cpp" 150] unrecognized GCC pragma
 # cptc W2964: ["libcxx/src/include/to_chars_floating_point.h" 994] constexpr if statements are a C++17 feature
+# astc W201: undefined symbols in assembly sources are implicitly external
 # cmake-format: on
 
 set(TASKING_WARNINGS
     500,507,508,515,523,525,526,527,529,534,536,537,544,545,547,548,549,553,557,560,562,575,587,588,589
 )
 set(TASKING_CXX_WARNINGS 161,177,550,940,1097,1300,1315,1698,2964)
+set(TASKING_ASM_WARNINGS 201)
 
 add_compile_options(--pass-c=--no-warnings=${TASKING_WARNINGS})
 add_compile_options(
   $<$<COMPILE_LANGUAGE:CXX>:--pass-c++=--no-warnings=${TASKING_CXX_WARNINGS}>)
+add_compile_options(--pass-assembler=--no-warnings=${TASKING_ASM_WARNINGS})
 
 if(NOT CONFIG_CXX_EXCEPTION)
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:--pass-c++=--no-exceptions>)
