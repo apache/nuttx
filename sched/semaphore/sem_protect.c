@@ -39,6 +39,65 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: nxsem_protect_check
+ *
+ * Description:
+ *   Verify that the calling thread's current (active) priority does not
+ *   exceed the priority ceiling of a SEM_PRIO_PROTECT semaphore.
+ *
+ * Input Parameters:
+ *   sem - Semaphore descriptor.
+ *
+ * Returned Value:
+ *   Zero (OK) if allowed, or -EINVAL if the calling thread's active
+ *   priority exceeds sem->ceiling.
+ *
+ ****************************************************************************/
+
+int nxsem_protect_check(FAR sem_t *sem)
+{
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      FAR struct tcb_s *rtcb = this_task();
+
+      if (rtcb->sched_priority > sem->ceiling)
+        {
+          return -EINVAL;
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: nxsem_protect_acquire
+ *
+ * Description:
+ *   Apply the priority ceiling boost of a SEM_PRIO_PROTECT semaphore to
+ *   the acquiring thread (either uncontended or on contended handoff).
+ *
+ * Input Parameters:
+ *   tcb - TCB of the thread acquiring the semaphore.
+ *   sem - Semaphore descriptor.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void nxsem_protect_acquire(FAR struct tcb_s *tcb, FAR sem_t *sem)
+{
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      sem->saved = tcb->sched_priority;
+      if (sem->ceiling > tcb->sched_priority)
+        {
+          tcb->sched_priority = sem->ceiling;
+        }
+    }
+}
+
+/****************************************************************************
  * Name: nxsem_protect_wait
  *
  * Description:
@@ -66,20 +125,14 @@
 
 int nxsem_protect_wait(FAR sem_t *sem)
 {
-  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+  int ret = nxsem_protect_check(sem);
+
+  if (ret == OK)
     {
-      FAR struct tcb_s *rtcb = this_task();
-
-      if (rtcb->sched_priority > sem->ceiling)
-        {
-          return -EINVAL;
-        }
-
-      sem->saved = rtcb->sched_priority;
-      rtcb->sched_priority = sem->ceiling;
+      nxsem_protect_acquire(this_task(), sem);
     }
 
-  return OK;
+  return ret;
 }
 
 /****************************************************************************

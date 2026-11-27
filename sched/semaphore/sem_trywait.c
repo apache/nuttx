@@ -75,6 +75,17 @@ int nxsem_trywait_slow(FAR sem_t *sem)
 
   flags = enter_critical_section();
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Check priority ceiling whether or not the semaphore is held */
+
+  ret = nxsem_protect_check(sem);
+  if (ret < 0)
+    {
+      leave_critical_section(flags);
+      return ret;
+    }
+#endif
+
   /* If the semaphore is available, give it to the requesting task */
 
   old = atomic_read(val);
@@ -107,26 +118,13 @@ int nxsem_trywait_slow(FAR sem_t *sem)
     {
       /* It is, let the task take the semaphore */
 
-  #ifdef CONFIG_PRIORITY_PROTECT
-      ret = nxsem_protect_wait(sem);
-      if (ret < 0)
+#ifdef CONFIG_PRIORITY_PROTECT
+      nxsem_protect_acquire(this_task(), sem);
+#endif
+
+      if (!mutex)
         {
-          if (mutex)
-            {
-              atomic_set(NXSEM_MHOLDER(sem), NXSEM_NO_MHOLDER);
-            }
-          else
-            {
-              atomic_add(NXSEM_COUNT(sem), 1);
-            }
-        }
-      else
-  #endif
-        {
-          if (!mutex)
-            {
-              nxsem_add_holder(sem);
-            }
+          nxsem_add_holder(sem);
         }
     }
 

@@ -85,9 +85,9 @@ int nxsem_tickwait(FAR sem_t *sem, clock_t delay)
   /* Try to take the semaphore without waiting. */
 
   ret = nxsem_trywait(sem);
-  if (ret == OK)
+  if (ret != -EAGAIN)
     {
-      /* We got it! */
+      /* We got it, or failed with a non-contention error (e.g. -EINVAL) */
 
       goto out;
     }

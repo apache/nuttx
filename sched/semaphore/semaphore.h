@@ -129,6 +129,8 @@ void nxsem_release_all(FAR struct tcb_s *stcb);
 /* Special logic needed only by priority protect */
 
 #ifdef CONFIG_PRIORITY_PROTECT
+int nxsem_protect_check(FAR sem_t *sem);
+void nxsem_protect_acquire(FAR struct tcb_s *tcb, FAR sem_t *sem);
 int nxsem_protect_wait(FAR sem_t *sem);
 void nxsem_protect_post(FAR sem_t *sem);
 #endif

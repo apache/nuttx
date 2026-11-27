@@ -114,7 +114,7 @@ int nxsem_clockwait(FAR sem_t *sem, clockid_t clockid,
       /* Try to take the semaphore without waiting. */
 
       ret = nxsem_trywait(sem);
-      if (ret != OK)
+      if (ret == -EAGAIN)
         {
           /* We will have to wait for the semaphore.  Make sure that
            * we were provided with a valid timeout.
