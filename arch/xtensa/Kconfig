@@ -301,6 +301,17 @@ config XTENSA_EXTMEM_BSS
 		Adds a section and an attribute that allows to force variables into
 		the external memory.
 
+config XTENSA_DISABLE_HW_ATOMICS
+	bool
+	default n
+	---help---
+		Build with -mdisable-hardware-atomics.  Select this when the
+		S32C1I instruction is not atomic on some memory the chip can use
+		for data (for example external PSRAM on ESP32-S3).  The compiler
+		then emits library calls for atomic operations, and the chip
+		provides them.  Needs a toolchain that supports the option, such
+		as Espressif xtensa-esp-elf GCC.
+
 config XTENSA_SEMIHOSTING_HOSTFS
 	bool "Semihosting HostFS"
 	depends on FS_HOSTFS

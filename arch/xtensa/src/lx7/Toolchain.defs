@@ -216,6 +216,29 @@ ifeq ($(CONFIG_ARCH_TOOLCHAIN_GNU),y)
   endif
 endif
 
+# Probe only once .config names the toolchain.  Host-tool sub-makes such
+# as tools/incdir, run by "make olddefconfig" before the toolchain choice
+# is written, would otherwise probe the host gcc.
+
+ifeq ($(CONFIG_XTENSA_DISABLE_HW_ATOMICS),y)
+  ifneq ($(CONFIG_XTENSA_TOOLCHAIN_ESP)$(CONFIG_XTENSA_TOOLCHAIN_XCC)$(CONFIG_XTENSA_TOOLCHAIN_XCLANG),)
+    ifeq ($(filter clean% %clean %config dirlinks incdir nxstyle,$(MAKECMDGOALS)),)
+      ifeq ($(XTENSA_HAVE_DISABLE_HW_ATOMICS),)
+        export XTENSA_HAVE_DISABLE_HW_ATOMICS := $(shell $(CC) \
+          -mdisable-hardware-atomics -E -x c /dev/null -o /dev/null \
+          >/dev/null 2>&1 && echo y || echo n)
+      endif
+      ifeq ($(XTENSA_HAVE_DISABLE_HW_ATOMICS),y)
+        ARCHCPUFLAGS += -mdisable-hardware-atomics
+      else
+        $(error CONFIG_XTENSA_DISABLE_HW_ATOMICS=y requires a compiler \
+          supporting -mdisable-hardware-atomics (e.g. Espressif \
+          xtensa-esp-elf GCC); $(CC) does not support it)
+      endif
+    endif
+  endif
+endif
+
 # Add the builtin library
 
 EXTRA_LIBS += $(wildcard $(shell $(CC) $(ARCHCPUFLAGS) --print-libgcc-file-name))

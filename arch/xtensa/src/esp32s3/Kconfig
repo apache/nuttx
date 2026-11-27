@@ -739,6 +739,7 @@ config ESP32S3_RNG
 config ESP32S3_SPIRAM
 	bool "SPI RAM Support"
 	default n
+	select XTENSA_DISABLE_HW_ATOMICS
 
 config ESP32S3_SPI2
 	bool "SPI 2"
