@@ -132,7 +132,7 @@ section_layout mpe:tc0:linear
     select ".rodata*";
   }
 
-  /* Small data and constants, addressed relative to A0, A1, A8 and A9 */
+  /* Small data and constants, addressed relative to A0 and A1 */
 
 #include "base_address_groups.lsl"
 
@@ -175,17 +175,15 @@ section_layout mpe:tc0:linear
     reserved "csa" (size = CSA_SIZE);
   }
 
-  "__TRAPTAB_CPU0" := PFLS_BASE + 0x2000;
+  "__traptab_cpu" := PFLS_BASE + 0x2000;
 #ifdef CONFIG_ARCH_IRQPRIO
-  "__INTTAB_CPU0" := PFLS_BASE;
+  "__inttab_cpu" := PFLS_BASE;
 #else
-  "__INTTAB_CPU0" := PFLS_BASE + INTTAB_OFFSET;
+  "__inttab_cpu" := PFLS_BASE + INTTAB_OFFSET;
 #endif
 
   "__a0_mem" := sizeof(group:a0) > 0 ? addressof(group:a0) + 0x8000 : 0;
   "__a1_mem" := sizeof(group:a1) > 0 ? addressof(group:a1) + 0x8000 : 0;
-  "__a8_mem" := sizeof(group:a8) > 0 ? addressof(group:a8) + 0x8000 : 0;
-  "__a9_mem" := sizeof(group:a9) > 0 ? addressof(group:a9) + 0x8000 : 0;
 
   "_sdata" = "_lc_gb_data";
   "_edata" = "_lc_ge_data";
@@ -198,20 +196,14 @@ section_layout mpe:tc0:linear
   "__istack" := ISTACK0;
   "__csa_begin" := CSA0;
   "__csa_end" := CSA0_END;
+  "__ustack_end" := USTACK0_END;
+  "__istack_end" := ISTACK0_END;
 
   /* Boot stack and single boot CSA in the PSPR, which the startup code
    * uses to disable the virtualization before it links the CSAs
    */
 
-  "__psram_ustack" := 0x7010eb00;
-  "__psram_boot_csa" := 0x7010ec00;
-  "__psram_boot_csa_end" := 0x7010fc00;
-
-  /* The other cores start at the program flash of their own image */
-
-  "__start1" := 0x80200000;
-  "__start2" := 0x80580000;
-  "__start3" := 0x80680000;
-  "__start4" := 0x807e0000;
-  "__start5" := 0x8092c000;
+  "_pspr_ustack" := 0x7010eb00;
+  "_pspr_boot_csa" := 0x7010ec00;
+  "_pspr_boot_csa_end" := 0x7010fc00;
 }

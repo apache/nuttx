@@ -22,33 +22,33 @@
 
 set(SRCS
     tricore_allocateheap.c
+    tricore_boot.c
     tricore_cache.c
     tricore_checkstack.c
     tricore_createstack.c
     tricore_csa.c
     tricore_exit.c
+    tricore_fork.c
     tricore_getintstack.c
     tricore_idle.c
     tricore_initialize.c
     tricore_initialstate.c
     tricore_irq.c
-    tricore_main.c
     tricore_nputs.c
     tricore_perf.c
     tricore_registerdump.c
     tricore_releasestack.c
     tricore_saveusercontext.c
     tricore_stackframe.c
+    tricore_stm.c
     tricore_svcall.c
     tricore_tcbinfo.c
     tricore_trapcall.c
-    tricore_stm.c
-    tricore_usestack.c
-    tricore_fork.c)
+    tricore_usestack.c)
 
 if(CONFIG_BUILD_PROTECTED OR CONFIG_BUILD_KERNEL)
-  list(APPEND SRCS tricore_task_start.c tricore_pthread_start.c
-       tricore_signal_dispatch.c)
+  list(APPEND SRCS tricore_pthread_start.c tricore_signal_dispatch.c
+       tricore_task_start.c)
 
   if(CONFIG_BUILD_PROTECTED)
     target_sources(arch_interface PRIVATE tricore_signal_handler.c)

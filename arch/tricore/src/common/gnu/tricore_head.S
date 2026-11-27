@@ -25,195 +25,172 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
-#include <arch/csfr.h>
+
+#include <arch/irq.h>
+#include <chip.h>
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define TRICORE_PSW_RESET  0x980   /* Supervisor, call depth counting on */
+/* 32-bit address to address register */
 
-#ifdef CONFIG_ARCH_CHIP_TC3X
-#  define TC3X_WDTCPU0_CON0 0xf003624c   /* CPU0 watchdog CON0, 0xc apart per CPU */
+.macro mov32a areg, val
+	movh.a	\areg, hi:\val
+	lea	\areg, [\areg]lo:\val
+.endm
+
+/* 32-bit address to data register */
+
+.macro mov32d dreg, val
+	movh	\dreg, hi:\val
+	addi	\dreg, \dreg, lo:\val
+.endm
+
+/* address to pcxi word */
+
+.macro addr2csa addr, tmp
+	extr.u	\tmp, \addr, 6, 16
+	extr.u	\addr, \addr, 12, 20
+	insert	\addr, \addr, \tmp, 0, 16
+.endm
+
+/* chain the free csa list [begin, end), the last link is null */
+
+.macro tricore_csainit begin, end, tmp1, tmp2
+	mov.d	\tmp1, \begin
+	addr2csa	\tmp1, \tmp2
+.Lcsainit\@:
+	add	\tmp1, \tmp1, 1
+	st.w	[\begin], \tmp1
+	lea	\begin, [\begin]TC_CONTEXT_SIZE
+	jne.a	\begin, \end, .Lcsainit\@
+	mov	\tmp1, 0
+	st.w	[\begin]-TC_CONTEXT_SIZE, \tmp1
+.endm
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+/* Per-core istack and ustack. */
+
+	.section .rodata, "a"
+	.align 4
+	.global	__ustack_table
+	.global	__istack_table
+
+__ustack_table:
+#if defined(CONFIG_UP)
+	.word	__ustack
+#else
+	.word	__ustack0
+#if CONFIG_NCPUS > 1
+	.word	__ustack1
+#if CONFIG_NCPUS > 2
+	.word	__ustack2
+#if CONFIG_NCPUS > 3
+	.word	__ustack3
+#if CONFIG_NCPUS > 4
+	.word	__ustack4
+#if CONFIG_NCPUS > 5
+	.word	__ustack5
 #endif
-#ifdef CONFIG_ARCH_CHIP_TC4X
-#  define TC4X_PSW_VIRT    0xb00       /* PSW for disabling the virtualization */
+#endif
+#endif
+#endif
+#endif
 #endif
 
-/* Make the CSA link word of the CSA address in addr: the segment in bits
- * 19:16 and the offset in bits 15:0.
- */
-
-	.macro	tricore_csa_link addr, tmp1, tmp2
-	extr.u	\tmp1, \addr, 6, 16
-	extr.u	\tmp2, \addr, 12, 20
-	insert	\addr, \tmp2, \tmp1, 0, 16
-	.endm
+__istack_table:
+#if defined(CONFIG_UP)
+	.word	__istack
+#else
+	.word	__istack0
+#if CONFIG_NCPUS > 1
+	.word	__istack1
+#if CONFIG_NCPUS > 2
+	.word	__istack2
+#if CONFIG_NCPUS > 3
+	.word	__istack3
+#if CONFIG_NCPUS > 4
+	.word	__istack4
+#if CONFIG_NCPUS > 5
+	.word	__istack5
+#endif
+#endif
+#endif
+#endif
+#endif
+#endif
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
+#ifdef CONFIG_ARCH_CHIP_TC4X
 /****************************************************************************
- * Name: tricore_head
- *
- * Description:
- *   Set up the core registers and the CSA list, which the code has to do
- *   before it can call anything: the small data base registers, the trap
- *   and interrupt vectors, the interrupt stack, the caches and the free
- *   CSA list with LCX at the third last entry.  Then set the stack and the
- *   PSW, disable the watchdogs, copy .data and clear .bss, set up the
- *   clocks (see tricore_internal.h) and jump to tricore_start.
- *
- *   On TC3xx BTV, BIV, ISP, PCON0 and DCON0 are CPU ENDINIT protected,
- *   so the ENDINIT of the CPU watchdog is cleared around them.
- *
- *   TC4xx first disables the virtualization with a call to
- *   tricore_virt_off, on the boot stack and the single boot CSA in the
- *   PSPR that the linker script gives, as the iLLD startup code does.
- *   Then it links the boot CSAs in the PSPR and, before the DSPR that
- *   holds the CSA list and the DLMU that holds .data and .bss are
- *   initialized, disables the watchdogs and initializes the RAMs in C
- *   (tricore_wdt_disable, tricore_ram_init).
- *
+ * Name: tricore_virt_off
  ****************************************************************************/
 
 	.text
-	.type	tricore_head, %function
-tricore_head:
-	movh.a	%a1, hi:__a1_mem
-	lea	%a1, [%a1]lo:__a1_mem
-	movh.a	%a0, hi:__a0_mem
-	lea	%a0, [%a0]lo:__a0_mem
-	movh.a	%a8, hi:__a8_mem
-	lea	%a8, [%a8]lo:__a8_mem
-	movh.a	%a9, hi:__a9_mem
-	lea	%a9, [%a9]lo:__a9_mem
-
-#ifdef CONFIG_ARCH_CHIP_TC3X
-	jl	tc3x_endinit_clear
-
-#endif
-	movh.a	%a15, hi:__TRAPTAB_CPU0
-	lea	%a15, [%a15]lo:__TRAPTAB_CPU0
-	mov.d	%d15, %a15
-	mtcr	TRICORE_CPU_BTV, %d15
-	isync
-
-#ifdef CONFIG_ARCH_CHIP_TC4X
-	movh.a	%a15, hi:__psram_boot_csa
-	lea	%a15, [%a15]lo:__psram_boot_csa
-	mov.d	%d15, %a15
-	tricore_csa_link %d15, %d14, %d13
-	mtcr	TRICORE_CPU_FCX, %d15
-	isync
-
-	call	tricore_virt_off
-
-	movh.a	%a15, hi:__TRAPTAB_CPU0
-	lea	%a15, [%a15]lo:__TRAPTAB_CPU0
-	mov.d	%d15, %a15
-	mtcr	TRICORE_CPU_BTV, %d15
-	isync
-
-	/* Free CSA list in the PSPR from __psram_boot_csa to
-	 * __psram_boot_csa_end, LCX at the third last, for the C steps that
-	 * run before the DSPR and the DLMU are initialized
-	 */
-
-	movh.a	%a15, hi:__psram_boot_csa
-	lea	%a15, [%a15]lo:__psram_boot_csa
-	movh.a	%a14, hi:__psram_boot_csa_end
-	lea	%a14, [%a14]lo:__psram_boot_csa_end
-	mov.d	%d15, %a15
-	tricore_csa_link %d15, %d14, %d13
-	mtcr	TRICORE_CPU_FCX, %d15
-	isync
-1:
-	addi	%d15, %d15, 1
-	st.w	[%a15], %d15
-	lea	%a15, [%a15]64
-	jne.a	%a15, %a14, 1b
-
-	mov	%d14, 0
-	st.w	[%a15]-64, %d14
-	addi	%d15, %d15, -3
-	mtcr	TRICORE_CPU_LCX, %d15
-	isync
-
-	call	tricore_wdt_disable
-	call	tricore_ram_init
-
-#endif
-	/* Caches on, interrupt vector, interrupt stack */
-
-	mov	%d15, 0
-	mtcr	TRICORE_CPU_PCON0, %d15
-	isync
-	mtcr	TRICORE_CPU_DCON0, %d15
-	isync
-
-	movh.a	%a15, hi:__INTTAB_CPU0
-	lea	%a15, [%a15]lo:__INTTAB_CPU0
-	mov.d	%d15, %a15
-	mtcr	TRICORE_CPU_BIV, %d15
-	isync
-
-	movh.a	%a15, hi:__istack
-	lea	%a15, [%a15]lo:__istack
-	mov.d	%d15, %a15
-	mtcr	TRICORE_CPU_ISP, %d15
-	isync
-
-	/* Free CSA list from __csa_begin to __csa_end, LCX at the third last */
-
-	movh.a	%a15, hi:__csa_begin
-	lea	%a15, [%a15]lo:__csa_begin
-	movh.a	%a14, hi:__csa_end
-	lea	%a14, [%a14]lo:__csa_end
-	mov.d	%d15, %a15
-	tricore_csa_link %d15, %d14, %d13
-	mtcr	TRICORE_CPU_FCX, %d15
-	isync
-1:
-	addi	%d15, %d15, 1
-	st.w	[%a15], %d15
-	lea	%a15, [%a15]64
-	jne.a	%a15, %a14, 1b
-
-	mov	%d14, 0
-	st.w	[%a15]-64, %d14
-	addi	%d15, %d15, -3
-	mtcr	TRICORE_CPU_LCX, %d15
-	isync
-
-#ifdef CONFIG_ARCH_CHIP_TC3X
-	jl	tc3x_endinit_set
-
-#endif
-	movh.a	%sp, hi:__ustack
-	lea	%sp, [%sp]lo:__ustack
-	dsync
-
-	mov	%d0, TRICORE_PSW_RESET
+	.type	tricore_virt_off, %function
+tricore_virt_off:
+	mfcr	%d0, TRICORE_CPU_CORE_ID
+	extr.u	%d0, %d0, 8, 3
+	jeq	%d0, 1, 1f
+	mov	%d0, 0
+	mtcr	TRICORE_CPU_VCON0, %d0
+	mov	%d0, TRICORE_PSW_IS
 	mtcr	TRICORE_CPU_PSW, %d0
 	isync
+	rfh
+1:
+	ret
+	.size	tricore_virt_off, . - tricore_virt_off
+#endif
 
 #ifdef CONFIG_ARCH_CHIP_TC3X
-	call	tricore_wdt_disable
+/****************************************************************************
+ * Name: tricore_endinit_clear / tricore_endinit_set
+ *
+ * Description:
+ *   Clear or set this cpu's ENDINIT, BTV/BIV/ISP are ENDINIT protected.
+ *
+ ****************************************************************************/
 
+	.type	tricore_endinit_clear, %function
+tricore_endinit_clear:
+	mov	%d0, 0
+	j	1f
+	.size	tricore_endinit_clear, . - tricore_endinit_clear
+
+	.type	tricore_endinit_set, %function
+tricore_endinit_set:
+	mov	%d0, 1
+1:
+	mfcr	%d1, TRICORE_CPU_CORE_ID
+	extr.u	%d1, %d1, 0, 3
+	jne	%d1, 6, 2f
+	mov	%d1, 5				/* cpu5 has core id 6 */
+2:
+	mov32a	%a2, TRICORE_WDTCPU_CON0(0)
+	addsc.a	%a2, %a2, %d1, 2
+	addsc.a	%a2, %a2, %d1, 3		/* a2 += 12 * cpu */
+	ld.w	%d1, [%a2]
+	xor	%d1, %d1, 0xfc			/* password access */
+	insert	%d1, %d1, 1, 0, 2
+	st.w	[%a2], %d1
+	insert	%d1, %d1, %d0, 0, 1		/* modify access */
+	or	%d1, %d1, 2
+	st.w	[%a2], %d1
+3:
+	ld.w	%d1, [%a2]
+	extr.u	%d1, %d1, 0, 1
+	jne	%d1, %d0, 3b
+	ji	%a11
+	.size	tricore_endinit_set, . - tricore_endinit_set
 #endif
-	/* Clear bss section and copy data section */
-
-	call	tricore_cinit
-
-	call	tricore_clockconfig
-	jz	%d2, 5f
-	debug
-5:
-	movh.a	%a15, hi:tricore_start
-	lea	%a15, [%a15]lo:tricore_start
-	ji	%a15
 
 /****************************************************************************
  * Name: tricore_cinit
@@ -225,8 +202,7 @@ tricore_head:
 
 	.type	tricore_cinit, %function
 tricore_cinit:
-	movh.a	%a2, hi:__clear_table
-	lea	%a2, [%a2]lo:__clear_table
+	mov32a	%a2, __clear_table
 	mov	%e4, 0
 .Lclr_entry:
 	ld.a	%a3, [%a2+]4
@@ -254,8 +230,7 @@ tricore_cinit:
 	j	.Lclr_b
 .Lclr_done:
 
-	movh.a	%a2, hi:__copy_table
-	lea	%a2, [%a2]lo:__copy_table
+	mov32a	%a2, __copy_table
 .Lcpy_entry:
 	ld.a	%a4, [%a2+]4
 	ld.a	%a3, [%a2+]4
@@ -314,75 +289,191 @@ tricore_cinit:
 	ret
 	.size	tricore_cinit, . - tricore_cinit
 
-#ifdef CONFIG_ARCH_CHIP_TC3X
 /****************************************************************************
- * Name: tc3x_endinit_clear, tc3x_endinit_set
+ * Name: tricore_boot_cpu
  *
  * Description:
- *   Clear (tc3x_endinit_clear) or set (tc3x_endinit_set) the ENDINIT
- *   of the watchdog of the calling CPU with the password and the lock
- *   sequence, and wait until it has changed.  Called with jl, before
- *   any CSA exists.  CPU5 has the core ID 6 on TC39x.
+ *   Bring up percpu registers and chain the csas.
  *
  ****************************************************************************/
 
-	.type	tc3x_endinit_clear, %function
-tc3x_endinit_clear:
-	mov	%d5, 0
-	j	2f
+	.type	tricore_boot_cpu, %function
+tricore_boot_cpu:
+	mov32a	%a2, __ustack_table
+	mov32a	%a3, __istack_table
 
-	.type	tc3x_endinit_set, %function
-tc3x_endinit_set:
-	mov	%d5, 1
-2:
-	mfcr	%d4, TRICORE_CPU_CORE_ID
-	extr.u	%d4, %d4, 0, 3
-	jne	%d4, 6, 3f
-	mov	%d4, 5
-3:
-	sh	%d15, %d4, 1
-	add	%d4, %d15, %d4
-	movh.a	%a15, hi:TC3X_WDTCPU0_CON0
-	lea	%a15, [%a15]lo:TC3X_WDTCPU0_CON0
-	addsc.a	%a15, %a15, %d4, 2
+	/* Ustack/istack by coreid */
 
-	/* Password access with the inverted password bits 7:2, then the
-	 * modify access with LCK set and the new ENDINIT
-	 */
+#if !defined(CONFIG_UP) && CONFIG_NCPUS > 1
+	mfcr	%d15, TRICORE_CPU_CORE_ID
+	extr.u	%d15, %d15, 0, 3
+#ifdef CONFIG_ARCH_CHIP_TC3X
+	min.u	%d15, %d15, 5
+#endif
+	addsc.a	%a2, %a2, %d15, 2
+	addsc.a	%a3, %a3, %d15, 2
+#endif
+	ld.a	%a2, [%a2]			/*  a2 = __ustack_table[CORE_ID] */
+	ld.a	%a3, [%a3]			/*  a3 = __istack_table[CORE_ID] */
 
-	ld.w	%d15, [%a15]
-	xor	%d15, %d15, 0xfc
-	insert	%d15, %d15, 1, 0, 2
-	st.w	[%a15], %d15
-	or	%d4, %d5, 2
-	insert	%d15, %d15, %d4, 0, 2
-	st.w	[%a15], %d15
-4:
-	ld.w	%d15, [%a15]
-	extr.u	%d15, %d15, 0, 1
-	jne	%d15, %d5, 4b
+	/* Set up the per-CPU system registers. */
+
+	mov.aa	%a10, %a2			/* sp = ustack */
+
+	mov.d	%d0, %a3
+	mtcr	TRICORE_CPU_ISP, %d0			/* isp = istack */
+
+	mov32d	%d0, __traptab_cpu
+	mtcr	TRICORE_CPU_BTV, %d0			/* btv = traptab_cpu */
+
+	mov32d	%d0, __inttab_cpu
+	mtcr	TRICORE_CPU_BIV, %d0			/* biv = inttab_cpu */
+
+	mov	%d0, TRICORE_PSW_IS
+	mtcr	TRICORE_CPU_PSW, %d0			/* psw */
+	isync
+
+	mov32d	%d1, __csa_begin
+	mov32d	%d2, __csa_end
+	mov	%d0, %d1
+	addr2csa	%d0, %d4
+	mtcr	TRICORE_CPU_FCX, %d0			/* fcx */
+	isync
+
+	addi	%d3, %d2, -FCD_RESERVE_SIZE
+	addr2csa	%d3, %d4
+	mtcr	TRICORE_CPU_LCX, %d3			/* lcx */
+	isync
+
+	mov.a	%a2, %d1
+	mov.a	%a3, %d2
+	tricore_csainit	%a2, %a3, %d5, %d4
+
 	ji	%a11
+	.size	tricore_boot_cpu, . - tricore_boot_cpu
+
+/****************************************************************************
+ * Name: __start_cpu
+ *
+ * Description:
+ *   Common entry of all cores
+ *
+ ****************************************************************************/
+
+	.type	__start_cpu, %function
+__start_cpu:
+
+	/* Reset sets GW; a bootloader hands off with GW clear. */
+
+	mov	%d0, TRICORE_PSW_IS
+	mtcr	TRICORE_CPU_PSW, %d0
+	isync
+
+	/* Unlock the ENDINIT-protected CPU registers */
+
+#ifdef CONFIG_ARCH_CHIP_TC3X
+	jl	tricore_endinit_clear
+#endif
+
+	/* Small data base registers */
+
+	mov32a	%a1, __a1_mem
+	mov32a	%a0, __a0_mem
+
+	/* Setup minimal boot environment. */
+
+	mov32d	%d0, __traptab_cpu			/* btv = __traptab_cpu */
+	mtcr	TRICORE_CPU_BTV, %d0
+	isync
+
+	mov32a	%a10, _pspr_ustack			/* sp = _pspr_ustack */
+	mov32d	%d2, _pspr_boot_csa
+	addr2csa	%d2, %d4
+	mtcr	TRICORE_CPU_FCX, %d2			/* fcx = _pspr_boot_csa */
+	isync
+
+#ifdef CONFIG_ARCH_CHIP_TC4X
+	call	tricore_virt_off			/* virtualization exit */
+
+	/* Resetup BTV after virtualization exit. */
+
+	mov32d	%d0, __traptab_cpu			/* btv = __traptab_cpu */
+	mtcr	TRICORE_CPU_BTV, %d0
+	isync
+#endif
+
+	/* Setup temporary pspr boot environment. */
+
+	mov32d	%d1, _pspr_boot_csa
+	mov32d	%d2, _pspr_boot_csa_end
+
+	mov	%d3, %d1
+	addr2csa	%d3, %d4
+	mtcr	TRICORE_CPU_FCX, %d3			/* fcx */
+	isync
+
+	addi	%d3, %d2, -FCD_RESERVE_SIZE
+	addr2csa	%d3, %d4
+	mtcr	TRICORE_CPU_LCX, %d3			/* lcx */
+	isync
+
+	mov.a	%a2, %d1
+	mov.a	%a3, %d2
+	tricore_csainit	%a2, %a3, %d5, %d4			/* pspr csa list init */
+
+#ifdef CONFIG_ARCH_BIST
+	call	tricore_bist_k1			/* bist_k1 */
 #endif
 
 #ifdef CONFIG_ARCH_CHIP_TC4X
-/****************************************************************************
- * Name: tricore_virt_off
- *
- * Description:
- *   Disable the virtualization and return with rfh.
- *
- ****************************************************************************/
-
-	.type	tricore_virt_off, %function
-tricore_virt_off:
-	mov	%d0, 0
-	mtcr	TRICORE_CPU_VCON0, %d0
-	isync
-	mov	%d0, TC4X_PSW_VIRT
-	mtcr	TRICORE_CPU_PSW, %d0
-	isync
-	rfh
+	call	tricore_wdt_disable
+	call	tricore_ram_init
 #endif
+
+	/* Bring up percpu registers and chain the csas */
+
+	jl	tricore_boot_cpu
+
+#ifdef CONFIG_ARCH_BIST
+	call	tricore_bist_k2			/* bist_k2 */
+#endif
+
+	/* Icache and Dcache enable */
+
+#ifdef CONFIG_ARCH_ICACHE
+	call	up_invalidate_icache_all
+	call	up_enable_icache
+#endif
+#ifdef CONFIG_ARCH_DCACHE
+	call	up_invalidate_dcache_all
+	call	up_enable_dcache
+#endif
+
+	/* Lock the ENDINIT-protected CPU registers */
+
+#ifdef CONFIG_ARCH_CHIP_TC3X
+	jl	tricore_endinit_set
+	call	tricore_wdt_disable
+#endif
+
+#if !defined(CONFIG_UP) && CONFIG_NCPUS > 1
+	jnz	%d15, 1f
+#endif
+
+	/* Clear bss section and copy data section */
+
+	call	tricore_cinit
+
+	call	tricore_boot_primary
+	j	2f
+
+#if !defined(CONFIG_UP) && CONFIG_NCPUS > 1
+1:
+	call	tricore_boot_secondary
+#endif
+2:
+	j	2b				/* should never get here */
+	.size	__start_cpu, . - __start_cpu
 
 /****************************************************************************
  * Public Functions
@@ -390,23 +481,12 @@ tricore_virt_off:
 
 /****************************************************************************
  * Name: __start
- *
- * Description:
- *   Reset entry of CPU0.  It only sets the boot stack in the PSPR and
- *   jumps to tricore_head, as the linker script keeps .start to 0x20
- *   bytes ahead of the interface constants.
- *
- *   tasking/tricore_head.asm is the same code in the TASKING syntax.
- *
  ****************************************************************************/
 
-	.section .start, "ax", %progbits
+	.section .start, "ax"
 	.global	__start
 	.type	__start, %function
 __start:
-	movh.a	%sp, hi:__psram_ustack
-	lea	%sp, [%sp]lo:__psram_ustack
-	dsync
-	movh.a	%a15, hi:tricore_head
-	lea	%a15, [%a15]lo:tricore_head
-	ji	%a15
+	mov32a	%a2, __start_cpu
+	ji	%a2
+	.size	__start, . - __start
