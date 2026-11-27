@@ -695,10 +695,20 @@ struct tcb_s
 
   tstate_t task_state;                   /* Current state of the thread     */
 
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
+  uint8_t  base_priority;                /* Normal priority of the thread   */
+#endif
 #ifdef CONFIG_PRIORITY_INHERITANCE
   uint8_t  boost_priority;               /* Boosted priority of the thread  */
-  uint8_t  base_priority;                /* Normal priority of the thread   */
   FAR struct semholder_s *holdsem;       /* List of held semaphores         */
+#endif
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Per-thread held PRIO_PROTECT semaphores (capped at
+   * CONFIG_SEM_PROTECT_MAX_HELD; further acquisitions return -EAGAIN).
+   */
+
+  uint8_t  pcount;
+  FAR struct sem_s *pheld[CONFIG_SEM_PROTECT_MAX_HELD];
 #endif
 
 #ifdef CONFIG_SMP
