@@ -59,9 +59,4 @@
 #define TRICORE_START_HALT(n)      TC4X_CPU_HRA_BOOTCON(n)
 #define TRICORE_START_BHALT        TC4X_BOOTCON_BHALT
 
-/* Core index from CORE_ID */
-
-#define tricore_core_id()          (tricore_mfcr(TRICORE_CPU_CORE_ID) & 0x7)
-#define tricore_core_index()       tricore_core_id()
-
 #endif /* __ARCH_TRICORE_SRC_TC4X_CHIP_H */
