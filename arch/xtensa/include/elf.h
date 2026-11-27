@@ -32,7 +32,16 @@
 #define R_XTENSA_NONE       0
 #define R_XTENSA_32         1
 #define R_XTENSA_ASM_EXPAND 11
+#define R_XTENSA_DIFF8      17
+#define R_XTENSA_DIFF16     18
+#define R_XTENSA_DIFF32     19
 #define R_XTENSA_SLOT0_OP   20
+#define R_XTENSA_PDIFF8     57
+#define R_XTENSA_PDIFF16    58
+#define R_XTENSA_PDIFF32    59
+#define R_XTENSA_NDIFF8     60
+#define R_XTENSA_NDIFF16    61
+#define R_XTENSA_NDIFF32    62
 
 /* elf header of xtensa core dump */
 
