@@ -147,12 +147,27 @@ static void xtensa_disable_ibreak(int index)
 
 static void xtensa_enable_singlestep(bool enable)
 {
+  uint32_t *regs = (uint32_t *)running_regs();
   uint32_t icountlevel;
   uint32_t icount;
 
   if (enable)
     {
-      icountlevel = XCHAL_EXCM_LEVEL;
+      /* ICOUNT only counts instructions executed below ICOUNTLEVEL.  When
+       * called from the debug exception (e.g. by gdbstub), step at the
+       * interrupt level of the stopped code, so that stepping also works
+       * inside an interrupt handler.
+       */
+
+      if (regs != NULL)
+        {
+          icountlevel = (regs[REG_PS] & PS_INTLEVEL_MASK) + 1;
+        }
+      else
+        {
+          icountlevel = XCHAL_EXCM_LEVEL;
+        }
+
       icount = 0xfffffffe;
     }
   else
