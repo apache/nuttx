@@ -206,6 +206,12 @@ void nxsem_wait_irq(FAR struct tcb_s *wtcb, int errcode)
 
       wtcb->errcode = errcode;
 
+      /* Re-read this_task(): nxsem_canceled() may have already switched
+       * the running task (and updated the saved context) on this CPU.
+       */
+
+      rtcb = this_task();
+
       /* Add the task to ready-to-run task list and
        * perform the context switch if one is needed
        */
