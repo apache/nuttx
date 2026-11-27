@@ -56,12 +56,25 @@
 
 long long strtoll(FAR const char *nptr, FAR char **endptr, int base)
 {
-  unsigned long long accum = 0;
   long long retval = 0;
   char sign = 0;
 
   if (nptr)
     {
+      int saved_errno = get_errno();
+      int conv_errno;
+
+      set_errno(0);
+
+      /* Get the unsigned value */
+
+      retval = strtoull(nptr, endptr, base);
+      conv_errno = get_errno();
+      if (conv_errno == 0)
+        {
+          set_errno(saved_errno);
+        }
+
       /* Skip leading spaces */
 
       lib_skipspace(&nptr);
@@ -74,52 +87,26 @@ long long strtoll(FAR const char *nptr, FAR char **endptr, int base)
           nptr++;
         }
 
-      /* Get the unsigned value */
+      /* Check for overflow */
 
-      accum = strtoull(nptr, endptr, base);
-
-      /* Correct the sign of the result and check for overflow */
-
-      if (sign == '-')
+      if (conv_errno == ERANGE)
         {
-          const unsigned long long limit =
-            ((unsigned long long)-(LLONG_MIN + 1)) + 1;
-
-          if (accum > limit)
-            {
-              set_errno(ERANGE);
-              retval = LLONG_MIN;
-            }
-          else
-            {
-              retval = (accum == limit) ? LLONG_MIN : -(long long)accum;
-            }
+          retval = (sign == '-') ? LLONG_MIN : LLONG_MAX;
         }
-      else
+      else if (sign == '-' && retval > 0)
         {
-          if (accum > LLONG_MAX)
-            {
-              set_errno(ERANGE);
-              return LLONG_MAX;
-            }
-          else
-            {
-              retval = accum;
-            }
+          set_errno(ERANGE);
+          retval = LLONG_MIN;
+        }
+      else if (sign != '-' && retval < 0)
+        {
+          set_errno(ERANGE);
+          retval = LLONG_MAX;
         }
     }
-
-  /* Return the final pointer to the unused value */
-
-  if (endptr)
+  else if (endptr)
     {
-      if (sign)
-        {
-          if (*((*endptr) - 1) == sign)
-            {
-              (*endptr)--;
-            }
-        }
+      *endptr = NULL;
     }
 
   return retval;
