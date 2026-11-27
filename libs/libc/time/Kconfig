@@ -63,7 +63,7 @@ config LIBC_STRFTIME_NONSTANDARD_FORMATS
 
 config LIBC_LOCALTIME
 	bool "localtime API call support"
-	default "n"
+	default n
 	depends on !DISABLE_ENVIRON
 	---help---
 		localtime API call support
