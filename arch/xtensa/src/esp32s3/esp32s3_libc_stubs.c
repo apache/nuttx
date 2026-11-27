@@ -25,7 +25,9 @@
  ****************************************************************************/
 
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/time.h>
@@ -327,9 +329,27 @@ void __retarget_lock_release_recursive(_lock_t lock)
 
 struct _reent *__getreent(void)
 {
-  /* TODO */
+  /* Newlib 3.3.0 in mask ROM places `int _errno` at offset 0 of
+   * `struct _reent`.  ROM conversion routines (_strtol_r, _strtoul_r,
+   * atoi, atol) only access r->_errno at offset 0, while _strdup_r,
+   * _strndup_r, hmac_md5/hmac_md5_vector (via ROM malloc/free), and sbrk
+   * pass the pointer opaquely to NuttX's _*_r stubs.
+   *
+   * The ROM stdio cluster in esp32s3.rom.newlib.ld (fflush, _fflush_r,
+   * _fwalk, _fwalk_reent, __swbuf_r, __swbuf) does dereference r beyond
+   * offset 0 (+4/+8/+12/+24/+216..+227), but is unreachable in NuttX:
+   * NuttX's own fflush overrides the PROVIDE'd ROM fflush, and nothing
+   * in NuttX or esp-hal-3rdparty references _fflush_r, _fwalk,
+   * _fwalk_reent, __swbuf_r, or __swbuf (NuttX uses its own FILE stdio
+   * and leaves __sinit = abort).
+   *
+   * Returning (struct _reent *)__errno() therefore routes ROM errno
+   * writes directly into the calling task's per-thread NuttX errno
+   * (tls_info_s.tl_errno, or g_errno before TLS init) with zero
+   * per-task RAM overhead and full SMP/thread safety.
+   */
 
-  return (struct _reent *)NULL;
+  return (struct _reent *)__errno();
 }
 
 int _system_r(struct _reent *r, const char *command)
@@ -350,8 +370,29 @@ void _cleanup_r(struct _reent *r)
 }
 
 /****************************************************************************
+ * External Data
+ ****************************************************************************/
+
+/* Defined in esp32s3.rom.libc.ld (0x3fceffd0) */
+
+extern struct _reent *_global_impure_ptr;
+
+/****************************************************************************
  * Private Data
  ****************************************************************************/
+
+/* Zero-initialized reentrancy buffer for ROM _global_impure_ptr.
+ * Disassembly of esp32s3_rev0_rom.elf shows the ROM Newlib 3.3.0
+ * struct _reent accesses _errno (+0), _stdin (+4), _stdout (+8),
+ * _stderr (+12), __sdidinit (+24), and _glue (+216..+227: _next +216,
+ * _niobs +220, _iobs +224 in _fwalk/_fwalk_reent) -- at least 228 bytes.
+ * 64 words (256 bytes) covers the full measured layout with every field
+ * zero so any walk via _global_impure_ptr sees an empty _glue chain
+ * instead of dereferencing NULL or reading past the buffer.  ROM stdio
+ * itself remains unsupported and unreferenced in NuttX.
+ */
+
+static uintptr_t g_rom_global_reent[64];
 
 static const struct syscall_stub_table g_stub_table =
 {
@@ -422,6 +463,7 @@ void esp_setup_syscall_table(void)
                 "Invalid size of struct __lock");
 
   syscall_table_ptr = (struct syscall_stub_table *)&g_stub_table;
+  _global_impure_ptr = (struct _reent *)g_rom_global_reent;
 
   /* Newlib 3.3.0 is used in ROM, built with _RETARGETABLE_LOCKING.
    * No access to lock variables for the purpose of ECO forward
