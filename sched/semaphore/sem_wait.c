@@ -138,6 +138,17 @@ int nxsem_wait_slow(FAR sem_t *sem)
     }
 #endif
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Check priority ceiling before attempting acquisition or blocking */
+
+  ret = nxsem_protect_check(sem);
+  if (ret < 0)
+    {
+      leave_critical_section(flags);
+      return ret;
+    }
+#endif
+
   /* Check if the lock is available */
 
   if (mutex)
@@ -182,21 +193,7 @@ int nxsem_wait_slow(FAR sem_t *sem)
       /* It is, let the task take the semaphore. */
 
 #ifdef CONFIG_PRIORITY_PROTECT
-      ret = nxsem_protect_wait(sem);
-      if (ret < 0)
-        {
-          if (mutex)
-            {
-              atomic_set(NXSEM_MHOLDER(sem), NXSEM_NO_MHOLDER);
-            }
-          else
-            {
-              atomic_add(NXSEM_COUNT(sem), 1);
-            }
-
-          leave_critical_section(flags);
-          return ret;
-        }
+      nxsem_protect_acquire(rtcb, sem);
 #endif
 
       /* For mutexes, we only add the holder to the tasks list at the
