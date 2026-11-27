@@ -132,9 +132,16 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
       rtcb = this_task();
       if (pid == 0 || pid == rtcb->pid)
         {
-          /* Return the priority of the calling task. */
+          /* Return the base priority of the calling task where it is
+           * tracked (POSIX: must not reflect temporary priority
+           * inheritance or ceiling boosts).
+           */
 
+#ifdef CONFIG_PRIORITY_INHERITANCE
+          param->sched_priority = (int)rtcb->base_priority;
+#else
           param->sched_priority = (int)rtcb->sched_priority;
+#endif
 
 #ifdef CONFIG_SCHED_SPORADIC
           /* The sporadic state may be modified concurrently, e.g. by
@@ -163,9 +170,16 @@ int nxsched_get_param(pid_t pid, FAR struct sched_param *param)
             }
           else
             {
-              /* Return the priority of the task */
+              /* Return the base priority of the task where it is tracked
+               * (POSIX: must not reflect temporary priority inheritance or
+               * ceiling boosts).
+               */
 
+#ifdef CONFIG_PRIORITY_INHERITANCE
+              param->sched_priority = (int)tcb->base_priority;
+#else
               param->sched_priority = (int)tcb->sched_priority;
+#endif
 
 #ifdef CONFIG_SCHED_SPORADIC
               nxsched_get_sporadic_param(tcb, param);
