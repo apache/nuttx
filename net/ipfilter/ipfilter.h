@@ -34,6 +34,7 @@
 
 #include <nuttx/compiler.h>
 #include <nuttx/net/ip.h>
+#include <nuttx/queue.h>
 
 #ifdef CONFIG_NET_IPFILTER
 
@@ -165,42 +166,24 @@ struct ipv6_filter_entry_s
 FAR struct ipfilter_entry_s *ipfilter_cfg_alloc(sa_family_t family);
 
 /****************************************************************************
- * Name: ipfilter_cfg_add
+ * Name: ipfilter_cfg_replace
  *
  * Description:
- *   Add a new filter configuration entry for the given address family to the
- *   end of specified chain.
+ *   Replace all chains of the given address family with the chains that
+ *   the caller built, and free the old entries.
  *
  * Input Parameters:
- *   entry  - The filter entry to add
- *   family - The address family of the filter entry
- *   chain  - The chain to add the filter entry to
+ *   family - The address family of the filter entries
+ *   queues - The new chains, one for each ipfilter_chain_e.  They are
+ *            empty on return.
  *
  * Returned Value:
  *   None
  *
  ****************************************************************************/
 
-void ipfilter_cfg_add(FAR struct ipfilter_entry_s *entry,
-                      sa_family_t family, enum ipfilter_chain_e chain);
-
-/****************************************************************************
- * Name: ipfilter_cfg_clear
- *
- * Description:
- *   Clear all filter configuration entries for the given address family from
- *   the specified chain.
- *
- * Input Parameters:
- *   family - The address family of the filter entry to clear
- *   chain  - The chain to clear the filter entries from
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void ipfilter_cfg_clear(sa_family_t family, enum ipfilter_chain_e chain);
+void ipfilter_cfg_replace(sa_family_t family,
+                          FAR sq_queue_t queues[IPFILTER_CHAIN_MAX]);
 
 /****************************************************************************
  * Name: ipv4_filter_in / ipv6_filter_in
