@@ -271,6 +271,17 @@ retry:
     }
 #endif
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Check priority ceiling before attempting acquisition or blocking */
+
+  ret = nxsem_protect_check(sem);
+  if (ret < 0)
+    {
+      leave_critical_section(flags);
+      return ret;
+    }
+#endif
+
   /* Check if the lock is available */
 
   if (mutex)
@@ -316,8 +327,8 @@ retry:
                       atomic_and(NXSEM_MHOLDER(sem), ~NXSEM_MBLOCKING_BIT);
                     }
 
-                  nxsched_put_tcb(htcb);
                   leave_critical_section(flags);
+                  nxsched_put_tcb(htcb);
                   return ret;
                 }
 
@@ -333,6 +344,15 @@ retry:
            */
 
           atomic_or(&htcb->shared_flags, TCB_FLAG_MUTEX_WAITED);
+
+          /* In case of a mutex, store the previous holder in the task's
+           * list
+           */
+
+          if (mutex && !foreign)
+            {
+              nxsem_add_holder_tcb(htcb, sem);
+            }
         }
 
       nxsched_put_tcb(htcb);
@@ -347,21 +367,7 @@ retry:
       /* It is, let the task take the semaphore. */
 
 #ifdef CONFIG_PRIORITY_PROTECT
-      ret = nxsem_protect_wait(sem);
-      if (ret < 0)
-        {
-          if (mutex)
-            {
-              atomic_set(NXSEM_MHOLDER(sem), NXSEM_NO_MHOLDER);
-            }
-          else
-            {
-              atomic_add(NXSEM_COUNT(sem), 1);
-            }
-
-          leave_critical_section(flags);
-          return ret;
-        }
+      nxsem_protect_acquire(rtcb, sem);
 #endif
 
       /* For mutexes, we only add the holder to the tasks list at the
@@ -420,13 +426,6 @@ retry:
       else
         {
           rtcb->flags &= ~TCB_FLAG_MUTEX_WAIT;
-        }
-
-      /* In case of a mutex, store the previous holder in the task's list */
-
-      if (mutex && !foreign)
-        {
-          nxsem_add_holder_tcb(htcb, sem);
         }
 
       /* If priority inheritance is enabled, then check the priority of
