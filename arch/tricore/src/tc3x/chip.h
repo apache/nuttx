@@ -63,10 +63,4 @@
 #define TRICORE_START_HALT(n)      TC3X_CPU_SYSCON(n)
 #define TRICORE_START_BHALT        TC3X_SYSCON_BHALT
 
-/* Core index from CORE_ID; CPU5 has the core ID 6 on TC39x */
-
-#define tricore_core_id()          tricore_mfcr(TRICORE_CPU_CORE_ID)
-#define tricore_core_index()       (tricore_core_id() > 5 ? 5 : \
-                                    tricore_core_id())
-
 #endif /* __ARCH_TRICORE_SRC_TC3X_CHIP_H */
