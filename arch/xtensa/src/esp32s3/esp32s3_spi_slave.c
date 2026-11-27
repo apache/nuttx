@@ -1168,9 +1168,15 @@ static int spislave_dma_init(struct spislave_priv_s *priv)
 
 void spislave_dma_deinit(struct spislave_priv_s *priv)
 {
-  /* Release a DMA channel from peripheral */
+  /* Release a DMA channel from peripheral.  The controller is deinitialized
+   * by both spislave_unbind() and esp32s3_spislave_ctrlr_uninitialize().
+   */
 
-  esp32s3_dma_release(priv->dma_channel);
+  if (priv->dma_channel >= 0)
+    {
+      esp32s3_dma_release(priv->dma_channel);
+      priv->dma_channel = -ENOMEM;
+    }
 
   /* Disable DMA clock for the SPI peripheral */
 
@@ -1512,6 +1518,7 @@ static void spislave_bind(struct spi_slave_ctrlr_s *ctrlr,
   if (data != NULL && num_words > 0)
     {
       size_t num_bytes = WORDS2BYTES(priv, num_words);
+
       memcpy(priv->tx_buffer, data, num_bytes);
       priv->tx_length += num_bytes;
     }
@@ -1563,15 +1570,16 @@ static void spislave_unbind(struct spi_slave_ctrlr_s *ctrlr)
 
   resetbits(SPI_TRANS_DONE_INT_ENA_M, SPI_DMA_INT_ENA_REG(priv->config->id));
 
-#ifdef CONFIG_ESP32S3_SPI_DMA
-  resetbits(priv->config->dma_clk_bit, SYSTEM_PERIP_CLK_EN0_REG);
-#endif
-
-  resetbits(priv->config->clk_bit, SYSTEM_PERIP_CLK_EN0_REG);
-
   priv->dev = NULL;
 
   spin_unlock_irqrestore(&priv->lock, flags);
+
+  /* Undo the spislave_initialize() of spislave_bind(), which also releases
+   * the GDMA channel.  Releasing the channel takes a mutex, so do it with
+   * the lock released.
+   */
+
+  spislave_deinitialize(ctrlr);
 }
 
 /****************************************************************************
