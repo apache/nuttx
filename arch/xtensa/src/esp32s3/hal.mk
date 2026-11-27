@@ -1,6 +1,8 @@
 ############################################################################
 # arch/xtensa/src/esp32s3/hal.mk
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.  The
@@ -409,3 +411,9 @@ ifeq ($(CONFIG_ESPRESSIF_SIMPLE_BOOT),y)
 endif
 
 CFLAGS += ${DEFINE_PREFIX}ESP_PLATFORM=1
+
+ifeq ($(CONFIG_MM_KERNEL_HEAP),y)
+  ESP_HAL_HEAP_H = $(TOPDIR)$(DELIM)arch$(DELIM)$(CONFIG_ARCH)$(DELIM)src$(DELIM)common$(DELIM)espressif$(DELIM)platform_include$(DELIM)esp_hal_heap.h
+  HAL_COMP_CSRCS = $(filter chip$(DELIM)$(ESP_HAL_3RDPARTY_REPO)$(DELIM)components$(DELIM)%,$(CHIP_CSRCS))
+  $(foreach src,$(HAL_COMP_CSRCS),$(eval $(src)_CFLAGS += -include $(ESP_HAL_HEAP_H)))
+endif

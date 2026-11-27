@@ -156,6 +156,7 @@ static void dac_reset(struct dac_dev_s *dev)
 {
   struct esp_sdm_group_priv_s *group =
     (struct esp_sdm_group_priv_s *) dev->ad_priv;
+
   sdm_ll_enable_clock(group->hal.dev, false);
   sdm_ll_enable_clock(group->hal.dev, true);
 }
@@ -178,6 +179,7 @@ static int dac_setup(struct dac_dev_s *dev)
 {
   struct esp_sdm_group_priv_s *group =
     (struct esp_sdm_group_priv_s *) dev->ad_priv;
+
   sdm_ll_enable_clock(group->hal.dev, true);
   return OK;
 }
@@ -200,6 +202,7 @@ static void dac_shutdown(struct dac_dev_s *dev)
 {
   struct esp_sdm_group_priv_s *group =
     (struct esp_sdm_group_priv_s *) dev->ad_priv;
+
   sdm_ll_enable_clock(group->hal.dev, false);
 }
 
@@ -348,6 +351,7 @@ struct esp_sdm_channel_priv_s *esp_sdm_create_config_channel(
   uint32_t src_clk_hz;
   struct esp_sdm_channel_priv_s *ret =
     kmm_zalloc(sizeof(struct esp_sdm_channel_priv_s));
+
   if (ret == NULL)
     {
       aerr("Error! No mem for group (%d) - channel (%d)\n",
@@ -490,7 +494,7 @@ static struct esp_sdm_group_priv_s *esp_sdm_init(
       if (g_esp_sdm.group_ref_counts[i] == 0)
         {
           sdm_ll_enable_clock(group->hal.dev, false);
-          free(g_esp_sdm.groups[i]);
+          kmm_free(g_esp_sdm.groups[i]);
           g_esp_sdm.groups[i] = NULL;
         }
 
@@ -581,12 +585,13 @@ struct dac_dev_s *esp_sdminitialize(struct esp_sdm_chan_config_s config)
 {
   struct dac_dev_s *ret = kmm_zalloc(sizeof(struct dac_dev_s));
   struct esp_sdm_group_priv_s *sdm = esp_sdm_init(config);
+
   if (ret == NULL)
     {
       aerr("Error! Not enough memory");
       if (sdm != NULL)
         {
-          free(sdm);
+          kmm_free(sdm);
           return NULL;
         }
     }
