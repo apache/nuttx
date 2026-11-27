@@ -37,6 +37,7 @@
 #include <nuttx/signal.h>
 #include <nuttx/mutex.h>
 #include <nuttx/lib/lib.h>
+#include <nuttx/kmalloc.h>
 
 #include "rom/esp32s3_libc_stubs.h"
 
@@ -432,5 +433,6 @@ void esp_setup_syscall_table(void)
 
   int magic_val = ROM_MUTEX_MAGIC;
   _lock_t magic_mutex = (_lock_t)&magic_val;
+
   esp_rom_newlib_init_common_mutexes(magic_mutex, magic_mutex);
 }
