@@ -1871,7 +1871,11 @@ static int netdev_ioctl(FAR struct socket *psock, int cmd,
 {
   int ret = -ENOTTY;
 
-  if (psock->s_sockif && psock->s_sockif->si_ioctl)
+  /* s_sockif is always valid for a set-up socket, but si_ioctl is an
+   * optional method that some socket interfaces leave NULL.
+   */
+
+  if (psock->s_sockif->si_ioctl != NULL)
     {
       ret = psock->s_sockif->si_ioctl(psock, cmd, arg);
     }
