@@ -1669,7 +1669,7 @@ static int esp32s3_attach(struct sdio_dev_s *dev)
 
   up_enable_irq(ESP32S3_IRQ_SDIO_HOST);
 
-  return ret;
+  return OK;
 }
 
 /****************************************************************************
