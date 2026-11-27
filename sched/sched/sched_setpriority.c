@@ -150,6 +150,23 @@ nxsched_running_setpriority(FAR struct tcb_s *tcb, int sched_priority,
 
           tcb->sched_priority = sched_priority;
         }
+      else if (notail)
+        {
+          /* A context switch to a strictly higher-priority task will occur.
+           * Place the lowered task at the head of its new priority level.
+           */
+
+          nxsched_remove_readytorun(tcb);
+          tcb->sched_priority = sched_priority;
+          tcb->task_state = TSTATE_TASK_READYTORUN;
+          nxsched_add_prioritized_head(tcb, list_readytorun());
+          if (list_pendingtasks()->head)
+            {
+              nxsched_merge_pending();
+            }
+
+          up_switch_context(this_task(), rtcb);
+        }
       else
         {
           /* A context switch will occur. */
@@ -189,12 +206,26 @@ nxsched_running_setpriority(FAR struct tcb_s *tcb, int sched_priority,
  *
  ****************************************************************************/
 
-static void nxsched_readytorun_setpriority(FAR struct tcb_s *tcb,
-                                           int sched_priority)
+static inline_function void
+nxsched_readytorun_setpriority(FAR struct tcb_s *tcb, int sched_priority,
+                               bool notail)
 {
   FAR struct tcb_s *rtcb;
 
   rtcb = this_task();
+
+  /* notail places a lowered task at the head of its new priority level.
+   * A raise must follow the normal preemption path.
+   */
+
+  if (notail && sched_priority < tcb->sched_priority)
+    {
+      dq_rem((FAR dq_entry_t *)tcb, list_readytorun());
+      tcb->sched_priority = sched_priority;
+      tcb->task_state = TSTATE_TASK_READYTORUN;
+      nxsched_add_prioritized_head(tcb, list_readytorun());
+      return;
+    }
 
 #ifdef CONFIG_SMP
   dq_rem((FAR struct dq_entry_s *)tcb, list_readytorun());
@@ -345,7 +376,7 @@ nxsched_set_priority_internal(FAR struct tcb_s *tcb, int sched_priority,
            */
 
           case TSTATE_TASK_READYTORUN:
-            nxsched_readytorun_setpriority(tcb, sched_priority);
+            nxsched_readytorun_setpriority(tcb, sched_priority, notail);
             break;
 
           /* CASE 3. The task is not in the ready to run list.  Changing its
@@ -372,10 +403,11 @@ int nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority)
  * Name:  nxsched_set_priority_notail
  *
  * Description:
- *   Set the priority of a specified task without moving a running task to
- *   the tail of its new priority level (or reordering equal-priority ready
- *   peers).  Used when lowering a thread's priority upon unlocking a
- *   PTHREAD_PRIO_PROTECT mutex per POSIX and Ada D.2.3.
+ *   Set the priority of a specified task, placing a running or ready-to-run
+ *   task at the head of its new priority level rather than the tail (and
+ *   without reordering equal-priority ready peers).  Used when lowering a
+ *   thread's priority via pthread_setschedprio() or upon unlocking a
+ *   PTHREAD_PRIO_PROTECT mutex per POSIX XSH 2.8.4 and Ada D.2.3/D.5.1.
  *
  * Input Parameters:
  *   tcb - the TCB of task to reprioritize.
