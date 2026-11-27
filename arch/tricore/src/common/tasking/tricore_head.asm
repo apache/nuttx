@@ -51,11 +51,7 @@ tricore_csa_link .macro addr, tmp1, tmp2
 	.endm
 
 	.extern	tricore_wdt_disable
-	.extern	_data_flash
-	.extern	_sdata
-	.extern	_edata
-	.extern	_sbss
-	.extern	_ebss
+	.extern	_lc_ub_table
 	.extern	tricore_clockconfig
 	.extern	tricore_start
 	.extern	__ustack
@@ -227,34 +223,9 @@ tricore_head:
 	call	tricore_wdt_disable
 
 #endif
-	; Copy .data from its image in flash and clear .bss, a word at a time
-	; up to the word aligned ends that the linker script gives
+	; Clear bss section and copy data section
 
-	movh.a	a2, #@HIS(_data_flash)
-	lea	a2, [a2]@LOS(_data_flash)
-	movh.a	a3, #@HIS(_sdata)
-	lea	a3, [a3]@LOS(_sdata)
-	movh.a	a4, #@HIS(_edata)
-	lea	a4, [a4]@LOS(_edata)
-	j	7n
-6:
-	ld.w	d15, [a2+]4
-	st.w	[a3+]4, d15
-7:
-	lt.a	d15, a3, a4
-	jnz	d15, 6p
-
-	mov	d14, #0
-	movh.a	a3, #@HIS(_sbss)
-	lea	a3, [a3]@LOS(_sbss)
-	movh.a	a4, #@HIS(_ebss)
-	lea	a4, [a4]@LOS(_ebss)
-	j	9n
-8:
-	st.w	[a3+]4, d14
-9:
-	lt.a	d15, a3, a4
-	jnz	d15, 8p
+	call	tricore_cinit
 
 	call	tricore_clockconfig
 	jz	d2, 5n
@@ -263,6 +234,61 @@ tricore_head:
 	movh.a	a15, #@HIS(tricore_start)
 	lea	a15, [a15]@LOS(tricore_start)
 	ji	a15
+
+/****************************************************************************
+ * Name: tricore_cinit
+ *
+ * Description:
+ *   Clear the bss sections and copy the data sections.  TASKING encodes
+ *   both operations in _lc_ub_table instead of the GNU clear/copy tables.
+ *
+ ****************************************************************************/
+
+tricore_cinit:	.type	func
+	movh.a	a12, #@HIS(_lc_ub_table)
+	lea	a12, [a12]@LOS(_lc_ub_table)
+	mov	e12, #0
+.Lcinit_entry:
+	ld.w	d15, [a12+]4			; action | write_unit << 16
+	ld.a	a13, [a12+]4			; dst
+	ld.a	a14, [a12+]4			; src
+	ld.w	d8, [a12+]4			; size
+	jz	d15, .Lcinit_done
+	mov.d	d9, a13
+	add	d9, d9, d8			; d9 = dst end
+	jeq	d15, #1, .Lcpy_dw		; copy
+	jeq	d15, #2, .Lclr_dw		; clear
+.Lcinit_bad:
+	j	.Lcinit_bad			; write_unit != 0 or unknown action
+
+.Lclr_dw:					; double-word blocks
+	mov.d	d10, a13
+	add	d11, d10, #8
+	jlt.u	d9, d11, .Lclr_b
+	st.d	[a13+]8, e12
+	j	.Lclr_dw
+.Lclr_b:					; byte tail
+	mov.d	d10, a13
+	jge.u	d10, d9, .Lcinit_entry
+	st.b	[a13+]1, d12
+	j	.Lclr_b
+
+.Lcpy_dw:					; double-word blocks
+	mov.d	d10, a13
+	add	d11, d10, #8
+	jlt.u	d9, d11, .Lcpy_b
+	ld.d	e10, [a14+]8
+	st.d	[a13+]8, e10
+	j	.Lcpy_dw
+.Lcpy_b:					; byte tail
+	mov.d	d10, a13
+	jge.u	d10, d9, .Lcinit_entry
+	ld.bu	d11, [a14+]1
+	st.b	[a13+]1, d11
+	j	.Lcpy_b
+.Lcinit_done:
+	ret
+	.size	tricore_cinit, *-tricore_cinit
 
 #ifdef CONFIG_ARCH_CHIP_TC3X
 /****************************************************************************

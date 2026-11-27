@@ -203,35 +203,9 @@ tricore_head:
 	call	tricore_wdt_disable
 
 #endif
-	/* Copy .data from its image in flash and clear .bss, a word at a time
-	 * up to the word aligned ends that the linker script gives
-	 */
+	/* Clear bss section and copy data section */
 
-	movh.a	%a2, hi:_data_flash
-	lea	%a2, [%a2]lo:_data_flash
-	movh.a	%a3, hi:_sdata
-	lea	%a3, [%a3]lo:_sdata
-	movh.a	%a4, hi:_edata
-	lea	%a4, [%a4]lo:_edata
-	j	7f
-6:
-	ld.w	%d15, [%a2+]4
-	st.w	[%a3+]4, %d15
-7:
-	lt.a	%d15, %a3, %a4
-	jnz	%d15, 6b
-
-	mov	%d14, 0
-	movh.a	%a3, hi:_sbss
-	lea	%a3, [%a3]lo:_sbss
-	movh.a	%a4, hi:_ebss
-	lea	%a4, [%a4]lo:_ebss
-	j	9f
-8:
-	st.w	[%a3+]4, %d14
-9:
-	lt.a	%d15, %a3, %a4
-	jnz	%d15, 8b
+	call	tricore_cinit
 
 	call	tricore_clockconfig
 	jz	%d2, 5f
@@ -240,6 +214,105 @@ tricore_head:
 	movh.a	%a15, hi:tricore_start
 	lea	%a15, [%a15]lo:tricore_start
 	ji	%a15
+
+/****************************************************************************
+ * Name: tricore_cinit
+ *
+ * Description:
+ *   Clear the bss sections and copy the data sections
+ *
+ ****************************************************************************/
+
+	.type	tricore_cinit, %function
+tricore_cinit:
+	movh.a	%a2, hi:__clear_table
+	lea	%a2, [%a2]lo:__clear_table
+	mov	%e4, 0
+.Lclr_entry:
+	ld.a	%a3, [%a2+]4
+	ld.w	%d0, [%a2+]4
+	jeq	%d0, -1, .Lclr_done
+	mov.d	%d1, %a3
+	add	%d1, %d1, %d0
+.Lclr_align:					/* align destination to 8 bytes */
+	mov.d	%d2, %a3
+	jge.u	%d2, %d1, .Lclr_entry
+	and	%d3, %d2, 7
+	jz	%d3, .Lclr_dw
+	st.b	[%a3+]1, %d4
+	j	.Lclr_align
+.Lclr_dw:					/* double-word blocks */
+	mov.d	%d2, %a3
+	add	%d3, %d2, 8
+	jlt.u	%d1, %d3, .Lclr_b
+	st.d	[%a3+]8, %e4
+	j	.Lclr_dw
+.Lclr_b:					/* byte tail */
+	mov.d	%d2, %a3
+	jge.u	%d2, %d1, .Lclr_entry
+	st.b	[%a3+]1, %d4
+	j	.Lclr_b
+.Lclr_done:
+
+	movh.a	%a2, hi:__copy_table
+	lea	%a2, [%a2]lo:__copy_table
+.Lcpy_entry:
+	ld.a	%a4, [%a2+]4
+	ld.a	%a3, [%a2+]4
+	ld.w	%d0, [%a2+]4
+	jeq	%d0, -1, .Lcpy_done
+	mov.d	%d1, %a3
+	add	%d1, %d1, %d0
+	mov.d	%d2, %a4
+	mov.d	%d3, %a3
+	xor	%d2, %d2, %d3
+	and	%d2, %d2, 7
+	jnz	%d2, .Lcpy_misaligned
+.Lcpy_align:					/* align source and destination to 8 bytes */
+	mov.d	%d2, %a3
+	jge.u	%d2, %d1, .Lcpy_entry
+	and	%d3, %d2, 7
+	jz	%d3, .Lcpy_dw
+	ld.bu	%d4, [%a4+]1
+	st.b	[%a3+]1, %d4
+	j	.Lcpy_align
+.Lcpy_dw:					/* double-word blocks */
+	mov.d	%d2, %a3
+	add	%d3, %d2, 8
+	jlt.u	%d1, %d3, .Lcpy_b
+	ld.d	%e4, [%a4+]8
+	st.d	[%a3+]8, %e4
+	j	.Lcpy_dw
+.Lcpy_misaligned:
+	mov.d	%d2, %a4
+	mov.d	%d3, %a3
+	xor	%d2, %d2, %d3
+	and	%d2, %d2, 3
+	jnz	%d2, .Lcpy_b
+.Lcpy_align4:					/* align source and destination to 4 bytes */
+	mov.d	%d2, %a3
+	jge.u	%d2, %d1, .Lcpy_entry
+	and	%d3, %d2, 3
+	jz	%d3, .Lcpy_w
+	ld.bu	%d4, [%a4+]1
+	st.b	[%a3+]1, %d4
+	j	.Lcpy_align4
+.Lcpy_w:					/* word blocks */
+	mov.d	%d2, %a3
+	add	%d3, %d2, 4
+	jlt.u	%d1, %d3, .Lcpy_b
+	ld.w	%d4, [%a4+]4
+	st.w	[%a3+]4, %d4
+	j	.Lcpy_w
+.Lcpy_b:					/* byte tail or unaligned copy */
+	mov.d	%d2, %a3
+	jge.u	%d2, %d1, .Lcpy_entry
+	ld.bu	%d4, [%a4+]1
+	st.b	[%a3+]1, %d4
+	j	.Lcpy_b
+.Lcpy_done:
+	ret
+	.size	tricore_cinit, . - tricore_cinit
 
 #ifdef CONFIG_ARCH_CHIP_TC3X
 /****************************************************************************
