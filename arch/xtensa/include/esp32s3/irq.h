@@ -210,9 +210,18 @@
 #define ETS_INTERNAL_INTR_SOURCE_OFF        (-ETS_INTERNAL_PROFILING_INTR_SOURCE)
 
 #define XTENSA_NIRQ_INTERNAL        ETS_INTERNAL_INTR_SOURCE_OFF      /* Number of dispatch internal interrupts */
-#define XTENSA_IRQ_DEMUX            ETS_INTERNAL_INTR_SOURCE_OFF + 0  /* Demultiplexing IRQ for peripheral interrupts */
-#define XTENSA_IRQ_SYSCALL          ETS_INTERNAL_INTR_SOURCE_OFF + 1  /* User interrupt w/EXCCAUSE=syscall */
-#define XTENSA_IRQ_FIRSTPERIPH      ETS_INTERNAL_INTR_SOURCE_OFF + 2  /* First peripheral IRQ number */
+
+/* Demultiplexing IRQ for peripheral interrupts */
+
+#define XTENSA_IRQ_DEMUX            (ETS_INTERNAL_INTR_SOURCE_OFF + 0)
+
+/* User interrupt w/EXCCAUSE=syscall */
+
+#define XTENSA_IRQ_SYSCALL          (ETS_INTERNAL_INTR_SOURCE_OFF + 1)
+
+/* First peripheral IRQ number */
+
+#define XTENSA_IRQ_FIRSTPERIPH      (ETS_INTERNAL_INTR_SOURCE_OFF + 2)
 
 /* IRQ numbers for peripheral interrupts coming through the Interrupt
  * Matrix.
