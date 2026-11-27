@@ -77,7 +77,9 @@
 #define STM32_DCMIPP_P1GMCR_OFFSET     0x0970  /* Gamma configuration */
 #define STM32_DCMIPP_P1PPCR_OFFSET     0x09c0  /* Pixel packer config */
 #define STM32_DCMIPP_P1PPM0AR1_OFFSET  0x09c4  /* Memory0 address 1 */
+#define STM32_DCMIPP_P1PPM0AR2_OFFSET  0x09c8  /* Memory0 address 2 */
 #define STM32_DCMIPP_P1PPM0PR_OFFSET   0x09cc  /* Memory0 pitch */
+#define STM32_DCMIPP_P1STM0AR_OFFSET   0x09d0  /* Memory0 address of the last frame */
 
 /* Register Addresses *******************************************************/
 
@@ -148,6 +150,10 @@
                                  STM32_DCMIPP_P1PPCR_OFFSET)
 #define STM32_DCMIPP_P1PPM0AR1  (STM32_DCMIPP_BASE + \
                                  STM32_DCMIPP_P1PPM0AR1_OFFSET)
+#define STM32_DCMIPP_P1PPM0AR2  (STM32_DCMIPP_BASE + \
+                                 STM32_DCMIPP_P1PPM0AR2_OFFSET)
+#define STM32_DCMIPP_P1STM0AR   (STM32_DCMIPP_BASE + \
+                                 STM32_DCMIPP_P1STM0AR_OFFSET)
 #define STM32_DCMIPP_P1PPM0PR   (STM32_DCMIPP_BASE + \
                                  STM32_DCMIPP_P1PPM0PR_OFFSET)
 

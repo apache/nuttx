@@ -192,7 +192,9 @@ and scales them, with automatic exposure (``CONFIG_STM32_DCMIPP_AE``) and
 white balance (``CONFIG_STM32_DCMIPP_AWB``), switched off with
 ``V4L2_CID_EXPOSURE_AUTO`` and ``V4L2_CID_AUTO_WHITE_BALANCE``.  In manual
 mode the gain is set with ``V4L2_CID_GAIN`` or ``V4L2_CID_ANALOGUE_GAIN``.
-The board registers ``/dev/video``.
+The board registers ``/dev/video``.  For frames that only go to another bus
+master, ``CONFIG_STM32_DCMIPP_PIPE1_CPU`` can be disabled: the driver then
+leaves the cache alone after the frames.
 
 The module's ISM330DLC IMU (I2C1, 0x6a) uses the LSM6DS3TR-C driver
 (``CONFIG_SENSORS_LSM6DS3TRC``), polled, as ``/dev/uorb/sensor_accel0`` and
