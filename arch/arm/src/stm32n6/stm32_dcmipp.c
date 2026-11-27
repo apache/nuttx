@@ -52,8 +52,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <errno.h>
 #include <debug.h>
+#include <syslog.h>
 
 #include <nuttx/arch.h>
 #include <nuttx/cache.h>
@@ -129,6 +131,30 @@
  * Private Types
  ****************************************************************************/
 
+/* Buffers of a pipe, oldest first.  The pipe captures continuously while
+ * requested; at a frame start it takes the shadowed address and request,
+ * and the request for the frame after it is made during the frame.
+ */
+
+struct dcmipp_bufq_s
+{
+  uint32_t ar;                        /* PxPPM0AR1 */
+  uint32_t fctcr;                     /* PxFCTCR */
+  uint32_t vsync;                     /* Frame start flag in CMSR2 */
+  bool cpu;                           /* Frames read by the CPU */
+  uintptr_t addr[2];                  /* Buffers given, oldest first */
+  uint8_t n;                          /* Number of buffers given */
+  bool armed;                         /* addr[active] requested */
+  bool late;                          /* Requested after a pending start */
+  bool active;                        /* Frame being written to addr[0] */
+
+  /* Buffers without cache lines, when not for the CPU */
+
+  uintptr_t clean[V4L2_REQBUFS_COUNT_MAX];
+  uint32_t cleansize[V4L2_REQBUFS_COUNT_MAX];
+  uint8_t nclean;
+};
+
 struct stm32_dcmipp_s
 {
   struct imgdata_s data;              /* Must be first */
@@ -143,16 +169,19 @@ struct stm32_dcmipp_s
   struct work_s stopwork;             /* Stop requested in the interrupt */
   volatile bool stopping;
   uint8_t stoptype;                   /* Stream type of the deferred stop */
-  uintptr_t buf;                      /* Buffer for the next frame or 0 */
+  struct dcmipp_bufq_s q;             /* Buffers of the capture */
   uint32_t framesize;                 /* Bytes in one output frame */
   bool capturing;
   bool csiup;                         /* CSI-2 host started */
   uint8_t csilanes;                   /* Link of the started CSI-2 host */
   uint16_t csirate;
   uint8_t csibpp;
-  bool armed;                         /* Capture requested into buf */
-  bool active;                        /* Frame being written into buf */
-  bool frameerr;                      /* Error during the active frame */
+  bool frameerr;                      /* Error in the frame being written */
+  uint32_t nvsync;                    /* Frame starts since the last report */
+  uint32_t nframes;                   /* Frame ends */
+  uint32_t nerrors;                   /* Overruns and AXI errors */
+  uint32_t ndropped;                  /* Frames without a buffer requested */
+  uint32_t nstarved;                  /* Stops for lack of a buffer */
 #ifdef HAVE_DCMIPP_AUTO
   struct work_s work;                 /* Statistics processing */
   uint32_t stat[3];                   /* R, G, B sums / 256 */
@@ -268,6 +297,16 @@ static struct stm32_dcmipp_s g_dcmipp =
   .data =
     {
       .ops = &g_dcmipp_ops,
+      .max_inflight = 2,
+    },
+  .q =
+    {
+      .ar    = STM32_DCMIPP_P1PPM0AR1,
+      .fctcr = STM32_DCMIPP_P1FCTCR,
+      .vsync = DCMIPP_CMINT_P1VSYNC,
+#ifdef CONFIG_STM32_DCMIPP_PIPE1_CPU
+      .cpu   = true,
+#endif
     },
 };
 
@@ -887,48 +926,172 @@ static void dcmipp_flushstop(FAR struct stm32_dcmipp_s *priv)
 }
 
 /****************************************************************************
- * Name: dcmipp_arm
- *
- * Description:
- *   Request the capture of the next frame into priv->buf.  The pipe takes
- *   the address and the request at the frame start.
- *
+ * Name: dcmipp_qreset
  ****************************************************************************/
 
-static void dcmipp_arm(FAR struct stm32_dcmipp_s *priv)
+static void dcmipp_qreset(FAR struct dcmipp_bufq_s *q)
 {
-  putreg32(priv->buf, STM32_DCMIPP_P1PPM0AR1);
-  modifyreg32(STM32_DCMIPP_P1FCTCR, 0, DCMIPP_P1FCTCR_CPTREQ);
-  priv->armed = true;
+  q->n      = 0;
+  q->armed  = false;
+  q->late   = false;
+  q->active = false;
 }
 
 /****************************************************************************
- * Name: dcmipp_done
+ * Name: dcmipp_qarm
  *
  * Description:
- *   Hand the frame in priv->buf to the capture framework.  Its callback
- *   gives the next buffer with set_buf() or stops the capture.
+ *   Request the next frame into the first buffer not being written, unless
+ *   a request is pending.  A frame start already flagged came before the
+ *   request, and does not take it.
  *
  ****************************************************************************/
 
-static void dcmipp_done(FAR struct stm32_dcmipp_s *priv, bool err)
+static void dcmipp_qarm(FAR struct dcmipp_bufq_s *q)
+{
+  uint8_t next = q->active ? 1 : 0;
+
+  if (!q->armed && q->n > next)
+    {
+      q->late = (getreg32(STM32_DCMIPP_CMSR2) & q->vsync) != 0;
+      putreg32(q->addr[next], q->ar);
+      modifyreg32(q->fctcr, 0, DCMIPP_P1FCTCR_CPTREQ);
+      q->armed = true;
+    }
+}
+
+/****************************************************************************
+ * Name: dcmipp_qadd
+ *
+ * Description:
+ *   Add a buffer from set_buf().  During the capture it may come from the
+ *   completion callback or from a buffer queued by the application.
+ *
+ ****************************************************************************/
+
+static int dcmipp_qadd(FAR struct dcmipp_bufq_s *q, uintptr_t addr,
+                       bool capturing)
+{
+  if (q->n >= nitems(q->addr))
+    {
+      return -EBUSY;
+    }
+
+  q->addr[q->n++] = addr;
+  if (capturing)
+    {
+      dcmipp_qarm(q);
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_qstart
+ *
+ * Description:
+ *   At a frame start, with no frame being written: true if the frame goes
+ *   to addr[0].  @p armed and @p late are the request state at the entry of
+ *   the interrupt: a request made while handling it came after this start.
+ *   The frame after this one is then requested, or the capture stops after
+ *   it; either has the whole frame period.
+ *
+ ****************************************************************************/
+
+static bool dcmipp_qstart(FAR struct dcmipp_bufq_s *q, bool armed,
+                          bool late)
+{
+  if (!armed)
+    {
+      return false;
+    }
+
+  if (late)
+    {
+      q->late = false;
+      return false;
+    }
+
+  q->armed  = false;
+  q->active = true;
+  modifyreg32(q->fctcr, DCMIPP_P1FCTCR_CPTREQ, 0);
+  dcmipp_qarm(q);
+  return true;
+}
+
+/****************************************************************************
+ * Name: dcmipp_qprepare
+ *
+ * Description:
+ *   No dirty line of a buffer may be evicted over its frame.  A buffer for
+ *   the CPU is invalidated each time it is given, as the CPU may have
+ *   written it; one for another bus master only the first time.
+ *
+ ****************************************************************************/
+
+static void dcmipp_qprepare(FAR struct dcmipp_bufq_s *q, uintptr_t addr,
+                            uint32_t size)
+{
+  unsigned int i;
+
+  if (!q->cpu)
+    {
+      for (i = 0; i < nitems(q->clean); i++)
+        {
+          if (q->clean[i] == addr && q->cleansize[i] >= size)
+            {
+              return;
+            }
+        }
+
+      i = q->nclean++ % nitems(q->clean);
+      q->clean[i]     = addr;
+      q->cleansize[i] = size;
+    }
+
+  up_invalidate_dcache(addr, addr + size);
+}
+
+/****************************************************************************
+ * Name: dcmipp_qdone
+ *
+ * Description:
+ *   The frame in addr[0] has ended, or was lost.
+ *
+ ****************************************************************************/
+
+static void dcmipp_qdone(FAR struct dcmipp_bufq_s *q, uint32_t size)
+{
+  /* Drop the lines the CPU may have fetched during the transfer */
+
+  if (q->cpu)
+    {
+      up_invalidate_dcache(q->addr[0], q->addr[0] + size);
+    }
+
+  q->addr[0] = q->addr[1];
+  q->n--;
+  q->active = false;
+}
+
+/****************************************************************************
+ * Name: dcmipp_complete
+ *
+ * Description:
+ *   Hand a frame to the capture framework.  Its callback gives the next
+ *   buffer with set_buf() or stops the capture.
+ *
+ ****************************************************************************/
+
+static void dcmipp_complete(FAR struct stm32_dcmipp_s *priv, bool err)
 {
   struct timespec ts;
   struct timeval tv;
 
-  priv->buf = 0;
-  if (!priv->capturing || priv->callback == NULL)
+  if (priv->callback == NULL)
     {
       return;
     }
-
-  /* One clean and invalidate of the whole data cache drops the lines the
-   * CPU may have fetched from this buffer during the transfer and writes
-   * back any dirty line of the next one before the DCMIPP writes it.  Its
-   * cost is bounded by the cache size, not by the frame size.
-   */
-
-  up_flush_dcache_all();
 
   clock_systime_timespec(&ts);
   tv.tv_sec  = ts.tv_sec;
@@ -938,26 +1101,61 @@ static void dcmipp_done(FAR struct stm32_dcmipp_s *priv, bool err)
 }
 
 /****************************************************************************
+ * Name: dcmipp_done
+ *
+ * Description:
+ *   The frame in the oldest buffer has ended, or is @p lost.  The callback
+ *   may give another buffer with set_buf() or stop the capture.
+ *
+ ****************************************************************************/
+
+static void dcmipp_done(FAR struct stm32_dcmipp_s *priv, bool lost)
+{
+  uintptr_t written;
+  bool err = lost || priv->frameerr;
+
+  if (!lost)
+    {
+      priv->nframes++;
+
+      /* The pipe tells which buffer it wrote last */
+
+      written = getreg32(STM32_DCMIPP_P1STM0AR);
+      if (written != priv->q.addr[0])
+        {
+          verr("ERROR: DCMIPP frame in %08lx, expected %08lx\n",
+               (unsigned long)written, (unsigned long)priv->q.addr[0]);
+          err = true;
+        }
+
+      if (stm32_csi_errors())
+        {
+          err = true;
+        }
+    }
+
+  dcmipp_qdone(&priv->q, priv->framesize);
+  dcmipp_complete(priv, err);
+}
+
+/****************************************************************************
  * Name: dcmipp_interrupt
  *
  * Description:
- *   Each buffer gets one frame: the capture request is withdrawn at the
- *   frame start (vertical sync), where the pipe takes it with the address,
- *   and is renewed by set_buf() with the next buffer.  A frame starting
- *   before that is not captured, so the DCMIPP never writes a buffer
- *   handed back to the application.
+ *   Each frame is requested during the frame before it (see
+ *   dcmipp_qstart()), so a buffer has a whole frame period to be given
+ *   after the frame before it has begun.  A frame that finds no request is
+ *   not captured, so the DCMIPP never writes a buffer handed back to the
+ *   application.
  *
  ****************************************************************************/
 
 static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
 {
   FAR struct stm32_dcmipp_s *priv = arg;
-  bool armed = priv->armed;
+  bool armed = priv->q.armed;
+  bool late = priv->q.late;
   uint32_t status;
-
-  /* A frame start in this status precedes a request made while handling
-   * it, so only a request made before counts (armed).
-   */
 
   status = getreg32(STM32_DCMIPP_CMSR2) & getreg32(STM32_DCMIPP_CMIER);
   putreg32(status, STM32_DCMIPP_CMFCR);
@@ -965,32 +1163,22 @@ static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
   if ((status & DCMIPP_P1_ERRS) != 0)
     {
       priv->frameerr = true;
+      priv->nerrors++;
       verr("ERROR: DCMIPP %s\n", (status & DCMIPP_CMINT_ATXERR) != 0 ?
            "AXI transfer error" : "pipe1 overrun");
     }
 
-  if ((status & DCMIPP_CMINT_P1FRAME) != 0)
+  if ((status & DCMIPP_CMINT_P1VSYNC) != 0)
     {
-      if (priv->active)
-        {
-          if (stm32_csi_errors())
-            {
-              priv->frameerr = true;
-            }
+      priv->nvsync++;
+    }
 
-          priv->active = false;
-          dcmipp_done(priv, priv->frameerr);
-        }
-      else if (priv->armed)
-        {
-          /* The frame start was missed: the pipe may already write the
-           * next frame into the same buffer.
-           */
+  /* The frame end in this status precedes the frame start */
 
-          modifyreg32(STM32_DCMIPP_P1FCTCR, DCMIPP_P1FCTCR_CPTREQ, 0);
-          priv->armed = false;
-          dcmipp_done(priv, true);
-        }
+  if ((status & DCMIPP_CMINT_P1FRAME) != 0 && priv->capturing &&
+      priv->q.active)
+    {
+      dcmipp_done(priv, false);
     }
 
   if ((status & DCMIPP_CMINT_P1VSYNC) != 0 && priv->capturing)
@@ -1001,21 +1189,22 @@ static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
 
       /* A frame without frame end until the next start is lost */
 
-      if (priv->active)
+      if (priv->q.active)
         {
-          priv->active = false;
           dcmipp_done(priv, true);
         }
-      else if (armed && priv->armed)
+
+      if (priv->capturing && dcmipp_qstart(&priv->q, armed, late))
         {
-          modifyreg32(STM32_DCMIPP_P1FCTCR, DCMIPP_P1FCTCR_CPTREQ, 0);
-          priv->armed    = false;
-          priv->active   = true;
           priv->frameerr = false;
 
           /* Drop the CSI-2 errors seen before this frame */
 
           stm32_csi_errors();
+        }
+      else if (priv->capturing)
+        {
+          priv->ndropped++;
         }
     }
 
@@ -1249,10 +1438,13 @@ static int dcmipp_init(FAR struct imgdata_s *data)
 
   priv->csiup     = false;
   priv->capturing = false;
-  priv->armed     = false;
-  priv->active    = false;
-  priv->buf       = 0;
   priv->callback  = NULL;
+  dcmipp_qreset(&priv->q);
+
+  /* The buffers of an earlier user are not known to be clean */
+
+  memset(priv->q.clean, 0, sizeof(priv->q.clean));
+  priv->q.nclean = 0;
   up_enable_irq(STM32_IRQ_DCMIPP);
   return OK;
 }
@@ -1290,6 +1482,7 @@ static int dcmipp_set_buf(FAR struct imgdata_s *data,
   FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
   uint32_t framesize;
   irqstate_t flags;
+  int ret;
 
   framesize = datafmts[IMGDATA_FMT_MAIN].width *
               datafmts[IMGDATA_FMT_MAIN].height * 2;
@@ -1305,26 +1498,15 @@ static int dcmipp_set_buf(FAR struct imgdata_s *data,
       return -EINVAL;
     }
 
-  /* No dirty line may be evicted over the frame.  From the frame interrupt
-   * dcmipp_done() has already cleaned the whole cache.
-   */
-
-  if (!up_interrupt_context())
-    {
-      up_flush_dcache((uintptr_t)addr, (uintptr_t)addr + framesize);
-    }
+  dcmipp_qprepare(&priv->q, (uintptr_t)addr, framesize);
 
   flags = enter_critical_section();
 
-  priv->buf       = (uintptr_t)addr;
   priv->framesize = framesize;
-  if (priv->capturing)
-    {
-      dcmipp_arm(priv);
-    }
+  ret = dcmipp_qadd(&priv->q, (uintptr_t)addr, priv->capturing);
 
   leave_critical_section(flags);
-  return OK;
+  return ret;
 }
 
 /****************************************************************************
@@ -1398,7 +1580,7 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
       return ret;
     }
 
-  if (priv->buf == 0 || priv->framesize != fmt->width * fmt->height * 2)
+  if (priv->q.n == 0 || priv->framesize != fmt->width * fmt->height * 2)
     {
       return -EINVAL;
     }
@@ -1434,15 +1616,19 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
   priv->callback  = callback;
   priv->arg       = arg;
   priv->capturing = true;
-  priv->active    = false;
+  priv->frameerr  = false;
+  priv->q.armed   = false;
+  priv->q.active  = false;
 
-  /* Continuous mode, one frame per buffer (see dcmipp_interrupt()) */
+  /* Continuous mode, each frame requested during the one before (see
+   * dcmipp_qstart())
+   */
 
   putreg32(0, STM32_DCMIPP_P1FCTCR);
   putreg32(DCMIPP_P1_INTS, STM32_DCMIPP_CMFCR);
   modifyreg32(STM32_DCMIPP_CMIER, 0, DCMIPP_P1_INTS);
   modifyreg32(STM32_DCMIPP_P1FSCR, 0, DCMIPP_P1FSCR_PIPEN);
-  dcmipp_arm(priv);
+  dcmipp_qarm(&priv->q);
 
   leave_critical_section(flags);
   return OK;
@@ -1460,9 +1646,7 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
   flags = enter_critical_section();
 
   priv->capturing = false;
-  priv->armed     = false;
-  priv->active    = false;
-  priv->buf       = 0;
+  dcmipp_qreset(&priv->q);
   modifyreg32(STM32_DCMIPP_P1FCTCR, DCMIPP_P1FCTCR_CPTREQ, 0);
   modifyreg32(STM32_DCMIPP_CMIER, DCMIPP_P1_INTS, 0);
   putreg32(DCMIPP_P1_INTS, STM32_DCMIPP_CMFCR);
@@ -1471,6 +1655,9 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
 
   if (up_interrupt_context())
     {
+      /* The framework had no buffer for the next frame */
+
+      priv->nstarved++;
 #ifdef HAVE_DCMIPP_AUTO
       work_cancel(LPWORK, &priv->work);
       priv->busy = false;
@@ -1478,6 +1665,21 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
     }
   else
     {
+      if (priv->nvsync != 0)
+        {
+          syslog(LOG_INFO, "dcmipp: %lu frame starts, %lu ends, %lu "
+                 "errors, %lu dropped, %lu stops for lack of a buffer\n",
+                 (unsigned long)priv->nvsync, (unsigned long)priv->nframes,
+                 (unsigned long)priv->nerrors,
+                 (unsigned long)priv->ndropped,
+                 (unsigned long)priv->nstarved);
+          priv->nvsync   = 0;
+          priv->nframes  = 0;
+          priv->nerrors  = 0;
+          priv->ndropped = 0;
+          priv->nstarved = 0;
+        }
+
 #ifdef HAVE_DCMIPP_AUTO
       work_cancel_sync(LPWORK, &priv->work);
       priv->busy = false;
