@@ -194,6 +194,26 @@ SECTIONS
     . += __csa_size;
   } > dspr
 
+  .clear_table :
+  {
+    __clear_table = .;
+    LONG(_sbss);
+    LONG(_ebss - _sbss);
+    LONG(0);
+    LONG(-1);
+  } > pfls
+
+  .copy_table :
+  {
+    __copy_table = .;
+    LONG(_data_flash);
+    LONG(_sdata);
+    LONG(_edata - _sdata);
+    LONG(0);
+    LONG(0);
+    LONG(-1);
+  } > pfls
+
   /DISCARD/ :
   {
     *(.comment)
