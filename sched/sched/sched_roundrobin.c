@@ -222,8 +222,8 @@ struct roundrobin_event_s
  * Private Data
  ****************************************************************************/
 
-static DEFINE_PER_CPU_BSS_SMP(struct roundrobin_event_s, g_roundrobin_event);
-#define g_roundrobin_event this_cpu_var_smp(g_roundrobin_event)
+static DEFINE_PER_CPU_BSS(struct roundrobin_event_s, g_roundrobin_event);
+#define g_roundrobin_event this_cpu_var(g_roundrobin_event)
 
 /****************************************************************************
  * Private Functions
