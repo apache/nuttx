@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 
 #include <errno.h>
+#include <stdbool.h>
 #include <semaphore.h>
 #include <stdint.h>
 #include <time.h>
@@ -791,6 +792,47 @@ int nxsem_clockwait_uninterruptible(FAR sem_t *sem, clockid_t clockid,
  ****************************************************************************/
 
 int nxsem_tickwait_uninterruptible(FAR sem_t *sem, clock_t delay);
+
+/****************************************************************************
+ * Name: nxsem_cond_wait
+ *
+ * Description:
+ *   Atomically release a mutex semaphore and block on a condition variable
+ *   semaphore (optionally with an absolute timeout).  Converts -EINTR into
+ *   OK (POSIX spurious wakeup).
+ *
+ * Input Parameters:
+ *   csem    - Condition variable semaphore.
+ *   msem    - Mutex semaphore to release before blocking.
+ *   clockid - Clock ID when abstime is non-NULL.
+ *   abstime - Optional absolute timeout, or NULL for an untimed wait.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int nxsem_cond_wait(FAR sem_t *csem, FAR sem_t *msem,
+                    clockid_t clockid,
+                    FAR const struct timespec *abstime);
+
+/****************************************************************************
+ * Name: nxsem_cond_wake
+ *
+ * Description:
+ *   Wake one or all threads currently blocked on a condition variable
+ *   semaphore, bounded by the waiter count observed on entry.
+ *
+ * Input Parameters:
+ *   csem - Condition variable semaphore.
+ *   all  - True to wake all blocked waiters (broadcast), false for one.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int nxsem_cond_wake(FAR sem_t *csem, bool all);
 
 /****************************************************************************
  * Name: nxsem_getprioceiling

@@ -71,17 +71,7 @@ int pthread_cond_signal(FAR pthread_cond_t *cond)
     }
   else
     {
-      int wcnt = atomic_read(COND_WAIT_COUNT(cond));
-
-      while (wcnt > 0)
-        {
-          if (atomic_cmpxchg(COND_WAIT_COUNT(cond), &wcnt, wcnt - 1))
-            {
-              sinfo("Signalling...\n");
-              ret = -nxsem_post(&cond->sem);
-              break;
-            }
-        }
+      ret = -nxsem_cond_wake(&cond->sem, false);
     }
 
   sinfo("Returning %d\n", ret);

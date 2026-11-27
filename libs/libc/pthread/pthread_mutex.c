@@ -331,6 +331,23 @@ int pthread_mutex_breaklock(FAR struct pthread_mutex_s *mutex,
   return ret;
 }
 
+FAR sem_t *pthread_mutex_cond_sem(FAR struct pthread_mutex_s *mutex,
+                                  FAR unsigned int *breakval)
+{
+  DEBUGASSERT(mutex != NULL && breakval != NULL);
+
+  pthread_mutex_remove(mutex);
+
+#ifdef CONFIG_PTHREAD_MUTEX_TYPES
+  *breakval = mutex->mutex.count;
+  mutex->mutex.count = 0;
+  return &mutex->mutex.mutex.sem;
+#else
+  *breakval = 1;
+  return &mutex->mutex.sem;
+#endif
+}
+
 int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
                               unsigned int breakval)
 {

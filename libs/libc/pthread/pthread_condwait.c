@@ -85,28 +85,17 @@ int pthread_cond_wait(FAR pthread_cond_t *cond, FAR pthread_mutex_t *mutex)
     }
   else
     {
+      FAR sem_t *msem;
       unsigned int nlocks;
 
-      /* Give up the mutex */
+      /* Give up the mutex and block on cond->sem atomically with respect to
+       * pthread_cond_broadcast() / pthread_cond_signal().
+       */
 
       sinfo("Give up mutex / take cond\n");
 
-      /* Unlock and block atomically, or a later waiter can steal the post */
-
-      sched_lock();
-
-      atomic_add(COND_WAIT_COUNT(cond), 1);
-      ret = pthread_mutex_breaklock(mutex, &nlocks);
-
-      status = -nxsem_wait_uninterruptible(&cond->sem);
-      sched_unlock();
-
-      if (ret == OK)
-        {
-          /* Report the first failure that occurs */
-
-          ret = status;
-        }
+      msem = pthread_mutex_cond_sem(mutex, &nlocks);
+      ret = -nxsem_cond_wait(&cond->sem, msem, CLOCK_REALTIME, NULL);
 
       /* Reacquire the mutex.
        *
