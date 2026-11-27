@@ -37,6 +37,7 @@
 #include <nuttx/signal.h>
 #include <nuttx/mutex.h>
 #include <nuttx/lib/lib.h>
+#include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
 
 #include "rom/esp32s2_libc_stubs.h"
@@ -420,8 +421,10 @@ void esp_setup_syscall_table(void)
   /* Newlib 3.0.0 is used in ROM, the following lock symbols are defined: */
 
   extern _lock_t __sinit_recursive_mutex;
+
   __sinit_recursive_mutex = (_lock_t)&g_nxlock_recursive;
 
   extern _lock_t __sfp_recursive_mutex;
+
   __sfp_recursive_mutex = (_lock_t)&g_nxlock_recursive;
 }
