@@ -158,6 +158,12 @@ int link(FAR const char *path1, FAR const char *path2)
                 {
                   goto errout_with_newinode;
                 }
+
+              /* The inode_find() of path2 took its own reference on the
+               * mount point, apart from the one target holds.
+               */
+
+              inode_release(newinode);
             }
           else
             {
