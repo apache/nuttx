@@ -366,7 +366,7 @@ int nxsem_wait_slow(FAR sem_t *sem)
 #endif
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
-      if (prioinherit != SEM_PRIO_NONE)
+      if (prioinherit == SEM_PRIO_INHERIT)
         {
           sched_unlock();
         }
