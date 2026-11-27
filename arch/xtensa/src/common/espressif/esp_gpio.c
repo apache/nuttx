@@ -37,10 +37,16 @@
 
 /* NuttX */
 
+#include <errno.h>
+
 #include <arch/irq.h>
 #include <nuttx/arch.h>
+#include <nuttx/init.h>
 #include <nuttx/irq.h>
 #include <nuttx/kmalloc.h>
+#ifdef CONFIG_SMP
+#  include <nuttx/mutex.h>
+#endif
 
 /* Arch */
 
@@ -79,6 +85,13 @@ static gpio_hal_context_t g_gpio_hal =
 
 static gpio_pinattr_t g_gpio_lastattr[SOC_GPIO_PIN_COUNT];
 
+#ifdef CONFIG_ESPRESSIF_GPIO_IRQ
+static bool g_gpio_isr_installed;
+#  ifdef CONFIG_SMP
+static mutex_t g_gpio_isr_lock = NXMUTEX_INITIALIZER;
+#  endif
+#endif
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -112,6 +125,100 @@ static void esp_intr_handler_adapter(void *arg)
   adapter = (struct intr_adapter_from_nuttx *)arg;
 
   adapter->func(adapter->irq, adapter->context, adapter->arg);
+}
+
+/****************************************************************************
+ * Name: esp_gpio_ensure_isr_service
+ *
+ * Description:
+ *   Install the Espressif GPIO ISR service once.  Under SMP this must not
+ *   run before OSINIT_OS_READY() because gpio_install_isr_service() routes
+ *   registration through esp_ipc_call_blocking().
+ *
+ * Input Parameters:
+ *   None.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int esp_gpio_ensure_isr_service(void)
+{
+  int ret = OK;
+
+#ifdef CONFIG_SMP
+  if (!OSINIT_OS_READY())
+    {
+      return -EAGAIN;
+    }
+
+  if (!g_gpio_isr_installed)
+    {
+      nxmutex_lock(&g_gpio_isr_lock);
+      if (!g_gpio_isr_installed)
+        {
+          esp_err_t esp_ret =
+            gpio_install_isr_service(ESP_INTR_FLAG_DEFAULT);
+
+          if (esp_ret == ESP_OK || esp_ret == ESP_ERR_INVALID_STATE)
+            {
+              g_gpio_isr_installed = true;
+            }
+          else
+            {
+              gpioerr("gpio_install_isr_service() failed: %d\n", esp_ret);
+              ret = (esp_ret == ESP_ERR_NO_MEM) ? -ENOMEM : -EIO;
+            }
+        }
+
+      nxmutex_unlock(&g_gpio_isr_lock);
+    }
+#else
+  if (!g_gpio_isr_installed)
+    {
+      esp_err_t esp_ret = gpio_install_isr_service(ESP_INTR_FLAG_DEFAULT);
+
+      if (esp_ret == ESP_OK || esp_ret == ESP_ERR_INVALID_STATE)
+        {
+          g_gpio_isr_installed = true;
+        }
+      else
+        {
+          gpioerr("gpio_install_isr_service() failed: %d\n", esp_ret);
+          ret = (esp_ret == ESP_ERR_NO_MEM) ? -ENOMEM : -EIO;
+        }
+    }
+#endif
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: esp_gpio_reset_isr_service_flag
+ *
+ * Description:
+ *   Clear the cached GPIO ISR service flag so a subsequent
+ *   esp_gpio_ensure_isr_service() call can reinstall the service if it was
+ *   uninstalled externally via gpio_uninstall_isr_service().
+ *
+ * Input Parameters:
+ *   None.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static void esp_gpio_reset_isr_service_flag(void)
+{
+#ifdef CONFIG_SMP
+  nxmutex_lock(&g_gpio_isr_lock);
+  g_gpio_isr_installed = false;
+  nxmutex_unlock(&g_gpio_isr_lock);
+#else
+  g_gpio_isr_installed = false;
+#endif
 }
 #endif
 
@@ -358,9 +465,19 @@ bool esp_gpioread(int pin)
 #ifdef CONFIG_ESPRESSIF_GPIO_IRQ
 void esp_gpioirqinitialize(void)
 {
-  /* Setup the GPIO interrupt. */
+  /* Under SMP, gpio_install_isr_service() uses esp_ipc_call_blocking(),
+   * which requires OSINIT_OS_READY().  Defer installation until the OS is
+   * ready so early boot from up_irqinitialize() does not fail.
+   */
 
-  gpio_install_isr_service(ESP_INTR_FLAG_DEFAULT);
+#ifdef CONFIG_SMP
+  if (!OSINIT_OS_READY())
+    {
+      return;
+    }
+#endif
+
+  (void)esp_gpio_ensure_isr_service();
 }
 #endif
 
@@ -456,6 +573,12 @@ int esp_gpio_irq(int id, xcpt_t irqhandler, void *arg)
       esp_err_t esp_ret;
       struct intr_adapter_from_nuttx *adapter;
 
+      ret = esp_gpio_ensure_isr_service();
+      if (ret < 0)
+        {
+          return ret;
+        }
+
       gpioinfo("Attach %p\n", irqhandler);
 
       adapter = kmm_calloc(1, sizeof(struct intr_adapter_from_nuttx));
@@ -472,9 +595,29 @@ int esp_gpio_irq(int id, xcpt_t irqhandler, void *arg)
 
       esp_ret = gpio_isr_handler_add(id, esp_intr_handler_adapter,
                                      (void *)adapter);
+      if (esp_ret == ESP_ERR_INVALID_STATE)
+        {
+          /* The GPIO ISR service may have been uninstalled externally via
+           * gpio_uninstall_isr_service(), leaving g_gpio_isr_installed
+           * stale.  Clear the cached flag, reinstall, and retry once.
+           */
+
+          esp_gpio_reset_isr_service_flag();
+          ret = esp_gpio_ensure_isr_service();
+          if (ret < 0)
+            {
+              kmm_free(adapter);
+              return ret;
+            }
+
+          esp_ret = gpio_isr_handler_add(id, esp_intr_handler_adapter,
+                                         (void *)adapter);
+        }
+
       if (esp_ret != ESP_OK)
         {
-          gpioerr("gpio_isr_handler_add() failed: %d\n", ret);
+          gpioerr("gpio_isr_handler_add() failed: %d\n", esp_ret);
+          kmm_free(adapter);
           return -ERROR;
         }
     }
