@@ -247,7 +247,9 @@ static int local_setup(FAR struct socket *psock)
 
 static sockcaps_t local_sockcaps(FAR struct socket *psock)
 {
-  return SOCKCAP_NONBLOCKING;
+  /* A send writes the data to the FIFO before it returns */
+
+  return SOCKCAP_NONBLOCKING | SOCKCAP_SENDCOPY;
 }
 
 /****************************************************************************

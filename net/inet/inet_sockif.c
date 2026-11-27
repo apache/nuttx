@@ -80,6 +80,16 @@ union sockaddr_u
 #  define INET_HAVE_SNDBUF 1
 #endif
 
+/* A 6LoWPAN TCP send does not use the write buffers.  It sends only the
+ * data of an IPv6 socket, and it looks up the device again at each send.
+ */
+
+#ifdef CONFIG_NET_6LOWPAN
+#  define INET_TCP_SIXLOWPAN(psock) ((psock)->s_domain == PF_INET6)
+#else
+#  define INET_TCP_SIXLOWPAN(psock) false
+#endif
+
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
@@ -366,12 +376,31 @@ static sockcaps_t inet_sockcaps(FAR struct socket *psock)
        */
 
       case SOCK_STREAM:
+#  ifdef CONFIG_NET_TCP_WRITE_BUFFERS
+        /* The write buffers copy the data before the send returns */
+
+        if (!INET_TCP_SIXLOWPAN(psock))
+          {
+            return SOCKCAP_NONBLOCKING | SOCKCAP_CONNSTATE |
+                   SOCKCAP_SENDCOPY;
+          }
+#  endif
+
         return SOCKCAP_NONBLOCKING | SOCKCAP_CONNSTATE;
 #endif
 
 #ifdef NET_UDP_HAVE_STACK
       case SOCK_DGRAM:
+#  if defined(CONFIG_NET_UDP_WRITE_BUFFERS) && !defined(CONFIG_NET_6LOWPAN)
+        /* The write buffers copy the data before the send returns.  A
+         * 6LoWPAN UDP send does not use them, and it picks the device by
+         * the address of each sendto(), also on an IPv4 socket.
+         */
+
+        return SOCKCAP_NONBLOCKING | SOCKCAP_SENDCOPY;
+#  else
         return SOCKCAP_NONBLOCKING;
+#  endif
 #endif
 
       default:

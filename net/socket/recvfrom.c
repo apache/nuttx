@@ -104,6 +104,55 @@ ssize_t psock_recvfrom(FAR struct socket *psock, FAR void *buf, size_t len,
 }
 
 /****************************************************************************
+ * Name: psock_recvfrom_user
+ *
+ * Description:
+ *   psock_recvfrom() for a buffer in user memory, in a kernel build.  It
+ *   receives through psock_recvmsg_user().
+ *
+ * Input Parameters:
+ *   psock     A pointer to a NuttX-specific, internal socket structure
+ *   buf       Buffer to receive data
+ *   len       Length of buffer
+ *   flags     Receive flags
+ *   from      Address of source (may be NULL)
+ *   fromlen   The length of the address structure
+ *
+ * Returned Value:
+ *   The same as psock_recvfrom().
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BUILD_KERNEL
+ssize_t psock_recvfrom_user(FAR struct socket *psock, FAR void *buf,
+                            size_t len, int flags, FAR struct sockaddr *from,
+                            FAR socklen_t *fromlen)
+{
+  struct msghdr msg;
+  struct iovec iov;
+  ssize_t ret;
+
+  iov.iov_base = buf;
+  iov.iov_len = len;
+  msg.msg_name = from;
+  msg.msg_namelen = fromlen ? *fromlen : 0;
+  msg.msg_iov = &iov;
+  msg.msg_iovlen = 1;
+  msg.msg_control = NULL;
+  msg.msg_controllen = 0;
+  msg.msg_flags = 0;
+
+  ret = psock_recvmsg_user(psock, &msg, flags);
+  if (ret >= 0 && fromlen != NULL)
+    {
+      *fromlen = msg.msg_namelen;
+    }
+
+  return ret;
+}
+#endif
+
+/****************************************************************************
  * Name: recvfrom
  *
  * Description:
