@@ -43,24 +43,25 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Startup core synchronization: core ID bits to wait for and the timeout
- * in STM ticks (0: no timeout)
- */
+/* Global CSFR base address of each cpu. */
 
-#ifdef CONFIG_ARCH_CHIP_TC375
-#  define TRICORE_CORE_SYNC_MASK   0x07
-#else
-#  define TRICORE_CORE_SYNC_MASK   0x5f
-#endif
-#define TRICORE_CORE_SYNC_TIMEOUT  100000
+#define TRICORE_GLOBAL_CSFR_BASE(cpu) \
+  (0xf8800000 + ((cpu) < 5 ? (cpu) * 0x20000 : 0x40000))
 
-/* Other cores that tricore_start releases, CPU1 only as with the iLLD
- * startup code, and their PC and boot halt registers
- */
+/* Set entry address and release core registers. */
 
-#define TRICORE_START_CORES        1
-#define TRICORE_START_PC(n)        TC3X_CPU_PC(n)
-#define TRICORE_START_HALT(n)      TC3X_CPU_SYSCON(n)
-#define TRICORE_START_BHALT        TC3X_SYSCON_BHALT
+#define TRICORE_START_PC_OFFSET    0x1fe08u
+#define TRICORE_START_HALT_OFFSET  0x1fe14u
+#define TRICORE_START_BHALT        (1u << 24)
+
+#define TRICORE_START_PC(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_PC_OFFSET)
+#define TRICORE_START_HALT(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_HALT_OFFSET)
+
+/* WDTCPU registers for early startup ENDINIT handling */
+
+#define TRICORE_WDTCPU_CON0(cpu) (0xf003624c + (cpu) * 0xc)
+#define TRICORE_WDTCPU_CON1(cpu) (0xf0036250 + (cpu) * 0xc)
 
 #endif /* __ARCH_TRICORE_SRC_TC3X_CHIP_H */
