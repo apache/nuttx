@@ -30,11 +30,13 @@
 #include <sched.h>
 #include <errno.h>
 
+#include <nuttx/irq.h>
 #include <nuttx/sched.h>
 
 #include "sched/sched.h"
+#include "semaphore/semaphore.h"
 
-#ifdef CONFIG_PRIORITY_INHERITANCE
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
 
 /****************************************************************************
  * Public Functions
@@ -47,7 +49,7 @@
  *   This function sets the priority of a specified task.
  *
  *   NOTE: Setting a task's priority to the same value has a similar effect
- *   to sched_yield() -- The task will be moved to  after all other tasks
+ *   to sched_yield() -- The task will be moved to after all other tasks
  *   with the same priority.
  *
  * Input Parameters:
@@ -55,7 +57,7 @@
  *   sched_priority - The new task priority
  *
  * Returned Value:
- *   On success, sched_reporioritize() returns 0 (OK). On error, a negated
+ *   On success, nxsched_reprioritize() returns 0 (OK). On error, a negated
  *   errno value is returned.
  *
  *   EINVAL The parameter 'param' is invalid or does not make sense for the
@@ -67,25 +69,48 @@
 
 int nxsched_reprioritize(FAR struct tcb_s *tcb, int sched_priority)
 {
-  /* This function is equivalent to nxsched_set_priority() BUT it also has
-   * the side effect of discarding all priority inheritance history.  This
-   * is done only on explicit, user-initiated reprioritization.
-   */
+  irqstate_t flags;
+  int eff_priority;
+#ifdef CONFIG_PRIORITY_PROTECT
+  int cmax;
+#endif
+  int ret;
 
-  int ret = nxsched_set_priority(tcb, sched_priority);
-  if (ret == 0)
+  if (sched_priority < SCHED_PRIORITY_MIN ||
+      sched_priority > SCHED_PRIORITY_MAX)
     {
-      /* Reset the base_priority -- the priority that the thread would return
-       * to once it posts the semaphore.
-       */
-
-      tcb->base_priority  = (uint8_t)sched_priority;
-
-      /* Discard priority boost as well */
-
-      tcb->boost_priority = 0;
+      return -EINVAL;
     }
 
+  flags = enter_critical_section();
+
+  /* Update base_priority -- the priority that the thread returns to once it
+   * releases any priority-inherited or priority-protected mutexes.
+   */
+
+  tcb->base_priority = (uint8_t)sched_priority;
+
+#ifdef CONFIG_PRIORITY_INHERITANCE
+  /* Discard priority boost as well */
+
+  tcb->boost_priority = 0;
+#endif
+
+  eff_priority = sched_priority;
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Keep any active PRIO_PROTECT ceiling in force until unlocked */
+
+  cmax = nxsem_protect_maxceiling(tcb);
+
+  if (cmax > eff_priority)
+    {
+      eff_priority = cmax;
+    }
+#endif
+
+  ret = nxsched_set_priority(tcb, eff_priority);
+  leave_critical_section(flags);
   return ret;
 }
-#endif /* CONFIG_PRIORITY_INHERITANCE */
+#endif /* CONFIG_PRIORITY_INHERITANCE || CONFIG_PRIORITY_PROTECT */

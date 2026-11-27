@@ -396,6 +396,9 @@ static int nxsem_dumpholder(FAR struct semholder_s *pholder, FAR sem_t *sem,
 static void nxsem_restore_priority(FAR struct tcb_s *htcb)
 {
   int hpriority;
+#ifdef CONFIG_PRIORITY_PROTECT
+  int cmax;
+#endif
 
   /* We attempt to restore thread priority to its base priority.  If
    * there is any thread with the higher priority waiting for the
@@ -404,6 +407,15 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
 
   hpriority = htcb->boost_priority > htcb->base_priority ?
               htcb->boost_priority : htcb->base_priority;
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  cmax = nxsem_protect_maxceiling(htcb);
+
+  if (cmax > hpriority)
+    {
+      hpriority = cmax;
+    }
+#endif
 
   /* Was the priority of the holder thread boosted? If so, then drop its
    * priority back to the correct level.  What is the correct level?
