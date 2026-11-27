@@ -1703,6 +1703,8 @@ static size_t get_bufsize(FAR video_format_t *vf)
 
   switch (vf->pixelformat)
     {
+      case V4L2_PIX_FMT_GREY:
+        return ret;
       case V4L2_PIX_FMT_NV12:
       case V4L2_PIX_FMT_YUV420:
         return ret * 3 / 2;
