@@ -305,8 +305,15 @@ FAR struct mm_heap_s *
 mm_initialize_pool(FAR const struct mm_heap_config_s *config,
                    FAR const struct mempool_init_s *init);
 
+FAR struct mm_heap_s *
+mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
+                           FAR const struct mempool_init_s *init,
+                           size_t initialsize);
+
 #else
 #  define mm_initialize_pool(config, init) mm_initialize_heap(config)
+#  define mm_initialize_pool_initial(config, init, initialsize) \
+     mm_initialize_heap(config)
 #endif
 
 void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
