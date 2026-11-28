@@ -104,6 +104,8 @@ nsh
 Configures the NuttShell (NSH) on the console. The configuration has no
 board-specific start-up commands. It registers three pins with the GPIO
 driver and has the ``gpio`` example of ``apps/examples/gpio``.
+The I2C bus of the power management unit and the audio codec is ``/dev/i2c0``,
+and the ``i2c`` tool is built in.
 
 ostest
 ------
