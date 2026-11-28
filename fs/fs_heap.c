@@ -55,7 +55,12 @@ void fs_heap_initialize(void)
   config.name  = "heapfs";
   config.start = buf;
   config.size  = CONFIG_FS_HEAPSIZE;
+#if CONFIG_FS_HEAP_MEMPOOL_INIT_CHUNK_SIZE > 0
+  g_fs_heap = mm_initialize_pool_initial(&config, NULL,
+                         CONFIG_FS_HEAP_MEMPOOL_INIT_CHUNK_SIZE);
+#else
   g_fs_heap = mm_initialize_pool(&config, NULL);
+#endif
 }
 
 FAR void *fs_heap_zalloc(size_t size)
