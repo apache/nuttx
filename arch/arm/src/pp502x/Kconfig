@@ -30,3 +30,4 @@ config PP502X_PLL_BOOST
 		to 80 MHz at boot.  If the PLL does not lock in time the core
 		stays on the crystal.  When disabled the clock stays as the
 		boot loader left it.
+

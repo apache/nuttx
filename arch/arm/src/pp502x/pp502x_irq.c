@@ -34,17 +34,7 @@
 #include "arm.h"
 #include "chip.h"
 #include "arm_internal.h"
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-/* GPIO interrupt enable registers: three modules of four ports */
-
-#define PP502X_GPIO_NMODULES        3
-#define PP502X_GPIO_NPORTS          4
-#define PP502X_GPIO_MODULE_STRIDE   0x80
-#define PP502X_GPIO_INT_EN_OFFSET   0x50
+#include "pp502x_gpio.h"
 
 /****************************************************************************
  * Public Functions
@@ -56,8 +46,6 @@
 
 void up_irqinitialize(void)
 {
-  uintptr_t base;
-  int module;
   int port;
 
   /* Mask every source on both cores and drop forced sources, so that
@@ -73,16 +61,12 @@ void up_irqinitialize(void)
   putreg32(PP502X_INTC_CPU_PRIO_FIQ, PP502X_INTC_CPU_PRIO);
   putreg32(0, PP502X_INTC_HI_CPU_PRIO);
 
-  for (module = 0; module < PP502X_GPIO_NMODULES; module++)
+  for (port = 0; port < PP502X_GPIO_NPORTS; port++)
     {
-      base = PP502X_GPIO_BASE + module * PP502X_GPIO_MODULE_STRIDE +
-             PP502X_GPIO_INT_EN_OFFSET;
-
-      for (port = 0; port < PP502X_GPIO_NPORTS; port++)
-        {
-          putreg32(0, base + 4 * port);
-        }
+      putreg32(0, PP502X_GPIO_INT_EN(port));
     }
+
+  pp502x_gpio_initialize();
 
 #ifndef CONFIG_SUPPRESS_INTERRUPTS
   arm_color_intstack();
