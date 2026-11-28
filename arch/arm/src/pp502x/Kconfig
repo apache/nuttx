@@ -31,3 +31,32 @@ config PP502X_PLL_BOOST
 		stays on the crystal.  When disabled the clock stays as the
 		boot loader left it.
 
+config PP502X_I2C
+	bool "I2C master"
+	select I2C
+	---help---
+		The I2C controller of the chip.  Transfers are polled.  The
+		controller ends every transfer with a stop, so I2C_M_NOSTOP is
+		not honoured.  A write, with the I2C_M_NOSTART messages that
+		continue it, holds at most four bytes.  A read is split into
+		transfers of four bytes with a stop between them, which reads
+		correctly from a device whose register address advances across a
+		stop.  The frequency of a message is not used: the bus clock
+		divider is PP502X_I2C_CLKDIV.  Zero-length messages and 10-bit
+		addresses are refused.  A transfer that the slave does not
+		acknowledge returns -ENXIO.  A controller that stays busy for a
+		second is reset and the transfer returns -ETIMEDOUT.  On the iPod
+		Video the first transfer after that reset returns -ENXIO, so the
+		caller repeats it.
+
+config PP502X_I2C_CLKDIV
+	hex "I2C bus clock divider"
+	default 0x1e
+	range 0x6 0x1000
+	depends on PP502X_I2C
+	---help---
+		The value that the driver writes to the bus clock divider.  The
+		default is the value that the boot code of the iPod Video leaves.
+		The minimum is 0x06, below which writes to the PMU of the iPod
+		Video fail.  The maximum is 0x1000, because the longer transfers
+		at larger dividers risk exceeding the timeout of one second.
