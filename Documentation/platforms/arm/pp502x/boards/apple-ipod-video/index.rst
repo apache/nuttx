@@ -23,6 +23,25 @@ default of the 16550 driver (115200 baud, 8N1). The UART takes the 24 MHz
 crystal as its clock. The console on a unit has not been tested as it requires
 a specialized iPod 30-pin dock connector that I do not have on-hand.
 
+GPIO
+====
+
+With ``CONFIG_DEV_GPIO`` the board registers three pins:
+
+=============== ========= ================================================
+Device          Type      Pin
+=============== ========= ================================================
+``/dev/gpio0``  input     USB power (port L, pin 4), high with 5 V present
+``/dev/gpio1``  output    backlight LED switch (port L, pin 7); set low
+                          when registered
+``/dev/gpio2``  interrupt hold switch (port A, pin 5), low with hold on;
+                          interrupts on each change
+=============== ========= ================================================
+
+The LED switch alone does not light the backlight: the dimmer circuit
+(port B, pin 3 and port D, pin 7) has to be enabled as well, and no code
+in the tree does that yet.
+
 Installing
 ==========
 
@@ -83,7 +102,8 @@ nsh
 ---
 
 Configures the NuttShell (NSH) on the console. The configuration has no
-board-specific start-up commands.
+board-specific start-up commands. It registers three pins with the GPIO
+driver and has the ``gpio`` example of ``apps/examples/gpio``.
 
 ostest
 ------

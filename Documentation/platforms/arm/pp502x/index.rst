@@ -23,11 +23,14 @@ Supported Features
 * Idle by stopping the core until an interrupt
 * The CPU cache, turned on during start-up
 * The size of the SDRAM (32 MiB or 64 MiB), probed during start-up
+* GPIO ports A to L: pin function, direction and value, and a handler per
+  pin on the three GPIO interrupts. A pin interrupts on a level or on each
+  change
 
 Not Supported
 =============
 
-GPIO, I2C, DMA, I2S, the ATA controller, USB, the click wheel interface, the
+I2C, DMA, I2S, the ATA controller, USB, the click wheel interface, the
 power management unit, the piezo speaker and the display have no driver. The
 register maps of the blocks that the port does not use are not defined.
 
