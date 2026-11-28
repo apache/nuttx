@@ -40,6 +40,10 @@ add ``lfs_file_path()`` (used by ``CONFIG_FS_LITTLEFS_GETPATH``) and
 ``CONFIG_FS_LITTLEFS_ATTR_UPDATE``). With any other version the patches are
 skipped and both options are unavailable.
 
+``fstat()`` reports the regular-file type even when
+``CONFIG_FS_LITTLEFS_ATTR_UPDATE`` is disabled. Reading the stored permission
+bits, ownership, and timestamps through ``fstat()`` requires this option.
+
 littlefs v2.11.2 writes on-disk version 2.1, while v2.5.1 and earlier wrote
 2.0. littlefs 2.1 mounts 2.0 images and upgrades the superblock on the first
 write. To keep writing 2.0 images, for example for older bootloaders, enable
