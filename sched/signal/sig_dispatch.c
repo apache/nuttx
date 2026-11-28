@@ -369,11 +369,16 @@ static FAR sigpendq_t *nxsig_add_pendingsignal(FAR struct tcb_s *stcb,
  *
  * Description:
  *   Dynamically allocate more pending signal and pending sigaction
- *   structures, if there are no more left. Note that this leaves the
- *   the critical section for the allocation. During that time it is
- *   it is possible that structures are freed, or another signalling thread
- *   allocates more structures. This is not an issue, any extra pending
- *   structures are freed after they get used.
+ *   structures, if there are no more left.  On return with OK, the caller
+ *   holds the critical section and both free lists have an entry, so the
+ *   dispatch can take one of each.
+ *
+ *   This leaves the critical section for the allocation.  During that time
+ *   another thread or CPU can take the entries that were free, also from
+ *   the list that did not need an allocation.  So the lists are checked
+ *   again each time the critical section is taken again, and the
+ *   allocation is done again until both lists have an entry.  Extra
+ *   entries stay in the lists and are freed after they get used.
  *
  * Assumptions:
  *   Called inside the critical section of nxsig_tcbdispatch(), which
@@ -385,21 +390,25 @@ static FAR sigpendq_t *nxsig_add_pendingsignal(FAR struct tcb_s *stcb,
 
 static int nxsig_alloc_dyn_pending(FAR irqstate_t *flags)
 {
-  irqstate_t lockflags;
-  int ret = OK;
-  bool alloc_signal = sq_empty(&g_sigpendingsignal);
-#ifdef CONFIG_ENABLE_ALL_SIGNALS
-  bool alloc_sigact = sq_empty(&g_sigpendingaction);
-
-  if (alloc_signal || alloc_sigact)
-#else
-  if (alloc_signal)
-#endif
+  for (; ; )
     {
       FAR sigpendq_t *sigpend = NULL;
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
       FAR sigq_t *sigq = NULL;
+      bool alloc_sigact = sq_empty(&g_sigpendingaction);
 #endif
+      bool alloc_signal = sq_empty(&g_sigpendingsignal);
+      irqstate_t lockflags;
+      int ret = OK;
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
+      if (!alloc_signal && !alloc_sigact)
+#else
+      if (!alloc_signal)
+#endif
+        {
+          return OK;
+        }
 
       /* We can't do memory allocations in idle task or interrupt.  An
        * interrupt handler takes the structures reserved for it
@@ -485,9 +494,14 @@ static int nxsig_alloc_dyn_pending(FAR irqstate_t *flags)
 #endif
 
       spin_unlock_irqrestore(&g_sigspinlock, lockflags);
-    }
 
-  return ret;
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      /* Check both lists again: the entries may be gone meanwhile */
+    }
 }
 
 /****************************************************************************
