@@ -172,6 +172,8 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
 
           goto errout_with_search;
         }
+
+      desc.relpath = "";
     }
 
   /* Get the search results */
