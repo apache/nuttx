@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <limits.h>
 #include <poll.h>
 
 #include <nuttx/fs/fs.h>
@@ -77,8 +78,17 @@ int ppoll(FAR struct pollfd *fds, nfds_t nfds,
 
   if (timeout_ts != NULL)
     {
-      timeout = (int)(timeout_ts->tv_sec * MSEC_PER_SEC +
-                      timeout_ts->tv_nsec / NSEC_PER_MSEC);
+      /* Clamp the milliseconds to INT_MAX, as select() does */
+
+      if (timeout_ts->tv_sec > (INT_MAX - 1000) / MSEC_PER_SEC)
+        {
+          timeout = INT_MAX;
+        }
+      else
+        {
+          timeout = timeout_ts->tv_sec * MSEC_PER_SEC +
+                    timeout_ts->tv_nsec / NSEC_PER_MSEC;
+        }
     }
 
   /* A NULL mask keeps the caller's mask but still checks pending signals. */
