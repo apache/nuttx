@@ -538,9 +538,15 @@ static void cdcecm_interrupt_work(FAR void *arg)
     {
       cdcecm_receive(self);
 
+      /* Not configured: cdcecm_setconfig() queues it */
+
       flags = enter_critical_section();
       self->rxpending = false;
-      EP_SUBMIT(self->epbulkout, self->rdreq);
+      if (self->config != CDCECM_CONFIGID_NONE)
+        {
+          EP_SUBMIT(self->epbulkout, self->rdreq);
+        }
+
       leave_critical_section(flags);
     }
 
@@ -1004,16 +1010,20 @@ static int cdcecm_setconfig(FAR struct cdcecm_driver_s *self, uint8_t config)
 
   self->epbulkout->priv = self;
 
-  /* Queue read requests in the bulk OUT endpoint */
+  /* Queue read requests in the bulk OUT endpoint.  A packet received
+   * before a reset may still wait for cdcecm_interrupt_work(), which
+   * queues the request once it is done with it.
+   */
 
-  DEBUGASSERT(!self->rxpending);
-
-  self->rdreq->callback = cdcecm_rdcomplete,
-  ret = EP_SUBMIT(self->epbulkout, self->rdreq);
-  if (ret != OK)
+  self->rdreq->callback = cdcecm_rdcomplete;
+  if (!self->rxpending)
     {
-      uerr("EP_SUBMIT failed. ret %d\n", ret);
-      goto error;
+      ret = EP_SUBMIT(self->epbulkout, self->rdreq);
+      if (ret != OK)
+        {
+          uerr("EP_SUBMIT failed. ret %d\n", ret);
+          goto error;
+        }
     }
 
   /* We are successfully configured */
@@ -1909,7 +1919,16 @@ static int cdcecm_setup(FAR struct usbdevclass_driver_s *driver,
 static void cdcecm_disconnect(FAR struct usbdevclass_driver_s *driver,
                               FAR struct usbdev_s *dev)
 {
+  FAR struct cdcecm_driver_s *self = (FAR struct cdcecm_driver_s *)driver;
+
   uinfo("\n");
+
+  /* The controller resets every endpoint on a bus reset.  Forget the
+   * configuration, so the SET_CONFIGURATION that follows configures the
+   * endpoints and queues the read request again.
+   */
+
+  cdcecm_resetconfig(self);
 
   /* Perform the soft connect function so that we will we can be
    * re-enumerated (unless we are part of a composite device).  The USB
