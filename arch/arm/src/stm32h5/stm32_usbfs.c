@@ -138,8 +138,18 @@
 
 /* Endpoint register masks (handling toggle fields) */
 
-#define EPR_NOTOG_MASK        (USB_EPR_CTR_RX  | USB_EPR_SETUP  | USB_EPR_EPTYPE_MASK |\
-                               USB_EPR_EP_KIND | USB_EPR_CTR_TX | USB_EPR_EA_MASK)
+#define EPR_NOTOG_MASK        (USB_EPR_SETUP  | USB_EPR_EPTYPE_MASK |\
+                               USB_EPR_EP_KIND | USB_EPR_EA_MASK)
+
+/* CTR_RX and CTR_TX are cleared by writing 0 and left alone by writing 1.
+ * Every read-modify-write writes them as 1, otherwise a transfer that
+ * completes between the read and the write loses its interrupt.  The IN
+ * and OUT halves of an endpoint share the register, so this happens on
+ * one half while the other one is being serviced.
+ */
+
+#define EPR_CTR_MASK          (USB_EPR_CTR_RX | USB_EPR_CTR_TX)
+
 #define EPR_TXDTOG_MASK       (USB_EPR_STATTX_MASK | EPR_NOTOG_MASK)
 #define EPR_RXDTOG_MASK       (USB_EPR_STATRX_MASK | EPR_NOTOG_MASK)
 
@@ -877,7 +887,7 @@ static inline void stm32_setepaddress(uint8_t epno, uint16_t addr)
   uint32_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EA_MASK;
   regval |= (addr << USB_EPR_EA_SHIFT);
   stm32_putreg(regval, epaddr);
@@ -893,7 +903,7 @@ static inline void stm32_seteptype(uint8_t epno, uint16_t type)
   uint32_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EPTYPE_MASK;
   regval |= type;
   stm32_putreg(regval, epaddr);
@@ -914,7 +924,7 @@ static inline void stm32_clrstatusout(uint8_t epno)
    */
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_EP_KIND;
   stm32_putreg(regval, epaddr);
 }
@@ -931,7 +941,7 @@ static void stm32_clrrxdtog(uint8_t epno)
   regval = stm32_getreg(epaddr);
   if ((regval & USB_EPR_DTOG_RX) != 0)
     {
-      regval &= EPR_NOTOG_MASK;
+      regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
       regval |= USB_EPR_DTOG_RX;
       stm32_putreg(regval, epaddr);
     }
@@ -949,7 +959,7 @@ static void stm32_clrtxdtog(uint8_t epno)
   regval = stm32_getreg(epaddr);
   if ((regval & USB_EPR_DTOG_TX) != 0)
     {
-      regval &= EPR_NOTOG_MASK;
+      regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
       regval |= USB_EPR_DTOG_TX;
       stm32_putreg(regval, epaddr);
     }
@@ -965,7 +975,7 @@ static void stm32_clrepctrrx(uint8_t epno)
   uint32_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_CTR_RX;
   stm32_putreg(regval, epaddr);
 }
@@ -980,7 +990,7 @@ static void stm32_clrepctrtx(uint8_t epno)
   uint32_t regval;
 
   regval  = stm32_getreg(epaddr);
-  regval &= EPR_NOTOG_MASK;
+  regval  = (regval & EPR_NOTOG_MASK) | EPR_CTR_MASK;
   regval &= ~USB_EPR_CTR_TX;
   stm32_putreg(regval, epaddr);
 }
@@ -1026,7 +1036,7 @@ static void stm32_seteptxstatus(uint8_t epno, uint16_t state)
    */
 
   regval ^= state;
-  regval &= EPR_TXDTOG_MASK;
+  regval  = (regval & EPR_TXDTOG_MASK) | EPR_CTR_MASK;
   stm32_putreg(regval, epaddr);
 }
 
@@ -1051,7 +1061,7 @@ static void stm32_seteprxstatus(uint8_t epno, uint16_t state)
    */
 
   regval ^= state;
-  regval &= EPR_RXDTOG_MASK;
+  regval  = (regval & EPR_RXDTOG_MASK) | EPR_CTR_MASK;
   stm32_putreg(regval, epaddr);
 }
 
