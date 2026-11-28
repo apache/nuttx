@@ -42,3 +42,7 @@ endif
 ifneq ($(CONFIG_ARCH_IDLE_CUSTOM),y)
 CHIP_CSRCS += pp502x_idle.c
 endif
+
+ifeq ($(CONFIG_PP502X_I2C),y)
+CHIP_CSRCS += pp502x_i2c.c
+endif
