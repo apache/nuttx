@@ -39,4 +39,12 @@
 
 #define BOARD_XTAL_FREQUENCY    24000000
 
+/* GPIO pins, for the functions of pp502x_gpio.h: the hold switch (low with
+ * hold on), 5 V on the USB connector (high) and the backlight LED switch.
+ */
+
+#define GPIO_HOLD               PP502X_GPIO_PIN(PP502X_GPIO_PORTA, 5)
+#define GPIO_USB_VBUS           PP502X_GPIO_PIN(PP502X_GPIO_PORTL, 4)
+#define GPIO_BL_LED             PP502X_GPIO_PIN(PP502X_GPIO_PORTL, 7)
+
 #endif /* __BOARDS_ARM_PP502X_APPLE_IPOD_VIDEO_INCLUDE_BOARD_H */

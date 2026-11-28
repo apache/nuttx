@@ -26,7 +26,11 @@
 
 #include <nuttx/config.h>
 
+#include <syslog.h>
+
 #include <nuttx/board.h>
+
+#include "apple_ipod_video.h"
 
 /****************************************************************************
  * Public Functions
@@ -36,13 +40,21 @@
  * Name: board_late_initialize
  *
  * Description:
- *   Called after the OS has initialized, before the init task starts.  No
- *   devices beyond the console UART are brought up yet.
+ *   Called after the OS has initialized, before the init task starts.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
 void board_late_initialize(void)
 {
+#ifdef CONFIG_DEV_GPIO
+  int ret;
+
+  ret = pp502x_dev_gpio_init();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "Failed to initialize GPIO Driver: %d\n", ret);
+    }
+#endif
 }
 #endif
