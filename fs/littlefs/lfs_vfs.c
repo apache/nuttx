@@ -1067,7 +1067,7 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
     }
 
   ret = 0;
-  buf->st_mode         = attr.at_mode | S_IFREG;
+  buf->st_mode         = attr.at_mode;
   buf->st_uid          = attr.at_uid;
   buf->st_gid          = attr.at_gid;
   buf->st_atim.tv_sec  = attr.at_atim / 1000000000ull;
@@ -1077,6 +1077,7 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
   buf->st_ctim.tv_sec  = attr.at_ctim / 1000000000ull;
   buf->st_ctim.tv_nsec = attr.at_ctim % 1000000000ull;
 #endif /* CONFIG_FS_LITTLEFS_ATTR_UPDATE */
+  buf->st_mode        |= S_IFREG;
   buf->st_blksize      = fs->cfg.block_size;
   buf->st_blocks       = (buf->st_size + buf->st_blksize - 1) /
                          buf->st_blksize;
