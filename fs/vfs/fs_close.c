@@ -132,27 +132,21 @@ int file_close(FAR struct file *filep)
                           g_fs_profile.closes);
         }
 
-      /* And release the inode */
-
-      if (ret >= 0)
-        {
 #ifdef CONFIG_FS_NOTIFY
-          if (path != NULL)
+      if (path != NULL)
+        {
+          if (ret >= 0)
             {
               notify_close(path, filep->f_oflags);
-              lib_put_pathbuffer(path);
             }
-#endif
 
-          inode_release(inode);
-        }
-#ifdef CONFIG_FS_NOTIFY
-      else if (path != NULL)
-        {
           lib_put_pathbuffer(path);
         }
 #endif
 
+      /* And release the inode */
+
+      inode_release(inode);
       filep->f_inode = NULL;
     }
 
