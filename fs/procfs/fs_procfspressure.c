@@ -173,11 +173,6 @@ static ssize_t pressure_read(FAR struct file *filep, FAR char *buffer,
   ret = procfs_snprintf(buf, sizeof(buf), "remaining %zu, largest:%zu\n",
                         remain, largest);
 
-  if (ret > buflen)
-    {
-      return -ENOMEM;
-    }
-
   offset = filep->f_pos;
   ret    = procfs_memcpy(buf, ret, buffer, buflen, &offset);
 
