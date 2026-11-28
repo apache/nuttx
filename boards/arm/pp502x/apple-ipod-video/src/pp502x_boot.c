@@ -26,7 +26,6 @@
 
 #include <nuttx/config.h>
 
-#include <sys/types.h>
 #include <syslog.h>
 
 #include <nuttx/board.h>
