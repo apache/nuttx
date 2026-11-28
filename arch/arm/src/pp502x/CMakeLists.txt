@@ -34,8 +34,14 @@ set_property(TARGET arch PROPERTY SOURCES ${ARCH_SRCS})
 
 target_sources(nuttx PRIVATE pp502x_head.S)
 
-set(SRCS pp502x_allocateheap.c pp502x_cache.c pp502x_decodeirq.c pp502x_irq.c
-         pp502x_lowsetup.c pp502x_serial.c)
+set(SRCS
+    pp502x_allocateheap.c
+    pp502x_cache.c
+    pp502x_decodeirq.c
+    pp502x_gpio.c
+    pp502x_irq.c
+    pp502x_lowsetup.c
+    pp502x_serial.c)
 
 if(NOT CONFIG_SCHED_TICKLESS)
   list(APPEND SRCS pp502x_timerisr.c)
