@@ -43,6 +43,14 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#  define MEMDUMP_SEQNO_FORMAT    "%12lu"
+#  define MEMDUMP_SEQNO_ARG(n)    (n),
+#else
+#  define MEMDUMP_SEQNO_FORMAT    ""
+#  define MEMDUMP_SEQNO_ARG(n)
+#endif
+
 #if CONFIG_MM_BACKTRACE >= 0
 #define MEMPOOL_MAGIC_FREE  0x55555555
 #define MEMPOOL_MAGIC_ALLOC 0xAAAAAAAA
@@ -259,14 +267,10 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
 #  endif
 
       syslog(LOG_INFO, "%6d%12zu%9zu"
-#ifdef CONFIG_MM_BACKTRACE_SEQNO
-             "%12lu"
-#endif
+             MEMDUMP_SEQNO_FORMAT
              "%*p %s\n",
              buf->pid, blocksize, overhead,
-#ifdef CONFIG_MM_BACKTRACE_SEQNO
-             buf->seqno,
-#endif
+             MEMDUMP_SEQNO_ARG(buf->seqno)
              BACKTRACE_PTR_FMT_WIDTH,
              ((FAR char *)buf - pool->blocksize), tmp);
     }

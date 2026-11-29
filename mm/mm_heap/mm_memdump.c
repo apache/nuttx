@@ -40,6 +40,16 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#  define MEMDUMP_SEQNO_FORMAT    "%12lu"
+#  define MEMDUMP_SEQNO_HEADER    "%12s"
+#  define MEMDUMP_SEQNO_ARG(n)    (n),
+#else
+#  define MEMDUMP_SEQNO_FORMAT    ""
+#  define MEMDUMP_SEQNO_HEADER    ""
+#  define MEMDUMP_SEQNO_ARG(n)
+#endif
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -68,14 +78,10 @@ static void memdump_allocnode(FAR struct mm_allocnode_s *node)
          (FAR const char *)node + MM_SIZEOF_ALLOCNODE);
 #elif CONFIG_MM_BACKTRACE == 0
   syslog(LOG_INFO, "%6d%12zu%9zu"
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         "%12lu"
-#  endif
+         MEMDUMP_SEQNO_FORMAT
          "%*p\n",
          node->pid, nodesize, overhead,
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         node->seqno,
-#  endif
+         MEMDUMP_SEQNO_ARG(node->seqno)
          BACKTRACE_PTR_FMT_WIDTH,
          (FAR const char *)node + MM_SIZEOF_ALLOCNODE);
 #else
@@ -85,14 +91,10 @@ static void memdump_allocnode(FAR struct mm_allocnode_s *node)
                    CONFIG_MM_BACKTRACE);
 
   syslog(LOG_INFO, "%6d%12zu%9zu"
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         "%12lu"
-#  endif
+         MEMDUMP_SEQNO_FORMAT
          "%*p %s\n",
          node->pid, nodesize, overhead,
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         node->seqno,
-#  endif
+         MEMDUMP_SEQNO_ARG(node->seqno)
          BACKTRACE_PTR_FMT_WIDTH,
          (FAR const char *)node + MM_SIZEOF_ALLOCNODE, buf);
 #endif
@@ -328,13 +330,9 @@ void mm_memdump(FAR struct mm_heap_s *heap,
                    "Address");
 #else
   syslog(LOG_INFO, "%6s%12s%9s"
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-                   "%12s"
-#  endif
+                   MEMDUMP_SEQNO_HEADER
                    "%*s %s\n", "PID", "Size", "Overhead",
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-                   "Sequence",
-#  endif
+                   MEMDUMP_SEQNO_ARG("Sequence")
                     BACKTRACE_PTR_FMT_WIDTH,
                    "Address", "Backtrace");
 #endif

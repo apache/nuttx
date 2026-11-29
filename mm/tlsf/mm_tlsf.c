@@ -51,6 +51,14 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifdef CONFIG_MM_BACKTRACE_SEQNO
+#  define MEMDUMP_SEQNO_FORMAT    "%12lu"
+#  define MEMDUMP_SEQNO_ARG(n)    (n),
+#else
+#  define MEMDUMP_SEQNO_FORMAT    ""
+#  define MEMDUMP_SEQNO_ARG(n)
+#endif
+
 #if CONFIG_MM_HEAP_MEMPOOL_THRESHOLD > 0
 #  if CONFIG_MM_MIN_BLKSIZE != 0
 #    define MEMPOOL_STEP CONFIG_MM_MIN_BLKSIZE
@@ -255,14 +263,10 @@ static void memdump_allocnode(FAR void *ptr, size_t size)
     ptr + size - sizeof(struct memdump_backtrace_s);
 
   syslog(LOG_INFO, "%6d%12zu"
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         "%12lu"
-#  endif
+         MEMDUMP_SEQNO_FORMAT
          "%*p\n",
          buf->pid, size,
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         buf->seqno,
-#  endif
+         MEMDUMP_SEQNO_ARG(buf->seqno)
          BACKTRACE_PTR_FMT_WIDTH, ptr);
 #else
   char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_BACKTRACE)];
@@ -273,14 +277,10 @@ static void memdump_allocnode(FAR void *ptr, size_t size)
                    CONFIG_MM_BACKTRACE);
 
   syslog(LOG_INFO, "%6d%12zu"
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         "%12lu"
-#  endif
+         MEMDUMP_SEQNO_FORMAT
          "%*p %s\n",
          buf->pid, size,
-#  ifdef CONFIG_MM_BACKTRACE_SEQNO
-         buf->seqno,
-#  endif
+         MEMDUMP_SEQNO_ARG(buf->seqno)
          BACKTRACE_PTR_FMT_WIDTH,
          ptr, tmp);
 #endif
