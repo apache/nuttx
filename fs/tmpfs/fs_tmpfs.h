@@ -40,10 +40,6 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Bit definitions for file object flags */
-
-#define TFO_FLAG_UNLINKED (1 << 0)  /* Bit 0: File is unlinked */
-
 /****************************************************************************
  * Public Types
  ****************************************************************************/
@@ -53,7 +49,10 @@
 enum tmpfs_objtype_e
 {
   TMPFS_DIRECTORY = 0,  /* Directory */
-  TMPFS_REGULAR         /* Regular file */
+  TMPFS_REGULAR,        /* Regular file */
+#ifdef CONFIG_FS_LINKS
+  TMPFS_SYMLINK         /* Symbolic link */
+#endif
 };
 
 /* Values returned by tmpfs_foreach() */
@@ -164,7 +163,7 @@ struct tmpfs_file_s
 
   /* Remaining fields are unique to a directory object */
 
-  uint8_t       tfo_flags; /* See TFO_FLAG_* definitions */
+  nlink_t       tfo_nlink; /* Directory entries referring to this object */
   uint8_t       tfo_maps;  /* Number of mappings of tfo_data */
   size_t        tfo_size;  /* Valid file size */
   FAR uint8_t  *tfo_data;  /* File data starts here */
