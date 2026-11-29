@@ -19,7 +19,8 @@ startup when choosing its capacity. Set ``CONFIG_FS_ALLOC_FILES`` to a
 positive value to allow growth, with or without statically reserved objects.
 Expanded storage remains allocated for reuse, so memory use follows the
 peak number of file objects. Dynamic chunks use the independent FS heap
-when ``CONFIG_FS_HEAPSIZE`` is enabled, and the kernel heap otherwise.
+when ``CONFIG_FS_HEAPSIZE`` is enabled and ``CONFIG_FS_HEAPLARGE_ONLY`` is
+disabled. Otherwise they use the kernel heap. See :ref:`filesystem-heap`.
 
 The pool serves dynamically allocated open file objects across all tasks.
 ``dup()`` and inherited descriptors share references to an open file object;
