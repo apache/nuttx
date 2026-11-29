@@ -128,6 +128,17 @@ Please follow these steps to hook all memory related routines:
    - Include ``xxx_malloc.h`` in your source code to hook one file
    - Add ``-include xxx_malloc.h`` to ``CFLAGS`` to hook all source code
 
+Memory Pool Diagnostics
+-----------------------
+
+With ``CONFIG_MM_BACKTRACE >= 0``, ``mempool_info_task()`` can report
+per-task allocations and ``mempool_memdump()`` can list individual blocks.
+These diagnostics cover static initial storage, dynamically allocated
+initial storage, expansion chunks and interrupt-reserved storage. The
+initial and expansion chunks may have different sizes. Stack traces
+additionally require ``CONFIG_MM_BACKTRACE > 0`` and recording enabled
+for the pool.
+
 Granule Allocator
 -----------------
 
