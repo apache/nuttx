@@ -468,6 +468,16 @@ void fdlist_init(FAR struct fdlist *list)
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_DUMP_FDLIST
+#  if CONFIG_FS_BACKTRACE > 0
+#    define FDLIST_BACKTRACE_HEADER    " BACKTRACE"
+#    define FDLIST_BACKTRACE_FORMAT    " %s"
+#    define FDLIST_BACKTRACE_ARG(b)    , (b)
+#  else
+#    define FDLIST_BACKTRACE_HEADER    ""
+#    define FDLIST_BACKTRACE_FORMAT    ""
+#    define FDLIST_BACKTRACE_ARG(b)
+#  endif
+
 void fdlist_dump(FAR struct fdlist *list)
 {
   FAR char *path;
@@ -475,10 +485,7 @@ void fdlist_dump(FAR struct fdlist *list)
   int i;
 
   syslog(LOG_INFO, "%-4s%-4s%-8s%-5s%-10s%-14s"
-#if CONFIG_FS_BACKTRACE > 0
-        " BACKTRACE"
-#endif
-        "\n",
+        FDLIST_BACKTRACE_HEADER "\n",
         "PID", "FD", "FLAGS", "TYPE", "POS", "PATH"
         );
 
@@ -515,16 +522,9 @@ void fdlist_dump(FAR struct fdlist *list)
 #endif
 
       syslog(LOG_INFO, "%-4d%-4d%-8d%-5x%-10ld%-14s"
-#if CONFIG_FS_BACKTRACE > 0
-            " %s"
-#endif
-            "\n", getpid(), i, filep->f_oflags,
+            FDLIST_BACKTRACE_FORMAT "\n", getpid(), i, filep->f_oflags,
             INODE_GET_TYPE(filep->f_inode),
-            (long)filep->f_pos, path
-#if CONFIG_FS_BACKTRACE > 0
-            , buf
-#endif
-            );
+            (long)filep->f_pos, path FDLIST_BACKTRACE_ARG(buf));
 
       file_put(filep);
     }
