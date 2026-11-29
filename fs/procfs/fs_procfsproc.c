@@ -1804,7 +1804,7 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
 
   if (ptr == NULL || *ptr != '/')
     {
-      ferr("ERROR: Invalid path \"%s\"\n", relpath);
+      finfo("Invalid path \"%s\"\n", relpath);
       return -ENOENT;
     }
 
@@ -1818,7 +1818,7 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
 
   if (tmp > INT_MAX)
     {
-      ferr("ERROR: Invalid PID %ld\n", tmp);
+      finfo("Invalid PID %ld\n", tmp);
       return -ENOENT;
     }
 
@@ -1829,7 +1829,7 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
   tcb = nxsched_get_tcb(pid);
   if (tcb == NULL || nxsig_kill_target(pid) < 0)
     {
-      ferr("ERROR: PID %d is no longer valid\n", pid);
+      finfo("PID %d is no longer valid\n", pid);
       return -ENOENT;
     }
 
@@ -1840,7 +1840,7 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
   node = proc_findnode(ptr);
   if (node == NULL)
     {
-      ferr("ERROR: Invalid path \"%s\"\n", relpath);
+      finfo("Invalid path \"%s\"\n", relpath);
       return -ENOENT;
     }
 
@@ -2096,7 +2096,7 @@ static int proc_opendir(FAR const char *relpath,
     {
       /* strtoul failed or there is something in the path after the pid */
 
-      ferr("ERROR: Invalid path \"%s\"\n", relpath);
+      finfo("Invalid path \"%s\"\n", relpath);
       return -ENOENT;
     }
 
@@ -2106,7 +2106,7 @@ static int proc_opendir(FAR const char *relpath,
 
   if (tmp > INT_MAX)
     {
-      ferr("ERROR: Invalid PID %ld\n", tmp);
+      finfo("Invalid PID %ld\n", tmp);
       return -ENOENT;
     }
 
@@ -2117,7 +2117,7 @@ static int proc_opendir(FAR const char *relpath,
   tcb = nxsched_get_tcb(pid);
   if (tcb == NULL || nxsig_kill_target(pid) < 0)
     {
-      ferr("ERROR: PID %d is not valid\n", pid);
+      finfo("PID %d is not valid\n", pid);
       return -ENOENT;
     }
 
@@ -2145,7 +2145,7 @@ static int proc_opendir(FAR const char *relpath,
       node = proc_findnode(ptr);
       if (node == NULL)
         {
-          ferr("ERROR: Invalid path \"%s\"\n", relpath);
+          finfo("Invalid path \"%s\"\n", relpath);
           fs_heap_free(procdir);
           return -ENOENT;
         }
@@ -2289,7 +2289,7 @@ static int proc_readdir(FAR struct fs_dirent_s *dir,
       tcb = nxsched_get_tcb(pid);
       if (tcb == NULL)
         {
-          ferr("ERROR: PID %d is no longer valid\n", pid);
+          finfo("PID %d is no longer valid\n", pid);
           return -ENOENT;
         }
 
@@ -2387,7 +2387,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
 
   if (ptr == NULL)
     {
-      ferr("ERROR: Invalid path \"%s\"\n", relpath);
+      finfo("Invalid path \"%s\"\n", relpath);
       return -ENOENT;
     }
 
@@ -2397,7 +2397,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
 
   if (tmp > INT_MAX)
     {
-      ferr("ERROR: Invalid PID %ld\n", tmp);
+      finfo("Invalid PID %ld\n", tmp);
       return -ENOENT;
     }
 
@@ -2408,7 +2408,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
   tcb = nxsched_get_tcb(pid);
   if (tcb == NULL || nxsig_kill_target(pid) < 0)
     {
-      ferr("ERROR: PID %d is no longer valid\n", pid);
+      finfo("PID %d is no longer valid\n", pid);
       return -ENOENT;
     }
 
@@ -2442,7 +2442,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
     {
       /* We are required to return -ENOENT all all invalid paths */
 
-      ferr("ERROR: Bad delimiter '%c' in relpath '%s'\n", *ptr, relpath);
+      finfo("Bad delimiter '%c' in relpath '%s'\n", *ptr, relpath);
       return -ENOENT;
     }
   else
@@ -2460,7 +2460,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
       node = proc_findnode(ptr);
       if (node == NULL)
         {
-          ferr("ERROR: Invalid path \"%s\"\n", relpath);
+          finfo("Invalid path \"%s\"\n", relpath);
           return -ENOENT;
         }
 
