@@ -40,3 +40,45 @@ unmounted.
   object.
 - ``utimensat()`` and ``futimens()`` set ``st_atime`` and ``st_mtime``.  Any
   change of the times, mode or owner updates ``st_ctime``.
+
+Links
+=====
+
+With ``CONFIG_FS_LINKS`` enabled, TMPFS supports ``link()``, ``symlink()``,
+``readlink()`` and ``lstat()``.
+
+Hard links share the same file object, contents and ``st_ino``.  The
+``st_nlink`` field reports the number of directory entries referring to that
+object.  A regular file or symbolic link may have up to ``LINK_MAX`` names
+within one mounted volume.  Directories cannot be hard linked.  Removing a
+name does not release the data while another name, open file or mapping still
+refers to it.  ``statfs()`` counts a shared file object once, while each name
+still consumes memory.  ``FIOC_FILEPATH`` can return any surviving alias;
+it returns ``ENOENT`` after the last name is removed.
+
+A symbolic link stores its target text without changing it.  Relative targets
+are interpreted from the directory containing the name used to access the
+link, including ``.`` and ``..`` within the volume.  Absolute targets are
+resolved through the VFS and must refer to the same TMPFS mount.  Following a
+target on another mount, or a relative ``..`` outside the volume, is not
+supported and returns ``EXDEV``.  Target text is limited to ``SYMLINK_MAX``
+bytes, and a lookup follows at most ``SYMLOOP_MAX`` symbolic links before
+returning ``ELOOP``.
+
+Absolute targets use the existing VFS path normalization, including its
+handling of ``..`` before TMPFS resolves symbolic links.  This does not
+provide full POSIX resolution for absolute paths combining links and ``..``.
+
+``stat()`` and normal opens follow symbolic links.  ``lstat()`` describes the
+link itself, and ``readlink()`` copies its stored target without adding a NUL
+terminator.  ``O_NOFOLLOW`` rejects a final symbolic link with ``ELOOP``;
+``O_CREAT | O_EXCL`` treats an existing link, including a dangling one, as
+``EEXIST``.  An ordinary ``O_CREAT`` can create a missing target when its
+parent directory exists and permits creation.  Unlinking or renaming a link
+acts on the link itself.  ``lchmod()``, ``lchown()`` and ``lutimens()`` likewise
+change the link's metadata.
+
+With permissions enabled, resolution checks search access on every traversed
+directory, including those in the target path.  Creation checks write and
+search access on the resolved parent directory.  Reading the stored target
+or examining the link's metadata does not require access to the target.
