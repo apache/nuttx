@@ -45,6 +45,7 @@ isort_warning_once=0
 
 cvt2utf_warning_once=0
 codespell_config_file_location_was_shown_once=0
+spdx_warning_once=0
 
 # links
 COMMIT_URL="https://github.com/apache/nuttx/blob/master/CONTRIBUTING.md"
@@ -67,6 +68,8 @@ usage() {
   echo "  Use --stdin with -p to read patch content from stdin."
   echo "-f <file list>"
   echo "-x format supported files (only .py, requires: pip install black)"
+  echo "Each C, C++, make, script, and similar source file is also checked"
+  echo "for SPDX-License-Identifier and the license in clear text."
   echo "-  read standard input mainly used by git pre-commit hook as below:"
   echo "   git diff --cached | ./tools/checkpatch.sh -"
   echo "Where a <commit list> is any syntax supported by git for specifying git revision, see GITREVISIONS(7)"
@@ -249,6 +252,16 @@ check_file() {
         fail=1
       fi
     fi
+  fi
+
+  if ! command -v python3 &> /dev/null; then
+    if [ $spdx_warning_once == 0 ]; then
+      echo -e "\npython3 not found, required for SPDX license check"
+      spdx_warning_once=1
+    fi
+    fail=1
+  elif ! python3 "$TOOLDIR/checkspdx.py" "${@: -1}"; then
+    fail=1
   fi
 }
 

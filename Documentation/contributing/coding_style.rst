@@ -49,8 +49,10 @@ block comment, the following must appear:
   -  The relative path to the file from the top-level directory.
   -  An optional, one-line description of the file contents.
   -  A blank line
-  -  NuttX standard Apache 2.0 licensing information as provided in
-     the `appendix <#appndxa>`__.
+  -  An ``SPDX-License-Identifier`` tag
+  -  The license in clear text: NuttX standard Apache 2.0 licensing
+     information as provided in the `appendix <#appndxa>`__, or a
+     compatible third-party license such as BSD or MIT
 
 **Sample File Headers**. Sample file headers are provided in an
 `Appendix <#appndxa>`__ to this document. No new software may be
@@ -2463,6 +2465,8 @@ C Source File Structure
     * <Relative path to the file>
     * <Optional one line file description>
     *
+    * SPDX-License-Identifier: Apache-2.0
+    *
     * Licensed to the Apache Software Foundation (ASF) under one or more
     * contributor license agreements.  See the NOTICE file distributed with
     * this work for additional information regarding copyright ownership.  The
@@ -2590,6 +2594,8 @@ C Header File Structure
   /****************************************************************************
   * <Relative path to the file>
   * <Optional one line file description>
+  *
+  * SPDX-License-Identifier: Apache-2.0
   *
   * Licensed to the Apache Software Foundation (ASF) under one or more
   * contributor license agreements.  See the NOTICE file distributed with

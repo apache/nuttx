@@ -4,9 +4,12 @@
 ``checkpatch.sh``
 =================
 
-``checkpatch.sh`` is a bash script that makes use of ``nxstyle`` and
-``codespell`` tools to format patches and ensure that files conform to NuttX
-coding standard. It is used in NuttX's GitHub CI.
+``checkpatch.sh`` is a bash script that makes use of ``nxstyle``,
+``codespell``, and ``checkspdx.py`` to format patches and ensure that
+files conform to the NuttX coding standard.  ``checkspdx.py`` requires
+each C, C++, make, script, and similar source file to contain both an
+``SPDX-License-Identifier`` tag and the license in clear text.  It is
+used in NuttX's GitHub CI.
 
 Help message:
 
@@ -25,6 +28,8 @@ Help message:
    -g <commit list>
    -f <file list>
    -x format supported files (only .py, requires: pip install black)
+   Each C, C++, make, script, and similar source file is also checked
+   for SPDX-License-Identifier and the license in clear text.
    -  read standard input mainly used by git pre-commit hook as below:
       git diff --cached | ./tools/checkpatch.sh -
    Where a <commit list> is any syntax supported by git for specifying git revision, see GITREVISIONS(7)
