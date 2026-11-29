@@ -117,7 +117,7 @@ FAR void *shmfs_alloc_buffer(size_t length)
 
   paddr = pages;
 #else
-  /* In FLAT build the shared memory comes from the kernel heap, in
+  /* In FLAT build the shared memory comes from the FS data heap, in
    * PROTECTED build from the user heap.  mmap() hands out this buffer
    * directly: round it up to a page so that a page-sized mapping of a
    * smaller object stays inside it.
@@ -134,7 +134,7 @@ FAR void *shmfs_alloc_buffer(size_t length)
     {
       alloc_size = ALIGN_UP(alloc_size, cachesize);
 #  ifdef CONFIG_BUILD_FLAT
-      paddr = fs_heap_memalign(cachesize, alloc_size);
+      paddr = fs_large_memalign(cachesize, alloc_size);
 #  else
       paddr = kumm_memalign(cachesize, alloc_size);
 #  endif
@@ -142,7 +142,7 @@ FAR void *shmfs_alloc_buffer(size_t length)
   else
     {
 #  ifdef CONFIG_BUILD_FLAT
-      paddr = fs_heap_malloc(alloc_size);
+      paddr = fs_large_malloc(alloc_size);
 #  else
       paddr = kumm_malloc(alloc_size);
 #  endif
@@ -188,7 +188,7 @@ void shmfs_free_buffer(FAR struct shmfs_object_s *object)
 #elif defined(CONFIG_BUILD_PROTECTED)
       kumm_free(object->paddr);
 #else
-      fs_heap_free(object->paddr);
+      fs_large_free(object->paddr);
 #endif
 
       object->paddr = NULL;

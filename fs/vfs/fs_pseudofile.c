@@ -158,7 +158,7 @@ static void pseudofile_remove(FAR struct fs_pseudofile_s *pf)
 {
   nxmutex_unlock(&pf->lock);
   nxmutex_destroy(&pf->lock);
-  fs_heap_free(pf->content);
+  fs_large_free(pf->content);
   fs_heap_free(pf);
 }
 
@@ -199,7 +199,7 @@ static size_t pseudofile_buffersize(FAR struct fs_pseudofile_s *pf,
 
   if (pf->content != NULL)
     {
-      alloc = fs_heap_malloc_size(pf->content);
+      alloc = fs_large_malloc_size(pf->content);
     }
 
   if (alloc == 0)
@@ -227,7 +227,7 @@ static int pseudofile_expand(FAR struct inode *node,
   FAR void *tmp;
   size_t oldsize = node->i_size;
 
-  if (pf->content != NULL && fs_heap_malloc_size(pf->content) >= size)
+  if (pf->content != NULL && fs_large_malloc_size(pf->content) >= size)
     {
       if (size > oldsize)
         {
@@ -238,7 +238,7 @@ static int pseudofile_expand(FAR struct inode *node,
       return 0;
     }
 
-  tmp = fs_heap_realloc(pf->content, pseudofile_buffersize(pf, size));
+  tmp = fs_large_realloc(pf->content, pseudofile_buffersize(pf, size));
   if (tmp == NULL)
     {
       return -ENOMEM;
@@ -488,7 +488,7 @@ static int pseudofile_truncate(FAR struct file *filep, off_t length)
     {
       FAR void *tmp;
 
-      tmp = fs_heap_realloc(pf->content, length);
+      tmp = fs_large_realloc(pf->content, length);
       if (tmp == NULL)
         {
           ret = -ENOMEM;

@@ -313,6 +313,17 @@ config FS_HEAPBUF_SECTION
 		Allocated fs heap from the specified section. If not
 		specified, it will alloc from kernel heap.
 
+config FS_HEAPLARGE_ONLY
+	bool "Reserve the FS heap for variable-size buffers"
+	default n
+	depends on FS_HEAPSIZE > 0
+	---help---
+		Use the independent FS heap for TMPFS file data and directory
+		entry arrays, pseudo-file contents, and flat-build SHM buffers.
+		Other filesystem allocations use the kernel heap. Selection is
+		by allocation purpose, not by a block-size threshold.
+		Leave disabled to keep all fs_heap allocations in the FS heap.
+
 config FS_MTD_PROXY
 	bool "Auto-create FTL block device when mounting MTD"
 	default y

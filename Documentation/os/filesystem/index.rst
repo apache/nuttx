@@ -660,3 +660,4 @@ array in ``fs/mount/fs_mount.c``.
 
    file_descriptors.rst
    file_permission.rst
+   heap.rst
