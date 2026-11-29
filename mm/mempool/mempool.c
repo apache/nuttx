@@ -154,6 +154,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
                             FAR const void *input, FAR void *output)
 {
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  size_t chunksize = pool->expandsize;
   FAR struct mempool_backtrace_s *buf;
   FAR sq_entry_t *entry;
   FAR char *base ;
@@ -171,9 +172,32 @@ static void mempool_foreach(FAR struct mempool_s *pool,
         }
     }
 
+  if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
+    {
+      if (pool->initialbase != NULL)
+        {
+          /* Static storage is not linked into the expansion queue. */
+
+          nblks = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
+          base = pool->initialbase;
+          while (nblks--)
+            {
+              buf = (FAR struct mempool_backtrace_s *)
+                      (base + nblks * blocksize + pool->blocksize);
+              callback(pool, buf, input, output);
+            }
+        }
+      else
+        {
+          /* The first queued chunk can differ from subsequent expansions. */
+
+          chunksize = pool->initialsize;
+        }
+    }
+
   sq_for_every(&pool->equeue, entry)
     {
-      nblks = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
+      nblks = (chunksize - MEMPOOL_HEADER_SIZE) / blocksize;
       base = (FAR char *)entry - (nblks * blocksize);
 
       while (nblks--)
@@ -182,6 +206,8 @@ static void mempool_foreach(FAR struct mempool_s *pool,
                   (base + nblks * blocksize + pool->blocksize);
           callback(pool, buf, input, output);
         }
+
+      chunksize = pool->expandsize;
     }
 }
 
