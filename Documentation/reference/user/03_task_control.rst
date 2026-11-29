@@ -289,6 +289,12 @@ Functions
      was returned for a child process that has continued from a job
      control stop.
 
+  ``<sys/wait.h>`` also has ``W_EXITCODE(ret, sig)`` and
+  ``W_STOPCODE(sig)`` (not POSIX, as on other systems).
+  ``W_EXITCODE(ret, 0)`` makes the status value of a child process that
+  exited with the exit status ``ret``, and ``W_STOPCODE(sig)`` the status
+  value of a child process that the signal ``sig`` stopped.
+
   :return:
     If ``waitpid()`` returns because the status of a child process is
     available, it will return a value equal to the process ID of the child
