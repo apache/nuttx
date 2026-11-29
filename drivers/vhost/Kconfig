@@ -171,6 +171,8 @@ config DRIVERS_VHOST_CAN
 	depends on NET_CAN
 	default n
 	select DRIVERS_VHOST
+	select NETDEV_IFINDEX
+	select NET_CAN_SOCK_OPTS
 	---help---
 		Enable the vhost CAN backend.  It bridges a VirtIO CAN device
 		(device ID 36) to a local SocketCAN interface, forwarding frames
