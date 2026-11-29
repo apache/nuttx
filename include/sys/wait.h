@@ -59,6 +59,14 @@
 #define WTERMSIG(s)     (((s) >> 8) & 0x7f) /* Return signal number that caused process to terminate */
 #define WCOREDUMP(s)    (((s) >> 8) & 0x80) /* True: Child has produced a core dump */
 
+/* Make a status value in the encoding above (not POSIX, as on other
+ * systems): the status of a child that exited with r (s is 0), and the
+ * status of a child that the signal s stopped.
+ */
+
+#define W_EXITCODE(r, s) (((r) << 8) | (s))
+#define W_STOPCODE(s)    (((s) << 8) | 0x7f)
+
 /* The following symbolic constants are possible values for the options
  * argument to waitpid() (1) and/or waitid() (2),
  */
