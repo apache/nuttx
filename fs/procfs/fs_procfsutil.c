@@ -128,6 +128,7 @@ size_t procfs_memcpy(FAR const char *src, size_t srclen,
  *   If buf has no enough space and output was truncated due to size limit,
  *   snprintf:        return formatted string len.
  *   procfs_snprintf: return string len which has written to buf.
+ *   If size is 0 or vsnprintf() fails, return 0.
  *
  * Input Parameters:
  *   Same with snprintf
@@ -143,10 +144,30 @@ int procfs_snprintf(FAR char *buf, size_t size,
   va_list ap;
   int n;
 
+  /* size - 1 underflows when size is 0, and POSIX allows buf to be NULL. */
+
+  if (size == 0)
+    {
+      return 0;
+    }
+
   va_start(ap, format);
   n = vsnprintf(buf, size, format, ap);
   va_end(ap);
-  return size > 0 && n < size - 1 ? n : size > 0 ? size - 1 : 0;
+
+  /* A negative result is an error.  Do not promote it to size_t. */
+
+  if (n < 0)
+    {
+      return 0;
+    }
+
+  if ((size_t)n >= size)
+    {
+      n = size - 1;
+    }
+
+  return n;
 }
 
 /****************************************************************************
