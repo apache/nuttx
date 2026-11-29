@@ -215,6 +215,7 @@ size_t procfs_memcpy(FAR const char *src, size_t srclen,
  *   If buf has no enough space and output was truncated due to size limit,
  *   snprintf:        return formatted string len.
  *   procfs_snprintf: return string len which has written to buf.
+ *   If size is 0 or vsnprintf() fails, return 0.
  *
  * Input Parameters:
  *   Same with snprintf
