@@ -81,7 +81,7 @@ struct vhost_can_priv_s
   FAR struct vhost_device *hdev;
   FAR struct net_driver_s *dev;
   struct socket            sock;
-  struct pollfd            pfd;
+  struct pollfd_s          pfd;
   struct work_s            txwork;
   struct work_s            ctlwork;
   struct work_s            rxwork;
@@ -796,7 +796,7 @@ static void vhost_can_rxready(FAR struct vhost_can_priv_s *priv)
  * Name: vhost_can_poll_cb
  ****************************************************************************/
 
-static void vhost_can_poll_cb(FAR struct pollfd *pfds)
+static void vhost_can_poll_cb(FAR struct pollfd_s *pfds)
 {
   vhost_can_rxready(pfds->arg);
 }
