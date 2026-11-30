@@ -55,7 +55,7 @@ I2-38  D9           SPI1_CK        SPI2_SCK (PI1)
 I2-42  D8           SPI1_COPI      SPI2_MOSI (PC3)
 I2-36  D7           SPI1_CS        SPI2_NSS (PI0)
 J1-49  N/A          CAN1_TX        FDCAN1_TX (PH13)
-J1-51  N/A          CAN1_RX        FDCAN1_RX (PH13)
+J1-51  N/A          CAN1_RX        FDCAN1_RX (PB8)
 ====== ============ ============== ================== =================
 
 Flashing
@@ -92,6 +92,45 @@ on the board.
 
 OpenOCD works with ``target/stm32h7x_dual_bank.cfg``.
 
+Portenta Machine Control
+========================
+
+``CONFIG_PORTENTAH7_MACHINE_CONTROL`` adds support for the Arduino Portenta
+Machine Control (AKX00032) carrier.  USART1 pins are RS-485 control lines on
+this carrier, use the USB console or the J5 serial port instead.
+The 24 V supply is needed for the carrier I/O.
+
+============================ ============================================
+Function                     Device
+============================ ============================================
+Digital outputs 0-7          ``/dev/dout0`` - ``/dev/dout7``
+Output fault mode (latch)    ``/dev/dout_latch``, ``/dev/pdout_latch``
+Digital inputs 0-7           ``/dev/din0`` - ``/dev/din7`` (TCA6424A)
+Programmable DIO 0-11        ``/dev/pdout0-11``, ``/dev/pdin0-11``
+Analog inputs 0-1            ``/dev/adc0`` (ADC3)
+Analog input 2               ``/dev/adc1`` (ADC1)
+Analog outputs 0, 1          ``/dev/pwm0`` (TIM1 CH2, CH1)
+Analog output 3              ``/dev/pwm1`` (TIM3 CH2)
+PT100 probes 0-2             ``/dev/uorb/sensor_temp0`` - ``2``
+Encoders 0-1                 ``/dev/qe0``, ``/dev/qe1``
+CAN                          ``/dev/can0`` (FDCAN1)
+RS-232/RS-422/RS-485 (J5)    UART4
+RTC                          PCF8563
+============================ ============================================
+
+Notes:
+
+* Analog output 2 (PG7) has only an HRTIM channel and is not supported.
+* The analog input modes (0-10 V, 4-20 mA, NTC), the serial transceiver
+  mode and the number of PT100 wires are Kconfig options.  The
+  thermocouple converter is not supported.  Temperature channels 0 and 2
+  are swapped on rev 2 carriers.
+* The encoders are decoded in software from GPIO interrupts.
+* In RS-232 mode TXD is J5-4 (TXN 485), RXD is J5-5 (RXP 485), ground is
+  J5-7.
+* PA13 (SWDIO) is the CAN transceiver standby and PA14 (SWCLK) is digital
+  output 7, so the debugger cannot be used with the carrier.
+
 Configurations
 ==============
 
@@ -124,4 +163,10 @@ usbnsh_cm7
 Configures the NuttShell (nsh) on CDC/ACM over the USB-C port (OTG HS
 with external ULPI PHY). Press ENTER three times to start the session.
 Syslog goes to RAMLOG, use ``dmesg`` to read it.
+Configuration dedicated for CM7 core.
+
+machine_control_cm7
+-------------------
+
+NSH on the USB console with the Portenta Machine Control carrier I/O.
 Configuration dedicated for CM7 core.
