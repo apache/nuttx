@@ -64,6 +64,12 @@
 #define SIGSET_FMT     "%08" PRIx32 "%08" PRIx32
 #define SIGSET_ELEM(s) (s)->_elem[1], (s)->_elem[0]
 
+#ifdef CONFIG_SIG_EVTHREAD_HPWORK
+#  define SIG_EVTHREAD_WORK HPWORK
+#else
+#  define SIG_EVTHREAD_WORK LPWORK
+#endif
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -71,14 +77,12 @@
 struct sigwork_s
 {
   struct work_s work;           /* Work queue structure */
-  union sigval value;           /* Data passed with notification */
 #ifdef CONFIG_FDPIC
+  union sigval value;           /* Data passed with notification */
   struct fdpic_desc_s func;     /* Notification function, and the data base
                                  * of a module callback or zero.  The base is
                                  * captured at registration and installed
                                  * around the call on the worker thread. */
-#else
-  sigev_notify_function_t func; /* Notification function */
 #endif
 };
 
@@ -842,7 +846,8 @@ int nxsig_notification(pid_t pid, FAR struct sigevent *event,
  ****************************************************************************/
 
 #ifdef CONFIG_SIG_EVTHREAD
-void nxsig_cancel_notification(FAR struct sigwork_s *work);
+#  define nxsig_cancel_notification(w) \
+     work_cancel_sync(SIG_EVTHREAD_WORK, &(w)->work)
 #else
 #  define nxsig_cancel_notification(work)
 #endif

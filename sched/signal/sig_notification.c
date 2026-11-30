@@ -42,16 +42,7 @@
 #include "sched/sched.h"
 #include "signal/signal.h"
 
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#ifdef CONFIG_SIG_EVTHREAD_HPWORK
-#  define SIG_EVTHREAD_WORK HPWORK
-#else
-#  define SIG_EVTHREAD_WORK LPWORK
-#endif
-
+#ifdef CONFIG_FDPIC
 /****************************************************************************
  * Name: nxsig_notification_worker
  *
@@ -75,19 +66,16 @@ static void nxsig_notification_worker(FAR void *arg)
 
   /* Perform the callback */
 
-#ifdef CONFIG_FDPIC
   /* The worker does not carry the module's data base.  fdpic_invoke()
    * installs the one recorded at registration, or branches straight to a
    * callback that is not a module's.
    */
 
   fdpic_invoke((uintptr_t)work->value.sival_ptr, &work->func);
-#else
-  work->func(work->value);
-#endif
 }
 
 #endif /* CONFIG_SIG_EVTHREAD */
+#endif /* CONFIG_FDPIC && CONFIG_SIG_EVTHREAD */
 
 /****************************************************************************
  * Public Functions
@@ -215,45 +203,32 @@ int nxsig_notification_source(pid_t pid, FAR struct sigevent *event,
 
   else if (event->sigev_notify & SIGEV_THREAD)
     {
-      /* Initialize the work information */
+#ifdef CONFIG_FDPIC
+      /* The work item may sit in the queue beyond the life of the
+       * caller's sigevent, so snapshot the value and the callback.
+       * The base was captured at registration (fdpic_init()).
+       */
 
       work->value = event->sigev_value;
-#ifdef CONFIG_FDPIC
       work->func.entry = (uintptr_t)event->sigev_notify_function;
-#else
-      work->func  = event->sigev_notify_function;
-#endif
-
-      /* Then queue the work */
 
       ret = work_queue(SIG_EVTHREAD_WORK, &work->work,
                        nxsig_notification_worker, work, 0);
+#else
+      /* Pass the notification function and value straight to the
+       * work queue; the sigval fits the one-word work argument.
+       */
+
+      worker_t  worker = (worker_t)event->sigev_notify_function;
+      FAR void *arg    = event->sigev_value.sival_ptr;
+
+      ret = work_queue(SIG_EVTHREAD_WORK, &work->work, worker, arg, 0);
+#endif
     }
 #endif
 
   return ret;
 }
-
-/****************************************************************************
- * Name: nxsig_cancel_notification
- *
- * Description:
- *   Cancel the notification if it doesn't send yet.
- *
- * Input Parameters:
- *   work  - The work structure to cancel
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-#ifdef CONFIG_SIG_EVTHREAD
-void nxsig_cancel_notification(FAR struct sigwork_s *work)
-{
-  work_cancel_sync(SIG_EVTHREAD_WORK, &work->work);
-}
-#endif
 
 /****************************************************************************
  * Name: nxsig_notification
