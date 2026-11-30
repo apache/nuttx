@@ -20,17 +20,8 @@
 #
 # ##############################################################################
 
-set(SRCS
-    ra_start.c
-    ra_serial.c
-    ra_timerisr.c
-    ra_clockconfig.c
-    ra_option_setting.c
-    ra_irq.c
-    ra_lowputc.c
-    ra_icu.c
-    ra_gpio.c
-    ra_allocateheap.c)
+set(SRCS ra_start.c ra_serial.c ra_clockconfig.c ra_option_setting.c
+         ra_lowputc.c ra_icu.c)
 
 if(CONFIG_RA_GPT_TIMER)
   list(APPEND SRCS ra_gpt.c)
@@ -54,3 +45,5 @@ if(CONFIG_RA_SCI0_I2C
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
+
+add_subdirectory(${NUTTX_DIR}/arch/arm/src/common/renesas/ra ra_common)
