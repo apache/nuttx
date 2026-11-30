@@ -100,20 +100,12 @@ DECLARE_PER_CPU_BMP(seqcount_t, g_hrtimer_lock);
 DECLARE_PER_CPU_BMP(uint64_t, g_hrtimer_last_expired);
 #define g_hrtimer_last_expired this_cpu_var_bmp(g_hrtimer_last_expired)
 
-#ifdef CONFIG_HRTIMER_TREE
-/* Red-Black tree containing all active high-resolution timers */
+/* Queue holding all active high-resolution timers sorted by
+ * absolute expiration time.
+ */
 
-DECLARE_PER_CPU_BMP(struct hrtimer_tree_s, g_hrtimer_tree);
-#define g_hrtimer_tree this_cpu_var_bmp(g_hrtimer_tree)
-
-DECLARE_PER_CPU_BMP(FAR struct hrtimer_s *, g_hrtimer_head);
-#define g_hrtimer_head this_cpu_var_bmp(g_hrtimer_head)
-#else
-/* List containing all active high-resolution timers */
-
-DECLARE_PER_CPU_BMP(struct list_node, g_hrtimer_list);
-#define g_hrtimer_list this_cpu_var_bmp(g_hrtimer_list)
-#endif
+DECLARE_PER_CPU_BMP(struct hrtimer_queue_s, g_hrtimer_queue);
+#define g_hrtimer_queue this_cpu_var_bmp(g_hrtimer_queue)
 
 #ifdef CONFIG_SMP
 /* Array of pointers to currently running high-resolution timers
@@ -122,6 +114,16 @@ DECLARE_PER_CPU_BMP(struct list_node, g_hrtimer_list);
 
 DECLARE_PER_CPU_SMP(uintptr_t, g_hrtimer_running);
 #endif
+
+/****************************************************************************
+ * Public Function Prototypes
+ ****************************************************************************/
+
+void hrtimer_queue_initialize(FAR struct hrtimer_queue_s *queue);
+bool hrtimer_queue_insert(FAR struct hrtimer_queue_s *queue,
+                          FAR hrtimer_t *hrtimer);
+bool hrtimer_queue_remove(FAR struct hrtimer_queue_s *queue,
+                          FAR hrtimer_t *hrtimer);
 
 /****************************************************************************
  * Inline Functions
@@ -178,27 +180,6 @@ void hrtimer_unlock(irqstate_t flags)
 }
 
 /****************************************************************************
- * Name: hrtimer_get_first
- *
- * Description:
- *   Return the earliest expiring pending timer.
- *
- * Returned Value:
- *   Pointer to the earliest timer, or NULL if none are pending.
- *
- ****************************************************************************/
-
-static inline_function FAR hrtimer_t *hrtimer_get_first(void)
-{
-#ifdef CONFIG_HRTIMER_TREE
-  return g_hrtimer_head;
-#else
-  return predict_false(list_is_empty(&g_hrtimer_list)) ?
-         NULL : list_first_entry(&g_hrtimer_list, FAR hrtimer_t, node);
-#endif
-}
-
-/****************************************************************************
  * Name: hrtimer_last_expired
  *
  * Description:
@@ -233,12 +214,7 @@ static inline_function uint64_t hrtimer_last_expired(void)
 
 static inline_function void hrtimer_initialize(void)
 {
-#ifdef CONFIG_HRTIMER_TREE
-  RB_INIT(&g_hrtimer_tree);
-  g_hrtimer_head = NULL;
-#else
-  list_initialize(&g_hrtimer_list);
-#endif
+  hrtimer_queue_initialize(&g_hrtimer_queue);
 }
 
 /****************************************************************************
@@ -255,9 +231,20 @@ static inline_function void hrtimer_initialize(void)
  *
  ****************************************************************************/
 
+static inline_function
+FAR hrtimer_t *hrtimer_queue_first(FAR struct hrtimer_queue_s *queue)
+{
+#ifdef CONFIG_HRTIMER_TREE
+  return queue->head;
+#else
+  return predict_false(list_is_empty(&queue->list)) ?
+         NULL : list_first_entry(&queue->list, FAR hrtimer_t, node);
+#endif
+}
+
 static inline_function uint64_t hrtimer_next_expired(void)
 {
-  FAR hrtimer_t *first = hrtimer_get_first();
+  FAR hrtimer_t *first = hrtimer_queue_first(&g_hrtimer_queue);
 
   return predict_true(first != NULL) ? first->expired :
          hrtimer_last_expired() + INT64_MAX;
@@ -395,24 +382,6 @@ RB_PROTOTYPE(hrtimer_tree_s, hrtimer_s, node, hrtimer_compare);
  *
  ****************************************************************************/
 
-static inline_function void hrtimer_remove(FAR hrtimer_t *hrtimer)
-{
-#ifdef CONFIG_HRTIMER_TREE
-  if (g_hrtimer_head == hrtimer)
-    {
-      g_hrtimer_head = RB_NEXT(hrtimer_tree_s, &g_hrtimer_tree, hrtimer);
-    }
-
-  RB_REMOVE(hrtimer_tree_s, &g_hrtimer_tree, hrtimer);
-#else
-  list_delete_fast(&hrtimer->node);
-#endif
-
-  /* Explicitly mark the timer as dequeued. */
-
-  hrtimer->func = NULL;
-}
-
 /****************************************************************************
  * Name: hrtimer_insert
  *
@@ -424,34 +393,6 @@ static inline_function void hrtimer_remove(FAR hrtimer_t *hrtimer)
  *   The caller must ensure that the timer is in the queue.
  *
  ****************************************************************************/
-
-static inline_function void hrtimer_insert(FAR hrtimer_t *hrtimer)
-{
-#ifdef CONFIG_HRTIMER_TREE
-  RB_INSERT(hrtimer_tree_s, &g_hrtimer_tree, hrtimer);
-
-  if (predict_false(g_hrtimer_head == NULL) ||
-      HRTIMER_TIME_BEFORE(hrtimer->expired, g_hrtimer_head->expired))
-    {
-      g_hrtimer_head = hrtimer;
-    }
-#else
-  FAR hrtimer_t *curr;
-  uint64_t expired = hrtimer->expired;
-
-  list_for_every_entry(&g_hrtimer_list, curr, hrtimer_t, node)
-    {
-      /* Until curr->expired has not timed out relative to expired */
-
-      if (!HRTIMER_TIME_BEFORE_EQ(curr->expired, expired))
-        {
-          break;
-        }
-    }
-
-  list_add_before(&curr->node, &hrtimer->node);
-#endif
-}
 
 /****************************************************************************
  * Name: hrtimer_read_64/32
@@ -747,7 +688,8 @@ static inline_function void hrtimer_process(uint64_t now)
    * the queue.
    */
 
-  while (predict_true((hrtimer = hrtimer_get_first()) != NULL))
+  while (predict_true((hrtimer =
+                          hrtimer_queue_first(&g_hrtimer_queue)) != NULL))
     {
       expired = hrtimer->expired;
 
@@ -767,7 +709,7 @@ static inline_function void hrtimer_process(uint64_t now)
 
       /* Remove the expired timer from the timer queue */
 
-      hrtimer_remove(hrtimer);
+      hrtimer_queue_remove(&g_hrtimer_queue, hrtimer);
 
       /* Leave critical section before invoking the callback */
 
@@ -795,7 +737,7 @@ static inline_function void hrtimer_process(uint64_t now)
         {
           hrtimer->expired = expired + delay;
           hrtimer->func    = func;
-          hrtimer_insert(hrtimer);
+          hrtimer_queue_insert(&g_hrtimer_queue, hrtimer);
         }
 
       hrtimer_unmark_running(cpu);

@@ -104,7 +104,7 @@ int hrtimer_cancel(FAR hrtimer_t *hrtimer)
 
       hrtimer->expired = hrtimer_last_expired();
 
-      hrtimer_remove(hrtimer);
+      hrtimer_queue_remove(&g_hrtimer_queue, hrtimer);
 
       /* Reprogram the hardware timer only if the earliest expiration
        * changed.

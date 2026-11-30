@@ -64,19 +64,13 @@ DEFINE_PER_CPU_BMP(seqcount_t, g_hrtimer_lock) = SEQLOCK_INITIALIZER;
 DEFINE_PER_CPU_BSS_BMP(uint64_t, g_hrtimer_last_expired);
 #define g_hrtimer_last_expired this_cpu_var_bmp(g_hrtimer_last_expired)
 
-#ifdef CONFIG_HRTIMER_TREE
-#undef g_hrtimer_tree
-DEFINE_PER_CPU_BSS_BMP(struct hrtimer_tree_s, g_hrtimer_tree);
-#define g_hrtimer_tree this_cpu_var_bmp(g_hrtimer_tree)
+/* Queue holding all active high-resolution timers sorted by
+ * absolute expiration time.
+ */
 
-#undef g_hrtimer_head
-DEFINE_PER_CPU_BSS_BMP(FAR struct hrtimer_s *, g_hrtimer_head);
-#define g_hrtimer_head this_cpu_var_bmp(g_hrtimer_head)
-#else
-#undef g_hrtimer_list
-DEFINE_PER_CPU_BSS_BMP(struct list_node, g_hrtimer_list);
-#define g_hrtimer_list this_cpu_var_bmp(g_hrtimer_list)
-#endif
+#undef g_hrtimer_queue
+DEFINE_PER_CPU_BSS_BMP(struct hrtimer_queue_s, g_hrtimer_queue);
+#define g_hrtimer_queue this_cpu_var_bmp(g_hrtimer_queue)
 
 /****************************************************************************
  * Public Functions
