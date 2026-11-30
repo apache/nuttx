@@ -107,12 +107,16 @@ DECLARE_PER_CPU_BMP(uint64_t, g_hrtimer_last_expired);
 DECLARE_PER_CPU_BMP(struct hrtimer_queue_s, g_hrtimer_queue);
 #define g_hrtimer_queue this_cpu_var_bmp(g_hrtimer_queue)
 
-#ifdef CONFIG_SMP
 /* Array of pointers to currently running high-resolution timers
  * for each CPU in SMP configurations. Index corresponds to CPU ID.
  */
 
+#ifdef CONFIG_SMP
 DECLARE_PER_CPU_SMP(uintptr_t, g_hrtimer_running);
+#  define hrtimer_running_slot(cpu) per_cpu_var_smp(g_hrtimer_running, cpu)
+#else
+DECLARE_PER_CPU_BMP(uintptr_t, g_hrtimer_running);
+#  define hrtimer_running_slot(cpu) this_cpu_var_bmp(g_hrtimer_running)
 #endif
 
 /****************************************************************************
@@ -477,12 +481,8 @@ DEFINE_HRTIMER_READ(32, uint32_t)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
-#  define hrtimer_mark_running(timer, cpu) \
-  (per_cpu_var_smp(g_hrtimer_running, cpu) = (uintptr_t)(timer))
-#else
-#  define hrtimer_mark_running(timer, cpu) UNUSED(cpu)
-#endif
+#define hrtimer_mark_running(timer, cpu) \
+  (hrtimer_running_slot(cpu) = (uintptr_t)(timer))
 
 /****************************************************************************
  * Name: hrtimer_unmark_running
@@ -528,12 +528,44 @@ void hrtimer_unmark_running(int cpu)
 
 #ifdef CONFIG_SMP
 #  define hrtimer_is_running(timer, cpu) \
-  (hrtimer_read_ptr(&per_cpu_var_smp(g_hrtimer_running, cpu)) == (uintptr_t)(timer))
+  (hrtimer_read_ptr(&hrtimer_running_slot(cpu)) == (uintptr_t)(timer))
 #else
 #  define hrtimer_is_running(timer, cpu) (true)
 #endif
 #define hrtimer_is_cancelling(timer, cpu) \
   hrtimer_is_running((uintptr_t)(timer) | 0x1u, cpu)
+
+/****************************************************************************
+ * Name: hrtimer_is_referenced
+ *
+ * Description:
+ *   Check if the CPU core holds the timer in its running slot, either as
+ *   the running timer or in the cancel-marked form (slot = timer | 1).
+ *
+ * Input Parameters:
+ *   timer - The timer to be checked.
+ *   cpu - The CPU core Id.
+ *
+ * Returned Value:
+ *   true if the timer is referenced by the CPU core, false otherwise.
+ *
+ * Assumption:
+ *   This function can only be called from the critical section.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SMP
+#define hrtimer_is_referenced(timer, cpu) \
+  ((hrtimer_read_ptr(&hrtimer_running_slot(cpu)) ^ (uintptr_t)(timer)) <= 0x1u)
+#else
+/* The cancel-marked form of the running slot is only produced by
+ * hrtimer_cancel_running(), which is compiled for CONFIG_SMP.  On a
+ * uniprocessor the slot holds the running timer pointer or NULL.
+ */
+
+#define hrtimer_is_referenced(timer, cpu) \
+  (hrtimer_read_ptr(&hrtimer_running_slot(cpu)) == (uintptr_t)(timer))
+#endif
 
 /****************************************************************************
  * Name: hrtimer_cancel_running
@@ -572,19 +604,19 @@ int hrtimer_cancel_running(FAR hrtimer_t *timer)
   for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       /* This is a faster implementation equivalent to
-       * (per_cpu_var_smp(g_hrtimer_running, cpu) &
+       * (hrtimer_running_slot(cpu) &
        *  (~(uintptr_t)0x1u)) == timer,
        * Assuming the pointer of the timer is at least 2-bytes aligned
        * (the last bit must be zero).
        */
 
-      if ((per_cpu_var_smp(g_hrtimer_running, cpu) ^ cancelled) <= 0x1u)
+      if ((hrtimer_running_slot(cpu) ^ cancelled) <= 0x1u)
         {
           /* Set the timer to the cancelled state and revoke the write
            * ownership of the timer from the queue.
            */
 
-          per_cpu_var_smp(g_hrtimer_running, cpu) = cancelled;
+          hrtimer_running_slot(cpu) = cancelled;
           refs++;
         }
     }

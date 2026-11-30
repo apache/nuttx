@@ -53,12 +53,6 @@ DEFINE_PER_CPU_BSS_BMP(struct hrtimer_queue_s, g_wdqueue);
 DEFINE_PER_CPU_BSS_BMP(struct hrtimer_s, g_wdtimer);
 #define g_wdtimer this_cpu_var_bmp(g_wdtimer)
 
-/* Flag set while wd_timer() is processing watchdog callbacks. */
-
-#undef g_wdtimernested
-DEFINE_PER_CPU_BSS_BMP(bool, g_wdtimernested);
-#define g_wdtimernested this_cpu_var_bmp(g_wdtimernested)
-
 /****************************************************************************
  * Public Functions
  ****************************************************************************/

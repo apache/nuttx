@@ -215,13 +215,11 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired)
   irqstate_t        flags = enter_critical_section();
   FAR hrtimer_t    *first = hrtimer_queue_first(&g_wdqueue);
 
-  /* Mark callback processing in progress on this CPU.  wd_start()/
-   * wd_cancel() called from the callbacks below check this via
-   * wd_in_callback() and skip re-arming the driver hrtimer since
-   * wd_timer() computes and returns the next delay itself.
+  /* wd_in_callback() below distinguishes the in-progress processing
+   * through the hrtimer running slot, so wd_start()/wd_cancel() called
+   * from the callbacks skip re-arming the driver hrtimer: wd_timer()
+   * computes and returns the next delay itself.
    */
-
-  g_wdtimernested = true;
 
   /* Process all watchdog timers that have expired.  The queue may be
    * empty, in which case hrtimer_queue_first() returns NULL.
@@ -249,10 +247,6 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired)
 
       CALL_FUNC(func, arg);
     }
-
-  /* Callback processing finished, clear the in-callback marker. */
-
-  g_wdtimernested = false;
 
   leave_critical_section(flags);
 
