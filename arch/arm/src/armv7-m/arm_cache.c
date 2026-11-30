@@ -488,12 +488,13 @@ void up_enable_dcache(void)
   uint32_t sets;
   uint32_t ways;
 
-  /* If dcache is already enabled, return. */
+  /* A bootloader may have left the D-Cache enabled: clean and disable it,
+   * it is enabled again below with this configuration.
+   */
 
-  ccr = getreg32(NVIC_CFGCON);
-  if ((ccr & NVIC_CFGCON_DC) != 0)
+  if ((getreg32(NVIC_CFGCON) & NVIC_CFGCON_DC) != 0)
     {
-      return;
+      up_disable_dcache();
     }
 
   /* Get the characteristics of the D-Cache */
