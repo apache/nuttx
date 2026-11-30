@@ -114,3 +114,11 @@ mostly to help provide additional code coverage in CI, but also
 allows for user to see a wide range of features that are
 supported by the OS.
 Configuration dedicated for CM7 core.
+
+usbnsh_cm7
+----------
+
+Configures the NuttShell (nsh) on CDC/ACM over the USB-C port (OTG HS
+with external ULPI PHY). Press ENTER three times to start the session.
+Syslog goes to RAMLOG, use ``dmesg`` to read it.
+Configuration dedicated for CM7 core.
