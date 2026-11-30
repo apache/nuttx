@@ -103,6 +103,12 @@ function, which puts the system in panic (``PANIC()``) and, if
 the rule is: the driver registers its handler before enabling the interrupt
 (usually during the bring-up phase).
 
+The panic is controlled by ``CONFIG_IRQ_UNEXPECTED_PANIC``, which defaults to
+``y``. If it is disabled, ``irq_unexpected_isr()`` logs the IRQ number, disables
+the line with ``up_disable_irq()`` and returns, so the system keeps running
+without that interrupt. Architectures that select ``CONFIG_ARCH_NOINTC`` have
+no ``up_disable_irq()`` and always panic.
+
 The arch-specific Logic
 -----------------------
 
