@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra4/ra_serial.c
+ * arch/arm/src/common/renesas/ra/ra_sci_serial.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -54,7 +54,6 @@
 #include "hardware/ra_mstp.h"
 #include "hardware/ra_system.h"
 #include "hardware/ra_mstp.h"
-#include "ra_lowputc.h"
 #include "ra_icu.h"
 #include "ra_gpio.h"
 

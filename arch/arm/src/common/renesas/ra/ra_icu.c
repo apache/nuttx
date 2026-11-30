@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra4/ra_icu.c
+ * arch/arm/src/common/renesas/ra/ra_icu.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -53,7 +53,6 @@
 #include "hardware/ra_mstp.h"
 #include "hardware/ra_system.h"
 #include "ra_icu.h"
-#include "ra_lowputc.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -98,6 +97,7 @@ void ra_attach_icu(void)
 void ra_clear_ir(int irq)
 {
   uint32_t regaddr;
+
   regaddr = irq - RA_IRQ_FIRST;
   modifyreg32(R_ICU_IELSR(regaddr), R_ICU_IELSR_IR, 0);
   getreg32(R_ICU_IELSR(regaddr));

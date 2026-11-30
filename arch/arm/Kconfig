@@ -2353,6 +2353,7 @@ source "arch/arm/src/pp502x/Kconfig"
 endif
 if ARCH_CHIP_RA4
 source "arch/arm/src/ra4/Kconfig"
+source "arch/arm/src/common/renesas/ra/Kconfig.have"
 endif
 if ARCH_CHIP_RA8M1
 source "arch/arm/src/ra8m1/Kconfig"

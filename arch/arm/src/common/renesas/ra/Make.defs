@@ -35,3 +35,5 @@ CHIP_CSRCS += ra_allocateheap.c
 CHIP_CSRCS += ra_irq.c
 CHIP_CSRCS += ra_timerisr.c
 CHIP_CSRCS += ra_gpio.c
+CHIP_CSRCS += ra_icu.c
+CHIP_CSRCS += ra_sci_serial.c

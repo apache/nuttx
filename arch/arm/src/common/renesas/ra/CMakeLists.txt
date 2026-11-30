@@ -27,6 +27,7 @@ if(CONFIG_BUILD_PROTECTED)
                              PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 endif()
 
-set(SRCS ra_allocateheap.c ra_irq.c ra_timerisr.c ra_gpio.c)
+set(SRCS ra_allocateheap.c ra_irq.c ra_timerisr.c ra_gpio.c ra_icu.c
+         ra_sci_serial.c)
 
 target_sources(arch PRIVATE ${SRCS})
