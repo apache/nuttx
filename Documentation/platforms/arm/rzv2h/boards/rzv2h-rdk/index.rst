@@ -1055,8 +1055,121 @@ table.
 The read-only code region (``__mpu_code_start`` to ``__mpu_code_end``)
 is padded to a power of two for its MPU region.
 
+.. _rzv2h-rdk-ethernet:
+
+Ethernet
+========
+
+The ``rzv2h-rdk:netnsh`` configuration provides ``eth0`` on GBETH0 with the
+KSZ9131 PHY at MDIO address 0 (RX/TX clock skew 1400 ps). Linux must not use
+GBETH0 while NuttX owns it.
+
+The defaults are MAC ``02:00:00:00:00:01``, IP ``192.168.10.2/24`` and
+gateway ``192.168.10.1``. The EVK uses the same defaults, so change the
+addresses of one board before putting both on one network.
+
+Ethernet setup
+--------------
+
+Build and load ``nuttx``:
+
+.. code-block:: console
+
+   $ ./tools/configure.sh -l rzv2h-rdk:netnsh
+   $ make -j4
+
+Connect GBETH0 to the host (here a PC), set the host to
+``192.168.10.1/24`` and check the link. Wait for ``RUNNING`` before
+sending traffic.
+
+.. code-block:: text
+
+   nsh> ifconfig eth0
+   nsh> ping -c 5 -s 1472 192.168.10.1
+
+To change the board address:
+
+.. code-block:: text
+
+   nsh> ifdown eth0
+   nsh> ifconfig eth0 192.168.10.3 netmask 255.255.255.0 hw 02:00:00:00:00:02
+   nsh> ifup eth0
+
+Ethernet tests
+--------------
+
+The NuttX ``iperf`` supports the iperf2 protocol only; use iperf2 on the
+host (``iperf2.exe`` on Windows). Start the receiver first and run one test at a time. Results were
+measured at 1000 Mbit/s full duplex.
+
+.. list-table:: RDK iperf results
+   :header-rows: 1
+   :widths: 12 34 38 16
+
+   * - Test
+     - RDK command
+     - Host command
+     - Mbit/s
+   * - TCP RX
+     - ``iperf -s -i 1 &``
+     - ``iperf -c 192.168.10.2 -t 60 -i 1 -w 1M``
+     - 504 [#rdk-tcp-rx]_
+   * - TCP TX
+     - ``iperf -c 192.168.10.1 -t 60 -i 1 &``
+     - ``iperf -s -i 1 -w 1M``
+     - 536
+   * - UDP RX
+     - ``iperf -s -u -i 1 -t 60 &``
+     - ``iperf -c 192.168.10.2 -u -b 1000M -l 1470 -w 4M -t 60 -i 1``
+     - 789
+   * - UDP TX
+     - ``iperf -c 192.168.10.1 -u -t 60 -i 1 &``
+     - ``iperf -s -u -i 1 -w 8M``
+     - 427 [#rdk-udp-tx]_
+
+.. [#rdk-tcp-rx] Sender rate reported by the PC; the RDK server printed
+   no final total.
+.. [#rdk-udp-tx] 0.60% loss reported by the PC.
+
+``cat /proc/cpuload`` and ``cat /proc/net/eth0`` show the CPU load and the
+interface counters during a test.
+
+.. list-table:: RDK functional tests
+   :header-rows: 1
+   :widths: 16 40 44
+
+   * - Test
+     - Command
+     - Result
+   * - Ping (RDK to PC)
+     - ``ping -c 5 -s 1472 192.168.10.1``
+     - 5/5 replies, 0% loss.
+   * - Ping (PC to RDK)
+     - ``ping 192.168.10.3`` (Windows)
+     - 3/4 replies from the RDK; the first probe was answered
+       "Destination net unreachable" by another host.
+   * - Interface restart
+     - ``ifdown eth0``, ``ifup eth0``, then ``ping``
+     - Not tested.
+   * - MDIO ioctl
+     - ``mdio``
+     - Not tested.
+   * - IGMP
+     - ``igmp``
+     - Not tested.
+
 Configurations
 ==============
+
+netnsh
+------
+
+Ethernet-enabled NSH configuration for GBETH0: IPv4, ARP, ICMP, TCP/UDP,
+IGMP, MDIO, static network setup and the ``ping``, ``iperf``, ``wget``,
+``renew`` and ``netdb`` commands. RX buffers are DTCM I/O buffers (zero
+copy), hot network code runs from ITCM, and the D-cache, checksum offload,
+interrupt coalescing and a dedicated work queue are enabled. See
+:ref:`Ethernet <rzv2h-rdk-ethernet>`.
 
 nsh
 ---

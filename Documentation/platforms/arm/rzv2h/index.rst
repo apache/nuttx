@@ -45,6 +45,7 @@ CAN         Yes      CAN-FD on channels 0-5
 QSPI        Yes      xSPI controller in QSPI mode, manual-command transfers only
 RTC         Yes      Calendar, one-shot alarm, periodic wakeup, system clock.
 OpenAMP     Yes      RPTUN/RPMsg transport using shared memory and MHU-B (Mailbox)
+ETHERNET    Yes      Native GBETH0, KSZ9131 PHY over MDIO
 ==========  =======  ============================================================
 
 CLOCK
@@ -95,6 +96,16 @@ Hardware flow control and DMA are not implemented yet.
 
 An SCI channel can be used for UART or for simple I2C (see SCI I2C
 below), but not for both at once.
+
+Ethernet
+--------
+
+The GBETH0 driver provides one Ethernet interface (``eth0``) on CR8_0 with
+the KSZ9131 PHY over MDIO. Both EVK and RDK have a ``netnsh``
+configuration. Linux must not use the same port.
+
+See the Ethernet sections of the :doc:`EVK <boards/rzv2h-evk/index>` and
+:doc:`RDK <boards/rzv2h-rdk/index>` board documents for setup and tests.
 
 GPIO
 ----
