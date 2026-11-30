@@ -106,6 +106,12 @@ board-specific start-up commands. It registers three pins with the GPIO
 driver and has the ``gpio`` example of ``apps/examples/gpio``.
 The I2C bus of the power management unit and the audio codec is ``/dev/i2c0``,
 and the ``i2c`` tool is built in.
+PWM channel 0, which drives the piezo speaker, is ``/dev/pwm0``, and the
+``pwm`` example is built in. It sounds a tone on the speaker::
+
+    nsh> pwm -f 440 -d 50 -t 4
+    pwm_main: starting output with frequency: 440 channel: 1 duty: 00007fff
+    pwm_main: stopping output
 
 ostest
 ------
