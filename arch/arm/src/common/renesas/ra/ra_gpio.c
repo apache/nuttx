@@ -57,6 +57,13 @@
  * Description:
  *   Configure a GPIO pin based on bit-encoded description of the pin.
  *
+ *   cfgset.cfg is written to the pin's PmnPFS register in a single 32-bit
+ *   access: PMR/PSEL/PCR/NCODR/DSCR select the pin's function and drive
+ *   characteristics, while PDR/PODR set its initial direction/output level
+ *   -- PmnPFS.PDR and PmnPFS.PODR are the same physical bits as
+ *   PORTm.PCNTR1's PDR/PODR (RA8M1 User's Manual 19.2.5), so no separate
+ *   PCNTR1 write is needed here.
+ *
  ****************************************************************************/
 
 void ra_configgpio(gpio_pinset_t cfgset)

@@ -22,6 +22,12 @@
 
 set(SRCS ra_start.c ra_clockconfig.c ra_lowputc.c ra_pwm.c)
 
+# The old-generation SCI pair lives in the common layer; ra4 consumes it by path
+# (see common/renesas/ra). ra4 always selects the SCI channels.
+
+list(APPEND SRCS ${NUTTX_DIR}/arch/arm/src/common/renesas/ra/ra_icu.c
+     ${NUTTX_DIR}/arch/arm/src/common/renesas/ra/ra_sci_serial.c)
+
 target_sources(arch PRIVATE ${SRCS})
 
 add_subdirectory(${NUTTX_DIR}/arch/arm/src/common/renesas/ra ra_common)
