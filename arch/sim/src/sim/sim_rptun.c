@@ -25,13 +25,20 @@
  ****************************************************************************/
 
 #include <string.h>
+#include <sys/endian.h>
 
 #include <nuttx/drivers/addrenv.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/rptun/rptun.h>
 #include <nuttx/list.h>
 #include <nuttx/wqueue.h>
+#include <nuttx/virtio/virtio.h>
+#include <nuttx/virtio/virtio-blk.h>
+#include <nuttx/virtio/virtio-ping.h>
+#include <nuttx/virtio/virtio-gpio.h>
+#include <nuttx/virtio/virtio-i2c.h>
 #include <nuttx/virtio/virtio-serial.h>
+#include <nuttx/virtio/virtio-spi.h>
 
 #include "sim_internal.h"
 
@@ -48,7 +55,26 @@
 #define SIM_RPTUN_STATUS_OK          0x02
 #define SIM_RPTUN_STATUS_NEED_RESET  0x04
 
-#define SIM_RPTUN_VIRTIO_NUM         4
+/* Both cores map the same table, so its layout cannot depend on which
+ * frontends this core builds.  Reserve a pair of entries for every vdev
+ * the table can carry.
+ */
+
+#define SIM_RPTUN_VIRTIO_NUM         9
+
+/* The gpio vdev is in the table even where no ioexpander frontend is
+ * built, so it needs a pin count to name.
+ */
+
+#ifndef CONFIG_IOEXPANDER_NPINS
+#  define CONFIG_IOEXPANDER_NPINS    16
+#endif
+
+/* RAM disk the remote core backs the blk vdev with, and its size */
+
+#define SIM_RPTUN_BLK_PATH           "/dev/ram8"
+#define SIM_RPTUN_BLK_NSECTORS       128
+
 #define SIM_RPTUN_RSC_NUM            (2 * SIM_RPTUN_VIRTIO_NUM)
 
 /****************************************************************************
@@ -79,6 +105,33 @@ struct aligned_data(8) sim_rptun_rsc_s
   struct vhost_serial_config_s serial0_config;
   struct fw_rsc_carveout       serial0_carveout;
   char                         serial0_shm[SIM_RPTUN_SHMEM_SIZE];
+  struct fw_rsc_vdev           ping0;
+  struct fw_rsc_vdev_vring     ping0_vring0;
+  struct fw_rsc_vdev_vring     ping0_vring1;
+  struct virtio_ping_config_s  ping0_config;
+  struct fw_rsc_carveout       ping0_carveout;
+  char                         ping0_shm[SIM_RPTUN_SHMEM_SIZE];
+  struct fw_rsc_vdev           blk0;
+  struct fw_rsc_vdev_vring     blk0_vring;
+  struct vhost_blk_config_s    blk0_config;
+  struct fw_rsc_carveout       blk0_carveout;
+  char                         blk0_shm[SIM_RPTUN_SHMEM_SIZE];
+  struct fw_rsc_vdev           gpio0;
+  struct fw_rsc_vdev_vring     gpio0_vring0;
+  struct fw_rsc_vdev_vring     gpio0_vring1;
+  struct vhost_gpio_config_s   gpio0_config;
+  struct fw_rsc_carveout       gpio0_carveout;
+  char                         gpio0_shm[SIM_RPTUN_SHMEM_SIZE];
+  struct fw_rsc_vdev           i2c0;
+  struct fw_rsc_vdev_vring     i2c0_vring;
+  struct vhost_i2c_config_s    i2c0_config;
+  struct fw_rsc_carveout       i2c0_carveout;
+  char                         i2c0_shm[SIM_RPTUN_SHMEM_SIZE];
+  struct fw_rsc_vdev           spi0;
+  struct fw_rsc_vdev_vring     spi0_vring;
+  struct vhost_spi_config_s    spi0_config;
+  struct fw_rsc_carveout       spi0_carveout;
+  char                         spi0_shm[SIM_RPTUN_SHMEM_SIZE];
 };
 
 struct sim_rptun_shmem_s
@@ -282,6 +335,179 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->serial0_carveout.pa    = FW_RSC_U32_ADDR_ANY;
       rsc->serial0_carveout.len   = sizeof(priv->shmem->rsc.serial0_shm);
       memcpy(rsc->serial0_carveout.name, "vdev3buffer", 12);
+
+      /* Virtio Driver 4, VIRTIO_ID_PING.  Two vrings so either side can
+       * initiate, see include/nuttx/virtio/virtio-ping.h.
+       */
+
+      rsc->offset[8]                  = offsetof(struct sim_rptun_rsc_s,
+                                                 ping0);
+      rsc->ping0.type                 = RSC_VDEV;
+      rsc->ping0.id                   = VIRTIO_ID_PING;
+      rsc->ping0.notifyid             = RSC_NOTIFY_ID_ANY;
+      rsc->ping0.dfeatures            = 0;
+      rsc->ping0.config_len           = sizeof(struct virtio_ping_config_s);
+      rsc->ping0.num_of_vrings        = VIRTIO_PING_VQ_NUM;
+      rsc->ping0.reserved[0]          = VIRTIO_DEV_DRIVER;
+      rsc->ping0.reserved[1]          = 0;
+      rsc->ping0_vring0.align         = 8;
+      rsc->ping0_vring0.num           = 8;
+      rsc->ping0_vring0.notifyid      = RSC_NOTIFY_ID_ANY;
+      rsc->ping0_vring0.da            = 0;
+      rsc->ping0_vring1.align         = 8;
+      rsc->ping0_vring1.num           = 8;
+      rsc->ping0_vring1.notifyid      = RSC_NOTIFY_ID_ANY;
+      rsc->ping0_vring1.da            = 0;
+
+      /* The instance name the ping command takes to pick this device */
+
+      strlcpy(rsc->ping0_config.name, "ping0", VIRTIO_PING_NAMELEN);
+
+      /* Virtio Ping0 share memory buffer */
+
+      rsc->offset[9]                  = offsetof(struct sim_rptun_rsc_s,
+                                                 ping0_carveout);
+      rsc->ping0_carveout.type        = RSC_CARVEOUT;
+      rsc->ping0_carveout.da          = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.ping0_shm);
+      rsc->ping0_carveout.pa          = FW_RSC_U32_ADDR_ANY;
+      rsc->ping0_carveout.len         = sizeof(priv->shmem->rsc.ping0_shm);
+      memcpy(rsc->ping0_carveout.name, "vdev4buffer", 12);
+
+      /* Virtio Driver 5, VIRTIO_ID_BLOCK */
+
+      rsc->offset[10]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 blk0);
+      rsc->blk0.type                  = RSC_VDEV;
+      rsc->blk0.id                    = VIRTIO_ID_BLOCK;
+      rsc->blk0.notifyid              = RSC_NOTIFY_ID_ANY;
+      rsc->blk0.dfeatures             = (1 << VIRTIO_BLK_F_BLK_SIZE) |
+                                        (1 << VIRTIO_BLK_F_FLUSH);
+      rsc->blk0.config_len            = sizeof(struct vhost_blk_config_s);
+      rsc->blk0.num_of_vrings         = 1;
+      rsc->blk0.reserved[0]           = VIRTIO_DEV_DRIVER;
+      rsc->blk0.reserved[1]           = 0;
+      rsc->blk0_vring.align           = 8;
+      rsc->blk0_vring.num             = 8;
+      rsc->blk0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
+      rsc->blk0_vring.da              = 0;
+      rsc->blk0_config.config.capacity = SIM_RPTUN_BLK_NSECTORS;
+      rsc->blk0_config.config.blk_size = VIRTIO_BLK_SECTOR_SIZE;
+      strlcpy(rsc->blk0_config.path, SIM_RPTUN_BLK_PATH,
+              sizeof(rsc->blk0_config.path));
+
+      /* Virtio Blk0 share memory buffer */
+
+      rsc->offset[11]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 blk0_carveout);
+      rsc->blk0_carveout.type         = RSC_CARVEOUT;
+      rsc->blk0_carveout.da           = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.blk0_shm);
+      rsc->blk0_carveout.pa           = FW_RSC_U32_ADDR_ANY;
+      rsc->blk0_carveout.len          = sizeof(priv->shmem->rsc.blk0_shm);
+      memcpy(rsc->blk0_carveout.name, "vdev5buffer", 12);
+
+      /* Virtio Driver 6, VIRTIO_ID_GPIO */
+
+      rsc->offset[12]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 gpio0);
+      rsc->gpio0.type                 = RSC_VDEV;
+      rsc->gpio0.id                   = VIRTIO_ID_GPIO;
+      rsc->gpio0.notifyid             = RSC_NOTIFY_ID_ANY;
+      rsc->gpio0.config_len           =
+                                        sizeof(struct vhost_gpio_config_s);
+      rsc->gpio0.reserved[0]          = VIRTIO_DEV_DRIVER;
+      rsc->gpio0.reserved[1]          = 0;
+      rsc->gpio0_vring0.align         = 8;
+      rsc->gpio0_vring0.num           = 8;
+      rsc->gpio0_vring0.notifyid      = RSC_NOTIFY_ID_ANY;
+      rsc->gpio0_vring0.da            = 0;
+      /* The config is located after the vring array, so both rings have
+       * to be spelled out in the table even when the eventq is declined.
+       */
+
+      rsc->gpio0.num_of_vrings        = 2;
+      rsc->gpio0_vring1.align         = 8;
+      rsc->gpio0_vring1.num           = 8;
+      rsc->gpio0_vring1.notifyid      = RSC_NOTIFY_ID_ANY;
+      rsc->gpio0_vring1.da            = 0;
+#ifdef CONFIG_IOEXPANDER_INT_ENABLE
+      rsc->gpio0.dfeatures            = 1 << VIRTIO_GPIO_F_IRQ;
+#endif
+      rsc->gpio0_config.config.ngpio  = htole16(CONFIG_IOEXPANDER_NPINS);
+      rsc->gpio0_config.bus           = 0;
+
+      /* Virtio Gpio0 share memory buffer */
+
+      rsc->offset[13]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 gpio0_carveout);
+      rsc->gpio0_carveout.type        = RSC_CARVEOUT;
+      rsc->gpio0_carveout.da          = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.gpio0_shm);
+      rsc->gpio0_carveout.pa          = FW_RSC_U32_ADDR_ANY;
+      rsc->gpio0_carveout.len         = sizeof(priv->shmem->rsc.gpio0_shm);
+      memcpy(rsc->gpio0_carveout.name, "vdev6buffer", 12);
+
+      /* Virtio Driver 7, VIRTIO_ID_I2C_ADAPTER */
+
+      rsc->offset[14]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 i2c0);
+      rsc->i2c0.type                  = RSC_VDEV;
+      rsc->i2c0.id                    = VIRTIO_ID_I2C_ADAPTER;
+      rsc->i2c0.notifyid              = RSC_NOTIFY_ID_ANY;
+      rsc->i2c0.dfeatures             = 1UL <<
+                                        VIRTIO_I2C_F_ZERO_LENGTH_REQUEST;
+      rsc->i2c0.config_len            = sizeof(struct vhost_i2c_config_s);
+      rsc->i2c0.num_of_vrings         = 1;
+      rsc->i2c0.reserved[0]           = VIRTIO_DEV_DRIVER;
+      rsc->i2c0.reserved[1]           = 0;
+      rsc->i2c0_vring.align           = 8;
+      rsc->i2c0_vring.num             = 8;
+      rsc->i2c0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
+      rsc->i2c0_vring.da              = 0;
+      strlcpy(rsc->i2c0_config.path, "/dev/i2c0",
+              sizeof(rsc->i2c0_config.path));
+
+      /* Virtio I2c0 share memory buffer */
+
+      rsc->offset[15]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 i2c0_carveout);
+      rsc->i2c0_carveout.type         = RSC_CARVEOUT;
+      rsc->i2c0_carveout.da           = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.i2c0_shm);
+      rsc->i2c0_carveout.pa           = FW_RSC_U32_ADDR_ANY;
+      rsc->i2c0_carveout.len          = sizeof(priv->shmem->rsc.i2c0_shm);
+      memcpy(rsc->i2c0_carveout.name, "vdev7buffer", 12);
+
+      /* Virtio Driver 8, VIRTIO_ID_SPI */
+
+      rsc->offset[16]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 spi0);
+      rsc->spi0.type                  = RSC_VDEV;
+      rsc->spi0.id                    = VIRTIO_ID_SPI;
+      rsc->spi0.notifyid              = RSC_NOTIFY_ID_ANY;
+      rsc->spi0.config_len            = sizeof(struct vhost_spi_config_s);
+      rsc->spi0.num_of_vrings         = 1;
+      rsc->spi0.reserved[0]           = VIRTIO_DEV_DRIVER;
+      rsc->spi0.reserved[1]           = 0;
+      rsc->spi0_vring.align           = 8;
+      rsc->spi0_vring.num             = 8;
+      rsc->spi0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
+      rsc->spi0_vring.da              = 0;
+      rsc->spi0_config.config.cs_max_number = 1;
+      strlcpy(rsc->spi0_config.path, "/dev/spi0",
+              sizeof(rsc->spi0_config.path));
+
+      /* Virtio Spi0 share memory buffer */
+
+      rsc->offset[17]                 = offsetof(struct sim_rptun_rsc_s,
+                                                 spi0_carveout);
+      rsc->spi0_carveout.type         = RSC_CARVEOUT;
+      rsc->spi0_carveout.da           = offsetof(struct sim_rptun_shmem_s,
+                                                 rsc.spi0_shm);
+      rsc->spi0_carveout.pa           = FW_RSC_U32_ADDR_ANY;
+      rsc->spi0_carveout.len          = sizeof(priv->shmem->rsc.spi0_shm);
+      memcpy(rsc->spi0_carveout.name, "vdev8buffer", 12);
 
       priv->shmem->base           = (uintptr_t)priv->shmem;
 
