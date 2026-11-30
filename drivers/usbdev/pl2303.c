@@ -696,6 +696,14 @@ static int usbclass_sndpacket(FAR struct pl2303_dev_s *priv)
             {
               usbtrace(TRACE_CLSERROR(USBSER_TRACEERR_SUBMITFAIL),
                        (uint16_t) - ret);
+
+              if (req->priv != NULL)
+                {
+                  req->priv = NULL;
+                  sq_addlast((FAR sq_entry_t *)reqcontainer, &priv->reqlist);
+                  priv->nwrq++;
+                }
+
               break;
             }
         }
@@ -1386,6 +1394,7 @@ static void usbclass_wrcomplete(FAR struct usbdev_ep_s *ep,
 
   priv         = (FAR struct pl2303_dev_s *)ep->priv;
   reqcontainer = (FAR struct pl2303_req_s *)req->priv;
+  req->priv    = NULL;
 
   /* Return the write request to the free list */
 
