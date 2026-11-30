@@ -159,6 +159,8 @@ vbuf_container_t *video_framebuff_get_container(video_framebuff_t *fbuf)
     {
       fbuf->vbuf_empty = ret->next;
       ret->next        = NULL;
+      ret->rearmed     = false;
+      ret->holds       = 0;
     }
 
   nxmutex_unlock(&fbuf->lock_empty);
@@ -307,6 +309,82 @@ vbuf_container_t *video_framebuff_dq_valid_container(video_framebuff_t *fbuf)
   return ret;
 }
 
+/* Dequeue the oldest completed buffer into @p buf.  A container the driver
+ * has again stays in the ring, as the frame in flight it stands for; the
+ * application returns it with video_framebuff_release_held().
+ */
+
+bool video_framebuff_dequeue(video_framebuff_t *fbuf,
+                             struct v4l2_buffer *buf)
+{
+  vbuf_container_t *top;
+  vbuf_container_t *freed = NULL;
+  irqstate_t flags;
+  bool ret = false;
+
+  flags = spin_lock_irqsave(&fbuf->lock_queue);
+  top = fbuf->vbuf_top;
+  if (top != NULL && top != fbuf->vbuf_next)
+    {
+      memcpy(buf, &top->buf, sizeof(struct v4l2_buffer));
+      if (fbuf->mode == V4L2_BUF_MODE_RING &&
+          (top->rearmed || top->holds > 0))
+        {
+          top->holds++;
+          fbuf->vbuf_top  = top->next;
+          fbuf->vbuf_tail = fbuf->vbuf_tail->next;
+        }
+      else
+        {
+          freed = dequeue_vbuf_unsafe(fbuf);
+        }
+
+      ret = true;
+    }
+
+  spin_unlock_irqrestore(&fbuf->lock_queue, flags);
+
+  if (freed != NULL)
+    {
+      video_framebuff_free_container(fbuf, freed);
+    }
+
+  return ret;
+}
+
+/* The application queues buffer @p index back; true if its container is
+ * still in the ring because of video_framebuff_dequeue().
+ */
+
+bool video_framebuff_release_held(video_framebuff_t *fbuf, uint32_t index)
+{
+  vbuf_container_t *curr;
+  vbuf_container_t *start;
+  irqstate_t flags;
+  bool ret = false;
+
+  flags = spin_lock_irqsave(&fbuf->lock_queue);
+  if (fbuf->vbuf_top != NULL && fbuf->mode == V4L2_BUF_MODE_RING)
+    {
+      curr = start = fbuf->vbuf_top;
+      do
+        {
+          if (curr->buf.index == index && curr->holds > 0)
+            {
+              curr->holds--;
+              ret = true;
+              break;
+            }
+
+          curr = curr->next;
+        }
+      while (curr != NULL && curr != start);
+    }
+
+  spin_unlock_irqrestore(&fbuf->lock_queue, flags);
+  return ret;
+}
+
 vbuf_container_t *
 video_framebuff_get_vacant_container(video_framebuff_t *fbuf)
 {
@@ -345,15 +423,14 @@ vbuf_container_t *video_framebuff_push_inflight(video_framebuff_t *fbuf,
 
       if (ret != NULL)
         {
-          /* RING mode: take the oldest undequeued buffer out of the
-           * dequeueable range before handing it out, as capture_done()
-           * does for vbuf_next.
+          /* RING mode: the oldest undequeued buffer is used again.  The
+           * driver writes it only after the frames in flight before it,
+           * so it stays dequeueable until capture_done() reaches it.
            */
 
           if (fbuf->inflight > 0 && ret == fbuf->vbuf_top)
             {
-              fbuf->vbuf_top  = fbuf->vbuf_top->next;
-              fbuf->vbuf_tail = fbuf->vbuf_tail->next;
+              ret->rearmed = true;
             }
 
           fbuf->inflight++;
@@ -376,6 +453,7 @@ void video_framebuff_capture_done(video_framebuff_t *fbuf)
           fbuf->inflight--;
         }
 
+      fbuf->vbuf_next->rearmed = false;
       fbuf->vbuf_next = fbuf->vbuf_next->next;
       if (fbuf->vbuf_next == fbuf->vbuf_top)  /* RING mode case. */
         {
