@@ -72,12 +72,7 @@
 
 uint32_t *jz4780_decodeirq(uint32_t *regs)
 {
-  struct tcb_s **running_task = &g_running_tasks[this_cpu()];
-
-  if (*running_task != NULL)
-    {
-      mips_copystate((*running_task)->xcp.regs, regs);
-    }
+  struct tcb_s *tcb = this_task();
 
   unsigned int source = getreg32(ICPR0);
   unsigned int source1 = getreg32(ICPR1);
@@ -142,23 +137,9 @@ uint32_t *jz4780_decodeirq(uint32_t *regs)
       /* Deliver the IRQ */
 
       irq_dispatch(irq, regs);
+      tcb = this_task();
     }
 
-  /* If a context switch occurred while processing the interrupt then
-   * g_current_regs may have change value.  If we return any value different
-   * from the input regs, then the lower level will know that a context
-   * switch occurred during interrupt processing.
-   */
-
-  regs = up_current_regs();
-
-  /* Record the task that will run when the interrupt returns.  Its state
-   * is saved to its TCB on the next interrupt entry (see above).
-   */
-
-  *running_task = this_task();
-
-#if defined(CONFIG_ARCH_FPU) || defined(CONFIG_ARCH_ADDRENV)
   /* Check for a context switch.  If a context switch occurred, then
    * g_current_regs will have a different value than it did on entry.  If an
    * interrupt level context switch has occurred, then restore the floating
@@ -168,6 +149,8 @@ uint32_t *jz4780_decodeirq(uint32_t *regs)
 
   if (regs != up_current_regs())
     {
+      struct tcb_s **running_task = &g_running_tasks[this_cpu()];
+
 #ifdef CONFIG_ARCH_FPU
       /* Restore floating point registers */
 
@@ -181,10 +164,20 @@ uint32_t *jz4780_decodeirq(uint32_t *regs)
        * thread at the head of the ready-to-run list.
        */
 
-      (void)group_addrenv(NULL);
+      addrenv_switch(tcb);
+      tcb = this_task();
 #endif
+
+      /* Update scheduler parameters. */
+
+      nxsched_switch_context(*running_task, tcb);
+
+      /* Record the new "running" task when context switch occurred.
+       */
+
+      *running_task = tcb;
+      regs = up_current_regs();
     }
-#endif
 
   up_set_current_regs(NULL);
   board_autoled_off(LED_INIRQ);
