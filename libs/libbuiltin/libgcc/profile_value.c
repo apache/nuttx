@@ -63,9 +63,17 @@ static spinlock_t gcov_kvp_pool_lock = SP_UNLOCKED;
  * Recommendation:
  *    Consider using Clang/LLVM PGO instead, as Clang does not rely on global
  *    variable for indirect call profiling, avoiding these concurrency issues
+ *
+ * The definition must match the references that GCC generates.  The host
+ * GCC that builds the simulator is configured with --enable-tls, so its
+ * instrumented code accesses the variable as thread-local.
  */
 
+#ifdef CONFIG_ARCH_SIM
+__thread struct indirect_call_tuple __gcov_indirect_call;
+#else
 struct indirect_call_tuple __gcov_indirect_call;
+#endif
 gcov_type __gcov_time_profiler_counter;
 
 /****************************************************************************
