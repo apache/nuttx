@@ -20,20 +20,13 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_ARM_SRC_RA_HARDWARE_RA_MEMORYMAP_H
-#define __ARCH_ARM_SRC_RA_HARDWARE_RA_MEMORYMAP_H
+#ifndef __ARCH_ARM_SRC_RA4_HARDWARE_RA_MEMORYMAP_H
+#define __ARCH_ARM_SRC_RA4_HARDWARE_RA_MEMORYMAP_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-#include "chip.h"
+#include "renesas/ra/hardware/ra_memorymap.h"
 
-#if defined(CONFIG_RA4M1_FAMILY)
-#  include "hardware/ra4m1_memorymap.h"
-#else
-#  error "Unsupported RA memory map"
-#endif
-
-#endif /* __ARCH_ARM_SRC_RA_HARDWARE_RA_MEMORYMAP_H */
+#endif /* __ARCH_ARM_SRC_RA4_HARDWARE_RA_MEMORYMAP_H */
