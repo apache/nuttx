@@ -290,6 +290,10 @@ int esp32s3_bringup(void)
   #endif /* CONFIG_ESPRESSIF_SPI_BITBANG */
 #endif /* CONFIG_ESP32S3_SPI && CONFIG_SPI_DRIVER*/
 
+#if defined(CONFIG_ESP32S3_SPI) && defined(CONFIG_RPMSG_PORT_SPI_SLAVE)
+  esp32s3_rpmsg_initialize();
+#endif
+
 #if defined(CONFIG_ESPRESSIF_EFUSE)
   ret = esp_efuse_initialize("/dev/efuse");
   if (ret < 0)

@@ -54,4 +54,8 @@ if(CONFIG_LCD_ST7735)
   list(APPEND SRCS esp32s3_st7735.c)
 endif()
 
+if(CONFIG_RPMSG)
+  list(APPEND SRCS esp32s3_rpmsg.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
