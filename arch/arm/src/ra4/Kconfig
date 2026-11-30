@@ -84,22 +84,6 @@ config RA4M1_FAMILY
 
 menu "RA4M1 Peripheral Support"
 
-config RA_HAVE_SCI0_UART
-	bool
-	default n
-
-config RA_HAVE_SCI1_UART
-	bool
-	default n
-
-config RA_HAVE_SCI2_UART
-	bool
-	default n
-
-config RA_HAVE_SCI9_UART
-	bool
-	default n
-
 config RA_HAVE_GPT0
 	bool
 	default n

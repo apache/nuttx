@@ -31,7 +31,5 @@ include common/renesas/ra/Make.defs
 
 CHIP_CSRCS += ra_start.c
 CHIP_CSRCS += ra_clockconfig.c
-CHIP_CSRCS += ra_icu.c
-CHIP_CSRCS += ra_serial.c
 CHIP_CSRCS += ra_lowputc.c
 CHIP_CSRCS += ra_pwm.c

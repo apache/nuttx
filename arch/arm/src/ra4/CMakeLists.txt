@@ -20,13 +20,7 @@
 #
 # ##############################################################################
 
-set(SRCS
-    ra_start.c
-    ra_serial.c
-    ra_clockconfig.c
-    ra_lowputc.c
-    ra_icu.c
-    ra_pwm.c)
+set(SRCS ra_start.c ra_clockconfig.c ra_lowputc.c ra_pwm.c)
 
 target_sources(arch PRIVATE ${SRCS})
 
