@@ -166,6 +166,7 @@ static uint32_t llvm_get_num_value_sites_rt(FAR const void *r, uint32_t vk)
 {
   const FAR llvm_value_prof_runtime_record *record =
     (FAR llvm_value_prof_runtime_record *)r;
+
   return record->data->num_value_sites[vk];
 }
 
@@ -195,6 +196,7 @@ static uint32_t llvm_get_num_value_data_for_site_rt(FAR const void *r,
 {
   FAR const llvm_value_prof_runtime_record *record =
       (FAR const llvm_value_prof_runtime_record *)r;
+
   return record->site_count_array[vk][s];
 }
 
@@ -215,6 +217,7 @@ llvm_init_value_prof_runtime_record(FAR const __llvm_profile_data *data,
   for (i = 0; i <= IPVK_LAST; i++)
     {
       uint16_t n = data->num_value_sites[i];
+
       if (!n)
         {
           continue;
@@ -230,6 +233,7 @@ llvm_init_value_prof_runtime_record(FAR const __llvm_profile_data *data,
           uint32_t c = 0;
           FAR llvm_value_prof_node *site =
               nodes ? llvm_rt_record.node_kind[i][j] : NULL;
+
           while (site)
             {
               c++;
@@ -291,6 +295,7 @@ llvm_get_value_prof_data_size(FAR llvm_value_prof_record_closure *closure)
   for (kind = IPVK_FIRST; kind <= IPVK_LAST; kind++)
     {
       uint32_t num_value_sites = closure->get_num_value_sites(record, kind);
+
       if (!num_value_sites)
         {
           continue;
@@ -410,6 +415,7 @@ static FAR llvm_value_prof_node *llvm_allocate_one_node(void)
     {
       FAR llvm_value_prof_node * rs =
         calloc(1, sizeof(llvm_value_prof_node));
+
       return rs;
     }
 
@@ -587,6 +593,7 @@ void __llvm_profile_instrument_target(uint64_t target_value, FAR void *data,
 
   bool success = 0;
   intptr_t expected = 0;
+
   if (!value_counters[counter_index])
     {
       success = atomic_compare_exchange_strong(
@@ -621,5 +628,6 @@ void __llvm_profile_instrument_memop(uint64_t target_value, FAR void *data,
                                      uint32_t counter_index)
 {
   const uint64_t rep_value = llvm_get_memop_size_bucket(target_value);
+
   __llvm_profile_instrument_target(rep_value, data, counter_index);
 }
