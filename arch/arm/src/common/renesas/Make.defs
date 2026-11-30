@@ -36,6 +36,24 @@ endif
 
 HAL_RENESAS_DIR = common$(DELIM)renesas$(DELIM)$(HAL_RENESAS_REPO)
 
+# When the nxtmpdir storage folder exists, keep one clone of the HAL there
+# and link it into the build tree, so that it is not fetched again after a
+# distclean.  The stored clone is removed and fetched again when it does not
+# contain the pinned commit.
+
+HAL_RENESAS_STORAGETMP = $(if $(wildcard $(NXTMPDIR)/.*),y,)
+
+ifeq ($(HAL_RENESAS_STORAGETMP),y)
+define CLONE_HAL_RENESAS_REPO
+	$(call CHECK_COMMITSHA,$(NXTMPDIR)/$(HAL_RENESAS_REPO),$(HAL_RENESAS_VERSION))
+	$(call CLONE,$(HAL_RENESAS_URL),$(HAL_RENESAS_DIR),$(NXTMPDIR)/$(HAL_RENESAS_REPO))
+endef
+else
+define CLONE_HAL_RENESAS_REPO
+	$(call CLONE,$(HAL_RENESAS_URL),$(HAL_RENESAS_DIR))
+endef
+endif
+
 # Only fetch the paths needed by NuttX and the RZ/V family
 
 HAL_RENESAS_SPARSE = /nuttx /drivers/rz/fsp/inc /drivers/rz/fsp/src/rzv
@@ -46,9 +64,11 @@ HAL_RENESAS_SPARSE += '!/nuttx/rz/rz_cfg/fsp_cfg/bsp/rz[agnt]*'
 
 $(HAL_RENESAS_DIR):
 	$(Q) echo "Cloning HAL Renesas"
-	$(Q) git clone --quiet --no-checkout $(HAL_RENESAS_URL) $(HAL_RENESAS_DIR)
+	$(Q) $(call CLONE_HAL_RENESAS_REPO)
 	$(Q) git -C $(HAL_RENESAS_DIR) sparse-checkout set --no-cone $(HAL_RENESAS_SPARSE)
 	$(Q) git -C $(HAL_RENESAS_DIR) checkout --quiet $(HAL_RENESAS_VERSION)
+
+# Re-clone when the pinned commit is not part of the existing checkout
 
 hal_renesas_check:
 	$(Q) $(call CHECK_COMMITSHA,$(HAL_RENESAS_DIR),$(HAL_RENESAS_VERSION))

@@ -69,3 +69,7 @@ endif
 ifeq ($(CONFIG_RZV2H_RPTUN),y)
 CHIP_CSRCS += rzv2h_rptun.c
 endif
+
+ifeq ($(CONFIG_RZV2H_GBETH),y)
+CHIP_CSRCS += rzv2h_gbeth.c
+endif
