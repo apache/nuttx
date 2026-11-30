@@ -1,6 +1,8 @@
 /****************************************************************************
  * libs/libbuiltin/libgcc/profile_value.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -479,6 +481,7 @@ void __gcov_interval_profiler(FAR gcov_type *counters, gcov_type value,
                               int start, unsigned steps)
 {
   gcov_type delta = value - start;
+
   if (delta < 0)
     {
       counters[steps + 1]++;
@@ -498,6 +501,7 @@ void __gcov_interval_profiler_atomic(FAR atomic_ulong *counters,
                                      int start, unsigned steps)
 {
   gcov_type delta = value - start;
+
   if (delta < 0)
     {
       atomic_fetch_add(&counters[steps + 1], 1);
