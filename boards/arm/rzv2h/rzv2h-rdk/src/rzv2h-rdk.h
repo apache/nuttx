@@ -36,6 +36,23 @@
 
 #define LED_DRIVER_PATH "/dev/userleds"
 
+#ifdef CONFIG_RZV2H_GBETH
+/****************************************************************************
+ * Name: board_gbeth_initialize
+ *
+ * Description:
+ *   Set up the GBETH0 pins, then register the GBETH0 driver and the 'eth0'
+ *   network device with the board PHY configuration.  The driver sets up
+ *   the clocks, reset and interrupt routing itself.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int board_gbeth_initialize(void);
+#endif
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

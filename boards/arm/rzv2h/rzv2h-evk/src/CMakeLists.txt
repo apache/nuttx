@@ -57,6 +57,10 @@ endif()
 
 # Peripheral driver initialization
 
+if(CONFIG_RZV2H_GBETH)
+  list(APPEND SRCS rzv2h_gbeth.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 # Set linker script based on core configuration
