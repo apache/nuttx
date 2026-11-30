@@ -48,7 +48,7 @@
  * overridden with CONFIG_N32H7_FLASH_OVERRIDE_x
  */
 
-#if defined (CONFIG_ARCH_CHIP_N32H762II)
+#if defined (CONFIG_ARCH_CHIP_N32H762II) || defined (CONFIG_ARCH_CHIP_N32H765ZI)
 #else
 #  error N32 H7 chip not identified
 #endif
