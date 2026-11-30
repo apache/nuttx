@@ -23,13 +23,11 @@
 set(SRCS
     ra_start.c
     ra_serial.c
-    ra_timerisr.c
     ra_clockconfig.c
-    ra_irq.c
     ra_lowputc.c
     ra_icu.c
-    ra_gpio.c
-    ra_allocateheap.c
     ra_pwm.c)
 
 target_sources(arch PRIVATE ${SRCS})
+
+add_subdirectory(${NUTTX_DIR}/arch/arm/src/common/renesas/ra ra_common)

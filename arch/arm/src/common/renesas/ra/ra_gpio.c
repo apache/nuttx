@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra4/ra_gpio.c
+ * arch/arm/src/common/renesas/ra/ra_gpio.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -63,15 +63,15 @@ void ra_configgpio(gpio_pinset_t cfgset)
 {
   uint8_t regval;
 
-  regval = R_PMISC_PWPR_PFSWE;
-  putreg8(0, R_PMISC_PWPR);
-  putreg8(regval, R_PMISC_PWPR);
+  regval = R_PFS_PWPR_PFSWE;
+  putreg8(0, R_PFS_PWPR);
+  putreg8(regval, R_PFS_PWPR);
 
   putreg32(cfgset.cfg, R_PFS(cfgset.port, cfgset.pin));
 
-  regval = R_PMISC_PWPR_B0WI;
-  putreg8(0, R_PMISC_PWPR);
-  putreg8(regval, R_PMISC_PWPR);
+  regval = R_PFS_PWPR_B0WI;
+  putreg8(0, R_PFS_PWPR);
+  putreg8(regval, R_PFS_PWPR);
 }
 
 /****************************************************************************
