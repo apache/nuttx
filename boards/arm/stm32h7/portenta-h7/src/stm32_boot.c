@@ -32,6 +32,8 @@
 #include <arch/board/board.h>
 
 #include "arm_internal.h"
+#include "stm32_gpio.h"
+#include "stm32_pwr.h"
 #include "stm32_start.h"
 #include "portenta-h7.h"
 
@@ -52,6 +54,75 @@
 
 void stm32_boardinitialize(void)
 {
+#ifdef CONFIG_STM32_BKPSRAM
+  /* Allow writes to the backup SRAM (.bbram section) */
+
+  stm32_pwr_enablebkp(true);
+#endif
+
+#ifdef CONFIG_STM32_ETHMAC
+  /* Release the Ethernet PHY from reset */
+
+  stm32_configgpio(GPIO_ETH_RESET);
+#endif
+
+#ifdef CONFIG_PORTENTAH7_MACHINE_CONTROL
+  /* Serial transceiver: enabled, mode from Kconfig, no slew limit.  The
+   * receiver (RE#) is always on, DE is the RS-485 direction pin.
+   */
+
+#  ifdef CONFIG_PORTENTAH7_PMC_SERIAL_TERM
+  stm32_configgpio(GPIO_PMC_SP335_TERM(1));
+  stm32_configgpio(GPIO_PMC_SP335_TXTERM(1));
+#  else
+  stm32_configgpio(GPIO_PMC_SP335_TERM(0));
+  stm32_configgpio(GPIO_PMC_SP335_TXTERM(0));
+#  endif
+#  ifdef CONFIG_PORTENTAH7_PMC_SERIAL_RS232
+  stm32_configgpio(GPIO_PMC_SP335_485(0));
+  stm32_configgpio(GPIO_PMC_SP335_HALF(0));
+#  elif defined(CONFIG_PORTENTAH7_PMC_SERIAL_RS485_HALF)
+  stm32_configgpio(GPIO_PMC_SP335_485(1));
+  stm32_configgpio(GPIO_PMC_SP335_HALF(1));
+#  else
+  stm32_configgpio(GPIO_PMC_SP335_485(1));
+  stm32_configgpio(GPIO_PMC_SP335_HALF(0));
+#  endif
+  stm32_configgpio(GPIO_PMC_SP335_SLEW(1));
+  stm32_configgpio(GPIO_PMC_SP335_RE(0));
+#  ifdef CONFIG_PORTENTAH7_PMC_SERIAL_RS485_FULL
+  stm32_configgpio(GPIO_PMC_SP335_DE(1));
+#  else
+  stm32_configgpio(GPIO_PMC_SP335_DE(0));
+#  endif
+  stm32_configgpio(GPIO_PMC_SP335_SHDN(1));
+
+#  ifdef CONFIG_STM32_FDCAN1
+  /* CAN transceiver out of standby */
+
+  stm32_configgpio(GPIO_PMC_CAN_STB);
+#  endif
+
+  /* Keep the carrier digital outputs off until the drivers are up */
+
+  stm32_configgpio(GPIO_PMC_DOUT0);
+  stm32_configgpio(GPIO_PMC_DOUT1);
+  stm32_configgpio(GPIO_PMC_DOUT2);
+  stm32_configgpio(GPIO_PMC_DOUT3);
+  stm32_configgpio(GPIO_PMC_DOUT4);
+  stm32_configgpio(GPIO_PMC_DOUT5);
+  stm32_configgpio(GPIO_PMC_DOUT6);
+  stm32_configgpio(GPIO_PMC_DOUT7);
+  stm32_configgpio(GPIO_PMC_DOUT_LATCH);
+  stm32_configgpio(GPIO_PMC_PDOUT_LATCH);
+#endif
+
+#ifdef CONFIG_STM32_SPI
+  /* Configure SPI chip selects */
+
+  stm32_spidev_initialize();
+#endif
+
 #ifdef CONFIG_ARCH_LEDS
   /* Configure on-board LEDs if LED support has been selected. */
 

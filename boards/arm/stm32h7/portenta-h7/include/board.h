@@ -315,6 +315,11 @@
 #define GPIO_UART4_TX  (GPIO_UART4_TX_2)  /* PA0 */
 #define GPIO_UART4_RX  (GPIO_UART4_RX_7)  /* PI9 */
 
+/* Machine Control SP335 driver enable (DE), high = transmit */
+
+#define GPIO_UART4_RS485_DIR (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
+                              GPIO_OUTPUT_CLEAR | GPIO_PORTI | GPIO_PIN13)
+
 /* USART1 (Portenta UART1, Arduino connector) */
 
 #define GPIO_USART1_RX (GPIO_USART1_RX_2) /* PA10 */
@@ -330,10 +335,36 @@
 #define GPIO_I2C3_SDA  (GPIO_I2C3_SDA_2)  /* PH8 (J1-44) */
 #define GPIO_I2C3_SCL  (GPIO_I2C3_SCL_2)  /* PH7 (J1-46) */
 
+/* SPI2 (Machine Control temperature probes) */
+
+#define GPIO_SPI2_SCK  (GPIO_SPI2_SCK_6)  /* PI1 */
+#define GPIO_SPI2_MISO (GPIO_SPI2_MISO_2) /* PC2 */
+#define GPIO_SPI2_MOSI (GPIO_SPI2_MOSI_3) /* PC3 */
+
+/* Machine Control analog outputs (PWM into a low-pass filter).
+ * AO2 (PG7) has only HRTIM and is not supported.
+ */
+
+#define GPIO_TIM1_CH1OUT  (GPIO_TIM1_CH1OUT_3 | GPIO_SPEED_50MHz) /* PK1, AO1 */
+#define GPIO_TIM1_CH2OUT  (GPIO_TIM1_CH2OUT_3 | GPIO_SPEED_50MHz) /* PJ11, AO0 */
+#define GPIO_TIM3_CH2OUT  (GPIO_TIM3_CH2OUT_3 | GPIO_SPEED_50MHz) /* PC7, AO3 */
+
 /* CAN1 */
 
-#define GPIO_FDCAN1_TX (GPIO_FDCAN1_TX_4)  /* PH13 (J1-49) */
-#define GPIO_FDCAN1_RX (GPIO_FDCAN1_RX_2)  /* PB8 (J1-51) */
+#define GPIO_CAN1_TX   (GPIO_CAN1_TX_4 | GPIO_SPEED_50MHz) /* PH13 (J1-49) */
+#define GPIO_CAN1_RX   (GPIO_CAN1_RX_2 | GPIO_SPEED_50MHz) /* PB8 (J1-51) */
+
+/* Ethernet (LAN8742A, RMII, 50 MHz REF_CLK from the PHY) */
+
+#define GPIO_ETH_RMII_TXD0    (GPIO_ETH_RMII_TXD0_2 | GPIO_SPEED_100MHz)    /* PG13 */
+#define GPIO_ETH_RMII_TXD1    (GPIO_ETH_RMII_TXD1_2 | GPIO_SPEED_100MHz)    /* PG12 */
+#define GPIO_ETH_RMII_TX_EN   (GPIO_ETH_RMII_TX_EN_2 | GPIO_SPEED_100MHz)   /* PG11 */
+#define GPIO_ETH_MDC          (GPIO_ETH_MDC_0 | GPIO_SPEED_100MHz)          /* PC1 */
+#define GPIO_ETH_MDIO         (GPIO_ETH_MDIO_0 | GPIO_SPEED_100MHz)         /* PA2 */
+#define GPIO_ETH_RMII_RXD0    (GPIO_ETH_RMII_RXD0_0 | GPIO_SPEED_100MHz)    /* PC4 */
+#define GPIO_ETH_RMII_RXD1    (GPIO_ETH_RMII_RXD1_0 | GPIO_SPEED_100MHz)    /* PC5 */
+#define GPIO_ETH_RMII_CRS_DV  (GPIO_ETH_RMII_CRS_DV_0 | GPIO_SPEED_100MHz)  /* PA7 */
+#define GPIO_ETH_RMII_REF_CLK (GPIO_ETH_RMII_REF_CLK_0 | GPIO_SPEED_100MHz) /* PA1 */
 
 /* OTG HS, external ULPI PHY (USB-C):
  *   CK=PA5 D0=PA3 D1=PB0 D2=PB1 D3=PB10 D4=PB11 D5=PB12 D6=PB13 D7=PB5

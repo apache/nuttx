@@ -31,6 +31,7 @@
 #include <errno.h>
 
 #include "stm32_i2c.h"
+#include "stm32_wdg.h"
 
 #include <arch/board/board.h>
 
@@ -123,6 +124,81 @@ int stm32_bringup(void)
 
 #if defined(CONFIG_I2C) && defined(CONFIG_SYSTEM_I2CTOOL)
   stm32_i2ctool();
+#endif
+
+#ifdef CONFIG_STM32_IWDG
+  /* Initialize the watchdog timer */
+
+  stm32_iwdginitialize("/dev/watchdog0", STM32_LSI_FREQUENCY);
+#endif
+
+#if defined(CONFIG_PORTENTAH7_MACHINE_CONTROL) && defined(CONFIG_RTC_PCF8563)
+  ret = stm32_pcf8563_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_pcf8563_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
+#if defined(CONFIG_STM32_FDCAN_CHARDRIVER) && defined(CONFIG_STM32_FDCAN1)
+  ret = stm32_can_setup(1);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register FDCAN1: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_SENSORS_QENCODER) && \
+    defined(CONFIG_PORTENTAH7_MACHINE_CONTROL)
+  ret = stm32_qencoder_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_qencoder_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
+#if defined(CONFIG_PWM) && defined(CONFIG_PORTENTAH7_MACHINE_CONTROL)
+  ret = stm32_pwm_setup();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_pwm_setup() failed: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_ADC) && defined(CONFIG_PORTENTAH7_MACHINE_CONTROL)
+  ret = stm32_adc_setup();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_adc_setup() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_PORTENTAH7_PMC_TEMP_RTD
+  ret = stm32_temp_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_temp_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_DEV_GPIO) && defined(CONFIG_PORTENTAH7_MACHINE_CONTROL)
+  ret = stm32_gpio_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_gpio_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_PORTENTAH7_MACHINE_CONTROL) && \
+    defined(CONFIG_IOEXPANDER_TCA64XX) && defined(CONFIG_GPIO_LOWER_HALF)
+  ret = stm32_tca64xx_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_tca64xx_initialize() failed: %d\n",
+             ret);
+    }
 #endif
 
 #ifdef CONFIG_FS_PROCFS

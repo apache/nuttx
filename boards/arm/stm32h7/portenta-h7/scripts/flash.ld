@@ -148,6 +148,15 @@ SECTIONS
         _sram4_heap_start = ABSOLUTE(.);
     } > sram4
 
+    /* Backup SRAM, kept across resets.  Static data with
+     * locate_data(".bbram") is not initialized at boot.
+     */
+
+    .bbram (NOLOAD) :
+    {
+        *(.bbram)
+    } > bbram
+
     /* Stabs debugging sections. */
 
     .stab 0 : { *(.stab) }

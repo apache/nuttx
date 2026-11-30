@@ -39,4 +39,99 @@ config PORTENTAH7_ARDUINO_BOOTLOADER
 		BOARDIOC_SOFTRESETCAUSE_ENTER_BOOTLOADER enters the bootloader
 		DFU mode.
 
+config PORTENTAH7_MACHINE_CONTROL
+	bool "Portenta Machine Control carrier"
+	default n
+	---help---
+		Support for the Arduino Portenta Machine Control (AKX00032)
+		carrier board.  USART1 pins (PA9/PA10) are RS485 control lines
+		on this carrier, so USART1 must not be enabled.
+
+if PORTENTAH7_MACHINE_CONTROL
+
+choice
+	prompt "Machine Control serial transceiver mode"
+	default PORTENTAH7_PMC_SERIAL_RS485_HALF
+	---help---
+		Mode of the SP335 transceiver on UART4 (J5 terminals).
+
+config PORTENTAH7_PMC_SERIAL_RS232
+	bool "RS-232"
+	---help---
+		TXD on J5-4 (TXN 485), RXD on J5-5 (RXP 485).
+
+config PORTENTAH7_PMC_SERIAL_RS485_HALF
+	bool "RS-485 half duplex"
+	select UART4_RS485 if UART4_SERIALDRIVER
+
+config PORTENTAH7_PMC_SERIAL_RS485_FULL
+	bool "RS-485 full duplex / RS-422"
+
+endchoice
+
+choice
+	prompt "Machine Control analog input 0 mode"
+	default PORTENTAH7_PMC_AI0_0_10V
+
+config PORTENTAH7_PMC_AI0_0_10V
+	bool "0-10 V"
+
+config PORTENTAH7_PMC_AI0_4_20MA
+	bool "4-20 mA"
+
+config PORTENTAH7_PMC_AI0_NTC
+	bool "NTC"
+
+endchoice
+
+choice
+	prompt "Machine Control analog input 1 mode"
+	default PORTENTAH7_PMC_AI1_0_10V
+
+config PORTENTAH7_PMC_AI1_0_10V
+	bool "0-10 V"
+
+config PORTENTAH7_PMC_AI1_4_20MA
+	bool "4-20 mA"
+
+config PORTENTAH7_PMC_AI1_NTC
+	bool "NTC"
+
+endchoice
+
+choice
+	prompt "Machine Control analog input 2 mode"
+	default PORTENTAH7_PMC_AI2_0_10V
+
+config PORTENTAH7_PMC_AI2_0_10V
+	bool "0-10 V"
+
+config PORTENTAH7_PMC_AI2_4_20MA
+	bool "4-20 mA"
+
+config PORTENTAH7_PMC_AI2_NTC
+	bool "NTC"
+
+endchoice
+
+config PORTENTAH7_PMC_TEMP_RTD
+	bool "Machine Control PT100 RTD probes"
+	default n
+	depends on SENSORS_MAX31865_UORB
+	---help---
+		The three probe channels as PT100 RTDs on the MAX31865.
+
+config PORTENTAH7_PMC_TEMP_RTD_WIRES
+	int "Machine Control RTD wires"
+	default 3
+	range 2 3
+	depends on PORTENTAH7_PMC_TEMP_RTD
+
+config PORTENTAH7_PMC_SERIAL_TERM
+	bool "Enable RS-485 termination resistors"
+	default n
+	depends on !PORTENTAH7_PMC_SERIAL_RS232
+
+endif # PORTENTAH7_MACHINE_CONTROL
+
 endif # ARCH_BOARD_PORTENTA_H7
