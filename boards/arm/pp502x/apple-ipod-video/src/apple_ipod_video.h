@@ -51,6 +51,21 @@
 int pp502x_dev_gpio_init(void);
 #endif
 
+/****************************************************************************
+ * Name: pp502x_pwm_setup
+ *
+ * Description:
+ *   Initialize PWM and register the PWM device.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_PP502X_PWM
+int pp502x_pwm_setup(void);
+#endif
+
 #endif /* __ASSEMBLY__ */
 
 #endif /* __BOARDS_ARM_PP502X_APPLE_IPOD_VIDEO_SRC_APPLE_IPOD_VIDEO_H */

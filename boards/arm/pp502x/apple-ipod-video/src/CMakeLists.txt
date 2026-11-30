@@ -26,6 +26,10 @@ if(CONFIG_DEV_GPIO)
   list(APPEND SRCS pp502x_gpio.c)
 endif()
 
+if(CONFIG_PP502X_PWM)
+  list(APPEND SRCS pp502x_pwm.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 set_property(GLOBAL PROPERTY LD_SCRIPT "${NUTTX_BOARD_DIR}/scripts/ld.script")
