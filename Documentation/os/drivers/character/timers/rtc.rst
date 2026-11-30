@@ -38,6 +38,45 @@ If the architecture does not provide ``up_rtc_initialize()`` when no
 on-chip RTC driver is enabled, the board must provide it (it can simply
 return ``OK``).
 
+PCF50605
+--------
+
+The NXP PCF50605 is a power management unit with a real-time clock, on I2C
+address ``0x08``.  This driver is for the clock only.
+
+- **Driver**: ``drivers/timers/pcf50605_rtc.c``
+- **Header**: ``include/nuttx/timers/pcf50605_rtc.h``
+- **Configuration**: ``CONFIG_RTC``, ``CONFIG_RTC_DATETIME``,
+  ``CONFIG_RTC_EXTERNAL`` and ``CONFIG_RTC_PCF50605``.
+
+Behavior:
+
+- The chip stores two digits of year, and its leap year logic is only
+  valid for 2000-2099, so only that range is supported.
+  ``up_rtc_settime()`` fails with ``-EINVAL`` for a date outside it and
+  leaves the registers as they are; ``clock_settime()`` does not report
+  that error, so the system time changes and the RTC does not.
+- The chip does not latch its counters during a read.  The driver reads
+  the seven time registers and then the seconds again, and repeats the
+  read if the seconds went back, up to three times before it fails with
+  ``-EIO``.
+- The weekday is calculated from the date; the weekday register is written,
+  and ignored when read.
+- The time is written one register per I2C message, so that the driver
+  works on any I2C controller.  The seconds are read back after the seven
+  writes, and the writes are repeated if they went back, up to three times
+  before it fails with ``-EIO``.
+- ``up_rtc_getdatetime()`` fails with ``-EIO`` if the registers do not hold
+  a time of day or a date.
+- The alarm is not supported.
+
+The board binds the driver with ``pcf50605_rtc_initialize(i2c)`` and then
+calls ``clock_synchronize()``.  ``clock_synchronize(NULL)`` reads the RTC with
+interrupts disabled, so an I2C driver whose timeout counts system ticks
+cannot time out there.  Such a board reads the time with
+``up_rtc_getdatetime()`` first and passes it, converted with ``timegm()``, to
+``clock_synchronize()``.
+
 PCF85063
 --------
 
