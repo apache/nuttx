@@ -177,6 +177,13 @@
 #define R_PMISC_PWPR_B0WI                 (1 <<  7) /* 80: PFSWE Bit Write Disable */
 #define R_PMISC_PWPR_PFSWE                (1 <<  6) /* 40: PFS Register Write Enable */
 
+/* R_PFS_PWPR is the FSP-style name of the same PFS write-protect register */
+
+#define R_PFS_PWPR                        R_PMISC_PWPR
+#define R_PFS_PWPR_OFFSET                 R_PMISC_PWPR_OFFSET
+#define R_PFS_PWPR_B0WI                   R_PMISC_PWPR_B0WI
+#define R_PFS_PWPR_PFSWE                  R_PMISC_PWPR_PFSWE
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
