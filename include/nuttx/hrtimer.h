@@ -97,6 +97,32 @@ typedef struct hrtimer_s
   uint64_t     expired; /* Absolute expiration time (ns) */
 } hrtimer_t;
 
+#ifdef CONFIG_HRTIMER_TREE
+RB_HEAD(hrtimer_tree_s, hrtimer_s);         /* RB-Tree */
+#endif
+
+/* High-resolution timer queue
+ *
+ * Contains all active high-resolution timers sorted by absolute expiration
+ * time, plus the cached earliest timer for O(1) first access.  Each CPU
+ * owns a private queue instance.
+ *
+ * The queue does not embed any lock.  Callers of the queue helpers
+ * (hrtimer_queue_insert, hrtimer_queue_remove and hrtimer_queue_first)
+ * are responsible for providing their own synchronization (e.g.
+ * enter/leave_critical_section).
+ */
+
+typedef struct hrtimer_queue_s
+{
+#ifdef CONFIG_HRTIMER_TREE
+  struct hrtimer_tree_s tree; /* RB-tree of active timers */
+  hrtimer_t            *head; /* Cached earliest expired node */
+#else
+  struct list_node      list; /* Sorted list of active timers */
+#endif
+} hrtimer_queue_t;
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

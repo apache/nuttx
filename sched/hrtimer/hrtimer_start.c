@@ -79,7 +79,7 @@ int hrtimer_start_absolute(FAR hrtimer_t *hrtimer, hrtimer_entry_t func,
 
   if (hrtimer_is_pending(hrtimer))
     {
-      hrtimer_remove(hrtimer);
+      hrtimer_queue_remove(&g_hrtimer_queue, hrtimer);
     }
 
   hrtimer->func    = func;
@@ -87,7 +87,7 @@ int hrtimer_start_absolute(FAR hrtimer_t *hrtimer, hrtimer_entry_t func,
 
   /* Insert the timer into the hrtimer queue. */
 
-  hrtimer_insert(hrtimer);
+  hrtimer_queue_insert(&g_hrtimer_queue, hrtimer);
 
   /* Reprogram the hardware timer only if the earliest expiration changed. */
 
