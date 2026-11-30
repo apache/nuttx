@@ -30,6 +30,10 @@ if(CONFIG_STM32_OTGHS_USBDEV)
   list(APPEND SRCS stm32_usb.c)
 endif()
 
+if(CONFIG_BOARDCTL_RESET)
+  list(APPEND SRCS stm32_reset.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 if(CONFIG_ARCH_CHIP_STM32H7_CORTEXM7)
