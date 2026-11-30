@@ -2696,7 +2696,7 @@ static int capture_qbuf(FAR struct file *filep,
   FAR capture_mng_t *cmng = inode->i_private;
   FAR capture_type_inf_t *type_inf;
   FAR vbuf_container_t *container;
-  FAR vbuf_container_t *queued;
+  FAR vbuf_container_t *queued = NULL;
   enum capture_state_e next_capture_state;
   int ret = OK;
 
@@ -2742,85 +2742,94 @@ static int capture_qbuf(FAR struct file *filep,
       return -EINVAL;
     }
 
-  container = video_framebuff_get_container(&type_inf->bufinf);
-  if (container == NULL)
+  /* A buffer dequeued while the driver already has it again is still in
+   * the ring; queueing it back only gives up the application's claim.
+   */
+
+  if (buf->memory != V4L2_MEMORY_MMAP ||
+      !video_framebuff_release_held(&type_inf->bufinf, buf->index))
     {
-      return -ENOMEM;
-    }
-
-  queued = container;
-  memcpy(&container->buf, buf, sizeof(struct v4l2_buffer));
-  if (buf->memory == V4L2_MEMORY_MMAP)
-    {
-      /* only use userptr inside the container */
-
-      container->buf.length = get_bufsize(&type_inf->fmt[CAPTURE_FMT_MAIN]);
-      container->buf.m.userptr = (unsigned long)(type_inf->bufheap +
-                                 container->buf.length * buf->index);
-    }
-#ifdef CONFIG_DMA_SHARED_BUFFER
-  else if (buf->memory == V4L2_MEMORY_DMABUF)
-    {
-      /* Import dmabuf: get buffer from fd, attach, and map */
-
-      FAR struct capture_dmabuf_s *dbinfo;
-
-      dbinfo = &type_inf->dmabufinf[buf->index];
-
-      /* Release previous import if any */
-
-      capture_dmabuf_release(type_inf, buf->index);
-
-      dbinfo->dmabuf = dma_buf_get(buf->m.fd);
-      if (dbinfo->dmabuf == NULL)
+      container = video_framebuff_get_container(&type_inf->bufinf);
+      if (container == NULL)
         {
-          video_framebuff_free_container(&type_inf->bufinf, container);
-          return -EINVAL;
-        }
-
-      /* The size is only known once the fd is resolved, so this check
-       * cannot move up with the MMAP and USERPTR ones.  A dmabuf smaller
-       * than one frame would hand the lower half a target it may write
-       * past the end of.
-       */
-
-      if (dbinfo->dmabuf->size <
-          get_bufsize(&type_inf->fmt[CAPTURE_FMT_MAIN]))
-        {
-          dma_buf_put(dbinfo->dmabuf);
-          memset(dbinfo, 0, sizeof(*dbinfo));
-          video_framebuff_free_container(&type_inf->bufinf, container);
-          return -EINVAL;
-        }
-
-      dbinfo->attachment = dma_buf_attach(dbinfo->dmabuf);
-      if (dbinfo->attachment == NULL)
-        {
-          dma_buf_put(dbinfo->dmabuf);
-          memset(dbinfo, 0, sizeof(*dbinfo));
-          video_framebuff_free_container(&type_inf->bufinf, container);
           return -ENOMEM;
         }
 
-      dbinfo->dmaaddr = dma_buf_map_attachment(dbinfo->attachment,
-                                               DMA_BIDIRECTIONAL);
-      if (dbinfo->dmaaddr == 0)
+      queued = container;
+      memcpy(&container->buf, buf, sizeof(struct v4l2_buffer));
+      if (buf->memory == V4L2_MEMORY_MMAP)
         {
-          dma_buf_detach(dbinfo->dmabuf, dbinfo->attachment);
-          dma_buf_put(dbinfo->dmabuf);
-          memset(dbinfo, 0, sizeof(*dbinfo));
-          video_framebuff_free_container(&type_inf->bufinf, container);
-          return -EFAULT;
+          /* only use userptr inside the container */
+
+          container->buf.length =
+            get_bufsize(&type_inf->fmt[CAPTURE_FMT_MAIN]);
+          container->buf.m.userptr = (unsigned long)(type_inf->bufheap +
+                                     container->buf.length * buf->index);
         }
+#ifdef CONFIG_DMA_SHARED_BUFFER
+      else if (buf->memory == V4L2_MEMORY_DMABUF)
+        {
+          /* Import dmabuf: get buffer from fd, attach, and map */
 
-      dma_buf_begin_cpu_access(dbinfo->dmabuf, DMA_BIDIRECTIONAL);
+          FAR struct capture_dmabuf_s *dbinfo;
 
-      container->buf.length = dbinfo->dmabuf->size;
-      container->buf.m.userptr = (unsigned long)dbinfo->dmaaddr;
-    }
+          dbinfo = &type_inf->dmabufinf[buf->index];
+
+          /* Release previous import if any */
+
+          capture_dmabuf_release(type_inf, buf->index);
+
+          dbinfo->dmabuf = dma_buf_get(buf->m.fd);
+          if (dbinfo->dmabuf == NULL)
+            {
+              video_framebuff_free_container(&type_inf->bufinf, container);
+              return -EINVAL;
+            }
+
+          /* The size is only known once the fd is resolved, so this check
+           * cannot move up with the MMAP and USERPTR ones.  A dmabuf smaller
+           * than one frame would hand the lower half a target it may write
+           * past the end of.
+           */
+
+          if (dbinfo->dmabuf->size <
+              get_bufsize(&type_inf->fmt[CAPTURE_FMT_MAIN]))
+            {
+              dma_buf_put(dbinfo->dmabuf);
+              memset(dbinfo, 0, sizeof(*dbinfo));
+              video_framebuff_free_container(&type_inf->bufinf, container);
+              return -EINVAL;
+            }
+
+          dbinfo->attachment = dma_buf_attach(dbinfo->dmabuf);
+          if (dbinfo->attachment == NULL)
+            {
+              dma_buf_put(dbinfo->dmabuf);
+              memset(dbinfo, 0, sizeof(*dbinfo));
+              video_framebuff_free_container(&type_inf->bufinf, container);
+              return -ENOMEM;
+            }
+
+          dbinfo->dmaaddr = dma_buf_map_attachment(dbinfo->attachment,
+                                                   DMA_BIDIRECTIONAL);
+          if (dbinfo->dmaaddr == 0)
+            {
+              dma_buf_detach(dbinfo->dmabuf, dbinfo->attachment);
+              dma_buf_put(dbinfo->dmabuf);
+              memset(dbinfo, 0, sizeof(*dbinfo));
+              video_framebuff_free_container(&type_inf->bufinf, container);
+              return -EFAULT;
+            }
+
+          dma_buf_begin_cpu_access(dbinfo->dmabuf, DMA_BIDIRECTIONAL);
+
+          container->buf.length = dbinfo->dmabuf->size;
+          container->buf.m.userptr = (unsigned long)dbinfo->dmaaddr;
+        }
 #endif
 
-  video_framebuff_queue_container(&type_inf->bufinf, container);
+      video_framebuff_queue_container(&type_inf->bufinf, container);
+    }
 
   nxmutex_lock(&type_inf->lock_state);
   if (type_inf->state == CAPTURE_STATE_STREAMON)
@@ -2898,56 +2907,57 @@ static int capture_dqbuf(FAR struct file *filep,
       return -EINVAL;
     }
 
-  container = video_framebuff_dq_valid_container(&type_inf->bufinf);
+  if (video_framebuff_dequeue(&type_inf->bufinf, buf))
+    {
+      return OK;
+    }
+
+  if (filep->f_oflags & O_NONBLOCK)
+    {
+      return -EAGAIN;
+    }
+
+  /* Not yet done capture. Wait done */
+
+  dqbuf_wait_flg = &type_inf->wait_capture.dqbuf_wait_flg;
+
+  /* Loop until semaphore is unlocked by capture done or DQCANCEL */
+
+  do
+    {
+      if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE)
+        {
+          /* If start capture condition is satisfied, start capture */
+
+          nxmutex_lock(&cmng->mutex);
+          next_capture_state =
+            estimate_next_capture_state(cmng, CAUSE_CAPTURE_DQBUF);
+          ret = change_capture_state(cmng, next_capture_state);
+          nxmutex_unlock(&cmng->mutex);
+          if (ret < 0)
+            {
+              return ret;
+            }
+        }
+
+      nxsem_wait_uninterruptible(dqbuf_wait_flg);
+    }
+  while (type_inf->wait_capture.waitend_cause ==
+         WAITEND_CAUSE_STILLSTOP);
+
+  container = type_inf->wait_capture.done_container;
   if (container == NULL)
     {
-      if (filep->f_oflags & O_NONBLOCK)
-        {
-          return -EAGAIN;
-        }
+      /* Waking up without captured data means abort.
+       * Therefore, Check cause.
+       */
 
-      /* Not yet done capture. Wait done */
-
-      dqbuf_wait_flg = &type_inf->wait_capture.dqbuf_wait_flg;
-
-      /* Loop until semaphore is unlocked by capture done or DQCANCEL */
-
-      do
-        {
-          if (buf->type == V4L2_BUF_TYPE_VIDEO_CAPTURE)
-            {
-              /* If start capture condition is satisfied, start capture */
-
-              nxmutex_lock(&cmng->mutex);
-              next_capture_state =
-                estimate_next_capture_state(cmng, CAUSE_CAPTURE_DQBUF);
-              ret = change_capture_state(cmng, next_capture_state);
-              nxmutex_unlock(&cmng->mutex);
-              if (ret < 0)
-                {
-                  return ret;
-                }
-            }
-
-          nxsem_wait_uninterruptible(dqbuf_wait_flg);
-        }
-      while (type_inf->wait_capture.waitend_cause ==
-             WAITEND_CAUSE_STILLSTOP);
-
-      container = type_inf->wait_capture.done_container;
-      if (container == NULL)
-        {
-          /* Waking up without captured data means abort.
-           * Therefore, Check cause.
-           */
-
-          DEBUGASSERT(type_inf->wait_capture.waitend_cause ==
-                      WAITEND_CAUSE_DQCANCEL);
-          return -ECANCELED;
-        }
-
-      type_inf->wait_capture.done_container = NULL;
+      DEBUGASSERT(type_inf->wait_capture.waitend_cause ==
+                  WAITEND_CAUSE_DQCANCEL);
+      return -ECANCELED;
     }
+
+  type_inf->wait_capture.done_container = NULL;
 
   memcpy(buf, &container->buf, sizeof(struct v4l2_buffer));
   video_framebuff_free_container(&type_inf->bufinf, container);
