@@ -86,10 +86,10 @@ static int tca64_detach(FAR struct ioexpander_dev_s *dev, FAR void *handle);
 #ifdef CONFIG_TCA64XX_INT_ENABLE
 static void tca64_int_update(FAR struct tca64_dev_s *priv,
              ioe_pinset_t input, ioe_pinset_t mask);
-static void tca64_register_update(FAR struct tca64_dev_s *priv);
 static void tca64_irqworker(void *arg);
 static void tca64_interrupt(FAR void *arg);
 #ifdef CONFIG_TCA64XX_INT_POLL
+static void tca64_register_update(FAR struct tca64_dev_s *priv);
 static void tca64_poll_expiry(wdparm_t arg);
 #endif
 #endif
@@ -204,6 +204,7 @@ tca64_getpart(FAR struct tca64_dev_s *priv)
 static uint8_t tca64_ngpios(FAR struct tca64_dev_s *priv)
 {
   FAR const struct tca64_part_s *part = tca64_getpart(priv);
+
   return part->tp_ngpios;
 }
 
@@ -1085,7 +1086,7 @@ static FAR void *tca64_attach(FAR struct ioexpander_dev_s *dev,
   ret = nxmutex_lock(&priv->lock);
   if (ret < 0)
     {
-      return ret;
+      return NULL;
     }
 
   /* Find and available in entry in the callback table */
@@ -1223,7 +1224,7 @@ static void tca64_int_update(FAR struct tca64_dev_s *priv,
  *
  ****************************************************************************/
 
-#ifdef CONFIG_TCA64XX_INT_ENABLE
+#if defined(CONFIG_TCA64XX_INT_ENABLE) && defined(CONFIG_TCA64XX_INT_POLL)
 static void tca64_register_update(FAR struct tca64_dev_s *priv)
 {
   ioe_pinset_t pinset;
@@ -1285,7 +1286,7 @@ static void tca64_irqworker(void *arg)
   ret = nxmutex_lock(&priv->lock);
   if (ret < 0)
     {
-      return ret;
+      goto errout_with_restart;
     }
 
   /* Read the input register for pin 0 through the number of supported pins.
@@ -1330,6 +1331,7 @@ static void tca64_irqworker(void *arg)
           /* Did any of the requested pin interrupts occur? */
 
           ioe_pinset_t match = pinset & priv->cb[i].pinset;
+
           if (match != 0)
             {
               /* Yes.. perform the callback */
@@ -1502,6 +1504,8 @@ tca64_initialize(FAR struct i2c_master_s *i2c,
   priv->i2c     = i2c;
   priv->config  = config;
 
+  nxmutex_init(&priv->lock);
+
 #ifdef CONFIG_TCA64XX_INT_ENABLE
   /* Initial interrupt state:  Edge triggered on both edges */
 
@@ -1525,7 +1529,6 @@ tca64_initialize(FAR struct i2c_master_s *i2c,
   priv->config->enable(config, true);
 #endif
 
-  nxmutex_init(&priv->lock);
   return &priv->dev;
 }
 
