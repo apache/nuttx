@@ -61,9 +61,10 @@ Supported Features
 Not Supported
 =============
 
-DMA, I2S, the ATA controller, USB, the click wheel interface, the
-power management unit and the LCD interface have no driver. The register
-maps of the blocks that the port does not use are not defined.
+DMA, I2S, the ATA controller, USB, the click wheel interface and the LCD
+interface have no driver. Of the power management unit only the real-time clock
+has a driver. The register maps of the blocks that the port does not use are not
+defined.
 The iPod Video does not use the LCD interface: its panel is behind a Broadcom
 BCM2722 video co-processor, which the LCD driver of the board drives.
 
