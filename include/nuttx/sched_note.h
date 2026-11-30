@@ -641,7 +641,7 @@ void sched_note_wdog_enter(FAR void *handler, FAR const void *arg);
 void sched_note_wdog_leave(FAR void *handler, FAR const void *arg);
 #else
 #  define sched_note_wdog_start(h,a)
-#  define sched_note_wdog_cancel(h,a)
+#  define sched_note_wdog_cancel(h,a) (void)(h); (void)(a)
 #  define sched_note_wdog_enter(h,a)
 #  define sched_note_wdog_leave(h,a)
 #endif

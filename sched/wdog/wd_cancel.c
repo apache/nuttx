@@ -65,6 +65,8 @@ int wd_cancel_internal(FAR struct wdog_s *wdog)
 {
   int              ret = -EINVAL;
   irqstate_t     flags = enter_critical_section();
+  hrtimer_entry_t func = wdog->timer.func;
+  uint64_t     expired = wdog->timer.expired;
 
   /* Make sure that the watchdog is valid and still active. */
 
@@ -98,8 +100,7 @@ int wd_cancel_internal(FAR struct wdog_s *wdog)
 
   leave_critical_section(flags);
 
-  sched_note_wdog_cancel((FAR void *)wdog->timer.func,
-                         (FAR void *)(uintptr_t)wdog->timer.expired);
+  sched_note_wdog_cancel((FAR void *)func, (FAR void *)(uintptr_t)expired);
 
   return ret;
 }
