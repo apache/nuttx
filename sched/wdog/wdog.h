@@ -72,11 +72,6 @@ DECLARE_PER_CPU_BMP(struct hrtimer_queue_s, g_wdqueue);
 DECLARE_PER_CPU_BMP(struct hrtimer_s, g_wdtimer);
 #define g_wdtimer this_cpu_var_bmp(g_wdtimer)
 
-/* Flag set while wd_timer() is processing watchdog callbacks. */
-
-DECLARE_PER_CPU_BMP(bool, g_wdtimernested);
-#define g_wdtimernested this_cpu_var_bmp(g_wdtimernested)
-
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -113,12 +108,14 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired);
  * Inline functions
  ****************************************************************************/
 
-/* wd_timer() sets g_wdtimernested while watchdog callbacks are being
- * processed so that wd_start()/wd_cancel() invoked from a callback can
- * detect this via wd_in_callback() and skip re-arming the driver hrtimer.
+/* While wd_timer() runs, the hrtimer core keeps this CPU's running slot
+ * (g_hrtimer_running) set to g_wdtimer, so wd_start()/wd_cancel()
+ * invoked from a watchdog callback can detect the in-progress processing
+ * via wd_in_callback() and skip re-arming the driver hrtimer.  The
+ * XOR-compare also matches the cancel-marked form (slot = timer | 1).
  */
 
-#define wd_in_callback()   (g_wdtimernested)
+#define wd_in_callback()   hrtimer_is_referenced(&g_wdtimer, this_cpu())
 
 /****************************************************************************
  * Public Function Prototypes
