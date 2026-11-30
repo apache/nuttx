@@ -621,36 +621,21 @@
  * is given by the CAN_MSGLEN macro.
  */
 
+begin_packed_struct struct can_hdr_s
+{
 #ifdef CONFIG_CAN_EXTID
-begin_packed_struct struct can_hdr_s
-{
   uint32_t     ch_id;         /* 11- or 29-bit ID (20- or 3-bits unused) */
-  uint8_t      ch_dlc    : 4; /* 4-bit DLC */
-  uint8_t      ch_rtr    : 1; /* RTR indication */
-#ifdef CONFIG_CAN_ERRORS
-  uint8_t      ch_error  : 1; /* 1=ch_id is an error report */
-#endif
-  uint8_t      ch_extid  : 1; /* Extended ID indication */
-#ifdef CONFIG_CAN_FD
-  uint8_t      ch_edl    : 1; /* Extended Data Length */
-  uint8_t      ch_brs    : 1; /* Bit Rate Switch */
-  uint8_t      ch_esi    : 1; /* Error State Indicator */
-#endif
-  uint8_t      ch_tcf    : 1; /* Tx confirmation flag */
-#ifdef CONFIG_CAN_TIMESTAMP
-  struct timeval ch_ts;       /* record the timestamp of each frame */
-#endif
-} end_packed_struct;
-
 #else
-begin_packed_struct struct can_hdr_s
-{
   uint16_t     ch_id;         /* 11-bit standard ID (5-bits unused) */
+#endif
   uint8_t      ch_dlc    : 4; /* 4-bit DLC.  May be encoded in CAN_FD mode. */
   uint8_t      ch_rtr    : 1; /* RTR indication */
 #ifdef CONFIG_CAN_ERRORS
   uint8_t      ch_error  : 1; /* 1=ch_id is an error report */
 #endif
+#ifdef CONFIG_CAN_EXTID
+  uint8_t      ch_extid  : 1; /* Extended ID indication */
+#endif
 #ifdef CONFIG_CAN_FD
   uint8_t      ch_edl    : 1; /* Extended Data Length */
   uint8_t      ch_brs    : 1; /* Bit Rate Switch */
@@ -661,7 +646,6 @@ begin_packed_struct struct can_hdr_s
   struct timeval ch_ts;       /* record the timestamp of each frame */
 #endif
 } end_packed_struct;
-#endif
 
 struct can_msg_s
 {
