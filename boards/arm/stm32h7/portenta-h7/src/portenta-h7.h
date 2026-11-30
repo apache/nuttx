@@ -68,6 +68,11 @@
 #define GPIO_PF1550_INT    (GPIO_INPUT | GPIO_FLOAT | GPIO_EXTI | \
                             GPIO_PORTK | GPIO_PIN0)
 
+/* ULPI PHY reset, active low */
+
+#define GPIO_ULPI_RESET    (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
+                            GPIO_OUTPUT_SET | GPIO_PORTJ | GPIO_PIN4)
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
