@@ -63,38 +63,33 @@
 
 int wd_cancel_internal(FAR struct wdog_s *wdog)
 {
-  FAR struct wdog_s *first;
-  int                  ret = -EINVAL;
-  irqstate_t         flags = enter_critical_section();
+  int              ret = -EINVAL;
+  irqstate_t     flags = enter_critical_section();
 
   /* Make sure that the watchdog is valid and still active. */
 
-  if (WDOG_ISACTIVE(wdog))
+  if (hrtimer_is_pending(&wdog->timer))
     {
-      first = list_first_entry(&g_wdactivelist, struct wdog_s, node);
+      /* hrtimer_queue_remove already set timer.func to NULL, releasing
+       * the queue membership (hrtimer_is_pending checks timer.func).
+       */
 
-      /* Now, remove the watchdog from the timer queue */
-
-      list_delete_fast(&wdog->node);
-
-      /* Mark the watchdog inactive */
-
-      wdog->func = NULL;
-
-      if (first == wdog && !wd_in_callback())
+      if (hrtimer_queue_remove(&g_wdqueue, &wdog->timer) &&
+          !wd_in_callback())
         {
-          /* If the watchdog is at the head of the timer queue, then
-           * we will need to re-adjust the interval timer that will
-           * generate the next interval event.
+          /* If the watchdog was at the head of the queue, re-arm or
+           * cancel the driver hrtimer as appropriate.
            */
 
-          if (!list_is_empty(&g_wdactivelist))
+          FAR hrtimer_t *first = hrtimer_queue_first(&g_wdqueue);
+
+          if (first)
             {
-              wd_timer_start(wd_next_expire());
+              hrtimer_start_absolute(&g_wdtimer, wd_timer, first->expired);
             }
           else
             {
-              wd_timer_cancel();
+              hrtimer_cancel(&g_wdtimer);
             }
         }
 
@@ -102,8 +97,9 @@ int wd_cancel_internal(FAR struct wdog_s *wdog)
     }
 
   leave_critical_section(flags);
-  sched_note_wdog_cancel((FAR void *)wdog->func,
-                         (FAR void *)(uintptr_t)wdog->expired);
+
+  sched_note_wdog_cancel((FAR void *)wdog->timer.func,
+                         (FAR void *)(uintptr_t)wdog->timer.expired);
 
   return ret;
 }

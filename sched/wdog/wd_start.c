@@ -37,9 +37,11 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/wdog.h>
 #include <nuttx/sched_note.h>
 
+#include "hrtimer/hrtimer.h"
 #include "sched/sched.h"
 #include "wdog/wdog.h"
 
@@ -90,163 +92,6 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: wd_expiration
- *
- * Description:
- *   Check if the timer for the watchdog at the head of list is ready to
- *   run. If so, remove the watchdog from the list and execute it.
- *
- * Input Parameters:
- *   ticks - current time in ticks
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static inline_function clock_t wd_expiration(clock_t ticks)
-{
-  FAR struct wdog_s *wdog;
-  irqstate_t         flags;
-  wdentry_t          func;
-  wdparm_t           arg;
-  clock_t     next_ticks = ticks;
-
-  flags = enter_critical_section();
-
-  wd_update_expire(ticks);
-
-  wd_set_nested(true);
-
-  /* Process the watchdog at the head of the list as well as any
-   * other watchdogs that became ready to run at this time
-   */
-
-  while (!list_is_empty(&g_wdactivelist))
-    {
-      wdog = list_first_entry(&g_wdactivelist, struct wdog_s, node);
-
-      /* Check if watchdog has expired;
-       * re-evaluate after updating current ticks if needed
-       */
-
-      if (!clock_compare(wdog->expired, ticks))
-        {
-          next_ticks = wdog->expired;
-          break;
-        }
-
-      /* Remove the watchdog from the head of the list */
-
-      list_delete_fast(&wdog->node);
-
-      /* Indicate that the watchdog is no longer active. */
-
-      func = wdog->func;
-      arg  = wdog->arg;
-      wdog->func = NULL;
-
-      /* Execute the watchdog function */
-
-      up_setpicbase(wdog->picbase);
-      CALL_FUNC(func, arg);
-    }
-
-  wd_set_nested(false);
-
-  leave_critical_section(flags);
-
-  return next_ticks;
-}
-
-/****************************************************************************
- * Name: wd_insert
- *
- * Description:
- *   Insert the timer into the global list to ensure that
- *   the list is sorted in increasing order of expiration absolute time.
- *
- * Input Parameters:
- *   wdog     - Watchdog ID
- *   expired  - expired absolute time in clock ticks
- *   wdentry  - Function to call on timeout
- *   arg      - Parameter to pass to wdentry
- *
- * Assumptions:
- *   wdog and wdentry is not NULL.
- *
- * Returned Value:
- *   Whether the head of the watchdog list has changed.
- *
- ****************************************************************************/
-
-static inline_function
-bool wd_insert(FAR struct wdog_s *wdog, clock_t expired,
-               wdentry_t wdentry, wdparm_t arg)
-{
-  FAR struct wdog_s *curr;
-  FAR struct wdog_s *head;
-
-  wdog->func = wdentry;
-  up_getpicbase(&wdog->picbase);
-  wdog->arg = arg;
-  wdog->expired = expired;
-
-  /* Empty list: insert directly as the first active watchdog. */
-
-  if (list_is_empty(&g_wdactivelist))
-    {
-      list_add_head(&g_wdactivelist, &wdog->node);
-      return true;
-    }
-
-  /* Traverse the watchdog list */
-
-  head = list_first_entry(&g_wdactivelist, struct wdog_s, node);
-
-  /* New earliest expiration: insert at the head and reassess timer. */
-
-  if (!clock_compare(head->expired, expired))
-    {
-      list_add_head(&g_wdactivelist, &wdog->node);
-      return true;
-    }
-
-  curr = list_last_entry(&g_wdactivelist, struct wdog_s, node);
-
-  /* New latest expiration: append at the tail without scanning. */
-
-  if (clock_compare(curr->expired, expired))
-    {
-      list_add_tail(&g_wdactivelist, &wdog->node);
-      return false;
-    }
-
-  list_for_every_entry(&g_wdactivelist, curr, struct wdog_s, node)
-    {
-      /* Until curr->expired has not timed out relative to expired */
-
-      if (!clock_compare(curr->expired, expired))
-        {
-          break;
-        }
-    }
-
-  /* There are two cases:
-   * - Traverse to the end, where curr == &g_wdactivelist.
-   * - Find a curr such that curr->expected has not timed out
-   * relative to expired.
-   * In either case 1 or 2, we just insert the wdog before curr.
-   */
-
-  list_add_before(&curr->node, &wdog->node);
-
-  /* Return whether the head of the watchdog list has changed. */
-
-  return head == curr;
-}
-
-/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -287,37 +132,51 @@ bool wd_insert(FAR struct wdog_s *wdog, clock_t expired,
  *
  ****************************************************************************/
 
-int wd_start_abstick_internal(FAR struct wdog_s *wdog, clock_t ticks,
+int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
                                 wdentry_t wdentry, wdparm_t arg)
 {
-  bool    reassess = false;
-  irqstate_t flags = enter_critical_section();
+  bool       reassess = false;
+  irqstate_t flags    = enter_critical_section();
 
   DEBUGASSERT(wdog && wdentry);
 
-  /* We need to reassess timer if the watchdog list head has changed. */
+  /* If the wdog is already active, remove it from the wdog queue first. */
 
-  if (WDOG_ISACTIVE(wdog))
+  if (hrtimer_is_pending(&wdog->timer))
     {
-      reassess |= list_is_head(&g_wdactivelist, &wdog->node);
-      list_delete_fast(&wdog->node);
+      reassess = hrtimer_queue_remove(&g_wdqueue, &wdog->timer);
     }
 
-  reassess |= wd_insert(wdog, ticks, wdentry, arg);
+  /* Populate wdog fields.  The user callback (wdentry_t) is stored
+   * directly in timer.func, reusing the hrtimer's func field.  This
+   * is safe because the wdog queue is only processed by wd_timer(),
+   * which casts it back to wdentry_t before invoking.
+   */
+
+  wdog->arg     = arg;
+#ifdef CONFIG_PIC
+  up_getpicbase(&wdog->picbase);
+#endif
+
+  wdog->timer.func    = (hrtimer_entry_t)wdentry;
+  wdog->timer.expired = nsec;
+
+  reassess |= hrtimer_queue_insert(&g_wdqueue, &wdog->timer);
+
+  /* Re-arm the driver hrtimer if the queue head changed and we are
+   * not currently inside wd_timer() processing (in which case wd_timer()
+   * will return the correct next delay itself).
+   */
 
   if (reassess && !wd_in_callback())
     {
-      /* Resume the interval timer that will generate the next
-       * interval event. If the timer at the head of the list
-       * changed, then this will pick that new delay.
-       */
-
-      wd_timer_start(wd_next_expire());
+      hrtimer_start_absolute(&g_wdtimer, wd_timer,
+                             hrtimer_queue_first(&g_wdqueue)->expired);
     }
 
   leave_critical_section(flags);
 
-  sched_note_wdog_start(wdentry, (FAR void *)(uintptr_t)ticks);
+  sched_note_wdog_start(wdentry, (FAR void *)(uintptr_t)nsec);
 
   return OK;
 }
@@ -347,14 +206,56 @@ int wd_start_abstick_internal(FAR struct wdog_s *wdog, clock_t ticks,
  *
  ****************************************************************************/
 
-uint64_t wd_timer(const hrtimer_t *timer, uint64_t expired)
+uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired)
 {
-  /* Check if there are any active watchdogs to process */
+  wdentry_t          func;
+  wdparm_t            arg;
+  FAR struct wdog_s *wdog;
+  uint64_t   next_expired = expired;
+  irqstate_t        flags = enter_critical_section();
+  FAR hrtimer_t    *first = hrtimer_queue_first(&g_wdqueue);
 
-  clock_t tick  = div_const(expired, NSEC_PER_TICK);
-  clock_t delay = wd_expiration(tick) - tick;
-  uint64_t nsec = (uint64_t)delay <= HRTIMER_MAX_DELAY / NSEC_PER_TICK ?
-                  TICK2NSEC(delay) : HRTIMER_MAX_DELAY;
+  /* Mark callback processing in progress on this CPU.  wd_start()/
+   * wd_cancel() called from the callbacks below check this via
+   * wd_in_callback() and skip re-arming the driver hrtimer since
+   * wd_timer() computes and returns the next delay itself.
+   */
 
-  return nsec;
+  g_wdtimernested = true;
+
+  /* Process all watchdog timers that have expired.  The queue may be
+   * empty, in which case hrtimer_queue_first() returns NULL.
+   */
+
+  for (; first != NULL; first = hrtimer_queue_first(&g_wdqueue))
+    {
+      if (!HRTIMER_TIME_BEFORE_EQ(first->expired, expired))
+        {
+          next_expired = first->expired;
+          break;
+        }
+
+      wdog = container_of(first, struct wdog_s, timer);
+      func = (wdentry_t)first->func;
+      arg  = wdog->arg;
+
+      hrtimer_queue_remove(&g_wdqueue, first);
+
+#ifdef CONFIG_PIC
+      up_setpicbase(wdog->picbase);
+#endif
+
+      /* Invoke the user callback with critical-sections. */
+
+      CALL_FUNC(func, arg);
+    }
+
+  /* Callback processing finished, clear the in-callback marker. */
+
+  g_wdtimernested = false;
+
+  leave_critical_section(flags);
+
+  return next_expired - expired <= HRTIMER_MAX_DELAY ?
+         next_expired - expired : HRTIMER_MAX_DELAY;
 }
