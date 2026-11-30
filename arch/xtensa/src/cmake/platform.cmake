@@ -62,20 +62,6 @@ if(CONFIG_COVERAGE_TOOLCHAIN)
   list(APPEND EXTRA_LIB ${extra_library})
 endif()
 
-if(CONFIG_XTENSA_TOOLCHAIN_XCLANG)
-  execute_process(
-    COMMAND ${CMAKE_C_COMPILER} ${CMAKE_C_FLAG_ARGS} ${NUTTX_EXTRA_FLAGS}
-            --show-config=config
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    OUTPUT_VARIABLE xt_path)
-
-  foreach(lib ${EXTRA_LIB})
-    file(GLOB_RECURSE find_lib ${xt_path}/xtensa-elf/lib/${lib}
-         ${xt_path}/xtensa-elf/lib/*/${lib})
-    nuttx_add_extra_library(${find_lib})
-  endforeach()
-else()
-  nuttx_add_extra_library(${EXTRA_LIB})
-endif()
+nuttx_add_extra_library(${EXTRA_LIB})
 
 set(PREPROCESS ${CMAKE_PREPROCESSOR})
