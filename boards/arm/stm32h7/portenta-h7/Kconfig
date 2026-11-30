@@ -29,10 +29,14 @@ if ARCH_BOARD_PORTENTA_H7
 config PORTENTAH7_ARDUINO_BOOTLOADER
 	bool "Use Arduino bootloader"
 	default y
+	select STM32_PWR if BOARDCTL_RESET
 	---help---
 		Use the Arduino bootloader to load the NuttX binary.
 		Don't disable this option unless you know exactly what you're doing!
 		It may cause the boards to brick because the bootloader initializes
 		PMIC (problem known as "orange LED of death").
+		With BOARDCTL_RESET, board_reset() with
+		BOARDIOC_SOFTRESETCAUSE_ENTER_BOOTLOADER enters the bootloader
+		DFU mode.
 
 endif # ARCH_BOARD_PORTENTA_H7

@@ -80,6 +80,9 @@ Flashing with dfu-utils
 
      dfu-util --device 0x2341:0x035b -D nuttx.bin -a0 --dfuse-address=0x08040000:leave
 
+With ``CONFIG_BOARDCTL_RESET``, ``reboot 3`` (enter bootloader) starts the
+DFU mode from NSH, so step 1 is not needed.
+
 Flashing with debugger
 ----------------------
 
