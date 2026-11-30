@@ -57,6 +57,10 @@ if(CONFIG_RTC_DSXXXX)
   list(APPEND SRCS ds3231.c)
 endif()
 
+if(CONFIG_RTC_PCF50605)
+  list(APPEND SRCS pcf50605_rtc.c)
+endif()
+
 if(CONFIG_RTC_PCF85063)
   list(APPEND SRCS pcf85063.c)
 endif()
