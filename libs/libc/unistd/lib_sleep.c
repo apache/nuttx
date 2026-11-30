@@ -112,10 +112,11 @@ unsigned int sleep(unsigned int seconds)
       ret = clock_nanosleep(CLOCK_REALTIME, 0, &rqtp, &rmtp);
 
       /* clock_nanosleep() should only fail if it was interrupted by a
-       * signal, but we treat all errors the same,
+       * signal, but we treat all errors the same.  Note that it returns
+       * a positive errno value, not -1, on failure.
        */
 
-      if (ret < 0)
+      if (ret != 0)
         {
           remaining = rmtp.tv_sec;
           if (remaining < seconds && rmtp.tv_nsec >= 500000000)

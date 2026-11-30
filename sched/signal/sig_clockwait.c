@@ -175,7 +175,9 @@ void nxsig_wait_irq(FAR struct tcb_s *wtcb, uint8_t signo,
  *   rmtp - If the rmtp argument is non-NULL, the timespec structure
  *          referenced by it is updated to contain the amount of time
  *          remaining in the interval (the requested time minus the time
- *          actually slept)
+ *          actually slept).  For a relative wait it is always written,
+ *          including on failure; if the wait never started, it is set to
+ *          the full requested interval.
  *
  * Returned Value:
  *   This is an internal OS interface and should not be used by applications.
@@ -204,6 +206,17 @@ int nxsig_clockwait(int clockid, int flags,
   FAR sigpendq_t *sigpend;
   bool own_unbinfo = false;
 #endif
+
+  /* Nothing has been slept yet, so report the whole relative interval as
+   * remaining.  This guarantees rmtp holds a defined value on every early
+   * return path (EINVAL, ECANCELED, ...); it is overwritten below once an
+   * actual wait has taken place.  rmtp is not used with TIMER_ABSTIME.
+   */
+
+  if (rmtp && rqtp && (flags & TIMER_ABSTIME) == 0)
+    {
+      *rmtp = *rqtp;
+    }
 
   if (rqtp && (!clock_timespec_validate(rqtp) ||
                rqtp->tv_sec >= TICK2SEC(WDOG_MAX_DELAY)))
