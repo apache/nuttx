@@ -119,6 +119,9 @@ if(CONFIG_MM_KASAN_INSTRUMENT_ALL)
     endforeach()
   endif()
 
+  if(CONFIG_ARCH_TOOLCHAIN_CLANG)
+    add_link_options(-Wno-unused-command-line-argument)
+  endif()
 endif()
 
 if(CONFIG_MM_UBSAN_ALL)
