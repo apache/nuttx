@@ -197,3 +197,4 @@ next trough with no gap in counting, matching the reload behavior of
 +++ b/include/__bit/countr.h
 diff --git a/include/__bit/countr.h b/include/__bit/countr.h
  include/__bit/countr.h                     | 11 +++++++
+  # instruct the gsize to generate a "*.siz" file that contains the detailed
