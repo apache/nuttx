@@ -40,4 +40,8 @@ ifeq ($(CONFIG_AUDIO_TONE),y)
 CSRCS += pp502x_tone.c
 endif
 
+ifeq ($(CONFIG_RTC_PCF50605),y)
+CSRCS += pp502x_rtc.c
+endif
+
 include $(TOPDIR)/boards/Board.mk

@@ -30,6 +30,14 @@
 #include <nuttx/config.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#if defined(CONFIG_PP502X_I2C) && defined(CONFIG_RTC_PCF50605)
+#  define HAVE_PCF50605_RTC 1
+#endif
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
@@ -80,6 +88,22 @@ int pp502x_pwm_setup(void);
 
 #ifdef CONFIG_AUDIO_TONE
 int pp502x_tone_setup(void);
+#endif
+
+/****************************************************************************
+ * Name: pp502x_rtc_initialize
+ *
+ * Description:
+ *   Bind the RTC of the power management unit on I2C bus 0 and set the
+ *   system time from it.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef HAVE_PCF50605_RTC
+int pp502x_rtc_initialize(void);
 #endif
 
 #endif /* __ASSEMBLY__ */

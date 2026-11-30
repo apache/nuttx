@@ -38,6 +38,10 @@ if(CONFIG_AUDIO_TONE)
   list(APPEND SRCS pp502x_tone.c)
 endif()
 
+if(CONFIG_RTC_PCF50605)
+  list(APPEND SRCS pp502x_rtc.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 set_property(GLOBAL PROPERTY LD_SCRIPT "${NUTTX_BOARD_DIR}/scripts/ld.script")
