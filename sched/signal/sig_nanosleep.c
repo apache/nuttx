@@ -87,21 +87,23 @@
  *   rmtp    - If the rmtp argument is non-NULL, the timespec structure
  *             referenced by it is updated to contain the amount of time
  *             remaining in the interval (the requested time minus the time
- *             actually slept)
+ *             actually slept).  For a relative sleep it is always written,
+ *             including on failure; if the sleep never started, it is set
+ *             to the full requested interval.
  *
  * Returned Value:
  *   If the clock_nanosleep() function returns because the requested time has
  *   elapsed, its return value is zero.
  *
  *   If the clock_nanosleep() function returns because it has been
- *   interrupted by a signal, the function returns a value of -1 and sets
- *   errno to indicate the interruption. If the rmtp argument is non-NULL,
- *   the timespec structure referenced by it is updated to contain the amount
+ *   interrupted by a signal, the function returns EINTR (it does not return
+ *   -1 and does not set errno). If the rmtp argument is non-NULL, the
+ *   timespec structure referenced by it is updated to contain the amount
  *   of time remaining in the interval (the requested time minus the time
  *   actually slept). If the rmtp argument is NULL, the remaining time is not
  *   returned.
  *
- *   If clock_nanosleep() fails, it returns a value of errno. The
+ *   If clock_nanosleep() fails, it returns a positive errno value. The
  *   clock_nanosleep() function will fail if:
  *
  *     EINTR - The clock_nanosleep() function was interrupted by a signal.
@@ -122,6 +124,15 @@ int clock_nanosleep(clockid_t clockid, int flags,
   /* clock_nanosleep() is a cancellation point */
 
   enter_cancellation_point();
+
+  /* Report the whole relative interval as remaining in case we fail before
+   * nxsig_clockwait() is reached (e.g. unknown clockid).
+   */
+
+  if (rmtp && rqtp && (flags & TIMER_ABSTIME) == 0)
+    {
+      *rmtp = *rqtp;
+    }
 
   if (clockid >= CLOCK_REALTIME && clockid <= CLOCK_BOOTTIME)
     {
