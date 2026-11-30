@@ -61,12 +61,12 @@ int pthread_attr_setschedparam(FAR pthread_attr_t *attr,
 
   linfo("attr=%p param=%p\n", attr, param);
 
-  /* When the attribute object specified by attr is invalid,
-   * then a call to pthread_attr_setschedparam(attr, param)
-   * returns EINVAL.
+  /* When the attribute object specified by attr is invalid, or the
+   * priority in param is not supported by the scheduler, then a call
+   * to pthread_attr_setschedparam(attr, param) returns EINVAL.
    */
 
-  if (!PTHREAD_ATTR_IS_VALID(attr) || !param)
+  if (!PTHREAD_ATTR_IS_VALID(attr) || !SCHED_PARAM_IS_VALID(param))
     {
       ret = EINVAL;
     }

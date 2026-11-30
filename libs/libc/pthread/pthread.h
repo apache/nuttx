@@ -87,6 +87,18 @@
    (attr)->priority >= SCHED_PRIORITY_MIN && \
    (attr)->priority <= SCHED_PRIORITY_MAX)
 
+/* Validate if a sched_param object is valid.
+ *
+ * This macro checks:
+ * - The param pointer is not NULL
+ * - The sched_priority field is within valid scheduling priority range
+ */
+
+#define SCHED_PARAM_IS_VALID(param) \
+  ((param) != NULL && \
+   (param)->sched_priority >= SCHED_PRIORITY_MIN && \
+   (param)->sched_priority <= SCHED_PRIORITY_MAX)
+
 /* Validate if a pthread_condattr_t object is valid.
  *
  * This macro checks:
