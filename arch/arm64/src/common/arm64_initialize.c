@@ -136,7 +136,7 @@ static int arm64_panic_switch_nsec(struct notifier_block *block,
  *
  ****************************************************************************/
 
-void arm64_panic_switch_nsec_register(void)
+static void arm64_panic_switch_nsec_register(void)
 {
   g_panic_switch_nsec_nb.notifier_call = arm64_panic_switch_nsec;
   g_panic_switch_nsec_nb.priority = INT_MIN;
@@ -228,5 +228,7 @@ void up_initialize(void)
    * secure-world crash, so the REE can finish coredump / recovery.
    */
 
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
   arm64_panic_switch_nsec_register();
+#endif
 }
