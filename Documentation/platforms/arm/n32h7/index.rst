@@ -11,7 +11,7 @@ The following N32H7 series MCUs are supported in NuttX:
 MCU           Support Note
 ============  ======= ================
 N32H762IIL7   Yes     Cortex-M7 @ 600MHz, 1.5MB SRAM, 2MB Flash
-N32H76x       Yes     Currently supported via the N32H762IIL7 BSP
+N32H765ZIL7   Yes     Cortex-M7 @ 600MHz, 1.5MB SRAM, 2MB Flash
 N32H78x       No      (No plan yet)
 ============  ======= ================
 
