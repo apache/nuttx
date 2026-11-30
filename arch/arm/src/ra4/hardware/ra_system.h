@@ -29,7 +29,7 @@
 
 #include <nuttx/config.h>
 #include <arch/ra4/chip.h>
-#include "ra_memorymap.h"
+#include "hardware/ra_memorymap.h"
 
 /****************************************************************************
  * Pre-processor Definitions
