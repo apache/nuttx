@@ -166,6 +166,37 @@ static int can_datalen(FAR const struct can_hdr_s *hdr)
 }
 
 /****************************************************************************
+ * Name: can_fifo_filter
+ *
+ * Description:
+ *   Check whether CAN frame identifier and flags match the set filter.
+ *   Returns true if yes (frame should be assigned to the FIFO) and
+ *   false if not.
+ *
+ ****************************************************************************/
+
+static int can_fifo_filter(FAR const struct can_filter_s *filter,
+                             FAR const struct can_hdr_s *hdr)
+{
+  bool reject = ((filter->id ^ hdr->ch_id) & filter->id_mask) ||
+                ((filter->rtr ^ hdr->ch_rtr) & filter->rtr_mask) ||
+#ifdef CONFIG_CAN_ERRORS
+                ((filter->error ^ hdr->ch_error) & filter->error_mask) ||
+#endif
+#ifdef CONFIG_CAN_EXTID
+                ((filter->extid ^ hdr->ch_extid) & filter->extid_mask) ||
+#endif
+#ifdef CONFIG_CAN_FD
+                ((filter->edl ^ hdr->ch_edl) & filter->edl_mask) ||
+                ((filter->brs ^ hdr->ch_brs) & filter->brs_mask) ||
+                ((filter->esi ^ hdr->ch_esi) & filter->esi_mask) ||
+#endif
+                ((filter->tcf ^ hdr->ch_tcf) & filter->tcf_mask);
+
+  return !reject;
+}
+
+/****************************************************************************
  * Name: can_txready_work
  *
  * Description:
@@ -335,9 +366,7 @@ static int can_close(FAR struct file *filep)
   int                     ret;
   unsigned int            n;
 
-#ifdef  CONFIG_DEBUG_CAN_INFO
   caninfo("ocount: %u\n", dev->cd_crefs);
-#endif
 
   ret = nxmutex_lock(&dev->cd_closelock);
   if (ret < 0)
@@ -470,7 +499,7 @@ static ssize_t can_read(FAR struct file *filep, FAR char *buffer,
 #ifdef CONFIG_CAN_ERRORS
       /* Check for internal errors */
 
-      if (fifo->rx_error != 0)
+      if (fifo->rx_error != 0 && !fifo->filter.error_mask)
         {
           FAR struct can_msg_s *msg;
 
@@ -1185,6 +1214,18 @@ static int can_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         }
         break;
 
+      case CANIOC_SET_FIFO_FILTER:
+        {
+          reader->fifo.filter = *(FAR struct can_filter_s *)arg;
+          break;
+        }
+
+      case CANIOC_GET_FIFO_FILTER:
+        {
+          *(FAR struct can_filter_s *)arg = reader->fifo.filter;
+          break;
+        }
+
       /* Not a "built-in" ioctl command.. perhaps it is unique to this
        * lower-half, device driver.
        */
@@ -1391,7 +1432,7 @@ int can_receive(FAR struct can_dev_s *dev, FAR struct can_hdr_s *hdr,
   FAR struct list_node    *node;
   irqstate_t               flags;
   int                      nexttail;
-  int                      ret = -ENOMEM;
+  int                      ret = OK;
   int                      i;
   int                      sval;
   bool                     was_empty;
@@ -1460,6 +1501,13 @@ int can_receive(FAR struct can_dev_s *dev, FAR struct can_hdr_s *hdr,
       FAR struct can_reader_s *reader = (FAR struct can_reader_s *)node;
 
       fifo = &reader->fifo;
+      if (!can_fifo_filter(&fifo->filter, hdr))
+        {
+          /* Filter rejected the frame */
+
+          continue;
+        }
+
       was_empty = fifo->rx_head == fifo->rx_tail;
 
       nexttail = fifo->rx_tail + 1;
@@ -1506,14 +1554,16 @@ int can_receive(FAR struct can_dev_s *dev, FAR struct can_hdr_s *hdr,
           poll_notify(&reader->cd_fds, 1, POLLIN);
           ret = OK;
         }
-#ifdef CONFIG_CAN_ERRORS
       else
         {
+          ret = -ENOMEM;
+
           /* Report rx overflow error */
 
+#ifdef CONFIG_CAN_ERRORS
           fifo->rx_error |= CAN_ERROR5_RXOVERFLOW;
-        }
 #endif
+        }
     }
 
   leave_critical_section(flags);

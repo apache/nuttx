@@ -340,6 +340,26 @@
  *                   is returned with the errno variable set to indicate the
  *                   nature of the error.
  *   Dependencies:   None
+ *
+ * CANIOC_SET_FIFO_FILTER
+ *   Description:    Sets RX software FIFO filtering. The filter applies
+ *                   only to the opened file descriptor used for the call,
+ *                   not to the other opened descriptors.
+ *
+ *   Argument:       A pointer to can_filter_s structure.
+ *   returned Value: Zero (OK) is returned on success.  Otherwise -1 (ERROR)
+ *                   is returned with the errno variable set to indicate the
+ *                   nature of the error.
+ *   Dependencies:   None
+ *
+ * CANIOC_GET_FIFO_FILTER
+ *   Description:    Gets RX software FIFO settings for the file descriptor.
+ *
+ *   Argument:       A pointer to can_filter_s structure to be filled.
+ *   returned Value: Zero (OK) is returned on success.  Otherwise -1 (ERROR)
+ *                   is returned with the errno variable set to indicate the
+ *                   nature of the error.
+ *   Dependencies:   None
  */
 
 #define CANIOC_RTR                _CANIOC(1)
@@ -364,9 +384,11 @@
 #define CANIOC_SET_MSGALIGN       _CANIOC(20)
 #define CANIOC_GET_MSGALIGN       _CANIOC(21)
 #define CANIOC_GET_ERRORS         _CANIOC(22)
+#define CANIOC_SET_FIFO_FILTER    _CANIOC(23)
+#define CANIOC_GET_FIFO_FILTER    _CANIOC(24)
 
 #define CAN_FIRST                 0x0001         /* First common command */
-#define CAN_NCMDS                 22             /* 22 common commands   */
+#define CAN_NCMDS                 24             /* 24 common commands   */
 
 /* User defined ioctl commands are also supported. These will be forwarded
  * by the upper-half CAN driver to the lower-half CAN driver via the
@@ -653,6 +675,48 @@ struct can_msg_s
   uint8_t          cm_data[CAN_MAXDATALEN]; /* CAN message data (0-8 byte) */
 };
 
+/* This structure defines a filter for software RX fifos
+ *
+ * The filtering is performed in a following way:
+ *
+ * reject = ((filter->id ^ id) & filter->id_mask);
+ *
+ * The same logic is applied to flags as well. This allows not only
+ * to filter based on wanted ID/flags, but also to reject those not
+ * wanted.
+ */
+
+begin_packed_struct struct can_filter_s
+{
+#ifdef CONFIG_CAN_EXTID
+  uint32_t id;      /* Holds required ID mask to assign the frame to FIFO */
+  uint32_t id_mask; /* Holds forbidden ID mask in the FIFO */
+#else
+  uint16_t id;      /* Holds required ID mask to assign the frame to FIFO */
+  uint16_t id_mask; /* Holds forbidden ID mask in the FIFO */
+#endif
+  uint8_t  rtr         : 1;
+  uint8_t  rtr_mask    : 1;
+#ifdef CONFIG_CAN_ERRORS
+  uint8_t  error       : 1;
+  uint8_t  error_mask  : 1;
+#endif
+#ifdef CONFIG_CAN_EXTID
+  uint8_t  extid       : 1;
+  uint8_t  extid_mask  : 1;
+#endif
+#ifdef CONFIG_CAN_FD
+  uint8_t  edl      : 1;
+  uint8_t  edl_mask : 1;
+  uint8_t  brs      : 1;
+  uint8_t  brs_mask : 1;
+  uint8_t  esi      : 1;
+  uint8_t  esi_mask : 1;
+#endif
+  uint8_t  tcf      : 1;
+  uint8_t  tcf_mask : 1;
+} end_packed_struct;
+
 /* This structure defines a CAN message FIFO. */
 
 struct can_rxfifo_s
@@ -669,6 +733,7 @@ struct can_rxfifo_s
 #endif
   uint8_t       rx_head;                 /* Index to the head [IN] in the circular buffer */
   uint8_t       rx_tail;                 /* Index to the tail [OUT] in the circular buffer */
+  struct can_filter_s filter;            /* RX FIFO frame filter */
                                          /* Circular buffer of CAN messages */
   struct can_msg_s rx_buffer[CONFIG_CAN_RXFIFOSIZE];
 };

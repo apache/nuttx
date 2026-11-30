@@ -69,6 +69,10 @@ The upper half driver supports the following ``ioctl`` commands:
 - **CANIOC_GET_MSGALIGN**: Get messages alignment. See CANIOC_SET_MSGALIGN for
   explanation.
 - **CANIOC_GET_ERRORS**: Get the CAN controller error state and counters.
+- **CANIOC_SET_FIFO_FILTER**: Set the filter defining which messages are
+  passed from the controller to software RX FIFO.
+- **CANIOC_GET_FIFO_FILTER**: Get the filter defining which messages are
+  passed from the controller to software RX FIFO.
 
 The upper half driver supports the **strict TX priority ordering**:
 
