@@ -51,6 +51,22 @@
 int pp502x_dev_gpio_init(void);
 #endif
 
+/****************************************************************************
+ * Name: pp502x_rtc_initialize
+ *
+ * Description:
+ *   Bind the RTC of the power management unit on I2C bus 0 and set the
+ *   system time from it.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_PP502X_I2C) && defined(CONFIG_RTC_PCF50605)
+int pp502x_rtc_initialize(void);
+#endif
+
 #endif /* __ASSEMBLY__ */
 
 #endif /* __BOARDS_ARM_PP502X_APPLE_IPOD_VIDEO_SRC_APPLE_IPOD_VIDEO_H */

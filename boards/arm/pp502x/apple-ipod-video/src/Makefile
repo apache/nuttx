@@ -28,4 +28,8 @@ ifeq ($(CONFIG_DEV_GPIO),y)
 CSRCS += pp502x_gpio.c
 endif
 
+ifeq ($(CONFIG_RTC_PCF50605),y)
+CSRCS += pp502x_rtc.c
+endif
+
 include $(TOPDIR)/boards/Board.mk
