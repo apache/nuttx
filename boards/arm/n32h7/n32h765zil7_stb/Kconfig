@@ -1,0 +1,57 @@
+############################################################################
+# boards/arm/n32h7/n32h765zil7_stb/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+if ARCH_BOARD_N32H765ZIL7_STB
+
+config N32_ROMFS
+	bool "Automount baked-in ROMFS image"
+	default n
+	depends on FS_ROMFS
+	---help---
+		Select N32_ROMFS_IMAGEFILE, N32_ROMFS_DEV_MINOR, N32_ROMFS_MOUNTPOINT
+
+config N32_ROMFS_DEV_MINOR
+	int "Minor for the block device backing the data"
+	depends on N32_ROMFS
+	default 64
+
+config N32_ROMFS_MOUNTPOINT
+	string "Mountpoint of the custom romfs image"
+	depends on N32_ROMFS
+	default "/rom"
+
+config N32_ROMFS_IMAGEFILE
+	string "ROMFS image file to include into build"
+	depends on N32_ROMFS
+	default "../../../rom.img"
+
+config N32_BOARDCTL_RESET
+	bool "Board control reset support"
+	select BOARDCTL_RESET
+	default n
+
+endif # ARCH_BOARD_N32H765ZIL7_STB
