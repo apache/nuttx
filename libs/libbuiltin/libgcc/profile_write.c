@@ -1,6 +1,8 @@
 /****************************************************************************
  * libs/libbuiltin/libgcc/profile_write.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -71,6 +73,7 @@ void write_topn_counters(FAR void *buffer, FAR size_t *off,
   for (i = 0; i < counters; ++i)
     {
       gcov_type start = ci_ptr->values[GCOV_TOPN_MEM_COUNTERS * i + 2];
+
       node = (FAR struct gcov_kvp *)(__INTPTR_TYPE__)start;
       unsigned int sizes = 0;
 
@@ -99,6 +102,7 @@ void write_topn_counters(FAR void *buffer, FAR size_t *off,
     {
       size_t j = 0;
       gcov_type start = ci_ptr->values[GCOV_TOPN_MEM_COUNTERS * i + 2];
+
       node = (FAR struct gcov_kvp *)(__INTPTR_TYPE__)start;
 
       dump_counter(buffer, off, ci_ptr->values[GCOV_TOPN_MEM_COUNTERS * i]);

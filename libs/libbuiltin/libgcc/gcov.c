@@ -123,6 +123,7 @@ static size_t gcov_convert(FAR uint8_t *buffer,
   for (functions = 0; functions < info->n_functions; functions++)
     {
       unsigned int length = 0;
+
       gfi = info->functions[functions];
 
       if (gfi && gfi->key == info)
