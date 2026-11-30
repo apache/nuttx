@@ -32,4 +32,8 @@ ifeq ($(CONFIG_APPLE_IPOD_VIDEO_LCD),y)
 CSRCS += pp502x_lcd.c
 endif
 
+ifeq ($(CONFIG_PP502X_PWM),y)
+CSRCS += pp502x_pwm.c
+endif
+
 include $(TOPDIR)/boards/Board.mk
