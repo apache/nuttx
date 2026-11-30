@@ -176,6 +176,7 @@ int procfs_snprintf(FAR char *buf, size_t size,
  * Description:
  *   This function used to continuous format string and copy it to buffer.
  *   Every single string length must be smaller then LINEBUF_SIZE.
+ *   If vsnprintf() fails, this function copies nothing.
  *
  * Input Parameters:
  *   buf          - The address of the user's receive buffer.
@@ -195,12 +196,20 @@ void procfs_sprintf(FAR char *buf, size_t size, FAR off_t *offset,
   size_t linesize;
   size_t copysize;
   va_list ap;
+  int n;
 
   va_start(ap, format);
-  linesize = vsnprintf(linebuf, LINEBUF_SIZE, format, ap);
+  n = vsnprintf(linebuf, LINEBUF_SIZE, format, ap);
   va_end(ap);
 
-  linesize = MIN(linesize, LINEBUF_SIZE - 1);
+  /* A negative result is an error.  Do not promote it to size_t. */
+
+  if (n < 0)
+    {
+      return;
+    }
+
+  linesize = MIN((size_t)n, LINEBUF_SIZE - 1);
 
   if (*offset > 0)
     {
