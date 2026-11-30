@@ -20,5 +20,4 @@
 #
 # ##############################################################################
 
-target_sources(sched PRIVATE wd_initialize.c wd_start.c wd_cancel.c
-                             wd_gettime.c)
+target_sources(sched PRIVATE wd_initialize.c wd_start.c wd_cancel.c)

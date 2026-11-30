@@ -32,6 +32,7 @@
 #include <nuttx/list_type.h>
 #include <nuttx/compiler.h>
 #include <nuttx/clock.h>
+#include <nuttx/hrtimer.h>
 #include <nuttx/list.h>
 #include <errno.h>
 #include <stdint.h>
@@ -40,21 +41,15 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define WDOG_ISACTIVE(w)   ((w)->func != NULL)
+#define WDOG_ISACTIVE(w)   ((w)->timer.func != NULL)
 
-/* The maximum delay tick are supposed to be CLOCK_MAX >> 1.
- * However, if there are expired wdog timers in the wdog queue,
- * clock_compare might be incorrect when the delay is CLOCK_MAX >> 1.
- * e.g. Current tick is 123, and there is an expired wdog timer with the
- * expired ticks 100. If we insert a wdog timer with delay CLOCK_MAX >> 1,
- * Then clock_compare(100, 123 + CLOCK_MAX >> 1) will return false, leading
- * to the new wdog timer queued before the expired wdog timer.
- * So we limited the delay to CLOCK_MAX >> 2, which is 2^30 - 1 or 2^62 - 1.
- * Assuming all expired wdog timer can be processed within WDOG_MAX_DELAY
- * ticks, this ensure the correct enqueue of the wdog timer.
+/* The wdog delay is limited to the maximum time span the hrtimer can
+ * represent: HRTIMER_MAX_DELAY (2^62 nanoseconds) converted to ticks.
+ * Any request beyond that is rejected with -EINVAL at wd_start() /
+ * wd_start_next().
  */
 
-#define WDOG_MAX_DELAY     (CLOCK_MAX >> 2)
+#define WDOG_MAX_DELAY     (HRTIMER_MAX_DELAY / NSEC_PER_TICK)
 
 /****************************************************************************
  * Public Type Declarations
@@ -84,13 +79,14 @@ typedef CODE void (*wdentry_t)(wdparm_t arg);
 
 struct wdog_s
 {
-  struct list_node node;    /* Supports a doubly linked list */
+  struct hrtimer_s timer;   /* Embedded high-resolution timer; func stores
+                             * the user callback (wdentry_t) cast to
+                             * hrtimer_entry_t; expired stores the absolute
+                             * expiration time in nanoseconds */
   wdparm_t         arg;     /* Callback argument */
-  wdentry_t        func;    /* Function to execute when delay expires */
 #ifdef CONFIG_PIC
   FAR void        *picbase; /* PIC base address */
 #endif
-  clock_t          expired; /* Timer associated with the absolute time */
 };
 
 /****************************************************************************
@@ -139,7 +135,7 @@ extern "C"
  *
  ****************************************************************************/
 
-int wd_start_abstick_internal(FAR struct wdog_s *wdog, clock_t ticks,
+int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
                               wdentry_t wdentry, wdparm_t arg);
 
 static inline_function
@@ -147,7 +143,8 @@ int wd_start_abstick(FAR struct wdog_s *wdog, clock_t ticks,
                      wdentry_t wdentry, wdparm_t arg)
 {
   return wdog && wdentry ?
-         wd_start_abstick_internal(wdog, ticks, wdentry, arg) :
+         wd_start_abstick_internal(wdog, TICK2NSEC((uint64_t)ticks),
+                                   wdentry, arg) :
          -EINVAL;
 }
 
@@ -333,9 +330,10 @@ int wd_start_next(FAR struct wdog_s *wdog, clock_t delay,
 {
   /* Ensure delay is within the range the wdog can handle. */
 
-  return (uint64_t)delay <= WDOG_MAX_DELAY ?
-         wd_start_abstick(wdog, wdog->expired + delay, wdentry, arg) :
-         -EINVAL;
+  return delay <= WDOG_MAX_DELAY && wdog && wdentry ?
+         wd_start_abstick_internal(wdog,
+                          wdog->timer.expired + TICK2NSEC((uint64_t)delay),
+                          wdentry, arg) : -EINVAL;
 }
 
 /****************************************************************************
@@ -381,7 +379,10 @@ static inline_function int wd_cancel(FAR struct wdog_s *wdog)
  *
  ****************************************************************************/
 
-clock_t wd_gettime(FAR struct wdog_s *wdog);
+static inline_function clock_t wd_gettime(FAR struct wdog_s *wdog)
+{
+  return wdog ? NSEC2TICK(hrtimer_gettime(&wdog->timer)) : 0;
+}
 
 #ifdef __cplusplus
 }

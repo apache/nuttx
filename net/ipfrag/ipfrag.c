@@ -1074,7 +1074,7 @@ allocfail:
 
 void ip_frag_startwdog(void)
 {
-  if (g_wdfragtimeout.func == NULL)
+  if (!WDOG_ISACTIVE(&g_wdfragtimeout))
     {
       wd_start(&g_wdfragtimeout, REASSEMBLY_TIMEOUT_TICKS,
                ip_fragin_timerout_expiry, (wdparm_t)NULL);

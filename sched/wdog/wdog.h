@@ -40,6 +40,8 @@
 #include <nuttx/sched.h>
 #include <nuttx/hrtimer.h>
 
+#include "hrtimer/hrtimer.h"
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -53,21 +55,27 @@ extern "C"
 {
 #endif
 
-/* The g_wdactivelist data structure is a singly linked list ordered by
- * watchdog expiration time. When watchdog timers expire,the functions on
- * this linked list are removed and the function is called.
+/* HRTimer queue for all active watchdog timers.
+ * The queue is ordered by absolute expiration time and may be empty.
+ * All queue mutations are protected by enter_critical_section() to
+ * guarantee that the timeout processing executes atomically.
  */
 
-DECLARE_PER_CPU_BMP(struct list_node, g_wdactivelist);
-#define g_wdactivelist this_cpu_var_bmp(g_wdactivelist)
+DECLARE_PER_CPU_BMP(struct hrtimer_queue_s, g_wdqueue);
+#define g_wdqueue this_cpu_var_bmp(g_wdqueue)
+
+/* HRTimer that sits in the default (system) hrtimer queue.
+ * When it fires, its callback wd_timer() processes all expired watchdog
+ * timers from g_wdqueue.
+ */
 
 DECLARE_PER_CPU_BMP(struct hrtimer_s, g_wdtimer);
 #define g_wdtimer this_cpu_var_bmp(g_wdtimer)
 
+/* Flag set while wd_timer() is processing watchdog callbacks. */
+
 DECLARE_PER_CPU_BMP(bool, g_wdtimernested);
 #define g_wdtimernested this_cpu_var_bmp(g_wdtimernested)
-DECLARE_PER_CPU_BMP(clock_t, g_wdexpired);
-#define g_wdexpired this_cpu_var_bmp(g_wdexpired)
 
 /****************************************************************************
  * Public Function Prototypes
@@ -99,35 +107,18 @@ DECLARE_PER_CPU_BMP(clock_t, g_wdexpired);
  *
  ****************************************************************************/
 
-uint64_t wd_timer(const hrtimer_t *timer, uint64_t expired);
+uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired);
 
 /****************************************************************************
  * Inline functions
  ****************************************************************************/
 
-#define wd_in_callback()          (g_wdtimernested)
-#define wd_set_nested(f)          (g_wdtimernested = (f))
-#define wd_update_expire(expired) (g_wdexpired = (expired))
+/* wd_timer() sets g_wdtimernested while watchdog callbacks are being
+ * processed so that wd_start()/wd_cancel() invoked from a callback can
+ * detect this via wd_in_callback() and skip re-arming the driver hrtimer.
+ */
 
-static inline_function void wd_timer_start(clock_t tick)
-{
-  clock_t delay = clock_compare(g_wdexpired, tick) ?
-                  tick - g_wdexpired : 0;
-  uint64_t nsec = (uint64_t)delay <= HRTIMER_MAX_DELAY / NSEC_PER_TICK ?
-                  TICK2NSEC(g_wdexpired + delay) :
-                  TICK2NSEC(g_wdexpired) + HRTIMER_MAX_DELAY;
-  hrtimer_start(&g_wdtimer, wd_timer, nsec, HRTIMER_MODE_ABS);
-}
-
-static inline_function void wd_timer_cancel(void)
-{
-  hrtimer_cancel(&g_wdtimer);
-}
-
-static inline_function clock_t wd_next_expire(void)
-{
-  return list_first_entry(&g_wdactivelist, struct wdog_s, node)->expired;
-}
+#define wd_in_callback()   (g_wdtimernested)
 
 /****************************************************************************
  * Public Function Prototypes
@@ -135,12 +126,13 @@ static inline_function clock_t wd_next_expire(void)
 
 static inline_function clock_t wd_get_next_expire(clock_t curr)
 {
-  clock_t     next = curr;
-  irqstate_t flags = enter_critical_section();
+  clock_t          next = curr;
+  irqstate_t       flags = enter_critical_section();
+  FAR hrtimer_t   *first = hrtimer_queue_first(&g_wdqueue);
 
-  if (!list_is_empty(&g_wdactivelist))
+  if (first != NULL)
     {
-      next = wd_next_expire();
+      next = NSEC2TICK(first->expired);
     }
 
   leave_critical_section(flags);
@@ -157,7 +149,7 @@ static inline_function clock_t wd_get_next_expire(clock_t curr)
 
 static inline_function void wdlist_initialize(void)
 {
-  list_initialize(&g_wdactivelist);
+  hrtimer_queue_initialize(&g_wdqueue);
 }
 
 #ifdef __cplusplus
