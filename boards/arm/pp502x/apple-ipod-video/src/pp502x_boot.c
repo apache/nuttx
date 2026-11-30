@@ -90,7 +90,8 @@ static void pp502x_i2c_register(int bus)
  *   Registers the GPIO pins with the GPIO driver, the I2C bus as
  *   /dev/i2c0, the LCD as /dev/fb0 and the PWM as /dev/pwm0, each when its
  *   driver is enabled. With the tone driver the PWM is registered as
- *   /dev/tone0 instead.
+ *   /dev/tone0 instead. Binds the RTC of the power management unit when
+ *   its driver is enabled.
  *
  ****************************************************************************/
 
@@ -98,7 +99,8 @@ static void pp502x_i2c_register(int bus)
 void board_late_initialize(void)
 {
 #if defined(CONFIG_DEV_GPIO) || defined(HAVE_LCD_FB) || \
-    defined(CONFIG_PP502X_PWM) || defined(CONFIG_AUDIO_TONE)
+    defined(CONFIG_PP502X_PWM) || defined(CONFIG_AUDIO_TONE) || \
+    defined(HAVE_PCF50605_RTC)
   int ret;
 #endif
 
@@ -133,6 +135,14 @@ void board_late_initialize(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: pp502x_pwm_setup() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef HAVE_PCF50605_RTC
+  ret = pp502x_rtc_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "Failed to initialize the RTC: %d\n", ret);
     }
 #endif
 }
