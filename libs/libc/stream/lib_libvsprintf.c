@@ -1936,11 +1936,16 @@ put_unavailable:
 
                 /* %ls: a wide string, written as multibyte characters.  The
                  * precision limits the bytes, and a character that does not
-                 * fit is not written in part.  First count the bytes.
+                 * fit is not written in part.  First count the bytes.  Stop
+                 * before the next character when the precision is reached:
+                 * the array needs no null wide character then.
                  */
 
                 memset(&ps, 0, sizeof(ps));
-                for (size = 0, i = 0; ws[i] != L'\0'; i++)
+                for (size = 0, i = 0;
+                     ((flags & FL_PREC) == 0 || size < (size_t)prec) &&
+                     ws[i] != L'\0';
+                     i++)
                   {
                     n = wcrtomb(mb, ws[i], &ps);
                     if (n == (size_t)-1)
