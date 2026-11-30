@@ -106,6 +106,9 @@ board-specific start-up commands. It registers three pins with the GPIO
 driver and has the ``gpio`` example of ``apps/examples/gpio``.
 The I2C bus of the power management unit and the audio codec is ``/dev/i2c0``,
 and the ``i2c`` tool is built in.
+The system time is set from the real-time clock of the power management unit
+(PCF50605) at start-up, and ``date -s`` sets that clock. A clock that holds no
+valid time leaves the system time at 1970 until ``date -s``.
 
 ostest
 ------
