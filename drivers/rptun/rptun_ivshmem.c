@@ -26,18 +26,24 @@
 
 #include <nuttx/config.h>
 
-#include <nuttx/debug.h>
+#include <debug.h>
+#include <endian.h>
 #include <errno.h>
 #include <stdio.h>
 
 #include <nuttx/nuttx.h>
 #include <nuttx/drivers/addrenv.h>
+#include <nuttx/virtio/virtio-crypto.h>
 #include <nuttx/virtio/virtio-i2c.h>
 #include <nuttx/ivshmem.h>
 #include <nuttx/rptun/rptun.h>
 #include <nuttx/rptun/rptun_ivshmem.h>
+#include <nuttx/virtio/virtio-can.h>
+#include <nuttx/virtio/virtio.h>
 #include <nuttx/virtio/virtio-config.h>
+#include <nuttx/virtio/virtio-ping.h>
 #include <nuttx/virtio/virtio-rpmb.h>
+#include <nuttx/virtio/virtio-gpio.h>
 #include <nuttx/virtio/virtio-spi.h>
 #include <nuttx/virtio/virtio-vsock.h>
 #include <nuttx/wdog.h>
@@ -50,17 +56,18 @@
   container_of(ivshmem_get_driver(dev), struct rptun_ivshmem_dev_s, drv)
 
 #define RPTUN_IVSHMEM_SHMEM_BAR   2
-#define RPTUN_IVSHMEM_SHMEM_SIZE  0x10000
 #define RPTUN_IVSHMEM_WDOG_DELAY  USEC2TICK(100)
 
 #ifdef CONFIG_DRIVERS_VHOST_RNG
 #  define RPTUN_IVSHMEM_RNG       1
+#  define RPTUN_IVSHMEM_RNG_SIZE  0x10000
 #else
 #  define RPTUN_IVSHMEM_RNG       0
 #endif
 
 #ifdef CONFIG_DRIVERS_VHOST_RPMSG
 #  define RPTUN_IVSHMEM_RPMSG     1
+#  define RPTUN_IVSHMEM_RPMSG_SIZE 0x10000
 #else
 #  define RPTUN_IVSHMEM_RPMSG     0
 #endif
@@ -95,14 +102,44 @@
 #  define RPTUN_IVSHMEM_RPMB      0
 #endif
 
+#ifdef CONFIG_DRIVERS_VHOST_CAN
+#  define RPTUN_IVSHMEM_CAN       1
+#else
+#  define RPTUN_IVSHMEM_CAN       0
+#endif
+#ifdef CONFIG_DRIVERS_VHOST_PING
+#  define RPTUN_IVSHMEM_PING      1
+#else
+#  define RPTUN_IVSHMEM_PING      0
+#endif
+
+#ifdef CONFIG_DRIVERS_VHOST_CRYPTO
+#  define RPTUN_IVSHMEM_CRYPTO    1
+#else
+#  define RPTUN_IVSHMEM_CRYPTO    0
+#endif
+
+#ifdef CONFIG_DRIVERS_VHOST_GPIO
+#  define RPTUN_IVSHMEM_GPIO      1
+#else
+#  define RPTUN_IVSHMEM_GPIO      0
+#endif
+
 #define RPTUN_IVSHMEM_VIRTIO_NUM  (RPTUN_IVSHMEM_RNG + \
                                    RPTUN_IVSHMEM_RPMSG + \
                                    RPTUN_IVSHMEM_VSOCK + \
                                    RPTUN_IVSHMEM_NET + \
                                    RPTUN_IVSHMEM_I2C + \
                                    RPTUN_IVSHMEM_SPI + \
-                                   RPTUN_IVSHMEM_RPMB)
-#define RPTUN_IVSHMEM_RSC_NUM     (2 * RPTUN_IVSHMEM_VIRTIO_NUM)
+                                   RPTUN_IVSHMEM_RPMB + \
+                                   RPTUN_IVSHMEM_CAN + \
+                                   RPTUN_IVSHMEM_CRYPTO + \
+                                   RPTUN_IVSHMEM_PING + \
+                                   RPTUN_IVSHMEM_GPIO)
+
+#define RPTUN_IVSHMEM_RSC_NUM     (RPTUN_IVSHMEM_VIRTIO_NUM + \
+                                   RPTUN_IVSHMEM_RNG + \
+                                   RPTUN_IVSHMEM_RPMSG + 1)
 
 /****************************************************************************
  * Private Types
@@ -112,57 +149,77 @@ struct aligned_data(8) rptun_ivshmem_rsc_s
 {
   struct resource_table        hdr;
   uint32_t                     offset[RPTUN_IVSHMEM_RSC_NUM];
-#ifdef CONFIG_DRIVERS_VHOST_RNG
+#if RPTUN_IVSHMEM_RNG
   struct fw_rsc_vdev           rng;
   struct fw_rsc_vdev_vring     rng_vring;
   struct fw_rsc_carveout       rng_carveout;
-  char                         rng_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
+  char                         rng_shm[RPTUN_IVSHMEM_RNG_SIZE];
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_RPMSG
+#if RPTUN_IVSHMEM_RPMSG
   struct fw_rsc_vdev           rpmsg;
   struct fw_rsc_vdev_vring     rpmsg_vring0;
   struct fw_rsc_vdev_vring     rpmsg_vring1;
   struct fw_rsc_config         rpmsg_config;
   struct fw_rsc_carveout       rpmsg_carveout;
-  char                         rpmsg_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
-#ifdef CONFIG_NET_VSOCK_VHOST
+#if RPTUN_IVSHMEM_VSOCK
   struct fw_rsc_vdev           vsock;
   struct fw_rsc_vdev_vring     vsock_vring0;
   struct fw_rsc_vdev_vring     vsock_vring1;
   struct fw_rsc_vdev_vring     vsock_vring2;
   struct virtio_vsock_config_s vsock_config;
-  struct fw_rsc_carveout       vsock_carveout;
-  char                         vsock_shm[8 * RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_NET
+#if RPTUN_IVSHMEM_NET
   struct fw_rsc_vdev           net;
   struct fw_rsc_vdev_vring     net_vring0;
   struct fw_rsc_vdev_vring     net_vring1;
-  struct fw_rsc_carveout       net_carveout;
-  char                         net_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
 #if RPTUN_IVSHMEM_I2C
   struct fw_rsc_vdev           i2c;
   struct fw_rsc_vdev_vring     i2c_vring;
   struct vhost_i2c_config_s    i2c_config;
-  struct fw_rsc_carveout       i2c_carveout;
-  char                         i2c_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
 #if RPTUN_IVSHMEM_SPI
   struct fw_rsc_vdev           spi;
   struct fw_rsc_vdev_vring     spi_vring;
   struct vhost_spi_config_s    spi_config;
-  struct fw_rsc_carveout       spi_carveout;
-  char                         spi_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
 #if RPTUN_IVSHMEM_RPMB
   struct fw_rsc_vdev           rpmb;
   struct fw_rsc_vdev_vring     rpmb_vring;
   struct vhost_rpmb_config_s   rpmb_config;
-  struct fw_rsc_carveout       rpmb_carveout;
-  char                         rpmb_shm[RPTUN_IVSHMEM_SHMEM_SIZE];
 #endif
+#if RPTUN_IVSHMEM_CAN
+  struct fw_rsc_vdev           can;
+  struct fw_rsc_vdev_vring     can_vring0;
+  struct fw_rsc_vdev_vring     can_vring1;
+  struct fw_rsc_vdev_vring     can_vring2;
+  struct vhost_can_config_s    can_config;
+#endif
+#if RPTUN_IVSHMEM_CRYPTO
+  struct fw_rsc_vdev           crypto;
+  struct fw_rsc_vdev_vring     crypto_vring0;
+  struct fw_rsc_vdev_vring     crypto_vring1;
+  struct virtio_crypto_config_s crypto_config;
+#endif
+#if RPTUN_IVSHMEM_PING
+
+  /* Placed after the other vdevs, so their offsets do not depend on ping */
+
+  struct fw_rsc_vdev           ping;
+  struct fw_rsc_vdev_vring     ping_vring0;
+  struct fw_rsc_vdev_vring     ping_vring1;
+  struct virtio_ping_config_s  ping_config;
+#endif
+#if RPTUN_IVSHMEM_GPIO
+  struct fw_rsc_vdev           gpio;
+  struct fw_rsc_vdev_vring     gpio_vring0;
+#  ifdef CONFIG_IOEXPANDER_INT_ENABLE
+  struct fw_rsc_vdev_vring     gpio_vring1;
+#  endif
+  struct vhost_gpio_config_s   gpio_config;
+#endif
+  struct fw_rsc_carveout       carveout;
 };
 
 struct rptun_ivshmem_mem_s
@@ -245,37 +302,45 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
     },
   .offset =
     {
-#ifdef CONFIG_DRIVERS_VHOST_RNG
+#if RPTUN_IVSHMEM_RNG
       offsetof(struct rptun_ivshmem_rsc_s, rng),
       offsetof(struct rptun_ivshmem_rsc_s, rng_carveout),
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_RPMSG
+#if RPTUN_IVSHMEM_RPMSG
       offsetof(struct rptun_ivshmem_rsc_s, rpmsg),
       offsetof(struct rptun_ivshmem_rsc_s, rpmsg_carveout),
 #endif
-#ifdef CONFIG_NET_VSOCK_VHOST
+#if RPTUN_IVSHMEM_VSOCK
       offsetof(struct rptun_ivshmem_rsc_s, vsock),
-      offsetof(struct rptun_ivshmem_rsc_s, vsock_carveout),
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_NET
+#if RPTUN_IVSHMEM_NET
       offsetof(struct rptun_ivshmem_rsc_s, net),
-      offsetof(struct rptun_ivshmem_rsc_s, net_carveout),
 #endif
 #if RPTUN_IVSHMEM_I2C
       offsetof(struct rptun_ivshmem_rsc_s, i2c),
-      offsetof(struct rptun_ivshmem_rsc_s, i2c_carveout),
 #endif
 #if RPTUN_IVSHMEM_SPI
       offsetof(struct rptun_ivshmem_rsc_s, spi),
-      offsetof(struct rptun_ivshmem_rsc_s, spi_carveout),
 #endif
 #if RPTUN_IVSHMEM_RPMB
       offsetof(struct rptun_ivshmem_rsc_s, rpmb),
-      offsetof(struct rptun_ivshmem_rsc_s, rpmb_carveout),
 #endif
+#if RPTUN_IVSHMEM_CAN
+      offsetof(struct rptun_ivshmem_rsc_s, can),
+#endif
+#if RPTUN_IVSHMEM_CRYPTO
+      offsetof(struct rptun_ivshmem_rsc_s, crypto),
+#endif
+#if RPTUN_IVSHMEM_PING
+      offsetof(struct rptun_ivshmem_rsc_s, ping),
+#endif
+#if RPTUN_IVSHMEM_GPIO
+      offsetof(struct rptun_ivshmem_rsc_s, gpio),
+#endif
+      offsetof(struct rptun_ivshmem_rsc_s, carveout),
     },
 
-#ifdef CONFIG_DRIVERS_VHOST_RNG
+#if RPTUN_IVSHMEM_RNG
   .rng =
     {
       .type       = RSC_VDEV,
@@ -301,11 +366,12 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
       .type = RSC_CARVEOUT,
       .da   = offsetof(struct rptun_ivshmem_rsc_s, rng_shm) +
               offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
+      .pa   = FW_RSC_U32_ADDR_ANY,
       .len  = sizeof(g_rsc_table.rng_shm),
+      .name = "vdev0buffer",
     },
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_RPMSG
+#if RPTUN_IVSHMEM_RPMSG
   .rpmsg =
     {
       .type          = RSC_VDEV,
@@ -345,13 +411,17 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
   .rpmsg_carveout =
     {
       .type = RSC_CARVEOUT,
-      .da   = offsetof(struct rptun_ivshmem_rsc_s, rpmsg_shm) +
-              offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.rpmsg_shm),
+      .da   = FW_RSC_U32_ADDR_ANY,
+      .pa   = FW_RSC_U32_ADDR_ANY,
+      .len  = RPTUN_IVSHMEM_RPMSG_SIZE,
+#  if RPTUN_IVSHMEM_RNG
+      .name = "vdev1buffer",
+#  else
+      .name = "vdev0buffer",
+#  endif
     },
 #endif
-#ifdef CONFIG_NET_VSOCK_VHOST
+#if RPTUN_IVSHMEM_VSOCK
   .vsock =
     {
       .type       = RSC_VDEV,
@@ -386,16 +456,8 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
       .notifyid = RSC_NOTIFY_ID_ANY,
       .da = FW_RSC_U32_ADDR_ANY
     },
-  .vsock_carveout =
-    {
-      .type = RSC_CARVEOUT,
-      .da   = offsetof(struct rptun_ivshmem_rsc_s, vsock_shm) +
-              offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.vsock_shm),
-    },
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_NET
+#if RPTUN_IVSHMEM_NET
   .net =
     {
       .type       = RSC_VDEV,
@@ -423,14 +485,6 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
       .notifyid  = RSC_NOTIFY_ID_ANY,
       .da        = FW_RSC_U32_ADDR_ANY,
     },
-  .net_carveout =
-    {
-      .type = RSC_CARVEOUT,
-      .da   = offsetof(struct rptun_ivshmem_rsc_s, net_shm) +
-              offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.net_shm),
-    },
 #endif
 #if RPTUN_IVSHMEM_I2C
   .i2c =
@@ -457,14 +511,6 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
     {
       .path = "/dev/i2c0",    /* Local I2C device node on the device side */
     },
-  .i2c_carveout =
-    {
-      .type = RSC_CARVEOUT,
-      .da   = offsetof(struct rptun_ivshmem_rsc_s, i2c_shm) +
-              offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.i2c_shm),
-    },
 #endif
 #if RPTUN_IVSHMEM_SPI
   .spi =
@@ -489,14 +535,6 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
   .spi_config =
     {
       .path = "/dev/spi0",    /* Local SPI device node on the device side */
-    },
-  .spi_carveout =
-    {
-      .type = RSC_CARVEOUT,
-      .da   = offsetof(struct rptun_ivshmem_rsc_s, spi_shm) +
-              offsetof(struct rptun_ivshmem_mem_s, rsc_table),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.spi_shm),
     },
 #endif
 #if RPTUN_IVSHMEM_RPMB
@@ -524,17 +562,173 @@ static const struct rptun_ivshmem_rsc_s g_rsc_table =
     {
       .path = CONFIG_RPTUN_IVSHMEM_RPMB_PATH,
     },
-  .rpmb_carveout =
+#endif
+#if RPTUN_IVSHMEM_CAN
+  .can =
     {
-      .type = RSC_CARVEOUT,
-      .da   = ALIGN_UP(offsetof(struct rptun_ivshmem_rsc_s, rpmb_shm) +
-                       offsetof(struct rptun_ivshmem_mem_s, rsc_table), 8),
-      .pa   = (uint32_t)METAL_BAD_PHYS,
-      .len  = sizeof(g_rsc_table.rpmb_shm) -
-              (ALIGN_UP(offsetof(struct rptun_ivshmem_rsc_s, rpmb_shm), 8) -
-               offsetof(struct rptun_ivshmem_rsc_s, rpmb_shm)),
+      .type          = RSC_VDEV,
+      .id            = VIRTIO_ID_CAN,
+      .notifyid      = RSC_NOTIFY_ID_ANY,
+      .dfeatures     = (1 << VIRTIO_CAN_F_CAN_CLASSIC) |
+                       (1 << VIRTIO_CAN_F_CAN_FD) |
+                       (1 << VIRTIO_CAN_F_RTR_FRAMES),
+      .config_len    = sizeof(struct vhost_can_config_s),
+      .num_of_vrings = 3,
+      .reserved      =
+        {
+          VIRTIO_DEV_DRIVER, 0
+        },
+    },
+  .can_vring0 =
+    {
+      .align    = 16,
+      .num      = 32,
+      .notifyid = RSC_NOTIFY_ID_ANY,
+      .da       = FW_RSC_U32_ADDR_ANY,
+    },
+  .can_vring1 =
+    {
+      .align    = 16,
+      .num      = 32,
+      .notifyid = RSC_NOTIFY_ID_ANY,
+      .da       = FW_RSC_U32_ADDR_ANY,
+    },
+  .can_vring2 =
+    {
+      .align    = 16,
+      .num      = 32,
+      .notifyid = RSC_NOTIFY_ID_ANY,
+      .da       = FW_RSC_U32_ADDR_ANY,
+    },
+  .can_config =
+    {
+      .ifname = "vcan0",
     },
 #endif
+#if RPTUN_IVSHMEM_CRYPTO
+  .crypto =
+    {
+      .type       = RSC_VDEV,
+      .id         = VIRTIO_ID_CRYPTO,
+      .notifyid   = RSC_NOTIFY_ID_ANY,
+      .dfeatures  = (1 << VIRTIO_CRYPTO_F_REVISION_1) |
+                    (1 << VIRTIO_CRYPTO_F_CIPHER_STATELESS_MODE) |
+                    (1 << VIRTIO_CRYPTO_F_HASH_STATELESS_MODE) |
+                    (1 << VIRTIO_CRYPTO_F_MAC_STATELESS_MODE) |
+                    (1 << VIRTIO_CRYPTO_F_AEAD_STATELESS_MODE),
+      .config_len = sizeof(struct virtio_crypto_config_s),
+      .num_of_vrings = 2,
+      .reserved   =
+        {
+          VIRTIO_DEV_DRIVER, 0
+        },
+    },
+  .crypto_vring0 =
+    {
+      .align     = 8,
+      .num       = 8,
+      .notifyid  = RSC_NOTIFY_ID_ANY,
+      .da        = FW_RSC_U32_ADDR_ANY,
+    },
+  .crypto_vring1 =
+    {
+      .align     = 8,
+      .num       = 8,
+      .notifyid  = RSC_NOTIFY_ID_ANY,
+      .da        = FW_RSC_U32_ADDR_ANY,
+    },
+
+  .crypto_config =
+    {
+      .max_dataqueues     = 1,
+      .max_cipher_key_len = 256,
+      .max_auth_key_len   = 256,
+    },
+#endif
+#if RPTUN_IVSHMEM_PING
+  .ping =
+    {
+      .type          = RSC_VDEV,
+      .id            = VIRTIO_ID_PING,
+      .notifyid      = RSC_NOTIFY_ID_ANY,
+      .dfeatures     = 0,
+      .config_len    = sizeof(struct virtio_ping_config_s),
+      .num_of_vrings = VIRTIO_PING_VQ_NUM,
+      .reserved      =
+        {
+          VIRTIO_DEV_DRIVER, 0
+        },
+    },
+  .ping_vring0 =
+    {
+      .align     = 8,
+      .num       = 8,
+      .notifyid  = RSC_NOTIFY_ID_ANY,
+      .da        = FW_RSC_U32_ADDR_ANY,
+    },
+  .ping_vring1 =
+    {
+      .align     = 8,
+      .num       = 8,
+      .notifyid  = RSC_NOTIFY_ID_ANY,
+      .da        = FW_RSC_U32_ADDR_ANY,
+    },
+  .ping_config =
+    {
+      /* The instance name the ping command takes to pick this device */
+
+      .name = "ping0",
+    },
+#endif
+#if RPTUN_IVSHMEM_GPIO
+  .gpio =
+    {
+      .type          = RSC_VDEV,
+      .id            = VIRTIO_ID_GPIO,
+      .notifyid      = RSC_NOTIFY_ID_ANY,
+#ifdef CONFIG_IOEXPANDER_INT_ENABLE
+      .dfeatures     = (1 << VIRTIO_GPIO_F_IRQ),
+      .num_of_vrings = 2,
+#else
+      .num_of_vrings = 1,
+#endif
+      .config_len    = sizeof(struct vhost_gpio_config_s),
+      .reserved      =
+        {
+          VIRTIO_DEV_DRIVER, 0
+        },
+    },
+  .gpio_vring0 =
+    {
+      .align    = 16,
+      .num      = 32,
+      .notifyid = RSC_NOTIFY_ID_ANY,
+      .da       = FW_RSC_U32_ADDR_ANY,
+    },
+#ifdef CONFIG_IOEXPANDER_INT_ENABLE
+  .gpio_vring1 =
+    {
+      .align    = 16,
+      .num      = 32,
+      .notifyid = RSC_NOTIFY_ID_ANY,
+      .da       = FW_RSC_U32_ADDR_ANY,
+    },
+#endif
+  .gpio_config =
+    {
+      .config =
+        {
+          .ngpio = htole16(CONFIG_IOEXPANDER_NPINS),
+        },
+      .bus   = 0,               /* Local bus binding on the device side */
+    },
+#endif
+  .carveout =
+    {
+      .type = RSC_CARVEOUT,
+      .pa   = FW_RSC_U32_ADDR_ANY,
+      .name = "vdevbuffer",
+    },
 };
 
 /****************************************************************************
@@ -566,7 +760,7 @@ rptun_ivshmem_get_resource(FAR struct rptun_dev_s *dev)
 
   if (!priv->rsc_table)
     {
-      /* Wait until salve is ready */
+      /* Wait utils salve is ready */
 
       while (priv->shmem->rsc_size == 0)
         {
@@ -582,49 +776,26 @@ rptun_ivshmem_get_resource(FAR struct rptun_dev_s *dev)
         {
           FAR struct rptun_ivshmem_rsc_s *rsc =
             (FAR struct rptun_ivshmem_rsc_s *)&priv->shmem->rsc_table;
-          int i = 0;
 
-#ifdef CONFIG_DRIVERS_VHOST_RNG
-          snprintf((FAR char *)rsc->rng_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
-#endif
-#ifdef CONFIG_DRIVERS_VHOST_RPMSG
-          snprintf((FAR char *)rsc->rpmsg_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
+#if RPTUN_IVSHMEM_RPMSG
           strlcpy((FAR char *)rsc->rpmsg_config.host_cpuname, priv->cpuname,
                   sizeof(rsc->rpmsg_config.host_cpuname));
 #endif
-#ifdef CONFIG_NET_VSOCK_VHOST
-          snprintf((FAR char *)rsc->vsock_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
+#if RPTUN_IVSHMEM_VSOCK
           strlcpy((FAR char *)&rsc->vsock_config.guest_cid,
                   priv->cpuname, 5);
           strlcpy((FAR char *)&rsc->vsock_config.host_cid,
                   CONFIG_RPMSG_LOCAL_CPUNAME, 5);
 #endif
-#ifdef CONFIG_DRIVERS_VHOST_NET
-          snprintf((FAR char *)rsc->net_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
-#endif
-#ifdef CONFIG_DRIVERS_VHOST_I2C
-          snprintf((FAR char *)rsc->i2c_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
-#endif
-#ifdef CONFIG_DRIVERS_VHOST_SPI
-          snprintf((FAR char *)rsc->spi_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
-#endif
-#ifdef CONFIG_DRIVERS_VHOST_RPMB
-          snprintf((FAR char *)rsc->rpmb_carveout.name, RPROC_MAX_NAME_LEN,
-                   "vdev%dbuffer", i++);
-#endif
-          UNUSED(rsc);
-          UNUSED(i);
+          rsc->carveout.da  = ALIGN_UP(sizeof(*rsc), 8) +
+                              offsetof(struct rptun_ivshmem_mem_s,
+                                       rsc_table);
+          rsc->carveout.len = priv->shmem_size - rsc->carveout.da;
         }
 
       priv->shmem->rsc_size = priv->rsc_size;
 
-      /* Wait until master is ready, slave needs to use master base to
+      /* Wait utils master is ready, salve need use master base to
        * initialize addrenv.
        */
 
@@ -844,8 +1015,7 @@ int rptun_ivshmem_register(void)
       master = *(str + 1) == 'm';
       if (master)
         {
-          ret = rptun_ivshmem_register_slave(cpuname, drvid,
-                                                        NULL, 0);
+          ret = rptun_ivshmem_register_slave(cpuname, drvid, NULL, 0);
         }
       else
         {
@@ -891,7 +1061,7 @@ int rptun_ivshmem_register_slave(
   priv->rsc_size = rsc_size;
 
   rptuninfo("Register ivshmem driver, id=%d, cpuname=%s, master=%d\n",
-          priv->drv.id, priv->cpuname, !rsc_table);
+            priv->drv.id, priv->cpuname, !rsc_table);
 
   priv->drv.probe = rptun_ivshmem_probe;
   priv->drv.remove = rptun_ivshmem_remove;
