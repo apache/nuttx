@@ -913,6 +913,15 @@ config NET_PHY_REALTEK_RTL9000B
 		Support for the Realtek RTL9000B 100BASE-T1 automotive PHY.
 		Enable only on boards that use an RTL9000B.
 
+config NET_PHY_MICROCHIP_KSZ9131
+	bool "Microchip KSZ9131 Gigabit RGMII PHY"
+	default n
+	---help---
+		Support for the Microchip/Micrel KSZ9131 10/100/1000 RGMII PHY,
+		including the RGMII clock/pad skews, the internal RXC/TXC delay
+		DLLs and a maximum advertised speed.  Board data is passed as a
+		struct ksz9131_config_s with ksz9131_set_config().
+
 endif # NET_PHYLIB
 
 endif # NETDEVICES

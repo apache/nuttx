@@ -107,6 +107,8 @@ of PHYLIB:
      - Generic Clause 45 PHY driver (MMD registers).
    * - ``drivers/net/phy/realtek/``
      - RTL8221B vendor driver.
+   * - ``drivers/net/phy/microchip/``
+     - KSZ9131 vendor driver.
    * - ``include/nuttx/net/phy.h``
      - Public header: structures + API declarations.
    * - ``include/nuttx/net/mdio.h``

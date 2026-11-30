@@ -133,7 +133,8 @@ ifeq ($(CONFIG_NET_PHYLIB),y)
   CSRCS += phy_gen.c
   DEPPATH += --dep-path net/phy
   DEPPATH += --dep-path net/phy/realtek
-  VPATH += :net/phy:net/phy/realtek
+  DEPPATH += --dep-path net/phy/microchip
+  VPATH += :net/phy:net/phy/realtek:net/phy/microchip
   CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)drivers$(DELIM)net$(DELIM)phy
 
 ifeq ($(CONFIG_MDIO_CLAUSE_45),y)
@@ -154,6 +155,10 @@ endif
 
 ifeq ($(CONFIG_NET_PHY_REALTEK_RTL9000B),y)
   CSRCS += rtl9000b.c rtl9000b_fw.c
+endif
+
+ifeq ($(CONFIG_NET_PHY_MICROCHIP_KSZ9131),y)
+  CSRCS += ksz9131.c
 endif
 
   DEPPATH += --dep-path net/phy/realtek
