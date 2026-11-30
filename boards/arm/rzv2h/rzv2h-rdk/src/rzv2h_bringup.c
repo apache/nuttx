@@ -329,5 +329,14 @@ int rzv2h_bringup(void)
 #endif
 #endif
 
+#ifdef CONFIG_RZV2H_GBETH
+  ret = board_gbeth_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: GBETH initialization failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
   return OK;
 }
