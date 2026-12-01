@@ -99,7 +99,8 @@ static hrtimer_t g_sched_event;
 
 /* True while the scheduler event hrtimer callback is running. */
 
-static bool g_in_sched_expiration;
+#define sched_in_expiration() \
+  hrtimer_is_referenced(&g_sched_event, this_cpu())
 
 /****************************************************************************
  * Private Functions
@@ -144,9 +145,7 @@ static uint64_t nxsched_hrtimer_expiration(const hrtimer_t *timer,
   clock_t    now   = div_const(expired, NSEC_PER_TICK);
   irqstate_t flags = enter_critical_section();
 
-  g_in_sched_expiration = true;
   delay = nxsched_process_event(now, false);
-  g_in_sched_expiration = false;
 
   leave_critical_section(flags);
 
@@ -391,7 +390,7 @@ void nxsched_reassess_timer(void)
   up_timer_gettick(&now);
   next = nxsched_process_event(now, true);
 
-  if (!g_in_sched_expiration)
+  if (!sched_in_expiration())
     {
       nxsched_timer_start(now, next);
     }
