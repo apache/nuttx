@@ -55,6 +55,23 @@ config PORTENTAH7_WLAN_CLM
 	---help---
 		Absolute path to the CYW4343W CLM blob (4343WA1.clm_blob).
 
+config PORTENTAH7_BT_FIRMWARE
+	string "CYW4343W Bluetooth patch file"
+	default ""
+	depends on BLUETOOTH_BCM4343X
+	---help---
+		Absolute path to the Murata 1DX Bluetooth patch
+		(BCM43430A1_*.1DX.hcd) embedded in the image.  It is distributed
+		under its own license and is not part of NuttX.  Bluetooth is
+		not started without it.
+
+config PORTENTAH7_BT_UART
+	string "Bluetooth HCI UART device"
+	default "/dev/ttyS1"
+	depends on BLUETOOTH_BCM4343X
+	---help---
+		Serial device of UART7, connected to the Murata 1DX Bluetooth.
+
 config PORTENTAH7_MACHINE_CONTROL
 	bool "Portenta Machine Control carrier"
 	default n

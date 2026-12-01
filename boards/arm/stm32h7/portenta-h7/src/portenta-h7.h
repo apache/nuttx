@@ -84,6 +84,14 @@
 #define GPIO_WLAN_REG_ON   (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
                             GPIO_OUTPUT_CLEAR | GPIO_PORTJ | GPIO_PIN1)
 
+/* Murata 1DX (CYW4343W) Bluetooth, BT_REG_ON high = on */
+
+#define GPIO_BT_REG_ON     (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
+                            GPIO_OUTPUT_CLEAR | GPIO_PORTJ | GPIO_PIN12)
+#define GPIO_BT_DEV_WAKE   (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
+                            GPIO_OUTPUT_CLEAR | GPIO_PORTJ | GPIO_PIN14)
+#define GPIO_BT_HOST_WAKE  (GPIO_INPUT | GPIO_FLOAT | GPIO_PORTJ | GPIO_PIN13)
+
 #define SDIO_WLAN0_SLOTNO  0  /* SDMMC1 */
 #define SDIO_WLAN0_MINOR   0
 
@@ -210,6 +218,18 @@ int stm32_bringup(void);
 
 #ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
 int stm32_wlan_initialize(void);
+#endif
+
+/****************************************************************************
+ * Name: stm32_bluetooth_initialize
+ *
+ * Description:
+ *   Power on the Murata 1DX Bluetooth and register the HCI UART.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BLUETOOTH_BCM4343X
+int stm32_bluetooth_initialize(void);
 #endif
 
 /****************************************************************************
