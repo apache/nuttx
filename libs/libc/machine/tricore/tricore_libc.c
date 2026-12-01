@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/tricore/src/common/tricore_libc.c
+ * libs/libc/machine/tricore/tricore_libc.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -67,17 +67,4 @@ void _main(void)
 
 void _doexit(void)
 {
-}
-
-/* BUG, Workaround for tasking compiler:
- *
- * ltc E106: unresolved external: regulator_gpio_init -
- *                                (drivers_initialize.o)
- * ltc F019: unrecoverable error: fatal link error
- *
- */
-
-int regulator_gpio_init(void *iodev, void *desc)
-{
-  return 0;
 }

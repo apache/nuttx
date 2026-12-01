@@ -220,6 +220,7 @@ clean::
 	$(Q) $(MAKE) -C elf clean
 	$(call DELFILE, $(BIN))
 	$(call DELFILE, $(KBIN))
+	$(call DELFILE, $(EXTRA_ARCHIVES))
 	$(call CLEAN)
 
 # Deep clean -- removes all traces of the configuration
