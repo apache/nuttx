@@ -66,6 +66,10 @@ if(CONFIG_PORTENTAH7_MACHINE_CONTROL)
   endif()
 endif()
 
+if(CONFIG_STM32_I2C1 AND CONFIG_DEV_ATECC608)
+  list(APPEND SRCS stm32_atecc608.c)
+endif()
+
 if(CONFIG_STM32_I2C1 AND CONFIG_MAX1726X)
   list(APPEND SRCS stm32_battery.c)
 endif()

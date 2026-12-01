@@ -67,6 +67,12 @@ endif
 endif
 
 ifeq ($(CONFIG_STM32_I2C1),y)
+ifeq ($(CONFIG_DEV_ATECC608),y)
+CSRCS += stm32_atecc608.c
+endif
+endif
+
+ifeq ($(CONFIG_STM32_I2C1),y)
 ifeq ($(CONFIG_MAX1726X),y)
 CSRCS += stm32_battery.c
 endif

@@ -249,6 +249,18 @@ int stm32_battery_initialize(void);
 #endif
 
 /****************************************************************************
+ * Name: stm32_atecc608_initialize
+ *
+ * Description:
+ *   Register the ATECC608 secure element.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_STM32_I2C1) && defined(CONFIG_DEV_ATECC608)
+int stm32_atecc608_initialize(void);
+#endif
+
+/****************************************************************************
  * Name: stm32_bluetooth_initialize
  *
  * Description:
