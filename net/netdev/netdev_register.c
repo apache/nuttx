@@ -504,6 +504,10 @@ int netdev_register(FAR struct net_driver_s *dev, enum net_lltype_e lltype)
 
       dev->flink = NULL;
 
+#ifdef CONFIG_NETDEV_IFINDEX
+      g_netdev_by_index[ifindex - 1] = dev;
+#endif
+
 #ifdef CONFIG_NET_IGMP
       /* Configure the device for IGMP support */
 
