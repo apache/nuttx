@@ -263,6 +263,19 @@
 
 #define BOARD_FLASH_WAITSTATES 4
 
+/* SDMMC definitions ********************************************************/
+
+/* Init 400kHz, PLL1Q/(2*250) */
+
+#define STM32_SDMMC_INIT_CLKDIV     (250 << STM32_SDMMC_CLKCR_CLKDIV_SHIFT)
+
+/* 25 MHz, PLL1Q/(2*4) */
+
+#define STM32_SDMMC_MMCXFR_CLKDIV   (4 << STM32_SDMMC_CLKCR_CLKDIV_SHIFT)
+#define STM32_SDMMC_SDXFR_CLKDIV    (4 << STM32_SDMMC_CLKCR_CLKDIV_SHIFT)
+
+#define STM32_SDMMC_CLKCR_EDGE      STM32_SDMMC_CLKCR_NEGEDGE
+
 /* LED definitions **********************************************************/
 
 /* LED index values for use with board_userled() */
@@ -353,6 +366,15 @@
 
 #define GPIO_CAN1_TX   (GPIO_CAN1_TX_4 | GPIO_SPEED_50MHz) /* PH13 (J1-49) */
 #define GPIO_CAN1_RX   (GPIO_CAN1_RX_2 | GPIO_SPEED_50MHz) /* PB8 (J1-51) */
+
+/* SDMMC1 - Murata 1DX (CYW4343W) WLAN */
+
+#define GPIO_SDMMC1_CK   (GPIO_SDMMC1_CK_0 | GPIO_SPEED_100MHz)  /* PC12 */
+#define GPIO_SDMMC1_CMD  (GPIO_SDMMC1_CMD_0 | GPIO_SPEED_100MHz) /* PD2 */
+#define GPIO_SDMMC1_D0   (GPIO_SDMMC1_D0_0 | GPIO_SPEED_100MHz)  /* PC8 */
+#define GPIO_SDMMC1_D1   (GPIO_SDMMC1_D1_0 | GPIO_SPEED_100MHz)  /* PC9 */
+#define GPIO_SDMMC1_D2   (GPIO_SDMMC1_D2_0 | GPIO_SPEED_100MHz)  /* PC10 */
+#define GPIO_SDMMC1_D3   (GPIO_SDMMC1_D3_0 | GPIO_SPEED_100MHz)  /* PC11 */
 
 /* Ethernet (LAN8742A, RMII, 50 MHz REF_CLK from the PHY) */
 

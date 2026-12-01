@@ -66,6 +66,24 @@ if(CONFIG_PORTENTAH7_MACHINE_CONTROL)
   endif()
 endif()
 
+if(CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO)
+  list(APPEND SRCS stm32_wlan.c)
+
+  # CYW4343W firmware and CLM blob provided by the user
+
+  if(EXISTS "${CONFIG_PORTENTAH7_WLAN_FIRMWARE}"
+     AND EXISTS "${CONFIG_PORTENTAH7_WLAN_CLM}")
+    set_property(
+      SOURCE stm32_wlan.c TARGET_DIRECTORY board
+      APPEND
+      PROPERTY OBJECT_DEPENDS ${CONFIG_PORTENTAH7_WLAN_FIRMWARE}
+               ${CONFIG_PORTENTAH7_WLAN_CLM})
+    target_compile_definitions(
+      board PRIVATE PORTENTA_WLAN_FW_FILE=${CONFIG_PORTENTAH7_WLAN_FIRMWARE}
+                    PORTENTA_WLAN_CLM_FILE=${CONFIG_PORTENTAH7_WLAN_CLM})
+  endif()
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 if(CONFIG_ARCH_CHIP_STM32H7_CORTEXM7)

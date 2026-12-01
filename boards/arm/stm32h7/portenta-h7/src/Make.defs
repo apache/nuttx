@@ -66,6 +66,22 @@ CSRCS += stm32_pcf8563.c
 endif
 endif
 
+ifeq ($(CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO),y)
+CSRCS += stm32_wlan.c
+
+# CYW4343W firmware and CLM blob provided by the user
+
+WLAN_FW  = $(patsubst "%",%,$(CONFIG_PORTENTAH7_WLAN_FIRMWARE))
+WLAN_CLM = $(patsubst "%",%,$(CONFIG_PORTENTAH7_WLAN_CLM))
+
+ifneq ($(wildcard $(WLAN_FW)),)
+ifneq ($(wildcard $(WLAN_CLM)),)
+stm32_wlan$(OBJEXT): $(WLAN_FW) $(WLAN_CLM)
+CFLAGS += -DPORTENTA_WLAN_FW_FILE=$(WLAN_FW) -DPORTENTA_WLAN_CLM_FILE=$(WLAN_CLM)
+endif
+endif
+endif
+
 DEPPATH += --dep-path board
 VPATH += :board
 CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)$(CONFIG_ARCH)$(DELIM)src$(DELIM)board$(DELIM)board

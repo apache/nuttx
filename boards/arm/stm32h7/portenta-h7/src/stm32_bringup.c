@@ -201,6 +201,14 @@ int stm32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
+  ret = stm32_wlan_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_wlan_initialize() failed: %d\n", ret);
+    }
+#endif
+
 #ifdef CONFIG_FS_PROCFS
   /* Mount the procfs file system */
 
