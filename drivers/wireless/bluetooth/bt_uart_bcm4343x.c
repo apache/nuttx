@@ -160,6 +160,13 @@ static int uartwriteconf(FAR const struct btuart_lowerhalf_s *lower,
         }
 
       ret = lower->read(lower, &din[gotlen], maxl - gotlen);
+      if (ret == -EAGAIN)
+        {
+          /* Already consumed with the previous read */
+
+          continue;
+        }
+
       if (ret < 0)
         {
           wlerr("Couldn't read: %d\n", ret);
