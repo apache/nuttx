@@ -201,6 +201,36 @@ config CAN_USE_RTR
 	---help---
 		This selection includes RTR bitfield in the CAN header.
 
+config CAN_BUSOFF_AUTORECOVERY
+	bool "Autorecovery from bus off state"
+	default n
+	depends on SCHED_LPWORK
+	---help---
+		Support controller's autorecovery from bus off state. The worker
+		thread with CAN_BUSOFF_AUTORECOVERY_DELAY delay is started if
+		the controller goes to bus off state and calls CANIOC_BUSOFF_RECOVERY
+		ioctl. This requires the controller to support the ioctl and
+		to notify the upper layer of busoff state.
+
+		This is a software performed autorecovery with configurable delay,
+		CANIOC_SET_ABOM may still be used for controllers with hardware
+		recovery (automatic error counter reset without delay when
+		bus off state is reached).
+
+if CAN_BUSOFF_AUTORECOVERY
+
+config CAN_BUSOFF_AUTORECOVERY_DELAY
+	int "Autorecovery delay"
+	default 1000
+	---help---
+		Defines the delay in milliseconds after which the autorecovery is
+		attempted.
+
+		Setting this to zero disables autorecovery. The option can also
+		be set with CANIOC_SET_AUTORECOVERY_DELAY ioctl call.
+
+endif # CAN_BUSOFF_AUTORECOVERY
+
 comment "CAN Bus Controllers:"
 
 config CAN_MCP2515

@@ -73,6 +73,12 @@ The upper half driver supports the following ``ioctl`` commands:
   passed from the controller to software RX FIFO.
 - **CANIOC_GET_FIFO_FILTER**: Get the filter defining which messages are
   passed from the controller to software RX FIFO.
+- **CANIOC_SET_AUTORECOVERY_DELAY**: Set the delay after which autorecovery
+  from bus off state is attempted. Setting the value to zero disables
+  autorecovery. The argument is an unsigned integer. The value change
+  applies to the next bus off event.
+- **CANIOC_GET_AUTORECOVERY_DELAY**: Get the delay after which autorecovery
+  from bus off state is attempted. The argument is an unsigned integer.
 
 The upper half driver supports the **strict TX priority ordering**:
 

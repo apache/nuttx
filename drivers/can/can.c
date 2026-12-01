@@ -105,6 +105,10 @@
 static void           can_txready_work(FAR void *arg);
 #endif
 
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+static void           can_autorecovery_work(FAR void *arg);
+#endif
+
 /* Character driver methods */
 
 static int            can_open(FAR struct file *filep);
@@ -261,6 +265,43 @@ static FAR struct can_reader_s *init_can_reader(FAR struct file *filep)
 
   return reader;
 }
+
+/****************************************************************************
+ * Name: can_autorecovery_work
+ *
+ * Description:
+ *   A worker thread that performs bus off recovery by calling
+ *   CANIOC_BUSOFF_RECOVERY ioctl.
+ *
+ * Input Parameters:
+ *   arg  - The specific CAN device
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+static void can_autorecovery_work(FAR void *arg)
+{
+  FAR struct can_dev_s *dev = (FAR struct can_dev_s *)arg;
+  irqstate_t flags;
+  int ret;
+
+  /* Disable interrupts through this operation */
+
+  flags = enter_critical_section();
+
+  ret = dev_ioctl(dev, CANIOC_BUSOFF_RECOVERY, 0);
+  if (ret < 0)
+    {
+      canerr("CANIOC_BUSOFF_RECOVERY() ioctl failed: %d\n", ret);
+    }
+  else
+    {
+      caninfo("Performed bus-off autorecovery sequence\n");
+    }
+
+  leave_critical_section(flags);
+}
+#endif /* CONFIG_CAN_BUSOFF_AUTORECOVERY */
 
 /****************************************************************************
  * Name: can_open
@@ -450,6 +491,10 @@ static int can_close(FAR struct file *filep)
       canerr("CAN close: H/W TX still busy after timeout "
               "(no ACK / bus-off / stuck mailbox)\n");
     }
+
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+  work_cancel(LPWORK, &dev->cd_busoff_work);
+#endif
 
   /* Free the IRQ and disable the CAN device */
 
@@ -1226,6 +1271,20 @@ static int can_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+      case CANIOC_SET_AUTORECOVERY_DELAY:
+        {
+          dev->cd_busoff_work_delay = *(FAR unsigned int *)arg;
+        }
+        break;
+
+      case CANIOC_GET_AUTORECOVERY_DELAY:
+        {
+          *(FAR unsigned int *)arg = dev->cd_busoff_work_delay;
+        }
+        break;
+#endif
+
       /* Not a "built-in" ioctl command.. perhaps it is unique to this
        * lower-half, device driver.
        */
@@ -1379,6 +1438,9 @@ int can_register(FAR const char *path, FAR struct can_dev_s *dev)
   dev->cd_crefs      = 0;
   dev->cd_npendrtr   = 0;
   dev->cd_ntxwaiters = 0;
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+  dev->cd_busoff_work_delay = CONFIG_CAN_BUSOFF_AUTORECOVERY_DELAY;
+#endif
   list_initialize(&dev->cd_readers);
 
   /* Initialize semaphores */
@@ -1822,3 +1884,45 @@ int can_txready(FAR struct can_dev_s *dev)
   return ret;
 }
 #endif /* CONFIG_CAN_TXREADY */
+
+/****************************************************************************
+ * Name: can_start_autorecovery
+ *
+ * Description:
+ *   Called from the CAN interrupt handler at the bus off event
+ *   if CONFIG_CAN_BUSOFF_AUTORECOVERY is enabled. This functions
+ *   starts the worker thread that attempts bus off recovery after given
+ *   timeout.
+ *
+ * Input Parameters:
+ *   dev  - The specific CAN device
+ *
+ * Returned Value:
+ *   OK on success; a negated errno on failure.
+ *
+ * Assumptions:
+ *   Interrupts are disabled.  This function may execute in the context of
+ *   and interrupt handler.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+int can_start_autorecovery(FAR struct can_dev_s *dev)
+{
+  int ret;
+
+  if (dev->cd_busoff_work_delay <= 0)
+    {
+      return -ENOENT;
+    }
+
+  if (!work_available(&dev->cd_busoff_work))
+    {
+      return -EBUSY;
+    }
+
+  ret = work_queue(LPWORK, &dev->cd_busoff_work, can_autorecovery_work, dev,
+                   MSEC2TICK(dev->cd_busoff_work_delay));
+  return ret;
+}
+#endif /* CONFIG_CAN_BUSOFF_AUTORECOVERY */

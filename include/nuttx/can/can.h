@@ -360,6 +360,27 @@
  *                   is returned with the errno variable set to indicate the
  *                   nature of the error.
  *   Dependencies:   None
+ *
+ * CANIOC_SET_AUTORECOVERY_DELAY
+ *   Description:    Sets automatic software bus off recovery delay.
+ *                   Setting the delay to zero disables autorecovery.
+ *
+ *   Argument:       A pointer to an unsigned int type for the value in
+ *                   milliseconds.
+ *   returned Value: Zero (OK) is returned on success.  Otherwise -1 (ERROR)
+ *                   is returned with the errno variable set to indicate the
+ *                   nature of the error.
+ *   Dependencies:   CONFIG_CAN_BUSOFF_AUTORECOVERY enabled.
+ *
+ * CANIOC_GET_AUTORECOVERY_DELAY
+ *   Description:    Gets the currently set automatic software bus off
+ *                   recovery delay.
+ *
+ *   Argument:       A pointer to an unsigned int type for the value.
+ *   returned Value: Zero (OK) is returned on success.  Otherwise -1 (ERROR)
+ *                   is returned with the errno variable set to indicate the
+ *                   nature of the error.
+ *   Dependencies:   CONFIG_CAN_BUSOFF_AUTORECOVERY enabled.
  */
 
 #define CANIOC_RTR                _CANIOC(1)
@@ -386,9 +407,11 @@
 #define CANIOC_GET_ERRORS         _CANIOC(22)
 #define CANIOC_SET_FIFO_FILTER    _CANIOC(23)
 #define CANIOC_GET_FIFO_FILTER    _CANIOC(24)
+#define CANIOC_SET_AUTORECOVERY_DELAY _CANIOC(25)
+#define CANIOC_GET_AUTORECOVERY_DELAY _CANIOC(26)
 
 #define CAN_FIRST                 0x0001         /* First common command */
-#define CAN_NCMDS                 24             /* 24 common commands   */
+#define CAN_NCMDS                 26             /* 26 common commands   */
 
 /* User defined ioctl commands are also supported. These will be forwarded
  * by the upper-half CAN driver to the lower-half CAN driver via the
@@ -915,6 +938,10 @@ struct can_dev_s
 #ifdef CONFIG_CAN_TXREADY
   struct work_s        cd_work;          /* Use to manage can_txready() work */
 #endif
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+  struct work_s        cd_busoff_work;       /* Use to manage can_start_autorecovery() work */
+  unsigned int         cd_busoff_work_delay; /* Autorecovery work delay in milliseconds */
+#endif
                                          /* List of pending RTR requests */
   struct can_rtrwait_s cd_rtr[CONFIG_CAN_NPENDINGRTR];
   FAR const struct can_ops_s *cd_ops;    /* Arch-specific operations */
@@ -1205,6 +1232,10 @@ int can_txdone(FAR struct can_dev_s *dev);
 
 #ifdef CONFIG_CAN_TXREADY
 int can_txready(FAR struct can_dev_s *dev);
+#endif
+
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+int can_start_autorecovery(FAR struct can_dev_s *dev);
 #endif
 
 #if defined(__cplusplus)
