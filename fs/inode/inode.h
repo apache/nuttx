@@ -407,6 +407,22 @@ int inode_chstat(FAR struct inode *inode,
                  FAR const struct stat *buf, int flags, int resolve);
 
 /****************************************************************************
+ * Name: inode_unlink_notify
+ *
+ * Description:
+ *   Call the unlink operation of a driver, shm or pipe node.
+ *
+ * Input Parameters:
+ *   inode - The node whose name goes
+ *
+ * Returned Value:
+ *   The result of the unlink operation, or OK if the node has none.
+ *
+ ****************************************************************************/
+
+int inode_unlink_notify(FAR struct inode *inode);
+
+/****************************************************************************
  * Name: inode_getpath
  *
  * Description:
