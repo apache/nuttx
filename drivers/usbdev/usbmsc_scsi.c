@@ -2371,13 +2371,19 @@ static int usbmsc_cmdreadstate(FAR struct usbmsc_dev_s *priv)
             {
               usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_CMDREADSUBMIT),
                        (uint16_t)-ret);
-              lun->sd     = SCSI_KCQME_UNRRE1;
-              lun->sdinfo = priv->sector;
+              lun->sd         = SCSI_KCQME_UNRRE1;
+              lun->sdinfo     = priv->sector;
+              priv->nreqbytes = 0;
 
-              /* Return request to list on failure */
+              /* Return request to list on failure if not already reclaimed */
 
               flags = spin_lock_irqsave(&priv->spinlock);
-              sq_addfirst((FAR sq_entry_t *)privreq, &priv->wrreqlist);
+              if (req->priv != NULL)
+                {
+                  req->priv = NULL;
+                  sq_addfirst((FAR sq_entry_t *)privreq, &priv->wrreqlist);
+                }
+
               spin_unlock_irqrestore(&priv->spinlock, flags);
               break;
             }
@@ -2711,6 +2717,16 @@ static int usbmsc_cmdfinishstate(FAR struct usbmsc_dev_s *priv)
                   {
                     usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_CMDFINISHSUBMIT),
                              (uint16_t)-ret);
+
+                    flags = spin_lock_irqsave(&priv->spinlock);
+                    if (req->priv != NULL)
+                      {
+                        req->priv = NULL;
+                        sq_addlast((FAR sq_entry_t *)privreq,
+                                   &priv->wrreqlist);
+                      }
+
+                    spin_unlock_irqrestore(&priv->spinlock, flags);
                   }
                 else
                   {
@@ -2906,7 +2922,12 @@ static int usbmsc_cmdstatusstate(FAR struct usbmsc_dev_s *priv)
       usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_SNDSTATUSSUBMIT),
                (uint16_t)-ret);
       flags = spin_lock_irqsave(&priv->spinlock);
-      sq_addlast((FAR sq_entry_t *)privreq, &priv->wrreqlist);
+      if (req->priv != NULL)
+        {
+          req->priv = NULL;
+          sq_addlast((FAR sq_entry_t *)privreq, &priv->wrreqlist);
+        }
+
       spin_unlock_irqrestore(&priv->spinlock, flags);
     }
 
