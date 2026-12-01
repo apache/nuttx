@@ -33,6 +33,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/irq.h>
+#include <nuttx/percpu.h>
 #include <nuttx/spinlock.h>
 
 #include "tricore_internal.h"
@@ -71,8 +72,11 @@ static inline void tricore_color_intstack(void)
  * Private Data
  ****************************************************************************/
 
-static irq_t g_srpn_to_irq[TRICORE_IRQ_MAX_PRIORITY + 1];
-static spinlock_t g_irqlock = SP_UNLOCKED;
+typedef irq_t srpn_to_irq_t[TRICORE_IRQ_MAX_PRIORITY + 1];
+static DEFINE_PER_CPU_BSS_BMP(srpn_to_irq_t, g_srpn_to_irq);
+#define g_srpn_to_irq this_cpu_var_bmp(g_srpn_to_irq)
+static DEFINE_PER_CPU_BMP(spinlock_t, g_irqlock) = SP_UNLOCKED;
+#define g_irqlock this_cpu_var_bmp(g_irqlock)
 
 /****************************************************************************
  * Private Functions
