@@ -34,6 +34,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/signal.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/i2c/i2c_master.h>
 #include <nuttx/sensors/bmp280.h>
@@ -90,8 +91,13 @@
 #define BMP280_TEMP_LSB     0xfb
 #define BMP280_TEMP_XLSB    0xfc
 
+/* Status register bits */
+
+#define BMP280_STAT_MEASURING (1 << 3)
+
 /* Power modes */
 
+#define BMP280_MODE_MASK    (0x03)
 #define BMP280_SLEEP_MODE   (0x00)
 #define BMP280_FORCED_MODE  (0x01)
 #define BMP280_NORMAL_MODE  (0x03)
@@ -337,25 +343,55 @@ static int bmp280_set_standby(FAR struct bmp280_dev_s *priv, uint8_t value)
 {
   uint8_t v_data_u8;
   uint8_t v_sb_u8;
+  uint8_t ctrl_meas = 0;
+  int ret;
+
+  /* Per BMP280 datasheet section 4.3.5, writes to the config register in
+   * normal mode may be ignored. Switch to sleep mode if currently active.
+   */
+
+  if (priv->activated)
+    {
+      ctrl_meas = bmp280_getreg8(priv, BMP280_CTRL_MEAS);
+      ret = bmp280_putreg8(priv, BMP280_CTRL_MEAS,
+                           (ctrl_meas & ~BMP280_MODE_MASK) |
+                           BMP280_SLEEP_MODE);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
 
   /* Set the standby duration value */
 
   v_data_u8 = bmp280_getreg8(priv, BMP280_CONFIG);
   v_data_u8 = (v_data_u8 & ~(0x07 << 5)) | (value << 5);
-  bmp280_putreg8(priv, BMP280_CONFIG, v_data_u8);
-
-  /* Check the standby duration value */
-
-  v_data_u8 = bmp280_getreg8(priv, BMP280_CONFIG);
-  v_sb_u8 = (v_data_u8 >> 5) & 0x07;
-
-  if (v_sb_u8 != value)
+  ret = bmp280_putreg8(priv, BMP280_CONFIG, v_data_u8);
+  if (ret >= 0)
     {
-      snerr("Failed to set value for standby time.");
-      return ERROR;
+      /* Check the standby duration value */
+
+      v_data_u8 = bmp280_getreg8(priv, BMP280_CONFIG);
+      v_sb_u8 = (v_data_u8 >> 5) & 0x07;
+
+      if (v_sb_u8 != value)
+        {
+          snerr("Failed to set value for standby time.\n");
+          ret = -EIO;
+        }
     }
 
-  return OK;
+  if (priv->activated)
+    {
+      int restore_ret = bmp280_putreg8(priv, BMP280_CTRL_MEAS, ctrl_meas);
+
+      if (ret >= 0 && restore_ret < 0)
+        {
+          ret = restore_ret;
+        }
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -564,6 +600,27 @@ static int bmp280_set_interval(FAR struct sensor_lowerhalf_s *lower,
 }
 
 /****************************************************************************
+ * Name: bmp280_wait_measuring
+ ****************************************************************************/
+
+static void bmp280_wait_measuring(FAR struct bmp280_dev_s *priv,
+                                  uint32_t initial_us)
+{
+  int retries = 20;
+
+  if (initial_us > 0)
+    {
+      nxsched_usleep(initial_us);
+    }
+
+  while ((bmp280_getreg8(priv, BMP280_STAT) & BMP280_STAT_MEASURING) != 0 &&
+         retries-- > 0)
+    {
+      nxsched_usleep(1000);
+    }
+}
+
+/****************************************************************************
  * Name: bmp280_activate
  ****************************************************************************/
 
@@ -582,6 +639,15 @@ static int bmp280_activate(FAR struct sensor_lowerhalf_s *lower,
 
       ret = bmp280_putreg8(priv, BMP280_CTRL_MEAS, BMP280_NORMAL_MODE |
                                  BMP280_OS_STANDARD_RES);
+      if (ret >= 0)
+        {
+          /* Wait for the first conversion (13.3 ms max in standard
+           * resolution per datasheet table 13) so the initial read does
+           * not return power-on reset values (0x80000).
+           */
+
+          nxsched_usleep(15000);
+        }
     }
   else
     {
@@ -634,9 +700,9 @@ static int bmp280_fetch(FAR struct sensor_lowerhalf_s *lower,
           return ret;
         }
 
-      /* Wait time according to ultra low power mode set during sleep */
+      /* Wait for ultra low power conversion (6.4 ms max per datasheet) */
 
-      up_mdelay(6);
+      bmp280_wait_measuring(priv, 7000);
     }
 
   /* Read pressure & data */
