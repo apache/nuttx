@@ -61,8 +61,11 @@ long strtol(FAR const char *nptr, FAR char **endptr, int base)
 
   if (nptr)
     {
+      int saved_errno = get_errno();
+
       /* Get the unsigned value */
 
+      set_errno(0);
       retval = strtoul(nptr, endptr, base);
 
       /* Skip leading spaces */
@@ -79,7 +82,11 @@ long strtol(FAR const char *nptr, FAR char **endptr, int base)
 
       /* Check for overflow */
 
-      if (sign == '-' && retval > 0)
+      if (get_errno() == ERANGE)
+        {
+          retval = (sign == '-') ? LONG_MIN : LONG_MAX;
+        }
+      else if (sign == '-' && retval > 0)
         {
           set_errno(ERANGE);
           retval = LONG_MIN;
@@ -88,6 +95,10 @@ long strtol(FAR const char *nptr, FAR char **endptr, int base)
         {
           set_errno(ERANGE);
           retval = LONG_MAX;
+        }
+      else if (get_errno() == 0)
+        {
+          set_errno(saved_errno);
         }
     }
   else if (endptr)

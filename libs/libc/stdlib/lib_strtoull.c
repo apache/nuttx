@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 #include <nuttx/compiler.h>
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <errno.h>
 
@@ -61,6 +62,7 @@ unsigned long long strtoull(FAR const char *nptr,
   int value;
   int last_digit;
   char sign = 0;
+  bool overflow = false;
 
   if (nptr)
     {
@@ -100,6 +102,7 @@ unsigned long long strtoull(FAR const char *nptr,
                 {
                   set_errno(ERANGE);
                   accum = ULLONG_MAX;
+                  overflow = true;
                   break;
                 }
 
@@ -112,7 +115,7 @@ unsigned long long strtoull(FAR const char *nptr,
               nptr++;
             }
 
-          if (sign == '-')
+          if (sign == '-' && !overflow)
             {
               accum = (~accum) + 1;
             }
