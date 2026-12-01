@@ -660,7 +660,7 @@ static int sim_usbhost_asynch(struct usbhost_driver_s *drvr,
 #ifndef CONFIG_USBHOST_ISOC_DISABLE
 static int sim_usbhost_isocasynch(struct usbhost_driver_s *drvr,
                                   usbhost_ep_t ep,
-                                  FAR struct usbhost_isoc_s *isoc,
+                                  struct usbhost_isoc_s *isoc,
                                   usbhost_asynch_t callback, void *arg)
 {
   struct sim_usbhost_s *priv = (struct sim_usbhost_s *)drvr;

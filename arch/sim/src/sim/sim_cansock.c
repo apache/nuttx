@@ -111,7 +111,7 @@ static int sim_can_ifdown(struct net_driver_s *dev)
  * Name: sim_can_txpoll
  ****************************************************************************/
 
-static int sim_can_txpoll(FAR struct net_driver_s *dev)
+static int sim_can_txpoll(struct net_driver_s *dev)
 {
   struct sim_cansock_s *priv = (struct sim_cansock_s *)dev;
 
@@ -204,7 +204,7 @@ static void sim_can_work(void *arg)
 
       netdev_lock(&priv->dev);
       priv->dev.d_len = ret;
-      priv->dev.d_buf = (FAR uint8_t *)&hframe;
+      priv->dev.d_buf = (uint8_t *)&hframe;
 
       /* Send to socket interface */
 

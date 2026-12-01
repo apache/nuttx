@@ -52,7 +52,7 @@
 #if CONFIG_MM_BACKTRACE == 0
 #  define MM_ADD_BACKTRACE(heap, ptr) \
      do { \
-         FAR struct mm_allocnode_s *tmp = (FAR struct mm_allocnode_s *)(ptr); \
+         struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr);         \
          tmp->pid = _SCHED_GETTID(); \
          MM_INCSEQNO(tmp); \
      } while (0)
@@ -60,7 +60,7 @@
 #elif CONFIG_MM_BACKTRACE > 0
 #  define MM_ADD_BACKTRACE(heap, ptr) \
      do { \
-         FAR struct mm_allocnode_s *tmp = (FAR struct mm_allocnode_s *)(ptr); \
+         struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr);         \
          pid_t tid = _SCHED_GETTID(); \
          tmp->pid = tid; \
          if ((heap)->procfs.backtrace) { \
@@ -149,13 +149,13 @@ struct mm_heap_s
  * */
 
 #define xor_addr(addr) \
-  ((FAR struct list_node *)((uintptr_t)(addr) ^ ~0ul))
+  ((struct list_node *)((uintptr_t)(addr) ^ ~0ul))
 
 #undef list_initialize
 #define list_initialize(list)                         \
   do                                                  \
     {                                                 \
-      FAR struct list_node *__list = (list);          \
+      struct list_node *__list = (list);              \
       __list->prev = __list->next = xor_addr(__list); \
     }                                                 \
   while(0)
@@ -164,8 +164,8 @@ struct mm_heap_s
 #define list_add_tail(list, item)                      \
   do                                                   \
     {                                                  \
-      FAR struct list_node *__list = (list);           \
-      FAR struct list_node *__item = (item);           \
+      struct list_node *__list = (list);               \
+      struct list_node *__item = (item);               \
       __item->prev       = __list->prev;               \
       __item->next       = xor_addr(__list);           \
       xor_addr(__list->prev)->next = xor_addr(__item); \
@@ -177,7 +177,7 @@ struct mm_heap_s
 #define list_delete(item)                          \
   do                                               \
     {                                              \
-      FAR struct list_node *__item = (item);       \
+      struct list_node *__item = (item);           \
       xor_addr(__item->next)->prev = __item->prev; \
       xor_addr(__item->prev)->next = __item->next; \
       __item->prev = __item->next = NULL;          \
