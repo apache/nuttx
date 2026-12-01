@@ -84,6 +84,8 @@ static int sim_can_ifup(struct net_driver_s *dev)
       return ret;
     }
 
+  netdev_carrier_on(dev);
+
   /* Start RX work */
 
   return work_queue(HPWORK, &priv->worker, sim_can_work, priv, 0);
@@ -101,6 +103,7 @@ static int sim_can_ifdown(struct net_driver_s *dev)
 
   work_cancel(HPWORK, &priv->worker);
 
+  netdev_carrier_off(dev);
   return host_can_ifdown(&priv->host);
 }
 
