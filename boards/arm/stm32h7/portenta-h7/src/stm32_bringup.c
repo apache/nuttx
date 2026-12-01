@@ -201,6 +201,15 @@ int stm32_bringup(void)
     }
 #endif
 
+#if defined(CONFIG_STM32_I2C1) && defined(CONFIG_DEV_ATECC608)
+  ret = stm32_atecc608_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_atecc608_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
 #if defined(CONFIG_STM32_I2C1) && defined(CONFIG_MAX1726X)
   ret = stm32_battery_initialize();
   if (ret < 0)
