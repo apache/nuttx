@@ -416,6 +416,10 @@ RELPATHS += -L"$(TOPDIR)/staging"
 RELPATHS += -L board
 RELLIBS += -lboard
 
+# Entry point of the loadable ELF modules, see LDELFFLAGS
+
+STARTUP_OBJS = crt0$(OBJEXT)
+
 # Make targets begin here
 
 all: sim_head$(OBJEXT) libarch$(LIBEXT)
@@ -433,6 +437,9 @@ $(HOSTCOBJS) $(HEADOBJ): %$(OBJEXT): %.c
 	$(Q) "$(CC)" -c $(HOSTCFLAGS) $< -o $@
 	$(Q) $(ECHO_END)
 
+$(STARTUP_OBJS): %$(OBJEXT): %.c
+	$(Q) $(CC) $(CELFFLAGS) -c sim$(DELIM)crt0.c -o crt0$(OBJEXT)
+
 $(HOSTMOBJS): %$(OBJEXT): %.m
 	$(Q) $(ECHO_BEGIN)"CC:  $<"
 	$(Q) $(HOSTCC) -c $(HOSTMFLAGS) -x objective-c $< -o $@
@@ -440,7 +447,7 @@ $(HOSTMOBJS): %$(OBJEXT): %.m
 
 # The architecture-specific library
 
-libarch$(LIBEXT): $(NUTTXOBJS)
+libarch$(LIBEXT): $(NUTTXOBJS) $(STARTUP_OBJS)
 	$(call ARCHIVE_REBUILD, $@, $(NUTTXOBJS))
 
 # The "board"-specific library. Of course, there really are no boards in
@@ -548,8 +555,8 @@ endif
 
 # This is part of the top-level export target
 
-export_startup: sim_head.o $(HOSTOBJS) nuttx-names.dat
-	cp sim_head.o $(HOSTOBJS) ${EXPORT_DIR}/startup
+export_startup: sim_head.o $(HOSTOBJS) $(STARTUP_OBJS) nuttx-names.dat
+	cp sim_head.o $(HOSTOBJS) $(STARTUP_OBJS) ${EXPORT_DIR}/startup
 	cp nuttx-names.dat ${EXPORT_DIR}/libs
 
 # Dependencies
