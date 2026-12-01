@@ -706,6 +706,17 @@ config SYSLOG_IOCTL
 		commands are SYSLOGIOC_SETFILTER/SYSLOGIOC_GETCHANNELS, which can be
 		used to set the enable status of different channels
 
+config SYSLOG_STATS
+	bool "SYSLOG channel statistics"
+	default n
+	depends on SYSLOG_IOCTL && SYSLOG_CHARDEV
+	---help---
+		Count the bytes each syslog channel accepts and drops on each
+		CPU, judged by the channel write return value.  The counters of
+		a channel can be read from user space by name with the
+		SYSLOGIOC_GETSTATS ioctl on the syslog character device
+		(/dev/log).
+
 config SYSLOG_REGISTER
 	bool "Register syslog channel support"
 	---help---
