@@ -128,12 +128,14 @@ SECTIONS
         _ebss = ABSOLUTE(.);
     } > sram
 
+#ifdef CONFIG_STM32_CORTEXM4_ENABLED
     .shmem (NOLOAD):
     {
         . = ALIGN(4);
         *(.shmem);
         KEEP(*(.shmem))
     } > shmem
+#endif
 
     /* Emit the D3 power domain section for locating BDMA data
      *
