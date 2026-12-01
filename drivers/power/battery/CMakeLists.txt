@@ -72,6 +72,12 @@ if(CONFIG_BATTERY_CHARGER)
     list(APPEND SRCS axp202.c)
   endif()
 
+  # Add the PF1550 I2C-based PMIC battery charger driver
+
+  if(CONFIG_PF1550)
+    list(APPEND SRCS pf1550.c)
+  endif()
+
   # Add the AXP2101 I2C-based PMIC battery charger driver
 
   if(CONFIG_AXP2101)
