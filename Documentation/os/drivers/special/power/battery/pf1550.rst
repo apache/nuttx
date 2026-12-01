@@ -1,0 +1,51 @@
+=======================
+NXP PF1550 PMIC charger
+=======================
+
+The PF1550 driver (``drivers/power/battery/pf1550.c``) supports the battery
+charger of the NXP PF1550 PMIC, an I2C device. The address is set by the
+OTP, ``0x08`` by default. The driver is enabled with ``CONFIG_PF1550``,
+which needs ``CONFIG_BATTERY_CHARGER``.
+
+The driver checks the device ID and does not change the regulators or the
+charger settings: they keep the values programmed in the OTP or by the
+bootloader until they are set with the IOCTLs below.
+
+Board interface
+===============
+
+.. code-block:: c
+
+   #include <nuttx/power/pf1550.h>
+
+   FAR struct battery_charger_dev_s *
+     pf1550_initialize(FAR struct i2c_master_s *i2c, uint8_t addr,
+                       uint32_t frequency);
+
+========================== ==================================================
+IOCTL                      Behavior
+========================== ==================================================
+``BATIOC_STATE``           ``BATTERY_CHARGING`` (precharge, fast charge),
+                           ``BATTERY_FULL`` (end of charge, done),
+                           ``BATTERY_FAULT`` (timer fault, battery
+                           overvoltage, thermal shutdown),
+                           ``BATTERY_DISCHARGING`` without valid VBUS, else
+                           ``BATTERY_IDLE``.
+``BATIOC_HEALTH``          ``BATTERY_HEALTH_DISCONNECTED`` without battery,
+                           else ``GOOD``, ``OVERVOLTAGE``, ``SAFE_TMR_EXP``,
+                           ``WD_TMR_EXP``, ``OVERHEAT`` or ``UNSPEC_FAIL``
+                           (thermistor suspend).
+``BATIOC_ONLINE``          True if VBUS is valid.
+``BATIOC_VOLTAGE``         Charge voltage, 3500 to 4440 mV in steps of
+                           20 mV.
+``BATIOC_CURRENT``         Fast charge current, 100 to 1000 mA, rounded down
+                           to a step of 50 mA.
+``BATIOC_INPUT_CURRENT``   VBUS input current limit, rounded down to a step
+                           from 10 to 1500 mA.
+``BATIOC_OPERATE``         ``BATIO_OPRTN_CHARGE`` (``u8[0]`` not zero turns
+                           the charger on, zero turns it off).
+``BATIOC_CHIPID``          Content of the device ID register.
+========================== ==================================================
+
+The chip does not measure voltages, so ``BATIOC_GET_VOLTAGE`` and
+``BATIOC_VOLTAGE_INFO`` are not supported.
