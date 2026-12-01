@@ -877,6 +877,16 @@ int sim_usbhost_initialize(void)
   ret = usbhost_cdcacm_initialize();
 #endif
 
+#ifdef CONFIG_USBHOST_HIDKBD
+  /* Initialize the HID keyboard class */
+
+  ret = usbhost_kbdinit();
+  if (ret != OK)
+    {
+      uerr("ERROR: Failed to register the HID keyboard class\n");
+    }
+#endif
+
 #ifdef CONFIG_USBHOST_UVC
   ret = usbhost_uvc_initialize();
 #endif
