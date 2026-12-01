@@ -395,6 +395,13 @@ int can_forward(FAR struct net_driver_s *dev)
       return -EOPNOTSUPP;
     }
 
+  if (dev->d_iob->io_conn != NULL || (frame->can_id & CAN_ERR_FLAG) != 0)
+    {
+      /* Do not forward transmit confirmation frames & error frames */
+
+      return OK;
+    }
+
   /* Search for a valid fwdrule */
 
   sq_for_every(&dev->d_cangw_rules, entry)
