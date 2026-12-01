@@ -131,6 +131,27 @@ Notes:
 * PA13 (SWDIO) is the CAN transceiver standby and PA14 (SWCLK) is digital
   output 7, so the debugger cannot be used with the carrier.
 
+Wi-Fi
+=====
+
+The Murata 1DX (CYW4343W) is on SDMMC1, WL_REG_ON is PJ1.  It is driven by
+the ``bcm43xxx`` FullMAC driver (``CONFIG_IEEE80211_BROADCOM_BCM43438``).
+The module has no pull-ups on the SDIO lines, so
+``CONFIG_SDMMC1_SDIO_PULLUP`` is required.
+
+The firmware is not part of NuttX.  Get ``4343WA1.bin`` and
+``4343WA1.clm_blob`` from the Infineon Wi-Fi Host Driver repository
+(Permissive Binary License) and set their absolute paths in
+``CONFIG_PORTENTAH7_WLAN_FIRMWARE`` and ``CONFIG_PORTENTAH7_WLAN_CLM``.
+Usage::
+
+  nsh> ifup wlan0
+  nsh> wapi scan wlan0
+  nsh> wapi mode wlan0 2
+  nsh> wapi psk wlan0 <passphrase> 3 2
+  nsh> wapi essid wlan0 <ssid> 1
+  nsh> renew wlan0
+
 Configurations
 ==============
 
@@ -168,5 +189,6 @@ Configuration dedicated for CM7 core.
 machine_control_cm7
 -------------------
 
-NSH on the USB console with the Portenta Machine Control carrier I/O.
+NSH on the USB console with the Portenta Machine Control carrier I/O,
+Ethernet and Wi-Fi.
 Configuration dedicated for CM7 core.

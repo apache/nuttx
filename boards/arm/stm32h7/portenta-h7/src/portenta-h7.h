@@ -79,6 +79,14 @@
 #define GPIO_ETH_RESET     (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_50MHz | \
                             GPIO_OUTPUT_SET | GPIO_PORTJ | GPIO_PIN15)
 
+/* Murata 1DX (CYW4343W) WLAN, WL_REG_ON high = on */
+
+#define GPIO_WLAN_REG_ON   (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
+                            GPIO_OUTPUT_CLEAR | GPIO_PORTJ | GPIO_PIN1)
+
+#define SDIO_WLAN0_SLOTNO  0  /* SDMMC1 */
+#define SDIO_WLAN0_MINOR   0
+
 #ifdef CONFIG_PORTENTAH7_MACHINE_CONTROL
 
 /* Portenta Machine Control carrier *****************************************/
@@ -191,6 +199,18 @@
  ****************************************************************************/
 
 int stm32_bringup(void);
+
+/****************************************************************************
+ * Name: stm32_wlan_initialize
+ *
+ * Description:
+ *   Initialize the Murata 1DX WLAN on SDMMC1.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
+int stm32_wlan_initialize(void);
+#endif
 
 /****************************************************************************
  * Name: stm32_gpio_initialize
