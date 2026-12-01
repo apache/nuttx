@@ -53,6 +53,9 @@ USART       Yes      USART1-3, UART4-5, USART6, UART7-9, USART10 and
                      LPUART1 through the common U(S)ART driver.
 USB         Yes      USB1 or USB2 OTG HS host through the common OTG v2
                      driver, full and low speed on the embedded HS PHY.
+XSPI        Yes      XSPI1-2 and the XSPIM through the common XSPI v1
+                     driver: indirect polled transfers (up to 16 data
+                     lines, DTR, DQS) and memory-mapped mode.
 
 ADC         No
 IWDG        No
@@ -62,7 +65,6 @@ NPU         No
 SAI         No
 TIM         No
 USB device  No
-XSPI        No
 ==========  =======  ===============================================
 
 References
