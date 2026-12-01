@@ -47,7 +47,7 @@
 
 struct tempbuffer_s
 {
-  atomic_t free_bitmap; /* Bitmap of free buffer */
+  atomic_t used_bitmap; /* Bitmap of used buffer (0 = free) */
   char buffer[CONFIG_LIBC_MAX_TEMPBUFFER][TEMP_MAX_SIZE];
 };
 
@@ -55,10 +55,13 @@ struct tempbuffer_s
  * Private Data
  ****************************************************************************/
 
-static struct tempbuffer_s g_tempbuffer =
-{
-  (1u << CONFIG_LIBC_MAX_TEMPBUFFER) - 1,
-};
+/* Zero-initialized so the whole structure lives in .bss instead of .data.
+ * A cleared used_bitmap means every slot is free, so no explicit initializer
+ * is needed.  Keeping the 512-byte buffer out of .data saves that much
+ * flash.
+ */
+
+static struct tempbuffer_s g_tempbuffer;
 
 /****************************************************************************
  * Private Functions
@@ -88,19 +91,24 @@ FAR void *lib_get_tempbuffer(size_t nbytes)
 {
   if (nbytes <= TEMP_MAX_SIZE)
     {
+      /* A cleared bit means the slot is free, so invert the bitmap
+       * (masked to the valid slots) and take the lowest free slot.
+       */
+
       for (; ; )
         {
           int32_t update;
-          int32_t free_bitmap = atomic_read(&g_tempbuffer.free_bitmap);
-          int index = ffsl(free_bitmap) - 1;
+          int32_t used_bitmap = atomic_read(&g_tempbuffer.used_bitmap);
+          int index = ffsl(~used_bitmap &
+                           ((1ul << CONFIG_LIBC_MAX_TEMPBUFFER) - 1)) - 1;
 
           if (index < 0 || index >= CONFIG_LIBC_MAX_TEMPBUFFER)
             {
               break;
             }
 
-          update = free_bitmap & ~(1u << index);
-          if (atomic_cmpxchg(&g_tempbuffer.free_bitmap, &free_bitmap,
+          update = used_bitmap | (1u << index);
+          if (atomic_cmpxchg(&g_tempbuffer.used_bitmap, &used_bitmap,
                              update))
             {
               return g_tempbuffer.buffer[index];
@@ -141,9 +149,11 @@ void lib_put_tempbuffer(FAR void *buffer)
 
   if (index >= 0 && index < CONFIG_LIBC_MAX_TEMPBUFFER)
     {
-      DEBUGASSERT((atomic_read(&g_tempbuffer.free_bitmap) &
-                  (1u << index)) == 0);
-      atomic_or_acquire(&g_tempbuffer.free_bitmap, 1u << index);
+      /* Mark the corresponding bit as free (clear the used bit) */
+
+      DEBUGASSERT((atomic_read(&g_tempbuffer.used_bitmap) &
+                  (1u << index)) != 0);
+      atomic_and_acquire(&g_tempbuffer.used_bitmap, ~(1u << index));
       return;
     }
 
