@@ -1208,7 +1208,7 @@ fail:
   return ret;
 }
 
-static void sim_audio_work(FAR void *arg)
+static void sim_audio_work(void *arg)
 {
   struct sim_audio_s *priv = (struct sim_audio_s *)arg;
 

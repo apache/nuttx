@@ -567,7 +567,7 @@ int sim_camera_initialize(void)
   for (int i = 0; i < count; i++)
     {
       sim_camera_priv_t *priv = &privs[i];
-      FAR struct imgsensor_s *sensor;
+      struct imgsensor_s *sensor;
       int ret;
 
       priv->data.ops = &g_sim_camera_data_ops;
