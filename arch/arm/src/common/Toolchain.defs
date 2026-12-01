@@ -754,8 +754,8 @@ ifeq ($(CONFIG_FDPIC),y)
   LDMODULEFLAGS = -m armelf_linux_fdpiceabi -shared -z now \
                   -T $(call CONVERT_PATH,$(TOPDIR)/libs/libc/elf/gnu-elf.ld)
 else
-  CELFFLAGS += $(PICFLAGS) -mpic-register=r9
-  CXXELFFLAGS += $(PICFLAGS) -mpic-register=r9
+  CELFFLAGS += $(PICFLAGS)
+  CXXELFFLAGS += $(PICFLAGS)
 
   # Generate an executable elf, need to ignore undefined symbols
   LDELFFLAGS += $(LDXLINKER) --unresolved-symbols=ignore-in-object-files
