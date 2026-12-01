@@ -67,6 +67,7 @@
 #include "chip.h"
 #include "stm32.h"
 #include "stm32_eth_m3m4_v1.h"
+#include "stm32_mdio.h"
 #include "stm32_syscfg.h"
 #include "stm32_uid.h"
 
@@ -348,10 +349,8 @@
 #define PHY_RESET_DELAY   (65)
 #define PHY_CONFIG_DELAY  (1000)
 
-/* PHY read/write delays in loop counts */
+/* PHY link wait in loop counts */
 
-#define PHY_READ_TIMEOUT  (0x0004ffff)
-#define PHY_WRITE_TIMEOUT (0x0004ffff)
 #define PHY_RETRY_TIMEOUT (0x0004ffff)
 
 /* Register values **********************************************************/
@@ -671,6 +670,7 @@ struct stm32_ethmac_s
   struct wdog_s        txtimeout;   /* TX timeout timer */
   struct work_s        irqwork;     /* For deferring interrupt work to the work queue */
   mutex_t              lock;        /* Protects the descriptor rings */
+  struct mdio_bus_s   *mdio;        /* MDIO bus of the PHY */
 
   /* Used to track transmit and receive descriptors */
 
@@ -814,13 +814,6 @@ static int  stm32_rxdescinit(struct stm32_ethmac_s *priv,
 #if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
 static int  stm32_phyintenable(struct stm32_ethmac_s *priv);
 #endif
-#if defined(CONFIG_STM32_AUTONEG) || defined(CONFIG_NETDEV_PHY_IOCTL) || \
-    defined(CONFIG_ETH0_PHY_DM9161)
-static int  stm32_phyread(uint16_t phydevaddr, uint16_t phyregaddr,
-              uint16_t *value);
-#endif
-static int  stm32_phywrite(uint16_t phydevaddr, uint16_t phyregaddr,
-              uint16_t value);
 #ifdef CONFIG_ETH0_PHY_DM9161
 static inline int stm32_dm9161(struct stm32_ethmac_s *priv);
 #endif
@@ -2887,7 +2880,7 @@ static int stm32_rxdescinit(struct stm32_ethmac_s *priv,
 static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
                        unsigned long arg)
 {
-#if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
+#ifdef CONFIG_NETDEV_PHY_IOCTL
   struct stm32_ethmac_s *priv = (struct stm32_ethmac_s *)dev;
 #endif
   int ret;
@@ -2928,7 +2921,8 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
-          ret = stm32_phyread(req->phy_id, req->reg_num, &req->val_out);
+          ret = mdio_read(priv->mdio,
+                          req->phy_id, req->reg_num, &req->val_out);
         }
         break;
 
@@ -2937,7 +2931,8 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
-          ret = stm32_phywrite(req->phy_id, req->reg_num, req->val_in);
+          ret = mdio_write(priv->mdio,
+                           req->phy_id, req->reg_num, req->val_in);
         }
         break;
 #endif /* CONFIG_NETDEV_PHY_IOCTL */
@@ -2976,158 +2971,22 @@ static int stm32_phyintenable(struct stm32_ethmac_s *priv)
   uint16_t phyval;
   int ret;
 
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_INT_REG, &phyval);
+  ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_INT_REG, &phyval);
   if (ret == OK)
     {
       /* Enable link up/down interrupts */
 
 #ifdef CONFIG_ETH0_PHY_DP83848C
-      ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_DP83848C_MICR,
-                           MII_DP83848C_INT_EN | MII_DP83848C_INT_OEN);
+      ret = mdio_write(priv->mdio, CONFIG_STM32_PHYADDR, MII_DP83848C_MICR,
+                       MII_DP83848C_INT_EN | MII_DP83848C_INT_OEN);
 #endif
-      ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_INT_REG,
-                           (phyval & ~MII_INT_CLREN) | MII_INT_SETEN);
+      ret = mdio_write(priv->mdio, CONFIG_STM32_PHYADDR, MII_INT_REG,
+                       (phyval & ~MII_INT_CLREN) | MII_INT_SETEN);
     }
 
   return ret;
 }
 #endif
-
-/****************************************************************************
- * Function: stm32_phyread
- *
- * Description:
- *  Read a PHY register.
- *
- * Input Parameters:
- *   phydevaddr - The PHY device address
- *   phyregaddr - The PHY register address
- *   value - The location to return the 16-bit PHY register value.
- *
- * Returned Value:
- *   OK on success; Negated errno on failure.
- *
- * Assumptions:
- *
- ****************************************************************************/
-
-#if defined(CONFIG_STM32_AUTONEG) || defined(CONFIG_NETDEV_PHY_IOCTL) || \
-    defined(CONFIG_ETH0_PHY_DM9161)
-static int stm32_phyread(uint16_t phydevaddr,
-                         uint16_t phyregaddr, uint16_t *value)
-{
-  volatile uint32_t timeout;
-  uint32_t regval;
-
-  regval = stm32_getreg(STM32_ETH_MACMIIAR);
-
-  /* Clear the busy bit before accessing the MACMIIAR register. */
-
-  regval &= ~ETH_MACMIIAR_MB;
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Configure the MACMIIAR register,
-   * preserving CSR Clock Range CR[2:0] bits
-   */
-
-  regval &= ETH_MACMIIAR_CR_MASK;
-
-  /* Set the PHY device address, PHY register address, and set the busy bit.
-   * the ETH_MACMIIAR_MW is clear, indicating a read operation.
-   */
-
-  regval |= (phydevaddr << ETH_MACMIIAR_PA_SHIFT) & ETH_MACMIIAR_PA_MASK;
-  regval |= (phyregaddr << ETH_MACMIIAR_MR_SHIFT) & ETH_MACMIIAR_MR_MASK;
-  regval |= ETH_MACMIIAR_MB;
-
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Wait for the transfer to complete */
-
-  for (timeout = 0; timeout < PHY_READ_TIMEOUT; timeout++)
-    {
-      if ((stm32_getreg(STM32_ETH_MACMIIAR) & ETH_MACMIIAR_MB) == 0)
-        {
-          *value = (uint16_t)stm32_getreg(STM32_ETH_MACMIIDR);
-          return OK;
-        }
-    }
-
-  nerr("ERROR: MII transfer timed out: phydevaddr: %04x phyregaddr: %04x\n",
-       phydevaddr, phyregaddr);
-
-  return -ETIMEDOUT;
-}
-#endif
-
-/****************************************************************************
- * Function: stm32_phywrite
- *
- * Description:
- *  Write to a PHY register.
- *
- * Input Parameters:
- *   phydevaddr - The PHY device address
- *   phyregaddr - The PHY register address
- *   value - The 16-bit value to write to the PHY register value.
- *
- * Returned Value:
- *   OK on success; Negated errno on failure.
- *
- * Assumptions:
- *
- ****************************************************************************/
-
-static int stm32_phywrite(uint16_t phydevaddr,
-                          uint16_t phyregaddr, uint16_t value)
-{
-  volatile uint32_t timeout;
-  uint32_t regval;
-
-  regval = stm32_getreg(STM32_ETH_MACMIIAR);
-
-  /* Clear the busy bit before accessing the MACMIIAR register. */
-
-  regval &= ~ETH_MACMIIAR_MB;
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Configure the MACMIIAR register,
-   * preserving CSR Clock Range CR[2:0] bits
-   */
-
-  regval &= ETH_MACMIIAR_CR_MASK;
-
-  /* Set the PHY device address, PHY register address, and set the busy bit.
-   * the ETH_MACMIIAR_MW is set, indicating a write operation.
-   */
-
-  regval |= (phydevaddr << ETH_MACMIIAR_PA_SHIFT) & ETH_MACMIIAR_PA_MASK;
-  regval |= (phyregaddr << ETH_MACMIIAR_MR_SHIFT) & ETH_MACMIIAR_MR_MASK;
-  regval |= (ETH_MACMIIAR_MB | ETH_MACMIIAR_MW);
-
-  /* Write the value into the MACIIDR register before setting the new
-   * MACMIIAR register value.
-   */
-
-  stm32_putreg(value, STM32_ETH_MACMIIDR);
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Wait for the transfer to complete */
-
-  for (timeout = 0; timeout < PHY_WRITE_TIMEOUT; timeout++)
-    {
-      if ((stm32_getreg(STM32_ETH_MACMIIAR) & ETH_MACMIIAR_MB) == 0)
-        {
-          return OK;
-        }
-    }
-
-  nerr("ERROR: MII transfer timed out: "
-       "phydevaddr: %04x phyregaddr: %04x value: %04x\n",
-       phydevaddr, phyregaddr, value);
-
-  return -ETIMEDOUT;
-}
 
 /****************************************************************************
  * Function: stm32_dm9161
@@ -3157,7 +3016,7 @@ static inline int stm32_dm9161(struct stm32_ethmac_s *priv)
    * indication that check if the DM9161 PHY CHIP is not ready.
    */
 
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_PHYID1, &phyval);
+  ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_PHYID1, &phyval);
   if (ret < 0)
     {
       nerr("ERROR: Failed to read the PHY ID1: %d\n", ret);
@@ -3177,7 +3036,7 @@ static inline int stm32_dm9161(struct stm32_ethmac_s *priv)
 
   /* Now check the "DAVICOM Specified Configuration Register (DSCR)"(16) */
 
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, 16, &phyval);
+  ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, 16, &phyval);
   if (ret < 0)
     {
       nerr("ERROR: Failed to read the PHY Register 0x10: %d\n", ret);
@@ -3237,7 +3096,7 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
 
   /* Put the PHY in reset mode */
 
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_RESET);
+  ret = mdio_write(priv->mdio, CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_RESET);
   if (ret < 0)
     {
       nerr("ERROR: Failed to reset the PHY: %d\n", ret);
@@ -3274,7 +3133,7 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
 
   for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
     {
-      ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
+      ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
       if (ret < 0)
         {
           nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
@@ -3294,7 +3153,8 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
 
   /* Enable auto-gegotiation */
 
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_ANENABLE);
+  ret = mdio_write(priv->mdio,
+                   CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_ANENABLE);
   if (ret < 0)
     {
       nerr("ERROR: Failed to enable auto-negotiation: %d\n", ret);
@@ -3305,7 +3165,7 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
 
   for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
     {
-      ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
+      ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
       if (ret < 0)
         {
           nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
@@ -3325,7 +3185,8 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
 
   /* Read the result of the auto-negotiation from the PHY-specific register */
 
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, CONFIG_STM32_PHYSR, &phyval);
+  ret = mdio_read(priv->mdio,
+                  CONFIG_STM32_PHYADDR, CONFIG_STM32_PHYSR, &phyval);
   if (ret < 0)
     {
       nerr("ERROR: Failed to read PHY status register\n");
@@ -3395,7 +3256,7 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
   phyval |= MII_MCR_SPEED100;
 #endif
 
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, phyval);
+  ret = mdio_write(priv->mdio, CONFIG_STM32_PHYADDR, MII_MCR, phyval);
   if (ret < 0)
     {
       nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
@@ -4511,6 +4372,15 @@ int stm32_ethinitialize(int intf)
   /* Configure GPIO pins to support Ethernet */
 
   stm32_ethgpioconfig(priv);
+
+  /* Initialize the MDIO bus */
+
+  priv->mdio = stm32_mdio_bus_initialize();
+  if (priv->mdio == NULL)
+    {
+      nerr("ERROR: Failed to initialize the MDIO bus\n");
+      return -ENOMEM;
+    }
 
   /* Attach the IRQ to the driver */
 
