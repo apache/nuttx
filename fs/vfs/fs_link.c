@@ -201,6 +201,16 @@ int link(FAR const char *path1, FAR const char *path2)
           goto errout_with_newinode;
         }
 
+      /* mq_unlink() and sem_unlink(), not the removal of a hard link, free
+       * a message queue and a named semaphore.
+       */
+
+      if (INODE_IS_MQUEUE(target) || INODE_IS_NAMEDSEM(target))
+        {
+          ret = -EPERM;
+          goto errout_with_newinode;
+        }
+
       /* Create an inode in the pseudo-filesystem at this path. */
 
       inode_lock();
