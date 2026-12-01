@@ -333,8 +333,10 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                       fmt++;
                     }
                 }
-              else if (fmt_char(fmt) == 'z')
+              else if (fmt_char(fmt) == 'z' || fmt_char(fmt) == 't')
                 {
+                  /* Note: On NuttX, ptrdiff_t == intptr_t == ssize_t. */
+
                   if (sizeof(size_t) == sizeof(unsigned short))
                     {
                       modifier = H_MOD;
