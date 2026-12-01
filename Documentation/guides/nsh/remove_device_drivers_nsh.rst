@@ -76,9 +76,11 @@ Below is a summary of what happens when a device node is deleted using the NSH
 3. The VFS ``unlink()`` detects that the target to be removed is a device node
    in the top-level pseudo-file system. It calls the device driver's
    ``unlink()`` method. It also removes the device node from the
-   pseudo-filesystem. However, the underlying resources required to support
-   the device driver interface may remain until the device driver frees those
-   resources.
+   pseudo-filesystem. With ``CONFIG_FS_LINKS``, a hard link (``link()``) is a
+   second name of the node: the VFS calls the ``unlink()`` method only when
+   the last name of the node is removed. However, the underlying resources
+   required to support the device driver interface may remain until the
+   device driver frees those resources.
 
 4. When the device driver's ``unlink()`` method is called, it determines if
    the device resources can be freed immediately. If so, it frees those
