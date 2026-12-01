@@ -775,6 +775,7 @@ static const char *g_white_content_list[] =
 
   "bNumConfigurations",
   "bDeviceClass",
+  "bDeviceSubClass",
   "idVendor",
   "idProduct",
 
