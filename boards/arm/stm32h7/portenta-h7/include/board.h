@@ -117,7 +117,8 @@
 
 #define STM32_PLLCFG_PLL2CFG  (RCC_PLLCFGR_PLL2VCOSEL_WIDE | \
                                RCC_PLLCFGR_PLL2RGE_2_4_MHZ | \
-                               RCC_PLLCFGR_DIVP2EN)
+                               RCC_PLLCFGR_DIVP2EN | \
+                               RCC_PLLCFGR_DIVR2EN)
 #define STM32_PLLCFG_PLL2M       RCC_PLLCKSELR_DIVM2(5)
 #define STM32_PLLCFG_PLL2N       RCC_PLL2DIVR_N2(160)
 #define STM32_PLLCFG_PLL2P       RCC_PLL2DIVR_P2(2)
@@ -262,6 +263,75 @@
  */
 
 #define BOARD_FLASH_WAITSTATES 4
+
+/* SDRAM FMC definitions ****************************************************/
+
+/* 8 MB 16-bit SDRAM on SDRAM bank 1 (0xc0000000).  FMC kernel clock is
+ * PLL2R (100 MHz), SDCLK = 50 MHz.
+ */
+
+#define BOARD_FMC_CLK                   RCC_D1CCIPR_FMCSEL_PLL2
+#define BOARD_SDRAM1_SIZE               (8 * 1024 * 1024)
+
+#define BOARD_FMC_SDCR1 \
+      (FMC_SDCR_COLBITS_8 | FMC_SDCR_ROWBITS_12 | FMC_SDCR_WIDTH_16 | \
+       FMC_SDCR_BANKS_4 | FMC_SDCR_CASLAT_2 | FMC_SDCR_SDCLK_2X | \
+       FMC_SDCR_BURST_READ | FMC_SDCR_RPIPE_0)
+
+#define BOARD_FMC_SDTR1 \
+      (FMC_SDTR_TMRD(2) | FMC_SDTR_TXSR(7) | FMC_SDTR_TRAS(5) | \
+       FMC_SDTR_TRC(7) | FMC_SDTR_TWR(2) | FMC_SDTR_TRP(3) | \
+       FMC_SDTR_TRCD(3))
+
+#define BOARD_FMC_SDRAM_REFR_CYCLES     4096
+#define BOARD_FMC_SDRAM_REFR_PERIOD     64
+#define BOARD_FMC_SDRAM_AUTOREFRESH     8
+#define BOARD_FMC_SDRAM_MODE \
+      (FMC_SDCMR_MRD_BURST_LENGTH_1 | \
+       FMC_SDCMR_MRD_BURST_TYPE_SEQUENTIAL | \
+       FMC_SDCMR_MRD_CAS_LATENCY_2 | \
+       FMC_SDCMR_MRD_WRITEBURST_MODE_SINGLE)
+
+#define BOARD_FMC_GPIO_CONFIGS \
+    (GPIO_FMC_A0_0 | GPIO_SPEED_100MHz),     /* PF0 */  \
+    (GPIO_FMC_A1_0 | GPIO_SPEED_100MHz),     /* PF1 */  \
+    (GPIO_FMC_A2_0 | GPIO_SPEED_100MHz),     /* PF2 */  \
+    (GPIO_FMC_A3_0 | GPIO_SPEED_100MHz),     /* PF3 */  \
+    (GPIO_FMC_A4_0 | GPIO_SPEED_100MHz),     /* PF4 */  \
+    (GPIO_FMC_A5_0 | GPIO_SPEED_100MHz),     /* PF5 */  \
+    (GPIO_FMC_A6_0 | GPIO_SPEED_100MHz),     /* PF12 */ \
+    (GPIO_FMC_A7_0 | GPIO_SPEED_100MHz),     /* PF13 */ \
+    (GPIO_FMC_A8_0 | GPIO_SPEED_100MHz),     /* PF14 */ \
+    (GPIO_FMC_A9_0 | GPIO_SPEED_100MHz),     /* PF15 */ \
+    (GPIO_FMC_A10_0 | GPIO_SPEED_100MHz),    /* PG0 */  \
+    (GPIO_FMC_A11_0 | GPIO_SPEED_100MHz),    /* PG1 */  \
+    (GPIO_FMC_A12_0 | GPIO_SPEED_100MHz),    /* PG2 */  \
+    (GPIO_FMC_BA0_0 | GPIO_SPEED_100MHz),    /* PG4 */  \
+    (GPIO_FMC_BA1_0 | GPIO_SPEED_100MHz),    /* PG5 */  \
+    (GPIO_FMC_D0_0 | GPIO_SPEED_100MHz),     /* PD14 */ \
+    (GPIO_FMC_D1_0 | GPIO_SPEED_100MHz),     /* PD15 */ \
+    (GPIO_FMC_D2_0 | GPIO_SPEED_100MHz),     /* PD0 */  \
+    (GPIO_FMC_D3_0 | GPIO_SPEED_100MHz),     /* PD1 */  \
+    (GPIO_FMC_D4_0 | GPIO_SPEED_100MHz),     /* PE7 */  \
+    (GPIO_FMC_D5_0 | GPIO_SPEED_100MHz),     /* PE8 */  \
+    (GPIO_FMC_D6_0 | GPIO_SPEED_100MHz),     /* PE9 */  \
+    (GPIO_FMC_D7_0 | GPIO_SPEED_100MHz),     /* PE10 */ \
+    (GPIO_FMC_D8_0 | GPIO_SPEED_100MHz),     /* PE11 */ \
+    (GPIO_FMC_D9_0 | GPIO_SPEED_100MHz),     /* PE12 */ \
+    (GPIO_FMC_D10_0 | GPIO_SPEED_100MHz),    /* PE13 */ \
+    (GPIO_FMC_D11_0 | GPIO_SPEED_100MHz),    /* PE14 */ \
+    (GPIO_FMC_D12_0 | GPIO_SPEED_100MHz),    /* PE15 */ \
+    (GPIO_FMC_D13_0 | GPIO_SPEED_100MHz),    /* PD8 */  \
+    (GPIO_FMC_D14_0 | GPIO_SPEED_100MHz),    /* PD9 */  \
+    (GPIO_FMC_D15_0 | GPIO_SPEED_100MHz),    /* PD10 */ \
+    (GPIO_FMC_NBL0_0 | GPIO_SPEED_100MHz),   /* PE0 */  \
+    (GPIO_FMC_NBL1_0 | GPIO_SPEED_100MHz),   /* PE1 */  \
+    (GPIO_FMC_SDCKE0_3 | GPIO_SPEED_100MHz), /* PH2 */  \
+    (GPIO_FMC_SDNE0_3 | GPIO_SPEED_100MHz),  /* PH3 */  \
+    (GPIO_FMC_SDNWE_3 | GPIO_SPEED_100MHz),  /* PH5 */  \
+    (GPIO_FMC_SDNRAS_0 | GPIO_SPEED_100MHz), /* PF11 */ \
+    (GPIO_FMC_SDNCAS_0 | GPIO_SPEED_100MHz), /* PG15 */ \
+    (GPIO_FMC_SDCLK_0 | GPIO_SPEED_100MHz)   /* PG8 */
 
 /* SDMMC definitions ********************************************************/
 

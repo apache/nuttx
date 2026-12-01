@@ -131,6 +131,13 @@ Notes:
 * PA13 (SWDIO) is the CAN transceiver standby and PA14 (SWCLK) is digital
   output 7, so the debugger cannot be used with the carrier.
 
+SDRAM
+=====
+
+The 8 MB SDRAM is on FMC SDRAM bank 1 (0xc0000000) with a 50 MHz clock.
+With ``CONFIG_STM32_FMC`` and ``CONFIG_ARM_MPU`` it is mapped as normal
+memory and added to the heap (one more ``CONFIG_MM_REGIONS``).
+
 Wi-Fi
 =====
 
