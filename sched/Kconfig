@@ -226,7 +226,7 @@ config CLOCK_ADJTIME_SLEWLIMIT_PPM
 config CLOCK_ADJTIME_PERIOD_NS
 	int "Adjtime period"
 	default 970000000
-	range 1000000 2000000000
+	range 1000000 3600000000000
 	---help---
 		Define system clock adjustment period in nanoseconds.
 		The adjustment commanded by adjtime() call is applied over this time period.
