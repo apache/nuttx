@@ -42,12 +42,22 @@
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The shortest time from an expiration of a periodic timer that is behind
+ * to its next one (timer_restart())
+ */
+
+#define TIMER_POLL_TICKS (MSEC2TICK(1) > 0 ? MSEC2TICK(1) : 1)
+
+/****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
-static inline void timer_signotify(FAR struct posix_timer_s *timer);
+static inline bool timer_signotify(FAR struct posix_timer_s *timer);
 static inline void timer_restart(FAR struct posix_timer_s *timer,
-                                 wdparm_t itimer);
+                                 wdparm_t itimer, bool notified);
 static void timer_timeout(wdparm_t itimer);
 
 /****************************************************************************
@@ -115,6 +125,13 @@ static int timer_cpu_start(FAR struct posix_timer_s *timer, clock_t ticks)
   if (delay < 0)
     {
       delay = 0;
+    }
+
+  /* A polled timer (timer_restart()) */
+
+  if ((timer->pt_flags & PT_FLAGS_POLL) != 0 && delay < TIMER_POLL_TICKS)
+    {
+      delay = TIMER_POLL_TICKS;
     }
 
 #ifdef CONFIG_SMP
@@ -203,14 +220,15 @@ timer_delay_validate(FAR const struct timespec *ts)
  *   timer - A reference to the POSIX timer that just timed out
  *
  * Returned Value:
- *   None
+ *   true if a notification went out; false if the expiration is only an
+ *   overrun.
  *
  * Assumptions:
  *   This function executes in the context of the watchod timer interrupt.
  *
  ****************************************************************************/
 
-static inline void timer_signotify(FAR struct posix_timer_s *timer)
+static inline bool timer_signotify(FAR struct posix_timer_s *timer)
 {
   pid_t pid = timer->pt_owner;
   int ret;
@@ -223,7 +241,7 @@ static inline void timer_signotify(FAR struct posix_timer_s *timer)
   if (nxsig_source_queued(pid, timer, timer->pt_event.sigev_signo))
     {
       timer_overrun(timer, 1);
-      return;
+      return false;
     }
 
   timer->pt_overrun = 0;
@@ -237,7 +255,10 @@ static inline void timer_signotify(FAR struct posix_timer_s *timer)
   if (ret < 0)
     {
       timer_overrun(timer, 1);
+      return false;
     }
+
+  return true;
 }
 
 /****************************************************************************
@@ -246,8 +267,21 @@ static inline void timer_signotify(FAR struct posix_timer_s *timer)
  * Description:
  *   If a periodic timer has been selected, then restart the watchdog.
  *
+ *   A periodic timer with a period shorter than TIMER_POLL_TICKS is behind
+ *   if an expiration sent no notification (the last signal still waits)
+ *   or came one period late or more.  If the period is shorter than the
+ *   time that an expiration takes, the next expiration is always due at
+ *   once, and the CPU never leaves the timer interrupt.  So the watchdog
+ *   of a timer that is behind expires again TIMER_POLL_TICKS later at the
+ *   earliest (PT_FLAGS_POLL).  The expected time keeps the period: the
+ *   next expiration counts the overruns of the time between, and
+ *   timer_getoverrun() and timer_gettime() count the expirations that the
+ *   watchdog did not handle yet (timer_missed()).
+ *
  * Input Parameters:
- *   timer - A reference to the POSIX timer that just timed out
+ *   timer    - A reference to the POSIX timer that just timed out
+ *   itimer   - The argument of the watchdog
+ *   notified - True if the expiration sent a notification
  *
  * Returned Value:
  *   None
@@ -258,11 +292,12 @@ static inline void timer_signotify(FAR struct posix_timer_s *timer)
  ****************************************************************************/
 
 static inline void timer_restart(FAR struct posix_timer_s *timer,
-                                 wdparm_t itimer)
+                                 wdparm_t itimer, bool notified)
 {
   clock_t ticks;
   clock_t delay;
   clock_t frame;
+  clock_t start;
 
   /* If this is a repetitive timer, then restart the watchdog */
 
@@ -303,6 +338,16 @@ static inline void timer_restart(FAR struct posix_timer_s *timer,
       timer_overrun(timer, frame - 1u);
       timer->pt_expected += frame * timer->pt_delay;
 
+      /* Poll a short periodic timer that is behind */
+
+      start = timer->pt_expected;
+      timer->pt_flags &= ~PT_FLAGS_POLL;
+      if (timer->pt_delay < TIMER_POLL_TICKS && (!notified || frame > 1))
+        {
+          start = ticks + TIMER_POLL_TICKS;
+          timer->pt_flags |= PT_FLAGS_POLL;
+        }
+
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
       if (timer_is_cputime(timer))
         {
@@ -311,8 +356,7 @@ static inline void timer_restart(FAR struct posix_timer_s *timer,
       else
 #endif
         {
-          wd_start_abstick(&timer->pt_wdog, timer->pt_expected,
-                           timer_timeout, itimer);
+          wd_start_abstick(&timer->pt_wdog, start, timer_timeout, itimer);
         }
     }
 }
@@ -341,6 +385,7 @@ static void timer_timeout(wdparm_t itimer)
 
   if (timer)
     {
+      bool notified;
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
       clock_t ticks;
 
@@ -369,7 +414,7 @@ static void timer_timeout(wdparm_t itimer)
        */
 
       timer->pt_crefs++;
-      timer_signotify(timer);
+      notified = timer_signotify(timer);
 
       /* Release the reference. timer_release will return nonzero if
        * the timer was not deleted.
@@ -379,7 +424,7 @@ static void timer_timeout(wdparm_t itimer)
         {
           /* If this is a repetitive timer, the restart the watchdog */
 
-          timer_restart(timer, itimer);
+          timer_restart(timer, itimer, notified);
         }
     }
 }
@@ -387,6 +432,71 @@ static void timer_timeout(wdparm_t itimer)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: timer_missed
+ *
+ * Description:
+ *   Count the expirations of a polled periodic timer (PT_FLAGS_POLL) that
+ *   its watchdog did not handle yet: the expected time and every period
+ *   after it, up to now.  Each one is an overrun (timer_restart()).
+ *
+ * Input Parameters:
+ *   timer - The POSIX timer
+ *   next  - Location to return the ticks to the next expiration of the
+ *           period, or NULL.  Only set for a polled timer.
+ *
+ * Returned Value:
+ *   The count of the expirations; 0 for a timer that is not polled.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next)
+{
+  clock_t ticks;
+  clock_t late;
+
+  if ((timer->pt_flags & PT_FLAGS_POLL) == 0 || timer->pt_delay == 0 ||
+      !WDOG_ISACTIVE(&timer->pt_wdog))
+    {
+      return 0;
+    }
+
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+  if (timer_is_cputime(timer))
+    {
+      if (timer_cpu_getticks(timer, &ticks) < 0)
+        {
+          return 0;
+        }
+    }
+  else
+#endif
+    {
+      ticks = clock_systime_ticks();
+    }
+
+  if (ticks < timer->pt_expected)
+    {
+      if (next != NULL)
+        {
+          *next = timer->pt_expected - ticks;
+        }
+
+      return 0;
+    }
+
+  late = ticks - timer->pt_expected;
+  if (next != NULL)
+    {
+      *next = timer->pt_delay - late % timer->pt_delay;
+    }
+
+  return late / timer->pt_delay + 1;
+}
 
 /****************************************************************************
  * Name: timer_settime
@@ -479,9 +589,17 @@ int timer_settime(timer_t timerid, int flags,
           else
 #endif
             {
-              /* Get the number of ticks before the watchdog expires */
+              irqstate_t irqflags;
 
+              /* Get the number of ticks before the watchdog expires, or
+               * for a polled timer before its next period
+               */
+
+              irqflags = enter_critical_section();
               delay = wd_gettime(&timer->pt_wdog);
+              timer_missed(timer, &delay);
+              leave_critical_section(irqflags);
+
               clock_ticks2time(&ovalue->it_value, delay);
             }
 
@@ -493,6 +611,7 @@ int timer_settime(timer_t timerid, int flags,
        */
 
       wd_cancel(&timer->pt_wdog);
+      timer->pt_flags &= ~PT_FLAGS_POLL;
 
       /* Cancel any pending notification */
 

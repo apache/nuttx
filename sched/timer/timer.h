@@ -45,6 +45,7 @@
  ****************************************************************************/
 
 #define PT_FLAGS_PREALLOCATED 0x01u /* Timer comes from a pool of preallocated timers */
+#define PT_FLAGS_POLL         0x02u /* The watchdog polls (timer_restart()) */
 
 /* Timers on the CPU-time clocks need the run time of the threads */
 
@@ -107,6 +108,7 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_locktimers);
 void timer_initialize(void);
 void timer_deleteall(pid_t pid);
 int timer_release(FAR struct posix_timer_s *timer);
+clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
