@@ -84,6 +84,10 @@
 #define GPIO_WLAN_REG_ON   (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
                             GPIO_OUTPUT_CLEAR | GPIO_PORTJ | GPIO_PIN1)
 
+/* MX25L12833F QSPI NOR flash MTD device */
+
+#define PORTENTAH7_MX25_PATH  "/dev/mx25"
+
 /* Murata 1DX (CYW4343W) Bluetooth, BT_REG_ON high = on */
 
 #define GPIO_BT_REG_ON     (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
@@ -218,6 +222,18 @@ int stm32_bringup(void);
 
 #ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
 int stm32_wlan_initialize(void);
+#endif
+
+/****************************************************************************
+ * Name: stm32_mx25_initialize
+ *
+ * Description:
+ *   Register the QSPI NOR flash as an MTD device.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_STM32_QSPI) && defined(CONFIG_MTD_MX25RXX)
+int stm32_mx25_initialize(void);
 #endif
 
 /****************************************************************************
