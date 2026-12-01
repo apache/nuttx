@@ -214,7 +214,20 @@ int link(FAR const char *path1, FAR const char *path2)
       /* Create an inode in the pseudo-filesystem at this path. */
 
       inode_lock();
-      ret = inode_reserve(path2, 0777, &newinode);
+
+      /* The last name of the target may have gone after inode_find().  Its
+       * unlink operation then runs: no new name may refer to it.
+       */
+
+      if (target->i_parent == NULL && !INODE_IS_PSEUDODIR(target) &&
+          !INODE_HAS_LINKS(target))
+        {
+          ret = -ENOENT;
+        }
+      else
+        {
+          ret = inode_reserve(path2, 0777, &newinode);
+        }
 
       if (ret >= 0)
         {
