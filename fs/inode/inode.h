@@ -76,8 +76,20 @@
 #define INODE_NLINK_INC  (1u << 16) /* Increment link count */
 #define INODE_CREF_INC   (1u << 0)  /* Increment reference count */
 #define INODE_NLINK_SHIFT 16        /* Shift to get link count */
-#define INODE_GET_NLINK(i) \
-  ((atomic_read(&(i)->i_crefs) >> INODE_NLINK_SHIFT) + 1)
+
+/* The link count of a node, and true when a hard link names the node.
+ * Without CONFIG_FS_LINKS no hard link exists, and INODE_NLINK_INC does
+ * not fit an unsigned int of 16 bits.
+ */
+
+#ifdef CONFIG_FS_LINKS
+#  define INODE_GET_NLINK(i) \
+     ((atomic_read(&(i)->i_crefs) >> INODE_NLINK_SHIFT) + 1)
+#  define INODE_HAS_LINKS(i) (atomic_read(&(i)->i_crefs) >= INODE_NLINK_INC)
+#else
+#  define INODE_GET_NLINK(i) 1
+#  define INODE_HAS_LINKS(i) false
+#endif
 
 #define INODE_HASH_INIT  2166136261u /* Start of inode_hash() */
 

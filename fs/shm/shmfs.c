@@ -398,11 +398,12 @@ out:
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
 static int shmfs_unlink(FAR struct inode *inode)
 {
-  /* i_crefs >= 2 at this point: caller holds find ref + tree ref,
-   * both released after we return.  <= 2 means no open fd/mmap.
+  /* The caller holds one reference, and the name one more while it is in
+   * the tree.  Both are released after we return.  No more references
+   * means no open fd/mmap.
    */
 
-  if (atomic_read(&inode->i_crefs) <= 2)
+  if (atomic_read(&inode->i_crefs) <= (inode->i_parent != NULL ? 2 : 1))
     {
       shmfs_free_object(inode->i_private);
       inode->i_private = NULL;
