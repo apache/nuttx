@@ -77,6 +77,12 @@ static ssize_t btuart_read(FAR struct btuart_upperhalf_s *upper,
         {
           continue;
         }
+      else if (nread == -EAGAIN)
+        {
+          /* No more data available from a non-blocking lower half */
+
+          return ntotal > 0 ? ntotal : nread;
+        }
       else if (nread <= 0)
         {
           wlwarn("Returned error %zd\n", nread);
@@ -112,7 +118,11 @@ static void btuart_rxwork(FAR void *arg)
 
   nread = btuart_read(upper, &upper->rxbuf[upper->rxlen],
                       sizeof(upper->rxbuf) - upper->rxlen);
-  if (nread <= 0)
+  if (nread == -EAGAIN)
+    {
+      return;
+    }
+  else if (nread <= 0)
     {
       wlerr("ERROR: btuart_read failed: %zd\n", nread);
       return;
