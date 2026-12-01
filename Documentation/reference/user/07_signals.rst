@@ -86,6 +86,15 @@ parent gets ``CLD_CONTINUED``, and ``WCONTINUED`` reports it.  If the
 ``SIGCHLD`` for the two events, but ``waitpid()`` and ``waitid()`` still
 report them.  ``SIGKILL`` also ends a stopped process.
 
+With ``CONFIG_SCHED_PROCESS_GROUPS``, ``SIGTSTP``, ``SIGTTIN`` and
+``SIGTTOU`` do not stop a process whose process group is orphaned, as
+POSIX says: no process of its session could continue it.  The default
+action then discards the signal.  ``SIGSTOP`` still stops the process.
+A process group is orphaned when the parent of each of its processes is
+in the group or in another session.  The commands that NSH starts stay
+in the process group of NSH, which has no parent, so ``SIGTSTP`` does
+not stop them.
+
 Ignored By Default
 ------------------
 
