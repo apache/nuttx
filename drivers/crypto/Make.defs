@@ -31,6 +31,10 @@ ifeq ($(CONFIG_DEV_SE05X),y)
   include crypto/pnt/Make.defs
 endif
 
+ifeq ($(CONFIG_DEV_ATECC608),y)
+  CSRCS += atecc608.c
+endif
+
 ifeq ($(CONFIG_DEV_RNG90),y)
   CSRCS += rng90.c
 endif
