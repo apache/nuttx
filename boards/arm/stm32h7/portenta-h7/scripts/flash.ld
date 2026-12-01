@@ -22,17 +22,21 @@
 
 #include <nuttx/config.h>
 
+/* The Arduino bootloader occupies the first 256 KB of the flash */
+
 #ifdef CONFIG_PORTENTAH7_ARDUINO_BOOTLOADER
 #  define FLASH_START 0x08040000
+#  define FLASH_BOOT  256K
 #else
 #  define FLASH_START 0x08000000
+#  define FLASH_BOOT  0
 #endif
 
 #ifndef CONFIG_STM32_CORTEXM4_ENABLED
 MEMORY
 {
   itcm  (rwx) : ORIGIN = 0x00000000, LENGTH = 64K
-  flash (rx)  : ORIGIN = FLASH_START, LENGTH = 2048K
+  flash (rx)  : ORIGIN = FLASH_START, LENGTH = 2048K - FLASH_BOOT
   dtcm1 (rwx) : ORIGIN = 0x20000000, LENGTH = 64K
   dtcm2 (rwx) : ORIGIN = 0x20010000, LENGTH = 64K
   sram  (rwx) : ORIGIN = 0x24000000, LENGTH = 512K
@@ -46,7 +50,8 @@ MEMORY
 MEMORY
 {
   itcm  (rwx) : ORIGIN = 0x00000000, LENGTH = 64K
-  flash (rx)  : ORIGIN = FLASH_START, LENGTH = CONFIG_STM32_CORTEXM7_FLASH_SIZE
+  flash (rx)  : ORIGIN = FLASH_START,
+                LENGTH = CONFIG_STM32_CORTEXM7_FLASH_SIZE - FLASH_BOOT
   dtcm1 (rwx) : ORIGIN = 0x20000000, LENGTH = 64K
   dtcm2 (rwx) : ORIGIN = 0x20010000, LENGTH = 64K
   sram  (rwx) : ORIGIN = 0x24000000, LENGTH = 512K
