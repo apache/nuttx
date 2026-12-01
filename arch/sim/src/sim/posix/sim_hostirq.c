@@ -185,6 +185,13 @@ void up_disable_irq(int irq)
 
 void host_irqinitialize(void)
 {
+  /* A write to a pipe or a socket whose reader has gone (e.g. a host
+   * socket used by usrsock or by a network driver) must return EPIPE to
+   * the caller instead of killing the whole simulator.
+   */
+
+  signal(SIGPIPE, SIG_IGN);
+
 #ifdef CONFIG_SMP
   /* Register the pause handler */
 
