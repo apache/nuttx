@@ -72,6 +72,25 @@ config PORTENTAH7_BT_UART
 	---help---
 		Serial device of UART7, connected to the Murata 1DX Bluetooth.
 
+if MAX1726X
+
+config PORTENTAH7_BATTERY_CAPACITY
+	int "Battery design capacity (mAh)"
+	default 700
+	---help---
+		Capacity of the Li-Po cell, loaded into the MAX17262 fuel gauge
+		after a power-on reset of the gauge.
+
+config PORTENTAH7_BATTERY_ICHGTERM
+	int "Battery charge termination current (mA)"
+	default 50
+
+config PORTENTAH7_BATTERY_VEMPTY
+	int "Battery empty voltage (mV)"
+	default 3300
+
+endif # MAX1726X
+
 config PORTENTAH7_MACHINE_CONTROL
 	bool "Portenta Machine Control carrier"
 	default n
