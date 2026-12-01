@@ -82,6 +82,19 @@ endif
 endif
 endif
 
+ifeq ($(CONFIG_BLUETOOTH_BCM4343X),y)
+CSRCS += stm32_bluetooth.c
+
+# CYW4343W Bluetooth patch provided by the user
+
+BT_FW = $(patsubst "%",%,$(CONFIG_PORTENTAH7_BT_FIRMWARE))
+
+ifneq ($(wildcard $(BT_FW)),)
+stm32_bluetooth$(OBJEXT): $(BT_FW)
+CFLAGS += -DPORTENTA_BT_FW_FILE=$(BT_FW)
+endif
+endif
+
 DEPPATH += --dep-path board
 VPATH += :board
 CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)$(CONFIG_ARCH)$(DELIM)src$(DELIM)board$(DELIM)board

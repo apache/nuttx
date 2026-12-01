@@ -209,6 +209,15 @@ int stm32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_BLUETOOTH_BCM4343X
+  ret = stm32_bluetooth_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_bluetooth_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
 #ifdef CONFIG_FS_PROCFS
   /* Mount the procfs file system */
 

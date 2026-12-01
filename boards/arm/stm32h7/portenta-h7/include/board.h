@@ -333,6 +333,13 @@
 #define GPIO_UART4_RS485_DIR (GPIO_OUTPUT | GPIO_PUSHPULL | GPIO_SPEED_2MHz | \
                               GPIO_OUTPUT_CLEAR | GPIO_PORTI | GPIO_PIN13)
 
+/* UART7 - Murata 1DX (CYW4343W) Bluetooth HCI */
+
+#define GPIO_UART7_TX  (GPIO_UART7_TX_1)  /* PA15 */
+#define GPIO_UART7_RX  (GPIO_UART7_RX_4)  /* PF6 */
+#define GPIO_UART7_RTS (GPIO_UART7_RTS_2) /* PF8 */
+#define GPIO_UART7_CTS (GPIO_UART7_CTS_2) /* PF9 */
+
 /* USART1 (Portenta UART1, Arduino connector) */
 
 #define GPIO_USART1_RX (GPIO_USART1_RX_2) /* PA10 */

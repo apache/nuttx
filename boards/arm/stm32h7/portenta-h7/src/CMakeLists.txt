@@ -84,6 +84,21 @@ if(CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO)
   endif()
 endif()
 
+if(CONFIG_BLUETOOTH_BCM4343X)
+  list(APPEND SRCS stm32_bluetooth.c)
+
+  # CYW4343W Bluetooth patch provided by the user
+
+  if(EXISTS "${CONFIG_PORTENTAH7_BT_FIRMWARE}")
+    set_property(
+      SOURCE stm32_bluetooth.c TARGET_DIRECTORY board
+      APPEND
+      PROPERTY OBJECT_DEPENDS ${CONFIG_PORTENTAH7_BT_FIRMWARE})
+    target_compile_definitions(
+      board PRIVATE PORTENTA_BT_FW_FILE=${CONFIG_PORTENTAH7_BT_FIRMWARE})
+  endif()
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 if(CONFIG_ARCH_CHIP_STM32H7_CORTEXM7)
