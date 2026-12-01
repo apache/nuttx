@@ -90,23 +90,31 @@ RB_HEAD(hrtimer_tree_s, hrtimer_s);
 
 /* Seqcount protecting access to the hrtimer queue and timer state */
 
-extern seqcount_t g_hrtimer_lock;
+#ifdef CONFIG_SMP
+DECLARE_PER_CPU_BMP(seqcount_t, g_hrtimer_lock);
+#define g_hrtimer_lock this_cpu_var_bmp(g_hrtimer_lock)
+#endif
 
 /* The time of the last hrtimer_process() run, used as the reference
  * point for hrtimer_last_expired().
  */
 
-extern uint64_t g_hrtimer_last_expired;
+DECLARE_PER_CPU_BMP(uint64_t, g_hrtimer_last_expired);
+#define g_hrtimer_last_expired this_cpu_var_bmp(g_hrtimer_last_expired)
 
 #ifdef CONFIG_HRTIMER_TREE
 /* Red-Black tree containing all active high-resolution timers */
 
-extern struct hrtimer_tree_s g_hrtimer_tree;
-extern FAR struct hrtimer_s *g_hrtimer_head;
+DECLARE_PER_CPU_BMP(struct hrtimer_tree_s, g_hrtimer_tree);
+#define g_hrtimer_tree this_cpu_var_bmp(g_hrtimer_tree)
+
+DECLARE_PER_CPU_BMP(FAR struct hrtimer_s *, g_hrtimer_head);
+#define g_hrtimer_head this_cpu_var_bmp(g_hrtimer_head)
 #else
 /* List containing all active high-resolution timers */
 
-extern struct list_node g_hrtimer_list;
+DECLARE_PER_CPU_BMP(struct list_node, g_hrtimer_list);
+#define g_hrtimer_list this_cpu_var_bmp(g_hrtimer_list)
 #endif
 
 #ifdef CONFIG_SMP
@@ -114,7 +122,7 @@ extern struct list_node g_hrtimer_list;
  * for each CPU in SMP configurations. Index corresponds to CPU ID.
  */
 
-extern uintptr_t g_hrtimer_running[CPU_SETSIZE];
+DECLARE_PER_CPU_SMP(uintptr_t, g_hrtimer_running);
 #endif
 
 /****************************************************************************
@@ -209,6 +217,30 @@ static inline_function FAR hrtimer_t *hrtimer_get_first(void)
 static inline_function uint64_t hrtimer_last_expired(void)
 {
   return g_hrtimer_last_expired;
+}
+
+/****************************************************************************
+ * Name: hrtimer_initialize
+ *
+ * Description:
+ *   Called from nx_start() to initialize the per-CPU hrtimer data.
+ *
+ * Input Parameters:
+ *   None.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static inline_function void hrtimer_initialize(void)
+{
+#ifdef CONFIG_HRTIMER_TREE
+  RB_INIT(&g_hrtimer_tree);
+  g_hrtimer_head = NULL;
+#else
+  list_initialize(&g_hrtimer_list);
+#endif
 }
 
 /****************************************************************************
@@ -508,7 +540,7 @@ DEFINE_HRTIMER_READ(32, uint32_t)
 
 #ifdef CONFIG_SMP
 #  define hrtimer_mark_running(timer, cpu) \
-  (g_hrtimer_running[cpu] = (uintptr_t)(timer))
+  (per_cpu_var_smp(g_hrtimer_running, cpu) = (uintptr_t)(timer))
 #else
 #  define hrtimer_mark_running(timer, cpu) UNUSED(cpu)
 #endif
@@ -557,7 +589,7 @@ void hrtimer_unmark_running(int cpu)
 
 #ifdef CONFIG_SMP
 #  define hrtimer_is_running(timer, cpu) \
-  (hrtimer_read_ptr(&g_hrtimer_running[cpu]) == (uintptr_t)(timer))
+  (hrtimer_read_ptr(&per_cpu_var_smp(g_hrtimer_running, cpu)) == (uintptr_t)(timer))
 #else
 #  define hrtimer_is_running(timer, cpu) (true)
 #endif
@@ -601,18 +633,19 @@ int hrtimer_cancel_running(FAR hrtimer_t *timer)
   for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       /* This is a faster implementation equivalent to
-       * (g_hrtimer_running[cpu] & (~(uintptr_t)0x1u)) == timer,
+       * (per_cpu_var_smp(g_hrtimer_running, cpu) &
+       *  (~(uintptr_t)0x1u)) == timer,
        * Assuming the pointer of the timer is at least 2-bytes aligned
        * (the last bit must be zero).
        */
 
-      if ((g_hrtimer_running[cpu] ^ cancelled) <= 0x1u)
+      if ((per_cpu_var_smp(g_hrtimer_running, cpu) ^ cancelled) <= 0x1u)
         {
           /* Set the timer to the cancelled state and revoke the write
            * ownership of the timer from the queue.
            */
 
-          g_hrtimer_running[cpu] = cancelled;
+          per_cpu_var_smp(g_hrtimer_running, cpu) = cancelled;
           refs++;
         }
     }
