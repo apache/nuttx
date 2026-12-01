@@ -201,6 +201,14 @@ int stm32_bringup(void)
     }
 #endif
 
+#if defined(CONFIG_STM32_QSPI) && defined(CONFIG_MTD_MX25RXX)
+  ret = stm32_mx25_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_mx25_initialize() failed: %d\n", ret);
+    }
+#endif
+
 #ifdef CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO
   ret = stm32_wlan_initialize();
   if (ret < 0)

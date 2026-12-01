@@ -138,6 +138,12 @@ The 8 MB SDRAM is on FMC SDRAM bank 1 (0xc0000000) with a 50 MHz clock.
 With ``CONFIG_STM32_FMC`` and ``CONFIG_ARM_MPU`` it is mapped as normal
 memory and added to the heap (one more ``CONFIG_MM_REGIONS``).
 
+QSPI flash
+==========
+
+The 16 MB MX25L12833F is on QUADSPI bank 1 and registered as the MTD device
+``/dev/mx25`` (``CONFIG_MTD_MX25RXX`` with ``CONFIG_MX25RXX_LXX``).
+
 Wi-Fi
 =====
 

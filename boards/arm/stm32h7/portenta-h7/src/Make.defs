@@ -66,6 +66,12 @@ CSRCS += stm32_pcf8563.c
 endif
 endif
 
+ifeq ($(CONFIG_STM32_QSPI),y)
+ifeq ($(CONFIG_MTD_MX25RXX),y)
+CSRCS += stm32_mx25.c
+endif
+endif
+
 ifeq ($(CONFIG_IEEE80211_BROADCOM_FULLMAC_SDIO),y)
 CSRCS += stm32_wlan.c
 
