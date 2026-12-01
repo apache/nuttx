@@ -240,11 +240,12 @@ int stm32_mx25_initialize(void);
  * Name: stm32_battery_initialize
  *
  * Description:
- *   Register the MAX17262 fuel gauge.
+ *   Register the PF1550 charger and the MAX17262 fuel gauge.
  *
  ****************************************************************************/
 
-#if defined(CONFIG_STM32_I2C1) && defined(CONFIG_MAX1726X)
+#if defined(CONFIG_STM32_I2C1) && \
+    (defined(CONFIG_MAX1726X) || defined(CONFIG_PF1550))
 int stm32_battery_initialize(void);
 #endif
 
