@@ -336,6 +336,13 @@ int host_errno_convert(int errcode)
 {
   int i;
 
+  /* The callers pass a negated errno value, as it is returned to NuttX */
+
+  if (errcode < 0)
+    {
+      return -host_errno_convert(-errcode);
+    }
+
   for (i = 0; i < (int)(sizeof(g_errno_map) / sizeof(g_errno_map[0])); i++)
     {
       if (g_errno_map[i][0] == errcode)
