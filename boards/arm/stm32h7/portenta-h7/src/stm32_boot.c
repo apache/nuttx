@@ -32,9 +32,11 @@
 #include <arch/board/board.h>
 
 #include "arm_internal.h"
+#include "mpu.h"
 #include "stm32_gpio.h"
 #include "stm32_pwr.h"
 #include "stm32_start.h"
+#include "hardware/stm32_memorymap.h"
 #include "portenta-h7.h"
 
 /****************************************************************************
@@ -54,6 +56,15 @@
 
 void stm32_boardinitialize(void)
 {
+#if defined(CONFIG_STM32_FMC) && defined(CONFIG_ARM_MPU)
+  /* The SDRAM is Device memory in the default memory map, map it as
+   * normal memory for the heap.
+   */
+
+  mpu_priv_extsram(STM32_FMC_BANK5, BOARD_SDRAM1_SIZE);
+  mpu_control(true, false, true);
+#endif
+
 #ifdef CONFIG_STM32_BKPSRAM
   /* Allow writes to the backup SRAM (.bbram section) */
 
