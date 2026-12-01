@@ -144,6 +144,15 @@ QSPI flash
 The 16 MB MX25L12833F is on QUADSPI bank 1 and registered as the MTD device
 ``/dev/mx25`` (``CONFIG_MTD_MX25RXX`` with ``CONFIG_MX25RXX_LXX``).
 
+Fuel gauge
+==========
+
+The MAX17262 fuel gauge on I2C1 is registered as ``/dev/batt0``
+(``CONFIG_MAX1726X``). The battery parameters loaded after a reset of the
+gauge are set with ``CONFIG_PORTENTAH7_BATTERY_CAPACITY``,
+``CONFIG_PORTENTAH7_BATTERY_ICHGTERM`` and
+``CONFIG_PORTENTAH7_BATTERY_VEMPTY``.
+
 Wi-Fi
 =====
 

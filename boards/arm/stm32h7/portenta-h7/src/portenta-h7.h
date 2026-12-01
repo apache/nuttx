@@ -237,6 +237,18 @@ int stm32_mx25_initialize(void);
 #endif
 
 /****************************************************************************
+ * Name: stm32_battery_initialize
+ *
+ * Description:
+ *   Register the MAX17262 fuel gauge.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_STM32_I2C1) && defined(CONFIG_MAX1726X)
+int stm32_battery_initialize(void);
+#endif
+
+/****************************************************************************
  * Name: stm32_bluetooth_initialize
  *
  * Description:
