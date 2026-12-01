@@ -281,8 +281,8 @@ provided by NuttX:
   the duration of the signal-catching function. This mask is formed by
   taking the union of the current signal mask and the value of the sa_mask
   for the signal being delivered, and then including the signal being
-  delivered. If and when the signal handler returns, the original signal
-  mask is restored.
+  delivered unless ``SA_NODEFER`` is set. If and when the signal handler
+  returns, the original signal mask is restored.
 
   Signal catching functions execute in the same address environment as the
   task that called sigaction() to install the signal-catching function.
