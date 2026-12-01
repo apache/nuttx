@@ -30,6 +30,7 @@
 #include <errno.h>
 
 #include <nuttx/clock.h>
+#include <nuttx/irq.h>
 
 #include "clock/clock.h"
 #include "timer/timer.h"
@@ -128,9 +129,17 @@ int timer_gettime(timer_t timerid, FAR struct itimerspec *value)
       else
 #endif
         {
-          /* Get the number of ticks before the watchdog expires */
+          irqstate_t flags;
 
+          /* Get the number of ticks before the watchdog expires, or for
+           * a polled timer before its next period (timer_missed())
+           */
+
+          flags = enter_critical_section();
           ticks = wd_gettime(&timer->pt_wdog);
+          timer_missed(timer, &ticks);
+          leave_critical_section(flags);
+
           clock_ticks2time(&value->it_value, ticks);
         }
 
