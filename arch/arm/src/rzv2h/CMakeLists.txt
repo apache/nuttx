@@ -61,6 +61,13 @@ if(CONFIG_RZV2H_RTC)
   list(APPEND SRCS rzv2h_rtc.c)
 endif()
 
+if(CONFIG_RZV2H_SDIO)
+  list(APPEND SRCS rzv2h_sdio.c)
+  if(CONFIG_RZV2H_SDIO_DMA)
+    list(APPEND SRCS rzv2h_sdio_dma.c)
+  endif()
+endif()
+
 if(CONFIG_RZV2H_RPTUN)
   list(APPEND SRCS rzv2h_rptun.c)
 endif()
