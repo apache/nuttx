@@ -169,7 +169,8 @@ struct tricore_debug_s
  * Private Data
  ****************************************************************************/
 
-static struct tricore_debug_s g_trevt_debug;
+static DEFINE_PER_CPU(struct tricore_debug_s, g_trevt_debugs);
+#define g_trevt_debug this_cpu_var(g_trevt_debugs)
 
 /****************************************************************************
  * Private Function
@@ -327,8 +328,8 @@ used_code static void tricore_trevt_match(void)
 
   /* Debug trap handler. */
 
-  regs = g_running_tasks[cpu]->xcp.regs;
-  g_running_tasks[cpu]->xcp.regs = context;
+  regs = g_running_task->xcp.regs;
+  g_running_task->xcp.regs = context;
 
   evtsrc = ((tricore_mfcr(TC_DBGSR) >> TC_DBGSR_EVTSRC_OFF) &
             TC_DBGSR_EVTSRC_MSK) - TREVT_DEBUG_EVTSRC_BASE;
@@ -338,7 +339,7 @@ used_code static void tricore_trevt_match(void)
                                     g_trevt_debug.dp[evtsrc].size,
                                     g_trevt_debug.dp[evtsrc].arg);
 
-  g_running_tasks[cpu]->xcp.regs = regs;
+  g_running_task->xcp.regs = regs;
 
   /* Switch to thread csa list. */
 
