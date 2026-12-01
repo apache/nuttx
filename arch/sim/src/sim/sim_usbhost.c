@@ -877,6 +877,14 @@ int sim_usbhost_initialize(void)
   ret = usbhost_cdcacm_initialize();
 #endif
 
+#ifdef CONFIG_USBHOST_BTHCI
+  ret = usbhost_bthci_initialize();
+  if (ret != OK)
+    {
+      uerr("ERROR: Failed to register the bt controller: %d\n", ret);
+    }
+#endif
+
 #ifdef CONFIG_USBHOST_HIDKBD
   /* Initialize the HID keyboard class */
 
