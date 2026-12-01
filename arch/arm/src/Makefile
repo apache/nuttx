@@ -98,7 +98,8 @@ UASRCS = $(CHIP_UASRCS) $(CMN_UASRCS)
 UAOBJS = $(UASRCS:.S=$(OBJEXT))
 
 UCSRCS = $(CHIP_UCSRCS) $(CMN_UCSRCS)
-UCOBJS = $(UCSRCS:.c=$(OBJEXT))
+# A source can be built both with and without __KERNEL__.
+UCOBJS = $(UCSRCS:.c=.user$(OBJEXT))
 
 USRCS = $(UASRCS) $(UCSRCS)
 UOBJS = $(UAOBJS) $(UCOBJS)
@@ -190,7 +191,10 @@ all: $(HEAD_OBJ) $(BIN)
 $(AOBJS) $(UAOBJS) $(HEAD_OBJ): %$(OBJEXT): %.S
 	$(call ASSEMBLE, $<, $@)
 
-$(COBJS) $(UCOBJS): %$(OBJEXT): %.c
+$(COBJS): %$(OBJEXT): %.c
+	$(call COMPILE, $<, $@)
+
+$(UCOBJS): %.user$(OBJEXT): %.c
 	$(call COMPILE, $<, $@)
 
 $(LDEMPTY_OBJ): common$(DELIM)arm_ldempty.c
@@ -281,11 +285,14 @@ endif
 
 # Dependencies
 
-makedepfile: $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) $(HEAD_ASRC:.S=.dds)
+%.user.ddc: %.c
+	$(Q) $(MKDEP) --obj-path $(OBJPATH) --obj-suffix .user$(OBJEXT) $(DEPPATH) "$(CC)" -- $(CFLAGS) -- $< > $@
+
+makedepfile: $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) $(HEAD_ASRC:.S=.dds) $(UCSRCS:.c=.user.ddc)
 	$(call CATFILE, Make.dep, $^)
 	$(call DELFILE, $^)
 
-.depend: Makefile chip$(DELIM)Make.defs $(SRCS) $(TOPDIR)$(DELIM).config
+.depend: Makefile chip$(DELIM)Make.defs $(SRCS) $(UCSRCS) $(TOPDIR)$(DELIM).config
 ifeq ($(BOARDMAKE),y)
 	$(Q) $(MAKE) -C board depend
 endif
@@ -312,7 +319,7 @@ distclean:: clean
 ifeq ($(BOARDMAKE),y)
 	$(Q) $(MAKE) -C board distclean
 endif
-	$(call DELFILE, $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) $(HEAD_ASRC:.S=.dds))
+	$(call DELFILE, $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) $(HEAD_ASRC:.S=.dds) $(UCSRCS:.c=.user.ddc))
 	$(call DELFILE, Make.dep)
 	$(call DELFILE, .depend)
 
