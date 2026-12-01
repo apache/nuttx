@@ -1751,7 +1751,8 @@ static ssize_t inet_send(FAR struct socket *psock, FAR const void *buf,
               /* UDP/IP packet send */
 
               ret = _SS_ISCONNECTED(conn->s_flags) ?
-                psock_udp_sendto(psock, buf, len, 0, NULL, 0) : -ENOTCONN;
+                psock_udp_sendto(psock, buf, len, flags, NULL, 0) :
+                -ENOTCONN;
             }
 #endif /* NET_UDP_HAVE_STACK */
 
@@ -1759,7 +1760,7 @@ static ssize_t inet_send(FAR struct socket *psock, FAR const void *buf,
           /* Only UDP/IP packet send */
 
           ret = _SS_ISCONNECTED(conn->s_flags) ?
-            psock_udp_sendto(psock, buf, len, 0, NULL, 0) : -ENOTCONN;
+            psock_udp_sendto(psock, buf, len, flags, NULL, 0) : -ENOTCONN;
 #else
           ret = -ENOSYS;
 #endif /* CONFIG_NET_6LOWPAN */
