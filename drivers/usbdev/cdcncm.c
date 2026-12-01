@@ -920,6 +920,8 @@ static void cdcncm_transmit_work(FAR void *arg)
   int ncblen;
   int ndpindex;
   int totallen;
+  irqstate_t flags;
+  int ret;
 
   /* Serialise against cdcncm_send() and any other transmit_work: they share
    * the single wrreq buffer and run under the recursive netdev_lock.
@@ -964,7 +966,16 @@ static void cdcncm_transmit_work(FAR void *arg)
 
   self->wrreq->len = totallen;
 
-  EP_SUBMIT(self->epbulkin, self->wrreq);
+  flags             = enter_critical_section();
+  self->wrreq->priv = self;
+  ret               = EP_SUBMIT(self->epbulkin, self->wrreq);
+  if (ret != OK && self->wrreq->priv != NULL)
+    {
+      self->wrreq->priv = NULL;
+      nxsem_post(&self->wrreq_idle);
+    }
+
+  leave_critical_section(flags);
 
   netdev_unlock(&self->dev.netdev);
 }
@@ -1570,6 +1581,7 @@ static void cdcncm_wrcomplete(FAR struct usbdev_ep_s *ep,
                               FAR struct usbdev_req_s *req)
 {
   FAR struct cdcncm_driver_s *self = (FAR struct cdcncm_driver_s *)ep->priv;
+  irqstate_t flags;
   int rc;
 
   uinfo("buf: %p, flags 0x%hhx, len %zu, xfrd %zu, result %hd\n",
@@ -1579,7 +1591,10 @@ static void cdcncm_wrcomplete(FAR struct usbdev_ep_s *ep,
    * transmissions again.
    */
 
-  rc = nxsem_post(&self->wrreq_idle);
+  flags     = enter_critical_section();
+  req->priv = NULL;
+  rc        = nxsem_post(&self->wrreq_idle);
+  leave_critical_section(flags);
 
   if (rc != OK)
     {
