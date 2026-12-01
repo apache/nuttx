@@ -1167,12 +1167,13 @@ void usbmsc_wrcomplete(FAR struct usbdev_ep_s *ep,
 
   /* Extract references to private data */
 
-  priv    = (FAR struct usbmsc_dev_s *)ep->priv;
-  privreq = (FAR struct usbmsc_req_s *)req->priv;
+  priv = (FAR struct usbmsc_dev_s *)ep->priv;
 
   /* Return the write request to the free list */
 
-  flags = spin_lock_irqsave(&priv->spinlock);
+  flags     = spin_lock_irqsave(&priv->spinlock);
+  privreq   = (FAR struct usbmsc_req_s *)req->priv;
+  req->priv = NULL;
   sq_addlast((FAR sq_entry_t *)privreq, &priv->wrreqlist);
   spin_unlock_irqrestore(&priv->spinlock, flags);
 
