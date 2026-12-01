@@ -158,31 +158,36 @@ static inline int poll_setup(FAR struct pollfd_s *fds, nfds_t nfds,
         {
           FAR struct file *filep;
 
+          /* "POLLNVAL: The specified fd value is invalid."  The other
+           * descriptors are still set up and reported.
+           */
+
           ret = file_get(fds[i].fd, &filep);
-          if (ret >= 0)
-            {
-              /* The reference stays until poll_teardown() */
-
-              ret = file_poll(filep, &fds[i], true);
-              if (ret < 0)
-                {
-                  file_put(filep);
-                }
-              else
-                {
-                  fds[i].filep = filep;
-                }
-            }
-
           if (ret < 0)
             {
-              poll_teardown(fds, i, &count);
+              fds[i].revents = POLLNVAL;
+              fds[i].arg = NULL;
+              fds[i].cb = NULL;
+              count++;
+              continue;
+            }
+
+          /* The reference stays until poll_teardown() */
+
+          ret = file_poll(filep, &fds[i], true);
+          if (ret < 0)
+            {
+              file_put(filep);
               fds[i].revents |= POLLERR;
               fds[i].arg = NULL;
               fds[i].cb = NULL;
-              return count + 1;
             }
-          else if (fds[i].revents != 0)
+          else
+            {
+              fds[i].filep = filep;
+            }
+
+          if (fds[i].revents != 0)
             {
               count++;
             }
