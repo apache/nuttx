@@ -86,7 +86,7 @@ void __mpfs_start(uint64_t mhartid)
 
   /* CPU 0 handles the boot, the rest wait */
 
-  if (riscv_hartid_to_cpuid(mhartid) != 0)
+  if (up_phys_to_cpu(mhartid) != 0)
     {
       goto cpux;
     }
@@ -216,7 +216,7 @@ cpux:
 
   /* Then wait for the boot core to start us */
 
-  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
+  riscv_cpu_boot(up_phys_to_cpu(mhartid));
 #endif
 
   while (true)

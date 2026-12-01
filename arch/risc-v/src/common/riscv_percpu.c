@@ -155,7 +155,7 @@ void riscv_percpu_add_hart(uintptr_t hartid)
 
   riscv_percpu_init();
 
-  cpu = riscv_hartid_to_cpuid(hartid);
+  cpu = up_phys_to_cpu(hartid);
 
   if (cpu < 0 || cpu >= CPU_SETSIZE)
     {

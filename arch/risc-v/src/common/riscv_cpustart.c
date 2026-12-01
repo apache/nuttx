@@ -105,7 +105,7 @@ void riscv_cpu_boot(int cpu)
 #ifdef CONFIG_RISCV_PERCPU_SCRATCH
   /* Initialize the per CPU areas */
 
-  riscv_percpu_add_hart(riscv_cpuid_to_hartid(cpu));
+  riscv_percpu_add_hart(up_cpu_to_phys(cpu));
 #endif
 
 #ifdef CONFIG_BUILD_KERNEL
