@@ -1113,6 +1113,14 @@ static void tun_dev_uninit(FAR struct tun_device_s *priv)
 
   work_cancel_sync(TUNWORK, &priv->work);
 
+  iob_free_chain(priv->read_buf);
+  priv->read_buf   = NULL;
+  priv->read_d_len = 0;
+
+  iob_free_chain(priv->write_buf);
+  priv->write_buf   = NULL;
+  priv->write_d_len = 0;
+
   /* Remove the device from the OS */
 
   netdev_unregister(&priv->dev);
