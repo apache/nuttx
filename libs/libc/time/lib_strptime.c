@@ -123,12 +123,13 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
       if (*f == '+')
         {
-            f++;
+          f++;
         }
 
       if (isdigit(*f))
         {
-          char *new_f;
+          FAR char *new_f;
+
           w = strtoul(f, &new_f, 10);
           f = new_f;
         }
@@ -145,11 +146,16 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
         {
           case 'C':
             dest = &century;
-            if (w < 0) w = 2;
+            if (w < 0)
+              {
+                w = 2;
+              }
+
             want_century |= 2;
             goto numeric_digits;
 
-          case 'd': case 'e':
+          case 'd':
+          case 'e':
             dest = &tm->tm_mday;
             min = 1;
             range = 31;
@@ -175,31 +181,35 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
             /* Date in yyyy-mm-dd format with width-limitation handling */
 
-            i = 0;
-            char tmp[20];
-            if (*s == '-' || *s == '+')
-              {
-                tmp[i++] = *s++;
-              }
+            {
+              char tmp[20];
+              FAR char *p;
 
-            while (*s == '0' && isdigit(s[1]))
-              {
-                s++;
-              }
+              i = 0;
+              if (*s == '-' || *s == '+')
+                {
+                  tmp[i++] = *s++;
+                }
 
-            for (; *s && i < (size_t)w && i + 1 < sizeof tmp; i++)
-              {
-                tmp[i] = *s++;
-              }
+              while (*s == '0' && isdigit(s[1]))
+                {
+                  s++;
+                }
 
-            tmp[i] = 0;
-            char *p = strptime(tmp, "%12Y-%m-%d", tm);
-            if (!p)
-              {
-                return NULL;
-              }
+              for (; *s && i < (size_t)w && i + 1 < sizeof tmp; i++)
+                {
+                  tmp[i] = *s++;
+                }
 
-            s -= tmp + i - p;
+              tmp[i] = 0;
+              p = strptime(tmp, "%12Y-%m-%d", tm);
+              if (!p)
+                {
+                  return NULL;
+                }
+
+              s -= tmp + i - p;
+            }
             break;
 
           case 'H':
@@ -234,7 +244,8 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
             range = 60;
             goto numeric_range;
 
-          case 'n': case 't':
+          case 'n':
+          case 't':
 
             /* Skip whitespace */
 
@@ -292,7 +303,8 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
             break;
 
-          case 'U': case 'W':
+          case 'U':
+          case 'W':
 
             /* These specifiers are ignored */
 
@@ -310,7 +322,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
           case 'g':
             dest = &dummy;
             w = 2;
-           goto numeric_digits;
+            goto numeric_digits;
 
           case 'G':
             dest = &dummy;
@@ -359,7 +371,6 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
                 neg = (*s == '-');
                 s++;
               }
-
             else
               {
                 return NULL;
@@ -367,20 +378,20 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
             for (i = 0; i < 4; i++)
               {
-                if (!isdigit(s[1 + i]))
+                if (!isdigit(s[i]))
                   {
-                    return 0;
+                    return NULL;
                   }
               }
 
-            tm->tm_gmtoff = (s[1] - '0') * 36000 + (s[2] - '0') * 3600
-                        + (s[3] - '0') * 600 + (s[4] - '0') * 60;
+            tm->tm_gmtoff = (s[0] - '0') * 36000 + (s[1] - '0') * 3600 +
+                            (s[2] - '0') * 600 + (s[3] - '0') * 60;
             if (neg)
               {
                 tm->tm_gmtoff = -tm->tm_gmtoff;
               }
 
-            s += 5;
+            s += 4;
             break;
 
 #ifdef CONFIG_LIBC_LOCALTIME
@@ -424,7 +435,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
           default:
             return NULL;
 
-          numeric_range:
+numeric_range:
 
             /* Process numeric values with a range check */
 
@@ -447,7 +458,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
             *dest -= adj;
             goto update;
 
-          numeric_digits:
+numeric_digits:
 
             /* Process numeric values with a fixed width */
 
@@ -486,13 +497,16 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
             goto update;
 
 #ifdef CONFIG_LIBC_LOCALE
-          case 'a': case 'A':
+          case 'a':
+          case 'A':
             dest = &tm->tm_wday;
             min = ABDAY_1;
             range = 7;
             goto symbolic_range;
 
-          case 'b': case 'B': case 'h':
+          case 'b':
+          case 'B':
+          case 'h':
             dest = &tm->tm_mon;
             min = ABMON_1;
             range = 12;
@@ -561,7 +575,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
           case 'X':
 
-           /* Time in locale-specific format */
+            /* Time in locale-specific format */
 
             s = strptime(s, nl_langinfo(T_FMT), tm);
             if (!s)
@@ -571,7 +585,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
             break;
 
-          symbolic_range:
+symbolic_range:
 
             /* Process symbolic names for days of the week and months */
 
@@ -597,7 +611,7 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
             goto update;
 #endif
 
-          update:
+update:
 
             /* Placeholder for additional updates (if needed) */
 
