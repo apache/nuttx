@@ -255,6 +255,12 @@ config SIM_AUDIO_LOOP_INTERVAL
 	---help---
 		Simulator audio loop event sleep time
 
+config SIM_USBHOST_LOOP_INTERVAL
+	int "Simulator usb host loop interval in ms"
+	default 10
+	---help---
+		Simulator usb host loop event sleep time
+
 config SIM_CAMERA_LOOP_INTERVAL
 	int "Simulator camera loop interval in ms"
 	default 10
