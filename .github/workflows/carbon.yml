@@ -35,6 +35,7 @@ jobs:
         with:
           version: v1.4.1
           publish_badge: true
+          days: 1
       - uses: actions/upload-artifact@v7
         with:
           name: carbon-estimate
