@@ -101,7 +101,7 @@ void weak_function stm32_spidev_initialize(void)
   stm32_configgpio(GPIO_SX127X_CS);   /* SX127x chip select */
 #endif
 
-#if defined(CONFIG_LCD_ST7567) || defined(CONFIG_LCD_ST7567)
+#if defined(CONFIG_LCD_ST7567) || defined(CONFIG_LCD_ST7789)
   stm32_configgpio(STM32_LCD_CS);     /* ST7567/ST7789 chip select */
 #endif
 #if defined(CONFIG_STM32_SPI2) && defined(CONFIG_SENSORS_MAX6675)
