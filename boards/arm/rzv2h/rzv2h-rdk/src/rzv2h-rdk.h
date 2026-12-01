@@ -73,6 +73,10 @@ int board_gbeth_initialize(void);
 
 int rzv2h_bringup(void);
 
+#ifdef CONFIG_RZV2H_SDIO
+int rzv2h_sdio_setup(void);
+#endif
+
 /****************************************************************************
  * Name: board_rptun_initialize
  *

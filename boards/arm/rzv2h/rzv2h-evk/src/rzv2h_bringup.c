@@ -303,6 +303,14 @@ int rzv2h_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_RZV2H_SDIO
+  ret = rzv2h_sdio_setup();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: SDHI PIO host setup failed: %d\n", ret);
+    }
+#endif
+
 #ifdef CONFIG_RZV2H_QSPI
   ret = rzv2h_qspi_initialize();
   if (ret < 0)
