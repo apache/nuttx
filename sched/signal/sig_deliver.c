@@ -113,13 +113,13 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
 
       /* Save a copy of the old sigprocmask and install the new
        * (temporary) sigprocmask.  The new sigprocmask is the union
-       * of the current sigprocmask and the sa_mask for the signal being
-       * delivered plus the signal being delivered.
+       * of the current sigprocmask and the mask of the action
+       * (nxsig_queue_action()): the sa_mask of the signal being delivered,
+       * plus that signal unless the action has SA_NODEFER.
        */
 
       savesigprocmask   = stcb->sigprocmask;
       sigorset(&newsigprocmask, &savesigprocmask, &sigq->mask);
-      nxsig_addset(&newsigprocmask, sigq->info.si_signo);
       stcb->sigprocmask = newsigprocmask;
 
 #ifndef CONFIG_BUILD_FLAT
