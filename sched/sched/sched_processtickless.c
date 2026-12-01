@@ -353,7 +353,10 @@ clock_t nxsched_process_scheduler(clock_t ticks, clock_t elapsed,
 void nxsched_process_timer(void)
 {
   uint64_t        nsec;
-  struct timespec ts;
+  struct timespec ts =
+    {
+      0
+    };
 
   up_timer_gettime(&ts);
   nsec = clock_time2nsec(&ts);
