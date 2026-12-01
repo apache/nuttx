@@ -778,6 +778,28 @@ void sim_uartinit(void)
 }
 
 /****************************************************************************
+ * Name: sim_uartuninit
+ *
+ * Description:
+ *   Unlink the shared memory of the master RAM uarts, so that the next run
+ *   starts on a fresh segment instead of the data this one left behind.
+ *
+ ****************************************************************************/
+
+void sim_uartuninit(void)
+{
+#if defined(CONFIG_SIM_RAM_UART0) && !defined(CONFIG_SIM_RAM_UART0_SLAVE)
+  host_unlinkshmem("ttyVS0");
+#endif
+#if defined(CONFIG_SIM_RAM_UART1) && !defined(CONFIG_SIM_RAM_UART1_SLAVE)
+  host_unlinkshmem("ttyVS1");
+#endif
+#if defined(CONFIG_SIM_RAM_UART2) && !defined(CONFIG_SIM_RAM_UART2_SLAVE)
+  host_unlinkshmem("ttyVS2");
+#endif
+}
+
+/****************************************************************************
  * Name: up_nputs
  *
  * Description:
