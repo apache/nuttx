@@ -829,6 +829,7 @@ static struct sim_ep_s *sim_ep_reserve(struct sim_usbdev_s *priv,
       for (epndx = 1; epndx < SIM_USB_EPNUM; epndx++)
         {
           uint16_t bit = SIM_EP_BIT(epndx);
+
           if ((epset & bit) != 0)
             {
               /* Mark the endpoint no longer available */
@@ -861,6 +862,7 @@ static void sim_ep_unreserve(struct sim_usbdev_s *priv,
                              struct sim_ep_s *privep)
 {
   irqstate_t flags = enter_critical_section();
+
   priv->epavail |= SIM_EP_BIT(USB_EPNO(privep->ep.eplog));
   leave_critical_section(flags);
 }
@@ -1053,32 +1055,40 @@ static void sim_usbdev_work(void *arg)
   uint8_t *recv_data;
   uint16_t data_len;
   uint8_t epcnt;
+  bool do_loop;
 
   /* Loop ep0 */
 
-  ctrlreq = host_usbdev_ep0read();
-  if (ctrlreq)
+  do
     {
-      sim_usbdev_ep0read(ctrlreq);
-      host_usbdev_epread_end(0);
-    }
-
-  /* Loop other eps */
-
-  for (epcnt = 1; epcnt < SIM_USB_EPNUM; epcnt++)
-    {
-      privep = &priv->eps[epcnt];
-      if (privep->epstate == SIM_EPSTATE_IDLE &&
-          !USB_ISEPIN(privep->ep.eplog))
+      do_loop = false;
+      ctrlreq = host_usbdev_ep0read();
+      if (ctrlreq)
         {
-          recv_data = host_usbdev_epread(epcnt, &data_len);
-          if (recv_data)
+          sim_usbdev_ep0read(ctrlreq);
+          host_usbdev_epread_end(0);
+          do_loop = true;
+        }
+
+      /* Loop other eps */
+
+      for (epcnt = 1; epcnt < SIM_USB_EPNUM; epcnt++)
+        {
+          privep = &priv->eps[epcnt];
+          if (privep->epstate == SIM_EPSTATE_IDLE &&
+              !USB_ISEPIN(privep->ep.eplog))
             {
-              sim_usbdev_epread(privep->ep.eplog, recv_data, data_len);
-              host_usbdev_epread_end(epcnt);
+              recv_data = host_usbdev_epread(epcnt, &data_len);
+              if (recv_data)
+                {
+                  sim_usbdev_epread(privep->ep.eplog, recv_data, data_len);
+                  host_usbdev_epread_end(epcnt);
+                  do_loop = true;
+                }
             }
         }
     }
+  while (do_loop);
 
   work_queue_next_wq(g_work_queue, &priv->work, sim_usbdev_work, priv,
                      SIM_USB_PERIOD);
