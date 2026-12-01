@@ -383,7 +383,8 @@ static bool free_delaylist(struct mm_heap_s *heap, bool force)
   return ret;
 }
 
-static void *reallocate(void *oldmem, size_t alignment, size_t size)
+static void *reallocate(FAR struct mm_heap_s *heap, void *oldmem,
+                        size_t alignment, size_t size)
 {
   size_t aligned_size;
   size_t padding_size;
@@ -394,7 +395,7 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
   void *old_alloc_addr;
   void *mem = oldmem;
 
-  free_delaylist(g_mmheap, false);
+  free_delaylist(heap, false);
 
   /* NEW ALLOCATION (MALLOC/MEMALIGN) */
 
@@ -433,13 +434,13 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
           return NULL;
         }
 
-      mem = init_allocnode(g_mmheap, new_alloc_addr, aligned_size,
+      mem = init_allocnode(heap, new_alloc_addr, aligned_size,
                            padding_size);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
       memset(mem, MM_ALLOC_MAGIC,
              aligned_size - MM_ALLOCNODE_SIZE - padding_size);
 #endif
-      sched_note_heap_alloc(g_mmheap, mem, aligned_size, 0);
+      sched_note_heap_alloc(heap, mem, aligned_size, 0);
       return mem;
     }
 
@@ -460,7 +461,7 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
   old_user_size = old_size - MM_ALLOCNODE_SIZE - old_node->padding;
   UNUSED(old_user_size);
 
-  update_stats(g_mmheap, oldmem, old_size, false);
+  update_stats(heap, oldmem, old_size, false);
 
   padding_size = ALIGN_UP_MASK(MM_ALLOCNODE_SIZE, MM_ALIGN - 1)
                  - MM_ALLOCNODE_SIZE;
@@ -469,7 +470,7 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
   new_alloc_addr = host_realloc(old_alloc_addr, aligned_size);
   if (new_alloc_addr == NULL)
     {
-      update_stats(g_mmheap, oldmem, old_size, true);
+      update_stats(heap, oldmem, old_size, true);
       return NULL;
     }
 
@@ -477,8 +478,8 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
     {
       old_node->size = aligned_size;
       old_node->padding = padding_size;
-      MM_ADD_BACKTRACE(g_mmheap, old_node);
-      update_stats(g_mmheap, oldmem, aligned_size, true);
+      MM_ADD_BACKTRACE(heap, old_node);
+      update_stats(heap, oldmem, aligned_size, true);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
       if (aligned_size > old_size)
         {
@@ -487,12 +488,12 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
         }
 #endif
 
-      sched_note_heap_alloc(g_mmheap, mem, aligned_size, 0);
+      sched_note_heap_alloc(heap, oldmem, aligned_size, 0);
       return oldmem;
     }
 
-  sched_note_heap_free(g_mmheap, oldmem, old_size, 0);
-  mem = init_allocnode(g_mmheap, new_alloc_addr, aligned_size, padding_size);
+  sched_note_heap_free(heap, oldmem, old_size, 0);
+  mem = init_allocnode(heap, new_alloc_addr, aligned_size, padding_size);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
   if (aligned_size > old_size)
     {
@@ -501,8 +502,46 @@ static void *reallocate(void *oldmem, size_t alignment, size_t size)
     }
 #endif
 
-  sched_note_heap_alloc(g_mmheap, mem, aligned_size, 0);
+  sched_note_heap_alloc(heap, mem, aligned_size, 0);
   return mem;
+}
+
+/****************************************************************************
+ * Name: mallinfo_callback
+ *
+ * Description:
+ *   mallinfo callback function of the procfs filesystem.
+ *
+ ****************************************************************************/
+
+static struct mallinfo mallinfo_callback(struct mm_heap_s *heap)
+{
+  struct mallinfo info;
+
+  memset(&info, 0, sizeof(struct mallinfo));
+
+  info.aordblks = atomic_read(&heap->aordblks);
+  info.ordblks  = 1;
+  info.uordblks = atomic_read(&heap->uordblks);
+  info.usmblks  = atomic_read(&heap->usmblks);
+  info.arena    = SIM_HEAP_SIZE;
+  info.fordblks = SIM_HEAP_SIZE - info.uordblks;
+  info.mxordblk = info.fordblks;
+
+  return info;
+}
+
+/****************************************************************************
+ * Name: memdump_callback
+ *
+ * Description:
+ *   memdump callback function of the procfs filesystem.
+ *
+ ****************************************************************************/
+
+static void memdump_callback(struct mm_heap_s *heap,
+                             const struct mm_memdump_s *dump)
+{
 }
 
 /****************************************************************************
@@ -543,7 +582,7 @@ void umm_addregion(void *heapstart, size_t heapsize)
 
 void *malloc(size_t size)
 {
-  return reallocate(NULL, 1, size);
+  return reallocate(g_mmheap, NULL, 1, size);
 }
 
 /****************************************************************************
@@ -618,7 +657,7 @@ void umm_delayfreecb(void *mem, mm_delaycb_t cb)
 
 void *realloc(void *oldmem, size_t size)
 {
-  return reallocate(oldmem, 1, size);
+  return reallocate(g_mmheap, oldmem, 1, size);
 }
 
 /****************************************************************************
@@ -677,7 +716,7 @@ void *zalloc(size_t size)
 
 void *memalign(size_t alignment, size_t size)
 {
-  return reallocate(NULL, alignment, size);
+  return reallocate(g_mmheap, NULL, alignment, size);
 }
 
 /****************************************************************************
@@ -730,31 +769,6 @@ void umm_extend(void *mem, size_t size, int region)
 }
 
 /****************************************************************************
- * Name: mallinfo_callback
- *
- * Description:
- *   mallinfo callback function of the procfs filesystem.
- *
- ****************************************************************************/
-
-struct mallinfo mallinfo_callback(struct mm_heap_s *heap)
-{
-  struct mallinfo info;
-
-  memset(&info, 0, sizeof(struct mallinfo));
-
-  info.aordblks = atomic_read(&heap->aordblks);
-  info.ordblks  = 1;
-  info.uordblks = atomic_read(&heap->uordblks);
-  info.usmblks  = atomic_read(&heap->usmblks);
-  info.arena    = SIM_HEAP_SIZE;
-  info.fordblks = SIM_HEAP_SIZE - info.uordblks;
-  info.mxordblk = info.fordblks;
-
-  return info;
-}
-
-/****************************************************************************
  * Name: mallinfo
  *
  * Description:
@@ -783,19 +797,6 @@ struct mallinfo_task mallinfo_task(const struct malltask *task)
     };
 
   return info;
-}
-
-/****************************************************************************
- * Name: memdump_callback
- *
- * Description:
- *   memdump callback function of the procfs filesystem.
- *
- ****************************************************************************/
-
-void memdump_callback(struct mm_heap_s *heap,
-                      const struct mm_memdump_s *dump)
-{
 }
 
 /****************************************************************************
@@ -873,8 +874,6 @@ void up_allocate_heap(void **heap_start, size_t *heap_size)
 void umm_initialize(void *heap_start, size_t heap_size)
 {
   sched_note_heap_add(g_mmheap, heap_start, heap_size, 0);
-  UNUSED(heap_start);
-  UNUSED(heap_size);
 
   list_initialize(&g_mmheap->alloclist);
   spin_lock_init(&g_mmheap->lock);
