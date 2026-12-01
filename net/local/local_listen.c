@@ -91,8 +91,16 @@ int local_listen(FAR struct socket *psock, int backlog)
       return -EOPNOTSUPP;
     }
 
-  DEBUGASSERT(server->lc_state == LOCAL_STATE_BOUND ||
-              server->lc_state == LOCAL_STATE_LISTENING);
+  /* A connected socket cannot listen (POSIX, Linux): a client, an accepted
+   * socket, an end of a socketpair() or a socket whose peer closed.
+   */
+
+  if (server->lc_state != LOCAL_STATE_BOUND &&
+      server->lc_state != LOCAL_STATE_LISTENING)
+    {
+      local_unlock();
+      return -EINVAL;
+    }
 
   /* Set the backlog value */
 
