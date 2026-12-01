@@ -241,6 +241,27 @@ drive is ``/dev/sda``::
   nsh> echo hello > /mnt/test.txt
   nsh> umount /mnt
 
+External memories
+=================
+
+XSPI1 (XSPIM port 1, VDDIO2 1.8 V) drives the 32 MiB APS256XXN hexadeca
+PSRAM (PO0 NCS, PO2/PO3 DQS0/1, PO4 CLK, PP0-PP15 IO0-15) at 100 MHz DTR,
+memory-mapped at 0x90000000.  ``CONFIG_STM32N6570_DK_PSRAM`` maps it at
+bring-up and ``CONFIG_STM32N6570_DK_PSRAM_HEAP`` (needs
+``CONFIG_MM_REGIONS=2``) adds it to the heap; ``free`` then shows a second
+32 MiB region.
+
+XSPI2 (XSPIM port 2, VDDIO3 1.8 V) drives the 128 MiB MX66UW1G45G boot NOR
+(PN1 NCS, PN0 DQS, PN6 CLK, PN2-PN5 and PN8-PN11 IO0-7) in octal STR mode at
+``CONFIG_MX66UW1G45G_QSPI_FREQUENCY``.  ``CONFIG_STM32N6570_DK_NOR``
+registers only the flash above ``CONFIG_STM32N6570_DK_NOR_OFFSET`` (16 MiB)
+as ``/dev/nor`` and mounts it with littlefs at ``/data``; the boot image
+below it is never written.  Test both with::
+
+  nsh> free
+  nsh> ramtest -w -s 16777216
+  nsh> fstest -m /data -n 4
+
 Clocking
 ========
 
@@ -296,5 +317,6 @@ jumbo
 -----
 
 ``netnsh`` plus the microSD slot, the USB host on the USB2 Type-A
-connector, USB mass storage, FAT and the L1 caches.  Features that do not
+connector, USB mass storage, FAT, the L1 caches, the PSRAM in the heap and
+the NOR flash at ``/data``, see `External memories`_.  Features that do not
 conflict with each other are added here instead of to new configurations.
