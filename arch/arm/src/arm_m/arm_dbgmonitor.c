@@ -164,7 +164,7 @@ static int arm_watchpoint_add(int type, uintptr_t addr, size_t size)
             }
 
 #ifdef CONFIG_ARCH_ARMV8M
-        if (size > 4)
+          if (size > 4)
             {
               if (i + 1 >= num || i % 2 != 0 ||
                   getreg32(DWT_COMP0 + 16 * (i + 1)) != 0)
@@ -364,6 +364,7 @@ static int arm_breakpoint_add(uintptr_t addr)
   if (revision == 0)
     {
       uint32_t replace = (addr & 0x2) == 0 ? 1 : 2;
+
       fpb_comp = (addr & ~0x3) | FPB_COMP0_ENABLE_MASK |
                  (replace << FPB_COMP0_REPLACE_SHIFT);
     }
@@ -418,8 +419,9 @@ static int arm_breakpoint_remove(uintptr_t addr)
   if (revision == 0)
     {
       uint32_t replace = (addr & 0x2) == 0 ? 1 : 2;
+
       fpb_comp = (addr & ~0x3) | FPB_COMP0_ENABLE_MASK |
-                (replace << FPB_COMP0_REPLACE_SHIFT);
+                 (replace << FPB_COMP0_REPLACE_SHIFT);
     }
   else
     {
