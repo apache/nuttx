@@ -561,6 +561,10 @@ void nx_start(void)
 
   wdlist_initialize();
 
+  /* Initialize hrtimer *****************************************************/
+
+  hrtimer_initialize();
+
   /* Initialize task list table *********************************************/
 
   tasklist_initialize();
