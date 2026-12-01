@@ -149,6 +149,10 @@ CHIP_CSRCS += stm32_fdcan_mcan_v2_sock.c
 endif
 endif
 
+ifeq ($(CONFIG_MDIO_BUS)$(CONFIG_STM32_HAVE_IP_ETHMAC_M3M4_V1),yy)
+CHIP_CSRCS += stm32_mdio_v1.c
+endif
+
 ifeq ($(CONFIG_MDIO_BUS)$(CONFIG_STM32_HAVE_IP_ETHMAC_V2),yy)
 ifeq ($(CONFIG_STM32_ETH_MDIO_GPIO),y)
 CHIP_CSRCS += stm32_mdio_gpio.c
