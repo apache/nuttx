@@ -48,11 +48,11 @@
 #ifdef FS_HAVE_UNLINK
 
 /****************************************************************************
- * Private Functions
+ * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: unlink_notify
+ * Name: inode_unlink_notify
  *
  * Description:
  *   Call the unlink operation of a driver, shm or pipe node.
@@ -66,7 +66,7 @@
  ****************************************************************************/
 
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
-static int unlink_notify(FAR struct inode *inode)
+int inode_unlink_notify(FAR struct inode *inode)
 {
   if ((INODE_IS_DRIVER(inode) || INODE_IS_SHM(inode) ||
       INODE_IS_PIPE(inode)) && inode->u.i_ops->unlink)
@@ -83,10 +83,6 @@ static int unlink_notify(FAR struct inode *inode)
   return OK;
 }
 #endif
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
 
 /****************************************************************************
  * Name: nx_unlink
@@ -180,7 +176,7 @@ int nx_unlink(FAR const char *pathname)
            * notifies it.
            */
 
-          ret = INODE_HAS_LINKS(inode) ? OK : unlink_notify(inode);
+          ret = INODE_HAS_LINKS(inode) ? OK : inode_unlink_notify(inode);
           if (ret < 0)
             {
               goto errout_with_inode;
@@ -191,7 +187,7 @@ int nx_unlink(FAR const char *pathname)
         {
           /* Notify the block driver that it has been unlinked */
 
-          ret = INODE_HAS_LINKS(inode) ? OK : unlink_notify(inode);
+          ret = INODE_HAS_LINKS(inode) ? OK : inode_unlink_notify(inode);
           if (ret < 0)
             {
               goto errout_with_inode;
@@ -256,7 +252,7 @@ int nx_unlink(FAR const char *pathname)
            * inode lock.
            */
 
-          unlink_notify(target);
+          inode_unlink_notify(target);
           inode_release(target);
         }
 #endif

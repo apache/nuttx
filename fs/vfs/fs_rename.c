@@ -96,10 +96,14 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
                         FAR const char *newpath)
 {
   struct inode_search_s newdesc;
+  FAR struct inode *unlinked = NULL;
   FAR struct inode *newinode;
   FAR struct inode *child;
   FAR struct inode *parent;
   bool isdir = INODE_IS_PSEUDODIR(oldinode);
+#ifdef CONFIG_FS_LINKS
+  FAR struct inode *target = oldinode;
+#endif
   int ret;
 
   /* The lookup removes dot components before the ancestry check. */
@@ -218,7 +222,21 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
           goto errout_with_newsearch;
         }
 
+      /* Hold the node that the new name refers to while the name goes */
+
+      unlinked = newtarget;
+      inode_addref(unlinked);
+
       ret = inode_remove(newpath);
+      if ((ret < 0 && ret != -EBUSY) || unlinked->i_parent != NULL ||
+          INODE_HAS_LINKS(unlinked))
+        {
+          /* The node keeps a name: nothing to notify */
+
+          inode_release(unlinked);
+          unlinked = NULL;
+        }
+
       if (ret < 0 && ret != -EBUSY)
         {
           goto errout_with_newsearch;
@@ -257,13 +275,33 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
   newinode->i_private = oldinode->i_private; /* Per inode driver private data */
 
 #ifdef CONFIG_FS_LINKS
-  /* Prevent the link target string from being deallocated.  The pointer to
-   * the allocated link target path was copied above (under the guise of
-   * u.i_ops).  Now we must nullify the u.i_link pointer so that it is not
-   * deallocated when inode_free() is (eventually called.
+  /* A hard link, and a node that a hard link names, keep their node: the
+   * new name is one more hard link to it.  A copy of the node would leave
+   * the other hard links on the old node.
    */
 
-  oldinode->u.i_link  = NULL;
+  if (INODE_IS_HARDLINK(oldinode))
+    {
+      target = oldinode->i_private;
+    }
+
+  if (!isdir && (target != oldinode || INODE_HAS_LINKS(oldinode)))
+    {
+      INODE_SET_HARDLINK(newinode);
+      newinode->u.i_ops   = NULL;
+      newinode->i_private = target;
+      atomic_add(&target->i_crefs, INODE_NLINK_INC);
+    }
+  else
+    {
+      /* Prevent the link target string from being deallocated.  The
+       * pointer to the allocated link target path was copied above (under
+       * the guise of u.i_ops).  Now we must nullify the u.i_link pointer so
+       * that it is not deallocated when inode_free() is (eventually called.
+       */
+
+      oldinode->u.i_link = NULL;
+    }
 #endif
 
   /* We now have two copies of the inode.  One with a reference count of
@@ -306,6 +344,16 @@ errout_with_newsearch:
 
 errout_with_lock:
   inode_unlock();
+
+  if (unlinked != NULL)
+    {
+      /* The new name was the last name of the node that it referred to.
+       * Notify its driver after inode_unlock(), as nx_unlink() does.
+       */
+
+      inode_unlink_notify(unlinked);
+      inode_release(unlinked);
+    }
 
 #ifdef CONFIG_FS_NOTIFY
   if (ret >= 0)
