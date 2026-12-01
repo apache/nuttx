@@ -57,6 +57,10 @@ extern "C"
 extern struct net_driver_s *g_netdevices;
 
 #ifdef CONFIG_NETDEV_IFINDEX
+/* Table of registered network devices indexed by (ifindex - 1) */
+
+extern FAR struct net_driver_s *g_netdev_by_index[MAX_IFINDEX];
+
 /* The set of network devices that have been registered.  This is used to
  * assign a unique device index to the newly registered device.
  *
