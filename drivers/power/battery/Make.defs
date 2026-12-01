@@ -88,6 +88,12 @@ ifeq ($(CONFIG_I2C_MAX1704X),y)
 CSRCS += max1704x.c
 endif
 
+# Add the MAX1726x I2C-based battery gauge driver
+
+ifeq ($(CONFIG_MAX1726X),y)
+CSRCS += max1726x.c
+endif
+
 # Add the bq27426 I2C-based battery gauge driver
 
 ifeq ($(CONFIG_BQ27426),y)

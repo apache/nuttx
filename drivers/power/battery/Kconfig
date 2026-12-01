@@ -215,6 +215,15 @@ config MAX1704X
 config I2C_MAX1704X
 	bool
 
+config MAX1726X
+	bool "MAX1726x Battery fuel gauge support"
+	default n
+	select I2C
+	depends on BATTERY_GAUGE
+	---help---
+		The MAX17260, MAX17261, MAX17262 and MAX17263 are ModelGauge m5
+		fuel gauges for single cell Li-ion batteries.
+
 config BQ27426
 	bool "BQ27426 Battery fuel gauge support"
 	default n
