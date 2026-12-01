@@ -1571,7 +1571,12 @@ static int netlink_add_cangw_rule(FAR struct rtcanmsg *rt_msg,
       goto errout_with_rule;
     }
 
-  add_cangw_rule(src_dev, cgw_rule);
+  ret = add_cangw_rule(src_dev, cgw_rule);
+  if (ret < 0)
+    {
+      goto errout_with_rule;
+    }
+
   return OK;
 
 errout_with_rule:
