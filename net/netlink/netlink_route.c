@@ -408,7 +408,7 @@ const struct nla_policy g_eth1722acf_policy[ETH1722ACF_MAX + 1] =
 
   [ETH1722ACF_STREAM_ID_VAL] =
     {
-      .type = NLA_U16
+      .type = NLA_U64
     },
 };
 
@@ -1931,7 +1931,7 @@ static int netlink_new_eth1722acf_stream(NETLINK_HANDLE handle,
 
   if (tb[ETH1722ACF_STREAM_ID_VAL])
     {
-      stream->stream_id = nla_get_u16(tb[ETH1722ACF_STREAM_ID_VAL]);
+      stream->stream_id = nla_get_u64(tb[ETH1722ACF_STREAM_ID_VAL]);
     }
 
   /* Add stream to device — add_1722acf_stream handles duplicate check

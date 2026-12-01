@@ -143,7 +143,7 @@ enum
   ETH1722ACF_MSGCNT_LIMIT,
   ETH1722ACF_STREAM_TYPE,
   ETH1722ACF_DST_MAC,          /* destination MAC address (ETH_ALEN bytes) */
-  ETH1722ACF_STREAM_ID_VAL,    /* IEEE 1722 stream identifier (u16) */
+  ETH1722ACF_STREAM_ID_VAL,    /* IEEE 1722 stream identifier (u64) */
   __ETH1722ACF_MAX
 };
 

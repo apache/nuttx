@@ -93,8 +93,9 @@ struct ieee1722acf_stream_s
                                    */
   uint8_t stream_type;            /* Stream type: TSCF or NTSCF */
   uint8_t dest_mac[ETH_ALEN];     /* Destination MAC address */
-  uint16_t stream_id;             /* IEEE 1722 stream identifier from user setting,
-                                   * will be added into stream packet header
+  uint64_t stream_id;             /* IEEE 1722 stream identifier (64 bits)
+                                   * from user setting, written into stream
+                                   * packet header as is
                                    */
 #if defined(CONFIG_NET_TIMESTAMP) && defined(CONFIG_PTP_CLOCK)
   uint8_t ptp_id;                 /* PTP clock ID */

@@ -374,14 +374,7 @@ ieee1722acf_alloc_packet(FAR struct ieee1722acf_stream_s *stream,
         packt_hdr.subtype = IEEE1722_SUBTYPE_TSCF;
         packt_hdr.stream_id_valid = 1;
         packt_hdr.sequence_num = stream->stream_seq;
-        packt_hdr.stream_id = HTONQ(
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[0] << 56) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[1] << 48) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[2] << 40) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[3] << 32) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[4] << 24) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[5] << 16) +
-            ((uint64_t)(stream->stream_id)));
+        packt_hdr.stream_id = HTONQ(stream->stream_id);
 
         /* timestamp */
 
@@ -404,14 +397,7 @@ ieee1722acf_alloc_packet(FAR struct ieee1722acf_stream_s *stream,
         packt_hdr.subtype = IEEE1722_SUBTYPE_NTSCF;
         packt_hdr.stream_id_valid = 1;
         packt_hdr.sequence_num = stream->stream_seq;
-        packt_hdr.stream_id = HTONQ(
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[0] << 56) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[1] << 48) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[2] << 40) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[3] << 32) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[4] << 24) +
-            ((uint64_t)dev->d_mac.ether.ether_addr_octet[5] << 16) +
-            ((uint64_t)(stream->stream_id)));
+        packt_hdr.stream_id = HTONQ(stream->stream_id);
 
         ret = iob_trycopyin(iob, (FAR const uint8_t *)&packt_hdr,
                             sizeof(packt_hdr), 0, true);
