@@ -149,6 +149,7 @@ static int devfreq_start_governor(FAR struct devfreq_s *devfreq)
   if (devfreq->governor->start)
     {
       int ret = devfreq->governor->start(devfreq);
+
       if (ret < 0)
         {
           return ret;
@@ -210,6 +211,7 @@ static void devfreq_limit_governor(FAR struct devfreq_s *devfreq)
   if (devfreq->governor->limit)
     {
       uint32_t freq = devfreq->governor->limit(devfreq);
+
       devfreq_driver_target(devfreq, freq, DEVFREQ_RELATION_L);
     }
 }
