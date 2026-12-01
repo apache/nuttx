@@ -262,6 +262,8 @@ int board_power_off(int status)
   rptun_poweroff(NULL);
 #endif
 
+  sim_uartuninit();
+
   /* Abort simulator */
 
   host_abort(status);
