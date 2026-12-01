@@ -71,7 +71,11 @@ extern uint8_t _edata[];           /* End+1 of .data */
 extern uint8_t _sbss[];            /* Start of .bss */
 extern uint8_t _ebss[];            /* End+1 of .bss */
 
-const struct userspace_s userspace locate_data(".userspace") =
+/* The kernel consumes this block at CONFIG_NUTTX_USERSPACE, so the LTO
+ * whole-program analysis must not discard it as unreferenced.
+ */
+
+const struct userspace_s userspace used_data locate_data(".userspace") =
 {
   /* General memory map */
 
