@@ -894,6 +894,7 @@ struct sam_mcan_s
   uint32_t rxints;          /* Configured RX interrupts */
   uint32_t txints;          /* Configured TX interrupts */
   uint8_t rev;              /* Chip revision (0: A, 1: B) */
+  bool running;             /* True if the chip is running */
 
 #ifdef CONFIG_CAN_EXTID
   uint32_t extfilters[2];   /* Extended filter bit allocator.  2*32=64 */
@@ -2326,7 +2327,7 @@ static int mcan_del_stdfilter(struct sam_mcan_s *priv, int ndx)
  *    count these sequences."
  *
  * Input Parameters:
- *   priv - An instance of the MCAN driver state structure.
+ *   dev - An instance of the "upper half" can driver state structure.
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  Otherwise a negated errno value is
@@ -2334,8 +2335,9 @@ static int mcan_del_stdfilter(struct sam_mcan_s *priv, int ndx)
  *
  ****************************************************************************/
 
-static int mcan_start_busoff_recovery_sequence(struct sam_mcan_s *priv)
+static int mcan_start_busoff_recovery_sequence(struct can_dev_s *dev)
 {
+  struct sam_mcan_s *priv = dev->cd_priv;
   uint32_t regval;
   int ret;
 
@@ -2347,6 +2349,14 @@ static int mcan_start_busoff_recovery_sequence(struct sam_mcan_s *priv)
   if (ret < 0)
     {
       return ret;
+    }
+
+  if (!priv->running)
+    {
+      /* Don't recover if the chip was turned off */
+
+      nxmutex_unlock(&priv->lock);
+      return -EPERM;
     }
 
   /* only start BUS-OFF recovery if we are in BUS-OFF state */
@@ -2363,6 +2373,11 @@ static int mcan_start_busoff_recovery_sequence(struct sam_mcan_s *priv)
   regval = mcan_getreg(priv, SAM_MCAN_CCCR_OFFSET);
   regval &= ~MCAN_CCCR_INIT;
   mcan_putreg(priv, SAM_MCAN_CCCR_OFFSET, regval);
+
+  /* Re-enable interrupts */
+
+  mcan_rxint(dev, true);
+  mcan_txint(dev, true);
 
   nxmutex_unlock(&priv->lock);
   return OK;
@@ -2489,6 +2504,7 @@ static int mcan_setup(struct can_dev_s *dev)
   /* Enable receive interrupts */
 
   priv->state = MCAN_STATE_SETUP;
+  priv->running = true;
   mcan_rxint(dev, true);
 
   mcan_dumpregs(priv, "After receive setup");
@@ -2534,6 +2550,7 @@ static void mcan_shutdown(struct can_dev_s *dev)
   /* Get exclusive access to the MCAN peripheral */
 
   nxmutex_lock(&priv->lock);
+  priv->running = false;
 
   /* Disable MCAN interrupts at the NVIC */
 
@@ -2965,7 +2982,7 @@ static int mcan_ioctl(struct can_dev_s *dev, int cmd, unsigned long arg)
 
       case CANIOC_BUSOFF_RECOVERY:
         {
-          ret = mcan_start_busoff_recovery_sequence(priv);
+          ret = mcan_start_busoff_recovery_sequence(dev);
         }
         break;
 
@@ -3775,6 +3792,24 @@ static int mcan_interrupt(int irq, void *context, void *arg)
 
           mcan_error(dev, pending & MCAN_ANYERR_INTS);
 #endif
+          if (pending & MCAN_INT_BO)
+            {
+              psr = mcan_getreg(priv, SAM_MCAN_PSR_OFFSET);
+              if (psr & MCAN_PSR_BO)
+                {
+                  /* We are in Bus off state -> disable interrupts */
+
+                  mcan_rxint(dev, false);
+                  mcan_txint(dev, false);
+#ifdef CONFIG_CAN_BUSOFF_AUTORECOVERY
+                  /* Start autorecovery if configured to do so */
+
+                  canerr("ERROR: Bus Off state, attempt autorecovery\n");
+                  can_start_autorecovery(dev);
+#endif
+                }
+            }
+
           handled = true;
         }
 
@@ -3785,18 +3820,24 @@ static int mcan_interrupt(int irq, void *context, void *arg)
           /* Check if we have disabled the ACKE in the error-handling above
            * (see MCAN_TXERR_INTS) to prevent Interrupt-Flooding and
            * re-enable the error interrupt here again.
+           *
+           * Do this only if we are not is bus off state;
            */
 
-          if ((priv->rev == 0) && ((ie & MCAN_INT_ACKE) == 0))
+          psr = mcan_getreg(priv, SAM_MCAN_PSR_OFFSET);
+          if ((psr & MCAN_PSR_BO) == 0)
             {
-              ie |= MCAN_INT_ACKE;
-              mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
-            }
-          else if ((priv->rev == 1) &&
-                   ((ie & (MCAN_INT_PEA | MCAN_INT_PED)) == 0))
-            {
-              ie |= MCAN_INT_PEA | MCAN_INT_PED;
-              mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
+              if ((priv->rev == 0) && ((ie & MCAN_INT_ACKE) == 0))
+                {
+                  ie |= MCAN_INT_ACKE;
+                  mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
+                }
+              else if ((priv->rev == 1) &&
+                       ((ie & (MCAN_INT_PEA | MCAN_INT_PED)) == 0))
+                {
+                  ie |= MCAN_INT_PEA | MCAN_INT_PED;
+                  mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
+                }
             }
 
           /* Clear the pending TX completion interrupt (and all
