@@ -442,184 +442,191 @@ static int at86rf23x_set_trxstate(FAR struct at86rf23x_dev_s *dev,
 
   switch (state)
     {
-    case TRX_CMD_TRXOFF:
-      if (status == TRX_STATUS_TRXOFF)
-        {
-          break;
-        }
+      case TRX_CMD_TRXOFF:
+        if (status == TRX_STATUS_TRXOFF)
+          {
+            break;
+          }
 
-      /* verify in a state that will transfer to TRX_OFF if not check if
-       * force is required.
-       */
+        /* verify in a state that will transfer to TRX_OFF if not check if
+         * force is required.
+         */
 
-      if ((status == TRX_STATUS_RXON) ||
-          (status == TRX_STATUS_PLLON) ||
-          (status == TRX_STATUS_RXAACKON) ||
-          (status == TRX_STATUS_TXARETON))
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_TRXOFF);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
-      else if (status == TRX_STATUS_PON)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_TRXOFF);
-          up_udelay(RF23X_TIME_P_ON_TO_TRXOFF);
-        }
-      else if (force)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_FORCETRXOFF);
-          up_udelay(RF23X_TIME_FORCE_TRXOFF);
-        }
-
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      if (status != TRX_STATUS_TRXOFF)
-        {
-          ret = ERROR;
-        }
-
-      break;
-
-    case TRX_CMD_RX_ON:
-      if (status == TRX_STATUS_RXON)
-        {
-          break;
-        }
-
-      if (status == TRX_STATUS_TRXOFF)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_RX_ON);
-          up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
-        }
-      else if ((status == TRX_STATUS_RXAACKON) ||
-               (status == TRX_STATUS_RXON) ||
-               (status == TRX_STATUS_PLLON) ||
-               (status == TRX_STATUS_TXARETON))
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_RX_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
-
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      if (status != TRX_STATUS_RXON)
-        {
-          ret = ERROR;
-        }
-
-      break;
-
-    /* Transition to PLL_ON */
-
-    case TRX_CMD_PLL_ON:
-      if (status == TRX_STATUS_PLLON)
-        {
-          break;
-        }
-
-      if (status == TRX_STATUS_TRXOFF)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_PLL_ON);
-          up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
-        }
-      else
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_PLL_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
-
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      if (status != TRX_STATUS_PLLON)
-        {
-          ret = ERROR;
-        }
-
-      break;
-
-    case TRX_CMD_RX_AACK_ON:
-      if (status == TRX_STATUS_RXAACKON)
-        {
-          break;
-       }
-
-      if (status == TRX_STATUS_TRXOFF || status == TRX_STATUS_TXARETON)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE, TRX_CMD_RX_ON);
-
-          (status == TRX_STATUS_TRXOFF) ?
-            up_udelay(RF23X_TIME_TRXOFF_TO_PLL) :
+        if ((status == TRX_STATUS_RXON) ||
+            (status == TRX_STATUS_PLLON) ||
+            (status == TRX_STATUS_RXAACKON) ||
+            (status == TRX_STATUS_TXARETON))
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_TRXOFF);
             up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
+          }
+        else if (status == TRX_STATUS_PON)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_TRXOFF);
+            up_udelay(RF23X_TIME_P_ON_TO_TRXOFF);
+          }
+        else if (force)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_FORCETRXOFF);
+            up_udelay(RF23X_TIME_FORCE_TRXOFF);
+          }
 
-      status = at86rf23x_get_trxstate(dev);
-      if ((status == TRX_STATUS_RXON) || (status == TRX_STATUS_PLLON))
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_RX_AACK_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        if (status != TRX_STATUS_TRXOFF)
+          {
+            ret = ERROR;
+          }
 
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      if (status != TRX_STATUS_RXAACKON)
-        {
-          ret = ERROR;
-        }
+        break;
 
-      break;
+      case TRX_CMD_RX_ON:
+        if (status == TRX_STATUS_RXON)
+          {
+            break;
+          }
 
-    case TRX_STATUS_TXARETON:
-      if (status == TRX_STATUS_TXARETON)
-        {
-          break;
-        }
+        if (status == TRX_STATUS_TRXOFF)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_ON);
+            up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
+          }
+        else if ((status == TRX_STATUS_RXAACKON) ||
+                 (status == TRX_STATUS_RXON) ||
+                 (status == TRX_STATUS_PLLON) ||
+                 (status == TRX_STATUS_TXARETON))
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
 
-      if (status == TRX_STATUS_TRXOFF)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_RX_ON);
-          up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
-        }
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        if (status != TRX_STATUS_RXON)
+          {
+            ret = ERROR;
+          }
 
-      if ((status == TRX_STATUS_RXON) || (status == TRX_STATUS_PLLON))
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_TX_ARET_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
-      else if (status == TRX_STATUS_RXAACKON)
-        {
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_RX_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+        break;
 
-          at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
-                               TRX_CMD_TX_ARET_ON);
-          up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
-        }
+      /* Transition to PLL_ON */
 
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      if (status != TRX_STATUS_TXARETON)
-        {
-          ret = ERROR;
-        }
+      case TRX_CMD_PLL_ON:
+        if (status == TRX_STATUS_PLLON)
+          {
+            break;
+          }
 
-      break;
+        if (status == TRX_STATUS_TRXOFF)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_PLL_ON);
+            up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
+          }
+        else
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_PLL_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
 
-    case TRX_STATUS_SLEEP:
-      at86rf23x_setregbits(dev->spi,
-                           RF23X_TRXCMD_STATE,
-                           TRX_CMD_FORCETRXOFF);
-      up_udelay(RF23X_TIME_CMD_FORCE_TRX_OFF);
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        if (status != TRX_STATUS_PLLON)
+          {
+            ret = ERROR;
+          }
 
-      dev->lower->slptr(dev->lower, true);
-      up_udelay(RF23X_TIME_TRXOFF_TO_SLEEP);
+        break;
 
-      status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
-      break;
+      case TRX_CMD_RX_AACK_ON:
+        if (status == TRX_STATUS_RXAACKON)
+          {
+            break;
+          }
 
-    default:
-      wlerr("ERROR: %s\n", EINVAL_STR);
-      init_status = 0;  /* Placed this here to keep compiler if no debug */
-      return -EINVAL;
+        if (status == TRX_STATUS_TRXOFF || status == TRX_STATUS_TXARETON)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_ON);
+
+            (status == TRX_STATUS_TRXOFF) ?
+              up_udelay(RF23X_TIME_TRXOFF_TO_PLL) :
+              up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
+
+        status = at86rf23x_get_trxstate(dev);
+        if ((status == TRX_STATUS_RXON) || (status == TRX_STATUS_PLLON))
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_AACK_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
+
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        if (status != TRX_STATUS_RXAACKON)
+          {
+            ret = ERROR;
+          }
+
+        break;
+
+      case TRX_STATUS_TXARETON:
+        if (status == TRX_STATUS_TXARETON)
+          {
+            break;
+          }
+
+        if (status == TRX_STATUS_TRXOFF)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_ON);
+            up_udelay(RF23X_TIME_TRXOFF_TO_PLL);
+          }
+
+        if ((status == TRX_STATUS_RXON) || (status == TRX_STATUS_PLLON))
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_TX_ARET_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
+        else if (status == TRX_STATUS_RXAACKON)
+          {
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_RX_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+
+            at86rf23x_setregbits(dev->spi, RF23X_TRXCMD_STATE,
+                                 TRX_CMD_TX_ARET_ON);
+            up_udelay(RF23X_TIME_TRANSITION_PLL_ACTIVE);
+          }
+
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        if (status != TRX_STATUS_TXARETON)
+          {
+            ret = ERROR;
+          }
+
+        break;
+
+      case TRX_STATUS_SLEEP:
+        at86rf23x_setregbits(dev->spi,
+                             RF23X_TRXCMD_STATE,
+                             TRX_CMD_FORCETRXOFF);
+        up_udelay(RF23X_TIME_CMD_FORCE_TRX_OFF);
+
+        dev->lower->slptr(dev->lower, true);
+        up_udelay(RF23X_TIME_TRXOFF_TO_SLEEP);
+
+        status = at86rf23x_getregbits(dev->spi, RF23X_TRXSTATUS_STATUS);
+        break;
+
+      default:
+        wlerr("ERROR: %s\n", EINVAL_STR);
+        init_status = 0;  /* Placed this here to keep compiler if no debug */
+        return -EINVAL;
     }
 
   if (ret == ERROR)
@@ -1003,67 +1010,67 @@ static int at86rf23x_gettxpower(FAR struct ieee802154_radio_s *ieee,
     {
       case RF23X_TXPWR_POS_4:
         *txpwr = 0;
-         break;
+        break;
 
       case RF23X_TXPWR_POS_3_7:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_POS_3_4:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_POS_3:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_POS_2_5:
         *txpwr = 0;
         break;
 
       case RF23X_TXPWR_POS_2:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_POS_1:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_0:
-         *txpwr = 0;
-         break;
+        *txpwr = 0;
+        break;
 
       case RF23X_TXPWR_NEG_1:
-         *txpwr = 1000;
-         break;
+        *txpwr = 1000;
+        break;
 
       case RF23X_TXPWR_NEG_2:
-         *txpwr = 2000;
-         break;
+        *txpwr = 2000;
+        break;
 
-       case RF23X_TXPWR_NEG_3:
-         *txpwr = 3000;
-         break;
+      case RF23X_TXPWR_NEG_3:
+        *txpwr = 3000;
+        break;
 
-       case RF23X_TXPWR_NEG_4:
-         *txpwr = 4000;
-         break;
+      case RF23X_TXPWR_NEG_4:
+        *txpwr = 4000;
+        break;
 
-       case RF23X_TXPWR_NEG_6:
-         *txpwr = 6000;
-         break;
+      case RF23X_TXPWR_NEG_6:
+        *txpwr = 6000;
+        break;
 
-       case RF23X_TXPWR_NEG_8:
-         *txpwr = 8000;
-         break;
+      case RF23X_TXPWR_NEG_8:
+        *txpwr = 8000;
+        break;
 
-       case RF23X_TXPWR_NEG_12:
-         *txpwr = 12000;
-         break;
+      case RF23X_TXPWR_NEG_12:
+        *txpwr = 12000;
+        break;
 
-       case RF23X_TXPWR_NEG_17:
-         *txpwr = 17000;
-         break;
+      case RF23X_TXPWR_NEG_17:
+        *txpwr = 17000;
+        break;
     }
 
   return OK;
