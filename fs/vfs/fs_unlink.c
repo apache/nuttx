@@ -48,6 +48,43 @@
 #ifdef FS_HAVE_UNLINK
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: unlink_notify
+ *
+ * Description:
+ *   Call the unlink operation of a driver, shm or pipe node.
+ *
+ * Input Parameters:
+ *   inode - The node whose name goes
+ *
+ * Returned Value:
+ *   The result of the unlink operation, or OK if the node has none.
+ *
+ ****************************************************************************/
+
+#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
+static int unlink_notify(FAR struct inode *inode)
+{
+  if ((INODE_IS_DRIVER(inode) || INODE_IS_SHM(inode) ||
+      INODE_IS_PIPE(inode)) && inode->u.i_ops->unlink)
+    {
+      return inode->u.i_ops->unlink(inode);
+    }
+#  ifdef CONFIG_FS_BLOCK_DRIVER
+  else if (INODE_IS_BLOCK(inode) && inode->u.i_bops->unlink)
+    {
+      return inode->u.i_bops->unlink(inode);
+    }
+#  endif
+
+  return OK;
+}
+#endif
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -118,6 +155,8 @@ int nx_unlink(FAR const char *pathname)
 
     {
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
+      FAR struct inode *target = NULL;
+
       /* Refuse to unlink the inode if it has children.  I.e., if it is
        * functioning as a directory and the directory is not empty.
        */
@@ -136,9 +175,12 @@ int nx_unlink(FAR const char *pathname)
       if ((INODE_IS_DRIVER(inode) || INODE_IS_SHM(inode) ||
           INODE_IS_PIPE(inode)) && inode->u.i_ops->unlink)
         {
-          /* Notify the character driver that it has been unlinked */
+          /* Notify the character driver that it has been unlinked.  While
+           * a hard link names the node, the removal of the last hard link
+           * notifies it.
+           */
 
-          ret = inode->u.i_ops->unlink(inode);
+          ret = INODE_HAS_LINKS(inode) ? OK : unlink_notify(inode);
           if (ret < 0)
             {
               goto errout_with_inode;
@@ -149,7 +191,7 @@ int nx_unlink(FAR const char *pathname)
         {
           /* Notify the block driver that it has been unlinked */
 
-          ret = inode->u.i_bops->unlink(inode);
+          ret = INODE_HAS_LINKS(inode) ? OK : unlink_notify(inode);
           if (ret < 0)
             {
               goto errout_with_inode;
@@ -181,12 +223,41 @@ int nx_unlink(FAR const char *pathname)
        */
 
       inode_lock();
+      if (INODE_IS_HARDLINK(inode))
+        {
+          /* Hold the target of the hard link while the link goes */
+
+          target = inode->i_private;
+          inode_addref(target);
+        }
+
       ret = inode_remove(pathname);
+      if (target != NULL && ((ret < 0 && ret != -EBUSY) ||
+          target->i_parent != NULL || INODE_HAS_LINKS(target)))
+        {
+          /* The target keeps a name: nothing to notify */
+
+          inode_release(target);
+          target = NULL;
+        }
+
       inode_unlock();
 
       if (ret < 0 && ret != -EBUSY)
         {
           goto errout_with_inode;
+        }
+
+      if (target != NULL)
+        {
+          /* The hard link was the last name of its target.  Notify the
+           * driver of the target now, after inode_unlock(): the unlink
+           * operation of a driver can wait for a thread that takes the
+           * inode lock.
+           */
+
+          unlink_notify(target);
+          inode_release(target);
         }
 #endif
     }

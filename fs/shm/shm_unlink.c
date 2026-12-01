@@ -103,19 +103,6 @@ static int file_shm_unlink(FAR const char *name)
       goto errout_with_inode;
     }
 
-#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
-  if (inode->u.i_ops->unlink)
-    {
-      /* Notify the shmfs driver that it has been unlinked */
-
-      ret = inode->u.i_ops->unlink(inode);
-      if (ret < 0)
-        {
-          goto errout_with_inode;
-        }
-    }
-#endif
-
   /* Remove the old inode from the tree. If we hold a reference count
    * on the inode, it will not be deleted now. This will put reference of
    * inode.
@@ -134,6 +121,18 @@ static int file_shm_unlink(FAR const char *name)
     }
 
   DEBUGASSERT(ret == OK);
+
+#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
+  /* Notify the shmfs driver when the object has no name left: the name
+   * was the original name or the last hard link.
+   */
+
+  if (inode->i_parent == NULL && !INODE_HAS_LINKS(inode) &&
+      inode->u.i_ops->unlink)
+    {
+      inode->u.i_ops->unlink(inode);
+    }
+#endif
 
 errout_with_inode:
   inode_release(inode);
