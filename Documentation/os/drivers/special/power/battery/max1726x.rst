@@ -1,0 +1,44 @@
+=========================
+Maxim MAX1726x fuel gauge
+=========================
+
+The MAX1726x driver (``drivers/power/battery/max1726x.c``) supports the
+MAX17260, MAX17261, MAX17262 and MAX17263 ModelGauge m5 fuel gauges, I2C
+devices at address ``0x36``. It is enabled with ``CONFIG_MAX1726X``, which
+needs ``CONFIG_BATTERY_GAUGE``.
+
+At initialization the driver checks the ``DevName`` register. If the gauge
+was reset (``POR`` set in ``Status``), it loads the battery parameters with
+the EZ configuration (design capacity, charge termination current, empty
+voltage) and clears ``POR``, so the learned model is kept over a reset of the
+MCU.
+
+Board interface
+===============
+
+.. code-block:: c
+
+   #include <nuttx/power/max1726x.h>
+
+   FAR struct battery_gauge_dev_s *
+     max1726x_initialize(FAR struct i2c_master_s *i2c,
+                         FAR const struct max1726x_config_s *config);
+
+``config`` gives the I2C frequency, the sense resistor (10 mOhm for the
+MAX17262 with its internal resistor) and the battery parameters.
+
+========================== ==================================================
+IOCTL                      Behavior
+========================== ==================================================
+``BATIOC_STATE``           ``BATTERY_CHARGING`` or ``BATTERY_DISCHARGING``
+                           from the average current (5 mA dead band),
+                           ``BATTERY_FULL`` at 100 %, else ``BATTERY_IDLE``.
+                           ``BATTERY_UNKNOWN`` without battery.
+``BATIOC_ONLINE``          True if a battery is present.
+``BATIOC_VOLTAGE``         Cell voltage in mV.
+``BATIOC_CAPACITY``        Reported state of charge in percent.
+``BATIOC_CURRENT``         Average current in mA, positive when charging.
+``BATIOC_TEMPERATURE``     Temperature in 0.1 degrees Celsius.
+``BATIOC_CHIPID``          Content of the ``DevName`` register (``0x4039``
+                           for the MAX17262).
+========================== ==================================================

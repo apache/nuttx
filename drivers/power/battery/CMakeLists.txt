@@ -98,6 +98,12 @@ if(CONFIG_BATTERY_GAUGE)
     list(APPEND SRCS max1704x.c)
   endif()
 
+  # Add the MAX1726x I2C-based battery gauge driver
+
+  if(CONFIG_MAX1726X)
+    list(APPEND SRCS max1726x.c)
+  endif()
+
   # Add the bq27426 I2C-based battery gauge driver
 
   if(CONFIG_BQ27426)
