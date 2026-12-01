@@ -164,6 +164,40 @@ static int syslog_chardev_ioctl(FAR struct file *filep,
                           channel->sc_state | SYSLOG_CHANNEL_DISABLE :
                           channel->sc_state & ~SYSLOG_CHANNEL_DISABLE;
     }
+#ifdef CONFIG_SYSLOG_STATS
+  else if (cmd == SYSLOGIOC_GETSTATS)
+    {
+      FAR struct syslog_channel_stats_s *stats =
+        (FAR struct syslog_channel_stats_s *)arg;
+      int cpu;
+
+      for (i = 0; i < CONFIG_SYSLOG_MAX_CHANNELS; i++)
+        {
+          if (g_syslog_channel[i] == NULL)
+            {
+              continue;
+            }
+
+          if (strncmp(g_syslog_channel[i]->sc_name, stats->sc_name,
+                      sizeof(stats->sc_name)) == 0)
+            {
+              channel = g_syslog_channel[i];
+              break;
+            }
+        }
+
+      if (channel == NULL)
+        {
+          return -ENOENT;
+        }
+
+      for (cpu = 0; cpu < CONFIG_NCPUS; cpu++)
+        {
+          stats->bytes[cpu] = atomic_read(&channel->sc_bytes[cpu]);
+          stats->drop_bytes[cpu] = atomic_read(&channel->sc_drop_bytes[cpu]);
+        }
+    }
+#endif
   else
     {
       return -ENOTTY;

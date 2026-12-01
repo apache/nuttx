@@ -37,8 +37,48 @@
 #include "syslog.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#ifndef CONFIG_SYSLOG_STATS
+#  define syslog_channel_account(channel, buflen, nwritten)
+#endif
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: syslog_channel_account
+ *
+ * Description:
+ *   Account one write to a channel on the current CPU, following the same
+ *   return contract as the note drivers: nwritten <= 0 drops the whole
+ *   buffer, a short write drops the remainder.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SYSLOG_STATS
+static void syslog_channel_account(FAR syslog_channel_t *channel,
+                                   size_t buflen, ssize_t nwritten)
+{
+  int cpu = this_cpu();
+
+  if (nwritten <= 0)
+    {
+      atomic_add_relaxed(&channel->sc_drop_bytes[cpu], buflen);
+    }
+  else
+    {
+      atomic_add_relaxed(&channel->sc_bytes[cpu], nwritten);
+      if ((size_t)nwritten < buflen)
+        {
+          atomic_add_relaxed(&channel->sc_drop_bytes[cpu],
+                             buflen - nwritten);
+        }
+    }
+}
+#endif
 
 /****************************************************************************
  * Name: syslog_safe_to_block
@@ -212,6 +252,7 @@ ssize_t syslog_write_foreach(int priority, FAR const char *buffer,
               ret = write(channel, buffer + nwritten, buflen - nwritten);
               if (ret <= 0)
                 {
+                  syslog_channel_account(channel, buflen, nwritten);
                   continue;
                 }
 
@@ -253,6 +294,8 @@ ssize_t syslog_write_foreach(int priority, FAR const char *buffer,
             }
 #endif
         }
+
+      syslog_channel_account(channel, buflen, nwritten);
 
       /* Instead of returning the number of bytes
        * written to the last channel, returns the maximum

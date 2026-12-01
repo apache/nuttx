@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/atomic.h>
 #include <nuttx/compiler.h>
 #include <nuttx/streams.h>
 
@@ -101,6 +102,18 @@
 
 #define SYSLOGIOC_COMMIT       _SYSLOGIOC(0x0006)
 
+/* Get per-CPU statistics of a syslog channel through the syslog character
+ * device (/dev/log).  The caller fills in sc_name, the driver fills in the
+ * counters, or returns -ENOENT if no registered channel has that name.
+ * Requires CONFIG_SYSLOG_STATS.
+ * Argument: FAR struct syslog_channel_stats_s *
+ */
+
+#ifdef CONFIG_SYSLOG_STATS
+#  define SYSLOGIOC_GETSTATS \
+     _SYSLOGIOCWR(0x0007, struct syslog_channel_stats_s)
+#endif
+
 #define SYSLOG_CHANNEL_NAME_LEN       32
 
 #define SYSLOG_CHANNEL_DISABLE        0x01
@@ -158,6 +171,23 @@ struct syslog_channel_info_s
   bool sc_disable;
 };
 
+/* Used by SYSLOGIOC_GETSTATS.  Plain uint32_t so that _Atomic never
+ * crosses the kernel/user boundary.  Counters wrap at 2^32; use unsigned
+ * subtraction for deltas.  bytes[i]/drop_bytes[i] are the bytes the
+ * channel accepted/rejected on CPU i, judged by its write return value.
+ * Data the channel discards while reporting success (e.g. RAMLOG rate
+ * limiting) counts as accepted.
+ */
+
+#ifdef CONFIG_SYSLOG_STATS
+struct syslog_channel_stats_s
+{
+  char     sc_name[SYSLOG_CHANNEL_NAME_LEN]; /* In: channel name */
+  uint32_t bytes[CONFIG_NCPUS];              /* Out: bytes accepted */
+  uint32_t drop_bytes[CONFIG_NCPUS];         /* Out: bytes dropped */
+};
+#endif
+
 /* This structure provides the interface to a SYSLOG channel */
 
 struct syslog_channel_s
@@ -189,6 +219,15 @@ struct syslog_channel_s
    */
 
   uint8_t sc_dropmask;
+#endif
+#ifdef CONFIG_SYSLOG_STATS
+  /* Per-CPU bytes accepted/dropped by the channel, indexed by this_cpu(),
+   * see struct syslog_channel_stats_s.  Kept last so that existing
+   * positional initializers of this structure are not affected.
+   */
+
+  atomic_t sc_bytes[CONFIG_NCPUS];
+  atomic_t sc_drop_bytes[CONFIG_NCPUS];
 #endif
 };
 
