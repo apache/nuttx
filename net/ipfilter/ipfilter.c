@@ -28,6 +28,7 @@
 
 #include <nuttx/debug.h>
 
+#include <nuttx/atomic.h>
 #include <nuttx/clock.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/mutex.h>
@@ -68,15 +69,38 @@
 #define IPv6_L4HDR(ipv6, proto) \
   ((FAR void *)(net_ipv6_payload((FAR struct ipv6_hdr_s *)(ipv6), &(proto))))
 
+/* Per-chain atomic metadata: protocol interest mask + default target.
+ * Zero represents an empty chain with default ACCEPT.
+ */
+
+#define IPFILTER_PROTO_TCP          (1u << 0)
+#define IPFILTER_PROTO_UDP          (1u << 1)
+#define IPFILTER_PROTO_ICMP         (1u << 2)
+#define IPFILTER_PROTO_ICMP6        (1u << 3)
+#define IPFILTER_PROTO_OTHER        (1u << 4)
+#define IPFILTER_PROTO_ALL          (IPFILTER_PROTO_TCP | \
+                                     IPFILTER_PROTO_UDP | \
+                                     IPFILTER_PROTO_ICMP | \
+                                     IPFILTER_PROTO_ICMP6 | \
+                                     IPFILTER_PROTO_OTHER)
+
+#define IPFILTER_META_TARGET_SHIFT  8
+#define IPFILTER_META_TARGET_ACCEPT (0u << IPFILTER_META_TARGET_SHIFT)
+#define IPFILTER_META_TARGET_DROP   (1u << IPFILTER_META_TARGET_SHIFT)
+#define IPFILTER_META_TARGET_REJECT (2u << IPFILTER_META_TARGET_SHIFT)
+#define IPFILTER_META_TARGET_MASK   (3u << IPFILTER_META_TARGET_SHIFT)
+
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPv4
 static sq_queue_t g_ipv4_filters[IPFILTER_CHAIN_MAX];
+static atomic_t g_ipv4_meta[IPFILTER_CHAIN_MAX];
 #endif
 #ifdef CONFIG_NET_IPv6
 static sq_queue_t g_ipv6_filters[IPFILTER_CHAIN_MAX];
+static atomic_t g_ipv6_meta[IPFILTER_CHAIN_MAX];
 #endif
 
 /* The packet path walks the filter lists under the lock of its own device
@@ -88,6 +112,163 @@ static mutex_t g_ipfilter_lock = NXMUTEX_INITIALIZER;
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+static inline_function uint32_t ipfilter_proto_bit(uint8_t proto)
+{
+  switch (proto)
+    {
+      case IP_PROTO_TCP:
+        return IPFILTER_PROTO_TCP;
+
+      case IP_PROTO_UDP:
+        return IPFILTER_PROTO_UDP;
+
+      case IP_PROTO_ICMP:
+        return IPFILTER_PROTO_ICMP;
+
+      case IP_PROTO_ICMP6:
+        return IPFILTER_PROTO_ICMP6;
+
+      default:
+        return IPFILTER_PROTO_OTHER;
+    }
+}
+
+static inline_function uint32_t
+ipfilter_entry_proto_mask(FAR const struct ipfilter_entry_s *entry)
+{
+  uint32_t bit;
+
+  if (entry->proto == 0)
+    {
+      return IPFILTER_PROTO_ALL;
+    }
+
+  bit = ipfilter_proto_bit(entry->proto);
+  if (entry->inv_proto)
+    {
+      if (bit == IPFILTER_PROTO_OTHER)
+        {
+          return IPFILTER_PROTO_ALL;
+        }
+
+      return IPFILTER_PROTO_ALL & ~bit;
+    }
+
+  return bit;
+}
+
+static inline_function uint32_t ipfilter_encode_target(int8_t target)
+{
+  if (target == IPFILTER_TARGET_DROP)
+    {
+      return IPFILTER_META_TARGET_DROP;
+    }
+
+  if (target == IPFILTER_TARGET_REJECT)
+    {
+      return IPFILTER_META_TARGET_REJECT;
+    }
+
+  return IPFILTER_META_TARGET_ACCEPT;
+}
+
+static inline_function int ipfilter_decode_target(uint32_t meta)
+{
+  switch (meta & IPFILTER_META_TARGET_MASK)
+    {
+      case IPFILTER_META_TARGET_DROP:
+        return IPFILTER_TARGET_DROP;
+
+      case IPFILTER_META_TARGET_REJECT:
+        return IPFILTER_TARGET_REJECT;
+
+      default:
+        return IPFILTER_TARGET_ACCEPT;
+    }
+}
+
+static bool
+ipfilter_entry_is_unconditional(sa_family_t family,
+                                FAR const struct ipfilter_entry_s *entry)
+{
+  if (entry->indev != NULL || entry->outdev != NULL ||
+      entry->proto != 0 || entry->inv_proto ||
+      entry->match_tcpudp || entry->match_icmp ||
+      entry->match_flags || entry->match_limit ||
+      entry->inv_srcip || entry->inv_dstip)
+    {
+      return false;
+    }
+
+#ifdef CONFIG_NET_IPv4
+  if (family == PF_INET)
+    {
+      FAR const struct ipv4_filter_entry_s *f =
+        (FAR const struct ipv4_filter_entry_s *)entry;
+
+      return f->smsk == 0 && f->dmsk == 0;
+    }
+#endif
+
+#ifdef CONFIG_NET_IPv6
+  if (family == PF_INET6)
+    {
+      FAR const struct ipv6_filter_entry_s *f =
+        (FAR const struct ipv6_filter_entry_s *)entry;
+      int i;
+
+      for (i = 0; i < 8; i++)
+        {
+          if ((f->smsk[i] | f->dmsk[i]) != 0)
+            {
+              return false;
+            }
+        }
+
+      return true;
+    }
+#endif
+
+  return false;
+}
+
+static uint32_t ipfilter_chain_meta(sa_family_t family,
+                                    FAR const sq_queue_t *queue)
+{
+  FAR const struct ipfilter_entry_s *tail;
+  FAR const sq_entry_t *entry;
+  FAR const sq_entry_t *stop = NULL;
+  uint32_t mask = 0;
+  int8_t def_target = IPFILTER_TARGET_ACCEPT;
+
+  if (sq_empty(queue))
+    {
+      return IPFILTER_META_TARGET_ACCEPT;
+    }
+
+  tail = (FAR const struct ipfilter_entry_s *)sq_tail(queue);
+  if (ipfilter_entry_is_unconditional(family, tail))
+    {
+      def_target = tail->target;
+      stop = (FAR const sq_entry_t *)tail;
+    }
+
+  sq_for_every(queue, entry)
+    {
+      FAR const struct ipfilter_entry_s *filter =
+        (FAR const struct ipfilter_entry_s *)entry;
+
+      if (entry == stop)
+        {
+          break;
+        }
+
+      mask |= ipfilter_entry_proto_mask(filter);
+    }
+
+  return mask | ipfilter_encode_target(def_target);
+}
 
 /****************************************************************************
  * Name: ipfilter_match_device
@@ -295,6 +476,7 @@ static int ipv4_filter_match(FAR const struct net_driver_s *indev,
   FAR const void *l4hdr;
   in_addr_t srcip;
   in_addr_t dstip;
+  uint32_t meta;
   bool matched;
   int ret = IPFILTER_TARGET_ACCEPT;
 
@@ -303,6 +485,16 @@ static int ipv4_filter_match(FAR const struct net_driver_s *indev,
   if ((indev == NULL && outdev == NULL) || ipv4 == NULL)
     {
       return IPFILTER_TARGET_ACCEPT;
+    }
+
+  /* Fast path: skip header parsing, mutex lock, and rule scan when the
+   * chain has no non-default rule matching this packet's L4 protocol.
+   */
+
+  meta = atomic_read_acquire(&g_ipv4_meta[chain]);
+  if ((meta & ipfilter_proto_bit(ipv4->proto)) == 0)
+    {
+      return ipfilter_decode_target(meta);
     }
 
   l4hdr = IPv4_L4HDR(ipv4);
@@ -380,6 +572,7 @@ static int ipv6_filter_match(FAR const struct net_driver_s *indev,
   FAR const sq_queue_t *queue = &g_ipv6_filters[chain];
   FAR const sq_entry_t *entry;
   FAR const void *l4hdr;
+  uint32_t meta;
   uint8_t proto;
   bool matched;
   int ret = IPFILTER_TARGET_ACCEPT;
@@ -391,7 +584,22 @@ static int ipv6_filter_match(FAR const struct net_driver_s *indev,
       return IPFILTER_TARGET_ACCEPT;
     }
 
+  /* Fast path: skip IPv6 extension-header walk and lock on empty or
+   * default-policy-only chains, and skip lock/scan when no non-default
+   * rule matches the resolved L4 protocol.
+   */
+
+  meta = atomic_read_acquire(&g_ipv6_meta[chain]);
+  if ((meta & IPFILTER_PROTO_ALL) == 0)
+    {
+      return ipfilter_decode_target(meta);
+    }
+
   l4hdr = IPv6_L4HDR(ipv6, proto);
+  if ((meta & ipfilter_proto_bit(proto)) == 0)
+    {
+      return ipfilter_decode_target(meta);
+    }
 
   nxmutex_lock(&g_ipfilter_lock);
   sq_for_every(queue, entry)
@@ -520,6 +728,7 @@ void ipfilter_cfg_replace(sa_family_t family,
                           FAR sq_queue_t queues[IPFILTER_CHAIN_MAX])
 {
   FAR sq_queue_t *filters = NULL;
+  FAR atomic_t *meta = NULL;
   sq_queue_t old[IPFILTER_CHAIN_MAX];
   int chain;
 
@@ -527,6 +736,7 @@ void ipfilter_cfg_replace(sa_family_t family,
   if (family == PF_INET)
     {
       filters = g_ipv4_filters;
+      meta = g_ipv4_meta;
     }
 #endif
 
@@ -534,6 +744,7 @@ void ipfilter_cfg_replace(sa_family_t family,
   if (family == PF_INET6)
     {
       filters = g_ipv6_filters;
+      meta = g_ipv6_meta;
     }
 #endif
 
@@ -545,6 +756,8 @@ void ipfilter_cfg_replace(sa_family_t family,
     {
       sq_move(&filters[chain], &old[chain]);
       sq_move(&queues[chain], &filters[chain]);
+      atomic_set_release(&meta[chain],
+                         ipfilter_chain_meta(family, &filters[chain]));
     }
 
   nxmutex_unlock(&g_ipfilter_lock);
