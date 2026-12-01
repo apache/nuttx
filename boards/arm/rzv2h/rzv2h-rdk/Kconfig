@@ -22,6 +22,18 @@
 
 if ARCH_BOARD_RZV2H_RDK
 
+config RZV2H_SDIO_BOARD_DMA
+	bool
+	default y if RZV2H_SDIO_CHANNEL0
+	---help---
+		Internal DMA is available on SDHI0.
+
+config RZV2H_SDIO_BOARD_UHS
+	bool
+	default y if RZV2H_SDIO_CHANNEL0
+	---help---
+		The board provides the UHS-I I/O supply configuration for SDHI0.
+
 config BOARD_RZV2H_RDK
 	bool "RZV2H-RDK Board Support"
 	---help---
