@@ -285,6 +285,9 @@ static const struct usb_devdesc_s g_devdesc =
 
 static int cdcecm_transmit(FAR struct cdcecm_driver_s *self)
 {
+  irqstate_t flags;
+  int ret;
+
   /* Wait until the USB device request for Ethernet frame transmissions
    * becomes available.
    */
@@ -302,7 +305,17 @@ static int cdcecm_transmit(FAR struct cdcecm_driver_s *self)
   memcpy(self->wrreq->buf, self->dev.d_buf, self->dev.d_len);
   self->wrreq->len = self->dev.d_len;
 
-  return EP_SUBMIT(self->epbulkin, self->wrreq);
+  flags             = enter_critical_section();
+  self->wrreq->priv = self;
+  ret               = EP_SUBMIT(self->epbulkin, self->wrreq);
+  if (ret != OK && self->wrreq->priv != NULL)
+    {
+      self->wrreq->priv = NULL;
+      nxsem_post(&self->wrreq_idle);
+    }
+
+  leave_critical_section(flags);
+  return ret;
 }
 
 /****************************************************************************
@@ -893,6 +906,7 @@ static void cdcecm_wrcomplete(FAR struct usbdev_ep_s *ep,
                               FAR struct usbdev_req_s *req)
 {
   FAR struct cdcecm_driver_s *self = (FAR struct cdcecm_driver_s *)ep->priv;
+  irqstate_t flags;
   int rc;
 
   uinfo("buf: %p, flags 0x%hhx, len %zu, xfrd %zu, result %hd\n",
@@ -902,7 +916,10 @@ static void cdcecm_wrcomplete(FAR struct usbdev_ep_s *ep,
    * transmissions again.
    */
 
-  rc = nxsem_post(&self->wrreq_idle);
+  flags     = enter_critical_section();
+  req->priv = NULL;
+  rc        = nxsem_post(&self->wrreq_idle);
+  leave_critical_section(flags);
 
   if (rc != OK)
     {
