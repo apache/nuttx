@@ -59,7 +59,7 @@ FAR struct net_driver_s *netdev_findbyindex(int ifindex)
 {
   FAR struct net_driver_s *dev;
 #ifdef CONFIG_NETDEV_IFINDEX
-  /* The bit index is the interface index minus one.  Zero is reserved in
+  /* The array index is the interface index minus one.  Zero is reserved in
    * POSIX to mean no interface index.
    */
 
@@ -67,34 +67,19 @@ FAR struct net_driver_s *netdev_findbyindex(int ifindex)
     {
       return NULL;
     }
+
+  netdev_list_lock();
+  dev = g_netdev_by_index[ifindex - 1];
+  netdev_list_unlock();
+
+  return dev;
 #else
   int i = 0;
 
-#endif
-
   netdev_list_lock();
-
-#ifdef CONFIG_NETDEV_IFINDEX
-  /* Check if this index has been assigned */
-
-  if ((g_devset & (1UL << (ifindex - 1))) == 0)
-    {
-      /* This index has not been assigned */
-
-      netdev_list_unlock();
-      return NULL;
-    }
-#endif
 
   for (dev = g_netdevices; dev; dev = dev->flink)
     {
-#ifdef CONFIG_NETDEV_IFINDEX
-      /* Check if the index matches the index assigned when the device was
-       * registered.
-       */
-
-      if (dev->d_ifindex == ifindex)
-#else
       /* NOTE that this option is not a safe way to enumerate network
        * devices:  There could be changes to the list of registered device
        * causing a given index to be meaningless (unless, of course, the
@@ -102,7 +87,6 @@ FAR struct net_driver_s *netdev_findbyindex(int ifindex)
        */
 
       if (++i == ifindex)
-#endif
         {
           netdev_list_unlock();
           return dev;
@@ -111,6 +95,7 @@ FAR struct net_driver_s *netdev_findbyindex(int ifindex)
 
   netdev_list_unlock();
   return NULL;
+#endif
 }
 
 /****************************************************************************

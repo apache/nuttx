@@ -88,6 +88,10 @@
 struct net_driver_s *g_netdevices = NULL;
 
 #ifdef CONFIG_NETDEV_IFINDEX
+/* Table of registered network devices indexed by (ifindex - 1) */
+
+FAR struct net_driver_s *g_netdev_by_index[MAX_IFINDEX];
+
 /* The set of network devices that have been registered.  This is used to
  * assign a unique device index to the newly registered device.
  *
@@ -503,6 +507,10 @@ int netdev_register(FAR struct net_driver_s *dev, enum net_lltype_e lltype)
       *last = dev;
 
       dev->flink = NULL;
+
+#ifdef CONFIG_NETDEV_IFINDEX
+      g_netdev_by_index[ifindex - 1] = dev;
+#endif
 
 #ifdef CONFIG_NET_IGMP
       /* Configure the device for IGMP support */

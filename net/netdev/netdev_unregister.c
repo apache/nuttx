@@ -150,6 +150,7 @@ int netdev_unregister(FAR struct net_driver_s *dev)
 
 #ifdef CONFIG_NETDEV_IFINDEX
       free_ifindex(dev->d_ifindex);
+      g_netdev_by_index[dev->d_ifindex - 1] = NULL;
 #endif
 
       netdev_list_unlock();
