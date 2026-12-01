@@ -802,14 +802,23 @@ static bool rndis_allocnetreq(FAR struct rndis_dev_s *priv)
 
 static void rndis_sendnetreq(FAR struct rndis_dev_s *priv)
 {
+  FAR struct rndis_req_s *reqcontainer;
   irqstate_t flags = enter_critical_section();
+  int ret;
 
   DEBUGASSERT(priv->net_req != NULL);
 
-  priv->net_req->req->priv = priv->net_req;
-  EP_SUBMIT(priv->epbulkin, priv->net_req->req);
+  reqcontainer            = priv->net_req;
+  priv->net_req           = NULL;
+  reqcontainer->req->priv = reqcontainer;
 
-  priv->net_req            = NULL;
+  ret = EP_SUBMIT(priv->epbulkin, reqcontainer->req);
+  if (ret != OK && reqcontainer->req->priv != NULL)
+    {
+      reqcontainer->req->priv = NULL;
+      rndis_freewrreq(priv, reqcontainer);
+    }
+
   leave_critical_section(flags);
 }
 
@@ -1779,12 +1788,13 @@ static void rndis_wrcomplete(FAR struct usbdev_ep_s *ep,
 
   /* Extract references to our private data */
 
-  priv         = (FAR struct rndis_dev_s *)ep->priv;
-  reqcontainer = (FAR struct rndis_req_s *)req->priv;
+  priv = (FAR struct rndis_dev_s *)ep->priv;
 
   /* Return the write request to the free list */
 
-  flags = enter_critical_section();
+  flags        = enter_critical_section();
+  reqcontainer = (FAR struct rndis_req_s *)req->priv;
+  req->priv    = NULL;
   rndis_freewrreq(priv, reqcontainer);
   if (rndis_hasfreereqs(priv))
     {
