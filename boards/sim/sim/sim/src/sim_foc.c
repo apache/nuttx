@@ -56,7 +56,7 @@ static void sim_foc_interrupt(wdparm_t arg)
 {
   foc_dummy_update();
 
-  wd_start_next((FAR struct wdog_s *)arg, SIM_FOC_PERIOD,
+  wd_start_next((struct wdog_s *)arg, SIM_FOC_PERIOD,
                 sim_foc_interrupt, arg);
 }
 

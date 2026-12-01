@@ -176,7 +176,7 @@ static int netdriver_send(struct netdev_lowerhalf_s *dev, netpkt_t *pkt)
 
   if (pkt->io_conn != NULL)
     {
-      FAR struct sim_netdev_s *priv = (FAR struct sim_netdev_s *)dev;
+      struct sim_netdev_s *priv = (struct sim_netdev_s *)dev;
 
       clock_gettime(CLOCK_REALTIME, &pkt->io_time);
       iob_add_queue(pkt, &priv->tstampq);
@@ -199,7 +199,7 @@ static netpkt_t *netdriver_recv(struct netdev_lowerhalf_s *dev)
    * Fast-path: skip locking when the queue is empty.
    */
 
-  FAR struct sim_netdev_s *priv = (FAR struct sim_netdev_s *)dev;
+  struct sim_netdev_s *priv = (struct sim_netdev_s *)dev;
 
   if (!IOB_QEMPTY(&priv->tstampq))
     {
@@ -283,8 +283,8 @@ static int netdriver_ifdown(struct netdev_lowerhalf_s *dev)
    * Detach the entire queue under lock, then free outside.
    */
 
-  FAR struct sim_netdev_s *priv = (FAR struct sim_netdev_s *)dev;
-  FAR netpkt_t *pkt;
+  struct sim_netdev_s *priv = (struct sim_netdev_s *)dev;
+  netpkt_t *pkt;
 
   while ((pkt = iob_remove_queue(&priv->tstampq)) != NULL)
     {

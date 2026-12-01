@@ -287,9 +287,9 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->rpmsg0_vring1.da           = 0;
       rsc->rpmsg0_config.h2r_buf_size = 0x600;
       rsc->rpmsg0_config.r2h_buf_size = 0x600;
-      strlcpy((FAR char *)rsc->rpmsg0_config.host_cpuname,
+      strlcpy((char *)rsc->rpmsg0_config.host_cpuname,
         CONFIG_RPMSG_LOCAL_CPUNAME, VIRTIO_RPMSG_CPUNAME_SIZE);
-      strlcpy((FAR char *)rsc->rpmsg0_config.remote_cpuname,
+      strlcpy((char *)rsc->rpmsg0_config.remote_cpuname,
         priv->cpuname, VIRTIO_RPMSG_CPUNAME_SIZE);
 
       /* Virtio Rpmsg0 share memory buffer */
