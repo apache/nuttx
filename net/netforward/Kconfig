@@ -48,6 +48,20 @@ config NET_CANFORWARD
 		Enable CAN forward function. Packets received will be forwarded to the
 		appropriate network device. Routing table support is required.
 
+config NET_CANFORWARD_HASH_BITS
+	int "CAN gateway hash table bits (buckets = 2^N)"
+	default 4
+	range 3 7
+	depends on NET_CANFORWARD
+	---help---
+		Number of hash bits of the CAN gateway rule table of a device.
+		Larger values use more memory but shorten the lookup of
+		exact-match rules.
+
+		Buckets = 2^N, plus one wildcard bucket for partial-mask and
+		inverted rules.  The table is allocated on the first rule added
+		to a device: (2^N + 1) * sizeof(dq_queue_t) bytes.
+
 config NET_IPFORWARD_BROADCAST
 	bool "Forward broadcast/multicast packets"
 	default n

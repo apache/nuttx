@@ -44,8 +44,48 @@
 #include "netforward/netforward.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* Exact-match rules are hashed by CAN ID into 2^N buckets; wildcard,
+ * partial-mask and inverted rules go into one extra bucket.
+ */
+
+#define NET_CANFORWARD_HASH_SIZE ((1 << CONFIG_NET_CANFORWARD_HASH_BITS) + 1)
+#define NET_CANFORWARD_WILDCARD_BUCKET  (NET_CANFORWARD_HASH_SIZE - 1)
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: can_forward_is_exact_match
+ *
+ * Description:
+ *   Check if a rule is an exact-match rule suitable for hash indexing:
+ *   no CAN_INV_FILTER, and a mask covering all 11 bits of a standard ID or
+ *   all 29 bits of an extended ID.
+ *
+ ****************************************************************************/
+
+static inline_function bool
+can_forward_is_exact_match(FAR const struct cangw_rule_s *rule)
+{
+  canid_t id   = rule->gw.ccgw.filter.can_id;
+  canid_t mask = rule->gw.ccgw.filter.can_mask;
+
+  if (id & CAN_INV_FILTER)
+    {
+      return false;
+    }
+
+  if (id & CAN_EFF_FLAG)
+    {
+      return (mask & CAN_EFF_MASK) == CAN_EFF_MASK;
+    }
+
+  return (mask & CAN_SFF_MASK) == CAN_SFF_MASK;
+}
 
 /****************************************************************************
  * Name: can_dev_forward
@@ -177,6 +217,45 @@ static inline_function int can_forward_filter(FAR struct can_filter *filter,
 }
 
 /****************************************************************************
+ * Name: can_forward_match_bucket
+ *
+ * Description:
+ *   Forward the frame with every enabled rule of one bucket that matches it.
+ *
+ ****************************************************************************/
+
+static inline_function void
+can_forward_match_bucket(FAR struct net_driver_s *dev,
+                         FAR hash_head_t *bucket, canid_t id)
+{
+  FAR struct cangw_rule_s *fwdrule;
+
+  dq_for_every_entry(bucket, fwdrule, struct cangw_rule_s, node)
+    {
+      if (fwdrule->flags & CGW_FLAGS_CAN_DISABLED)
+        {
+          continue;
+        }
+
+      switch (fwdrule->gwtype)
+        {
+          case CGW_TYPE_CAN_CAN:
+            if (can_forward_filter(&fwdrule->gw.ccgw.filter, id))
+              {
+                can_dev_forward(dev, fwdrule);
+#ifdef CONFIG_NET_STATISTICS
+                g_netstats.cangw.recv++;
+#endif
+              }
+            break;
+
+          default:
+            break;
+        }
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -188,14 +267,40 @@ static inline_function int can_forward_filter(FAR struct can_filter *filter,
  *
  ****************************************************************************/
 
-void add_cangw_rule(FAR struct net_driver_s *dev,
-                    FAR struct cangw_rule_s *cgw_rules)
+int add_cangw_rule(FAR struct net_driver_s *dev,
+                   FAR struct cangw_rule_s *cgw_rules)
 {
+  unsigned int bucket;
+
   DEBUGASSERT(dev && cgw_rules);
 
   netdev_lock(dev);
-  sq_addlast(&cgw_rules->node, &dev->d_cangw_rules);
+
+  /* Allocate the hash table on the first rule */
+
+  if (dev->d_cangw_rules == NULL)
+    {
+      dev->d_cangw_rules = hashtable_alloc_n(NET_CANFORWARD_HASH_SIZE);
+      if (dev->d_cangw_rules == NULL)
+        {
+          netdev_unlock(dev);
+          return -ENOMEM;
+        }
+    }
+
+  if (can_forward_is_exact_match(cgw_rules))
+    {
+      bucket = HASH(cgw_rules->gw.ccgw.filter.can_id,
+                    CONFIG_NET_CANFORWARD_HASH_BITS);
+    }
+  else
+    {
+      bucket = NET_CANFORWARD_WILDCARD_BUCKET;
+    }
+
+  dq_addlast(&cgw_rules->node, &dev->d_cangw_rules[bucket]);
   netdev_unlock(dev);
+  return OK;
 }
 
 /****************************************************************************
@@ -263,42 +368,48 @@ cangw_rule_match(FAR const struct cangw_rule_s *rtrule,
 
 int remove_cangw_rule(FAR struct net_driver_s *dev,
                       FAR const struct cangw_rule_s *rule,
-                      FAR sq_queue_t *removed)
+                      FAR dq_queue_t *removed)
 {
-  FAR sq_entry_t *current;
-  FAR sq_entry_t *tmp;
+  FAR struct cangw_rule_s *rtrule;
+  FAR struct cangw_rule_s *tmp;
   int count = 0;
+  int i;
 
   DEBUGASSERT(dev);
 
   if (removed)
     {
-      sq_init(removed);
+      dq_init(removed);
     }
 
   netdev_lock(dev);
 
-  sq_for_every_safe(&dev->d_cangw_rules, current, tmp)
+  if (dev->d_cangw_rules == NULL)
     {
-      FAR struct cangw_rule_s *rtrule =
-                              (FAR struct cangw_rule_s *)current;
+      netdev_unlock(dev);
+      return 0;
+    }
 
+  hashtable_for_every_entry_safe_n(dev->d_cangw_rules, rtrule, tmp, i,
+                                   NET_CANFORWARD_HASH_SIZE,
+                                   struct cangw_rule_s, node)
+    {
       /* If rule is NULL, remove all; otherwise match by criteria */
 
       if (rule == NULL || cangw_rule_match(rtrule, rule))
         {
-          sq_rem(current, &dev->d_cangw_rules);
+          dq_rem(&rtrule->node, &dev->d_cangw_rules[i]);
           if (removed)
             {
               /* Caller takes ownership — collect for deferred free */
 
-              sq_addlast(current, removed);
+              dq_addlast(&rtrule->node, removed);
             }
-          else if (kmm_heapmember(current))
+          else if (kmm_heapmember(rtrule))
             {
               /* Only free nodes that were individually heap-allocated */
 
-              kmm_free(current);
+              kmm_free(rtrule);
             }
 
           count++;
@@ -331,18 +442,24 @@ int modify_cangw_rule(FAR struct net_driver_s *dev,
                       FAR const struct cangw_rule_s *rule,
                       uint16_t flags)
 {
-  FAR sq_entry_t *entry;
+  FAR struct cangw_rule_s *rtrule;
   int count = 0;
+  int i;
 
   DEBUGASSERT(dev);
 
   netdev_lock(dev);
 
-  sq_for_every(&dev->d_cangw_rules, entry)
+  if (dev->d_cangw_rules == NULL)
     {
-      FAR struct cangw_rule_s *rtrule =
-                              (FAR struct cangw_rule_s *)entry;
+      netdev_unlock(dev);
+      return -ENOENT;
+    }
 
+  hashtable_for_every_entry_n(dev->d_cangw_rules, rtrule, i,
+                              NET_CANFORWARD_HASH_SIZE,
+                              struct cangw_rule_s, node)
+    {
       if (rule == NULL || cangw_rule_match(rtrule, rule))
         {
           rtrule->flags = (rtrule->flags & ~CGW_FLAGS_CAN_DISABLED) |
@@ -383,8 +500,7 @@ int can_forward(FAR struct net_driver_s *dev)
 #else
   FAR struct can_frame *frame = NETLLBUF;
 #endif
-  FAR const sq_entry_t *entry;
-  FAR struct cangw_rule_s *fwdrule;
+  unsigned int bucket;
 
   /* Check if forwarding is enabled on the source device. */
 
@@ -402,35 +518,22 @@ int can_forward(FAR struct net_driver_s *dev)
       return OK;
     }
 
-  /* Search for a valid fwdrule */
-
-  sq_for_every(&dev->d_cangw_rules, entry)
+  if (dev->d_cangw_rules == NULL)
     {
-      fwdrule = (FAR struct cangw_rule_s *)entry;
-
-      /* Skip disabled rules */
-
-      if (fwdrule->flags & CGW_FLAGS_CAN_DISABLED)
-        {
-          continue;
-        }
-
-      switch (fwdrule->gwtype)
-        {
-          case CGW_TYPE_CAN_CAN:
-            if (can_forward_filter(&fwdrule->gw.ccgw.filter, frame->can_id))
-              {
-                can_dev_forward(dev, fwdrule);
-#ifdef CONFIG_NET_STATISTICS
-                g_netstats.cangw.recv++;
-#endif
-              }
-            break;
-
-          default:
-            break;
-        }
+      return OK;
     }
+
+  /* The exact-match bucket of this ID first, then the wildcard bucket.
+   * An extended-ID rule carries CAN_EFF_FLAG in filter.can_id, like the
+   * received frame, so both hash to the same bucket.
+   */
+
+  bucket = HASH(frame->can_id, CONFIG_NET_CANFORWARD_HASH_BITS);
+  can_forward_match_bucket(dev, &dev->d_cangw_rules[bucket],
+                           frame->can_id);
+  bucket = NET_CANFORWARD_WILDCARD_BUCKET;
+  can_forward_match_bucket(dev, &dev->d_cangw_rules[bucket],
+                           frame->can_id);
 
   /* Return success. can_input will return to the network driver with
    * dev->d_len set to the packet size and the network driver will perform
