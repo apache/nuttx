@@ -846,12 +846,6 @@ int host_usbhost_eptrans(struct host_usb_datareq_s *datareq)
         break;
     }
 
-  if (ret != LIBUSB_SUCCESS)
-    {
-      datareq->success = false;
-      host_libusb_fifopush(&dev->completed, datareq);
-    }
-
   return ret;
 }
 
