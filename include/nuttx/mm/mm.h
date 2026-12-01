@@ -332,6 +332,17 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                   size_t heapsize);
 void mm_uninitialize(FAR struct mm_heap_s *heap);
 
+/* Keep the heap whole in the child of fork().  Not with a customized
+ * manager of the user heap.
+ */
+
+#if defined(CONFIG_ARCH_HAVE_FORK) && !defined(CONFIG_MM_CUSTOMIZE_MANAGER) && \
+    !defined(CONFIG_MM_UMM_CUSTOMIZE_MANAGER)
+bool mm_fork_prepare(FAR struct mm_heap_s *heap, FAR pid_t *holder);
+void mm_fork_parent(FAR struct mm_heap_s *heap);
+void mm_fork_child(FAR struct mm_heap_s *heap);
+#endif
+
 /* Functions contained in umm_initialize.c **********************************/
 
 void umm_initialize(FAR void *heap_start, size_t heap_size);

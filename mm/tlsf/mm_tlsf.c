@@ -2140,3 +2140,50 @@ size_t mm_heapfree_largest(FAR struct mm_heap_s *heap)
 {
   return SIZE_MAX;
 }
+
+#if defined(CONFIG_ARCH_HAVE_FORK) && !defined(CONFIG_MM_UMM_CUSTOMIZE_MANAGER)
+/****************************************************************************
+ * Name: mm_fork_prepare, mm_fork_parent and mm_fork_child
+ *
+ * Description:
+ *   fork() copies the heap of the parent.  Another thread of the parent can
+ *   change the heap at that time: then the child gets a heap that is half
+ *   changed, and a lock whose holder is not in the child.  fork() takes the
+ *   lock before the copy (mm_fork_prepare()), releases it after the copy
+ *   (mm_fork_parent()), and makes the copy of the lock in the child free
+ *   (mm_fork_child(), with the address environment of the child selected).
+ *
+ *   mm_fork_prepare() does not wait.  The caller tries again, or copies the
+ *   heap without the lock when a wait would not end.
+ *
+ * Input Parameters:
+ *   heap   - The heap
+ *   holder - mm_fork_prepare(): the holder of the lock when the caller
+ *            does not get it (-1: no holder any more)
+ *
+ * Returned Value:
+ *   mm_fork_prepare(): true if the caller holds the lock now.
+ *
+ ****************************************************************************/
+
+bool mm_fork_prepare(FAR struct mm_heap_s *heap, FAR pid_t *holder)
+{
+  if (nxmutex_trylock(&heap->mm_lock) >= 0)
+    {
+      return true;
+    }
+
+  *holder = nxmutex_get_holder(&heap->mm_lock);
+  return false;
+}
+
+void mm_fork_parent(FAR struct mm_heap_s *heap)
+{
+  mm_unlock(heap);
+}
+
+void mm_fork_child(FAR struct mm_heap_s *heap)
+{
+  nxmutex_init(&heap->mm_lock);
+}
+#endif

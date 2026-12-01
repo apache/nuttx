@@ -36,6 +36,7 @@
 
 #include <nuttx/addrenv.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/mm/mm.h>
 #include <nuttx/queue.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/environ.h>
@@ -45,6 +46,20 @@
 #include "signal/signal.h"
 #include "task/task.h"
 #include "tls/tls.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* fork() holds the heap lock of the parent during the copy (not with a
+ * customized manager of the user heap)
+ */
+
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_HAVE_FORK) && \
+    !defined(CONFIG_MM_CUSTOMIZE_MANAGER) && \
+    !defined(CONFIG_MM_UMM_CUSTOMIZE_MANAGER)
+#  define FORK_HEAP_LOCK 1
+#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -162,6 +177,65 @@ static void fork_inherit_info(FAR struct tcb_s *parent,
 #endif
 }
 
+#ifdef FORK_HEAP_LOCK
+/****************************************************************************
+ * Name: fork_lock_heap
+ *
+ * Description:
+ *   Take the lock of the heap of the parent (the caller) before its address
+ *   environment is copied.  Another thread of the parent can be in malloc()
+ *   or free(): without the lock, the child gets a heap that is half changed
+ *   and a heap lock whose holder is not in the child.
+ *
+ *   The lock is in user memory: do not wait on it, try it again after a
+ *   tick.  Do not wait when the wait would not end: the caller holds the
+ *   lock (a signal handler that interrupted malloc() calls fork()), or the
+ *   holder is not a live thread of the process.  Then the copy goes on
+ *   without the lock, as before.
+ *
+ * Input Parameters:
+ *   locked - Set to true if the caller holds the lock now
+ *
+ * Returned Value:
+ *   Zero (OK) when the copy can go on; -EINTR if the process ends.
+ *
+ ****************************************************************************/
+
+static int fork_lock_heap(FAR bool *locked)
+{
+  FAR struct tcb_s *rtcb = this_task();
+  FAR struct tcb_s *htcb;
+  pid_t holder;
+
+  *locked = false;
+  for (; ; )
+    {
+      if (mm_fork_prepare(USR_HEAP, &holder))
+        {
+          *locked = true;
+          return OK;
+        }
+
+      if (holder >= 0)
+        {
+          htcb = nxsched_get_tcb(holder);
+          if (holder == rtcb->pid || htcb == NULL ||
+              htcb->group != rtcb->group)
+            {
+              return OK;
+            }
+
+          if ((rtcb->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+            {
+              return -EINTR;
+            }
+
+          nxsched_usleep(USEC_PER_TICK);
+        }
+    }
+}
+#endif
+
 /****************************************************************************
  * Name: fork_restore_parent_env
  *
@@ -217,6 +291,9 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
   FAR struct tcb_s *parent;
   FAR struct mm_heap_s *share = NULL;
   FAR struct tcb_s *child;
+#ifdef FORK_HEAP_LOCK
+  bool heaplocked;
+#endif
   FAR char **argv;
   size_t stack_size;
   uint8_t ttype;
@@ -322,7 +399,23 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
            */
 
           fork_inherit_info(parent, child);
+
+#ifdef FORK_HEAP_LOCK
+          /* Hold the heap lock of the parent during the copy */
+
+          ret = fork_lock_heap(&heaplocked);
+          if (ret >= 0)
+            {
+              ret = addrenv_fork(parent, child);
+              if (heaplocked)
+                {
+                  mm_fork_parent(USR_HEAP);
+                }
+            }
+#else
           ret = addrenv_fork(parent, child);
+#endif
+
           if (ret >= 0)
             {
               /* Make the child's address environment current for the rest of
@@ -349,6 +442,15 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
               FAR struct addrenv_s *oldenv;
 
               ret = addrenv_select(child->addrenv_own, &oldenv);
+
+#ifdef FORK_HEAP_LOCK
+              /* The copy of the heap lock: free in the child */
+
+              if (ret >= 0)
+                {
+                  mm_fork_child(USR_HEAP);
+                }
+#endif
             }
         }
 #else
