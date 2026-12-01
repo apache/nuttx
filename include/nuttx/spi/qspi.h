@@ -184,6 +184,7 @@
 #define QSPICMD_IOCTAL        (1 << 8)  /* Bit 8: Instruction on eight lines */
 #define QSPICMD_OCTALIO       (1 << 9)  /* Bit 9: Octal address and data */
 #define QSPICMD_DTR           (1 << 10) /* Bit 10: Double transfer rate */
+#define QSPICMD_IBYTE         (1 << 11) /* Bit 11: One-byte octal instruction */
 
 #define QSPICMD_ISADDRESS(f)  (((f) & QSPICMD_ADDRESS) != 0)
 #define QSPICMD_ISDATA(f)     (((f) & (QSPICMD_READDATA | QSPICMD_WRITEDATA)) != 0)
@@ -194,6 +195,7 @@
 #define QSPICMD_ISIOCTAL(f)   (((f) & QSPICMD_IOCTAL) != 0)
 #define QSPICMD_ISOCTALIO(f)  (((f) & QSPICMD_OCTALIO) != 0)
 #define QSPICMD_ISDTR(f)      (((f) & QSPICMD_DTR) != 0)
+#define QSPICMD_ISIBYTE(f)    (((f) & QSPICMD_IBYTE) != 0)
 
 /****************************************************************************
  * Name: QSPI_MEMORY
@@ -226,6 +228,10 @@
 #define QSPIMEM_IOCTAL        (1 << 8)  /* Bit 8: Instruction on eight lines   */
 #define QSPIMEM_OCTALIO       (1 << 9)  /* Bit 9: Octal address and data       */
 #define QSPIMEM_DTR           (1 << 10) /* Bit 10: Double transfer rate        */
+#define QSPIMEM_IBYTE         (1 << 11) /* Bit 11: One-byte octal instruction  */
+#define QSPIMEM_ISTR          (1 << 12) /* Bit 12: Instruction in STR with DTR */
+#define QSPIMEM_DQS           (1 << 13) /* Bit 13: Data strobe                 */
+#define QSPIMEM_HEXADATA      (1 << 14) /* Bit 14: Data on sixteen lines       */
 
 #define QSPIMEM_ISREAD(f)     (((f) & QSPIMEM_WRITE) == 0)
 #define QSPIMEM_ISWRITE(f)    (((f) & QSPIMEM_WRITE) != 0)
@@ -238,6 +244,10 @@
 #define QSPIMEM_ISIOCTAL(f)   (((f) & QSPIMEM_IOCTAL) != 0)
 #define QSPIMEM_ISOCTALIO(f)  (((f) & QSPIMEM_OCTALIO) != 0)
 #define QSPIMEM_ISDTR(f)      (((f) & QSPIMEM_DTR) != 0)
+#define QSPIMEM_ISIBYTE(f)    (((f) & QSPIMEM_IBYTE) != 0)
+#define QSPIMEM_ISISTR(f)     (((f) & QSPIMEM_ISTR) != 0)
+#define QSPIMEM_ISDQS(f)      (((f) & QSPIMEM_DQS) != 0)
+#define QSPIMEM_ISHEXADATA(f) (((f) & QSPIMEM_HEXADATA) != 0)
 
 #define QSPIMEM_ISRANDOM(f) \
   (((f) & (QSPIMEM_SCRAMBLE|QSPIMEM_RANDOM)) == \
