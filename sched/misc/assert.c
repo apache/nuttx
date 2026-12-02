@@ -908,11 +908,16 @@ static void reset_board(void)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: _assert
+ * Name: nx_assert
+ *
+ * Description:
+ *   The work of _assert().  Kernel code that has a register context calls
+ *   it directly (PANIC_WITH_REGS()).
+ *
  ****************************************************************************/
 
-void _assert(FAR const char *filename, int linenum,
-             FAR const char *msg, FAR void *regs)
+void nx_assert(FAR const char *filename, int linenum,
+               FAR const char *msg, FAR void *regs)
 {
   const bool os_ready = OSINIT_OS_READY();
   FAR struct tcb_s *rtcb = running_task();
@@ -1016,4 +1021,19 @@ void _assert(FAR const char *filename, int linenum,
     {
       spin_unlock_irqrestore_nopreempt(&g_assert_lock, flags);
     }
+}
+
+/****************************************************************************
+ * Name: _assert
+ *
+ * Description:
+ *   Called by __assert().  It takes no register context: the report
+ *   shows the registers that the kernel saves itself.  Kernel code with a
+ *   register context calls nx_assert().
+ *
+ ****************************************************************************/
+
+void _assert(FAR const char *filename, int linenum, FAR const char *msg)
+{
+  nx_assert(filename, linenum, msg, NULL);
 }
