@@ -1,6 +1,8 @@
 /****************************************************************************
  * drivers/timers/rpmsg_boottime.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -235,8 +237,8 @@ void rpmsg_boottime_update_local(FAR struct rpmsg_boottime_client_s *client)
        * drift rate.
        */
 
-      adjustment_ns = client->drift_ppb * CONFIG_CLOCK_ADJTIME_PERIOD_NS /
-                      NSEC_PER_SEC;
+      adjustment_ns = (int64_t)client->drift_ppb *
+                      CONFIG_CLOCK_ADJTIME_PERIOD_NS / NSEC_PER_SEC;
 
       /* Drift estimation ensures local clock runs at same rate as remote.
        *
