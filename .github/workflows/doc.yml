@@ -38,12 +38,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: nuttx
+      - name: Checkout apps repo
+        uses: actions/checkout@v7
+        with:
+          repository: apache/nuttx-apps
+          # A release branch uses the same branch of nuttx-apps.
+          ref: ${{ startsWith(github.base_ref || github.ref_name, 'releases/') && (github.base_ref || github.ref_name) || 'master' }}
+          path: apps
+          # The tags, for "git describe" in the footer of the pages.
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
       - name: Generate Documentation
         run: |
-          cd Documentation/
+          cd nuttx/Documentation/
           sudo apt update
           sudo apt install plantuml
           pip3 install pipenv
@@ -53,5 +64,5 @@ jobs:
         with:
           name: sphinx-docs
           path: |
-            Documentation/_build/html/
-            Documentation/_build/latex/*.pdf
+            nuttx/Documentation/_build/html/
+            nuttx/Documentation/_build/latex/*.pdf
