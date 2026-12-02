@@ -676,7 +676,25 @@ static int mm_lock(FAR struct mm_heap_s *heap)
     }
   else
     {
-      return nxmutex_lock(&heap->mm_lock);
+      int ret;
+
+      /* Not nxmutex_lock(): it retries -ECANCELED, and the end of the
+       * process must end the wait for a heap in user memory (see
+       * mm_malloc()).
+       */
+
+      do
+        {
+          ret = nxsem_wait(&heap->mm_lock.sem);
+        }
+      while (ret == -EINTR);
+
+      if (ret >= 0)
+        {
+          nxmutex_add_backtrace(&heap->mm_lock);
+        }
+
+      return ret;
     }
 }
 
@@ -797,7 +815,12 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
       kasan_register(heapstart, &heapsize);
     }
 
-  DEBUGVERIFY(mm_lock(heap));
+  /* When the lock fails (see mm_malloc()), add nothing */
+
+  if (mm_lock(heap) < 0)
+    {
+      return;
+    }
 
   minfo("Region %d: base=%p size=%zu\n", idx + 1, heapstart, heapsize);
 
@@ -907,10 +930,17 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
           return -EAGAIN;
         }
 
-      /* Extend the heap (region 0) */
+      /* Extend the heap (region 0).  mm_extend() leaves the heap as it is
+       * when the caller cannot take its lock: then the break does not
+       * move.
+       */
 
       bytesize = pgincr << MM_PGSHIFT;
       mm_extend(heap, (FAR void *)allocbase, bytesize, 0);
+      if ((uintptr_t)mm_brkaddr(heap, 0) == brkaddr)
+        {
+          return -EAGAIN;
+        }
     }
 
   if (mem)
@@ -1027,9 +1057,14 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
 #endif
   DEBUGASSERT(mem == heap->mm_heapend[region]);
 
-  /* Take the memory manager mutex */
+  /* Take the memory manager mutex.  When the lock fails (see mm_malloc()),
+   * leave the heap as it is: the break does not move, and sbrk() fails.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return;
+    }
 
   /* Extend the tlsf pool */
 
@@ -1376,10 +1411,14 @@ struct mallinfo mm_mallinfo(FAR struct mm_heap_s *heap)
     {
       /* Retake the mutex for each region to reduce latencies */
 
-      DEBUGVERIFY(mm_lock(heap));
-      tlsf_walk_pool(heap->mm_heapstart[region],
-                     mallinfo_handler, &info);
-      mm_unlock(heap);
+      /* A lock that fails (see mm_malloc()) leaves the region out */
+
+      if (mm_lock(heap) >= 0)
+        {
+          tlsf_walk_pool(heap->mm_heapstart[region],
+                         mallinfo_handler, &info);
+          mm_unlock(heap);
+        }
     }
 #undef region
 
@@ -1426,10 +1465,14 @@ struct mallinfo_task mm_mallinfo_task(FAR struct mm_heap_s *heap,
     {
       /* Retake the mutex for each region to reduce latencies */
 
-      DEBUGVERIFY(mm_lock(heap));
-      tlsf_walk_pool(heap->mm_heapstart[region],
-                     mallinfo_task_handler, &handle);
-      mm_unlock(heap);
+      /* A lock that fails (see mm_malloc()) leaves the region out */
+
+      if (mm_lock(heap) >= 0)
+        {
+          tlsf_walk_pool(heap->mm_heapstart[region],
+                         mallinfo_task_handler, &handle);
+          mm_unlock(heap);
+        }
     }
 #undef region
 
@@ -1542,10 +1585,14 @@ void mm_memdump(FAR struct mm_heap_s *heap,
   for (region = 0; region < heap->mm_nregions; region++)
 #endif
     {
-      DEBUGVERIFY(mm_lock(heap));
-      tlsf_walk_pool(heap->mm_heapstart[region],
-                     memdump_handler, &priv);
-      mm_unlock(heap);
+      /* A lock that fails (see mm_malloc()) leaves the region out */
+
+      if (mm_lock(heap) >= 0)
+        {
+          tlsf_walk_pool(heap->mm_heapstart[region],
+                         memdump_handler, &priv);
+          mm_unlock(heap);
+        }
     }
 #undef region
 
@@ -1630,9 +1677,16 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 
   free_delaylist(heap, false);
 
-  /* Allocate from the tlsf pool */
+  /* Allocate from the tlsf pool.  The wait for the lock of a heap in user
+   * memory ends with ECANCELED when the end of the process cancels the
+   * caller: then there is no memory.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return NULL;
+    }
+
 #ifdef CONFIG_MM_RECORD
   ret = tlsf_malloc(heap->mm_tlsf, size +
                     sizeof(struct memdump_record_s));
@@ -1725,9 +1779,16 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 
   free_delaylist(heap, false);
 
-  /* Allocate from the tlsf pool */
+  /* Allocate from the tlsf pool.  The wait for the lock of a heap in user
+   * memory ends with ECANCELED when the end of the process cancels the
+   * caller: then there is no memory.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return NULL;
+    }
+
 #ifdef CONFIG_MM_RECORD
   ret = tlsf_memalign(heap->mm_tlsf, alignment, size +
                       sizeof(struct memdump_record_s));
@@ -1859,9 +1920,15 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 
   free_delaylist(heap, false);
 
-  /* Allocate from the tlsf pool */
+  /* Allocate from the tlsf pool.  When the lock fails (see mm_malloc()),
+   * the old memory stays as it is.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return NULL;
+    }
+
   oldsize = mm_malloc_size(heap, oldmem);
   heap->mm_curused -= oldsize;
 #ifdef CONFIG_MM_RECORD

@@ -127,7 +127,13 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 #if CONFIG_MM_REGIONS > 1
   int idx;
 
-  DEBUGVERIFY(mm_lock(heap));
+  /* The lock can fail (see mm_malloc()): then add nothing */
+
+  if (mm_lock(heap) < 0)
+    {
+      return;
+    }
+
   kasan_bypass(true);
 
   idx = heap->mm_nregions;
@@ -144,7 +150,14 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 
 #else
 #  define idx 0
-  DEBUGVERIFY(mm_lock(heap));
+
+  /* The lock can fail (see mm_malloc()): then add nothing */
+
+  if (mm_lock(heap) < 0)
+    {
+      return;
+    }
+
   kasan_bypass(true);
 #endif
 

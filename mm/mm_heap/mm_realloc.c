@@ -134,9 +134,15 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
   oldnode = (FAR struct mm_allocnode_s *)
     ((FAR char *)kasan_clear_tag(oldmem) - MM_SIZEOF_ALLOCNODE);
 
-  /* We need to hold the MM mutex while we muck with the nodelist. */
+  /* We need to hold the MM mutex while we muck with the nodelist.  When
+   * the lock fails (see mm_malloc()), the old memory stays as it is.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return NULL;
+    }
+
   kasan_bypass(true);
 
   DEBUGASSERT(MM_NODE_IS_ALLOC(oldnode));

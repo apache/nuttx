@@ -78,9 +78,15 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
   DEBUGASSERT(MM_ALIGN_UP(blockstart) == blockstart);
   DEBUGASSERT(MM_ALIGN_DOWN(blockend) == blockend);
 
-  /* Take the memory manager mutex */
+  /* Take the memory manager mutex.  When the lock fails (see mm_malloc()),
+   * leave the heap as it is: the break does not move, and sbrk() fails.
+   */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      return;
+    }
+
   kasan_bypass(true);
 
   /* Get the terminal node in the old heap.  The block to extend must

@@ -107,10 +107,17 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
           return -EAGAIN;
         }
 
-      /* Extend the heap (region 0) */
+      /* Extend the heap (region 0).  mm_extend() leaves the heap as it is
+       * when the caller cannot take its lock: then the break does not
+       * move.
+       */
 
       bytesize = pgincr << MM_PGSHIFT;
       mm_extend(heap, (FAR void *)allocbase, bytesize, 0);
+      if ((uintptr_t)mm_brkaddr(heap, 0) == brkaddr)
+        {
+          return -EAGAIN;
+        }
     }
 
   if (mem)
