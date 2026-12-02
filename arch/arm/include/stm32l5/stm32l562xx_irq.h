@@ -150,8 +150,8 @@
 #define STM32_IRQ_PKA           (STM32_IRQ_FIRST + 97)  /* 97:  PKA global interrupt */
 #define STM32_IRQ_LPTIM3        (STM32_IRQ_FIRST + 98)  /* 98:  LPTIM3 global interrupt */
 #define STM32_IRQ_SPI3          (STM32_IRQ_FIRST + 99)  /* 99:  SPI3 global interrupt */
-#define STM32_IRQ_I2C4_EV       (STM32_IRQ_FIRST + 100) /* 100: I2C4 event interrupt */
-#define STM32_IRQ_I2C4_ER       (STM32_IRQ_FIRST + 101) /* 101: I2C4 error interrupt */
+#define STM32_IRQ_I2C4_ER       (STM32_IRQ_FIRST + 100) /* 100: I2C4 error interrupt */
+#define STM32_IRQ_I2C4_EV       (STM32_IRQ_FIRST + 101) /* 101: I2C4 event interrupt */
 #define STM32_IRQ_DFSDM1_FLT0   (STM32_IRQ_FIRST + 102) /* 102: DFSDM1 filter 0 global interrupt */
 #define STM32_IRQ_DFSDM1_FLT1   (STM32_IRQ_FIRST + 103) /* 103: DFSDM1 filter 1 global interrupt */
 #define STM32_IRQ_DFSDM1_FLT2   (STM32_IRQ_FIRST + 104) /* 104: DFSDM1 filter 2 global interrupt */
