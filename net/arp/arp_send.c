@@ -93,13 +93,20 @@ static void arp_send_terminate(FAR struct net_driver_s *dev,
 
   /* Wake up the waiting thread */
 
-  nxsem_post(&state->snd_sem);
+  if (!state->snd_async)
+    {
+      nxsem_post(&state->snd_sem);
+    }
 
-  if (state->finish_cb != NULL)
+  if (state->finish_cb != NULL || state->snd_async)
     {
       nxsem_destroy(&state->snd_sem);
       arp_callback_free(dev, state->snd_cb);
-      state->finish_cb(dev, result);
+      if (state->finish_cb != NULL)
+        {
+          state->finish_cb(dev, result);
+        }
+
       mempool_release(&g_arp_send_infos, state);
     }
 }
@@ -174,26 +181,25 @@ static uint32_t arp_send_eventhandler(FAR struct net_driver_s *dev,
  ****************************************************************************/
 
 /****************************************************************************
- * Name: arp_send
+ * Name: arp_send_nonblock
  *
  * Description:
- *   The arp_send() call may be to send an ARP request to resolve an IP
- *   address.  This function first checks if the IP address is already in
- *   ARP table.  If so, then it returns success immediately.
- *
- *   If the requested IP address in not in the ARP table, then this function
- *   will send an ARP request, delay, then check if the IP address is now in
- *   the ARP table.  It will repeat this sequence until either (1) the IP
- *   address mapping is now in the ARP table, or (2) a configurable number
- *   of timeouts occur without receiving the ARP replay.
+ *   The arp_send_nonblock() call checks if the IP address is already in
+ *   the ARP table.  If not, when nonblock is false it blocks sending ARP
+ *   requests until resolved or timed out; when nonblock is true it triggers
+ *   an asynchronous ARP request (unless CONFIG_NET_ARP_SEND_QUEUE is
+ *   enabled, where arp_out() queues the packet) and returns -EAGAIN (or OK
+ *   when queued).
  *
  * Input Parameters:
  *   ipaddr   The IP address to be queried (in network order).
+ *   nonblock True to avoid blocking on address resolution.
  *
  * Returned Value:
- *   Zero (OK) is returned on success and the IP address mapping can now be
- *   found in the ARP table.  On error a negated errno value is returned:
+ *   Zero (OK) is returned on success (or when queued).  On error a negated
+ *   errno value is returned:
  *
+ *     -EAGAIN:       Resolution initiated asynchronously (nonblock == true)
  *     -ENETUNREACH:  No device or router reaches the address, or the
  *                    device went down
  *     -EHOSTUNREACH: The address resolution failed
@@ -204,7 +210,7 @@ static uint32_t arp_send_eventhandler(FAR struct net_driver_s *dev,
  *
  ****************************************************************************/
 
-int arp_send(in_addr_t ipaddr)
+int arp_send_nonblock(in_addr_t ipaddr, bool nonblock)
 {
   FAR struct net_driver_s *dev;
   FAR struct arp_send_info_s *info;
@@ -308,6 +314,66 @@ int arp_send(in_addr_t ipaddr)
       ninfo("ARP not supported on %s, no send!\n", dev->d_ifname);
       return OK;
     }
+
+  /* Fast path: check ARP table under device lock before allocating state */
+
+  netdev_lock(dev);
+  ret = arp_find(ipaddr, NULL, dev);
+  if (ret >= 0)
+    {
+      netdev_unlock(dev);
+      return OK;
+    }
+
+  if (ret == -ENETUNREACH)
+    {
+      netdev_unlock(dev);
+      return -EHOSTUNREACH;
+    }
+
+  if (nonblock)
+    {
+#ifdef CONFIG_NET_ARP_SEND_QUEUE
+      netdev_unlock(dev);
+      return OK;
+#else
+      if (ret != -EINPROGRESS)
+        {
+          info = mempool_allocate(&g_arp_send_infos, 0);
+          if (info != NULL)
+            {
+              memset(info, 0, sizeof(*info));
+              state = &info->state;
+              state->snd_cb = arp_callback_alloc(dev);
+              if (state->snd_cb != NULL)
+                {
+                  nxsem_init(&state->snd_sem, 0, 0);
+                  state->snd_ipaddr = ipaddr;
+                  strlcpy((FAR char *)state->snd_ifname,
+                          (FAR const char *)dev->d_ifname, IFNAMSIZ);
+                  state->snd_cb->flags = (ARP_POLL | NETDEV_DOWN);
+                  state->snd_cb->priv  = (FAR void *)state;
+                  state->snd_cb->event = arp_send_eventhandler;
+                  state->snd_async     = true;
+
+                  arp_update(dev, ipaddr, NULL, 0);
+                  netdev_txnotify_dev(dev, ARP_POLL);
+                }
+              else
+                {
+                  mempool_release(&g_arp_send_infos, info);
+                }
+            }
+        }
+
+      netdev_unlock(dev);
+      return -EAGAIN;
+#endif
+    }
+
+  /* Release device lock before blocking mempool_allocate() */
+
+  netdev_unlock(dev);
 
   /* Allocate resources to receive a callback.  This and the following
    * initialization is performed with the network lock because we don't
@@ -487,6 +553,30 @@ timeout:
   netdev_unlock(dev);
   mempool_release(&g_arp_send_infos, info);
   return ret;
+}
+
+/****************************************************************************
+ * Name: arp_send
+ *
+ * Description:
+ *   The arp_send() call may be to send an ARP request to resolve an IP
+ *   address.  This is a blocking wrapper around arp_send_nonblock().
+ *
+ * Input Parameters:
+ *   ipaddr   The IP address to be queried (in network order).
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success and the IP address mapping can now be
+ *   found in the ARP table.  On error a negated errno value is returned.
+ *
+ * Assumptions:
+ *   This function is called from the normal tasking context.
+ *
+ ****************************************************************************/
+
+int arp_send(in_addr_t ipaddr)
+{
+  return arp_send_nonblock(ipaddr, false);
 }
 
 /****************************************************************************

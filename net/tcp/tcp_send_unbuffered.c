@@ -535,12 +535,15 @@ ssize_t psock_tcp_send(FAR struct socket *psock,
   /* Make sure that we have the IP address mapping */
 
 #if defined(CONFIG_NET_ARP_SEND) || defined(CONFIG_NET_ICMPv6_NEIGHBOR)
+  bool nonblock = _SS_ISNONBLOCK(conn->sconn.s_flags) ||
+                  (flags & MSG_DONTWAIT) != 0;
+
 #ifdef CONFIG_NET_ARP_SEND
   if (psock->s_domain == PF_INET)
     {
       /* Make sure that the IP address mapping is in the ARP table */
 
-      ret = arp_send(conn->u.ipv4.raddr);
+      ret = arp_send_nonblock(conn->u.ipv4.raddr, nonblock);
     }
 #endif /* CONFIG_NET_ARP_SEND */
 
@@ -549,7 +552,7 @@ ssize_t psock_tcp_send(FAR struct socket *psock,
     {
       /* Make sure that the IP address mapping is in the Neighbor Table */
 
-      ret = icmpv6_neighbor(NULL, conn->u.ipv6.raddr);
+      ret = icmpv6_neighbor_nonblock(NULL, conn->u.ipv6.raddr, nonblock);
     }
 #endif /* CONFIG_NET_ICMPv6_NEIGHBOR */
 

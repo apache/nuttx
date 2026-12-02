@@ -139,6 +139,7 @@ struct arp_send_s
   sem_t     snd_sem;                   /* Used to wake up the waiting thread */
   uint8_t   snd_retries;               /* Retry count */
   volatile bool snd_sent;              /* True: if request sent */
+  bool      snd_async;                 /* True: fire-and-forget async request */
   uint8_t   snd_ifname[IFNAMSIZ];      /* Interface name */
   int16_t   snd_result;                /* The result of the send operation */
   in_addr_t snd_ipaddr;                /* The IP address to be queried */
@@ -283,8 +284,10 @@ void arp_out(FAR struct net_driver_s *dev);
 
 #ifdef CONFIG_NET_ARP_SEND
 int arp_send(in_addr_t ipaddr);
+int arp_send_nonblock(in_addr_t ipaddr, bool nonblock);
 #else
 #  define arp_send(i) (0)
+#  define arp_send_nonblock(i,n) (0)
 #endif
 
 /****************************************************************************
@@ -653,6 +656,7 @@ int arp_queue_iob(FAR struct net_driver_s *dev, in_addr_t ipaddr,
 #  define arp_ipin(dev)
 #  define arp_out(dev)
 #  define arp_send(i) (0)
+#  define arp_send_nonblock(i,n) (0)
 #  define arp_poll(d,c) (0)
 #  define arp_wait_setup(i,n)
 #  define arp_wait_cancel(n) (0)

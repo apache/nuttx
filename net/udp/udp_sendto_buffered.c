@@ -665,6 +665,9 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
       return -EDESTADDRREQ;
     }
 
+  nonblock = _SS_ISNONBLOCK(conn->sconn.s_flags) ||
+                            (flags & MSG_DONTWAIT) != 0;
+
 #if defined(CONFIG_NET_ARP_SEND) || defined(CONFIG_NET_ICMPv6_NEIGHBOR)
 #ifdef CONFIG_NET_ARP_SEND
   /* Assure the IPv4 destination address maps to a valid MAC address in
@@ -703,7 +706,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
       if (!net_ipv4addr_cmp(destipaddr, INADDR_ANY))
         {
-          ret = arp_send(destipaddr);
+          ret = arp_send_nonblock(destipaddr, nonblock);
         }
     }
 #endif /* CONFIG_NET_ARP_SEND */
@@ -745,7 +748,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
       if (!net_ipv6addr_cmp(destipaddr, g_ipv6_unspecaddr))
         {
-          ret = icmpv6_neighbor(NULL, destipaddr);
+          ret = icmpv6_neighbor_nonblock(NULL, destipaddr, nonblock);
         }
     }
 #endif /* CONFIG_NET_ICMPv6_NEIGHBOR */
@@ -759,8 +762,6 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
     }
 #endif /* CONFIG_NET_ARP_SEND || CONFIG_NET_ICMPv6_NEIGHBOR */
 
-  nonblock = _SS_ISNONBLOCK(conn->sconn.s_flags) ||
-                            (flags & MSG_DONTWAIT) != 0;
   start    = clock_systime_ticks();
   timeout  = _SO_TIMEOUT(conn->sconn.s_sndtimeo);
 

@@ -33,6 +33,7 @@
 #include <netinet/in.h>
 #include <net/if.h>
 
+#include <nuttx/kmalloc.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
@@ -63,6 +64,7 @@ struct icmpv6_neighbor_s
   sem_t snd_sem;                       /* Used to wake up the waiting thread */
   uint8_t snd_retries;                 /* Retry count */
   volatile bool snd_sent;              /* True: if request sent */
+  bool snd_async;                      /* True: fire-and-forget async request */
   uint8_t snd_ifname[IFNAMSIZ];        /* Interface name */
   net_ipv6addr_t snd_ipaddr;           /* The IPv6 address to be queried */
 };
@@ -90,6 +92,22 @@ static uint32_t icmpv6_neighbor_eventhandler(FAR struct net_driver_s *dev,
                   (FAR const char *)state->snd_ifname, IFNAMSIZ) != 0)
         {
           /* No... pass on this one and wait for the device that we want */
+
+          return flags;
+        }
+
+      /* Check if the network is still up */
+
+      if ((flags & NETDEV_DOWN) != 0)
+        {
+          if (state->snd_async)
+            {
+              state->snd_cb->flags = 0;
+              state->snd_cb->priv  = NULL;
+              state->snd_cb->event = NULL;
+              devif_dev_callback_free(dev, state->snd_cb);
+              kmm_free(state);
+            }
 
           return flags;
         }
@@ -130,14 +148,23 @@ static uint32_t icmpv6_neighbor_eventhandler(FAR struct net_driver_s *dev,
 
       /* Don't allow any further call backs. */
 
-      state->snd_sent         = true;
       state->snd_cb->flags    = 0;
       state->snd_cb->priv     = NULL;
       state->snd_cb->event    = NULL;
 
-      /* Wake up the waiting thread */
+      if (state->snd_async)
+        {
+          devif_dev_callback_free(dev, state->snd_cb);
+          kmm_free(state);
+        }
+      else
+        {
+          state->snd_sent     = true;
 
-      nxsem_post(&state->snd_sem);
+          /* Wake up the waiting thread */
+
+          nxsem_post(&state->snd_sem);
+        }
     }
 
   return flags;
@@ -182,8 +209,9 @@ static uint32_t icmpv6_neighbor_eventhandler(FAR struct net_driver_s *dev,
  *
  ****************************************************************************/
 
-int icmpv6_neighbor(FAR struct net_driver_s *dev,
-                    const net_ipv6addr_t ipaddr)
+int icmpv6_neighbor_nonblock(FAR struct net_driver_s *dev,
+                             const net_ipv6addr_t ipaddr,
+                             bool nonblock)
 {
   struct icmpv6_notify_s notify;
   struct icmpv6_neighbor_s state;
@@ -274,12 +302,54 @@ int icmpv6_neighbor(FAR struct net_driver_s *dev,
       return -ENETUNREACH;
     }
 
+  /* Fast path: check Neighbor Table under device lock before allocating
+   * callback or semaphore resources.
+   */
+
+  netdev_lock(dev);
+  if (neighbor_lookup(lookup, NULL) >= 0)
+    {
+      netdev_unlock(dev);
+      return OK;
+    }
+
+  if (nonblock)
+    {
+      FAR struct icmpv6_neighbor_s *astate;
+
+      astate = kmm_zalloc(sizeof(*astate));
+      if (astate != NULL)
+        {
+          astate->snd_cb = devif_callback_alloc(dev,
+                                                &dev->d_conncb,
+                                                &dev->d_conncb_tail);
+          if (astate->snd_cb != NULL)
+            {
+              astate->snd_async = true;
+              net_ipv6addr_copy(astate->snd_ipaddr, lookup);
+              strlcpy((FAR char *)astate->snd_ifname,
+                      (FAR const char *)dev->d_ifname, IFNAMSIZ);
+              astate->snd_cb->flags = (ICMPv6_POLL | NETDEV_DOWN);
+              astate->snd_cb->priv  = (FAR void *)astate;
+              astate->snd_cb->event = icmpv6_neighbor_eventhandler;
+
+              netdev_txnotify_dev(dev, ICMPv6_POLL);
+            }
+          else
+            {
+              kmm_free(astate);
+            }
+        }
+
+      netdev_unlock(dev);
+      return -EAGAIN;
+    }
+
   /* Allocate resources to receive a callback.  This and the following
    * initialization is performed with the network lock because we don't
    * want anything to happen until we are ready.
    */
 
-  netdev_lock(dev);
   state.snd_cb = devif_callback_alloc((dev),
                                       &(dev)->d_conncb,
                                       &(dev)->d_conncb_tail);
@@ -293,6 +363,7 @@ int icmpv6_neighbor(FAR struct net_driver_s *dev,
   nxsem_init(&state.snd_sem, 0, 0);        /* Doesn't really fail */
 
   state.snd_retries = 0;                       /* No retries yet */
+  state.snd_async   = false;                   /* Blocking solicitation */
   net_ipv6addr_copy(state.snd_ipaddr, lookup); /* IP address to query */
 
   /* Remember the routing device name */
@@ -385,6 +456,20 @@ errout_with_lock:
 
 errout:
   return ret;
+}
+
+/****************************************************************************
+ * Name: icmpv6_neighbor
+ *
+ * Description:
+ *   Blocking wrapper around icmpv6_neighbor_nonblock().
+ *
+ ****************************************************************************/
+
+int icmpv6_neighbor(FAR struct net_driver_s *dev,
+                    const net_ipv6addr_t ipaddr)
+{
+  return icmpv6_neighbor_nonblock(dev, ipaddr, false);
 }
 
 #endif /* CONFIG_NET_ICMPv6_NEIGHBOR */
