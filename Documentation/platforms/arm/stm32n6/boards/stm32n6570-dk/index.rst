@@ -191,7 +191,9 @@ PC8 releases the sensor reset.  The DCMIPP converts the raw frames to RGB565
 and scales them, cropping their centre to the aspect ratio of the requested
 size, with automatic exposure (``CONFIG_STM32_DCMIPP_AE``) and
 white balance (``CONFIG_STM32_DCMIPP_AWB``), switched off with
-``V4L2_CID_EXPOSURE_AUTO`` and ``V4L2_CID_AUTO_WHITE_BALANCE``.  In manual
+``V4L2_CID_EXPOSURE_AUTO`` and ``V4L2_CID_AUTO_WHITE_BALANCE``.  The
+automatic exposure sets the exposure time, then ``V4L2_CID_ANALOGUE_GAIN``,
+then ``V4L2_CID_DIGITAL_GAIN`` if the sensor has it.  In manual
 mode the gain is set with ``V4L2_CID_GAIN`` or ``V4L2_CID_ANALOGUE_GAIN``.
 The board registers ``/dev/video``.  For frames that only go to another bus
 master, ``CONFIG_STM32_DCMIPP_PIPE1_CPU`` can be disabled: the driver then
