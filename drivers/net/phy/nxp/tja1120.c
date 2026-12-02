@@ -37,7 +37,6 @@
 #include <nuttx/signal.h>
 #include <nuttx/net/phy.h>
 #include <nuttx/net/mii.h>
-#include <nuttx/net/nxp_phy.h>
 #include <nuttx/ethtool.h>
 
 #include "phy.h"

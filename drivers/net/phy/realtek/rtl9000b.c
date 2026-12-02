@@ -33,7 +33,6 @@
 
 #include <nuttx/net/phy.h>
 #include <nuttx/net/mii.h>
-#include <nuttx/net/realtek_phy.h>
 #include <nuttx/ethtool.h>
 
 #include "phy.h"

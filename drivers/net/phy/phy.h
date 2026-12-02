@@ -158,6 +158,24 @@ int genphy_read_status(FAR struct phy_device_s *phydev);
 int genphy_config_power(FAR struct phy_device_s *phydev, bool enable);
 int genphy_soft_reset(FAR struct phy_device_s *phydev);
 
+/* Vendor PHY driver registration helpers.  Each vendor driver under
+ * drivers/net/phy implements its own xxx_register() to publish its
+ * phy_driver_s table via phy_driver_register().  These are internal to the
+ * phylib core and its vendor drivers; board/MAC code registers vendor
+ * drivers through phy_initialize() (see include/nuttx/net/phy.h) rather than
+ * calling them directly.
+ */
+
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8221B
+int rtl8221b_register(void);
+#endif
+#ifdef CONFIG_NET_PHY_REALTEK_RTL9000B
+int rtl9000b_register(void);
+#endif
+#ifdef CONFIG_NET_PHY_NXP_TJA1120
+int tja1120_register(void);
+#endif
+
 /* PHY register utilities (phy_access.c).  Internal to the phylib core and
  * the vendor PHY drivers under drivers/net/phy; not part of the public API.
  */
