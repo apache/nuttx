@@ -281,7 +281,7 @@
 #    define STM32_I2C4_FREQUENCY  STM32_I2C_KERCLK
 #  endif
 
-#elif defined(CONFIG_ARCH_CHIP_STM32L5)
+#elif defined(CONFIG_ARCH_CHIP_STM32L5) || defined(CONFIG_ARCH_CHIP_STM32C5)
 
 /* I2CnSEL stays PCLK1 (reset value) */
 
