@@ -190,15 +190,15 @@ static void sock_nonblock(int socket, int enable)
 
   if (enable)
     {
-      host_uninterruptible_no_return(fcntl, socket,
-                                     F_SETFL,
-                                     flags | O_NONBLOCK);
+      host_uninterruptible(fcntl, socket,
+                           F_SETFL,
+                           flags | O_NONBLOCK);
     }
   else
     {
-      host_uninterruptible_no_return(fcntl, socket,
-                                     F_SETFL,
-                                     flags & ~O_NONBLOCK);
+      host_uninterruptible(fcntl, socket,
+                           F_SETFL,
+                           flags & ~O_NONBLOCK);
     }
 }
 
@@ -441,8 +441,8 @@ int host_usrsock_socket(int domain, int type, int protocol)
    * nuttx exits unexpectedly.
    */
 
-  host_uninterruptible_no_return(setsockopt, ret, SOL_SOCKET, SO_REUSEADDR,
-                                 &opt, sizeof(opt));
+  host_uninterruptible(setsockopt, ret, SOL_SOCKET, SO_REUSEADDR,
+                       &opt, sizeof(opt));
 
   sock_nonblock(ret, true);
   host_usrsock_set_fd(ret, &g_active_read_fds);

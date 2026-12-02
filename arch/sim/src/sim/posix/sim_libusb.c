@@ -208,10 +208,10 @@ static void host_libusb_ep0transfer_cb(struct libusb_transfer *transfer)
       datareq->success = false;
     }
 
-  host_uninterruptible_no_return(free, buffer - LIBUSB_CONTROL_SETUP_SIZE);
+  host_uninterruptible(free, buffer - LIBUSB_CONTROL_SETUP_SIZE);
 
   host_libusb_fifopush(&dev->completed, datareq);
-  host_uninterruptible_no_return(libusb_free_transfer, transfer);
+  host_uninterruptible(libusb_free_transfer, transfer);
 }
 
 static void host_libusb_bulktransfer_cb(struct libusb_transfer *transfer)
@@ -243,12 +243,12 @@ static void host_libusb_bulktransfer_cb(struct libusb_transfer *transfer)
       goto transfer_end;
     }
 
-  host_uninterruptible_no_return(libusb_fill_bulk_transfer,
-                                 transfer, dev->handle, datareq->addr,
-                                 datareq->data + datareq->xfer,
-                                 datareq->len - datareq->xfer,
-                                 host_libusb_bulktransfer_cb,
-                                 datareq, 0);
+  host_uninterruptible(libusb_fill_bulk_transfer,
+                       transfer, dev->handle, datareq->addr,
+                       datareq->data + datareq->xfer,
+                       datareq->len - datareq->xfer,
+                       host_libusb_bulktransfer_cb,
+                       datareq, 0);
   if (host_uninterruptible(libusb_submit_transfer, transfer) !=
       LIBUSB_SUCCESS)
     {
@@ -260,7 +260,7 @@ static void host_libusb_bulktransfer_cb(struct libusb_transfer *transfer)
 
 transfer_end:
   host_libusb_fifopush(&dev->completed, datareq);
-  host_uninterruptible_no_return(libusb_free_transfer, transfer);
+  host_uninterruptible(libusb_free_transfer, transfer);
 }
 
 static void host_libusb_inttransfer_cb(struct libusb_transfer *transfer)
@@ -289,7 +289,7 @@ static void host_libusb_inttransfer_cb(struct libusb_transfer *transfer)
     }
 
   host_libusb_fifopush(&dev->completed, datareq);
-  host_uninterruptible_no_return(libusb_free_transfer, transfer);
+  host_uninterruptible(libusb_free_transfer, transfer);
 }
 
 #ifndef CONFIG_USBHOST_ISOC_DISABLE
@@ -347,7 +347,7 @@ static void host_libusb_isotransfer_cb(struct libusb_transfer *transfer)
 
   host_libusb_fifopush(&dev->completed, datareq);
 
-  host_uninterruptible_no_return(libusb_free_transfer, transfer);
+  host_uninterruptible(libusb_free_transfer, transfer);
 }
 #endif
 
@@ -376,10 +376,10 @@ static int host_libusb_ep0submit(struct host_libusb_hostdev_s *dev,
       return LIBUSB_ERROR_NO_MEM;
     }
 
-  host_uninterruptible_no_return(libusb_fill_control_setup,
-                                 buffer, ctrlreq->bRequestType,
-                                 ctrlreq->bRequest, ctrlreq->wValue,
-                                 ctrlreq->wIndex, ctrlreq->wLength);
+  host_uninterruptible(libusb_fill_control_setup,
+                       buffer, ctrlreq->bRequestType,
+                       ctrlreq->bRequest, ctrlreq->wValue,
+                       ctrlreq->wIndex, ctrlreq->wLength);
 
   /* An OUT transfer carries the payload the class driver handed over */
 
@@ -398,10 +398,10 @@ static int host_libusb_ep0submit(struct host_libusb_hostdev_s *dev,
       goto err_with_buffer;
     }
 
-  host_uninterruptible_no_return(libusb_fill_control_transfer,
-                                 transfer, dev->handle, buffer,
-                                 host_libusb_ep0transfer_cb,
-                                 datareq, timeout);
+  host_uninterruptible(libusb_fill_control_transfer,
+                       transfer, dev->handle, buffer,
+                       host_libusb_ep0transfer_cb,
+                       datareq, timeout);
 
   ret = host_uninterruptible(libusb_submit_transfer, transfer);
   if (ret != LIBUSB_SUCCESS)
@@ -412,10 +412,10 @@ static int host_libusb_ep0submit(struct host_libusb_hostdev_s *dev,
   return LIBUSB_SUCCESS;
 
 err_with_transfer:
-  host_uninterruptible_no_return(libusb_free_transfer, transfer);
+  host_uninterruptible(libusb_free_transfer, transfer);
 
 err_with_buffer:
-  host_uninterruptible_no_return(free, buffer);
+  host_uninterruptible(free, buffer);
 
   return ret;
 }
@@ -525,14 +525,14 @@ static int host_libusb_ep0outhandle(struct host_libusb_hostdev_s *dev,
                 }
             }
 
-          host_uninterruptible_no_return(libusb_free_config_descriptor,
-                                         config);
+          host_uninterruptible(libusb_free_config_descriptor,
+                               config);
           ret = LIBUSB_SUCCESS;
         }
         break;
       case USB_REQ_SET_INTERFACE:
-        host_uninterruptible_no_return(libusb_claim_interface, dev->handle,
-                                       ctrlreq->wIndex);
+        host_uninterruptible(libusb_claim_interface, dev->handle,
+                             ctrlreq->wIndex);
         ret = host_uninterruptible(libusb_set_interface_alt_setting,
                                    dev->handle, ctrlreq->wIndex,
                                    ctrlreq->wValue);
@@ -565,15 +565,15 @@ host_libusb_bulktransfer(struct host_libusb_hostdev_s *dev, uint8_t addr,
       return LIBUSB_ERROR_NO_MEM;
     }
 
-  host_uninterruptible_no_return(libusb_fill_bulk_transfer,
-                                 transfer, dev->handle, addr,
-                                 datareq->data, datareq->len,
-                                 host_libusb_bulktransfer_cb,
-                                 datareq, 0);
+  host_uninterruptible(libusb_fill_bulk_transfer,
+                       transfer, dev->handle, addr,
+                       datareq->data, datareq->len,
+                       host_libusb_bulktransfer_cb,
+                       datareq, 0);
   ret = host_uninterruptible(libusb_submit_transfer, transfer);
   if (ret != LIBUSB_SUCCESS)
     {
-      host_uninterruptible_no_return(libusb_free_transfer, transfer);
+      host_uninterruptible(libusb_free_transfer, transfer);
     }
 
   return ret;
@@ -594,15 +594,15 @@ host_libusb_inttransfer(struct host_libusb_hostdev_s *dev, uint8_t addr,
       return LIBUSB_ERROR_NO_MEM;
     }
 
-  host_uninterruptible_no_return(libusb_fill_interrupt_transfer,
-                                 transfer, dev->handle, addr,
-                                 datareq->data, datareq->len,
-                                 host_libusb_inttransfer_cb,
-                                 datareq, 0);
+  host_uninterruptible(libusb_fill_interrupt_transfer,
+                       transfer, dev->handle, addr,
+                       datareq->data, datareq->len,
+                       host_libusb_inttransfer_cb,
+                       datareq, 0);
   ret = host_uninterruptible(libusb_submit_transfer, transfer);
   if (ret != LIBUSB_SUCCESS)
     {
-      host_uninterruptible_no_return(libusb_free_transfer, transfer);
+      host_uninterruptible(libusb_free_transfer, transfer);
     }
 
   return ret;
@@ -629,18 +629,18 @@ host_libusb_isotransfer(struct host_libusb_hostdev_s *dev, uint8_t addr,
       return LIBUSB_ERROR_NO_MEM;
     }
 
-  host_uninterruptible_no_return(libusb_fill_iso_transfer,
-                                 transfer, dev->handle, addr,
-                                 datareq->data, datareq->len,
-                                 num_iso_pack, host_libusb_isotransfer_cb,
-                                 datareq, 0);
-  host_uninterruptible_no_return(libusb_set_iso_packet_lengths,
-                                 transfer, max_packet_size);
+  host_uninterruptible(libusb_fill_iso_transfer,
+                       transfer, dev->handle, addr,
+                       datareq->data, datareq->len,
+                       num_iso_pack, host_libusb_isotransfer_cb,
+                       datareq, 0);
+  host_uninterruptible(libusb_set_iso_packet_lengths,
+                       transfer, max_packet_size);
 
   ret = host_uninterruptible(libusb_submit_transfer, transfer);
   if (ret != LIBUSB_SUCCESS)
     {
-      host_uninterruptible_no_return(libusb_free_transfer, transfer);
+      host_uninterruptible(libusb_free_transfer, transfer);
     }
 
   return ret;
@@ -651,8 +651,8 @@ static void *host_libusb_event_handle(void *arg)
 {
   while (1)
     {
-      host_uninterruptible_no_return(libusb_handle_events,
-                                     g_libusb_context);
+      host_uninterruptible(libusb_handle_events,
+                           g_libusb_context);
     }
 
   return NULL;
@@ -699,7 +699,7 @@ static bool host_libusb_matchclass(libusb_device *dev,
         }
     }
 
-  host_uninterruptible_no_return(libusb_free_config_descriptor, config);
+  host_uninterruptible(libusb_free_config_descriptor, config);
   return match;
 }
 #endif
@@ -752,8 +752,8 @@ static bool host_libusb_connectdevice(void)
         }
     }
 
-  host_uninterruptible_no_return(libusb_free_device_list,
-                                 g_libusb_dev_list, 1);
+  host_uninterruptible(libusb_free_device_list,
+                       g_libusb_dev_list, 1);
   g_libusb_dev_list = NULL;
   return false;
 }
@@ -930,25 +930,25 @@ void host_usbhost_close(void)
         {
           if (dev->config_desc[i])
             {
-              host_uninterruptible_no_return(libusb_free_config_descriptor,
-                                             dev->config_desc[i]);
+              host_uninterruptible(libusb_free_config_descriptor,
+                                   dev->config_desc[i]);
             }
         }
 
-      host_uninterruptible_no_return(free, dev->config_desc);
+      host_uninterruptible(free, dev->config_desc);
       dev->config_desc = NULL;
     }
 
   if (dev->handle)
     {
-      host_uninterruptible_no_return(libusb_close, dev->handle);
+      host_uninterruptible(libusb_close, dev->handle);
       dev->handle = NULL;
     }
 
   if (g_libusb_dev_list)
     {
-      host_uninterruptible_no_return(libusb_free_device_list,
-                                     g_libusb_dev_list, 1);
+      host_uninterruptible(libusb_free_device_list,
+                           g_libusb_dev_list, 1);
       g_libusb_dev_list = NULL;
     }
 }
