@@ -989,7 +989,7 @@ DMA           to be done    not supported
 EXTI          to be done    arch/arm/src/stm32wl5/stm32wl5_exti_gpio.c
 FLASH         to be done    arch/arm/src/stm32wl5/stm32wl5_flash.c    
 GPIO          to be done    arch/arm/src/stm32wl5/stm32wl5_gpio.c     
-I2C           to be done    not supported                             
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IPCC          to be done    arch/arm/src/stm32wl5/stm32wl5_ipcc.c     
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
