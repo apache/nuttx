@@ -35,4 +35,6 @@ target_sources(
           lib_ttynamer.c
           lib_tcgetpgrp.c
           lib_tcsetpgrp.c
-          lib_tcgetsid.c)
+          lib_tcgetsid.c
+          lib_tcgetwinsize.c
+          lib_tcsetwinsize.c)
