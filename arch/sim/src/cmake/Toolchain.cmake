@@ -211,6 +211,8 @@ if(NOT WIN32)
     -ffunction-sections
     -fdata-sections
     -Wall
+    -Werror
+    -Wno-cpp
     -Wshadow
     -Wundef
     -Wno-attributes
