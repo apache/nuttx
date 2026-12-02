@@ -3,6 +3,21 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
  * USB Video Class (UVC) 1.1 Gadget Driver for NuttX
  * Bulk transport, uncompressed YUY2, QVGA (320x240)
  *
@@ -507,12 +522,20 @@ static void uvc_wrreq_callback(FAR struct usbdev_ep_s *ep,
           uerr("UVC bulk IN xfer failed: %d\n", req->result);
         }
 
-      wrcontainer = (FAR struct uvc_wrreq_s *)req->priv;
       flags = enter_critical_section();
-      sq_addlast((FAR sq_entry_t *)wrcontainer, &priv->wrfree);
+      wrcontainer = (FAR struct uvc_wrreq_s *)req->priv;
+      if (wrcontainer != NULL)
+        {
+          req->priv = NULL;
+          sq_addlast((FAR sq_entry_t *)wrcontainer, &priv->wrfree);
+        }
+
       leave_critical_section(flags);
 
-      nxsem_post(&priv->wrsem);
+      if (wrcontainer != NULL)
+        {
+          nxsem_post(&priv->wrsem);
+        }
     }
 }
 
@@ -930,7 +953,7 @@ static int uvc_bind(FAR struct usbdevclass_driver_s *driver,
         }
 
       req->callback = uvc_wrreq_callback;
-      req->priv     = &priv->wrreqs[i];
+      req->priv     = NULL;
       priv->wrreqs[i].req = req;
       sq_addlast((FAR sq_entry_t *)&priv->wrreqs[i], &priv->wrfree);
       priv->nwralloc++;
@@ -1419,13 +1442,19 @@ static ssize_t uvc_write(FAR struct file *filep,
       memcpy(req->buf + UVC_PAYLOAD_HEADER_LEN, buffer + offset, chunk);
       req->len = chunk + UVC_PAYLOAD_HEADER_LEN;
 
+      req->priv = wrcontainer;
       ret = EP_SUBMIT(priv->epbulkin, req);
       if (ret < 0)
         {
-          /* Return request to pool */
+          /* Return request to pool if not already returned by abort */
 
           flags = enter_critical_section();
-          sq_addlast((FAR sq_entry_t *)wrcontainer, &priv->wrfree);
+          if (req->priv != NULL)
+            {
+              req->priv = NULL;
+              sq_addlast((FAR sq_entry_t *)wrcontainer, &priv->wrfree);
+            }
+
           leave_critical_section(flags);
 
           if (ret == -ESHUTDOWN)
