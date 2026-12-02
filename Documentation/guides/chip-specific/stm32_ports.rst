@@ -783,7 +783,7 @@ FLASH         to be done    arch/arm/src/stm32l5/stm32l5_flash.c
 GPIO          to be done    arch/arm/src/stm32l5/stm32l5_gpio.c     
 GTZC          to be done    not supported                           
 HASH          to be done    not supported                           
-I2C           to be done    not supported                           
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
 OCTOSPI       to be done    not supported                           
