@@ -33,25 +33,25 @@ libs$(DELIM)libbuiltin$(DELIM)libkbuiltin$(LIBEXT): pass2dep
 staging$(DELIM)libkbuiltin$(LIBEXT): libs$(DELIM)libbuiltin$(DELIM)libkbuiltin$(LIBEXT)
 	$(Q) $(call INSTALL_LIB,$<,$@)
 
-libs$(DELIM)libc$(DELIM)libkc$(LIBEXT): pass2dep
+libs$(DELIM)libc$(DELIM)libkc$(LIBEXT): pass1dep pass2dep
 	$(Q) $(MAKE) -C libs$(DELIM)libc libkc$(LIBEXT) BINDIR=kbin EXTRAFLAGS="$(KDEFINE) $(EXTRAFLAGS)"
 
 staging$(DELIM)libkc$(LIBEXT): libs$(DELIM)libc$(DELIM)libkc$(LIBEXT)
 	$(Q) $(call INSTALL_LIB,$<,$@)
 
-libs$(DELIM)libm$(DELIM)libkm$(LIBEXT): pass2dep
+libs$(DELIM)libm$(DELIM)libkm$(LIBEXT): pass1dep pass2dep
 	$(Q) $(MAKE) -C libs$(DELIM)libm libkm$(LIBEXT) BINDIR=kbin EXTRAFLAGS="$(KDEFINE) $(EXTRAFLAGS)"
 
 staging$(DELIM)libkm$(LIBEXT): libs$(DELIM)libm$(DELIM)libkm$(LIBEXT)
 	$(Q) $(call INSTALL_LIB,$<,$@)
 
-libs$(DELIM)libnx$(DELIM)libknx$(LIBEXT): pass2dep
+libs$(DELIM)libnx$(DELIM)libknx$(LIBEXT): pass1dep pass2dep
 	$(Q) $(MAKE) -C libs$(DELIM)libnx libknx$(LIBEXT) BINDIR=kbin EXTRAFLAGS="$(KDEFINE) $(EXTRAFLAGS)"
 
 staging$(DELIM)libknx$(LIBEXT): libs$(DELIM)libnx$(DELIM)libknx$(LIBEXT)
 	$(Q) $(call INSTALL_LIB,$<,$@)
 
-mm$(DELIM)libkmm$(LIBEXT): pass2dep
+mm$(DELIM)libkmm$(LIBEXT): pass1dep pass2dep
 	$(Q) $(MAKE) -C mm libkmm$(LIBEXT) BINDIR=kbin EXTRAFLAGS="$(KDEFINE) $(EXTRAFLAGS)"
 
 staging$(DELIM)libkmm$(LIBEXT): mm$(DELIM)libkmm$(LIBEXT)
@@ -153,7 +153,7 @@ openamp$(DELIM)libopenamp$(LIBEXT): pass2dep
 staging$(DELIM)libopenamp$(LIBEXT): openamp$(DELIM)libopenamp$(LIBEXT)
 	$(Q) $(call INSTALL_LIB,$<,$@)
 
-syscall$(DELIM)libstubs$(LIBEXT): pass2dep
+syscall$(DELIM)libstubs$(LIBEXT): pass1dep pass2dep
 	$(Q) $(MAKE) -C syscall libstubs$(LIBEXT) EXTRAFLAGS="$(KDEFINE) $(EXTRAFLAGS)"
 
 staging$(DELIM)libstubs$(LIBEXT): syscall$(DELIM)libstubs$(LIBEXT)
