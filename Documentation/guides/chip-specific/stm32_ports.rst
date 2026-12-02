@@ -321,7 +321,7 @@ FDCAN         FDCAN         arch/arm/src/common/stm32/stm32_fdcan_mcan_v1.c
 FLASH         to be done    not supported
 GPIO          M33M55 v1     arch/arm/src/common/stm32/stm32_gpio_m33m55_v1.c
 HASH          to be done    not supported
-I2C           to be done    not supported
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 I3C           to be done    not supported
 ICACHE        to be done    not supported
 IWDG          v3            arch/arm/src/common/stm32/stm32_iwdg.c
