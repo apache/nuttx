@@ -243,6 +243,50 @@ static void i3c_bus_init(FAR struct i3c_bus *i3cbus)
   i3cbus->id = master->i3c_bus_id;
 }
 
+/* Hot-Join */
+
+static void i3c_master_hj_work_fn(FAR void *arg)
+{
+  FAR struct i3c_master_controller *master = arg;
+
+  i3c_master_do_daa(master);
+}
+
+static int i3c_set_hotjoin(FAR struct i3c_master_controller *master,
+                           bool enable)
+{
+  int ret = 0;
+
+  if (!master || !master->ops)
+    {
+      return -EINVAL;
+    }
+
+  if (!master->ops->enable_hotjoin ||
+      !master->ops->disable_hotjoin)
+    {
+      return -ENOTSUP;
+    }
+
+  i3c_bus_maintenance_lock(&master->bus);
+  if (!master->init_done)
+    {
+      ret = -ENODEV;
+    }
+  else if (master->hotjoin != enable)
+    {
+      ret = enable ? master->ops->enable_hotjoin(master) :
+                     master->ops->disable_hotjoin(master);
+      if (!ret)
+        {
+          master->hotjoin = enable;
+        }
+    }
+
+  i3c_bus_maintenance_unlock(&master->bus);
+  return ret;
+}
+
 /****************************************************************************
  * Name: i3c_bus_set_mode
  ****************************************************************************/
@@ -1265,6 +1309,56 @@ static void i3c_unregister_driver(FAR struct i3c_master_controller *master)
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: i3c_master_enable_hotjoin
+ ****************************************************************************/
+
+int i3c_master_enable_hotjoin(FAR struct i3c_master_controller *master)
+{
+  return i3c_set_hotjoin(master, true);
+}
+
+/****************************************************************************
+ * Name: i3c_master_disable_hotjoin
+ ****************************************************************************/
+
+int i3c_master_disable_hotjoin(FAR struct i3c_master_controller *master)
+{
+  return i3c_set_hotjoin(master, false);
+}
+
+/****************************************************************************
+ * Name: i3c_master_sched_daa
+ ****************************************************************************/
+
+void i3c_master_sched_daa(FAR struct i3c_master_controller *master)
+{
+  int ret;
+
+  ret = work_queue(LPWORK, &master->hj_work,
+                   i3c_master_hj_work_fn, master, 0);
+  if (ret < 0)
+    {
+      i3cerr("ERROR: I3C%d failed to queue Hot-Join: %d\n",
+             master->i3c_bus_id, ret);
+    }
+}
+
+/****************************************************************************
+ * Name: i3c_master_get_hotjoin
+ ****************************************************************************/
+
+bool i3c_master_get_hotjoin(FAR struct i3c_master_controller *master)
+{
+  bool enabled;
+
+  i3c_bus_normaluse_lock(&master->bus);
+  enabled = master->hotjoin;
+  i3c_bus_normaluse_unlock(&master->bus);
+
+  return enabled;
+}
+
+/****************************************************************************
  * Name: i3c_master_send_ccc_cmd_locked
  ****************************************************************************/
 
@@ -2208,6 +2302,8 @@ int i3c_master_register(FAR struct i3c_master_controller *master,
 
   master->ops = ops;
   master->secondary = secondary;
+  memset(&master->hj_work, 0, sizeof(master->hj_work));
+  master->hotjoin = false;
 
   i3c_bus_init(i3cbus);
 
