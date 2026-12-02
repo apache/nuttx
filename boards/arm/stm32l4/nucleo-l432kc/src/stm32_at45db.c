@@ -36,7 +36,7 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/nxffs.h>
 
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 
 /****************************************************************************
  * Pre-processor Definitions

@@ -34,7 +34,7 @@
 #include <unistd.h>
 
 #include <stm32.h>
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 
 /****************************************************************************
  * Pre-processor Definitions

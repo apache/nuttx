@@ -39,7 +39,7 @@
 #include "arm_internal.h"
 #include "chip.h"
 #include "stm32l4_gpio.h"
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 
 #include "nucleo-144.h"
 

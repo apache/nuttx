@@ -41,7 +41,7 @@
 
 #include "arm_internal.h"
 #include "stm32wb_gpio.h"
-#include "stm32wb_spi.h"
+#include "stm32_spi.h"
 
 /****************************************************************************
  * Pre-processor Definitions

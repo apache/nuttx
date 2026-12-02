@@ -38,7 +38,7 @@
 #include <nuttx/lcd/pcd8544.h>
 
 #include "stm32l4_gpio.h"
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 #include "nucleo-l476rg.h"
 
 #ifdef CONFIG_NX_LCDDRIVER
