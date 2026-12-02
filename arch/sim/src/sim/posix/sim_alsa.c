@@ -230,7 +230,7 @@ static int sim_audio_config_format(struct sim_audio_s *priv, snd_pcm_t *pcm)
   ret = host_uninterruptible(snd_pcm_hw_params, pcm, hw_params);
 
 fail:
-  host_uninterruptible_no_return(snd_pcm_hw_params_free, hw_params);
+  host_uninterruptible(snd_pcm_hw_params_free, hw_params);
   return ret;
 }
 
@@ -1155,13 +1155,13 @@ static int sim_mixer_open(struct sim_audio_s *priv)
 
   if (priv->playback)
     {
-      host_uninterruptible_no_return(snd_mixer_selem_id_set_index, sid, 0);
-      host_uninterruptible_no_return(snd_mixer_selem_id_set_name,
-                                     sid, "Master");
+      host_uninterruptible(snd_mixer_selem_id_set_index, sid, 0);
+      host_uninterruptible(snd_mixer_selem_id_set_name,
+                           sid, "Master");
 
       priv->volume = host_uninterruptible(snd_mixer_find_selem,
                                           priv->mixer, sid);
-      host_uninterruptible_no_return(snd_mixer_selem_id_free, sid);
+      host_uninterruptible(snd_mixer_selem_id_free, sid);
       if (!priv->volume)
         {
           /* No volume control; the device works without it */
@@ -1179,13 +1179,13 @@ static int sim_mixer_open(struct sim_audio_s *priv)
     }
   else
     {
-      host_uninterruptible_no_return(snd_mixer_selem_id_set_index, sid, 0);
-      host_uninterruptible_no_return(snd_mixer_selem_id_set_name,
-                                     sid, "Capture");
+      host_uninterruptible(snd_mixer_selem_id_set_index, sid, 0);
+      host_uninterruptible(snd_mixer_selem_id_set_name,
+                           sid, "Capture");
 
       priv->volume = host_uninterruptible(snd_mixer_find_selem,
                                           priv->mixer, sid);
-      host_uninterruptible_no_return(snd_mixer_selem_id_free, sid);
+      host_uninterruptible(snd_mixer_selem_id_free, sid);
       if (!priv->volume)
         {
           /* No volume control; the device works without it */

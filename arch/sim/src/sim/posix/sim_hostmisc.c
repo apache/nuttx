@@ -142,12 +142,12 @@ void host_abort(int status)
 #ifndef CONFIG_COVERAGE_NONE
   /* Dump gcov data. */
 
-  host_uninterruptible_no_return(__gcov_dump);
+  host_uninterruptible(__gcov_dump);
 #endif
 
   /* exit the simulation */
 
-  host_uninterruptible_no_return(exit, status);
+  host_uninterruptible(exit, status);
 }
 
 /****************************************************************************
@@ -169,12 +169,12 @@ void host_reset(int status)
 #ifndef CONFIG_COVERAGE_NONE
   /* Dump gcov data. */
 
-  host_uninterruptible_no_return(__gcov_dump);
+  host_uninterruptible(__gcov_dump);
 #endif
 
   /* exit the simulation */
 
-  host_uninterruptible_no_return(execvp, g_argv[0], g_argv);
+  host_uninterruptible(execvp, g_argv[0], g_argv);
 }
 
 /****************************************************************************
@@ -265,13 +265,13 @@ void host_init_cwd(void)
   len = host_uninterruptible(readlink, "/proc/self/exe", path, len);
   if (len < 0)
     {
-      host_uninterruptible_no_return(perror, "readlink failed");
+      host_uninterruptible(perror, "readlink failed");
       return;
     }
 #  else
   if (_NSGetExecutablePath(path, &len) < 0)
     {
-      host_uninterruptible_no_return(perror, "_NSGetExecutablePath failed");
+      host_uninterruptible(perror, "_NSGetExecutablePath failed");
       return;
     }
 #  endif
