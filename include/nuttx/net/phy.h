@@ -274,6 +274,16 @@ int phy_notify_unsubscribe(FAR const char *intf, pid_t pid);
 
 #ifdef CONFIG_NET_PHYLIB
 
+/* PHY subsystem initialization.
+ *
+ * phy_initialize() registers all enabled vendor PHY drivers with the PHYLIB
+ * framework in one call.  A MAC/board driver should call it once before
+ * connecting a PHY, instead of invoking the individual vendor xxx_register()
+ * helpers directly.  Registration is idempotent.
+ */
+
+int phy_initialize(void);
+
 /* PHY device lifecycle */
 
 FAR struct phy_device_s *phy_device_create(FAR struct mdio_bus_s *bus,

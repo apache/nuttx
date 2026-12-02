@@ -235,12 +235,16 @@ int phy_driver_register(FAR const struct phy_driver_s *drv)
       return ret;
     }
 
+  /* Registration is idempotent: a driver already present is reported as
+   * success without consuming a second slot.  This lets callers register
+   * the same driver from more than one initialization path (e.g. a
+   * multi-core MAC bring-up) without exhausting the fixed-size table.
+   */
+
   for (i = 0; i < CONFIG_NET_PHYLIB_MAX_DRIVERS; i++)
     {
       if (g_phy_drivers[i] == drv)
         {
-          /* Phy driver already registered */
-
           nxmutex_unlock(&g_phy_lock);
           return OK;
         }
@@ -264,6 +268,63 @@ int phy_driver_register(FAR const struct phy_driver_s *drv)
 
   nxmutex_unlock(&g_phy_lock);
   return -ENOMEM;
+}
+
+/****************************************************************************
+ * Name: phy_initialize
+ *
+ * Description:
+ *   Register all enabled vendor PHY drivers with the PHYLIB framework.
+ *   This is the single aggregation entry point for vendor driver
+ *   registration: each vendor driver provides its own xxx_register(), and
+ *   this function invokes the ones selected in the configuration, mirroring
+ *   the driver-registration pattern used by other NuttX subsystems (e.g.
+ *   virtio_register_drivers()).
+ *
+ *   A MAC/board driver should call this once before connecting a PHY,
+ *   instead of calling individual xxx_register() helpers.  Registration is
+ *   idempotent, so a second call is harmless; drivers that are not selected
+ *   contribute nothing and phylib falls back to the generic PHY driver when
+ *   no vendor driver matches.
+ *
+ * Returned Value:
+ *   OK when all enabled vendor drivers registered successfully; the first
+ *   negated errno encountered otherwise.
+ *
+ ****************************************************************************/
+
+int phy_initialize(void)
+{
+  int ret = OK;
+
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8221B
+  ret = rtl8221b_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: rtl8221b_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
+#ifdef CONFIG_NET_PHY_REALTEK_RTL9000B
+  ret = rtl9000b_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: rtl9000b_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
+#ifdef CONFIG_NET_PHY_NXP_TJA1120
+  ret = tja1120_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: tja1120_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
+  return ret;
 }
 
 /****************************************************************************

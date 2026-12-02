@@ -38,6 +38,7 @@
 #include <nuttx/ivshmem.h>
 #include <nuttx/mtd/mtd.h>
 #include <nuttx/net/loopback.h>
+#include <nuttx/net/phy.h>
 #include <nuttx/net/rpmsgdrv.h>
 #include <nuttx/net/tun.h>
 #include <nuttx/net/telnet.h>
@@ -326,6 +327,10 @@ void drivers_initialize(void)
 
 #ifdef CONFIG_DRIVERS_VIRTIO
   virtio_register_drivers();
+#endif
+
+#ifdef CONFIG_NET_PHYLIB
+  phy_initialize();
 #endif
 
 #ifdef CONFIG_DRIVERS_VHOST
