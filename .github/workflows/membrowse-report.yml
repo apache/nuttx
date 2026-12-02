@@ -128,7 +128,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install membrowse
-        run: pip install --no-cache-dir membrowse
+        run: pip install --no-cache-dir 'membrowse>=1.4.0'
       - name: Upload identical - ${{ matrix.target_name }}
         env:
           MEMBROWSE_API_KEY: ${{ secrets.MEMBROWSE_API_KEY }}
@@ -141,7 +141,10 @@ jobs:
           ARGS=(--upload --github
                 --target-name "$TARGET_NAME"
                 --api-key "$MEMBROWSE_API_KEY"
-                --identical)
+                --identical
+                # Limits are enforced on PRs by the comment workflow's review;
+                # an accepted overrun must not fail every later push.
+                --dont-fail-on-alerts)
           if [ -n "$MEMBROWSE_API_URL" ]; then
             ARGS+=(--api-url "$MEMBROWSE_API_URL")
           fi
@@ -420,7 +423,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install membrowse
-        run: pip install --no-cache-dir membrowse
+        run: pip install --no-cache-dir 'membrowse>=1.4.0'
       - name: MemBrowse analysis - ${{ matrix.target_name }}
         env:
           MEMBROWSE_API_KEY: ${{ secrets.MEMBROWSE_API_KEY }}
@@ -439,7 +442,10 @@ jobs:
           ARGS=("$ELF" "$LD_PATHS"
                 --upload --github
                 --target-name "$TARGET_NAME"
-                --api-key "$MEMBROWSE_API_KEY")
+                --api-key "$MEMBROWSE_API_KEY"
+                # Limit overruns are reported as a "Request changes" review by
+                # the comment workflow, not as a failed build.
+                --dont-fail-on-alerts)
           if [ -n "$MEMBROWSE_API_URL" ]; then
             ARGS+=(--api-url "$MEMBROWSE_API_URL")
           fi
