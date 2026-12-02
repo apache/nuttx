@@ -373,7 +373,8 @@ static void sim_reqcomplete(struct sim_ep_s *privep, int16_t result)
  * Name: sim_reqwrite
  ****************************************************************************/
 
-static int sim_reqwrite(struct sim_usbdev_s *priv, struct sim_ep_s *privep)
+static int sim_reqwrite(struct sim_usbdev_s *priv, struct sim_ep_s *privep,
+                        struct sim_req_s *submitreq)
 {
   struct sim_req_s *privreq;
   uint8_t *write_data;
@@ -398,6 +399,7 @@ static int sim_reqwrite(struct sim_usbdev_s *priv, struct sim_ep_s *privep)
           return OK;
         }
 
+      write_len = 0;
       while (privreq->req.xfrd < privreq->req.len)
         {
           /* Handle any bytes in flight. */
@@ -410,10 +412,22 @@ static int sim_reqwrite(struct sim_usbdev_s *priv, struct sim_ep_s *privep)
 
           if (write_len < 0)
             {
-              return -EPERM;
+              if (privreq == submitreq)
+                {
+                  sim_rqdequeue(&privep->reqq);
+                  return -EPERM;
+                }
+
+              sim_reqcomplete(privep, -EPERM);
+              break;
             }
 
           privreq->req.xfrd += write_len;
+        }
+
+      if (write_len < 0)
+        {
+          continue;
         }
 
       /* If all of the bytes were sent (including any final zero length
@@ -768,7 +782,7 @@ static int sim_ep_submit(struct usbdev_ep_s *ep, struct usbdev_req_s *req)
 
       if (privep->epstate == SIM_EPSTATE_IDLE)
         {
-          ret = sim_reqwrite(priv, privep);
+          ret = sim_reqwrite(priv, privep, privreq);
         }
     }
 
