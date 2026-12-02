@@ -1978,7 +1978,9 @@ static int  spi_exchange(struct spi_dev_s *dev, const void *txbuffer,
         {
           if (nbytes > priv->buflen)
             {
-              nbytes = priv->buflen;
+              /* Too big for the DMA buffer, fall back to non-DMA */
+
+              return spi_exchange_nodma(dev, txbuffer, rxbuffer, nwords);
             }
 
           if (txbuffer != NULL)
@@ -1988,10 +1990,6 @@ static int  spi_exchange(struct spi_dev_s *dev, const void *txbuffer,
             }
 
           rxbuffer = rxbuffer ? priv->rxbuf : rxbuffer;
-
-          /* Rescale nwords to match the (possibly clamped) nbytes. */
-
-          nwords = (priv->nbits > 8) ? nbytes >> 1 : nbytes;
         }
 
       /* Flush the TX data to memory */
