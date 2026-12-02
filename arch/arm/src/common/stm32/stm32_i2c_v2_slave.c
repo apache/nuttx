@@ -41,7 +41,7 @@
 #include <arch/board/board.h>
 
 #include "arm_internal.h"
-#include "hardware/stm32_pinmap.h"
+#include "chip.h"
 #include "hardware/stm32_i2c_v2.h"
 #include "stm32.h"
 #include "stm32_rcc.h"
