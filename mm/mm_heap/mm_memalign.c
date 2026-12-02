@@ -156,9 +156,16 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 
   /* We need to hold the MM mutex while we muck with the chunks and
    * nodelist.
+   * When the lock fails (see mm_malloc()), give the chunk back:  mm_free()
+   * keeps it for later when it cannot lock.
    */
 
-  DEBUGVERIFY(mm_lock(heap));
+  if (mm_lock(heap) < 0)
+    {
+      mm_free(heap, (FAR void *)rawchunk);
+      return NULL;
+    }
+
   kasan_bypass(true);
 
   /* Get the node associated with the allocation and the next node after
