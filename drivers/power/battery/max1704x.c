@@ -44,15 +44,14 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/i2c/i2c_master.h>
 #include <nuttx/power/battery_gauge.h>
+#include <nuttx/power/battery_ioctl.h>
 
 /* This driver requires:
  *
- * CONFIG_BATTERY - Upper half battery gauge driver support
+ * CONFIG_BATTERY_GAUGE - Upper half battery gauge driver support
  * CONFIG_I2C - I2C support
  * CONFIG_I2C_MAX1704X - And the driver must be explicitly selected.
  */
-
-#if defined(CONFIG_BATTERY) && defined(CONFIG_I2C) && defined(CONFIG_I2C_MAX1704X)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -87,10 +86,10 @@
 /* VCELL conversion macros */
 
 #define MAX14700_VCELL_CONV 82   /* 0.00125 v * 65536 */
-#define MAX14070_VCELL(v)       ((b16_t)(v) * MAX14700_VCELL_CONV)
+#define MAX14070_VCELL(v)       ((b16_t)((v) >> 4) * MAX14700_VCELL_CONV)
 
 #define MAX14701_VCELL_CONV 163  /* 0.0025 v * 65536 */
-#define MAX14071_VCELL(v)       ((b16_t)(v) * MAX14701_VCELL_CONV)
+#define MAX14071_VCELL(v)       ((b16_t)((v) >> 4) * MAX14701_VCELL_CONV)
 
 #ifdef CONFIG_I2C_MAX17040
 #  define MAX1407X_VCELL(v)     MAX14070_VCELL(v)
@@ -187,10 +186,14 @@ static inline int max1704x_reset(FAR struct max1704x_dev_s *priv);
 
 /* Battery driver lower half methods */
 
-static int max1704x_state(struct battery_gauge_dev_s *dev, int *status);
-static int max1704x_online(struct battery_gauge_dev_s *dev, bool *status);
-static int max1704x_voltage(struct battery_gauge_dev_s *dev, b16_t *value);
-static int max1704x_capacity(struct battery_gauge_dev_s *dev, b16_t *value);
+static int max1704x_state(FAR struct battery_gauge_dev_s *dev,
+                          FAR int *status);
+static int max1704x_online(FAR struct battery_gauge_dev_s *dev,
+                           FAR bool *status);
+static int max1704x_voltage(FAR struct battery_gauge_dev_s *dev,
+                            FAR int *value);
+static int max1704x_capacity(FAR struct battery_gauge_dev_s *dev,
+                             FAR int *value);
 
 /****************************************************************************
  * Private Data
@@ -232,27 +235,19 @@ static int max1704x_getreg16(FAR struct max1704x_dev_s *priv,
   config.address   = priv->addr;
   config.addrlen   = 7;
 
-  /* Write the register address */
+  /* Write the register address and read 16 bits with REPEATED-START */
 
-  ret = i2c_write(priv->i2c, &config, &regaddr, 1);
+  ret = i2c_writeread(priv->i2c, &config, &regaddr, 1, buffer, 2);
   if (ret < 0)
     {
-      baterr("i2c_write failed: %d\n", ret);
-      return ret;
-    }
-
-  /* Restart and read 16-bits from the register */
-
-  ret = i2c_read(priv->i2c, &config, buffer, 2);
-  if (ret < 0)
-    {
-      baterr("i2c_read failed: %d\n", ret);
+      baterr("i2c_writeread failed: %d\n", ret);
       return ret;
     }
 
   /* Return the 16-bit value */
 
-  return (uint16_t)buffer[0] << 8 | (uint16_t)buffer[1];
+  *regval = ((uint16_t)buffer[0] << 8) | (uint16_t)buffer[1];
+  return OK;
 }
 
 /****************************************************************************
@@ -327,7 +322,7 @@ static inline int max1704x_getsoc(FAR struct max1704x_dev_s *priv,
   uint16_t regval = 0;
   int ret;
 
-  ret = max1704x_getreg16(priv, MAX1407X_VCELL_ADDR, &regval);
+  ret = max1704x_getreg16(priv, MAX1407X_SOC_ADDR, &regval);
   if (ret == OK)
     {
       *soc = MAX1407X_SOC(regval);
@@ -361,7 +356,7 @@ static inline int max1704x_setquikstart(FAR struct max1704x_dev_s *priv)
 static inline int max1704x_getversion(FAR struct max1704x_dev_s *priv,
                                       uint16_t *version)
 {
-  return max1704x_getreg16(priv, MAX1407X_VCELL_ADDR, version);
+  return max1704x_getreg16(priv, MAX1407X_VERSION_ADDR, version);
 }
 
 /****************************************************************************
@@ -460,10 +455,20 @@ static int max1704x_online(struct battery_gauge_dev_s *dev, bool *status)
  *
  ****************************************************************************/
 
-static int max1704x_voltage(struct battery_gauge_dev_s *dev, b16_t *value)
+static int max1704x_voltage(FAR struct battery_gauge_dev_s *dev,
+                            FAR int *value)
 {
   FAR struct max1704x_dev_s *priv = (FAR struct max1704x_dev_s *)dev;
-  return max1704x_getvcell(priv, value);
+  b16_t vcell = 0;
+  int ret;
+
+  ret = max1704x_getvcell(priv, &vcell);
+  if (ret == OK)
+    {
+      *value = (int)vcell;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -474,10 +479,20 @@ static int max1704x_voltage(struct battery_gauge_dev_s *dev, b16_t *value)
  *
  ****************************************************************************/
 
-static int max1704x_capacity(struct battery_gauge_dev_s *dev, b16_t *value)
+static int max1704x_capacity(FAR struct battery_gauge_dev_s *dev,
+                             FAR int *value)
 {
   FAR struct max1704x_dev_s *priv = (FAR struct max1704x_dev_s *)dev;
-  return max1704x_getsoc(priv, value);
+  b16_t soc = 0;
+  int ret;
+
+  ret = max1704x_getsoc(priv, &soc);
+  if (ret == OK)
+    {
+      *value = (int)soc;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -546,5 +561,3 @@ max1704x_initialize(FAR struct i2c_master_s *i2c,
 
   return (FAR struct battery_gauge_dev_s *)priv;
 }
-
-#endif /* CONFIG_BATTERY && CONFIG_I2C && CONFIG_I2C_MAX1704X */
