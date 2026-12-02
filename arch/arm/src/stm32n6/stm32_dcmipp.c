@@ -22,11 +22,24 @@
 
 /* DCMIPP capture interface for raw Bayer MIPI CSI-2 sensors.
  *
- * Only pipe1 (the main pipe) is used:
+ * Pipe1 (the main pipe) gives the video:
  *
  *   CSI-2 VC0 -> black level -> exposure (white balance gains) ->
  *   demosaicing -> colour correction -> decimation -> downsize ->
  *   gamma -> RGB565 pixel packer -> memory
+ *
+ * With CONFIG_STM32_DCMIPP_PIPE2 pipe2 (the aux pipe) is a capture device
+ * of its own, CONFIG_STM32_DCMIPP_PIPE2_DEVPATH.  It takes the output of
+ * the colour correction of pipe1 and has a crop, decimation, downsize and
+ * gamma of its own:
+ *
+ *   (pipe1 colour correction) -> decimation -> downsize -> gamma ->
+ *   RGB888 or Y8 pixel packer -> memory
+ *
+ * It has frames only while pipe1 captures, at its rate.  Unless
+ * CONFIG_STM32_DCMIPP_PIPE2_CPU, the driver invalidates a buffer in the
+ * cache once, when it is given, and not after the frames: an application
+ * that reads them with the CPU has to invalidate them first.
  *
  * The raw sensor is not registered with V4L2 directly: the DCMIPP
  * registers an image sensor of its own that reports the RGB565 output
@@ -73,6 +86,7 @@
 #include <nuttx/wqueue.h>
 #include <nuttx/video/imgdata.h>
 #include <nuttx/video/imgsensor.h>
+#include <nuttx/video/v4l2_cap.h>
 
 #include "arm_internal.h"
 #include "chip.h"
@@ -111,6 +125,16 @@
 #define DCMIPP_P1_ERRS           (DCMIPP_CMINT_ATXERR | DCMIPP_CMINT_P1OVR)
 #define DCMIPP_P1_INTS           (DCMIPP_P1_ERRS | DCMIPP_CMINT_P1FRAME | \
                                   DCMIPP_CMINT_P1VSYNC)
+
+/* Pipe2 interrupts; the AXI error is shared with pipe1 */
+
+#define DCMIPP_P2_ERRS           (DCMIPP_CMINT_P2OVR | DCMIPP_CMINT_ATXERR)
+#define DCMIPP_P2_INTS           (DCMIPP_P2_ERRS | DCMIPP_CMINT_P2FRAME | \
+                                  DCMIPP_CMINT_P2VSYNC)
+
+/* Largest frame width and height of pipe2 */
+
+#define DCMIPP_P2_SIZE_MAX       4094
 
 /* Automatic exposure: dead band around the target (8-bit luminance) and
  * limits of the exposure change in one step (Q8).  The gain table holds
@@ -174,6 +198,9 @@ struct stm32_dcmipp_s
   FAR struct imgsensor_s *sensor;     /* Raw sensor */
   FAR const struct stm32_dcmipp_config_s *config;
   bool mono;                          /* Monochrome sensor */
+  uint8_t nopen;                      /* Open capture devices of the pipes */
+  uint16_t srcw;                      /* Raw mode of the capture, the input */
+  uint16_t srch;                      /* of both pipes; 0 before the start */
   imgdata_capture_t callback;         /* Frame completion callback */
   FAR void *arg;                      /* Callback argument */
   struct work_s stopwork;             /* Stop requested in the interrupt */
@@ -214,6 +241,36 @@ struct stm32_dcmipp_s
   int32_t gainmax;
 #endif
 };
+
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+/* Pipe2 as a capture device of its own.  It takes the frames that pipe1
+ * makes of the sensor, after the ISP, and scales them to any smaller size
+ * as RGB888 or Y8, so it only runs while pipe1 streams.
+ */
+
+struct stm32_dcmipp_p2_s
+{
+  struct imgdata_s data;              /* Must be first */
+  struct imgsensor_s sensor;          /* Stand-in for the V4L2 framework */
+  struct work_s stopwork;             /* Stop requested in the interrupt */
+  volatile bool stopping;
+  imgdata_capture_t callback;         /* Frame completion callback */
+  FAR void *arg;                      /* Callback argument */
+  struct dcmipp_bufq_s q;             /* Buffers of the capture */
+  uint32_t framesize;                 /* Bytes in one output frame */
+  uint32_t pixelformat;               /* Output format of the capture */
+  uint16_t width;                     /* Output size of the capture */
+  uint16_t height;
+  bool capturing;                     /* Started by the framework */
+  bool armed;                         /* Programmed and enabled */
+  bool frameerr;                      /* Error in the frame being written */
+  uint32_t nvsync;                    /* Frame starts since the last report */
+  uint32_t nframes;                   /* Frame ends */
+  uint32_t nerrors;                   /* Overruns */
+  uint32_t ndropped;                  /* Frames without a buffer requested */
+  uint32_t nstarved;                  /* Stops for lack of a buffer */
+};
+#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -263,6 +320,48 @@ static int dcmipp_isp_get_value(FAR struct imgsensor_s *sensor,
 static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
                                 uint32_t id, uint32_t size,
                                 imgsensor_value_t value);
+
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+static int dcmipp_p2_init(FAR struct imgdata_s *data);
+static int dcmipp_p2_uninit(FAR struct imgdata_s *data);
+static int dcmipp_p2_set_buf(FAR struct imgdata_s *data,
+                             uint8_t nr_datafmts,
+                             FAR imgdata_format_t *datafmts,
+                             FAR uint8_t *addr, uint32_t size);
+static int dcmipp_p2_validate_frame_setting(FAR struct imgdata_s *data,
+                                            uint8_t nr_datafmts,
+                                            FAR imgdata_format_t *datafmts,
+                                            FAR imgdata_interval_t *ival);
+static int dcmipp_p2_start_capture(FAR struct imgdata_s *data,
+                                   uint8_t nr_datafmts,
+                                   FAR imgdata_format_t *datafmts,
+                                   FAR imgdata_interval_t *interval,
+                                   FAR imgdata_capture_t callback,
+                                   FAR void *arg);
+static int dcmipp_p2_stop_capture(FAR struct imgdata_s *data);
+
+static bool dcmipp_p2_sensor_is_available(FAR struct imgsensor_s *sensor);
+static int dcmipp_p2_sensor_init(FAR struct imgsensor_s *sensor);
+static int dcmipp_p2_sensor_uninit(FAR struct imgsensor_s *sensor);
+static FAR const char *
+dcmipp_p2_sensor_get_driver_name(FAR struct imgsensor_s *sensor);
+static int
+dcmipp_p2_sensor_validate_frame_setting(FAR struct imgsensor_s *sensor,
+                                        imgsensor_stream_type_t type,
+                                        uint8_t nr_datafmts,
+                                        FAR imgsensor_format_t *fmts,
+                                        FAR imgsensor_interval_t *ival);
+static int dcmipp_p2_sensor_start_capture(FAR struct imgsensor_s *sensor,
+                                          imgsensor_stream_type_t type,
+                                          uint8_t nr_datafmts,
+                                          FAR imgsensor_format_t *fmts,
+                                          FAR imgsensor_interval_t *ival);
+static int dcmipp_p2_sensor_stop_capture(FAR struct imgsensor_s *sensor,
+                                         imgsensor_stream_type_t type);
+
+static void dcmipp_p2_interrupt(uint32_t status);
+static void dcmipp_p2_pipe1_started(void);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -323,6 +422,102 @@ static struct stm32_dcmipp_s g_dcmipp =
 #endif
     },
 };
+
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+static const struct imgdata_ops_s g_dcmipp_p2_ops =
+{
+  .init                   = dcmipp_p2_init,
+  .uninit                 = dcmipp_p2_uninit,
+  .set_buf                = dcmipp_p2_set_buf,
+  .validate_frame_setting = dcmipp_p2_validate_frame_setting,
+  .start_capture          = dcmipp_p2_start_capture,
+  .stop_capture           = dcmipp_p2_stop_capture,
+};
+
+/* The sensor of pipe2 only checks the format: the raw sensor belongs to
+ * the pipe1 device, and there are no controls.
+ */
+
+static const struct imgsensor_ops_s g_dcmipp_p2_sensor_ops =
+{
+  .is_available           = dcmipp_p2_sensor_is_available,
+  .init                   = dcmipp_p2_sensor_init,
+  .uninit                 = dcmipp_p2_sensor_uninit,
+  .get_driver_name        = dcmipp_p2_sensor_get_driver_name,
+  .validate_frame_setting = dcmipp_p2_sensor_validate_frame_setting,
+  .start_capture          = dcmipp_p2_sensor_start_capture,
+  .stop_capture           = dcmipp_p2_sensor_stop_capture,
+};
+
+/* Pipe2 output formats: 24-bit RGB or, from a monochrome sensor, 8-bit
+ * grey.
+ */
+
+static const struct v4l2_fmtdesc g_dcmipp_p2_fmtdescs[] =
+{
+  {
+    .pixelformat = V4L2_PIX_FMT_RGB24,
+    .description = "RGB24",
+  },
+  {
+    .pixelformat = V4L2_PIX_FMT_BGR24,
+    .description = "BGR24",
+  },
+  {
+    .pixelformat = V4L2_PIX_FMT_GREY,
+    .description = "Y8",
+  },
+};
+
+static const struct v4l2_frmsizeenum g_dcmipp_p2_frmsizes[] =
+{
+  {
+    .type = V4L2_FRMSIZE_TYPE_STEPWISE,
+    .stepwise =
+      {
+        .min_width   = 16,
+        .max_width   = DCMIPP_P2_SIZE_MAX,
+        .step_width  = 1,
+        .min_height  = 16,
+        .max_height  = DCMIPP_P2_SIZE_MAX,
+        .step_height = 1,
+      },
+  },
+};
+
+/* Tells the capture framework to pass the fourcc as it is */
+
+static const imgsensor_mipi_csi_mode_t g_dcmipp_p2_modes[] =
+{
+  {
+    .pixelformat = V4L2_PIX_FMT_RGB24,
+    .width       = 256,
+    .height      = 256,
+    .interval    =
+      {
+        1, 30
+      },
+  },
+};
+
+static struct stm32_dcmipp_p2_s g_dcmipp2 =
+{
+  .data =
+    {
+      .ops = &g_dcmipp_p2_ops,
+      .max_inflight = 2,
+    },
+  .q =
+    {
+      .ar    = STM32_DCMIPP_P2PPM0AR1,
+      .fctcr = STM32_DCMIPP_P2FCTCR,
+      .vsync = DCMIPP_CMINT_P2VSYNC,
+#ifdef CONFIG_STM32_DCMIPP_PIPE2_CPU
+      .cpu   = true,
+#endif
+    },
+};
+#endif
 
 #ifdef CONFIG_STM32_DCMIPP_AE
 static const uint16_t g_dcmipp_pow2[DCMIPP_AE_POW2_STEPS] =
@@ -842,11 +1037,12 @@ static void dcmipp_autostart(FAR struct stm32_dcmipp_s *priv)
  * Description:
  *   Scale the sensor frame to the output size: crop its centre to the
  *   output aspect ratio, then decimate by powers of two until the
- *   remaining ratio fits the downsizer.
+ *   remaining ratio fits the downsizer.  The offset is that of the pipe
+ *   registers from pipe1: 0 or STM32_DCMIPP_PIPE2_OFFSET.
  *
  ****************************************************************************/
 
-static void dcmipp_configscaler(uint32_t srcw, uint32_t srch,
+static void dcmipp_configscaler(uint32_t off, uint32_t srcw, uint32_t srch,
                                 uint32_t width, uint32_t height)
 {
   uint32_t hdec = 0;
@@ -875,10 +1071,10 @@ static void dcmipp_configscaler(uint32_t srcw, uint32_t srch,
 
   putreg32((hstart << DCMIPP_P1CRSTR_HSTART_SHIFT) |
            (vstart << DCMIPP_P1CRSTR_VSTART_SHIFT),
-           STM32_DCMIPP_P1CRSTR);
+           STM32_DCMIPP_P1CRSTR + off);
   putreg32((srcw << DCMIPP_P1CRSZR_HSIZE_SHIFT) |
            (srch << DCMIPP_P1CRSZR_VSIZE_SHIFT) | DCMIPP_P1CRSZR_ENABLE,
-           STM32_DCMIPP_P1CRSZR);
+           STM32_DCMIPP_P1CRSZR + off);
 
   while (width * DCMIPP_DSIZE_MAX < srcw && hdec < 3)
     {
@@ -895,16 +1091,16 @@ static void dcmipp_configscaler(uint32_t srcw, uint32_t srch,
   if (hdec != 0 || vdec != 0)
     {
       putreg32(DCMIPP_P1DCCR_ENABLE | DCMIPP_P1DCCR_HDEC(hdec) |
-               DCMIPP_P1DCCR_VDEC(vdec), STM32_DCMIPP_P1DCCR);
+               DCMIPP_P1DCCR_VDEC(vdec), STM32_DCMIPP_P1DCCR + off);
     }
   else
     {
-      putreg32(0, STM32_DCMIPP_P1DCCR);
+      putreg32(0, STM32_DCMIPP_P1DCCR + off);
     }
 
   if (srcw == width && srch == height)
     {
-      putreg32(0, STM32_DCMIPP_P1DSCR);
+      putreg32(0, STM32_DCMIPP_P1DSCR + off);
       return;
     }
 
@@ -917,11 +1113,12 @@ static void dcmipp_configscaler(uint32_t srcw, uint32_t srch,
 
   putreg32((hratio << DCMIPP_P1DSRTIOR_HRATIO_SHIFT) |
            (vratio << DCMIPP_P1DSRTIOR_VRATIO_SHIFT),
-           STM32_DCMIPP_P1DSRTIOR);
+           STM32_DCMIPP_P1DSRTIOR + off);
   putreg32((width << DCMIPP_P1DSSZR_HSIZE_SHIFT) |
-           (height << DCMIPP_P1DSSZR_VSIZE_SHIFT), STM32_DCMIPP_P1DSSZR);
+           (height << DCMIPP_P1DSSZR_VSIZE_SHIFT),
+           STM32_DCMIPP_P1DSSZR + off);
   putreg32(DCMIPP_P1DSCR_ENABLE | (hdiv << DCMIPP_P1DSCR_HDIV_SHIFT) |
-           (vdiv << DCMIPP_P1DSCR_VDIV_SHIFT), STM32_DCMIPP_P1DSCR);
+           (vdiv << DCMIPP_P1DSCR_VDIV_SHIFT), STM32_DCMIPP_P1DSCR + off);
 }
 
 /****************************************************************************
@@ -1266,6 +1463,13 @@ static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
         }
     }
 
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+  if ((status & DCMIPP_P2_INTS) != 0)
+    {
+      dcmipp_p2_interrupt(status);
+    }
+#endif
+
   return OK;
 }
 
@@ -1506,6 +1710,42 @@ static int dcmipp_getlink(FAR struct stm32_dcmipp_s *priv,
 }
 
 /****************************************************************************
+ * Name: dcmipp_open
+ *
+ * Description:
+ *   The first open pipe device resets the DCMIPP and the CSI-2 host; the
+ *   pipe devices share them, so a later open must not.
+ *
+ ****************************************************************************/
+
+static void dcmipp_open(FAR struct stm32_dcmipp_s *priv)
+{
+  if (priv->nopen++ == 0)
+    {
+      putreg32(RCC_APB5RSTR_DCMIPPRST | RCC_APB5RSTR_CSIRST,
+               STM32_RCC_APB5RSTSR);
+      putreg32(RCC_APB5RSTR_DCMIPPRST | RCC_APB5RSTR_CSIRST,
+               STM32_RCC_APB5RSTCR);
+      priv->srcw = 0;
+      priv->srch = 0;
+    }
+
+  up_enable_irq(STM32_IRQ_DCMIPP);
+}
+
+/****************************************************************************
+ * Name: dcmipp_close
+ ****************************************************************************/
+
+static void dcmipp_close(FAR struct stm32_dcmipp_s *priv)
+{
+  if (priv->nopen > 0 && --priv->nopen == 0)
+    {
+      up_disable_irq(STM32_IRQ_DCMIPP);
+    }
+}
+
+/****************************************************************************
  * Name: dcmipp_init
  ****************************************************************************/
 
@@ -1514,12 +1754,7 @@ static int dcmipp_init(FAR struct imgdata_s *data)
   FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
   FAR const struct stm32_dcmipp_config_s *cfg = priv->config;
 
-  /* Reset the DCMIPP and the CSI-2 host */
-
-  putreg32(RCC_APB5RSTR_DCMIPPRST | RCC_APB5RSTR_CSIRST,
-           STM32_RCC_APB5RSTSR);
-  putreg32(RCC_APB5RSTR_DCMIPPRST | RCC_APB5RSTR_CSIRST,
-           STM32_RCC_APB5RSTCR);
+  dcmipp_open(priv);
 
   /* Serial input; the pipe1 data type, the ISP and the CSI-2 link follow
    * the sensor mode in dcmipp_configlink().
@@ -1548,7 +1783,6 @@ static int dcmipp_init(FAR struct imgdata_s *data)
 
   memset(priv->q.clean, 0, sizeof(priv->q.clean));
   priv->q.nclean = 0;
-  up_enable_irq(STM32_IRQ_DCMIPP);
   return OK;
 }
 
@@ -1563,7 +1797,7 @@ static int dcmipp_uninit(FAR struct imgdata_s *data)
   dcmipp_stop_capture(data);
   dcmipp_flushstop(priv);
   dcmipp_disablepipe();
-  up_disable_irq(STM32_IRQ_DCMIPP);
+  dcmipp_close(priv);
   if (priv->csiup)
     {
       stm32_csi_stop();
@@ -1705,7 +1939,13 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
       return ret;
     }
 
-  dcmipp_configscaler(mode->width, mode->height, fmt->width, fmt->height);
+  dcmipp_configscaler(0, mode->width, mode->height, fmt->width,
+                      fmt->height);
+  priv->srcw = mode->width;
+  priv->srch = mode->height;
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+  dcmipp_p2_pipe1_started();
+#endif
 
   putreg32(fmt->pixelformat == V4L2_PIX_FMT_GREY ?
            DCMIPP_P1PPCR_FORMAT_Y8 : DCMIPP_P1PPCR_FORMAT_RGB565,
@@ -1748,13 +1988,21 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
 {
   FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
   irqstate_t flags;
+  uint32_t mask = DCMIPP_P1_INTS;
 
   flags = enter_critical_section();
 
   priv->capturing = false;
   dcmipp_qreset(&priv->q);
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+  if (g_dcmipp2.capturing)
+    {
+      mask &= ~DCMIPP_CMINT_ATXERR;
+    }
+#endif
+
   modifyreg32(STM32_DCMIPP_P1FCTCR, DCMIPP_P1FCTCR_CPTREQ, 0);
-  modifyreg32(STM32_DCMIPP_CMIER, DCMIPP_P1_INTS, 0);
+  modifyreg32(STM32_DCMIPP_CMIER, mask, 0);
   putreg32(DCMIPP_P1_INTS, STM32_DCMIPP_CMFCR);
 
   leave_critical_section(flags);
@@ -2062,6 +2310,663 @@ static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
   return IMGSENSOR_SET_VALUE(g_dcmipp.sensor, id, size, value);
 }
 
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+/****************************************************************************
+ * Name: dcmipp_p2_bypp
+ *
+ * Description:
+ *   Bytes per pixel of a pipe2 output format, 0 if there is none.  Y8 comes
+ *   from a monochrome sensor only.
+ *
+ ****************************************************************************/
+
+static uint32_t dcmipp_p2_bypp(uint32_t pixelformat)
+{
+  switch (pixelformat)
+    {
+      case V4L2_PIX_FMT_RGB24:
+      case V4L2_PIX_FMT_BGR24:
+        return 3;
+
+      case V4L2_PIX_FMT_GREY:
+        return g_dcmipp.mono ? 1 : 0;
+
+      default:
+        return 0;
+    }
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_checkfmt
+ *
+ * Description:
+ *   Check an output format and size.  Once pipe1 has a raw mode, the size
+ *   must be one that the pipe can scale that mode to.
+ *
+ ****************************************************************************/
+
+static int dcmipp_p2_checkfmt(uint32_t pixelformat, uint32_t width,
+                              uint32_t height)
+{
+  uint32_t bypp = dcmipp_p2_bypp(pixelformat);
+
+  if (bypp == 0 || width < 16 || width > DCMIPP_P2_SIZE_MAX ||
+      height < 16 || height > DCMIPP_P2_SIZE_MAX)
+    {
+      return -EINVAL;
+    }
+
+  /* The line pitch must be a multiple of 16 bytes, and frames whole cache
+   * lines, so that consecutive buffers never share one.
+   */
+
+  if ((width * bypp) % 16 != 0 ||
+      (width * height * bypp) % ARMV8M_DCACHE_LINESIZE != 0)
+    {
+      return -EINVAL;
+    }
+
+  /* At most 1/64 of the raw mode (1/8 decimation and 1/8 downsize); not
+   * larger.
+   */
+
+  if (g_dcmipp.srcw != 0 &&
+      (width > g_dcmipp.srcw || height > g_dcmipp.srch ||
+       width * 64 < g_dcmipp.srcw || height * 64 < g_dcmipp.srch))
+    {
+      return -EINVAL;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_program
+ *
+ * Description:
+ *   Program the scaler and the pixel packer of pipe2 for the raw mode that
+ *   pipe1 captures.  The ISP is shared, the colours are those of pipe1.
+ *
+ ****************************************************************************/
+
+static int dcmipp_p2_program(FAR struct stm32_dcmipp_p2_s *p2)
+{
+  uint32_t format;
+  int ret;
+
+  ret = dcmipp_p2_checkfmt(p2->pixelformat, p2->width, p2->height);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "dcmipp: pipe2 cannot scale %ux%u to %ux%u\n",
+             (unsigned int)g_dcmipp.srcw, (unsigned int)g_dcmipp.srch,
+             (unsigned int)p2->width, (unsigned int)p2->height);
+      return ret;
+    }
+
+  dcmipp_configscaler(STM32_DCMIPP_PIPE2_OFFSET, g_dcmipp.srcw,
+                      g_dcmipp.srch, p2->width, p2->height);
+  putreg32(g_dcmipp.config->gamma ? DCMIPP_P1GMCR_ENABLE : 0,
+           STM32_DCMIPP_P2GMCR);
+
+  /* The 24-bit pixel is stored with blue in the first byte, as RGB565 has
+   * blue in the low bits: the swap gives the V4L2 RGB24 byte order.
+   */
+
+  switch (p2->pixelformat)
+    {
+      case V4L2_PIX_FMT_RGB24:
+        format = DCMIPP_P1PPCR_FORMAT_RGB888 | DCMIPP_P1PPCR_SWAPRB;
+        break;
+
+      case V4L2_PIX_FMT_BGR24:
+        format = DCMIPP_P1PPCR_FORMAT_RGB888;
+        break;
+
+      default:
+        format = DCMIPP_P1PPCR_FORMAT_Y8;
+        break;
+    }
+
+  putreg32(format, STM32_DCMIPP_P2PPCR);
+  putreg32(p2->width * dcmipp_p2_bypp(p2->pixelformat),
+           STM32_DCMIPP_P2PPM0PR);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_arm
+ *
+ * Description:
+ *   Start the pipe, requesting each frame on its own as pipe1 does.  It
+ *   then waits for the frames of pipe1.  Called with the capture started,
+ *   pipe1 having a raw mode, and interrupts disabled.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_arm(FAR struct stm32_dcmipp_p2_s *p2)
+{
+  if (dcmipp_p2_program(p2) < 0)
+    {
+      return;
+    }
+
+  p2->frameerr = false;
+  p2->q.armed  = false;
+  p2->q.active = false;
+
+  putreg32(0, STM32_DCMIPP_P2FCTCR);
+  putreg32(DCMIPP_P2_INTS, STM32_DCMIPP_CMFCR);
+  modifyreg32(STM32_DCMIPP_CMIER, 0, DCMIPP_P2_INTS);
+  modifyreg32(STM32_DCMIPP_P2FSCR, 0, DCMIPP_P2FSCR_PIPEN);
+  dcmipp_qarm(&p2->q);
+  p2->armed = true;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_pipe1_started
+ *
+ * Description:
+ *   Pipe1 starts a capture of a raw mode, before it enables its pipe.  A
+ *   waiting pipe2 capture starts, a running one gets the new scale.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_pipe1_started(void)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = &g_dcmipp2;
+  irqstate_t flags;
+
+  flags = enter_critical_section();
+
+  if (p2->capturing)
+    {
+      if (p2->armed)
+        {
+          dcmipp_p2_program(p2);
+        }
+      else
+        {
+          dcmipp_p2_arm(p2);
+        }
+    }
+
+  leave_critical_section(flags);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_disablepipe
+ *
+ * Description:
+ *   Let the frame being captured end, then disable pipe2.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_disablepipe(void)
+{
+  int i;
+
+  for (i = 0; i < DCMIPP_STOP_TIMEOUT; i++)
+    {
+      if ((getreg32(STM32_DCMIPP_CMSR1) & DCMIPP_CMSR1_P2CPTACT) == 0)
+        {
+          break;
+        }
+
+      nxsig_usleep(1000);
+    }
+
+  modifyreg32(STM32_DCMIPP_P2FSCR, DCMIPP_P2FSCR_PIPEN, 0);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_stopwork
+ *
+ * Description:
+ *   Finish a stop requested from the frame interrupt.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_stopwork(FAR void *arg)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = arg;
+
+  dcmipp_p2_disablepipe();
+  p2->stopping = false;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_flushstop
+ *
+ * Description:
+ *   Complete a deferred stop that has not run yet.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_flushstop(FAR struct stm32_dcmipp_p2_s *p2)
+{
+  work_cancel_sync(LPWORK, &p2->stopwork);
+  if (p2->stopping)
+    {
+      dcmipp_p2_stopwork(p2);
+    }
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_done
+ *
+ * Description:
+ *   Hand the frame in the oldest buffer, or a @p lost one, to the capture
+ *   framework, as dcmipp_done() does for pipe1.  The frames of both pipes
+ *   are captured from the same CSI-2 stream, so the CSI-2 errors are left
+ *   to pipe1.
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_done(FAR struct stm32_dcmipp_p2_s *p2, bool lost)
+{
+  struct timespec ts;
+  struct timeval tv;
+  uintptr_t written;
+  bool err = lost || p2->frameerr;
+
+  if (!lost)
+    {
+      p2->nframes++;
+
+      /* The pipe tells which buffer it wrote last */
+
+      written = getreg32(STM32_DCMIPP_P2STM0AR);
+      if (written != p2->q.addr[0])
+        {
+          verr("ERROR: DCMIPP pipe2 frame in %08lx, expected %08lx\n",
+               (unsigned long)written, (unsigned long)p2->q.addr[0]);
+          err = true;
+        }
+    }
+
+  dcmipp_qdone(&p2->q, p2->framesize);
+  if (p2->callback == NULL)
+    {
+      return;
+    }
+
+  clock_systime_timespec(&ts);
+  tv.tv_sec  = ts.tv_sec;
+  tv.tv_usec = ts.tv_nsec / 1000;
+
+  p2->callback(err ? EIO : 0, err ? 0 : p2->framesize, &tv, p2->arg);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_interrupt
+ *
+ * Description:
+ *   The frames are requested one by one like those of pipe1; see
+ *   dcmipp_interrupt().
+ *
+ ****************************************************************************/
+
+static void dcmipp_p2_interrupt(uint32_t status)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = &g_dcmipp2;
+  bool armed = p2->q.armed;
+  bool late = p2->q.late;
+
+  if ((status & DCMIPP_P2_ERRS) != 0)
+    {
+      p2->frameerr = true;
+      p2->nerrors++;
+      verr("ERROR: DCMIPP pipe2 overrun or AXI error\n");
+    }
+
+  if ((status & DCMIPP_CMINT_P2VSYNC) != 0)
+    {
+      p2->nvsync++;
+    }
+
+  if ((status & DCMIPP_CMINT_P2FRAME) != 0 && p2->capturing &&
+      p2->q.active)
+    {
+      dcmipp_p2_done(p2, false);
+    }
+
+  if ((status & DCMIPP_CMINT_P2VSYNC) != 0 && p2->capturing)
+    {
+      if (p2->q.active)
+        {
+          dcmipp_p2_done(p2, true);
+        }
+
+      if (p2->capturing && dcmipp_qstart(&p2->q, armed, late))
+        {
+          p2->frameerr = false;
+        }
+      else if (p2->capturing)
+        {
+          p2->ndropped++;
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_init
+ ****************************************************************************/
+
+static int dcmipp_p2_init(FAR struct imgdata_s *data)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = (FAR struct stm32_dcmipp_p2_s *)data;
+
+  dcmipp_open(&g_dcmipp);
+
+  p2->capturing = false;
+  p2->armed     = false;
+  p2->callback  = NULL;
+  dcmipp_qreset(&p2->q);
+
+  /* The buffers of an earlier user are not known to be clean */
+
+  memset(p2->q.clean, 0, sizeof(p2->q.clean));
+  p2->q.nclean = 0;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_uninit
+ ****************************************************************************/
+
+static int dcmipp_p2_uninit(FAR struct imgdata_s *data)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = (FAR struct stm32_dcmipp_p2_s *)data;
+
+  dcmipp_p2_stop_capture(data);
+  dcmipp_p2_flushstop(p2);
+  dcmipp_p2_disablepipe();
+  dcmipp_close(&g_dcmipp);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_set_buf
+ ****************************************************************************/
+
+static int dcmipp_p2_set_buf(FAR struct imgdata_s *data,
+                             uint8_t nr_datafmts,
+                             FAR imgdata_format_t *datafmts,
+                             FAR uint8_t *addr, uint32_t size)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = (FAR struct stm32_dcmipp_p2_s *)data;
+  uint32_t framesize;
+  irqstate_t flags;
+  int ret;
+
+  framesize = datafmts[IMGDATA_FMT_MAIN].width *
+              datafmts[IMGDATA_FMT_MAIN].height *
+              dcmipp_p2_bypp(datafmts[IMGDATA_FMT_MAIN].pixelformat);
+
+  /* The buffer must be cache-line aligned, see dcmipp_set_buf() */
+
+  if (addr == NULL ||
+      ((uintptr_t)addr & (ARMV8M_DCACHE_LINESIZE - 1)) != 0 ||
+      framesize == 0 || size < framesize)
+    {
+      return -EINVAL;
+    }
+
+  dcmipp_qprepare(&p2->q, (uintptr_t)addr, framesize);
+
+  flags = enter_critical_section();
+
+  p2->framesize = framesize;
+  ret = dcmipp_qadd(&p2->q, (uintptr_t)addr, p2->armed);
+
+  leave_critical_section(flags);
+  return ret;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_validate_frame_setting
+ ****************************************************************************/
+
+static int dcmipp_p2_validate_frame_setting(FAR struct imgdata_s *data,
+                                            uint8_t nr_datafmts,
+                                            FAR imgdata_format_t *datafmts,
+                                            FAR imgdata_interval_t *interval)
+{
+  if (nr_datafmts != 1 || datafmts == NULL)
+    {
+      return -EINVAL;
+    }
+
+  return dcmipp_p2_checkfmt(datafmts[IMGDATA_FMT_MAIN].pixelformat,
+                            datafmts[IMGDATA_FMT_MAIN].width,
+                            datafmts[IMGDATA_FMT_MAIN].height);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_start_capture
+ *
+ * Description:
+ *   Without a capture of pipe1 there are no frames: the pipe starts when
+ *   pipe1 does, and follows it when it starts again with another mode.
+ *   The frame rate is that of pipe1.
+ *
+ ****************************************************************************/
+
+static int dcmipp_p2_start_capture(FAR struct imgdata_s *data,
+                                   uint8_t nr_datafmts,
+                                   FAR imgdata_format_t *datafmts,
+                                   FAR imgdata_interval_t *interval,
+                                   FAR imgdata_capture_t callback,
+                                   FAR void *arg)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = (FAR struct stm32_dcmipp_p2_s *)data;
+  FAR imgdata_format_t *fmt = &datafmts[IMGDATA_FMT_MAIN];
+  irqstate_t flags;
+  int ret;
+
+  ret = dcmipp_p2_validate_frame_setting(data, nr_datafmts, datafmts,
+                                         interval);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (p2->q.n == 0 ||
+      p2->framesize != fmt->width * fmt->height *
+                       dcmipp_p2_bypp(fmt->pixelformat))
+    {
+      return -EINVAL;
+    }
+
+  /* Complete a stop deferred from the frame interrupt */
+
+  dcmipp_p2_flushstop(p2);
+
+  flags = enter_critical_section();
+
+  p2->callback    = callback;
+  p2->arg         = arg;
+  p2->pixelformat = fmt->pixelformat;
+  p2->width       = fmt->width;
+  p2->height      = fmt->height;
+  p2->capturing   = true;
+  p2->armed       = false;
+
+  if (g_dcmipp.srcw != 0)
+    {
+      dcmipp_p2_arm(p2);
+    }
+
+  leave_critical_section(flags);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_stop_capture
+ ****************************************************************************/
+
+static int dcmipp_p2_stop_capture(FAR struct imgdata_s *data)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = (FAR struct stm32_dcmipp_p2_s *)data;
+  irqstate_t flags;
+  uint32_t mask = DCMIPP_P2_INTS;
+
+  flags = enter_critical_section();
+
+  p2->capturing = false;
+  p2->armed     = false;
+  dcmipp_qreset(&p2->q);
+  if (g_dcmipp.capturing)
+    {
+      mask &= ~DCMIPP_CMINT_ATXERR;
+    }
+
+  modifyreg32(STM32_DCMIPP_P2FCTCR, DCMIPP_P1FCTCR_CPTREQ, 0);
+  modifyreg32(STM32_DCMIPP_CMIER, mask, 0);
+  putreg32(DCMIPP_P2_INTS, STM32_DCMIPP_CMFCR);
+
+  leave_critical_section(flags);
+
+  if (up_interrupt_context())
+    {
+      /* The framework had no buffer for the next frame */
+
+      p2->nstarved++;
+    }
+  else if (p2->nvsync != 0)
+    {
+      syslog(LOG_INFO, "dcmipp: pipe2 %lu frame starts, %lu ends, %lu "
+             "errors, %lu dropped, %lu stops for lack of a buffer\n",
+             (unsigned long)p2->nvsync, (unsigned long)p2->nframes,
+             (unsigned long)p2->nerrors, (unsigned long)p2->ndropped,
+             (unsigned long)p2->nstarved);
+      p2->nvsync   = 0;
+      p2->nframes  = 0;
+      p2->nerrors  = 0;
+      p2->ndropped = 0;
+      p2->nstarved = 0;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_is_available
+ ****************************************************************************/
+
+static bool dcmipp_p2_sensor_is_available(FAR struct imgsensor_s *sensor)
+{
+  return IMGSENSOR_IS_AVAILABLE(g_dcmipp.sensor);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_init
+ ****************************************************************************/
+
+static int dcmipp_p2_sensor_init(FAR struct imgsensor_s *sensor)
+{
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_uninit
+ ****************************************************************************/
+
+static int dcmipp_p2_sensor_uninit(FAR struct imgsensor_s *sensor)
+{
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_get_driver_name
+ ****************************************************************************/
+
+static FAR const char *
+dcmipp_p2_sensor_get_driver_name(FAR struct imgsensor_s *sensor)
+{
+  return "DCMIPP pipe2";
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_validate_frame_setting
+ ****************************************************************************/
+
+static int
+dcmipp_p2_sensor_validate_frame_setting(FAR struct imgsensor_s *sensor,
+                                        imgsensor_stream_type_t type,
+                                        uint8_t nr_datafmts,
+                                        FAR imgsensor_format_t *fmts,
+                                        FAR imgsensor_interval_t *ival)
+{
+  if (type != IMGSENSOR_STREAM_TYPE_VIDEO || nr_datafmts != 1 ||
+      fmts == NULL)
+    {
+      return -EINVAL;
+    }
+
+  return dcmipp_p2_checkfmt(fmts[IMGSENSOR_FMT_MAIN].pixelformat,
+                            fmts[IMGSENSOR_FMT_MAIN].width,
+                            fmts[IMGSENSOR_FMT_MAIN].height);
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_start_capture
+ ****************************************************************************/
+
+static int dcmipp_p2_sensor_start_capture(FAR struct imgsensor_s *sensor,
+                                          imgsensor_stream_type_t type,
+                                          uint8_t nr_datafmts,
+                                          FAR imgsensor_format_t *fmts,
+                                          FAR imgsensor_interval_t *ival)
+{
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_sensor_stop_capture
+ ****************************************************************************/
+
+static int dcmipp_p2_sensor_stop_capture(FAR struct imgsensor_s *sensor,
+                                         imgsensor_stream_type_t type)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = &g_dcmipp2;
+
+  /* May be called from the frame interrupt; the pipe is disabled when its
+   * frame has ended.
+   */
+
+  p2->stopping = true;
+  work_queue(LPWORK, &p2->stopwork, dcmipp_p2_stopwork, p2, 0);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: dcmipp_p2_register
+ *
+ * Description:
+ *   Register pipe2 as a capture device of its own.
+ *
+ ****************************************************************************/
+
+static int dcmipp_p2_register(void)
+{
+  FAR struct stm32_dcmipp_p2_s *p2 = &g_dcmipp2;
+  FAR struct imgsensor_s *sensors[1];
+
+  p2->sensor.ops                = &g_dcmipp_p2_sensor_ops;
+  p2->sensor.fmtdescs_num       = g_dcmipp.mono ? 3 : 2;
+  p2->sensor.fmtdescs           = g_dcmipp_p2_fmtdescs;
+  p2->sensor.frmsizes_num       = nitems(g_dcmipp_p2_frmsizes);
+  p2->sensor.frmsizes           = g_dcmipp_p2_frmsizes;
+  p2->sensor.mipi_csi_modes_num = nitems(g_dcmipp_p2_modes);
+  p2->sensor.mipi_csi_modes     = g_dcmipp_p2_modes;
+
+  sensors[0] = &p2->sensor;
+  return capture_register(CONFIG_STM32_DCMIPP_PIPE2_DEVPATH, &p2->data,
+                          sensors, 1);
+}
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -2201,7 +3106,15 @@ int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
     }
 
   imgdata_register(&priv->data);
-  return imgsensor_register(&priv->isp);
+  ret = imgsensor_register(&priv->isp);
+#ifdef CONFIG_STM32_DCMIPP_PIPE2
+  if (ret >= 0)
+    {
+      ret = dcmipp_p2_register();
+    }
+#endif
+
+  return ret;
 
 errout:
   kmm_free(priv->ispmodes);
