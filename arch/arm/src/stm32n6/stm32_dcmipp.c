@@ -137,14 +137,17 @@
 #define DCMIPP_P2_SIZE_MAX       4094
 
 /* Automatic exposure: dead band around the target (8-bit luminance) and
- * limits of the exposure change in one step (Q8).  The gain table holds
- * 2^(n / 20) in Q8.
+ * limits of the exposure change in one step (Q8).  The sensor controls,
+ * in the order of use: exposure time, analogue gain, digital gain.
  */
 
 #define DCMIPP_AE_TOLERANCE      4
 #define DCMIPP_AE_RATIO_MIN      64
 #define DCMIPP_AE_RATIO_MAX      1024
-#define DCMIPP_AE_POW2_STEPS     20
+
+#define DCMIPP_AE_EXP            0
+#define DCMIPP_AE_AGAIN          1
+#define DCMIPP_AE_NCTRLS         3
 
 /* Automatic white balance: gain limits (128 = 1.0), usable green mean
  * (8-bit) and dead band (1/32 of the gain).
@@ -233,12 +236,9 @@ struct stm32_dcmipp_s
 #ifdef CONFIG_STM32_DCMIPP_AE
   mutex_t aelock;                     /* AE against manual settings */
   volatile bool aeauto;               /* V4L2_CID_EXPOSURE_AUTO is auto */
-  bool ae;                            /* Exposure time control available */
-  bool aegain;                        /* Gain control available */
-  int32_t expmin;                     /* Exposure time range */
-  int32_t expmax;
-  int32_t gainmin;                    /* Gain range */
-  int32_t gainmax;
+  bool aectrl[DCMIPP_AE_NCTRLS];      /* Sensor controls available */
+  int32_t aemin[DCMIPP_AE_NCTRLS];    /* Their ranges, gains in Q16 */
+  int32_t aemax[DCMIPP_AE_NCTRLS];
 #endif
 };
 
@@ -520,10 +520,11 @@ static struct stm32_dcmipp_p2_s g_dcmipp2 =
 #endif
 
 #ifdef CONFIG_STM32_DCMIPP_AE
-static const uint16_t g_dcmipp_pow2[DCMIPP_AE_POW2_STEPS] =
+static const uint32_t g_dcmipp_aeids[DCMIPP_AE_NCTRLS] =
 {
-  256, 265, 274, 284, 294, 304, 315, 326, 338, 350,
-  362, 375, 388, 402, 416, 431, 446, 461, 478, 495
+  IMGSENSOR_ID_EXPOSURE_ABSOLUTE,
+  IMGSENSOR_ID_ANALOGUE_GAIN,
+  IMGSENSOR_ID_DIGITAL_GAIN
 };
 #endif
 
@@ -714,29 +715,29 @@ static void dcmipp_configstats(FAR struct stm32_dcmipp_s *priv,
  * Name: dcmipp_aetotal
  *
  * Description:
- *   Exposure time times the linear sensor gain, Q8.
+ *   Exposure time times the linear sensor gains, Q8.
  *
  ****************************************************************************/
 
 static uint64_t dcmipp_aetotal(FAR struct stm32_dcmipp_s *priv,
-                               int32_t exposure, int32_t gain)
+                               FAR const int32_t *val)
 {
-  uint32_t steps = priv->config->gainsteps;
-  uint32_t shift;
-  uint32_t g;
+  uint64_t total;
+  int i;
 
-  exposure = MIN(MAX(exposure, priv->expmin), priv->expmax);
-  if (!priv->aegain)
+  total = (uint64_t)MIN(MAX(val[DCMIPP_AE_EXP], priv->aemin[DCMIPP_AE_EXP]),
+                        priv->aemax[DCMIPP_AE_EXP]) << 8;
+
+  for (i = DCMIPP_AE_AGAIN; i < DCMIPP_AE_NCTRLS; i++)
     {
-      return (uint64_t)exposure << 8;
+      if (priv->aectrl[i])
+        {
+          total = (total * MIN(MAX(val[i], priv->aemin[i]),
+                               priv->aemax[i])) >> 16;
+        }
     }
 
-  g     = MIN(MAX(gain, priv->gainmin), priv->gainmax) - priv->gainmin;
-  shift = MIN(g / steps, 31);
-
-  return ((uint64_t)exposure *
-          g_dcmipp_pow2[(g % steps) * DCMIPP_AE_POW2_STEPS / steps]) <<
-         shift;
+  return total;
 }
 
 /****************************************************************************
@@ -744,43 +745,86 @@ static uint64_t dcmipp_aetotal(FAR struct stm32_dcmipp_s *priv,
  *
  * Description:
  *   Split an exposure time times gain product (Q8) into the sensor
- *   settings.  The exposure time is used first, the gain only adds noise.
+ *   settings: the exposure time first, then the analogue gain, and the
+ *   digital gain only beyond it, as it adds more noise.
  *
  ****************************************************************************/
 
 static void dcmipp_aesplit(FAR struct stm32_dcmipp_s *priv, uint64_t total,
-                           FAR int32_t *exposure, FAR int32_t *gain)
+                           FAR int32_t *val)
 {
-  uint32_t steps = priv->config->gainsteps;
-  uint64_t lin;
-  int32_t g = 0;
+  uint64_t base;
+  uint64_t g;
   int i;
 
-  if (!priv->aegain || total <= ((uint64_t)priv->expmax << 8))
+  for (i = DCMIPP_AE_AGAIN; i < DCMIPP_AE_NCTRLS; i++)
     {
-      *exposure = MIN(MAX((int32_t)((total + 128) >> 8), priv->expmin),
-                      priv->expmax);
-      *gain     = priv->aegain ? priv->gainmin : 0;
+      val[i] = priv->aemin[i];
+    }
+
+  val[DCMIPP_AE_EXP] = priv->aemax[DCMIPP_AE_EXP];
+  base = dcmipp_aetotal(priv, val);
+
+  if (total <= base)
+    {
+      val[DCMIPP_AE_EXP] =
+        MIN(MAX((int32_t)((total * val[DCMIPP_AE_EXP] + base / 2) / base),
+                priv->aemin[DCMIPP_AE_EXP]),
+            priv->aemax[DCMIPP_AE_EXP]);
       return;
     }
 
-  /* Linear gain (Q8) at the longest exposure time, then in sensor steps */
+  /* Gain over the minimum gains at the longest exposure time, Q16 */
 
-  *exposure = priv->expmax;
-  lin       = total / priv->expmax;
+  g = (total << 16) / base;
 
-  while (lin >= 512 && g < priv->gainmax - priv->gainmin)
+  for (i = DCMIPP_AE_AGAIN; i < DCMIPP_AE_NCTRLS; i++)
     {
-      lin >>= 1;
-      g    += steps;
+      if (priv->aectrl[i])
+        {
+          val[i] = MIN(((uint64_t)priv->aemin[i] * g) >> 16,
+                       (uint64_t)priv->aemax[i]);
+          g      = g * priv->aemin[i] / val[i];
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: dcmipp_aeset
+ *
+ * Description:
+ *   Set the sensor controls that differ from the current values and read
+ *   back the values the sensor took.  False if none changed.
+ *
+ ****************************************************************************/
+
+static bool dcmipp_aeset(FAR struct stm32_dcmipp_s *priv, FAR int32_t *cur,
+                         FAR const int32_t *val)
+{
+  imgsensor_value_t v;
+  bool changed = false;
+  int i;
+
+  for (i = 0; i < DCMIPP_AE_NCTRLS; i++)
+    {
+      if (!priv->aectrl[i] || val[i] == cur[i])
+        {
+          continue;
+        }
+
+      v.value32 = val[i];
+      IMGSENSOR_SET_VALUE(priv->sensor, g_dcmipp_aeids[i], sizeof(int32_t),
+                          v);
+      if (IMGSENSOR_GET_VALUE(priv->sensor, g_dcmipp_aeids[i],
+                              sizeof(int32_t), &v) >= 0 &&
+          v.value32 != cur[i])
+        {
+          cur[i]  = v.value32;
+          changed = true;
+        }
     }
 
-  for (i = DCMIPP_AE_POW2_STEPS - 1; i > 0 && g_dcmipp_pow2[i] > lin; i--)
-    {
-    }
-
-  g    += i * steps / DCMIPP_AE_POW2_STEPS;
-  *gain = MIN(priv->gainmin + g, priv->gainmax);
+  return changed;
 }
 
 /****************************************************************************
@@ -795,16 +839,16 @@ static void dcmipp_aesplit(FAR struct stm32_dcmipp_s *priv, uint64_t total,
 static void dcmipp_ae(FAR struct stm32_dcmipp_s *priv,
                       FAR const uint32_t *avg)
 {
-  imgsensor_value_t exposure;
-  imgsensor_value_t gain;
+  imgsensor_value_t v;
   uint32_t target = CONFIG_STM32_DCMIPP_AE_TARGET << 8;
+  int32_t cur[DCMIPP_AE_NCTRLS];
+  int32_t val[DCMIPP_AE_NCTRLS];
   uint64_t total;
   uint32_t ratio;
   uint32_t lum;
-  int32_t newexp;
-  int32_t newgain;
+  int i;
 
-  if (!priv->ae)
+  if (!priv->aectrl[DCMIPP_AE_EXP])
     {
       return;
     }
@@ -817,43 +861,34 @@ static void dcmipp_ae(FAR struct stm32_dcmipp_s *priv,
       return;
     }
 
-  gain.value32 = 0;
-  if (IMGSENSOR_GET_VALUE(priv->sensor, IMGSENSOR_ID_EXPOSURE_ABSOLUTE,
-                          sizeof(int32_t), &exposure) < 0 ||
-      (priv->aegain &&
-       IMGSENSOR_GET_VALUE(priv->sensor, IMGSENSOR_ID_GAIN,
-                           sizeof(int32_t), &gain) < 0))
+  for (i = 0; i < DCMIPP_AE_NCTRLS; i++)
     {
-      return;
+      cur[i] = 0;
+      if (priv->aectrl[i])
+        {
+          if (IMGSENSOR_GET_VALUE(priv->sensor, g_dcmipp_aeids[i],
+                                  sizeof(int32_t), &v) < 0)
+            {
+              return;
+            }
+
+          cur[i] = v.value32;
+        }
     }
 
   /* Exposure ratio towards the target (Q8), limited.  Take half of it, or
-   * all of it when half does not change the coarse sensor settings.
+   * all of it when half does not change the sensor settings.
    */
 
   ratio = lum > 0 ? (target << 8) / lum : DCMIPP_AE_RATIO_MAX;
   ratio = MIN(MAX(ratio, DCMIPP_AE_RATIO_MIN), DCMIPP_AE_RATIO_MAX);
-  total = dcmipp_aetotal(priv, exposure.value32, gain.value32);
+  total = dcmipp_aetotal(priv, cur);
 
-  dcmipp_aesplit(priv, (total * ((ratio + 256) / 2)) >> 8,
-                 &newexp, &newgain);
-  if (newexp == exposure.value32 && newgain == gain.value32)
+  dcmipp_aesplit(priv, (total * ((ratio + 256) / 2)) >> 8, val);
+  if (!dcmipp_aeset(priv, cur, val))
     {
-      dcmipp_aesplit(priv, (total * ratio) >> 8, &newexp, &newgain);
-    }
-
-  if (newexp != exposure.value32)
-    {
-      exposure.value32 = newexp;
-      IMGSENSOR_SET_VALUE(priv->sensor, IMGSENSOR_ID_EXPOSURE_ABSOLUTE,
-                          sizeof(int32_t), exposure);
-    }
-
-  if (priv->aegain && newgain != gain.value32)
-    {
-      gain.value32 = newgain;
-      IMGSENSOR_SET_VALUE(priv->sensor, IMGSENSOR_ID_GAIN,
-                          sizeof(int32_t), gain);
+      dcmipp_aesplit(priv, (total * ratio) >> 8, val);
+      dcmipp_aeset(priv, cur, val);
     }
 }
 #endif
@@ -999,29 +1034,22 @@ static void dcmipp_autostart(FAR struct stm32_dcmipp_s *priv)
 {
 #ifdef CONFIG_STM32_DCMIPP_AE
   imgsensor_supported_value_t val;
+  int i;
 
   /* Take the exposure time and gain ranges from the sensor */
 
-  priv->ae     = false;
-  priv->aegain = false;
-
-  if (priv->sensor != NULL &&
-      IMGSENSOR_GET_SUPPORTED_VALUE(priv->sensor,
-                                    IMGSENSOR_ID_EXPOSURE_ABSOLUTE,
-                                    &val) >= 0)
+  for (i = 0; i < DCMIPP_AE_NCTRLS; i++)
     {
-      priv->expmin = MAX(val.u.range.minimum, 1);
-      priv->expmax = val.u.range.maximum;
-      priv->ae     = priv->expmax > priv->expmin;
-    }
-
-  if (priv->ae && priv->config->gainsteps > 0 &&
-      IMGSENSOR_GET_SUPPORTED_VALUE(priv->sensor, IMGSENSOR_ID_GAIN,
-                                    &val) >= 0)
-    {
-      priv->gainmin = val.u.range.minimum;
-      priv->gainmax = val.u.range.maximum;
-      priv->aegain  = priv->gainmax > priv->gainmin;
+      priv->aectrl[i] = priv->sensor != NULL &&
+                        IMGSENSOR_GET_SUPPORTED_VALUE(priv->sensor,
+                                                      g_dcmipp_aeids[i],
+                                                      &val) >= 0 &&
+                        val.u.range.maximum > val.u.range.minimum;
+      if (priv->aectrl[i])
+        {
+          priv->aemin[i] = MAX(val.u.range.minimum, 1);
+          priv->aemax[i] = val.u.range.maximum;
+        }
     }
 #endif
 
@@ -2285,6 +2313,7 @@ static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
       case IMGSENSOR_ID_EXPOSURE_ABSOLUTE:
       case IMGSENSOR_ID_GAIN:
       case IMGSENSOR_ID_ANALOGUE_GAIN:
+      case IMGSENSOR_ID_DIGITAL_GAIN:
         nxmutex_lock(&g_dcmipp.aelock);
         ret = g_dcmipp.aeauto ? -EBUSY :
               IMGSENSOR_SET_VALUE(g_dcmipp.sensor, id, size, value);

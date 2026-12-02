@@ -174,8 +174,9 @@ config STM32_DCMIPP_AE
 	bool "Automatic exposure"
 	default y
 	---help---
-		Adjust the sensor exposure time, then the gain, from the pipe1
-		statistics towards a target mean luminance.
+		Adjust the sensor exposure time, then the analogue gain, then
+		the digital gain, from the pipe1 statistics towards a target
+		mean luminance.
 
 config STM32_DCMIPP_AE_TARGET
 	int "Target mean luminance"

@@ -64,8 +64,6 @@ struct stm32_dcmipp_config_s
                             * a monochrome sensor uses the green gain */
   int16_t  ccm[3][3];      /* Colour correction matrix, 256 = 1.0 */
   bool     gamma;          /* Enable the gamma correction */
-  uint8_t  gainsteps;      /* Sensor gain steps doubling the gain (AE),
-                            * 0: exposure time only */
 };
 
 /****************************************************************************
