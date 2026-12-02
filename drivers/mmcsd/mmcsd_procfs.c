@@ -542,6 +542,7 @@ static int mmcsd_stat(FAR const char *relpath, FAR struct stat *buf)
 void mmcsd_initialize_procfs(void)
 {
   int ret;
+
   ret = procfs_register(&g_mmcsd_procfs1);
   if (ret == OK)
     {
