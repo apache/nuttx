@@ -335,6 +335,13 @@ else
       LDELFEXEFLAGS = $(CELFFLAGS) -nostdlib
       LDXLINKER = -Xlinker
 
+      # A position independent program (CONFIG_PIC) is linked to an
+      # executable too.  gcc then gives lto1 -flinker-output=exec, and lto1
+      # turns -fpic off and warns that -mpic-register= is useless without
+      # -fpic.  The program is position independent, so say so.
+
+      LDELFPICFLAGS = -flinker-output=pie
+
       # The export gives the group options to the program link of a kernel build
 
       LDSTARTGROUP = -Wl,--start-group
@@ -742,7 +749,7 @@ else
 
   # Generate an executable elf, need to ignore undefined symbols
   LDELFFLAGS += $(LDXLINKER) --unresolved-symbols=ignore-in-object-files
-  LDELFFLAGS += $(LDXLINKER) --emit-relocs $(LDELFEXEFLAGS)
+  LDELFFLAGS += $(LDXLINKER) --emit-relocs $(LDELFEXEFLAGS) $(LDELFPICFLAGS)
 endif
 
 else
