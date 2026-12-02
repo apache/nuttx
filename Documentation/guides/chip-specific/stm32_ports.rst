@@ -961,7 +961,7 @@ DMA           to be done    arch/arm/src/stm32wb/stm32wb_dma.c
 EXTI          to be done    arch/arm/src/stm32wb/stm32wb_exti_gpio.c
 FLASH         to be done    arch/arm/src/stm32wb/stm32wb_flash.c    
 GPIO          to be done    arch/arm/src/stm32wb/stm32wb_gpio.c     
-I2C           to be done    arch/arm/src/stm32wb/stm32wb_i2c.c      
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IPCC          to be done    arch/arm/src/stm32wb/stm32wb_ipcc.c     
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
