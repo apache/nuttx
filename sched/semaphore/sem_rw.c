@@ -24,25 +24,158 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/clock.h>
 #include <nuttx/rwsem.h>
 #include <nuttx/sched.h>
 #include <assert.h>
+#include <stdbool.h>
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The longest wait of a reader that comes while a writer waits behind
+ * readers, so that the readers that hold the lock can leave it.
+ * MSEC2TICK() rounds up: at least one tick.
+ */
+
+#define RWSEM_DRAIN_TICKS MSEC2TICK(10)
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
-static inline void up_wait(FAR rw_semaphore_t *rwsem)
-{
-  int i;
+/****************************************************************************
+ * Name: up_wait
+ *
+ * Description:
+ *   Wake the waiters that can take the lock now: every waiting reader when
+ *   no writer holds the lock, else one waiting writer when nobody holds it.
+ *   The other waiters sleep on.  Each post ends the wait of one thread that
+ *   counted itself in rwaiter or waiter, and the count goes down at the
+ *   post.  So a release wakes only the threads that can go on, and the
+ *   posts never exceed the waits.
+ *
+ *   Readers take the lock whenever no writer holds it, so a thread that
+ *   holds it for reading can take it for reading again.  So readers that
+ *   come one after the other can keep a writer out.  The lock marks that a
+ *   writer waits behind readers (wstarve): a writer that goes to sleep
+ *   while readers hold the lock, or that a post woke but found the lock
+ *   taken, and a release that wakes readers while writers wait.  While the
+ *   mark is set, a reader that comes waits for 10 milliseconds at most
+ *   before it takes the lock (down_read()), so the readers drain; and the
+ *   next time that nobody holds the lock, a waiting writer goes first and
+ *   the lock stays free for the writer that the post wakes (handoff): new
+ *   readers and writers wait until a woken writer took it.  Nobody holds
+ *   the lock at that time, so no reader waits for itself.
+ *
+ *   The caller holds rwsem->protected.
+ *
+ * Input Parameters:
+ *   rwsem  - Pointer to the read-write-lock descriptor.
+ *
+ ****************************************************************************/
 
-  for (i = 0; i < rwsem->waiter; i++)
+static void up_wait(FAR rw_semaphore_t *rwsem)
+{
+  if (rwsem->writer > 0 || rwsem->handoff)
     {
-      /* If there are some waiter for unlock, then post the lock wait queue.
+      return;
+    }
+
+  /* One writer when nobody holds the lock and no reader waits, or when a
+   * writer waits behind readers (wstarve)
+   */
+
+  if (rwsem->waiter > 0 && rwsem->reader == 0 &&
+      (rwsem->wstarve || rwsem->rwaiter == 0))
+    {
+      int value = 0;
+
+      /* Keep the lock free only for a writer that sleeps on the semaphore
+       * now: the post wakes it.
        */
 
+      nxsem_get_value(&rwsem->waiting, &value);
+      rwsem->handoff = rwsem->wstarve && value < 0;
+      rwsem->wstarve = false;
+      rwsem->waiter--;
       nxsem_post(&rwsem->waiting);
+      if (rwsem->handoff)
+        {
+          return;
+        }
     }
+
+  /* Every waiting reader when no writer holds the lock, and the lock does
+   * not wait for a woken writer
+   */
+
+  while (rwsem->rwaiter > 0)
+    {
+      rwsem->rwaiter--;
+      nxsem_post(&rwsem->rwaiting);
+      if (rwsem->waiter > 0)
+        {
+          /* The writers wait behind these readers */
+
+          rwsem->wstarve = true;
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: rwsem_sleep
+ *
+ * Description:
+ *   Count the calling thread in *count, and wait on sem without
+ *   rwsem->protected until up_wait() posts it.  The caller then checks the
+ *   lock again: another thread can take it first.
+ *
+ *   A signal or the time limit can end the wait without a post.  Then
+ *   up_wait() can still count the thread out and post the semaphore before
+ *   the thread gets rwsem->protected again: that post stays in the
+ *   semaphore.  So the thread takes a post that is in the semaphore, or
+ *   else leaves the count.  Then the count and the posts in the semaphore
+ *   always add up to the threads in this function.  A post that stayed
+ *   would let the next waiter return at once and keep its count: up_wait()
+ *   would then count a reader that does not wait, wake it instead of a
+ *   waiting writer and leave the lock free while the writer sleeps.
+ *
+ * Returned Value:
+ *   True after a post (also one that it took after the wait ended), false
+ *   if a signal or the time limit ended the wait.
+ *
+ * Input Parameters:
+ *   rwsem  - Pointer to the read-write-lock descriptor (protected held).
+ *   sem    - The semaphore of the readers or of the writers.
+ *   count  - The count of the waiting readers or writers.
+ *   ticks  - The longest wait in ticks, 0 for no limit.
+ *
+ ****************************************************************************/
+
+static bool rwsem_sleep(FAR rw_semaphore_t *rwsem, FAR sem_t *sem,
+                        FAR int *count, uint32_t ticks)
+{
+  int ret;
+
+  (*count)++;
+  nxmutex_unlock(&rwsem->protected);
+  ret = ticks > 0 ? nxsem_tickwait(sem, ticks) : nxsem_wait(sem);
+  nxmutex_lock(&rwsem->protected);
+  if (ret < 0)
+    {
+      if (nxsem_trywait(sem) >= 0)
+        {
+          ret = OK;
+        }
+      else if (*count > 0)
+        {
+          (*count)--;
+        }
+    }
+
+  return ret >= 0;
 }
 
 /****************************************************************************
@@ -78,7 +211,7 @@ int down_read_trylock(FAR rw_semaphore_t *rwsem)
     {
       rwsem->writer++;
     }
-  else if (rwsem->writer > 0)
+  else if (rwsem->writer > 0 || rwsem->handoff)
     {
       ret = 0;
     }
@@ -125,13 +258,30 @@ void down_read(FAR rw_semaphore_t *rwsem)
     }
   else
     {
-      while (rwsem->writer > 0)
+      bool delayed = false;
+
+      for (; ; )
         {
-          rwsem->waiter++;
-          nxmutex_unlock(&rwsem->protected);
-          nxsem_wait(&rwsem->waiting);
-          nxmutex_lock(&rwsem->protected);
-          rwsem->waiter--;
+          uint32_t ticks = 0;
+
+          if (rwsem->writer == 0 && !rwsem->handoff)
+            {
+              /* A writer waits behind readers: wait for
+               * RWSEM_DRAIN_TICKS at most, so that the readers drain.  This
+               * thread can hold the lock for reading already: then it goes
+               * on after that time.
+               */
+
+              if (delayed || !rwsem->wstarve || rwsem->waiter == 0)
+                {
+                  break;
+                }
+
+              ticks = RWSEM_DRAIN_TICKS;
+              delayed = true;
+            }
+
+          rwsem_sleep(rwsem, &rwsem->rwaiting, &rwsem->rwaiter, ticks);
         }
 
       /* In a scenario where there is no write lock, we just need to make the
@@ -206,7 +356,8 @@ int down_write_trylock(FAR rw_semaphore_t *rwsem)
 
   nxmutex_lock(&rwsem->protected);
 
-  if (rwsem->reader > 0 || (rwsem->writer > 0 && tid != rwsem->holder))
+  if (rwsem->reader > 0 || (rwsem->writer > 0 && tid != rwsem->holder) ||
+      (rwsem->writer == 0 && rwsem->handoff))
     {
       nxmutex_unlock(&rwsem->protected);
       ret = 0;
@@ -238,16 +389,38 @@ int down_write_trylock(FAR rw_semaphore_t *rwsem)
 void down_write(FAR rw_semaphore_t *rwsem)
 {
   pid_t tid = _SCHED_GETTID();
+  bool woken = false;
 
   nxmutex_lock(&rwsem->protected);
 
-  while (rwsem->reader > 0 || (rwsem->writer > 0 && rwsem->holder != tid))
+  for (; ; )
     {
-      rwsem->waiter++;
-      nxmutex_unlock(&rwsem->protected);
-      nxsem_wait(&rwsem->waiting);
-      nxmutex_lock(&rwsem->protected);
-      rwsem->waiter--;
+      /* The holder takes the lock again */
+
+      if (rwsem->writer > 0 && rwsem->holder == tid)
+        {
+          break;
+        }
+
+      /* A free lock, unless it waits for a woken writer */
+
+      if (rwsem->reader == 0 && rwsem->writer == 0 &&
+          (!rwsem->handoff || woken))
+        {
+          rwsem->handoff = false;
+          break;
+        }
+
+      /* Readers hold the lock, or another thread was first after a post:
+       * the writer waits behind readers.
+       */
+
+      if (woken || rwsem->reader > 0)
+        {
+          rwsem->wstarve = true;
+        }
+
+      woken = rwsem_sleep(rwsem, &rwsem->waiting, &rwsem->waiter, 0);
     }
 
   /* The check passes, then we just need the writer reference + 1 */
@@ -333,10 +506,14 @@ int init_rwsem(FAR rw_semaphore_t *rwsem)
 
   nxmutex_init(&rwsem->protected);
   nxsem_init(&rwsem->waiting, 0, 0);
+  nxsem_init(&rwsem->rwaiting, 0, 0);
 
-  rwsem->reader = 0;
-  rwsem->writer = 0;
-  rwsem->waiter = 0;
+  rwsem->reader  = 0;
+  rwsem->writer  = 0;
+  rwsem->waiter  = 0;
+  rwsem->rwaiter = 0;
+  rwsem->handoff = false;
+  rwsem->wstarve = false;
   rwsem->holder = RWSEM_NO_HOLDER;
 
   return OK;
@@ -358,9 +535,11 @@ void destroy_rwsem(FAR rw_semaphore_t *rwsem)
 {
   /* Need to check if there is still an unlocked or waiting state */
 
-  DEBUGASSERT(rwsem->waiter == 0 && rwsem->reader == 0 &&
-              rwsem->writer == 0 && rwsem->holder == RWSEM_NO_HOLDER);
+  DEBUGASSERT(rwsem->waiter == 0 && rwsem->rwaiter == 0 &&
+              rwsem->reader == 0 && rwsem->writer == 0 &&
+              !rwsem->handoff && rwsem->holder == RWSEM_NO_HOLDER);
 
   nxmutex_destroy(&rwsem->protected);
   nxsem_destroy(&rwsem->waiting);
+  nxsem_destroy(&rwsem->rwaiting);
 }

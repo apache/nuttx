@@ -27,6 +27,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <stdbool.h>
+
 #include <nuttx/mutex.h>
 
 /****************************************************************************
@@ -35,7 +37,8 @@
 
 #define RWSEM_NO_HOLDER     ((pid_t)-1)
 #define RWSEM_INITIALIZER   {NXMUTEX_INITIALIZER, SEM_INITIALIZER(0), \
-                             RWSEM_NO_HOLDER, 0, 0, 0}
+                             SEM_INITIALIZER(0), RWSEM_NO_HOLDER, 0, 0, \
+                             0, 0, false, false}
 
 /****************************************************************************
  * Public Type Definitions
@@ -44,14 +47,18 @@
 typedef struct
 {
   mutex_t protected;    /* Protecting Locks for Read/Write Locked Tables */
-  sem_t   waiting;      /* Reader/writer Waiting queue */
+  sem_t   waiting;      /* Writer Waiting queue */
+  sem_t   rwaiting;     /* Reader Waiting queue */
   pid_t   holder;       /* The write lock holder, this lock still can be
                          * locked when the holder is same as the current
                          * task/thread.
                          */
-  int     waiter;       /* Waiter Count */
+  int     waiter;       /* Writers that wait and have no post yet */
+  int     rwaiter;      /* Readers that wait and have no post yet */
   int     writer;       /* Writer Count */
   int     reader;       /* Reader Count */
+  bool    handoff;      /* The free lock waits for a woken writer */
+  bool    wstarve;      /* A writer waits behind readers */
 } rw_semaphore_t;
 
 /****************************************************************************
