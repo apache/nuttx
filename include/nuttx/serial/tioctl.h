@@ -210,6 +210,8 @@
 
 /* Used with TTY ioctls */
 
+#ifndef __STRUCT_WINSIZE_DEFINED
+#define __STRUCT_WINSIZE_DEFINED
 struct winsize
 {
   uint16_t ws_row;
@@ -218,6 +220,7 @@ struct winsize
   uint16_t ws_xpixel; /* unused */
   uint16_t ws_ypixel; /* unused */
 };
+#endif
 
 /* Structure used with TIOCSRS485 and TIOCGRS485 (Linux compatible) */
 

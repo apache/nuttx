@@ -259,6 +259,18 @@ struct termios
   speed_t c_speed;          /* Input/output speed (non-POSIX) */
 };
 
+#ifndef __STRUCT_WINSIZE_DEFINED
+#define __STRUCT_WINSIZE_DEFINED
+struct winsize
+{
+  uint16_t ws_row;
+  uint16_t ws_col;
+
+  uint16_t ws_xpixel; /* unused */
+  uint16_t ws_ypixel; /* unused */
+};
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -325,6 +337,11 @@ int tcsendbreak(int fd, int duration);
 /* Set the parameters associated with the terminal */
 
 int tcsetattr(int fd, int options, FAR const struct termios *termiosp);
+
+/* Get/set the terminal window size */
+
+int tcgetwinsize(int fd, FAR struct winsize *winsize_p);
+int tcsetwinsize(int fd, FAR const struct winsize *winsize_p);
 
 #ifdef __cplusplus
 }
