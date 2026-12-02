@@ -86,6 +86,8 @@ extern const uint32_t _ram_start[];
 extern const uint32_t _ram_size[];
 extern const uint32_t _ocram_start[];
 extern const uint32_t _ocram_size[];
+extern const uint32_t _ddr_start[];
+extern const uint32_t _ddr_size[];
 
 /* by default DTCM size is 256k
  * Can be configured by AON__BLK_CTRL_Secure_AON.M7_CFG  (0x444f0124)
@@ -97,6 +99,9 @@ extern const uint32_t _ocram_size[];
 
 #define OCRAM_START (uint32_t) _ocram_start
 #define OCRAM_SIZE  (uint32_t) _ocram_size
+
+#define DDR_START   (uint32_t) _ddr_start
+#define DDR_SIZE    (uint32_t) _ddr_size
 
 #if CONFIG_MM_REGIONS > 1
 /* Pick the first region to add to the heap could be any one of OCRAM, DTCM,
@@ -116,7 +121,12 @@ extern const uint32_t _ocram_size[];
 #endif
 
 #if CONFIG_MM_REGIONS > 2
-#warning CONFIG_MM_REGIONS > 2 but no available memory region
+/* DDR, start and size set per board in the linker script */
+
+#define REGION2_RAM_START   DDR_START
+#define REGION2_RAM_SIZE    DDR_SIZE
+
+#define REGION2_RAM_END (REGION2_RAM_START + REGION2_RAM_SIZE)
 #endif
 
 #if CONFIG_MM_REGIONS > 3
@@ -255,6 +265,7 @@ void up_allocate_kheap(void **heap_start, size_t *heap_size)
       = (uintptr_t)USERSPACE->us_bssend + CONFIG_MM_KERNEL_HEAPSIZE;
   size_t usize = PRIMARY_RAM_END - ubase;
   int log2;
+
   DEBUGASSERT(ubase < (uintptr_t)PRIMARY_RAM_END);
 
   /* Adjust that size to account for MPU alignment requirements.
