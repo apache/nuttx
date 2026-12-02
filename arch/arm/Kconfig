@@ -236,17 +236,15 @@ config ARCH_CHIP_IMX6
 		Freescale iMX.6 architectures (Cortex-A9)
 
 config ARCH_CHIP_IMX9_CORTEX_M
-	bool "NXP iMX.9 Cortex-M7"
-	select ARCH_CORTEXM7
+	bool "NXP iMX.9 Cortex-M"
 	select ARCH_HAVE_MPU
 	select ARCH_HAVE_RAMFUNCS
 	select ARCH_HAVE_TICKLESS
 	select ARCH_HAVE_I2CRESET
 	select ARCH_HAVE_SPI_CS_CONTROL
 	select ARM_HAVE_MPU_UNIFIED
-	select ARMV7M_HAVE_STACKCHECK
 	---help---
-		iMX.9 architectures (Cortex-M7)
+		iMX.9 architectures (Cortex-M7 and Cortex-M33)
 
 config ARCH_CHIP_IMXRT
 	bool "NXP/Freescale iMX.RT"
