@@ -1183,7 +1183,7 @@ PHY hardware reset callback ``aurix_mdio_reset`` (level control):
 ----------------------------------------------
 
 AURIX TC4x in BMP (Bare Metal Porting / AMP) mode runs an independent
-NuttX instance on each core (``CONFIG_NCPUS=6``, ``CONFIG_SMP_NCPUS=1`` per
+NuttX instance on each core (``CONFIG_NCPUS=6``, ``CPU_SETSIZE`` is 1 per
 core), communicating through shared memory. They share the same GETH MAC
 hardware, but each core has its own ``aurix_enet_dev_s`` / netdev.
 

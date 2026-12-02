@@ -40,13 +40,13 @@ SMP can be enabled on NuttX with the following configuration settings:
 
 * ``CONFIG_SMP`` - Enables support for Symmetric Multi-Processing (SMP)
   on a multi-CPU platform.
-* ``CONFIG_SMP_NCPUS`` - This value identifies the number of CPUs support
+* ``CONFIG_NCPUS`` - This value identifies the number of CPUs support
   by the processor that will be used for SMP.
 * ``CONFIG_SMP_IDLETHREAD_STACKSIZE`` - Each CPU will have its own IDLE task.
   System initialization occurs on CPU0 and uses
   ``CONFIG_IDLETHREAD_STACKSIZE``.
   This setting provides the stack size for the IDLE task on CPUS 1
-  through ``(CONFIG_SMP_NCPUS-1)``.
+  through ``(CONFIG_NCPUS-1)``.
 
 This section provides the origin design specification for the implementation.
 As a result, you may find that the test uses future and conditional tenses
@@ -117,10 +117,10 @@ For SMP support there should be an array of assigned tasks like:
 
 .. code-block:: c
 
-    volatile dq_queue_t g_assignedtasks[CONFIG_SMP_NCPUS];
+    volatile dq_queue_t g_assignedtasks[CPU_SETSIZE];
 
-Where ``CONFIG_SMP_NCPUS`` is the configured number of CPUs supported
-by the processors. As its name suggests, on ``g_assignedtasks`` queue for
+Where ``CPU_SETSIZE`` is the number of CPUs the scheduler drives.
+As its name suggests, on ``g_assignedtasks`` queue for
 ``CPU n`` would contain only tasks/threads that are assigned to CPU n.
 Threads would be assigned a particular CPU by one of two mechanisms:
 
@@ -406,7 +406,7 @@ Which would have to become an array like:
 
 .. code-block:: c
 
-    volatile uint32_t *g_current_regs[CONFIG_SMP_NCPUS];
+    volatile uint32_t *g_current_regs[CPU_SETSIZE];
 
 System Calls
 ============

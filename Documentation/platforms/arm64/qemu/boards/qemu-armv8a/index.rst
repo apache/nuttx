@@ -325,7 +325,7 @@ Running with QEMU:
 
    2. To quit QEMU, type Ctrl + X.
 
-   3. Nuttx default core number is 4, and Changing ``CONFIG_SMP_NCPUS > 4`` and
+   3. Nuttx default core number is 4, and Changing ``CONFIG_NCPUS > 4`` and
       setting QEMU command option ``-smp`` will boot more core. For QEMU,
       core limit is 32.
 
