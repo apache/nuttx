@@ -12,7 +12,7 @@ be constrained to a subset of CPUs.
 
 The mask argument is a decimal CPU affinity bit mask.  Bit 0 selects CPU 0,
 bit 1 selects CPU 1, and so on.  The command accepts masks greater than zero
-and less than ``1 << CONFIG_SMP_NCPUS``.
+and less than ``1 << CPU_SETSIZE``.
 
 Configuration
 =============
@@ -79,5 +79,5 @@ Notes
 =====
 
 The command reports scheduler affinity errors on standard error.  The exact
-set of valid mask values depends on ``CONFIG_SMP_NCPUS`` for the target
+set of valid mask values depends on ``CPU_SETSIZE`` for the target
 configuration.
