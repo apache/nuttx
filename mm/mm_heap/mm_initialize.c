@@ -324,6 +324,9 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
    */
 
   nxmutex_init(&heap->mm_lock);
+#ifdef CONFIG_BUILD_KERNEL
+  nxmutex_init(&heap->mm_brklock);
+#endif
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
 #  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
@@ -476,4 +479,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #  endif
 #endif
   nxmutex_destroy(&heap->mm_lock);
+#ifdef CONFIG_BUILD_KERNEL
+  nxmutex_destroy(&heap->mm_brklock);
+#endif
 }

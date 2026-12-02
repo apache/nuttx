@@ -247,6 +247,12 @@ struct mm_heap_s
 
   mutex_t mm_lock;
 
+#ifdef CONFIG_BUILD_KERNEL
+  /* Mutex for the growth of the heap with sbrk() */
+
+  mutex_t mm_brklock;
+#endif
+
   /* This is the size of the heap provided to mm */
 
   size_t mm_heapsize;
