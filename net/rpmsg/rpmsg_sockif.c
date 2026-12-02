@@ -758,6 +758,9 @@ rpmsg_socket_find_server(FAR struct rpmsg_device *rdev,
           continue;
         }
 
+      /* Hold it: close() may run while the child is being built */
+
+      rpmsg_ept_incref(&server->ept);
       return server;
     }
 
@@ -791,6 +794,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
   new = rpmsg_socket_alloc();
   if (!new)
     {
+      rpmsg_ept_decref(&server->ept);
       return;
     }
 
@@ -798,6 +802,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
   if (ret < 0)
     {
       rpmsg_ept_decref(&new->ept);
+      rpmsg_ept_decref(&server->ept);
       return;
     }
 
@@ -807,6 +812,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
   if (ret < 0)
     {
       rpmsg_ept_decref(&new->ept);
+      rpmsg_ept_decref(&server->ept);
       return;
     }
 
@@ -830,6 +836,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
       spin_unlock_irqrestore(&server->recvlock, flags);
       rpmsg_socket_ns_destroy(rdev, name, dest);
       rpmsg_ept_decref(&new->ept);
+      rpmsg_ept_decref(&server->ept);
       return;
     }
 
@@ -846,6 +853,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
       server->pending--;
       spin_unlock_irqrestore(&server->recvlock, flags);
       rpmsg_ept_decref(&new->ept);
+      rpmsg_ept_decref(&server->ept);
       return;
     }
 
@@ -861,6 +869,18 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
    */
 
   flags = spin_lock_irqsave_nopreempt(&server->recvlock);
+  if (server->backlog == 0)
+    {
+      /* close() zeroed the backlog and drained the queue */
+
+      server->pending--;
+      spin_unlock_irqrestore_nopreempt(&server->recvlock, flags);
+      rpmsg_socket_destroy_ept(new);
+      rpmsg_ept_decref(&new->ept);
+      rpmsg_ept_decref(&server->ept);
+      return;
+    }
+
   rpmsg_ept_incref(&new->ept);
   list_add_tail(&server->ready, &new->node);
   rpmsg_socket_post(&server->recvsem);
@@ -869,6 +889,7 @@ static void rpmsg_socket_ns_accept(FAR struct rpmsg_socket_conn_s *server,
   spin_unlock_irqrestore_nopreempt(&server->recvlock, flags);
 
   rpmsg_ept_decref(&new->ept);
+  rpmsg_ept_decref(&server->ept);
 }
 
 static void rpmsg_socket_ns_bind(FAR struct rpmsg_device *rdev,
@@ -1680,7 +1701,8 @@ static int rpmsg_socket_close(FAR struct socket *psock)
       nxmutex_unlock(&g_rpmsg_socket_lock);
 
       /* Zero the backlog so that a name service bind in progress finds no
-       * room left and tears its child down itself.
+       * room left and tears its child down itself, rather than queueing it
+       * here after the drain below.
        */
 
       flags = spin_lock_irqsave(&conn->recvlock);
