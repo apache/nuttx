@@ -251,7 +251,7 @@
 #    endif
 #  endif
 
-#elif defined(CONFIG_ARCH_CHIP_STM32L4)
+#elif defined(CONFIG_ARCH_CHIP_STM32L4) || defined(CONFIG_ARCH_CHIP_STM32WB)
 
 /* I2CnSEL is set to HSI16 by the RCC code if board.h defines
  * STM32_I2C_USE_HSI16, else it stays PCLK1 (reset value)

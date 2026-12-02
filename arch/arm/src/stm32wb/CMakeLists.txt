@@ -30,7 +30,6 @@ set(SRCS
     stm32wb_lowputc.c
     stm32wb_rcc.c
     stm32wb_serial.c
-    stm32wb_i2c.c
     stm32wb_start.c
     stm32wb_rcc_lse.c
     stm32wb_pwr.c
