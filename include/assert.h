@@ -88,8 +88,10 @@
 #ifndef NUTTX_NO_EXTENSIONS
 #define PANIC() __assert(__ASSERT_FILE__, __ASSERT_LINE__, "panic")
 #define PANIC_WITH_MSG(msg) __assert(__ASSERT_FILE__, __ASSERT_LINE__, msg)
-#define PANIC_WITH_REGS(msg, regs) _assert(__ASSERT_FILE__, \
-                                           __ASSERT_LINE__, msg, regs)
+#ifdef __KERNEL__
+#  define PANIC_WITH_REGS(msg, regs) nx_assert(__ASSERT_FILE__, \
+                                               __ASSERT_LINE__, msg, regs)
+#endif
 #endif
 
 #define __ASSERT__(f, file, line, _f) \
@@ -203,8 +205,20 @@ extern "C"
  *
  ****************************************************************************/
 
-void _assert(FAR const char *filename, int linenum,
-             FAR const char *msg, FAR void *regs);
+void _assert(FAR const char *filename, int linenum, FAR const char *msg);
+
+/****************************************************************************
+ * Name: nx_assert
+ *
+ * Description:
+ *   _assert() for kernel code with a register context (PANIC_WITH_REGS()).
+ *
+ ****************************************************************************/
+
+#ifdef __KERNEL__
+void nx_assert(FAR const char *filename, int linenum,
+               FAR const char *msg, FAR void *regs);
+#endif
 
 /****************************************************************************
  * Name: __assert
