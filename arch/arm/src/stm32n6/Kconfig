@@ -213,6 +213,30 @@ config STM32_DCMIPP_PIPE1_CPU
 		the first time it is given, and an application that reads a frame
 		with the CPU has to invalidate it first.
 
+config STM32_DCMIPP_PIPE2
+	bool "Pipe2 capture device"
+	default n
+	---help---
+		Register pipe2 as a second V4L2 capture device.  It scales the
+		frames of the sensor, as pipe1 sees them after the ISP, to any
+		smaller size as 24-bit RGB (V4L2_PIX_FMT_RGB24 or BGR24) or, from
+		a monochrome sensor, 8-bit grey, e.g. for a neural network, while
+		pipe1 gives the video.  It only has frames while the pipe1 device
+		streams, at the same rate.
+
+config STM32_DCMIPP_PIPE2_DEVPATH
+	string "Pipe2 capture device path"
+	default "/dev/video2"
+	depends on STM32_DCMIPP_PIPE2
+
+config STM32_DCMIPP_PIPE2_CPU
+	bool "Pipe2 frames read by the CPU"
+	default n
+	depends on STM32_DCMIPP_PIPE2
+	---help---
+		As STM32_DCMIPP_PIPE1_CPU, for pipe2.  Off by default: its frames
+		usually go to the NPU or the video encoder.
+
 endmenu # DCMIPP Configuration
 
 endif # ARCH_CHIP_STM32N6
