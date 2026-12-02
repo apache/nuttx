@@ -245,7 +245,7 @@ int iob_clone_partial(FAR struct iob_s *iob1, unsigned int len,
        */
 
       if ((int)(offset2 + iob2->io_offset - IOB_BUFSIZE(iob2)) >= 0 &&
-          iob1 != NULL)
+          iob1 != NULL && len > 0)
         {
           ret = iob_next(iob2, throttled, block);
           if (ret < 0)
