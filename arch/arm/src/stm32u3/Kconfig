@@ -60,6 +60,9 @@ config STM32_U3_PERIPHERALS
 	select STM32_HAVE_SPI1
 	select STM32_HAVE_SPI2
 	select STM32_HAVE_SPI3
+	select STM32_HAVE_IP_I2C_V2
+	select STM32_HAVE_I2C1
+	select STM32_HAVE_I2C3
 
 choice
 	prompt "STM32U3 Chip Selection"
@@ -78,6 +81,8 @@ config STM32_STM32U3C5XX
 	bool
 	select ARCH_HAVE_FPU
 	select STM32_HAVE_SPI4
+	select STM32_HAVE_I2C2
+	select STM32_HAVE_I2C4
 	select STM32_HAVE_TIM1
 	select STM32_HAVE_TIM2
 	select STM32_HAVE_TIM3
