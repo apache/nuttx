@@ -445,12 +445,12 @@ numeric_range:
               }
 
             *dest = 0;
-            for (i = 1; i <= min + range && isdigit(*s); i *= 10)
+            for (i = 1; i <= min + range - 1 && isdigit(*s); i *= 10)
               {
                 *dest = *dest * 10 + *s++ - '0';
               }
 
-            if (*dest < min || *dest > min + range)
+            if (*dest < min || *dest >= min + range)
               {
                 return NULL;
               }
