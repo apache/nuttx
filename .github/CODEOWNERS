@@ -13,41 +13,6 @@
 AUTHORS alin.jerpelea@sony.com
 CONTRIBUTING.md tomek@cedro.info
 
-Documentation/applications/* raiden00@railab.me
-Documentation/applications/benchmarks/mtd/index.rst tiago.medicci@espressif.com
-Documentation/applications/boot/nxboot/index.rst michallenc@seznam.cz devel@sumpfralle.de
-Documentation/applications/examples/elf/index.rst laczenjms@gmail.com anchao.archer@bytedance.com windsor.schmidt@gmail.com
-Documentation/applications/examples/gps/index.rst matteo.golin@gmail.com raiden00@railab.me
-Documentation/applications/examples/leds_rust/index.rst luppy@appkaki.com
-Documentation/applications/examples/leds_zig/index.rst matheus-catarino@hotmail.com
-Documentation/applications/examples/mcuboot/index.rst filipe.cavalcanti@espressif.com acassis@gmail.com
-Documentation/applications/examples/module/index.rst anchao.archer@bytedance.com
-Documentation/applications/examples/sotest/index.rst windsor.schmidt@gmail.com anchao.archer@bytedance.com
-Documentation/applications/examples/spislv_test/index.rst moura.fmo@gmail.com
-Documentation/applications/examples/usbserial/index.rst windsor.schmidt@gmail.com devel@sumpfralle.de
-Documentation/applications/games/brickmatch/index.rst eren.terzioglu@espressif.com acassis@gmail.com
-Documentation/applications/games/match4/index.rst eren.terzioglu@espressif.com
-Documentation/applications/games/snake/index.rst eren.terzioglu@espressif.com
-Documentation/applications/interpreters/python/index.rst tiago.medicci@espressif.com
-Documentation/applications/nsh/builtin.rst xiaoxiang@xiaomi.com raiden00@railab.me
-Documentation/applications/nsh/commands.rst xiaoxiang@xiaomi.com bashton@brennanashton.com zhengjunbo1@xiaomi.com yinshengkai@xiaomi.com
-Documentation/applications/nsh/config.rst xiaoxiang@xiaomi.com bashton@brennanashton.com fangxinyong@xiaomi.com dongjiuzhu1@xiaomi.com raiden00@railab.me
-Documentation/applications/nsh/customizing.rst xiaoxiang@xiaomi.com dongjiuzhu1@xiaomi.com raiden00@railab.me
-Documentation/applications/nsh/index.rst xiaoxiang@xiaomi.com raiden00@railab.me
-Documentation/applications/nsh/installation.rst xiaoxiang@xiaomi.com fangxinyong@xiaomi.com dongjiuzhu1@xiaomi.com liguiding1@xiaomi.com
-Documentation/applications/nsh/login.rst xiaoxiang@xiaomi.com 59230071+hartmannathan@users.noreply.github.com devel@sumpfralle.de dongjiuzhu1@xiaomi.com
-Documentation/applications/nsh/nsh.rst xiaoxiang@xiaomi.com fangxinyong@xiaomi.com dongjiuzhu1@xiaomi.com 101105604+simbit18@users.noreply.github.com
-Documentation/applications/nsh/running_apps.rst devel@sumpfralle.de
-Documentation/applications/sdr/index.rst windsor.schmidt@gmail.com
-Documentation/applications/system/fastboot/index.rst 140773670+JianyuWang0623@users.noreply.github.com wangjianyu3@xiaomi.com
-Documentation/applications/system/gcov/index.rst wangmingrong1@xiaomi.com raiden00@railab.me
-Documentation/applications/system/gprof/index.rst yinshengkai@xiaomi.com
-Documentation/applications/system/nxcodec/index.rst shizhenghui@xiaomi.com devel@sumpfralle.de
-Documentation/applications/system/nxdiag/index.rst eren.terzioglu@espressif.com
-Documentation/applications/system/syslogd/index.rst matteo.golin@gmail.com
-Documentation/applications/system/uorb/index.rst dongjiuzhu1@xiaomi.com anchao.archer@bytedance.com xiaoxiang@xiaomi.com
-Documentation/applications/system/ymodem/index.rst acassis@gmail.com devel@sumpfralle.de
-Documentation/applications/system/zmodem/index.rst devel@sumpfralle.de windsor.schmidt@gmail.com
 Documentation/applications/testing/cxxtest/index.rst devel@sumpfralle.de
 Documentation/applications/testing/drivertest/index.rst buxiasen@xiaomi.com raiden00@railab.me
 Documentation/applications/testing/fmemopen/index.rst michallenc@seznam.cz
@@ -59,9 +24,6 @@ Documentation/applications/testing/ramtest/index.rst crafcat7@outlook.com
 Documentation/applications/testing/sd_bench/index.rst stuart.ianna@motec.com.au
 Documentation/applications/testing/sd_stress/index.rst stuart.ianna@motec.com.au raiden00@railab.me
 Documentation/applications/testing/unity/index.rst matteo.golin@gmail.com raiden00@railab.me
-Documentation/applications/tools/index.rst windsor.schmidt@gmail.com devel@sumpfralle.de
-Documentation/applications/wireless/btsak/index.rst windsor.schmidt@gmail.com
-Documentation/applications/wireless/i8sak/index.rst devel@sumpfralle.de
 
 Documentation/components/* raiden00@railab.me
 Documentation/components/binfmt.rst matias@protobits.dev xiaoxiang@xiaomi.com code@bje.id.au bashton@brennanashton.com devel@sumpfralle.de
