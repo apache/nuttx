@@ -53,7 +53,7 @@ __start:
 
 real_start:
 #ifdef CONFIG_SMP
-  li      t1, CONFIG_SMP_NCPUS
+  li      t1, CPU_SETSIZE
 #else
   li      t1, 1
 #endif

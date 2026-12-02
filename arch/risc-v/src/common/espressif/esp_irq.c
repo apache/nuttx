@@ -66,11 +66,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifdef CONFIG_SMP_NCPUS
-#  define ESP_NCPUS                     CONFIG_SMP_NCPUS
-#else
-#  define ESP_NCPUS                     1
-#endif
+#define ESP_NCPUS                       CPU_SETSIZE
 
 #ifdef CONFIG_ARCH_MINIMAL_VECTORTABLE_DYNAMIC
 #  ifndef CONFIG_ARCH_IRQ_TO_NDX
@@ -100,14 +96,14 @@ static void esp_clear_handle(int cpu, int irq);
 
 /* Map an IRQ to a handle to which the interrupt source is attached to. */
 
-static volatile intr_handle_t g_handle_map[CONFIG_SMP_NCPUS][NR_IRQS];
+static volatile intr_handle_t g_handle_map[CPU_SETSIZE][NR_IRQS];
 
 #ifdef CONFIG_ESPRESSIF_IRAM_ISR_DEBUG
 /* The g_iram_count keeps track of how many times such an IRQ ran when the
  * non-IRAM interrupts were disabled.
  */
 
-static uint64_t g_iram_count[CONFIG_SMP_NCPUS][NR_IRQS];
+static uint64_t g_iram_count[CPU_SETSIZE][NR_IRQS];
 #endif
 
 /****************************************************************************
@@ -289,7 +285,7 @@ void up_irqinitialize(void)
 
   for (i = 0; i < NR_IRQS; i++)
     {
-      for (j = 0; j < CONFIG_SMP_NCPUS; j++)
+      for (j = 0; j < CPU_SETSIZE; j++)
         {
           g_handle_map[j][i] = IRQ_UNMAPPED;
         }

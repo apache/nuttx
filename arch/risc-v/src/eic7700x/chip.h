@@ -49,8 +49,8 @@
  * which fails on some resets and not others.  Fail the build instead.
  */
 
-#if defined(CONFIG_SMP) && CONFIG_SMP_NCPUS < 4
-#  error "CONFIG_SMP_NCPUS must be 4: the firmware may boot NuttX on any Hart"
+#if defined(CONFIG_SMP) && CPU_SETSIZE < 4
+#  error "CPU_SETSIZE must be 4: the firmware may boot NuttX on any Hart"
 #endif
 
 /****************************************************************************

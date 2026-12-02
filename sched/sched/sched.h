@@ -653,7 +653,7 @@ static inline_function int nxsched_select_cpu(cpu_set_t affinity)
   minprio = SCHED_PRIORITY_MAX;
   cpu     = 0xff;
 
-  for (i = 0; i < CONFIG_SMP_NCPUS; i++)
+  for (i = 0; i < CPU_SETSIZE; i++)
     {
       /* Is the thread permitted to run on this CPU? */
 

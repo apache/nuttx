@@ -67,7 +67,7 @@ volatile cpu_set_t g_cpu_irqset;
 
 /* Handles nested calls to enter_critical section from interrupt handlers */
 
-volatile uint8_t g_cpu_nestcount[CONFIG_SMP_NCPUS];
+volatile uint8_t g_cpu_nestcount[CPU_SETSIZE];
 #endif
 
 /****************************************************************************

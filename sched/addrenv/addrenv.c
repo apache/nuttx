@@ -57,7 +57,7 @@
  * REVISIT: Try to get rid of this, global bookkeeping for this is dangerous.
  */
 
-static FAR struct addrenv_s *g_addrenv[CONFIG_SMP_NCPUS];
+static FAR struct addrenv_s *g_addrenv[CPU_SETSIZE];
 static spinlock_t g_addrenv_lock = SP_UNLOCKED;
 
 #if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_SMP)
@@ -141,7 +141,7 @@ static void addrenv_switch_kernel(void)
        * them, no task owns it.
        */
 
-      for (i = 0; i < CONFIG_SMP_NCPUS; i++)
+      for (i = 0; i < CPU_SETSIZE; i++)
         {
           if (g_addrenv[i] == curr)
             {
@@ -220,7 +220,7 @@ static void addrenv_wake(FAR struct addrenv_s *addrenv)
   CPU_ZERO(&cpuset);
 
   flags = spin_lock_irqsave(&g_addrenv_lock);
-  for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+  for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       if (g_addrenv[cpu] == addrenv)
         {

@@ -2710,7 +2710,7 @@ int esp32_spiflash_init(void)
 #ifdef CONFIG_SMP
   sched_lock();
 
-  for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+  for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       nxsem_init(
         &per_cpu_var_smp(g_disable_non_iram_isr_on_core, cpu), 0, 0);

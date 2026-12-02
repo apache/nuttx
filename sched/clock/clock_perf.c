@@ -72,7 +72,7 @@ struct perf_s
 
 /* Each CPU has its own counter, so each CPU has its own overflow state */
 
-static struct perf_s g_perf[CONFIG_SMP_NCPUS];
+static struct perf_s g_perf[CPU_SETSIZE];
 
 /****************************************************************************
  * Private Functions

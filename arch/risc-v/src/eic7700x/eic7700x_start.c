@@ -250,7 +250,7 @@ static void eic7700x_boot_harts(int mhartid)
 #ifdef CONFIG_SMP
   int hart;
 
-  for (hart = 0; hart < CONFIG_SMP_NCPUS; hart++)
+  for (hart = 0; hart < CPU_SETSIZE; hart++)
     {
       if (hart != mhartid && boot_secondary(hart, (uintptr_t)&__start) < 0)
         {

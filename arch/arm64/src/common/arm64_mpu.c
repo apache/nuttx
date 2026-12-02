@@ -73,7 +73,7 @@
  * regions.
  */
 
-static unsigned int g_mpu_region[CONFIG_SMP_NCPUS];
+static unsigned int g_mpu_region[CPU_SETSIZE];
 
 /****************************************************************************
  * Private Functions

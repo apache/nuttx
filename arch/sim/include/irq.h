@@ -81,7 +81,7 @@ extern "C"
  * such value for each processor that can receive an interrupt.
  */
 
-extern volatile xcpt_reg_t *g_current_regs[CONFIG_SMP_NCPUS];
+extern volatile xcpt_reg_t *g_current_regs[CPU_SETSIZE];
 
 /****************************************************************************
  * Public Function Prototypes

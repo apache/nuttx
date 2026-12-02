@@ -82,7 +82,7 @@
  *
  ****************************************************************************/
 
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
 	.global	__cpu1_start
 	.type	__cpu1_start, #function
 
@@ -111,7 +111,7 @@ __cpu1_start:
 	.long	.Lcpu1_stacktop
 	.size	__cpu1_start, .-__cpu1_start
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
 	.global	__cpu2_start
 	.type	__cpu2_start, #function
 
@@ -140,7 +140,7 @@ __cpu2_start:
 	.long	.Lcpu2_stacktop
 	.size	__cpu2_start, .-__cpu2_start
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
 	.global	__cpu3_start
 	.type	__cpu3_start, #function
 
@@ -169,13 +169,13 @@ __cpu3_start:
 	.long	.Lcpu3_stacktop
 	.size	__cpu3_start, .-__cpu3_start
 
-#if CONFIG_SMP_NCPUS > 4
-#  error This logic needs to extended for CONFIG_SMP_NCPUS > 4
+#if CPU_SETSIZE > 4
+#  error This logic needs to extended for CPU_SETSIZE > 4
 
-#endif /* CONFIG_SMP_NCPUS > 4 */
-#endif /* CONFIG_SMP_NCPUS > 3 */
-#endif /* CONFIG_SMP_NCPUS > 2 */
-#endif /* CONFIG_SMP_NCPUS > 1 */
+#endif /* CPU_SETSIZE > 4 */
+#endif /* CPU_SETSIZE > 3 */
+#endif /* CPU_SETSIZE > 2 */
+#endif /* CPU_SETSIZE > 1 */
 
 /****************************************************************************
  * Name: .Lcpu_start
@@ -487,7 +487,7 @@ __cpu3_start:
 
 	.section	.noinit, "aw"
 
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
 	.align	8
 	.globl	g_cpu1_idlestack
 	.type	g_cpu1_idlestack, object
@@ -497,7 +497,7 @@ g_cpu1_idlestack:
 .Lcpu1_stacktop:
 	.size	g_cpu1_idlestack, .Lcpu1_stacktop-g_cpu1_idlestack
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
 	.align	8
 	.globl	g_cpu2_idlestack
 	.type	g_cpu2_idlestack, object
@@ -507,7 +507,7 @@ g_cpu2_idlestack:
 .Lcpu2_stacktop:
 	.size	g_cpu2_idlestack, .Lcpu2_stacktop-g_cpu2_idlestack
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
 	.align	8
 	.globl	g_cpu3_idlestack
 	.type	g_cpu3_idlestack, object
@@ -517,12 +517,12 @@ g_cpu3_idlestack:
 .Lcpu3_stacktop:
 	.size	g_cpu3_idlestack, .Lcpu3_stacktop-g_cpu3_idlestack
 
-#if CONFIG_SMP_NCPUS > 4
-#  error This logic needs to extended for CONFIG_SMP_NCPUS > 4
+#if CPU_SETSIZE > 4
+#  error This logic needs to extended for CPU_SETSIZE > 4
 
-#endif /* CONFIG_SMP_NCPUS > 4 */
-#endif /* CONFIG_SMP_NCPUS > 3 */
-#endif /* CONFIG_SMP_NCPUS > 2 */
-#endif /* CONFIG_SMP_NCPUS > 1 */
+#endif /* CPU_SETSIZE > 4 */
+#endif /* CPU_SETSIZE > 3 */
+#endif /* CPU_SETSIZE > 2 */
+#endif /* CPU_SETSIZE > 1 */
 #endif /* CONFIG_SMP */
 	.end

@@ -74,7 +74,7 @@
 
 /* Redistributor base addresses for each core */
 
-static unsigned long g_gic_rdists[CONFIG_SMP_NCPUS];
+static unsigned long g_gic_rdists[CPU_SETSIZE];
 static volatile spinlock_t g_gic_lock = SP_UNLOCKED;
 
 /***************************************************************************
