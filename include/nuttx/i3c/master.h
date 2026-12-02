@@ -495,6 +495,9 @@ struct i3c_bus
  *        for a future IBI.
  *        This method is mandatory only if ->request_ibi is not
  *        NULL.
+ * @enable_hotjoin: enable reception of Hot-Join requests (optional).
+ * @disable_hotjoin: stop reception of Hot-Join requests. Required with
+ *        @enable_hotjoin.
  */
 
 struct i3c_master_controller_ops
@@ -526,6 +529,8 @@ struct i3c_master_controller_ops
   CODE int (*disable_ibi)(FAR struct i3c_dev_desc *dev);
   CODE void (*recycle_ibi_slot)(FAR struct i3c_dev_desc *dev,
                                 FAR struct i3c_ibi_slot *slot);
+  CODE int (*enable_hotjoin)(FAR struct i3c_master_controller *master);
+  CODE int (*disable_hotjoin)(FAR struct i3c_master_controller *master);
 };
 
 /* struct i3c_master_controller - I3C master controller object
@@ -547,6 +552,8 @@ struct i3c_master_controller_ops
 
  * @secondary: true if the master is a secondary master
  * @init_done: true when the bus initialization is done
+ * @hj_work: deferred address assignment for acknowledged requests
+ * @hotjoin: whether the controller is accepting requests
  * @bus: I3C bus exposed by this master
  *
  * A &struct i3c_master_controller has to be registered to the I3C subsystem
@@ -571,6 +578,8 @@ struct i3c_master_controller
   struct i2c_master_s i2c;
   unsigned int secondary : 1;
   unsigned int init_done : 1;
+  struct work_s hj_work;
+  bool hotjoin;
   struct i3c_bus bus;
 };
 
@@ -1119,6 +1128,18 @@ int i3c_master_add_i3c_dev_locked(FAR struct i3c_master_controller *master,
  ****************************************************************************/
 
 int i3c_master_do_daa(FAR struct i3c_master_controller *master);
+
+/* Control or query Hot-Join reception from task context.
+ * Disabling reception allows already acknowledged requests to finish.
+ */
+
+int i3c_master_enable_hotjoin(FAR struct i3c_master_controller *master);
+int i3c_master_disable_hotjoin(FAR struct i3c_master_controller *master);
+bool i3c_master_get_hotjoin(FAR struct i3c_master_controller *master);
+
+/* Notify the core from IRQ or task context after ACK and STOP complete. */
+
+void i3c_master_sched_daa(FAR struct i3c_master_controller *master);
 
 /****************************************************************************
  * Name: i3c_master_set_info
