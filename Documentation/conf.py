@@ -1,6 +1,8 @@
 ##############################################################################
 # Documentation/conf.py
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.  The
@@ -35,6 +37,8 @@
 import datetime
 import os
 import pathlib
+import re
+import subprocess
 import sys
 import time
 
@@ -158,6 +162,52 @@ html_context = {
     "conf_py_path": "/Documentation/",
     "nuttx_versions": "latest",
 }
+
+# -- Applications documentation ----------------------------------------------
+
+# The Makefile links the pages of the apps tree into applications/.  Without
+# an apps tree, references to these pages show as plain text.  With it, the
+# footer of each applications page shows where the pages come from.
+
+_apps_index = os.path.realpath("applications/index.rst")
+
+
+def _apps_git(*args):
+    cmd = ["git", "-C", os.path.dirname(_apps_index), *args]
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+if _apps_index.endswith("noapps.txt"):
+    suppress_warnings += ["ref.doc", "ref.ref"]
+elif os.path.islink("applications/index.rst"):
+    _url = re.sub(r"//[^/@]*@", "//", _apps_git("ls-remote", "--get-url"))
+    _describe = _apps_git("describe", "--tags", "--always", "--dirty")
+    html_context.update(
+        nuttx_apps_url=_url,
+        nuttx_apps_sha=_apps_git("rev-parse", "HEAD"),
+        nuttx_apps_describe=_describe,
+        nuttx_apps_branch=_apps_git("rev-parse", "--abbrev-ref", "HEAD"),
+        nuttx_apps_out_of_tree=_describe.endswith("-dirty")
+        or not re.search(r"github\.com[/:]apache/nuttx-apps(\.git)?$", _url),
+    )
+
+
+def _apps_edit_link(app, pagename, templatename, context, doctree):
+    # The "Edit on GitHub" link of the applications index and of the pages
+    # of the apps tree goes to nuttx-apps.
+    if doctree and pagename.startswith("applications/"):
+        src = os.path.realpath(app.env.doc2path(pagename))
+        own = src.startswith(os.path.realpath(app.srcdir) + os.sep)
+        if pagename == "applications/index" or not own:
+            context["github_repo"] = "nuttx-apps"
+
+
+def setup(app):
+    app.connect("html-page-context", _apps_edit_link)
+
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,

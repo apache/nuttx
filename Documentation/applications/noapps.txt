@@ -1,0 +1,12 @@
+============
+Applications
+============
+
+The applications documentation is in the apps repository,
+`apache/nuttx-apps <https://github.com/apache/nuttx-apps>`_.  This build
+has no apps tree: see :doc:`/contributing/documentation`.
+
+.. toctree::
+   :maxdepth: 1
+
+   testing/index.rst
