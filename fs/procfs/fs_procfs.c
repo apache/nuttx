@@ -941,7 +941,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
        */
 
       while (priv->index < priv->nentries &&
-             (nxsched_get_tcb(level0->pid[priv->index]) == NULL ||
+             (!nxsched_verify_pid(level0->pid[priv->index]) ||
               nxsig_kill_target(level0->pid[priv->index]) < 0))
         {
           priv->index++;
@@ -1049,6 +1049,12 @@ static int procfs_readdir(FAR struct inode *mountpt,
           /* The pid referred to an active task/thread above */
 
           pid_t pid = level0->pid[index];
+
+          if (!nxsched_verify_pid(pid))
+            {
+              ferr("ERROR: PID %d is no longer valid\n", pid);
+              return -ENOENT;
+            }
 
           /* Save the filename=pid and file type=directory */
 

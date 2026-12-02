@@ -86,13 +86,10 @@ void sched_lock(void)
         {
 #if (CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0) || \
     defined(CONFIG_SCHED_INSTRUMENTATION_PREEMPTION)
-          irqstate_t flags = enter_critical_section_notrace();
-
           /* Note that we have pre-emption locked */
 
           nxsched_critmon_preemption(rtcb, true, return_address(0));
           sched_note_preempt_lock(rtcb);
-          leave_critical_section_notrace(flags);
 #endif
         }
     }

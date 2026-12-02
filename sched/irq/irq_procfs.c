@@ -146,7 +146,6 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
   FAR struct irq_file_s *irqfile = (FAR struct irq_file_s *)arg;
   struct irq_info_s copy;
   struct timespec delta;
-  irqstate_t flags;
   clock_t elapsed;
   clock_t now;
   size_t linesize;
@@ -159,13 +158,11 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
 
   /* Take a snapshot and reset the counts */
 
-  flags = enter_critical_section();
   memcpy(&copy, info, sizeof(struct irq_info_s));
   now         = clock_systime_ticks();
   info->start = now;
   info->time  = 0;
   info->count = 0;
-  leave_critical_section(flags);
 
   /* Don't bother if count == 0.
    *

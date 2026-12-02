@@ -125,13 +125,14 @@ static void task_fssync(pid_t pid)
       if (tcb == NULL || tcb->group == NULL ||
           fd >= fdlist_count(&tcb->group->tg_fdlist))
         {
+          nxsched_put_tcb(tcb);
           leave_critical_section(flags);
           break;
         }
 
       ret = fdlist_get(&tcb->group->tg_fdlist, fd, &filep);
+      nxsched_put_tcb(tcb);
       leave_critical_section(flags);
-
       if (ret >= 0)
         {
           file_fsync(filep);
