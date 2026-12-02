@@ -515,6 +515,12 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status)
   DEBUGASSERT((atomic_read(&tcb->shared_flags) &
                TCB_FLAG_EXIT_PROCESSING) != 0);
 
+  /* Report the mutexes that the thread still holds.  Every exit passes
+   * here: exit(), pthread_exit() and nxtask_terminate().
+   */
+
+  lockdep_task_exit(tcb);
+
   nxsched_dumponexit();
 
   /* If the task was terminated by another task, it may be in an unknown

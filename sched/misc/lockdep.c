@@ -51,6 +51,7 @@
 static struct lockdep_stats_s g_lockdep_stats;
 static bool g_lockdep_reported_overflow;
 static bool g_lockdep_reported_not_held;
+static bool g_lockdep_reported_exit_held;
 
 /****************************************************************************
  * Private Functions
@@ -292,6 +293,29 @@ void lockdep_release(FAR mutex_t *mutex)
                      "unlocking a mutex this thread did not lock",
                      mutex, return_address(0));
     }
+}
+
+/****************************************************************************
+ * Name: lockdep_task_exit
+ ****************************************************************************/
+
+void lockdep_task_exit(FAR struct tcb_s *tcb)
+{
+  FAR struct lockdep_task_s *ld = &tcb->lockdep;
+
+  if (ld->depth + ld->lost == 0)
+    {
+      return;
+    }
+
+  g_lockdep_stats.exit_held++;
+  lockdep_report(&g_lockdep_reported_exit_held, tcb,
+                 "thread exits holding mutexes, last",
+                 ld->depth > 0 ? ld->held[ld->depth - 1].lock : NULL,
+                 ld->depth > 0 ? ld->held[ld->depth - 1].ip : NULL);
+
+  ld->depth = 0;
+  ld->lost  = 0;
 }
 
 /****************************************************************************
