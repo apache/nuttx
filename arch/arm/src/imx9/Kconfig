@@ -32,12 +32,14 @@ choice
 
 config ARCH_CHIP_IMX95_M7
 	bool "i.MX95 Cortex-M7 Processor"
+	select ARCH_CORTEXM7
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_DPFPU
 	select ARMV7M_HAVE_ICACHE
 	select ARMV7M_HAVE_DCACHE
 	select ARMV7M_HAVE_ITCM
 	select ARMV7M_HAVE_DTCM
+	select ARMV7M_HAVE_STACKCHECK
 	select IMX9_HAVE_MU
 
 config ARCH_CHIP_IMX93_M33
