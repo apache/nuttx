@@ -457,6 +457,7 @@ static int     rp2040_flash_erase(struct mtd_dev_s *dev,
 
 #ifdef CONFIG_SMP
   struct smp_isolation_s smp_isolation;
+
   init_smp_isolation(&smp_isolation);
 #endif
 
@@ -545,6 +546,7 @@ static ssize_t rp2040_flash_block_write(struct mtd_dev_s *dev,
 
 #ifdef CONFIG_SMP
   struct smp_isolation_s smp_isolation;
+
   init_smp_isolation(&smp_isolation);
 #endif
 
@@ -583,7 +585,7 @@ static ssize_t rp2040_flash_block_write(struct mtd_dev_s *dev,
           printf("%02x, ", buffer[i + j]);
         }
 
-        printf("\n");
+      printf("\n");
     }
 #endif
 
@@ -634,7 +636,7 @@ static ssize_t rp2040_flash_byte_read(struct mtd_dev_s *dev,
       printf("%02x, ", buffer[j]);
     }
 
-    printf("\n");
+  printf("\n");
 #endif
 
   /* Update the file position */

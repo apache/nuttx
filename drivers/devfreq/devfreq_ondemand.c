@@ -112,6 +112,7 @@ static void devfreq_ondemand_worker(FAR void *arg)
   if (cpuload > CONFIG_DEVFREQ_LOAD_THRESHOLD)
     {
       uint32_t cur_freq = devfreq_get_frequency(dev);
+
       if (cur_freq < dev->max)
         {
           data->target_freq = dev->max;

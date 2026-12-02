@@ -205,6 +205,7 @@ void mpfs_plic_init_hart(uintptr_t hartid)
   /* Set irq threshold to 0 (permits all global interrupts) */
 
   uintptr_t threshold_address = get_thresholdbase(hartid);
+
   putreg32(0, threshold_address);
 }
 

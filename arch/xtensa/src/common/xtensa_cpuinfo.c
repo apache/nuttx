@@ -49,7 +49,7 @@ static inline uint32_t xtensa_getconfig0(void)
 {
   uint32_t reg;
 
-    __asm__ __volatile__
+  __asm__ __volatile__
   (
     "rsr %0, CONFIGID0"  : "=r"(reg)
   );
@@ -69,7 +69,7 @@ static inline uint32_t xtensa_getconfig1(void)
 {
   uint32_t reg;
 
-    __asm__ __volatile__
+  __asm__ __volatile__
   (
     "rsr %0, CONFIGID1"  : "=r"(reg)
   );

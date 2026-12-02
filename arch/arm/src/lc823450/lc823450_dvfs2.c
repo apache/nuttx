@@ -444,6 +444,7 @@ void lc823450_dvfs_get_idletime(uint64_t idletime[])
       /* Another CPU is in idle, so consider this situation */
 
       int cpu = (me == 0) ? 1 : 0;
+
       idletime[cpu] += (_get_current_time64() - g_idle_starttime[cpu]);
 
       /* NOTE: g_idletotaltime[cpu] must not be updated */

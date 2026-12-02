@@ -106,12 +106,16 @@ static int fifo_comm(uint32_t msg)
   uint32_t rcv;
 
   while (!(getreg32(RP23XX_SIO_FIFO_ST) & RP23XX_SIO_FIFO_ST_RDY))
-    ;
+    {
+    }
+
   putreg32(msg, RP23XX_SIO_FIFO_WR);
   hazard3_unblock();
 
   while (!(getreg32(RP23XX_SIO_FIFO_ST) & RP23XX_SIO_FIFO_ST_VLD))
-  hazard3_block();
+    {
+      hazard3_block();
+    }
 
   rcv = getreg32(RP23XX_SIO_FIFO_RD);
 
@@ -209,7 +213,9 @@ int up_cpu_start(int cpu)
 
   setbits_reg32(RP23XX_PSM_PROC1, RP23XX_PSM_FRCE_OFF);
   while (!(getreg32(RP23XX_PSM_FRCE_OFF) & RP23XX_PSM_PROC1))
-    ;
+    {
+    }
+
   clrbits_reg32(RP23XX_PSM_PROC1, RP23XX_PSM_FRCE_OFF);
 
   core1_boot_msg[0] = 0;
