@@ -392,6 +392,7 @@
 
 /* APB3 peripheral reset register */
 
+#define RCC_APB3RSTR_I2C3RST              (1 << 7)  /* Bit 7: I2C3 reset */
 #define RCC_APB3RSTR_LPTIM1RST            (1 << 11) /* Bit 11: LPTIM1 reset */
 #define RCC_APB3RSTR_LPTIM3RST            (1 << 12) /* Bit 12: LPTIM3 reset */
 #define RCC_APB3RSTR_LPTIM4RST            (1 << 13) /* Bit 13: LPTIM4 reset */
