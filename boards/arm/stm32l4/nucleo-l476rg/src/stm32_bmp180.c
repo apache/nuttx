@@ -33,7 +33,7 @@
 #include <nuttx/sensors/bmp180.h>
 
 #include "stm32.h"
-#include "stm32l4_i2c.h"
+#include "stm32_i2c.h"
 #include "nucleo-l476rg.h"
 
 #if defined(CONFIG_I2C) && defined(CONFIG_SENSORS_BMP180)
