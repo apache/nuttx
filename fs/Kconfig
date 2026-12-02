@@ -298,20 +298,6 @@ config FS_HEAPSIZE
 		Support for shm/tmpfs/fs_pseudofile.c ram based fs memory.
 		default 0 to use kmm directly. independent heap disabled
 
-config FS_HEAP_MEMPOOL_INIT_CHUNK_SIZE
-	int "FS heap initial mempool chunk size"
-	default 0
-	range 0 2147483647
-	depends on FS_HEAPSIZE > 0 && MM_HEAP_MEMPOOL_THRESHOLD > 0
-	depends on MM_HEAP_MEMPOOL_CHUNK_SIZE >= MM_HEAP_MEMPOOL_EXPAND_SIZE
-	---help---
-		Payload bytes in the first backing allocation of the FS heap pool.
-		Zero preserves the normal chunk size. A positive value is rounded
-		up to pointer alignment and enlarged for the first request if needed.
-		Later allocations retain MM_HEAP_MEMPOOL_CHUNK_SIZE. A smaller
-		initial chunk leaves more of the FS heap available for large requests,
-		but can cause the pool to grow sooner. This does not resize FS_HEAPSIZE.
-
 config FS_HEAPBUF_SECTION
 	string "FS heap use Userheap section"
 	depends on FS_HEAPSIZE > 0

@@ -1253,14 +1253,6 @@ FAR struct mm_heap_s *
 mm_initialize_pool(FAR const struct mm_heap_config_s *config,
                    FAR const struct mempool_init_s *init)
 {
-  return mm_initialize_pool_initial(config, init, 0);
-}
-
-FAR struct mm_heap_s *
-mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
-                           FAR const struct mempool_init_s *init,
-                           size_t initialsize)
-{
   FAR struct mm_heap_s *heap;
 #if CONFIG_MM_HEAP_MEMPOOL_THRESHOLD > 0
   size_t poolsize[MEMPOOL_NPOOLS];
@@ -1295,13 +1287,13 @@ mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
   if (init != NULL && init->poolsize != NULL && init->npools != 0)
     {
       heap->mm_threshold = init->threshold;
-      heap->mm_mpool     = mempool_multiple_init_initial(config->name,
+      heap->mm_mpool     = mempool_multiple_init(config->name,
                                init->poolsize, init->npools,
                                (mempool_multiple_alloc_t)mempool_memalign,
                                (mempool_multiple_alloc_size_t)mm_malloc_size,
                                (mempool_multiple_free_t)mm_free, heap,
                                init->chunksize, init->expandsize,
-                               init->dict_expendsize, initialsize);
+                               init->dict_expendsize);
     }
 
   return heap;

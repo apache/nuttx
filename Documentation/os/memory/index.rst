@@ -74,35 +74,6 @@ parameter.
 In fact, the standard ``malloc()``, ``realloc()``, ``free()`` use this
 same mechanism, but with a global heap structure called ``g_mmheap``.
 
-Heap Memory Pool Initial Allocation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-``mm_initialize_pool()`` can reserve backing chunks for small-allocation
-pools. ``mm_initialize_pool_initial(config, init, initialsize)`` allows the
-first backing chunk to differ from later chunks. It accepts the same heap
-and pool configuration; passing ``NULL`` for ``init`` keeps the allocator's
-default pool sizes and growth policy. The existing interface is equivalent
-to passing zero for ``initialsize``.
-
-A positive initial size is rounded up to pointer alignment and enlarged to
-fit the first request if necessary. It excludes the backing chunk header.
-Subsequent chunks use the configured normal chunk size. When the normal chunk
-size is smaller than the per-pool expansion size, the allocator requests each
-allocation directly from the backing heap and ignores the initial size.
-The lower-level ``mempool_multiple_init_initial()`` provides the same final
-``initialsize`` argument for users of ``mempool_multiple_init()``.
-
-An independent filesystem heap can select this policy with
-``CONFIG_FS_HEAP_MEMPOOL_INIT_CHUNK_SIZE``. Its default, zero, preserves the
-normal ``CONFIG_MM_HEAP_MEMPOOL_CHUNK_SIZE`` for the first chunk. The option
-requires ``CONFIG_FS_HEAPSIZE`` and heap memory pools with backing chunks.
-It applies to both the standard allocator and TLSF, and does not change the
-size of the filesystem heap or the policies of the user and kernel heaps.
-
-A smaller first chunk can leave a larger contiguous region available for
-requests that bypass the pools. It can also cause earlier growth; it does
-not guarantee lower peak memory use or better allocation throughput.
-
 User/Kernel Heaps
 ~~~~~~~~~~~~~~~~~
 

@@ -422,28 +422,6 @@ mempool_multiple_init(FAR const char *name,
                       size_t dict_expendsize);
 
 /****************************************************************************
- * Name: mempool_multiple_init_initial
- *
- * Description:
- *   A smaller first backing chunk can leave more memory available to other
- *   users of the backing heap without reducing later growth increments.
- *   The parameters match mempool_multiple_init, with an additional
- *   initialsize. Zero selects chunksize. A positive value is rounded up to
- *   pointer alignment and increased if needed for the first request.
- *   It is ignored when chunksize is smaller than expandsize.
- *
- ****************************************************************************/
-
-FAR struct mempool_multiple_s *
-mempool_multiple_init_initial(FAR const char *name,
-                              FAR const size_t *poolsize, size_t npools,
-                              mempool_multiple_alloc_t alloc,
-                              mempool_multiple_alloc_size_t alloc_size,
-                              mempool_multiple_free_t free, FAR void *arg,
-                              size_t chunksize, size_t expandsize,
-                              size_t dict_expendsize, size_t initialsize);
-
-/****************************************************************************
  * Name: mempool_multiple_alloc
  *
  * Description:
