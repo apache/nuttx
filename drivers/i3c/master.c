@@ -1688,9 +1688,16 @@ int i3c_master_add_i3c_dev_locked(FAR struct i3c_master_controller *master,
           if (olddev->ibi->enabled)
             {
               enable_ibi = true;
-              i3c_dev_disable_ibi_locked(olddev);
             }
 
+          /* The olddev should not receive any commands on the
+           * i3c bus as it does not exist and has been assigned
+           * a new address. This will result in NACK or timeout.
+           * So, update the olddev->ibi->enabled flag to false
+           * to avoid DISEC with OldAddr.
+           */
+
+          olddev->ibi->enabled = false;
           i3c_dev_free_ibi_locked(olddev);
         }
 
