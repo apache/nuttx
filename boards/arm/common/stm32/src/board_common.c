@@ -57,17 +57,9 @@
 #  include "stm32_wdg.h"
 #endif
 
-/* Per-family I2C headers until all STM32 I2C drivers are unified */
-
 #ifdef HAVE_I2C_DRIVER
 #  include <nuttx/i2c/i2c_master.h>
-#  if defined(CONFIG_ARCH_CHIP_STM32L4)
-#    include "stm32l4_i2c.h"
-#  elif defined(CONFIG_ARCH_CHIP_STM32WB)
-#    include "stm32wb_i2c.h"
-#  else
-#    include "stm32_i2c.h"
-#  endif
+#  include "stm32_i2c.h"
 #endif
 
 #ifdef HAVE_CAN_SETUP

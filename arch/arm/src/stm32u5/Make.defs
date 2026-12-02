@@ -33,7 +33,7 @@ include common/stm32/Make.defs
 # Required STM32U5 files
 
 CHIP_ASRCS  =
-CHIP_CSRCS += stm32_rcc.c stm32_i2c.c
+CHIP_CSRCS += stm32_rcc.c
 CHIP_CSRCS += stm32_lse.c stm32u5xx_rcc.c
 CHIP_CSRCS += stm32_pwr.c stm32_flash.c
 

@@ -321,7 +321,7 @@ FDCAN         FDCAN         arch/arm/src/common/stm32/stm32_fdcan_mcan_v1.c
 FLASH         to be done    not supported
 GPIO          M33M55 v1     arch/arm/src/common/stm32/stm32_gpio_m33m55_v1.c
 HASH          to be done    not supported
-I2C           to be done    not supported
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 I3C           to be done    not supported
 ICACHE        to be done    not supported
 IWDG          v3            arch/arm/src/common/stm32/stm32_iwdg.c
@@ -541,7 +541,7 @@ DMA           v1+DMAMUX     arch/arm/src/stm32l4/stm32l4_dma.c
 EXTI          to be done    arch/arm/src/stm32l4/stm32l4_exti_gpio.c 
 FLASH         to be done    arch/arm/src/stm32l4/stm32l4_flash.c     
 GPIO          to be done    arch/arm/src/stm32l4/stm32l4_gpio.c      
-I2C           to be done    arch/arm/src/stm32l4/stm32l4_i2c.c       
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IWDG          v1            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
 PWR           to be done    arch/arm/src/stm32l4/stm32l4_pwr.c       
@@ -782,7 +782,7 @@ FLASH         to be done    arch/arm/src/stm32l5/stm32l5_flash.c
 GPIO          to be done    arch/arm/src/stm32l5/stm32l5_gpio.c     
 GTZC          to be done    not supported                           
 HASH          to be done    not supported                           
-I2C           to be done    not supported                           
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
 OCTOSPI       to be done    not supported                           
@@ -888,7 +888,7 @@ GPIO          M33M55 v1     arch/arm/src/common/stm32/stm32_gpio_m33m55_v1.c
 GTZC          to be done    not supported
 HASH          to be done    not supported
 HSP           to be done    not supported
-I2C           to be done    not supported
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 I3C           to be done    not supported
 ICACHE        to be done    not supported
 IWDG          v3            arch/arm/src/common/stm32/stm32_iwdg.c
@@ -930,7 +930,7 @@ FLASH         to be done    arch/arm/src/stm32u5/stm32_flash.c
 GPIO          to be done    arch/arm/src/stm32u5/stm32_gpio.c     
 GPDMA         GPDMA         arch/arm/src/common/stm32/stm32_dma_gpdma.c
 HASH          to be done    not supported                         
-I2C           to be done    arch/arm/src/stm32u5/stm32_i2c.c      
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 ICACHE        to be done    not supported                         
 LPTIM         v2            arch/arm/src/common/stm32/stm32_lptim.c
 OCTOSPI       to be done    not supported                         
@@ -960,7 +960,7 @@ DMA           to be done    arch/arm/src/stm32wb/stm32wb_dma.c
 EXTI          to be done    arch/arm/src/stm32wb/stm32wb_exti_gpio.c
 FLASH         to be done    arch/arm/src/stm32wb/stm32wb_flash.c    
 GPIO          to be done    arch/arm/src/stm32wb/stm32wb_gpio.c     
-I2C           to be done    arch/arm/src/stm32wb/stm32wb_i2c.c      
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IPCC          to be done    arch/arm/src/stm32wb/stm32wb_ipcc.c     
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c
@@ -989,7 +989,7 @@ DMA           to be done    not supported
 EXTI          to be done    arch/arm/src/stm32wl5/stm32wl5_exti_gpio.c
 FLASH         to be done    arch/arm/src/stm32wl5/stm32wl5_flash.c    
 GPIO          to be done    arch/arm/src/stm32wl5/stm32wl5_gpio.c     
-I2C           to be done    not supported                             
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IPCC          to be done    arch/arm/src/stm32wl5/stm32wl5_ipcc.c     
 IWDG          v2            arch/arm/src/common/stm32/stm32_iwdg.c
 LPTIM         v1            arch/arm/src/common/stm32/stm32_lptim.c

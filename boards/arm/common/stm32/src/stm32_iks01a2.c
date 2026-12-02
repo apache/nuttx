@@ -35,13 +35,7 @@
 #include <nuttx/sensors/lsm303agr.h>
 #include <nuttx/sensors/lsm6ds3trc.h>
 
-#if defined(CONFIG_ARCH_CHIP_STM32L4)
-#  include "stm32l4_i2c.h"
-#elif defined(CONFIG_ARCH_CHIP_STM32WB)
-#  include "stm32wb_i2c.h"
-#else
-#  include "stm32_i2c.h"
-#endif
+#include "stm32_i2c.h"
 
 #include "stm32_iks01a2.h"
 
