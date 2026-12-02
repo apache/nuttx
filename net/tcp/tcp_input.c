@@ -672,8 +672,12 @@ static void tcp_clear_zero_probe(FAR struct tcp_conn_s *conn,
  * Name: tcp_input_dropack
  *
  * Description:
- *   Drop the data of a segment.  A new ACK in the segment is passed to the
- *   application first, as the ACK has already been accounted.
+ *   Drop the data of a segment.  The ACK in the segment has already been
+ *   accounted.  A new ACK is handled as the state machine handles it: in
+ *   ESTABLISHED and CLOSE_WAIT it goes to the application, in the closing
+ *   states it changes the state.  If it did not change the state, a
+ *   connection in LAST_ACK or CLOSING would have nothing to wait for and
+ *   would stay for ever.
  *
  * Assumptions:
  *   The network is locked.
@@ -688,13 +692,42 @@ static void tcp_input_dropack(FAR struct net_driver_s *dev,
     {
       dev->d_len    = 0;
       dev->d_sndlen = 0;
-      tcp_appsend(dev, conn, tcp_callback(dev, conn, TCP_ACKDATA) |
-                             TCP_SNDACK);
+
+      switch (conn->tcpstateflags & TCP_STATE_MASK)
+        {
+          case TCP_ESTABLISHED:
+          case TCP_CLOSE_WAIT:
+            tcp_appsend(dev, conn, tcp_callback(dev, conn, TCP_ACKDATA) |
+                                   TCP_SNDACK);
+            return;
+
+          case TCP_FIN_WAIT_1:
+            if (conn->tx_unacked == 0)
+              {
+                conn->tcpstateflags = TCP_FIN_WAIT_2;
+                ninfo("TCP state: TCP_FIN_WAIT_2\n");
+              }
+            break;
+
+          case TCP_CLOSING:
+            conn->tcpstateflags = TCP_TIME_WAIT;
+            tcp_update_retrantimer(conn,
+                                   TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+            ninfo("TCP state: TCP_TIME_WAIT\n");
+            break;
+
+          case TCP_LAST_ACK:
+            conn->tcpstateflags = TCP_CLOSED;
+            ninfo("TCP_LAST_ACK TCP state: TCP_CLOSED\n");
+            tcp_callback(dev, conn, TCP_TXCLOSE);
+            return;
+
+          default:
+            break;
+        }
     }
-  else
-    {
-      tcp_send(dev, conn, TCP_ACK, tcpiplen);
-    }
+
+  tcp_send(dev, conn, TCP_ACK, tcpiplen);
 }
 
 /****************************************************************************
