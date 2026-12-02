@@ -245,7 +245,9 @@ static int virtio_net_addbuffer(FAR struct netdev_lowerhalf_s *dev,
   FAR struct virtio_net_llhdr_s *hdr;
   struct virtqueue_buf vb[VIRTIO_NET_MAX_NIOB + 1];
   struct iovec iov[VIRTIO_NET_MAX_NIOB];
+  irqstate_t flags;
   int iov_cnt;
+  int ret;
   int i;
 
   /* Convert netpkt to virtqueue_buf */
@@ -294,16 +296,27 @@ static int virtio_net_addbuffer(FAR struct netdev_lowerhalf_s *dev,
     }
 
   vrtinfo("Fill vq=%u, hdr=%p, count=%d\n", vq_id, hdr, iov_cnt);
-  if (vq_id == VIRTIO_NET_RX)
+
+  /* virtqueue_add_buffer() does not check the number of free descriptors,
+   * so refuse the buffer here when it does not fit.
+   */
+
+  flags = spin_lock_irqsave(&priv->lock[vq_id]);
+  if (vq->vq_free_cnt < iov_cnt)
     {
-      return virtqueue_add_buffer_lock(vq, vb, 0, iov_cnt, hdr,
-                                       &priv->lock[vq_id]);
+      ret = -ENOSPC;
+    }
+  else if (vq_id == VIRTIO_NET_RX)
+    {
+      ret = virtqueue_add_buffer(vq, vb, 0, iov_cnt, hdr);
     }
   else
     {
-      return virtqueue_add_buffer_lock(vq, vb, iov_cnt, 0, hdr,
-                                       &priv->lock[vq_id]);
+      ret = virtqueue_add_buffer(vq, vb, iov_cnt, 0, hdr);
     }
+
+  spin_unlock_irqrestore(&priv->lock[vq_id], flags);
+  return ret;
 }
 
 /****************************************************************************
