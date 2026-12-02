@@ -39,7 +39,7 @@
 
 /* Map each I2C instance to its RCC enable and reset register and bit.  The
  * bus differs between families: I2C1/2 sit on APB1 everywhere, I2C3 on
- * APB1 or APB3 (H5), I2C4 on APB1 (F7, G4), APB3 (H5) or APB4 (H7, N6).
+ * APB1 or APB3 (H5), I2C4 on APB1 (F7, G4, L4), APB3 (H5) or APB4 (H7, N6).
  */
 
 #if defined(RCC_APB1LENR_I2C1EN)
@@ -249,6 +249,34 @@
 #    elif STM32_RCC_D3CCIPR_I2C4SRC == RCC_D3CCIPR_I2C4SEL_HSI
 #      define STM32_I2C4_FREQUENCY  STM32_HSI_FREQUENCY
 #    endif
+#  endif
+
+#elif defined(CONFIG_ARCH_CHIP_STM32L4)
+
+/* I2CnSEL is set to HSI16 by the RCC code if board.h defines
+ * STM32_I2C_USE_HSI16, else it stays PCLK1 (reset value)
+ */
+
+#  ifdef STM32_I2C_USE_HSI16
+#    define STM32_I2C_KERCLK      STM32_HSI_FREQUENCY
+#  else
+#    define STM32_I2C_KERCLK      STM32_PCLK1_FREQUENCY
+#  endif
+
+#  ifndef STM32_I2C1_FREQUENCY
+#    define STM32_I2C1_FREQUENCY  STM32_I2C_KERCLK
+#  endif
+
+#  ifndef STM32_I2C2_FREQUENCY
+#    define STM32_I2C2_FREQUENCY  STM32_I2C_KERCLK
+#  endif
+
+#  ifndef STM32_I2C3_FREQUENCY
+#    define STM32_I2C3_FREQUENCY  STM32_I2C_KERCLK
+#  endif
+
+#  ifndef STM32_I2C4_FREQUENCY
+#    define STM32_I2C4_FREQUENCY  STM32_I2C_KERCLK
 #  endif
 
 #endif

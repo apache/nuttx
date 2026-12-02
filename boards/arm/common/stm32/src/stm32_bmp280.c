@@ -33,11 +33,7 @@
 #include <nuttx/sensors/bmp280.h>
 #include <nuttx/i2c/i2c_master.h>
 
-#ifdef CONFIG_ARCH_CHIP_STM32L4
-#  include "stm32l4_i2c.h"
-#else
-#  include "stm32_i2c.h"
-#endif
+#include "stm32_i2c.h"
 
 /****************************************************************************
  * Pre-processor Definitions
