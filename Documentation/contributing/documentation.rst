@@ -48,6 +48,29 @@ To render the Documentation locally, you should clone the NuttX main repository 
 
       $ xdg-open _build/html/index.html
 
+Applications Documentation
+--------------------------
+
+The pages under ``applications/`` (except ``applications/testing/``) are in
+the apps repository, `apache/nuttx-apps <https://github.com/apache/nuttx-apps>`_,
+in ``Documentation/applications/``.  ``make`` links them into
+``Documentation/applications/`` before it runs Sphinx.  It uses the apps tree
+that ``NUTTX_APPS_DIR`` gives (relative to ``Documentation/``).  If
+``NUTTX_APPS_DIR`` is not set, it uses ``../apps`` or ``../nuttx-apps`` (next
+to the nuttx tree), as the NuttX build does:
+
+.. code-block:: console
+
+  $ make html NUTTX_APPS_DIR=/path/to/apps
+
+Without an apps tree, the build does not fail.  The documentation then has
+no applications pages, and references to them show as plain text.
+
+Any apps tree can be used, also your own.  The footer of each applications
+page shows the remote URL, the ``git describe`` output and the commit of the
+apps tree.  It adds "out of tree" when the remote is not apache/nuttx-apps or
+when the apps tree has local changes.
+
 Live Rebuild
 ------------
 
