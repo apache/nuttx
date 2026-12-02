@@ -30,6 +30,9 @@
 #include <nuttx/config.h>
 #include <nuttx/irq.h>
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #if defined(CONFIG_SENSORS_MAX31865)
 
 /****************************************************************************
@@ -43,6 +46,16 @@
 #define MAX31865_SPI_MAXFREQ 4000000
 
 struct spi_dev_s;
+
+/* RTD configuration */
+
+struct max31865_config_s
+{
+  uint8_t  wires;       /* RTD wires: 2, 3 or 4 */
+  bool     filter50hz;  /* 50 Hz mains filter, else 60 Hz */
+  uint16_t rref;        /* Reference resistor, ohm */
+  uint16_t r0;          /* RTD resistance at 0 C, ohm (100 = PT100) */
+};
 
 /****************************************************************************
  * Public Function Prototypes
@@ -75,6 +88,25 @@ extern "C"
 int max31865_register(FAR const char *devpath,
                       FAR struct spi_dev_s *spi,
                       uint16_t devid);
+
+/****************************************************************************
+ * Name: max31865_register_uorb
+ *
+ * Description:
+ *   Register the RTD as the uORB topic /dev/uorb/sensor_temp<devno>.
+ *
+ * Input Parameters:
+ *   devno  - The topic number and the SPIDEV_TEMPERATURE() chip select
+ *   spi    - The SPI bus
+ *   config - The RTD configuration
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int max31865_register_uorb(int devno, FAR struct spi_dev_s *spi,
+                           FAR const struct max31865_config_s *config);
 
 #ifdef __cplusplus
 }

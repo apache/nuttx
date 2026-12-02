@@ -568,6 +568,7 @@ Implemented Drivers
 - :doc:`lsm303agr`
 - lsm9ds1
 - ltr308
+- :doc:`max31865`
 - :doc:`mpu6050`
 - mpu9250
 - ms56xx
