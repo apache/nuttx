@@ -234,6 +234,7 @@ static inline bool mmu_check_valid_ext_vaddr_region(uint32_t vaddr_start,
                 SOC_ADDRESS_IN_IRAM0_CACHE(vaddr_end)) |
                (SOC_ADDRESS_IN_DRAM0_CACHE(vaddr_start) &&
                 SOC_ADDRESS_IN_DRAM0_CACHE(vaddr_end));
+
   return valid;
 }
 
@@ -266,6 +267,7 @@ static int IRAM_ATTR esp_mmu_map_region(uint32_t vaddr, uint32_t paddr,
   uint32_t entry_id;
   uint32_t page_num = (len + MMU_PAGE_SIZE - 1) / MMU_PAGE_SIZE;
   uint32_t ret = page_num * MMU_PAGE_SIZE;
+
   mmu_val = paddr >> 16;
   bool write_back = false;
 
@@ -404,6 +406,7 @@ int IRAM_ATTR esp_spiram_init_cache(void)
   uint32_t ext_bss_size = 0;
 
   int ret = psram_get_available_size(&psram_size);
+
   if (ret != OK)
     {
       abort();

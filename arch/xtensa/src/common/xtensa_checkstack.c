@@ -141,6 +141,7 @@ size_t xtensa_stack_check(uintptr_t alloc, size_t size)
           for (j = 0; j < 64; j++)
             {
               int ch;
+
               if (*ptr++ == STACK_COLOR)
                 {
                   ch = '.';

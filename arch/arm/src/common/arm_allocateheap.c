@@ -167,6 +167,7 @@ void weak_function up_allocate_kheap(void **heap_start, size_t *heap_size)
 #elif defined(CONFIG_BUILD_PROTECTED)
   uintptr_t base = (uintptr_t)USERSPACE->us_bssend;
   uintptr_t size = CONFIG_MM_KERNEL_HEAPSIZE;
+
   DEBUGASSERT(base < (uintptr_t)CONFIG_RAM_END);
 
 #elif defined(CONFIG_ARCH_PGPOOL_PBASE)

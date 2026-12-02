@@ -50,14 +50,14 @@ void riscv_aplic_init_msi(uintptr_t base, uint64_t imsic_addr,
                           uint32_t lhxs, uint32_t lhxw,
                           uint32_t hhxs, uint32_t hhxw)
 {
-    uint32_t tmp;
+  uint32_t tmp;
 
-    tmp = imsic_addr >> RISCV_IMSIC_MMIO_PAGE_BIT;
-    putreg32(tmp, base + RISCV_APLIC_MMSICFGADDR);
-    tmp = (uint32_t)(imsic_addr >> 32) |
-            (lhxw << RISCV_APLIC_MSICFGADDRH_LHXW_SHIFT) |
-            (lhxs << RISCV_APLIC_MSICFGADDRH_LHXS_SHIFT) |
-            (hhxw << RISCV_APLIC_MSICFGADDRH_HHXW_SHIFT) |
-            (hhxs << RISCV_APLIC_MSICFGADDRH_HHXS_SHIFT);
-    putreg32(tmp, base + RISCV_APLIC_MMSICFGADDRH);
+  tmp = imsic_addr >> RISCV_IMSIC_MMIO_PAGE_BIT;
+  putreg32(tmp, base + RISCV_APLIC_MMSICFGADDR);
+  tmp = (uint32_t)(imsic_addr >> 32) |
+        (lhxw << RISCV_APLIC_MSICFGADDRH_LHXW_SHIFT) |
+        (lhxs << RISCV_APLIC_MSICFGADDRH_LHXS_SHIFT) |
+        (hhxw << RISCV_APLIC_MSICFGADDRH_HHXW_SHIFT) |
+        (hhxs << RISCV_APLIC_MSICFGADDRH_HHXS_SHIFT);
+  putreg32(tmp, base + RISCV_APLIC_MMSICFGADDRH);
 }
