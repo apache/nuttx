@@ -930,7 +930,7 @@ FLASH         to be done    arch/arm/src/stm32u5/stm32_flash.c
 GPIO          to be done    arch/arm/src/stm32u5/stm32_gpio.c     
 GPDMA         GPDMA         arch/arm/src/common/stm32/stm32_dma_gpdma.c
 HASH          to be done    not supported                         
-I2C           to be done    arch/arm/src/stm32u5/stm32_i2c.c      
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 ICACHE        to be done    not supported                         
 LPTIM         v2            arch/arm/src/common/stm32/stm32_lptim.c
 OCTOSPI       to be done    not supported                         
