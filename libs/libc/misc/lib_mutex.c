@@ -151,6 +151,7 @@ int nxmutex_ticklock(FAR mutex_t *mutex, uint32_t delay)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex, return_address(0));
         }
 
       return ret;
@@ -169,6 +170,7 @@ int nxmutex_ticklock(FAR mutex_t *mutex, uint32_t delay)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex, return_address(0));
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -237,6 +239,7 @@ int nxmutex_clocklock(FAR mutex_t *mutex, clockid_t clockid,
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex, return_address(0));
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -277,6 +280,7 @@ int nxmutex_timedlock(FAR mutex_t *mutex, unsigned int timeout)
   struct timespec now;
   struct timespec delay;
   struct timespec rqtp;
+  int ret;
 
   clock_gettime(CLOCK_MONOTONIC, &now);
   clock_ticks2time(&delay, MSEC2TICK(timeout));
@@ -284,7 +288,13 @@ int nxmutex_timedlock(FAR mutex_t *mutex, unsigned int timeout)
 
   /* Wait until we get the lock or until the timeout expires */
 
-  return nxmutex_clocklock(mutex, CLOCK_MONOTONIC, &rqtp);
+  ret = nxmutex_clocklock(mutex, CLOCK_MONOTONIC, &rqtp);
+  if (ret >= 0)
+    {
+      lockdep_setip(mutex, return_address(0));
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -318,9 +328,11 @@ int nxrmutex_lock(FAR rmutex_t *rmutex)
           /* The mutex can be taken over from a holder that exited without
            * unlocking it.  That holder's count is still here and would
            * keep the mutex locked after our last unlock, so start again.
+           * lockdep has recorded a single entry for it, owned by us.
            */
 
           rmutex->count = 0;
+          lockdep_setip(&rmutex->mutex, return_address(0));
         }
     }
 
@@ -363,6 +375,10 @@ int nxrmutex_trylock(FAR rmutex_t *rmutex)
   if (!nxrmutex_is_hold(rmutex))
     {
       ret = nxmutex_trylock(&rmutex->mutex);
+      if (ret >= 0)
+        {
+          lockdep_setip(&rmutex->mutex, return_address(0));
+        }
     }
 
   if (ret >= 0)
@@ -410,6 +426,7 @@ int nxrmutex_ticklock(FAR rmutex_t *rmutex, uint32_t delay)
       if (ret >= 0)
         {
           rmutex->count = 0; /* See nxrmutex_lock() */
+          lockdep_setip(&rmutex->mutex, return_address(0));
         }
     }
 
@@ -458,6 +475,7 @@ int nxrmutex_clocklock(FAR rmutex_t *rmutex, clockid_t clockid,
       if (ret >= 0)
         {
           rmutex->count = 0; /* See nxrmutex_lock() */
+          lockdep_setip(&rmutex->mutex, return_address(0));
         }
     }
 
@@ -505,6 +523,7 @@ int nxrmutex_timedlock(FAR rmutex_t *rmutex, unsigned int timeout)
       if (ret >= 0)
         {
           rmutex->count = 0; /* See nxrmutex_lock() */
+          lockdep_setip(&rmutex->mutex, return_address(0));
         }
     }
 
@@ -619,6 +638,7 @@ int nxrmutex_restorelock(FAR rmutex_t *rmutex, unsigned int count)
       if (ret >= 0)
         {
           rmutex->count = count;
+          lockdep_setip(&rmutex->mutex, return_address(0));
         }
     }
 
