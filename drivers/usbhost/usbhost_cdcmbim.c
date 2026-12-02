@@ -470,13 +470,18 @@ static ssize_t cdcwdm_read(FAR struct file *filep, FAR char *buffer,
 
   if (priv->comm_rxlen == 0 && priv->comm_rxmsgs > 0)
     {
+      irqstate_t flags;
+
       uinfo("Reading next message\n");
-      if (work_available(&priv->comm_rxwork))
+      flags = spin_lock_irqsave(&priv->spinlock);
+      if (!priv->disconnected && work_available(&priv->comm_rxwork))
         {
           work_queue(LPWORK, &priv->comm_rxwork,
                      (worker_t)usbhost_rxdata_work,
                      priv, 0);
         }
+
+      spin_unlock_irqrestore(&priv->spinlock, flags);
     }
 
 errout:
@@ -722,6 +727,7 @@ static void usbhost_bulkin_callback(FAR void *arg, ssize_t nbytes)
 {
   FAR struct usbhost_cdcmbim_s *priv = (FAR struct usbhost_cdcmbim_s *)arg;
   uint32_t delay = 0;
+  irqstate_t flags;
 
   DEBUGASSERT(priv);
 
@@ -742,11 +748,14 @@ static void usbhost_bulkin_callback(FAR void *arg, ssize_t nbytes)
       delay = MSEC2TICK(30);
     }
 
-  if (work_available(&priv->bulk_rxwork))
+  flags = spin_lock_irqsave(&priv->spinlock);
+  if (!priv->disconnected && work_available(&priv->bulk_rxwork))
     {
       work_queue(LPWORK, &priv->bulk_rxwork,
                  usbhost_bulkin_work, priv, delay);
     }
+
+  spin_unlock_irqrestore(&priv->spinlock, flags);
 }
 
 static void usbhost_bulkin_work(FAR void *arg)
@@ -1025,12 +1034,18 @@ static void usbhost_notification_work(FAR void *arg)
 
               if (priv->comm_rxmsgs == 1)
                 {
-                  if (work_available(&priv->comm_rxwork))
+                  irqstate_t flags;
+
+                  flags = spin_lock_irqsave(&priv->spinlock);
+                  if (!priv->disconnected &&
+                      work_available(&priv->comm_rxwork))
                     {
                       work_queue(LPWORK, &priv->comm_rxwork,
                                  usbhost_rxdata_work,
                                  priv, 0);
                     }
+
+                  spin_unlock_irqrestore(&priv->spinlock, flags);
                 }
             }
         }
@@ -1120,12 +1135,19 @@ static void usbhost_notification_callback(FAR void *arg, ssize_t nbytes)
        * chance that this may collide with a device disconnection event.
        */
 
-      if (work_available(&priv->ntwork))
-        {
-          work_queue(LPWORK, &priv->ntwork,
-                     usbhost_notification_work,
-                     priv, delay);
-        }
+      {
+        irqstate_t flags;
+
+        flags = spin_lock_irqsave(&priv->spinlock);
+        if (!priv->disconnected && work_available(&priv->ntwork))
+          {
+            work_queue(LPWORK, &priv->ntwork,
+                       usbhost_notification_work,
+                       priv, delay);
+          }
+
+        spin_unlock_irqrestore(&priv->spinlock, flags);
+      }
     }
 }
 
@@ -1150,6 +1172,7 @@ static void usbhost_destroy(FAR void *arg)
   FAR struct usbhost_cdcmbim_s *priv = (FAR struct usbhost_cdcmbim_s *)arg;
   FAR struct usbhost_hubport_s *hport;
   FAR struct usbhost_driver_s *drvr;
+  char devname[DEV_NAMELEN];
 
   DEBUGASSERT(priv != NULL && priv->usbclass.hport != NULL);
   hport = priv->usbclass.hport;
@@ -1159,7 +1182,22 @@ static void usbhost_destroy(FAR void *arg)
 
   uinfo("crefs: %d\n", priv->crefs);
 
-  /* Unregister the driver */
+  /* Unregister the character driver */
+
+  usbhost_mkdevname(priv, devname);
+  unregister_driver(devname);
+
+  /* Cancel any pending work before unregistering the netdev */
+
+  work_cancel(LPWORK, &priv->ntwork);
+  work_cancel(LPWORK, &priv->bulk_rxwork);
+  work_cancel(LPWORK, &priv->comm_rxwork);
+  work_cancel(LPWORK, &priv->txpollwork);
+
+  if (priv->netdev.d_ifname[0] != '\0')
+    {
+      netdev_unregister(&priv->netdev);
+    }
 
   /* Release the device name used by this connection */
 
@@ -2483,7 +2521,7 @@ static void cdcmbim_txavail_work(FAR void *arg)
 
   priv->netdev.d_buf = (FAR uint8_t *)priv->txpktbuf;
 
-  if (priv->bifup)
+  if (!priv->disconnected && priv->bifup)
     {
       devif_poll(&priv->netdev, cdcmbim_txpoll);
     }
@@ -2514,12 +2552,15 @@ static int cdcmbim_txavail(FAR struct net_driver_s *dev)
 {
   FAR struct usbhost_cdcmbim_s *priv =
       (FAR struct usbhost_cdcmbim_s *)dev->d_private;
+  irqstate_t flags;
 
-  if (work_available(&priv->txpollwork))
+  flags = spin_lock_irqsave(&priv->spinlock);
+  if (!priv->disconnected && work_available(&priv->txpollwork))
     {
       work_queue(LPWORK, &priv->txpollwork, cdcmbim_txavail_work, priv, 0);
     }
 
+  spin_unlock_irqrestore(&priv->spinlock, flags);
   return OK;
 }
 
