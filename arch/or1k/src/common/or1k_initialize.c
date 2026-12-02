@@ -42,7 +42,7 @@
  * [get/set]_current_regs for portability.
  */
 
-volatile uint32_t *g_current_regs[CONFIG_SMP_NCPUS];
+volatile uint32_t *g_current_regs[CPU_SETSIZE];
 
 /****************************************************************************
  * Private Functions

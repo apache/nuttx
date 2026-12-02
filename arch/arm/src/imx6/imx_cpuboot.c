@@ -48,60 +48,44 @@
  * Private Data
  ****************************************************************************/
 
-#if 0 /* Not used */
-static const uint32_t g_cpu_reset[CONFIG_SMP_NCPUS] =
-{
-    SRC_SCR_CORE0_RST
-#if CONFIG_SMP_NCPUS > 1
-  , SRC_SCR_CORE1_RST
-#endif
-#if CONFIG_SMP_NCPUS > 2
-  , SRC_SCR_CORE2_RST
-#endif
-#if CONFIG_SMP_NCPUS > 3
-  , SRC_SCR_CORE3_RST
-#endif
-};
-#endif
-
-static const uint32_t g_cpu_ctrl[CONFIG_SMP_NCPUS] =
+static const uint32_t g_cpu_ctrl[CPU_SETSIZE] =
 {
     0
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   , SRC_SCR_CORE1_ENABLE
 #endif
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   , SRC_SCR_CORE2_ENABLE
 #endif
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   , SRC_SCR_CORE3_ENABLE
 #endif
 };
 
-static const uintptr_t g_cpu_gpr[CONFIG_SMP_NCPUS] =
+static const uintptr_t g_cpu_gpr[CPU_SETSIZE] =
 {
     IMX_SRC_GPR1
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   , IMX_SRC_GPR3
 #endif
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   , IMX_SRC_GPR5
 #endif
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   , IMX_SRC_GPR7
 #endif
 };
 
-static const start_t g_cpu_boot[CONFIG_SMP_NCPUS] =
+static const start_t g_cpu_boot[CPU_SETSIZE] =
 {
   0,
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   __cpu1_start,
 #endif
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   __cpu2_start,
 #endif
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   __cpu3_start
 #endif
 };
@@ -113,29 +97,6 @@ static const start_t g_cpu_boot[CONFIG_SMP_NCPUS] =
 /* Symbols defined via the linker script */
 
 extern uint8_t _vector_start[]; /* Beginning of vector block */
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
-
-/****************************************************************************
- * Name: imx_cpu_reset
- *
- * Description:
- *   CPUn software reset
- *
- ****************************************************************************/
-
-#if 0 /* Not used */
-static void imx_cpu_reset(int cpu)
-{
-  uint32_t regval;
-
-  regval  = getreg32(IMX_SRC_SCR);
-  regval |= g_cpu_reset[cpu];
-  putreg32(regval, IMX_SRC_SCR);
-}
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -163,13 +124,13 @@ void imx_cpu_disable(void)
   uint32_t cpumask;
 
   cpumask  = 0;
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   cpumask |= SRC_SCR_CORE1_ENABLE;
 #endif
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   cpumask |= SRC_SCR_CORE2_ENABLE;
 #endif
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   cpumask |= SRC_SCR_CORE3_ENABLE;
 #endif
 
@@ -202,7 +163,7 @@ void imx_cpu_enable(void)
   uint32_t regval;
   int cpu;
 
-  for (cpu = 1; cpu < CONFIG_SMP_NCPUS; cpu++)
+  for (cpu = 1; cpu < CPU_SETSIZE; cpu++)
     {
 #ifdef CONFIG_ARCH_ADDRENV
       /* Copy cpu0 page table to each cpu. */

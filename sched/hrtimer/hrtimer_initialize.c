@@ -37,7 +37,7 @@
  * for each CPU in SMP configurations. Index corresponds to CPU ID.
  */
 
-uintptr_t g_hrtimer_running[CONFIG_SMP_NCPUS];
+uintptr_t g_hrtimer_running[CPU_SETSIZE];
 
 /* Global spinlock protecting the high-resolution timer subsystem.
  *

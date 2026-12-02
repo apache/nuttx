@@ -100,7 +100,7 @@
  * Desc: Setup stack and jump to __el2_boot
  ****************************************************************************/
 
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   .global __cpu1_start
   .type   __cpu1_start, #function
 __cpu1_start:
@@ -108,7 +108,7 @@ __cpu1_start:
   b     __el2_boot
 #endif
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   .global __cpu2_start
   .type   __cpu2_start, #function
 __cpu2_start:
@@ -116,7 +116,7 @@ __cpu2_start:
   b     __el2_boot
 #endif
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   .global __cpu3_start
   .type   __cpu3_start, #function
 __cpu3_start:
@@ -124,8 +124,8 @@ __cpu3_start:
   b     __el2_boot
 #endif
 
-#if CONFIG_SMP_NCPUS > 4
-#  warn Need work for CONFIG_SMP_NCPUS > 4
+#if CPU_SETSIZE > 4
+#  warn Need work for CPU_SETSIZE > 4
   b     _cpux_wfi
 #endif
 
@@ -167,12 +167,12 @@ __el1_boot:
   cmp   r0, #1
   beq   __cpu1_boot
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   cmp   r0, #2
   beq   __cpu2_boot
 #endif
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   cmp   r0, #3
   beq   __cpu3_boot
 #endif
@@ -189,7 +189,7 @@ __el1_boot:
  *
  ****************************************************************************/
 
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
 
 __cpu1_boot:
   /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
@@ -210,7 +210,7 @@ __cpu1_boot:
   .long .Lcpu1_stacktop
   .size __cpu1_start, .-__cpu1_start
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
 
 __cpu2_boot:
   /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
@@ -231,7 +231,7 @@ __cpu2_boot:
   .long .Lcpu2_stacktop
   .size __cpu2_start, .-__cpu2_start
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
 
 __cpu3_boot:
   /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
@@ -252,13 +252,13 @@ __cpu3_boot:
   .long .Lcpu3_stacktop
   .size __cpu3_start, .-__cpu3_start
 
-#if CONFIG_SMP_NCPUS > 4
-#  error This logic needs to extended for CONFIG_SMP_NCPUS > 4
+#if CPU_SETSIZE > 4
+#  error This logic needs to extended for CPU_SETSIZE > 4
 
-#endif /* CONFIG_SMP_NCPUS > 4 */
-#endif /* CONFIG_SMP_NCPUS > 3 */
-#endif /* CONFIG_SMP_NCPUS > 2 */
-#endif /* CONFIG_SMP_NCPUS > 1 */
+#endif /* CPU_SETSIZE > 4 */
+#endif /* CPU_SETSIZE > 3 */
+#endif /* CPU_SETSIZE > 2 */
+#endif /* CPU_SETSIZE > 1 */
 
 /****************************************************************************
  * Name: .Lcpu_start
@@ -533,7 +533,7 @@ __cpu3_boot:
 
   .section  .noinit, "aw"
 
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   .align  8
   .globl  g_cpu1_idlestack
   .type g_cpu1_idlestack, object
@@ -543,7 +543,7 @@ g_cpu1_idlestack:
 .Lcpu1_stacktop:
   .size g_cpu1_idlestack, .Lcpu1_stacktop-g_cpu1_idlestack
 
-#if CONFIG_SMP_NCPUS > 2
+#if CPU_SETSIZE > 2
   .align  8
   .globl  g_cpu2_idlestack
   .type g_cpu2_idlestack, object
@@ -553,7 +553,7 @@ g_cpu2_idlestack:
 .Lcpu2_stacktop:
   .size g_cpu2_idlestack, .Lcpu2_stacktop-g_cpu2_idlestack
 
-#if CONFIG_SMP_NCPUS > 3
+#if CPU_SETSIZE > 3
   .align  8
   .globl  g_cpu3_idlestack
   .type g_cpu3_idlestack, object
@@ -563,12 +563,12 @@ g_cpu3_idlestack:
 .Lcpu3_stacktop:
   .size g_cpu3_idlestack, .Lcpu3_stacktop-g_cpu3_idlestack
 
-#if CONFIG_SMP_NCPUS > 4
-#  error This logic needs to extended for CONFIG_SMP_NCPUS > 4
+#if CPU_SETSIZE > 4
+#  error This logic needs to extended for CPU_SETSIZE > 4
 
-#endif /* CONFIG_SMP_NCPUS > 4 */
-#endif /* CONFIG_SMP_NCPUS > 3 */
-#endif /* CONFIG_SMP_NCPUS > 2 */
-#endif /* CONFIG_SMP_NCPUS > 1 */
+#endif /* CPU_SETSIZE > 4 */
+#endif /* CPU_SETSIZE > 3 */
+#endif /* CPU_SETSIZE > 2 */
+#endif /* CPU_SETSIZE > 1 */
 #endif /* CONFIG_SMP */
   .end

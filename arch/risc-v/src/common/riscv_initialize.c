@@ -36,7 +36,7 @@
 
 /* g_interrupt_context store irq status */
 
-volatile bool g_interrupt_context[CONFIG_SMP_NCPUS];
+volatile bool g_interrupt_context[CPU_SETSIZE];
 
 /****************************************************************************
  * Public Functions

@@ -85,7 +85,7 @@ real_start:
    * could be the Hart the firmware handed over on.
    */
 
-  li   t1, CONFIG_SMP_NCPUS
+  li   t1, CPU_SETSIZE
   blt  a0, t1, 1f
 
 2:

@@ -162,7 +162,7 @@ __start:
 	bxeq		r1
 #  endif
 #  if CONFIG_NCPUS > 4
-#    error This logic needs to extended for CONFIG_SMP_NCPUS > 4
+#    error This logic needs to extended for CONFIG_NCPUS > 4
 #  endif
 
 __cpu0_start:

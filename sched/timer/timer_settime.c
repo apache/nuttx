@@ -122,7 +122,7 @@ static int timer_cpu_start(FAR struct posix_timer_s *timer, clock_t ticks)
 
   if ((timer->pt_clock & CLOCK_MASK) == CLOCK_PROCESS_CPUTIME_ID)
     {
-      delay = div_round_up(delay, CONFIG_SMP_NCPUS);
+      delay = div_round_up(delay, CPU_SETSIZE);
     }
 #endif
 

@@ -151,7 +151,7 @@ struct note_taskname_s
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
-static unsigned int g_note_disabled_irq_nest[CONFIG_SMP_NCPUS];
+static unsigned int g_note_disabled_irq_nest[CPU_SETSIZE];
 #endif
 #endif
 

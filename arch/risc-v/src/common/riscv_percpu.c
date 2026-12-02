@@ -41,7 +41,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define HART_CNT    (CONFIG_SMP_NCPUS)
+#define HART_CNT    (CPU_SETSIZE)
 
 static_assert(RISCV_PERCPU_TCB == offsetof(riscv_percpu_t, tcb),
               "RISCV_PERCPU_TCB offset is wrong");

@@ -36,7 +36,7 @@ void riscv_aplic_init(uintptr_t base,
 {
   int i;
 
-  for (i = 0; i < CONFIG_SMP_NCPUS; i++)
+  for (i = 0; i < CPU_SETSIZE; i++)
     {
       uintptr_t idc_base = RISCV_APLIC_IDC(base, i);
 

@@ -68,7 +68,7 @@
  */
 
 #ifdef CONFIG_SMP
-static uint32_t g_monitor_stack[CONFIG_SMP_NCPUS][ROUNDUP(
+static uint32_t g_monitor_stack[CPU_SETSIZE][ROUNDUP(
            MONITOR_STACK_SIZE + STACK_CANARY_SIZE, MON_STACK_ALIGNMENT) \
            / sizeof(uint32_t)] \
            __attribute__((section(".monitor_stack"), \

@@ -33,7 +33,7 @@
  * Public Data
  ****************************************************************************/
 
-volatile void *g_current_regs[CONFIG_SMP_NCPUS];
+volatile void *g_current_regs[CPU_SETSIZE];
 
 /****************************************************************************
  * Public Functions

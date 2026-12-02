@@ -123,9 +123,9 @@ static spinlock_t g_crimonitor_lock = SP_UNLOCKED;
  */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
-static seqcount_t g_thread_lock[CONFIG_SMP_NCPUS];
-static FAR struct tcb_s *g_thread_tcb[CONFIG_SMP_NCPUS];
-static clock_t g_thread_start[CONFIG_SMP_NCPUS];
+static seqcount_t g_thread_lock[CPU_SETSIZE];
+static FAR struct tcb_s *g_thread_tcb[CPU_SETSIZE];
+static clock_t g_thread_start[CPU_SETSIZE];
 #endif
 
 /****************************************************************************
@@ -135,16 +135,16 @@ static clock_t g_thread_start[CONFIG_SMP_NCPUS];
 /* Maximum time with pre-emption disabled or with IRQs disabled. */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
-clock_t g_preemp_max[CONFIG_SMP_NCPUS];
+clock_t g_preemp_max[CPU_SETSIZE];
 #endif
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-clock_t g_irqdis_max[CONFIG_SMP_NCPUS];
+clock_t g_irqdis_max[CPU_SETSIZE];
 #endif
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
-clock_t g_busywait_max[CONFIG_SMP_NCPUS];
-clock_t g_busywait_total[CONFIG_SMP_NCPUS];
+clock_t g_busywait_max[CPU_SETSIZE];
+clock_t g_busywait_total[CPU_SETSIZE];
 #endif
 
 /****************************************************************************
@@ -564,7 +564,7 @@ void nxsched_update_critmon(void)
   clock_t elapsed;
   int cpu;
 
-  for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+  for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       flags = write_seqlock_irqsave(&g_thread_lock[cpu]);
       tcb   = g_thread_tcb[cpu];
@@ -601,7 +601,7 @@ void nxsched_update_critmon(void)
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
 clock_t nxsched_critmon_runtime(FAR struct tcb_s *tcb)
 {
-  uint32_t seq[CONFIG_SMP_NCPUS];
+  uint32_t seq[CPU_SETSIZE];
   clock_t runtime;
   bool retry;
   int cpu;
@@ -614,13 +614,13 @@ clock_t nxsched_critmon_runtime(FAR struct tcb_s *tcb)
 
   do
     {
-      for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+      for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
         {
           seq[cpu] = read_seqbegin(&g_thread_lock[cpu]);
         }
 
       runtime = tcb->run_time;
-      for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+      for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
         {
           if (g_thread_tcb[cpu] == tcb)
             {
@@ -630,7 +630,7 @@ clock_t nxsched_critmon_runtime(FAR struct tcb_s *tcb)
         }
 
       retry = false;
-      for (cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+      for (cpu = 0; cpu < CPU_SETSIZE; cpu++)
         {
           retry |= read_seqretry(&g_thread_lock[cpu], seq[cpu]);
         }

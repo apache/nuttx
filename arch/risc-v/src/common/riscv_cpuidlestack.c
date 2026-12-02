@@ -48,7 +48,7 @@
  ****************************************************************************/
 
 uintptr_t g_idle_topstack = (uintptr_t)_ebss +
-                                       SMP_STACK_SIZE * CONFIG_SMP_NCPUS;
+                                       SMP_STACK_SIZE * CPU_SETSIZE;
 
 /****************************************************************************
  * Public Functions
@@ -102,7 +102,7 @@ int up_cpu_idlestack(int cpu, struct tcb_s *tcb, size_t stack_size)
 {
   uintptr_t stack_alloc;
 
-  DEBUGASSERT(cpu > 0 && cpu < CONFIG_SMP_NCPUS && tcb != NULL &&
+  DEBUGASSERT(cpu > 0 && cpu < CPU_SETSIZE && tcb != NULL &&
               stack_size <= SMP_STACK_SIZE);
 
   /* Get the top of the stack */

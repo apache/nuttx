@@ -32,13 +32,13 @@ from .stack import Stack
 UINT16_MAX = 0xFFFF
 SEM_TYPE_MUTEX = 4
 TSTATE_TASK_RUNNING = utils.get_symbol_value("TSTATE_TASK_RUNNING")
-CONFIG_SMP_NCPUS = utils.get_symbol_value("CONFIG_SMP_NCPUS") or 1
+CPU_SETSIZE = utils.get_symbol_value("CPU_SETSIZE") or 1
 
 
 def is_thread_command_supported():
     # Check if the native thread command is available by compare the number of threads.
-    # It should have at least CONFIG_SMP_NCPUS of idle threads.
-    return len(gdb.selected_inferior().threads()) > CONFIG_SMP_NCPUS
+    # It should have at least CPU_SETSIZE of idle threads.
+    return len(gdb.selected_inferior().threads()) > CPU_SETSIZE
 
 
 class Registers:
@@ -541,7 +541,7 @@ class Ps(gdb.Command):
             ptcb = cast2ptr(tcb, "struct pthread_tcb_s")
             arg = ptcb["arg"]
             cmd = " ".join((name, hex(entry), hex(arg)))
-        elif tcb["pid"] < get_macro("CONFIG_SMP_NCPUS"):
+        elif tcb["pid"] < get_macro("CPU_SETSIZE"):
             # This must be the Idle Tasks, hence we just get its name
             cmd = name
         else:

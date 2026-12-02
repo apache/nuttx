@@ -136,7 +136,7 @@ struct x86_64_debug_ctx_s
 
 /* Save the trigger address info */
 
-static struct x86_64_debug_ctx_s g_dbg_ctx[CONFIG_SMP_NCPUS];
+static struct x86_64_debug_ctx_s g_dbg_ctx[CPU_SETSIZE];
 
 /****************************************************************************
  * Private Functions

@@ -241,7 +241,7 @@
 #define running_regs()               ((FAR void **)(g_running_task->xcp.regs))
 
 #if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-#  define is_idle_task(t)            ((t)->pid < CONFIG_SMP_NCPUS)
+#  define is_idle_task(t)            ((t)->pid < CPU_SETSIZE)
 #else
 #  define is_idle_task(t)            false
 #endif
@@ -899,7 +899,7 @@ struct smp_call_data_s
   nxsched_smp_call_t            func;
   FAR void                     *arg;
   FAR struct smp_call_cookie_s *cookie;
-  sq_entry_t                    node[CONFIG_SMP_NCPUS];
+  sq_entry_t                    node[CPU_SETSIZE];
 };
 #endif
 
@@ -918,16 +918,16 @@ extern "C"
 /* Maximum time with pre-emption disabled or with IRQs disabled. */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION >= 0
-extern clock_t g_preemp_max[CONFIG_SMP_NCPUS];
+extern clock_t g_preemp_max[CPU_SETSIZE];
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION  >= 0 */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-extern clock_t g_irqdis_max[CONFIG_SMP_NCPUS];
+extern clock_t g_irqdis_max[CPU_SETSIZE];
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
-extern clock_t g_busywait_max[CONFIG_SMP_NCPUS];
-extern clock_t g_busywait_total[CONFIG_SMP_NCPUS];
+extern clock_t g_busywait_max[CPU_SETSIZE];
+extern clock_t g_busywait_total[CPU_SETSIZE];
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 */
 
 /* g_running_tasks[] holds a references to the running task for each CPU.

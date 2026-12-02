@@ -246,7 +246,7 @@ void mpfs_plic_disable_irq(int extirq)
 
   /* Disable the irq on all harts */
 
-  for (i = 0; i < CONFIG_SMP_NCPUS; i++)
+  for (i = 0; i < CPU_SETSIZE; i++)
     {
       /* Clear any already claimed IRQ (this must be done BEFORE
        * disabling the interrupt source):
@@ -329,7 +329,7 @@ void mpfs_plic_clear_and_enable_irq(int extirq)
 
   /* Enable the irq on all harts */
 
-  for (i = 0; i < CONFIG_SMP_NCPUS; i++)
+  for (i = 0; i < CPU_SETSIZE; i++)
     {
       /* Set enable bit for the irq */
 

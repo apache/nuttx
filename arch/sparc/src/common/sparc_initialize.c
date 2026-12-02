@@ -87,7 +87,7 @@
  * such value for each processor that can receive an interrupt.
  */
 
-volatile uint32_t *g_current_regs[CONFIG_SMP_NCPUS];
+volatile uint32_t *g_current_regs[CPU_SETSIZE];
 
 /****************************************************************************
  * Public Functions

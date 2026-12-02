@@ -58,7 +58,7 @@
  * Private Data
  ****************************************************************************/
 
-static volatile int g_irq_to_handle[CONFIG_SMP_NCPUS][2];
+static volatile int g_irq_to_handle[CPU_SETSIZE][2];
 
 /****************************************************************************
  * Private Functions
@@ -219,7 +219,7 @@ void up_send_smp_call(cpu_set_t cpuset)
 
 void up_send_irqreq(int idx, int irq, int cpu)
 {
-  DEBUGASSERT(cpu >= 0 && cpu < CONFIG_SMP_NCPUS && cpu != this_cpu());
+  DEBUGASSERT(cpu >= 0 && cpu < CPU_SETSIZE && cpu != this_cpu());
 
   /* Set irq for the cpu */
 

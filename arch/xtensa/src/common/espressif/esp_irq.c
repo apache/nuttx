@@ -102,11 +102,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#ifdef CONFIG_SMP_NCPUS
-#  define ESP_NCPUS                     CONFIG_SMP_NCPUS
-#else
-#  define ESP_NCPUS                     1
-#endif
+#define ESP_NCPUS                       CPU_SETSIZE
 
 #if defined(CONFIG_ARCH_CHIP_ESP32S3) && !defined(CONFIG_BUILD_FLAT)
 #  define esp_pmsirqinitialize() esp32s3_pmsirqinitialize()
@@ -146,14 +142,14 @@ extern void esp_xtensa_intr_init(void);
 
 /* Map an IRQ to a handle to which the interrupt source is attached to. */
 
-static volatile intr_handle_t g_handle_map[CONFIG_SMP_NCPUS][NR_IRQS];
+static volatile intr_handle_t g_handle_map[CPU_SETSIZE][NR_IRQS];
 
 #ifdef CONFIG_ESPRESSIF_IRAM_ISR_DEBUG
 /* The g_iram_count keeps track of how many times such an IRQ ran when the
  * non-IRAM interrupts were disabled.
  */
 
-static uint64_t g_iram_count[CONFIG_SMP_NCPUS][NR_IRQS];
+static uint64_t g_iram_count[CPU_SETSIZE][NR_IRQS];
 #endif
 
 /****************************************************************************
@@ -165,18 +161,18 @@ static uint64_t g_iram_count[CONFIG_SMP_NCPUS][NR_IRQS];
  * These definitions provide the aligned stack allocations.
  */
 
-#  define INTSTACK_ALLOC (CONFIG_SMP_NCPUS * INTSTACK_SIZE)
+#  define INTSTACK_ALLOC (CPU_SETSIZE * INTSTACK_SIZE)
 
 static uint32_t g_intstackalloc[INTSTACK_ALLOC >> 2];
 
 /* These definitions provide the "top" of the push-down stacks. */
 
-uintptr_t g_cpu_intstack_top[CONFIG_SMP_NCPUS] =
+uintptr_t g_cpu_intstack_top[CPU_SETSIZE] =
 {
   (uintptr_t)g_intstackalloc + INTSTACK_SIZE,
-#if CONFIG_SMP_NCPUS > 1
+#if CPU_SETSIZE > 1
   (uintptr_t)g_intstackalloc + (2 * INTSTACK_SIZE),
-#endif /* CONFIG_SMP_NCPUS > 1 */
+#endif /* CPU_SETSIZE > 1 */
 };
 #endif /* defined(CONFIG_SMP) && CONFIG_ARCH_INTERRUPTSTACK > 15 */
 
@@ -210,7 +206,7 @@ void esp_cpuint_initialize(void)
   /* Which CPU are we initializing */
 
   cpu = this_cpu();
-  DEBUGASSERT(cpu >= 0 && cpu < CONFIG_SMP_NCPUS);
+  DEBUGASSERT(cpu >= 0 && cpu < CPU_SETSIZE);
 #endif
 
   /* Initialize the Xtensa interrupt handler table first.
@@ -434,7 +430,7 @@ void up_irqinitialize(void)
 
   for (i = 0; i < NR_IRQS; i++)
     {
-      for (j = 0; j < CONFIG_SMP_NCPUS; j++)
+      for (j = 0; j < CPU_SETSIZE; j++)
         {
           g_handle_map[j][i] = IRQ_UNMAPPED;
         }

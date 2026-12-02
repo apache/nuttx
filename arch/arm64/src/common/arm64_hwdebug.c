@@ -72,7 +72,7 @@ struct arm64_debug_s
  * Private Data
  ****************************************************************************/
 
-static struct arm64_debug_s g_arm64_debug[CONFIG_SMP_NCPUS];
+static struct arm64_debug_s g_arm64_debug[CPU_SETSIZE];
 
 /****************************************************************************
  * Private Function

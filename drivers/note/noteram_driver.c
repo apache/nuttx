@@ -61,7 +61,7 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define NCPUS CONFIG_SMP_NCPUS
+#define NCPUS CPU_SETSIZE
 
 /* Renumber idle task PIDs
  *  In NuttX, PID number less than NCPUS are idle tasks.

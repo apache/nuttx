@@ -395,7 +395,7 @@ long sysconf(int name)
 
       case _SC_NPROCESSORS_CONF:
       case _SC_NPROCESSORS_ONLN:
-        return CONFIG_SMP_NCPUS;
+        return CPU_SETSIZE;
 
       /* Options of <unistd.h>: the value of the macro, -1 if not supported */
 

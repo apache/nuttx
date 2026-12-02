@@ -77,7 +77,7 @@ void bcm2711_cpustart(void)
    * [2] https://www.kernel.org/doc/Documentation/arm64/booting.txt
    */
 
-  for (uint8_t cpu = 0; cpu < CONFIG_SMP_NCPUS; cpu++)
+  for (uint8_t cpu = 0; cpu < CPU_SETSIZE; cpu++)
     {
       putreg64((uint64_t)__start, BCM_SPINTBL_CPU(cpu));
       sinfo("Starting CPU %u at %p\n", cpu, __start);
