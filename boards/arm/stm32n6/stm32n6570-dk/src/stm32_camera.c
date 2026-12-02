@@ -77,8 +77,7 @@ static bool g_camera_powered;
 
 /* IMX335 image processing.  The black level of 12 (8-bit scale) is the dark
  * level measured with the lens covered at the minimum gain and exposure.
- * Unity white balance gains and an identity colour matrix.  The sensor gain
- * has 0.3 dB steps: 20 steps double it.
+ * Unity white balance gains and an identity colour matrix.
  */
 
 static const struct stm32_dcmipp_config_s g_camera_config =
@@ -101,7 +100,6 @@ static const struct stm32_dcmipp_config_s g_camera_config =
       },
     },
   .gamma       = true,
-  .gainsteps   = 20,
 };
 
 #endif
