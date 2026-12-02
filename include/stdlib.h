@@ -234,8 +234,11 @@ long long atoll(FAR const char *nptr);
 double    atof(FAR const char *nptr);
 #endif
 
+long      a64l(FAR const char *s);
+
 /* Binary to string conversions */
 
+FAR char *l64a(long value);
 FAR char *itoa(int val, FAR char *str, int base);
 
 /* Wide character operations */

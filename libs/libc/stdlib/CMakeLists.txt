@@ -23,6 +23,7 @@
 # Add the stdlib C files to the build
 
 set(SRCS
+    lib_a64l.c
     lib_abs.c
     lib_abort.c
     lib_atof.c
