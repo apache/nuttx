@@ -157,12 +157,6 @@ config LIBC_MAX_TEMPBUFFER
 	---help---
 		This value is the maximum size of the buffer that will hold the full line.
 
-config LIBC_TEMPBUFFER_MALLOC
-	bool "Enable malloc tempbuffer"
-	default y
-	---help---
-		Enable malloc temp buffer from the heap when tempbuffer is insufficient.
-
 endif # LIBC_TEMPBUFFER
 
 config LIBC_BACKTRACE_DEPTH
