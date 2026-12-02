@@ -207,6 +207,14 @@ target_compile_options(
   PRIVATE -Wno-undef -Wno-unused-variable -fno-jump-tables
           -fno-tree-switch-conversion -Wno-deprecated-declarations
           -fstrict-volatile-bitfields)
+
+# Temporary: the pinned esp-hal-3rdparty still names CONFIG_SMP_NCPUS, which
+# NuttX no longer defines.  Map it to CPU_SETSIZE, the count it stood for.
+# Remove this once ESP_HAL_3RDPARTY_VERSION includes
+# https://github.com/espressif/esp-hal-3rdparty/pull/22.
+
+target_compile_definitions(arch PRIVATE CONFIG_SMP_NCPUS=CPU_SETSIZE)
+
 target_compile_definitions(arch PRIVATE _RETARGETABLE_LOCKING)
 
 target_sources(arch PRIVATE ${SRCS})
