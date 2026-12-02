@@ -889,7 +889,7 @@ GPIO          M33M55 v1     arch/arm/src/common/stm32/stm32_gpio_m33m55_v1.c
 GTZC          to be done    not supported
 HASH          to be done    not supported
 HSP           to be done    not supported
-I2C           to be done    not supported
+I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 I3C           to be done    not supported
 ICACHE        to be done    not supported
 IWDG          v3            arch/arm/src/common/stm32/stm32_iwdg.c

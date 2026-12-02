@@ -39,8 +39,8 @@
 
 /* Map each I2C instance to its RCC enable and reset register and bit.  The
  * bus differs between families: I2C1/2 sit on APB1 everywhere, I2C3 on
- * APB1 or APB3 (H5, U5), I2C4 on APB1 (F7, G4, L4, U5), APB3 (H5) or APB4
- * (H7, N6).
+ * APB1 or APB3 (H5, U3, U5), I2C4 on APB1 (F7, G4, L4, L5, U3, U5), APB3
+ * (H5) or APB4 (H7, N6).
  */
 
 #if defined(RCC_APB1LENR_I2C1EN)
@@ -301,7 +301,7 @@
 #    define STM32_I2C4_FREQUENCY  STM32_PCLK1_FREQUENCY
 #  endif
 
-#elif defined(CONFIG_ARCH_CHIP_STM32U5)
+#elif defined(CONFIG_ARCH_CHIP_STM32U5) || defined(CONFIG_ARCH_CHIP_STM32U3)
 
 /* I2CnSEL stays PCLK1, PCLK3 for I2C3 (reset value) */
 
