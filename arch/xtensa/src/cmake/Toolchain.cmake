@@ -198,6 +198,8 @@ endif()
 add_compile_options(
   -fno-common
   -Wall
+  $<$<COMPILE_LANGUAGE:C>:-Werror>
+  -Wno-cpp
   -Wshadow
   -Wundef
   -Wno-attributes

@@ -239,6 +239,8 @@ if(NOT WIN32)
     -ffunction-sections
     -fdata-sections
     -Wall
+    $<$<COMPILE_LANGUAGE:C>:-Werror>
+    -Wno-cpp
     -Wshadow
     -Wundef
     -Wno-attributes
