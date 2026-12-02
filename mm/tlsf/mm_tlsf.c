@@ -127,6 +127,12 @@ struct mm_heap_s
 
   mutex_t mm_lock;
 
+#ifdef CONFIG_BUILD_KERNEL
+  /* Mutex for the growth of the heap with sbrk() */
+
+  mutex_t mm_brklock;
+#endif
+
   /* This is the size of the heap provided to mm */
 
   size_t mm_heapsize;
@@ -909,12 +915,31 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
   uintptr_t allocbase;
   unsigned int pgincr;
   size_t bytesize;
+  int ret;
 
   DEBUGASSERT(incr >= 0);
   if (incr < 0)
     {
       return -ENOSYS;
     }
+
+  /* Other threads of the process, and the kernel, can grow the heap at the
+   * same time.  Hold the break until the heap includes the new pages.  Not
+   * nxmutex_lock(): see mm_lock().
+   */
+
+  do
+    {
+      ret = nxsem_wait(&heap->mm_brklock.sem);
+    }
+  while (ret == -EINTR);
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  nxmutex_add_backtrace(&heap->mm_brklock);
 
   /* Get the current break address (NOTE: assumes region 0). */
 
@@ -932,7 +957,8 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
       allocbase = pgalloc(brkaddr, pgincr);
       if (allocbase == 0)
         {
-          return -EAGAIN;
+          ret = -EAGAIN;
+          goto out;
         }
 
       /* Extend the heap (region 0).  mm_extend() leaves the heap as it is
@@ -944,7 +970,8 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
       mm_extend(heap, (FAR void *)allocbase, bytesize, 0);
       if ((uintptr_t)mm_brkaddr(heap, 0) == brkaddr)
         {
-          return -EAGAIN;
+          ret = -EAGAIN;
+          goto out;
         }
     }
 
@@ -953,7 +980,9 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
       *mem = (FAR void *)brkaddr;
     }
 
-  return 0;
+out:
+  nxmutex_unlock(&heap->mm_brklock);
+  return ret;
 }
 
 #endif
@@ -1281,6 +1310,9 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
    */
 
   nxmutex_init(&heap->mm_lock);
+#ifdef CONFIG_BUILD_KERNEL
+  nxmutex_init(&heap->mm_brklock);
+#endif
 
   /* Add the initial region of memory to the heap */
 
@@ -2030,6 +2062,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   procfs_unregister_meminfo(&heap->mm_procfs);
 #endif
   nxmutex_destroy(&heap->mm_lock);
+#ifdef CONFIG_BUILD_KERNEL
+  nxmutex_destroy(&heap->mm_brklock);
+#endif
   tlsf_destroy(&heap->mm_tlsf);
 }
 
