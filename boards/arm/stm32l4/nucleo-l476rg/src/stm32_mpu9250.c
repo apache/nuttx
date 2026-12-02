@@ -100,6 +100,7 @@ int board_mpu9250_initialize(int devno, int busno)
       /* Then try to register the IMU sensor in I2Cx */
 
       struct mpu9250_config_s mpuc;
+
       memset(&mpuc, 0, sizeof(mpuc));
       mpuc.i2c = i2c;
       mpuc.addr = 0x68;
