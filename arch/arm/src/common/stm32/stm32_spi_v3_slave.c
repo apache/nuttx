@@ -225,6 +225,8 @@ struct stm32_spidev_s
   uint32_t         rxccr;        /* DMA control register for RX transfers */
   bool             dmarunning;   /* DMA is started */
   volatile bool    txbusy;       /* TX DMA is in progress */
+  volatile bool    txpending;    /* TX waits for the end of a transfer */
+  size_t           txlen;        /* Words of the pending TX */
 #endif
   bool             initialized;  /* Has SPI interface been initialized */
   mutex_t          lock;         /* Held while chip is selected for mutual
@@ -287,6 +289,7 @@ static void        spi_dmatxsetup(struct stm32_spidev_s *priv,
                                   size_t nwords);
 static inline void spi_dmarxstart(struct stm32_spidev_s *priv);
 static inline void spi_dmatxstart(struct stm32_spidev_s *priv);
+static void        spi_txarm(struct stm32_spidev_s *priv, size_t nwords);
 #endif
 
 /* NSS rising edge: end of a transfer */
@@ -966,6 +969,30 @@ static inline void spi_enable(struct stm32_spidev_s *priv, bool state)
 }
 
 /****************************************************************************
+ * Name: spi_txarm
+ *
+ * Description:
+ *   Arm the TX DMA with nwords from outq.  Call only while NSS is high, as
+ *   CFG1 is writable only with SPE=0.  Disabling SPI also drops the old TX
+ *   FIFO content, the circular RX DMA keeps running.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_STM32_SPI_DMA
+static void spi_txarm(struct stm32_spidev_s *priv, size_t nwords)
+{
+  spi_enable(priv, false);
+  spi_modifyreg(priv, STM32_SPI_CFG1_OFFSET, SPI_CFG1_TXDMAEN, 0);
+  spi_putreg(priv, STM32_SPI_IFCR_OFFSET, SPI_IFCR_UDRC);
+
+  spi_dmatxsetup(priv, nwords);
+  spi_dmatxstart(priv);
+
+  spi_enable(priv, true);
+}
+#endif
+
+/****************************************************************************
  * Name: spi_setmode
  *
  * Description:
@@ -1170,6 +1197,7 @@ static void spi_bind(struct spi_slave_ctrlr_s *ctrlr,
   spi_dmarxsetup(priv, 0);
   spi_dmarxstart(priv);
   priv->txbusy     = false;
+  priv->txpending  = false;
   priv->dmarunning = true;
 #endif
 
@@ -1197,6 +1225,14 @@ static void spi_bind(struct spi_slave_ctrlr_s *ctrlr,
 static int spi_nssinterrupt(int irq, void *context, void *arg)
 {
   struct stm32_spidev_s *priv = (struct stm32_spidev_s *)arg;
+
+#ifdef CONFIG_STM32_SPI_DMA
+  if (priv->txpending)
+    {
+      priv->txpending = false;
+      spi_txarm(priv, priv->txlen);
+    }
+#endif
 
   if (priv->dev != NULL)
     {
@@ -1260,6 +1296,7 @@ static void spi_unbind(struct spi_slave_ctrlr_s *ctrlr)
         }
 
       priv->txbusy     = false;
+      priv->txpending  = false;
       priv->dmarunning = false;
     }
 #endif
@@ -1301,7 +1338,8 @@ static int spi_enqueue(struct spi_slave_ctrlr_s *ctrlr,
   DEBUGASSERT(priv != NULL && priv->dev != NULL);
 
 #ifdef CONFIG_STM32_SPI_DMA
-  if (priv->config == SIMPLEX_RX || !priv->dmarunning || priv->txbusy)
+  if (priv->config == SIMPLEX_RX || !priv->dmarunning || priv->txbusy ||
+      priv->txpending)
     {
       return 0;
     }
@@ -1318,19 +1356,21 @@ static int spi_enqueue(struct spi_slave_ctrlr_s *ctrlr,
   up_clean_dcache((uintptr_t)priv->outq,
                   (uintptr_t)priv->outq + DMA_ALIGN_UP(len * wordsize));
 
-  /* CFG1 is writable only with SPE=0.  Disabling SPI also drops the old
-   * TX FIFO content, the circular RX DMA keeps running.
+  /* Do not touch a transfer in progress: while NSS is low, arm the TX
+   * from the NSS rising edge.
    */
 
   flags = enter_critical_section();
-  spi_enable(priv, false);
-  spi_modifyreg(priv, STM32_SPI_CFG1_OFFSET, SPI_CFG1_TXDMAEN, 0);
-  spi_putreg(priv, STM32_SPI_IFCR_OFFSET, SPI_IFCR_UDRC);
+  if (stm32_gpioread(priv->nss_pin))
+    {
+      spi_txarm(priv, len);
+    }
+  else
+    {
+      priv->txlen     = len;
+      priv->txpending = true;
+    }
 
-  spi_dmatxsetup(priv, len);
-  spi_dmatxstart(priv);
-
-  spi_enable(priv, true);
   leave_critical_section(flags);
 
   spi_lock(ctrlr, false);
@@ -1360,7 +1400,7 @@ static bool spi_qfull(struct spi_slave_ctrlr_s *ctrlr)
 #ifdef CONFIG_STM32_SPI_DMA
   struct stm32_spidev_s *priv = (struct stm32_spidev_s *)ctrlr;
 
-  return priv->txbusy;
+  return priv->txbusy || priv->txpending;
 #else
   return false;
 #endif
@@ -1413,6 +1453,7 @@ static void spi_qflush(struct spi_slave_ctrlr_s *ctrlr)
   /* Flush the output buffers */
 
 #ifdef CONFIG_STM32_SPI_DMA
+  priv->txpending = false;
   if (priv->txbusy)
     {
       spi_enable(priv, false);
