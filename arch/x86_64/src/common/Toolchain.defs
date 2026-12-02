@@ -86,7 +86,7 @@ ARCHCXXFLAGS += -fno-common -Wno-attributes -nostdinc++
 
 ARCHCPUFLAGS = -fno-pic -mcmodel=large -mno-red-zone -mrdrnd
 ARCHPICFLAGS = -fPIC
-ARCHWARNINGS = -Wall -Wstrict-prototypes -Wshadow -Wundef
+ARCHWARNINGS = -Wall -Wstrict-prototypes -Wshadow -Wundef -Werror -Wno-cpp
 
 # LLVM target definitions
 LLVM_ARCHTYPE := x86_64

@@ -135,7 +135,7 @@ ARCHOPTIMIZATION += -fno-builtin
 
 # Architecture flags
 
-ARCHCFLAGS += -Wstrict-prototypes -Wno-attributes -Wno-unknown-pragmas
+ARCHCFLAGS += -Werror -Wno-cpp -Wstrict-prototypes -Wno-attributes -Wno-unknown-pragmas
 ARCHCXXFLAGS += -Wno-attributes -Wno-unknown-pragmas
 
 # When all C++ code is built using GCC 7.1 or a higher version,
