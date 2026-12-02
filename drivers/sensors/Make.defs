@@ -531,7 +531,11 @@ endif
 # ANALOG MAX31865
 
 ifeq ($(CONFIG_SENSORS_MAX31865),y)
+ifeq ($(CONFIG_SENSORS_MAX31865_UORB),y)
+  CSRCS += max31865_uorb.c
+else
   CSRCS += max31865.c
+endif
 endif
 
 # SONY CXD5602PWBIMU

@@ -1,0 +1,35 @@
+========
+MAX31865
+========
+
+The MAX31865 is a Maxim RTD to digital converter for PT100 and PT1000
+sensors, read over SPI, with a 15 bit resistance ratio to a reference
+resistor.
+
+Two drivers exist for this part.  ``CONFIG_SENSORS_MAX31865_UORB`` builds the
+:doc:`uorb </os/drivers/special/sensors/sensors_uorb>` one, and the board must
+then call ``max31865_register_uorb()`` rather than ``max31865_register()``.
+
+Application Programming Interface
+=================================
+
+.. code-block:: c
+
+   #include <nuttx/sensors/max31865.h>
+
+   int max31865_register_uorb(int devno, FAR struct spi_dev_s *spi,
+                              FAR const struct max31865_config_s *config);
+
+Registering creates the ``sensor_temp<devno>`` topic for the RTD.  The
+configuration gives the reference resistor (``rref``), the RTD
+resistance at 0°C (``r0``, 100 for a PT100), the number of wires (2, 3 or 4)
+and the mains filter (50 or 60 Hz).  With 2 wires the lead resistance is
+not compensated, the application corrects the offset.
+
+Each reading is a one-shot conversion.  The resistance is converted
+to degrees with the Callendar-Van Dusen equation (IEC 60751), in
+``sensor_data_t`` math, so it also works with ``CONFIG_SENSORS_USE_B16``.
+A reading with a fault is dropped, logged, and the fault status is cleared.
+
+The chip select is ``SPIDEV_TEMPERATURE(devno)``.  Each reading holds the
+SPI bus for the whole conversion.

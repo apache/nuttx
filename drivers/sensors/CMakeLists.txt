@@ -533,7 +533,11 @@ if(CONFIG_SENSORS)
   # ANALOG MAX31865
 
   if(CONFIG_SENSORS_MAX31865)
-    list(APPEND SRCS max31865.c)
+    if(CONFIG_SENSORS_MAX31865_UORB)
+      list(APPEND SRCS max31865_uorb.c)
+    else()
+      list(APPEND SRCS max31865.c)
+    endif()
   endif()
 
   # SONY CXD5602PWBIMU

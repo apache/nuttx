@@ -1929,6 +1929,23 @@ config SENSORS_MAX31865
 	---help---
 		Enables support for the MAX31865 driver
 
+config SENSORS_MAX31865_UORB
+	bool "MAX31865 UORB Interface"
+	default n
+	depends on SENSORS_MAX31865 && UORB
+	---help---
+		Build the sensor framework version of this driver rather than
+		the character device one.  The RTDs appear as uORB temperature
+		topics.  A board choosing this must call
+		max31865_register_uorb() rather than max31865_register().
+
+config MAX31865_THREAD_STACKSIZE
+	int "MAX31865 stack size"
+	default 1024
+	depends on SENSORS_MAX31865_UORB
+	---help---
+		Stack size of the thread polling the MAX31865 for measurements
+
 config SENSORS_MAX6675
 	bool "Maxim MAX6675 Driver"
 	default n
