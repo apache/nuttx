@@ -25,7 +25,6 @@
  ****************************************************************************/
 
 #include <assert.h>
-#include <stdint.h>
 #include <strings.h>
 #include <syslog.h>
 #include <sys/param.h>
@@ -90,7 +89,6 @@ struct mempool_multiple_s
   rmutex_t                      lock;
   sq_queue_t                    chunk_queue;
   size_t                        chunk_size;
-  size_t                        initial_size;
   size_t                        dict_used;
   size_t                        dict_col_num_log2;
   size_t                        dict_row_num;
@@ -154,7 +152,6 @@ mempool_multiple_alloc_chunk(FAR struct mempool_multiple_s *mpool,
   FAR struct mpool_chunk_s *chunk;
   FAR char *tmp;
   FAR void *ret;
-  size_t chunksize;
 
   if (mpool->chunk_size < mpool->expandsize)
     {
@@ -171,20 +168,18 @@ mempool_multiple_alloc_chunk(FAR struct mempool_multiple_s *mpool,
   if (chunk == NULL)
     {
 retry:
-      chunksize = mpool->initial_size != 0 ?
-                    MAX(mpool->initial_size, size) : mpool->chunk_size;
       tmp = mpool->alloc(mpool->arg, mpool->expandsize,
-                         chunksize + sizeof(struct mpool_chunk_s));
+                         mpool->chunk_size +
+                         sizeof(struct mpool_chunk_s));
 
       if (tmp == NULL)
         {
           return NULL;
         }
 
-      mpool->initial_size = 0;
       mpool->alloced += mpool->alloc_size(mpool->arg, tmp);
-      chunk = (FAR struct mpool_chunk_s *)(tmp + chunksize);
-      chunk->end = tmp + chunksize;
+      chunk = (FAR struct mpool_chunk_s *)(tmp + mpool->chunk_size);
+      chunk->end = tmp + mpool->chunk_size;
       chunk->start = tmp;
       chunk->next = tmp;
       chunk->used = 0;
@@ -192,11 +187,7 @@ retry:
     }
 
   ret = (FAR void *)ALIGN_UP((uintptr_t)chunk->next, align);
-
-  /* A small first chunk may end before the next aligned address. */
-
-  if ((uintptr_t)ret > (uintptr_t)chunk->end ||
-      (uintptr_t)chunk->end - (uintptr_t)ret < size)
+  if ((uintptr_t)chunk->end - (uintptr_t)ret < size)
     {
       goto retry;
     }
@@ -410,24 +401,6 @@ mempool_multiple_init(FAR const char *name,
                       size_t chunksize, size_t expandsize,
                       size_t dict_expendsize)
 {
-  return mempool_multiple_init_initial(name, poolsize, npools, alloc,
-                                       alloc_size, free, arg, chunksize,
-                                       expandsize, dict_expendsize, 0);
-}
-
-/****************************************************************************
- * Name: mempool_multiple_init_initial
- ****************************************************************************/
-
-FAR struct mempool_multiple_s *
-mempool_multiple_init_initial(FAR const char *name,
-                              FAR const size_t *poolsize, size_t npools,
-                              mempool_multiple_alloc_t alloc,
-                              mempool_multiple_alloc_size_t alloc_size,
-                              mempool_multiple_free_t free, FAR void *arg,
-                              size_t chunksize, size_t expandsize,
-                              size_t dict_expendsize, size_t initialsize)
-{
   FAR struct mempool_multiple_s *mpool;
   FAR struct mempool_s *pools;
   size_t maxpoolszie;
@@ -437,16 +410,6 @@ mempool_multiple_init_initial(FAR const char *name,
   size_t i;
 
   if (expandsize & (expandsize - 1u))
-    {
-      return NULL;
-    }
-
-  if (chunksize < expandsize)
-    {
-      initialsize = 0;
-    }
-  else if (initialsize > SIZE_MAX - sizeof(struct mpool_chunk_s) -
-                          (sizeof(uintptr_t) - 1))
     {
       return NULL;
     }
@@ -482,7 +445,6 @@ mempool_multiple_init_initial(FAR const char *name,
   mpool->alloc_size = alloc_size;
   mpool->expandsize = expandsize;
   mpool->chunk_size = chunksize;
-  mpool->initial_size = ALIGN_UP(initialsize, sizeof(uintptr_t));
   mpool->alloc = alloc;
   mpool->free = free;
   mpool->arg = arg;
