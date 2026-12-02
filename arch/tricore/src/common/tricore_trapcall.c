@@ -154,8 +154,11 @@ static const char *const *const g_trapclass_reasons[] =
  * Public Data
  ****************************************************************************/
 
-uintptr_t *g_fcu_csa_base;
-size_t g_fcu_csa_num;
+DEFINE_PER_CPU_BSS(uintptr_t *, g_fcu_csa_base);
+#define g_fcu_csa_base this_cpu_var(g_fcu_csa_base)
+
+DEFINE_PER_CPU_BSS(size_t, g_fcu_csa_num);
+#define g_fcu_csa_num this_cpu_var(g_fcu_csa_num)
 
 /****************************************************************************
  * Private Functions
