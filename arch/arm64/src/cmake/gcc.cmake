@@ -171,6 +171,7 @@ add_compile_options(
   -Wno-attributes
   -Wno-unknown-pragmas
   $<$<COMPILE_LANGUAGE:C>:-Werror>
+  -Wno-cpp
   $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>)
 
 if(NOT CONFIG_LIBCXXTOOLCHAIN)

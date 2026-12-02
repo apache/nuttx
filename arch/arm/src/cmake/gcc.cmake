@@ -109,7 +109,14 @@ endif()
 
 add_link_options(-Wl,--entry=__start)
 add_link_options(-nostdlib)
-add_compile_options(-fno-common -Wall -Wshadow -Wundef -nostdlib)
+add_compile_options(
+  -fno-common
+  -Wall
+  $<$<COMPILE_LANGUAGE:C>:-Werror>
+  -Wno-cpp
+  -Wshadow
+  -Wundef
+  -nostdlib)
 
 if(CONFIG_DEBUG_CUSTOMOPT)
   add_compile_options(${CONFIG_DEBUG_OPTLEVEL})
