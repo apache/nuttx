@@ -122,6 +122,7 @@ static int init_ota_partitions(void)
   for (i = 0; i < nitems(g_ota_partition_table); ++i)
     {
       const struct partition_s *part = &g_ota_partition_table[i];
+
       mtd = esp_spiflash_alloc_mtdpart(part->firstblock, part->blocksize);
 
       ret = register_mtddriver(part->name, mtd, 0755, NULL);
@@ -388,6 +389,7 @@ static int init_storage_partition(void)
 #elif defined (CONFIG_ESPRESSIF_SPIFLASH_LITTLEFS)
 
   const char *path = "/dev/espflash";
+
   ret = setup_littlefs(path, mtd, CONFIG_ESPRESSIF_SPIFLASH_FS_MOUNT_PT,
                        0755);
   if (ret < 0)
@@ -399,6 +401,7 @@ static int init_storage_partition(void)
 #elif defined (CONFIG_ESPRESSIF_SPIFLASH_SPIFFS)
 
   const char *path = "/dev/espflash";
+
   ret = setup_spiffs(path, mtd, CONFIG_ESPRESSIF_SPIFLASH_FS_MOUNT_PT, 0755);
   if (ret < 0)
     {
@@ -418,6 +421,7 @@ static int init_storage_partition(void)
    */
 
   const char *path = CONFIG_TESTING_MTD_CONFIG_FAIL_SAFE_MOUNTPT_NAME;
+
   ret = register_mtddriver(path, mtd, 0777, NULL);
   if (ret < 0)
     {

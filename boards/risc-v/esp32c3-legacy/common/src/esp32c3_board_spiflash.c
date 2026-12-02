@@ -143,6 +143,7 @@ static int init_ota_partitions(void)
   for (int i = 0; i < nitems(g_ota_partition_table); ++i)
     {
       const struct ota_partition_s *part = &g_ota_partition_table[i];
+
       mtd = esp32c3_spiflash_alloc_mtdpart(part->offset, part->size,
                                            OTA_ENCRYPT);
 
@@ -402,6 +403,7 @@ static int init_storage_partition(void)
 #elif defined (CONFIG_ESP32C3_SPIFLASH_LITTLEFS)
 
   const char *path = "/dev/esp32c3flash";
+
   ret = setup_littlefs(path, mtd, CONFIG_ESP32C3_SPIFLASH_FS_MOUNT_PT, 0755);
   if (ret < 0)
     {
@@ -412,6 +414,7 @@ static int init_storage_partition(void)
 #elif defined (CONFIG_ESP32C3_SPIFLASH_SPIFFS)
 
   const char *path = "/dev/esp32c3flash";
+
   ret = setup_spiffs(path, mtd, CONFIG_ESP32C3_SPIFLASH_FS_MOUNT_PT, 0755);
   if (ret < 0)
     {
@@ -431,6 +434,7 @@ static int init_storage_partition(void)
    */
 
   const char *path = CONFIG_TESTING_MTD_CONFIG_FAIL_SAFE_MOUNTPT_NAME;
+
   ret = register_mtddriver(path, mtd, 0777, NULL);
   if (ret < 0)
     {
