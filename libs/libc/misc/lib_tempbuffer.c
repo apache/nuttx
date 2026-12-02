@@ -116,16 +116,7 @@ FAR void *lib_get_tempbuffer(size_t nbytes)
         }
     }
 
-  /* If no free buffer is found, allocate a new one if
-   * CONFIG_LIBC_TEMPBUFFER_MALLOC is enabled
-   */
-
-#ifdef CONFIG_LIBC_TEMPBUFFER_MALLOC
   return lib_malloc(nbytes);
-#else
-  _NX_SETERRNO(ENOMEM);
-  return NULL;
-#endif
 }
 
 /****************************************************************************
@@ -159,7 +150,5 @@ void lib_put_tempbuffer(FAR void *buffer)
 
   /* Free the buffer if it was dynamically allocated */
 
-#ifdef CONFIG_LIBC_TEMPBUFFER_MALLOC
   lib_free(buffer);
-#endif
 }
