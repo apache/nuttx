@@ -96,7 +96,8 @@ int lib_checkbase(int base, FAR const char **pptr)
 
   else if (base == 16)
     {
-      if (ptr[0] == '0' && (ptr[1] == 'X' || ptr[1] == 'x'))
+      if (ptr[0] == '0' && (ptr[1] == 'X' || ptr[1] == 'x') &&
+          lib_isbasedigit(ptr[2], 16, NULL))
         {
           ptr += 2;
         }
