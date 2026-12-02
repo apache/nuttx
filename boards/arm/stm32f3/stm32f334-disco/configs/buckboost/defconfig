@@ -5,6 +5,9 @@
 # You can then do "make savedefconfig" to generate a new defconfig file that includes your
 # modifications.
 #
+# CONFIG_LIBC_INLINE_QUEUE is not set
+# CONFIG_MM_INLINE_ADDFREECHUNK is not set
+# CONFIG_SCHED_INLINE_ADDPRIORITIZED is not set
 # CONFIG_SYSTEM_DD is not set
 CONFIG_ADC=y
 CONFIG_ANALOG=y
