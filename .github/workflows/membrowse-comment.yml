@@ -24,7 +24,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install membrowse
-        run: pip install --no-cache-dir membrowse
+        run: pip install --no-cache-dir 'membrowse>=1.4.0'
 
       - name: Post combined PR comment
         if: ${{ env.MEMBROWSE_API_KEY != '' }}
@@ -33,10 +33,31 @@ jobs:
           MEMBROWSE_API_URL: ${{ vars.MEMBROWSE_API_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           SUMMARY_ARGS=("$HEAD_SHA" --api-key "$MEMBROWSE_API_KEY" --json)
           if [ -n "$MEMBROWSE_API_URL" ]; then
             SUMMARY_ARGS+=(--api-url "$MEMBROWSE_API_URL")
           fi
-          membrowse summary "${SUMMARY_ARGS[@]}" > /tmp/membrowse-summary.json
-          python -m membrowse.utils.github_comment --summary-json /tmp/membrowse-summary.json
+          # While a memory limit is exceeded, submit a "Request changes"
+          # review instead of failing CI. It is dismissed once memory is back
+          # within the limits; a maintainer dismissing it accepts the increase.
+          # --commit-sha: a run for a commit that is no longer the PR head
+          # leaves the review alone.
+          COMMENT_ARGS=(--commit-sha "$HEAD_SHA" --request-changes)
+
+          status=0
+          membrowse summary "${SUMMARY_ARGS[@]}" > /tmp/membrowse-summary.json || status=$?
+          if [ "$status" -eq 2 ]; then
+            # No report for the commit: its build was skipped, so nothing
+            # crosses a limit; dismiss an open review. If the report workflow
+            # failed, the missing report says nothing, so leave it alone.
+            if [ "$RUN_CONCLUSION" != "failure" ]; then
+              python -m membrowse.utils.github_comment --no-report "${COMMENT_ARGS[@]}"
+            fi
+            exit 0
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+          python -m membrowse.utils.github_comment \
+            --summary-json /tmp/membrowse-summary.json "${COMMENT_ARGS[@]}"
