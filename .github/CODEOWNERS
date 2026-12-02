@@ -1775,8 +1775,6 @@ arch/arm/src/common/stm32/stm32_i2c_m0_v1.c raiden00pl@gmail.com acassis@gmail.c
 arch/arm/src/common/stm32/stm32_i2c_m3m4_v1.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com david_s5@nscdg.com raiden00@railab.me
 arch/arm/src/common/stm32/stm32_i2c_m3m4_v1_alt.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com raiden00@railab.me david_s5@nscdg.com
 arch/arm/src/common/stm32/stm32_i2c_m3m4_v1_f40xxx.c a.oryshchenko@yahoo.com alin.jerpelea@sony.com max.kriegleder@yahoo.com rajanjg89@gmail.com xiaoxiang@xiaomi.com
-arch/arm/src/common/stm32/stm32_i2c_m3m4_v2.c you@example.com peter.kolesnikov@external.telekom.de sebastien@lorquet.fr juha.niskanen@haltian.com david_s5@nscdg.com
-arch/arm/src/common/stm32/stm32_i2c_m3m4_v2_slave.c pressl.stepan@gmail.com raiden00@railab.me piyushpatle228@gmail.com
 arch/arm/src/common/stm32/stm32_i2s.h alin.jerpelea@sony.com raiden00@railab.me t.drozdovsky@samsung.com petro.karashchenko@gmail.com abdelatif.guettouche@gmail.com
 arch/arm/src/common/stm32/stm32_i2s_m3m4_v1.c t.drozdovsky@samsung.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com anthony@vergeaero.com
 arch/arm/src/common/stm32/stm32_idle_m0_v1.c alin.jerpelea@sony.com acassis@gmail.com raiden00@railab.me gustavo.nihei@espressif.com abdelatif.guettouche@gmail.com
@@ -3882,7 +3880,6 @@ arch/arm/src/stm32f7/hardware/stm32_exti.h alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32_flash.h alin.jerpelea@sony.com anthony@vergeaero.com abdelatif.guettouche@gmail.com
 arch/arm/src/stm32f7/hardware/stm32_fmc.h ghn@certi.org.br alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32_gpio.h alin.jerpelea@sony.com
-arch/arm/src/stm32f7/hardware/stm32_i2c.h alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32_ltdc.h 59230071+hartmannathan@users.noreply.github.com alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32_memorymap.h alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32_otg.h alin.jerpelea@sony.com gustavo.nihei@espressif.com xiaoxiang@xiaomi.com
@@ -3917,7 +3914,6 @@ arch/arm/src/stm32f7/hardware/stm32f74xx75xx_pwr.h alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32f74xx75xx_rcc.h alin.jerpelea@sony.com
 arch/arm/src/stm32f7/hardware/stm32f74xx75xx_syscfg.h alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/src/stm32f7/hardware/stm32f74xx77xx_adc.h alin.jerpelea@sony.com raiden00@railab.me
-arch/arm/src/stm32f7/hardware/stm32f74xx77xx_i2c.h alin.jerpelea@sony.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32f7/hardware/stm32f74xx77xx_uart.h alin.jerpelea@sony.com gustavo.nihei@espressif.com
 arch/arm/src/stm32f7/hardware/stm32f76xx77xx_dma.h alin.jerpelea@sony.com petro.karashchenko@gmail.com daniel@agar.ca
 arch/arm/src/stm32f7/hardware/stm32f76xx77xx_flash.h alin.jerpelea@sony.com shen497@purdue.edu petro.karashchenko@gmail.com gustavo.nihei@espressif.com
@@ -3957,8 +3953,6 @@ arch/arm/src/stm32f7/stm32_foc.c raiden00@railab.me anjiahao@xiaomi.com alin.jer
 arch/arm/src/stm32f7/stm32_foc.h raiden00@railab.me alin.jerpelea@sony.com
 arch/arm/src/stm32f7/stm32_gpio.c David.Sidrane@NscDg.com 59230071+hartmannathan@users.noreply.github.com alin.jerpelea@sony.com hujun5@xiaomi.com
 arch/arm/src/stm32f7/stm32_gpio.h 59230071+hartmannathan@users.noreply.github.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com juha.niskanen@haltian.com
-arch/arm/src/stm32f7/stm32_i2c.c you@example.com juha.niskanen@haltian.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-arch/arm/src/stm32f7/stm32_i2c.h peter.kolesnikov@external.telekom.de alin.jerpelea@sony.com Lok Tep petro.karashchenko@gmail.com
 arch/arm/src/stm32f7/stm32_i2s.c acassis@gmail.com devel@sumpfralle.de alin.jerpelea@sony.com
 arch/arm/src/stm32f7/stm32_i2s.h acassis@gmail.com alin.jerpelea@sony.com
 arch/arm/src/stm32f7/stm32_irq.c xiaoxiang@xiaomi.com ev.mipt@gmail.com mark@mjs.pw hujun5@xiaomi.com
@@ -4058,7 +4052,6 @@ arch/arm/src/stm32h5/hardware/stm32_ethernet.h tbennett@2g-eng.com alin.jerpelea
 arch/arm/src/stm32h5/hardware/stm32_flash.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32_gpdma.h tbennett@2g-eng.com kwilson@2g-eng.com
 arch/arm/src/stm32h5/hardware/stm32_gpio.h kwilson@2g-eng.com alin.jerpelea@sony.com
-arch/arm/src/stm32h5/hardware/stm32_i2c.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32_icache.h kwilson@2g-eng.com
 arch/arm/src/stm32h5/hardware/stm32_memorymap.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32_pinmap.h kwilson@2g-eng.com alin.jerpelea@sony.com
@@ -4072,7 +4065,6 @@ arch/arm/src/stm32h5/hardware/stm32h56x_dmasigmap.h kwilson@2g-eng.com
 arch/arm/src/stm32h5/hardware/stm32h56xxx_pinmap.h kwilson@2g-eng.com tbennett@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32h5xxx_flash.h kwilson@2g-eng.com 101105604+simbit18@users.noreply.github.com tbennett@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32h5xxx_gpio.h kwilson@2g-eng.com alin.jerpelea@sony.com
-arch/arm/src/stm32h5/hardware/stm32h5xxx_i2c.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32h5xxx_memorymap.h kwilson@2g-eng.com tbennett@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32h5xxx_pwr.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/hardware/stm32h5xxx_rcc.h kwilson@2g-eng.com 101105604+simbit18@users.noreply.github.com devel@sumpfralle.de alin.jerpelea@sony.com tbennett@2g-eng.com
@@ -4092,8 +4084,6 @@ arch/arm/src/stm32h5/stm32_gpio.c tbennett@2g-eng.com hujun5@xiaomi.com alin.jer
 arch/arm/src/stm32h5/stm32_gpio.h tbennett@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/stm32_hsi48.c tbennett@2g-eng.com devel@sumpfralle.de kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/stm32_hsi48.h tbennett@2g-eng.com devel@sumpfralle.de alin.jerpelea@sony.com
-arch/arm/src/stm32h5/stm32_i2c.c kwilson@2g-eng.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com wangzhi16@xiaomi.com raiden00@railab.me
-arch/arm/src/stm32h5/stm32_i2c.h kwilson@2g-eng.com alin.jerpelea@sony.com
 arch/arm/src/stm32h5/stm32_icache.c kwilson@2g-eng.com
 arch/arm/src/stm32h5/stm32_icache.h kwilson@2g-eng.com
 arch/arm/src/stm32h5/stm32_idle.c tbennett@2g-eng.com alin.jerpelea@sony.com
@@ -4132,7 +4122,6 @@ arch/arm/src/stm32h7/hardware/stm32_flash.h raiden00@railab.me alin.jerpelea@son
 arch/arm/src/stm32h7/hardware/stm32_fmc.h zapparello@ya.ru yukihiratype2@gmail.com alin.jerpelea@sony.com
 arch/arm/src/stm32h7/hardware/stm32_gpio.h alin.jerpelea@sony.com raiden00@railab.me javiercasas@geotab.com lwazeh@gmail.com
 arch/arm/src/stm32h7/hardware/stm32_hsem.h raiden00@railab.me alin.jerpelea@sony.com
-arch/arm/src/stm32h7/hardware/stm32_i2c.h alin.jerpelea@sony.com raiden00@railab.me javiercasas@geotab.com po@lambdaconcept.com
 arch/arm/src/stm32h7/hardware/stm32_ltdc.h raiden00@railab.me alin.jerpelea@sony.com
 arch/arm/src/stm32h7/hardware/stm32_mdma.h raiden00@railab.me alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32h7/hardware/stm32_memorymap.h alin.jerpelea@sony.com raiden00@railab.me javiercasas@geotab.com lwazeh@gmail.com
@@ -4150,7 +4139,6 @@ arch/arm/src/stm32h7/hardware/stm32h7b3xx_flash.h javiercasas@geotab.com 1011056
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_dmamux.h beat-kueng@gmx.net raiden00@railab.me alin.jerpelea@sony.com markus.bernet@hexagon.com
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_flash.h david.sidrane@nscdg.com raiden00@railab.me jlange@2g-eng.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_gpio.h alin.jerpelea@sony.com raiden00@railab.me javiercasas@geotab.com 59230071+hartmannathan@users.noreply.github.com
-arch/arm/src/stm32h7/hardware/stm32h7x3xx_i2c.h alin.jerpelea@sony.com petro.karashchenko@gmail.com
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_memorymap.h alin.jerpelea@sony.com raiden00@railab.me david.sidrane@nscdg.com it@cj-mayer.de
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_pinmap.h David.Sidrane@NscDg.com raiden00@railab.me yukihiratype2@gmail.com david.sidrane@nscdg.com
 arch/arm/src/stm32h7/hardware/stm32h7x3xx_pinmap_legacy.h David.Sidrane@NscDg.com alin.jerpelea@sony.com
@@ -4190,8 +4178,6 @@ arch/arm/src/stm32h7/stm32_gpio.c simon@leitwert.ch David.Sidrane@NscDg.com 5923
 arch/arm/src/stm32h7/stm32_gpio.h simon@leitwert.ch alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com anthony@vergeaero.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32h7/stm32_hsem.c raiden00@railab.me alin.jerpelea@sony.com
 arch/arm/src/stm32h7/stm32_hsem.h raiden00@railab.me alin.jerpelea@sony.com
-arch/arm/src/stm32h7/stm32_i2c.c raiden00pl@gmail.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com anjiahao@xiaomi.com
-arch/arm/src/stm32h7/stm32_i2c.h raiden00pl@gmail.com alin.jerpelea@sony.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com juha.niskanen@haltian.com
 arch/arm/src/stm32h7/stm32_irq.c simon@leitwert.ch xiaoxiang@xiaomi.com raiden00pl@gmail.com hujun5@xiaomi.com
 arch/arm/src/stm32h7/stm32_lowputc.c raiden00pl@gmail.com alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32h7/stm32_lowputc.h raiden00pl@gmail.com alin.jerpelea@sony.com
@@ -4275,7 +4261,6 @@ arch/arm/src/stm32l4/hardware/stm32l4_dfsdm.h alin.jerpelea@sony.com
 arch/arm/src/stm32l4/hardware/stm32l4_exti.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/hardware/stm32l4_flash.h alin.jerpelea@sony.com juha.niskanen@haltian.com togawa@develcb210.centurysys.co.jp s.nikitenko@me.com
 arch/arm/src/stm32l4/hardware/stm32l4_gpio.h alin.jerpelea@sony.com mnitsche@dc.uba.ar hartman.nathan@gmail.com xiaoxiang@xiaomi.com
-arch/arm/src/stm32l4/hardware/stm32l4_i2c.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/hardware/stm32l4_memorymap.h alin.jerpelea@sony.com juha.niskanen@haltian.com petro.karashchenko@gmail.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/hardware/stm32l4_pinmap.h alin.jerpelea@sony.com David.Sidrane@NscDg.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/hardware/stm32l4_pwr.h alin.jerpelea@sony.com juha.niskanen@haltian.com
@@ -4345,8 +4330,6 @@ arch/arm/src/stm32l4/stm32l4_gpio.c sebastien@lorquet.fr mnitsche@dc.uba.ar alin
 arch/arm/src/stm32l4/stm32l4_gpio.h sebastien@lorquet.fr alin.jerpelea@sony.com juha.niskanen@haltian.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/src/stm32l4/stm32l4_hsi48.c juha.niskanen@haltian.com alin.jerpelea@sony.com jussi.kivilinna@haltian.com devel@sumpfralle.de
 arch/arm/src/stm32l4/stm32l4_hsi48.h juha.niskanen@haltian.com alin.jerpelea@sony.com devel@sumpfralle.de
-arch/arm/src/stm32l4/stm32l4_i2c.c jussi.kivilinna@haltian.com alin.jerpelea@sony.com juha.niskanen@haltian.com xiaoxiang@xiaomi.com
-arch/arm/src/stm32l4/stm32l4_i2c.h sebastien@lorquet.fr alin.jerpelea@sony.com xiaoxiang@xiaomi.com juha.niskanen@haltian.com
 arch/arm/src/stm32l4/stm32l4_idle.c sebastien@lorquet.fr alin.jerpelea@sony.com matias@imap.cc xiaoxiang@xiaomi.com
 arch/arm/src/stm32l4/stm32l4_irq.c sebastien@lorquet.fr xiaoxiang@xiaomi.com paul-a.patience@polymtl.ca mark@mjs.pw
 arch/arm/src/stm32l4/stm32l4_iwdg.c juha.niskanen@haltian.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
@@ -4452,7 +4435,6 @@ arch/arm/src/stm32u5/chip.h mijung@gmx.net alin.jerpelea@sony.com
 arch/arm/src/stm32u5/hardware/stm32_exti.h mijung@gmx.net info@metebalci.com alin.jerpelea@sony.com
 arch/arm/src/stm32u5/hardware/stm32_flash.h mijung@gmx.net cheshmedzhiev@gmail.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 arch/arm/src/stm32u5/hardware/stm32_gpio.h mijung@gmx.net alin.jerpelea@sony.com
-arch/arm/src/stm32u5/hardware/stm32_i2c.h cheshmedzhiev@gmail.com alin.jerpelea@sony.com
 arch/arm/src/stm32u5/hardware/stm32_memorymap.h mijung@gmx.net cheshmedzhiev@gmail.com alin.jerpelea@sony.com 101105604+simbit18@users.noreply.github.com
 arch/arm/src/stm32u5/hardware/stm32_pinmap.h mijung@gmx.net cheshmedzhiev@gmail.com alin.jerpelea@sony.com
 arch/arm/src/stm32u5/hardware/stm32_rcc.h cheshmedzhiev@gmail.com devel@sumpfralle.de alin.jerpelea@sony.com 101105604+simbit18@users.noreply.github.com
@@ -4470,8 +4452,6 @@ arch/arm/src/stm32u5/stm32_flash.c mijung@gmx.net anjiahao@xiaomi.com petro.kara
 arch/arm/src/stm32u5/stm32_flash.h mijung@gmx.net alin.jerpelea@sony.com
 arch/arm/src/stm32u5/stm32_gpio.c mijung@gmx.net hujun5@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 arch/arm/src/stm32u5/stm32_gpio.h mijung@gmx.net alin.jerpelea@sony.com cheshmedzhiev@gmail.com
-arch/arm/src/stm32u5/stm32_i2c.c cheshmedzhiev@gmail.com alin.jerpelea@sony.com xiaoxiang@xiaomi.com wangzhi16@xiaomi.com devel@sumpfralle.de
-arch/arm/src/stm32u5/stm32_i2c.h cheshmedzhiev@gmail.com alin.jerpelea@sony.com
 arch/arm/src/stm32u5/stm32_idle.c mijung@gmx.net alin.jerpelea@sony.com
 arch/arm/src/stm32u5/stm32_irq.c mijung@gmx.net xiaoxiang@xiaomi.com wangzhi16@xiaomi.com anjiahao@xiaomi.com hujun5@xiaomi.com
 arch/arm/src/stm32u5/stm32_lowputc.c mijung@gmx.net alin.jerpelea@sony.com xiaoxiang@xiaomi.com
@@ -4504,7 +4484,6 @@ arch/arm/src/stm32wb/hardware/stm32wb_dmamux.h s.nikitenko@me.com alin.jerpelea@
 arch/arm/src/stm32wb/hardware/stm32wb_exti.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/hardware/stm32wb_flash.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/hardware/stm32wb_gpio.h s.nikitenko@me.com alin.jerpelea@sony.com
-arch/arm/src/stm32wb/hardware/stm32wb_i2c.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/hardware/stm32wb_ipcc.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/hardware/stm32wb_memorymap.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/hardware/stm32wb_pinmap.h s.nikitenko@me.com David.Sidrane@NscDg.com alin.jerpelea@sony.com
@@ -4530,8 +4509,6 @@ arch/arm/src/stm32wb/stm32wb_flash.c s.nikitenko@me.com anjiahao@xiaomi.com gust
 arch/arm/src/stm32wb/stm32wb_flash.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/stm32wb_gpio.c s.nikitenko@me.com hujun5@xiaomi.com David.Sidrane@NscDg.com devel@sumpfralle.de alin.jerpelea@sony.com
 arch/arm/src/stm32wb/stm32wb_gpio.h s.nikitenko@me.com alin.jerpelea@sony.com
-arch/arm/src/stm32wb/stm32wb_i2c.c s.nikitenko@me.com xiaoxiang@xiaomi.com wangzhi16@xiaomi.com petro.karashchenko@gmail.com devel@sumpfralle.de
-arch/arm/src/stm32wb/stm32wb_i2c.h s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/stm32wb_idle.c s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/stm32wb_ipcc.c s.nikitenko@me.com alin.jerpelea@sony.com
 arch/arm/src/stm32wb/stm32wb_ipcc.h s.nikitenko@me.com alin.jerpelea@sony.com
