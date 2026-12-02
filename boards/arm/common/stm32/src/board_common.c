@@ -61,9 +61,7 @@
 
 #ifdef HAVE_I2C_DRIVER
 #  include <nuttx/i2c/i2c_master.h>
-#  if defined(CONFIG_ARCH_CHIP_STM32L4)
-#    include "stm32l4_i2c.h"
-#  elif defined(CONFIG_ARCH_CHIP_STM32WB)
+#  if defined(CONFIG_ARCH_CHIP_STM32WB)
 #    include "stm32wb_i2c.h"
 #  else
 #    include "stm32_i2c.h"

@@ -34,7 +34,7 @@
 #include <nuttx/i2c/i2c_master.h>
 
 #include "stm32.h"
-#include "stm32l4_i2c.h"
+#include "stm32_i2c.h"
 #include "stm32_mpu9250.h"
 
 /****************************************************************************
