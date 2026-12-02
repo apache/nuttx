@@ -92,7 +92,7 @@
 #  define sensor_data_div(f1, f2) b16divb16((f1), (f2))
 #  define sensor_data_divi(f1, i) b16divi((f1), (i))
 #  define sensor_data_abs(f1)     b16abs((f1))
-#  define sensor_data_sqrt(f1)    b16sqrt((f1))
+#  define sensor_data_sqrt(f1)    ub16sqrtub16((f1))
 #  define sensor_data_usat(f1)    ((f1) < 0 ? b16MAX : (f1))
 #else
 #  define sensor_data_ftof(f1)    ((float)f1)
