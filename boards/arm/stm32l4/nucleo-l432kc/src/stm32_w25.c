@@ -38,7 +38,7 @@
 
 #include <sys/mount.h>
 
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 #include "nucleo-l432kc.h"
 
 /****************************************************************************

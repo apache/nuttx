@@ -41,7 +41,7 @@
 
 #include "stm32l4_gpio.h"
 #include "stm32l4_exti.h"
-#include "stm32l4_spi.h"
+#include "stm32_spi.h"
 
 #include "b-l475e-iot01a.h"
 
