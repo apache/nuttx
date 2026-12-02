@@ -52,6 +52,7 @@ static struct lockdep_stats_s g_lockdep_stats;
 static bool g_lockdep_reported_overflow;
 static bool g_lockdep_reported_not_held;
 static bool g_lockdep_reported_exit_held;
+static bool g_lockdep_reported_destroy_held;
 
 /****************************************************************************
  * Private Functions
@@ -293,6 +294,45 @@ void lockdep_release(FAR mutex_t *mutex)
                      "unlocking a mutex this thread did not lock",
                      mutex, return_address(0));
     }
+}
+
+/****************************************************************************
+ * Name: lockdep_destroy
+ *
+ * Description:
+ *   Report a mutex that the calling thread destroys while it holds it, and
+ *   forget it so that the thread's exit does not report it again.
+ *
+ ****************************************************************************/
+
+void lockdep_destroy(FAR mutex_t *mutex, FAR void *ip)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  irqstate_t flags;
+  int i;
+
+  if (tcb == NULL || lockdep_find(&tcb->lockdep, mutex) < 0)
+    {
+      return;
+    }
+
+  /* Report it while it is still in the held stack, with where it was
+   * locked, then forget it.
+   */
+
+  g_lockdep_stats.destroy_held++;
+  lockdep_report(&g_lockdep_reported_destroy_held, tcb,
+                 "mutex destroyed while held", mutex,
+                 ip != NULL ? ip : return_address(0));
+
+  flags = up_irq_save();
+  i = lockdep_find(&tcb->lockdep, mutex);
+  if (i >= 0)
+    {
+      lockdep_remove(&tcb->lockdep, i);
+    }
+
+  up_irq_restore(flags);
 }
 
 /****************************************************************************

@@ -94,10 +94,10 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
 #endif
 
 /****************************************************************************
- * Name: lockdep_acquired, lockdep_setip, lockdep_release
+ * Name: lockdep_acquired, lockdep_setip, lockdep_release, lockdep_destroy
  *
  * Description:
- *   Record that the calling thread locked or unlocked a mutex
+ *   Record that the calling thread locked, unlocked or destroyed a mutex
  *   (CONFIG_DEBUG_LOCKDEP).  lockdep_setip() replaces the recorded
  *   location with one of a caller, so that a wrapper such as
  *   nxrmutex_lock() records the code that called it.  Only kernel code
@@ -105,7 +105,8 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
  *
  * Parameters:
  *   mutex - mutex descriptor.
- *   ip    - where the mutex was locked; NULL means the caller.
+ *   ip    - where the mutex was locked or destroyed; NULL means the
+ *           caller.
  *
  ****************************************************************************/
 
@@ -114,6 +115,7 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
 void lockdep_acquired(FAR mutex_t *mutex, FAR void *ip);
 void lockdep_setip(FAR mutex_t *mutex, FAR void *ip);
 void lockdep_release(FAR mutex_t *mutex);
+void lockdep_destroy(FAR mutex_t *mutex, FAR void *ip);
 
 /* The location recorded by the inline functions below.  When they are
  * inlined, the caller of lockdep_acquired() is the code that locked the
@@ -129,6 +131,7 @@ void lockdep_release(FAR mutex_t *mutex);
 #  define lockdep_acquired(mutex, ip)
 #  define lockdep_setip(mutex, ip)
 #  define lockdep_release(mutex)
+#  define lockdep_destroy(mutex, ip)
 #endif
 
 /****************************************************************************
@@ -511,6 +514,7 @@ static inline_function uint8_t nxmutex_is_locked(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_destroy(FAR mutex_t *mutex)
 {
+  lockdep_destroy(mutex, LOCKDEP_INLINE_IP);
   return nxsem_destroy(&mutex->sem);
 }
 
