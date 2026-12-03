@@ -144,7 +144,7 @@ bool convert_hostent(FAR const struct hostent_s *in,
 ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
                        FAR char *buf, size_t buflen);
 
-int gethostentbyname_r(FAR const char *name,
+int gethostentbyname_r(FAR const char *name, int family,
                        FAR struct hostent_s *host, FAR char *buf,
                        size_t buflen, FAR int *h_errnop, int flags);
 
