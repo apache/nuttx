@@ -18,6 +18,9 @@ https://en.cppreference.com/w/c/io/fscanf
    6. It is recommended that the “char[]” array be placed at the end of
       the structure to prevent parameter configuration errors such as
       “%.20s” from causing problems in parsing the entire buffer.
+   7. With CONFIG_LIBC_PRINT_EXTENSION, “%pq” is a b16_t (Q16.16)
+      member. It is printed like “%f”, with the same flags, width and
+      precision, and 6 decimal places by default.
 
 -  **demo**
 
@@ -128,6 +131,10 @@ structure(lib_bscanf). 1. https://zh.cppreference.com/w/c/io/fscanf
       spaces, please use %{length}c, but make sure that the length of
       the string can fill the array, otherwise an error will occur.
    6. %[] collection and %n are not supported.
+   7. With CONFIG_LIBC_PRINT_EXTENSION and CONFIG_LIBC_FLOATINGPOINT,
+      “%pq” is a b16_t (Q16.16) member: a real number is read and stored
+      as the nearest b16_t, saturated at the b16_t limits. sscanf() keeps
+      the standard “%p”.
 
 -  **demo**
 

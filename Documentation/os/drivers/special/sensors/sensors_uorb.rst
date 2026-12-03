@@ -111,6 +111,15 @@ macros:
 
 - ``sensor_data_usat(f1)`` - unsigned saturation for sensor data.
 
+To print or parse a ``sensor_data_t`` member in a uORB format string, use
+``SENSOR_DATA_FMT``. Like the ``PRI`` macros of ``<inttypes.h>`` it is the
+conversion without the ``%``: ``"hf"`` for ``float`` and ``"pq"`` for
+``b16_t``. For example::
+
+   "timestamp:%" PRIu64 ",temperature:%" SENSOR_DATA_FMT
+
+The ``%pq`` conversion needs ``CONFIG_LIBC_PRINT_EXTENSION``.
+
 **Code**
 ========
 
