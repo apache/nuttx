@@ -282,6 +282,7 @@ static void memdump_allocnode(FAR void *ptr, size_t size)
 #endif
 #if CONFIG_MM_RECORD_STACK > 0
   char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
+
   backtrace_format(tmp, sizeof(tmp), buf->backtrace,
                    CONFIG_MM_RECORD_STACK);
 #else

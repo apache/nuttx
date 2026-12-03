@@ -93,6 +93,7 @@ static void memdump_allocnode(FAR struct mm_allocnode_s *node)
 
 #if CONFIG_MM_RECORD_STACK > 0
   char buf[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
+
   backtrace_format(buf, sizeof(buf), node->backtrace,
                    CONFIG_MM_RECORD_STACK);
 #else
