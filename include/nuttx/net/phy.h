@@ -341,10 +341,12 @@ int phy_ioctl(FAR struct phy_device_s *phydev, int cmd, unsigned long arg);
 static inline void phy_reset(FAR struct phy_device_s *phydev,
                              int value)
 {
+#ifdef CONFIG_NET_PHYLIB_RESET
   if (phydev != NULL && phydev->bus != NULL)
     {
       mdio_reset(phydev->bus, phydev->mdio_addr, value);
     }
+#endif
 }
 
 #endif /* CONFIG_NET_PHYLIB */
