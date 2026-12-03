@@ -22,6 +22,25 @@
 
 add_subdirectory(src)
 
+if(CONFIG_BUILD_PROTECTED)
+  add_subdirectory(kernel)
+  set_property(
+    GLOBAL PROPERTY LD_SCRIPT_USER ${CMAKE_CURRENT_LIST_DIR}/scripts/memory.ld
+                    ${CMAKE_CURRENT_LIST_DIR}/scripts/user-space.ld)
+
+  # The boot ROM loads one image: put the user image into nuttx.bin
+
+  if(CONFIG_RAW_BINARY)
+    math(EXPR USER_OFFSET "${CONFIG_NUTTX_USERSPACE} - ${CONFIG_RAM_START}")
+    add_custom_target(nuttx_post_build DEPENDS nuttx)
+    add_custom_command(
+      TARGET nuttx_post_build
+      POST_BUILD
+      COMMAND sh ${CMAKE_CURRENT_LIST_DIR}/scripts/userimage.sh ${USER_OFFSET}
+      WORKING_DIRECTORY ${NUTTX_BINARY_DIR})
+  endif()
+endif()
+
 if(CONFIG_RAW_BINARY)
   set(OPENOCD
       openocd
