@@ -3542,6 +3542,22 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
       phydev->interface   = BOARD_ETH_PHY_INTERFACE;
       phydev->adjust_link = stm32_phylib_adjust_link;
       priv->phydev        = phydev;
+
+#ifndef CONFIG_STM32_AUTONEG
+      /* Forced speed and duplex mode */
+
+      phydev->autoneg = false;
+#  ifdef CONFIG_STM32_ETH100MBPS
+      phydev->speed   = 100;
+#  else
+      phydev->speed   = 10;
+#  endif
+#  ifdef CONFIG_STM32_ETHFD
+      phydev->duplex  = DUPLEX_FULL;
+#  else
+      phydev->duplex  = DUPLEX_HALF;
+#  endif
+#endif
     }
 
   /* The PHY device is never freed.  A failed connect or start is retried
