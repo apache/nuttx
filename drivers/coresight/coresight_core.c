@@ -473,6 +473,7 @@ static int coresight_build_path(FAR struct coresight_dev_s *srcdev,
   for (i = 0; i < srcdev->outport_num; i++)
     {
       struct coresight_dev_s *csdev = srcdev->outconns[i].destdev;
+
       if (csdev && coresight_build_path(csdev, destdev, path) == 0)
         {
           found = true;
@@ -535,6 +536,7 @@ static void coresight_disable_dev(FAR struct coresight_node_s *node)
             list_prev_entry(node, struct coresight_node_s, link);
           FAR struct coresight_node_s *next =
             list_next_entry(node, struct coresight_node_s, link);
+
           coresight_disable_link(node->csdev, prev->csdev, next->csdev);
         }
         break;
@@ -631,6 +633,7 @@ static int coresight_enable_path(FAR struct list_node *path)
                 list_prev_entry(node, struct coresight_node_s, link);
               FAR struct coresight_node_s *next =
                 list_next_entry(node, struct coresight_node_s, link);
+
               ret = coresight_enable_link(node->csdev, prev->csdev,
                                           next->csdev);
               if (ret < 0)
@@ -653,7 +656,7 @@ static int coresight_enable_path(FAR struct list_node *path)
             cserr("invalid coresight device type through the path\n");
             DEBUGASSERT(0);
             goto err;
-      }
+        }
     }
 
   return ret;
@@ -765,6 +768,7 @@ int coresight_register(FAR struct coresight_dev_s *csdev,
       for (i = 0; i < tempdev->outport_num; i++)
         {
           FAR struct coresight_connect_s *conn = &tempdev->outconns[i];
+
           if (strcmp(conn->destname, csdev->name) == 0)
             {
               conn->destdev = csdev;
@@ -774,6 +778,7 @@ int coresight_register(FAR struct coresight_dev_s *csdev,
       for (i = 0; i < csdev->outport_num; i++)
         {
           FAR struct coresight_connect_s *conn = &csdev->outconns[i];
+
           if (strcmp(conn->destname, tempdev->name) == 0)
             {
               conn->destdev = tempdev;
@@ -815,6 +820,7 @@ void coresight_unregister(FAR struct coresight_dev_s *csdev)
       for (i = 0; i < tempdev->outport_num; i++)
         {
           FAR struct coresight_connect_s *conn = &tempdev->outconns[i];
+
           if (conn->destdev == csdev)
             {
               conn->destdev = NULL;

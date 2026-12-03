@@ -615,7 +615,7 @@ static uint64_t etm4_sysreg_read(uint32_t offset)
 
   switch (offset)
     {
-      ETM4_READ_SYSREG_CASES(res)
+        ETM4_READ_SYSREG_CASES(res)
       default:
         cserr("etm4x: trying to read unsupported register @%x\n", offset);
     }
@@ -640,7 +640,7 @@ static void etm4_sysreg_write(uint64_t val, uint32_t offset, bool bit_64)
 
   switch (offset)
     {
-      ETM4_WRITE_SYSREG_CASES(val)
+        ETM4_WRITE_SYSREG_CASES(val)
       default:
         cserr("etm4x: trying to write to unsupported register @%x\n",
               offset);
@@ -872,6 +872,7 @@ static int etm4_timeout(FAR struct coresight_etm4_dev_s *etmdev,
   for (i = CONFIG_CORESIGHT_TIMEOUT; i > 0; i--)
     {
       uint32_t value = etm4_read_reg32(etmdev, off);
+
       if ((value & mask) == val)
         {
           return 0;
