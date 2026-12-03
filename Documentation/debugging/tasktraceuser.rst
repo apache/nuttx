@@ -68,7 +68,7 @@ The following configurations are configurable parameters for trace.
 
   - If enabled (default), reading the noteram device in the default read mode
     returns the notes as human-readable text. If disabled, only the binary
-    read mode (``NOTERAM_MODE_READ_BINARY``) is available, which saves code
+    read mode (``NOTE_MODE_READ_BINARY``) is available, which saves code
     size. The text formatting code is still built when
     ``CONFIG_DRIVERS_NOTERAM_CRASH_DUMP`` is enabled.
 
