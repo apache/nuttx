@@ -1121,6 +1121,10 @@ static void tun_dev_uninit(FAR struct tun_device_s *priv)
   priv->write_buf   = NULL;
   priv->write_d_len = 0;
 
+  netdev_lock(&priv->dev);
+  netdev_iob_release(&priv->dev);
+  netdev_unlock(&priv->dev);
+
   /* Remove the device from the OS */
 
   netdev_unregister(&priv->dev);
