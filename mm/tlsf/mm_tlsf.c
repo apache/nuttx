@@ -366,7 +366,7 @@ static void memdump_backtrace(FAR struct mm_heap_s *heap,
 #if CONFIG_MM_RECORD_STACK > 0
   if (heap->mm_procfs.backtrace)
     {
-      int ret = sched_backtrace(buf->pid, buf->backtrace,
+      int ret = sched_backtrace(_SCHED_GETTID(), buf->backtrace,
                                 CONFIG_MM_RECORD_STACK,
                                 CONFIG_MM_RECORD_STACK_SKIP);
 
