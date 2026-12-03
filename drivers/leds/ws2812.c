@@ -77,22 +77,20 @@
  * Reset: low signal >50us
  */
 
-#if CONFIG_WS2812_FREQUENCY >= 3600000 && CONFIG_WS2812_FREQUENCY <= 5000000
-#  define WS2812_ZERO_BYTE  0b01000000 /* 200ns at 5 MHz, 278ns at 3.6 MHz */
-#  define WS2812_ONE_BYTE   0b01110000 /* 600ns at 5 MHz, 833ns at 3.6 MHz */
-#elif CONFIG_WS2812_FREQUENCY >= 5900000 && CONFIG_WS2812_FREQUENCY <= 9000000
-#  define WS2812_ZERO_BYTE  0b01100000 /* 222ns at 9 MHz, 339ns at 5.9 MHz */
-#  define WS2812_ONE_BYTE   0b01111100 /* 556ns at 9 MHz, 847ns at 5.9 MHz */
-#else
+#if CONFIG_WS2812_FREQUENCY < 2400000 || CONFIG_WS2812_FREQUENCY > 9000000
 #  error "Unsupported SPI Frequency"
 #endif
 
-/* Reset bytes
- * Number of empty bytes to create the reset low pulse
- * Aiming for 60 us, safely above the 50us required.
+/* Target pulse widths (ns) for runtime SPI waveform synthesis:
+ * WS2812 specs:
+ *   T0H range: 200ns - 500ns  -> target 350ns
+ *   T1H range: 550ns - 850ns  -> target 700ns
+ *   Reset:     low signal > 50us -> target 60us
  */
 
-#define WS2812_RST_CYCLES (CONFIG_WS2812_FREQUENCY * 60 / 1000000 / 8)
+#define WS2812_T0H_TARGET_NS  320ULL
+#define WS2812_T1H_TARGET_NS  680ULL
+#define WS2812_RST_TARGET_US  60ULL
 
 #define WS2812_BYTES_PER_LED  (8 * 3)
 
@@ -107,7 +105,8 @@
  * The reset byte after the RGB data will pad the shortened low at the end.
  */
 
-#define TXBUFF_SIZE(n) (WS2812_RST_CYCLES + n * WS2812_BYTES_PER_LED + 1)
+#define TXBUFF_SIZE(priv) ((priv)->rst_cycles + \
+                           (priv)->nleds * WS2812_BYTES_PER_LED + 1)
 
 #endif /* CONFIG_WS2812_NON_SPI_DRIVER */
 
@@ -121,6 +120,9 @@ struct ws2812_dev_s
 {
   FAR struct spi_dev_s *spi;  /* SPI interface */
   uint16_t nleds;             /* Number of addressable LEDs */
+  uint16_t rst_cycles;        /* Reset low byte count for actual SPI freq */
+  uint8_t zero_byte;          /* Encoded 0-bit SPI byte for actual SPI freq */
+  uint8_t one_byte;           /* Encoded 1-bit SPI byte for actual SPI freq */
   FAR uint8_t *tx_buf;        /* Buffer for write transaction and state */
   mutex_t lock;               /* Assures exclusive access to the driver */
 };
@@ -133,8 +135,9 @@ struct ws2812_dev_s
 
 #ifndef CONFIG_WS2812_NON_SPI_DRIVER
 
-static inline void ws2812_configspi(FAR struct spi_dev_s *spi);
-static void ws2812_pack(FAR uint8_t *buf, uint32_t rgb);
+static inline uint32_t ws2812_configspi(FAR struct spi_dev_s *spi);
+static void ws2812_pack(FAR struct ws2812_dev_s *priv, FAR uint8_t *buf,
+                        uint32_t rgb);
 
 #endif /* CONFIG_WS2812_NON_SPI_DRIVER */
 
@@ -574,7 +577,7 @@ ssize_t ws2812_read(FAR struct file *filep,
  *
  ****************************************************************************/
 
-static inline void ws2812_configspi(FAR struct spi_dev_s *spi)
+static inline uint32_t ws2812_configspi(FAR struct spi_dev_s *spi)
 {
   /* Configure SPI for the WS2812
    * There is no CS on this device we just use MOSI and it is exclusive
@@ -584,7 +587,7 @@ static inline void ws2812_configspi(FAR struct spi_dev_s *spi)
   SPI_SETMODE(spi, SPIDEV_MODE3);
   SPI_SETBITS(spi, 8);
   SPI_HWFEATURES(spi, 0);
-  SPI_SETFREQUENCY(spi, CONFIG_WS2812_FREQUENCY);
+  return SPI_SETFREQUENCY(spi, CONFIG_WS2812_FREQUENCY);
 }
 
 /****************************************************************************
@@ -595,12 +598,14 @@ static inline void ws2812_configspi(FAR struct spi_dev_s *spi)
  *   for a given 24bit RGB value.
  *
  * Input Parameters:
- *   buf - The location in the transmit buffer to write.
- *   rgb - A 24bit RGB color 8bit red, 8-bit green, 8-bit blue
+ *   priv - Driver private state containing timing-calibrated symbols.
+ *   buf  - The location in the transmit buffer to write.
+ *   rgb  - A 24bit RGB color 8bit red, 8-bit green, 8-bit blue
  *
  ****************************************************************************/
 
-static void ws2812_pack(FAR uint8_t *buf, uint32_t rgb)
+static void ws2812_pack(FAR struct ws2812_dev_s *priv, FAR uint8_t *buf,
+                        uint32_t rgb)
 {
   uint8_t bit_idx;
   uint8_t byte_idx;
@@ -619,11 +624,11 @@ static void ws2812_pack(FAR uint8_t *buf, uint32_t rgb)
         {
           if (color & (1 << (7 - bit_idx)))
             {
-              buf[offset] = WS2812_ONE_BYTE;
+              buf[offset] = priv->one_byte;
             }
           else
             {
-              buf[offset] = WS2812_ZERO_BYTE;
+              buf[offset] = priv->zero_byte;
             }
 
           offset++;
@@ -686,7 +691,7 @@ static ssize_t ws2812_write(FAR struct file *filep, FAR const char *buffer,
   nxmutex_lock(&priv->lock);
 
   start_led = filep->f_pos / WS2812_RW_PIXEL_SIZE;
-  tx_pixel = priv->tx_buf + WS2812_RST_CYCLES + \
+  tx_pixel = priv->tx_buf + priv->rst_cycles +
              start_led * WS2812_BYTES_PER_LED;
 
   end_led = start_led + (buflen / WS2812_RW_PIXEL_SIZE) - 1;
@@ -699,13 +704,13 @@ static ssize_t ws2812_write(FAR struct file *filep, FAR const char *buffer,
 
   for (cur_led = start_led; cur_led <= end_led; cur_led++)
     {
-      ws2812_pack(tx_pixel, *pixel_buf & 0xffffff);
+      ws2812_pack(priv, tx_pixel, *pixel_buf & 0xffffff);
       pixel_buf++;
       tx_pixel += WS2812_BYTES_PER_LED;
       written += WS2812_RW_PIXEL_SIZE;
     }
 
-  SPI_SNDBLOCK(priv->spi, priv->tx_buf, TXBUFF_SIZE(priv->nleds));
+  SPI_SNDBLOCK(priv->spi, priv->tx_buf, TXBUFF_SIZE(priv));
 
   /* Update LED position and handle case were we wrote the last LED */
 
@@ -846,6 +851,9 @@ int ws2812_leds_register(FAR const char *devpath, FAR struct spi_dev_s *spi,
                          uint16_t nleds)
 {
   FAR struct ws2812_dev_s *priv;
+  uint32_t actual_freq;
+  uint32_t zero_bits;
+  uint32_t one_bits;
   int ret;
   int led;
 
@@ -858,11 +866,49 @@ int ws2812_leds_register(FAR const char *devpath, FAR struct spi_dev_s *spi,
       return -ENOMEM;
     }
 
-  priv->nleds  = nleds;
-  priv->tx_buf = kmm_zalloc(TXBUFF_SIZE(priv->nleds));
+  priv->nleds = nleds;
+  priv->spi   = spi;
+
+  /* Configure SPI and calibrate 0/1 waveforms from the actual SPI clock */
+
+  actual_freq = ws2812_configspi(priv->spi);
+  if (actual_freq == 0)
+    {
+      actual_freq = CONFIG_WS2812_FREQUENCY;
+    }
+
+  zero_bits = ((uint64_t)actual_freq * WS2812_T0H_TARGET_NS +
+               500000000ULL) / 1000000000ULL;
+  if (zero_bits < 1)
+    {
+      zero_bits = 1;
+    }
+  else if (zero_bits > 4)
+    {
+      zero_bits = 4;
+    }
+
+  one_bits = ((uint64_t)actual_freq * WS2812_T1H_TARGET_NS +
+              500000000ULL) / 1000000000ULL;
+  if (one_bits <= zero_bits)
+    {
+      one_bits = zero_bits + 1;
+    }
+  else if (one_bits > 5)
+    {
+      one_bits = 5;
+    }
+
+  priv->zero_byte  = (uint8_t)(((1u << zero_bits) - 1u) << (7 - zero_bits));
+  priv->one_byte   = (uint8_t)(((1u << one_bits) - 1u) << (7 - one_bits));
+  priv->rst_cycles = (uint16_t)(((uint64_t)actual_freq *
+                                 WS2812_RST_TARGET_US) / 8000000ULL + 1);
+
+  priv->tx_buf = kmm_zalloc(TXBUFF_SIZE(priv));
   if (!priv->tx_buf)
     {
       lederr("ERROR: Failed to allocate tx buffer\n");
+      SPI_LOCK(priv->spi, false);
       kmm_free(priv);
       return -ENOMEM;
     }
@@ -871,17 +917,15 @@ int ws2812_leds_register(FAR const char *devpath, FAR struct spi_dev_s *spi,
 
   for (led = 0; led < priv->nleds; led++)
     {
-      ws2812_pack(
-        priv->tx_buf + WS2812_RST_CYCLES + led * WS2812_BYTES_PER_LED,
-        0);
+      ws2812_pack(priv,
+                  priv->tx_buf + priv->rst_cycles +
+                  led * WS2812_BYTES_PER_LED,
+                  0);
     }
-
-  priv->spi = spi;
-  ws2812_configspi(priv->spi);
 
   nxmutex_init(&priv->lock);
 
-  SPI_SNDBLOCK(priv->spi, priv->tx_buf, TXBUFF_SIZE(priv->nleds));
+  SPI_SNDBLOCK(priv->spi, priv->tx_buf, TXBUFF_SIZE(priv));
 
   /* Register the character driver */
 
