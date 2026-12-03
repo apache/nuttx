@@ -160,6 +160,8 @@ void dns_restorelock(unsigned int count);
  * Input Parameters:
  *   family - Address family (AF_INET or AF_INET6)
  *   stream - Whether to use stream socket
+ *   timeout - The receive and send timeout of the first attempt, in
+ *     seconds
  *   retry_count - Current retry attempt (0 for first attempt)
  *
  * Returned Value:
@@ -168,7 +170,7 @@ void dns_restorelock(unsigned int count);
  *
  ****************************************************************************/
 
-int dns_bind(sa_family_t family, bool stream, int retry_count);
+int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count);
 
 /****************************************************************************
  * Name: dns_query
