@@ -40,7 +40,6 @@
 #include <net/if.h>
 
 #include <nuttx/crc8.h>
-#include <nuttx/wdog.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <nuttx/wqueue.h>
@@ -192,8 +191,6 @@ struct esp32_emac_s
   uint8_t               mbps100 : 1; /* 100MBps operation (vs 10 MBps) */
   uint8_t               fduplex : 1; /* Full (vs. half) duplex */
 
-  struct wdog_s         txtimeout;   /* TX timeout timer */
-
   struct work_s         txwork;      /* For deferring TX work to the work queue */
   struct work_s         rxwork;      /* For deferring RX work to the work queue */
   struct work_s         timeoutwork; /* For TX timeout work to the work queue */
@@ -243,7 +240,7 @@ static mutex_t g_lock = NXMUTEX_INITIALIZER;
 static int emac_ifdown(struct net_driver_s *dev);
 static int emac_ifup(struct net_driver_s *dev);
 static void emac_dopoll(struct esp32_emac_s *priv);
-static void emac_txtimeout_expiry(wdparm_t arg);
+static void emac_txtimeout_work(void *arg);
 
 /****************************************************************************
  * External Function Prototypes
@@ -817,7 +814,6 @@ static void emac_deinit_dma(struct esp32_emac_s *priv)
 
 static int emac_transmit(struct esp32_emac_s *priv)
 {
-  int ret;
   struct emac_txdesc_s *txcur = priv->txcur;
 
   if (txcur->ctrl & EMAC_TXDMA_OWN)
@@ -844,15 +840,10 @@ static int emac_transmit(struct esp32_emac_s *priv)
   priv->dev.d_buf = NULL;
   priv->dev.d_len = 0;
 
-  /* Setup the TX timeout watchdog (perhaps restarting the timer) */
+  /* Setup the TX timeout wakeup work (perhaps restarting it) */
 
-  ret = wd_start(&priv->txtimeout, EMAC_TX_TO,
-                 emac_txtimeout_expiry, (wdparm_t)priv);
-  if (ret)
-    {
-      nerr("ERROR: Failed to start TX timeout timer");
-      return ret;
-    }
+  work_queue(ETHWORK, &priv->timeoutwork,
+             emac_txtimeout_work, priv, EMAC_TX_TO);
 
   return 0;
 }
@@ -1296,37 +1287,6 @@ static void emac_txtimeout_work(void *arg)
 {
   struct esp32_emac_s *priv = (struct esp32_emac_s *)arg;
 
-  /* Reset the hardware.  Just take the interface down, then back up again. */
-
-  netdev_lock(&priv->dev);
-  emac_ifdown(&priv->dev);
-  emac_ifup(&priv->dev);
-
-  /* Then poll for new XMIT data */
-
-  emac_dopoll(priv);
-  netdev_unlock(&priv->dev);
-}
-
-/****************************************************************************
- * Function: emac_txtimeout_expiry
- *
- * Description:
- *   Our TX watchdog timed out.  Called from the timer interrupt handler.
- *   The last TX never completed.  Reset the hardware and start again.
- *
- * Input Parameters:
- *   arg  - The argument
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static void emac_txtimeout_expiry(wdparm_t arg)
-{
-  struct esp32_emac_s *priv = (struct esp32_emac_s *)arg;
-
   nerr("ERROR: Timeout!\n");
 
   /* Disable further Ethernet interrupts.  This will prevent some race
@@ -1338,11 +1298,16 @@ static void emac_txtimeout_expiry(wdparm_t arg)
 
   up_disable_irq(ESP32_IRQ_EMAC);
 
-  /* Schedule to perform the TX timeout processing on the worker thread,
-   * perhaps canceling any pending IRQ processing.
-   */
+  /* Reset the hardware.  Just take the interface down, then back up again. */
 
-  work_queue(ETHWORK, &priv->timeoutwork, emac_txtimeout_work, priv, 0);
+  netdev_lock(&priv->dev);
+  emac_ifdown(&priv->dev);
+  emac_ifup(&priv->dev);
+
+  /* Then poll for new XMIT data */
+
+  emac_dopoll(priv);
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1490,7 +1455,7 @@ static void emac_tx_interrupt_work(void *arg)
 
   netdev_lock(&priv->dev);
 
-  wd_cancel(&priv->txtimeout);
+  work_cancel(ETHWORK, &priv->timeoutwork);
 
   emac_dopoll(priv);
 
@@ -1805,7 +1770,7 @@ static int emac_ifdown(struct net_driver_s *dev)
 
   /* Cancel the TX timeout timers */
 
-  wd_cancel(&priv->txtimeout);
+  work_cancel(ETHWORK, &priv->timeoutwork);
 
   /* Reset ethernet MAC and disable clock */
 
