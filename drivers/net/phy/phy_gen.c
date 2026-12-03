@@ -170,9 +170,31 @@ int genphy_config_aneg(FAR struct phy_device_s *phydev)
   uint16_t adv = MII_ADVERTISE_CSMA;
   int ret;
 
+  /* Forced mode: set the speed and duplex mode in MCR.  1000BASE-T
+   * needs auto-negotiation.
+   */
+
   if (!phydev->autoneg)
     {
-      return -EOPNOTSUPP;
+      uint16_t mcr = 0;
+
+      if (phydev->speed == 100)
+        {
+          mcr |= MII_MCR_SPEED100;
+        }
+      else if (phydev->speed != 10)
+        {
+          return -EINVAL;
+        }
+
+      if (phydev->duplex == DUPLEX_FULL)
+        {
+          mcr |= MII_MCR_FULLDPLX;
+        }
+
+      return phy_modify(phydev, MII_MCR,
+                        MII_MCR_ANENABLE | MII_MCR_SPEED100 |
+                        MII_MCR_SPEED1000 | MII_MCR_FULLDPLX, mcr);
     }
 
   /* Build ADVERTISE register value from advertising bitmask */
@@ -223,6 +245,7 @@ int genphy_read_status(FAR struct phy_device_s *phydev)
   int msr;
   int lpa;
   int msstatus;
+  int mcr;
   uint32_t common;
   int bit;
 
@@ -241,7 +264,23 @@ int genphy_read_status(FAR struct phy_device_s *phydev)
     }
 
   phydev->link = !!(msr & MII_MSR_LINKSTATUS);
-  if (phydev->autoneg && (msr & MII_MSR_ANEGCOMPLETE) == 0)
+
+  /* Forced mode: the speed and duplex mode are the ones set in MCR */
+
+  if (!phydev->autoneg)
+    {
+      mcr = phy_read(phydev, MII_MCR);
+      if (mcr < 0)
+        {
+          return mcr;
+        }
+
+      phydev->speed  = (mcr & MII_MCR_SPEED100) ? 100 : 10;
+      phydev->duplex = (mcr & MII_MCR_FULLDPLX) ? DUPLEX_FULL : DUPLEX_HALF;
+      return OK;
+    }
+
+  if ((msr & MII_MSR_ANEGCOMPLETE) == 0)
     {
       phydev->link = false;
     }
