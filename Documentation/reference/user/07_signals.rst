@@ -16,7 +16,10 @@ whenever the signal is received.
 until the receiver unblocks it.  A signal sent to the whole task group
 (``kill()``) and a signal sent to one thread (``pthread_kill()``,
 ``tgkill()``) are pending apart: each target has at most one pending
-instance of a signal that is not a real-time signal.  The signals that
+instance of a signal that is not a real-time signal.  Queued pending
+signals and signal actions are delivered in ascending signal number
+order (lowest signal number first), preserving FIFO order among
+instances of the same signal number.  The signals that
 are pending for a thread are discarded when the thread exits.
 
 By default, there are no predefined actions for any signal. The default
