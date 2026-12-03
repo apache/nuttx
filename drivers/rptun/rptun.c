@@ -1334,12 +1334,11 @@ static int rptun_reset_set_status(FAR struct reset_ipc_s *reset,
   FAR struct rptun_priv_s *priv =
     container_of(reset, struct rptun_priv_s, reset);
 
-  /* Only a reset cause maps to the platform reset op.  PAUSE and the
-   * private STOP are not causes, so fall back to the shared status word.
+  /* -ENOTSUP is the caller's signal to fall back to the shared status
+   * word handshake, not an error.
    */
 
-  if (status >= BOARDIOC_SOFTRESETCAUSE_MAX ||
-      priv->dev->ops->reset == NULL)
+  if (priv->dev->ops->reset == NULL)
     {
       return -ENOTSUP;
     }
