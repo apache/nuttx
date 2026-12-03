@@ -578,7 +578,11 @@ void fdlist_free(FAR struct fdlist *list)
           FAR struct fd *fdp = &fds[i][j];
           FAR struct file *filep = fdlist_clear_slot(fdp);
 
-          file_put(filep);
+          if (filep != NULL)
+            {
+              FS_REMOVE_BACKTRACE(fdp);
+              file_put(filep);
+            }
         }
 
       if (fds[i] != list->fl_prefds)
