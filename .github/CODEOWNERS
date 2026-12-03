@@ -1876,7 +1876,7 @@ arch/arm/src/common/stm32/stm32_usbhost.h yamamoto@midokura.com masayuki.ishikaw
 arch/arm/src/common/stm32/stm32_usbhost_m3m4_v1.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com raiden00@railab.me
 arch/arm/src/common/stm32/stm32_usbhost_m3m4_v1.h 59230071+hartmannathan@users.noreply.github.com alin.jerpelea@sony.com raiden00@railab.me sirmanlypowers@gmail.com idiotcatalyst@gmail.com
 arch/arm/src/common/stm32/stm32_userspace.h alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com raiden00@railab.me
-arch/arm/src/common/stm32/stm32_userspace_m3m4_v1.c alin.jerpelea@sony.com raiden00@railab.me xiaoxiang@xiaomi.com
+arch/arm/src/common/stm32/stm32_userspace_v1.c alin.jerpelea@sony.com raiden00@railab.me xiaoxiang@xiaomi.com
 arch/arm/src/common/stm32/stm32_waste.c alin.jerpelea@sony.com raiden00@railab.me ville.juven@unikie.com gustavo.nihei@espressif.com
 arch/arm/src/common/stm32/stm32_waste.h alin.jerpelea@sony.com raiden00@railab.me
 arch/arm/src/common/stm32/stm32_wdg.h alin.jerpelea@sony.com raiden00@railab.me 59230071+hartmannathan@users.noreply.github.com xiaoxiang@xiaomi.com

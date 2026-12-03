@@ -286,7 +286,7 @@ CHIP_CSRCS += stm32_dfumode_m3m4_v1.c
 endif
 
 ifeq ($(CONFIG_BUILD_PROTECTED),y)
-CHIP_CSRCS += stm32_userspace_m3m4_v1.c
+CHIP_CSRCS += stm32_userspace_v1.c
 CHIP_CSRCS += stm32_mpuinit_m3m4_v1.c
 endif
 
