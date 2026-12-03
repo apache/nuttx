@@ -86,6 +86,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR struct note_filter_named_mode_s *mode =
                          (FAR struct note_filter_named_mode_s *)arg;
+
           sched_note_filter_mode(mode, NULL);
           return OK;
         }
@@ -99,6 +100,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR struct note_filter_named_mode_s *mode =
                         (FAR struct note_filter_named_mode_s *)arg;
+
           sched_note_filter_mode(NULL, mode);
           return OK;
         }
@@ -173,6 +175,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTE_GETTAGFILTER:
         {
           FAR struct note_filter_named_tag_s *filter;
+
           filter = (FAR struct note_filter_named_tag_s *)arg;
           sched_note_filter_tag(filter, NULL);
           return OK;
@@ -186,6 +189,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTE_SETTAGFILTER:
         {
           FAR struct note_filter_named_tag_s *filter;
+
           filter = (FAR struct note_filter_named_tag_s *)arg;
           sched_note_filter_tag(NULL, filter);
           return OK;
