@@ -877,6 +877,14 @@ config NET_PHYLIB_POLL_INTERVAL
 		The interval in milliseconds at which the PHY state machine
 		polls the PHY link status.
 
+config NET_PHYLIB_INTERRUPT
+	bool "PHY interrupt support"
+	default y
+	---help---
+		Let a MAC driver run the PHY state machine from a PHY interrupt
+		instead of polling.  Without it PHYLIB always polls the PHY and
+		the interrupt code is compiled out.
+
 config NET_PHYLIB_MAX_DRIVERS
 	int "Maximum number of PHY drivers"
 	default 8
