@@ -165,6 +165,24 @@ Notectl Device (``/dev/notectl``)
   :return: If success, 0 (``OK``) is returned and the given IRQ filter mode is set as the current settings.
     If failed, a negated ``errno`` is returned.
 
+.. c:macro:: NOTE_GETTAGFILTER
+
+  Get the tag filter of the dump notes
+
+  :argument: A writable pointer to :c:struct:`note_filter_named_tag_s`
+
+  :return: If success, 0 (``OK``) is returned and the current tag filter is stored into the given pointer.
+    If the argument is NULL, ``-EINVAL`` is returned.
+
+.. c:macro:: NOTE_SETTAGFILTER
+
+  Set the tag filter of the dump notes
+
+  :argument: A read-only pointer to :c:struct:`note_filter_named_tag_s`
+
+  :return: If success, 0 (``OK``) is returned and the given tag filter is set as the current settings.
+    If the argument is NULL, ``-EINVAL`` is returned.
+
 .. _noteram:
 
 Noteram Device (``/dev/note``)
@@ -253,6 +271,25 @@ Noteram Device (``/dev/note``)
   :argument: An unsigned int value specifying the threshold in bytes. When the unread data in the buffer is greater than or equal to this value, POLLIN will be notified.
 
   :return: If success, 0 (``OK``) is returned and the threshold is set. If failed, a negated ``errno`` is returned.
+
+.. c:macro:: NOTE_GETRATELIMIT
+
+  Get the rate limit of the buffer
+
+  :argument: A writable pointer to ``struct note_ratelimit_s``: ``interval`` in seconds and ``burst``, the
+    number of notes accepted within one interval. An ``interval`` of 0 means no limit.
+
+  :return: If success, 0 (``OK``) is returned and the current rate limit is stored into the given pointer.
+    If the argument is NULL, ``-EINVAL`` is returned.
+
+.. c:macro:: NOTE_SETRATELIMIT
+
+  Set the rate limit of the buffer. Notes beyond ``burst`` within one ``interval`` are dropped.
+
+  :argument: A read-only pointer to ``struct note_ratelimit_s``.
+
+  :return: If success, 0 (``OK``) is returned and the given rate limit is set.
+    If the argument is NULL, ``-EINVAL`` is returned.
 
 .. c:macro:: NOTE_GETFREQ
 
