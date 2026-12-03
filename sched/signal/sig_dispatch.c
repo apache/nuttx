@@ -99,6 +99,35 @@ static int sig_handler(FAR void *cookie)
 #endif
 
 /****************************************************************************
+ * Name: nxsig_add_prioritized_action
+ *
+ * Description:
+ *   Insert a queued signal action in ascending signal number order,
+ *   keeping FIFO order for equal signal numbers.
+ *
+ ****************************************************************************/
+
+static void nxsig_add_prioritized_action(FAR sigq_t *sigq,
+                                         FAR sq_queue_t *queue)
+{
+  FAR sigq_t *prev = NULL;
+  FAR sigq_t *curr;
+
+  for (curr = (FAR sigq_t *)queue->head;
+       curr != NULL && curr->info.si_signo <= sigq->info.si_signo;
+       prev = curr, curr = curr->flink);
+
+  if (prev != NULL)
+    {
+      sq_addafter((FAR sq_entry_t *)prev, (FAR sq_entry_t *)sigq, queue);
+    }
+  else
+    {
+      sq_addfirst((FAR sq_entry_t *)sigq, queue);
+    }
+}
+
+/****************************************************************************
  * Name: nxsig_queue_action
  *
  * Description:
@@ -156,9 +185,9 @@ static int nxsig_queue_action(FAR struct tcb_s *stcb,
           sigq->info.si_user = sigact->act.sa_user;
           sigq->source = source;
 
-          /* Put it at the end of the pending signals list */
+          /* Insert in ascending signal number order (FIFO within same) */
 
-          sq_addlast((FAR sq_entry_t *)sigq, &(stcb->sigpendactionq));
+          nxsig_add_prioritized_action(sigq, &(stcb->sigpendactionq));
 
           /* Then schedule execution of the signal handling action on the
            * recipient's thread. SMP related handling will be done in
@@ -294,6 +323,35 @@ nxsig_find_pendingsignal(FAR struct task_group_s *group, int signo,
 }
 
 /****************************************************************************
+ * Name: nxsig_add_prioritized_signal
+ *
+ * Description:
+ *   Insert a pending signal in ascending signal number order,
+ *   keeping FIFO order for equal signal numbers.
+ *
+ ****************************************************************************/
+
+static void nxsig_add_prioritized_signal(FAR sigpendq_t *sigpend,
+                                         FAR sq_queue_t *queue)
+{
+  FAR sigpendq_t *prev = NULL;
+  FAR sigpendq_t *curr;
+
+  for (curr = (FAR sigpendq_t *)queue->head;
+       curr != NULL && curr->info.si_signo <= sigpend->info.si_signo;
+       prev = curr, curr = curr->flink);
+
+  if (prev != NULL)
+    {
+      sq_addafter((FAR sq_entry_t *)prev, (FAR sq_entry_t *)sigpend, queue);
+    }
+  else
+    {
+      sq_addfirst((FAR sq_entry_t *)sigpend, queue);
+    }
+}
+
+/****************************************************************************
  * Name: nxsig_add_pendingsignal
  *
  * Description:
@@ -351,10 +409,10 @@ static FAR sigpendq_t *nxsig_add_pendingsignal(FAR struct tcb_s *stcb,
 
           sigpend->tcb = group_dispatch ? NULL : stcb;
 
-          /* Add the structure to the group pending signal list */
+          /* Insert into the group pending signal list in priority order */
 
           flags = spin_lock_irqsave(&group->tg_lock);
-          sq_addlast((FAR sq_entry_t *)sigpend, &group->tg_sigpendingq);
+          nxsig_add_prioritized_signal(sigpend, &group->tg_sigpendingq);
           spin_unlock_irqrestore(&group->tg_lock, flags);
         }
     }
