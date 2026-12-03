@@ -499,7 +499,7 @@ struct note_heap_s
   size_t used;
 };
 
-/* Mannually aligned to the
+/* Manually aligned to the
  * 4-byte boundary as some compilers
  * like GHS prefers alignment and it's
  * no harm anyway.
