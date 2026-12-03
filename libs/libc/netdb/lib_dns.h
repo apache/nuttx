@@ -181,6 +181,8 @@ int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count);
  *
  * Input Parameters:
  *   hostname - The hostname string to be resolved.
+ *   family   - The address family to query: AF_INET, AF_INET6, or
+ *     AF_UNSPEC for both.
  *   addr     - The location to return the IP addresses associated with the
  *     hostname.
  *   naddr    - On entry, the count of addresses backing up the 'addr'
@@ -192,8 +194,8 @@ int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count);
  *
  ****************************************************************************/
 
-int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
-              FAR int *naddr);
+int dns_query(FAR const char *hostname, sa_family_t family,
+              FAR union dns_addr_u *addr, FAR int *naddr);
 
 /****************************************************************************
  * Name: dns_is_queryfamily
