@@ -255,7 +255,13 @@ config LIBC_PRINT_EXTENSION
 	bool
 	default n
 	---help---
-		Enables non-standard "%p*" extensions for the printf family.
+		Enables non-standard "%p*" extensions for the printf family:
+		"%pB" prints a binary structure with lib_bsprintf() and "%pV"
+		a format with its va_list, both from a struct va_format; "%pS"
+		and "%ps" print a symbol name with CONFIG_ALLSYMS; "%pq" prints
+		the b16_t (Q16.16) that the pointer points to, like "%f" with
+		the same flags, width and precision (6 decimal places by
+		default).
 
 		CAVEAT: If your system is using any of the printf C family
 		functions, it's probably unsafe to enable this option because
