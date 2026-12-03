@@ -2327,7 +2327,7 @@ static void cdcmbim_receive(FAR struct usbhost_cdcmbim_s *priv,
   priv->netdev.d_buf = buf;
   priv->netdev.d_len = len;
 
-  switch (((FAR struct ipv4_hdr_s *)buf)->vhl & IP_VERSION_MASK)
+  switch (buf[0] & IP_VERSION_MASK)
     {
 #ifdef CONFIG_NET_IPv4
       case IPv4_VERSION:
@@ -2345,14 +2345,14 @@ static void cdcmbim_receive(FAR struct usbhost_cdcmbim_s *priv,
         NETDEV_RXIPV6(&priv->netdev);
         ipv6_input(&priv->netdev);
 
-        if (priv->dev.d_len > 0)
+        if (priv->netdev.d_len > 0)
           {
             cdcmbim_transmit(priv);
           }
         break;
 #endif
       default:
-        NETDEV_RXERRORS(dev);
+        NETDEV_RXERRORS(&priv->netdev);
     }
 
   netdev_unlock(&priv->netdev);
@@ -2454,7 +2454,7 @@ static int cdcmbim_ifup(FAR struct net_driver_s *dev)
 
   priv->bifup = true;
 
-  netdev_lower_carrier_on(dev);
+  netdev_carrier_on(dev);
 
   return OK;
 }
@@ -2489,7 +2489,7 @@ static int cdcmbim_ifdown(FAR struct net_driver_s *dev)
 
   spin_unlock_irqrestore(&priv->spinlock, flags);
 
-  netdev_lower_carrier_off(dev);
+  netdev_carrier_off(dev);
 
   return OK;
 }
