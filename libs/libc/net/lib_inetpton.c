@@ -392,19 +392,21 @@ static int inet_ipv6_pton(FAR const char *src, FAR void *dest)
 
 int inet_pton(int af, FAR const char *src, FAR void *dest)
 {
-  DEBUGASSERT(src && dest);
-
-  /* Do the conversion according to the IP version */
+  /* Do the conversion according to the IP version.  An unknown af fails
+   * with EAFNOSUPPORT whatever src and dest are.
+   */
 
   switch (af)
     {
 #if defined(CONFIG_NET_IPv4) || defined(CONFIG_LIBC_IPv4_ADDRCONV)
       case AF_INET:
+        DEBUGASSERT(src != NULL && dest != NULL);
         return inet_ipv4_pton(src, dest);
 #endif
 
 #if defined(CONFIG_NET_IPv6) || defined(CONFIG_LIBC_IPv6_ADDRCONV)
       case AF_INET6:
+        DEBUGASSERT(src != NULL && dest != NULL);
         return inet_ipv6_pton(src, dest);
 #endif
 
