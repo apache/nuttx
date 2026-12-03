@@ -330,6 +330,8 @@ struct cdcncm_driver_s
                                             * to the work queue */
   struct work_s               notifywork;  /* For deferring notify work
                                             * to the work queue */
+  struct work_s               carrierwork; /* For deferring carrier-on work
+                                            * to the work queue */
   struct work_s               delaywork;   /* For deferring tx work
                                             * to the work queue */
 
@@ -399,6 +401,7 @@ static int  cdcncm_ioctl(FAR struct netdev_lowerhalf_s *dev, int cmd,
 #endif
 
 static void cdcncm_notify_worker(FAR void *arg);
+static void cdcncm_carrier_on_worker(FAR void *arg);
 
 /* USB Device Class Driver **************************************************/
 
@@ -1837,6 +1840,22 @@ static void cdcncm_notify_worker(FAR void *arg)
 }
 
 /****************************************************************************
+ * Name: cdcncm_carrier_on_worker
+ *
+ * Description:
+ *   Deferred carrier-on notification run on the system work queue so the
+ *   USB control-transfer path never takes a netdev/netlink mutex.
+ *
+ ****************************************************************************/
+
+static void cdcncm_carrier_on_worker(FAR void *arg)
+{
+  FAR struct cdcncm_driver_s *self = arg;
+
+  netdev_lower_carrier_on(&self->dev);
+}
+
+/****************************************************************************
  * Name: cdcncm_setinterface
  *
  ****************************************************************************/
@@ -1851,7 +1870,14 @@ static int cdcncm_setinterface(FAR struct cdcncm_driver_s *self,
           self->notify = NCM_NOTIFY_SPEED;
         }
 
-      netdev_lower_carrier_on(&self->dev);
+      /* Defer the carrier-on transition to the system work queue.  The
+       * USB control-transfer path can run in interrupt/idle context and
+       * must not take a netdev/netlink mutex directly.
+       */
+
+      work_queue(ETHWORK, &self->carrierwork,
+                 cdcncm_carrier_on_worker, self, 0);
+
       work_queue(ETHWORK, &self->notifywork, cdcncm_notify_worker, self,
                  MSEC2TICK(100));
     }
