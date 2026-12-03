@@ -885,6 +885,14 @@ config NET_PHYLIB_INTERRUPT
 		instead of polling.  Without it PHYLIB always polls the PHY and
 		the interrupt code is compiled out.
 
+config NET_PHYLIB_RESET
+	bool "PHY hardware reset line support"
+	default y
+	---help---
+		Drive the PHY hardware reset line through the MDIO bus reset
+		operation when a PHY is connected and disconnected.  Without it
+		the reset line is not touched.
+
 config NET_PHYLIB_MAX_DRIVERS
 	int "Maximum number of PHY drivers"
 	default 8
