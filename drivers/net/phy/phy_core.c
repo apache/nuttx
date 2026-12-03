@@ -564,6 +564,8 @@ static int phy_ethtool_set_link_settings(
 {
   uint32_t advertising;
   uint32_t oldadvertising;
+  uint32_t oldspeed;
+  uint8_t oldduplex;
   bool oldautoneg;
   int ret = OK;
 
@@ -592,8 +594,15 @@ static int phy_ethtool_set_link_settings(
 
   oldadvertising = phydev->advertising;
   oldautoneg = phydev->autoneg;
+  oldspeed = phydev->speed;
+  oldduplex = phydev->duplex;
   phydev->advertising = advertising;
   phydev->autoneg = (cmd->autoneg == AUTONEG_ENABLE);
+  if (!phydev->autoneg)
+    {
+      phydev->speed = cmd->speed;
+      phydev->duplex = cmd->duplex;
+    }
 
   /* Restart auto-negotiation */
 
@@ -606,6 +615,8 @@ static int phy_ethtool_set_link_settings(
     {
       phydev->advertising = oldadvertising;
       phydev->autoneg = oldautoneg;
+      phydev->speed = oldspeed;
+      phydev->duplex = oldduplex;
     }
 
   nxmutex_unlock(&phydev->lock);
