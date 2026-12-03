@@ -49,34 +49,25 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#if CONFIG_MM_BACKTRACE == 0
-#  define MM_ADD_BACKTRACE(heap, ptr) \
-     do { \
-         struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr);         \
-         tmp->pid = _SCHED_GETTID(); \
-         MM_INCSEQNO(tmp); \
-     } while (0)
-
-#elif CONFIG_MM_BACKTRACE > 0
-#  define MM_ADD_BACKTRACE(heap, ptr) \
-     do { \
-         struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr);         \
-         pid_t tid = _SCHED_GETTID(); \
-         tmp->pid = tid; \
-         if ((heap)->procfs.backtrace) { \
-             int n = sched_backtrace(tid, tmp->backtrace, CONFIG_MM_BACKTRACE, \
-                                     CONFIG_MM_BACKTRACE_SKIP); \
-             if (n < CONFIG_MM_BACKTRACE) { \
-                 tmp->backtrace[n] = NULL; \
-             } \
-         } else { \
-             tmp->backtrace[0] = NULL; \
-         } \
-         MM_INCSEQNO(tmp); \
-     } while (0)
-
+#ifdef CONFIG_MM_RECORD_PID
+#  define MM_RECORD_PID(node, tid) ((node)->pid = (tid))
 #else
-#  define MM_ADD_BACKTRACE(heap, ptr)
+#  define MM_RECORD_PID(node, tid)
+#endif
+
+#ifdef CONFIG_MM_RECORD
+#  define MM_RECORD(heap, ptr) \
+     do \
+       { \
+         struct mm_allocnode_s *tmp = (struct mm_allocnode_s *)(ptr); \
+         pid_t tid = _SCHED_GETTID(); \
+         UNUSED(tid); \
+         MM_INCSEQNO(tmp); \
+         MM_RECORD_PID(tmp, tid); \
+       } \
+     while (0)
+#else
+#  define MM_RECORD(heap, ptr)
 #endif
 
 #define MM_ALLOCNODE_SIZE    sizeof(struct mm_allocnode_s)
@@ -266,7 +257,7 @@ static void *init_allocnode(struct mm_heap_s *heap, void *alloc_mem,
   node->padding = padding_size;
   node->allocmem = alloc_mem;
 
-  MM_ADD_BACKTRACE(heap, node);
+  MM_RECORD(heap, node);
   update_stats(heap, mem, aligned_size, true);
 
   return mem;
@@ -478,7 +469,7 @@ static void *reallocate(FAR struct mm_heap_s *heap, void *oldmem,
     {
       old_node->size = aligned_size;
       old_node->padding = padding_size;
-      MM_ADD_BACKTRACE(heap, old_node);
+      MM_RECORD(heap, old_node);
       update_stats(heap, oldmem, aligned_size, true);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
       if (aligned_size > old_size)
