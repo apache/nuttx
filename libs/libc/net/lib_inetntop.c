@@ -291,27 +291,29 @@ FAR const char *inet_ntop(int af, FAR const void *src, FAR char *dest,
 {
   int ret;
 
-  DEBUGASSERT(src != NULL && dest != NULL);
-
-  /* Do the conversion according to the IP version */
+  /* Do the conversion according to the IP version.  An unknown af fails
+   * with EAFNOSUPPORT whatever src and dest are.
+   */
 
   switch (af)
     {
 #if defined(CONFIG_NET_IPv4) || defined(CONFIG_LIBC_IPv4_ADDRCONV)
       case AF_INET:
+        DEBUGASSERT(src != NULL && dest != NULL);
         ret = inet_ipv4_ntop(src, dest, size);
         break;
 #endif
 
 #if defined(CONFIG_NET_IPv6) || defined(CONFIG_LIBC_IPv6_ADDRCONV)
       case AF_INET6:
+        DEBUGASSERT(src != NULL && dest != NULL);
         ret = inet_ipv6_ntop(src, dest, size);
         break;
 #endif
 
       default:
-        ret = -EAFNOSUPPORT;
-        break;
+        set_errno(EAFNOSUPPORT);
+        return NULL;
     }
 
   /* Handle errors in the conversion */
