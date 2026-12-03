@@ -669,6 +669,18 @@ config ARCH_RV_MACHINE_ISA_1_13
 		This version defined hardware error and software check exception codes,
 		which extend the range of exception codes from 0 ~ 15 to 0 ~ 19.
 
+config ARCH_RV_ISA_ZIHINTNTL
+	bool "Zihintntl non-temporal locality hint extension"
+	default n
+	---help---
+		Add zihintntl to -march, so that code can use the ntl.p1,
+		ntl.pall, ntl.s1 and ntl.all hints, which tell the hart that the
+		next memory access has no temporal locality (e.g. through the
+		__riscv_ntl_load() and __riscv_ntl_store() intrinsics of
+		<riscv_ntlh.h>, which clang provides only when the extension is
+		enabled).  The hints are encoded as ADD to x0, so a hart without
+		Zihintntl ignores them.
+
 config ARCH_RV_ISA_ZICSR_ZIFENCEI
 	bool "Enable Zicsr and Zifencei extensions (GCC >= 12.1.0.)"
 	default y
