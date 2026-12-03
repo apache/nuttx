@@ -561,6 +561,52 @@ void up_zero_dcache(uintptr_t start, size_t len);
 #  define up_zero_dcache(start, len) memset((FAR void *)(start), 0, (len))
 #endif
 
+/****************************************************************************
+ * Name: up_dcache_prefetch_read / up_dcache_prefetch_write
+ *
+ * Description:
+ *   Hint that the data at [start, end) will soon be read or written, so
+ *   that it can be brought into the D-cache in advance.  These are hints:
+ *   they have no effect on the program state.
+ *
+ * Input Parameters:
+ *   start - virtual start address of region
+ *   end   - virtual end address of region + 1
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_CACHE_PREFETCH
+void up_dcache_prefetch_read(uintptr_t start, uintptr_t end);
+void up_dcache_prefetch_write(uintptr_t start, uintptr_t end);
+#else
+#  define up_dcache_prefetch_read(start, end)
+#  define up_dcache_prefetch_write(start, end)
+#endif
+
+/****************************************************************************
+ * Name: up_icache_prefetch
+ *
+ * Description:
+ *   Hint that the instructions at [start, end) will soon be executed.
+ *
+ * Input Parameters:
+ *   start - virtual start address of region
+ *   end   - virtual end address of region + 1
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_CACHE_PREFETCH
+void up_icache_prefetch(uintptr_t start, uintptr_t end);
+#else
+#  define up_icache_prefetch(start, end)
+#endif
+
 #ifdef __cplusplus
 }
 #endif

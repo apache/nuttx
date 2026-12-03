@@ -142,7 +142,7 @@ CMN_CSRCS += riscv_addrenv.c riscv_pgalloc.c riscv_addrenv_perms.c
 CMN_CSRCS += riscv_addrenv_utils.c riscv_addrenv_shm.c riscv_addrenv_pgmap.c
 endif
 
-ifneq ($(CONFIG_ARCH_RV_ISA_ZICBOM)$(CONFIG_ARCH_RV_ISA_ZICBOZ),)
+ifneq ($(CONFIG_ARCH_RV_ISA_ZICBOM)$(CONFIG_ARCH_RV_ISA_ZICBOZ)$(CONFIG_ARCH_RV_ISA_ZICBOP),)
 CMN_CSRCS += riscv_cache.c
 endif
 

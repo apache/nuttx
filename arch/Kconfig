@@ -474,6 +474,10 @@ config ARCH_DCACHE_ZERO
 	bool
 	default n
 
+config ARCH_CACHE_PREFETCH
+	bool
+	default n
+
 config ARCH_L2CACHE
 	bool
 	default n

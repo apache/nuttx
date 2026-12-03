@@ -713,6 +713,26 @@ config ARCH_RV_ZICBOZ_BLOCK_SIZE
 		Size in bytes of the cache block cbo.zero zeroes (the
 		"riscv,cboz-block-size" of the hart).  Must be a power of two.
 
+config ARCH_RV_ISA_ZICBOP
+	bool "Zicbop cache-block prefetch extension"
+	default n
+	select ARCH_CACHE_PREFETCH
+	---help---
+		Implement up_dcache_prefetch_read(), up_dcache_prefetch_write()
+		and up_icache_prefetch() with the prefetch.r, prefetch.w and
+		prefetch.i hints of the Zicbop extension, and add zicbop to -march
+		so that the compiler also uses them for __builtin_prefetch().
+		The hints are encoded as ORI to x0, so a hart without Zicbop
+		ignores them.
+
+config ARCH_RV_ZICBOP_BLOCK_SIZE
+	int "Zicbop cache block size"
+	default 64
+	depends on ARCH_RV_ISA_ZICBOP
+	---help---
+		Size in bytes of the cache block a prefetch hint covers (the
+		"riscv,cbop-block-size" of the hart).  Must be a power of two.
+
 config ARCH_RV_ISA_ZICSR_ZIFENCEI
 	bool "Enable Zicsr and Zifencei extensions (GCC >= 12.1.0.)"
 	default y

@@ -37,6 +37,7 @@
 
 #define CBOM_BLOCK_SIZE       CONFIG_ARCH_RV_ZICBOM_BLOCK_SIZE
 #define CBOZ_BLOCK_SIZE       CONFIG_ARCH_RV_ZICBOZ_BLOCK_SIZE
+#define CBOP_BLOCK_SIZE       CONFIG_ARCH_RV_ZICBOP_BLOCK_SIZE
 
 #define ALIGN_DOWN(a, s)      ((a) & ~(uintptr_t)((s) - 1))
 #define ALIGN_UP(a, s)        ALIGN_DOWN((a) + (s) - 1, s)
@@ -58,6 +59,23 @@
         }                                                          \
                                                                    \
       __asm__ __volatile__("fence rw, rw" : : : "memory");         \
+    }                                                              \
+  while (0)
+
+/* Issue a prefetch hint for every cache block that overlaps [start, end).
+ * The hints need no fence.
+ */
+
+#define CBOP_RANGE(start, end, insn)                               \
+  do                                                               \
+    {                                                              \
+      uintptr_t addr;                                              \
+                                                                   \
+      for (addr = ALIGN_DOWN(start, CBOP_BLOCK_SIZE);              \
+           addr < (end); addr += CBOP_BLOCK_SIZE)                  \
+        {                                                          \
+          __asm__ __volatile__(insn " 0(%0)" : : "r"(addr));       \
+        }                                                          \
     }                                                              \
   while (0)
 
@@ -175,3 +193,46 @@ void up_zero_dcache(uintptr_t start, size_t len)
 }
 
 #endif /* CONFIG_ARCH_RV_ISA_ZICBOZ */
+
+#ifdef CONFIG_ARCH_RV_ISA_ZICBOP
+
+/****************************************************************************
+ * Name: up_dcache_prefetch_read
+ *
+ * Description:
+ *   Issue prefetch.r for the cache blocks that overlap [start, end).
+ *
+ ****************************************************************************/
+
+void up_dcache_prefetch_read(uintptr_t start, uintptr_t end)
+{
+  CBOP_RANGE(start, end, "prefetch.r");
+}
+
+/****************************************************************************
+ * Name: up_dcache_prefetch_write
+ *
+ * Description:
+ *   Issue prefetch.w for the cache blocks that overlap [start, end).
+ *
+ ****************************************************************************/
+
+void up_dcache_prefetch_write(uintptr_t start, uintptr_t end)
+{
+  CBOP_RANGE(start, end, "prefetch.w");
+}
+
+/****************************************************************************
+ * Name: up_icache_prefetch
+ *
+ * Description:
+ *   Issue prefetch.i for the cache blocks that overlap [start, end).
+ *
+ ****************************************************************************/
+
+void up_icache_prefetch(uintptr_t start, uintptr_t end)
+{
+  CBOP_RANGE(start, end, "prefetch.i");
+}
+
+#endif /* CONFIG_ARCH_RV_ISA_ZICBOP */
