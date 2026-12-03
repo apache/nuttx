@@ -266,6 +266,7 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   size_t overhead = blocksize - pool->blocksize;
   FAR const struct mm_memdump_s *dump = input;
+
   UNUSED(dump);
 
   if (buf->magic == MEMPOOL_MAGIC_FREE)
