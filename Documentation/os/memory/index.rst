@@ -131,12 +131,13 @@ Please follow these steps to hook all memory related routines:
 Memory Pool Diagnostics
 -----------------------
 
-With ``CONFIG_MM_BACKTRACE >= 0``, ``mempool_info_task()`` can report
-per-task allocations and ``mempool_memdump()`` can list individual blocks.
+With ``CONFIG_MM_RECORD_PID``, ``mempool_info_task()`` can report
+per-task allocations, and with any of the ``CONFIG_MM_RECORD_*`` options
+``mempool_memdump()`` can list individual blocks.
 These diagnostics cover static initial storage, dynamically allocated
 initial storage, expansion chunks and interrupt-reserved storage. The
 initial and expansion chunks may have different sizes. Stack traces
-additionally require ``CONFIG_MM_BACKTRACE > 0`` and recording enabled
+additionally require ``CONFIG_MM_RECORD_STACK > 0`` and recording enabled
 for the pool.
 
 Granule Allocator
