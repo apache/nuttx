@@ -930,7 +930,7 @@ SMP Support
          ->nx_start
            ->OS component initialize
              ->Initialize GIC: GICD and Primary core GICR
-           ->nx_smp_start
+           ->nx_cpus_start
              for every CPU core
              ->up_cpu_start
                ->arm64_start_cpu(call PCSI to boot CPU)

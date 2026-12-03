@@ -237,7 +237,7 @@ static int boot_secondary(uintreg_t hartid, uintreg_t addr)
  *   they are already running on.
  *
  *   The Harts released here reach riscv_cpu_boot() and wait there for the
- *   IPI that nx_smp_start() sends much later, so this returning says only
+ *   IPI that nx_cpus_start() sends much later, so this returning says only
  *   that SBI accepted them, not that they have arrived.
  *
  * Input Parameters:
