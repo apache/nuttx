@@ -784,18 +784,18 @@ void nx_start(void)
         }
     }
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
+
   /* Start all CPUs *********************************************************/
-
-  /* A few basic sanity checks */
-
-  DEBUGASSERT(this_cpu() == 0);
 
   /* Then start the other CPUs */
 
-  DEBUGVERIFY(nx_smp_start());
+  if (this_cpu() == 0)
+    {
+      DEBUGVERIFY(nx_cpus_start());
+    }
 
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */
 
   /* Bring Up the System ****************************************************/
 

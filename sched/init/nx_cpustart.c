@@ -1,5 +1,5 @@
 /****************************************************************************
- * sched/init/nx_smpstart.c
+ * sched/init/nx_cpustart.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -100,29 +100,19 @@ void nx_idle_trampoline(void)
     }
 }
 
+#endif /* CONFIG_SMP */
+
+#ifndef CONFIG_UP
+
 /****************************************************************************
- * Name: nx_smp_start
+ * Name: nx_cpus_start
  *
  * Description:
- *   In an SMP configuration, only one CPU is initially active (CPU 0).
- *   System initialization occurs on that single thread. At the completion
- *   of the initialization of the OS, just before beginning normal
- *   multitasking, the additional CPUs would be started by calling this
- *   function.
- *
- * Input Parameters:
- *   None
- *
- * Returned Value:
- *   Zero on success; a negated errno value on failure.
- *
- * Assumption:
- *   Runs before the full initialization sequence has completed.  Runs after
- *   all OS facilities are set up, but before multi-tasking has been started.
+ *   Start all secondary CPUs from the primary CPU.
  *
  ****************************************************************************/
 
-int nx_smp_start(void)
+int nx_cpus_start(void)
 {
   int ret;
   int cpu;
@@ -133,7 +123,7 @@ int nx_smp_start(void)
 
   /* Start all of the other CPUs.  CPU0 is already running. */
 
-  for (cpu = 1; cpu < CPU_SETSIZE; cpu++)
+  for (cpu = 1; cpu < CONFIG_NCPUS; cpu++)
     {
       /* Start the CPU */
 
@@ -148,4 +138,4 @@ int nx_smp_start(void)
   return OK;
 }
 
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */

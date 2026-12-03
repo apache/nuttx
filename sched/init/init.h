@@ -52,24 +52,15 @@
 void nx_start(void);
 
 /****************************************************************************
- * Name: nx_smp_start
+ * Name: nx_cpus_start
  *
  * Description:
- *   In an SMP configution, only one CPU is initially active (CPU 0). System
- *   initialization occurs on that single thread. At the completion of the
- *   initialization of the OS, just before beginning normal multitasking,
- *   the additional CPUs would be started by calling this function.
- *
- * Input Parameters:
- *   None
- *
- * Returned Value:
- *   Zero on success; a negated errno value on failure.
+ *   Start all secondary CPUs from the primary CPU.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
-int nx_smp_start(void);
+#ifndef CONFIG_UP
+int nx_cpus_start(void);
 #endif
 
 /****************************************************************************

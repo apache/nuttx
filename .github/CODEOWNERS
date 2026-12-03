@@ -16336,7 +16336,7 @@ sched/group/group_waiter.c alin.jerpelea@sony.com ville.juven@unikie.com xiaoxia
 sched/group/group_zalloc.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 sched/init/init.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com tiago.medicci@espressif.com liguiding1@xiaomi.com
 sched/init/nx_bringup.c xiaoxiang@xiaomi.com fangxinyong@xiaomi.com liguiding1@xiaomi.com wangchengdong@lixiang.com
-sched/init/nx_smpstart.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com liguiding@fishsemi.com hujun5@xiaomi.com
+sched/init/nx_cpustart.c xiaoxiang@xiaomi.com alin.jerpelea@sony.com liguiding@fishsemi.com hujun5@xiaomi.com
 sched/init/nx_start.c anchao@lixiang.com xiaoxiang@xiaomi.com dongjiuzhu1@xiaomi.com liguiding1@xiaomi.com
 sched/instrument/instrument.c anjiahao@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 sched/instrument/instrument.h anjiahao@xiaomi.com alin.jerpelea@sony.com

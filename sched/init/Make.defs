@@ -22,8 +22,8 @@
 
 CSRCS += nx_start.c nx_bringup.c
 
-ifeq ($(CONFIG_SMP),y)
-CSRCS += nx_smpstart.c
+ifneq ($(CONFIG_UP),y)
+CSRCS += nx_cpustart.c
 endif
 
 # Include init build support
