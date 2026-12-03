@@ -3470,24 +3470,25 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
         }
 
       phydev->interface = BOARD_ETH_PHY_INTERFACE;
-
-      ret = phy_connect(phydev, NULL);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to connect the PHY: %d\n", ret);
-          phy_device_free(phydev);
-          return ret;
-        }
-
-      ret = phy_start(phydev);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to start the PHY: %d\n", ret);
-          phy_disconnect(phydev);
-          return ret;
-        }
-
       priv->phydev = phydev;
+    }
+
+  /* The PHY device is never freed.  A failed connect or start is retried
+   * on the next ifup, -EBUSY means that the step was already done.
+   */
+
+  ret = phy_connect(phydev, NULL);
+  if (ret < 0 && ret != -EBUSY)
+    {
+      nerr("ERROR: Failed to connect the PHY: %d\n", ret);
+      return ret;
+    }
+
+  ret = phy_start(phydev);
+  if (ret < 0 && ret != -EBUSY)
+    {
+      nerr("ERROR: Failed to start the PHY: %d\n", ret);
+      return ret;
     }
 
   /* The PHY keeps running across ifdown, so that its clocks let the next
