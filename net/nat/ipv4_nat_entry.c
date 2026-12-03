@@ -60,12 +60,10 @@ static DECLARE_HASHTABLE(g_nat44_outbound, CONFIG_NET_NAT_HASH_BITS);
  *
  ****************************************************************************/
 
-static inline uint32_t ipv4_nat_inbound_key(in_addr_t external_ip,
-                                            uint16_t external_port,
+static inline uint32_t ipv4_nat_inbound_key(uint16_t external_port,
                                             uint8_t protocol)
 {
-  return NTOHL(external_ip) ^ /* external ip may different in higher bits. */
-         ((uint32_t)protocol << 16) ^ external_port;
+  return ((uint32_t)protocol << 16) ^ external_port;
 }
 
 /****************************************************************************
@@ -147,7 +145,7 @@ ipv4_nat_entry_create(uint8_t protocol,
   ipv4_nat_entry_refresh(entry);
 
   hashtable_add(g_nat44_inbound, &entry->hash_inbound,
-                ipv4_nat_inbound_key(external_ip, external_port, protocol));
+                ipv4_nat_inbound_key(external_port, protocol));
   hashtable_add(g_nat44_outbound, &entry->hash_outbound,
                 ipv4_nat_outbound_key(local_ip, local_port, protocol));
 
@@ -177,8 +175,7 @@ static void ipv4_nat_entry_delete(FAR ipv4_nat_entry_t *entry)
         entry->external_port);
 
   hashtable_delete(g_nat44_inbound, &entry->hash_inbound,
-                   ipv4_nat_inbound_key(entry->external_ip,
-                                        entry->external_port,
+                   ipv4_nat_inbound_key(entry->external_port,
                                         entry->protocol));
   hashtable_delete(g_nat44_outbound, &entry->hash_outbound,
                    ipv4_nat_outbound_key(entry->local_ip,
@@ -342,7 +339,7 @@ ipv4_nat_inbound_entry_find(uint8_t protocol, in_addr_t external_ip,
   ipv4_nat_reclaim_entry(current_time);
 
   hashtable_for_every_possible_safe(g_nat44_inbound, p, tmp,
-                  ipv4_nat_inbound_key(external_ip, external_port, protocol))
+                  ipv4_nat_inbound_key(external_port, protocol))
     {
       FAR ipv4_nat_entry_t *entry =
         container_of(p, ipv4_nat_entry_t, hash_inbound);
