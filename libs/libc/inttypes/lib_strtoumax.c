@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 #include <nuttx/compiler.h>
 
+#include <stdbool.h>
 #include <inttypes.h>
 #include <errno.h>
 
@@ -40,8 +41,8 @@
  * Name: strtoumax
  *
  * Description:
- *   The strtoumax() function  converts  the initial part of the string in
- *   nptr to a long unsigned integer value according to the given base, which
+ *   The strtoumax() function converts the initial part of the string in
+ *   nptr to a uintmax_t integer value according to the given base, which
  *   must be between 2 and 36 inclusive, or be the special value 0.
  *
  * Returned Value:
@@ -55,9 +56,13 @@
 
 uintmax_t strtoumax(FAR const char *nptr, FAR char **endptr, int base)
 {
+  FAR const char *origin = nptr;
   uintmax_t accum = 0;
-  uintmax_t prev;
-  int value;
+  uintmax_t limit;
+  int value = -1;
+  int last_digit;
+  char sign = 0;
+  bool overflow = false;
 
   if (nptr)
     {
@@ -65,40 +70,64 @@ uintmax_t strtoumax(FAR const char *nptr, FAR char **endptr, int base)
 
       lib_skipspace(&nptr);
 
-      /* Check for unspecified base */
+      /* Check for leading + or - */
+
+      if (*nptr == '-' || *nptr == '+')
+        {
+          sign = *nptr;
+          nptr++;
+        }
+
+      /* Check for unspecified or incorrect base */
 
       base = lib_checkbase(base, &nptr);
 
       if (base < 0)
         {
           set_errno(EINVAL);
-          return 0;
         }
-
-      /* Accumulate each "digit" */
-
-      while (lib_isbasedigit(*nptr, base, &value))
+      else
         {
-          prev  = accum;
-          accum = accum*base + value;
-          nptr++;
+          limit = UINTMAX_MAX / base;
+          last_digit = UINTMAX_MAX % base;
 
-          /* Check for overflow */
+          /* Accumulate each "digit" */
 
-          if (accum < prev)
+          while (lib_isbasedigit(*nptr, base, &value))
             {
-              set_errno(ERANGE);
-              accum = UINTMAX_MAX;
-              break;
+              /* Check for overflow */
+
+              if (accum > limit || (accum == limit && value > last_digit))
+                {
+                  set_errno(ERANGE);
+                  accum = UINTMAX_MAX;
+                  overflow = true;
+                  break;
+                }
+
+              accum = accum * base + value;
+              nptr++;
+            }
+
+          /* Consume any remaining digits after overflow */
+
+          while (lib_isbasedigit(*nptr, base, &value))
+            {
+              nptr++;
+            }
+
+          if (sign == '-' && !overflow)
+            {
+              accum = (~accum) + 1;
             }
         }
+    }
 
-      /* Return the final pointer to the unused value */
+  /* Return the final pointer to the unused value */
 
-      if (endptr)
-        {
-          *endptr = (FAR char *)nptr;
-        }
+  if (endptr)
+    {
+      *endptr = (FAR char *)(value == -1 ? origin : nptr);
     }
 
   return accum;

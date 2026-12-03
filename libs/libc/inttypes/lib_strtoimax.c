@@ -33,9 +33,7 @@
 
 #include "libc.h"
 
-/* Current implementation depends on strtoull() and, hence, is only
- * available if long long types are supported.
- */
+/* Current implementation depends on strtoumax(). */
 
 /****************************************************************************
  * Public Functions
@@ -45,8 +43,8 @@
  * Name: strtoimax
  *
  * Description:
- *   The strtoimax() function  converts the initial part of the string in
- *   nptr to a intmax_t integer value according to the given base, which
+ *   The strtoimax() function converts the initial part of the string in
+ *   nptr to an intmax_t integer value according to the given base, which
  *   must be between 2 and 36 inclusive, or be the special value 0.
  *
  * Returned Value:
@@ -61,53 +59,56 @@
 
 intmax_t strtoimax(FAR const char *nptr, FAR char **endptr, int base)
 {
-  uintmax_t accum = 0;
-  bool negate = false;
+  intmax_t retval = 0;
+  char sign = 0;
 
   if (nptr)
     {
+      int saved_errno = get_errno();
+
+      /* Get the unsigned value */
+
+      set_errno(0);
+      retval = (intmax_t)strtoumax(nptr, endptr, base);
+
       /* Skip leading spaces */
 
       lib_skipspace(&nptr);
 
       /* Check for leading + or - */
 
-      if (*nptr == '-')
+      if (*nptr == '-' || *nptr == '+')
         {
-          negate = true;
-          nptr++;
-        }
-      else if (*nptr == '+')
-        {
+          sign = *nptr;
           nptr++;
         }
 
-      /* Get the unsigned value */
+      /* Check for overflow */
 
-      accum = strtoull(nptr, endptr, base);
-
-      /* Correct the sign of the result and check for overflow */
-
-      if (negate)
+      if (get_errno() == ERANGE)
         {
-          const uintmax_t limit = ((uintmax_t)-(INTMAX_MIN + 1)) + 1;
-
-          if (accum > limit)
-            {
-              set_errno(ERANGE);
-              return INTMAX_MIN;
-            }
-
-          return (accum == limit) ? INTMAX_MIN : -(intmax_t)accum;
+          retval = (sign == '-') ? INTMAX_MIN : INTMAX_MAX;
         }
-
-      if (accum > INTMAX_MAX)
+      else if (sign == '-' && retval > 0)
         {
           set_errno(ERANGE);
-          return INTMAX_MAX;
+          retval = INTMAX_MIN;
+        }
+      else if (sign != '-' && retval < 0)
+        {
+          set_errno(ERANGE);
+          retval = INTMAX_MAX;
+        }
+      else if (get_errno() == 0)
+        {
+          set_errno(saved_errno);
         }
     }
+  else if (endptr)
+    {
+      *endptr = NULL;
+    }
 
-  return (intmax_t)accum;
+  return retval;
 }
 
