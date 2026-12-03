@@ -26,6 +26,10 @@
 
 #include <nuttx/streams.h>
 
+#if defined(CONFIG_LIBC_PRINT_EXTENSION) && defined(CONFIG_LIBC_FLOATINGPOINT)
+#  include <fixedmath.h>
+#endif
+
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
@@ -55,6 +59,14 @@
 #define NO_MOD  0
 #define L_MOD   1
 #define LL_MOD  2
+
+/* %pq in a binary format (lib_bscanf()): a b16_t member, read as a real.
+ * It is above L_MOD, so the text is converted as a double if there is one.
+ */
+
+#if defined(CONFIG_LIBC_PRINT_EXTENSION) && defined(CONFIG_LIBC_FLOATINGPOINT)
+#  define B16_MOD 3
+#endif
 
 /* Support special access to CODE-space strings for Harvard architectures */
 
@@ -90,6 +102,54 @@ union vabuf_u
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: vscanf_tob16
+ *
+ * Description:
+ *   Store the b16_t nearest to value (ties away from zero), saturated at
+ *   the b16_t limits.  The member may be in a packed structure.  With
+ *   CONFIG_HAVE_DOUBLE the value and the rounding are in double, so the
+ *   result is the nearest b16_t over the whole range.  Without it they are
+ *   in float, whose 24-bit mantissa makes the result exact only below 256.
+ *
+ ****************************************************************************/
+
+#ifdef B16_MOD
+#  ifdef CONFIG_HAVE_DOUBLE
+static void vscanf_tob16(FAR b16_t *pb16, double value)
+#  else
+static void vscanf_tob16(FAR b16_t *pb16, float value)
+#  endif
+{
+  b16_t b16;
+
+  value *= 65536;
+  if (value < 0)
+    {
+      value -= 0.5;
+    }
+  else
+    {
+      value += 0.5;
+    }
+
+  if (value >= 2147483648.0)
+    {
+      b16 = b16MAX;
+    }
+  else if (value <= -2147483648.0)
+    {
+      b16 = (b16_t)b16MIN;
+    }
+  else
+    {
+      b16 = (b16_t)value;
+    }
+
+  memcpy(pb16, &b16, sizeof(b16));
+}
+#endif
 
 /****************************************************************************
  * Name:  findscanset
@@ -389,6 +449,18 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                   fmt--;
                 }
             }
+
+#ifdef B16_MOD
+          /* %pq in a binary format: a b16_t member, see the conversion of
+           * a real below.  sscanf() keeps the standard %p.
+           */
+
+          if (!varg && fmt_char(fmt) == 'p' && *(fmt + 1) == 'q')
+            {
+              modifier = B16_MOD;
+              fmt++;
+            }
+#endif
 
           /* Process %s: String conversion */
 
@@ -949,7 +1021,11 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
            * conversions.
            */
 
-          else if (strchr("aAfFeEgG", fmt_char(fmt)) != NULL)
+          else if (strchr("aAfFeEgG", fmt_char(fmt)) != NULL
+#  ifdef B16_MOD
+                   || modifier == B16_MOD
+#  endif
+                  )
             {
 #ifdef CONFIG_HAVE_LONG_DOUBLE
               FAR long double *pld = NULL;
@@ -963,6 +1039,10 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
               FAR float *pf = NULL;
 #endif
 
+#ifdef B16_MOD
+              FAR b16_t *pb16 = NULL;
+#endif
+
               /* Get a pointer to the double value.  We need to do this even
                * if we have reached the end of the input data in order to
                * update the 'ap' variable.
@@ -974,6 +1054,13 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                    * double.
                    */
 
+#ifdef B16_MOD
+                  if (modifier == B16_MOD)
+                    {
+                      pb16 = next_arg(varg, vabuf, FAR b16_t *);
+                    }
+                  else
+#endif
 #ifdef CONFIG_HAVE_LONG_DOUBLE
                   if (modifier == LL_MOD)
                     {
@@ -1020,10 +1107,10 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                   long double ldvalue;
 #  endif
 #  ifdef CONFIG_HAVE_DOUBLE
-                  double dvalue;
+                  double dvalue = 0.0;
 #  endif
 #  ifdef CONFIG_HAVE_FLOAT
-                  float fvalue;
+                  float fvalue = 0.0f;
 #  endif
                   /* Was a fieldwidth specified? */
 
@@ -1159,6 +1246,19 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
                        * or a double.
                        */
 
+#  ifdef B16_MOD
+                      if (modifier == B16_MOD)
+                        {
+                          /* Return the b16_t value */
+
+#    ifdef CONFIG_HAVE_DOUBLE
+                          vscanf_tob16(pb16, dvalue);
+#    else
+                          vscanf_tob16(pb16, fvalue);
+#    endif
+                        }
+                      else
+#  endif
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
                       if (modifier == LL_MOD)
                         {
