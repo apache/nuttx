@@ -128,7 +128,7 @@ config DRIVERS_NOTERAM_TEXT_DUMP
 	default y
 	---help---
 		Enable human-readable text dump via read(). When disabled, only
-		binary mode (NOTERAM_MODE_READ_BINARY) is available, saving code
+		binary mode (NOTE_MODE_READ_BINARY) is available, saving code
 		size.
 
 endif # DRIVERS_NOTERAM
