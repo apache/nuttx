@@ -1271,21 +1271,21 @@ static int lan91c111_ioctl(FAR struct net_driver_s *dev, int cmd,
 
   switch (cmd)
     {
-    case SIOCGMIIPHY: /* Get MII PHY address */
-      req->phy_id = 0;
-      break;
+      case SIOCGMIIPHY: /* Get MII PHY address */
+        req->phy_id = 0;
+        break;
 
-    case SIOCGMIIREG: /* Get register from MII PHY */
-      req->val_out = getphy(priv, req->reg_num);
-      break;
+      case SIOCGMIIREG: /* Get register from MII PHY */
+        req->val_out = getphy(priv, req->reg_num);
+        break;
 
-    case SIOCSMIIREG: /* Set register in MII PHY */
-      putphy(priv, req->reg_num, req->val_in);
-      break;
+      case SIOCSMIIREG: /* Set register in MII PHY */
+        putphy(priv, req->reg_num, req->val_in);
+        break;
 
-    default:
-      nerr("ERROR: Unrecognized IOCTL command: %d\n", command);
-      ret = -ENOTTY; /* Special return value for this case */
+      default:
+        nerr("ERROR: Unrecognized IOCTL command: %d\n", cmd);
+        ret = -ENOTTY; /* Special return value for this case */
     }
 
   netdev_unlock(dev);
