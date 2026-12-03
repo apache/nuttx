@@ -137,8 +137,8 @@ per-task allocations, and with any of the ``CONFIG_MM_RECORD_*`` options
 These diagnostics cover static initial storage, dynamically allocated
 initial storage, expansion chunks and interrupt-reserved storage. The
 initial and expansion chunks may have different sizes. Stack traces
-additionally require ``CONFIG_MM_RECORD_STACK > 0`` and recording enabled
-for the pool.
+additionally require ``CONFIG_MM_RECORD_STACK`` (the depth is
+``CONFIG_LIBC_BACKTRACE_DEPTH``) and recording enabled for the pool.
 
 Granule Allocator
 -----------------
