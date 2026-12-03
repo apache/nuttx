@@ -48,6 +48,9 @@
 
 #include <assert.h>
 #include <errno.h>
+#ifdef CONFIG_LIBC_PRINT_EXTENSION
+#  include <fixedmath.h>
+#endif
 #include <limits.h>
 #include <string.h>
 #include <wchar.h>
@@ -892,6 +895,131 @@ static size_t vsprintf_float(FAR struct lib_outstream_s *stream,
 #endif
 
   return vsprintf_putfloat(stream, &dtoa, ndigs, flags, width, prec);
+}
+#endif
+
+#ifdef CONFIG_LIBC_PRINT_EXTENSION
+/* Print a b16_t (Q16.16) value for %pq, like %f: same flags, width and
+ * precision, and the same default precision of 6.  Without floating point
+ * the value is converted exactly with integer arithmetic (a b16_t has at
+ * most 16 fraction digits) and rounded to nearest, ties to even.
+ */
+
+static noinline_function size_t
+vsprintf_b16(FAR struct lib_outstream_s *stream, b16_t value,
+             uint16_t flags, int width, int prec)
+{
+#ifdef CONFIG_LIBC_FLOATINGPOINT
+  return vsprintf_float(stream, b16tod(value), flags, width, prec, 'f');
+#else
+  size_t total_len = 0;
+  char ibuf[6];         /* Integer digits, reversed: at most 32768 */
+  char fbuf[16];        /* Fraction digits, exact after 16 */
+  unsigned int len;
+  uint32_t ip;
+  uint32_t r;
+  int nfrac;            /* Fraction digits in fbuf */
+  int ilen;
+  int i;
+  char sign = 0;
+
+  if ((flags & FL_PREC) == 0)
+    {
+      prec = 6;
+    }
+
+  r = value < 0 ? -(uint32_t)value : (uint32_t)value;
+  ip = r >> 16;
+  r &= 0xffff;
+
+  if (value < 0)
+    {
+      sign = '-';
+    }
+  else if ((flags & FL_PLUS) != 0)
+    {
+      sign = '+';
+    }
+  else if ((flags & FL_SPACE) != 0)
+    {
+      sign = ' ';
+    }
+
+  nfrac = MIN(prec, (int)sizeof(fbuf));
+  for (i = 0; i < nfrac; i++)
+    {
+      r *= 10;
+      fbuf[i] = '0' + (r >> 16);
+      r &= 0xffff;
+    }
+
+  /* r is the exact rest, in units of 2^-16 of the last digit */
+
+  if (r > 0x8000 ||
+      (r == 0x8000 && ((nfrac > 0 ? fbuf[nfrac - 1] - '0' : ip) & 1)))
+    {
+      for (i = nfrac - 1; i >= 0 && fbuf[i] == '9'; i--)
+        {
+          fbuf[i] = '0';
+        }
+
+      if (i >= 0)
+        {
+          fbuf[i]++;
+        }
+      else
+        {
+          ip++;
+        }
+    }
+
+  ilen = 0;
+  do
+    {
+      ibuf[ilen++] = '0' + ip % 10;
+      ip /= 10;
+    }
+  while (ip != 0);
+
+  len = (sign != 0) + ilen + (unsigned int)prec;
+  if (prec > 0 || (flags & FL_ALT_FORM) != 0)
+    {
+      len++;
+    }
+
+  width = (unsigned int)width > len ? width - len : 0;
+  if ((flags & (FL_LPAD | FL_ZFILL)) == 0)
+    {
+      stream_repeat(' ', width, stream);
+      width = 0;
+    }
+
+  if (sign != 0)
+    {
+      stream_putc(sign, stream);
+    }
+
+  if ((flags & FL_LPAD) == 0)
+    {
+      stream_repeat('0', width, stream);
+      width = 0;
+    }
+
+  while (ilen > 0)
+    {
+      stream_putc(ibuf[--ilen], stream);
+    }
+
+  if (prec > 0 || (flags & FL_ALT_FORM) != 0)
+    {
+      stream_putc('.', stream);
+    }
+
+  stream_puts(fbuf, nfrac, stream);
+  stream_repeat('0', prec - nfrac, stream);
+  stream_repeat(' ', width, stream);
+  return total_len;
+#endif
 }
 #endif
 
@@ -1981,6 +2109,9 @@ str_lpad:
         {
           int base;
           ultoa_uint_t x;
+#ifdef CONFIG_LIBC_PRINT_EXTENSION
+          uint16_t xflags = flags; /* %pq takes the flags of %f */
+#endif
 
           if ((flags & FL_LONG) != 0 && (flags & FL_REPD_TYPE) != 0)
             {
@@ -2069,6 +2200,24 @@ str_lpad:
 
                         total_len += lib_bsprintf(stream, vaf->fmt,
                                                   vaf->va);
+                        continue;
+                      }
+
+                    case 'q':
+                      {
+                        b16_t value;
+
+                        if (x == 0)
+                          {
+                            break;
+                          }
+
+                        /* The b16_t may be in a packed structure */
+
+                        memcpy(&value, (FAR const void *)(uintptr_t)x,
+                               sizeof(value));
+                        total_len += vsprintf_b16(stream, value, xflags,
+                                                  width, prec);
                         continue;
                       }
 
