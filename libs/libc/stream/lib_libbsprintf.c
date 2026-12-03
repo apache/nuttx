@@ -26,6 +26,10 @@
 
 #include <nuttx/streams.h>
 
+#ifdef CONFIG_LIBC_PRINT_EXTENSION
+#  include <fixedmath.h>
+#endif
+
 #include <string.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -188,6 +192,19 @@ int lib_bsprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
           ret += lib_sprintf(s, fmtstr, var->s);
           infmt = false;
         }
+#ifdef CONFIG_LIBC_PRINT_EXTENSION
+      else if (c == 'p' && *fmt == 'q')
+        {
+          /* %pq: a b16_t member, printed by the %pq extension from its
+           * address, as the structure may be packed.
+           */
+
+          fmtstr[len++] = *fmt++;
+          offset += sizeof(b16_t);
+          ret += lib_sprintf(s, fmtstr, var);
+          infmt = false;
+        }
+#endif
       else if (c == 'p')
         {
           offset += sizeof(var->p);
