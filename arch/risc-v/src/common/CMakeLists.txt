@@ -134,6 +134,10 @@ if(CONFIG_ARCH_ADDRENV)
        riscv_addrenv_pgmap.c)
 endif()
 
+if(CONFIG_ARCH_RV_ISA_ZICBOM)
+  list(APPEND SRCS riscv_cache.c)
+endif()
+
 if(CONFIG_RISCV_PERCPU_SCRATCH)
   list(APPEND SRCS riscv_percpu.c)
 endif()

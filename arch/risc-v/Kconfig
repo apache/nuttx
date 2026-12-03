@@ -669,6 +669,30 @@ config ARCH_RV_MACHINE_ISA_1_13
 		This version defined hardware error and software check exception codes,
 		which extend the range of exception codes from 0 ~ 15 to 0 ~ 19.
 
+config ARCH_RV_ISA_ZICBOM
+	bool "Zicbom cache-block management extension"
+	default n
+	depends on !ARCH_CHIP_LITEX && !ARCH_CHIP_EIC7700X
+	select ARCH_DCACHE
+	---help---
+		Implement the D-cache maintenance operations (up_clean_dcache(),
+		up_invalidate_dcache() and up_flush_dcache()) with the cbo.clean,
+		cbo.inval and cbo.flush instructions of the Zicbom extension, and
+		add zicbom to -march.  LiteX and EIC7700X have their own cache
+		operations.
+
+		In S-mode the SBI must enable these instructions in menvcfg
+		(OpenSBI does when the hart implements Zicbom).
+
+config ARCH_RV_ZICBOM_BLOCK_SIZE
+	int "Zicbom cache block size"
+	default 64
+	depends on ARCH_RV_ISA_ZICBOM
+	---help---
+		Size in bytes of the cache block the Zicbom instructions operate
+		on (the "riscv,cbom-block-size" of the hart).  Must be a power of
+		two.
+
 config ARCH_RV_ISA_ZICSR_ZIFENCEI
 	bool "Enable Zicsr and Zifencei extensions (GCC >= 12.1.0.)"
 	default y
