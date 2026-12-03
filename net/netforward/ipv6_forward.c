@@ -491,13 +491,64 @@ errout:
   return ret;
 }
 
+#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+/* The devices to forward to are collected under the list lock and used after
+ * it is released: a device lock must not be taken while the list lock is
+ * held, because the receive path takes them in the opposite order.  The
+ * devices are collected in batches so that no memory has to be allocated.
+ */
+
+#define IPV6_FWD_BATCH 8
+
+struct ipv6_fwdbatch_s
+{
+  FAR struct net_driver_s *fwd[IPV6_FWD_BATCH];
+  unsigned int skip;                   /* Devices handled by earlier batches */
+  unsigned int idx;                    /* Devices visited in this pass */
+  unsigned int n;                      /* Devices collected in this pass */
+};
+
+/****************************************************************************
+ * Name: ipv6_forward_collect
+ *
+ * Description:
+ *   This function is a callback from netdev_foreach, called with the list
+ *   lock held.  It only records the device.
+ *
+ * Returned Value:
+ *   Zero to continue the enumeration, one when the batch is full.
+ *
+ ****************************************************************************/
+
+static int ipv6_forward_collect(FAR struct net_driver_s *fwddev,
+                                FAR void *arg)
+{
+  FAR struct ipv6_fwdbatch_s *batch = arg;
+
+  if (batch->idx < batch->skip)
+    {
+      batch->idx++;
+      return 0;
+    }
+
+  if (batch->n == IPV6_FWD_BATCH)
+    {
+      return 1;
+    }
+
+  batch->idx++;
+  batch->fwd[batch->n++] = fwddev;
+  return 0;
+}
+#endif
+
 /****************************************************************************
  * Name: ipv6_forward_callback
  *
  * Description:
- *   This function is a callback from netdev_foreach.  It implements the
- *   the broadcast forwarding action for each network device (other than, of
- *   course, the device that received the packet).
+ *   This function implements the broadcast forwarding action for each
+ *   network device (other than, of course, the device that received the
+ *   packet).  It is called with the list lock released.
  *
  * Input Parameters:
  *   dev   - The device on which the packet was received and which contains
@@ -826,11 +877,37 @@ void ipv6_forward_broadcast(FAR struct net_driver_s *dev,
 
   if (ipv6->ttl > 1)
     {
+      FAR struct ipv6_fwdbatch_s batch;
+      unsigned int i;
+      bool more;
+
       /* Forward the broadcast/multicast packet to all devices except,
        * of course, the device that received the packet.
        */
 
-      netdev_foreach(ipv6_forward_callback, dev);
+      batch.skip = 0;
+
+      do
+        {
+          batch.idx = 0;
+          batch.n   = 0;
+          more      = netdev_foreach(ipv6_forward_collect, &batch) != 0;
+
+          /* The list lock is released here.  Forwarding takes the lock of
+           * the outgoing device and must not hold the list lock.
+           */
+
+          batch.skip = batch.idx;
+
+          for (i = 0; i < batch.n; i++)
+            {
+              if (ipv6_forward_callback(batch.fwd[i], dev) != 0)
+                {
+                  return;
+                }
+            }
+        }
+      while (more);
     }
 }
 #endif
