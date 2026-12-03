@@ -131,6 +131,14 @@ struct phy_device_s
   FAR const struct phy_driver_s *drv;
   FAR struct netdev_lowerhalf_s *lower;
 
+  /* Optional MAC callback, called from the state machine work after a link
+   * change and before the carrier notification, without phydev->lock held.
+   * The MAC reads link, speed and duplex under phydev->lock and applies
+   * them to its hardware.
+   */
+
+  CODE void (*adjust_link)(FAR struct phy_device_s *phydev);
+
   /* Link state */
 
   bool     c45;
