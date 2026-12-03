@@ -43,6 +43,7 @@
 #include <netinet/if_ether.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/irq.h>
 #include <nuttx/mutex.h>
 #include <nuttx/queue.h>
@@ -3434,6 +3435,76 @@ static void stm32_phyregdump(struct stm32_ethmac_s *priv)
 #endif
 
 /****************************************************************************
+ * Function: stm32_phylib_adjust_link
+ *
+ * Description:
+ *   PHYLIB link change callback: apply the new speed and duplex mode to
+ *   the MAC.
+ *
+ * Parameters:
+ *   phydev - The PHY device
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_PHYLIB
+static void stm32_phylib_adjust_link(struct phy_device_s *phydev)
+{
+  struct stm32_ethmac_s *priv =
+    container_of(phydev->lower, struct stm32_ethmac_s, dev);
+  uint32_t regval;
+  uint32_t speed;
+  bool fduplex;
+  bool link;
+
+  nxmutex_lock(&phydev->lock);
+  link    = phydev->link;
+  speed   = phydev->speed;
+  fduplex = phydev->duplex == DUPLEX_FULL;
+  nxmutex_unlock(&phydev->lock);
+
+  /* ifup programs the MAC itself */
+
+  if (!priv->ifup)
+    {
+      return;
+    }
+
+  /* Stop the MAC while the link is down, and restart it with the new
+   * speed and duplex mode when the link comes back.
+   */
+
+  regval  = stm32_getreg(STM32_ETH_MACCR);
+  regval &= ~(ETH_MACCR_TE | ETH_MACCR_RE | ETH_MACCR_DM | ETH_MACCR_FES);
+#ifdef CONFIG_STM32_HAVE_ETH_RGMII
+  regval &= ~ETH_MACCR_PS;
+#endif
+
+  if (link)
+    {
+      regval |= ETH_MACCR_TE | ETH_MACCR_RE;
+
+      if (fduplex)
+        {
+          regval |= ETH_MACCR_DM;
+        }
+
+      if (speed == 100)
+        {
+          regval |= ETH_MACCR_FES;
+        }
+
+#ifdef CONFIG_STM32_HAVE_ETH_RGMII
+      if (speed != 1000)
+        {
+          regval |= ETH_MACCR_PS;
+        }
+#endif
+    }
+
+  stm32_putreg(regval, STM32_ETH_MACCR);
+}
+
+/****************************************************************************
  * Function: stm32_phylib_init
  *
  * Description:
@@ -3450,7 +3521,6 @@ static void stm32_phyregdump(struct stm32_ethmac_s *priv)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_PHYLIB
 static int stm32_phylib_init(struct stm32_ethmac_s *priv)
 {
   struct phy_device_s *phydev = priv->phydev;
@@ -3469,15 +3539,16 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
           return -ENODEV;
         }
 
-      phydev->interface = BOARD_ETH_PHY_INTERFACE;
-      priv->phydev = phydev;
+      phydev->interface   = BOARD_ETH_PHY_INTERFACE;
+      phydev->adjust_link = stm32_phylib_adjust_link;
+      priv->phydev        = phydev;
     }
 
   /* The PHY device is never freed.  A failed connect or start is retried
    * on the next ifup, -EBUSY means that the step was already done.
    */
 
-  ret = phy_connect(phydev, NULL);
+  ret = phy_connect(phydev, &priv->dev);
   if (ret < 0 && ret != -EBUSY)
     {
       nerr("ERROR: Failed to connect the PHY: %d\n", ret);
