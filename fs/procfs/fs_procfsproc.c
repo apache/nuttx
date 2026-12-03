@@ -100,6 +100,8 @@ enum proc_node_e
   PROC_HEAP_CHECK,                    /* Task heap check flag */
 #endif
   PROC_STACK,                         /* Task stack info */
+  PROC_FD,                            /* Directory of the descriptors */
+  PROC_FDLINK,                        /* One descriptor: a link */
   PROC_GROUP,                         /* Group directory */
   PROC_GROUP_STATUS,                  /* Task group status */
   PROC_GROUP_FD                       /* Group file descriptors */
@@ -137,6 +139,7 @@ struct proc_dir_s
   struct procfs_dir_priv_s base;      /* Base directory private data */
   FAR const struct proc_node_s *node; /* Directory node description */
   pid_t pid;                          /* ID of task/thread for attributes */
+  int fdnext;                         /* fd/: the next descriptor to look at */
 };
 
 /* This structure used with the env_foreach() callback */
@@ -313,6 +316,20 @@ static const struct proc_node_s g_stack =
   "stack",        "stack",   PROC_STACK,        DTYPE_FILE        /* Task stack info */
 };
 
+static const struct proc_node_s g_fd =
+{
+  "fd",           "fd",      PROC_FD,           DTYPE_DIRECTORY   /* Open file descriptors */
+};
+
+/* An entry of the fd directory, "fd/<n>": proc_findnode() gives it for the
+ * number of a descriptor (proc_fdnum()).  It is not in g_nodeinfo.
+ */
+
+static const struct proc_node_s g_fdlink =
+{
+  "fd/",          "",        PROC_FDLINK,       DTYPE_LINK        /* One open file descriptor */
+};
+
 static const struct proc_node_s g_group =
 {
   "group",        "group",   PROC_GROUP,        DTYPE_DIRECTORY   /* Group directory */
@@ -355,6 +372,7 @@ static FAR const struct proc_node_s * const g_nodeinfo[] =
   &g_heapcheck,    /* Task heap check flag */
 #endif
   &g_stack,        /* Task stack info */
+  &g_fd,           /* Open file descriptors */
   &g_group,        /* Group directory */
   &g_groupstatus,  /* Task group status */
   &g_groupfd       /* Group file descriptors */
@@ -384,6 +402,7 @@ static const struct proc_node_s * const g_level0info[] =
   &g_heapcheck,    /* Task heap check flag */
 #endif
   &g_stack,        /* Task stack info */
+  &g_fd,           /* Open file descriptors */
   &g_group,        /* Group directory */
 };
 #define PROC_NLEVEL0NODES (sizeof(g_level0info)/sizeof(FAR const struct proc_node_s * const))
@@ -413,6 +432,79 @@ static FAR const char * const g_ttypenames[4] =
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: proc_fdnum
+ *
+ * Description:
+ *   Return the descriptor number of an entry name of the fd directory: a
+ *   decimal number without a leading zero, as the names that readdir()
+ *   gives.  Return -1 if the name is not such a number.  strtoul() is not
+ *   used: it also takes "+5", " 5" and "05", which are not entries.
+ *
+ ****************************************************************************/
+
+static int proc_fdnum(FAR const char *name)
+{
+  int fd = 0;
+
+  if (*name < '0' || *name > '9' || (name[0] == '0' && name[1] != '\0'))
+    {
+      return -1;
+    }
+
+  for (; *name != '\0'; name++)
+    {
+      if (*name < '0' || *name > '9' || fd > (INT_MAX - (*name - '0')) / 10)
+        {
+          return -1;
+        }
+
+      fd = fd * 10 + (*name - '0');
+    }
+
+  return fd;
+}
+
+/****************************************************************************
+ * Name: proc_fdget
+ *
+ * Description:
+ *   Take a reference to the open file of descriptor fd of the task pid.
+ *   The task is looked up in the critical section; the file is used after
+ *   it with its reference (the caller calls file_put()).  Return -ENOENT
+ *   if fd is after the end of the descriptor table (or the task is gone),
+ *   -EBADF if fd is in the table but not open.
+ *
+ ****************************************************************************/
+
+static int proc_fdget(pid_t pid, int fd, FAR struct file **filep)
+{
+  FAR struct tcb_s *tcb;
+  FAR struct fd *fdp;
+  irqstate_t flags;
+  int ret = -ENOENT;
+
+  if (fd < 0)
+    {
+      return -ENOENT;
+    }
+
+  flags = enter_critical_section();
+  tcb = nxsched_get_tcb(pid);
+  if (tcb != NULL && tcb->group != NULL &&
+      fd < fdlist_count(&tcb->group->tg_fdlist))
+    {
+      ret = fdlist_get2(&tcb->group->tg_fdlist, fd, filep, &fdp);
+      if (ret < 0)
+        {
+          ret = -EBADF;
+        }
+    }
+
+  leave_critical_section(flags);
+  return ret;
+}
+
+/****************************************************************************
  * Name: proc_findnode
  ****************************************************************************/
 
@@ -433,6 +525,13 @@ static FAR const struct proc_node_s *proc_findnode(FAR const char *relpath)
         {
           return g_nodeinfo[i];
         }
+    }
+
+  /* An entry of the fd directory: "fd/" and the number of a descriptor */
+
+  if (strncmp(relpath, "fd/", 3) == 0 && proc_fdnum(relpath + 3) >= 0)
+    {
+      return &g_fdlink;
     }
 
   /* Not found */
@@ -2011,10 +2110,12 @@ static int proc_opendir(FAR const char *relpath,
           return -ENOTDIR;
         }
 
-      /* This is a second level directory */
+      /* This is a second level directory.  The entries of the fd directory
+       * come from the descriptor table at each readdir() (proc_readfd()).
+       */
 
       procdir->base.level    = 2;
-      procdir->base.nentries = PROC_NGROUPNODES;
+      procdir->base.nentries = node->node == PROC_FD ? 0 : PROC_NGROUPNODES;
       procdir->node          = node;
     }
   else
@@ -2046,6 +2147,51 @@ static int proc_closedir(FAR struct fs_dirent_s *dir)
 }
 
 /****************************************************************************
+ * Name: proc_readfd
+ *
+ * Description:
+ *   Read the next entry of the fd directory: the next open descriptor
+ *   of the process, from the table as it is now.  A descriptor that the
+ *   process opens or closes during the listing can be in it or not, as on
+ *   other systems.
+ *
+ ****************************************************************************/
+
+static int proc_readfd(FAR struct proc_dir_s *procdir,
+                       FAR struct dirent *entry)
+{
+  FAR struct file *filep;
+  int ret;
+  int fd;
+
+  /* Each descriptor is looked up in its own critical section with a
+   * reference to its file (proc_fdget()); file_put() comes after it.
+   * A descriptor that is not open is skipped.
+   */
+
+  for (fd = procdir->fdnext; ; fd++)
+    {
+      ret = proc_fdget(procdir->pid, fd, &filep);
+      if (ret == -ENOENT)
+        {
+          procdir->fdnext = fd;
+          return -ENOENT;
+        }
+
+      if (ret >= 0)
+        {
+          file_put(filep);
+          break;
+        }
+    }
+
+  entry->d_type = DTYPE_LINK;
+  snprintf(entry->d_name, sizeof(entry->d_name), "%d", fd);
+  procdir->fdnext = fd + 1;
+  return OK;
+}
+
+/****************************************************************************
  * Name: proc_readdir
  *
  * Description: Read the next directory entry
@@ -2064,6 +2210,11 @@ static int proc_readdir(FAR struct fs_dirent_s *dir,
 
   DEBUGASSERT(dir != NULL);
   procdir = (FAR struct proc_dir_s *)dir;
+
+  if (procdir->node->node == PROC_FD)
+    {
+      return proc_readfd(procdir, entry);
+    }
 
   /* Have we reached the end of the directory */
 
@@ -2146,6 +2297,7 @@ static int proc_rewinddir(struct fs_dirent_s *dir)
   priv = (FAR struct proc_dir_s *)dir;
 
   priv->base.index = 0;
+  priv->fdnext     = 0;
   return OK;
 }
 
@@ -2270,6 +2422,34 @@ static int proc_stat(const char *relpath, struct stat *buf)
       if (node->dtype == DTYPE_FILE)
         {
           buf->st_mode = S_IFREG | S_IROTH | S_IRGRP | S_IRUSR;
+        }
+      else if (node->node == PROC_FDLINK)
+        {
+          FAR struct file *filep;
+          int ret;
+
+          /* A link of the fd directory: it exists while the descriptor is
+           * open.  Its mode shows the access mode of the descriptor.
+           */
+
+          ret = proc_fdget(pid, proc_fdnum(ptr + 3), &filep);
+          if (ret < 0)
+            {
+              return -ENOENT;
+            }
+
+          buf->st_mode = S_IFLNK | S_IXUSR;
+          if ((filep->f_oflags & O_ACCMODE) != O_WRONLY)
+            {
+              buf->st_mode |= S_IRUSR;
+            }
+
+          if ((filep->f_oflags & O_ACCMODE) != O_RDONLY)
+            {
+              buf->st_mode |= S_IWUSR;
+            }
+
+          file_put(filep);
         }
       else
         {
