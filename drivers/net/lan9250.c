@@ -38,7 +38,6 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
-#include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/clock.h>
 #include <nuttx/net/net.h>
@@ -215,7 +214,6 @@ struct lan9250_driver_s
 
   uint32_t            pktbuf[LAN9250_PKTBUF_SIZE / 4];
 
-  struct wdog_s       txtout_timer;   /* TX timeout timer */
   struct work_s       txtout_work;    /* Tx timeout work */
   struct work_s       txpoll_work;    /* TX poll work */
   struct work_s       irq_work;       /* Interrupt work */
@@ -302,10 +300,6 @@ static void lan9250_phy_isr(FAR struct lan9250_driver_s *priv);
 static void lan9250_txavailable_isr(FAR struct lan9250_driver_s *priv);
 static void lan9250_rxdone_isr(FAR struct lan9250_driver_s *priv);
 static int  lan9250_interrupt(int irq, FAR void *context, FAR void *arg);
-
-/* Watchdog timer expirations */
-
-static void lan9250_txtout_timercb(wdparm_t arg);
 
 /* Driver worker */
 
@@ -1481,8 +1475,8 @@ static int lan9250_transmit(FAR struct lan9250_driver_s *priv)
            * when free data space is not enough.
            */
 
-          wd_start(&priv->txtout_timer, LAN9250_TX_TIMEOUT,
-                  lan9250_txtout_timercb, (wdparm_t)priv);
+          work_queue(LAN9250_WORK, &priv->txtout_work,
+                     lan9250_txtout_worker, priv, LAN9250_TX_TIMEOUT);
         }
     }
   else
@@ -1636,7 +1630,7 @@ static void lan9250_txavailable_isr(FAR struct lan9250_driver_s *priv)
 
   /* If no further xmits are pending, then cancel the TX timeout */
 
-  wd_cancel(&priv->txtout_timer);
+  work_cancel(LAN9250_WORK, &priv->txtout_work);
 
   /* Then poll the network for new XMIT data */
 
@@ -2141,45 +2135,6 @@ static void lan9250_txtout_worker(FAR void *arg)
 }
 
 /****************************************************************************
- * Name: lan9250_txtout_timercb
- *
- * Description:
- *   Our TX watchdog timed out.  Called from the timer interrupt handler.
- *   The last TX never completed.  Perform work on the worker thread.
- *
- * Input Parameters:
- *   arg  - The argument
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static void lan9250_txtout_timercb(wdparm_t arg)
-{
-  FAR struct lan9250_driver_s *priv = (FAR struct lan9250_driver_s *)arg;
-  int ret;
-
-  /* In complex environments, we cannot do SPI transfers from the timeout
-   * handler because semaphores are probably used to lock the SPI bus.  In
-   * this case, we will defer processing to the worker thread.  This is also
-   * much kinder in the use of system resources and is, therefore, probably
-   * a good thing to do in any event.
-   */
-
-  DEBUGASSERT(priv && work_available(&priv->txtout_work));
-
-  /* Notice that Tx timeout watchdog is not active so further Tx timeouts
-   * can occur until we restart the Tx timeout watchdog.
-   */
-
-  ret = work_queue(LAN9250_WORK, &priv->txtout_work,
-                   lan9250_txtout_worker, priv, 0);
-  DEBUGASSERT(ret == OK);
-  UNUSED(ret);
-}
-
-/****************************************************************************
  * Name: lan9250_ifup
  *
  * Description:
@@ -2291,7 +2246,7 @@ static int lan9250_ifdown(FAR struct net_driver_s *dev)
 
   /* Cancel the TX timeout timers */
 
-  wd_cancel(&priv->txtout_timer);
+  work_cancel(LAN9250_WORK, &priv->txtout_work);
 
   IFF_CLR_UP(priv->dev.d_flags);
   leave_critical_section(flags);
