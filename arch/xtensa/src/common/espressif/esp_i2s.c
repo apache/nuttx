@@ -953,17 +953,16 @@ static int i2s_rxdma_start(struct esp_i2s_s *priv)
 
 #ifdef CONFIG_ARCH_CHIP_ESP32S3
 
-  /* rx_eof_num: on ESP32-S3 with GDMA, the I2S peripheral has an internal
-   * RX bit counter.  When it reaches (RX_BITS_MOD+1)*(RX_EOF_NUM+1) bits,
-   * it signals SUC_EOF to the GDMA.  So RX_EOF_NUM is a *sample count*,
-   * not a byte count.  Convert buffer bytes → sample count:
-   *   eof_samples = (nbytes * 8 / data_width) - 1
-   * Max value is 12-bit (4095).
+  /* rx_eof_num: on ESP32-S3 with GDMA, RX_EOF_NUM controls when the
+   * peripheral asserts SUC_EOF.  In this driver's slot/data-width
+   * configuration it advances once per DMA byte transferred, so set it to
+   * eof_nbytes - 1 to fill the whole descriptor before EOF.  The register
+   * is 12-bit, hence the 4095 clamp below.
    */
 
   eof_nbytes = MIN(bfcontainer->nbytes, ESPRESSIF_DMA_BUFLEN_MAX);
 
-  eof_samples = (eof_nbytes * 8) / priv->data_width - 1;
+  eof_samples = eof_nbytes - 1;
   if (eof_samples > 4095)
     {
       eof_samples = 4095;
@@ -1905,6 +1904,14 @@ static void i2s_configure(struct esp_i2s_s *priv)
     }
 
   i2s_ll_share_bck_ws(priv->config->ctx->dev, loopback);
+
+  /* Keep the runtime channel count aligned with the configured slot count.
+   * The upper half may query it before calling I2SIOC_RXCHANNELS/TXCHANNELS,
+   * and it is also used for DMA frame-size accounting.
+   */
+
+  priv->channels = priv->config->total_slot;
+  priv->data_width = priv->config->data_width;
 
   /* Configure the TX module */
 
@@ -2945,6 +2952,11 @@ static int32_t i2s_txdatawidth(struct i2s_dev_s *dev, int bits)
 {
   struct esp_i2s_s *priv = (struct esp_i2s_s *)dev;
 
+  if (bits == 0)
+    {
+      return priv->data_width ? priv->data_width : priv->config->data_width;
+    }
+
   if (priv->config->tx_en)
     {
       i2s_tx_channel_stop(priv);
@@ -2983,6 +2995,11 @@ static int32_t i2s_rxdatawidth(struct i2s_dev_s *dev, int bits)
 {
   struct esp_i2s_s *priv = (struct esp_i2s_s *)dev;
   bool was_started;
+
+  if (bits == 0)
+    {
+      return priv->data_width ? priv->data_width : priv->config->data_width;
+    }
 
   if (priv->config->rx_en)
     {
