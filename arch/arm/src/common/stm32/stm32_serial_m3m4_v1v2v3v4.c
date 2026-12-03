@@ -1573,7 +1573,7 @@ static void up_set_format(struct uart_dev_s *dev)
    * written while UE = 1.
    */
 
-  flags = enter_critical_section();
+  flags = spin_lock_irqsave(&priv->lock);
   cr1_ue = regval & USART_CR1_UE;
   regval &= ~USART_CR1_UE;
   up_serialout(priv, STM32_USART_CR1_OFFSET, regval);
@@ -1854,7 +1854,7 @@ static void up_set_format(struct uart_dev_s *dev)
   regval |= cr1_ue;
   up_serialout(priv, STM32_USART_CR1_OFFSET, regval);
 
-  leave_critical_section(flags);
+  spin_unlock_irqrestore(&priv->lock, flags);
 #endif
 }
 #endif /* CONFIG_SUPPRESS_UART_CONFIG */
