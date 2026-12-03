@@ -153,15 +153,33 @@ function(nuttx_add_romfs)
     endif()
 
     if(IS_DIRECTORY ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX})
+      # Depend on the files inside (dir mtime ignores content edits); use a
+      # stamp output because copy_directory may leave the dir mtime unchanged
+      # and Ninja's restat would then skip the romfs rule.  The stamp lives
+      # outside the etc staging root: the pack step copies that whole tree, so a
+      # stamp inside it would ship in the image.
+      file(
+        GLOB_RECURSE rcraw_dir_files
+        LIST_DIRECTORIES true
+        CONFIGURE_DEPENDS ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}/*)
+      string(REGEX REPLACE "/+$" "" rcraw_dir "${SOURCE_ETC_SUFFIX}")
+      set(rcraw_stamp
+          ${CMAKE_CURRENT_BINARY_DIR}/.romfs_stamps/${rcraw_dir}.stamp)
+      file(MAKE_DIRECTORY
+           ${CMAKE_CURRENT_BINARY_DIR}/.romfs_stamps/${rcraw_dir})
       add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
+        OUTPUT ${rcraw_stamp}
+        COMMAND ${CMAKE_COMMAND} -E rm -rf
+                ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
         COMMAND ${CMAKE_COMMAND} -E make_directory
                 ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
         COMMAND
           ${CMAKE_COMMAND} -E copy_directory
           ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}
-          ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX})
-      list(APPEND DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX})
+          ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
+        COMMAND ${CMAKE_COMMAND} -E touch ${rcraw_stamp}
+        DEPENDS ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX} ${rcraw_dir_files})
+      list(APPEND DEPENDS ${rcraw_stamp})
     else()
       list(APPEND DEPENDS ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX})
       configure_file(${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}
@@ -183,6 +201,7 @@ function(nuttx_add_romfs)
 
   add_custom_command(
     OUTPUT romfs_${NAME}.${EXTENSION}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf romfs_${NAME}
     COMMAND ${CMAKE_COMMAND} -E make_directory romfs_${NAME}
     COMMAND if \[ \"${PATH}\" != \"\" \]; then ${CMAKE_COMMAND} -E
             copy_directory ${PATH} romfs_${NAME} \; fi
@@ -451,17 +470,31 @@ function(process_all_directory_romfs)
     endif()
 
     if(IS_DIRECTORY ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX})
-      # if it is a directory, copy it to the build directory
+      # if it is a directory, copy it to the build directory. Files + stamp
+      # rationale: see nuttx_add_romfs() above.
+      file(
+        GLOB_RECURSE rcraw_dir_files
+        LIST_DIRECTORIES true
+        CONFIGURE_DEPENDS ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}/*)
+      string(REGEX REPLACE "/+$" "" rcraw_dir "${SOURCE_ETC_SUFFIX}")
+      set(rcraw_stamp
+          ${CMAKE_CURRENT_BINARY_DIR}/.romfs_stamps/${rcraw_dir}.stamp)
+      file(MAKE_DIRECTORY
+           ${CMAKE_CURRENT_BINARY_DIR}/.romfs_stamps/${rcraw_dir})
       add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
+        OUTPUT ${rcraw_stamp}
+        COMMAND ${CMAKE_COMMAND} -E rm -rf
+                ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
         COMMAND ${CMAKE_COMMAND} -E make_directory
                 ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
         COMMAND
           ${CMAKE_COMMAND} -E copy_directory
           ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}
           ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX}
-        DEPENDS ${dyn_deps})
-      list(APPEND DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX})
+        COMMAND ${CMAKE_COMMAND} -E touch ${rcraw_stamp}
+        DEPENDS ${dyn_deps} ${SOURCE_ETC_PREFIX}/${SOURCE_ETC_SUFFIX}
+                ${rcraw_dir_files})
+      list(APPEND DEPENDS ${rcraw_stamp})
     else()
       list(FIND DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/${SOURCE_ETC_SUFFIX} index)
       if(index GREATER -1)
@@ -482,6 +515,7 @@ function(process_all_directory_romfs)
 
   add_custom_command(
     OUTPUT romfs_etc.c
+    COMMAND ${CMAKE_COMMAND} -E rm -rf romfs_etc
     COMMAND ${CMAKE_COMMAND} -E make_directory romfs_etc
     COMMAND if \[ \"etc\" != \"\" \]; then ${CMAKE_COMMAND} -E copy_directory
             etc romfs_etc \; fi
