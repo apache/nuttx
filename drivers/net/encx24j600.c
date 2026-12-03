@@ -46,7 +46,6 @@
 #include <nuttx/arch.h>
 #include <nuttx/irq.h>
 #include <nuttx/queue.h>
-#include <nuttx/wdog.h>
 #include <nuttx/spi/spi.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/clock.h>
@@ -225,10 +224,6 @@ struct enc_driver_s
   uint16_t              nextpkt;       /* Next packet address */
   FAR const struct enc_lower_s *lower; /* Low-level MCU-specific support */
 
-  /* Timing */
-
-  struct wdog_s         txtimeout;     /* TX timeout timer */
-
   /* Avoid SPI accesses from the interrupt handler by using the work queue */
 
   struct work_s         irqwork;       /* Interrupt continuation work queue support */
@@ -335,7 +330,6 @@ static int  enc_interrupt(int irq, FAR void *context, FAR void *arg);
 /* Watchdog timer expirations */
 
 static void enc_toworker(FAR void *arg);
-static void enc_txtimeout(wdparm_t arg);
 
 /* NuttX callback functions */
 
@@ -1044,8 +1038,7 @@ static int enc_transmit(FAR struct enc_driver_s *priv)
    * the timer is started?
    */
 
-  wd_start(&priv->txtimeout, ENC_TXTIMEOUT,
-           enc_txtimeout, (wdparm_t)priv);
+  work_queue(ENCWORK, &priv->towork, enc_toworker, priv, ENC_TXTIMEOUT);
 
   /* free the descriptor */
 
@@ -1233,7 +1226,7 @@ static void enc_txif(FAR struct enc_driver_s *priv)
     {
       /* If no further xmits are pending, then cancel the TX timeout */
 
-      wd_cancel(&priv->txtimeout);
+      work_cancel(ENCWORK, &priv->towork);
 
       /* Poll for TX packets from the networking layer */
 
@@ -1983,46 +1976,6 @@ static void enc_toworker(FAR void *arg)
 }
 
 /****************************************************************************
- * Name: enc_txtimeout
- *
- * Description:
- *   Our TX watchdog timed out.  Called from the timer interrupt handler.
- *   The last TX never completed.  Perform work on the worker thread.
- *
- * Input Parameters:
- *   arg  - The argument
- *
- * Returned Value:
- *   None
- *
- * Assumptions:
- *
- ****************************************************************************/
-
-static void enc_txtimeout(wdparm_t arg)
-{
-  FAR struct enc_driver_s *priv = (FAR struct enc_driver_s *)arg;
-  int ret;
-
-  /* In complex environments, we cannot do SPI transfers from the timeout
-   * handler because semaphores are probably used to lock the SPI bus.  In
-   * this case, we will defer processing to the worker thread.  This is also
-   * much kinder in the use of system resources and is, therefore, probably
-   * a good thing to do in any event.
-   */
-
-  DEBUGASSERT(priv && work_available(&priv->towork));
-
-  /* Notice that Tx timeout watchdog is not active so further Tx timeouts
-   * can occur until we restart the Tx timeout watchdog.
-   */
-
-  ret = work_queue(ENCWORK, &priv->towork, enc_toworker, priv, 0);
-  UNUSED(ret);
-  DEBUGASSERT(ret == OK);
-}
-
-/****************************************************************************
  * Name: enc_ifup
  *
  * Description:
@@ -2127,7 +2080,7 @@ static int enc_ifdown(struct net_driver_s *dev)
 
   /* Cancel the TX timeout timers */
 
-  wd_cancel(&priv->txtimeout);
+  work_cancel(ENCWORK, &priv->towork);
 
   /* Reset the device and leave in the power save state */
 
