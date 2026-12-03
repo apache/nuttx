@@ -741,7 +741,7 @@ void nxtask_setup_name(FAR struct tcb_s *tcb, FAR const char *name)
           break;
         }
 
-      *dst++ = isspace(c) ? '_' : c;
+      *dst++ = isspace((unsigned char)c) ? '_' : c;
     }
 
   *dst = '\0';
