@@ -788,6 +788,18 @@ typedef b16_t sensor_data_t;
 typedef float sensor_data_t;
 #endif
 
+/* Conversion for a sensor_data_t member in a uORB format string, without
+ * the '%', as for the PRI macros of <inttypes.h>: "x:%" SENSOR_DATA_FMT.
+ * It is "hf" for a float, and "pq" for a b16_t, which needs the %pq
+ * extension of CONFIG_LIBC_PRINT_EXTENSION.
+ */
+
+#ifdef CONFIG_SENSORS_USE_B16
+#  define SENSOR_DATA_FMT "pq"
+#else
+#  define SENSOR_DATA_FMT "hf"
+#endif
+
 /* These structures prefixed with sensor_event are sensor data, and member
  * that are not used must be written as NAN or INT_MIN/INT_MAX, than
  * reported.
