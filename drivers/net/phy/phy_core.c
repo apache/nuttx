@@ -226,8 +226,10 @@ static void phy_work(FAR void *arg)
 {
   FAR struct phy_device_s *phydev = (FAR struct phy_device_s *)arg;
   FAR struct netdev_lowerhalf_s *lower;
+  CODE void (*adjust_link)(FAR struct phy_device_s *phydev);
   enum phy_state_e oldstate;
   enum phy_state_e newstate;
+  bool linkchanged;
 
   if (phydev == NULL)
     {
@@ -252,6 +254,22 @@ static void phy_work(FAR void *arg)
    */
 
   lower = phydev->lower;
+  adjust_link = phydev->adjust_link;
+
+  /* A forced mode change can keep the link up, so also compare the mode
+   * with the one the MAC was last given.
+   */
+
+  linkchanged = (newstate != oldstate &&
+                 (newstate == PHY_RUNNING || oldstate == PHY_RUNNING)) ||
+                (newstate == PHY_RUNNING &&
+                 (phydev->speed != phydev->adjust_speed ||
+                  phydev->duplex != phydev->adjust_duplex));
+  if (linkchanged)
+    {
+      phydev->adjust_speed  = phydev->speed;
+      phydev->adjust_duplex = phydev->duplex;
+    }
 
   /* If we own a real interrupt line, the source has now been decoded and
    * acknowledged inside phy_check_link()->handle_interrupt(), so it is safe
@@ -294,6 +312,11 @@ static void phy_work(FAR void *arg)
    * unlock, avoids that.  Skip notification for MAC-managed carrier
    * (lower == NULL).  This mirrors phy_stop().
    */
+
+  if (adjust_link != NULL && linkchanged)
+    {
+      adjust_link(phydev);
+    }
 
   if (lower != NULL && newstate != oldstate)
     {
