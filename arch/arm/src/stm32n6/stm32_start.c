@@ -44,6 +44,7 @@
 #include "stm32_pwr.h"
 #include "stm32_rif.h"
 #include "stm32_start.h"
+#include "stm32_userspace.h"
 #include "hardware/stm32n6xxx_bsec.h"
 #include "hardware/stm32n6xxx_ramcfg.h"
 #include "hardware/stm32n6xxx_syscfg.h"
@@ -395,6 +396,14 @@ void __start_c(void)
 
   up_enable_icache();
   up_enable_dcache();
+
+#ifdef CONFIG_BUILD_PROTECTED
+  /* Initialize the user .data and .bss, then restrict user mode to its
+   * memory.
+   */
+
+  stm32_userspace();
+#endif
 
   /* Final DSB+ISB after SCB writes (VTOR, SYSTICK_CTRL, SYSCFG INITSVTORCR)
    * before handing off to NuttX.
