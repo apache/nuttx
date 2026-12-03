@@ -372,14 +372,9 @@ static inline bool cpumask_test_cpu(int cpu, int cpumask)
 static inline bool test_and_set_bit(unsigned long nr,
                                     volatile unsigned long *addr)
 {
-  /* Use BIT_WORD_MASK() from <nuttx/bits.h> rather than BIT_MASK():
-   * arch/arm64's arm64_arch.h redefines BIT_MASK(n) as "bits below n",
-   * which would silently corrupt the counter-allocation bitmap here
-   * (BIT_MASK(0) == 0 never reserves PMU_IDX_CYCLE_COUNTER and leaves
-   * the PMU disabled).
-   */
+  /* BIT_MASK() from <nuttx/bits.h> is the bit of nr within its word */
 
-  unsigned long mask = BIT_WORD_MASK(nr);
+  unsigned long mask = BIT_MASK(nr);
   unsigned long *p = ((unsigned long *)addr) + BIT_WORD(nr);
   unsigned long old = *p;
 
