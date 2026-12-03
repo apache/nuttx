@@ -43,29 +43,29 @@
  *
  * Context is always saved/restored in the same way:
  *
- *   (1) stmia rx, {r0-r14}
- *   (2) then the PC and CPSR
+ *   (1) SYS SP and LR
+ *   (2) R0-R12, followed by the exception PC and CPSR
  *
  * This results in the following set of indices that
  * can be used to access individual registers in the
  * xcp.regs array:
  */
 
-#define REG_R0              (0)
-#define REG_R1              (1)
-#define REG_R2              (2)
-#define REG_R3              (3)
-#define REG_R4              (4)
-#define REG_R5              (5)
-#define REG_R6              (6)
-#define REG_R7              (7)
-#define REG_R8              (8)
-#define REG_R9              (9)
-#define REG_R10             (10)
-#define REG_R11             (11)
-#define REG_R12             (12)
-#define REG_R13             (13)
-#define REG_R14             (14)
+#define REG_R13             (0)
+#define REG_R14             (1)
+#define REG_R0              (2)
+#define REG_R1              (3)
+#define REG_R2              (4)
+#define REG_R3              (5)
+#define REG_R4              (6)
+#define REG_R5              (7)
+#define REG_R6              (8)
+#define REG_R7              (9)
+#define REG_R8              (10)
+#define REG_R9              (11)
+#define REG_R10             (12)
+#define REG_R11             (13)
+#define REG_R12             (14)
 #define REG_R15             (15)
 #define REG_CPSR            (16)
 
