@@ -125,6 +125,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTECTL_GETSYSCALLFILTER:
         {
           FAR struct note_filter_named_syscall_s *filter;
+
           filter = (FAR struct note_filter_named_syscall_s *)arg;
 
           if (filter == NULL)
@@ -147,6 +148,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTECTL_SETSYSCALLFILTER:
         {
           FAR struct note_filter_named_syscall_s *filter;
+
           filter = (FAR struct note_filter_named_syscall_s *)arg;
 
           if (filter == NULL)
@@ -171,6 +173,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTECTL_GETIRQFILTER:
         {
           FAR struct note_filter_named_irq_s *filter;
+
           filter = (FAR struct note_filter_named_irq_s *)arg;
 
           if (filter == NULL)
@@ -194,6 +197,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NOTECTL_SETIRQFILTER:
         {
           FAR struct note_filter_named_irq_s *filter;
+
           filter = (FAR struct note_filter_named_irq_s *)arg;
 
           if (filter == NULL)
@@ -210,7 +214,7 @@ static int notectl_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 #endif
 
       default:
-          break;
+        break;
     }
 
   return ret;
