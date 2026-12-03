@@ -155,7 +155,7 @@ uint8_t nxmutex_is_hold(FAR mutex_t *mutex);
  *
  ****************************************************************************/
 
-int nxmutex_ticklock(FAR mutex_t *mutex, uint32_t delay);
+int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay);
 
 /****************************************************************************
  * Name: nxmutex_clocklock
@@ -283,7 +283,7 @@ int nxrmutex_trylock(FAR rmutex_t *rmutex);
  *
  ****************************************************************************/
 
-int nxrmutex_ticklock(FAR rmutex_t *rmutex, uint32_t delay);
+int nxrmutex_ticklock(FAR rmutex_t *rmutex, clock_t delay);
 
 /****************************************************************************
  * Name: nxrmutex_clocklock

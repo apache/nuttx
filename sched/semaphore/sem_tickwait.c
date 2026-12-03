@@ -66,7 +66,7 @@
  *
  ****************************************************************************/
 
-int nxsem_tickwait(FAR sem_t *sem, uint32_t delay)
+int nxsem_tickwait(FAR sem_t *sem, clock_t delay)
 {
   FAR struct tcb_s *rtcb;
   irqstate_t flags;
@@ -148,7 +148,7 @@ out:
  *
  ****************************************************************************/
 
-int nxsem_tickwait_uninterruptible(FAR sem_t *sem, uint32_t delay)
+int nxsem_tickwait_uninterruptible(FAR sem_t *sem, clock_t delay)
 {
 #if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
   FAR struct tcb_s *rtcb;

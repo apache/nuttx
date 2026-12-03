@@ -104,7 +104,7 @@
 "nx_setlogmask","nuttx/syslog/syslog.h","defined(CONFIG_SYSLOG)","int","int"
 "nx_vsyslog","nuttx/syslog/syslog.h","!defined(CONFIG_SYSLOG_TO_SCHED_NOTE)","int","int","FAR const IPTR char *","FAR va_list *"
 "nxsched_get_stackinfo","nuttx/sched.h","","int","pid_t","FAR struct stackinfo_s *"
-"nxsem_tickwait","nuttx/semaphore.h","","int","FAR sem_t *","uint32_t"
+"nxsem_tickwait","nuttx/semaphore.h","","int","FAR sem_t *","clock_t"
 "nxsem_clockwait","nuttx/semaphore.h","","int","FAR sem_t *","clockid_t","FAR const struct timespec *"
 "nxsem_close","nuttx/semaphore.h","defined(CONFIG_FS_NAMED_SEMAPHORES)","int","FAR sem_t *"
 "nxsem_destroy","nuttx/semaphore.h","","int","FAR sem_t *"
