@@ -693,6 +693,26 @@ config ARCH_RV_ZICBOM_BLOCK_SIZE
 		on (the "riscv,cbom-block-size" of the hart).  Must be a power of
 		two.
 
+config ARCH_RV_ISA_ZICBOZ
+	bool "Zicboz cache-block zero extension"
+	default n
+	select ARCH_DCACHE_ZERO
+	---help---
+		Implement up_zero_dcache() with the cbo.zero instruction of the
+		Zicboz extension, which zeroes a whole cache block without reading
+		it from memory first, and add zicboz to -march.
+
+		In S-mode the SBI must enable cbo.zero in menvcfg (OpenSBI does
+		when the hart implements Zicboz).
+
+config ARCH_RV_ZICBOZ_BLOCK_SIZE
+	int "Zicboz cache block size"
+	default 64
+	depends on ARCH_RV_ISA_ZICBOZ
+	---help---
+		Size in bytes of the cache block cbo.zero zeroes (the
+		"riscv,cboz-block-size" of the hart).  Must be a power of two.
+
 config ARCH_RV_ISA_ZICSR_ZIFENCEI
 	bool "Enable Zicsr and Zifencei extensions (GCC >= 12.1.0.)"
 	default y

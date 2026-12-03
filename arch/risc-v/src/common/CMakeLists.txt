@@ -134,7 +134,7 @@ if(CONFIG_ARCH_ADDRENV)
        riscv_addrenv_pgmap.c)
 endif()
 
-if(CONFIG_ARCH_RV_ISA_ZICBOM)
+if(CONFIG_ARCH_RV_ISA_ZICBOM OR CONFIG_ARCH_RV_ISA_ZICBOZ)
   list(APPEND SRCS riscv_cache.c)
 endif()
 

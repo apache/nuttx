@@ -28,6 +28,7 @@
 #include <nuttx/cache.h>
 
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 
 /****************************************************************************
@@ -35,8 +36,10 @@
  ****************************************************************************/
 
 #define CBOM_BLOCK_SIZE       CONFIG_ARCH_RV_ZICBOM_BLOCK_SIZE
+#define CBOZ_BLOCK_SIZE       CONFIG_ARCH_RV_ZICBOZ_BLOCK_SIZE
 
 #define ALIGN_DOWN(a, s)      ((a) & ~(uintptr_t)((s) - 1))
+#define ALIGN_UP(a, s)        ALIGN_DOWN((a) + (s) - 1, s)
 
 /* Apply a cache block management instruction to every cache block that
  * overlaps [start, end), then wait for all of them to complete.
@@ -136,3 +139,39 @@ void up_flush_dcache_all(void)
 }
 
 #endif /* CONFIG_ARCH_RV_ISA_ZICBOM */
+
+#ifdef CONFIG_ARCH_RV_ISA_ZICBOZ
+
+/****************************************************************************
+ * Name: up_zero_dcache
+ *
+ * Description:
+ *   Zero [start, start + len).  The cache blocks fully inside the range
+ *   are zeroed with cbo.zero, the partial blocks at both ends with
+ *   memset().
+ *
+ ****************************************************************************/
+
+void up_zero_dcache(uintptr_t start, size_t len)
+{
+  uintptr_t end = start + len;
+  uintptr_t head = ALIGN_UP(start, CBOZ_BLOCK_SIZE);
+  uintptr_t tail = ALIGN_DOWN(end, CBOZ_BLOCK_SIZE);
+
+  if (head >= tail)
+    {
+      memset((FAR void *)start, 0, len);
+      return;
+    }
+
+  memset((FAR void *)start, 0, head - start);
+
+  for (; head < tail; head += CBOZ_BLOCK_SIZE)
+    {
+      __asm__ __volatile__("cbo.zero 0(%0)" : : "r"(head) : "memory");
+    }
+
+  memset((FAR void *)tail, 0, end - tail);
+}
+
+#endif /* CONFIG_ARCH_RV_ISA_ZICBOZ */

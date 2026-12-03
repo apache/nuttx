@@ -32,6 +32,7 @@
 #include <nuttx/config.h>
 
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 
 /****************************************************************************
@@ -534,6 +535,30 @@ void up_unlock_dcache_all(void);
 void up_coherent_dcache(uintptr_t addr, size_t len);
 #else
 #  define up_coherent_dcache(addr, len)
+#endif
+
+/****************************************************************************
+ * Name: up_zero_dcache
+ *
+ * Description:
+ *   Zero the memory at [start, start + len).  An architecture with an
+ *   instruction that zeroes a whole cache block (e.g. RISC-V cbo.zero)
+ *   uses it for the blocks fully inside the range, which avoids reading
+ *   them from memory first.  Otherwise this is memset().
+ *
+ * Input Parameters:
+ *   start - virtual start address of region
+ *   len   - Size of the address region in bytes
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_DCACHE_ZERO
+void up_zero_dcache(uintptr_t start, size_t len);
+#else
+#  define up_zero_dcache(start, len) memset((FAR void *)(start), 0, (len))
 #endif
 
 #ifdef __cplusplus
