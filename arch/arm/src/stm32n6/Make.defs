@@ -51,6 +51,10 @@ ifeq ($(CONFIG_STM32_XSPI),y)
 CHIP_CSRCS += stm32n6xx_xspi.c
 endif
 
+ifeq ($(CONFIG_BUILD_PROTECTED),y)
+CHIP_CSRCS += stm32_mpuinit.c stm32_userspace_v1.c
+endif
+
 # Chip-specific RCC
 
 CHIP_CSRCS += stm32n6xx_rcc.c

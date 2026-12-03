@@ -52,6 +52,11 @@ if(CONFIG_STM32_XSPI)
   list(APPEND SRCS stm32n6xx_xspi.c)
 endif()
 
+if(CONFIG_BUILD_PROTECTED)
+  list(APPEND SRCS stm32_mpuinit.c
+       ${NUTTX_DIR}/arch/arm/src/common/stm32/stm32_userspace_v1.c)
+endif()
+
 # Chip-specific RCC
 
 if(CONFIG_STM32_STM32N6XXXX)
