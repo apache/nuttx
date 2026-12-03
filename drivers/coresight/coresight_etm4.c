@@ -1172,7 +1172,7 @@ static void etm4_disable(FAR struct coresight_dev_s *csdev)
 
 static void etm4_enable_trace_filtering(struct coresight_etm4_dev_s *etmdev)
 {
-#ifdef CONFIG_ARCH_HAVE_ETM4_TRACE_FILTER
+#ifdef CONFIG_CORESIGHT_HAVE_TRACE_FILTER
   uint64_t dfr0 = read_sysreg(id_aa64dfr0_el1);
 
   if (!ID_AA64DFR0_EL1_TRACEFILT(dfr0))
