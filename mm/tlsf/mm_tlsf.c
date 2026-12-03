@@ -372,7 +372,11 @@ static void memdump_backtrace(FAR struct mm_heap_s *heap,
 #ifdef CONFIG_MM_RECORD_STACK
   if (heap->mm_procfs.backtrace)
     {
-      buf->stack = backtrace_record(CONFIG_LIBC_BACKTRACE_DEPTH);
+      buf->stack = backtrace_record(CONFIG_MM_RECORD_STACK_SKIP);
+    }
+  else
+    {
+      buf->stack = NULL;
     }
 #  endif
 }
@@ -457,6 +461,11 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
     }
 
   size = mm_malloc_size(heap, mem);
+#ifdef CONFIG_MM_RECORD_STACK
+  backtrace_remove(((FAR struct memdump_record_s *)
+                    ((FAR char *)mem + size))->stack);
+#endif
+
 #if defined(CONFIG_MM_FILL_ALLOCATIONS) && CONFIG_MM_FREE_DELAYCOUNT_MAX == 0
   /* With the delay count enabled, mm_free() has already filled and
    * poisoned the block when it was queued on the delay list.
@@ -1861,6 +1870,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 #ifndef CONFIG_MM_KASAN
   size_t oldsize;
   size_t newsize;
+#  ifdef CONFIG_MM_RECORD_STACK
+  FAR void *oldstack;
+#  endif
 #endif
 
   /* If oldmem is NULL, then realloc is equivalent to malloc */
@@ -1928,6 +1940,11 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
     }
 
   oldsize = mm_malloc_size(heap, oldmem);
+#ifdef CONFIG_MM_RECORD_STACK
+  oldstack = ((FAR struct memdump_record_s *)
+              ((FAR char *)oldmem + oldsize))->stack;
+#endif
+
   heap->mm_curused -= oldsize;
 #ifdef CONFIG_MM_RECORD
   newmem = tlsf_realloc(heap->mm_tlsf, oldmem, size +
@@ -1958,6 +1975,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 #ifdef CONFIG_MM_RECORD
       FAR struct memdump_record_s *buf = newmem + newsize;
 
+#  ifdef CONFIG_MM_RECORD_STACK
+      backtrace_remove(oldstack);
+#  endif
       memdump_backtrace(heap, buf);
 #endif
     }
