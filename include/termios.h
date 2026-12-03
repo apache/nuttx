@@ -62,6 +62,7 @@
 #define ONOCR     (1 << 4)  /* Bit 4:  No CR output at column 0 */
 #define ONLRET    (1 << 5)  /* Bit 5:  NL performs CR function */
 #define OFILL     (1 << 6)  /* Bit 6:  Use fill characters for delay */
+#define OFDEL     (1 << 7)  /* Bit 7:  Fill is DEL, else NUL */
 #define NLDLY     (1 << 8)  /* Bit 8:  Select newline delays: */
 #  define NL0     (0 << 8)  /*   Newline character type 0 */
 #  define NL1     (1 << 8)  /*   Newline character type 1 */
