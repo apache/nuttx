@@ -89,26 +89,6 @@ static const char * const g_monthname[12] =
  ****************************************************************************/
 
 /****************************************************************************
- * Name: is_leap
- *
- * Description:
- *  determine if the given year is a leap year or not
- *
- * Input Parameters:
- *  year - a year value
- *
- * Returned value:
- *  true if current is leap year, false is not a leap year
- */
-
-#ifdef CONFIG_LIBC_STRFTIME_POSIX_FORMATS
-static bool is_leap(int year)
-{
-  return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-}
-#endif
-
-/****************************************************************************
  * Name: get_week_num
  *
  * Description:
@@ -150,7 +130,8 @@ static int get_week_num(FAR const struct tm *time)
                       % DAYSPERWEEK;
 
       if (dec31 == TM_THURSDAY ||
-          (dec31 == TM_FRIDAY && is_leap(time->tm_year % 400 - 1)))
+          (dec31 == TM_FRIDAY &&
+           clock_isleapyear(time->tm_year + TM_YEAR_BASE - 1)))
         {
           week++;
         }
@@ -164,7 +145,8 @@ static int get_week_num(FAR const struct tm *time)
       int jan1 = (time->tm_wday + 371 - time->tm_yday) % DAYSPERWEEK;
 
       if (jan1 != TM_THURSDAY &&
-            (jan1 != TM_WEDNESDAY || !is_leap(time->tm_year)))
+          (jan1 != TM_WEDNESDAY ||
+           !clock_isleapyear(time->tm_year + TM_YEAR_BASE)))
         {
           week = 1;
         }
@@ -323,7 +305,7 @@ process_next:
 
           case 'a':
             {
-              if (tm->tm_wday < 7)
+              if (tm->tm_wday >= 0 && tm->tm_wday < 7)
                 {
                   str = g_abbrev_wdayname[tm->tm_wday];
                   len = snprintf(dest, chleft, "%s", str);
@@ -341,7 +323,7 @@ process_next:
 
           case 'b':
             {
-              if (tm->tm_mon < 12)
+              if (tm->tm_mon >= 0 && tm->tm_mon < 12)
                 {
                   str = g_abbrev_monthname[tm->tm_mon];
                   len = snprintf(dest, chleft, "%s", str);
@@ -426,8 +408,12 @@ process_next:
 
           case '%':
             {
-              *dest = '%';
-              len   = 1;
+              if (chleft > 1)
+                {
+                  *dest = '%';
+                }
+
+              len = 1;
             }
             break;
 
@@ -438,7 +424,7 @@ process_next:
 
           case 'A':
             {
-              if (tm->tm_wday < 7)
+              if (tm->tm_wday >= 0 && tm->tm_wday < 7)
                 {
                   str = g_wdayname[tm->tm_wday];
                   len = snprintf(dest, chleft, "%s", str);
@@ -450,7 +436,7 @@ process_next:
 
           case 'B':
             {
-              if (tm->tm_mon < 12)
+              if (tm->tm_mon >= 0 && tm->tm_mon < 12)
                 {
                   str = g_monthname[tm->tm_mon];
                   len = snprintf(dest, chleft, "%s", str);
@@ -475,10 +461,12 @@ process_next:
 
           case 'j':
             {
-              if (tm->tm_mon < 12)
+              if (tm->tm_mon >= 0 && tm->tm_mon < 12)
                 {
-                  value = clock_daysbeforemonth(tm->tm_mon,
-                          clock_isleapyear(tm->tm_year)) + tm->tm_mday;
+                  value = clock_daysbeforemonth(
+                            tm->tm_mon,
+                            clock_isleapyear(tm->tm_year + TM_YEAR_BASE)) +
+                          tm->tm_mday;
                   len   = snprintf(dest, chleft, "%03d", value);
                 }
             }
@@ -542,7 +530,8 @@ process_next:
 
           case 'c':
             {
-              if (tm->tm_wday < 7 && tm->tm_mon < 12)
+              if (tm->tm_wday >= 0 && tm->tm_wday < 7 &&
+                  tm->tm_mon >= 0 && tm->tm_mon < 12)
                 {
                   len = snprintf(dest, chleft,
                                  "%s %s %2d %02d:%02d:%02d %04d",
@@ -558,9 +547,9 @@ process_next:
 
           case 'x':
             {
+              value = ((tm->tm_year % 100) + 100) % 100;
               len = snprintf(dest, chleft, "%02d/%02d/%02d",
-                             tm->tm_mon + 1, tm->tm_mday,
-                             (tm->tm_year + TM_YEAR_BASE) % 100);
+                             tm->tm_mon + 1, tm->tm_mday, value);
             }
             break;
 
@@ -579,7 +568,8 @@ process_next:
 
           case 'y':
             {
-              len = snprintf(dest, chleft, "%02d", tm->tm_year % 100);
+              value = ((tm->tm_year % 100) + 100) % 100;
+              len = snprintf(dest, chleft, "%02d", value);
             }
             break;
 
@@ -623,9 +613,9 @@ process_next:
 
           case 'D':
             {
+              value = ((tm->tm_year % 100) + 100) % 100;
               len = snprintf(dest, chleft, "%02d/%02d/%02d",
-                             tm->tm_mon + 1, tm->tm_mday,
-                             (tm->tm_year + TM_YEAR_BASE) % 100);
+                             tm->tm_mon + 1, tm->tm_mday, value);
             }
             break;
 
@@ -643,7 +633,7 @@ process_next:
 
           case 'g':
             {
-              value = get_week_year(tm) % 100;
+              value = ((get_week_year(tm) % 100) + 100) % 100;
               len = snprintf(dest, chleft, "%02d", value);
             }
             break;
@@ -660,8 +650,12 @@ process_next:
 
           case 'n':
             {
-              *dest = '\n';
-              len   = 1;
+              if (chleft > 1)
+                {
+                  *dest = '\n';
+                }
+
+              len = 1;
             }
             break;
 
@@ -702,8 +696,12 @@ process_next:
 
           case 't':
             {
-              *dest = '\t';
-              len   = 1;
+              if (chleft > 1)
+                {
+                  *dest = '\t';
+                }
+
+              len = 1;
             }
             break;
 
@@ -810,6 +808,11 @@ process_next:
         }
 
       /* Update counts and pointers */
+
+      if (len < 0 || len >= chleft)
+        {
+          return 0;
+        }
 
       dest   += len;
       chleft -= len;
