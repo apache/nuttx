@@ -59,9 +59,19 @@
 /* phy_interrupt_is_valid - true only when phy_device_s.irq is a real,
  * attachable interrupt number.  Both sentinels (PHY_POLL, PHY_MAC_INTERRUPT)
  * are negative, so a non-negative irq is a real, attachable IRQ number.
+ *
+ * phy_polling - true when the state machine polls the PHY.  Without
+ * CONFIG_NET_PHYLIB_INTERRUPT it always polls and the interrupt code is
+ * compiled out.
  */
 
-#define phy_interrupt_is_valid(p) ((p)->irq >= 0)
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
+#  define phy_interrupt_is_valid(p) ((p)->irq >= 0)
+#  define phy_polling(p)            ((p)->irq == PHY_POLL)
+#else
+#  define phy_interrupt_is_valid(p) false
+#  define phy_polling(p)            true
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -115,7 +125,7 @@ static void phy_check_link(FAR struct phy_device_s *phydev)
    * interrupt decode in PHY_UP and always read status below.
    */
 
-  if (phydev->irq != PHY_POLL && phydev->drv->handle_interrupt &&
+  if (!phy_polling(phydev) && phydev->drv->handle_interrupt &&
       phydev->state != PHY_UP)
     {
       ret = phydev->drv->handle_interrupt(phydev);
@@ -262,7 +272,7 @@ static void phy_work(FAR void *arg)
    * on every link change, so no periodic poll is queued.
    */
 
-  if (phydev->irq == PHY_POLL &&
+  if (phy_polling(phydev) &&
       (phydev->state == PHY_UP ||
        phydev->state == PHY_RUNNING ||
        phydev->state == PHY_NOLINK))
@@ -818,7 +828,7 @@ int phy_start(FAR struct phy_device_s *phydev)
    * PHY_ERROR and fail the start so the caller sees the problem.
    */
 
-  if (phydev->irq != PHY_POLL && phydev->drv->config_intr)
+  if (!phy_polling(phydev) && phydev->drv->config_intr)
     {
       ret = phy_request_interrupt(phydev);
       if (ret < 0)
@@ -830,7 +840,7 @@ int phy_start(FAR struct phy_device_s *phydev)
     }
 
   ninfo("PHY state machine started (%s mode)\n",
-        phydev->irq != PHY_POLL ? "interrupt" : "polling");
+        !phy_polling(phydev) ? "interrupt" : "polling");
 
   nxmutex_unlock(&phydev->lock);
 
@@ -874,7 +884,7 @@ int phy_stop(FAR struct phy_device_s *phydev)
 
   nxmutex_lock(&phydev->lock);
 
-  if (phydev->irq != PHY_POLL && phydev->drv->config_intr)
+  if (!phy_polling(phydev) && phydev->drv->config_intr)
     {
       phydev->drv->config_intr(phydev, false);
     }
@@ -940,6 +950,7 @@ int phy_stop(FAR struct phy_device_s *phydev)
   return OK;
 }
 
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
 /****************************************************************************
  * Name: phy_interrupt
  *
@@ -978,6 +989,7 @@ void phy_interrupt(FAR struct phy_device_s *phydev)
       work_queue(LPWORK, &phydev->state_work, phy_work, phydev, 0);
     }
 }
+#endif
 
 /****************************************************************************
  * Name: phy_ioctl

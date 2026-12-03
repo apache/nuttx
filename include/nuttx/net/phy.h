@@ -310,7 +310,9 @@ int phy_stop(FAR struct phy_device_s *phydev);
  * directly.
  */
 
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
 void phy_interrupt(FAR struct phy_device_s *phydev);
+#endif
 
 /* Upper half integration (phy_core.c) */
 
