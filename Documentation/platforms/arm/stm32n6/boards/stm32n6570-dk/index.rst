@@ -285,6 +285,16 @@ nsh
 NuttShell with the user LEDs, the USER1 button, GPDMA1 and the RTC
 enabled.
 
+knsh
+----
+
+``nsh`` in the protected build (``CONFIG_BUILD_PROTECTED``) with ``ostest``.
+The MPU limits the user tasks to their code, data and heap.  The kernel is
+at 0x34180400 and the user image at ``CONFIG_NUTTX_USERSPACE``, followed by
+the kernel and user heaps.  If both images fit the 511 KiB boot ROM payload,
+the build places ``nuttx_user.bin`` into ``nuttx.bin``, which ``make flash``
+programs as usual.
+
 netnsh
 ------
 

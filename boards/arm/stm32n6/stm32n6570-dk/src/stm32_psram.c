@@ -40,6 +40,7 @@
 #include <arch/board/board.h>
 
 #include "stm32.h"
+#include "stm32_mpuinit.h"
 #include "stm32_xspi.h"
 #include "stm32n6570-dk.h"
 
@@ -294,6 +295,7 @@ int stm32_psram_initialize(void)
   up_invalidate_dcache(PSRAM_BASE, PSRAM_BASE + PSRAM_SIZE);
 
 #ifdef CONFIG_STM32N6570_DK_PSRAM_HEAP
+  stm32_mpu_uheap(PSRAM_BASE, PSRAM_SIZE);
   kumm_addregion((void *)PSRAM_BASE, PSRAM_SIZE);
 #endif
 
