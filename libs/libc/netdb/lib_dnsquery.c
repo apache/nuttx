@@ -910,7 +910,8 @@ try_stream:
         {
           /* Send the IPv6 query */
 
-          sd = dns_bind(addr->sa_family, stream, retries);
+          sd = dns_bind(addr->sa_family, stream,
+                        CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT, retries);
           if (sd < 0)
             {
               query->result = sd;
@@ -969,7 +970,8 @@ try_stream:
         {
           /* Send the IPv4 query */
 
-          sd = dns_bind(addr->sa_family, stream, retries);
+          sd = dns_bind(addr->sa_family, stream,
+                        CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT, retries);
           if (sd < 0)
             {
               query->result = sd;
