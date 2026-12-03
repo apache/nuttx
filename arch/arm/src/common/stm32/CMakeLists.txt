@@ -286,7 +286,7 @@ if(CONFIG_STM32_COMMON_LEGACY)
   endif()
 
   if(CONFIG_BUILD_PROTECTED)
-    list(APPEND SRCS stm32_userspace_m3m4_v1.c stm32_mpuinit_m3m4_v1.c)
+    list(APPEND SRCS stm32_userspace_v1.c stm32_mpuinit_m3m4_v1.c)
   endif()
 
   if(NOT CONFIG_ARCH_IDLE_CUSTOM)
