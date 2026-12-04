@@ -2886,6 +2886,15 @@ static int swcr_ecc256_sign(FAR struct cryptkop *krp)
           return ret;
         }
 
+      /* A key that is not a whole secp256r1 scalar would leave the rest
+       * of d[] holding whatever was on the stack.
+       */
+
+      if (ret != secp256r1)
+        {
+          return -EINVAL;
+        }
+
       /* The key store keeps integers little-endian; ecc.c is big-endian */
 
       swcr_reverse(d, secp256r1);
@@ -2956,6 +2965,15 @@ static int swcr_ecc256_verify(FAR struct cryptkop *krp)
       if (ret < 0)
         {
           return ret;
+        }
+
+      /* Short of the whole x||y pair, the rest of point[] would be
+       * whatever was on the stack.
+       */
+
+      if (ret != secp256r1 * 2)
+        {
+          return -EINVAL;
         }
 
       memcpy(x, point, secp256r1);
