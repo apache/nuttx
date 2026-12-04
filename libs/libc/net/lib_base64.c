@@ -97,10 +97,11 @@ int b64_pton(FAR const char *src,
 {
   FAR char *pos;
   size_t datalen = 0;
+  unsigned char acc = 0;
   int state = 0;
   int ch;
 
-  while ((ch = *src++) != '\0')
+  while ((ch = (unsigned char)*src++) != '\0')
     {
       if (isspace(ch))
         {
@@ -121,56 +122,55 @@ int b64_pton(FAR const char *src,
       switch (state)
         {
           case 0:
-            if (target)
+            acc   = (pos - g_base64) << 2;
+            state = 1;
+            break;
+
+          case 1:
+            if (target != NULL)
               {
                 if (datalen >= targsize)
                   {
                     return -1;
                   }
 
-                *target = (pos - g_base64) << 2;
+                *target++ = acc | ((pos - g_base64) >> 4);
               }
 
-            state = 1;
-            break;
-
-          case 1:
-            if (target)
-              {
-                if ((datalen += 1) >= targsize)
-                  {
-                    return -1;
-                  }
-
-                *target++ |=  (pos - g_base64) >> 4;
-                *target    = ((pos - g_base64) & 0x0f) << 4;
-              }
-
+            datalen++;
+            acc   = ((pos - g_base64) & 0x0f) << 4;
             state = 2;
             break;
 
           case 2:
-            if (target)
+            if (target != NULL)
               {
-                if ((datalen += 1) >= targsize)
+                if (datalen >= targsize)
                   {
                     return -1;
                   }
 
-                *target++ |=  (pos - g_base64) >> 2;
-                *target    = ((pos - g_base64) & 0x03) << 6;
+                *target++ = acc | ((pos - g_base64) >> 2);
               }
 
+            datalen++;
+            acc   = ((pos - g_base64) & 0x03) << 6;
             state = 3;
             break;
 
           case 3:
-            if (target)
+            if (target != NULL)
               {
-                *target++ |= pos - g_base64;
+                if (datalen >= targsize)
+                  {
+                    return -1;
+                  }
+
+                *target++ = acc | (pos - g_base64);
               }
 
             datalen++;
+            acc   = 0;
             state = 0;
             break;
 
@@ -181,7 +181,7 @@ int b64_pton(FAR const char *src,
 
   if (ch == g_pad64)
     {
-      ch = *src++;
+      ch = (unsigned char)*src++;
       switch (state)
         {
           case 0:
@@ -189,7 +189,7 @@ int b64_pton(FAR const char *src,
             return -1;
 
           case 2:
-            for (; ch != '\0'; ch = *src++)
+            for (; ch != '\0'; ch = (unsigned char)*src++)
               {
                 if (!isspace(ch))
                   {
@@ -202,12 +202,12 @@ int b64_pton(FAR const char *src,
                 return -1;
               }
 
-            ch = *src++;
+            ch = (unsigned char)*src++;
 
             /* FALLTHROUGH */
 
           case 3:
-            for (; ch != '\0'; ch = *src++)
+            for (; ch != '\0'; ch = (unsigned char)*src++)
               {
                 if (!isspace(ch))
                   {
@@ -215,7 +215,7 @@ int b64_pton(FAR const char *src,
                   }
               }
 
-            if (target && *target != 0)
+            if (acc != 0)
               {
                 return -1;
               }
