@@ -294,7 +294,7 @@ struct crparam
   u_int crp_nbits;
 };
 
-#define CRK_MAXPARAM 8
+#define CRK_MAXPARAM 10
 
 struct crypt_kop
 {
