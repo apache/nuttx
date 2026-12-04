@@ -660,16 +660,16 @@ void sha256final(FAR uint8_t *digest, FAR void *priv)
   sha256last(context);
 
 #if BYTE_ORDER == LITTLE_ENDIAN
-    {
-      /* Convert TO host byte order */
+  {
+    /* Convert TO host byte order */
 
-      int j;
+    int j;
 
-      for (j = 0; j < 8; j++)
-        {
-          context->state.st32[j] = swap32(context->state.st32[j]);
-        }
-    }
+    for (j = 0; j < 8; j++)
+      {
+        context->state.st32[j] = swap32(context->state.st32[j]);
+      }
+  }
 #endif
 
   memcpy(digest, context->state.st32, SHA256_DIGEST_LENGTH);
@@ -705,16 +705,16 @@ void sha224final(FAR uint8_t *digest, FAR void *priv)
   sha256last(context);
 
 #if BYTE_ORDER == LITTLE_ENDIAN
-    {
-      /* Convert TO host byte order */
+  {
+    /* Convert TO host byte order */
 
-      int j;
+    int j;
 
-      for (j = 0; j < 8; j++)
-        {
-          context->state.st32[j] = swap32(context->state.st32[j]);
-        }
-    }
+    for (j = 0; j < 8; j++)
+      {
+        context->state.st32[j] = swap32(context->state.st32[j]);
+      }
+  }
 #endif
 
   memcpy(digest, context->state.st32, SHA224_DIGEST_LENGTH);
@@ -1084,15 +1084,16 @@ void sha512final(FAR uint8_t *digest, FAR void *priv)
   /* Save the hash data for output: */
 
 #if BYTE_ORDER == LITTLE_ENDIAN
-    {
-      /* Convert TO host byte order */
+  {
+    /* Convert TO host byte order */
 
-      int j;
-      for (j = 0; j < 8; j++)
-        {
-          context->state.st64[j] = swap64(context->state.st64[j]);
-        }
-    }
+    int j;
+
+    for (j = 0; j < 8; j++)
+      {
+        context->state.st64[j] = swap64(context->state.st64[j]);
+      }
+  }
 #endif
 
   memcpy(digest, context->state.st64, SHA512_DIGEST_LENGTH);
@@ -1128,15 +1129,16 @@ void sha384final(FAR uint8_t *digest, FAR void *priv)
   /* Save the hash data for output: */
 
 #if BYTE_ORDER == LITTLE_ENDIAN
-    {
-      /* Convert TO host byte order */
+  {
+    /* Convert TO host byte order */
 
-      int j;
-      for (j = 0; j < 6; j++)
-        {
-          context->state.st64[j] = swap64(context->state.st64[j]);
-        }
-    }
+    int j;
+
+    for (j = 0; j < 6; j++)
+      {
+        context->state.st64[j] = swap64(context->state.st64[j]);
+      }
+  }
 #endif
 
   memcpy(digest, context->state.st64, SHA384_DIGEST_LENGTH);
