@@ -1,5 +1,7 @@
 /****************************************************************************
- * libs/libc/machine/x86_64/gnu/mcount.S
+ * libs/libc/machine/x86_64/mcount.S
+ *
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
