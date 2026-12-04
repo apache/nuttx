@@ -26,10 +26,18 @@ nuttx_elf_compile_options(-fvisibility=hidden -fno-pic -mcmodel=large)
 
 nuttx_mod_compile_options(-fvisibility=hidden)
 
+# When the compiler driver links the module a linker option needs the -Wl,
+# prefix, as on arm.
+
+if("${CMAKE_LD}" MATCHES "gcc$")
+  set(ELF_LD_OPTION -Wl,)
+endif()
+
 nuttx_elf_link_options(-r)
 
 nuttx_mod_link_options(-r)
 
-nuttx_elf_link_options_ifdef(CONFIG_DEBUG_OPT_UNUSED_SECTIONS --gc-sections)
+nuttx_elf_link_options_ifdef(CONFIG_DEBUG_OPT_UNUSED_SECTIONS
+                             ${ELF_LD_OPTION}--gc-sections)
 
 nuttx_elf_link_options(-e _start)
