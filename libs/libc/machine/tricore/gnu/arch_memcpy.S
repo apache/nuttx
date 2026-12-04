@@ -37,20 +37,17 @@
  * TriCore EABI:
  *   dst -> %a4   src -> %a5   n -> %d4   return (dst) -> %a2
  *
- * Strategy (quad-word block copy, matches vendor throughput):
+ * Strategy (double-word block copy):
  *   - n < 16, or src/dst not sharing 4-byte (word) congruence: copy byte by
  *     byte.
  *   - Otherwise: copy a byte prologue to reach a 4-byte boundary, then copy
- *     16 bytes per iteration with ld.dd/st.dd (quad-word Q0 = D0:D1:D2:D3)
+ *     16 bytes per iteration with two ld.d/st.d pairs (E0, E2)
  *     driven by the hardware loop instruction, then copy the < 16 byte tail.
- *   - Quad load/store are only issued once src and dst are 4-byte aligned
- *     (TC1.8 requires word alignment for ld.dd/st.dd, not 16-byte; this is the
- *     same minimum the vendor Tasking memcpy relies on), so no data alignment
- *     trap can occur.
+ *   - Double-word load/store are only issued once src and dst are 8-byte
+ *     aligned, so no data alignment trap can occur.  Only TC1.6.2
+ *     instructions are used, so the same code runs on TC1.6.2 and TC1.8.
  *
- * Requires the assembler to target TC1.8 for ld.dd/st.dd.
- *
- * Q0 is a lower-context register pair group; together with the other scratch
+ * E0/E2 are lower-context register pairs; together with the other scratch
  * registers (%d15, %a2/%a3/%a15) it needs no CSA context save.
  */
 
@@ -70,10 +67,10 @@ ARCH_LIBCFUN(memcpy):
 	 * aligning dst to 8 also aligns src to 8.  (src ^ dst) & 7 == 0 ?
 	 *
 	 * 8-byte alignment is mandatory for DLMU targets (0xB0/0x90): the DLMU
-	 * has 64-bit ECC granularity, so a quad st.dd starting at a 4-mod-8
+	 * has 64-bit ECC granularity, so a 64-bit store starting at a 4-mod-8
 	 * offset would partially write two 64-bit ECC words as sub-doubleword
 	 * read-modify-write, corrupting shared memory. Aligning to 8 makes every
-	 * quad write two whole 64-bit ECC words.
+	 * store write one whole 64-bit ECC word.
 	 */
 
 	mov.d	%d0, %a5
@@ -97,7 +94,7 @@ ARCH_LIBCFUN(memcpy):
 	loop	%a3, .Lpre
 
 .Laligned:
-	/* Main loop: 32 bytes per iteration (two quad copies unrolled) to
+	/* Main loop: 32 bytes per iteration (four 8-byte copies unrolled) to
 	 * halve the hardware-loop branch overhead.  chunks = n >> 5.
 	 */
 
@@ -108,10 +105,12 @@ ARCH_LIBCFUN(memcpy):
 .Lqloop:
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 	loop	%a3, .Lqloop
 
 .Lquad1:
@@ -120,7 +119,8 @@ ARCH_LIBCFUN(memcpy):
 	jz.t	%d4, 4, .Ltail		/* bit4 clear -> no 16-byte block   */
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 
 .Ltail:
 	and	%d4, %d4, 15		/* remaining tail bytes             */

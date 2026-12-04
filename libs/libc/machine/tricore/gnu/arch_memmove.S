@@ -40,13 +40,13 @@
  * Strategy (overlap-safe):
  *   - If src >= dst, a low-to-high copy can never overwrite not-yet-read
  *     source bytes, so use the fast forward path (identical to memcpy:
- *     8-byte congruence + prologue + 32-byte unrolled quad loop + tail).
+ *     8-byte congruence + prologue + 32-byte unrolled loop + tail).
  *
  * 8-byte alignment is mandatory for DLMU targets (0xB0/0x90): the DLMU has
- * 64-bit ECC granularity, so a quad st.dd starting at a 4-mod-8 offset would
+ * 64-bit ECC granularity, so a 64-bit store starting at a 4-mod-8 offset would
  * partially write two 64-bit ECC words as sub-doubleword read-modify-write,
- * corrupting shared memory.  Aligning to 8 makes every quad write two whole
- * 64-bit ECC words.  Buffers only 4-byte congruent fall back to byte copy.
+ * corrupting shared memory.  Aligning to 8 makes every store write one whole
+ * 64-bit ECC word.  Buffers only 4-byte congruent fall back to byte copy.
  *   - Otherwise (dst > src, possibly overlapping) copy high-to-low byte by
  *     byte, which is always correct for overlap.  This backward path is not
  *     the common case and is left simple.
@@ -100,17 +100,20 @@ ARCH_LIBCFUN(memmove):
 .Lfqloop:
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 	loop	%a3, .Lfqloop
 
 .Lfquad1:
 	jz.t	%d4, 4, .Lftail
 	ld.d	%e0, [%a5+]8		/* 2x 8-byte (64-bit) block loads:  */
 	ld.d	%e2, [%a5+]8		/* flash aperture rejects 16B burst */
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 
 .Lftail:
 	and	%d4, %d4, 15
@@ -202,7 +205,7 @@ ARCH_LIBCFUN(memmove):
 	jnz	%d0, .Lbbyte		/* different congruence -> byte copy */
 
 	/* Tail prologue: copy (end & 7) bytes so end pointers become
-	 * 8-byte aligned, then quad st.dd write whole 64-bit ECC words.
+	 * 8-byte aligned, then 64-bit stores write whole ECC words.
 	 */
 
 	mov.d	%d15, %a15
@@ -224,17 +227,20 @@ ARCH_LIBCFUN(memmove):
 .Lbqloop:
 	ld.d	%e2, [+%a6]-8		/* 2x 8-byte block loads (high then  */
 	ld.d	%e0, [+%a6]-8		/* low) to match ld.dd byte layout   */
-	st.dd	[+%a15]-16, %q0
+	st.d	[+%a15]-8, %e2
+	st.d	[+%a15]-8, %e0
 	ld.d	%e2, [+%a6]-8		/* 2x 8-byte block loads (high then  */
 	ld.d	%e0, [+%a6]-8		/* low) to match ld.dd byte layout   */
-	st.dd	[+%a15]-16, %q0
+	st.d	[+%a15]-8, %e2
+	st.d	[+%a15]-8, %e0
 	loop	%a3, .Lbqloop
 
 .Lbquad1:
 	jz.t	%d4, 4, .Lbtail
 	ld.d	%e2, [+%a6]-8		/* 2x 8-byte block loads (high then  */
 	ld.d	%e0, [+%a6]-8		/* low) to match ld.dd byte layout   */
-	st.dd	[+%a15]-16, %q0
+	st.d	[+%a15]-8, %e2
+	st.d	[+%a15]-8, %e0
 
 .Lbtail:
 	and	%d4, %d4, 15

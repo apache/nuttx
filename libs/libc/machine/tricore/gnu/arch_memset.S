@@ -37,22 +37,21 @@
  * TriCore EABI:
  *   s -> %a4   c -> %d4   n -> %d5   return (s) -> %a2
  *
- * Strategy (quad-word block fill, matches vendor throughput):
- *   - Broadcast the low byte of c across the quad-word Q0 = D0:D1:D2:D3.
+ * Strategy (double-word block fill):
+ *   - Broadcast the low byte of c across D0:D1:D2:D3 (E0, E2).
  *   - n < 16, or dst not 8-byte aligned after a short byte prologue: the
  *     prologue brings dst to an 8-byte boundary, then fill 32 bytes per
- *     iteration (two st.dd unrolled) driven by the hardware loop, a single
- *     leftover 16-byte st.dd, then the < 16 byte tail.
- *   - Quad stores are only issued once dst is 8-byte aligned.  8-byte
+ *     iteration (four st.d unrolled) driven by the hardware loop, a single
+ *     leftover 16-byte block, then the < 16 byte tail.
+ *   - Double-word stores are only issued once dst is 8-byte aligned.  8-byte
  *     alignment is mandatory for DLMU targets (0xB0/0x90): the DLMU has
- *     64-bit ECC granularity, so a quad st.dd starting at a 4-mod-8 offset
+ *     64-bit ECC granularity, so a 64-bit store starting at a 4-mod-8 offset
  *     would partially write two 64-bit ECC words as sub-doubleword
  *     read-modify-write, corrupting shared memory.  Aligning to 8 makes every
- *     quad store write two whole 64-bit ECC words.
+ *     store write one whole 64-bit ECC word.  Only TC1.6.2 instructions
+ *     are used, so the same code runs on TC1.6.2 and TC1.8.
  *
- * Requires the assembler to target TC1.8 for st.dd.
- *
- * Q0 is a lower-context register pair group; together with the other scratch
+ * D0-D3 are lower-context registers; together with the other scratch
  * registers (%d15, %a2/%a3/%a15) it needs no CSA context save.
  */
 
@@ -65,7 +64,7 @@ ARCH_LIBCFUN(memset):
 	jz	%d5, .Ldone		/* n == 0 -> nothing to do          */
 	mov.aa	%a15, %a4		/* %a15 = working dst pointer        */
 
-	/* Build a 16-byte fill pattern in the quad register Q0 (d0:d1:d2:d3). */
+	/* Build a 16-byte fill pattern in d0:d1:d2:d3. */
 
 	and	%d0, %d4, 255		/* isolate the fill byte            */
 	sh	%d1, %d0, 8
@@ -74,7 +73,7 @@ ARCH_LIBCFUN(memset):
 	or	%d0, %d0, %d1		/* d0 = 4-byte fill word            */
 	mov	%d1, %d0
 	mov	%d2, %d0
-	mov	%d3, %d0		/* Q0 = 16-byte fill                */
+	mov	%d3, %d0		/* d0:d3 = 16-byte fill             */
 
 	mov	%d15, 16
 	jlt.u	%d5, %d15, .Lbyte_setup	/* n < 16 -> byte fill              */
@@ -93,22 +92,25 @@ ARCH_LIBCFUN(memset):
 	loop	%a3, .Lpre
 
 .Laligned:
-	/* Main loop: 32 bytes per iteration (two quad stores unrolled). */
+	/* Main loop: 32 bytes per iteration (four 8-byte stores unrolled). */
 
 	sh	%d15, %d5, -5		/* %d15 = n / 32                    */
 	jz	%d15, .Lquad1
 	mov.a	%a3, %d15
 	add.a	%a3, -1
 .Lqloop:
-	st.dd	[%a15+]16, %q0
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 	loop	%a3, .Lqloop
 
 .Lquad1:
 	/* Leftover single 16-byte block (n & 16), straight-line, no setup. */
 
 	jz.t	%d5, 4, .Ltail
-	st.dd	[%a15+]16, %q0
+	st.d	[%a15+]8, %e0
+	st.d	[%a15+]8, %e2
 
 .Ltail:
 	and	%d5, %d5, 15		/* remaining tail bytes             */

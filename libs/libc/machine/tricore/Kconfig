@@ -27,9 +27,9 @@
 config TRICORE_STRING_FUNCTION
 	bool "Enable optimized TriCore specific string/memory functions"
 	default n
-	select TRICORE_MEMCPY if ARCH_TC1V8
-	select TRICORE_MEMSET if ARCH_TC1V8
-	select TRICORE_MEMMOVE if ARCH_TC1V8
+	select TRICORE_MEMCPY if ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
+	select TRICORE_MEMSET if ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
+	select TRICORE_MEMMOVE if ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
 	select TRICORE_MEMCMP
 	select TRICORE_MEMCHR
 	select TRICORE_STRCMP
@@ -50,7 +50,7 @@ config TRICORE_STRING_FUNCTION
 		show the group ahead of the BSD C versions overall, most functions
 		substantially so.
 		The block-move routines (memcpy/memset/memmove) align to an 8-byte
-		boundary before issuing quad ld.dd/st.dd so that stores to DLMU
+		boundary before issuing 64-bit or 128-bit stores so that stores to DLMU
 		shared memory (0xB0/0x90, 64-bit ECC granularity) always write whole
 		ECC words; memcmp/strcmp are read-only (ld.w) and carry no ECC risk.
 		strlen and the remaining functions are enabled individually once
@@ -58,7 +58,7 @@ config TRICORE_STRING_FUNCTION
 
 config TRICORE_MEMCPY
 	bool "Enable optimized memcpy() for TriCore"
-	depends on ARCH_TC1V8
+	depends on ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
 	default n
 	select LIBC_ARCH_MEMCPY
 	---help---
@@ -67,7 +67,7 @@ config TRICORE_MEMCPY
 
 config TRICORE_MEMSET
 	bool "Enable optimized memset() for TriCore"
-	depends on ARCH_TC1V8
+	depends on ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
 	default n
 	select LIBC_ARCH_MEMSET
 	---help---
@@ -75,7 +75,7 @@ config TRICORE_MEMSET
 
 config TRICORE_MEMMOVE
 	bool "Enable optimized memmove() for TriCore"
-	depends on ARCH_TC1V8
+	depends on ARCH_TC1V8 || TRICORE_TOOLCHAIN_GNU
 	default n
 	select LIBC_ARCH_MEMMOVE
 	---help---
