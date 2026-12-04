@@ -3334,6 +3334,31 @@ out:
   return ret;
 }
 
+/* Copy an ECC integer in the encoding the request asks for: a flagged
+ * request carries it big-endian, right-aligned in the secp256r1-wide
+ * buffer as SEC1 writes it, otherwise it goes through swcr_ecc_copy()
+ * and comes out byte-reversed.
+ */
+
+static int swcr_ecc_copy_enc(FAR const struct cryptkop *krp,
+                             FAR void *dst, FAR const void *src,
+                             size_t len)
+{
+  if (src == NULL || len == 0 || len > secp256r1)
+    {
+      return -EINVAL;
+    }
+
+  if ((krp->krp_flags & CRYPTO_F_STD_ENCODING) != 0)
+    {
+      memset(dst, 0, secp256r1);
+      memcpy((FAR uint8_t *)dst + (secp256r1 - len), src, len);
+      return OK;
+    }
+
+  return swcr_ecc_copy(dst, src, len);
+}
+
 static int swcr_ecc256_genkey(FAR struct cryptkop *krp)
 {
   uint8_t d[secp256r1];
@@ -3345,9 +3370,9 @@ static int swcr_ecc256_genkey(FAR struct cryptkop *krp)
       return -EINVAL;
     }
 
-  swcr_ecc_copy(krp->krp_param[0].crp_p, d, secp256r1);
-  swcr_ecc_copy(krp->krp_param[1].crp_p, x, secp256r1);
-  swcr_ecc_copy(krp->krp_param[2].crp_p, y, secp256r1);
+  swcr_ecc_copy_enc(krp, krp->krp_param[0].crp_p, d, secp256r1);
+  swcr_ecc_copy_enc(krp, krp->krp_param[1].crp_p, x, secp256r1);
+  swcr_ecc_copy_enc(krp, krp->krp_param[2].crp_p, y, secp256r1);
   explicit_bzero(d, sizeof(d));
   return OK;
 }
@@ -3388,7 +3413,7 @@ static int swcr_ecc256_sign(FAR struct cryptkop *krp)
     }
   else
     {
-      ret = swcr_ecc_copy(d, krp->krp_param[0].crp_p,
+      ret = swcr_ecc_copy_enc(krp, d, krp->krp_param[0].crp_p,
                           krp->krp_param[0].crp_nbits / 8);
       if (ret < 0)
         {
@@ -3396,7 +3421,7 @@ static int swcr_ecc256_sign(FAR struct cryptkop *krp)
         }
     }
 
-  ret = swcr_ecc_copy(hash, krp->krp_param[1].crp_p,
+  ret = swcr_ecc_copy_enc(krp, hash, krp->krp_param[1].crp_p,
                       krp->krp_param[1].crp_nbits / 8);
   if (ret < 0)
     {
@@ -3409,8 +3434,9 @@ static int swcr_ecc256_sign(FAR struct cryptkop *krp)
       goto out;
     }
 
-  swcr_ecc_copy(krp->krp_param[2].crp_p, sig, secp256r1);
-  swcr_ecc_copy(krp->krp_param[3].crp_p, sig + secp256r1, secp256r1);
+  swcr_ecc_copy_enc(krp, krp->krp_param[2].crp_p, sig, secp256r1);
+  swcr_ecc_copy_enc(krp, krp->krp_param[3].crp_p, sig + secp256r1,
+                    secp256r1);
 
 out:
   explicit_bzero(d, sizeof(d));
@@ -3461,14 +3487,14 @@ static int swcr_ecc256_verify(FAR struct cryptkop *krp)
     }
   else
     {
-      ret = swcr_ecc_copy(x, krp->krp_param[0].crp_p,
+      ret = swcr_ecc_copy_enc(krp, x, krp->krp_param[0].crp_p,
                           krp->krp_param[0].crp_nbits / 8);
       if (ret < 0)
         {
           return ret;
         }
 
-      ret = swcr_ecc_copy(y, krp->krp_param[1].crp_p,
+      ret = swcr_ecc_copy_enc(krp, y, krp->krp_param[1].crp_p,
                           krp->krp_param[1].crp_nbits / 8);
       if (ret < 0)
         {
@@ -3476,21 +3502,22 @@ static int swcr_ecc256_verify(FAR struct cryptkop *krp)
         }
     }
 
-  ret = swcr_ecc_copy(signature, krp->krp_param[3].crp_p,
+  ret = swcr_ecc_copy_enc(krp, signature, krp->krp_param[3].crp_p,
                       krp->krp_param[3].crp_nbits / 8);
   if (ret < 0)
     {
       return ret;
     }
 
-  ret = swcr_ecc_copy(signature + secp256r1, krp->krp_param[4].crp_p,
-                      krp->krp_param[4].crp_nbits / 8);
+  ret = swcr_ecc_copy_enc(krp, signature + secp256r1,
+                          krp->krp_param[4].crp_p,
+                          krp->krp_param[4].crp_nbits / 8);
   if (ret < 0)
     {
       return ret;
     }
 
-  ret = swcr_ecc_copy(hash, krp->krp_param[5].crp_p,
+  ret = swcr_ecc_copy_enc(krp, hash, krp->krp_param[5].crp_p,
                       krp->krp_param[5].crp_nbits / 8);
   if (ret < 0)
     {
@@ -3530,21 +3557,21 @@ static int swcr_ecdh256_compute_shared(FAR struct cryptkop *krp)
 
   /* Private key: param[0]; peer public key: param[1]=Q.X, param[2]=Q.Y. */
 
-  ret = swcr_ecc_copy(x, krp->krp_param[1].crp_p,
+  ret = swcr_ecc_copy_enc(krp, x, krp->krp_param[1].crp_p,
                       krp->krp_param[1].crp_nbits / 8);
   if (ret < 0)
     {
       return ret;
     }
 
-  ret = swcr_ecc_copy(y, krp->krp_param[2].crp_p,
+  ret = swcr_ecc_copy_enc(krp, y, krp->krp_param[2].crp_p,
                       krp->krp_param[2].crp_nbits / 8);
   if (ret < 0)
     {
       return ret;
     }
 
-  ret = swcr_ecc_copy(privatekey, krp->krp_param[0].crp_p,
+  ret = swcr_ecc_copy_enc(krp, privatekey, krp->krp_param[0].crp_p,
                       krp->krp_param[0].crp_nbits / 8);
   if (ret < 0)
     {
@@ -3562,7 +3589,7 @@ static int swcr_ecdh256_compute_shared(FAR struct cryptkop *krp)
     }
   else
     {
-      swcr_ecc_copy(krp->krp_param[3].crp_p, secret, secp256r1);
+      swcr_ecc_copy_enc(krp, krp->krp_param[3].crp_p, secret, secp256r1);
     }
 
   explicit_bzero(privatekey, sizeof(privatekey));
