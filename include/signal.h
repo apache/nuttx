@@ -470,6 +470,7 @@ int  sighold(int signo);
 int  sigisemptyset(FAR sigset_t *set);
 int  sigismember(FAR const sigset_t *set, int signo);
 int  sigignore(int signo);
+_sa_handler_t bsd_signal(int signo, _sa_handler_t func);
 _sa_handler_t signal(int signo, _sa_handler_t func);
 int  sigorset(FAR sigset_t *dest, FAR const sigset_t *left,
               FAR const sigset_t *right);
