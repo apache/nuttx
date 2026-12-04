@@ -76,6 +76,13 @@ ARCH_LIBCFUN(memmove):
 
 	mov.d	%d0, %a5
 	mov.d	%d1, %a15
+
+	/* TC3xx peripherals reject 64-bit access: byte path */
+
+	max.u	%d15, %d0, %d1
+	sh	%d15, %d15, -29
+	jeq	%d15, 7, .Lfbyte
+
 	xor	%d0, %d0, %d1
 	and	%d0, %d0, 7		/* 8-byte congruence (DLMU ECC)     */
 	jnz	%d0, .Lfshiftmerge	/* different congruence -> shift-merge */
@@ -200,6 +207,13 @@ ARCH_LIBCFUN(memmove):
 
 	mov.d	%d0, %a5
 	mov.d	%d1, %a4
+
+	/* TC3xx peripherals reject 64-bit access: byte path */
+
+	max.u	%d15, %d0, %d1
+	sh	%d15, %d15, -29
+	jeq	%d15, 7, .Lbbyte
+
 	xor	%d0, %d0, %d1
 	and	%d0, %d0, 7		/* 8-byte congruence (DLMU ECC)     */
 	jnz	%d0, .Lbbyte		/* different congruence -> byte copy */
