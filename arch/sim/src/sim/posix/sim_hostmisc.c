@@ -86,11 +86,17 @@ const char *__asan_default_options(void)
    * coroutine (setjmp/longjmp) stacks.
    */
 
+  /* Cap the quarantine: NuttX allocations on SIM are host allocations,
+   * so the default 256MB of retained freed blocks inflates host RSS and
+   * reads as a firmware leak.
+   */
+
   return "abort_on_error=1"
          " alloc_dealloc_mismatch=0"
          " allocator_frees_and_returns_null_on_realloc_zero=0"
          " check_initialization_order=1"
          " fast_unwind_on_malloc=1"
+         " quarantine_size_mb=16"
          " strict_init_order=1"
          " detect_stack_use_after_return=0";
 }
