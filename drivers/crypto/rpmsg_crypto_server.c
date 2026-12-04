@@ -1098,6 +1098,7 @@ rpmsg_crypto_kprocess_rsa(FAR struct rpmsg_endpoint *ept,
   uint32_t data_len = 0;
   uint32_t space;
   uint32_t keylen;
+  uint32_t srclen;
   int ret = 0;
 
   /* Allocate kprocess context from pool for async lifetime */
@@ -1127,6 +1128,20 @@ rpmsg_crypto_kprocess_rsa(FAR struct rpmsg_endpoint *ept,
       rpmsgerr("rsa key length %" PRIu32 " exceeds buffer size %zu\n",
                keylen, sizeof(rcsdata->keybuf));
       ret = -EOVERFLOW;
+      goto err;
+    }
+
+  /* The key and the operand both live in msg->buf, so they must fit the
+   * payload that actually arrived.  Compare step by step so that a short
+   * message cannot wrap the subtraction.
+   */
+
+  srclen = msg->data.op_flf.akcipher.src_data_len;
+  if (len < sizeof(*msg) ||
+      keylen > len - sizeof(*msg) ||
+      srclen > len - sizeof(*msg) - keylen)
+    {
+      ret = -EMSGSIZE;
       goto err;
     }
 
