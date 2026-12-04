@@ -720,7 +720,7 @@ static int hdc1008_measure_current_mode(struct hdc1008_dev_s *priv,
         break;
     }
 
-    return ret;
+  return ret;
 }
 
 /****************************************************************************
@@ -809,6 +809,7 @@ static int hdc1008_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case SNIOC_GET_CONFIGURATION:
         {
           uint16_t reg;
+
           ret = hdc1008_getreg(priv, HDC1008_REG_CONFIGURATION, &reg);
           if (ret >= 0)
             {
@@ -822,9 +823,12 @@ static int hdc1008_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case SNIOC_MEASURE:
         {
           struct hdc1008_conv_data_s data;
+
           ret = hdc1008_measure_current_mode(priv, &data);
           if (ret >= 0)
-            memcpy((struct hdc1008_conv_data_s *)arg, &data, sizeof(data));
+            {
+              memcpy((struct hdc1008_conv_data_s *)arg, &data, sizeof(data));
+            }
           break;
         }
 

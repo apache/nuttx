@@ -414,6 +414,7 @@ static int stusb4500_open(FAR struct file *filep)
   /* Clear all interrupts by reading from  */
 
   uint8_t foo[10];
+
   stusb4500_getreg(priv, STUSB4500_REG_PORT_STATUS_0, &foo[0], 10);
 
   nxmutex_unlock(&priv->devlock);
@@ -502,70 +503,70 @@ static int stusb4500_ioctl(FAR struct file *filep, int cmd,
 
   switch (cmd)
     {
-    case USBCIOC_READ_DEVID:
-    {
-      ret = stusb4500_read_device_id(priv, (uint8_t *)arg);
-      break;
-    }
+      case USBCIOC_READ_DEVID:
+        {
+          ret = stusb4500_read_device_id(priv, (uint8_t *)arg);
+          break;
+        }
 
-    case USBCIOC_READ_PD_STATUS:
-    {
-      STUSB_GEN1S_RDO_REG_STATUS_REGTYPEDEF *status =
-        (STUSB_GEN1S_RDO_REG_STATUS_REGTYPEDEF *)arg;
+      case USBCIOC_READ_PD_STATUS:
+        {
+          STUSB_GEN1S_RDO_REG_STATUS_REGTYPEDEF *status =
+            (STUSB_GEN1S_RDO_REG_STATUS_REGTYPEDEF *)arg;
 
-      /* Read PD status */
+          /* Read PD status */
 
-      stusb4500_getreg(priv, STUSB4500_REG_RDO_REG_STATUS_0,
-                       &status->bytes[0], 4);
-      break;
-    }
+          stusb4500_getreg(priv, STUSB4500_REG_RDO_REG_STATUS_0,
+                           &status->bytes[0], 4);
+          break;
+        }
 
-    case USBCIOC_SET_PWR:
-    {
-      USB_PD_SNK_PDO_TYPEDEF *pdo = (USB_PD_SNK_PDO_TYPEDEF *)arg;
+      case USBCIOC_SET_PWR:
+        {
+          USB_PD_SNK_PDO_TYPEDEF *pdo = (USB_PD_SNK_PDO_TYPEDEF *)arg;
 
-      /* switch active PDO to slot 2 */
+          /* switch active PDO to slot 2 */
 
-      stusb4500_putreg(priv, STUSB4500_REG_DPM_PDO_NUMB,
-                       2U);
+          stusb4500_putreg(priv, STUSB4500_REG_DPM_PDO_NUMB,
+                           2U);
 
-      /* Download negotiation contract */
+          /* Download negotiation contract */
 
-      ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_0,
-                             pdo->bytes[0]);
-      ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_1,
-                             pdo->bytes[1]);
-      ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_2,
-                             pdo->bytes[2]);
-      ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_3,
-                             pdo->bytes[3]);
+          ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_0,
+                                 pdo->bytes[0]);
+          ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_1,
+                                 pdo->bytes[1]);
+          ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_2,
+                                 pdo->bytes[2]);
+          ret = stusb4500_putreg(priv, STUSB4500_REG_DPM_SNK_PDO2_3,
+                                 pdo->bytes[3]);
 
-      /* Trigger negotiation by soft reset */
+          /* Trigger negotiation by soft reset */
 
-      stusb4500_putreg(priv, STUSB4500_REG_TX_HEADER_LOW,
-                       0x0d);
-      stusb4500_putreg(priv, STUSB4500_REG_PD_COMMAND_CTRL,
-                       0x26);
-      break;
-    }
+          stusb4500_putreg(priv, STUSB4500_REG_TX_HEADER_LOW,
+                           0x0d);
+          stusb4500_putreg(priv, STUSB4500_REG_PD_COMMAND_CTRL,
+                           0x26);
+          break;
+        }
 
-    case USBCIOC_READ_PWR:
-    {
-      USB_PD_SNK_PDO_TYPEDEF *pdo = (USB_PD_SNK_PDO_TYPEDEF *)arg;
+      case USBCIOC_READ_PWR:
+        {
+          USB_PD_SNK_PDO_TYPEDEF *pdo = (USB_PD_SNK_PDO_TYPEDEF *)arg;
 
-      /* Read current negotiation contract */
+          /* Read current negotiation contract */
 
-      stusb4500_getreg(priv, STUSB4500_REG_DPM_SNK_PDO2_0,
-                       &pdo->bytes[0], 4);
-      break;
-    }
+          stusb4500_getreg(priv, STUSB4500_REG_DPM_SNK_PDO2_0,
+                           &pdo->bytes[0], 4);
+          break;
+        }
 
-    default:
-    {
-      stusb4500_err("ERROR: Unrecognized cmd: %d\n", cmd);
-      ret = -ENOTTY;
-      break;
-    }
+      default:
+        {
+          stusb4500_err("ERROR: Unrecognized cmd: %d\n", cmd);
+          ret = -ENOTTY;
+          break;
+        }
     }
 
   nxmutex_unlock(&priv->devlock);
