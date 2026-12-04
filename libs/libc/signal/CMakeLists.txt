@@ -43,7 +43,8 @@ if(NOT CONFIG_DISABLE_ALL_SIGNALS)
 endif()
 
 if(CONFIG_ENABLE_ALL_SIGNALS)
-  list(APPEND SRCS sig_ignore.c sig_interrupt.c sig_set.c sig_signal.c)
+  list(APPEND SRCS sig_bsdsignal.c sig_ignore.c sig_interrupt.c)
+  list(APPEND SRCS sig_set.c sig_signal.c)
 endif()
 
 target_sources(c PRIVATE ${SRCS})

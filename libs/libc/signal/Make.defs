@@ -31,7 +31,7 @@ CSRCS += sig_raise.c sig_relse.c sig_wait.c
 endif
 
 ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
-CSRCS += sig_ignore.c sig_interrupt.c sig_set.c sig_signal.c
+CSRCS += sig_bsdsignal.c sig_ignore.c sig_interrupt.c sig_set.c sig_signal.c
 endif
 
 # Add the signal directory to the build
