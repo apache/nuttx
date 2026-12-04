@@ -139,6 +139,37 @@ void pipecommon_freedev(FAR struct pipe_dev_s *dev)
 }
 
 /****************************************************************************
+ * Name: pipecommon_release
+ *
+ * Description:
+ *   Drop the reference that pipe() holds while it opens the two ends of a
+ *   new, unlinked pipe.  Free the pipe if it was the last reference (an
+ *   open failed): no close comes to free it then.
+ *
+ * Input Parameters:
+ *   dev - The pipe device
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void pipecommon_release(FAR struct pipe_dev_s *dev)
+{
+  irqstate_t flags;
+  bool last;
+
+  flags = rspin_lock_irqsave_nopreempt(&dev->d_bflock);
+  last = --dev->d_crefs <= 0;
+  rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
+
+  if (last)
+    {
+      pipecommon_freedev(dev);
+    }
+}
+
+/****************************************************************************
  * Name: pipecommon_open
  ****************************************************************************/
 
