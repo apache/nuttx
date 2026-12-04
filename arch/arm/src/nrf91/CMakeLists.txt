@@ -27,6 +27,7 @@ set(SRCS
     nrf91_utils.c
     nrf91_allocateheap.c
     nrf91_lowputc.c
+    nrf91_serial.c
     nrf91_gpio.c
     nrf91_uid.c
     nrf91_spu.c
@@ -50,10 +51,6 @@ endif()
 
 if(CONFIG_NRF91_GPIOTE)
   list(APPEND SRCS nrf91_gpiote.c)
-endif()
-
-if(CONFIG_NRF91_UART)
-  list(APPEND SRCS nrf91_serial.c)
 endif()
 
 if(CONFIG_NRF91_SPI_MASTER)
