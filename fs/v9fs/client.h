@@ -30,6 +30,7 @@
 #include <nuttx/idr.h>
 #include <nuttx/list.h>
 #include <nuttx/mutex.h>
+#include <nuttx/rwsem.h>
 
 #include <dirent.h>
 #include <stdbool.h>
@@ -88,6 +89,7 @@ struct v9fs_client_s
   uint32_t                     root_fid;
   uint32_t                     tag_id;
   mutex_t                      lock;
+  rw_semaphore_t               dirlock;  /* Treaddir against removals */
 #ifdef CONFIG_SCHED_USER_IDENTITY
   uid_t                        root_uid; /* The user of root_fid */
   FAR struct v9fs_root_s      *roots;    /* The root fids of other users */
