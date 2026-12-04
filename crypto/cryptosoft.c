@@ -84,21 +84,23 @@ struct swkey_context_s
 #ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
 
 /* RSA components as big-endian integers; comp[SWCR_RSA_X] doubles as the
- * working value of the operation.
+ * working value of the operation.  The slot number is the index of the
+ * parameter that carries the component, so a component is always loaded
+ * from krp_param[slot] into comp[slot].
  */
 
-enum swcr_rsa_comp_e
+enum swcr_rsa_slot_e
 {
   SWCR_RSA_X = 0,
   SWCR_RSA_N,
   SWCR_RSA_E,
-  SWCR_RSA_NCOMP
+  SWCR_RSA_NSLOTS
 };
 
 struct swcr_rsa_s
 {
-  uint8_t comp[SWCR_RSA_NCOMP][RSA_MAX_BYTES];
-  size_t len[SWCR_RSA_NCOMP];
+  uint8_t comp[SWCR_RSA_NSLOTS][RSA_MAX_BYTES];
+  size_t len[SWCR_RSA_NSLOTS];
 };
 
 #endif /* CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO */
@@ -2567,14 +2569,14 @@ int swcr_pbkdf2(FAR struct cryptop *crp,
   return 0;
 }
 
-/* Load krp_param[slot] into rsa->comp[comp], big-endian.  The component
+/* Load krp_param[slot] into rsa->comp[slot], big-endian.  The component
  * is required and must fit RSA_MAX_BYTES.  With CRD_F_KEYID the param
  * carries a key id and the component comes from the software key store,
  * in the little-endian order an in-line param uses.
  */
 
 static int swcr_rsa_load(FAR struct cryptkop *krp,
-                         FAR struct swcr_rsa_s *rsa, int comp, int slot)
+                         FAR struct swcr_rsa_s *rsa, int slot)
 {
 #ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
   FAR struct swkey_context_s *ctx;
@@ -2598,7 +2600,7 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
         }
 
       ret = swkey_read(&ctx->file, *(FAR uint32_t *)param->crp_p,
-                       rsa->comp[comp], RSA_MAX_BYTES);
+                       rsa->comp[slot], RSA_MAX_BYTES);
       if (ret < 0)
         {
           return ret;
@@ -2622,7 +2624,7 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
           return -ENOBUFS;
         }
 
-      memcpy(rsa->comp[comp], param->crp_p, len);
+      memcpy(rsa->comp[slot], param->crp_p, len);
     }
 
   /* swkey_read() reports the stored size, which can exceed what it copied */
@@ -2644,7 +2646,7 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
         }
 
       sret = swkey_read(&sctx->file, *(FAR uint32_t *)param->crp_p,
-                        rsa->comp[comp], len);
+                        rsa->comp[slot], len);
       if (sret < 0)
         {
           return sret;
@@ -2655,25 +2657,56 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
           sret = len;
         }
 
-      swcr_reverse(rsa->comp[comp], len);
-      rsa->len[comp] = len;
+      swcr_reverse(rsa->comp[slot], len);
+      rsa->len[slot] = len;
       return OK;
 #else
       return -ENOTSUP;
 #endif
     }
 
-  memcpy(rsa->comp[comp], param->crp_p, len);
-  swcr_reverse(rsa->comp[comp], len);
-  rsa->len[comp] = len;
+  memcpy(rsa->comp[slot], param->crp_p, len);
+  swcr_reverse(rsa->comp[slot], len);
+  rsa->len[slot] = len;
   return OK;
+}
+
+/* Load the public components.  A key-id public key may leave e out and
+ * mean 65537.
+ */
+
+static int swcr_rsa_load_public(FAR struct cryptkop *krp,
+                                FAR struct swcr_rsa_s *rsa)
+{
+  static const uint8_t default_e[] =
+  {
+    0x01, 0x00, 0x01
+  };
+
+  int ret;
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_N);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (krp->krp_param[SWCR_RSA_E].crp_nbits == 0 &&
+      (krp->krp_flags & CRD_F_KEYID))
+    {
+      memcpy(rsa->comp[SWCR_RSA_E], default_e, sizeof(default_e));
+      rsa->len[SWCR_RSA_E] = sizeof(default_e);
+      return OK;
+    }
+
+  return swcr_rsa_load(krp, rsa, SWCR_RSA_E);
 }
 
 /* Compute out[] = in[]^exp mod n, both little-endian; in and out may
  * alias.  Returns the modulus length in bytes or a negated errno.
  */
 
-static int swcr_rsa_run(FAR struct cryptkop *krp, int eslot, int nslot,
+static int swcr_rsa_run(FAR struct cryptkop *krp,
                         FAR const uint8_t *in, size_t inlen,
                         FAR uint8_t *out, size_t outlen)
 {
@@ -2690,13 +2723,7 @@ static int swcr_rsa_run(FAR struct cryptkop *krp, int eslot, int nslot,
       return -ENOMEM;
     }
 
-  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_N, nslot);
-  if (ret < 0)
-    {
-      goto out;
-    }
-
-  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_E, eslot);
+  ret = swcr_rsa_load_public(krp, rsa);
   if (ret < 0)
     {
       goto out;
@@ -2759,12 +2786,12 @@ int swcr_mod_exp(FAR struct cryptkop *krp)
                                             krp->krp_oparams - 1];
   int ret;
 
-  /* Params: 0 = base, 1 = exponent, 2 = modulus, last = result.  The
-   * exponent is whatever the caller holds, e for a public operation and
-   * d for a private one; rsa_public() computes x^e mod n either way.
+  /* Params: 0 = base, 1 = n, 2 = e, last = result.  The exponent is
+   * whatever the caller holds in the e slot, e for a public operation
+   * and d for a private one; rsa_public() computes x^e mod n either way.
    */
 
-  ret = swcr_rsa_run(krp, 1, 2, (FAR const uint8_t *)src->crp_p,
+  ret = swcr_rsa_run(krp, (FAR const uint8_t *)src->crp_p,
                      src->crp_nbits / 8, (FAR uint8_t *)dst->crp_p,
                      dst->crp_nbits / 8);
   if (ret < 0)
@@ -2810,15 +2837,15 @@ static int swcr_dh_make_common(FAR struct cryptkop *krp)
 
 int swcr_rsa_verify(FAR struct cryptkop *krp)
 {
-  FAR struct crparam *sig = &krp->krp_param[2];
-  FAR struct crparam *hash = &krp->krp_param[3];
-  FAR struct crparam *padding = &krp->krp_param[4];
+  FAR struct crparam *sig = &krp->krp_param[0];
+  FAR struct crparam *padding = &krp->krp_param[3];
+  FAR struct crparam *hash = &krp->krp_param[4];
   FAR uint8_t *em;
   size_t hashlen = hash->crp_nbits / 8;
   size_t padlen = padding->crp_nbits / 8;
   int ret;
 
-  /* Params: 0 = e, 1 = n, 2 = signature, 3 = hash, 4 = padding.  The
+  /* Params: 0 = signature, 1 = n, 2 = e, 3 = padding, 4 = hash.  The
    * signature is raised to e and the result, little-endian, must start
    * with the hash and continue with the padding.
    */
@@ -2829,7 +2856,7 @@ int swcr_rsa_verify(FAR struct cryptkop *krp)
       return -ENOMEM;
     }
 
-  ret = swcr_rsa_run(krp, 0, 1, (FAR const uint8_t *)sig->crp_p,
+  ret = swcr_rsa_run(krp, (FAR const uint8_t *)sig->crp_p,
                      sig->crp_nbits / 8, em, RSA_MAX_BYTES);
   if (ret >= 0)
     {
