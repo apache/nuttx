@@ -39,6 +39,7 @@
 
 #include <sys/types.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 #include <poll.h>
 #include <errno.h>
@@ -518,8 +519,18 @@ static int cryptodev_op(FAR struct fcrypt *fcr,
        * embedded, and let the backend complete it through crp_callback.
        */
 
-      scrp = kmm_zalloc(sizeof(*scrp) + 2 * sizeof(struct cryptodesc) +
-                        cop->olen);
+      size_t fixed = sizeof(*scrp) + 2 * sizeof(struct cryptodesc);
+
+      /* The output buffer rides along with the request, so refuse a
+       * length that would wrap the total size.
+       */
+
+      if (cop->olen > SIZE_MAX - fixed)
+        {
+          return -EFBIG;
+        }
+
+      scrp = kmm_zalloc(fixed + cop->olen);
       if (scrp == NULL)
         {
           return -ENOMEM;
