@@ -1801,6 +1801,16 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
                     return keylen;
                   }
 
+                /* swkey_read() reports the stored size, which can
+                 * exceed what it copied into keybuf.
+                 */
+
+                if (keylen > (int)sizeof(keybuf))
+                  {
+                    swcr_freesession(i);
+                    return -ENOBUFS;
+                  }
+
                 key = keybuf;
 #endif
               }
@@ -1874,6 +1884,16 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
                   {
                     swcr_freesession(i);
                     return keylen;
+                  }
+
+                /* swkey_read() reports the stored size, which can
+                 * exceed what it copied into keybuf.
+                 */
+
+                if (keylen > (int)sizeof(keybuf))
+                  {
+                    swcr_freesession(i);
+                    return -ENOBUFS;
                   }
 
                 key = keybuf;
@@ -2020,6 +2040,16 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
                   {
                     swcr_freesession(i);
                     return keylen;
+                  }
+
+                /* swkey_read() reports the stored size, which can
+                 * exceed what it copied into keybuf.
+                 */
+
+                if (keylen > (int)sizeof(keybuf))
+                  {
+                    swcr_freesession(i);
+                    return -ENOBUFS;
                   }
 
                 key = keybuf;
