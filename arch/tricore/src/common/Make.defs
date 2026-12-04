@@ -107,3 +107,7 @@ libc_fpu$(LIBEXT): tricore_libc$(OBJEXT)
 EXTRA_LIBS += libc_fpu$(LIBEXT)
 
 endif
+
+ifeq ($(CONFIG_TRICORE_TOOLCHAIN_GNU),y)
+  LDFLAGS += -u memcpy -u memset -u memmove -u memcmp
+endif
