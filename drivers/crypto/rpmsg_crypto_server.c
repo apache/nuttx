@@ -531,6 +531,18 @@ rpmsg_crypto_process_endec(FAR struct rpmsg_endpoint *ept,
   crp->crp_reqid = msg->header.reqid;
   crp->crp_desc = crde;
 
+  /* The IV and the payload share msg->buf, so an iv_len larger than the
+   * payload would make the length below negative.  Check the message
+   * size first: msglen is signed and sizeof() is not, so the
+   * subtraction would wrap for a short message.
+   */
+
+  if (msglen < (int)sizeof(*msg) ||
+      ivlen > (uint32_t)(msglen - (int)sizeof(*msg)))
+    {
+      return -EMSGSIZE;
+    }
+
   if (ivlen)
     {
       crp->crp_ivlen = ivlen;
