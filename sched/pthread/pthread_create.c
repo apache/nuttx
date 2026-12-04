@@ -98,7 +98,7 @@ static inline void pthread_tcb_setup(FAR struct tcb_s *ptcb,
 #if CONFIG_TASK_NAME_SIZE > 0
   /* Copy the pthread name into the TCB */
 
-  strlcpy(ptcb->name, parent->name, CONFIG_TASK_NAME_SIZE);
+  strlcpy(ptcb->name, parent->name, sizeof(ptcb->name));
 #endif /* CONFIG_TASK_NAME_SIZE */
 
   /* For pthreads, args are strictly pass-by-value; that actual
