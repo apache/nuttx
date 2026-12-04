@@ -33,8 +33,10 @@
 #include <nuttx/i2c/i2c_master.h>
 #include <nuttx/video/imgsensor.h>
 #include <nuttx/video/imx335.h>
+#include <nuttx/video/imx219.h>
 
-#if defined(CONFIG_STM32_DCMIPP) && defined(CONFIG_VIDEO_IMX335)
+#if defined(CONFIG_STM32_DCMIPP) && (defined(CONFIG_VIDEO_IMX335) || \
+                                     defined(CONFIG_VIDEO_IMX219))
 #  include <nuttx/video/v4l2_cap.h>
 #endif
 
@@ -55,8 +57,9 @@
 
 #define CAMERA_POWER_DELAY_US  10000
 
-#if defined(CONFIG_STM32_DCMIPP) && defined(CONFIG_VIDEO_IMX335)
-#  define HAVE_IMX335 1
+#if defined(CONFIG_STM32_DCMIPP) && (defined(CONFIG_VIDEO_IMX335) || \
+                                     defined(CONFIG_VIDEO_IMX219))
+#  define HAVE_CAMERA 1
 #endif
 
 /* IMX335 reset release to the first I2C access */
@@ -73,25 +76,15 @@
 
 static bool g_camera_powered;
 
-#ifdef HAVE_IMX335
+#ifdef HAVE_CAMERA
 
-/* IMX335: 2592x1944 RAW10 RGGB on two CSI-2 lanes.  The D-PHY receives the
- * sensor without errors when set to 800 to 1600 Mbit/s per lane (measured on
- * the DK); 1200 is the middle of that range.  The black level of 12 (8-bit
- * scale) is the dark level measured with the lens covered at the minimum
- * gain and exposure.  Unity white balance gains and an identity colour
- * matrix.  The sensor gain has 0.3 dB steps: 20 steps double it.
+/* IMX335 image processing.  The black level of 12 (8-bit scale) is the dark
+ * level measured with the lens covered at the minimum gain and exposure.
+ * Unity white balance gains and an identity colour matrix.
  */
 
 static const struct stm32_dcmipp_config_s g_camera_config =
 {
-  .width       = 2592,
-  .height      = 1944,
-  .pixelformat = IMGSENSOR_PIX_FMT_SRGGB10P,
-  .lanes       = 2,
-  .bitrate     = 1200,
-  .bpp         = 10,
-  .bayer       = STM32_DCMIPP_BAYER_RGGB,
   .blacklevel  = 12,
   .gain        =
     {
@@ -110,7 +103,6 @@ static const struct stm32_dcmipp_config_s g_camera_config =
       },
     },
   .gamma       = true,
-  .gainsteps   = 20,
 };
 
 #endif
@@ -146,7 +138,7 @@ void stm32_camera_power(void)
     }
 }
 
-#ifdef HAVE_IMX335
+#ifdef HAVE_CAMERA
 
 /****************************************************************************
  * Name: stm32_camera_initialize
@@ -166,7 +158,7 @@ void stm32_camera_power(void)
 int stm32_camera_initialize(void)
 {
   FAR struct i2c_master_s *i2c;
-  FAR struct imgsensor_s *sensor;
+  FAR struct imgsensor_s *sensor = NULL;
   int ret;
 
   /* Power the module, then release the sensor reset */
@@ -181,7 +173,17 @@ int stm32_camera_initialize(void)
       return -ENODEV;
     }
 
-  sensor = imx335_initialize(i2c, CAMERA_INCK);
+#ifdef CONFIG_VIDEO_IMX219
+  sensor = imx219_initialize(i2c, CAMERA_INCK);
+#endif
+
+#ifdef CONFIG_VIDEO_IMX335
+  if (sensor == NULL)
+    {
+      sensor = imx335_initialize(i2c, CAMERA_INCK);
+    }
+#endif
+
   if (sensor == NULL)
     {
       return -ENODEV;
@@ -198,7 +200,7 @@ int stm32_camera_initialize(void)
   return capture_initialize("/dev/video");
 }
 
-#endif /* HAVE_IMX335 */
+#endif /* HAVE_CAMERA */
 
 #ifdef CONFIG_SENSORS_LSM6DS3TRC
 

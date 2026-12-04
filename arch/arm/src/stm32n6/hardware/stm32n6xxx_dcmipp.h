@@ -77,7 +77,16 @@
 #define STM32_DCMIPP_P1GMCR_OFFSET     0x0970  /* Gamma configuration */
 #define STM32_DCMIPP_P1PPCR_OFFSET     0x09c0  /* Pixel packer config */
 #define STM32_DCMIPP_P1PPM0AR1_OFFSET  0x09c4  /* Memory0 address 1 */
+#define STM32_DCMIPP_P1PPM0AR2_OFFSET  0x09c8  /* Memory0 address 2 */
 #define STM32_DCMIPP_P1PPM0PR_OFFSET   0x09cc  /* Memory0 pitch */
+#define STM32_DCMIPP_P1STM0AR_OFFSET   0x09d0  /* Memory0 address of the last frame */
+
+/* Pipe2 (aux pipe) registers: the pipe1 ones of the same name, 0x400 up,
+ * except the flow selection.  Pipe2 takes the ISP output of pipe1.
+ */
+
+#define STM32_DCMIPP_PIPE2_OFFSET      0x0400  /* Pipe2 register offset */
+#define STM32_DCMIPP_P2FSCR_OFFSET     0x0c04  /* Flow selection config */
 
 /* Register Addresses *******************************************************/
 
@@ -148,8 +157,29 @@
                                  STM32_DCMIPP_P1PPCR_OFFSET)
 #define STM32_DCMIPP_P1PPM0AR1  (STM32_DCMIPP_BASE + \
                                  STM32_DCMIPP_P1PPM0AR1_OFFSET)
+#define STM32_DCMIPP_P1PPM0AR2  (STM32_DCMIPP_BASE + \
+                                 STM32_DCMIPP_P1PPM0AR2_OFFSET)
+#define STM32_DCMIPP_P1STM0AR   (STM32_DCMIPP_BASE + \
+                                 STM32_DCMIPP_P1STM0AR_OFFSET)
 #define STM32_DCMIPP_P1PPM0PR   (STM32_DCMIPP_BASE + \
                                  STM32_DCMIPP_P1PPM0PR_OFFSET)
+
+#define STM32_DCMIPP_P2FSCR     (STM32_DCMIPP_BASE + \
+                                 STM32_DCMIPP_P2FSCR_OFFSET)
+#define STM32_DCMIPP_P2FCTCR    (STM32_DCMIPP_P1FCTCR + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2GMCR     (STM32_DCMIPP_P1GMCR + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2PPCR     (STM32_DCMIPP_P1PPCR + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2PPM0AR1  (STM32_DCMIPP_P1PPM0AR1 + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2PPM0AR2  (STM32_DCMIPP_P1PPM0AR2 + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2PPM0PR   (STM32_DCMIPP_P1PPM0PR + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
+#define STM32_DCMIPP_P2STM0AR   (STM32_DCMIPP_P1STM0AR + \
+                                 STM32_DCMIPP_PIPE2_OFFSET)
 
 /* Register Bitfield Definitions ********************************************/
 
@@ -169,10 +199,14 @@
 #define DCMIPP_CMINT_P1FRAME       (1 << 17) /* Bit 17: Pipe1 frame done */
 #define DCMIPP_CMINT_P1VSYNC       (1 << 18) /* Bit 18: Pipe1 vertical sync */
 #define DCMIPP_CMINT_P1OVR         (1 << 23) /* Bit 23: Pipe1 overrun */
+#define DCMIPP_CMINT_P2FRAME       (1 << 25) /* Bit 25: Pipe2 frame done */
+#define DCMIPP_CMINT_P2VSYNC       (1 << 26) /* Bit 26: Pipe2 vertical sync */
+#define DCMIPP_CMINT_P2OVR         (1 << 31) /* Bit 31: Pipe2 overrun */
 
 /* Common status register 1 */
 
 #define DCMIPP_CMSR1_P1CPTACT      (1 << 23) /* Bit 23: Pipe1 capture active */
+#define DCMIPP_CMSR1_P2CPTACT      (1 << 31) /* Bit 31: Pipe2 capture active */
 
 /* Pipe1 flow selection configuration register */
 
@@ -323,7 +357,14 @@
 #define DCMIPP_P1PPCR_FORMAT_MASK  (0xf << DCMIPP_P1PPCR_FORMAT_SHIFT)
 #  define DCMIPP_P1PPCR_FORMAT_RGB888 (0 << DCMIPP_P1PPCR_FORMAT_SHIFT)
 #  define DCMIPP_P1PPCR_FORMAT_RGB565 (1 << DCMIPP_P1PPCR_FORMAT_SHIFT)
+#  define DCMIPP_P1PPCR_FORMAT_Y8     (4 << DCMIPP_P1PPCR_FORMAT_SHIFT)
 #define DCMIPP_P1PPCR_SWAPRB       (1 << 4)  /* Bit 4: Swap red and blue */
 #define DCMIPP_P1PPCR_DBM          (1 << 16) /* Bit 16: Double buffer mode */
+
+/* Pipe2 flow selection and pixel packer; the other registers and the
+ * pixel packer formats are those of pipe1.
+ */
+
+#define DCMIPP_P2FSCR_PIPEN        (1 << 31) /* Bit 31: Pipe enable */
 
 #endif /* __ARCH_ARM_SRC_STM32N6_HARDWARE_STM32N6XXX_DCMIPP_H */

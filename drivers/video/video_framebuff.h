@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <stdbool.h>
+
 #include <sys/videoio.h>
 
 #include <nuttx/mutex.h>
@@ -42,6 +43,18 @@ struct vbuf_container_s
   struct v4l2_buffer       buf;                      /* Buffer information */
   struct v4l2_plane        planes[VIDEO_MAX_PLANES]; /* Buffer planes */
   struct vbuf_container_s *next;                     /* Pointer to next buffer */
+
+  /* RING mode: the driver has the buffer again, but writes it only after
+   * the frames in flight before it, so the frame in it can still be read.
+   */
+
+  bool                     rearmed;
+
+  /* Dequeued, but kept in the ring because the driver has it: the number
+   * of dequeues the application has not queued back yet.
+   */
+
+  uint8_t                  holds;
 };
 
 typedef struct vbuf_container_s vbuf_container_t;
@@ -57,6 +70,10 @@ struct video_framebuff_s
   vbuf_container_t *vbuf_top;
   vbuf_container_t *vbuf_tail;
   vbuf_container_t *vbuf_next;
+
+  /* Number of containers from vbuf_next onwards handed to the driver */
+
+  int inflight;
 };
 
 typedef struct video_framebuff_s video_framebuff_t;
@@ -85,8 +102,14 @@ bool              video_framebuff_cancel_container
                        (video_framebuff_t *fbuf, vbuf_container_t *tgt);
 vbuf_container_t *video_framebuff_dq_valid_container
                        (video_framebuff_t *fbuf);
+bool              video_framebuff_dequeue
+                       (video_framebuff_t *fbuf, struct v4l2_buffer *buf);
+bool              video_framebuff_release_held
+                       (video_framebuff_t *fbuf, uint32_t index);
 vbuf_container_t *video_framebuff_get_vacant_container
                        (video_framebuff_t *fbuf);
+vbuf_container_t *video_framebuff_push_inflight
+                       (video_framebuff_t *fbuf, int max_inflight);
 vbuf_container_t *video_framebuff_pop_curr_container
                        (video_framebuff_t *fbuf);
 void              video_framebuff_capture_done
