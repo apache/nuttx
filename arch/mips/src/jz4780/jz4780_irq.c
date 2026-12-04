@@ -138,6 +138,7 @@ void up_disable_irq(int irq)
   if (irq >= IRQ_TMR0 && irq <= IRQ_TMR7)
     {
       uint32_t n = irq - IRQ_TMR0;
+
       putreg32(TMCR_FMCL(n), TMSR);
     }
   else if (irq < 32)
@@ -170,6 +171,7 @@ void up_enable_irq(int irq)
   if (irq >= IRQ_TMR0 && irq <= IRQ_TMR7)
     {
       uint32_t n = irq - IRQ_TMR0;
+
       putreg32(TMCR_FMCL(n), TMCR);
       putreg32(1 << JZ4780_IRQ_TCU2, ICMCR0);
     }
