@@ -1789,10 +1789,12 @@ script commands and set foobar to foovalue::
 
 **Command Syntax**::
 
-  sh <script-path>
+  sh <script-path> [<arg>...]
 
 **Synopsis**. Execute the sequence of NSH commands in the file referred
-to by ``<script-path>``.
+to by ``<script-path>`` in a new shell. The arguments are the
+positional parameters of the script, as for :ref:`cmdsource`.
+``sh -c <command>`` does not set positional parameters.
 
 .. _cmdshutdown:
 
@@ -1821,6 +1823,37 @@ NOTE: The ``shutdown`` command duplicates the behavior of the
   sleep <sec>
 
 **Synopsis**. Pause execution (sleep) for ``<sec>`` seconds.
+
+.. _cmdsource:
+
+``source`` Execute an NSH Script in the Current Shell
+=====================================================
+
+**Command Syntax**::
+
+  source <script-path> [<arg>...]
+  . <script-path> [<arg>...]
+
+**Synopsis**. Execute the sequence of NSH commands in the file referred
+to by ``<script-path>`` in the current shell. The arguments are the
+positional parameters of the script (see :ref:`nsh_builtin_variables`):
+
+==========  ======================================================
+``$0``      The path of the script
+``$1``      The first argument, up to ``$9`` for the ninth; an
+            argument that is not given expands to an empty string
+``$#``      The number of arguments
+``$*``      All the arguments, separated by spaces
+``$@``      The same as ``$*``
+==========  ======================================================
+
+A nested script saves the parameters of its caller and restores them
+when it returns. These differ from sh:
+
+- ``source`` without arguments sets ``$#`` to 0. It does not keep the
+  parameters of the caller.
+- ``$0`` of ``source`` and ``.`` is the sourced file.
+- ``"$@"`` expands to a single word, as ``"$*"`` does.
 
 .. _cmdsu:
 
