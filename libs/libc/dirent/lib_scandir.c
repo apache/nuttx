@@ -100,8 +100,11 @@ int scandir(FAR const char *path, FAR struct dirent ***namelist,
    * does it, and resolving twice reads a code address as a descriptor.
    */
 
-  filter = (CODE int (*)(FAR const struct dirent *))
-           fdpic_callback((FAR void *)filter);
+  if (filter != NULL)
+    {
+      filter = (CODE int (*)(FAR const struct dirent *))
+               fdpic_callback((FAR void *)filter);
+    }
 #endif
 
   errsv = get_errno();
@@ -122,19 +125,21 @@ int scandir(FAR const char *path, FAR struct dirent ***namelist,
       size_t dsize;
 
       /* If the caller provided a filter function which tells scandir to skip
-       * the current directory entry, do so.
+       * the current directory entry, do so.  Reset errno before continuing
+       * so a skipped entry whose filter modified errno does not cause the
+       * subsequent EOF from readdir() to be mistaken for an error.
        */
 
-      if (filter && !filter(d))
+      if (filter != NULL)
         {
-          continue;
+          int keep = filter(d);
+
+          set_errno(0);
+          if (!keep)
+            {
+              continue;
+            }
         }
-
-      /* The caller provided filter function might have set errno.  Reset to
-       * zero.
-       */
-
-      set_errno(0);
 
       /* Grow the directory entry list, if required. */
 
@@ -201,7 +206,7 @@ int scandir(FAR const char *path, FAR struct dirent ***namelist,
        * list of directory entries.
        */
 
-      if (compar)
+      if (compar != NULL && cnt > 1)
         {
           typedef int (*compar_fn_t)(FAR const void *, FAR const void *);
 
@@ -217,6 +222,8 @@ int scandir(FAR const char *path, FAR struct dirent ***namelist,
     {
       size_t i;
 
+      errsv = get_errno();
+
       /* Something failed along the way.  Clean up. */
 
       for (i = 0; i < cnt; i++)
@@ -231,12 +238,11 @@ int scandir(FAR const char *path, FAR struct dirent ***namelist,
 
   closedir(dirp);
 
-  if (result >= 0)
-    {
-      /* Restore original errno value in case of success. */
+  /* Restore original errno on success, or the failure errno if cleanup
+   * clobbered it.
+   */
 
-      set_errno(errsv);
-    }
+  set_errno(errsv);
 
   return result;
 }
