@@ -429,9 +429,9 @@ static void idle_task_initialize(void)
       /* Set the IDLE task name */
 
 #  ifdef CONFIG_SMP
-      snprintf(tcb->name, CONFIG_TASK_NAME_SIZE, "CPU%d IDLE", i);
+      snprintf(tcb->name, sizeof(tcb->name), "CPU%d IDLE", i);
 #  else
-      strlcpy(tcb->name, g_idlename, CONFIG_TASK_NAME_SIZE);
+      strlcpy(tcb->name, g_idlename, sizeof(tcb->name));
 #  endif
 
 #endif /* CONFIG_TASK_NAME_SIZE */
