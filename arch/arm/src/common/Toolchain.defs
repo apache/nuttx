@@ -377,11 +377,7 @@ else
       ifeq ($(shell expr "$(GCCVER)" \>= 12), 1)
         ARCHOPTIMIZATION += --param=min-pagesize=0
         LDFLAGS += --print-memory-usage
-        ifeq ($(CONFIG_ARCH_RAMFUNCS),y)
-          LDFLAGS += --no-warn-rwx-segments
-        else ifeq ($(CONFIG_BOOT_RUNFROMFLASH),)
-          LDFLAGS += --no-warn-rwx-segments
-        endif
+        LDELFFLAGS += $(LDXLINKER) --no-warn-rwx-segments
       endif
     endif
   endif
