@@ -42,6 +42,7 @@
 #include <crypto/curve25519.h>
 #include <crypto/ecc.h>
 #include <crypto/rsa.h>
+#include <crypto/sha2.h>
 #include <crypto/xform.h>
 #include <sys/param.h>
 
@@ -2972,6 +2973,188 @@ static int swcr_rsa_pkcs15_sign(FAR struct cryptkop *krp)
   return OK;
 }
 
+/* RSASSA-PSS with SHA-256, MGF1 and a 32-byte salt (RFC 8017 8.1).  The
+ * encoding runs on big-endian strings as the RFC defines it; mHash comes
+ * in byte-reversed and EM is reversed before the private operation.
+ */
+
+static int swcr_rsa_pss_sign(FAR struct cryptkop *krp)
+{
+  uint8_t m_prime[8 + 2 * SHA256_DIGEST_LENGTH];
+  uint8_t hash[SHA256_DIGEST_LENGTH];
+  FAR const uint8_t *mhash;
+  FAR struct crparam *src;
+  FAR struct crparam *dst;
+  FAR uint8_t *salt;
+  FAR uint8_t *em;
+  size_t emlen;
+  size_t dblen;
+  size_t hlen;
+  size_t i;
+  SHA2_CTX ctx;
+  int ret;
+
+  /* Params: 0 = mHash, 1 = n, 2 = e, 3 = d, 4 = p, 5 = q, 6 = dp,
+   * 7 = dq, 8 = qp, last = signature.
+   */
+
+  src = &krp->krp_param[0];
+  dst = &krp->krp_param[krp->krp_iparams + krp->krp_oparams - 1];
+  mhash = (FAR const uint8_t *)src->crp_p;
+  em = (FAR uint8_t *)dst->crp_p;
+  hlen = SHA256_DIGEST_LENGTH;
+  emlen = dst->crp_nbits / 8;
+  if (mhash == NULL || src->crp_nbits / 8 != hlen ||
+      emlen < 2 * hlen + 2 || emlen > RSA_MAX_BYTES)
+    {
+      return -EINVAL;
+    }
+
+  /* H = Hash(0x00 * 8 || mHash || salt) */
+
+  memset(m_prime, 0, 8);
+  for (i = 0; i < hlen; i++)
+    {
+      m_prime[8 + i] = mhash[hlen - 1 - i];
+    }
+
+  salt = m_prime + 8 + hlen;
+  arc4random_buf(salt, hlen);
+  sha256init(&ctx);
+  sha256update(&ctx, m_prime, sizeof(m_prime));
+  sha256final(hash, &ctx);
+
+  /* EM = (MGF1(H) ^ (PS || 0x01 || salt)) || H || 0xbc */
+
+  dblen = emlen - hlen - 1;
+  sha256_mgf1(hash, hlen, em, dblen);
+  em[dblen - hlen - 1] ^= 0x01;
+  for (i = 0; i < hlen; i++)
+    {
+      em[dblen - hlen + i] ^= salt[i];
+    }
+
+  em[0] &= 0x7f;
+  memcpy(em + dblen, hash, hlen);
+  em[emlen - 1] = 0xbc;
+  swcr_reverse(em, emlen);
+
+  ret = swcr_rsa_private(krp, em, emlen, em, emlen);
+  explicit_bzero(m_prime, sizeof(m_prime));
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (ret != (int)emlen)
+    {
+      return -EINVAL;
+    }
+
+  return OK;
+}
+
+static int swcr_rsa_pss_verify(FAR struct cryptkop *krp)
+{
+  uint8_t m_prime[8 + 2 * SHA256_DIGEST_LENGTH];
+  uint8_t hash[SHA256_DIGEST_LENGTH];
+  FAR const uint8_t *mhash;
+  FAR struct crparam *sig;
+  FAR struct crparam *msg;
+  FAR uint8_t *em;
+  FAR uint8_t *db;
+  size_t emlen;
+  size_t dblen;
+  size_t hlen;
+  size_t i;
+  SHA2_CTX ctx;
+  int ret;
+
+  /* Params: 0 = signature, 1 = n, 2 = e, 3 = mHash. */
+
+  sig = &krp->krp_param[0];
+  msg = &krp->krp_param[3];
+  mhash = (FAR const uint8_t *)msg->crp_p;
+  hlen = SHA256_DIGEST_LENGTH;
+  if (mhash == NULL || msg->crp_nbits / 8 != hlen)
+    {
+      return -EINVAL;
+    }
+
+  em = kmm_malloc(2 * RSA_MAX_BYTES);
+  if (em == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  ret = swcr_rsa_public(krp, (FAR const uint8_t *)sig->crp_p,
+                        sig->crp_nbits / 8, em, RSA_MAX_BYTES);
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  emlen = ret;
+  ret = -EINVAL;
+  if (emlen < 2 * hlen + 2)
+    {
+      goto out;
+    }
+
+  ret = -EBADMSG;
+  swcr_reverse(em, emlen);
+
+  if (em[emlen - 1] != 0xbc || (em[0] & 0x80) != 0)
+    {
+      goto out;
+    }
+
+  /* DB = maskedDB ^ MGF1(H) must be PS || 0x01 || salt */
+
+  dblen = emlen - hlen - 1;
+  db = em + RSA_MAX_BYTES;
+  sha256_mgf1(em + dblen, hlen, db, dblen);
+  for (i = 0; i < dblen; i++)
+    {
+      db[i] ^= em[i];
+    }
+
+  db[0] &= 0x7f;
+  for (i = 0; i < dblen - hlen - 1; i++)
+    {
+      if (db[i] != 0)
+        {
+          goto out;
+        }
+    }
+
+  if (db[dblen - hlen - 1] != 0x01)
+    {
+      goto out;
+    }
+
+  memset(m_prime, 0, 8);
+  for (i = 0; i < hlen; i++)
+    {
+      m_prime[8 + i] = mhash[hlen - 1 - i];
+    }
+
+  memcpy(m_prime + 8 + hlen, db + dblen - hlen, hlen);
+  sha256init(&ctx);
+  sha256update(&ctx, m_prime, sizeof(m_prime));
+  sha256final(hash, &ctx);
+
+  if (timingsafe_bcmp(hash, em + dblen, hlen) == 0)
+    {
+      ret = OK;
+    }
+
+out:
+  explicit_bzero(m_prime, sizeof(m_prime));
+  kmm_free(em);
+  return ret;
+}
+
 static int swcr_mod_exp_crt(FAR struct cryptkop *krp)
 {
   FAR struct crparam *src = &krp->krp_param[0];
@@ -3361,6 +3544,20 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
+      case CRK_RSA_PSS_SIGN:
+        if ((krp->krp_status = swcr_rsa_pss_sign(krp)) != 0)
+          {
+            goto done;
+          }
+
+        break;
+      case CRK_RSA_PSS_VERIFY:
+        if ((krp->krp_status = swcr_rsa_pss_verify(krp)) != 0)
+          {
+            goto done;
+          }
+
+        break;
       case CRK_DH_MAKE_PUBLIC:
         if ((krp->krp_status = swcr_dh_make_public(krp) != 0))
           {
@@ -3511,6 +3708,8 @@ void swcr_init(void)
   kalgs[CRK_MOD_EXP] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_MOD_EXP_CRT] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_RSA_PKCS15_SIGN] = CRYPTO_ALG_FLAG_SUPPORTED;
+  kalgs[CRK_RSA_PSS_SIGN] = CRYPTO_ALG_FLAG_SUPPORTED;
+  kalgs[CRK_RSA_PSS_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_DH_MAKE_PUBLIC] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_DH_COMPUTE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_RSA_PKCS15_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
