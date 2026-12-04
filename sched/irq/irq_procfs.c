@@ -217,7 +217,7 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
    */
 
   elapsed  = elapsed ? elapsed : 1;
-  intcount = (uint64_t)atomic_read(&copy.count) * TICK_PER_SEC;
+  intcount = (uint32_t)atomic_read(&copy.count) * (uint64_t)TICK_PER_SEC;
   intpart  = intcount / elapsed;
   intcount = intcount - intpart * elapsed;
   fracpart = intcount * 1000 / elapsed;
@@ -230,7 +230,7 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
     }
   else
     {
-      count = (unsigned long)atomic_read(&copy.count);
+      count = (uint32_t)atomic_read(&copy.count);
     }
 
   /* Output information about this interrupt */
@@ -242,7 +242,8 @@ static int irq_callback(int irq, FAR struct irq_info_s *info,
                              count, intpart, fracpart,
                              (unsigned long)delta.tv_nsec / 1000
 #ifdef CONFIG_ARCH_IRQPRIO
-                             , (unsigned long)atomic_read(&copy.nests)
+                             , (unsigned long)
+                               (uint32_t)atomic_read(&copy.nests)
 #endif
                              );
 
