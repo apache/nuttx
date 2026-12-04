@@ -42,6 +42,7 @@
 #include "netdev/netdev.h"
 #include "inet/inet.h"
 #include "icmpv6/icmpv6.h"
+#include "neighbor/neighbor.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_ICMPv6_AUTOCONF
@@ -57,6 +58,7 @@
 struct icmpv6_router_s
 {
   FAR struct devif_callback_s *snd_cb; /* Reference to callback instance */
+  FAR const uint16_t *snd_dadaddr;     /* Non-NULL: Send DAD NS for addr */
   sem_t snd_sem;                       /* Used to wake up the waiting thread */
   volatile bool snd_sent;              /* True: if request sent */
   bool snd_advertise;                  /* True: Send Neighbor Advertisement */
@@ -140,7 +142,13 @@ static uint32_t icmpv6_router_eventhandler(FAR struct net_driver_s *dev,
        * Copy the packet data into the device packet buffer and send it.
        */
 
-      if (state->snd_advertise)
+      if (state->snd_dadaddr != NULL)
+        {
+          /* Send the ICMPv6 Neighbor Solicitation message for DAD */
+
+          icmpv6_solicit(dev, state->snd_dadaddr);
+        }
+      else if (state->snd_advertise)
         {
           /* Send the ICMPv6 Neighbor Advertisement message, we should
            * already have link-local address by previous logic.
@@ -184,14 +192,16 @@ static uint32_t icmpv6_router_eventhandler(FAR struct net_driver_s *dev,
  *
  ****************************************************************************/
 
-static int icmpv6_send_message(FAR struct net_driver_s *dev, bool advertise)
+static int icmpv6_send_message(FAR struct net_driver_s *dev,
+                               FAR const net_ipv6addr_t dadaddr,
+                               bool advertise)
 {
   struct icmpv6_router_s state;
   int ret;
 
   /* Check whether the link-local address has been overwritten. */
 
-  if (netdev_ipv6_lladdr(dev) == NULL)
+  if (dadaddr == NULL && netdev_ipv6_lladdr(dev) == NULL)
     {
       return -EADDRNOTAVAIL;
     }
@@ -224,6 +234,7 @@ static int icmpv6_send_message(FAR struct net_driver_s *dev, bool advertise)
 
   state.snd_sent      = false;
   state.snd_result    = -EBUSY;
+  state.snd_dadaddr   = dadaddr;
   state.snd_advertise = advertise;
   state.snd_cb->flags = (ICMPv6_POLL | NETDEV_DOWN);
   state.snd_cb->priv  = (FAR void *)&state;
@@ -339,7 +350,29 @@ int icmpv6_autoconfig(FAR struct net_driver_s *dev)
   if (dev->d_lltype == NET_LL_ETHERNET ||
       dev->d_lltype == NET_LL_IEEE80211)
     {
-      ret = neighbor_send(dev, lladdr);
+      struct neighbor_notify_s nnotify;
+
+      if (neighbor_lookup(lladdr, NULL) >= 0)
+        {
+          nerr("ERROR: IP conflict\n");
+          return -EEXIST;
+        }
+
+      /* RFC 4862 DupAddrDetectTransmits defaults to 1 Neighbor Solicitation
+       * and one RetransTimer wait, rather than CONFIG_NET_NEIGHBOR_MAXTRIES
+       * address-resolution retries.
+       */
+
+      neighbor_wait_setup(lladdr, &nnotify);
+
+      ret = icmpv6_send_message(dev, lladdr, false);
+      if (ret < 0)
+        {
+          neighbor_wait_cancel(&nnotify);
+          return ret;
+        }
+
+      ret = neighbor_wait(dev, &nnotify, CONFIG_NET_NEIGHBOR_DELAYMSEC);
       if (ret >= 0)
         {
           /* Hmmm... someone else responded to our Neighbor Solicitation.  We
@@ -383,7 +416,7 @@ got_lladdr:
 
       /* Send the ICMPv6 Router solicitation message */
 
-      ret = icmpv6_send_message(dev, false);
+      ret = icmpv6_send_message(dev, NULL, false);
       if (ret < 0)
         {
           /* Remove our wait structure from the list (we may no longer be
@@ -425,7 +458,7 @@ got_lladdr:
        * Advertisement message.
        */
 
-      senderr = icmpv6_send_message(dev, true);
+      senderr = icmpv6_send_message(dev, NULL, true);
       if (senderr < 0)
         {
           nerr("ERROR: Failed send neighbor advertisement: %d\n", senderr);
