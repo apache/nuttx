@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/stat.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -98,7 +99,8 @@ struct irq_file_s
   FAR char *buffer;           /* User provided buffer */
   size_t remaining;           /* Number of available characters in buffer */
   size_t ncopied;             /* Number of characters in buffer */
-  off_t offset;               /* Current file offset */
+  size_t linepos;             /* Next character of line[] to output */
+  size_t linelen;             /* Number of characters in line[] */
   char line[IRQ_LINELEN];     /* Pre-allocated buffer for formatted lines */
 };
 
@@ -106,7 +108,7 @@ struct irq_file_s
  * Private Function Prototypes
  ****************************************************************************/
 
-/* irq_foreach() callback function */
+/* Per-IRQ output function used by irq_read() */
 
 static int     irq_callback(int ndx, FAR struct irq_info_s *info,
                  FAR void *arg);
@@ -154,6 +156,23 @@ const struct procfs_operations g_irq_operations =
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: irq_flush
+ ****************************************************************************/
+
+static void irq_flush(FAR struct irq_file_s *irqfile)
+{
+  size_t copysize;
+
+  copysize = MIN(irqfile->linelen - irqfile->linepos, irqfile->remaining);
+  memcpy(irqfile->buffer, &irqfile->line[irqfile->linepos], copysize);
+
+  irqfile->linepos   += copysize;
+  irqfile->ncopied   += copysize;
+  irqfile->buffer    += copysize;
+  irqfile->remaining -= copysize;
+}
+
+/****************************************************************************
  * Name: irq_callback
  ****************************************************************************/
 
@@ -165,7 +184,6 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
   struct timespec delta;
   irqstate_t flags;
   size_t linesize;
-  size_t copysize;
   unsigned long intpart = 0;
   unsigned long fracpart = 0;
   unsigned long count;
@@ -178,23 +196,7 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
   memcpy(&copy, info, sizeof(struct irq_info_s));
   leave_critical_section(flags);
 
-  /* Don't bother if count == 0.
-   *
-   * REVISIT:  There is a logic problem with skipping if the count is zero.
-   * Normally this is a good thing because it makes the output concise.
-   * However, it can be a problem under certain conditions:
-   *
-   * It may take multiple passes through the IRQ table to enumerate the
-   * interrupts if the number of interrupts reported is large or if the size
-   * of the user buffer is small.  If a count is zero it will be skipped on
-   * the first time through but if it becomes non-zero on the second time
-   * through, the output will be corrupted.  Similarly if the count is non-
-   * zero the first time through and zero the second.
-   *
-   * A proper fix would require keep better track of where we left off
-   * between passes.  Current that position is remembered only by the
-   * byte offset into the pseudo-file, f_pos.
-   */
+  /* Don't bother if count == 0 */
 
   count = (uint32_t)atomic_read(&copy.count);
   if (count == 0)
@@ -221,25 +223,15 @@ static int irq_callback(int ndx, FAR struct irq_info_s *info,
 #endif
                              );
 
-  copysize  = procfs_memcpy(irqfile->line, linesize, irqfile->buffer,
-                            irqfile->remaining, &irqfile->offset);
-
-  irqfile->ncopied   += copysize;
-  irqfile->buffer    += copysize;
-  irqfile->remaining -= copysize;
+  irqfile->linepos = 0;
+  irqfile->linelen = linesize;
+  irq_flush(irqfile);
 
   /* Return a non-zero value to stop the traversal if the user-provided
    * buffer is full.
    */
 
-  if (irqfile->remaining > 0)
-    {
-      return 0;
-    }
-  else
-    {
-      return 1;
-    }
+  return irqfile->remaining > 0 ? 0 : 1;
 }
 
 /****************************************************************************
@@ -306,8 +298,6 @@ static ssize_t irq_read(FAR struct file *filep, FAR char *buffer,
                         size_t buflen)
 {
   FAR struct irq_file_s *irqfile;
-  size_t linesize;
-  size_t copysize;
   int ndx;
   int ret;
 
@@ -318,27 +308,31 @@ static ssize_t irq_read(FAR struct file *filep, FAR char *buffer,
   irqfile = (FAR struct irq_file_s *)filep->f_priv;
   DEBUGASSERT(irqfile);
 
-  /* Since f_pos tracks the IRQ index and each read() starts from the
-   * next unprocessed IRQ, offset and ncopied always begin at zero.
-   */
-
-  irqfile->offset    = 0;
   irqfile->ncopied   = 0;
   irqfile->buffer    = buffer;
   irqfile->remaining = buflen;
 
-  /* Output the header only on the first read (f_pos == 0) */
+  /* f_pos is 0 before the header has been formatted, and then the index of
+   * the next IRQ to report plus one.  A line that did not fit into the
+   * previous read() is completed first.
+   */
+
+  if (filep->f_pos < 0 || filep->f_pos > TAB_SIZE + 1)
+    {
+      return 0;
+    }
 
   if (filep->f_pos == 0)
     {
-      linesize = snprintf(irqfile->line, IRQ_LINELEN, HDR_FMT);
+      irqfile->linepos = 0;
+      irqfile->linelen = snprintf(irqfile->line, IRQ_LINELEN, HDR_FMT);
+      filep->f_pos     = 1;
+    }
 
-      copysize = procfs_memcpy(irqfile->line, linesize, irqfile->buffer,
-                              irqfile->remaining, &irqfile->offset);
-
-      irqfile->ncopied    = copysize;
-      irqfile->buffer    += copysize;
-      irqfile->remaining -= copysize;
+  irq_flush(irqfile);
+  if (irqfile->remaining == 0)
+    {
+      return irqfile->ncopied;
     }
 
   /* Iterate directly over the IRQ vector table starting from the last
@@ -346,7 +340,7 @@ static ssize_t irq_read(FAR struct file *filep, FAR char *buffer,
    * specific IRQ index across multiple read() calls.
    */
 
-  for (ndx = filep->f_pos; ndx < TAB_SIZE; ndx++)
+  for (ndx = filep->f_pos - 1; ndx < TAB_SIZE; ndx++)
     {
       if (g_irqvector[ndx].handler != NULL &&
           g_irqvector[ndx].handler != irq_unexpected_isr)
@@ -354,14 +348,13 @@ static ssize_t irq_read(FAR struct file *filep, FAR char *buffer,
           ret = irq_callback(ndx, &g_irqvector[ndx], irqfile);
           if (ret != 0)
             {
+              ndx++;
               break;
             }
         }
     }
 
-  /* Update f_pos to the current IRQ index for the next read() call */
-
-  filep->f_pos = ndx;
+  filep->f_pos = ndx + 1;
   return irqfile->ncopied;
 }
 
