@@ -127,7 +127,7 @@ Command                Depends on Configuration                    Can Be Disabl
 :ref:`cmdshutdown`     ``CONFIG_BOARDCTL_POWEROFF`` \|\|           ``CONFIG_NSH_DISABLE_SHUTDOWN``
                        ``CONFIG_BOARD_RESET``
 :ref:`cmdsleep`        .                                           ``CONFIG_NSH_DISABLE_SLEEP``
-``cmdsource``          ``CONFIG_FILE_STREAM`` &&                   ``CONFIG_NSH_DISABLE_SOURCE``
+:ref:`cmdsource`       ``CONFIG_FILE_STREAM`` &&                   ``CONFIG_NSH_DISABLE_SOURCE``
                        ! ``CONFIG_NSH_DISABLESCRIPT``
 :ref:`cmdtelnetd`      ``CONFIG_NSH_TELNET`` &&
                        ``CONFIG_SYSTEM_TELNETD``

@@ -151,6 +151,14 @@ significant resources, they are disabled by default.
      FLASH footprint results but then also only simple environment
      variables like ``$FOO`` can be used on the command line.
 
+     With ``CONFIG_NSH_ARGCAT``, a variable name after ``$`` ends at
+     the first character that cannot be part of a name (a letter, a
+     digit or ``_``), so ``$FOO/bar`` is the value of ``FOO``
+     followed by ``/bar``. A name with other characters needs
+     braces, for example ``${a.b}``. A ``$`` that is not followed by
+     a name is kept as is. Without ``CONFIG_NSH_ARGCAT`` the name runs
+     to the end of the argument.
+
   -  ``CONFIG_NSH_QUOTE``: Enables back-slash quoting of certain
      characters within the command. This option is useful for the
      case where an NSH script is used to dynamically generate a new
@@ -235,6 +243,8 @@ If the ``break`` command is executed within the body of a loop,
 the loop will immediately terminate and execution will continue
 with the next command immediately following the ``done`` token.
 
+.. _nsh_builtin_variables:
+
 Built-In Variables
 ==================
 
@@ -244,7 +254,16 @@ Built-In Variables
         the result of spawning the background command.
 ``$!`` 	The PID of the last command started in the |br|
         background.
+``$0`` 	In a script, the path of the script.
+``$1`` 	In a script, the first argument, up to ``$9`` for |br|
+        the ninth.
+``$#`` 	In a script, the number of arguments.
+``$*`` 	In a script, all the arguments, separated by spaces.
+``$@`` 	The same as ``$*``.
 ======  ====================================================
+
+The arguments of a script are given with :ref:`cmdsh` and
+:ref:`cmdsource`.
 
 Current Working Directory
 =========================
