@@ -107,10 +107,6 @@
  * Public Functions
  ****************************************************************************/
 
-extern void des_ecb3_encrypt(caddr_t, caddr_t, caddr_t,
-                             caddr_t, caddr_t, int);
-
-int des_set_key(FAR void *, caddr_t);
 int des3_setkey(FAR void *, FAR uint8_t *, int);
 int blf_setkey(FAR void *, FAR uint8_t *, int);
 int cast5_setkey(FAR void *, FAR uint8_t *, int);
@@ -122,34 +118,34 @@ int aes_xts_setkey(FAR void *, FAR uint8_t *, int);
 int aes_ofb_setkey(FAR void *, FAR uint8_t *, int);
 int null_setkey(FAR void *, FAR uint8_t *, int);
 
-void des3_encrypt(caddr_t, FAR uint8_t *, size_t);
-void blf_encrypt(caddr_t, FAR uint8_t *, size_t);
-void cast5_encrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_encrypt_xform(caddr_t, FAR uint8_t *, size_t);
-void null_encrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_xts_encrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_ofb_encrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_cfb8_encrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_cfb128_encrypt(caddr_t, FAR uint8_t *, size_t);
+void des3_encrypt(FAR void *, FAR uint8_t *, size_t);
+void blf_encrypt(FAR void *, FAR uint8_t *, size_t);
+void cast5_encrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_encrypt_xform(FAR void *, FAR uint8_t *, size_t);
+void null_encrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_xts_encrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_ofb_encrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_cfb8_encrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_cfb128_encrypt(FAR void *, FAR uint8_t *, size_t);
 
-void des3_decrypt(caddr_t, FAR uint8_t *, size_t);
-void blf_decrypt(caddr_t, FAR uint8_t *, size_t);
-void cast5_decrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_decrypt_xform(caddr_t, FAR uint8_t *, size_t);
-void null_decrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_xts_decrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_cfb8_decrypt(caddr_t, FAR uint8_t *, size_t);
-void aes_cfb128_decrypt(caddr_t, FAR uint8_t *, size_t);
+void des3_decrypt(FAR void *, FAR uint8_t *, size_t);
+void blf_decrypt(FAR void *, FAR uint8_t *, size_t);
+void cast5_decrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_decrypt_xform(FAR void *, FAR uint8_t *, size_t);
+void null_decrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_xts_decrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_cfb8_decrypt(FAR void *, FAR uint8_t *, size_t);
+void aes_cfb128_decrypt(FAR void *, FAR uint8_t *, size_t);
 
-void aes_ctr_crypt(caddr_t, FAR uint8_t *, size_t);
-void aes_ctr_ssh_crypt(caddr_t, FAR uint8_t *, size_t);
+void aes_ctr_crypt(FAR void *, FAR uint8_t *, size_t);
+void aes_ctr_ssh_crypt(FAR void *, FAR uint8_t *, size_t);
 
-void aes_reinit_xform(caddr_t, FAR uint8_t *, uint16_t);
-void aes_ctr_reinit(caddr_t, FAR uint8_t *, uint16_t);
-void aes_ctr_ssh_reinit(caddr_t, FAR uint8_t *, uint16_t);
-void aes_xts_reinit(caddr_t, FAR uint8_t *, uint16_t);
-void aes_gcm_reinit(caddr_t, FAR uint8_t *, uint16_t);
-void aes_ofb_reinit(caddr_t, FAR uint8_t *, uint16_t);
+void aes_reinit_xform(FAR void *, FAR uint8_t *, uint16_t);
+void aes_ctr_reinit(FAR void *, FAR uint8_t *, uint16_t);
+void aes_ctr_ssh_reinit(FAR void *, FAR uint8_t *, uint16_t);
+void aes_xts_reinit(FAR void *, FAR uint8_t *, uint16_t);
+void aes_gcm_reinit(FAR void *, FAR uint8_t *, uint16_t);
+void aes_ofb_reinit(FAR void *, FAR uint8_t *, uint16_t);
 
 void null_init(FAR void *);
 void poly1305_setkey(FAR void *, FAR const uint8_t *, uint16_t);
@@ -438,45 +434,45 @@ const struct auth_hash auth_hash_hmac_ripemd_160_96 =
 {
   CRYPTO_RIPEMD160_HMAC, "HMAC-RIPEMD-160",
   20, 20, 12, sizeof(RMD160_CTX), HMAC_RIPEMD160_BLOCK_LEN,
-  (void (*)(FAR void *)) rmd160init, NULL, NULL,
+  rmd160init, NULL, NULL,
   rmd160update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) rmd160final
+  rmd160final
 };
 
 const struct auth_hash auth_hash_hmac_sha2_224_114 =
 {
   CRYPTO_SHA2_256_HMAC, "HMAC-SHA2-224",
   HMAC_SHA2_224_BLOCK_LEN, 28, 14, sizeof(SHA2_CTX), HMAC_SHA2_224_BLOCK_LEN,
-  (void (*)(FAR void *)) sha224init, NULL, NULL,
+  sha224init, NULL, NULL,
   sha224update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha224final
+  sha224final
 };
 
 const struct auth_hash auth_hash_hmac_sha2_256_128 =
 {
   CRYPTO_SHA2_256_HMAC, "HMAC-SHA2-256",
   HMAC_SHA2_256_BLOCK_LEN, 32, 16, sizeof(SHA2_CTX), HMAC_SHA2_256_BLOCK_LEN,
-  (void (*)(FAR void *)) sha256init, NULL, NULL,
+  sha256init, NULL, NULL,
   sha256update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha256final
+  sha256final
 };
 
 const struct auth_hash auth_hash_hmac_sha2_384_192 =
 {
   CRYPTO_SHA2_384_HMAC, "HMAC-SHA2-384",
   HMAC_SHA2_384_BLOCK_LEN, 48, 24, sizeof(SHA2_CTX), HMAC_SHA2_384_BLOCK_LEN,
-  (void (*)(FAR void *)) sha384init, NULL, NULL,
+  sha384init, NULL, NULL,
   sha384update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha384final
+  sha384final
 };
 
 const struct auth_hash auth_hash_hmac_sha2_512_256 =
 {
   CRYPTO_SHA2_512_HMAC, "HMAC-SHA2-512",
   HMAC_SHA2_512_BLOCK_LEN, 64, 32, sizeof(SHA2_CTX), HMAC_SHA2_512_BLOCK_LEN,
-  (void (*)(FAR void *)) sha512init, NULL, NULL,
+  sha512init, NULL, NULL,
   sha512update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha512final
+  sha512final
 };
 
 const struct auth_hash auth_hash_gmac_aes_128 =
@@ -517,9 +513,9 @@ const struct auth_hash auth_hash_cmac_aes_128 =
 {
   CRYPTO_AES_128_CMAC, "CMAC-AES-128",
   16, AES_CMAC_KEY_LENGTH, AES_CMAC_DIGEST_LENGTH, sizeof(AES_CMAC_CTX),
-  AESCTR_BLOCKSIZE, (void (*)(FAR void *)) aes_cmac_init,
-  (void (*)(FAR void *, FAR const uint8_t *, uint16_t)) aes_cmac_setkey,
-  NULL, (int (*)(FAR void *, FAR const uint8_t *, size_t)) aes_cmac_update,
+  AESCTR_BLOCKSIZE, aes_cmac_init,
+  aes_cmac_setkey,
+  NULL, aes_cmac_update,
   (void (*) (FAR uint8_t *, FAR void *)) aes_cmac_final
 };
 
@@ -527,9 +523,9 @@ const struct auth_hash auth_hash_cmac_aes_256 =
 {
   CRYPTO_AES_256_CMAC, "CMAC-AES-256",
   32, AES_CMAC_KEY_LENGTH, AES_CMAC_DIGEST_LENGTH, sizeof(AES_CMAC_CTX),
-  AESCTR_BLOCKSIZE, (void (*)(FAR void *)) aes_cmac_init,
-  (void (*)(FAR void *, FAR const uint8_t *, uint16_t)) aes_cmac_setkey,
-  NULL, (int (*)(FAR void *, FAR const uint8_t *, size_t)) aes_cmac_update,
+  AESCTR_BLOCKSIZE, aes_cmac_init,
+  aes_cmac_setkey,
+  NULL, aes_cmac_update,
   (void (*) (FAR uint8_t *, FAR void *)) aes_cmac_final
 };
 
@@ -573,36 +569,36 @@ const struct auth_hash auth_hash_sha2_224 =
 {
   CRYPTO_SHA2_224, "SHA2-224",
   0, 28, 16, sizeof(SHA2_CTX), SHA224_BLOCK_LENGTH,
-  (void (*)(FAR void *)) sha224init, NULL, NULL,
+  sha224init, NULL, NULL,
   sha224update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha224final
+  sha224final
 };
 
 const struct auth_hash auth_hash_sha2_256 =
 {
   CRYPTO_SHA2_256, "SHA2-256",
   0, 32, 16, sizeof(SHA2_CTX), HMAC_SHA2_256_BLOCK_LEN,
-  (void (*)(FAR void *)) sha256init, NULL, NULL,
+  sha256init, NULL, NULL,
   sha256update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha256final
+  sha256final
 };
 
 const struct auth_hash auth_hash_sha2_384 =
 {
   CRYPTO_SHA2_384, "SHA2-384",
   0, 48, 24, sizeof(SHA2_CTX), HMAC_SHA2_384_BLOCK_LEN,
-  (void (*)(FAR void *)) sha384init, NULL, NULL,
+  sha384init, NULL, NULL,
   sha384update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha384final
+  sha384final
 };
 
 const struct auth_hash auth_hash_sha2_512 =
 {
   CRYPTO_SHA2_512, "SHA2-512",
   0, 64, 32, sizeof(SHA2_CTX), HMAC_SHA2_512_BLOCK_LEN,
-  (void (*)(FAR void *)) sha512init, NULL, NULL,
+  sha512init, NULL, NULL,
   sha512update_int,
-  (void (*)(FAR uint8_t *, FAR void *)) sha512final
+  sha512final
 };
 
 const struct auth_hash auth_hash_crc8 =
@@ -628,20 +624,26 @@ const struct auth_hash auth_hash_crc32 =
 
 /* Encryption wrapper routines. */
 
-void des3_encrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void des3_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
-  des_ecb3_encrypt((caddr_t)blk, (caddr_t)blk, key, key + 128, key + 256, 1);
+  FAR uint8_t *ks = key;
+
+  des_ecb3_encrypt(blk, blk, ks, ks + 128, ks + 256, 1);
 }
 
-void des3_decrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void des3_decrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
-  des_ecb3_encrypt((caddr_t)blk, (caddr_t)blk, key + 256, key + 128, key, 0);
+  FAR uint8_t *ks = key;
+
+  des_ecb3_encrypt(blk, blk, ks + 256, ks + 128, ks, 0);
 }
 
 int des3_setkey(FAR void *sched, FAR uint8_t *key, int len)
 {
-  if (des_set_key(key, sched) < 0 || des_set_key(key + 8, sched + 128)
-      < 0 || des_set_key(key + 16, sched + 256) < 0)
+  FAR uint8_t *ks = sched;
+
+  if (des_set_key(key, ks) < 0 || des_set_key(key + 8, ks + 128) < 0 ||
+      des_set_key(key + 16, ks + 256) < 0)
     {
       return -1;
     }
@@ -649,12 +651,12 @@ int des3_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void blf_encrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void blf_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   blf_ecb_encrypt((FAR blf_ctx *) key, blk, 8);
 }
 
-void blf_decrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void blf_decrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   blf_ecb_decrypt((FAR blf_ctx *) key, blk, 8);
 }
@@ -671,20 +673,20 @@ int null_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void null_encrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void null_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
 }
 
-void null_decrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void null_decrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
 }
 
-void cast5_encrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void cast5_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   cast_encrypt((FAR cast_key *) key, blk, blk);
 }
 
-void cast5_decrypt(caddr_t key, FAR uint8_t *blk, size_t len)
+void cast5_decrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   cast_decrypt((FAR cast_key *) key, blk, blk);
 }
@@ -696,7 +698,7 @@ int cast5_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void aes_encrypt_xform(caddr_t key, FAR uint8_t *blk, size_t len)
+void aes_encrypt_xform(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   FAR AES_CTX *ctx;
   int i;
@@ -711,7 +713,7 @@ void aes_encrypt_xform(caddr_t key, FAR uint8_t *blk, size_t len)
   bcopy(blk, ctx->iv, RIJNDAEL128_BLOCK_LEN);
 }
 
-void aes_decrypt_xform(caddr_t key, FAR uint8_t *blk, size_t len)
+void aes_decrypt_xform(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   FAR AES_CTX *ctx;
   uint8_t tmp[RIJNDAEL128_BLOCK_LEN];
@@ -734,7 +736,7 @@ int aes_setkey_xform(FAR void *sched, FAR uint8_t *key, int len)
   return aes_setkey((FAR AES_CTX *)sched, key, len);
 }
 
-void aes_reinit_xform(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_reinit_xform(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR AES_CTX *ctx;
 
@@ -742,7 +744,7 @@ void aes_reinit_xform(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
   bcopy(iv, ctx->iv, RIJNDAEL128_BLOCK_LEN);
 }
 
-void aes_ctr_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_ctr_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_ctr_ctx *ctx;
 
@@ -755,7 +757,7 @@ void aes_ctr_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
   ctx->ac_ksoff = AESCTR_BLOCKSIZE;
 }
 
-void aes_gcm_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_gcm_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_ctr_ctx *ctx;
   uint8_t h[AESCTR_BLOCKSIZE];
@@ -785,7 +787,7 @@ void aes_gcm_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
  * mid-block is continued by the next request on the same session.
  */
 
-void aes_ctr_crypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_ctr_crypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ctr_ctx *ctx;
   size_t n;
@@ -862,7 +864,7 @@ int aes_gcm_setkey(FAR void *sched, FAR uint8_t *key, int len)
  * before it is incremented so the first block keystream is E(IV).
  */
 
-void aes_ctr_ssh_crypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_ctr_ssh_crypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ctr_ctx *ctx;
   uint8_t keystream[AESCTR_BLOCKSIZE];
@@ -902,7 +904,7 @@ int aes_ctr_ssh_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void aes_ctr_ssh_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_ctr_ssh_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_ctr_ctx *ctx;
 
@@ -910,7 +912,7 @@ void aes_ctr_ssh_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
   bcopy(iv, ctx->ac_block, AESCTR_BLOCKSIZE);
 }
 
-void aes_xts_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_xts_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_xts_ctx *ctx = (FAR struct aes_xts_ctx *)key;
   uint64_t blocknum;
@@ -976,12 +978,12 @@ void aes_xts_crypt(FAR struct aes_xts_ctx *ctx,
   explicit_bzero(block, sizeof(block));
 }
 
-void aes_xts_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_xts_encrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   aes_xts_crypt((FAR struct aes_xts_ctx *)key, data, 1);
 }
 
-void aes_xts_decrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_xts_decrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   aes_xts_crypt((FAR struct aes_xts_ctx *)key, data, 0);
 }
@@ -1003,7 +1005,7 @@ int aes_xts_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void aes_ofb_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_ofb_encrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ofb_ctx *ctx;
   int i;
@@ -1030,7 +1032,7 @@ int aes_ofb_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
-void aes_ofb_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
+void aes_ofb_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_ofb_ctx *ctx;
 
@@ -1038,7 +1040,7 @@ void aes_ofb_reinit(caddr_t key, FAR uint8_t *iv, uint16_t ivlen)
   bcopy(iv, ctx->iv, AESOFB_IVSIZE);
 }
 
-void aes_cfb8_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_cfb8_encrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ofb_ctx *ctx;
   uint8_t ov[AESOFB_IVSIZE + 1];
@@ -1056,7 +1058,7 @@ void aes_cfb8_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
     }
 }
 
-void aes_cfb8_decrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_cfb8_decrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ofb_ctx *ctx;
   uint8_t ov[AESOFB_IVSIZE + 1];
@@ -1074,7 +1076,7 @@ void aes_cfb8_decrypt(caddr_t key, FAR uint8_t *data, size_t len)
     }
 }
 
-void aes_cfb128_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_cfb128_encrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ofb_ctx *ctx;
   int i;
@@ -1089,7 +1091,7 @@ void aes_cfb128_encrypt(caddr_t key, FAR uint8_t *data, size_t len)
     }
 }
 
-void aes_cfb128_decrypt(caddr_t key, FAR uint8_t *data, size_t len)
+void aes_cfb128_decrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
   FAR struct aes_ofb_ctx *ctx;
   uint8_t c;
