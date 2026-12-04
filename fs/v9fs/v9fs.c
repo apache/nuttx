@@ -30,6 +30,7 @@
 #include <inttypes.h>
 #include <libgen.h>
 #include <string.h>
+#include <sys/param.h>
 #include <sys/stat.h>
 
 #include <nuttx/fs/fs.h>
@@ -43,6 +44,15 @@
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+/* A 9P server can fail a Treaddir with ENOENT when a name goes away while
+ * it reads the directory.  v9fs then asks again for fewer names: half the
+ * count each time, down to V9FS_READDIR_MIN (room for one long name), at
+ * most V9FS_READDIR_TRIES times.
+ */
+
+#define V9FS_READDIR_MIN      1024
+#define V9FS_READDIR_TRIES    16
 
 /* Report a failed walk; fmt takes ret as its argument.  A path that does
  * not exist is a normal result, not an error of the file system: stat()
@@ -78,6 +88,7 @@ struct v9fs_vfs_dirent_s
   off_t              offset;
   off_t              head;
   size_t             size;
+  size_t             count;  /* Count of the next Treaddir, 0: the most */
   uint8_t            buffer[1];
 };
 
@@ -650,6 +661,63 @@ static int v9fs_vfs_closedir(FAR struct inode *mountpt,
 }
 
 /****************************************************************************
+ * Name: v9fs_readdir_fill
+ *
+ * Description:
+ *   Read the next entries of the directory into its buffer.  When the
+ *   server fails a Treaddir with ENOENT, because another client removed a
+ *   name during the request, ask again at the same offset for fewer names.
+ *
+ * Input Parameters:
+ *   client - The client of the mount
+ *   fsdir  - The open directory
+ *
+ * Returned Value:
+ *   The number of bytes of entries, 0 at the end of the directory, or a
+ *   negated errno value.  Never -ENOENT: the VFS takes it as the end of
+ *   the directory.
+ *
+ ****************************************************************************/
+
+static ssize_t v9fs_readdir_fill(FAR struct v9fs_client_s *client,
+                                 FAR struct v9fs_vfs_dirent_s *fsdir)
+{
+  size_t max = client->msize;
+  size_t min = MIN(V9FS_READDIR_MIN, max);
+  ssize_t ret;
+  int i;
+
+  if (fsdir->count == 0 || fsdir->count > max)
+    {
+      fsdir->count = max;
+    }
+
+  for (i = 0; i < V9FS_READDIR_TRIES; i++)
+    {
+      ret = v9fs_client_readdir(client, fsdir->fid, fsdir->buffer,
+                                fsdir->offset, fsdir->count);
+      if (ret != -ENOENT)
+        {
+          /* A good reply: ask for more names next time */
+
+          if (ret > 0)
+            {
+              fsdir->count = MIN(fsdir->count * 2, max);
+            }
+
+          return ret;
+        }
+
+      fsdir->count = MAX(fsdir->count / 2, min);
+    }
+
+  /* Each request failed: report an error, not the end of the directory */
+
+  ferr("ERROR: Treaddir failed with ENOENT %d times\n", i);
+  return -EIO;
+}
+
+/****************************************************************************
  * Name: v9fs_readdir
  ****************************************************************************/
 
@@ -675,8 +743,7 @@ static int v9fs_vfs_readdir(FAR struct inode *mountpt,
     {
       if (fsdir->head == fsdir->size)
         {
-          ret = v9fs_client_readdir(client, fsdir->fid, fsdir->buffer,
-                                    fsdir->offset, client->msize);
+          ret = v9fs_readdir_fill(client, fsdir);
           if (ret < 0)
             {
               break;
