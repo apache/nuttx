@@ -2059,7 +2059,7 @@ int swcr_freesession(uint64_t tid)
   FAR const struct auth_hash *axf;
   uint32_t sid = ((uint32_t) tid) & 0xffffffff;
 
-  if (sid > swcr_sesnum || swcr_sessions == NULL ||
+  if (sid >= swcr_sesnum || swcr_sessions == NULL ||
       swcr_sessions[sid] == NULL)
     {
       return -EINVAL;
