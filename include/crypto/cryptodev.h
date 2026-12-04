@@ -238,6 +238,8 @@ struct cryptop
 
 #define CRYPTO_F_NOT_EXPORTABLE 0x0080  /* Mark key unexportable from secure module */
 #define CRYPTO_F_WRITE_PROTECTED 0x0100 /* Key must reside in write-protected storage */
+#define CRYPTO_F_STD_ENCODING 0x0400    /* Asym big numbers (data and keys, not
+                                         * key ids) are big-endian */
 
   FAR void *crp_buf;               /* Data to be processed */
   FAR void *crp_opaque;            /* Opaque pointer, passed along */
