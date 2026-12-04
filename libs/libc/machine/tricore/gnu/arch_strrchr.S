@@ -41,8 +41,8 @@
  *   - Broadcast the low byte of c into all 4 lanes (cccc).
  *   - Byte prologue brings the pointer to a 4-byte boundary, remembering the
  *     last position where c was seen and stopping at the terminator.
- *   - Main loop reads one aligned word and runs two DETECTNULL tests: NUL on
- *     the word and c on (word ^ cccc).  When neither fires the whole word is
+ *   - Main loop reads one aligned word and runs two EQANY.B tests: against 0
+ *     (NUL) and against cccc (c).  When neither fires the whole word is
  *     skipped in one step (fast path).  When c is present (but no NUL) the
  *     four bytes are resolved to update the saved last-match pointer, then
  *     the word loop resumes.  When a NUL is present the final word is
@@ -73,8 +73,8 @@ ARCH_LIBCFUN(strrchr):
 
 .Lpre:
 	mov.d	%d1, %a15
-	and	%d1, %d1, 7
-	jz	%d1, .Lword_setup	/* 8-aligned -> dword loop          */
+	and	%d1, %d1, 3
+	jz	%d1, .Lword_loop	/* 4-aligned -> word loop           */
 	ld.bu	%d1, [%a15]
 	jne	%d1, %d4, .Lpre_nonmatch
 	mov.d	%d5, %a15		/* remember this match              */
@@ -83,41 +83,18 @@ ARCH_LIBCFUN(strrchr):
 	add.a	%a15, 1
 	j	.Lpre
 
-.Lword_setup:
-	/* DETECTNULL constants: %d2 = 0x01010101, %d3 = 0x80808080. */
-
-	movh	%d2, 0x0101
-	addi	%d2, %d2, 0x0101
-	sh	%d3, %d2, 7
-
+	.align	3
 .Lword_loop:
-	/* 8 bytes/iter via ld.d (8-aligned).  d7/d15 scratch keep d0:d1 raw for
-	 * the c-test after the NUL-test.
-	 */
+	ld.w	%d0, [%a15+]4
+	eqany.b	%d7, %d0, 0
+	jnz	%d7, .Lword_nul		/* NUL -> final resolve             */
+	eqany.b	%d7, %d0, %d6
+	jz	%d7, .Lword_loop	/* no c, no NUL -> next word        */
+	add.a	%a15, -4
 
-	ld.d	%e0, [%a15]		/* d0:d1 = 8 bytes                  */
-	sub	%d7, %d0, %d2		/* low: NUL test                    */
-	andn	%d7, %d7, %d0
-	and	%d7, %d7, %d3		/* %d7 = hz_nul(low)                */
-	sub	%d15, %d1, %d2		/* high: NUL test                   */
-	andn	%d15, %d15, %d1
-	and	%d15, %d15, %d3		/* %d15 = hz_nul(high)              */
-	or	%d7, %d7, %d15		/* NUL anywhere in 8?               */
-	jnz	%d7, .Lbyte		/* NUL -> final resolve             */
-	xor	%d7, %d0, %d6		/* low: c test (d0 no longer raw)   */
-	sub	%d0, %d7, %d2
-	andn	%d0, %d0, %d7
-	and	%d0, %d0, %d3		/* %d0 = hz_c(low)                  */
-	xor	%d7, %d1, %d6		/* high: c test                     */
-	sub	%d1, %d7, %d2
-	andn	%d1, %d1, %d7
-	and	%d1, %d1, %d3		/* %d1 = hz_c(high)                 */
-	or	%d0, %d0, %d1		/* c anywhere in 8?                 */
-	jz	%d0, .Lword_next	/* no c, no NUL -> skip whole dword */
+	/* c present in these 4 bytes (no NUL): resolve byte-wise, update. */
 
-	/* c present in these 8 bytes (no NUL): resolve byte-wise, update. */
-
-	mov.a	%a3, 7
+	mov.a	%a3, 3
 .Lword_c:
 	ld.bu	%d1, [%a15]
 	jne	%d1, %d4, .Lword_c_next
@@ -127,9 +104,8 @@ ARCH_LIBCFUN(strrchr):
 	loop	%a3, .Lword_c
 	j	.Lword_loop
 
-.Lword_next:
-	lea	%a15, [%a15]8		/* fast path: advance whole dword   */
-	j	.Lword_loop
+.Lword_nul:
+	add.a	%a15, -4
 
 .Lbyte:
 	/* Final word contains the NUL: scan byte-wise, update match to NUL. */

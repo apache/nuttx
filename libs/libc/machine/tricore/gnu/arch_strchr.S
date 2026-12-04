@@ -41,9 +41,9 @@
  *   - Broadcast the low byte of c into all 4 lanes (cccc).
  *   - Byte prologue brings the pointer to a 4-byte boundary, checking each
  *     byte for c and for the terminator.
- *   - Main loop reads one aligned word and runs two DETECTNULL tests: one on
- *     the word itself (locate NUL) and one on (word ^ cccc) (locate c).  If
- *     either reports a hit, resolve byte-wise; otherwise advance a word.
+ *   - Main loop reads one aligned word and runs two EQANY.B tests: one
+ *     against 0 (locate NUL) and one against cccc (locate c).  If either
+ *     reports a hit, resolve byte-wise; otherwise advance a word.
  *   - Byte resolution returns the pointer on the first c, NULL on the NUL if
  *     c was not found first.  strchr(s, 0) returns a pointer to the NUL (the
  *     byte == c test fires because c == 0).
@@ -71,47 +71,22 @@ ARCH_LIBCFUN(strchr):
 
 .Lpre:
 	mov.d	%d1, %a15
-	and	%d1, %d1, 7
-	jz	%d1, .Lword_setup	/* 8-aligned -> dword loop          */
+	and	%d1, %d1, 3
+	jz	%d1, .Lword_loop	/* 4-aligned -> word loop           */
 	ld.bu	%d1, [%a15]
 	jeq	%d1, %d4, .Lfound	/* byte == c                        */
 	jz	%d1, .Lnul		/* terminator, c not found          */
 	add.a	%a15, 1
 	j	.Lpre
 
-.Lword_setup:
-	/* DETECTNULL constants: %d2 = 0x01010101, %d3 = 0x80808080. */
-
-	movh	%d2, 0x0101
-	addi	%d2, %d2, 0x0101
-	sh	%d3, %d2, 7
-
+	.align	3
 .Lword_loop:
-	/* 8 bytes/iter via ld.d (8-aligned).  Dual SWAR (NUL + c) on both the
-	 * low (%d0) and high (%d1) words, OR-combined into %d5.
-	 */
-
-	ld.d	%e0, [%a15]		/* d0:d1 = 8 bytes (8-aligned)      */
-	sub	%d5, %d0, %d2		/* low: NUL test                    */
-	andn	%d5, %d5, %d0
-	and	%d5, %d5, %d3		/* %d5 = hz_nul(low)                */
-	xor	%d7, %d0, %d6		/* x = low ^ cccc                   */
-	sub	%d15, %d7, %d2		/* low: c test                      */
-	andn	%d15, %d15, %d7
-	and	%d15, %d15, %d3		/* %d15 = hz_c(low)                 */
-	or	%d5, %d5, %d15		/* %d5 = hit(low)                   */
-	sub	%d15, %d1, %d2		/* high: NUL test                   */
-	andn	%d15, %d15, %d1
-	and	%d15, %d15, %d3
-	or	%d5, %d5, %d15		/* accumulate hz_nul(high)          */
-	xor	%d7, %d1, %d6		/* x = high ^ cccc                  */
-	sub	%d15, %d7, %d2		/* high: c test                     */
-	andn	%d15, %d15, %d7
-	and	%d15, %d15, %d3
-	or	%d5, %d5, %d15		/* %d5 = any NUL or c in these 8 B? */
-	jnz	%d5, .Lbyte		/* hit -> resolve byte-wise         */
-	lea	%a15, [%a15]8		/* a15 += 8 (add.a const4 range -8..7) */
-	j	.Lword_loop
+	ld.w	%d0, [%a15+]4
+	eqany.b	%d5, %d0, 0		/* NUL in this word?                */
+	eqany.b	%d15, %d0, %d6		/* c in this word?                  */
+	or	%d5, %d5, %d15
+	jz	%d5, .Lword_loop
+	add.a	%a15, -4		/* hit -> back to the word start    */
 
 .Lbyte:
 	ld.bu	%d1, [%a15]

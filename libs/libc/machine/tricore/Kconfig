@@ -116,9 +116,6 @@ config TRICORE_STRLEN
 	select LIBC_ARCH_STRLEN
 	---help---
 		Enable the optimized TriCore specific strlen() library function.
-		Note: the BSD C word-at-a-time strlen currently outperforms a
-		byte-scanning assembly version on long strings, so this is left
-		off by default until a word-at-a-time assembly proves faster.
 
 config TRICORE_STRCHR
 	bool "Enable optimized strchr() for TriCore"
