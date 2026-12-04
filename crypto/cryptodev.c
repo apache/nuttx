@@ -1085,6 +1085,12 @@ static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
         }
 
       krp->krp_param[i].crp_p = kmm_zalloc(size);
+      if (krp->krp_param[i].crp_p == NULL)
+        {
+          error = -ENOMEM;
+          goto fail;
+        }
+
       if (i >= krp->krp_iparams)
         {
           continue;
