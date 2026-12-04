@@ -2664,7 +2664,11 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
           sret = len;
         }
 
-      swcr_reverse(rsa->comp[slot], len);
+      if (!(krp->krp_flags & CRYPTO_F_STD_ENCODING))
+        {
+          swcr_reverse(rsa->comp[slot], len);
+        }
+
       rsa->len[slot] = len;
       return OK;
 #else
@@ -2673,7 +2677,11 @@ static int swcr_rsa_load(FAR struct cryptkop *krp,
     }
 
   memcpy(rsa->comp[slot], param->crp_p, len);
-  swcr_reverse(rsa->comp[slot], len);
+  if (!(krp->krp_flags & CRYPTO_F_STD_ENCODING))
+    {
+      swcr_reverse(rsa->comp[slot], len);
+    }
+
   rsa->len[slot] = len;
   return OK;
 }
@@ -2822,17 +2830,38 @@ static int swcr_rsa_run(FAR struct cryptkop *krp, bool private,
    */
 
   ret = -EINVAL;
-  for (i = modlen; i < inlen; i++)
-    {
-      if (in[i] != 0)
-        {
-          goto out;
-        }
-    }
-
   x = rsa->comp[SWCR_RSA_X];
-  memcpy(x, in, MIN(inlen, modlen));
-  swcr_reverse(x, modlen);
+  if (krp->krp_flags & CRYPTO_F_STD_ENCODING)
+    {
+      /* Leading bytes carry the padding of a longer operand */
+
+      for (i = 0; i + modlen < inlen; i++)
+        {
+          if (in[i] != 0)
+            {
+              goto out;
+            }
+        }
+
+      /* I2OSP right-aligns the integer in the modulus-wide buffer */
+
+      memcpy(x + (inlen < modlen ? modlen - inlen : 0),
+             in + (inlen > modlen ? inlen - modlen : 0),
+             MIN(inlen, modlen));
+    }
+  else
+    {
+      for (i = modlen; i < inlen; i++)
+        {
+          if (in[i] != 0)
+            {
+              goto out;
+            }
+        }
+
+      memcpy(x, in, MIN(inlen, modlen));
+      swcr_reverse(x, modlen);
+    }
 
   if (private)
     {
@@ -2848,7 +2877,11 @@ static int swcr_rsa_run(FAR struct cryptkop *krp, bool private,
       goto out;
     }
 
-  swcr_reverse(x, modlen);
+  if (!(krp->krp_flags & CRYPTO_F_STD_ENCODING))
+    {
+      swcr_reverse(x, modlen);
+    }
+
   memcpy(out, x, MIN(outlen, modlen));
   if (outlen > modlen)
     {
@@ -2905,12 +2938,19 @@ int swcr_mod_exp(FAR struct cryptkop *krp)
  */
 
 static int swcr_rsa_pkcs15_encode(FAR uint8_t *em, size_t emlen,
-                                  FAR const uint8_t *hash, size_t hashlen)
+                                  FAR const uint8_t *hash, size_t hashlen,
+                                  bool be)
 {
   static const uint8_t digestinfo[] =
   {
     0x20, 0x04, 0x00, 0x05, 0x01, 0x02, 0x04, 0x03, 0x65, 0x01,
     0x48, 0x86, 0x60, 0x09, 0x06, 0x0d, 0x30, 0x31, 0x30
+  };
+
+  static const uint8_t digestinfo_std[] =
+  {
+    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01,
+    0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20
   };
 
   size_t pslen;
@@ -2922,6 +2962,19 @@ static int swcr_rsa_pkcs15_encode(FAR uint8_t *em, size_t emlen,
     }
 
   pslen = emlen - hashlen - sizeof(digestinfo) - 3;
+  if (be)
+    {
+      /* EM = 0x00 || 0x01 || PS || 0x00 || DigestInfo || H */
+
+      em[0] = 0x00;
+      em[1] = 0x01;
+      memset(em + 2, 0xff, pslen);
+      em[2 + pslen] = 0x00;
+      memcpy(em + 3 + pslen, digestinfo_std, sizeof(digestinfo_std));
+      memcpy(em + 3 + pslen + sizeof(digestinfo_std), hash, hashlen);
+      return OK;
+    }
+
   memcpy(em, hash, hashlen);
   em += hashlen;
   memcpy(em, digestinfo, sizeof(digestinfo));
@@ -2953,7 +3006,9 @@ static int swcr_rsa_pkcs15_sign(FAR struct cryptkop *krp)
   len = dst->crp_nbits / 8;
 
   ret = swcr_rsa_pkcs15_encode(em, len, (FAR const uint8_t *)src->crp_p,
-                               src->crp_nbits / 8);
+                               src->crp_nbits / 8,
+                               (krp->krp_flags &
+                                CRYPTO_F_STD_ENCODING) != 0);
   if (ret < 0)
     {
       return ret;
@@ -3015,7 +3070,8 @@ static int swcr_rsa_pss_sign(FAR struct cryptkop *krp)
   memset(m_prime, 0, 8);
   for (i = 0; i < hlen; i++)
     {
-      m_prime[8 + i] = mhash[hlen - 1 - i];
+      m_prime[8 + i] = (krp->krp_flags & CRYPTO_F_STD_ENCODING) ?
+                        mhash[i] : mhash[hlen - 1 - i];
     }
 
   salt = m_prime + 8 + hlen;
@@ -3037,7 +3093,10 @@ static int swcr_rsa_pss_sign(FAR struct cryptkop *krp)
   em[0] &= 0x7f;
   memcpy(em + dblen, hash, hlen);
   em[emlen - 1] = 0xbc;
-  swcr_reverse(em, emlen);
+  if (!(krp->krp_flags & CRYPTO_F_STD_ENCODING))
+    {
+      swcr_reverse(em, emlen);
+    }
 
   ret = swcr_rsa_private(krp, em, emlen, em, emlen);
   explicit_bzero(m_prime, sizeof(m_prime));
@@ -3102,7 +3161,10 @@ static int swcr_rsa_pss_verify(FAR struct cryptkop *krp)
     }
 
   ret = -EBADMSG;
-  swcr_reverse(em, emlen);
+  if (!(krp->krp_flags & CRYPTO_F_STD_ENCODING))
+    {
+      swcr_reverse(em, emlen);
+    }
 
   if (em[emlen - 1] != 0xbc || (em[0] & 0x80) != 0)
     {
@@ -3136,7 +3198,8 @@ static int swcr_rsa_pss_verify(FAR struct cryptkop *krp)
   memset(m_prime, 0, 8);
   for (i = 0; i < hlen; i++)
     {
-      m_prime[8 + i] = mhash[hlen - 1 - i];
+      m_prime[8 + i] = (krp->krp_flags & CRYPTO_F_STD_ENCODING) ?
+                        mhash[i] : mhash[hlen - 1 - i];
     }
 
   memcpy(m_prime + 8 + hlen, db + dblen - hlen, hlen);
@@ -3251,15 +3314,26 @@ int swcr_rsa_verify(FAR struct cryptkop *krp)
   if (padding->crp_p != NULL && hash->crp_p != NULL &&
       padlen + hashlen == len)
     {
-      memcpy(expect, hash->crp_p, hashlen);
-      memcpy(expect + hashlen, padding->crp_p, padlen);
+      if (krp->krp_flags & CRYPTO_F_STD_ENCODING)
+        {
+          memcpy(expect, padding->crp_p, padlen);
+          memcpy(expect + padlen, hash->crp_p, hashlen);
+        }
+      else
+        {
+          memcpy(expect, hash->crp_p, hashlen);
+          memcpy(expect + hashlen, padding->crp_p, padlen);
+        }
+
       ret = OK;
     }
   else
     {
       ret = swcr_rsa_pkcs15_encode(expect, len,
                                    (FAR const uint8_t *)hash->crp_p,
-                                   hashlen);
+                                   hashlen,
+                                   (krp->krp_flags &
+                                    CRYPTO_F_STD_ENCODING) != 0);
     }
 
   if (ret == OK && timingsafe_bcmp(em, expect, len) != 0)
