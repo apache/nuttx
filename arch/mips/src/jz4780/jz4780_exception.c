@@ -173,86 +173,88 @@ uint32_t *jz4780_exception(uint32_t *regs)
 #ifdef CONFIG_DEBUG_INFO
   switch (cause & CP0_CAUSE_EXCCODE_MASK)
     {
-    case CP0_CAUSE_EXCCODE_INT:      /* Interrupt */
-      _alert("EXCEPTION: Interrupt"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_TLBL:     /* TLB exception (load or instruction fetch) */
-      _alert("EXCEPTION: TLB exception (load or instruction fetch)"
-            " CAUSE: %x EPC:%x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_TLBS:     /* TLB exception (store) */
-      _alert("EXCEPTION: TLB exception (store)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_ADEL:     /* Address error exception (load or instruction fetch) */
-      _alert("EXCEPTION: Address error exception (load or instruction fetch)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_ADES:     /* Address error exception (store) */
-      _alert("EXCEPTION: Address error exception (store)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_IBE:      /* Bus error exception (instruction fetch) */
-      _alert("EXCEPTION: Bus error exception (instruction fetch)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_DBE:      /* Bus error exception (data reference: load or store) */
-      _alert("EXCEPTION: Bus error exception (data reference: load or store)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_SYS:      /* Syscall exception */
-      _alert("EXCEPTION: Syscall exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_BP:       /* Breakpoint exception */
-      _alert("EXCEPTION: Breakpoint exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_RI:       /* Reserved instruction exception */
-      _alert("EXCEPTION: Reserved instruction exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_CPU:      /* Coprocessor Unusable exception */
-      _alert("EXCEPTION: Coprocessor Unusable exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_OV:       /* Arithmetic Overflow exception */
-      _alert("EXCEPTION: Arithmetic Overflow exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_TR:       /* Trap exception */
-      _alert("EXCEPTION: Trap exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_FPE:      /* Floating point exception */
-      _alert("EXCEPTION: Floating point exception"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_C2E:      /* Precise Coprocessor 2 exceptions */
-      _alert("EXCEPTION: Precise Coprocessor 2 exceptions"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_MDMX:     /* MDMX Unusable (MIPS64) */
-      _alert("EXCEPTION: MDMX Unusable (MIPS64)"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_WATCH:    /* WatchHi/WatchLo address */
-      _alert("EXCEPTION: WatchHi/WatchLo address"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_MCHECK:   /* Machine check */
-      _alert("EXCEPTION: Machine check"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    case CP0_CAUSE_EXCCODE_CACHEERR: /* Cache error */
-      _alert("EXCEPTION: Cache error"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
-    default:
-      _alert("EXCEPTION: Unknown"
-            " CAUSE: %x EPC: %x\n", cause, epc);
-      break;
+      case CP0_CAUSE_EXCCODE_INT:      /* Interrupt */
+        _alert("EXCEPTION: Interrupt"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_TLBL:     /* TLB exception (load or instruction fetch) */
+        _alert("EXCEPTION: TLB exception (load or instruction fetch)"
+               " CAUSE: %x EPC:%x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_TLBS:     /* TLB exception (store) */
+        _alert("EXCEPTION: TLB exception (store)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_ADEL:     /* Address error exception (load or instruction fetch) */
+        _alert("EXCEPTION: Address error exception "
+               "(load or instruction fetch)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_ADES:     /* Address error exception (store) */
+        _alert("EXCEPTION: Address error exception (store)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_IBE:      /* Bus error exception (instruction fetch) */
+        _alert("EXCEPTION: Bus error exception (instruction fetch)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_DBE:      /* Bus error exception (data reference: load or store) */
+        _alert("EXCEPTION: Bus error exception "
+               "(data reference: load or store)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_SYS:      /* Syscall exception */
+        _alert("EXCEPTION: Syscall exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_BP:       /* Breakpoint exception */
+        _alert("EXCEPTION: Breakpoint exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_RI:       /* Reserved instruction exception */
+        _alert("EXCEPTION: Reserved instruction exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_CPU:      /* Coprocessor Unusable exception */
+        _alert("EXCEPTION: Coprocessor Unusable exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_OV:       /* Arithmetic Overflow exception */
+        _alert("EXCEPTION: Arithmetic Overflow exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_TR:       /* Trap exception */
+        _alert("EXCEPTION: Trap exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_FPE:      /* Floating point exception */
+        _alert("EXCEPTION: Floating point exception"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_C2E:      /* Precise Coprocessor 2 exceptions */
+        _alert("EXCEPTION: Precise Coprocessor 2 exceptions"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_MDMX:     /* MDMX Unusable (MIPS64) */
+        _alert("EXCEPTION: MDMX Unusable (MIPS64)"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_WATCH:    /* WatchHi/WatchLo address */
+        _alert("EXCEPTION: WatchHi/WatchLo address"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_MCHECK:   /* Machine check */
+        _alert("EXCEPTION: Machine check"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      case CP0_CAUSE_EXCCODE_CACHEERR: /* Cache error */
+        _alert("EXCEPTION: Cache error"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
+      default:
+        _alert("EXCEPTION: Unknown"
+               " CAUSE: %x EPC: %x\n", cause, epc);
+        break;
     }
 #else
   _alert("EXCEPTION: CAUSE: %x EPC: %x\n", cause, epc);
