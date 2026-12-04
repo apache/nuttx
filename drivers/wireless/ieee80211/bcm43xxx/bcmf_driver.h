@@ -85,9 +85,7 @@ struct bcmf_dev_s
   FAR uint8_t *control_rxdata; /* Received control frame out buffer */
   uint32_t control_status;     /* Last received frame status */
   bool control_pending;        /* A request waits for its response */
-#ifdef CONFIG_NETDEV_IOCTL
   mutex_t ioctl_mutex;         /* Avoid handle multiple ioctl requests */
-#endif
 
   /* AP Scan state machine.
    * During scan, control_mutex is locked to prevent control requests
