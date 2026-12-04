@@ -224,6 +224,7 @@ static int binfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
        */
 
       FAR char *ptr = (FAR char *)((uintptr_t)arg);
+
       if (ptr == NULL)
         {
           ret = -EINVAL;

@@ -249,49 +249,49 @@ static ssize_t nxterm_write(FAR struct file *filep, FAR const char *buffer,
 
                   nxterm_putc(priv, (uint8_t)ch);
                 }
-              break;
+                break;
 
-            /* The full VT100 escape sequence was processed (and the new
-             * character was consumed)
-             */
+              /* The full VT100 escape sequence was processed (and the new
+               * character was consumed)
+               */
 
-            case VT100_PROCESSED:
+              case VT100_PROCESSED:
 
-            /* Character was consumed as part of the VT100 escape processing
-             * (but the escape sequence is still incomplete.
-             */
+              /* Character was consumed as part of the VT100 escape
+               * processing (but the escape sequence is still incomplete.
+               */
 
-            case VT100_CONSUMED:
-              {
-                /* Do nothing... the VT100 logic owns the character */
-              }
-              break;
+              case VT100_CONSUMED:
+                {
+                  /* Do nothing... the VT100 logic owns the character */
+                }
+                break;
 
-            /* Invalid/unsupported character in escape sequence */
+              /* Invalid/unsupported character in escape sequence */
 
-            case VT100_ABORT:
-              {
-                int i;
+              case VT100_ABORT:
+                {
+                  int i;
 
-                /* Add the first unhandled character to the window */
+                  /* Add the first unhandled character to the window */
 
-                nxterm_putc(priv, (uint8_t)priv->seq[0]);
+                  nxterm_putc(priv, (uint8_t)priv->seq[0]);
 
-                /* Move all buffer characters down one */
+                  /* Move all buffer characters down one */
 
-                for (i = 1; i < priv->nseq; i++)
-                  {
-                    priv->seq[i - 1] = priv->seq[i];
-                  }
+                  for (i = 1; i < priv->nseq; i++)
+                    {
+                      priv->seq[i - 1] = priv->seq[i];
+                    }
 
-                priv->nseq--;
+                  priv->nseq--;
 
-                /* Then loop again and check if what remains is part of a
-                 * VT100 escape sequence.  We could speed this up by
-                 * checking if priv->seq[0] == ASCII_ESC.
-                 */
-              }
-              break;
+                  /* Then loop again and check if what remains is part of a
+                   * VT100 escape sequence.  We could speed this up by
+                   * checking if priv->seq[0] == ASCII_ESC.
+                   */
+                }
+                break;
             }
         }
       while (state == VT100_ABORT);
@@ -400,15 +400,15 @@ int nxterm_ioctl_tap(int cmd, uintptr_t arg)
        * CONFIGURATION: CONFIG_NXTERM
        */
 
-       case NXTERMIOC_NXTERM_REDRAW:
-         {
-           FAR struct nxtermioc_redraw_s *redraw =
-             (FAR struct nxtermioc_redraw_s *)((uintptr_t)arg);
+      case NXTERMIOC_NXTERM_REDRAW:
+        {
+          FAR struct nxtermioc_redraw_s *redraw =
+            (FAR struct nxtermioc_redraw_s *)((uintptr_t)arg);
 
-           nxterm_redraw(redraw->handle, &redraw->rect, redraw->more);
-           ret = OK;
-         }
-         break;
+          nxterm_redraw(redraw->handle, &redraw->rect, redraw->more);
+          ret = OK;
+        }
+        break;
 
       /* CMD:           NXTERMIOC_NXTERM_KBDIN
        * DESCRIPTION:   Provide NxTerm keyboard input to NX.
@@ -417,19 +417,19 @@ int nxterm_ioctl_tap(int cmd, uintptr_t arg)
        * CONFIGURATION: CONFIG_NXTERM_NXKBDIN
        */
 
-       case NXTERMIOC_NXTERM_KBDIN:
-         {
+      case NXTERMIOC_NXTERM_KBDIN:
+        {
 #ifdef CONFIG_NXTERM_NXKBDIN
-           FAR struct nxtermioc_kbdin_s *kbdin =
-             (FAR struct nxtermioc_kbdin_s *)((uintptr_t)arg);
+          FAR struct nxtermioc_kbdin_s *kbdin =
+            (FAR struct nxtermioc_kbdin_s *)((uintptr_t)arg);
 
-           nxterm_kbdin(kbdin->handle, kbdin->buffer, kbdin->buflen);
-           ret = OK;
+          nxterm_kbdin(kbdin->handle, kbdin->buffer, kbdin->buflen);
+          ret = OK;
 #else
-           ret = -ENOSYS;
+          ret = -ENOSYS;
 #endif
-         }
-         break;
+        }
+        break;
 
       /* CMD:           NXTERMIOC_NXTERM_RESIZE
        * DESCRIPTION:   Inform NxTerm keyboard the size of the window has
@@ -439,14 +439,14 @@ int nxterm_ioctl_tap(int cmd, uintptr_t arg)
        * CONFIGURATION: CONFIG_NXTERM
        */
 
-       case NXTERMIOC_NXTERM_RESIZE:
-         {
-           FAR struct nxtermioc_resize_s *resize =
-             (FAR struct nxtermioc_resize_s *)((uintptr_t)arg);
+      case NXTERMIOC_NXTERM_RESIZE:
+        {
+          FAR struct nxtermioc_resize_s *resize =
+            (FAR struct nxtermioc_resize_s *)((uintptr_t)arg);
 
-           ret = nxterm_resize(resize->handle, &resize->size);
-         }
-         break;
+          ret = nxterm_resize(resize->handle, &resize->size);
+        }
+        break;
 
       default:
         ret = -ENOTTY;

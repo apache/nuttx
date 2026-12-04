@@ -152,6 +152,7 @@ pci_ep_test_read_dword(FAR struct pci_ep_test_s *test,
                        uint32_t offset)
 {
   uint32_t value;
+
   pci_read_mmio_dword(test->pdev, test->base + offset, &value);
   return value;
 }
@@ -168,6 +169,7 @@ pci_ep_test_bar_read_dword(FAR struct pci_ep_test_s *test,
                            int bar, uint32_t offset)
 {
   uint32_t value;
+
   pci_read_mmio_dword(test->pdev, test->bar[bar] + offset, &value);
   return value;
 }
@@ -250,6 +252,7 @@ static bool pci_ep_test_bar(FAR struct pci_ep_test_s *test,
   for (step = 0; step < size; step += 4)
     {
       uint32_t val = pci_ep_test_bar_read_dword(test, barno, step);
+
       if (val != 0xa0a0a0a0)
         {
           pcierr("verify value not pass!!!\n");
