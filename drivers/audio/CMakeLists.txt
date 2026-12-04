@@ -47,6 +47,10 @@ if(CONFIG_DRIVERS_AUDIO)
     list(APPEND SRCS es7210.c)
   endif()
 
+  if(CONFIG_AUDIO_TLV320AIC26)
+    list(APPEND SRCS tlv320aic26.c)
+  endif()
+
   if(CONFIG_AUDIO_ES8311)
     list(APPEND SRCS es8311.c)
     if(CONFIG_ES8311_REGDUMP)

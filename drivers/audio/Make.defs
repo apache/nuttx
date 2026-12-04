@@ -47,6 +47,10 @@ ifeq ($(CONFIG_AUDIO_ES7210),y)
 CSRCS += es7210.c
 endif
 
+ifeq ($(CONFIG_AUDIO_TLV320AIC26),y)
+CSRCS += tlv320aic26.c
+endif
+
 ifeq ($(CONFIG_AUDIO_ES8311),y)
 CSRCS += es8311.c
 ifeq ($(CONFIG_ES8311_REGDUMP),y)
