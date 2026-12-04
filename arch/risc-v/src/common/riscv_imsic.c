@@ -35,7 +35,9 @@ void riscv_imsic_local_eix_update(unsigned long base_id,
                                   unsigned long num_id,
                                   bool pend, bool val)
 {
-  uintptr_t i, isel, ireg;
+  uintptr_t i;
+  uintptr_t isel;
+  uintptr_t ireg;
   unsigned long id = base_id;
   unsigned long last_id = base_id + num_id;
 
