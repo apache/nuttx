@@ -37,12 +37,11 @@
  * TriCore EABI:
  *   s -> %a4   maxlen -> %d4   return (length) -> %d2
  *
- * Strategy (word-at-a-time null detection, DETECTNULL, bounded by maxlen):
+ * Strategy (word-at-a-time null detection, EQANY.B, bounded by maxlen):
  *   - Byte prologue advances until the pointer is 4-byte aligned, checking
  *     each byte for the terminator and decrementing the remaining budget.
- *   - Main loop reads one aligned 4-byte word while at least 4 bytes of
- *     budget remain, testing for a zero byte with the classic bit trick:
- *     hz = (w - 0x01010101) & ~w & 0x80808080.
+ *   - Main loop reads aligned 4-byte words while at least 4 bytes of
+ *     budget remain; EQANY.B tests each for a zero byte.
  *   - On a hit (or when < 4 bytes of budget remain), fall to a bounded byte
  *     loop that stops at the terminator or when the budget is exhausted.
  *   - Result is min(strlen(s), maxlen) = working pointer - s.
@@ -77,16 +76,8 @@ ARCH_LIBCFUN(strnlen):
 	j	.Ldone			/* budget exhausted                 */
 
 .Lword_setup:
-	/* Build DETECTNULL constants:
-	 *   %d2 = 0x01010101, %d3 = 0x80808080 (= 0x01010101 << 7).
-	 */
-
-	movh	%d2, 0x0101
-	addi	%d2, %d2, 0x0101	/* %d2 = 0x01010101                 */
-	sh	%d3, %d2, 7		/* %d3 = 0x80808080                 */
-
-	/* Main loop: 8 bytes/iter via ld.d over the whole-dword count using a
-	 * hardware loop (zero branch overhead).  Two 32-bit DETECTNULL SWARs.
+	/* Main loop: 8 bytes/iter via two ld.w over the whole-dword count using
+	 * a hardware loop.  EQANY.B tests each word for a zero byte.
 	 */
 
 	sh	%d5, %d4, -3		/* dword count = budget >> 3        */
@@ -94,14 +85,12 @@ ARCH_LIBCFUN(strnlen):
 	and	%d4, %d4, 7		/* d4 = tail bytes after whole dwords */
 	mov.a	%a3, %d5
 	add.a	%a3, -1
+	.align	3
 .Lword_loop:
-	ld.d	%e0, [%a15+]8		/* d0:d1 = 8 bytes; ptr += 8        */
-	sub	%d5, %d0, %d2		/* low: w - 0x01010101              */
-	andn	%d5, %d5, %d0
-	and	%d5, %d5, %d3		/* %d5 = hz(low)                    */
-	sub	%d6, %d1, %d2		/* high: w - 0x01010101             */
-	andn	%d6, %d6, %d1
-	and	%d6, %d6, %d3		/* %d6 = hz(high)                   */
+	ld.w	%d0, [%a15+]4		/* low word                         */
+	ld.w	%d1, [%a15+]4		/* high word                        */
+	eqany.b	%d5, %d0, 0		/* %d5 = hz(low)                    */
+	eqany.b	%d6, %d1, 0		/* %d6 = hz(high)                   */
 	or	%d5, %d5, %d6		/* any zero byte in these 8?        */
 	jnz	%d5, .Lmatch		/* zero byte -> resolve byte-wise   */
 	loop	%a3, .Lword_loop
