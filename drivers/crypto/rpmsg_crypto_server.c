@@ -688,7 +688,8 @@ rpmsg_crypto_process_mac(FAR struct rpmsg_endpoint *ept,
 static int rpmsg_crypto_process_aead_update_aad(
                 FAR struct rpmsg_endpoint *ept,
                 FAR struct rpmsg_crypto_server_data_s *rcsdata,
-                FAR struct rpmsg_crypto_process_s *msg)
+                FAR struct rpmsg_crypto_process_s *msg,
+                int msglen)
 {
   FAR struct cryptodesc *crda = &rcsdata->crda;
   FAR struct cryptodesc *crde = &rcsdata->crde;
@@ -711,6 +712,19 @@ static int rpmsg_crypto_process_aead_update_aad(
     }
 
   /* UPDATE_AAD - process IV + AAD only */
+
+  /* The IV and the AAD share msg->buf, so both lengths must fit the
+   * payload that arrived.  Check the message size first: msglen is
+   * signed and sizeof() is not, so the subtraction would wrap for a
+   * short message.
+   */
+
+  if (msglen < (int)sizeof(*msg) ||
+      ivlen > (uint32_t)(msglen - (int)sizeof(*msg)) ||
+      aadlen > (uint32_t)(msglen - (int)sizeof(*msg)) - ivlen)
+    {
+      return -EMSGSIZE;
+    }
 
   crp->crp_iv = NULL;
   crp->crp_ivlen = ivlen;
@@ -740,7 +754,8 @@ static int rpmsg_crypto_process_aead_update_aad(
 static int rpmsg_crypto_process_aead_update(
                 FAR struct rpmsg_endpoint *ept,
                 FAR struct rpmsg_crypto_server_data_s *rcsdata,
-                FAR struct rpmsg_crypto_process_s *msg)
+                FAR struct rpmsg_crypto_process_s *msg,
+                int msglen)
 {
   FAR struct cryptodesc *crda = &rcsdata->crda;
   FAR struct cryptodesc *crde = &rcsdata->crde;
@@ -756,6 +771,14 @@ static int rpmsg_crypto_process_aead_update(
   if (rsp == NULL)
     {
       return -ENOMEM;
+    }
+
+  /* The payload must hold the data this stage declares. */
+
+  if (msglen < (int)sizeof(*msg) ||
+      datalen > (uint32_t)(msglen - (int)sizeof(*msg)))
+    {
+      return -EMSGSIZE;
     }
 
   /* Set encrypt/decrypt flag and stage flag */
@@ -885,11 +908,12 @@ rpmsg_crypto_process_aead(FAR struct rpmsg_endpoint *ept,
 
   if (flags & CRD_F_UPDATE_AAD)
     {
-      return rpmsg_crypto_process_aead_update_aad(ept, rcsdata, msg);
+      return rpmsg_crypto_process_aead_update_aad(ept, rcsdata, msg,
+                                                 msglen);
     }
   else if (flags & CRD_F_UPDATE)
     {
-      return rpmsg_crypto_process_aead_update(ept, rcsdata, msg);
+      return rpmsg_crypto_process_aead_update(ept, rcsdata, msg, msglen);
     }
   else
     {
