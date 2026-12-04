@@ -131,15 +131,26 @@ model as a C array; see *Embedding a model in an application* below.
 prefix ``NXAI`` and arena size 8192 bytes.
 
 The tool checks the file with the FlatBuffers verifier before using it.
-It then registers only the operators that the model uses. About 90
-built-in operators are supported, including convolution, pooling,
-fully connected, LSTM, activation, element-wise, and reshaping
-operators. An unsupported builtin or custom operator is reported by
-name, for example ``Unsupported custom operator: SignalWindow``.
+It then checks the operators used by every subgraph against the resolver
+built by this tool. Unsupported built-in or custom operators are reported
+by name, for example ``Unsupported custom operator: SignalWindow``.
 
-``-I`` prints the operators, the name, type, shape, and quantization
-parameters of every input and output tensor, and the number of arena
-bytes used. Use that number to choose ``-a``.
+``-I`` is a preflight mode for the host simulator. It verifies the
+FlatBuffer, lists each subgraph and operator, reports model-file size,
+prints input and output tensor metadata, and measures tensor-arena usage
+after ``AllocateTensors()`` succeeds. The model-file figure is the bytes
+read from the FlatBuffer file. It does not include the arena or the NSH
+process and tool allocations. The arena figure is the bytes reported by
+TFLM's interpreter after tensor allocation, and ``-a`` is the arena-size
+limit rather than the measured usage. It does not include persistent
+memory outside the supplied arena or peak invocation scratch usage.
+
+If operator resolution or ``AllocateTensors()`` fails, ``-I`` reports the
+failure and does not claim a successful preflight. Failures can mean that
+an operator is not registered in this tool build, the arena is too small,
+or the model is incompatible with this TFLM version. Increase ``-a`` and
+retry only after checking that the implementation and resolver support the
+reported operators.
 
 ``-E`` runs inference and prints every output tensor. Quantized outputs
 are dequantized with the tensor scale and zero point. Tensors with more
