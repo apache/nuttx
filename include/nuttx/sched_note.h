@@ -560,13 +560,14 @@ extern "C"
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION
+#if defined(CONFIG_SCHED_INSTRUMENTATION) && defined(CONFIG_DRIVERS_NOTE)
 void sched_note_add(FAR const void *note, size_t notelen);
 #else
 #  define sched_note_add(n,l)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
+#if defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_start(FAR struct tcb_s *tcb);
 void sched_note_stop(FAR struct tcb_s *tcb);
 void sched_note_suspend(FAR struct tcb_s *tcb);
@@ -578,7 +579,9 @@ void sched_note_resume(FAR struct tcb_s *tcb);
 #  define sched_note_resume(t)
 #endif
 
-#if defined(CONFIG_SMP) && defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH)
+#if defined(CONFIG_SMP) && \
+    defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_cpu_start(FAR struct tcb_s *tcb, int cpu);
 void sched_note_cpu_started(FAR struct tcb_s *tcb);
 void sched_note_cpu_pause(FAR struct tcb_s *tcb, int cpu);
@@ -594,7 +597,8 @@ void sched_note_cpu_resumed(FAR struct tcb_s *tcb);
 #  define sched_note_cpu_resumed(t)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
+#if defined(CONFIG_SCHED_INSTRUMENTATION_PREEMPTION) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_preempt_lock(FAR struct tcb_s *tcb);
 void sched_note_preempt_unlock(FAR struct tcb_s *tcb);
 #else
@@ -602,7 +606,8 @@ void sched_note_preempt_unlock(FAR struct tcb_s *tcb);
 #  define sched_note_preempt_unlock(t)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
+#if defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_csection_enter(FAR struct tcb_s *tcb);
 void sched_note_csection_leave(FAR struct tcb_s *tcb);
 #else
@@ -610,7 +615,8 @@ void sched_note_csection_leave(FAR struct tcb_s *tcb);
 #  define sched_note_csection_leave(t)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SPINLOCKS
+#if defined(CONFIG_SCHED_INSTRUMENTATION_SPINLOCKS) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_spinlock(FAR struct tcb_s *tcb,
                          FAR volatile spinlock_t *spinlock,
                          int type);
@@ -618,7 +624,8 @@ void sched_note_spinlock(FAR struct tcb_s *tcb,
 #  define sched_note_spinlock(tcb, spinlock, type)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+#if defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_syscall_enter(int nr, int argc, ...);
 void sched_note_syscall_leave(int nr, uintptr_t result);
 #else
@@ -626,7 +633,8 @@ void sched_note_syscall_leave(int nr, uintptr_t result);
 #  define sched_note_syscall_leave(n,r)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
+#if defined(CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_irq_enter(int irq, FAR void *handler);
 void sched_note_irq_leave(int irq, FAR void *handler);
 #else
@@ -634,7 +642,8 @@ void sched_note_irq_leave(int irq, FAR void *handler);
 #  define sched_note_irq_leave(i,h)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_WDOG
+#if defined(CONFIG_SCHED_INSTRUMENTATION_WDOG) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_wdog_start(FAR void *handler, FAR const void *arg);
 void sched_note_wdog_cancel(FAR void *handler, FAR const void *arg);
 void sched_note_wdog_enter(FAR void *handler, FAR const void *arg);
@@ -646,7 +655,8 @@ void sched_note_wdog_leave(FAR void *handler, FAR const void *arg);
 #  define sched_note_wdog_leave(h,a)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_HEAP
+#if defined(CONFIG_SCHED_INSTRUMENTATION_HEAP) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_heap_add(FAR void *heap, FAR void *mem,
                          size_t size, size_t used);
 void sched_note_heap_remove(FAR void *heap, FAR void *mem,
@@ -662,16 +672,21 @@ void sched_note_heap_free(FAR void *heap, FAR void *mem,
 #  define sched_note_heap_free(h,m,s,c)
 #endif
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+#if defined(CONFIG_SCHED_INSTRUMENTATION_DUMP) && \
+    defined(CONFIG_DRIVERS_NOTE)
 void sched_note_event_ip(uint32_t tag, uintptr_t ip, uint8_t event,
                          FAR const void *buf, size_t len);
 void sched_note_vprintf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
                            uint32_t type, va_list *va) printf_like(3, 0);
-void sched_note_printf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
-                          uint32_t type, ...) printf_like(3, 5);
 #else
 #  define sched_note_event_ip(t,ip,e,b,l)
 #  define sched_note_vprintf_ip(t,ip,f,p,v)
+#endif
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+void sched_note_printf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
+                          uint32_t type, ...) printf_like(3, 5);
+#else
 #  define sched_note_printf_ip(t,ip,f,p,...)
 #endif /* CONFIG_SCHED_INSTRUMENTATION_DUMP */
 
