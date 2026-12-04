@@ -29,6 +29,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <sys/types.h>
+#include <sys/param.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -1752,6 +1753,13 @@ static int mcp2515_send(FAR struct can_dev_s *dev, FAR struct can_msg_s *msg)
           config->devid, (uint32_t)msg->cm_hdr.ch_id, msg->cm_hdr.ch_dlc);
   UNUSED(config);
 
+#ifdef CONFIG_CAN_FD
+  if (msg->cm_hdr.ch_edl)
+    {
+      return -EINVAL;
+    }
+#endif
+  
   /* Get exclusive access to the MCP2515 peripheral */
 
   ret = nxmutex_lock(&priv->lock);
@@ -1839,9 +1847,11 @@ static int mcp2515_send(FAR struct can_dev_s *dev, FAR struct can_msg_s *msg)
 
   /* Fill the data buffer */
 
-  nbytes = msg->cm_hdr.ch_dlc;
-
-  memcpy(&TXREGVAL(MCP2515_TXB0D0), msg->cm_data, nbytes);
+  if (!msg->cm_hdr.ch_rtr)
+    {
+      nbytes = MIN(msg->cm_hdr.ch_dlc, CAN_FRAME_MAX_DATA_LEN);
+      memcpy(&TXREGVAL(MCP2515_TXB0D0), msg->cm_data, nbytes);
+    }
 
   TXREGVAL(MCP2515_TXB0CTRL) = MCP2515_LOAD_TXB(txbuf);
 
