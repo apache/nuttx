@@ -128,6 +128,21 @@ citest64
 
 Identical to the `citest`_ configuration, but for 64-bit RISC-V.
 
+citest_knsh64
+-------------
+
+NTFC configuration for the 64-bit RISC-V kernel build
+(``CONFIG_BUILD_KERNEL``).  It is based on `knsh64`_.  This is an S-mode
+build, so do not pass ``-bios none``.
+
+To run it with QEMU, use the following command::
+
+    $ qemu-system-riscv64 -semihosting -M virt -cpu rv64 \
+      -smp 1 -kernel nuttx -nographic
+
+To run the CI tests of this configuration locally, see
+:doc:`NTFC </testing/ntfc>`.
+
 fb
 --
 
