@@ -94,6 +94,12 @@ enum swcr_rsa_slot_e
   SWCR_RSA_X = 0,
   SWCR_RSA_N,
   SWCR_RSA_E,
+  SWCR_RSA_D,
+  SWCR_RSA_P,
+  SWCR_RSA_Q,
+  SWCR_RSA_DP,
+  SWCR_RSA_DQ,
+  SWCR_RSA_QP,
   SWCR_RSA_NSLOTS
 };
 
@@ -2702,11 +2708,60 @@ static int swcr_rsa_load_public(FAR struct cryptkop *krp,
   return swcr_rsa_load(krp, rsa, SWCR_RSA_E);
 }
 
-/* Compute out[] = in[]^exp mod n, both little-endian; in and out may
- * alias.  Returns the modulus length in bytes or a negated errno.
+/* The caller selects the CRT form by passing dp, as rpmsg and vhost do
+ * when they pick CRK_MOD_EXP_CRT; every component of the chosen form is
+ * required.
  */
 
-static int swcr_rsa_run(FAR struct cryptkop *krp,
+static int swcr_rsa_load_private(FAR struct cryptkop *krp,
+                                 FAR struct swcr_rsa_s *rsa)
+{
+  int ret;
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_N);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (krp->krp_param[SWCR_RSA_DP].crp_nbits == 0)
+    {
+      return swcr_rsa_load(krp, rsa, SWCR_RSA_D);
+    }
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_P);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_Q);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_DP);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = swcr_rsa_load(krp, rsa, SWCR_RSA_DQ);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return swcr_rsa_load(krp, rsa, SWCR_RSA_QP);
+}
+
+/* Run the public or private primitive on the little-endian integer in[]
+ * and store the low outlen bytes of the result, little-endian, in out[];
+ * in and out may alias.  Returns the modulus length or a negated errno.
+ */
+
+static int swcr_rsa_run(FAR struct cryptkop *krp, bool private,
                         FAR const uint8_t *in, size_t inlen,
                         FAR uint8_t *out, size_t outlen)
 {
@@ -2723,7 +2778,15 @@ static int swcr_rsa_run(FAR struct cryptkop *krp,
       return -ENOMEM;
     }
 
-  ret = swcr_rsa_load_public(krp, rsa);
+  if (private)
+    {
+      ret = swcr_rsa_load_private(krp, rsa);
+    }
+  else
+    {
+      ret = swcr_rsa_load_public(krp, rsa);
+    }
+
   if (ret < 0)
     {
       goto out;
@@ -2733,6 +2796,18 @@ static int swcr_rsa_run(FAR struct cryptkop *krp,
   key.nlen = rsa->len[SWCR_RSA_N];
   key.e = rsa->comp[SWCR_RSA_E];
   key.elen = rsa->len[SWCR_RSA_E];
+  key.d = rsa->comp[SWCR_RSA_D];
+  key.dlen = rsa->len[SWCR_RSA_D];
+  key.p = rsa->comp[SWCR_RSA_P];
+  key.plen = rsa->len[SWCR_RSA_P];
+  key.q = rsa->comp[SWCR_RSA_Q];
+  key.qlen = rsa->len[SWCR_RSA_Q];
+  key.dp = rsa->comp[SWCR_RSA_DP];
+  key.dplen = rsa->len[SWCR_RSA_DP];
+  key.dq = rsa->comp[SWCR_RSA_DQ];
+  key.dqlen = rsa->len[SWCR_RSA_DQ];
+  key.qp = rsa->comp[SWCR_RSA_QP];
+  key.qplen = rsa->len[SWCR_RSA_QP];
 
   modlen = rsa_modulus_len(key.n, key.nlen);
   if (modlen == 0)
@@ -2758,7 +2833,15 @@ static int swcr_rsa_run(FAR struct cryptkop *krp,
   memcpy(x, in, MIN(inlen, modlen));
   swcr_reverse(x, modlen);
 
-  ret = rsa_public(x, modlen, &key);
+  if (private)
+    {
+      ret = rsa_private(x, modlen, &key);
+    }
+  else
+    {
+      ret = rsa_public(x, modlen, &key);
+    }
+
   if (ret < 0)
     {
       goto out;
@@ -2779,6 +2862,20 @@ out:
   return ret;
 }
 
+static int swcr_rsa_public(FAR struct cryptkop *krp,
+                           FAR const uint8_t *in, size_t inlen,
+                           FAR uint8_t *out, size_t outlen)
+{
+  return swcr_rsa_run(krp, false, in, inlen, out, outlen);
+}
+
+static int swcr_rsa_private(FAR struct cryptkop *krp,
+                            FAR const uint8_t *in, size_t inlen,
+                            FAR uint8_t *out, size_t outlen)
+{
+  return swcr_rsa_run(krp, true, in, inlen, out, outlen);
+}
+
 int swcr_mod_exp(FAR struct cryptkop *krp)
 {
   FAR struct crparam *src = &krp->krp_param[0];
@@ -2791,9 +2888,32 @@ int swcr_mod_exp(FAR struct cryptkop *krp)
    * and d for a private one; rsa_public() computes x^e mod n either way.
    */
 
-  ret = swcr_rsa_run(krp, (FAR const uint8_t *)src->crp_p,
-                     src->crp_nbits / 8, (FAR uint8_t *)dst->crp_p,
-                     dst->crp_nbits / 8);
+  ret = swcr_rsa_public(krp, (FAR const uint8_t *)src->crp_p,
+                        src->crp_nbits / 8, (FAR uint8_t *)dst->crp_p,
+                        dst->crp_nbits / 8);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return OK;
+}
+
+static int swcr_mod_exp_crt(FAR struct cryptkop *krp)
+{
+  FAR struct crparam *src = &krp->krp_param[0];
+  FAR struct crparam *dst = &krp->krp_param[krp->krp_iparams +
+                                             krp->krp_oparams - 1];
+  int ret;
+
+  /* Params: 0 = base, 1 = n, 2 = e, 3 = d, 4 = p, 5 = q, 6 = dp,
+   * 7 = dq, 8 = qp, last = result.  Passing dp selects the CRT form;
+   * rsa_private() also runs with d alone when dp is empty.
+   */
+
+  ret = swcr_rsa_private(krp, (FAR uint8_t *)src->crp_p,
+                         src->crp_nbits / 8, (FAR uint8_t *)dst->crp_p,
+                         dst->crp_nbits / 8);
   if (ret < 0)
     {
       return ret;
@@ -2856,8 +2976,8 @@ int swcr_rsa_verify(FAR struct cryptkop *krp)
       return -ENOMEM;
     }
 
-  ret = swcr_rsa_run(krp, (FAR const uint8_t *)sig->crp_p,
-                     sig->crp_nbits / 8, em, RSA_MAX_BYTES);
+  ret = swcr_rsa_public(krp, (FAR const uint8_t *)sig->crp_p,
+                        sig->crp_nbits / 8, em, RSA_MAX_BYTES);
   if (ret >= 0)
     {
       if (hash->crp_p == NULL || padding->crp_p == NULL ||
@@ -3138,6 +3258,13 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
+      case CRK_MOD_EXP_CRT:
+        if ((krp->krp_status = swcr_mod_exp_crt(krp)) != 0)
+          {
+            goto done;
+          }
+
+        break;
       case CRK_DH_MAKE_PUBLIC:
         if ((krp->krp_status = swcr_dh_make_public(krp) != 0))
           {
@@ -3286,6 +3413,7 @@ void swcr_init(void)
 
   memset(kalgs, 0, sizeof(kalgs));
   kalgs[CRK_MOD_EXP] = CRYPTO_ALG_FLAG_SUPPORTED;
+  kalgs[CRK_MOD_EXP_CRT] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_DH_MAKE_PUBLIC] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_DH_COMPUTE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_RSA_PKCS15_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
