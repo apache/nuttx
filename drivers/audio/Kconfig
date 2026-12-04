@@ -377,6 +377,49 @@ config ES8388_REGDUMP
 
 endif # AUDIO_ES8388
 
+config AUDIO_TLV320AIC26
+	bool "TLV320AIC26 audio codec"
+	default n
+	depends on AUDIO && SPI && I2S
+	---help---
+		Select to enable support for the TLV320AIC26 low-power stereo audio
+		codec by Texas Instruments.  The codec is controlled over SPI and
+		the audio data is transferred over I2S.
+
+if AUDIO_TLV320AIC26
+
+config TLV320AIC26_INITVOLUME
+	int "TLV320AIC26 initial output volume setting"
+	default 1000
+	range 0 1000
+
+config TLV320AIC26_INITINPGAIN
+	int "TLV320AIC26 initial input gain setting"
+	default 1000
+	range 0 1000
+
+config TLV320AIC26_INFLIGHT
+	int "TLV320AIC26 maximum in-flight audio buffers"
+	default 2
+
+config TLV320AIC26_MSG_PRIO
+	int "TLV320AIC26 message priority"
+	default 1
+
+config TLV320AIC26_BUFFER_SIZE
+	int "TLV320AIC26 preferred buffer size"
+	default 8192
+
+config TLV320AIC26_NUM_BUFFERS
+	int "TLV320AIC26 preferred number of buffers"
+	default 4
+
+config TLV320AIC26_WORKER_STACKSIZE
+	int "TLV320AIC26 worker thread stack size"
+	default 2048
+
+endif # AUDIO_TLV320AIC26
+
 config AUDIO_WM8776
 	bool "WM8776 audio chip"
 	default n
