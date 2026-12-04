@@ -169,7 +169,7 @@ static int fuzzycmp(FAR const unsigned char *a, FAR const unsigned char *b)
 {
   for (; *a && *b; a++, b++)
     {
-      while (*a && (*a | 32U) - 'a' > 26 && *a - '0' > 10U)
+      while (*a && (*a | 32U) - 'a' >= 26U && *a - '0' >= 10U)
         {
           a++;
         }
@@ -180,6 +180,11 @@ static int fuzzycmp(FAR const unsigned char *a, FAR const unsigned char *b)
         }
     }
 
+  while (*a && (*a | 32U) - 'a' >= 26U && *a - '0' >= 10U)
+    {
+      a++;
+    }
+
   return *a != *b;
 }
 
@@ -187,7 +192,12 @@ static size_t find_charmap(FAR const void *name)
 {
   FAR const unsigned char *s;
 
-  if (*(FAR char *)name == '\0')
+  if (name == NULL)
+    {
+      return -1;
+    }
+
+  if (*(FAR const char *)name == '\0')
     {
       /* "utf8" */
 
@@ -281,10 +291,10 @@ static unsigned legacy_map(const unsigned char *map, unsigned c)
 static unsigned uni_to_jis(unsigned c)
 {
   unsigned nitems = sizeof(g_rev_jis) / sizeof(*g_rev_jis);
+  unsigned b = 0;
   unsigned d;
   unsigned j;
   unsigned i;
-  unsigned b;
 
   for (; ; )
     {
@@ -416,6 +426,12 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
   size_t x;
   int err;
 
+  if (cd == (iconv_t)-1 || cd == NULL)
+    {
+      set_errno(EBADF);
+      return (size_t)-1;
+    }
+
   x = 0;
   scd = NULL;
   if (((size_t)cd & 1) == 0)
@@ -426,18 +442,10 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
 
   to = extract_to(cd);
   from = extract_from(cd);
-  if (to > sizeof(g_charmaps) - 1)
+  if (to >= sizeof(g_charmaps) || from >= sizeof(g_charmaps))
     {
-      /* Avoid going outside the range of the array */
-
-      to = sizeof(g_charmaps) - 1;
-    }
-
-  if (from > sizeof(g_charmaps) - 1)
-    {
-      /* Avoid going outside the range of the array */
-
-      from = sizeof(g_charmaps) - 1;
+      set_errno(EBADF);
+      return (size_t)-1;
     }
 
   map = g_charmaps + from + 1;
@@ -445,9 +453,24 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
   type = map[0 - 1];
   totype = tomap[0 - 1];
 
-  if (in == NULL || *in == NULL || *inb == 0)
+  if (in == NULL || *in == NULL)
+    {
+      if (scd != NULL)
+        {
+          scd->state = 0;
+        }
+
+      return 0;
+    }
+
+  if (inb == NULL || *inb == 0)
     {
       return 0;
+    }
+
+  if (out == NULL || *out == NULL || outb == NULL)
+    {
+      goto toobig;
     }
 
   for (; *inb; *in += l, *inb -= l)
@@ -498,6 +521,23 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                 }
 
               c = *(FAR wchar_t *)*in;
+              if (c - 0xd800u < 0x800u || c >= 0x110000u)
+                {
+                  goto ilseq;
+                }
+            }
+            break;
+
+          case UTF_32BE:
+          case UTF_32LE:
+            {
+              l = 4;
+              if (*inb < 4)
+                {
+                  goto starved;
+                }
+
+              c = get_32((FAR void *)*in, type);
               if (c - 0xd800u < 0x800u || c >= 0x110000u)
                 {
                   goto ilseq;
@@ -657,6 +697,10 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                   c++;
                   d -= 159;
                 }
+              else
+                {
+                  goto ilseq;
+                }
 
               c = g_jis0208[c][d];
               if (!c)
@@ -729,13 +773,13 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                       goto ilseq;
                     }
 
+                  if (scd == NULL)
+                    {
+                      goto starved;
+                    }
+
                   switch (128 * (c == '$') + d)
                     {
-                        if (scd == NULL)
-                          {
-                            goto starved;
-                          }
-
                       case 'B':
                         {
                           scd->state = 0;
@@ -889,7 +933,7 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
 
                   c = (10 * c + d - '0') * 1260;
                   d = *((FAR unsigned char *)*in + 2);
-                  if (d - 0x81 > 126)
+                  if (d - 0x81 >= 126)
                     {
                       goto ilseq;
                     }
@@ -925,6 +969,11 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                       c += k;
                     }
 
+                  if (c - 0xd800u < 0x800u || c >= 0x110000u)
+                    {
+                      goto ilseq;
+                    }
+
                   break;
                 }
 
@@ -935,6 +984,10 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                 }
 
               c = g_gb18030[c][d];
+              if (!c)
+                {
+                  goto ilseq;
+                }
             }
             break;
 
@@ -1174,6 +1227,11 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
                   char tmp[4];
 
                   k = wctomb(tmp, c);
+                  if (k == (size_t)-1)
+                    {
+                      goto ilseq;
+                    }
+
                   if (*outb < k)
                     {
                       goto toobig;
@@ -1184,6 +1242,10 @@ size_t iconv(iconv_t cd, FAR char **in, FAR size_t *inb,
               else
                 {
                   k = wctomb(*out, c);
+                  if (k == (size_t)-1)
+                    {
+                      goto ilseq;
+                    }
                 }
 
               *out += k;
@@ -1465,6 +1527,12 @@ end:
 
 int iconv_close(iconv_t cd)
 {
+  if (cd == (iconv_t)-1 || cd == NULL)
+    {
+      set_errno(EBADF);
+      return -1;
+    }
+
   if (((size_t)cd & 1) == 0)
     {
       lib_free((FAR void *)cd);
