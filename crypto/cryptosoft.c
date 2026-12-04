@@ -2486,67 +2486,81 @@ done:
   return 0;
 }
 
+/* HMAC over msg with the schedule of a PBKDF2 session: the ipad and
+ * opad states were captured at setkey, so an iteration restores one
+ * instead of rebuilding it.
+ */
+
+static void swcr_pbkdf2_hmac(FAR struct swcr_data *sw,
+                            FAR const uint8_t *msg, size_t msglen,
+                            FAR uint8_t *out)
+{
+  FAR const struct auth_hash *axf = sw->sw_axf;
+
+  /* inner = H((key ^ ipad) || msg) */
+
+  memcpy(&sw->sw_ctx, sw->sw_ictx, axf->ctxsize);
+  axf->update(&sw->sw_ctx, msg, msglen);
+  axf->final(out, &sw->sw_ctx);
+
+  /* out = H((key ^ opad) || inner) */
+
+  memcpy(&sw->sw_ctx, sw->sw_octx, axf->ctxsize);
+  axf->update(&sw->sw_ctx, out, axf->hashsize);
+  axf->final(out, &sw->sw_ctx);
+}
+
 int swcr_pbkdf2(FAR struct cryptop *crp,
                 FAR struct cryptodesc *crd,
-                FAR struct swcr_data *swd,
+                FAR struct swcr_data *sw,
                 caddr_t buf)
 {
-  uint8_t U[64];
-  uint8_t T[64];
-  uint8_t macbuf[64];
-  uint8_t ictx[256];
-  struct cryptop crp_dummy;
-  struct cryptodesc crd_dummy;
-
+  FAR const struct auth_hash *axf = sw->sw_axf;
+  uint8_t saltblk[HMAC_MAX_BLOCK_LEN + AALG_MAX_RESULT_LEN + 4];
+  uint8_t U[AALG_MAX_RESULT_LEN];
+  uint8_t T[AALG_MAX_RESULT_LEN];
   size_t generated = 0;
   uint32_t blocknum;
   uint32_t i;
   uint32_t j;
 
-  crp_dummy.crp_mac = (caddr_t)macbuf;
+  if (sw->sw_ictx == NULL || sw->sw_octx == NULL || crp->crp_iter < 1)
+    {
+      return -EINVAL;
+    }
+
+  /* The salt comes from the caller; it must fit the salt block next
+   * to the big-endian block counter.
+   */
+
+  if (crp->crp_ilen + 4 > (int)sizeof(saltblk))
+    {
+      return -EINVAL;
+    }
 
   for (blocknum = 1; generated < crp->crp_olen; blocknum++)
     {
-      uint8_t saltblk[crp->crp_ilen + 4];
+      /* U1 = HMAC(password, salt || INT_32_BE(blocknum)) */
 
       memcpy(saltblk, crp->crp_buf, crp->crp_ilen);
       *(FAR uint32_t *)(saltblk + crp->crp_ilen) = htobe32(blocknum);
+      swcr_pbkdf2_hmac(sw, saltblk, crp->crp_ilen + 4, U);
+      memcpy(T, U, axf->hashsize);
 
-      memcpy(ictx, swd->sw_ictx, swd->sw_axf->ctxsize);
-      memcpy(&swd->sw_ctx, ictx, swd->sw_axf->ctxsize);
+      /* U2..Uc = HMAC(password, U(i-1)); T = U1 ^ U2 ^ ... ^ Uc */
 
-      crd_dummy.crd_skip = 0;
-      crd_dummy.crd_flags = 0;
-
-      /* U1 */
-
-      crd_dummy.crd_len = crp->crp_ilen + 4;
-      swcr_authcompute(&crp_dummy, &crd_dummy, swd, (caddr_t)saltblk);
-
-      memcpy(U, macbuf, swd->sw_axf->hashsize);
-      memcpy(T, U, swd->sw_axf->hashsize);
-
-      /* U2..Uc */
-
-      for (i = 1; i < crp->crp_iter; i++)
+      for (i = 1; i < (uint32_t)crp->crp_iter; i++)
         {
-          memcpy(&swd->sw_ctx, ictx, swd->sw_axf->ctxsize);
-
-          crd_dummy.crd_len = swd->sw_axf->hashsize;
-          swcr_authcompute(&crp_dummy, &crd_dummy, swd, (caddr_t)U);
-
-          memcpy(U, macbuf, swd->sw_axf->hashsize);
-
-          for (j = 0; j < swd->sw_axf->hashsize; j++)
+          swcr_pbkdf2_hmac(sw, U, axf->hashsize, U);
+          for (j = 0; j < axf->hashsize; j++)
             {
               T[j] ^= U[j];
             }
         }
 
-      size_t tocopy = MIN(crp->crp_olen - generated,
-                          swd->sw_axf->hashsize);
+      size_t tocopy = MIN(crp->crp_olen - generated, axf->hashsize);
 
-      memcpy(crp->crp_mac + generated, T, tocopy);
+      memcpy((FAR uint8_t *)crp->crp_mac + generated, T, tocopy);
       generated += tocopy;
     }
 
