@@ -868,7 +868,7 @@ static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
 
         return -EINVAL;
       case CRK_MOD_EXP_CRT:
-        if (in == 6 && out == 1)
+        if (in == 9 && out == 1)
           {
             break;
           }
