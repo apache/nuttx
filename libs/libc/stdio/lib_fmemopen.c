@@ -46,6 +46,7 @@ struct fmemopen_cookie_s
   off_t pos;        /* Current position in the buffer */
   off_t end;        /* End buffer position */
   size_t size;      /* Buffer size */
+  int oflags;       /* Open mode flags */
   bool custom;      /* True if custom buffer is used */
 };
 
@@ -62,7 +63,12 @@ static ssize_t fmemopen_read(FAR void *c, FAR char *buf, size_t size)
   FAR struct fmemopen_cookie_s *fmemopen_cookie =
     (FAR struct fmemopen_cookie_s *)c;
 
-  if (fmemopen_cookie->pos + size > fmemopen_cookie->end)
+  if (fmemopen_cookie->pos >= fmemopen_cookie->end)
+    {
+      return 0;
+    }
+
+  if (size > (size_t)(fmemopen_cookie->end - fmemopen_cookie->pos))
     {
       size = fmemopen_cookie->end - fmemopen_cookie->pos;
     }
@@ -81,10 +87,28 @@ static ssize_t fmemopen_write(FAR void *c, FAR const char *buf, size_t size)
 {
   FAR struct fmemopen_cookie_s *fmemopen_cookie =
     (FAR struct fmemopen_cookie_s *)c;
+  size_t avail;
 
-  if (size + fmemopen_cookie->pos > fmemopen_cookie->size)
+  if ((fmemopen_cookie->oflags & O_APPEND) != 0)
     {
-      size = fmemopen_cookie->size - fmemopen_cookie->pos;
+      fmemopen_cookie->pos = fmemopen_cookie->end;
+    }
+
+  if (size == 0)
+    {
+      return 0;
+    }
+
+  if (fmemopen_cookie->pos >= (off_t)fmemopen_cookie->size)
+    {
+      set_errno(ENOSPC);
+      return -ENOSPC;
+    }
+
+  avail = fmemopen_cookie->size - (size_t)fmemopen_cookie->pos;
+  if (size > avail)
+    {
+      size = avail;
     }
 
   memcpy(fmemopen_cookie->buf + fmemopen_cookie->pos, buf, size);
@@ -93,14 +117,24 @@ static ssize_t fmemopen_write(FAR void *c, FAR const char *buf, size_t size)
   if (fmemopen_cookie->pos > fmemopen_cookie->end)
     {
       fmemopen_cookie->end = fmemopen_cookie->pos;
+
+      /* POSIX states that a null byte shall be written at the current
+       * position or end of the buffer when the write advances the buffer
+       * contents size (and always if it fits).
+       */
+
+      if ((size_t)fmemopen_cookie->end < fmemopen_cookie->size)
+        {
+          fmemopen_cookie->buf[fmemopen_cookie->end] = '\0';
+        }
+      else if ((fmemopen_cookie->oflags & O_ACCMODE) == O_WRONLY &&
+               fmemopen_cookie->buf[fmemopen_cookie->size - 1] != '\0')
+        {
+          fmemopen_cookie->buf[fmemopen_cookie->size - 1] = '\0';
+        }
     }
-
-  /* POSIX states that NULL byte shall be written at the current position
-   * or end of the buffer.
-   */
-
-  if (fmemopen_cookie->pos < fmemopen_cookie->size &&
-      fmemopen_cookie->buf[fmemopen_cookie->pos - 1] != '\0')
+  else if ((fmemopen_cookie->oflags & O_ACCMODE) == O_WRONLY &&
+           (size_t)fmemopen_cookie->pos < fmemopen_cookie->size)
     {
       fmemopen_cookie->buf[fmemopen_cookie->pos] = '\0';
     }
@@ -136,7 +170,7 @@ static off_t fmemopen_seek(FAR void *c, FAR off_t *offset, int whence)
 
   /* Seek to negative value or value larger than maximum size shall fail. */
 
-  if (new_offset < 0 || new_offset > fmemopen_cookie->end)
+  if (new_offset < 0 || new_offset > (off_t)fmemopen_cookie->size)
     {
       set_errno(EINVAL);
       return -1;
@@ -180,14 +214,25 @@ FAR FILE *fmemopen(FAR void *buf, size_t size, FAR const char *mode)
   FAR FILE *filep;
   int oflags;
 
+  if (mode == NULL || size == 0)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
+
+  oflags = lib_mode2oflags(mode);
+  if (oflags <= 0)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
+
   fmemopen_cookie = lib_zalloc(sizeof(struct fmemopen_cookie_s));
   if (fmemopen_cookie == NULL)
     {
       set_errno(ENOMEM);
       return NULL;
     }
-
-  oflags = lib_mode2oflags(mode);
 
   if (buf == NULL)
     {
@@ -233,37 +278,37 @@ FAR FILE *fmemopen(FAR void *buf, size_t size, FAR const char *mode)
       fmemopen_cookie->buf    = buf;
     }
 
-  fmemopen_cookie->size = size;
-  fmemopen_cookie->pos  = 0;
-
-  /* For modes w and w+ the initial size shall be zero. */
+  fmemopen_cookie->size   = size;
+  fmemopen_cookie->pos    = 0;
+  fmemopen_cookie->oflags = oflags;
 
   if ((oflags & O_TRUNC) != 0)
     {
+      /* For modes w and w+ the initial size shall be zero. */
+
       fmemopen_cookie->end = 0;
       fmemopen_cookie->buf[0] = '\0';
     }
-
-  /* For modes r and r+ the size shall be set to the value given
-   * by the size argument.
-   */
-
-  if ((oflags & O_ACCMODE) == O_RDONLY)
+  else if ((oflags & O_APPEND) != 0)
     {
-      fmemopen_cookie->end = size;
-    }
+      /* For modes a and a+ the initial size shall be:
+       *  - Zero, if buf is a null pointer
+       *  - The position of the first null byte in the buffer, if one is
+       *    found
+       *  - The value of the size argument, if buf is not a null pointer and
+       *    no null byte is found
+       */
 
-  /* For modes a and a+ the initial size shall be:
-   *  - Zero, if buf is a null pointer
-   *  - The position of the first null byte in the buffer, if one is foun
-   *  - The value of the size argument, if buf is not a null pointer and
-   *    no null byte is found
-   */
-
-  if ((oflags & O_APPEND) != 0)
-    {
       fmemopen_cookie->pos = fmemopen_cookie->end =
           strnlen(fmemopen_cookie->buf, fmemopen_cookie->size);
+    }
+  else
+    {
+      /* For modes r and r+ the size shall be set to the value given
+       * by the size argument.
+       */
+
+      fmemopen_cookie->end = size;
     }
 
   /* Assign fmemopen callbacks. */
