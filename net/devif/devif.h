@@ -229,6 +229,10 @@
 #define ICMPv6_POLL        (1 << 23)
 #define IPFWD_POLL         (1 << 24)
 
+/* Bit 26: Per-device TX-ready connection queue poll */
+
+#define TXREADY_POLL       (1 << 26)
+
 /* The set of events that and implications to the TCP connection state */
 
 #define TCP_CONN_EVENTS \

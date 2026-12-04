@@ -757,6 +757,7 @@ void udp_free(FAR struct udp_conn_s *conn)
   DEBUGASSERT(conn->crefs == 0);
 
   udp_conn_list_lock();
+  netdev_txnotify_cancel(&conn->sconn);
   conn->lport = 0;
 
   /* Remove the connection from the active list */
