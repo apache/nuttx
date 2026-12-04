@@ -1759,7 +1759,7 @@ static int mcp2515_send(FAR struct can_dev_s *dev, FAR struct can_msg_s *msg)
       return -EINVAL;
     }
 #endif
-  
+
   /* Get exclusive access to the MCP2515 peripheral */
 
   ret = nxmutex_lock(&priv->lock);
@@ -2180,8 +2180,8 @@ static void mcp2515_receive(FAR struct can_dev_s *dev, uint8_t offset)
   hdr.ch_dlc = (regval & RXBDLC_DLC_MASK) >> RXBDLC_DLC_SHIFT;
 
 #ifdef CONFIG_CAN_TIMESTAMP
-    hdr.ch_ts.tv_sec = ts.tv_sec;
-    hdr.ch_ts.tv_usec = ts.tv_nsec / 1000u;
+  hdr.ch_ts.tv_sec = ts.tv_sec;
+  hdr.ch_ts.tv_usec = ts.tv_nsec / 1000u;
 #endif
 
   /* Save the message data */
