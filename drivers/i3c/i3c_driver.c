@@ -271,7 +271,7 @@ static int i3cdrvr_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
         DEBUGASSERT(transfer->xfers != NULL);
 
-         /* Perform the transfer */
+        /* Perform the transfer */
 
         ret = i3c_device_do_priv_xfers(desc->dev, transfer->xfers,
                                        transfer->nxfers);

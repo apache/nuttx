@@ -581,17 +581,17 @@ static int cromfs_compare_node(FAR const struct cromfs_volume_s *fs,
               cpnode->info->ci_child = node->u.cn_child;
             }
 #else
-            {
-              /* This first node under the directory will be the hard
-               * link ".".
-               */
+          {
+            /* This first node under the directory will be the hard
+             * link ".".
+             */
 
-              ret = cromfs_child_node(fs, node, cpnode->info);
-              if (ret < 0)
-                {
-                  return ret;
-                }
-            }
+            ret = cromfs_child_node(fs, node, cpnode->info);
+            if (ret < 0)
+              {
+                return ret;
+              }
+          }
 #endif
 
           cpnode->offset = offset;
