@@ -472,7 +472,7 @@ struct note_irqhandler_s
 {
   struct note_common_s nih_cmn; /* Common note parameters */
   uintptr_t nih_handler;        /* IRQ handler address */
-  uint8_t nih_irq;              /* IRQ number */
+  uint16_t nih_irq;             /* IRQ number */
 };
 
 struct note_wdog_s
