@@ -75,6 +75,13 @@ ARCH_LIBCFUN(memcpy):
 
 	mov.d	%d0, %a5
 	mov.d	%d1, %a15
+
+	/* TC3xx peripherals reject 64-bit access: byte path */
+
+	max.u	%d15, %d0, %d1
+	sh	%d15, %d15, -29
+	jeq	%d15, 7, .Lbyte_setup
+
 	xor	%d0, %d0, %d1
 	and	%d0, %d0, 7
 	jnz	%d0, .Lshiftmerge	/* different congruence -> word shift-merge */

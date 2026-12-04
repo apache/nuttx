@@ -78,6 +78,12 @@ ARCH_LIBCFUN(memset):
 	mov	%d15, 16
 	jlt.u	%d5, %d15, .Lbyte_setup	/* n < 16 -> byte fill              */
 
+	/* TC3xx peripherals reject 64-bit access: byte path */
+
+	mov.d	%d15, %a15
+	sh	%d15, %d15, -29
+	jeq	%d15, 7, .Lbyte_setup
+
 	/* Prologue: fill (8 - (dst & 7)) bytes to reach an 8-byte boundary. */
 
 	mov.d	%d15, %a15
