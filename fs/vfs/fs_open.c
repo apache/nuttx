@@ -183,12 +183,16 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
 #ifdef CONFIG_FS_LINKS
   if (INODE_IS_HARDLINK(inode))
     {
+      FAR struct inode *link = inode;
+
       /* The inode is a hard link.  The actual inode is referenced
        * by the i_private field.
        */
 
-      DEBUGASSERT(inode->i_private != NULL);
-      inode = inode->i_private;
+      DEBUGASSERT(link->i_private != NULL);
+      inode = link->i_private;
+      inode_addref(inode);
+      inode_release(link);
     }
 
   if (desc.nofollow && INODE_IS_SOFTLINK(inode))
