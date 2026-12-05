@@ -29,6 +29,7 @@
 
 #include <syslog.h>
 #include <nuttx/debug.h>
+#include <fcntl.h>
 
 #include <nuttx/coredump.h>
 #include <nuttx/elf.h>
@@ -51,7 +52,8 @@
 #endif
 
 #if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || \
-    defined(CONFIG_BOARD_COREDUMP_MTDDEV)
+    defined(CONFIG_BOARD_COREDUMP_MTDDEV) || \
+    defined(CONFIG_BOARD_COREDUMP_MEMDEV)
 #  define CONFIG_BOARD_COREDUMP_DEV
 #endif
 
@@ -105,6 +107,9 @@ static struct lib_hexdumpstream_s g_hexstream;
 static struct lib_blkoutstream_s g_devstream;
 #elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
 static struct lib_mtdoutstream_s g_devstream;
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+static struct lib_fileinstream_s g_devinstream;
+static struct lib_fileoutstream_s g_devstream;
 #endif
 
 #ifdef CONFIG_BOARD_MEMORY_RANGE
@@ -114,6 +119,7 @@ static struct memory_region_s g_memory_region[] =
   };
 #endif
 static const struct memory_region_s *g_regions;
+static bool g_stream_initialized;
 
 /****************************************************************************
  * Private Functions
@@ -233,6 +239,40 @@ static int elf_emit_hdr(FAR struct elf_dumpinfo_s *cinfo,
 
   return elf_emit(cinfo, &ehdr, sizeof(ehdr));
 }
+
+/****************************************************************************
+ * Name: elf_exist_hdr
+ *
+ * Description:
+ *   Determine whether there is an elf header in device.
+ *
+ ****************************************************************************/
+
+# if defined(CONFIG_BOARD_COREDUMP_MEMDEV) && \
+     !defined(CONFIG_BOARD_COREDUMP_OVERWRITE)
+static bool elf_exist_hdr(FAR struct lib_instream_s *instream)
+{
+  int ret;
+
+#  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+  struct lzf_header_s hdr;
+# else
+  Elf_Ehdr hdr;
+#  endif
+
+  ret = lib_stream_gets(instream, &hdr, sizeof(hdr));
+  if (ret != sizeof(hdr))
+    {
+      return false;
+    }
+
+#  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+  return memcmp(hdr.lzf_magic, "ZV", 2) == 0;
+#  else
+  return memcmp(hdr.e_ident, ELFMAG, EI_MAGIC_SIZE) == 0;
+#endif
+}
+#endif
 
 /****************************************************************************
  * Name: elf_get_ntcb
@@ -831,16 +871,28 @@ static void coredump_dump_dev(pid_t pid)
   FAR void *stream = &g_devstream;
   int ret;
 
+# if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || defined(CONFIG_BOARD_COREDUMP_MTDDEV)
   if (g_devstream.inode == NULL)
     {
       _alert("Coredump device not found\n");
       return;
     }
+# endif
 
-#ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+# if defined(CONFIG_BOARD_COREDUMP_MEMDEV) && \
+     !defined(CONFIG_BOARD_COREDUMP_OVERWRITE)
+  if (elf_exist_hdr((FAR struct lib_instream_s *)&g_devinstream))
+    {
+      _alert("Coredump memory device already exist:%s\n",
+             CONFIG_BOARD_COREDUMP_DEVPATH);
+      return;
+    }
+# endif
+
+# ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   lib_lzfoutstream(&g_lzfstream, stream);
   stream = &g_lzfstream;
-#endif
+# endif
 
   ret = coredump(g_regions, stream, pid);
   if (ret < 0)
@@ -1038,15 +1090,35 @@ int coredump_initialize(void)
 #elif defined(CONFIG_BOARD_COREDUMP_MTDDEV)
   ret = lib_mtdoutstream_open(&g_devstream,
                               CONFIG_BOARD_COREDUMP_DEVPATH);
+#elif defined(CONFIG_BOARD_COREDUMP_MEMDEV)
+  ret = lib_fileinstream_open(&g_devinstream,
+                              CONFIG_BOARD_COREDUMP_DEVPATH,
+                              O_RDONLY, 0666);
+  if (ret < 0)
+    {
+      _alert("%s Coredump instream could not be opened:%d\n",
+             CONFIG_BOARD_COREDUMP_DEVPATH, ret);
+      return ret;
+    }
+
+  ret = lib_fileoutstream_open(&g_devstream,
+                               CONFIG_BOARD_COREDUMP_DEVPATH,
+                               O_WRONLY, 0666);
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
   if (ret < 0)
     {
-      _alert("%s Coredump device not found %d\n",
+# ifdef CONFIG_BOARD_COREDUMP_MEMDEV
+      lib_fileinstream_close(&g_devinstream);
+# endif
+      _alert("%s Coredump device init failed:%d\n",
              CONFIG_BOARD_COREDUMP_DEVPATH, ret);
     }
+
 #endif
+
+  g_stream_initialized = true;
 
   return ret;
 }
@@ -1064,15 +1136,19 @@ int coredump_initialize(void)
 
 void coredump_dump(pid_t pid)
 {
+  if (!g_stream_initialized)
+    {
+      _alert("Coredump device is not initialized.\n");
+      return;
+    }
+
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
   coredump_dump_syslog(pid);
-#endif
-
-#ifdef CONFIG_BOARD_COREDUMP_DEV
+#elif defined(CONFIG_BOARD_COREDUMP_DEV)
   coredump_dump_dev(pid);
 #endif
 }

@@ -6113,6 +6113,12 @@ config BOARD_COREDUMP_MTDDEV
 	---help---
 		Enable save coredump to mtd device when crash.
 
+config BOARD_COREDUMP_MEMDEV
+	bool "Enable Core Dump to memory device"
+	depends on COREDUMP
+	---help---
+		Enable save coredump to memory device when crash.
+
 config BOARD_CRASHDUMP_NONE
 	bool "No Board level crash dump"
 
@@ -6146,9 +6152,9 @@ config BOARD_COREDUMP_CPUID
 
 config BOARD_COREDUMP_DEVPATH
 	string "Save Core Dump data with device PATH"
-	depends on BOARD_COREDUMP_BLKDEV || BOARD_COREDUMP_MTDDEV
+	depends on BOARD_COREDUMP_BLKDEV || BOARD_COREDUMP_MTDDEV || BOARD_COREDUMP_MEMDEV
 	---help---
-		Save coredump file into block/mtd device path.
+		Save coredump file into block/mtd/memory device path.
 
 config BOARD_COREDUMP_FULL
 	bool "Core Dump all thread registers and stacks"
@@ -6163,6 +6169,13 @@ config BOARD_COREDUMP_COMPRESSION
 	depends on LIBC_LZF && !BOARD_CRASHDUMP_NONE
 	---help---
 		Enable LZF compression algorithm for core dump content
+
+config BOARD_COREDUMP_OVERWRITE
+	bool "Overwrite existing core dump data in memory device"
+	default n
+	depends on BOARD_COREDUMP_MEMDEV
+	---help---
+		Enable this option to overwrite the existing coredump.
 
 config BOARD_COREDUMP_BASE64STREAM
 	bool "Enable base64 encoding for output stream"
