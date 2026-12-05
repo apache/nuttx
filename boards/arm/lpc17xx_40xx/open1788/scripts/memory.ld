@@ -57,8 +57,8 @@
  *   0x10000 0800:  Kernel IDLE thread stack (approximate).  Size is
  *                  determined by CONFIG_IDLETHREAD_STACKSIZE and
  *                  adjustments for alignment.  Typical is 1KB.
- *   ------- ----   Padded to 4KB
- *   0x10000 1000:  User .data region.  Size is variable.
+ *   ------- ----   Padded to 6KB
+ *   0x10000 2000:  User .data region.  Size is variable.
  *   ------- ----   User .bss region  Size is variable.
  *   ------- ----   Beginning of kernel heap.  Size determined by
  *                  CONFIG_MM_KERNEL_HEAPSIZE.
@@ -75,9 +75,9 @@ MEMORY
 
   /* 64Kb of SRAM in the CPU block */
 
-  ksram (rwx)      : ORIGIN = 0x10000000, LENGTH = 6K   /* May include waste */
-  usram (rwx)      : ORIGIN = 0x10001800, LENGTH = 4K
-  xsram (rwx)      : ORIGIN = 0x10002800, LENGTH = 22K  /* All used as heap */
+  ksram (rwx)      : ORIGIN = 0x10000000, LENGTH = 8K   /* May include waste */
+  usram (rwx)      : ORIGIN = 0x10002000, LENGTH = 4K
+  xsram (rwx)      : ORIGIN = 0x10003000, LENGTH = 20K  /* All used as heap */
 
   /* Other peripheral memory (free, nothing is linked here) */
 
