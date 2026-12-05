@@ -99,6 +99,20 @@ int bchlib_setup(FAR const char *blkdev, int oflags, FAR void **handle)
       goto errout_with_inode;
     }
 
+  if (geo.geo_sectorsize <= 0)
+    {
+      ret = -EINVAL;
+      goto errout_with_inode;
+    }
+
+#if SIZE_MAX < INT32_MAX
+  if ((uint32_t)geo.geo_sectorsize > SIZE_MAX)
+    {
+      ret = -EOVERFLOW;
+      goto errout_with_inode;
+    }
+#endif
+
   if (!readonly && (!bch->inode->u.i_bops->write || !geo.geo_writeenabled))
     {
       ferr("ERROR: write access not supported\n");
@@ -111,7 +125,7 @@ int bchlib_setup(FAR const char *blkdev, int oflags, FAR void **handle)
   nxmutex_init(&bch->lock);
   bch->nsectors = geo.geo_nsectors;
   bch->sectsize = geo.geo_sectorsize;
-  bch->sector   = (size_t)-1;
+  bch->sector   = (blkcnt_t)-1;
   bch->readonly = readonly;
   *handle = bch;
   return OK;
