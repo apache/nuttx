@@ -68,9 +68,16 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* The compatibility IOCTL definitions */
+/* The compatibility IOCTL definitions.  _IOR(), _IOW() and _IOWR() also
+ * hold the direction and the size of the argument type t: see _IOC_CMD()
+ * in <nuttx/fs/ioctl.h>.
+ */
 
 #define _IO(type,nr)        _IOC((type),(nr))
+#define _IOR(type,nr,t)     _IOC_CMD(_IOC_READ,(type),(nr),_IOC_TYPECHECK(t))
+#define _IOW(type,nr,t)     _IOC_CMD(_IOC_WRITE,(type),(nr),_IOC_TYPECHECK(t))
+#define _IOWR(type,nr,t)    _IOC_CMD(_IOC_READ | _IOC_WRITE,(type),(nr), \
+                                     _IOC_TYPECHECK(t))
 
 #define FS_IOC_GETFLAGS     FIOC_GETFLAGS
 #define FS_IOC_SETFLAGS     FIOC_SETFLAGS
