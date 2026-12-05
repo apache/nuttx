@@ -545,7 +545,7 @@ void tcp_close_abort(FAR struct tcp_conn_s *conn)
                            TCP_DISCONN_EVENTS;
       conn->clscb->event = tcp_close_abort_eventhandler;
       conn->clscb->priv  = conn;
-      netdev_txnotify_dev(dev, TCP_POLL);
+      netdev_txnotify(dev, TCP_POLL);
       conn_dev_unlock(&conn->sconn, dev);
       return;
     }

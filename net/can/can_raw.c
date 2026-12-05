@@ -1080,7 +1080,7 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
 
       /* Notify the device driver that new TX data is available. */
 
-      netdev_txnotify_dev(dev, CAN_POLL);
+      netdev_txnotify(dev, CAN_POLL);
 
       /* Wait for the send to complete or an error to occur.
        * conn_dev_sem_timedwait will also terminate if a signal is received.
@@ -1247,7 +1247,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 
           /* Notify the device driver that new TX data is available. */
 
-          netdev_txnotify_dev(dev, CAN_POLL);
+          netdev_txnotify(dev, CAN_POLL);
         }
       else
         {
@@ -1517,7 +1517,7 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
 
       /* Notify the device driver that new TX data is available. */
 
-      netdev_txnotify_dev(dev, CAN_POLL);
+      netdev_txnotify(dev, CAN_POLL);
     }
 
   /* unlock */
