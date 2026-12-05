@@ -1986,6 +1986,13 @@ config ARCH_BOARD_PIC32MZ_STARTERKIT
 
 		See www.microchip.com for further information.
 
+config ARCH_BOARD_QEMU_MIPS_MALTA
+	bool "QEMU MIPS Malta board"
+	depends on ARCH_CHIP_QEMU_MIPS
+	---help---
+		Port of NuttX to QEMU emulating the MIPS Malta development board
+		(qemu-system-mipsel -M malta).
+
 config ARCH_BOARD_NUCLEO_F429ZI
 	bool "STMicro NUCLEO-F429ZI"
 	depends on ARCH_CHIP_STM32F429Z
@@ -4525,6 +4532,7 @@ config ARCH_BOARD
 	default "pic32mx-starterkit"           if ARCH_BOARD_PIC32MX_STARTERKIT
 	default "pic32mx7mmb"                  if ARCH_BOARD_PIC32MX7MMB
 	default "pic32mz-starterkit"           if ARCH_BOARD_PIC32MZ_STARTERKIT
+	default "malta"                        if ARCH_BOARD_QEMU_MIPS_MALTA
 	default "qemu-i486"                    if ARCH_BOARD_QEMU_I486
 	default "qemu-intel64"                 if ARCH_BOARD_INTEL64_QEMU
 	default "xiao-ra4m1"                   if ARCH_BOARD_XIAO_RA4M1
@@ -5721,6 +5729,9 @@ source "boards/mips/pic32mz/flipnclick-pic32mz/Kconfig"
 endif
 if ARCH_BOARD_PIC32MZ_STARTERKIT
 source "boards/mips/pic32mz/pic32mz-starterkit/Kconfig"
+endif
+if ARCH_BOARD_QEMU_MIPS_MALTA
+source "boards/mips/qemu/malta/Kconfig"
 endif
 if ARCH_BOARD_MISOC_QEMU || ARCH_BOARD_MISOC_VERILATOR
 source "boards/misoc/lm32/misoc/Kconfig"

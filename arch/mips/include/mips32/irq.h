@@ -155,6 +155,14 @@
 #endif
 #define XCPTCONTEXT_SIZE    (4 * XCPTCONTEXT_REGS)
 
+/* The o32 ABI lets a function store its a0-a3 arguments in 16 bytes that
+ * its caller reserves at the stack pointer.  The exception vectors
+ * allocate this area for their C handler together with the register
+ * context, right below it.
+ */
+
+#define XCPTCONTEXT_ARGSIZE 16
+
 /* In assembly language, values have to be referenced as byte address
  * offsets.  But in C, it is more convenient to reference registers as
  * register save table offsets.
@@ -485,6 +493,55 @@ static inline_function void cp0_putcause(uint32_t cause)
       "\t.set    pop\n"
       :
       : "r" (cause)
+      : "memory"
+    );
+}
+
+/****************************************************************************
+ * Name: cp0_getcount
+ *
+ * Description:
+ *   Read the CP0 COUNT register (free-running processor cycle counter).
+ *
+ ****************************************************************************/
+
+static inline_function uint32_t cp0_getcount(void)
+{
+  register uint32_t count;
+  __asm__ __volatile__
+    (
+      "\t.set    push\n"
+      "\t.set    noat\n"
+      "\t mfc0   %0, $9, 0\n"            /* Get CP0 count register */
+      "\t.set    pop\n"
+      : "=r" (count)
+      :
+      : "memory"
+    );
+
+  return count;
+}
+
+/****************************************************************************
+ * Name: cp0_putcompare
+ *
+ * Description:
+ *   Write the CP0 COMPARE register.  The write also clears the pending
+ *   timer interrupt (Cause.TI), so it doubles as the acknowledge.
+ *
+ ****************************************************************************/
+
+static inline_function void cp0_putcompare(uint32_t compare)
+{
+  __asm__ __volatile__
+    (
+      "\t.set    push\n"
+      "\t.set    noat\n"
+      "\t.set    noreorder\n"
+      "\tmtc0   %0, $11, 0\n"            /* Set the compare value */
+      "\t.set    pop\n"
+      :
+      : "r" (compare)
       : "memory"
     );
 }
