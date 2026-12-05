@@ -383,16 +383,39 @@ static int ipv4_in(FAR struct net_driver_s *dev)
     }
   else if (IN_MULTICAST(NTOHL(destipaddr)))
     {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+      bool forwarded;
+
+      /* Forward the packet through the egress interfaces of its group.
+       * This does not depend on the groups that were joined on this device,
+       * which only decide if the packet is delivered locally.
+       */
+
+      forwarded = ipv4_forward_broadcast(dev, ipv4);
+#endif
+
 #ifdef CONFIG_NET_IGMP
       if (igmp_grpfind(dev, &destipaddr) != NULL)
         {
-#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+#if defined(CONFIG_NET_IPFORWARD_BROADCAST) && \
+    !defined(CONFIG_NET_IPFORWARD_MCAST)
           ipv4_forward_broadcast(dev, ipv4);
 #endif
         }
       else
 #endif
         {
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+          /* The packet was forwarded and is not for us.  Release it, but
+           * it is not a dropped packet.
+           */
+
+          if (forwarded)
+            {
+              goto drop;
+            }
+#endif
+
 #ifdef CONFIG_NET_STATISTICS
           g_netstats.ipv4.drop++;
 #endif

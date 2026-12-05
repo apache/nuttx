@@ -30,7 +30,10 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
+#include <sys/types.h>
+#include <sys/socket.h>
 
 #undef HAVE_FWDALLOC
 #ifdef CONFIG_NET_FORWARD
@@ -52,6 +55,18 @@ static_assert(CONFIG_IOB_NBUFFERS + CONFIG_NET_CAN_NBUFFERS >
 #else
 static_assert(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT,
               "net forward may consume all the IOB and break netdev logic");
+#endif
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+/* Bit of an interface in an egress interface bitmap of the multicast
+ * forwarding table.  Interface indices start at one.
+ */
+
+#  define NETFWD_MCAST_IFBIT(ifindex) ((uint32_t)1 << ((ifindex) - 1))
+
+/* Egress interface bitmap that selects every interface */
+
+#  define NETFWD_MCAST_ALLIF          UINT32_MAX
 #endif
 
 /* Allocate a new IP forwarding data callback */
@@ -80,6 +95,22 @@ struct forward_s
   uint8_t                      f_domain;  /* Domain: PF_INET or PF_INET6
                                            * or PF_CAN */
 };
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+/* This is the argument of the callbacks that forward a broadcast or
+ * multicast packet through a network device.
+ */
+
+struct netfwd_bcastarg_s
+{
+  FAR struct net_driver_s *dev;       /* Device that received the packet */
+  uint32_t                 oifmap;    /* Egress interfaces, see
+                                       * NETFWD_MCAST_IFBIT() */
+  bool                     forwarded; /* True if the packet was forwarded
+                                       * through at least one device (only
+                                       * used for IPv4) */
+};
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
@@ -126,6 +157,11 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   function will forward the broadcast packet to other networks through
  *   other network devices.
  *
+ *   If CONFIG_NET_IPFORWARD_MCAST is enabled, a multicast packet is
+ *   forwarded only through the devices that its group has in the multicast
+ *   forwarding table, and nothing is forwarded if the group has no entry.
+ *   Broadcast packets are still forwarded through all devices.
+ *
  * Input Parameters:
  *   dev   - The device on which the packet was received and which contains
  *           the IPv4 packet.
@@ -139,11 +175,15 @@ void netfwd_free(FAR struct forward_s *fwd);
  *   - ipv4 points to the IPv4 header with dev->d_buf.
  *
  * Returned Value:
- *   None
+ *   None, unless CONFIG_NET_IPFORWARD_MCAST is enabled.  In that case, true
+ *   is returned if the packet was forwarded through at least one device.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_IPFORWARD_BROADCAST
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+bool ipv4_forward_broadcast(FAR struct net_driver_s *dev,
+                            FAR struct ipv4_hdr_s *ipv4);
+#elif defined(CONFIG_NET_IPFORWARD_BROADCAST)
 void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
                             FAR struct ipv4_hdr_s *ipv4);
 #endif
@@ -386,6 +426,106 @@ void ipv4_dropstats(FAR struct ipv4_hdr_s *ipv4);
 #else
 #  define ipv4_dropstats(ipv4)
 #endif
+
+#ifdef CONFIG_NET_IPFORWARD_MCAST
+
+/****************************************************************************
+ * Name: netfwd_mcast_join
+ *
+ * Description:
+ *   Add an egress interface to the entry of a multicast group, creating the
+ *   entry if the group does not have one.  The lifetime of the entry is
+ *   restarted.
+ *
+ * Input Parameters:
+ *   family   - AF_INET or AF_INET6
+ *   group    - The group address: a pointer to an in_addr_t for AF_INET or
+ *              to a net_ipv6addr_t for AF_INET6
+ *   ifindex  - The index of the egress interface, 1 to MAX_IFINDEX
+ *   lifetime - The lifetime of the entry in ticks, zero for no expiry
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success.  A negated errno value is returned on
+ *   failure: -EINVAL for a bad argument, -ENOSPC if the table is full.
+ *
+ * Assumptions:
+ *   Takes the lock of the table, never the network lock.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_join(sa_family_t family, FAR const void *group, int ifindex,
+                      clock_t lifetime);
+
+/****************************************************************************
+ * Name: netfwd_mcast_leave
+ *
+ * Description:
+ *   Remove an egress interface from the entry of a multicast group.  The
+ *   entry is freed when no interface is left.
+ *
+ * Input Parameters:
+ *   family  - AF_INET or AF_INET6
+ *   group   - The group address, see netfwd_mcast_join()
+ *   ifindex - The index of the egress interface, 1 to MAX_IFINDEX
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success.  A negated errno value is returned on
+ *   failure: -EINVAL if ifindex is out of range, -ENOENT if the group has
+ *   no entry or the interface is not in it.
+ *
+ * Assumptions:
+ *   Takes the lock of the table, never the network lock.
+ *
+ ****************************************************************************/
+
+int netfwd_mcast_leave(sa_family_t family, FAR const void *group,
+                       int ifindex);
+
+/****************************************************************************
+ * Name: netfwd_mcast_lookup
+ *
+ * Description:
+ *   Get the egress interfaces of a multicast group.
+ *
+ * Input Parameters:
+ *   family - AF_INET or AF_INET6
+ *   group  - The group address, see netfwd_mcast_join()
+ *
+ * Returned Value:
+ *   The bitmap of the egress interfaces: the bit NETFWD_MCAST_IFBIT(ifindex)
+ *   is set for each interface the group is to be forwarded to.  Zero is
+ *   returned if the group has no entry or if its entry has expired.
+ *
+ * Assumptions:
+ *   Takes the lock of the table, never the network lock.
+ *
+ ****************************************************************************/
+
+uint32_t netfwd_mcast_lookup(sa_family_t family, FAR const void *group);
+
+/****************************************************************************
+ * Name: netfwd_mcast_ifdown
+ *
+ * Description:
+ *   Remove a network device from every entry of the table.  This is called
+ *   when the device goes down or is unregistered.
+ *
+ * Input Parameters:
+ *   dev - The network device
+ *
+ * Returned Value:
+ *   None
+ *
+ * Assumptions:
+ *   Takes the lock of the table, never the network lock.
+ *
+ ****************************************************************************/
+
+struct net_driver_s; /* Forward reference */
+
+void netfwd_mcast_ifdown(FAR struct net_driver_s *dev);
+
+#endif /* CONFIG_NET_IPFORWARD_MCAST */
 
 #endif /* CONFIG_NET_IPFORWARD */
 #endif /* __NET_IPFORWARD_IPFORWARD_H */
