@@ -47,6 +47,8 @@ static void   clock_utc2gregorian(time_t jdn, FAR int *year, FAR int *month,
 static void   clock_utc2julian(time_t jdn, FAR int *year, FAR int *month,
                                FAR int *day);
 #endif /* CONFIG_JULIAN_TIME */
+#else /* CONFIG_GREGORIAN_TIME */
+static int    clock_leapyears(int year);
 #endif /* CONFIG_GREGORIAN_TIME */
 
 /****************************************************************************
@@ -144,9 +146,32 @@ static void clock_utc2julian(time_t jd, FAR int *year, FAR int *month,
 }
 
 #endif /* CONFIG_JULIAN_TIME */
-#else/* CONFIG_GREGORIAN_TIME */
+#else /* CONFIG_GREGORIAN_TIME */
 
-/* Only handles dates since Jan 1, 1970 */
+/****************************************************************************
+ * Name:  clock_leapyears
+ *
+ * Description:
+ *   Return the cumulative count of Gregorian leap years strictly prior to
+ *   the specified proleptic Gregorian year.
+ *
+ ****************************************************************************/
+
+static int clock_leapyears(int year)
+{
+  int y = year - 1;
+  int div4;
+  int div100;
+  int div400;
+
+  div4   = y >= 0 ? y / 4 : -((-y + 3) / 4);
+  div100 = y >= 0 ? y / 100 : -((-y + 99) / 100);
+  div400 = y >= 0 ? y / 400 : -((-y + 399) / 400);
+
+  return div4 - div100 + div400;
+}
+
+/* Handles dates before and after Jan 1, 1970 across century boundaries */
 
 static void clock_utc2calendar(time_t days, FAR int *year, FAR int *month,
                                FAR int *day)
@@ -155,51 +180,60 @@ static void clock_utc2calendar(time_t days, FAR int *year, FAR int *month,
   int  min;
   int  max;
   int  tmp;
+  int  yr;
   bool leap_year;
 
-  /* There is one leap year every four years, so we can get close with the
-   * following:
+  /* Estimate the year conservatively using DAYSPERLYEAR (366 days) and
+   * subtract the exact number of days between EPOCH_YEAR and yr, accounting
+   * for 4-year, 100-year, and 400-year Gregorian leap-year rules.
    */
 
-  value   = days  / (4 * DAYSPERNYEAR + 1); /* Number of 4-years periods since the epoch */
-  days   -= value * (4 * DAYSPERNYEAR + 1); /* Remaining days */
-  value <<= 2;                              /* Years since the epoch */
+  if (days >= 0)
+    {
+      value = days / DAYSPERLYEAR;
+    }
+  else
+    {
+      value = -((-days) / DAYSPERLYEAR + 1);
+    }
 
-  /* Then we will brute force the next 0-3 years
-   *
-   * Is this year a leap year? (we'll need this later too)
+  yr    = EPOCH_YEAR + value;
+  days -= (time_t)value * DAYSPERNYEAR +
+          (clock_leapyears(yr) - clock_leapyears(EPOCH_YEAR));
+
+  /* If the estimate overshot for negative dates, step backward by whole
+   * years until the remaining day offset within the year is non-negative.
    */
 
-  leap_year = clock_isleapyear(value + EPOCH_YEAR);
+  while (days < 0)
+    {
+      yr--;
+      leap_year = clock_isleapyear(yr);
+      tmp       = (leap_year ? DAYSPERLYEAR : DAYSPERNYEAR);
+      days     += tmp;
+    }
 
-  /* Get the number of days in the year */
+  /* Check whether the current year is a leap year and advance through any
+   * remaining whole years.
+   */
 
-  tmp = (leap_year ? DAYSPERLYEAR : DAYSPERNYEAR);
-
-  /* Do we have that many days left to account for? */
+  leap_year = clock_isleapyear(yr);
+  tmp       = (leap_year ? DAYSPERLYEAR : DAYSPERNYEAR);
 
   while (days >= tmp)
     {
-      /* Yes.. bump up the year and subtract the number of days in the year */
-
-      value++;
+      yr++;
       days -= tmp;
 
-      /* Is the next year a leap year? */
-
-      leap_year = clock_isleapyear(value + EPOCH_YEAR);
-
-      /* Get the number of days in the next year */
-
-      tmp = (leap_year ? DAYSPERLYEAR : DAYSPERNYEAR);
+      leap_year = clock_isleapyear(yr);
+      tmp       = (leap_year ? DAYSPERLYEAR : DAYSPERNYEAR);
     }
 
-  /* At this point, 'value' has the years since 1970 and 'days' has number
-   * of days into that year.  'leap_year' is true if the year in 'value' is
-   * a leap year.
+  /* At this point, 'yr' is the calendar year and 'days' is the zero-based
+   * day of that year.
    */
 
-  *year = EPOCH_YEAR + value;
+  *year = yr;
 
   /* Handle the month (zero based) */
 
@@ -296,15 +330,30 @@ FAR struct tm *gmtime_r(FAR const time_t *timep, FAR struct tm *result)
   int    min;
   int    sec;
 
+  if (timep == NULL || result == NULL)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
+
   /* Get the seconds since the EPOCH */
 
   epoch = *timep;
   linfo("timer=%d\n", (int)epoch);
 
-  /* Convert to days, hours, minutes, and seconds since the EPOCH */
+  /* Convert to days, hours, minutes, and seconds since the EPOCH.  For
+   * negative timestamps with a non-zero intra-day remainder, C integer
+   * division truncates toward zero, so borrow one day to keep the intra-day
+   * offset in [0, SEC_PER_DAY - 1].
+   */
 
   jdn    = epoch / SEC_PER_DAY;
   epoch -= SEC_PER_DAY * jdn;
+  if (epoch < 0)
+    {
+      jdn--;
+      epoch += SEC_PER_DAY;
+    }
 
   hour   = epoch / SEC_PER_HOUR;
   epoch -= SEC_PER_HOUR * hour;
