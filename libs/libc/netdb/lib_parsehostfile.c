@@ -202,10 +202,17 @@ static ssize_t lib_copystring(FAR FILE *stream, FAR char *ptr,
           (*nread)++;
         }
 
-      /* Check for whitespace (including \n') or EOF terminating the string */
+      /* Check for whitespace (including '\n'), comment, or EOF terminating
+       * the string.
+       */
 
-      if (isspace(ch) || ch == EOF)
+      if (ch == EOF || ch == '\n' || lib_isspace(ch) || ch == '#')
         {
+          if (ch == '#')
+            {
+              ch = lib_skipline(stream, nread);
+            }
+
           /* Remember what terminated the string */
 
           *terminator = ch;
@@ -322,6 +329,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
   nwritten = lib_copystring(stream, &addrstring[1], &nread, 47, &ch);
   if (nwritten < 0)
     {
+      lib_skipline(stream, &nread);
       return nwritten;
     }
 
@@ -341,6 +349,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
       addrlen = sizeof(struct in6_addr);
       if (buflen < addrlen)
         {
+          lib_skipline(stream, &nread);
           return -ERANGE;
         }
 
@@ -362,6 +371,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
       addrlen = sizeof(struct in_addr);
       if (buflen < addrlen)
         {
+          lib_skipline(stream, &nread);
           return -ERANGE;
         }
 
@@ -386,6 +396,11 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
   /* Skip over any additional whitespace */
 
   ch = lib_skipspaces(stream, &nread);
+  if (ch == '#')
+    {
+      ch = lib_skipline(stream, &nread);
+    }
+
   if (ch == EOF)
     {
       return -EPIPE;
@@ -396,6 +411,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
     }
   else if (buflen == 0)
     {
+      lib_skipline(stream, &nread);
       return -ERANGE;
     }
 
@@ -408,6 +424,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
   nwritten = lib_copystring(stream, ptr, &nread, buflen, &ch);
   if (nwritten < 0)
     {
+      lib_skipline(stream, &nread);
       return nwritten;
     }
 
@@ -430,6 +447,11 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
       /* Skip over any leading whitespace */
 
       ch = lib_skipspaces(stream, &nread);
+      if (ch == '#')
+        {
+          ch = lib_skipline(stream, &nread);
+        }
+
       if (ch == EOF || ch == '\n')
         {
           /* No further aliases on the line */
@@ -438,6 +460,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
         }
       else if (buflen == 0 || i >= CONFIG_NETDB_MAX_ALTNAMES)
         {
+          lib_skipline(stream, &nread);
           return -ERANGE;
         }
 
@@ -450,6 +473,7 @@ ssize_t parse_hostfile(FAR FILE *stream, FAR struct hostent_s *host,
       nwritten = lib_copystring(stream, ptr, &nread, buflen, &ch);
       if (nwritten < 0)
         {
+          lib_skipline(stream, &nread);
           return nwritten;
         }
 
