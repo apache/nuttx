@@ -85,6 +85,12 @@ int setvbuf(FAR FILE *stream, FAR char *buffer, int mode, size_t size)
 
   /* Verify arguments */
 
+  if (stream == NULL)
+    {
+      errcode = EINVAL;
+      goto errout;
+    }
+
   /* Make sure that a valid mode was provided */
 
   if (mode != _IOFBF && mode != _IOLBF && mode != _IONBF)
@@ -99,6 +105,30 @@ int setvbuf(FAR FILE *stream, FAR char *buffer, int mode, size_t size)
     {
       errcode = EINVAL;
       goto errout;
+    }
+
+  /* Make sure that we have exclusive access to the stream */
+
+  flockfile(stream);
+
+  /* setvbuf() may only be called AFTER the stream has been opened and
+   * BEFORE any operations have been performed on the stream.
+   */
+
+  /* Return EBUSY if operations have already been performed on the buffer.
+   * Verify that there is no valid write, read-ahead, or ungetc data in the
+   * existing buffer.
+   */
+
+  if (stream->fs_bufpos != stream->fs_bufstart ||
+      stream->fs_bufread != stream->fs_bufstart
+#if CONFIG_NUNGET_CHARS > 0
+      || stream->fs_nungotten > 0
+#endif
+     )
+    {
+      errcode = EBUSY;
+      goto errout_with_lock;
     }
 
   /* My assumption is that if size is zero for modes {_IOFBF, _IOLBF} the
@@ -123,27 +153,6 @@ int setvbuf(FAR FILE *stream, FAR char *buffer, int mode, size_t size)
     {
       buffer = NULL;
       size   = 0;
-    }
-
-  /* Make sure that we have exclusive access to the stream */
-
-  flockfile(stream);
-
-  /* setvbuf() may only be called AFTER the stream has been opened and
-   * BEFORE any operations have been performed on the stream.
-   */
-
-  /* Return EBUSY if operations have already been performed on the buffer.
-   * Here we really only verify that there is no valid data in the existing
-   * buffer.
-   *
-   * REVISIT:  There could be race conditions here, could there not?
-   */
-
-  if (stream->fs_bufpos != stream->fs_bufstart)
-    {
-      errcode = EBUSY;
-      goto errout_with_lock;
     }
 
   /* Initialize by clearing related flags.  We try to avoid any permanent
@@ -234,7 +243,7 @@ int setvbuf(FAR FILE *stream, FAR char *buffer, int mode, size_t size)
   stream->fs_bufstart = newbuf;
   stream->fs_bufpos   = newbuf;
   stream->fs_bufread  = newbuf;
-  stream->fs_bufend   = newbuf + size;
+  stream->fs_bufend   = newbuf != NULL ? newbuf + size : NULL;
 
   /* Update the stream flags and return success */
 
