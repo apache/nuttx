@@ -140,6 +140,10 @@ int file_dup2(FAR struct file *filep1, FAR struct file *filep2)
 
       if (ret < 0)
         {
+          filep2->f_inode  = NULL;
+          filep2->f_priv   = NULL;
+          filep2->f_oflags = 0;
+          filep2->f_pos    = 0;
           inode_release(inode);
         }
     }
