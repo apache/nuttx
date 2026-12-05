@@ -50,6 +50,7 @@
 #include <stdbool.h>
 
 #include <nuttx/queue.h>
+#include <nuttx/spinlock.h>
 
 #include <net/if.h>
 #include <net/ethernet.h>
@@ -436,6 +437,8 @@ struct net_driver_s
   uint32_t d_polltype;          /* The collection of protocols that need to
                                  * be processed in devif_poll
                                  */
+  dq_queue_t d_txready;         /* Connections on this device ready for TX */
+  spinlock_t d_txlock;          /* Protects d_txready, d_polltype, s_tx* */
 
   /* This is a new design that uses d_iob as packets input and output
    * buffer which used by some NICs such as celluler net driver. Case for

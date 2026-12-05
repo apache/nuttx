@@ -53,6 +53,7 @@
 #include "ipfilter/ipfilter.h"
 #include "ipfrag/ipfrag.h"
 #include "inet/inet.h"
+#include "utils/utils.h"
 
 /****************************************************************************
  * Private Types
@@ -66,6 +67,21 @@ enum devif_packet_type
   DEVIF_TCP,
   DEVIF_UDP,
   DEVIF_ICMP6
+};
+
+struct devif_poll_cursor_s
+{
+#ifdef NET_TCP_HAVE_STACK
+  uint32_t tcp_id;
+  bool     tcp_started;
+#endif
+#ifdef NET_UDP_HAVE_STACK
+  uint32_t udp_id;
+  bool     udp_started;
+#endif
+#if !defined(NET_TCP_HAVE_STACK) && !defined(NET_UDP_HAVE_STACK)
+  uint8_t  unused;
+#endif
 };
 
 /****************************************************************************
@@ -679,39 +695,66 @@ static inline_function int devif_poll_mld(FAR struct net_driver_s *dev,
 #ifdef NET_UDP_HAVE_STACK
 static inline_function int
 devif_poll_udp_connections(FAR struct net_driver_s *dev,
-                           devif_poll_callback_t callback)
+                           devif_poll_callback_t callback,
+                           FAR struct devif_poll_cursor_s *cursor)
 {
-  FAR struct udp_conn_s *conn = NULL;
+  FAR struct udp_conn_s *conn;
   int bstop = 0;
 
-  /* Traverse all of the allocated UDP connections and perform the poll
-   * action.
+  /* Traverse all of the allocated UDP connections starting from cursor,
+   * releasing the list lock before invoking devif_poll_local_out().
    */
 
-  udp_conn_list_lock();
-  while (!bstop && (conn = udp_nextconn(conn)))
+  while (!bstop)
     {
-#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
-      /* Skip UDP connections that are bound to other polling devices */
-
-      if (dev == conn->dev)
-#endif
+      udp_conn_list_lock();
+      conn = NULL;
+      while ((conn = udp_nextconn(conn)) != NULL)
         {
-          /* Perform the UDP TX poll */
+          if (
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+              dev == conn->dev &&
+#endif
+              (!cursor->udp_started ||
+               NET_LISTID_AFTER(conn->listid, cursor->udp_id)))
+            {
+              break;
+            }
+        }
 
-          udp_poll(dev, conn);
+      if (conn == NULL)
+        {
+          udp_conn_list_unlock();
+          cursor->udp_started = false;
+          cursor->udp_id      = 0;
+          break;
+        }
 
-          /* Perform any necessary conversions on outgoing packets */
+      /* Perform the UDP TX poll */
 
-          devif_packet_conversion(dev, DEVIF_UDP);
+      udp_poll(dev, conn);
 
-          /* Call back into the driver */
+      /* Perform any necessary conversions on outgoing packets */
+
+      devif_packet_conversion(dev, DEVIF_UDP);
+
+      cursor->udp_started = true;
+      if (dev->d_len > 0)
+        {
+          cursor->udp_id = conn->listid - 1;
+          udp_conn_list_unlock();
+
+          /* Call back into the driver without holding udp_conn_list_lock() */
 
           bstop = devif_poll_local_out(dev, callback);
         }
+      else
+        {
+          cursor->udp_id = conn->listid;
+          udp_conn_list_unlock();
+        }
     }
 
-  udp_conn_list_unlock();
   return bstop;
 }
 #endif /* NET_UDP_HAVE_STACK */
@@ -731,39 +774,250 @@ devif_poll_udp_connections(FAR struct net_driver_s *dev,
 #ifdef NET_TCP_HAVE_STACK
 static inline_function int
 devif_poll_tcp_connections(FAR struct net_driver_s *dev,
-                           devif_poll_callback_t callback)
+                           devif_poll_callback_t callback,
+                           FAR struct devif_poll_cursor_s *cursor)
 {
-  FAR struct tcp_conn_s *conn  = NULL;
+  FAR struct tcp_conn_s *conn;
   int bstop = 0;
 
-  /* Traverse all of the active TCP connections and perform the poll action */
+  /* Traverse all of the active TCP connections starting from cursor,
+   * releasing the list lock before invoking devif_poll_local_out().
+   */
 
-  tcp_conn_list_lock();
-  while (!bstop && (conn = tcp_nextconn(conn)))
+  while (!bstop)
     {
-      /* Skip TCP connections that are bound to other polling devices */
-
-      if (dev == conn->dev)
+      tcp_conn_list_lock();
+      conn = NULL;
+      while ((conn = tcp_nextconn(conn)) != NULL)
         {
-          /* Perform the TCP TX poll */
+          if (dev == conn->dev &&
+              (!cursor->tcp_started ||
+               NET_LISTID_AFTER(conn->listid, cursor->tcp_id)))
+            {
+              break;
+            }
+        }
 
-          tcp_poll(dev, conn);
+      if (conn == NULL)
+        {
+          tcp_conn_list_unlock();
+          cursor->tcp_started = false;
+          cursor->tcp_id      = 0;
+          break;
+        }
 
-          /* Perform any necessary conversions on outgoing packets */
+      /* Perform the TCP TX poll */
 
-          devif_packet_conversion(dev, DEVIF_TCP);
+      tcp_poll(dev, conn);
 
-          /* Call back into the driver */
+      /* Perform any necessary conversions on outgoing packets */
+
+      devif_packet_conversion(dev, DEVIF_TCP);
+
+      cursor->tcp_started = true;
+      if (dev->d_len > 0)
+        {
+          cursor->tcp_id = conn->listid - 1;
+          tcp_conn_list_unlock();
+
+          /* Call back into the driver without holding tcp_conn_list_lock() */
 
           bstop = devif_poll_local_out(dev, callback);
         }
+      else
+        {
+          cursor->tcp_id = conn->listid;
+          tcp_conn_list_unlock();
+        }
     }
 
-  tcp_conn_list_unlock();
   return bstop;
 }
 #else
-#  define devif_poll_tcp_connections(dev, callback) (0)
+#  define devif_poll_tcp_connections(dev, callback, cursor) (0)
+#endif
+
+/****************************************************************************
+ * Name: devif_poll_txready
+ *
+ * Description:
+ *   Drain the per-device TX-ready connection queue in O(1) per packet.
+ *
+ * Assumptions:
+ *   This function is called from the MAC device driver with netdev_lock(dev)
+ *   held.
+ *
+ ****************************************************************************/
+
+#if defined(NET_TCP_HAVE_STACK) || defined(NET_UDP_HAVE_STACK)
+static inline_function int
+devif_poll_txready(FAR struct net_driver_s *dev,
+                   devif_poll_callback_t callback)
+{
+  int bstop = 0;
+
+  while (!bstop)
+    {
+      FAR dq_entry_t *node;
+      FAR struct socket_conn_s *sconn;
+      irqstate_t flags;
+      uint8_t type = TXPOLL_NONE;
+
+      /* Peek under d_txlock first, then lock the protocol connection list
+       * before popping so tcp_free()/udp_free() cannot race with polling.
+       */
+
+      flags = spin_lock_irqsave(&dev->d_txlock);
+      node = dq_peek(&dev->d_txready);
+      if (node != NULL)
+        {
+          sconn = container_of(node, struct socket_conn_s, s_txnode);
+          type  = sconn->s_txpoll;
+        }
+      else
+        {
+          dev->d_polltype &= ~TXREADY_POLL;
+        }
+
+      spin_unlock_irqrestore(&dev->d_txlock, flags);
+
+      if (node == NULL)
+        {
+          break;
+        }
+
+#ifdef NET_TCP_HAVE_STACK
+      if (type == TXPOLL_TCP)
+        {
+          FAR struct tcp_conn_s *conn;
+
+          tcp_conn_list_lock();
+          flags = spin_lock_irqsave(&dev->d_txlock);
+          node = dq_peek(&dev->d_txready);
+          if (node == NULL ||
+              container_of(node, struct socket_conn_s, s_txnode)->s_txpoll !=
+              TXPOLL_TCP)
+            {
+              spin_unlock_irqrestore(&dev->d_txlock, flags);
+              tcp_conn_list_unlock();
+              continue;
+            }
+
+          dq_remfirst(&dev->d_txready);
+          sconn = container_of(node, struct socket_conn_s, s_txnode);
+          sconn->s_txpoll = TXPOLL_NONE;
+          sconn->s_txdev  = NULL;
+          spin_unlock_irqrestore(&dev->d_txlock, flags);
+
+          conn = (FAR struct tcp_conn_s *)sconn;
+          if (dev == conn->dev)
+            {
+              tcp_poll(dev, conn);
+              devif_packet_conversion(dev, DEVIF_TCP);
+              if (dev->d_len > 0)
+                {
+                  flags = spin_lock_irqsave(&dev->d_txlock);
+                  if (sconn->s_txpoll == TXPOLL_NONE)
+                    {
+                      sconn->s_txpoll = TXPOLL_TCP;
+                      sconn->s_txdev  = dev;
+                      dq_addlast(&sconn->s_txnode, &dev->d_txready);
+                      dev->d_polltype |= TXREADY_POLL;
+                    }
+
+                  spin_unlock_irqrestore(&dev->d_txlock, flags);
+                }
+            }
+          else
+            {
+              dev->d_len = 0;
+            }
+
+          tcp_conn_list_unlock();
+          if (dev->d_len > 0)
+            {
+              bstop = devif_poll_local_out(dev, callback);
+            }
+        }
+      else
+#endif
+#ifdef NET_UDP_HAVE_STACK
+      if (type == TXPOLL_UDP)
+        {
+          FAR struct udp_conn_s *conn;
+
+          udp_conn_list_lock();
+          flags = spin_lock_irqsave(&dev->d_txlock);
+          node = dq_peek(&dev->d_txready);
+          if (node == NULL ||
+              container_of(node, struct socket_conn_s, s_txnode)->s_txpoll !=
+              TXPOLL_UDP)
+            {
+              spin_unlock_irqrestore(&dev->d_txlock, flags);
+              udp_conn_list_unlock();
+              continue;
+            }
+
+          dq_remfirst(&dev->d_txready);
+          sconn = container_of(node, struct socket_conn_s, s_txnode);
+          sconn->s_txpoll = TXPOLL_NONE;
+          sconn->s_txdev  = NULL;
+          spin_unlock_irqrestore(&dev->d_txlock, flags);
+
+          conn = (FAR struct udp_conn_s *)sconn;
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+          if (dev == conn->dev)
+#endif
+            {
+              udp_poll(dev, conn);
+              devif_packet_conversion(dev, DEVIF_UDP);
+              if (dev->d_len > 0)
+                {
+                  flags = spin_lock_irqsave(&dev->d_txlock);
+                  if (sconn->s_txpoll == TXPOLL_NONE)
+                    {
+                      sconn->s_txpoll = TXPOLL_UDP;
+                      sconn->s_txdev  = dev;
+                      dq_addlast(&sconn->s_txnode, &dev->d_txready);
+                      dev->d_polltype |= TXREADY_POLL;
+                    }
+
+                  spin_unlock_irqrestore(&dev->d_txlock, flags);
+                }
+            }
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+          else
+            {
+              dev->d_len = 0;
+            }
+#endif
+
+          udp_conn_list_unlock();
+          if (dev->d_len > 0)
+            {
+              bstop = devif_poll_local_out(dev, callback);
+            }
+        }
+      else
+#endif
+        {
+          flags = spin_lock_irqsave(&dev->d_txlock);
+          node = dq_remfirst(&dev->d_txready);
+          if (node != NULL)
+            {
+              sconn = container_of(node, struct socket_conn_s, s_txnode);
+              sconn->s_txpoll = TXPOLL_NONE;
+              sconn->s_txdev  = NULL;
+            }
+
+          spin_unlock_irqrestore(&dev->d_txlock, flags);
+        }
+    }
+
+  return bstop;
+}
+#else
+#  define devif_poll_txready(dev, callback) (0)
 #endif
 
 /****************************************************************************
@@ -957,13 +1211,15 @@ static inline_function int devif_poll_neighbor(FAR struct net_driver_s *dev,
  ****************************************************************************/
 
 static int devif_poll_connections(FAR struct net_driver_s *dev,
-                                  devif_poll_callback_t callback)
+                                  devif_poll_callback_t callback,
+                                  FAR struct devif_poll_cursor_s *cursor)
 {
   int bstop = false;
   int i;
 
   /* Reset device buffer length */
 
+  UNUSED(cursor);
   dev->d_len = 0;
 
   /* Traverse all of the active packet connections and perform the poll
@@ -972,13 +1228,24 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
 
   while (!bstop)
     {
-      i = ffsl(dev->d_polltype);
-      if (i == 0)
+      uint32_t bit;
+
+      if ((dev->d_polltype & TXREADY_POLL) != 0)
         {
-          break;
+          bit = TXREADY_POLL;
+        }
+      else
+        {
+          i = ffsl(dev->d_polltype);
+          if (i == 0)
+            {
+              break;
+            }
+
+          bit = 1U << (i - 1);
         }
 
-      switch (1 << (i - 1))
+      switch (bit)
         {
 #if defined(CONFIG_NET_ARP_SEND_QUEUE) || defined(CONFIG_NET_ARP_SEND)
           case ARP_POLL:
@@ -1048,6 +1315,14 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
             bstop = devif_poll_mld(dev, callback);
             break;
 #endif
+#if defined(NET_TCP_HAVE_STACK) || defined(NET_UDP_HAVE_STACK)
+          case TXREADY_POLL:
+
+            /* Drain the O(1) per-device TX-ready connection queue */
+
+            bstop = devif_poll_txready(dev, callback);
+            break;
+#endif
 #ifdef NET_TCP_HAVE_STACK
           case TCP_POLL:
 
@@ -1055,7 +1330,7 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
              * poll action.
              */
 
-            bstop = devif_poll_tcp_connections(dev, callback);
+            bstop = devif_poll_tcp_connections(dev, callback, cursor);
             break;
 #endif
 #ifdef NET_UDP_HAVE_STACK
@@ -1065,7 +1340,7 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
              * the poll action
              */
 
-            bstop = devif_poll_udp_connections(dev, callback);
+            bstop = devif_poll_udp_connections(dev, callback, cursor);
             break;
 #endif
 #if defined(CONFIG_NET_ICMP) && defined(CONFIG_NET_ICMP_SOCKET)
@@ -1109,13 +1384,16 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
             break;
 #endif
           default:
-            nerr("ERROR: Unhandled poll type: %d\n", i - 1);
+            nerr("ERROR: Unhandled poll type: %" PRIx32 "\n", bit);
             break;
         }
 
-      if (!bstop)
+      if (!bstop && bit != TXREADY_POLL)
         {
-          dev->d_polltype &= ~(1 << (i - 1));
+          irqstate_t flags = spin_lock_irqsave(&dev->d_txlock);
+
+          dev->d_polltype &= ~bit;
+          spin_unlock_irqrestore(&dev->d_txlock, flags);
         }
     }
 
@@ -1169,11 +1447,16 @@ static int devif_poll_connections(FAR struct net_driver_s *dev,
 static inline_function int devif_iob_poll(FAR struct net_driver_s *dev,
                                           devif_poll_callback_t callback)
 {
+  struct devif_poll_cursor_s cursor =
+  {
+    0
+  };
+
   int bstop;
 
   /* Perform all connections poll */
 
-  bstop = devif_poll_connections(dev, callback);
+  bstop = devif_poll_connections(dev, callback, &cursor);
 
   /* Device polling completed, release iob */
 
@@ -1248,6 +1531,11 @@ static int devif_poll_callback(FAR struct net_driver_s *dev)
 
 int devif_poll(FAR struct net_driver_s *dev, devif_poll_callback_t callback)
 {
+  struct devif_poll_cursor_s cursor =
+  {
+    0
+  };
+
   unsigned len;
   uint16_t llhdrlen;
   FAR uint8_t *buf;
@@ -1269,7 +1557,7 @@ int devif_poll(FAR struct net_driver_s *dev, devif_poll_callback_t callback)
     {
       /* Perform all connections poll */
 
-      bstop = devif_poll_connections(dev, devif_poll_callback);
+      bstop = devif_poll_connections(dev, devif_poll_callback, &cursor);
       if (dev->d_len > 0)
         {
           /* Copy iob to flat buffer */

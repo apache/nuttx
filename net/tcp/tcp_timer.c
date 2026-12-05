@@ -150,12 +150,17 @@ static void tcp_timer_expiry(FAR void *arg)
         {
           dev = conn->dev;
           conn->timeout = true;
-          tcp_conn_list_unlock();
-
           if (dev != NULL)
             {
+              netdev_txnotify_enqueue(dev, &conn->sconn, TCP_POLL);
+            }
+
+          tcp_conn_list_unlock();
+
+          if (dev != NULL && dev->d_txavail != NULL)
+            {
               netdev_lock(dev);
-              netdev_txnotify_dev(dev, TCP_POLL);
+              dev->d_txavail(dev);
               netdev_unlock(dev);
             }
 

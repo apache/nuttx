@@ -34,6 +34,7 @@
 #include <nuttx/net/netdev.h>
 #include <nuttx/net/ip.h>
 
+#include "devif/devif.h"
 #include "netdev/netdev.h"
 
 /****************************************************************************
@@ -111,16 +112,131 @@ void netdev_ipv6_txnotify(FAR const net_ipv6addr_t lipaddr,
 
 void netdev_txnotify_dev(FAR struct net_driver_s *dev, uint32_t polltype)
 {
+  irqstate_t flags;
+
   if (dev != NULL && dev->d_txavail != NULL)
     {
       ninfo("txnotify dev: %s\n", dev->d_ifname);
 
       /* Set the poll type flags */
 
+      flags = spin_lock_irqsave(&dev->d_txlock);
       dev->d_polltype |= polltype;
+      spin_unlock_irqrestore(&dev->d_txlock, flags);
 
       /* Notify the device driver that new TX data is available. */
 
       dev->d_txavail(dev);
+    }
+}
+
+/****************************************************************************
+ * Name: netdev_txnotify_enqueue
+ *
+ * Description:
+ *   Enqueue a connection onto the device TX-ready queue without invoking
+ *   d_txavail().  Used when the caller must release locks before calling
+ *   d_txavail().
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_enqueue(FAR struct net_driver_s *dev,
+                             FAR struct socket_conn_s *sconn,
+                             uint32_t polltype)
+{
+  irqstate_t flags;
+
+  if (dev == NULL || dev->d_txavail == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&dev->d_txlock);
+
+  if (sconn != NULL &&
+      (polltype == TCP_POLL || polltype == UDP_POLL))
+    {
+      if (sconn->s_txpoll == TXPOLL_NONE)
+        {
+          sconn->s_txpoll = (polltype == TCP_POLL) ?
+                            TXPOLL_TCP : TXPOLL_UDP;
+          sconn->s_txdev  = dev;
+          dq_addlast(&sconn->s_txnode, &dev->d_txready);
+          dev->d_polltype |= TXREADY_POLL;
+        }
+      else if (sconn->s_txdev == dev)
+        {
+          dev->d_polltype |= TXREADY_POLL;
+        }
+      else
+        {
+          /* Already queued on another device; fall back to device poll */
+
+          dev->d_polltype |= polltype;
+        }
+    }
+  else
+    {
+      dev->d_polltype |= polltype;
+    }
+
+  spin_unlock_irqrestore(&dev->d_txlock, flags);
+}
+
+/****************************************************************************
+ * Name: netdev_txnotify_conn
+ *
+ * Description:
+ *   Notify the device driver that a specific connection has TX data ready
+ *   to send.
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_conn(FAR struct net_driver_s *dev,
+                          FAR struct socket_conn_s *sconn,
+                          uint32_t polltype)
+{
+  if (dev != NULL && dev->d_txavail != NULL)
+    {
+      ninfo("txnotify dev: %s conn: %p\n", dev->d_ifname, sconn);
+
+      netdev_txnotify_enqueue(dev, sconn, polltype);
+
+      /* Notify the device driver that new TX data is available. */
+
+      dev->d_txavail(dev);
+    }
+}
+
+/****************************************************************************
+ * Name: netdev_txnotify_cancel
+ *
+ * Description:
+ *   Remove a connection from its device TX-ready queue before freeing it.
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_cancel(FAR struct socket_conn_s *sconn)
+{
+  FAR struct net_driver_s *dev;
+  irqstate_t flags;
+
+  if (sconn == NULL)
+    {
+      return;
+    }
+
+  dev = sconn->s_txdev;
+  if (dev != NULL)
+    {
+      flags = spin_lock_irqsave(&dev->d_txlock);
+      if (sconn->s_txpoll != TXPOLL_NONE && sconn->s_txdev == dev)
+        {
+          dq_rem(&sconn->s_txnode, &dev->d_txready);
+          sconn->s_txpoll = TXPOLL_NONE;
+          sconn->s_txdev  = NULL;
+        }
+
+      spin_unlock_irqrestore(&dev->d_txlock, flags);
     }
 }

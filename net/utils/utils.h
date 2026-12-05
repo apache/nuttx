@@ -128,6 +128,9 @@ static inline_function void conn_init(FAR struct socket_conn_s *sconn)
 {
   DEBUGASSERT(sconn != NULL);
 
+  sconn->s_txpoll = TXPOLL_NONE;
+  sconn->s_txdev  = NULL;
+
   /* Initialize the connection lock */
 
   nxrmutex_init(&sconn->s_lock);
