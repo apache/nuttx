@@ -470,10 +470,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
                              heap->mm_curused);
     }
 
-#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
-#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+#if defined(CONFIG_FS_PROCFS) && (defined(CONFIG_BUILD_FLAT) || \
+    defined(__KERNEL__)) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
   procfs_unregister_meminfo(&heap->mm_procfs);
-#  endif
 #endif
   nxmutex_destroy(&heap->mm_lock);
 }

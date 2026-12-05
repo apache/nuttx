@@ -72,7 +72,7 @@
 #  define MEMDUMP_SEQNO_ARG(n)
 #endif
 
-#if CONFIG_MM_RECORD_STACK > 0
+#ifdef CONFIG_MM_RECORD_STACK
 #  define MEMDUMP_STACK_HEADER    "%s"
 #  define MEMDUMP_STACK_ARG(s)    , (s)
 #else
@@ -179,8 +179,8 @@ struct memdump_record_s
 #ifdef CONFIG_MM_RECORD_SEQNO
   unsigned long seqno;                      /* The sequence of memory malloc */
 #endif
-#if CONFIG_MM_RECORD_STACK > 0
-  FAR void *backtrace[CONFIG_MM_RECORD_STACK]; /* The backtrace buffer for caller */
+#ifdef CONFIG_MM_RECORD_STACK
+  FAR void *stack;                          /* The backtrace buffer for caller */
 #endif
 };
 #endif
@@ -209,6 +209,17 @@ struct mm_memdump_priv_s
 #endif
 };
 
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static int mm_lock(FAR struct mm_heap_s *heap);
+static void mm_unlock(FAR struct mm_heap_s *heap);
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
 static inline_function
 void memdump_info_pool(FAR struct mm_memdump_priv_s *priv,
@@ -230,17 +241,6 @@ void memdump_dump_pool(FAR struct mm_memdump_priv_s *priv,
 #  define memdump_info_pool(priv,heap)
 #  define memdump_dump_pool(priv,heap)
 #endif
-
-/****************************************************************************
- * Private Function Prototypes
- ****************************************************************************/
-
-static int mm_lock(FAR struct mm_heap_s *heap);
-static void mm_unlock(FAR struct mm_heap_s *heap);
-
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
 
 #if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
 
@@ -280,11 +280,16 @@ static void memdump_allocnode(FAR void *ptr, size_t size)
   FAR struct memdump_record_s *buf =
     ptr + size - sizeof(struct memdump_record_s);
 #endif
-#if CONFIG_MM_RECORD_STACK > 0
-  char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
+#ifdef CONFIG_MM_RECORD_STACK
+  char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_BACKTRACE_DEPTH)] = "";
+  FAR void **stack;
+  int stacksize;
 
-  backtrace_format(tmp, sizeof(tmp), buf->backtrace,
-                   CONFIG_MM_RECORD_STACK);
+  stack = backtrace_get(buf->stack, &stacksize);
+  if (stack && stacksize)
+    {
+      backtrace_format(tmp, sizeof(tmp), stack, stacksize);
+    }
 #else
   const char *tmp = "";
 #endif
@@ -348,11 +353,9 @@ static void memdump_dump_biggestnodes(FAR struct mm_memdump_priv_s *priv)
 
   priv->info.aordblks = priv->filled;
 }
-
 #endif
 
 #ifdef CONFIG_MM_RECORD
-
 /****************************************************************************
  * Name: memdump_backtrace
  ****************************************************************************/
@@ -360,21 +363,18 @@ static void memdump_dump_biggestnodes(FAR struct mm_memdump_priv_s *priv)
 static void memdump_backtrace(FAR struct mm_heap_s *heap,
                               FAR struct memdump_record_s *buf)
 {
-#ifdef CONFIG_MM_RECORD_PID
+#  ifdef CONFIG_MM_RECORD_PID
   buf->pid = _SCHED_GETTID();
-#endif
+#  endif
   MM_INCSEQNO(buf);
-#if CONFIG_MM_RECORD_STACK > 0
+#  ifdef CONFIG_MM_RECORD_STACK
   if (heap->mm_procfs.backtrace)
     {
-      int ret = sched_backtrace(_SCHED_GETTID(), buf->backtrace,
-                                CONFIG_MM_RECORD_STACK,
-                                CONFIG_MM_RECORD_STACK_SKIP);
-
-      if (ret < CONFIG_MM_RECORD_STACK)
-        {
-          buf->backtrace[ret] = NULL;
-        }
+      buf->stack = backtrace_record(CONFIG_MM_RECORD_STACK_SKIP);
+    }
+  else
+    {
+      buf->stack = NULL;
     }
 #  endif
 }
@@ -459,6 +459,11 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
     }
 
   size = mm_malloc_size(heap, mem);
+#ifdef CONFIG_MM_RECORD_STACK
+  backtrace_remove(((FAR struct memdump_record_s *)
+                    ((FAR char *)mem + size))->stack);
+#endif
+
 #if defined(CONFIG_MM_FILL_ALLOCATIONS) && CONFIG_MM_FREE_DELAYCOUNT_MAX == 0
   /* With the delay count enabled, mm_free() has already filled and
    * poisoned the block when it was queued on the delay list.
@@ -512,7 +517,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
 
   /* Test if the delayed is empty */
 
-  ret = tmp != NULL;
+  ret = !!tmp;
 
   while (tmp)
     {
@@ -645,17 +650,17 @@ static int mm_lock(FAR struct mm_heap_s *heap)
 
   if (up_interrupt_context())
     {
-#if !defined(CONFIG_SMP)
+#  ifndef CONFIG_SMP
       /* Check the mutex value, if held by someone, then return false.
        * Or, touch the heap internal data directly.
        */
 
       return nxmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
-#else
+#  else
       /* Can't take mutex in SMP interrupt handler */
 
       return -EAGAIN;
-#endif
+#  endif
     }
   else
 #endif
@@ -1448,7 +1453,7 @@ struct mallinfo_task mm_mallinfo_task(FAR struct mm_heap_s *heap,
 #if CONFIG_MM_REGIONS > 1
   int region;
 #else
-#define region 0
+#  define region 0
 #endif
 
   free_delaylist(heap, true);
@@ -1863,6 +1868,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 #ifndef CONFIG_MM_KASAN
   size_t oldsize;
   size_t newsize;
+#  ifdef CONFIG_MM_RECORD_STACK
+  FAR void *oldstack;
+#  endif
 #endif
 
   /* If oldmem is NULL, then realloc is equivalent to malloc */
@@ -1930,6 +1938,11 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
     }
 
   oldsize = mm_malloc_size(heap, oldmem);
+#ifdef CONFIG_MM_RECORD_STACK
+  oldstack = ((FAR struct memdump_record_s *)
+              ((FAR char *)oldmem + oldsize))->stack;
+#endif
+
   heap->mm_curused -= oldsize;
 #ifdef CONFIG_MM_RECORD
   newmem = tlsf_realloc(heap->mm_tlsf, oldmem, size +
@@ -1960,6 +1973,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 #ifdef CONFIG_MM_RECORD
       FAR struct memdump_record_s *buf = newmem + newsize;
 
+#  ifdef CONFIG_MM_RECORD_STACK
+      backtrace_remove(oldstack);
+#  endif
       memdump_backtrace(heap, buf);
 #endif
     }
@@ -2014,10 +2030,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
                              heap->mm_curused);
     }
 
-#if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
-#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+#if defined(CONFIG_FS_PROCFS) && (defined(CONFIG_BUILD_FLAT) || \
+    defined(__KERNEL__)) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
   procfs_unregister_meminfo(&heap->mm_procfs);
-#  endif
 #endif
   nxmutex_destroy(&heap->mm_lock);
   tlsf_destroy(&heap->mm_tlsf);

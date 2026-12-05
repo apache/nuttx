@@ -133,6 +133,10 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
       /* Usr mem layout after record payload,  keep record when overlap. */
 
       node = (FAR void *)mempool_get_block_from_record(record);
+#  ifdef CONFIG_MM_RECORD_STACK
+      record->stack = NULL;
+      record->freestack = NULL;
+#  endif
       record->magic = MEMPOOL_MAGIC_FREE;
 #endif
       sq_addlast(node, queue);
@@ -141,36 +145,41 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
 
 #ifdef CONFIG_MM_RECORD
 static inline void mempool_record(FAR struct mempool_s *pool,
-                                  FAR struct mempool_record_s *record)
+                                  FAR struct mempool_record_s *record,
+                                  unsigned int magic)
 {
-#  if defined(CONFIG_MM_RECORD_STACK) || defined(CONFIG_MM_RECORD_PID)
-  pid_t pid = _SCHED_GETTID();
+#  ifdef CONFIG_MM_RECORD_STACK
+  FAR void **stack;
 #  endif
-  DEBUGASSERT(record->magic == MEMPOOL_MAGIC_FREE);
-  record->magic = MEMPOOL_MAGIC_ALLOC;
+
+  record->magic = magic;
 #  ifdef CONFIG_MM_RECORD_PID
-  record->pid = pid;
+  if (magic == MEMPOOL_MAGIC_ALLOC)
+    {
+      record->pid = _SCHED_GETTID();
+    }
+  else
+    {
+      record->freepid = _SCHED_GETTID();
+    }
 #  endif
 
   MM_INCSEQNO(record);
 
-#  if CONFIG_MM_RECORD_STACK > 0
+#  ifdef CONFIG_MM_RECORD_STACK
+  stack = (magic == MEMPOOL_MAGIC_ALLOC ?
+           &record->stack : &record->freestack);
+  backtrace_remove(*stack);
 #    if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
   if (pool->procfs.backtrace)
     {
-      int result = sched_backtrace(pid, record->backtrace,
-                                   CONFIG_MM_RECORD_STACK,
-                                   CONFIG_MM_HEAP_MEMPOOL_RECORD_STACK_SKIP);
-
-      if (result < CONFIG_MM_RECORD_STACK)
-        {
-          record->backtrace[result] = NULL;
-        }
+      *stack = backtrace_record(
+          CONFIG_MM_HEAP_MEMPOOL_RECORD_STACK_SKIP);
     }
   else
 #    endif
     {
-      record->backtrace[0] = NULL;
+      *stack = NULL;
     }
 #  endif
 }
@@ -183,7 +192,7 @@ static void mempool_foreach(FAR struct mempool_s *pool,
   size_t chunksize = pool->expandsize;
   FAR struct mempool_record_s *record;
   FAR sq_entry_t *entry;
-  FAR char *base ;
+  FAR char *base;
   size_t nblks;
 
   if (pool->ibase != NULL)
@@ -279,11 +288,16 @@ static void mempool_memdump_callback(FAR struct mempool_s *pool,
   if ((MM_DUMP_ASSIGN(dump, record) || MM_DUMP_ALLOC(dump, record) ||
        MM_DUMP_LEAK(dump, record)) && MM_DUMP_SEQNO(dump, record))
     {
-#  if CONFIG_MM_RECORD_STACK > 0
-      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
+#  ifdef CONFIG_MM_RECORD_STACK
+      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_BACKTRACE_DEPTH)] = "";
+      FAR void **stack;
+      int stacksize;
 
-      backtrace_format(tmp, sizeof(tmp), record->backtrace,
-                       CONFIG_MM_RECORD_STACK);
+      stack = backtrace_get(record->stack, &stacksize);
+      if (stack && stacksize)
+        {
+          backtrace_format(tmp, sizeof(tmp), stack, stacksize);
+        }
 #  else
       FAR const char *tmp = "";
 #  endif
@@ -309,9 +323,23 @@ mempool_memdump_free_callback(FAR struct mempool_s *pool,
 
   if (record->magic == MEMPOOL_MAGIC_FREE)
     {
-      syslog(LOG_INFO, "%12zu%9zu%*p\n",
+#ifdef CONFIG_MM_RECORD_STACK
+      char tmp[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_BACKTRACE_DEPTH)] = "";
+      FAR void **stack;
+      int stacksize;
+
+      stack = backtrace_get(record->freestack, &stacksize);
+      if (stack && stacksize)
+        {
+          backtrace_format(tmp, sizeof(tmp), stack, stacksize);
+        }
+#else
+      FAR const char *tmp = "";
+#endif
+      syslog(LOG_INFO, MEMDUMP_PID_FORMAT "%12zu%9zu%*p %s\n",
+             MEMDUMP_PID_ARG(record->freepid)
              blocksize, overhead, BACKTRACE_PTR_FMT_WIDTH,
-             mempool_get_block_from_record(record));
+             mempool_get_block_from_record(record), tmp);
     }
 }
 #endif
@@ -484,7 +512,7 @@ int mempool_init(FAR struct mempool_s *pool)
   mempool_procfs_register(&pool->procfs, pool->name);
 #  ifdef CONFIG_MM_RECORD_STACK_DEFAULT
   pool->procfs.backtrace = true;
-#  elif CONFIG_MM_RECORD_STACK > 0
+#  elif defined(CONFIG_MM_RECORD_STACK)
   pool->procfs.backtrace = false;
 #  endif
 #endif
@@ -602,7 +630,8 @@ retry:
 
 #ifdef CONFIG_MM_RECORD
   record = mempool_get_record_from_block(blk);
-  mempool_record(pool, record);
+  DEBUGASSERT(record->magic == MEMPOOL_MAGIC_FREE);
+  mempool_record(pool, record, MEMPOOL_MAGIC_ALLOC);
 #endif
 
   blk = kasan_unpoison(blk, pool->blocksize);
@@ -658,7 +687,7 @@ FAR void *mempool_zallocate(FAR struct mempool_s *pool, unsigned int timeout)
 
 void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 {
-  irqstate_t flags = spin_lock_irqsave(&pool->lock);
+  irqstate_t flags;
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
 
@@ -669,9 +698,11 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
   /* Check double free or out of out of bounds */
 
   DEBUGASSERT(record->magic == MEMPOOL_MAGIC_ALLOC);
-  record->magic = MEMPOOL_MAGIC_FREE;
 
+  mempool_record(pool, record, MEMPOOL_MAGIC_FREE);
 #endif
+
+  flags = spin_lock_irqsave(&pool->lock);
 
   pool->nalloc--;
 

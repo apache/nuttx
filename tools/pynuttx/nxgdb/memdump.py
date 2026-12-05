@@ -121,7 +121,7 @@ def print_node(node: MMNodeDump, alive, count=1, formatter=None, no_backtrace=Fa
         )
     )
 
-    if mm.CONFIG_MM_RECORD_STACK > 0 and not no_backtrace:
+    if mm.MM_RECORD_STACK_DEPTH > 0 and not no_backtrace:
         leading = formatter.format("", "", "", "", "", "", "", "", "")[:-1]
         btformat = leading + "{1:<48}{2}\n"
         if node.backtrace and node.backtrace[0]:

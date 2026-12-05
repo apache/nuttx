@@ -60,7 +60,7 @@
 #  define MEMDUMP_SEQNO_ARG(n)
 #endif
 
-#if CONFIG_MM_RECORD_STACK > 0
+#ifdef CONFIG_MM_RECORD_STACK
 #  define MEMDUMP_STACK_HEADER    "%s"
 #  define MEMDUMP_STACK_ARG(s)    , (s)
 #else
@@ -91,11 +91,16 @@ static void memdump_allocnode(FAR struct mm_allocnode_s *node)
   size_t nodesize = MM_SIZEOF_NODE(node);
   size_t overhead = MM_SIZEOF_ALLOCNODE;
 
-#if CONFIG_MM_RECORD_STACK > 0
-  char buf[BACKTRACE_BUFFER_SIZE(CONFIG_MM_RECORD_STACK)];
+#ifdef CONFIG_MM_RECORD_STACK
+  char buf[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_BACKTRACE_DEPTH)] = "";
+  FAR void **stack;
+  int stacksize;
 
-  backtrace_format(buf, sizeof(buf), node->backtrace,
-                   CONFIG_MM_RECORD_STACK);
+  stack = backtrace_get(node->stack, &stacksize);
+  if (stack && stacksize)
+    {
+      backtrace_format(buf, sizeof(buf), stack, stacksize);
+    }
 #else
   const char *buf = "";
 #endif
@@ -334,14 +339,22 @@ void mm_memdump(FAR struct mm_heap_s *heap,
       syslog(LOG_INFO, "Dump allocated orphan nodes\n");
     }
 
-  syslog(LOG_INFO, MEMDUMP_PID_HEADER "%12s%9s"
-                   MEMDUMP_SEQNO_HEADER
-                   "%*s " MEMDUMP_STACK_HEADER "\n",
-                   MEMDUMP_PID_ARG("PID")
-                   "Size", "Overhead",
-                   MEMDUMP_SEQNO_ARG("Sequence")
-                    BACKTRACE_PTR_FMT_WIDTH,
-                   "Address" MEMDUMP_STACK_ARG(" Backtrace"));
+  if (pid != PID_MM_FREE)
+    {
+      syslog(LOG_INFO, MEMDUMP_PID_HEADER "%12s%9s"
+                       MEMDUMP_SEQNO_HEADER
+                       "%*s " MEMDUMP_STACK_HEADER "\n",
+                       MEMDUMP_PID_ARG("PID")
+                       "Size", "Overhead",
+                       MEMDUMP_SEQNO_ARG("Sequence")
+                       BACKTRACE_PTR_FMT_WIDTH,
+                       "Address" MEMDUMP_STACK_ARG(" Backtrace"));
+    }
+  else
+    {
+      syslog(LOG_INFO, "%12s%9s%*s\n",
+             "Size", "Overhead", BACKTRACE_PTR_FMT_WIDTH, "Address");
+    }
 
   memdump_dump_pool(&priv, heap);
 

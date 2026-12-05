@@ -35,14 +35,16 @@ from .utils import Value
 # of utils.get_symbol_value("CONFIG_MM_RECORD_STACK") because the latter may report
 # wrong value on some platforms.
 
-CONFIG_MM_RECORD_STACK = (
-    utils.get_field_nitems("struct mm_freenode_s", "backtrace") or 0
+CONFIG_MM_RECORD_STACK = utils.has_field("struct mm_freenode_s", "stack")
+CONFIG_LIBC_BACKTRACE_DEPTH = utils.get_field_nitems(
+    "struct backtrace_entry_s", "stack"
 )
 CONFIG_MM_RECORD_PID = utils.has_field("struct mm_freenode_s", "pid")
 CONFIG_MM_RECORD_SEQNO = utils.has_field("struct mm_freenode_s", "seqno")
 CONFIG_MM_RECORD = (
-    CONFIG_MM_RECORD_STACK > 0 or CONFIG_MM_RECORD_PID or CONFIG_MM_RECORD_SEQNO
+    CONFIG_MM_RECORD_STACK or CONFIG_MM_RECORD_PID or CONFIG_MM_RECORD_SEQNO
 )
+MM_RECORD_STACK_DEPTH = CONFIG_LIBC_BACKTRACE_DEPTH if CONFIG_MM_RECORD_STACK else 0
 
 mempool_record_s = utils.lookup_type("struct mempool_record_s")
 mm_record_size = 0
@@ -143,13 +145,11 @@ class MemPoolBlock:
 
     @property
     def backtrace(self) -> Tuple[int]:
-        if CONFIG_MM_RECORD_STACK <= 0:
+        if MM_RECORD_STACK_DEPTH <= 0:
             return ()
 
         if not self._backtrace:
-            self._backtrace = tuple(
-                int(self.record["backtrace"][i]) for i in range(CONFIG_MM_RECORD_STACK)
-            )
+            self._backtrace = tuple(utils.BacktraceEntry(self.record["stack"]).get())
         return self._backtrace
 
     @property
@@ -480,13 +480,19 @@ class MMNode(gdb.Value, p.MMFreeNode):
 
     @property
     def backtrace(self) -> List[Tuple[int, str, str]]:
-        if CONFIG_MM_RECORD_STACK <= 0:
+        if MM_RECORD_STACK_DEPTH <= 0:
             return ()
 
-        if not self._backtrace:
-            self._backtrace = tuple(
-                int(self["backtrace"][i]) for i in range(CONFIG_MM_RECORD_STACK)
-            )
+        # The free mm heap node does not record backtrace, the value may be
+        # illegal
+        try:
+            if not self._backtrace and (
+                stack := utils.BacktraceEntry(self["stack"]).get()
+            ):
+                self._backtrace = tuple(stack)
+        except gdb.MemoryError:
+            self._backtrace = tuple(utils.BacktraceEntry(0).get())
+
         return self._backtrace
 
     @property
