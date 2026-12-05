@@ -26,8 +26,6 @@ list(APPEND SRCS arm_gicv3.c)
 
 # Common assembly language files
 
-list(APPEND SRCS arm_head.S)
-
 if(CONFIG_ARCH_HIPRI_INTERRUPT)
   list(APPEND SRCS arm_dofiq.c)
 endif()

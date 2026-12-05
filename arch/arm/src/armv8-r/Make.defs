@@ -27,8 +27,6 @@ include arm_a_r/Make.defs
 
 # Common assembly language files
 
-CMN_ASRCS += arm_head.S
-
 # Common C source files
 
 CMN_CSRCS += arm_gicv3.c

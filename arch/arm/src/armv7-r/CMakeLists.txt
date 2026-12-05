@@ -22,8 +22,6 @@
 
 # Common assembly language files
 
-list(APPEND SRCS arm_head.S)
-
 # Common C source files
 
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
