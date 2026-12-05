@@ -267,31 +267,30 @@ static int pwd_foreach(pwd_foreach_match_t match, uintptr_t arg,
       save          = ptr;
 
       /* NuttX passwd files use user:hash:uid:gid:home.  Standard passwd
-       * files may include an optional gecos field:
-       * user:hash:uid:gid:gecos:home
+       * files may include an optional gecos field (and optional shell):
+       * user:hash:uid:gid:gecos:home[:shell]
        */
+
+      for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+        {
+        }
 
       if (*ptr == ':')
         {
-          /* Skip to the end of the user information and properly terminate
-           * it.  The user information must be terminated with the field
-           * delimiter ':'.
-           */
-
-          for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
-            {
-            }
-
-          if (*ptr == '\n' || *ptr == '\0')
+          *ptr++ = '\0';
+          if (*ptr == '\n' || *ptr == '\0' || *ptr == ':')
             {
               /* Bad line format? */
 
               continue;
             }
 
-          *ptr++          = '\0';
           entry->pw_gecos = save;
           entry->pw_dir   = ptr;
+
+          for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+            {
+            }
         }
       else if (*save != '\0' && *save != '\n')
         {
@@ -305,16 +304,25 @@ static int pwd_foreach(pwd_foreach_match_t match, uintptr_t arg,
           continue;
         }
 
-      /* Skip to the end of the home directory and properly terminate it.
-       * The home directory must be the last thing on the line.
-       */
+      /* Terminate the home directory and parse the optional shell field. */
 
-      for (; *ptr != '\n' && *ptr != '\0' /* && *ptr != ':' */ ; ptr++)
+      if (*ptr == ':')
         {
+          *ptr++ = '\0';
+          save   = ptr;
+          for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+            {
+            }
+
+          *ptr            = '\0';
+          entry->pw_shell = *save != '\0' ? save : ROOT_SHELL;
+        }
+      else
+        {
+          *ptr            = '\0';
+          entry->pw_shell = ROOT_SHELL;
         }
 
-      *ptr++ = '\0';
-      entry->pw_shell = ROOT_SHELL;
       entry->pw_passwd = ROOT_PASSWD;
 
       /* Check for a match */
