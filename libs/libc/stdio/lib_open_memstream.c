@@ -74,14 +74,26 @@ static ssize_t memstream_write(FAR void *c, FAR const char *buf,
       buf_grow = lib_realloc(*memstream_cookie->buf, new_size);
       if (buf_grow == NULL)
         {
+          set_errno(ENOMEM);
           return -ENOMEM;
         }
 
-      memset(buf_grow + memstream_cookie->end, 0,
-            new_size - memstream_cookie->size);
+      memset(buf_grow + memstream_cookie->size, 0,
+             new_size - memstream_cookie->size);
 
       *memstream_cookie->buf = buf_grow;
       memstream_cookie->size = new_size;
+    }
+
+  if (memstream_cookie->pos < memstream_cookie->end)
+    {
+      *(*memstream_cookie->buf + memstream_cookie->pos) =
+        memstream_cookie->saved;
+    }
+  else if (memstream_cookie->pos > memstream_cookie->end)
+    {
+      memset(*memstream_cookie->buf + memstream_cookie->end, 0,
+             memstream_cookie->pos - memstream_cookie->end);
     }
 
   memcpy(*memstream_cookie->buf + memstream_cookie->pos, buf, size);
@@ -134,9 +146,9 @@ static off_t memstream_seek(FAR void *c, FAR off_t *offset, int whence)
         return -1;
     }
 
-  /* Seek to negative value or value larger than maximum size shall fail. */
+  /* Seek to negative value shall fail. */
 
-  if (new_offset < 0 || new_offset > memstream_cookie->end)
+  if (new_offset < 0)
     {
       set_errno(EINVAL);
       return -1;
@@ -208,10 +220,18 @@ FAR FILE *open_memstream(FAR char **bufp, FAR size_t *sizep)
       return NULL;
     }
 
-  *bufp = NULL;
+  *bufp = lib_zalloc(1);
+  if (*bufp == NULL)
+    {
+      lib_free(memstream_cookie);
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
   *sizep = 0;
   memstream_cookie->buf   = bufp;
   memstream_cookie->sizep = sizep;
+  memstream_cookie->size  = 1;
 
   memstream_io.read   = NULL;
   memstream_io.write  = memstream_write;
@@ -221,6 +241,8 @@ FAR FILE *open_memstream(FAR char **bufp, FAR size_t *sizep)
   filep = fopencookie(memstream_cookie, "w", memstream_io);
   if (filep == NULL)
     {
+      lib_free(*bufp);
+      *bufp = NULL;
       lib_free(memstream_cookie);
       return NULL;
     }
