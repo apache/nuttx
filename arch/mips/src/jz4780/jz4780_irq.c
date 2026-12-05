@@ -101,10 +101,9 @@ void up_irqinitialize(void)
   jz4780_gpioirqinitialize();
 #endif
 
-  /* Attach and enable software interrupts */
+  /* Attach the system call handler */
 
-  irq_attach(IRQ_SWINT0, mips_swint0, NULL);
-  up_enable_irq(IRQ_SWINT0);
+  irq_attach(MIPS_IRQ_SYSCALL, mips_swint0, NULL);
 
   /* And finally, enable interrupts */
 
@@ -138,6 +137,7 @@ void up_disable_irq(int irq)
   if (irq >= IRQ_TMR0 && irq <= IRQ_TMR7)
     {
       uint32_t n = irq - IRQ_TMR0;
+
       putreg32(TMCR_FMCL(n), TMSR);
     }
   else if (irq < 32)
@@ -170,6 +170,7 @@ void up_enable_irq(int irq)
   if (irq >= IRQ_TMR0 && irq <= IRQ_TMR7)
     {
       uint32_t n = irq - IRQ_TMR0;
+
       putreg32(TMCR_FMCL(n), TMCR);
       putreg32(1 << JZ4780_IRQ_TCU2, ICMCR0);
     }
@@ -226,9 +227,4 @@ void mips_clrpend_irq(int irq)
    * register.  It is necessary to do this BEFORE lowering the interrupt
    * priority level otherwise recursive interrupts would occur.
    */
-}
-
-void mips_clrpend_sw0(void)
-{
-  mips_clrpend_irq(IRQ_SWINT0);
 }

@@ -69,30 +69,17 @@
  * 5) Idle thread stack:
  *    Start:   _ebss
  *    End(+1): _ebss + CONFIG_IDLETHREAD_STACKSIZE
- * 6) Optional interrupt stack
- *    Start:   _ebss + CONFIG_IDLETHREAD_STACKSIZE
- *    End(+1): _ebss + CONFIG_IDLETHREAD_STACKSIZE +
-               (CONFIG_ARCH_INTERRUPTSTACK & ~3)
- * 6a) Heap (without interrupt stack)
+ * 6) Heap:
  *    Start:   _ebss + CONFIG_IDLETHREAD_STACKSIZE
  *    End(+1): to the end of memory
- * 6b) Heap (with interrupt stack)
- *    Start: _ebss + CONFIG_IDLETHREAD_STACKSIZE +
-             (CONFIG_ARCH_INTERRUPTSTACK & ~3)
- *    End(+1): to the end of memory
+ *
+ * The optional interrupt stack is in .bss.
  */
 
 #define PIC32MZ_STACK_BASE      _ebss
 #define PIC32MZ_STACK_TOP       _ebss + CONFIG_IDLETHREAD_STACKSIZE
 
-#if CONFIG_ARCH_INTERRUPTSTACK > 3
-#  define PIC32MZ_INTSTACK_BASE PIC32MZ_STACK_TOP
-#  define PIC32MZ_INTSTACK_SIZE (CONFIG_ARCH_INTERRUPTSTACK & ~3)
-#  define PIC32MZ_INTSTACK_TOP  PIC32MZ_STACK_TOP + PIC32MZ_INTSTACK_SIZE
-#  define PIC32MZ_HEAP_BASE     PIC32MZ_INTSTACK_TOP
-#else
-#  define PIC32MZ_HEAP_BASE     PIC32MZ_STACK_TOP
-#endif
+#define PIC32MZ_HEAP_BASE       PIC32MZ_STACK_TOP
 
 /* Config.K0 sets the cache algorithm for both the I- and the D-Cache, so
  * the tags of both caches must be initialized when K0 is made cacheable,
@@ -194,7 +181,7 @@
 
 	.global nx_start
 	.global	pic32mz_exception
-	.global pic32mz_decodeirq
+	.global mips_doirq
   .global pic32mz_lowinit
 #ifdef CONFIG_PIC32MZ_NMIHANDLER
 	.global	pic32mz_donmi
@@ -733,7 +720,6 @@ __start:
 
 _exception_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
 	la		t0, pic32mz_exception	/* Call pic32mz_exception(regs) */
 	jalr	ra, t0
@@ -762,16 +748,15 @@ _exception_handler:
 
 _int_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
-	la		t0, pic32mz_decodeirq	/* Call pic32mz_decodeirq(regs) */
+	la		t0, mips_doirq	/* Call mips_doirq(regs) */
 	jalr	ra, t0
 	nop
 #ifdef CONFIG_PIC32MZ_NESTED_INTERRUPTS
 	di								/* Prohibit nested interrupts from here */
 #endif
 	RESTORE_STACK t0, t1			/* Undo the operations of USE_STACK */
-	EXCPT_EPILOGUE v0				/* Return to the context returned by pic32mz_decodeirq() */
+	EXCPT_EPILOGUE v0				/* Return to the context returned by mips_doirq() */
 	.end	_int_handler
 
 /****************************************************************************
@@ -792,7 +777,6 @@ _int_handler:
 
 _nmi_handler:
 	EXCPT_PROLOGUE t0				/* Save registers on stack, enable nested interrupts */
-	move	a0, sp					/* Pass register save structure as the parameter 1 */
 	USE_INTSTACK t0, t1, t2, t3		/* Switch to the interrupt stack */
 	la		t0, pic32mz_donmi		/* Call up_donmi(regs) */
 	jalr	ra, t0
@@ -977,20 +961,17 @@ devcfg:
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 3
 
-/* g_instacktop is a pointer to the final, aligned word of the interrupt
- * stack.
+/* The interrupt stack.  g_intstacktop is the first address past its
+ * (8-byte aligned) top.
  */
 
-	.sdata
+	.bss
+	.balign	8
 	.type	g_intstackalloc, object
 g_intstackalloc:
-	.long	PIC32MZ_INTSTACK_BASE
+	.skip	(CONFIG_ARCH_INTERRUPTSTACK & ~7)
 	.size	g_intstackalloc, .-g_intstackalloc
-
-	.type	g_intstacktop, object
 g_intstacktop:
-	.long	PIC32MZ_INTSTACK_TOP
-	.size	g_intstacktop, .-g_intstacktop
 
 /* g_nextlevel is the exception nesting level... the interrupt stack is not
  * available to nested exceptions.
