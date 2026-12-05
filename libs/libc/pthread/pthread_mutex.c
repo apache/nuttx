@@ -128,6 +128,35 @@ void pthread_mutex_remove(FAR struct pthread_mutex_s *mutex)
 }
 
 /****************************************************************************
+ * Name: pthread_mutex_state
+ *
+ * Description:
+ *   The state of a robust mutex that the caller has just locked.  The
+ *   caller keeps an inconsistent mutex and unlocks one that is not
+ *   recoverable.
+ *
+ * Input Parameters:
+ *   mutex - The mutex that the caller has locked
+ *
+ * Returned Value:
+ *   0, EOWNERDEAD (locked) or ENOTRECOVERABLE (not locked).
+ *
+ ****************************************************************************/
+
+static int pthread_mutex_state(FAR struct pthread_mutex_s *mutex)
+{
+  uint8_t flags = mutex->flags;
+
+  if ((flags & _PTHREAD_MFLAGS_NRECOVERABLE) != 0)
+    {
+      pthread_mutex_give(mutex);
+      return ENOTRECOVERABLE;
+    }
+
+  return (flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0 ? EOWNERDEAD : OK;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -156,11 +185,11 @@ int pthread_mutex_take(FAR struct pthread_mutex_s *mutex,
   DEBUGASSERT(mutex != NULL);
   if (mutex != NULL)
     {
-      /* Error out if the mutex is already in an inconsistent state. */
+      /* An inconsistent mutex is locked as any other (EOWNERDEAD) */
 
-      if ((mutex->flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0)
+      if ((mutex->flags & _PTHREAD_MFLAGS_NRECOVERABLE) != 0)
         {
-          ret = EOWNERDEAD;
+          ret = ENOTRECOVERABLE;
         }
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES
       else if (mutex_is_hold(&mutex->mutex) &&
@@ -176,31 +205,15 @@ int pthread_mutex_take(FAR struct pthread_mutex_s *mutex,
            */
 
           ret = -mutex_clocklock(&mutex->mutex, abs_timeout);
-          if (ret == OK)
+
+          /* If mutex is recursion, it is already in the linked list,
+           * and we should not add it to the link list again.
+           */
+
+          if (ret == OK && !mutex_is_recursive(&mutex->mutex))
             {
-              /* Check if the holder of the mutex has terminated without
-               * releasing.  In that case, the state of the mutex is
-               * inconsistent and we return EOWNERDEAD.
-               */
-
-              if ((mutex->flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0)
-                {
-                  /* If the holder thread has terminated, we need to reset
-                   * the mutex and return an error.
-                   */
-
-                  mutex_reset(&mutex->mutex);
-                  ret = EOWNERDEAD;
-                }
-
-              /* If mutex is recursion, it is already in the linked list,
-               * and we should not add it to the link list again.
-               */
-
-              else if (!mutex_is_recursive(&mutex->mutex))
-                {
-                  pthread_mutex_add(mutex);
-                }
+              pthread_mutex_add(mutex);
+              ret = pthread_mutex_state(mutex);
             }
         }
     }
@@ -234,11 +247,11 @@ int pthread_mutex_trytake(FAR struct pthread_mutex_s *mutex)
   DEBUGASSERT(mutex != NULL);
   if (mutex != NULL)
     {
-      /* Error out if the mutex is already in an inconsistent state. */
+      /* As pthread_mutex_take() */
 
-      if ((mutex->flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0)
+      if ((mutex->flags & _PTHREAD_MFLAGS_NRECOVERABLE) != 0)
         {
-          ret = EOWNERDEAD;
+          ret = ENOTRECOVERABLE;
         }
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES
       else if (mutex_is_hold(&mutex->mutex) &&
@@ -263,6 +276,7 @@ int pthread_mutex_trytake(FAR struct pthread_mutex_s *mutex)
                */
 
               pthread_mutex_add(mutex);
+              ret = pthread_mutex_state(mutex);
             }
         }
     }
@@ -344,9 +358,15 @@ int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
       ret = -mutex_restorelock(&mutex->mutex, breakval);
       if (ret == OK)
         {
-          /* Add the mutex to the list of mutexes held by this task */
+          /* Add the mutex to the list of mutexes held by this task.  If
+           * its holder ended meanwhile, the caller gets EOWNERDEAD.
+           */
 
           pthread_mutex_add(mutex);
+          if ((mutex->flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0)
+            {
+              ret = EOWNERDEAD;
+            }
         }
     }
 
