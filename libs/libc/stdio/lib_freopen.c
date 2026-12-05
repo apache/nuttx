@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <stdio.h>
+#include <string.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <unistd.h>
@@ -83,6 +84,12 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
   int ret;
   int fd;
 
+  if (mode == NULL)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
+
   /* Was a file name provided? */
 
   if (path != NULL)
@@ -121,30 +128,41 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
 
       funlockfile(stream);
 
-      /* close the old fd */
+      /* Close the old stream resource */
 
-#ifdef CONFIG_FDSAN
-      /* Standard streams are fdsan-unowned; bypass fdsan as fclose() does. */
-
-      if (stream == stdin || stream == stdout || stream == stderr)
+      if (stream->fs_iofunc.close != NULL)
         {
-          close(fileno(stream));
+          stream->fs_iofunc.close(stream->fs_cookie);
+          memset(&stream->fs_iofunc, 0, sizeof(stream->fs_iofunc));
         }
       else
         {
-          android_fdsan_close_with_tag(fileno(stream),
-              android_fdsan_create_owner_tag(ANDROID_FDSAN_OWNER_TYPE_FILE,
-                                             (uintptr_t)stream));
-        }
-#else
-      close(fileno(stream));
-#endif
+#ifdef CONFIG_FDSAN
+          /* Standard streams are fdsan-unowned; bypass fdsan as fclose()
+           * does.
+           */
 
-      /* Open the new file and reused the fd */
+          if (stream == stdin || stream == stdout || stream == stderr)
+            {
+              close(fileno(stream));
+            }
+          else
+            {
+              android_fdsan_close_with_tag(fileno(stream),
+                  android_fdsan_create_owner_tag(
+                      ANDROID_FDSAN_OWNER_TYPE_FILE, (uintptr_t)stream));
+            }
+#else
+          close(fileno(stream));
+#endif
+        }
+
+      /* Open the new file and reuse the stream */
 
       fd = open(path, oflags, 0666);
       flockfile(stream);
       stream->fs_cookie = (FAR void *)(intptr_t)fd;
+      stream->fs_oflags = oflags;
       funlockfile(stream);
 
       /* Return on open failure before fdsan exchange: ioctl(-1) would
@@ -171,7 +189,7 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
 
   /* Otherwise, we are just changing the mode of the current file. */
 
-  if (stream)
+  if (stream != NULL)
     {
       /* Convert the mode string into standard file open mode flags. */
 
@@ -181,34 +199,47 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
           return NULL;
         }
 
-      /* Get the underlying file descriptor from the stream */
+      flockfile(stream);
 
-      fd = fileno(stream);
-      if (fd < 0)
-        {
-          return NULL;
-        }
-
-      /* Write out buffered data before the mode changes, as POSIX
-       * requires, so that it is not dropped when the stream is no longer
-       * writable.
+      /* Write out buffered data and discard read-ahead state before the
+       * mode changes, as POSIX requires.
        */
 
-      lib_fflush(stream);
+      lib_fflush_unlocked(stream);
 
-      /* Set the new file mode for the file descriptor */
+#ifndef CONFIG_STDIO_DISABLE_BUFFERING
+      lib_rdflush_unlocked(stream);
+#endif
+#if CONFIG_NUNGET_CHARS > 0
+      stream->fs_nungotten = 0;
+#endif
 
-      ret = fcntl(fd, F_SETFL, oflags);
-      if (ret < 0)
+      if (stream->fs_iofunc.close == NULL)
         {
-          return NULL;
+          /* Get the underlying file descriptor from the stream */
+
+          fd = fileno(stream);
+          if (fd < 0)
+            {
+              funlockfile(stream);
+              return NULL;
+            }
+
+          /* Set the new file mode for the file descriptor */
+
+          ret = fcntl(fd, F_SETFL, oflags);
+          if (ret < 0)
+            {
+              funlockfile(stream);
+              return NULL;
+            }
         }
 
       /* Set the new file mode for the file stream */
 
       stream->fs_oflags = oflags;
-
       clearerr(stream);
+      funlockfile(stream);
       return stream;
     }
 
