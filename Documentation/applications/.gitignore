@@ -1,0 +1,8 @@
+# The pages of Documentation/applications/ are in the apps repository.
+# The Makefile links them here at build time.  Only testing/ and the short
+# index for a build without an apps tree (noapps.txt) are in nuttx.
+
+/*
+!/.gitignore
+!/noapps.txt
+!/testing/
