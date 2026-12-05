@@ -40,6 +40,10 @@ if(CONFIG_SCHED_PROCESS_GROUPS)
   list(APPEND SRCS lib_psa_getpgroup.c lib_psa_setpgroup.c)
 endif()
 
+if(CONFIG_MM_TASK_HEAP)
+  list(APPEND SRCS lib_psa_getheapsize.c lib_psa_setheapsize.c)
+endif()
+
 if(CONFIG_DEBUG_FEATURES)
   list(APPEND SRCS lib_psfa_dump.c lib_psa_dump.c)
 endif()

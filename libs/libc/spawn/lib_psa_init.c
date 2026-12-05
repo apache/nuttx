@@ -117,5 +117,9 @@ int posix_spawnattr_init(posix_spawnattr_t *attr)
    * CONFIG_POSIX_SPAWN_DEFAULT_STACKSIZE by task_spawn().
    */
 
+#ifdef CONFIG_MM_TASK_HEAP
+  attr->heapsize            = CONFIG_MM_TASK_HEAP_DEFAULT_SIZE;
+#endif
+
   return OK;
 }
