@@ -57,12 +57,11 @@ NUTTX = $(call CONVERT_PATH,$(TOPDIR)$(DELIM)nuttx$(EXEEXT))
 # there are a fews that must be included because they
 # are called only from the host OS-specific logic(HOSTOBJS)
 
-LINKSRCS = sim_head.c
-LINKOBJS = $(LINKSRCS:.c=$(OBJEXT))
-REQUIREDOBJS = $(LINKOBJS) sim_doirq$(OBJEXT)
+REQUIREDSRCS = sim_head.c sim_doirq.c
 ifeq ($(CONFIG_SIM_NETUSRSOCK),y)
-  REQUIREDOBJS += sim_usrsock$(OBJEXT)
+  REQUIREDSRCS += sim_usrsock.c
 endif
+REQUIREDOBJS = $(REQUIREDSRCS:.c=$(OBJEXT))
 
 ifeq ($(CONFIG_HOST_X86_64),y)
 ifeq ($(CONFIG_SIM_M32),y)
@@ -80,7 +79,7 @@ endif
 
 AOBJS = $(ASRCS:.S=$(OBJEXT))
 
-CSRCS  = sim_initialize.c sim_idle.c sim_doirq.c sim_initialstate.c
+CSRCS  = sim_initialize.c sim_idle.c sim_initialstate.c
 CSRCS += sim_createstack.c sim_usestack.c sim_releasestack.c sim_stackframe.c
 CSRCS += sim_exit.c sim_switchcontext.c sim_ummheap.c
 CSRCS += sim_uart.c sim_copyfullstate.c sim_tcbinfo.c sim_cpuinfo.c
@@ -130,7 +129,7 @@ endif
 HOSTCFLAGS += -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64
 
 HOSTSRCS  = sim_hostirq.c sim_hostmemory.c sim_hostmisc.c sim_hosttime.c sim_hostuart.c
-HOSTSRCS += sim_hostfs.c sim_errno.c
+HOSTSRCS += sim_main.c sim_hostfs.c sim_errno.c
 
 ifeq ($(CONFIG_SIM_BSIM_TIME),y)
   HOSTSRCS += sim_bsimtime.c
@@ -196,7 +195,8 @@ ifeq ($(CONFIG_STACK_COLORATION),y)
 endif
 
 ifeq ($(CONFIG_SMP),y)
-  CSRCS += sim_smpsignal.c sim_cpuidlestack.c
+  REQUIREDSRCS += sim_smpsignal.c
+  CSRCS += sim_cpuidlestack.c
 endif
 
 ifeq ($(CONFIG_ARCH_HAVE_MULTICPU),y)
@@ -230,20 +230,20 @@ ifeq ($(CONFIG_HOST_MACOS),y)
 endif
   STDLIBS += -lX11 -lXext
 ifeq ($(CONFIG_SIM_TOUCHSCREEN),y)
-  CSRCS += sim_touchscreen.c
+  REQUIREDSRCS += sim_touchscreen.c
   HOSTSRCS += sim_x11eventloop.c
 else ifeq ($(CONFIG_SIM_MOUSE),y)
-  CSRCS += sim_mouse.c
+  REQUIREDSRCS += sim_mouse.c
   HOSTSRCS += sim_x11eventloop.c
 else ifeq ($(CONFIG_SIM_AJOYSTICK),y)
-  CSRCS += sim_ajoystick.c
+  REQUIREDSRCS += sim_ajoystick.c
   HOSTSRCS += sim_x11eventloop.c
 else ifeq ($(CONFIG_SIM_BUTTONS),y)
   HOSTSRCS += sim_x11eventloop.c
 endif
 
 ifeq ($(CONFIG_SIM_KEYBOARD),y)
-  CSRCS += sim_keyboard.c
+  REQUIREDSRCS += sim_keyboard.c
 endif
 endif
 
@@ -258,7 +258,7 @@ ifeq ($(CONFIG_SIM_WIFIDEV_HOST),y)
 endif
 
 ifeq ($(CONFIG_SIM_NETDEV_TAP),y)
-  CSRCS += sim_netdriver.c
+  REQUIREDSRCS += sim_netdriver.c
 ifneq ($(CONFIG_WINDOWS_CYGWIN),y)
   HOSTSRCS += sim_tapdev.c
 else # CONFIG_WINDOWS_CYGWIN != y
@@ -266,7 +266,7 @@ else # CONFIG_WINDOWS_CYGWIN != y
   STDLIBS = /lib/w32api/libws2_32.a /lib/w32api/libiphlpapi.a
 endif # CONFIG_WINDOWS_CYGWIN != y
 else ifeq ($(CONFIG_SIM_NETDEV_VPNKIT),y)
-  CSRCS += sim_netdriver.c
+  REQUIREDSRCS += sim_netdriver.c
   HOSTSRCS += sim_vpnkit.c
   VPATH += :sim/posix/vpnkit
   HOSTSRCS += sim_protocol.c sim_negotiate.c
@@ -274,7 +274,6 @@ endif
 
 ifeq ($(CONFIG_SIM_NETUSRSOCK),y)
   HOSTSRCS += sim_hostusrsock.c
-  CSRCS += sim_usrsock.c
 endif
 
 ifeq ($(CONFIG_SIM_HCISOCKET),y)
@@ -378,7 +377,7 @@ NUTTXOBJS = $(AOBJS) $(COBJS)
 HOSTOBJS = $(HOSTCOBJS) $(HOSTMOBJS)
 HEADOBJ = $(HEADSRC:.c=$(OBJEXT))
 
-SRCS = $(ASRCS) $(CSRCS) $(HOSTSRCS) $(HOSTMSRCS) $(LINKSRCS)
+SRCS = $(ASRCS) $(CSRCS) $(HOSTSRCS) $(HOSTMSRCS) $(REQUIREDSRCS)
 OBJS = $(AOBJS) $(COBJS) $(HOSTOBJS)
 
 $(foreach lib,$(notdir $(wildcard $(APPDIR)$(DELIM)staging$(DELIM)*$(LIBEXT))), \
@@ -436,7 +435,7 @@ all: sim_head$(OBJEXT) libarch$(LIBEXT)
 $(AOBJS): %$(OBJEXT): %.S
 	$(call ASSEMBLE, $<, $@)
 
-$(COBJS) $(LINKOBJS): %$(OBJEXT): %.c
+$(COBJS) $(REQUIREDOBJS): %$(OBJEXT): %.c
 	$(call COMPILE, $<, $@)
 
 $(HOSTCOBJS) $(HEADOBJ): %$(OBJEXT): %.c
@@ -485,9 +484,6 @@ FORCE:
 # Step 4 cheat the host there is no object to construct (glibc < 2.34)
 # Note: the destructor can be fixed in the same way.
 
-nuttx-names.dat: nuttx-names.in
-	$(call PREPROCESS, nuttx-names.in, nuttx-names.dat)
-
 # When multiple linking, these two additional linking objects will be included
 
 ifeq ($(CONFIG_MM_KASAN_GLOBAL),y)
@@ -520,11 +516,14 @@ endef
 # stuff doesn't work there as we expect.
 # Note: _stext stuff is for CONFIG_CXX_INITIALIZE_SINIT, which in not
 # necessary for macOS.
-nuttx$(EXEEXT): libarch$(LIBEXT) board/libboard$(LIBEXT) $(HEADOBJ) $(LINKOBJS) $(HOSTOBJS) nuttx-names.dat $(EXTRA_LIB_DEPS) $(addprefix $(TOPDIR)$(DELIM)staging$(DELIM),$(LINKLIBS))
+nuttx$(EXEEXT): libarch$(LIBEXT) board/libboard$(LIBEXT) $(HEADOBJ) $(REQUIREDOBJS) $(HOSTOBJS) $(EXTRA_LIB_DEPS) $(addprefix $(TOPDIR)$(DELIM)staging$(DELIM),$(LINKLIBS))
 	$(Q) echo "LD:  nuttx$(EXEEXT)"
 	$(Q) $(LD) -r $(LDLINKFLAGS) $(RELPATHS) $(EXTRA_LIBPATHS) $(EXTRALINKCMDS) \
 	     -o nuttx.rel $(REQUIREDOBJS) $(LDSTARTGROUP) $(RELLIBS) $(EXTRA_LIBS) $(LDENDGROUP)
 ifneq ($(CONFIG_HOST_MACOS),y)
+	$(Q) $(ARCH_SRCDIR)/gen-nuttx-names.sh \
+	     "$(NM)" nuttx.rel nuttx-names.dat \
+	     $(REQUIREDOBJS) -- $(HOSTOBJS) $(HEADOBJ)
 	$(Q) $(OBJCOPY) --redefine-syms=nuttx-names.dat nuttx.rel
 	$(Q) $(CC) $(CFLAGS) -Wl,-verbose 2>&1 | \
 	     sed -e '/====/,/====/!d;//d' \
@@ -562,14 +561,14 @@ endif
 
 # This is part of the top-level export target
 
-export_startup: sim_head.o $(HOSTOBJS) $(STARTUP_OBJS) nuttx-names.dat
-	cp sim_head.o $(HOSTOBJS) $(STARTUP_OBJS) ${EXPORT_DIR}/startup
-	cp nuttx-names.dat ${EXPORT_DIR}/libs
+export_startup: $(REQUIREDOBJS) $(HOSTOBJS) $(STARTUP_OBJS)
+	cp $(REQUIREDOBJS) $(HOSTOBJS) $(STARTUP_OBJS) ${EXPORT_DIR}/startup
+	cp $(ARCH_SRCDIR)/gen-nuttx-names.sh ${EXPORT_DIR}/libs
 
 # Dependencies
 
 makedepfile: $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) \
-             $(HOSTSRCS:.c=.ddh) $(LINKSRCS:.c=.ddc)
+             $(HOSTSRCS:.c=.ddh) $(REQUIREDSRCS:.c=.ddc)
 	$(call CATFILE, Make.dep, $^)
 	$(call DELFILE, $^)
 
@@ -606,7 +605,7 @@ distclean:: clean
 		$(MAKE) -C board distclean ; \
 	fi
 	$(call DELFILE, $(CSRCS:.c=.ddc) $(ASRCS:.S=.dds) \
-	                   $(HOSTSRCS:.c=.ddh) $(LINKSRCS:.c=.ddc))
+	                   $(HOSTSRCS:.c=.ddh) $(REQUIREDSRCS:.c=.ddc))
 	$(call DELFILE, Make.dep)
 	$(call DELFILE, .depend)
 	$(call DELFILE, config.h)
