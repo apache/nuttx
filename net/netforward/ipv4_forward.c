@@ -357,9 +357,11 @@ errout:
  * Name: ipv4_forward_callback
  *
  * Description:
- *   This function is a callback from netdev_foreach.  It implements the
- *   the broadcast forwarding action for each network device (other than, of
- *   course, the device that received the packet).
+ *   This function is a callback from netdev_foreach_unlocked.  It
+ *   implements the broadcast forwarding action for each network device
+ *   (other than, of course, the device that received the packet).  It is
+ *   called without the device list lock, so it may take the lock of the
+ *   outgoing device.
  *
  * Input Parameters:
  *   dev   - The device on which the packet was received and which contains
@@ -659,7 +661,7 @@ void ipv4_forward_broadcast(FAR struct net_driver_s *dev,
        * of course, the device that received the packet.
        */
 
-      netdev_foreach(ipv4_forward_callback, dev);
+      netdev_foreach_unlocked(ipv4_forward_callback, dev);
     }
 }
 #endif
