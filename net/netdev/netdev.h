@@ -137,6 +137,29 @@ bool netdev_verify(FAR struct net_driver_s *dev);
 int netdev_foreach(netdev_callback_t callback, FAR void *arg);
 
 /****************************************************************************
+ * Name: netdev_foreach_unlocked
+ *
+ * Description:
+ *   Like netdev_foreach(), but the callback is made without the device list
+ *   lock, so it may take a device lock.  The devices are recorded under the
+ *   lock in an array on the stack.  The device is not pinned: there is no
+ *   reference count, as for the unicast forwarding path.  The number of
+ *   devices is assumed to be at most MAX_IFINDEX, which is guaranteed with
+ *   CONFIG_NETDEV_IFINDEX.  See netdev_foreach.c.
+ *
+ * Input Parameters:
+ *   callback - Will be called for each registered device
+ *   arg      - Opaque user argument passed to callback()
+ *
+ * Returned Value:
+ *  0: Enumeration completed
+ *  1: Enumeration terminated early by callback
+ *
+ ****************************************************************************/
+
+int netdev_foreach_unlocked(netdev_callback_t callback, FAR void *arg);
+
+/****************************************************************************
  * Name: netdev_findby_lipv4addr
  *
  * Description:
