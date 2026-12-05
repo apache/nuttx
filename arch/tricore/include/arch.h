@@ -45,6 +45,11 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* Initial PSW values */
+
+#define TRICORE_PSW_IS      0xb80   /* CDE | GW | IS | supervisor */
+#define TRICORE_PSW_DEFAULT 0x980   /* CDE | GW | supervisor */
+
 /* Address <--> Context Save Areas */
 
 #define tricore_csa2addr(csa) ((uintptr_t *)((((csa) & 0x000F0000) << 12) \
