@@ -20,16 +20,19 @@
 #
 # ##############################################################################
 
-# XXX ELF relocations are not actually sim-dependent. TODO: We should share the
-# code with eg. ../x86/arch_elf.c.
-
 set(SRCS)
+
+if(CONFIG_LIBC_ARCH_ELF
+   AND (CONFIG_HOST_X86
+        OR CONFIG_HOST_X86_64
+        OR CONFIG_HOST_ARM
+        OR CONFIG_HOST_ARM64
+       ))
+  list(APPEND SRCS arch_elf.c)
+endif()
 
 if(CONFIG_HOST_X86_64)
   if(CONFIG_SIM_M32)
-    if(CONFIG_LIBC_ARCH_ELF)
-      list(APPEND SRCS arch_elf.c)
-    endif()
     if(CONFIG_ARCH_SETJMP_H)
       if(WIN32)
         list(APPEND SRCS arch_setjmp_x86.asm)
@@ -38,9 +41,6 @@ if(CONFIG_HOST_X86_64)
       endif()
     endif()
   else()
-    if(CONFIG_LIBC_ARCH_ELF)
-      list(APPEND SRCS arch_elf64.c)
-    endif()
     if(CONFIG_ARCH_SETJMP_H)
       if(WIN32)
         list(APPEND SRCS arch_setjmp_x86_64.asm)
@@ -51,9 +51,6 @@ if(CONFIG_HOST_X86_64)
   endif()
 
 elseif(CONFIG_HOST_X86)
-  if(CONFIG_LIBC_ARCH_ELF)
-    list(APPEND SRCS arch_elf.c)
-  endif()
   if(CONFIG_ARCH_SETJMP_H)
     if(WIN32)
       list(APPEND SRCS arch_setjmp_x86.asm)

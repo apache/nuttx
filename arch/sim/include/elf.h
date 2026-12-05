@@ -24,20 +24,17 @@
 #define __ARCH_SIM_INCLUDE_ELF_H
 
 /****************************************************************************
- * Pre-processor Prototypes
+ * Included Files
  ****************************************************************************/
 
-/* 4.3.1 ELF Identification.  Should have:
- *
- * e_machine         = EM_386
- */
-
-#ifdef CONFIG_SIM_M32
-#  define EM_ARCH      EM_386
-#else
-#  define EM_ARCH      EM_X86_64
+#if defined(CONFIG_HOST_X86_64) && !defined(CONFIG_SIM_M32)
+#  include "../../x86_64/include/elf.h"
+#elif defined(CONFIG_HOST_X86) || defined(CONFIG_SIM_M32)
+#  include "../../x86/include/elf.h"
+#elif defined(CONFIG_HOST_ARM)
+#  include "../../arm/include/elf.h"
+#elif defined(CONFIG_HOST_ARM64)
+#  include "../../arm64/include/elf.h"
 #endif
-
-#define EF_FLAG        0
 
 #endif /* __ARCH_SIM_INCLUDE_ELF_H */
