@@ -92,6 +92,13 @@ void up_initial_state(struct tcb_s *tcb)
       sim_stack_color(tcb->stack_alloc_ptr, 0);
 #endif /* CONFIG_STACK_COLORATION */
     }
+  else
+    {
+      /* Mark the stack top to zero, to avoid unwind backtrace failed */
+
+      memset((char *)tcb->stack_base_ptr + tcb->adj_stack_size -
+           XCPTCONTEXT_SIZE, 0, XCPTCONTEXT_SIZE);
+    }
 
   memset(&tcb->xcp, 0, sizeof(struct xcptcontext));
 
