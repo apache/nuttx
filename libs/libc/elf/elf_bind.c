@@ -68,6 +68,15 @@
 #  define ARCH_ELFDATA_PARM NULL
 #endif
 
+/* The user-space copy of libc in a kernel or protected build cannot call
+ * the kernel cache interface; the loader runs in the kernel only.
+ */
+
+#if !defined(__KERNEL__) && \
+    (defined(CONFIG_BUILD_KERNEL) || defined(CONFIG_BUILD_PROTECTED))
+#  define up_coherent_dcache(start,size)
+#endif
+
 /* Move loader state in and out of the arch_data block, and say which
  * relocation table is being walked.  Nothing for an architecture whose
  * relocations do not need any of it.
