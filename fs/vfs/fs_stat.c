@@ -363,7 +363,8 @@ int inode_stat(FAR struct inode *inode, FAR struct stat *buf, int resolve)
           MTD_IOCTL(inode->u.i_mtd, MTDIOC_GEOMETRY,
                     (unsigned long)((uintptr_t)&mtdgeo)) >= 0)
         {
-          buf->st_size = mtdgeo.neraseblocks * mtdgeo.erasesize;
+          buf->st_size = fs_geometry_size(mtdgeo.neraseblocks,
+                                          mtdgeo.erasesize);
         }
     }
   else
@@ -458,9 +459,10 @@ int inode_stat(FAR struct inode *inode, FAR struct stat *buf, int resolve)
               struct geometry geo;
 
               if (inode->u.i_bops->geometry(inode, &geo) >= 0 &&
-                  geo.geo_available)
+                  geo.geo_available && geo.geo_sectorsize > 0)
                 {
-                  buf->st_size = geo.geo_nsectors * geo.geo_sectorsize;
+                  buf->st_size = fs_geometry_size(geo.geo_nsectors,
+                                                  geo.geo_sectorsize);
                 }
             }
 #endif

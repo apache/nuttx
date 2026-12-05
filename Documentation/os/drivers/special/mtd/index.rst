@@ -67,8 +67,8 @@ after registration.
 
 An explicit BCH node created with ``bchdev_register()`` reports
 ``S_IFCHR`` in pathname ``stat()``. The ``st_size`` field reports the byte
-length of the BCH device when that length fits in both ``size_t`` and
-``off_t``. If the length exceeds either limit, ``st_size`` is zero.
+length of the BCH device when that length fits in ``off_t``. If the
+length exceeds that limit, ``st_size`` is zero.
 Use ``MTDIOC_GEOMETRY`` to query erase geometry on an underlying MTD
 device that supports it.
 

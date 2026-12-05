@@ -26,7 +26,6 @@
 
 #include <nuttx/config.h>
 
-#include <stdint.h>
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
@@ -36,16 +35,6 @@
 #include <nuttx/drivers/drivers.h>
 
 #include "bch.h"
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#ifdef CONFIG_FS_LARGEFILE
-#  define BCH_STAT_SIZE_MAX ((size_t)INT64_MAX)
-#else
-#  define BCH_STAT_SIZE_MAX ((size_t)INT32_MAX)
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -65,7 +54,7 @@ int bchdev_register(FAR const char *blkdev, FAR const char *chardev,
 {
   FAR struct bchlib_s *bch;
   FAR void *handle;
-  size_t size = 0;
+  off_t size;
   int ret;
 
   finfo("blkdev=\"%s\" chardev=\"%s\" oflags=0x%x\n",
@@ -80,14 +69,8 @@ int bchdev_register(FAR const char *blkdev, FAR const char *chardev,
       return ret;
     }
 
-  /* Report the BCH byte length when it fits in st_size. */
-
   bch = handle;
-  if (bch->sectsize > 0 &&
-      bch->nsectors <= BCH_STAT_SIZE_MAX / bch->sectsize)
-    {
-      size = bch->nsectors * bch->sectsize;
-    }
+  size = fs_geometry_size(bch->nsectors, bch->sectsize);
 
   ret = register_driver_with_size(chardev, &g_bch_fops, 0600, bch, size);
   if (ret < 0)
