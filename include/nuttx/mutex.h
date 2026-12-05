@@ -94,6 +94,47 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
 #endif
 
 /****************************************************************************
+ * Name: lockdep_acquired, lockdep_setip, lockdep_release, lockdep_destroy
+ *
+ * Description:
+ *   Record that the calling thread locked, unlocked or destroyed a mutex
+ *   (CONFIG_DEBUG_LOCKDEP).  lockdep_setip() replaces the recorded
+ *   location with one of a caller, so that a wrapper such as
+ *   nxrmutex_lock() records the code that called it.  Only kernel code
+ *   is tracked.
+ *
+ * Parameters:
+ *   mutex - mutex descriptor.
+ *   ip    - where the mutex was locked or destroyed; NULL means the
+ *           caller.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_DEBUG_LOCKDEP) && \
+    (defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__))
+void lockdep_acquired(FAR mutex_t *mutex, FAR void *ip);
+void lockdep_setip(FAR mutex_t *mutex, FAR void *ip);
+void lockdep_release(FAR mutex_t *mutex);
+void lockdep_destroy(FAR mutex_t *mutex, FAR void *ip);
+
+/* The location recorded by the inline functions below.  When they are
+ * inlined, the caller of lockdep_acquired() is the code that locked the
+ * mutex.  CONFIG_DEBUG_NOOPT does not inline them, so take their caller.
+ */
+
+#  ifdef CONFIG_DEBUG_NOOPT
+#    define LOCKDEP_INLINE_IP return_address(0)
+#  else
+#    define LOCKDEP_INLINE_IP NULL
+#  endif
+#else
+#  define lockdep_acquired(mutex, ip)
+#  define lockdep_setip(mutex, ip)
+#  define lockdep_release(mutex)
+#  define lockdep_destroy(mutex, ip)
+#endif
+
+/****************************************************************************
  * Name: nxmutex_init
  *
  * Description:
@@ -473,6 +514,7 @@ static inline_function uint8_t nxmutex_is_locked(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_destroy(FAR mutex_t *mutex)
 {
+  lockdep_destroy(mutex, LOCKDEP_INLINE_IP);
   return nxsem_destroy(&mutex->sem);
 }
 
@@ -508,6 +550,7 @@ static inline_function int nxmutex_lock(FAR mutex_t *mutex)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex, LOCKDEP_INLINE_IP);
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -548,6 +591,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
   if (ret >= 0)
     {
       nxmutex_add_backtrace(mutex);
+      lockdep_acquired(mutex, LOCKDEP_INLINE_IP);
     }
 
   return ret;
@@ -575,6 +619,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_unlock(FAR mutex_t *mutex)
 {
+  lockdep_release(mutex);
   return nxsem_post(&mutex->sem);
 }
 
