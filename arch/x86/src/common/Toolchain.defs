@@ -34,7 +34,7 @@ endif
 
 ARCHCPUFLAGS = -march=i486 -mtune=i486 -fno-stack-protector
 ARCHPICFLAGS = -fpic
-ARCHWARNINGS = -Wall -Wstrict-prototypes -Wshadow -Wundef
+ARCHWARNINGS = -Wall -Wstrict-prototypes -Wshadow -Wundef -Werror -Wno-cpp
 
 # LLVM target definitions
 LLVM_ARCHTYPE := x86

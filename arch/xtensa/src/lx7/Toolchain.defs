@@ -144,7 +144,7 @@ endif
 ARCHCFLAGS += -fno-common
 ARCHCXXFLAGS += -fno-common
 
-ARCHCFLAGS += -Wall -Wstrict-prototypes -Wshadow -Wundef -Wno-attributes -Wno-unknown-pragmas -Wno-atomic-alignment
+ARCHCFLAGS += -Wall -Wstrict-prototypes -Wshadow -Wundef -Werror -Wno-cpp -Wno-attributes -Wno-unknown-pragmas -Wno-atomic-alignment
 ARCHCXXFLAGS += -Wall -Wshadow -Wundef -Wno-attributes -Wno-unknown-pragmas -Wno-atomic-alignment
 
 # When all C++ code is built using GCC 7.1 or a higher version,

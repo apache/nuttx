@@ -158,7 +158,7 @@ ifneq ($(CONFIG_CXX_RTTI),y)
   ARCHCXXFLAGS += -fno-rtti
 endif
 
-ARCHOPTIMIZATION += -fno-common -Wall -Wshadow -Wundef
+ARCHOPTIMIZATION += -fno-common -Wall -Wshadow -Wundef -Werror -Wno-cpp
 
 LDFLAGS += -nostdlib
 

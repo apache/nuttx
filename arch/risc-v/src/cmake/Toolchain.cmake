@@ -195,6 +195,8 @@ endif()
 add_compile_options(
   -fno-common
   -Wall
+  -Werror
+  -Wno-cpp
   -Wshadow
   -Wundef
   -Wno-attributes
