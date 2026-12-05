@@ -48,7 +48,7 @@
 int weak_function getopt_long_option(FAR struct getopt_s *go,
                                      FAR char * const argv[],
                                      FAR const struct option *longopts,
-                                     FAR int *longindex);
+                                     FAR int *longindex, int noarg_ret);
 
 /****************************************************************************
  * Public Functions
@@ -138,16 +138,26 @@ int getopt_common(int argc, FAR char * const argv[],
 
   /* Verify input parameters. */
 
-  if (argv != NULL)
+  if (argv != NULL && argc > 0)
     {
+      FAR const char *shortopts = optstring;
       FAR char *optchar;
       int noarg_ret = '?';
+
+      if (shortopts != NULL && *shortopts == ':')
+        {
+          noarg_ret = ':';
+          shortopts++;
+        }
 
       /* The initial value of optind is 1.  If getopt() is called again in
        * the program, optind must be reset to some value <= 1.
        */
 
-      if (go->go_optind < 1 || !go->go_binitialized)
+      if (go->go_optind < 1 || !go->go_binitialized ||
+          (go->go_optind == 1 && go->go_optptr != NULL &&
+           (argc <= 1 || argv[1] == NULL || go->go_optptr < argv[1] ||
+            go->go_optptr > argv[1] + strlen(argv[1]))))
         {
           go->go_optarg       = NULL;
           go->go_optind       = 1;     /* Skip over the program name */
@@ -260,8 +270,9 @@ int getopt_common(int argc, FAR char * const argv[],
 
               /* And parse the long option */
 
-              ret = getopt_long_option(go, argv, longopts, longindex);
-              if (ret == '?')
+              ret = getopt_long_option(go, argv, longopts, longindex,
+                                       noarg_ret);
+              if (ret == '?' && go->go_optptr != NULL)
                 {
                   /* Skip over the unrecognized long option. */
 
@@ -278,31 +289,21 @@ int getopt_common(int argc, FAR char * const argv[],
 
           else if (GETOPT_HAVE_LONGONLY(mode))
             {
-              /* A special case is that the option is of a form like
-               * -o but is represented as a single character long option.
-               * In that case, getopt_long_option() will fail with '?' and,
-               * if it is a single character option, we can just fall
-               * through to the short option logic.
+              /* If an option starting with '-' does not match a long option,
+               * fall through to the short option logic if its first
+               * character matches a valid short option in optstring.
                */
 
-              ret = getopt_long_option(go, argv, longopts, longindex);
-              if (ret != '?')
+              ret = getopt_long_option(go, argv, longopts, longindex,
+                                       noarg_ret);
+              if (ret != '?' || go->go_optptr == NULL)
                 {
-                  /* Return success or ERROR */
+                  /* Return success, missing-argument error, or ERROR */
 
                   return ret;
                 }
-
-              /* Check for single character option.
-               *
-               * REVISIT:  There is no way to distinguish a sequence of
-               * short arguments like -abc (meaning -a -b -c) from a single
-               * long argument (like "abc").  I am not sure of the correct
-               * behavior in this case.  While supported for getopt(), I do
-               * not think that the first interpretation is standard.
-               */
-
-              else if (go->go_optptr == NULL || go->go_optptr[1] != '\0')
+              else if (shortopts == NULL ||
+                       strchr(shortopts, *go->go_optptr) == NULL)
                 {
                   /* Skip over the unrecognized long option. */
 
@@ -319,7 +320,7 @@ int getopt_common(int argc, FAR char * const argv[],
        * long options.
        */
 
-      if (optstring == NULL)
+      if (shortopts == NULL)
         {
           /* Not an error with getopt_long() */
 
@@ -348,21 +349,11 @@ int getopt_common(int argc, FAR char * const argv[],
             }
         }
 
-      /* If the first character of opstring s ':', then ':' is in the event
-       * of a missing argument. Otherwise '?' is returned.
-       */
-
-      if (*optstring == ':')
-        {
-          noarg_ret = ':';
-          optstring++;
-        }
-
       /* Check if the option appears in 'optstring' */
 
       DEBUGASSERT(go->go_optptr != NULL);
 
-      optchar = strchr(optstring, *go->go_optptr);
+      optchar = strchr(shortopts, *go->go_optptr);
       if (!optchar)
         {
           /* No this character is not in the list of valid options */
@@ -398,9 +389,15 @@ int getopt_common(int argc, FAR char * const argv[],
           return *optchar;
         }
 
-      /* No.. is there an argument in the next value of argv[] ? */
+      /* No.. is there an argument in the next value of argv[] ?
+       * For optional arguments (two colons), do not consume a following
+       * argument that begins with '-'.  For required arguments (one colon),
+       * POSIX requires consuming the next argv element even if it starts
+       * with '-' (e.g., negative numbers or "-").
+       */
 
-      if (argv[go->go_optind + 1] && *argv[go->go_optind + 1] != '-')
+      if (argv[go->go_optind + 1] != NULL &&
+          (optchar[2] != ':' || *argv[go->go_optind + 1] != '-'))
         {
           /* Yes.. return that */
 

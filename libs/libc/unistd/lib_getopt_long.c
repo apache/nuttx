@@ -101,7 +101,7 @@ static int compare_long_option(FAR const char *cmdarg,
 int getopt_long_option(FAR struct getopt_s *go,
                        FAR char * const argv[],
                        FAR const struct option *longopts,
-                       FAR int *longindex)
+                       FAR int *longindex, int noarg_ret)
 {
   int ndx;
   int ret;
@@ -143,6 +143,7 @@ int getopt_long_option(FAR struct getopt_s *go,
                     /* But no argument is expected! */
 
                     go->go_optarg = NULL;
+                    go->go_optopt = longopts[ndx].val;
                     return '?';
 
                   case optional_argument:
@@ -165,23 +166,26 @@ int getopt_long_option(FAR struct getopt_s *go,
                * entry?  An optional argument?
                */
 
+              next = argv[go->go_optind + 1];
+
               switch (longopts[ndx].has_arg)
                 {
                   case no_argument:
-                  /* No, no arguments. Just return the argument that we
-                   * found.
-                   */
+
+                    /* No, no arguments. Just return the argument that we
+                     * found.
+                     */
 
                     go->go_optptr = NULL;
                     go->go_optind++;
                     break;
 
                   case optional_argument:
-                  /* Check if there is a following argument and if that
-                   * following argument is another option.
-                   */
 
-                    next = argv[go->go_optind + 1];
+                    /* Check if there is a following argument and if that
+                     * following argument is another option.
+                     */
+
                     if (next == NULL || next[0] == '-')
                       {
                         go->go_optptr = NULL;
@@ -190,19 +194,25 @@ int getopt_long_option(FAR struct getopt_s *go,
                         break;
                       }
 
-                    /* Fall through and treat as a required option */
+                    go->go_optptr  = NULL;
+                    go->go_optarg  = next;
+                    go->go_optind += 2;
+                    break;
 
                   case required_argument:
 
-                    /* Verify that the required argument is present */
+                    /* Verify that the required argument is present.  A
+                     * required argument may begin with '-' (e.g., negative
+                     * numbers or "-").
+                     */
 
-                    next = argv[go->go_optind + 1];
-                    if (next == NULL || next[0] == '-')
+                    if (next == NULL)
                       {
                         go->go_optptr = NULL;
                         go->go_optarg = NULL;
+                        go->go_optopt = longopts[ndx].val;
                         go->go_optind++;
-                        return '?';
+                        return noarg_ret;
                       }
 
                     /* Return the required argument */
