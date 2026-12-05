@@ -203,7 +203,7 @@
  *
  * Input Parameters:
  *   dev   - Device-specific state data
- *   width - The I2S data with in bits.
+ *   width - The I2S data width in bits.
  *
  * Returned Value:
  *   Returns the resulting bitrate or negated errno on failure.
@@ -247,7 +247,7 @@
   ((d)->ops->i2s_receive ? (d)->ops->i2s_receive(d,b,c,a,t) : -ENOTTY)
 
 /****************************************************************************
- * Name: I2S_RXCHANNELS
+ * Name: I2S_TXCHANNELS
  *
  * Description:
  *   Set the I2S TX channel num. NOTE: This may also have unexpected side-
@@ -295,7 +295,7 @@
  *
  * Input Parameters:
  *   dev   - Device-specific state data
- *   width - The I2S data with in bits.
+ *   width - The I2S data width in bits.
  *
  * Returned Value:
  *   Returns the resulting bitrate or negated errno on failure.
