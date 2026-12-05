@@ -124,7 +124,7 @@ static inline void mempool_add_queue(FAR struct mempool_s *pool,
                                      FAR char *base, size_t nblks,
                                      size_t blocksize)
 {
-  while (nblks-- > 0)
+  while (nblks-- > 0u)
     {
       FAR sq_entry_t *node = (FAR sq_entry_t *)(base + blocksize * nblks);
 #ifdef CONFIG_MM_RECORD
@@ -387,111 +387,118 @@ int mempool_init(FAR struct mempool_s *pool)
 {
   static mutex_t g_mempool_init_lock = NXMUTEX_INITIALIZER;
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  int ret = OK;
 
-  if (pool->init)
+  if (!pool->init)
     {
-      return OK;
-    }
-
-  nxmutex_lock(&g_mempool_init_lock);
-  if (pool->init)
-    {
-      nxmutex_unlock(&g_mempool_init_lock);
-      return OK;
-    }
-
-  if (pool->priv == NULL && pool->alloc == NULL &&
-      pool->free == NULL && pool->check == NULL)
-    {
-      /* Default dynamic expand feature */
+      nxmutex_lock(&g_mempool_init_lock);
+      if (!pool->init)
+        {
+          if (pool->priv == NULL && pool->alloc == NULL &&
+              pool->free == NULL && pool->check == NULL)
+            {
+              /* Default dynamic expand feature */
 
 #ifdef __KERNEL__
-      pool->priv = KNR_HEAP;
+              pool->priv = KNR_HEAP;
 #else
-      pool->priv = USR_HEAP;
+              pool->priv = USR_HEAP;
 #endif
-      pool->alloc = mempool_alloc_callback;
-      pool->free  = mempool_free_callback;
-      pool->check = mempool_check_callback;
-    }
-
-  sq_init(&pool->queue);
-  sq_init(&pool->iqueue);
-  sq_init(&pool->equeue);
-  pool->nalloc = 0;
-  if (pool->interruptsize >= blocksize)
-    {
-      size_t ninterrupt = pool->interruptsize / blocksize;
-      size_t size = ninterrupt * blocksize;
-
-      pool->ibase = pool->alloc(pool, size);
-      if (pool->ibase == NULL)
-        {
-          nxmutex_unlock(&g_mempool_init_lock);
-          return -ENOMEM;
-        }
-
-      mempool_add_queue(pool, &pool->iqueue,
-                        pool->ibase, ninterrupt, blocksize);
-      kasan_poison(pool->ibase, size);
-    }
-  else
-    {
-      pool->ibase = NULL;
-    }
-
-  if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
-    {
-      size_t ninitial = (pool->initialsize - MEMPOOL_HEADER_SIZE) /
-                        blocksize;
-      size_t size = ninitial * blocksize + MEMPOOL_HEADER_SIZE;
-      FAR char *base;
-
-      if (pool->initialbase == NULL)
-        {
-          base = pool->alloc(pool, size);
-          if (base == NULL)
-            {
-              if (pool->ibase)
-                {
-                  pool->free(pool, pool->ibase);
-                }
-
-              nxmutex_unlock(&g_mempool_init_lock);
-              return -ENOMEM;
+              pool->alloc = mempool_alloc_callback;
+              pool->free  = mempool_free_callback;
+              pool->check = mempool_check_callback;
             }
 
-          mempool_add_queue(pool, &pool->queue, base, ninitial, blocksize);
-          sq_addlast((FAR sq_entry_t *)(base + ninitial * blocksize),
-                      &pool->equeue);
-          kasan_poison(base, size);
-        }
-      else
-        {
-          DEBUGASSERT(pool->initialsize >= size);
-          base = pool->initialbase;
-          mempool_add_queue(pool, &pool->queue, base, ninitial, blocksize);
-        }
-    }
+          sq_init(&pool->queue);
+          sq_init(&pool->iqueue);
+          sq_init(&pool->equeue);
+          pool->nalloc = 0;
 
-  spin_lock_init(&pool->lock);
-  if (mempool_can_wait(pool))
-    {
-      nxsem_init(&pool->waitsem, 0, 0);
-    }
+          if (pool->interruptsize >= blocksize)
+            {
+              size_t ninterrupt = pool->interruptsize / blocksize;
+              size_t size = ninterrupt * blocksize;
+
+              pool->ibase = pool->alloc(pool, size);
+              if (pool->ibase == NULL)
+                {
+                  ret = -ENOMEM;
+                }
+              else
+                {
+                  mempool_add_queue(pool, &pool->iqueue,
+                                    pool->ibase, ninterrupt, blocksize);
+                  kasan_poison(pool->ibase, size);
+                }
+            }
+          else
+            {
+              pool->ibase = NULL;
+            }
+
+          if (ret >= 0 &&
+              pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
+            {
+              size_t ninitial = (pool->initialsize - MEMPOOL_HEADER_SIZE)
+                                / blocksize;
+              size_t size = ninitial * blocksize + MEMPOOL_HEADER_SIZE;
+              FAR char *base;
+
+              if (pool->initialbase == NULL)
+                {
+                  base = pool->alloc(pool, size);
+                  if (base == NULL)
+                    {
+                      if (pool->ibase)
+                        {
+                          pool->free(pool, pool->ibase);
+                        }
+
+                      ret = -ENOMEM;
+                    }
+                  else
+                    {
+                      mempool_add_queue(pool, &pool->queue, base,
+                                        ninitial, blocksize);
+                      sq_addlast((FAR sq_entry_t *)(base + ninitial *
+                                 blocksize), &pool->equeue);
+                      kasan_poison(base, size);
+                    }
+                }
+              else
+                {
+                  DEBUGASSERT(pool->initialsize >= size);
+                  base = pool->initialbase;
+                  mempool_add_queue(pool, &pool->queue, base, ninitial,
+                                    blocksize);
+                }
+            }
+
+          if (ret >= 0)
+            {
+              spin_lock_init(&pool->lock);
+              if (mempool_can_wait(pool))
+                {
+                  nxsem_init(&pool->waitsem, 0, 0);
+                }
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
-  mempool_procfs_register(&pool->procfs, pool->name);
+              mempool_procfs_register(&pool->procfs, pool->name);
 #  ifdef CONFIG_MM_RECORD_STACK_DEFAULT
-  pool->procfs.backtrace = true;
+              pool->procfs.backtrace = true;
 #  elif CONFIG_MM_RECORD_STACK > 0
-  pool->procfs.backtrace = false;
+              pool->procfs.backtrace = false;
 #  endif
 #endif
 
-  pool->init = true;
-  nxmutex_unlock(&g_mempool_init_lock);
-  return 0;
+              pool->init = true;
+            }
+        }
+
+      nxmutex_unlock(&g_mempool_init_lock);
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -518,97 +525,98 @@ FAR void *mempool_allocate(FAR struct mempool_s *pool, unsigned int timeout)
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
 #endif
-  FAR sq_entry_t *blk;
+  FAR sq_entry_t *blk = NULL;
   irqstate_t flags;
+  bool retry;
 
   mempool_init(pool);
 
-retry:
-  flags = spin_lock_irqsave(&pool->lock);
-  if (pool->maxalloc > 0 && pool->nalloc >= pool->maxalloc)
+  do
     {
-      spin_unlock_irqrestore(&pool->lock, flags);
-      merr("ERROR: mempool_allocate: maxalloc=%zu\n", pool->maxalloc);
-      return NULL;
-    }
-
-  blk = mempool_remove_queue(pool, &pool->queue);
-  if (blk == NULL)
-    {
-      if (up_interrupt_context())
+      retry = false;
+      flags = spin_lock_irqsave(&pool->lock);
+      if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
         {
-          blk = mempool_remove_queue(pool, &pool->iqueue);
-          if (blk == NULL)
-            {
-              spin_unlock_irqrestore(&pool->lock, flags);
-              return blk;
-            }
+          spin_unlock_irqrestore(&pool->lock, flags);
+          merr("ERROR: mempool_allocate: maxalloc=%zu\n", pool->maxalloc);
         }
       else
         {
-          size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
-
-          spin_unlock_irqrestore(&pool->lock, flags);
-          if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+          blk = mempool_remove_queue(pool, &pool->queue);
+          if (blk == NULL)
             {
-              size_t nexpand = (pool->expandsize - MEMPOOL_HEADER_SIZE) /
-                               blocksize;
-              size_t size = nexpand * blocksize + MEMPOOL_HEADER_SIZE;
-              FAR char *base = pool->alloc(pool, size);
-
-              if (base == NULL)
+              if (up_interrupt_context())
                 {
-                  return NULL;
-                }
-
-              kasan_poison(base, size);
-              flags = spin_lock_irqsave(&pool->lock);
-              mempool_add_queue(pool, &pool->queue,
-                                base, nexpand, blocksize);
-              sq_addlast((FAR sq_entry_t *)(base + nexpand * blocksize),
-                         &pool->equeue);
-              blk = mempool_remove_queue(pool, &pool->queue);
-            }
-          else if (!mempool_can_wait(pool) || timeout == 0)
-            {
-              return NULL;
-            }
-          else
-            {
-              int ret;
-
-              if (timeout == UINT_MAX)
-                {
-                  ret = nxsem_wait_uninterruptible(&pool->waitsem);
+                  blk = mempool_remove_queue(pool, &pool->iqueue);
+                  if (blk == NULL)
+                    {
+                      spin_unlock_irqrestore(&pool->lock, flags);
+                    }
                 }
               else
                 {
-                  ret = nxsem_tickwait_uninterruptible(&pool->waitsem,
-                                                       MSEC2TICK(timeout));
-                }
+                  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
 
-              if (ret < 0)
-                {
-                  return NULL;
-                }
+                  spin_unlock_irqrestore(&pool->lock, flags);
+                  if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+                    {
+                      size_t nexpand = (pool->expandsize -
+                                        MEMPOOL_HEADER_SIZE) / blocksize;
+                      size_t size = nexpand * blocksize +
+                                    MEMPOOL_HEADER_SIZE;
+                      FAR char *base = pool->alloc(pool, size);
 
-              goto retry;
+                      if (base != NULL)
+                        {
+                          kasan_poison(base, size);
+                          flags = spin_lock_irqsave(&pool->lock);
+                          mempool_add_queue(pool, &pool->queue,
+                                            base, nexpand, blocksize);
+                          sq_addlast((FAR sq_entry_t *)(base + nexpand *
+                                     blocksize), &pool->equeue);
+                          blk = mempool_remove_queue(pool, &pool->queue);
+                        }
+                    }
+                  else if (mempool_can_wait(pool) && timeout)
+                    {
+                      int ret;
+
+                      if (timeout == UINT_MAX)
+                        {
+                          ret = nxsem_wait_uninterruptible(&pool->waitsem);
+                        }
+                      else
+                        {
+                          ret = nxsem_tickwait_uninterruptible
+                                  (&pool->waitsem, MSEC2TICK(timeout));
+                        }
+
+                      if (ret >= 0)
+                        {
+                          retry = true;
+                        }
+                    }
+                }
             }
         }
     }
+  while (retry);
 
-  pool->nalloc++;
-  spin_unlock_irqrestore(&pool->lock, flags);
+  if (blk != NULL)
+    {
+      pool->nalloc++;
+      spin_unlock_irqrestore(&pool->lock, flags);
 
 #ifdef CONFIG_MM_RECORD
-  record = mempool_get_record_from_block(blk);
-  mempool_record(pool, record);
+      record = mempool_get_record_from_block(blk);
+      mempool_record(pool, record);
 #endif
 
-  blk = kasan_unpoison(blk, pool->blocksize);
+      blk = kasan_unpoison(blk, pool->blocksize);
 #ifdef CONFIG_MM_FILL_ALLOCATIONS
-  memset(blk, MM_ALLOC_MAGIC, pool->blocksize);
+      memset(blk, MM_ALLOC_MAGIC, pool->blocksize);
 #endif
+    }
 
   return blk;
 }
@@ -752,10 +760,10 @@ size_t mempool_navail(FAR struct mempool_s *pool)
         }
     }
 
-  if (pool->maxalloc > 0)
+  if (pool->maxalloc > 0u)
     {
       ret = MIN(ret, pool->maxalloc > pool->nalloc ?
-                     pool->maxalloc - pool->nalloc : 0);
+                     pool->maxalloc - pool->nalloc : 0u);
     }
 
   spin_unlock_irqrestore(&pool->lock, flags);
@@ -798,7 +806,7 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
       int semcount = 0;
 
       nxsem_get_value(&pool->waitsem, &semcount);
-      info->nwaiter = -semcount;
+      info->nwaiter = (unsigned long)-semcount;
     }
   else
     {
@@ -918,53 +926,54 @@ int mempool_deinit(FAR struct mempool_s *pool)
   size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
   FAR sq_entry_t *blk;
   size_t count = 0;
+  int ret = -EBUSY;
 
-  if (pool->nalloc != 0)
+  if (pool->nalloc == 0u)
     {
-      return -EBUSY;
-    }
-
-  if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
-    {
-      count = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
-    }
-
-  if (count == 0)
-    {
-      if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+      if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
         {
-          count = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
+          count = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
         }
-    }
+
+      if (count == 0u)
+        {
+          if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+            {
+              count = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
+            }
+        }
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMPOOL)
-  mempool_procfs_unregister(&pool->procfs);
+      mempool_procfs_unregister(&pool->procfs);
 #endif
 
-  while ((blk = mempool_remove_queue(pool, &pool->equeue)) != NULL)
-    {
-      blk = (FAR sq_entry_t *)((FAR char *)blk - count * blocksize);
-
-      blk = kasan_unpoison(blk, count * blocksize + MEMPOOL_HEADER_SIZE);
-      pool->free(pool, blk);
-      if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+      while ((blk = mempool_remove_queue(pool, &pool->equeue)) != NULL)
         {
-          count = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
+          blk = (FAR sq_entry_t *)((FAR char *)blk - count * blocksize);
+
+          blk = kasan_unpoison(blk, count * blocksize + MEMPOOL_HEADER_SIZE);
+          pool->free(pool, blk);
+          if (pool->expandsize >= blocksize + MEMPOOL_HEADER_SIZE)
+            {
+              count = (pool->expandsize - MEMPOOL_HEADER_SIZE) / blocksize;
+            }
         }
+
+      if (pool->ibase)
+        {
+          pool->ibase = kasan_unpoison(pool->ibase,
+                          pool->interruptsize / blocksize * blocksize);
+          pool->free(pool, pool->ibase);
+        }
+
+      if (mempool_can_wait(pool))
+        {
+          nxsem_destroy(&pool->waitsem);
+        }
+
+      pool->init = false;
+      ret = OK;
     }
 
-  if (pool->ibase)
-    {
-      pool->ibase = kasan_unpoison(pool->ibase,
-                      pool->interruptsize / blocksize * blocksize);
-      pool->free(pool, pool->ibase);
-    }
-
-  if (mempool_can_wait(pool))
-    {
-      nxsem_destroy(&pool->waitsem);
-    }
-
-  pool->init = false;
-  return 0;
+  return ret;
 }

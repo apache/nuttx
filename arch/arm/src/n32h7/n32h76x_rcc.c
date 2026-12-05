@@ -96,9 +96,12 @@ static inline void rcc_reset(void)
 {
   uint32_t regval;
 
+#if defined(CONFIG_N32H7_PWR)
   /* Config PWR */
 
   n32_pwr_setcorepwrsrc(PWR_VCORESRC_LDO);
+
+#endif
 
   /* Set HSIEN bit */
 
@@ -271,7 +274,7 @@ static inline void rcc_enableapb1(void)
    * selected APB1 peripherals.
    */
 
-  regval = getreg32(N32_RCC_APB1EN1);
+  regval = getreg32(N32_RCC_APB1EN2);
 
 #ifdef CONFIG_N32H7_SPI3
   /* SPI3 clock enable */

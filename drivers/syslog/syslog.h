@@ -29,6 +29,8 @@
 
 #include <nuttx/config.h>
 
+#include <nuttx/percpu.h>
+#include <nuttx/syslog/syslog.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -65,11 +67,14 @@ extern "C"
  */
 
 #ifdef CONFIG_SYSLOG
-extern FAR syslog_channel_t *
-#ifndef CONFIG_SYSLOG_REGISTER
-const
-#endif
-g_syslog_channel[CONFIG_SYSLOG_MAX_CHANNELS];
+typedef FAR syslog_channel_t *syslog_channels_t[CONFIG_SYSLOG_MAX_CHANNELS];
+
+#  ifdef CONFIG_SYSLOG_REGISTER
+DECLARE_PER_CPU_BMP(syslog_channels_t, g_syslog_channel);
+#    define g_syslog_channel this_cpu_var_bmp(g_syslog_channel)
+#  else
+extern const syslog_channels_t g_syslog_channel;
+#  endif
 
 /****************************************************************************
  * Inline Functions

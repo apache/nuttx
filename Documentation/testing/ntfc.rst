@@ -17,6 +17,7 @@ Detailed documentation is available in the framework repository.
 CI runtime test cases use NTFC. Configurations with an NTFC runner include:
 
 - :doc:`risc-v/qemu-rv </platforms/risc-v/qemu-rv/index>`: ``rv-virt/citest64``
+- :doc:`risc-v/qemu-rv </platforms/risc-v/qemu-rv/index>`: ``rv-virt/citest_knsh64``
 - :doc:`risc-v/qemu-rv </platforms/risc-v/qemu-rv/index>`: ``rv-virt/citest``
 - :doc:`sim/sim </platforms/sim/sim/index>`: ``sim/citest``
 - :doc:`arm/imx6 </platforms/arm/imx6/index>`: ``sabre-6quad/citest``

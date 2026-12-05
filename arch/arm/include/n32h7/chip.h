@@ -48,7 +48,7 @@
  * overridden with CONFIG_N32H7_FLASH_OVERRIDE_x
  */
 
-#if defined (CONFIG_ARCH_CHIP_N32H762II)
+#if defined(CONFIG_ARCH_CHIP_N32H762II) || defined(CONFIG_ARCH_CHIP_N32H765ZI)
 
 /* Memory */
 #    define N32H7_AXI_RAM_SIZE          (128*1024)  /* Placeholder, actual value to be determined */

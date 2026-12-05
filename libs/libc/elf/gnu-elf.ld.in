@@ -87,7 +87,7 @@ PHDRS
 
 SECTIONS
 {
-  .text TEXT :
+  .text TEXT : SUBALIGN(SECTIONS_ALIGN)
     {
       _stext = . ;
       *(.literal)
@@ -171,7 +171,7 @@ SECTIONS
 
   DATA_ALIGN
 
-  .data DATA_START :
+  .data DATA_START : SUBALIGN(SECTIONS_ALIGN)
     {
       _sdata = . ;
       *(.data)

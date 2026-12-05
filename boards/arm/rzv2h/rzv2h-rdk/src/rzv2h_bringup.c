@@ -259,6 +259,14 @@ int rzv2h_bringup(void)
     {
       syslog(LOG_ERR, "ERROR: board_rptun_initialize() failed: %d\n",
              ret);
+    }
+#endif
+
+#ifdef CONFIG_RZV2H_SPI_B
+  ret = board_spi_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: board_spi_initialize() failed: %d\n", ret);
       return ret;
     }
 #endif

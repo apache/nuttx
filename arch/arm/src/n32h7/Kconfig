@@ -41,6 +41,16 @@ config ARCH_CHIP_N32H762II
 	---help---
 		N32 H7 Cortex M7, 2048 Kb FLASH, 15K Kb SRAM,
 		with cryptographic accelerator, LQFP176
+
+config ARCH_CHIP_N32H765ZI
+	bool "N32H765ZIL7"
+	select N32H7_N32H76X
+	select N32H7_FLASH_CONFIG_I
+	select N32H7_IO_CONFIG_Z
+	---help---
+		N32 H7 Cortex M7, 2048 Kb FLASH, 15K Kb SRAM,
+		with cryptographic accelerator
+
 endchoice # N32 H7 Chip Selection
 
 config N32H7_N32H76X
