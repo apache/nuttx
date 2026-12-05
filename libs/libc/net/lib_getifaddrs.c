@@ -79,9 +79,12 @@ struct myifaddrs
 #ifdef CONFIG_NETDEV_MAX_IPv6_ADDR
 static FAR struct myifaddrs *getmutil_ipv6addr(int fd,
                                                FAR struct lifreq *req,
-                                               FAR struct myifaddrs *ifaddr)
+                                               FAR struct myifaddrs *ifaddr,
+                                               unsigned int scope_id)
 {
   FAR struct sockaddr_in6 *ipv6addr;
+  FAR struct myifaddrs *next;
+  char base_name[IF_NAMESIZE];
   int index;
 
   if (req == NULL || ifaddr == NULL)
@@ -89,16 +92,19 @@ static FAR struct myifaddrs *getmutil_ipv6addr(int fd,
       return NULL;
     }
 
+  strlcpy(base_name, ifaddr->name, sizeof(base_name));
+
   /* eth0:0 is the second ipaddr */
 
   for (index = 0; index < CONFIG_NETDEV_MAX_IPv6_ADDR - 1; index++)
     {
       int len = snprintf(req->lifr_name, sizeof(req->lifr_name),
-                         "%s:%d", ifaddr->name, index);
+                         "%s:%d", base_name, index);
 
       if (len < 0 || len >= sizeof(req->lifr_name))
         {
-          nwarn("ifname %s:%2d error or too long\n", ifaddr->name, index);
+          nwarn("ifname %s:%2d error or too long\n", base_name, index);
+          strlcpy(req->lifr_name, base_name, sizeof(req->lifr_name));
           return ifaddr;
         }
 
@@ -113,23 +119,56 @@ static FAR struct myifaddrs *getmutil_ipv6addr(int fd,
           continue;
         }
 
-      ifaddr->addrs.ifa_next = lib_zalloc(sizeof(*ifaddr));
-      if (ifaddr->addrs.ifa_next == NULL)
+      if (ifaddr->addrs.ifa_addr != NULL)
         {
-          return NULL;
+          next = lib_zalloc(sizeof(*next));
+          if (next == NULL)
+            {
+              return NULL;
+            }
+
+          strlcpy(next->name, base_name, sizeof(next->name));
+          next->addrs.ifa_name  = next->name;
+          next->addrs.ifa_flags = ifaddr->addrs.ifa_flags;
+          if (ifaddr->addrs.ifa_data != NULL)
+            {
+              memcpy(&next->hwaddr, &ifaddr->hwaddr, sizeof(next->hwaddr));
+              next->addrs.ifa_data = &next->hwaddr;
+            }
+
+          ifaddr->addrs.ifa_next = &next->addrs;
+          ifaddr = next;
         }
 
-      memcpy(ifaddr->addrs.ifa_next, ifaddr, sizeof(struct myifaddrs));
-      ifaddr = (FAR struct myifaddrs *)ifaddr->addrs.ifa_next;
-      memcpy(&ifaddr->addr, &(req->lifr_addr), sizeof(req->lifr_addr));
+      memcpy(&ifaddr->addr, &req->lifr_addr, sizeof(req->lifr_addr));
+      ((FAR struct sockaddr_in6 *)&ifaddr->addr)->sin6_scope_id = scope_id;
       ifaddr->addrs.ifa_addr = (FAR struct sockaddr *)&ifaddr->addr;
-      ifaddr->addrs.ifa_netmask = (FAR struct sockaddr *)&ifaddr->netmask;
-      ifaddr->addrs.ifa_dstaddr = (FAR struct sockaddr *)&ifaddr->dstaddr;
-      ifaddr->addrs.ifa_broadaddr =
+
+      if (ioctl(fd, SIOCGLIFNETMASK, (unsigned long)req) >= 0)
+        {
+          ifaddr->addrs.ifa_netmask =
+            (FAR struct sockaddr *)&ifaddr->netmask;
+          memcpy(&ifaddr->netmask, &req->lifr_netmask,
+                 sizeof(req->lifr_netmask));
+        }
+
+      if (ioctl(fd, SIOCGLIFDSTADDR, (unsigned long)req) >= 0)
+        {
+          ifaddr->addrs.ifa_dstaddr =
+            (FAR struct sockaddr *)&ifaddr->dstaddr;
+          memcpy(&ifaddr->dstaddr, &req->lifr_dstaddr,
+                 sizeof(req->lifr_dstaddr));
+        }
+      else if (ioctl(fd, SIOCGLIFBRDADDR, (unsigned long)req) >= 0)
+        {
+          ifaddr->addrs.ifa_broadaddr =
             (FAR struct sockaddr *)&ifaddr->broadaddr;
-      ifaddr->addrs.ifa_data = (FAR struct sockaddr *)&ifaddr->hwaddr;
+          memcpy(&ifaddr->broadaddr, &req->lifr_broadaddr,
+                 sizeof(req->lifr_broadaddr));
+        }
     }
 
+  strlcpy(req->lifr_name, base_name, sizeof(req->lifr_name));
   ifaddr->addrs.ifa_next = NULL;
   return ifaddr;
 }
@@ -251,8 +290,17 @@ int getifaddrs(FAR struct ifaddrs **addrs)
 
       myaddrs->addrs.ifa_flags = flags;
 
+      if (ioctl(sockfd, SIOCGIFHWADDR, (unsigned long)&req) >= 0)
+        {
+          myaddrs->addrs.ifa_data = &myaddrs->hwaddr;
+          memcpy(&myaddrs->hwaddr,
+                 &req.lifr_hwaddr, sizeof(req.lifr_hwaddr));
+        }
+
 #ifdef CONFIG_NET_IPv4
-      if (ioctl(sockfd, SIOCGIFADDR, (unsigned long)&req) >= 0)
+      if (ioctl(sockfd, SIOCGIFADDR, (unsigned long)&req) >= 0 &&
+          ((FAR struct sockaddr_in *)&req.lifr_addr)->sin_addr.s_addr !=
+          INADDR_ANY)
         {
           myaddrs->addrs.ifa_addr = (FAR struct sockaddr *)&myaddrs->addr;
           memcpy(&myaddrs->addr, &req.lifr_addr, sizeof(req.lifr_addr));
@@ -279,75 +327,82 @@ int getifaddrs(FAR struct ifaddrs **addrs)
               memcpy(&myaddrs->broadaddr,
                      &req.lifr_broadaddr, sizeof(req.lifr_broadaddr));
             }
-
-          if (ioctl(sockfd, SIOCGIFHWADDR, (unsigned long)&req) >= 0)
-            {
-              myaddrs->addrs.ifa_data = &myaddrs->hwaddr;
-              memcpy(&myaddrs->hwaddr,
-                     &req.lifr_hwaddr, sizeof(req.lifr_hwaddr));
-            }
         }
 #endif
 
 #ifdef CONFIG_NET_IPv6
+      strlcpy(req.lifr_name, myaddrs->name, sizeof(req.lifr_name));
       if (ioctl(sockfd, SIOCGLIFADDR, (unsigned long)&req) >= 0)
         {
-          /* Has IPv4 entry ? */
+          FAR struct sockaddr_in6 *sin6 =
+            (FAR struct sockaddr_in6 *)&req.lifr_addr;
 
-          if (myaddrs->addrs.ifa_addr)
+          if (!IN6_IS_ADDR_UNSPECIFIED(&sin6->sin6_addr))
             {
-              /* Yes, allocate the new entry for IPv6 */
+              /* Has IPv4 entry ? */
 
-              myaddrs->addrs.ifa_next = lib_zalloc(sizeof(*myaddrs));
-              myaddrs = (FAR struct myifaddrs *)myaddrs->addrs.ifa_next;
-
-              if (myaddrs == NULL)
+              if (myaddrs->addrs.ifa_addr != NULL)
                 {
-                  goto err;
+                  FAR struct myifaddrs *prev = myaddrs;
+
+                  /* Yes, allocate the new entry for IPv6 */
+
+                  myaddrs->addrs.ifa_next = lib_zalloc(sizeof(*myaddrs));
+                  myaddrs =
+                    (FAR struct myifaddrs *)myaddrs->addrs.ifa_next;
+
+                  if (myaddrs == NULL)
+                    {
+                      goto err;
+                    }
+
+                  myaddrs->addrs.ifa_name = myaddrs->name;
+                  strlcpy(myaddrs->name, prev->name, IF_NAMESIZE);
+                  myaddrs->addrs.ifa_flags = flags;
+
+                  if (prev->addrs.ifa_data != NULL)
+                    {
+                      memcpy(&myaddrs->hwaddr, &prev->hwaddr,
+                             sizeof(myaddrs->hwaddr));
+                      myaddrs->addrs.ifa_data = &myaddrs->hwaddr;
+                    }
                 }
 
-              myaddrs->addrs.ifa_name = myaddrs->name;
-              strlcpy(myaddrs->name, req.lifr_name, IF_NAMESIZE);
+              myaddrs->addrs.ifa_addr =
+                (FAR struct sockaddr *)&myaddrs->addr;
+              memcpy(&myaddrs->addr, &req.lifr_addr,
+                     sizeof(req.lifr_addr));
+              ((FAR struct sockaddr_in6 *)&myaddrs->addr)->sin6_scope_id =
+                i;
 
-              myaddrs->addrs.ifa_flags = flags;
-            }
+              if (ioctl(sockfd, SIOCGLIFNETMASK, (unsigned long)&req) >= 0)
+                {
+                  myaddrs->addrs.ifa_netmask =
+                         (FAR struct sockaddr *)&myaddrs->netmask;
+                  memcpy(&myaddrs->netmask,
+                         &req.lifr_netmask, sizeof(req.lifr_netmask));
+                }
 
-          myaddrs->addrs.ifa_addr = (FAR struct sockaddr *)&myaddrs->addr;
-          memcpy(&myaddrs->addr, &req.lifr_addr, sizeof(req.lifr_addr));
-          ((struct sockaddr_in6 *)&myaddrs->addr)->sin6_scope_id = i;
-
-          if (ioctl(sockfd, SIOCGLIFNETMASK, (unsigned long)&req) >= 0)
-            {
-              myaddrs->addrs.ifa_netmask =
-                     (FAR struct sockaddr *)&myaddrs->netmask;
-              memcpy(&myaddrs->netmask,
-                     &req.lifr_netmask, sizeof(req.lifr_netmask));
-            }
-
-          if (ioctl(sockfd, SIOCGLIFDSTADDR, (unsigned long)&req) >= 0)
-            {
-              myaddrs->addrs.ifa_dstaddr =
-                     (FAR struct sockaddr *)&myaddrs->dstaddr;
-              memcpy(&myaddrs->dstaddr,
-                     &req.lifr_dstaddr, sizeof(req.lifr_dstaddr));
-            }
-          else if (ioctl(sockfd, SIOCGLIFBRDADDR, (unsigned long)&req) >= 0)
-            {
-              myaddrs->addrs.ifa_broadaddr =
-                     (FAR struct sockaddr *)&myaddrs->broadaddr;
-              memcpy(&myaddrs->broadaddr,
-                     &req.lifr_broadaddr, sizeof(req.lifr_broadaddr));
-            }
-
-          if (ioctl(sockfd, SIOCGIFHWADDR, (unsigned long)&req) >= 0)
-            {
-              myaddrs->addrs.ifa_data = &myaddrs->hwaddr;
-              memcpy(&myaddrs->hwaddr,
-                     &req.lifr_hwaddr, sizeof(req.lifr_hwaddr));
+              if (ioctl(sockfd, SIOCGLIFDSTADDR, (unsigned long)&req) >= 0)
+                {
+                  myaddrs->addrs.ifa_dstaddr =
+                         (FAR struct sockaddr *)&myaddrs->dstaddr;
+                  memcpy(&myaddrs->dstaddr,
+                         &req.lifr_dstaddr, sizeof(req.lifr_dstaddr));
+                }
+              else if (ioctl(sockfd, SIOCGLIFBRDADDR,
+                             (unsigned long)&req) >= 0)
+                {
+                  myaddrs->addrs.ifa_broadaddr =
+                         (FAR struct sockaddr *)&myaddrs->broadaddr;
+                  memcpy(&myaddrs->broadaddr,
+                         &req.lifr_broadaddr, sizeof(req.lifr_broadaddr));
+                }
             }
 
 #  ifdef CONFIG_NETDEV_MAX_IPv6_ADDR
-          if (getmutil_ipv6addr(sockfd, &req, myaddrs) == NULL)
+          myaddrs = getmutil_ipv6addr(sockfd, &req, myaddrs, i);
+          if (myaddrs == NULL)
             {
               goto err;
             }
