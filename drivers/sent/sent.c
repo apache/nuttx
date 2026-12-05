@@ -83,7 +83,6 @@ static const struct file_operations g_sent_fops =
   NULL,       /* write */
   NULL,       /* seek  */
   sent_ioctl, /* ioctl */
-  NULL,       /* mmap */
   NULL,       /* truncate */
   sent_poll,  /* poll  */
 };

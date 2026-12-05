@@ -249,8 +249,10 @@ static int     procfs_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                  bool setup);
 static int     procfs_ioctl(FAR struct file *filep, int cmd,
                  unsigned long arg);
+#ifdef CONFIG_FS_FILEMAP
 static int     procfs_mmap(FAR struct file *filep,
                  FAR struct mm_map_entry_s *map);
+#endif
 
 static int     procfs_dup(FAR const struct file *oldp,
                  FAR struct file *newp);
@@ -299,11 +301,13 @@ const struct mountpt_operations g_procfs_operations =
   procfs_write,      /* write */
   NULL,              /* seek */
   procfs_ioctl,      /* ioctl */
-  procfs_mmap,       /* mmap */
   NULL,              /* truncate */
   procfs_poll,       /* poll */
   NULL,              /* readv */
   NULL,              /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  procfs_mmap,       /* mmap */
+#endif
 
   NULL,              /* sync */
   procfs_dup,        /* dup */
@@ -582,6 +586,7 @@ static int procfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
   return -ENOTTY;
 }
 
+#ifdef CONFIG_FS_FILEMAP
 /****************************************************************************
  * Name: procfs_mmap
  *
@@ -602,6 +607,7 @@ static int procfs_mmap(FAR struct file *filep,
 
   return -ENOTTY;
 }
+#endif
 
 /****************************************************************************
  * Name: procfs_dup
