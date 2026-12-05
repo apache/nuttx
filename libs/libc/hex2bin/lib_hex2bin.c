@@ -106,6 +106,12 @@
 #define RECORD_START_LINADDR   5  /* Start linear address record */
 
 /****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static const char g_hex_digits[] = "0123456789ABCDEF";
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -705,4 +711,98 @@ errout_with_buffers:
 exit_with_buffers:
   lib_free(alloc);
   return ret;
+}
+
+/****************************************************************************
+ * Name: hex_encode
+ *
+ * Description:
+ *   Encode binary data as an uppercase hexadecimal sequence of exactly
+ *   buflen * 2 characters, the casing this library has always used for
+ *   on-disk hex names.  The output is not NUL-terminated; callers that
+ *   need a string must write hex[buflen * 2] themselves.
+ *
+ * Input Parameters:
+ *   buf    - The binary data to encode.
+ *   buflen - The length of the binary data.
+ *   hex    - The output hexadecimal buffer.
+ *   hexlen - The size of the output buffer.
+ *
+ * Returned Value:
+ *   The number of hexadecimal characters written, or zero on failure.  An
+ *   empty input also returns zero and is therefore indistinguishable from
+ *   failure.
+ *
+ ****************************************************************************/
+
+size_t hex_encode(FAR const uint8_t *buf, size_t buflen,
+                  FAR char *hex, size_t hexlen)
+{
+  size_t i;
+
+  /* buflen * 2 wraps around SIZE_MAX for a large enough buflen, which
+   * would let an undersized buffer pass the budget check.
+   */
+
+  if (buflen > SIZE_MAX / 2 || hexlen < buflen * 2)
+    {
+      return 0;
+    }
+
+  for (i = 0; i < buflen; i++)
+    {
+      hex[i * 2]     = g_hex_digits[buf[i] >> 4];
+      hex[i * 2 + 1] = g_hex_digits[buf[i] & 0xf];
+    }
+
+  return buflen * 2;
+}
+
+/****************************************************************************
+ * Name: hex_decode
+ *
+ * Description:
+ *   Decode an even-length hexadecimal string into binary data,
+ *   accepting both letter cases.  The input is validated completely
+ *   before any output byte is written, so failure leaves the output
+ *   buffer unchanged.
+ *
+ * Input Parameters:
+ *   hex    - The hexadecimal string to decode.
+ *   hexlen - The length of the hexadecimal string.
+ *   buf    - The output binary data buffer.
+ *   buflen - The size of the output buffer.
+ *
+ * Returned Value:
+ *   The number of bytes written, or zero on failure.  An empty input also
+ *   returns zero and is therefore indistinguishable from failure.
+ *
+ ****************************************************************************/
+
+size_t hex_decode(FAR const char *hex, size_t hexlen,
+                  FAR uint8_t *buf, size_t buflen)
+{
+  size_t i;
+
+  /* Mirror hex_encode: buflen * 2 must not wrap here either. */
+
+  if (buflen > SIZE_MAX / 2 || (hexlen & 1) != 0 || buflen * 2 < hexlen)
+    {
+      return 0;
+    }
+
+  for (i = 0; i < hexlen; i++)
+    {
+      if (nibble2bin(hex[i]) < 0)
+        {
+          return 0;
+        }
+    }
+
+  for (i = 0; i < hexlen / 2; i++)
+    {
+      buf[i] = (nibble2bin(hex[i * 2]) << 4) | nibble2bin(hex[i * 2 + 1]);
+    }
+
+  return hexlen / 2;
 }

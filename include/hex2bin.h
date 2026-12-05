@@ -154,6 +154,55 @@ int hex2mem(int fd, unsigned long baseaddr, unsigned long endpaddr,
 int fhex2mem(FAR FILE *instream, unsigned long baseaddr,
              unsigned long endpaddr, enum hex2bin_swap_e swap);
 
+/****************************************************************************
+ * Name: hex_encode
+ *
+ * Description:
+ *   Encode binary data as an uppercase hexadecimal sequence of exactly
+ *   buflen * 2 characters, the casing this library has always used for
+ *   on-disk hex names.  The output is not NUL-terminated; callers that
+ *   need a string must write hex[buflen * 2] themselves.
+ *
+ * Input Parameters:
+ *   buf    - The binary data to encode.
+ *   buflen - The length of the binary data.
+ *   hex    - The output hexadecimal buffer.
+ *   hexlen - The size of the output buffer.
+ *
+ * Returned Value:
+ *   The number of hexadecimal characters written, or zero on failure.  An
+ *   empty input also returns zero and is therefore indistinguishable from
+ *   failure.
+ *
+ ****************************************************************************/
+
+size_t hex_encode(FAR const uint8_t *buf, size_t buflen,
+                  FAR char *hex, size_t hexlen);
+
+/****************************************************************************
+ * Name: hex_decode
+ *
+ * Description:
+ *   Decode an even-length hexadecimal string into binary data,
+ *   accepting both letter cases.  The input is validated completely
+ *   before any output byte is written, so failure leaves the output
+ *   buffer unchanged.
+ *
+ * Input Parameters:
+ *   hex    - The hexadecimal string to decode.
+ *   hexlen - The length of the hexadecimal string.
+ *   buf    - The output binary data buffer.
+ *   buflen - The size of the output buffer.
+ *
+ * Returned Value:
+ *   The number of bytes written, or zero on failure.  An empty input also
+ *   returns zero and is therefore indistinguishable from failure.
+ *
+ ****************************************************************************/
+
+size_t hex_decode(FAR const char *hex, size_t hexlen,
+                  FAR uint8_t *buf, size_t buflen);
+
 #ifdef __cplusplus
 }
 #endif
