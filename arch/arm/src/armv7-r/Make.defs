@@ -25,37 +25,18 @@
 include common/Make.defs
 include arm_a_r/Make.defs
 
-# The vector table is the "head" object, i.e., the one that must forced into
-# the link in order to draw in all of the other components
-
-HEAD_ASRC += arm_vectortab.S
-
 # Common assembly language files
 
-CMN_CSRCS += arm_cache.c arm_cpuinfo.c
-CMN_CSRCS += arm_gicv2.c cp15_cacheops.c
+CMN_ASRCS += arm_head.S
 
 # Common C source files
-
-CMN_ASRCS += arm_head.S arm_vectors.S arm_saveusercontext.S
 
 ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_BUILD_PROTECTED)),)
   CMN_CSRCS += arm_mpu.c
 endif
 
-ifeq ($(CONFIG_ARMV7R_L2CC_PL310),y)
-  CMN_CSRCS += arm_l2cc_pl310.c
-endif
-
-ifeq ($(CONFIG_ARCH_FPU),y)
-  CMN_CSRCS += arm_fpucmp.c
-  CMN_ASRCS += arm_fpuconfig.S
-endif
-
 ifeq ($(CONFIG_SMP),y)
   CMN_ASRCS += arm_cpuhead.S
-  CMN_CSRCS += arm_cpustart.c arm_smpcall.c
-  CMN_CSRCS += arm_scu.c
 endif
 
 VPATH += arm_a_r

@@ -246,7 +246,7 @@ __cpu0_start:
 
 	/* Set configured bits */
 
-#ifdef CONFIG_ARMV7R_ALIGNMENT_TRAP
+#ifdef CONFIG_ARM_ALIGNMENT_TRAP
 	/* Alignment abort enable
 	 *
 	 *   SCTLR_A Bit 1:  Strict alignment enabled
@@ -255,7 +255,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_A)
 #endif
 
-#if !defined(CONFIG_ARMV7R_DCACHE_DISABLE) && !defined(CONFIG_SMP)
+#if !defined(CONFIG_ARM_DCACHE_DISABLE) && !defined(CONFIG_SMP)
 	/* Dcache enable
 	 *
 	 *   SCTLR_C    Bit 2:  DCache enable
@@ -264,7 +264,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_C)
 #endif
 
-#ifdef CONFIG_ARMV7R_SCTLR_CCP15BEN
+#ifdef CONFIG_ARM_SCTLR_CCP15BEN
 	/* Enable memory barriers
 	 *
 	 *  SCTLR_CCP15BEN Bit 5: CP15 barrier enable
@@ -273,7 +273,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_CCP15BEN)
 #endif
 
-#if !defined(CONFIG_ARMV7R_ICACHE_DISABLE) && !defined(CONFIG_SMP)
+#if !defined(CONFIG_ARM_ICACHE_DISABLE) && !defined(CONFIG_SMP)
 	/* Icache enable
 	 *
 	 *   SCTLR_I    Bit 12: ICache enable
@@ -291,7 +291,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_V)
 #endif
 
-#ifdef CONFIG_ARMV7R_CACHE_ROUND_ROBIN
+#ifdef CONFIG_ARM_CACHE_ROUND_ROBIN
 	/* Round Robin cache replacement
 	 *
 	 *   SCTLR_RR   Bit 14: Round-robin replacement strategy.
@@ -300,7 +300,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_RR)
 #endif
 
-#ifdef CONFIG_ARMV7R_BACKGROUND_REGION
+#ifdef CONFIG_ARM_BACKGROUND_REGION
 	/* Allow PL1 access to back region when MPU is enabled
 	 *
 	 *  SCTLR_BR Bit 17: Background Region bit
@@ -309,7 +309,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_BR)
 #endif
 
-#ifdef CONFIG_ARMV7R_DIV0_FAULT
+#ifdef CONFIG_ARM_DIV0_FAULT
 	/* Enable divide by zero faults
 	 *
 	 *   SCTLR_DZ Bit 19: Divide by Zero fault enable bit
@@ -318,7 +318,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_DZ)
 #endif
 
-#ifdef CONFIG_ARMV7R_FAST_INTERRUPT
+#ifdef CONFIG_ARM_FAST_INTERRUPT
 	/* Fast interrupts configuration enable bit
 	 *
 	 *   SCTLR_FI Bit 21: Fast interrupts configuration enable bit
@@ -327,7 +327,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_FI)
 #endif
 
-#ifdef CONFIG_ARMV7R_IMPL_VECTORS
+#ifdef CONFIG_ARM_IMPL_VECTORS
 	/* Implementation defined interrupt vectors
 	 *
 	 *   SCTLR_VE Bit 24: Interrupt Vectors Enable bit
@@ -345,7 +345,7 @@ __cpu0_start:
 	orr		r0, r0, #(SCTLR_EE)
 #endif
 
-#ifdef CONFIG_ARMV7R_NONMASKABLE_FIQ
+#ifdef CONFIG_ARM_NONMASKABLE_FIQ
 	/* Non-maskable FIQ support
 	 *
 	 *   SCTLR_NMFI Bit 27: Non-maskable FIQ (NMFI) support
@@ -384,7 +384,7 @@ __cpu0_start:
 	mcr		CP15_ACTLR(r0)			/* Write Auxiliary Control register */
 #endif
 
-#ifndef CONFIG_ARMV7R_MEMINIT
+#ifndef CONFIG_BOOT_SDRAM_DATA
 	/* Initialize .bss and .data ONLY if .bss and .data lie in RAM that is
 	 * ready to use.  Other memory, such as SDRAM, must be initialized before
 	 * it can be used.  arm_boot() will perform that memory initialization and
@@ -397,7 +397,7 @@ __cpu0_start:
 
 	/* Perform early C-level, platform-specific initialization.  Logic
 	 * within arm_boot() must configure SDRAM and call arm_data_initialize()
-	 * if CONFIG_ARMV7R_MEMINIT=y.
+	 * if CONFIG_BOOT_SDRAM_DATA=y.
 	 *
 	 * This function does not return.  It must give control to nx_start()
 	 * at the completion of its initialization.
@@ -483,7 +483,7 @@ arm_data_initialize:
 	cmp		r1, r2
 	blt		3b
 
-#ifndef CONFIG_ARMV7R_DCACHE_DISABLE
+#ifndef CONFIG_ARM_DCACHE_DISABLE
 	/* Flush the copied RAM functions into physical RAM so that will
 	 * be available when fetched into the I-Cache.
 	 *

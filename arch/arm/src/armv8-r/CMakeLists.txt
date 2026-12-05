@@ -20,29 +20,20 @@
 #
 # ##############################################################################
 
-# The vector table
-
-target_sources(nuttx PRIVATE arm_vectortab.S)
-
 # Common C source files
 
-list(APPEND SRCS arm_cache.c arm_cpuinfo.c arm_gicv3.c cp15_cacheops.c)
+list(APPEND SRCS arm_gicv3.c)
 
 # Common assembly language files
 
-list(APPEND SRCS arm_head.S arm_vectors.S arm_saveusercontext.S)
-
-if(CONFIG_ARCH_FPU)
-  list(APPEND SRCS arm_fpucmp.c arm_fpuconfig.S)
-endif()
+list(APPEND SRCS arm_head.S)
 
 if(CONFIG_ARCH_HIPRI_INTERRUPT)
   list(APPEND SRCS arm_dofiq.c)
 endif()
 
 if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpuhead.S arm_cpustart.c)
-  list(APPEND SRCS arm_smpcall.c arm_scu.c)
+  list(APPEND SRCS arm_cpuhead.S)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
