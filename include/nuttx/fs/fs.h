@@ -55,6 +55,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifdef CONFIG_FS_LARGEFILE
+#  define NX_OFF_MAX INT64_MAX
+#else
+#  define NX_OFF_MAX INT32_MAX
+#endif
+
 /* Most internal OS interfaces are not available in the user space in
  * PROTECTED and KERNEL builds.  In that context, the corresponding
  * application interfaces must be used.  The differences between the two
@@ -529,7 +535,7 @@ struct inode
   uint16_t          i_flags;    /* Flags for inode */
   union inode_ops_u u;          /* Inode operations */
   ino_t             i_ino;      /* Inode serial number */
-  size_t            i_size;     /* The size of per inode driver */
+  off_t             i_size;     /* Inode size in bytes */
   mode_t            i_mode;     /* Access mode flags */
 #ifdef CONFIG_PSEUDOFS_ATTRIBUTES
   uid_t             i_owner;    /* Owner */
@@ -666,6 +672,24 @@ int register_driver(FAR const char *path,
 int register_pseudodir(FAR const char *path, mode_t mode);
 
 /****************************************************************************
+ * Name: fs_geometry_size
+ *
+ * Description:
+ *   Return a storage length in bytes, or zero if it cannot fit in off_t.
+ *
+ ****************************************************************************/
+
+static inline off_t fs_geometry_size(blkcnt_t count, uint32_t unit_size)
+{
+  if (unit_size == 0 || count > (blkcnt_t)NX_OFF_MAX / unit_size)
+    {
+      return 0;
+    }
+
+  return (off_t)(count * unit_size);
+}
+
+/****************************************************************************
  * Name: register_driver_with_size
  *
  * Description:
@@ -677,14 +701,14 @@ int register_pseudodir(FAR const char *path, mode_t mode);
  *   fops - The file operations structure
  *   mode - inmode privileges
  *   priv - Private, user data that will be associated with the inode.
- *   size - Size in bytes to assign to the driver
+ *   size - Nonnegative size in bytes to assign to the driver
  *
  * Returned Value:
  *   Zero on success (with the inode point in 'inode'); A negated errno
  *   value is returned on a failure (all error values returned by
  *   inode_reserve):
  *
- *   EINVAL - 'path' is invalid for this operation
+ *   EINVAL - 'path' is invalid or 'size' is negative
  *   EEXIST - An inode already exists at 'path'
  *   ENOMEM - Failed to allocate in-memory resources for the operation
  *
@@ -692,7 +716,7 @@ int register_pseudodir(FAR const char *path, mode_t mode);
 
 int register_driver_with_size(FAR const char *path,
                               FAR const struct file_operations *fops,
-                              mode_t mode, FAR void *priv, size_t size);
+                              mode_t mode, FAR void *priv, off_t size);
 
 /****************************************************************************
  * Name: register_blockdriver

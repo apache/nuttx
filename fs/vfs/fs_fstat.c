@@ -95,7 +95,8 @@ static int proxy_fstat(FAR struct file *filep, FAR struct inode *inode,
           buf->st_mode  = S_IFMTD;
           buf->st_mode |= S_IROTH | S_IRGRP | S_IRUSR;
           buf->st_mode |= S_IWOTH | S_IWGRP | S_IWUSR;
-          buf->st_size  = mtdgeo.neraseblocks * mtdgeo.erasesize;
+          buf->st_size  = fs_geometry_size(mtdgeo.neraseblocks,
+                                           mtdgeo.erasesize);
           ret           = OK;
         }
 #ifndef CONFIG_DISABLE_MOUNTPOINT
@@ -123,9 +124,10 @@ static int proxy_fstat(FAR struct file *filep, FAR struct inode *inode,
               buf->st_mode |= S_IWOTH | S_IWGRP | S_IWUSR;
             }
 
-          if (blkgeo.geo_available)
+          if (blkgeo.geo_available && blkgeo.geo_sectorsize > 0)
             {
-              buf->st_size = blkgeo.geo_nsectors * blkgeo.geo_sectorsize;
+              buf->st_size = fs_geometry_size(blkgeo.geo_nsectors,
+                                              blkgeo.geo_sectorsize);
             }
 
           ret = OK;

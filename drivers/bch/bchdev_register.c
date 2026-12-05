@@ -52,7 +52,9 @@
 int bchdev_register(FAR const char *blkdev, FAR const char *chardev,
                     int oflags)
 {
+  FAR struct bchlib_s *bch;
   FAR void *handle;
+  off_t size;
   int ret;
 
   finfo("blkdev=\"%s\" chardev=\"%s\" oflags=0x%x\n",
@@ -67,9 +69,10 @@ int bchdev_register(FAR const char *blkdev, FAR const char *chardev,
       return ret;
     }
 
-  /* Then setup the character device */
+  bch = handle;
+  size = fs_geometry_size(bch->nsectors, bch->sectsize);
 
-  ret = register_driver(chardev, &g_bch_fops, 0600, handle);
+  ret = register_driver_with_size(chardev, &g_bch_fops, 0600, bch, size);
   if (ret < 0)
     {
       ferr("ERROR: register_driver failed: %d\n", -ret);
