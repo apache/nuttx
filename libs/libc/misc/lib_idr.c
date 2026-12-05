@@ -26,6 +26,7 @@
 
 #include <nuttx/lib/lib.h>
 #include <nuttx/idr.h>
+#include <stdbool.h>
 #include <sys/tree.h>
 
 /****************************************************************************
@@ -46,6 +47,7 @@ struct idr_s
   mutex_t lock;
   unsigned long lastid;
   unsigned long base;
+  bool has_last;
   struct idr_tree_s alloced;
   struct idr_tree_s removed;
 };
@@ -67,7 +69,7 @@ static int idr_compare(FAR struct idr_node_s *node,
     {
       return 0;
     }
-  else if(node->id < root->id)
+  else if (node->id < root->id)
     {
       return -1;
     }
@@ -114,6 +116,11 @@ FAR void *idr_find(FAR struct idr_s *idr, unsigned long id)
   FAR struct idr_node_s *node;
   struct idr_node_s search;
 
+  if (idr == NULL)
+    {
+      return NULL;
+    }
+
   search.id = id;
   nxmutex_lock(&idr->lock);
   node = RB_FIND(idr_tree_s, &idr->alloced, &search);
@@ -135,6 +142,11 @@ FAR void *idr_get_next(FAR struct idr_s *idr, FAR unsigned long *id)
 {
   FAR struct idr_node_s *node;
   struct idr_node_s search;
+
+  if (idr == NULL || id == NULL)
+    {
+      return NULL;
+    }
 
   search.id = *id;
   nxmutex_lock(&idr->lock);
@@ -161,6 +173,11 @@ FAR void *idr_remove(FAR struct idr_s *idr, unsigned long id)
   FAR struct idr_node_s *node;
   struct idr_node_s search;
   FAR void *ptr;
+
+  if (idr == NULL)
+    {
+      return NULL;
+    }
 
   search.id = id;
   nxmutex_lock(&idr->lock);
@@ -200,13 +217,17 @@ int idr_alloc(FAR struct idr_s *idr, FAR void *ptr,
   struct idr_node_s search;
   unsigned long max;
 
-  *result = start;
-
-  if (end < start)
+  if (idr == NULL || result == NULL)
     {
       return -EINVAL;
     }
 
+  if (end > 0 && end <= start)
+    {
+      return -EINVAL;
+    }
+
+  *result = start;
   max = end > 0 ? end - 1 : ULONG_MAX;
   nxmutex_lock(&idr->lock);
 
@@ -221,51 +242,105 @@ int idr_alloc(FAR struct idr_s *idr, FAR void *ptr,
       *result = idr->base;
     }
 
-  /* Check if there are available blocks from the removed tree */
-
-  RB_FOREACH_SAFE(node, idr_tree_s, &idr->removed, temp)
+  if (*result > max)
     {
-      if (node->id >= *result && node->id <= max)
-        {
-          RB_REMOVE(idr_tree_s, &idr->removed, node);
-          node->data = ptr;
-          *result = node->id;
-          RB_INSERT(idr_tree_s, &idr->alloced, node);
-          goto out;
-        }
+      nxmutex_unlock(&idr->lock);
+      return -ENOSPC;
     }
 
-  /* Branch prediction: do we check if the saved lastid is in range?
-   * This can improve performance.
+  /* If the starting ID is already unallocated, use it immediately (reusing
+   * a matching node from the removed tree if one exists).
    */
 
-  if (idr->lastid >= *result && idr->lastid < max)
+  search.id = *result;
+  node = RB_FIND(idr_tree_s, &idr->removed, &search);
+  if (node != NULL)
     {
-      search.id = ++idr->lastid;
+      RB_REMOVE(idr_tree_s, &idr->removed, node);
+      node->data = ptr;
+      RB_INSERT(idr_tree_s, &idr->alloced, node);
+      goto out;
+    }
+
+  temp = RB_FIND(idr_tree_s, &idr->alloced, &search);
+  if (temp == NULL)
+    {
+      goto create;
+    }
+
+  /* Check if there is a removed hole inside the contiguous prefix
+   * [*result, idr->lastid].
+   */
+
+  node = RB_NFIND(idr_tree_s, &idr->removed, &search);
+  if (node != NULL && node->id <= max &&
+      idr->has_last && node->id <= idr->lastid)
+    {
+      RB_REMOVE(idr_tree_s, &idr->removed, node);
+      node->data = ptr;
+      *result = node->id;
+      RB_INSERT(idr_tree_s, &idr->alloced, node);
+      goto out;
+    }
+
+  /* Branch prediction: if sequential allocations up to lastid are still in
+   * range and no removed hole exists below lastid, try lastid + 1.
+   */
+
+  if (idr->has_last && idr->lastid >= *result && idr->lastid < max)
+    {
+      search.id = idr->lastid + 1;
       temp = RB_FIND(idr_tree_s, &idr->alloced, &search);
       if (temp == NULL)
         {
-          /* We can use this value, reduced the traversal search
-           * available id
-           */
-
           *result = search.id;
+          node = RB_FIND(idr_tree_s, &idr->removed, &search);
+          if (node != NULL)
+            {
+              RB_REMOVE(idr_tree_s, &idr->removed, node);
+              node->data = ptr;
+              RB_INSERT(idr_tree_s, &idr->alloced, node);
+              idr->lastid = *result;
+              goto out;
+            }
+
           goto create;
         }
     }
 
-  /* Cache miss, then we need to traverse the tree */
+  /* Cache miss, then we need to traverse the tree without overflowing max */
 
-  for (; *result <= max; (*result)++)
+  for (; ; )
     {
       search.id = *result;
       temp = RB_FIND(idr_tree_s, &idr->alloced, &search);
       if (temp == NULL)
         {
-          /* We found it */
+          node = RB_FIND(idr_tree_s, &idr->removed, &search);
+          if (node != NULL)
+            {
+              RB_REMOVE(idr_tree_s, &idr->removed, node);
+              node->data = ptr;
+              RB_INSERT(idr_tree_s, &idr->alloced, node);
+              if ((!idr->has_last && *result == idr->base) ||
+                  (idr->has_last && *result == idr->lastid + 1))
+                {
+                  idr->lastid   = *result;
+                  idr->has_last = true;
+                }
+
+              goto out;
+            }
 
           goto create;
         }
+
+      if (*result == max)
+        {
+          break;
+        }
+
+      (*result)++;
     }
 
   /* There are no available IDs in this range. */
@@ -274,18 +349,36 @@ int idr_alloc(FAR struct idr_s *idr, FAR void *ptr,
   return -ENOSPC;
 
 create:
-  node = idr_create_node(ptr, *result);
-  if (node == NULL)
+  node = RB_MIN(idr_tree_s, &idr->removed);
+  if (node != NULL)
     {
-      nxmutex_unlock(&idr->lock);
-      return -ENOMEM;
+      RB_REMOVE(idr_tree_s, &idr->removed, node);
+      node->id   = *result;
+      node->data = ptr;
+    }
+  else
+    {
+      node = idr_create_node(ptr, *result);
+      if (node == NULL)
+        {
+          nxmutex_unlock(&idr->lock);
+          return -ENOMEM;
+        }
     }
 
   RB_INSERT(idr_tree_s, &idr->alloced, node);
 
-  /* Update lastid */
+  /* Advance lastid only when *result extends the contiguous prefix from
+   * idr->base.
+   */
 
-  idr->lastid = *result;
+  if ((!idr->has_last && *result == idr->base) ||
+      (idr->has_last && *result == idr->lastid + 1))
+    {
+      idr->lastid   = *result;
+      idr->has_last = true;
+    }
+
 out:
   nxmutex_unlock(&idr->lock);
   return OK;
@@ -320,6 +413,11 @@ void idr_destroy(FAR struct idr_s *idr)
 {
   FAR struct idr_node_s *node;
   FAR struct idr_node_s *temp;
+
+  if (idr == NULL)
+    {
+      return;
+    }
 
   /* Release the space occupied by each node in the RB tree */
 
