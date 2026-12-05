@@ -29,6 +29,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <assert.h>
+#include <errno.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
@@ -37,7 +38,12 @@
 #include "riscv_internal.h"
 #include "riscv_ipi.h"
 #include "riscv_aia.h"
+#include "riscv_plic.h"
 #include "chip.h"
+
+#ifdef CONFIG_PCI
+#  include <nuttx/pci/pci.h>
+#endif
 
 #ifdef CONFIG_RPTUN
 #include "qemu_rv_rptun.h"
@@ -80,52 +86,17 @@ void up_irqinitialize(void)
   /* Disable all global interrupts */
 
 #ifndef CONFIG_ARCH_RV_HAVE_APLIC
-  putreg32(0x0, QEMU_RV_PLIC_ENABLE1);
-  putreg32(0x0, QEMU_RV_PLIC_ENABLE2);
+  riscv_plic_init();
 #else
-  riscv_aplic_disable_irqs(QEMU_RV_APLIC_BASE, QEMU_RV_APLIC_NR_IRQ);
+  riscv_aplic_init();
 #endif
 
   /* Colorize the interrupt stack for debug purposes */
 
 #if defined(CONFIG_STACK_COLORATION) && CONFIG_ARCH_INTERRUPTSTACK > 15
   size_t intstack_size = (CONFIG_ARCH_INTERRUPTSTACK & ~15);
+
   riscv_stack_color(g_intstackalloc, intstack_size);
-#endif
-
-  int id;
-
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-  /* Set default IRQ target hart index to 0 and EIID */
-
-  for (id = 0; id < QEMU_RV_APLIC_NR_IRQ; id++)
-    {
-      riscv_aplic_configure_irq(QEMU_RV_APLIC_BASE, id + 1, 0, id + 1);
-    }
-
-  riscv_aplic_init_msi(QEMU_RV_APLIC_BASE, QEMU_RV_IMSIC_BASE, 0, 3, 0, 0);
-#elif defined(CONFIG_ARCH_RV_HAVE_APLIC)
-  /* Set default IRQ target hart index to 0 and priority */
-
-  for (id = 0; id < QEMU_RV_APLIC_NR_IRQ; id++)
-    {
-      riscv_aplic_configure_irq(QEMU_RV_APLIC_BASE, id + 1,
-                                RISCV_APLIC_DEFAULT_PRIORITY, 0);
-    }
-
-  riscv_aplic_init(QEMU_RV_APLIC_BASE, RISCV_APLIC_ENABLE_IDELIVERY,
-                                       RISCV_APLIC_ENABLE_ITHRESHOLD);
-#else
-  /* Set priority for all global interrupts to 1 (lowest) */
-
-  for (id = 1; id <= 52; id++)
-    {
-      putreg32(1, (uintptr_t)(QEMU_RV_PLIC_PRIORITY + 4 * id));
-    }
-
-  /* Set irq threshold to 0 (permits all global interrupts) */
-
-  putreg32(0, QEMU_RV_PLIC_THRESHOLD);
 #endif
 
   /* Attach the common interrupt handler */
@@ -143,7 +114,13 @@ void up_irqinitialize(void)
 
   riscv_ipi_clear(0);
 
-#ifdef CONFIG_ARCH_RV_USE_IMSIC_IPI
+#ifdef CONFIG_ARCH_RV_IMSIC_IPI
+  /* IMSIC IPI: attach handler to external interrupt path (EIID=1),
+   * and enable the IPI identity in this core's IMSIC.
+   */
+
+  irq_attach(RISCV_IRQ_EXT + RISCV_IMSIC_IPI_ID,
+             riscv_smp_call_handler, NULL);
   riscv_imsic_local_eie_enable(RISCV_IMSIC_IPI_ID);
 #else
   up_enable_irq(RISCV_IRQ_SOFT);
@@ -160,162 +137,31 @@ void up_irqinitialize(void)
 }
 
 /****************************************************************************
- * Name: up_disable_irq
+ * Name: up_get_legacy_irq
  *
  * Description:
- *   Disable the IRQ specified by 'irq'
+ *   Get legacy PCI INTx interrupt number by applying the standard PCI
+ *   swizzle to the platform-defined INTx base IRQ.
  *
  ****************************************************************************/
 
-void up_disable_irq(int irq)
+#ifdef CONFIG_PCI
+int up_get_legacy_irq(uint32_t devfn, uint8_t line, uint8_t pin)
 {
-  int extirq;
+  UNUSED(line);
 
-  if (irq == RISCV_IRQ_SOFT)
+  /* Standard PCI interrupt swizzle (PCI Local Bus Spec 2.2.6):
+   * Each device's INTx pin is rotated by its slot number so that
+   * adjacent slots don't share the same interrupt line.
+   * Formula: irq = base + (slot + pin - 1) % 4
+   */
+
+  if (pin >= PCI_INTERRUPT_INTA && pin <= PCI_INTERRUPT_INTD)
     {
-      /* Read m/sstatus & clear machine software interrupt enable in m/sie */
-
-      CLEAR_CSR(CSR_IE, IE_SIE);
+      return RISCV_IRQ_EXT + QEMU_RV_PCIE_INTX_BASE +
+             (PCI_SLOT(devfn) + pin - 1) % 4;
     }
-  else if (irq == RISCV_IRQ_TIMER)
-    {
-      /* Read m/sstatus & clear timer interrupt enable in m/sie */
 
-      CLEAR_CSR(CSR_IE, IE_TIE);
-    }
-  else if (irq == RISCV_IRQ_EXT)
-    {
-      /* Read m/sstatus & clear external interrupt enable in m/sie */
-
-      CLEAR_CSR(CSR_IE, IE_EIE);
-
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-      /* Set IMSIC irq threshold to 0 (permits all global interrupts) */
-
-      riscv_imsic_csr_write(ISELECT_EITHRESHOLD,
-                            RISCV_IMSIC_DISABLE_EITHRESHOLD);
-
-      /* Enable irq delivery for IMSIC */
-
-      riscv_imsic_csr_write(ISELECT_EIDELIVERY,
-                            RISCV_IMSIC_DISABLE_EIDELIVERY);
-#endif
-    }
-  else if (irq > RISCV_IRQ_EXT)
-    {
-      extirq = irq - RISCV_IRQ_EXT;
-
-      /* Clear enable bit for the irq */
-
-      if (0 <= extirq && extirq <= 63)
-        {
-#ifndef CONFIG_ARCH_RV_HAVE_APLIC
-          modifyreg32(QEMU_RV_PLIC_ENABLE1 + (4 * (extirq / 32)),
-                      1 << (extirq % 32), 0);
-#else
-          riscv_aplic_disable_irq(QEMU_RV_APLIC_BASE, extirq);
-#endif
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-          riscv_imsic_local_eie_disable(extirq);
-#endif
-        }
-      else
-        {
-          PANIC();
-        }
-    }
+  return -ENOTSUP;
 }
-
-/****************************************************************************
- * Name: up_enable_irq
- *
- * Description:
- *   Enable the IRQ specified by 'irq'
- *
- ****************************************************************************/
-
-void up_enable_irq(int irq)
-{
-  int extirq;
-
-  if (irq == RISCV_IRQ_SOFT)
-    {
-      /* Read m/sstatus & set machine software interrupt enable in m/sie */
-
-      SET_CSR(CSR_IE, IE_SIE);
-    }
-  else if (irq == RISCV_IRQ_TIMER)
-    {
-      /* Read m/sstatus & set timer interrupt enable in m/sie */
-
-      SET_CSR(CSR_IE, IE_TIE);
-    }
-  else if (irq == RISCV_IRQ_EXT)
-    {
-      /* Read m/sstatus & set external interrupt enable in m/sie */
-
-      SET_CSR(CSR_IE, IE_EIE);
-
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-      /* Set IMSIC irq threshold to 0 (permits all global interrupts) */
-
-      riscv_imsic_csr_write(ISELECT_EITHRESHOLD,
-                            RISCV_IMSIC_ENABLE_EITHRESHOLD);
-
-      /* Enable irq delivery for IMSIC */
-
-      riscv_imsic_csr_write(ISELECT_EIDELIVERY,
-                            RISCV_IMSIC_ENABLE_EIDELIVERY);
 #endif
-    }
-  else if (irq > RISCV_IRQ_EXT)
-    {
-      extirq = irq - RISCV_IRQ_EXT;
-
-      /* Set enable bit for the irq */
-
-      if (0 <= extirq && extirq <= 63)
-        {
-#ifndef CONFIG_ARCH_RV_HAVE_APLIC
-          modifyreg32(QEMU_RV_PLIC_ENABLE1 + (4 * (extirq / 32)),
-                      0, 1 << (extirq % 32));
-#else
-          riscv_aplic_configure_irq(QEMU_RV_APLIC_BASE, extirq,
-                                    RISCV_APLIC_SOURCECFG_SM_EDGE_RISE,
-                                    up_cpu_index());
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-          riscv_imsic_local_eie_enable(extirq);
-#endif
-          riscv_aplic_enable_irq(QEMU_RV_APLIC_BASE, extirq);
-#endif
-        }
-      else
-        {
-          PANIC();
-        }
-    }
-}
-
-irqstate_t up_irq_enable(void)
-{
-  irqstate_t oldstat;
-
-  /* Enable external interrupts (mie/sie) */
-
-  up_enable_irq(RISCV_IRQ_EXT);
-
-  /* Read and enable global interrupts (M/SIE) in m/sstatus */
-
-  oldstat = READ_AND_SET_CSR(CSR_STATUS, STATUS_IE);
-
-  /* Enable APLIC irq */
-#ifdef CONFIG_ARCH_RV_HAVE_IMSIC
-  modifyreg32(QEMU_RV_APLIC_BASE + RISCV_APLIC_DOMAINCFG, 0x0,
-              RISCV_APLIC_DOMAINCFG_IE | RISCV_APLIC_DOMAINCFG_DM);
-#elif defined(CONFIG_ARCH_RV_HAVE_APLIC)
-  modifyreg32(QEMU_RV_APLIC_BASE + RISCV_APLIC_DOMAINCFG, 0x0,
-              RISCV_APLIC_DOMAINCFG_IE);
-#endif
-
-  return oldstat;
-}

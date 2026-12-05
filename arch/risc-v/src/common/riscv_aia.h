@@ -197,6 +197,12 @@ static inline void riscv_imsic_local_eie_disable(unsigned long base_id)
 
 void riscv_imsic_send_ipi(int cpu);
 
+/* IMSIC PCI MSI */
+
+#ifdef CONFIG_ARCH_RV_IMSIC_PCI
+int riscv_imsic_pci_init(int id_start, int id_count);
+#endif
+
 /* APLIC */
 
 static inline int riscv_aplic_set_delegate(uintptr_t base,
@@ -266,20 +272,7 @@ static inline void riscv_aplic_disable_irqs(uintptr_t base,
  *
  ****************************************************************************/
 
-void riscv_aplic_init(uintptr_t base,
-                      uint32_t idelivery, uint32_t ithreshold);
-
-/****************************************************************************
- * Name: riscv_aplic_init
- *
- * Description:
- *   Init APLIC to msi mode
- *
- ****************************************************************************/
-
-void riscv_aplic_init_msi(uintptr_t base, uint64_t imsic_addr,
-                          uint32_t lhxs, uint32_t lhxw,
-                          uint32_t hhxs, uint32_t hhxw);
+void riscv_aplic_init(void);
 
 #ifdef __cplusplus
 }

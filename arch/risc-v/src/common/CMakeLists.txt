@@ -104,12 +104,24 @@ if(CONFIG_ARCH_RV_ISA_V)
   list(APPEND SRCS riscv_vpu.S)
 endif()
 
+if(CONFIG_ARCH_RV_HAVE_PLIC)
+  list(APPEND SRCS riscv_plic.c)
+endif()
+
 if(CONFIG_ARCH_RV_HAVE_APLIC)
   list(APPEND SRCS riscv_aplic.c)
 endif()
 
+if(CONFIG_ARCH_RV_HAVE_PLIC OR CONFIG_ARCH_RV_HAVE_APLIC)
+  list(APPEND SRCS riscv_irq_dispatch.c)
+endif()
+
 if(CONFIG_ARCH_RV_HAVE_IMSIC)
   list(APPEND SRCS riscv_imsic.c)
+endif()
+
+if(CONFIG_ARCH_RV_IMSIC_PCI)
+  list(APPEND SRCS riscv_imsic_pci.c)
 endif()
 
 if(CONFIG_RISCV_SEMIHOSTING_HOSTFS)

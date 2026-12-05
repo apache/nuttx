@@ -415,11 +415,15 @@ config ARCH_CHIP_QEMU_RV
 	bool "QEMU RV"
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_DPFPU
+	select ARCH_HAVE_HIPRI_INTERRUPT
+	select ARCH_HAVE_IRQPRIO
+	select ARCH_HAVE_IRQTRIGGER
 	select ARCH_HAVE_MULTICPU
 	select ARCH_HAVE_MPU
 	select ARCH_HAVE_RESET
 	select ARCH_MMU_TYPE_SV39 if ARCH_CHIP_QEMU_RV64
 	select ARCH_MMU_TYPE_SV32 if ARCH_CHIP_QEMU_RV32
+	select ARCH_RV_HAVE_PLIC if !ARCH_RV_EXT_AIA
 	select NUTTSBI_LATE_INIT if NUTTSBI
 	select ARCH_HAVE_ADDRENV
 	select ARCH_NEED_ADDRENV_MAPPING
@@ -1015,8 +1019,16 @@ config ARCH_RV_EXT_SSTC
 	default n
 	depends on ARCH_USE_S_MODE
 
+config ARCH_RV_HAVE_PLIC
+	bool
+	---help---
+		Hardware has a standard RISC-V PLIC. Enables compilation
+		of riscv_plic.c which provides riscv_plic_init() and the
+		common up_enable_irq, up_disable_irq, up_irq_enable. The
+		chip must define RISCV_PLIC_BASE in its hardware header.
+
 config ARCH_RV_HAVE_APLIC
-	bool "Enable RISC-V Advanced Platform-Level Interrupt Controller support"
+	bool
 	default n
 	---help---
 		Instead of PLIC, RISC-V also defines Advanced Platform-Level Interrupt
@@ -1053,6 +1065,7 @@ config ARCH_RV_HAVE_CLIC
 config ARCH_RV_EXT_AIA
 	bool "Enable RISC-V SxAIA support"
 	default n
+	select ARCH_RV_HAVE_APLIC
 	---help---
 		Advanced Interrupt Architecture defines necessary features that
 		impact the ISA at a hart. This should not be selected if the
@@ -1061,8 +1074,27 @@ config ARCH_RV_EXT_AIA
 if ARCH_RV_EXT_AIA
 
 config ARCH_RV_HAVE_IMSIC
-	bool "Enable RISC-V AIA Incoming Message Controller support"
+	bool
 	default n
+
+config ARCH_RV_IMSIC_IPI
+	bool "Use IMSIC for inter-processor interrupts"
+	default n
+	depends on ARCH_RV_HAVE_IMSIC && !UP
+	---help---
+		Use IMSIC MSI mechanism for IPI instead of CLINT/ACLINT.
+		When enabled, IPI is sent by writing the IPI identity to the
+		target hart's IMSIC MMIO page, and received via the external
+		interrupt path.
+
+config ARCH_RV_IMSIC_PCI
+	bool "Use IMSIC for PCI MSI"
+	default n
+	depends on ARCH_RV_HAVE_IMSIC && PCI
+	---help---
+		Use IMSIC as the MSI controller for PCI devices. MSI identities
+		are allocated from the range above APLIC wire IRQs and written
+		directly to the IMSIC MMIO page by PCI devices.
 
 endif # ARCH_RV_EXT_AIA
 
