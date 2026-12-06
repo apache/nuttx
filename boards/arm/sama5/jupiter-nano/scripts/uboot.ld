@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/sama5/sama5d2-xult/scripts/uboot.ld
+ * boards/arm/sama5/jupiter-nano/scripts/uboot.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
