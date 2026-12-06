@@ -93,32 +93,51 @@ void up_schedule_sigaction(struct tcb_s *tcb)
 
   tcb->xcp.saved_regs      = tcb->xcp.regs;
 
-  /* Verify that duplicating the context frame will not underflow the
-   * task stack.  The new frame is placed XCPTCONTEXT_SIZE below the
-   * current one; if it drops below the stack allocation, the memcpy
-   * below would write outside the stack.  Only check when the context
-   * was saved on this task's stack: kernel and protected builds keep
-   * the interrupt context on a separate interrupt stack.
+#ifdef CONFIG_ARCH_KERNEL_STACK
+  /* An interrupt in user mode saves the context on the user stack.  That
+   * stack may not be mapped now (a kill() from another process), so build
+   * the trampoline context on the top of the kernel stack.  It is not in
+   * use while the thread runs user code.
    */
 
-  if ((uint32_t)tcb->xcp.regs >= (uint32_t)tcb->stack_alloc_ptr &&
-      (uint32_t)tcb->xcp.regs <
-      (uint32_t)tcb->stack_alloc_ptr + tcb->adj_stack_size &&
-      (uint32_t)tcb->xcp.regs - XCPTCONTEXT_SIZE <
-      (uint32_t)tcb->stack_alloc_ptr)
+  if (tcb->xcp.kstack != NULL &&
+      (tcb->xcp.regs < tcb->xcp.kstack ||
+       tcb->xcp.regs >= tcb->xcp.kstack + ARCH_KERNEL_STACKSIZE / 4))
     {
-      PANIC();
+      tcb->xcp.regs        = tcb->xcp.kstack + ARCH_KERNEL_STACKSIZE / 4 -
+                             XCPTCONTEXT_REGS;
+      memset(tcb->xcp.regs, 0, XCPTCONTEXT_SIZE);
     }
+  else
+#endif
+    {
+      /* Verify that duplicating the context frame will not underflow the
+       * task stack.  The new frame is placed XCPTCONTEXT_SIZE below the
+       * current one; if it drops below the stack allocation, the memcpy
+       * below would write outside the stack.  Only check when the context
+       * was saved on this task's stack: kernel and protected builds keep
+       * the interrupt context on a separate interrupt stack.
+       */
 
-  /* Duplicate the register context.  These will be
-   * restored by the signal trampoline after the signal has been
-   * delivered.
-   */
+      if ((uint32_t)tcb->xcp.regs >= (uint32_t)tcb->stack_alloc_ptr &&
+          (uint32_t)tcb->xcp.regs <
+          (uint32_t)tcb->stack_alloc_ptr + tcb->adj_stack_size &&
+          (uint32_t)tcb->xcp.regs - XCPTCONTEXT_SIZE <
+          (uint32_t)tcb->stack_alloc_ptr)
+        {
+          PANIC();
+        }
 
-  tcb->xcp.regs            = (void *)
-                             ((uint32_t)tcb->xcp.regs -
-                                        XCPTCONTEXT_SIZE);
-  memcpy(tcb->xcp.regs, tcb->xcp.saved_regs, XCPTCONTEXT_SIZE);
+      /* Duplicate the register context.  These will be
+       * restored by the signal trampoline after the signal has been
+       * delivered.
+       */
+
+      tcb->xcp.regs            = (void *)
+                                 ((uint32_t)tcb->xcp.regs -
+                                            XCPTCONTEXT_SIZE);
+      memcpy(tcb->xcp.regs, tcb->xcp.saved_regs, XCPTCONTEXT_SIZE);
+    }
 
   tcb->xcp.regs[REG_SP]    = (uint32_t)tcb->xcp.regs +
                                        XCPTCONTEXT_SIZE;
