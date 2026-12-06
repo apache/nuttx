@@ -184,6 +184,15 @@ static int icmp_delivery_callback(FAR struct icmp_conn_s *conn,
   FAR struct icmp_hdr_s     *icmp = IPBUF(info->iphdrlen);
   uint16_t                   len  = dev->d_len;
 
+#ifdef CONFIG_NET_IGMP_SOCKET
+  /* Raw IPPROTO_IGMP sockets do not receive ICMP packets */
+
+  if (conn->proto != IPPROTO_ICMP)
+    {
+      return 0;
+    }
+#endif
+
   if (icmp_filter(conn->filter, icmp->type) &&
       (icmp->type != ICMP_ECHO_REPLY || conn->id != icmp->id ||
        conn->dev != dev))
