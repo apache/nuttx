@@ -122,6 +122,10 @@
 #define IRQ_TMR1                ( 1 + IRQ_OFFSET1 + IRQ_VIRTUAL)
 #define IRQ_TMR0                ( 0 + IRQ_OFFSET1 + IRQ_VIRTUAL)
 
+/* The syscall exception, see CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION */
+
+#define MIPS_IRQ_SYSCALL        ( 9 + IRQ_OFFSET1 + IRQ_VIRTUAL)
+
 #define NR_IRQS                 (IRQ_OFFSET1 + IRQ_VIRTUAL + 32)
 
 /****************************************************************************

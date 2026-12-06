@@ -166,7 +166,7 @@ void mips_lowputs(const char *str);
 
 /* IRQs */
 
-uint32_t *mips_doirq(int irq, uint32_t *regs);
+uint32_t *mips_doirq(uint32_t *regs);
 
 /* Software interrupt 0 handler */
 
@@ -182,9 +182,12 @@ void mips_sigdeliver(void);
 
 /* IRQs */
 
+void mips_decodeirq(uint32_t *regs);
 bool mips_pending_irq(int irq);
 void mips_clrpend_irq(int irq);
+#ifndef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
 void mips_clrpend_sw0(void);
+#endif
 
 /* DMA */
 
