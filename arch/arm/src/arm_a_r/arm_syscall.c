@@ -379,6 +379,18 @@ uint32_t *arm_syscall(uint32_t *regs)
               if (rtcb->sigdeliver)
                 {
                   usp = rtcb->xcp.saved_regs[REG_SP];
+
+                  /* An interrupt in user mode saved the context just below
+                   * the user SP.  The handler must not overwrite it.  Keep
+                   * the 8-byte alignment of the stack.
+                   */
+
+                  if (rtcb->xcp.saved_regs < rtcb->xcp.kstack ||
+                      rtcb->xcp.saved_regs >= rtcb->xcp.kstack +
+                                              ARCH_KERNEL_STACKSIZE / 4)
+                    {
+                      usp = (uint32_t)rtcb->xcp.saved_regs & ~7;
+                    }
                 }
               else
                 {
