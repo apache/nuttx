@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/sama5/sama5d2-xult/scripts/dramboot.ld
+ * boards/arm/sama5/jupiter-nano/scripts/dramboot.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

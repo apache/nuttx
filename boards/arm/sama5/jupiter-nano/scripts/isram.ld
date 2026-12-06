@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/sama5/sama5d2-xult/scripts/isram.ld
+ * boards/arm/sama5/jupiter-nano/scripts/isram.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

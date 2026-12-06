@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/sama5/sama5d2-xult/scripts/gnu-elf.ld
+ * boards/arm/sama5/jupiter-nano/scripts/gnu-elf.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
