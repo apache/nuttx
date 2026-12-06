@@ -93,20 +93,24 @@ static nl_catd catmap(FAR const char *path)
       return catd;
     }
 
-  if (fstat(fd, &st) >= 0)
+  if (fstat(fd, &st) >= 0 && st.st_size >= (off_t)sizeof(*hdr))
     {
       catd = mmap(NULL, st.st_size, PROT_READ, MAP_SHARED, fd, 0);
       if (catd != MAP_FAILED)
         {
           hdr = (FAR const struct cathdr_s *)catd;
           if (CAT_MAGIC != be32toh(hdr->magic) ||
-              st.st_size != sizeof(*hdr) + be32toh(hdr->size))
+              (size_t)st.st_size != sizeof(*hdr) + be32toh(hdr->size))
             {
               munmap(catd, st.st_size);
               catd = MAP_FAILED;
               set_errno(ENOENT);
             }
         }
+    }
+  else
+    {
+      set_errno(ENOENT);
     }
 
   close(fd);
@@ -117,16 +121,28 @@ static int setcmp(FAR const void *a, FAR const void *b)
 {
   FAR const int *set_id = a;
   FAR const struct catset_s *set = b;
+  uint32_t setno = be32toh(set->setno);
 
-  return *set_id - be32toh(set->setno);
+  if (*set_id < 0 || (uint32_t)*set_id < setno)
+    {
+      return -1;
+    }
+
+  return (uint32_t)*set_id > setno ? 1 : 0;
 }
 
 static int msgcmp(FAR const void *a, FAR const void *b)
 {
   FAR const int *msg_id = a;
   FAR const struct catmsg_s *msg = b;
+  uint32_t msgno = be32toh(msg->msgno);
 
-  return *msg_id - be32toh(msg->msgno);
+  if (*msg_id < 0 || (uint32_t)*msg_id < msgno)
+    {
+      return -1;
+    }
+
+  return (uint32_t)*msg_id > msgno ? 1 : 0;
 }
 
 /****************************************************************************
@@ -181,6 +197,12 @@ nl_catd catopen(FAR const char *name, int oflag)
   FAR const char *z;
   FAR char *buf;
 
+  if (name == NULL || *name == '\0')
+    {
+      set_errno(ENOENT);
+      return MAP_FAILED;
+    }
+
   if (strchr(name, '/'))
     {
       return catmap(name);
@@ -223,45 +245,65 @@ nl_catd catopen(FAR const char *name, int oflag)
 
           if (*p == '%')
             {
-              switch (*++p)
+              if (p + 1 >= z)
                 {
-                  case 'N':
-                    v = name;
-                    l = strlen(v);
-                    break;
+                  v = NULL;
+                }
+              else
+                {
+                  switch (*++p)
+                    {
+                      case 'N':
+                        v = name;
+                        l = strlen(v);
+                        break;
 
-                  case 'L':
-                    v = lang;
-                    l = strlen(v);
-                    break;
+                      case 'L':
+                        v = lang;
+                        l = strlen(v);
+                        break;
 
-                  case 'l':
-                    v = lang;
-                    l = strcspn(v, "_.@");
-                    break;
+                      case 'l':
+                        v = lang;
+                        l = strcspn(v, "_.@");
+                        break;
 
-                  case 't':
-                    v = strchr(lang, '_');
-                    if (v == NULL)
-                      {
-                        v = "\0";
-                      }
+                      case 't':
+                        v = lang + strcspn(lang, "_.@");
+                        if (*v == '_')
+                          {
+                            v++;
+                            l = strcspn(v, ".@");
+                          }
+                        else
+                          {
+                            v = "";
+                            l = 0;
+                          }
+                        break;
 
-                    l = strcspn(++v, ".@");
-                    break;
+                      case 'c':
+                        v = lang + strcspn(lang, ".@");
+                        if (*v == '.')
+                          {
+                            v++;
+                            l = strcspn(v, "@");
+                          }
+                        else
+                          {
+                            v = "UTF-8";
+                            l = 5;
+                          }
+                        break;
 
-                  case 'c':
-                    v = "UTF-8";
-                    l = 5;
-                    break;
+                      case '%':
+                        v = "%";
+                        l = 1;
+                        break;
 
-                  case '%':
-                    v = "%";
-                    l = 1;
-                    break;
-
-                  default:
-                    v = NULL;
+                      default:
+                        v = NULL;
+                    }
                 }
             }
           else
@@ -329,12 +371,22 @@ nl_catd catopen(FAR const char *name, int oflag)
 
 FAR char *catgets(nl_catd catd, int set_id, int msg_id, FAR const char *s)
 {
-  FAR const struct cathdr_s *hdr = (FAR const struct cathdr_s *)catd;
-  FAR const struct catset_s *set = (FAR const struct catset_s *)(hdr + 1);
-  FAR const struct catmsg_s *msg = (FAR const struct catmsg_s *)
-                 ((FAR const char *)(hdr + 1) + be32toh(hdr->msg_offset));
-  FAR const char *string =
-                 ((FAR const char *)(hdr + 1) + be32toh(hdr->txt_offset));
+  FAR const struct cathdr_s *hdr;
+  FAR const struct catset_s *set;
+  FAR const struct catmsg_s *msg;
+  FAR const char *string;
+
+  if (catd == MAP_FAILED || catd == NULL)
+    {
+      set_errno(EBADF);
+      return (FAR char *)s;
+    }
+
+  hdr    = (FAR const struct cathdr_s *)catd;
+  set    = (FAR const struct catset_s *)(hdr + 1);
+  msg    = (FAR const struct catmsg_s *)
+           ((FAR const char *)(hdr + 1) + be32toh(hdr->msg_offset));
+  string = ((FAR const char *)(hdr + 1) + be32toh(hdr->txt_offset));
 
   set = bsearch(&set_id, set, be32toh(hdr->nsets), sizeof(*set), setcmp);
   if (set == NULL)
@@ -370,8 +422,15 @@ FAR char *catgets(nl_catd catd, int set_id, int msg_id, FAR const char *s)
 
 int catclose(nl_catd catd)
 {
-  FAR const struct cathdr_s *hdr = (FAR const struct cathdr_s *)catd;
+  FAR const struct cathdr_s *hdr;
 
+  if (catd == MAP_FAILED || catd == NULL)
+    {
+      set_errno(EBADF);
+      return -1;
+    }
+
+  hdr = (FAR const struct cathdr_s *)catd;
   return munmap(catd, sizeof(*hdr) + be32toh(hdr->size));
 }
 
