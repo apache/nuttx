@@ -62,17 +62,20 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
 {
   FAR struct addrinfo *res;
   struct addrinfo hints;
+  FAR char *canon;
   char port_str[12];
+  int errcode;
   int sock;
   int ret;
 
-  if (!cmd || !ahost)
+  if (!cmd || !ahost || !*ahost)
     {
       set_errno(EINVAL);
       return -1;
     }
 
-  snprintf(port_str, sizeof(port_str), "%d", NTOHS(inport));
+  snprintf(port_str, sizeof(port_str), "%u",
+           (unsigned int)NTOHS((uint16_t)inport));
 
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = af;
@@ -87,8 +90,8 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
 
   if (res->ai_canonname)
     {
-      *ahost = strdup(res->ai_canonname);
-      if (*ahost == NULL)
+      canon = strdup(res->ai_canonname);
+      if (canon == NULL)
         {
           set_errno(ENOMEM);
           goto addr_out;
@@ -96,7 +99,6 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
     }
   else
     {
-      *ahost = NULL;
       set_errno(ENOENT);
       goto addr_out;
     }
@@ -160,13 +162,16 @@ int rexec_af(FAR char **ahost, int inport, FAR const char *user,
       goto conn_out;
     }
 
+  *ahost = canon;
   freeaddrinfo(res);
   return sock;
 
 conn_out:
+  errcode = get_errno();
   close(sock);
+  set_errno(errcode);
 sock_out:
-  lib_free(*ahost);
+  lib_free(canon);
 addr_out:
   freeaddrinfo(res);
   return -1;
