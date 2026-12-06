@@ -1398,6 +1398,15 @@ ostest
 
 The "standard" NuttX ``apps/examples/ostest`` configuration.
 
+ostest_readylist
+----------------
+
+The ``ostest`` configuration with ``CONFIG_SCHED_READYLIST_INDEX``, the
+constant-time ready-to-run list insertion, and ``CONFIG_PRIORITY_PROTECT``.
+``CONFIG_DEBUG_ASSERTIONS`` checks the index against the ready-to-run list
+after every change while ``ostest`` runs.  KASAN and UBSAN are disabled, so
+that the configuration also builds with clang on macOS.
+
 pf_ieee802154
 -------------
 
