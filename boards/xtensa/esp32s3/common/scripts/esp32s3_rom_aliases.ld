@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/xtensa/esp32s3/common/scripts/esp32s3_aliases.ld
+ * boards/xtensa/esp32s3/common/scripts/esp32s3_rom_aliases.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
