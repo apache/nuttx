@@ -435,6 +435,14 @@ int shmget(key_t key, size_t size, int shmflg)
 
   else
     {
+      /* If both IPC_CREAT and IPC_EXCL are set, fail with EEXIST */
+
+      if ((shmflg & (IPC_CREAT | IPC_EXCL)) == (IPC_CREAT | IPC_EXCL))
+        {
+          ret = -EEXIST;
+          goto errout_with_lock;
+        }
+
       /* Remember the shared memory ID */
 
       shmid = ret;
