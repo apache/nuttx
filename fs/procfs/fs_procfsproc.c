@@ -1361,8 +1361,10 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
 {
   FAR struct tcb_s *tcb;
   FAR char *path;
-#if CONFIG_FS_BACKTRACE > 0
-  FAR void *backtrace[CONFIG_FS_BACKTRACE];
+#ifdef CONFIG_FS_BACKTRACE
+  FAR void *backtrace[CONFIG_LIBC_BACKTRACE_DEPTH];
+  FAR void **stack;
+  int depth;
 #endif
   irqstate_t flags;
   size_t remaining;
@@ -1383,7 +1385,7 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
   linesize   = procfs_snprintf(procfile->line, STATUS_LINELEN,
                                "\n%-3s %-7s %-4s %-9s %-14s %s\n",
                                "FD", "OFLAGS", "TYPE", "POS", "PATH",
-#if CONFIG_FS_BACKTRACE > 0
+#ifdef CONFIG_FS_BACKTRACE
                                "BACKTRACE"
 #else
                                ""
@@ -1427,10 +1429,15 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
         }
 
       ret = fdlist_get2(&tcb->group->tg_fdlist, i, &filep, &fdp);
-#if CONFIG_FS_BACKTRACE > 0
+#ifdef CONFIG_FS_BACKTRACE
+      depth = 0;
       if (ret >= 0)
         {
-          memcpy(backtrace, fdp->f_backtrace, sizeof(backtrace));
+          stack = backtrace_get(fdp->f_backtrace, &depth);
+          if (stack != NULL)
+            {
+              memcpy(backtrace, stack, sizeof(FAR void *) * depth);
+            }
         }
 #endif
 
@@ -1452,10 +1459,10 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
                                    (long)filep->f_pos, path);
       if (linesize < STATUS_LINELEN)
         {
-#if CONFIG_FS_BACKTRACE > 0
+#ifdef CONFIG_FS_BACKTRACE
           linesize += backtrace_format(procfile->line + linesize,
                                        STATUS_LINELEN - linesize,
-                                       backtrace, CONFIG_FS_BACKTRACE);
+                                       backtrace, depth);
 #endif
           procfile->line[linesize - 1] = '\n';
         }
