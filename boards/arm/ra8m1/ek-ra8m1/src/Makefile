@@ -1,5 +1,5 @@
 ############################################################################
-# boards/arm/ra8m1/ek_ra8m1/src/Makefile
+# boards/arm/ra8m1/ek-ra8m1/src/Makefile
 #
 # SPDX-License-Identifier: Apache-2.0
 #

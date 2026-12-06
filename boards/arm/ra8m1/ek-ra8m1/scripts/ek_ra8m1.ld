@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/ra8m1/ek_ra8m1/scripts/ek_ra8m1.ld
+ * boards/arm/ra8m1/ek-ra8m1/scripts/ek_ra8m1.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
