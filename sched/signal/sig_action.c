@@ -78,7 +78,7 @@ static inline_function bool is_prealloc_action(FAR sigactq_t *sigact)
  *
  ****************************************************************************/
 
-static void nxsig_alloc_actionblock(void)
+static int nxsig_alloc_actionblock(void)
 {
   FAR sigactq_t *sigact;
   irqstate_t flags;
@@ -87,17 +87,20 @@ static void nxsig_alloc_actionblock(void)
   /* Allocate a block of signal actions */
 
   sigact = kmm_malloc((sizeof(sigactq_t)) * CONFIG_SIG_ALLOC_ACTIONS);
-  if (sigact != NULL)
+  if (sigact == NULL)
     {
-      flags = spin_lock_irqsave(&g_sigspinlock);
-
-      for (i = 0; i < CONFIG_SIG_ALLOC_ACTIONS; i++)
-        {
-          sq_addlast((FAR sq_entry_t *)sigact++, &g_sigfreeaction);
-        }
-
-      spin_unlock_irqrestore(&g_sigspinlock, flags);
+      return -ENOMEM;
     }
+
+  flags = spin_lock_irqsave(&g_sigspinlock);
+
+  for (i = 0; i < CONFIG_SIG_ALLOC_ACTIONS; i++)
+    {
+      sq_addlast((FAR sq_entry_t *)sigact++, &g_sigfreeaction);
+    }
+
+  spin_unlock_irqrestore(&g_sigspinlock, flags);
+  return OK;
 }
 
 /****************************************************************************
@@ -125,7 +128,10 @@ static FAR sigactq_t *nxsig_alloc_action(void)
     {
       /* Add another block of signal actions to the list */
 
-      nxsig_alloc_actionblock();
+      if (nxsig_alloc_actionblock() < 0)
+        {
+          break;
+        }
 
       /* And try again */
 
@@ -541,8 +547,8 @@ int sigaction(int signo, FAR const struct sigaction *act,
  *
  ****************************************************************************/
 
-void nxsig_dupactions(FAR struct task_group_s *group,
-                      FAR struct task_group_s *parent)
+int nxsig_dupactions(FAR struct task_group_s *group,
+                     FAR struct task_group_s *parent)
 {
   FAR sigactq_t *sigact;
   FAR sigactq_t *copy;
@@ -558,6 +564,22 @@ void nxsig_dupactions(FAR struct task_group_s *group,
   for (i = 0; ; i++)
     {
       copy = nxsig_alloc_action();
+      if (copy == NULL)
+        {
+          sq_queue_t list;
+
+          sq_init(&list);
+          flags = spin_lock_irqsave(&group->tg_lock);
+          sq_move(&group->tg_sigactionq, &list);
+          spin_unlock_irqrestore(&group->tg_lock, flags);
+
+          while ((copy = (FAR sigactq_t *)sq_remfirst(&list)) != NULL)
+            {
+              nxsig_release_action(copy);
+            }
+
+          return -ENOMEM;
+        }
 
       flags = spin_lock_irqsave(&parent->tg_lock);
       for (sigact = (FAR sigactq_t *)parent->tg_sigactionq.head, n = 0;
@@ -598,6 +620,8 @@ void nxsig_dupactions(FAR struct task_group_s *group,
   group->tg_flags |= parent->tg_flags & GROUP_FLAG_NOCLDWAIT;
   leave_critical_section(flags);
 #endif
+
+  return OK;
 }
 
 /****************************************************************************
