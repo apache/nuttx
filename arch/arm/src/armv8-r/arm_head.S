@@ -101,7 +101,7 @@
 	.global	_ebss				/* End+1 of .bss in RAM */
 
 	.global _hyp_vector_start
-	.global _sys_vector_start
+	.global _vector_start
 #ifdef CONFIG_BOOT_RUNFROMFLASH
 	.global	_eronly				/* Where .data defaults are stored in FLASH */
 	.global	_sdata				/* Where .data needs to reside in SDRAM */
@@ -223,8 +223,10 @@ __cpu0_start:
 	bl		arm_fpuconfig
 #endif
 
+#ifndef CONFIG_BOOT_SDRAM_DATA
 	/* Initialize .bss and .data assumt that RAM that is ready to use. */
 	bl		arm_data_initialize
+#endif
 
 	/* Platform hook for highest EL */
 	bl		arm_el_init
@@ -344,7 +346,7 @@ arm_data_initialize:
 	cmp		r1, r2
 	blt		3b
 
-#ifndef CONFIG_ARMV8R_DCACHE_DISABLE
+#ifndef CONFIG_ARM_DCACHE_DISABLE
 	/* Flush the copied RAM functions into physical RAM so that will
 	 * be available when fetched into the I-Cache.
 	 *
@@ -381,7 +383,7 @@ arm_data_initialize:
 hsctlr_initialize:
 	mrc		CP15_HSCTLR(r0)		/* Get Hyp System Control Register */
 
-#if !defined(CONFIG_ARMV8R_DCACHE_DISABLE)
+#if !defined(CONFIG_ARM_DCACHE_DISABLE)
 	/* Dcache enable
 	 *
 	 *   SCTLR_C    Bit 2:  DCache enable
@@ -390,7 +392,7 @@ hsctlr_initialize:
 	orr		r0, r0, #(SCTLR_C)
 #endif
 
-#if !defined(CONFIG_ARMV8R_ICACHE_DISABLE)
+#if !defined(CONFIG_ARM_ICACHE_DISABLE)
 	/* Icache enable
 	 *
 	 *   SCTLR_I    Bit 12: ICache enable
@@ -463,7 +465,7 @@ sctlr_initialize:
 
 	/* Set configured bits */
 
-#ifdef CONFIG_ARMV8R_ALIGNMENT_TRAP
+#ifdef CONFIG_ARM_ALIGNMENT_TRAP
 	/* Alignment abort enable
 	 *
 	 *   SCTLR_A Bit 1:  Strict alignment enabled
@@ -472,7 +474,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_A)
 #endif
 
-#if !defined(CONFIG_ARMV8R_DCACHE_DISABLE) && !defined(CONFIG_SMP)
+#if !defined(CONFIG_ARM_DCACHE_DISABLE) && !defined(CONFIG_SMP)
 	/* Dcache enable
 	 *
 	 *   SCTLR_C    Bit 2:  DCache enable
@@ -481,7 +483,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_C)
 #endif
 
-#ifdef CONFIG_ARMV8R_SCTLR_CCP15BEN
+#ifdef CONFIG_ARM_SCTLR_CCP15BEN
 	/* Enable memory barriers
 	 *
 	 *  SCTLR_CCP15BEN Bit 5: CP15 barrier enable
@@ -490,7 +492,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_CCP15BEN)
 #endif
 
-#if !defined(CONFIG_ARMV8R_ICACHE_DISABLE) && !defined(CONFIG_SMP)
+#if !defined(CONFIG_ARM_ICACHE_DISABLE) && !defined(CONFIG_SMP)
 	/* Icache enable
 	 *
 	 *   SCTLR_I    Bit 12: ICache enable
@@ -499,7 +501,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_I)
 #endif
 
-#ifdef CONFIG_ARMV8R_CACHE_ROUND_ROBIN
+#ifdef CONFIG_ARM_CACHE_ROUND_ROBIN
 	/* Round Robin cache replacement
 	 *
 	 *   SCTLR_RR   Bit 14: Round-robin replacement strategy.
@@ -508,7 +510,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_RR)
 #endif
 
-#ifdef CONFIG_ARMV8R_BACKGROUND_REGION
+#ifdef CONFIG_ARM_BACKGROUND_REGION
 	/* Allow PL1 access to back region when MPU is enabled
 	 *
 	 *  SCTLR_BR Bit 17: Background Region bit
@@ -517,7 +519,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_BR)
 #endif
 
-#ifdef CONFIG_ARMV8R_DIV0_FAULT
+#ifdef CONFIG_ARM_DIV0_FAULT
 	/* Enable divide by zero faults
 	 *
 	 *   SCTLR_DZ Bit 19: Divide by Zero fault enable bit
@@ -526,7 +528,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_DZ)
 #endif
 
-#ifdef CONFIG_ARMV8R_FAST_INTERRUPT
+#ifdef CONFIG_ARM_FAST_INTERRUPT
 	/* Fast interrupts configuration enable bit
 	 *
 	 *   SCTLR_FI Bit 21: Fast interrupts configuration enable bit
@@ -544,7 +546,7 @@ sctlr_initialize:
 	orr		r0, r0, #(SCTLR_EE)
 #endif
 
-#ifdef CONFIG_ARMV8R_NONMASKABLE_FIQ
+#ifdef CONFIG_ARM_NONMASKABLE_FIQ
 	/* Non-maskable FIQ support
 	 *
 	 *   SCTLR_NMFI Bit 27: Non-maskable FIQ (NMFI) support
@@ -593,7 +595,7 @@ sctlr_initialize:
 .Lhypvectorstart:
 	.long	_hyp_vector_start
 .Lsysvectorstart:
-	.long	_sys_vector_start
+	.long	_vector_start
 
 #ifdef CONFIG_BOOT_RUNFROMFLASH
 #ifdef __ghs__

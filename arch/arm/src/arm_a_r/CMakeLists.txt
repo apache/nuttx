@@ -20,8 +20,12 @@
 #
 # ##############################################################################
 
+target_sources(nuttx PRIVATE arm_vectortab.S)
+
+set(CSRCS arm_vectors.S arm_saveusercontext.S)
+
 if(CONFIG_ENABLE_ALL_SIGNALS)
-  set(CSRCS arm_schedulesigaction.c arm_sigdeliver.c)
+  list(APPEND CSRCS arm_schedulesigaction.c arm_sigdeliver.c)
 endif()
 
 if(CONFIG_ARCH_HAVE_DEBUG)
@@ -40,6 +44,29 @@ if(CONFIG_ARM_HAVE_PTM)
   list(APPEND CSRCS arm_timer.c)
 endif()
 
+if(CONFIG_ARM_GIC_VERSION EQUAL 2)
+  list(APPEND CSRCS arm_gicv2.c)
+  if(CONFIG_ARM_GICv2M)
+    list(APPEND CSRCS arm_gicv2m.c)
+  endif()
+endif()
+
+if(CONFIG_ARCH_FPU)
+  list(APPEND CSRCS arm_fpucmp.c arm_fpuconfig.S)
+endif()
+
+if(CONFIG_ARCH_HIPRI_INTERRUPT)
+  list(APPEND CSRCS arm_dofiq.c)
+endif()
+
+if(NOT CONFIG_UP)
+  list(APPEND CSRCS arm_scu.c arm_smpcall.c arm_cpustart.c)
+endif()
+
+if(CONFIG_ARM_L2CC_PL310)
+  list(APPEND CSRCS arm_l2cc_pl310.c)
+endif()
+
 list(
   APPEND
   CSRCS
@@ -54,6 +81,9 @@ list(
   arm_allocpage.c
   arm_prefetchabort.c
   arm_gicv2_dump.c
+  arm_cache.c
+  arm_cpuinfo.c
+  cp15_cacheops.c
   arm_perf.c)
 
 target_sources(arch PRIVATE ${CSRCS})

@@ -20,33 +20,13 @@
 #
 # ##############################################################################
 
-# The vector table is the "head" object, i.e., the one that must forced into the
-# link in order to draw in all of the other components
-
-target_sources(nuttx PRIVATE arm_vectortab.S)
-
 # Common assembly language files
 
-list(APPEND SRCS arm_cpuhead.S arm_vectors.S arm_saveusercontext.S)
+list(APPEND SRCS arm_cpuhead.S)
 
 # Common C source files
 
-list(
-  APPEND
-  SRCS
-  arm_cache.c
-  arm_cpuinfo.c
-  arm_gicv2.c
-  arm_mmu.c
-  cp15_cacheops.c)
-
-if(CONFIG_ARM_GICv2M)
-  list(APPEND SRCS arm_gicv2m.c)
-endif()
-
-if(CONFIG_ARMV7A_L2CC_PL310)
-  list(APPEND SRCS arm_l2cc_pl310.c)
-endif()
+list(APPEND SRCS arm_mmu.c)
 
 if(CONFIG_LEGACY_PAGING)
   list(APPEND SRCS arm_pginitialize.c arm_va2pte.c arm_pghead.S)
@@ -85,20 +65,8 @@ if(CONFIG_MM_PGALLOC)
   endif()
 endif()
 
-if(CONFIG_ARCH_FPU)
-  list(APPEND SRCS arm_fpucmp.c arm_fpuconfig.S)
-endif()
-
-if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpustart.c arm_smpcall.c arm_scu.c)
-endif()
-
 if(CONFIG_ARM_PSCI)
   list(APPEND SRCS arm_cpu_psci.c arm_smccc.S)
-endif()
-
-if(CONFIG_ARCH_HIPRI_INTERRUPT)
-  list(APPEND SRCS arm_dofiq.c)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})

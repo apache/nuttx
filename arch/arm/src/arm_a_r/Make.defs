@@ -20,13 +20,27 @@
 #
 ############################################################################
 
+# The vector table is the "head" object, i.e., the one that must forced into
+# the link in order to draw in all of the other components
+
+HEAD_ASRC += arm_vectortab.S
+
 # Common ARM_A_R files
+
+CMN_ASRCS += arm_vectors.S arm_saveusercontext.S
 
 CMN_CSRCS += arm_userfault.c
 CMN_CSRCS += arm_tcbinfo.c arm_doirq.c arm_dataabort.c arm_syscall.c
 CMN_CSRCS += arm_prefetchabort.c arm_cpuidlestack.c arm_initialstate.c
 CMN_CSRCS += arm_undefinedinsn.c arm_allocpage.c arm_perf.c
-CMN_CSRCS += arm_gicv2_dump.c
+CMN_CSRCS += arm_gicv2_dump.c arm_cache.c arm_cpuinfo.c cp15_cacheops.c
+
+ifeq ($(CONFIG_ARM_GIC_VERSION),2)
+  CMN_CSRCS += arm_gicv2.c
+  ifeq ($(CONFIG_ARM_GICv2M),y)
+    CMN_CSRCS += arm_gicv2m.c
+  endif
+endif
 
 ifeq ($(CONFIG_ARM_HAVE_PTM),y)
   CMN_CSRCS += arm_timer.c
@@ -46,6 +60,23 @@ endif
 
 ifeq ($(CONFIG_LEGACY_PAGING),y)
   CMN_CSRCS += arm_checkmapping.c
+endif
+
+ifeq ($(CONFIG_ARCH_HIPRI_INTERRUPT),y)
+  CMN_CSRCS += arm_dofiq.c
+endif
+
+ifeq ($(CONFIG_ARCH_FPU),y)
+  CMN_CSRCS += arm_fpucmp.c
+  CMN_ASRCS += arm_fpuconfig.S
+endif
+
+ifeq ($(CONFIG_ARM_L2CC_PL310),y)
+  CMN_CSRCS += arm_l2cc_pl310.c
+endif
+
+ifneq ($(CONFIG_UP),y)
+  CMN_CSRCS += arm_scu.c arm_smpcall.c arm_cpustart.c
 endif
 
 ifeq ($(CONFIG_ARCH_PERF_EVENTS_USER_ACCESS),y)

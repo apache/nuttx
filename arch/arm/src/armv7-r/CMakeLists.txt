@@ -20,36 +20,18 @@
 #
 # ##############################################################################
 
-# The vector table
-
-target_sources(nuttx PRIVATE arm_vectortab.S)
-
 # Common assembly language files
 
-list(APPEND SRCS arm_head.S arm_vectors.S arm_saveusercontext.S)
+list(APPEND SRCS arm_head.S)
 
 # Common C source files
-
-list(APPEND SRCS arm_cache.c arm_cpuinfo.c cp15_cacheops.c)
-
-if(NOT CONFIG_ARCH_CHIP STREQUAL tms570)
-  list(APPEND SRCS arm_gicv2.c)
-endif()
 
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS arm_mpu.c)
 endif()
 
-if(CONFIG_ARMV7R_L2CC_PL310)
-  list(APPEND SRCS arm_l2cc_pl310.c)
-endif()
-
-if(CONFIG_ARCH_FPU)
-  list(APPEND SRCS arm_fpucmp.c arm_fpuconfig.S)
-endif()
-
 if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpuhead.S arm_cpustart.c arm_smpcall.c arm_scu.c)
+  list(APPEND SRCS arm_cpuhead.S)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
