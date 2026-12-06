@@ -368,6 +368,25 @@ function configure_cmake {
 
     echo "  Enabling $toolchain"
     kconfig-tweak --file $nuttx/build/.config -e $toolchain
+
+    # Update the options that depend on the toolchain, as in the make
+    # flow.  build/CMakeFiles holds the compiler that CMake found at the
+    # first configure: remove it, so that the next configure finds the
+    # compiler of the new toolchain.  Keep build/.config and
+    # build/CMakeCache.txt: CMakeLists.txt makes .config again from the
+    # defconfig when .config is missing or when NUTTX_DEFCONFIG_SAVED in
+    # the cache does not match.
+
+    if ! cmake --build build -t olddefconfig 1>/dev/null; then
+      cmake --build build -t olddefconfig
+      fail=1
+    fi
+
+    rm -rf build/CMakeFiles
+    if ! cmake -B build 1>/dev/null; then
+      cmake -B build
+      fail=1
+    fi
   fi
 
   return $fail
