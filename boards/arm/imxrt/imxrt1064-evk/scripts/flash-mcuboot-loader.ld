@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/imxrt/imxrt1064-evk/scripts/flash.ld
+ * boards/arm/imxrt/imxrt1064-evk/scripts/flash-mcuboot-loader.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
