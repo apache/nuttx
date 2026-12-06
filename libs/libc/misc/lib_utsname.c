@@ -48,6 +48,24 @@
 #include <unistd.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The machine name.  Where Linux gives one name for the CPU of the
+ * architecture, use that name: programs compare the field with it.
+ */
+
+#ifdef CONFIG_ARCH_ARM64
+#  define UTS_MACHINE "aarch64"
+#elif defined(CONFIG_ARCH_RV64)
+#  define UTS_MACHINE "riscv64"
+#elif defined(CONFIG_ARCH_RV32)
+#  define UTS_MACHINE "riscv32"
+#else
+#  define UTS_MACHINE CONFIG_ARCH
+#endif
+
+/****************************************************************************
  * Private Data
  ****************************************************************************/
 
@@ -106,7 +124,7 @@ int uname(FAR struct utsname *name)
 
   strlcpy(name->version,  g_version, sizeof(name->version));
 
-  strlcpy(name->machine,  CONFIG_ARCH, sizeof(name->machine));
+  strlcpy(name->machine,  UTS_MACHINE, sizeof(name->machine));
 
   return ret;
 }
