@@ -63,6 +63,7 @@ Network Support
   sixlowpan.rst
   socketcan.rst
   pkt.rst
+  igmp_raw.rst
   ipfilter.rst
   nat.rst
   bridge.rst
