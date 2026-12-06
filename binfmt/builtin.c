@@ -167,6 +167,9 @@ static int builtin_loadbinary(FAR struct binary_s *binp,
   binp->entrypt   = builtin->main;
   binp->stacksize = builtin->stacksize;
   binp->priority  = builtin->priority;
+#ifdef CONFIG_MM_TASK_HEAP
+  binp->heapsize  = builtin->heapsize;
+#endif
 
   return OK;
 }

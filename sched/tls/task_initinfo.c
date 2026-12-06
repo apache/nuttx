@@ -152,6 +152,10 @@ int task_init_info(FAR struct task_group_s *group)
 #ifdef CONFIG_SYSLOG
       info->ta_syslog_mask = g_syslog_mask;
 #endif
+
+#ifdef CONFIG_MM_TASK_HEAP
+      info->ta_heap = group->tg_heap;
+#endif
     }
 
   return ret;
