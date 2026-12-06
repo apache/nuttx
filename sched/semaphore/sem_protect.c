@@ -76,7 +76,7 @@ int nxsem_protect_wait(FAR sem_t *sem)
         }
 
       sem->saved = rtcb->sched_priority;
-      rtcb->sched_priority = sem->ceiling;
+      nxsched_readylist_setprio(rtcb, sem->ceiling);
     }
 
   return OK;
@@ -135,7 +135,7 @@ void nxsem_protect_post(FAR sem_t *sem)
 
           /* Restore original priority but keep queue position */
 
-          rtcb->sched_priority = sem->saved;
+          nxsched_readylist_setprio(rtcb, sem->saved);
           sem->saved = 0;
           return;
         }
@@ -151,7 +151,7 @@ void nxsem_protect_post(FAR sem_t *sem)
 
           /* Restore original priority but keep queue position */
 
-          this_task()->sched_priority = sem->saved;
+          nxsched_readylist_setprio(this_task(), sem->saved);
         }
       else
         {

@@ -91,7 +91,11 @@ bool nxsched_add_readytorun(FAR struct tcb_s *btcb)
 
   /* Otherwise, add the new task to the ready-to-run task list */
 
+#ifdef CONFIG_SCHED_READYLIST_INDEX
+  else if (nxsched_readylist_insert(btcb))
+#else
   else if (nxsched_add_prioritized(btcb, list_readytorun()))
+#endif
     {
       /* The new btcb was added at the head of the ready-to-run list.  It
        * is now the new active task!

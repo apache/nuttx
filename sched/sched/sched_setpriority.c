@@ -141,7 +141,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
 
           /* Change the task priority */
 
-          tcb->sched_priority = (uint8_t)sched_priority;
+          nxsched_readylist_setprio(tcb, sched_priority);
         }
       else
         {
@@ -161,7 +161,7 @@ static inline void nxsched_running_setpriority(FAR struct tcb_s *tcb,
     {
       /* Change the task priority */
 
-      tcb->sched_priority = (uint8_t)sched_priority;
+      nxsched_readylist_setprio(tcb, sched_priority);
     }
 }
 
