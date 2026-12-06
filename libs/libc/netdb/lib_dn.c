@@ -38,13 +38,14 @@
 static int getoffs(FAR short *offs, FAR const unsigned char *base,
                    FAR const unsigned char *s)
 {
+  int hops = 0;
   int i = 0;
 
   for (; ; )
     {
       while ((*s & 0xc0) != 0)
         {
-          if ((*s & 0xc0) != 0xc0)
+          if ((*s & 0xc0) != 0xc0 || ++hops >= 128)
             {
               return 0;
             }
@@ -57,7 +58,7 @@ static int getoffs(FAR short *offs, FAR const unsigned char *base,
           return i;
         }
 
-      if (s - base >= 0x4000)
+      if (s - base >= 0x4000 || i >= 128)
         {
           return 0;
         }
@@ -156,7 +157,14 @@ int dn_comp(FAR const char *src, FAR unsigned char *dst, int space,
   unsigned char lens[127];
   FAR unsigned char **p = dnptrs;
   FAR const char *end;
-  size_t l = strnlen(src, 255);
+  size_t l;
+
+  if (src == NULL || dst == NULL)
+    {
+      return -1;
+    }
+
+  l = strnlen(src, 255);
 
   if (l > 0 && src[l - 1] == '.')
     {
@@ -252,7 +260,8 @@ int dn_expand(FAR const unsigned char *base, FAR const unsigned char *end,
   int i;
   int j;
 
-  if (p == end || space <= 0)
+  if (base == NULL || end == NULL || src == NULL || dest == NULL ||
+      p < base || p >= end || space <= 0)
     {
       return -1;
     }
@@ -267,7 +276,7 @@ int dn_expand(FAR const unsigned char *base, FAR const unsigned char *end,
 
       if ((*p & 0xc0) != 0)
         {
-          if (p + 1 == end)
+          if ((*p & 0xc0) != 0xc0 || p + 1 == end)
             {
               return -1;
             }
@@ -289,6 +298,11 @@ int dn_expand(FAR const unsigned char *base, FAR const unsigned char *end,
         {
           if (dest != dbegin)
             {
+              if (dest >= dend)
+                {
+                  return -1;
+                }
+
               *dest++ = '.';
             }
 
