@@ -213,13 +213,21 @@ struct sock_intf_s
  * then follow the common prologue fields.
  */
 
+/* TX-ready queue protocol tags stored in struct socket_conn_s::s_txpoll */
+
+#define TXPOLL_NONE         0
+#define TXPOLL_TCP          1
+#define TXPOLL_UDP          2
+
 struct devif_callback_s;  /* Forward reference */
+struct net_driver_s;      /* Forward reference */
 
 struct socket_conn_s
 {
   /* Common prologue of all connection structures. */
 
   dq_entry_t s_node;      /* Supports a doubly linked list */
+  dq_entry_t s_txnode;    /* Node in dev->d_txready */
 
   /* This is a list of connection callbacks.  Each callback represents a
    * thread that is stalled, waiting for a device-specific event.
@@ -227,6 +235,7 @@ struct socket_conn_s
 
   FAR struct devif_callback_s *s_list;
   FAR struct devif_callback_s *s_listtail;
+  FAR struct net_driver_s *s_txdev; /* Device on which s_txnode is queued */
 
   /* This lock protects the connection structure.  It is used to prevent
    * re-entrance into the connection structure while it is being modified.
@@ -254,6 +263,7 @@ struct socket_conn_s
   /* Definitions of 8-bit socket flags */
 
   uint8_t       s_flags;     /* See _SF_* definitions */
+  uint8_t       s_txpoll;    /* Queued TX poll state (TXPOLL_* values) */
 
   /* Definitions of IPv4 TOS and IPv6 Traffic Class */
 

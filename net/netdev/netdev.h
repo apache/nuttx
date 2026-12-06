@@ -332,6 +332,65 @@ void netdev_ipv6_txnotify(FAR const net_ipv6addr_t lipaddr,
 void netdev_txnotify_dev(FAR struct net_driver_s *dev, uint32_t polltype);
 
 /****************************************************************************
+ * Name: netdev_txnotify_enqueue
+ *
+ * Description:
+ *   Enqueue a connection onto the device TX-ready queue without invoking
+ *   d_txavail().  Used when the caller must release locks before calling
+ *   d_txavail().
+ *
+ * Input Parameters:
+ *   dev      - The network device driver state structure.
+ *   sconn    - The socket connection structure with pending TX work.
+ *   polltype - The type of poll to be triggered for the device.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_enqueue(FAR struct net_driver_s *dev,
+                             FAR struct socket_conn_s *sconn,
+                             uint32_t polltype);
+
+/****************************************************************************
+ * Name: netdev_txnotify_conn
+ *
+ * Description:
+ *   Notify the device driver that a specific connection has TX data ready
+ *   to send.
+ *
+ * Input Parameters:
+ *   dev      - The network device driver state structure.
+ *   sconn    - The socket connection structure with pending TX work.
+ *   polltype - The type of poll to be triggered for the device.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_conn(FAR struct net_driver_s *dev,
+                          FAR struct socket_conn_s *sconn,
+                          uint32_t polltype);
+
+/****************************************************************************
+ * Name: netdev_txnotify_cancel
+ *
+ * Description:
+ *   Remove a connection from its device TX-ready queue before freeing it.
+ *
+ * Input Parameters:
+ *   sconn - The socket connection structure being freed.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void netdev_txnotify_cancel(FAR struct socket_conn_s *sconn);
+
+/****************************************************************************
  * Name: netdev_count
  *
  * Description:
