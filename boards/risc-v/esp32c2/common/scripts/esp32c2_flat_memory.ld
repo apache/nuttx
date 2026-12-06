@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/risc-v/esp32c2/scripts/esp32c2_flat_memory.ld
+ * boards/risc-v/esp32c2/common/scripts/esp32c2_flat_memory.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
