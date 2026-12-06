@@ -293,15 +293,30 @@ unsigned long bitmap_find_free_region(FAR unsigned long *bitmap,
                                       unsigned long size,
                                       unsigned long len)
 {
-  unsigned long pos;
+  unsigned long pos = 0;
   unsigned long end;
 
-  for (pos = 0; (end = pos + len) <= size; pos = end)
+  if (len == 0 || len > size)
     {
-      if (!bitmap_allocate_region(bitmap, pos, len))
+      return size;
+    }
+
+  while (pos <= size - len)
+    {
+      pos = find_next_zero_bit(bitmap, size, pos);
+      if (pos > size - len)
         {
+          break;
+        }
+
+      end = find_next_bit(bitmap, pos + len, pos);
+      if (end == pos + len)
+        {
+          bitmap_set(bitmap, pos, len);
           return pos;
         }
+
+      pos = end + 1;
     }
 
   return size;
