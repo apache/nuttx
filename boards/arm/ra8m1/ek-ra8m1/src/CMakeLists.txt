@@ -1,5 +1,5 @@
 # ##############################################################################
-# boards/arm/ra8m1/ek_ra8m1/src/CMakeLists.txt
+# boards/arm/ra8m1/ek-ra8m1/src/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #
