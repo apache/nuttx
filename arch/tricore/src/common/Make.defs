@@ -23,29 +23,29 @@
 HEAD_CSRC += tricore_doirq.c
 
 CMN_CSRCS += tricore_allocateheap.c
+CMN_CSRCS += tricore_boot.c
 CMN_CSRCS += tricore_cache.c
 CMN_CSRCS += tricore_checkstack.c
 CMN_CSRCS += tricore_createstack.c
 CMN_CSRCS += tricore_csa.c
 CMN_CSRCS += tricore_exit.c
+CMN_CSRCS += tricore_fork.c
 CMN_CSRCS += tricore_getintstack.c
 CMN_CSRCS += tricore_idle.c
 CMN_CSRCS += tricore_initialize.c
 CMN_CSRCS += tricore_initialstate.c
 CMN_CSRCS += tricore_irq.c
-CMN_CSRCS += tricore_main.c
 CMN_CSRCS += tricore_nputs.c
 CMN_CSRCS += tricore_perf.c
 CMN_CSRCS += tricore_registerdump.c
 CMN_CSRCS += tricore_releasestack.c
 CMN_CSRCS += tricore_saveusercontext.c
 CMN_CSRCS += tricore_stackframe.c
+CMN_CSRCS += tricore_stm.c
 CMN_CSRCS += tricore_svcall.c
 CMN_CSRCS += tricore_tcbinfo.c
 CMN_CSRCS += tricore_trapcall.c
-CMN_CSRCS += tricore_stm.c
 CMN_CSRCS += tricore_usestack.c
-CMN_CSRCS += tricore_fork.c
 
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
   TRICORE_SUBDIR = tasking
@@ -67,9 +67,9 @@ CMN_CSRCS += tricore_schedulesigaction.c tricore_sigdeliver.c
 endif
 
 ifeq ($(CONFIG_BUILD_PROTECTED)$(CONFIG_BUILD_KERNEL),y)
-  CMN_CSRCS += tricore_task_start.c
   CMN_CSRCS += tricore_pthread_start.c
   CMN_CSRCS += tricore_signal_dispatch.c
+  CMN_CSRCS += tricore_task_start.c
 
   ifeq ($(CONFIG_BUILD_PROTECTED),y)
     CMN_UASRCS += tricore_signal_handler.c

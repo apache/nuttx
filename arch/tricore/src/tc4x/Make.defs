@@ -20,11 +20,12 @@
 #
 ############################################################################
 
-CHIP_CSRCS += tc4x_timerisr.c
-CHIP_CSRCS += tc4x_wdt.c
+CHIP_CSRCS += tc4x_boot.c
 CHIP_CSRCS += tc4x_clockconfig.c
 CHIP_CSRCS += tc4x_gpio.c
 CHIP_CSRCS += tc4x_ram.c
+CHIP_CSRCS += tc4x_timerisr.c
+CHIP_CSRCS += tc4x_wdt.c
 
 include common/aurix/Make.defs
 
