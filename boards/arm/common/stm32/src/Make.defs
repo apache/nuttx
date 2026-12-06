@@ -77,7 +77,9 @@ ifeq ($(CONFIG_LCD_BACKPACK),y)
 endif
 
 ifeq ($(CONFIG_LCD_SSD1306),y)
-  CSRCS += stm32_ssd1306.c
+  ifeq (,$(wildcard $(BOARD_DIR)$(DELIM)src$(DELIM)stm32_ssd1306.c))
+    CSRCS += stm32_ssd1306.c
+  endif
 endif
 
 ifeq ($(CONFIG_RTC_DS1307),y)

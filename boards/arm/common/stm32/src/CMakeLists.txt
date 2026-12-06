@@ -66,7 +66,7 @@ if(CONFIG_LCD_BACKPACK)
   list(APPEND SRCS stm32_lcd_backpack.c)
 endif()
 
-if(CONFIG_LCD_SSD1306)
+if(CONFIG_LCD_SSD1306 AND NOT EXISTS ${NUTTX_BOARD_DIR}/src/stm32_ssd1306.c)
   list(APPEND SRCS stm32_ssd1306.c)
 endif()
 
