@@ -252,6 +252,45 @@ void lockdep_release(FAR mutex_t *mutex)
 }
 
 /****************************************************************************
+ * Name: lockdep_task_exit
+ ****************************************************************************/
+
+void lockdep_task_exit(FAR struct tcb_s *tcb)
+{
+  FAR dq_entry_t *node;
+  irqstate_t flags;
+  bool report;
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  if (dq_empty(&tcb->hold_mutex))
+    {
+      spin_unlock_irqrestore(&g_lockdep_lock, flags);
+      return;
+    }
+
+  g_lockdep_stats.exit_held++;
+  report = !g_lockdep_stats.reported_exit_held;
+  g_lockdep_stats.reported_exit_held = true;
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (report)
+    {
+      lockdep_report(tcb, "thread exits holding mutexes", NULL);
+    }
+
+  /* Unlink them all, so that another thread can take them over */
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  while ((node = dq_peek(&tcb->hold_mutex)) != NULL)
+    {
+      lockdep_unlink(LOCKDEP_MUTEX(node));
+    }
+
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+}
+
+/****************************************************************************
  * Name: lockdep_get_held
  ****************************************************************************/
 
