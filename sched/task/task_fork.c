@@ -476,7 +476,11 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
    * signals.  nxtask_setup_scheduler() copied the signal mask already.
    */
 
-  nxsig_dupactions(child->group, ptcb->group);
+  ret = nxsig_dupactions(child->group, ptcb->group);
+  if (ret < 0)
+    {
+      goto errout_with_tcb;
+    }
 #endif
 
   /* Now we have enough in place that we can join the group */
