@@ -1,0 +1,317 @@
+/****************************************************************************
+ * sched/misc/lockdep.c
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <nuttx/config.h>
+
+#include <inttypes.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+#include <execinfo.h>
+
+#include <nuttx/arch.h>
+#include <nuttx/irq.h>
+#include <nuttx/lockdep.h>
+#include <nuttx/mutex.h>
+#include <nuttx/spinlock.h>
+
+#include "sched/sched.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#define LOCKDEP_MUTEX(n) \
+  ((FAR mutex_t *)((FAR char *)(n) - offsetof(mutex_t, lockdep.node)))
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+/* Locking rule.  A thread's hold_mutex queue and the lockdep_debug_t of the
+ * mutexes in it are changed only with g_lockdep_lock held.  This is needed
+ * because another thread can change them: it destroys a mutex that this
+ * thread holds, or unlocks it, or this thread exits.  The thread that
+ * locks or unlocks its own mutex takes the lock as well, so there is a
+ * single rule.  Without SMP the lock is only irq_save().
+ *
+ * Nothing is printed, and no mutex is taken, with the lock held: the syslog
+ * takes mutexes, which comes back here.  A report copies what it needs
+ * under the lock and prints after it.
+ */
+
+static spinlock_t g_lockdep_lock = SP_UNLOCKED;
+static struct lockdep_stats_s g_lockdep_stats;
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/* Return the TCB to record in, or NULL if this context is not tracked:
+ * interrupt handlers have no thread, and early boot has no task yet.
+ */
+
+static FAR struct tcb_s *lockdep_tcb(void)
+{
+  if (up_interrupt_context())
+    {
+      return NULL;
+    }
+
+  return this_task();
+}
+
+/* Take the mutex out of its holder's queue.  g_lockdep_lock is held. */
+
+static void lockdep_unlink(FAR mutex_t *mutex)
+{
+  FAR struct tcb_s *holder = mutex->lockdep.holder;
+
+  if (holder != NULL)
+    {
+      dq_rem(&mutex->lockdep.node, &holder->hold_mutex);
+      mutex->lockdep.holder = NULL;
+    }
+}
+
+static void lockdep_print_lock(FAR const char *what, FAR const void *lock,
+                               FAR void * const *bt)
+{
+  char buf[BACKTRACE_BUFFER_SIZE(CONFIG_LIBC_MUTEX_BACKTRACE)];
+  int depth;
+
+  for (depth = 0; depth < CONFIG_LIBC_MUTEX_BACKTRACE && bt[depth] != NULL;
+       depth++);
+
+  backtrace_format(buf, sizeof(buf), (FAR void **)bt, depth);
+  syslog(LOG_WARNING, "lockdep:   %s %p locked at: %s\n", what, lock, buf);
+}
+
+/* Print the mutexes held by a thread.  The queue can change while it is
+ * printed, so take one entry at a time, by position.
+ */
+
+static void lockdep_print_held(FAR struct tcb_s *tcb)
+{
+  void *bt[CONFIG_LIBC_MUTEX_BACKTRACE];
+  FAR dq_entry_t *node;
+  FAR mutex_t *mutex;
+  irqstate_t flags;
+  size_t count;
+  int i;
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  count = dq_count(&tcb->hold_mutex);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  syslog(LOG_WARNING, "lockdep: %s (pid %d) holds %zu mutex(es):\n",
+         get_task_name(tcb), tcb->pid, count);
+
+  for (i = 0; ; i++)
+    {
+      char what[16];
+
+      flags = spin_lock_irqsave(&g_lockdep_lock);
+      for (node = dq_peek(&tcb->hold_mutex), count = i;
+           node != NULL && count > 0; node = dq_next(node), count--);
+
+      if (node == NULL)
+        {
+          spin_unlock_irqrestore(&g_lockdep_lock, flags);
+          break;
+        }
+
+      mutex = LOCKDEP_MUTEX(node);
+      memcpy(bt, mutex->backtrace, sizeof(bt));
+      spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+      snprintf(what, sizeof(what), "#%d", i);
+      lockdep_print_lock(what, mutex, bt);
+    }
+}
+
+/* Print a report: what happened, the mutexes held by the thread, and its
+ * stack if the architecture has a backtrace.
+ */
+
+static void lockdep_report(FAR struct tcb_s *tcb, FAR const char *what,
+                           FAR const void *lock)
+{
+  syslog(LOG_WARNING, "lockdep: %s: mutex %p\n", what, lock);
+  lockdep_print_held(tcb);
+  sched_dumpstack(tcb->pid);
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: lockdep_acquired
+ *
+ * Description:
+ *   Add a mutex that the calling thread has just locked to its queue.
+ *
+ ****************************************************************************/
+
+void lockdep_acquired(FAR mutex_t *mutex)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  irqstate_t flags;
+  size_t depth;
+
+  if (tcb == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  /* A node that is still linked is stale, for example the mutex was
+   * unlocked from an interrupt handler: move it to this thread.
+   */
+
+  lockdep_unlink(mutex);
+  dq_addlast(&mutex->lockdep.node, &tcb->hold_mutex);
+  mutex->lockdep.holder = tcb;
+
+  depth = dq_count(&tcb->hold_mutex);
+  if (depth > g_lockdep_stats.max_depth)
+    {
+      g_lockdep_stats.max_depth = depth;
+    }
+
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+}
+
+/****************************************************************************
+ * Name: lockdep_release
+ *
+ * Description:
+ *   Remove a mutex that the calling thread is unlocking.  Mutexes may be
+ *   unlocked in any order, so the node may be in the middle.
+ *
+ ****************************************************************************/
+
+void lockdep_release(FAR mutex_t *mutex)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  irqstate_t flags;
+  bool report = false;
+
+  if (tcb == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  /* The mutex is released in any case, so it leaves the queue of the
+   * thread that held it, if that is not the caller.
+   */
+
+  if (mutex->lockdep.holder != tcb)
+    {
+      g_lockdep_stats.not_held++;
+      report = !g_lockdep_stats.reported_not_held;
+      g_lockdep_stats.reported_not_held = true;
+    }
+
+  lockdep_unlink(mutex);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (report)
+    {
+      lockdep_report(tcb, "unlocking a mutex this thread did not lock",
+                     mutex);
+    }
+}
+
+/****************************************************************************
+ * Name: lockdep_get_held
+ ****************************************************************************/
+
+int lockdep_get_held(FAR const struct mutex_s **held, int nheld)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  FAR dq_entry_t *node;
+  irqstate_t flags;
+  int n = 0;
+
+  if (tcb == NULL)
+    {
+      return 0;
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  dq_for_every(&tcb->hold_mutex, node)
+    {
+      if (n < nheld)
+        {
+          held[n] = LOCKDEP_MUTEX(node);
+        }
+
+      n++;
+    }
+
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+  return n;
+}
+
+/****************************************************************************
+ * Name: lockdep_get_stats
+ ****************************************************************************/
+
+void lockdep_get_stats(FAR struct lockdep_stats_s *stats)
+{
+  irqstate_t flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  *stats = g_lockdep_stats;
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+}
+
+/****************************************************************************
+ * Name: lockdep_dump
+ ****************************************************************************/
+
+void lockdep_dump(void)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  struct lockdep_stats_s stats;
+
+  lockdep_get_stats(&stats);
+
+  syslog(LOG_INFO, "lockdep: max depth %" PRIu32 ", not held %" PRIu32
+         ", exit holding %" PRIu32 ", destroyed held %" PRIu32 "\n",
+         stats.max_depth, stats.not_held, stats.exit_held,
+         stats.destroy_held);
+
+  if (tcb != NULL)
+    {
+      lockdep_print_held(tcb);
+    }
+}
