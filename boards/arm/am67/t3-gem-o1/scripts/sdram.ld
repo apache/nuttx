@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/am67a/t3-gem-o1/scripts/sdram.ld
+ * boards/arm/am67/t3-gem-o1/scripts/sdram.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
