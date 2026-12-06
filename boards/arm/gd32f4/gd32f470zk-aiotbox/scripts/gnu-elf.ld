@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/gd32f4/gd32f470zk-eval/scripts/gnu-elf.ld
+ * boards/arm/gd32f4/gd32f470zk-aiotbox/scripts/gnu-elf.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

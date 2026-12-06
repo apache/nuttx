@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/gd32f4/gd32f450zk-eval/scripts/kernel-space.ld
+ * boards/arm/gd32f4/gd32f450zk-aiotbox/scripts/kernel-space.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
