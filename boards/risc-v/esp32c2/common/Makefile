@@ -1,5 +1,5 @@
 #############################################################################
-# boards/risc-v/esp32c3/common/Makefile
+# boards/risc-v/esp32c2/common/Makefile
 #
 # SPDX-License-Identifier: Apache-2.0
 #
