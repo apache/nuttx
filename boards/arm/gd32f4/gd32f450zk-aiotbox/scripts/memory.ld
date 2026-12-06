@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/gd32f4/gd32f450zk-eval/scripts/memory.ld
+ * boards/arm/gd32f4/gd32f450zk-aiotbox/scripts/memory.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
