@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/risc-v/espressif/common/scripts/esp32c2_sections.ld
+ * boards/risc-v/esp32c2/common/scripts/esp32c2_sections.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
