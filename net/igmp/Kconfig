@@ -41,4 +41,19 @@ config NET_IGMP_CHECKSUMS
 
 if NET_IGMP
 
+config NET_IGMP_SOCKET
+	bool "IPPROTO_IGMP raw socket support"
+	default n
+	depends on NET_ICMP_SOCKET
+	---help---
+		Enable support for raw IPPROTO_IGMP sockets, that is
+		socket(AF_INET, SOCK_RAW, IPPROTO_IGMP).  Such a socket receives
+		a copy of every IGMP packet that is accepted by the host,
+		including the IP header, before the packet is processed by the
+		IGMP protocol.  Sending through the socket is not supported yet.
+
+		These sockets are needed by multicast routing applications.  They
+		share the connection structures of IPPROTO_ICMP sockets, see
+		NET_ICMP_PREALLOC_CONNS.
+
 endif # NET_IGMP
