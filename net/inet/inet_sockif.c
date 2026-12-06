@@ -2536,6 +2536,15 @@ inet_sockif(sa_family_t family, int type, int protocol)
     }
   else
 #endif
+#if defined(HAVE_PFINET_SOCKETS) && defined(CONFIG_NET_IGMP_SOCKET)
+  /* PF_INET, raw IGMP sockets share the ICMP socket interface */
+
+  if (family == PF_INET && type == SOCK_RAW && protocol == IPPROTO_IGMP)
+    {
+      return &g_icmp_sockif;
+    }
+  else
+#endif
 #if defined(HAVE_PFINET6_SOCKETS) && defined(CONFIG_NET_ICMPv6_SOCKET)
   /* PF_INET, ICMP data gram sockets are a special case of raw sockets */
 

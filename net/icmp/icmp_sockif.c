@@ -117,10 +117,12 @@ const struct sock_intf_s g_icmp_sockif =
 
 static int icmp_setup(FAR struct socket *psock)
 {
-  /* SOCK_DGRAM and IPPROTO_ICMP are supported */
+  /* SOCK_DGRAM and IPPROTO_ICMP are supported, and SOCK_RAW with
+   * IPPROTO_IGMP if NET_IGMP_SOCKET is enabled.
+   */
 
-  if ((psock->s_type == SOCK_DGRAM || psock->s_type == SOCK_RAW) &&
-       psock->s_proto == IPPROTO_ICMP)
+  if (((psock->s_type == SOCK_DGRAM || psock->s_type == SOCK_RAW) &&
+       psock->s_proto == IPPROTO_ICMP) || ICMP_IS_IGMP_SOCKET(psock))
     {
       /* Allocate the IPPROTO_ICMP socket connection structure and save in
        * the new socket instance.
@@ -142,6 +144,9 @@ static int icmp_setup(FAR struct socket *psock)
 
       DEBUGASSERT(conn->crefs == 0);
       conn->crefs = 1;
+#ifdef CONFIG_NET_IGMP_SOCKET
+      conn->proto = psock->s_proto;
+#endif
       if (psock->s_type != SOCK_RAW)
         {
           conn->filter = UINT32_MAX;
@@ -327,6 +332,16 @@ static int icmp_getsockopt_internal(FAR struct socket *psock, int option,
         {
           FAR struct icmp_conn_s *conn = psock->s_conn;
 
+#ifdef CONFIG_NET_IGMP_SOCKET
+          /* As on Linux, the filter is only for IPPROTO_ICMP sockets */
+
+          if (conn->proto != IPPROTO_ICMP)
+            {
+              ret = -EOPNOTSUPP;
+              break;
+            }
+#endif
+
           if (*value_len > sizeof(uint32_t))
             {
               *value_len = sizeof(uint32_t);
@@ -443,6 +458,16 @@ static int icmp_setsockopt_internal(FAR struct socket *psock, int option,
       case ICMP_FILTER:
         {
           FAR struct icmp_conn_s *conn = psock->s_conn;
+
+#ifdef CONFIG_NET_IGMP_SOCKET
+          /* As on Linux, the filter is only for IPPROTO_ICMP sockets */
+
+          if (conn->proto != IPPROTO_ICMP)
+            {
+              ret = -EOPNOTSUPP;
+              break;
+            }
+#endif
 
           if (value_len > sizeof(uint32_t))
             {
