@@ -202,6 +202,22 @@ extern "C"
 #endif
 
 /****************************************************************************
+ * Name: mpu_allocregions
+ *
+ * Description:
+ *   Allocate the regions
+ *
+ * Input Parameters:
+ *   nregions - The number of regions to be allocated.
+ *
+ * Returned Value:
+ *   The index of the allocated region.
+ *
+ ****************************************************************************/
+
+unsigned int mpu_allocregions(unsigned int nregions);
+
+/****************************************************************************
  * Name: mpu_allocregion
  *
  * Description:
@@ -215,7 +231,7 @@ extern "C"
  *
  ****************************************************************************/
 
-unsigned int mpu_allocregion(void);
+#define mpu_allocregion() mpu_allocregions(1)
 
 /****************************************************************************
  * Name: mpu_freeregion
@@ -350,6 +366,23 @@ void mpu_dump_region(void);
 
 void mpu_modify_region(unsigned int region, uintptr_t base, size_t size,
                        uint32_t flags);
+
+/****************************************************************************
+ * Name: mpu_modify_regions
+ *
+ * Description:
+ *   Configure multi regions for privileged, strongly ordered memory
+ *
+ * Input Parameters:
+ *   region  - First region number to modify.
+ *   base    - Base address of the region.
+ *   size    - Size of the region.
+ *   flags   - Flags to configure the region.
+ *
+ ****************************************************************************/
+
+void mpu_modify_regions(unsigned int region, uintptr_t base, size_t size,
+                        uint32_t flags);
 
 /****************************************************************************
  * Name: mpu_configure_region
