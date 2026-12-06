@@ -192,6 +192,7 @@ config LIBC_BACKTRACE_LOAD_FACTOR
 
 config LIBC_MUTEX_BACKTRACE
 	int "The depth of mutex backtrace"
+	default 8 if DEBUG_LOCKDEP
 	default 0
 	---help---
 		Config the depth of backtrace, dumping the backtrace of thread which
