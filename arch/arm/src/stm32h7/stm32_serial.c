@@ -1681,7 +1681,7 @@ static void up_set_format(struct uart_dev_s *dev)
   uint32_t brr;
   irqstate_t flags;
 
-  flags = enter_critical_section();
+  flags = spin_lock_irqsave(&priv->lock);
 
   /* Get the original state of UE */
 
@@ -1814,7 +1814,7 @@ static void up_set_format(struct uart_dev_s *dev)
 
   up_serialout(priv, STM32_USART_CR3_OFFSET, regval);
   up_serialout(priv, STM32_USART_CR1_OFFSET, cr1 | cr1_ue);
-  leave_critical_section(flags);
+  spin_unlock_irqrestore(&priv->lock, flags);
 }
 #endif /* CONFIG_SUPPRESS_UART_CONFIG */
 
