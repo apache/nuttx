@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/rp2040/adafruit-kb2040/scripts/adafruit-qt-py-rp2040-flash.ld
+ * boards/arm/rp2040/adafruit-qt-py-rp2040/scripts/adafruit-qt-py-rp2040-flash.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
