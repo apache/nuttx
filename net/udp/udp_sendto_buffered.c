@@ -355,12 +355,24 @@ static int sendto_next_transfer(FAR struct udp_conn_s *conn)
   conn->sndcb->priv  = (FAR void *)conn;
   conn->sndcb->event = sendto_eventhandler;
 
-  /* Notify the device driver of the availability of TX data */
-
-  netdev_txnotify_dev(dev, UDP_POLL);
-
 out:
-  conn_dev_unlock(&conn->sconn, dev);
+
+  /* Release s_lock first but keep d_lock.  d_txavail may synchronously
+   * run devif_poll which acquires udp_conn_list_lock.  The RX path
+   * acquires locks in the opposite order (conn_list_lock -> s_lock),
+   * so calling d_txavail while holding s_lock would create an ABBA
+   * deadlock.  Keeping d_lock ensures d_polltype is updated atomically
+   * with respect to devif_poll which clears it under the same lock.
+   */
+
+  conn_unlock(&conn->sconn);
+
+  if (ret == OK)
+    {
+      netdev_txnotify(dev, UDP_POLL);
+    }
+
+  netdev_unlock(dev);
   conn_lock(&conn->sconn);
 
   return ret;
