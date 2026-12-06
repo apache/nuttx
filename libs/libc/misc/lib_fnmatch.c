@@ -37,6 +37,8 @@
 
 #include <ctype.h>
 #include <fnmatch.h>
+#include <stdbool.h>
+#include <stddef.h>
 #include <string.h>
 
 /****************************************************************************
@@ -72,11 +74,11 @@ static inline int fnmatch_eq(char p, char c, int flags)
  *
  ****************************************************************************/
 
-static inline int fnmatch_range(char first, char last, char c,
-                                int flags)
+static inline int fnmatch_range(unsigned char first, unsigned char last,
+                                unsigned char c, int flags)
 {
-  char lc;
-  char uc;
+  unsigned char lc;
+  unsigned char uc;
 
   if (c >= first && c <= last)
     {
@@ -88,64 +90,193 @@ static inline int fnmatch_range(char first, char last, char c,
       return 0;
     }
 
-  lc = tolower((unsigned char)c);
-  uc = toupper((unsigned char)c);
+  lc = (unsigned char)tolower(c);
+  uc = (unsigned char)toupper(c);
   return (lc >= first && lc <= last) || (uc >= first && uc <= last);
+}
+
+/****************************************************************************
+ * Name: fnmatch_is_leading_period
+ *
+ * Description:
+ *   Return true if string points to a leading '.' that FNM_PERIOD protects
+ *   from wildcard and bracket matching.
+ *
+ ****************************************************************************/
+
+static inline bool fnmatch_is_leading_period(FAR const char *string,
+                                             FAR const char *strstart,
+                                             int flags)
+{
+  if ((flags & FNM_PERIOD) == 0 || *string != '.')
+    {
+      return false;
+    }
+
+  return string == strstart ||
+         ((flags & FNM_PATHNAME) != 0 && *(string - 1) == '/');
+}
+
+/****************************************************************************
+ * Name: fnmatch_bracket
+ *
+ * Description:
+ *   Match a bracket expression starting right after '[' up to patend.
+ *
+ * Returned Value:
+ *   Returns 1 on match, 0 on mismatch, or -1 if '[' is unterminated.
+ *
+ ****************************************************************************/
+
+static int fnmatch_bracket(FAR const char *p, FAR const char *patend,
+                           char c, int flags, FAR const char **next)
+{
+  bool allow_rbracket = true;
+  bool negate = false;
+  bool matched = false;
+
+  if (p < patend && (*p == '!' || *p == '^'))
+    {
+      negate = true;
+      p++;
+    }
+
+  while (p < patend && (allow_rbracket || *p != ']'))
+    {
+      unsigned char first;
+
+      allow_rbracket = false;
+      if (*p == '\\' && (flags & FNM_NOESCAPE) == 0)
+        {
+          if (p + 1 >= patend)
+            {
+              return -1;
+            }
+
+          first = (unsigned char)p[1];
+          p += 2;
+        }
+      else
+        {
+          first = (unsigned char)*p++;
+        }
+
+      if (p < patend && *p == '-' && p + 1 < patend && p[1] != ']')
+        {
+          unsigned char last;
+
+          p++;
+          if (*p == '\\' && (flags & FNM_NOESCAPE) == 0)
+            {
+              if (p + 1 >= patend)
+                {
+                  return -1;
+                }
+
+              last = (unsigned char)p[1];
+              p += 2;
+            }
+          else
+            {
+              last = (unsigned char)*p++;
+            }
+
+          if (fnmatch_range(first, last, (unsigned char)c, flags))
+            {
+              matched = true;
+            }
+        }
+      else if (fnmatch_eq((char)first, c, flags))
+        {
+          matched = true;
+        }
+    }
+
+  if (p >= patend || *p != ']')
+    {
+      return -1;
+    }
+
+  *next = p;
+  return (negate ? !matched : matched) ? 1 : 0;
+}
+
+/****************************************************************************
+ * Name: fnmatch_next_alt
+ *
+ * Description:
+ *   Find the next top-level '|' pattern separator, ignoring escaped '|'
+ *   characters and '|' inside bracket expressions.
+ *
+ ****************************************************************************/
+
+static FAR const char *fnmatch_next_alt(FAR const char *pattern, int flags)
+{
+  bool in_bracket = false;
+  FAR const char *p;
+
+  for (p = pattern; *p != '\0'; p++)
+    {
+      if (*p == '\\' && (flags & FNM_NOESCAPE) == 0 && p[1] != '\0')
+        {
+          p++;
+          continue;
+        }
+
+      if (in_bracket)
+        {
+          if (*p == ']')
+            {
+              in_bracket = false;
+            }
+        }
+      else if (*p == '[')
+        {
+          in_bracket = true;
+          if (p[1] == '!' || p[1] == '^')
+            {
+              p++;
+            }
+
+          if (p[1] == ']')
+            {
+              p++;
+            }
+        }
+      else if (*p == '|')
+        {
+          return p;
+        }
+    }
+
+  return NULL;
 }
 
 /****************************************************************************
  * Name: fnmatch_one
  *
  * Description:
- *   Does all of the work for one '|' delimited pattern
+ *   Does all of the work for one '|' delimited pattern.
  *
  * Returned Value:
- *   Returns 0 (match) or 1 (no-match).
+ *   Returns 0 (match) or FNM_NOMATCH (1).
  *
  ****************************************************************************/
 
-static int fnmatch_one(FAR const char *pattern, int patlen,
-                       FAR const char *string, int flags)
+static int fnmatch_one(FAR const char *pattern, size_t patlen,
+                       FAR const char *string, FAR const char *strstart,
+                       int flags)
 {
+  FAR const char *patend = pattern + patlen;
   FAR const char *p;
-  char first;
-  int pl;
-  int i;
 
-  for (p = pattern; p - pattern < patlen; p++, string++)
+  for (p = pattern; p < patend; p++, string++)
     {
-      if (*p == '?' && *string != '\0')
+      if (*p == '?')
         {
-          continue;
-        }
-
-      /* Match single character from a set:  "[a-zA-Z]" for instance */
-
-      if (*p == '[' && *string != '\0')
-        {
-          /* 'i' tells if a character or a range of the set matches */
-
-          i = 0;
-          p++;
-          while (*p != ']' && *p != '\0')
-            {
-              first = *p++;
-              if (*p == '-' && p[1] != ']' && p[1] != '\0')
-                {
-                  if (fnmatch_range(first, p[1], *string, flags))
-                    {
-                      i = 1;
-                    }
-
-                  p += 2;
-                }
-              else if (fnmatch_eq(first, *string, flags))
-                {
-                  i = 1;
-                }
-            }
-
-          if (i == 0 || *p == '\0')
+          if (*string == '\0' ||
+              ((flags & FNM_PATHNAME) != 0 && *string == '/') ||
+              fnmatch_is_leading_period(string, strstart, flags))
             {
               return FNM_NOMATCH;
             }
@@ -153,36 +284,84 @@ static int fnmatch_one(FAR const char *pattern, int patlen,
           continue;
         }
 
+      /* Match single character from a set: "[a-zA-Z]" or "[!a-z]" */
+
+      if (*p == '[')
+        {
+          FAR const char *next = p;
+          int res;
+
+          if (*string == '\0')
+            {
+              return FNM_NOMATCH;
+            }
+
+          res = fnmatch_bracket(p + 1, patend, *string, flags, &next);
+          if (res >= 0)
+            {
+              if (res == 0 ||
+                  ((flags & FNM_PATHNAME) != 0 && *string == '/') ||
+                  fnmatch_is_leading_period(string, strstart, flags))
+                {
+                  return FNM_NOMATCH;
+                }
+
+              p = next;
+              continue;
+            }
+        }
+
       if (*p == '*')
         {
-          p++;
-          if (*p == '*')
-            {
-              /* Double-wildcard matches anything. */
+          size_t remain;
+          size_t i;
 
+          while (p < patend && *p == '*')
+            {
               p++;
-              i = strlen(string);
+            }
+
+          if (fnmatch_is_leading_period(string, strstart, flags))
+            {
+              return FNM_NOMATCH;
+            }
+
+          if ((flags & FNM_PATHNAME) != 0)
+            {
+              i = strcspn(string, "/");
             }
           else
             {
-              /* Single-wildcard matches anything but slash. */
-
-              i = strcspn(string, "/");
+              i = strlen(string);
             }
 
-          pl = patlen - (p - pattern);
-          for (; i >= 0; i--)
+          remain = (size_t)(patend - p);
+          for (; ; i--)
             {
-              if (fnmatch_one(p, pl, &string[i], flags) == 0)
+              if (fnmatch_one(p, remain, &string[i], strstart, flags) == 0)
                 {
                   return 0;
+                }
+
+              if (i == 0)
+                {
+                  break;
                 }
             }
 
           return FNM_NOMATCH;
         }
 
-      if (!fnmatch_eq(*p, *string, flags))
+      if (*p == '\\' && (flags & FNM_NOESCAPE) == 0)
+        {
+          p++;
+          if (p >= patend)
+            {
+              return FNM_NOMATCH;
+            }
+        }
+
+      if (*string == '\0' || !fnmatch_eq(*p, *string, flags))
         {
           return FNM_NOMATCH;
         }
@@ -209,15 +388,14 @@ static int fnmatch_one(FAR const char *pattern, int patlen,
  * Description:
  *   Simple shell-style filename pattern matcher originally written by
  *   Jef Poskanzer and extended by Ken Pettit.  This pattern matcher handles
- *   '?', '*', '**', sets like [a-zA-z], and multiple  patterns separated
- *   by '|'.
+ *   '?', '*', '**', sets like [a-zA-Z] and [!a-z], backslash escaping,
+ *   and multiple patterns separated by '|'.
  *
- *   Of the flags, it handles FNM_CASEFOLD (upper and lower case are the
- *   same) and FNM_LEADING_DIR (the pattern can match the string up to a
- *   '/').
+ *   Handles FNM_PATHNAME, FNM_PERIOD, FNM_NOESCAPE, FNM_CASEFOLD, and
+ *   FNM_LEADING_DIR.
  *
  * Returned Value:
- *   Returns 0 (match) or 1 (no-match).
+ *   Returns 0 (match) or FNM_NOMATCH (1).
  *
  ****************************************************************************/
 
@@ -227,13 +405,15 @@ int fnmatch(FAR const char *pattern, const char *string, int flags)
 
   for (; ; )
     {
-      or = strchr(pattern, '|');
+      or = fnmatch_next_alt(pattern, flags);
       if (or == NULL)
         {
-          return fnmatch_one(pattern, strlen(pattern), string, flags);
+          return fnmatch_one(pattern, strlen(pattern), string, string,
+                             flags);
         }
 
-      if (fnmatch_one(pattern, or - pattern, string, flags) == 0)
+      if (fnmatch_one(pattern, (size_t)(or - pattern), string, string,
+                      flags) == 0)
         {
           return 0;
         }
