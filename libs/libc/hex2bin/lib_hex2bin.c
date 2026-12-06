@@ -72,7 +72,7 @@
 #define RECORD_ASCSIZE(n)      (HEADER_ASCSIZE + TRAILER_SIZE + 2*(n))
 #define MAXRECORD_ASCSIZE      RECORD_ASCSIZE(MAXDATA_BINSIZE)
 #define MINRECORD_ASCSIZE      RECORD_ASCSIZE(0)
-#define LINE_ALLOC             MAXRECORD_ASCSIZE
+#define LINE_ALLOC             (MAXRECORD_ASCSIZE + 1)
 
 /* Binary record sizes */
 
@@ -264,7 +264,7 @@ static int readstream(FAR struct lib_instream_s *instream,
 
   /* Then read, verify, and buffer until the end of line is encountered */
 
-  while (!lib_stream_eof(ch) && nbytes < (MAXRECORD_ASCSIZE - 1))
+  while (!lib_stream_eof(ch))
     {
       if (ch == '\n' || ch == '\r')
         {
@@ -276,6 +276,11 @@ static int readstream(FAR struct lib_instream_s *instream,
 
       else if (isxdigit(ch))
         {
+          if (nbytes >= MAXRECORD_ASCSIZE)
+            {
+              break;
+            }
+
           *line++ = ch;
           nbytes++;
         }
@@ -411,7 +416,7 @@ int hex2bin(FAR struct lib_instream_s *instream,
   bin  = &alloc[LINE_ALLOC];
 
   extension = 0;
-  expected = 0;
+  expected = baseaddr;
   lineno = 0;
 
   /* Read and process the HEX input stream stream until the end of file
@@ -557,7 +562,7 @@ int hex2bin(FAR struct lib_instream_s *instream,
               endaddr = address + bytecount;
 
               if (address < baseaddr ||
-                  (endpaddr != 0 && endaddr >= endpaddr))
+                  (endpaddr != 0 && endaddr > endpaddr))
                 {
                   lerr("Line %d ERROR: Extended address %08lx is out of "
                        "range\n",
@@ -622,7 +627,7 @@ int hex2bin(FAR struct lib_instream_s *instream,
              */
 
             if (bytecount != 2 || address16 != 0 ||
-                bin[DATA_BINNDX + 1] != 0)
+                (bin[DATA_BINNDX + 1] & 0x0f) != 0)
               {
                 lerr("Line %u ERROR: Invalid segment address\n", lineno);
                 lerr("  bytecount=%d address=%04x segment=%02x%02x\n",
@@ -631,7 +636,8 @@ int hex2bin(FAR struct lib_instream_s *instream,
                 goto errout_with_einval;
               }
 
-            extension = (unsigned long)bin[DATA_BINNDX] << 12;
+            extension = (((unsigned long)bin[DATA_BINNDX] << 8) |
+                         (unsigned long)bin[DATA_BINNDX + 1]) << 4;
             break;
 
           case RECORD_START_SEGADDR: /* Start segment address record */
@@ -641,6 +647,11 @@ int hex2bin(FAR struct lib_instream_s *instream,
              * count is 04, the first two bytes are the CS value, the
              * latter two are the IP value.
              */
+
+            if (bytecount != 4 || address16 != 0)
+              {
+                goto errout_with_einval;
+              }
 
             break;
 
@@ -675,10 +686,15 @@ int hex2bin(FAR struct lib_instream_s *instream,
              * register of the 80386 and higher CPU.
              */
 
+            if (bytecount != 4 || address16 != 0)
+              {
+                goto errout_with_einval;
+              }
+
             break;
 
           default:
-            break;
+            goto errout_with_einval;
         }
     }
 
