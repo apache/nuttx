@@ -590,6 +590,11 @@ static int tiva_adc_ioctl(struct adc_dev_s *dev, int cmd, unsigned long arg)
           uint8_t sse             = (uint8_t) arg;
           int32_t buf[8];
 
+          if (arg >= SSE_PER_ADC)
+            {
+              return -EINVAL;
+            }
+
           /* Get exclusive access to the driver data structure */
 
           ret = tiva_adc_lock(priv, sse);
@@ -980,7 +985,19 @@ int tiva_adc_initialize(const char *devpath, struct tiva_adc_cfg_s *cfg,
 
 int tiva_adc_lock(struct tiva_adc_s *priv, int sse)
 {
-  struct tiva_adc_sse_s *s = g_sses[SSE_IDX(priv->devno, sse)];
+  struct tiva_adc_sse_s *s;
+
+  if (priv == NULL || priv->devno >= ADC_PER_CHIP ||
+      sse < 0 || sse >= SSE_PER_ADC)
+    {
+      return -EINVAL;
+    }
+
+  s = g_sses[SSE_IDX(priv->devno, sse)];
+  if (s == NULL)
+    {
+      return -ENODEV;
+    }
 
   ainfo("Locking...\n");
   return nxmutex_lock(&s->lock);
@@ -996,7 +1013,20 @@ int tiva_adc_lock(struct tiva_adc_s *priv, int sse)
 
 void tiva_adc_unlock(struct tiva_adc_s *priv, int sse)
 {
-  struct tiva_adc_sse_s *s = g_sses[SSE_IDX(priv->devno, sse)];
+  struct tiva_adc_sse_s *s;
+
+  if (priv == NULL || priv->devno >= ADC_PER_CHIP ||
+      sse < 0 || sse >= SSE_PER_ADC)
+    {
+      return;
+    }
+
+  s = g_sses[SSE_IDX(priv->devno, sse)];
+  if (s == NULL)
+    {
+      return;
+    }
+
   ainfo("Unlocking\n");
   nxmutex_unlock(&s->lock);
 }
