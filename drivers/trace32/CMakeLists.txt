@@ -1,5 +1,5 @@
 # ##############################################################################
-# drivers/segger/CMakeLists.txt
+# drivers/trace32/CMakeLists.txt
 #
 # SPDX-License-Identifier: Apache-2.0
 #
