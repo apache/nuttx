@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/nrf53/nrf5340-audio-dk/scripts/flash_net.ld
+ * boards/arm/nrf53/nrf5340-audio-dk/scripts/flash_app.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
