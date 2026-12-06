@@ -147,7 +147,6 @@ static const struct file_operations g_uart_rpmsg_fops =
   uart_rpmsg_write,
   NULL,               /* seek */
   uart_rpmsg_ioctl,
-  NULL,               /* mmap */
   NULL,               /* truncate */
   uart_rpmsg_poll,
 };

@@ -182,7 +182,6 @@ static const struct file_operations g_sx1301_fops =
   sx1301_write,   /* write */
   NULL,           /* seek */
   sx1301_ioctl,   /* ioctl */
-  NULL,           /* mmap */
   NULL,           /* truncate */
   NULL            /* poll */
 };

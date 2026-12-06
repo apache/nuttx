@@ -110,7 +110,6 @@ static const struct file_operations g_uart_ram_fops =
   uart_ram_write,
   NULL,               /* seek */
   uart_ram_ioctl,
-  NULL,               /* mmap */
   NULL,               /* truncate */
   uart_ram_poll,
 };

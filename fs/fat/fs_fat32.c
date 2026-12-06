@@ -201,7 +201,6 @@ const struct mountpt_operations g_fat_operations =
 #endif
   fat_seek,          /* seek */
   fat_ioctl,         /* ioctl */
-  NULL,              /* mmap */
 #ifdef CONFIG_FS_FAT_READONLY
   NULL,              /* truncate */
 #else
@@ -210,6 +209,9 @@ const struct mountpt_operations g_fat_operations =
   NULL,              /* poll */
   NULL,              /* readv */
   NULL,              /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  NULL,              /* mmap */
+#endif
 
   fat_sync,          /* sync */
   fat_dup,           /* dup */
