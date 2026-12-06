@@ -64,6 +64,7 @@ Network Support
   socketcan.rst
   pkt.rst
   ipfilter.rst
+  ipforward_mcast.rst
   nat.rst
   bridge.rst
   netdev.rst

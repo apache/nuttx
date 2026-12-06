@@ -47,6 +47,7 @@
 #include <nuttx/net/netdev.h>
 #include <nuttx/net/radiodev.h>
 #include <nuttx/net/bridge.h>
+#include <nuttx/net/netfwd_mcast.h>
 #include <nuttx/net/vlan.h>
 
 #ifdef CONFIG_NET_6LOWPAN
@@ -86,6 +87,7 @@
 #include "devif/devif.h"
 #include "igmp/igmp.h"
 #include "icmpv6/icmpv6.h"
+#include "netforward/netforward.h"
 #include "route/route.h"
 #include "netlink/netlink.h"
 #include "utils/utils.h"
@@ -2109,6 +2111,15 @@ int psock_vioctl(FAR struct socket *psock, int cmd, va_list ap)
     }
 #endif
 
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  /* Check for a multicast forwarding table command */
+
+  if (ret == -ENOTTY)
+    {
+      ret = netfwd_mcast_ioctl(cmd, arg);
+    }
+#endif
+
 #ifdef HAVE_IEEE802154_IOCTL
   /* Check for a IEEE802.15.4 network device IOCTL command */
 
@@ -2249,6 +2260,12 @@ int netdev_ifdown(FAR struct net_driver_s *dev)
               /* Mark the interface as down */
 
               dev->d_flags &= ~(IFF_UP | IFF_RUNNING);
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+              /* Stop forwarding multicast packets through this device */
+
+              netfwd_mcast_ifdown(dev);
+#endif
 
               /* Update the driver status */
 

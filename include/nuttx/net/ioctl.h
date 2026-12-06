@@ -164,6 +164,15 @@
 #define SIOCGIFVLAN        _SIOC(0x0043)  /* Get VLAN interface */
 #define SIOCSIFVLAN        _SIOC(0x0044)  /* Set VLAN interface */
 
+/* Multicast forwarding table ***********************************************/
+
+#define SIOCADDMCFWD       _SIOC(0x0049)  /* Add an egress interface to the
+                                           * forwarding entry of a multicast
+                                           * group */
+#define SIOCDELMCFWD       _SIOC(0x004A)  /* Remove an egress interface from
+                                           * the forwarding entry of a
+                                           * multicast group */
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
