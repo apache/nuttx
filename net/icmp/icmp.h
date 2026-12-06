@@ -172,6 +172,29 @@ extern const struct sock_intf_s g_icmp_sockif;
 void icmp_input(FAR struct net_driver_s *dev);
 
 /****************************************************************************
+ * Name: icmp_igmp_deliver
+ *
+ * Description:
+ *   Copy a received IGMP packet, with its IP header, to every raw
+ *   IPPROTO_IGMP socket.  The packet in the device buffer is not changed.
+ *
+ * Input Parameters:
+ *   dev - The device driver structure containing the received IGMP
+ *         packet
+ *
+ * Returned Value:
+ *   None
+ *
+ * Assumptions:
+ *   The network is locked.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_IGMP_SOCKET
+void icmp_igmp_deliver(FAR struct net_driver_s *dev);
+#endif
+
+/****************************************************************************
  * Name: icmp_alloc
  *
  * Description:
