@@ -1,5 +1,5 @@
 # ##############################################################################
-# arch/tricore/src/cmake/ToolchainGnuc.cmake
+# arch/tricore/src/cmake/gcc.cmake
 #
 # SPDX-License-Identifier: Apache-2.0
 #

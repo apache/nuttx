@@ -1,5 +1,5 @@
 # ##############################################################################
-# arch/tricore/src/cmake/ToolchainTasking.cmake
+# arch/tricore/src/cmake/tasking.cmake
 #
 # SPDX-License-Identifier: Apache-2.0
 #
