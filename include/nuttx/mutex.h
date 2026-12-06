@@ -30,6 +30,7 @@
 #include <assert.h>
 #include <stdint.h>
 
+#include <nuttx/lockdep.h>
 #include <nuttx/semaphore.h>
 
 /****************************************************************************
@@ -50,6 +51,9 @@ struct mutex_s
   sem_t sem;
 #if CONFIG_LIBC_MUTEX_BACKTRACE > 0
   FAR void *backtrace[CONFIG_LIBC_MUTEX_BACKTRACE];
+#endif
+#ifdef CONFIG_DEBUG_LOCKDEP
+  lockdep_debug_t lockdep;
 #endif
 };
 
@@ -91,6 +95,31 @@ extern "C"
 void nxmutex_add_backtrace(FAR mutex_t *mutex);
 #else
 #  define nxmutex_add_backtrace(mutex)
+#endif
+
+/****************************************************************************
+ * Name: lockdep_acquired, lockdep_release, lockdep_destroy
+ *
+ * Description:
+ *   Record that the calling thread locked, unlocked or destroyed a mutex
+ *   (CONFIG_DEBUG_LOCKDEP).  lockdep_acquired() must be called after
+ *   nxmutex_add_backtrace(), which records where the mutex was locked.
+ *   Only kernel code is tracked.
+ *
+ * Parameters:
+ *   mutex - mutex descriptor.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_DEBUG_LOCKDEP) && \
+    (defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__))
+void lockdep_acquired(FAR mutex_t *mutex);
+void lockdep_release(FAR mutex_t *mutex);
+void lockdep_destroy(FAR mutex_t *mutex);
+#else
+#  define lockdep_acquired(mutex)
+#  define lockdep_release(mutex)
+#  define lockdep_destroy(mutex)
 #endif
 
 /****************************************************************************
@@ -473,6 +502,7 @@ static inline_function uint8_t nxmutex_is_locked(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_destroy(FAR mutex_t *mutex)
 {
+  lockdep_destroy(mutex);
   return nxsem_destroy(&mutex->sem);
 }
 
@@ -508,6 +538,7 @@ static inline_function int nxmutex_lock(FAR mutex_t *mutex)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex);
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -548,6 +579,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
   if (ret >= 0)
     {
       nxmutex_add_backtrace(mutex);
+      lockdep_acquired(mutex);
     }
 
   return ret;
@@ -575,6 +607,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_unlock(FAR mutex_t *mutex)
 {
+  lockdep_release(mutex);
   return nxsem_post(&mutex->sem);
 }
 
