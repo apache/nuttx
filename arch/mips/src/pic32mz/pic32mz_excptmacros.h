@@ -59,7 +59,6 @@
  *
  * my_exception:
  * EXCPT_PROLOGUE t0 - Save registers on stack, enable nested interrupts
- * move a0, sp       - Pass register save structure as the parameter 1
  * USE_INTSTACK t0, t1, t2, t3 - Switch to the interrupt stack
  * jal handler       - Handle the exception IN=old regs OUT=new regs
  * di                - Disable interrupts
@@ -86,7 +85,9 @@
  *   Register state is saved on the stack; All registers are available for
  *   usage except sp and k1:
  *
- *   - sp points the beginning of the register save area
+ *   - sp points to the o32 argument save area of the C handler, right
+ *     below the register save area
+ *   - a0 points to the register save area
  *   - k1 holds the value of the STATUS register
  *
  *   The following registers are modified: k0, k1, sp, a0
@@ -117,16 +118,17 @@
   srl k0, k0, CP0_CAUSE_IP_SHIFT
 
   /* Create the register context stack frame large enough to hold the entire
-   * register save array.
+   * register save array, with the o32 argument save area of the C handler
+   * below it.
    */
 
-  addiu sp, sp, -XCPTCONTEXT_SIZE
+  addiu sp, sp, -(XCPTCONTEXT_ARGSIZE + XCPTCONTEXT_SIZE)
 
   /* Save the EPC and STATUS in the register context array */
 
-  sw k1, REG_EPC(sp)
+  sw k1, (XCPTCONTEXT_ARGSIZE + REG_EPC)(sp)
   mfc0 k1, MIPS32_CP0_STATUS
-  sw k1, REG_STATUS(sp)
+  sw k1, (XCPTCONTEXT_ARGSIZE + REG_STATUS)(sp)
 
   /* Then insert pending interrupt level as the current mask level in the CP0
    * status register.
@@ -153,68 +155,69 @@
   mfc0 k1, MIPS32_CP0_STATUS
 
   /* Create the register context stack frame large enough to hold the entire
-   * register save array.
+   * register save array, with the o32 argument save area of the C handler
+   * below it.
    */
 
-  addiu sp, sp, -XCPTCONTEXT_SIZE
+  addiu sp, sp, -(XCPTCONTEXT_ARGSIZE + XCPTCONTEXT_SIZE)
 
   /* Save the EPC and STATUS in the register context array */
 
-  sw k0, REG_EPC(sp)
-  sw k1, REG_STATUS(sp)
+  sw k0, (XCPTCONTEXT_ARGSIZE + REG_EPC)(sp)
+  sw k1, (XCPTCONTEXT_ARGSIZE + REG_STATUS)(sp)
 #endif
 
   /* Save floating point registers */
 
   mfhi k0
-  sw k0, REG_MFHI(sp)
+  sw k0, (XCPTCONTEXT_ARGSIZE + REG_MFHI)(sp)
   mflo k0
-  sw k0, REG_MFLO(sp)
+  sw k0, (XCPTCONTEXT_ARGSIZE + REG_MFLO)(sp)
 
   /* Save general purpose registers */
 
   /* $1: at_reg, assembler temporary */
 
-  sw $1, REG_AT(sp)
+  sw $1, (XCPTCONTEXT_ARGSIZE + REG_AT)(sp)
 
   /* $2-$3 = v0-v1: Return value registers */
 
-  sw v0, REG_V0(sp)
-  sw v1, REG_V1(sp)
+  sw v0, (XCPTCONTEXT_ARGSIZE + REG_V0)(sp)
+  sw v1, (XCPTCONTEXT_ARGSIZE + REG_V1)(sp)
 
   /* $4-$7 = a0-a3: Argument registers */
 
-  sw a0, REG_A0(sp)
-  sw a1, REG_A1(sp)
-  sw a2, REG_A2(sp)
-  sw a3, REG_A3(sp)
+  sw a0, (XCPTCONTEXT_ARGSIZE + REG_A0)(sp)
+  sw a1, (XCPTCONTEXT_ARGSIZE + REG_A1)(sp)
+  sw a2, (XCPTCONTEXT_ARGSIZE + REG_A2)(sp)
+  sw a3, (XCPTCONTEXT_ARGSIZE + REG_A3)(sp)
 
   /* $8-$15 = t0-t7: Volatile registers */
 
-  sw t0, REG_T0(sp)
-  sw t1, REG_T1(sp)
-  sw t2, REG_T2(sp)
-  sw t3, REG_T3(sp)
-  sw t4, REG_T4(sp)
-  sw t5, REG_T5(sp)
-  sw t6, REG_T6(sp)
-  sw t7, REG_T7(sp)
+  sw t0, (XCPTCONTEXT_ARGSIZE + REG_T0)(sp)
+  sw t1, (XCPTCONTEXT_ARGSIZE + REG_T1)(sp)
+  sw t2, (XCPTCONTEXT_ARGSIZE + REG_T2)(sp)
+  sw t3, (XCPTCONTEXT_ARGSIZE + REG_T3)(sp)
+  sw t4, (XCPTCONTEXT_ARGSIZE + REG_T4)(sp)
+  sw t5, (XCPTCONTEXT_ARGSIZE + REG_T5)(sp)
+  sw t6, (XCPTCONTEXT_ARGSIZE + REG_T6)(sp)
+  sw t7, (XCPTCONTEXT_ARGSIZE + REG_T7)(sp)
 
   /* $16-$23 = s0-s7: Static registers */
 
-  sw s0, REG_S0(sp)
-  sw s1, REG_S1(sp)
-  sw s2, REG_S2(sp)
-  sw s3, REG_S3(sp)
-  sw s4, REG_S4(sp)
-  sw s5, REG_S5(sp)
-  sw s6, REG_S6(sp)
-  sw s7, REG_S7(sp)
+  sw s0, (XCPTCONTEXT_ARGSIZE + REG_S0)(sp)
+  sw s1, (XCPTCONTEXT_ARGSIZE + REG_S1)(sp)
+  sw s2, (XCPTCONTEXT_ARGSIZE + REG_S2)(sp)
+  sw s3, (XCPTCONTEXT_ARGSIZE + REG_S3)(sp)
+  sw s4, (XCPTCONTEXT_ARGSIZE + REG_S4)(sp)
+  sw s5, (XCPTCONTEXT_ARGSIZE + REG_S5)(sp)
+  sw s6, (XCPTCONTEXT_ARGSIZE + REG_S6)(sp)
+  sw s7, (XCPTCONTEXT_ARGSIZE + REG_S7)(sp)
 
   /* $24-25 = t8-t9: More Volatile registers */
 
-  sw t8, REG_T8(sp)
-  sw t9, REG_T9(sp)
+  sw t8, (XCPTCONTEXT_ARGSIZE + REG_T8)(sp)
+  sw t9, (XCPTCONTEXT_ARGSIZE + REG_T9)(sp)
 
   /* $26-$27 = ko-k1: Reserved for use in exception handers.  These do
    * not need to be saved.
@@ -224,23 +227,27 @@
    */
 
 #ifdef MIPS32_SAVE_GP
-  sw gp, REG_GP(sp)
+  sw gp, (XCPTCONTEXT_ARGSIZE + REG_GP)(sp)
 #endif
 
   /* $30 = either s8 or fp:  Depends if a frame pointer is used or not */
 
-  sw s8, REG_S8(sp)
+  sw s8, (XCPTCONTEXT_ARGSIZE + REG_S8)(sp)
 
   /* $31 = ra: Return address */
 
-  sw ra, REG_RA(sp)
+  sw ra, (XCPTCONTEXT_ARGSIZE + REG_RA)(sp)
 
   /* $29 = sp:  The value of the stack pointer on return from the exception.
    *  a0 is used as a temporary
    */
 
-  addiu \tmp, sp, XCPTCONTEXT_SIZE
-  sw \tmp, REG_SP(sp)
+  addiu \tmp, sp, XCPTCONTEXT_ARGSIZE + XCPTCONTEXT_SIZE
+  sw \tmp, (XCPTCONTEXT_ARGSIZE + REG_SP)(sp)
+
+  /* Pass the register save area to the C handler */
+
+  addiu a0, sp, XCPTCONTEXT_ARGSIZE
   .endm
 
 /****************************************************************************
@@ -369,9 +376,9 @@
  *   All interrupts should still be disabled.
  *
  * At completion:
- *   If the nesting level is 0, then (1) the user stack pointer is saved at
- *   the base of the interrupt stack and sp points to the interrupt stack.
- *   The values of tmp1, tmp2, tmp3, and sp have been altered
+ *   If the nesting level is 0, then sp points to the o32 argument save
+ *   area at the top of the interrupt stack.  The values of tmp1, tmp2,
+ *   and sp have been altered
  *
  ****************************************************************************/
 
@@ -390,14 +397,11 @@
   nop
 #endif
 
-  /* Use the interrupt stack, pushing the user stack pointer onto the
-   * interrupt stack first.
+  /* Use the interrupt stack.  The interrupted sp is in the register
+   * save area, where EXCPT_EPILOGUE restores it from.
    */
 
-  la \tmp3, g_intstackbase
-  lw \tmp4, (\tmp3)
-  sw sp, (\tmp4)
-  move sp, \tmp4
+  la sp, g_intstacktop - XCPTCONTEXT_ARGSIZE
 
 #ifdef CONFIG_PIC32MZ_NESTED_INTERRUPTS
 1:

@@ -93,14 +93,18 @@ static void dispatch_syscall(void)
  *
  * Description:
  *   This is software interrupt 0 exception handler that performs context
- *   switching and manages system calls
+ *   switching and manages system calls.  With
+ *   CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION it is attached to the syscall
+ *   exception, MIPS_IRQ_SYSCALL, instead.
  *
  ****************************************************************************/
 
 int mips_swint0(int irq, void *context, void *arg)
 {
   uint32_t *regs = (uint32_t *)context;
+#ifndef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
   uint32_t cause;
+#endif
 
   DEBUGASSERT(regs && regs == up_current_regs());
 
@@ -286,6 +290,7 @@ int mips_swint0(int irq, void *context, void *arg)
     }
 #endif
 
+#ifndef CONFIG_MIPS32_USE_SYSCALL_INSTRUCTION
   /* Clear the pending software interrupt 0 */
 
   mips_clrpend_sw0();
@@ -295,6 +300,7 @@ int mips_swint0(int irq, void *context, void *arg)
   cause  = cp0_getcause();
   cause &= ~CP0_CAUSE_IP0;
   cp0_putcause(cause);
+#endif
 
   return OK;
 }

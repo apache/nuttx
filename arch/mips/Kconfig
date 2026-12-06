@@ -97,6 +97,12 @@ config ARCH_MIPS_XBURST1
 	bool
 	default n
 
+config ARCH_MIPS_24K
+	bool
+	default n
+	---help---
+		MIPS 24K family core (MIPS32 Release 2).
+
 config ARCH_HAVE_EIC
 	bool
 	default n
