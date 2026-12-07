@@ -182,6 +182,7 @@ static int icmp_delivery_callback(FAR struct icmp_conn_s *conn,
   FAR struct icmp_deliver_s *info = arg;
   FAR struct net_driver_s   *dev  = info->dev;
   FAR struct icmp_hdr_s     *icmp = IPBUF(info->iphdrlen);
+  uint16_t                   len  = dev->d_len;
 
   if (icmp_filter(conn->filter, icmp->type) &&
       (icmp->type != ICMP_ECHO_REPLY || conn->id != icmp->id ||
@@ -197,6 +198,12 @@ static int icmp_delivery_callback(FAR struct icmp_conn_s *conn,
       icmp_datahandler(dev, conn, info->iphdrlen);
     }
 
+  /* A receiver that was waiting marks the packet as consumed by setting
+   * d_len to zero.  Restore the length, so that the next socket and the
+   * ICMP protocol still get the whole packet.
+   */
+
+  dev->d_len = len;
   return 0;
 }
 
