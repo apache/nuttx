@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <wchar.h>
+#include <errno.h>
 
 /****************************************************************************
  * Public Functions
@@ -68,53 +69,64 @@
 size_t mbsnrtowcs(FAR wchar_t *dst, FAR const char **src, size_t nms,
                   size_t len, FAR mbstate_t *ps)
 {
-  FAR const char *s = *src;
+  static mbstate_t state;
+  FAR const char *s;
   FAR wchar_t *ws = dst;
+  wchar_t dummy;
   size_t cnt = 0;
   size_t l;
 
+  if (src == NULL || *src == NULL)
+    {
+      set_errno(EINVAL);
+      return (size_t)-1;
+    }
+
+  if (ps == NULL)
+    {
+      ps = &state;
+    }
+
+  s = *src;
   if (dst == NULL)
     {
       len = SIZE_MAX;
     }
 
-  if (s != NULL)
+  while (len > 0 && nms > 0)
     {
-      while (len > 0 && nms > 0)
+      l = mbrtowc(ws != NULL ? ws : &dummy, s, nms, ps);
+      if ((ssize_t)l <= 0)
         {
-          l = mbrtowc(ws, s, nms, ps);
-          if ((ssize_t)l <= 0)
+          if (l == (size_t)-2)
             {
-              if ((ssize_t)l == -2)
-                {
-                  /* if the input buffer ends with an incomplete character
-                   * stops at the end of the input buffer.
-                   */
+              /* If the input buffer ends with an incomplete multibyte
+               * character, stop at the end of the input buffer.
+               */
 
-                  s += nms;
-                }
-              else if (l == 0)
-                {
-                  s = NULL;
-                }
-              else
-                {
-                  cnt = l;
-                }
-
-              break;
+              s += nms;
+            }
+          else if (l == 0)
+            {
+              s = NULL;
+            }
+          else
+            {
+              cnt = (size_t)-1;
             }
 
-          s += l;
-          nms -= l;
-          if (ws != NULL)
-            {
-              ws++;
-            }
-
-          len--;
-          cnt++;
+          break;
         }
+
+      s += l;
+      nms -= l;
+      if (ws != NULL)
+        {
+          ws++;
+        }
+
+      len--;
+      cnt++;
     }
 
   if (dst != NULL)

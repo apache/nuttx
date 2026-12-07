@@ -27,6 +27,7 @@
 #include <wchar.h>
 #include <string.h>
 #include <limits.h>
+#include <errno.h>
 
 /****************************************************************************
  * Public Functions
@@ -69,9 +70,22 @@
 size_t wcsnrtombs(FAR char *dst, FAR const wchar_t **src, size_t nwc,
                   size_t len, FAR mbstate_t *ps)
 {
-  FAR const wchar_t *ws = *src;
+  static mbstate_t state;
+  FAR const wchar_t *ws;
   size_t cnt = 0;
 
+  if (src == NULL || *src == NULL)
+    {
+      set_errno(EINVAL);
+      return (size_t)-1;
+    }
+
+  if (ps == NULL)
+    {
+      ps = &state;
+    }
+
+  ws = *src;
   if (dst == NULL)
     {
       len = 0;
@@ -84,14 +98,24 @@ size_t wcsnrtombs(FAR char *dst, FAR const wchar_t **src, size_t nwc,
 
       if (*ws == 0)
         {
+          if (dst != NULL)
+            {
+              if (len == 0)
+                {
+                  break;
+                }
+
+              *dst = '\0';
+            }
+
           ws = NULL;
           break;
         }
 
       res = wcrtomb(len < MB_LEN_MAX ? tmp : dst, *ws, ps);
-      if ((ssize_t)res < 0)
+      if (res == (size_t)-1)
         {
-          cnt = res;
+          cnt = (size_t)-1;
           break;
         }
 
