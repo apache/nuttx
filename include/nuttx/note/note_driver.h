@@ -129,11 +129,14 @@
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
 #  define NOTE_FILTER_IRQMASK_SET(nr, s) \
-          ((s)->irq_mask[(nr) / 8] |= (1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / 8] |= (1 << ((nr) % 8))) : 0)
 #  define NOTE_FILTER_IRQMASK_CLR(nr, s) \
-          ((s)->irq_mask[(nr) / 8] &= ~(1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / 8] &= ~(1 << ((nr) % 8))) : 0)
 #  define NOTE_FILTER_IRQMASK_ISSET(nr, s) \
-          ((s)->irq_mask[(nr) / 8] & (1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / 8] & (1 << ((nr) % 8))) : 0)
 #  define NOTE_FILTER_IRQMASK_ZERO(s) \
           memset((s), 0, sizeof(struct note_filter_irq_s))
 #  define NOTE_FILTER_IRQMASK_FILL(s) \
