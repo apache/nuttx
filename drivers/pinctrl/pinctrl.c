@@ -84,8 +84,6 @@ static int     pinctrl_procfs_open(FAR struct file *filep,
 static int     pinctrl_procfs_close(FAR struct file *filep);
 static ssize_t pinctrl_procfs_read(FAR struct file *filep,
                                    FAR char *buffer, size_t buflen);
-static int     pinctrl_procfs_dup(FAR const struct file *oldp,
-                                  FAR struct file *newp);
 static int     pinctrl_procfs_stat(FAR const char *relpath,
                                    FAR struct stat *buf);
 static void    pinctrl_procfs_add(FAR struct pinctrl_dev_s *dev, int minor);
@@ -121,8 +119,6 @@ static const struct procfs_operations g_pinctrl_procfs_ops =
   pinctrl_procfs_read,   /* read */
   NULL,                  /* write */
   NULL,                  /* poll */
-
-  pinctrl_procfs_dup,    /* dup */
 
   NULL,                  /* opendir */
   NULL,                  /* closedir */
@@ -420,38 +416,6 @@ static ssize_t pinctrl_procfs_read(FAR struct file *filep,
 
   filep->f_pos += (dest - buffer);
   return dest - buffer;
-}
-
-/****************************************************************************
- * Name: pinctrl_procfs_dup
- *
- * Description:
- *   Duplicate an open /proc/pinctrl, copying the position reached so
- *   that the new file continues where the old one had got to.
- *
- * Input Parameters:
- *   oldp - The open file being duplicated
- *   newp - The file structure to attach the duplicate to
- *
- * Returned Value:
- *   Zero on success, or a negated errno on failure.
- *
- ****************************************************************************/
-
-static int pinctrl_procfs_dup(FAR const struct file *oldp,
-                              FAR struct file *newp)
-{
-  FAR struct procfs_file_s *priv;
-
-  priv = kmm_zalloc(sizeof(struct procfs_file_s));
-  if (priv == NULL)
-    {
-      return -ENOMEM;
-    }
-
-  memcpy(priv, oldp->f_priv, sizeof(struct procfs_file_s));
-  newp->f_priv = priv;
-  return OK;
 }
 
 /****************************************************************************
