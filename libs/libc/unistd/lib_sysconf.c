@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <nuttx/atexit.h>
+#include <nuttx/pgalloc.h>
 
 #include <sys/resource.h>
 #include <sys/sysinfo.h>
@@ -35,12 +36,6 @@
 #include <sched.h>
 #include <signal.h>
 #include <errno.h>
-
-#ifdef CONFIG_MM_PGSIZE
-#  define DEFAULT_MM_PGSIZE CONFIG_MM_PGSIZE
-#else
-#  define DEFAULT_MM_PGSIZE CONFIG_PTHREAD_STACK_MIN
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -324,7 +319,7 @@ long sysconf(int name)
         }
 
       case _SC_PAGESIZE:
-        return DEFAULT_MM_PGSIZE;
+        return MM_DEFAULT_PGSIZE;
 
       case _SC_RE_DUP_MAX:
         return _POSIX2_RE_DUP_MAX;
@@ -390,7 +385,7 @@ long sysconf(int name)
             }
 
           return (name == _SC_PHYS_PAGES ? info.totalram : info.freeram) *
-                 info.mem_unit / DEFAULT_MM_PGSIZE;
+                 info.mem_unit / MM_DEFAULT_PGSIZE;
         }
 
       case _SC_NPROCESSORS_CONF:

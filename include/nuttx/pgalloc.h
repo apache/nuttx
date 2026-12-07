@@ -32,6 +32,18 @@
 #include <sys/types.h>
 #include <stdint.h>
 
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The page size reported by sysconf(_SC_PAGESIZE) */
+
+#ifdef CONFIG_MM_PGSIZE
+#  define MM_DEFAULT_PGSIZE CONFIG_MM_PGSIZE
+#else
+#  define MM_DEFAULT_PGSIZE CONFIG_PTHREAD_STACK_MIN
+#endif
+
 #ifdef CONFIG_MM_PGALLOC
 
 /****************************************************************************
