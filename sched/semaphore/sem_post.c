@@ -88,6 +88,7 @@ int nxsem_post_slow(FAR sem_t *sem)
 
   flags = enter_critical_section();
 
+#ifdef CONFIG_ARCH_HAVE_FORK
   /* A semaphore that fork() copied has the waiters of the parent.  The
    * holder of a copied mutex is a thread of the parent: usually the thread
    * that called fork(), which is the caller in the child.  Thus the caller
@@ -98,6 +99,7 @@ int nxsem_post_slow(FAR sem_t *sem)
     {
       atomic_set(NXSEM_MHOLDER(sem), NXSEM_MAKE_MHOLDER(nxsched_gettid()));
     }
+#endif
 
   if (mutex)
     {
