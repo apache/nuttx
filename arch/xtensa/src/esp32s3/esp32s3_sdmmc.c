@@ -685,6 +685,7 @@ static void esp32s3_config_xfrints(struct esp32s3_dev_s *priv,
                                    uint32_t xfrmask)
 {
   irqstate_t flags;
+
   flags = enter_critical_section();
 
   priv->xfrmask = xfrmask;
@@ -713,6 +714,7 @@ static void esp32s3_config_dmaints(struct esp32s3_dev_s *priv,
                                    uint32_t xfrmask, uint32_t dmamask)
 {
   irqstate_t flags;
+
   flags = enter_critical_section();
 
   priv->xfrmask = xfrmask;
@@ -1567,20 +1569,20 @@ static void esp32s3_clock(struct sdio_dev_s *dev, enum sdio_clock_e rate)
               | SDMMC_CLKENA_LOWPOWER(priv->slot));
   esp32s3_putreg(regval, ESP32S3_SDMMC_CLKENA);
   if (sdmmc_host_clock_update_command(priv) != OK)
-  {
-    mcerr("disabling clk failed\n");
-    return;
-  }
+    {
+      mcerr("disabling clk failed\n");
+      return;
+    }
 
   /* Program card clock settings, send them to the CIU */
 
   sdmmc_host_get_clk_dividers(freq_khz, &host_div, &card_div);
   sdmmc_host_set_clk_div(priv->slot, host_div, card_div);
   if (sdmmc_host_clock_update_command(priv) != OK)
-  {
-    mcerr("setting clk div failed\n");
-    return;
-  }
+    {
+      mcerr("setting clk div failed\n");
+      return;
+    }
 
   /* Re-enable clocks */
 
@@ -1724,33 +1726,33 @@ static int esp32s3_sendcmd(struct sdio_dev_s *dev, uint32_t cmd,
 
   switch (cmd & MMCSD_RESPONSE_MASK)
     {
-    case MMCSD_NO_RESPONSE:
-      regval |= SDMMC_CMD_NORESPONSE;
-      break;
+      case MMCSD_NO_RESPONSE:
+        regval |= SDMMC_CMD_NORESPONSE;
+        break;
 
-    case MMCSD_R1B_RESPONSE:
-      regval |= SDMMC_CMD_RESPCRC;
-      regval |= SDMMC_CMD_WAITPREV;
-      regval |= SDMMC_CMD_SHORTRESPONSE;
-      break;
+      case MMCSD_R1B_RESPONSE:
+        regval |= SDMMC_CMD_RESPCRC;
+        regval |= SDMMC_CMD_WAITPREV;
+        regval |= SDMMC_CMD_SHORTRESPONSE;
+        break;
 
-    case MMCSD_R3_RESPONSE:
-    case MMCSD_R4_RESPONSE:
-      regval |= SDMMC_CMD_SHORTRESPONSE;
-      break;
+      case MMCSD_R3_RESPONSE:
+      case MMCSD_R4_RESPONSE:
+        regval |= SDMMC_CMD_SHORTRESPONSE;
+        break;
 
-    case MMCSD_R1_RESPONSE:
-    case MMCSD_R5_RESPONSE:
-    case MMCSD_R6_RESPONSE:
-    case MMCSD_R7_RESPONSE:
-      regval |= SDMMC_CMD_RESPCRC;
-      regval |= SDMMC_CMD_SHORTRESPONSE;
-      break;
+      case MMCSD_R1_RESPONSE:
+      case MMCSD_R5_RESPONSE:
+      case MMCSD_R6_RESPONSE:
+      case MMCSD_R7_RESPONSE:
+        regval |= SDMMC_CMD_RESPCRC;
+        regval |= SDMMC_CMD_SHORTRESPONSE;
+        break;
 
-    case MMCSD_R2_RESPONSE:
-      regval |= SDMMC_CMD_LONGRESPONSE;
-      regval |= SDMMC_CMD_RESPCRC;
-      break;
+      case MMCSD_R2_RESPONSE:
+        regval |= SDMMC_CMD_LONGRESPONSE;
+        regval |= SDMMC_CMD_RESPCRC;
+        break;
     }
 
   /* Set the command index */
@@ -2002,23 +2004,23 @@ static int esp32s3_waitresponse(struct sdio_dev_s *dev, uint32_t cmd)
 
   switch (cmd & MMCSD_RESPONSE_MASK)
     {
-    case MMCSD_NO_RESPONSE:
-    case MMCSD_R3_RESPONSE:
-    case MMCSD_R7_RESPONSE:
-      timeout = SDCARD_CMDTIMEOUT;
-      break;
+      case MMCSD_NO_RESPONSE:
+      case MMCSD_R3_RESPONSE:
+      case MMCSD_R7_RESPONSE:
+        timeout = SDCARD_CMDTIMEOUT;
+        break;
 
-    case MMCSD_R1_RESPONSE:
-    case MMCSD_R1B_RESPONSE:
-    case MMCSD_R2_RESPONSE:
-    case MMCSD_R4_RESPONSE:
-    case MMCSD_R5_RESPONSE:
-    case MMCSD_R6_RESPONSE:
-      timeout = SDCARD_LONGTIMEOUT;
-      break;
+      case MMCSD_R1_RESPONSE:
+      case MMCSD_R1B_RESPONSE:
+      case MMCSD_R2_RESPONSE:
+      case MMCSD_R4_RESPONSE:
+      case MMCSD_R5_RESPONSE:
+      case MMCSD_R6_RESPONSE:
+        timeout = SDCARD_LONGTIMEOUT;
+        break;
 
-    default:
-      return -EINVAL;
+      default:
+        return -EINVAL;
     }
 
   watchtime = clock_systime_ticks();
@@ -2854,10 +2856,10 @@ static void esp32s3_callback(void *arg)
         {
           /* Yes.. queue it */
 
-           mcinfo("Queuing callback to %p(%p)\n",
-                  priv->callback, priv->cbarg);
-           work_queue(HPWORK, &priv->cbwork, priv->callback,
-                      priv->cbarg, 0);
+          mcinfo("Queuing callback to %p(%p)\n",
+                 priv->callback, priv->cbarg);
+          work_queue(HPWORK, &priv->cbwork, priv->callback,
+                     priv->cbarg, 0);
         }
       else
         {
