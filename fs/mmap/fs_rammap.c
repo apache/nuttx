@@ -38,6 +38,7 @@
 
 #include <nuttx/fs/fs.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/pgalloc.h>
 #include <nuttx/sched.h>
 
 #include "fs_rammap.h"
@@ -163,7 +164,13 @@ static int unmap_rammap(FAR struct task_group_s *group,
    */
 
   offset = (uintptr_t)start - (uintptr_t)entry->vaddr;
-  if (offset + length < entry->length)
+
+  /* munmap() removes the whole pages containing any part of the range,
+   * counted from the start of the mapping.
+   */
+
+  if ((offset + length - 1) / MM_DEFAULT_PGSIZE <
+      (entry->length - 1) / MM_DEFAULT_PGSIZE)
     {
       ferr("ERROR: Cannot umap without unmapping to the end\n");
       return -ENOSYS;
