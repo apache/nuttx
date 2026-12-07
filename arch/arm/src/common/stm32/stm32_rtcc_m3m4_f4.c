@@ -441,6 +441,7 @@ static uint32_t rtc_bin2bcd(int value)
 static int rtc_bcd2bin(uint32_t value)
 {
   uint32_t tens = (value >> 4) * 10;
+
   return (int)(tens + (value & 0x0f));
 }
 
@@ -569,9 +570,12 @@ static int stm32_rtc_alarm_handler(int irq, void *context, void *arg)
   uint32_t cr;
   int ret = OK;
 
-  /* Disable the write protection for RTC registers */
+  /* Enable write access to the backup domain (RTC registers, RTC
+   * backup data registers and backup SRAM).  Bits 8-13 of RTC_ISR do
+   * not require RTC_WPR to be unlocked.
+   */
 
-  rtc_wprunlock();
+  stm32_pwr_enablebkp(true);
 
   isr  = getreg32(STM32_RTC_ISR);
 
@@ -627,9 +631,11 @@ static int stm32_rtc_alarm_handler(int irq, void *context, void *arg)
     }
 #endif
 
-  /* Re-enable the write protection for RTC registers */
+  /* Disable write access to the backup domain (RTC registers, RTC backup
+   * data registers and backup SRAM).
+   */
 
-  rtc_wprlock();
+  stm32_pwr_enablebkp(false);
   return ret;
 }
 #endif
@@ -718,10 +724,12 @@ static int rtchw_check_alrbwf(void)
 #ifdef CONFIG_RTC_ALARM
 static int rtchw_set_alrmar(rtc_alarmreg_t alarmreg)
 {
+  irqstate_t flags;
   int ret = -EBUSY;
 
   /* Disable the write protection for RTC registers */
 
+  flags = enter_critical_section();
   rtc_wprunlock();
 
   /* Disable RTC alarm & Interrupt */
@@ -745,6 +753,7 @@ static int rtchw_set_alrmar(rtc_alarmreg_t alarmreg)
 
 errout_with_wprunlock:
   rtc_wprlock();
+  leave_critical_section(flags);
   return ret;
 }
 #endif
@@ -752,10 +761,12 @@ errout_with_wprunlock:
 #if defined(CONFIG_RTC_ALARM) && CONFIG_RTC_NALARMS > 1
 static int rtchw_set_alrmbr(rtc_alarmreg_t alarmreg)
 {
+  irqstate_t flags;
   int ret = -EBUSY;
 
   /* Disable the write protection for RTC registers */
 
+  flags = enter_critical_section();
   rtc_wprunlock();
 
   /* Disable RTC alarm B & Interrupt B */
@@ -779,6 +790,7 @@ static int rtchw_set_alrmbr(rtc_alarmreg_t alarmreg)
 
 rtchw_set_alrmbr_exit:
   rtc_wprlock();
+  leave_critical_section(flags);
   return ret;
 }
 #endif
@@ -1497,6 +1509,7 @@ int stm32_rtc_setalarm(struct alm_setalarm_s *alminfo)
 #ifdef CONFIG_RTC_ALARM
 int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
 {
+  irqstate_t flags;
   int ret = -EINVAL;
 
   DEBUGASSERT(RTC_ALARM_LAST > alarmid);
@@ -1509,11 +1522,12 @@ int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
         {
           /* Cancel the global callback function */
 
-           g_alarmcb[alarmid].ac_cb  = NULL;
-           g_alarmcb[alarmid].ac_arg = NULL;
+          g_alarmcb[alarmid].ac_cb  = NULL;
+          g_alarmcb[alarmid].ac_arg = NULL;
 
           /* Disable the write protection for RTC registers */
 
+          flags = enter_critical_section();
           rtc_wprunlock();
 
           /* Disable RTC alarm and interrupt */
@@ -1530,6 +1544,7 @@ int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
 
           putreg32(-1, STM32_RTC_ALRMAR);
           rtc_wprlock();
+          leave_critical_section(flags);
           ret = OK;
         }
         break;
@@ -1539,11 +1554,12 @@ int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
         {
           /* Cancel the global callback function */
 
-           g_alarmcb[alarmid].ac_cb  = NULL;
-           g_alarmcb[alarmid].ac_arg = NULL;
+          g_alarmcb[alarmid].ac_cb  = NULL;
+          g_alarmcb[alarmid].ac_arg = NULL;
 
           /* Disable the write protection for RTC registers */
 
+          flags = enter_critical_section();
           rtc_wprunlock();
 
           /* Disable RTC alarm and interrupt */
@@ -1560,6 +1576,7 @@ int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
 
           putreg32(-1, STM32_RTC_ALRMBR);
           rtc_wprlock();
+          leave_critical_section(flags);
           ret = OK;
         }
         break;
@@ -1574,6 +1591,7 @@ int stm32_rtc_cancelalarm(enum alm_id_e alarmid)
 
 errout_with_wprunlock:
   rtc_wprlock();
+  leave_critical_section(flags);
   return ret;
 }
 #endif
