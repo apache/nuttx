@@ -57,11 +57,10 @@ struct tcp_recvfrom_s
   sem_t                    ir_sem;       /* Semaphore signals recv completion */
   size_t                   ir_buflen;    /* Length of receive buffer */
   uint8_t                 *ir_buffer;    /* Pointer to receive buffer */
-  FAR struct sockaddr     *ir_from;      /* Address of sender */
-  FAR socklen_t           *ir_fromlen;   /* Number of bytes allocated for address of sender */
   ssize_t                  ir_recvlen;   /* The received length */
   int                      ir_result;    /* Success:OK, failure:negated errno */
   int                      ir_flags;     /* Flags on received message.  */
+  bool                     ir_done;      /* The connection closed or failed */
 };
 
 /****************************************************************************
@@ -98,78 +97,20 @@ static inline void tcp_update_recvlen(FAR struct tcp_recvfrom_s *pstate,
 }
 
 /****************************************************************************
- * Name: tcp_recvfrom_newdata
- *
- * Description:
- *   Copy the read data from the packet
- *
- * Input Parameters:
- *   dev      The structure of the network driver that generated the event.
- *   pstate   recvfrom state structure
- *
- * Returned Value:
- *   The number of bytes taken from the packet.
- *
- * Assumptions:
- *   The network is locked.
- *
- ****************************************************************************/
-
-static size_t tcp_recvfrom_newdata(FAR struct net_driver_s *dev,
-                                   FAR struct tcp_recvfrom_s *pstate)
-{
-  unsigned int offset;
-  ssize_t recvlen;
-
-  /* Get the length of the data to return */
-
-  if (dev->d_len > pstate->ir_buflen)
-    {
-      recvlen = pstate->ir_buflen;
-    }
-  else
-    {
-      recvlen = dev->d_len;
-    }
-
-  /* Copy the new appdata into the user buffer */
-
-  offset = (dev->d_appdata - dev->d_iob->io_data) - dev->d_iob->io_offset;
-
-  recvlen = iob_copyout(pstate->ir_buffer, dev->d_iob, recvlen, offset);
-  if (recvlen <= 0)
-    {
-      /* iob_copyout failed or copied nothing, return 0 without trimming. */
-
-      return 0;
-    }
-
-  /* Trim the copied buffers */
-
-  dev->d_iob = iob_trimhead(dev->d_iob,
-      pstate->ir_flags & MSG_PEEK ? offset : recvlen + offset);
-
-  ninfo("Received %d bytes (of %d)\n", (int)recvlen, (int)dev->d_len);
-
-  /* Update the accumulated size of the data read */
-
-  tcp_update_recvlen(pstate, recvlen);
-
-  return pstate->ir_flags & MSG_PEEK ? 0 : recvlen;
-}
-
-/****************************************************************************
  * Name: tcp_newdata
  *
  * Description:
- *   Copy the read data from the packet
+ *   Add the data of the packet to the read-ahead buffer.  The receiving
+ *   thread copies it to the user buffer in its own context, where the user
+ *   memory is mapped.
  *
  * Input Parameters:
  *   dev      The structure of the network driver that generated the event
- *   pstate   recvfrom state structure
+ *   conn     The TCP connection of interest
+ *   flags    Set of events describing why the callback was invoked
  *
  * Returned Value:
- *   None.
+ *   The events, without TCP_RXCLOSE if the data was dropped.
  *
  * Assumptions:
  *   The network is locked.
@@ -177,44 +118,23 @@ static size_t tcp_recvfrom_newdata(FAR struct net_driver_s *dev,
  ****************************************************************************/
 
 static inline uint32_t tcp_newdata(FAR struct net_driver_s *dev,
-                                   FAR struct tcp_recvfrom_s *pstate,
+                                   FAR struct tcp_conn_s *conn,
                                    uint32_t flags)
 {
-  FAR struct tcp_conn_s *conn = pstate->ir_conn;
+  uint16_t recvlen = 0;
 
-  /* Take as much data from the packet as we can */
-
-  size_t recvlen = tcp_recvfrom_newdata(dev, pstate);
-
-  /* If there is more data left in the packet that we could not buffer, then
-   * add it to the read-ahead buffers.
-   */
-
-  if (recvlen < dev->d_len)
+  if (dev->d_len > 0)
     {
-      uint16_t nsaved;
-      uint16_t buflen = dev->d_len - recvlen;
-
-      nsaved = tcp_datahandler(dev, conn, 0);
-      if (nsaved < buflen)
-        {
-          nwarn("WARNING: packet data not fully saved "
-                "(%d/%u/%zu/%u bytes)\n",
-                buflen - nsaved,
-                (unsigned int)nsaved,
-                recvlen,
-                (unsigned int)dev->d_len);
-        }
-
-      recvlen += nsaved;
-    }
-  else
-    {
-      netdev_iob_release(dev);
+      recvlen = tcp_datahandler(dev, conn,
+                                (dev->d_appdata - dev->d_iob->io_data) -
+                                dev->d_iob->io_offset);
     }
 
   if (recvlen < dev->d_len)
     {
+      nwarn("WARNING: packet data not saved (%d bytes)\n",
+            dev->d_len);
+
       /* Clear the TCP_RXCLOSE because we effectively dropped the FIN as
        * well.
        */
@@ -267,7 +187,11 @@ static inline void tcp_readahead(struct tcp_recvfrom_s *pstate)
        * the user buffer.
        */
 
-      recvlen = iob_copyout(pstate->ir_buffer, iob, pstate->ir_buflen, 0);
+      /* A peek copies again from the start: skip the data it has */
+
+      recvlen = iob_copyout(pstate->ir_buffer, iob, pstate->ir_buflen,
+                            (pstate->ir_flags & MSG_PEEK) ?
+                            pstate->ir_recvlen : 0);
       if (recvlen <= 0)
         {
           /* Nothing copied out, stop rather than spin on the same IOB. */
@@ -320,11 +244,11 @@ static inline void tcp_readahead(struct tcp_recvfrom_s *pstate)
  * Name: tcp_sender
  *
  * Description:
- *   Getting the sender's address from the UDP packet
+ *   Getting the sender's address from the TCP connection
  *
  * Input Parameters:
- *   dev    - The device driver data structure
- *   pstate - the recvfrom state structure
+ *   conn   - The TCP connection of interest
+ *   from   - The location of the address of the sender
  *
  * Returned Value:
  *   None
@@ -334,31 +258,19 @@ static inline void tcp_readahead(struct tcp_recvfrom_s *pstate)
  *
  ****************************************************************************/
 
-static inline void tcp_sender(FAR struct net_driver_s *dev,
-                              FAR struct tcp_recvfrom_s *pstate)
+static void tcp_sender(FAR struct tcp_conn_s *conn,
+                       FAR struct sockaddr *from)
 {
-  /* Get the family from the packet type, IP address from the IP header, and
-   * the port number from the TCP header.
-   */
-
 #ifdef CONFIG_NET_IPv6
 #ifdef CONFIG_NET_IPv4
-  if (IFF_IS_IPv6(dev->d_flags))
+  if (conn->domain == PF_INET6)
 #endif
     {
-      FAR struct sockaddr_in6 *infrom =
-        (FAR struct sockaddr_in6 *)pstate->ir_from;
+      FAR struct sockaddr_in6 *infrom = (FAR struct sockaddr_in6 *)from;
 
-      if (infrom)
-        {
-          FAR struct tcp_hdr_s *tcp   = TCPIPv6BUF;
-          FAR struct ipv6_hdr_s *ipv6 = IPv6BUF;
-
-          infrom->sin6_family = AF_INET6;
-          infrom->sin6_port   = tcp->srcport;
-
-          net_ipv6addr_copy(infrom->sin6_addr.s6_addr, ipv6->srcipaddr);
-        }
+      infrom->sin6_family = AF_INET6;
+      infrom->sin6_port   = conn->rport;
+      net_ipv6addr_copy(infrom->sin6_addr.s6_addr, conn->u.ipv6.raddr);
     }
 #endif /* CONFIG_NET_IPv6 */
 
@@ -367,21 +279,12 @@ static inline void tcp_sender(FAR struct net_driver_s *dev,
   else
 #endif
     {
-      FAR struct sockaddr_in *infrom  =
-        (FAR struct sockaddr_in *)pstate->ir_from;
+      FAR struct sockaddr_in *infrom = (FAR struct sockaddr_in *)from;
 
-      if (infrom)
-        {
-          FAR struct tcp_hdr_s *tcp   = TCPIPv4BUF;
-          FAR struct ipv4_hdr_s *ipv4 = IPv4BUF;
-
-          infrom->sin_family = AF_INET;
-          infrom->sin_port   = tcp->srcport;
-
-          net_ipv4addr_copy(infrom->sin_addr.s_addr,
-                            net_ip4addr_conv32(ipv4->srcipaddr));
-          memset(infrom->sin_zero, 0, sizeof(infrom->sin_zero));
-        }
+      infrom->sin_family = AF_INET;
+      infrom->sin_port   = conn->rport;
+      net_ipv4addr_copy(infrom->sin_addr.s_addr, conn->u.ipv4.raddr);
+      memset(infrom->sin_zero, 0, sizeof(infrom->sin_zero));
     }
 #endif /* CONFIG_NET_IPv4 */
 }
@@ -422,10 +325,6 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
 
       if ((flags & TCP_NEWDATA) != 0)
         {
-          /* Save the sender's address in the caller's 'from' location */
-
-          tcp_sender(dev, pstate);
-
           if ((flags & TCP_ACKDATA) != 0)
             {
               iob = iob_tryalloc(false);
@@ -447,11 +346,9 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
                 }
             }
 
-          /* Copy the data from the packet (saving any unused bytes from the
-           * packet in the read-ahead buffer).
-           */
+          /* Save the data from the packet in the read-ahead buffer */
 
-          flags = tcp_newdata(dev, pstate, flags);
+          flags = tcp_newdata(dev, pstate->ir_conn, flags);
 
           if (iob != NULL)
             {
@@ -464,31 +361,13 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
 
           flags = (flags & ~TCP_NEWDATA) | TCP_SNDACK;
 
-          /* Check for transfer complete.  We will consider the
-           * TCP/IP transfer complete as soon as any data has been received.
-           * This is safe because if any additional data is received, it
-           * will be retained in the TCP/IP read-ahead buffer until the
-           * next receive is performed.
+          /* Wake up the waiting thread.  It copies the read-ahead data to
+           * the user buffer in its own context: in a kernel build, the user
+           * memory is not mapped here.
            */
 
-          if ((pstate->ir_recvlen > 0 &&
-               (pstate->ir_cb->flags & TCP_WAITALL) == 0) ||
-              pstate->ir_buflen == 0)
+          if (pstate->ir_conn->readahead != NULL)
             {
-              ninfo("TCP resume\n");
-
-              /* The TCP receive buffer is non-empty.  Return now and don't
-               * allow any further TCP call backs.
-               */
-
-              pstate->ir_cb->flags   = 0;
-              pstate->ir_cb->priv    = NULL;
-              pstate->ir_cb->event   = NULL;
-
-              /* Wake up the waiting thread, returning the number of bytes
-               * actually read.
-               */
-
               nxsem_post(&pstate->ir_sem);
             }
         }
@@ -540,12 +419,14 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
 
           /* Wake up the waiting thread */
 
+          pstate->ir_done = true;
           nxsem_post(&pstate->ir_sem);
         }
       else if ((flags & TCP_RXCLOSE) != 0)
         {
           ninfo("TCP_RXCLOSE\n");
           pstate->ir_result = 0;
+          pstate->ir_done = true;
           nxsem_post(&pstate->ir_sem);
         }
     }
@@ -574,8 +455,6 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
 
 static void tcp_recvfrom_initialize(FAR struct tcp_conn_s *conn,
                                     FAR void *buf, size_t len,
-                                    FAR struct sockaddr *infrom,
-                                    FAR socklen_t *fromlen,
                                     FAR struct tcp_recvfrom_s *pstate,
                                     int flags)
 {
@@ -586,8 +465,6 @@ static void tcp_recvfrom_initialize(FAR struct tcp_conn_s *conn,
 
   pstate->ir_buflen    = len;
   pstate->ir_buffer    = buf;
-  pstate->ir_from      = infrom;
-  pstate->ir_fromlen   = fromlen;
   pstate->ir_flags     = flags;
 
   /* Set up the start time for the timeout */
@@ -697,9 +574,6 @@ static void tcp_notify_recvcpu(FAR struct tcp_conn_s *conn)
  *   conn    - The TCP connection from which data is to be received.
  *   buf     - The buffer to store the received data.
  *   len     - The maximum number of bytes to receive.
- *   from    - Socket address structure to store the source address
- *             (if provided).
- *   fromlen - Length of the address structure.
  *   flags   - Flags indicating specific receive options
  *             (e.g., non-blocking).
  *
@@ -708,13 +582,12 @@ static void tcp_notify_recvcpu(FAR struct tcp_conn_s *conn)
  *   case of failure (e.g., -ENOTCONN if not connected).
  *
  * Assumptions:
- *   conn, buf, and from are non-NULL pointers.
+ *   conn and buf are non-NULL pointers.
  *
  ****************************************************************************/
 
 static ssize_t tcp_recvfrom_one(FAR struct tcp_conn_s *conn, FAR void *buf,
-                                size_t len, FAR struct sockaddr *from,
-                                FAR socklen_t *fromlen, int flags)
+                                size_t len, int flags)
 {
   struct tcp_recvfrom_s state;
   struct tcp_callback_s info;
@@ -724,7 +597,7 @@ static ssize_t tcp_recvfrom_one(FAR struct tcp_conn_s *conn, FAR void *buf,
    * locked because we don't want anything to happen until we are ready.
    */
 
-  tcp_recvfrom_initialize(conn, buf, len, from, fromlen, &state, flags);
+  tcp_recvfrom_initialize(conn, buf, len, &state, flags);
 
   /* Handle any any TCP data already buffered in a read-ahead buffer.
    * NOTE that there may be read-ahead data to be retrieved even after
@@ -829,7 +702,6 @@ static ssize_t tcp_recvfrom_one(FAR struct tcp_conn_s *conn, FAR void *buf,
         {
           state.ir_cb->flags   = (TCP_NEWDATA | TCP_RXCLOSE |
                                   TCP_DISCONN_EVENTS);
-          state.ir_cb->flags  |= (flags & MSG_WAITALL) ? TCP_WAITALL : 0;
           state.ir_cb->priv    = (FAR void *)&state;
           state.ir_cb->event   = tcp_recvhandler;
 
@@ -842,14 +714,32 @@ static ssize_t tcp_recvfrom_one(FAR struct tcp_conn_s *conn, FAR void *buf,
           info.tc_sem  = &state.ir_sem;
           tls_cleanup_push(tls_get_info(), tcp_callback_cleanup, &info);
 
-          /* Wait for either the receive to complete or for an
-           * error/timeout to occur.  conn_dev_sem_timedwait will also
-           * terminate if a signal is received.
+          /* Wait for data, an error or a timeout.  conn_dev_sem_timedwait
+           * will also terminate if a signal is received.  Copy the data
+           * here, in the context of the receiving thread.  Another thread
+           * can take the data first: then wait again.
            */
 
-          ret = conn_dev_sem_timedwait(&state.ir_sem, true,
-                                       _SO_TIMEOUT(conn->sconn.s_rcvtimeo),
-                                       &conn->sconn, conn->dev);
+          do
+            {
+              unsigned int timeout = _SO_TIMEOUT(conn->sconn.s_rcvtimeo);
+
+              ret = conn_dev_sem_timedwait(&state.ir_sem, true, timeout,
+                                           &conn->sconn, conn->dev);
+              if (ret < 0)
+                {
+                  break;
+                }
+
+              tcp_readahead(&state);
+              if (tcp_should_send_recvwindow(conn))
+                {
+                  netdev_txnotify(conn->dev, TCP_POLL);
+                }
+            }
+          while (!state.ir_done && state.ir_buflen > 0 &&
+                 ((flags & MSG_WAITALL) != 0 || state.ir_recvlen <= 0));
+
           tls_cleanup_pop(tls_get_info(), 0);
           if (ret == -ETIMEDOUT)
             {
@@ -910,7 +800,6 @@ ssize_t psock_tcp_recvfrom(FAR struct socket *psock, FAR struct msghdr *msg,
                            int flags)
 {
   FAR struct sockaddr   *from    = msg->msg_name;
-  FAR socklen_t         *fromlen = &msg->msg_namelen;
   FAR struct tcp_conn_s *conn;
   ssize_t                nrecv   = 0;
   ssize_t                ret     = 0;
@@ -934,7 +823,7 @@ ssize_t psock_tcp_recvfrom(FAR struct socket *psock, FAR struct msghdr *msg,
 
       /* After data, the next buffers take only the data that is there */
 
-      ret = tcp_recvfrom_one(conn, buf, len, from, fromlen,
+      ret = tcp_recvfrom_one(conn, buf, len,
                              nrecv > 0 && (flags & MSG_WAITALL) == 0 ?
                              flags | MSG_DONTWAIT : flags);
       if (ret <= 0)
@@ -955,6 +844,11 @@ ssize_t psock_tcp_recvfrom(FAR struct socket *psock, FAR struct msghdr *msg,
         {
           break;
         }
+    }
+
+  if (nrecv > 0 && from != NULL)
+    {
+      tcp_sender(conn, from);
     }
 
   /* Data that came before a reset of the peer goes first: its ECONNRESET
