@@ -2127,8 +2127,6 @@ static int littlefs_stat(FAR struct inode *mountpt, FAR const char *relpath,
   buf->st_ctim.tv_sec  = attr.at_ctim / 1000000000ull;
   buf->st_ctim.tv_nsec = attr.at_ctim % 1000000000ull;
   buf->st_blksize      = fs->cfg.block_size;
-  buf->st_blocks       = (buf->st_size + buf->st_blksize - 1) /
-                         buf->st_blksize;
 
   if (info.type == LFS_TYPE_REG)
     {
@@ -2140,6 +2138,8 @@ static int littlefs_stat(FAR struct inode *mountpt, FAR const char *relpath,
       buf->st_mode |= S_IFDIR;
       buf->st_size = 0;
     }
+
+  buf->st_blocks = (buf->st_size + buf->st_blksize - 1) / buf->st_blksize;
 
 errout:
   nxmutex_unlock(&fs->lock);
