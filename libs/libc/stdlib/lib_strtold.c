@@ -87,6 +87,16 @@
 #define TYPE_DOUBLE       2
 #define TYPE_LONG_DOUBLE  3
 
+/* fabs() is exact when long double and double have the same format.  Some
+ * toolchains (e.g. AVR32) do not declare fabsl(), so use fabs() there.
+ */
+
+#if LDBL_MANT_DIG == DBL_MANT_DIG && LDBL_MAX_EXP == DBL_MAX_EXP
+#  define LDABS(x) fabs((double)(x))
+#else
+#  define LDABS(x) fabsl(x)
+#endif
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -421,19 +431,19 @@ static long_double decfloat(FAR char *ptr, FAR char **endptr, int flag,
   switch (flag)
     {
       case TYPE_FLOAT:
-        if (y < FLT_MIN || y > FLT_MAX)
+        if (LDABS(y) < FLT_MIN || LDABS(y) > FLT_MAX)
           {
             set_errno(ERANGE);
           }
         break;
       case TYPE_DOUBLE:
-        if (y < DBL_MIN || y > DBL_MAX)
+        if (LDABS(y) < DBL_MIN || LDABS(y) > DBL_MAX)
           {
             set_errno(ERANGE);
           }
         break;
       case TYPE_LONG_DOUBLE:
-        if (y < LDBL_MIN || y > LDBL_MAX)
+        if (LDABS(y) < LDBL_MIN || LDABS(y) > LDBL_MAX)
           {
             set_errno(ERANGE);
           }
