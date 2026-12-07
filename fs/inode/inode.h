@@ -78,13 +78,16 @@
 #define INODE_NLINK_SHIFT 16        /* Shift to get link count */
 
 /* The link count of a node, and true when a hard link names the node.
- * Without CONFIG_FS_LINKS no hard link exists, and INODE_NLINK_INC does
- * not fit an unsigned int of 16 bits.
+ * The count is the number of hard links, plus one for the first name while
+ * the node is in the tree.  A node without a hard link counts 1, also out
+ * of the tree.  Without CONFIG_FS_LINKS no hard link exists, and
+ * INODE_NLINK_INC does not fit an unsigned int of 16 bits.
  */
 
 #ifdef CONFIG_FS_LINKS
 #  define INODE_GET_NLINK(i) \
-     ((atomic_read(&(i)->i_crefs) >> INODE_NLINK_SHIFT) + 1)
+     ((atomic_read(&(i)->i_crefs) >> INODE_NLINK_SHIFT) + \
+      ((i)->i_parent != NULL || !INODE_HAS_LINKS(i) ? 1 : 0))
 #  define INODE_HAS_LINKS(i) (atomic_read(&(i)->i_crefs) >= INODE_NLINK_INC)
 #else
 #  define INODE_GET_NLINK(i) 1
