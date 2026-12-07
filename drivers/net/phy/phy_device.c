@@ -297,6 +297,24 @@ int phy_initialize(void)
 {
   int ret = OK;
 
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8201F
+  ret = rtl8201f_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: rtl8201f_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8211F
+  ret = rtl8211f_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: rtl8211f_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
 #ifdef CONFIG_NET_PHY_REALTEK_RTL8221B
   ret = rtl8221b_register();
   if (ret < 0)
@@ -320,6 +338,15 @@ int phy_initialize(void)
   if (ret < 0)
     {
       nerr("ERROR: tja1120_register failed: %d\n", ret);
+      return ret;
+    }
+#endif
+
+#ifdef CONFIG_NET_PHY_MICROCHIP_KSZ9131
+  ret = ksz9131_register();
+  if (ret < 0)
+    {
+      nerr("ERROR: ksz9131_register failed: %d\n", ret);
       return ret;
     }
 #endif

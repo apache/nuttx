@@ -2607,7 +2607,7 @@ int rzv2h_gbeth_initialize(const struct rzv2h_gbeth_config_s *cfg)
       return -ENOMEM;
     }
 
-  ret = ksz9131_register();
+  ret = phy_initialize();
   if (ret < 0)
     {
       mdio_unregister(priv->bus);

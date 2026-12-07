@@ -1062,10 +1062,11 @@ PHY hardware reset callback ``aurix_mdio_reset`` (level control):
 
      int ret;
 
-     /* 1. Register the vendor PHY driver once at boot (not idempotent:
-      * each call consumes a driver-table slot, so do not call repeatedly).
+     /* 1. Register the enabled vendor PHY drivers at boot.  phy_initialize()
+      * is idempotent, so calling it from more than one bring-up path is
+      * harmless.
       */
-     rtl8221b_register();
+     phy_initialize();
 
      /* 2. Fill the lower-half and register with the upper-half, get the handle */
      priv->mdio_lower.ops = &g_aurix_mdio_ops;

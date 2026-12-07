@@ -77,21 +77,6 @@ extern "C"
  ****************************************************************************/
 
 /****************************************************************************
- * Name: ksz9131_register
- *
- * Description:
- *   Register the KSZ9131 PHY driver with the PHYLIB framework.  Must be
- *   called from board/MAC initialization before creating a KSZ9131 PHY
- *   device.  Repeated registration is harmless.
- *
- * Returned Value:
- *   OK on success; negated errno on failure.
- *
- ****************************************************************************/
-
-int ksz9131_register(void);
-
-/****************************************************************************
  * Name: ksz9131_set_config
  *
  * Description:

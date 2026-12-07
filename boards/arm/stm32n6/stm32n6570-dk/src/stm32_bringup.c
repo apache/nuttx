@@ -34,7 +34,7 @@
 #include <nuttx/leds/userled.h>
 #include <nuttx/input/buttons.h>
 #include <nuttx/timers/rtc.h>
-#include <nuttx/net/realtek_phy.h>
+#include <nuttx/net/phy.h>
 #include <nuttx/video/fb.h>
 
 #include "stm32_rtc.h"
@@ -90,13 +90,13 @@ int stm32_bringup(void)
              ret);
     }
 
-#ifdef CONFIG_NET_PHY_REALTEK_RTL8211F
-  /* Register the driver of the RTL8211F PHY of the RJ45 port */
+#ifdef CONFIG_NET_PHYLIB
+  /* Register the PHY driver of the RJ45 port */
 
-  ret = rtl8211f_register();
+  ret = phy_initialize();
   if (ret < 0)
     {
-      syslog(LOG_ERR, "ERROR: rtl8211f_register() failed: %d\n", ret);
+      syslog(LOG_ERR, "ERROR: phy_initialize() failed: %d\n", ret);
     }
 #endif
 

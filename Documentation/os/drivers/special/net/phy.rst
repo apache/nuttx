@@ -9,9 +9,9 @@ Realtek RTL8201F and RTL8211F
 
 ``CONFIG_NET_PHY_REALTEK_RTL8201F`` enables the Clause 22 MII/RMII driver;
 ``CONFIG_NET_PHY_REALTEK_RTL8211F`` enables the RTL8211F-VD and RTL8211F/FDI
-RGMII driver. Register them with ``rtl8201f_register()`` or
-``rtl8211f_register()`` from ``<nuttx/net/realtek_phy.h>`` before creating
-PHY devices. Repeated registration is safe.
+RGMII driver. Register the enabled PHY drivers with ``phy_initialize()``
+from ``<nuttx/net/phy.h>`` before creating PHY devices. Repeated
+registration is safe.
 
 Set ``phydev->interface`` before ``phy_connect()``. For RTL8201F, select
 ``PHY_INTERFACE_RMII`` when the reference clock is supplied to the PHY,
@@ -33,8 +33,8 @@ Microchip KSZ9131
 
 ``CONFIG_NET_PHY_MICROCHIP_KSZ9131`` enables the KSZ9131 10/100/1000 RGMII
 driver. It reaches the MMD2 registers through the Clause 22 MMD access
-registers, so the MDIO bus needs no Clause 45 support. Register it with
-``ksz9131_register()`` from ``<nuttx/net/ksz9131.h>``
+registers, so the MDIO bus needs no Clause 45 support. Register the
+enabled PHY drivers with ``phy_initialize()`` from ``<nuttx/net/phy.h>``
 before creating PHY devices.
 
 Set ``phydev->interface`` to one of ``PHY_INTERFACE_RGMII``, ``RGMII_ID``,
