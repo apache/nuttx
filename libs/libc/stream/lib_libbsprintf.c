@@ -47,22 +47,22 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
                      FAR const IPTR char *fmt, va_list va)
 {
   begin_packed_struct union var
-    {
-      int i;
-      long l;
-      long long ll;
-      intmax_t im;
-      size_t sz;
-      ptrdiff_t ptr;
-      FAR void *p;
-      FAR const char *s;
+  {
+    int i;
+    long l;
+    long long ll;
+    intmax_t im;
+    size_t sz;
+    ptrdiff_t ptr;
+    FAR void *p;
+    FAR const char *s;
 #ifdef CONFIG_HAVE_DOUBLE
-      double d;
+    double d;
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
-      long double ld;
+    long double ld;
 #  endif
 #endif
-    }
+  }
 
   end_packed_struct *var;
   FAR uint8_t *buff = (FAR uint8_t *)buffer;
@@ -187,6 +187,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
       else if (c == 's')
         {
           size_t len;
+
           var->s = va_arg(va, FAR char *);
           len = strlen(var->s) + 1;
           if (next + len > length)
