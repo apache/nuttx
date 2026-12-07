@@ -1097,7 +1097,8 @@ static netpkt_t *fdcan_rxframe(struct fdcan_driver_s *priv,
           frame->can_id |= CAN_RTR_FLAG;
         }
 
-      frame->can_dlc = rf->header.dlc;
+      frame->can_dlc = rf->header.dlc > CAN_MAX_DLEN ?
+                       CAN_MAX_DLEN : rf->header.dlc;
 
       *(uint32_t *)&frame->data[0] = rf->data[0].word;
       *(uint32_t *)&frame->data[4] = rf->data[1].word;
