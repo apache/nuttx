@@ -207,7 +207,6 @@
 #define TCP_ABORT          (1 << 11)
 #define TCP_CONNECTED      (1 << 12)
 #define TCP_TIMEDOUT       (1 << 13)
-#define TCP_WAITALL        (1 << 14)
 #define TCP_TXCLOSE        (1 << 15)
 #define TCP_RXCLOSE        (1 << 16)
 
