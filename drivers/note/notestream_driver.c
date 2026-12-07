@@ -136,6 +136,11 @@ int notefile_register(FAR const char *filename)
                       CONFIG_DRIVERS_NOTEFILE_CPUSET;
 #  endif
 
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  notefile->driver.driver.filter.level.level =
+                      CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
+#  endif
+
 #endif
 
   notefile->driver.stream = &notefile->filestream.common;

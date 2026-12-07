@@ -66,6 +66,12 @@ struct notertt_s g_notertt =
         CONFIG_DRIVERS_NOTERTT_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notertt_ops
