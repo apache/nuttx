@@ -100,6 +100,7 @@ static void
 notefdx_taskname_handler(FAR const void *note, size_t len, FAR void *arg)
 {
   FAR struct notefdx_channel_s *channel = arg;
+
   T32_Fdx_Send(channel, (FAR void *)note, len);
 }
 
