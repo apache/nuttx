@@ -111,9 +111,24 @@
 
 #define VIRTIO_RTC_NOTIF_SIZE               24
 
+/* Max length of the local RTC device node path in the device config space */
+
+#define VHOST_RTC_PATH_MAX                  32
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
+
+/* Device-side private config space (the RTC specification defines none):
+ * the path of the local RTC character device (e.g. "/dev/rtc0") this device
+ * serves, filled by the resource table author and read back by the vhost
+ * RTC backend, which opens it via file_open().
+ */
+
+begin_packed_struct struct vhost_rtc_config_s
+{
+  char path[VHOST_RTC_PATH_MAX];
+} end_packed_struct;
 
 /* All fields are little endian, times are signed nanoseconds */
 
