@@ -22,6 +22,6 @@
 
 # Bump-only heap allocator (no free/realloc)
 
-if(CONFIG_MM_BUMP_ALLOCATOR)
+if(CONFIG_MM_BUMP_MANAGER)
   target_sources(mm PRIVATE bump_heap.c)
 endif()

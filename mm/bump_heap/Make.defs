@@ -22,7 +22,7 @@
 
 # Bump-only heap allocator (no free/realloc)
 
-ifeq ($(CONFIG_MM_BUMP_ALLOCATOR),y)
+ifeq ($(CONFIG_MM_BUMP_MANAGER),y)
 
 CSRCS += bump_heap.c
 
@@ -31,4 +31,4 @@ CSRCS += bump_heap.c
 DEPPATH += --dep-path bump_heap
 VPATH += :bump_heap
 
-endif # CONFIG_MM_BUMP_ALLOCATOR
+endif # CONFIG_MM_BUMP_MANAGER
