@@ -655,7 +655,7 @@ static int fuse_close(FAR struct file *filep)
   FAR struct inode *inode = filep->f_inode;
   FAR struct fuse_conn_s *conn = inode->i_private;
   FAR struct fuse_file_s *fp = filep->f_priv;
-  struct fuse_release_in rin;
+  struct fuse_release_in arg;
   struct fuse_req_s req;
   struct iovec vin[1];
 
@@ -666,15 +666,15 @@ static int fuse_close(FAR struct file *filep)
   if (atomic_sub(&fp->refs, 1) == 1)
     {
       memset(&req, 0, sizeof(req));
-      memset(&rin, 0, sizeof(rin));
+      memset(&arg, 0, sizeof(arg));
 
       req.hin.opcode = FUSE_RELEASE;
       req.hin.nodeid = fp->nodeid;
 
-      rin.fh = fp->fh;
+      arg.fh = fp->fh;
 
-      vin[0].iov_base = &rin;
-      vin[0].iov_len  = sizeof(rin);
+      vin[0].iov_base = &arg;
+      vin[0].iov_len  = sizeof(arg);
 
       fuse_request(conn, &req, vin, 1, NULL, 0);
 
@@ -764,7 +764,7 @@ static ssize_t fuse_readv(FAR struct file *filep, FAR struct uio *uio)
   FAR struct inode *inode = filep->f_inode;
   FAR struct fuse_conn_s *conn = inode->i_private;
   FAR struct fuse_file_s *fp = filep->f_priv;
-  struct fuse_read_in rin;
+  struct fuse_read_in arg;
   struct fuse_req_s req;
   struct iovec vout[FUSE_IOV_SEGS];
   struct iovec vin[1];
@@ -791,17 +791,17 @@ static ssize_t fuse_readv(FAR struct file *filep, FAR struct uio *uio)
         }
 
       memset(&req, 0, sizeof(req));
-      memset(&rin, 0, sizeof(rin));
+      memset(&arg, 0, sizeof(arg));
 
       req.hin.opcode = FUSE_READ;
       req.hin.nodeid = fp->nodeid;
 
-      rin.fh     = fp->fh;
-      rin.offset = filep->f_pos;
-      rin.size   = chunk;
+      arg.fh     = fp->fh;
+      arg.offset = filep->f_pos;
+      arg.size   = chunk;
 
-      vin[0].iov_base = &rin;
-      vin[0].iov_len  = sizeof(rin);
+      vin[0].iov_base = &arg;
+      vin[0].iov_len  = sizeof(arg);
 
       ret = fuse_request(conn, &req, vin, 1, vout, count);
       if (ret < 0)
@@ -982,6 +982,7 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
           case SEEK_END:
             {
               struct stat st;
+
               ret = fuse_fstat(filep, &st);
               if (ret < 0)
                 {
@@ -1483,20 +1484,20 @@ static int fuse_closedir(FAR struct inode *mountpt,
 {
   FAR struct fuse_conn_s *conn = mountpt->i_private;
   FAR struct fuse_dir_s *fdir = (FAR struct fuse_dir_s *)dir;
-  struct fuse_release_in rin;
+  struct fuse_release_in arg;
   struct fuse_req_s req;
   struct iovec vin[1];
 
   memset(&req, 0, sizeof(req));
-  memset(&rin, 0, sizeof(rin));
+  memset(&arg, 0, sizeof(arg));
 
   req.hin.opcode = FUSE_RELEASEDIR;
   req.hin.nodeid = fdir->nodeid;
 
-  rin.fh = fdir->fh;
+  arg.fh = fdir->fh;
 
-  vin[0].iov_base = &rin;
-  vin[0].iov_len  = sizeof(rin);
+  vin[0].iov_base = &arg;
+  vin[0].iov_len  = sizeof(arg);
 
   fuse_request(conn, &req, vin, 1, NULL, 0);
   fs_heap_free(fdir);
@@ -1515,7 +1516,7 @@ static int fuse_readdir(FAR struct inode *mountpt,
   FAR struct fuse_conn_s *conn = mountpt->i_private;
   FAR struct fuse_dir_s *fdir = (FAR struct fuse_dir_s *)dir;
   FAR struct fuse_dirent *fde;
-  struct fuse_read_in rin;
+  struct fuse_read_in arg;
   struct fuse_req_s req;
   struct iovec vout[1];
   struct iovec vin[1];
@@ -1531,17 +1532,17 @@ static int fuse_readdir(FAR struct inode *mountpt,
   int len;
 
   memset(&req, 0, sizeof(req));
-  memset(&rin, 0, sizeof(rin));
+  memset(&arg, 0, sizeof(arg));
 
   req.hin.opcode = FUSE_READDIR;
   req.hin.nodeid = fdir->nodeid;
 
-  rin.fh     = fdir->fh;
-  rin.offset = fdir->offset;
-  rin.size   = sizeof(buf);
+  arg.fh     = fdir->fh;
+  arg.offset = fdir->offset;
+  arg.size   = sizeof(buf);
 
-  vin[0].iov_base = &rin;
-  vin[0].iov_len  = sizeof(rin);
+  vin[0].iov_base = &arg;
+  vin[0].iov_len  = sizeof(arg);
 
   vout[0].iov_base = buf;
   vout[0].iov_len  = sizeof(buf);
@@ -1813,7 +1814,7 @@ static int fuse_rename(FAR struct inode *mountpt,
                        FAR const char *newrelpath)
 {
   FAR struct fuse_conn_s *conn = mountpt->i_private;
-  struct fuse_rename_in rin;
+  struct fuse_rename_in arg;
   struct fuse_req_s req;
   struct iovec vin[3];
   FAR const char *oldname;
@@ -1835,15 +1836,15 @@ static int fuse_rename(FAR struct inode *mountpt,
     }
 
   memset(&req, 0, sizeof(req));
-  memset(&rin, 0, sizeof(rin));
+  memset(&arg, 0, sizeof(arg));
 
   req.hin.opcode = FUSE_RENAME;
   req.hin.nodeid = oldparent;
 
-  rin.newdir = newparent;
+  arg.newdir = newparent;
 
-  vin[0].iov_base = &rin;
-  vin[0].iov_len  = sizeof(rin);
+  vin[0].iov_base = &arg;
+  vin[0].iov_len  = sizeof(arg);
   vin[1].iov_base = (FAR void *)oldname;
   vin[1].iov_len  = strlen(oldname) + 1;
   vin[2].iov_base = (FAR void *)newname;
