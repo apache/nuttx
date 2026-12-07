@@ -388,7 +388,8 @@ static sockcaps_t inet_sockcaps(FAR struct socket *psock)
     {
 #ifdef NET_TCP_HAVE_STACK
       /* TCP sets the connection state with the device locked, where the
-       * connection events of the peer change it.
+       * connection events of the peer change it.  The receiving thread
+       * copies the data from the read-ahead buffers.
        */
 
       case SOCK_STREAM:
@@ -398,11 +399,11 @@ static sockcaps_t inet_sockcaps(FAR struct socket *psock)
         if (!INET_TCP_SIXLOWPAN(psock))
           {
             return SOCKCAP_NONBLOCKING | SOCKCAP_CONNSTATE |
-                   SOCKCAP_SENDCOPY;
+                   SOCKCAP_SENDCOPY | SOCKCAP_RECVCOPY;
           }
 #  endif
 
-        return SOCKCAP_NONBLOCKING | SOCKCAP_CONNSTATE;
+        return SOCKCAP_NONBLOCKING | SOCKCAP_CONNSTATE | SOCKCAP_RECVCOPY;
 #endif
 
 #ifdef NET_UDP_HAVE_STACK
