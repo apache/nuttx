@@ -198,12 +198,13 @@ static struct work_s g_serial_work;
  * Name: uart_is_termios_hw_change
  *
  * Description:
- *   Return true if the termios hw change
+ *   Return > 0 if termios hw changed, 0 if unchanged, or -EINVAL
+ *   if the requested baud rate is invalid.
  *
  ****************************************************************************/
 
-static bool uart_is_termios_hw_change(FAR struct file *filep,
-                                      FAR const struct termios *new)
+static int uart_is_termios_hw_change(FAR struct file *filep,
+                                     FAR const struct termios *new)
 {
   FAR struct inode *inode = filep->f_inode;
   FAR uart_dev_t *dev = inode->i_private;
@@ -212,7 +213,7 @@ static bool uart_is_termios_hw_change(FAR struct file *filep,
 
   if (new == NULL)
     {
-      return false;
+      return 0;
     }
 
   memset(&old, 0, sizeof(old));
@@ -221,16 +222,21 @@ static bool uart_is_termios_hw_change(FAR struct file *filep,
     {
       if (old.c_speed != new->c_speed)
         {
-          return true;
+          if (new->c_speed < 2 || new->c_speed > (UINT32_MAX >> 5))
+            {
+              return -EINVAL;
+            }
+
+          return 1;
         }
 
       if ((old.c_cflag ^ new->c_cflag) & ~(HUPCL | CREAD | CLOCAL))
         {
-          return true;
+          return 1;
         }
     }
 
-  return false;
+  return 0;
 }
 
 /****************************************************************************
@@ -1944,10 +1950,23 @@ static int uart_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
    * but skip TCSETS if no hardware change.
    */
 
-  if (dev->ops->ioctl && (cmd != TCSETS ||
-      uart_is_termios_hw_change(filep, termiosp)))
+  if (dev->ops->ioctl)
     {
-      ret = dev->ops->ioctl(filep, cmd, arg);
+      int hwchange = 1;
+
+      if (cmd == TCSETS)
+        {
+          hwchange = uart_is_termios_hw_change(filep, termiosp);
+          if (hwchange < 0)
+            {
+              ret = hwchange;
+            }
+        }
+
+      if (hwchange > 0)
+        {
+          ret = dev->ops->ioctl(filep, cmd, arg);
+        }
     }
 
   /* The device ioctl() handler returns -ENOTTY when it doesn't know
