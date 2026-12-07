@@ -96,8 +96,6 @@ void nxsem_recover(FAR struct tcb_s *tcb);
 
 #ifdef CONFIG_ARCH_HAVE_FORK
 bool nxsem_drop_copied_waiters(FAR sem_t *sem);
-#else
-#  define nxsem_drop_copied_waiters(sem) false
 #endif
 
 /* Special logic needed only by priority inheritance to manage collections of
