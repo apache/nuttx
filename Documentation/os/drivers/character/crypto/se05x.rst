@@ -15,7 +15,7 @@ The driver supports reading/writing to the SE05X's keystore and additional
 features like diffie-hellman key derivation and signing CSR's and verifying
 certificates using keys from the keystore.
 Refer to ``drivers/crypto/pnt/pnt_se05x_api.h`` for the API functions available
-and to ``include/nuttx/crypto/se05x.h`` for the ioctl commands
+and to :ref:`secure_element_ioctl` for the ioctl commands
 
 These tools make use of the SE05X driver (which can function as a reference project):
 

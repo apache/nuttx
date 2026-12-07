@@ -32,7 +32,7 @@
 
 #ifdef CONFIG_DEV_SE05X
 
-#include <nuttx/fs/ioctl.h>
+#include <nuttx/crypto/se.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -41,90 +41,41 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define SE05X_MODULE_UNIQUE_ID_LEN 18
+/* The IOCTL commands and their arguments are in nuttx/crypto/se.h */
 
-#define SEIOC_GET_INFO _SEIOC(0x0000)         /* Arg: se05x_info_s */
-#define SEIOC_GET_UID _SEIOC(0x0001)          /* Arg: se05x_uid_s */
-#define SEIOC_GENERATE_KEYPAIR _SEIOC(0x0002)
-/* Arg: se05x_key_store_entry_t */
-#define SEIOC_SET_KEY _SEIOC(0x0003)          /* Arg: se05x_key_transmission_s */
-#define SEIOC_SET_DATA _SEIOC(0x0004)         /* Arg: se05x_key_transmission_s */
-#define SEIOC_GET_KEY _SEIOC(0x0005)          /* Arg: se05x_key_transmission_s */
-#define SEIOC_GET_DATA _SEIOC(0x0006)         /* Arg: se05x_key_transmission_s */
-#define SEIOC_DELETE_KEY _SEIOC(0x0007)       /* Arg: uint32_t key_id */
-#define SEIOC_CREATE_SIGNATURE _SEIOC(0x0008) /* Arg: se05x_signature_s */
-#define SEIOC_VERIFY_SIGNATURE _SEIOC(0x0009) /* Arg: se05x_signature_s */
-#define SEIOC_DERIVE_SYMM_KEY _SEIOC(0x000A)  /* Arg: se05x_derive_key_s */
+#define SE05X_MODULE_UNIQUE_ID_LEN      SE_UID_SIZE
+
+#define SE05X_ASYM_CIPHER_EC_NIST_P_256 SE_ASYM_CIPHER_EC_NIST_P_256
+
+#define SE05X_ALGORITHM_NA              SE_ALGORITHM_NA
+#define SE05X_ALGORITHM_PLAIN           SE_ALGORITHM_PLAIN
+#define SE05X_ALGORITHM_SHA             SE_ALGORITHM_SHA
+#define SE05X_ALGORITHM_SHA224          SE_ALGORITHM_SHA224
+#define SE05X_ALGORITHM_SHA256          SE_ALGORITHM_SHA256
+#define SE05X_ALGORITHM_SHA384          SE_ALGORITHM_SHA384
+#define SE05X_ALGORITHM_SHA512          SE_ALGORITHM_SHA512
+#define SE05X_ALGORITHM_SIZE            SE_ALGORITHM_SIZE
+
+#define se05x_uid_s                     se_uid_s
+#define se05x_generate_keypair_s        se_generate_keypair_s
+#define se05x_key_store_entry_s         se_key_store_entry_s
+#define se05x_buffer_s                  se_buffer_s
+#define se05x_key_transmission_s        se_key_transmission_s
+#define se05x_derive_key_s              se_derive_key_s
+#define se05x_signature_s               se_signature_s
 
 /****************************************************************************
  * Public Types
  ****************************************************************************/
 
-typedef enum
-{
-  SE05X_ASYM_CIPHER_EC_NIST_P_256 = 0,
-} se05x_asym_cipher_type_e;
+typedef enum se_asym_cipher_type_e se05x_asym_cipher_type_e;
+typedef enum se_algorithm_e se05x_algorithm_e;
 
-typedef enum
-{
-  SE05X_ALGORITHM_NA = 0,
-  SE05X_ALGORITHM_PLAIN,
-  SE05X_ALGORITHM_SHA,
-  SE05X_ALGORITHM_SHA224,
-  SE05X_ALGORITHM_SHA256,
-  SE05X_ALGORITHM_SHA384,
-  SE05X_ALGORITHM_SHA512,
-  SE05X_ALGORITHM_SIZE,
-} se05x_algorithm_e;
+/* Arg of SEIOC_GET_INFO */
 
 struct se05x_info_s
 {
   uint16_t oef_id;
-};
-
-struct se05x_uid_s
-{
-  uint8_t uid[SE05X_MODULE_UNIQUE_ID_LEN];
-};
-
-struct se05x_generate_keypair_s
-{
-  uint32_t id;
-  se05x_asym_cipher_type_e cipher;
-};
-
-struct se05x_key_store_entry_s
-{
-  uint32_t id;
-  se05x_asym_cipher_type_e cipher;
-};
-
-struct se05x_buffer_s
-{
-  FAR uint8_t *buffer;
-  size_t buffer_size;
-  size_t buffer_content_size;
-};
-
-struct se05x_key_transmission_s
-{
-  struct se05x_key_store_entry_s entry;
-  struct se05x_buffer_s content;
-};
-
-struct se05x_derive_key_s
-{
-  uint32_t private_key_id;
-  uint32_t public_key_id;
-  struct se05x_buffer_s content;
-};
-
-struct se05x_signature_s
-{
-  uint32_t key_id;
-  se05x_algorithm_e algorithm;
-  struct se05x_buffer_s tbs;
-  struct se05x_buffer_s signature;
 };
 
 struct se05x_config_s
