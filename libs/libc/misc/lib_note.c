@@ -83,6 +83,7 @@ void sched_note_printf_ip_ratelimit(uint32_t tag, uintptr_t ip,
   if (!ratelimit_islimited(&g_ratelimit))
     {
       va_list va;
+
       va_start(va, type);
       sched_note_vprintf_ip(tag, ip, fmt, type, &va);
       va_end(va);
