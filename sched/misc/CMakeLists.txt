@@ -30,4 +30,8 @@ if(CONFIG_COREDUMP)
   list(APPEND SRCS coredump.c)
 endif()
 
+if(CONFIG_DEBUG_LOCKDEP)
+  list(APPEND SRCS lockdep.c)
+endif()
+
 target_sources(sched PRIVATE ${SRCS})
