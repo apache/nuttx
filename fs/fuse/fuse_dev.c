@@ -80,8 +80,8 @@ static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
                              size_t buflen);
 static ssize_t fuse_dev_write(FAR struct file *filep,
                               FAR const char *buffer, size_t buflen);
-static int     fuse_dev_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
-                             bool setup);
+static int     fuse_dev_poll(FAR struct file *filep,
+                             FAR struct pollfd_s *fds, bool setup);
 
 static int     fuse_dev_request(FAR struct fuse_conn_s *conn,
                                 FAR struct fuse_req_s *req);
@@ -158,6 +158,7 @@ static void fuse_dev_abort(FAR struct fuse_dev_s *dev)
     {
       FAR struct fuse_req_s *req = container_of(entry, struct fuse_req_s,
                                                 entry);
+
       req->hout.error = -ENOTCONN;
       nxsem_post(&req->wait);
     }
@@ -166,6 +167,7 @@ static void fuse_dev_abort(FAR struct fuse_dev_s *dev)
     {
       FAR struct fuse_req_s *req = container_of(entry, struct fuse_req_s,
                                                 entry);
+
       req->hout.error = -ENOTCONN;
       nxsem_post(&req->wait);
     }
@@ -351,6 +353,7 @@ static ssize_t fuse_dev_write(FAR struct file *filep,
     {
       FAR struct fuse_req_s *tmp = container_of(entry, struct fuse_req_s,
                                                 entry);
+
       if (tmp->hin.unique == hout->unique)
         {
           req = tmp;
@@ -380,6 +383,7 @@ static ssize_t fuse_dev_write(FAR struct file *filep,
   for (i = 0; i < req->vout_cnt && datalen > 0; i++)
     {
       size_t chunk = MIN(req->vout[i].iov_len, datalen);
+
       memcpy(req->vout[i].iov_base, buffer + off, chunk);
       off     += chunk;
       datalen -= chunk;
@@ -393,8 +397,8 @@ static ssize_t fuse_dev_write(FAR struct file *filep,
  * Name: fuse_dev_poll
  ****************************************************************************/
 
-static int fuse_dev_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
-                         bool setup)
+static int fuse_dev_poll(FAR struct file *filep,
+                         FAR struct pollfd_s *fds, bool setup)
 {
   FAR struct fuse_dev_s *dev = filep->f_priv;
   pollevent_t eventset;
