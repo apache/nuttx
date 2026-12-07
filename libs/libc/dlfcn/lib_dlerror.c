@@ -30,9 +30,34 @@
 #include <dlfcn.h>
 #include <string.h>
 
+#include "libc.h"
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: lib_dlseterror
+ *
+ * Description:
+ *   Set errno and record the most recent dynamic linking error code in
+ *   thread-local storage for dlerror().
+ *
+ ****************************************************************************/
+
+int lib_dlseterror(int errcode)
+{
+  FAR struct tls_info_s *tls = tls_get_info();
+
+  errcode = errcode > 0 ? errcode : EINVAL;
+  set_errno(errcode);
+  if (tls != NULL)
+    {
+      tls->tl_dlerror = errcode;
+    }
+
+  return errcode;
+}
 
 /****************************************************************************
  * Name: dlerror
@@ -57,5 +82,15 @@
 
 FAR char *dlerror(void)
 {
-  return strerror(get_errno());
+  FAR struct tls_info_s *tls = tls_get_info();
+  int errcode;
+
+  if (tls == NULL || tls->tl_dlerror == 0)
+    {
+      return NULL;
+    }
+
+  errcode = tls->tl_dlerror;
+  tls->tl_dlerror = 0;
+  return strerror(errcode);
 }

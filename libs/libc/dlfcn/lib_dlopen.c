@@ -36,6 +36,8 @@
 #include <nuttx/lib/lib.h>
 #include <nuttx/tls.h>
 
+#include "libc.h"
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -231,9 +233,16 @@ static inline FAR void *dlinsert(FAR const char *filename)
 FAR void *dlopen(FAR const char *file, int mode)
 {
   FAR void *handle = NULL;
+  int errcode;
+
+  if (file == NULL || file[0] == '\0')
+    {
+      lib_dlseterror(EINVAL);
+      return NULL;
+    }
 
 #ifdef CONFIG_LIBC_ENVPATH
-  if (file[0] != '/')
+  if (strchr(file, '/') == NULL)
     {
       FAR const char *relpath;
       FAR char *fullpath;
@@ -246,7 +255,7 @@ FAR void *dlopen(FAR const char *file, int mode)
       /* Initialize to traverse the LD_LIBRARY_PATH variable */
 
       env = envpath_init("LD_LIBRARY_PATH");
-      if (env)
+      if (env != NULL)
         {
           /* Get the next absolute file path */
 
@@ -273,14 +282,21 @@ FAR void *dlopen(FAR const char *file, int mode)
           envpath_release(env);
         }
     }
-  else
+
+  if (handle == NULL)
 #endif
     {
-      /* We already have the one and only absolute path to the file to
-       * be loaded.
+      /* Try the path directly when it contains '/' or was not found via
+       * LD_LIBRARY_PATH.
        */
 
       handle = dlinsert(file);
+    }
+
+  if (handle == NULL)
+    {
+      errcode = get_errno();
+      lib_dlseterror(errcode != 0 ? errcode : ENOENT);
     }
 
   return handle;
