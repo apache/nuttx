@@ -428,6 +428,7 @@ void ipv4_dropstats(FAR struct ipv4_hdr_s *ipv4);
  */
 
 struct net_driver_s; /* Forward reference */
+struct socket;       /* Forward reference */
 
 /****************************************************************************
  * Name: netfwd_mcast_init
@@ -613,6 +614,47 @@ uint32_t netfwd_mcast_lookup(sa_family_t family, FAR const void *group,
  ****************************************************************************/
 
 void netfwd_mcast_unregister(FAR struct net_driver_s *dev);
+
+/****************************************************************************
+ * Name: netfwd_mroute_setsockopt
+ *
+ * Description:
+ *   Set one of the IPv4 multicast routing options MRT_BASE..MRT_MAX at the
+ *   level IPPROTO_IP, as Linux does.  Only a raw IPPROTO_IGMP socket can
+ *   set them, and only the owner, the socket that set MRT_INIT, can set
+ *   options other than MRT_INIT.
+ *
+ * Input Parameters:
+ *   psock     - The socket
+ *   option    - The option, MRT_BASE..MRT_MAX
+ *   value     - The argument of the option
+ *   value_len - Its length
+ *
+ * Returned Value:
+ *   Zero (OK) on success or a negated errno value on failure: -EOPNOTSUPP
+ *   if the socket is not a raw IPPROTO_IGMP socket, -EACCES if it is not
+ *   the owner, -ENOPROTOOPT for the options that are not supported, or the
+ *   errors of the netfwd_mcast_*() functions.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_IPv4
+int netfwd_mroute_setsockopt(FAR struct socket *psock, int option,
+                             FAR const void *value, socklen_t value_len);
+
+/****************************************************************************
+ * Name: netfwd_mroute_getsockopt
+ *
+ * Description:
+ *   Get one of the IPv4 multicast routing options MRT_BASE..MRT_MAX at the
+ *   level IPPROTO_IP.  Only MRT_VERSION is supported, on a raw IPPROTO_IGMP
+ *   socket.
+ *
+ ****************************************************************************/
+
+int netfwd_mroute_getsockopt(FAR struct socket *psock, int option,
+                             FAR void *value, FAR socklen_t *value_len);
+#endif
 
 #endif /* CONFIG_NET_IPFORWARD_MULTICAST */
 

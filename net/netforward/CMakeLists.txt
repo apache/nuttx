@@ -44,7 +44,7 @@ if(CONFIG_NET_FORWARD)
   endif()
 
   if(CONFIG_NET_IPFORWARD_MULTICAST)
-    list(APPEND SRCS netfwd_mcast.c)
+    list(APPEND SRCS netfwd_mcast.c netfwd_mroute.c)
   endif()
 
   target_sources(net PRIVATE ${SRCS})
