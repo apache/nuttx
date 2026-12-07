@@ -460,6 +460,17 @@ errout:
         }
     }
 
+  /* Return the whole source address, with sin_zero cleared, and its
+   * length.
+   */
+
+  if (ret >= 0 && from != NULL)
+    {
+      inaddr = (FAR struct sockaddr_in *)from;
+      memset(inaddr->sin_zero, 0, sizeof(inaddr->sin_zero));
+      *fromlen = sizeof(struct sockaddr_in);
+    }
+
   conn_dev_unlock(&conn->sconn, dev);
 
   return ret;
