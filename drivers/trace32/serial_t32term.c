@@ -152,6 +152,7 @@ static void serial_t32term_shutdown(FAR struct uart_dev_s *dev)
 static int serial_t32term_attach(FAR struct uart_dev_s *dev)
 {
   FAR struct serial_t32term_s *term = dev->priv;
+
   wd_start(&term->wdog, USEC2TICK(CONFIG_SERIAL_T32TERM_POLLING_INTERVAL),
            serial_t32term_timeout, (wdparm_t)dev);
   return OK;
@@ -164,6 +165,7 @@ static int serial_t32term_attach(FAR struct uart_dev_s *dev)
 static void serial_t32term_detach(FAR struct uart_dev_s *dev)
 {
   FAR struct serial_t32term_s *term = dev->priv;
+
   wd_cancel(&term->wdog);
 }
 
