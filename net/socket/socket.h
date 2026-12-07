@@ -156,6 +156,14 @@
   ((s)->s_sockif->si_sockcaps != NULL && \
    ((s)->s_sockif->si_sockcaps(s) & SOCKCAP_SENDCOPY) != 0)
 
+/* True if a receive on the socket copies the data to the buffer in the
+ * context of the caller (SOCKCAP_RECVCOPY).
+ */
+
+#define psock_recvcopy(s) \
+  ((s)->s_sockif->si_sockcaps != NULL && \
+   ((s)->s_sockif->si_sockcaps(s) & SOCKCAP_RECVCOPY) != 0)
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
