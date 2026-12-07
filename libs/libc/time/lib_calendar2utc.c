@@ -95,17 +95,21 @@ time_t clock_calendar2utc(int year, int month, int day)
   bool isgreg;
 #endif /* CONFIG_JULIAN_TIME */
 
-  /* Correct year & month ranges.  Shift month into range 1-12 */
+  /* Correct year & month ranges.  Input month is 0-based (0-11); shift
+   * into 1-based range 1-12 for the Seidelman formulas.
+   */
 
-  dyear = (month - 1) / MONSPERYEAR;
+  dyear = month / MONSPERYEAR;
   month -= MONSPERYEAR * dyear;
   year += dyear;
 
-  if (month < 1)
+  if (month < 0)
     {
       month += MONSPERYEAR;
       year -= 1;
     }
+
+  month += 1;
 
 #ifdef CONFIG_JULIAN_TIME
   /* Determine which calendar to use */
@@ -150,21 +154,43 @@ time_t clock_calendar2utc(int year, int month, int day)
 }
 #else
 
-/* A highly simplified version that only handles days in the time
- * since Jan 1, 1970.
- */
+static int clock_leapyears(int year)
+{
+  int y = year - 1;
+  int div4;
+  int div100;
+  int div400;
+
+  div4   = y >= 0 ? y / 4 : -((-y + 3) / 4);
+  div100 = y >= 0 ? y / 100 : -((-y + 99) / 100);
+  div400 = y >= 0 ? y / 400 : -((-y + 399) / 400);
+
+  return div4 - div100 + div400;
+}
 
 time_t clock_calendar2utc(int year, int month, int day)
 {
   time_t days;
+  int dyear;
+
+  /* Normalize 0-based month into 0-11 and carry into year */
+
+  dyear  = month / MONSPERYEAR;
+  month -= MONSPERYEAR * dyear;
+  year  += dyear;
+  if (month < 0)
+    {
+      month += MONSPERYEAR;
+      year  -= 1;
+    }
 
   /* Years since epoch in units of days (ignoring leap years). */
 
-  days = (year - EPOCH_YEAR) * DAYSPERNYEAR;
+  days = (time_t)(year - EPOCH_YEAR) * DAYSPERNYEAR;
 
-  /* Add in the extra days for the leap years prior to the current year. */
+  /* Add in the exact Gregorian leap days between EPOCH_YEAR and year. */
 
-  days += (year - (EPOCH_YEAR - 1)) >> 2;
+  days += clock_leapyears(year) - clock_leapyears(EPOCH_YEAR);
 
   /* Add in the days up to the beginning of this month. */
 
@@ -173,8 +199,6 @@ time_t clock_calendar2utc(int year, int month, int day)
   /* Add in the days since the beginning of this month (days are 1-based). */
 
   days += day - 1;
-
-  /* Then convert the seconds and add in hours, minutes, and seconds */
 
   return days;
 }
