@@ -38,16 +38,22 @@ config MM_TLSF_MANAGER
 	---help---
 		TLSF memory manager strategy.
 
-config MM_BUMP_ALLOCATOR
-	bool "Bump-only allocator (no free/realloc)"
+config MM_BUMP_MANAGER
+	bool "Bump heap manager (malloc only, no free/realloc)"
 	---help---
-		Pure bump allocator for functional safety (ASIL-D).
-		Only provides malloc -- does NOT provide free() or realloc().
+		Bump allocator strategy for functional safety (ASIL-D). Each
+		allocation advances a pointer through the registered regions;
+		memory is never reclaimed.
 
-		free() and realloc() of a bump-allocated pointer are handled
-		through the heap forbid policy: by default they are no-ops
-		(memory is never reclaimed), and a board hook may decide to
-		skip or allow them.  realloc(NULL, size) forwards to malloc.
+		free() does not release memory. realloc(NULL, size) behaves
+		like malloc(); realloc(ptr, size) returns NULL and leaves ptr
+		valid.
+
+		Without MM_HEAP_FORBID, free() and realloc(ptr, size) are
+		silently ignored. With MM_HEAP_FORBID, they always call
+		board_heap_forbid_hook(), regardless of the forbid mask, so
+		the board can log or panic on misuse. malloc() calls the
+		hook only when MM_FORBID_ALLOC is set.
 
 config MM_POOL_MANAGER
 	bool "Pool only memory manager"
