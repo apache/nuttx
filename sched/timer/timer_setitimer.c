@@ -26,12 +26,15 @@
 
 #include <nuttx/config.h>
 
+#include <stdbool.h>
 #include <errno.h>
 #include <signal.h>
 #include <string.h>
 #include <time.h>
 #include <sys/param.h>
 #include <sys/time.h>
+
+#include <nuttx/clock.h>
 
 #include "sched/sched.h"
 
@@ -66,6 +69,20 @@ static int setitimer_create(int which, FAR timer_t *itimer)
 #endif
 
   return timer_create(CLOCK_REALTIME, NULL, itimer);
+}
+
+/****************************************************************************
+ * Name: setitimer_canonical
+ *
+ * Description:
+ *   Return true if tv is in canonical form: tv_usec in 0..999999 and
+ *   tv_sec not negative.
+ *
+ ****************************************************************************/
+
+static bool setitimer_canonical(FAR const struct timeval *tv)
+{
+  return tv->tv_sec >= 0 && tv->tv_usec >= 0 && tv->tv_usec < USEC_PER_SEC;
 }
 
 /****************************************************************************
@@ -112,9 +129,9 @@ static int setitimer_create(int which, FAR timer_t *itimer)
  *   to indicate the error.
  *
  *   EINVAL - The which argument does not correspond to an predefined ID.
- *   EINVAL - A value structure specified a microsecond value less than zero
- *     or greater than or equal to 1000 million, and the it_value member of
- *     that structure did not specify zero seconds and nanoseconds.
+ *   EINVAL - The value argument is not in canonical form: a microsecond
+ *     value less than zero or greater than or equal to 1000000, or a
+ *     negative number of seconds.
  *
  * Assumptions:
  *
@@ -129,7 +146,9 @@ int setitimer(int which, FAR const struct itimerval *value,
   struct itimerspec ospec;
   int ret = OK;
 
-  if (which < 0 || which >= nitems(rtcb->group->itimer) || !value)
+  if (which < 0 || which >= nitems(rtcb->group->itimer) || !value ||
+      !setitimer_canonical(&value->it_value) ||
+      !setitimer_canonical(&value->it_interval))
     {
       set_errno(EINVAL);
       ret = ERROR;
