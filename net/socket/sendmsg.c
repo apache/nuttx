@@ -309,7 +309,8 @@ out:
  * Description:
  *   Raise SIGPIPE in the calling thread when a send on a stream socket
  *   failed with -EPIPE, unless 'flags' has MSG_NOSIGNAL.  Kernel threads do
- *   not get the signal.
+ *   not get the signal, and neither do local sockets: their peer going away
+ *   is a routine condition that callers handle through the error code.
  *
  * Input Parameters:
  *   psock    The socket of the send
@@ -322,6 +323,7 @@ void psock_sigpipe(FAR struct socket *psock, ssize_t ret, int flags)
 {
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   if (ret == -EPIPE && (flags & MSG_NOSIGNAL) == 0 &&
+      psock->s_domain != PF_LOCAL &&
       (psock->s_type == SOCK_STREAM || psock->s_type == SOCK_SEQPACKET) &&
       (nxsched_self()->flags & TCB_FLAG_TTYPE_MASK) !=
       TCB_FLAG_TTYPE_KERNEL)

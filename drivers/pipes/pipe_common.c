@@ -43,7 +43,9 @@
 #include <nuttx/arch.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/lib/lib.h>
+#include <nuttx/sched.h>
 #include <nuttx/semaphore.h>
+#include <nuttx/signal.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/ioctl.h>
 #include <nuttx/fs/uio.h>
@@ -85,6 +87,33 @@ static void pipecommon_wakeup(FAR sem_t *sem)
           nxsem_post(sem);
         }
     }
+}
+
+/****************************************************************************
+ * Name: pipecommon_sigpipe
+ *
+ * Description:
+ *   Generate SIGPIPE in the calling thread for a write on a pipe whose read
+ *   end has been closed, if the pipe carries PIPE_FLAG_SIGPIPE.  With its
+ *   default action the signal terminates the caller; if it is handled or
+ *   ignored, the write reports EPIPE instead.  Must be called with
+ *   dev->d_bflock released.
+ *
+ ****************************************************************************/
+
+static inline_function void pipecommon_sigpipe(FAR struct pipe_dev_s *dev)
+{
+#ifndef CONFIG_DISABLE_ALL_SIGNALS
+  /* Opt-in, set by pipe2() only: internal FIFO users such as local sockets
+   * and PTYs treat a vanished reader as routine and want the error code.
+   */
+
+  if (PIPE_IS_SIGPIPE(dev->d_flags) &&
+      (nxsched_self()->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
+    {
+      nxsig_tgkill(nxsched_getpid(), nxsched_gettid(), SIGPIPE);
+    }
+#endif
 }
 
 /****************************************************************************
@@ -787,6 +816,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
               rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
               if (ntotal == 0)
                 {
+                  pipecommon_sigpipe(dev);
                   return -EPIPE;
                 }
 
@@ -906,6 +936,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
       if (dev->d_nreaders <= 0 && PIPE_IS_POLICY_0(dev->d_flags))
         {
           rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
+          pipecommon_sigpipe(dev);
           return -EPIPE;
         }
 
@@ -1145,6 +1176,21 @@ int pipecommon_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           else
             {
               PIPE_ATOMIC_0(dev->d_flags);
+            }
+
+          ret = OK;
+        }
+        break;
+
+      case PIPEIOC_SIGPIPE:
+        {
+          if (arg != 0)
+            {
+              PIPE_SIGPIPE_1(dev->d_flags);
+            }
+          else
+            {
+              PIPE_SIGPIPE_0(dev->d_flags);
             }
 
           ret = OK;

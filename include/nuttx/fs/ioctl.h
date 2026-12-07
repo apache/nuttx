@@ -834,6 +834,15 @@
                                                *     enable)
                                                * OUT: None */
 
+#define PIPEIOC_SIGPIPE     _PIPEIOC(0x0008)  /* Raise SIGPIPE on a write to
+                                               * a closed read end, as POSIX
+                                               * requires for pipe().
+                                               * IN: unsigned long integer
+                                               *     0=no SIGPIPE, only
+                                               *       -EPIPE (default)
+                                               *     1=SIGPIPE
+                                               * OUT: None */
+
 /* RTC driver ioctl definitions *********************************************/
 
 /* (see nuttx/include/rtc.h */

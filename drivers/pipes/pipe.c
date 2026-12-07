@@ -340,6 +340,12 @@ int pipe2(int fd[2], int flags)
         }
     }
 
+  ret = ioctl(fd[1], PIPEIOC_SIGPIPE, 1);
+  if (ret < 0)
+    {
+      goto errout_with_wrfd;
+    }
+
   /* Get a read file descriptor */
 
   fd[0] = open(devname, O_RDONLY | flags);

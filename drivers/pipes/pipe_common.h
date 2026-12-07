@@ -89,6 +89,8 @@
 #define PIPE_FLAG_UNLINKED  (1 << 1) /* Bit 1: The driver has been unlinked */
 #define PIPE_FLAG_ATOMIC    (1 << 2) /* Bit 2: writev admits a request as a
                                       * single atomic frame */
+#define PIPE_FLAG_SIGPIPE   (1 << 3) /* Bit 3: A write to a closed read end
+                                      * raises SIGPIPE */
 
 #define PIPE_POLICY_0(f)    do { (f) &= ~PIPE_FLAG_POLICY; } while (0)
 #define PIPE_POLICY_1(f)    do { (f) |= PIPE_FLAG_POLICY; } while (0)
@@ -101,6 +103,10 @@
 #define PIPE_ATOMIC_0(f)    do { (f) &= ~PIPE_FLAG_ATOMIC; } while (0)
 #define PIPE_ATOMIC_1(f)    do { (f) |= PIPE_FLAG_ATOMIC; } while (0)
 #define PIPE_IS_ATOMIC(f)   (((f) & PIPE_FLAG_ATOMIC) != 0)
+
+#define PIPE_SIGPIPE_0(f)   do { (f) &= ~PIPE_FLAG_SIGPIPE; } while (0)
+#define PIPE_SIGPIPE_1(f)   do { (f) |= PIPE_FLAG_SIGPIPE; } while (0)
+#define PIPE_IS_SIGPIPE(f)  (((f) & PIPE_FLAG_SIGPIPE) != 0)
 
 /****************************************************************************
  * Public Types
