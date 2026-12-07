@@ -36,6 +36,10 @@
 #endif
 
 #include <nuttx/spinlock.h>
+#ifdef CONFIG_SPINLOCK_LOCK_STAT
+#  include <nuttx/lock_stat.h>
+#  include <nuttx/clock.h>
+#endif
 
 #include <assert.h>
 #include <debug.h>
@@ -148,6 +152,15 @@ void spinlock_mark_locking(FAR spinlock_debug_t *info)
    */
 
   rtcb->wait_spinlock = info;
+
+#ifdef CONFIG_SPINLOCK_LOCK_STAT
+  /* Record the wait start time only when the lock is already held by
+   * someone else, i.e. this acquisition is contended.  It is kept in the
+   * waiting thread, since several CPUs may wait for the same lock.
+   */
+
+  rtcb->lock_stat_wait = info->holder != NULL ? perf_gettime() : 0;
+#endif
 }
 
 void spinlock_mark_locked(FAR spinlock_debug_t *info)
@@ -201,6 +214,19 @@ void spinlock_mark_locked(FAR spinlock_debug_t *info)
   /* Reset wait_spinlock. */
 
   rtcb->wait_spinlock = NULL;
+
+#ifdef CONFIG_SPINLOCK_LOCK_STAT
+  lock_stat_acquired(&info->stat, info, LOCK_STAT_TYPE_SPIN,
+                     rtcb->lock_stat_wait != 0 ?
+                       perf_gettime() - rtcb->lock_stat_wait : 0);
+
+  /* Clear the wait start so a subsequent trylock (which does not call
+   * spinlock_mark_locking) is not mis-counted as contended by a stale
+   * timestamp.
+   */
+
+  rtcb->lock_stat_wait = 0;
+#endif
 }
 
 void spinlock_mark_unlocked(FAR spinlock_debug_t *info)
@@ -247,6 +273,10 @@ void spinlock_mark_unlocked(FAR spinlock_debug_t *info)
     }
 
   /* Reset info and dequeue. */
+
+#ifdef CONFIG_SPINLOCK_LOCK_STAT
+  lock_stat_released(&info->stat);
+#endif
 
   info->holder = NULL;
   spinlock_remove_backtrace(info);
