@@ -98,6 +98,31 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
 #endif
 
 /****************************************************************************
+ * Name: lockdep_init, lockdep_acquired, lockdep_release
+ *
+ * Description:
+ *   Record that the calling thread initialized, locked or unlocked a mutex
+ *   (CONFIG_DEBUG_LOCKDEP).  lockdep_acquired() must be called after
+ *   nxmutex_add_backtrace(), which records where the mutex was locked.
+ *   Only kernel code is tracked.
+ *
+ * Parameters:
+ *   mutex - mutex descriptor.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_DEBUG_LOCKDEP) && \
+    (defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__))
+void lockdep_init(FAR mutex_t *mutex);
+void lockdep_acquired(FAR mutex_t *mutex);
+void lockdep_release(FAR mutex_t *mutex);
+#else
+#  define lockdep_init(mutex)
+#  define lockdep_acquired(mutex)
+#  define lockdep_release(mutex)
+#endif
+
+/****************************************************************************
  * Name: nxmutex_init
  *
  * Description:
@@ -512,6 +537,7 @@ static inline_function int nxmutex_lock(FAR mutex_t *mutex)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex);
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -552,6 +578,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
   if (ret >= 0)
     {
       nxmutex_add_backtrace(mutex);
+      lockdep_acquired(mutex);
     }
 
   return ret;
@@ -579,6 +606,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_unlock(FAR mutex_t *mutex)
 {
+  lockdep_release(mutex);
   return nxsem_post(&mutex->sem);
 }
 
