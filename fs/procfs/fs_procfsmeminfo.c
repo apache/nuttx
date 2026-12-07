@@ -110,7 +110,6 @@ static ssize_t meminfo_read(FAR struct file *filep, FAR char *buffer,
                             size_t buflen);
 static int     meminfo_dup(FAR const struct file *oldp,
                            FAR struct file *newp);
-static int     meminfo_stat(FAR const char *relpath, FAR struct stat *buf);
 
 /****************************************************************************
  * Public Data
@@ -129,11 +128,6 @@ const struct procfs_operations g_meminfo_operations =
   NULL,           /* write */
   NULL,           /* poll */
   meminfo_dup,    /* dup */
-  NULL,           /* opendir */
-  NULL,           /* closedir */
-  NULL,           /* readdir */
-  NULL,           /* rewinddir */
-  meminfo_stat    /* stat */
 };
 
 #ifndef CONFIG_FS_PROCFS_EXCLUDE_MEMDUMP
@@ -145,11 +139,6 @@ const struct procfs_operations g_memdump_operations =
   memdump_write,  /* write */
   NULL,           /* poll */
   meminfo_dup,    /* dup */
-  NULL,           /* opendir */
-  NULL,           /* closedir */
-  NULL,           /* readdir */
-  NULL,           /* rewinddir */
-  meminfo_stat    /* stat */
 };
 #endif
 
@@ -674,22 +663,6 @@ static int meminfo_dup(FAR const struct file *oldp, FAR struct file *newp)
   /* Save the new attributes in the new file structure */
 
   newp->f_priv = (FAR void *)newattr;
-  return OK;
-}
-
-/****************************************************************************
- * Name: meminfo_stat
- *
- * Description: Return information about a file or directory
- *
- ****************************************************************************/
-
-static int meminfo_stat(FAR const char *relpath, FAR struct stat *buf)
-{
-  /* "meminfo" is the name for a read-only file */
-
-  memset(buf, 0, sizeof(struct stat));
-  buf->st_mode = S_IFREG | S_IROTH | S_IRGRP | S_IRUSR;
   return OK;
 }
 
