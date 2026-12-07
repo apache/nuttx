@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <errno.h>
+#include <string.h>
 
 #include <nuttx/sched.h>
 #include <nuttx/clock.h>
@@ -84,6 +85,18 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex)
 int nxmutex_init(FAR mutex_t *mutex)
 {
   int ret = nxsem_init(&mutex->sem, 0, NXSEM_NO_MHOLDER);
+
+#ifdef CONFIG_DEBUG_LOCKDEP
+  /* The mutex can be on a stack or in memory that is not cleared.  Kernel
+   * code also checks that it is not held, and user code is not tracked.
+   */
+
+#  if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+  lockdep_init(mutex);
+#  else
+  memset(&mutex->lockdep, 0, sizeof(mutex->lockdep));
+#  endif
+#endif
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
   nxsem_set_protocol(&mutex->sem, SEM_TYPE_MUTEX | SEM_PRIO_INHERIT);
@@ -151,6 +164,7 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex);
         }
 
       return ret;
@@ -169,6 +183,7 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex);
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -237,6 +252,7 @@ int nxmutex_clocklock(FAR mutex_t *mutex, clockid_t clockid,
       if (ret >= 0)
         {
           nxmutex_add_backtrace(mutex);
+          lockdep_acquired(mutex);
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
