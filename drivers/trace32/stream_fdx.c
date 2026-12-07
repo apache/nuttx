@@ -57,6 +57,7 @@ static void fdxstream_putc(FAR struct lib_outstream_s *self, int ch)
                                  (FAR struct lib_fdxoutstream_s *)self;
   char c = ch;
   irqstate_t flags = spin_lock_irqsave(&stream->lock);
+
   T32_Fdx_Send(stream->channel, &c, 1);
   spin_unlock_irqrestore(&stream->lock, flags);
 }
@@ -72,6 +73,7 @@ static ssize_t fdxstream_puts(FAR struct lib_outstream_s *self,
                                  (FAR struct lib_fdxoutstream_s *)self;
   irqstate_t flags = spin_lock_irqsave(&stream->lock);
   int ret = T32_Fdx_Send(stream->channel, (FAR void *)buf, len);
+
   spin_unlock_irqrestore(&stream->lock, flags);
   return ret;
 }
@@ -101,6 +103,7 @@ void lib_fdxoutstream_open(FAR struct lib_fdxoutstream_s *stream,
                            FAR void *buf, size_t size)
 {
   FAR struct fdx_channel_s *channel = (FAR struct fdx_channel_s *)buf;
+
   stream->common.putc = fdxstream_putc;
   stream->common.puts = fdxstream_puts;
   stream->common.flush = lib_noflush;
@@ -118,5 +121,6 @@ void lib_fdxoutstream_close(FAR struct lib_fdxoutstream_s *stream)
 {
   FAR struct fdx_channel_s *channel =
                             (FAR struct fdx_channel_s *)stream->channel;
+
   T32_Fdx_DisableChannel(*channel);
 }
