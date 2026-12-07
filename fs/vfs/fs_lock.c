@@ -653,6 +653,7 @@ int file_getlk(FAR struct file *filep, FAR struct flock *flock)
 {
   FAR struct file_lock_bucket_s *bucket;
   FAR struct file_lock_s *file_lock;
+  struct flock request;
   FAR char *path;
   int ret;
 
@@ -682,7 +683,11 @@ int file_getlk(FAR struct file *filep, FAR struct flock *flock)
   bucket = file_lock_find_bucket(path);
   if (bucket != NULL)
     {
-      file_lock = file_lock_is_conflict(bucket, flock, filep);
+      /* The l_pid of the request is ignored: the caller owns it */
+
+      request = *flock;
+      request.l_pid = gettid();
+      file_lock = file_lock_is_conflict(bucket, &request, filep);
       if (file_lock != NULL)
         {
           memcpy(flock, &file_lock->fl_lock, sizeof(*flock));
