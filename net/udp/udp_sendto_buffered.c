@@ -529,7 +529,9 @@ static unsigned int udp_send_gettimeout(clock_t start, unsigned int timeout)
 
   if (timeout != UINT_MAX)
     {
-      elapse = TICK2MSEC(clock_systime_ticks() - start);
+      clock_t elapsed = clock_systime_ticks() - start;
+
+      elapse = TICK2MSEC(elapsed);
       if (elapse >= timeout)
         {
           timeout = 0;
