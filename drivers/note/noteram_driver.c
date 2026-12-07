@@ -1221,6 +1221,7 @@ static int noteram_dump_one(FAR uint8_t *p, FAR struct lib_outstream_s *s,
           for (i = 0; i < nsc->nsc_argc; i++)
             {
               uintptr_t arg;
+
               arg = nsc->nsc_args[i];
               if (i == 0)
                 {
