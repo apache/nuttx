@@ -163,6 +163,7 @@ void lib_fdxinstream_open(FAR struct lib_fdxinstream_s *stream,
                           FAR void *buf, size_t size)
 {
   FAR struct fdx_channel_s *channel = (FAR struct fdx_channel_s *)buf;
+
   stream->common.getc = fdxstream_getc;
   stream->common.gets = fdxstream_gets;
   stream->common.nget = 0;
@@ -179,5 +180,6 @@ void lib_fdxinstream_close(FAR struct lib_fdxoutstream_s *stream)
 {
   FAR struct fdx_channel_s *channel =
                             (FAR struct fdx_channel_s *)stream->channel;
+
   T32_Fdx_DisableChannel(*channel);
 }
