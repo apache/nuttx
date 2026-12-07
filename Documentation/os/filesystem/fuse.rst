@@ -4,7 +4,7 @@ FUSE (Filesystem in Userspace)
 
 NuttX provides a transport-independent FUSE client core under ``fs/fuse``.
 The core implements the NuttX ``mountpt_operations`` interface on top of the
-standard FUSE wire protocol (kernel ABI 7.38, see ``include/nuttx/fuse.h``)
+standard FUSE wire protocol (kernel ABI 7.45, see ``include/nuttx/fuse.h``)
 and dispatches each request through a pluggable transport.
 
 Architecture
