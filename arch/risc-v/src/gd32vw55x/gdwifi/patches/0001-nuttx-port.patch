@@ -2,12 +2,12 @@ diff --git a/MSDK/plf/riscv/NMSIS/Core/Include/riscv_encoding.h b/MSDK/plf/riscv
 index 8b87225..51cb931 100644
 --- a/MSDK/plf/riscv/NMSIS/Core/Include/riscv_encoding.h
 +++ b/MSDK/plf/riscv/NMSIS/Core/Include/riscv_encoding.h
-@@ -31,6 +31,45 @@
+@@ -31,6 +31,46 @@
   * The following macros are used for CSR encodings
   *   @{
   */
-+/* NuttX port: the NuttX <arch/csr.h> (pulled in through <nuttx/irq.h>)
-+ * already defines several of these names with its own encodings; undefine
++/* NuttX port: the NuttX <arch/csr.h> and <arch/barriers.h> (pulled in
++ * through <nuttx/irq.h>) already define several of these names; undefine
 + * them so this header provides the NMSIS values to the SDK sources without
 + * macro redefinition warnings.
 + */
@@ -44,6 +44,7 @@ index 8b87225..51cb931 100644
 +#undef SSTATUS_SIE
 +#undef SSTATUS_SPIE
 +#undef SSTATUS_XS
++#undef __FENCE
 +
  /* === Standard CSR bit mask === */
  #define MSTATUS_UIE         0x00000001
