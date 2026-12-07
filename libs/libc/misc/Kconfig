@@ -218,3 +218,18 @@ config LIBC_CAN_ISOTP_LONG_PDU
 		Leave it disabled on classic-CAN-only configurations that never
 		transfer long PDUs so no transfer long PDUs so no extra code or
 		memory is spent on long-message support.
+
+config LOCK_STAT
+	bool "Enable lock statistics and diagnostics"
+	default n
+	depends on SPINLOCK && BUILD_FLAT
+	select ARCH_DEADLOCKDUMP
+	---help---
+		Enable the lock_stat framework, which provides runtime lock
+		diagnostics for spinlocks and mutexes, including deadlock
+		detection, per-lock contention and hold-time statistics, and
+		lock misuse detection.  Use the "lockstat" NSH command to
+		inspect the collected data.
+
+		Only the flat build is supported: the statistics are kept in
+		libc and read scheduler state directly.
