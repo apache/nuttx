@@ -45,6 +45,7 @@
 #include <nuttx/mutex.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/event.h>
+#include <nuttx/lockdep.h>
 #include <nuttx/queue.h>
 #include <nuttx/wdog.h>
 #include <nuttx/fs/fs.h>
@@ -733,6 +734,10 @@ struct tcb_s
 #ifdef CONFIG_SPINLOCK_DEBUG
   sq_queue_t hold_spinlock;
   FAR spinlock_debug_t *wait_spinlock;
+#endif
+
+#ifdef CONFIG_DEBUG_LOCKDEP
+  dq_queue_t hold_mutex;                 /* Mutexes held by this thread     */
 #endif
 
   struct wdog_s waitdog;                 /* All timed waits use this timer  */
