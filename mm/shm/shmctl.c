@@ -140,7 +140,12 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
            * by buf.
            */
 
-          DEBUGASSERT(buf);
+          if (buf == NULL)
+            {
+              ret = -EFAULT;
+              goto errout_with_lock;
+            }
+
           memcpy(buf, &region->sr_ds, sizeof(struct shmid_ds));
         }
         break;
@@ -151,6 +156,12 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
            * data structure associated with shmid to the corresponding
            * value found in the structure pointed to by buf.
            */
+
+          if (buf == NULL)
+            {
+              ret = -EFAULT;
+              goto errout_with_lock;
+            }
 
           region->sr_ds.shm_perm.mode = buf->shm_perm.mode;
         }
