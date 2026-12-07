@@ -514,6 +514,66 @@ void lockdep_reset(FAR mutex_t *mutex)
 }
 
 /****************************************************************************
+ * Name: lockdep_destroy
+ *
+ * Description:
+ *   Report a mutex that is destroyed while a thread holds it, whether the
+ *   caller or another thread, and take it out of the holder's queue so
+ *   that the exit of that thread does not report it again.  The holder is
+ *   the one that the semaphore of the mutex names.  The report is printed
+ *   while the mutex is still in the queue, so that the queue it shows is
+ *   the one at the time of the destroy.
+ *
+ ****************************************************************************/
+
+void lockdep_destroy(FAR mutex_t *mutex)
+{
+  FAR struct tcb_s *tcb = lockdep_tcb();
+  void *bt[CONFIG_LIBC_MUTEX_BACKTRACE];
+  char what[80];
+  irqstate_t flags;
+  bool report;
+  bool corrupt = false;
+  pid_t holder;
+  pid_t pid = 0;
+
+  if (tcb == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  if (mutex->lockdep.holder == NULL)
+    {
+      spin_unlock_irqrestore(&g_lockdep_lock, flags);
+      return;
+    }
+
+  holder = nxmutex_get_holder(mutex);
+  memcpy(bt, mutex->backtrace, sizeof(bt));
+  report = lockdep_event(&g_lockdep_stats.destroy_held);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (report)
+    {
+      snprintf(what, sizeof(what), "mutex destroyed while held by pid %d, "
+               "destroyed by pid %d", (int)holder, tcb->pid);
+      lockdep_report(tcb, what, mutex);
+      lockdep_print_lock("destroyed", mutex, bt);
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  lockdep_unlink(mutex, &corrupt, &pid);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (corrupt)
+    {
+      lockdep_corrupt_print(pid);
+    }
+}
+
+/****************************************************************************
  * Name: lockdep_task_exit
  *
  * Description:
