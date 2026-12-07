@@ -118,6 +118,7 @@ struct procfs_entry_s
 struct procfs_file_s
 {
   FAR const struct procfs_entry_s *procfsentry;
+  FAR char *relpath;                            /* Opened path, for dup */
   ino_t ino;                                    /* File serial number */
 };
 

@@ -39,9 +39,16 @@
 
 struct thermal_procfs_s
 {
-  struct procfs_file_s base;
   FAR struct thermal_zone_device_s *zdev;
   struct list_node node;
+};
+
+/* Per-open file state */
+
+struct thermal_procfs_file_s
+{
+  struct procfs_file_s base;
+  FAR struct thermal_zone_device_s *zdev;
 };
 
 /****************************************************************************
@@ -106,6 +113,7 @@ static int thermal_procfs_open(FAR struct file *filep,
                                FAR const char *relpath,
                                int oflags, mode_t mode)
 {
+  FAR struct thermal_procfs_file_s *priv;
   FAR struct thermal_procfs_s *child;
 
   relpath += strlen("thermal/");
@@ -116,7 +124,15 @@ static int thermal_procfs_open(FAR struct file *filep,
     {
       if (!strcmp(child->zdev->name, relpath))
         {
-          filep->f_priv = child;
+          priv = kmm_zalloc(sizeof(struct thermal_procfs_file_s));
+          if (priv == NULL)
+            {
+              nxmutex_unlock(&g_thermal_procfs_lock);
+              return -ENOMEM;
+            }
+
+          priv->zdev = child->zdev;
+          filep->f_priv = priv;
           nxmutex_unlock(&g_thermal_procfs_lock);
           return OK;
         }
@@ -128,6 +144,7 @@ static int thermal_procfs_open(FAR struct file *filep,
 
 static int thermal_procfs_close(FAR struct file *filep)
 {
+  kmm_free(filep->f_priv);
   filep->f_priv = NULL;
   return OK;
 }
@@ -136,7 +153,7 @@ static ssize_t thermal_procfs_read(FAR struct file *filep,
                                    FAR char *buffer,
                                    size_t buflen)
 {
-  FAR struct thermal_procfs_s *p = filep->f_priv;
+  FAR struct thermal_procfs_file_s *p = filep->f_priv;
   FAR struct thermal_instance_s *ins;
   off_t offset = filep->f_pos;
   unsigned int current;
@@ -185,7 +202,7 @@ static ssize_t thermal_procfs_write(FAR struct file *filep,
                                     FAR const char *buffer,
                                     size_t buflen)
 {
-  FAR struct thermal_procfs_s *p = filep->f_priv;
+  FAR struct thermal_procfs_file_s *p = filep->f_priv;
 
   if (!strncmp(buffer, "1", 1))
     {

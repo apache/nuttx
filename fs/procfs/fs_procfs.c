@@ -472,6 +472,13 @@ static int procfs_open(FAR struct file *filep, FAR const char *relpath,
               attr = filep->f_priv;
               attr->procfsentry = &g_procfs_entries[x];
               attr->ino = inode_hash(INODE_HASH_INIT, relpath);
+              attr->relpath = fs_heap_strdup(relpath);
+              if (attr->relpath == NULL)
+                {
+                  procfs_close(filep);
+                  ret = -ENOMEM;
+                }
+
               break;
             }
         }
@@ -487,12 +494,17 @@ static int procfs_open(FAR struct file *filep, FAR const char *relpath,
 static int procfs_close(FAR struct file *filep)
 {
   FAR struct procfs_file_s *attr;
+  FAR char *relpath;
   int ret = OK;
 
   /* Recover our private data from the struct file instance */
 
   attr = (FAR struct procfs_file_s *)filep->f_priv;
   DEBUGASSERT(attr);
+
+  /* The handler frees attr, so save relpath first */
+
+  relpath = attr->relpath;
 
   /* Release the file attributes structure */
 
@@ -505,6 +517,7 @@ static int procfs_close(FAR struct file *filep)
       fs_heap_free(attr);
     }
 
+  fs_heap_free(relpath);
   filep->f_priv = NULL;
   return ret;
 }
@@ -627,18 +640,45 @@ static int procfs_mmap(FAR struct file *filep,
 
 static int procfs_dup(FAR const struct file *oldp, FAR struct file *newp)
 {
-  FAR struct procfs_file_s *oldattr;
+  FAR struct procfs_file_s *handler;
+  int ret;
 
   finfo("Dup %p->%p\n", oldp, newp);
 
   /* Recover our private data from the old struct file instance */
 
-  oldattr = (FAR struct procfs_file_s *)oldp->f_priv;
-  DEBUGASSERT(oldattr);
+  handler = (FAR struct procfs_file_s *)oldp->f_priv;
+  DEBUGASSERT(handler);
 
-  /* Allow lower-level handler do the dup to get it's extra data */
+  if (handler->procfsentry->ops->open)
+    {
+      ret = handler->procfsentry->ops->open(newp, handler->relpath,
+                  oldp->f_oflags, handler->procfsentry->mode);
+      if (ret == OK)
+        {
+          FAR struct procfs_file_s *newhandler;
 
-  return oldattr->procfsentry->ops->dup(oldp, newp);
+          newhandler = (FAR struct procfs_file_s *)newp->f_priv;
+
+          DEBUGASSERT(newhandler);
+          newhandler->procfsentry = handler->procfsentry;
+          newhandler->ino = handler->ino;
+          newhandler->relpath = fs_heap_strdup(handler->relpath);
+          if (newhandler->relpath == NULL)
+            {
+              procfs_close(newp);
+              return -ENOMEM;
+            }
+
+          return ret;
+        }
+      else
+        {
+          return ret;
+        }
+    }
+
+  return -ENOSYS;
 }
 
 /****************************************************************************
