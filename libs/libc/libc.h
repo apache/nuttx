@@ -316,6 +316,12 @@ bool lib_isbasedigit(int ch, int base, FAR int *value);
 
 int lib_checkbase(int base, FAR const char **pptr);
 
+#ifdef CONFIG_LIBC_DLFCN
+/* Defined in lib_dlerror.c */
+
+int lib_dlseterror(int errcode);
+#endif
+
 /* Defined in lib_parsehostfile.c */
 
 #ifdef CONFIG_NETDB_HOSTFILE
