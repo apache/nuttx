@@ -900,7 +900,8 @@ static int vscanf_internal(FAR struct lib_instream_s *stream, FAR int *lastc,
 
                   /* Check if the number was successfully converted */
 
-                  if (tmp == endptr || get_errno() == ERANGE)
+                  if (tmp == endptr || *endptr != '\0' ||
+                      get_errno() == ERANGE)
                     {
                       *lastc = c;
                       return assigncount;
