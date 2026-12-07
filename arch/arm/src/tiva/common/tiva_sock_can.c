@@ -436,6 +436,10 @@ static void tivacan_receive_work(void *priv)
 
           reg = getreg32(canmod->thd_iface_base + TIVA_CANIF_OFFSET_MCTL);
           frame->can_dlc = reg & TIVA_CANIF_MCTL_DLC_MASK;
+          if (frame->can_dlc > CAN_MAX_DLEN)
+            {
+              frame->can_dlc = CAN_MAX_DLEN;
+            }
 
           /* Data registers - these are little endian but the uint8_t
            * array in can_msg_s is big endian.

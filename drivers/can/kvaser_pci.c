@@ -801,6 +801,10 @@ static void kvaser_chardev_receive(FAR struct kvaser_sja_s *priv)
       /* Get the DLC */
 
       hdr.ch_dlc = (regval & SJA1000_FI_DLC_MASK);
+      if (hdr.ch_dlc > CAN_MAX_DLEN)
+        {
+          hdr.ch_dlc = CAN_MAX_DLEN;
+        }
 
       /* Get RTR bit */
 
