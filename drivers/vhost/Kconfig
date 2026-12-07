@@ -160,6 +160,21 @@ config DRIVERS_VHOST_NET_MACADDR
 		valid address in the configuration space.  Set to 0 to generate
 		a random locally administered unicast address instead.
 
+config DRIVERS_VHOST_RTC
+	bool "Virtual Host RTC Device Support"
+	default n
+	depends on RTC_DRIVER
+	select DRIVERS_VHOST
+	---help---
+		Device side of the VirtIO RTC device.  Serves this core's RTC to
+		every peer that has a VIRTIO_ID_CLOCK vdev in the driver role.  The
+		resource table names the local RTC character device in the vdev
+		config space (struct vhost_rtc_config_s) and this backend opens it,
+		so it is an ordinary client of the RTC upper half and this core's
+		own RTC behaviour is unchanged.  With RTC_ALARM, the alarm a peer
+		sets is kept by this backend on the low priority work queue, so the
+		RTC itself needs no alarm support.
+
 config DRIVERS_VHOST_RPMSG
 	bool "Virtual Host Rpmsg Device Support"
 	default n

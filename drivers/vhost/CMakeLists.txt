@@ -64,6 +64,10 @@ if(CONFIG_DRIVERS_VHOST_NET)
   list(APPEND SRCS vhost-net.c)
 endif()
 
+if(CONFIG_DRIVERS_VHOST_RTC)
+  list(APPEND SRCS vhost-rtc.c)
+endif()
+
 if(CONFIG_DRIVERS_VHOST_RPMSG)
   list(APPEND SRCS vhost-rpmsg.c)
 endif()

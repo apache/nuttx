@@ -55,6 +55,7 @@
 #include "vhost-rng.h"
 #include "vhost-rpmb.h"
 #include "vhost-rpmsg.h"
+#include "vhost-rtc.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -781,6 +782,14 @@ void vhost_register_drivers(void)
   if (ret < 0)
     {
       vhosterr("vhost_register_crypto_driver failed, ret=%d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_DRIVERS_VHOST_RTC
+  ret = vhost_register_rtc_driver();
+  if (ret < 0)
+    {
+      vhosterr("vhost_register_rtc_driver failed, ret=%d\n", ret);
     }
 #endif
 
