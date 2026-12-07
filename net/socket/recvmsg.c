@@ -175,7 +175,8 @@ ssize_t psock_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
  *   is not mapped.  So receive the data, the address and the control data
  *   into kernel memory, and copy them to the caller after the receive.  A
  *   stream receives up to SOCKET_COPY_SIZE bytes per part; a datagram is
- *   received whole.
+ *   received whole.  A socket with SOCKCAP_RECVCOPY copies the data itself
+ *   in the context of the caller, so it gets the message as it is.
  *
  * Input Parameters:
  *   psock     A pointer to a NuttX-specific, internal socket structure
@@ -207,6 +208,13 @@ ssize_t psock_recvmsg_user(FAR struct socket *psock, FAR struct msghdr *msg,
   if (ret < 0)
     {
       return ret;
+    }
+
+  /* The socket copies the data in the context of the caller: no copy here */
+
+  if (psock_recvcopy(psock))
+    {
+      return psock_recvmsg(psock, msg, flags);
     }
 
   ret = uio_init(&uio, msg->msg_iov, msg->msg_iovlen);
