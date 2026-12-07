@@ -272,9 +272,11 @@ void spinlock_switch_context(FAR struct tcb_s *from)
 
 pid_t spinlock_get_holder(FAR spinlock_debug_t *info)
 {
-  if (info->holder != NULL)
+  FAR struct tcb_s *holder = info->holder;
+
+  if (holder != NULL)
     {
-      return info->holder->pid;
+      return holder->pid;
     }
 
   return INVALID_PROCESS_ID;
