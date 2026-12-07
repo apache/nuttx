@@ -861,6 +861,8 @@ bool tcp_reclaim(FAR struct net_driver_s *dev)
    * about to be closed anyway.
    */
 
+retry:
+  conn = NULL;
   tcp_conn_list_lock();
   for (tmp = (FAR struct tcp_conn_s *)g_active_tcp_connections.head;
        tmp != NULL;
@@ -908,8 +910,10 @@ bool tcp_reclaim(FAR struct net_driver_s *dev)
 
   if (tmp == NULL || conn->dev != conndev || !tcp_reclaimable(conn))
     {
+      /* Another caller freed it meanwhile: look for the next one */
+
       netdev_unlock(conndev);
-      return false;
+      goto retry;
     }
 
   /* A closed connection: take its close work from the queue.  If the work
@@ -993,7 +997,7 @@ static FAR struct tcp_conn_s *tcp_alloc_conn(uint8_t domain,
    * that is about to be closed anyway.
    */
 
-  if (!conn && tcp_reclaim(dev))
+  while (!conn && tcp_reclaim(dev))
     {
       /* Now there should be one free connection. If dynamic connections
        * allocation is disabled, it is guaranteed so. In case that
