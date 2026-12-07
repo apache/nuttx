@@ -68,9 +68,9 @@
 #define NOTE_FILTER_MODE_FLAG_DUMP         (1 << 4) /* Enable dump instrumentation */
 #define NOTE_FILTER_MODE_FLAG_SYSCALL_ARGS (1 << 5) /* Enable collecting syscall arguments */
 #define NOTE_FILTER_MODE_FLAG_PREEMPTION   (1 << 6) /* Enable preemption instrumentation */
-#define NOTE_FILTER_MODE_FLAG_CSECTION     (1 << 7) /* Enable csection instrumentaiton */
-#define NOTE_FILTER_MODE_FLAG_SPINLOCKS    (1 << 8) /* Enable spinlock instrumentaiton */
-#define NOTE_FILTER_MODE_FLAG_HEAP         (1 << 9) /* Enable heap instrumentaiton */
+#define NOTE_FILTER_MODE_FLAG_CSECTION     (1 << 7) /* Enable csection instrumentation */
+#define NOTE_FILTER_MODE_FLAG_SPINLOCKS    (1 << 8) /* Enable spinlock instrumentation */
+#define NOTE_FILTER_MODE_FLAG_HEAP         (1 << 9) /* Enable heap instrumentation */
 
 /* Helper macros for syscall instrumentation filter */
 
