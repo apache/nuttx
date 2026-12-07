@@ -547,6 +547,23 @@ command will appear: ``dmesg``. The ``dmesg`` command will dump
 the contents of the circular buffer to the console (and also clear
 the circular buffer).
 
+Clearing the RAMLOG
+-------------------
+
+The ``SYSLOGIOC_CLEAR`` ioctl command (``include/nuttx/syslog/syslog.h``)
+empties the circular buffer for all readers; ``dmesg -c`` and ``dmesg -C``
+use it.  ``fsync()`` does not clear the buffer, so neither does the
+``sync()`` that runs before a restart or a power-off.  With
+``CONFIG_RAMLOG_BUFFER_SECTION`` naming a section that is not initialized on
+boot, the messages logged before a warm reset can still be read after it.
+
+.. code-block:: c
+
+   int fd = open(CONFIG_SYSLOG_DEVPATH, O_RDONLY);
+
+   ioctl(fd, SYSLOGIOC_CLEAR, 0);
+   close(fd);
+
 RAMLOG Configuration options
 ----------------------------
 
