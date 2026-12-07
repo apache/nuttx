@@ -40,6 +40,7 @@
 #include "devif/devif.h"
 #include "igmp/igmp.h"
 #include "mld/mld.h"
+#include "netforward/netforward.h"
 #include "utils/utils.h"
 #include "netdev/netdev.h"
 
@@ -159,6 +160,16 @@ int netdev_unregister(FAR struct net_driver_s *dev)
 
           curr->flink = NULL;
         }
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+      /* Delete the multicast routing vifs of the device before its
+       * interface index can be assigned to another device.  This is done
+       * with the list lock held, like MRT_ADD_VIF and MRT6_ADD_MIF do, so
+       * that they cannot add a vif for the device after it was deleted.
+       */
+
+      netfwd_mcast_unregister(dev);
+#endif
 
 #ifdef CONFIG_NETDEV_IFINDEX
       free_ifindex(dev->d_ifindex);
