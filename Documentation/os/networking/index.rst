@@ -65,6 +65,7 @@ Network Support
   pkt.rst
   igmp_raw.rst
   ipfilter.rst
+  ipforward_mcast.rst
   nat.rst
   bridge.rst
   netdev.rst
