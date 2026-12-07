@@ -31,28 +31,31 @@ add_custom_command(
   WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
   DEPENDS mksyscall)
 
+set(WRAP_LD_CMD "${CMAKE_BINARY_DIR}/syscall_wraps.ldcmd")
+
+add_custom_command(
+  OUTPUT ${WRAP_LD_CMD}
+  COMMAND
+    ${PREPROCESS} -I${CMAKE_BINARY_DIR}/include -I${NUTTX_DIR}/include
+    -I${NUTTX_CHIP_ABS_DIR} ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h >
+    ${WRAP_LD_CMD}tmp
+  COMMAND
+    bash -c
+    "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /-Wl,--wrap=/g' ${WRAP_LD_CMD}tmp > ${WRAP_LD_CMD}"
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h
+  VERBATIM)
+
+add_custom_target(wrap_ld_cmd DEPENDS ${WRAP_LD_CMD})
+
 # On sim the final link also contains the host objects, which must keep calling
-# the host libc. The wraps would have to be applied to nuttx.rel only, so skip
-# them there.
+# the host libc, so only the partial link of nuttx.rel is wrapped.
 
-if(NOT CONFIG_ARCH_SIM)
-  set(WRAP_LD_CMD "${CMAKE_BINARY_DIR}/syscall_wraps.ldcmd")
-
-  add_custom_command(
-    OUTPUT ${WRAP_LD_CMD}
-    COMMAND
-      ${PREPROCESS} -I${CMAKE_BINARY_DIR}/include -I${NUTTX_DIR}/include
-      -I${NUTTX_CHIP_ABS_DIR} ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h >
-      ${WRAP_LD_CMD}tmp
-    COMMAND
-      bash -c
-      "sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /-Wl,--wrap=/g' ${WRAP_LD_CMD}tmp > ${WRAP_LD_CMD}"
-    DEPENDS ${CMAKE_CURRENT_LIST_DIR}/../syscall_wraps.h
-    VERBATIM)
-
-  add_custom_target(wrap_ld_cmd DEPENDS ${WRAP_LD_CMD})
+if(CONFIG_ARCH_SIM)
+  add_dependencies(wraps wrap_ld_cmd)
+  set_property(GLOBAL APPEND PROPERTY NUTTX_SIM_REL_LINK_OPTIONS
+                                      "@${WRAP_LD_CMD}")
+else()
   add_dependencies(nuttx wrap_ld_cmd)
-
   target_link_options(nuttx PRIVATE "@${WRAP_LD_CMD}")
 endif()
 
