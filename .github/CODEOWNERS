@@ -721,8 +721,10 @@ Documentation/platforms/sparc/index.rst raiden00@railab.me
 Documentation/platforms/sparc/s698pm/boards/s698pm-dkit/index.rst raiden00@railab.me
 Documentation/platforms/sparc/s698pm/index.rst raiden00@railab.me
 Documentation/platforms/tricore/index.rst anchao@lixiang.com
-Documentation/platforms/tricore/tc397/boards/kit_a2g_tc397_tft/index.rst anchao@lixiang.com wangchengdong@lixiang.com
-Documentation/platforms/tricore/tc397/index.rst anchao@lixiang.com devel@sumpfralle.de
+Documentation/platforms/tricore/tc3x/boards/a2g-tc375-lite/index.rst saravanan@linumiz.com parthiban@linumiz.com
+Documentation/platforms/tricore/tc3x/boards/a2g-tc397-5v-tft/index.rst anchao@lixiang.com wangchengdong@lixiang.com
+Documentation/platforms/tricore/tc3x/index.rst anchao@lixiang.com devel@sumpfralle.de
+Documentation/platforms/tricore/tc4x/boards/a3g-tc4d7-lite/index.rst saravanan@linumiz.com parthiban@linumiz.com
 Documentation/platforms/x86/index.rst raiden00@railab.me
 Documentation/platforms/x86/qemu/boards/qemu-i486/README.txt raiden00@railab.me devel@sumpfralle.de
 Documentation/platforms/x86/qemu/boards/qemu-i486/index.rst raiden00@railab.me
@@ -6321,7 +6323,7 @@ arch/sparc/src/sparc_v8/sparc_v8_switchcontext.c zhangyuan21@xiaomi.com hujun5@x
 arch/sparc/src/sparc_v8/sparc_v8_syscall.S zhangyuan21@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 arch/sparc/src/sparc_v8/sparc_v8_systemreset.c zhangyuan21@xiaomi.com alin.jerpelea@sony.com
 
-arch/tricore/* anchao@lixiang.com wangchengdong@lixiang.com alin.jerpelea@sony.com
+arch/tricore/* anchao@lixiang.com wangchengdong@lixiang.com alin.jerpelea@sony.com saravanan@linumiz.com parthiban@linumiz.com
 
 arch/x86/Kconfig xiaoxiang@xiaomi.com jordi@midokura.com liuhaitao@xiaomi.com
 arch/x86/include/arch.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com 59230071+hartmannathan@users.noreply.github.com
@@ -12487,17 +12489,18 @@ boards/sparc/s698pm/s698pm-dkit/src/s698pm-dkit.h fft@feedforward.com.cn alin.je
 boards/sparc/s698pm/s698pm-dkit/src/s698pm_appinit.c fft@feedforward.com.cn alin.jerpelea@sony.com
 boards/sparc/s698pm/s698pm-dkit/src/s698pm_boot.c fft@feedforward.com.cn alin.jerpelea@sony.com
 boards/sparc/s698pm/s698pm-dkit/src/s698pm_wdt.c fft@feedforward.com.cn hujun5@xiaomi.com alin.jerpelea@sony.com
-boards/tricore/tc397/a2g-tc397-5v-tft/Kconfig wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/configs/nsh/defconfig wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/include/board.h wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/include/board_memorymap.h wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/scripts/Lcf_Gnuc_Tricore_Tc.lsl wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/scripts/Lcf_Tasking_Tricore_Tc.lsl wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/src/Makefile wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/src/tc397.h wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/src/tc397_appinit.c wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/src/tc397_boardinit.c wangchengdong@lixiang.com
-boards/tricore/tc397/a2g-tc397-5v-tft/src/tc397_bringup.c wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc375-lite/* saravanan@linumiz.com parthiban@linumiz.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/Kconfig wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/configs/nsh/defconfig wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/include/board.h wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/include/board_memorymap.h wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/scripts/Lcf_Gnuc_Tricore_Tc.lsl.user wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/scripts/Lcf_Tasking_Tricore_Tc.lsl.user wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/src/Makefile wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/src/tc397.h wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/src/tc397_boardinit.c wangchengdong@lixiang.com
+boards/tricore/tc3x/a2g-tc397-5v-tft/src/tc397_bringup.c wangchengdong@lixiang.com
+boards/tricore/tc4x/a3g-tc4d7-lite/* saravanan@linumiz.com parthiban@linumiz.com
 
 boards/x86/qemu/* alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 boards/x86_64/* bashton@brennanashton.com p-szafonimateusz@xiaomi.com
