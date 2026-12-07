@@ -1828,6 +1828,21 @@ void notify_chstat(FAR struct file *filep)
 }
 
 /****************************************************************************
+ * Name: notify_attrib
+ *
+ * Description:
+ *   Report a metadata change made through a path (chmod, chown, utimens).
+ *
+ ****************************************************************************/
+
+void notify_attrib(FAR const char *path)
+{
+  nxmutex_lock(&g_inotify.lock);
+  notify_queue_path_event(path, IN_ATTRIB);
+  nxmutex_unlock(&g_inotify.lock);
+}
+
+/****************************************************************************
  * Name: notify_unlink
  *
  * Description:

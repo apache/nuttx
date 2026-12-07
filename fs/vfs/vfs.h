@@ -182,6 +182,7 @@ void notify_close2(FAR struct inode *inode);
 void notify_read(FAR struct file *filep);
 void notify_write(FAR struct file *filep);
 void notify_chstat(FAR struct file *filep);
+void notify_attrib(FAR const char *path);
 void notify_unlink(FAR const char *path);
 void notify_rmdir(FAR const char *path);
 void notify_unmount(FAR const char *path);
