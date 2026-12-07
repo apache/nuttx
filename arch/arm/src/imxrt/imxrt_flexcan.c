@@ -770,6 +770,12 @@ static int imxrt_transmit(struct imxrt_driver_s *priv)
   else /* CAN FD frame */
     {
       struct canfd_frame *frame = (struct canfd_frame *)priv->dev.d_buf;
+      uint8_t len = frame->len;
+
+      if (len > CANFD_MAX_DLEN)
+        {
+          len = CANFD_MAX_DLEN;
+        }
 
       cs.edl = 1; /* CAN FD Frame */
 
@@ -786,11 +792,11 @@ static int imxrt_transmit(struct imxrt_driver_s *priv)
       cs.rtr = frame->can_id & FLAGRTR ? 1 : 0;
       cs.brs = frame->flags & CANFD_BRS ? 1 : 0;
 
-      cs.dlc = g_len_to_can_dlc[frame->len];
+      cs.dlc = g_len_to_can_dlc[len];
 
       frame_data_word = (uint32_t *)&frame->data[0];
 
-      for (i = 0; i < (frame->len + 4 - 1) / 4; i++)
+      for (i = 0; i < (len + 4 - 1) / 4; i++)
         {
           mb->data[i].w00 = __builtin_bswap32(frame_data_word[i]);
         }

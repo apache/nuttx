@@ -193,6 +193,85 @@ const struct sock_intf_s g_can_raw_sockif =
  * Private Functions
  ****************************************************************************/
 
+#ifndef CONFIG_NET_CAN_WRITE_BUFFERS
+/****************************************************************************
+ * Name: can_raw_validate_frame
+ *
+ * Description:
+ *   Validate payload length field of a Classic CAN or CAN FD frame.
+ *
+ ****************************************************************************/
+
+static int can_raw_validate_frame(FAR const void *frame, size_t total_len)
+{
+  if (frame == NULL)
+    {
+      return -EINVAL;
+    }
+
+#ifdef CONFIG_NET_CAN_CANFD
+  if (total_len == CANFD_MTU)
+    {
+      FAR const struct canfd_frame *fdframe =
+        (FAR const struct canfd_frame *)frame;
+
+      return fdframe->len <= CANFD_MAX_DLEN ? OK : -EINVAL;
+    }
+#endif
+
+  if (total_len == CAN_MTU)
+    {
+      FAR const struct can_frame *cframe =
+        (FAR const struct can_frame *)frame;
+
+      return cframe->can_dlc <= CAN_MAX_DLEN ? OK : -EINVAL;
+    }
+
+  return -EINVAL;
+}
+#else
+/****************************************************************************
+ * Name: can_raw_validate_iob
+ *
+ * Description:
+ *   Validate payload length field of a Classic CAN or CAN FD frame in IOB.
+ *
+ ****************************************************************************/
+
+static int can_raw_validate_iob(FAR const struct iob_s *iob,
+                                size_t total_len)
+{
+  size_t offset = sizeof(canid_t);
+
+  while (iob != NULL && offset >= iob->io_len)
+    {
+      offset -= iob->io_len;
+      iob = iob->io_flink;
+    }
+
+  if (iob == NULL)
+    {
+      return -EINVAL;
+    }
+
+#ifdef CONFIG_NET_CAN_CANFD
+  if (total_len == CANFD_MTU)
+    {
+      return iob->io_data[iob->io_offset + offset] <= CANFD_MAX_DLEN ?
+             OK : -EINVAL;
+    }
+#endif
+
+  if (total_len == CAN_MTU)
+    {
+      return iob->io_data[iob->io_offset + offset] <= CAN_MAX_DLEN ?
+             OK : -EINVAL;
+    }
+
+  return -EINVAL;
+}
+#endif
+
 /****************************************************************************
  * Name: can_recv_filter
  *
@@ -1037,6 +1116,14 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
         }
     }
 
+  ret = can_raw_validate_frame(msg->msg_iovlen == 1 ?
+                               msg->msg_iov[0].iov_base : buf,
+                               total_len);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
   /* Perform the send operation */
 
   /* Initialize the state structure. This is done with the network locked
@@ -1461,6 +1548,12 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
           ret = -ENOMEM;
         }
 
+      goto errout_with_wrb;
+    }
+
+  ret = can_raw_validate_iob(wb_iob, total_len);
+  if (ret < 0)
+    {
       goto errout_with_wrb;
     }
 

@@ -719,6 +719,11 @@ static int imx9_transmit(struct imx9_driver_s *priv)
       cs |= frame->flags & CANFD_BRS ? CAN_MB_CS_BRS : 0;
       can_id = frame->can_id;
       len = frame->len;
+      if (len > CANFD_MAX_DLEN)
+        {
+          len = CANFD_MAX_DLEN;
+        }
+
       can_dlc = g_len_to_can_dlc[len];
       frame_data_word = (uint32_t *)&frame->data[0];
     }
