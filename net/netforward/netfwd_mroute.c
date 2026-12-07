@@ -38,6 +38,7 @@
 
 #include <netinet/in.h>
 #include <netinet/ip_mroute.h>
+#include <netinet6/ip6_mroute.h>
 
 #include <nuttx/net/net.h>
 #include <nuttx/net/ip.h>
@@ -56,7 +57,6 @@
  * Private Functions
  ****************************************************************************/
 
-#ifdef CONFIG_NET_IPv4
 /****************************************************************************
  * Name: netfwd_mroute_version
  *
@@ -79,6 +79,7 @@ static int netfwd_mroute_version(FAR void *value, FAR socklen_t *value_len)
   return OK;
 }
 
+#ifdef CONFIG_NET_IPv4
 /****************************************************************************
  * Name: netfwd_mroute_ipv4_mfc
  *
@@ -150,6 +151,100 @@ static int netfwd_mroute_ipv4_mfc(FAR const void *owner, int option,
                              byparent, vifmap);
 }
 #endif /* CONFIG_NET_IPv4 */
+
+#ifdef CONFIG_NET_IPv6
+/****************************************************************************
+ * Name: netfwd_mroute_ipv6_isany
+ *
+ * Description:
+ *   Check if an IPv6 address is the unspecified address ::.
+ *
+ ****************************************************************************/
+
+static bool netfwd_mroute_ipv6_isany(FAR const net_ipv6addr_t addr)
+{
+  int i;
+
+  for (i = 0; i < 8; i++)
+    {
+      if (addr[i] != 0)
+        {
+          return false;
+        }
+    }
+
+  return true;
+}
+
+/****************************************************************************
+ * Name: netfwd_mroute_ipv6_mfc
+ *
+ * Description:
+ *   Add or delete a (*,G) entry for MRT6_ADD_MFC, MRT6_DEL_MFC and their
+ *   _PROXY variants.
+ *
+ ****************************************************************************/
+
+static int netfwd_mroute_ipv6_mfc(FAR const void *owner, int option,
+                                  FAR const void *value,
+                                  socklen_t value_len)
+{
+  struct mf6cctl mfc;
+  net_ipv6addr_t origin;
+  net_ipv6addr_t group;
+  uint32_t vifmap = 0;
+  bool byparent;
+  int i;
+
+  if (value_len < sizeof(struct mf6cctl))
+    {
+      return -EINVAL;
+    }
+
+  memcpy(&mfc, value, sizeof(struct mf6cctl));
+  memcpy(origin, &mfc.mf6cc_origin.sin6_addr, sizeof(net_ipv6addr_t));
+  memcpy(group, &mfc.mf6cc_mcastgrp.sin6_addr, sizeof(net_ipv6addr_t));
+  byparent = option == MRT6_ADD_MFC_PROXY || option == MRT6_DEL_MFC_PROXY;
+
+  /* Only (*,G) entries are supported: no source, and a group */
+
+  if (!netfwd_mroute_ipv6_isany(origin) || netfwd_mroute_ipv6_isany(group))
+    {
+      return -EOPNOTSUPP;
+    }
+
+  if (option == MRT6_DEL_MFC || option == MRT6_DEL_MFC_PROXY)
+    {
+      return netfwd_mcast_delmfc(AF_INET6, owner, group, mfc.mf6cc_parent,
+                                 byparent);
+    }
+
+  if (mfc.mf6cc_parent >= MAXMIFS)
+    {
+      return -ENFILE;
+    }
+
+  if (!net_is_addr_mcast(group))
+    {
+      return -EINVAL;
+    }
+
+  /* The mifs in the set are forwarded to, as with a TTL threshold of 1 on
+   * Linux.  Bits from MAXMIFS on are ignored.
+   */
+
+  for (i = 0; i < MAXMIFS; i++)
+    {
+      if (IF_ISSET(i, &mfc.mf6cc_ifset))
+        {
+          vifmap |= (uint32_t)1 << i;
+        }
+    }
+
+  return netfwd_mcast_addmfc(AF_INET6, owner, group, mfc.mf6cc_parent,
+                             byparent, vifmap);
+}
+#endif /* CONFIG_NET_IPv6 */
 
 /****************************************************************************
  * Public Functions
@@ -277,3 +372,136 @@ int netfwd_mroute_getsockopt(FAR struct socket *psock, int option,
   return -ENOPROTOOPT;
 }
 #endif /* CONFIG_NET_IPv4 */
+
+#ifdef CONFIG_NET_IPv6
+/****************************************************************************
+ * Name: netfwd_mroute6_setsockopt
+ *
+ * Description:
+ *   Set an MRT6_* option.  See netforward.h.
+ *
+ ****************************************************************************/
+
+int netfwd_mroute6_setsockopt(FAR struct socket *psock, int option,
+                              FAR const void *value, socklen_t value_len)
+{
+  FAR const void *owner = psock->s_conn;
+  struct mif6ctl mif;
+  mifi_t mifi;
+  int flags;
+
+  /* Only a raw IPPROTO_ICMPV6 socket can configure IPv6 multicast
+   * routing.
+   */
+
+  if (psock->s_domain != PF_INET6 || psock->s_type != SOCK_RAW ||
+      psock->s_proto != IPPROTO_ICMPV6)
+    {
+      return -EOPNOTSUPP;
+    }
+
+  /* Only the owner can change anything.  There is no capability that
+   * would let another socket do it.
+   */
+
+  if (option != MRT6_INIT && !netfwd_mcast_isowner(AF_INET6, owner))
+    {
+      return -EACCES;
+    }
+
+  switch (option)
+    {
+      case MRT6_INIT:
+        if (value_len < sizeof(int))
+          {
+            return -EINVAL;
+          }
+
+        return netfwd_mcast_init(AF_INET6, owner);
+
+      case MRT6_DONE:
+        return netfwd_mcast_done(AF_INET6, owner);
+
+      case MRT6_ADD_MIF:
+        if (value_len < sizeof(struct mif6ctl))
+          {
+            return -EINVAL;
+          }
+
+        memcpy(&mif, value, sizeof(struct mif6ctl));
+        if (mif.mif6c_mifi >= MAXMIFS)
+          {
+            return -ENFILE;
+          }
+
+        /* Only interfaces given by their index, flags 0, are supported */
+
+        return netfwd_mcast_addvif(AF_INET6, owner, mif.mif6c_mifi,
+                                   mif.mif6c_pifi, mif.mif6c_flags == 0);
+
+      case MRT6_DEL_MIF:
+
+        /* The argument is only the index of the mif.  An index out of
+         * range fails like a mif that does not exist, as on Linux.
+         */
+
+        if (value_len < sizeof(mifi_t))
+          {
+            return -EINVAL;
+          }
+
+        memcpy(&mifi, value, sizeof(mifi_t));
+        return netfwd_mcast_delvif(AF_INET6, owner, mifi);
+
+      case MRT6_ADD_MFC:
+      case MRT6_DEL_MFC:
+      case MRT6_ADD_MFC_PROXY:
+      case MRT6_DEL_MFC_PROXY:
+        return netfwd_mroute_ipv6_mfc(owner, option, value, value_len);
+
+      case MRT6_FLUSH:
+        if (value_len != sizeof(int))
+          {
+            return -EINVAL;
+          }
+
+        memcpy(&flags, value, sizeof(int));
+        return netfwd_mcast_flush(AF_INET6, owner,
+                                  (flags & MRT6_FLUSH_MFC) != 0,
+                                  (flags & MRT6_FLUSH_MIFS) != 0);
+
+      default:
+
+        /* MRT6_VERSION cannot be set.  MRT6_ASSERT, MRT6_PIM and
+         * MRT6_TABLE are not supported.
+         */
+
+        return -ENOPROTOOPT;
+    }
+}
+
+/****************************************************************************
+ * Name: netfwd_mroute6_getsockopt
+ *
+ * Description:
+ *   Get an MRT6_* option.  See netforward.h.
+ *
+ ****************************************************************************/
+
+int netfwd_mroute6_getsockopt(FAR struct socket *psock, int option,
+                              FAR void *value, FAR socklen_t *value_len)
+{
+  if (psock->s_domain != PF_INET6 || psock->s_type != SOCK_RAW ||
+      psock->s_proto != IPPROTO_ICMPV6)
+    {
+      return -EOPNOTSUPP;
+    }
+
+  if (option == MRT6_VERSION)
+    {
+      return netfwd_mroute_version(value, value_len);
+    }
+
+  return -ENOPROTOOPT;
+}
+#endif /* CONFIG_NET_IPv6 */

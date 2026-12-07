@@ -41,6 +41,7 @@
 
 #include "icmpv6/icmpv6.h"
 #include "inet/inet.h"
+#include "netforward/netforward.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_ICMPv6_SOCKET
@@ -268,6 +269,18 @@ static int icmpv6_close(FAR struct socket *psock)
 
   if (conn->crefs <= 1)
     {
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+      /* If this socket owns the IPv6 multicast routing, release it and
+       * delete its mifs and entries before the connection can be reused.
+       * This fails harmlessly if it is not the owner.
+       */
+
+      if (psock->s_type == SOCK_RAW)
+        {
+          netfwd_mcast_done(AF_INET6, conn);
+        }
+#endif
+
       /* Yes... free any read-ahead data */
 
       iob_free_queue(&conn->readahead);

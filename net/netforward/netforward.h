@@ -656,6 +656,22 @@ int netfwd_mroute_getsockopt(FAR struct socket *psock, int option,
                              FAR void *value, FAR socklen_t *value_len);
 #endif
 
+/****************************************************************************
+ * Name: netfwd_mroute6_setsockopt and netfwd_mroute6_getsockopt
+ *
+ * Description:
+ *   The same for the IPv6 multicast routing options MRT6_BASE..MRT6_MAX at
+ *   the level IPPROTO_IPV6, on a raw IPPROTO_ICMPV6 socket.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_IPv6
+int netfwd_mroute6_setsockopt(FAR struct socket *psock, int option,
+                              FAR const void *value, socklen_t value_len);
+int netfwd_mroute6_getsockopt(FAR struct socket *psock, int option,
+                              FAR void *value, FAR socklen_t *value_len);
+#endif
+
 #endif /* CONFIG_NET_IPFORWARD_MULTICAST */
 
 #endif /* CONFIG_NET_IPFORWARD */
