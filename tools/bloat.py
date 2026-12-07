@@ -313,6 +313,22 @@ def compare_sysv(old_sec, new_sec):
             print(f"{k:<24} {o:>10} {n:>10} {d:>+10}")
 
 
+def check_size_warnings(flash_delta, ram_delta, warn_flash=None, warn_ram=None):
+    """Return warning messages when Flash or RAM growth exceeds thresholds."""
+    warnings = []
+    if warn_flash is not None and flash_delta > warn_flash:
+        warnings.append(
+            f"WARNING: Flash (text+data) increased by {flash_delta:+d} B "
+            f"(threshold: {warn_flash} B)"
+        )
+    if warn_ram is not None and ram_delta > warn_ram:
+        warnings.append(
+            f"WARNING: RAM (data+bss) increased by {ram_delta:+d} B "
+            f"(threshold: {warn_ram} B)"
+        )
+    return warnings
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Compare section and symbol sizes between two ELFs."
@@ -374,6 +390,24 @@ def main():
         default=20,
         help="Maximum symbols to display per category (default: 20)",
     )
+    parser.add_argument(
+        "--warn-flash",
+        type=int,
+        default=None,
+        help="Warn on stderr if Flash (text+data) increases by more than N bytes",
+    )
+    parser.add_argument(
+        "--warn-ram",
+        type=int,
+        default=None,
+        help="Warn on stderr if RAM (data+bss) increases by more than N bytes",
+    )
+    parser.add_argument(
+        "--fail-on-warn",
+        action="store_true",
+        help="Exit with status 2 if a --warn-flash or --warn-ram threshold "
+        "is exceeded",
+    )
     args = parser.parse_args()
 
     args.old_elf = os.path.abspath(args.old_elf)
@@ -383,6 +417,10 @@ def main():
         parser.error("--limit must be non-negative")
     if args.threshold < 0:
         parser.error("--threshold must be non-negative")
+    if args.warn_flash is not None and args.warn_flash < 0:
+        parser.error("--warn-flash must be non-negative")
+    if args.warn_ram is not None and args.warn_ram < 0:
+        parser.error("--warn-ram must be non-negative")
 
     if not os.path.isfile(args.old_elf):
         parser.error(f"'{args.old_elf}' not found or is not a file")
@@ -425,6 +463,13 @@ def main():
         new_sysv = get_sysv_sections(args.new_elf, size_tool)
         compare_sysv(old_sysv, new_sysv)
 
+    warnings = check_size_warnings(
+        f_d,
+        r_d,
+        warn_flash=args.warn_flash,
+        warn_ram=args.warn_ram,
+    )
+
     # Symbols
     s_old = get_symbols(args.old_elf, nm_tool, args.demangle, args.normalize)
     s_new = get_symbols(args.new_elf, nm_tool, args.demangle, args.normalize)
@@ -435,6 +480,10 @@ def main():
             "Symbol table unavailable (binary may be stripped); "
             "skipping symbol deltas."
         )
+        for warning in warnings:
+            print(warning, file=sys.stderr)
+        if warnings and args.fail_on_warn:
+            sys.exit(2)
         return
 
     added, removed, changed = compute_deltas(
@@ -470,6 +519,11 @@ def main():
         is_delta=False,
         max_display=args.limit,
     )
+
+    for warning in warnings:
+        print(warning, file=sys.stderr)
+    if warnings and args.fail_on_warn:
+        sys.exit(2)
 
 
 if __name__ == "__main__":

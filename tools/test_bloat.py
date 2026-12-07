@@ -33,6 +33,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from bloat import (  # noqa: E402
+    check_size_warnings,
     compute_deltas,
     parse_berkeley_sections,
     parse_nm,
@@ -271,6 +272,18 @@ class TestBloatParser(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             print_symbol_table("Added Symbols", items, max_display=0)
         self.assertEqual(buf.getvalue(), "")
+
+    def test_check_size_warnings_under_threshold(self):
+        """No warnings when Flash and RAM deltas are within thresholds."""
+        warnings = check_size_warnings(100, -16, warn_flash=256, warn_ram=64)
+        self.assertEqual(warnings, [])
+
+    def test_check_size_warnings_exceeded(self):
+        """Warn when Flash or RAM growth exceeds configured thresholds."""
+        warnings = check_size_warnings(512, 128, warn_flash=256, warn_ram=64)
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("Flash (text+data) increased by +512 B", warnings[0])
+        self.assertIn("RAM (data+bss) increased by +128 B", warnings[1])
 
 
 if __name__ == "__main__":
