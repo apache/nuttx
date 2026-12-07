@@ -758,6 +758,9 @@ struct tcb_s
 #ifdef CONFIG_SPINLOCK_DEBUG
   sq_queue_t hold_spinlock;
   FAR spinlock_debug_t *wait_spinlock;
+#  ifdef CONFIG_SPINLOCK_LOCK_STAT
+  clock_t lock_stat_wait;                /* When the contended wait began   */
+#  endif
 #endif
 
   struct hrtimer_s waittimer;            /* High-res timer for timed waits. */
