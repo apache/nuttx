@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -55,59 +56,125 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: access_xok
+ * Name: access_perm
  *
  * Description:
- *   Return true if the caller may execute the file described by s, with
- *   the real user and group IDs.  Root needs any execute bit; another user
- *   needs the owner, group or other execute bit that applies to it.
- *   Without CONFIG_SCHED_USER_IDENTITY, any execute bit is enough.
+ *   Verify that the caller has the permissions requested in amode for the
+ *   file described by s.  When eaccess is true, effective user/group IDs
+ *   are used; otherwise real user/group IDs are used.
  *
  ****************************************************************************/
 
-static bool access_xok(FAR const struct stat *s)
+static bool access_perm(FAR const struct stat *s, int amode, bool eaccess)
 {
+  mode_t rbits = S_IRUSR;
+  mode_t wbits = S_IWUSR;
   mode_t xbits = S_IXUSR | S_IXGRP | S_IXOTH;
 #ifdef CONFIG_SCHED_USER_IDENTITY
-  uid_t uid = getuid();
+  uid_t uid = eaccess ? geteuid() : getuid();
+  gid_t gid = eaccess ? getegid() : getgid();
 
-  /* Root can execute any file that has at least one execute bit set */
-
-  if (uid != 0)
+  if (uid == 0)
     {
-      if (s->st_uid == uid)
-        {
-          xbits = S_IXUSR;
-        }
-      else if (s->st_gid == getgid())
-        {
-          xbits = S_IXGRP;
-        }
-      else
-        {
-#  if NGROUPS_MAX > 0
-          gid_t groups[NGROUPS_MAX];
-          int ngroups;
-          int i;
+      /* Root always has read/write access, and has execute access on any
+       * directory or any file with at least one execute bit set.
+       */
 
-          xbits   = S_IXOTH;
-          ngroups = getgroups(NGROUPS_MAX, groups);
-          for (i = 0; i < ngroups; i++)
-            {
-              if (groups[i] == s->st_gid)
-                {
-                  xbits = S_IXGRP;
-                  break;
-                }
-            }
-#  else
-          xbits = S_IXOTH;
-#  endif
+      if ((amode & X_OK) != 0 && !S_ISDIR(s->st_mode) &&
+          (s->st_mode & xbits) == 0)
+        {
+          return false;
         }
+
+      return true;
+    }
+
+  if (s->st_uid == uid)
+    {
+      rbits = S_IRUSR;
+      wbits = S_IWUSR;
+      xbits = S_IXUSR;
+    }
+  else if (s->st_gid == gid)
+    {
+      rbits = S_IRGRP;
+      wbits = S_IWGRP;
+      xbits = S_IXGRP;
+    }
+  else
+    {
+      rbits = S_IROTH;
+      wbits = S_IWOTH;
+      xbits = S_IXOTH;
+#  if NGROUPS_MAX > 0
+      gid_t groups[NGROUPS_MAX];
+      int ngroups;
+      int i;
+
+      ngroups = getgroups(NGROUPS_MAX, groups);
+      for (i = 0; i < ngroups; i++)
+        {
+          if (groups[i] == s->st_gid)
+            {
+              rbits = S_IRGRP;
+              wbits = S_IWGRP;
+              xbits = S_IXGRP;
+              break;
+            }
+        }
+#  endif
     }
 #endif
 
-  return (s->st_mode & xbits) != 0;
+  if ((amode & R_OK) != 0 && (s->st_mode & rbits) == 0)
+    {
+      return false;
+    }
+
+  if ((amode & W_OK) != 0 && (s->st_mode & wbits) == 0)
+    {
+      return false;
+    }
+
+  if ((amode & X_OK) != 0 && (s->st_mode & xbits) == 0)
+    {
+      return false;
+    }
+
+  return true;
+}
+
+static int access_common(FAR const char *path, int amode, int flags)
+{
+  struct stat s;
+  int ret;
+
+  if (path == NULL || (amode & ~(R_OK | W_OK | X_OK)) != 0 ||
+      (flags & ~(AT_EACCESS | AT_SYMLINK_NOFOLLOW)) != 0)
+    {
+      set_errno(EINVAL);
+      return ERROR;
+    }
+
+  ret = (flags & AT_SYMLINK_NOFOLLOW) != 0 ?
+        lstat(path, &s) : stat(path, &s);
+  if (ret < 0)
+    {
+      return ERROR;
+    }
+
+  if (amode == F_OK)
+    {
+      return OK;
+    }
+
+  if (!access_perm(&s, amode, (flags & AT_EACCESS) != 0))
+    {
+      set_errno(EACCES);
+      return ERROR;
+    }
+
+  return OK;
 }
 
 /****************************************************************************
@@ -122,8 +189,6 @@ static bool access_xok(FAR const struct stat *s)
  *   to by the path argument for accessibility according to the bit pattern
  *   contained in amode, using the real user ID in place of the effective
  *   user ID and the real group ID in place of the effective group ID.
- *   W_OK needs the owner write bit, and X_OK an execute bit for the
- *   caller.  A directory is always accessible.
  *
  * Input Parameters:
  *   path - a pointer to the path
@@ -133,37 +198,11 @@ static bool access_xok(FAR const struct stat *s)
  *   Return OK (zero) if the caller can access the file with the required
  *   permission, otherwise return -1.
  *
- * Assumptions:
- *
  ****************************************************************************/
 
 int access(FAR const char *path, int amode)
 {
-  struct stat s;
-
-  if (stat(path, &s))
-    {
-      return -1;
-    }
-
-  if (s.st_mode & S_IFDIR)
-    {
-      return 0;
-    }
-
-  if ((amode & W_OK) != 0 && (s.st_mode & S_IWUSR) == 0)
-    {
-      set_errno(EACCES);
-      return -1;
-    }
-
-  if ((amode & X_OK) != 0 && !access_xok(&s))
-    {
-      set_errno(EACCES);
-      return -1;
-    }
-
-  return 0;
+  return access_common(path, amode, 0);
 }
 
 /****************************************************************************
@@ -171,12 +210,12 @@ int access(FAR const char *path, int amode)
  *
  * Description:
  *   The faccessat() system call operates in exactly the same way as
- *   access(), except for  the  differences described here.
+ *   access(), except for the differences described here.
  *
  *   If the pathname given in pathname is relative, then it is interpreted
  *   relative to the directory referred to by the file descriptor dirfd
  *   (rather than relative to the current working directory of the calling
- *    process)
+ *   process).
  *
  *   If pathname is relative and dirfd is the special value AT_FDCWD, then
  *   pathname is interpreted relative to the current working directory of
@@ -188,7 +227,7 @@ int access(FAR const char *path, int amode)
  *   dirfd - The file descriptor of directory.
  *   path  - A pointer to the path.
  *   amode - The access mode.
- *   flags - Ignored.
+ *   flags - Bitwise OR of AT_EACCESS and AT_SYMLINK_NOFOLLOW, or 0.
  *
  * Returned Value:
  *   Return zero on success, or -1 if an error occurred (in which case,
@@ -216,7 +255,7 @@ int faccessat(int dirfd, FAR const char *path, int amode, int flags)
       return ERROR;
     }
 
-  ret = access(fullpath, amode);
+  ret = access_common(fullpath, amode, flags);
   lib_put_pathbuffer(fullpath);
   return ret;
 }
