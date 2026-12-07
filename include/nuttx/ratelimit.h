@@ -92,11 +92,8 @@ struct ratelimit_state_s
  ****************************************************************************/
 
 #ifdef __cplusplus
-#define EXTERN extern "C"
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 /****************************************************************************
@@ -109,7 +106,6 @@ extern "C"
 
 bool ratelimit_islimited(FAR struct ratelimit_state_s *state);
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif
