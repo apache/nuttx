@@ -112,15 +112,22 @@ int pthread_barrier_wait(FAR pthread_barrier_t *barrier)
 
   nxmutex_unlock(&barrier->mutex);
 
-  while (sem_wait(&barrier->sem) != OK)
+  for (; ; )
     {
-      /* If the thread is awakened by a signal, just continue to wait */
+      int ret = nxsem_wait(&barrier->sem);
 
-      int errornumber = get_errno();
-
-      if (errornumber != EINTR)
+      if (ret >= 0)
         {
-          return errornumber;
+          break;
+        }
+
+      /* A signal only interrupts the wait; the barrier is not a
+       * cancellation point, so retry after EINTR.
+       */
+
+      if (ret != -EINTR)
+        {
+          return -ret;
         }
     }
 
