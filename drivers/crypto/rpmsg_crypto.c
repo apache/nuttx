@@ -51,6 +51,7 @@ struct rpmsg_crypto_session_s
   int       result;  /* The return value of the remote call */
   FAR void *data;    /* The return data buffer of the remote call */
   uint32_t  offset;  /* CBIMM: accumulated output offset */
+  uint32_t  seq;     /* Request sequence, a reply must carry the same */
 };
 
 struct rpmsg_crypto_s
@@ -181,7 +182,8 @@ static int rpmsg_crypto_send_recv(FAR struct rpmsg_crypto_s *priv,
 
   msg->command = command;
   msg->result  = -ENXIO;
-  msg->cookie  = (uintptr_t)session;
+  msg->cookie  = ((uint64_t)(session - priv->sessions) << 32) |
+                 session->seq;
   msg->reqid   = reqid;
 
   ret = rpmsg_send_nocopy(&priv->ept, msg, len);
@@ -191,12 +193,74 @@ static int rpmsg_crypto_send_recv(FAR struct rpmsg_crypto_s *priv,
       return ret;
     }
 
-  if (waiting && rpmsg_wait(&priv->ept, &session->sem) >= 0)
+  if (!waiting)
     {
-      ret = session->result;
+      return ret;
     }
 
-  return ret;
+#if CONFIG_CRYPTO_RPMSG_REQUEST_TIMEOUT_MS <= 0
+  ret = rpmsg_wait(&priv->ept, &session->sem);
+#else
+  ret = rpmsg_tickwait(&priv->ept, &session->sem,
+                       MSEC2TICK(CONFIG_CRYPTO_RPMSG_REQUEST_TIMEOUT_MS));
+  if (ret < 0)
+    {
+      session->seq++;
+      if (nxsem_trywait(&session->sem) >= 0)
+        {
+          ret = OK;
+        }
+
+      if (ret < 0)
+        {
+          rpmsgerr("send_recv timed out, cmd %" PRIu32 "\n", command);
+        }
+    }
+#endif
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return session->result;
+}
+
+/****************************************************************************
+ * Name: rpmsg_crypto_check_session
+ *
+ * Description:
+ *   Look up the session a reply belongs to.  A reply whose sequence no
+ *   longer matches answers a request that timed out, and NULL is returned
+ *   so the caller drops it.
+ *
+ ****************************************************************************/
+
+static FAR struct rpmsg_crypto_session_s *
+rpmsg_crypto_check_session(FAR struct rpmsg_crypto_s *rdev,
+                           FAR struct rpmsg_crypto_header_s *header)
+{
+  uint32_t sid = (uint32_t)(header->cookie >> 32);
+  FAR struct rpmsg_crypto_session_s *session;
+
+  /* sid out of range is the reply to rpmsg_crypto_free_stale_session(),
+   * which names no slot on purpose: drop it quietly.
+   */
+
+  if (sid >= rdev->sesnum)
+    {
+      return NULL;
+    }
+
+  session = &rdev->sessions[sid];
+  if (!session->used || session->seq != (uint32_t)header->cookie)
+    {
+      rpmsgerr("drop stale reply cmd %" PRIu32 " sid %" PRIu32 "\n",
+               header->command, sid);
+      return NULL;
+    }
+
+  return session;
 }
 
 /****************************************************************************
@@ -265,6 +329,7 @@ static int rpmsg_crypto_get_session(FAR struct rpmsg_crypto_s *rdev)
       return -ENOMEM;
     }
 
+  rdev->sessions[i].seq++;
   rdev->sessions[i].used = true;
   rdev->sessions[i].data = NULL;
   nxsem_init(&rdev->sessions[i].sem, 0, 0);
@@ -1622,13 +1687,55 @@ static int rpmsg_crypto_keyprocess(FAR struct cryptkop *krp)
   return OK;
 }
 
+/****************************************************************************
+ * Name: rpmsg_crypto_free_stale_session
+ *
+ * Description:
+ *   A NEWSESSION reply that comes after its caller timed out still means
+ *   the server opened a session, and only this reply carries its tid.
+ *   Free it on the server so a timeout does not leak a server session.
+ *   This runs in the rx callback, so the message is sent without waiting
+ *   for a tx buffer; the cookie names no slot, so the reply is dropped.
+ *
+ ****************************************************************************/
+
+static void
+rpmsg_crypto_free_stale_session(FAR struct rpmsg_crypto_s *rdev,
+                                uint64_t tid)
+{
+  struct rpmsg_crypto_freesession_s msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.header.command = RPMSG_CRYPTO_FREESESSION;
+  msg.header.result  = -ENXIO;
+  msg.header.tid     = tid;
+  msg.header.cookie  = (uint64_t)UINT32_MAX << 32;
+  msg.ctrl.header.opcode = VIRTIO_CRYPTO_CIPHER_DESTROY_SESSION;
+
+  if (rpmsg_trysend(&rdev->ept, &msg, sizeof(msg)) < 0)
+    {
+      rpmsgerr("failed to free the stale session tid %" PRIu32 "\n", tid);
+    }
+}
+
 static int rpmsg_crypto_newsession_handler(FAR struct rpmsg_endpoint *ept,
                                            FAR void *data, size_t len,
                                            uint32_t src, FAR void *priv)
 {
   FAR struct rpmsg_crypto_header_s *header = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct rpmsg_crypto_session_s *session;
+
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      if (header->result >= 0)
+        {
+          rpmsg_crypto_free_stale_session(rdev, header->tid);
+        }
+
+      return OK;
+    }
 
   session->result = header->result;
   if (session->result >= 0)
@@ -1644,11 +1751,19 @@ static int rpmsg_crypto_process_handler(FAR struct rpmsg_endpoint *ept,
                                         uint32_t src, FAR void *priv)
 {
   FAR struct rpmsg_crypto_header_s *header = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_process_s *msg = data;
-  FAR struct cryptop *crp = session->data;
+  FAR struct cryptop *crp;
+  size_t dstlen = 0;
 
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
+
+  crp = session->data;
   session->result = header->result;
   if (crp != NULL && (crp->crp_flags & CRYPTO_F_CBIMM))
     {
@@ -1698,8 +1813,14 @@ static int rpmsg_crypto_freesession_handler(FAR struct rpmsg_endpoint *ept,
                                             uint32_t src, FAR void *priv)
 {
   FAR struct rpmsg_crypto_header_s *header = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct rpmsg_crypto_session_s *session;
+
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
 
   session->result = header->result;
   return rpmsg_post(ept, &session->sem);
@@ -1710,11 +1831,18 @@ static int rpmsg_crypto_kprocess_handler(FAR struct rpmsg_endpoint *ept,
                                          uint32_t src, FAR void *priv)
 {
   FAR struct rpmsg_crypto_header_s *header = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_kprocess_s *msg = data;
-  FAR struct cryptkop *krp = session->data;
+  FAR struct cryptkop *krp;
 
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
+
+  krp = session->data;
   len -= sizeof(*msg);
   session->result = header->result;
   krp->krp_status = header->result;
@@ -1795,11 +1923,18 @@ static int rpmsg_crypto_keyprocess_handler(FAR struct rpmsg_endpoint *ept,
                                            uint32_t src, FAR void *priv)
 {
   FAR struct rpmsg_crypto_header_s *header = data;
-  FAR struct rpmsg_crypto_session_s *session =
-    (FAR struct rpmsg_crypto_session_s *)(uintptr_t)header->cookie;
+  FAR struct rpmsg_crypto_s *rdev = ept->priv;
+  FAR struct rpmsg_crypto_session_s *session;
   FAR struct rpmsg_crypto_keyprocess_s *msg = data;
-  FAR struct cryptkop *krp = session->data;
+  FAR struct cryptkop *krp;
 
+  session = rpmsg_crypto_check_session(rdev, header);
+  if (session == NULL)
+    {
+      return OK;
+    }
+
+  krp = session->data;
   len -= sizeof(*msg);
   session->result = header->result;
   krp->krp_status = header->result;
