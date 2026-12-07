@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <stdbool.h>
+#include <errno.h>
 #include <time.h>
 #include <nuttx/debug.h>
 
@@ -68,16 +69,19 @@ static const int g_mon_lengths[2][MONSPERYEAR] =
 
 static void adjust(FAR int *tenx, FAR int *x, int base)
 {
-  while (*x < 0)
-    {
-      *x += base;
-      (*tenx)--;
-    }
+  int carry;
 
-  while (*x > (base - 1))
+  if (*x < 0 || *x >= base)
     {
-      *x -= base;
-      (*tenx)++;
+      carry = *x / base;
+      *x   -= carry * base;
+      if (*x < 0)
+        {
+          *x += base;
+          carry--;
+        }
+
+      *tenx += carry;
     }
 }
 
@@ -85,6 +89,14 @@ static void normalize(FAR struct tm *tm)
 {
   bool leap_year = false;
   int year;
+
+  /* Normalize time-of-day fields first so any day carry is reflected in
+   * tm_mday before calendar month/year normalization.
+   */
+
+  adjust(&tm->tm_min, &tm->tm_sec, SECSPERMIN);
+  adjust(&tm->tm_hour, &tm->tm_min, MINSPERHOUR);
+  adjust(&tm->tm_mday, &tm->tm_hour, HOURSPERDAY);
 
   for (; ; )
     {
@@ -102,77 +114,25 @@ static void normalize(FAR struct tm *tm)
 
       /* Adjust mday field */
 
-      while (tm->tm_mday < 1)
+      if (tm->tm_mday < 1)
         {
           tm->tm_mon--;
           if (tm->tm_mon < 0)
             {
               tm->tm_mday += g_mon_lengths[leap_year][TM_DECEMBER];
-              break;
             }
-
-          tm->tm_mday += g_mon_lengths[leap_year][tm->tm_mon];
-        }
-
-      if (tm->tm_mon < 0)
-        {
-          continue;
-        }
-
-      while (tm->tm_mday > g_mon_lengths[leap_year][tm->tm_mon])
-        {
-          tm->tm_mday -= g_mon_lengths[leap_year][tm->tm_mon];
-          tm->tm_mon++;
-          if (tm->tm_mon > (MONSPERYEAR - 1))
+          else
             {
-              break;
+              tm->tm_mday += g_mon_lengths[leap_year][tm->tm_mon];
             }
-        }
 
-      if (tm->tm_mon > (MONSPERYEAR - 1))
-        {
           continue;
-        }
-
-      /* Adjust seconds field */
-
-      adjust(&tm->tm_min, &tm->tm_sec, SECSPERMIN);
-
-      /* Adjust minutes field */
-
-      adjust(&tm->tm_hour, &tm->tm_min, MINSPERHOUR);
-
-      /* Adjust hours field */
-
-      while (tm->tm_hour < 0)
-        {
-          tm->tm_hour += HOURSPERDAY;
-          tm->tm_mday--;
-
-          if (tm->tm_mday < 1)
-            {
-              break;
-            }
-        }
-
-      if (tm->tm_mday < 1)
-        {
-          continue;
-        }
-
-      while (tm->tm_hour > (HOURSPERDAY - 1))
-        {
-          tm->tm_hour -= HOURSPERDAY;
-          tm->tm_mday++;
-
-          if (tm->tm_mday > g_mon_lengths[leap_year][tm->tm_mon])
-            {
-              break;
-            }
         }
 
       if (tm->tm_mday > g_mon_lengths[leap_year][tm->tm_mon])
         {
+          tm->tm_mday -= g_mon_lengths[leap_year][tm->tm_mon];
+          tm->tm_mon++;
           continue;
         }
 
@@ -209,6 +169,12 @@ time_t timegm(FAR struct tm *tp)
 {
   time_t ret;
   time_t jdn;
+
+  if (tp == NULL)
+    {
+      set_errno(EINVAL);
+      return (time_t)-1;
+    }
 
   /* Normalize struct tm */
 
