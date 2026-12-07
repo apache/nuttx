@@ -212,6 +212,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
               FAR struct va_format *vaf = va_arg(va, FAR struct va_format *);
               size_t len;
               int ret;
+
               p++;
 
               /* Copy the format string to the buffer */
@@ -229,6 +230,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
 
 #  ifdef va_copy
               va_list copy;
+
               va_copy(copy, *vaf->va);
               ret = lib_bsprintf(buffer + next, length - next,
                                  vaf->fmt, copy);
