@@ -107,6 +107,7 @@ struct procfs_entry_s
   FAR const char *pathpattern;
   FAR const struct procfs_operations *ops;
   uint8_t type;
+  mode_t mode;
 };
 
 /* Specifies the common elements for an open file in the procfs
