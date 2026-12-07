@@ -309,6 +309,16 @@ int arp_send(in_addr_t ipaddr)
       return OK;
     }
 
+  /* Nothing to send if the address is already in the ARP table */
+
+  netdev_lock(dev);
+  ret = arp_find(ipaddr, NULL, dev);
+  netdev_unlock(dev);
+  if (ret >= 0)
+    {
+      return OK;
+    }
+
   /* Allocate resources to receive a callback.  This and the following
    * initialization is performed with the network lock because we don't
    * want anything to happen until we are ready.
