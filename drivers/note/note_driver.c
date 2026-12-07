@@ -626,6 +626,7 @@ void sched_note_add(FAR const void *data, size_t len)
             {
               FAR struct note_event_s *nev =
                   (FAR struct note_event_s *)note;
+
               if (!note_isenabled_dump(*driver, nev->nev_tag, note->nc_type))
                 {
                   continue;
@@ -635,6 +636,7 @@ void sched_note_add(FAR const void *data, size_t len)
             {
               FAR struct note_printf_s *npt =
                   (FAR struct note_printf_s *)note;
+
               if (!note_isenabled_dump(*driver, npt->npt_tag, note->nc_type))
                 {
                   continue;
@@ -1300,6 +1302,7 @@ void sched_note_syscall_enter(int nr, int argc, ...)
       if (!formatted)
         {
           int i;
+
           UNUSED(i);
           formatted = true;
           length = SIZEOF_NOTE_SYSCALL_ENTER(argc);
@@ -1316,6 +1319,7 @@ void sched_note_syscall_enter(int nr, int argc, ...)
           for (i = 0; i < argc; i++)
             {
               uintptr_t arg;
+
               arg = (uintptr_t)va_arg(copy, uintptr_t);
               note.nsc_args[i] = arg;
             }
