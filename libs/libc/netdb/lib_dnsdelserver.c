@@ -30,8 +30,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <assert.h>
 #include <nuttx/debug.h>
 
+#include <arpa/inet.h>
 #include <nuttx/net/ip.h>
 #include <nuttx/net/dns.h>
 
@@ -40,8 +42,60 @@
 #ifdef CONFIG_NETDB_DNSCLIENT
 
 /****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+#ifdef CONFIG_NETDB_RESOLVCONF
+struct dns_del_ctx_s
+{
+  union dns_addr_u servers[CONFIG_NETDB_DNSSERVER_NAMESERVERS];
+  FAR const struct sockaddr *target_addr;
+  int target_idx;
+  int cur_idx;
+  int count;
+  bool found;
+};
+#endif
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+static bool dns_addr_equal(FAR const struct sockaddr *a,
+                           FAR const struct sockaddr *b)
+{
+  if (a->sa_family != b->sa_family)
+    {
+      return false;
+    }
+
+#ifdef CONFIG_NET_IPv4
+  if (a->sa_family == AF_INET)
+    {
+      FAR const struct sockaddr_in *in1 = (FAR const struct sockaddr_in *)a;
+      FAR const struct sockaddr_in *in2 = (FAR const struct sockaddr_in *)b;
+
+      return net_ipv4addr_cmp(in1->sin_addr.s_addr, in2->sin_addr.s_addr) &&
+             (in2->sin_port == 0 || in1->sin_port == in2->sin_port);
+    }
+#endif
+
+#ifdef CONFIG_NET_IPv6
+  if (a->sa_family == AF_INET6)
+    {
+      FAR const struct sockaddr_in6 *in1 =
+        (FAR const struct sockaddr_in6 *)a;
+      FAR const struct sockaddr_in6 *in2 =
+        (FAR const struct sockaddr_in6 *)b;
+
+      return net_ipv6addr_cmp(in1->sin6_addr.s6_addr,
+                              in2->sin6_addr.s6_addr) &&
+             (in2->sin6_port == 0 || in1->sin6_port == in2->sin6_port);
+    }
+#endif
+
+  return false;
+}
 
 #ifndef CONFIG_NETDB_RESOLVCONF
 
@@ -83,45 +137,10 @@ static int dns_find_nameserver_index(FAR const struct sockaddr *addr,
 
   for (i = 0; i < g_dns_nservers; i++)
     {
-      if (g_dns_servers[i].addr.sa_family == addr->sa_family)
+      if (dns_addr_equal(&g_dns_servers[i].addr, addr))
         {
-#ifdef CONFIG_NET_IPv4
-          if (addr->sa_family == AF_INET)
-            {
-              FAR struct sockaddr_in *in1 =
-                  (FAR struct sockaddr_in *)&g_dns_servers[i].addr;
-              FAR struct sockaddr_in *in2 =
-                  (FAR struct sockaddr_in *)addr;
-
-              /* Compare only the IP address part, ignore port and padding */
-
-              if (net_ipv4addr_cmp(in1->sin_addr.s_addr,
-                                   in2->sin_addr.s_addr))
-                {
-                  dns_unlock();
-                  return i;
-                }
-            }
-#endif
-
-#ifdef CONFIG_NET_IPv6
-          if (addr->sa_family == AF_INET6)
-            {
-              FAR struct sockaddr_in6 *in6_1 =
-                  (FAR struct sockaddr_in6 *)&g_dns_servers[i].addr;
-              FAR struct sockaddr_in6 *in6_2 =
-                  (FAR struct sockaddr_in6 *)addr;
-
-              /* Compare only the IPv6 address part */
-
-              if (net_ipv6addr_cmp(in6_1->sin6_addr.s6_addr,
-                                   in6_2->sin6_addr.s6_addr))
-                {
-                  dns_unlock();
-                  return i;
-                }
-            }
-#endif
+          dns_unlock();
+          return i;
         }
     }
 
@@ -145,18 +164,179 @@ static int dns_find_nameserver_index(FAR const struct sockaddr *addr,
 
 #ifdef CONFIG_NETDB_RESOLVCONF
 
+static int dns_del_collect(FAR void *arg, FAR struct sockaddr *addr,
+                           socklen_t addrlen)
+{
+  FAR struct dns_del_ctx_s *ctx = (FAR struct dns_del_ctx_s *)arg;
+  int idx = ctx->cur_idx++;
+
+  if (!ctx->found)
+    {
+      if ((ctx->target_idx >= 0 && idx == ctx->target_idx) ||
+          (ctx->target_addr != NULL &&
+           dns_addr_equal(addr, ctx->target_addr)))
+        {
+          ctx->found = true;
+          return OK;
+        }
+    }
+
+  if (ctx->count < CONFIG_NETDB_DNSSERVER_NAMESERVERS &&
+      addrlen <= sizeof(union dns_addr_u))
+    {
+      memcpy(&ctx->servers[ctx->count].addr, addr, addrlen);
+      ctx->count++;
+    }
+
+  return OK;
+}
+
+static int dns_del_rewrite(FAR struct dns_del_ctx_s *ctx)
+{
+  char addrstr[DNS_MAX_ADDRSTR];
+  FAR FILE *stream;
+  int ret;
+  int i;
+
+  dns_lock();
+  ret = dns_foreach_nameserver(dns_del_collect, ctx);
+  if (ret < 0)
+    {
+      dns_unlock();
+      return ret;
+    }
+
+  if (!ctx->found)
+    {
+      dns_unlock();
+      return -ENOENT;
+    }
+
+  stream = fopen(CONFIG_NETDB_RESOLVCONF_PATH, "w");
+  if (stream == NULL)
+    {
+      ret = -get_errno();
+      nerr("ERROR: Failed to open %s: %d\n",
+           CONFIG_NETDB_RESOLVCONF_PATH, ret);
+      dns_unlock();
+      return ret;
+    }
+
+  for (i = 0; i < ctx->count; i++)
+    {
+      FAR const union dns_addr_u *srv = &ctx->servers[i];
+      uint16_t port = 0;
+
+#ifdef CONFIG_NET_IPv4
+      if (srv->addr.sa_family == AF_INET)
+        {
+          if (inet_ntop(AF_INET, &srv->ipv4.sin_addr, addrstr,
+                        sizeof(addrstr)) == NULL)
+            {
+              continue;
+            }
+
+          port = srv->ipv4.sin_port;
+        }
+      else
+#endif
+#ifdef CONFIG_NET_IPv6
+      if (srv->addr.sa_family == AF_INET6)
+        {
+          if (inet_ntop(AF_INET6, &srv->ipv6.sin6_addr, addrstr,
+                        sizeof(addrstr)) == NULL)
+            {
+              continue;
+            }
+
+          port = srv->ipv6.sin6_port;
+        }
+      else
+#endif
+        {
+          continue;
+        }
+
+#ifdef CONFIG_NETDB_RESOLVCONF_NONSTDPORT
+      ret = fprintf(stream, "%s [%s]:%u\n",
+                    NETDB_DNS_KEYWORD, addrstr, NTOHS(port));
+#else
+      UNUSED(port);
+      ret = fprintf(stream, "%s %s\n", NETDB_DNS_KEYWORD, addrstr);
+#endif
+      if (ret < 0)
+        {
+          ret = -get_errno();
+          fclose(stream);
+          dns_unlock();
+          return ret;
+        }
+    }
+
+  fclose(stream);
+  dns_unlock();
+
+#if CONFIG_NETDB_DNSCLIENT_ENTRIES > 0
+  dns_clear_answer();
+#endif
+
+  return OK;
+}
+
 int dns_del_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 {
-  /* Not implemented for CONFIG_NETDB_RESOLVCONF */
+  struct dns_del_ctx_s ctx;
+  size_t minlen = 0;
 
-  return -ENOSYS;
+  if (addr == NULL)
+    {
+      return -EINVAL;
+    }
+
+#ifdef CONFIG_NET_IPv4
+  if (addr->sa_family == AF_INET)
+    {
+      minlen = sizeof(struct sockaddr_in);
+    }
+#endif
+
+#ifdef CONFIG_NET_IPv6
+  if (addr->sa_family == AF_INET6)
+    {
+      minlen = sizeof(struct sockaddr_in6);
+    }
+#endif
+
+  if (minlen == 0)
+    {
+      return -ENOSYS;
+    }
+
+  if (addrlen < minlen)
+    {
+      return -EINVAL;
+    }
+
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.target_addr = addr;
+  ctx.target_idx  = -1;
+
+  return dns_del_rewrite(&ctx);
 }
 
 int dns_del_nameserver_by_index(int index)
 {
-  /* For resolv.conf mode, removing requires rewriting the file */
+  struct dns_del_ctx_s ctx;
 
-  return -ENOSYS;
+  if (index < 0 || index >= CONFIG_NETDB_DNSSERVER_NAMESERVERS)
+    {
+      return -EINVAL;
+    }
+
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.target_idx = index;
+
+  return dns_del_rewrite(&ctx);
 }
 
 #else /* !CONFIG_NETDB_RESOLVCONF */
