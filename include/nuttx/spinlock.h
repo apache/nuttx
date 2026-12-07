@@ -95,6 +95,16 @@ pid_t spinlock_get_holder(FAR spinlock_debug_t *info);
 #  define spinlock_get_holder(info) INVALID_PROCESS_ID
 #endif
 
+/* With lock statistics, an initialized spinlock is counted under the place
+ * where it was initialized.
+ */
+
+#ifdef CONFIG_SPINLOCK_LOCK_STAT
+#  define spinlock_stat_init(l) lock_stat_spin_init(&(l)->info.stat)
+#else
+#  define spinlock_stat_init(l)
+#endif
+
 /****************************************************************************
  * Public Data Types
  ****************************************************************************/
@@ -115,7 +125,12 @@ pid_t spinlock_get_holder(FAR spinlock_debug_t *info);
  ****************************************************************************/
 
 #define spin_lock_init(l) \
-  do { memset((FAR void *)(l), 0, sizeof(*(l))); } while (0)
+  do \
+    { \
+      memset((FAR void *)(l), 0, sizeof(*(l))); \
+      spinlock_stat_init(l); \
+    } \
+  while (0)
 
 /****************************************************************************
  * Name: rspin_lock_init
@@ -133,7 +148,12 @@ pid_t spinlock_get_holder(FAR spinlock_debug_t *info);
  ****************************************************************************/
 
 #define rspin_lock_init(l) \
-   do { memset((FAR void *)l, 0, sizeof(*(l))); } while (0)
+   do \
+     { \
+       memset((FAR void *)(l), 0, sizeof(*(l))); \
+       spinlock_stat_init(l); \
+     } \
+   while (0)
 
 /****************************************************************************
  * Name: spin_lock_notrace
@@ -1250,7 +1270,12 @@ void rspin_restorelock(FAR rspinlock_t *lock, uint16_t count)
  ****************************************************************************/
 
 #define rwlock_init(l) \
-   do { memset((FAR void *)l, 0, sizeof(*(l))); } while (0)
+   do \
+     { \
+       memset((FAR void *)(l), 0, sizeof(*(l))); \
+       spinlock_stat_init(l); \
+     } \
+   while (0)
 
 /****************************************************************************
  * Name: read_lock
