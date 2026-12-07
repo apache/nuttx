@@ -458,6 +458,7 @@ int smartfs_finddirentry(FAR struct smartfs_mountpt_s *fs,
   int ret = -ENOENT;
   FAR const char *segment;
   FAR const char *ptr;
+  size_t namelen;
   uint16_t seglen;
   uint16_t depth = 0;
   uint16_t dirstack[CONFIG_SMARTFS_DIRDEPTH];
@@ -513,7 +514,7 @@ int smartfs_finddirentry(FAR struct smartfs_mountpt_s *fs,
 
       /* Check to avoid buffer overflow */
 
-      if (seglen >= WORKBUFFER_SIZE)
+      if (seglen > fs->fs_llformat.namesize || seglen >= WORKBUFFER_SIZE)
         {
           ret = -ENAMETOOLONG;
           goto errout;
@@ -623,8 +624,10 @@ int smartfs_finddirentry(FAR struct smartfs_mountpt_s *fs,
                             fs_heap_malloc(fs->fs_llformat.namesize + 1);
                         }
 
-                      strlcpy(direntry->name, entry->name,
-                              fs->fs_llformat.namesize + 1);
+                      namelen = strnlen(entry->name,
+                                        fs->fs_llformat.namesize);
+                      memcpy(direntry->name, entry->name, namelen);
+                      direntry->name[namelen] = '\0';
                       direntry->datlen = 0;
 
                       /* Scan the file's sectors to calculate the length
@@ -807,6 +810,7 @@ int smartfs_createentry(FAR struct smartfs_mountpt_s *fs,
   FAR struct smartfs_chain_header_s *chainheader;
   struct smart_read_write_s update_readwrite;
   struct smartfs_chain_header_s update_header;
+  size_t namelen;
   int update_chain = 0;
 
   /* Start at the 1st sector in the parent directory */
@@ -817,7 +821,8 @@ int smartfs_createentry(FAR struct smartfs_mountpt_s *fs,
 
   /* Validate the name isn't too long */
 
-  if (strlen(filename) > fs->fs_llformat.namesize)
+  namelen = strnlen(filename, fs->fs_llformat.namesize + 1);
+  if (namelen > fs->fs_llformat.namesize)
     {
       return -ENAMETOOLONG;
     }
@@ -1007,7 +1012,7 @@ int smartfs_createentry(FAR struct smartfs_mountpt_s *fs,
   entry->utc = time(NULL);
 #endif
   memset(entry->name, 0, fs->fs_llformat.namesize);
-  strlcpy(entry->name, filename, fs->fs_llformat.namesize);
+  memcpy(entry->name, filename, namelen);
 
   /* Now write the new entry to the parent directory sector */
 
@@ -1053,7 +1058,7 @@ int smartfs_createentry(FAR struct smartfs_mountpt_s *fs,
     }
 
   memset(direntry->name, 0, fs->fs_llformat.namesize + 1);
-  strlcpy(direntry->name, filename, fs->fs_llformat.namesize);
+  memcpy(direntry->name, filename, namelen);
 
   ret = OK;
 

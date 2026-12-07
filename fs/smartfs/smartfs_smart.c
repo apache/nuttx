@@ -1364,6 +1364,8 @@ static int smartfs_readdir(FAR struct inode *mountpt,
   FAR struct smartfs_chain_header_s *header;
   struct smart_read_write_s readwrite;
   FAR struct smartfs_entry_header_s *entry;
+  size_t namelen;
+  size_t copylen;
   uint16_t entrysize;
   int ret;
 
@@ -1457,7 +1459,11 @@ static int smartfs_readdir(FAR struct inode *mountpt,
 
           /* Copy the entry name to dirent */
 
-          strlcpy(dentry->d_name, entry->name, sizeof(dentry->d_name));
+          namelen = strnlen(entry->name, fs->fs_llformat.namesize);
+          copylen = namelen < sizeof(dentry->d_name) - 1 ? namelen :
+                    sizeof(dentry->d_name) - 1;
+          memcpy(dentry->d_name, entry->name, copylen);
+          dentry->d_name[copylen] = '\0';
 
           /* Now advance to the next entry */
 
