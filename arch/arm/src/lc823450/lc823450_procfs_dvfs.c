@@ -265,35 +265,43 @@ static ssize_t dvfs_write(struct file *filep, const char *buffer,
                           size_t buflen)
 {
   char line[DVFS_LINELEN];
-  char cmd[16];
-  int  n;
-  int  tmp;
+  char *arg;
+  size_t n;
+  int tmp;
 
-  n = MIN(buflen, DVFS_LINELEN);
-  strlcpy(line, buffer, n);
-
-  n = strcspn(line, " ");
-  n = MIN(n, sizeof(cmd));
-  strlcpy(cmd, line, n);
-
-  if (0 == strcmp(cmd, "cur_freq"))
+  if (buflen == 0)
     {
-      tmp = atoi(line + (n + 1));
+      return 0;
+    }
+
+  n = MIN(buflen, sizeof(line) - 1);
+  memcpy(line, buffer, n);
+  line[n] = '\0';
+
+  arg = strchr(line, ' ');
+  if (arg != NULL)
+    {
+      *arg++ = '\0';
+    }
+
+  if (arg != NULL && strcmp(line, "cur_freq") == 0)
+    {
+      tmp = atoi(arg);
       lc823450_dvfs_set_freq(tmp);
     }
-  else if (0 == strcmp(cmd, "enable"))
+  else if (arg != NULL && strcmp(line, "enable") == 0)
     {
-      tmp = atoi(line + (n + 1));
+      tmp = atoi(arg);
       g_dvfs_enabled = tmp;
     }
-  else if (0 == strcmp(cmd, "auto"))
+  else if (arg != NULL && strcmp(line, "auto") == 0)
     {
-      tmp = atoi(line + (n + 1));
+      tmp = atoi(arg);
       g_dvfs_auto = tmp;
     }
   else
     {
-      serr("ERROR: %s not supported.\n", cmd);
+      serr("ERROR: %s not supported.\n", line);
     }
 
   return buflen;
