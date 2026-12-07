@@ -165,6 +165,20 @@ static int file_vfcntl(FAR struct file *filep, int cmd, va_list ap)
               break;
             }
 
+          /* A shared lock needs a descriptor open for reading, an
+           * exclusive lock one open for writing.
+           */
+
+          if (cmd != F_GETLK &&
+              ((flock->l_type == F_RDLCK &&
+                (filep->f_oflags & O_ACCMODE) == O_WRONLY) ||
+               (flock->l_type == F_WRLCK &&
+                (filep->f_oflags & O_ACCMODE) == O_RDONLY)))
+            {
+              ret = -EBADF;
+              break;
+            }
+
           ret = file_ioctl(filep,
                            cmd == F_GETLK ? FIOC_GETLK :
                            cmd == F_SETLK ? FIOC_SETLK : FIOC_SETLKW,
