@@ -35,6 +35,7 @@
 #include <nuttx/sched.h>
 
 #include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Private Functions
@@ -201,6 +202,9 @@ static int chstat(FAR const char *path,
     {
       /* Successfully chstat'ed the file */
 
+#ifdef CONFIG_FS_NOTIFY
+      notify_attrib(path);
+#endif
       return OK;
     }
 
