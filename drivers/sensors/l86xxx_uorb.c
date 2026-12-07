@@ -414,7 +414,7 @@ static int read_line(l86xxx_dev_s *dev)
           dev->buffer[line_len++] = next_char;
         }
     }
-  while (next_char != '\n' && line_len < sizeof(dev->buffer));
+  while (next_char != '\n' && line_len < sizeof(dev->buffer) - 1);
 
   dev->buffer[line_len] = '\0';
   return line_len;
