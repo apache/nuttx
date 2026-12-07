@@ -365,9 +365,9 @@ static int lpc17_40_getstatus(struct ubxmdm_lower * lower,
 
   for (i = 0; i < UBXMDM_REGISTER_COUNT; i++)
     {
-      strlcpy(status->register_values[i].name,
-              lpc17_40_ubxmdm_name_pins[i].name,
-              3);
+      memcpy(status->register_values[i].name,
+             lpc17_40_ubxmdm_name_pins[i].name,
+             sizeof(status->register_values[i].name));
       status->register_values[i].val =
         lpc17_40_gpioread(lpc17_40_ubxmdm_name_pins[i].pin);
     }
