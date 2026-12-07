@@ -432,14 +432,24 @@ static int rpmsg_bmp_post(FAR struct rpmsg_s *rpmsg)
  *
  ****************************************************************************/
 
+/* struct rpmsg_hdr is packed, so &hdr->reserved is an unaligned pointer
+ * that TASKING will not convert to an atomic one.  Land on the byte
+ * address instead: a slot is 64-byte aligned and the count sits at a
+ * 4-byte offset in the header, so the pointer is aligned at run time.
+ */
+
+#define RPMSG_BMP_HELD(hdr) \
+  ((FAR atomic_t *)((FAR char *)(hdr) + \
+                    offsetof(struct rpmsg_hdr, reserved)))
+
 static inline_function void rpmsg_bmp_buf_get(FAR struct rpmsg_hdr *hdr)
 {
-  atomic_add((FAR atomic_t *)&hdr->reserved, 1 << RPMSG_BUF_HELD_SHIFT);
+  atomic_add(RPMSG_BMP_HELD(hdr), 1 << RPMSG_BUF_HELD_SHIFT);
 }
 
 static inline_function bool rpmsg_bmp_buf_put(FAR struct rpmsg_hdr *hdr)
 {
-  uint32_t reserved = atomic_sub((FAR atomic_t *)&hdr->reserved,
+  uint32_t reserved = atomic_sub(RPMSG_BMP_HELD(hdr),
                                  1 << RPMSG_BUF_HELD_SHIFT);
 
   return (reserved & RPMSG_BUF_HELD_MASK) == (1 << RPMSG_BUF_HELD_SHIFT);
