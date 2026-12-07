@@ -30,7 +30,6 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <syscall.h>
 #include <sys/types.h>
 
 #include <nuttx/fs/ioctl.h>
@@ -38,6 +37,12 @@
 #include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
 #include <nuttx/streams.h>
+
+/* After <nuttx/note/note_driver.h>, which includes <syscall.h> with the
+ * system call numbers that the system call filter needs.
+ */
+
+#include <syscall.h>
 
 /****************************************************************************
  * Pre-processor Definitions
