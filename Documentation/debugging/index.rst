@@ -20,6 +20,7 @@ This page contains a collection of guides on how to debug problems with NuttX.
   stackrecord.rst
   stackusage.rst
   spinlockdebug.rst
+  lockdep.rst
   disabling_stackdumpdebug.rst
   debuggingflash_nuttxonarm.rst
   cortexmhardfaults.rst
