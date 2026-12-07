@@ -2607,14 +2607,6 @@ int rzv2h_gbeth_initialize(const struct rzv2h_gbeth_config_s *cfg)
       return -ENOMEM;
     }
 
-  ret = ksz9131_register();
-  if (ret < 0)
-    {
-      mdio_unregister(priv->bus);
-      rzv2h_intsel_disconnect_event(CONFIG_RZV2H_GBETH_INTSEL);
-      return ret;
-    }
-
   priv->dev.d_ifup = gbeth_ifup;
   priv->dev.d_ifdown = gbeth_ifdown;
   priv->dev.d_txavail = gbeth_txavail;

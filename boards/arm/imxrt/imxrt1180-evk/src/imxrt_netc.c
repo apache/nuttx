@@ -33,7 +33,7 @@
 #include <syslog.h>
 
 #include <nuttx/arch.h>
-#include <nuttx/net/realtek_phy.h>
+#include <nuttx/net/phy.h>
 
 #include "arm_internal.h"
 #include "imxrt_clockconfig.h"
@@ -324,24 +324,6 @@ int imxrt_netc_boardinitialize(void)
   memcpy(config.enetc[0].mac, config.enetc[1].mac,
          sizeof(config.enetc[0].mac));
   config.enetc[0].mac[5] ^= 1;
-
-#ifdef CONFIG_NET_PHY_REALTEK_RTL8201F
-  ret = rtl8201f_register();
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "NETC: RTL8201F registration failed: %d\n", ret);
-      return ret;
-    }
-#endif
-
-#ifdef CONFIG_NET_PHY_REALTEK_RTL8211F
-  ret = rtl8211f_register();
-  if (ret < 0)
-    {
-      syslog(LOG_ERR, "NETC: RTL8211F registration failed: %d\n", ret);
-      return ret;
-    }
-#endif
 
   return imxrt_netc_initialize(&config);
 }
