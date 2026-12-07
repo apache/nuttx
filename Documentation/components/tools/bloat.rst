@@ -12,7 +12,10 @@ and the toolchain's ``size`` and ``nm``. Run it as:
 
 ``-p`` gives the toolchain prefix, ``-A`` adds a per-section breakdown
 and ``-n`` merges compiler clone suffixes such as ``.constprop.0``. Use
-``--help`` to list the other options.
+``--warn-flash <bytes>`` or ``--warn-ram <bytes>`` to emit a ``WARNING:``
+on ``stderr`` when Flash or RAM grows beyond a threshold (add
+``--fail-on-warn`` to exit with status 2), and ``--help`` to list the
+other options.
 
 The example below compares ``stm32f103-minimum:nsh`` built with
 ``arm-none-eabi-gcc 14.2.1`` at commits ``10998bb416`` and
