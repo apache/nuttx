@@ -30,6 +30,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/addrenv.h>
+#include <nuttx/lockdep.h>
 #include <nuttx/wdog.h>
 #include <nuttx/sched.h>
 
@@ -85,6 +86,17 @@ void nxtask_recover(FAR struct tcb_s *tcb)
 
   pthread_mutex_inconsistent(tcb);
 #endif
+
+  /* Report the mutexes that the thread still holds.  This is after the
+   * robust pthread mutexes were recovered, which took them out of the
+   * queue: they are released on purpose, with EOWNERDEAD for the next
+   * locker.  It is before nxsem_recover(), which releases the others and
+   * lets a waiter take one over.  Every exit passes here (exit() and
+   * pthread_exit() of the thread itself, and nxtask_terminate() for
+   * task_delete() and pthread_cancel()), and so does a restart.
+   */
+
+  lockdep_task_exit(tcb);
 
   /* The task is being deleted.  Cancel in pending timeout events. */
 

@@ -489,6 +489,106 @@ void lockdep_release(FAR mutex_t *mutex)
 }
 
 /****************************************************************************
+ * Name: lockdep_reset
+ *
+ * Description:
+ *   The lock state of a mutex is cleared by force.  Forget who held it, and
+ *   do not report it.
+ *
+ ****************************************************************************/
+
+void lockdep_reset(FAR mutex_t *mutex)
+{
+  irqstate_t flags;
+  bool report = false;
+  pid_t pid = 0;
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  lockdep_unlink(mutex, &report, &pid);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (report)
+    {
+      lockdep_corrupt_print(pid);
+    }
+}
+
+/****************************************************************************
+ * Name: lockdep_task_exit
+ *
+ * Description:
+ *   Report a thread that exits holding mutexes, and take them all out of
+ *   its queue, so that another thread can take them over.  Each one is
+ *   removed from the head, whatever its holder says, so the loop ends
+ *   after as many steps as there are nodes, and no more than
+ *   LOCKDEP_WALK_MAX.
+ *
+ ****************************************************************************/
+
+void lockdep_task_exit(FAR struct tcb_s *tcb)
+{
+  FAR dq_entry_t *node;
+  FAR mutex_t *first = NULL;
+  irqstate_t flags;
+  bool report = false;
+  bool cr = false;
+  pid_t pid = 0;
+  int i;
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+
+  if (dq_empty(&tcb->hold_mutex))
+    {
+      spin_unlock_irqrestore(&g_lockdep_lock, flags);
+      return;
+    }
+
+  if (lockdep_node_ok(&tcb->hold_mutex, tcb->hold_mutex.head))
+    {
+      first = LOCKDEP_MUTEX(tcb->hold_mutex.head);
+    }
+
+  report = lockdep_event(&g_lockdep_stats.exit_held);
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (report)
+    {
+      lockdep_report(tcb, "thread exits holding mutexes", first);
+    }
+
+  flags = spin_lock_irqsave(&g_lockdep_lock);
+  for (i = 0; i < LOCKDEP_WALK_MAX; i++)
+    {
+      node = dq_peek(&tcb->hold_mutex);
+      if (node == NULL)
+        {
+          break;
+        }
+
+      if (!lockdep_node_ok(&tcb->hold_mutex, node))
+        {
+          cr = lockdep_corrupt(tcb, &pid);
+          break;
+        }
+
+      LOCKDEP_MUTEX(node)->lockdep.holder = NULL;
+      dq_rem(node, &tcb->hold_mutex);
+    }
+
+  if (i == LOCKDEP_WALK_MAX)
+    {
+      cr = lockdep_corrupt(tcb, &pid);
+    }
+
+  spin_unlock_irqrestore(&g_lockdep_lock, flags);
+
+  if (cr)
+    {
+      lockdep_corrupt_print(pid);
+    }
+}
+
+/****************************************************************************
  * Name: lockdep_get_held
  ****************************************************************************/
 
