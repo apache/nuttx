@@ -37,6 +37,12 @@
 #include "lib_netdb.h"
 
 /****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static FAR const char *g_serv_aliases;
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -48,14 +54,19 @@ int getservbyport_r(int port, FAR const char *proto,
                     FAR struct servent *result_buf, FAR char *buf,
                     size_t buflen, FAR struct servent **result)
 {
+  int host_port;
   int protocol;
   int i;
 
-  DEBUGASSERT(result_buf != NULL && result != NULL);
+  if (result != NULL)
+    {
+      *result = NULL;
+    }
 
-  /* Linux man page says result must be NULL in case of failure. */
-
-  *result = NULL;
+  if (result_buf == NULL || result == NULL)
+    {
+      return EINVAL;
+    }
 
   if (proto == NULL)
     {
@@ -71,26 +82,41 @@ int getservbyport_r(int port, FAR const char *proto,
     }
   else
     {
-      return EINVAL;
+      return ENOENT;
     }
 
-  for (i = 0; g_services_db[i].s_name; i++)
+  /* Per POSIX, port is passed in network byte order; g_services_db stores
+   * s_port in host byte order.
+   */
+
+  host_port = (int)NTOHS((uint16_t)port);
+
+  for (i = 0; g_services_db[i].s_name != NULL; i++)
     {
-      if (port == g_services_db[i].s_port &&
+      if (host_port == g_services_db[i].s_port &&
           (protocol == 0 || protocol == g_services_db[i].s_protocol))
         {
-          result_buf->s_name = (FAR char *)g_services_db[i].s_name;
-          result_buf->s_aliases = NULL;
-          result_buf->s_port = HTONS(port);
-
-          if (g_services_db[i].s_protocol == IPPROTO_TCP)
+          if (buf != NULL && buflen > 0)
             {
-              result_buf->s_proto = "tcp";
+              size_t namelen = strlen(g_services_db[i].s_name) + 1;
+
+              if (buflen < namelen)
+                {
+                  return ERANGE;
+                }
+
+              memcpy(buf, g_services_db[i].s_name, namelen);
+              result_buf->s_name = buf;
             }
           else
             {
-              result_buf->s_proto = "udp";
+              result_buf->s_name = (FAR char *)g_services_db[i].s_name;
             }
+
+          result_buf->s_aliases = (FAR char **)&g_serv_aliases;
+          result_buf->s_port    = (int)(uint16_t)port;
+          result_buf->s_proto   =
+            (g_services_db[i].s_protocol == IPPROTO_TCP) ? "tcp" : "udp";
 
           *result = result_buf;
           return 0;

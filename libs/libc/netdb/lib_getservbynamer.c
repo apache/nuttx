@@ -44,15 +44,30 @@
  * REVISIT: This is just an example, lets not add full list here.
  */
 
+static FAR const char *g_serv_aliases;
+
 const struct services_db_s g_services_db[] =
 {
-  { "http", 80,  IP_PROTO_TCP },
-  { "http", 80,  IP_PROTO_UDP },
-  { "https", 443, IP_PROTO_TCP },
-  { "https", 443, IP_PROTO_UDP },
-  { "ntp", 123, IP_PROTO_TCP },
-  { "ntp", 123, IP_PROTO_UDP },
-  { NULL,  0,   0            }
+  { "ftp-data", 20,  IPPROTO_TCP },
+  { "ftp",      21,  IPPROTO_TCP },
+  { "ssh",      22,  IPPROTO_TCP },
+  { "ssh",      22,  IPPROTO_UDP },
+  { "telnet",   23,  IPPROTO_TCP },
+  { "smtp",     25,  IPPROTO_TCP },
+  { "domain",   53,  IPPROTO_TCP },
+  { "domain",   53,  IPPROTO_UDP },
+  { "tftp",     69,  IPPROTO_UDP },
+  { "http",     80,  IPPROTO_TCP },
+  { "http",     80,  IPPROTO_UDP },
+  { "pop3",     110, IPPROTO_TCP },
+  { "ntp",      123, IPPROTO_TCP },
+  { "ntp",      123, IPPROTO_UDP },
+  { "imap",     143, IPPROTO_TCP },
+  { "snmp",     161, IPPROTO_UDP },
+  { "https",    443, IPPROTO_TCP },
+  { "https",    443, IPPROTO_UDP },
+  { "syslog",   514, IPPROTO_UDP },
+  { NULL,       0,   0           }
 };
 
 /****************************************************************************
@@ -70,12 +85,15 @@ int getservbyname_r(FAR const char *name, FAR const char *proto,
   int protocol;
   int i;
 
-  DEBUGASSERT(name != NULL);
-  DEBUGASSERT(result_buf != NULL && result != NULL);
+  if (result != NULL)
+    {
+      *result = NULL;
+    }
 
-  /* Linux man page says result must be NULL in case of failure. */
-
-  *result = NULL;
+  if (name == NULL || result_buf == NULL || result == NULL)
+    {
+      return EINVAL;
+    }
 
   if (proto == NULL)
     {
@@ -91,26 +109,35 @@ int getservbyname_r(FAR const char *name, FAR const char *proto,
     }
   else
     {
-      return -EINVAL;
+      return ENOENT;
     }
 
-  for (i = 0; g_services_db[i].s_name; i++)
+  for (i = 0; g_services_db[i].s_name != NULL; i++)
     {
       if (strcmp(name, g_services_db[i].s_name) == 0 &&
           (protocol == 0 || protocol == g_services_db[i].s_protocol))
         {
-          result_buf->s_name = (FAR char *)name;
-          result_buf->s_aliases = NULL;
-          result_buf->s_port = HTONS(g_services_db[i].s_port);
-
-          if (g_services_db[i].s_protocol == IPPROTO_TCP)
+          if (buf != NULL && buflen > 0)
             {
-              result_buf->s_proto = "tcp";
+              size_t namelen = strlen(g_services_db[i].s_name) + 1;
+
+              if (buflen < namelen)
+                {
+                  return ERANGE;
+                }
+
+              memcpy(buf, g_services_db[i].s_name, namelen);
+              result_buf->s_name = buf;
             }
           else
             {
-              result_buf->s_proto = "udp";
+              result_buf->s_name = (FAR char *)g_services_db[i].s_name;
             }
+
+          result_buf->s_aliases = (FAR char **)&g_serv_aliases;
+          result_buf->s_port    = HTONS(g_services_db[i].s_port);
+          result_buf->s_proto   =
+            (g_services_db[i].s_protocol == IPPROTO_TCP) ? "tcp" : "udp";
 
           *result = result_buf;
           return 0;
