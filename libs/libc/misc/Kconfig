@@ -233,3 +233,38 @@ config LOCK_STAT
 
 		Only the flat build is supported: the statistics are kept in
 		libc and read scheduler state directly.
+
+config LOCK_STAT_NENTRIES
+	int "Number of lock statistics entries"
+	default 128
+	range 2 65534
+	depends on LOCK_STAT
+	---help---
+		Size of the static table that holds the statistics.  A lock
+		with a static initializer (NXMUTEX_INITIALIZER, SP_UNLOCKED)
+		gets an entry of its own, keyed by its address.  Locks set up by
+		nxmutex_init() or spin_lock_init() share one entry per call
+		site, so all instances created at the same place are counted
+		together.  Dynamic locks that were never initialized share one
+		entry per lock type.  Locks that do not fit are not counted;
+		the lockstat command reports how many were dropped.
+
+		The table holds no pointer to the locks, so a lock may be freed,
+		reused or initialized again at any time.  On a 32-bit target each
+		entry costs 12 bytes plus 40 bytes per CPU, about 6.5 KB for the
+		default size on one CPU.
+
+		Per call site keys need return_address(), so with a compiler
+		that does not provide it all initialized locks of a type share
+		one entry.
+
+config SPINLOCK_LOCK_STAT
+	bool "Collect per-spinlock statistics"
+	default n
+	depends on LOCK_STAT && SPINLOCK_DEBUG
+	---help---
+		Extend the lock_stat framework to spinlocks, collecting
+		contention and hold-time statistics.  This builds on the spinlock
+		debug infrastructure (holder tracking and the spinlock_mark_*
+		hooks), so it depends on CONFIG_SPINLOCK_DEBUG.  As with that
+		option, locks taken in interrupt context are not counted.

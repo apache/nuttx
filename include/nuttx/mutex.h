@@ -32,6 +32,10 @@
 
 #include <nuttx/lockdep.h>
 #include <nuttx/semaphore.h>
+#ifdef CONFIG_LOCK_STAT
+#  include <nuttx/clock.h>
+#  include <nuttx/lock_stat.h>
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -51,7 +55,7 @@
  * mutex has no debug part.
  */
 
-#ifdef CONFIG_DEBUG_LOCKDEP
+#if defined(CONFIG_DEBUG_LOCKDEP) || defined(CONFIG_LOCK_STAT)
 struct tcb_s;
 
 typedef struct mutex_debug_s
@@ -65,9 +69,11 @@ typedef struct mutex_debug_s
   FAR struct tcb_s *holder;              /* Queue the node is in, or NULL   */
 #  endif
 
-  /* The fields of CONFIG_LOCK_STAT (table index, hold start time) go here,
-   * and the condition of the typedef above gets CONFIG_LOCK_STAT too.
-   */
+#  ifdef CONFIG_LOCK_STAT
+  /* CONFIG_LOCK_STAT: table index and the time the mutex was taken */
+
+  struct lock_stat_s stat;
+#  endif
 } mutex_debug_t;
 #endif
 
@@ -77,7 +83,7 @@ struct mutex_s
 #if CONFIG_LIBC_MUTEX_BACKTRACE > 0
   FAR void *backtrace[CONFIG_LIBC_MUTEX_BACKTRACE];
 #endif
-#ifdef CONFIG_DEBUG_LOCKDEP
+#if defined(CONFIG_DEBUG_LOCKDEP) || defined(CONFIG_LOCK_STAT)
   mutex_debug_t debug;
 #endif
 };
@@ -217,26 +223,68 @@ void lockdep_destroy(FAR mutex_t *mutex);
  * wait, they and the arguments of the macros below are not expanded.
  */
 
-#define nxmutex_stat_var(start)
-#define nxmutex_stat_begin(start, mutex)
-#define nxmutex_stat_wait(start) 0
+#ifdef CONFIG_LOCK_STAT
+/* nxmutex_stat_begin() gives a non-zero start time only when the mutex is
+ * held by another thread, that is when the acquisition will be contended.
+ */
 
-#define nxmutex_acquired(mutex, wait) \
-  do \
-    { \
-      nxmutex_add_backtrace(mutex); \
-      lockdep_acquired(mutex); \
-    } \
-  while (0)
+#  define nxmutex_stat_var(start) \
+     clock_t start;
+#  define nxmutex_stat_begin(start, mutex) \
+     start = nxmutex_get_holder(mutex) != -1 ? perf_gettime() : 0;
+#  define nxmutex_stat_wait(start) \
+     ((start) != 0 ? perf_gettime() - (start) : 0)
 
-#define nxmutex_released(mutex, ip) \
-  do \
-    { \
-      lockdep_release(mutex); \
-    } \
-  while (0)
+#  define nxmutex_acquired(mutex, wait) \
+     do \
+       { \
+         nxmutex_add_backtrace(mutex); \
+         lockdep_acquired(mutex); \
+         lock_stat_acquired(&(mutex)->debug.stat, mutex, \
+                            LOCK_STAT_TYPE_MUTEX, wait); \
+       } \
+     while (0)
 
-#define nxmutex_debug_init(mutex, site) lockdep_init(mutex)
+#  define nxmutex_released(mutex, ip) \
+     do \
+       { \
+         lockdep_release(mutex); \
+         lock_stat_mutex_released(mutex, ip); \
+       } \
+     while (0)
+#else
+#  define nxmutex_stat_var(start)
+#  define nxmutex_stat_begin(start, mutex)
+#  define nxmutex_stat_wait(start) 0
+
+#  define nxmutex_acquired(mutex, wait) \
+     do \
+       { \
+         nxmutex_add_backtrace(mutex); \
+         lockdep_acquired(mutex); \
+       } \
+     while (0)
+
+#  define nxmutex_released(mutex, ip) \
+     do \
+       { \
+         lockdep_release(mutex); \
+       } \
+     while (0)
+#endif
+
+#ifdef CONFIG_LOCK_STAT
+#  define nxmutex_debug_init(mutex, site) \
+     do \
+       { \
+         lockdep_init(mutex); \
+         lock_stat_init(&(mutex)->debug.stat, LOCK_STAT_TYPE_MUTEX, site); \
+       } \
+     while (0)
+#else
+#  define nxmutex_debug_init(mutex, site) lockdep_init(mutex)
+#endif
+
 #define nxmutex_stat_site(mutex, site)
 #define nxmutex_debug_reset(mutex)      lockdep_reset(mutex)
 #define nxmutex_debug_destroy(mutex)    lockdep_destroy(mutex)

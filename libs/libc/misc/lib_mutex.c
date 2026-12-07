@@ -93,6 +93,7 @@ int nxmutex_init(FAR mutex_t *mutex)
 #else
   nxsem_set_protocol(&mutex->sem, SEM_TYPE_MUTEX);
 #endif
+
   return ret;
 }
 
