@@ -376,6 +376,34 @@ endchoice
 
 endif # SPINLOCK
 
+config DEBUG_LOCKDEP
+	bool "Track the mutexes held by each thread"
+	depends on DEBUG_FEATURES
+	default n
+	---help---
+		Keep a queue of the mutexes (mutex_t and rmutex_t) held by each
+		thread and report misuse: unlocking a mutex that the thread did
+		not lock (or from an interrupt handler), destroying or
+		initializing a mutex that is held, and a thread that exits
+		holding mutexes.  Only kernel code is tracked: the flat
+		build, and the kernel side of the protected and kernel builds.
+		This is the first part of a lock order validator (issue #15446).
+
+		Each mutex gets a list node and a holder pointer, and records
+		where it was locked in mutex_t::backtrace, so this needs
+		LIBC_MUTEX_BACKTRACE > 0 (it defaults to 8 with this option, so
+		that the caller is among the frames in an unoptimized build).
+
+config DEBUG_LOCKDEP_REPORT_LIMIT
+	int "Reports printed for each kind of problem"
+	default 8
+	range 1 1000
+	depends on DEBUG_LOCKDEP
+	---help---
+		Every problem is counted, but only this many of each kind are
+		printed to the syslog, so that a problem on a common path does
+		not flood it.  Later ones are only counted.
+
 config IRQCHAIN
 	bool "Enable multi handler sharing a IRQ"
 	default n
