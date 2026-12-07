@@ -98,8 +98,6 @@ static int     gpio_procfs_open(FAR struct file *filep,
 static int     gpio_procfs_close(FAR struct file *filep);
 static ssize_t gpio_procfs_read(FAR struct file *filep, FAR char *buffer,
                                 size_t buflen);
-static int     gpio_procfs_dup(FAR const struct file *oldp,
-                               FAR struct file *newp);
 static int     gpio_procfs_stat(FAR const char *relpath,
                                 FAR struct stat *buf);
 static void    gpio_procfs_add(FAR struct gpio_dev_s *dev,
@@ -167,8 +165,6 @@ static const struct procfs_operations g_gpio_procfs_ops =
   gpio_procfs_read,   /* read */
   NULL,               /* write */
   NULL,               /* poll */
-
-  gpio_procfs_dup,    /* dup */
 
   NULL,               /* opendir */
   NULL,               /* closedir */
@@ -364,38 +360,6 @@ static ssize_t gpio_procfs_read(FAR struct file *filep, FAR char *buffer,
 
   filep->f_pos += (dest - buffer);
   return dest - buffer;
-}
-
-/****************************************************************************
- * Name: gpio_procfs_dup
- *
- * Description:
- *   Duplicate an open /proc/gpio, copying the position reached so that the
- *   new file continues where the old one had got to.
- *
- * Input Parameters:
- *   oldp - The open file being duplicated
- *   newp - The file structure to attach the duplicate to
- *
- * Returned Value:
- *   Zero on success, or a negated errno on failure.
- *
- ****************************************************************************/
-
-static int gpio_procfs_dup(FAR const struct file *oldp,
-                           FAR struct file *newp)
-{
-  FAR struct procfs_file_s *priv;
-
-  priv = kmm_zalloc(sizeof(struct procfs_file_s));
-  if (priv == NULL)
-    {
-      return -ENOMEM;
-    }
-
-  memcpy(priv, oldp->f_priv, sizeof(struct procfs_file_s));
-  newp->f_priv = priv;
-  return OK;
 }
 
 /****************************************************************************

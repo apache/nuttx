@@ -88,8 +88,6 @@ static int     rpmsg_procfs_open(FAR struct file *filep,
 static int     rpmsg_procfs_close(FAR struct file *filep);
 static ssize_t rpmsg_procfs_read(FAR struct file *filep, FAR char *buffer,
                                  size_t buflen);
-static int     rpmsg_procfs_dup(FAR const struct file *oldp,
-                                FAR struct file *newp);
 static int     rpmsg_procfs_stat(FAR const char *relpath,
                                  FAR struct stat *buf);
 static ssize_t rpmsg_procfs_write(FAR struct file *filep,
@@ -106,8 +104,6 @@ static const struct procfs_operations g_rpmsg_procfs_ops =
   rpmsg_procfs_read,   /* read */
   rpmsg_procfs_write,  /* write */
   NULL,                /* poll */
-
-  rpmsg_procfs_dup,    /* dup */
 
   NULL,                /* opendir */
   NULL,                /* closedir */
@@ -170,26 +166,6 @@ static int rpmsg_procfs_close(FAR struct file *filep)
 
   kmm_free(filep->f_priv);
   filep->f_priv = NULL;
-  return OK;
-}
-
-/****************************************************************************
- * Name: rpmsg_procfs_dup
- ****************************************************************************/
-
-static int rpmsg_procfs_dup(FAR const struct file *oldp,
-                            FAR struct file *newp)
-{
-  FAR struct rpmsg_procfs_file_s *procfile;
-
-  procfile = kmm_zalloc(sizeof(struct rpmsg_procfs_file_s));
-  if (procfile == NULL)
-    {
-      return -ENOMEM;
-    }
-
-  memcpy(procfile, oldp->f_priv, sizeof(struct rpmsg_procfs_file_s));
-  newp->f_priv = procfile;
   return OK;
 }
 

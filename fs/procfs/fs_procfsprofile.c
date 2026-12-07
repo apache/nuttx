@@ -79,11 +79,6 @@ static ssize_t profile_read(FAR struct file *filep, FAR char *buffer,
   return procfs_memcpy(buf, linesize, buffer, buflen, &filep->f_pos);
 }
 
-static int profile_dup(FAR const struct file *oldp, FAR struct file *newp)
-{
-  return OK;
-}
-
 static int profile_stat(FAR const char *relpath, FAR struct stat *buf)
 {
   memset(buf, 0, sizeof(struct stat));
@@ -102,7 +97,6 @@ const struct procfs_operations g_fsprofile_operations =
   profile_read,       /* read */
   NULL,               /* write */
   NULL,               /* poll */
-  profile_dup,        /* dup */
   NULL,               /* opendir */
   NULL,               /* closedir */
   NULL,               /* readdir */

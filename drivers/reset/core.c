@@ -688,38 +688,6 @@ static ssize_t reset_procfs_read(FAR struct file *filep,
 }
 
 /****************************************************************************
- * Name: reset_procfs_dup
- *
- * Description:
- *   Duplicate an open /proc/reset, copying the position reached so
- *   that the new file continues where the old one had got to.
- *
- * Input Parameters:
- *   oldp - The open file being duplicated
- *   newp - The file structure to attach the duplicate to
- *
- * Returned Value:
- *   Zero on success, or a negated errno on failure.
- *
- ****************************************************************************/
-
-static int reset_procfs_dup(FAR const struct file *oldp,
-                            FAR struct file *newp)
-{
-  FAR struct procfs_file_s *priv;
-
-  priv = kmm_zalloc(sizeof(struct procfs_file_s));
-  if (priv == NULL)
-    {
-      return -ENOMEM;
-    }
-
-  memcpy(priv, oldp->f_priv, sizeof(struct procfs_file_s));
-  newp->f_priv = priv;
-  return OK;
-}
-
-/****************************************************************************
  * Name: reset_procfs_stat
  *
  * Description:
@@ -750,8 +718,6 @@ static const struct procfs_operations g_reset_procfs_ops =
   reset_procfs_read,     /* read */
   NULL,                  /* write */
   NULL,                  /* poll */
-
-  reset_procfs_dup,      /* dup */
 
   NULL,                  /* opendir */
   NULL,                  /* closedir */
