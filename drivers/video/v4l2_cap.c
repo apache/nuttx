@@ -1527,17 +1527,42 @@ static size_t get_bufsize(FAR video_format_t *vf)
   switch (vf->pixelformat)
     {
       case V4L2_PIX_FMT_GREY:
+      case V4L2_PIX_FMT_SBGGR8:
+      case V4L2_PIX_FMT_SGBRG8:
+      case V4L2_PIX_FMT_SGRBG8:
+      case V4L2_PIX_FMT_SRGGB8:
         return ret;
       case V4L2_PIX_FMT_NV12:
       case V4L2_PIX_FMT_YUV420:
+      case V4L2_PIX_FMT_SBGGR12P:
+      case V4L2_PIX_FMT_SGBRG12P:
+      case V4L2_PIX_FMT_SGRBG12P:
+      case V4L2_PIX_FMT_SRGGB12P:
         return ret * 3 / 2;
+      case V4L2_PIX_FMT_SBGGR10P:
+      case V4L2_PIX_FMT_SGBRG10P:
+      case V4L2_PIX_FMT_SGRBG10P:
       case V4L2_PIX_FMT_SRGGB10P:
         return ret * 5 / 4;
+      case V4L2_PIX_FMT_RGB24:
+      case V4L2_PIX_FMT_BGR24:
+        return ret * 3;
       case V4L2_PIX_FMT_YUYV:
       case V4L2_PIX_FMT_UYVY:
       case V4L2_PIX_FMT_RGB565:
       case V4L2_PIX_FMT_RGB565X:
       case V4L2_PIX_FMT_Z16:
+      case V4L2_PIX_FMT_Y10:
+      case V4L2_PIX_FMT_Y12:
+      case V4L2_PIX_FMT_Y16:
+      case V4L2_PIX_FMT_SBGGR10:
+      case V4L2_PIX_FMT_SGBRG10:
+      case V4L2_PIX_FMT_SGRBG10:
+      case V4L2_PIX_FMT_SRGGB10:
+      case V4L2_PIX_FMT_SBGGR12:
+      case V4L2_PIX_FMT_SGBRG12:
+      case V4L2_PIX_FMT_SGRBG12:
+      case V4L2_PIX_FMT_SRGGB12:
       default:
         return ret * 2;
       case V4L2_PIX_FMT_JPEG:
