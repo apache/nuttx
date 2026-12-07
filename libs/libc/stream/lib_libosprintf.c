@@ -212,6 +212,7 @@ static int lib_osprintf_internal(FAR struct lib_outstream_s *s,
           if (*fmt == 'V')
             {
               size_t off = 0;
+
               len = strlen(var->s) + 1;
               ret += lib_osprintf_internal(s, var->s, var->s + len, &off);
               *offset += len + off;
@@ -241,5 +242,6 @@ int lib_osprintf(FAR struct lib_outstream_s *s,
                  FAR const void *buf)
 {
   size_t offset = 0;
+
   return lib_osprintf_internal(s, fmt, buf, &offset);
 }
