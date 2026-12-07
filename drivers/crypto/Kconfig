@@ -140,6 +140,19 @@ config CRYPTO_RPMSG_CONNECT_TIMEOUT_MS
 		server endpoint to bind before returning -ENOTCONN. A value of -1
 		means wait indefinitely (original behaviour).
 
+config CRYPTO_RPMSG_REQUEST_TIMEOUT_MS
+	int "Timeout (ms) waiting for an rpmsg crypto server response"
+	default -1
+	depends on CRYPTO_RPMSG
+	---help---
+		Maximum time in milliseconds a synchronous request (new/free
+		session, process, kprocess, keyprocess) waits for the server
+		response before returning -ETIMEDOUT. A value of -1 or 0 means
+		wait indefinitely (original behaviour). A response that arrives after
+		the timeout is dropped. Set this above the slowest operation's
+		round trip (e.g. RSA private key ops) so a slow server is not
+		mistaken for a lost reply.
+
 config CRYPTO_RPMSG_RSA_KEYBUF_SIZE
 	int "RSA key buffer size for rpmsg crypto"
 	default 80
