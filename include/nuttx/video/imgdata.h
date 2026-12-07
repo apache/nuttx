@@ -29,6 +29,7 @@
 
 #include <sys/types.h>
 #include <sys/time.h>
+#include <sys/videoio.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -39,19 +40,22 @@
 #define IMGDATA_FMT_MAX                  (2)
 #define IMGDATA_FMT_MAIN                 (0)
 #define IMGDATA_FMT_SUB                  (1)
-#define IMGDATA_PIX_FMT_UYVY             (0)
-#define IMGDATA_PIX_FMT_RGB565           (1)
-#define IMGDATA_PIX_FMT_JPEG             (2)
-#define IMGDATA_PIX_FMT_JPEG_WITH_SUBIMG (3)
-#define IMGDATA_PIX_FMT_SUBIMG_UYVY      (4)
-#define IMGDATA_PIX_FMT_SUBIMG_RGB565    (5)
-#define IMGDATA_PIX_FMT_YUYV             (6)
-#define IMGDATA_PIX_FMT_YUV420P          (7)
-#define IMGDATA_PIX_FMT_NV12             (8)
-#define IMGDATA_PIX_FMT_RGB565X          (9)
-#define IMGDATA_PIX_FMT_ENTROPY          (10)
-#define IMGDATA_PIX_FMT_Z16              (11)
-#define IMGDATA_PIX_FMT_SRGGB10P         (12)
+
+/* Pixel formats are V4L2 fourcc codes */
+
+#define IMGDATA_PIX_FMT_UYVY             V4L2_PIX_FMT_UYVY
+#define IMGDATA_PIX_FMT_RGB565           V4L2_PIX_FMT_RGB565
+#define IMGDATA_PIX_FMT_JPEG             V4L2_PIX_FMT_JPEG
+#define IMGDATA_PIX_FMT_JPEG_WITH_SUBIMG V4L2_PIX_FMT_JPEG_WITH_SUBIMG
+#define IMGDATA_PIX_FMT_SUBIMG_UYVY      V4L2_PIX_FMT_SUBIMG_UYVY
+#define IMGDATA_PIX_FMT_SUBIMG_RGB565    V4L2_PIX_FMT_SUBIMG_RGB565
+#define IMGDATA_PIX_FMT_YUYV             V4L2_PIX_FMT_YUYV
+#define IMGDATA_PIX_FMT_YUV420P          V4L2_PIX_FMT_YUV420
+#define IMGDATA_PIX_FMT_NV12             V4L2_PIX_FMT_NV12
+#define IMGDATA_PIX_FMT_RGB565X          V4L2_PIX_FMT_RGB565X
+#define IMGDATA_PIX_FMT_ENTROPY          V4L2_PIX_FMT_ENTROPY
+#define IMGDATA_PIX_FMT_Z16              V4L2_PIX_FMT_Z16
+#define IMGDATA_PIX_FMT_SRGGB10P         V4L2_PIX_FMT_SRGGB10P
 
 /* Flags for imgdata_s.caps */
 

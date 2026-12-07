@@ -832,116 +832,6 @@ estimate_next_capture_state(FAR capture_mng_t *cmng,
     }
 }
 
-static void convert_to_imgdatafmt(FAR video_format_t *video,
-                                  FAR imgdata_format_t *data)
-{
-  ASSERT(video && data);
-
-  data->width  = video->width;
-  data->height = video->height;
-  switch (video->pixelformat)
-    {
-      case V4L2_PIX_FMT_NV12:
-        data->pixelformat = IMGDATA_PIX_FMT_NV12;
-        break;
-
-      case V4L2_PIX_FMT_YUV420:
-        data->pixelformat = IMGDATA_PIX_FMT_YUV420P;
-        break;
-
-      case V4L2_PIX_FMT_YUYV:
-        data->pixelformat = IMGDATA_PIX_FMT_YUYV;
-        break;
-
-      case V4L2_PIX_FMT_UYVY:
-        data->pixelformat = IMGDATA_PIX_FMT_UYVY;
-        break;
-
-      case V4L2_PIX_FMT_RGB565:
-        data->pixelformat = IMGDATA_PIX_FMT_RGB565;
-        break;
-
-      case V4L2_PIX_FMT_RGB565X:
-        data->pixelformat = IMGDATA_PIX_FMT_RGB565X;
-        break;
-
-      case V4L2_PIX_FMT_Z16:
-        data->pixelformat = IMGDATA_PIX_FMT_Z16;
-        break;
-
-      case V4L2_PIX_FMT_SRGGB10P:
-        data->pixelformat = IMGDATA_PIX_FMT_SRGGB10P;
-        break;
-
-      case V4L2_PIX_FMT_JPEG:
-        data->pixelformat = IMGDATA_PIX_FMT_JPEG;
-        break;
-
-      case V4L2_PIX_FMT_ENTROPY:
-        data->pixelformat = IMGDATA_PIX_FMT_ENTROPY;
-        break;
-
-      default: /* V4L2_PIX_FMT_JPEG_WITH_SUBIMG */
-        data->pixelformat = IMGDATA_PIX_FMT_JPEG_WITH_SUBIMG;
-        break;
-    }
-}
-
-static void convert_to_imgsensorfmt(FAR video_format_t *video,
-                                    FAR imgsensor_format_t *sensor)
-{
-  ASSERT(video && sensor);
-
-  sensor->width  = video->width;
-  sensor->height = video->height;
-  switch (video->pixelformat)
-    {
-      case V4L2_PIX_FMT_NV12:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_NV12;
-        break;
-
-      case V4L2_PIX_FMT_YUV420:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_YUV420P;
-        break;
-
-      case V4L2_PIX_FMT_YUYV:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_YUYV;
-        break;
-
-      case V4L2_PIX_FMT_UYVY:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_UYVY;
-        break;
-
-      case V4L2_PIX_FMT_RGB565:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_RGB565;
-        break;
-
-      case V4L2_PIX_FMT_RGB565X:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_RGB565X;
-        break;
-
-      case V4L2_PIX_FMT_Z16:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_Z16;
-        break;
-
-      case V4L2_PIX_FMT_SRGGB10P:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_SRGGB10P;
-        break;
-
-      case V4L2_PIX_FMT_JPEG:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_JPEG;
-        break;
-
-      case V4L2_PIX_FMT_ENTROPY:
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_ENTROPY;
-        break;
-
-      default: /* V4L2_PIX_FMT_JPEG_WITH_SUBIMG */
-        sensor->pixelformat = IMGSENSOR_PIX_FMT_JPEG_WITH_SUBIMG;
-        break;
-    }
-}
-
 static void convert_to_imgdatainterval(FAR struct v4l2_fract *video,
                                        FAR imgdata_interval_t *data)
 {
@@ -979,15 +869,17 @@ static bool is_clipped(FAR struct v4l2_rect *clip)
 static void get_clipped_format(uint8_t nr_fmt,
                                FAR video_format_t *fmt,
                                FAR struct v4l2_rect *clip,
-                               FAR video_format_t *c_fmt)
+                               FAR imgdata_format_t *df)
 {
-  DEBUGASSERT(fmt && c_fmt);
+  int i;
+
+  DEBUGASSERT(fmt && df);
 
   if (is_clipped(clip))
     {
-      c_fmt[CAPTURE_FMT_MAIN].width  = clip->width;
-      c_fmt[CAPTURE_FMT_MAIN].height = clip->height;
-      c_fmt[CAPTURE_FMT_MAIN].pixelformat =
+      df[CAPTURE_FMT_MAIN].width  = clip->width;
+      df[CAPTURE_FMT_MAIN].height = clip->height;
+      df[CAPTURE_FMT_MAIN].pixelformat =
         fmt[CAPTURE_FMT_MAIN].pixelformat;
 
       if (nr_fmt > 1)
@@ -996,22 +888,26 @@ static void get_clipped_format(uint8_t nr_fmt,
            * small as ratio of main size and thumbnail size.
            */
 
-          memcpy(&c_fmt[CAPTURE_FMT_SUB],
-                 &fmt[CAPTURE_FMT_SUB],
-                 sizeof(video_format_t));
-
-          c_fmt[CAPTURE_FMT_SUB].width =
-            (uint32_t)c_fmt[CAPTURE_FMT_SUB].width *
+          df[CAPTURE_FMT_SUB].width =
+            (uint32_t)fmt[CAPTURE_FMT_SUB].width *
             clip->width / fmt[CAPTURE_FMT_MAIN].width;
 
-          c_fmt[CAPTURE_FMT_SUB].height =
-            (uint32_t)c_fmt[CAPTURE_FMT_SUB].height *
+          df[CAPTURE_FMT_SUB].height =
+            (uint32_t)fmt[CAPTURE_FMT_SUB].height *
             clip->height / fmt[CAPTURE_FMT_MAIN].height;
+
+          df[CAPTURE_FMT_SUB].pixelformat =
+            fmt[CAPTURE_FMT_SUB].pixelformat;
         }
     }
   else
     {
-      memcpy(c_fmt, fmt, nr_fmt * sizeof(video_format_t));
+      for (i = 0; i < nr_fmt; i++)
+        {
+          df[i].width       = fmt[i].width;
+          df[i].height      = fmt[i].height;
+          df[i].pixelformat = fmt[i].pixelformat;
+        }
     }
 }
 
@@ -1023,11 +919,6 @@ static int start_capture(FAR struct capture_mng_s *cmng,
                          FAR struct v4l2_fract *interval,
                          FAR video_framebuff_t *bufinf)
 {
-  video_format_t c_fmt[MAX_CAPTURE_FMT] =
-    {
-      0
-    };
-
   imgdata_format_t df[MAX_CAPTURE_FMT] =
     {
       0
@@ -1043,17 +934,21 @@ static int start_capture(FAR struct capture_mng_s *cmng,
   imgsensor_stream_type_t stream_type;
   FAR vbuf_container_t *container;
   int max_inflight = cmng->imgdata->max_inflight;
+  int i;
   int ret;
 
   ASSERT(fmt && interval && cmng->imgsensor && cmng->imgdata);
 
-  get_clipped_format(nr_fmt, fmt, clip, c_fmt);
+  get_clipped_format(nr_fmt, fmt, clip, df);
 
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_MAIN], &df[IMGDATA_FMT_MAIN]);
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_SUB], &df[IMGDATA_FMT_SUB]);
+  for (i = 0; i < MAX_CAPTURE_FMT; i++)
+    {
+      sf[i].width       = fmt[i].width;
+      sf[i].height      = fmt[i].height;
+      sf[i].pixelformat = fmt[i].pixelformat;
+    }
+
   convert_to_imgdatainterval(interval, &di);
-  convert_to_imgsensorfmt(&fmt[CAPTURE_FMT_MAIN], &sf[IMGSENSOR_FMT_MAIN]);
-  convert_to_imgsensorfmt(&fmt[CAPTURE_FMT_SUB], &sf[IMGSENSOR_FMT_SUB]);
   convert_to_imgsensorinterval(interval, &si);
 
   stream_type = type == V4L2_BUF_TYPE_VIDEO_CAPTURE ?
@@ -1571,11 +1466,6 @@ static int validate_frame_setting(FAR capture_mng_t *cmng,
                                   FAR struct v4l2_rect *clip,
                                   FAR struct v4l2_fract *interval)
 {
-  video_format_t c_fmt[MAX_CAPTURE_FMT] =
-    {
-      0
-    };
-
   imgdata_format_t df[MAX_CAPTURE_FMT] =
     {
       0
@@ -1588,6 +1478,7 @@ static int validate_frame_setting(FAR capture_mng_t *cmng,
 
   imgdata_interval_t di;
   imgsensor_interval_t si;
+  int i;
   int ret;
 
   ASSERT(vfmt && interval && cmng->imgsensor && cmng->imgdata);
@@ -1596,13 +1487,16 @@ static int validate_frame_setting(FAR capture_mng_t *cmng,
    * image sensor driver support.
    */
 
-  get_clipped_format(nr_fmt, vfmt, clip, c_fmt);
+  get_clipped_format(nr_fmt, vfmt, clip, df);
 
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_MAIN], &df[IMGDATA_FMT_MAIN]);
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_SUB], &df[IMGDATA_FMT_SUB]);
+  for (i = 0; i < MAX_CAPTURE_FMT; i++)
+    {
+      sf[i].width       = vfmt[i].width;
+      sf[i].height      = vfmt[i].height;
+      sf[i].pixelformat = vfmt[i].pixelformat;
+    }
+
   convert_to_imgdatainterval(interval, &di);
-  convert_to_imgsensorfmt(&vfmt[CAPTURE_FMT_MAIN], &sf[IMGSENSOR_FMT_MAIN]);
-  convert_to_imgsensorfmt(&vfmt[CAPTURE_FMT_SUB], &sf[IMGSENSOR_FMT_SUB]);
   convert_to_imgsensorinterval(interval, &si);
 
   ret = IMGSENSOR_VALIDATE_FRAME_SETTING(cmng->imgsensor,
@@ -2297,18 +2191,10 @@ static void capture_set_buf(FAR capture_mng_t *cmng,
       0
     };
 
-  video_format_t c_fmt[MAX_CAPTURE_FMT] =
-    {
-      0
-    };
-
   get_clipped_format(type_inf->nr_fmt,
                      type_inf->fmt,
                      &type_inf->clip,
-                     c_fmt);
-
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_MAIN], &df[IMGDATA_FMT_MAIN]);
-  convert_to_imgdatafmt(&c_fmt[CAPTURE_FMT_SUB], &df[IMGDATA_FMT_SUB]);
+                     df);
 
   IMGDATA_SET_BUF(cmng->imgdata,
     type_inf->nr_fmt,
