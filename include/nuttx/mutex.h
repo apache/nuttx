@@ -285,7 +285,13 @@ void lockdep_destroy(FAR mutex_t *mutex);
 #  define nxmutex_debug_init(mutex, site) lockdep_init(mutex)
 #endif
 
-#define nxmutex_stat_site(mutex, site)
+#ifdef CONFIG_LOCK_STAT
+#  define nxmutex_stat_site(mutex, site) \
+     lock_stat_init(&(mutex)->debug.stat, LOCK_STAT_TYPE_MUTEX, site)
+#else
+#  define nxmutex_stat_site(mutex, site)
+#endif
+
 #define nxmutex_debug_reset(mutex)      lockdep_reset(mutex)
 #define nxmutex_debug_destroy(mutex)    lockdep_destroy(mutex)
 
