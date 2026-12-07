@@ -106,6 +106,12 @@ struct notefdx_s g_notefdx =
         CONFIG_DRIVERS_NOTET32FDX_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notefdx_ops
