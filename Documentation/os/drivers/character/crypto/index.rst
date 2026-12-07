@@ -30,7 +30,13 @@ Command                      Argument                     Function
 ``SEIOC_CREATE_SIGNATURE``   ``se_signature_s``           Sign a digest
 ``SEIOC_VERIFY_SIGNATURE``   ``se_signature_s``           Verify a signature
 ``SEIOC_DERIVE_SYMM_KEY``    ``se_derive_key_s``          ECDH key agreement
+``SEIOC_GET_CONFIG``         ``se_buffer_s``              Read the config
+``SEIOC_SET_CONFIG``         ``se_buffer_s``              Write the config
+``SEIOC_LOCK``               ``se_lock_s``                Lock config or data
 ============================ ============================ ===================
 
 Public keys are uncompressed points (``0x04``, X, Y) and signatures are
 ASN.1 DER encoded. The meaning of the key and data IDs depends on the device.
+
+The last three commands provision a new device. The content of the config
+depends on the device, and a lock cannot be undone.
