@@ -1307,7 +1307,11 @@ void sched_note_syscall_enter(int nr, int argc, ...)
 
           UNUSED(i);
           formatted = true;
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
           length = SIZEOF_NOTE_SYSCALL_ENTER(argc);
+#else
+          length = sizeof(struct note_syscall_enter_s);
+#endif
           note_common(tcb, &note.nsc_cmn, length, NOTE_SYSCALL_ENTER);
           DEBUGASSERT(nr <= UCHAR_MAX);
           note.nsc_nr = nr;
