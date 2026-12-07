@@ -87,8 +87,6 @@ static ssize_t tcbinfo_read(FAR struct file *filep, FAR char *buffer,
 static int     tcbinfo_dup(FAR const struct file *oldp,
                  FAR struct file *newp);
 
-static int     tcbinfo_stat(FAR const char *relpath, FAR struct stat *buf);
-
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -107,13 +105,6 @@ const struct procfs_operations g_tcbinfo_operations =
   NULL,               /* poll */
 
   tcbinfo_dup,        /* dup */
-
-  NULL,               /* opendir */
-  NULL,               /* closedir */
-  NULL,               /* readdir */
-  NULL,               /* rewinddir */
-
-  tcbinfo_stat        /* stat */
 };
 
 /****************************************************************************
@@ -264,25 +255,5 @@ static int tcbinfo_dup(FAR const struct file *oldp, FAR struct file *newp)
   newp->f_priv = (FAR void *)newattr;
   return OK;
 }
-
-/****************************************************************************
- * Name: tcbinfo_stat
- *
- * Description: Return information about a file or directory
- *
- ****************************************************************************/
-
-static int tcbinfo_stat(FAR const char *relpath, FAR struct stat *buf)
-{
-  /* "tcbinfo" is the name for a read-only file */
-
-  memset(buf, 0, sizeof(struct stat));
-  buf->st_mode = S_IFREG | S_IROTH | S_IRGRP | S_IRUSR;
-  return OK;
-}
-
-/****************************************************************************
- * Public Functions
- ****************************************************************************/
 
 #endif /* CONFIG_ARCH_HAVE_TCBINFO && !CONFIG_FS_PROCFS_EXCLUDE_TCBINFO */
