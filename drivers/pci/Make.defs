@@ -39,6 +39,10 @@ ifeq ($(CONFIG_PCI_EP_TEST),y)
 CSRCS += pci_ep_test.c
 endif
 
+ifeq ($(CONFIG_PCI_SDHCI),y)
+CSRCS += pci_sdhci.c
+endif
+
 ifeq ($(CONFIG_PCI_ENDPOINT),y)
 CSRCS += pci_epc.c pci_epc_mem.c pci_epf.c
 endif
