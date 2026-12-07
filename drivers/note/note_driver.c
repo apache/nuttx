@@ -2023,17 +2023,17 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint32_t tag,
                   next += len;
                 }
                 break;
-            case NOTE_PRINTF_DOUBLE:
-              {
-                var->d = va_arg(*va, double);
-                if (next + sizeof(var->d) > length)
-                  {
-                    break;
-                  }
+              case NOTE_PRINTF_DOUBLE:
+                {
+                  var->d = va_arg(*va, double);
+                  if (next + sizeof(var->d) > length)
+                    {
+                      break;
+                    }
 
-                next += sizeof(var->d);
-              }
-              break;
+                  next += sizeof(var->d);
+                }
+                break;
             }
         }
     }
@@ -2200,6 +2200,7 @@ void note_driver_printf_ip(FAR struct note_driver_s *driver, uint32_t tag,
                            FAR const char *fmt, ...)
 {
   va_list va;
+
   va_start(va, fmt);
   note_driver_vprintf_ip(driver, tag, ip, type, fmt, &va);
   va_end(va);
