@@ -477,25 +477,24 @@ int timer_settime(timer_t timerid, int flags,
 
       nxsig_cancel_notification(&timer->pt_work);
 
+      /* Set the reload value, also when the timer is disarmed */
+
+      if (value->it_interval.tv_sec > 0 || value->it_interval.tv_nsec > 0)
+        {
+          delay = clock_time2ticks(&value->it_interval);
+          timer->pt_delay = delay;
+        }
+      else
+        {
+          timer->pt_delay = 0u;
+        }
+
       /* If the it_value member of value is zero, the timer will not be
        * re-armed
        */
 
       if (value->it_value.tv_sec > 0 || value->it_value.tv_nsec > 0)
         {
-          /* Setup up any repetitive timer */
-
-          if (value->it_interval.tv_sec > 0 ||
-              value->it_interval.tv_nsec > 0)
-            {
-              delay = clock_time2ticks(&value->it_interval);
-              timer->pt_delay = delay;
-            }
-          else
-            {
-              timer->pt_delay = 0u;
-            }
-
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
           if (timer_is_cputime(timer))
             {
