@@ -30,6 +30,7 @@
 #include <assert.h>
 #include <stdint.h>
 
+#include <nuttx/lockdep.h>
 #include <nuttx/semaphore.h>
 
 /****************************************************************************
@@ -50,6 +51,9 @@ struct mutex_s
   sem_t sem;
 #if CONFIG_LIBC_MUTEX_BACKTRACE > 0
   FAR void *backtrace[CONFIG_LIBC_MUTEX_BACKTRACE];
+#endif
+#ifdef CONFIG_DEBUG_LOCKDEP
+  lockdep_debug_t lockdep;
 #endif
 };
 
