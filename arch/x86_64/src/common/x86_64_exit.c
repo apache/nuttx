@@ -109,13 +109,10 @@ void up_exit(int status)
   x86_64_set_ktopstk(tcb->xcp.kstkptr);
 #endif
 
-  /* Restore the cpu lock.  This must come last and the final jump must
-   * not touch the stack (see up_switch_context()).
+  /* Restore the cpu lock and switch to the new task.  The stack of the
+   * task that has exited may be freed as soon as the lock is restored, so
+   * see x86_64_restore_unlocked().
    */
 
-  restore_critical_section(tcb, this_cpu());
-
-  __asm__ volatile ("jmp x86_64_fullcontextrestore"
-                    :: "D" (tcb->xcp.regs) : "memory");
-  __builtin_unreachable();
+  x86_64_restore_unlocked(tcb);
 }

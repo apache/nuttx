@@ -41,8 +41,51 @@
 #include "x86_64_internal.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+static void noinline_function x86_64_unlock(struct tcb_s *tcb)
+{
+  restore_critical_section(tcb, this_cpu());
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: x86_64_restore_unlocked
+ *
+ * Description:
+ *   Restore the cpu lock and then the context of tcb, which has already
+ *   been made the running task of this CPU.
+ *
+ *   Once the lock is restored, the task that this CPU still runs on can be
+ *   resumed by another CPU, or its stack freed if it has exited, so that
+ *   stack must not be used any more.  Restoring the lock takes a call (its
+ *   return address and frame are on the stack) and, without optimization,
+ *   tcb is reloaded from the stack afterwards.  So switch to this CPU's
+ *   interrupt stack first.  It is free: this is not an interrupt handler
+ *   and interrupts are disabled.
+ *
+ ****************************************************************************/
+
+void x86_64_restore_unlocked(struct tcb_s *tcb)
+{
+  /* Top of this CPU's IRQ stack (IST1) */
+
+  uintptr_t sp = (uintptr_t)g_isrstackalloc +
+                 (this_cpu() + 1) * IRQ_STACK_SIZE;
+
+  __asm__ volatile ("mov  %0, %%rsp\n\t"
+                    "call *%%rax\n\t"
+                    "mov  %%rbx, %%rdi\n\t"
+                    "jmp  x86_64_fullcontextrestore"
+                    :: "r" (sp), "a" (x86_64_unlock), "b" (tcb->xcp.regs),
+                       "D" (tcb)
+                    : "memory");
+  __builtin_unreachable();
+}
 
 /****************************************************************************
  * Name: up_switch_context
@@ -110,16 +153,8 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
 
       *running_task = tcb;
 
-      /* Restore the cpu lock.  This makes the outgoing task wakeable by
-       * other CPUs while this CPU still runs on the outgoing task's
-       * stack, so it must come last and the final jump must not touch
-       * the stack (a call would push the return address onto it).
-       */
+      /* Restore the cpu lock and switch to the new task */
 
-      restore_critical_section(tcb, this_cpu());
-
-      __asm__ volatile ("jmp x86_64_fullcontextrestore"
-                        :: "D" (tcb->xcp.regs) : "memory");
-      __builtin_unreachable();
+      x86_64_restore_unlocked(tcb);
     }
 }
