@@ -33,8 +33,10 @@
 #include <nuttx/net/net.h>
 
 #include <netinet/in.h>
+#include <netinet/ip_mroute.h>
 
 #include "netfilter/iptables.h"
+#include "netforward/netforward.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_IPv4
@@ -76,6 +78,15 @@ int ipv4_getsockopt(FAR struct socket *psock, int option,
   int ret;
 
   ninfo("option: %d\n", option);
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  /* The multicast routing options */
+
+  if (option >= MRT_BASE && option <= MRT_MAX)
+    {
+      return netfwd_mroute_getsockopt(psock, option, value, value_len);
+    }
+#endif
 
   conn_lock(psock->s_conn);
   switch (option)
