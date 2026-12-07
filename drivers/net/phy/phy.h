@@ -166,6 +166,12 @@ int genphy_soft_reset(FAR struct phy_device_s *phydev);
  * calling them directly.
  */
 
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8201F
+int rtl8201f_register(void);
+#endif
+#ifdef CONFIG_NET_PHY_REALTEK_RTL8211F
+int rtl8211f_register(void);
+#endif
 #ifdef CONFIG_NET_PHY_REALTEK_RTL8221B
 int rtl8221b_register(void);
 #endif
@@ -174,6 +180,9 @@ int rtl9000b_register(void);
 #endif
 #ifdef CONFIG_NET_PHY_NXP_TJA1120
 int tja1120_register(void);
+#endif
+#ifdef CONFIG_NET_PHY_MICROCHIP_KSZ9131
+int ksz9131_register(void);
 #endif
 
 /* PHY register utilities (phy_access.c).  Internal to the phylib core and
