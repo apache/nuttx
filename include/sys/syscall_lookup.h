@@ -450,7 +450,7 @@ SYSCALL_LOOKUP(setdomainname,              2)
 
 /* Code coverage */
 
-#ifdef CONFIG_COVERAGE_ALL
+#if defined(CONFIG_COVERAGE_ALL) && defined(CONFIG_COVERAGE_MINI)
   SYSCALL_LOOKUP(gcov,                     1)
 #endif
 
