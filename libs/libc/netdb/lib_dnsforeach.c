@@ -92,7 +92,7 @@ static void dns_foreach_cleanup(FAR void *arg)
 
 static FAR char *skip_spaces(FAR char *ptr)
 {
-  while (isspace(*ptr))
+  while (isspace((unsigned char)*ptr))
     {
       ptr++;
     }
@@ -102,12 +102,40 @@ static FAR char *skip_spaces(FAR char *ptr)
 
 static FAR char *find_spaces(FAR char *ptr)
 {
-  while (*ptr && !isspace(*ptr))
+  while (*ptr != '\0' && !isspace((unsigned char)*ptr) &&
+         *ptr != '#' && *ptr != ';')
     {
       ptr++;
     }
 
   return ptr;
+}
+
+static void strip_comment(FAR char *ptr)
+{
+  for (; *ptr != '\0'; ptr++)
+    {
+      if (*ptr == '#' || *ptr == ';')
+        {
+          *ptr = '\0';
+          break;
+        }
+    }
+}
+#endif
+
+#if !defined(CONFIG_NETDB_RESOLVCONF) && \
+    defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+static void dns_foreach_unlock_cleanup(FAR void *arg)
+{
+  FAR bool *locked = (FAR bool *)arg;
+
+  if (*locked)
+    {
+      unsigned int count;
+
+      dns_breaklock(&count);
+    }
 }
 #endif
 
@@ -135,8 +163,15 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
   FAR char *ptr;
   unsigned int count;
   uint16_t port;
+  size_t len;
   int keylen;
   int ret = OK;
+  int ch;
+
+  if (callback == NULL)
+    {
+      return -EINVAL;
+    }
 
   /* Open the resolver configuration file */
 
@@ -144,8 +179,13 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
   if (state.stream == NULL)
     {
       ret = -get_errno();
+      if (ret == -ENOENT)
+        {
+          return OK;
+        }
+
       nerr("ERROR: Failed to open %s: %d\n",
-        CONFIG_NETDB_RESOLVCONF_PATH, ret);
+           CONFIG_NETDB_RESOLVCONF_PATH, ret);
       DEBUGASSERT(ret < 0);
       return ret;
     }
@@ -161,8 +201,18 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
   keylen = strlen(NETDB_DNS_KEYWORD);
   while (fgets(line, DNS_MAX_LINE, state.stream) != NULL)
     {
+      len = strlen(line);
+      if (len > 0 && line[len - 1] != '\n' && !feof(state.stream))
+        {
+          while ((ch = fgetc(state.stream)) != EOF && ch != '\n')
+            {
+            }
+        }
+
+      strip_comment(line);
       ptr = skip_spaces(line);
-      if (strncmp(ptr, NETDB_DNS_KEYWORD, keylen) == 0)
+      if (strncmp(ptr, NETDB_DNS_KEYWORD, keylen) == 0 &&
+          isspace((unsigned char)ptr[keylen]))
         {
           /* Skip over the 'nameserver' keyword */
 
@@ -213,24 +263,29 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
 
               /* Get the port number following the right bracket */
 
-              if (*ptr++ == ':')
+              if (*ptr == ':')
                 {
-                  FAR char *portstr;
-                  int tmp;
+                  FAR char *endp;
+                  long tmp;
 
-                  /* Isolate the port string */
-
-                  portstr = ptr;
-                  ptr     = find_spaces(ptr);
-                  *ptr    = '\0';
-
-                  /* Get the port number */
-
-                  tmp = atoi(portstr);
-                  if (tmp != 0)
+                  ptr++;
+                  if (*ptr == '\0')
                     {
-                      port = HTONS(tmp);
+                      continue;
                     }
+
+                  tmp = strtol(ptr, &endp, 10);
+                  if (*endp != '\0' || tmp <= 0 || tmp > 65535)
+                    {
+                      nerr("ERROR: Invalid port in %s\n", ptr);
+                      continue;
+                    }
+
+                  port = HTONS((uint16_t)tmp);
+                }
+              else if (*ptr != '\0')
+                {
+                  continue;
                 }
             }
 #endif /* CONFIG_NETDB_RESOLVCONF_NONSTDPORT */
@@ -309,10 +364,24 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
 {
   FAR struct sockaddr *addr;
   unsigned int count;
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+  bool locked = false;
+#endif
   int ret = OK;
   int i;
 
+  if (callback == NULL)
+    {
+      return -EINVAL;
+    }
+
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+  tls_cleanup_push(tls_get_info(), dns_foreach_unlock_cleanup, &locked);
+#endif
   dns_lock();
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+  locked = true;
+#endif
   for (i = 0; i < g_dns_nservers; i++)
     {
 #ifdef CONFIG_NET_IPv4
@@ -329,9 +398,15 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
 
           /* Perform the callback */
 
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+          locked = false;
+#endif
           dns_breaklock(&count);
           ret = callback(arg, addr, sizeof(struct sockaddr_in));
           dns_restorelock(count);
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+          locked = true;
+#endif
         }
       else
 #endif
@@ -350,9 +425,15 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
 
           /* Perform the callback */
 
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+          locked = false;
+#endif
           dns_breaklock(&count);
           ret = callback(arg, addr, sizeof(struct sockaddr_in6));
           dns_restorelock(count);
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+          locked = true;
+#endif
         }
       else
 #endif
@@ -368,7 +449,13 @@ int dns_foreach_nameserver(dns_callback_t callback, FAR void *arg)
         }
     }
 
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+  locked = false;
+#endif
   dns_unlock();
+#if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
+  tls_cleanup_pop(tls_get_info(), 0);
+#endif
   return ret;
 }
 
