@@ -45,6 +45,7 @@
 #include <nuttx/semaphore.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/spi/spi.h>
+#include <nuttx/can.h>
 #include <nuttx/can/can.h>
 #include <nuttx/can/mcp2515.h>
 
@@ -2178,6 +2179,10 @@ static void mcp2515_receive(FAR struct can_dev_s *dev, uint8_t offset)
 
   regval = RXREGVAL(MCP2515_RXB0DLC);
   hdr.ch_dlc = (regval & RXBDLC_DLC_MASK) >> RXBDLC_DLC_SHIFT;
+  if (hdr.ch_dlc > CAN_MAX_DLEN)
+    {
+      hdr.ch_dlc = CAN_MAX_DLEN;
+    }
 
 #ifdef CONFIG_CAN_TIMESTAMP
   hdr.ch_ts.tv_sec = ts.tv_sec;

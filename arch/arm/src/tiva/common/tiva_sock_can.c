@@ -436,6 +436,10 @@ static void tivacan_receive_work(void *priv)
 
           reg = getreg32(canmod->thd_iface_base + TIVA_CANIF_OFFSET_MCTL);
           frame->can_dlc = reg & TIVA_CANIF_MCTL_DLC_MASK;
+          if (frame->can_dlc > CAN_MAX_DLEN)
+            {
+              frame->can_dlc = CAN_MAX_DLEN;
+            }
 
           /* Data registers - these are little endian but the uint8_t
            * array in can_msg_s is big endian.
@@ -524,12 +528,12 @@ static int tivacan_netdev_ioctl(struct net_driver_s *dev, int cmd,
 #warning Missing logic
 
   switch (cmd)
-  {
-    default:
-      canerr("ERROR: Unrecognized ioctl\n");
-      ret = -ENOSYS;
-      break;
-  }
+    {
+      default:
+        canerr("ERROR: Unrecognized ioctl\n");
+        ret = -ENOSYS;
+        break;
+    }
 
   return ret;
 }
@@ -596,6 +600,7 @@ static int tivacan_send(struct net_driver_s *dev)
    */
 
   uint8_t rtr = frame->can_id & CAN_RTR_FLAG;
+
   frame->can_id &= ~CAN_RTR_FLAG;
 
 #ifdef CONFIG_NET_CAN_EXTID
@@ -865,68 +870,75 @@ int tivacan_handle_errors(struct net_driver_s *dev)
    */
 
   switch (canmod->status & TIVA_CAN_STS_LEC_MASK)
-  {
-    case TIVA_CAN_STS_LEC_NONE:
+    {
+      case TIVA_CAN_STS_LEC_NONE:
 
-      /* Skip unnecessary comparisons for the most common case */
+        /* Skip unnecessary comparisons for the most common case */
 
-      break;
+        break;
 
-    case TIVA_CAN_STS_LEC_STUFF:
-      {
-        frame->can_id  |= CAN_ERR_PROT_BIT0;
-        frame->data[2]    = CAN_ERR_PROT_STUFF;
-      }
-      break;
-    case TIVA_CAN_STS_LEC_FORM:
-      {
-        frame->can_id  |= CAN_ERR_PROT;
-        frame->data[2]    = CAN_ERR_PROT_FORM;
-      }
-      break;
-    case TIVA_CAN_STS_LEC_ACK:
-      {
-        frame->can_id |= CAN_ERR_ACK | CAN_ERR_PROT;
-        frame->data[2]    = CAN_ERR_PROT_TX;
-      }
-      break;
-    case TIVA_CAN_STS_LEC_BIT1:
-      {
-        frame->can_id  |=  CAN_ERR_PROT;
-        frame->data[2]     =  CAN_ERR_PROT_BIT | CAN_ERR_PROT_BIT1
-            | CAN_ERR_PROT_TX;
-      }
-      break;
-    case TIVA_CAN_STS_LEC_BIT0:
-      {
-        /* Note: this error code is set every time there is a sequence
-         * of 11 recessive bits during bus-off recovery, the LEC is not
-         * checked in that case.
-         */
+      case TIVA_CAN_STS_LEC_STUFF:
+        {
+          frame->can_id  |= CAN_ERR_PROT_BIT0;
+          frame->data[2]  = CAN_ERR_PROT_STUFF;
+        }
+        break;
 
-        frame->can_id |=  CAN_ERR_PROT;
-        frame->data[2]    =  CAN_ERR_PROT_BIT | CAN_ERR_PROT_BIT0
-            | CAN_ERR_PROT_TX;
-      }
-      break;
-    case TIVA_CAN_STS_LEC_CRC:
-      {
-        frame->can_id  |= CAN_ERR_PROT;
-        frame->data[2]    = CAN_ERR_PROT_UNSPEC;
-        frame->data[3]    = CAN_ERR_PROT_LOC_CRC_SEQ;
-      }
-      break;
-    default:
-      {
-        /* Possible other LEC values:
-         * TIVA_CAN_STS_LEC_NONE: normal conditions, including lost
-         *                        arbitration; no action required.
-         * TIVA_CAN_STS_NOEVENT:  possible if running in the work queue;
-         *                        no action required.
-         * Something else:        should never happen
-         */
-      }
-  }
+      case TIVA_CAN_STS_LEC_FORM:
+        {
+          frame->can_id  |= CAN_ERR_PROT;
+          frame->data[2]  = CAN_ERR_PROT_FORM;
+        }
+        break;
+
+      case TIVA_CAN_STS_LEC_ACK:
+        {
+          frame->can_id  |= CAN_ERR_ACK | CAN_ERR_PROT;
+          frame->data[2]  = CAN_ERR_PROT_TX;
+        }
+        break;
+
+      case TIVA_CAN_STS_LEC_BIT1:
+        {
+          frame->can_id  |= CAN_ERR_PROT;
+          frame->data[2]  = CAN_ERR_PROT_BIT | CAN_ERR_PROT_BIT1 |
+                            CAN_ERR_PROT_TX;
+        }
+        break;
+
+      case TIVA_CAN_STS_LEC_BIT0:
+        {
+          /* Note: this error code is set every time there is a sequence
+           * of 11 recessive bits during bus-off recovery, the LEC is not
+           * checked in that case.
+           */
+
+          frame->can_id  |= CAN_ERR_PROT;
+          frame->data[2]  = CAN_ERR_PROT_BIT | CAN_ERR_PROT_BIT0 |
+                            CAN_ERR_PROT_TX;
+        }
+        break;
+
+      case TIVA_CAN_STS_LEC_CRC:
+        {
+          frame->can_id  |= CAN_ERR_PROT;
+          frame->data[2]  = CAN_ERR_PROT_UNSPEC;
+          frame->data[3]  = CAN_ERR_PROT_LOC_CRC_SEQ;
+        }
+        break;
+
+      default:
+        {
+          /* Possible other LEC values:
+           * TIVA_CAN_STS_LEC_NONE: normal conditions, including lost
+           *                        arbitration; no action required.
+           * TIVA_CAN_STS_NOEVENT:  possible if running in the work queue;
+           *                        no action required.
+           * Something else:        should never happen
+           */
+        }
+        break;
+    }
 
   /* Error counters
    * --------------
@@ -1191,6 +1203,7 @@ tivacan_bittiming_get(struct net_driver_s *dev)
 
   uint32_t canbit;
   uint32_t brpe;
+
   canbit = getreg32(canbase + TIVA_CAN_OFFSET_BIT);
   brpe   = getreg32(canbase + TIVA_CAN_OFFSET_BRPE);
 
@@ -1318,6 +1331,7 @@ static void tivacan_free_fifo(struct net_driver_s *dev,
                               tiva_can_fifo_t *fifo)
 {
   struct tiva_can_s *canmod = dev->d_private;
+
   nxmutex_lock(&canmod->thd_iface_lock);
 
   for (int i = 0; i < TIVA_CAN_NUM_MBOXES; ++i)
@@ -1676,20 +1690,23 @@ static void tivacan_shutdown(struct net_driver_s *dev)
   int irq;
 
   switch (canmod->modnum)
-  {
-    case 0:
-      {
-        irq = TIVA_IRQ_CAN0;
-      }
-      break;
-    case 1:
-      {
-        irq = TIVA_IRQ_CAN1;
-      }
-      break;
-    default:
-      canerr("ERROR: No such CAN module to disable interrupt\n");
-  }
+    {
+      case 0:
+        {
+          irq = TIVA_IRQ_CAN0;
+        }
+        break;
+
+      case 1:
+        {
+          irq = TIVA_IRQ_CAN1;
+        }
+        break;
+
+      default:
+        canerr("ERROR: No such CAN module to disable interrupt\n");
+        break;
+    }
 
   /* Free all allocated RX filter FIFOs */
 
@@ -1769,18 +1786,18 @@ static int tivacan_setup(struct net_driver_s *dev)
   /* Set default bit timing */
 
   switch (canmod->modnum)
-  {
+    {
 #ifdef CONFIG_TIVA_CAN0
-    case 0:
-      tivacan_bittiming_set(dev, CONFIG_TIVA_CAN0_BAUD * 1000);
-      break;
+      case 0:
+        tivacan_bittiming_set(dev, CONFIG_TIVA_CAN0_BAUD * 1000);
+        break;
 #endif /* CONFIG_TIVA_CAN0 */
 #ifdef CONFIG_TIVA_CAN1
-    case 1:
-      tivacan_bittiming_set(dev, CONFIG_TIVA_CAN1_BAUD * 1000);
-      break;
+      case 1:
+        tivacan_bittiming_set(dev, CONFIG_TIVA_CAN1_BAUD * 1000);
+        break;
 #endif /* CONFIG_TIVA_CAN1 */
-  }
+    }
 
   nxmutex_lock(&canmod->thd_iface_lock);
 
@@ -1850,23 +1867,25 @@ static int tivacan_setup(struct net_driver_s *dev)
   /* Register the ISR */
 
   switch (canmod->modnum)
-  {
-    case 0:
-      {
-        irq = TIVA_IRQ_CAN0;
-      }
-      break;
-    case 1:
-      {
-        irq = TIVA_IRQ_CAN1;
-      }
-      break;
-    default:
-      {
-        canerr("ERROR: no such CAN module\n");
-        return -ENODEV;
-      }
-  }
+    {
+      case 0:
+        {
+          irq = TIVA_IRQ_CAN0;
+        }
+        break;
+
+      case 1:
+        {
+          irq = TIVA_IRQ_CAN1;
+        }
+        break;
+
+      default:
+        {
+          canerr("ERROR: no such CAN module\n");
+          return -ENODEV;
+        }
+    }
 
   ret = irq_attach(irq, tivacan_isr, dev);
   if (ret < 0)
@@ -1977,6 +1996,7 @@ static void tivacan_bittiming_set(struct net_driver_s *dev,
       /*  Propagation time delay is approximately 400 ns */
 
       uint8_t n_prop = CAN_TRANSMISSION_DELAY / tq;
+
       n_prop = n_prop > 0 ? n_prop : 1;
 
       /* Calculate both segments length */
@@ -1989,12 +2009,19 @@ static void tivacan_bittiming_set(struct net_driver_s *dev,
       if (phase1 < 4)
         {
           if (phase2 < phase1)
-            timing.sjw = phase2;
+            {
+              timing.sjw = phase2;
+            }
           else
-            timing.sjw = phase1;
+            {
+              timing.sjw = phase1;
+            }
         }
       else
-        timing.sjw = 4;
+        {
+          timing.sjw = 4;
+        }
+
       timing.tseg2 = phase2 > TIVA_CAN_TSEG2_MAX ?
           TIVA_CAN_TSEG2_MAX : phase2;
       timing.tseg1 = bit_quanta - 1 - timing.tseg2;
@@ -2009,7 +2036,9 @@ static void tivacan_bittiming_set(struct net_driver_s *dev,
           bit_quanta = bit_quanta - 1;
         }
       else
-        break;
+        {
+          break;
+        }
 
       i = i + 1;
       if (i >= TIVA_CAN_SET_TIMING_MAX_TER)
@@ -2308,6 +2337,7 @@ int tiva_cansockinitialize(int modnum)
 {
   struct tiva_can_s *canmod;
   int                 ret  = OK;
+
   caninfo("tiva_cansockinitialize module %d\n", modnum);
   if (modnum > 1 || modnum < 0)
     {
