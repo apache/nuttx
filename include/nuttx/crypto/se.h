@@ -52,6 +52,9 @@
 #define SEIOC_CREATE_SIGNATURE _SEIOC(0x0008) /* Arg: se_signature_s */
 #define SEIOC_VERIFY_SIGNATURE _SEIOC(0x0009) /* Arg: se_signature_s */
 #define SEIOC_DERIVE_SYMM_KEY  _SEIOC(0x000a) /* Arg: se_derive_key_s */
+#define SEIOC_GET_CONFIG       _SEIOC(0x000b) /* Arg: se_buffer_s */
+#define SEIOC_SET_CONFIG       _SEIOC(0x000c) /* Arg: se_buffer_s */
+#define SEIOC_LOCK             _SEIOC(0x000d) /* Arg: se_lock_s */
 
 #define SE_UID_SIZE            18
 
@@ -74,6 +77,12 @@ enum se_algorithm_e
   SE_ALGORITHM_SHA384,
   SE_ALGORITHM_SHA512,
   SE_ALGORITHM_SIZE,
+};
+
+enum se_lock_zone_e
+{
+  SE_LOCK_CONFIG = 0,
+  SE_LOCK_DATA,
 };
 
 /* Unique ID, padded with zeros if the ID of the device is shorter */
@@ -121,6 +130,16 @@ struct se_signature_s
   enum se_algorithm_e algorithm;
   struct se_buffer_s tbs;
   struct se_buffer_s signature;
+};
+
+/* Lock a zone for ever.  The lock of the configuration is refused if the
+ * device does not hold the given content.
+ */
+
+struct se_lock_s
+{
+  enum se_lock_zone_e zone;
+  struct se_buffer_s content;
 };
 
 #endif /* __INCLUDE_NUTTX_CRYPTO_SE_H */
