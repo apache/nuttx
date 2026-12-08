@@ -271,6 +271,7 @@ static void ramlog_readnotify(FAR struct ramlog_dev_s *priv)
     {
       FAR struct ramlog_user_s *upriv =
         container_of(entry, struct ramlog_user_s, rl_entry);
+
       upriv->rl_tail = 0;
 
       for (; ; )
@@ -303,6 +304,7 @@ static void ramlog_pollnotify(FAR struct ramlog_dev_s *priv)
     {
       FAR struct ramlog_user_s *upriv =
         container_of(entry, struct ramlog_user_s, rl_entry);
+
       if (ramlog_bufferused(priv, upriv) >= upriv->rl_threashold)
         {
           /* Notify all poll/select waiters that they can read from
@@ -328,6 +330,7 @@ static void ramlog_bufferflush(FAR struct ramlog_dev_s *priv)
     {
       FAR struct ramlog_user_s *upriv =
         container_of(entry, struct ramlog_user_s, rl_entry);
+
       upriv->rl_tail = 0;
     }
 }
