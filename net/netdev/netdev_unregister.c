@@ -115,9 +115,26 @@ int netdev_unregister(FAR struct net_driver_s *dev)
 {
   struct net_driver_s *prev;
   struct net_driver_s *curr;
+  FAR dq_entry_t *node;
+  irqstate_t flags;
 
   if (dev)
     {
+      /* Flush any connections queued on the device TX-ready list */
+
+      flags = spin_lock_irqsave(&dev->d_txlock);
+      while ((node = dq_remfirst(&dev->d_txready)) != NULL)
+        {
+          FAR struct socket_conn_s *sconn =
+            container_of(node, struct socket_conn_s, s_txnode);
+
+          sconn->s_txpoll = TXPOLL_NONE;
+          sconn->s_txdev  = NULL;
+        }
+
+      dev->d_polltype = 0;
+      spin_unlock_irqrestore(&dev->d_txlock, flags);
+
       netdev_list_lock();
 
       /* Find the device in the list of known network devices */

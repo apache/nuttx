@@ -1159,18 +1159,18 @@ void tcp_free(FAR struct tcp_conn_s *conn)
 
   conn_dev_unlock(&conn->sconn, conn->dev);
 
-  /* TCP_ALLOCATED means that that the connection is not in the active list
-   * yet.
-   */
+  /* Remove from any device TX-ready queue and active list before freeing */
 
+  tcp_conn_list_lock();
+  netdev_txnotify_cancel(&conn->sconn);
   if (conn->tcpstateflags != TCP_ALLOCATED)
     {
       /* Remove the connection from the active list */
 
-      tcp_conn_list_lock();
       dq_rem(&conn->sconn.s_node, &g_active_tcp_connections);
-      tcp_conn_list_unlock();
     }
+
+  tcp_conn_list_unlock();
 
   /* Cancel tcp timer */
 
