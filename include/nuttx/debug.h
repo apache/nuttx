@@ -1108,7 +1108,7 @@
 #  define ptpinfo    _none
 #endif
 
-#ifdef CONFIG_DEBUG_IOB_ERR
+#ifdef CONFIG_DEBUG_IOB_ERROR
 #  ifdef CONFIG_SYSLOG_NETDEV
 #    define ioberr   lowsyslog
 #  else
