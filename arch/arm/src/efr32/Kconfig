@@ -120,6 +120,55 @@ config EFR32_TIMER4_PWM
 		output pin of each channel it uses as GPIO_TIMER4_CC0-2 in
 		board.h; TIMER4 reaches ports A and B.
 
+config EFR32_TIMER_LOWERHALF
+	bool
+	default n
+
+config EFR32_TIMER0_TIMER
+	bool "TIMER0 timer"
+	default n
+	depends on TIMER && !EFR32_TIMER0_PWM
+	select EFR32_TIMER_LOWERHALF
+	---help---
+		Use TIMER0 (32-bit) as a timer device that counts
+		microseconds, with intervals up to 71.6 minutes.
+
+config EFR32_TIMER1_TIMER
+	bool "TIMER1 timer"
+	default n
+	depends on TIMER && !EFR32_TIMER1_PWM
+	select EFR32_TIMER_LOWERHALF
+	---help---
+		Use TIMER1 (32-bit) as a timer device that counts
+		microseconds, with intervals up to 71.6 minutes.
+
+config EFR32_TIMER2_TIMER
+	bool "TIMER2 timer"
+	default n
+	depends on TIMER && !EFR32_TIMER2_PWM
+	select EFR32_TIMER_LOWERHALF
+	---help---
+		Use TIMER2 (16-bit) as a timer device that counts
+		microseconds, with intervals up to 65.5 ms.
+
+config EFR32_TIMER3_TIMER
+	bool "TIMER3 timer"
+	default n
+	depends on TIMER && !EFR32_TIMER3_PWM
+	select EFR32_TIMER_LOWERHALF
+	---help---
+		Use TIMER3 (16-bit) as a timer device that counts
+		microseconds, with intervals up to 65.5 ms.
+
+config EFR32_TIMER4_TIMER
+	bool "TIMER4 timer"
+	default n
+	depends on TIMER && !EFR32_TIMER4_PWM
+	select EFR32_TIMER_LOWERHALF
+	---help---
+		Use TIMER4 (16-bit) as a timer device that counts
+		microseconds, with intervals up to 65.5 ms.
+
 config EFR32_WDOG
 	bool
 	default n
