@@ -485,6 +485,7 @@ struct up_dev_s
 #ifdef SERIAL_HAVE_RXDMA
   DMA_HANDLE        rxdma;     /* currently-open receive DMA stream */
   bool              rxenable;  /* DMA-based reception en/disable */
+  bool              rxpending; /* Bytes held back while reception was off */
   uint32_t          rxdmanext; /* Next byte in the DMA buffer to be read */
   char       *const rxfifo;    /* Receive DMA buffer */
 #endif
@@ -1481,7 +1482,7 @@ static void up_disableusartint(struct up_dev_s *priv, uint16_t *ie)
        *
        * Enable             Status          Meaning                Usage
        * ------------------ --------------- ---------------------- ----------
-       * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected     (not used)
+       * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected     (RX DMA)
        * USART_CR1_RXNEIE   USART_SR_RXNE   Rx Data Ready
        * "              "   USART_SR_ORE    Overrun Error Detected
        * USART_CR1_TCIE     USART_SR_TC     Transmission Complete  (RS-485)
@@ -2152,6 +2153,7 @@ static int up_dma_setup(struct uart_dev_s *dev)
        */
 
       priv->rxdmanext = 0;
+      priv->rxpending = false;
 
       /* Enable receive Rx DMA for the UART */
 
@@ -2164,6 +2166,15 @@ static int up_dma_setup(struct uart_dev_s *dev)
        */
 
       stm32_dmastart(priv->rxdma, up_dma_rxcallback, (void *)priv, true);
+
+      /* Bytes that fall short of the next half or full point would wait
+       * for more data.  The idle line interrupt hands them over as soon as
+       * the line goes quiet.  IDLEIE is not among USART_CR1_USED_INTS, so
+       * enabling and disabling the other interrupts leaves it set.
+       */
+
+      modifyreg32(priv->usartbase + STM32_USART_CR1_OFFSET,
+                  0, USART_CR1_IDLEIE);
     }
 #endif
 
@@ -2256,6 +2267,11 @@ static void up_shutdown(struct uart_dev_s *dev)
 static void up_dma_shutdown(struct uart_dev_s *dev)
 {
   struct up_dev_s *priv = (struct up_dev_s *)dev->priv;
+
+#if defined(SERIAL_HAVE_RXDMA)
+  modifyreg32(priv->usartbase + STM32_USART_CR1_OFFSET,
+              USART_CR1_IDLEIE, 0);
+#endif
 
   /* Perform the normal UART shutdown */
 
@@ -2388,7 +2404,7 @@ static int up_interrupt(int irq, void *context, void *arg)
        *
        * Enable             Status          Meaning                Usage
        * ------------------ --------------- ---------------------- ----------
-       * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected     (not used)
+       * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected     (RX DMA)
        * USART_CR1_RXNEIE   USART_SR_RXNE   Rx Data Ready
        * "              "   USART_SR_ORE    Overrun Error Detected
        * USART_CR1_TCIE     USART_SR_TC     Tx Complete            (RS-485)
@@ -2443,6 +2459,38 @@ static int up_interrupt(int irq, void *context, void *arg)
         {
           stm32_gpiowrite(priv->rs485_dir_gpio, !priv->rs485_dir_polarity);
           up_restoreusartint(priv, priv->ie & ~USART_CR1_TCIE);
+        }
+#endif
+
+#ifdef SERIAL_HAVE_RXDMA
+      /* The line has gone idle: hand over what the RX DMA received since
+       * its last half or full transfer interrupt.
+       */
+
+      if ((priv->sr & USART_SR_IDLE) != 0 && priv->rxdma != NULL)
+        {
+#if defined(CONFIG_STM32_STM32F30XX) || defined(CONFIG_STM32_STM32F33XX) || \
+    defined(CONFIG_STM32_STM32F37XX) || defined(CONFIG_STM32_STM32G4XXX)
+          up_serialout(priv, STM32_USART_ICR_OFFSET, USART_ICR_IDLECF);
+#else
+          /* IDLE is cleared by a read of SR followed by a read of DR.  The
+           * line has been quiet for a whole frame, so DR holds no byte for
+           * the DMA unless this interrupt ran a character late.
+           */
+
+          up_serialin(priv, STM32_USART_RDR_OFFSET);
+#endif
+
+          up_dma_rxcallback(priv->rxdma, 0, priv);
+        }
+
+      /* up_dma_rxint() raised this interrupt to hand over bytes that
+       * arrived while reception was off.
+       */
+
+      if (priv->rxpending && priv->rxenable && priv->rxdma != NULL)
+        {
+          up_dma_rxcallback(priv->rxdma, 0, priv);
         }
 #endif
 
@@ -2863,7 +2911,7 @@ static void up_rxint(struct uart_dev_s *dev, bool enable)
    *
    * Enable             Status          Meaning                   Usage
    * ------------------ --------------- ------------------------- ----------
-   * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected        (not used)
+   * USART_CR1_IDLEIE   USART_SR_IDLE   Idle Line Detected        (RX DMA)
    * USART_CR1_RXNEIE   USART_SR_RXNE   Rx Data Ready to be Read
    * "              "   USART_SR_ORE    Overrun Error Detected
    * USART_CR1_PEIE     USART_SR_PE     Parity Error
@@ -3058,16 +3106,32 @@ static int up_dma_receive(struct uart_dev_s *dev, unsigned int *status)
 static void up_dma_rxint(struct uart_dev_s *dev, bool enable)
 {
   struct up_dev_s *priv = (struct up_dev_s *)dev->priv;
+  irqstate_t flags;
 
   /* En/disable DMA reception.
    *
    * Note that it is not safe to check for available bytes and immediately
    * pass them to uart_recvchars as that could potentially recurse back
-   * to us again.  Instead, bytes must wait until the next up_dma_poll or
-   * DMA event.
+   * to us again.  Instead, bytes must wait until the next DMA event, idle
+   * line interrupt or up_dma_poll.
    */
 
+  flags = spin_lock_irqsave(&priv->lock);
+
   priv->rxenable = enable;
+
+  /* A DMA or idle line interrupt that came while reception was off left
+   * its bytes in the DMA buffer, where the next DMA interrupt could find
+   * them already overwritten.  Raise the USART interrupt to hand them over
+   * now.
+   */
+
+  if (enable && priv->rxpending)
+    {
+      up_trigger_irq(priv->irq, 0);
+    }
+
+  spin_unlock_irqrestore(&priv->lock, flags);
 }
 #endif
 
@@ -3351,9 +3415,18 @@ static void up_dma_rxcallback(DMA_HANDLE handle, uint8_t status, void *arg)
 {
   struct up_dev_s *priv = (struct up_dev_s *)arg;
 
-  if (priv->rxenable && up_dma_rxavailable(&priv->dev))
+  if (!priv->rxenable)
     {
-      uart_recvchars(&priv->dev);
+      priv->rxpending = true;
+    }
+  else
+    {
+      priv->rxpending = false;
+
+      if (up_dma_rxavailable(&priv->dev))
+        {
+          uart_recvchars(&priv->dev);
+        }
     }
 }
 #endif
@@ -3659,7 +3732,9 @@ void arm_serialinit(void)
  *   Checks receive DMA buffers for received bytes that have not accumulated
  *   to the point where the DMA half/full interrupt has triggered.
  *
- *   This function should be called from a timer or other periodic context.
+ *   The idle line interrupt already hands such bytes over when the line
+ *   goes quiet, so calling this from a timer or other periodic context is
+ *   optional.
  *
  ****************************************************************************/
 

@@ -899,7 +899,8 @@ config STM32_SERIAL_RXDMA_BUFFER_SIZE
 		The DMA buffer size when using RX DMA to emulate a FIFO.
 
 		When streaming data, the generic serial layer will be called
-		every time the FIFO receives half or this number of bytes.
+		every time the FIFO receives half or this number of bytes, and
+		when the line goes idle.
 
 		Value given here will be rounded up to next multiple of 4 bytes.
 
