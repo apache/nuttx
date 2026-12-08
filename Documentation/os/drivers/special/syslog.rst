@@ -529,6 +529,34 @@ CoreSight ITM driver (``CONFIG_CORESIGHT_ITM``).
   References: ``drivers/syslog/syslog_itmchannel.c`` and
   ``include/nuttx/syslog/syslog_itm.h``.
 
+SYSLOG Network Device
+---------------------
+
+With ``CONFIG_SYSLOG_NETDEV``, SYSLOG output is sent to a remote host as
+UDP datagrams through netpoll, see :doc:`/os/networking/syslog`.  The
+network device named by ``CONFIG_SYSLOG_NETDEV_INTF`` (``eth0`` by
+default) must be based on the :ref:`Netdev Lowerhalf <netdriver>`
+interface, and ``CONFIG_NET_NETPOLL`` must be enabled.  The channel is
+bound to the device when the interface is brought up and drops the
+output written before that.  It counts against
+``CONFIG_SYSLOG_MAX_CHANNELS``, which must be at least 2 when the
+default channel is also enabled.  The IOB debug output
+(``CONFIG_DEBUG_IOB``) does not go through the SYSLOG channels when this
+channel is enabled: it is written with ``lowsyslog()``, which needs
+``up_lowputc()``.
+
+- ``CONFIG_SYSLOG_NETDEV_IPADDR`` and ``CONFIG_SYSLOG_NETDEV_MAC``: the
+  destination IP and MAC addresses, broadcast by default.
+- ``CONFIG_SYSLOG_NETDEV_PORT``: the source and destination UDP port,
+  6666 by default.
+- ``CONFIG_SYSLOG_NETDEV_WORK_DELAY``: the longest time in milliseconds
+  that the output waits in the high priority work queue before it is
+  sent, 100 by default.  A SYSLOG flush, or a write that does not fit
+  in the packet, sends it at once.
+
+References: ``drivers/syslog/syslog_netdev.c`` and
+``include/nuttx/syslog/syslog_netdev.h``.
+
 SYSLOG RAMLOG Device
 --------------------
 
