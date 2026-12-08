@@ -65,7 +65,8 @@ SYSRTC     No
 IADC       No
 LDMA       No
 MSC        No      Flash wait states only, no programming
-WDOG       No
+WDOG       Yes     WDOG0, WDOG1 from the 1 kHz ULFRCO, 9 ms to 262 s; no
+                   warning interrupt
 Radio      No
 ========== ======= ==========================================================
 

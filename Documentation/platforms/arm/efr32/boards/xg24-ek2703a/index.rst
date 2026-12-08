@@ -123,3 +123,21 @@ ostest
 ------
 
 ``nsh`` with :doc:`ostest </applications/testing/ostest/index>`.
+
+watchdog
+--------
+
+``nsh`` with the WDOG0 watchdog (``CONFIG_EFR32_WDOG0``) as
+``/dev/watchdog0`` and the ``wdog`` example (``CONFIG_EXAMPLES_WATCHDOG``).
+``CONFIG_EFR32_WDOG1`` enables the second watchdog, WDOG1, which the board
+does not register. The watchdog runs from the 1 kHz
+ULFRCO, so the timeout is rounded up to the next of 16 steps from 9 ms to
+262 s: 2000 ms gives 2049 ms. It is paused while a debugger halts the core.
+
+.. code:: console
+
+   nsh> wdog -t 2000 -p 100 -d 5000
+
+The example pings the watchdog for 5 seconds, then stops pinging and the
+board resets about 2 seconds later. The reset cause is bit 3 (WDOG0) of
+``EMU_RSTCAUSE``, which can be read with ``mw 0x40004094``.
