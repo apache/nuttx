@@ -585,6 +585,35 @@ boot, the messages logged before a warm reset can still be read after it.
    ioctl(fd, SYSLOGIOC_CLEAR, 0);
    close(fd);
 
+Keeping old messages
+--------------------
+
+By default a full RAMLOG overwrites its oldest messages.
+``CONFIG_RAMLOG_PRESERVE_SIZE`` selects the initial mode, and the
+``SYSLOGIOC_SETPRESERVE`` ioctl command, whose argument takes the same
+values, changes it at run time:
+
+-  ``-1`` (default): new messages overwrite the oldest ones.
+-  ``0``: a message that does not fit in the free space is dropped.
+-  ``N`` greater than 0: up to ``N`` bytes of the messages already in the
+   buffer are protected, and a message that would overwrite them is
+   dropped.
+
+In the last two modes a read frees the space it has consumed: the oldest
+valid position of the buffer follows the reader, and the other readers
+continue from there.
+
+Dumping the RAMLOG on a panic
+-----------------------------
+
+With ``CONFIG_RAMLOG_DUMP_ON_PANIC`` the syslog RAMLOG is written to the
+serial console with ``up_nputs()`` at the ``PANIC_KERNEL_FINAL`` stage of a
+panic, between ``RAMLOG DUMP BEGIN`` and ``RAMLOG DUMP END`` markers.
+``CONFIG_RAMLOG_DUMP_ON_PANIC_SIZE`` limits the dump to that many of the
+newest bytes (0 dumps everything).  With ``CONFIG_BMP``,
+``CONFIG_RAMLOG_DUMP_ON_PANIC_CPUID`` selects the CPU that dumps it (-1, the
+default, lets every CPU dump it).
+
 RAMLOG Configuration options
 ----------------------------
 
