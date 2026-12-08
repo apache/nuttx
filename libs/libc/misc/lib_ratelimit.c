@@ -85,14 +85,13 @@ bool ratelimit_islimited(FAR struct ratelimit_state_s *state)
 #endif
 
   now = TICK2SEC(clock());
-  if (state->begin == 0)
-    {
-      state->begin = now;
-    }
 
-  /* Reset statistical information. */
+  /* Start a new window on the first event, or when the current window
+   * has expired.  count is zero only before the first event of a window,
+   * so it is used instead of begin, which can legitimately be zero.
+   */
 
-  if ((clock_t)(now - state->begin) >= state->interval)
+  if (state->count == 0 || (clock_t)(now - state->begin) >= state->interval)
     {
       state->begin = now;
       state->count = 0;
