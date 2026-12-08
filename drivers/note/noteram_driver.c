@@ -252,6 +252,7 @@ void noteram_timeout_reset(FAR struct noteram_driver_s *drv)
   /* We need locked to ensure the wdog status and dq status aligned. */
 
   irqstate_t flags = spin_lock_irqsave(&drv->header->lock);
+
   if (!drv->pfd)
     {
       wd_cancel(&drv->wdog);
