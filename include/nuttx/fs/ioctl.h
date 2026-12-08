@@ -108,13 +108,13 @@
 #define _PCIBASE        (0x41) /* Pci ioctl commands */
 #define _I3CBASE        (0x42) /* I3C driver ioctl commands */
 #define _MSIOCBASE      (0x43) /* Mouse ioctl commands */
-#define _I2SOCBASE      (0x4400) /* I2S driver ioctl commands */
-#define _1WIREBASE      (0x4500) /* 1WIRE ioctl commands */
-#define _EEPIOCBASE     (0x4600) /* EEPROM driver ioctl commands */
+#define _I2SOCBASE      (0x44) /* I2S driver ioctl commands */
+#define _1WIREBASE      (0x45) /* 1WIRE ioctl commands */
+#define _EEPIOCBASE     (0x46) /* EEPROM driver ioctl commands */
 #define _PTPBASE        (0x47) /* PTP ioctl commands */
-#define _DSHOTIOCBASE   (0x4800) /* Dshot device ioctl commands */
+#define _DSHOTIOCBASE   (0x48) /* Dshot device ioctl commands */
 #define _PULSECOUNTBASE (0x49) /* Pulse count driver ioctl commands */
-#define _NPZEROIOCBASE  (0x4a00) /* nPZero power-saving IC ioctl commands */
+#define _NPZEROIOCBASE  (0x4a) /* nPZero power-saving IC ioctl commands */
 #define _OCUIOCBASE     (0x4b) /* OCU (Output Compare Unit) ioctl commands */
 #define _SENTIOCBASE    (0x4c) /* SENT modules ioctl commands */
 #define _PERFBASE       (0x4d) /* Perf ioctl commands */
@@ -891,21 +891,30 @@
 /* (see nuttx/audio/i2s.h) */
 
 #define _I2SOCVALID(c) (_IOC_TYPE(c)==_I2SOCBASE)
-#define _I2SOC(nr)     _IOC(_I2SOCBASE,nr)
+#define _I2SOC(nr)     _IO(_I2SOCBASE,nr)
+#define _I2SOCR(nr,t)  _IOR(_I2SOCBASE,nr,t)
+#define _I2SOCW(nr,t)  _IOW(_I2SOCBASE,nr,t)
+#define _I2SOCWR(nr,t) _IOWR(_I2SOCBASE,nr,t)
 
 /* 1WIRE driver ioctl definitions *******************************************/
 
 /* see nuttx/1wire/1wire.h */
 
 #define _1WIREIOCVALID(c) (_IOC_TYPE(c)==_1WIREBASE)
-#define _1WIREIOC(nr)     _IOC(_1WIREBASE,nr)
+#define _1WIREIOC(nr)     _IO(_1WIREBASE,nr)
+#define _1WIREIOCR(nr,t)  _IOR(_1WIREBASE,nr,t)
+#define _1WIREIOCW(nr,t)  _IOW(_1WIREBASE,nr,t)
+#define _1WIREIOCWR(nr,t) _IOWR(_1WIREBASE,nr,t)
 
 /* EEPROM driver ioctl definitions ******************************************/
 
 /* (see nuttx/include/eeprom/eeprom.h */
 
 #define _EEPIOCVALID(c)    (_IOC_TYPE(c)==_EEPIOCBASE)
-#define _EEPIOC(nr)        _IOC(_EEPIOCBASE,nr)
+#define _EEPIOC(nr)        _IO(_EEPIOCBASE,nr)
+#define _EEPIOCR(nr,t)     _IOR(_EEPIOCBASE,nr,t)
+#define _EEPIOCW(nr,t)     _IOW(_EEPIOCBASE,nr,t)
+#define _EEPIOCWR(nr,t)    _IOWR(_EEPIOCBASE,nr,t)
 
 /* PTP driver ioctl definitions *********************************************/
 
@@ -919,7 +928,10 @@
 /* see nuttx/include/timers/dshot.h */
 
 #define _DSHOTIOCVALID(c)   (_IOC_TYPE(c)==_DSHOTIOCBASE)
-#define _DSHOTIOC(nr)       _IOC(_DSHOTIOCBASE,nr)
+#define _DSHOTIOC(nr)       _IO(_DSHOTIOCBASE,nr)
+#define _DSHOTIOCR(nr,t)    _IOR(_DSHOTIOCBASE,nr,t)
+#define _DSHOTIOCW(nr,t)    _IOW(_DSHOTIOCBASE,nr,t)
+#define _DSHOTIOCWR(nr,t)   _IOWR(_DSHOTIOCBASE,nr,t)
 
 /* Pulse count driver ioctl definitions *************************************/
 
@@ -931,7 +943,10 @@
 /* see include/nuttx/power/npzero.h */
 
 #define _NPZEROIOCVALID(c)     (_IOC_TYPE(c)==_NPZEROIOCBASE)
-#define _NPZEROIOC(nr)         _IOC(_NPZEROIOCBASE,nr)
+#define _NPZEROIOC(nr)         _IO(_NPZEROIOCBASE,nr)
+#define _NPZEROIOCR(nr,t)      _IOR(_NPZEROIOCBASE,nr,t)
+#define _NPZEROIOCW(nr,t)      _IOW(_NPZEROIOCBASE,nr,t)
+#define _NPZEROIOCWR(nr,t)     _IOWR(_NPZEROIOCBASE,nr,t)
 
 /* OCU (Output Compare Unit) ioctl definitions ******************************/
 
