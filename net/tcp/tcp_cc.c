@@ -199,12 +199,12 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
 {
   uint32_t ackno = tcp_getsequence(tcp->ackno);
 
-  /* Its only a duplicate ack if:
-   * 0) It carries no data (RFC 5681, section 2)
+  /* Its only a duplicate ack if (RFC 5681, section 2):
+   * 0) It carries no data and neither SYN nor FIN
    * 1) It doesn't ACK new data
-   * 2) There is outstanding unacknowledged data (retransmission
-   *    timer running)
+   * 2) There is outstanding unacknowledged data
    * 3) The ACK is == biggest ACK sequence number so far (last_ackno)
+   * 4) It does not change the advertised window
    *
    * If it passes all conditions, should process as a dupack:
    * a) dupacks < 3: do nothing
@@ -218,10 +218,12 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
 
   if (TCP_SEQ_LTE(ackno, conn->last_ackno))
     {
-      /* Clause 2 and Clause 3 */
+      /* Clauses 0, 2, 3 and 4 */
 
-      if (datalen == 0 && conn->timer >= 0 &&
-          conn->last_ackno == ackno)
+      if (datalen == 0 && conn->tx_unacked > 0 &&
+          (tcp->flags & (TCP_SYN | TCP_FIN)) == 0 &&
+          conn->last_ackno == ackno &&
+          conn->snd_wnd == conn->snd_prev_wnd)
         {
           if (++conn->dupacks > TCP_FAST_RETRANSMISSION_THRESH)
             {

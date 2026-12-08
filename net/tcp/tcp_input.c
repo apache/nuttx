@@ -213,6 +213,8 @@ static bool tcp_snd_wnd_update(FAR struct tcp_conn_s *conn,
 
   DEBUGASSERT((tcp->flags & TCP_ACK) != 0);
 
+  conn->snd_prev_wnd = conn->snd_wnd;
+
   if (TCP_SEQ_LT(wl2, ackseq))
     {
       uint32_t nacked = TCP_SEQ_SUB(ackseq, wl2);
@@ -1580,17 +1582,21 @@ skip_rtt:
   if ((tcp->flags & TCP_ACK) != 0 &&
       (conn->tcpstateflags & TCP_STATE_MASK) != TCP_SYN_RCVD)
     {
-#ifdef CONFIG_NET_TCP_CC_NEWRENO
-      /* If the packet is ack, update the cc var. */
-
-      tcp_cc_recv_ack(conn, tcp, dev->d_len);
-#endif
       if (tcp_snd_wnd_update(conn, tcp))
         {
           /* Window updated, set the acknowledged flag. */
 
           flags |= TCP_ACKDATA;
         }
+
+#ifdef CONFIG_NET_TCP_CC_NEWRENO
+      /* If the packet is ack, update the cc var.  This comes after the
+       * window update: a duplicate ACK must not change the window, and
+       * tcp_cc_recv_ack() compares snd_wnd with snd_prev_wnd.
+       */
+
+      tcp_cc_recv_ack(conn, tcp, dev->d_len);
+#endif
     }
 
   /* Do different things depending on in what state the connection is. */
