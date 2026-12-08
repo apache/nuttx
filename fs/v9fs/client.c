@@ -1075,6 +1075,7 @@ int v9fs_client_chstat(FAR struct v9fs_client_s *client, uint32_t fid,
 ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
                          FAR void *buffer, off_t offset, size_t buflen)
 {
+  FAR char *bufptr = (FAR char *)buffer;
   FAR struct v9fs_fid_s *fidp;
   struct v9fs_read_s request;
   struct v9fs_rread_s response;
@@ -1108,7 +1109,7 @@ ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
                         V9FS_BIT32SZ;
       riov[0].iov_base = &response;
       riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
-      riov[1].iov_base = (FAR void *)buffer;
+      riov[1].iov_base = bufptr;
       riov[1].iov_len = request.count;
 
       ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 2,
@@ -1125,7 +1126,7 @@ ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
 
       nread += response.count;
       offset += response.count;
-      buffer += response.count;
+      bufptr += response.count;
       buflen -= response.count;
     }
 
@@ -1263,6 +1264,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
                           FAR const void *buffer, off_t offset,
                           size_t buflen)
 {
+  FAR const char *bufptr = (FAR const char *)buffer;
   FAR struct v9fs_fid_s *fidp;
   struct v9fs_write_s request;
   struct v9fs_rwrite_s response;
@@ -1294,7 +1296,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
       wiov[0].iov_base = &request;
       wiov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ + V9FS_BIT64SZ +
                         V9FS_BIT32SZ;
-      wiov[1].iov_base = (FAR void *)buffer;
+      wiov[1].iov_base = (FAR void *)bufptr;
       wiov[1].iov_len = request.count;
       riov[0].iov_base = &response;
       riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
@@ -1308,7 +1310,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
 
       nwrite += response.count;
       offset += response.count;
-      buffer += response.count;
+      bufptr += response.count;
       buflen -= response.count;
     }
 
