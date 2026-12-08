@@ -256,22 +256,28 @@ void udp_send(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn)
 
       iob_update_pktlen(dev->d_iob, dev->d_len, false);
 
-#ifdef CONFIG_NET_UDP_CHECKSUMS
-      /* Calculate UDP checksum. */
+#if defined(CONFIG_NET_UDP_CHECKSUMS) || defined(CONFIG_NET_IPv6)
+      /* Calculate UDP checksum.  CONFIG_NET_UDP_CHECKSUMS only gates IPv4:
+       * RFC 8200 forbids a zero UDP checksum over IPv6.
+       */
 
-      if ((dev->d_features & NETDEV_TX_CSUM) == 0)
+      if ((dev->d_features & NETDEV_TX_CSUM) == 0
+#if !defined(CONFIG_NET_UDP_CHECKSUMS) && defined(CONFIG_NET_IPv4)
+          && !IFF_IS_IPv4(dev->d_flags)
+#endif
+         )
         {
-#ifdef CONFIG_NET_IPv4
+#if defined(CONFIG_NET_UDP_CHECKSUMS) && defined(CONFIG_NET_IPv4)
 #ifdef CONFIG_NET_IPv6
           if (IFF_IS_IPv4(dev->d_flags))
 #endif
             {
               udp->udpchksum = ~udp_ipv4_chksum(dev);
             }
-#endif /* CONFIG_NET_IPv4 */
+#endif /* CONFIG_NET_UDP_CHECKSUMS && CONFIG_NET_IPv4 */
 
 #ifdef CONFIG_NET_IPv6
-#ifdef CONFIG_NET_IPv4
+#if defined(CONFIG_NET_UDP_CHECKSUMS) && defined(CONFIG_NET_IPv4)
           else
 #endif
             {
@@ -284,7 +290,7 @@ void udp_send(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn)
               udp->udpchksum = 0xffff;
             }
         }
-#endif /* CONFIG_NET_UDP_CHECKSUMS */
+#endif /* CONFIG_NET_UDP_CHECKSUMS || CONFIG_NET_IPv6 */
 
       ninfo("Outgoing UDP packet length: %d\n", dev->d_len);
 

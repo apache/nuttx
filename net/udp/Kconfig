@@ -53,8 +53,11 @@ config NET_UDP_CHECKSUMS
 	bool "UDP checksums"
 	default NET_IPv6
 	---help---
-		Enable/disable UDP checksum support.  UDP checksum support is
-		REQUIRED for IPv6.
+		Enable/disable UDP checksum support.  The checksum is mandatory
+		for IPv6 (RFC 8200), so UDP/IPv6 packets are always sent with a
+		checksum, received UDP/IPv6 packets are always verified, and a
+		zero UDP/IPv6 checksum is rejected.  This option only controls
+		IPv4 checksum generation and verification.
 
 config NET_UDP_PREALLOC_CONNS
 	int "Preallocated UDP sockets"
