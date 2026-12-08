@@ -124,7 +124,7 @@ static const struct procfs_entry_s g_procfs_entries[] =
 #endif
 
 #ifdef CONFIG_SCHED_CRITMONITOR
-  { "critmon",      &g_critmon_operations,  PROCFS_FILE_TYPE,   0444 },
+  { "critmon",      &g_critmon_operations,  PROCFS_FILE_TYPE,   0666 },
 #endif
 
 #if defined(CONFIG_DEVICE_TREE) && !defined(CONFIG_FS_PROCFS_EXCLUDE_FDT)

@@ -822,10 +822,6 @@ static ssize_t proc_critmon(FAR struct proc_file_s *procfile,
       maxtime.tv_nsec = 0;
     }
 
-  /* Reset the maximum */
-
-  tcb->preemp_max = 0;
-
   /* Generate output for maximum time pre-emption disabled */
 
   linesize = procfs_snprintf(procfile->line, STATUS_LINELEN, "%jd.%09ld %p,",
@@ -858,10 +854,6 @@ static ssize_t proc_critmon(FAR struct proc_file_s *procfile,
       maxtime.tv_nsec = 0;
     }
 
-  /* Reset the maximum */
-
-  tcb->irqdis_max = 0;
-
   /* Generate output for maximum time in a critical section */
 
   linesize = procfs_snprintf(procfile->line, STATUS_LINELEN, "%jd.%09ld %p,",
@@ -893,10 +885,6 @@ static ssize_t proc_critmon(FAR struct proc_file_s *procfile,
       maxtime.tv_sec = 0;
       maxtime.tv_nsec = 0;
     }
-
-  /* Reset the maximum */
-
-  tcb->busywait_max = 0;
 
   /* Generate output for max busywait time */
 
@@ -956,9 +944,6 @@ static ssize_t proc_critmon(FAR struct proc_file_s *procfile,
       maxtime.tv_nsec = 0;
     }
 
-  /* Reset the maximum */
-
-  tcb->run_max = 0;
   perf_convert(tcb->run_time, &runtime);
 
   /* Output the maximum time the thread has run and

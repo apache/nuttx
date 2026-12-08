@@ -361,9 +361,13 @@ This file can also be read from NSH:
    nsh> cat /proc/critmon
    0,0.000009902,0.000023590
 
-These statistics are cleared each time that the pseudo-file is read so that
-the reported values are the maximum since the last time that the ProcFS pseudo
-file was read.
+Reading these pseudo-files does not clear the statistics, so the reported
+values are the maximum since boot or since the last clear.  Writing anything
+to ``/proc/critmon`` clears the maxima of every CPU and every thread:
+
+.. code-block:: bash
+
+   nsh> echo 0 > /proc/critmon
 
 ``apps/system/critmon``
 -----------------------
