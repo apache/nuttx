@@ -385,22 +385,26 @@ int netlink_add_terminator(NETLINK_HANDLE handle,
  * Name: netlink_add_ack
  *
  * Description:
- *   Add one NLMSG_ERROR response with error 0 (an ACK) for a request.
+ *   Add one NLMSG_ERROR response for a request: the error of the request,
+ *   or error 0 (an ACK).  As Linux, an error response holds a copy of the
+ *   whole request, and an ACK holds only the request header.
  *
  * Input Parameters:
  *   handle - The handle previously provided to the sendto() implementation
  *            for the protocol.  This is an opaque reference to the Netlink
  *            socket state structure.
- *   req    - The request message header.
+ *   req    - The request message.
+ *   error  - The result of the request: zero or a negated errno value.
  *
  * Returned Value:
- *   Zero (OK) is returned if the ACK was successfully added to the
+ *   Zero (OK) is returned if the response was successfully added to the
  *   response list.
  *   A negated error value is returned if an unexpected error occurred.
  *
  ****************************************************************************/
 
-int netlink_add_ack(NETLINK_HANDLE handle, FAR const struct nlmsghdr *req);
+int netlink_add_ack(NETLINK_HANDLE handle, FAR const struct nlmsghdr *req,
+                    int error);
 
 /****************************************************************************
  * Name: netlink_tryget_response

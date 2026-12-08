@@ -718,20 +718,26 @@ static ssize_t netlink_sendmsg(FAR struct socket *psock,
         break;
     }
 
-  /* As Linux, answer a request with NLM_F_ACK with an ACK.  A dump ends
-   * with NLMSG_DONE instead.  A request that fails still returns its error
-   * from sendto() and gets no ACK.
+  /* As Linux, answer a request with NLM_F_ACK with an NLMSG_ERROR
+   * message: its error, or an ACK (error 0).  A dump that succeeds ends
+   * with NLMSG_DONE instead.  The result is then in the answer, so the
+   * send of a request that fails succeeds.  Without NLM_F_ACK, the send
+   * returns the error.
    */
 
-  if (ret >= 0 && (nlmsg->nlmsg_flags & NLM_F_ACK) != 0 &&
-      (nlmsg->nlmsg_flags & NLM_F_DUMP) == 0)
+  if ((nlmsg->nlmsg_flags & NLM_F_ACK) != 0 &&
+      (ret < 0 || (nlmsg->nlmsg_flags & NLM_F_DUMP) == 0))
     {
       int err;
 
-      err = netlink_add_ack(conn, nlmsg);
+      err = netlink_add_ack(conn, nlmsg, ret < 0 ? ret : 0);
       if (err < 0)
         {
           ret = err;
+        }
+      else if (ret < 0)
+        {
+          ret = msg->msg_iov[0].iov_len;
         }
     }
 
