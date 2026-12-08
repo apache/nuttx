@@ -39,6 +39,10 @@
 #  include <nuttx/input/buttons.h>
 #endif
 
+#ifdef CONFIG_EFR32_WDOG0
+#  include "efr32_wdog.h"
+#endif
+
 #include "xg24-ek2703a.h"
 
 /****************************************************************************
@@ -91,6 +95,16 @@ int efr32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_EFR32_WDOG0
+  /* Register the WDOG0 watchdog */
+
+  ret = efr32_wdog_initialize("/dev/watchdog0", 0);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: efr32_wdog_initialize() failed: %d\n", ret);
     }
 #endif
 
