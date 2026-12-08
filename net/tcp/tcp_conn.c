@@ -916,16 +916,32 @@ retry:
       goto retry;
     }
 
-  /* A closed connection: take its close work from the queue.  If the work
-   * runs already, it frees the connection itself.
-   */
+  /* A closed connection: take its close work from the queue. */
 
   if ((conn->flags & TCP_CLOSE_ARRANGED) != 0)
     {
       if (work_cancel(LPWORK, &conn->clswork) < 0)
         {
+          /* The work runs already and waits for the device lock held
+           * here.  With the lock of the caller's device held it cannot
+           * be waited for.
+           */
+
+          if (dev != NULL)
+            {
+              netdev_unlock(conndev);
+              return false;
+            }
+
+          /* Keep the connection from the work with a reference, let the
+           * work end, and free the connection here.
+           */
+
+          conn->crefs++;
           netdev_unlock(conndev);
-          return false;
+          work_cancel_sync(LPWORK, &conn->clswork);
+          netdev_lock(conndev);
+          conn->crefs--;
         }
 
       conn->flags &= ~TCP_CLOSE_ARRANGED;
