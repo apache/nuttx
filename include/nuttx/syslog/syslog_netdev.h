@@ -37,11 +37,8 @@
  ****************************************************************************/
 
 #ifdef __cplusplus
-#define EXTERN extern "C"
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 int syslog_netdev_putc(FAR syslog_channel_t *channel, int ch);
@@ -51,7 +48,6 @@ ssize_t syslog_netdev_write(FAR syslog_channel_t *channel,
 
 int syslog_netdev_init(FAR struct netdev_lowerhalf_s *dev);
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif

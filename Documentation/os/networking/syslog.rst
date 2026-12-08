@@ -5,7 +5,7 @@ Syslog over NETDEV
 Syslog over NETDEV sends kernel or system log messages over the network.
 It is one-way communication over UDP.
 
-The UDP syslog can be captured with simple ``socat`` (dafault port 6666)::
+The UDP syslog can be captured with simple ``socat`` (default port 6666)::
 
   socat - UDP-RECV:6666
 
