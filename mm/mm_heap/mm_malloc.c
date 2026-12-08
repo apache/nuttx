@@ -420,7 +420,7 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
       mm_memdump(heap, &dump);
 #  endif
 #else
-    mm_trace_diag(DIAG_MM_ALLOC_FAIL, "size:%zu", alignsize);
+      mm_trace_diag(DIAG_MM_ALLOC_FAIL, "size:%zu", alignsize);
 #endif
 #ifdef CONFIG_MM_PANIC_ON_FAILURE
       PANIC();
