@@ -69,6 +69,16 @@ int utimensat(int dirfd, FAR const char *path,
   FAR char *fullpath;
   int ret;
 
+  if (path != NULL && path[0] == '\0' && (flags & AT_EMPTY_PATH) != 0)
+    {
+      if (dirfd != AT_FDCWD)
+        {
+          return futimens(dirfd, times);
+        }
+
+      path = ".";
+    }
+
   fullpath = lib_get_pathbuffer();
   if (fullpath == NULL)
     {
