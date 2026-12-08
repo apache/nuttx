@@ -400,16 +400,27 @@ static int tty_ioctl(struct file *filep, int cmd, unsigned long arg)
   struct uart_dev_s *dev = inode->i_private;
   struct tty_priv_s *priv = dev->priv;
   struct termios *termiosp = (struct termios *)(uintptr_t)arg;
+  unsigned int cflag;
+  unsigned int speed;
+  int ret;
 
   switch (cmd)
     {
       case TCGETS:
         DEBUGASSERT(termiosp != NULL);
-        return host_uart_getcflag(priv->fd, &termiosp->c_cflag);
+        ret = host_uart_getattr(priv->fd, &cflag, &speed);
+        if (ret >= 0)
+          {
+            termiosp->c_cflag = cflag;
+            termiosp->c_speed = speed;
+          }
+
+        return ret;
 
       case TCSETS:
         DEBUGASSERT(termiosp != NULL);
-        return host_uart_setcflag(priv->fd, termiosp->c_cflag);
+        return host_uart_setattr(priv->fd, termiosp->c_cflag,
+                                 termiosp->c_speed);
 
       default:
         break;
