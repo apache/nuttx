@@ -250,9 +250,19 @@ static int nfs_followlink(FAR struct nfsmount *nmp,
 
   /* Read the symlink target */
 
-  ret = nfs_readlink_internal(nmp, fhandle, linkpath, PATH_MAX - 1);
+  ret = nfs_readlink_internal(nmp, fhandle, linkpath, PATH_MAX);
   if (ret < 0)
     {
+      goto errout;
+    }
+
+  /* A full buffer means the target was truncated or leaves no room for
+   * the terminator; resolving it would follow a different path.
+   */
+
+  if (ret >= PATH_MAX)
+    {
+      ret = -ENAMETOOLONG;
       goto errout;
     }
 
