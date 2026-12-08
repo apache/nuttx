@@ -36,6 +36,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/pthread.h>
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
