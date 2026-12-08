@@ -192,6 +192,40 @@
 #define NOTE_GETFREQ                     _NOTEIOC(0x0E)
 #define NOTE_GETRATELIMIT                _NOTEIOC(0x0F)
 #define NOTE_SETRATELIMIT                _NOTEIOC(0x10)
+#define NOTE_GETLEVEL                    _NOTEIOC(0x11)
+#define NOTE_SETLEVEL                    _NOTEIOC(0x12)
+
+/* NOTE_CREATE
+ *              - Dynamically create a new note backend device
+ *                Argument: Backend-specific configuration pointer
+ * NOTE_DESTROY
+ *              - Dynamically destroy a note backend device
+ *                Argument: A read-only pointer to the device name string
+ * NOTE_SYNCTASKNAME
+ *              - Sync all current task names into the note driver
+ *                Argument: Ignored
+ */
+
+#define NOTE_CREATE                      _NOTEIOC(0x13)
+#define NOTE_DESTROY                     _NOTEIOC(0x14)
+#define NOTE_SYNCTASKNAME                _NOTEIOC(0x15)
+#define NOTE_FLUSH                       _NOTEIOC(0x16)
+
+/* NOTE_GETSTATS
+ *              - Get cumulative note statistics (notes, bytes, drop_bytes)
+ *                Argument: A writable pointer to struct note_stats_s
+ * NOTE_CLEARSTATS
+ *              - Clear cumulative note statistics counters
+ *                Argument: Ignored (0)
+ * NOTE_COMMIT
+ *              - Persist the caller's read position across reboot by
+ *                advancing the reboot-persistent cons_tail to it
+ *                Argument: Ignored (0)
+ */
+
+#define NOTE_GETSTATS                    _NOTEIOC(0x17)
+#define NOTE_CLEARSTATS                  _NOTEIOC(0x18)
+#define NOTE_COMMIT                      _NOTEIOC(0x19)
 
 /* Overwrite mode definitions */
 
@@ -205,6 +239,26 @@
 /****************************************************************************
  * Public Types
  ****************************************************************************/
+
+/* Cumulative note statistics returned by NOTE_GETSTATS ioctl.
+ *
+ * This is the user-visible ABI: plain uint32_t fields so the layout is
+ * stable and the _Atomic qualifier never crosses the kernel/user
+ * boundary.  Counters wrap at 4 GiB; consumers are expected to query
+ * frequently enough that wrap is unambiguous.  drop_notes is
+ * intentionally not tracked here -- the host pipeline already counts
+ * emitted vs received notes from the trace stream itself, and the
+ * producer only sees a single drop boundary in bytes (e.g. an
+ * overwrite ring may discard mid note), so byte-level drop accounting
+ * is the authoritative metric.
+ */
+
+struct note_stats_s
+{
+  uint32_t notes;          /* Total note events accepted */
+  uint32_t bytes;          /* Total bytes accepted */
+  uint32_t drop_bytes;     /* Total bytes lost (full or partial drop) */
+};
 
 struct note_driver_s;
 
@@ -342,6 +396,11 @@ struct note_filter_named_tag_s
 {
   char name[NAME_MAX];
   struct note_filter_tag_s tag_mask;
+};
+
+struct note_filter_level_s
+{
+  uint8_t level;
 };
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
