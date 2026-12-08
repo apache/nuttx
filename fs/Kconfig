@@ -52,15 +52,14 @@ config FS_BLOCK_DRIVER
 		without mounting them.
 
 config BLOCK_PARTITION
-	bool "Block partition inode helpers" if DISABLE_MOUNTPOINT
+	bool "Block partition inode helpers"
 	depends on FS_BLOCK_DRIVER
 	default FS_BLOCK_DRIVER
 	---help---
 		Register block partition driver inodes (register_blockpartition /
 		register_partition_with_inode) built on top of the block driver
-		inode helpers.  Always enabled with mount points.  With
-		DISABLE_MOUNTPOINT, disable to drop fs_blockpartition.c when
-		block partitions are not needed.
+		inode helpers.  Disable to drop fs_blockpartition.c and
+		parse_block_partition() when block partitions are not needed.
 
 config BLOCK_MERGE
 	bool "Block merge inode helpers"

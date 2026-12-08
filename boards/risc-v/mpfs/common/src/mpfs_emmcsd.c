@@ -44,6 +44,7 @@ static struct sdio_dev_s *g_sdio_dev;
  * Private Functions
  ****************************************************************************/
 
+#ifdef CONFIG_BLOCK_PARTITION
 static void partition_handler(struct partition_s *part, void *arg)
 {
   unsigned partition = *(int *)arg;
@@ -56,11 +57,13 @@ static void partition_handler(struct partition_s *part, void *arg)
                               part->nblocks);
     }
 }
+#endif
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
+#ifdef CONFIG_BLOCK_PARTITION
 /****************************************************************************
  * Name: mpfs_board_register_partition
  *
@@ -77,6 +80,7 @@ int mpfs_board_register_partition(unsigned partition)
 {
   return parse_block_partition("/dev/mmcsd0", partition_handler, &partition);
 }
+#endif
 
 /****************************************************************************
  * Name: board_emmcsd_init

@@ -181,6 +181,7 @@ config USBHOST_MSC_PARTITIONS
 	bool "Register partitions found on a drive"
 	default y
 	depends on USBHOST_MSC && !DISABLE_MOUNTPOINT
+	depends on BLOCK_PARTITION
 	depends on MBR_PARTITION || GPT_PARTITION
 	---help---
 		Read the partition table of a mass storage device and register a
