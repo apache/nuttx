@@ -156,11 +156,11 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
    * so ourselves, and (2) there will be no changes to the work queue
    */
 
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
 
   if (wqueue->exit)
     {
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
       return true;
     }
 
@@ -231,7 +231,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
 
       kworker->work = work;
 
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
 
       /* Wake up the other workers and the waiters of the previous work
        * without the queue lock.  This worker keeps the queue alive.
@@ -246,7 +246,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
        */
 
       CALL_WORKER(worker, arg);
-      flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+      flags = wqueue_lock(wqueue, true);
 
       /* Back to the callback that called work_queue_dispatch(), if any,
        * so work_cancel_sync() still finds it running.
@@ -266,7 +266,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
         }
     }
 
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, true);
 
   work_post(&wqueue->sem, nwake);
   work_post(&kworker->wait, nwait);
@@ -294,9 +294,9 @@ static void work_loop(FAR struct kwork_wqueue_s *wqueue,
       nxsem_wait_uninterruptible(&wqueue->sem);
     }
 
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
   kworker->pid = INVALID_PROCESS_ID;
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, true);
 
   /* Last access: work_queue_stop() returns once exsem is posted */
 
@@ -417,9 +417,9 @@ static int work_thread_create(FAR const char *name, int priority,
   return OK;
 
 errout_with_threads:
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
   wqueue->exit = true;
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, true);
 
   sched_unlock();
 
@@ -630,11 +630,11 @@ static int work_queue_halt(FAR struct kwork_wqueue_s *wqueue)
    * to their owners.
    */
 
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
 
   if (wqueue->exit)
     {
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
       return -EALREADY;
     }
 
@@ -664,7 +664,7 @@ static int work_queue_halt(FAR struct kwork_wqueue_s *wqueue)
         }
     }
 
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, true);
 
   /* Stop delayed dispatch after new submissions have been disabled, and
    * wait for the timer callback and the posts of work_queue().
@@ -792,11 +792,11 @@ int work_queue_run(FAR struct kwork_wqueue_s *wqueue)
 
   worker = wq_get_worker(wqueue);
 
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
 
   if (wqueue->exit)
     {
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
       return -ESHUTDOWN;
     }
 
@@ -814,12 +814,12 @@ int work_queue_run(FAR struct kwork_wqueue_s *wqueue)
 
   if (wndx == wqueue->nthreads)
     {
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
       return -EBUSY;
     }
 
   worker[wndx].pid = nxsched_gettid();
-  spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, true);
 
   work_loop(wqueue, &worker[wndx]);
   return OK;
