@@ -203,9 +203,8 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
        */
 
       ret = nxsched_get_param(pid, &param);
-#endif
-
       if (ret == OK)
+#endif
         {
           /* Get the priority from the attributes */
 
