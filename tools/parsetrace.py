@@ -340,6 +340,7 @@ class ParseBinaryLogTool:
             one.add(self.symbol_tables.typeinfo["uintptr_t"], "npt_fmt")
             one.add("uint8", "npt_tag")
             one.add("uint8", "npt_level")
+            one.add("uint8", "npt_padding", 2)
             one.add("uint32", "npt_type")
             if res["nc_length"] - one.size() > 0:
                 one.add("uint8", "npt_data", (res["nc_length"] - one.size()))
