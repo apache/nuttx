@@ -76,6 +76,7 @@ static void mpu_reset_internal(void)
 {
   int region;
   int regions;
+
   regions = (getreg32(MPU_TYPE) & MPU_TYPE_DREGION_MASK)
                                   >> MPU_TYPE_DREGION_SHIFT;
 
@@ -185,7 +186,7 @@ void mpu_control(bool enable, bool hfnmiena, bool privdefena)
 
       if (hfnmiena)
         {
-           regval |= MPU_CTRL_HFNMIENA; /* Enable MPU during hard fault, NMI, and FAULTMAS */
+          regval |= MPU_CTRL_HFNMIENA; /* Enable MPU during hard fault, NMI, and FAULTMAS */
         }
 
       if (privdefena)
@@ -275,6 +276,7 @@ unsigned int mpu_configure_region(uintptr_t base, size_t size,
                                   uint32_t flags1, uint32_t flags2)
 {
   unsigned int region = mpu_allocregion();
+
   mpu_modify_region(region, base, size, flags1, flags2);
   return region;
 }
