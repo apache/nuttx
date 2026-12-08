@@ -1312,8 +1312,6 @@ static int cryptodev_clone(FAR struct fcrypt *src, FAR struct fcrypt **dst)
   FAR struct fcrypt *fcrd;
   FAR struct csession *cse;
   FAR struct csession *csed;
-  caddr_t key;
-  caddr_t mackey;
   uint64_t sid;
   int ret;
 
@@ -1338,60 +1336,13 @@ static int cryptodev_clone(FAR struct fcrypt *src, FAR struct fcrypt **dst)
           goto bail;
         }
 
-      /* csecreate takes ownership of the key copies. */
-
-      key = NULL;
-      if (cse->keylen > 0)
-        {
-          key = kmm_malloc(cse->keylen);
-        }
-
-      mackey = NULL;
-      if (cse->mackeylen > 0)
-        {
-          mackey = kmm_malloc(cse->mackeylen);
-        }
-
-      if ((cse->keylen > 0 && key == NULL) ||
-          (cse->mackeylen > 0 && mackey == NULL))
-        {
-          if (key != NULL)
-            {
-              kmm_free(key);
-            }
-
-          crypto_freesession(sid);
-          ret = -ENOMEM;
-          goto bail;
-        }
-
-      if (key != NULL)
-        {
-          memcpy(key, cse->key, cse->keylen);
-        }
-
-      if (mackey != NULL)
-        {
-          memcpy(mackey, cse->mackey, cse->mackeylen);
-        }
-
-      csed = csecreate(fcrd, sid, key, (uint64_t)cse->keylen * 8,
-                       mackey, (uint64_t)cse->mackeylen * 8, cse->cipher,
-                       cse->mac, cse->txform, cse->thash);
+      csed = csecreate(fcrd, sid,
+                       (caddr_t)cse->key, cse->keylen,
+                       (caddr_t)cse->mackey, cse->mackeylen,
+                       cse->cipher, cse->mac, cse->txform,
+                       cse->thash);
       if (csed == NULL)
         {
-          if (key != NULL)
-            {
-              explicit_bzero(key, cse->keylen);
-              kmm_free(key);
-            }
-
-          if (mackey != NULL)
-            {
-              explicit_bzero(mackey, cse->mackeylen);
-              kmm_free(mackey);
-            }
-
           crypto_freesession(sid);
           ret = -ENOMEM;
           goto bail;
