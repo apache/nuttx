@@ -96,8 +96,15 @@
                                              * int for enable grab
                                              */
 
+#define TSIOC_GETMAXPOINTS   _TSIOC(0x000f) /* arg: Pointer to
+                                             * uint8_t max touch point
+                                             */
+#define TSIOC_GETRESOLUTION  _TSIOC(0x0010) /* arg: Pointer to
+                                             * struct touch_resolution_s
+                                             */
+
 #define TSC_FIRST            0x0001          /* First common command */
-#define TSC_NCMDS            14              /* Fourteen common commands */
+#define TSC_NCMDS            16              /* Fifteenth common commands */
 
 /* Backward compatible IOCTL */
 
@@ -196,6 +203,16 @@
     b16_t slope_y;
     b16_t offset_y;
   };
+
+/* This struct is used to get touchscreen resolution data for use by
+ * application.
+ */
+
+begin_packed_struct struct touch_resolution_s
+{
+  uint16_t res_x;
+  uint16_t res_y;
+} end_packed_struct;
 
 /* This structure contains information about a single touch point.
  * Positional units are device specific.
