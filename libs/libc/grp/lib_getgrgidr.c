@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
 #include <grp.h>
 
 #include "grp/lib_grp.h"
@@ -59,6 +60,17 @@
 int getgrgid_r(gid_t gid, FAR struct group *grp, FAR char *buf,
                size_t buflen, FAR struct group **result)
 {
+  if (result == NULL)
+    {
+      return EINVAL;
+    }
+
+  if (grp == NULL || buf == NULL)
+    {
+      *result = NULL;
+      return EINVAL;
+    }
+
 #ifdef CONFIG_LIBC_GROUP_FILE
   int ret;
 

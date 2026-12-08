@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -113,7 +114,7 @@ static int grp_match_name(FAR const struct group *entry, uintptr_t arg)
 
 static int grp_match_gid(FAR const struct group *entry, uintptr_t arg)
 {
-  int match_gid = (int)arg;
+  gid_t match_gid = (gid_t)arg;
 
   return match_gid == entry->gr_gid ? 1 : 0;
 }
@@ -165,6 +166,8 @@ static int grp_match_user(FAR const struct group *entry, uintptr_t arg)
 {
   FAR struct grp_user_s *ctx = (FAR struct grp_user_s *)arg;
   FAR char **member;
+  int limit;
+  int i;
 
   /* The primary group has already been accounted for by the caller.  Skip
    * it here to avoid reporting it twice.
@@ -173,6 +176,15 @@ static int grp_match_user(FAR const struct group *entry, uintptr_t arg)
   if (entry->gr_gid == ctx->group)
     {
       return 0;
+    }
+
+  limit = ctx->count < ctx->maxgroups ? ctx->count : ctx->maxgroups;
+  for (i = 0; i < limit; i++)
+    {
+      if (ctx->grouplist[i] == entry->gr_gid)
+        {
+          return 0;
+        }
     }
 
   /* Check whether the user is listed as a member of this group. */
@@ -223,43 +235,68 @@ static int grp_foreach(grp_foreach_match_t match, uintptr_t arg,
                        size_t buflen)
 {
   FAR FILE *stream;
+  FAR char *endptr;
+  FAR char *member;
   FAR char *ptr;
   FAR char *line;
   FAR char *save;
+  unsigned long gid;
   size_t linelen;
+  size_t padlen;
+  size_t len;
   unsigned int nmembers;
+  bool truncated;
+  bool overflow;
+  bool more;
   int ret;
+  int ch;
+
+  if (entry == NULL || buffer == NULL)
+    {
+      return -EINVAL;
+    }
+
+  padlen = (-(uintptr_t)buffer) % sizeof(FAR void *);
+  if (buflen <= padlen + MEMBER_SIZE + 1)
+    {
+      return -ERANGE;
+    }
 
   stream = fopen(CONFIG_LIBC_GROUP_FILEPATH, "r");
   if (stream == NULL)
     {
       int errcode = get_errno();
 
-      DEBUGASSERT(errcode > 0);
-      return -errcode;
+      return errcode > 0 ? -errcode : -ENOENT;
     }
 
-  /* Read the password file line by line until the record with the matching
-   * username is found, or until the end of the file is reached.
-   *
-   * The format of the password file is:
-   *
-   *   user:x:uid:gid:home
-   *
-   * Where:
-   *   user:  User name
-   *   x:     Encrypted password
-   *   uid:   User ID
-   *   gid:   Group ID
-   *   home:  Login directory
-   */
-
-  DEBUGASSERT(buflen > MEMBER_SIZE);  /* Buffer must also be aligned */
-  line    = buffer + MEMBER_SIZE;
-  linelen = buflen - MEMBER_SIZE;
+  line    = buffer + padlen + MEMBER_SIZE;
+  linelen = buflen - padlen - MEMBER_SIZE;
 
   while (fgets(line, linelen, stream) != NULL)
     {
+      truncated = false;
+      overflow  = false;
+      len       = strlen(line);
+
+      if (len > 0 && line[len - 1] != '\n' && !feof(stream))
+        {
+          truncated = true;
+          while ((ch = fgetc(stream)) != '\n' && ch != EOF)
+            {
+            }
+        }
+
+      while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+        {
+          line[--len] = '\0';
+        }
+
+      if (line[0] == '\0' || line[0] == '#')
+        {
+          continue;
+        }
+
       ptr            = line;
       entry->gr_name = ptr;
 
@@ -267,14 +304,12 @@ static int grp_foreach(grp_foreach_match_t match, uintptr_t arg,
        * must be terminated with the field delimiter ':'.
        */
 
-      for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+      for (; *ptr != '\0' && *ptr != ':'; ptr++)
         {
         }
 
-      if (*ptr == '\n' || *ptr == '\0')
+      if (*ptr == '\0')
         {
-          /* Bad line format? */
-
           continue;
         }
 
@@ -285,77 +320,73 @@ static int grp_foreach(grp_foreach_match_t match, uintptr_t arg,
        * password must be terminated with the field delimiter ':'.
        */
 
-      for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+      for (; *ptr != '\0' && *ptr != ':'; ptr++)
         {
         }
 
-      if (*ptr == '\n' || *ptr == '\0')
+      if (*ptr == '\0')
         {
-          /* Bad line format? */
-
           continue;
         }
 
-      *ptr++  = '\0';
-      save    = ptr;
+      *ptr++ = '\0';
+      save   = ptr;
 
       /* Skip to the end of the group ID and properly terminate it.  The
        * group ID must be terminated with the field delimiter ':'.
        */
 
-      for (; *ptr != '\n' && *ptr != '\0' && *ptr != ':'; ptr++)
+      for (; *ptr != '\0' && *ptr != ':'; ptr++)
         {
         }
 
-      if (*ptr == '\n' || *ptr == '\0')
+      if (*ptr == '\0')
         {
-          /* Bad line format? */
-
           continue;
         }
 
       *ptr++ = '\0';
-      entry->gr_gid = (gid_t)atoi(save);
+      gid = strtoul(save, &endptr, 10);
+      if (save == endptr || *endptr != '\0')
+        {
+          continue;
+        }
 
-      /* This is followed by a variable number of user names.  The ':'
-       * delimited will be followed by '\n' or '\0' if there are no users
-       * in the group
-       */
+      entry->gr_gid = (gid_t)gid;
+
+      /* This is followed by a variable number of user names. */
 
       nmembers      = 0;
-      entry->gr_mem = (FAR char **)buffer;
+      entry->gr_mem = (FAR char **)(buffer + padlen);
 
-      if (*ptr != '\n' && *ptr != '\0')
+      while (*ptr != '\0')
         {
-          for (; ; )
+          member = ptr;
+          for (; *ptr != '\0' && *ptr != ','; ptr++)
             {
-              /* Add the next user name */
+            }
 
-              entry->gr_mem[nmembers] = ptr;
-              nmembers++;
-              if (nmembers >= CONFIG_LIBC_GROUP_NUSERS)
-                {
-                  break;
-                }
-
-              /* Skip to the end of the user name and properly terminate it.
-               * The user name must be terminated with either (1) ','
-               * meaning that another user name is present, or (2) '\n' or
-               * '\0' meaning that we have reached the end of the line and
-               * there are no further user names.
-               */
-
-              for (; *ptr != '\n' && *ptr != '\0' && *ptr != ','; ptr++)
-                {
-                }
-
-              if (*ptr == '\n' || *ptr == '\0')
-                {
-                  *ptr = '\0';
-                  break;
-                }
-
+          more = (*ptr == ',');
+          if (more)
+            {
               *ptr++ = '\0';
+            }
+
+          if (*member == '\0')
+            {
+              continue;
+            }
+
+          if (nmembers >= CONFIG_LIBC_GROUP_NUSERS)
+            {
+              overflow = true;
+              break;
+            }
+
+          entry->gr_mem[nmembers++] = member;
+          if (!more)
+            {
+              break;
             }
         }
 
@@ -368,9 +399,12 @@ static int grp_foreach(grp_foreach_match_t match, uintptr_t arg,
       ret = match(entry, arg);
       if (ret != 0)
         {
-          /* We either have the match or an error occurred. */
-
           fclose(stream);
+          if (ret > 0 && (truncated || overflow))
+            {
+              return -ERANGE;
+            }
+
           return ret;
         }
     }
