@@ -77,7 +77,7 @@ call_nftw(FAR char *path, size_t off, nftw_cb_t fn, int flags, int base,
 
 static int
 do_nftw(FAR char *path, size_t off, nftw_cb_t fn, int fdlimit, int flags,
-        int level)
+        int level, FAR dev_t *root_dev)
 {
   FAR DIR *dir = NULL;
   struct stat buf;
@@ -92,13 +92,13 @@ do_nftw(FAR char *path, size_t off, nftw_cb_t fn, int fdlimit, int flags,
       path[--j] = '\0';
     }
 
-  base = j - 1;
+  base = j > 0 ? j - 1 : 0;
   while (base > 0 && path[base - 1] != '/')
     {
       --base;
     }
 
-  r = flags & FTW_PHYS ? lstat(path, &buf) : stat(path, &buf);
+  r = (flags & FTW_PHYS) != 0 ? lstat(path, &buf) : stat(path, &buf);
   if (r < 0)
     {
       if (!(flags & FTW_PHYS) &&
@@ -115,94 +115,159 @@ do_nftw(FAR char *path, size_t off, nftw_cb_t fn, int fdlimit, int flags,
           return -1;
         }
     }
-  else if (S_ISDIR(buf.st_mode))
-    {
-      if (flags & FTW_DEPTH)
-        {
-          info = FTW_DP;
-        }
-      else
-        {
-          info = FTW_D;
-        }
-    }
-  else if (S_ISLNK(buf.st_mode))
-    {
-      if (flags & FTW_PHYS)
-        {
-          info = FTW_SL;
-        }
-      else
-        {
-          info = FTW_SLN;
-        }
-    }
   else
     {
-      info = FTW_F;
+      if (level == 0)
+        {
+          *root_dev = buf.st_dev;
+        }
+      else if ((flags & FTW_MOUNT) != 0 && buf.st_dev != *root_dev)
+        {
+          return 0;
+        }
+
+      if (S_ISDIR(buf.st_mode))
+        {
+          if (flags & FTW_DEPTH)
+            {
+              info = FTW_DP;
+            }
+          else
+            {
+              info = FTW_D;
+            }
+        }
+      else if (S_ISLNK(buf.st_mode))
+        {
+          if (flags & FTW_PHYS)
+            {
+              info = FTW_SL;
+            }
+          else
+            {
+              info = FTW_SLN;
+            }
+        }
+      else
+        {
+          info = FTW_F;
+        }
     }
 
   if (info == FTW_D || info == FTW_DP)
     {
       dir = opendir(path);
-      if (dir)
+      if (dir == NULL)
         {
-          if (fdlimit <= 0)
+          if (get_errno() == EACCES)
             {
-              closedir(dir);
-              dir = NULL;
+              info = FTW_DNR;
             }
-        }
-      else if (get_errno() == EACCES)
-        {
-          info = FTW_DNR;
-        }
-      else
-        {
-          return -1;
+          else
+            {
+              return -1;
+            }
         }
     }
 
   if (!(flags & FTW_DEPTH))
     {
       r = call_nftw(path, off, fn, flags, base, level, &buf, info);
-      if (r)
+      if (r != 0)
         {
+          if (dir != NULL)
+            {
+              closedir(dir);
+            }
+
           return r;
         }
     }
 
-  if (dir)
+  if (dir != NULL)
     {
       FAR struct dirent *de;
       size_t l = j;
+      int saved_errno;
 
       if (path[j - 1] != '/')
         {
           path[j++] = '/';
         }
 
-      while ((de = readdir(dir)))
+      for (; ; )
         {
+          saved_errno = get_errno();
+          set_errno(0);
+          de = readdir(dir);
+          if (de == NULL)
+            {
+              if (get_errno() != 0)
+                {
+                  path[l] = '\0';
+                  closedir(dir);
+                  return -1;
+                }
+
+              set_errno(saved_errno);
+              break;
+            }
+
+          set_errno(saved_errno);
           if (de->d_name[0] == '.' && (!de->d_name[1] ||
               (de->d_name[1] == '.' && !de->d_name[2])))
             {
               continue;
             }
 
-          if (strlen(de->d_name) > PATH_MAX - j)
+          if (strlcpy(path + j, de->d_name, PATH_MAX + 1 - j) >=
+              PATH_MAX + 1 - j)
             {
+              path[l] = '\0';
               set_errno(ENAMETOOLONG);
               closedir(dir);
               return -1;
             }
 
-          strlcpy(path + j, de->d_name, PATH_MAX - j);
-          r = do_nftw(path, off, fn, fdlimit - 1, flags, level + 1);
-          if (r)
+          if (fdlimit <= 1)
             {
+              off_t pos = telldir(dir);
+
               closedir(dir);
-              return r;
+              r = do_nftw(path, off, fn, 1, flags, level + 1, root_dev);
+              if (r != 0)
+                {
+                  path[l] = '\0';
+                  return r;
+                }
+
+              path[l] = '\0';
+              dir = opendir(path);
+              if (dir == NULL)
+                {
+                  return -1;
+                }
+
+              if (pos >= 0)
+                {
+                  seekdir(dir, pos);
+                }
+
+              if (path[l - 1] != '/')
+                {
+                  path[l] = '/';
+                }
+            }
+          else
+            {
+              r = do_nftw(path, off, fn, fdlimit - 1, flags, level + 1,
+                          root_dev);
+              if (r != 0)
+                {
+                  path[l] = '\0';
+                  closedir(dir);
+                  return r;
+                }
             }
         }
 
@@ -213,7 +278,7 @@ do_nftw(FAR char *path, size_t off, nftw_cb_t fn, int fdlimit, int flags,
   if (flags & FTW_DEPTH)
     {
       r = call_nftw(path, off, fn, flags, base, level, &buf, info);
-      if (r)
+      if (r != 0)
         {
           return r;
         }
@@ -230,8 +295,27 @@ int nftw(FAR const char *path, nftw_cb_t fn, int fdlimit, int flags)
 {
   char pathbuf[PATH_MAX + 1];
   FAR char *cwd = NULL;
+  dev_t root_dev = 0;
   size_t off = 0;
   int r;
+
+  if (path == NULL || fn == NULL ||
+      (flags & ~(FTW_PHYS | FTW_MOUNT | FTW_DEPTH | FTW_CHDIR)) != 0)
+    {
+      set_errno(EINVAL);
+      return -1;
+    }
+
+  if (path[0] == '\0')
+    {
+      set_errno(ENOENT);
+      return -1;
+    }
+
+  if (fdlimit <= 0)
+    {
+      fdlimit = 1;
+    }
 
   if (flags & FTW_CHDIR)
     {
@@ -252,9 +336,16 @@ int nftw(FAR const char *path, nftw_cb_t fn, int fdlimit, int flags)
           return -1;
         }
 
-      if (path[0] != '/' && path[0] != '\0')
+      if (path[0] != '/')
         {
           off = strlcpy(pathbuf, cwd, sizeof(pathbuf));
+          if (off >= sizeof(pathbuf) - 1)
+            {
+              lib_put_tempbuffer(cwd);
+              set_errno(ENAMETOOLONG);
+              return -1;
+            }
+
           if (off > 1)
             {
               pathbuf[off++] = '/';
@@ -270,7 +361,7 @@ int nftw(FAR const char *path, nftw_cb_t fn, int fdlimit, int flags)
     }
   else
     {
-      r = do_nftw(pathbuf, off, fn, fdlimit, flags, 0);
+      r = do_nftw(pathbuf, off, fn, fdlimit, flags, 0, &root_dev);
     }
 
   if (cwd != NULL)
