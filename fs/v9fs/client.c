@@ -1908,6 +1908,7 @@ static int v9fs_client_walk_internal(FAR struct v9fs_client_s *client,
   int ret;
 #ifdef CONFIG_FS_LINKS
   FAR char *symlink_path = NULL;
+  FAR const char *name = NULL;
   FAR char *readlink_buf;
   FAR char *new_path;
   bool is_symlink;
@@ -2131,8 +2132,19 @@ static int v9fs_client_walk_internal(FAR struct v9fs_client_s *client,
 
       snprintf(new_path, PATH_MAX, "%.*s%s%s",
                (int)(start - path), path, readlink_buf, end);
-      ret = v9fs_client_walk_internal(client, root, new_path, childname,
+      ret = v9fs_client_walk_internal(client, root, new_path,
+                                      childname != NULL ? &name : NULL,
                                       nofollow, symloop_count + 1);
+
+      /* new_path is released below.  Its last component is copied from
+       * the suffix of path, so point the child name into path instead.
+       */
+
+      if (ret >= 0 && name != NULL)
+        {
+          *childname = path + strlen(path) - strlen(name);
+        }
+
       goto errout_with_newpath;
     }
 
