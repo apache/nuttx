@@ -174,8 +174,8 @@ void qsort(FAR void *base, size_t nel, size_t width,
   }
 
 #define SWAPINIT(a, width) \
-  swaptype = (uintptr_t)a % sizeof(long) || \
-  width % sizeof(long) ? 2 : width == sizeof(long) ? 0 : 1;
+  swaptype = (uintptr_t)(a) % sizeof(long) || \
+  (width) % sizeof(long) ? 2 : (width) == sizeof(long) ? 0 : 1;
 
 #define swap(a, b) \
   if (swaptype == 0) \
