@@ -15,3 +15,6 @@ product:
                  -serial chardev:con -mon chardev=con,mode=readline'
       conf_path: './build/.config'
       elf_path: './build/nuttx'
+      # Wait for the first prompt longer than NTFC's 5 s default: QEMU boots
+      # slowly when the CI host is busy with parallel builds.
+      boot_timeout: 15
