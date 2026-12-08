@@ -46,6 +46,7 @@
 
 #include <nuttx/atomic.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/mm/mempool.h>
 #include <nuttx/crypto/crypto.h>
@@ -94,6 +95,22 @@ struct csession
   uint8_t mackey[AALG_MAX_RESULT_LEN];
   int mackeylen;
   int error;
+};
+
+/* One request built from a session_op and a crypt_op: the cryptop and
+ * its descriptor chain, the MAC ahead of the cipher. The driver writes
+ * into a scratch that follows it; a queued request also holds the
+ * fcrypt its result goes back to.
+ */
+
+struct cryptodev_req
+{
+  struct cryptop crp;
+  struct cryptodesc crda;     /* MAC */
+  struct cryptodesc crde;     /* Cipher */
+  FAR struct fcrypt *fcr;
+  atomic_t refs;              /* The caller, and the driver while it runs */
+  size_t size;                /* Bytes of scratch after the request */
 };
 
 struct fcrypt
@@ -148,6 +165,20 @@ static int cryptodev_op(FAR struct fcrypt *,
                         FAR struct crypt_op *);
 static int cryptodev_check_alg(FAR const struct session_op *sop,
                                FAR bool *txform, FAR bool *thash);
+static void cryptodev_build_op(FAR struct cryptodev_req *req,
+                               FAR const struct session_op *sop,
+                               FAR const struct crypt_op *cop,
+                               bool txform, bool thash, uint64_t sid);
+static FAR struct cryptodev_req *
+cryptodev_req_alloc(FAR const struct crypt_op *cop);
+static void cryptodev_req_free(FAR struct cryptop *);
+static void cryptodev_req_copyin(FAR struct cryptodev_req *req,
+                                 FAR const struct crypt_op *cop);
+static void cryptodev_req_copyout(FAR struct crypt_op *cop,
+                                  FAR const struct cryptop *crp);
+static int cryptodev_dispatch(FAR struct cryptop *crp);
+static int cryptodev_dispatch_async(FAR struct fcrypt *fcr,
+                                    FAR struct cryptodev_req *req);
 static int cryptodev_cancel(FAR struct fcrypt *, uint32_t);
 static int cryptodevop_cb(FAR struct cryptop *);
 static int cryptodev_getopstatus(FAR struct fcrypt *,
@@ -531,68 +562,68 @@ static int cryptodev_check_alg(FAR const struct session_op *sop,
   return OK;
 }
 
-static int cryptodev_op(FAR struct fcrypt *fcr,
-                        FAR struct csession *cse,
-                        FAR struct crypt_op *cop)
+/****************************************************************************
+ * Name: cryptodev_dispatch
+ *
+ * Description:
+ *   Hand an op to its driver: a session op on a hardware driver is called
+ *   on it directly, anything else goes through the core.
+ *
+ ****************************************************************************/
+
+static int cryptodev_dispatch(FAR struct cryptop *crp)
 {
-  FAR struct cryptop *scrp = NULL;
-  struct cryptop stackcrp;
-  struct cryptodesc stackcrda;
-  struct cryptodesc stackcrde;
-  FAR struct cryptop *crp;
-  FAR struct cryptodesc *crda;
-  FAR struct cryptodesc *crde;
-  irqstate_t iflags;
-  int error = OK;
-  uint32_t hid;
+  uint32_t hid = (crp->crp_sid >> 32) & 0xffffffff;
 
-  /* number of requests, not logical and */
-
-  if (cop->flags & COP_FLAG_CBIMM)
+  if (hid >= crypto_drivers_num ||
+      crypto_drivers[hid].cc_process == NULL ||
+      (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE))
     {
-      /* An asynchronous request must outlive this ioctl, so build it in
-       * a shadow cryptop with the descriptors and the output buffer
-       * embedded, and let the backend complete it through crp_callback.
-       */
-
-      scrp = kmm_zalloc(sizeof(*scrp) + 2 * sizeof(struct cryptodesc) +
-                        cop->olen);
-      if (scrp == NULL)
-        {
-          return -ENOMEM;
-        }
-
-      crp  = scrp;
-      crda = (FAR struct cryptodesc *)(scrp + 1);
-      crde = crda + 1;
-    }
-  else
-    {
-      crp  = &stackcrp;
-      crda = &stackcrda;
-      crde = &stackcrde;
+      return crypto_invoke(crp);
     }
 
-  bzero(crp, sizeof(*crp));
-  bzero(crda, sizeof(*crda));
-  bzero(crde, sizeof(*crde));
-  if (cse->thash)
+  crp->crp_flags |= CRYPTO_F_NOQUEUE;
+  return crypto_drivers[hid].cc_process(crp);
+}
+
+/****************************************************************************
+ * Name: cryptodev_build_op
+ *
+ * Description:
+ *   Build one operation in req: the descriptor chain from the algorithms
+ *   and keys sop carries, and the cryptop from cop. Each descriptor also
+ *   carries what a driver opens a session from. The destination buffers
+ *   come from the caller's storage and are left alone here.
+ *
+ ****************************************************************************/
+
+static void cryptodev_build_op(FAR struct cryptodev_req *req,
+                               FAR const struct session_op *sop,
+                               FAR const struct crypt_op *cop,
+                               bool txform, bool thash, uint64_t sid)
+{
+  FAR struct cryptop *crp = &req->crp;
+  FAR struct cryptodesc *crda = &req->crda;
+  FAR struct cryptodesc *crde = &req->crde;
+
+  /* MAC first, then the cipher. */
+
+  if (thash)
     {
       crp->crp_desc = crda;
-      crda->crd_skip = 0;
+      crda->crd_next = txform ? crde : NULL;
       crda->crd_len = cop->len;
-      crda->crd_inject = 0;
+      crda->crd_alg = sop->mac;
+      crda->crd_key = sop->mackey;
+      crda->crd_klen = sop->mackeylen * 8;
+      if (sop->flags & SOP_F_KEYID)
+        {
+          crda->crd_flags |= CRD_F_KEYID;
+        }
 
-      crda->crd_alg = cse->mac;
-      crda->crd_key = (caddr_t)cse->mackey;
-      crda->crd_klen = cse->mackeylen * 8;
       if (cop->flags & COP_FLAG_UPDATE)
         {
           crda->crd_flags |= CRD_F_UPDATE;
-        }
-      else
-        {
-          crda->crd_flags &= ~CRD_F_UPDATE;
         }
 
       if (cop->flags & COP_FLAG_UPDATE_AAD)
@@ -601,141 +632,275 @@ static int cryptodev_op(FAR struct fcrypt *fcr,
         }
     }
 
-  if (cse->txform)
+  if (txform)
     {
-      if (cse->thash)
-        {
-          crda->crd_next = crde;
-        }
-      else
+      if (!thash)
         {
           crp->crp_desc = crde;
+        }
+
+      crde->crd_len = cop->len;
+      crde->crd_alg = sop->cipher;
+      crde->crd_key = sop->key;
+      crde->crd_klen = sop->keylen * 8;
+      crde->CRD_INI.cri_op = cop->op;
+      if (sop->flags & SOP_F_KEYID)
+        {
+          crde->crd_flags |= CRD_F_KEYID;
         }
 
       if (cop->op == COP_ENCRYPT)
         {
           crde->crd_flags |= CRD_F_ENCRYPT;
         }
-      else
-        {
-          crde->crd_flags &= ~CRD_F_ENCRYPT;
-        }
 
       if (cop->flags & COP_FLAG_UPDATE)
         {
           crde->crd_flags |= CRD_F_UPDATE;
         }
-      else
-        {
-          crde->crd_flags &= ~CRD_F_UPDATE;
-        }
-
-      crde->crd_len = cop->len;
-      crde->crd_inject = 0;
-      crde->crd_alg = cse->cipher;
-      crde->crd_key = (caddr_t)cse->key;
-      crde->crd_klen = cse->keylen * 8;
     }
 
+  crp->crp_flags = CRYPTO_F_IOV;
+  if (cop->flags & COP_FLAG_CBIMM)
+    {
+      crp->crp_flags |= CRYPTO_F_CBIMM;
+    }
+
+  crp->crp_sid = sid;
+  crp->crp_reqid = cop->reqid;
   crp->crp_ilen = cop->len;
   crp->crp_olen = cop->olen;
   crp->crp_buf = cop->src;
-  crp->crp_sid = cse->sid;
-  crp->crp_opaque = cse;
-
-  if (cop->iv)
+  crp->crp_iter = cop->iterations;
+  if (cop->iv != NULL)
     {
       crp->crp_iv = cop->iv;
       crp->crp_ivlen = cop->ivlen;
     }
 
-  if (cop->aad)
+  if (cop->aad != NULL)
     {
       crp->crp_aad = cop->aad;
       crp->crp_aadlen = cop->aadlen;
     }
+}
 
-  if (cop->dst)
+/****************************************************************************
+ * Name: cryptodev_req_alloc
+ *
+ * Description:
+ *   Allocate the request of an op. It carries a scratch the driver
+ *   writes into, len bytes of data and, when olen gives the mac's
+ *   length, a full digest whatever olen asks for.
+ *
+ ****************************************************************************/
+
+static FAR struct cryptodev_req *
+cryptodev_req_alloc(FAR const struct crypt_op *cop)
+{
+  FAR struct cryptodev_req *req;
+  size_t outlen = 0;
+  size_t maclen = 0;
+  size_t size;
+
+  if (cop->dst != NULL)
     {
-      crp->crp_dst = cop->dst;
+      outlen = cop->len;
     }
 
-  if (cop->mac)
+  if (cop->mac != NULL && (cop->flags & COP_FLAG_CBIMM))
     {
-      crp->crp_mac = cop->mac;
+      maclen = MAX(cop->olen, AALG_MAX_RESULT_LEN);
     }
 
-  if (cop->iterations)
+  if (maclen > SIZE_MAX - sizeof(*req) ||
+      outlen > SIZE_MAX - sizeof(*req) - maclen)
     {
-      crp->crp_iter = cop->iterations;
+      return NULL;
     }
 
-  if (scrp != NULL)
+  size = outlen + maclen;
+  req = kmm_zalloc(sizeof(*req) + size);
+
+  if (req != NULL)
     {
-      /* The result is written to the embedded buffer and copied back on
-       * CIOCCRYPTRET, so the caller's buffers may go away once the
-       * request is submitted.  The request holds a reference to the
-       * descriptor until its completion callback has run.
-       */
-
-      scrp->crp_reqid    = cop->reqid;
-      scrp->crp_flags    = CRYPTO_F_CBIMM;
-      scrp->crp_opaque   = fcrypt_get(fcr);
-      scrp->crp_callback = cryptodevop_cb;
-
-      if (cop->dst)
-        {
-          scrp->crp_dst = (caddr_t)(crde + 1);
-        }
-      else if (cop->mac)
-        {
-          scrp->crp_mac = (caddr_t)(crde + 1);
-        }
-
-      iflags = spin_lock_irqsave(&fcr->lock);
-      TAILQ_INSERT_TAIL(&fcr->crp_inflight, scrp, crp_next);
-      spin_unlock_irqrestore(&fcr->lock, iflags);
+      req->size = size;
+      atomic_set(&req->refs, 1);
     }
 
-  /* try the fast path first */
+  return req;
+}
 
-  crp->crp_flags |= CRYPTO_F_IOV | CRYPTO_F_NOQUEUE;
-  hid = (crp->crp_sid >> 32) & 0xffffffff;
-  if (hid >= crypto_drivers_num ||
-      (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE) ||
-      crypto_drivers[hid].cc_process == NULL)
+/****************************************************************************
+ * Name: cryptodev_req_free
+ *
+ * Description:
+ *   Drop a reference to the request a cryptop belongs to; the last one
+ *   frees it. Its scratch holds the result of the op, so the request is
+ *   wiped first.
+ *
+ ****************************************************************************/
+
+static void cryptodev_req_free(FAR struct cryptop *crp)
+{
+  FAR struct cryptodev_req *req =
+    container_of(crp, struct cryptodev_req, crp);
+  size_t size = req->size;
+
+  if (atomic_sub(&req->refs, 1) != 1)
     {
-      /* A software backend completes an asynchronous request inline
-       * through crp_callback, so CRYPTO_F_CBIMM must survive here.
-       */
-
-      crp->crp_flags &= ~CRYPTO_F_NOQUEUE;
-      crypto_invoke(crp);
+      return;
     }
-  else
+
+  explicit_bzero(req, sizeof(*req) + size);
+  kmm_free(req);
+}
+
+/****************************************************************************
+ * Name: cryptodev_req_copyin
+ *
+ * Description:
+ *   Point the request at the scratch the driver writes into, the data
+ *   first and the digest after it. A synchronous mac stays in place,
+ *   since the driver writes the tag into the caller's buffer; an
+ *   asynchronous one still takes the scratch, since its result is
+ *   written after the ioctl returned and the caller's address is not
+ *   current then. cryptodev_req_copyout() hands the result back.
+ *
+ ****************************************************************************/
+
+static void cryptodev_req_copyin(FAR struct cryptodev_req *req,
+                                 FAR const struct crypt_op *cop)
+{
+  FAR char *buf = (FAR char *)(req + 1);
+
+  if (cop->dst != NULL)
     {
-      error = crypto_drivers[hid].cc_process(crp);
+      req->crp.crp_dst = buf;
+      buf += cop->len;
     }
 
-  if ((cop->flags & COP_FLAG_UPDATE) == 0)
+  req->crp.crp_mac = cop->mac;
+  if (cop->mac != NULL && (cop->flags & COP_FLAG_CBIMM))
     {
-      crde->crd_flags &= ~CRD_F_IV_EXPLICIT;
+      req->crp.crp_mac = buf;
+    }
+}
+
+/****************************************************************************
+ * Name: cryptodev_req_copyout
+ *
+ * Description:
+ *   Hand the result of a finished request to the caller. The scratch is
+ *   copied out only if the op succeeded, so a failed one, such as an
+ *   AEAD decrypt whose tag does not match, leaves the caller's buffers
+ *   alone.
+ *
+ ****************************************************************************/
+
+static void cryptodev_req_copyout(FAR struct crypt_op *cop,
+                                  FAR const struct cryptop *crp)
+{
+  if (crp->crp_etype != 0)
+    {
+      return;
     }
 
-  cop->status = crp->crp_etype;
-
-  if (error && scrp)
+  if (cop->dst != NULL && crp->crp_dst != NULL)
     {
-      /* Submission failed: the callback will not run, so clean up here. */
+      memcpy(cop->dst, crp->crp_dst, crp->crp_ilen);
+    }
 
-      iflags = spin_lock_irqsave(&fcr->lock);
-      TAILQ_REMOVE(&fcr->crp_inflight, scrp, crp_next);
-      spin_unlock_irqrestore(&fcr->lock, iflags);
+  if (cop->mac != NULL && crp->crp_mac != cop->mac)
+    {
+      memcpy(cop->mac, crp->crp_mac, crp->crp_olen);
+    }
+}
+
+/****************************************************************************
+ * Name: cryptodev_dispatch_async
+ *
+ * Description:
+ *   Queue an async request on fcr and hand it to its driver, which
+ *   completes it through cryptodevop_cb(); the result is fetched with
+ *   CIOCCRYPTRET. A request that never reached a driver is taken off the
+ *   queue and freed here.
+ *
+ ****************************************************************************/
+
+static int cryptodev_dispatch_async(FAR struct fcrypt *fcr,
+                                    FAR struct cryptodev_req *req)
+{
+  FAR struct cryptop *crp = &req->crp;
+  irqstate_t flags;
+  int error;
+
+  /* The driver completes the cryptop crp_opaque points at. */
+
+  req->fcr = fcrypt_get(fcr);
+  crp->crp_opaque = crp;
+  crp->crp_callback = cryptodevop_cb;
+
+  flags = spin_lock_irqsave(&fcr->lock);
+  TAILQ_INSERT_TAIL(&fcr->crp_inflight, crp, crp_next);
+  spin_unlock_irqrestore(&fcr->lock, flags);
+
+  atomic_add(&req->refs, 1);
+  error = cryptodev_dispatch(crp);
+  cryptodev_req_free(crp);
+  if (error < 0)
+    {
+      flags = spin_lock_irqsave(&fcr->lock);
+      TAILQ_REMOVE(&fcr->crp_inflight, crp, crp_next);
+      spin_unlock_irqrestore(&fcr->lock, flags);
 
       fcrypt_put(fcr);
-      kmm_free(scrp);
+      cryptodev_req_free(crp);
+      return error;
     }
 
+  return OK;
+}
+
+static int cryptodev_op(FAR struct fcrypt *fcr,
+                        FAR struct csession *cse,
+                        FAR struct crypt_op *cop)
+{
+  FAR struct cryptodev_req *req;
+  struct session_op sop;
+  int error;
+
+  /* The session's algorithms and keys. */
+
+  memset(&sop, 0, sizeof(sop));
+  sop.cipher = cse->cipher;
+  sop.mac = cse->mac;
+  sop.key = (caddr_t)cse->key;
+  sop.keylen = cse->keylen;
+  sop.mackey = (caddr_t)cse->mackey;
+  sop.mackeylen = cse->mackeylen;
+
+  req = cryptodev_req_alloc(cop);
+  if (req == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  cryptodev_req_copyin(req, cop);
+  cryptodev_build_op(req, &sop, cop, cse->txform, cse->thash, cse->sid);
+  if (cop->flags & COP_FLAG_CBIMM)
+    {
+      return cryptodev_dispatch_async(fcr, req);
+    }
+
+  error = cryptodev_dispatch(&req->crp);
+  if (error >= 0)
+    {
+      cryptodev_req_copyout(cop, &req->crp);
+      cop->status = req->crp.crp_etype;
+    }
+
+  cryptodev_req_free(&req->crp);
   return error;
 }
 
@@ -784,7 +949,7 @@ static int cryptodev_cancel(FAR struct fcrypt *fcr, uint32_t reqid)
         {
           TAILQ_REMOVE(&fcr->crp_ret, crp, crp_next);
           spin_unlock_irqrestore(&fcr->lock, flags);
-          kmm_free(crp);
+          cryptodev_req_free(crp);
           return OK;
         }
     }
@@ -795,7 +960,9 @@ static int cryptodev_cancel(FAR struct fcrypt *fcr, uint32_t reqid)
 
 static int cryptodevop_cb(FAR struct cryptop *crp)
 {
-  FAR struct fcrypt *fcr = crp->crp_opaque;
+  FAR struct cryptodev_req *req =
+    container_of(crp, struct cryptodev_req, crp);
+  FAR struct fcrypt *fcr = req->fcr;
   FAR struct pollfd_s *fds;
   irqstate_t flags;
 
@@ -807,7 +974,7 @@ static int cryptodevop_cb(FAR struct cryptop *crp)
   if (crp->crp_flags & CRYPTO_F_CANCEL)
     {
       spin_unlock_irqrestore(&fcr->lock, flags);
-      kmm_free(crp);
+      cryptodev_req_free(crp);
       fcrypt_put(fcr);
       return OK;
     }
@@ -855,18 +1022,9 @@ static int cryptodev_getopstatus(FAR struct fcrypt *fcr,
       return -EAGAIN;
     }
 
-  if (cop->dst && crp->crp_dst)
-    {
-      memcpy(cop->dst, crp->crp_dst, crp->crp_olen);
-    }
-
-  if (cop->mac && crp->crp_mac)
-    {
-      memcpy(cop->mac, crp->crp_mac, crp->crp_olen);
-    }
-
+  cryptodev_req_copyout(cop, crp);
   cop->status = crp->crp_etype;
-  kmm_free(crp);
+  cryptodev_req_free(crp);
   return OK;
 }
 
@@ -1291,7 +1449,7 @@ static void fcrypt_free(FAR struct fcrypt *fcr)
   while ((crp = TAILQ_FIRST(&fcr->crp_ret)))
     {
       TAILQ_REMOVE(&fcr->crp_ret, crp, crp_next);
-      kmm_free(crp);
+      cryptodev_req_free(crp);
     }
 
   while ((krp = TAILQ_FIRST(&fcr->crpk_ret)))
