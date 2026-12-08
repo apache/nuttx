@@ -443,6 +443,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
   FAR struct tcp_conn_s *conn = pvpriv;
 #ifdef CONFIG_NET_TCP_SELECTIVE_ACK
   struct tcp_ofoseg_s ofosegs[TCP_SACK_RANGES_MAX];
+  uint32_t sackack = 0;
   uint8_t nsacks = 0;
 #endif
 #ifdef CONFIG_NET_TCP_FAST_RETRANSMIT
@@ -624,6 +625,10 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
                       /* Parse s-ack from tcp options */
 
                       nsacks = parse_sack(conn, tcp, ofosegs);
+
+                      /* The first hole starts at the cumulative ACK */
+
+                      sackack = ackno;
 
                       flags |= TCP_REXMIT;
                     }
@@ -814,7 +819,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 
       /* Dump s-ack edge */
 
-      for (i = 0, right = 0; i < nsacks; i++)
+      for (i = 0, right = sackack; i < nsacks; i++)
         {
           ninfo("TCP SACK [%d]"
                 "[%" PRIu32 " : %" PRIu32 " : %" PRIu32 "]\n",
@@ -827,7 +832,11 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
           wrb  = (FAR struct tcp_wrbuffer_s *)entry;
           next = sq_next(entry);
 
-          for (i = 0, right = 0; i < nsacks; i++)
+          /* Start at the cumulative ACK, not at 0: TCP_SEQ_GTE(seq, 0) is
+           * false for every sequence number at or above 2^31.
+           */
+
+          for (i = 0, right = sackack; i < nsacks; i++)
             {
               /* Wrb seqno out of s-ack edge ? do retransmit ! */
 
