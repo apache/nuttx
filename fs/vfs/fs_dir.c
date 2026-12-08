@@ -136,6 +136,30 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
 
   return ret;
 }
+
+/****************************************************************************
+ * Name: close_mountpoint
+ *
+ * Description:
+ *   Handle the case where the inode to be closed is within a mountpoint.
+ *
+ * Input Parameters:
+ *   inode -- the inode of the mountpoint to close
+ *   dir -- the dirent structure to be closed
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void close_mountpoint(FAR struct inode *inode,
+                             FAR struct fs_dirent_s *dir)
+{
+  if (inode->u.i_mops != NULL && inode->u.i_mops->closedir != NULL)
+    {
+      inode->u.i_mops->closedir(inode, dir);
+    }
+}
 #endif
 
 /****************************************************************************
@@ -175,6 +199,33 @@ static int open_pseudodir(FAR struct inode *inode,
   inode_addref(pdir->next);
   inode_unlock();
   return 0;
+}
+
+/****************************************************************************
+ * Name: close_pseudodir
+ *
+ * Description:
+ *   Handle the case where the inode to be closed is within the top-level
+ *   pseudo-file system.
+ *
+ * Input Parameters:
+ *   dir -- the dirent structure to be closed
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void close_pseudodir(FAR struct fs_dirent_s *dir)
+{
+  FAR struct fs_pseudodir_s *pdir = (FAR struct fs_pseudodir_s *)dir;
+
+  if (pdir->next != NULL)
+    {
+      inode_release(pdir->next);
+    }
+
+  fs_heap_free(pdir);
 }
 
 /****************************************************************************
@@ -700,17 +751,30 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
   len  = strlen(last);
   ret  = fs_heap_asprintf(&dir->fd_path, "%s%s%s", path_prefix, relpath,
                           len > 0 && last[len - 1] == '/' ? "" : "/");
+  lib_put_pathbuffer(path_prefix);
   if (ret < 0)
     {
       dir->fd_path = NULL;
-      lib_put_pathbuffer(path_prefix);
-      return ret;
+      goto errout;
     }
 
   filep->f_inode = &g_dir_inode;
   filep->f_priv  = dir;
   inode_addref(&g_dir_inode);
-  lib_put_pathbuffer(path_prefix);
+  return ret;
+
+errout:
+#ifndef CONFIG_DISABLE_MOUNTPOINT
+  if (INODE_IS_MOUNTPT(inode))
+    {
+      close_mountpoint(inode, dir);
+    }
+  else
+#endif
+    {
+      close_pseudodir(dir);
+    }
+
   return ret;
 }
 
