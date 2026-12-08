@@ -96,19 +96,19 @@
  */
 
 #define TCB_FLAG_TTYPE_SHIFT       (0)                           /* Bits 0-1: thread type */
-#define TCB_FLAG_TTYPE_MASK        (3 << TCB_FLAG_TTYPE_SHIFT)
-#  define TCB_FLAG_TTYPE_TASK      (0 << TCB_FLAG_TTYPE_SHIFT)   /*   Normal user task */
-#  define TCB_FLAG_TTYPE_PTHREAD   (1 << TCB_FLAG_TTYPE_SHIFT)   /*   User pthread */
-#  define TCB_FLAG_TTYPE_KERNEL    (2 << TCB_FLAG_TTYPE_SHIFT)   /*   Kernel thread */
-#define TCB_FLAG_SIGNAL_ACTION     (1 << 2)                      /* Bit 2: In a signal handler */
-#define TCB_FLAG_SYSCALL           (1 << 3)                      /* Bit 3: In a system call */
-#define TCB_FLAG_FREE_STACK        (1 << 4)                      /* Bit 4: Free stack after exit */
-#define TCB_FLAG_FREE_TCB          (1 << 5)                      /* Bit 5: Free tcb after exit */
-#define TCB_FLAG_PREEMPT_SCHED     (1 << 6)                      /* Bit 6: tcb is PREEMPT_SCHED */
-#define TCB_FLAG_SIGMASK_SAVED     (1 << 7)                      /* Bit 7: sigsavedmask to restore */
-#define TCB_FLAG_UNINTERRUPTIBLE   (1 << 8)                      /* Bit 8: Blocking wait ignores signals */
-#define TCB_FLAG_EXIT_COUNTED      (1 << 9)                      /* Bit 9: Counted as exited in group */
-#define TCB_FLAG_USER_FAULT        (1 << 10)                     /* Bit 10: Bad user address in syscall */
+#define TCB_FLAG_TTYPE_MASK        (3U << TCB_FLAG_TTYPE_SHIFT)
+#  define TCB_FLAG_TTYPE_TASK      (0U << TCB_FLAG_TTYPE_SHIFT)   /*   Normal user task */
+#  define TCB_FLAG_TTYPE_PTHREAD   (1U << TCB_FLAG_TTYPE_SHIFT)   /*   User pthread */
+#  define TCB_FLAG_TTYPE_KERNEL    (2U << TCB_FLAG_TTYPE_SHIFT)   /*   Kernel thread */
+#define TCB_FLAG_SIGNAL_ACTION     (1U << 2)                      /* Bit 2: In a signal handler */
+#define TCB_FLAG_SYSCALL           (1U << 3)                      /* Bit 3: In a system call */
+#define TCB_FLAG_FREE_STACK        (1U << 4)                      /* Bit 4: Free stack after exit */
+#define TCB_FLAG_FREE_TCB          (1U << 5)                      /* Bit 5: Free tcb after exit */
+#define TCB_FLAG_PREEMPT_SCHED     (1U << 6)                      /* Bit 6: tcb is PREEMPT_SCHED */
+#define TCB_FLAG_SIGMASK_SAVED     (1U << 7)                      /* Bit 7: sigsavedmask to restore */
+#define TCB_FLAG_UNINTERRUPTIBLE   (1U << 8)                      /* Bit 8: Blocking wait ignores signals */
+#define TCB_FLAG_EXIT_COUNTED      (1U << 9)                      /* Bit 9: Counted as exited in group */
+#define TCB_FLAG_USER_FAULT        (1U << 10)                     /* Bit 10: Bad user address in syscall */
 
 /* Values for the struct tcb_s shared_flags bits.  Other tasks and CPUs
  * change them, so they are accessed with atomic operations.  They are
@@ -116,50 +116,50 @@
  */
 
 #define TCB_FLAG_POLICY_SHIFT      (0)                           /* Bits 0-1: Scheduling policy */
-#define TCB_FLAG_POLICY_MASK       (3 << TCB_FLAG_POLICY_SHIFT)
-#  define TCB_FLAG_SCHED_FIFO      (0 << TCB_FLAG_POLICY_SHIFT)  /* FIFO scheding policy */
-#  define TCB_FLAG_SCHED_RR        (1 << TCB_FLAG_POLICY_SHIFT)  /* Round robin scheding policy */
-#  define TCB_FLAG_SCHED_SPORADIC  (2 << TCB_FLAG_POLICY_SHIFT)  /* Sporadic scheding policy */
-#  define TCB_FLAG_SCHED_OTHER     (3 << TCB_FLAG_POLICY_SHIFT)  /* Other scheduling policy */
-#define TCB_FLAG_CPU_LOCKED        (1 << 2)                      /* Bit 2: Locked to this CPU */
-#define TCB_FLAG_EXIT_PROCESSING   (1 << 3)                      /* Bit 3: Exiting */
-#define TCB_FLAG_HEAP_CHECK        (1 << 4)                      /* Bit 4: Heap check */
-#define TCB_FLAG_DETACHED          (1 << 5)                      /* Bit 5: Pthread detached */
-#define TCB_FLAG_FORCED_CANCEL     (1 << 6)                      /* Bit 6: Pthread cancel is forced */
-#define TCB_FLAG_JOIN_COMPLETED    (1 << 7)                      /* Bit 7: Pthread join completed */
-#define TCB_FLAG_REAPED            (1 << 8)                      /* Bit 8: Exit waited for by parent */
+#define TCB_FLAG_POLICY_MASK       (3U << TCB_FLAG_POLICY_SHIFT)
+#  define TCB_FLAG_SCHED_FIFO      (0U << TCB_FLAG_POLICY_SHIFT)  /* FIFO scheding policy */
+#  define TCB_FLAG_SCHED_RR        (1U << TCB_FLAG_POLICY_SHIFT)  /* Round robin scheding policy */
+#  define TCB_FLAG_SCHED_SPORADIC  (2U << TCB_FLAG_POLICY_SHIFT)  /* Sporadic scheding policy */
+#  define TCB_FLAG_SCHED_OTHER     (3U << TCB_FLAG_POLICY_SHIFT)  /* Other scheduling policy */
+#define TCB_FLAG_CPU_LOCKED        (1U << 2)                      /* Bit 2: Locked to this CPU */
+#define TCB_FLAG_EXIT_PROCESSING   (1U << 3)                      /* Bit 3: Exiting */
+#define TCB_FLAG_HEAP_CHECK        (1U << 4)                      /* Bit 4: Heap check */
+#define TCB_FLAG_DETACHED          (1U << 5)                      /* Bit 5: Pthread detached */
+#define TCB_FLAG_FORCED_CANCEL     (1U << 6)                      /* Bit 6: Pthread cancel is forced */
+#define TCB_FLAG_JOIN_COMPLETED    (1U << 7)                      /* Bit 7: Pthread join completed */
+#define TCB_FLAG_REAPED            (1U << 8)                      /* Bit 8: Exit waited for by parent */
 
 /* Values for struct task_group tg_flags */
 
-#define GROUP_FLAG_NOCLDWAIT       (1 << 0)                      /* Bit 0: Do not retain child exit status */
-#define GROUP_FLAG_PRIVILEGED      (1 << 1)                      /* Bit 1: Group is privileged */
-#define GROUP_FLAG_DELETED         (1 << 2)                      /* Bit 2: Group has been deleted but not yet freed */
-#define GROUP_FLAG_EXITING         (1 << 3)                      /* Bit 3: Group exit is in progress */
-#define GROUP_FLAG_FD_BACKTRACE    (1 << 4)                      /* Bit 4: Enable FD backtrace for the group */
-#define GROUP_FLAG_SECURE_EXEC     (1 << 5)                      /* Bit 5: Secure (setuid/setgid) executable */
-#define GROUP_FLAG_DUMPABLE        (1 << 6)                      /* Bit 6: Process may be traced / coredumped */
-#define GROUP_FLAG_VFORK           (1 << 7)                      /* Bit 7: In the address environment of the vfork() parent */
-#define GROUP_FLAG_EXECED          (1 << 8)                      /* Bit 8: The process image came from exec() */
-#define GROUP_FLAG_STOPPED         (1 << 9)                      /* Bit 9: Stopped, the parent knows it */
+#define GROUP_FLAG_NOCLDWAIT       (1U << 0)                      /* Bit 0: Do not retain child exit status */
+#define GROUP_FLAG_PRIVILEGED      (1U << 1)                      /* Bit 1: Group is privileged */
+#define GROUP_FLAG_DELETED         (1U << 2)                      /* Bit 2: Group has been deleted but not yet freed */
+#define GROUP_FLAG_EXITING         (1U << 3)                      /* Bit 3: Group exit is in progress */
+#define GROUP_FLAG_FD_BACKTRACE    (1U << 4)                      /* Bit 4: Enable FD backtrace for the group */
+#define GROUP_FLAG_SECURE_EXEC     (1U << 5)                      /* Bit 5: Secure (setuid/setgid) executable */
+#define GROUP_FLAG_DUMPABLE        (1U << 6)                      /* Bit 6: Process may be traced / coredumped */
+#define GROUP_FLAG_VFORK           (1U << 7)                      /* Bit 7: In the address environment of the vfork() parent */
+#define GROUP_FLAG_EXECED          (1U << 8)                      /* Bit 8: The process image came from exec() */
+#define GROUP_FLAG_STOPPED         (1U << 9)                      /* Bit 9: Stopped, the parent knows it */
 
 /* Values for struct child_status_s ch_flags */
 
 #define CHILD_FLAG_TTYPE_SHIFT     (0)                           /* Bits 0-1: child thread type */
-#define CHILD_FLAG_TTYPE_MASK      (3 << CHILD_FLAG_TTYPE_SHIFT)
-#  define CHILD_FLAG_TTYPE_TASK    (0 << CHILD_FLAG_TTYPE_SHIFT) /* Normal user task */
-#  define CHILD_FLAG_TTYPE_PTHREAD (1 << CHILD_FLAG_TTYPE_SHIFT) /* User pthread */
-#  define CHILD_FLAG_TTYPE_KERNEL  (2 << CHILD_FLAG_TTYPE_SHIFT) /* Kernel thread */
-#define CHILD_FLAG_EXITED          (1 << 2)                      /* Bit 2: The child thread has exit'ed */
-#define CHILD_FLAG_STOPPED         (1 << 3)                      /* Bit 3: Stopped, not reported yet */
-#define CHILD_FLAG_CONTINUED       (1 << 4)                      /* Bit 4: Continued, not reported yet */
-                                                                 /* Bits 5-7: Available */
+#define CHILD_FLAG_TTYPE_MASK      (3U << CHILD_FLAG_TTYPE_SHIFT)
+#  define CHILD_FLAG_TTYPE_TASK    (0U << CHILD_FLAG_TTYPE_SHIFT) /* Normal user task */
+#  define CHILD_FLAG_TTYPE_PTHREAD (1U << CHILD_FLAG_TTYPE_SHIFT) /* User pthread */
+#  define CHILD_FLAG_TTYPE_KERNEL  (2U << CHILD_FLAG_TTYPE_SHIFT) /* Kernel thread */
+#define CHILD_FLAG_EXITED          (1U << 2)                      /* Bit 2: The child thread has exit'ed */
+#define CHILD_FLAG_STOPPED         (1U << 3)                      /* Bit 3: Stopped, not reported yet */
+#define CHILD_FLAG_CONTINUED       (1U << 4)                      /* Bit 4: Continued, not reported yet */
+                                                                  /* Bits 5-7: Available */
 
 /* Sporadic scheduler flags */
 
-#define SPORADIC_FLAG_ALLOCED      (1 << 0)                      /* Bit 0: Timer is allocated */
-#define SPORADIC_FLAG_MAIN         (1 << 1)                      /* Bit 1: The main timer */
-#define SPORADIC_FLAG_REPLENISH    (1 << 2)                      /* Bit 2: Replenishment cycle */
-                                                                 /* Bits 3-7: Available */
+#define SPORADIC_FLAG_ALLOCED      (1U << 0)                      /* Bit 0: Timer is allocated */
+#define SPORADIC_FLAG_MAIN         (1U << 1)                      /* Bit 1: The main timer */
+#define SPORADIC_FLAG_REPLENISH    (1U << 2)                      /* Bit 2: Replenishment cycle */
+                                                                  /* Bits 3-7: Available */
 
 /* Most internal nxsched_* interfaces are not available in the user space in
  * PROTECTED and KERNEL builds.  In that context, the application semaphore
@@ -223,7 +223,7 @@
 
 /* Get a pointer to the process' memory map struct from the task_group */
 
-#define get_group_mm(group)          ((group) ? &(group)->tg_mm_map : NULL)
+#define get_group_mm(group)          (group ? &group->tg_mm_map : NULL)
 
 /* Get a pointer to current the process' memory map struct */
 
