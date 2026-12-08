@@ -111,6 +111,7 @@ int nxsem_open(FAR sem_t **sem, FAR const char *name, int oflags, ...)
    * will have incremented the reference count on the inode.
    */
 
+retry:
   ret = inode_search_setup(&desc, fullpath, false);
   if (ret < 0)
     {
@@ -225,6 +226,15 @@ int nxsem_open(FAR sem_t **sem, FAR const char *name, int oflags, ...)
       if (ret < 0)
         {
           group_free(NULL, nsem);
+
+          /* Another sem_open() created it first: open that one instead */
+
+          if (ret == -EEXIST)
+            {
+              inode_search_release(&desc);
+              goto retry;
+            }
+
           goto errout_with_search;
         }
 
