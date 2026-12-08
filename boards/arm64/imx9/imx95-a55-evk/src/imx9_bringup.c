@@ -37,7 +37,8 @@
 
 #include "imx95-evk.h"
 
-#if defined(CONFIG_GPT_PARTITION) || defined(CONFIG_MBR_PARTITION)
+#if defined(CONFIG_BLOCK_PARTITION) && \
+    (defined(CONFIG_GPT_PARTITION) || defined(CONFIG_MBR_PARTITION))
 static void mmcsd_partition_handler(FAR struct partition_s *part,
                                     FAR void *arg)
 {
@@ -96,7 +97,8 @@ int imx9_bringup(void)
       syslog(LOG_ERR, "Failed to init MMCSD driver: %d\n", ret);
     }
 
-#if defined(CONFIG_GPT_PARTITION) || defined(CONFIG_MBR_PARTITION)
+#if defined(CONFIG_BLOCK_PARTITION) && \
+    (defined(CONFIG_GPT_PARTITION) || defined(CONFIG_MBR_PARTITION))
   else
     {
       ret = parse_block_partition("/dev/mmcsd0",
