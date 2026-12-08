@@ -476,8 +476,7 @@ static inline_function
 bool clock_timespec_validate(FAR const struct timespec *ts)
 {
   DEBUGASSERT(ts);
-  return ts->tv_sec >= 0 && ts->tv_nsec >= 0 &&
-         ts->tv_nsec < NSEC_PER_SEC;
+  return ts->tv_sec >= 0 && (unsigned long)ts->tv_nsec < NSEC_PER_SEC;
 }
 
 /****************************************************************************
@@ -498,8 +497,7 @@ static inline_function
 bool clock_timeval_validate(FAR const struct timeval *tv)
 {
   DEBUGASSERT(tv);
-  return tv->tv_sec >= 0 && tv->tv_usec >= 0 &&
-         tv->tv_usec < USEC_PER_SEC;
+  return tv->tv_sec >= 0 && (unsigned long)tv->tv_usec < USEC_PER_SEC;
 }
 
 /****************************************************************************
