@@ -355,11 +355,11 @@ void fat_putuint32(FAR uint8_t *ptr, uint32_t value32)
 }
 
 /****************************************************************************
- * Name: fat_systime2fattime
+ * Name: fat_time2fattime
  *
  * Description:
- *   Get the system time convert to a time and and date suitable for
- *   writing into the FAT FS.
+ *   Convert a system time to a time and date suitable for writing into the
+ *   FAT FS.
  *
  *    TIME in LS 16-bits:
  *      Bits 0:4   = 2 second count (0-29 representing 0-58 seconds)
@@ -372,46 +372,63 @@ void fat_putuint32(FAR uint8_t *ptr, uint32_t value32)
  *
  ****************************************************************************/
 
-uint32_t fat_systime2fattime(void)
+uint32_t fat_time2fattime(time_t time)
 {
   /* Unless you have a hardware RTC or some other to get accurate time, then
    * there is no reason to support FAT time.
    */
 
 #ifdef CONFIG_FS_FATTIME
-  struct timespec ts;
   struct tm tm;
-  int ret;
+
+  /* Break done the seconds in date and time units */
+
+  if (gmtime_r(&time, &tm) != NULL)
+    {
+      /* FAT can only represent 1980 to 2107.  struct tm counts years
+       * from 1900.
+       */
+
+      if (tm.tm_year >= 80 && tm.tm_year <= 207)
+        {
+          uint16_t fattime;
+          uint16_t fatdate;
+
+          fattime  = (tm.tm_sec         >>  1) & 0x001f; /* Bits 0-4: 2 second count (0-29) */
+          fattime |= (tm.tm_min         <<  5) & 0x07e0; /* Bits 5-10: minutes (0-59) */
+          fattime |= (tm.tm_hour        << 11) & 0xf800; /* Bits 11-15: hours (0-23) */
+
+          fatdate  =  tm.tm_mday               & 0x001f; /* Bits 0-4: Day of month (1-31) */
+          fatdate |= ((tm.tm_mon + 1)   <<  5) & 0x01e0; /* Bits 5-8: Month of year (1-12) */
+          fatdate |= ((tm.tm_year - 80) <<  9) & 0xfe00; /* Bits 9-15: Year from 1980 */
+
+          return (uint32_t)fatdate << 16 | (uint32_t)fattime;
+        }
+    }
+#endif
+
+  return 0;
+}
+
+/****************************************************************************
+ * Name: fat_systime2fattime
+ *
+ * Description:
+ *   Get the system time convert to a time and and date suitable for
+ *   writing into the FAT FS.
+ *
+ ****************************************************************************/
+
+uint32_t fat_systime2fattime(void)
+{
+#ifdef CONFIG_FS_FATTIME
+  struct timespec ts;
 
   /* Get the current time in seconds and nanoseconds */
 
-  ret = clock_gettime(CLOCK_REALTIME, &ts);
-  if (ret == OK)
+  if (clock_gettime(CLOCK_REALTIME, &ts) == OK)
     {
-      /* Break done the seconds in date and time units */
-
-      if (gmtime_r(&ts.tv_sec, &tm) != NULL)
-        {
-          /* FAT can only represent dates since 1980.  struct tm can
-           * represent dates since 1900.
-           */
-
-          if (tm.tm_year >= 80)
-            {
-              uint16_t fattime;
-              uint16_t fatdate;
-
-              fattime  = (tm.tm_sec         >>  1) & 0x001f; /* Bits 0-4: 2 second count (0-29) */
-              fattime |= (tm.tm_min         <<  5) & 0x07e0; /* Bits 5-10: minutes (0-59) */
-              fattime |= (tm.tm_hour        << 11) & 0xf800; /* Bits 11-15: hours (0-23) */
-
-              fatdate  =  tm.tm_mday               & 0x001f; /* Bits 0-4: Day of month (1-31) */
-              fatdate |= ((tm.tm_mon + 1)   <<  5) & 0x01e0; /* Bits 5-8: Month of year (1-12) */
-              fatdate |= ((tm.tm_year - 80) <<  9) & 0xfe00; /* Bits 9-15: Year from 1980 */
-
-              return (uint32_t)fatdate << 16 | (uint32_t)fattime;
-            }
-        }
+      return fat_time2fattime(ts.tv_sec);
     }
 #endif
 
