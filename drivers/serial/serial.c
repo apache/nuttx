@@ -1747,11 +1747,12 @@ static ssize_t uart_writev(FAR struct file *filep, FAR struct uio *uio)
         {
           while (dev->xmit.tail != dev->xmit.head)
             {
-              while (!uart_txready(dev))
-                {
-                }
+              /* uart_putchars() prefers .sendbuf; a MUX/DMA console (gsmmux)
+               * leaves .send NULL, so a raw uart_send() here would jump to a
+               * NULL op and recursively fault during panic handling.
+               */
 
-              uart_send(dev, dev->xmit.buffer[dev->xmit.tail]);
+              uart_putchars(dev, &dev->xmit.buffer[dev->xmit.tail], 1, true);
               if (++(dev->xmit.tail) >= dev->xmit.size)
                 {
                   dev->xmit.tail = 0;
