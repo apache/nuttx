@@ -2871,6 +2871,13 @@ static ssize_t unionfs_readlink(FAR struct inode *mountpt,
                                  buf, bufsize);
     }
 
+  /* Only a missing path may fall through; any other error is the answer */
+
+  if (ret != -ENOENT)
+    {
+      return ret;
+    }
+
   /* Path was not found on file system 1.  Try file system 2. */
 
   um  = &ui->ui_fs[1];
