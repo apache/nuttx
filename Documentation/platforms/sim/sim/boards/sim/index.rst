@@ -1604,6 +1604,18 @@ To use this example:
 
 Please read NETWORK-LINUX.txt if you want to try the real address.
 
+rustabi
+-------
+
+``sim:nsh`` plus the Rust ``libc`` ABI test (see
+:doc:`/applications/testing/rustabi/index`). It also sets
+``CONFIG_FS_LARGEFILE=y`` and ``CONFIG_NAME_MAX=64``, which Rust's ``libc``
+assumes. Run ``rustabi`` in nsh, each ``FAIL`` line is a constant or struct
+layout where NuttX and Rust disagree.
+
+If a NuttX change breaks the build of this configuration, a field Rust uses
+was renamed or removed. See the test's page for the one line fix.
+
 sixlowpan
 ---------
 
