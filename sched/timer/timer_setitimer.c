@@ -33,6 +33,8 @@
 #include <sys/param.h>
 #include <sys/time.h>
 
+#include <nuttx/clock.h>
+
 #include "sched/sched.h"
 
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
@@ -129,7 +131,9 @@ int setitimer(int which, FAR const struct itimerval *value,
   struct itimerspec ospec;
   int ret = OK;
 
-  if (which < 0 || which >= nitems(rtcb->group->itimer) || !value)
+  if (which < 0 || which >= nitems(rtcb->group->itimer) || !value ||
+      !clock_timeval_validate(&value->it_value) ||
+      !clock_timeval_validate(&value->it_interval))
     {
       set_errno(EINVAL);
       ret = ERROR;
