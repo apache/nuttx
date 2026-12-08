@@ -287,44 +287,54 @@ void netlink_add_response(NETLINK_HANDLE handle,
  * Name: netlink_add_ack
  *
  * Description:
- *   Add one NLMSG_ERROR response with error 0 (an ACK) for a request.
+ *   Add one NLMSG_ERROR response for a request: the error of the request,
+ *   or error 0 (an ACK).  As Linux, an error response holds a copy of the
+ *   whole request, and an ACK holds only the request header.
  *
  * Input Parameters:
  *   handle - The handle previously provided to the sendto() implementation
  *            for the protocol.  This is an opaque reference to the Netlink
  *            socket state structure.
- *   req    - The request message header.
+ *   req    - The request message.
+ *   error  - The result of the request: zero or a negated errno value.
  *
  * Returned Value:
- *   Zero (OK) is returned if the ACK was successfully added to the
+ *   Zero (OK) is returned if the response was successfully added to the
  *   response list.
  *   A negated error value is returned if an unexpected error occurred.
  *
  ****************************************************************************/
 
-int netlink_add_ack(NETLINK_HANDLE handle, FAR const struct nlmsghdr *req)
+int netlink_add_ack(NETLINK_HANDLE handle, FAR const struct nlmsghdr *req,
+                    int error)
 {
   FAR struct netlink_conn_s *conn = handle;
   FAR struct netlink_response_s *resp;
   FAR struct nlmsgerr *err;
+  size_t reqlen;
+  size_t len;
 
-  resp = kmm_zalloc(SIZEOF_NETLINK_RESPONSE_S(sizeof(struct nlmsgerr)));
+  /* As Linux, an error response holds the whole request, an ACK only the
+   * header of the request
+   */
+
+  reqlen = error < 0 ? req->nlmsg_len : sizeof(struct nlmsghdr);
+  len    = offsetof(struct nlmsgerr, msg) + reqlen;
+  resp   = kmm_zalloc(SIZEOF_NETLINK_RESPONSE_S(len));
   if (resp == NULL)
     {
       return -ENOMEM;
     }
 
-  /* As Linux, the ACK holds only the header of the request */
-
-  resp->msg.nlmsg_len   = NLMSG_LENGTH(sizeof(struct nlmsgerr));
+  resp->msg.nlmsg_len   = NLMSG_LENGTH(len);
   resp->msg.nlmsg_type  = NLMSG_ERROR;
-  resp->msg.nlmsg_flags = NLM_F_CAPPED;
+  resp->msg.nlmsg_flags = error < 0 ? 0 : NLM_F_CAPPED;
   resp->msg.nlmsg_seq   = req->nlmsg_seq;
   resp->msg.nlmsg_pid   = conn->pid;
 
   err        = NLMSG_DATA(&resp->msg);
-  err->error = 0;
-  memcpy(&err->msg, req, sizeof(struct nlmsghdr));
+  err->error = error;
+  memcpy(&err->msg, req, reqlen);
 
   netlink_add_response(handle, resp);
   return OK;
