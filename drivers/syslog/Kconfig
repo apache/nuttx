@@ -577,6 +577,7 @@ endif # SYSLOG_FILE
 config SYSLOG_ITM
 	bool "Log to ITM"
 	default n
+	depends on CORESIGHT_ITM
 	---help---
 		Use ITM as a SYSLOG output device.
 

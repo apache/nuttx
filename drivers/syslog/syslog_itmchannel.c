@@ -35,8 +35,8 @@
  * Private Functions Prototypes
  ****************************************************************************/
 
-static int syslog_itm_putc(FAR struct syslog_channel_s *channel, int ch);
-static ssize_t syslog_itm_write(FAR struct syslog_channel_s *channel,
+static int syslog_itm_putc(FAR syslog_channel_t *channel, int ch);
+static ssize_t syslog_itm_write(FAR syslog_channel_t *channel,
                                 FAR const char *buffer, size_t buflen);
 
 /****************************************************************************
@@ -67,12 +67,12 @@ static struct syslog_channel_s g_itm_channel =
  * Public Functions
  ****************************************************************************/
 
-int syslog_itm_putc(FAR struct syslog_channel_s *channel, int ch)
+int syslog_itm_putc(FAR syslog_channel_t *channel, int ch)
 {
   return itm_send(g_syslog_itm_port, &ch, 1);
 }
 
-ssize_t syslog_itm_write(FAR struct syslog_channel_s *channel,
+ssize_t syslog_itm_write(FAR syslog_channel_t *channel,
                          FAR const char *buffer, size_t buflen)
 {
   return itm_send(g_syslog_itm_port, buffer, buflen);
@@ -88,7 +88,7 @@ int syslog_itm_init(void)
       return -ENODEV;
     }
 
-  ret = syslog_channel(&g_itm_channel);
+  ret = syslog_channel_register(&g_itm_channel);
   if (ret < 0)
     {
       return ret;
