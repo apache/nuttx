@@ -142,7 +142,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
   FAR struct work_s *running = kworker->work;
   FAR struct work_s *work;
   FAR struct work_s *next;
-  unsigned int count = 0;
+  unsigned int count = 0u;
   unsigned int nwake = 0;
   unsigned int nwait = 0;
   clock_t      ticks = clock_systime_ticks();
@@ -200,7 +200,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
            * So only `count - 1` semaphore will be posted, after the unlock.
            */
 
-          if (count++ > 0)
+          if (count++ > 0u)
             {
               nwake++;
             }
@@ -392,7 +392,7 @@ static int work_thread_create(FAR const char *name, int priority,
 
       if (stack_addr)
         {
-          stack = (FAR void *)((uintptr_t)stack_addr + wndx * stack_size);
+          stack = ((FAR char *)stack_addr + wndx * stack_size);
         }
 
       pid = kthread_create_with_stack(name, priority, stack,
