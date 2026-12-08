@@ -66,6 +66,28 @@ config EFR32_GPIO_IRQ
 		Interrupts on pins 0-11 of any port, one port per pin number,
 		through the GPIO EXTI lines.
 
+config EFR32_WDOG
+	bool
+	default n
+
+config EFR32_WDOG0
+	bool "WDOG0"
+	default n
+	depends on WATCHDOG
+	select EFR32_WDOG
+	---help---
+		Watchdog WDOG0, clocked from the 1 kHz ULFRCO.  Timeouts go
+		from 9 ms to 262 s in power-of-two steps.  The board registers
+		it as a watchdog device (for example /dev/watchdog0).
+
+config EFR32_WDOG1
+	bool "WDOG1"
+	default n
+	depends on WATCHDOG
+	select EFR32_WDOG
+	---help---
+		Watchdog WDOG1, the same as WDOG0.
+
 endmenu # EFR32 Peripheral Support
 
 menu "EFR32 Clock Options"

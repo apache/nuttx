@@ -31,4 +31,8 @@ if(CONFIG_EFR32_USART0)
   list(APPEND SRCS efr32_serial.c)
 endif()
 
+if(CONFIG_EFR32_WDOG)
+  list(APPEND SRCS efr32_wdog.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS})
