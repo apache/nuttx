@@ -219,7 +219,8 @@ void hdestroy_r(FAR struct hsearch_data *htab)
  * Input Parameters:
  *   item - The search key
  *   action - The action to take if the item is not found
- *   retval - The location to return the search result
+ *   retval - The location to return the search result.  It can be NULL
+ *            for DELETE, which returns no entry.
  *   htab - The hash table to be searched
  *
  * Returned Value:
@@ -235,8 +236,8 @@ int hsearch_r(ENTRY item, ACTION action, FAR ENTRY **retval,
   uint32_t hashval;
   size_t len;
 
-  if (htab == NULL || htab->htable == NULL ||
-      item.key == NULL || retval == NULL)
+  if (htab == NULL || htab->htable == NULL || item.key == NULL ||
+      (retval == NULL && action != DELETE))
     {
       if (retval != NULL)
         {
@@ -264,7 +265,11 @@ int hsearch_r(ENTRY item, ACTION action, FAR ENTRY **retval,
 
   if (action == DELETE)
     {
-      *retval = NULL;
+      if (retval != NULL)
+        {
+          *retval = NULL;
+        }
+
       if (ie != NULL)
         {
           SLIST_REMOVE(head, ie, internal_entry, link);
