@@ -41,6 +41,8 @@
 #define MMC_IOC_CMD             _MMCSDIOC(0x0000)
 #define MMC_IOC_MULTI_CMD       _MMCSDIOC(0x0001)
 
+#define MMC_IOC_RPMB_AUTHKEY    _MMCSDIOC(0x0002)
+
 #define MMC_IOC_MAX_BYTES       (512L * 1024)
 #define MMC_IOC_MAX_CMDS        255
 #define mmc_ioc_cmd_set_data(ic, ptr) (ic).data_ptr = (uint64_t)(unsigned long)(ptr)
