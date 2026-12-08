@@ -46,7 +46,7 @@
  ****************************************************************************/
 
 #define LOCKDEP_MUTEX(n) \
-  ((FAR mutex_t *)((FAR char *)(n) - offsetof(mutex_t, lockdep.node)))
+  ((FAR mutex_t *)((FAR char *)(n) - offsetof(mutex_t, debug.node)))
 
 /* No thread holds this many mutexes.  Every walk of a queue stops here, so
  * that a corrupted queue, for example a cycle, cannot keep a CPU in the
@@ -61,7 +61,7 @@
  * Private Data
  ****************************************************************************/
 
-/* Locking rule.  A thread's hold_mutex queue and the lockdep_debug_t of the
+/* Locking rule.  A thread's hold_mutex queue and the mutex_debug_t of the
  * mutexes in it are changed only with g_lockdep_lock held.  This is needed
  * because another thread can change them: it destroys a mutex that this
  * thread holds, or unlocks it, or this thread exits.  The thread that
@@ -177,21 +177,21 @@ static int lockdep_count(FAR dq_queue_t *queue)
 static bool lockdep_unlink(FAR mutex_t *mutex, FAR bool *report,
                            FAR pid_t *pid)
 {
-  FAR struct tcb_s *holder = mutex->lockdep.holder;
+  FAR struct tcb_s *holder = mutex->debug.holder;
 
   if (holder == NULL)
     {
       return true;
     }
 
-  mutex->lockdep.holder = NULL;
-  if (!lockdep_node_ok(&holder->hold_mutex, &mutex->lockdep.node))
+  mutex->debug.holder = NULL;
+  if (!lockdep_node_ok(&holder->hold_mutex, &mutex->debug.node))
     {
       *report = lockdep_corrupt(holder, pid);
       return false;
     }
 
-  dq_rem(&mutex->lockdep.node, &holder->hold_mutex);
+  dq_rem(&mutex->debug.node, &holder->hold_mutex);
   return true;
 }
 
@@ -315,7 +315,7 @@ void lockdep_init(FAR mutex_t *mutex)
       for (node = tcb->hold_mutex.head, i = 0;
            node != NULL && i < LOCKDEP_WALK_MAX; i++)
         {
-          if (node == &mutex->lockdep.node)
+          if (node == &mutex->debug.node)
             {
               found = true;
               break;
@@ -362,7 +362,11 @@ void lockdep_init(FAR mutex_t *mutex)
         }
     }
 
-  memset(&mutex->lockdep, 0, sizeof(mutex->lockdep));
+  /* Only this feature's part of the debug struct: others have fields in it */
+
+  mutex->debug.node.flink = NULL;
+  mutex->debug.node.blink = NULL;
+  mutex->debug.holder     = NULL;
 }
 
 /****************************************************************************
@@ -393,8 +397,8 @@ void lockdep_acquired(FAR mutex_t *mutex)
    */
 
   lockdep_unlink(mutex, &report, &pid);
-  dq_addlast(&mutex->lockdep.node, &tcb->hold_mutex);
-  mutex->lockdep.holder = tcb;
+  dq_addlast(&mutex->debug.node, &tcb->hold_mutex);
+  mutex->debug.holder = tcb;
 
   depth = lockdep_count(&tcb->hold_mutex);
   if (depth < 0)
@@ -402,7 +406,7 @@ void lockdep_acquired(FAR mutex_t *mutex)
       /* Not trusted any more: start again with this mutex */
 
       report = lockdep_corrupt(tcb, &pid);
-      dq_addlast(&mutex->lockdep.node, &tcb->hold_mutex);
+      dq_addlast(&mutex->debug.node, &tcb->hold_mutex);
     }
   else if ((uint32_t)depth > g_lockdep_stats.max_depth)
     {
@@ -454,7 +458,7 @@ void lockdep_release(FAR mutex_t *mutex)
       report = lockdep_event(&g_lockdep_stats.irq_unlock);
       memcpy(bt, mutex->backtrace, sizeof(bt));
     }
-  else if (mutex->lockdep.holder != tcb &&
+  else if (mutex->debug.holder != tcb &&
            nxmutex_get_holder(mutex) != tcb->pid)
     {
       /* Not in the caller's queue, and the semaphore does not name the
@@ -544,7 +548,7 @@ void lockdep_destroy(FAR mutex_t *mutex)
 
   flags = spin_lock_irqsave(&g_lockdep_lock);
 
-  if (mutex->lockdep.holder == NULL)
+  if (mutex->debug.holder == NULL)
     {
       spin_unlock_irqrestore(&g_lockdep_lock, flags);
       return;
@@ -631,7 +635,7 @@ void lockdep_task_exit(FAR struct tcb_s *tcb)
           break;
         }
 
-      LOCKDEP_MUTEX(node)->lockdep.holder = NULL;
+      LOCKDEP_MUTEX(node)->debug.holder = NULL;
       dq_rem(node, &tcb->hold_mutex);
     }
 

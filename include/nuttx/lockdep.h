@@ -49,18 +49,8 @@
  * Public Types
  ****************************************************************************/
 
-/* The debug part of mutex_t.  While a thread holds the mutex, node is in
- * the thread's tcb_s::hold_mutex queue and holder is that thread.
- */
-
 struct tcb_s;
 struct mutex_s;
-
-typedef struct lockdep_debug_s
-{
-  dq_entry_t node;                       /* Entry in the holder's queue     */
-  FAR struct tcb_s *holder;              /* Queue the node is in, or NULL   */
-} lockdep_debug_t;
 
 /* Counters since boot.  Every problem is counted, but only the first
  * CONFIG_DEBUG_LOCKDEP_REPORT_LIMIT of each kind are printed in full, so

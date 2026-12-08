@@ -46,6 +46,31 @@
  * Public Type Definitions
  ****************************************************************************/
 
+/* The debug part of mutex_t, like spinlock_debug_t.  It is shared by the
+ * lock debug features, each with its own fields.  With none of them the
+ * mutex has no debug part.
+ */
+
+#ifdef CONFIG_DEBUG_LOCKDEP
+struct tcb_s;
+
+typedef struct mutex_debug_s
+{
+#  ifdef CONFIG_DEBUG_LOCKDEP
+  /* CONFIG_DEBUG_LOCKDEP.  While a thread holds the mutex, node is in the
+   * thread's tcb_s::hold_mutex queue and holder is that thread.
+   */
+
+  dq_entry_t node;                       /* Entry in the holder's queue     */
+  FAR struct tcb_s *holder;              /* Queue the node is in, or NULL   */
+#  endif
+
+  /* The fields of CONFIG_LOCK_STAT (table index, hold start time) go here,
+   * and the condition of the typedef above gets CONFIG_LOCK_STAT too.
+   */
+} mutex_debug_t;
+#endif
+
 struct mutex_s
 {
   sem_t sem;
@@ -53,7 +78,7 @@ struct mutex_s
   FAR void *backtrace[CONFIG_LIBC_MUTEX_BACKTRACE];
 #endif
 #ifdef CONFIG_DEBUG_LOCKDEP
-  lockdep_debug_t lockdep;
+  mutex_debug_t debug;
 #endif
 };
 
@@ -102,12 +127,13 @@ void nxmutex_add_backtrace(FAR mutex_t *mutex);
  *       lockdep_destroy
  *
  * Description:
- *   Record that the calling thread initialized, locked, unlocked, reset or
- *   destroyed a mutex (CONFIG_DEBUG_LOCKDEP).  lockdep_acquired() must be
- *   called after nxmutex_add_backtrace(), which records where the mutex
- *   was locked.  lockdep_reset() forgets the holder without a report: the
- *   lock state was cleared on purpose, for a robust mutex of a dead thread.
- *   Only kernel code is tracked.
+ *   The lockdep side of the lock debug hooks below (CONFIG_DEBUG_LOCKDEP):
+ *   record that the calling thread initialized, locked, unlocked, reset or
+ *   destroyed a mutex.  lockdep_acquired() must be called after
+ *   nxmutex_add_backtrace(), which records where the mutex was locked.
+ *   lockdep_reset() forgets the holder without a report: the lock state was
+ *   cleared on purpose, for a robust mutex of a dead thread.  Only kernel
+ *   code is tracked; elsewhere lockdep_init() only clears the debug part.
  *
  * Parameters:
  *   mutex - mutex descriptor.
@@ -122,12 +148,98 @@ void lockdep_release(FAR mutex_t *mutex);
 void lockdep_reset(FAR mutex_t *mutex);
 void lockdep_destroy(FAR mutex_t *mutex);
 #else
-#  define lockdep_init(mutex)
+#  ifdef CONFIG_DEBUG_LOCKDEP
+#    define lockdep_init(mutex) \
+       do \
+         { \
+           (mutex)->debug.node.flink = NULL; \
+           (mutex)->debug.node.blink = NULL; \
+           (mutex)->debug.holder     = NULL; \
+         } \
+       while (0)
+#  else
+#    define lockdep_init(mutex)
+#  endif
 #  define lockdep_acquired(mutex)
 #  define lockdep_release(mutex)
 #  define lockdep_reset(mutex)
 #  define lockdep_destroy(mutex)
 #endif
+
+/****************************************************************************
+ * Lock debug hooks
+ *
+ * Description:
+ *   One set of hooks, called by every lock path, for all the lock debug
+ *   features.  A feature adds its calls to the macros and functions here,
+ *   and its fields to mutex_debug_t.  The hooks are:
+ *
+ *   nxmutex_stat_var(start), nxmutex_stat_begin(start, mutex)
+ *     Before an acquisition that may block: declare the variable 'start'
+ *     and set it.  A lock order check (stage 2 of lockdep) is made here,
+ *     before the thread waits.  The start time is for
+ *     nxmutex_stat_wait() when the lock is taken, and is not used without
+ *     CONFIG_LOCK_STAT.
+ *   nxmutex_stat_wait(start)
+ *     The wait time of the acquisition, 0 if it was not contended.
+ *   nxmutex_acquired(mutex, wait)
+ *     After every successful lock: lock, trylock, ticklock, clocklock,
+ *     timedlock and restorelock.  'wait' is the wait time, 0 if there was
+ *     none.  It records the backtrace of the locker and the holder.
+ *   nxmutex_released(mutex, ip)
+ *     Before every unlock, also from breaklock.  'ip' is the return address
+ *     of the caller, for the features that record who unlocked.  It is not
+ *     evaluated unless a feature uses it.  A thread that does not hold the
+ *     mutex is reported by lockdep; CONFIG_LOCK_STAT counts it here.
+ *   nxmutex_debug_init(mutex, site)
+ *     In nxmutex_init(), with the address in the caller as 'site'.  The
+ *     debug part is cleared since the mutex may be on a stack or in memory
+ *     that is not cleared.  'site' groups the mutexes initialized in the
+ *     same place; it is not evaluated unless a feature uses it.
+ *   nxmutex_stat_site(mutex, site)
+ *     For a function that initializes a mutex for its caller, such as
+ *     pthread_mutex_init(): count the mutex under 'site', usually its own
+ *     return address, instead of the place that called nxmutex_init().
+ *   nxmutex_debug_reset(mutex), nxmutex_debug_destroy(mutex)
+ *     Before the mutex state is cleared or the mutex is destroyed.  Reset
+ *     is the release of a mutex that is not unlocked: a robust mutex of a
+ *     dead thread.  Neither reports a non-owner.
+ *
+ ****************************************************************************/
+
+/* They are macros, not functions, and do not leave a variable behind:
+ * code that does nothing would still add code with instrumentation such as
+ * gcov, or without optimization.
+ *
+ * nxmutex_stat_var() declares the variable for the start time and
+ * nxmutex_stat_begin() sets it, so the declaration is in a lock function
+ * (with no semicolon after either).  Without a feature that times the
+ * wait, they and the arguments of the macros below are not expanded.
+ */
+
+#define nxmutex_stat_var(start)
+#define nxmutex_stat_begin(start, mutex)
+#define nxmutex_stat_wait(start) 0
+
+#define nxmutex_acquired(mutex, wait) \
+  do \
+    { \
+      nxmutex_add_backtrace(mutex); \
+      lockdep_acquired(mutex); \
+    } \
+  while (0)
+
+#define nxmutex_released(mutex, ip) \
+  do \
+    { \
+      lockdep_release(mutex); \
+    } \
+  while (0)
+
+#define nxmutex_debug_init(mutex, site) lockdep_init(mutex)
+#define nxmutex_stat_site(mutex, site)
+#define nxmutex_debug_reset(mutex)      lockdep_reset(mutex)
+#define nxmutex_debug_destroy(mutex)    lockdep_destroy(mutex)
 
 /****************************************************************************
  * Name: nxmutex_init
@@ -509,7 +621,7 @@ static inline_function uint8_t nxmutex_is_locked(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_destroy(FAR mutex_t *mutex)
 {
-  lockdep_destroy(mutex);
+  nxmutex_debug_destroy(mutex);
   return nxsem_destroy(&mutex->sem);
 }
 
@@ -535,7 +647,10 @@ static inline_function int nxmutex_destroy(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_lock(FAR mutex_t *mutex)
 {
+  nxmutex_stat_var(start)
   int ret;
+
+  nxmutex_stat_begin(start, mutex)
 
   for (; ; )
     {
@@ -544,8 +659,7 @@ static inline_function int nxmutex_lock(FAR mutex_t *mutex)
       ret = nxsem_wait(&mutex->sem);
       if (ret >= 0)
         {
-          nxmutex_add_backtrace(mutex);
-          lockdep_acquired(mutex);
+          nxmutex_acquired(mutex, nxmutex_stat_wait(start));
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -585,8 +699,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
   ret = nxsem_trywait(&mutex->sem);
   if (ret >= 0)
     {
-      nxmutex_add_backtrace(mutex);
-      lockdep_acquired(mutex);
+      nxmutex_acquired(mutex, 0);
     }
 
   return ret;
@@ -614,7 +727,7 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
 
 static inline_function int nxmutex_unlock(FAR mutex_t *mutex)
 {
-  lockdep_release(mutex);
+  nxmutex_released(mutex, return_address(0));
   return nxsem_post(&mutex->sem);
 }
 
@@ -631,7 +744,7 @@ static inline_function int nxmutex_unlock(FAR mutex_t *mutex)
 
 static inline_function void nxmutex_reset(FAR mutex_t *mutex)
 {
-  lockdep_reset(mutex);
+  nxmutex_debug_reset(mutex);
   nxsem_reset(&mutex->sem, 1);
 }
 
