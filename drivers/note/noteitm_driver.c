@@ -1,6 +1,8 @@
 /****************************************************************************
  * drivers/note/noteitm_driver.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -113,6 +115,7 @@ static void noteitm_add(FAR struct note_driver_s *drv,
 int noteitm_register(void)
 {
   FAR struct itm_port_s *stimulus = itm_alloc_port();
+
   if (stimulus == NULL)
     {
       return -ENOSPC;
