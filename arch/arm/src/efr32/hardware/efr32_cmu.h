@@ -62,6 +62,7 @@
 #define EFR32_CMU_WDOG1CLKCTRL    (EFR32_CMU_BASE + EFR32_CMU_WDOG1CLKCTRL_OFFSET)
 
 #define EFR32_CMU_CLKEN0_SET      (EFR32_CMU_CLKEN0 + EFR32_SET_OFFSET)
+#define EFR32_CMU_CLKEN0_CLR      (EFR32_CMU_CLKEN0 + EFR32_CLR_OFFSET)
 #define EFR32_CMU_CLKEN1_SET      (EFR32_CMU_CLKEN1 + EFR32_SET_OFFSET)
 
 /* Register bit definitions *************************************************/

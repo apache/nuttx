@@ -66,6 +66,60 @@ config EFR32_GPIO_IRQ
 		Interrupts on pins 0-11 of any port, one port per pin number,
 		through the GPIO EXTI lines.
 
+config EFR32_TIMER_PWM
+	bool
+	default n
+
+config EFR32_TIMER0_PWM
+	bool "TIMER0 PWM"
+	default n
+	depends on PWM
+	select EFR32_TIMER_PWM
+	---help---
+		Use TIMER0 (32-bit) as a PWM device.  The board defines the
+		output pin of each channel it uses as GPIO_TIMER0_CC0-2 in
+		board.h; TIMER0 reaches ports A-D.
+
+config EFR32_TIMER1_PWM
+	bool "TIMER1 PWM"
+	default n
+	depends on PWM
+	select EFR32_TIMER_PWM
+	---help---
+		Use TIMER1 (32-bit) as a PWM device.  The board defines the
+		output pin of each channel it uses as GPIO_TIMER1_CC0-2 in
+		board.h; TIMER1 reaches ports A-D.
+
+config EFR32_TIMER2_PWM
+	bool "TIMER2 PWM"
+	default n
+	depends on PWM
+	select EFR32_TIMER_PWM
+	---help---
+		Use TIMER2 (16-bit) as a PWM device.  The board defines the
+		output pin of each channel it uses as GPIO_TIMER2_CC0-2 in
+		board.h; TIMER2 reaches ports A and B.
+
+config EFR32_TIMER3_PWM
+	bool "TIMER3 PWM"
+	default n
+	depends on PWM
+	select EFR32_TIMER_PWM
+	---help---
+		Use TIMER3 (16-bit) as a PWM device.  The board defines the
+		output pin of each channel it uses as GPIO_TIMER3_CC0-2 in
+		board.h; TIMER3 reaches ports C and D.
+
+config EFR32_TIMER4_PWM
+	bool "TIMER4 PWM"
+	default n
+	depends on PWM
+	select EFR32_TIMER_PWM
+	---help---
+		Use TIMER4 (16-bit) as a PWM device.  The board defines the
+		output pin of each channel it uses as GPIO_TIMER4_CC0-2 in
+		board.h; TIMER4 reaches ports A and B.
+
 config EFR32_WDOG
 	bool
 	default n
