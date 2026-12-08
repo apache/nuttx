@@ -78,6 +78,8 @@ static int     fat_ioctl(FAR struct file *filep, int cmd,
                  unsigned long arg);
 
 #ifndef CONFIG_FS_FAT_READONLY
+static int     fat_syncfile(FAR struct fat_mountpt_s *fs,
+                 FAR struct fat_file_s *ff);
 static int     fat_sync(FAR struct file *filep);
 #endif
 static int     fat_dup(FAR const struct file *oldp, FAR struct file *newp);
@@ -117,6 +119,7 @@ static int     fat_unbind(FAR void *handle,
                  FAR struct inode **blkdriver, unsigned int flags);
 static int     fat_statfs(FAR struct inode *mountpt,
                  FAR struct statfs *buf);
+static int     fat_syncfs(FAR struct inode *mountpt);
 
 #ifndef CONFIG_FS_FAT_READONLY
 static int     fat_unlink(FAR struct inode *mountpt,
@@ -144,6 +147,12 @@ static int     fat_stat(struct inode *mountpt, const char *relpath,
 static int fat_sync(FAR struct file *filep)
 {
   (void)filep;
+  return OK;
+}
+
+static int fat_syncfs(FAR struct inode *mountpt)
+{
+  (void)mountpt;
   return OK;
 }
 
@@ -232,7 +241,8 @@ const struct mountpt_operations g_fat_operations =
   fat_rmdir,         /* rmdir */
   fat_rename,        /* rename */
   fat_stat,          /* stat */
-  NULL               /* chstat */
+  NULL,              /* chstat */
+  fat_syncfs         /* syncfs */
 };
 
 /****************************************************************************
@@ -2295,55 +2305,20 @@ static int fat_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 }
 
 /****************************************************************************
- * Name: fat_sync
+ * Name: fat_syncfile
  *
- * Description: Synchronize the file state on disk to match internal, in-
- *   memory state.
+ * Description: Write back the buffered data and directory entry of one
+ *   open file.  The caller holds fs_lock and has checked the mount.
  *
  ****************************************************************************/
 
 #ifndef CONFIG_FS_FAT_READONLY
-static int fat_sync(FAR struct file *filep)
+static int fat_syncfile(FAR struct fat_mountpt_s *fs,
+                        FAR struct fat_file_s *ff)
 {
-  FAR struct inode *inode;
-  FAR struct fat_mountpt_s *fs;
-  FAR struct fat_file_s *ff;
   uint32_t wrttime;
   uint8_t *direntry;
-  int ret;
-
-  /* Sanity checks */
-
-  DEBUGASSERT(filep->f_priv != NULL);
-
-  /* Check for the forced mount condition */
-
-  ff = filep->f_priv;
-  if ((ff->ff_bflags & UMOUNT_FORCED) != 0)
-    {
-      return -EPIPE;
-    }
-
-  /* Recover our private data from the struct file instance */
-
-  inode = filep->f_inode;
-  fs    = inode->i_private;
-
-  DEBUGASSERT(fs != NULL);
-
-  /* Make sure that the mount is still healthy */
-
-  ret = nxmutex_lock(&fs->fs_lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  ret = fat_checkmount(fs);
-  if (ret != OK)
-    {
-      goto errout_with_lock;
-    }
+  int ret = OK;
 
   /* Check if the has been modified in any way */
 
@@ -2357,7 +2332,7 @@ static int fat_sync(FAR struct file *filep)
       ret = fat_ffcacheflush(fs, ff);
       if (ret < 0)
         {
-          goto errout_with_lock;
+          return ret;
         }
 
       /* An unlinked file has no directory entry anymore.  Its size and
@@ -2375,7 +2350,7 @@ static int fat_sync(FAR struct file *filep)
               ff->ff_bflags &= ~FFBUFF_MODIFIED;
             }
 
-          goto errout_with_lock;
+          return ret;
         }
 
       /* Update the directory entry.  First read the directory
@@ -2385,7 +2360,7 @@ static int fat_sync(FAR struct file *filep)
       ret = fat_fscacheread(fs, shared->s_dirsector);
       if (ret < 0)
         {
-          goto errout_with_lock;
+          return ret;
         }
 
       /* Recover a pointer to the specific directory entry
@@ -2432,7 +2407,57 @@ static int fat_sync(FAR struct file *filep)
       ret          = fat_updatefsinfo(fs);
     }
 
-errout_with_lock:
+  return ret;
+}
+
+/****************************************************************************
+ * Name: fat_sync
+ *
+ * Description: Synchronize the file state on disk to match internal, in-
+ *   memory state.
+ *
+ ****************************************************************************/
+
+static int fat_sync(FAR struct file *filep)
+{
+  FAR struct inode *inode;
+  FAR struct fat_mountpt_s *fs;
+  FAR struct fat_file_s *ff;
+  int ret;
+
+  /* Sanity checks */
+
+  DEBUGASSERT(filep->f_priv != NULL);
+
+  /* Check for the forced mount condition */
+
+  ff = filep->f_priv;
+  if ((ff->ff_bflags & UMOUNT_FORCED) != 0)
+    {
+      return -EPIPE;
+    }
+
+  /* Recover our private data from the struct file instance */
+
+  inode = filep->f_inode;
+  fs    = inode->i_private;
+
+  DEBUGASSERT(fs != NULL);
+
+  /* Make sure that the mount is still healthy */
+
+  ret = nxmutex_lock(&fs->fs_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = fat_checkmount(fs);
+  if (ret == OK)
+    {
+      ret = fat_syncfile(fs, ff);
+    }
+
   nxmutex_unlock(&fs->fs_lock);
   return ret;
 }
@@ -3512,6 +3537,64 @@ errout_with_lock:
   nxmutex_unlock(&fs->fs_lock);
   return ret;
 }
+
+/****************************************************************************
+ * Name: fat_syncfs
+ *
+ * Description: Write back every open file on the volume, then the shared
+ *   sector cache and FSINFO.  Returns the first error but keeps going.
+ *
+ ****************************************************************************/
+
+#ifndef CONFIG_FS_FAT_READONLY
+static int fat_syncfs(FAR struct inode *mountpt)
+{
+  FAR struct fat_mountpt_s *fs;
+  FAR struct fat_file_s *ff;
+  int ret;
+  int err;
+
+  DEBUGASSERT(mountpt != NULL && mountpt->i_private != NULL);
+
+  fs = mountpt->i_private;
+
+  ret = nxmutex_lock(&fs->fs_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = fat_checkmount(fs);
+  if (ret != OK)
+    {
+      goto errout_with_lock;
+    }
+
+  for (ff = fs->fs_head; ff != NULL; ff = ff->ff_next)
+    {
+      if ((ff->ff_bflags & UMOUNT_FORCED) != 0)
+        {
+          continue;
+        }
+
+      err = fat_syncfile(fs, ff);
+      if (err < 0 && ret == OK)
+        {
+          ret = err;
+        }
+    }
+
+  err = fat_updatefsinfo(fs);
+  if (err < 0 && ret == OK)
+    {
+      ret = err;
+    }
+
+errout_with_lock:
+  nxmutex_unlock(&fs->fs_lock);
+  return ret;
+}
+#endif
 
 /****************************************************************************
  * Name: fat_unlink
