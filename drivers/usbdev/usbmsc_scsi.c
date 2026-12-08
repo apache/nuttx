@@ -1968,6 +1968,7 @@ static int usbmsc_cmdparsestate(FAR struct usbmsc_dev_s *priv)
   /* No data is buffered */
 
   priv->nsectbytes   = 0;
+  priv->iobufbytes   = 0;
   priv->nreqbytes    = 0;
 
   /* Get exclusive access to the block driver */
@@ -2283,6 +2284,7 @@ static int usbmsc_cmdreadstate(FAR struct usbmsc_dev_s *priv)
   FAR struct usbmsc_req_s *privreq;
   FAR struct usbdev_req_s *req;
   irqstate_t flags;
+  uint32_t nrbufs;
   ssize_t nread;
   FAR uint8_t *src;
   FAR uint8_t *dest;
@@ -2300,12 +2302,18 @@ static int usbmsc_cmdreadstate(FAR struct usbmsc_dev_s *priv)
 
       /* Is the I/O buffer empty? */
 
-      if (priv->nsectbytes <= 0)
+      if (priv->nsectbytes == 0)
         {
-          /* Yes.. read the next sector */
+#ifdef CONFIG_USBMSC_WRMULTIPLE
+          nrbufs = MIN(priv->u.xfrlen, priv->iosize / lun->sectorsize);
+#else
+          nrbufs = 1;
+#endif
+          /* Yes.. read the next batch of sectors */
 
-          nread = USBMSC_DRVR_READ(lun, priv->iobuffer, priv->sector, 1);
-          if (nread < 0)
+          nread = USBMSC_DRVR_READ(lun, priv->iobuffer, priv->sector,
+                                   nrbufs);
+          if (nread <= 0)
             {
               usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_CMDREADREADFAIL),
                        -nread);
@@ -2314,9 +2322,10 @@ static int usbmsc_cmdreadstate(FAR struct usbmsc_dev_s *priv)
               break;
             }
 
-          priv->nsectbytes = lun->sectorsize;
-          priv->u.xfrlen--;
-          priv->sector++;
+          priv->iobufbytes = lun->sectorsize * nread;
+          priv->nsectbytes = priv->iobufbytes;
+          priv->u.xfrlen  -= nread;
+          priv->sector    += nread;
         }
 
       /* Dequeue a request under spinlock to ensure exclusive ownership */
@@ -2338,7 +2347,7 @@ static int usbmsc_cmdreadstate(FAR struct usbmsc_dev_s *priv)
        * OR (2) all of the data available in the sector buffer.
        */
 
-      src    = &priv->iobuffer[lun->sectorsize - priv->nsectbytes];
+      src    = &priv->iobuffer[priv->iobufbytes - priv->nsectbytes];
       dest   = &req->buf[priv->nreqbytes];
 
       nbytes = MIN(priv->bulkinreqlen - priv->nreqbytes, priv->nsectbytes);

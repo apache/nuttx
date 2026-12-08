@@ -417,6 +417,7 @@ struct usbmsc_dev_s
   uint8_t           cdblen;           /* Length of cdb[] from CBW */
   uint8_t           cbwlun;           /* LUN from the CBW */
   uint32_t          nsectbytes;       /* Bytes buffered in iobuffer[] */
+  uint32_t          iobufbytes;       /* Total valid bytes loaded in iobuffer[] */
   uint32_t          nreqbytes;        /* Bytes buffered in head write requests */
   uint32_t          iosize;           /* Size of iobuffer[] */
   uint32_t          cbwlen;           /* Length of data from CBW */
