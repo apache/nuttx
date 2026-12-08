@@ -129,6 +129,12 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
       goto errout_with_ret;
     }
 
+  if ((region->sr_flags & SRFLAG_INUSE) == 0)
+    {
+      ret = -EINVAL;
+      goto errout_with_lock;
+    }
+
   /* Handle the request according to the received cmd */
 
   switch (cmd)
@@ -261,9 +267,14 @@ void shm_destroy(int shmid)
 
   kmm_free(region->sr_pages);
 
-  /* Reset the region entry to its initial state */
+  /* Reset the region entry to its initial state without destroying sr_lock
+   * so any concurrent waiter on sr_lock wakes up and sees SRFLAG_AVAILABLE.
+   */
 
-  nxmutex_destroy(&region->sr_lock);
-  memset(region, 0, sizeof(struct shm_region_s));
+  region->sr_key   = 0;
+  region->sr_pages = NULL;
+  memset(&region->sr_ds, 0, sizeof(struct shmid_ds));
+  region->sr_flags = SRFLAG_AVAILABLE;
+  nxmutex_unlock(&region->sr_lock);
 }
 
