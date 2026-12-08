@@ -103,10 +103,17 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
   struct tcb_s *tcb           = *running_task;
 
   /* This judgment proves that (*running_task)->xcp.regs
-   * is invalid, and we can safely overwrite it.
+   * is invalid, and we can safely overwrite it.  On ARMv6-M,
+   * SYS_restore_context issued with PRIMASK set arrives as an escalated
+   * HardFault.
    */
 
+#ifdef CONFIG_ARCH_ARMV6M
+  if (!((irq == NVIC_IRQ_SVCALL || irq == NVIC_IRQ_HARDFAULT) &&
+        regs[REG_R0] == SYS_restore_context))
+#else
   if (!(NVIC_IRQ_SVCALL == irq && regs[REG_R0] == SYS_restore_context))
+#endif
     {
       tcb->xcp.regs = regs;
     }
