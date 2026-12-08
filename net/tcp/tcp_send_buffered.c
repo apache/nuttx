@@ -605,9 +605,21 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 #ifdef CONFIG_NET_TCP_CC_NEWRENO
               if (conn->dupacks >= TCP_FAST_RETRANSMISSION_THRESH)
 #elif defined(CONFIG_NET_TCP_FAST_RETRANSMIT)
-              /* Duplicate ACK? Retransmit data if need */
+              /* Count the duplicate ACK only if it also has neither SYN nor
+               * FIN, data is outstanding and the advertised window did not
+               * change (RFC 5681, section 2).
+               */
 
-              if (++TCP_WBNACK(wrb) == TCP_FAST_RETRANSMISSION_THRESH)
+              if (conn->tx_unacked > 0 &&
+                  (tcp->flags & (TCP_SYN | TCP_FIN)) == 0 &&
+                  conn->snd_wnd == conn->snd_prev_wnd)
+                {
+                  ++TCP_WBNACK(wrb);
+                }
+
+              /* Retransmit data if need */
+
+              if (TCP_WBNACK(wrb) == TCP_FAST_RETRANSMISSION_THRESH)
 #endif
                 {
                   /* Fast retransmission has been triggered */

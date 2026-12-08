@@ -300,11 +300,13 @@ struct tcp_conn_s
 #ifdef CONFIG_NET_TCP_WINDOW_SCALE
   uint32_t snd_wnd;       /* Sequence and acknowledgement numbers of last
                            * window update */
+  uint32_t snd_prev_wnd;  /* Send window before the last window update */
   uint8_t  snd_scale;     /* Sender window scale factor */
   uint8_t  rcv_scale;     /* Receiver windows scale factor */
 #else
   uint16_t snd_wnd;       /* Sequence and acknowledgement numbers of last
                            * window update */
+  uint16_t snd_prev_wnd;  /* Send window before the last window update */
 #endif
   uint32_t snd_wl1;
   uint32_t snd_wl2;
