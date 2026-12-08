@@ -760,11 +760,18 @@ static int cxd56_powermgr_procfs_rewinddir(struct fs_dirent_s *dir)
 int cxd56_pm_initialize_procfs(void)
 {
   int ret;
+
   ret = procfs_register(&g_powermgr_procfs1);
   if (ret < 0)
+    {
       return -EPERM;
+    }
+
   ret = procfs_register(&g_powermgr_procfs2);
   if (ret < 0)
+    {
       return -EPERM;
+    }
+
   return ret;
 }
