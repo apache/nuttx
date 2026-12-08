@@ -269,26 +269,51 @@ static int do_glob(FAR char *buf, size_t pos, int type, FAR char *pat,
       return 0;
     }
 
-  p2 = strchr(pat, '/');
-
-  /* Check if the '/' was escaped and, if so, remove the escape char
-   * so that it will not be unpaired when passed to fnmatch.
-   */
-
-  if (p2 && !(flags & GLOB_NOESCAPE))
+  p2 = pat;
+  in_bracket = 0;
+  for (; *p2 != '\0'; p2++)
     {
-      FAR char *p;
-      const int prev_index = -1;
-
-      for (p = p2; p > pat && p[prev_index] == '\\'; p--)
+      if (*p2 == '\\' && !(flags & GLOB_NOESCAPE) && p2[1] != '\0')
         {
+          if (p2[1] == '/')
+            {
+              saved_sep = '\\';
+              break;
+            }
+
+          p2++;
+          continue;
         }
 
-      if ((p2 - p) % 2)
+      if (!in_bracket)
         {
-          p2--;
-          saved_sep = '\\';
+          if (*p2 == '[')
+            {
+              in_bracket = 1;
+              if (p2[1] == '!' || p2[1] == '^')
+                {
+                  p2++;
+                }
+
+              if (p2[1] == ']')
+                {
+                  p2++;
+                }
+            }
+          else if (*p2 == '/')
+            {
+              break;
+            }
         }
+      else if (*p2 == ']')
+        {
+          in_bracket = 0;
+        }
+    }
+
+  if (*p2 == '\0')
+    {
+      p2 = NULL;
     }
 
   dir = opendir(pos ? buf : ".");
@@ -303,7 +328,7 @@ static int do_glob(FAR char *buf, size_t pos, int type, FAR char *pat,
     }
 
   old_errno = get_errno();
-  while (get_errno() = 0, de = readdir(dir))
+  while (set_errno(0), de = readdir(dir))
     {
       size_t l;
       int fnm_flags;
@@ -332,6 +357,11 @@ static int do_glob(FAR char *buf, size_t pos, int type, FAR char *pat,
 
       if (fnmatch(pat, de->d_name, fnm_flags))
         {
+          if (p2)
+            {
+              *p2 = saved_sep;
+            }
+
           continue;
         }
 
@@ -342,8 +372,9 @@ static int do_glob(FAR char *buf, size_t pos, int type, FAR char *pat,
           *p2 = saved_sep;
         }
 
-      r = do_glob(buf, pos + l, de->d_type, p2 ? p2 : "",
-                      flags, errfunc, tail);
+      r = do_glob(buf, pos + l, de->d_type,
+                  p2 ? (saved_sep == '\\' ? p2 + 1 : p2) : "",
+                  flags, errfunc, tail);
       if (r)
         {
           closedir(dir);
@@ -358,7 +389,7 @@ static int do_glob(FAR char *buf, size_t pos, int type, FAR char *pat,
     }
 
   closedir(dir);
-  if (readerr && (errfunc(buf, get_errno()) || (flags & GLOB_ERR) != 0))
+  if (readerr && (errfunc(buf, readerr) || (flags & GLOB_ERR) != 0))
     {
       return GLOB_ABORTED;
     }
@@ -487,29 +518,42 @@ int glob(FAR const char *pat, int flags,
   FAR struct match_s *tail = &head;
   size_t cnt;
   size_t i;
-  size_t offs = (flags & GLOB_DOOFFS) ? g->gl_offs : 0;
+  size_t offs;
   int error = 0;
   FAR char *buf;
+
+  if (pat == NULL || g == NULL)
+    {
+      set_errno(EINVAL);
+      return GLOB_ABORTED;
+    }
 
   head.next = NULL;
   head.name[0] = '\0';
 
+  if (!(flags & GLOB_APPEND))
+    {
+      g->gl_offs = (flags & GLOB_DOOFFS) ? g->gl_offs : 0;
+      g->gl_pathc = 0;
+      g->gl_pathv = NULL;
+    }
+  else if (g->gl_pathv == NULL)
+    {
+      g->gl_offs = (flags & GLOB_DOOFFS) ? g->gl_offs : 0;
+      g->gl_pathc = 0;
+    }
+
+  offs = g->gl_offs;
+
   buf = lib_get_pathbuffer();
   if (buf == NULL)
     {
-      return -ENOMEM;
+      return GLOB_NOSPACE;
     }
 
   if (!errfunc)
     {
       errfunc = ignore_err;
-    }
-
-  if (!(flags & GLOB_APPEND))
-    {
-      g->gl_offs = offs;
-      g->gl_pathc = 0;
-      g->gl_pathv = NULL;
     }
 
   if (*pat)
@@ -584,7 +628,7 @@ int glob(FAR const char *pat, int flags,
     }
 
   lib_put_pathbuffer(buf);
-  if (error == GLOB_NOSPACE)
+  if (error != 0)
     {
       freelist(&head);
       return error;
@@ -612,7 +656,7 @@ int glob(FAR const char *pat, int flags,
         }
     }
 
-  if (flags & GLOB_APPEND)
+  if ((flags & GLOB_APPEND) && g->gl_pathv != NULL)
     {
       FAR char **pathv = lib_realloc(g->gl_pathv,
                         (offs + g->gl_pathc + cnt + 1) * sizeof(FAR char *));
@@ -654,7 +698,7 @@ int glob(FAR const char *pat, int flags,
       qsort(g->gl_pathv + offs, cnt, sizeof(FAR char *), sort);
     }
 
-  return error;
+  return 0;
 }
 
 /****************************************************************************
@@ -665,12 +709,25 @@ void globfree(FAR glob_t *g)
 {
   size_t i;
 
-  for (i = 0; i < g->gl_pathc; i++)
+  if (g == NULL)
     {
-      lib_free(g->gl_pathv[g->gl_offs + i] - offsetof(struct match_s, name));
+      return;
     }
 
-  lib_free(g->gl_pathv);
+  if (g->gl_pathv != NULL)
+    {
+      for (i = 0; i < g->gl_pathc; i++)
+        {
+          if (g->gl_pathv[g->gl_offs + i] != NULL)
+            {
+              lib_free(g->gl_pathv[g->gl_offs + i] -
+                       offsetof(struct match_s, name));
+            }
+        }
+
+      lib_free(g->gl_pathv);
+    }
+
   g->gl_pathc = 0;
   g->gl_pathv = NULL;
 }
