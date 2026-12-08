@@ -373,6 +373,14 @@ Documentation/platforms/arm/rp2040/index.rst matteo.golin@gmail.com 58759586+cur
 Documentation/platforms/arm/rp23xx/boards/raspberrypi-pico-2/index.rst serg@podtynnyi.com marco.casaroli@gmail.com nicco.maggioni@gmail.com pbjd97@gmail.com andrew.scheller@raspberrypi.com
 Documentation/platforms/arm/rp23xx/boards/xiao-rp2350/index.rst rcsim10@gmail.com andrew.scheller@raspberrypi.com matteo.golin@gmail.com
 Documentation/platforms/arm/rp23xx/index.rst marco.casaroli@gmail.com pbjd97@gmail.com serg@podtynnyi.com andrew.scheller@raspberrypi.com
+Documentation/platforms/arm/rzv2h/RZV2H-block-chart-DRP-AI3.png hoa.bui.xd@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-evk/index.rst hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-evk/rzv2h-evk-board-set-up.png hoa.bui.xd@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-evk/rzv2h-evk-overview.png hoa.bui.xd@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-rdk/index.rst hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-rdk/rzv2h-rdk-board-set-up.png hoa.bui.xd@renesas.com
+Documentation/platforms/arm/rzv2h/boards/rzv2h-rdk/rzv2h-rdk-overview.png hoa.bui.xd@renesas.com
+Documentation/platforms/arm/rzv2h/index.rst hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
 Documentation/platforms/arm/s32k1xx/boards/rddrone-bms772/index.rst jari.vanewijk@nxp.com acassis@gmail.com
 Documentation/platforms/arm/s32k1xx/boards/s32k118evb/index.rst jari.vanewijk@nxp.com
 Documentation/platforms/arm/s32k1xx/boards/s32k144evb/index.rst jari.vanewijk@nxp.com
@@ -926,6 +934,9 @@ arch/arm/include/rp23xx/chip.h marco.casaroli@gmail.com serg@podtynnyi.com alin.
 arch/arm/include/rp23xx/i2c_slave.h bijunda@dreame.tech pbjd97@gmail.com alin.jerpelea@sony.com
 arch/arm/include/rp23xx/irq.h marco.casaroli@gmail.com alin.jerpelea@sony.com
 arch/arm/include/rp23xx/watchdog.h bijunda@dreame.tech alin.jerpelea@sony.com
+arch/arm/include/rzv2h/chip.h hoa.bui.xd@renesas.com
+arch/arm/include/rzv2h/irq.h hoa.bui.xd@renesas.com
+arch/arm/include/rzv2h/rzv2h_gpio.h hoa.bui.xd@renesas.com
 arch/arm/include/s32k1xx/chip.h alin.jerpelea@sony.com xiaoxiang@xiaomi.com gustavo.nihei@espressif.com
 arch/arm/include/s32k1xx/irq.h alin.jerpelea@sony.com 57130844+PetervdPerk-NXP@users.noreply.github.com 59230071+hartmannathan@users.noreply.github.com
 arch/arm/include/s32k1xx/s32k11x_irq.h alin.jerpelea@sony.com 59230071+hartmannathan@users.noreply.github.com
@@ -3762,6 +3773,54 @@ arch/arm/src/rp2040/rp2040_xosc.c y.512.nakamura@gmail.com ian@iandouglasscott.c
 arch/arm/src/rp2040/rp2040_xosc.h y.512.nakamura@gmail.com alin.jerpelea@sony.com
 arch/arm/src/rp23xx/* marco.casaroli@gmail.com alin.jerpelea@sony.com bijunda@dreame.tech
 arch/arm/src/rtl8720c/* jerry_tang@realsil.com.cn petro.karashchenko@gmail.com alin.jerpelea@sony.com
+arch/arm/src/rzv2h/CMakeLists.txt hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/Kconfig hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/Make.defs hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/chip.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/hal.mk hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/hardware/rzv2h_gpio.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/hardware/rzv2h_pinmap.h hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/hardware/rzv2h_sdhi.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_canfd.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_canfd.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_clockconfig.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_clockconfig.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_fsp_err.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_fsp_err.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_gbeth.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_gbeth.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_gpio.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_gpio.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_irq.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_irq.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_irq_id.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_lowputc.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_lowputc.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_mpu_region.c hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_mpu_region.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_pwm.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_pwm.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_qspi.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_qspi.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_riic_i2c.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_riic_i2c.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_rptun.c binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_rptun.h binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_rtc.c binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_rtc.h binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_sci_i2c.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_sci_i2c.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_sdio.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_sdio.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_sdio_dma.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_sdio_dma.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_serial.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_serial.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_spi.c binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_spi.h binh.nguyen.xw@renesas.com
+arch/arm/src/rzv2h/rzv2h_start.c hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_start.h hoa.bui.xd@renesas.com
+arch/arm/src/rzv2h/rzv2h_timerisr.c hoa.bui.xd@renesas.com
 arch/arm/src/s32k1xx/* jari.vanewijk@nxp.com peter.vanderperk@nxp.com David.Sidrane@NscDg.com alin.jerpelea@sony.com gustavo.nihei@espressif.com
 arch/arm/src/sam34/* alin.jerpelea@sony.com
 arch/arm/src/sama5/* alin.jerpelea@sony.com adam@adamfeuer.com 56726697+TimJTi@users.noreply.github.com
@@ -8216,6 +8275,83 @@ boards/arm/rp2040/waveshare-rp2040-lcd-1.28/* bijunda1@xiaomi.com serg@podtynnyi
 boards/arm/rp2040/waveshare-rp2040-zero/* rovnerhenry@gmail.com serg@podtynnyi.com
 boards/arm/rp23xx/* marco.casaroli@gmail.com serg@podtynnyi.com
 
+boards/arm/rzv2h/rzv2h-evk/CMakeLists.txt hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/Kconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/alarm/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/can-dronecan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/can-loopback/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/can-opencyphal/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/can-slcan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/can-socketcan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/netnsh/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh-leds/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh-openamp/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh-sdio/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh-spi/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh-xspi/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/nsh/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/pwm/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/riic-i2c/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/configs/sci-i2c/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/include/board.h hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/include/rzv2h-rptun.h binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/scripts/Make.defs hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/scripts/rzv2h-evk_cr8_0.ld hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/CMakeLists.txt hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/Makefile hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h-evk.h hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_appexamples.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_appinit.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_autoleds.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_boot.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_bringup.c hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_gbeth.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_gpio.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_qspi.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_rptun.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_rsctable.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_rsctable.h binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_sdio.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_spi.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-evk/src/rzv2h_userleds.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/CMakeLists.txt hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/Kconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/alarm/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/can-dronecan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/can-loopback/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/can-opencyphal/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/can-slcan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/can-socketcan/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/netnsh/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh-leds/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh-openamp/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh-sdio/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh-spi/defconfig binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh-xspi/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/nsh/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/pwm/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/configs/sci-i2c/defconfig hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/include/board.h hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/include/rzv2h-rptun.h binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/scripts/Make.defs hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/scripts/rzv2h-rdk_cr8_0.ld hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/CMakeLists.txt hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/Makefile hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h-rdk.h hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_appexamples.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_appinit.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_autoleds.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_boot.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_bringup.c hoa.bui.xd@renesas.com binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_gbeth.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_gpio.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_qspi.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_rptun.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_rsctable.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_rsctable.h binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_sdio.c hoa.bui.xd@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_spi.c binh.nguyen.xw@renesas.com
+boards/arm/rzv2h/rzv2h-rdk/src/rzv2h_userleds.c hoa.bui.xd@renesas.com
 boards/arm/s32k1xx/rddrone-bms772/Kconfig jari.vanewijk@nxp.com
 boards/arm/s32k1xx/rddrone-bms772/configs/nsh/defconfig jari.vanewijk@nxp.com acassis@gmail.com
 boards/arm/s32k1xx/rddrone-bms772/include/board.h jari.vanewijk@nxp.com alin.jerpelea@sony.com 101105604+simbit18@users.noreply.github.com
@@ -13082,6 +13218,7 @@ drivers/net/lan9250.c dongheng@espressif.com chenwen@espressif.com xiaoxiang@xia
 drivers/net/lan9250.h dongheng@espressif.com alin.jerpelea@sony.com
 drivers/net/loopback.c anchao@xiaomi.com zhanghongyu@xiaomi.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 drivers/net/netdev_upperhalf.c wengzhe@xiaomi.com xucheng5@xiaomi.com daichuan@xiaomi.com zhanghongyu@xiaomi.com chenrun1@xiaomi.com
+drivers/net/phy/microchip/ksz9131.c hoa.bui.xd@renesas.com
 drivers/net/phy_notify.c xiaoxiang@xiaomi.com anjiahao@xiaomi.com mark@mjs.pw sebastien@lorquet.fr
 drivers/net/rpmsgdrv.c liguiding@pinecone.net xiaoxiang@xiaomi.com zhanghongyu@xiaomi.com wengzhe@xiaomi.com anchao@xiaomi.com
 drivers/net/skeleton.c xiaoxiang@xiaomi.com zhanghongyu@xiaomi.com wengzhe@xiaomi.com
@@ -14425,6 +14562,7 @@ include/nuttx/net/ioctl.h alin.jerpelea@sony.com zhanghongyu@xiaomi.com jacob@fl
 include/nuttx/net/ip.h wengzhe@xiaomi.com petro.karashchenko@gmail.com wangchen41@xiaomi.com xiaoxiang@xiaomi.com
 include/nuttx/net/ipopt.h alin.jerpelea@sony.com
 include/nuttx/net/ipv6ext.h alin.jerpelea@sony.com luojun1@xiaomi.com xiaoxiang@xiaomi.com
+include/nuttx/net/ksz9131.h hoa.bui.xd@renesas.com
 include/nuttx/net/ksz9477.h jukkax@ssrc.tii.ae jani.paalijarvi@unikie.com alin.jerpelea@sony.com petro.karashchenko@gmail.com
 include/nuttx/net/lan91c111.h xiaoxiang@xiaomi.com alin.jerpelea@sony.com
 include/nuttx/net/lan9250.h dongheng@espressif.com chenwen@espressif.com petro.karashchenko@gmail.com alin.jerpelea@sony.com zhaoqing.zhang@sony.com
