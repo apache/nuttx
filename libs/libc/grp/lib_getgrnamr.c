@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
 #include <string.h>
 #include <grp.h>
 
@@ -60,6 +61,17 @@
 int getgrnam_r(FAR const char *name, FAR struct group *grp, FAR char *buf,
                size_t buflen, FAR struct group **result)
 {
+  if (result == NULL)
+    {
+      return EINVAL;
+    }
+
+  if (name == NULL || grp == NULL || buf == NULL)
+    {
+      *result = NULL;
+      return EINVAL;
+    }
+
 #ifdef CONFIG_LIBC_GROUP_FILE
   int ret;
 
