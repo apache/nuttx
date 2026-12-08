@@ -16,7 +16,7 @@ config STM32_SPI_SLAVE_QSIZE
 config STM32_SPI_INTERRUPTS
 	bool "Interrupt driver SPI"
 	depends on STM32_SPI
-	depends on STM32_COMMON_FULL_FEATURED || ARCH_CHIP_STM32WL5 || ARCH_CHIP_STM32WB && (STM32_SPI1 || STM32_SPI2)
+	depends on STM32_HAVE_SPI_INTERRUPTS
 	---help---
 		Select to enable interrupt driven SPI support. Non-interrupt-driven,
 		poll-waiting is recommended if the interrupt rate would be to high in
@@ -181,7 +181,7 @@ menu "I2S Configuration"
 
 config STM32_I2S_MAXINFLIGHT
 	int "I2S queue size"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S)
 	default 16
 	---help---
 		This is the total number of transfers, both RX and TX, that can be
@@ -191,7 +191,7 @@ config STM32_I2S_MAXINFLIGHT
 
 config STM32_I2S3_DATALEN
 	int "Data width (bits)"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
 	default 16
 	---help---
 		Data width in bits.  This is a default value and may be change
@@ -257,19 +257,19 @@ config STM32_I2S3_MCK
 
 config STM32_I2S3_RX
 	bool "Enable I2S receiver"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
 	---help---
 		Enable I2S receipt logic
 
 config STM32_I2S3_TX
 	bool "Enable I2S transmitter"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3) || (ARCH_CHIP_STM32F7 && STM32_I2S && STM32_I2S3)
 	---help---
 		Enable I2S transmission logic
 
 config STM32_I2S_DMADEBUG
 	bool "I2S DMA transfer debug"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3 && DEBUG_DMA) || (ARCH_CHIP_STM32F7 && STM32_I2S && DEBUG_DMA)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3 && DEBUG_DMA) || (ARCH_CHIP_STM32F7 && STM32_I2S && DEBUG_DMA)
 	---help---
 		Enable special debug instrumentation analyze I2S DMA data transfers.
 		This logic is as non-invasive as possible:  It samples DMA
@@ -278,7 +278,7 @@ config STM32_I2S_DMADEBUG
 
 config STM32_I2S_REGDEBUG
 	bool "SSC Register level debug"
-	depends on (STM32_COMMON_LEGACY && STM32_I2S3 && DEBUG) || (ARCH_CHIP_STM32F7 && STM32_I2S && DEBUG)
+	depends on (STM32_HAVE_IP_I2S_M3M4_V1 && STM32_I2S3 && DEBUG) || (ARCH_CHIP_STM32F7 && STM32_I2S && DEBUG)
 	---help---
 		Output detailed register-level SSC device debug information.
 		Very invasive! Requires also DEBUG.
