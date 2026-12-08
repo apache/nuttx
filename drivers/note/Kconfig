@@ -152,7 +152,7 @@ config DRIVERS_NOTERAM_TEXT_DUMP
 		size.
 
 config DRIVERS_NOTERAM_POLLTIMEOUT_MS
-	int "The timeout ms if poll requested and no data avaliable"
+	int "The timeout ms if poll requested and no data available"
 	default 0
 	---help---
 		Default 0 to disable this feature, positive value (ms) to make noteram trigger a
