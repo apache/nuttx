@@ -3933,6 +3933,7 @@ static void tmpfs_stat_common(FAR struct tmpfs_object_s *to,
                               FAR struct stat *buf)
 {
   size_t objsize;
+  unsigned int i;
 
   /* Is the tmpfs object a regular file? */
 
@@ -3976,6 +3977,19 @@ static void tmpfs_stat_common(FAR struct tmpfs_object_s *to,
       /* Get the size of the object */
 
       objsize = SIZEOF_TMPFS_DIRECTORY(tdo->tdo_nentries);
+
+      /* A directory has a link from its parent, its "." and the ".." of
+       * each subdirectory
+       */
+
+      buf->st_nlink = 2;
+      for (i = 0; i < tdo->tdo_nentries; i++)
+        {
+          if (tdo->tdo_entry[i].tde_object->to_type == TMPFS_DIRECTORY)
+            {
+              buf->st_nlink++;
+            }
+        }
     }
 
   /* Fake the rest of the information */
