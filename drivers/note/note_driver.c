@@ -594,6 +594,7 @@ static void sched_note_one_taskname(const char *name, pid_t pid)
       if (!formatted)
         {
           int namelen = strlen(name);
+
           strlcpy(note.nsa_name, name, sizeof(note.nsa_name));
           length = SIZEOF_NOTE_START(namelen + 1);
           formatted = true;
