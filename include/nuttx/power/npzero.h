@@ -310,15 +310,15 @@
  * Argument:     FAR const struct npzero_reg_s *
  */
 
-#define NPZEROIOC_GETID          _NPZEROIOC(1)
-#define NPZEROIOC_GETSTATUS      _NPZEROIOC(2)
-#define NPZEROIOC_CONFIGURE      _NPZEROIOC(3)
-#define NPZEROIOC_GETVALUE       _NPZEROIOC(4)
-#define NPZEROIOC_GETADC         _NPZEROIOC(5)
+#define NPZEROIOC_GETID          _NPZEROIOCR(1, uint8_t)
+#define NPZEROIOC_GETSTATUS      _NPZEROIOCR(2, struct npzero_status_s)
+#define NPZEROIOC_CONFIGURE      _IOC(_IOC_WRITE, _NPZEROIOCBASE, 3, 0)
+#define NPZEROIOC_GETVALUE       _NPZEROIOCWR(4, struct npzero_value_s)
+#define NPZEROIOC_GETADC         _NPZEROIOCR(5, struct npzero_adc_s)
 #define NPZEROIOC_IDLE           _NPZEROIOC(6)
 #define NPZEROIOC_RESET          _NPZEROIOC(7)
-#define NPZEROIOC_READREG        _NPZEROIOC(8)
-#define NPZEROIOC_WRITEREG       _NPZEROIOC(9)
+#define NPZEROIOC_READREG        _NPZEROIOCWR(8, struct npzero_reg_s)
+#define NPZEROIOC_WRITEREG       _NPZEROIOCW(9, struct npzero_reg_s)
 
 /****************************************************************************
  * Public Types

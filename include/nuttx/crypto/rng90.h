@@ -41,12 +41,13 @@
 #define RNG90_I2C_ADDR 0x40
 #define RNG90_I2C_FREQ 400000
 
-#define _RNG90IOCBASE   (0x3b00) /* RNG90 ioctl base */
-#define _RNG90IOC(nr)   _IOC(_RNG90IOCBASE, nr)
+#define _RNG90IOCBASE   (0x3b) /* RNG90 ioctl base */
+#define _RNG90IOC(nr)   _IO(_RNG90IOCBASE, nr)
+#define _RNG90IOCR(nr,t) _IOR(_RNG90IOCBASE, nr, t)
 
 #define RNG90_IOC_WAKEUP   _RNG90IOC(0x01)
 #define RNG90_IOC_SLEEP    _RNG90IOC(0x02)
-#define RNG90_IOC_GENRND   _RNG90IOC(0x03)
+#define RNG90_IOC_GENRND   _RNG90IOCR(0x03, uint8_t[32])
 
 /****************************************************************************
  * Public Types
