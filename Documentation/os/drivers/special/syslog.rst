@@ -508,6 +508,27 @@ SYSLOG file channel:
   ``drivers/syslog/syslog_device.c``, and
   ``include/nuttx/syslog/syslog.h``.
 
+SYSLOG ITM Device
+-----------------
+
+With ``CONFIG_SYSLOG_ITM``, SYSLOG output can go to a stimulus port of
+the CoreSight Instrumentation Trace Macrocell (ITM).  It needs the
+CoreSight ITM driver (``CONFIG_CORESIGHT_ITM``).
+
+.. c:function:: int syslog_itm_init(void)
+
+  Take a stimulus port of the registered ITM device and register it as
+  a SYSLOG channel.  Board-specific bring-up logic calls it after the
+  ITM device has been registered with ``itm_register()``.
+
+  :return:
+    Zero on success; ``-ENODEV`` if no ITM device is registered or no
+    port can be allocated, or the negated errno value returned by
+    ``syslog_channel_register()``.
+
+  References: ``drivers/syslog/syslog_itmchannel.c`` and
+  ``include/nuttx/syslog/syslog_itm.h``.
+
 SYSLOG RAMLOG Device
 --------------------
 
