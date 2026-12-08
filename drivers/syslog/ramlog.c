@@ -346,8 +346,6 @@ static void ramlog_readnotify(FAR struct ramlog_dev_s *priv)
       FAR struct ramlog_user_s *upriv =
         container_of(entry, struct ramlog_user_s, rl_entry);
 
-      upriv->rl_tail = 0;
-
       for (; ; )
         {
           int semcount = 0;
