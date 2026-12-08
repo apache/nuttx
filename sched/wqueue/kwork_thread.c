@@ -951,7 +951,7 @@ int work_queue_priority_wq(FAR struct kwork_wqueue_s *wqueue)
       return -ESRCH;
     }
 
-  return tcb->sched_priority;
+  return (int)tcb->sched_priority;
 }
 
 int work_queue_priority(int qid)
