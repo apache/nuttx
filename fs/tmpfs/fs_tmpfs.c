@@ -1034,6 +1034,16 @@ static int tmpfs_chstat_object(FAR struct tmpfs_object_s *to,
       to->to_mode = buf->st_mode & 07777;
     }
 
+  if ((flags & (CH_STAT_UID | CH_STAT_GID)) != 0)
+    {
+      to->to_mode &= ~S_ISUID;
+
+      if (to->to_mode & S_IXGRP)
+        {
+          to->to_mode &= ~S_ISGID;
+        }
+    }
+
   if ((flags & CH_STAT_ATIME) != 0)
     {
       to->to_atime = buf->st_atim;
