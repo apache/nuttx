@@ -185,8 +185,11 @@ static void psock_writebuffer_notify(FAR struct tcp_conn_s *conn)
  *   TCP_MAXRTX.
  *
  * Input Parameters:
- *   conn     The connection structure of the write buffer
- *   wrb      The write buffer to send again
+ *   conn        The connection structure of the write buffer
+ *   wrb         The write buffer to send again
+ *   update_nrtx Count the retransmission.  Only a retransmission timeout
+ *               counts: a fast or SACK retransmission is a recovery step,
+ *               not a sign of a failing connection.
  *
  * Returned Value:
  *   None
@@ -194,11 +197,11 @@ static void psock_writebuffer_notify(FAR struct tcp_conn_s *conn)
  ****************************************************************************/
 
 static void rewind_segment(FAR struct tcp_conn_s *conn,
-                           FAR struct tcp_wrbuffer_s *wrb)
+                           FAR struct tcp_wrbuffer_s *wrb, bool update_nrtx)
 {
   uint16_t sent;
 
-  if (TCP_WBNRTX(wrb) < UINT8_MAX)
+  if (update_nrtx && TCP_WBNRTX(wrb) < UINT8_MAX)
     {
       TCP_WBNRTX(wrb)++;
     }
@@ -231,8 +234,9 @@ static void rewind_segment(FAR struct tcp_conn_s *conn,
  *   write_q, so that it is sent again.
  *
  * Input Parameters:
- *   conn     The connection structure of the write buffer
- *   wrb      The write buffer to send again
+ *   conn        The connection structure of the write buffer
+ *   wrb         The write buffer to send again
+ *   update_nrtx Count the retransmission, see rewind_segment()
  *
  * Returned Value:
  *   None
@@ -240,9 +244,10 @@ static void rewind_segment(FAR struct tcp_conn_s *conn,
  ****************************************************************************/
 
 static void retransmit_segment(FAR struct tcp_conn_s *conn,
-                               FAR struct tcp_wrbuffer_s *wrb)
+                               FAR struct tcp_wrbuffer_s *wrb,
+                               bool update_nrtx)
 {
-  rewind_segment(conn, wrb);
+  rewind_segment(conn, wrb, update_nrtx);
 
   /* Insert the write buffer into the write_q (in sequence
    * number order).  The retransmission will occur below
@@ -779,7 +784,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
                         TCP_SEQ_ADD(TCP_WBSEQNO(wrb), TCP_WBPKTLEN(wrb)),
                         TCP_WBPKTLEN(wrb));
                   sq_rem(entry, &conn->unacked_q);
-                  retransmit_segment(conn, (FAR void *)entry);
+                  retransmit_segment(conn, (FAR void *)entry, false);
                   break;
                 }
 
@@ -829,7 +834,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
            * the write_q.
            */
 
-          rewind_segment(conn, wrb);
+          rewind_segment(conn, wrb, true);
         }
 
       /* Move all segments that have been sent but not ACKed to the write
@@ -839,7 +844,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 
       while ((entry = sq_remlast(&conn->unacked_q)) != NULL)
         {
-          retransmit_segment(conn, (FAR void *)entry);
+          retransmit_segment(conn, (FAR void *)entry, true);
         }
     }
 
@@ -1387,7 +1392,8 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
 
           max_wrb_size = tcp_max_wrb_size(conn);
           wrb = (FAR struct tcp_wrbuffer_s *)sq_tail(&conn->write_q);
-          if (wrb != NULL && TCP_WBSENT(wrb) == 0 && TCP_WBNRTX(wrb) == 0 &&
+          if (wrb != NULL && TCP_WBSEQNO(wrb) == (unsigned)-1 &&
+              TCP_WBSENT(wrb) == 0 && TCP_WBNRTX(wrb) == 0 &&
               TCP_WBPKTLEN(wrb) < max_wrb_size &&
               (TCP_WBPKTLEN(wrb) % conn->mss) != 0)
             {
