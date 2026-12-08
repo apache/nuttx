@@ -168,19 +168,19 @@ int host_uart_gets(int fd, char *buf, size_t size)
 }
 
 /****************************************************************************
- * Name: host_uart_getcflag
+ * Name: host_uart_getattr
  ****************************************************************************/
 
-int host_uart_getcflag(int fd, unsigned int *cflag)
+int host_uart_getattr(int fd, unsigned int *cflag, unsigned int *speed)
 {
   return -ENOSYS;
 }
 
 /****************************************************************************
- * Name: host_uart_setcflag
+ * Name: host_uart_setattr
  ****************************************************************************/
 
-int host_uart_setcflag(int fd, unsigned int cflag)
+int host_uart_setattr(int fd, unsigned int cflag, unsigned int speed)
 {
   return -ENOSYS;
 }

@@ -315,8 +315,8 @@ int  host_uart_puts(int fd, const char *buf, size_t size);
 int  host_uart_gets(int fd, char *buf, size_t size);
 bool host_uart_checkin(int fd);
 bool host_uart_checkout(int fd);
-int  host_uart_setcflag(int fd, unsigned int cflag);
-int  host_uart_getcflag(int fd, unsigned int *cflag);
+int  host_uart_setattr(int fd, unsigned int cflag, unsigned int speed);
+int  host_uart_getattr(int fd, unsigned int *cflag, unsigned int *speed);
 void host_printf(const char *fmt, ...);
 
 /* sim_deviceimage.c ********************************************************/
