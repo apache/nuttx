@@ -644,10 +644,7 @@ static inline void stm32_putreg32(struct stm32_tim_dev_s *dev,
 
 static void stm32_tim_reload_counter(struct stm32_tim_dev_s *dev)
 {
-  uint16_t val = stm32_getreg16(dev, STM32_GTIM_EGR_OFFSET);
-
-  val |= GTIM_EGR_UG;
-  stm32_putreg16(dev, STM32_GTIM_EGR_OFFSET, val);
+  stm32_modifyreg16(dev, STM32_GTIM_EGR_OFFSET, 0, GTIM_EGR_UG);
 }
 
 /****************************************************************************
@@ -656,11 +653,12 @@ static void stm32_tim_reload_counter(struct stm32_tim_dev_s *dev)
 
 static void stm32_tim_enable(struct stm32_tim_dev_s *dev)
 {
-  uint16_t val = stm32_getreg16(dev, STM32_GTIM_CR1_OFFSET);
+  irqstate_t flags;
 
-  val |= GTIM_CR1_CEN;
+  flags = enter_critical_section();
   stm32_tim_reload_counter(dev);
-  stm32_putreg16(dev, STM32_GTIM_CR1_OFFSET, val);
+  stm32_modifyreg16(dev, STM32_GTIM_CR1_OFFSET, 0, GTIM_CR1_CEN);
+  leave_critical_section(flags);
 }
 
 /****************************************************************************
@@ -669,10 +667,7 @@ static void stm32_tim_enable(struct stm32_tim_dev_s *dev)
 
 static void stm32_tim_disable(struct stm32_tim_dev_s *dev)
 {
-  uint16_t val = stm32_getreg16(dev, STM32_GTIM_CR1_OFFSET);
-
-  val &= ~GTIM_CR1_CEN;
-  stm32_putreg16(dev, STM32_GTIM_CR1_OFFSET, val);
+  stm32_modifyreg16(dev, STM32_GTIM_CR1_OFFSET, GTIM_CR1_CEN, 0);
 }
 
 /****************************************************************************
@@ -1318,11 +1313,14 @@ static int stm32_tim_getwidth(struct stm32_tim_dev_s *dev)
 static int stm32_tim_setchannel(struct stm32_tim_dev_s *dev,
                                 uint8_t channel, stm32_tim_channel_t mode)
 {
-  uint16_t ccmr_orig   = 0;
-  uint16_t ccmr_val    = 0;
-  uint16_t ccmr_mask   = 0xff;
-  uint16_t ccer_val    = stm32_getreg16(dev, STM32_GTIM_CCER_OFFSET);
-  uint8_t  ccmr_offset = STM32_GTIM_CCMR1_OFFSET;
+  uint16_t   ccmr_orig   = 0;
+  uint16_t   ccmr_val    = 0;
+  uint16_t   ccmr_mask   = 0xff;
+  uint16_t   ccer_orig   = 0;
+  uint16_t   ccer_val    = 0;
+  uint16_t   ccer_mask   = 0;
+  uint8_t    ccmr_offset = STM32_GTIM_CCMR1_OFFSET;
+  irqstate_t flags;
 
   DEBUGASSERT(dev != NULL);
 
@@ -1335,8 +1333,8 @@ static int stm32_tim_setchannel(struct stm32_tim_dev_s *dev,
 
   /* Assume that channel is disabled and polarity is active high */
 
-  ccer_val &= ~((GTIM_CCER_CC1P | GTIM_CCER_CC1E) <<
-                GTIM_CCER_CCXBASE(channel));
+  ccer_mask = (GTIM_CCER_CC1P | GTIM_CCER_CC1E) <<
+              GTIM_CCER_CCXBASE(channel);
 
   /* This function is not supported on basic timers. To enable or
    * disable it, simply set its clock to valid frequency or zero.
@@ -1398,11 +1396,19 @@ static int stm32_tim_setchannel(struct stm32_tim_dev_s *dev,
       ccmr_offset = STM32_GTIM_CCMR2_OFFSET;
     }
 
+  flags = enter_critical_section();
+
   ccmr_orig  = stm32_getreg16(dev, ccmr_offset);
   ccmr_orig &= ~ccmr_mask;
   ccmr_orig |= ccmr_val;
   stm32_putreg16(dev, ccmr_offset, ccmr_orig);
-  stm32_putreg16(dev, STM32_GTIM_CCER_OFFSET, ccer_val);
+
+  ccer_orig  = stm32_getreg16(dev, STM32_GTIM_CCER_OFFSET);
+  ccer_orig &= ~ccer_mask;
+  ccer_orig |= ccer_val;
+  stm32_putreg16(dev, STM32_GTIM_CCER_OFFSET, ccer_orig);
+
+  leave_critical_section(flags);
 
   /* set GPIO */
 
