@@ -63,6 +63,8 @@
 #include <nuttx/kmalloc.h>
 #include <nuttx/kthread.h>
 #include <nuttx/arch.h>
+#include <nuttx/cache.h>
+#include <nuttx/nuttx.h>
 #include <nuttx/queue.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/usb/usb.h>
@@ -121,6 +123,7 @@ static void   usbmsc_disconnect(FAR struct usbdevclass_driver_s *driver,
 
 /* Initialization/Uninitialization ******************************************/
 
+static FAR uint8_t *usbmsc_alloc_iobuffer(size_t size);
 static void   usbmsc_lununinitialize(struct usbmsc_lun_s *lun);
 #if !defined(CONFIG_USBDEV_COMPOSITE) && defined(CONFIG_USBMSC_COMPOSITE)
 static int    usbmsc_exportluns(FAR void *handle);
@@ -1477,6 +1480,35 @@ errout:
 }
 
 /****************************************************************************
+ * Name: usbmsc_alloc_iobuffer
+ *
+ * Description:
+ *   Allocate a sector I/O buffer aligned to the data cache line size (or
+ *   CONFIG_USBDEV_EPBUFFER_ALIGNMENT when larger) so DMA-backed block
+ *   drivers with cache-line alignment checks can transfer directly.
+ *
+ ****************************************************************************/
+
+static FAR uint8_t *usbmsc_alloc_iobuffer(size_t size)
+{
+  size_t align = up_get_dcache_linesize();
+
+#if CONFIG_USBDEV_EPBUFFER_ALIGNMENT != 0
+  if (align < CONFIG_USBDEV_EPBUFFER_ALIGNMENT)
+    {
+      align = CONFIG_USBDEV_EPBUFFER_ALIGNMENT;
+    }
+#endif
+
+  if (align > 0)
+    {
+      return kmm_memalign(align, ALIGN_UP(size, align));
+    }
+
+  return kmm_malloc(size);
+}
+
+/****************************************************************************
  * Name: usbmsc_bindlun
  *
  * Description:
@@ -1506,6 +1538,7 @@ int usbmsc_bindlun(FAR void *handle, FAR const char *drvrpath,
   FAR struct usbmsc_lun_s *lun;
   FAR struct inode *inode;
   struct geometry geo;
+  size_t iosize;
   int ret;
 
 #ifdef CONFIG_DEBUG_FEATURES
@@ -1587,14 +1620,15 @@ int usbmsc_bindlun(FAR void *handle, FAR const char *drvrpath,
    * it is as large as the largest block device sector size.
    */
 
+#ifdef CONFIG_USBMSC_WRMULTIPLE
+  iosize = geo.geo_sectorsize * CONFIG_USBMSC_NWRREQS;
+#else
+  iosize = geo.geo_sectorsize;
+#endif
+
   if (!priv->iobuffer)
     {
-#ifdef CONFIG_USBMSC_WRMULTIPLE
-      priv->iobuffer = kmm_malloc(geo.geo_sectorsize *
-                                  CONFIG_USBMSC_NWRREQS);
-#else
-      priv->iobuffer = kmm_malloc(geo.geo_sectorsize);
-#endif
+      priv->iobuffer = usbmsc_alloc_iobuffer(iosize);
       if (!priv->iobuffer)
         {
           usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_ALLOCIOBUFFER),
@@ -1602,17 +1636,13 @@ int usbmsc_bindlun(FAR void *handle, FAR const char *drvrpath,
           return -ENOMEM;
         }
 
-#ifdef CONFIG_USBMSC_WRMULTIPLE
-      priv->iosize = geo.geo_sectorsize * CONFIG_USBMSC_NWRREQS;
-#else
-      priv->iosize = geo.geo_sectorsize;
-#endif
+      priv->iosize = iosize;
     }
-  else if (priv->iosize < geo.geo_sectorsize)
+  else if (priv->iosize < iosize)
     {
-      FAR void *tmp;
+      FAR uint8_t *tmp;
 
-      tmp = kmm_realloc(priv->iobuffer, geo.geo_sectorsize);
+      tmp = usbmsc_alloc_iobuffer(iosize);
       if (!tmp)
         {
           usbtrace(TRACE_CLSERROR(USBMSC_TRACEERR_REALLOCIOBUFFER),
@@ -1620,8 +1650,9 @@ int usbmsc_bindlun(FAR void *handle, FAR const char *drvrpath,
           return -ENOMEM;
         }
 
-      priv->iobuffer = (FAR uint8_t *)tmp;
-      priv->iosize   = geo.geo_sectorsize;
+      kmm_free(priv->iobuffer);
+      priv->iobuffer = tmp;
+      priv->iosize   = iosize;
     }
 
   lun->inode       = inode;
