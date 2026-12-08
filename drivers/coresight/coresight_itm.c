@@ -43,7 +43,7 @@
 #define ITM_TTR          0xE20           /* ITM Trace Trigger Register */
 #define ITM_TPR          0xE40           /* ITM Trace Privilege Register */
 #define ITM_TCR          0xE80           /* ITM control register  */
-#define ITM_SYNCCTRL     0xE90           /* ITM Sychronisation register */
+#define ITM_SYNCCTRL     0xE90           /* ITM Synchronisation register */
 
 #define ITM_CTRL_EN      0x01            /* ITM enable */
 #define ITM_CTRL_BUSY    0x800000        /* ITM busy */
@@ -215,6 +215,7 @@ static ssize_t itm_stimulus_send(uintptr_t stimulus, FAR const void *data,
 static void itm_stream_putc(FAR struct lib_outstream_s *stream, int ch)
 {
   FAR struct itm_stream_s *port = (FAR struct itm_stream_s *)stream;
+
   itm_stimulus_send(port->port->stimulus, &ch, 1);
 }
 
@@ -226,6 +227,7 @@ static ssize_t itm_stream_puts(FAR struct lib_outstream_s *stream,
                               FAR const void *buf, size_t len)
 {
   FAR struct itm_stream_s *port = (FAR struct itm_stream_s *)stream;
+
   return itm_send(port->port, buf, len);
 }
 
@@ -336,6 +338,7 @@ ssize_t itm_send(FAR struct itm_port_s *port, FAR const void *buffer,
   if (unaligned > 0)
     {
       size_t min = MIN(size, sizeof(uint32_t) - unaligned);
+
       memcpy(&value, data, min);
       itm_stimulus_send(port->stimulus, &value, min);
       remaining -= min;
