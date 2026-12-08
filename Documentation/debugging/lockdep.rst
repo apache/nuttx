@@ -11,7 +11,7 @@ backtrace of the code that locked it.  It is the first part of a lock
 order validator (issue #15446); it does not check lock order yet.
 
 The layout is the one of ``CONFIG_SPINLOCK_DEBUG``.  ``mutex_t`` gets a
-``lockdep_debug_t`` with a doubly linked node and the holding thread, and
+``mutex_debug_t`` with a doubly linked node and the holding thread, and
 ``tcb_s`` gets the queue ``hold_mutex``.  The node is doubly linked
 because a mutex can be unlocked in any order.  The place where a mutex was
 locked is ``mutex_t::backtrace``, which ``nxmutex_add_backtrace()`` fills,
@@ -25,6 +25,19 @@ the flat build, and the kernel side of the protected and kernel builds.
 Locks in interrupt context are ignored, and an unlock there is reported.
 With the option off, the hooks
 are empty macros and no field or code is added.
+
+The hooks are one set that every lock debug feature shares, so that a
+second feature, such as lock statistics, adds its own calls and fields to
+it and not a second set of hooks next to these:
+``nxmutex_stat_begin()`` before a lock that can block,
+``nxmutex_acquired()`` after every successful lock (including trylock,
+ticklock, clocklock, timedlock and restorelock), ``nxmutex_released()``
+before every unlock (including breaklock), ``nxmutex_debug_init()`` with
+the call site, ``nxmutex_stat_site()`` for a function that initializes a
+mutex for its caller, and ``nxmutex_debug_reset()`` and
+``nxmutex_debug_destroy()``.  This option's part of them is the
+``lockdep_*()`` functions.  The fields of all features are in
+``mutex_debug_t``.
 
 Configuration
 -------------
