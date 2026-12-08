@@ -660,6 +660,7 @@ static void tim_modifyreg32(struct stm32_dev_s *priv, int offset,
                             uint32_t clrbits, uint32_t setbits)
 {
   uint32_t addr = priv->tbase + offset;
+
   putreg32((getreg32(addr) & ~clrbits) | setbits, addr);
 }
 
@@ -1803,7 +1804,7 @@ static bool adc_internal(struct stm32_dev_s * priv, uint32_t *adc_ccr)
                     break;
 
                   case 19:
-                     *adc_ccr |= ADC_CCR_VREFEN;
+                    *adc_ccr |= ADC_CCR_VREFEN;
                     break;
                 }
             }
