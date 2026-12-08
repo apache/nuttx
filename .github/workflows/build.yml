@@ -334,6 +334,7 @@ jobs:
     needs: Linux-Arch
     if: ${{ needs.Linux-Arch.outputs.skip_all_builds != '1' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     env:
       DOCKER_BUILDKIT: 1
       # Documented sim/login CI test credential (not a production secret).
@@ -485,6 +486,7 @@ jobs:
   OOT-Build:
     needs: Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       DOCKER_BUILDKIT: 1
     steps:
@@ -540,6 +542,7 @@ jobs:
     permissions:
       contents: none
     runs-on: macos-15-intel
+    timeout-minutes: 120
     needs: macOS-Arch
     if: ${{ needs.macOS-Arch.outputs.skip_all_builds != '1' }}
     env:
@@ -687,6 +690,7 @@ jobs:
     needs: msvc-Arch
     if: ${{ needs.msvc-Arch.outputs.skip_all_builds != '1' }}
     runs-on: windows-2022
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       # Set up Python environment and install kconfiglib
