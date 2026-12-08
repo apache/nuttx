@@ -28,7 +28,7 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       # Checkout one file from our trusted source: .github/labeler.yml
       # Never checkout and execute any untrusted code from the PR.
