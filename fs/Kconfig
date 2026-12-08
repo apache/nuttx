@@ -63,15 +63,14 @@ config BLOCK_PARTITION
 		block partitions are not needed.
 
 config BLOCK_MERGE
-	bool "Block merge inode helpers" if DISABLE_MOUNTPOINT
+	bool "Block merge inode helpers"
 	depends on FS_BLOCK_DRIVER
 	default FS_BLOCK_DRIVER
 	---help---
 		Register a merged block driver inode (register_merge_blockdriver)
 		that presents multiple non-contiguous partitions as one contiguous
-		block device.  Always enabled with mount points.  With
-		DISABLE_MOUNTPOINT, disable to drop fs_blockmerge.c when the
-		merge helper is not needed.
+		block device.  Disable to drop fs_blockmerge.c when the merge
+		helper is not needed.
 
 config FS_LARGEFILE
 	bool "Large File Support"
