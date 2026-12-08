@@ -35,6 +35,10 @@ if(CONFIG_EFR32_TIMER_PWM)
   list(APPEND SRCS efr32_pwm.c)
 endif()
 
+if(CONFIG_EFR32_TIMER_LOWERHALF)
+  list(APPEND SRCS efr32_tim_lowerhalf.c)
+endif()
+
 if(CONFIG_EFR32_WDOG)
   list(APPEND SRCS efr32_wdog.c)
 endif()
