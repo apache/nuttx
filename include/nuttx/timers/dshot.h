@@ -53,15 +53,15 @@
 
 /* Configure the DShot instance; speed, bidirectional mode, active channels */
 
-#define DSHOTIOC_CONFIGURE       _DSHOTIOC(0x01)
+#define DSHOTIOC_CONFIGURE       _DSHOTIOCW(0x01, struct dshot_config_s)
 
 /* Write throttle data or special command for one or more channels */
 
-#define DSHOTIOC_SET_THROTTLE    _DSHOTIOC(0x02)
+#define DSHOTIOC_SET_THROTTLE    _DSHOTIOCWR(0x02, struct dshot_throttle_s)
 
 /* Retrieve telemetry from the last successful bidirectional RX */
 
-#define DSHOTIOC_GET_TELEMETRY   _DSHOTIOC(0x03)
+#define DSHOTIOC_GET_TELEMETRY   _DSHOTIOCWR(0x03, struct dshot_telemetry_s)
 
 /* DSHOT Speeds *************************************************************/
 
