@@ -200,7 +200,7 @@ static inline_function bool work_dispatch(FAR struct kwork_wqueue_s *wqueue,
            * So only `count - 1` semaphore will be posted, after the unlock.
            */
 
-          if (count++ > 0u)
+          if (count++ > 0u && count <= wqueue->nthreads)
             {
               nwake++;
             }
