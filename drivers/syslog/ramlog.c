@@ -199,6 +199,7 @@ void ramlog_timeout_reset(FAR struct ramlog_dev_s * dev)
   /* We need locked to ensure the wdog status and dq status aligned. */
 
   irqstate_t flags = spin_lock_irqsave(&dev->rl_header->rl_lock);
+
   if (dq_empty(&dev->rl_queue))
     {
       wd_cancel(&dev->rl_wdog);
