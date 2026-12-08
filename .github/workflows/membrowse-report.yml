@@ -2,6 +2,7 @@ name: MemBrowse Memory Report
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - master
@@ -26,6 +27,7 @@ jobs:
   # When only docs/CODEOWNERS change we skip the build and post an "identical"
   # MemBrowse report instead.
   changes-filter:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     outputs:
       source: ${{ steps.filter.outputs.source }}
@@ -101,6 +103,7 @@ jobs:
           fi
 
   load-targets:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set-matrix.outputs.matrix }}
@@ -161,6 +164,7 @@ jobs:
     needs: [changes-filter, load-targets]
     if: needs.changes-filter.outputs.source == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       DOCKER_BUILDKIT: 1
     strategy:
