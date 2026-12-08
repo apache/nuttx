@@ -31,6 +31,7 @@
 #include <nuttx/compiler.h>
 
 #include <sys/types.h>
+#include <execinfo.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <errno.h>
@@ -46,31 +47,33 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#if CONFIG_FS_BACKTRACE > 0
-#  define FS_ADD_BACKTRACE(fd) \
+#ifdef CONFIG_FS_BACKTRACE
+#  define FS_ADD_BACKTRACE(fdp) \
      do \
        { \
           FAR struct tcb_s *tcb = nxsched_get_tcb(nxsched_gettid()); \
           if (tcb != NULL && tcb->group != NULL && \
               (tcb->group->tg_flags & GROUP_FLAG_FD_BACKTRACE) != 0) \
             { \
-              int n = sched_backtrace(tcb->pid, \
-                                      (fd)->f_backtrace, \
-                                      CONFIG_FS_BACKTRACE, \
-                                      CONFIG_FS_BACKTRACE_SKIP); \
-              if (n < CONFIG_FS_BACKTRACE) \
-                { \
-                  (fd)->f_backtrace[n] = NULL; \
-                } \
+              (fdp)->f_backtrace = \
+                backtrace_record(CONFIG_FS_BACKTRACE_SKIP); \
             } \
           else \
             { \
-              (fd)->f_backtrace[0] = NULL; \
+              (fdp)->f_backtrace = NULL; \
             } \
        } \
      while (0)
+#  define FS_REMOVE_BACKTRACE(fdp) \
+      do \
+        { \
+          backtrace_remove((fdp)->f_backtrace); \
+          (fdp)->f_backtrace = NULL; \
+        } \
+      while (0)
 #else
 #  define FS_ADD_BACKTRACE(fd)
+#  define FS_REMOVE_BACKTRACE(fd)
 #endif
 
 #define INODE_NLINK_INC  (1u << 16) /* Increment link count */

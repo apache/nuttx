@@ -121,22 +121,23 @@ config FS_NOTIFY_INJECT
 endif # FS_NOTIFY
 
 config FS_BACKTRACE
-	int "VFS backtrace"
-	default 0
+	bool "VFS backtrace"
+	default n
+	depends on LIBC_BACKTRACE_DEPTH > 0
 	---help---
 		Add backtrace to vfs file open.
 
 config FS_BACKTRACE_SKIP
 	int "Backtrace to skip"
-	default 2
-	depends on FS_BACKTRACE > 0
+	default 4
+	depends on FS_BACKTRACE
 	---help---
 		Skip depth of backtrace.
 
 config FS_BACKTRACE_DEFAULT
 	bool "Enable the backtrace record by default"
 	default y
-	depends on FS_BACKTRACE > 0
+	depends on FS_BACKTRACE
 	---help---
 		Enable automatic backtrace capture for all file descriptor operations
 		globally. When disabled, backtrace capture is zero-cost by default
