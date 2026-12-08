@@ -143,7 +143,7 @@ config RAMLOG_POLLTHRESHOLD
 		return POLLIN to all poll waiters.
 
 config RAMLOG_POLLTIMEOUT_MS
-	int "The timeout ms if poll requested and no data avaliable"
+	int "The timeout ms if poll requested and no data available"
 	default 0
 	---help---
 		Default 0 to disable this feature, positive value (ms) to make ramlog trigger a
