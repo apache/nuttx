@@ -27,6 +27,7 @@
 menuconfig CORESIGHT
 	bool "Coresight Driver Support"
 	default n
+	select HWTRACING
 	---help---
 		Coresight drivers support.
 
