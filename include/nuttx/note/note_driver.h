@@ -138,13 +138,18 @@
 /* Sometimes perf_getime is not a syscall */
 
 #ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
-#  define NOTE_PERF_GETTIME perf_gettime
+#  define NOTE_PERF_GETTIME  perf_gettime
+#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
 #elif defined(CONFIG_LIB_SYSCALL) && \
     defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
 clock_t UP_REALSYM(perf_gettime)(void);
-#  define NOTE_PERF_GETTIME UP_REALSYM(perf_gettime)
+void UP_REALSYM(perf_convert)(clock_t elapsed,
+                              FAR struct timespec *ts);
+#  define NOTE_PERF_GETTIME  UP_REALSYM(perf_gettime)
+#  define NOTE_PERF_CONVERT(e, t) UP_REALSYM(perf_convert)(e, t)
 #else
-#  define NOTE_PERF_GETTIME perf_gettime
+#  define NOTE_PERF_GETTIME  perf_gettime
+#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
 #endif
 
 #define note_driver_event(driver, tag, event, buf, len) \
