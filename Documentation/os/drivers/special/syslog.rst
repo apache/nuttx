@@ -539,8 +539,8 @@ default) must be based on the :ref:`Netdev Lowerhalf <netdriver>`
 interface, and ``CONFIG_NET_NETPOLL`` must be enabled.  The channel is
 bound to the device when the interface is brought up and drops the
 output written before that.  It counts against
-``CONFIG_SYSLOG_MAX_CHANNELS``, which must be at least 2 when the
-default channel is also enabled.  The IOB debug output
+``CONFIG_SYSLOG_MAX_CHANNELS``, which is 2 by default with this channel,
+so the default channel can stay enabled.  The IOB debug output
 (``CONFIG_DEBUG_IOB``) does not go through the SYSLOG channels when this
 channel is enabled: it is written with ``lowsyslog()``, which needs
 ``up_lowputc()``.
