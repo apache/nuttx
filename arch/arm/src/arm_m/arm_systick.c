@@ -155,16 +155,32 @@ static int systick_getstatus(struct timer_lowerhalf_s *lower_,
 {
   struct systick_lowerhalf_s *lower = (struct systick_lowerhalf_s *)lower_;
   irqstate_t flags = up_irq_save();
+  uint32_t reload;
   uint32_t count;
+  bool pend1;
+  bool pend2;
 
   status->flags    = lower->callback ? TCFLAGS_HANDLER : 0;
   status->flags   |= systick_is_running() ? TCFLAGS_ACTIVE : 0;
-  status->timeout  = usec_from_count(
-    RELOAD2TIMEOUT(getreg32(NVIC_SYSTICK_RELOAD)), lower->freq);
+  reload = getreg32(NVIC_SYSTICK_RELOAD);
+
+  /* Sample ICSR -> VAL -> ICSR before any conversion, so a wrap between the
+   * VAL read and the pending check cannot pair a pre-wrap count with a
+   * post-wrap pending bit.
+   */
+
+  pend1 = systick_irq_pending(lower);
   count = getreg32(NVIC_SYSTICK_CURRENT);
+  pend2 = systick_irq_pending(lower);
+  if (pend2 && !pend1)
+    {
+      count = getreg32(NVIC_SYSTICK_CURRENT);
+    }
+
+  status->timeout  = usec_from_count(RELOAD2TIMEOUT(reload), lower->freq);
   status->timeleft = usec_from_count(count, lower->freq);
 
-  if (systick_irq_pending(lower))
+  if (pend2)
     {
       /* Interrupt is pending and the timer wrap happen? */
 
