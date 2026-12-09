@@ -195,6 +195,7 @@ void arm64_boot_elx_downgrade(uint64_t switch_addr)
       write_sysreg(switch_addr, elr_el2);
       write_sysreg(SPSR_DAIF_MASK | SPSR_MODE_EL1T, spsr_el2);
     }
+#ifdef CONFIG_ARM64_HAVE_EL3
   else if (el == MODE_EL3)
     {
       /* CPTR_EL3 reset value: do not trap system-register, FP/SIMD,
@@ -205,7 +206,7 @@ void arm64_boot_elx_downgrade(uint64_t switch_addr)
       write_sysreg(SCR_NS_BIT | SCR_RES1 | SCR_RW_BIT | SCR_ST_BIT |
                    SCR_HCE_BIT | SCR_SMD_BIT, scr_el3);
 
-#if CONFIG_ARM64_GIC_VERSION > 2
+#  if CONFIG_ARM64_GIC_VERSION > 2
       modify_sysreg(ICC_SRE_ELX_DFB_BIT |
                     ICC_SRE_ELX_DIB_BIT |
                     ICC_SRE_ELX_SRE_BIT |
@@ -215,11 +216,12 @@ void arm64_boot_elx_downgrade(uint64_t switch_addr)
                     ICC_SRE_ELX_SRE_BIT |
                     ICC_SRE_EL3_EN_BIT,
                     ICC_SRE_EL3);
-#endif
+#  endif
 
       write_sysreg(switch_addr, elr_el3);
       write_sysreg(SPSR_DAIF_MASK | SPSR_MODE_EL2T, spsr_el3);
     }
+#endif
 }
 
 void arm64_boot_primary_c_routine(void)

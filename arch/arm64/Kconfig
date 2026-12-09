@@ -235,6 +235,7 @@ endif # ARCH_CHIP_SUNXI
 config ARCH_ARMV8A
 	bool
 	default n
+	select ARM64_HAVE_EL3
 
 config ARCH_ARMV8R
 	bool
@@ -284,6 +285,13 @@ config ARM64_TBI
 	bool "Top Byte Ignore support"
 	default n
 
+config ARM64_HAVE_EL3
+	bool
+	default n
+	---help---
+		Build support for EL3 system registers and entry from EL3,
+		including handoff to a kernel configured to run at a lower EL.
+
 config ARCH_HAVE_CLUSTER_PMU
 	bool
 	default n
@@ -300,7 +308,8 @@ config ARCH_CLUSTER_PMU
 config ARCH_ARM64_EXCEPTION_LEVEL
 	int "Exception level to operate"
 	default 1
-	range 1 3
+	range 1 2 if !ARM64_HAVE_EL3
+	range 1 3 if ARM64_HAVE_EL3
 	---help---
 		Default exception level is EL1 for the NuttX OS. However,
 		if NuttX works as the primary bootloader, this may be set
