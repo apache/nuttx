@@ -452,7 +452,7 @@ $(HOSTMOBJS): %$(OBJEXT): %.m
 
 # The architecture-specific library
 
-libarch$(LIBEXT): $(NUTTXOBJS) $(STARTUP_OBJS)
+libarch$(LIBEXT): $(STARTUP_OBJS) $(NUTTXOBJS)
 	$(call ARCHIVE_REBUILD, $@, $(NUTTXOBJS))
 
 # The "board"-specific library. Of course, there really are no boards in
