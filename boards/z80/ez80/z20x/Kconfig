@@ -32,7 +32,6 @@ choice
 
 config Z20X_SDBOOT
 	bool "SD boot loader"
-	select LIBC_HEX2BIN
 	select EZ80_BOOTLOADER
 	depends on EZ80_SPI && MMCSD_SPI
 	---help---
@@ -43,7 +42,6 @@ config Z20X_SDBOOT
 config Z20X_W25BOOT
 	bool "W25 boot loader"
 	depends on Z20X_W25_CHARDEV
-	select LIBC_HEX2BIN
 	select EZ80_BOOTLOADER
 	depends on EZ80_SPI && MTD_W25
 	---help---

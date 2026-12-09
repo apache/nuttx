@@ -20,8 +20,6 @@
 #
 ############################################################################
 
-ifeq ($(CONFIG_LIBC_HEX2BIN),y)
-
 # Add the hex2bin sources to the build
 
 CSRCS += lib_fhex2mem.c  lib_hex2bin.c  lib_hex2mem.c
@@ -30,5 +28,3 @@ CSRCS += lib_fhex2mem.c  lib_hex2bin.c  lib_hex2mem.c
 
 DEPPATH += --dep-path hex2bin
 VPATH += :hex2bin
-
-endif
