@@ -23,6 +23,10 @@
 set(SRCS efr32_start.c efr32_clockconfig.c efr32_irq.c efr32_timerisr.c
          efr32_lowputc.c efr32_gpio.c)
 
+if(CONFIG_EFR32_EUSART_SPI)
+  list(APPEND SRCS efr32_spi.c)
+endif()
+
 if(CONFIG_EFR32_GPIO_IRQ)
   list(APPEND SRCS efr32_gpioirq.c)
 endif()
