@@ -25,12 +25,4 @@
 include common/Make.defs
 include arm_m/Make.defs
 
-ifeq ($(CONFIG_ARM_PACBTI),y)
-  CMN_CSRCS += arm_pacbticonfig.c
-endif
-
-ifeq ($(CONFIG_ARCH_ADDRENV),y)
-  CMN_CSRCS += arm_addrenv.c
-endif
-
 VPATH += arm_m

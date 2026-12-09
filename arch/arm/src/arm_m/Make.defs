@@ -53,6 +53,10 @@ ifeq ($(CONFIG_ARCH_ARMV8M),y)
   CMN_CSRCS += arm_securefault.c arm_sau.c arm_secure_irq.c
 endif
 
+ifeq ($(CONFIG_ARM_PACBTI),y)
+  CMN_CSRCS += arm_pacbticonfig.c
+endif
+
 ifeq ($(CONFIG_ARCH_FPU),y)
   CMN_CSRCS += arm_fpucmp.c arm_fpuconfig.c
 endif

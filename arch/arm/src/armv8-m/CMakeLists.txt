@@ -22,12 +22,4 @@
 
 set(SRCS)
 
-if(CONFIG_ARM_PACBTI)
-  list(APPEND SRCS arm_pacbticonfig.c)
-endif()
-
-if(CONFIG_ARCH_ADDRENV)
-  list(APPEND SRCS arm_addrenv.c)
-endif()
-
 target_sources(arch PRIVATE ${SRCS})
