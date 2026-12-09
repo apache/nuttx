@@ -139,9 +139,12 @@
 
 #ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
 #  define NOTE_PERF_GETTIME perf_gettime
-#else
+#elif defined(CONFIG_LIB_SYSCALL) && \
+    defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
 clock_t UP_REALSYM(perf_gettime)(void);
 #  define NOTE_PERF_GETTIME UP_REALSYM(perf_gettime)
+#else
+#  define NOTE_PERF_GETTIME perf_gettime
 #endif
 
 #define note_driver_event(driver, tag, event, buf, len) \
