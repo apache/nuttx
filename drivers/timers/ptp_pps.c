@@ -430,7 +430,7 @@ static int ptp_pps_settime(FAR struct ptp_lowerhalf_s *lower,
   irqstate_t flags;
   int64_t ns;
 
-  if (ts->tv_nsec < 0 || ts->tv_nsec >= NSEC_PER_SEC)
+  if (!clock_timespec_validate(ts))
     {
       return -EINVAL;
     }

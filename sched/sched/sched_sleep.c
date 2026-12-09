@@ -274,7 +274,7 @@ int nxsched_nanosleep(FAR const struct timespec *rqtp,
 
   /* Validate the input timespec */
 
-  if (rqtp && (rqtp->tv_nsec < 0 || rqtp->tv_nsec >= 1000000000))
+  if (rqtp && !clock_timespec_validate(rqtp))
     {
       return -EINVAL;
     }
