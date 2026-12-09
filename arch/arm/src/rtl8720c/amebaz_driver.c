@@ -41,7 +41,7 @@
 #define AMEBAZ_DEVICE_COUNT         (2)
 #define AMEBAZ_SCAN_ENTRY_COUNT     (5)
 #define AMEBAZ_DEFAULT_COUNTRY      "CN"
-#define SIOCDEVPRIVATE              0x89f0
+#define AMEBAZ_SIOCDEVPRIVATE       0x89f0
 #define SIOCGIWPRIVPASSPHRASE       0x8bfc
 #define SIOCSIWPRIVCOUNTRY          0x8bfd
 #define SIOCSIWPRIVAPESSID          0x8bfe
@@ -348,7 +348,7 @@ static int amebaz_wl_set_channels(struct amebaz_dev_s *priv,
   iwr.u.data.pointer = param;
   iwr.u.data.length  = 12 + 1 + num_channels * 2;
   snprintf(iwr.ifr_name, IFNAMSIZ, "wlan%d", priv->devnum);
-  return rltk_wlan_control(SIOCDEVPRIVATE, &iwr);
+  return rltk_wlan_control(AMEBAZ_SIOCDEVPRIVATE, &iwr);
 }
 
 int amebaz_wl_start_scan(struct amebaz_dev_s *priv, struct iwreq *iwr)
@@ -638,7 +638,7 @@ static int amebaz_wl_add_custom_ie(struct amebaz_dev_s *priv,
   iwr.u.data.pointer = param;
   iwr.u.data.length = sizeof(param);
   snprintf(iwr.ifr_name, IFNAMSIZ, "wlan%d", devnum);
-  return rltk_wlan_control(SIOCDEVPRIVATE, &iwr);
+  return rltk_wlan_control(AMEBAZ_SIOCDEVPRIVATE, &iwr);
 }
 
 int amebaz_wl_associate(struct amebaz_dev_s *priv, struct iwreq *iwr)
@@ -864,7 +864,7 @@ static int amebaz_wl_disable_powersave(int devnum)
   control[12] = 0;
   iwr.u.data.pointer = control;
   iwr.u.data.length = sizeof(control);
-  return rltk_wlan_control(SIOCDEVPRIVATE, &iwr);
+  return rltk_wlan_control(AMEBAZ_SIOCDEVPRIVATE, &iwr);
 }
 
 int amebaz_wl_set_mode(struct amebaz_dev_s *priv, struct iwreq *iwr)
