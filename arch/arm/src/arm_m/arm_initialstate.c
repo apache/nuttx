@@ -91,6 +91,15 @@ int up_cpu_idlestack(int cpu, struct tcb_s *tcb, size_t stack_size)
   tcb->stack_alloc_ptr = (void *)stack_alloc;
   tcb->stack_base_ptr  = tcb->stack_alloc_ptr;
 
+#if defined(CONFIG_SMP) && defined(CONFIG_STACK_COLORATION)
+  /* The secondary IDLE stack is not in use yet, colorize all of it */
+
+  if (cpu > 0)
+    {
+      arm_stack_color(tcb->stack_alloc_ptr, tcb->adj_stack_size);
+    }
+#endif
+
   return OK;
 }
 
