@@ -27,3 +27,13 @@ nsh
 NuttShell with the ostest and hello examples::
 
   tools/configure.sh a2g-tc397xa-3v3-tft:nsh
+
+User LEDs
+=========
+
+The LEDs D107 to D110 are on P13.0 to P13.3 and are on when their pin is
+low.  With ``CONFIG_GPIO_LOWER_HALF`` the board registers them through the
+GPIO driver of port 13 as ``/dev/gpio0`` to ``/dev/gpio3``, off at boot,
+for example for the ``gpio`` example::
+
+  nsh> gpio -o 0 /dev/gpio0

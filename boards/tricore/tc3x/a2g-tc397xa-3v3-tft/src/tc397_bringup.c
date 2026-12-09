@@ -26,13 +26,27 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/types.h>
 #include <syslog.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/ioexpander/gpio.h>
 
+#include "aurix/tricore_gpio_port.h"
 #include "tricore_internal.h"
 #include "tc397.h"
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+#ifdef CONFIG_GPIO_LOWER_HALF
+static const uint8_t g_led_pins[] =
+{
+  LED1_PIN, LED2_PIN, LED3_PIN, LED4_PIN
+};
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -55,6 +69,10 @@ void tricore_mpuinit(void)
 
 int tc397_bringup(void)
 {
+#ifdef CONFIG_GPIO_LOWER_HALF
+  FAR struct ioexpander_dev_s *port;
+  int i;
+#endif
   int ret;
 
 #ifdef CONFIG_FS_PROCFS
@@ -75,6 +93,30 @@ int tc397_bringup(void)
     {
       syslog(LOG_ERR, "ERROR: Failed to mount tmpfs at %s: %d\n",
              CONFIG_LIBC_TMPDIR, ret);
+    }
+#endif
+
+#ifdef CONFIG_GPIO_LOWER_HALF
+  /* The user LEDs as /dev/gpio0 to /dev/gpio3, off (high) at boot */
+
+  port = tricore_gpio_port_initialize(LED_PORT);
+  if (port == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to create the LED port\n");
+    }
+  else
+    {
+      for (i = 0; i < nitems(g_led_pins); i++)
+        {
+          IOEXP_WRITEPIN(port, g_led_pins[i], true);
+
+          ret = gpio_lower_half(port, g_led_pins[i], GPIO_OUTPUT_PIN, i);
+          if (ret < 0)
+            {
+              syslog(LOG_ERR, "ERROR: Failed to register LED%d: %d\n",
+                     i + 1, ret);
+            }
+        }
     }
 #endif
 
