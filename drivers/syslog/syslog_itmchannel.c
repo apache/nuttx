@@ -24,7 +24,7 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/coresight/coresight_itm.h>
+#include <nuttx/hwtracing/coresight/coresight_itm.h>
 #include <nuttx/syslog/syslog.h>
 
 #include "syslog.h"
