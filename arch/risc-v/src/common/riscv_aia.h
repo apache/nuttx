@@ -52,7 +52,12 @@
 #define RISCV_IMSIC_DISABLE_EITHRESHOLD         1
 #define RISCV_IMSIC_ENABLE_EITHRESHOLD          0
 
-#define RISCV_IMSIC_IPI_ID                      1
+/* The IPI uses the last IMSIC identity.  The identities from 1 up are the
+ * APLIC wired sources and then the PCI MSIs, so any lower identity would
+ * share its NuttX IRQ with a device.
+ */
+
+#define RISCV_IMSIC_IPI_ID                      (RISCV_NR_EXT_IRQS - 1)
 
 /* AIA APLIC */
 

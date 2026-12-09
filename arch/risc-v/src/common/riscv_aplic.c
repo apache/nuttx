@@ -86,10 +86,17 @@ void riscv_aplic_init(void)
   putreg32(tmp, RISCV_APLIC_BASE + RISCV_APLIC_MMSICFGADDRH);
 
 #ifdef CONFIG_ARCH_RV_IMSIC_PCI
-  /* Initialize PCI MSI allocator for identities above APLIC wire range */
+  /* Initialize PCI MSI allocator for identities above APLIC wire range,
+   * leaving out the IPI identity at the end.
+   */
 
+#  ifdef CONFIG_ARCH_RV_IMSIC_IPI
+  riscv_imsic_pci_init(RISCV_APLIC_IRQ_END + 1,
+                       RISCV_IMSIC_IPI_ID - RISCV_APLIC_IRQ_END - 1);
+#  else
   riscv_imsic_pci_init(RISCV_APLIC_IRQ_END + 1,
                        RISCV_NR_EXT_IRQS - RISCV_APLIC_IRQ_END - 1);
+#  endif
 #endif
 
 #else /* Direct mode */
