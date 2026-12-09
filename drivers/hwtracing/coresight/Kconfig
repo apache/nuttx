@@ -33,10 +33,6 @@ menuconfig CORESIGHT
 
 if CORESIGHT
 
-config CORESIGHT_MAX_OUTPORT_NUM
-	int "Max outport number of coresight device"
-	default 2
-
 config CORESIGHT_ETB
 	bool "ETB coresight device support"
 	default n
