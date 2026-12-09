@@ -1857,6 +1857,7 @@ static int imxrt_initialize(struct imxrt_driver_s *priv)
 {
   uint32_t regval;
   uint32_t i;
+  uint32_t tdcoff;
 
   /* initialize CAN device */
 
@@ -1928,9 +1929,24 @@ static int imxrt_initialize(struct imxrt_driver_s *priv)
 
       regval  = getreg32(priv->base + IMXRT_CAN_FDCTRL_OFFSET);
 
+      /* Transceiver delay compensation checks each transmitted data bit
+       * at the measured loop delay plus TDCOFF. Put that check at the
+       * data phase sample point, as NXP's SDK does, capped at the
+       * field's 31 clocks. A fixed 5 clocks sat one clock from offsets
+       * that fail nearly every frame.
+       */
+
+      tdcoff = (priv->data_timing.presdiv + 1) *
+               (priv->data_timing.propseg + priv->data_timing.pseg1 + 2);
+      if (tdcoff > 31)
+        {
+          tdcoff = 31;
+        }
+
+      regval &= ~CAN_FDCTRL_TDCOFF_MASK;
       regval |= CAN_FDCTRL_FDRATE |     /* Enable bit rate switch in data phase of frame */
                 CAN_FDCTRL_TDCEN |      /* Enable transceiver delay compensation */
-                CAN_FDCTRL_TDCOFF(5) |  /* Setup 5 cycles for data phase sampling delay */
+                CAN_FDCTRL_TDCOFF(tdcoff) |
                 CAN_FDCTRL_MSBSR0(3) |  /* Setup 64 bytes per MB 0-6 */
                 CAN_FDCTRL_MSBSR1(3);   /* Setup 64 bytes per MB 7-13 */
       putreg32(regval, priv->base + IMXRT_CAN_FDCTRL_OFFSET);
