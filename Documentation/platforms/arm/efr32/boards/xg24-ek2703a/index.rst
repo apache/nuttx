@@ -71,6 +71,7 @@ PA6      USART0_RX   Serial console (VCOM RX)
 PA7      LED1
 PA8      VCOM_RTS    Not used
 PA9      VCOM_CTS    Not used
+PB0      IADC0       ADC channel 0 (mikroBUS AN)
 PB2      BTN0
 PB3      BTN1
 PB4      I2C0_SCL    mikroBUS SCL (J202 pin 5)
@@ -189,6 +190,47 @@ ostest
 ------
 
 ``nsh`` with :doc:`ostest </applications/testing/ostest/index>`.
+
+adc
+---
+
+``nsh`` with IADC0 as ``/dev/adc0`` (``CONFIG_EFR32_IADC0``) and the ``adc``
+example (``CONFIG_EXAMPLES_ADC``) with a software trigger
+(``CONFIG_EXAMPLES_ADC_SWTRIG``). Each trigger converts six channels:
+
+=======  ==========  ==================================================
+Channel  Input       Notes
+=======  ==========  ==================================================
+0        PB0         mikroBUS AN pin (J201 pin 1), breakout pad
+                     BREAKOUT_RIGHT10; floating when nothing is connected
+1        AVDD / 4    AVDD is VMCU, about 3.3 V
+2        IOVDD / 4   IOVDD is VMCU, about 3.3 V
+3        DVDD / 4    DVDD is the DC-DC output; NuttX leaves the DC-DC in
+                     bypass, so DVDD is close to VMCU
+4        DECOUPLE    Core supply, about 1.1 V
+5        VSS         Ground
+=======  ==========  ==================================================
+
+The reference is the internal 1.21 V with a gain of 0.5x, a full scale of
+2.42 V (``CONFIG_EFR32_IADC0_REF_INTERNAL``), or AVDD
+(``CONFIG_EFR32_IADC0_REF_AVDD``), for 0 V to 3.3 V inputs. The results
+have 16 bits by default; ``CONFIG_EFR32_IADC0_RES_12BIT``,
+``CONFIG_EFR32_IADC0_RES_13BIT``, ``CONFIG_EFR32_IADC0_RES_14BIT``,
+``CONFIG_EFR32_IADC0_RES_15BIT``, ``CONFIG_EFR32_IADC0_RES_16BIT`` and
+``CONFIG_EFR32_IADC0_RES_17BIT`` choose 12 to 17 bits. With the internal
+reference and 16 bits, a result ``n`` is ``n * 2.42 V / 65536``, so the
+supplies read about 22300 and DECOUPLE about 29800.
+
+``efr32_iadc_initialize()`` takes up to eight channels. The ADC upper half
+keeps ``CONFIG_ADC_FIFOSIZE - 1`` results, so a list of ``n`` channels needs
+``CONFIG_ADC_FIFOSIZE`` of at least ``n + 1`` (the default 8 fits the six
+channels above; use 9 for eight channels). When the buffer is full, the rest
+of the scan is dropped, and ``read()`` fails once with ``EIO`` after the
+buffered results.
+
+.. code:: console
+
+   nsh> adc -n 1
 
 i2c
 ---
