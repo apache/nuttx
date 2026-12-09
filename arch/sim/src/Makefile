@@ -587,7 +587,7 @@ config.h: $(TOPDIR)/include/nuttx/config.h
 
 depend: .depend
 
-context::
+context:: $(STARTUP_OBJS)
 
 clean:
 	$(Q) if [ -e board/Makefile ]; then \
@@ -597,6 +597,7 @@ clean:
 	$(call DELFILE, nuttx.rel)
 	$(call DELFILE, nuttx-names.dat)
 	$(call DELFILE, libarch$(LIBEXT))
+	$(call DELFILE, .context)
 	$(call CLEAN)
 
 distclean:: clean

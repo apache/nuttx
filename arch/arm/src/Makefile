@@ -301,7 +301,7 @@ endif
 
 depend: .depend
 
-context::
+context:: $(STARTUP_OBJS)
 
 clean:
 ifeq ($(BOARDMAKE),y)
@@ -313,6 +313,7 @@ endif
 ifneq ($(EXTRADELFILE),)
 	$(call DELFILE, $(EXTRADELFILE))
 endif
+	$(call DELFILE, .context)
 	$(call CLEAN)
 
 distclean:: clean
