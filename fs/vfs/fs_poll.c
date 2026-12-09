@@ -345,7 +345,7 @@ int file_poll(FAR struct file *filep, FAR struct pollfd_s *fds, bool setup)
   if (inode != NULL)
     {
       /* Is a driver registered? Does it support the poll method?
-       * If not, return -ENOSYS
+       * If not, see the cases below.
        */
 
       if ((INODE_IS_DRIVER(inode) || INODE_IS_MQUEUE(inode) ||
@@ -376,11 +376,12 @@ int file_poll(FAR struct file *filep, FAR struct pollfd_s *fds, bool setup)
 
       /* Regular files (and block devices) are always readable and
        * writable. Open Group: "Regular files shall always poll TRUE for
-       * reading and writing."
+       * reading and writing."  A character driver without the poll method
+       * is too (as Linux): it does not wait for an event.
        */
 
       else if (INODE_IS_MOUNTPT(inode) || INODE_IS_BLOCK(inode) ||
-               INODE_IS_MTD(inode))
+               INODE_IS_MTD(inode) || INODE_IS_DRIVER(inode))
         {
           if (setup)
             {
@@ -426,8 +427,6 @@ int file_poll(FAR struct file *filep, FAR struct pollfd_s *fds, bool setup)
  *   EINTR  - A signal occurred before any requested event.
  *   EINVAL - The nfds value exceeds a system limit.
  *   ENOMEM - There was no space to allocate internal data structures.
- *   ENOSYS - One or more of the drivers supporting the file descriptor
- *     does not support the poll method.
  *
  ****************************************************************************/
 
