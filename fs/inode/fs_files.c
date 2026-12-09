@@ -331,6 +331,9 @@ static void fdlist_install(FAR struct fdlist *list, int fd,
 {
   FAR struct file *filep1;
   FAR struct fd *fdp1;
+#ifdef CONFIG_FS_BACKTRACE
+  FAR void *backtrace;
+#endif
   irqstate_t flags;
   int l1;
   int l2;
@@ -345,7 +348,10 @@ static void fdlist_install(FAR struct fdlist *list, int fd,
   fdp1->f_file = filep;
   file_ref(filep);
   fdp1->f_cloexec = !!(oflags & O_CLOEXEC);
-  FS_ADD_BACKTRACE(fdp1);
+#ifdef CONFIG_FS_BACKTRACE
+  backtrace = fdp1->f_backtrace;
+  fdp1->f_backtrace = NULL;
+#endif
   if (copy)
     {
 #ifdef CONFIG_FDSAN
@@ -357,6 +363,13 @@ static void fdlist_install(FAR struct fdlist *list, int fd,
     }
 
   spin_unlock_irqrestore_notrace(&list->fl_lock, flags);
+
+  /* backtrace_record() may grow its pool, so not under fl_lock */
+
+  FS_ADD_BACKTRACE(fdp1);
+#ifdef CONFIG_FS_BACKTRACE
+  backtrace_remove(backtrace);
+#endif
   file_put(filep1);
 }
 
