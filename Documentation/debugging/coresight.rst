@@ -61,18 +61,16 @@ Sinks:
 Framework and implementation
 ----------------------------
 
-The coresight framework provides a central point to represent, configure and
-manage coresight devices on a platform.  Any coresight compliant device can
-register with the framework for as long as they use the right APIs:
+The CoreSight drivers are in ``drivers/hwtracing/coresight`` and their
+headers in ``include/nuttx/hwtracing/coresight``.  They are devices of
+the :doc:`hwtracing` framework, and ``CONFIG_CORESIGHT`` selects
+``CONFIG_HWTRACING``.  Each driver has a register function that takes
+the ``struct hwtracing_desc_s`` of the device, for example:
 
-.. c:function:: int coresight_register(FAR struct coresight_dev_s *csdev, FAR const struct coresight_desc_s *desc);
-.. c:function:: void coresight_unregister(FAR struct coresight_dev_s *csdev);
+.. c:function:: FAR struct coresight_etb_dev_s *etb_register(FAR const struct hwtracing_desc_s *desc)
 
-``struct coresight_desc *desc`` describes the type of current coresight device
-and where it connects to. When all the coresight devices are registered,
-devices through the tracing stream path can be enabled by calling:
-
-.. c:function:: int coresight_enable(FAR struct coresight_dev_s *srcdev, FAR struct coresight_dev_s *destdev);
-
-The ``coresight_enable`` function will build the path through srcdev and
-destdev according the ``struct coresight_desc *desc``.
+The others are ``etm_register()``, ``etm4_register()``,
+``funnel_register()``, ``itm_register()``, ``replicator_register()``,
+``stm_register()``, ``tmc_register()`` and ``tpiu_register()``.  When
+the devices are registered, ``hwtracing_enable()`` enables the devices
+on the path from a source to a sink.

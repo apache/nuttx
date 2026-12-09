@@ -19,6 +19,8 @@ Each driver registers its devices with the framework and tells which
 devices their output ports connect to.  To trace, the user names a
 source and a sink, and the framework enables every device between them.
 
+The CoreSight drivers (see :doc:`coresight`) are hwtracing devices.
+
 Configuration
 -------------
 
