@@ -68,6 +68,12 @@
 #define EFR32_GPIO_EUSART_SCLKROUTE_OFFSET(n) (0x04a8 + 0x0020 * (n))
 #define EFR32_GPIO_EUSART_TXROUTE_OFFSET(n)   (0x04ac + 0x0020 * (n))
 
+/* Peripheral route registers (I2Cn, n = 0-1) */
+
+#define EFR32_GPIO_I2C_ROUTEEN_OFFSET(n)  (0x04e8 + 0x0010 * (n))
+#define EFR32_GPIO_I2C_SCLROUTE_OFFSET(n) (0x04ec + 0x0010 * (n))
+#define EFR32_GPIO_I2C_SDAROUTE_OFFSET(n) (0x04f0 + 0x0010 * (n))
+
 /* Peripheral route registers (TIMERn, n = 0-4; CC channel c = 0-2) */
 
 #define EFR32_GPIO_TIMER_ROUTEEN_OFFSET(n)    (0x0680 + 0x0020 * (n))
@@ -115,6 +121,12 @@
   (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_SCLKROUTE_OFFSET(n))
 #define EFR32_GPIO_EUSART_TXROUTE(n) \
   (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_TXROUTE_OFFSET(n))
+#define EFR32_GPIO_I2C_ROUTEEN(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_I2C_ROUTEEN_OFFSET(n))
+#define EFR32_GPIO_I2C_SCLROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_I2C_SCLROUTE_OFFSET(n))
+#define EFR32_GPIO_I2C_SDAROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_I2C_SDAROUTE_OFFSET(n))
 #define EFR32_GPIO_TIMER_ROUTEEN(n) \
   (EFR32_GPIO_BASE + EFR32_GPIO_TIMER_ROUTEEN_OFFSET(n))
 #define EFR32_GPIO_TIMER_CCROUTE(n, c) \
@@ -168,6 +180,11 @@
 #define GPIO_EUSART_ROUTEEN_RXPEN        (1 << 2)
 #define GPIO_EUSART_ROUTEEN_SCLKPEN      (1 << 3)
 #define GPIO_EUSART_ROUTEEN_TXPEN        (1 << 4)
+
+/* Route enable (I2Cn) */
+
+#define GPIO_I2C_ROUTEEN_SCLPEN          (1 << 0)
+#define GPIO_I2C_ROUTEEN_SDAPEN          (1 << 1)
 
 /* Route enable (USART0) */
 

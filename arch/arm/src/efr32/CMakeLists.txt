@@ -35,6 +35,10 @@ if(CONFIG_EFR32_GPIO_IRQ)
   list(APPEND SRCS efr32_gpioirq.c)
 endif()
 
+if(CONFIG_EFR32_I2C)
+  list(APPEND SRCS efr32_i2c.c)
+endif()
+
 if(CONFIG_EFR32_USART0)
   list(APPEND SRCS efr32_serial.c)
 endif()
