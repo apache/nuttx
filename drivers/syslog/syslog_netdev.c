@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <nuttx/net/net.h>
 #include <nuttx/net/netpoll.h>
 #include <nuttx/spinlock.h>
 #include <nuttx/syslog/syslog_netdev.h>
@@ -76,6 +77,7 @@ static struct syslog_netdev_s g_syslog_netdev =
 
 static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
 {
+  FAR struct net_driver_s *dev = &priv->np.lower->netdev;
   irqstate_t flags;
   int        ret;
 
@@ -89,12 +91,22 @@ static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
       return true;
     }
 
+  /* netpoll_udp_pkt_send() requires the caller to hold netdev_lock(),
+   * the same lock the upper half holds when it calls transmit().
+   */
+
+  spin_unlock_irqrestore(&priv->lock, flags);
+  netdev_lock(dev);
+
+  flags = spin_lock_irqsave(&priv->lock);
+
   /* Send IOB */
 
   ret = netpoll_udp_pkt_send(&priv->np, priv->pkt);
   if (ret < 0)
     {
       spin_unlock_irqrestore(&priv->lock, flags);
+      netdev_unlock(dev);
       return false;
     }
 
@@ -104,6 +116,7 @@ static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
   priv->next = 0;
 
   spin_unlock_irqrestore(&priv->lock, flags);
+  netdev_unlock(dev);
 
   return true;
 }
@@ -232,6 +245,17 @@ int syslog_netdev_init(FAR struct netdev_lowerhalf_s *dev)
   int                         ret;
 
   flags = spin_lock_irqsave(&priv->lock);
+
+  /* netdev_upper_ifup() calls netdev_drivers_init() on every ifup.
+   * Skip re-initialization to avoid leaking the old packet and
+   * losing buffered data.
+   */
+
+  if (priv->pkt != NULL)
+    {
+      spin_unlock_irqrestore(&priv->lock, flags);
+      return OK;
+    }
 
   /* Initialize netpoll */
 
