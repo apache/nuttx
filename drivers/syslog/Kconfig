@@ -633,7 +633,8 @@ config SYSLOG_NETDEV
 	depends on NETDEVICES && NET_NETPOLL
 	default n
 	---help---
-		Use the netdev as a SYSLOG output device
+		Use the netdev as a SYSLOG output device.  With the default
+		channel, SYSLOG_MAX_CHANNELS must be at least 2.
 
 if SYSLOG_NETDEV
 

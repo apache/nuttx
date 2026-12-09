@@ -272,7 +272,7 @@ static DEFINE_PER_CPU_BMP(struct notifier_block, g_default_channel_nb) =
                           SYSLOG_RTT_AVAILABLE)
 
 #if SYSLOG_NCHANNELS > CONFIG_SYSLOG_MAX_CHANNELS
-#  error "Maximum channel number exceeds."
+#  error "SYSLOG_MAX_CHANNELS is too small for the enabled channels; increase it (default + RAMLOG + RPMSG + netdev + RTT)."
 #endif
 
 /* This is the current syslog channel in use */
