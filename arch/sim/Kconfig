@@ -287,7 +287,7 @@ config SIM_USRSOCK_LOOP_INTERVAL
 
 config SIM_STACKSIZE_ADJUSTMENT
 	int "The adjustment of stack size for sim"
-	default 65536
+	default 1048576
 	---help---
 		The adjustment of stack size for sim. When the task is created,
 		the stack size is increased by this amount.
