@@ -42,6 +42,8 @@ config EFR32_EFR32MG24
 	default n
 	select EFR32_HAVE_EUSART0
 	select EFR32_HAVE_EUSART1
+	select EFR32_HAVE_I2C0
+	select EFR32_HAVE_I2C1
 	select EFR32_HAVE_USART0
 
 config EFR32_HAVE_EUSART0
@@ -49,6 +51,14 @@ config EFR32_HAVE_EUSART0
 	default n
 
 config EFR32_HAVE_EUSART1
+	bool
+	default n
+
+config EFR32_HAVE_I2C0
+	bool
+	default n
+
+config EFR32_HAVE_I2C1
 	bool
 	default n
 
@@ -64,6 +74,11 @@ config EFR32_EUSART_SPI
 config EFR32_EUSART_UART
 	bool
 	default n
+
+config EFR32_I2C
+	bool
+	default n
+	select ARCH_HAVE_I2CRESET
 
 menu "EFR32 Peripheral Support"
 
@@ -123,6 +138,26 @@ config EFR32_EUSART_UART_LOOPBACK
 		the TX pin instead of RX, so everything written is read back.  TX
 		still toggles on its pin.  Lets the driver be exercised with
 		nothing connected.
+
+config EFR32_I2C0
+	bool "I2C0"
+	default n
+	depends on EFR32_HAVE_I2C0 && I2C && !I2C_POLLED
+	select EFR32_I2C
+	---help---
+		I2C0 as a bus leader (master), clocked from LSPCLK (PCLK / 2).
+		The board defines the pins as GPIO_I2C0_SCL and GPIO_I2C0_SDA in
+		board.h (open drain); I2C0 reaches ports A-D.
+
+config EFR32_I2C1
+	bool "I2C1"
+	default n
+	depends on EFR32_HAVE_I2C1 && I2C && !I2C_POLLED
+	select EFR32_I2C
+	---help---
+		I2C1 as a bus leader (master), clocked from PCLK.  The board
+		defines the pins as GPIO_I2C1_SCL and GPIO_I2C1_SDA in board.h
+		(open drain); I2C1 reaches ports C and D only.
 
 config EFR32_USART0
 	bool "USART0"
