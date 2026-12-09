@@ -77,7 +77,10 @@ TIMER      Yes     PWM on TIMER0-4, up to 3 channels each; no capture, no
                    microseconds. The system tick is the SysTick
 LETIMER    No
 SYSRTC     No
-IADC       No
+IADC       Yes     Normal mode, scan of up to 8 channels started by
+                   ANIOC_TRIGGER; internal 1.21 V or AVDD reference, 12 to
+                   17 bits; factory calibration applied. No timer or PRS
+                   trigger, no DMA, no window compare
 LDMA       No
 MSC        No      Flash wait states only, no programming
 WDOG       Yes     WDOG0, WDOG1 from the 1 kHz ULFRCO, 9 ms to 262 s; no
