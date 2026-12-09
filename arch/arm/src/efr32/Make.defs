@@ -41,6 +41,10 @@ ifeq ($(CONFIG_EFR32_I2C),y)
 CHIP_CSRCS += efr32_i2c.c
 endif
 
+ifeq ($(CONFIG_EFR32_IADC0),y)
+CHIP_CSRCS += efr32_iadc.c
+endif
+
 ifeq ($(CONFIG_EFR32_USART0),y)
 CHIP_CSRCS += efr32_serial.c
 endif
