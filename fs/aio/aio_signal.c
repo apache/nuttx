@@ -34,6 +34,7 @@
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/arch.h>
 #include <nuttx/signal.h>
 
 #include "aio/aio.h"
@@ -48,27 +49,36 @@
  * Name: aio_signal
  *
  * Description:
- *   Signal the client that an I/O has completed.
+ *   Publish the final result of an I/O and signal the client that it has
+ *   completed.
  *
  * Input Parameters:
  *   pid    - ID of the task to signal
  *   aiocbp - Pointer to the asynchronous I/O state structure that includes
  *            information about how to signal the client
+ *   result - The final result of the I/O, stored into aiocbp->aio_result
  *
  * Returned Value:
  *   Zero (OK) if the client was successfully signalled.  Otherwise, a
  *   negated errno value is returned.
  *
  * Assumptions:
- *   This function runs only in the context of the worker thread.  The
- *   aiocbp is owned by the submitter and may become invalid once the
- *   submitter is woken, so lio_link must be unlinked before any
- *   notification that can wake it.
+ *   The aiocbp is owned by the submitter.  The submitter may decide that
+ *   the I/O has completed just by polling aio_result (aio_error(),
+ *   aio_suspend(), lio_listio() all do), and may then call aio_return()
+ *   and free or reuse the aiocb without waiting for any notification.  So
+ *   once aio_result leaves -EINPROGRESS this function must not dereference
+ *   aiocbp again.  Callers must not store aio_result themselves; they pass
+ *   the result here instead.
  *
  ****************************************************************************/
 
-int aio_signal(pid_t pid, FAR struct aiocb *aiocbp)
+int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
 {
+  FAR struct sigwork_s *lio_work;
+  FAR struct sigwork_s *work;
+  struct sigevent lio_event;
+  struct sigevent event;
   union sigval value;
   int status;
   int ret;
@@ -78,14 +88,14 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp)
 
   ret = OK; /* Assume success */
 
-  /* Unlink from the lio_listio batch before anything that can wake the
-   * submitter: aiocbp usually lives on the submitter's stack, and once
-   * woken the submitter may return and invalidate it before we get a
-   * chance to touch lio_link.  Even the in-list check needs the lock:
-   * completing a neighboring batch entry updates lio_link.prev under it.
-   * The batch-completion notification stays at its original position
-   * (after the poll signal) so the per-request -> poll -> batch
-   * notification order is unchanged.
+  /* Finish every access to *aiocbp before the result is published.
+   *
+   * Unlink from the lio_listio batch first.  list_delete() also updates
+   * the neighboring batch entries, which are other aiocbs of the same
+   * batch: because an entry leaves the list before its result is
+   * published, every entry still on the list is still in progress and
+   * thus still valid.  Even the in-list check needs the lock: completing a
+   * neighboring batch entry updates lio_link.prev under it.
    */
 
   aio_lock();
@@ -97,10 +107,32 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp)
 
   aio_unlock();
 
+  /* Copy what the notifications need.  nxsig_notification() reads the
+   * sigevent only during the call, so local copies are enough.  The
+   * sigwork addresses and the SIGPOLL value are computed here as plain
+   * pointer values and are not dereferenced for SIGEV_NONE/SIGEV_SIGNAL.
+   */
+
+  event           = aiocbp->aio_sigevent;
+  work            = &aiocbp->aio_sigwork;
+  lio_event       = aiocbp->lio_sigevent;
+  lio_work        = &aiocbp->lio_sigwork;
+  value.sival_ptr = aiocbp;
+
+  /* Publish the result.  The barrier keeps the accesses above from being
+   * reordered after this store.  The result must be visible before any
+   * notification below: a client woken by SIGPOLL rechecks aio_result and
+   * would otherwise wait again for a signal it has already consumed.
+   *
+   * From here on, aiocbp must not be dereferenced.
+   */
+
+  SMP_MB();
+  aiocbp->aio_result = result;
+
   /* Signal the client */
 
-  status = nxsig_notification(pid, &aiocbp->aio_sigevent,
-                              SI_ASYNCIO, &aiocbp->aio_sigwork);
+  status = nxsig_notification(pid, &event, SI_ASYNCIO, work);
   if (status < 0)
     {
       ferr("ERROR: nxsig_notification failed: %d\n", status);
@@ -114,7 +146,6 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp)
    * on sig_suspend();
    */
 
-  value.sival_ptr = aiocbp;
   status = nxsig_queue(pid, SIGPOLL, value);
   if (status < 0)
     {
@@ -131,8 +162,7 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp)
 
   if (last)
     {
-      status = nxsig_notification(pid, &aiocbp->lio_sigevent, SI_ASYNCIO,
-                                  &aiocbp->lio_sigwork);
+      status = nxsig_notification(pid, &lio_event, SI_ASYNCIO, lio_work);
       if (status < 0)
         {
           ferr("ERROR: nxsig_notification failed: %d\n", status);

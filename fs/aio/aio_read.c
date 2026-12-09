@@ -111,11 +111,11 @@ static void aio_read_worker(FAR void *arg)
     }
 #endif
 
-  aiocbp->aio_result = nread;
+  /* Publish the result and signal the client.  aiocbp must not be
+   * dereferenced after this call.
+   */
 
-  /* Signal the client */
-
-  aio_signal(pid, aiocbp);
+  aio_signal(pid, aiocbp, nread);
   aioc_decant(aioc);
 
 #ifdef CONFIG_PRIORITY_INHERITANCE

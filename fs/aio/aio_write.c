@@ -90,7 +90,7 @@ static void aio_write_worker(FAR void *arg)
   if (oflags < 0)
     {
       ferr("ERROR: file_fcntl failed: %d\n", oflags);
-      aiocbp->aio_result = oflags;
+      nwritten = oflags;
       goto errout;
     }
 
@@ -128,15 +128,13 @@ static void aio_write_worker(FAR void *arg)
       ferr("ERROR: write/pwrite/send failed: %zd\n", nwritten);
     }
 
-  /* Save the result of the write */
-
-  aiocbp->aio_result = nwritten;
-
 errout:
 
-  /* Signal the client */
+  /* Publish the result and signal the client.  aiocbp must not be
+   * dereferenced after this call.
+   */
 
-  aio_signal(pid, aiocbp);
+  aio_signal(pid, aiocbp, nwritten);
   aioc_decant(aioc);
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
