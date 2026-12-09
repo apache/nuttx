@@ -153,4 +153,21 @@
 #define GPIO_EUSART1_RX   (GPIO_PORTC | GPIO_PIN(2) | GPIO_INPUT_PULLUP)
 #endif
 
+/* I2C0 is the mikroBUS socket bus: SCL on PB4 and SDA on PB5 (J202 pins
+ * 5 and 6, also breakout pads 6 and 5).  I2C1 is the Qwiic connector bus:
+ * SCL on PC4 and SDA on PC5.  The two buses are separate, and the board
+ * has no pull-up resistors on them: the pins are open drain with the
+ * internal pull-up (about 44 kOhm), which only keeps an empty bus idle.
+ * Connected devices need external pull-ups, usually on the add-on board.
+ */
+
+#define GPIO_I2C0_SCL   (GPIO_PORTB | GPIO_PIN(4) | GPIO_WIREDAND_PULLUP | \
+                         GPIO_OUTPUT_SET)
+#define GPIO_I2C0_SDA   (GPIO_PORTB | GPIO_PIN(5) | GPIO_WIREDAND_PULLUP | \
+                         GPIO_OUTPUT_SET)
+#define GPIO_I2C1_SCL   (GPIO_PORTC | GPIO_PIN(4) | GPIO_WIREDAND_PULLUP | \
+                         GPIO_OUTPUT_SET)
+#define GPIO_I2C1_SDA   (GPIO_PORTC | GPIO_PIN(5) | GPIO_WIREDAND_PULLUP | \
+                         GPIO_OUTPUT_SET)
+
 #endif /* __BOARDS_ARM_EFR32_XG24_EK2703A_INCLUDE_BOARD_H */
