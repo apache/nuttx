@@ -51,8 +51,10 @@ Not Supported
 =============
 
 DMA, I2S, the ATA controller, USB, the click wheel interface, the
-power management unit, the piezo speaker and the display have no driver. The
-register maps of the blocks that the port does not use are not defined.
+power management unit, the piezo speaker and the LCD interface have no driver.
+The register maps of the blocks that the port does not use are not defined.
+The iPod Video does not use the LCD interface: its panel is behind a Broadcom
+BCM2722 video co-processor, which the LCD driver of the board drives.
 
 The common ARM7TDMI code selects ``CONFIG_ARCH_DCACHE`` and
 ``CONFIG_ARCH_ICACHE``. Their operations in ``arm_cache.S`` use CP15
