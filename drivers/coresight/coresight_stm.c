@@ -363,7 +363,7 @@ int stm_set_channel_options(FAR struct coresight_stm_dev_s *stmdev,
         break;
 
       default:
-       return -EINVAL;
+        return -EINVAL;
     }
 
   return 0;

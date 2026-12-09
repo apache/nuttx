@@ -48,18 +48,18 @@ static enum tmc_mem_intf_width_e tmc_etf_get_memwidth(uint32_t devid)
   /* Indicate the minimum alignment for RRR/RURP/RWP/DBA etc registers. */
 
   switch (BMVAL(devid, 8, 10))
-  {
-    case 0x2:
-      return TMC_MEM_INTF_WIDTH_32BITS;
-    case 0x3:
-      return TMC_MEM_INTF_WIDTH_64BITS;
-    case 0x4:
-      return TMC_MEM_INTF_WIDTH_128BITS;
-    case 0x5:
-      return TMC_MEM_INTF_WIDTH_256BITS;
-    default:
-      return 0;
-  }
+    {
+      case 0x2:
+        return TMC_MEM_INTF_WIDTH_32BITS;
+      case 0x3:
+        return TMC_MEM_INTF_WIDTH_64BITS;
+      case 0x4:
+        return TMC_MEM_INTF_WIDTH_128BITS;
+      case 0x5:
+        return TMC_MEM_INTF_WIDTH_256BITS;
+      default:
+        return 0;
+    }
 }
 
 /****************************************************************************
@@ -73,18 +73,18 @@ static enum tmc_mem_intf_width_e tmc_etr_get_memwidth(uint32_t devid)
   /* Indicate the minimum alignment for RRR/RURP/RWP/DBA etc registers. */
 
   switch (val)
-  {
-    case 0x5:
-      return TMC_MEM_INTF_WIDTH_32BITS;
-    case 0x6:
-      return TMC_MEM_INTF_WIDTH_64BITS;
-    case 0x7:
-      return TMC_MEM_INTF_WIDTH_128BITS;
-    case 0x8:
-      return TMC_MEM_INTF_WIDTH_256BITS;
-    default:
-      return 0;
-  }
+    {
+      case 0x5:
+        return TMC_MEM_INTF_WIDTH_32BITS;
+      case 0x6:
+        return TMC_MEM_INTF_WIDTH_64BITS;
+      case 0x7:
+        return TMC_MEM_INTF_WIDTH_128BITS;
+      case 0x8:
+        return TMC_MEM_INTF_WIDTH_256BITS;
+      default:
+        return 0;
+    }
 }
 
 /****************************************************************************
