@@ -87,16 +87,13 @@ static void aio_fsync_worker(FAR void *arg)
   if (ret < 0)
     {
       ferr("ERROR: file_fsync failed: %d\n", ret);
-      aiocbp->aio_result = ret;
-    }
-  else
-    {
-      aiocbp->aio_result = OK;
     }
 
-  /* Signal the client */
+  /* Publish the result and signal the client.  aiocbp must not be
+   * dereferenced after this call.
+   */
 
-  aio_signal(pid, aiocbp);
+  aio_signal(pid, aiocbp, ret < 0 ? ret : OK);
   aioc_decant(aioc);
 
 #if defined(CONFIG_PRIORITY_INHERITANCE) && defined(CONFIG_SCHED_LPWORK)

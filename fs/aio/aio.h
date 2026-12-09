@@ -226,12 +226,15 @@ int aio_queue(FAR struct aio_container_s *aioc, worker_t worker);
  * Name: aio_signal
  *
  * Description:
- *   Signal the client that an I/O has completed.
+ *   Publish the final result of an I/O and signal the client that it has
+ *   completed.  aiocbp must not be dereferenced by the caller after this
+ *   call.
  *
  * Input Parameters:
  *   pid    - ID of the task to signal
  *   aiocbp - Pointer to the asynchronous I/O state structure that includes
  *            information about how to signal the client
+ *   result - The final result of the I/O, stored into aiocbp->aio_result
  *
  * Returned Value:
  *   Zero (OK) if the client was successfully signalled.  Otherwise, a
@@ -239,7 +242,7 @@ int aio_queue(FAR struct aio_container_s *aioc, worker_t worker);
  *
  ****************************************************************************/
 
-int aio_signal(pid_t pid, FAR struct aiocb *aiocbp);
+int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result);
 
 int aio_read_internal(FAR struct aiocb *aiocbp);
 int aio_write_internal(FAR struct aiocb *aiocbp);
