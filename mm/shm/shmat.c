@@ -286,7 +286,7 @@ FAR void *shmat(int shmid, FAR const void *shmaddr, int shmflg)
   if (ret < 0)
     {
       shmerr("ERROR: mm_map_add() failed\n");
-      goto errout_with_vaddr;
+      goto errout_with_shmat;
     }
 
   /* Increment the count of processes attached to this region */
@@ -305,6 +305,9 @@ FAR void *shmat(int shmid, FAR const void *shmaddr, int shmflg)
 
   nxmutex_unlock(&region->sr_lock);
   return vaddr;
+
+errout_with_shmat:
+  up_shmdt((uintptr_t)vaddr, npages);
 
 errout_with_vaddr:
   vm_release_region(get_group_mm(group), vaddr, region->sr_ds.shm_segsz);
