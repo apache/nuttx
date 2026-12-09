@@ -29,6 +29,10 @@ ifeq ($(CONFIG_EFR32_EUSART_SPI),y)
 CHIP_CSRCS += efr32_spi.c
 endif
 
+ifeq ($(CONFIG_EFR32_EUSART_UART),y)
+CHIP_CSRCS += efr32_eusart_serial.c
+endif
+
 ifeq ($(CONFIG_EFR32_GPIO_IRQ),y)
 CHIP_CSRCS += efr32_gpioirq.c
 endif

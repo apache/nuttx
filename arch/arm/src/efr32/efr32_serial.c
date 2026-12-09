@@ -47,6 +47,7 @@
 #include "arm_internal.h"
 #include "chip.h"
 #include "efr32_config.h"
+#include "efr32_eusart_serial.h"
 #include "efr32_lowputc.h"
 #include "hardware/efr32_usart.h"
 
@@ -627,6 +628,10 @@ void arm_serialinit(void)
 
 #ifdef TTYS0_DEV
   uart_register("/dev/ttyS0", &TTYS0_DEV);
+#endif
+
+#ifdef CONFIG_EFR32_EUSART_UART
+  efr32_eusart_serialinit();
 #endif
 }
 
