@@ -225,6 +225,16 @@ int efr32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_EFR32_IADC0
+  /* Register IADC0 as /dev/adc0 */
+
+  ret = efr32_adc_setup();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "efr32_adc_setup() failed: %d\n", ret);
+    }
+#endif
+
   UNUSED(ret);
   return OK;
 }

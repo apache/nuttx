@@ -42,4 +42,8 @@ ifeq ($(CONFIG_EFR32_EUSART1_ISSPI),y)
 CSRCS += efr32_spi.c
 endif
 
+ifeq ($(CONFIG_EFR32_IADC0),y)
+CSRCS += efr32_adc.c
+endif
+
 include $(TOPDIR)/boards/Board.mk
