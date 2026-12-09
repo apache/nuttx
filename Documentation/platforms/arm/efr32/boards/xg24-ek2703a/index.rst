@@ -26,8 +26,7 @@ Features
 * mikroBUS socket, Qwiic connector and 20 breakout pads
 * Powered from the USB Type-C connector
 
-NuttX does not support the radio, the I2C pins of the mikroBUS socket or
-the Qwiic connector (I2C) yet.
+NuttX does not support the radio yet.
 
 Buttons and LEDs
 ================
@@ -74,10 +73,14 @@ PA8      VCOM_RTS    Not used
 PA9      VCOM_CTS    Not used
 PB2      BTN0
 PB3      BTN1
+PB4      I2C0_SCL    mikroBUS SCL (J202 pin 5)
+PB5      I2C0_SDA    mikroBUS SDA (J202 pin 6)
 PC0      SPI_CS      mikroBUS CS (J201 pin 3), GPIO
 PC1      SPI_SCK     mikroBUS SCK (J201 pin 4), EUSART1
 PC2      SPI_MISO    mikroBUS MISO (J201 pin 5), EUSART1
 PC3      SPI_MOSI    mikroBUS MOSI (J201 pin 6), EUSART1
+PC4      I2C1_SCL    Qwiic SCL
+PC5      I2C1_SDA    Qwiic SDA
 PD4      UART_TX     mikroBUS TX (J202 pin 4), EUSART1
 PD5      UART_RX     mikroBUS RX (J202 pin 3), EUSART1
 =======  ==========  ==================================
@@ -121,6 +124,22 @@ a fractional divider: 115200 baud is within 0.02 %, and the rate can go up
 to 4.875 Mbaud. ``CONFIG_EFR32_EUSART_UART_LOOPBACK`` connects the receiver
 to TX inside the EUSART, so everything written is read back; it is meant
 for testing the driver with nothing connected.
+
+I2C Buses
+=========
+
+The kit has two separate I2C buses: I2C0 on the mikroBUS socket (PB4 SCL,
+PB5 SDA, also breakout pads 6 and 5) and I2C1 on the Qwiic connector (PC4
+SCL, PC5 SDA). The kit user guide says that the Qwiic connector shares the
+mikroBUS I2C signals; the schematic shows two buses. They are enabled with
+``CONFIG_EFR32_I2C0`` and ``CONFIG_EFR32_I2C1`` and registered as
+``/dev/i2c0`` and ``/dev/i2c1`` with ``CONFIG_I2C_DRIVER``.
+
+There is no I2C device and no pull-up resistor on the board. The pins are
+open drain with the internal pull-up (about 44 kOhm), which only keeps an
+empty bus idle. Connected devices need external pull-ups, which add-on boards
+(Qwiic, mikroBUS click) usually have. I2C0 runs from LSPCLK (19.5 MHz) and
+reaches 400 kHz; I2C1 runs from PCLK (39 MHz) and reaches 1 MHz.
 
 Power Supply
 ============
@@ -170,6 +189,20 @@ ostest
 ------
 
 ``nsh`` with :doc:`ostest </applications/testing/ostest/index>`.
+
+i2c
+---
+
+``nsh`` with I2C0 and I2C1 as ``/dev/i2c0`` (mikroBUS) and ``/dev/i2c1``
+(Qwiic), bus recovery (``CONFIG_I2C_RESET``) and the
+:doc:`I2C tool </applications/system/i2c/index>`
+(``CONFIG_SYSTEM_I2CTOOL``) at 100 kHz by default. For example, to scan
+the Qwiic bus and read register 0xd0 of a device at address 0x77:
+
+.. code:: console
+
+   nsh> i2c dev -b 1 03 77
+   nsh> i2c get -b 1 -a 77 -r d0
 
 pwm
 ---
