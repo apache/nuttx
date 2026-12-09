@@ -230,9 +230,10 @@ cpu_boot:
 switch_el:
     switch_el x0, 3f, 2f, 1f
 3:
+#ifdef CONFIG_ARM64_HAVE_EL3
     PRINT(switch_el3, "- Boot from EL3\r\n")
 
-#if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
+#  if CONFIG_ARCH_ARM64_EXCEPTION_LEVEL == 3
     /* EL3 init */
 
     bl    arm64_boot_elx_init
@@ -243,10 +244,11 @@ switch_el:
 
     mov   sp, x24
     b     jump_to_c_entry
-#else
+#  else
     adr   x0, 2f
     bl    arm64_boot_elx_downgrade
     eret
+#  endif
 #endif
 2:
     PRINT(switch_el2, "- Boot from EL2\r\n")
@@ -300,6 +302,7 @@ __reset_prep_c:
 
     switch_el x0, 3f, 2f, 1f
 3:
+#ifdef CONFIG_ARM64_HAVE_EL3
     /* Reinitialize SCTLR from scratch in EL3 */
 
     ldr   w0, =(SCTLR_EL3_RES1 | SCTLR_SA_BIT)
@@ -309,6 +312,7 @@ __reset_prep_c:
 
     msr   sp_el1, x24
     b     out
+#endif
 2:
     /* Disable alignment fault checking */
 
