@@ -330,6 +330,7 @@ static int etm_timeout(FAR struct coresight_etm_dev_s *etmdev,
   for (i = CONFIG_CORESIGHT_TIMEOUT; i > 0; i--)
     {
       uint32_t value = etm_read_reg(etmdev, off);
+
       if ((value & mask) == val)
         {
           return 0;
