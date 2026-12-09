@@ -475,6 +475,7 @@ static int hwtracing_build_path(FAR struct hwtracing_dev_s *srcdev,
   for (i = 0; i < srcdev->outport_num; i++)
     {
       struct hwtracing_dev_s *htdev = srcdev->outconns[i].destdev;
+
       if (htdev && hwtracing_build_path(htdev, destdev, path) == 0)
         {
           found = true;
@@ -537,11 +538,12 @@ static void hwtracing_disable_dev(FAR struct hwtracing_node_s *node)
             list_prev_entry(node, struct hwtracing_node_s, link);
           FAR struct hwtracing_node_s *next =
             list_next_entry(node, struct hwtracing_node_s, link);
+
           hwtracing_disable_link(node->htdev, prev->htdev, next->htdev);
         }
         break;
 
-      /* We skip the first node in the path assuming that it is the source，
+      /* We skip the first node in the path assuming that it is the source,
        * and it will be disabled in hwtracing_disable. So we don't expect a
        * source device in the middle of a path.
        */
@@ -623,23 +625,23 @@ static int hwtracing_init_path(FAR struct list_node *path)
                 ret = node->htdev->ops->sink_ops->init(node->htdev);
                 if (ret < 0)
                   {
-                    hterr("enalbe sink: %s failed ret: %d\n",
+                    hterr("enable sink: %s failed ret: %d\n",
                     node->htdev->name, ret);
                     return ret;
                   }
               }
-              break;
+            break;
           case HWTRACING_DEV_TYPE_LINK:
             if (node->htdev->ops->link_ops->init != NULL)
-            {
-              ret = node->htdev->ops->link_ops->init(node->htdev);
-              if (ret < 0)
-                {
-                  hterr("enalbe link: %s failed ret: %d\n",
-                        node->htdev->name, ret);
-                  goto err;
-                }
-            }
+              {
+                ret = node->htdev->ops->link_ops->init(node->htdev);
+                if (ret < 0)
+                  {
+                    hterr("enable link: %s failed ret: %d\n",
+                          node->htdev->name, ret);
+                    goto err;
+                  }
+              }
             break;
           /* Source device will be enabled in hwtracing_enable or
            * perf start function.
@@ -651,7 +653,7 @@ static int hwtracing_init_path(FAR struct list_node *path)
                 ret = node->htdev->ops->source_ops->init(node->htdev);
                 if (ret < 0)
                   {
-                    hterr("enalbe link: %s failed ret: %d\n",
+                    hterr("enable link: %s failed ret: %d\n",
                     node->htdev->name, ret);
                     goto err;
                   }
@@ -661,7 +663,7 @@ static int hwtracing_init_path(FAR struct list_node *path)
             hterr("invalid hwtracing device type through the path\n");
             DEBUGASSERT(0);
             goto err;
-      }
+        }
     }
 
   return ret;
@@ -702,7 +704,7 @@ static int hwtracing_enable_path(FAR struct list_node *path)
             ret = hwtracing_enable_sink(node->htdev);
             if (ret < 0)
               {
-                hterr("enalbe sink: %s failed ret: %d\n",
+                hterr("enable sink: %s failed ret: %d\n",
                       node->htdev->name, ret);
                 return ret;
               }
@@ -714,11 +716,12 @@ static int hwtracing_enable_path(FAR struct list_node *path)
                 list_prev_entry(node, struct hwtracing_node_s, link);
               FAR struct hwtracing_node_s *next =
                 list_next_entry(node, struct hwtracing_node_s, link);
+
               ret = hwtracing_enable_link(node->htdev, prev->htdev,
                                           next->htdev);
               if (ret < 0)
                 {
-                  hterr("enalbe link: %s failed ret: %d\n",
+                  hterr("enable link: %s failed ret: %d\n",
                         node->htdev->name, ret);
                   goto err;
                 }
@@ -736,7 +739,7 @@ static int hwtracing_enable_path(FAR struct list_node *path)
             hterr("invalid hwtracing device type through the path\n");
             DEBUGASSERT(0);
             goto err;
-      }
+        }
     }
 
   return ret;
@@ -849,6 +852,7 @@ int hwtracing_register(FAR struct hwtracing_dev_s *htdev,
       for (i = 0; i < tempdev->outport_num; i++)
         {
           FAR struct hwtracing_connect_s *conn = &tempdev->outconns[i];
+
           if (strcmp(conn->destname, htdev->name) == 0)
             {
               conn->destdev = htdev;
@@ -858,6 +862,7 @@ int hwtracing_register(FAR struct hwtracing_dev_s *htdev,
       for (i = 0; i < htdev->outport_num; i++)
         {
           FAR struct hwtracing_connect_s *conn = &htdev->outconns[i];
+
           if (strcmp(conn->destname, tempdev->name) == 0)
             {
               conn->destdev = tempdev;
@@ -899,6 +904,7 @@ void hwtracing_unregister(FAR struct hwtracing_dev_s *htdev)
       for (i = 0; i < tempdev->outport_num; i++)
         {
           FAR struct hwtracing_connect_s *conn = &tempdev->outconns[i];
+
           if (conn->destdev == htdev)
             {
               conn->destdev = NULL;
@@ -1073,6 +1079,7 @@ int hwtracing_timeout(uint32_t val, uint32_t mask, uintptr_t addr)
   for (i = CONFIG_HWTRACING_TIMEOUT; i > 0; i--)
     {
       uint32_t value = hwtracing_get32(addr);
+
       if ((value & mask) == val)
         {
           return 0;
