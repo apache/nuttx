@@ -357,8 +357,14 @@ static void sensor_rpmsg_advsub(FAR struct sensor_rpmsg_dev_s *dev,
                        node)
     {
       FAR struct sensor_rpmsg_proxy_s *proxy = NULL;
+      FAR struct rpmsg_device *rdev = sre->ept.rdev;
+      bool running;
       bool find = false;
       bool adv = false;
+
+      /* rdev is cleared on unregister before release_cb unlinks the sre */
+
+      running = rdev != NULL && rpmsg_is_running(rdev);
 
       if (command == SENSOR_RPMSG_SUBSCRIBE ||
           command == SENSOR_RPMSG_UNSUBSCRIBE)
@@ -401,7 +407,7 @@ static void sensor_rpmsg_advsub(FAR struct sensor_rpmsg_dev_s *dev,
        * target core is in a sleep state to prevent unnecessary wakeups.
        */
 
-      if (adv || rpmsg_is_running(sre->ept.rdev) || (find && proxy->wakeup))
+      if (adv || running || (find && proxy->wakeup))
         {
           sensor_rpmsg_advsub_one(dev, &sre->ept, command);
         }
@@ -410,8 +416,7 @@ static void sensor_rpmsg_advsub(FAR struct sensor_rpmsg_dev_s *dev,
           sninfo("INFO: advsub:%d %s ignore broadcast to %s, "
                  "as %d, %d, %d\n",
                  command, dev->path, rpmsg_get_cpuname(sre->ept.rdev),
-                 find, proxy ? proxy->wakeup : 0,
-                 rpmsg_is_running(sre->ept.rdev));
+                 find, proxy ? proxy->wakeup : 0, running);
         }
     }
 
@@ -1074,6 +1079,7 @@ static void sensor_rpmsg_push_event_one(FAR struct sensor_rpmsg_dev_s *dev,
 {
   FAR struct sensor_rpmsg_cell_s *cell;
   FAR struct sensor_rpmsg_ept_s *sre;
+  FAR struct rpmsg_device *rdev;
   FAR struct sensor_rpmsg_data_s *msg;
   struct sensor_ustate_s state;
   uint64_t now;
@@ -1085,7 +1091,8 @@ static void sensor_rpmsg_push_event_one(FAR struct sensor_rpmsg_dev_s *dev,
    */
 
   sre = container_of(stub->ept, struct sensor_rpmsg_ept_s, ept);
-  if (!stub->wakeup && !rpmsg_is_running(sre->ept.rdev))
+  rdev = sre->ept.rdev;
+  if (!stub->wakeup && (rdev == NULL || !rpmsg_is_running(rdev)))
     {
       return;
     }
