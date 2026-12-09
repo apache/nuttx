@@ -84,10 +84,17 @@ SECTIONS
   _etext = .; /* End_1 of .text */
   _sztext = _etext - _stext;
 
+#ifdef CONFIG_ARCH_USE_TEXT_HEAP
+  /* Executable heap for dynamically loaded code (qemu_textheap.c).  Only
+   * reserved when that heap is built, so other images do not carry 1MB of
+   * unused space.
+   */
+
   _sload = .;
   . += 1048576;
   _eload = .;
   _szload = _eload - _sload;
+#endif
 
   . = ALIGN(4096);
   .rodata : {
