@@ -63,7 +63,7 @@ int settimeofday(FAR const struct timeval *tv, FAR const struct timezone *tz)
   UNUSED(tz);
 
 #ifdef CONFIG_DEBUG_FEATURES
-  if (!tv || tv->tv_usec >= USEC_PER_SEC)
+  if (!tv || !clock_timeval_validate(tv))
     {
       set_errno(EINVAL);
       return ERROR;
