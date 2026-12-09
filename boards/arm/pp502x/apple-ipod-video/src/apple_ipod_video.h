@@ -66,6 +66,21 @@ int pp502x_dev_gpio_init(void);
 int pp502x_pwm_setup(void);
 #endif
 
+/****************************************************************************
+ * Name: pp502x_tone_setup
+ *
+ * Description:
+ *   Register the tone generator of the piezo speaker as /dev/tone0.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_AUDIO_TONE
+int pp502x_tone_setup(void);
+#endif
+
 #endif /* __ASSEMBLY__ */
 
 #endif /* __BOARDS_ARM_PP502X_APPLE_IPOD_VIDEO_SRC_APPLE_IPOD_VIDEO_H */
