@@ -60,4 +60,8 @@ if(CONFIG_PP502X_PWM)
   list(APPEND SRCS pp502x_pwm.c)
 endif()
 
+if(CONFIG_PP502X_ONESHOT)
+  list(APPEND SRCS pp502x_oneshot.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS} ../arm/arm_nommuhead.S)

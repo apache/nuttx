@@ -50,3 +50,7 @@ endif
 ifeq ($(CONFIG_PP502X_PWM),y)
 CHIP_CSRCS += pp502x_pwm.c
 endif
+
+ifeq ($(CONFIG_PP502X_ONESHOT),y)
+CHIP_CSRCS += pp502x_oneshot.c
+endif
