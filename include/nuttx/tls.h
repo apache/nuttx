@@ -33,6 +33,7 @@
 #include <pwd.h>
 #include <grp.h>
 #include <shadow.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -249,6 +250,7 @@ struct task_info_s
   struct list_node      ta_atfork; /* Holds the pthread_atfork_s list */
 #endif
   pid_t ta_pid; /* Process ID */
+  char ta_hostname[HOST_NAME_MAX + 1];
 #ifndef CONFIG_DISABLE_ENVIRON
   /* Environment variables **************************************************/
 
