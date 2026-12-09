@@ -57,8 +57,8 @@ static const struct note_driver_ops_s g_noteitm_ops =
 struct noteitm_s g_noteitm =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "itm",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTERTT_FILTER_DEFAULT_MODE,

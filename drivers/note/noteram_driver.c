@@ -199,8 +199,8 @@ static const struct note_driver_ops_s g_noteram_ops =
 DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "ram",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
@@ -1718,8 +1718,9 @@ noteram_initialize_with_buffer(FAR const char *devname,
       memcpy(drv + 1, devname, len);
     }
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.name = (FAR const char *)(drv + 1);
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   drv->driver.filter.mode.type_mask =
     CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
 

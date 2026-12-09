@@ -67,8 +67,8 @@ static const struct note_driver_ops_s g_notestream_ops =
 struct notestream_driver_s g_notestream_lowerout =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "lowerout",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTELOWEROUT_FILTER_DEFAULT_MODE,

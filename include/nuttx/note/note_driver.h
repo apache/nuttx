@@ -415,8 +415,8 @@ struct note_filter_s
 
 struct note_driver_s
 {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   FAR const char *name;
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   struct note_filter_s filter;
 #endif
   FAR const struct note_driver_ops_s *ops;

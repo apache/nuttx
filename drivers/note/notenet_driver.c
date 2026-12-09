@@ -83,8 +83,8 @@ static const struct note_driver_ops_s g_notenetdev_ops =
 struct notenet_driver_s g_notenet =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "net",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,

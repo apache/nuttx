@@ -81,8 +81,8 @@ static const struct note_driver_ops_s g_noterpmsg_ops =
 struct noterpmsg_driver_s g_noterpmsg_driver =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "rpmsg",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,

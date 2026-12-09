@@ -188,8 +188,8 @@ static_assert(
 struct notesnap_s g_notesnap =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "snap",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,

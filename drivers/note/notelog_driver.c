@@ -110,8 +110,8 @@ static const struct note_driver_ops_s g_notelog_ops =
 
 struct note_driver_s g_notelog_driver =
 {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "log",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTELOG_FILTER_DEFAULT_MODE,

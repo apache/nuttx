@@ -378,7 +378,6 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
 #endif
         }
         break;
-#endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
       case NOTE_GETSYSCALLFILTER:
@@ -459,6 +458,8 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         }
         break;
 #endif
+
+#endif /* CONFIG_SCHED_INSTRUMENTATION_FILTER */
 
       default:
         ret = -ENOTTY;

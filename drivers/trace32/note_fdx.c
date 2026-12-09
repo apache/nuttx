@@ -97,8 +97,8 @@ static const struct note_driver_ops_s g_notefdx_ops =
 struct notefdx_s g_notefdx =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "fdx",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTET32FDX_FILTER_DEFAULT_MODE,

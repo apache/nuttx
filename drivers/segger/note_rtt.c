@@ -57,8 +57,8 @@ static const struct note_driver_ops_s g_notertt_ops =
 struct notertt_s g_notertt =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "rtt",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTERTT_FILTER_DEFAULT_MODE,
