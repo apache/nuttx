@@ -923,6 +923,13 @@ static const char *g_white_files[] =
   "phy62xx/irq.c",
 
   /* Skip Mixed case
+   * arch/arm/src/phy62xx/mcu_phy_bumbee.h:163:2: error: Mixed case identifier
+   * found
+   */
+
+  "phy62xx/mcu_phy_bumbee.h",
+
+  /* Skip Mixed case
    * arch/arm/src/phy62xx/phyplus_wdt.c:61:28: error: Mixed case identifier found
    */
 
