@@ -26,6 +26,8 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
+
 #include <nuttx/net/net.h>
 #include <nuttx/net/netpoll.h>
 #include <nuttx/spinlock.h>
@@ -175,8 +177,11 @@ ssize_t syslog_netdev_write(FAR syslog_channel_t *channel,
   FAR struct syslog_netdev_s *priv   = &g_syslog_netdev;
   clock_t                     delay  = SYSLOG_NETDEV_WORK_DELAY;
   size_t                      maxlen = netpoll_get_maxlen(&priv->np);
+  size_t                      nwritten = 0;
   size_t                      space;
+  size_t                      len;
   irqstate_t                  flags;
+  bool                        sent;
 
   flags = spin_lock_irqsave(&priv->lock);
 
@@ -188,23 +193,40 @@ ssize_t syslog_netdev_write(FAR syslog_channel_t *channel,
       return buflen;
     }
 
-try:
-  if (priv->next + buflen > maxlen)
+  while (priv->pkt != NULL && nwritten < buflen)
     {
-      /* Unlock before entering syslog_netdev_transfer,
-       * it is already locked internally
-       */
+      /* Data longer than one packet is sent in more packets */
 
-      spin_unlock_irqrestore(&priv->lock, flags);
-      syslog_netdev_transfer(priv);
-      flags = spin_lock_irqsave(&priv->lock);
-      goto try;
+      len = MIN(buflen - nwritten, maxlen);
+      if (priv->next + len > maxlen)
+        {
+          /* Unlock before entering syslog_netdev_transfer,
+           * it is already locked internally
+           */
+
+          spin_unlock_irqrestore(&priv->lock, flags);
+          sent = syslog_netdev_transfer(priv);
+          flags = spin_lock_irqsave(&priv->lock);
+
+          /* Drop the rest of the data if the packet can not be sent now,
+           * the work tries to send the packet again later.
+           */
+
+          if (!sent)
+            {
+              break;
+            }
+
+          continue;
+        }
+
+      /* Copy data to packet */
+
+      netpoll_pkt_copy(&priv->np, priv->pkt, buffer + nwritten, len,
+                       priv->next);
+      priv->next += len;
+      nwritten   += len;
     }
-
-  /* Copy data to packet */
-
-  netpoll_pkt_copy(&priv->np, priv->pkt, buffer, buflen, priv->next);
-  priv->next += buflen;
 
   /* Start work immediately when data more then 75% */
 
