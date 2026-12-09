@@ -1,5 +1,5 @@
 ############################################################################
-# drivers/coresight/Kconfig
+# drivers/hwtracing/coresight/Kconfig
 #
 # SPDX-License-Identifier: Apache-2.0
 #
