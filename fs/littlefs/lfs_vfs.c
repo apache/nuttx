@@ -1039,13 +1039,13 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
   inode = filep->f_inode;
   fs    = inode->i_private;
 
-  /* Call LFS to get file size */
-
   ret = nxmutex_lock(&fs->lock);
   if (ret < 0)
     {
       return ret;
     }
+
+  /* Call LFS to get file size */
 
   buf->st_size = lfs_file_size(&fs->lfs, &priv->file);
   if (buf->st_size < 0)
@@ -1055,6 +1055,12 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
     }
 
 #ifdef CONFIG_FS_LITTLEFS_ATTR_UPDATE
+  /* Fetch extended attributes directly via the open file handle.
+   * Using lfs_file_getattr() avoids resolving the absolute path (which
+   * would call lfs_file_path() -> lfs_fs_parent() and walk every mdir
+   * pair in the filesystem, i.e. O(n * flash_read) per fstat()).
+   */
+
   ret = littlefs_convert_result(lfs_file_getattr(&fs->lfs, &priv->file, 0,
                                                  &attr, sizeof(attr)));
   if (ret < 0)
@@ -1105,13 +1111,15 @@ static int littlefs_fchstat(FAR const struct file *filep,
   inode = filep->f_inode;
   fs    = inode->i_private;
 
-  /* Call LFS to get file size */
-
   ret = nxmutex_lock(&fs->lock);
   if (ret < 0)
     {
       return ret;
     }
+
+  /* Operate on extended attributes through the open file handle to avoid
+   * the O(n * flash_read) path lookup that lfs_file_path() performs.
+   */
 
   ret = littlefs_convert_result(lfs_file_getattr(&fs->lfs, &priv->file,
                                                  0, &attr, sizeof(attr)));
@@ -1140,6 +1148,10 @@ static int littlefs_fchstat(FAR const struct file *filep,
     {
       attr.at_gid = buf->st_gid;
     }
+
+  /* The VFS layer sets CH_STAT_CTIME (with st_ctim holding the current time)
+   * whenever any metadata field changes, so just honor the flag here.
+   */
 
   if ((CH_STAT_CTIME & flags) == CH_STAT_CTIME)
     {
@@ -2194,6 +2206,10 @@ static int littlefs_chstat(FAR struct inode *mountpt,
     {
       attr.at_gid = buf->st_gid;
     }
+
+  /* The VFS layer sets CH_STAT_CTIME (with st_ctim holding the current time)
+   * whenever any metadata field changes, so just honor the flag here.
+   */
 
   if ((CH_STAT_CTIME & flags) == CH_STAT_CTIME)
     {
