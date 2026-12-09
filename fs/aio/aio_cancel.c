@@ -154,12 +154,11 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
                   pid = aioc->aioc_pid;
                   aioc_decant(aioc);
 
-                  aiocbp->aio_result = -ECANCELED;
                   ret = AIO_CANCELED;
 
-                  /* Signal the client */
+                  /* Publish -ECANCELED and signal the client */
 
-                  aio_signal(pid, aiocbp);
+                  aio_signal(pid, aiocbp, -ECANCELED);
                 }
               else
                 {
@@ -211,15 +210,14 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
                   aiocbp = aioc_decant(aioc);
                   DEBUGASSERT(aiocbp);
 
-                  aiocbp->aio_result = -ECANCELED;
                   if (ret != AIO_NOTCANCELED)
                     {
                       ret = AIO_CANCELED;
                     }
 
-                  /* Signal the client */
+                  /* Publish -ECANCELED and signal the client */
 
-                  aio_signal(pid, aiocbp);
+                  aio_signal(pid, aiocbp, -ECANCELED);
                 }
               else
                 {
