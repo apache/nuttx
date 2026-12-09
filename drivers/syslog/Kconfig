@@ -100,9 +100,12 @@ config SYSLOG_CRLF
 
 config SYSLOG_MAX_CHANNELS
 	int "Maximum SYSLOG channels"
+	default 2 if SYSLOG_NETDEV
 	default 1
 	---help---
-		Maximum number of supported SYSLOG channels.
+		Maximum number of supported SYSLOG channels.  The default is 2 with
+		SYSLOG_NETDEV, so that the netdev channel and the default channel
+		can be enabled together.
 
 config SYSLOG_DROPMASK
 	bool "Channels can drop messages by priority"
