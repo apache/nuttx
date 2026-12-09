@@ -21,7 +21,11 @@ Supported Features
 * Core clock: the 24 MHz crystal, or the 80 MHz PLL when
   ``CONFIG_PP502X_PLL_BOOST`` is set (the default)
 * Idle by stopping the core until an interrupt
-* The CPU cache, turned on during start-up
+* The CPU cache, turned on during start-up, and the clean, flush and
+  invalidate operations of ``nuttx/cache.h`` on the cache controller. Each
+  of them cleans or flushes the whole cache, so an invalidate also writes
+  dirty lines back. Start-up copies the routine that runs the operation to
+  the start of the last 8 KiB of internal SRAM
 * The size of the SDRAM (32 MiB or 64 MiB), probed during start-up
 * GPIO ports A to L: pin function, direction and value, and a handler per
   pin on the three GPIO interrupts. A pin interrupts on a level or on each
@@ -53,12 +57,6 @@ Not Supported
 DMA, I2S, the ATA controller, USB, the click wheel interface, the
 power management unit, the piezo speaker and the display have no driver. The
 register maps of the blocks that the port does not use are not defined.
-
-The common ARM7TDMI code selects ``CONFIG_ARCH_DCACHE`` and
-``CONFIG_ARCH_ICACHE``. Their operations in ``arm_cache.S`` use CP15
-instructions, which an ARM7TDMI does not have. The ``nsh`` and ``ostest``
-configurations do not link them. A configuration that reaches them, such as
-the ELF loader, ``mmap`` or reset on assert, is not supported.
 
 The port builds with Make and with CMake.
 
