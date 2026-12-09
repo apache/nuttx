@@ -814,11 +814,11 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       /* NOTE_SETREADMODE
        *      - Set read mode
-       *        Argument: A read-only pointer to unsigned int
+       *        Argument: NOTE_MODE_READ_ASCII or NOTE_MODE_READ_BINARY
        */
 
       case NOTE_SETREADMODE:
-        if (arg == 0)
+        if (arg != NOTE_MODE_READ_ASCII && arg != NOTE_MODE_READ_BINARY)
           {
             ret = -EINVAL;
           }
