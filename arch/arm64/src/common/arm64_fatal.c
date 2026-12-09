@@ -646,6 +646,36 @@ static int arm64_exception_handler(uint64_t *regs)
 
 #ifdef CONFIG_BUILD_KERNEL
 /****************************************************************************
+ * Name: arm64_in_memcpy
+ *
+ * Description:
+ *   Return true if the address is in the code of memcpy().
+ *
+ ****************************************************************************/
+
+static bool arm64_in_memcpy(uint64_t elr)
+{
+  return arm64_memcpy_start != NULL &&
+         elr >= (uintptr_t)arm64_memcpy_start &&
+         elr < (uintptr_t)arm64_memcpy_end;
+}
+
+/****************************************************************************
+ * Name: arm64_in_memset
+ *
+ * Description:
+ *   Return true if the address is in the code of memset().
+ *
+ ****************************************************************************/
+
+static bool arm64_in_memset(uint64_t elr)
+{
+  return arm64_memset_start != NULL &&
+         elr >= (uintptr_t)arm64_memset_start &&
+         elr < (uintptr_t)arm64_memset_end;
+}
+
+/****************************************************************************
  * Name: arm64_syscall_user_fault
  *
  * Description:
@@ -653,12 +683,17 @@ static int arm64_exception_handler(uint64_t *regs)
  *   call touched for its caller.  Then the bad pointer came from the
  *   caller, and only the caller must end.
  *
+ *   An address outside the user range that has no mapping (for example
+ *   0x10) is the caller's too when memcpy() or memset() faulted on it: the
+ *   system call copies to or from a pointer that the caller gave.
+ *
  ****************************************************************************/
 
-static bool arm64_syscall_user_fault(struct tcb_s *tcb, uint64_t esr,
-                                     uint64_t far)
+static bool arm64_syscall_user_fault(struct tcb_s *tcb, uint64_t *regs,
+                                     uint64_t esr, uint64_t far)
 {
   uint64_t fsc = esr & ESR_ELX_FSC_TYPE;
+  uint64_t elr = regs[REG_ELR];
 
   return ESR_ELX_EC(esr) == ESR_ELX_EC_DABT_CUR &&
          (esr & ESR_ELX_FNV) == 0 &&
@@ -668,7 +703,9 @@ static bool arm64_syscall_user_fault(struct tcb_s *tcb, uint64_t esr,
          (tcb->flags & TCB_FLAG_SYSCALL) != 0 &&
          (atomic_read(&tcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) == 0 &&
          tcb->addrenv_curr == tcb->addrenv_own &&
-         up_addrenv_user_vaddr(far);
+         (up_addrenv_user_vaddr(far) ||
+          (fsc == ESR_ELX_FSC_FAULT &&
+           (arm64_in_memcpy(elr) || arm64_in_memset(elr))));
 }
 
 /****************************************************************************
@@ -690,9 +727,7 @@ static bool arm64_syscall_resume(uint64_t *regs, uint64_t esr)
   uint64_t dst = regs[REG_X0];
   uint64_t end = regs[REG_X5];   /* dstend in arch_memcpy.S */
 
-  if (arm64_memcpy_start != NULL &&
-      elr >= (uintptr_t)arm64_memcpy_start &&
-      elr < (uintptr_t)arm64_memcpy_end)
+  if (arm64_in_memcpy(elr))
     {
       if ((esr & ESR_ELX_WNR) == 0 && end > dst &&
           !up_addrenv_user_vaddr(dst) && !up_addrenv_user_vaddr(end - 1))
@@ -703,9 +738,7 @@ static bool arm64_syscall_resume(uint64_t *regs, uint64_t esr)
       return true;
     }
 
-  return arm64_memset_start != NULL &&
-         elr >= (uintptr_t)arm64_memset_start &&
-         elr < (uintptr_t)arm64_memset_end;
+  return arm64_in_memset(elr);
 }
 
 /****************************************************************************
@@ -772,7 +805,7 @@ uint64_t *arm64_fatal_handler(uint64_t *regs)
           user = true;
         }
 #ifdef CONFIG_BUILD_KERNEL
-      else if (!inirq && arm64_syscall_user_fault(tcb, esr, far))
+      else if (!inirq && arm64_syscall_user_fault(tcb, regs, esr, far))
         {
           /* A bad pointer from the caller: end the caller, not the system.
            * In memcpy() or memset(), return from it and end the caller when
