@@ -20,7 +20,7 @@
 #
 # ##############################################################################
 
-if(CONFIG_CORESIGHT AND EXISTS ${CMAKE_CURRENT_LIST_DIR}/coresight)
+if(CONFIG_CORESIGHT)
   add_subdirectory(coresight)
 endif()
 
