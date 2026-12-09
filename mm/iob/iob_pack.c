@@ -74,7 +74,8 @@ FAR struct iob_s *iob_pack(FAR struct iob_s *iob)
 
       if (iob->io_offset > 0)
         {
-          memcpy(iob->io_data, &iob->io_data[iob->io_offset], iob->io_len);
+          memmove(iob->io_data, &iob->io_data[iob->io_offset],
+                  iob->io_len);
           iob->io_offset = 0;
         }
 
