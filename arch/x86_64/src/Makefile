@@ -217,7 +217,7 @@ endif
 
 depend: .depend
 
-context::
+context:: $(STARTUP_OBJS)
 
 clean:
 ifeq ($(BOARDMAKE),y)
@@ -225,6 +225,7 @@ ifeq ($(BOARDMAKE),y)
 endif
 	$(call DELFILE, $(addsuffix .tmp,$(ARCHSCRIPT)))
 	$(call DELFILE, libarch$(LIBEXT))
+	$(call DELFILE, .context)
 	$(call CLEAN)
 
 distclean:: clean

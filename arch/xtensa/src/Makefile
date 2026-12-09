@@ -233,7 +233,7 @@ endif
 
 depend: .depend
 
-context::
+context:: $(STARTUP_ELF_OBJS)
 
 clean:
 ifeq ($(BOARDMAKE),y)
@@ -242,6 +242,7 @@ endif
 	$(call DELFILE, $(addsuffix .tmp,$(ARCHSCRIPT)))
 	$(call DELFILE, $(KBIN))
 	$(call DELFILE, $(BIN))
+	$(call DELFILE, .context)
 	$(call CLEAN)
 
 distclean:: clean
