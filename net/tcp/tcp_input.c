@@ -605,6 +605,14 @@ static void tcp_parse_option(FAR struct net_driver_s *dev,
                IPDATA(tcpiplen + 1 + i) == TCP_OPT_WS_LEN)
         {
           conn->snd_scale = IPDATA(tcpiplen + 2 + i);
+
+          /* RFC 7323 2.3: a shift count above 14 must be used as 14 */
+
+          if (conn->snd_scale > 14)
+            {
+              conn->snd_scale = 14;
+            }
+
           conn->rcv_scale = CONFIG_NET_TCP_WINDOW_SCALE_FACTOR;
           conn->flags    |= TCP_WSCALE;
         }
