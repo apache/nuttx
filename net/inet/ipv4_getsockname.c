@@ -38,12 +38,76 @@
 #include <nuttx/net/netdev.h>
 
 #include "netdev/netdev.h"
+#include "route/route.h"
 #include "udp/udp.h"
 #include "tcp/tcp.h"
 #include "utils/utils.h"
 #include "inet/inet.h"
 
 #ifdef CONFIG_NET_IPv4
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: ipv4_udp_srcaddr
+ *
+ * Description:
+ *   Return the source address of the packets that a connected UDP socket
+ *   without a local address sends to its peer.  Return INADDR_ANY if the
+ *   network cannot send to the peer: no device has a route to the peer, or
+ *   an Ethernet device has no router for a peer off the local network.
+ *
+ * Input Parameters:
+ *   conn - The connected UDP connection.  The caller holds its lock.
+ *
+ * Returned Value:
+ *   The source address, or INADDR_ANY.
+ *
+ ****************************************************************************/
+
+#ifdef NET_UDP_HAVE_STACK
+static in_addr_t ipv4_udp_srcaddr(FAR struct udp_conn_s *conn)
+{
+  FAR struct net_driver_s *dev;
+#ifdef CONFIG_NET_ARP
+  in_addr_t ripaddr = conn->u.ipv4.raddr;
+  in_addr_t router;
+#endif
+
+  dev = udp_find_raddr_device(conn, NULL);
+  if (dev == NULL)
+    {
+      return INADDR_ANY;
+    }
+
+#ifdef CONFIG_NET_ARP
+  /* arp_out() drops a packet to a peer off the local network if no
+   * router can forward it.
+   */
+
+  if ((dev->d_lltype == NET_LL_ETHERNET ||
+       dev->d_lltype == NET_LL_IEEE80211) &&
+      !net_ipv4addr_cmp(ripaddr, INADDR_BROADCAST) &&
+      !IN_MULTICAST(NTOHL(ripaddr)) &&
+      !net_ipv4addr_maskcmp(ripaddr, dev->d_ipaddr, dev->d_netmask))
+    {
+#ifdef CONFIG_NET_ROUTE
+      netdev_ipv4_router(dev, ripaddr, &router);
+#else
+      router = dev->d_draddr;
+#endif
+      if (net_ipv4addr_cmp(router, INADDR_ANY))
+        {
+          return INADDR_ANY;
+        }
+    }
+#endif
+
+  return dev->d_ipaddr;
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -116,6 +180,27 @@ int ipv4_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
     {
       outaddr.sin_family      = psock->s_domain;
       outaddr.sin_addr.s_addr = 0;
+
+#ifdef NET_UDP_HAVE_STACK
+      /* A connected UDP socket without a local address gives the source
+       * address of its packets to the peer.  A program can find the local
+       * address for a peer in this way, and no packet is sent.
+       */
+
+      if (psock->s_type == SOCK_DGRAM)
+        {
+          FAR struct udp_conn_s *udp_conn = psock->s_conn;
+
+          conn_lock(&udp_conn->sconn);
+          if (_UDP_ISCONNECTMODE(udp_conn->flags))
+            {
+              outaddr.sin_addr.s_addr = ipv4_udp_srcaddr(udp_conn);
+            }
+
+          conn_unlock(&udp_conn->sconn);
+        }
+#endif
+
       memcpy(addr, &outaddr, MIN(*addrlen, sizeof(outaddr)));
       *addrlen = sizeof(outaddr);
 

@@ -38,12 +38,75 @@
 #include <nuttx/net/netdev.h>
 
 #include "netdev/netdev.h"
+#include "route/route.h"
 #include "udp/udp.h"
 #include "tcp/tcp.h"
 #include "utils/utils.h"
 #include "inet/inet.h"
 
 #ifdef CONFIG_NET_IPv6
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: ipv6_udp_srcaddr
+ *
+ * Description:
+ *   Return the source address of the packets that a connected UDP socket
+ *   without a local address sends to its peer.  Return the unspecified
+ *   address if the network cannot send to the peer: no device has a route
+ *   to the peer, the device has no IPv6 address, or an Ethernet device has
+ *   no router for a peer off the local network.
+ *
+ * Input Parameters:
+ *   conn - The connected UDP connection.  The caller holds its lock.
+ *
+ * Returned Value:
+ *   The source address, or the unspecified address.
+ *
+ ****************************************************************************/
+
+#ifdef NET_UDP_HAVE_STACK
+static FAR const uint16_t *ipv6_udp_srcaddr(FAR struct udp_conn_s *conn)
+{
+  FAR struct net_driver_s *dev;
+#ifdef CONFIG_NET_ETHERNET
+  net_ipv6addr_t router;
+#endif
+
+  dev = udp_find_raddr_device(conn, NULL);
+  if (dev == NULL)
+    {
+      return g_ipv6_unspecaddr;
+    }
+
+#ifdef CONFIG_NET_ETHERNET
+  /* neighbor_ethernet_out() drops a packet to a peer off the local network
+   * if no router can forward it.
+   */
+
+  if ((dev->d_lltype == NET_LL_ETHERNET ||
+       dev->d_lltype == NET_LL_IEEE80211) &&
+      !net_is_addr_mcast(conn->u.ipv6.raddr) &&
+      !NETDEV_V6ADDR_ONLINK(dev, conn->u.ipv6.raddr))
+    {
+#ifdef CONFIG_NET_ROUTE
+      netdev_ipv6_router(dev, conn->u.ipv6.raddr, router);
+#else
+      net_ipv6addr_copy(router, dev->d_ipv6draddr);
+#endif
+      if (net_is_addr_unspecified(router))
+        {
+          return g_ipv6_unspecaddr;
+        }
+    }
+#endif
+
+  return netdev_ipv6_srcaddr(dev, conn->u.ipv6.raddr);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -117,6 +180,28 @@ int ipv6_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
     {
       outaddr.sin6_family = AF_INET6;
       memcpy(outaddr.sin6_addr.in6_u.u6_addr8, g_ipv6_unspecaddr, 16);
+
+#ifdef NET_UDP_HAVE_STACK
+      /* A connected UDP socket without a local address gives the source
+       * address of its packets to the peer.  A program can find the local
+       * address for a peer in this way, and no packet is sent.
+       */
+
+      if (psock->s_type == SOCK_DGRAM)
+        {
+          FAR struct udp_conn_s *udp_conn = psock->s_conn;
+
+          conn_lock(&udp_conn->sconn);
+          if (_UDP_ISCONNECTMODE(udp_conn->flags))
+            {
+              net_ipv6addr_copy(outaddr.sin6_addr.in6_u.u6_addr16,
+                                ipv6_udp_srcaddr(udp_conn));
+            }
+
+          conn_unlock(&udp_conn->sconn);
+        }
+#endif
+
       memcpy(addr, &outaddr, MIN(*addrlen, sizeof(outaddr)));
       *addrlen = sizeof(outaddr);
 
