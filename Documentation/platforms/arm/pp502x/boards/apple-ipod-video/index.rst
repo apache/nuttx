@@ -7,8 +7,8 @@ Apple iPod Video
 The Apple iPod Video, 5th generation (5G) and 5.5G (A1136), has a PortalPlayer
 PP502x, 32 MiB or 64 MiB of SDRAM and a hard drive. The 5.5G is model MA446LL/A.
 One board covers both generations. The port was developed on a 5.5G
-(MA446LL/A); ``ostest`` passes on that unit in a build that reports over
-USB in place of the UART. The 5G is expected to work and has not been run.
+(MA446LL/A) and also runs on a 5G with 32 MiB; ``ostest`` passes on both
+in a build that reports over USB in place of the UART.
 
 The start-up code finds the size of the SDRAM and gives the heap all of it. The
 image is linked in the first 32 MiB.
@@ -20,8 +20,8 @@ Serial Console
 
 The console is UART 0, which the port routes to the dock connector, at the
 default of the 16550 driver (115200 baud, 8N1). The UART takes the 24 MHz
-crystal as its clock. The console on a unit has not been tested as it requires
-a specialized iPod 30-pin dock connector that I do not have on-hand.
+crystal as its clock. The UART 0 console was not tested on hardware: the tests
+on hardware used an out-of-tree USB CDC ACM driver as the console instead.
 
 GPIO
 ====
