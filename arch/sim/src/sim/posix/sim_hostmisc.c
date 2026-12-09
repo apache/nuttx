@@ -135,6 +135,10 @@ const char *__ubsan_default_options(void)
 
 void host_abort(int status)
 {
+  /* Ignore SIGALRM when abort */
+
+  signal(SIGALRM, SIG_IGN);
+
 #ifndef CONFIG_COVERAGE_NONE
   /* Dump gcov data. */
 
@@ -158,6 +162,10 @@ void host_abort(int status)
 
 void host_reset(int status)
 {
+  /* Ignore SIGALRM during reboot */
+
+  signal(SIGALRM, SIG_IGN);
+
 #ifndef CONFIG_COVERAGE_NONE
   /* Dump gcov data. */
 
