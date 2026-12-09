@@ -93,5 +93,17 @@ int efr32_bringup(void);
 void efr32_spidev_initialize(void);
 #endif
 
+/****************************************************************************
+ * Name: efr32_adc_setup
+ *
+ * Description:
+ *   Register IADC0 as /dev/adc0 (mikroBUS AN pin and internal supplies).
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_EFR32_IADC0
+int efr32_adc_setup(void);
+#endif
+
 #endif /* __ASSEMBLY__ */
 #endif /* __BOARDS_ARM_EFR32_XG24_EK2703A_SRC_XG24_EK2703A_H */

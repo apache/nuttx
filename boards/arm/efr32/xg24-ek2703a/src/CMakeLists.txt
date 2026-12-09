@@ -40,6 +40,10 @@ if(CONFIG_EFR32_EUSART1_ISSPI)
   list(APPEND SRCS efr32_spi.c)
 endif()
 
+if(CONFIG_EFR32_IADC0)
+  list(APPEND SRCS efr32_adc.c)
+endif()
+
 target_sources(board PRIVATE ${SRCS})
 
 set_property(GLOBAL PROPERTY LD_SCRIPT "${NUTTX_BOARD_DIR}/scripts/ld.script")
