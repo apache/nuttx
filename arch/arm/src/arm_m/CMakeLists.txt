@@ -55,6 +55,10 @@ if(CONFIG_ARCH_ARMV8M)
   list(APPEND SRCS arm_securefault.c arm_sau.c arm_secure_irq.c)
 endif()
 
+if(CONFIG_ARM_PACBTI)
+  list(APPEND SRCS arm_pacbticonfig.c)
+endif()
+
 if(CONFIG_ARCH_FPU)
   list(APPEND SRCS arm_fpuconfig.c arm_fpucmp.c)
 endif()
