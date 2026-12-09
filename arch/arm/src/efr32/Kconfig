@@ -40,13 +40,63 @@ endchoice # EFR32 Chip Selection
 config EFR32_EFR32MG24
 	bool
 	default n
+	select EFR32_HAVE_EUSART0
+	select EFR32_HAVE_EUSART1
 	select EFR32_HAVE_USART0
+
+config EFR32_HAVE_EUSART0
+	bool
+	default n
+
+config EFR32_HAVE_EUSART1
+	bool
+	default n
 
 config EFR32_HAVE_USART0
 	bool
 	default n
 
+config EFR32_EUSART_SPI
+	bool
+	default n
+	select ARCH_HAVE_SPI_BITORDER
+
 menu "EFR32 Peripheral Support"
+
+config EFR32_EUSART1
+	bool "EUSART1"
+	default n
+	depends on EFR32_HAVE_EUSART1
+	---help---
+		EUSART1, clocked from EM01GRPCCLK (BOARD_EM01GRPCCLK_FREQUENCY in
+		board.h).  EUSART1 reaches ports A-D.
+
+choice
+	prompt "EUSART1 mode"
+	default EFR32_EUSART1_ISSPI
+	depends on EFR32_EUSART1
+
+config EFR32_EUSART1_ISSPI
+	bool "SPI master"
+	select EFR32_EUSART_SPI
+	select SPI
+	---help---
+		EUSART1 in synchronous mode as an SPI master, with programmed
+		I/O (no DMA).  The board defines the pins as GPIO_EUSART1_SCLK,
+		GPIO_EUSART1_TX (MOSI) and GPIO_EUSART1_RX (MISO) in board.h and
+		drives the chip selects as GPIOs in efr32_spi1_select().
+
+endchoice # EUSART1 mode
+
+config EFR32_EUSART_SPI_LOOPBACK
+	bool "EUSART SPI internal loopback (self-test)"
+	default n
+	depends on EFR32_EUSART_SPI
+	---help---
+		Set CFG0.LOOPBK on every EUSART used as SPI: the receiver reads
+		the MOSI pin instead of MISO, so every exchange returns the data
+		it sent.  SCLK and MOSI still toggle on the pins.  Lets the
+		driver be exercised with nothing connected.
 
 config EFR32_USART0
 	bool "USART0"

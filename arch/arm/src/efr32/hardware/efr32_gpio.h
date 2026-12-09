@@ -60,6 +60,14 @@
 #define EFR32_GPIO_IF_OFFSET             0x0420  /* Interrupt flags */
 #define EFR32_GPIO_IEN_OFFSET            0x0424  /* Interrupt enables */
 
+/* Peripheral route registers (EUSARTn, n = 0-1) */
+
+#define EFR32_GPIO_EUSART_ROUTEEN_OFFSET(n)   (0x0494 + 0x0020 * (n))
+#define EFR32_GPIO_EUSART_CSROUTE_OFFSET(n)   (0x0498 + 0x0020 * (n))
+#define EFR32_GPIO_EUSART_RXROUTE_OFFSET(n)   (0x04a4 + 0x0020 * (n))
+#define EFR32_GPIO_EUSART_SCLKROUTE_OFFSET(n) (0x04a8 + 0x0020 * (n))
+#define EFR32_GPIO_EUSART_TXROUTE_OFFSET(n)   (0x04ac + 0x0020 * (n))
+
 /* Peripheral route registers (TIMERn, n = 0-4; CC channel c = 0-2) */
 
 #define EFR32_GPIO_TIMER_ROUTEEN_OFFSET(n)    (0x0680 + 0x0020 * (n))
@@ -97,6 +105,16 @@
 #define EFR32_GPIO_IF            (EFR32_GPIO_BASE + EFR32_GPIO_IF_OFFSET)
 #define EFR32_GPIO_IEN           (EFR32_GPIO_BASE + EFR32_GPIO_IEN_OFFSET)
 
+#define EFR32_GPIO_EUSART_ROUTEEN(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_ROUTEEN_OFFSET(n))
+#define EFR32_GPIO_EUSART_CSROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_CSROUTE_OFFSET(n))
+#define EFR32_GPIO_EUSART_RXROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_RXROUTE_OFFSET(n))
+#define EFR32_GPIO_EUSART_SCLKROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_SCLKROUTE_OFFSET(n))
+#define EFR32_GPIO_EUSART_TXROUTE(n) \
+  (EFR32_GPIO_BASE + EFR32_GPIO_EUSART_TXROUTE_OFFSET(n))
 #define EFR32_GPIO_TIMER_ROUTEEN(n) \
   (EFR32_GPIO_BASE + EFR32_GPIO_TIMER_ROUTEEN_OFFSET(n))
 #define EFR32_GPIO_TIMER_CCROUTE(n, c) \
@@ -142,6 +160,14 @@
 /* Configuration lock */
 
 #define GPIO_LOCK_LOCKKEY_UNLOCK         0xa534
+
+/* Route enable (EUSARTn) */
+
+#define GPIO_EUSART_ROUTEEN_CSPEN        (1 << 0)
+#define GPIO_EUSART_ROUTEEN_RTSPEN       (1 << 1)
+#define GPIO_EUSART_ROUTEEN_RXPEN        (1 << 2)
+#define GPIO_EUSART_ROUTEEN_SCLKPEN      (1 << 3)
+#define GPIO_EUSART_ROUTEEN_TXPEN        (1 << 4)
 
 /* Route enable (USART0) */
 
