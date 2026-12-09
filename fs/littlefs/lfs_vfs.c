@@ -28,7 +28,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -55,6 +55,8 @@
 #ifndef CONFIG_C99_BOOL
 #  error littlefs requires CONFIG_C99_BOOL to be selected
 #endif
+
+#define LITTLEFS_OPTLEN(opt) (sizeof(opt) - 1)
 
 /****************************************************************************
  * Private Types
@@ -1580,7 +1582,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
 {
   FAR struct littlefs_mountpt_s *fs;
   int ret;
-  int block_size_factor = CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR;
+  uint32_t block_size_factor = CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR;
   bool autoformat = false;
   bool forceformat = false;
 
@@ -1671,17 +1673,33 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
           FAR const char *end = strchrnul(p, ',');
           size_t len = end - p;
 
-          if (strncmp(p, "autoformat", len) == 0)
+          if (len == LITTLEFS_OPTLEN("autoformat") &&
+              strncmp(p, "autoformat", len) == 0)
             {
               autoformat = true;
             }
-          else if (strncmp(p, "forceformat", len) == 0)
+          else if (len == LITTLEFS_OPTLEN("forceformat") &&
+                   strncmp(p, "forceformat", len) == 0)
             {
               forceformat = true;
             }
-          else
+          else if (len >= LITTLEFS_OPTLEN("block_size_factor=") &&
+                   strncmp(p, "block_size_factor=",
+                           LITTLEFS_OPTLEN("block_size_factor=")) == 0)
             {
-              sscanf(p, "block_size_factor=%d", &block_size_factor);
+              FAR char *num_end;
+              unsigned long value;
+
+              value = strtoul(p + LITTLEFS_OPTLEN("block_size_factor="),
+                              &num_end, 10);
+              if (num_end != end || value == 0 ||
+                  value > fs->geo.neraseblocks)
+                {
+                  ret = -EINVAL;
+                  goto errout_with_fs;
+                }
+
+              block_size_factor = value;
             }
 
           p = (*end != '\0') ? end + 1 : end;
