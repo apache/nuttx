@@ -67,6 +67,23 @@ config NETDB_GETADDRINFO_A_STACKSIZE
 		Stack size (bytes) for the per-batch worker thread created by
 		getaddrinfo_a() in GAI_NOWAIT mode.
 
+config NETDB_GETADDRINFO_SORT
+	bool "Sort getaddrinfo() results by RFC 6724"
+	default !DEFAULT_SMALL
+	depends on LIBC_NETDB && NET_IPv4 && NET_IPv6
+	---help---
+		Sort the addresses that getaddrinfo() returns for a name by the
+		destination address selection rules of RFC 6724.  Addresses that
+		the network can reach come first.  Then come the addresses whose
+		scope and label match the source address, then the addresses of
+		higher precedence.  For example, a host with only a site-local
+		IPv6 address gets the IPv4 address of a name first.
+
+		The sort runs only if the result has IPv4 and IPv6 addresses.
+		It connects a UDP socket to each address to find the source
+		address.  This sends no packet.  Disable it to make the code
+		smaller; then the addresses come in the order of the lookup.
+
 config NETDB_BUFSIZE
 	int "gethostbyname/gethostbyaddr buffer size"
 	depends on LIBC_NETDB
