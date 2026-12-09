@@ -115,5 +115,50 @@
     "map_file": "nuttx.map",
     "linker_vars": "",
     "config_overrides": ""
+  },
+  {
+    "target_name": "weact-stm32h750-sdcard-clang",
+    "board_config": "weact-stm32h750:sdcard",
+    "elf": "nuttx",
+    "ld": "boards/arm/stm32h7/weact-stm32h750/scripts/flash.ld",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": "-d ARM_TOOLCHAIN_GNU_EABI -e ARM_TOOLCHAIN_CLANG"
+  },
+  {
+    "target_name": "stm32f334-disco-buckboost-clang",
+    "board_config": "stm32f334-disco:buckboost",
+    "elf": "nuttx",
+    "ld": "boards/arm/stm32f3/stm32f334-disco/scripts/ld.script",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": "-d ARM_TOOLCHAIN_GNU_EABI -e ARM_TOOLCHAIN_CLANG"
+  },
+  {
+    "target_name": "nucleo-f302r8-cansock",
+    "board_config": "nucleo-f302r8:cansock",
+    "elf": "nuttx",
+    "ld": "boards/arm/stm32f3/nucleo-f302r8/scripts/ld.script",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": ""
+  },
+  {
+    "target_name": "stm32butterfly2-nshnet",
+    "board_config": "stm32butterfly2:nshnet",
+    "elf": "nuttx",
+    "ld": "boards/arm/stm32f1/stm32butterfly2/scripts/flash.ld",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": "-d ARM_TOOLCHAIN_BUILDROOT -e ARM_TOOLCHAIN_GNU_EABI"
+  },
+  {
+    "target_name": "mr-navq95b-nsh",
+    "board_config": "mr-navq95b:nsh",
+    "elf": "nuttx",
+    "ld": "boards/arm/imx9/mr-navq95b/scripts/itcm.ld",
+    "map_file": "nuttx.map",
+    "linker_vars": "",
+    "config_overrides": ""
   }
 ]
