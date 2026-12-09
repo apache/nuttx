@@ -377,6 +377,15 @@ int nx_mount(FAR const char *source, FAR const char *target,
                   goto errout_with_inode;
                 }
             }
+#else
+          else
+            {
+              ferr("ERROR: %s needs a block driver, %s is an MTD\n",
+                   filesystemtype, source);
+
+              ret = -ENOTBLK;
+              goto errout_with_inode;
+            }
 #endif
         }
     }
