@@ -36,8 +36,8 @@ ENTRY(__start)
 
 MEMORY
 {
-  pfls (rx!p) : ORIGIN = 0x80000000, LENGTH = 1536K
-  dspr (w!xp) : ORIGIN = DSPR_ORIGIN, LENGTH = DSPR_LENGTH
+  pfls (rx) : ORIGIN = 0x80000000, LENGTH = 1536K
+  dspr (w!x) : ORIGIN = DSPR_ORIGIN, LENGTH = DSPR_LENGTH
 }
 
 REGION_ALIAS("DATA", dspr)
