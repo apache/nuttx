@@ -29,6 +29,8 @@
 #include <time.h>
 #include <errno.h>
 
+#include <nuttx/clock.h>
+
 #include "clock/clock.h"
 #include "timer/timer.h"
 
@@ -65,7 +67,7 @@ void timer_cpu_gettime(FAR struct posix_timer_s *timer,
 
       /* An armed timer never reports zero */
 
-      if (ts->tv_sec == 0 && ts->tv_nsec == 0)
+      if (clock_timespec_iszero(ts))
         {
           ts->tv_nsec = 1;
         }

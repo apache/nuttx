@@ -633,8 +633,7 @@ int timerfd_settime(int fd, int flags,
    * re-armed
    */
 
-  if ((new_value->it_value.tv_sec <= 0 &&
-       new_value->it_value.tv_nsec <= 0) ||
+  if (clock_timespec_iszero(&new_value->it_value) ||
       (new_value->it_interval.tv_sec >= TICK2SEC(WDOG_MAX_DELAY)))
     {
       goto errout_with_csection;
