@@ -453,6 +453,14 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
       struct stat oldbuf;
       struct stat newbuf;
 
+      /* Zero the buffers first, as nx_stat() does.  Mountpoint stat methods
+       * are not required to fill every field, and the identity check below
+       * relies on st_dev and st_ino being zero when not populated.
+       */
+
+      memset(&oldbuf, 0, sizeof(oldbuf));
+      memset(&newbuf, 0, sizeof(newbuf));
+
 #ifdef CONFIG_FS_LINKS
       /* Use lstat if available to avoid dereferencing symlinks */
 
