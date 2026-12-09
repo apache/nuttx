@@ -41,6 +41,13 @@ config TRICORE_TOOLCHAIN_GNU
 	---help---
 		This option should work for any modern GNU toolchain (GCC 4.5 or newer)
 
+config TRICORE_TOOLCHAIN_LLVM
+	bool "HighTec LLVM toolchain"
+	select ARCH_TOOLCHAIN_CLANG
+	---help---
+		The HighTec Clang/LLVM toolchain for TriCore.  Its binaries must be
+		on the PATH and its license reachable through RLM_LICENSE.
+
 endchoice # Tricore Toolchain Selection
 
 config ARCH_TASKING_TRADEOFF
