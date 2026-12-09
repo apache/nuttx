@@ -246,6 +246,17 @@ int accept4(int sockfd, FAR struct sockaddr *addr, FAR socklen_t *addrlen,
       goto errout_with_psock;
     }
 
+  /* If a cancellation is pending, close the accepted socket before
+   * leaving the cancellation point.
+   */
+
+  if (check_cancellation_point())
+    {
+      nx_close(newfd);
+      errcode = ECANCELED;
+      goto errout_with_filep;
+    }
+
   tls_cleanup_pop(tls_get_info(), 0);
   file_put(filep);
 
