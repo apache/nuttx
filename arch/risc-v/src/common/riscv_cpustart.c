@@ -125,7 +125,7 @@ void riscv_cpu_boot(int cpu)
    * water marks.
    */
 
-  riscv_stack_color(tcb->stack_alloc_ptr, 0);
+  riscv_stack_color(tcb->stack_base_ptr, 0);
 #endif
 
   /* TODO: Setup FPU */
