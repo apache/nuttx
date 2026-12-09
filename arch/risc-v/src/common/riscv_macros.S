@@ -172,9 +172,9 @@
 
   addi       t1,  t1, VPU_XCPT_SIZE
 
-  /* -march does not include V (see Toolchain.defs), so that the
-   * compiler never generates vector code on its own.  Enable V here only
-   * to save the vector registers.
+  /* Unless CONFIG_ARCH_RV_ISA_V_AUTOVEC is set, -march does not include V
+   * (see Toolchain.defs), so that the compiler never generates vector code
+   * on its own.  Enable V here only to save the vector registers.
    */
 
   .option    push
@@ -313,8 +313,8 @@
   mv         t0, \out
   addi       t1, t0, VPU_XCPT_SIZE
 
-  /* -march does not include V, enable it here only to restore the vector
-   * registers.
+  /* Unless CONFIG_ARCH_RV_ISA_V_AUTOVEC is set, -march does not include V,
+   * enable it here only to restore the vector registers.
    */
 
   .option    push

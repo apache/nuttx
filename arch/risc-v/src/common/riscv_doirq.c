@@ -139,6 +139,12 @@ static uintreg_t *riscv_doirq_top(int irq, uintreg_t *regs)
   else
     {
       (*running_task)->xcp.regs = regs;
+
+      /* The handler may use the vector unit, keep the vector state of the
+       * interrupted code.
+       */
+
+      riscv_vpu_irq_enter(*running_task, regs);
     }
 
   /* Current regs non-zero indicates that we are processing an interrupt;
@@ -181,6 +187,14 @@ static uintreg_t *riscv_doirq_top(int irq, uintreg_t *regs)
        */
 
       *running_task = tcb;
+    }
+  else if (irq < RISCV_IRQ_ECALLU || irq > RISCV_IRQ_ECALLM)
+    {
+      /* Same task continues, give back its vector registers if the
+       * handler has changed them.
+       */
+
+      riscv_vpu_irq_leave(tcb, regs);
     }
 
   /* Set irq flag */

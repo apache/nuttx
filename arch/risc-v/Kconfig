@@ -710,6 +710,32 @@ config ARCH_RV_VECTOR_BYTE_LENGTH
 		instructions are needed to calculate VLEN in bytes. The code has to
 		disturb current vl and vtype settings which require them to be saved and restored.
 
+config ARCH_RV_ISA_V_AUTOVEC
+	bool "Allow the compiler to generate vector code"
+	default n
+	depends on !ARCH_LAZYFPU && !ARCH_HIPRI_INTERRUPT
+	depends on ARCH_RV_VECTOR_BYTE_LENGTH > 0
+	---help---
+		Add the V extension to -march, so that the compiler may use vector
+		instructions in any C code, for example to vectorize loops and to
+		expand memcpy(), including code that runs in interrupt context.
+
+		The vector registers of the running task are normally saved only
+		when the task is switched out, so vector code in an interrupt or
+		exception handler would corrupt the vector state of the interrupted
+		code. With this option the entry of interrupts and exceptions other
+		than system calls also saves the vector registers of the interrupted
+		task when they are dirty, and the return restores them if the
+		handler has used the vector unit.
+
+		If this option is disabled, the V extension is not added to -march
+		and the compiler never generates vector code. It is enabled only
+		around the instructions that save and restore the vector registers.
+
+		Lazy FPU state handling assumes that the kernel does not use the
+		floating point and vector registers, so the two cannot be enabled
+		together. Nested interrupts are not supported either.
+
 endif
 
 config ARCH_RV_MACHINE_ISA_1_13
