@@ -26,4 +26,24 @@
 #
 
 if ARCH_BOARD_APPLE_IPOD_VIDEO
+
+config APPLE_IPOD_VIDEO_LCD
+	bool "BCM2722 LCD"
+	default y
+	depends on LCD
+	---help---
+		Driver for the 320x240 RGB565 panel, which a BCM2722 video
+		co-processor on the external bus drives.  The board provides it
+		through board_lcd_initialize() and board_lcd_getdev(), and with
+		LCD_FRAMEBUFFER and VIDEO_FB registers it as /dev/fb0 from
+		board_late_initialize().  Each putrun() or putarea() call
+		refreshes the whole panel, so the driver is meant for the frame
+		buffer front end.  The LCD power setting switches the backlight.
+
+		The co-processor must be powered and running its firmware, and
+		its window on the external bus set up, when the driver starts:
+		the boot ROM does this before it loads the OS image.  The
+		driver does not load co-processor firmware; it fails with
+		-ENODEV if the co-processor is not powered or does not answer.
+
 endif

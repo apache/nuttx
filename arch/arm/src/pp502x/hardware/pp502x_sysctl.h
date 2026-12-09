@@ -49,6 +49,7 @@
 
 #define PP502X_DEV_INIT2_OFFSET     0x0020  /* Device init 2 */
 #define PP502X_DEV_TIMING1_OFFSET   0x0034  /* Bus timing */
+#define PP502X_GPO32_VAL_OFFSET     0x0080  /* GPO32 output value */
 #define PP502X_GPO32_ENABLE_OFFSET  0x0084  /* GPO32 output enable */
 #define PP502X_SER_PINMUX_OFFSET    0x008c  /* UART pin routing */
 
@@ -72,6 +73,7 @@
 #define PP502X_DEV_INIT2        (PP502X_SYSCFG_BASE + PP502X_DEV_INIT2_OFFSET)
 #define PP502X_DEV_TIMING1      (PP502X_SYSCFG_BASE + \
                                  PP502X_DEV_TIMING1_OFFSET)
+#define PP502X_GPO32_VAL        (PP502X_SYSCFG_BASE + PP502X_GPO32_VAL_OFFSET)
 #define PP502X_GPO32_ENABLE     (PP502X_SYSCFG_BASE + \
                                  PP502X_GPO32_ENABLE_OFFSET)
 #define PP502X_SER_PINMUX       (PP502X_SYSCFG_BASE + \
