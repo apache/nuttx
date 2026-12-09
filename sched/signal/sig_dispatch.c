@@ -657,7 +657,14 @@ static void nxsig_wakeup_task(FAR struct tcb_s *stcb,
       memcpy(stcb->sigunbinfo, info, sizeof(siginfo_t));
     }
 
-  sigemptyset(&stcb->sigwaitmask);
+  /* The sigwaitmask is left set: the waiter clears it itself when it
+   * resumes in nxsig_timedwait(). Clearing it here instead would open a
+   * window in which the task is ready but no longer advertises the
+   * signals it is between two waits for, and a signal arriving in that
+   * window would be dropped -- with no action installed, nothing queues
+   * it and the task is no longer in TSTATE_WAIT_SIG either.
+   */
+
   if (WDOG_ISACTIVE(&stcb->waitdog))
     {
       wd_cancel(&stcb->waitdog);
@@ -921,6 +928,32 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
                nxsig_ismember(&stcb->sigwaitmask, info->si_signo) == 1))
             {
               nxsig_wakeup_task(stcb, info);
+            }
+
+          /* The task was just woken from a sigwait for this very signal
+           * and has not re-entered the wait yet: it is going to look for
+           * this signal again as soon as it runs. With no action queued
+           * (an ignored signal) it would be discarded here and the next
+           * wait would block forever. Queue it as pending for the
+           * re-entry instead.
+           */
+
+          else if (nxsig_ismember(&stcb->sigwaitmask,
+                                  info->si_signo) == 1)
+            {
+              sigpend = nxsig_add_pendingsignal(stcb, info,
+                                                group_dispatch, source);
+
+              /* The pending entry may be released as soon as the critical
+               * section is left (see nxsig_unmaskpendingsignal()), so the
+               * signalfd poll waiters must be notified while it is still
+               * owned.
+               */
+
+              if (sigpend != NULL)
+                {
+                  signalfd_notify(stcb->group, sigpend->info.si_signo);
+                }
             }
 
           /* If the task neither was waiting for the signal nor had a
