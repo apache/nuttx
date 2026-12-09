@@ -209,7 +209,9 @@ static void rpmsg_ping_logout_rate(uint64_t len, clock_t avg)
   size_t rateint;
   size_t ratedec;
 
-  perf_convert(avg, &ts);
+  /* Runs shorter than one tick must not divide by zero */
+
+  perf_convert(MAX(avg, 1), &ts);
 
   ratebits = len * 8 * 1000000000 / (ts.tv_sec * NSEC_PER_SEC + ts.tv_nsec);
   rateint = ratebits / 1000000;
