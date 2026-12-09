@@ -189,6 +189,7 @@ static int stm32_exti_multiisr(int irq, void *context, void *arg,
       /* Is an interrupt pending on this pin? */
 
       uint32_t mask = (1 << pin);
+
       if ((pr & mask) != 0)
         {
           /* Clear the pending interrupt */
@@ -260,6 +261,7 @@ int stm32_gpiosetevent(uint32_t pinset, bool risingedge, bool fallingedge,
   int      nshared;
   int      i;
   int      ret;
+  irqstate_t flags;
 
   /* Select the interrupt handler for this EXTI pin */
 
@@ -308,6 +310,8 @@ int stm32_gpiosetevent(uint32_t pinset, bool risingedge, bool fallingedge,
 
   /* Get the previous GPIO IRQ handler; Save the new IRQ handler. */
 
+  flags = enter_critical_section();
+
   g_gpio_callbacks[pin].callback = func;
   g_gpio_callbacks[pin].arg      = arg;
 
@@ -339,6 +343,7 @@ int stm32_gpiosetevent(uint32_t pinset, bool risingedge, bool fallingedge,
           ret = irq_detach(irq);
           if (ret < 0)
             {
+              leave_critical_section(flags);
               return ret;
             }
 
@@ -377,5 +382,6 @@ int stm32_gpiosetevent(uint32_t pinset, bool risingedge, bool fallingedge,
               func ? 0 : exti,
               func ? exti : 0);
 
+  leave_critical_section(flags);
   return OK;
 }
