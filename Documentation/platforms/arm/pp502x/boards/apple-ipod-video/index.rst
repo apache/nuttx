@@ -26,21 +26,41 @@ on hardware used an out-of-tree USB CDC ACM driver as the console instead.
 GPIO
 ====
 
-With ``CONFIG_DEV_GPIO`` the board registers three pins:
+With ``CONFIG_DEV_GPIO`` the board registers up to three pins:
 
 =============== ========= ================================================
 Device          Type      Pin
 =============== ========= ================================================
 ``/dev/gpio0``  input     USB power (port L, pin 4), high with 5 V present
 ``/dev/gpio1``  output    backlight LED switch (port L, pin 7); set low
-                          when registered
+                          when registered; not registered when the LCD
+                          driver is enabled
 ``/dev/gpio2``  interrupt hold switch (port A, pin 5), low with hold on;
                           interrupts on each change
 =============== ========= ================================================
 
 The LED switch alone does not light the backlight: the dimmer circuit
-(port B, pin 3 and port D, pin 7) has to be enabled as well, and no code
-in the tree does that yet.
+(port B, pin 3 and port D, pin 7) has to be enabled as well, which the LCD
+driver does.
+
+LCD
+===
+
+The 320x240 panel is driven by a Broadcom BCM2722 video co-processor, whose
+host registers the CPU sees on the external bus from 0x30000000, one per
+64 KiB. With ``CONFIG_LCD`` the board provides an LCD driver
+(``CONFIG_APPLE_IPOD_VIDEO_LCD``), and with ``CONFIG_LCD_FRAMEBUFFER`` and
+``CONFIG_VIDEO_FB`` it registers the panel as ``/dev/fb0`` from
+``board_late_initialize()``. The format is RGB565. The driver keeps a copy of the frame in SDRAM and sends each update to
+the co-processor widened to an even column and an even width, because the
+co-processor takes whole pairs of pixels. The LCD power setting switches the
+backlight on and off at the brightness the dimmer circuit starts at.
+
+The co-processor has to be powered and running its firmware, and its window on
+the external bus set up, when the driver starts. The boot ROM does this before
+it loads the OS image, and the driver relies on it: it does not load
+co-processor firmware, and it fails with ``-ENODEV`` when the co-processor is
+not powered or does not answer.
 
 Installing
 ==========
@@ -112,3 +132,14 @@ ostest
 
 Configures the OS test of ``apps/testing/ostest`` as the init program. On
 completion the console shows ``ostest_main: Exiting with status 0``.
+
+fb
+--
+
+The ``nsh`` configuration with the LCD frame buffer front end and the ``fb``
+example of ``apps/examples/fb``. ``fb`` draws six nested rectangles, and
+``fb -p smpte`` draws seven colour bars. The LCD driver takes the backlight
+LED pin, so ``/dev/gpio1`` is not registered::
+
+    nsh> fb
+    nsh> fb -p smpte
