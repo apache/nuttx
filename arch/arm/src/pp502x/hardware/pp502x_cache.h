@@ -70,6 +70,7 @@
 #define PP502X_CACHE_CTL_ENABLE     (1 << 0)
 #define PP502X_CACHE_CTL_RUN        (1 << 1)
 #define PP502X_CACHE_CTL_INIT       (1 << 2)
+#define PP502X_CACHE_CTL_BUSY       (1 << 15)
 
 /* CACHE_PRIORITY */
 
@@ -79,8 +80,12 @@
 
 #define PP502X_CACHE_MASK_CACHED    0x00001c00
 
-/* CACHE_OPERATION */
+/* CACHE_OPERATION: clean writes back every dirty line, flush also
+ * invalidates every line afterwards.
+ */
 
 #define PP502X_CACHE_OP_INIT        0x00000fc0
+#define PP502X_CACHE_OP_CLEAN       0x00000fc2
+#define PP502X_CACHE_OP_FLUSH       0x00000fc6
 
 #endif /* __ARCH_ARM_SRC_PP502X_HARDWARE_PP502X_CACHE_H */
