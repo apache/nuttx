@@ -113,6 +113,16 @@ PWM channel 0, which drives the piezo speaker, is ``/dev/pwm0``, and the
     pwm_main: starting output with frequency: 440 channel: 1 duty: 00007fff
     pwm_main: stopping output
 
+tone
+----
+
+The ``nsh`` configuration with the audio tone driver in place of the ``pwm``
+example. The piezo speaker is ``/dev/tone0``, on PWM channel 0 and the
+oneshot timer, and ``/dev/pwm0`` is not registered. A string written to the
+device plays as a tune::
+
+    nsh> echo "L8eefggfedccdeL6eL16dL4d" > /dev/tone0
+
 ostest
 ------
 

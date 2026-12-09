@@ -53,6 +53,10 @@ Supported Features
   2 to 65536. On the iPod Video requests of 2 Hz to 62500 Hz are accepted and
   the output is 2 Hz to 46875 Hz. The duty has 255 steps, and a duty of 0
   stops the output.
+* Timer 2 as a oneshot timer lower half (``CONFIG_PP502X_ONESHOT``). It
+  counts microseconds, and the longest delay is 0x1fffffff microseconds,
+  about 537 seconds. The current count is a 32-bit microsecond counter, which
+  wraps after about 71 minutes.
 
 Not Supported
 =============
