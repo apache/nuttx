@@ -38,6 +38,7 @@
 
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
+#include <nuttx/clock.h>
 #include <nuttx/wdog.h>
 #include <nuttx/signal.h>
 #include <nuttx/cancelpt.h>
@@ -222,7 +223,7 @@ int nxsig_clockwait(int clockid, int flags,
    *    openbsd-compat/bsd-misc.c#L243
    */
 
-  else if (rqtp && rqtp->tv_sec == 0 && rqtp->tv_nsec == 0)
+  else if (rqtp && clock_timespec_iszero(rqtp))
     {
       sched_yield();
       ret = -EAGAIN;
