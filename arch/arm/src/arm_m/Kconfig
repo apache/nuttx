@@ -71,6 +71,13 @@ endif # ARM_SYSTICK_IRQ_WQUEUE
 
 if ARCH_ARMV7M
 
+config ARMV7M_SYSTICK
+	bool "SysTick timer driver"
+	depends on TIMER
+	select ARM_SYSTICK
+	---help---
+		Enable SysTick timer driver.
+
 config ARMV7M_HAVE_ICACHE
 	bool
 	default n
@@ -97,9 +104,86 @@ config ARMV7M_DCACHE_WRITETHROUGH
 	depends on ARMV7M_DCACHE
 	select ARM_DCACHE_WRITETHROUGH
 
+config ARMV7M_BASEPRI_WAR
+	bool "Cortex-M7 r0p1 Errata 837070 Workaround"
+	default n
+	depends on ARCH_CORTEXM7
+	---help---
+		Enable workaround for r0p1 Errata 837070: Increasing priority using
+		write to BASEPRI does not take effect immediately.
+
+		This update is required to be serialized to the instruction stream
+		meaning that after this update completes, it takes effect
+		immediately and no exceptions of lower priority than the new boosted
+		priority can preempt execution.  Because of this erratum, the
+		priority boosting does not take place immediately, allowing the
+		instruction after the MSR to be interrupted by an exception of
+		lower priority than the new boosted priority. This effect is only
+		limited to the next instruction. Subsequent instructions are
+		guaranteed to see the new boosted priority.
+
+config ARMV7M_HAVE_ITCM
+	bool
+	default n
+
+config ARMV7M_HAVE_DTCM
+	bool
+	default n
+
+config ARMV7M_ITCM
+	bool "Use ITCM"
+	default n
+	depends on ARMV7M_HAVE_ITCM
+
+config ARMV7M_DTCM
+	bool "Use DTCM"
+	default n
+	depends on ARMV7M_HAVE_DTCM
+
+config ARMV7M_HAVE_STACKCHECK
+	bool
+	default n
+
+config ARMV7M_STACKCHECK
+	bool "Check for stack overflow on each function call"
+	default n
+	depends on ARMV7M_HAVE_STACKCHECK
+	select ARM_STACKCHECK
+	---help---
+		This check uses R10 to check for a stack overflow within each
+		function call. This has performances and code size impacts, but it
+		will be able to catch hard to find stack overflows.
+
+		Currently only available only for the STM32, SAM3/4 and SAMA5D
+		architectures.  The changes are not complex and patches for
+		other architectures will be accepted.
+
+		This option requires that you are using a GCC toolchain and that
+		you also include -finstrument-functions and -ffixed-r10 in your
+		CFLAGS when you compile. This addition to your CFLAGS should probably
+		be added to the definition of the CFFLAGS in your board Make.defs file.
+
+config ARMV7M_STACKCHECK_BREAKPOINT
+	bool "Breakpoint on stack overflow"
+	default n
+	depends on ARMV7M_STACKCHECK
+	select ARM_STACKCHECK_BREAKPOINT
+	---help---
+		If enabled, a hard-coded breakpoint will be inserted to the stack
+		overflow trap. This is useful to stop the execution of the program
+		and diagnose the issue before the hardfault handler is called (and
+		context information is lost).
+
 endif # ARCH_ARMV7M
 
 if ARCH_ARMV8M
+
+config ARMV8M_SYSTICK
+	bool "SysTick timer driver"
+	depends on TIMER
+	select ARM_SYSTICK
+	---help---
+		Enable SysTick timer driver.
 
 config ARMV8M_HAVE_ICACHE
 	bool
@@ -126,5 +210,97 @@ config ARMV8M_DCACHE_WRITETHROUGH
 	default n
 	depends on ARMV8M_DCACHE
 	select ARM_DCACHE_WRITETHROUGH
+
+config ARMV8M_HAVE_ITCM
+	bool
+	default n
+
+config ARMV8M_HAVE_DTCM
+	bool
+	default n
+
+config ARMV8M_ITCM
+	bool "Use ITCM"
+	default n
+	depends on ARMV8M_HAVE_ITCM
+
+config ARMV8M_DTCM
+	bool "Use DTCM"
+	default n
+	depends on ARMV8M_HAVE_DTCM
+
+choice
+	prompt "Select the stack protection Schema"
+	default ARMV8M_STACKCHECK_HARDWARE if DEBUG_FEATURES
+	default ARMV8M_STACKCHECK_NONE
+
+config ARMV8M_STACKCHECK_NONE
+	bool "Do not check for stack overflow"
+
+config ARMV8M_STACKCHECK
+	bool "Check for stack overflow on each function call"
+	select ARM_STACKCHECK
+	---help---
+		This check uses R10 to check for a stack overflow within each
+		function call. This has performances and code size impacts, but it
+		will be able to catch hard to find stack overflows.
+
+		Currently only available only for the STM32, SAM3/4 and SAMA5D
+		architectures.  The changes are not complex and patches for
+		other architectures will be accepted.
+
+		This option requires that you are using a GCC toolchain and that
+		you also include -finstrument-functions in your CFLAGS when you
+		compile.  This addition to your CFLAGS should probably be added
+		to the definition of the CFFLAGS in your board Make.defs file.
+
+config ARMV8M_STACKCHECK_HARDWARE
+	bool "Check for stack overflow by stack pointer limit register"
+	---help---
+		This option signifies the CPU has the MSPLIM, PSPLIM registers.
+
+		The stack pointer limit registers, MSPLIM, PSPLIM, limit the
+		extend to which the Main and Process Stack Pointers, respectively,
+		can descend. MSPLIM, PSPLIM are always present in ARMv8-M
+		MCUs that implement the ARMv8-M Main Extension (Mainline).
+
+		In an ARMv8-M Mainline implementation with the Security Extension
+		the MSPLIM, PSPLIM registers have additional Secure instances.
+		In an ARMv8-M Baseline implementation with the Security Extension
+		the MSPLIM, PSPLIM registers have only Secure instances.
+
+endchoice
+
+config ARMV8M_STACKCHECK_BREAKPOINT
+	bool "Breakpoint on stack overflow"
+	default n
+	depends on ARMV8M_STACKCHECK
+	select ARM_STACKCHECK_BREAKPOINT
+	---help---
+		If enabled, a hard-coded breakpoint will be inserted to the stack
+		overflow trap. This is useful to stop the execution of the program
+		and diagnose the issue before the hardfault handler is called (and
+		context information is lost).
+
+config ARMV8M_TRUSTZONE_HYBRID
+	bool "Hybrid with secure and non-secure."
+	default n
+	depends on SMP
+	---help---
+		Enable the hybrid with secure and non-secure domain.
+		In SMP mode, you can enable this configuration when one
+		core supports secure and the other does not.
+
+config ARMV8M_TRUSTZONE_CPU_BITMASK
+	hex "Security support bitmap for multicore."
+	depends on ARMV8M_TRUSTZONE_HYBRID
+	default 0
+	---help---
+		Set Security bitmap for multicore, bit 0 means core 0.
+
+config ARMV8M_CMSE
+	bool "ARMv8-M Security Extensions"
+	---help---
+		Enable ARMv8-M Security Extensions.
 
 endif # ARCH_ARMV8M
