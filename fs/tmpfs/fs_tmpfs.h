@@ -90,8 +90,8 @@ struct tmpfs_object_s
   struct timespec to_atime;
   struct timespec to_mtime;
   struct timespec to_ctime;
-#ifdef CONFIG_FS_PERMISSION
   mode_t   to_mode;      /* File mode (permission bits) */
+#ifdef CONFIG_FS_PERMISSION
   uid_t    to_uid;       /* Owner user ID */
   gid_t    to_gid;       /* Owner group ID */
 #endif
@@ -116,8 +116,8 @@ struct tmpfs_directory_s
   struct timespec tdo_atime;
   struct timespec tdo_mtime;
   struct timespec tdo_ctime;
-#ifdef CONFIG_FS_PERMISSION
   mode_t   tdo_mode;     /* Directory mode (permission bits) */
+#ifdef CONFIG_FS_PERMISSION
   uid_t    tdo_uid;      /* Owner user ID */
   gid_t    tdo_gid;      /* Owner group ID */
 #endif
@@ -155,8 +155,8 @@ struct tmpfs_file_s
   struct timespec tfo_atime;
   struct timespec tfo_mtime;
   struct timespec tfo_ctime;
-#ifdef CONFIG_FS_PERMISSION
   mode_t   tfo_mode;     /* File mode (permission bits) */
+#ifdef CONFIG_FS_PERMISSION
   uid_t    tfo_uid;      /* Owner user ID */
   gid_t    tfo_gid;      /* Owner group ID */
 #endif
