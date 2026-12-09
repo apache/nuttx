@@ -30,6 +30,9 @@
 #include <nuttx/arch.h>
 #include <sched/sched.h>
 #include <nuttx/init.h>
+#ifdef CONFIG_SIM_ASAN
+#  include <sanitizer/common_interface_defs.h>
+#endif
 
 #include "sim_internal.h"
 
@@ -110,16 +113,22 @@ void *sim_doirq(int irq, void *context)
 
       sim_fullcontextrestore(regs);
     }
-#ifdef CONFIG_ENABLE_ALL_SIGNALS
   else
     {
+#ifdef CONFIG_SIM_ASAN
+      /* Notify ASan that fiber switch has completed */
+
+      __sanitizer_finish_switch_fiber(NULL, NULL, NULL);
+#endif
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
       /* The task resumes here, out of the interrupt handler.  Deliver the
        * signals that the interrupt handler queued for it.
        */
 
       sim_sigdeliver();
-    }
 #endif
+    }
 
   return NULL;
 }
