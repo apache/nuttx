@@ -127,8 +127,9 @@ Driver Operations
     -  ``EINTR``. A signal occurred before any requested event.
     -  ``EINVAL``. The nfds value exceeds a system limit.
     -  ``ENOMEM``. There was no space to allocate internal data structures.
-    -  ``ENOSYS``. One or more of the drivers supporting the file descriptor
-       does not support the poll method.
+
+  A regular file, a block device and a character driver without the poll
+  method are always ready for reading and writing.
 
 ``sys/select.h``
 ----------------
