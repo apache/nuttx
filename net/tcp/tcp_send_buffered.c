@@ -651,35 +651,69 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
             }
         }
 
-      /* A special case is the head of the write_q which may be partially
-       * sent and so can still have un-ACKed bytes that could get ACKed
-       * before the entire write buffer has even been sent.
+      /* The write_q can also hold write buffers that were sent before:
+       * the head may be partially sent, and a retransmission puts sent
+       * write buffers back (retransmit_segment()).  The peer can ACK them
+       * before they are sent again, for example when the original segment
+       * arrived late.  Trim or free what it ACKed; otherwise the stale data
+       * is sent again and sndseq goes back below the ACK.  The write
+       * buffers are in sequence number order, those not sent yet have no
+       * sequence number and come last.
        */
 
-      wrb = (FAR struct tcp_wrbuffer_s *)sq_peek(&conn->write_q);
-      if (wrb && TCP_WBSENT(wrb) > 0 && TCP_SEQ_GT(ackno, TCP_WBSEQNO(wrb)))
+      for (entry = sq_peek(&conn->write_q); entry; entry = next)
         {
           uint32_t nacked;
+
+          next = sq_next(entry);
+          wrb  = (FAR struct tcp_wrbuffer_s *)entry;
+
+          if (TCP_WBSEQNO(wrb) == (unsigned)-1 ||
+              !TCP_SEQ_GT(ackno, TCP_WBSEQNO(wrb)))
+            {
+              break;
+            }
 
           /* Number of bytes that were ACKed */
 
           nacked = TCP_SEQ_SUB(ackno, TCP_WBSEQNO(wrb));
-          if (nacked > TCP_WBSENT(wrb))
+          if (nacked > TCP_WBPKTLEN(wrb))
             {
-              /* More data has been ACKed then we have sent? ASSERT? */
-
-              nacked = TCP_WBSENT(wrb);
+              nacked = TCP_WBPKTLEN(wrb);
             }
 
           ninfo("ACK: wrb=%p seqno=%" PRIu32
                 " nacked=%" PRIu32 " sent=%u ackno=%" PRIu32 "\n",
                 wrb, TCP_WBSEQNO(wrb), nacked, TCP_WBSENT(wrb), ackno);
 
+          /* conn->sent does not count the bytes of a rewound write buffer
+           * until they are sent again: count the ACKed ones now.
+           */
+
+          if (nacked > TCP_WBSENT(wrb))
+            {
+              conn->sent += nacked - TCP_WBSENT(wrb);
+              TCP_WBSENT(wrb) = 0;
+            }
+          else
+            {
+              TCP_WBSENT(wrb) -= nacked;
+            }
+
+          if (nacked == TCP_WBPKTLEN(wrb))
+            {
+              ninfo("ACK: wrb=%p Freeing write buffer\n", wrb);
+
+              sq_rem(entry, &conn->write_q);
+              tcp_wrbuffer_release(wrb);
+              psock_writebuffer_notify(conn);
+              continue;
+            }
+
           /* Trim the ACKed bytes from the beginning of the write buffer. */
 
           TCP_WBTRIM(wrb, nacked);
           TCP_WBSEQNO(wrb) += nacked;
-          TCP_WBSENT(wrb) -= nacked;
 
           ninfo("ACK: wrb=%p seqno=%" PRIu32 " pktlen=%u sent=%u\n",
                 wrb, TCP_WBSEQNO(wrb), TCP_WBPKTLEN(wrb), TCP_WBSENT(wrb));
