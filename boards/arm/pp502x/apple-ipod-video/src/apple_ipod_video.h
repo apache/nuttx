@@ -41,6 +41,7 @@
  * Description:
  *   Register /dev/gpio0 (input: USB power), /dev/gpio1 (output: backlight
  *   LED switch) and /dev/gpio2 (interrupt on each change: hold switch).
+ *   /dev/gpio1 is left out when the LCD driver owns the backlight.
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value on failure.
