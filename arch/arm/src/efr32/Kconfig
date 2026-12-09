@@ -61,6 +61,10 @@ config EFR32_EUSART_SPI
 	default n
 	select ARCH_HAVE_SPI_BITORDER
 
+config EFR32_EUSART_UART
+	bool
+	default n
+
 menu "EFR32 Peripheral Support"
 
 config EFR32_EUSART1
@@ -86,6 +90,18 @@ config EFR32_EUSART1_ISSPI
 		GPIO_EUSART1_TX (MOSI) and GPIO_EUSART1_RX (MISO) in board.h and
 		drives the chip selects as GPIOs in efr32_spi1_select().
 
+config EFR32_EUSART1_ISUART
+	bool "UART"
+	select EFR32_EUSART_UART
+	select UART1_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		EUSART1 in asynchronous mode as a UART, registered as
+		/dev/ttyS1, interrupt driven (no DMA, no flow control).  It is
+		UART1 for the serial options (CONFIG_UART1_BAUD, _BITS: 7 or 8,
+		_PARITY, _2STOP, buffer sizes).  The board defines the pins as
+		GPIO_EUSART1_TX and GPIO_EUSART1_RX in board.h.
+
 endchoice # EUSART1 mode
 
 config EFR32_EUSART_SPI_LOOPBACK
@@ -97,6 +113,16 @@ config EFR32_EUSART_SPI_LOOPBACK
 		the MOSI pin instead of MISO, so every exchange returns the data
 		it sent.  SCLK and MOSI still toggle on the pins.  Lets the
 		driver be exercised with nothing connected.
+
+config EFR32_EUSART_UART_LOOPBACK
+	bool "EUSART UART internal loopback (self-test)"
+	default n
+	depends on EFR32_EUSART_UART
+	---help---
+		Set CFG0.LOOPBK on every EUSART used as UART: the receiver reads
+		the TX pin instead of RX, so everything written is read back.  TX
+		still toggles on its pin.  Lets the driver be exercised with
+		nothing connected.
 
 config EFR32_USART0
 	bool "USART0"

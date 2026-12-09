@@ -47,6 +47,7 @@
 #define EFR32_EUSART_CFG2_OFFSET      0x0010  /* Configuration 2 */
 #define EFR32_EUSART_FRAMECFG_OFFSET  0x0014  /* Frame format */
 #define EFR32_EUSART_TIMINGCFG_OFFSET 0x0024  /* Timing */
+#define EFR32_EUSART_CLKDIV_OFFSET    0x0030  /* Clock divider (async) */
 #define EFR32_EUSART_CMD_OFFSET       0x0038  /* Command */
 #define EFR32_EUSART_RXDATA_OFFSET    0x003c  /* RX data */
 #define EFR32_EUSART_TXDATA_OFFSET    0x0044  /* TX data */
@@ -66,6 +67,12 @@
 
 #define EUSART_CFG0_SYNC              (1 << 0)  /* Synchronous (SPI) mode */
 #define EUSART_CFG0_LOOPBK            (1 << 1)  /* RX reads the TX pin */
+#define EUSART_CFG0_OVS_SHIFT         (5)       /* Oversampling (async) */
+#define EUSART_CFG0_OVS_MASK          (7 << EUSART_CFG0_OVS_SHIFT)
+#  define EUSART_CFG0_OVS_X16         (0 << EUSART_CFG0_OVS_SHIFT)
+#  define EUSART_CFG0_OVS_X8          (1 << EUSART_CFG0_OVS_SHIFT)
+#  define EUSART_CFG0_OVS_X6          (2 << EUSART_CFG0_OVS_SHIFT)
+#  define EUSART_CFG0_OVS_X4          (3 << EUSART_CFG0_OVS_SHIFT)
 #define EUSART_CFG0_MSBF              (1 << 10) /* MSB first */
 #define EUSART_CFG0_RXINV             (1 << 13)
 #define EUSART_CFG0_TXINV             (1 << 14)
@@ -102,6 +109,30 @@
   (0xf << EUSART_FRAMECFG_DATABITS_SHIFT)
 #  define EUSART_FRAMECFG_DATABITS(n) \
      ((uint32_t)((n) - 6) << EUSART_FRAMECFG_DATABITS_SHIFT)
+#define EUSART_FRAMECFG_PARITY_SHIFT  (8)       /* Parity (async) */
+#define EUSART_FRAMECFG_PARITY_MASK   (3 << EUSART_FRAMECFG_PARITY_SHIFT)
+#  define EUSART_FRAMECFG_PARITY_NONE (0 << EUSART_FRAMECFG_PARITY_SHIFT)
+#  define EUSART_FRAMECFG_PARITY_EVEN (2 << EUSART_FRAMECFG_PARITY_SHIFT)
+#  define EUSART_FRAMECFG_PARITY_ODD  (3 << EUSART_FRAMECFG_PARITY_SHIFT)
+#define EUSART_FRAMECFG_STOPBITS_SHIFT (12)    /* Stop bits (async) */
+#define EUSART_FRAMECFG_STOPBITS_MASK \
+  (3 << EUSART_FRAMECFG_STOPBITS_SHIFT)
+#  define EUSART_FRAMECFG_STOPBITS_ONE \
+     (1 << EUSART_FRAMECFG_STOPBITS_SHIFT)
+#  define EUSART_FRAMECFG_STOPBITS_TWO \
+     (3 << EUSART_FRAMECFG_STOPBITS_SHIFT)
+
+/* Clock divider: br = f / (OVS * (1 + DIV / 32)), 5 fractional bits */
+
+#define EUSART_CLKDIV_DIV_SHIFT       (3)
+#define EUSART_CLKDIV_DIV_MASK        (0xfffff << EUSART_CLKDIV_DIV_SHIFT)
+#  define EUSART_CLKDIV_DIV(n) \
+     ((uint32_t)(n) << EUSART_CLKDIV_DIV_SHIFT)
+#define EUSART_CLKDIV_DIV_MAX         0xfffff
+
+/* RX data */
+
+#define EUSART_RXDATA_MASK            0x1ff     /* Up to 9 data bits */
 
 /* Command */
 
@@ -139,8 +170,11 @@
 #define EUSART_INT_RXUF               (1 << 5)  /* RX FIFO underflow */
 #define EUSART_INT_TXOF               (1 << 6)  /* TX FIFO overflow */
 #define EUSART_INT_TXUF               (1 << 7)  /* TX FIFO underflow */
+#define EUSART_INT_PERR               (1 << 8)  /* Parity error */
+#define EUSART_INT_FERR               (1 << 9)  /* Framing error */
 #define EUSART_INT_LOADERR            (1 << 11)
 #define EUSART_INT_TXIDLE             (1 << 13)
+#define EUSART_INT_RXTO               (1 << 25) /* RX timeout */
 #define EUSART_INT_ALL                0x030d3fff
 
 /* Synchronization busy */

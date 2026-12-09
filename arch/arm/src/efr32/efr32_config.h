@@ -37,8 +37,14 @@
  ****************************************************************************/
 
 #undef HAVE_UART_DEVICE
-#if defined(CONFIG_EFR32_USART0)
+#if defined(CONFIG_EFR32_USART0) || defined(CONFIG_EFR32_EUSART_UART)
 #  define HAVE_UART_DEVICE 1
+#endif
+
+/* The EUSARTs used as UARTs cannot be the console */
+
+#if defined(CONFIG_UART1_SERIAL_CONSOLE)
+#  error "EUSART1 (UART1) cannot be the console, use USART0"
 #endif
 
 /* Determine which (if any) console driver to use */
