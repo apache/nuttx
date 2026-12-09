@@ -102,8 +102,7 @@ int nx_select(int nfds, FAR fd_set *readfds, FAR fd_set *writefds,
 
   if (timeout != NULL)
     {
-      if (timeout->tv_sec < 0 || timeout->tv_usec < 0 ||
-          timeout->tv_usec >= USEC_PER_SEC)
+      if (!clock_timeval_validate(timeout))
         {
           return -EINVAL;
         }
