@@ -587,7 +587,7 @@ config.h: $(TOPDIR)/include/nuttx/config.h
 
 depend: .depend
 
-context::
+context:: $(STARTUP_OBJS)
 
 clean:
 	$(Q) if [ -e board/Makefile ]; then \
