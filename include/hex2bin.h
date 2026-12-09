@@ -32,8 +32,6 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#ifdef CONFIG_LIBC_HEX2BIN
-
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -160,5 +158,4 @@ int fhex2mem(FAR FILE *instream, unsigned long baseaddr,
 }
 #endif
 
-#endif /* CONFIG_SYSTEM_HEX2BIN */
 #endif /* __INCLUDE_HEX2BIN_H */

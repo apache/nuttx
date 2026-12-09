@@ -47,8 +47,6 @@
 
 #include "libc.h"
 
-#ifdef CONFIG_LIBC_HEX2BIN
-
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -708,5 +706,3 @@ exit_with_buffers:
   lib_free(alloc);
   return ret;
 }
-
-#endif /* CONFIG_LIBC_HEX2BIN */
