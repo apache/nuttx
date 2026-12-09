@@ -39,6 +39,10 @@
 #define PP502X_IRAM_BASE        0x40000000  /* Internal SRAM */
 #define PP502X_IRAM_SIZE        0x00020000  /* 128 KiB */
 
+/* Internal SRAM that the port reserves for the cache operation routine */
+
+#define PP502X_IRAM_CACHEOP     (PP502X_IRAM_BASE + PP502X_IRAM_SIZE - 0x2000)
+
 /* On-chip peripheral blocks */
 
 #define PP502X_PROCID_BASE      0x60000000  /* Processor id */
