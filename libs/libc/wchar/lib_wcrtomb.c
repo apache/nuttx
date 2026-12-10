@@ -74,7 +74,7 @@ size_t wcrtomb(FAR char *s, wchar_t wc, FAR mbstate_t *ps)
       *s = 0x80 | (wc & 0x3f);
       return 3;
     }
-  else if ((unsigned long)wc < 0x110000)
+  else if ((unsigned long)wc >= 0x10000 && (unsigned long)wc < 0x110000)
     {
       *s++ = 0xf0 | ((unsigned long)wc >> 18);
       *s++ = 0x80 | ((wc >> 12) & 0x3f);
@@ -82,6 +82,10 @@ size_t wcrtomb(FAR char *s, wchar_t wc, FAR mbstate_t *ps)
       *s = 0x80 | (wc & 0x3f);
       return 4;
     }
+
+  /* A surrogate (U+D800 to U+DFFF) or a value above U+10FFFF is no
+   * character.
+   */
 
   set_errno(EILSEQ);
   return (size_t)-1;
