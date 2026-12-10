@@ -104,6 +104,8 @@ if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/open-amp)
       ${CMAKE_CURRENT_LIST_DIR}/0032-rpmsg-hand-the-announced-extra-data-to-the-bound-and.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
       ${CMAKE_CURRENT_LIST_DIR}/0033-virtio-add-get_shm_region-to-virtio_memory_ops.patch
+      && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
+      ${CMAKE_CURRENT_LIST_DIR}/0034-virtio-use-size_t-for-the-config-access-length.patch
     DOWNLOAD_NO_PROGRESS true
     TIMEOUT 30)
 
