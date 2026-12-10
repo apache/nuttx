@@ -311,7 +311,7 @@ int nxsig_kill(pid_t pid, int signo)
       memset(&info, 0, sizeof(siginfo_t));
       info.si_signo           = signo;
       info.si_code            = SI_USER;
-      info.si_errno           = EINTR;
+      info.si_errno           = OK;
       info.si_value.sival_ptr = NULL;
 #ifdef CONFIG_SCHED_HAVE_PARENT
       info.si_pid             = rtcb->pid;
