@@ -141,10 +141,13 @@
   while (0)
 
 /* The kernel keeps the address of the running thread's TLS info in
- * TPIDR_EL0, so user code finds it whatever stack it runs on.
+ * TPIDR_EL0, so user code finds it whatever stack it runs on.  User code
+ * can write TPIDR_EL0, so the kernel of a protected or kernel build does
+ * not use it: tls_get_info() takes the address from the TCB there.
  */
 
-#if !defined(__ASSEMBLY__) && !defined(__KERNEL__)
+#if !defined(__ASSEMBLY__) && \
+    (defined(CONFIG_BUILD_FLAT) || !defined(__KERNEL__))
 #  define up_tls_info() ((struct tls_info_s *)read_sysreg(tpidr_el0))
 #endif
 
