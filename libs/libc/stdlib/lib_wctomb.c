@@ -50,5 +50,12 @@
 
 int wctomb(FAR char *s, wchar_t wc)
 {
+  /* The encoding has no shift state */
+
+  if (s == NULL)
+    {
+      return 0;
+    }
+
   return wcrtomb(s, wc, NULL);
 }
