@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <ctype.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -91,20 +92,49 @@ uint8_t g_dns_nservers;
 static int dns_check_nameserver(FAR void *arg, FAR struct sockaddr *addr,
                                 socklen_t addrlen)
 {
-  FAR struct sockaddr *newaddr = (FAR struct sockaddr *)arg;
+  FAR const struct sockaddr *newaddr = (FAR const struct sockaddr *)arg;
 
-  if (addr->sa_family == newaddr->sa_family)
+  UNUSED(addrlen);
+  if (addr->sa_family != newaddr->sa_family)
     {
-      if (memcmp(addr, newaddr, addrlen) == 0)
+      return OK;
+    }
+
+#ifdef CONFIG_NET_IPv4
+  if (addr->sa_family == AF_INET)
+    {
+      FAR const struct sockaddr_in *in4 =
+        (FAR const struct sockaddr_in *)addr;
+      FAR const struct sockaddr_in *new4 =
+        (FAR const struct sockaddr_in *)newaddr;
+
+      if (in4->sin_port == new4->sin_port &&
+          net_ipv4addr_cmp(in4->sin_addr.s_addr, new4->sin_addr.s_addr))
         {
           return -EEXIST;
         }
     }
+#endif
+
+#ifdef CONFIG_NET_IPv6
+  if (addr->sa_family == AF_INET6)
+    {
+      FAR const struct sockaddr_in6 *in6 =
+        (FAR const struct sockaddr_in6 *)addr;
+      FAR const struct sockaddr_in6 *new6 =
+        (FAR const struct sockaddr_in6 *)newaddr;
+
+      if (in6->sin6_port == new6->sin6_port &&
+          net_ipv6addr_cmp(&in6->sin6_addr, &new6->sin6_addr))
+        {
+          return -EEXIST;
+        }
+    }
+#endif
 
   return OK;
 }
 
-#ifdef CONFIG_NETDB_RESOLVCONF
 static int dns_is_valid_nameserver(FAR const struct sockaddr *addr)
 {
 #ifdef CONFIG_NET_IPv4
@@ -142,7 +172,6 @@ static int dns_is_valid_nameserver(FAR const struct sockaddr *addr)
 
   return -ENOSYS;
 }
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -260,6 +289,7 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 
   dns_lock();
 
+  memset(&dns_addr, 0, sizeof(dns_addr));
   memcpy(&dns_addr.addr, addr, copylen);
 
   /* A port number of zero means to use the default DNS server port number */
@@ -286,12 +316,42 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 
 #if CONFIG_NETDB_DNSSERVER_NAMESERVERS > 1
   fseek(stream, 0, SEEK_SET);
-  for (prev_cnt = 0; prev_cnt < CONFIG_NETDB_DNSSERVER_NAMESERVERS - 1;
-       prev_cnt++)
+  prev_cnt = 0;
+  while (prev_cnt < CONFIG_NETDB_DNSSERVER_NAMESERVERS - 1 &&
+         fgets(prev_addr[prev_cnt], DNS_MAX_LINE, stream) != NULL)
     {
-      if (fgets(prev_addr[prev_cnt], DNS_MAX_LINE, stream) == NULL)
+      FAR char *p = prev_addr[prev_cnt];
+      size_t kwlen = strlen(NETDB_DNS_KEYWORD);
+      size_t len = strlen(p);
+      int ch;
+
+      if (len > 0 && p[len - 1] != '\n' && !feof(stream))
         {
-          break;
+          while ((ch = fgetc(stream)) != '\n' && ch != EOF)
+            {
+            }
+
+          continue;
+        }
+
+      while (*p != '\0' && isspace((unsigned char)*p))
+        {
+          p++;
+        }
+
+      if (strncmp(p, NETDB_DNS_KEYWORD, kwlen) == 0 &&
+          isspace((unsigned char)p[kwlen]))
+        {
+          p += kwlen;
+          while (*p != '\0' && isspace((unsigned char)*p))
+            {
+              p++;
+            }
+
+          if (*p != '\0' && *p != '#')
+            {
+              prev_cnt++;
+            }
         }
     }
 #endif
@@ -335,7 +395,14 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 #if CONFIG_NETDB_DNSSERVER_NAMESERVERS > 1
   for (i = 0; i < prev_cnt; i++)
     {
+      size_t len = strlen(prev_addr[i]);
+
       ret = fputs(prev_addr[i], stream);
+      if (ret >= 0 && (len == 0 || prev_addr[i][len - 1] != '\n'))
+        {
+          ret = fputc('\n', stream);
+        }
+
       if (ret < 0)
         {
           ret = -get_errno();
@@ -350,11 +417,17 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 
 errout:
   dns_unlock();
-  fclose(stream);
+  if (stream != NULL)
+    {
+      fclose(stream);
+    }
 
   if (ret == OK)
     {
-      dns_notify_nameserver(&dns_addr.addr, addrlen);
+#if CONFIG_NETDB_DNSCLIENT_ENTRIES > 0
+      dns_clear_answer();
+#endif
+      dns_notify_nameserver(&dns_addr.addr, copylen);
     }
 
   return ret;
@@ -371,7 +444,16 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
   int idx;
   int ret;
 
-  DEBUGASSERT(addr != NULL);
+  if (addr == NULL)
+    {
+      return -EINVAL;
+    }
+
+  ret = dns_is_valid_nameserver(addr);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   /* Get the index of the next free nameserver slot. */
 
@@ -428,6 +510,7 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
       return -EINVAL;
     }
 
+  memset(&dns_addr, 0, sizeof(dns_addr));
   memcpy(&dns_addr.addr, addr, copylen);
 
   /* A port number of zero means to use the default DNS server port number */
@@ -460,7 +543,7 @@ int dns_add_nameserver(FAR const struct sockaddr *addr, socklen_t addrlen)
 #if CONFIG_NETDB_DNSCLIENT_ENTRIES > 0
   dns_clear_answer();
 #endif
-  dns_notify_nameserver(&dns_addr.addr, addrlen);
+  dns_notify_nameserver(&dns_addr.addr, copylen);
   return OK;
 }
 
