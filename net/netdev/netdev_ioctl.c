@@ -816,6 +816,11 @@ static ssize_t net_ioctl_ifreq_arglen(uint8_t domain, int cmd)
         break;
     }
 
+  if (cmd >= SIOCDEVPRIVATE && cmd <= SIOCDEVPRIVATE_END)
+    {
+      return sizeof(struct ifreq);
+    }
+
   return -ENOTTY;
 }
 
@@ -1444,6 +1449,25 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
 #endif
 
       default:
+#if defined(CONFIG_NETDEV_IOCTL) && defined(CONFIG_NETDEV_DEVPRIVATE_IOCTL)
+        if (cmd >= SIOCDEVPRIVATE && cmd <= SIOCDEVPRIVATE_END)
+          {
+            if (dev->d_ioctl)
+              {
+                FAR void *data = req->ifr_ifru.ifru_data;
+
+                ret = dev->d_ioctl(dev, cmd,
+                                   (unsigned long)(uintptr_t)data);
+              }
+            else
+              {
+                ret = -ENOSYS;
+              }
+
+            break;
+          }
+#endif
+
         ret = -ENOTTY;
         break;
     }
