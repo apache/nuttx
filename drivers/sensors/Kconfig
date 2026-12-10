@@ -876,6 +876,98 @@ config SENSORS_HYT271_THREAD_STACKSIZE
 	---help---
 		The stack size for the worker thread.
 
+config SENSORS_IIS3DWB10IS
+	bool "ST IIS3DWB10IS wideband vibration sensor"
+	default n
+	select SPI
+	---help---
+		Enable the uORB driver for the ST IIS3DWB10IS 3-axis vibration
+		sensor with SPI interface, for vibration monitoring at 2.5 to
+		80 kHz. Publishes the sensor_accel topic. Samples are read from
+		the sensor FIFO by a kernel thread, woken by the FIFO watermark
+		interrupt, or by a timer if the board has no interrupt line.
+
+if SENSORS_IIS3DWB10IS
+
+config SENSORS_IIS3DWB10IS_SPI_FREQUENCY
+	int "SPI frequency (Hz)"
+	default 10000000
+	range 1000000 25000000
+	---help---
+		Each sample takes 10 bytes on the bus: 3.2 Mbit/s at 40 kHz and
+		6.4 Mbit/s at 80 kHz. Use 20 MHz or more for 80 kHz.
+
+choice
+	prompt "Default output data rate"
+	default SENSORS_IIS3DWB10IS_ODR_40KHZ
+	---help---
+		Rate used until an application sets an interval.
+
+config SENSORS_IIS3DWB10IS_ODR_80KHZ
+	bool "80 kHz"
+
+config SENSORS_IIS3DWB10IS_ODR_40KHZ
+	bool "40 kHz"
+
+config SENSORS_IIS3DWB10IS_ODR_20KHZ
+	bool "20 kHz"
+
+config SENSORS_IIS3DWB10IS_ODR_10KHZ
+	bool "10 kHz"
+
+config SENSORS_IIS3DWB10IS_ODR_5KHZ
+	bool "5 kHz"
+
+config SENSORS_IIS3DWB10IS_ODR_2500HZ
+	bool "2.5 kHz"
+
+endchoice
+
+config SENSORS_IIS3DWB10IS_FIFO_WATERMARK
+	int "FIFO watermark (samples)"
+	default 64
+	range 1 1024
+	---help---
+		Samples read per wake-up when no batch latency is set, and
+		minimum when one is set. A low value lowers the latency but
+		wakes the thread more often: 64 samples is 1250 wake-ups per
+		second at 80 kHz.
+
+config SENSORS_IIS3DWB10IS_BURST_SAMPLES
+	int "Samples per SPI burst"
+	default 128
+	range 1 1024
+	---help---
+		Maximum number of FIFO samples read in one SPI transfer. The
+		driver keeps a buffer of 42 bytes per sample (float build).
+
+config SENSORS_IIS3DWB10IS_ORB_BUFSIZE
+	int "uORB buffer size (samples)"
+	default 2048
+	range 2 65535
+	---help---
+		Number of samples the uORB topic can hold, 36 bytes each with
+		float data (72 KiB by default). It must hold all the samples
+		read in one wake-up, or the oldest are lost and the driver logs
+		a warning. Without an interrupt, one wake-up can read two system
+		ticks of samples: 1600 at 80 kHz with a 10 ms tick. The default
+		holds the whole FIFO. The FIFO watermark is limited to half of
+		it.
+
+config SENSORS_IIS3DWB10IS_PRIORITY
+	int "Worker thread priority"
+	default 200
+	range 1 255
+	---help---
+		Keep it above the readers of the topic, so the FIFO does not
+		overrun when they are busy.
+
+config SENSORS_IIS3DWB10IS_STACKSIZE
+	int "Worker thread stack size"
+	default 2048
+
+endif # SENSORS_IIS3DWB10IS
+
 config SENSORS_ISL29023
 	bool "Renesas ISL29023 ALS sensor"
 	default n

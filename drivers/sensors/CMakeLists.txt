@@ -464,6 +464,10 @@ if(CONFIG_SENSORS)
       list(APPEND SRCS scl3300_uorb.c)
     endif()
 
+    if(CONFIG_SENSORS_IIS3DWB10IS)
+      list(APPEND SRCS iis3dwb10is_uorb.c)
+    endif()
+
   endif() # CONFIG_SPI
 
   # These drivers depend on 1WIRE support
