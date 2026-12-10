@@ -46,6 +46,7 @@
 #include "sched/sched.h"
 #include "signal/signal.h"
 #include "clock/clock.h"
+#include "timer/timer.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -152,6 +153,14 @@ int nxsig_timedwait(FAR const sigset_t *set, FAR struct siginfo *info,
           intersection = nxsig_pendingset(rtcb);
           sigandset(&intersection, &intersection, set);
           continue;
+        }
+
+      /* A timer signal is accepted now: the overrun count of the timer */
+
+      if (sigpend->source != NULL)
+        {
+          sigpend->info.si_overrun =
+            timer_signal_overrun(sigpend->source, sigpend->info.si_signo);
         }
 
       /* Return the signal info to the caller if so requested */

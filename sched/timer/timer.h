@@ -111,11 +111,14 @@ void timer_deleteall(FAR struct tcb_s *tcb);
 int timer_release(FAR struct posix_timer_s *timer);
 clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);
+int timer_signal_overrun(FAR const void *source, int signo);
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
 void timer_cpu_gettime(FAR struct posix_timer_s *timer,
                        FAR struct timespec *ts);
 #endif
 
+#else
+#  define timer_signal_overrun(source, signo) 0
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */
 #endif /* __SCHED_TIMER_TIMER_H */

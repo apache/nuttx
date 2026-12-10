@@ -48,6 +48,7 @@
 #include "signal/signal.h"
 #include "clock/clock.h"
 #include "task/task.h"
+#include "timer/timer.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -320,6 +321,15 @@ int nxsig_clockwait(int clockid, int flags,
                 }
 
               memcpy(rtcb->sigunbinfo, &sigpend->info, sizeof(siginfo_t));
+              if (sigpend->source != NULL)
+                {
+                  /* A timer signal: the overrun count of the timer now */
+
+                  rtcb->sigunbinfo->si_overrun =
+                    timer_signal_overrun(sigpend->source,
+                                         sigpend->info.si_signo);
+                }
+
               sigemptyset(&rtcb->sigwaitmask);
               nxsig_release_pendingsignal(sigpend);
 
