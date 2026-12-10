@@ -188,7 +188,12 @@
 #define SYMLINK_MAX                             _POSIX_SYMLINK_MAX
 #define SYMLOOP_MAX                             _POSIX_SYMLOOP_MAX
 
-#define DELAYTIMER_MAX                          _POSIX_DELAYTIMER_MAX
+/* The overrun count of a POSIX timer (timer_getoverrun()) saturates at
+ * INT_MAX, as on Linux.  _POSIX_DELAYTIMER_MAX is only the least value that
+ * POSIX allows.
+ */
+
+#define DELAYTIMER_MAX                          INT_MAX
 #define TIMER_MAX                               _POSIX_TIMER_MAX
 
 #ifdef CONFIG_USEC_PER_TICK
