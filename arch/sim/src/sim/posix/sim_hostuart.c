@@ -170,7 +170,7 @@ static void restoremode(void)
 {
   /* Restore the original terminal mode */
 
-  tcsetattr(0, TCSANOW, &g_cooked);
+  host_uninterruptible_no_return(tcsetattr, 0, TCSANOW, &g_cooked);
 }
 
 /****************************************************************************
@@ -187,11 +187,11 @@ void host_uart_start(void)
 
   /* Get the current stdin terminal mode */
 
-  tcgetattr(0, &g_cooked);
+  host_uninterruptible_no_return(tcgetattr, 0, &g_cooked);
 
   /* Put stdin into raw mode */
 
-  setrawmode(0);
+  host_uninterruptible_no_return(setrawmode, 0);
 
   host_uninterruptible_no_return(ioctl, 0, FIONBIO, &nonblock);
 
@@ -203,7 +203,7 @@ void host_uart_start(void)
 
   /* Restore the original terminal mode before exit */
 
-  atexit(restoremode);
+  host_uninterruptible_no_return(atexit, restoremode);
 }
 
 /****************************************************************************
@@ -214,12 +214,12 @@ int host_uart_open(const char *pathname)
 {
   int fd;
 
-  fd = open(pathname, O_RDWR | O_NONBLOCK);
+  fd = host_uninterruptible(open, pathname, O_RDWR | O_NONBLOCK);
   if (fd >= 0)
     {
       /* keep raw mode */
 
-      setrawmode(fd);
+      host_uninterruptible_no_return(setrawmode, fd);
     }
   else
     {
@@ -291,7 +291,7 @@ errout:
 
 void host_uart_close(int fd)
 {
-  close(fd);
+  host_uninterruptible(close, fd);
 }
 
 /****************************************************************************
@@ -304,7 +304,7 @@ int host_uart_puts(int fd, const char *buf, size_t size)
 
   do
     {
-      ret = write(fd, buf, size);
+      ret = host_uninterruptible(write, fd, buf, size);
     }
   while (ret < 0 && errno == EINTR);
 
@@ -321,7 +321,7 @@ int host_uart_gets(int fd, char *buf, size_t size)
 
   do
     {
-      ret = read(fd, buf, size);
+      ret = host_uninterruptible(read, fd, buf, size);
     }
   while (ret < 0 && errno == EINTR);
 
@@ -338,7 +338,7 @@ int host_uart_getattr(int fd, unsigned int *cflag, unsigned int *speed)
   speed_t code;
   size_t i;
 
-  if (tcgetattr(fd, &t) < 0)
+  if (host_uninterruptible(tcgetattr, fd, &t) < 0)
     {
       return -errno;
     }
@@ -379,7 +379,7 @@ int host_uart_setattr(int fd, unsigned int cflag, unsigned int speed)
       return -EINVAL;
     }
 
-  if (tcgetattr(fd, &t) < 0)
+  if (host_uninterruptible(tcgetattr, fd, &t) < 0)
     {
       return -errno;
     }
@@ -389,7 +389,7 @@ int host_uart_setattr(int fd, unsigned int cflag, unsigned int speed)
   t.c_cflag = cflag;
   if (cfsetispeed(&t, g_host_speeds[i].code) < 0 ||
       cfsetospeed(&t, g_host_speeds[i].code) < 0 ||
-      tcsetattr(fd, TCSANOW, &t) < 0)
+      host_uninterruptible(tcsetattr, fd, TCSANOW, &t) < 0)
     {
       return -errno;
     }
@@ -407,7 +407,8 @@ bool host_uart_checkin(int fd)
 
   pfd.fd     = fd;
   pfd.events = POLLIN;
-  return poll(&pfd, 1, 0) == 1 && (pfd.revents & POLLIN) != 0;
+  return host_uninterruptible(poll, &pfd, 1, 0) == 1 &&
+         (pfd.revents & POLLIN) != 0;
 }
 
 /****************************************************************************
@@ -420,7 +421,8 @@ bool host_uart_checkout(int fd)
 
   pfd.fd     = fd;
   pfd.events = POLLOUT;
-  return poll(&pfd, 1, 0) == 1 && (pfd.revents & POLLOUT) != 0;
+  return host_uninterruptible(poll, &pfd, 1, 0) == 1 &&
+         (pfd.revents & POLLOUT) != 0;
 }
 
 /****************************************************************************
