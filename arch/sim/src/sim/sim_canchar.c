@@ -351,9 +351,8 @@ static void sim_can_work(void *arg)
       can_receive(&priv->dev, &hdr, frame.data);
     }
 
-  irq_restore_nopreempt(flags);
-
 nodata:
+  irq_restore_nopreempt(flags);
   work_queue(HPWORK, &priv->worker, sim_can_work, priv, SIM_CAN_WORK_DELAY);
 }
 

@@ -221,8 +221,8 @@ static void sim_can_work(void *arg)
       netdev_unlock(&priv->dev);
     }
 
-  irq_restore_nopreempt(flags);
 nodata:
+  irq_restore_nopreempt(flags);
   work_queue(HPWORK, &priv->worker, sim_can_work, priv, SIM_CAN_WORK_DELAY);
 }
 
