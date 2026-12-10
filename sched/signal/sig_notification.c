@@ -170,7 +170,8 @@ int nxsig_notification_source(pid_t pid, FAR struct sigevent *event,
       bool      thread = false;
 
       /* Yes.. Create the siginfo structure.  The members that this
-       * function does not set are 0.
+       * function does not set are 0: si_overrun of a timer signal is set
+       * when the signal is delivered or accepted.
        */
 
       memset(&info, 0, sizeof(info));
