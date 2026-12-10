@@ -228,3 +228,18 @@ config DRIVERS_VIRTIO_GPIO
 		With IOEXPANDER_INT_ENABLE the driver also negotiates
 		VIRTIO_GPIO_F_IRQ and delivers line interrupts over the eventq;
 		without it the feature is declined and lines are polled only.
+
+config DRIVERS_VIRTIO_GPIO_LOWER_HALF
+	bool "Register the virtio gpio lines as /dev/gpioN"
+	depends on DRIVERS_VIRTIO_GPIO && GPIO_LOWER_HALF
+	default n
+	---help---
+		Register every line the frontend probes as /dev/gpio<minor>,
+		starting at DRIVERS_VIRTIO_GPIO_MINOR.  The frontend probes when
+		rptun comes up, after board initialization, so a board cannot
+		register these pins itself.
+
+config DRIVERS_VIRTIO_GPIO_MINOR
+	int "First gpio minor of the virtio gpio lines"
+	depends on DRIVERS_VIRTIO_GPIO_LOWER_HALF
+	default 1000
