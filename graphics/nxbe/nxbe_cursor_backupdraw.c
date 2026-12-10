@@ -166,7 +166,7 @@ void nxbe_cursor_backupdraw_devall(FAR struct nxbe_state_s *be,
     {
       /* Clip to the limits of the display */
 
-      nxgl_rectintersect(&bounds, &bounds, &be->bkgd.bounds);
+      nxgl_rectintersect(&bounds, rect, &be->bkgd.bounds);
       if (!nxgl_nullrect(&bounds))
         {
           /* Perform the backup-draw operation on all color planes */
