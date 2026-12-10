@@ -107,6 +107,17 @@ int stm32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_SENSORS_IIS3DWB10IS
+  /* Initialize the IIS3DWB10IS vibration sensor */
+
+  ret = stm32_iis3dwb10is_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_iis3dwb10is_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
 #ifdef CONFIG_VIDEO_FB
   /* Initialize and register the framebuffer driver */
 

@@ -366,3 +366,39 @@ WPA3-SAE access point and get an address with DHCP::
 
 The default regulatory domain is US (``CONFIG_IEEE80211_MORSE_COUNTRY``). It
 can be changed while disconnected with ``wapi country wlan0 AU``.
+
+iis3dwb10is
+-----------
+
+This config registers an ST IIS3DWB10IS vibration sensor on SPI1 as
+``/dev/uorb/sensor_accel0``, for vibration measurements at 2.5 to 80 kHz
+(40 kHz by default). See :doc:`/os/drivers/special/sensors/iis3dwb10is`
+for the driver.
+
+The sensor is wired to the P2 header as below:
+
+=========== ============ ==========================================
+IIS3DWB10IS WeAct H743   Notes
+=========== ============ ==========================================
+VDD, VDDIO  3V3 (P2-41)
+GND, GNDIO  GND (P2-43)
+SPC         PA5 (P2-22)  SPI1_SCK
+SDO         PA6 (P2-23)  SPI1_MISO
+SDI         PA7 (P2-24)  SPI1_MOSI
+CS          PC4 (P2-25)  GPIO chip select
+INT1        PC5 (P2-26)  EXTI5, FIFO watermark, active high
+=========== ============ ==========================================
+
+For a bare sensor, also connect REFCLK, DBG1 and REG as in Table 1 of the
+datasheet. PA6 is also the pixel clock of the camera connector, and PA7 its
+PWDN line when the solder bridge SB1 is closed, so do not use a camera with
+this config.
+
+The SPI clock is 18.75 MHz (75 MHz / 4) and the transfers use DMA, through
+a 1280-byte buffer that holds one burst of 128 samples. Keep the SPI wires
+short, with a ground wire next to them.
+
+The worker thread reads the FIFO on each watermark interrupt. To check the
+sensor, read 10 samples at 40 kHz::
+
+    nsh> sensortest -n 10 -i 25 accel0

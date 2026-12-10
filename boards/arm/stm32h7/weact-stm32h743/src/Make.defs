@@ -40,6 +40,10 @@ ifeq ($(CONFIG_IEEE80211_MORSE),y)
 CSRCS += stm32_morse.c
 endif
 
+ifeq ($(CONFIG_SENSORS_IIS3DWB10IS),y)
+CSRCS += stm32_iis3dwb10is.c
+endif
+
 ifeq ($(CONFIG_FAT_DMAMEMORY),y)
 CSRCS += stm32_dma_alloc.c
 endif

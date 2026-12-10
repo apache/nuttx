@@ -146,6 +146,23 @@
 #define GPIO_HALOW_BUSY  (GPIO_INPUT | GPIO_PULLDOWN | GPIO_EXTI | \
                           GPIO_PORTA | GPIO_PIN0)
 
+/* IIS3DWB10IS vibration sensor on SPI1 (PA5 SCK, PA6 MISO, PA7 MOSI)
+ *
+ *   PC4 - CS       GPIO output, idle high
+ *   PC5 - INT1     GPIO input, FIFO watermark, active high, EXTI5
+ *
+ * The pull-down holds INT1 low while the pin is open-drain, before the
+ * driver configures it.
+ */
+
+#define GPIO_IIS3DWB10IS_CS   (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                               GPIO_SPEED_25MHz | GPIO_OUTPUT_SET | \
+                               GPIO_PORTC | GPIO_PIN4)
+#define GPIO_IIS3DWB10IS_INT1 (GPIO_INPUT | GPIO_PULLDOWN | GPIO_EXTI | \
+                               GPIO_PORTC | GPIO_PIN5)
+
+#define IIS3DWB10IS_SPI_BUS   1
+
 /* SD Card
  *
  * PD4  Card detected pin
@@ -194,6 +211,18 @@ int stm32_bringup(void);
 
 #ifdef CONFIG_IEEE80211_MORSE
 int stm32_morse_initialize(void);
+#endif
+
+/****************************************************************************
+ * Name: stm32_iis3dwb10is_initialize
+ *
+ * Description:
+ *   Register the IIS3DWB10IS vibration sensor as /dev/uorb/sensor_accel0.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SENSORS_IIS3DWB10IS
+int stm32_iis3dwb10is_initialize(void);
 #endif
 
 /****************************************************************************

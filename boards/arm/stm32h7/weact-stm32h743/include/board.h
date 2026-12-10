@@ -375,15 +375,30 @@
 #define GPIO_SPI4_MOSI   (GPIO_SPI4_MOSI_1 | GPIO_SPEED_50MHz) /* PE14 */
 #define GPIO_SPI4_MISO   0
 
+#ifdef CONFIG_SENSORS_IIS3DWB10IS
+
+/* SPI1 - IIS3DWB10IS vibration sensor, 18.75 MHz with DMA */
+
+#  define GPIO_SPI1_SCK  (GPIO_SPI1_SCK_1  | GPIO_SPEED_25MHz)  /* PA5 */
+#  define GPIO_SPI1_MISO (GPIO_SPI1_MISO_1 | GPIO_SPEED_25MHz)  /* PA6 */
+#  define GPIO_SPI1_MOSI (GPIO_SPI1_MOSI_1 | GPIO_SPEED_25MHz)  /* PA7 */
+
+#  define DMAMAP_SPI1_RX DMAMAP_DMA12_SPI1RX_0                  /* DMA1 */
+#  define DMAMAP_SPI1_TX DMAMAP_DMA12_SPI1TX_0                  /* DMA1 */
+
+#else
+
 /* SPI1 - Morse Micro HaLow module (Quectel FGH100M)
  *
  * SCK and MOSI use the lowest slew rate: with jumper wires the ringing of
  * fast edges double clocks the module SPI interface.
  */
 
-#define GPIO_SPI1_SCK    (GPIO_SPI1_SCK_1  | GPIO_SPEED_2MHz)   /* PA5 */
-#define GPIO_SPI1_MISO   (GPIO_SPI1_MISO_1 | GPIO_SPEED_2MHz)   /* PA6 */
-#define GPIO_SPI1_MOSI   (GPIO_SPI1_MOSI_1 | GPIO_SPEED_2MHz)   /* PA7 */
+#  define GPIO_SPI1_SCK  (GPIO_SPI1_SCK_1  | GPIO_SPEED_2MHz)   /* PA5 */
+#  define GPIO_SPI1_MISO (GPIO_SPI1_MISO_1 | GPIO_SPEED_2MHz)   /* PA6 */
+#  define GPIO_SPI1_MOSI (GPIO_SPI1_MOSI_1 | GPIO_SPEED_2MHz)   /* PA7 */
+
+#endif
 
 /* OTGFS */
 
