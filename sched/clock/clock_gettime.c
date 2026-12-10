@@ -83,6 +83,29 @@ static clock_t clock_process_runtime(FAR struct tcb_s *tcb)
  * Public Functions
  ****************************************************************************/
 
+#ifndef CONFIG_CLOCK_TIMEKEEPING
+/****************************************************************************
+ * Name: clock_basetime_lock
+ ****************************************************************************/
+
+irqstate_t clock_basetime_lock(FAR struct timespec *ts)
+{
+  irqstate_t flags;
+
+#ifdef CONFIG_RTC_HIRES
+  /* clock_systime_timespec() takes g_basetime_lock: read it before */
+
+  clock_systime_timespec(ts);
+  flags = spin_lock_irqsave(&g_basetime_lock);
+#else
+  flags = spin_lock_irqsave(&g_basetime_lock);
+  clock_systime_timespec(ts);
+#endif
+
+  return flags;
+}
+#endif
+
 /****************************************************************************
  * Name: nxclock_gettime
  *
@@ -124,15 +147,14 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
 #ifndef CONFIG_CLOCK_TIMEKEEPING
       irqstate_t flags;
 
-      clock_systime_timespec(tp);
-
-      /* Add the base time to this.  The base time is the time-of-day
-       * setting.  When added to the elapsed time since the time-of-day
-       * was last set, this gives us the current time.
+      /* Add the base time to the system time.  The base time is the
+       * time-of-day setting.  When added to the elapsed time since the
+       * time-of-day was last set, this gives us the current time.  With the
+       * software slew of adjtime(), add the slew up to now as well.
        */
 
-      flags = spin_lock_irqsave(&g_basetime_lock);
-      clock_timespec_add(&g_basetime, tp, tp);
+      flags = clock_basetime_lock(tp);
+      clock_slew_realtime(tp);
       spin_unlock_irqrestore(&g_basetime_lock, flags);
 #else
       clock_timekeeping_get_wall_time(tp);
