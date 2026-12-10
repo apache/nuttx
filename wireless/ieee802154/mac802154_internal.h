@@ -136,6 +136,7 @@ struct ieee802154_privmac_s
   uint8_t npandesc;
   struct ieee802154_pandesc_s pandescs[MAC802154_NPANDESC];
   uint8_t panidbeforescan[IEEE802154_PANIDSIZE];
+  uint8_t chanbeforescan;
   struct ieee802154_scan_req_s currscan;
   uint32_t scansymdur;
 
