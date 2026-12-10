@@ -723,6 +723,7 @@ void nxsig_notify_parent(pid_t pid, int code, int signo)
     }
 #endif
 
+  memset(&info, 0, sizeof(info));
   info.si_signo           = SIGCHLD;
   info.si_code            = code;
   info.si_errno           = OK;

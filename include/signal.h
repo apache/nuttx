@@ -393,6 +393,7 @@ struct siginfo
   FAR void    *si_addr;      /* Report address with SIGFPE, SIGSEGV, or SIGBUS */
 #endif
   FAR void    *si_user;      /* The User info associated with sigaction */
+  long         si_band;      /* Band event of SIGPOLL (POLLIN ...), else 0 */
 };
 
 typedef struct siginfo siginfo_t;
