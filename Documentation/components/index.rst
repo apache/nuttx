@@ -12,5 +12,6 @@ case, you can head to the :doc:`reference </reference/index>`.
 
    cmake.rst
    iterable_sections.rst
+   jump_label.rst
    boards.rst
    tools/index.rst
