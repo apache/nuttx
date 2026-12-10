@@ -493,7 +493,7 @@ mempool_multiple_init(FAR const char *name,
                 }
               else
                 {
-                  while (i-- > 0u)
+                  while (i-- >= 1u)
                     {
                       mempool_deinit(pools + i);
                     }
@@ -523,7 +523,7 @@ mempool_multiple_init(FAR const char *name,
                 }
               else
                 {
-                  while (i-- > 0u)
+                  while (i-- >= 1u)
                     {
                       mempool_deinit(pools + i);
                     }
