@@ -30,6 +30,7 @@
 #include <nuttx/debug.h>
 #include <pthread.h>
 #include <signal.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <nuttx/signal.h>
@@ -58,8 +59,11 @@ int pthread_sigqueue(pthread_t thread, int sig, const union sigval value)
       return EINVAL;
     }
 
-  /* Create the siginfo structure */
+  /* Create the siginfo structure.  The members that this function does
+   * not set are 0.
+   */
 
+  memset(&info, 0, sizeof(info));
   info.si_signo = sig;
   info.si_code = SI_QUEUE;
   info.si_errno = OK;

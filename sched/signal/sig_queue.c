@@ -31,6 +31,7 @@
 #include <nuttx/debug.h>
 #include <sched.h>
 #include <errno.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <nuttx/signal.h>
@@ -67,8 +68,11 @@ static int nxsig_queue_send(int pid, int signo, union sigval value,
 
   if (GOOD_SIGNO(signo))
     {
-      /* Create the siginfo structure */
+      /* Create the siginfo structure.  The members that this function does
+       * not set are 0.
+       */
 
+      memset(&info, 0, sizeof(info));
       info.si_signo = signo;
       info.si_code = SI_QUEUE;
       info.si_errno = OK;

@@ -165,8 +165,11 @@ int nxsig_notification_source(pid_t pid, FAR struct sigevent *event,
       siginfo_t info;
       bool      thread = false;
 
-      /* Yes.. Create the siginfo structure */
+      /* Yes.. Create the siginfo structure.  The members that this
+       * function does not set are 0.
+       */
 
+      memset(&info, 0, sizeof(info));
       info.si_signo  = event->sigev_signo;
       info.si_code   = (uint8_t)code;
       info.si_errno  = OK;

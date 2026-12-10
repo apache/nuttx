@@ -118,6 +118,7 @@ void nxsig_wait_irq(FAR struct tcb_s *wtcb, uint8_t signo,
 #else
   if (wtcb->sigunbinfo != NULL)
     {
+      memset(wtcb->sigunbinfo, 0, sizeof(siginfo_t));
       wtcb->sigunbinfo->si_signo           = signo;
       wtcb->sigunbinfo->si_code            = code;
       wtcb->sigunbinfo->si_errno           = errcode;
