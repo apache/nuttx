@@ -43,6 +43,27 @@
 #include <stddef.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The macros of the compiler-rt header.  With AddressSanitizer (also
+ * KASAN) they call the functions below.  Without it they do nothing, so
+ * that code which uses them builds without the sanitizer.
+ */
+
+#if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
+#  define ASAN_POISON_MEMORY_REGION(addr, size) \
+     __asan_poison_memory_region((addr), (size))
+#  define ASAN_UNPOISON_MEMORY_REGION(addr, size) \
+     __asan_unpoison_memory_region((addr), (size))
+#else
+#  define ASAN_POISON_MEMORY_REGION(addr, size) \
+     ((void)(addr), (void)(size))
+#  define ASAN_UNPOISON_MEMORY_REGION(addr, size) \
+     ((void)(addr), (void)(size))
+#endif
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
