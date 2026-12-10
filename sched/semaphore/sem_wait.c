@@ -36,35 +36,9 @@
 #include <nuttx/mm/kmap.h>
 #include <nuttx/signal.h>
 
-#ifdef CONFIG_BUILD_PROTECTED
-#  include <nuttx/mm/mm.h>
-#  include <nuttx/userspace.h>
-#endif
-
 #include "sched/sched.h"
 #include "semaphore/semaphore.h"
 #include "task/task.h"
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-/* A semaphore in the memory of user code */
-
-#ifdef HAVE_TASK_KCANCEL
-#  if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
-#    define NXSEM_USER(s) up_addrenv_user_vaddr((uintptr_t)(s))
-#  elif defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
-#    define NXSEM_USER(s) \
-       (((uintptr_t)(s) >= USERSPACE->us_datastart && \
-         (uintptr_t)(s) < USERSPACE->us_dataend) || \
-        ((uintptr_t)(s) >= USERSPACE->us_bssstart && \
-         (uintptr_t)(s) < USERSPACE->us_bssend) || \
-        umm_heapmember(s))
-#  else
-#    define NXSEM_USER(s) false
-#  endif
-#endif
 
 /****************************************************************************
  * Public Functions

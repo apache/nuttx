@@ -35,9 +35,34 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
+#  include <nuttx/arch.h>
+#elif defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
+#  include <nuttx/mm/mm.h>
+#  include <nuttx/userspace.h>
+#endif
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+/* A semaphore in the memory of user code.  User code can write its words
+ * at any time.  Without an address environment or a kernel heap, it cannot
+ * be told from a semaphore of the kernel.
+ */
+
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
+#  define NXSEM_USER(s) up_addrenv_user_vaddr((uintptr_t)(s))
+#elif defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
+#  define NXSEM_USER(s) \
+     (((uintptr_t)(s) >= USERSPACE->us_datastart && \
+       (uintptr_t)(s) < USERSPACE->us_dataend) || \
+      ((uintptr_t)(s) >= USERSPACE->us_bssstart && \
+       (uintptr_t)(s) < USERSPACE->us_bssend) || \
+      umm_heapmember(s))
+#else
+#  define NXSEM_USER(s) false
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
