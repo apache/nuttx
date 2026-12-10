@@ -202,7 +202,7 @@ void nxbe_cursor_backupdraw_all(FAR struct nxbe_window_s *wnd,
 
       /* And then let nxbe_cursor_backupdraw_devall() do the rest */
 
-      nxbe_cursor_backupdraw_all(wnd, &bounds);
+      nxbe_cursor_backupdraw_devall(wnd->be, &bounds);
     }
 #else
   nxbe_cursor_backupdraw(wnd, rect, 0);
