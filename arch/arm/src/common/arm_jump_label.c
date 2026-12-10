@@ -34,7 +34,7 @@
 #include <stdint.h>
 #include <assert.h>
 
-#ifdef CONFIG_ARM_MPU
+#if defined(CONFIG_ARM_MPU) && defined(CONFIG_ARCH_ARM_M)
 #  include "arm_internal.h"
 #  include "mpu.h"
 #endif
@@ -139,13 +139,13 @@ static insn_t arm_gen_branch(uint32_t pc, uint32_t target)
 static void arm_patch_text(volatile insn_t *addr, insn_t insn)
 {
   irqstate_t flags;
-#ifdef CONFIG_ARM_MPU
+#if defined(CONFIG_ARM_MPU) && defined(CONFIG_ARCH_ARM_M)
   uint32_t mpu_ctrl;
 #endif
 
   flags = spin_lock_irqsave(&g_patch_lock);
 
-#ifdef CONFIG_ARM_MPU
+#if defined(CONFIG_ARM_MPU) && defined(CONFIG_ARCH_ARM_M)
   mpu_ctrl = getreg32(MPU_CTRL);
   putreg32(mpu_ctrl & ~MPU_CTRL_ENABLE, MPU_CTRL);
   UP_DSB();
@@ -156,7 +156,7 @@ static void arm_patch_text(volatile insn_t *addr, insn_t insn)
 
   up_coherent_dcache((uintptr_t)addr, (uintptr_t)addr + sizeof(insn_t));
 
-#ifdef CONFIG_ARM_MPU
+#if defined(CONFIG_ARM_MPU) && defined(CONFIG_ARCH_ARM_M)
   putreg32(mpu_ctrl, MPU_CTRL);
   UP_DSB();
   UP_ISB();
