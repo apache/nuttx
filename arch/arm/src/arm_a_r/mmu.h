@@ -704,6 +704,7 @@
 
 /* MMU Flags for each type memory region (level 1 and 2) */
 
+#ifndef CONFIG_LEGACY_PAGING
 #define MMU_L1_TEXTFLAGS      (PMD_TYPE_PTE | PMD_PTE_DOM(0))
 
 #define MMU_L2_KTEXTFLAGS     (PTE_TYPE_SMALL | PTE_WRITE_BACK | PTE_AP_R1)
@@ -737,6 +738,11 @@
 #define MMU_L2_VECTRWFLAGS    (PTE_TYPE_SMALL | PTE_WRITE_THROUGH | PTE_AP_RW1)
 #define MMU_L2_VECTROFLAGS    (PTE_TYPE_SMALL | PTE_WRITE_THROUGH | PTE_AP_R1)
 #define MMU_L2_VECTORFLAGS    MMU_L2_VECTRWFLAGS
+#else /* pg_macros.h supplies the legacy paging attributes */
+#  define MMU_L1_VECTORFLAGS  (PMD_TYPE_PTE | PMD_BIT4)
+#  define MMU_L2_VECTORFLAGS  (PTE_TYPE_SMALL | PTE_SMALL_AP_UNO_SRW)
+#  define tlb_inst_invalidate_single(mva) cp15_invalidate_tlb_bymva(mva)
+#endif
 
 /* Mapped section size */
 
@@ -774,7 +780,7 @@
  * (because the vectors are in high memory).
  */
 
-#ifndef PGTABLE_BASE_VADDR
+#if !defined(PGTABLE_BASE_VADDR) && !defined(CONFIG_LEGACY_PAGING)
 #  define PGTABLE_BASE_VADDR      (PG_LOCKED_VBASE + PG_TEXT_VSIZE + PG_DATA_SIZE)
 
   /* Virtual base of the address of the L2 page tables need to recalculates
@@ -790,9 +796,11 @@
 
 /* Create some friendly definitions to handle page table entries */
 
-#if CONFIG_PAGING_PAGESIZE != 4096
+#if !defined(CONFIG_LEGACY_PAGING) && CONFIG_PAGING_PAGESIZE != 4096
 #  error "Unsupported value for CONFIG_PAGING_PAGESIZE"
 #endif
+
+#ifndef CONFIG_LEGACY_PAGING
 
 /* Base of the L2 page table (aligned to 1Kb byte boundaries) */
 
@@ -942,6 +950,8 @@
 #if PG_TOTAL_NPPAGES > PG_RAM_PAGES
 #  error "Total pages required exceeds RAM size"
 #endif
+
+#endif /* !CONFIG_LEGACY_PAGING */
 
 /* Page Management **********************************************************/
 
