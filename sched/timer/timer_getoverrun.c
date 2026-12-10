@@ -105,4 +105,68 @@ int timer_getoverrun(timer_t timerid)
   return ret;
 }
 
+/****************************************************************************
+ * Name: timer_signal_overrun
+ *
+ * Description:
+ *   Return the overrun count of a timer signal that is delivered to a
+ *   signal handler or accepted (sigwaitinfo(), sigtimedwait(), signalfd)
+ *   now: the value of timer_getoverrun() at this time.  The signal gives it
+ *   in si_overrun.
+ *
+ *   The timer is found in the list of the timers, so a deleted timer is
+ *   never used.  signo tells the timer from a deleted timer that had the
+ *   same address (nxsig_source_queued()).  The count is read under the
+ *   lock of the list: timer_delete() cannot free the timer meanwhile.
+ *
+ *   A polled CPU-time timer (PT_FLAGS_POLL): the expirations since its last
+ *   poll (timer_missed()) are not in the count.  Reading the CPU-time clock
+ *   takes the critical section, which cannot be taken with the lock.
+ *
+ * Input Parameters:
+ *   source - The POSIX timer of the signal (sigq_t, sigpendq_t)
+ *   signo  - The signal number
+ *
+ * Returned Value:
+ *   The overrun count, 0 to DELAYTIMER_MAX; 0 if source is no timer.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+int timer_signal_overrun(FAR const void *source, int signo)
+{
+  FAR struct posix_timer_s *timer;
+  FAR sq_entry_t *entry;
+  irqstate_t flags;
+  clock_t count = 0;
+
+  flags = spin_lock_irqsave(&g_locktimers);
+
+  sq_for_every(&g_alloctimers, entry)
+    {
+      if (entry == source)
+        {
+          timer = (FAR struct posix_timer_s *)entry;
+          if (timer->pt_event.sigev_signo == signo)
+            {
+              count = timer->pt_overrun;
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+              if (!timer_is_cputime(timer))
+#endif
+                {
+                  count += timer_missed(timer, NULL);
+                }
+            }
+
+          break;
+        }
+    }
+
+  spin_unlock_irqrestore(&g_locktimers, flags);
+
+  return count > DELAYTIMER_MAX ? DELAYTIMER_MAX : count;
+}
+
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */

@@ -194,6 +194,7 @@ static ssize_t signalfd_file_read(FAR struct file *filep,
       siginfo->ssi_signo  = info.si_signo;
       siginfo->ssi_errno  = info.si_errno;
       siginfo->ssi_code   = info.si_code;
+      siginfo->ssi_overrun = info.si_overrun;
       siginfo->ssi_band   = info.si_band;
 #ifdef CONFIG_SCHED_HAVE_PARENT
       siginfo->ssi_pid    = info.si_pid;

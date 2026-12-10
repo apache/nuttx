@@ -48,6 +48,7 @@
 #include "semaphore/semaphore.h"
 #include "signal/signal.h"
 #include "mqueue/mqueue.h"
+#include "timer/timer.h"
 
 /****************************************************************************
  * Private Types
@@ -799,6 +800,7 @@ static bool nxsig_default_ignored(FAR struct tcb_s *stcb, int signo)
  * Input Parameters:
  *   stcb - Pointer to the task control block of the task to be woken up.
  *   info - Pointer to the signal information that caused the wakeup.
+ *   source - The POSIX timer of the signal, or NULL.
  *
  * Returned Value:
  *   None
@@ -806,13 +808,25 @@ static bool nxsig_default_ignored(FAR struct tcb_s *stcb, int signo)
  ****************************************************************************/
 
 static void nxsig_wakeup_task(FAR struct tcb_s *stcb,
-                              FAR siginfo_t *info)
+                              FAR siginfo_t *info,
+                              FAR const void *source)
 {
   FAR struct tcb_s *rtcb = this_task();
 
   if (stcb->sigunbinfo != NULL)
     {
       memcpy(stcb->sigunbinfo, info, sizeof(siginfo_t));
+
+      /* A timer signal that a sigwaitinfo() accepts now: the overrun
+       * count of the timer now.  A pending signal that is sent again can
+       * be older than this dispatch.
+       */
+
+      if (source != NULL)
+        {
+          stcb->sigunbinfo->si_overrun =
+            timer_signal_overrun(source, info->si_signo);
+        }
     }
 
   sigemptyset(&stcb->sigwaitmask);
@@ -999,7 +1013,7 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
               ((masked == 0 && !ignored) ||
                (nxsig_ismember(&stcb->sigwaitmask, info->si_signo) == 1)))
             {
-              nxsig_wakeup_task(stcb, info);
+              nxsig_wakeup_task(stcb, info, source);
 
 #if defined(CONFIG_LIB_SYSCALL) && defined(CONFIG_ENABLE_ALL_SIGNALS)
               /* Must also add signal action if in system call */
@@ -1080,7 +1094,7 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
               (!ignored ||
                nxsig_ismember(&stcb->sigwaitmask, info->si_signo) == 1))
             {
-              nxsig_wakeup_task(stcb, info);
+              nxsig_wakeup_task(stcb, info, source);
             }
 
           /* If the task neither was waiting for the signal nor had a
