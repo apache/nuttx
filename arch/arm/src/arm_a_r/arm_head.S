@@ -35,6 +35,11 @@
 #ifdef CONFIG_ARCH_HAVE_MMU
 #  include "mmu.h"
 #  include "chip.h"
+#  if defined(CONFIG_LEGACY_PAGING) && __ARM_ARCH == 5 && \
+	!defined(PGTABLE_BASE_VADDR)
+#    include <nuttx/page.h>
+#    define PGTABLE_BASE_VADDR (PG_LOCKED_VBASE + PG_TEXT_VSIZE + PG_DATA_SIZE)
+#  endif
 #else
 #  include "cp15_cacheops.h"
 #endif
@@ -55,7 +60,8 @@
 
 #define IDLE_STACK_TOP  (IDLE_STACK_BASE + CONFIG_IDLETHREAD_STACKSIZE)
 
-#if !defined(CONFIG_LEGACY_PAGING) || !defined(CONFIG_ARCH_HAVE_MMU)
+#if !defined(CONFIG_LEGACY_PAGING) || !defined(CONFIG_ARCH_HAVE_MMU) || \
+	__ARM_ARCH == 5
 
 	.file	"arm_head.S"
 
