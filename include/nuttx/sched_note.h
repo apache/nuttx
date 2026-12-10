@@ -36,6 +36,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/macro.h>
+#include <nuttx/ratelimit.h>
 #include <nuttx/sched.h>
 #include <nuttx/spinlock_type.h>
 
@@ -182,16 +183,14 @@
 
 enum note_type_e
 {
+  NOTE_ALL,
   NOTE_START,
   NOTE_STOP,
   NOTE_SUSPEND,
   NOTE_RESUME,
+  NOTE_TASKNAME,
   NOTE_CPU_START,
   NOTE_CPU_STARTED,
-  NOTE_CPU_PAUSE,
-  NOTE_CPU_PAUSED,
-  NOTE_CPU_RESUME,
-  NOTE_CPU_RESUMED,
   NOTE_PREEMPT_LOCK,
   NOTE_PREEMPT_UNLOCK,
   NOTE_CSECTION_ENTER,
@@ -213,7 +212,6 @@ enum note_type_e
   NOTE_HEAP_ALLOC,
   NOTE_HEAP_FREE,
   NOTE_DUMP_PRINTF,
-
   NOTE_DUMP_BEGIN,
   NOTE_DUMP_END,
   NOTE_DUMP_MARK,
@@ -310,36 +308,6 @@ struct note_cpu_started_s
   struct note_common_s ncs_cmn; /* Common note parameters */
 };
 
-/* This is the specific form of the NOTE_CPU_PAUSE note */
-
-struct note_cpu_pause_s
-{
-  struct note_common_s ncp_cmn; /* Common note parameters */
-  uint8_t ncp_target;           /* CPU being paused */
-};
-
-/* This is the specific form of the NOTE_CPU_PAUSED note */
-
-struct note_cpu_paused_s
-{
-  struct note_common_s ncp_cmn; /* Common note parameters */
-};
-
-/* This is the specific form of the NOTE_CPU_RESUME note */
-
-struct note_cpu_resume_s
-{
-  struct note_common_s ncr_cmn; /* Common note parameters */
-  uint8_t ncr_target;           /* CPU being resumed */
-};
-
-/* This is the specific form of the NOTE_CPU_RESUMED note */
-
-struct note_cpu_resumed_s
-{
-  struct note_common_s ncr_cmn; /* Common note parameters */
-};
-
 /* This is the specific form of the NOTE_PREEMPT_LOCK/UNLOCK note */
 
 struct note_preempt_s
@@ -380,8 +348,10 @@ struct note_syscall_enter_s
 {
   struct note_common_s nsc_cmn;         /* Common note parameters */
   uint8_t nsc_nr;                       /* System call number */
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
   uint8_t nsc_argc;                     /* Number of system call arguments */
   uintptr_t nsc_args[MAX_SYSCALL_ARGS]; /* System call arguments */
+#endif
 };
 
 struct note_syscall_leave_s
@@ -497,11 +467,13 @@ void sched_note_start(FAR struct tcb_s *tcb);
 void sched_note_stop(FAR struct tcb_s *tcb);
 void sched_note_suspend(FAR struct tcb_s *tcb);
 void sched_note_resume(FAR struct tcb_s *tcb);
+void sched_note_taskname(void);
 #else
 #  define sched_note_stop(t)
 #  define sched_note_start(t)
 #  define sched_note_suspend(t)
 #  define sched_note_resume(t)
+#  define sched_note_taskname()
 #endif
 
 #if defined(CONFIG_SMP) && \
@@ -509,17 +481,9 @@ void sched_note_resume(FAR struct tcb_s *tcb);
     defined(CONFIG_DRIVERS_NOTE)
 void sched_note_cpu_start(FAR struct tcb_s *tcb, int cpu);
 void sched_note_cpu_started(FAR struct tcb_s *tcb);
-void sched_note_cpu_pause(FAR struct tcb_s *tcb, int cpu);
-void sched_note_cpu_paused(FAR struct tcb_s *tcb);
-void sched_note_cpu_resume(FAR struct tcb_s *tcb, int cpu);
-void sched_note_cpu_resumed(FAR struct tcb_s *tcb);
 #else
 #  define sched_note_cpu_start(t,c)
 #  define sched_note_cpu_started(t)
-#  define sched_note_cpu_pause(t,c)
-#  define sched_note_cpu_paused(t)
-#  define sched_note_cpu_resume(t,c)
-#  define sched_note_cpu_resumed(t)
 #endif
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_PREEMPTION) && \
@@ -542,11 +506,9 @@ void sched_note_csection_leave(FAR struct tcb_s *tcb);
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_SPINLOCKS) && \
     defined(CONFIG_DRIVERS_NOTE)
-void sched_note_spinlock(FAR struct tcb_s *tcb,
-                         FAR volatile spinlock_t *spinlock,
-                         int type);
+void sched_note_spinlock(FAR volatile spinlock_t *spinlock, int type);
 #else
-#  define sched_note_spinlock(tcb, spinlock, type)
+#  define sched_note_spinlock(spinlock, type)
 #endif
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL) && \
@@ -611,8 +573,56 @@ void sched_note_vprintf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
 void sched_note_printf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
                           uint32_t type, ...) printf_like(3, 5);
+
+void sched_note_event_ip_ratelimit(uint32_t tag, uintptr_t ip, uint8_t event,
+                                   FAR const void *buf, size_t len);
+void sched_note_vprintf_ip_ratelimit(uint32_t tag, uintptr_t ip,
+                                     FAR const char *fmt, uint64_t type,
+                                     va_list *va) printf_like(3, 0);
+void sched_note_printf_ip_ratelimit(uint32_t tag, uintptr_t ip,
+                                    FAR const char *fmt,
+                                    uint64_t type, ...) printf_like(3, 5);
+
+#define sched_note_event_ip_ratelimited(tag, ip, event, buf, len) \
+  ({                                                              \
+    static DEFINE_RATELIMIT_STATE(_rs,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
+    if (!ratelimit_islimited(&_rs))                               \
+      {                                                           \
+        sched_note_event_ip(tag, ip, event, buf, len);            \
+      }                                                           \
+  })
+
+#define sched_note_vprintf_ip_ratelimited(tag, ip, fmt, type, va) \
+  ({                                                              \
+    static DEFINE_RATELIMIT_STATE(_rs,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
+    if (!ratelimit_islimited(&_rs))                               \
+      {                                                           \
+        sched_note_vprintf_ip(tag, ip, fmt, type, va);            \
+      }                                                           \
+  })
+
+#define sched_note_printf_ip_ratelimited(tag, ip, fmt, type, ...) \
+  ({                                                              \
+    static DEFINE_RATELIMIT_STATE(_rs,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
+    if (!ratelimit_islimited(&_rs))                               \
+      {                                                           \
+        sched_note_printf_ip(tag, ip, fmt, type, ##__VA_ARGS__);  \
+      }                                                           \
+  })
 #else
 #  define sched_note_printf_ip(t,ip,f,p,...)
+#  define sched_note_event_ip_ratelimit(t,ip,e,b,l)
+#  define sched_note_vprintf_ip_ratelimit(t,ip,f,p,v)
+#  define sched_note_printf_ip_ratelimit(t,ip,f,p,...)
+#  define sched_note_event_ip_ratelimited(tag, ip, event, buf, len)
+#  define sched_note_vprintf_ip_ratelimited(tag, ip, fmt, type, va)
+#  define sched_note_printf_ip_ratelimited(tag, ip, fmt, type, ...)
 #endif /* CONFIG_SCHED_INSTRUMENTATION_DUMP */
 
 #if defined(__cplusplus)

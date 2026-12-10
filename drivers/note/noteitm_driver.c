@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notectl_driver.h
+ * drivers/note/noteitm_driver.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,37 +20,92 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-#define __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION
+#include <nuttx/note/note_driver.h>
+#include <nuttx/coresight/coresight_itm.h>
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Private Types
+ ****************************************************************************/
+
+struct noteitm_s
+{
+  struct note_driver_s driver;
+  FAR struct itm_port_s *stimulus;
+};
+
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static void noteitm_add(FAR struct note_driver_s *drv,
+                        FAR const void *buf, size_t notelen,
+                        bool noswitches);
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static const struct note_driver_ops_s g_noteitm_ops =
+{
+  noteitm_add,
+};
+
+struct noteitm_s g_noteitm =
+{
+  {
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "itm",
+    {
+      {
+        CONFIG_NOTE_RTT_FILTER_DEFAULT_MODE,
+#  ifdef CONFIG_SMP
+        CONFIG_NOTE_RTT_CPUSET
+#  endif
+      },
+    },
+#endif
+    &g_noteitm_ops
+  }
+};
+
+/****************************************************************************
+ * Private Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Public Types
- ****************************************************************************/
-
-/****************************************************************************
- * Public Function Prototypes
- ****************************************************************************/
-
-#if defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT)
-
-/****************************************************************************
- * Name: notectl_register
+ * Name: noteitm_add
  *
  * Description:
- *   Register a driver at /dev/notectl that can be used by an application to
- *   control the note filter.
+ *   Put the variable length note to ITM
+ *
+ * Input Parameters:
+ *   buf    - The note buffer
+ *   notelen - The buffer length
+ *   noswitches - True: Can't do context switches now.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void noteitm_add(FAR struct note_driver_s *drv,
+                        FAR const void *buf, size_t notelen,
+                        bool noswitches)
+{
+  FAR struct noteitm_s *note = (FAR struct noteitm_s *)drv;
+
+  itm_send(note->stimulus, buf, notelen);
+}
+
+/****************************************************************************
+ * Name: noteitm_register
+ *
+ * Description:
+ *   Register a ITM driver using note_driver_register
  *
  * Input Parameters:
  *   None.
@@ -60,12 +115,15 @@
  *
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTECTL
-int notectl_register(void);
-#endif
+int noteitm_register(void)
+{
+  FAR struct itm_port_s *stimulus = itm_alloc_port();
 
-#endif /* defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT) */
+  if (stimulus == NULL)
+    {
+      return -ENOSPC;
+    }
 
-#endif /* CONFIG_SCHED_INSTRUMENTATION */
-
-#endif /* __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H */
+  g_noteitm.stimulus = stimulus;
+  return note_driver_register(&g_noteitm.driver);
+}

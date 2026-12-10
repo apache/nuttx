@@ -47,6 +47,8 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/streams.h>
 
+#include "note_driver.h"
+
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
 #  ifdef CONFIG_LIB_SYSCALL
 #    include <syscall.h>
@@ -149,7 +151,8 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg);
 static int noteram_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                         bool setup);
 static void noteram_add(FAR struct note_driver_s *drv,
-                        FAR const void *note, size_t len);
+                        FAR const void *note, size_t len,
+                        bool noswitches);
 #if defined(CONFIG_DRIVERS_NOTERAM_TEXT_DUMP) || \
     defined(CONFIG_DRIVERS_NOTERAM_CRASH_DUMP)
 static void
@@ -860,6 +863,7 @@ errout:
  * Input Parameters:
  *   note    - The note buffer
  *   notelen - The buffer length
+ *   noswitches - True: Can't do context switches now.
  *
  * Returned Value:
  *   None
@@ -870,7 +874,8 @@ errout:
  ****************************************************************************/
 
 static void noteram_add(FAR struct note_driver_s *driver,
-                        FAR const void *note, size_t notelen)
+                        FAR const void *note, size_t notelen,
+                        bool noswitches)
 {
   FAR const char *buf = note;
   FAR struct noteram_driver_s *drv = (FAR struct noteram_driver_s *)driver;
@@ -932,7 +937,8 @@ static void noteram_add(FAR struct note_driver_s *driver,
   drv->header->head = noteram_next(drv, head, NOTE_ALIGN(notelen));
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
-  if (drv->pfd && (noteram_unread_length(drv) >= drv->threshold))
+  if (!noswitches && drv->pfd &&
+      (noteram_unread_length(drv) >= drv->threshold))
     {
       poll_notify(&drv->pfd, 1, POLLIN);
     }
@@ -976,7 +982,7 @@ static int noteram_dump_header(FAR struct lib_outstream_s *s,
   pid_t pid;
   int ret;
 
-  perf_convert(note->nc_systime, &ts);
+  UP_REALSYM(perf_convert)(note->nc_systime, &ts);
   pid = note->nc_pid;
 #ifdef CONFIG_SMP
   int cpu = note->nc_cpu;
@@ -1051,7 +1057,7 @@ static int noteram_dump_printf(FAR struct lib_outstream_s *s,
 
   if (note->npt_type == 0)
     {
-      ret = lib_bsprintf(s, note->npt_fmt, note->npt_data);
+      ret = lib_osprintf(s, note->npt_fmt, note->npt_data);
     }
   else
     {
@@ -1089,7 +1095,7 @@ static int noteram_dump_printf(FAR struct lib_outstream_s *s,
             }
         }
 
-      ret += lib_bsprintf(s, fmt, note->npt_data);
+      ret += lib_osprintf(s, fmt, note->npt_data);
     }
 
   return ret;
@@ -1202,8 +1208,8 @@ static int noteram_dump_one(FAR uint8_t *p, FAR struct lib_outstream_s *s,
         {
           FAR struct note_syscall_enter_s *nsc;
           int i;
-          uintptr_t arg;
 
+          UNUSED(i);
           nsc = (FAR struct note_syscall_enter_s *)p;
           if (nsc->nsc_nr < CONFIG_SYS_RESERVED ||
               nsc->nsc_nr >= SYS_maxsyscall)
@@ -1215,8 +1221,11 @@ static int noteram_dump_one(FAR uint8_t *p, FAR struct lib_outstream_s *s,
           ret += lib_sprintf(s, "sys_%s(",
                              g_funcnames[nsc->nsc_nr - CONFIG_SYS_RESERVED]);
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
           for (i = 0; i < nsc->nsc_argc; i++)
             {
+              uintptr_t arg;
+
               arg = nsc->nsc_args[i];
               if (i == 0)
                 {
@@ -1227,6 +1236,7 @@ static int noteram_dump_one(FAR uint8_t *p, FAR struct lib_outstream_s *s,
                   ret += lib_sprintf(s, ", arg%d: 0x%" PRIxPTR, i, arg);
                 }
             }
+#endif
 
           ret += lib_sprintf(s, ")\n");
         }
@@ -1550,6 +1560,7 @@ int noteram_register(void)
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
  *  crashdump: If used by the crash dump
+ *  regnote: If register the note driver
  *
  * Returned Value:
  *   Zero on succress. A negated errno value is returned on a failure.
@@ -1558,7 +1569,7 @@ int noteram_register(void)
 
 FAR struct note_driver_s *
 noteram_initialize(FAR const char *devpath, size_t bufsize,
-                   bool overwrite, bool crashdump)
+                   bool overwrite, bool crashdump, bool regnote)
 {
   FAR void *buffer;
 
@@ -1570,7 +1581,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
     }
 
   return noteram_initialize_with_buffer(devpath, buffer, bufsize,
-                                        overwrite, crashdump);
+                                        overwrite, crashdump, regnote);
 }
 
 /****************************************************************************
@@ -1586,6 +1597,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
  *  bufsize: The size of the circular buffer
  *  overwrite: The overwrite mode
  *  crashdump: If used by the crash dump
+ *  regnote: If register the note driver
  *
  * Returned Value:
  *   Zero on succress. A negated errno value is returned on a failure.
@@ -1595,7 +1607,7 @@ noteram_initialize(FAR const char *devpath, size_t bufsize,
 FAR struct note_driver_s *
 noteram_initialize_with_buffer(FAR const char *devpath,
                                FAR void *buffer, size_t bufsize,
-                               bool overwrite, bool crashdump)
+                               bool overwrite, bool crashdump, bool regnote)
 {
   FAR struct noteram_driver_s *drv;
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
@@ -1619,12 +1631,12 @@ noteram_initialize_with_buffer(FAR const char *devpath,
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   memcpy(drv + 1, devpath, len);
   drv->driver.name = (FAR const char *)(drv + 1);
-  drv->driver.filter.mode.flag =
-                      CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
+  drv->driver.filter.mode.type_mask =
+    CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE;
 
 #  ifdef CONFIG_SMP
   drv->driver.filter.mode.cpuset =
-                      CONFIG_SCHED_INSTRUMENTATION_CPUSET;
+    CONFIG_SCHED_INSTRUMENTATION_CPUSET;
 #  endif
 #endif
 
@@ -1649,11 +1661,14 @@ noteram_initialize_with_buffer(FAR const char *devpath,
   drv->bufsize = bufsize;
   drv->overwrite = overwrite;
 
-  ret = note_driver_register(&drv->driver);
-  if (ret < 0)
+  if (regnote)
     {
-      kmm_free(drv);
-      return NULL;
+      ret = note_driver_register(&drv->driver);
+      if (ret < 0)
+        {
+          kmm_free(drv);
+          return NULL;
+        }
     }
 
   if (devpath == NULL)

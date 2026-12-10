@@ -47,7 +47,8 @@ struct notestream_file_s
  ****************************************************************************/
 
 static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len);
+                           FAR const void *note, size_t len,
+                           bool noswitches);
 
 /****************************************************************************
  * Private Data
@@ -88,7 +89,8 @@ struct notestream_driver_s g_notestream_lowerout =
  ****************************************************************************/
 
 static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len)
+                           FAR const void *note, size_t len,
+                           bool noswitches)
 {
   FAR struct notestream_driver_s *drivers =
       (FAR struct notestream_driver_s *)drv;
@@ -120,7 +122,7 @@ int notefile_register(FAR const char *filename)
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   memcpy(notefile + 1, filename, len);
   notefile->driver.driver.name  = (FAR const char *)(notefile + 1);
-  notefile->driver.driver.filter.mode.flag =
+  notefile->driver.driver.filter.mode.type_mask =
                       CONFIG_DRIVERS_NOTEFILE_FILTER_DEFAULT_MODE;
 
 #  ifdef CONFIG_SMP

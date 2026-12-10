@@ -310,7 +310,7 @@ The header file ``include/nuttx/note/note_driver.h`` is needed to use the follow
 API description
 ---------------
 
-.. c:function:: void sched_note_filter_mode(struct note_filter_mode_s *oldm, struct note_filter_mode_s *newm);
+.. c:function:: void note_filter_mode(struct note_filter_mode_s *oldm, struct note_filter_mode_s *newm);
 
   Set and get note filter mode.
   (Same as :c:macro:`NOTE_GETFILTER` / :c:macro:`NOTE_SETFILTER` ioctls)
@@ -322,7 +322,7 @@ API description
 
   :return: None
 
-.. c:function:: void sched_note_filter_syscall(struct note_filter_syscall_s *oldf, struct note_filter_syscall_s *newf);
+.. c:function:: void note_filter_syscall(struct note_filter_syscall_s *oldf, struct note_filter_syscall_s *newf);
 
   Set and get syscall filter setting.
   (Same as :c:macro:`NOTE_GETSYSCALLFILTER` / :c:macro:`NOTE_SETSYSCALLFILTER` ioctls)
@@ -334,7 +334,7 @@ API description
 
   :return: None
 
-.. c:function:: void sched_note_filter_irq(struct note_filter_irq_s *oldf, struct note_filter_irq_s *newf);
+.. c:function:: void note_filter_irq(struct note_filter_irq_s *oldf, struct note_filter_irq_s *newf);
 
   Set and get IRQ filter setting.
   (Same as :c:macro:`NOTE_GETIRQFILTER` / :c:macro:`NOTE_SETIRQFILTER` ioctls)
