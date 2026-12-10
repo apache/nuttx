@@ -27,8 +27,10 @@
 #include <nuttx/config.h>
 #include <nuttx/compiler.h>
 
-#include <unistd.h>
+#include <errno.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -37,9 +39,8 @@
  * Pre-processor definitions
  ****************************************************************************/
 
-/****************************************************************************
- * Private Functions
- ****************************************************************************/
+#define MKDTEMP_MAXXS    6
+#define MKDTEMP_RETRIES  238328  /* 62**3 */
 
 /****************************************************************************
  * Public Functions
@@ -75,15 +76,45 @@
 
 FAR char *mkdtemp(FAR char *path_template)
 {
-  FAR char *path = mktemp(path_template);
+  size_t len;
+  size_t xlen;
+  int retries;
 
-  if (path)
+  if (path_template == NULL)
     {
-      if (mkdir(path, S_IRWXU) < 0)
+      set_errno(EINVAL);
+      return NULL;
+    }
+
+  len = strlen(path_template);
+  for (xlen = 0; xlen < MKDTEMP_MAXXS && xlen < len &&
+       path_template[len - xlen - 1] == 'X'; xlen++);
+
+  if (xlen < MKDTEMP_MAXXS)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
+
+  for (retries = 0; retries < MKDTEMP_RETRIES; retries++)
+    {
+      memset(&path_template[len - xlen], 'X', xlen);
+      if (mktemp(path_template) == NULL)
         {
-          path = NULL;
+          return NULL;
+        }
+
+      if (mkdir(path_template, S_IRWXU) == 0)
+        {
+          return path_template;
+        }
+
+      if (get_errno() != EEXIST)
+        {
+          return NULL;
         }
     }
 
-  return path;
+  set_errno(EEXIST);
+  return NULL;
 }
