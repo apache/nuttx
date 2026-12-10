@@ -81,7 +81,6 @@ int timer_getoverrun(timer_t timerid)
 {
   FAR struct posix_timer_s *timer = timer_gethandle(timerid);
   irqstate_t flags;
-  clock_t count;
   int ret;
 
   if (!timer)
@@ -91,15 +90,14 @@ int timer_getoverrun(timer_t timerid)
     }
   else
     {
-      /* With the expirations of a polled timer that its watchdog did not
-       * handle yet (timer_missed())
+      /* The count of the last signal of the timer that was delivered or
+       * accepted (timer_signal_overrun()), as Linux: the expirations after
+       * it count for the next signal.
        */
 
       flags = enter_critical_section();
-      count = timer->pt_overrun + timer_missed(timer, NULL);
+      ret = timer->pt_lastovr;
       leave_critical_section(flags);
-
-      ret = count > DELAYTIMER_MAX ? DELAYTIMER_MAX : count;
     }
 
   return ret;
@@ -109,10 +107,11 @@ int timer_getoverrun(timer_t timerid)
  * Name: timer_signal_overrun
  *
  * Description:
- *   Return the overrun count of a timer signal that is delivered to a
- *   signal handler or accepted (sigwaitinfo(), sigtimedwait(), signalfd)
- *   now: the value of timer_getoverrun() at this time.  The signal gives it
- *   in si_overrun.
+ *   A signal of the timer leaves its queue now: it is delivered to a signal
+ *   handler, accepted (sigwaitinfo(), sigtimedwait(), signalfd) or taken
+ *   from the pending signals when it is unblocked.  Keep its overrun count
+ *   for timer_getoverrun() and return it: the signal gives it in
+ *   si_overrun.  The expirations after this count for the next signal.
  *
  *   The timer is found in the list of the timers, so a deleted timer is
  *   never used.  signo tells the timer from a deleted timer that had the
@@ -158,6 +157,13 @@ int timer_signal_overrun(FAR const void *source, int signo)
                 {
                   count += timer_missed(timer, NULL);
                 }
+
+              if (count > DELAYTIMER_MAX)
+                {
+                  count = DELAYTIMER_MAX;
+                }
+
+              timer->pt_lastovr = count;
             }
 
           break;
@@ -166,7 +172,7 @@ int timer_signal_overrun(FAR const void *source, int signo)
 
   spin_unlock_irqrestore(&g_locktimers, flags);
 
-  return count > DELAYTIMER_MAX ? DELAYTIMER_MAX : count;
+  return count;
 }
 
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */

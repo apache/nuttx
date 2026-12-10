@@ -93,6 +93,7 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
   FAR sigpendq_t *pendingsig;
   FAR const void *source;
   siginfo_t info;
+  irqstate_t flags;
   bool group;
   bool own;
   int signo;
@@ -134,9 +135,27 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
 
           own = nxsig_own_delivery(rtcb);
 
-          /* Remove the pending signal from the list of pending signals */
+          /* Remove the pending signal from the list of pending signals.
+           * A signal of a POSIX timer leaves the pending signals now: its
+           * overrun count is kept for timer_getoverrun() and given in
+           * si_overrun (timer_signal_overrun()), also when the action
+           * ignores it.  The dispatch below sends it with no timer: the
+           * timer counts its next expirations for its next signal, and a
+           * delivery does not take the count again.
+           */
 
-          if ((pendingsig = nxsig_remove_pendingsignal(rtcb, signo)) != NULL)
+          flags      = enter_critical_section();
+          pendingsig = nxsig_remove_pendingsignal(rtcb, signo);
+          if (pendingsig != NULL && pendingsig->source != NULL)
+            {
+              pendingsig->info.si_overrun =
+                timer_signal_overrun(pendingsig->source, signo);
+              pendingsig->source = NULL;
+            }
+
+          leave_critical_section(flags);
+
+          if (pendingsig != NULL)
             {
               /* Release the entry first: the action can end the process
                * (the default action of SIGTERM, for example), and then
