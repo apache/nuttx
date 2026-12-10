@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/trace32/note_fdx.h
+ * include/nuttx/t32.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,35 +20,63 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H
-#define __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H
+#ifndef __INCLUDE_NUTTX_T32_H
+#define __INCLUDE_NUTTX_T32_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/streams.h>
+#include <nuttx/syslog/syslog.h>
+
+/****************************************************************************
+ * Type Declarations
+ ****************************************************************************/
+
+#ifdef CONFIG_STREAM_FDX
+struct lib_fdxoutstream_s
+{
+  struct lib_outstream_s common;
+  FAR void *channel;
+  spinlock_t lock;
+};
+
+struct lib_fdxinstream_s
+{
+  struct lib_instream_s common;
+  FAR void *channel;
+  spinlock_t lock;
+};
+
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
+#ifdef CONFIG_STREAM_FDX
 /****************************************************************************
- * Name: notefdx_register
- *
- * Description:
- *   Register a trace32 fdx driver using note_driver_register
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
+ * Name: lib_fdxoutstream_open
  ****************************************************************************/
 
-#ifdef CONFIG_TRACE32_FDX_NOTE
-int notefdx_register(void);
+void lib_fdxoutstream_open(FAR struct lib_fdxoutstream_s *stream,
+                           FAR void *buf, size_t size);
+
+/****************************************************************************
+ * Name: lib_fdxoutstream_close
+ ****************************************************************************/
+
+void lib_fdxoutstream_close(FAR struct lib_fdxoutstream_s *stream);
 #endif
 
-#endif /* __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H */
+#ifdef CONFIG_SYSLOG_FDX
+int syslog_fdx_putc(FAR syslog_channel_t *channel, int ch);
+ssize_t syslog_fdx_write(FAR syslog_channel_t *channel,
+                         FAR const char *buffer, size_t buflen);
+#endif
+
+void serial_t32term_initialize(void);
+
+#endif /* __INCLUDE_NUTTX_T32_H */

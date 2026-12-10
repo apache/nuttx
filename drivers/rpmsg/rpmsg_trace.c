@@ -123,7 +123,7 @@ void rpmsg_vtrace(FAR const char *name, bool bt, FAR const void *buf,
                        CONFIG_RPMSG_TRACE_BACKTRACE);
       snprintf(line + n, sizeof(line) - n, ", %s", btbuf);
       flags = spin_lock_irqsave(&g_rpmsg_trace_lock);
-      sched_note_printf(NOTE_TAG_RPMSG, "%s", line);
+      sched_note_printf(NOTE_TAG_RPMSG, LOG_DEBUG, "%s", line);
     }
   else
 #endif
@@ -136,7 +136,7 @@ void rpmsg_vtrace(FAR const char *name, bool bt, FAR const void *buf,
 
       va_copy(copy, ap);
       flags = spin_lock_irqsave(&g_rpmsg_trace_lock);
-      sched_note_vprintf(NOTE_TAG_RPMSG, format, copy);
+      sched_note_vprintf(NOTE_TAG_RPMSG, LOG_DEBUG, format, copy);
       va_end(copy);
     }
 
@@ -144,7 +144,8 @@ void rpmsg_vtrace(FAR const char *name, bool bt, FAR const void *buf,
     {
       size_t chunk = MIN(len, RPMSG_TRACE_CHUNK);
 
-      sched_note_event(NOTE_TAG_RPMSG, NOTE_DUMP_BINARY, buf, chunk);
+      sched_note_event(NOTE_TAG_RPMSG, LOG_DEBUG, NOTE_DUMP_BINARY,
+                       buf, chunk);
       buf = (FAR const uint8_t *)buf + chunk;
       len -= chunk;
     }

@@ -84,7 +84,8 @@ static void note_sysview_wdog(FAR struct note_driver_s *drv, uint8_t event,
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-static void note_sysview_vprintf(FAR struct note_driver_s *drv, uintptr_t ip,
+static void note_sysview_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
+                                 uint8_t level, uintptr_t ip, uint64_t type,
                                  FAR const char *fmt, va_list va);
 #endif
 
@@ -104,12 +105,6 @@ static const struct note_driver_ops_s g_note_sysview_ops =
 #ifdef CONFIG_SMP
   NULL,                       /* cpu_start */
   NULL,                       /* cpu_started */
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-  NULL,                       /* cpu_pause */
-  NULL,                       /* cpu_paused */
-  NULL,                       /* cpu_resume */
-  NULL,                       /* cpu_resumed */
-#  endif
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
   NULL,                       /* preemption */
@@ -152,6 +147,12 @@ static struct note_sysview_driver_s g_note_sysview_driver =
         CONFIG_SEGGER_SYSVIEW_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_note_sysview_ops
@@ -434,7 +435,8 @@ static void note_sysview_wdog(FAR struct note_driver_s *drv, uint8_t event,
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-static void note_sysview_vprintf(FAR struct note_driver_s *drv, uintptr_t ip,
+static void note_sysview_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
+                                 uint8_t level, uintptr_t ip, uint64_t type,
                                  FAR const char *fmt, va_list va)
 {
   SEGGER_SYSVIEW_VPrintfHost(fmt, &va);

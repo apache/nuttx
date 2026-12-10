@@ -113,6 +113,18 @@ config SYSLOG_DROPMASK
 		only the urgent messages while the RAMLOG keeps all of them.  See
 		SYSLOG_CONSOLE_LEVEL.
 
+config SYSLOG_RATELIMIT_INTERVAL
+	int "SYSLOG rate limiting interval"
+	default 0
+	---help---
+		"The size of the time window. 0 means no rate limiting"
+
+config SYSLOG_RATELIMIT_BURST
+	int "SYSLOG rate limiting burst"
+	default 0
+	---help---
+		"The burst traffic allowed within the window."
+
 config RAMLOG
 	bool "RAM log device support"
 	default n

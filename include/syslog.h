@@ -37,6 +37,8 @@
 #include <stdint.h>
 #include <stdarg.h>
 
+#include <nuttx/ratelimit.h>
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -221,6 +223,37 @@ void vsyslog(int priority, FAR const IPTR char *fmt, va_list ap)
      syslog_like(2, 0);
 
 /****************************************************************************
+ * Name: syslog_ratelimit
+ *
+ * Description:
+ *   The rate-limiting version of syslog. Rate limiting will
+ *   be performed using the global rate limiting state.
+ *
+ ****************************************************************************/
+
+void syslog_ratelimit(int priority,
+                      FAR const IPTR char *fmt, ...) syslog_like(2, 3);
+
+/****************************************************************************
+ * Name: syslog_ratelimited
+ *
+ * Description:
+ *   The rate-limiting version of syslog. Rate limiting will
+ *   be performed using the private rate limiting state.
+ *
+ ****************************************************************************/
+
+#define syslog_ratelimited(priority, fmt, ...)                          \
+  ({                                                                    \
+    static DEFINE_RATELIMIT_STATE(_rs,                                  \
+      CONFIG_SYSLOG_RATELIMIT_INTERVAL, CONFIG_SYSLOG_RATELIMIT_BURST); \
+    if (!ratelimit_islimited(&_rs))                                     \
+      {                                                                 \
+        syslog(priority, fmt, ##__VA_ARGS__);                           \
+      }                                                                 \
+  })
+
+/****************************************************************************
  * Name: nx_syslog
  *
  * Description:
@@ -246,9 +279,9 @@ void nx_syslog(int priority, FAR const IPTR char *fmt, ...)
 
 #ifdef CONFIG_SYSLOG_TO_SCHED_NOTE
 #  define syslog(priority, fmt, ...) \
-          sched_note_printf(NOTE_TAG_LOG + priority, fmt, ##__VA_ARGS__)
+          sched_note_printf(NOTE_TAG_LOG, priority, fmt, ##__VA_ARGS__)
 #  define vsyslog(priority, fmt, ap) \
-          sched_note_vprintf(NOTE_TAG_LOG + priority, fmt, ap)
+          sched_note_vprintf(NOTE_TAG_LOG, priority, fmt, ap)
 #endif
 
 /****************************************************************************
