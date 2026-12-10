@@ -61,7 +61,7 @@
     asm goto (                                     \
       "1:\n\t"                                     \
       "nop\n\t"                                    \
-      ".pushsection jump_table, \"aw\"\n\t"        \
+      ".pushsection jump_table, \"a\"\n\t"         \
       ".align 2\n\t"                               \
       ".word 1b, %l[l_jmp], %c0\n\t"               \
       ".popsection\n\t"                            \
@@ -82,7 +82,7 @@
     asm goto (                                     \
       "1:\n\t"                                     \
       "b %l[l_jmp]\n\t"                            \
-      ".pushsection jump_table, \"aw\"\n\t"        \
+      ".pushsection jump_table, \"a\"\n\t"         \
       ".align 2\n\t"                               \
       ".word 1b, %l[l_jmp], %c0\n\t"               \
       ".popsection\n\t"                            \
@@ -107,7 +107,7 @@
     asm goto (                                     \
       "1:\n\t"                                     \
       "nop.w\n\t"                                  \
-      ".pushsection jump_table, \"aw\"\n\t"        \
+      ".pushsection jump_table, \"a\"\n\t"         \
       ".align 2\n\t"                               \
       ".word 1b, %l[l_jmp], %c0\n\t"               \
       ".popsection\n\t"                            \
@@ -128,7 +128,7 @@
     asm goto (                                     \
       "1:\n\t"                                     \
       "b.w %l[l_jmp]\n\t"                          \
-      ".pushsection jump_table, \"aw\"\n\t"        \
+      ".pushsection jump_table, \"a\"\n\t"         \
       ".align 2\n\t"                               \
       ".word 1b, %l[l_jmp], %c0\n\t"               \
       ".popsection\n\t"                            \
