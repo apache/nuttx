@@ -99,7 +99,8 @@ structures:
     - ``ENTER``: Insert entry if not found
     - ``DELETE``: Delete the entry if found
 
-  - ``retval``: Location to store pointer to found/created entry.
+  - ``retval``: Location to store pointer to found/created entry.  It can
+    be NULL for ``DELETE``, which returns no entry.
   - ``htab``: Pointer to the hash table.
 
   **Returns:**
