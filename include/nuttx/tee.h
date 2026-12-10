@@ -94,7 +94,7 @@ struct tee_ioctl_version_data
  * Takes a tee_ioctl_version_data struct and returns with the TEE version
  * data filled in.
  */
-#define TEE_IOC_VERSION  _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 0)
+#define TEE_IOC_VERSION  _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 0, struct tee_ioctl_version_data)
 
 /* struct tee_ioctl_shm_alloc_data - Shared memory allocate argument
  * size:       [in/out] Size of shared memory to allocate
@@ -124,7 +124,7 @@ struct tee_ioctl_shm_alloc_data
  * memory is unmapped.
  */
 
-#define TEE_IOC_SHM_ALLOC _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 1)
+#define TEE_IOC_SHM_ALLOC _IOWR(TEE_IOC_MAGIC, TEE_IOC_BASE + 1, struct tee_ioctl_shm_alloc_data)
 
 /* struct tee_ioctl_shm_register_fd_data - Shared memory registering argument
  * fd:         [in] file descriptor identifying the shared memory
@@ -265,7 +265,7 @@ struct tee_ioctl_open_session_arg
  * tee_ioctl_param
  */
 
-#define TEE_IOC_OPEN_SESSION _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 2)
+#define TEE_IOC_OPEN_SESSION _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 2, struct tee_ioctl_buf_data)
 
 /* struct tee_ioctl_invoke_func_arg - Invokes a function in a Trusted
  * Application
@@ -297,7 +297,7 @@ struct tee_ioctl_invoke_arg
  * tee_invoke_func_arg followed by any array of struct tee_param
  */
 
-#define TEE_IOC_INVOKE  _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 3)
+#define TEE_IOC_INVOKE  _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 3, struct tee_ioctl_buf_data)
 
 /* struct tee_ioctl_cancel_arg - Cancels an open session or invoke ioctl
  * cancel_id:  [in] Cancellation id, a unique value to identify this request
@@ -312,7 +312,7 @@ struct tee_ioctl_cancel_arg
 
 /* TEE_IOC_CANCEL - Cancels an open session or invoke */
 
-#define TEE_IOC_CANCEL  _IOC(TEE_IOC_MAGIC << 4, TEE_IOC_BASE + 0)
+#define TEE_IOC_CANCEL  _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 4, struct tee_ioctl_cancel_arg)
 
 /* struct tee_ioctl_close_session_arg - Closes an open session
  * session: [in] Session id
@@ -325,7 +325,7 @@ struct tee_ioctl_close_session_arg
 
 /* TEE_IOC_CLOSE_SESSION - Closes a session */
 
-#define TEE_IOC_CLOSE_SESSION _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 5)
+#define TEE_IOC_CLOSE_SESSION _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 5, struct tee_ioctl_close_session_arg)
 
 /* struct tee_iocl_supp_recv_arg - Receive a request for a supplicant
  * function
@@ -353,7 +353,7 @@ struct tee_iocl_supp_recv_arg
  * tee_iocl_supp_recv_arg followed by any array of struct tee_param
  */
 
-#define TEE_IOC_SUPPL_RECV _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 6)
+#define TEE_IOC_SUPPL_RECV _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 6, struct tee_ioctl_buf_data)
 
 /* struct tee_iocl_supp_send_arg - Send a response to a received request
  * ret:        [out] return value
@@ -376,7 +376,7 @@ struct tee_iocl_supp_send_arg
  * tee_iocl_supp_send_arg followed by any array of struct tee_param
  */
 
-#define TEE_IOC_SUPPL_SEND _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 7)
+#define TEE_IOC_SUPPL_SEND _IOR(TEE_IOC_MAGIC, TEE_IOC_BASE + 7, struct tee_ioctl_buf_data)
 
 /* Shared memory-specific defines */
 
@@ -412,7 +412,7 @@ struct tee_ioctl_shm_register_data
  * land. The shared memory is freed when the descriptor is closed.
  */
 
-#define TEE_IOC_SHM_REGISTER_FD _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 8)
+#define TEE_IOC_SHM_REGISTER_FD _IOWR(TEE_IOC_MAGIC, TEE_IOC_BASE + 8, struct tee_ioctl_shm_register_fd_data)
 
 /* struct tee_ioctl_buf_data - Variable sized buffer
  * buf_ptr:    [in] A __user pointer to a buffer
@@ -437,7 +437,7 @@ struct tee_ioctl_buf_data
  * The shared memory is unregisterred when the descriptor is closed.
  */
 
-#define TEE_IOC_SHM_REGISTER   _IOC(TEE_IOC_MAGIC << 8, TEE_IOC_BASE + 9)
+#define TEE_IOC_SHM_REGISTER   _IOWR(TEE_IOC_MAGIC, TEE_IOC_BASE + 9, struct tee_ioctl_shm_register_data)
 
 /* Five syscalls are used when communicating with the TEE driver.
  * open(): opens the device associated with the driver

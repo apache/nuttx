@@ -214,7 +214,7 @@ static int rpmsgfs_ioctl_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsgfs_ioctl_s *rsp = data;
 
   cookie->result = header->result;
-  if (cookie->result >= 0 && rsp->arglen > 0)
+  if (cookie->result >= 0 && rsp->arglen > 0 && _IOC_IS_READ(rsp->request))
     {
       memcpy(cookie->data, (FAR void *)(uintptr_t)rsp->buf, rsp->arglen);
     }

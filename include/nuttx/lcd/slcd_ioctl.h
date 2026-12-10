@@ -42,7 +42,7 @@
  *            returned
  */
 
-#define SLCDIOC_GETATTRIBUTES  _SLCDIOC(0x0001)
+#define SLCDIOC_GETATTRIBUTES  _SLCDIOCR(0x0001, struct slcd_attributes_s)
 
 /* SLCDIOC_CURPOS:  Get the SLCD cursor positioni (rows x characters)
  *
@@ -50,7 +50,7 @@
  *            returned
  */
 
-#define SLCDIOC_CURPOS _SLCDIOC(0x0002)
+#define SLCDIOC_CURPOS _SLCDIOCR(0x0002, struct slcd_curpos_s)
 
 /* SLCDIOC_SETBAR: Set bars on a bar display
  *
@@ -65,7 +65,7 @@
  *            setting
  */
 
-#define SLCDIOC_GETCONTRAST _SLCDIOC(0x0004)
+#define SLCDIOC_GETCONTRAST _SLCDIOCR(0x0004, int)
 
 /* SLCDIOC_SETCONTRAST: Set the contrast to a new value
  *
@@ -80,7 +80,7 @@
  *            setting
  */
 
-#define SLCDIOC_GETBRIGHTNESS _SLCDIOC(0x0006)
+#define SLCDIOC_GETBRIGHTNESS _SLCDIOCR(0x0006, int)
 
 /* SLCDIOC_SETBRIGHTNESS: Set the brightness to a new value
  *

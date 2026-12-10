@@ -53,41 +53,94 @@
  * replace with BIOC_XIPBASE, BIOC_FLUSH and BIOC_PARTINFO instead.
  */
 
-#define MTDIOC_GEOMETRY     _MTDIOC(0x0001) /* IN:  Pointer to write-able struct
-                                             *      mtd_geometry_s in which to receive
-                                             *      receive geometry data (see mtd.h)
-                                             * OUT: Geometry structure is populated
-                                             *      with data for the MTD */
-#define MTDIOC_BULKERASE    _MTDIOC(0x0003) /* IN:  None
-                                            * OUT: None */
-#define MTDIOC_PROTECT      _MTDIOC(0x0004) /* IN:  Pointer to read-able struct
-                                             *      mtd_protects_s that provides
-                                             *      the region to protect.
-                                             * OUT: None */
-#define MTDIOC_UNPROTECT    _MTDIOC(0x0005) /* IN:  Pointer to read-able struct
-                                             *      mtd_protects_s that provides
-                                             *      the region to un-protect.
-                                             * OUT: None */
-#define MTDIOC_SETSPEED     _MTDIOC(0x0006) /* IN:  New bus speed in Hz
-                                             * OUT: None */
-#define MTDIOC_EXTENDED     _MTDIOC(0x0007) /* IN:  unsigned long
-                                             *      0=Use normal memory region
-                                             *      1=Use alternate/extended memory
-                                             * OUT: None */
-#define MTDIOC_ECCSTATUS    _MTDIOC(0x0008) /* IN:  Pointer to uint8_t
-                                             * OUT: ECC status */
-#define MTDIOC_ERASESTATE   _MTDIOC(0x000a) /* IN:  Pointer to uint8_t
-                                             * OUT: Byte value that represents the
-                                             *      erased state of the MTD cell */
-#define MTDIOC_ERASESECTORS _MTDIOC(0x000c) /* IN: Pointer to mtd_erase_s structure
-                                             * OUT: None */
-#define MTDIOC_RESET        _MTDIOC(0x000d) /* IN: None
-                                             * OUT: None
-                                             *      Resets the device to the power-on
-                                             *      default condition */
-#define MTDIOC_ISBAD        _MTDIOC(0x000e) /* IN: Erase block number
-                                             * OUT: 0=A good block
-                                             *      1=A bad block */
+/* IN:  Pointer to write-able struct mtd_geometry_s in which to receive
+ *      geometry data (see mtd.h)
+ * OUT: Geometry structure is populated with data for the MTD
+ */
+
+#define MTDIOC_GEOMETRY     _MTDIOCR(0x0001, struct mtd_geometry_s)
+
+/* IN:  None
+ * OUT: None
+ */
+
+#define MTDIOC_BULKERASE    _MTDIOC(0x0003)
+
+/* IN:  Pointer to read-able struct mtd_protect_s that provides the region
+ *      to protect / un-protect.
+ * OUT: None
+ */
+
+#define MTDIOC_PROTECT      _MTDIOCW(0x0004, struct mtd_protect_s)
+#define MTDIOC_UNPROTECT    _MTDIOCW(0x0005, struct mtd_protect_s)
+
+/* IN:  New bus speed in Hz
+ * OUT: None
+ */
+
+#define MTDIOC_SETSPEED     _MTDIOC(0x0006)
+
+/* IN:  unsigned long
+ *      0=Use normal memory region
+ *      1=Use alternate/extended memory
+ * OUT: None
+ */
+
+#define MTDIOC_EXTENDED     _MTDIOC(0x0007)
+
+/* IN:  Pointer to uint8_t
+ * OUT: ECC status
+ */
+
+#define MTDIOC_ECCSTATUS    _MTDIOCR(0x0008, uint8_t)
+
+/* IN:  Pointer to uint8_t
+ * OUT: Byte value that represents the erased state of the MTD cell
+ */
+
+#define MTDIOC_ERASESTATE   _MTDIOCR(0x000a, uint8_t)
+
+/* IN:  Pointer to mtd_erase_s structure
+ * OUT: None
+ */
+
+#define MTDIOC_ERASESECTORS _MTDIOCW(0x000c, struct mtd_erase_s)
+
+/* IN:  None
+ * OUT: None
+ *      Resets the device to the power-on default condition
+ */
+
+#define MTDIOC_RESET        _MTDIOC(0x000d)
+
+/* IN:  Pointer to mtd_bad_block_s with the erase block number
+ * OUT: bad_flag 0=A good block, 1=A bad block
+ */
+
+#define MTDIOC_ISBAD        _MTDIOCWR(0x000e, struct mtd_bad_block_s)
+
+/* IN:  Pointer to uint32_t
+ * OUT: Write count of the block
+ */
+
+#define MTDIOC_WRITECOUNT   _MTDIOCR(0x000f, uint32_t)
+
+/* IN:  Pointer to struct mtd_ecc_traparea_s describing the block range on
+ *      which to enable or disable ECC traps.
+ * OUT: None
+ */
+
+#define MTDIOC_ECCTRAPEN    _MTDIOCW(0x0010, struct mtd_ecc_traparea_s)
+#define MTDIOC_ECCTRAPDIS   _MTDIOCW(0x0011, struct mtd_ecc_traparea_s)
+
+/* IN:  FAR const char * naming the boot system updated or specified
+ * OUT: None
+ *
+ * The argument is a variable length string, so no size is encoded and
+ * ioctl_arglen() gives the length.
+ */
+
+#define MTDIOC_SWITCH_BOOT  _IOC(_IOC_WRITE, _MTDIOCBASE, 0x0012, 0)
 
 /* Macros to hide implementation */
 
@@ -169,6 +222,17 @@ struct mtd_erase_s
 {
   uint32_t startblock;  /* First block to be erased */
   uint32_t nblocks;     /* Number of blocks to be erased */
+};
+
+/* This structure describes a contiguous block range used by
+ * MTDIOC_ECCTRAPEN and MTDIOC_ECCTRAPDIS to enable or disable
+ * hardware ECC traps for the specified region.
+ */
+
+struct mtd_ecc_traparea_s
+{
+  off_t  startblock;      /* First block in the range */
+  size_t nblocks;         /* Number of blocks in the range */
 };
 
 /* This structure store the bad block information of a block */

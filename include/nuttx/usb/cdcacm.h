@@ -29,6 +29,7 @@
 
 #include <nuttx/config.h>
 #include <nuttx/fs/ioctl.h>
+#include <nuttx/usb/cdc.h>
 #include <nuttx/usb/usb.h>
 
 /****************************************************************************
@@ -278,8 +279,8 @@
  */
 
 #define CAIOC_REGISTERCB    _CAIOC(0x0001)
-#define CAIOC_GETLINECODING _CAIOC(0x0002)
-#define CAIOC_GETCTRLLINE   _CAIOC(0x0003)
+#define CAIOC_GETLINECODING _CAIOCR(0x0002, struct cdc_linecoding_s)
+#define CAIOC_GETCTRLLINE   _CAIOCR(0x0003, int)
 #define CAIOC_NOTIFY        _CAIOC(0x0004)
 
 /****************************************************************************

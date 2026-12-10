@@ -35,6 +35,7 @@
 #include <nuttx/config.h>
 #include <nuttx/compiler.h>
 
+#include <stdbool.h>
 #include <sys/types.h>
 
 #include <nuttx/fs/ioctl.h>
@@ -58,14 +59,24 @@
  *   ioctl argument:  Pointer to a config_data_s structure to receive the
  *                    config data.  All fields of the structure must be
  *                    specified (i.e. id, instance, pointer and len).
+ *
+ * CFGDIOC_SETCONFIG_FORCE - Set a specified Config Data Item without
+ *                           read-back comparison.
+ *
+ *   ioctl argument:  Pointer to a config_data_s structure, same as
+ *                    CFGDIOC_SETCONFIG, but the existing entry is not
+ *                    read back and compared; the new data is written
+ *                    unconditionally.
  */
 
-#define CFGDIOC_GETCONFIG    _CFGDIOC(1)
-#define CFGDIOC_SETCONFIG    _CFGDIOC(2)
-#define CFGDIOC_DELCONFIG    _CFGDIOC(3)
-#define CFGDIOC_FINDCONFIG   _CFGDIOC(4)
-#define CFGDIOC_FIRSTCONFIG  _CFGDIOC(5)
-#define CFGDIOC_NEXTCONFIG   _CFGDIOC(6)
+#define CFGDIOC_GETCONFIG       _CFGDIOCWR(1, struct config_data_s)
+#define CFGDIOC_SETCONFIG       _CFGDIOCW(2, struct config_data_s)
+#define CFGDIOC_DELCONFIG       _CFGDIOCW(3, struct config_data_s)
+#define CFGDIOC_FINDCONFIG      _CFGDIOCW(4, struct config_data_s)
+#define CFGDIOC_FIRSTCONFIG     _CFGDIOCWR(5, struct config_data_s)
+#define CFGDIOC_NEXTCONFIG      _CFGDIOCWR(6, struct config_data_s)
+#define CFGDIOC_SETCONFIG_FORCE _CFGDIOCW(7, struct config_data_s)
+#define CFGDIOC_GETSTATE        _CFGDIOCR(8, struct config_state_s)
 
 /****************************************************************************
  * Public Types
@@ -83,6 +94,15 @@ struct config_data_s
 #endif
   FAR uint8_t *configdata;  /* Pointer to the config data */
   size_t      len;          /* Length of the config data buffer */
+};
+
+/* This structure reports the runtime state of the config device.
+ * New fields can be appended later without adding a new ioctl.
+ */
+
+struct config_state_s
+{
+  bool gcing;               /* True while a garbage collection is running */
 };
 
 /****************************************************************************

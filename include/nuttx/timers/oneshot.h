@@ -69,15 +69,15 @@
  *                    Argument: A reference to a struct timespec in which
  *                    the current time will be returned.
  *
- * NOTE: _TCIOC(0x0020) through _TCIOC(0x003f) are reserved for use by the
- * oneshot driver to assure that the values are unique.  Other timer drivers
- * must not use IOCTL commands in this numeric range.
+ * NOTE: _TCIOC(0x0020, dir) through _TCIOC(0x003f, dir) are reserved for
+ * use by the oneshot driver to assure that the values are unique.  Other
+ * timer drivers must not use IOCTL commands in this numeric range.
  */
 
-#define OSIOC_MAXDELAY   _TCIOC(0x0020)
-#define OSIOC_START      _TCIOC(0x0021)
-#define OSIOC_CANCEL     _TCIOC(0x0022)
-#define OSIOC_CURRENT    _TCIOC(0x0023)
+#define OSIOC_MAXDELAY   _TCIOCR(0x0020, struct timespec)
+#define OSIOC_START      _TCIOCW(0x0021, struct oneshot_start_s)
+#define OSIOC_CANCEL     _TCIOCR(0x0022, struct timespec)
+#define OSIOC_CURRENT    _TCIOCR(0x0023, struct timespec)
 
 /* Method access helper macros **********************************************/
 

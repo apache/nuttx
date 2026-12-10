@@ -66,7 +66,7 @@ extern "C"
 #define DISABLE_COMPENSATED (0)
 #define SNIOC_ENABLE_COMPENSATED   _SNIOC(0x0001)
 
-#define SNIOC_GETADJ               _SNIOC(0x0002)
+#define SNIOC_GETADJ               _SNIOCR(0x0002, struct ak09912_sensadj_s)
 
 struct mag_data_s
 {

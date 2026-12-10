@@ -72,16 +72,16 @@ extern "C"
 
 #define WDIOC_SET_SCRATCH(n) _WDIOC(0x180 + (n))
 
-#define WDIOC_GET_SCRATCH0   _WDIOC(0x1f0)
-#define WDIOC_GET_SCRATCH1   _WDIOC(0x1f1)
-#define WDIOC_GET_SCRATCH2   _WDIOC(0x1f2)
-#define WDIOC_GET_SCRATCH3   _WDIOC(0x1f3)
-#define WDIOC_GET_SCRATCH4   _WDIOC(0x1f4)
-#define WDIOC_GET_SCRATCH5   _WDIOC(0x1f5)
-#define WDIOC_GET_SCRATCH6   _WDIOC(0x1f6)
-#define WDIOC_GET_SCRATCH7   _WDIOC(0x1f7)
+#define WDIOC_GET_SCRATCH0   _WDIOCR(0x1f0, uint32_t)
+#define WDIOC_GET_SCRATCH1   _WDIOCR(0x1f1, uint32_t)
+#define WDIOC_GET_SCRATCH2   _WDIOCR(0x1f2, uint32_t)
+#define WDIOC_GET_SCRATCH3   _WDIOCR(0x1f3, uint32_t)
+#define WDIOC_GET_SCRATCH4   _WDIOCR(0x1f4, uint32_t)
+#define WDIOC_GET_SCRATCH5   _WDIOCR(0x1f5, uint32_t)
+#define WDIOC_GET_SCRATCH6   _WDIOCR(0x1f6, uint32_t)
+#define WDIOC_GET_SCRATCH7   _WDIOCR(0x1f7, uint32_t)
 
-#define WDIOC_GET_SCRATCH(n) _WDIOC(0x1f0 + (n))
+#define WDIOC_GET_SCRATCH(n) _WDIOCR(0x1f0 + (n), uint32_t)
 
 #endif /* CONFIG_WATCHDOG */
 

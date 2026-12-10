@@ -53,51 +53,96 @@
 
 /* Common TSC IOCTL commands */
 
-#define TSIOC_SETXRCAL       _TSIOC(0x0001) /* arg: Pointer to
-                                             * int Xplate R calibration value
-                                             */
-#define TSIOC_GETXRCAL       _TSIOC(0x0002) /* arg: Pointer to
-                                             * int Xplate R calibration value
-                                             */
-#define TSIOC_SETFREQUENCY   _TSIOC(0x0003) /* arg: Pointer to
-                                             * uint32_t frequency value
-                                             */
-#define TSIOC_GETFREQUENCY   _TSIOC(0x0004) /* arg: Pointer to
-                                             *  uint32_t frequency value
-                                             */
-#define TSIOC_GETFWVERSION   _TSIOC(0x0005) /* arg: Pointer to
-                                             * uint32_t firmware version
-                                             * value
-                                             * */
-#define TSIOC_ENABLEGESTURE  _TSIOC(0x0006) /* arg: Pointer to
-                                             * int for enable gesture feature
-                                             */
+/* arg: Pointer to
+ * int Xplate R calibration value
+ */
+
+#define TSIOC_SETXRCAL       _TSIOCW(0x0001, int)
+
+/* arg: Pointer to
+ * int Xplate R calibration value
+ */
+
+#define TSIOC_GETXRCAL       _TSIOCR(0x0002, int)
+
+/* arg: Pointer to
+ * uint32_t frequency value
+ */
+
+#define TSIOC_SETFREQUENCY   _TSIOCW(0x0003, uint32_t)
+
+/* arg: Pointer to
+ *  uint32_t frequency value
+ */
+
+#define TSIOC_GETFREQUENCY   _TSIOCR(0x0004, uint32_t)
+
+/* arg: Pointer to
+ * uint32_t firmware version
+ * value
+ *
+ */
+
+#define TSIOC_GETFWVERSION   _TSIOCR(0x0005, uint32_t)
+
+/* arg: Pointer to
+ * int for enable gesture feature
+ */
+
+#define TSIOC_ENABLEGESTURE  _TSIOCW(0x0006, int)
+
 #define TSIOC_DOACALIB       _TSIOC(0x0007) /* arg: none.
                                              * Initiate TS auto calibration
                                              */
-#define TSIOC_CALDATA        _TSIOC(0x0008) /* arg: Pointer to
-                                             * struct g_tscaldata_s
-                                             */
-#define TSIOC_USESCALED      _TSIOC(0x0009) /* arg: bool, yes/no */
-#define TSIOC_GETOFFSETX     _TSIOC(0x000a) /* arg: Pointer to
-                                             * int X offset value
-                                             */
-#define TSIOC_GETOFFSETY     _TSIOC(0x000b) /* arg: Pointer to
-                                             * int Y offset value
-                                             */
-#define TSIOC_GETTHRESHX     _TSIOC(0x000c) /* arg: Pointer to
-                                             * int X threshold value
-                                             */
-#define TSIOC_GETTHRESHY     _TSIOC(0x000d) /* arg: Pointer to
-                                             * int Y threshold value
-                                             */
 
-#define TSIOC_GRAB           _TSIOC(0x000e) /* arg: Pointer to
-                                             * int for enable grab
-                                             */
+/* arg: Pointer to
+ * struct g_tscaldata_s
+ */
+
+#define TSIOC_CALDATA        _TSIOCW(0x0008, struct g_tscaldata_s)
+
+#define TSIOC_USESCALED      _TSIOC(0x0009) /* arg: bool, yes/no */
+
+/* arg: Pointer to
+ * int X offset value
+ */
+
+#define TSIOC_GETOFFSETX     _TSIOCR(0x000a, int)
+
+/* arg: Pointer to
+ * int Y offset value
+ */
+
+#define TSIOC_GETOFFSETY     _TSIOCR(0x000b, int)
+
+/* arg: Pointer to
+ * int X threshold value
+ */
+
+#define TSIOC_GETTHRESHX     _TSIOCR(0x000c, int)
+
+/* arg: Pointer to
+ * int Y threshold value
+ */
+
+#define TSIOC_GETTHRESHY     _TSIOCR(0x000d, int)
+
+#define TSIOC_GRAB           _TSIOC(0x000e) /* arg: int value, enable grab */
+
+/* arg: Pointer to
+ * uint8_t max touch point
+ */
+
+#define TSIOC_GETMAXPOINTS   _TSIOCR(0x000f, uint8_t)
+
+/* arg: Pointer to
+ * struct touch_resolution_s
+ */
+
+#define TSIOC_GETRESOLUTION  _TSIOCR(0x0010, struct touch_resolution_s)
 
 #define TSC_FIRST            0x0001          /* First common command */
-#define TSC_NCMDS            14              /* Fourteen common commands */
+#define TSC_NCMDS            16              /* Fifteenth common commands */
 
 /* Backward compatible IOCTL */
 
@@ -196,6 +241,16 @@
     b16_t slope_y;
     b16_t offset_y;
   };
+
+/* This struct is used to get touchscreen resolution data for use by
+ * application.
+ */
+
+begin_packed_struct struct touch_resolution_s
+{
+  uint16_t res_x;
+  uint16_t res_y;
+} end_packed_struct;
 
 /* This structure contains information about a single touch point.
  * Positional units are device specific.

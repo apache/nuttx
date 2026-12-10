@@ -88,9 +88,9 @@
  *   Thus, you can cycle through all devices in the system.
  */
 
-#define SIOCGBTINFO            _BLUETOOTHIOC(0)
-#define SIOCGBTINFOA           _BLUETOOTHIOC(1)
-#define SIOCNBTINFO            _BLUETOOTHIOC(2)
+#define SIOCGBTINFO            _BLUETOOTHIOCWR(0, struct btreq_s)
+#define SIOCGBTINFOA           _BLUETOOTHIOCWR(1, struct btreq_s)
+#define SIOCNBTINFO            _BLUETOOTHIOCWR(2, struct btreq_s)
 
 /* Features
  *
@@ -102,8 +102,8 @@
  *   features.  Only page 0 is value.
  */
 
-#define SIOCGBTFEAT            _BLUETOOTHIOC(3)
-#define SIOCGBTLEFEAT          _BLUETOOTHIOC(4)
+#define SIOCGBTFEAT            _BLUETOOTHIOCWR(3, struct btreq_s)
+#define SIOCGBTLEFEAT          _BLUETOOTHIOCWR(4, struct btreq_s)
 
 /* Set Flags, Link Policy, and Packet Types
  *
@@ -116,9 +116,9 @@
  *   the device supports.
  */
 
-#define SIOCSBTFLAGS           _BLUETOOTHIOC(5)
-#define SIOCSBTPOLICY          _BLUETOOTHIOC(6)
-#define SIOCSBTPTYPE           _BLUETOOTHIOC(7)
+#define SIOCSBTFLAGS           _BLUETOOTHIOCW(5, struct btreq_s)
+#define SIOCSBTPOLICY          _BLUETOOTHIOCW(6, struct btreq_s)
+#define SIOCSBTPTYPE           _BLUETOOTHIOCW(7, struct btreq_s)
 
 /* Get Statistics:
  *
@@ -128,8 +128,8 @@
  *   Read device statistics, and zero them.
  */
 
-#define SIOCGBTSTATS           _BLUETOOTHIOC(8)
-#define SIOCZBTSTATS           _BLUETOOTHIOC(9)
+#define SIOCGBTSTATS           _BLUETOOTHIOCWR(8, struct btreq_s)
+#define SIOCZBTSTATS           _BLUETOOTHIOCWR(9, struct btreq_s)
 
 /* Advertisement
  *
@@ -140,8 +140,8 @@
  *   Stop advertising.
  */
 
-#define SIOCBTADVSTART         _BLUETOOTHIOC(10)
-#define SIOCBTADVSTOP          _BLUETOOTHIOC(11)
+#define SIOCBTADVSTART         _BLUETOOTHIOCW(10, struct btreq_s)
+#define SIOCBTADVSTOP          _BLUETOOTHIOCW(11, struct btreq_s)
 
 /* Scanning
  *
@@ -155,9 +155,9 @@
  *   Stop LE scanning and discard any buffered results.
  */
 
-#define SIOCBTSCANSTART        _BLUETOOTHIOC(12)
-#define SIOCBTSCANGET          _BLUETOOTHIOC(13)
-#define SIOCBTSCANSTOP         _BLUETOOTHIOC(14)
+#define SIOCBTSCANSTART        _BLUETOOTHIOCW(12, struct btreq_s)
+#define SIOCBTSCANGET          _BLUETOOTHIOCWR(13, struct btreq_s)
+#define SIOCBTSCANSTOP         _BLUETOOTHIOCW(14, struct btreq_s)
 
 /* Security
  *
@@ -165,7 +165,7 @@
  *   Enable security for a connection.
  */
 
-#define SIOCBTSECURITY         _BLUETOOTHIOC(15)
+#define SIOCBTSECURITY         _BLUETOOTHIOCW(15, struct btreq_s)
 
 /* GATT
  *
@@ -179,19 +179,19 @@
  *   Write GATT data
  */
 
-#define SIOCBTEXCHANGE         _BLUETOOTHIOC(16)
-#define SIOCBTDISCOVER         _BLUETOOTHIOC(17)
-#define SIOCBTGATTRD           _BLUETOOTHIOC(18)
-#define SIOCBTGATTWR           _BLUETOOTHIOC(19)
+#define SIOCBTEXCHANGE         _BLUETOOTHIOCWR(16, struct btreq_s)
+#define SIOCBTDISCOVER         _BLUETOOTHIOCWR(17, struct btreq_s)
+#define SIOCBTGATTRD           _BLUETOOTHIOCWR(18, struct btreq_s)
+#define SIOCBTGATTWR           _BLUETOOTHIOCWR(19, struct btreq_s)
 
 /* Connect/disconnect from a peer */
 
-#define SIOCBTCONNECT          _BLUETOOTHIOC(24)
-#define SIOCBTDISCONNECT       _BLUETOOTHIOC(25)
+#define SIOCBTCONNECT          _BLUETOOTHIOCW(24, struct btreq_s)
+#define SIOCBTDISCONNECT       _BLUETOOTHIOCW(25, struct btreq_s)
 
 /* btsnoop open and close operations */
 
-#define SIOCBTSNOOPOPEN        _BLUETOOTHIOC(26)
+#define SIOCBTSNOOPOPEN        _IOC(_IOC_WRITE, _BLUETOOTHBASE, 26, 0)
 #define SIOCBTSNOOPCLOSE       _BLUETOOTHIOC(27)
 
 /* Definitions associated with struct btreg_s *******************************/

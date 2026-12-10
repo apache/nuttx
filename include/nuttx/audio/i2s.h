@@ -141,12 +141,12 @@
 
 /* Access macros ************************************************************/
 
-#define I2SIOC_GRXDATAWIDTH            _I2SOC(1)
-#define I2SIOC_GTXDATAWIDTH            _I2SOC(2)
-#define I2SIOC_GRXCHANNELS             _I2SOC(3)
-#define I2SIOC_GTXCHANNELS             _I2SOC(4)
-#define I2SIOC_GRXSAMPLERATE           _I2SOC(5)
-#define I2SIOC_GTXSAMPLERATE           _I2SOC(6)
+#define I2SIOC_GRXDATAWIDTH            _I2SOCR(1, int32_t)
+#define I2SIOC_GTXDATAWIDTH            _I2SOCR(2, int32_t)
+#define I2SIOC_GRXCHANNELS             _I2SOCR(3, int)
+#define I2SIOC_GTXCHANNELS             _I2SOCR(4, int)
+#define I2SIOC_GRXSAMPLERATE           _I2SOCR(5, int32_t)
+#define I2SIOC_GTXSAMPLERATE           _I2SOCR(6, int32_t)
 #define I2SIOC_SRXDATAWIDTH            _I2SOC(7)
 #define I2SIOC_STXDATAWIDTH            _I2SOC(8)
 #define I2SIOC_SRXCHANNELS             _I2SOC(9)

@@ -122,7 +122,7 @@
  *              with the errno value set appropriately.
  */
 
-#define AJOYIOC_SUPPORTED  _AJOYIOC(0x0001)
+#define AJOYIOC_SUPPORTED  _AJOYIOCR(0x0001, int)
 
 /* Command:     AJOYIOC_POLLEVENTS
  * Description: Specify the set of button events that can cause a poll()
@@ -134,7 +134,7 @@
  *              failure with the errno value set appropriately.
  */
 
-#define AJOYIOC_POLLEVENTS  _AJOYIOC(0x0002)
+#define AJOYIOC_POLLEVENTS  _AJOYIOCW(0x0002, struct ajoy_pollevents_s)
 
 /* Command:     AJOYIOC_REGISTER
  * Description: Register to receive a signal whenever there is a change in
@@ -146,7 +146,7 @@
  *              with the errno value set appropriately.
  */
 
-#define AJOYIOC_REGISTER   _AJOYIOC(0x0003)
+#define AJOYIOC_REGISTER   _AJOYIOCW(0x0003, struct ajoy_notify_s)
 
 /****************************************************************************
  * Public Types

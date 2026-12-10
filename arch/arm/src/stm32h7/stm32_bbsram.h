@@ -56,7 +56,7 @@
  * value among all over _DIOC() values?
  */
 
-#define STM32_BBSRAM_GETDESC_IOCTL _DIOC(0x0010) /* Returns a bbsramd_s */
+#define STM32_BBSRAM_GETDESC_IOCTL _DIOCR(0x0010, struct bbsramd_s) /* Returns a bbsramd_s */
 
 /****************************************************************************
  * Public Types

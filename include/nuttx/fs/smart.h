@@ -67,8 +67,8 @@
  * Dependencies: The loop device must be enabled (CONFIG_DEV_LOOP=y)
  */
 
-#define SMART_LOOPIOC_SETUP     _LOOPIOC(0x0001)
-#define SMART_LOOPIOC_TEARDOWN  _LOOPIOC(0x0002)
+#define SMART_LOOPIOC_SETUP     _LOOPIOCW(0x0001, struct smart_losetup_s)
+#define SMART_LOOPIOC_TEARDOWN  _IOC(_IOC_WRITE, _LOOPBASE, 0x0002, 0)
 
 #endif
 

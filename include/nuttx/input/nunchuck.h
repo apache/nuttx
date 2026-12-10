@@ -93,7 +93,7 @@
  *              with the errno value set appropriately.
  */
 
-#define NUNCHUCKIOC_SUPPORTED  _NUNCHUCKIOC(0x0001)
+#define NUNCHUCKIOC_SUPPORTED  _NUNCHUCKIOCR(0x0001, int)
 
 /****************************************************************************
  * Public Types

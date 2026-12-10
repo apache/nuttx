@@ -113,16 +113,16 @@
 
 /* IOCTL commands for lirc driver */
 
-#define LIRC_GET_FEATURES                 _RCIOC(0x0000)
-#define LIRC_GET_SEND_MODE                _RCIOC(0x0001)
-#define LIRC_GET_REC_MODE                 _RCIOC(0x0002)
-#define LIRC_GET_REC_RESOLUTION           _RCIOC(0x0007)
-#define LIRC_GET_MIN_TIMEOUT              _RCIOC(0x0008)
-#define LIRC_GET_MAX_TIMEOUT              _RCIOC(0x0009)
+#define LIRC_GET_FEATURES                 _RCIOCR(0x0000, unsigned int)
+#define LIRC_GET_SEND_MODE                _RCIOCR(0x0001, unsigned int)
+#define LIRC_GET_REC_MODE                 _RCIOCR(0x0002, unsigned int)
+#define LIRC_GET_REC_RESOLUTION           _RCIOCR(0x0007, unsigned int)
+#define LIRC_GET_MIN_TIMEOUT              _RCIOCR(0x0008, unsigned int)
+#define LIRC_GET_MAX_TIMEOUT              _RCIOCR(0x0009, unsigned int)
 
 /* code length in bits, currently only for LIRC_MODE_LIRCCODE */
 
-#define LIRC_GET_LENGTH                   _RCIOC(0x000f)
+#define LIRC_GET_LENGTH                   _RCIOCR(0x000f, unsigned int)
 #define LIRC_SET_SEND_MODE                _RCIOC(0x0011)
 #define LIRC_SET_REC_MODE                 _RCIOC(0x0012)
 
@@ -163,7 +163,7 @@
  * the protocols.
  */
 
-#define LIRC_GET_REC_TIMEOUT              _RCIOC(0x0024)
+#define LIRC_GET_REC_TIMEOUT              _RCIOCR(0x0024, unsigned int)
 
 /****************************************************************************
  * Public Types

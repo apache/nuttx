@@ -56,7 +56,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_ALLOC_BLOCKS      _HIMEMIOC(0x0001)
+#define HIMEMIOC_ALLOC_BLOCKS      _HIMEMIOCWR(0x0001, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_FREE_BLOCKS
  * Description: Free a certain number of physical RAM blocks.
@@ -66,7 +66,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_FREE_BLOCKS       _HIMEMIOC(0x0002)
+#define HIMEMIOC_FREE_BLOCKS       _HIMEMIOCW(0x0002, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_ALLOC_MAP_RANGE
  * Description: Free the physical RAM blocks
@@ -76,7 +76,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_ALLOC_MAP_RANGE   _HIMEMIOC(0x0003)
+#define HIMEMIOC_ALLOC_MAP_RANGE   _HIMEMIOCR(0x0003, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_FREE_MAP_RANGE
  * Description: Maps the memory addresses to the physical psram range.
@@ -87,7 +87,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_FREE_MAP_RANGE    _HIMEMIOC(0x0004)
+#define HIMEMIOC_FREE_MAP_RANGE    _HIMEMIOCW(0x0004, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_MAP
  * Description: Maps the memory addresses to the physical psram range.
@@ -98,7 +98,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_MAP               _HIMEMIOC(0x0005)
+#define HIMEMIOC_MAP               _HIMEMIOCWR(0x0005, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_UNMAP
  * Description: Unmaps the memory addresses to the physical psram range.
@@ -109,7 +109,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_UNMAP             _HIMEMIOC(0x0006)
+#define HIMEMIOC_UNMAP             _HIMEMIOCW(0x0006, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_GET_PHYS_SIZE
  * Description: Get the size of physical external memory
@@ -118,7 +118,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_GET_PHYS_SIZE     _HIMEMIOC(0x0007)
+#define HIMEMIOC_GET_PHYS_SIZE     _HIMEMIOCR(0x0007, struct esp_himem_par)
 
 /* Command:     HIMEMIOC_GET_FREE_SIZE
  * Description: Get the amount of free memory
@@ -127,7 +127,7 @@
  *              with the errno value set appropriately.
  */
 
-#define HIMEMIOC_GET_FREE_SIZE     _HIMEMIOC(0x0008)
+#define HIMEMIOC_GET_FREE_SIZE     _HIMEMIOCR(0x0008, struct esp_himem_par)
 
 /****************************************************************************
  * Public Types

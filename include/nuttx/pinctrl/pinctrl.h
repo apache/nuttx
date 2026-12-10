@@ -66,12 +66,12 @@
  *
  */
 
-#define PINCTRLC_SETFUNCTION _PINCTRLIOC(1)
-#define PINCTRLC_SETSTRENGTH _PINCTRLIOC(2)
-#define PINCTRLC_SETDRIVER   _PINCTRLIOC(3)
-#define PINCTRLC_SETSLEWRATE _PINCTRLIOC(4)
+#define PINCTRLC_SETFUNCTION _PINCTRLIOCW(1, struct pinctrl_param_s)
+#define PINCTRLC_SETSTRENGTH _PINCTRLIOCW(2, struct pinctrl_param_s)
+#define PINCTRLC_SETDRIVER   _PINCTRLIOCW(3, struct pinctrl_param_s)
+#define PINCTRLC_SETSLEWRATE _PINCTRLIOCW(4, struct pinctrl_param_s)
 #define PINCTRLC_SELECTGPIO  _PINCTRLIOC(5)
-#define PINCTRLC_GETPAD      _PINCTRLIOC(6)
+#define PINCTRLC_GETPAD      _PINCTRLIOCWR(6, struct pinctrl_getpad_s)
 
 /* Validity bits for struct pinctrl_padinfo_s.  A field is meaningful only
  * when its bit is set in the have member: a pad may have no function

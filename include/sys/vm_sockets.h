@@ -178,7 +178,7 @@
 
 /* vSocket get local cid ioctl command */
 
-#define IOCTL_VM_SOCKETS_GET_LOCAL_CID _SIOC(0x0040)
+#define IOCTL_VM_SOCKETS_GET_LOCAL_CID _SIOCR(0x0040, unsigned int)
 
 /****************************************************************************
  * Public Types

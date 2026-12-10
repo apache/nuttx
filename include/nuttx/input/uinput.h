@@ -31,6 +31,18 @@
 
 #include <sys/types.h>
 
+#ifdef CONFIG_UINPUT_TOUCH
+#  include <nuttx/input/touchscreen.h>
+#endif
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#ifdef CONFIG_UINPUT_TOUCH
+#  define UINPUT_TSIOC_SETRESOLUTION _TSIOCW(TSC_NCMDS + 1, struct touch_resolution_s)
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

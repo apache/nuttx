@@ -419,9 +419,9 @@ typedef struct
 
 typedef struct
 {
-    __IO uint16_t     CR0;               /* 0x0  */               /* !< Offset: 0x000 Control Register 0 (R/W) */
+    __IO uint16_t     CTRLR0;            /* 0x0  */               /* !< Offset: 0x000 Control Register 0 (R/W) */
     uint16_t     reserved1;
-    __IO uint16_t     CR1;               /* 0x04 */               /* !< Offset: 0x004 Control Register 1 (R/W) */
+    __IO uint16_t     CTRLR1;            /* 0x04 */               /* !< Offset: 0x004 Control Register 1 (R/W) */
     uint16_t     reserved2;
     __IO uint8_t      SSIEN;             /* 0x08 */
     uint8_t      reserved3[3];

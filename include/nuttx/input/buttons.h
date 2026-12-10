@@ -52,7 +52,7 @@
  *              with the errno value set appropriately.
  */
 
-#define BTNIOC_SUPPORTED  _BTNIOC(0x0001)
+#define BTNIOC_SUPPORTED  _BTNIOCR(0x0001, btn_buttonset_t)
 
 /* Command:     BTNIOC_POLLEVENTS
  * Description: Specify the set of button events that can cause a poll()
@@ -63,7 +63,7 @@
  *              with the errno value set appropriately.
  */
 
-#define BTNIOC_POLLEVENTS _BTNIOC(0x0002)
+#define BTNIOC_POLLEVENTS _BTNIOCW(0x0002, struct btn_pollevents_s)
 
 /* Command:     BTNIOC_REGISTER
  * Description: Register to receive a signal whenever there is a change in
@@ -74,7 +74,7 @@
  *              with the errno value set appropriately.
  */
 
-#define BTNIOC_REGISTER   _BTNIOC(0x0003)
+#define BTNIOC_REGISTER   _BTNIOCW(0x0003, struct btn_notify_s)
 
 /****************************************************************************
  * Public Types

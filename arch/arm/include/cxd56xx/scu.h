@@ -35,10 +35,13 @@
  * Pre-processor Prototypes
  ****************************************************************************/
 
-#define _SCUIOCBASE   (0xa000)
+#define _SCUIOCBASE   (0xa0)
 
 #define _SCUIOCVALID(c)   (_IOC_TYPE(c)==_SCUIOCBASE)
-#define _SCUIOC(nr)       _IOC(_SCUIOCBASE,nr)
+#define _SCUIOC(nr)       _IO(_SCUIOCBASE,nr)
+#define _SCUIOCR(nr,t)    _IOR(_SCUIOCBASE,nr,t)
+#define _SCUIOCW(nr,t)    _IOW(_SCUIOCBASE,nr,t)
+#define _SCUIOCWR(nr,t)   _IOWR(_SCUIOCBASE,nr,t)
 
 /* Set FIFO size used by sequencer
  *
@@ -78,7 +81,7 @@
  * return: ioctl return value provides success/failure indication
  */
 
-#define SCUIOC_SETOGADJUST _SCUIOC(0x0005)
+#define SCUIOC_SETOGADJUST _SCUIOCW(0x0005, struct adjust_xyz_s)
 
 /* Clear offset/gain adjustment parameter
  *
@@ -94,7 +97,7 @@
  * return: ioctl return value provides success/failure indication
  */
 
-#define SCUIOC_SETFILTER   _SCUIOC(0x0007)
+#define SCUIOC_SETFILTER   _SCUIOCW(0x0007, struct math_filter_s)
 
 /* Set event notifier parameters
  *
@@ -105,7 +108,7 @@
  * return: ioctl return value provides success/failure indication
  */
 
-#define SCUIOC_SETNOTIFY   _SCUIOC(0x0008)
+#define SCUIOC_SETNOTIFY   _SCUIOCW(0x0008, struct scuev_notify_s)
 
 /* Set elements per sample
  *
@@ -126,7 +129,7 @@
  * return: ioctl return value provides success/failure indication
  */
 
-#define SCUIOC_SETDECIMATION _SCUIOC(0x000a)
+#define SCUIOC_SETDECIMATION _SCUIOCW(0x000a, struct decimation_s)
 
 /* Set FIFO sample data watermark
  *
@@ -134,7 +137,7 @@
  * return: ioctl return value provides success/failure indication
  */
 
-#define SCUIOC_SETWATERMARK  _SCUIOC(0x000b)
+#define SCUIOC_SETWATERMARK  _SCUIOCW(0x000b, struct scufifo_wm_s)
 
 /* Start sequencer
  *

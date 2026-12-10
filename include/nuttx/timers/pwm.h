@@ -114,17 +114,17 @@
  *  to a bitmask full of zeros will read the current faults and clear none.
  */
 
-#define PWMIOC_SETCHARACTERISTICS      _PWMIOC(1)
-#define PWMIOC_GETCHARACTERISTICS      _PWMIOC(2)
+#define PWMIOC_SETCHARACTERISTICS      _PWMIOCW(1, struct pwm_info_s)
+#define PWMIOC_GETCHARACTERISTICS      _PWMIOCR(2, struct pwm_info_s)
 #define PWMIOC_START                   _PWMIOC(3)
 #define PWMIOC_STOP                    _PWMIOC(4)
-#define PWMIOC_FAULTS_FETCH_AND_CLEAR  _PWMIOC(5)
+#define PWMIOC_FAULTS_FETCH_AND_CLEAR  _PWMIOCWR(5, unsigned long)
 
 #define PWMIOC_SETOUTPUTIDLE           _PWMIOC(6)
-#define PWMIOC_GETOUTPUTSTATE          _PWMIOC(7)
-#define PWMIOC_ENABLENOTIFY            _PWMIOC(8)
+#define PWMIOC_GETOUTPUTSTATE          _PWMIOCWR(7, struct pwm_output_state_s)
+#define PWMIOC_ENABLENOTIFY            _PWMIOCW(8, struct pwm_notify_s)
 #define PWMIOC_DISABLENOTIFY           _PWMIOC(9)
-#define PWMIOC_GETPOWERSTATE           _PWMIOC(10)
+#define PWMIOC_GETPOWERSTATE           _PWMIOCR(10, uint8_t)
 #define PWMIOC_SETPOWERSTATE           _PWMIOC(11)
 
 /* PWM channel polarity *****************************************************/

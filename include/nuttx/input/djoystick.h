@@ -123,7 +123,7 @@
  *              with the errno value set appropriately.
  */
 
-#define DJOYIOC_SUPPORTED  _DJOYIOC(0x0001)
+#define DJOYIOC_SUPPORTED  _DJOYIOCR(0x0001, int)
 
 /* Command:     DJOYIOC_POLLEVENTS
  * Description: Specify the set of button events that can cause a poll()
@@ -135,7 +135,7 @@
  *              with the errno value set appropriately.
  */
 
-#define DJOYIOC_POLLEVENTS  _DJOYIOC(0x0002)
+#define DJOYIOC_POLLEVENTS  _DJOYIOCW(0x0002, struct djoy_pollevents_s)
 
 /* Command:     DJOYIOC_REGISTER
  * Description: Register to receive a signal whenever there is a change in
@@ -147,7 +147,7 @@
  *              with the errno value set appropriately.
  */
 
-#define DJOYIOC_REGISTER   _DJOYIOC(0x0003)
+#define DJOYIOC_REGISTER   _DJOYIOCW(0x0003, struct djoy_notify_s)
 
 /****************************************************************************
  * Public Types

@@ -1086,7 +1086,7 @@ static int rpmsgblk_ioctl_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct rpmsgblk_ioctl_s *rsp = data;
 
   cookie->result = header->result;
-  if (cookie->result >= 0 && rsp->arglen > 0)
+  if (cookie->result >= 0 && rsp->arglen > 0 && _IOC_IS_READ(rsp->request))
     {
       switch (rsp->request)
         {

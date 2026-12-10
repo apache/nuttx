@@ -33,8 +33,8 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define QEIOC_POSDIFF       _QEIOC(QE_IMXRT_FIRST)
-#define QEIOC_REVOLUTION    _QEIOC(QE_IMXRT_FIRST + 1)
+#define QEIOC_POSDIFF       _QEIOCR(QE_IMXRT_FIRST, uint16_t)
+#define QEIOC_REVOLUTION    _QEIOCR(QE_IMXRT_FIRST + 1, uint16_t)
 #define QEIOC_RECONFIG      _QEIOC(QE_IMXRT_FIRST + 2)
 #define QEIOC_INITTO        _QEIOC(QE_IMXRT_FIRST + 3)
 #define QEIOC_RESETAT       _QEIOC(QE_IMXRT_FIRST + 4)

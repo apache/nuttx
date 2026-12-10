@@ -51,8 +51,9 @@
 
 /* Supported ioctl commands */
 
-#define ONEWIREIOC_SETROM          _1WIREIOC(0x0001)
-#define ONEWIREIOC_GETFAMILYROMS   _1WIREIOC(0x0002)
+#define ONEWIREIOC_SETROM          _1WIREIOCW(0x0001, uint64_t)
+#define ONEWIREIOC_GETFAMILYROMS   _IOC(_IOC_READ | _IOC_WRITE, _1WIREBASE, \
+                                0x0002, 0)
 
 /****************************************************************************
  * Name: ONEWIRE_RESET

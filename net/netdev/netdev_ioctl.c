@@ -1941,85 +1941,51 @@ ssize_t net_ioctl_arglen(uint8_t domain, int cmd)
       return arglen;
     }
 
-  switch (cmd)
-    {
-      case FIONBIO:
-      case FIONSPACE:
-      case FIONREAD:
-        return sizeof(int);
-
-      case FIOC_FILEPATH:
-        return PATH_MAX;
-
-      case SIOCGIFCONF:
-        return sizeof(struct ifconf);
-
-      case SIOCGLIFCONF:
-        return sizeof(struct lifconf);
-
-      case SIOCGIPMSFILTER:
-      case SIOCSIPMSFILTER:
-        return sizeof(struct ip_msfilter);
-
-      case SIOCSARP:
-      case SIOCDARP:
-      case SIOCGARP:
-        return sizeof(struct arpreq);
-
-      case SIOCADDRT:
-      case SIOCDELRT:
-        return sizeof(struct rtentry);
-
-      case SIOCDENYINETSOCK:
-        return sizeof(uint8_t);
-
-      default:
 #ifdef CONFIG_NETDEV_IOCTL
 #  ifdef CONFIG_NETDEV_WIRELESS_IOCTL
-        if (_WLIOCVALID(cmd))
-          {
-            return sizeof(struct iwreq);
-          }
+  if (_WLIOCVALID(cmd))
+    {
+      return sizeof(struct iwreq);
+    }
 #  endif
 
 #  ifdef CONFIG_WIRELESS_IEEE802154
-        if (_MAC802154IOCVALID(cmd))
-          {
-            return sizeof(struct ieee802154_netmac_s);
-          }
+  if (_MAC802154IOCVALID(cmd))
+    {
+      return sizeof(struct ieee802154_netmac_s);
+    }
 #  endif
 
 #  ifdef CONFIG_WIRELESS_PKTRADIO
-        if (_PKRADIOIOCVALID(cmd))
-          {
-            return sizeof(struct pktradio_ifreq_s);
-          }
+  if (_PKRADIOIOCVALID(cmd))
+    {
+      return sizeof(struct pktradio_ifreq_s);
+    }
 #  endif
 
 #  ifdef CONFIG_WIRELESS_BLUETOOTH
-        if (_BLUETOOTHIOCVALID(cmd))
-          {
-            return sizeof(struct btreq_s);
-          }
+  if (_BLUETOOTHIOCVALID(cmd))
+    {
+      return sizeof(struct btreq_s);
+    }
 #  endif
 
 #  ifdef CONFIG_NETDEV_MODEM_LTE_IOCTL
-        if (_LTEIOCVALID(cmd))
-          {
-            switch (cmd)
-              {
-                case SIOCLTECMD:
-                  return sizeof(struct lte_ioctl_data_s);
+  if (_LTEIOCVALID(cmd))
+    {
+      switch (cmd)
+        {
+          case SIOCLTECMD:
+            return sizeof(struct lte_ioctl_data_s);
 
-                default:
-                  return sizeof(struct lte_smsreq_s);
-              }
-          }
+          default:
+            return sizeof(struct lte_smsreq_s);
+        }
+    }
 #  endif
 #endif
 
-        return -ENOTTY;
-    }
+  return _IOC_SIZE(cmd) == 0 ? -ENOTTY : _IOC_SIZE(cmd);
 }
 
 /****************************************************************************

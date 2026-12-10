@@ -38,15 +38,15 @@
 
 /* Define cmd for dsi device */
 
-#define MIPIDSI_GETDEVLANES     _MIPIDSIIOC(1)
-#define MIPIDSI_GETDEVFMT       _MIPIDSIIOC(2)
-#define MIPIDSI_GETDEVMODE      _MIPIDSIIOC(3)
-#define MIPIDSI_GETDEVHSRATE    _MIPIDSIIOC(4)
-#define MIPIDSI_GETDEVLPRATE    _MIPIDSIIOC(5)
+#define MIPIDSI_GETDEVLANES     _MIPIDSIIOCR(1, uint16_t)
+#define MIPIDSI_GETDEVFMT       _MIPIDSIIOCR(2, uint32_t)
+#define MIPIDSI_GETDEVMODE      _MIPIDSIIOCR(3, uint32_t)
+#define MIPIDSI_GETDEVHSRATE    _MIPIDSIIOCR(4, uint32_t)
+#define MIPIDSI_GETDEVLPRATE    _MIPIDSIIOCR(5, uint32_t)
 
 /* Define cmd for dsi host */
 
-#define MIPIDSI_TRANSFER        _MIPIDSIIOC(6)
+#define MIPIDSI_TRANSFER        _MIPIDSIIOCW(6, struct mipi_dsi_msg)
 
 /* Define msg flags */
 
