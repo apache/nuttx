@@ -418,9 +418,7 @@ static int ipv6_dev_forward(FAR struct net_driver_s *dev,
       /* Initialize the easy stuff in the forwarding structure */
 
       fwd->f_dev    = fwddev;   /* Forwarding device */
-#ifdef CONFIG_NET_IPv4
       fwd->f_domain = PF_INET6; /* IPv6 address domain */
-#endif
 
 #ifdef CONFIG_DEBUG_NET_WARN
       /* Get the size of the IPv6 + L3 header. */
