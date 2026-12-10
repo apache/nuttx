@@ -957,8 +957,16 @@ try_stream:
                       goto try_stream; /* Don't consume retry count */
                     }
 
-                  dns_query_error("ERROR: IPv6 dns_recv_response failed",
-                                  ret, (FAR union dns_addr_u *)addr);
+                  /* A valid answer without IPv6 addresses is not an
+                   * error: the name has none.
+                   */
+
+                  if (ret != -EADDRNOTAVAIL)
+                    {
+                      dns_query_error("ERROR: IPv6 dns_recv_response failed",
+                                      ret, (FAR union dns_addr_u *)addr);
+                    }
+
                   query->result = ret;
                 }
             }
@@ -1022,8 +1030,16 @@ try_stream:
                       goto try_stream; /* Don't consume retry count */
                     }
 
-                  dns_query_error("ERROR: IPv4 dns_recv_response failed",
-                                  ret, (FAR union dns_addr_u *)addr);
+                  /* A valid answer without IPv4 addresses is not an
+                   * error: the name has none.
+                   */
+
+                  if (ret != -EADDRNOTAVAIL)
+                    {
+                      dns_query_error("ERROR: IPv4 dns_recv_response failed",
+                                      ret, (FAR union dns_addr_u *)addr);
+                    }
+
                   query->result = ret;
                 }
             }
