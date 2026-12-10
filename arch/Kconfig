@@ -840,7 +840,7 @@ config ARCH_HAVE_JUMP_LABEL
 config ARCH_JUMP_LABEL
 	bool "Use static keys (jump label) optimization"
 	default n
-	depends on ARCH_HAVE_JUMP_LABEL
+	depends on ARCH_HAVE_JUMP_LABEL && BUILD_FLAT
 	---help---
 		Enable runtime code patching for static keys.
 		When enabled, static_branch_unlikely/likely() compiles
