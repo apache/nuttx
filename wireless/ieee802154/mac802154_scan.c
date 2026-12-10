@@ -74,7 +74,8 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
   union ieee802154_attr_u attrval;
   int ret;
 
-  if (req->duration > 15 || req->numchan == 0 || req->numchan > 15)
+  if (req->duration > 15 || req->numchan == 0 || req->numchan > 15 ||
+      req->type > IEEE802154_SCANTYPE_ORPHAN)
     {
       ret = -EINVAL;
       goto errout;
@@ -114,12 +115,19 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
   priv->scansymdur = IEEE802154_BASE_SUPERFRAME_DURATION *
                      ((1 << req->duration) + 1);
 
-  /* The channel is restored when the scan ends (IEEE 802.15.4-2003
+  /* The channel is restored when the scan ends and beacon transmissions
+   * are suspended for the duration of the scan (IEEE 802.15.4-2003
    * 7.5.2.1)
    */
 
   priv->radio->getattr(priv->radio, IEEE802154_ATTR_PHY_CHAN, &attrval);
   priv->chanbeforescan = attrval.phy.chan;
+
+  if (priv->devmode == IEEE802154_DEVMODE_PANCOORD &&
+      priv->sfspec.beaconorder < 15)
+    {
+      priv->radio->beaconstop(priv->radio);
+    }
 
   switch (req->type)
     {
@@ -179,21 +187,11 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
           mac802154_scanchannel(priv);
         }
         break;
-      default:
-        {
-          ret = -EINVAL;
-          goto errout_with_lock;
-        }
-        break;
     }
 
   nxmutex_unlock(&priv->lock);
   return OK;
 
-errout_with_lock:
-  priv->curr_op = MAC802154_OP_NONE;
-  nxmutex_unlock(&priv->lock);
-  nxsem_post(&priv->opsem);
 errout:
   return ret;
 }
@@ -298,13 +296,21 @@ void mac802154_scanfinish(FAR struct ieee802154_privmac_s *priv,
     }
 
   /* Back on the channel before the scan unless a realignment set a new
-   * one (7.5.2.1)
+   * one, then beacon transmissions recommence (7.5.2.1)
    */
 
   if (priv->currscan.type != IEEE802154_SCANTYPE_ORPHAN ||
       status != IEEE802154_STATUS_SUCCESS)
     {
       mac802154_setchannel(priv, priv->chanbeforescan);
+    }
+
+  if (priv->devmode == IEEE802154_DEVMODE_PANCOORD &&
+      priv->sfspec.beaconorder < 15)
+    {
+      mac802154_updatebeacon(priv);
+      priv->radio->beaconstart(priv->radio, &priv->sfspec,
+                               &priv->beaconframe[priv->bf_ind]);
     }
 
   scanconf->status = status;
