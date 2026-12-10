@@ -59,7 +59,7 @@
  * The macro translates to distributor base for GICv2 and GICv1
  */
 
-#define GET_DIST_BASE(intid)  ((intid < GIC_SPI_INT_BASE) ?          \
+#define GET_DIST_BASE(intid)  (((intid) < GIC_SPI_INT_BASE) ?        \
                                (gic_get_rdist() + GICR_SGI_BASE_OFF) \
                                : GIC_DIST_BASE)
 
@@ -415,7 +415,7 @@ void arm64_gic_raise_sgi(unsigned int sgi_id, uint16_t target_list)
           arm64_gic_send_sgi(sgi_id, pre_cluster_id, tlist);
         }
 
-      tlist |= 1 << (curr_mpidr & MPIDR_AFFLVL_MASK);
+      tlist |= 1U << (curr_mpidr & MPIDR_AFFLVL_MASK);
 
       cpu += i;
       pre_cluster_id = curr_cluster_id;

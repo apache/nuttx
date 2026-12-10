@@ -26,6 +26,7 @@
 
 #include <assert.h>
 
+#include <nuttx/environ.h>
 #include <nuttx/tls.h>
 
 #include "environ/environ.h"
