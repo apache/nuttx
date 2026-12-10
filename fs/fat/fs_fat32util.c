@@ -1942,6 +1942,24 @@ int fat_ffcacheread(struct fat_mountpt_s *fs, struct fat_file_s *ff,
                     off_t sector)
 {
   int ret;
+  FAR struct fat_file_s *peer;
+
+  for (peer = fs->fs_head; peer != NULL; peer = peer->ff_next)
+    {
+      if (peer != ff && peer->ff_shared == ff->ff_shared &&
+          (peer->ff_bflags & FFBUFF_DIRTY) != 0 &&
+          peer->ff_cachesector == sector)
+        {
+          ret = fat_hwwrite(fs, peer->ff_buffer, sector, 1);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
+          peer->ff_bflags &= ~FFBUFF_DIRTY;
+          ff->ff_bflags  &= ~FFBUFF_VALID;
+        }
+    }
 
   /* ff->ff_cachesector holds the current sector that is buffered in
    * ff->ff_buffer. If the requested sector is the same as this sector, then
