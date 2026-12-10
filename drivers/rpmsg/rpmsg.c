@@ -669,7 +669,7 @@ int rpmsg_get_signals(FAR struct rpmsg_device *rdev)
 {
   FAR struct rpmsg_s *rpmsg = rpmsg_get_by_rdev(rdev);
 
-  return atomic_read(&rpmsg->signals);
+  return rpmsg ? atomic_read(&rpmsg->signals) : 0;
 }
 
 int rpmsg_get_timestamp(FAR struct rpmsg_device *rdev, FAR const void *data,
