@@ -29,6 +29,7 @@
 #include <nuttx/audio/audio.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/nuttx.h>
+#include <nuttx/spinlock.h>
 #include <nuttx/wqueue.h>
 #include <nuttx/debug.h>
 #include <sys/param.h>
@@ -1211,8 +1212,10 @@ fail:
 static void sim_audio_work(void *arg)
 {
   struct sim_audio_s *priv = (struct sim_audio_s *)arg;
+  irqstate_t flags = irq_save_nopreempt();
 
   sim_audio_process(priv);
+  irq_restore_nopreempt(flags);
 
   work_queue_next_wq(g_work_queue, &priv->work, sim_audio_work, priv,
                      SIM_AUDIO_PERIOD);

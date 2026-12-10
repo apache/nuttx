@@ -797,7 +797,10 @@ static void sim_usbhost_work(void *arg)
 {
   struct sim_usbhost_s *priv = (struct sim_usbhost_s *)arg;
   struct usbhost_hubport_s *hport;
+  irqstate_t flags;
   bool connect;
+
+  flags = irq_save_nopreempt();
 
   /* Handle root hub status change on each root port */
 
@@ -859,6 +862,7 @@ static void sim_usbhost_work(void *arg)
         }
     }
 
+  irq_restore_nopreempt(flags);
   work_queue_next_wq(g_work_queue, &priv->work, sim_usbhost_work, priv,
                      SIM_USBHOST_PERIOD);
 }
