@@ -351,7 +351,7 @@
 /* Check if two types are compatible at compile time */
 
 #  if __has_builtin(__is_same)
-#    define is_types_compatible(x, type) __is_same(decltype(x), type)
+#    define is_types_compatible(x, type) __is_same(__typeof__(x), type)
 #  else
 #    define is_types_compatible(x, type) \
        __builtin_types_compatible_p(typeof(x), type)
