@@ -115,9 +115,14 @@ int nxsem_post_slow(FAR sem_t *sem)
        * called from nxsem_reset.  The comparison uses the same encoding
        * as the lock side so that a context whose id is -ESRCH, which is
        * what a task being torn down reports, still matches its own lock.
+       *
+       * Not for a mutex in user memory: user code can write the holder
+       * word, and pthread_mutex_unlock() of a normal mutex can come from a
+       * thread that does not hold it.  The post goes on with that value.
        */
 
-      DEBUGASSERT(mholder == (NXSEM_MBLOCKING_BIT | NXSEM_MRESET) ||
+      DEBUGASSERT(NXSEM_USER(sem) ||
+                  mholder == (NXSEM_MBLOCKING_BIT | NXSEM_MRESET) ||
                   (mholder & (~NXSEM_MBLOCKING_BIT)) ==
                   NXSEM_MAKE_MHOLDER(nxsched_gettid()));
 
