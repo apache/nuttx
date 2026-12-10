@@ -76,6 +76,15 @@ int wd_cancel_internal(FAR struct wdog_s *wdog)
        * the queue membership (hrtimer_is_pending checks timer.func).
        */
 
+      /* Update the expired time so that the cancelled timer reports no
+       * time left, as hrtimer_cancel() does.  hrtimer_last_expired() is
+       * only safe while the hrtimer lock is held, and the value is shared
+       * by all CPUs unless CONFIG_BMP is set, so read it with the
+       * sequence lock.
+       */
+
+      wdog->timer.expired = hrtimer_read_64(&g_hrtimer_last_expired);
+
       if (hrtimer_queue_remove(&g_wdqueue, &wdog->timer) &&
           !wd_in_callback())
         {
