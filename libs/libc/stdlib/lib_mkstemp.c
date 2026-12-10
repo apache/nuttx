@@ -72,12 +72,19 @@
 int mkostemps(FAR char *path_template, int suffixlen, int flags)
 {
   char suffix0;
-  size_t len = strlen(path_template);
+  size_t len;
   size_t end;
   size_t xlen;
   int retries;
   int fd;
 
+  if (path_template == NULL)
+    {
+      set_errno(EINVAL);
+      return -1;
+    }
+
+  len = strlen(path_template);
   if (suffixlen < 0 || (size_t)suffixlen > len)
     {
       set_errno(EINVAL);
@@ -89,6 +96,12 @@ int mkostemps(FAR char *path_template, int suffixlen, int flags)
   end = len - suffixlen;
   for (xlen = 0; xlen < MKSTEMP_MAXXS && xlen < end &&
        path_template[end - xlen - 1] == 'X'; xlen++);
+
+  if (xlen < MKSTEMP_MAXXS)
+    {
+      set_errno(EINVAL);
+      return -1;
+    }
 
   for (retries = 0; retries < MKSTEMP_RETRIES; retries++)
     {
@@ -109,12 +122,13 @@ int mkostemps(FAR char *path_template, int suffixlen, int flags)
 
       fd = open(path_template, O_RDWR | O_CREAT | O_EXCL |
                 (flags & ~O_ACCMODE), 0600);
-      if (fd >= 0 || get_errno() != EEXIST || xlen == 0)
+      if (fd >= 0 || get_errno() != EEXIST)
         {
           return fd;
         }
     }
 
+  set_errno(EEXIST);
   return -1;
 }
 
