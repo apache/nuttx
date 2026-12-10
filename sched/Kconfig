@@ -482,7 +482,7 @@ config PERCPU_SECTION
 endchoice
 
 config CPU_CALL_POOL_COUNT
-	int "Number of pre-allocated SMP CALl cookie etc"
+	int "Number of pre-allocated CPU call cookies"
 	depends on BMP
 	default 16
 	---help---
