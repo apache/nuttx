@@ -724,11 +724,6 @@ static int mpfs_transmit(struct netdev_lowerhalf_s *dev,
   if (dev == NULL || pkt == NULL)
     {
       nerr("Invalid parameters: dev=%p, pkt=%p\n", dev, pkt);
-      if (pkt != NULL)
-        {
-          netpkt_free(dev, pkt, NETPKT_TX);
-        }
-
       return -EINVAL;
     }
 
@@ -740,7 +735,6 @@ static int mpfs_transmit(struct netdev_lowerhalf_s *dev,
   if (frame == NULL)
     {
       nerr("Failed to get packet data pointer\n");
-      netpkt_free(dev, pkt, NETPKT_TX);
       return -EINVAL;
     }
 
@@ -753,7 +747,6 @@ static int mpfs_transmit(struct netdev_lowerhalf_s *dev,
   if (priv->basic_can_txb_count == 0)
     {
       nerr("No TX buffers configured\n");
-      netpkt_free(dev, pkt, NETPKT_TX);
       return -EINVAL;
     }
 
@@ -826,7 +819,6 @@ static int mpfs_transmit(struct netdev_lowerhalf_s *dev,
   /* No available TX buffer found */
 
   nerr("No TX buffer available\n");
-  netpkt_free(dev, pkt, NETPKT_TX);
   return -EBUSY;
 }
 
