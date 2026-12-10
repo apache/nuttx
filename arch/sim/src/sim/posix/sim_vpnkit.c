@@ -185,6 +185,7 @@ unsigned int sim_vpnkit_read(unsigned char *buf, unsigned int buflen)
   uint8_t header[2]; /* 16-bit payload length in little endian */
   size_t packet_len;
   ssize_t ret;
+
   DEBUG("sim_vpnkit_read called");
 
   if (vpnkit_connect())

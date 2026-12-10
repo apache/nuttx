@@ -287,15 +287,15 @@ int read_vif_response(int fd, struct vif_info *vif)
   switch (msg.response_type)
     {
       case rt_vif:
-          memcpy((uint8_t *)vif, (uint8_t *)&msg.vif, sizeof(*vif));
-          return 0;
+        memcpy((uint8_t *)vif, (uint8_t *)&msg.vif, sizeof(*vif));
+        return 0;
       case rt_disconnect:
-          ERROR("Server disconnected: %*s", msg.disconnect.len,
-                msg.disconnect.msg);
-          return -1;
+        ERROR("Server disconnected: %*s", msg.disconnect.len,
+              msg.disconnect.msg);
+        return -1;
       default:
-          ERROR("Unknown response type from server");
-          return -1;
+        ERROR("Unknown response type from server");
+        return -1;
     }
 }
 
@@ -315,6 +315,7 @@ int write_command(int fd, enum command *c)
 int write_ethernet_args(int fd, struct ethernet_args *args)
 {
   uint8_t buffer[40];
+
   memset(&buffer[0], 0, sizeof(buffer));
   memcpy(&buffer[0], (uint8_t *)&args->uuid_string[0], 36);
 
