@@ -128,6 +128,7 @@ int process_sporadic(FAR struct tcb_s *tcb,
  *   negated errno value is returned:
  *
  *   EINVAL The scheduling policy is not one of the recognized policies.
+ *   EPERM  The task is an IDLE task.
  *   ESRCH  The task whose ID is pid could not be found.
  *
  ****************************************************************************/
@@ -163,7 +164,15 @@ int nxsched_set_scheduler(pid_t pid, int policy,
 
   /* Verify that the pid corresponds to a real task */
 
-  if (tcb)
+  if (tcb != NULL && is_idle_task(tcb))
+    {
+      /* An IDLE task must stay below every other task.  The IDLE task IDs
+       * are 0 to CPU_SETSIZE - 1, so a caller can name one.
+       */
+
+      ret = -EPERM;
+    }
+  else if (tcb)
     {
       /* Check for supported scheduling policy */
 

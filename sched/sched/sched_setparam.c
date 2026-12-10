@@ -131,6 +131,7 @@ int set_sporadic_param(FAR const struct sched_param *param,
  *   EINVAL The parameter 'param' is invalid or does not make sense for the
  *          current scheduling policy.
  *   EPERM  The calling task does not have appropriate privileges.
+ *   EPERM  The task is an IDLE task.
  *   ESRCH  The task whose ID is pid could not be found.
  *
  ****************************************************************************/
@@ -176,6 +177,13 @@ int nxsched_set_param(pid_t pid, FAR const struct sched_param *param)
 
               ret = -ESRCH;
             }
+        }
+
+      /* The priority of an IDLE task is fixed (nxsched_set_scheduler()) */
+
+      if (ret >= 0 && is_idle_task(tcb))
+        {
+          ret = -EPERM;
         }
 
       if (ret >= 0)
