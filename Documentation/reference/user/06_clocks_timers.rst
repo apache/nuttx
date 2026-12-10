@@ -329,6 +329,8 @@ Clocks and Timers
   delivered for the timer, or if the *Realtime Signals Extension* is not
   supported, the return value of ``timer_getoverrun()`` is unspecified.
 
+  In NuttX ``DELAYTIMER_MAX`` is ``INT_MAX``, as on Linux.
+
   :param timerid: Specifies pre-thread timer, previously created by the
     call to ``timer_create()``, whose overrun count will be returned.
 
