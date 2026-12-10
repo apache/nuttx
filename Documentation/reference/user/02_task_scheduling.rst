@@ -50,6 +50,7 @@ Functions
     -  ``EINVAL``. The parameter ``param`` is invalid or does not make sense
        for the current scheduling policy.
     -  ``EPERM``. The calling task does not have appropriate privileges.
+    -  ``EPERM``. ``pid`` is the ID of an IDLE task.
     -  ``ESRCH``. The task whose ID is ``pid`` could not be found.
 
   **POSIX Compatibility:** Comparable to the POSIX interface of the same
@@ -100,6 +101,8 @@ Functions
 
     -  ``EINVAL``: The scheduling ``policy`` is not one of the recognized
        policies.
+    -  ``EPERM``: ``pid`` is the ID of an IDLE task.  The IDLE task of CPU
+       ``n`` has the ID ``n``.
     -  ``ESRCH``: The task whose ID is ``pid`` could not be found.
 
   **POSIX Compatibility:** Comparable to the POSIX interface of the same
