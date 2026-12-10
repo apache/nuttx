@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notectl_driver.h
+ * drivers/trace32/t32fdx_gettime.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,52 +20,32 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-#define __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION
+#include <nuttx/clock.h>
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Public Types
- ****************************************************************************/
-
-/****************************************************************************
- * Public Function Prototypes
- ****************************************************************************/
-
-#if defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT)
-
-/****************************************************************************
- * Name: notectl_register
+ * Name: T32_Fdx_GetTimebase
  *
  * Description:
- *   Register a driver at /dev/notectl that can be used by an application to
- *   control the note filter.
- *
- * Input Parameters:
- *   None.
+ *   Get the timebase for the FDX driver
  *
  * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
+ *   The timebase for the FDX driver
+ *
+ * Note:
+ *   This function is used to get the timebase for the FDX driver.
+ *   It is called by t32fdx.c
  *
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTECTL
-int notectl_register(void);
-#endif
-
-#endif /* defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT) */
-
-#endif /* CONFIG_SCHED_INSTRUMENTATION */
-
-#endif /* __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H */
+unsigned long T32_Fdx_GetTimebase(void)
+{
+  return perf_gettime();
+}

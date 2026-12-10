@@ -38,23 +38,29 @@
  * Public Functions
  ****************************************************************************/
 
-int lib_bsprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
-                 FAR const void *buf)
+/****************************************************************************
+ * Name: lib_bsprintf
+ *
+ * Description:
+ *  Implements saving sprintf parameters to buffer, which can use
+ *  lib_osprintf to restore the data in buffer to a string.
+ *
+ ****************************************************************************/
+
+ssize_t lib_bsprintf(FAR void *buffer, size_t size,
+                     FAR const IPTR char *fmt, va_list va)
 {
-  begin_packed_struct union
+  begin_packed_struct union var
   {
-    char c;
-    char s[1];
-    short int si;
     int i;
     long l;
     long long ll;
     intmax_t im;
     size_t sz;
-    ptrdiff_t pd;
-    uintptr_t p;
+    ptrdiff_t ptr;
+    FAR void *p;
+    FAR const char *s;
 #ifdef CONFIG_HAVE_DOUBLE
-    float f;
     double d;
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
     long double ld;
@@ -63,133 +69,143 @@ int lib_bsprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
   }
 
   end_packed_struct *var;
-  FAR const char *prec = NULL;
-  FAR const char *data = buf;
-  char fmtstr[64];
+  FAR char *buff = (FAR char *)buffer;
+  size_t length = size - 1;
+  size_t next = 0;
+
+  FAR const char *p = fmt;
   bool infmt = false;
-  size_t offset = 0;
-  size_t ret = 0;
-  size_t len = 0;
   char c;
 
-  while ((c = *fmt++) != '\0')
+  while ((c = *p++) != '\0')
     {
       if (c != '%' && !infmt)
         {
-          lib_stream_putc(s, c);
-          ret++;
           continue;
         }
 
-      if (!infmt)
-        {
-          len = 0;
-          infmt = true;
-          memset(fmtstr, 0, sizeof(fmtstr));
-        }
-
-      /* A conversion that does not fit ends the output.  The space is for
-       * this character, or for the digits and the sign of a "*".
-       */
-
-      if (len >= sizeof(fmtstr) - 12)
-        {
-          break;
-        }
-
-      var = (FAR void *)(data + offset);
-      fmtstr[len++] = c;
+      infmt = true;
+      var = (FAR union var *)&buff[next];
 
       if (c == 'c' || c == 'd' || c == 'i' || c == 'u' ||
           c == 'o' || c == 'x' || c == 'X')
         {
-          if (*(fmt - 2) == 'j')
+          if (*(p - 2) == 'j')
             {
-              offset += sizeof(var->im);
-              ret += lib_sprintf(s, fmtstr, var->im);
+              if (next + sizeof(var->im) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->im = va_arg(va, intmax_t);
+              next += sizeof(var->im);
             }
-          else if (*(fmt - 2) == 'l' && *(fmt - 3) == 'l')
+          else if (*(p - 2) == 'l' && *(p - 3) == 'l')
             {
-              offset += sizeof(var->ll);
-              ret += lib_sprintf(s, fmtstr, var->ll);
+              if (next + sizeof(var->ll) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->ll = va_arg(va, long long);
+              next += sizeof(var->ll);
             }
-          else if (*(fmt - 2) == 'l')
+          else if (*(p - 2) == 'l')
             {
-              offset += sizeof(var->l);
-              ret += lib_sprintf(s, fmtstr, var->l);
+              if (next + sizeof(var->l) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->l = va_arg(va, long);
+              next += sizeof(var->l);
             }
-          else if (*(fmt - 2) == 'z')
+          else if (*(p - 2) == 'z')
             {
-              offset += sizeof(var->sz);
-              ret += lib_sprintf(s, fmtstr, var->sz);
+              if (next + sizeof(var->sz) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->sz = va_arg(va, size_t);
+              next += sizeof(var->sz);
             }
-          else if (*(fmt - 2) == 't')
+          else if (*(p - 2) == 't')
             {
-              offset += sizeof(var->pd);
-              ret += lib_sprintf(s, fmtstr, var->pd);
-            }
-          else if (*(fmt - 2) == 'h' && *(fmt - 3) == 'h')
-            {
-              offset += sizeof(var->c);
-              ret += lib_sprintf(s, fmtstr, var->c);
-            }
-          else if (*(fmt - 2) == 'h')
-            {
-              offset += sizeof(var->si);
-              ret += lib_sprintf(s, fmtstr, var->si);
+              if (next + sizeof(var->ptr) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->ptr = va_arg(va, ptrdiff_t);
+              next += sizeof(var->ptr);
             }
           else
             {
-              offset += sizeof(var->i);
-              ret += lib_sprintf(s, fmtstr, var->i);
+              if (next + sizeof(var->i) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->i = va_arg(va, int);
+              next += sizeof(var->i);
             }
 
           infmt = false;
         }
       else if (c == 'e' || c == 'f' || c == 'g' || c == 'a' ||
-               c == 'A' || c == 'E' || c == 'F' || c == 'G')
+                c == 'A' || c == 'E' || c == 'F' || c == 'G')
         {
 #ifdef CONFIG_HAVE_DOUBLE
-          if (*(fmt - 2) == 'h')
-            {
-              offset += sizeof(var->f);
-              ret += lib_sprintf(s, fmtstr, var->f);
-            }
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
-          else if (*(fmt - 2) == 'L')
+          if (*(p - 2) == 'L')
             {
-              offset += sizeof(var->ld);
-              ret += lib_sprintf(s, fmtstr, var->ld);
+              if (next + sizeof(var->ld) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->ld = va_arg(va, long double);
+              next += sizeof(var->ld);
             }
-#  endif
           else
+#  endif
             {
-              offset += sizeof(var->d);
-              ret += lib_sprintf(s, fmtstr, var->d);
+              if (next + sizeof(var->d) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->d = va_arg(va, double);
+              next += sizeof(var->d);
             }
+#endif
 
           infmt = false;
-#endif
         }
       else if (c == '*')
         {
-          sprintf(fmtstr + len - 1, "%d", var->i);
-          len = strlen(fmtstr);
-          offset += sizeof(var->i);
+          var->i = va_arg(va, int);
+          next += sizeof(var->i);
         }
       else if (c == 's')
         {
-          if (prec != NULL)
+          size_t len;
+
+          var->s = va_arg(va, FAR char *);
+          if (var->s == NULL)
             {
-              offset += strtol(prec, NULL, 10);
-              prec = NULL;
-            }
-          else
-            {
-              offset += strlen(var->s) + 1;
+              var->s = "null";
             }
 
-          ret += lib_sprintf(s, fmtstr, var->s);
+          len = strlen(var->s) + 1;
+          if (next + len > length)
+            {
+              return -ENOMEM;
+            }
+
+          strlcpy(buff + next, var->s, len);
+          next += len;
           infmt = false;
         }
 #ifdef CONFIG_LIBC_PRINT_EXTENSION
@@ -207,15 +223,58 @@ int lib_bsprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
 #endif
       else if (c == 'p')
         {
-          offset += sizeof(var->p);
-          ret += lib_sprintf(s, fmtstr, var->p);
           infmt = false;
-        }
-      else if (c == '.')
-        {
-          prec = fmt;
+          if (*p == 'V')
+            {
+              FAR struct va_format *vaf = va_arg(va, FAR struct va_format *);
+              size_t len;
+              int ret;
+
+              p++;
+
+              /* Copy the format string to the buffer */
+
+              len = strlen(vaf->fmt) + 1;
+              if (next + len > length)
+                {
+                  return -ENOMEM;
+                }
+
+              memcpy(buff + next, vaf->fmt, len);
+              next += len;
+
+              /* copy the va_list member to the buffer */
+
+#  ifdef va_copy
+              va_list copy;
+
+              va_copy(copy, *vaf->va);
+              ret = lib_bsprintf(buff + next, length - next,
+                                 vaf->fmt, copy);
+              va_end(copy);
+#  else
+              ret = lib_bsprintf(buff + next, length - next,
+                                 vaf->fmt, vaf->va);
+#  endif
+              if (ret < 0)
+                {
+                  return ret;
+                }
+
+              next += ret;
+            }
+          else
+            {
+              if (next + sizeof(var->p) > length)
+                {
+                  return -ENOMEM;
+                }
+
+              var->p = va_arg(va, FAR void *);
+              next += sizeof(var->p);
+            }
         }
     }
 
-  return ret;
+  return next;
 }

@@ -60,6 +60,13 @@ config DRIVERS_NOTE_TASKNAME_BUFSIZE
 		If 0 is specified, this feature is disabled and trace dump shows only
 		the name of the newly created task.
 
+config DRIVERS_NOTE_CLOCKID
+	int "Select ClockId to display timestamp in notecomm"
+	default -1
+	---help---
+		If -1 means disable timestamp add note comm.
+		CLOCK_REALTIME, CLOCK_MONOTONIC etc. clockID
+
 config DRIVERS_NOTECTL
 	bool "Scheduler instrumentation filter control driver"
 	depends on SCHED_INSTRUMENTATION_FILTER
@@ -67,6 +74,18 @@ config DRIVERS_NOTECTL
 	---help---
 		If this option is selected, the instrumentation filter control device
 		/dev/notectl is provided.
+
+config DRIVERS_NOTE_RATELIMIT_INTERVAL
+	int "NOTE rate limiting interval"
+	default 0
+	---help---
+		"The size of the time window. 0 means no rate limiting"
+
+config DRIVERS_NOTE_RATELIMIT_BURST
+	int "NOTE rate limiting burst"
+	default 0
+	---help---
+		"The burst traffic allowed within the window."
 
 config DRIVERS_NOTERAM
 	bool "Note RAM driver"
@@ -119,6 +138,7 @@ config DRIVERS_NOTERAM_DEFAULT_NOOVERWRITE
 
 config DRIVERS_NOTERAM_CRASH_DUMP
 	bool "Dump noteram buffer on panic"
+	depends on SYSLOG
 	default n
 	---help---
 		If this option is enabled, dump all contents when a crash occurs.
@@ -235,6 +255,13 @@ config DRIVERS_NOTESNAP_NBUFFERS
 	---help---
 		Number of last scheduling information buffers.
 endif
+
+config DRIVERS_NOTEITM
+	bool "Note ITM driver"
+	depends on CORESIGHT_ITM
+	default n
+	---help---
+		The note driver output to ITM.
 
 config DRIVERS_NOTERPMSG_SERVER
 	bool "Enable RPMSG server for NOTE"

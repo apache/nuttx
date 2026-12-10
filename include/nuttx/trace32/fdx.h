@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notelog_driver.h
+ * include/nuttx/trace32/fdx.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,46 +20,61 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H
-#define __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H
+#ifndef __INCLUDE_NUTTX_TRACE32_FDX_H
+#define __INCLUDE_NUTTX_TRACE32_FDX_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <stddef.h>
+#include <nuttx/config.h>
+#include <nuttx/streams.h>
+#include <nuttx/syslog/syslog.h>
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Type Declarations
  ****************************************************************************/
 
-/****************************************************************************
- * Public Types
- ****************************************************************************/
-
-#if defined(__cplusplus)
-extern "C"
+#ifdef CONFIG_STREAM_FDX
+struct lib_fdxoutstream_s
 {
+  struct lib_outstream_s common;
+  FAR void *channel;
+  spinlock_t lock;
+};
+
+struct lib_fdxinstream_s
+{
+  struct lib_instream_s common;
+  FAR void *channel;
+  spinlock_t lock;
+};
+
 #endif
 
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
+#ifdef CONFIG_STREAM_FDX
 /****************************************************************************
- * Public Data
+ * Name: lib_fdxoutstream_open
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTELOG
-extern struct note_driver_s g_notelog_driver;
-#endif
+void lib_fdxoutstream_open(FAR struct lib_fdxoutstream_s *stream,
+                           FAR void *buf, size_t size);
 
 /****************************************************************************
- * Public Function Prototypes
+ * Name: lib_fdxoutstream_close
  ****************************************************************************/
 
-#if defined(__cplusplus)
-}
+void lib_fdxoutstream_close(FAR struct lib_fdxoutstream_s *stream);
 #endif
 
-#endif /* __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H */
+#ifdef CONFIG_SYSLOG_FDX
+int syslog_fdx_putc(FAR syslog_channel_t *channel, int ch);
+ssize_t syslog_fdx_write(FAR syslog_channel_t *channel,
+                         FAR const char *buffer, size_t buflen);
+#endif
+
+#endif /* __INCLUDE_NUTTX_TRACE32_FDX_H */

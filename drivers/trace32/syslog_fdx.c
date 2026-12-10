@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notesnap_driver.h
+ * drivers/trace32/syslog_fdx.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,38 +20,73 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTESNAP_DRIVER_H
-#define __INCLUDE_NUTTX_NOTESNAP_DRIVER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/streams.h>
+#include <nuttx/config.h>
+
+#include <errno.h>
+#include <nuttx/spinlock.h>
+#include <nuttx/syslog/syslog.h>
+
+#include "t32fdx/t32fdx.h"
 
 /****************************************************************************
- * Public Function Prototypes
+ * Private Types
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTESNAP
+struct syslogfdx_channel_s
+{
+  T32_FDX_BUFFER header;
+  T32_FDX_DATATYPE data[CONFIG_SYSLOG_FDX_BUFSIZE];
+  spinlock_t lock;
+};
 
 /****************************************************************************
- * Name: notesnap_register
+ * Private Data
  ****************************************************************************/
 
-int notesnap_register(void);
+static struct syslogfdx_channel_s g_fdx_syslog_channel =
+{
+  .header.transferchannel = 0x01,
+  .header.size = CONFIG_SYSLOG_FDX_BUFSIZE,
+  .lock = SP_UNLOCKED,
+};
 
 /****************************************************************************
- * Name: notesnap_dump_with_stream
+ * Public Functions
  ****************************************************************************/
 
-void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
+int syslog_fdx_putc(FAR syslog_channel_t *channel, int ch)
+{
+  irqstate_t flags;
+  char c = ch;
 
-/****************************************************************************
- * Name: notesnap_dump
- ****************************************************************************/
+  if (!T32_Fdx_Is_Enable(&g_fdx_syslog_channel))
+    {
+      return -EIO;
+    }
 
-void notesnap_dump(void);
+  flags = spin_lock_irqsave(&g_fdx_syslog_channel.lock);
+  T32_Fdx_Send(&g_fdx_syslog_channel, &c, 1);
+  spin_unlock_irqrestore(&g_fdx_syslog_channel.lock, flags);
+  return ch;
+}
 
-#endif
-#endif /* __INCLUDE_NUTTX_NOTESNAP_DRIVER_H */
+ssize_t syslog_fdx_write(FAR syslog_channel_t *channel,
+                         FAR const char *buffer, size_t buflen)
+{
+  irqstate_t flags;
+  int ret;
+
+  if (!T32_Fdx_Is_Enable(&g_fdx_syslog_channel))
+    {
+      return -EIO;
+    }
+
+  flags = spin_lock_irqsave(&g_fdx_syslog_channel.lock);
+  ret = T32_Fdx_Send(&g_fdx_syslog_channel, (FAR void *)buffer, buflen);
+  spin_unlock_irqrestore(&g_fdx_syslog_channel.lock, flags);
+  return ret > 0 ? ret : -EIO;
+}
