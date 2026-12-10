@@ -157,7 +157,9 @@ int up_send_smp_sched(int cpu)
   /* Generate IRQ for CPU(cpu) */
 
   while (!(getreg32(RP23XX_SIO_FIFO_ST) & RP23XX_SIO_FIFO_ST_RDY))
-    ;
+    {
+    }
+
   putreg32(0, RP23XX_SIO_FIFO_WR);
 
   return OK;
@@ -208,7 +210,9 @@ void rp23xx_send_irqreq(int irqreq)
   /* Send IRQ number to Core #0 */
 
   while (!(getreg32(RP23XX_SIO_FIFO_ST) & RP23XX_SIO_FIFO_ST_RDY))
-    ;
+    {
+    }
+
   putreg32(irqreq, RP23XX_SIO_FIFO_WR);
 }
 

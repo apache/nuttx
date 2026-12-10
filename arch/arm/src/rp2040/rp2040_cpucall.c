@@ -154,7 +154,9 @@ int up_send_smp_sched(int cpu)
   /* Generate IRQ for CPU(cpu) */
 
   while (!(getreg32(RP2040_SIO_FIFO_ST) & RP2040_SIO_FIFO_ST_RDY))
-    ;
+    {
+    }
+
   putreg32(0, RP2040_SIO_FIFO_WR);
 
   return OK;
@@ -205,7 +207,9 @@ void rp2040_send_irqreq(int irqreq)
   /* Send IRQ number to Core #0 */
 
   while (!(getreg32(RP2040_SIO_FIFO_ST) & RP2040_SIO_FIFO_ST_RDY))
-    ;
+    {
+    }
+
   putreg32(irqreq, RP2040_SIO_FIFO_WR);
 }
 
