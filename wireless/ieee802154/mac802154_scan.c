@@ -67,6 +67,7 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
 {
   FAR struct ieee802154_privmac_s *priv =
     (FAR struct ieee802154_privmac_s *)mac;
+  union ieee802154_attr_u attrval;
   int ret;
 
   if (req->duration > 15 || req->numchan == 0 || req->numchan > 15)
@@ -106,6 +107,13 @@ int mac802154_req_scan(MACHANDLE mac, FAR struct ieee802154_scan_req_s *req)
 
   priv->scansymdur = IEEE802154_BASE_SUPERFRAME_DURATION *
                      ((1 << req->duration) + 1);
+
+  /* The channel is restored when the scan ends (IEEE 802.15.4-2003
+   * 7.5.2.1)
+   */
+
+  priv->radio->getattr(priv->radio, IEEE802154_ATTR_PHY_CHAN, &attrval);
+  priv->chanbeforescan = attrval.phy.chan;
 
   switch (req->type)
     {
@@ -264,6 +272,16 @@ void mac802154_scanfinish(FAR struct ieee802154_privmac_s *priv,
 
           mac802154_setpanid(priv, priv->panidbeforescan);
         }
+    }
+
+  /* Back on the channel before the scan unless a realignment set a new
+   * one (7.5.2.1)
+   */
+
+  if (priv->currscan.type != IEEE802154_SCANTYPE_ORPHAN ||
+      status != IEEE802154_STATUS_SUCCESS)
+    {
+      mac802154_setchannel(priv, priv->chanbeforescan);
     }
 
   scanconf->status = status;
