@@ -212,20 +212,6 @@ struct getprefix_recvfrom_rsplist_s
   struct getprefix_recvfrom_response_s payload;
 };
 
-/* RTM_NEWROUTE:  response the ack of adding a new route */
-
-struct new_ccgw_rule_response_s
-{
-  struct nlmsghdr hdr;
-  struct nlmsgerr err;
-};
-
-struct new_ccgw_rule_resplist_s
-{
-  sq_entry_t flink;
-  struct new_ccgw_rule_response_s payload;
-};
-
 /* netdev_foreach() callback */
 
 struct nlroute_sendto_request_s
@@ -1823,42 +1809,6 @@ static int netlink_del_can_route(FAR const struct nlmsghdr *nlmsg)
 
 #endif /* CONFIG_NET_CANFORWARD && !CONFIG_NETLINK_DISABLE_DELROUTE */
 
-#if (!defined(CONFIG_NETLINK_DISABLE_NEWROUTE) || \
-     !defined(CONFIG_NETLINK_DISABLE_DELROUTE)) && \
-    defined(CONFIG_NET_CANFORWARD)
-
-static void netlink_can_ack(NETLINK_HANDLE handle,
-                            FAR const struct nlmsghdr *nlmsg,
-                            int err)
-{
-  FAR struct new_ccgw_rule_response_s *resp;
-  FAR struct new_ccgw_rule_resplist_s *alloc =
-             kmm_zalloc(sizeof(struct new_ccgw_rule_resplist_s));
-
-  if (alloc == NULL)
-    {
-      nerr("ERROR: Failed to allocate response buffer "
-           "about new ccgw rule.\n");
-      return;
-    }
-
-  resp = &alloc->payload;
-  resp->hdr.nlmsg_len   = sizeof(struct new_ccgw_rule_response_s);
-  resp->hdr.nlmsg_type  = NLMSG_ERROR;
-  resp->hdr.nlmsg_flags = nlmsg->nlmsg_flags;
-  resp->hdr.nlmsg_seq   = nlmsg->nlmsg_seq;
-  resp->hdr.nlmsg_pid   = nlmsg->nlmsg_pid;
-  resp->err.error       = err;
-  resp->err.msg         = *nlmsg;
-
-  /* Finally, add the response to the list of pending responses */
-
-  netlink_add_response(handle,
-                       (FAR struct netlink_response_s *)alloc);
-}
-
-#endif /* CONFIG_NET_CANFORWARD && !CONFIG_NETLINK_DISABLE_NEWROUTE/DELROUTE */
-
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -2230,10 +2180,6 @@ ssize_t netlink_route_sendto(NETLINK_HANDLE handle,
         if (req->gen.rtgen_family == AF_CAN)
           {
             ret = netlink_new_can_route(nlmsg);
-            if (nlmsg->nlmsg_flags & NLM_F_ACK)
-              {
-                netlink_can_ack(handle, nlmsg, ret);
-              }
           }
         else
 #endif
@@ -2251,10 +2197,6 @@ ssize_t netlink_route_sendto(NETLINK_HANDLE handle,
         if (req->gen.rtgen_family == AF_CAN)
           {
             ret = netlink_del_can_route(nlmsg);
-            if (nlmsg->nlmsg_flags & NLM_F_ACK)
-              {
-                netlink_can_ack(handle, nlmsg, ret);
-              }
           }
         else
 #endif

@@ -263,50 +263,6 @@ static int send_family_info(FAR struct netlink_conn_s *conn,
 }
 
 /****************************************************************************
- * Name: send_ack_response
- *
- * Description:
- *   Send an ACK (NLMSG_ERROR with error=0) response.
- *
- * Input Parameters:
- *   conn - The netlink connection to send the ACK to.
- *   req  - The request message header.
- *
- * Returned Value:
- *   Zero (OK) is returned on success.
- *   A negated error value is returned if an unexpected error occurred.
- *
- ****************************************************************************/
-
-static int send_ack_response(FAR struct netlink_conn_s *conn,
-                             FAR const struct nlmsghdr *req)
-{
-  FAR struct netlink_response_s *response;
-  FAR struct nlmsgerr *err;
-  int payload_len = sizeof(struct nlmsgerr);
-
-  response = (FAR struct netlink_response_s *)
-    kmm_zalloc(sizeof(struct netlink_response_s) + NLMSG_ALIGN(payload_len));
-  if (response == NULL)
-    {
-      return -ENOMEM;
-    }
-
-  response->msg.nlmsg_len = NLMSG_LENGTH(payload_len);
-  response->msg.nlmsg_type = NLMSG_ERROR;
-  response->msg.nlmsg_flags = 0;
-  response->msg.nlmsg_seq = req->nlmsg_seq;
-  response->msg.nlmsg_pid = req->nlmsg_pid;
-
-  err = (FAR struct nlmsgerr *)NLMSG_DATA(&response->msg);
-  err->error = 0;
-  memcpy(&err->msg, req, sizeof(struct nlmsghdr));
-
-  netlink_add_response(conn, response);
-  return 0;
-}
-
-/****************************************************************************
  * Name: netlink_ctrl_getfamily
  *
  * Description:
@@ -444,11 +400,6 @@ static int netlink_ctrl_getfamily(FAR struct netlink_conn_s *conn,
           ctrl_fam.maxattr = CTRL_ATTR_MAX;
           send_family_info(conn, req, &ctrl_fam, false);
 
-          if (req->nlmsg_flags & NLM_F_ACK)
-            {
-              send_ack_response(conn, req);
-            }
-
           return req->nlmsg_len;
         }
 
@@ -461,11 +412,6 @@ static int netlink_ctrl_getfamily(FAR struct netlink_conn_s *conn,
           if (ret < 0)
             {
               return ret;
-            }
-
-          if (req->nlmsg_flags & NLM_F_ACK)
-            {
-              send_ack_response(conn, req);
             }
 
           return req->nlmsg_len;
