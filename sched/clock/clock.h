@@ -49,6 +49,14 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_basetime_lock);
 #  define g_basetime_lock this_cpu_var_bmp(g_basetime_lock)
 #endif
 
+/* The software slew of CLOCK_REALTIME (clock_adjtime.c), under
+ * g_basetime_lock
+ */
+
+#ifdef CLOCK_ADJTIME_SOFT
+extern struct clock_slew_s g_clock_slew;
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -124,6 +132,32 @@ void clock_increase_sched_ticks(clock_t ticks);
  ****************************************************************************/
 
 clock_t clock_get_sched_ticks(void);
+
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: clock_slew_realtime
+ *
+ * Description:
+ *   Convert the system time ts into CLOCK_REALTIME: the base time plus the
+ *   software slew at that time.  The caller holds g_basetime_lock.
+ *
+ ****************************************************************************/
+
+void clock_slew_realtime(FAR struct timespec *ts);
+
+/****************************************************************************
+ * Name: clock_slew_settime
+ *
+ * Description:
+ *   CLOCK_REALTIME was set (the new base time is in g_basetime): end the
+ *   adjtime() slew at the system time now (ns), keep the frequency offset,
+ *   and mark the clock not synchronized, as Linux does.  The caller holds
+ *   g_basetime_lock.
+ *
+ ****************************************************************************/
+
+void clock_slew_settime(int64_t now);
+#endif
 
 #ifdef CONFIG_SCHED_CPULOAD_SYSCLK
 

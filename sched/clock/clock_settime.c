@@ -66,7 +66,7 @@ static void nxclock_set_realtime(FAR const struct timespec *tp)
 #ifndef CONFIG_CLOCK_TIMEKEEPING
   struct timespec bias;
   irqstate_t flags;
-#  ifdef CONFIG_CLOCK_ADJTIME
+#  if defined(CONFIG_CLOCK_ADJTIME) && !defined(CLOCK_ADJTIME_SOFT)
   const struct timeval zerodelta =
     {
       0, 0
@@ -82,11 +82,20 @@ static void nxclock_set_realtime(FAR const struct timespec *tp)
    * bias value that we need to use to correct the base time.
    */
 
-  clock_systime_timespec(&bias);
-
+#if defined(CLOCK_ADJTIME_SOFT) && !defined(CONFIG_RTC_HIRES)
   flags = spin_lock_irqsave(&g_basetime_lock);
+  clock_systime_timespec(&bias);
+#else
+  clock_systime_timespec(&bias);
+  flags = spin_lock_irqsave(&g_basetime_lock);
+#endif
 
   clock_timespec_subtract(tp, &bias, &g_basetime);
+#ifdef CLOCK_ADJTIME_SOFT
+  /* A set ends the adjtime() slew, as on Linux */
+
+  clock_slew_settime(clock_time2nsec(&bias));
+#endif
   clock_notifier_call_chain(CLOCK_REALTIME, tp);
 
   spin_unlock_irqrestore(&g_basetime_lock, flags);
@@ -121,7 +130,8 @@ static void nxclock_set_realtime(FAR const struct timespec *tp)
     }
 #endif
 
-#if defined(CONFIG_CLOCK_ADJTIME) && !defined(CONFIG_CLOCK_TIMEKEEPING)
+#if defined(CONFIG_CLOCK_ADJTIME) && !defined(CONFIG_CLOCK_TIMEKEEPING) && \
+    !defined(CLOCK_ADJTIME_SOFT)
   /* Cancel any ongoing adjustment */
 
   adjtime(&zerodelta, NULL);

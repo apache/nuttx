@@ -59,8 +59,22 @@ int clock_realtime2absticks(FAR const struct timespec *reltime,
 {
 #ifndef CONFIG_CLOCK_TIMEKEEPING
   struct timespec mono;
+#  ifdef CLOCK_ADJTIME_SOFT
+  struct timespec base;
 
+  /* The base time plus the software slew up to now.  A slew that runs
+   * until the time comes moves that time by at most its rate (for example
+   * 500 ppm: 0.5 ms per second of wait).
+   */
+
+  clock_systime_timespec(&mono);
+  base = mono;
+  clock_slew_realtime(&base);
+  clock_timespec_subtract(&base, &mono, &base);
+  clock_timespec_subtract(reltime, &base, &mono);
+#  else
   clock_timespec_subtract(reltime, &g_basetime, &mono);
+#  endif
 
   *absticks = clock_time2ticks(&mono);
 
