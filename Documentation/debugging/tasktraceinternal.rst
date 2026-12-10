@@ -44,18 +44,19 @@ Noteram device driver (``nuttx/drivers/note/noteram_driver.c``)
 - The notes are recorded in the binary format of ``struct note_*_s``.
 - The detail function is described in :doc:`../os/drivers/character/note`.
 
-Notectl device driver (``nuttx/drivers/note/notectl_driver.c``)
----------------------------------------------------------------
+Note device nodes (``nuttx/drivers/note/note_driver.c``)
+--------------------------------------------------------
 
-- ``/dev/notectl`` device driver.
-- Control the filter logic in ``sched_note.c`` by calling note filter APIs.
+- Every note driver with a name gets a device node at ``/dev/note/<driver name>``.
+- The node controls the filter of its driver by the filter ioctls and passes the
+  other operations to the driver.
 - The detail function is described in :doc:`../os/drivers/character/note`.
 
 "``trace``" Built-In Application (``apps/system/trace/trace.c``)
 ----------------------------------------------------------------
 
 - ``trace`` Built-In Application to control the trace function interactively.
-- Read binary note records from ``/dev/note`` and convert into the ftrace text format which is acceptable by  `"Trace Compass" <https://www.eclipse.org/tracecompass/>`_.
+- Read binary note records from ``/dev/note/ram`` and convert into the ftrace text format which is acceptable by  `"Trace Compass" <https://www.eclipse.org/tracecompass/>`_.
 - The command syntax is described in :doc:`tasktraceuser`.
 
 Getting the system call events

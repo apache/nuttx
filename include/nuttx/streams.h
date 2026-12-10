@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/compiler.h>
+#include <nuttx/percpu.h>
 
 #ifdef CONFIG_LIBC_LZF
 #  include <lzf.h>
@@ -344,7 +345,7 @@ extern "C"
 {
 #endif
 
-extern struct lib_outstream_s g_lowoutstream;
+DECLARE_PER_CPU_BMP(struct lib_outstream_s, g_lowoutstream);
 
 /****************************************************************************
  * Public Function Prototypes
@@ -812,16 +813,56 @@ int lib_sprintf(FAR struct lib_outstream_s *stream,
                 FAR const IPTR char *fmt, ...) printf_like(2, 3);
 
 /****************************************************************************
- * Name: lib_bsprintf
+ * Name: lib_osprintf
  *
  * Description:
  *  Implementation of sprintf formatted output buffer data. Structure data
- *  types must be one-byte aligned.
+ *  types must be one-byte aligned. Uses native architecture for parsing.
  *
  ****************************************************************************/
 
-int lib_bsprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
+int lib_osprintf(FAR struct lib_outstream_s *s, FAR const IPTR char *fmt,
                  FAR const void *buf);
+
+/****************************************************************************
+ * Name: lib_osprintf_32
+ *
+ * Description:
+ *  Parse buffer data from a 32-bit CPU architecture. This function handles
+ *  architecture-dependent types (long, size_t, ptrdiff_t, pointers) as
+ *  32-bit values, regardless of the current CPU architecture.
+ *
+ ****************************************************************************/
+
+int lib_osprintf_32(FAR struct lib_outstream_s *s,
+                    FAR const IPTR char *fmt,
+                    FAR const void *buf);
+
+/****************************************************************************
+ * Name: lib_osprintf_64
+ *
+ * Description:
+ *  Parse buffer data from a 64-bit CPU architecture. This function handles
+ *  architecture-dependent types (long, size_t, ptrdiff_t, pointers) as
+ *  64-bit values, regardless of the current CPU architecture.
+ *
+ ****************************************************************************/
+
+int lib_osprintf_64(FAR struct lib_outstream_s *s,
+                    FAR const IPTR char *fmt,
+                    FAR const void *buf);
+
+/****************************************************************************
+ * Name: lib_bsprintf
+ *
+ * Description:
+ *  Implements saving sprintf parameters to buffer, which can use
+ *  lib_osprintf to restore the data in buffer to a string.
+ *
+ ****************************************************************************/
+
+ssize_t lib_bsprintf(FAR void *buffer, size_t size,
+                     FAR const IPTR char *fmt, va_list va);
 
 /****************************************************************************
  * Name: lib_sprintf_internal
@@ -880,7 +921,7 @@ int lib_vscanf(FAR struct lib_instream_s *stream, FAR int *lastc,
                FAR const IPTR char *fmt, va_list ap) scanf_like(3, 0);
 
 /****************************************************************************
- * Name: lib_bscanf
+ * Name: lib_oscanf
  *
  * Description:
  *  Convert data into a structure according to standard formatting protocols.
@@ -889,7 +930,7 @@ int lib_vscanf(FAR struct lib_instream_s *stream, FAR int *lastc,
  *
  ****************************************************************************/
 
-int lib_bscanf(FAR struct lib_instream_s *stream, FAR int *lastc,
+int lib_oscanf(FAR struct lib_instream_s *stream, FAR int *lastc,
                FAR const IPTR char *fmt, FAR void *data);
 
 #if defined(__cplusplus)

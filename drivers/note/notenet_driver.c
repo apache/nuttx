@@ -61,7 +61,8 @@ struct notenet_driver_s
 
 static void notenetdev_work(FAR void *arg);
 static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen);
+                            FAR const void *note, size_t notelen,
+                            bool noswitches);
 static int netdev_note_panic_callback(FAR struct notifier_block *nb,
                                       unsigned long action,
                                       FAR void *data);
@@ -82,8 +83,8 @@ static const struct note_driver_ops_s g_notenetdev_ops =
 struct notenet_driver_s g_notenet =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "net",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE,
@@ -91,6 +92,12 @@ struct notenet_driver_s g_notenet =
         CONFIG_SCHED_INSTRUMENTATION_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL
+      },
+#  endif
     },
 #endif
     &g_notenetdev_ops
@@ -235,6 +242,7 @@ static void notenetdev_work(FAR void *arg)
  *   driver  - The note driver
  *   note    - The note buffer
  *   notelen - The buffer length
+ *   noswitches - True: Can't do context switches now.
  *
  * Returned Value:
  *   None
@@ -242,7 +250,8 @@ static void notenetdev_work(FAR void *arg)
  ****************************************************************************/
 
 static void note_netdev_add(FAR struct note_driver_s *driver,
-                            FAR const void *note, size_t notelen)
+                            FAR const void *note, size_t notelen,
+                            bool noswitches)
 {
   FAR struct notenet_driver_s *drv =
     (FAR struct notenet_driver_s *)driver;
@@ -292,7 +301,7 @@ static void note_netdev_add(FAR struct note_driver_s *driver,
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
 kick:
-  if (work_available(&drv->work))
+  if (!noswitches && work_available(&drv->work))
     {
       work_queue(HPWORK, &drv->work, notenetdev_work, drv, delay);
     }

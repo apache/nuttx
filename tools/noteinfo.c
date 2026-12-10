@@ -765,10 +765,6 @@ static char *noteid[NTYPES] =
 
   "NOTE_CPU_START",       /* type = 4 */
   "NOTE_CPU_STARTED",     /* type = 5 */
-  "NOTE_CPU_PAUSE",       /* type = 6 */
-  "NOTE_CPU_PAUSED",      /* type = 7 */
-  "NOTE_CPU_RESUME",      /* type = 8 */
-  "NOTE_CPU_RESUMED",     /* type = 9 */
 
   "NOTE_PREEMPT_LOCK",    /* type = 10 */
   "NOTE_PREEMPT_UNLOCK",  /* type = 11 */
@@ -816,8 +812,8 @@ int main(int argc, char **argv)
       size = noteinfo_bin[notndx];
       if (size > 64)
         {
-           printf("ERROR: size to big: %u\n", size);
-           exit(1);
+          printf("ERROR: size to big: %u\n", size);
+          exit(1);
         }
 
       for (bufndx = 0; bufndx < size; )
@@ -829,8 +825,8 @@ int main(int argc, char **argv)
 
           if (notndx == ni_head && bufndx < size)
             {
-               printf("Incomplete record\n");
-               exit(1);
+              printf("Incomplete record\n");
+              exit(1);
             }
         }
 
@@ -851,70 +847,66 @@ int main(int argc, char **argv)
       if (remainder > 0)
         {
           switch (note->nc_type)
-          {
-            /* Followed by a variable length, NULL terminated name */
+            {
+              /* Followed by a variable length, NULL terminated name */
 
-            case 0: /* NOTE_START */
-              buffer[size - 1] = '\0';
-              printf(" Name: %s", &buffer[bufndx]);
-              bufndx    = size;
-              remainder = 0;
-              break;
+              case 0: /* NOTE_START */
+                buffer[size - 1] = '\0';
+                printf(" Name: %s", &buffer[bufndx]);
+                bufndx    = size;
+                remainder = 0;
+                break;
 
-            /* Followed by an 8-bit task state */
+              /* Followed by an 8-bit task state */
 
-            case 2: /* NOTE_SUSPEND */
-              printf(" State=%u", (unsigned int)buffer[bufndx]);
-              bufndx++;
-              remainder--;
-              break;
+              case 2: /* NOTE_SUSPEND */
+                printf(" State=%u", (unsigned int)buffer[bufndx]);
+                bufndx++;
+                remainder--;
+                break;
 
-            /* Followed by an 8-bit target CPU number */
+              /* Followed by an 8-bit target CPU number */
 
-            case 4: /* NOTE_CPU_START */
-            case 6: /* NOTE_CPU_PAUSE */
-            case 8: /* NOTE_CPU_RESUME */
-              printf(" Target CPU%u", (unsigned int)buffer[bufndx]);
-              bufndx++;
-              remainder--;
-              break;
+              case 4: /* NOTE_CPU_START */
+                printf(" Target CPU%u", (unsigned int)buffer[bufndx]);
+                bufndx++;
+                remainder--;
+                break;
 
-            /* Followed by a 16-bit count */
+              /* Followed by a 16-bit count */
 
-            case 10: /* NOTE_PREEMPT_LOCK */
-            case 11: /* NOTE_PREEMPT_UNLOCK */
-            case 12: /* NOTE_CSECTION_ENTER */
-            case 13: /* NOTE_CSECTION_LEAVE */
-              if (remainder >= 2)
-                {
-                  value = (unsigned int)buffer[bufndx] << 8 |
-                          (unsigned int)buffer[bufndx + 1];
-                  bufndx += 2;
-                  remainder -= 2;
-                  break;
-                }
+              case 10: /* NOTE_PREEMPT_LOCK */
+              case 11: /* NOTE_PREEMPT_UNLOCK */
+              case 12: /* NOTE_CSECTION_ENTER */
+              case 13: /* NOTE_CSECTION_LEAVE */
+                if (remainder >= 2)
+                  {
+                    value = (unsigned int)buffer[bufndx] << 8 |
+                            (unsigned int)buffer[bufndx + 1];
+                    bufndx += 2;
+                    remainder -= 2;
+                    break;
+                  }
 
-            /* Followed by an 8-bit spinlock value */
+              /* Followed by an 8-bit spinlock value */
 
-            case 14: /* NOTE_SPINLOCK_LOCK */
-            case 15: /* NOTE_SPINLOCK_LOCKED */
-            case 16: /* NOTE_SPINLOCK_UNLOCK */
-            case 17: /* NOTE_SPINLOCK_ABORT */
-              printf(" Spinlock=%u", (unsigned int)buffer[bufndx]);
-              bufndx++;
-              remainder--;
-              break;
+              case 14: /* NOTE_SPINLOCK_LOCK */
+              case 15: /* NOTE_SPINLOCK_LOCKED */
+              case 16: /* NOTE_SPINLOCK_UNLOCK */
+              case 17: /* NOTE_SPINLOCK_ABORT */
+                printf(" Spinlock=%u", (unsigned int)buffer[bufndx]);
+                bufndx++;
+                remainder--;
+                break;
 
-            /* Nothing addition shoold follow these types */
+              /* Nothing addition shoold follow these types */
 
-            case 1: /* NOTE_STOP */
-            case 3: /* NOTE_RESUME */
-            case 5: /* NOTE_CPU_STARTED */
-            case 7: /* NOTE_CPU_PAUSED */
-            case 9: /* NOTE_CPU_RESUMED */
-            default:
-              break;
-          }
+              case 1: /* NOTE_STOP */
+              case 3: /* NOTE_RESUME */
+              case 5: /* NOTE_CPU_STARTED */
+              default:
+                break;
+            }
         }
 
       for (; bufndx < size; bufndx++)

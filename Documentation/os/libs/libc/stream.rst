@@ -1,4 +1,4 @@
-lib_bsprintf
+lib_osprintf
 ============
 
 This function is mainly used to output the contents of the input
@@ -96,8 +96,8 @@ https://en.cppreference.com/w/c/io/fscanf
        lib_stdoutstream(&stdoutstream, stdout);
 
        flockfile(stdout);
-       lib_bsprintf(&stdoutstream.common, sv, &test_v);
-       lib_bsprintf(&stdoutstream.common, sg, &test_g);
+       lib_osprintf(&stdoutstream.common, sv, &test_v);
+       lib_osprintf(&stdoutstream.common, sg, &test_g);
        funlockfile(stdout);
       #else
        struct lib_rawoutstream_s rawoutstream;
@@ -106,17 +106,34 @@ https://en.cppreference.com/w/c/io/fscanf
        lib_rawoutstream(&rawoutstream, STDOUT_FILENO);
        lib_bufferedoutstream(&outstream, &rawoutstream.common);
 
-       lib_bsprintf(&outstream.common, sv, &test_v);
-       lib_bsprintf(&outstream.common, sg, &test_g);
+       lib_osprintf(&outstream.common, sv, &test_v);
+       lib_osprintf(&outstream.common, sg, &test_g);
 
        lib_stream_flush(&outstream.common);
       #endif
 
-lib_bscanf
+lib_osprintf_32, lib_osprintf_64
+================================
+
+These functions format a buffer like ``lib_osprintf()``, for a buffer that a
+CPU with a different word size filled in, for example a buffer that comes
+over RPMSG from another CPU. ``lib_osprintf_32()`` reads ``long``,
+``size_t``, ``ptrdiff_t`` and pointer arguments as 32-bit values and
+``lib_osprintf_64()`` as 64-bit values, whatever CPU runs them.
+``lib_osprintf()`` uses the sizes of the CPU that runs it.
+
+::
+
+   int lib_osprintf_32(FAR struct lib_outstream_s *s,
+                       FAR const IPTR char *fmt, FAR const void *buf);
+   int lib_osprintf_64(FAR struct lib_outstream_s *s,
+                       FAR const IPTR char *fmt, FAR const void *buf);
+
+lib_oscanf
 ==========
 
 This function adds a formatted standard scanf string to the
-structure(lib_bscanf). 1. https://zh.cppreference.com/w/c/io/fscanf
+structure(lib_oscanf). 1. https://zh.cppreference.com/w/c/io/fscanf
 
 -  **special**:
 
@@ -185,4 +202,4 @@ structure(lib_bscanf). 1. https://zh.cppreference.com/w/c/io/fscanf
    ::
 
       struct test vg;
-      ret = lib_bscanf(binput, bflag, &vg);
+      ret = lib_oscanf(binput, bflag, &vg);
