@@ -27,7 +27,9 @@
 #include <nuttx/config.h>
 
 #include <sys/time.h>
+#include <stdbool.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <assert.h>
 #include <errno.h>
@@ -74,6 +76,26 @@ static struct dns_cache_s g_dns_cache[CONFIG_NETDB_DNSCLIENT_ENTRIES];
  * Private Functions
  ****************************************************************************/
 
+static size_t dns_name_len(FAR const char *hostname)
+{
+  size_t len = strlen(hostname);
+
+  if (len > 0 && hostname[len - 1] == '.')
+    {
+      len--;
+    }
+
+  return len;
+}
+
+static bool dns_name_match(FAR const char *a, FAR const char *b)
+{
+  size_t lena = dns_name_len(a);
+  size_t lenb = dns_name_len(b);
+
+  return lena > 0 && lena == lenb && strncasecmp(a, b, lena) == 0;
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -103,8 +125,20 @@ void dns_save_answer(FAR const char *hostname,
 #if CONFIG_NETDB_DNSCLIENT_LIFESEC > 0
   struct timespec now;
 #endif
+  size_t namelen;
   int next;
   int ndx;
+
+  if (hostname == NULL || addr == NULL || naddr <= 0 || ttl == 0)
+    {
+      return;
+    }
+
+  namelen = dns_name_len(hostname);
+  if (namelen == 0 || namelen >= CONFIG_NETDB_DNSCLIENT_NAMESIZE)
+    {
+      return;
+    }
 
   naddr = MIN(naddr, CONFIG_NETDB_MAX_IPADDR);
   DEBUGASSERT(naddr >= 1 && naddr <= UCHAR_MAX);
@@ -112,6 +146,31 @@ void dns_save_answer(FAR const char *hostname,
   /* Get exclusive access to the DNS cache */
 
   dns_lock();
+
+  /* Invalidate any older entry for the same hostname and address family so
+   * lookups always return the newest answer.
+   */
+
+  for (ndx = g_dns_tail; ndx != g_dns_head; ndx = next)
+    {
+      entry = &g_dns_cache[ndx];
+      next  = ndx + 1;
+      if (next >= CONFIG_NETDB_DNSCLIENT_ENTRIES)
+        {
+          next = 0;
+        }
+
+      if (entry->naddr > 0 && dns_name_match(hostname, entry->name) &&
+          entry->addr[0].addr.sa_family == addr[0].addr.sa_family)
+        {
+          entry->naddr = 0;
+        }
+
+      if (entry->naddr == 0 && ndx == g_dns_tail)
+        {
+          g_dns_tail = next;
+        }
+    }
 
   /* Get the index to the new head of the list */
 
@@ -149,7 +208,8 @@ void dns_save_answer(FAR const char *hostname,
   entry->ctime = now.tv_sec;
 #endif
 
-  strlcpy(entry->name, hostname, CONFIG_NETDB_DNSCLIENT_NAMESIZE);
+  memcpy(entry->name, hostname, namelen);
+  entry->name[namelen] = '\0';
   memcpy(&entry->addr, addr, naddr * sizeof(*addr));
   entry->naddr = naddr;
   entry->ttl = ttl;
@@ -214,10 +274,22 @@ int dns_find_answer(FAR const char *hostname, FAR union dns_addr_u *addr,
 #if CONFIG_NETDB_DNSCLIENT_LIFESEC > 0
   struct timespec now;
   time_t elapsed;
-  int ret;
 #endif
+  size_t namelen;
+  int ret = 0;
   int next;
   int ndx;
+
+  if (hostname == NULL || addr == NULL || naddr == NULL || *naddr <= 0)
+    {
+      return -EINVAL;
+    }
+
+  namelen = dns_name_len(hostname);
+  if (namelen == 0 || namelen >= CONFIG_NETDB_DNSCLIENT_NAMESIZE)
+    {
+      return -ENOENT;
+    }
 
   /* Get exclusive access to the DNS cache */
 
@@ -247,29 +319,31 @@ int dns_find_answer(FAR const char *hostname, FAR union dns_addr_u *addr,
       /* Check if this entry has expired */
 
       elapsed = now.tv_sec - entry->ctime;
-      if (ret >= 0 &&
-          (elapsed > CONFIG_NETDB_DNSCLIENT_LIFESEC || elapsed > entry->ttl))
+      if (entry->naddr == 0 ||
+          (ret >= 0 &&
+           (elapsed >= CONFIG_NETDB_DNSCLIENT_LIFESEC ||
+            (uint32_t)elapsed >= entry->ttl)))
         {
-          /* This entry has expired.  Increment the tail index to exclude
-           * this entry on future traversals.
-           */
-
-          g_dns_tail = next;
+          entry->naddr = 0;
+          if (ndx == g_dns_tail)
+            {
+              g_dns_tail = next;
+            }
+        }
+      else
+#else
+      if (entry->naddr == 0)
+        {
+          if (ndx == g_dns_tail)
+            {
+              g_dns_tail = next;
+            }
         }
       else
 #endif
         {
-          /* The entry has not expired, check for a name match. Because
-           * the names are truncated to CONFIG_NETDB_DNSCLIENT_NAMESIZE,
-           * this has the possibility of aliasing two names and returning
-           * the wrong entry from the cache.
-           */
-
-          if (strncmp(hostname, entry->name,
-                      CONFIG_NETDB_DNSCLIENT_NAMESIZE) == 0)
+          if (dns_name_match(hostname, entry->name))
             {
-              /* We have a match.  Return the resolved host address */
-
               /* Make sure that the address will fit in the caller-provided
                * buffer.
                */
