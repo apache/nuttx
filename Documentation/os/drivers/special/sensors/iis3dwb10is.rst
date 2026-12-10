@@ -254,6 +254,9 @@ On STM32, with the INT1 pin of the sensor on a GPIO defined as
    ret = iis3dwb10is_register(0, stm32_spibus_initialize(1),
                               &g_iis3dwb10is_config);
 
+The ``weact-stm32h743:iis3dwb10is`` configuration is a ready-to-use
+example, with the wiring in its board documentation.
+
 Run-time control
 ================
 

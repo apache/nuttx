@@ -40,6 +40,10 @@ if(CONFIG_IEEE80211_MORSE)
   list(APPEND SRCS stm32_morse.c)
 endif()
 
+if(CONFIG_SENSORS_IIS3DWB10IS)
+  list(APPEND SRCS stm32_iis3dwb10is.c)
+endif()
+
 if(CONFIG_FAT_DMAMEMORY)
   list(APPEND SRCS stm32_dma_alloc.c)
 endif()

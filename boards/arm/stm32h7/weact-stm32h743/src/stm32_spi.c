@@ -60,6 +60,10 @@ void stm32_spidev_initialize(void)
   stm32_configgpio(GPIO_HALOW_CS);  /* HaLow module chip select */
 #endif
 
+#ifdef CONFIG_SENSORS_IIS3DWB10IS
+  stm32_configgpio(GPIO_IIS3DWB10IS_CS);
+#endif
+
 #ifdef CONFIG_LCD_ST7735
   stm32_configgpio(GPIO_LCD_CS);    /* ST7735 chip select */
 #endif
@@ -101,6 +105,11 @@ void stm32_spi1select(struct spi_dev_s *dev,
   if (devid == SPIDEV_WIRELESS(0))
     {
       stm32_gpiowrite(GPIO_HALOW_CS, !selected);
+    }
+
+  if (devid == SPIDEV_ACCELEROMETER(0))
+    {
+      stm32_gpiowrite(GPIO_IIS3DWB10IS_CS, !selected);
     }
 }
 
