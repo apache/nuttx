@@ -58,7 +58,9 @@ static void timer_timeout(wdparm_t itimer);
  * Name: timer_overrun
  *
  * Description:
- *   Count n more overruns of the timer, up to DELAYTIMER_MAX.
+ *   Count n more overruns of the timer, up to DELAYTIMER_MAX (INT_MAX).
+ *   pt_overrun is an int from 0 to DELAYTIMER_MAX, so the difference below
+ *   cannot overflow: the count stays at the limit.
  *
  ****************************************************************************/
 
