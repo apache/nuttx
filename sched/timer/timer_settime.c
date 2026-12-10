@@ -573,6 +573,7 @@ int timer_settime(timer_t timerid, int flags,
                   FAR struct itimerspec *ovalue)
 {
   FAR struct posix_timer_s *timer = timer_gethandle(timerid);
+  irqstate_t irqflags;
   clock_t delay;
   int ret = -EINVAL;
 
@@ -595,8 +596,6 @@ int timer_settime(timer_t timerid, int flags,
           else
 #endif
             {
-              irqstate_t irqflags;
-
               /* Get the number of ticks before the watchdog expires, or
                * for a polled timer before its next period
                */
@@ -618,6 +617,16 @@ int timer_settime(timer_t timerid, int flags,
 
       wd_cancel(&timer->pt_wdog);
       timer->pt_flags &= ~PT_FLAGS_POLL;
+
+      /* A new setting starts the overrun counts again (as Linux):
+       * timer_getoverrun() gives 0 until a signal of the new setting is
+       * delivered or accepted.
+       */
+
+      irqflags = enter_critical_section();
+      timer->pt_overrun = 0;
+      timer->pt_lastovr = 0;
+      leave_critical_section(irqflags);
 
       /* Cancel any pending notification */
 
