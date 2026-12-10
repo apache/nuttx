@@ -279,7 +279,7 @@ power off (``board_power_off()``). With the last two, ``CONFIG_WATCHDOG_WDOG_STA
 is the status given to the board.
 
 Because it relies on the system tick, it can not detect a system where the tick
-stopped. It is not the same as ``CONFIG_WATCHDOG_AUTOMONITOR_BY_WDOG``, where a
+stopped. It is not the same as ``CONFIG_WATCHDOG_AUTOMONITOR_BY_HRTIMER``, where a
 wdog feeds a real watchdog, and it is not available with the oneshot and timer
 auto-monitors.
 
