@@ -115,6 +115,7 @@ struct net_rpmsg_drv_s
   spinlock_t              lock;    /* Spinlock for protecting rxqueue */
   FAR void               *priv;    /* Private data for upper layer */
   net_rpmsg_drv_cb_t      cb;      /* IFUP/DOWN Callback function */
+  bool                    peerup;  /* The peer interface is up */
 
   /* This holds the information visible to the NuttX network */
 
@@ -441,6 +442,7 @@ static int net_rpmsg_drv_ifup_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct net_rpmsg_drv_s *drv = priv;
   FAR struct net_rpmsg_header_s *header = data;
 
+  drv->peerup = true;
   netdev_lower_carrier_on(&drv->dev);
   if (drv->cb != NULL)
     {
@@ -459,6 +461,7 @@ static int net_rpmsg_drv_ifdown_handler(FAR struct rpmsg_endpoint *ept,
   FAR struct net_rpmsg_drv_s *drv = priv;
   FAR struct net_rpmsg_header_s *header = data;
 
+  drv->peerup = false;
   netdev_lower_carrier_off(&drv->dev);
   if (drv->cb != NULL)
     {
@@ -588,6 +591,7 @@ static void net_rpmsg_drv_ept_release(FAR struct rpmsg_endpoint *ept)
 {
   FAR struct net_rpmsg_drv_s *drv = ept->priv;
 
+  drv->peerup = false;
   netdev_lower_carrier_off(&drv->dev);
   rpmsg_wait(&drv->base.ept, &drv->base.wait);
 }
@@ -857,6 +861,17 @@ static int net_rpmsg_drv_ifup(FAR struct netdev_lowerhalf_s *dev)
     }
 #  endif
 #endif
+
+  /* The carrier follows the peer interface, which sends NET_RPMSG_IFUP
+   * and NET_RPMSG_IFDOWN when it goes up or down.  netdev_ifdown() also
+   * clears IFF_RUNNING on this side, so set it again here if the peer is
+   * still up; else the interface stays up but not running.
+   */
+
+  if (drv->peerup)
+    {
+      netdev_lower_carrier_on(dev);
+    }
 
   if (drv->cb != NULL)
     {
