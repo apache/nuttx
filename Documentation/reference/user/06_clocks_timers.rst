@@ -280,6 +280,11 @@ Clocks and Timers
   name. Differences from the full POSIX implementation include:
 
   -  The ``ovalue`` argument is ignored.
+  -  A periodic timer with an ``it_interval`` shorter than one millisecond
+     is limited to one expiration per millisecond while it is behind: when
+     its last signal is still pending, or when an expiration came one
+     interval late or more.  The expirations between count as overruns
+     (``timer_getoverrun()``).
 
 .. c:function:: int timer_gettime(timer_t timerid, struct itimerspec *value);
 
