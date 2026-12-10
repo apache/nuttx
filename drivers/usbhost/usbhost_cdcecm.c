@@ -1752,7 +1752,7 @@ static int usbhost_disconnected(struct usbhost_class_s *usbclass)
  *
  * Input Parameters:
  *   dev - Reference to the lowerhalf driver structure
- *   pkt - The packet to send (driver takes ownership and must free)
+ *   pkt - The packet to send (the driver owns it only when it returns OK)
  *
  * Returned Value:
  *   OK on success; a negated errno on failure
@@ -1775,7 +1775,6 @@ static int cdcecm_net_transmit(FAR struct netdev_lowerhalf_s *dev,
 
   if (datalen > CONFIG_USBHOST_CDCECM_TXBUFSIZE)
     {
-      netpkt_free(dev, pkt, NETPKT_TX);
       return -EMSGSIZE;
     }
 
@@ -1784,8 +1783,6 @@ static int cdcecm_net_transmit(FAR struct netdev_lowerhalf_s *dev,
    */
 
   ret = netpkt_copyout(dev, priv->bulkoutbuf, pkt, datalen, 0);
-  netpkt_free(dev, pkt, NETPKT_TX);
-
   if (ret < 0)
     {
       return ret;
@@ -1801,6 +1798,7 @@ static int cdcecm_net_transmit(FAR struct netdev_lowerhalf_s *dev,
       return ret;
     }
 
+  netpkt_free(dev, pkt, NETPKT_TX);
   netdev_lower_txdone(dev);
   return OK;
 }
