@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notectl_driver.h
+ * drivers/trace32/syslog_fdx.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,52 +20,73 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-#define __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
 #include <nuttx/config.h>
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION
+#include <errno.h>
+#include <nuttx/spinlock.h>
+#include <nuttx/syslog/syslog.h>
+
+#include "t32fdx/t32fdx.h"
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Private Types
  ****************************************************************************/
+
+struct syslogfdx_channel_s
+{
+  T32_FDX_BUFFER header;
+  T32_FDX_DATATYPE data[CONFIG_SYSLOG_FDX_BUFSIZE];
+  spinlock_t lock;
+};
 
 /****************************************************************************
- * Public Types
+ * Private Data
  ****************************************************************************/
+
+static struct syslogfdx_channel_s g_fdx_syslog_channel =
+{
+  .header.transferchannel = 0x01,
+  .header.size = CONFIG_SYSLOG_FDX_BUFSIZE,
+  .lock = SP_UNLOCKED,
+};
 
 /****************************************************************************
- * Public Function Prototypes
+ * Public Functions
  ****************************************************************************/
 
-#if defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT)
+int syslog_fdx_putc(FAR syslog_channel_t *channel, int ch)
+{
+  irqstate_t flags;
+  char c = ch;
 
-/****************************************************************************
- * Name: notectl_register
- *
- * Description:
- *   Register a driver at /dev/notectl that can be used by an application to
- *   control the note filter.
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
- ****************************************************************************/
+  if (!T32_Fdx_Is_Enable(&g_fdx_syslog_channel))
+    {
+      return -EIO;
+    }
 
-#ifdef CONFIG_DRIVERS_NOTECTL
-int notectl_register(void);
-#endif
+  flags = spin_lock_irqsave(&g_fdx_syslog_channel.lock);
+  T32_Fdx_Send(&g_fdx_syslog_channel, &c, 1);
+  spin_unlock_irqrestore(&g_fdx_syslog_channel.lock, flags);
+  return ch;
+}
 
-#endif /* defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT) */
+ssize_t syslog_fdx_write(FAR syslog_channel_t *channel,
+                         FAR const char *buffer, size_t buflen)
+{
+  irqstate_t flags;
+  int ret;
 
-#endif /* CONFIG_SCHED_INSTRUMENTATION */
+  if (!T32_Fdx_Is_Enable(&g_fdx_syslog_channel))
+    {
+      return -EIO;
+    }
 
-#endif /* __INCLUDE_NUTTX_NOTE_NOTECTL_DRIVER_H */
+  flags = spin_lock_irqsave(&g_fdx_syslog_channel.lock);
+  ret = T32_Fdx_Send(&g_fdx_syslog_channel, (FAR void *)buffer, buflen);
+  spin_unlock_irqrestore(&g_fdx_syslog_channel.lock, flags);
+  return ret > 0 ? ret : -EIO;
+}

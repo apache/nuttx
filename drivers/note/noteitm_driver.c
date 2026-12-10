@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/note/notelog_driver.h
+ * drivers/note/noteitm_driver.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,46 +20,110 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H
-#define __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <stddef.h>
+#include <nuttx/note/note_driver.h>
+#include <nuttx/coresight/coresight_itm.h>
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Private Types
  ****************************************************************************/
 
-/****************************************************************************
- * Public Types
- ****************************************************************************/
-
-#if defined(__cplusplus)
-extern "C"
+struct noteitm_s
 {
+  struct note_driver_s driver;
+  FAR struct itm_port_s *stimulus;
+};
+
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static void noteitm_add(FAR struct note_driver_s *drv,
+                        FAR const void *buf, size_t notelen,
+                        bool noswitches);
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+static const struct note_driver_ops_s g_noteitm_ops =
+{
+  noteitm_add,
+};
+
+struct noteitm_s g_noteitm =
+{
+  {
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "itm",
+    {
+      {
+        CONFIG_NOTE_RTT_FILTER_DEFAULT_MODE,
+#  ifdef CONFIG_SMP
+        CONFIG_NOTE_RTT_CPUSET
+#  endif
+      },
+    },
 #endif
+    &g_noteitm_ops
+  }
+};
 
 /****************************************************************************
- * Public Function Prototypes
+ * Private Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Public Data
+ * Name: noteitm_add
+ *
+ * Description:
+ *   Put the variable length note to ITM
+ *
+ * Input Parameters:
+ *   buf    - The note buffer
+ *   notelen - The buffer length
+ *   noswitches - True: Can't do context switches now.
+ *
+ * Returned Value:
+ *   None
+ *
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTELOG
-extern struct note_driver_s g_notelog_driver;
-#endif
+static void noteitm_add(FAR struct note_driver_s *drv,
+                        FAR const void *buf, size_t notelen,
+                        bool noswitches)
+{
+  FAR struct noteitm_s *note = (FAR struct noteitm_s *)drv;
 
-/****************************************************************************
- * Public Function Prototypes
- ****************************************************************************/
-
-#if defined(__cplusplus)
+  itm_send(note->stimulus, buf, notelen);
 }
-#endif
 
-#endif /* __INCLUDE_NUTTX_NOTE_NOTELOG_DRIVER_H */
+/****************************************************************************
+ * Name: noteitm_register
+ *
+ * Description:
+ *   Register a ITM driver using note_driver_register
+ *
+ * Input Parameters:
+ *   None.
+ *
+ * Returned Value:
+ *   Zero on succress. A negated errno value is returned on a failure.
+ *
+ ****************************************************************************/
+
+int noteitm_register(void)
+{
+  FAR struct itm_port_s *stimulus = itm_alloc_port();
+
+  if (stimulus == NULL)
+    {
+      return -ENOSPC;
+    }
+
+  g_noteitm.stimulus = stimulus;
+  return note_driver_register(&g_noteitm.driver);
+}

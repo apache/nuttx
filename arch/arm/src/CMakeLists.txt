@@ -33,7 +33,7 @@ endif()
 target_include_directories(arch BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR} common
                                               ${ARCH_SUBDIR} ${ARCH_SUBDIR_ARM})
 
-if(CONFIG_BUILD_PROTECTED)
+if(NOT CONFIG_BUILD_FLAT)
   target_include_directories(
     arch_interface BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR} common ${ARCH_SUBDIR}
                                  ${ARCH_SUBDIR_ARM})

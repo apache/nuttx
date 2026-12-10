@@ -1,5 +1,5 @@
 /****************************************************************************
- * include/nuttx/trace32/note_fdx.h
+ * include/nuttx/note/noteitm_driver.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,35 +20,25 @@
  *
  ****************************************************************************/
 
-#ifndef __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H
-#define __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H
+#ifndef __INCLUDE_NUTTX_NOTEITM_DRIVER_H
+#define __INCLUDE_NUTTX_NOTEITM_DRIVER_H
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
+#ifdef CONFIG_DRIVERS_NOTEITM
+
 /****************************************************************************
- * Name: notefdx_register
- *
- * Description:
- *   Register a trace32 fdx driver using note_driver_register
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
+ * Name: noteitm_register
  ****************************************************************************/
 
-#ifdef CONFIG_TRACE32_FDX_NOTE
-int notefdx_register(void);
-#endif
+int noteitm_register(void);
 
-#endif /* __INCLUDE_NUTTX_TRACE32_NOTE_FDX_H */
+#endif /* CONFIG_DRIVERS_NOTEITM */
+
+#endif /* __INCLUDE_NUTTX_NOTEITM_DRIVER_H */

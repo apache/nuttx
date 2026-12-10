@@ -24,12 +24,13 @@
  * Included Files
  ****************************************************************************/
 
+#include <assert.h>
 #include <nuttx/atomic.h>
 #include <nuttx/note/note_driver.h>
-#include <nuttx/note/notesnap_driver.h>
 #include <nuttx/panic_notifier.h>
 #include <nuttx/sched_note.h>
 #include <sched/sched.h>
+#include <sys/param.h>
 
 /****************************************************************************
  * Private Types
@@ -74,16 +75,6 @@ static void notesnap_cpu_start(FAR struct note_driver_s *drv,
                                FAR struct tcb_s *tcb, int cpu);
 static void notesnap_cpu_started(FAR struct note_driver_s *drv,
                                  FAR struct tcb_s *tcb);
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-static void notesnap_cpu_pause(FAR struct note_driver_s *drv,
-                               FAR struct tcb_s *tcb, int cpu);
-static void notesnap_cpu_paused(FAR struct note_driver_s *drv,
-                                FAR struct tcb_s *tcb);
-static void notesnap_cpu_resume(FAR struct note_driver_s *drv,
-                                FAR struct tcb_s *tcb, int cpu);
-static void notesnap_cpu_resumed(FAR struct note_driver_s *drv,
-                                 FAR struct tcb_s *tcb);
-#  endif
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
 static void notesnap_preemption(FAR struct note_driver_s *drv,
@@ -125,12 +116,6 @@ static const struct note_driver_ops_s g_notesnap_ops =
 #ifdef CONFIG_SMP
   notesnap_cpu_start,
   notesnap_cpu_started,
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-  notesnap_cpu_pause,
-  notesnap_cpu_paused,
-  notesnap_cpu_resume,
-  notesnap_cpu_resumed,
-#  endif
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
   notesnap_preemption,
@@ -170,16 +155,14 @@ static struct notesnap_s g_notesnap =
 
 static FAR const char *g_notesnap_type[] =
 {
+  "NOTE_ALL",
   "NOTE_START",
   "NOTE_STOP",
   "NOTE_SUSPEND",
   "NOTE_RESUME",
+  "NOTE_TASKNAME",
   "NOTE_CPU_START",
   "NOTE_CPU_STARTED",
-  "NOTE_CPU_PAUSE",
-  "NOTE_CPU_PAUSED",
-  "NOTE_CPU_RESUME",
-  "NOTE_CPU_RESUMED",
   "NOTE_PREEMPT_LOCK",
   "NOTE_PREEMPT_UNLOCK",
   "NOTE_CSECTION_ENTER",
@@ -192,13 +175,33 @@ static FAR const char *g_notesnap_type[] =
   "NOTE_SYSCALL_LEAVE",
   "NOTE_IRQ_ENTER",
   "NOTE_IRQ_LEAVE",
-  "NOTE_DUMP_STRING",
-  "NOTE_DUMP_BINARY"
+  "NOTE_WDOG_START",
+  "NOTE_WDOG_CANCEL",
+  "NOTE_WDOG_ENTER",
+  "NOTE_WDOG_LEAVE",
+  "NOTE_HEAP_ADD",
+  "NOTE_HEAP_REMOVE",
+  "NOTE_HEAP_ALLOC",
+  "NOTE_HEAP_FREE",
+  "NOTE_DUMP_PRINTF",
+  "NOTE_DUMP_BEGIN",
+  "NOTE_DUMP_END",
+  "NOTE_DUMP_MARK",
+  "NOTE_DUMP_BINARY",
+  "NOTE_DUMP_COUNTER",
+  "NOTE_DUMP_THREADTIME",
 };
+
+static_assert(
+  nitems(g_notesnap_type) == NOTE_TYPE_LAST,
+  "g_notesnap_type size mismatch"
+);
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+static void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
 
 /****************************************************************************
  * Name: notesnap_common
@@ -226,7 +229,7 @@ static inline void notesnap_common(FAR struct note_driver_s *drv,
 #ifdef CONFIG_SMP
   note->cpu = tcb->cpu;
 #endif
-  note->count = perf_gettime();
+  note->count = NOTE_PERF_GETTIME();
   note->pid = tcb->pid;
   note->args = args;
 }
@@ -234,6 +237,15 @@ static inline void notesnap_common(FAR struct note_driver_s *drv,
 /****************************************************************************
  * Name: notesnap_*
  ****************************************************************************/
+
+static void notesnap_dump(void)
+{
+  struct lib_syslograwstream_s stream;
+
+  lib_syslograwstream_open(&stream);
+  notesnap_dump_with_stream(&stream.common);
+  lib_syslograwstream_close(&stream);
+}
 
 static void notesnap_start(FAR struct note_driver_s *drv,
                            FAR struct tcb_s *tcb)
@@ -273,32 +285,6 @@ static void notesnap_cpu_started(FAR struct note_driver_s *drv,
 {
   notesnap_common(drv, tcb, NOTE_CPU_STARTED, 0);
 }
-
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SWITCH
-static void notesnap_cpu_pause(FAR struct note_driver_s *drv,
-                               FAR struct tcb_s *tcb, int cpu)
-{
-  notesnap_common(drv, tcb, NOTE_CPU_PAUSE, cpu);
-}
-
-static void notesnap_cpu_paused(FAR struct note_driver_s *drv,
-                                FAR struct tcb_s *tcb)
-{
-  notesnap_common(drv, tcb, NOTE_CPU_PAUSED, 0);
-}
-
-static void notesnap_cpu_resume(FAR struct note_driver_s *drv,
-                                FAR struct tcb_s *tcb, int cpu)
-{
-  notesnap_common(drv, tcb, NOTE_CPU_RESUME, cpu);
-}
-
-static void notesnap_cpu_resumed(FAR struct note_driver_s *drv,
-                                 FAR struct tcb_s *tcb)
-{
-  notesnap_common(drv, tcb, NOTE_CPU_RESUMED, 0);
-}
-#  endif
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_PREEMPTION
@@ -383,7 +369,8 @@ int notesnap_register(void)
 
 void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
 {
-  size_t index = g_notesnap.index % CONFIG_DRIVERS_NOTESNAP_NBUFFERS;
+  size_t index = atomic_read(&g_notesnap.index) %
+                 CONFIG_DRIVERS_NOTESNAP_NBUFFERS;
   size_t i;
 
   /* Stop recording while dumping */
@@ -396,7 +383,7 @@ void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
           [(index + i) % CONFIG_DRIVERS_NOTESNAP_NBUFFERS];
       struct timespec time;
 
-      perf_convert(note->count, &time);
+      UP_REALSYM(perf_convert)(note->count, &time);
       lib_sprintf(stream,
                   "snapshoot: [%" PRIu64 ".%09ld] "
 #ifdef CONFIG_SMP
@@ -412,17 +399,4 @@ void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream)
     }
 
   atomic_set(&g_notesnap.dumping, false);
-}
-
-/****************************************************************************
- * Name: notesnap_dump
- ****************************************************************************/
-
-void notesnap_dump(void)
-{
-  struct lib_syslograwstream_s stream;
-
-  lib_syslograwstream_open(&stream);
-  notesnap_dump_with_stream(&stream.common);
-  lib_syslograwstream_close(&stream);
 }

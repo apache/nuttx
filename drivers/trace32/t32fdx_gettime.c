@@ -1,5 +1,5 @@
 /****************************************************************************
- * drivers/note/noterpmsg.h
+ * drivers/trace32/t32fdx_gettime.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,39 +20,32 @@
  *
  ****************************************************************************/
 
-#ifndef __DRIVERS_NOTE_NOTERPMSG_H
-#define __DRIVERS_NOTE_NOTERPMSG_H
-
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
+#include <nuttx/clock.h>
 
 /****************************************************************************
- * Pre-processor definitions
+ * Public Functions
  ****************************************************************************/
-
-#define NOTERPMSG_EPT_NAME           "rpmsg-note"
 
 /****************************************************************************
- * Public Data
+ * Name: T32_Fdx_GetTimebase
+ *
+ * Description:
+ *   Get the timebase for the FDX driver
+ *
+ * Returned Value:
+ *   The timebase for the FDX driver
+ *
+ * Note:
+ *   This function is used to get the timebase for the FDX driver.
+ *   It is called by t32fdx.c
+ *
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTERPMSG
-extern struct noterpmsg_driver_s g_noterpmsg_driver;
-#endif
-
-/****************************************************************************
- * Public Function Prototypes
- ****************************************************************************/
-
-#ifdef CONFIG_DRIVERS_NOTERPMSG_SERVER
-int noterpmsg_server_init(void);
-#endif
-
-#ifdef CONFIG_DRIVERS_NOTERPMSG
-int noterpmsg_init(void);
-#endif
-
-#endif /* __DRIVERS_NOTE_NOTERPMSG_H */
+unsigned long T32_Fdx_GetTimebase(void)
+{
+  return perf_gettime();
+}

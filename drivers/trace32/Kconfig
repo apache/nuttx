@@ -1,3 +1,24 @@
+############################################################################
+# drivers/trace32/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
 #
 # For a description of the syntax of this configuration file,
 # see the file kconfig-language.txt in the NuttX tools repository.
@@ -10,6 +31,22 @@ config TRACE32_FDX
 	default n
 	---help---
 		The Trace32 FDX driver.
+
+config TRACE32_TERM
+	bool
+	default n
+	---help---
+		The Trace32 term driver.
+
+config TRACE32_TERM_MEMORY_BLOCKED_SIZE
+	hex "Trace32 Term up/down buffer size"
+	depends on TRACE32_TERM
+	range 0x100 0x3C00
+	default 0x1000
+	---help---
+		The buffer block size for trace32 term up and down is used for
+		the buffer size of the serial's own trace (tx) and trace (rx),
+		and also for the size in the trace term protocol.
 
 config TRACE32_FDX_NOTE
 	bool "Trace32 FDX Note driver"
@@ -41,6 +78,56 @@ config TRACE32_FDX_NOTE_CPUSET
 	---help---
 		CPU set for notefdx
 
+config TRACE32_FDX_NOTE_SECTION
+	string "Trace32 FDX Note driver section"
+	default ""
+	---help---
+		The section in which to place the notefdx buffer.
+
 endif # TRACE32_FDX_NOTE
+
+config STREAM_FDX
+	bool "Stream to/from Trace32 FDX"
+	select TRACE32_FDX
+	default n
+	---help---
+		Use Segger Trace32 FDX as a stream output.
+
+config SYSLOG_FDX
+	bool "Log to Trace32 FDX"
+	select TRACE32_FDX
+	default n
+	---help---
+		Use Trace32 FDX as a SYSLOG output device.
+
+config SYSLOG_FDX_BUFSIZE
+	int "Trace32 FDX syslog driver buffer size"
+	depends on SYSLOG_FDX
+	default 1024
+	---help---
+		The size of the FDX syslog buffer (in bytes).
+
+config SERIAL_T32TERM
+	bool "Serial Device Trace32 Term"
+	select TRACE32_TERM
+	default n
+	---help---
+		Trace32 term protocol serial port
+
+if SERIAL_T32TERM
+
+config SERIAL_T32TERM_CONSOLE
+	bool "Serial Device Trace32 Term Console"
+	default n
+	---help---
+		Terminal based on the trace32 term protocol serial port
+
+config SERIAL_T32TERM_POLLING_INTERVAL
+	int "Trace32 Term serial pilling interval (us)"
+	default USEC_PER_TICK
+	---help---
+		This option is used to configure the Trace32 term serial polling interval
+
+endif # SERIAL_T32TERM
 
 endmenu # Trace32 drivers
