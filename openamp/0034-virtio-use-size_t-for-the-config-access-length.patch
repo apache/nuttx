@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bowen Wang <wangbowen6@xiaomi.com>
+Date: Wed, 10 Sep 2025 10:00:00 +0800
+Subject: [PATCH] virtio: use size_t for the config access length
+
+read_config() and write_config() take the length as an int, while the
+callers pass a sizeof() of the config field, and the transports compare
+it with unsigned offsets and sizes.  MISRA C-2012 Rule 10.4 flags these
+mixed signed and unsigned operands.
+
+Take the length as a size_t in the dispatch ops, the
+virtio_read_config()/virtio_write_config() wrappers and the remoteproc
+virtio implementation.
+
+Signed-off-by: Bowen Wang <wangbowen6@xiaomi.com>
+---
+diff --git a/lib/include/openamp/virtio.h open-amp/lib/include/openamp/virtio.h
+--- a/lib/include/openamp/virtio.h
++++ open-amp/lib/include/openamp/virtio.h
+@@ -275,14 +275,14 @@
+ 	 * configuration region.
+ 	 */
+ 	void (*read_config)(struct virtio_device *dev, uint32_t offset,
+-			    void *dst, int length);
++			    void *dst, size_t length);
+ 
+ 	/**
+ 	 * Write a variable amount from the device specific (ie, network)
+ 	 * configuration region.
+ 	 */
+ 	void (*write_config)(struct virtio_device *dev, uint32_t offset,
+-			     void *src, int length);
++			     void *src, size_t length);
+ 
+ 	/** Request a reset of the virtio device. */
+ 	void (*reset_device)(struct virtio_device *dev);
+@@ -441,7 +441,7 @@
+  * @return 0 on success, otherwise error code.
+  */
+ static inline int virtio_read_config(struct virtio_device *vdev,
+-				     uint32_t offset, void *dst, int len)
++				     uint32_t offset, void *dst, size_t len)
+ {
+ 	if (!vdev || !dst)
+ 		return -EINVAL;
+@@ -464,7 +464,7 @@
+  * @return 0 on success, otherwise error code.
+  */
+ static inline int virtio_write_config(struct virtio_device *vdev,
+-				      uint32_t offset, void *src, int len)
++				      uint32_t offset, void *src, size_t len)
+ {
+ 	if (!vdev || !src)
+ 		return -EINVAL;
+diff --git a/lib/remoteproc/remoteproc_virtio.c open-amp/lib/remoteproc/remoteproc_virtio.c
+--- a/lib/remoteproc/remoteproc_virtio.c
++++ open-amp/lib/remoteproc/remoteproc_virtio.c
+@@ -228,7 +228,7 @@
+ #endif
+ 
+ static void rproc_virtio_read_config(struct virtio_device *vdev,
+-				     uint32_t offset, void *dst, int length)
++				     uint32_t offset, void *dst, size_t length)
+ {
+ 	struct remoteproc_virtio *rpvdev;
+ 	struct fw_rsc_vdev *vdev_rsc;
+@@ -250,7 +250,7 @@
+ 
+ #if VIRTIO_ENABLED(VIRTIO_DRIVER_SUPPORT)
+ static void rproc_virtio_write_config(struct virtio_device *vdev,
+-				      uint32_t offset, void *src, int length)
++				      uint32_t offset, void *src, size_t length)
+ {
+ 	struct remoteproc_virtio *rpvdev;
+ 	struct fw_rsc_vdev *vdev_rsc;
