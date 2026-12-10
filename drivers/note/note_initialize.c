@@ -29,13 +29,11 @@
 #include <nuttx/instrument.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/note/noteram_driver.h>
-#include <nuttx/note/notectl_driver.h>
-#include <nuttx/note/notesnap_driver.h>
 #include <nuttx/note/notestream_driver.h>
 #include <nuttx/rtt.h>
-#include <nuttx/trace32/note_fdx.h>
+#include <nuttx/t32.h>
 
-#include "noterpmsg.h"
+#include "note_driver.h"
 
 /****************************************************************************
  * Private Function Prototypes
@@ -57,7 +55,7 @@ static void note_driver_instrument_enter(FAR void *this_fn,
                                          FAR void *call_site,
                                          FAR void *arg)
 {
-  sched_note_event_ip(NOTE_TAG_ALWAYS, (uintptr_t)this_fn,
+  sched_note_event_ip(NOTE_TAG_ALWAYS, LOG_INFO, (uintptr_t)this_fn,
                       NOTE_DUMP_BEGIN, NULL, 0);
 }
 
@@ -65,7 +63,7 @@ static void note_driver_instrument_leave(FAR void *this_fn,
                                          FAR void *call_site,
                                          FAR void *arg)
 {
-  sched_note_event_ip(NOTE_TAG_ALWAYS, (uintptr_t)this_fn,
+  sched_note_event_ip(NOTE_TAG_ALWAYS, LOG_INFO, (uintptr_t)this_fn,
                       NOTE_DUMP_END, NULL, 0);
 }
 #endif
@@ -115,12 +113,7 @@ int note_early_initialize(void)
 #endif
 
 #ifdef CONFIG_DRIVERS_NOTESNAP
-  ret = notesnap_register();
-  if (ret < 0)
-    {
-      serr("notesnap_register failed %d\n", ret);
-      return ret;
-    }
+  notesnap_notify_register();
 #endif
 
   return ret;
@@ -149,11 +142,27 @@ int note_initialize(void)
   instrument_register(&g_note_instrument);
 #endif
 
+  ret = note_driver_initialize();
+  if (ret < 0)
+    {
+      serr("note_driver_initialize failed %d\n", ret);
+      return ret;
+    }
+
 #ifdef CONFIG_DRIVERS_NOTERAM
   ret = noteram_register();
   if (ret < 0)
     {
       serr("noteram_register failed %d\n", ret);
+      return ret;
+    }
+#endif
+
+#ifdef CONFIG_DRIVERS_NOTEITM
+  ret = noteitm_register();
+  if (ret < 0)
+    {
+      serr("noteitm_register failed %d\n", ret);
       return ret;
     }
 #endif
@@ -167,20 +176,11 @@ int note_initialize(void)
     }
 #endif
 
-#ifdef CONFIG_NOTE_RTT
+#ifdef CONFIG_DRIVERS_NOTERTT
   ret = notertt_register();
   if (ret < 0)
     {
       serr("notertt_register failed %d\n", ret);
-      return ret;
-    }
-#endif
-
-#ifdef CONFIG_DRIVERS_NOTECTL
-  ret = notectl_register();
-  if (ret < 0)
-    {
-      serr("notectl_register failed %d\n", ret);
       return ret;
     }
 #endif
@@ -199,15 +199,6 @@ int note_initialize(void)
   if (ret < 0)
     {
       serr("noterpmsg_init failed %d\n", ret);
-      return ret;
-    }
-#endif
-
-#ifdef CONFIG_TRACE32_FDX_NOTE
-  ret = notefdx_register();
-  if (ret < 0)
-    {
-      serr("notefdx_register failed %d\n", ret);
       return ret;
     }
 #endif

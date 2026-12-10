@@ -22,12 +22,36 @@
 
 ifeq ($(CONFIG_TRACE32_FDX),y)
   CSRCS += t32fdx.c
+  CSRCS += t32fdx_gettime.c
   DEPPATH += --dep-path trace32/t32fdx
   VPATH += :trace32/t32fdx
 endif
 
-ifeq ($(CONFIG_TRACE32_FDX_NOTE),y)
+ifeq ($(CONFIG_TRACE32_TERM),y)
+  CSRCS += t32term/t32term.c
+  CSRCS += t32term/t32term_memory.c
+  CFLAGS += ${DEFINE_PREFIX}T32_TERM_BLOCKED
+  CFLAGS += ${DEFINE_PREFIX}T32_TERM_MEMORY_BLOCKED_SIZE=$(CONFIG_TRACE32_TERM_MEMORY_BLOCKED_SIZE)
+endif
+
+ifeq ($(CONFIG_DRIVERS_NOTET32FDX),y)
   CSRCS += note_fdx.c
+endif
+
+ifeq ($(CONFIG_STREAM_FDX),y)
+  CSRCS += stream_fdx.c
+endif
+
+ifeq ($(CONFIG_SYSLOG_FDX),y)
+  CSRCS += syslog_fdx.c
+endif
+
+ifeq ($(CONFIG_SERIAL_T32TERM),y)
+  CSRCS += serial_t32term.c
+endif
+
+ifneq ($(CONFIG_DRIVERS_NOTET32FDX_SECTION),"")
+  CFLAGS += ${DEFINE_PREFIX}DRIVERS_NOTET32FDX_SECTION
 endif
 
 DEPPATH += --dep-path trace32

@@ -29,7 +29,7 @@ CSRCS += lib_mutex.c lib_fchmodat.c lib_fstatat.c lib_getfullpath.c
 CSRCS += lib_statx.c
 CSRCS += lib_openat.c lib_mkdirat.c lib_utimensat.c lib_mallopt.c
 CSRCS += lib_idr.c lib_getnprocs.c lib_getstacksize.c lib_mntent.c
-CSRCS += lib_can_isotp.c
+CSRCS += lib_can_isotp.c lib_ratelimit.c
 
 ifeq ($(CONFIG_HAVE_CXXINITIALIZE),y)
 CSRCS += lib_cxx_initialize.c

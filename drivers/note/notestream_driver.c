@@ -47,7 +47,8 @@ struct notestream_file_s
  ****************************************************************************/
 
 static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len);
+                           FAR const void *note, size_t len,
+                           bool noswitches);
 
 /****************************************************************************
  * Private Data
@@ -66,8 +67,8 @@ static const struct note_driver_ops_s g_notestream_ops =
 struct notestream_driver_s g_notestream_lowerout =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "lowerout",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTELOWEROUT_FILTER_DEFAULT_MODE,
@@ -75,6 +76,12 @@ struct notestream_driver_s g_notestream_lowerout =
         CONFIG_DRIVERS_NOTELOWEROUT_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notestream_ops
@@ -88,7 +95,8 @@ struct notestream_driver_s g_notestream_lowerout =
  ****************************************************************************/
 
 static void notestream_add(FAR struct note_driver_s *drv,
-                           FAR const void *note, size_t len)
+                           FAR const void *note, size_t len,
+                           bool noswitches)
 {
   FAR struct notestream_driver_s *drivers =
       (FAR struct notestream_driver_s *)drv;
@@ -120,12 +128,17 @@ int notefile_register(FAR const char *filename)
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   memcpy(notefile + 1, filename, len);
   notefile->driver.driver.name  = (FAR const char *)(notefile + 1);
-  notefile->driver.driver.filter.mode.flag =
+  notefile->driver.driver.filter.mode.type_mask =
                       CONFIG_DRIVERS_NOTEFILE_FILTER_DEFAULT_MODE;
 
 #  ifdef CONFIG_SMP
   notefile->driver.driver.filter.mode.cpuset =
                       CONFIG_DRIVERS_NOTEFILE_CPUSET;
+#  endif
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  notefile->driver.driver.filter.level.level =
+                      CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
 #  endif
 
 #endif

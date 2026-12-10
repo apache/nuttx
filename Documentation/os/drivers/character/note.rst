@@ -3,26 +3,30 @@ Note Driver Interface
 =====================
 
 Note driver is the interface to access the instrumentation data.
-The following devices are provided.
+Each note driver registers its own device node at ``/dev/note/<driver_name>``.
+For example:
 
-- :ref:`notectl`
-- :ref:`noteram`
+- ``/dev/note/ram`` - RAM note driver
+- ``/dev/note/log`` - Log note driver
+- ``/dev/note/rpmsg`` - RPMSG note driver
 
-.. _notectl:
+Each device node supports ioctl commands to control its own instrumentation filter.
 
-Notectl Device (``/dev/notectl``)
-=================================
+.. _noteram:
 
-  ``/dev/notectl`` is the device to control an instrumentation filter in NuttX kernel.
-  The device has only ioctl function to control the filter.
+Note Device (``/dev/note/<driver_name>``)
+=========================================
 
-``/dev/notectl`` Header Files
------------------------------
+  ``/dev/note/<driver_name>`` is the device to access instrumentation data and control filters.
+  Each note driver registers its own device node with its driver name.
 
-  The header file ``include/nuttx/note/note_driver.h`` provides the interface definitions of the device.
+Common Header Files
+-------------------
 
-``/dev/notectl`` Data Structures
---------------------------------
+  The header file ``include/nuttx/note/note_driver.h`` provides the common interface definitions.
+
+Common Data Structures
+----------------------
 
 .. c:struct:: note_filter_mode_s
 
@@ -30,25 +34,31 @@ Notectl Device (``/dev/notectl``)
 
     struct note_filter_mode_s
     {
-      unsigned int flag;          /* Filter mode flag */
+      uint64_t type_mask;         /* Filter mode type mask */
     #ifdef CONFIG_SMP
-      unsigned int cpuset;        /* The set of monitored CPUs */
+      cpu_set_t cpuset;           /* The set of monitored CPUs */
     #endif
     };
 
-  - ``flag`` : Filter mode flag. The bitwise OR of the following defines are available.
+  - ``type_mask`` : Filter mode type mask, one bit for each note type of ``enum note_type_e``.
+    If a bit is set, the notes of the corresponding type are not recorded.
+    The following helper macros are available:
 
-    .. c:macro:: NOTE_FILTER_MODE_FLAG_ENABLE
+    .. c:macro:: NOTE_FILTER_TYPEMASK_SET(type, s)
 
-      Enable instrumentation
+      Set note type `type` as masked. `s` specifies the variable of `struct note_filter_mode_s`
 
-    .. c:macro:: NOTE_FILTER_MODE_FLAG_SYSCALL
+    .. c:macro:: NOTE_FILTER_TYPEMASK_CLR(type, s)
 
-      Enable syscall instrumentation
+      Set note type `type` as unmasked.
 
-    .. c:macro:: NOTE_FILTER_MODE_FLAG_IRQ
+    .. c:macro:: NOTE_FILTER_TYPEMASK_ISSET(type, s)
 
-      Enable IRQ instrumentation
+      Check whether note type `type` is masked or not. True if masked.
+
+    .. c:macro:: NOTE_FILTER_TYPEMASK_ZERO(s)
+
+      Clear all masks.
 
   - ``cpuset`` : (SMP only) Monitor only CPUs in the bitset. Bit 0=CPU0, Bit1=CPU1, etc.
 
@@ -108,12 +118,57 @@ Notectl Device (``/dev/notectl``)
 
       Clear all masks.
 
-``/dev/notectl`` Ioctls
------------------------
+.. c:struct:: note_filter_tag_s
+
+  .. code-block:: c
+
+    struct note_filter_tag_s
+    {
+      uint8_t tag_mask[];
+    };
+
+  - ``tag_mask`` : A bitmap array of the tag filter. If a bit is set, the corresponding tag is not recorded.
+    The following helper macros are available:
+
+    .. c:macro:: NOTE_FILTER_TAGMASK_SET(nr, s)
+
+      Set tag number `nr` as masked.
+
+    .. c:macro:: NOTE_FILTER_TAGMASK_CLR(nr, s)
+
+      Set tag number `nr` as unmasked.
+
+    .. c:macro:: NOTE_FILTER_TAGMASK_ISSET(nr, s)
+
+      Check whether tag number `nr` is masked or not. True if masked.
+
+    .. c:macro:: NOTE_FILTER_TAGMASK_ZERO(s)
+
+      Clear all masks.
+
+.. c:struct:: note_filter_level_s
+
+  .. code-block:: c
+
+    struct note_filter_level_s
+    {
+      uint8_t level;
+    };
+
+  - ``level`` : The highest syslog priority (``LOG_EMERG`` 0 to ``LOG_DEBUG`` 7) of the dump notes
+    that the driver records. With ``CONFIG_SCHED_INSTRUMENTATION_FILTER``, dump notes with a higher
+    value are not recorded. The default is ``CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL``.
+
+Common Ioctls
+-------------
+
+  The following ioctl commands are supported by all note driver device nodes
+  when ``CONFIG_SCHED_INSTRUMENTATION_FILTER`` is enabled. Without it the nodes
+  exist too, but only provide the operations of their driver.
 
 .. c:macro:: NOTE_GETFILTER
 
-  Get note filter mode
+  Get note filter mode for this driver
 
   :argument: A writable pointer to :c:struct:`note_filter_mode_s`
 
@@ -122,7 +177,7 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_SETFILTER
 
-  Set note filter mode
+  Set note filter mode for this driver
 
   :argument: A read-only pointer to :c:struct:`note_filter_mode_s`
 
@@ -131,7 +186,7 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_GETSYSCALLFILTER
 
-  Get syscall filter setting
+  Get syscall filter setting for this driver
 
   :argument: A writable pointer to :c:struct:`note_filter_syscall_s`
 
@@ -140,7 +195,7 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_SETSYSCALLFILTER
 
-  Set syscall filter setting
+  Set syscall filter setting for this driver
 
   :argument: A read-only pointer to :c:struct:`note_filter_syscall_s`
 
@@ -149,7 +204,7 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_GETIRQFILTER
 
-  Get IRQ filter setting
+  Get IRQ filter setting for this driver
 
   :argument: A writable pointer to :c:struct:`note_filter_irq_s`
 
@@ -158,7 +213,7 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_SETIRQFILTER
 
-  Set IRQ filter setting
+  Set IRQ filter setting for this driver
 
   :argument: A read-only pointer to :c:struct:`note_filter_irq_s`
 
@@ -167,54 +222,56 @@ Notectl Device (``/dev/notectl``)
 
 .. c:macro:: NOTE_GETTAGFILTER
 
-  Get the tag filter of the dump notes
+  Get tag filter setting for this driver
 
-  :argument: A writable pointer to :c:struct:`note_filter_named_tag_s`
+  :argument: A writable pointer to :c:struct:`note_filter_tag_s`
 
-  :return: If success, 0 (``OK``) is returned and the current tag filter is stored into the given pointer.
-    If the argument is NULL, ``-EINVAL`` is returned.
+  :return: If success, 0 (``OK``) is returned and current tag filter mode is stored into the given pointer.
+    If failed, a negated ``errno`` is returned.
 
 .. c:macro:: NOTE_SETTAGFILTER
 
-  Set the tag filter of the dump notes
+  Set tag filter setting for this driver
 
-  :argument: A read-only pointer to :c:struct:`note_filter_named_tag_s`
+  :argument: A read-only pointer to :c:struct:`note_filter_tag_s`
 
-  :return: If success, 0 (``OK``) is returned and the given tag filter is set as the current settings.
-    If the argument is NULL, ``-EINVAL`` is returned.
+  :return: If success, 0 (``OK``) is returned and the given tag filter mode is set as the current settings.
+    If failed, a negated ``errno`` is returned.
 
-.. _noteram:
+.. c:macro:: NOTE_GETLEVEL
 
-Noteram Device (``/dev/note``)
-==============================
+  Get the level of the dump notes that this driver records
+  (``CONFIG_SCHED_INSTRUMENTATION_DUMP`` only)
 
-  ``/dev/note`` is the device to get the trace (instrumentation) data.
-  The device has read function to get the data and ioctl function to control the buffer mode.
+  :argument: A writable pointer to :c:struct:`note_filter_level_s`
 
-``/dev/note`` Header Files
---------------------------
+  :return: If success, 0 (``OK``) is returned and the current level is stored into the given pointer.
+    If failed, a negated ``errno`` is returned.
 
-  The header file ``include/nuttx/note/note_driver.h`` provides the ioctl definitions of the device.
+.. c:macro:: NOTE_SETLEVEL
 
-``/dev/note`` Data Structures
---------------------------------
+  Set the level of the dump notes that this driver records
+  (``CONFIG_SCHED_INSTRUMENTATION_DUMP`` only)
 
-.. c:struct:: noteram_get_taskname_s
+  :argument: A read-only pointer to :c:struct:`note_filter_level_s`
 
-  .. code-block:: c
+  :return: If success, 0 (``OK``) is returned and the given level is set as the current setting.
+    If failed, a negated ``errno`` is returned.
 
-    struct noteram_get_taskname_s
-    {
-      pid_t pid;
-      char taskname[CONFIG_TASK_NAME_SIZE + 1];
-    };
+Noteram Device (``/dev/note/ram``)
+==================================
 
-  - ``pid`` : Task ID to get the task name.
+  ``/dev/note/ram`` is the RAM-based note driver device.
+  In addition to common ioctls, it provides read function to get the trace data
+  and additional ioctls to control the buffer mode.
 
-  - ``taskname`` : The task name string corresponding to given pid.
+``/dev/note/ram`` Header Files
+------------------------------
 
-``/dev/note`` Ioctls
---------------------
+  The header file ``include/nuttx/note/noteram_driver.h`` provides the interface definitions of the device.
+
+``/dev/note/ram`` Additional Ioctls
+-----------------------------------
 
 .. c:macro:: NOTE_CLEAR
 
@@ -253,6 +310,24 @@ Noteram Device (``/dev/note``)
   :argument: A read-only pointer to ``unsigned int``.
 
   :return: If success, 0 (``OK``) is returned and the given overwriter mode is set as the current settings.
+    If failed, a negated ``errno`` is returned.
+
+.. c:macro:: NOTE_GETREADMODE
+
+  Get read mode (binary or text)
+
+  :argument: A writable pointer to ``unsigned int``.
+
+  :return: If success, 0 (``OK``) is returned and current read mode is stored into the given pointer.
+           If failed, a negated ``errno`` is returned.
+
+.. c:macro:: NOTE_SETREADMODE
+
+  Set read mode (binary or text)
+
+  :argument: A read-only pointer to ``unsigned int``.
+
+  :return: If success, 0 (``OK``) is returned and the given read mode is set as the current settings.
     If failed, a negated ``errno`` is returned.
 
 .. c:macro:: FIONREAD
@@ -298,50 +373,3 @@ Noteram Device (``/dev/note``)
   :argument: A writable pointer to ``unsigned long`` to receive the frequency in Hz.
 
   :return: Always returns 0 (``OK``).
-
-Filter control APIs
-===================
-
-The following APIs are the functions to control note filters directly.
-These are kernel APIs and application can use them only in FLAT build.
-
-The header file ``include/nuttx/note/note_driver.h`` is needed to use the following APIs.
-
-API description
----------------
-
-.. c:function:: void sched_note_filter_mode(struct note_filter_mode_s *oldm, struct note_filter_mode_s *newm);
-
-  Set and get note filter mode.
-  (Same as :c:macro:`NOTE_GETFILTER` / :c:macro:`NOTE_SETFILTER` ioctls)
-
-  :param oldm: A writable pointer to :c:struct:`note_filter_mode_s` to get current filter mode.
-    If 0, no data is written.
-  :param newm: A read-only pointer to :c:struct:`note_filter_mode_s` which holds the new filter mode.
-    If 0, the filter mode is not updated.
-
-  :return: None
-
-.. c:function:: void sched_note_filter_syscall(struct note_filter_syscall_s *oldf, struct note_filter_syscall_s *newf);
-
-  Set and get syscall filter setting.
-  (Same as :c:macro:`NOTE_GETSYSCALLFILTER` / :c:macro:`NOTE_SETSYSCALLFILTER` ioctls)
-
-  :param oldf: A writable pointer to :c:struct:`note_filter_syscall_s` to get current syscall filter setting.
-    If 0, no data is written.
-  :param newf: A read-only pointer to :c:struct:`note_filter_syscall_s` of the new syscall filter setting.
-    If 0, the setting is not updated.
-
-  :return: None
-
-.. c:function:: void sched_note_filter_irq(struct note_filter_irq_s *oldf, struct note_filter_irq_s *newf);
-
-  Set and get IRQ filter setting.
-  (Same as :c:macro:`NOTE_GETIRQFILTER` / :c:macro:`NOTE_SETIRQFILTER` ioctls)
-
-  :param oldf: A writable pointer to :c:struct:`note_filter_irq_s` to get current IRQ filter setting.
-    If 0, no data is written.
-  :param newf: A read-only pointer to :c:struct:`note_filter_irq_s` of the new IRQ filter setting.
-    If 0, the setting is not updated.
-
-  :return: None
