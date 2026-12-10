@@ -110,6 +110,7 @@
 #define TCB_FLAG_UNINTERRUPTIBLE   (1 << 8)                      /* Bit 8: Blocking wait ignores signals */
 #define TCB_FLAG_EXIT_COUNTED      (1 << 9)                      /* Bit 9: Counted as exited in group */
 #define TCB_FLAG_USER_FAULT        (1 << 10)                     /* Bit 10: Bad user address in syscall */
+#define TCB_FLAG_MUTEX_WAIT        (1 << 11)                     /* Bit 11: The semaphore wait is a mutex wait */
 
 /* Values for the struct tcb_s shared_flags bits.  Other tasks and CPUs
  * change them, so they are accessed with atomic operations.  They are

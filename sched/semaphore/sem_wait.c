@@ -239,9 +239,20 @@ int nxsem_wait_slow(FAR sem_t *sem)
       sem = kmm_map_user(rtcb, sem, sizeof(*sem));
 #endif
 
-      /* Save the waited on semaphore in the TCB */
+      /* Save the waited on semaphore in the TCB.  Save the kind of the wait
+       * too: user code can change the type in the semaphore while the
+       * thread waits (nxsem_wait_irq()).
+       */
 
       rtcb->waitobj = sem;
+      if (mutex)
+        {
+          rtcb->flags |= TCB_FLAG_MUTEX_WAIT;
+        }
+      else
+        {
+          rtcb->flags &= ~TCB_FLAG_MUTEX_WAIT;
+        }
 
       /* In case of a mutex, store the previous holder in the task's list */
 
