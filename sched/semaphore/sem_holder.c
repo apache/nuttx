@@ -915,13 +915,10 @@ static int nxsem_cancelholderprio(FAR struct semholder_s *pholder,
 
 void nxsem_canceled(FAR struct tcb_s *stcb, FAR sem_t *sem)
 {
-  /* Check our assumptions */
-
-  DEBUGASSERT(NXSEM_IS_MUTEX(sem) || atomic_read(NXSEM_COUNT(sem)) <= 0);
-  DEBUGASSERT(!NXSEM_IS_MUTEX(sem) ||
-              NXSEM_MACQUIRED(atomic_read(NXSEM_MHOLDER(sem))));
-
-  /* Adjust the priority of every holder as necessary */
+  /* Adjust the priority of every holder as necessary.  Do not check the
+   * count or the holder: user code can initialize the semaphore again
+   * while threads wait on it (nxsem_wait_irq()).
+   */
 
   nxsem_foreachholder(sem, nxsem_cancelholderprio, stcb);
 }

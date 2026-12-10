@@ -149,10 +149,12 @@ void nxsem_wait_irq(FAR struct tcb_s *wtcb, int errcode)
 
   selected = nxsem_waiter_select(wtcb, &oldenv);
 
-  mutex = NXSEM_IS_MUTEX(sem);
+  /* The kind of the wait comes from the TCB.  User code can initialize a
+   * semaphore again while threads wait on it, and then its type, its count
+   * and its holder can have any value.  The wait gives back what it took.
+   */
 
-  DEBUGASSERT(mutex || atomic_read(NXSEM_COUNT(sem)) < 0);
-  DEBUGASSERT(!mutex || NXSEM_MBLOCKING(atomic_read(NXSEM_MHOLDER(sem))));
+  mutex = (wtcb->flags & TCB_FLAG_MUTEX_WAIT) != 0;
 
   /* Mutex is never interrupted by a signal or canceled.  Except the wait
    * for a mutex of user code when the end of the process cancels the
@@ -164,10 +166,15 @@ void nxsem_wait_irq(FAR struct tcb_s *wtcb, int errcode)
   if (wakeup)
     {
       /* Remove task from waiting list before restoring holder priorities so
-       * nxsem_canceled() computes the new highest remaining waiter.
+       * nxsem_canceled() computes the new highest remaining waiter.  A new
+       * initialization of the semaphore empties the list: remove the task
+       * only if it is in the list.
        */
 
-      dq_rem((FAR dq_entry_t *)wtcb, SEM_WAITLIST(sem));
+      if (dq_inqueue((FAR dq_entry_t *)wtcb, SEM_WAITLIST(sem)))
+        {
+          dq_rem((FAR dq_entry_t *)wtcb, SEM_WAITLIST(sem));
+        }
 
       /* Restore the correct priority of all threads that hold references
        * to this semaphore.
