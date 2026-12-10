@@ -189,6 +189,9 @@ static void clock_inittime(FAR const struct timespec *tp)
       g_basetime.tv_sec--;
     }
 
+  /* A new time ends the software slew of adjtime(), as clock_settime() */
+
+  clock_slew_settime(clock_time2nsec(&ts));
   spin_unlock_irqrestore(&g_basetime_lock, flags);
   clock_notifier_call_chain(CLOCK_REALTIME, &g_basetime);
 #else
@@ -351,10 +354,8 @@ void clock_synchronize_monotonic(FAR const struct timespec *tp)
 void clock_resynchronize(FAR struct timespec *rtc_diff)
 {
   struct timespec rtc_time;
-  struct timespec bias;
   struct timespec curr_ts;
   struct timespec rtc_diff_tmp;
-  irqstate_t flags;
   int ret;
 
   if (rtc_diff == NULL)
@@ -378,20 +379,11 @@ void clock_resynchronize(FAR struct timespec *rtc_diff)
 
   /* Set the time value to match the RTC */
 
-  /* Get the elapsed time since power up (in milliseconds).  This is a
-   * bias value that we need to use to correct the base time.
+  /* The current time: the base time plus the elapsed time since power up
+   * (and the software slew of adjtime())
    */
 
-  clock_systime_timespec(&bias);
-
-  /* Add the base time to this.  The base time is the time-of-day
-   * setting.  When added to the elapsed time since the time-of-day
-   * was last set, this gives us the current time.
-   */
-
-  flags = spin_lock_irqsave(&g_basetime_lock);
-  clock_timespec_add(&bias, &g_basetime, &curr_ts);
-  spin_unlock_irqrestore(&g_basetime_lock, flags);
+  nxclock_gettime(CLOCK_REALTIME, &curr_ts);
 
   /* Check if RTC has advanced past system time. */
 

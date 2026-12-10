@@ -34,6 +34,7 @@
 #include <nuttx/percpu.h>
 #include <nuttx/clock.h>
 #include <nuttx/compiler.h>
+#include <nuttx/irq.h>
 #include <nuttx/spinlock_type.h>
 
 /****************************************************************************
@@ -47,6 +48,14 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_basetime_lock);
 
 #  define g_basetime this_cpu_var_bmp(g_basetime)
 #  define g_basetime_lock this_cpu_var_bmp(g_basetime_lock)
+#endif
+
+/* The software slew of CLOCK_REALTIME (clock_adjtime.c), under
+ * g_basetime_lock
+ */
+
+#ifdef CLOCK_ADJTIME_SOFT
+extern struct clock_slew_s g_clock_slew;
 #endif
 
 /****************************************************************************
@@ -143,6 +152,58 @@ void clock_increase_sched_ticks(clock_t ticks);
  ****************************************************************************/
 
 clock_t clock_get_sched_ticks(void);
+
+#ifndef CONFIG_CLOCK_TIMEKEEPING
+/****************************************************************************
+ * Name: clock_basetime_lock
+ *
+ * Description:
+ *   Read the system time into ts and take g_basetime_lock, so that the base
+ *   time and the software slew of adjtime() do not change between the two.
+ *   With CONFIG_RTC_HIRES, clock_systime_timespec() takes g_basetime_lock
+ *   itself: then the system time is read before the lock.  Release the
+ *   lock with spin_unlock_irqrestore(&g_basetime_lock, flags).
+ *
+ * Returned Value:
+ *   The flags of the lock.
+ *
+ ****************************************************************************/
+
+irqstate_t clock_basetime_lock(FAR struct timespec *ts);
+
+/****************************************************************************
+ * Name: clock_slew_realtime
+ *
+ * Description:
+ *   Convert the system time ts into CLOCK_REALTIME: add the base time and,
+ *   with the software slew of adjtime() (CLOCK_ADJTIME_SOFT), the slew at
+ *   that time.  The caller holds g_basetime_lock.
+ *
+ ****************************************************************************/
+
+#  ifdef CLOCK_ADJTIME_SOFT
+void clock_slew_realtime(FAR struct timespec *ts);
+#  else
+#    define clock_slew_realtime(ts) clock_timespec_add(&g_basetime, ts, ts)
+#  endif
+
+/****************************************************************************
+ * Name: clock_slew_settime
+ *
+ * Description:
+ *   CLOCK_REALTIME was set (the new base time is in g_basetime): end the
+ *   adjtime() slew at the system time now (ns), keep the frequency offset,
+ *   and mark the clock not synchronized, as Linux does.  Without the
+ *   software slew it does nothing.  The caller holds g_basetime_lock.
+ *
+ ****************************************************************************/
+
+#  ifdef CLOCK_ADJTIME_SOFT
+void clock_slew_settime(int64_t now);
+#  else
+#    define clock_slew_settime(now)
+#  endif
+#endif /* !CONFIG_CLOCK_TIMEKEEPING */
 
 #ifdef CONFIG_SCHED_CPULOAD_SYSCLK
 
