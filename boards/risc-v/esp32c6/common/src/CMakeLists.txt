@@ -119,3 +119,17 @@ if(CONFIG_ARCH_BOARD_COMMON)
 endif()
 
 target_sources(board PRIVATE ${SRCS})
+
+if(CONFIG_ESPRESSIF_WIFI_BT_COEXIST)
+  set(ESP_HAL_DIR ${NUTTX_DIR}/arch/${CONFIG_ARCH}/src/chip/esp-hal-3rdparty)
+  target_include_directories(
+    board
+    PRIVATE ${ESP_HAL_DIR}/components/esp_coex/include
+            ${ESP_HAL_DIR}/components/esp_common/include
+            ${ESP_HAL_DIR}/components/hal/include
+            ${ESP_HAL_DIR}/components/soc/include
+            ${ESP_HAL_DIR}/components/soc/esp32c6/include
+            ${ESP_HAL_DIR}/components/esp_hal_gpio/include
+            ${ESP_HAL_DIR}/components/esp_hal_gpio/esp32c6/include
+            ${ESP_HAL_DIR}/nuttx/esp32c6/include)
+endif()
