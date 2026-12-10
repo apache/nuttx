@@ -60,6 +60,7 @@ static void jump_label_update(FAR struct static_key_s *key, bool enable)
       if (jump_entry_key(entry) == key)
         {
           bool branch = jump_entry_branch(entry);
+
           up_static_branch_patch(entry, enable ^ branch);
         }
     }
