@@ -248,6 +248,7 @@ static int coex_schm_process_restart_wrapper(void);
 static int coex_schm_register_cb_wrapper(int type, int(*cb)(int));
 static int coex_schm_flexible_period_set_wrapper(uint8_t period);
 static uint8_t coex_schm_flexible_period_get_wrapper(void);
+static void *coex_schm_get_phase_by_idx_wrapper(int phase_idx);
 static void esp_empty_wrapper(void);
 
 /* Second block of functions
@@ -433,6 +434,7 @@ wifi_osi_funcs_t g_wifi_osi_funcs =
   ._coex_schm_register_cb = coex_schm_register_cb_wrapper,
   ._coex_schm_flexible_period_set = coex_schm_flexible_period_set_wrapper,
   ._coex_schm_flexible_period_get = coex_schm_flexible_period_get_wrapper,
+  ._coex_schm_get_phase_by_idx = coex_schm_get_phase_by_idx_wrapper,
   ._magic = ESP_WIFI_OS_ADAPTER_MAGIC,
 };
 
@@ -1853,7 +1855,7 @@ static void coex_disable_wrapper(void)
 static IRAM_ATTR uint32_t coex_status_get_wrapper(void)
 {
 #if CONFIG_SW_COEXIST_ENABLE || CONFIG_EXTERNAL_COEX_ENABLE
-  return coex_status_get();
+  return coex_status_get(COEX_STATUS_GET_WIFI_BITMAP);
 #else
   return 0;
 #endif
@@ -2249,6 +2251,30 @@ static uint8_t coex_schm_flexible_period_get_wrapper(void)
   return coex_schm_flexible_period_get();
 #else
   return 1;
+#endif
+}
+
+/****************************************************************************
+ * Name: coex_schm_get_phase_by_idx_wrapper
+ *
+ * Description:
+ *   Return the coexistence scheme phase entry for the given index.
+ *
+ * Input Parameters:
+ *   phase_idx - Index of the coexistence phase.
+ *
+ * Returned Value:
+ *   Pointer to the phase entry, or NULL if coexistence is disabled.
+ *
+ ****************************************************************************/
+
+static void *coex_schm_get_phase_by_idx_wrapper(int phase_idx)
+{
+#if CONFIG_SW_COEXIST_ENABLE || CONFIG_EXTERNAL_COEX_ENABLE
+  return coex_schm_get_phase_by_idx(phase_idx);
+#else
+  UNUSED(phase_idx);
+  return NULL;
 #endif
 }
 

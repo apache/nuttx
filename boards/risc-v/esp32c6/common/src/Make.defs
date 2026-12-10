@@ -106,4 +106,16 @@ DEPPATH += --dep-path src
 VPATH += :src
 CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)$(CONFIG_ARCH)$(DELIM)src$(DELIM)board$(DELIM)src
 
+ifeq ($(CONFIG_ESPRESSIF_WIFI_BT_COEXIST),y)
+  ESP_HAL_DIR = $(TOPDIR)$(DELIM)arch$(DELIM)$(CONFIG_ARCH)$(DELIM)src$(DELIM)chip$(DELIM)esp-hal-3rdparty
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)esp_coex$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)esp_common$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)hal$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)soc$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)soc$(DELIM)esp32c6$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)esp_hal_gpio$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)components$(DELIM)esp_hal_gpio$(DELIM)esp32c6$(DELIM)include
+  CFLAGS += ${INCDIR_PREFIX}$(ESP_HAL_DIR)$(DELIM)nuttx$(DELIM)esp32c6$(DELIM)include
+endif
+
 endif
