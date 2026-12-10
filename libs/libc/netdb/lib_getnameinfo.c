@@ -164,7 +164,7 @@ int getnameinfo(FAR const struct sockaddr *addr, socklen_t addrlen,
       struct servent servent;
       FAR struct servent *result;
 
-      ret = getservbyport_r(port, flags & NI_DGRAM ? "udp" : "tcp",
+      ret = getservbyport_r(HTONS(port), flags & NI_DGRAM ? "udp" : "tcp",
                             &servent, serv, servlen, &result);
 
       if (ret == OK)
