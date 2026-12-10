@@ -93,6 +93,10 @@
 #  include "esp_board_wlan.h"
 #endif
 
+#ifdef CONFIG_ESPRESSIF_BLE
+#  include "esp_ble.h"
+#endif
+
 #ifdef CONFIG_SPI_SLAVE
 #  include "esp_board_spislavedev.h"
 #endif
@@ -282,6 +286,7 @@ int esp_bringup(void)
 
 #ifdef CONFIG_ESPRESSIF_TEMP
   struct esp_temp_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG(10, 50);
+
   ret = esp_temperature_sensor_initialize(cfg);
   if (ret < 0)
     {
@@ -323,6 +328,15 @@ int esp_bringup(void)
     {
       syslog(LOG_ERR, "ERROR: Failed to initialize wireless subsystem=%d\n",
              ret);
+    }
+#endif
+
+#ifdef CONFIG_ESPRESSIF_BLE
+  ret = esp_ble_initialize();
+  if (ret)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to initialize BLE: %d\n", ret);
+      return ret;
     }
 #endif
 
