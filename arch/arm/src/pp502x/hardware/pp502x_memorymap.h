@@ -52,6 +52,7 @@
 #define PP502X_UART0_BASE       0x70006000  /* UART 0 (dock connector) */
 #define PP502X_UART1_BASE       0x70006040  /* UART 1 */
 #define PP502X_I2C_BASE         0x7000c000  /* I2C */
+#define PP502X_SERIAL_OPTO_BASE 0x7000c100  /* Serial opto port */
 #define PP502X_REMAP_BASE       0xf000f000  /* Remap windows, cache mask */
 
 #endif /* __ARCH_ARM_SRC_PP502X_HARDWARE_PP502X_MEMORYMAP_H */
