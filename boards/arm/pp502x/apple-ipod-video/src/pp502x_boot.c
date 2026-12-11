@@ -26,9 +26,14 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
+#include <stdbool.h>
 #include <syslog.h>
 
 #include <nuttx/board.h>
+#include <nuttx/irq.h>
+
+#include <arch/board/board.h>
 
 #if defined(CONFIG_PP502X_I2C) && defined(CONFIG_I2C_DRIVER)
 #  include <nuttx/i2c/i2c_master.h>
@@ -36,10 +41,77 @@
 #endif
 
 #include "apple_ipod_video.h"
+#include "pp502x_gpio.h"
+#include "pp502x_serial_opto.h"
+
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+static bool pp502x_hold_state(const struct ipod_clickwheel_hold_s *hold);
+static int pp502x_hold_attach(const struct ipod_clickwheel_hold_s *hold,
+                              xcpt_t isr, void *arg);
+#endif
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+static const struct ipod_clickwheel_hold_s g_hold =
+{
+  .state  = pp502x_hold_state,
+  .attach = pp502x_hold_attach,
+};
+#endif
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: pp502x_hold_state
+ *
+ * Description:
+ *   Return true while the hold switch is on, which pulls its pin low.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+static bool pp502x_hold_state(const struct ipod_clickwheel_hold_s *hold)
+{
+  return !pp502x_gpio_get(GPIO_HOLD);
+}
+
+/****************************************************************************
+ * Name: pp502x_hold_attach
+ *
+ * Description:
+ *   Attach and enable the interrupt of the hold switch on each change, or
+ *   disable and detach it if isr is NULL.
+ *
+ ****************************************************************************/
+
+static int pp502x_hold_attach(const struct ipod_clickwheel_hold_s *hold,
+                              xcpt_t isr, void *arg)
+{
+  int ret;
+
+  if (isr == NULL)
+    {
+      pp502x_gpio_disable_irq(GPIO_HOLD);
+    }
+
+  ret = pp502x_gpio_irq_attach(GPIO_HOLD, PP502X_GPIO_INTR_CHANGE, isr, arg);
+  if (ret >= 0 && isr != NULL)
+    {
+      pp502x_gpio_enable_irq(GPIO_HOLD);
+    }
+
+  return ret;
+}
+#endif
 
 /****************************************************************************
  * Name: pp502x_i2c_register
@@ -81,17 +153,23 @@ static void pp502x_i2c_register(int bus)
  *
  * Description:
  *   Called after the OS has initialized, before the init task starts.
- *   Registers the GPIO pins with the GPIO driver and the I2C bus as
- *   /dev/i2c0, each when its driver is enabled.
+ *   Registers the GPIO pins with the GPIO driver, the I2C bus as
+ *   /dev/i2c0 and the click wheel with the hold switch as /dev/kbd0, each
+ *   when its driver is enabled.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
 void board_late_initialize(void)
 {
-#ifdef CONFIG_DEV_GPIO
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+  struct ipod_clickwheel_lowerhalf_s *wheel;
+#endif
+#if defined(CONFIG_DEV_GPIO) || defined(CONFIG_PP502X_SERIAL_OPTO)
   int ret;
+#endif
 
+#ifdef CONFIG_DEV_GPIO
   ret = pp502x_dev_gpio_init();
   if (ret < 0)
     {
@@ -101,6 +179,19 @@ void board_late_initialize(void)
 
 #if defined(CONFIG_PP502X_I2C) && defined(CONFIG_I2C_DRIVER)
   pp502x_i2c_register(0);
+#endif
+
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+  pp502x_gpio_set_function(GPIO_HOLD, true);
+  pp502x_gpio_setdir(GPIO_HOLD, false);
+
+  wheel = pp502x_serial_opto_initialize();
+  ret   = wheel != NULL ?
+          ipod_clickwheel_register(wheel, &g_hold, "/dev/kbd0") : -ENODEV;
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register /dev/kbd0: %d\n", ret);
+    }
 #endif
 }
 #endif

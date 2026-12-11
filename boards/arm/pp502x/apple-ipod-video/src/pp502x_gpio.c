@@ -86,7 +86,11 @@ static struct pp502x_gpio_dev_s g_gpio_devs[] =
     .minor           = 1,
   },
   {
+#ifdef CONFIG_PP502X_SERIAL_OPTO
+    .gpio.gp_pintype = GPIO_INPUT_PIN,
+#else
     .gpio.gp_pintype = GPIO_INTERRUPT_PIN,
+#endif
     .pin             = GPIO_HOLD,
     .minor           = 2,
   },
