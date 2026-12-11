@@ -60,6 +60,7 @@ static int nxsched_suspend_handler(FAR void *cookie)
   FAR struct suspend_arg_s *arg = cookie;
   FAR struct tcb_s *tcb;
   irqstate_t flags;
+  bool switch_needed;
 
   flags = enter_critical_section();
   tcb = nxsched_get_tcb(arg->pid);
@@ -78,10 +79,17 @@ static int nxsched_suspend_handler(FAR void *cookie)
       atomic_and(&tcb->shared_flags, ~TCB_FLAG_CPU_LOCKED);
     }
 
-  nxsched_remove_readytorun(tcb);
+  switch_needed = nxsched_remove_readytorun(tcb);
 
   tcb->task_state = TSTATE_TASK_STOPPED;
   dq_addlast((FAR dq_entry_t *)tcb, &g_stoppedtasks);
+
+  /* Switch to the next task if the running task was removed */
+
+  if (switch_needed)
+    {
+      up_switch_context(this_task(), tcb);
+    }
 
   leave_critical_section(flags);
   return OK;
