@@ -151,11 +151,13 @@ const struct mountpt_operations g_fuse_operations =
   NULL,           /* write */
   fuse_seek,      /* seek */
   fuse_ioctl,     /* ioctl */
-  NULL,           /* mmap */
   fuse_truncate,  /* truncate */
   NULL,           /* poll */
   fuse_readv,     /* readv */
   fuse_writev,    /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  NULL,           /* mmap */
+#endif
   fuse_sync,      /* sync */
   fuse_dup,       /* dup */
   fuse_fstat,     /* fstat */

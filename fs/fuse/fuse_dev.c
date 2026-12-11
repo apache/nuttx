@@ -99,9 +99,8 @@ static const struct file_operations g_fuse_dev_fops =
   fuse_dev_write,  /* write */
   NULL,            /* seek */
   NULL,            /* ioctl */
-  NULL,            /* mmap */
   NULL,            /* truncate */
-  fuse_dev_poll    /* poll */
+  fuse_dev_poll,   /* poll */
 };
 
 static const struct fuse_transport_ops_s g_fuse_dev_transport =
