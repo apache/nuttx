@@ -511,11 +511,11 @@ static void btnet_hci_received(FAR struct bt_buf_s *buf, FAR void *context)
   frame      = buf->frame;
   buf->frame = NULL;
 
+  priv = (FAR struct btnet_driver_s *)context;
   netdev_lock(&priv->bd_dev.r_dev);
 
   /* Ignore the frame if the network is not up */
 
-  priv = (FAR struct btnet_driver_s *)context;
   if (!IFF_IS_RUNNING(priv->bd_dev.r_dev.d_flags))
     {
       wlwarn("WARNING: Dropped... Network is down\n");
