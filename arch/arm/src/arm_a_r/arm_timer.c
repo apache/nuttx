@@ -110,13 +110,6 @@ static inline void arm_timer_phy_enable(bool enable)
   UP_ISB();
 }
 
-static inline void arm_timer_phy_set_irq_mask(bool mask)
-{
-  CP15_MODIFY((uint32_t)mask << CNT_CTL_IMASK_BIT,
-              BIT(CNT_CTL_IMASK_BIT), ARM_TIMER_CTL);
-  UP_ISB();
-}
-
 static int arm_timer_interrupt(int irq, void *regs, void *arg)
 {
   struct oneshot_lowerhalf_s *priv = (struct oneshot_lowerhalf_s *)arg;
@@ -205,6 +198,45 @@ static DEFINE_PER_CPU_BMP(struct oneshot_lowerhalf_s,
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: arm_timer_get_relative
+ *
+ * Description:
+ *   Read the current CPU's timer value in counter units.
+ ****************************************************************************/
+
+uint32_t arm_timer_get_relative(void)
+{
+  return CP15_GET(ARM_TIMER_TVAL);
+}
+
+/****************************************************************************
+ * Name: arm_timer_irq_masked
+ *
+ * Description:
+ *   Return whether the current CPU's timer interrupt is masked.
+ ****************************************************************************/
+
+bool arm_timer_irq_masked(void)
+{
+  UP_ISB();
+  return (CP15_GET(ARM_TIMER_CTL) & BIT(CNT_CTL_IMASK_BIT)) != 0;
+}
+
+/****************************************************************************
+ * Name: arm_timer_phy_set_irq_mask
+ *
+ * Description:
+ *   Mask or unmask the current CPU's timer without changing its deadline.
+ ****************************************************************************/
+
+void arm_timer_phy_set_irq_mask(bool mask)
+{
+  CP15_MODIFY((uint32_t)mask << CNT_CTL_IMASK_BIT,
+              BIT(CNT_CTL_IMASK_BIT), ARM_TIMER_CTL);
+  UP_ISB();
+}
 
 struct oneshot_lowerhalf_s *arm_timer_initialize(unsigned int freq)
 {
