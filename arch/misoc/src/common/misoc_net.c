@@ -359,7 +359,7 @@ static void misoc_net_receive(struct misoc_net_driver_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-       pkt_input(&priv->misoc_net_dev);
+      pkt_input(&priv->misoc_net_dev);
 #endif
 
       /* We only accept IP packets of the configured type and ARP packets */
@@ -567,7 +567,7 @@ static int misoc_net_interrupt(int irq, void *context, void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->misoc_net_txtimeout);
+      wd_cancel(&priv->misoc_net_txtimeout);
     }
 
   /* Schedule to perform the interrupt processing on the worker thread. */

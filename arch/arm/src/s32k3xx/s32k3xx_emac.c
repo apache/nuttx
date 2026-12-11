@@ -1336,10 +1336,10 @@ static int s32k3xx_recvframe(struct s32k3xx_driver_s *priv)
                * next frame.
                */
 
-            nwarn("WARNING: DROPPED RX descriptor errors: "
-                "%08" PRIx32 "\n",
-                rxdesc->des3);
-            s32k3xx_freesegment(priv, rxcurr, 1);
+              nwarn("WARNING: DROPPED RX descriptor errors: "
+                  "%08" PRIx32 "\n",
+                  rxdesc->des3);
+              s32k3xx_freesegment(priv, rxcurr, 1);
             }
         }
       else
@@ -1404,7 +1404,7 @@ static void s32k3xx_receive(struct s32k3xx_driver_s *priv)
        * tap
        */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -2403,6 +2403,7 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -2434,6 +2435,7 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k3xx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }

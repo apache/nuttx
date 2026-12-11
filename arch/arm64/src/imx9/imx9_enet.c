@@ -1797,6 +1797,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1806,6 +1807,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           if (priv->cur_phy && priv->cur_phy->clause == 45 &&
               MII_MSR == req->reg_num)
             {
@@ -1823,6 +1825,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx9_writemii(priv, req->reg_num, req->val_in);
         }
         break;
@@ -1927,8 +1930,8 @@ static void imx9_initmii(struct imx9_driver_s *priv)
   imx9_get_rootclock(CCM_WAKEUP_AXI_CLK_ROOT, &freq);
   if (!freq)
     {
-       nerr("Root clock is zero\n");
-       return;
+      nerr("Root clock is zero\n");
+      return;
     }
 
   /* MII clock frequency must be <= 2,5 MHz

@@ -727,7 +727,7 @@ static int ez80emac_miiconfigure(FAR struct ez80emac_driver_s *priv)
       phyval = ez80emac_miiread(priv, MII_MSR);
       if ((phyval & (MII_MSR_ANEGCOMPLETE | MII_MSR_LINKSTATUS)) != 0)
         {
-           break;
+          break;
         }
 
       up_mdelay(10);
@@ -801,7 +801,7 @@ static int ez80emac_miiconfigure(FAR struct ez80emac_driver_s *priv)
       regval = ez80emac_miiread(priv, MII_MSR);
       if ((regval & (MII_MSR_ANEGCOMPLETE | MII_MSR_LINKSTATUS)) != 0)
         {
-           break;
+          break;
         }
 
       up_mdelay(50);
@@ -1601,7 +1601,7 @@ static int ez80emac_txinterrupt(int irq, FAR void *context, FAR void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->txtimeout);
+      wd_cancel(&priv->txtimeout);
     }
 
   /* Schedule to perform the Tx interrupt processing on the worker thread. */
@@ -2538,11 +2538,11 @@ int z80_multicastfilter(FAR struct net_driver_s *dev, FAR uint8_t *mac,
   regval = inp(EZ80_EMAC_HTBL_0 + ndx);
   if (enable)
     {
-       regval |= (1 << bit);
+      regval |= (1 << bit);
     }
   else
     {
-       regval &= ~(1 << bit);
+      regval &= ~(1 << bit);
     }
 
   outp(EZ80_EMAC_HTBL_0 + ndx, regval);

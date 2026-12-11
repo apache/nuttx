@@ -562,7 +562,7 @@ static void write16(const uint8_t *ptr, int len)
 
   for (; len > 0; len -= sizeof(uint16_t))
     {
-       DM9X_DATA = *ptr16++;
+      DM9X_DATA = *ptr16++;
     }
 }
 
@@ -1203,7 +1203,7 @@ static int dm9x_interrupt(int irq, FAR void *context, FAR void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->dm_txtimeout);
+      wd_cancel(&priv->dm_txtimeout);
     }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
@@ -1671,7 +1671,9 @@ static void dm9x_bringup(FAR struct dm9x_driver_s *priv)
   putreg(DM9X_TXC, 0x00);         /* Clear TX Polling */
   putreg(DM9X_BPTHRES, 0x3f);     /* Less 3kb, 600us */
   putreg(DM9X_SMODEC, 0x00);      /* Special mode */
-                                  /* Clear TX status */
+
+  /* Clear TX status */
+
   putreg(DM9X_NETS, DM9X_NETS_WAKEST | DM9X_NETS_TX1END | DM9X_NETS_TX2END);
   putreg(DM9X_ISR, DM9X_INT_ALL); /* Clear interrupt status */
 

@@ -1653,7 +1653,7 @@ static void gd32_receive(struct gd32_enet_mac_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -2033,7 +2033,7 @@ static int gd32_interrupt(int irq, void *context, void *arg)
            * expiration and the deferred interrupt processing.
            */
 
-           wd_cancel(&priv->txtimeout);
+          wd_cancel(&priv->txtimeout);
         }
 
       /* Schedule to perform the interrupt processing on the worker thread. */
@@ -2795,6 +2795,7 @@ static int gd32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = CONFIG_GD32F4_PHY_ADDR;
           ret = OK;
         }
@@ -2804,6 +2805,7 @@ static int gd32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = gd32_phy_read(req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -2812,6 +2814,7 @@ static int gd32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = gd32_phy_write(req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -3185,7 +3188,7 @@ static int gd32_phy_init(struct gd32_enet_mac_s *priv)
   ret = gd32_phy_write(CONFIG_GD32F4_PHY_ADDR, MII_MCR, phyval);
   if (ret < 0)
     {
-     nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
+      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
       return ret;
     }
 
