@@ -56,10 +56,12 @@ struct cpu_call_cookie_s
   sem_t  sem;
   int    error;
 #if CONFIG_CPU_CALL_POOL_COUNT > 0
-  /* Use prealloc cpu_call cookie */
+  /* Use prealloc cpu_call cookie.  Each target CPU queues its own ack:
+   * one node can be in the source CPU queue only once.
+   */
 
   int    cpu;
-  struct cpu_call_data_s ack;
+  struct cpu_call_data_s ack[CONFIG_NCPUS];
 #endif
 };
 
@@ -163,13 +165,20 @@ static inline_function void
 nxsched_cpu_call_cookie_init(FAR struct cpu_call_cookie_s *c,
                              nxsched_cpu_call_t func, FAR void *arg)
 {
+#if CONFIG_CPU_CALL_POOL_COUNT > 0
+  int i;
+#endif
+
   nxsched_cpu_call_init(&c->req, func, arg);
   nxsem_init(&c->sem, 0, 0);
   c->req.cookie = c;
   c->error = 0;
 #if CONFIG_CPU_CALL_POOL_COUNT > 0
   c->cpu = this_cpu();
-  nxsched_cpu_call_init(&c->ack, nxsched_cpu_call_ack_cb, c);
+  for (i = 0; i < CONFIG_NCPUS; i++)
+    {
+      nxsched_cpu_call_init(&c->ack[i], nxsched_cpu_call_ack_cb, c);
+    }
 #endif
 }
 
@@ -233,7 +242,7 @@ int nxsched_cpu_call_handler(int irq, FAR void *context,
            */
 
 #if CONFIG_CPU_CALL_POOL_COUNT > 0
-          sq_addlast(&cookie->ack.node[cookie->cpu],
+          sq_addlast(&cookie->ack[cpu].node[cookie->cpu],
                      &g_cpu_call_queue[cookie->cpu]);
           up_send_cpu_call(1 << cookie->cpu);
 #else
