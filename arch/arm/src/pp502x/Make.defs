@@ -54,3 +54,7 @@ endif
 ifeq ($(CONFIG_PP502X_ONESHOT),y)
 CHIP_CSRCS += pp502x_oneshot.c
 endif
+
+ifeq ($(CONFIG_PP502X_SERIAL_OPTO),y)
+CHIP_CSRCS += pp502x_serial_opto.c
+endif

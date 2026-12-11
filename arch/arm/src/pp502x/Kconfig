@@ -81,3 +81,15 @@ config PP502X_ONESHOT
 		counts microseconds and the longest delay is 0x1fffffff
 		microseconds, about 537 seconds.  The current count is a 32-bit
 		microsecond counter, which wraps after about 71 minutes.
+
+config PP502X_SERIAL_OPTO
+	bool "Serial opto port"
+	default n
+	select INPUT
+	select INPUT_IPOD_CLICKWHEEL
+	select SCHED_HPWORK
+	---help---
+		Build the driver of the serial opto port, which receives 32-bit
+		words on a clock from the sender.  It is the lower half of the
+		iPod click wheel driver.  The board gives the two pins of a
+		transfer to the sender in board.h.
