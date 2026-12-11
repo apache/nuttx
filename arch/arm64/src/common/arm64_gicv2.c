@@ -975,6 +975,10 @@ static void arm_gic_initialize(void)
    */
 
   putreg32(icddcr, GIC_ICDDCR);
+
+#ifdef CONFIG_BMP
+  DEBUGVERIFY(irq_attach(GIC_CPU_CALL, nxsched_cpu_call_handler, NULL));
+#endif
 }
 
 /****************************************************************************
@@ -1341,17 +1345,16 @@ void arm64_gic_secondary_init(void)
 
   arm_gic_initialize();
 }
+#endif /* CONFIG_SMP */
+
+#ifndef CONFIG_UP
 
 /****************************************************************************
  * Name: up_trigger_irq
  *
  * Description:
- *   Perform a Software Generated Interrupt (SGI).  If CONFIG_SMP is
- *   selected, then the SGI is sent to all CPUs specified in the CPU set.
- *   That set may include the current CPU.
- *
- *   If CONFIG_SMP is not selected, the cpuset is ignored and SGI is sent
- *   only to the current CPU.
+ *   Perform a Software Generated Interrupt (SGI).  The SGI is sent to all
+ *   CPUs specified in the CPU set.  That set may include the current CPU.
  *
  * Input Parameters:
  *   irq    - The SGI interrupt ID (0-15)
@@ -1368,13 +1371,8 @@ void up_trigger_irq(int irq, cpu_set_t cpuset)
 
   if (irq >= 0 && irq <= GIC_IRQ_SGI15)
     {
-#ifdef CONFIG_SMP
       regval = GIC_ICDSGIR_INTID(irq) | GIC_ICDSGIR_CPUTARGET(cpuset) |
                GIC_ICDSGIR_TGTFILTER_LIST;
-#else
-      regval = GIC_ICDSGIR_INTID(irq) | GIC_ICDSGIR_CPUTARGET(0) |
-               GIC_ICDSGIR_TGTFILTER_THIS;
-#endif
 
 #if defined(CONFIG_ARCH_TRUSTZONE_SECURE)
       if (irq >= GIC_IRQ_SGI0 && irq <= GIC_IRQ_SGI7)
@@ -1405,7 +1403,7 @@ void up_trigger_irq(int irq, cpu_set_t cpuset)
     }
 }
 
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */
 
 /****************************************************************************
  * Name: up_get_legacy_irq
