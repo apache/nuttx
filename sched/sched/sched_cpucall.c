@@ -357,7 +357,7 @@ int nxsched_cpu_call(cpu_set_t cpuset, nxsched_cpu_call_t func,
 
   if (ret < 0)
     {
-      nxsem_destroy(&c->sem);
+      nxsched_cpu_call_cookie_free(c);
       return ret;
     }
 
