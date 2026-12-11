@@ -82,53 +82,59 @@
  * Private Types
  ****************************************************************************/
 
+/* The resources are packed, so a vdev that follows an odd sized group
+ * lands unaligned; libmetal then reads its notifyid and config fields
+ * as plain integers.  Reserve the alignment on every vdev, and 16 bytes
+ * for the vrings, as vring_desc_t requires.
+ */
+
 struct aligned_data(8) sim_rptun_rsc_s
 {
   struct resource_table        hdr;
   uint32_t                     offset[SIM_RPTUN_RSC_NUM];
-  struct fw_rsc_vdev           rng0;
+  struct fw_rsc_vdev           rng0 aligned_data(8);
   struct fw_rsc_vdev_vring     rng0_vring;
   struct fw_rsc_carveout       rng0_carveout;
   char                         rng0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           rng1;
+  struct fw_rsc_vdev           rng1 aligned_data(8);
   struct fw_rsc_vdev_vring     rng1_vring;
   struct fw_rsc_carveout       rng1_carveout;
   char                         rng1_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           rpmsg0;
+  struct fw_rsc_vdev           rpmsg0 aligned_data(8);
   struct fw_rsc_vdev_vring     rpmsg0_vring0;
   struct fw_rsc_vdev_vring     rpmsg0_vring1;
   struct fw_rsc_config         rpmsg0_config;
   struct fw_rsc_carveout       rpmsg0_carveout;
   char                         rpmsg0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           serial0;
+  struct fw_rsc_vdev           serial0 aligned_data(8);
   struct fw_rsc_vdev_vring     serial0_vring0;
   struct fw_rsc_vdev_vring     serial0_vring1;
   struct vhost_serial_config_s serial0_config;
   struct fw_rsc_carveout       serial0_carveout;
   char                         serial0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           ping0;
+  struct fw_rsc_vdev           ping0 aligned_data(8);
   struct fw_rsc_vdev_vring     ping0_vring0;
   struct fw_rsc_vdev_vring     ping0_vring1;
   struct virtio_ping_config_s  ping0_config;
   struct fw_rsc_carveout       ping0_carveout;
   char                         ping0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           blk0;
+  struct fw_rsc_vdev           blk0 aligned_data(8);
   struct fw_rsc_vdev_vring     blk0_vring;
   struct vhost_blk_config_s    blk0_config;
   struct fw_rsc_carveout       blk0_carveout;
   char                         blk0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           gpio0;
+  struct fw_rsc_vdev           gpio0 aligned_data(8);
   struct fw_rsc_vdev_vring     gpio0_vring0;
   struct fw_rsc_vdev_vring     gpio0_vring1;
   struct vhost_gpio_config_s   gpio0_config;
   struct fw_rsc_carveout       gpio0_carveout;
   char                         gpio0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           i2c0;
+  struct fw_rsc_vdev           i2c0 aligned_data(8);
   struct fw_rsc_vdev_vring     i2c0_vring;
   struct vhost_i2c_config_s    i2c0_config;
   struct fw_rsc_carveout       i2c0_carveout;
   char                         i2c0_shm[SIM_RPTUN_SHMEM_SIZE];
-  struct fw_rsc_vdev           spi0;
+  struct fw_rsc_vdev           spi0 aligned_data(8);
   struct fw_rsc_vdev_vring     spi0_vring;
   struct vhost_spi_config_s    spi0_config;
   struct fw_rsc_carveout       spi0_carveout;
@@ -219,7 +225,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->rng0.num_of_vrings         = 1;
       rsc->rng0.reserved[0]           = VIRTIO_DEV_DRIVER;
       rsc->rng0.reserved[1]           = 0;
-      rsc->rng0_vring.align           = 8;
+      rsc->rng0_vring.align           = 16;
       rsc->rng0_vring.num             = 8;
       rsc->rng0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
       rsc->rng0_vring.da              = 0;
@@ -247,7 +253,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->rng1.num_of_vrings         = 1;
       rsc->rng1.reserved[0]           = VIRTIO_DEV_DRIVER;
       rsc->rng1.reserved[1]           = 0;
-      rsc->rng1_vring.align           = 8;
+      rsc->rng1_vring.align           = 16;
       rsc->rng1_vring.num             = 8;
       rsc->rng1_vring.notifyid        = RSC_NOTIFY_ID_ANY;
       rsc->rng1_vring.da              = 0;
@@ -278,11 +284,11 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->rpmsg0.num_of_vrings       = 2;
       rsc->rpmsg0.reserved[0]         = VIRTIO_DEV_DRIVER;
       rsc->rpmsg0.reserved[1]         = 0;
-      rsc->rpmsg0_vring0.align        = 8;
+      rsc->rpmsg0_vring0.align        = 16;
       rsc->rpmsg0_vring0.num          = 8;
       rsc->rpmsg0_vring0.notifyid     = RSC_NOTIFY_ID_ANY;
       rsc->rpmsg0_vring0.da           = 0;
-      rsc->rpmsg0_vring1.align        = 8;
+      rsc->rpmsg0_vring1.align        = 16;
       rsc->rpmsg0_vring1.num          = 8;
       rsc->rpmsg0_vring1.notifyid     = RSC_NOTIFY_ID_ANY;
       rsc->rpmsg0_vring1.da           = 0;
@@ -316,11 +322,11 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->serial0.num_of_vrings   = 2;
       rsc->serial0.reserved[0]     = VIRTIO_DEV_DRIVER;
       rsc->serial0.reserved[1]     = 0;
-      rsc->serial0_vring0.align    = 8;
+      rsc->serial0_vring0.align    = 16;
       rsc->serial0_vring0.num      = 8;
       rsc->serial0_vring0.notifyid = RSC_NOTIFY_ID_ANY;
       rsc->serial0_vring0.da       = 0;
-      rsc->serial0_vring1.align    = 8;
+      rsc->serial0_vring1.align    = 16;
       rsc->serial0_vring1.num      = 8;
       rsc->serial0_vring1.notifyid = RSC_NOTIFY_ID_ANY;
       rsc->serial0_vring1.da       = 0;
@@ -351,11 +357,11 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->ping0.num_of_vrings        = VIRTIO_PING_VQ_NUM;
       rsc->ping0.reserved[0]          = VIRTIO_DEV_DRIVER;
       rsc->ping0.reserved[1]          = 0;
-      rsc->ping0_vring0.align         = 8;
+      rsc->ping0_vring0.align         = 16;
       rsc->ping0_vring0.num           = 8;
       rsc->ping0_vring0.notifyid      = RSC_NOTIFY_ID_ANY;
       rsc->ping0_vring0.da            = 0;
-      rsc->ping0_vring1.align         = 8;
+      rsc->ping0_vring1.align         = 16;
       rsc->ping0_vring1.num           = 8;
       rsc->ping0_vring1.notifyid      = RSC_NOTIFY_ID_ANY;
       rsc->ping0_vring1.da            = 0;
@@ -388,7 +394,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->blk0.num_of_vrings         = 1;
       rsc->blk0.reserved[0]           = VIRTIO_DEV_DRIVER;
       rsc->blk0.reserved[1]           = 0;
-      rsc->blk0_vring.align           = 8;
+      rsc->blk0_vring.align           = 16;
       rsc->blk0_vring.num             = 8;
       rsc->blk0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
       rsc->blk0_vring.da              = 0;
@@ -419,7 +425,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
                                         sizeof(struct vhost_gpio_config_s);
       rsc->gpio0.reserved[0]          = VIRTIO_DEV_DRIVER;
       rsc->gpio0.reserved[1]          = 0;
-      rsc->gpio0_vring0.align         = 8;
+      rsc->gpio0_vring0.align         = 16;
       rsc->gpio0_vring0.num           = 8;
       rsc->gpio0_vring0.notifyid      = RSC_NOTIFY_ID_ANY;
       rsc->gpio0_vring0.da            = 0;
@@ -428,7 +434,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
        */
 
       rsc->gpio0.num_of_vrings        = 2;
-      rsc->gpio0_vring1.align         = 8;
+      rsc->gpio0_vring1.align         = 16;
       rsc->gpio0_vring1.num           = 8;
       rsc->gpio0_vring1.notifyid      = RSC_NOTIFY_ID_ANY;
       rsc->gpio0_vring1.da            = 0;
@@ -462,7 +468,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->i2c0.num_of_vrings         = 1;
       rsc->i2c0.reserved[0]           = VIRTIO_DEV_DRIVER;
       rsc->i2c0.reserved[1]           = 0;
-      rsc->i2c0_vring.align           = 8;
+      rsc->i2c0_vring.align           = 16;
       rsc->i2c0_vring.num             = 8;
       rsc->i2c0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
       rsc->i2c0_vring.da              = 0;
@@ -491,7 +497,7 @@ sim_rptun_get_resource(struct rptun_dev_s *dev)
       rsc->spi0.num_of_vrings         = 1;
       rsc->spi0.reserved[0]           = VIRTIO_DEV_DRIVER;
       rsc->spi0.reserved[1]           = 0;
-      rsc->spi0_vring.align           = 8;
+      rsc->spi0_vring.align           = 16;
       rsc->spi0_vring.num             = 8;
       rsc->spi0_vring.notifyid        = RSC_NOTIFY_ID_ANY;
       rsc->spi0_vring.da              = 0;
