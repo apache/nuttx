@@ -457,7 +457,6 @@ void mpu_modify_region(unsigned int region, uintptr_t base, size_t size,
 
   /* Select the region size and the sub-region map */
 
-  l2size = mpu_log2regionceil(size);
   subregions = mpu_subregion(base, size, l2size);
 
   /* Configure the Region */
