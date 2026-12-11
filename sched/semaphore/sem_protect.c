@@ -76,7 +76,7 @@ int nxsem_protect_wait(FAR sem_t *sem)
         }
 
       sem->saved = rtcb->sched_priority;
-      rtcb->sched_priority = sem->ceiling;
+      nxsched_readylist_setprio(rtcb, sem->ceiling);
     }
 
   return OK;
@@ -88,9 +88,15 @@ int nxsem_protect_wait(FAR sem_t *sem)
  * Description:
  *   Restore the priority that the holder had before it took the
  *   PTHREAD_PRIO_PROTECT semaphore.  POSIX does not let the thread move
- *   to the tail of the scheduling queue of its priority here, so set the
- *   priority to the saved priority plus one first, then write the saved
- *   priority back without requeueing the thread.
+ *   to the tail of the scheduling queue of its priority here.
+ *
+ *   If the scheduler is locked (as in nxsem_post()), move every ready
+ *   task of a higher priority than the saved priority to the pending
+ *   list, then write the saved priority back without requeueing the
+ *   thread.  The pending tasks run when the scheduler is unlocked.
+ *
+ *   Otherwise, set the priority to the saved priority plus one first,
+ *   then write the saved priority back without requeueing the thread.
  *
  * Input Parameters:
  *   sem - Semaphore descriptor.
@@ -107,6 +113,34 @@ void nxsem_protect_post(FAR sem_t *sem)
 {
   if (sem->saved > 0)
     {
+#ifndef CONFIG_SMP
+      FAR struct tcb_s *rtcb = this_task();
+      FAR struct tcb_s *next;
+
+      if (nxsched_islocked_tcb(rtcb))
+        {
+          /* No context switch can occur, so the thread stays at the head
+           * of the ready-to-run list.  Every ready task above the saved
+           * priority must leave the list before the priority goes down,
+           * else it stays behind a lower priority thread.
+           */
+
+          while ((next = rtcb->flink) != NULL &&
+                 next->sched_priority > sem->saved)
+            {
+              nxsched_remove_readytorun(next);
+              nxsched_add_prioritized(next, list_pendingtasks());
+              next->task_state = TSTATE_TASK_PENDING;
+            }
+
+          /* Restore original priority but keep queue position */
+
+          nxsched_readylist_setprio(rtcb, sem->saved);
+          sem->saved = 0;
+          return;
+        }
+#endif
+
       if (sem->saved < SCHED_PRIORITY_MAX)
         {
           /* Temporary priority boost to trigger scheduler re-evaluation
@@ -117,7 +151,7 @@ void nxsem_protect_post(FAR sem_t *sem)
 
           /* Restore original priority but keep queue position */
 
-          this_task()->sched_priority = sem->saved;
+          nxsched_readylist_setprio(this_task(), sem->saved);
         }
       else
         {

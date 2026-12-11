@@ -152,8 +152,9 @@ Functions
                required, argv may be NULL.
 
   :return: the non-zero task ID of the new task or ERROR if memory is
-           insufficient or the task cannot be created
-           (```errno`` <#ErrnoAccess>`__ is not set).
+           insufficient, the priority is not in the range
+           ``SCHED_PRIORITY_MIN`` to ``SCHED_PRIORITY_MAX``, or the task
+           cannot be created (```errno`` <#ErrnoAccess>`__ is not set).
 
   **Defined in:** ``sched.h``
 

@@ -137,6 +137,12 @@ bool nxsched_merge_pending(void)
               ptcb->task_state  = TSTATE_TASK_READYTORUN;
             }
 
+#ifdef CONFIG_SCHED_READYLIST_INDEX
+          /* ptcb went just before the first lower priority TCB */
+
+          nxsched_readylist_mark(ptcb);
+#endif
+
           /* Set up for the next time through */
 
           rtcb = ptcb;
@@ -146,6 +152,10 @@ bool nxsched_merge_pending(void)
 
       list_pendingtasks()->head = NULL;
       list_pendingtasks()->tail = NULL;
+
+#ifdef CONFIG_SCHED_READYLIST_INDEX
+      nxsched_readylist_verify();
+#endif
     }
 
   return ret;

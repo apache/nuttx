@@ -1145,6 +1145,21 @@ config SCHED_IRQMONITOR_PROCFS
 		this if monitoring is consumed entirely in-kernel (panic on
 		latency threshold, tracing, DFX) and procfs is not mounted.
 
+config SCHED_READYLIST_INDEX
+	bool "Constant-time ready-to-run list insertion"
+	default n
+	depends on !SMP
+	---help---
+		Keep an index beside the ready-to-run list: the last ready task at
+		each priority, and a bitmap of the priorities that have a ready
+		task.  A task is then inserted after the last task at the nearest
+		priority at or above its own, found with a bitmap search, instead
+		of with a walk of the list.  The time spent with interrupts
+		disabled no longer depends on the number of ready tasks.  The order
+		of the list does not change.  It costs one pointer per priority
+		plus 36 bytes of RAM (40 where a long has 64 bits), for each CPU
+		in a BMP build.
+
 config SCHED_CRITMONITOR
 	bool "Enable Critical Section monitoring"
 	default n

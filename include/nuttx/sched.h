@@ -686,6 +686,12 @@ struct tcb_s
   /* Task Management Fields *************************************************/
 
   pid_t    pid;                          /* This is the ID of the thread    */
+
+  /* Do not write sched_priority of a task in the ready-to-run list
+   * directly: use nxsched_set_priority(), or nxsched_readylist_setprio()
+   * for the running task.  CONFIG_SCHED_READYLIST_INDEX depends on it.
+   */
+
   uint8_t  sched_priority;               /* Current priority of the thread  */
   uint8_t  init_priority;                /* Initial priority of the thread  */
   uint16_t flags;                        /* Misc. general status flags      */

@@ -75,6 +75,10 @@ else()
   list(APPEND SRCS sched_reprioritizertr.c sched_mergepending.c)
 endif()
 
+if(CONFIG_SCHED_READYLIST_INDEX)
+  list(APPEND SRCS sched_readylist.c)
+endif()
+
 if(CONFIG_SIG_SIGSTOP_ACTION)
   list(APPEND SRCS sched_suspend.c)
 endif()

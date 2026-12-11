@@ -444,6 +444,9 @@ static void idle_task_initialize(void)
       per_cpu_var_smp(g_assignedtasks, i) = tcb;
 #else
       dq_addfirst((FAR dq_entry_t *)tcb, TLIST_HEAD(tcb));
+#  ifdef CONFIG_SCHED_READYLIST_INDEX
+      nxsched_readylist_mark(tcb);
+#  endif
 #endif
 
       /* Mark the idle task as the running task */
