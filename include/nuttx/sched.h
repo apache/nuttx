@@ -119,7 +119,7 @@
 
 #define TCB_FLAG_POLICY_SHIFT      (0)                           /* Bits 0-1: Scheduling policy */
 #define TCB_FLAG_POLICY_MASK       (3U << TCB_FLAG_POLICY_SHIFT)
- #  define TCB_FLAG_SCHED_FIFO      (0U << TCB_FLAG_POLICY_SHIFT)  /* FIFO scheding policy */
+#  define TCB_FLAG_SCHED_FIFO      (0U << TCB_FLAG_POLICY_SHIFT)  /* FIFO scheding policy */
 #  define TCB_FLAG_SCHED_RR        (1U << TCB_FLAG_POLICY_SHIFT)  /* Round robin scheding policy */
 #  define TCB_FLAG_SCHED_SPORADIC  (2U << TCB_FLAG_POLICY_SHIFT)  /* Sporadic scheding policy */
 #  define TCB_FLAG_SCHED_OTHER     (3U << TCB_FLAG_POLICY_SHIFT)  /* Other scheduling policy */
