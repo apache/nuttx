@@ -24,6 +24,37 @@ Implementers of SDIO lower-half drivers should refer to the
 :doc:`SDIO Driver Documentation <sdio>` for details on R2/CSD response
 handling and correctly implementing the lower-half interface.
 
+SDHCI host controllers
+======================
+
+A controller that implements the SD Host Controller Standard Specification
+has its own register set, and a card on one is still driven by the
+``mmcsd_sdio.c`` upper half.  ``CONFIG_MMCSD_SDHCI`` adds
+``drivers/mmcsd/mmcsd_sdhci.c``, a lower half that speaks those registers
+and hands back a ``struct sdio_dev_s``:
+
+.. code-block:: c
+
+   FAR struct sdio_dev_s *sdhci = sdhci_initialize(base, irq);
+
+   mmcsd_slotinitialize(0, sdhci);     /* becomes /dev/mmcsd0 */
+
+``base`` is the MMIO window of the controller and ``irq`` its interrupt.
+Both the 8-bit (V1/V2) and the 10-bit (V3+) divided clock modes are handled,
+selected from the host version register, and the bus width is negotiated from
+the capabilities the controller reports.
+
+Data moves by programmed I/O by default.  ``CONFIG_MMCSD_SDHCI_SDMA`` switches to
+single operation DMA instead, where the controller walks the buffer itself
+once the transfer mode register says so; the driver then only keeps the SDMA
+system address and the block count current.
+
+On a PCI bus the controller is found rather than placed by board logic.
+``CONFIG_PCI_SDHCI`` adds ``drivers/pci/pci_sdhci.c``, which matches class
+``0x080500`` (System SDHCI), enables bus mastering, and registers the slot
+with the base address and interrupt it read from configuration space.  The
+QEMU ``sdhci-pci`` device is an example of such a controller.
+
 Registering a card slot
 =======================
 

@@ -223,4 +223,28 @@ config MMCSD_CHECK_READY_STATUS_WITHOUT_SLEEP
 
 endif
 
+config MMCSD_SDHCI
+	bool "Standard SDHCI lower-half driver"
+	default n
+	select ARCH_HAVE_SDIO
+	select MMCSD_SDIO
+	select SDIO_BLOCKSETUP
+	---help---
+		Enable the generic SDHCI lower-half driver that conforms to the
+		SD Host Controller Standard Specification.  This driver operates
+		standard SDHCI registers and is suitable for QEMU sdhci-pci and
+		other controllers that implement the standard register map.
+
+config MMCSD_SDHCI_SDMA
+	bool "SDHCI SDMA data transfer"
+	default n
+	depends on MMCSD_SDHCI
+	select SDIO_DMA
+	---help---
+		Use SDMA (Single Operation DMA) for data transfer instead of
+		PIO.  The controller moves data between the card and system
+		memory autonomously; the CPU only handles DMA boundary and
+		transfer-complete interrupts.  When disabled, PIO mode is
+		used with BRR/BWR interrupts for byte-level data movement.
+
 endif # MMCSD
