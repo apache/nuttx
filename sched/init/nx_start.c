@@ -82,6 +82,17 @@
 
 #define SCHED_ALL_CPUS           ((1 << CPU_SETSIZE) - 1)
 
+/* The per-CPU instance of v for CPU index i.  In BMP each CPU runs
+ * nx_start() for its own kernel and CPU_SETSIZE is 1, so index 0 is the
+ * instance of this CPU, not the one of CPU 0.
+ */
+
+#ifdef CONFIG_BMP
+#  define nx_cpu_var(v, i)       this_cpu_var(v)
+#else
+#  define nx_cpu_var(v, i)       per_cpu_var_smp(v, i)
+#endif
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -374,10 +385,15 @@ static void idle_task_initialize(void)
   FAR struct tcb_s *tcb;
   int i;
 
+#ifdef CONFIG_BMP
+  memset(&this_cpu_var(g_idletcb), 0, sizeof(struct tcb_s));
+#else
   memset(&g_idletcb, 0, sizeof(g_idletcb));
+#endif
+
   for (i = 0; i < CPU_SETSIZE; i++)
     {
-      tcb = &per_cpu_var_smp(g_idletcb, i);
+      tcb = &nx_cpu_var(g_idletcb, i);
 
       /* Initialize a TCB for this thread of execution.  NOTE:  The default
        * value for most components of the g_idletcb are zero.  The entire
@@ -455,13 +471,13 @@ static void idle_task_initialize(void)
 
       /* Mark the idle task as the running task */
 
-      per_cpu_var_smp(g_running_tasks, i) = tcb;
+      nx_cpu_var(g_running_tasks, i) = tcb;
 
       if (i == 0)
         {
           /* Init idle task to percpu reg */
 
-          up_update_task(&per_cpu_var_smp(g_idletcb, 0));
+          up_update_task(&nx_cpu_var(g_idletcb, 0));
         }
     }
 }
@@ -484,7 +500,7 @@ static void idle_group_initialize(void)
 
   for (i = 0; i < CPU_SETSIZE; i++)
     {
-      tcb = &per_cpu_var_smp(g_idletcb, i);
+      tcb = &nx_cpu_var(g_idletcb, i);
 
       hashndx = PIDHASH(i);
       g_pidhash[hashndx] = tcb;
@@ -767,7 +783,7 @@ void nx_start(void)
 
   /* Announce that the CPU0 IDLE task has started */
 
-  sched_note_start(&per_cpu_var_smp(g_idletcb, 0));
+  sched_note_start(&nx_cpu_var(g_idletcb, 0));
 
   /* Initialize stdio for the IDLE task of each CPU */
 
