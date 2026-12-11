@@ -185,8 +185,11 @@ static void psock_writebuffer_notify(FAR struct tcp_conn_s *conn)
  *   TCP_MAXRTX.
  *
  * Input Parameters:
- *   conn     The connection structure of the write buffer
- *   wrb      The write buffer to send again
+ *   conn        The connection structure of the write buffer
+ *   wrb         The write buffer to send again
+ *   update_nrtx Count the retransmission.  Only a retransmission timeout
+ *               counts: a fast or SACK retransmission is a recovery step,
+ *               not a sign of a failing connection.
  *
  * Returned Value:
  *   None
@@ -194,11 +197,11 @@ static void psock_writebuffer_notify(FAR struct tcp_conn_s *conn)
  ****************************************************************************/
 
 static void rewind_segment(FAR struct tcp_conn_s *conn,
-                           FAR struct tcp_wrbuffer_s *wrb)
+                           FAR struct tcp_wrbuffer_s *wrb, bool update_nrtx)
 {
   uint16_t sent;
 
-  if (TCP_WBNRTX(wrb) < UINT8_MAX)
+  if (update_nrtx && TCP_WBNRTX(wrb) < UINT8_MAX)
     {
       TCP_WBNRTX(wrb)++;
     }
@@ -231,8 +234,9 @@ static void rewind_segment(FAR struct tcp_conn_s *conn,
  *   write_q, so that it is sent again.
  *
  * Input Parameters:
- *   conn     The connection structure of the write buffer
- *   wrb      The write buffer to send again
+ *   conn        The connection structure of the write buffer
+ *   wrb         The write buffer to send again
+ *   update_nrtx Count the retransmission, see rewind_segment()
  *
  * Returned Value:
  *   None
@@ -240,9 +244,10 @@ static void rewind_segment(FAR struct tcp_conn_s *conn,
  ****************************************************************************/
 
 static void retransmit_segment(FAR struct tcp_conn_s *conn,
-                               FAR struct tcp_wrbuffer_s *wrb)
+                               FAR struct tcp_wrbuffer_s *wrb,
+                               bool update_nrtx)
 {
-  rewind_segment(conn, wrb);
+  rewind_segment(conn, wrb, update_nrtx);
 
   /* Insert the write buffer into the write_q (in sequence
    * number order).  The retransmission will occur below
@@ -252,6 +257,12 @@ static void retransmit_segment(FAR struct tcp_conn_s *conn,
 
   ninfo("REXMIT: Moving wrb=%p nrtx=%u\n",
         wrb, TCP_WBNRTX(wrb));
+
+#if defined(CONFIG_NET_TCP_FAST_RETRANSMIT) && !defined(CONFIG_NET_TCP_CC_NEWRENO)
+  /* Count the duplicate ACKs of the retransmitted segment from zero */
+
+  TCP_WBNACK(wrb) = 0;
+#endif
 
   psock_insert_segment(wrb, &conn->write_q);
 }
@@ -325,99 +336,6 @@ static inline void psock_lost_connection(FAR struct tcp_conn_s *conn,
 }
 
 /****************************************************************************
- * Name: parse_sack
- *
- * Description:
- *   Parse sack from incoming TCP options
- *
- * Input Parameters:
- *   conn   - The TCP connection of interest
- *   tcp    - Header of tcp structure
- *   segs   - Segments edge of sacks
- *
- * Returned Value:
- *   Number of sacks
- *
- * Assumptions:
- *   The network is locked.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
-static int parse_sack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
-                      FAR struct tcp_ofoseg_s *segs)
-{
-  FAR struct tcp_sack_s *sacks;
-  int nsack = 0;
-  uint8_t opt;
-  int i;
-
-  /* Get the size of the link layer header,
-   * the IP and TCP header
-   */
-
-  for (i = 0; i < ((tcp->tcpoffset >> 4) - 5) << 2 ; )
-    {
-      opt = *(tcp->optdata + i);
-      if (opt == TCP_OPT_END)
-        {
-          /* End of options. */
-
-          break;
-        }
-      else if (opt == TCP_OPT_NOOP)
-        {
-          /* NOP option. */
-
-          ++i;
-          continue;
-        }
-      else if (opt == TCP_OPT_SACK)
-        {
-          nsack = (*(tcp->optdata + 1 + i) -
-                   TCP_OPT_SACK_PERM_LEN) /
-                   (sizeof(uint32_t) * 2);
-          sacks = (FAR struct tcp_sack_s *)
-                  (tcp->optdata + i +
-                   TCP_OPT_SACK_PERM_LEN);
-
-          for (i = 0; i < nsack; i++)
-            {
-              /* Use the pointer to avoid the error of 4 byte alignment. */
-
-              segs[i].left = tcp_getsequence((uint8_t *)&sacks[i]);
-              segs[i].right = tcp_getsequence((uint8_t *)&sacks[i] + 4);
-            }
-
-          tcp_reorder_ofosegs(nsack, segs);
-
-          break;
-        }
-      else
-        {
-          /* All other options have a length field,
-           * so that we easily can skip past them.
-           */
-
-          if (*(tcp->optdata + 1 + i) == 0)
-            {
-              /* If the length field is zero,
-               * the options are malformed and
-               * we don't process them further.
-               */
-
-              break;
-            }
-        }
-
-      i += *(tcp->optdata + 1 + i);
-    }
-
-  return nsack;
-}
-#endif /* CONFIG_NET_TCP_SELECTIVE_ACK */
-
-/****************************************************************************
  * Name: psock_send_eventhandler
  *
  * Description:
@@ -441,11 +359,6 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
                                         FAR void *pvpriv, uint32_t flags)
 {
   FAR struct tcp_conn_s *conn = pvpriv;
-#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
-  struct tcp_ofoseg_s ofosegs[TCP_SACK_RANGES_MAX];
-  uint32_t sackack = 0;
-  uint8_t nsacks = 0;
-#endif
 #ifdef CONFIG_NET_TCP_FAST_RETRANSMIT
   uint32_t rexmitno = 0;
 #endif
@@ -484,34 +397,16 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
   if ((flags & TCP_ACKDATA) != 0)
     {
       FAR struct tcp_wrbuffer_s *wrb;
-      FAR struct tcp_hdr_s *tcp;
       FAR sq_entry_t *entry;
       FAR sq_entry_t *next;
       uint32_t ackno;
 
-      /* Get the offset address of the TCP header */
+      /* Derive the current SND.UNA (what the peer has acknowledged up to)
+       * from the connection state.  tcp_input already updated tx_unacked
+       * before invoking this callback.
+       */
 
-#ifdef CONFIG_NET_IPv4
-#ifdef CONFIG_NET_IPv6
-      if (conn->domain == PF_INET)
-#endif
-        {
-          tcp = TCPIPv4BUF;
-        }
-#endif /* CONFIG_NET_IPv4 */
-
-#ifdef CONFIG_NET_IPv6
-#ifdef CONFIG_NET_IPv4
-      else
-#endif
-        {
-          tcp = TCPIPv6BUF;
-        }
-#endif /* CONFIG_NET_IPv6 */
-
-      /* Get the ACK number from the TCP header */
-
-      ackno = tcp_getsequence(tcp->ackno);
+      ackno = conn->sndseq_max - conn->tx_unacked;
       ninfo("ACK: ackno=%" PRIu32 " flags=%" PRIx32 "\n", ackno, flags);
 
       /* Look at every write buffer in the unacked_q.  The unacked_q
@@ -605,40 +500,35 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 #ifdef CONFIG_NET_TCP_CC_NEWRENO
               if (conn->dupacks >= TCP_FAST_RETRANSMISSION_THRESH)
 #elif defined(CONFIG_NET_TCP_FAST_RETRANSMIT)
-              /* Duplicate ACK? Retransmit data if need */
+#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
+              /* RFC 6675: new SACK info counts as DupACK */
 
-              if (++TCP_WBNACK(wrb) == TCP_FAST_RETRANSMISSION_THRESH)
+              if ((conn->flags & TCP_SACK) && conn->newsack)
+                {
+                  ++TCP_WBNACK(wrb);
+                }
+              else
+#endif
+              /* Else count the duplicate ACK only if data is outstanding
+               * and the advertised window did not change (RFC 5681,
+               * section 2).
+               */
+
+              if (conn->tx_unacked > 0 &&
+                  conn->snd_wnd == conn->snd_prev_wnd)
+                {
+                  ++TCP_WBNACK(wrb);
+                }
+
+              if (TCP_WBNACK(wrb) >= TCP_FAST_RETRANSMISSION_THRESH)
 #endif
                 {
-                  /* Fast retransmission has been triggered */
-
-#if defined(CONFIG_NET_TCP_FAST_RETRANSMIT) && !defined(CONFIG_NET_TCP_CC_NEWRENO)
-                  /* Reset counter */
-
-                  TCP_WBNACK(wrb) = 0;
-#endif
-
 #ifdef CONFIG_NET_TCP_SELECTIVE_ACK
-                  if ((conn->flags & TCP_SACK) &&
-                      (tcp->tcpoffset & 0xf0) > 0x50)
-                    {
-                      /* Parse s-ack from tcp options */
-
-                      nsacks = parse_sack(conn, tcp, ofosegs);
-
-                      /* The first hole starts at the cumulative ACK */
-
-                      sackack = ackno;
-
-                      flags |= TCP_REXMIT;
-                    }
-#ifdef CONFIG_NET_TCP_FAST_RETRANSMIT
-                  else
-#endif
+                  if (!(conn->flags & TCP_SACK))
 #endif
                     {
 #ifdef CONFIG_NET_TCP_FAST_RETRANSMIT
-                      /* Do fast retransmit */
+                      /* Do fast retransmit via retransmit_segment path */
 
                       rexmitno = ackno;
 #endif
@@ -651,35 +541,69 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
             }
         }
 
-      /* A special case is the head of the write_q which may be partially
-       * sent and so can still have un-ACKed bytes that could get ACKed
-       * before the entire write buffer has even been sent.
+      /* The write_q can also hold write buffers that were sent before:
+       * the head may be partially sent, and a retransmission puts sent
+       * write buffers back (retransmit_segment()).  The peer can ACK them
+       * before they are sent again, for example when the original segment
+       * arrived late.  Trim or free what it ACKed; otherwise the stale data
+       * is sent again and sndseq goes back below the ACK.  The write
+       * buffers are in sequence number order, those not sent yet have no
+       * sequence number and come last.
        */
 
-      wrb = (FAR struct tcp_wrbuffer_s *)sq_peek(&conn->write_q);
-      if (wrb && TCP_WBSENT(wrb) > 0 && TCP_SEQ_GT(ackno, TCP_WBSEQNO(wrb)))
+      for (entry = sq_peek(&conn->write_q); entry; entry = next)
         {
           uint32_t nacked;
+
+          next = sq_next(entry);
+          wrb  = (FAR struct tcp_wrbuffer_s *)entry;
+
+          if (TCP_WBSEQNO(wrb) == (unsigned)-1 ||
+              !TCP_SEQ_GT(ackno, TCP_WBSEQNO(wrb)))
+            {
+              break;
+            }
 
           /* Number of bytes that were ACKed */
 
           nacked = TCP_SEQ_SUB(ackno, TCP_WBSEQNO(wrb));
-          if (nacked > TCP_WBSENT(wrb))
+          if (nacked > TCP_WBPKTLEN(wrb))
             {
-              /* More data has been ACKed then we have sent? ASSERT? */
-
-              nacked = TCP_WBSENT(wrb);
+              nacked = TCP_WBPKTLEN(wrb);
             }
 
           ninfo("ACK: wrb=%p seqno=%" PRIu32
                 " nacked=%" PRIu32 " sent=%u ackno=%" PRIu32 "\n",
                 wrb, TCP_WBSEQNO(wrb), nacked, TCP_WBSENT(wrb), ackno);
 
+          /* conn->sent does not count the bytes of a rewound write buffer
+           * until they are sent again: count the ACKed ones now.
+           */
+
+          if (nacked > TCP_WBSENT(wrb))
+            {
+              conn->sent += nacked - TCP_WBSENT(wrb);
+              TCP_WBSENT(wrb) = 0;
+            }
+          else
+            {
+              TCP_WBSENT(wrb) -= nacked;
+            }
+
+          if (nacked == TCP_WBPKTLEN(wrb))
+            {
+              ninfo("ACK: wrb=%p Freeing write buffer\n", wrb);
+
+              sq_rem(entry, &conn->write_q);
+              tcp_wrbuffer_release(wrb);
+              psock_writebuffer_notify(conn);
+              continue;
+            }
+
           /* Trim the ACKed bytes from the beginning of the write buffer. */
 
           TCP_WBTRIM(wrb, nacked);
           TCP_WBSEQNO(wrb) += nacked;
-          TCP_WBSENT(wrb) -= nacked;
 
           ninfo("ACK: wrb=%p seqno=%" PRIu32 " pktlen=%u sent=%u\n",
                 wrb, TCP_WBSEQNO(wrb), TCP_WBPKTLEN(wrb), TCP_WBSENT(wrb));
@@ -715,77 +639,28 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
     {
       FAR struct tcp_wrbuffer_s *wrb;
       FAR sq_entry_t *entry;
-      FAR sq_entry_t *next;
-      size_t sndlen;
-      int ret;
 
-      /* According to RFC 6298 (5.4), retransmit the earliest segment
-       * that has not been acknowledged by the TCP receiver.
+      /* Find the earliest unacknowledged segment (SND.UNA) and move it
+       * back to write_q via retransmit_segment.  Fast retransmit does
+       * not count toward nrtx since it is a proactive recovery.
        */
 
-      for (entry = sq_peek(&conn->unacked_q); entry; entry = next)
+      entry = sq_peek(&conn->unacked_q);
+      if (entry != NULL)
         {
           wrb = (FAR struct tcp_wrbuffer_s *)entry;
-          next = sq_next(entry);
 
-          if (rexmitno != TCP_WBSEQNO(wrb))
-            {
-              continue;
-            }
+          /* The fast-retransmit target must be SND.UNA (unacked_q head) */
 
-          /* Reconstruct the length of the earliest segment to be
-           * retransmitted.
-           */
+          DEBUGASSERT(rexmitno == TCP_WBSEQNO(wrb));
 
-          sndlen = TCP_WBPKTLEN(wrb);
-
-          if (sndlen > conn->mss)
-            {
-              sndlen = conn->mss;
-            }
-
-          /* As we are retransmitting, the sequence number is expected
-           * already set for this write buffer.
-           */
-
-          DEBUGASSERT(TCP_WBSEQNO(wrb) != (unsigned)-1);
-
-#ifdef NEED_IPDOMAIN_SUPPORT
-          /* If both IPv4 and IPv6 support are enabled, then we will need to
-           * select which one to use when generating the outgoing packet.
-           * If only one domain is selected, then the setup is already in
-           * place and we need do nothing.
-           */
-
-          tcp_ip_select(conn);
-#endif
-          /* Then set-up to send that amount of data. (this won't actually
-           * happen until the polling cycle completes).
-           */
-
-          tcp_setsequence(conn->sndseq, TCP_WBSEQNO(wrb));
-
-#ifdef CONFIG_NET_JUMBO_FRAME
-          if (sndlen <= conn->mss)
-            {
-              /* alloc iob */
-
-              netdev_iob_prepare_dynamic(dev, sndlen + tcpip_hdrsize(conn));
-            }
-#endif
-
-          ret = devif_iob_send(dev, TCP_WBIOB(wrb), sndlen,
-                               0, tcpip_hdrsize(conn));
-          if (ret <= 0)
-            {
-              return flags;
-            }
+          sq_rem(entry, &conn->unacked_q);
+          retransmit_segment(conn, wrb, false);
 
 #ifdef CONFIG_NET_TCP_CC_NEWRENO
-          /* After Fast retransmitted, set ssthresh to the maximum of
-           * the unacked and the 2*SMSS, and enter to Fast Recovery.
-           * ssthresh = max (FlightSize / 2, 2*SMSS) referring to rfc5681
-           * cwnd=ssthresh + 3*SMSS  referring to rfc5681
+          /* Enter Fast Recovery: set ssthresh and inflate cwnd.
+           * ssthresh = max(FlightSize / 2, 2*SMSS) (RFC 5681)
+           * cwnd = ssthresh + 3*SMSS (RFC 5681)
            */
 
           if (conn->flags & TCP_INFT)
@@ -797,64 +672,75 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
           /* Reset the retransmission timer. */
 
           tcp_update_retrantimer(conn, conn->rto);
-
-          /* Continue waiting */
-
-          return flags;
         }
     }
 #endif
 
 #ifdef CONFIG_NET_TCP_SELECTIVE_ACK
 
-  /* Check if we are being asked to retransmit s-ack data */
+  /* RFC 6675: Retransmit segments determined lost by the scoreboard. */
 
-  if (nsacks > 0)
+  if (conn->newsack)
     {
       FAR struct tcp_wrbuffer_s *wrb;
       FAR sq_entry_t *entry;
       FAR sq_entry_t *next;
-      uint32_t right;
-      int i;
+      uint32_t seqno;
+      uint16_t pktlen;
 
-      /* Dump s-ack edge */
+      conn->newsack = false;
 
-      for (i = 0, right = sackack; i < nsacks; i++)
-        {
-          ninfo("TCP SACK [%d]"
-                "[%" PRIu32 " : %" PRIu32 " : %" PRIu32 "]\n",
-                i, ofosegs[i].left, ofosegs[i].right,
-                TCP_SEQ_SUB(ofosegs[i].right, ofosegs[i].left));
-        }
+      /* Iterate unacked_q, retransmit lost segments */
 
       for (entry = sq_peek(&conn->unacked_q); entry; entry = next)
         {
           wrb  = (FAR struct tcp_wrbuffer_s *)entry;
           next = sq_next(entry);
 
-          /* Start at the cumulative ACK, not at 0: TCP_SEQ_GTE(seq, 0) is
-           * false for every sequence number at or above 2^31.
+          seqno  = TCP_WBSEQNO(wrb);
+          pktlen = TCP_WBPKTLEN(wrb);
+
+          /* Skip already SACKed segments */
+
+          if (tcp_sack_issacked(conn, seqno, pktlen))
+            {
+              continue;
+            }
+
+          /* Skip segments not determined lost.
+           * Also retransmit if DupACK threshold was reached —
+           * covers the case where SACK ranges merge into one entry.
            */
 
-          for (i = 0, right = sackack; i < nsacks; i++)
+          if (!tcp_sack_islost(conn, seqno)
+#ifdef CONFIG_NET_TCP_CC_NEWRENO
+              && !(conn->flags & TCP_INFT)
+#elif defined(CONFIG_NET_TCP_FAST_RETRANSMIT)
+              && TCP_WBNACK(wrb) < TCP_FAST_RETRANSMISSION_THRESH
+#endif
+             )
             {
-              /* Wrb seqno out of s-ack edge ? do retransmit ! */
-
-              if (TCP_SEQ_LT(TCP_WBSEQNO(wrb), ofosegs[i].left) &&
-                  TCP_SEQ_GTE(TCP_WBSEQNO(wrb), right))
-                {
-                  ninfo("TCP REXMIT "
-                        "[%" PRIu32 " : %" PRIu32 " : %d]\n",
-                        TCP_WBSEQNO(wrb),
-                        TCP_SEQ_ADD(TCP_WBSEQNO(wrb), TCP_WBPKTLEN(wrb)),
-                        TCP_WBPKTLEN(wrb));
-                  sq_rem(entry, &conn->unacked_q);
-                  retransmit_segment(conn, (FAR void *)entry);
-                  break;
-                }
-
-              right = ofosegs[i].right;
+              continue;
             }
+
+          /* NOTE: Do NOT skip segments below highrxt.
+           * If the retransmitted packet itself was lost, the segment
+           * remains in the "lost" state and must be eligible for
+           * retransmission again.
+           */
+
+          ninfo("TCP SACK REXMIT "
+                "[%" PRIu32 " : %" PRIu32 " : %d]\n",
+                seqno, TCP_SEQ_ADD(seqno, pktlen), pktlen);
+
+          /* Retransmit - do NOT increment wb_nrtx */
+
+          sq_rem(entry, &conn->unacked_q);
+          retransmit_segment(conn, wrb, false);
+
+          /* Update highrxt */
+
+          conn->highrxt = TCP_SEQ_ADD(seqno, pktlen);
         }
 
 #ifdef CONFIG_NET_TCP_CC_NEWRENO
@@ -882,6 +768,21 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 
       ninfo("REXMIT: %" PRIx32 "\n", flags);
 
+#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
+      /* RTO: clear scoreboard and reset highrxt */
+
+      tcp_sack_reset(conn);
+#endif
+
+#ifdef CONFIG_NET_TCP_CC_NEWRENO
+      /* RTO: exit Loss Recovery if active */
+
+      if (conn->flags & TCP_INFR)
+        {
+          conn->flags &= ~TCP_INFR;
+        }
+#endif
+
       /* If there is a partially sent write buffer at the head of the
        * write_q?  Has anything been sent from that write buffer?
        */
@@ -895,7 +796,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
            * the write_q.
            */
 
-          rewind_segment(conn, wrb);
+          rewind_segment(conn, wrb, true);
         }
 
       /* Move all segments that have been sent but not ACKed to the write
@@ -905,7 +806,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
 
       while ((entry = sq_remlast(&conn->unacked_q)) != NULL)
         {
-          retransmit_segment(conn, (FAR void *)entry);
+          retransmit_segment(conn, (FAR void *)entry, true);
         }
     }
 
@@ -1453,7 +1354,8 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
 
           max_wrb_size = tcp_max_wrb_size(conn);
           wrb = (FAR struct tcp_wrbuffer_s *)sq_tail(&conn->write_q);
-          if (wrb != NULL && TCP_WBSENT(wrb) == 0 && TCP_WBNRTX(wrb) == 0 &&
+          if (wrb != NULL && TCP_WBSEQNO(wrb) == (unsigned)-1 &&
+              TCP_WBSENT(wrb) == 0 && TCP_WBNRTX(wrb) == 0 &&
               TCP_WBPKTLEN(wrb) < max_wrb_size &&
               (TCP_WBPKTLEN(wrb) % conn->mss) != 0)
             {

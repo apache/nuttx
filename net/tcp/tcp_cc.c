@@ -26,6 +26,7 @@
 
 #include <nuttx/debug.h>
 
+#include "devif/devif.h"
 #include "tcp/tcp.h"
 
 /****************************************************************************
@@ -111,11 +112,11 @@ void tcp_cc_init(FAR struct tcp_conn_s *conn)
    * scaling and/or window auto-tuning where the initial advertised
    * window is very small and then grows rapidly once the connection
    * is established. To avoid these complications, we set ssthresh to
-   * the largest effective cwnd (amount of in-flight data) that the
-   * sender can have.
+   * an arbitrarily high value so that slow start can grow cwnd until
+   * the first loss event establishes a proper ssthresh.
    */
 
-  conn->ssthresh = 2 * TCP_IPV4_DEFAULT_MSS;
+  conn->ssthresh = INT32_MAX;
   conn->dupacks = 0;
 }
 
@@ -148,7 +149,14 @@ void tcp_cc_update(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp)
 
   if (conn->flags & TCP_INFT)
     {
-      conn->ssthresh = MAX(conn->tx_unacked / 2, 2 * conn->mss);
+      /* RFC 5681 Section 3.1: ssthresh = max(FlightSize / 2, 2*SMSS).
+       * Use cwnd as the FlightSize estimate since tx_unacked may have
+       * already shrunk due to delayed ACKs arriving between the loss
+       * event and entering recovery, producing an artificially low
+       * ssthresh that traps cwnd at minimal values.
+       */
+
+      conn->ssthresh = MAX(conn->cwnd / 2, 2 * conn->mss);
       conn->cwnd = conn->ssthresh + 3 * conn->mss;
 
       conn->flags &= ~TCP_INFT;
@@ -192,12 +200,77 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
 {
   uint32_t ackno = tcp_getsequence(tcp->ackno);
 
-  /* Its only a duplicate ack if:
-   * 0) It carries no data (RFC 5681, section 2)
+#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
+  /* RFC 6675 DupACK: ACK with new SACK info counts as DupACK
+   * regardless of whether cumulative ACK advances.
+   */
+
+  if ((conn->flags & TCP_SACK) && conn->newsack)
+    {
+      /* If cumulative ACK advanced, reset dupacks first,
+       * then count this as DupAcks=1 if new SACK info present.
+       */
+
+      if (TCP_SEQ_GT(ackno, conn->last_ackno))
+        {
+          conn->dupacks = 0;
+        }
+
+      conn->dupacks++;
+
+      if (conn->dupacks > TCP_FAST_RETRANSMISSION_THRESH)
+        {
+          /* Inflate the congestion window */
+
+          CC_CWND_INC(conn->cwnd, conn->mss);
+        }
+
+      if (conn->dupacks >= TCP_FAST_RETRANSMISSION_THRESH &&
+          !(conn->flags & TCP_INFR))
+        {
+          /* Condition (a): DupACK >= DupThresh triggers loss recovery */
+
+          conn->flags |= TCP_INFT;
+          conn->fr_recover = conn->sndseq_max;
+        }
+
+      /* Condition (b): IsLost(HighACK) = true also triggers loss
+       * recovery.  Even if DupACK count hasn't reached DupThresh,
+       * if the scoreboard shows the segment at cumulative ACK is
+       * lost (DupThresh SACK ranges above it, or > 2*MSS bytes
+       * SACKed above), enter recovery.
+       */
+
+      if (!(conn->flags & TCP_INFR) &&
+          conn->nsacks > 0 &&
+          tcp_sack_islost(conn, ackno))
+        {
+          conn->flags |= TCP_INFT;
+          conn->fr_recover = conn->sndseq_max;
+        }
+
+      /* If cumulative ACK did NOT advance, we are done. */
+
+      if (TCP_SEQ_LTE(ackno, conn->last_ackno))
+        {
+          return;
+        }
+
+      /* Cumulative ACK advanced: fall through to handle recovery exit
+       * and cwnd updates. dupacks was already handled above (reset to
+       * 0, then incremented to 1). last_ackno will be updated below.
+       */
+
+      goto ack_advance;
+    }
+#endif
+
+  /* Its only a duplicate ack if (RFC 5681, section 2):
+   * 0) It carries no data and neither SYN nor FIN
    * 1) It doesn't ACK new data
-   * 2) There is outstanding unacknowledged data (retransmission
-   *    timer running)
+   * 2) There is outstanding unacknowledged data
    * 3) The ACK is == biggest ACK sequence number so far (last_ackno)
+   * 4) It does not change the advertised window
    *
    * If it passes all conditions, should process as a dupack:
    * a) dupacks < 3: do nothing
@@ -211,10 +284,12 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
 
   if (TCP_SEQ_LTE(ackno, conn->last_ackno))
     {
-      /* Clause 2 and Clause 3 */
+      /* Clauses 0, 2, 3 and 4 */
 
-      if (datalen == 0 && conn->timer >= 0 &&
-          conn->last_ackno == ackno)
+      if (datalen == 0 && conn->tx_unacked > 0 &&
+          (tcp->flags & (TCP_SYN | TCP_FIN)) == 0 &&
+          conn->last_ackno == ackno &&
+          conn->snd_wnd == conn->snd_prev_wnd)
         {
           if (++conn->dupacks > TCP_FAST_RETRANSMISSION_THRESH)
             {
@@ -239,11 +314,14 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
     {
       /* We come here when the ACK acknowledges new data. */
 
-      uint32_t acked = TCP_SEQ_SUB(ackno, conn->last_ackno);
-
-      /* Reset dupacks and update last_ackno. */
+      uint32_t acked;
 
       conn->dupacks = 0;
+
+#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
+ack_advance:
+#endif
+      acked = TCP_SEQ_SUB(ackno, conn->last_ackno);
       conn->last_ackno = ackno;
 
       /* When the ackno covers more than the fr_recover, exit the
@@ -260,6 +338,12 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
 
               conn->flags &= ~TCP_INFR;
               conn->cwnd = conn->ssthresh;
+
+#ifdef CONFIG_NET_TCP_SELECTIVE_ACK
+              /* Exit Loss Recovery: reset highrxt */
+
+              conn->highrxt = 0;
+#endif
             }
           else
             {
@@ -297,6 +381,12 @@ void tcp_cc_recv_ack(FAR struct tcp_conn_s *conn, FAR struct tcp_hdr_s *tcp,
               increase = MAX((conn->mss * conn->mss / conn->cwnd), 1);
 
               CC_CWND_INC(conn->cwnd, increase);
+
+              /* Track the receiver's current window as the upper bound
+               * so cwnd can grow when the peer advertises a larger window.
+               */
+
+              conn->max_cwnd = MAX(conn->max_cwnd, conn->snd_wnd);
               conn->cwnd = MIN(conn->cwnd, conn->max_cwnd);
               ninfo("update congestion avoidance cwnd to %u\n", conn->cwnd);
             }
