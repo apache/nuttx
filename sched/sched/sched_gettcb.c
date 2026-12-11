@@ -29,6 +29,7 @@
 #include <sched.h>
 
 #include "nuttx/irq.h"
+#include "nuttx/semaphore.h"
 
 #include "sched/sched.h"
 
@@ -70,6 +71,28 @@ static void nxsched_hold_tcb(FAR struct tcb_s *tcb)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsched_park_task
+ *
+ * Description:
+ *   Stop a task that found itself already inside a termination flow, so
+ *   that the flow can take its TCB down.  Parks on a semaphore that
+ *   nobody posts and never returns.
+ *
+ ****************************************************************************/
+
+void nxsched_park_task(void)
+{
+  sem_t sem;
+
+  nxsem_init(&sem, 0, 0);
+
+  for (; ; )
+    {
+      nxsem_wait(&sem);
+    }
+}
 
 /****************************************************************************
  * Name: nxsched_get_tcb/nxsched_put_tcb/nxsched_get_tcb_by_index
@@ -170,10 +193,7 @@ void nxsched_put_tcb(FAR struct tcb_s *tcb)
        * the TCB again and it gets killed.
        */
 
-      for (; ; )
-        {
-          usleep(1000);
-        }
+      nxsched_park_task();
     }
 }
 
