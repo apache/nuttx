@@ -525,6 +525,12 @@ int arm_gen_nonsecurefault(int irq, uint32_t *regs);
 # define arm_gen_nonsecurefault(i, r)  (0)
 #endif
 
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+void arm_panic_switch_nsec_register(void);
+#else
+# define arm_panic_switch_nsec_register()
+#endif
+
 #ifdef CONFIG_ARM_STACKCHECK
 void arm_stack_check_init(void) noinstrument_function;
 #endif
