@@ -84,6 +84,7 @@
 static void udp_send_loopback(FAR struct net_driver_s *dev)
 {
   FAR struct iob_s *iob = netdev_iob_clone(dev, true);
+  uint32_t ipflags = dev->d_flags & (IFF_IPv4 | IFF_IPv6);
 
   if (iob == NULL)
     {
@@ -115,9 +116,12 @@ static void udp_send_loopback(FAR struct net_driver_s *dev)
     }
 #endif /* CONFIG_NET_IPv6 */
 
-  /* Restore device IOB with backup IOB */
+  /* Restore device IOB with backup IOB and the IP version that
+   * ipv4_input() or ipv6_input() cleared, devif_out() needs it.
+   */
 
   netdev_iob_replace(dev, iob);
+  dev->d_flags |= ipflags;
 }
 #endif
 
