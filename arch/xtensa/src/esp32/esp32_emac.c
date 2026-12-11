@@ -478,6 +478,7 @@ static int emac_read_mac(uint8_t *mac)
 #else
   mac[5] += 1;
   uint8_t tmp = mac[0];
+
   for (i = 0; i < 64; i++)
     {
       mac[0] = tmp | 0x02;
@@ -1380,7 +1381,7 @@ static void emac_rx_interrupt_work(void *arg)
       /* When packet sockets are enabled, feed the frame into the packet tap
        */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* We only accept IP packets of the configured type and ARP packets
@@ -1987,6 +1988,7 @@ static int emac_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                     (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = EMAC_PHY_ADDR;
           ret = 0;
         }
@@ -1996,6 +1998,7 @@ static int emac_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                     (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = emac_read_phy(req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -2004,6 +2007,7 @@ static int emac_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                     (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = emac_write_phy(req->phy_id, req->reg_num, req->val_in);
         }
         break;

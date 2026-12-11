@@ -759,7 +759,7 @@ static void tiva_receive(struct tiva_driver_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-       pkt_input(dev);
+      pkt_input(dev);
 #endif
 
       /* We only accept IP packets of the configured type and ARP packets */
@@ -822,10 +822,10 @@ static void tiva_receive(struct tiva_driver_s *priv)
            * sent out on the network, d_len field will set to a value > 0.
            */
 
-           if (dev->d_len > 0)
-             {
-               tiva_transmit(priv);
-             }
+          if (dev->d_len > 0)
+            {
+              tiva_transmit(priv);
+            }
         }
       else
 #endif
@@ -1021,7 +1021,7 @@ static int tiva_interrupt(int irq, void *context, void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->ld_txtimeout);
+      wd_cancel(&priv->ld_txtimeout);
     }
 
   /* Schedule to perform the interrupt processing on the worker thread. */

@@ -1405,7 +1405,7 @@ static int rx65n_recvframe(struct rx65n_ethmac_s *priv)
               /* Increment statistics */
 
 #if defined(CONFIG_NETDEV_STATISTICS)
-  (priv->dev.d_statistics.rx_packets)++;
+              (priv->dev.d_statistics.rx_packets)++;
 #endif
 
               /* Return success, remembering where we should re-start
@@ -1425,7 +1425,7 @@ static int rx65n_recvframe(struct rx65n_ethmac_s *priv)
               /* Increment statistics */
 
 #if defined(CONFIG_NETDEV_STATISTICS)
-  (priv->dev.d_statistics.rx_errors)++;
+              (priv->dev.d_statistics.rx_errors)++;
 #endif
 
               /* Drop the frame that contains the errors, reset the segment
@@ -1489,7 +1489,7 @@ static void rx65n_receive(struct rx65n_ethmac_s *priv)
        * tap
        */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network
@@ -1568,7 +1568,7 @@ static void rx65n_receive(struct rx65n_ethmac_s *priv)
       else
 #endif
 #ifdef CONFIG_NET_ARP
-  if (BUF->type == HTONS(ETHTYPE_ARP))
+      if (BUF->type == HTONS(ETHTYPE_ARP))
         {
           ninfo("ARP frame\n");
 
@@ -1810,7 +1810,7 @@ static void rx65n_interrupt_work(void *arg)
       rx65n_putreg(regval, RX65N_ETH_ECSR);
 
 #if defined(CONFIG_ARCH_PHY_INTERRUPT)
-    phyreg_read_status = rx65n_phyread(CONFIG_RX65N_EMAC0_PHYADDR,
+      phyreg_read_status = rx65n_phyread(CONFIG_RX65N_EMAC0_PHYADDR,
                                          PHY_STS_READ_REG, &phyreg);
       if (OK == phyreg_read_status)
         {
@@ -1873,7 +1873,7 @@ static void rx65n_interrupt_work(void *arg)
       /* Increment statistics */
 
 #if defined(CONFIG_NETDEV_STATISTICS)
-  (priv->dev.d_statistics.tx_done)++;
+      (priv->dev.d_statistics.tx_done)++;
 #endif
 
       /* Check if there are pending transmissions */
@@ -2004,6 +2004,7 @@ static void rx65n_txtimeout_work(void *arg)
 void rx65n_txtimeout_expiry(wdparm_t arg)
 {
   struct rx65n_ethmac_s *priv = (struct rx65n_ethmac_s *)arg;
+
   nerr("ERROR: Timeout!\n");
 
   /* Disable further Ethernet interrupts.  This will prevent some race
@@ -2101,6 +2102,7 @@ static int rx65n_ifdown(struct net_driver_s *dev)
   struct rx65n_ethmac_s *priv = (struct rx65n_ethmac_s *)dev->d_private;
   irqstate_t flags;
   int ret = OK;
+
   ninfo("Taking the network down\n");
   flags = spin_lock_irqsave(&priv->lock);
 
@@ -2349,9 +2351,9 @@ static void rx65n_txdescinit(struct rx65n_ethmac_s *priv)
            * address register equal to the first descriptor base address
            */
 
-            txdesc->tdes0 = TDLE; /* When this bit is 1, it indicates that this descriptor is the last descriptor of the descriptor list. */
+          txdesc->tdes0 = TDLE; /* When this bit is 1, it indicates that this descriptor is the last descriptor of the descriptor list. */
 
-            txdesc->tdes3 = (uint32_t)priv->txtable;
+          txdesc->tdes3 = (uint32_t)priv->txtable;
         }
     }
 
@@ -2500,6 +2502,7 @@ static int rx65n_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                  (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = CONFIG_RX65N_EMAC0_PHYADDR;
           ret = OK;
         }
@@ -2509,6 +2512,7 @@ static int rx65n_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                  (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = rx65n_phyread(req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -2517,6 +2521,7 @@ static int rx65n_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                  (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = rx65n_phywrite(req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -2554,6 +2559,7 @@ static int rx65n_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
 static void rx65n_phyintenable(bool enable)
 {
   uint32_t regval;
+
   regval  = rx65n_getreg(RX65N_ETH_ECSR);
   regval |= ((ETH_ECSR_LCHNG)); /* Write 1 to clear flag */
   rx65n_putreg(regval, RX65N_ETH_ECSR);
@@ -2976,7 +2982,7 @@ static void rx65n_phy_trans_zto0(void)
 
   for (j = ETHER_CFG_PHY_MII_WAIT; j > 0; j--)
     {
-          /* Resetting All flags of PIR */
+      /* Resetting All flags of PIR */
 
       rx65n_putreg(ETH_PIR_RESET_ALL, RX65N_ETH_PIR);
     }
@@ -3132,7 +3138,7 @@ static void rx65n_phy_mii_write1(void)
     {
       /* Setting MDO and MMD and by default MDI */
 
-       rx65n_putreg(ETH_PIR_SET_MDO_MMD, RX65N_ETH_PIR);
+      rx65n_putreg(ETH_PIR_SET_MDO_MMD, RX65N_ETH_PIR);
     }
 
   for (j = ETHER_CFG_PHY_MII_WAIT; j > 0; j--)
@@ -3319,13 +3325,14 @@ static int rx65n_phyinit(struct rx65n_ethmac_s *priv)
   uint32_t count;
   uint16_t reg;
   int ret;
+
   count = 0;
 
 #ifdef CONFIG_RX65N_EMAC0_AUTONEG
   /*  Software Reset the PHY */
 
-    ret = rx65n_phywrite(CONFIG_RX65N_EMAC0_PHYADDR,
-                         PHY_REG_CONTROL, PHY_CONTROL_RESET);
+  ret = rx65n_phywrite(CONFIG_RX65N_EMAC0_PHYADDR,
+                       PHY_REG_CONTROL, PHY_CONTROL_RESET);
 
   /* Reset completion waiting */
 
@@ -3560,6 +3567,7 @@ static void rx65n_macaddress(struct rx65n_ethmac_s *priv)
 {
   struct net_driver_s *dev = &priv->dev;
   uint32_t regval;
+
   regval = 0;
 
   ninfo("%s MAC: %02x:%02x:%02x:%02x:%02x:%02x\n",
@@ -3709,18 +3717,18 @@ static int rx65n_ethconfig(struct rx65n_ethmac_s *priv)
   regval  = rx65n_getreg(RX65N_ETHD_TRSCER);
   if (ETHER_MC_FILTER_ON == priv->mc_filter_flag)
     {
-  /* Reflect the EESR.RMAF bit status in the RD0.RFS bit
-   * in the receive descriptor
-   */
+      /* Reflect the EESR.RMAF bit status in the RD0.RFS bit
+       * in the receive descriptor
+       */
 
       regval &= (~((ETHD_TRSCER_RMAFCE) | (ETHD_TRSCER_RRFCE)));
       rx65n_putreg(regval, RX65N_ETHD_TRSCER);
     }
   else
     {
-  /* Don't reflect the EESR.RMAF bit status in the RD0.RFS
-   * bit in the receive descriptor
-   */
+      /* Don't reflect the EESR.RMAF bit status in the RD0.RFS
+       * bit in the receive descriptor
+       */
 
       regval &= (~(ETHD_TRSCER_RRFCE));
       regval |= (ETHD_TRSCER_RMAFCE);
@@ -3825,6 +3833,7 @@ int rx65n_ethinitialize(int intf)
   /* Initialize hardware mac address */
 
   uint8_t mac[6];
+
   mac[0] = RX65N_MAC_ADDRL & 0xff;
   mac[1] = (RX65N_MAC_ADDRL & 0xff00) >> 8;
   mac[2] = (RX65N_MAC_ADDRL & 0xff0000) >> 16;
