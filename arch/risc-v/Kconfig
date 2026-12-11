@@ -1274,6 +1274,7 @@ endif
 config RISCV_PMU
 	bool "RISC-V PMU driver"
 	default n
+	depends on PERF_EVENTS
 	---help---
 		Enable the RISC-V Performance Monitoring Unit driver.
 		This provides hardware performance counters (mcycle, minstret)
