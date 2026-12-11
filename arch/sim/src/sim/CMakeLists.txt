@@ -150,9 +150,12 @@ list(
   sim_hostuart.c
   sim_main.c)
 
-if(CONFIG_HOST_MACOS AND CONFIG_HAVE_CXXINITIALIZE)
-  # Keep classic __mod_init_func format so post-link lief patching works
-  target_link_options(nuttx PRIVATE -Wl,-ld_classic,-no_fixup_chains)
+if(CONFIG_HOST_MACOS)
+  if(CONFIG_HAVE_CXXINITIALIZE)
+    # Keep classic __mod_init_func format so _sinit/_einit pointer table works
+    target_link_options(nuttx PRIVATE -Wl,-ld_classic,-no_fixup_chains)
+  endif()
+
   add_custom_target(
     sim_patch_macho_initsection ALL
     COMMAND
