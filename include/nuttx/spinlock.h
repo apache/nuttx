@@ -725,7 +725,7 @@ void rspin_lock_notrace(FAR rspinlock_t *lock)
           SPIN_WAIT();
         }
 
-      compiler_assume(lock->local_val == new_val);
+      __nx_compiler_assume(lock->local_val == new_val);
     }
 }
 
@@ -850,7 +850,8 @@ SPINLOCK_INLINE bool rspin_trylock(FAR rspinlock_t *lock)
            * the local value should also change to the new_val.
            */
 
-          compiler_assume(lock->local_val == RSPINLOCK_VALUE(owner, 1u));
+          __nx_compiler_assume(lock->local_val ==
+                               RSPINLOCK_VALUE(owner, 1u));
         }
     }
 

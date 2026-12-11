@@ -52,7 +52,7 @@
 #    define ARCH_ATOMIC_SPECIFIER \
        noinline_function nosanitize_address noinstrument_function
 #  else
-#    define ARCH_ATOMIC_SPECIFIER static always_inline_function
+#    define ARCH_ATOMIC_SPECIFIER static __nx_always_inline_function
 #  endif
 #endif
 
