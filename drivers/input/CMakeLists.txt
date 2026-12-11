@@ -151,5 +151,9 @@ if(CONFIG_INPUT)
     list(APPEND SRCS mpr121.c)
   endif()
 
+  if(CONFIG_INPUT_IPOD_CLICKWHEEL)
+    list(APPEND SRCS ipod_clickwheel.c)
+  endif()
+
   target_sources(drivers PRIVATE ${SRCS})
 endif()
