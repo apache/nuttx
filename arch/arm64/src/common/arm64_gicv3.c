@@ -82,9 +82,12 @@
  * Private Data
  ***************************************************************************/
 
-/* Redistributor base addresses for each core */
+/* Redistributor base addresses for each core.  Use CONFIG_NCPUS, not
+ * CPU_SETSIZE: in BMP CPU_SETSIZE is 1, but every core runs
+ * arm64_gic_init() and uses the entry of this_cpu().
+ */
 
-static unsigned long g_gic_rdists[CPU_SETSIZE];
+static unsigned long g_gic_rdists[CONFIG_NCPUS];
 static volatile spinlock_t g_gic_lock = SP_UNLOCKED;
 
 /***************************************************************************
