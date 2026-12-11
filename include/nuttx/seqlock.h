@@ -151,7 +151,7 @@ irqstate_t write_seqlock_irqsave(FAR seqcount_t *s)
     {
       uint32_t sequence = atomic_read(&s->sequence);
 
-      if (predict_true((sequence & 1u) == 0u))
+      if (__nx_predict_true((sequence & 1u) == 0u))
         {
           /* Try to acquire the lock ownership. */
 

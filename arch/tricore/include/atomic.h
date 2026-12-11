@@ -37,7 +37,7 @@
  ****************************************************************************/
 
 #ifndef ARCH_ATOMIC_SPECIFIER
-#  define ARCH_ATOMIC_SPECIFIER static always_inline_function
+#  define ARCH_ATOMIC_SPECIFIER static __nx_always_inline_function
 #endif
 
 #define ARCH_ATOMIC_PRE_BARRIER(memorder)                                \
@@ -170,7 +170,7 @@
  * Name: tricore_atomic_swap
  ****************************************************************************/
 
-always_inline_function
+__nx_always_inline_function
 static uint32_t tricore_atomic_swap(volatile void *addr, uint32_t value)
 {
   uint32_t res;
@@ -184,7 +184,7 @@ static uint32_t tricore_atomic_swap(volatile void *addr, uint32_t value)
  * Name: tricore_atomic_cmpswap
  ****************************************************************************/
 
-always_inline_function
+__nx_always_inline_function
 static uint32_t tricore_atomic_cmpswap(volatile void *addr, uint32_t value,
                                        uint32_t condition)
 {

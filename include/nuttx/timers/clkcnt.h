@@ -205,14 +205,14 @@ clkcnt_t clkcnt_time2cnt(uint64_t time, uint32_t freq, uint32_t scale)
 
   /* Fast-path at compile-time. */
 
-  if (is_constexpr(freq) && freq / scale * scale == freq)
+  if (__nx_is_constexpr(freq) && freq / scale * scale == freq)
     {
       /*  If the freq can be divided by the time scale.
        *  Let cnt_per_timescale = freq / scale,
        *  then cnt = time * cnt_per_timescale.
        */
 
-      DEBUGASSERT(is_constexpr(scale));
+      DEBUGASSERT(__nx_is_constexpr(scale));
 
       count = time * (freq / scale);
     }
@@ -300,14 +300,14 @@ uint64_t clkcnt_delta_cnt2time(clkcnt_t delta, uint32_t freq, uint32_t scale)
    * we can replace the division by `div_const`.
    */
 
-  if (is_constexpr(freq))
+  if (__nx_is_constexpr(freq))
     {
       /*  If the freq can be divided by the time scale.
        *  Let cnt_per_timescale = freq / scale,
        *  then time = cnt / cnt_per_timescale.
        */
 
-      DEBUGASSERT(is_constexpr(scale));
+      DEBUGASSERT(__nx_is_constexpr(scale));
 
       if (freq / scale * scale == freq)
         {

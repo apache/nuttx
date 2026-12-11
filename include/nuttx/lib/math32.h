@@ -212,7 +212,7 @@ extern "C"
  */
 
 #define div_const(n, base) \
-  ((is_constexpr(base) && !is_constexpr(n) && \
+  ((__nx_is_constexpr(base) && !__nx_is_constexpr(n) && \
     sizeof((n)) == sizeof(uint64_t) && UINTPTR_MAX == UINT32_MAX) ? \
    div64_const(n, base) : ((n) / (base)))
 

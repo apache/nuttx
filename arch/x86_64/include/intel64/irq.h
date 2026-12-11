@@ -631,7 +631,7 @@ static inline_function uint64_t read_fsbase(void)
   return val;
 }
 
-nostackprotect_function
+__nx_nostackprotect_function
 static inline void write_fsbase(unsigned long val)
 {
   __asm__ volatile("wrfsbase %0"

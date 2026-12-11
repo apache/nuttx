@@ -229,7 +229,7 @@ static inline_function void up_irq_restore(irqstate_t flags)
 
 /* Enable IRQs */
 
-static always_inline_function void up_irq_enable(void)
+static __nx_always_inline_function void up_irq_enable(void)
 {
   irqstate_t flags;
   mfspr(SPR_SYS_SR, flags);
