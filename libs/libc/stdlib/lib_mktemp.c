@@ -184,9 +184,16 @@ FAR char *mktemp(FAR char *path_template)
   uint32_t retries;
   struct stat buf;
   FAR char *xptr;
+  int saved_errno;
   int xlen;
   int ret;
   int i;
+
+  if (path_template == NULL)
+    {
+      set_errno(EINVAL);
+      return NULL;
+    }
 
   /* Count the number of X's at the end of the template */
 
@@ -224,6 +231,7 @@ FAR char *mktemp(FAR char *path_template)
 
   /* Then loop until we find a unique file name */
 
+  saved_errno = get_errno();
   while (retries > 0)
     {
       /* Sample and increment the base62 counter */
@@ -234,16 +242,16 @@ FAR char *mktemp(FAR char *path_template)
 
       copy_base62(base62, xptr, xlen);
 
-      /* Attempt to stat the candidate file */
+      /* Attempt to lstat the candidate file */
 
-      ret = stat(path_template, &buf);
+      ret = lstat(path_template, &buf);
       if (ret < 0)
         {
           if (get_errno() == ENOENT)
             {
-              /* We have it... Clear the errno and return the template */
+              /* Restore caller errno and return the unique template */
 
-              set_errno(0);
+              set_errno(saved_errno);
               return path_template;
             }
 
@@ -257,7 +265,7 @@ FAR char *mktemp(FAR char *path_template)
 
   /* We could not find an unique filename */
 
-  set_errno(EINVAL);
+  set_errno(EEXIST);
 
   return NULL;
 }
