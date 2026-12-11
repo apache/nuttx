@@ -119,8 +119,7 @@
 /* Mutex related helper macros */
 
 #define NXSEM_MBLOCKING_BIT   ((uint32_t)0x80000000)
-#define NXSEM_NO_MHOLDER      ((uint32_t)0x7ffffffe)
-#define NXSEM_MRESET          ((uint32_t)0x7fffffff)
+#define NXSEM_NO_MHOLDER      ((uint32_t)0x7fffffff)
 
 /* Macro to retrieve mutex's atomic holder's ptr */
 
@@ -136,13 +135,13 @@
  * not exist.  Masking keeps a lock and unlock from the same context
  * consistent with each other, whatever the id's sign.
  *
- * The ids -1 and -2 would alias NXSEM_MRESET and NXSEM_NO_MHOLDER, but
- * nxsched_gettid() produces only valid ids and -ESRCH, which is -3.
+ * The id -1 would alias NXSEM_NO_MHOLDER, but nxsched_gettid() produces
+ * only valid ids and -ESRCH, which is -3.
  */
 
 #define NXSEM_MAKE_MHOLDER(tid) ((uint32_t)(tid) & ~NXSEM_MBLOCKING_BIT)
 
-/* Check if holder value (TID) is not NO_HOLDER or RESET */
+/* Check if holder value (TID) is not NO_HOLDER */
 
 #define NXSEM_MACQUIRED(h)    (((h) & NXSEM_NO_MHOLDER) != NXSEM_NO_MHOLDER)
 

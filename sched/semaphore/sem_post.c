@@ -122,7 +122,7 @@ int nxsem_post_slow(FAR sem_t *sem)
        */
 
       DEBUGASSERT(NXSEM_USER(sem) ||
-                  mholder == (NXSEM_MBLOCKING_BIT | NXSEM_MRESET) ||
+                  mholder == (NXSEM_MBLOCKING_BIT | NXSEM_NO_MHOLDER) ||
                   (mholder & (~NXSEM_MBLOCKING_BIT)) ==
                   NXSEM_MAKE_MHOLDER(nxsched_gettid()));
 
@@ -130,12 +130,7 @@ int nxsem_post_slow(FAR sem_t *sem)
 
       if (!blocking)
         {
-          if (mholder != NXSEM_MRESET)
-            {
-              mholder = NXSEM_NO_MHOLDER;
-            }
-
-          atomic_set(NXSEM_MHOLDER(sem), mholder);
+          atomic_set(NXSEM_MHOLDER(sem), NXSEM_NO_MHOLDER);
         }
     }
   else
