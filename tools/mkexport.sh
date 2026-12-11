@@ -390,7 +390,7 @@ else
 fi
 
 if [ "X${USRONLY}" != "Xy" ]; then
-  ARCH_HDRDIRS="arm armv7-m avr avr32 board common chip mips32"
+  ARCH_HDRDIRS="arm arm_m armv7-m avr avr32 board common chip mips32"
 
   for hdir in $ARCH_HDRDIRS; do
     srcdir="${ARCHDIR}/${hdir}"
