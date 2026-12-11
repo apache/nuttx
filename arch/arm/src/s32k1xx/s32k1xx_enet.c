@@ -537,7 +537,7 @@ static int s32k1xx_transmit(struct s32k1xx_driver_s *priv)
     }
   else
     {
-       DEBUGASSERT(txdesc->data == buf);
+      DEBUGASSERT(txdesc->data == buf);
     }
 
   /* Make the following operations atomic */
@@ -1270,6 +1270,7 @@ static int s32k1xx_ifup(struct net_driver_s *dev)
   /* The externally available ifup action includes resetting the phy */
 
   int ret = s32k1xx_ifup_action(dev, true);
+
   if (ret == OK)
     {
       netdev_carrier_on(dev);
@@ -1645,6 +1646,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1654,6 +1656,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k1xx_readmii(priv, req->phy_id, req->reg_num, &req->val_out);
         }
@@ -1663,6 +1666,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k1xx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }

@@ -1671,7 +1671,7 @@ static void at32_receive(struct at32_ethmac_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -2071,7 +2071,7 @@ static int at32_interrupt(int irq, void *context, void *arg)
            * expiration and the deferred interrupt processing.
            */
 
-           wd_cancel(&priv->txtimeout);
+          wd_cancel(&priv->txtimeout);
         }
 
       /* Schedule to perform the interrupt processing on the worker thread. */
@@ -2740,6 +2740,7 @@ static int at32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = CONFIG_AT32_PHYADDR;
           ret = OK;
         }
@@ -2749,6 +2750,7 @@ static int at32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = at32_phyread(req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -2757,6 +2759,7 @@ static int at32_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
         (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = at32_phywrite(req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -3218,7 +3221,7 @@ static int at32_phyinit(struct at32_ethmac_s *priv)
   ret = at32_phywrite(CONFIG_AT32_PHYADDR, MII_MCR, phyval);
   if (ret < 0)
     {
-     nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
+      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
       return ret;
     }
 

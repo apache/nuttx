@@ -302,6 +302,7 @@ bl602_net_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg);
 static int bl602_net_transmit(struct bl602_net_driver_s *priv)
 {
   int ret = OK;
+
   ninfo("tx pkt len:%d\n", priv->net_dev.d_len);
 
   DEBUGASSERT(priv->net_dev.d_len <= WIFI_MTU_SIZE);
@@ -535,6 +536,7 @@ static void bl602_net_receive(struct bl602_net_driver_s *priv)
       if (priv->net_dev.d_len > 0)
         {
           uint8_t *tx_p = bl602_netdev_alloc_txbuf();
+
           if (tx_p != NULL)
             {
               DEBUGASSERT(priv->net_dev.d_len <=
@@ -691,6 +693,7 @@ int bl602_net_notify(uint32_t event, uint8_t *data, int len, void *opaque)
   if (event & BL602_NET_EVT_RX)
     {
       int tx_buf_empty = 0;
+
       DEBUGASSERT(data != NULL && len > 0);
 
       if (!IFF_IS_UP(priv->net_dev.d_flags))
@@ -702,6 +705,7 @@ int bl602_net_notify(uint32_t event, uint8_t *data, int len, void *opaque)
         }
 
       irqstate_t irqstate = enter_critical_section();
+
       tx_buf_empty        = BIT_EMPTY(TX_BUFF_BIT_SIZE, &g_tx_buf_indicator);
       leave_critical_section(irqstate);
 
@@ -711,6 +715,7 @@ int bl602_net_notify(uint32_t event, uint8_t *data, int len, void *opaque)
 
           struct rx_pending_item_s *item =
             kmm_malloc(sizeof(struct rx_pending_item_s));
+
           if (item == NULL)
             {
               wlwarn("failed to alloc rx pending item, drop rx packet!\n");
@@ -1221,6 +1226,7 @@ static int bl602_ioctl_wifi_start(struct bl602_net_driver_s *priv,
   /* perform connect ap */
 
   wifi_mgmr_t *mgmr = bl602_netdev_get_wifi_mgmr(priv);
+
   if (mgmr == NULL)
     {
       return -EPERM;
@@ -1350,392 +1356,399 @@ bl602_net_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
 
   switch (cmd)
     {
-    case SIOCSIWSCAN:
-      do
-        {
-          struct iwreq              *req  = (struct iwreq *)arg;
-          struct scan_parse_param_s *para = NULL;
+      case SIOCSIWSCAN:
+        do
+          {
+            struct iwreq              *req  = (struct iwreq *)arg;
+            struct scan_parse_param_s *para = NULL;
 
-          para = kmm_malloc(sizeof(struct scan_parse_param_s));
-          if (para == NULL)
-            {
-              return -ENOMEM;
-            }
+            para = kmm_malloc(sizeof(struct scan_parse_param_s));
+            if (para == NULL)
+              {
+                return -ENOMEM;
+              }
 
-          para->priv = priv;
-          if (req->u.data.flags)
-            {
-              if (req->u.data.pointer == NULL)
-                {
-                  kmm_free(para);
-                  return -EINVAL;
-                }
+            para->priv = priv;
+            if (req->u.data.flags)
+              {
+                if (req->u.data.pointer == NULL)
+                  {
+                    kmm_free(para);
+                    return -EINVAL;
+                  }
 
-              para->flags = req->u.data.flags;
-              para->scan_req = *(struct iw_scan_req *)req->u.data.pointer;
-            }
-          else
-            {
-              para->flags = 0;
-            }
+                para->flags = req->u.data.flags;
+                para->scan_req = *(struct iw_scan_req *)req->u.data.pointer;
+              }
+            else
+              {
+                para->flags = 0;
+              }
 
-          if (nxmutex_trylock(&g_wifi_scan_lock) == 0)
-            {
-              if (priv->channel != 0)
-                {
-                  const char *ssid = para->flags & IW_SCAN_THIS_ESSID ?
-                    (char *)para->scan_req.essid : NULL;
-                  wifi_mgmr_scan_adv(para, scan_complete_indicate,
-                      &priv->channel, 1, ssid);
-                }
-              else
-                {
-                  const char *ssid = para->flags & IW_SCAN_THIS_ESSID ?
-                    (char *)para->scan_req.essid : NULL;
-                  wifi_mgmr_scan_adv(para, scan_complete_indicate,
-                      NULL, 0, ssid);
-                }
+            if (nxmutex_trylock(&g_wifi_scan_lock) == 0)
+              {
+                if (priv->channel != 0)
+                  {
+                    const char *ssid = para->flags & IW_SCAN_THIS_ESSID ?
+                      (char *)para->scan_req.essid : NULL;
 
-              return OK;
-            }
-          else
-            {
-              kmm_free(para);
-              return -EBUSY;
-            }
-        }
-      while (0);
-      break;
+                    wifi_mgmr_scan_adv(para, scan_complete_indicate,
+                        &priv->channel, 1, ssid);
+                  }
+                else
+                  {
+                    const char *ssid = para->flags & IW_SCAN_THIS_ESSID ?
+                      (char *)para->scan_req.essid : NULL;
 
-    case SIOCGIWSCAN:
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
+                    wifi_mgmr_scan_adv(para, scan_complete_indicate,
+                        NULL, 0, ssid);
+                  }
 
-          nxmutex_lock(&g_wifi_scan_lock);
+                return OK;
+              }
+            else
+              {
+                kmm_free(para);
+                return -EBUSY;
+              }
+          }
+        while (0);
+        break;
 
-          if (g_state.scan_result_status != 0)
-            {
-              wlwarn("scan failed\n");
-              nxmutex_unlock(&g_wifi_scan_lock);
-              return -EIO;
-            }
+      case SIOCGIWSCAN:
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-          if (g_state.scan_result_len == 0)
-            {
-              req->u.data.length = 0;
-              nxmutex_unlock(&g_wifi_scan_lock);
-              return OK;
-            }
+            nxmutex_lock(&g_wifi_scan_lock);
 
-          ret = format_scan_result_to_wapi(req, g_state.scan_result_len);
-          nxmutex_unlock(&g_wifi_scan_lock);
-          return ret;
-        }
-      while (0);
-      break;
+            if (g_state.scan_result_status != 0)
+              {
+                wlwarn("scan failed\n");
+                nxmutex_unlock(&g_wifi_scan_lock);
+                return -EIO;
+              }
 
-    case SIOCSIFHWADDR: /* Set device MAC address */
-      return -ENOSYS;
-      break;
+            if (g_state.scan_result_len == 0)
+              {
+                req->u.data.length = 0;
+                nxmutex_unlock(&g_wifi_scan_lock);
+                return OK;
+              }
 
-    case SIOCSIWAUTH:
-      /* FIXME not support set auth param now, return OK to support
-       * wapi reconnect command
-       */
+            ret = format_scan_result_to_wapi(req, g_state.scan_result_len);
+            nxmutex_unlock(&g_wifi_scan_lock);
+            return ret;
+          }
+        while (0);
+        break;
 
-      return OK;
-      break;
+      case SIOCSIFHWADDR: /* Set device MAC address */
+        return -ENOSYS;
+        break;
 
-    case SIOCSIWENCODEEXT: /* Set psk */
-      do
-        {
-          struct iwreq         *req        = (struct iwreq *)arg;
-          struct iw_encode_ext *ext        = req->u.encoding.pointer;
-          char                 *passphrase = kmm_malloc(ext->key_len + 1);
-          if (passphrase == NULL)
-            {
-              return -ENOMEM;
-            }
+      case SIOCSIWAUTH:
+        /* FIXME not support set auth param now, return OK to support
+         * wapi reconnect command
+         */
 
-          strlcpy(passphrase, (char *)ext->key, ext->key_len + 1);
+        return OK;
+        break;
 
-          wifi_mgmr_sta_passphr_set(passphrase);
-          kmm_free(passphrase);
-          return OK;
-        }
-      while (0);
-      break;
+      case SIOCSIWENCODEEXT: /* Set psk */
+        do
+          {
+            struct iwreq         *req        = (struct iwreq *)arg;
+            struct iw_encode_ext *ext        = req->u.encoding.pointer;
+            char                 *passphrase = kmm_malloc(ext->key_len + 1);
 
-    case SIOCSIWFREQ: /* Set channel/frequency (Hz) */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
+            if (passphrase == NULL)
+              {
+                return -ENOMEM;
+              }
 
-          if (req->u.freq.e != 0)
-            {
-              return -EINVAL;
-            }
+            strlcpy(passphrase, (char *)ext->key, ext->key_len + 1);
 
-          priv->channel = req->u.freq.m;
+            wifi_mgmr_sta_passphr_set(passphrase);
+            kmm_free(passphrase);
+            return OK;
+          }
+        while (0);
+        break;
 
-          wlinfo("set channel to %d\n", priv->channel);
+      case SIOCSIWFREQ: /* Set channel/frequency (Hz) */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-          return OK;
-        }
-      while (0);
-      break;
+            if (req->u.freq.e != 0)
+              {
+                return -EINVAL;
+              }
 
-    case SIOCGIWFREQ: /* Get channel/frequency (Hz) */
-      wlwarn("WARNING: SIOCGIWFREQ not implemented\n");
-      ret = -ENOSYS;
-      break;
+            priv->channel = req->u.freq.m;
 
-    case SIOCSIWMODE: /* Set operation mode */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
+            wlinfo("set channel to %d\n", priv->channel);
+
+            return OK;
+          }
+        while (0);
+        break;
+
+      case SIOCGIWFREQ: /* Get channel/frequency (Hz) */
+        wlwarn("WARNING: SIOCGIWFREQ not implemented\n");
+        ret = -ENOSYS;
+        break;
+
+      case SIOCSIWMODE: /* Set operation mode */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 #ifdef CONFIG_BL602_NET_MULTI_INTERFACE
-          int interface_idx = priv - g_bl602_net;
+            int interface_idx = priv - g_bl602_net;
 
-          DEBUGASSERT(interface_idx >= 0 &&
-              interface_idx < BL602_NET_NINTERFACES);
+            DEBUGASSERT(interface_idx >= 0 &&
+                interface_idx < BL602_NET_NINTERFACES);
 #endif
 
-          if (req->u.mode == priv->current_mode)
-            {
-              wlinfo("mode not change\n");
-              return OK;
-            }
+            if (req->u.mode == priv->current_mode)
+              {
+                wlinfo("mode not change\n");
+                return OK;
+              }
 
-          if (req->u.mode == IW_MODE_INFRA)
-            {
-              /* station */
-
-#ifdef CONFIG_BL602_NET_MULTI_INTERFACE
-              if (interface_idx != 0)
-                {
-                  wlwarn("The interface does not support this mode.\n");
-                  return -ENOSYS;
-                }
-#endif
-
-              priv->wlan = wifi_mgmr_sta_enable(priv);
-
-              memcpy(priv->wlan->mac,
-                     priv->net_dev.d_mac.ether.ether_addr_octet,
-                     6);
-              wlinfo("now in station mode\n");
-              priv->current_mode = IW_MODE_INFRA;
-              return OK;
-            }
-          else if (req->u.mode == IW_MODE_MASTER)
-            {
-              /* AP Mode */
+            if (req->u.mode == IW_MODE_INFRA)
+              {
+                /* station */
 
 #ifdef CONFIG_BL602_NET_MULTI_INTERFACE
-              if (interface_idx != 1)
-                {
-                  wlwarn("The interface does not support this mode.\n");
-                  return -ENOSYS;
-                }
+                if (interface_idx != 0)
+                  {
+                    wlwarn("The interface does not support this mode.\n");
+                    return -ENOSYS;
+                  }
 #endif
 
-              priv->wlan = wifi_mgmr_ap_enable(priv);
-              memcpy(priv->wlan->mac,
-                     priv->net_dev.d_mac.ether.ether_addr_octet,
-                     6);
-              wlinfo("now in ap state\n");
-              priv->current_mode = IW_MODE_MASTER;
-              return OK;
-            }
-          else
-            {
-              wlwarn("WARNING: Unsupported mode:%ld\n", req->u.mode);
-              return -ENOSYS;
-            }
-        }
-      while (0);
-      break;
+                priv->wlan = wifi_mgmr_sta_enable(priv);
 
-    case SIOCGIWMODE: /* Get operation mode */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
-          req->u.mode       = priv->current_mode;
-          return OK;
-        }
-      while (0);
-      break;
+                memcpy(priv->wlan->mac,
+                       priv->net_dev.d_mac.ether.ether_addr_octet,
+                       6);
+                wlinfo("now in station mode\n");
+                priv->current_mode = IW_MODE_INFRA;
+                return OK;
+              }
+            else if (req->u.mode == IW_MODE_MASTER)
+              {
+                /* AP Mode */
 
-    case SIOCSIWAP: /* Set access point MAC addresses */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
-          if (priv->current_mode == IW_MODE_INFRA)
-            {
-              /* Set bssid */
+#ifdef CONFIG_BL602_NET_MULTI_INTERFACE
+                if (interface_idx != 1)
+                  {
+                    wlwarn("The interface does not support this mode.\n");
+                    return -ENOSYS;
+                  }
+#endif
 
-              memcpy(
-                priv->bssid, req->u.ap_addr.sa_data, sizeof(priv->bssid));
-              wlinfo("ap bssid:%s\n", priv->bssid);
-            }
-          else if (priv->current_mode == IW_MODE_MASTER)
-            {
-              bl_wifi_ap_mac_addr_set((uint8_t *)req->u.ap_addr.sa_data);
-            }
-          else
-            {
-              return -ENOSYS;
-            }
+                priv->wlan = wifi_mgmr_ap_enable(priv);
+                memcpy(priv->wlan->mac,
+                       priv->net_dev.d_mac.ether.ether_addr_octet,
+                       6);
+                wlinfo("now in ap state\n");
+                priv->current_mode = IW_MODE_MASTER;
+                return OK;
+              }
+            else
+              {
+                wlwarn("WARNING: Unsupported mode:%ld\n", req->u.mode);
+                return -ENOSYS;
+              }
+          }
+        while (0);
+        break;
 
-          return OK;
-        }
-      while (0);
-      break;
+      case SIOCGIWMODE: /* Get operation mode */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-    case SIOCGIWAP: /* Get access point MAC addresses */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
-          if (priv->current_mode == IW_MODE_INFRA)
-            {
-              /* Get bssid */
+            req->u.mode       = priv->current_mode;
+            return OK;
+          }
+        while (0);
+        break;
 
-              memcpy(req->u.ap_addr.sa_data,
-                     priv->bssid,
-                     sizeof(req->u.ap_addr.sa_data));
-            }
-          else if (priv->current_mode == IW_MODE_MASTER)
-            {
-              bl_wifi_ap_mac_addr_get((uint8_t *)req->u.ap_addr.sa_data);
-            }
+      case SIOCSIWAP: /* Set access point MAC addresses */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-          return OK;
-        }
-      while (0);
-      break;
+            if (priv->current_mode == IW_MODE_INFRA)
+              {
+                /* Set bssid */
 
-    case SIOCSIWESSID: /* Set ESSID (network name) */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
+                memcpy(
+                  priv->bssid, req->u.ap_addr.sa_data, sizeof(priv->bssid));
+                wlinfo("ap bssid:%s\n", priv->bssid);
+              }
+            else if (priv->current_mode == IW_MODE_MASTER)
+              {
+                bl_wifi_ap_mac_addr_set((uint8_t *)req->u.ap_addr.sa_data);
+              }
+            else
+              {
+                return -ENOSYS;
+              }
 
-          wifi_mgmr_sta_ssid_set(req->u.essid.pointer);
+            return OK;
+          }
+        while (0);
+        break;
 
-          wlinfo("essid: %s\n", (char *)req->u.essid.pointer);
+      case SIOCGIWAP: /* Get access point MAC addresses */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-          if (req->u.essid.flags == 0)
-            {
-              return bl602_ioctl_wifi_stop(priv, arg);
-            }
-          else if (req->u.essid.flags == 1)
-            {
-              return bl602_ioctl_wifi_start(priv, arg);
-            }
-          else
-            {
-              wlinfo("unknown essid action: %d\n", req->u.essid.flags);
-              return -ENOSYS;
-            }
-        }
-      while (0);
-      break;
+            if (priv->current_mode == IW_MODE_INFRA)
+              {
+                /* Get bssid */
 
-    case SIOCGIWESSID: /* Get ESSID */
-      do
-        {
-          struct iwreq *req  = (struct iwreq *)arg;
-          wifi_mgmr_t * mgmr = bl602_netdev_get_wifi_mgmr(priv);
-          int           length;
+                memcpy(req->u.ap_addr.sa_data,
+                       priv->bssid,
+                       sizeof(req->u.ap_addr.sa_data));
+              }
+            else if (priv->current_mode == IW_MODE_MASTER)
+              {
+                bl_wifi_ap_mac_addr_get((uint8_t *)req->u.ap_addr.sa_data);
+              }
 
-          DEBUGASSERT(req->u.essid.length > 0);
-          DEBUGASSERT(req->u.essid.pointer != NULL);
+            return OK;
+          }
+        while (0);
+        break;
 
-          if (mgmr == NULL)
-            {
-              *(uint8_t *)req->u.essid.pointer = 0;
+      case SIOCSIWESSID: /* Set ESSID (network name) */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
 
-              return OK;
-            }
+            wifi_mgmr_sta_ssid_set(req->u.essid.pointer);
 
-          length = strlen(mgmr->wifi_mgmr_stat_info.ssid) + 1;
-          length =
-            length > req->u.essid.length ? req->u.essid.length : length;
+            wlinfo("essid: %s\n", (char *)req->u.essid.pointer);
 
-          memcpy(
-            req->u.essid.pointer, mgmr->wifi_mgmr_stat_info.ssid, length);
+            if (req->u.essid.flags == 0)
+              {
+                return bl602_ioctl_wifi_stop(priv, arg);
+              }
+            else if (req->u.essid.flags == 1)
+              {
+                return bl602_ioctl_wifi_start(priv, arg);
+              }
+            else
+              {
+                wlinfo("unknown essid action: %d\n", req->u.essid.flags);
+                return -ENOSYS;
+              }
+          }
+        while (0);
+        break;
 
-          return OK;
-        }
-      while (0);
-      break;
+      case SIOCGIWESSID: /* Get ESSID */
+        do
+          {
+            struct iwreq *req  = (struct iwreq *)arg;
+            wifi_mgmr_t * mgmr = bl602_netdev_get_wifi_mgmr(priv);
+            int           length;
 
-    case SIOCSIWRATE: /* Set default bit rate (bps) */
-      wlwarn("WARNING: SIOCSIWRATE not implemented\n");
-      ret = -ENOSYS;
-      break;
+            DEBUGASSERT(req->u.essid.length > 0);
+            DEBUGASSERT(req->u.essid.pointer != NULL);
 
-    case SIOCGIWRATE: /* Get default bit rate (bps) */
-      wlwarn("WARNING: SIOCGIWRATE not implemented\n");
-      ret = -ENOSYS;
-      break;
+            if (mgmr == NULL)
+              {
+                *(uint8_t *)req->u.essid.pointer = 0;
 
-    case SIOCSIWTXPOW: /* Set transmit power (dBm) */
-      wlwarn("WARNING: SIOCSIWTXPOW not implemented\n");
-      ret = -ENOSYS;
-      break;
+                return OK;
+              }
 
-    case SIOCGIWTXPOW: /* Get transmit power (dBm) */
-      wlwarn("WARNING: SIOCGIWTXPOW not implemented\n");
-      ret = -ENOSYS;
-      break;
+            length = strlen(mgmr->wifi_mgmr_stat_info.ssid) + 1;
+            length =
+              length > req->u.essid.length ? req->u.essid.length : length;
 
-    case SIOCGIWENCODEEXT: /* Get encoding token mode */
-      do
-        {
-          struct iwreq         *req = (struct iwreq *)arg;
-          struct iw_encode_ext *ext;
-          wifi_mgmr_t          *mgmr = bl602_netdev_get_wifi_mgmr(priv);
-          int                   length;
+            memcpy(
+              req->u.essid.pointer, mgmr->wifi_mgmr_stat_info.ssid, length);
 
-          DEBUGASSERT(mgmr != NULL);
+            return OK;
+          }
+        while (0);
+        break;
 
-          ext      = (struct iw_encode_ext *)req->u.encoding.pointer;
-          length   = req->u.encoding.length - sizeof(struct iw_encode_ext);
-          ext->alg = IW_ENCODE_ALG_NONE;
-          ext->key_len = strlen(mgmr->wifi_mgmr_stat_info.passphr);
-          if (ext->key_len > length)
-            {
-              return -E2BIG;
-            }
+      case SIOCSIWRATE: /* Set default bit rate (bps) */
+        wlwarn("WARNING: SIOCSIWRATE not implemented\n");
+        ret = -ENOSYS;
+        break;
 
-          memcpy(ext->key, mgmr->wifi_mgmr_stat_info.passphr, ext->key_len);
+      case SIOCGIWRATE: /* Get default bit rate (bps) */
+        wlwarn("WARNING: SIOCGIWRATE not implemented\n");
+        ret = -ENOSYS;
+        break;
 
-          return OK;
-        }
-      while (0);
-      break;
+      case SIOCSIWTXPOW: /* Set transmit power (dBm) */
+        wlwarn("WARNING: SIOCSIWTXPOW not implemented\n");
+        ret = -ENOSYS;
+        break;
 
-    case SIOCSIWCOUNTRY: /* Set country code */
-      do
-        {
-          struct iwreq *req = (struct iwreq *)arg;
+      case SIOCGIWTXPOW: /* Get transmit power (dBm) */
+        wlwarn("WARNING: SIOCGIWTXPOW not implemented\n");
+        ret = -ENOSYS;
+        break;
 
-          ret = wifi_mgmr_set_country_code(req->u.data.pointer);
-          if (ret != 0)
-            {
-              return -EINVAL;
-            }
+      case SIOCGIWENCODEEXT: /* Get encoding token mode */
+        do
+          {
+            struct iwreq         *req = (struct iwreq *)arg;
+            struct iw_encode_ext *ext;
+            wifi_mgmr_t          *mgmr = bl602_netdev_get_wifi_mgmr(priv);
+            int                   length;
 
-          return OK;
-        }
-      while (0);
-      break;
+            DEBUGASSERT(mgmr != NULL);
 
-    default:
-      wlerr("ERROR: Unrecognized IOCTL command: %d\n", cmd);
-      return -ENOTTY; /* Special return value for this case */
+            ext      = (struct iw_encode_ext *)req->u.encoding.pointer;
+            length   = req->u.encoding.length - sizeof(struct iw_encode_ext);
+            ext->alg = IW_ENCODE_ALG_NONE;
+            ext->key_len = strlen(mgmr->wifi_mgmr_stat_info.passphr);
+            if (ext->key_len > length)
+              {
+                return -E2BIG;
+              }
+
+            memcpy(ext->key, mgmr->wifi_mgmr_stat_info.passphr,
+                   ext->key_len);
+
+            return OK;
+          }
+        while (0);
+        break;
+
+      case SIOCSIWCOUNTRY: /* Set country code */
+        do
+          {
+            struct iwreq *req = (struct iwreq *)arg;
+
+            ret = wifi_mgmr_set_country_code(req->u.data.pointer);
+            if (ret != 0)
+              {
+                return -EINVAL;
+              }
+
+            return OK;
+          }
+        while (0);
+        break;
+
+      default:
+        wlerr("ERROR: Unrecognized IOCTL command: %d\n", cmd);
+        return -ENOTTY; /* Special return value for this case */
     }
 
   return OK;
@@ -1776,6 +1789,7 @@ uint8_t *bl602_netdev_alloc_txbuf(void)
 {
   irqstate_t irq = enter_critical_section();
   int        idx = BIT_FFS(TX_BUFF_BIT_SIZE, &g_tx_buf_indicator);
+
   if (idx == 0)
     {
       leave_critical_section(irq);
@@ -1843,91 +1857,94 @@ void bl602_net_event(int evt, int val)
 
   switch (evt)
     {
-    case CODE_WIFI_ON_CONNECTED:
-      do
-        {
-          struct bl602_net_driver_s *priv = &g_bl602_net[0];
-          priv->prev_connectd = 1;
-          g_state.sta_connected = 1;
+      case CODE_WIFI_ON_CONNECTED:
+        do
+          {
+            struct bl602_net_driver_s *priv = &g_bl602_net[0];
 
-          netdev_carrier_on(&priv->net_dev);
+            priv->prev_connectd = 1;
+            g_state.sta_connected = 1;
 
-          wifi_mgmr_sta_autoconnect_disable();
-          nxsem_post(&g_wifi_connect_sem);
-        }
-      while (0);
-      break;
+            netdev_carrier_on(&priv->net_dev);
 
-    case CODE_WIFI_ON_DISCONNECT:
-      do
-        {
-          /* struct bl602_net_driver_s *priv = &g_bl602_net[0]; */
+            wifi_mgmr_sta_autoconnect_disable();
+            nxsem_post(&g_wifi_connect_sem);
+          }
+        while (0);
+        break;
 
-          if (g_state.sta_connected == 1)
-            {
-              /* netdev_carrier_off(&priv->net_dev); */
+      case CODE_WIFI_ON_DISCONNECT:
+        do
+          {
+            /* struct bl602_net_driver_s *priv = &g_bl602_net[0]; */
 
-              g_state.sta_connected = 0;
-            }
-        }
-      while (0);
-      break;
+            if (g_state.sta_connected == 1)
+              {
+                /* netdev_carrier_off(&priv->net_dev); */
 
-    case CODE_WIFI_CMD_RECONNECT:
-      do
-        {
-          struct bl602_net_driver_s *priv = &g_bl602_net[0];
+                g_state.sta_connected = 0;
+              }
+          }
+        while (0);
+        break;
 
-          wlinfo("retry connect : %d\n", g_state.retry_cnt);
-          if (!priv->prev_connectd)
-            {
-              if (g_state.retry_cnt++ > 3)
-                {
-                  wifi_mgmr_sta_autoconnect_disable();
-                  wifi_mgmr_api_idle();
+      case CODE_WIFI_CMD_RECONNECT:
+        do
+          {
+            struct bl602_net_driver_s *priv = &g_bl602_net[0];
 
-                  nxsem_post(&g_wifi_connect_sem);
-                }
-            }
-        }
-      while (0);
-      break;
+            wlinfo("retry connect : %d\n", g_state.retry_cnt);
+            if (!priv->prev_connectd)
+              {
+                if (g_state.retry_cnt++ > 3)
+                  {
+                    wifi_mgmr_sta_autoconnect_disable();
+                    wifi_mgmr_api_idle();
 
-    case CODE_WIFI_ON_SCAN_DONE:
-      do
-        {
-          g_state.scan_result_status = val;
-          nxmutex_unlock(&g_wifi_scan_lock);
-        }
-      while (0);
+                    nxsem_post(&g_wifi_connect_sem);
+                  }
+              }
+          }
+        while (0);
+        break;
 
-    case CODE_WIFI_ON_AP_STARTED:
-      do
-        {
+      case CODE_WIFI_ON_SCAN_DONE:
+        do
+          {
+            g_state.scan_result_status = val;
+            nxmutex_unlock(&g_wifi_scan_lock);
+          }
+        while (0);
+
+      case CODE_WIFI_ON_AP_STARTED:
+        do
+          {
 #ifdef CONFIG_BL602_NET_MULTI_INTERFACE
-          struct bl602_net_driver_s *priv = &g_bl602_net[1];
-          netdev_carrier_on(&priv->net_dev);
-#endif
-          g_state.ap_stared = 1;
-        }
-      while (0);
-      break;
+            struct bl602_net_driver_s *priv = &g_bl602_net[1];
 
-    case CODE_WIFI_ON_AP_STOPPED:
-      do
-        {
+            netdev_carrier_on(&priv->net_dev);
+#endif
+            g_state.ap_stared = 1;
+          }
+        while (0);
+        break;
+
+      case CODE_WIFI_ON_AP_STOPPED:
+        do
+          {
 #ifdef CONFIG_BL602_NET_MULTI_INTERFACE
-          struct bl602_net_driver_s *priv = &g_bl602_net[1];
-          netdev_carrier_off(&priv->net_dev);
-#endif
-          g_state.ap_stared = 0;
-        }
-      while (0);
-      break;
+            struct bl602_net_driver_s *priv = &g_bl602_net[1];
 
-    default:
-      wlwarn("unhandled msg:%d\n", evt);
-      break;
+            netdev_carrier_off(&priv->net_dev);
+#endif
+            g_state.ap_stared = 0;
+          }
+        while (0);
+        break;
+
+      default:
+        wlwarn("unhandled msg:%d\n", evt);
+        break;
     }
 
   net_unlock();

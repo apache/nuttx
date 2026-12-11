@@ -1313,6 +1313,7 @@ errout:
 static void at32can_rx0interrupt_work(void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   at32can_rxinterrupt_work(priv, 0);
 }
 
@@ -1323,6 +1324,7 @@ static void at32can_rx0interrupt_work(void *arg)
 static void at32can_rx1interrupt_work(void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   at32can_rxinterrupt_work(priv, 1);
 }
 
@@ -1391,6 +1393,7 @@ static int at32can_rxinterrupt(struct at32_can_s *priv, int rxmb)
 static int at32can_rx0interrupt(int irq, void *context, void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   return at32can_rxinterrupt(priv, 0);
 }
 
@@ -1412,6 +1415,7 @@ static int at32can_rx0interrupt(int irq, void *context, void *arg)
 static int at32can_rx1interrupt(int irq, void *context, void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   return at32can_rxinterrupt(priv, 1);
 }
 

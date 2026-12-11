@@ -898,7 +898,7 @@ static void lpc17_40_rxdone_work(void *arg)
            * tap.
            */
 
-           pkt_input(&priv->lp_dev);
+          pkt_input(&priv->lp_dev);
 #endif
 
           /* We only accept IP packets of the configured type and ARP
@@ -1145,7 +1145,7 @@ static int lpc17_40_interrupt(int irq, void *context, void *arg)
 
           /* ifup() will reset the EMAC and bring it back up */
 
-           lpc17_40_ifup(&priv->lp_dev);
+          lpc17_40_ifup(&priv->lp_dev);
         }
       else
         {

@@ -1680,7 +1680,7 @@ static void tiva_receive(struct tiva_ethmac_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -2074,7 +2074,7 @@ static int tiva_interrupt(int irq, void *context, void *arg)
            * expiration and the deferred interrupt processing.
            */
 
-           wd_cancel(&priv->txtimeout);
+          wd_cancel(&priv->txtimeout);
         }
 
       /* Schedule to perform the interrupt processing on the worker thread. */
@@ -2743,6 +2743,7 @@ static int tiva_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = CONFIG_TIVA_PHYADDR;
           ret = OK;
         }
@@ -2752,14 +2753,16 @@ static int tiva_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = tiva_phyread(req->phy_id, req->reg_num, &req->val_out);
         }
         break;
 
       case SIOCSMIIREG: /* Set register in MII PHY */
-       {
+        {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = tiva_phywrite(req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -2767,7 +2770,7 @@ static int tiva_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
 
       default:
         ret = -ENOTTY;
-          break;
+        break;
     }
 
   return ret;
@@ -3172,7 +3175,7 @@ static int tiva_phyinit(struct tiva_ethmac_s *priv)
   ret = tiva_phywrite(CONFIG_TIVA_PHYADDR, MII_MCR, phyval);
   if (ret < 0)
     {
-     nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
+      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
       return ret;
     }
 

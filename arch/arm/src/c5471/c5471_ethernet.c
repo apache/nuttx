@@ -1307,7 +1307,7 @@ static void c5471_receive(struct c5471_driver_s *priv)
             {
               /* And send the packet */
 
-               c5471_transmit(priv);
+              c5471_transmit(priv);
             }
         }
       else
@@ -1332,7 +1332,7 @@ static void c5471_receive(struct c5471_driver_s *priv)
             {
               /* And send the packet */
 
-               c5471_transmit(priv);
+              c5471_transmit(priv);
             }
         }
       else
@@ -1610,14 +1610,14 @@ static int c5471_interrupt(int irq, void *context, void *arg)
 
   /* TODO: Determine if a TX transfer just completed */
 
-    {
-      /* If a TX transfer just completed, then cancel the TX timeout so
-       * there will be no race condition between any subsequent timeout
-       * expiration and the deferred interrupt processing.
-       */
+  {
+    /* If a TX transfer just completed, then cancel the TX timeout so
+     * there will be no race condition between any subsequent timeout
+     * expiration and the deferred interrupt processing.
+     */
 
-       wd_cancel(&priv->c_txtimeout);
-    }
+    wd_cancel(&priv->c_txtimeout);
+  }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
 
@@ -2037,9 +2037,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
   for (i = NUM_DESC_TX - 1; i >= 0; i--)
     {
       if (i == 0)
-        val = EIM_TXDESC_WRAP_NEXT;
+        {
+          val = EIM_TXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_TXDESC_WRAP_FIRST;
+        {
+          val = EIM_TXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_TXDESC_OWN_HOST | EIM_TXDESC_INTRE | EIM_TXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2064,9 +2068,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
   for (i = NUM_DESC_RX - 1; i >= 0; i--)
     {
       if (i == 0)
-        val = EIM_RXDESC_WRAP_NEXT;
+        {
+          val = EIM_RXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_RXDESC_WRAP_FIRST;
+        {
+          val = EIM_RXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_RXDESC_OWN_ENET | EIM_RXDESC_INTRE | EIM_RXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2094,9 +2102,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
       /* Set words 1+2 of the TXDESC */
 
       if (i == 0)
-        val = EIM_TXDESC_WRAP_NEXT;
+        {
+          val = EIM_TXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_TXDESC_WRAP_FIRST;
+        {
+          val = EIM_TXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_TXDESC_OWN_HOST | EIM_TXDESC_INTRE | EIM_TXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2124,9 +2136,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
       /* Set words 1+2 of the RXDESC */
 
       if (i == 0)
-        val = EIM_RXDESC_WRAP_NEXT;
+        {
+          val = EIM_RXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_RXDESC_WRAP_FIRST;
+        {
+          val = EIM_RXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_RXDESC_OWN_ENET | EIM_RXDESC_INTRE | EIM_RXDESC_PADCRC |
              EIM_PACKET_BYTES;

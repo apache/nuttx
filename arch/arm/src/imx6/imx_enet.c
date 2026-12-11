@@ -1775,6 +1775,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1784,6 +1785,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx_readmii(priv, req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -1792,6 +1794,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -2297,11 +2300,11 @@ static inline int imx_initphy(struct imx_driver_s *priv, bool renogphy)
 
   rcr = ENET_RCR_CRCFWD |
         (CONFIG_NET_ETH_PKTSIZE + CONFIG_NET_GUARDSIZE)
-          << ENET_RCR_MAX_FL_SHIFT |
+          << ENET_RCR_MAX_FL_SHIFT;
 #ifdef CONFIG_IMX_ENETUSEMII
-        ENET_RCR_MII_MODE;
+  rcr |= ENET_RCR_MII_MODE;
 #else
-        ENET_RCR_RGMII_EN;
+  rcr |= ENET_RCR_RGMII_EN;
 #endif
   tcr = 0;
 

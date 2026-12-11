@@ -1032,6 +1032,7 @@ static int wlan_ioctl(struct net_driver_s *dev,
       case SIOCMIINOTIFY: /* Set up for PHY event notifications */
         {
           struct mii_ioctl_notify_s *req = (struct mii_ioctl_notify_s *)arg;
+
           ret = ops->event(req->pid, &req->event);
           if (ret < 0)
             {

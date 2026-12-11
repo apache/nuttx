@@ -1265,6 +1265,7 @@ static bool lpc17can_txready(struct lpc17_40_can_s *dev)
 {
   struct up_dev_s *priv = (struct up_dev_s *)dev->cd_priv;
   uint32_t regval = can_getreg(priv, LPC17_40_CAN_SR_OFFSET);
+
   return ((regval & (CAN_SR_TBS1 | CAN_SR_TBS2 | CAN_SR_TBS3)) != 0);
 }
 
@@ -1290,6 +1291,7 @@ static bool lpc17can_txempty(struct lpc17_40_can_s *dev)
 {
   struct up_dev_s *priv = (struct up_dev_s *)dev->cd_priv;
   uint32_t regval = can_getreg(priv, LPC17_40_CAN_GSR_OFFSET);
+
   return ((regval & CAN_GSR_TBS) != 0);
 }
 

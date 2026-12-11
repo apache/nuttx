@@ -882,14 +882,14 @@ static int kinetis_interrupt(int irq, void *context, void *arg)
 
   /* TODO: Determine if a TX transfer just completed */
 
-    {
-      /* If a TX transfer just completed, then cancel the TX timeout so
-       * there will be do race condition between any subsequent timeout
-       * expiration and the deferred interrupt processing.
-       */
+  {
+    /* If a TX transfer just completed, then cancel the TX timeout so
+     * there will be do race condition between any subsequent timeout
+     * expiration and the deferred interrupt processing.
+     */
 
-       wd_cancel(&priv->txtimeout);
-    }
+    wd_cancel(&priv->txtimeout);
+  }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
 
@@ -1348,6 +1348,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1357,6 +1358,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = kinetis_readmii(priv, req->phy_id, req->reg_num,
                                 &req->val_out);
         }
@@ -1366,6 +1368,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = kinetis_writemii(priv, req->phy_id, req->reg_num,
                                  req->val_in);
         }
