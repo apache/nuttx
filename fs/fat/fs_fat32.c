@@ -85,6 +85,8 @@ static int     fat_sync(FAR struct file *filep);
 static int     fat_dup(FAR const struct file *oldp, FAR struct file *newp);
 static int     fat_fstat(FAR const struct file *filep,
                  FAR struct stat *buf);
+static int     fat_fchstat(FAR const struct file *filep,
+                 FAR const struct stat *buf, int flags);
 #ifndef CONFIG_FS_FAT_READONLY
 static int     fat_truncate(FAR struct file *filep, off_t length);
 #endif
@@ -142,6 +144,9 @@ static int     fat_stat_root(FAR struct fat_mountpt_s *fs,
                  FAR struct stat *buf);
 static int     fat_stat(struct inode *mountpt, const char *relpath,
                  FAR struct stat *buf);
+static int     fat_chstat(FAR struct inode *mountpt,
+                 FAR const char *relpath, FAR const struct stat *buf,
+                 int flags);
 
 #ifdef CONFIG_FS_FAT_READONLY
 static int fat_sync(FAR struct file *filep)
@@ -154,6 +159,25 @@ static int fat_syncfs(FAR struct inode *mountpt)
 {
   (void)mountpt;
   return OK;
+}
+
+static int fat_fchstat(FAR const struct file *filep,
+                       FAR const struct stat *buf, int flags)
+{
+  (void)filep;
+  (void)buf;
+  (void)flags;
+  return -EROFS;
+}
+
+static int fat_chstat(FAR struct inode *mountpt, FAR const char *relpath,
+                      FAR const struct stat *buf, int flags)
+{
+  (void)mountpt;
+  (void)relpath;
+  (void)buf;
+  (void)flags;
+  return -EROFS;
 }
 
 static int fat_unlink(FAR struct inode *mountpt, FAR const char *relpath)
@@ -225,7 +249,7 @@ const struct mountpt_operations g_fat_operations =
   fat_sync,          /* sync */
   fat_dup,           /* dup */
   fat_fstat,         /* fstat */
-  NULL,              /* fchstat */
+  fat_fchstat,       /* fchstat */
 
   fat_opendir,       /* opendir */
   fat_closedir,      /* closedir */
@@ -241,7 +265,7 @@ const struct mountpt_operations g_fat_operations =
   fat_rmdir,         /* rmdir */
   fat_rename,        /* rename */
   fat_stat,          /* stat */
-  NULL,              /* chstat */
+  fat_chstat,        /* chstat */
   fat_syncfs         /* syncfs */
 };
 
@@ -2813,6 +2837,128 @@ errout_with_lock:
 }
 
 /****************************************************************************
+ * Name: fat_chstat_entry
+ *
+ * Description: Apply the supported chstat changes to the directory entry
+ *   at dirsector/dirindex.  Only st_mtime can be stored; the caller holds
+ *   fs_lock and has checked the mount.
+ *
+ ****************************************************************************/
+
+#ifndef CONFIG_FS_FAT_READONLY
+static int fat_chstat_entry(FAR struct fat_mountpt_s *fs, off_t dirsector,
+                            uint16_t dirindex, FAR const struct stat *buf,
+                            int flags)
+{
+  FAR struct fat_file_s *ff;
+  FAR uint8_t *direntry;
+  uint32_t wrttime;
+  int ret;
+
+  if ((flags & (CH_STAT_MODE | CH_STAT_UID | CH_STAT_GID |
+                CH_STAT_SIZE)) != 0)
+    {
+      return -ENOSYS;
+    }
+
+  if ((flags & CH_STAT_MTIME) == 0)
+    {
+      return OK;
+    }
+
+#ifndef CONFIG_FS_FATTIME
+  return -ENOSYS;
+#endif
+
+  wrttime = fat_time2fattime(buf->st_mtim.tv_sec);
+  if (wrttime == 0)
+    {
+      return -EINVAL;
+    }
+
+  /* Write back open handles of this entry first, otherwise their next
+   * sync would stamp the entry with the current time.
+   */
+
+  for (ff = fs->fs_head; ff != NULL; ff = ff->ff_next)
+    {
+      if (!ff->ff_shared->s_pending &&
+          ff->ff_shared->s_dirsector == dirsector &&
+          ff->ff_shared->s_dirindex == dirindex)
+        {
+          ret = fat_syncfile(fs, ff);
+          if (ret < 0)
+            {
+              return ret;
+            }
+        }
+    }
+
+  ret = fat_fscacheread(fs, dirsector);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  direntry = &fs->fs_buffer[(dirindex & DIRSEC_NDXMASK(fs)) * DIR_SIZE];
+  DIR_PUTWRTTIME(direntry, wrttime & 0xffff);
+  DIR_PUTWRTDATE(direntry, wrttime >> 16);
+  fs->fs_dirty = true;
+
+  return fat_updatefsinfo(fs);
+}
+
+/****************************************************************************
+ * Name: fat_fchstat
+ ****************************************************************************/
+
+static int fat_fchstat(FAR const struct file *filep,
+                       FAR const struct stat *buf, int flags)
+{
+  FAR struct fat_mountpt_s *fs;
+  FAR struct fat_shared_s *shared;
+  FAR struct fat_file_s *ff;
+  int ret;
+
+  DEBUGASSERT(filep->f_priv != NULL);
+
+  ff = filep->f_priv;
+  if ((ff->ff_bflags & UMOUNT_FORCED) != 0)
+    {
+      return -EPIPE;
+    }
+
+  fs = filep->f_inode->i_private;
+  DEBUGASSERT(fs != NULL);
+
+  ret = nxmutex_lock(&fs->fs_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = fat_checkmount(fs);
+  if (ret != OK)
+    {
+      goto errout_with_lock;
+    }
+
+  /* An unlinked file has no directory entry left to update */
+
+  shared = ff->ff_shared;
+  if (!shared->s_pending)
+    {
+      ret = fat_chstat_entry(fs, shared->s_dirsector, shared->s_dirindex,
+                             buf, flags);
+    }
+
+errout_with_lock:
+  nxmutex_unlock(&fs->fs_lock);
+  return ret;
+}
+#endif /* !CONFIG_FS_FAT_READONLY */
+
+/****************************************************************************
  * Name: fat_truncate
  *
  * Description:
@@ -4308,6 +4454,57 @@ errout_with_lock:
   nxmutex_unlock(&fs->fs_lock);
   return ret;
 }
+
+/****************************************************************************
+ * Name: fat_chstat
+ ****************************************************************************/
+
+#ifndef CONFIG_FS_FAT_READONLY
+static int fat_chstat(FAR struct inode *mountpt, FAR const char *relpath,
+                      FAR const struct stat *buf, int flags)
+{
+  FAR struct fat_mountpt_s *fs;
+  struct fat_dirinfo_s dirinfo;
+  int ret;
+
+  DEBUGASSERT(mountpt && mountpt->i_private);
+
+  fs = mountpt->i_private;
+
+  ret = nxmutex_lock(&fs->fs_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = fat_checkmount(fs);
+  if (ret != OK)
+    {
+      goto errout_with_lock;
+    }
+
+  ret = fat_finddirentry(fs, &dirinfo, relpath);
+  if (ret < 0)
+    {
+      goto errout_with_lock;
+    }
+
+  /* The root directory has no directory entry */
+
+  if (dirinfo.fd_root)
+    {
+      ret = -ENOSYS;
+      goto errout_with_lock;
+    }
+
+  ret = fat_chstat_entry(fs, fs->fs_currentsector, dirinfo.dir.fd_index,
+                         buf, flags);
+
+errout_with_lock:
+  nxmutex_unlock(&fs->fs_lock);
+  return ret;
+}
+#endif /* !CONFIG_FS_FAT_READONLY */
 
 /****************************************************************************
  * Public Functions
