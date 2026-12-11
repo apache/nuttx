@@ -79,8 +79,7 @@
                                     BT_GATT_PERM_WRITE_ENCRYPT)
 #define BT_GATT_PERM_AUTHEN_MASK    (BT_GATT_PERM_READ_AUTHEN | \
                                     BT_GATT_PERM_WRITE_AUTHEN)
-#define BT_ATT_OP_CMD_MASK         (BT_ATT_OP_WRITE_CMD & \
-                                    BT_ATT_OP_SIGNED_WRITE_CMD)
+#define BT_ATT_OP_CMD_MASK         0x40  /* Command Flag, opcode bit 6 */
 
 /****************************************************************************
  * Private Types
