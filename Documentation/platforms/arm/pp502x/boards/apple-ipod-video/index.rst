@@ -36,7 +36,9 @@ Device          Type      Pin
                           when registered; not registered when the LCD
                           driver is enabled
 ``/dev/gpio2``  interrupt hold switch (port A, pin 5), low with hold on;
-                          interrupts on each change
+                          interrupts on each change, and is an input when
+                          the click wheel takes the interrupt
+                          (``CONFIG_PP502X_SERIAL_OPTO``)
 =============== ========= ================================================
 
 The LED switch alone does not light the backlight: the dimmer circuit
@@ -61,6 +63,40 @@ the external bus set up, when the driver starts. The boot ROM does this before
 it loads the OS image, and the driver relies on it: it does not load
 co-processor firmware, and it fails with ``-ENODEV`` when the co-processor is
 not powered or does not answer.
+
+Click Wheel
+===========
+
+With ``CONFIG_PP502X_SERIAL_OPTO`` the board registers the click wheel as the
+keyboard ``/dev/kbd0``. The serial opto port of the chip receives the frames
+of the wheel module, and ``drivers/input/ipod_clickwheel.c`` decodes them.
+Every key is a special key (``KEYBOARD_SPECPRESS`` and
+``KEYBOARD_SPECREL``):
+
+======================= ================= ===================================
+Control                 Keycode           Events
+======================= ================= ===================================
+Select                  ``KEYCODE_ENTER`` press, and release when let go
+Menu                    ``KEYCODE_MENU``  press, and release when let go
+Play/Pause              ``KEYCODE_PAUSE`` press, and release when let go
+Left                    ``KEYCODE_LEFT``  press, and release when let go
+Right                   ``KEYCODE_RIGHT`` press, and release when let go
+Wheel, clockwise        ``KEYCODE_DOWN``  a press and a release for each step
+Wheel, counterclockwise ``KEYCODE_UP``    a press and a release for each step
+======================= ================= ===================================
+
+The wheel has 96 positions in a turn, and a step is
+``CONFIG_INPUT_IPOD_CLICKWHEEL_STEPS`` positions (4 by default, 24 steps in a
+turn). A finger that rests on the wheel is not reported.
+
+The port is switched on while ``/dev/kbd0`` is open and off when the last
+reader closes it.
+
+The board also gives the driver the hold switch. The wheel module sends
+nothing while hold is on and resumes when hold is off. The driver reports
+hold on as a press of ``KEYCODE_LSCROLLLOCK``, after the release of any
+button that is still down, and hold off as its release; ``/dev/gpio2`` still
+reads the switch.
 
 Installing
 ==========
@@ -135,6 +171,9 @@ PWM channel 0, which drives the piezo speaker, is ``/dev/pwm0``, and the
     nsh> pwm -f 440 -d 50 -t 4
     pwm_main: starting output with frequency: 440 channel: 1 duty: 00007fff
     pwm_main: stopping output
+
+The click wheel is registered as ``/dev/kbd0`` and the ``kbd`` command of
+``apps/system/kbd`` prints its events: ``kbd /dev/kbd0``.
 
 tone
 ----
