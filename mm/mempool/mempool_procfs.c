@@ -145,7 +145,10 @@ static ssize_t mempool_read(FAR struct file *filep, FAR char *buffer,
         {
           FAR struct mempool_s *pool = container_of(entry, struct mempool_s,
                                                     procfs);
-          struct mempoolinfo_s minfo;
+          struct mempoolinfo_s minfo =
+          {
+            0
+          };
 
           buffer    += copysize;
           buflen    -= copysize;
