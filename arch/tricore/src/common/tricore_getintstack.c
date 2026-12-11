@@ -41,20 +41,20 @@
  ****************************************************************************/
 
 #ifndef CONFIG_UP
-extern uintptr_t __ustack0[];
-extern uintptr_t __ustack1[];
-extern uintptr_t __ustack2[];
-extern uintptr_t __ustack3[];
-extern uintptr_t __ustack4[];
-extern uintptr_t __ustack5[];
-extern uintptr_t __istack0[];
-extern uintptr_t __istack1[];
-extern uintptr_t __istack2[];
-extern uintptr_t __istack3[];
-extern uintptr_t __istack4[];
-extern uintptr_t __istack5[];
+extern unsigned int __ustack0[];
+extern unsigned int __ustack1[];
+extern unsigned int __ustack2[];
+extern unsigned int __ustack3[];
+extern unsigned int __ustack4[];
+extern unsigned int __ustack5[];
+extern unsigned int __istack0[];
+extern unsigned int __istack1[];
+extern unsigned int __istack2[];
+extern unsigned int __istack3[];
+extern unsigned int __istack4[];
+extern unsigned int __istack5[];
 
-static uintptr_t g_idle_topstack[CONFIG_NCPUS] =
+uintptr_t g_idle_topstack[CONFIG_NCPUS] =
 {
   [0] = (uintptr_t)__ustack0,
 #if CONFIG_NCPUS > 1
@@ -110,7 +110,6 @@ int up_cpu_idlestack(int cpu, struct tcb_s *tcb, size_t stack_size)
 }
 #else
 
-#define g_idle_topstack ((uintptr_t)__ustack)
 #define g_intstackalloc ((uintptr_t)__istack - CONFIG_ARCH_INTERRUPTSTACK)
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 3

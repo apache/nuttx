@@ -54,21 +54,16 @@ __csa_begin   = __csa_end - __csa_size;
 __istack      = __csa_begin;
 __ustack      = __istack - __istack_size;
 
+__ustack_end  = __ustack - __ustack_size;
+__istack_end  = __istack - __istack_size;
+
 /* Boot stack and single boot CSA in the PSPR, which the startup code uses
  * to disable the virtualization before it links the CSAs
  */
 
-__psram_ustack       = 0x7010eb00;
-__psram_boot_csa     = 0x7010ec00;
-__psram_boot_csa_end = 0x7010fc00;
-
-/* The other cores start at the program flash of their own image */
-
-PROVIDE(__start1 = 0x80200000);
-PROVIDE(__start2 = 0x80580000);
-PROVIDE(__start3 = 0x80680000);
-PROVIDE(__start4 = 0x807e0000);
-PROVIDE(__start5 = 0x8092c000);
+_pspr_ustack       = 0x7010eb00;
+_pspr_boot_csa     = 0x7010ec00;
+_pspr_boot_csa_end = 0x7010fc00;
 
 #ifdef CONFIG_ARCH_IRQPRIO
 #  define INTTAB_OFFSET 0x20
@@ -89,16 +84,16 @@ SECTIONS
 
   .traptab ORIGIN(pfls) + 0x2000 :
   {
-    __TRAPTAB_CPU0 = .;
+    __traptab_cpu = .;
     KEEP(*(.traptab))
   } > pfls
 
   .intvec ORIGIN(pfls) + INTTAB_OFFSET :
   {
 #ifdef CONFIG_ARCH_IRQPRIO
-    __INTTAB_CPU0 = ORIGIN(pfls);
+    __inttab_cpu = ORIGIN(pfls);
 #else
-    __INTTAB_CPU0 = ORIGIN(pfls) + INTTAB_OFFSET;
+    __inttab_cpu = ORIGIN(pfls) + INTTAB_OFFSET;
 #endif
     KEEP(*(.inttab))
   } > pfls
@@ -126,7 +121,6 @@ SECTIONS
   } > pfls
 
   __a1_mem = ADDR(.srodata) + 32K;
-  __a8_mem = __a1_mem;
 
   .ctors :
   {
@@ -180,7 +174,6 @@ SECTIONS
   } > lmu
 
   __a0_mem = _sdata + 32K;
-  __a9_mem = __a0_mem;
 
   .heap (NOLOAD) :
   {
@@ -204,6 +197,26 @@ SECTIONS
   {
     . += __csa_size;
   } > dspr
+
+  .clear_table :
+  {
+    __clear_table = .;
+    LONG(_sbss);
+    LONG(_ebss - _sbss);
+    LONG(0);
+    LONG(-1);
+  } > pfls
+
+  .copy_table :
+  {
+    __copy_table = .;
+    LONG(_data_flash);
+    LONG(_sdata);
+    LONG(_edata - _sdata);
+    LONG(0);
+    LONG(0);
+    LONG(-1);
+  } > pfls
 
   /DISCARD/ :
   {

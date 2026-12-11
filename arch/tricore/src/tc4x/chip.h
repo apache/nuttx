@@ -43,25 +43,19 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Startup core synchronization: core ID bits to wait for and the timeout
- * in STM ticks (0: no timeout)
- */
+/* Global CSFR base address of each CPU. */
 
-#define TRICORE_CORE_SYNC_MASK     0x01
-#define TRICORE_CORE_SYNC_TIMEOUT  0
+#define TRICORE_GLOBAL_CSFR_BASE(cpu)  (0xf8800000 + (cpu) * 0x40000)
 
-/* Other cores that tricore_start releases, CPU1 to CPU5, and their PC and
- * boot halt registers
- */
+/* Set entry address and release core registers. */
 
-#define TRICORE_START_CORES        5
-#define TRICORE_START_PC(n)        TC4X_CPU_HRA_PC(n)
-#define TRICORE_START_HALT(n)      TC4X_CPU_HRA_BOOTCON(n)
-#define TRICORE_START_BHALT        TC4X_BOOTCON_BHALT
+#define TRICORE_START_PC_OFFSET        0x1fe08u
+#define TRICORE_START_HALT_OFFSET      0x1fe60u
+#define TRICORE_START_BHALT            (1u << 0)
 
-/* Core index from CORE_ID */
-
-#define tricore_core_id()          (tricore_mfcr(TRICORE_CPU_CORE_ID) & 0x7)
-#define tricore_core_index()       tricore_core_id()
+#define TRICORE_START_PC(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_PC_OFFSET)
+#define TRICORE_START_HALT(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_HALT_OFFSET)
 
 #endif /* __ARCH_TRICORE_SRC_TC4X_CHIP_H */

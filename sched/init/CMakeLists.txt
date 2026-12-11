@@ -22,8 +22,8 @@
 
 set(SRCS nx_start.c nx_bringup.c)
 
-if(CONFIG_SMP)
-  list(APPEND SRCS nx_smpstart.c)
+if(NOT CONFIG_UP)
+  list(APPEND SRCS nx_cpustart.c)
 endif()
 
 target_sources(sched PRIVATE ${SRCS})
