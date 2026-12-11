@@ -1280,6 +1280,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
                                         FAR void *pvpriv, uint32_t flags)
 {
   FAR struct can_conn_s *conn = pvpriv;
+  FAR struct iob_s *iob;
 
   DEBUGASSERT(dev != NULL && conn != NULL);
 
@@ -1301,76 +1302,25 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
       return flags;
     }
 
-  /* It looks like we are good to send the data */
+  /* Move the whole write queue into dev->d_txq.  The frames are sent one
+   * by one from devif_poll_connections(), so a connection with several
+   * queued frames no longer needs one poll cycle for each of them.
+   */
 
-  else
+  while ((iob = iob_remove_queue(&conn->write_q)) != NULL)
     {
-      uint32_t write_q_len;
-      FAR struct iob_s *wrb_iob;
+      iob_add_queue(iob, &dev->d_txq);
+    }
 
-      /* Copy the packet data into the device packet buffer and send it */
+  /* Stifle any further callbacks until more write data is enqueued */
 
-      write_q_len = iob_get_queue_entry_count(&conn->write_q);
-
-      if (write_q_len == 0)
-        {
-          return flags;
-        }
-
-      /* Peek at the head of the write queue (but don't remove anything
-       * from the write queue yet).  We know from the above test that
-       * the write_q is not empty.
-       */
-
-      wrb_iob = (FAR struct iob_s *)iob_remove_queue(&conn->write_q);
-      DEBUGASSERT(wrb_iob != NULL);
-
-      /* Then set-up to send that amount of data with the offset
-       * corresponding to the size of the IP-dependent address structure.
-       */
-
-      netdev_iob_replace(dev, wrb_iob);
-
-      /* Get the amount of data that we can send in the next packet.
-       * We will send either the remaining data in the buffer I/O
-       * buffer chain, or as much as will fit given the MSS and current
-       * window size.
-       */
-
-      dev->d_sndlen = wrb_iob->io_pktlen;
-      ninfo("wrb=%p sndlen=%d\n", wrb_iob, dev->d_sndlen);
-
-      if (write_q_len > 1)
-        {
-          /* Set up for the next packet transfer
-           * next packet now at the header of the write buffer queue.
-           */
-
-          /* Notify the device driver that new TX data is available. */
-
-          netdev_txnotify(dev, CAN_POLL);
-        }
-      else
-        {
-          /* stifle any further callbacks until more write data is
-           * enqueued.
-           */
-
-          conn->sndcb->flags = 0;
-          conn->sndcb->priv = NULL;
-          conn->sndcb->event = NULL;
-        }
-
-      /* Only one data can be sent by low level driver at once,
-       * tell the caller stop polling the other connections.
-       */
-
-      flags &= ~CAN_POLL;
+  conn->sndcb->flags = 0;
+  conn->sndcb->priv  = NULL;
+  conn->sndcb->event = NULL;
 
 #if CONFIG_NET_SEND_BUFSIZE > 0
-      can_sendbuffer_notify(conn);
+  can_sendbuffer_notify(conn);
 #endif
-    }
 
   return flags;
 }
