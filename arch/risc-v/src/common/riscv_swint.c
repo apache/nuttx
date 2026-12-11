@@ -305,9 +305,10 @@ int riscv_swint(int irq, void *context, void *arg)
 #ifdef CONFIG_LIB_SYSCALL
         /* Allowing syscall from privileged mode */
 
-        dispatch_syscall(regs[REG_A0], regs[REG_A1], regs[REG_A2],
-                         regs[REG_A3], regs[REG_A4], regs[REG_A5],
-                         regs[REG_A6], context);
+        regs[REG_A0] = dispatch_syscall(regs[REG_A0], regs[REG_A1],
+                                        regs[REG_A2], regs[REG_A3],
+                                        regs[REG_A4], regs[REG_A5],
+                                        regs[REG_A6], context);
 #else
         DEBUGPANIC();
 #endif
