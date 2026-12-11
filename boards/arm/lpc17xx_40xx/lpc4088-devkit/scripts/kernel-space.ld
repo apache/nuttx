@@ -24,6 +24,8 @@
  * this script.
  */
 
+#include <nuttx/config.h>
+
 OUTPUT_ARCH(arm)
 EXTERN(_vectors)
 ENTRY(_stext)
@@ -82,6 +84,15 @@ SECTIONS
         . = ALIGN(8);
         _ebss = ABSOLUTE(.);
     } > ksram
+
+    /* The IDLE thread stack is placed right after the kernel .bss (see
+     * g_idle_topstack in lpc17_40_start.c) and is not covered by ksram.
+     * Kernel and user images are linked separately, so make sure here
+     * that the stack does not run into the user .data/.bss in usram.
+     */
+
+    ASSERT(_ebss + CONFIG_IDLETHREAD_STACKSIZE <= ORIGIN(usram),
+           "Kernel .data/.bss + IDLE stack overflow ksram into usram")
 
     /* Stabs debugging sections */
 
