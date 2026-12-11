@@ -48,28 +48,6 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: get_exitfuncs
- *
- * Description:
- *    Obtain the list of exit functions.
- *
- * Input Parameters:
- *   None
- *
- * Returned Value:
- *   Pointer to the list of exit functions.
- *
- ****************************************************************************/
-
-static FAR struct atexit_list_s *get_exitfuncs(void)
-{
-  FAR struct task_info_s *info;
-
-  info = task_get_info();
-  return &info->ta_exit;
-}
-
-/****************************************************************************
  * Name: get_entry
  *
  * Description:
@@ -104,12 +82,12 @@ int atexit_register(int type, CODE void (*func)(void), FAR void *arg,
 
   UNUSED(dso);
 
-  if (func == NULL)
+  if (func == NULL || info == NULL)
     {
       return ERROR;
     }
 
-  aehead = get_exitfuncs();
+  aehead = &info->ta_exit;
 
   ret = nxrmutex_lock(&info->ta_lock);
   if (ret < 0)
@@ -154,7 +132,12 @@ void atexit_call_exitfuncs(int status, bool quick)
 
   /* Call exit functions in reverse order */
 
-  aehead = get_exitfuncs();
+  if (info == NULL)
+    {
+      return;
+    }
+
+  aehead = &info->ta_exit;
 
   while (aehead->nfuncs > 0)
     {
