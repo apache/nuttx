@@ -554,14 +554,14 @@ if(NOT CMAKE_SOURCE_DIR STREQUAL NUTTX_DIR)
   endif()
 
   if(NOT CONFIG_ARCH STREQUAL "sim" AND _active_c_compiler)
-    if(TOOLCHAIN_PREFIX)
+    if(CROSSDEV)
       get_filename_component(_compiler_name "${_active_c_compiler}" NAME)
-      string(FIND "${_compiler_name}" "${TOOLCHAIN_PREFIX}" _prefix_pos)
+      string(FIND "${_compiler_name}" "${CROSSDEV}" _prefix_pos)
       if(NOT _prefix_pos EQUAL 0)
         message(
           FATAL_ERROR
             "Active C compiler '${_active_c_compiler}' does not match expected "
-            "toolchain prefix '${TOOLCHAIN_PREFIX}'. When embedding NuttX via "
+            "toolchain prefix '${CROSSDEV}'. When embedding NuttX via "
             "add_subdirectory(), configure CMAKE_TOOLCHAIN_FILE before the "
             "parent project's project() call.")
       endif()
