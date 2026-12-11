@@ -49,6 +49,9 @@
  ****************************************************************************/
 
 struct oneshot_lowerhalf_s *arm64_oneshot_initialize(void);
+int32_t arm64_arch_timer_get_tval(void);
+bool arm64_arch_timer_irq_masked(void);
+void arm64_arch_timer_set_irq_mask(bool mask);
 #endif
 
 #endif /* __ARCH_ARM64_SRC_COMMON_ARM64_ARCH_TIMER_H */

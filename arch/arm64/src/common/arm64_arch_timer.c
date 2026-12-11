@@ -110,12 +110,6 @@ static inline void arm64_arch_timer_enable(bool enable)
                 CNTP_CTL_ENABLE_BIT, ARM64_TIMER_CTL);
 }
 
-static inline void arm64_arch_timer_set_irq_mask(bool mask)
-{
-  modify_sysreg(mask ? CNTP_CTL_IMASK_BIT : 0u,
-                CNTP_CTL_IMASK_BIT, ARM64_TIMER_CTL);
-}
-
 static inline uint64_t arm64_arch_timer_count(void)
 {
   UP_ISB();
@@ -261,6 +255,22 @@ static DEFINE_PER_CPU_BMP(struct oneshot_lowerhalf_s,
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+int32_t arm64_arch_timer_get_tval(void)
+{
+  return (int32_t)read_sysreg(ARM64_TIMER_TVAL);
+}
+
+bool arm64_arch_timer_irq_masked(void)
+{
+  return (read_sysreg(ARM64_TIMER_CTL) & CNTP_CTL_IMASK_BIT) != 0;
+}
+
+void arm64_arch_timer_set_irq_mask(bool mask)
+{
+  modify_sysreg(mask ? CNTP_CTL_IMASK_BIT : 0u,
+                CNTP_CTL_IMASK_BIT, ARM64_TIMER_CTL);
+}
 
 /****************************************************************************
  * Name: oneshot_initialize
