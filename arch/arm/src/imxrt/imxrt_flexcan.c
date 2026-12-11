@@ -1189,13 +1189,13 @@ static void imxrt_tx_work(void *arg)
 
   modifyreg32(priv->base + IMXRT_CAN_IMASK1_OFFSET, 0, IFLAG1_TX);
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       devif_poll(&priv->dev, imxrt_txpoll);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1229,9 +1229,9 @@ static void imxrt_flexcan_interrupt_work(void *arg)
 
   imxrt_sample_errors(priv);
 
-  net_lock();
+  netdev_lock(&priv->dev);
   imxrt_receive(priv, flags);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Mask MB again */
 
@@ -1576,7 +1576,7 @@ static void imxrt_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1593,7 +1593,7 @@ static void imxrt_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
