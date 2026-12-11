@@ -1746,6 +1746,26 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
   fs->cfg.disk_version   = CONFIG_FS_LITTLEFS_DISK_VERSION;
 #endif
 
+  /* littlefs asserts on sizes it cannot use.  They come from the driver
+   * geometry and the Kconfig factors, so a bad combination has to fail
+   * this mount rather than the system.
+   */
+
+  if (fs->cfg.read_size == 0 || fs->cfg.prog_size == 0 ||
+      fs->cfg.cache_size == 0 || fs->cfg.block_count == 0 ||
+      fs->cfg.block_size < 128 ||
+      fs->cfg.cache_size % fs->cfg.read_size != 0 ||
+      fs->cfg.cache_size % fs->cfg.prog_size != 0 ||
+      fs->cfg.block_size % fs->cfg.cache_size != 0)
+    {
+      ferr("ERROR: unusable geometry: read %" PRIu32 " prog %" PRIu32
+           " cache %" PRIu32 " block %" PRIu32 " count %" PRIu32 "\n",
+           fs->cfg.read_size, fs->cfg.prog_size, fs->cfg.cache_size,
+           fs->cfg.block_size, fs->cfg.block_count);
+      ret = -EINVAL;
+      goto errout_with_fs;
+    }
+
   /* Then get information about the littlefs filesystem on the devices
    * managed by this driver.
    */
