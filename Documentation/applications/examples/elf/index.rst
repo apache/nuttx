@@ -50,3 +50,12 @@ Configuration options:
 4. When generating the ``romfs.img`` for external filesystem the image (``romfs.img``)
    needs to be manually copied to the start of the configured ``CONFIG_EXAMPLES_ELF_DEVPATH``
    using ``openocd`` or your preferred programmer.
+
+5. Volume label: the ROMFS image is generated with ``genromfs -V "ELFTEST"``
+   (``examples/elf/main/Makefile`` and ``CMakeLists.txt``). Without ``-V``,
+   ``genromfs`` writes a volume name made from the current time, so every build
+   produces a different image and firmware. The fixed label keeps the image
+   identical for identical inputs, as in other ROMFS examples (``BASTEST``,
+   ``NXFLATTEST``, ``THTTPDTEST``). The example mounts the image by device
+   path, not by label, so a different label only requires changing the
+   ``-V`` argument in both files.
