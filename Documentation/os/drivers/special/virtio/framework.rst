@@ -200,6 +200,70 @@ NuttX VirtIO Framework Interface
    :param driver: Pointer to the virtio_driver structure
    :return: 0 on success, negative errno on failure
 
+VirtIO MMIO Restricted Memory Pool
+----------------------------------
+
+By default the MMIO transport assumes that the device can access all the
+memory of NuttX: the virtqueues and the buffers of the drivers come from the
+kernel heap, and the buffers of the callers are handed to the device as they
+are. This does not hold when the device can only access one memory region,
+e.g. when it is implemented by another virtual machine of a static
+partitioning hypervisor, which only shares that region with NuttX.
+
+With ``CONFIG_DRIVERS_VIRTIO_MMIO_POOL`` such a device can be restricted to a
+pool created from the region. The virtqueues and the buffers its driver
+allocates (``virtio_alloc_buf()``) are taken from the pool, and the other
+buffers the driver hands to the device are bounced through it
+(``virtio_map_buf()`` and ``virtio_unmap_buf()``). The rest of the memory of
+NuttX, including the state of the pool itself, is not exposed to the device.
+
+.. c:function:: FAR struct virtio_mmio_pool_s *virtio_mmio_pool_create(FAR void *base, size_t size)
+
+   Create a pool from the memory region a device is restricted to. The pool
+   is managed in blocks of ``CONFIG_DRIVERS_VIRTIO_MMIO_POOL_BLOCKSIZE`` bytes.
+
+   :param base: Address of the region, a multiple of the block size
+   :param size: Size of the region in bytes, a multiple of the block size
+   :return: The pool, or NULL on failure
+
+.. c:function:: int virtio_register_mmio_device_pool(FAR void *regs, int irq, FAR struct virtio_mmio_pool_s *pool)
+
+   Register to the VirtIO bus a VirtIO MMIO device that can only access the
+   memory of a pool. Several devices may share the same pool. Devices
+   registered with ``virtio_register_mmio_device()`` are not affected.
+
+   :param regs: Address of the registers of the device
+   :param irq: Interrupt number of the device
+   :param pool: Pool created with ``virtio_mmio_pool_create()``
+   :return: 0 on success, negative errno on failure
+
+The board creates the pool and registers the devices that use it, for
+example:
+
+.. code-block:: c
+
+   FAR struct virtio_mmio_pool_s *pool;
+
+   pool = virtio_mmio_pool_create((FAR void *)SHMEM_BASE, SHMEM_SIZE);
+   if (pool == NULL)
+     {
+       return -ENOMEM;
+     }
+
+   return virtio_register_mmio_device_pool((FAR void *)VIRTIO_REGS,
+                                           VIRTIO_IRQ, pool);
+
+Notes:
+
+- A driver only works with a pool if everything it gives to the device is
+  either allocated with ``virtio_alloc_buf()`` or mapped with
+  ``virtio_map_buf()``. Not every driver does so yet.
+- The pool must be large enough for the virtqueues of its devices and for
+  the buffers in flight. ``CONFIG_DRIVERS_VIRTIO_MMIO_QUEUE_LEN`` limits the
+  size of the virtqueues.
+- A buffer is mapped as a whole, so the largest transfer is limited by the
+  largest free part of the pool (``virtio_free_largest()``).
+
 OpenAMP Interfaces
 ------------------
 
