@@ -104,10 +104,11 @@ static void nxnotify_kcancel(FAR struct tcb_s *tcb)
 
         /* No signal ends a mutex wait.  A mutex of the kernel has a holder
          * that gives it up, but a mutex of user code can have a holder
-         * that has ended with the process: that wait ends.
+         * that has ended with the process: that wait ends.  The kind of
+         * the wait comes from the TCB (nxsem_wait_irq()).
          */
 
-        if (NXSEM_IS_MUTEX((FAR sem_t *)tcb->waitobj) ?
+        if ((tcb->flags & TCB_FLAG_MUTEX_WAIT) != 0 ?
             nxtask_kcancel_uwait(tcb) :
             nxtask_kcancel_wait(tcb, tcb->waitobj))
           {

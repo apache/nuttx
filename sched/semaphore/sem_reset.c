@@ -28,6 +28,7 @@
 
 #include <sched.h>
 #include <assert.h>
+#include <errno.h>
 
 #include <nuttx/irq.h>
 
@@ -37,11 +38,9 @@
  * Private Functions
  ****************************************************************************/
 
-static inline_function void reset_mutex(FAR sem_t *sem, int16_t count)
+static inline_function void reset_mutex(FAR sem_t *sem)
 {
   /* Support only resetting mutex by removing one waiter */
-
-  DEBUGASSERT(count == 1);
 
   /* Post the mutex once with holder value set to RESET | BLOCKS
    * so we know that it is ok in this case to call the post from
@@ -113,10 +112,13 @@ static inline_function void reset_sem(FAR sem_t *sem, int16_t count)
  *   tasks waiting on a count.  This kind of operation is sometimes required
  *   within the OS (only) for certain error handling conditions.
  *
- *   Mutex is simply posted until it is not blocking any tasks. If the
- *   requested count is 0, a single running holder is left. If the requested
- *   count is 1, the mutex is set to "reset". Other requested counts are not
- *   allowed for mutex.
+ *   Mutex is simply posted until it is not blocking any tasks.  The
+ *   requested count must be 1: the mutex is set to "reset".  Other
+ *   requested counts are not allowed for mutex.
+ *
+ *   It is also a system call: user code can call it with any values, and
+ *   with a semaphore in user memory whose type it changed.  So the checks
+ *   return an error.
  *
  * Input Parameters:
  *   sem   - Semaphore descriptor to be reset
@@ -125,15 +127,21 @@ static inline_function void reset_sem(FAR sem_t *sem, int16_t count)
  * Returned Value:
  *   This is an internal OS interface, not available to applications, and
  *   hence follows the NuttX internal error return policy:  Zero (OK) is
- *   returned on success.  A negated errno value is returned on failure.
+ *   returned on success.  A negated errno value is returned on failure:
+ *   -EINVAL for a NULL semaphore, a negative count, or a count other than
+ *   1 for a mutex.
  *
  ****************************************************************************/
 
 int nxsem_reset(FAR sem_t *sem, int16_t count)
 {
   irqstate_t flags;
+  int ret = OK;
 
-  DEBUGASSERT(sem != NULL && count >= 0);
+  if (sem == NULL || count < 0)
+    {
+      return -EINVAL;
+    }
 
   /* Don't allow any context switches that may result from the following
    * nxsem_post() operations.
@@ -149,7 +157,14 @@ int nxsem_reset(FAR sem_t *sem, int16_t count)
 
   if (NXSEM_IS_MUTEX(sem))
     {
-      reset_mutex(sem, count);
+      if (count == 1)
+        {
+          reset_mutex(sem);
+        }
+      else
+        {
+          ret = -EINVAL;
+        }
     }
   else
     {
@@ -160,5 +175,5 @@ int nxsem_reset(FAR sem_t *sem, int16_t count)
 
   leave_critical_section(flags);
   sched_unlock();
-  return OK;
+  return ret;
 }

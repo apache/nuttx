@@ -111,21 +111,19 @@ void nxsem_recover(FAR struct tcb_s *tcb)
        * place.
        */
 
-      if (NXSEM_IS_MUTEX(sem))
+      /* The kind of the wait comes from the TCB (nxsem_wait_irq()) */
+
+      if ((tcb->flags & TCB_FLAG_MUTEX_WAIT) != 0)
         {
           /* Clear the blocking bit, if not blocked any more */
 
           if (dq_empty(SEM_WAITLIST(sem)))
             {
-              uint32_t mholder =
-                atomic_and(NXSEM_MHOLDER(sem), ~NXSEM_MBLOCKING_BIT);
-
-              DEBUGASSERT(NXSEM_MBLOCKING(mholder));
+              atomic_and(NXSEM_MHOLDER(sem), ~NXSEM_MBLOCKING_BIT);
             }
         }
       else
         {
-          DEBUGASSERT(atomic_read(NXSEM_COUNT(sem)) < 0);
           atomic_add(NXSEM_COUNT(sem), 1);
         }
 
