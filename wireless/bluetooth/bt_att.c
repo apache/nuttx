@@ -77,8 +77,7 @@
                                     BT_GATT_PERM_WRITE_ENCRYPT)
 #define BT_GATT_PERM_AUTHEN_MASK    (BT_GATT_PERM_READ_AUTHEN | \
                                     BT_GATT_PERM_WRITE_AUTHEN)
-#define BT_ATT_OP_CMD_MASK         (BT_ATT_OP_WRITE_CMD & \
-                                    BT_ATT_OP_SIGNED_WRITE_CMD)
+#define BT_ATT_OP_CMD_MASK         0x40  /* Command Flag, opcode bit 6 */
 
 /****************************************************************************
  * Private Types
@@ -481,7 +480,11 @@ static uint8_t att_mtu_req(FAR struct bt_conn_s *conn,
 
   wlinfo("Client MTU %u\n", mtu);
 
-  if (mtu > BT_ATT_MAX_LE_MTU || mtu < BT_ATT_DEFAULT_LE_MTU)
+  /* Any value of 23 or more is valid.  A larger one is only an upper
+   * bound (iOS asks for 527), clipped below to what we can hold.
+   */
+
+  if (mtu < BT_ATT_DEFAULT_LE_MTU)
     {
       return BT_ATT_ERR_INVALID_PDU;
     }
@@ -554,9 +557,9 @@ static uint8_t att_mtu_rsp(FAR struct bt_conn_s *conn,
 
   wlinfo("Server MTU %u\n", mtu);
 
-  /* Check if MTU is within allowed range */
+  /* Check if MTU is within allowed range: a larger one is clipped below */
 
-  if (mtu > BT_ATT_MAX_LE_MTU || mtu < BT_ATT_DEFAULT_LE_MTU)
+  if (mtu < BT_ATT_DEFAULT_LE_MTU)
     {
       return att_handle_rsp(conn, NULL, 0, BT_ATT_ERR_INVALID_PDU);
     }
