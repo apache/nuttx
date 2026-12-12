@@ -84,6 +84,10 @@ int pthread_mutex_init(FAR pthread_mutex_t *mutex,
       return -status;
     }
 
+  /* Count the mutex under our caller, not under this function */
+
+  mutex_stat_site(&mutex->mutex, return_address(0));
+
   /* Were attributes specified?  If so, use them */
 
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES

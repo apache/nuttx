@@ -106,6 +106,10 @@ ifeq ($(CONFIG_SCHED_INSTRUMENTATION_DUMP),y)
 CSRCS += lib_note.c
 endif
 
+ifeq ($(CONFIG_LOCK_STAT),y)
+CSRCS += lib_lockstat.c
+endif
+
 # To ensure uname information is newest,
 # add lib_utsname.o to phony target for force rebuild
 
