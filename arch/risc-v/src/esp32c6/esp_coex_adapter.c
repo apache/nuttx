@@ -25,7 +25,9 @@
  ****************************************************************************/
 
 #include <nuttx/debug.h>
+#include <stdarg.h>
 #include <stddef.h>
+#include <syslog.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,6 +66,9 @@ static int32_t esp_coex_semphr_take_from_isr_wrapper(void *semphr,
 static int32_t esp_coex_semphr_give_from_isr_wrapper(void *semphr,
                                                      void *hptw);
 static int esp_coex_is_in_isr_wrapper(void);
+static int esp_coex_debug_matrix_init_wrapper(int evt, int sig,
+                                              bool rev);
+static int esp_coex_xtal_freq_get_wrapper(void);
 
 /****************************************************************************
  * Public Data
@@ -88,6 +93,8 @@ coex_adapter_funcs_t g_coex_adapter_funcs =
   ._timer_done = esp_coex_common_timer_done_wrapper,
   ._timer_setfn = esp_coex_common_timer_setfn_wrapper,
   ._timer_arm_us = esp_coex_common_timer_arm_us_wrapper,
+  ._debug_matrix_init = esp_coex_debug_matrix_init_wrapper,
+  ._xtal_freq_get = esp_coex_xtal_freq_get_wrapper,
   ._magic = COEX_ADAPTER_MAGIC,
 };
 
@@ -135,7 +142,10 @@ static IRAM_ATTR int64_t esp_coex_esp_timer_get_time_wrapper(void)
 static int32_t IRAM_ATTR esp_coex_semphr_take_from_isr_wrapper(void *semphr,
                                                                void *hptw)
 {
-  *(int *)hptw = 0;
+  if (hptw != NULL)
+    {
+      *(int *)hptw = 0;
+    }
 
   return nuttx_err_to_common_err(nxsem_trywait(semphr));
 }
@@ -158,7 +168,10 @@ static int32_t IRAM_ATTR esp_coex_semphr_take_from_isr_wrapper(void *semphr,
 static int32_t IRAM_ATTR esp_coex_semphr_give_from_isr_wrapper(void *semphr,
                                                                void *hptw)
 {
-  *(int *)hptw = 0;
+  if (hptw != NULL)
+    {
+      *(int *)hptw = 0;
+    }
 
   return esp_coex_common_semphr_give_wrapper(semphr);
 }
@@ -570,4 +583,76 @@ uint32_t esp_coex_common_clk_slowclk_cal_get_wrapper(void)
 IRAM_ATTR void *esp_coex_common_malloc_internal_wrapper(size_t size)
 {
   return kmm_malloc(size);
+}
+
+/****************************************************************************
+ * Name: esp_coex_debug_matrix_init_wrapper
+ *
+ * Description:
+ *   Stub for coexistence debug matrix initialization.
+ *
+ * Input Parameters:
+ *   evt - Event identifier.
+ *   sig - Signal identifier.
+ *   rev - Reverse flag.
+ *
+ * Returned Value:
+ *   Zero (OK).
+ *
+ ****************************************************************************/
+
+static int esp_coex_debug_matrix_init_wrapper(int evt, int sig, bool rev)
+{
+  UNUSED(evt);
+  UNUSED(sig);
+  UNUSED(rev);
+  return 0;
+}
+
+/****************************************************************************
+ * Name: esp_coex_xtal_freq_get_wrapper
+ *
+ * Description:
+ *   Return the main crystal frequency in MHz.
+ *
+ * Input Parameters:
+ *   None.
+ *
+ * Returned Value:
+ *   Crystal frequency in MHz.
+ *
+ ****************************************************************************/
+
+static IRAM_ATTR int esp_coex_xtal_freq_get_wrapper(void)
+{
+  return (int)rtc_clk_xtal_freq_get();
+}
+
+/****************************************************************************
+ * Name: coexist_printf
+ *
+ * Description:
+ *   Output coexistence library log messages.
+ *
+ * Input Parameters:
+ *   format - printf-style format string.
+ *
+ * Returned Value:
+ *   Zero (OK).
+ *
+ ****************************************************************************/
+
+int coexist_printf(const char *format, ...)
+{
+#ifdef CONFIG_DEBUG_WIRELESS_INFO
+  va_list arg;
+
+  va_start(arg, format);
+  vsyslog(LOG_INFO, format, arg);
+  va_end(arg);
+#else
+  UNUSED(format);
+#endif
+
+  return 0;
 }
