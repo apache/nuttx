@@ -60,6 +60,7 @@ set(CMAKE_ASM_ARCHIVE_CREATE "<CMAKE_AR> rcs <TARGET> <LINK_FLAGS> <OBJECTS>")
 
 add_compile_options(-fno-common)
 add_compile_options(-Wall -Wshadow -Wundef)
+add_compile_options($<$<COMPILE_LANGUAGE:C>:-Werror> -Wno-cpp)
 add_compile_options(-nostdlib)
 add_link_options(-nostdlib)
 

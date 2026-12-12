@@ -64,6 +64,7 @@ add_link_options(${PLATFORM_FLAGS})
 
 add_compile_options(-fno-common)
 add_compile_options(-Wall -Wshadow -Wundef)
+add_compile_options($<$<COMPILE_LANGUAGE:C>:-Werror> -Wno-cpp)
 add_compile_options(-nostdlib)
 add_link_options(-nostdlib)
 
