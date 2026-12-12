@@ -1100,7 +1100,20 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
   FAR struct nrf24l01_dev_s *dev;
   int ret;
 
-  wlinfo("cmd: %d arg: %ld\n", cmd, arg);
+  wlinfo("cmd: %d arg: %lu\n", cmd, arg);
+
+  /* All supported commands take a pointer.  Preserve ENOTTY for
+   * unrecognized commands even when arg is zero.
+   */
+
+  if (arg == 0 &&
+      ((cmd >= WLIOC_SETRADIOFREQ && cmd <= WLIOC_GETMODU) ||
+       (cmd >= NRF24L01IOC_SETRETRCFG &&
+        cmd <= NRF24L01IOC_GETTXPAYLOADNOACK)))
+    {
+      return -EINVAL;
+    }
+
   inode = filep->f_inode;
 
   DEBUGASSERT(inode->i_private);
@@ -1123,20 +1136,23 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case WLIOC_SETRADIOFREQ:
         {
           FAR uint32_t *ptr = (FAR uint32_t *)((uintptr_t)arg);
+          uint32_t freq = *ptr;
 
-          DEBUGASSERT(ptr != NULL);
+          /* Only whole MHz channels are representable. */
 
-          /* Convert Hz from ioctl to MHz for the underlying function */
+          if (freq % 1000000 != 0)
+            {
+              ret = -EINVAL;
+              break;
+            }
 
-          nrf24l01_setradiofreq(dev, *ptr / 1000000);
+          ret = nrf24l01_setradiofreq(dev, freq / 1000000);
         }
         break;
 
       case WLIOC_GETRADIOFREQ:
         {
           FAR uint32_t *ptr = (FAR uint32_t *)((uintptr_t)arg);
-
-          DEBUGASSERT(ptr != NULL);
 
           /* Convert MHz from the underlying function to Hz for ioctl */
 
@@ -1148,8 +1164,7 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR const uint8_t *addr = (FAR const uint8_t *)(arg);
 
-          DEBUGASSERT(addr != NULL);
-          nrf24l01_settxaddr(dev, addr);
+          ret = nrf24l01_settxaddr(dev, addr);
         }
         break;
 
@@ -1157,8 +1172,7 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR uint8_t *addr = (FAR uint8_t *)(arg);
 
-          DEBUGASSERT(addr != NULL);
-          nrf24l01_gettxaddr(dev, addr);
+          ret = nrf24l01_gettxaddr(dev, addr);
         }
         break;
 
@@ -1166,8 +1180,7 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR int32_t *ptr = (FAR int32_t *)(arg);
 
-          DEBUGASSERT(ptr != NULL);
-          nrf24l01_settxpower(dev, *ptr);
+          ret = nrf24l01_settxpower(dev, *ptr);
         }
         break;
 
@@ -1175,7 +1188,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR int32_t *ptr = (FAR int32_t *)(arg);
 
-          DEBUGASSERT(ptr != NULL);
           *ptr = nrf24l01_gettxpower(dev);
         }
         break;
@@ -1183,20 +1195,23 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case WLIOC_SETFINEPOWER:
         {
           FAR int32_t *ptr = (FAR int32_t *)(arg);
+          int32_t power = *ptr;
 
-          DEBUGASSERT(ptr != NULL);
+          /* Reject fractional dBm before checking the discrete levels. */
 
-          /* Convert from 0.01 dBm to standard dBm */
+          if (power % 100 != 0)
+            {
+              ret = -EINVAL;
+              break;
+            }
 
-          nrf24l01_settxpower(dev, *ptr / 100);
+          ret = nrf24l01_settxpower(dev, power / 100);
         }
         break;
 
       case WLIOC_GETFINEPOWER:
         {
           FAR int32_t *ptr = (FAR int32_t *)(arg);
-
-          DEBUGASSERT(ptr != NULL);
 
           /* Convert from standard dBm to 0.01 dBm */
 
@@ -1208,8 +1223,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR enum wlioc_modulation_e *ptr =
             (FAR enum wlioc_modulation_e *)(arg);
-
-          DEBUGASSERT(ptr != NULL);
 
           /* nRF24L01 only supports GFSK modulation natively */
 
@@ -1225,7 +1238,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           FAR enum wlioc_modulation_e *ptr =
             (FAR enum wlioc_modulation_e *)(arg);
 
-          DEBUGASSERT(ptr != NULL);
           *ptr = WLIOC_GFSK;
         }
         break;
@@ -1236,8 +1248,7 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR nrf24l01_retrcfg_t *ptr = (FAR nrf24l01_retrcfg_t *)(arg);
 
-          DEBUGASSERT(ptr != NULL);
-          nrf24l01_setretransmit(dev, ptr->delay, ptr->count);
+          ret = nrf24l01_setretransmit(dev, ptr->delay, ptr->count);
         }
         break;
 
@@ -1245,8 +1256,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR nrf24l01_retrcfg_t *ptr = (FAR nrf24l01_retrcfg_t *)(arg);
           uint8_t val;
-
-          DEBUGASSERT(ptr != NULL);
 
           nrf24l01_lock(dev->spi);
           val = nrf24l01_readregbyte(dev, NRF24L01_SETUP_RETR);
@@ -1263,12 +1272,15 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           FAR nrf24l01_pipecfg_t **cfg_array =
             (FAR nrf24l01_pipecfg_t **)(arg);
 
-          DEBUGASSERT(cfg_array != NULL);
           for (i = 0; i < NRF24L01_PIPE_COUNT; i++)
             {
               if (cfg_array[i])
                 {
-                  nrf24l01_setpipeconfig(dev, i, cfg_array[i]);
+                  ret = nrf24l01_setpipeconfig(dev, i, cfg_array[i]);
+                  if (ret < 0)
+                    {
+                      break;
+                    }
                 }
             }
         }
@@ -1280,12 +1292,15 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           FAR nrf24l01_pipecfg_t **cfg_array =
             (FAR nrf24l01_pipecfg_t **)(arg);
 
-          DEBUGASSERT(cfg_array != NULL);
           for (i = 0; i < NRF24L01_PIPE_COUNT; i++)
             {
               if (cfg_array[i])
                 {
-                  nrf24l01_getpipeconfig(dev, i, cfg_array[i]);
+                  ret = nrf24l01_getpipeconfig(dev, i, cfg_array[i]);
+                  if (ret < 0)
+                    {
+                      break;
+                    }
                 }
             }
         }
@@ -1298,13 +1313,16 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
           FAR uint8_t *en_pipesp = (FAR uint8_t *)(arg);
 
-          DEBUGASSERT(en_pipesp != NULL);
           en_pipes = *en_pipesp;
           for (i = 0; i < NRF24L01_PIPE_COUNT; i++)
             {
               if ((dev->en_pipes & (1 << i)) != (en_pipes & (1 << i)))
                 {
-                  nrf24l01_enablepipe(dev, i, en_pipes & (1 << i));
+                  ret = nrf24l01_enablepipe(dev, i, en_pipes & (1 << i));
+                  if (ret < 0)
+                    {
+                      break;
+                    }
                 }
             }
         }
@@ -1314,7 +1332,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR uint8_t *en_pipesp = (FAR uint8_t *)(arg);
 
-          DEBUGASSERT(en_pipesp != NULL);
           *en_pipesp = dev->en_pipes;
           break;
         }
@@ -1323,8 +1340,7 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR nrf24l01_datarate_t *drp = (FAR nrf24l01_datarate_t *)(arg);
 
-          DEBUGASSERT(drp != NULL);
-          nrf24l01_setdatarate(dev, *drp);
+          ret = nrf24l01_setdatarate(dev, *drp);
           break;
         }
 
@@ -1332,8 +1348,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR nrf24l01_datarate_t *drp = (FAR nrf24l01_datarate_t *)(arg);
           uint8_t val;
-
-          DEBUGASSERT(drp != NULL);
 
           nrf24l01_lock(dev->spi);
           val = nrf24l01_readregbyte(dev, NRF24L01_RF_SETUP);
@@ -1358,19 +1372,15 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR uint32_t *widthp = (FAR uint32_t *)(arg);
 
-          DEBUGASSERT(widthp != NULL);
-
-          nrf24l01_setaddrwidth(dev, *widthp);
+          ret = nrf24l01_setaddrwidth(dev, *widthp);
           break;
         }
 
       case NRF24L01IOC_GETADDRWIDTH:
         {
-          FAR int *widthp = (FAR int *)(arg);
+          FAR uint32_t *widthp = (FAR uint32_t *)(arg);
 
-          DEBUGASSERT(widthp != NULL);
-
-          *widthp = (int)dev->addrlen;
+          *widthp = dev->addrlen;
           break;
         }
 
@@ -1378,17 +1388,13 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR nrf24l01_state_t *statep = (FAR nrf24l01_state_t *)(arg);
 
-          DEBUGASSERT(statep != NULL);
-
-          nrf24l01_changestate(dev, *statep);
+          ret = nrf24l01_changestate(dev, *statep);
           break;
         }
 
       case NRF24L01IOC_GETSTATE:
         {
           FAR nrf24l01_state_t *statep = (FAR nrf24l01_state_t *)(arg);
-
-          DEBUGASSERT(statep != NULL);
 
           *statep = dev->state;
           break;
@@ -1398,8 +1404,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR uint32_t *xmitcntp = (FAR uint32_t *)(arg);
 
-          DEBUGASSERT(xmitcntp != NULL);
-
           *xmitcntp = dev->lastxmitcount;
           break;
         }
@@ -1407,8 +1411,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NRF24L01IOC_GETLASTPIPENO:
         {
           FAR uint32_t *lastpipep = (FAR uint32_t *)(arg);
-
-          DEBUGASSERT(lastpipep != NULL);
 
           *lastpipep = dev->last_recvpipeno;
           break;
@@ -1418,8 +1420,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR uint32_t *tx_payload_noack = (FAR uint32_t *)(arg);
 
-          DEBUGASSERT(tx_payload_noack != NULL);
-
           dev->tx_payload_noack = (*tx_payload_noack) > 0;
           break;
         }
@@ -1427,8 +1427,6 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case NRF24L01IOC_GETTXPAYLOADNOACK:
         {
           FAR uint32_t *tx_payload_noack = (FAR uint32_t *)(arg);
-
-          DEBUGASSERT(tx_payload_noack != NULL);
 
           *tx_payload_noack = dev->tx_payload_noack ? 1 : 0;
           break;
@@ -2012,7 +2010,11 @@ int nrf24l01_setradiofreq(FAR struct nrf24l01_dev_s *dev, uint32_t freq)
 {
   uint8_t value;
 
-  CHECK_ARGS(dev && freq >= NRF24L01_MIN_FREQ && freq <= NRF24L01_MAX_FREQ);
+  CHECK_ARGS(dev);
+  if (freq < NRF24L01_MIN_FREQ || freq > NRF24L01_MAX_FREQ)
+    {
+      return -EINVAL;
+    }
 
   value = freq - NRF24L01_MIN_FREQ;
   nrf24l01_lock(dev->spi);
