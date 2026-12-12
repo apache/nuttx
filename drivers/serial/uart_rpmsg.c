@@ -365,6 +365,7 @@ static ssize_t uart_rpmsg_write(FAR struct file *filep,
   FAR struct uart_rpmsg_priv_s *priv = filep->f_inode->i_private;
   size_t nwritten = 0;
   irqstate_t flags;
+  uint32_t space;
   ssize_t ret = 0;
 
   if (buflen == 0)
@@ -376,7 +377,6 @@ static ssize_t uart_rpmsg_write(FAR struct file *filep,
     {
       FAR struct uart_rpmsg_msg_s *msg;
       uint32_t received;
-      uint32_t space;
       size_t used;
       size_t len;
 
@@ -470,6 +470,19 @@ static ssize_t uart_rpmsg_write(FAR struct file *filep,
         }
 
       nwritten += used;
+    }
+
+  /* An ack posts sendsem once, so it wakes only one of the writers that
+   * wait for space.  Pass the wakeup on while the peer window has space.
+   */
+
+  flags = spin_lock_irqsave(&priv->lock);
+  space = uart_rpmsg_get_space(priv);
+  spin_unlock_irqrestore(&priv->lock, flags);
+
+  if (space > 0)
+    {
+      uart_rpmsg_post(&priv->sendsem);
     }
 
   return nwritten > 0 ? nwritten : ret;
