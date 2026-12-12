@@ -2225,6 +2225,11 @@ output is the same as -s.
 ``-p``      Print "unknown"
 ==========  ========================================
 
+The machine hardware name (``-m``) is the name that Linux gives for the
+same CPU where there is one such name: ``aarch64`` (64-bit Arm), ``riscv64``
+and ``riscv32`` (RISC-V) and ``x86_64``.  Other architectures give the name
+of the architecture (``CONFIG_ARCH``), for example ``arm`` or ``sim``.
+
 .. _cmdunset:
 
 ``unset`` Unset an Environment Variable

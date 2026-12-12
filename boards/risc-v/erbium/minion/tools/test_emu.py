@@ -165,7 +165,7 @@ def main():
                     return float(match[1])
 
                 for command_text, expected in [
-                    ("uname -a", "risc-v"),
+                    ("uname -a", "riscv64"),
                     ("help", "uname"),
                     ("ps", "Idle_Task"),
                 ]:
