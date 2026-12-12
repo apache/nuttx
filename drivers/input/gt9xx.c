@@ -366,6 +366,7 @@ static int gt9xx_set_status(FAR struct gt9xx_dev_s *dev, uint8_t status)
  * Input Parameters:
  *   dev    - Touch Panel Device
  *   sample - Returned Touch Sample (0 or 1 Touch Points)
+ *   up     - Returned as true if the Touch Panel reports no Touch Points
  *
  * Returned Value:
  *   Zero (OK) on success; a negated errno value is returned on any failure.
@@ -373,7 +374,8 @@ static int gt9xx_set_status(FAR struct gt9xx_dev_s *dev, uint8_t status)
  ****************************************************************************/
 
 static int gt9xx_read_touch_data(FAR struct gt9xx_dev_s *dev,
-                                 FAR struct touch_sample_s *sample)
+                                 FAR struct touch_sample_s *sample,
+                                 FAR bool *up)
 {
   uint8_t status[1];
   uint8_t status_code;
@@ -389,6 +391,7 @@ static int gt9xx_read_touch_data(FAR struct gt9xx_dev_s *dev,
   iinfo("\n");
   DEBUGASSERT(dev && sample);
   memset(sample, 0, sizeof(*sample));
+  *up = false;
 
   /* Read the Touch Panel Status */
 
@@ -404,9 +407,17 @@ static int gt9xx_read_touch_data(FAR struct gt9xx_dev_s *dev,
   status_code = status[0] & 0x80;
   touched_points = status[0] & 0x0f;
 
-  /* If Touch Panel Status is OK and Touched Points is 1 or more */
+  /* Without a new report there is nothing to read or to clear */
 
-  if (status_code != 0 && touched_points >= 1)
+  if (status_code == 0)
+    {
+      return OK;
+    }
+
+  /* If Touched Points is 1 or more */
+
+  *up = (touched_points == 0);
+  if (touched_points >= 1)
     {
       /* Read the First Touch Point (6 bytes) */
 
@@ -470,6 +481,7 @@ static ssize_t gt9xx_read(FAR struct file *filep, FAR char *buffer,
   struct touch_sample_s sample;
   const size_t outlen = sizeof(sample);
   irqstate_t flags;
+  bool up;
   int ret;
 
   /* Returned Touch Sample will have 0 or 1 Touch Points */
@@ -496,15 +508,21 @@ static ssize_t gt9xx_read(FAR struct file *filep, FAR char *buffer,
       return ret;
     }
 
-  ret = -EINVAL;
+  /* Read the Touch Point over I2C */
+
+  ret = gt9xx_read_touch_data(priv, &sample, &up);
 
   /* If waiting for Touch Up, return the Last Touch Point as Touch Up */
 
-  if (priv->flags & TOUCH_DOWN)
+  if (up && (priv->flags & TOUCH_DOWN))
     {
       /* Begin Critical Section */
 
       flags = enter_critical_section();
+
+      /* Clear the Interrupt Pending Flag */
+
+      priv->int_pending = false;
 
       /* Mark the Last Touch Point as Touch Up */
 
@@ -528,13 +546,9 @@ static ssize_t gt9xx_read(FAR struct file *filep, FAR char *buffer,
     }
   else
     {
-      /* Otherwise read the Touch Point over I2C */
-
-      ret = gt9xx_read_touch_data(priv, &sample);
-
       /* Skip duplicates */
 
-      if (sample.npoints >= 1 &&
+      if (sample.npoints >= 1 && (priv->flags & TOUCH_DOWN) &&
           priv->x == sample.point[0].x &&
           priv->y == sample.point[0].y)
         {
