@@ -1073,7 +1073,7 @@ static void at32can_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1090,7 +1090,7 @@ static void at32can_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1313,6 +1313,7 @@ errout:
 static void at32can_rx0interrupt_work(void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   at32can_rxinterrupt_work(priv, 0);
 }
 
@@ -1323,6 +1324,7 @@ static void at32can_rx0interrupt_work(void *arg)
 static void at32can_rx1interrupt_work(void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   at32can_rxinterrupt_work(priv, 1);
 }
 
@@ -1391,6 +1393,7 @@ static int at32can_rxinterrupt(struct at32_can_s *priv, int rxmb)
 static int at32can_rx0interrupt(int irq, void *context, void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   return at32can_rxinterrupt(priv, 0);
 }
 
@@ -1412,6 +1415,7 @@ static int at32can_rx0interrupt(int irq, void *context, void *arg)
 static int at32can_rx1interrupt(int irq, void *context, void *arg)
 {
   struct at32_can_s *priv = (struct at32_can_s *)arg;
+
   return at32can_rxinterrupt(priv, 1);
 }
 
@@ -1516,9 +1520,9 @@ static void at32can_txdone_work(void *arg)
    * new XMIT data
    */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   devif_poll(&priv->dev, at32can_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1676,7 +1680,7 @@ static void at32can_sceinterrupt_work(void *arg)
 
       memcpy(frame->data, data, CAN_ERR_DLC);
 
-      net_lock();
+      netdev_lock(&priv->dev);
 
       /* Copy the buffer pointer to priv->dev..  Set amount of data
        * in priv->dev.d_len
@@ -1699,7 +1703,7 @@ static void at32can_sceinterrupt_work(void *arg)
        */
 
       priv->dev.d_buf = (uint8_t *)priv->txdesc;
-      net_unlock();
+      netdev_unlock(&priv->dev);
     }
 
   /* Re-enable CAN SCE interrupts */

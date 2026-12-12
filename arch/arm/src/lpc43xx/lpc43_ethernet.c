@@ -1560,7 +1560,7 @@ static void lpc43_receive(struct lpc43_ethmac_s *priv)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -1584,9 +1584,9 @@ static void lpc43_receive(struct lpc43_ethmac_s *priv)
         }
 
 #ifdef CONFIG_NET_PKT
-  /* When packet sockets are enabled, feed the frame into the tap */
+      /* When packet sockets are enabled, feed the frame into the tap */
 
-  pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* We only accept IP packets of the configured type and ARP packets */
@@ -1842,7 +1842,7 @@ static void lpc43_interrupt_work(void *arg)
 
   /* Get the DMA interrupt status bits (no MAC interrupts are expected) */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   dmasr = lpc43_getreg(LPC43_ETH_DMASTAT);
 
   /* Mask only enabled interrupts.  This depends on the fact that the
@@ -1912,7 +1912,7 @@ static void lpc43_interrupt_work(void *arg)
     }
 #endif /* CONFIG_DEBUG_NET */
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts at the NVIC */
 
@@ -1962,7 +1962,7 @@ static int lpc43_interrupt(int irq, void *context, void *arg)
            * expiration and the deferred interrupt processing.
            */
 
-           wd_cancel(&priv->txtimeout);
+          wd_cancel(&priv->txtimeout);
         }
 
       /* Schedule to perform the interrupt processing on the worker thread. */
@@ -1998,14 +1998,14 @@ static void lpc43_txtimeout_work(void *arg)
    * up again.
    */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   lpc43_ifdown(&priv->dev);
   lpc43_ifup(&priv->dev);
 
   /* Then poll the network for new XMIT data */
 
   lpc43_dopoll(priv);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2176,7 +2176,7 @@ static void lpc43_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   ninfo("ifup: %d\n", priv->ifup);
   if (priv->ifup)
     {
@@ -2185,7 +2185,7 @@ static void lpc43_txavail_work(void *arg)
       lpc43_dopoll(priv);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2598,55 +2598,58 @@ static int lpc43_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
   int ret;
 
   switch (cmd)
-  {
+    {
 #ifdef CONFIG_NETDEV_PHY_IOCTL
 #ifdef CONFIG_ARCH_PHY_INTERRUPT
-  case SIOCMIINOTIFY: /* Set up for PHY event notifications */
-    {
-      struct mii_ioctl_notify_s *req =
-        (struct mii_ioctl_notify_s *)((uintptr_t)arg);
+      case SIOCMIINOTIFY: /* Set up for PHY event notifications */
+        {
+          struct mii_ioctl_notify_s *req =
+            (struct mii_ioctl_notify_s *)((uintptr_t)arg);
 
-      ret = phy_notify_subscribe(dev->d_ifname, req->pid, &req->event);
-      if (ret == OK)
-          {
-            /* Enable PHY link up/down interrupts */
+          ret = phy_notify_subscribe(dev->d_ifname, req->pid, &req->event);
+          if (ret == OK)
+            {
+              /* Enable PHY link up/down interrupts */
 
-            ret = lpc43_phyintenable(priv);
-          }
-    }
-    break;
+              ret = lpc43_phyintenable(priv);
+            }
+        }
+        break;
 #endif
 
-  case SIOCGMIIPHY: /* Get MII PHY address */
-    {
-      struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
-      req->phy_id = CONFIG_LPC43_PHYADDR;
-      ret = OK;
-    }
-    break;
+      case SIOCGMIIPHY: /* Get MII PHY address */
+        {
+          struct mii_ioctl_data_s *req =
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
-  case SIOCGMIIREG: /* Get register from MII PHY */
-    {
-      struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
-      ret = lpc43_phyread(req->phy_id, req->reg_num, &req->val_out);
-    }
-    break;
+          req->phy_id = CONFIG_LPC43_PHYADDR;
+          ret = OK;
+        }
+        break;
 
-  case SIOCSMIIREG: /* Set register in MII PHY */
-    {
-      struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
-      ret = lpc43_phywrite(req->phy_id, req->reg_num, req->val_in);
-    }
-    break;
+      case SIOCGMIIREG: /* Get register from MII PHY */
+        {
+          struct mii_ioctl_data_s *req =
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
+          ret = lpc43_phyread(req->phy_id, req->reg_num, &req->val_out);
+        }
+        break;
+
+      case SIOCSMIIREG: /* Set register in MII PHY */
+        {
+          struct mii_ioctl_data_s *req =
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
+          ret = lpc43_phywrite(req->phy_id, req->reg_num, req->val_in);
+        }
+        break;
 #endif /* ifdef CONFIG_NETDEV_PHY_IOCTL */
 
-  default:
-    ret = -ENOTTY;
-    break;
-  }
+      default:
+        ret = -ENOTTY;
+        break;
+    }
 
   return ret;
 }
@@ -3092,7 +3095,7 @@ static int lpc43_phyinit(struct lpc43_ethmac_s *priv)
   ret = lpc43_phywrite(CONFIG_LPC43_PHYADDR, MII_MCR, phyval);
   if (ret < 0)
     {
-     nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
+      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
       return ret;
     }
 

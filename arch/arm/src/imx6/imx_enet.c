@@ -1051,7 +1051,7 @@ static void imx_enet_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Get the set of unmasked, pending interrupt. */
 
@@ -1129,7 +1129,7 @@ static void imx_enet_interrupt_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1196,7 +1196,7 @@ static void imx_txtimeout_work(void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   nerr("Resetting interface\n");
 
   NETDEV_TXTIMEOUTS(&priv->dev);
@@ -1211,7 +1211,7 @@ static void imx_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dev, imx_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1487,7 +1487,7 @@ static void imx_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1504,7 +1504,7 @@ static void imx_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1775,6 +1775,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1784,6 +1785,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx_readmii(priv, req->phy_id, req->reg_num, &req->val_out);
         }
         break;
@@ -1792,6 +1794,7 @@ static int imx_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }
         break;
@@ -2297,11 +2300,11 @@ static inline int imx_initphy(struct imx_driver_s *priv, bool renogphy)
 
   rcr = ENET_RCR_CRCFWD |
         (CONFIG_NET_ETH_PKTSIZE + CONFIG_NET_GUARDSIZE)
-          << ENET_RCR_MAX_FL_SHIFT |
+          << ENET_RCR_MAX_FL_SHIFT;
 #ifdef CONFIG_IMX_ENETUSEMII
-        ENET_RCR_MII_MODE;
+  rcr |= ENET_RCR_MII_MODE;
 #else
-        ENET_RCR_RGMII_EN;
+  rcr |= ENET_RCR_RGMII_EN;
 #endif
   tcr = 0;
 

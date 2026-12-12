@@ -262,14 +262,14 @@ static void litex_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   if (priv->ifup)
     {
       devif_poll(&priv->dev, litex_txpoll);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -411,7 +411,7 @@ static void litex_txtimeout_work(void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   nerr("ERROR: Timeout!\n");
   nerr("Resetting interface\n");
@@ -428,7 +428,7 @@ static void litex_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dev, litex_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -577,14 +577,15 @@ static void litex_receive(struct litex_emac_s *priv)
    */
 
   const uint8_t rxslot = getreg8(LITEX_ETHMAC_SRAM_WRITER_SLOT);
+
   memcpy(g_buffer,
          (void *)(LITEX_ETHMAC_RXBASE + (rxslot * ETHMAC_SLOT_SIZE)),
          priv->dev.d_len);
   litex_dumppacket("Rx Packet", g_buffer, priv->dev.d_len);
 
-      /* ACK the pending flag AFTER receiving and processing data.
-       * This transitions the receive slot in hardware.
-       */
+  /* ACK the pending flag AFTER receiving and processing data.
+   * This transitions the receive slot in hardware.
+   */
 
   putreg8(0x01, LITEX_ETHMAC_SRAM_WRITER_EV_PENDING);
 
@@ -692,7 +693,7 @@ static void litex_emac_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Rx Available */
 
@@ -712,7 +713,7 @@ static void litex_emac_interrupt_work(void *arg)
       putreg8(0x01, LITEX_ETHMAC_SRAM_READER_EV_PENDING);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1267,6 +1268,7 @@ static int litex_phyfind(struct litex_emac_s *priv, uint8_t phyaddr)
 static int litex_phyintenable(struct litex_emac_s *priv)
 {
   uint16_t value;
+
   litex_phyread(priv, priv->phyaddr, BOARD_PHY_INT_REG, &value);
   value |=  BOARD_PHY_SETEN;
   litex_phywrite(priv, priv->phyaddr, BOARD_PHY_INT_REG, value);
@@ -1349,6 +1351,7 @@ static int litex_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1392,7 +1395,7 @@ static int litex_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
               ret = litex_phyintenable(priv);
             }
         }
-      break;
+        break;
 #endif
 
 #endif /* ifdef CONFIG_NETDEV_PHY_IOCTL */

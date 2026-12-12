@@ -1336,10 +1336,10 @@ static int s32k3xx_recvframe(struct s32k3xx_driver_s *priv)
                * next frame.
                */
 
-            nwarn("WARNING: DROPPED RX descriptor errors: "
-                "%08" PRIx32 "\n",
-                rxdesc->des3);
-            s32k3xx_freesegment(priv, rxcurr, 1);
+              nwarn("WARNING: DROPPED RX descriptor errors: "
+                  "%08" PRIx32 "\n",
+                  rxdesc->des3);
+              s32k3xx_freesegment(priv, rxcurr, 1);
             }
         }
       else
@@ -1404,7 +1404,7 @@ static void s32k3xx_receive(struct s32k3xx_driver_s *priv)
        * tap
        */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* Check if the packet is a valid size for the network buffer
@@ -1703,7 +1703,7 @@ static void s32k3xx_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Get the DMA interrupt status bits (no MAC interrupts are expected) */
 
@@ -1774,7 +1774,7 @@ static void s32k3xx_interrupt_work(void *arg)
     }
 #endif
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts at the NVIC */
 
@@ -1864,7 +1864,7 @@ static void s32k3xx_txtimeout_work(void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   nerr("Resetting interface\n");
 
   NETDEV_TXTIMEOUTS(&priv->dev);
@@ -1879,7 +1879,7 @@ static void s32k3xx_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   s32k3xx_dopoll(priv);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2125,7 +2125,7 @@ static void s32k3xx_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Poll the network for new XMIT data */
@@ -2133,7 +2133,7 @@ static void s32k3xx_txavail_work(void *arg)
       s32k3xx_dopoll(priv);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2403,6 +2403,7 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -2434,6 +2435,7 @@ static int s32k3xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k3xx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }

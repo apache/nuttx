@@ -1096,7 +1096,7 @@ static void imx9_enet_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Get the set of unmasked, pending interrupt. */
 
@@ -1171,7 +1171,7 @@ static void imx9_enet_interrupt_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1246,9 +1246,9 @@ static void imx9_txtimeout_work(void *arg)
 
   /* Then poll the network for new XMIT data */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   imx9_dopoll(priv);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1520,7 +1520,7 @@ static void imx9_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Poll the network for new XMIT data */
@@ -1528,7 +1528,7 @@ static void imx9_txavail_work(void *arg)
       imx9_dopoll(priv);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1797,6 +1797,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1806,6 +1807,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           if (priv->cur_phy && priv->cur_phy->clause == 45 &&
               MII_MSR == req->reg_num)
             {
@@ -1823,6 +1825,7 @@ static int imx9_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = imx9_writemii(priv, req->reg_num, req->val_in);
         }
         break;
@@ -1927,8 +1930,8 @@ static void imx9_initmii(struct imx9_driver_s *priv)
   imx9_get_rootclock(CCM_WAKEUP_AXI_CLK_ROOT, &freq);
   if (!freq)
     {
-       nerr("Root clock is zero\n");
-       return;
+      nerr("Root clock is zero\n");
+      return;
     }
 
   /* MII clock frequency must be <= 2,5 MHz

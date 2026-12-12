@@ -488,6 +488,7 @@ static void sam_putreg(struct sam_gmac_s *priv,
 static uint16_t sam_txinuse(struct sam_gmac_s *priv)
 {
   uint32_t txhead32 = (uint32_t)priv->txhead;
+
   if ((uint32_t)priv->txtail > txhead32)
     {
       txhead32 += CONFIG_SAMA5_GMAC_NTXBUFFERS;
@@ -1382,7 +1383,7 @@ static void sam_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   isr = sam_getreg(priv, SAM_GMAC_ISR);
   rsr = sam_getreg(priv, SAM_GMAC_RSR);
   tsr = sam_getreg(priv, SAM_GMAC_TSR);
@@ -1538,7 +1539,7 @@ static void sam_interrupt_work(void *arg)
 
       /* Handle the received packet */
 
-       sam_receive(priv);
+      sam_receive(priv);
     }
 
 #ifdef CONFIG_DEBUG_NET
@@ -1564,7 +1565,7 @@ static void sam_interrupt_work(void *arg)
     }
 #endif
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1650,14 +1651,14 @@ static void sam_txtimeout_work(void *arg)
 
   /* Reset the hardware.  Just take the interface down, then back up again. */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   sam_ifdown(&priv->dev);
   sam_ifup(&priv->dev);
 
   /* Then poll the network for new XMIT data */
 
   sam_dopoll(priv);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1841,7 +1842,7 @@ static void sam_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->ifup)
     {
       /* Poll the network for new XMIT data */
@@ -1849,7 +1850,7 @@ static void sam_txavail_work(void *arg)
       sam_dopoll(priv);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2046,6 +2047,7 @@ static int sam_addmac(struct net_driver_s *dev, const uint8_t *mac)
   uint32_t regval;
   unsigned int ndx;
   unsigned int bit;
+
   UNUSED(priv);
 
   ninfo("MAC: %02x:%02x:%02x:%02x:%02x:%02x\n",
@@ -2120,6 +2122,7 @@ static int sam_rmmac(struct net_driver_s *dev, const uint8_t *mac)
   unsigned int regaddr2;
   unsigned int ndx;
   unsigned int bit;
+
   UNUSED(priv);
 
   ninfo("MAC: %02x:%02x:%02x:%02x:%02x:%02x\n",
@@ -2242,6 +2245,7 @@ static int sam_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
                   (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -2537,6 +2541,7 @@ static int sam_phyreset(struct sam_gmac_s *priv)
     {
       mcr = GMII_MCR_RESET;
       int result = sam_phyread(priv, priv->phyaddr, GMII_MCR, &mcr);
+
       if (result < 0)
         {
           nerr("ERROR: Failed to read the MCR register: %d\n", ret);

@@ -1022,6 +1022,7 @@ static uint16_t sam_txinuse(struct sam_emac_s *priv, int qid)
   struct sam_queue_s *xfrq = &priv->xfrq[qid];
 
   uint32_t txhead32 = (uint32_t)xfrq->txhead;
+
   if ((uint32_t)xfrq->txtail > txhead32)
     {
       txhead32 += xfrq->ntxbuffers;
@@ -1788,8 +1789,8 @@ static int sam_recvframe(struct sam_emac_s *priv, int qid)
 
       /* Invalidate the RX descriptor to force re-fetching from RAM */
 
-     up_invalidate_dcache((uintptr_t)rxdesc,
-                          (uintptr_t)rxdesc + sizeof(struct emac_rxdesc_s));
+      up_invalidate_dcache((uintptr_t)rxdesc,
+                           (uintptr_t)rxdesc + sizeof(struct emac_rxdesc_s));
     }
 
   /* isframe indicates that we have found a SOF. If we've received a SOF,
@@ -1859,7 +1860,7 @@ static void sam_receive(struct sam_emac_s *priv, int qid)
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-     pkt_input(&priv->dev);
+      pkt_input(&priv->dev);
 #endif
 
       /* We only accept IP packets of the configured type and ARP packets */
@@ -2197,7 +2198,7 @@ static void sam_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Read the interrupt status, RX status, and TX status registers.
    * NOTE that the interrupt status register is cleared by this read.
@@ -2361,7 +2362,7 @@ static void sam_interrupt_work(void *arg)
     }
 #endif
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -2446,7 +2447,7 @@ static void sam_txtimeout_work(void *arg)
 
   nerr("ERROR: Timeout!\n");
 
-  net_lock();
+  netdev_lock(&priv->dev);
   NETDEV_TXTIMEOUTS(&priv->dev);
 
   /* Reset the hardware.  Just take the interface down, then back up again. */
@@ -2457,7 +2458,7 @@ static void sam_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   sam_dopoll(priv, EMAC_QUEUE_0);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2657,7 +2658,7 @@ static void sam_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->ifup)
     {
       /* Poll the network for new XMIT data */
@@ -2665,7 +2666,7 @@ static void sam_txavail_work(void *arg)
       sam_dopoll(priv, EMAC_QUEUE_0);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -3056,6 +3057,7 @@ static int sam_ioctl(struct net_driver_s *dev, int cmd, unsigned long arg)
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -3402,6 +3404,7 @@ static int sam_phyreset(struct sam_emac_s *priv)
     {
       mcr = MII_MCR_RESET;
       int result = sam_phyread(priv, priv->phyaddr, MII_MCR, &mcr);
+
       if (result < 0)
         {
           nerr("ERROR: Failed to read the MCR register: %d\n", ret);
@@ -4139,16 +4142,16 @@ static inline void sam_ethgpioconfig(struct sam_emac_s *priv)
     {
       /* Configure PIO pins common to RMII and MII mode */
 
-       sam_configgpio(GPIO_EMAC0_TXCK);    /* Transmit Clock (or Reference Clock) */
-       sam_configgpio(GPIO_EMAC0_TXEN);    /* Transmit Enable */
-       sam_configgpio(GPIO_EMAC0_TX0);     /* Transmit data TXD0 */
-       sam_configgpio(GPIO_EMAC0_TX1);     /* Transmit data TXD1 */
-       sam_configgpio(GPIO_EMAC0_RXDV);    /* Receive Data Valid */
-       sam_configgpio(GPIO_EMAC0_RX0);     /* Receive data RXD0 */
-       sam_configgpio(GPIO_EMAC0_RX1);     /* Receive data RXD0 */
-       sam_configgpio(GPIO_EMAC0_RXER);    /* Receive Error */
-       sam_configgpio(GPIO_EMAC0_MDC);     /* Management Data Clock */
-       sam_configgpio(GPIO_EMAC0_MDIO);    /* Management Data Input/Output */
+      sam_configgpio(GPIO_EMAC0_TXCK);    /* Transmit Clock (or Reference Clock) */
+      sam_configgpio(GPIO_EMAC0_TXEN);    /* Transmit Enable */
+      sam_configgpio(GPIO_EMAC0_TX0);     /* Transmit data TXD0 */
+      sam_configgpio(GPIO_EMAC0_TX1);     /* Transmit data TXD1 */
+      sam_configgpio(GPIO_EMAC0_RXDV);    /* Receive Data Valid */
+      sam_configgpio(GPIO_EMAC0_RX0);     /* Receive data RXD0 */
+      sam_configgpio(GPIO_EMAC0_RX1);     /* Receive data RXD0 */
+      sam_configgpio(GPIO_EMAC0_RXER);    /* Receive Error */
+      sam_configgpio(GPIO_EMAC0_MDC);     /* Management Data Clock */
+      sam_configgpio(GPIO_EMAC0_MDIO);    /* Management Data Input/Output */
 
       /* Configure additional PIO pins to support EMAC in MII mode */
 
@@ -4174,16 +4177,16 @@ static inline void sam_ethgpioconfig(struct sam_emac_s *priv)
     {
       /* Configure PIO pins common to RMII and MII mode */
 
-       sam_configgpio(GPIO_EMAC1_TXCK);    /* Transmit Clock (or Reference Clock) */
-       sam_configgpio(GPIO_EMAC1_TXEN);    /* Transmit Enable */
-       sam_configgpio(GPIO_EMAC1_TX0);     /* Transmit data TXD0 */
-       sam_configgpio(GPIO_EMAC1_TX1);     /* Transmit data TXD1 */
-       sam_configgpio(GPIO_EMAC1_RXDV);    /* Receive Data Valid */
-       sam_configgpio(GPIO_EMAC1_RX0);     /* Receive data RXD0 */
-       sam_configgpio(GPIO_EMAC1_RX1);     /* Receive data RXD0 */
-       sam_configgpio(GPIO_EMAC1_RXER);    /* Receive Error */
-       sam_configgpio(GPIO_EMAC1_MDC);     /* Management Data Clock */
-       sam_configgpio(GPIO_EMAC1_MDIO);    /* Management Data Input/Output */
+      sam_configgpio(GPIO_EMAC1_TXCK);    /* Transmit Clock (or Reference Clock) */
+      sam_configgpio(GPIO_EMAC1_TXEN);    /* Transmit Enable */
+      sam_configgpio(GPIO_EMAC1_TX0);     /* Transmit data TXD0 */
+      sam_configgpio(GPIO_EMAC1_TX1);     /* Transmit data TXD1 */
+      sam_configgpio(GPIO_EMAC1_RXDV);    /* Receive Data Valid */
+      sam_configgpio(GPIO_EMAC1_RX0);     /* Receive data RXD0 */
+      sam_configgpio(GPIO_EMAC1_RX1);     /* Receive data RXD0 */
+      sam_configgpio(GPIO_EMAC1_RXER);    /* Receive Error */
+      sam_configgpio(GPIO_EMAC1_MDC);     /* Management Data Clock */
+      sam_configgpio(GPIO_EMAC1_MDIO);    /* Management Data Input/Output */
 
       /* Configure additional PIO pins to support EMAC in MII mode */
 

@@ -562,7 +562,7 @@ static void write16(const uint8_t *ptr, int len)
 
   for (; len > 0; len -= sizeof(uint16_t))
     {
-       DM9X_DATA = *ptr16++;
+      DM9X_DATA = *ptr16++;
     }
 }
 
@@ -1065,7 +1065,7 @@ static void dm9x_interrupt_work(FAR void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dm_dev);
 
   /* Save previous register address */
 
@@ -1153,7 +1153,7 @@ static void dm9x_interrupt_work(FAR void *arg)
   /* Restore previous register address */
 
   DM9X_INDEX = save;
-  net_unlock();
+  netdev_unlock(&priv->dm_dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1203,7 +1203,7 @@ static int dm9x_interrupt(int irq, FAR void *context, FAR void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->dm_txtimeout);
+      wd_cancel(&priv->dm_txtimeout);
     }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
@@ -1237,7 +1237,7 @@ static void dm9x_txtimeout_work(FAR void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dm_dev);
   NETDEV_TXTIMEOUTS(priv->dm_dev);
 
   ninfo("  TX packet count:           %d\n", priv->dm_ntxpending);
@@ -1253,7 +1253,7 @@ static void dm9x_txtimeout_work(FAR void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dm_dev, dm9x_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dm_dev);
 }
 
 /****************************************************************************
@@ -1477,7 +1477,7 @@ static void dm9x_txavail_work(FAR void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dm_dev);
   if (priv->dm_bifup)
     {
       /* Check if there is room in the DM90x0 to hold another packet. In 100M
@@ -1493,7 +1493,7 @@ static void dm9x_txavail_work(FAR void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dm_dev);
 }
 
 /****************************************************************************
@@ -1671,7 +1671,9 @@ static void dm9x_bringup(FAR struct dm9x_driver_s *priv)
   putreg(DM9X_TXC, 0x00);         /* Clear TX Polling */
   putreg(DM9X_BPTHRES, 0x3f);     /* Less 3kb, 600us */
   putreg(DM9X_SMODEC, 0x00);      /* Special mode */
-                                  /* Clear TX status */
+
+  /* Clear TX status */
+
   putreg(DM9X_NETS, DM9X_NETS_WAKEST | DM9X_NETS_TX1END | DM9X_NETS_TX2END);
   putreg(DM9X_ISR, DM9X_INT_ALL); /* Clear interrupt status */
 

@@ -1307,7 +1307,7 @@ static void c5471_receive(struct c5471_driver_s *priv)
             {
               /* And send the packet */
 
-               c5471_transmit(priv);
+              c5471_transmit(priv);
             }
         }
       else
@@ -1332,7 +1332,7 @@ static void c5471_receive(struct c5471_driver_s *priv)
             {
               /* And send the packet */
 
-               c5471_transmit(priv);
+              c5471_transmit(priv);
             }
         }
       else
@@ -1516,7 +1516,7 @@ static void c5471_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->c_dev);
 
   /* Get and clear interrupt status bits */
 
@@ -1569,7 +1569,7 @@ static void c5471_interrupt_work(void *arg)
       c5471_txdone(priv);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->c_dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1610,14 +1610,14 @@ static int c5471_interrupt(int irq, void *context, void *arg)
 
   /* TODO: Determine if a TX transfer just completed */
 
-    {
-      /* If a TX transfer just completed, then cancel the TX timeout so
-       * there will be no race condition between any subsequent timeout
-       * expiration and the deferred interrupt processing.
-       */
+  {
+    /* If a TX transfer just completed, then cancel the TX timeout so
+     * there will be no race condition between any subsequent timeout
+     * expiration and the deferred interrupt processing.
+     */
 
-       wd_cancel(&priv->c_txtimeout);
-    }
+    wd_cancel(&priv->c_txtimeout);
+  }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
 
@@ -1648,7 +1648,7 @@ static void c5471_txtimeout_work(void *arg)
 
   /* Increment statistics */
 
-  net_lock();
+  netdev_lock(&priv->c_dev);
 #ifdef CONFIG_C5471_NET_STATS
   priv->c_txtimeouts++;
   ninfo("c_txtimeouts: %d\n", priv->c_txtimeouts);
@@ -1662,7 +1662,7 @@ static void c5471_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->c_dev, c5471_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->c_dev);
 }
 
 /****************************************************************************
@@ -1844,7 +1844,7 @@ static void c5471_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->c_dev);
   if (priv->c_bifup)
     {
       /* Check if the ESM has let go of the RX descriptor giving us access
@@ -1859,7 +1859,7 @@ static void c5471_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->c_dev);
 }
 
 /****************************************************************************
@@ -2037,9 +2037,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
   for (i = NUM_DESC_TX - 1; i >= 0; i--)
     {
       if (i == 0)
-        val = EIM_TXDESC_WRAP_NEXT;
+        {
+          val = EIM_TXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_TXDESC_WRAP_FIRST;
+        {
+          val = EIM_TXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_TXDESC_OWN_HOST | EIM_TXDESC_INTRE | EIM_TXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2064,9 +2068,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
   for (i = NUM_DESC_RX - 1; i >= 0; i--)
     {
       if (i == 0)
-        val = EIM_RXDESC_WRAP_NEXT;
+        {
+          val = EIM_RXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_RXDESC_WRAP_FIRST;
+        {
+          val = EIM_RXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_RXDESC_OWN_ENET | EIM_RXDESC_INTRE | EIM_RXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2094,9 +2102,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
       /* Set words 1+2 of the TXDESC */
 
       if (i == 0)
-        val = EIM_TXDESC_WRAP_NEXT;
+        {
+          val = EIM_TXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_TXDESC_WRAP_FIRST;
+        {
+          val = EIM_TXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_TXDESC_OWN_HOST | EIM_TXDESC_INTRE | EIM_TXDESC_PADCRC |
              EIM_PACKET_BYTES;
@@ -2124,9 +2136,13 @@ static void c5471_eimconfig(struct c5471_driver_s *priv)
       /* Set words 1+2 of the RXDESC */
 
       if (i == 0)
-        val = EIM_RXDESC_WRAP_NEXT;
+        {
+          val = EIM_RXDESC_WRAP_NEXT;
+        }
       else
-        val = EIM_RXDESC_WRAP_FIRST;
+        {
+          val = EIM_RXDESC_WRAP_FIRST;
+        }
 
       val |= EIM_RXDESC_OWN_ENET | EIM_RXDESC_INTRE | EIM_RXDESC_PADCRC |
              EIM_PACKET_BYTES;

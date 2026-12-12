@@ -45,10 +45,10 @@ static int amebaz_txpoll(struct net_driver_s *dev)
 {
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)dev->d_private;
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (!priv->curr)
     {
-      net_unlock();
+      netdev_unlock(&priv->dev);
       amebaz_netdev_notify_tx_done(priv);
       return false;
     }
@@ -58,7 +58,7 @@ static int amebaz_txpoll(struct net_driver_s *dev)
   rltk_wlan_send_skb(priv->devnum, priv->curr);
   priv->dev.d_buf = NULL;
   priv->curr = NULL;
-  net_unlock();
+  netdev_unlock(&priv->dev);
   NETDEV_TXPACKETS(&priv->dev);
   amebaz_netdev_notify_tx_done(priv);
   return true;
@@ -67,6 +67,7 @@ static int amebaz_txpoll(struct net_driver_s *dev)
 static int amebaz_transmit(struct amebaz_dev_s *priv)
 {
   struct sk_buff *skb;
+
   skb = rltk_wlan_alloc_skb(priv->dev.d_len);
   if (!skb)
     {
@@ -97,6 +98,7 @@ void amebaz_netdev_notify_receive(struct amebaz_dev_s *priv,
   struct eth_hdr_s *hdr;
   struct sk_buff *skb;
   void *oldbuf;
+
   skb = rltk_wlan_get_recv_skb(index);
   if (skb == NULL)
     {
@@ -109,7 +111,7 @@ void amebaz_netdev_notify_receive(struct amebaz_dev_s *priv,
       return;
     }
 
-  net_lock();
+  netdev_lock(&priv->dev);
   oldbuf = priv->dev.d_buf;
   hdr = (struct eth_hdr_s *)skb->data;
   priv->dev.d_buf = (void *)skb->data;
@@ -121,6 +123,7 @@ void amebaz_netdev_notify_receive(struct amebaz_dev_s *priv,
   if (hdr->type == HTONS(TPID_8021QVLAN))
     {
       uint8_t temp_buffer[12];
+
       memcpy(temp_buffer, skb->data, 12);
       memcpy(skb->data + 4, temp_buffer, 12);
       priv->dev.d_buf = skb->data = skb->data + 4;
@@ -174,14 +177,15 @@ void amebaz_netdev_notify_receive(struct amebaz_dev_s *priv,
 
   skb_pull(skb, len);
   priv->dev.d_buf = oldbuf;
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 static void amebaz_txavail_work(void *arg)
 {
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)arg;
   struct net_driver_s *dev = &priv->dev;
-  net_lock();
+
+  netdev_lock(&priv->dev);
   if (IFF_IS_UP(dev->d_flags))
     {
       if (!priv->curr && rltk_wlan_check_isup(priv->devnum))
@@ -200,12 +204,13 @@ static void amebaz_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 static int amebaz_txavail(struct net_driver_s *dev)
 {
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)dev->d_private;
+
   if (work_available(&priv->pollwork))
     {
       work_queue(LPWORK, &priv->pollwork, amebaz_txavail_work, priv, 0);
@@ -219,6 +224,7 @@ int amebaz_ioctl(struct net_driver_s *dev, int cmd,
 {
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)dev->d_private;
   int ret;
+
   if (!IFF_IS_UP(dev->d_flags) ||
       (!rltk_wlan_running(priv->devnum) && cmd != SIOCSIWMODE))
     {
@@ -227,54 +233,54 @@ int amebaz_ioctl(struct net_driver_s *dev, int cmd,
 
   switch (cmd)
     {
-    case SIOCSIWSCAN:
-      ret = amebaz_wl_start_scan(priv, (void *)arg);
-      break;
-    case SIOCGIWSCAN:
-      ret = amebaz_wl_get_scan_results(priv, (void *)arg);
-      break;
-    case SIOCSIWENCODEEXT:
-      ret = amebaz_wl_set_encode_ext(priv, (void *)arg);
-      break;
-    case SIOCGIWENCODEEXT:
-      ret = amebaz_wl_get_encode_ext(priv, (void *)arg);
-      break;
-    case SIOCSIWESSID:
-      ret = amebaz_wl_set_ssid(priv, (void *)arg);
-      break;
-    case SIOCSIWAP:
-      ret = amebaz_wl_set_bssid(priv, (void *)arg);
-      break;
-    case SIOCSIWMODE:
-      ret = amebaz_wl_set_mode(priv, (void *)arg);
-      break;
-    case SIOCSIWCOUNTRY:
-      ret = amebaz_wl_set_country(priv, (void *)arg);
-      break;
-    case SIOCGIWFREQ:
-      ret = amebaz_wl_get_freq(priv, (void *)arg);
-      break;
-    case SIOCSIWFREQ:
-      ret = amebaz_wl_set_freq(priv, (void *)arg);
-      break;
-    case SIOCGIWAP:
-    case SIOCGIWMODE:
-    case SIOCGIWESSID:
-    case SIOCGIWSENS:
-    case SIOCSIWAUTH:
-    case SIOCGIWAUTH:
-    case SIOCSIFHWADDR:
-    case SIOCGIFHWADDR:
-    case SIOCSIWRATE:
-    case SIOCGIWRATE:
-    case SIOCSIWTXPOW:
-    case SIOCGIWTXPOW:
-      ret = amebaz_wl_process_command(priv, cmd, (void *)arg);
-      break;
-    default:
-      wlwarn("ERROR: Unrecognized IOCTL command: %d\n", cmd);
-      ret = -ENOTTY;  /* Special return value for this case */
-      break;
+      case SIOCSIWSCAN:
+        ret = amebaz_wl_start_scan(priv, (void *)arg);
+        break;
+      case SIOCGIWSCAN:
+        ret = amebaz_wl_get_scan_results(priv, (void *)arg);
+        break;
+      case SIOCSIWENCODEEXT:
+        ret = amebaz_wl_set_encode_ext(priv, (void *)arg);
+        break;
+      case SIOCGIWENCODEEXT:
+        ret = amebaz_wl_get_encode_ext(priv, (void *)arg);
+        break;
+      case SIOCSIWESSID:
+        ret = amebaz_wl_set_ssid(priv, (void *)arg);
+        break;
+      case SIOCSIWAP:
+        ret = amebaz_wl_set_bssid(priv, (void *)arg);
+        break;
+      case SIOCSIWMODE:
+        ret = amebaz_wl_set_mode(priv, (void *)arg);
+        break;
+      case SIOCSIWCOUNTRY:
+        ret = amebaz_wl_set_country(priv, (void *)arg);
+        break;
+      case SIOCGIWFREQ:
+        ret = amebaz_wl_get_freq(priv, (void *)arg);
+        break;
+      case SIOCSIWFREQ:
+        ret = amebaz_wl_set_freq(priv, (void *)arg);
+        break;
+      case SIOCGIWAP:
+      case SIOCGIWMODE:
+      case SIOCGIWESSID:
+      case SIOCGIWSENS:
+      case SIOCSIWAUTH:
+      case SIOCGIWAUTH:
+      case SIOCSIFHWADDR:
+      case SIOCGIFHWADDR:
+      case SIOCSIWRATE:
+      case SIOCGIWRATE:
+      case SIOCSIWTXPOW:
+      case SIOCGIWTXPOW:
+        ret = amebaz_wl_process_command(priv, cmd, (void *)arg);
+        break;
+      default:
+        wlwarn("ERROR: Unrecognized IOCTL command: %d\n", cmd);
+        ret = -ENOTTY;  /* Special return value for this case */
+        break;
     }
 
   return ret;
@@ -283,6 +289,7 @@ int amebaz_ioctl(struct net_driver_s *dev, int cmd,
 static int amebaz_ifup(struct net_driver_s *dev)
 {
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)dev->d_private;
+
   if (!IFF_IS_UP(dev->d_flags))
     {
       priv->mode = RTW_MODE_NONE;
@@ -296,6 +303,7 @@ static int amebaz_ifdown(struct net_driver_s *dev)
 {
   int ret = 0;
   struct amebaz_dev_s *priv = (struct amebaz_dev_s *)dev->d_private;
+
   if (priv->devnum == 0 && rltk_wlan_running(1))
     {
       printf("must ifdown wlan 1 first\r\n");
@@ -339,6 +347,7 @@ static int amebaz_ifdown(struct net_driver_s *dev)
 int amebaz_netdev_register(struct amebaz_dev_s *priv)
 {
   struct net_driver_s *dev = &priv->dev;
+
   dev->d_ifup    = amebaz_ifup;
   dev->d_ifdown  = amebaz_ifdown;
   dev->d_txavail = amebaz_txavail;

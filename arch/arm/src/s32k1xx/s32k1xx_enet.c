@@ -537,7 +537,7 @@ static int s32k1xx_transmit(struct s32k1xx_driver_s *priv)
     }
   else
     {
-       DEBUGASSERT(txdesc->data == buf);
+      DEBUGASSERT(txdesc->data == buf);
     }
 
   /* Make the following operations atomic */
@@ -920,7 +920,7 @@ static void s32k1xx_enet_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Get the set of unmasked, pending interrupt. */
 
@@ -999,7 +999,7 @@ static void s32k1xx_enet_interrupt_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -1070,7 +1070,7 @@ static void s32k1xx_txtimeout_work(void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   nerr("Resetting interface\n");
 
   NETDEV_TXTIMEOUTS(&priv->dev);
@@ -1085,7 +1085,7 @@ static void s32k1xx_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dev, s32k1xx_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1270,6 +1270,7 @@ static int s32k1xx_ifup(struct net_driver_s *dev)
   /* The externally available ifup action includes resetting the phy */
 
   int ret = s32k1xx_ifup_action(dev, true);
+
   if (ret == OK)
     {
       netdev_carrier_on(dev);
@@ -1356,7 +1357,7 @@ static void s32k1xx_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1373,7 +1374,7 @@ static void s32k1xx_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1645,6 +1646,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1654,6 +1656,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k1xx_readmii(priv, req->phy_id, req->reg_num, &req->val_out);
         }
@@ -1663,6 +1666,7 @@ static int s32k1xx_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret =
             s32k1xx_writemii(priv, req->phy_id, req->reg_num, req->val_in);
         }

@@ -727,7 +727,7 @@ static int ez80emac_miiconfigure(FAR struct ez80emac_driver_s *priv)
       phyval = ez80emac_miiread(priv, MII_MSR);
       if ((phyval & (MII_MSR_ANEGCOMPLETE | MII_MSR_LINKSTATUS)) != 0)
         {
-           break;
+          break;
         }
 
       up_mdelay(10);
@@ -801,7 +801,7 @@ static int ez80emac_miiconfigure(FAR struct ez80emac_driver_s *priv)
       regval = ez80emac_miiread(priv, MII_MSR);
       if ((regval & (MII_MSR_ANEGCOMPLETE | MII_MSR_LINKSTATUS)) != 0)
         {
-           break;
+          break;
         }
 
       up_mdelay(50);
@@ -1472,7 +1472,7 @@ static void ez80emac_txinterrupt_work(FAR void *arg)
 
   /* Process pending Ethernet Tx interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* EMAC Tx interrupts:
    *
@@ -1555,7 +1555,7 @@ static void ez80emac_txinterrupt_work(FAR void *arg)
       wd_cancel(&priv->txtimeout);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet Tx interrupts */
 
@@ -1601,7 +1601,7 @@ static int ez80emac_txinterrupt(int irq, FAR void *context, FAR void *arg)
        * expiration and the deferred interrupt processing.
        */
 
-       wd_cancel(&priv->txtimeout);
+      wd_cancel(&priv->txtimeout);
     }
 
   /* Schedule to perform the Tx interrupt processing on the worker thread. */
@@ -1635,7 +1635,7 @@ static void ez80emac_rxinterrupt_work(FAR void *arg)
 
   /* Process pending Ethernet Rx interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* EMAC Rx interrupts:
    *
@@ -1657,7 +1657,7 @@ static void ez80emac_rxinterrupt_work(FAR void *arg)
   /* Process any RX packets pending the RX buffer */
 
   ez80emac_receive(priv);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet Rx interrupts */
 
@@ -1722,7 +1722,7 @@ static void ez80emac_sysinterrupt_work(FAR void *arg)
 
   /* Process pending system interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* EMAC system interrupts :
    *
@@ -1781,7 +1781,7 @@ static void ez80emac_sysinterrupt_work(FAR void *arg)
       EMAC_STAT(priv, rx_ovrerrors);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet system interrupts */
 
@@ -1846,7 +1846,7 @@ static void ez80emac_txtimeout_work(FAR void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Increment statistics and dump debug info */
 
@@ -1863,7 +1863,7 @@ static void ez80emac_txtimeout_work(FAR void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dev, ez80emac_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2070,7 +2070,7 @@ static void ez80emac_txavail_work(FAR void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another packet. */
@@ -2080,7 +2080,7 @@ static void ez80emac_txavail_work(FAR void *arg)
       devif_poll(&priv->dev, ez80emac_txpoll);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -2538,11 +2538,11 @@ int z80_multicastfilter(FAR struct net_driver_s *dev, FAR uint8_t *mac,
   regval = inp(EZ80_EMAC_HTBL_0 + ndx);
   if (enable)
     {
-       regval |= (1 << bit);
+      regval |= (1 << bit);
     }
   else
     {
-       regval &= ~(1 << bit);
+      regval &= ~(1 << bit);
     }
 
   outp(EZ80_EMAC_HTBL_0 + ndx, regval);

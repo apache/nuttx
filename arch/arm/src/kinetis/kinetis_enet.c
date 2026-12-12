@@ -770,7 +770,7 @@ static void kinetis_interrupt_work(void *arg)
 
   /* Process pending Ethernet interrupts */
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   /* Get the set of unmasked, pending interrupt. */
 
@@ -842,7 +842,7 @@ static void kinetis_interrupt_work(void *arg)
       putreg32(ENET_RDAR, KINETIS_ENET_RDAR);
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 
   /* Re-enable Ethernet interrupts */
 
@@ -882,14 +882,14 @@ static int kinetis_interrupt(int irq, void *context, void *arg)
 
   /* TODO: Determine if a TX transfer just completed */
 
-    {
-      /* If a TX transfer just completed, then cancel the TX timeout so
-       * there will be do race condition between any subsequent timeout
-       * expiration and the deferred interrupt processing.
-       */
+  {
+    /* If a TX transfer just completed, then cancel the TX timeout so
+     * there will be do race condition between any subsequent timeout
+     * expiration and the deferred interrupt processing.
+     */
 
-       wd_cancel(&priv->txtimeout);
-    }
+    wd_cancel(&priv->txtimeout);
+  }
 
   /* Schedule to perform the interrupt processing on the worker thread. */
 
@@ -920,7 +920,7 @@ static void kinetis_txtimeout_work(void *arg)
 
   /* Increment statistics and dump debug info */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   NETDEV_TXTIMEOUTS(&priv->dev);
 
   /* Take the interface down and bring it back up.  The is the most
@@ -933,7 +933,7 @@ static void kinetis_txtimeout_work(void *arg)
   /* Then poll the network for new XMIT data */
 
   devif_poll(&priv->dev, kinetis_txpoll);
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1193,7 +1193,7 @@ static void kinetis_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1210,7 +1210,7 @@ static void kinetis_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1348,6 +1348,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           req->phy_id = priv->phyaddr;
           ret = OK;
         }
@@ -1357,6 +1358,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = kinetis_readmii(priv, req->phy_id, req->reg_num,
                                 &req->val_out);
         }
@@ -1366,6 +1368,7 @@ static int kinetis_ioctl(struct net_driver_s *dev, int cmd,
         {
           struct mii_ioctl_data_s *req =
             (struct mii_ioctl_data_s *)((uintptr_t)arg);
+
           ret = kinetis_writemii(priv, req->phy_id, req->reg_num,
                                  req->val_in);
         }
