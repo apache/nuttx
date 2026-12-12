@@ -2963,6 +2963,13 @@ config ARCH_BOARD_A3G_TC4D7_LITE
 		This options selects support for NuttX on the Infineon's AURIX board
 		board featuring the TC4D7 6-core CPU.
 
+config ARCH_BOARD_TRIBOARD_TC4X7_COM
+	bool "Infineon's AURIX TC4X7 board: TRIBOARD_TC4X7_COM"
+	depends on ARCH_CHIP_TC4DX
+	---help---
+		This options selects support for NuttX on the Infineon's AURIX board
+		featuring the TC4D7 6-core CPU.
+
 config ARCH_BOARD_QEMU_ARMV7A
 	bool "Qemu ARMv7a CPUs board"
 	depends on ARCH_CHIP_QEMU_ARM
@@ -4588,6 +4595,7 @@ config ARCH_BOARD
 	default "a2g-tc397xa-3v3-tft"          if ARCH_BOARD_A2G_TC397XA_3V3_TFT
 	default "triboard_tc4x9_com"           if ARCH_BOARD_TRIBOARD_TC4X9_COM
 	default "a3g-tc4d7-lite"               if ARCH_BOARD_A3G_TC4D7_LITE
+	default "triboard-tc4x7-com"           if ARCH_BOARD_TRIBOARD_TC4X7_COM
 	default "qemu-armv7a"                  if ARCH_BOARD_QEMU_ARMV7A
 	default "rtl8730e_evb"                     if ARCH_BOARD_RTL8730E_EVB
 	default "qemu-armv7r"                  if ARCH_BOARD_QEMU_ARMV7R
@@ -4852,6 +4860,9 @@ source "boards/tricore/tc4x/a3g-tc4d7-lite/Kconfig"
 endif
 if ARCH_BOARD_A2G_TC397XA_3V3_TFT
 source "boards/tricore/tc3x/a2g-tc397xa-3v3-tft/Kconfig"
+endif
+if ARCH_BOARD_TRIBOARD_TC4X7_COM
+source "boards/tricore/tc4x/triboard-tc4x7-com/Kconfig"
 endif
 if ARCH_BOARD_MPS2_AN500
 source "boards/arm/mps/mps2-an500/Kconfig"
