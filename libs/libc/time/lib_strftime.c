@@ -102,57 +102,46 @@ static const char * const g_monthname[12] =
  */
 
 #ifdef CONFIG_LIBC_STRFTIME_POSIX_FORMATS
+static int get_iso_week(FAR const struct tm *time, FAR int *week_year)
+{
+  int year = time->tm_year + TM_YEAR_BASE;
+  int iso_wday = ((time->tm_wday % DAYSPERWEEK) + DAYSPERWEEK + 6) %
+                 DAYSPERWEEK;
+  int thursday_yday = time->tm_yday + (3 - iso_wday);
+  int days_in_year = clock_isleapyear(year) ? 366 : 365;
+
+  if (thursday_yday < 0)
+    {
+      int prev_days = clock_isleapyear(year - 1) ? 366 : 365;
+
+      if (week_year != NULL)
+        {
+          *week_year = year - 1;
+        }
+
+      return (thursday_yday + prev_days) / DAYSPERWEEK + 1;
+    }
+  else if (thursday_yday >= days_in_year)
+    {
+      if (week_year != NULL)
+        {
+          *week_year = year + 1;
+        }
+
+      return 1;
+    }
+
+  if (week_year != NULL)
+    {
+      *week_year = year;
+    }
+
+  return thursday_yday / DAYSPERWEEK + 1;
+}
+
 static int get_week_num(FAR const struct tm *time)
 {
-  /* calculate the total week number in a year */
-
-  int week = (time->tm_yday + DAYSPERWEEK -
-              (time->tm_wday + 6) % DAYSPERWEEK) / DAYSPERWEEK;
-
-  /* if xxxx-1-1 is just passed 1-3 days after Monday
-   * then the previous week will calculated into this year
-   */
-
-  if ((time->tm_wday + 371 - time->tm_yday - 2) % DAYSPERWEEK <= 2)
-    {
-      week++;
-    }
-
-  if (week == 0)
-    {
-      week = 52;
-
-      /* if xxxx-12-31 is Thursday or Friday, and the previous year is
-       * leap year, then the previous year has 53 weeks
-       */
-
-      int dec31 = (time->tm_wday + DAYSPERWEEK - time->tm_yday - 1)
-                      % DAYSPERWEEK;
-
-      if (dec31 == TM_THURSDAY ||
-          (dec31 == TM_FRIDAY &&
-           clock_isleapyear(time->tm_year + TM_YEAR_BASE - 1)))
-        {
-          week++;
-        }
-    }
-  else if (week == 53)
-    {
-      /* If xxxx-1.1 is not a Thursday, and not a Wednesday of a leap year,
-       * then this year has only 52 weeks
-       */
-
-      int jan1 = (time->tm_wday + 371 - time->tm_yday) % DAYSPERWEEK;
-
-      if (jan1 != TM_THURSDAY &&
-          (jan1 != TM_WEDNESDAY ||
-           !clock_isleapyear(time->tm_year + TM_YEAR_BASE)))
-        {
-          week = 1;
-        }
-    }
-
-  return week;
+  return get_iso_week(time, NULL);
 }
 #endif
 
@@ -172,18 +161,9 @@ static int get_week_num(FAR const struct tm *time)
 #ifdef CONFIG_LIBC_STRFTIME_POSIX_FORMATS
 static int get_week_year(FAR const struct tm *time)
 {
-  int week_num = get_week_num(time);
-  int week_year = time->tm_year + TM_YEAR_BASE;
+  int week_year = 0;
 
-  if (time->tm_yday < 3 && week_num != 1)
-    {
-      week_year--;
-    }
-  else if (time->tm_yday > 360 && week_num == 1)
-    {
-      week_year++;
-    }
-
+  get_iso_week(time, &week_year);
   return week_year;
 }
 #endif
@@ -280,6 +260,11 @@ size_t strftime(FAR char *s, size_t max, FAR const char *format,
 #endif
   int             len;
 
+  if (s == NULL || format == NULL || tm == NULL || max == 0)
+    {
+      return 0;
+    }
+
   while (*format && chleft > 0)
     {
       /* Just copy regular characters */
@@ -297,6 +282,11 @@ size_t strftime(FAR char *s, size_t max, FAR const char *format,
       len   = 0;
 
 process_next:
+      if (*format == '\0')
+        {
+          return 0;
+        }
+
       switch (*format++)
         {
           /* Always-enabled conversion specifiers. */
@@ -801,7 +791,7 @@ process_next:
             {
               struct tm tmp = *tm;
 
-              len = snprintf(dest, chleft, "%ju", (uintmax_t)mktime(&tmp));
+              len = snprintf(dest, chleft, "%jd", (intmax_t)mktime(&tmp));
             }
             break;
 #endif
