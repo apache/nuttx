@@ -51,14 +51,14 @@
  *   fops - The file operations structure
  *   mode - inmode privileges
  *   priv - Private, user data that will be associated with the inode.
- *   size - Size in bytes to assign to the driver
+ *   size - Nonnegative size in bytes to assign to the driver
  *
  * Returned Value:
  *   Zero on success (with the inode point in 'inode'); A negated errno
  *   value is returned on a failure (all error values returned by
  *   inode_reserve):
  *
- *   EINVAL - 'path' is invalid for this operation
+ *   EINVAL - 'path' is invalid or 'size' is negative
  *   EEXIST - An inode already exists at 'path'
  *   ENOMEM - Failed to allocate in-memory resources for the operation
  *
@@ -66,10 +66,15 @@
 
 int register_driver_with_size(FAR const char *path,
                               FAR const struct file_operations *fops,
-                              mode_t mode, FAR void *priv, size_t size)
+                              mode_t mode, FAR void *priv, off_t size)
 {
   FAR struct inode *node;
   int               ret;
+
+  if (size < 0)
+    {
+      return -EINVAL;
+    }
 
   drivers_trace_mark(path);
 

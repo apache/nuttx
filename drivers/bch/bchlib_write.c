@@ -59,8 +59,8 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
 #ifndef CONFIG_BCH_FORCE_INDIRECT
   size_t   nsectors;
 #endif
-  size_t   sector;
-  uint16_t sectoffset;
+  blkcnt_t sector;
+  uint32_t sectoffset;
   size_t   nbytes;
   size_t   byteswritten;
   int      ret;
@@ -72,10 +72,15 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
       return 0;
     }
 
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
   /* Convert the file position into a sector number and offset. */
 
   sector     = offset / bch->sectsize;
-  sectoffset = offset - sector * bch->sectsize;
+  sectoffset = offset % bch->sectsize;
 
   if (sector >= bch->nsectors)
     {
@@ -97,7 +102,7 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
 
       /* Copy the tail end of the sector from the user buffer */
 
-      if (sectoffset + len > bch->sectsize)
+      if (len > bch->sectsize - sectoffset)
         {
           nbytes = bch->sectsize - sectoffset;
         }
@@ -130,7 +135,7 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
   /* indirectly by using sector buffer.
    */
 
-  while (len > 0)
+  while (len > 0 && sector < bch->nsectors)
     {
       /* Read the sector into the sector buffer */
 
@@ -170,7 +175,7 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
   if (len >= bch->sectsize)
     {
       nsectors = len / bch->sectsize;
-      if (sector + nsectors > bch->nsectors)
+      if (nsectors > bch->nsectors - sector)
         {
           nsectors = bch->nsectors - sector;
         }
