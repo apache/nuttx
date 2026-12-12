@@ -45,6 +45,10 @@ if(CONFIG_MM_TLSF_MANAGER)
         ${CMAKE_CURRENT_LIST_DIR}/0004-Add-tlsf_extend_pool-function.patch &&
         patch -p1 -d ${CMAKE_CURRENT_LIST_DIR} <
         ${CMAKE_CURRENT_LIST_DIR}/0005-Fix-warnining-on-implicit-pointer-conversion.patch
+        && patch -p1 -d ${CMAKE_CURRENT_LIST_DIR} <
+        ${CMAKE_CURRENT_LIST_DIR}/0006-Add-tlsf_largest_free_block-api.patch &&
+        patch -p1 -d ${CMAKE_CURRENT_LIST_DIR} <
+        ${CMAKE_CURRENT_LIST_DIR}/0007-Floor-tlsf_largest_free_block-to-a-satisfiable-request-size.patch
       DOWNLOAD_NO_PROGRESS true
       TIMEOUT 30)
 
