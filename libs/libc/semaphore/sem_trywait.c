@@ -149,6 +149,15 @@ int nxsem_trywait(FAR sem_t *sem)
         {
           if (old != NXSEM_NO_MHOLDER)
             {
+              /* A mutex that nxsem_reset() gave up is free too: the
+               * kernel takes it (nxsem_trywait_slow()).
+               */
+
+              if (old == NXSEM_MRESET)
+                {
+                  break;
+                }
+
               return -EAGAIN;
             }
 

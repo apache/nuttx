@@ -162,6 +162,19 @@ int pthread_mutex_unlock(FAR pthread_mutex_t *mutex)
        */
 
         {
+#ifndef CONFIG_PTHREAD_MUTEX_UNSAFE
+          /* An unlock without pthread_mutex_consistent() makes an
+           * inconsistent mutex not recoverable (POSIX).
+           */
+
+          if ((mutex->flags & _PTHREAD_MFLAGS_INCONSISTENT) != 0 &&
+              !mutex_is_recursive(&mutex->mutex))
+            {
+              mutex->flags = (mutex->flags & ~_PTHREAD_MFLAGS_INCONSISTENT) |
+                             _PTHREAD_MFLAGS_NRECOVERABLE;
+            }
+#endif
+
           ret = pthread_mutex_give(mutex);
         }
     }
