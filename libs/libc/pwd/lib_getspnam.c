@@ -30,6 +30,8 @@
 #include <shadow.h>
 #include <string.h>
 
+#include <nuttx/tls.h>
+
 #include "pwd/lib_pwd.h"
 
 /****************************************************************************
@@ -41,18 +43,36 @@ FAR struct spwd *getspnam(FAR const char *name)
   FAR struct spwd *result = NULL;
 
 #ifdef CONFIG_LIBC_PASSWD_FILE
-  getspnam_r(name, &g_spwd, g_passwd_buffer,
-             sizeof(g_passwd_buffer), &result);
+  FAR struct task_info_s *info = task_get_info();
+
+  task_info_init_buffer(info->ta_passwd_buffer, CONFIG_LIBC_PASSWD_LINESIZE);
+  if (info->ta_passwd_buffer == NULL)
+    {
+      set_errno(ENOMEM);
+      return NULL;
+    }
+
+  getspnam_r(name, &info->ta_spwd, info->ta_passwd_buffer,
+             CONFIG_LIBC_PASSWD_LINESIZE, &result);
 #else
   if (strcmp(name, ROOT_NAME) == 0)
     {
+      FAR struct task_info_s *info = task_get_info();
       size_t nsize = sizeof(ROOT_NAME);
       size_t psize = sizeof(ROOT_PWDP);
 
-      result = &g_spwd;
+      result = &info->ta_spwd;
 
-      result->sp_namp = g_passwd_buffer;
-      result->sp_pwdp = &g_passwd_buffer[nsize];
+      task_info_init_buffer(info->ta_passwd_buffer,
+                            CONFIG_LIBC_PASSWD_LINESIZE);
+      if (info->ta_passwd_buffer == NULL)
+        {
+          set_errno(ENOMEM);
+          return NULL;
+        }
+
+      result->sp_namp = info->ta_passwd_buffer;
+      result->sp_pwdp = &info->ta_passwd_buffer[nsize];
 
       strlcpy(result->sp_namp, ROOT_NAME, nsize);
       strlcpy(result->sp_pwdp, ROOT_PWDP, psize);

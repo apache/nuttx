@@ -30,8 +30,15 @@
 #include <nuttx/config.h>
 
 #include <errno.h>
-#include <stdint.h>
+#include <net/ethernet.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <pwd.h>
+#include <grp.h>
+#include <search.h>
+#include <shadow.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include <arch/arch.h>
@@ -44,8 +51,6 @@
 #include <nuttx/list.h>
 #include <nuttx/mutex.h>
 #include <nuttx/queue.h>
-
-#include <sys/types.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -71,6 +76,16 @@
 #  define TLS_MAXSTACK     (TLS_STACK_ALIGN)
 #  define TLS_INFO(sp)     ((FAR struct tls_info_s *)((sp) & ~TLS_STACK_MASK))
 #endif
+
+#define task_info_init_buffer(buffer, size) \
+  do                                        \
+    {                                       \
+      if (buffer == NULL)                   \
+        {                                   \
+          buffer = lib_zalloc(size);        \
+        }                                   \
+    }                                       \
+  while (0)
 
 /****************************************************************************
  * Public Types
@@ -172,11 +187,26 @@ struct task_info_s
 #ifdef CONFIG_SYSLOG
   uint8_t         ta_syslog_mask; /* Mask of setlogmask() */
 #endif
+  FAR char             *ta_strtokptr;
+  char                  ta_asctime[26];
+  char                  ta_ttyname[TTY_NAME_MAX];
+  struct tm             ta_gmtime;
+  int                   ta_passwd_index;
+  struct passwd         ta_passwd;
+  struct spwd           ta_spwd;
+  FAR char             *ta_passwd_buffer;
+  struct group          ta_group;
+  FAR char             *ta_group_buffer;
+  FAR char             *ta_pass;
+  unsigned short int    ta_seed48[7];
+#ifndef CONFIG_DISABLE_PTHREAD
+  int                   ta_pthread_concurrency_level;
+#endif
 #if CONFIG_TLS_TASK_NELEM > 0
-  uintptr_t       ta_telem[CONFIG_TLS_TASK_NELEM]; /* Task local storage elements */
+  uintptr_t             ta_telem[CONFIG_TLS_TASK_NELEM]; /* Task local storage elements */
 #endif
 #if defined(CONFIG_TLS_NELEM) && CONFIG_TLS_NELEM > 0
-  tls_dtor_t      ta_tlsdtor[CONFIG_TLS_NELEM]; /* List of TLS destructors      */
+  tls_dtor_t            ta_tlsdtor[CONFIG_TLS_NELEM]; /* List of TLS destructors      */
 #endif
 #if defined(CONFIG_LIBCXX) && !defined(CONFIG_DISABLE_PTHREAD)
   FAR void       *ta_thread_local_data;  /* C++ thread local  */
@@ -185,7 +215,7 @@ struct task_info_s
 #ifndef CONFIG_BUILD_KERNEL
   struct getopt_s ta_getopt; /* Globals used by getopt() */
 #  ifdef CONFIG_LIBC_LOCALE
-  char            ta_domain[NAME_MAX]; /* Current domain for gettext */
+  char                  ta_domain[NAME_MAX]; /* Current domain for gettext */
 #  endif
 #endif
 #ifdef CONFIG_NETDB_DNSCLIENT
@@ -197,7 +227,7 @@ struct task_info_s
   struct openlog_s ta_openlog; /* Settings of openlog() */
 #endif
 #if CONFIG_LIBC_MAX_EXITFUNS > 0
-  struct atexit_list_s ta_exit; /* Exit functions */
+  struct atexit_list_s  ta_exit; /* Exit functions */
 #endif
 #ifdef CONFIG_FILE_STREAM
   struct streamlist ta_streamlist; /* Holds C buffered I/O info */
@@ -208,7 +238,7 @@ struct task_info_s
 #endif
 
 #ifdef CONFIG_PTHREAD_ATFORK
-  struct list_node ta_atfork; /* Holds the pthread_atfork_s list */
+  struct list_node      ta_atfork; /* Holds the pthread_atfork_s list */
 #endif
   pid_t ta_pid; /* Process ID */
 #ifndef CONFIG_DISABLE_ENVIRON
@@ -229,7 +259,30 @@ struct task_info_s
 #ifdef CONFIG_MM_TASK_HEAP
   FAR struct mm_heap_s *ta_heap; /* Heap this task allocates from */
 #endif
+#if defined(CONFIG_NET_IPv4) || defined(CONFIG_LIBC_IPv4_ADDRCONV)
+  char                  ta_ntoa_buf[INET_ADDRSTRLEN];
+#endif
+#ifdef CONFIG_LIBC_NETDB
+  struct hostent        ta_hostent;
+  FAR char             *ta_hostbuffer;
+  int                   ta_h_errno;
+  struct servent        ta_servent;
+  struct protoent       ta_protoent;
+#endif
+#ifdef CONFIG_NET
+  char                  ta_ether_ntoa_buf[20];
+  struct ether_addr     ta_ether_aton_addr;
+#endif
+#ifdef CONFIG_CRYPTO
+  FAR char             *ta_passwd_buf;
+#endif
 };
+
+/* Included here: <nuttx/lib/lib.h> reaches <nuttx/sched.h>, which needs the
+ * completed task_info_s above.
+ */
+
+#include <nuttx/lib/lib.h>
 
 /* struct tls_cleanup_s *****************************************************/
 
@@ -279,10 +332,10 @@ struct tls_cleanup_s
 
 struct tls_info_s
 {
-  FAR struct task_info_s *tl_task;
+  FAR struct task_info_s     *tl_task;
 
 #if defined(CONFIG_TLS_NELEM) && CONFIG_TLS_NELEM > 0
-  uintptr_t tl_elem[CONFIG_TLS_NELEM]; /* TLS elements */
+  uintptr_t                   tl_elem[CONFIG_TLS_NELEM]; /* TLS elements */
 #endif
 
   /* tl_tos   - The index to the next available entry at the top of the
@@ -291,14 +344,14 @@ struct tls_info_s
    */
 
 #if CONFIG_TLS_NCLEANUP > 0
-  uint8_t tl_tos;
-  struct tls_cleanup_s tl_stack[CONFIG_TLS_NCLEANUP];
+  uint8_t                     tl_tos;
+  struct tls_cleanup_s        tl_stack[CONFIG_TLS_NCLEANUP];
 #endif
 
-  uint8_t tl_cpstate;                  /* Cancellation state */
+  uint8_t                     tl_cpstate; /* Cancellation state */
 
 #ifdef CONFIG_CANCELLATION_POINTS
-  int16_t tl_cpcount;                  /* Nested cancellation point count */
+  int16_t                     tl_cpcount; /* Nested cancellation point count */
 #endif
 
   uint16_t tl_size;                    /* Actual size with alignments */

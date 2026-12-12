@@ -30,6 +30,8 @@
 #include <net/ethernet.h>
 #include <netinet/ether.h>
 
+#include <nuttx/tls.h>
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -66,7 +68,13 @@ FAR char *ether_ntoa_r(FAR const struct ether_addr *addr, FAR char *buf)
 
 FAR char *ether_ntoa(FAR const struct ether_addr *addr)
 {
+#if defined(CONFIG_NET)
+  FAR struct task_info_s *info = task_get_info();
+
+  return ether_ntoa_r(addr, info->ta_ether_ntoa_buf);
+#else
   static char buffer[20];
 
   return ether_ntoa_r(addr, buffer);
+#endif
 }

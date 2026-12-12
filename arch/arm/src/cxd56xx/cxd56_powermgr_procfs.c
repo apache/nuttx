@@ -411,15 +411,16 @@ static int cxd56_powermgr_procfs_check_dir(char *relpath,
                                            int *fileno)
 {
   char *temp;
+  char *saveptr;
   int ret = OK;
 
   *level = 0;
   *mode = S_IFDIR;
   *fileno = 0;
-  temp = strtok(relpath, "/");
+  temp = strtok_r(relpath, "/", &saveptr);
   if (strncmp (temp, "pm", 3) == 0)
     {
-      while ((temp = strtok (NULL, "/")) != NULL)
+      while ((temp = strtok_r (NULL, "/", &saveptr)) != NULL)
         {
           *level = *level + 1;
           if (*level == 1)
