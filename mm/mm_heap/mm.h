@@ -294,6 +294,7 @@ struct mm_heap_s
   /* Kasan is disable or enable for this heap */
 
   bool mm_nokasan;
+  bool mm_allocheap;
 
 #ifdef CONFIG_MM_TASK_HEAP
   /* Number of task groups sharing this heap */

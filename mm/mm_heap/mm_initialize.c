@@ -295,6 +295,9 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
       heapstart = (FAR char *)heap_adj + sizeof(struct mm_heap_s);
 
       DEBUGASSERT(MM_MIN_CHUNK >= MM_SIZEOF_ALLOCNODE);
+
+      memset(heap, 0, sizeof(struct mm_heap_s));
+      heap->mm_curused = sizeof(struct mm_heap_s);
     }
   else
     {
@@ -305,12 +308,14 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
         {
           return NULL;
         }
+
+      memset(heap, 0, sizeof(struct mm_heap_s));
     }
 
   /* Set up global variables */
 
-  memset(heap, 0, sizeof(struct mm_heap_s));
   heap->mm_nokasan = config->nokasan;
+  heap->mm_allocheap = config->allocheap;
 
 #ifdef CONFIG_MM_TASK_HEAP
   heap->mm_refs = 1;
@@ -345,7 +350,6 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
 
   /* Add the initial region of memory to the heap */
 
-  heap->mm_curused = sizeof(struct mm_heap_s);
   mm_addregion(heap, heapstart, heapsize);
 
 #if defined(CONFIG_FS_PROCFS) && !defined(CONFIG_FS_PROCFS_EXCLUDE_MEMINFO)
@@ -496,4 +500,9 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
+
+  if (heap->mm_allocheap)
+    {
+      lib_free(heap);
+    }
 }
