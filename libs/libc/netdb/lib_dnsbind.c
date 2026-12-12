@@ -55,8 +55,11 @@
  *   server.  The name server was previously selected via dns_server().
  *
  * Input Parameters:
- *   retry_count - Current retry attempt (0 for first attempt)
+ *   family - Address family (AF_INET or AF_INET6)
  *   stream - Whether to use stream socket
+ *   timeout - The receive and send timeout of the first attempt, in
+ *     seconds
+ *   retry_count - Current retry attempt (0 for first attempt)
  *
  * Returned Value:
  *   On success, the bound, non-negative socket descriptor is returned.  A
@@ -64,7 +67,7 @@
  *
  ****************************************************************************/
 
-int dns_bind(sa_family_t family, bool stream, int retry_count)
+int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count)
 {
   int stype = stream ? SOCK_STREAM : SOCK_DGRAM;
   struct timeval tv;
@@ -76,7 +79,7 @@ int dns_bind(sa_family_t family, bool stream, int retry_count)
    * For retry_count 0: base timeout, 1: base*2, 2: base*4, etc.
    */
 
-  timeout_sec = CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT;
+  timeout_sec = timeout;
   if (retry_count > 0)
     {
       /* Apply exponential backoff with configurable maximum */

@@ -160,6 +160,8 @@ void dns_restorelock(unsigned int count);
  * Input Parameters:
  *   family - Address family (AF_INET or AF_INET6)
  *   stream - Whether to use stream socket
+ *   timeout - The receive and send timeout of the first attempt, in
+ *     seconds
  *   retry_count - Current retry attempt (0 for first attempt)
  *
  * Returned Value:
@@ -168,7 +170,7 @@ void dns_restorelock(unsigned int count);
  *
  ****************************************************************************/
 
-int dns_bind(sa_family_t family, bool stream, int retry_count);
+int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count);
 
 /****************************************************************************
  * Name: dns_query
@@ -179,6 +181,8 @@ int dns_bind(sa_family_t family, bool stream, int retry_count);
  *
  * Input Parameters:
  *   hostname - The hostname string to be resolved.
+ *   family   - The address family to query: AF_INET, AF_INET6, or
+ *     AF_UNSPEC for both.
  *   addr     - The location to return the IP addresses associated with the
  *     hostname.
  *   naddr    - On entry, the count of addresses backing up the 'addr'
@@ -190,8 +194,8 @@ int dns_bind(sa_family_t family, bool stream, int retry_count);
  *
  ****************************************************************************/
 
-int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
-              FAR int *naddr);
+int dns_query(FAR const char *hostname, sa_family_t family,
+              FAR union dns_addr_u *addr, FAR int *naddr);
 
 /****************************************************************************
  * Name: dns_is_queryfamily

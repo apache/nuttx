@@ -502,7 +502,10 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
 #if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0
   tls_cleanup_push(tls_get_info(), getaddrinfo_free, hostbuffer);
 #endif
-  ret = gethostentbyname_r(hostname, &host,
+
+  /* Ask the DNS client only for the addresses of the family of the hint */
+
+  ret = gethostentbyname_r(hostname, family, &host,
                            hostbuffer, CONFIG_NETDB_BUFSIZE,
                            &herrno, flags);
 #if defined(CONFIG_CANCELLATION_POINTS) && CONFIG_TLS_NCLEANUP > 0

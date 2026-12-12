@@ -437,12 +437,12 @@ static int lib_find_answer(FAR const char *name, FAR struct hostent_s *host,
  ****************************************************************************/
 
 #ifdef CONFIG_NETDB_DNSCLIENT
-static int lib_dns_query(FAR const char *hostname,
+static int lib_dns_query(FAR const char *hostname, int family,
                          FAR union dns_addr_u *addr, FAR int *naddr)
 {
   /* Perform the query to get the IP address */
 
-  return dns_query(hostname, addr, naddr);
+  return dns_query(hostname, family, addr, naddr);
 }
 #endif /* CONFIG_NETDB_DNSCLIENT */
 
@@ -454,6 +454,8 @@ static int lib_dns_query(FAR const char *hostname,
  *
  * Input Parameters:
  *   name - The name of the host to find.
+ *   family - The address family to query: AF_INET, AF_INET6, or AF_UNSPEC
+ *     for both.
  *   host - Caller provided location to return the host data.
  *   buf - Caller provided buffer to hold string data associated with the
  *     host data.
@@ -465,7 +467,8 @@ static int lib_dns_query(FAR const char *hostname,
  ****************************************************************************/
 
 #ifdef CONFIG_NETDB_DNSCLIENT
-static int lib_dns_lookup(FAR const char *name, FAR struct hostent_s *host,
+static int lib_dns_lookup(FAR const char *name, int family,
+                          FAR struct hostent_s *host,
                           FAR char *buf, size_t buflen)
 {
   FAR struct hostent_info_s *info;
@@ -511,7 +514,7 @@ static int lib_dns_lookup(FAR const char *name, FAR struct hostent_s *host,
   /* We can read more than maximum, limit here. */
 
   naddr = MIN(naddr, CONFIG_NETDB_MAX_IPADDR);
-  ret = lib_dns_query(name, (FAR union dns_addr_u *)ptr, &naddr);
+  ret = lib_dns_query(name, family, (FAR union dns_addr_u *)ptr, &naddr);
   if (ret < 0)
     {
       return ret;
@@ -705,6 +708,9 @@ static int lib_hostfile_lookup(FAR const char *name,
  *
  * Input Parameters:
  *   name - The name of the host to find.
+ *   family - The address family that the caller wants: AF_INET, AF_INET6,
+ *     or AF_UNSPEC for all.  The DNS client asks only for addresses of
+ *     this family.  Other sources can give addresses of every family.
  *   host - Caller provided location to return the host data.
  *   buf - Caller provided buffer to hold string data associated with the
  *     host data.
@@ -717,7 +723,7 @@ static int lib_hostfile_lookup(FAR const char *name,
  *
  ****************************************************************************/
 
-int gethostentbyname_r(FAR const char *name,
+int gethostentbyname_r(FAR const char *name, int family,
                        FAR struct hostent_s *host, FAR char *buf,
                        size_t buflen, FAR int *h_errnop, int flags)
 {
@@ -790,7 +796,7 @@ int gethostentbyname_r(FAR const char *name,
 
   /* Try to get the host address using the DNS name server */
 
-  ret = lib_dns_lookup(name, host, buf, buflen);
+  ret = lib_dns_lookup(name, family, host, buf, buflen);
   if (ret >= 0)
     {
       /* Successful DNS lookup! */

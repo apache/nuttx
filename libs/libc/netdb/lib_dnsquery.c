@@ -84,6 +84,7 @@ struct dns_query_s
 {
   int result;                     /* Explanation of the failure */
   FAR const char *hostname;       /* Hostname to lookup */
+  sa_family_t family;             /* AF_INET, AF_INET6 or AF_UNSPEC */
   FAR union dns_addr_u *addr;     /* Location to return host address */
   FAR int *naddr;                 /* Number of returned addresses */
   uint32_t ttl;                   /* Time to Live, unit:s */
@@ -864,6 +865,30 @@ static void dns_query_cleanup(FAR void *arg)
 #endif
 
 /****************************************************************************
+ * Name: dns_query_family
+ *
+ * Description:
+ *   Check if the query asks for the addresses of this family: the caller
+ *   asked for them (or for all families), and the DNS client may query
+ *   them (dns_set_queryfamily()).
+ *
+ * Input Parameters:
+ *   query  - The query
+ *   family - AF_INET or AF_INET6
+ *
+ * Returned Value:
+ *   True if the query of this family is sent.
+ *
+ ****************************************************************************/
+
+static bool dns_query_family(FAR struct dns_query_s *query,
+                             sa_family_t family)
+{
+  return (query->family == AF_UNSPEC || query->family == family) &&
+         dns_is_queryfamily(family);
+}
+
+/****************************************************************************
  * Name: dns_query_callback
  *
  * Description:
@@ -906,11 +931,12 @@ static int dns_query_callback(FAR void *arg, FAR struct sockaddr *addr,
 
 try_stream:
 #ifdef CONFIG_NET_IPv6
-      if (dns_is_queryfamily(AF_INET6))
+      if (dns_query_family(query, AF_INET6))
         {
           /* Send the IPv6 query */
 
-          sd = dns_bind(addr->sa_family, stream, retries);
+          sd = dns_bind(addr->sa_family, stream,
+                        CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT, retries);
           if (sd < 0)
             {
               query->result = sd;
@@ -953,8 +979,16 @@ try_stream:
                       goto try_stream; /* Don't consume retry count */
                     }
 
-                  dns_query_error("ERROR: IPv6 dns_recv_response failed",
-                                  ret, (FAR union dns_addr_u *)addr);
+                  /* A valid answer without IPv6 addresses is not an
+                   * error: the name has none.
+                   */
+
+                  if (ret != -EADDRNOTAVAIL)
+                    {
+                      dns_query_error("ERROR: IPv6 dns_recv_response failed",
+                                      ret, (FAR union dns_addr_u *)addr);
+                    }
+
                   query->result = ret;
                 }
             }
@@ -965,11 +999,12 @@ try_stream:
 #endif
 
 #ifdef CONFIG_NET_IPv4
-      if (dns_is_queryfamily(AF_INET))
+      if (dns_query_family(query, AF_INET))
         {
           /* Send the IPv4 query */
 
-          sd = dns_bind(addr->sa_family, stream, retries);
+          sd = dns_bind(addr->sa_family, stream,
+                        CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT, retries);
           if (sd < 0)
             {
               query->result = sd;
@@ -1017,8 +1052,16 @@ try_stream:
                       goto try_stream; /* Don't consume retry count */
                     }
 
-                  dns_query_error("ERROR: IPv4 dns_recv_response failed",
-                                  ret, (FAR union dns_addr_u *)addr);
+                  /* A valid answer without IPv4 addresses is not an
+                   * error: the name has none.
+                   */
+
+                  if (ret != -EADDRNOTAVAIL)
+                    {
+                      dns_query_error("ERROR: IPv4 dns_recv_response failed",
+                                      ret, (FAR union dns_addr_u *)addr);
+                    }
+
                   query->result = ret;
                 }
             }
@@ -1031,9 +1074,17 @@ try_stream:
       if (next > 0)
         {
 #if CONFIG_NETDB_DNSCLIENT_ENTRIES > 0
-          /* Save the answer in the DNS cache */
+          /* Save the answer in the DNS cache.  An answer for one family
+           * only is not saved: a later look-up for all families would
+           * find only these addresses in the cache.
+           */
 
-          dns_save_answer(query->hostname, query->addr, next, query->ttl);
+          if (query->family == AF_UNSPEC)
+            {
+              dns_save_answer(query->hostname, query->addr, next,
+                              query->ttl);
+            }
+
 #endif
           /* Return 1 to indicate to (1) stop the traversal, and (2)
            * indicate that the address was found.
@@ -1064,6 +1115,8 @@ try_stream:
  *
  * Input Parameters:
  *   hostname - The hostname string to be resolved.
+ *   family   - The address family to query: AF_INET, AF_INET6, or
+ *     AF_UNSPEC for both.
  *   addr     - The location to return the IP addresses associated with the
  *     hostname.
  *   naddr    - On entry, the count of addresses backing up the 'addr'
@@ -1075,8 +1128,8 @@ try_stream:
  *
  ****************************************************************************/
 
-int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
-              FAR int *naddr)
+int dns_query(FAR const char *hostname, sa_family_t family,
+              FAR union dns_addr_u *addr, FAR int *naddr)
 {
   FAR struct dns_query_data_s *qdata = lib_malloc(sizeof(*qdata));
   int ret;
@@ -1095,6 +1148,7 @@ int dns_query(FAR const char *hostname, FAR union dns_addr_u *addr,
 
   qdata->query.result   = -EADDRNOTAVAIL;
   qdata->query.hostname = hostname;
+  qdata->query.family   = family;
   qdata->query.addr     = addr;
   qdata->query.naddr    = naddr;
 
