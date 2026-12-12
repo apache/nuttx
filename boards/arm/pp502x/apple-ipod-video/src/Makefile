@@ -28,4 +28,12 @@ ifeq ($(CONFIG_DEV_GPIO),y)
 CSRCS += pp502x_gpio.c
 endif
 
+ifeq ($(CONFIG_PP502X_PWM),y)
+CSRCS += pp502x_pwm.c
+endif
+
+ifeq ($(CONFIG_AUDIO_TONE),y)
+CSRCS += pp502x_tone.c
+endif
+
 include $(TOPDIR)/boards/Board.mk
