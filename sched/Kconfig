@@ -453,6 +453,7 @@ config SMP
 config BMP
 	bool "Bound Multi-Processing (BMP)"
 	depends on ARCH_HAVE_MULTICPU
+	select SPINLOCK
 	---help---
 		Run a bound multi-processing configuration: every CPU runs
 		its own kernel instance with its own data, while all CPUs
