@@ -34,6 +34,10 @@
 #include <nuttx/random.h>
 #include <nuttx/sched_note.h>
 
+#if defined(CONFIG_SCHED_IRQMONITOR) && defined(CONFIG_PM)
+#  include <nuttx/power/pm.h>
+#endif
+
 #include "irq/irq.h"
 #include "clock/clock.h"
 #include "sched/sched.h"
@@ -59,42 +63,70 @@
 #    define DEC_NESTLEVEL(ndx) \
        do \
          { \
-           if (atomic_sub(&g_irq_level, 1) > 1 && \
-               ndx < NUSER_IRQS) \
+           if (atomic_sub(&g_irq_level, 1) > 1) \
              { \
                atomic_add(&g_irqvector[ndx].nests, 1); \
              } \
-          } \
+         } \
        while (0)
 #  else
 #    define INC_NESTLEVEL()
 #    define DEC_NESTLEVEL(ndx)
 #  endif
 
-#  define IRQ_MONITOR_ENABLED(ndx) \
-    ((ndx) >= 0 && (ndx) < NUSER_IRQS && g_irqvector[ndx].monitor)
+#  ifdef CONFIG_PM
+#    define WAKEUP_COUNT(ndx, ts) \
+       if (g_wakeup_state != PM_NORMAL) \
+         { \
+           clock_t elapsed = ts - g_wakeup_ts; \
+           atomic_add(&g_irqvector[ndx].nwakeup[g_wakeup_state], 1); \
+           g_irqvector[ndx].wakeup_lat = elapsed; \
+           if (elapsed > g_irqvector[ndx].wakeup_lat_max[g_wakeup_state]) \
+             { \
+               g_irqvector[ndx].wakeup_lat_max[g_wakeup_state] = elapsed; \
+             } \
+           g_wakeup_state = PM_NORMAL; \
+         }
+#  else
+#    define WAKEUP_COUNT(ndx, ts)
+#  endif
+
+/* CALL_VECTOR always collects the cheap statistics (interrupt count, nest
+ * level and, when PM is enabled, the wakeup count) for any valid IRQ.  The
+ * expensive timing statistics are only collected for IRQs that opted in via
+ * the per-IRQ monitor flag.
+ */
 
 #  define CALL_VECTOR(ndx, vector, irq, context, arg) \
      do \
        { \
-         if (IRQ_MONITOR_ENABLED(ndx)) \
+         if ((unsigned int)(ndx) < NUSER_IRQS) \
            { \
              clock_t start; \
-             clock_t elapsed; \
              INC_NESTLEVEL(); \
              start = perf_gettime(); \
-             vector(irq, context, arg); \
-             elapsed = perf_gettime() - start; \
+             WAKEUP_COUNT(ndx, start); \
              atomic_add(&g_irqvector[ndx].count, 1); \
-             if (elapsed > g_irqvector[ndx].time) \
+             if (g_irqvector[ndx].monitor) \
                { \
-                 g_irqvector[ndx].time = elapsed; \
+                 clock_t elapsed; \
+                 vector(irq, context, arg); \
+                 elapsed = perf_gettime() - start; \
+                 if (elapsed > g_irqvector[ndx].time) \
+                   { \
+                     g_irqvector[ndx].time = elapsed; \
+                   } \
+                 if (CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQ > 0 && \
+                     elapsed > CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQ) \
+                   { \
+                     CRITMONITOR_PANIC("IRQ %d(%p), execute time too long " \
+                                       "%ju\n", irq, vector, \
+                                       (uintmax_t)elapsed); \
+                   } \
                } \
-             if (CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQ > 0 && \
-                 elapsed > CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQ) \
+             else \
                { \
-                 CRITMONITOR_PANIC("IRQ %d(%p), execute time too long %ju\n", \
-                                   irq, vector, (uintmax_t)elapsed); \
+                 vector(irq, context, arg); \
                } \
              DEC_NESTLEVEL(ndx); \
            } \
@@ -118,9 +150,131 @@ static DEFINE_PER_CPU_BSS(atomic_t, g_irq_level);
 #  define g_irq_level this_cpu_var(g_irq_level)
 #endif
 
+#if defined(CONFIG_SCHED_IRQMONITOR) && defined(CONFIG_PM)
+static DEFINE_PER_CPU_BSS(enum pm_state_e, g_wakeup_state);
+#  define g_wakeup_state this_cpu_var(g_wakeup_state)
+
+static struct pm_callback_s g_wakeup_cb[CONFIG_PM_NDOMAINS];
+
+static DEFINE_PER_CPU_BSS(clock_t, g_wakeup_ts);
+#  define g_wakeup_ts this_cpu_var(g_wakeup_ts)
+
+/****************************************************************************
+ * Name: irq_wakeup_notify_timestamp
+ *
+ * Description:
+ *   PM notify_timestamp callback.  On the wakeup/restore transition
+ *   (pmstate == PM_RESTORE) it arms the wakeup tag with the low-power state
+ *   the system woke from (lastpmstate) and records the wakeup start point
+ *   (timestamp, t0), so the first IRQ dispatched afterwards is attributed as
+ *   the wakeup source and consumes the tag in WAKEUP_COUNT().  Transitions
+ *   whose lastpmstate is not a low-power state leave the tag untouched.
+ *
+ * Input Parameters:
+ *   cb          - The registered PM callback structure (unused).
+ *   domain      - The PM domain (unused).
+ *   pmstate     - The new PM state (PM_RESTORE on the wakeup path).
+ *   lastpmstate - The PM state the system woke from (the low-power state).
+ *   timestamp   - Wakeup start point (t0); stored as the pending wakeup
+ *                 start that WAKEUP_COUNT() consumes on the first IRQ
+ *                 dispatch.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static void irq_wakeup_notify_timestamp(FAR struct pm_callback_s *cb,
+                                        int domain, enum pm_state_e pmstate,
+                                        enum pm_state_e lastpmstate,
+                                        clock_t timestamp)
+{
+  /* Arm the wakeup tag with the low-power state we woke from.  The first
+   * IRQ dispatched after this point is the one that woke the system, so it
+   * consumes the tag in WAKEUP_COUNT().  Transitions that are not a wakeup
+   * from a low-power state leave the tag untouched.
+   */
+
+  if (lastpmstate >= PM_IDLE && lastpmstate < PM_COUNT)
+    {
+      g_wakeup_state = lastpmstate;
+    }
+
+  g_wakeup_ts = timestamp;
+}
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+#if defined(CONFIG_SCHED_IRQMONITOR) && defined(CONFIG_PM)
+void irq_wakeup_initialize(void)
+{
+  int i;
+
+  for (i = 0; i < CONFIG_PM_NDOMAINS; i++)
+    {
+      g_wakeup_cb[i].notify_timestamp = irq_wakeup_notify_timestamp;
+      pm_domain_register(i, &g_wakeup_cb[i]);
+    }
+}
+
+/****************************************************************************
+ * Name: irq_monitor_get_wakeup_latency
+ *
+ * Description:
+ *   Return the wakeup latency attributed to a specific IRQ, i.e. the time
+ *   from WFI return to that IRQ's dispatch, but only for the wakeup where
+ *   this IRQ was the one that woke the system.  Two values are reported: the
+ *   most recent wakeup ('lat') and the per-PM-state running maximum
+ *   ('lat_max').
+ *
+ *   A driver typically reads 'lat' from its own handler to compensate the
+ *   interrupt timestamp.  This is a pure read; use irq_monitor_reset() to
+ *   clear the statistics.
+ *
+ * Input Parameters:
+ *   irq     - The IRQ number to query.
+ *   lat     - Location to store the most-recent wakeup latency, or NULL.
+ *             Zero means this IRQ has not woken the system yet.
+ *   lat_max - Caller-provided array of PM_COUNT entries to receive the
+ *             maximum wakeup latency for each PM state (indexed by enum
+ *             pm_state_e, like nwakeup), or NULL.
+ *
+ * Returned Value:
+ *   OK on success, -EINVAL on bad IRQ.
+ *
+ ****************************************************************************/
+
+int irq_monitor_get_wakeup_latency(int irq,
+                                   FAR clock_t *lat,
+                                   FAR clock_t *lat_max)
+{
+  int ndx = IRQ_TO_NDX(irq);
+  int i;
+
+  if (ndx < 0 || ndx >= NUSER_IRQS)
+    {
+      return -EINVAL;
+    }
+
+  if (lat != NULL)
+    {
+      *lat = g_irqvector[ndx].wakeup_lat;
+    }
+
+  if (lat_max != NULL)
+    {
+      for (i = 0; i < PM_COUNT; i++)
+        {
+          lat_max[i] = g_irqvector[ndx].wakeup_lat_max[i];
+        }
+    }
+
+  return OK;
+}
+#endif
 
 /****************************************************************************
  * Name: irq_dispatch
@@ -267,12 +421,11 @@ void irq_monitor_disable_all(void)
  * Name: irq_monitor_get_freq
  *
  * Description:
- *   Query the interrupt frequency (rate) for a specific IRQ.
- *   Optionally reset the counters to restart the measurement window.
+ *   Query the interrupt frequency (rate) for a specific IRQ.  This is a pure
+ *   read; use irq_monitor_reset() to restart the measurement window.
  *
  * Input Parameters:
  *   irq      - The IRQ number to query
- *   reset    - If true, reset counters after reading
  *   freq     - Pointer to store the integer part of frequency
  *              (interrupts/sec). Must not be NULL.
  *   fracfreq - Pointer to store the fractional part (*1000) of
@@ -283,7 +436,7 @@ void irq_monitor_disable_all(void)
  *
  ****************************************************************************/
 
-int irq_monitor_get_freq(int irq, bool reset, FAR unsigned long *freq,
+int irq_monitor_get_freq(int irq, FAR unsigned long *freq,
                          FAR unsigned long *fracfreq)
 {
   int ndx = IRQ_TO_NDX(irq);
@@ -313,18 +466,52 @@ int irq_monitor_get_freq(int irq, bool reset, FAR unsigned long *freq,
       *fracfreq = (intcount - *freq * elapsed) * 1000 / elapsed;
     }
 
-  /* Optionally restart the measurement window */
+  return OK;
+}
 
-  if (reset)
-    {
-      g_irqvector[ndx].start = perf_gettime();
-      g_irqvector[ndx].time  = 0;
-      atomic_set(&g_irqvector[ndx].count, 0);
-#ifdef CONFIG_ARCH_IRQPRIO
-      atomic_set(&g_irqvector[ndx].nests, 0);
+/****************************************************************************
+ * Name: irq_monitor_reset
+ *
+ * Description:
+ *   Reset all monitor statistics for a specific IRQ: the frequency window
+ *   (start time and interrupt count), the maximum handler execution time,
+ *   the preemption count and, when PM is enabled, the per-PM-state wakeup
+ *   counters and the wakeup latencies (most recent and per-state maximum).
+ *
+ * Input Parameters:
+ *   irq - The IRQ number to reset.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+void irq_monitor_reset(int irq)
+{
+  int ndx = IRQ_TO_NDX(irq);
+#ifdef CONFIG_PM
+  int i;
 #endif
+
+  if (ndx < 0 || ndx >= NUSER_IRQS)
+    {
+      return;
     }
 
-  return OK;
+  g_irqvector[ndx].start = perf_gettime();
+  g_irqvector[ndx].time  = 0;
+  atomic_set(&g_irqvector[ndx].count, 0);
+#ifdef CONFIG_ARCH_IRQPRIO
+  atomic_set(&g_irqvector[ndx].nests, 0);
+#endif
+#ifdef CONFIG_PM
+  for (i = 0; i < PM_COUNT; i++)
+    {
+      atomic_set(&g_irqvector[ndx].nwakeup[i], 0);
+      g_irqvector[ndx].wakeup_lat_max[i] = 0;
+    }
+
+  g_irqvector[ndx].wakeup_lat = 0;
+#endif
 }
 #endif

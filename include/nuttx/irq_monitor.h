@@ -34,6 +34,38 @@
 #include <stdint.h>
 
 #include <nuttx/irq.h>
+#ifdef CONFIG_PM
+#  include <nuttx/power/pm.h>
+#endif
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+#ifndef __ASSEMBLY__
+#if defined(CONFIG_SCHED_IRQMONITOR) && defined(CONFIG_FS_PROCFS)
+/* User-space view of per-IRQ statistics, parsed from /proc/irqs by the
+ * irq_monitor_info() helper in libc.
+ */
+
+struct irq_monitor_info_s
+{
+  int           irq;
+  unsigned long handler;
+  unsigned long arg;
+  uint32_t      count;
+  uint32_t      rate_int;
+  uint32_t      rate_frac;
+  uint32_t      time;
+#ifdef CONFIG_PM
+  uint32_t      nwakeup[PM_COUNT];        /* Wakeups indexed by PM state */
+  uint32_t      wakeup_lat_max[PM_COUNT]; /* Max wakeup latency (us) per
+                                           * PM state */
+  uint32_t      wakeup_lat;               /* Most recent wakeup latency (us) */
+#endif
+};
+#endif
+#endif /* __ASSEMBLY__ */
 
 /****************************************************************************
  * Public Function Prototypes
@@ -81,11 +113,11 @@ void irq_monitor_disable_all(void);
  *
  * Description:
  *   Get the interrupt frequency (interrupts per second) for the specified
- *   IRQ. Optionally reset the counter after reading.
+ *   IRQ.  This is a pure read; use irq_monitor_reset() to restart the
+ *   measurement window.
  *
  * Input Parameters:
  *   irq      - The IRQ number to query.
- *   reset    - If true, reset the interrupt counter after reading.
  *   freq     - Pointer to store the integer part of frequency.
  *   fracfreq - Pointer to store the fractional part (*1000) of frequency.
  *              Can be NULL if not needed.
@@ -95,8 +127,70 @@ void irq_monitor_disable_all(void);
  *
  ****************************************************************************/
 
-int irq_monitor_get_freq(int irq, bool reset, FAR unsigned long *freq,
+int irq_monitor_get_freq(int irq, FAR unsigned long *freq,
                          FAR unsigned long *fracfreq);
+
+/****************************************************************************
+ * Name: irq_monitor_reset
+ *
+ * Description:
+ *   Reset all monitor statistics for the specified IRQ: the frequency
+ *   window, the maximum handler time, the preemption count and, when PM is
+ *   enabled, the per-PM-state wakeup counters and wakeup latencies.
+ *
+ * Input Parameters:
+ *   irq - The IRQ number to reset.
+ *
+ ****************************************************************************/
+
+void irq_monitor_reset(int irq);
+
+#ifdef CONFIG_PM
+/****************************************************************************
+ * Name: irq_monitor_get_wakeup_latency
+ *
+ * Description:
+ *   Get the wakeup latency attributed to a specific IRQ (WFI return to that
+ *   IRQ's dispatch), for the wakeup where this IRQ woke the system.  Reports
+ *   the most recent value ('lat') and the per-PM-state running maximum
+ *   ('lat_max').  This is a pure read; use irq_monitor_reset() to clear the
+ *   statistics.
+ *
+ * Input Parameters:
+ *   irq     - The IRQ number to query.
+ *   lat     - Location to store the most-recent wakeup latency, or NULL.
+ *   lat_max - Caller array of PM_COUNT entries for the maximum wakeup
+ *             latency of each PM state, or NULL.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int irq_monitor_get_wakeup_latency(int irq,
+                                   FAR clock_t *lat,
+                                   FAR clock_t *lat_max);
+#endif /* CONFIG_PM */
+
+/****************************************************************************
+ * Name: irq_monitor_info
+ *
+ * Description:
+ *   Read IRQ statistics from /proc/irqs into a caller-provided array.
+ *
+ * Input Parameters:
+ *   core     - Remote core name to query via rpmsgfs, or NULL for local.
+ *   buf      - Caller-provided output array.
+ *   maxcount - Maximum number of entries buf can hold.
+ *
+ * Returned Value:
+ *   The number of entries filled, or a negated errno on failure.
+ *
+ ****************************************************************************/
+
+ssize_t irq_monitor_info(FAR const char *core,
+                         FAR struct irq_monitor_info_s *buf,
+                         size_t maxcount);
 #endif
 
 #ifdef __cplusplus
