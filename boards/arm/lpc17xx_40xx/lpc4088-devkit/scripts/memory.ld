@@ -27,7 +27,7 @@
  * at 0x20004000 on bank1.
  *
  * For MPU support, the kernel-mode NuttX section is assumed to be 256KB of
- * FLASH and 4KB of SRAM.  That, of course, can be optimized as needed (See
+ * FLASH and 8KB of SRAM.  That, of course, can be optimized as needed (See
  * also boards/arm/lpc17xx_40xx/lpc4088-devkit/scripts/kernel-space.ld);
  * 256KB is probably much more than is needed by the RTOS!
  * That size is selected only because it is available due to alignment
@@ -57,8 +57,8 @@
  *   0x10000 0800:  Kernel IDLE thread stack (approximate).  Size is
  *                  determined by CONFIG_IDLETHREAD_STACKSIZE and
  *                  adjustments for alignment.  Typical is 1KB.
- *   ------- ----   Padded to 4KB
- *   0x10000 1000:  User .data region.  Size is variable.
+ *   ------- ----   Padded to 8KB
+ *   0x10000 2000:  User .data region.  Size is variable.
  *   ------- ----   User .bss region  Size is variable.
  *   ------- ----   Beginning of kernel heap.  Size determined by
  *                  CONFIG_MM_KERNEL_HEAPSIZE.
@@ -75,9 +75,9 @@ MEMORY
 
   /* 64Kb of SRAM in the CPU block */
 
-  ksram (rwx)      : ORIGIN = 0x10000000, LENGTH = 6K   /* May include waste */
-  usram (rwx)      : ORIGIN = 0x10001800, LENGTH = 4K
-  xsram (rwx)      : ORIGIN = 0x10002800, LENGTH = 22K  /* All used as heap */
+  ksram (rwx)      : ORIGIN = 0x10000000, LENGTH = 8K   /* May include waste */
+  usram (rwx)      : ORIGIN = 0x10002000, LENGTH = 4K
+  xsram (rwx)      : ORIGIN = 0x10003000, LENGTH = 20K  /* All used as heap */
 
   /* Other peripheral memory (free, nothing is linked here) */
 
