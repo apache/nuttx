@@ -20,8 +20,6 @@
 #
 # ##############################################################################
 
-target_sources(nuttx PRIVATE arm_head.S)
-
 if(CONFIG_PAGING)
   list(APPEND SRCS arm_pginitialize.c arm_va2pte.c)
 endif()

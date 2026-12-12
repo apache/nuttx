@@ -25,11 +25,9 @@
 include common/Make.defs
 include arm_a_r/Make.defs
 
-HEAD_ASRC  = arm_head.S
-
-CMN_ASRCS += arm_vectortab.S
-
 ifeq ($(CONFIG_LEGACY_PAGING),y)
+  HEAD_ASRC = arm_head.S
+  CMN_ASRCS := $(filter-out arm_head.S,$(CMN_ASRCS)) arm_vectortab.S
   CMN_CSRCS += arm_pginitialize.c arm_va2pte.c
 endif
 

@@ -22,16 +22,10 @@
 
 # Common assembly language files
 
-list(APPEND SRCS arm_head.S)
-
 # Common C source files
 
 if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
   list(APPEND SRCS arm_mpu.c)
-endif()
-
-if(CONFIG_SMP)
-  list(APPEND SRCS arm_cpuhead.S)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})

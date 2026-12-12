@@ -211,6 +211,10 @@ static pid_t arm_fork_direct(bool vfork, struct tcb_s *parent,
         {
           child->xcp.syscall[index].sysreturn =
             parent->xcp.syscall[index].sysreturn;
+          child->xcp.syscall[index].r1  = parent->xcp.syscall[index].r1;
+          child->xcp.syscall[index].r2  = parent->xcp.syscall[index].r2;
+          child->xcp.syscall[index].r3  = parent->xcp.syscall[index].r3;
+          child->xcp.syscall[index].r12 = parent->xcp.syscall[index].r12;
 
           /* REVISIT:  This logic is *not* common. */
 

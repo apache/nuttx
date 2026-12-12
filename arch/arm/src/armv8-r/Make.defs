@@ -27,8 +27,6 @@ include arm_a_r/Make.defs
 
 # Common assembly language files
 
-CMN_ASRCS += arm_head.S
-
 # Common C source files
 
 CMN_CSRCS += arm_gicv3.c
@@ -39,10 +37,6 @@ CMN_CSRCS += arm_gicv3.c
 
 ifeq ($(CONFIG_ARCH_HIPRI_INTERRUPT),y)
   CMN_CSRCS += arm_dofiq.c
-endif
-
-ifeq ($(CONFIG_SMP),y)
-  CMN_ASRCS += arm_cpuhead.S
 endif
 
 VPATH += arm_a_r

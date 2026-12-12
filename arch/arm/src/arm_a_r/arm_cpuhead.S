@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/armv8-r/arm_cpuhead.S
+ * arch/arm/src/arm_a_r/arm_cpuhead.S
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -31,17 +31,35 @@
 #include "arm.h"
 #include "cp15_cacheops.h"
 #include "sctlr.h"
+#ifdef CONFIG_ARCH_HAVE_MMU
+#include "mmu.h"
+#endif
 #include "smp.h"
 #include "chip.h"
 #include "arm_internal.h"
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 
   .file "arm_cpuhead.S"
 
 /****************************************************************************
  * Configuration
  ****************************************************************************/
+
+#ifdef CONFIG_ARCH_HAVE_MMU
+/* Check for the identity mapping:  For this configuration, this would be
+ * the case where the virtual beginning of RAM is the same as the physical
+ * beginning of RAM.
+ */
+
+#if !defined(CONFIG_RAM_START) || !defined(CONFIG_RAM_VSTART)
+#  error "CONFIG_RAM_START or CONFIG_RAM_VSTART is not defined"
+#endif
+
+#if CONFIG_RAM_START == CONFIG_RAM_VSTART
+#  define CONFIG_IDENTITY_TEXTMAP 1
+#endif
+#endif /* CONFIG_ARCH_HAVE_MMU */
 
 /* There are three operational memory configurations:
  *
@@ -91,70 +109,158 @@
   .syntax unified
   .arm
 
-  .extern __cpux_wfi
-  .extern __hyp_vector_start
-  .extern __sys_vector_start
-
 /****************************************************************************
  * Name: __cpu[n]_start
- * Desc: Setup stack and jump to __el2_boot
+ *
+ * Description:
+ *   Boot functions for each CPU (other than CPU0).  These functions set up
+ *   the ARM operating mode, the initial stack, and configure co-processor
+ *   registers.  At the end of the boot, arm_cpu_boot() is called.
+ *
+ * Input Parameters:
+ *   None
+ *
+ * Returned Value:
+ *   Do not return.
+ *
  ****************************************************************************/
 
 #if CPU_SETSIZE > 1
   .global __cpu1_start
   .type   __cpu1_start, #function
 __cpu1_start:
+#ifdef CONFIG_ARM_HAVE_EL2
   ldr   sp, .Lcpu1_stackpointer
+  adr   lr, __el1_boot
   b     __el2_boot
+#else
+  b     __el1_boot
+#endif
+
+  .globl  cpu1_start
+  .type  cpu1_start, object
+
+  cpu1_start:
+  .long  __cpu1_start
 #endif
 
 #if CPU_SETSIZE > 2
   .global __cpu2_start
   .type   __cpu2_start, #function
 __cpu2_start:
+#ifdef CONFIG_ARM_HAVE_EL2
   ldr   sp, .Lcpu2_stackpointer
+  adr   lr, __el1_boot
   b     __el2_boot
+#else
+  b     __el1_boot
+#endif
+
+  .globl  cpu2_start
+  .type  cpu2_start, object
+
+  cpu2_start:
+  .long  __cpu2_start
 #endif
 
 #if CPU_SETSIZE > 3
   .global __cpu3_start
   .type   __cpu3_start, #function
 __cpu3_start:
+#ifdef CONFIG_ARM_HAVE_EL2
   ldr   sp, .Lcpu3_stackpointer
+  adr   lr, __el1_boot
   b     __el2_boot
+#else
+  b     __el1_boot
+#endif
+
+  .globl  cpu3_start
+  .type  cpu3_start, object
+
+  cpu3_start:
+  .long  __cpu3_start
 #endif
 
 #if CPU_SETSIZE > 4
-#  warn Need work for CPU_SETSIZE > 4
-  b     _cpux_wfi
+  .global __cpu4_start
+  .type   __cpu4_start, #function
+__cpu4_start:
+#ifdef CONFIG_ARM_HAVE_EL2
+  ldr   sp, .Lcpu4_stackpointer
+  adr   lr, __el1_boot
+  b     __el2_boot
+#else
+  b     __el1_boot
 #endif
 
-/****************************************************************************
- * Name: __el2_boot
- * Desc: Setup el2 and jump to __el1_boot
- ****************************************************************************/
+  .globl  cpu4_start
+  .type  cpu4_start, object
 
-__el2_boot:
-  ldr   r0, .Lhypvectorstart
-  mcr   CP15_HVBAR(r0)     /* Set Hyp/PL2 Vectortable base register */
+  cpu4_start:
+  .long  __cpu4_start
+#endif
 
-  bl    hsctlr_initialize  /* Init Hyp control register */
+#if CPU_SETSIZE > 5
+  .global __cpu5_start
+  .type   __cpu5_start, #function
+__cpu5_start:
+#ifdef CONFIG_ARM_HAVE_EL2
+  ldr   sp, .Lcpu5_stackpointer
+  adr   lr, __el1_boot
+  b     __el2_boot
+#else
+  b     __el1_boot
+#endif
 
-  ldr   r0, =HACTLR_INIT
-  mcr   CP15_HACTLR(r0)    /* Enable EL1 access to IMP DEFINED regs */
+  .globl  cpu5_start
+  .type  cpu5_start, object
 
-  bl    arm_el_init        /* Platform hook for highest EL */
+  cpu5_start:
+  .long  __cpu5_start
+#endif
 
-  /* Switch PL1 SYS with all exceptions masked */
+#if CPU_SETSIZE > 6
+  .global __cpu6_start
+  .type   __cpu6_start, #function
+__cpu6_start:
+#ifdef CONFIG_ARM_HAVE_EL2
+  ldr   sp, .Lcpu6_stackpointer
+  adr   lr, __el1_boot
+  b     __el2_boot
+#else
+  b     __el1_boot
+#endif
 
-  mov   r0, #(PSR_MODE_SYS | PSR_I_BIT | PSR_F_BIT | PSR_A_BIT)
-  msr   spsr_hyp, r0
+  .globl  cpu6_start
+  .type  cpu6_start, object
 
-  adr   r0, __el1_boot
-  msr   elr_hyp, r0
-  dsb
-  isb
-  eret
+  cpu6_start:
+  .long  __cpu6_start
+#endif
+
+#if CPU_SETSIZE > 7
+  .global __cpu7_start
+  .type   __cpu7_start, #function
+__cpu7_start:
+#ifdef CONFIG_ARM_HAVE_EL2
+  ldr   sp, .Lcpu7_stackpointer
+  adr   lr, __el1_boot
+  b     __el2_boot
+#else
+  b     __el1_boot
+#endif
+
+  .globl  cpu7_start
+  .type  cpu7_start, object
+
+  cpu7_start:
+  .long  __cpu7_start
+#endif
+
+#if CPU_SETSIZE > 8
+#  error Need work for CONFIG_NCPUS > 8
+#endif
 
 /****************************************************************************
  * Name: __el1_boot
@@ -163,7 +269,7 @@ __el2_boot:
 
 __el1_boot:
   mrc   CP15_MPIDR(r0)      /* Get cpuindex */
-  and   r0, r0, #0x3
+  and   r0, r0, #0x7
   cmp   r0, #1
   beq   __cpu1_boot
 
@@ -177,15 +283,34 @@ __el1_boot:
   beq   __cpu3_boot
 #endif
 
+#if CPU_SETSIZE > 4
+  cmp   r0, #4
+  beq   __cpu4_boot
+#endif
+
+#if CPU_SETSIZE > 5
+  cmp   r0, #5
+  beq   __cpu5_boot
+#endif
+
+#if CPU_SETSIZE > 6
+  cmp   r0, #6
+  beq   __cpu6_boot
+#endif
+
+#if CPU_SETSIZE > 7
+  cmp   r0, #7
+  beq   __cpu7_boot
+#endif
+
 /****************************************************************************
  * Name: __cpu[n]_boot
  *
  * Description:
- *   Boot functions for each CPU (other than CPU0).  These functions set up
- *   the ARM operating mode, the initial stack, and configure co-processor
- *   registers.  At the end of the boot, arm_cpu_boot() is called.
- *
- *   These functions are provided by the common ARMv8-R logic.
+ *   Boot functions for each CPU (other than CPU0) after EL2 setup.
+ *   These functions set up the ARM operating mode, the initial stack,
+ *   and configure co-processor registers.  At the end of the boot,
+ *   arm_cpu_boot() is called.
  *
  ****************************************************************************/
 
@@ -250,8 +375,92 @@ __cpu3_boot:
   .size __cpu3_start, .-__cpu3_start
 
 #if CPU_SETSIZE > 4
-#  error This logic needs to extended for CPU_SETSIZE > 4
 
+__cpu4_boot:
+  /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
+
+  cpsid   if, #PSR_MODE_SYS
+
+  /* Set up the stack pointer and the CPU index */
+
+  ldr   sp, .Lcpu4_stackpointer
+  mov   r5, #4
+
+  /* Then branch to the common startup logic (PC-relative) */
+
+  b   .Lcpu_start
+
+.Lcpu4_stackpointer:
+  .long .Lcpu4_stacktop
+  .size __cpu4_start, .-__cpu4_start
+
+#if CPU_SETSIZE > 5
+
+__cpu5_boot:
+  /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
+
+  cpsid   if, #PSR_MODE_SYS
+
+  /* Set up the stack pointer and the CPU index */
+
+  ldr   sp, .Lcpu5_stackpointer
+  mov   r5, #5
+
+  /* Then branch to the common startup logic (PC-relative) */
+
+  b   .Lcpu_start
+
+.Lcpu5_stackpointer:
+  .long .Lcpu5_stacktop
+  .size __cpu5_start, .-__cpu5_start
+
+#if CPU_SETSIZE > 6
+
+__cpu6_boot:
+  /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
+
+  cpsid   if, #PSR_MODE_SYS
+
+  /* Set up the stack pointer and the CPU index */
+
+  ldr   sp, .Lcpu6_stackpointer
+  mov   r5, #6
+
+  /* Then branch to the common startup logic (PC-relative) */
+
+  b   .Lcpu_start
+
+.Lcpu6_stackpointer:
+  .long .Lcpu6_stacktop
+  .size __cpu6_start, .-__cpu6_start
+
+#if CONFIG_NCPUS > 7
+
+__cpu7_boot:
+  /* Make sure that we are in SYS mode with IRQs and FIQs disabled */
+
+  cpsid   if, #PSR_MODE_SYS
+
+  /* Set up the stack pointer and the CPU index */
+
+  ldr   sp, .Lcpu7_stackpointer
+  mov   r5, #7
+
+  /* Then branch to the common startup logic (PC-relative) */
+
+  b   .Lcpu_start
+
+.Lcpu7_stackpointer:
+  .long .Lcpu7_stacktop
+  .size __cpu7_start, .-__cpu7_start
+
+#if CONFIG_NCPUS > 8
+#  error This logic needs to extended for CONFIG_NCPUS > 8
+
+#endif /* CPU_SETSIZE > 8 */
+#endif /* CPU_SETSIZE > 7 */
+#endif /* CPU_SETSIZE > 6 */
+#endif /* CPU_SETSIZE > 5 */
 #endif /* CPU_SETSIZE > 4 */
 #endif /* CPU_SETSIZE > 3 */
 #endif /* CPU_SETSIZE > 2 */
@@ -272,7 +481,7 @@ __cpu3_boot:
   .type .Lcpu_start, #function
 
 .Lcpu_start:
-  /* The MPU and caches should be disabled */
+  /* The MMU/MPU and caches should be disabled */
 
   mrc   CP15_SCTLR(r0)
   bic   r0, r0, #(SCTLR_M | SCTLR_C)
@@ -294,12 +503,73 @@ __cpu3_boot:
 
   mov   r0, #0
   mcr   CP15_TPIDRPRW(r0) /* Initialize percpu reg TPIDRPRW */
+  mcr   CP15_TPIDRURW(r0) /* Initialize percpu reg TPIDRURW */
+  mcr   CP15_TPIDRURO(r0) /* Initialize percpu reg TPIDRURO */
+#ifdef CONFIG_ARCH_HAVE_MMU
+#ifdef CONFIG_ARM_HAVE_MPCORE
+  mcr  CP15_TLBIALLIS(r0)  /* Invalidate the entire unified TLB */
+  mcr  CP15_BPIALLIS(r0)  /* Invalidate entire branch prediction array */
+  mcr  CP15_ICIALLUIS(r0)  /* Invalidate I-cache */
+#else
+  mcr  CP15_TLBIALL(r0,c7)  /* Invalidate the entire unified TLB */
+  mcr  CP15_TLBIALL(r0,c6)
+  mcr  CP15_TLBIALL(r0,c5)
+  mcr  CP15_BPIALL(r0)  /* Invalidate entire branch prediction array */
+  mcr  CP15_ICIALLU(r0)  /* Invalidate I-cache */
+#endif
+#else
   mcr   CP15_BPIALL(r0)   /* Invalidate entire branch prediction array */
+#endif
   isb
 
-  /* Set lr = Resume at .Lcpu_vstart with the MMU enabled */
+#ifdef CONFIG_ARCH_HAVE_MMU
+  /* Load the page table address.
+   *
+   * NOTES:
+   * - Here we assume that the page table address is aligned to at least
+   *   least a 16KB boundary (bits 0-13 are zero).  No masking is provided
+   *   to protect against an unaligned page table address.
+   * - The ARMv7-A has two page table address registers, TTBR0 and 1.
+   *   Only TTBR0 is used in this implementation but both are initialized.
+   */
+
+  ldr  r1, .LCppgtable  /* r1=phys. page table */
+#ifdef CONFIG_ARCH_ADDRENV
+  mov  r2, #PGTABLE_SIZE
+  mla  r1, r2, r5, r1  /* page table of cpu1,2,3 */
+#endif
+  orr  r1, r1, #(TTBR0_RGN_WBWA | TTBR0_IRGN0)  /* Select cache properties */
+  mcr  CP15_TTBR0(r1)
+  mcr  CP15_TTBR1(r1)
+
+  /* Set the TTB control register (TTBCR) to indicate that we are using
+   * TTBR0.  r0 still holds the value of zero.
+   *
+   *   N   : 0=Selects TTBR0 and 16KB page table size indexed by VA[31:20]
+   *   PD0 : 0=Perform translation table walks using TTBR0
+   *   PD1 : 0=Perform translation table walks using TTBR1 (but it is disabled)
+   *   EAE : 0=Use 32-bit translation system
+   */
+
+  mcr  CP15_TTBCR(r0)
+
+  /* Enable the MMU and caches
+   * lr = Resume at .Lcpu_vstart with the MMU enabled
+   */
+
+  ldr  lr, .LCcpu_vstart  /* Abs. virtual address */
+
+  /* Configure the domain access register (see mmu.h).  Only domain 0 is
+   * supported and it uses the permissions in the TLB.
+   */
+
+  mov  r0, #DACR_CLIENT(0)
+  mcr  CP15_DACR(r0)    /* Set domain access register */
+#else
+  /* Set lr = Resume at .Lcpu_vstart */
 
   ldr   lr, .LCcpu_vstart   /* Abs. address */
+#endif /* CONFIG_ARCH_HAVE_MMU */
 
   /* Configure the system control register (see sctrl.h) */
 
@@ -309,7 +579,7 @@ __cpu3_boot:
    * example, we get here via a bootloader and the control register is in some
    * unknown state.
    *
-   *   SCTLR_M        Bit 0:  MPU enable bit
+   *   SCTLR_M        Bit 0:  MMU/MPU enable bit
    *   SCTLR_A        Bit 1:  Strict alignment disabled
    *   SCTLR_C        Bit 2:  DCache disabled
    *   SCTLR_CCP15BEN Bit 5:  CP15 barrier enable
@@ -331,17 +601,32 @@ __cpu3_boot:
    *   SCTLR_TE       Bit 30: All exceptions handled in ARM state.
    */
 
+#ifdef CONFIG_ARCH_HAVE_MMU
+  bic  r0, r0, #(SCTLR_A  | SCTLR_C)
+  bic  r0, r0, #(SCTLR_SW | SCTLR_I   | SCTLR_V   | SCTLR_RR | SCTLR_HA)
+  bic  r0, r0, #(SCTLR_EE | SCTLR_TRE | SCTLR_AFE | SCTLR_TE)
+#else
   bic   r0, r0, #(SCTLR_A  | SCTLR_C  | SCTLR_CCP15BEN | SCTLR_B)
   bic   r0, r0, #(SCTLR_SW | SCTLR_I  | SCTLR_V        | SCTLR_RR)
   bic   r0, r0, #(SCTLR_BR | SCTLR_DZ | SCTLR_FI)
   bic   r0, r0, #(SCTLR_VE | SCTLR_EE | SCTLR_NMFI     | SCTLR_TE)
+#endif
 
-  /* Set bits to enable the MPU
+  /* Set bits to enable the MMU/MPU
    *
-   *   SCTLR_M     Bit 0:  Enable the MPU
+   *   SCTLR_M     Bit 0:  Enable the MMU/MPU
    */
 
   orr   r0, r0, #(SCTLR_M)
+
+#if defined(CONFIG_ARCH_HAVE_MMU) && !defined(CONFIG_ARCH_CORTEXA5)
+  /* Program flow prediction
+   *
+   *   SCTLR_Z     Bit 11: Program flow prediction control
+   */
+
+  orr  r0, r0, #(SCTLR_Z)
+#endif
 
   /* Set configured bits */
 
@@ -354,6 +639,7 @@ __cpu3_boot:
   orr   r0, r0, #(SCTLR_A)
 #endif
 
+#ifndef CONFIG_ARCH_HAVE_MMU
 #ifdef CONFIG_ARM_SCTLR_CCP15BEN
   /* Enable memory barriers
    *
@@ -361,6 +647,7 @@ __cpu3_boot:
    */
 
   orr   r0, r0, #(SCTLR_CCP15BEN)
+#endif
 #endif
 
 #ifndef CONFIG_ARCH_LOWVECTORS
@@ -373,6 +660,7 @@ __cpu3_boot:
 #endif
 
 #ifdef CONFIG_ARM_CACHE_ROUND_ROBIN
+#ifndef CONFIG_ARCH_CORTEXA5
   /* Round Robin cache replacement
    *
    *   SCTLR_RR   Bit 14: Round-robin replacement strategy.
@@ -380,7 +668,9 @@ __cpu3_boot:
 
   orr   r0, r0, #(SCTLR_RR)
 #endif
+#endif
 
+#ifndef CONFIG_ARCH_HAVE_MMU
 #ifdef CONFIG_ARM_BACKGROUND_REGION
   /* Allow PL1 access to back region when MPU is enabled
    *
@@ -416,7 +706,31 @@ __cpu3_boot:
 
   orr   r0, r0, #(SCTLR_VE)
 #endif
+#endif /* !CONFIG_ARCH_HAVE_MMU */
 
+#ifdef CONFIG_ARCH_HAVE_MMU
+  /* In SMP configurations, the data cache will not be enabled until later
+   * after SMP cache coherency has been setup.
+   */
+
+#if !defined(CONFIG_ARM_DCACHE_DISABLE) && !defined(CONFIG_SMP)
+  /* Dcache enable
+   *
+   *   SCTLR_C    Bit 2:  DCache enable
+   */
+
+  orr  r0, r0, #(SCTLR_C)
+#endif
+
+#if !defined(CONFIG_ARM_ICACHE_DISABLE) && !defined(CONFIG_SMP)
+  /* Icache enable
+   *
+   *   SCTLR_I    Bit 12: ICache enable
+   */
+
+  orr  r0, r0, #(SCTLR_I)
+#endif
+#endif /* CONFIG_ARCH_HAVE_MMU */
 #ifdef CONFIG_ENDIAN_BIG
   /* Big endian mode
    *
@@ -426,6 +740,7 @@ __cpu3_boot:
   orr   r0, r0, #(SCTLR_EE)
 #endif
 
+#ifndef CONFIG_ARCH_HAVE_MMU
 #ifdef CONFIG_ARM_NONMASKABLE_FIQ
   /* Non-maskable FIQ support
    *
@@ -434,7 +749,19 @@ __cpu3_boot:
 
   orr   r0, r0, #(SCTLR_NMFI)
 #endif
+#endif
 
+#ifdef CONFIG_ARMV7A_AFE_ENABLE
+  /* AP[0:2] Permissions model
+   *
+   *   SCTLR_AFE  Bit 29: Full, legacy access permissions behavior (reset value).
+   *
+   * When AFE=1, the page table AP[0] is used as an access flag and AP[2:1]
+   * control.  When AFE=0, AP[2:0] control access permissions.
+   */
+
+  orr  r0, r0, #(SCTLR_AFE)
+#endif
   /* Then write the configured control register */
 
   mcr    CP15_SCTLR(r0)      /* Write control reg */
@@ -450,6 +777,14 @@ __cpu3_boot:
 /****************************************************************************
  * PC_Relative Data
  ****************************************************************************/
+#ifdef CONFIG_ARCH_HAVE_MMU
+  /* The physical base address of the page table */
+
+  .type  .LCppgtable, %object
+.LCppgtable:
+  .long  PGTABLE_BASE_PADDR  /* Physical start of page table */
+  .size  .LCppgtable, . -.LCppgtable
+#endif
 
   /* The start address of the second phase boot logic */
 
@@ -464,9 +799,9 @@ __cpu3_boot:
  * Name: .Lcpu_vstart
  *
  * Description:
- *   Continue initialization after the MPU has been enabled.
+ *   Continue initialization after the MMU/MPU has been enabled.
  *
- *   The following is executed after the MPU has been enabled. This uses
+ *   The following is executed after the MMU/MPU has been enabled. This uses
  *   absolute addresses; this is not position independent.
  *
  * On input:
@@ -481,20 +816,13 @@ __cpu3_boot:
 
 .Lcpu_vstart:
 
-#ifdef CONFIG_STACK_COLORATION
-  /* Write a known value to the IDLE thread stack to support stack
-   * monitoring logic
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+  /* Perform init the secure monitor runtime. As the following arm_boot may
+   * using smc to perform psci related func, so the secure monitor init
+   * procedure should be placed before arm_boot
    */
 
-  adr   r3, .Lstkinit
-  mov   r0, sp          /* R0 = end of IDLE stack */
-  ldmia r3, {r1, r2}    /* R1 = Size of stack; R2 = coloration */
-
-1:                      /* Top of the loop */
-  sub   r1, r1, #1      /* R1 = Number of words remaining */
-  cmp   r1, #0          /* Check (nwords == 0) */
-  str   r2, [r0, #-4]!  /* Save color word, increment stack address */
-  bne   1b              /* Bottom of the loop */
+  bl  arm_sm_init
 #endif
 
   /* Branch to continue C level CPU initialization */
@@ -504,25 +832,6 @@ __cpu3_boot:
   mov   r0, r5        /* Input parameter = CPU index */
   b     arm_cpu_boot  /* Branch to C level CPU initialization */
   .size .Lcpu_vstart, .-.Lcpu_vstart
-
-/***************************************************************************
- * Text-section constants
- ***************************************************************************/
-
-  /* Text-section constants: */
-
-#ifdef CONFIG_STACK_COLORATION
-  .type .Lstkinit, %object
-.Lstkinit:
-  .long SMP_STACK_WORDS - (XCPTCONTEXT_SIZE / 4)
-  .long STACK_COLOR       /* Stack coloration word */
-  .size .Lstkinit, . -.Lstkinit
-#endif
-
-.Lhypvectorstart:
-  .long _hyp_vector_start
-.Lsysvectorstart:
-  .long _vector_start
 
 /***************************************************************************
  * .noinit section data
@@ -561,11 +870,55 @@ g_cpu3_idlestack:
   .size g_cpu3_idlestack, .Lcpu3_stacktop-g_cpu3_idlestack
 
 #if CPU_SETSIZE > 4
-#  error This logic needs to extended for CPU_SETSIZE > 4
+  .align  8
+  .globl  g_cpu4_idlestack
+  .type g_cpu4_idlestack, object
 
-#endif /* CPU_SETSIZE > 4 */
-#endif /* CPU_SETSIZE > 3 */
-#endif /* CPU_SETSIZE > 2 */
-#endif /* CPU_SETSIZE > 1 */
-#endif /* CONFIG_SMP */
+g_cpu4_idlestack:
+  .space  SMP_STACK_SIZE
+.Lcpu4_stacktop:
+  .size g_cpu4_idlestack, .Lcpu4_stacktop-g_cpu4_idlestack
+
+#if CPU_SETSIZE > 5
+  .align  8
+  .globl  g_cpu5_idlestack
+  .type g_cpu5_idlestack, object
+
+g_cpu5_idlestack:
+  .space  SMP_STACK_SIZE
+.Lcpu5_stacktop:
+  .size g_cpu5_idlestack, .Lcpu5_stacktop-g_cpu5_idlestack
+
+#if CPU_SETSIZE > 6
+  .align  8
+  .globl  g_cpu6_idlestack
+  .type g_cpu6_idlestack, object
+
+g_cpu6_idlestack:
+  .space  SMP_STACK_SIZE
+.Lcpu6_stacktop:
+  .size g_cpu6_idlestack, .Lcpu6_stacktop-g_cpu6_idlestack
+
+#if CPU_SETSIZE > 7
+  .align  8
+  .globl  g_cpu7_idlestack
+  .type g_cpu7_idlestack, object
+
+g_cpu7_idlestack:
+  .space  SMP_STACK_SIZE
+.Lcpu7_stacktop:
+  .size g_cpu7_idlestack, .Lcpu7_stacktop-g_cpu7_idlestack
+
+#if CPU_SETSIZE > 8
+#  error This logic needs to extended for CONFIG_NCPUS > 8
+
+#endif /* CONFIG_NCPUS > 8 */
+#endif /* CONFIG_NCPUS > 7 */
+#endif /* CONFIG_NCPUS > 6 */
+#endif /* CONFIG_NCPUS > 5 */
+#endif /* CONFIG_NCPUS > 4 */
+#endif /* CONFIG_NCPUS > 3 */
+#endif /* CONFIG_NCPUS > 2 */
+#endif /* CONFIG_NCPUS > 1 */
+#endif /* !CONFIG_UP */
   .end

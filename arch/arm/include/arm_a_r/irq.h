@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/include/armv7-a/irq.h
+ * arch/arm/include/arm_a_r/irq.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -24,8 +24,8 @@
  * through nuttx/irq.h
  */
 
-#ifndef __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H
-#define __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H
+#ifndef __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H
+#define __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H
 
 /****************************************************************************
  * Included Files
@@ -44,7 +44,11 @@
  ****************************************************************************/
 
 #ifdef __ghs__
-#  define __ARM_ARCH 7
+#  if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV7R)
+#    define __ARM_ARCH 7
+#  elif defined(CONFIG_ARCH_ARMV8R)
+#    define __ARM_ARCH 8
+#  endif
 #endif
 
 /* IRQ Stack Frame Format:
@@ -216,10 +220,14 @@
 #ifdef CONFIG_LIB_SYSCALL
 struct xcpt_syscall_s
 {
-#ifdef CONFIG_BUILD_KERNEL
+#ifndef CONFIG_BUILD_FLAT
   uint32_t cpsr;        /* The CPSR value */
 #endif
   uint32_t sysreturn;   /* The return PC */
+  uint32_t r1;          /* Saved R1 across syscall dispatch */
+  uint32_t r2;          /* Saved R2 across syscall dispatch */
+  uint32_t r3;          /* Saved R3 across syscall dispatch */
+  uint32_t r12;         /* Saved R12 (ip) across syscall dispatch */
 };
 #endif
 
@@ -251,7 +259,7 @@ struct xcptcontext
 
   uint32_t *saved_regs;
 
-#ifdef CONFIG_BUILD_KERNEL
+#ifndef CONFIG_BUILD_FLAT
   /* This is the saved address to use when returning from a user-space
    * signal handler.
    */
@@ -369,18 +377,31 @@ noinstrument_function static inline_function irqstate_t up_irq_save(void)
 {
   unsigned int cpsr;
 
+#if __ARM_ARCH >= 6
   __asm__ __volatile__
     (
       "\tmrs    %0, cpsr\n"
-#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
-      "\tcpsid  f\n"
-#else
+#  ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+      "\tcpsid  if\n"
+#  else
       "\tcpsid  i\n"
-#endif
+#  endif
       : "=r" (cpsr)
       :
       : "memory"
     );
+#else
+  unsigned int temp;
+
+  __asm__ __volatile__
+    (
+     "\tmrs    %0, cpsr\n"
+     "\torr    %1, %0, #128\n"
+     "\tmsr    cpsr_c, %1"
+     : "=r" (cpsr), "=r" (temp)
+     :
+     : "cc", "memory");
+#endif
 
   return cpsr;
 }
@@ -391,20 +412,29 @@ static inline_function irqstate_t up_irq_enable(void)
 {
   unsigned int cpsr;
 
+#if __ARM_ARCH >= 6
+  __asm__ __volatile__(
+      "\tmrs    %0, cpsr\n"
+#  if defined(CONFIG_ARCH_HIPRI_INTERRUPT) || defined(CONFIG_ARCH_TRUSTZONE_SECURE)
+      "\tcpsie  if\n"
+#  else
+      "\tcpsie  i\n"
+#  endif
+      : "=r"(cpsr)
+      :
+      : "memory");
+#else
+  unsigned int temp;
+
   __asm__ __volatile__
     (
-      "\tmrs    %0, cpsr\n"
-#if defined(CONFIG_ARCH_HIPRI_INTERRUPT)
-      "\tcpsie  if\n"
-#elif defined(CONFIG_ARCH_TRUSTZONE_SECURE)
-      "\tcpsie  f\n"
-#else
-      "\tcpsie  i\n"
+     "\tmrs    %0, cpsr\n"
+     "\tbic    %1, %0, #128\n"
+     "\tmsr    cpsr_c, %1"
+     : "=r" (cpsr), "=r" (temp)
+     :
+     : "cc", "memory");
 #endif
-      : "=r" (cpsr)
-      :
-      : "memory"
-    );
 
   return cpsr;
 }
@@ -413,18 +443,7 @@ static inline_function irqstate_t up_irq_enable(void)
 
 static inline_function irqstate_t up_irq_disable(void)
 {
-  unsigned int cpsr;
-
-  __asm__ __volatile__
-    (
-      "\tmrs    %0, cpsr\n"
-      "\tcpsid  i\n"
-      : "=r" (cpsr)
-      :
-      : "memory"
-    );
-
-  return cpsr;
+  return up_irq_save();
 }
 
 /* Restore saved IRQ & FIQ state */
@@ -503,4 +522,4 @@ extern "C"
 #endif
 #endif /* __ASSEMBLY__ */
 
-#endif /* __ARCH_ARM_INCLUDE_ARMV7_A_IRQ_H */
+#endif /* __ARCH_ARM_INCLUDE_ARM_A_R_IRQ_H */

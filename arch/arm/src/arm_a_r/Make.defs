@@ -27,7 +27,7 @@ HEAD_ASRC += arm_vectortab.S
 
 # Common ARM_A_R files
 
-CMN_ASRCS += arm_vectors.S arm_saveusercontext.S
+CMN_ASRCS += arm_vectors.S arm_saveusercontext.S arm_head.S
 
 CMN_CSRCS += arm_userfault.c
 CMN_CSRCS += arm_tcbinfo.c arm_doirq.c arm_dataabort.c arm_syscall.c
@@ -77,6 +77,7 @@ endif
 
 ifneq ($(CONFIG_UP),y)
   CMN_CSRCS += arm_scu.c arm_cpucall.c arm_cpustart.c
+  CMN_ASRCS += arm_cpuhead.S
 endif
 
 ifeq ($(CONFIG_ARCH_PERF_EVENTS_USER_ACCESS),y)
