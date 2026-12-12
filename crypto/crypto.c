@@ -54,29 +54,20 @@ int crypto_drivers_num = 0;
 static mutex_t g_crypto_lock = NXMUTEX_INITIALIZER;
 
 /****************************************************************************
- * Public Functions
+ * Private Functions
  ****************************************************************************/
 
-/* Create a new session. */
+/* Pick the driver for a session; called with
+ * g_crypto_lock held. Returns the driver id, or -1 if none fits.
+ */
 
-int crypto_newsession(FAR uint64_t *sid,
-                      FAR struct cryptoini *cri,
-                      int hard)
+static int crypto_select_driver(FAR struct cryptoini *cri, int hard)
 {
   uint32_t hid;
-  uint32_t lid;
   uint32_t hid2 = -1;
   FAR struct cryptocap *cpc;
   FAR struct cryptoini *cr;
   int turn = 0;
-  int err;
-
-  if (crypto_drivers == NULL)
-    {
-      return -EINVAL;
-    }
-
-  nxmutex_lock(&g_crypto_lock);
 
   /* The algorithm we use here is pretty stupid; just use the
    * first driver that supports all the algorithms we need. Do
@@ -187,7 +178,31 @@ int crypto_newsession(FAR uint64_t *sid,
     }
   while (turn < 2 || (turn == 2 && !hard));
 
-  hid = hid2;
+  return hid2;
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/* Create a new session. */
+
+int crypto_newsession(FAR uint64_t *sid,
+                      FAR struct cryptoini *cri,
+                      int hard)
+{
+  uint32_t lid;
+  int hid;
+  int err;
+
+  if (crypto_drivers == NULL)
+    {
+      return -EINVAL;
+    }
+
+  nxmutex_lock(&g_crypto_lock);
+
+  hid = crypto_select_driver(cri, hard);
 
   /* Can't do everything in one session.
    * XXX Fix this. We need to inject a "virtual" session
