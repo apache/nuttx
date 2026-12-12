@@ -24,7 +24,7 @@ nuttx_collect_extra_flags(EXCLUDE "-nostdlib")
 
 separate_arguments(CMAKE_C_FLAG_ARGS NATIVE_COMMAND ${CMAKE_C_FLAGS})
 
-if(CONFIG_TRICORE_TOOLCHAIN_GNU)
+if(CONFIG_TRICORE_TOOLCHAIN_GNU OR CONFIG_TRICORE_TOOLCHAIN_LLVM)
   nuttx_find_toolchain_lib()
   if(CONFIG_LIBM_TOOLCHAIN)
     nuttx_find_toolchain_lib(libm.a)

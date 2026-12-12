@@ -58,6 +58,10 @@ HEAD_ASRC += tricore_vectors$(ASMEXT)
 HEAD_ASRC += tricore_head$(ASMEXT)
 VPATH += common$(DELIM)$(TRICORE_SUBDIR)
 
+ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+  CMN_CSRCS += tricore_llvm.c
+endif
+
 ifeq ($(CONFIG_SCHED_BACKTRACE),y)
   CMN_CSRCS += tricore_backtrace.c
 endif

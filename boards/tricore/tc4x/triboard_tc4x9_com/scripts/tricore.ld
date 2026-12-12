@@ -48,9 +48,9 @@ ENTRY(__start)
 
 MEMORY
 {
-  pfls (rx!p) : ORIGIN = 0x80000000, LENGTH = 1024K
-  dspr (w!xp) : ORIGIN = DSPR_ORIGIN, LENGTH = DSPR_LENGTH
-  dlmu (w!xp) : ORIGIN = 0x90020400, LENGTH = 171K
+  pfls (rx) : ORIGIN = 0x80000000, LENGTH = 1024K
+  dspr (w!x) : ORIGIN = DSPR_ORIGIN, LENGTH = DSPR_LENGTH
+  dlmu (w!x) : ORIGIN = 0x90020400, LENGTH = 171K
 }
 
 REGION_ALIAS("DATA", dlmu)
