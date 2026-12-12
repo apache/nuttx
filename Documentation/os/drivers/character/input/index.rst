@@ -6,6 +6,7 @@ Input Devices
   :caption: Supported Drivers
 
   cst92xx.rst
+  ipod-clickwheel.rst
   keypad-keyboard.rst
   keypad.rst
   mpr121.rst

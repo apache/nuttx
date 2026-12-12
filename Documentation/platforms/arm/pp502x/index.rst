@@ -46,13 +46,16 @@ Supported Features
   ``-ETIMEDOUT``. On the iPod Video the first transfer after that reset
   returns ``-ENXIO`` and the next one succeeds, so the caller repeats it.
   The cause is not known.
+* The serial opto port (``CONFIG_PP502X_SERIAL_OPTO``), which receives 32-bit
+  words on a clock from the sender: the lower half of the iPod click wheel
+  driver (``CONFIG_INPUT_IPOD_CLICKWHEEL``)
 
 Not Supported
 =============
 
-DMA, I2S, the ATA controller, USB, the click wheel interface, the
-power management unit, the piezo speaker and the display have no driver. The
-register maps of the blocks that the port does not use are not defined.
+DMA, I2S, the ATA controller, USB, the power management unit, the piezo
+speaker and the display have no driver. The register maps of the blocks that
+the port does not use are not defined.
 
 The common ARM7TDMI code selects ``CONFIG_ARCH_DCACHE`` and
 ``CONFIG_ARCH_ICACHE``. Their operations in ``arm_cache.S`` use CP15

@@ -47,4 +47,12 @@
 #define GPIO_USB_VBUS           PP502X_GPIO_PIN(PP502X_GPIO_PORTL, 4)
 #define GPIO_BL_LED             PP502X_GPIO_PIN(PP502X_GPIO_PORTL, 7)
 
+/* Pins of a transfer from the serial opto port to the click wheel module:
+ * the first is driven low and the second is given to the port while a word
+ * is sent.
+ */
+
+#define GPIO_OPTO_LINE          PP502X_GPIO_PIN(PP502X_GPIO_PORTB, 4)
+#define GPIO_OPTO_MODE          PP502X_GPIO_PIN(PP502X_GPIO_PORTB, 7)
+
 #endif /* __BOARDS_ARM_PP502X_APPLE_IPOD_VIDEO_INCLUDE_BOARD_H */

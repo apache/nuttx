@@ -56,4 +56,8 @@ if(CONFIG_PP502X_I2C)
   list(APPEND SRCS pp502x_i2c.c)
 endif()
 
+if(CONFIG_PP502X_SERIAL_OPTO)
+  list(APPEND SRCS pp502x_serial_opto.c)
+endif()
+
 target_sources(arch PRIVATE ${SRCS} ../arm/arm_nommuhead.S)

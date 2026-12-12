@@ -46,3 +46,7 @@ endif
 ifeq ($(CONFIG_PP502X_I2C),y)
 CHIP_CSRCS += pp502x_i2c.c
 endif
+
+ifeq ($(CONFIG_PP502X_SERIAL_OPTO),y)
+CHIP_CSRCS += pp502x_serial_opto.c
+endif

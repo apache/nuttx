@@ -143,6 +143,10 @@ ifeq ($(CONFIG_INPUT_MPR121_KEYPAD),y)
   CSRCS += mpr121.c
 endif
 
+ifeq ($(CONFIG_INPUT_IPOD_CLICKWHEEL),y)
+  CSRCS += ipod_clickwheel.c
+endif
+
 ifeq ($(CONFIG_INPUT_CST92XX),y)
   CSRCS += cst92xx.c
 endif

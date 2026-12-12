@@ -60,3 +60,15 @@ config PP502X_I2C_CLKDIV
 		The minimum is 0x06, below which writes to the PMU of the iPod
 		Video fail.  The maximum is 0x1000, because the longer transfers
 		at larger dividers risk exceeding the timeout of one second.
+
+config PP502X_SERIAL_OPTO
+	bool "Serial opto port"
+	default n
+	select INPUT
+	select INPUT_IPOD_CLICKWHEEL
+	select SCHED_HPWORK
+	---help---
+		Build the driver of the serial opto port, which receives 32-bit
+		words on a clock from the sender.  It is the lower half of the
+		iPod click wheel driver.  The board gives the two pins of a
+		transfer to the sender in board.h.

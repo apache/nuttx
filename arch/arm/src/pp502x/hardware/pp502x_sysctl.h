@@ -47,6 +47,7 @@
 #define PP502X_PLL_STATUS_OFFSET    0x003c  /* PLL status */
 #define PP502X_I2C_CLKDIV_OFFSET    0x00a4  /* I2C clock divider */
 
+#define PP502X_DEV_INIT1_OFFSET     0x0010  /* Device init 1 */
 #define PP502X_DEV_INIT2_OFFSET     0x0020  /* Device init 2 */
 #define PP502X_DEV_TIMING1_OFFSET   0x0034  /* Bus timing */
 #define PP502X_GPO32_ENABLE_OFFSET  0x0084  /* GPO32 output enable */
@@ -69,6 +70,7 @@
 #define PP502X_I2C_CLKDIV       (PP502X_DEVCTL_BASE + \
                                  PP502X_I2C_CLKDIV_OFFSET)
 
+#define PP502X_DEV_INIT1        (PP502X_SYSCFG_BASE + PP502X_DEV_INIT1_OFFSET)
 #define PP502X_DEV_INIT2        (PP502X_SYSCFG_BASE + PP502X_DEV_INIT2_OFFSET)
 #define PP502X_DEV_TIMING1      (PP502X_SYSCFG_BASE + \
                                  PP502X_DEV_TIMING1_OFFSET)
@@ -99,6 +101,11 @@
 
 #define PP502X_DEV_SER0         (1 << 6)   /* UART 0 */
 #define PP502X_DEV_I2C          (1 << 12)  /* I2C */
+#define PP502X_DEV_OPTO         (1 << 16)  /* Serial opto port */
+
+/* DEV_INIT1 */
+
+#define PP502X_DEV_INIT1_BIT18      (1 << 18)  /* Set at start; not known */
 
 /* DEV_INIT2 */
 
