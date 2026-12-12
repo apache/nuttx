@@ -91,12 +91,13 @@ kasan_mem_to_shadow(FAR const void *ptr, size_t size)
 
   for (i = 0; i < count; i++)
     {
-      if (g_region[i] &&
-          addr >= g_region[i]->begin && addr < g_region[i]->end)
+      FAR struct kasan_region_s *r = g_region[i];
+
+      if (r && addr >= r->begin && addr < r->end)
         {
-          DEBUGASSERT(addr + size <= g_region[i]->end);
-          addr -= g_region[i]->begin;
-          return &g_region[i]->shadow[addr / KASAN_SHADOW_SCALE];
+          DEBUGASSERT(addr + size <= r->end);
+          addr -= r->begin;
+          return &r->shadow[addr / KASAN_SHADOW_SCALE];
         }
     }
 
@@ -231,11 +232,23 @@ void kasan_register(FAR void *addr, FAR size_t *size)
   region->end   = region->begin + *size;
 
   flags = spin_lock_irqsave(&g_lock);
-
   idx = atomic_read(&g_region_count);
-  DEBUGASSERT(idx < CONFIG_MM_KASAN_REGIONS);
-  g_region[idx] = region;
-  atomic_add(&g_region_count, 1);
+
+  for (i = 0; i < idx; i++)
+    {
+      if (g_region[i] == NULL)
+        {
+          g_region[i] = region;
+          break;
+        }
+    }
+
+  if (i == idx)
+    {
+      DEBUGASSERT(idx < CONFIG_MM_KASAN_REGIONS);
+      g_region[idx] = region;
+      atomic_add(&g_region_count, 1);
+    }
 
   spin_unlock_irqrestore(&g_lock, flags);
 
@@ -252,14 +265,11 @@ void kasan_unregister(FAR void *addr)
   flags = spin_lock_irqsave(&g_lock);
   for (i = 0; i < g_region_count; i++)
     {
-      if (g_region[i]->begin == (uintptr_t)addr)
+      if (g_region[i] && g_region[i]->begin == (uintptr_t)addr)
         {
           size_t size = g_region[i]->end - g_region[i]->begin;
 
-          atomic_sub(&g_region_count, 1);
           g_region[i] = NULL;
-          memmove(&g_region[i], &g_region[i + 1],
-                  (g_region_count - i) * sizeof(g_region[0]));
           spin_unlock_irqrestore(&g_lock, flags);
           kasan_unpoison(addr, size);
           return;
