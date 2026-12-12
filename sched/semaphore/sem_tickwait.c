@@ -82,12 +82,25 @@ int nxsem_tickwait(FAR sem_t *sem, clock_t delay)
 
   flags = enter_critical_section();
 
+#ifdef CONFIG_PRIORITY_PROTECT
+  /* Refuse ceiling violation (-EINVAL) or held-cap overflow (-EAGAIN)
+   * before nxsem_trywait() so a cap -EAGAIN is not turned into -ETIMEDOUT
+   * when delay == 0.
+   */
+
+  ret = nxsem_protect_check(sem);
+  if (ret < 0)
+    {
+      goto out;
+    }
+#endif
+
   /* Try to take the semaphore without waiting. */
 
   ret = nxsem_trywait(sem);
-  if (ret == OK)
+  if (ret != -EAGAIN)
     {
-      /* We got it! */
+      /* We got it, or failed with a non-contention error (e.g. -EINVAL) */
 
       goto out;
     }

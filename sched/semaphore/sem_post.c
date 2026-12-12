@@ -202,6 +202,13 @@ int nxsem_post_slow(FAR sem_t *sem)
         }
 #endif
 
+#ifdef CONFIG_PRIORITY_PROTECT
+      if (proto == SEM_PRIO_PROTECT)
+        {
+          nxsem_protect_post(sem);
+        }
+#endif
+
       /* If the result of semaphore unlock is non-positive, then
        * there must be some task waiting for the semaphore.
        */
@@ -247,6 +254,13 @@ int nxsem_post_slow(FAR sem_t *sem)
 
               stcb->waitobj = NULL;
 
+#ifdef CONFIG_PRIORITY_PROTECT
+              if (proto == SEM_PRIO_PROTECT)
+                {
+                  nxsem_protect_acquire(stcb, sem);
+                }
+#endif
+
               /* Add the task to ready-to-run task list and
                * perform the context switch if one is needed
                */
@@ -270,12 +284,6 @@ int nxsem_post_slow(FAR sem_t *sem)
             {
 #  ifdef CONFIG_PRIORITY_INHERITANCE
               nxsem_restore_baseprio(stcb, sem);
-#  endif
-            }
-          else if (proto == SEM_PRIO_PROTECT)
-            {
-#  ifdef CONFIG_PRIORITY_PROTECT
-              nxsem_protect_post(sem);
 #  endif
             }
 

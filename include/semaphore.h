@@ -136,7 +136,7 @@ struct sem_s
 #endif
 #ifdef CONFIG_PRIORITY_PROTECT
   uint8_t ceiling;               /* The priority ceiling owned by mutex  */
-  uint8_t saved;                 /* The saved priority of thread before boost */
+  uint8_t saved;                 /* Retained for ABI; no longer written */
 #endif
 };
 

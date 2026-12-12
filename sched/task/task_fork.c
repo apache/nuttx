@@ -444,7 +444,7 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
 
   /* Get the priority of the parent task */
 
-#ifdef CONFIG_PRIORITY_INHERITANCE
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
   priority = ptcb->base_priority;   /* "Normal," unboosted priority */
 #else
   priority = ptcb->sched_priority;  /* Current priority */

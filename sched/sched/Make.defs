@@ -44,6 +44,8 @@ endif
 
 ifeq ($(CONFIG_PRIORITY_INHERITANCE),y)
 CSRCS += sched_reprioritize.c
+else ifeq ($(CONFIG_PRIORITY_PROTECT),y)
+CSRCS += sched_reprioritize.c
 endif
 
 ifeq ($(CONFIG_SCHED_CAPABILITIES),y)

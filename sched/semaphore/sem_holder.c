@@ -42,6 +42,13 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* Maximum number of tasks visited per transitive priority inheritance /
+ * restoration walk along blocked semaphore chains.  Bounds iteration if
+ * user tasks form a deadlock cycle.
+ */
+
+#define SEM_PI_MAX_CHAIN 16
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -51,6 +58,13 @@ typedef int (*holderhandler_t)(FAR struct semholder_s *pholder,
 #if CONFIG_SEM_PREALLOCHOLDERS > 0
 typedef struct semholder_s semholder_prealloc_t[CONFIG_SEM_PREALLOCHOLDERS];
 #endif
+
+struct sem_pi_worklist_s
+{
+  FAR struct tcb_s *rtcb;
+  FAR struct tcb_s *queue[SEM_PI_MAX_CHAIN];
+  int tail;
+};
 
 /****************************************************************************
  * Private Data
@@ -317,15 +331,39 @@ static int nxsem_recoverholders(FAR struct semholder_s *pholder,
  * Name: nxsem_boostholderprio
  ****************************************************************************/
 
+static void nxsem_pi_enqueue(FAR struct sem_pi_worklist_s *wl,
+                             FAR struct tcb_s *tcb)
+{
+  int i;
+
+  if (tcb == NULL || wl->tail >= SEM_PI_MAX_CHAIN)
+    {
+      return;
+    }
+
+  for (i = 0; i < wl->tail; i++)
+    {
+      if (wl->queue[i] == tcb)
+        {
+          return;
+        }
+    }
+
+  wl->queue[wl->tail++] = tcb;
+}
+
 static int nxsem_boostholderprio(FAR struct semholder_s *pholder,
                                  FAR sem_t *sem, FAR void *arg)
 {
+  FAR struct sem_pi_worklist_s *wl = (FAR struct sem_pi_worklist_s *)arg;
   FAR struct tcb_s *htcb = pholder->htcb;
-  FAR struct tcb_s *rtcb = (FAR struct tcb_s *)arg;
+  FAR struct tcb_s *rtcb = wl->rtcb;
 
-  /* If the priority of the thread that is waiting for a count is less than
-   * or equal to the priority of the thread holding a count, then do nothing
-   * because the thread is already running at a sufficient priority.
+  UNUSED(sem);
+
+  /* If the priority of the thread that is waiting for a count is greater
+   * than the priority of the thread holding a count, then raise the
+   * holder's priority.
    */
 
   if (rtcb && htcb && rtcb->sched_priority > htcb->sched_priority)
@@ -337,6 +375,18 @@ static int nxsem_boostholderprio(FAR struct semholder_s *pholder,
        */
 
       nxsched_set_priority(htcb, rtcb->sched_priority);
+    }
+
+  /* Enqueue blocked holders for iterative transitive propagation even when
+   * htcb did not itself need a boost (e.g. already elevated by a
+   * PRIO_PROTECT ceiling, sched_setparam, or an earlier higher waiter).
+   */
+
+  if (htcb != NULL &&
+      htcb->task_state == TSTATE_WAIT_SEM &&
+      htcb->waitobj != NULL)
+    {
+      nxsem_pi_enqueue(wl, htcb);
     }
 
   return 0;
@@ -393,9 +443,22 @@ static int nxsem_dumpholder(FAR struct semholder_s *pholder, FAR sem_t *sem,
  * Name: nxsem_restore_priority
  ****************************************************************************/
 
-static void nxsem_restore_priority(FAR struct tcb_s *htcb)
+static int nxsem_restore_enqueue_cb(FAR struct semholder_s *pholder,
+                                    FAR sem_t *sem, FAR void *arg)
+{
+  FAR struct sem_pi_worklist_s *wl = (FAR struct sem_pi_worklist_s *)arg;
+
+  UNUSED(sem);
+  nxsem_pi_enqueue(wl, pholder->htcb);
+  return 0;
+}
+
+static void nxsem_restore_priority_one(FAR struct tcb_s *htcb)
 {
   int hpriority;
+#ifdef CONFIG_PRIORITY_PROTECT
+  int cmax;
+#endif
 
   /* We attempt to restore thread priority to its base priority.  If
    * there is any thread with the higher priority waiting for the
@@ -404,6 +467,15 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
 
   hpriority = htcb->boost_priority > htcb->base_priority ?
               htcb->boost_priority : htcb->base_priority;
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  cmax = nxsem_protect_maxceiling(htcb);
+
+  if (cmax > hpriority)
+    {
+      hpriority = cmax;
+    }
+#endif
 
   /* Was the priority of the holder thread boosted? If so, then drop its
    * priority back to the correct level.  What is the correct level?
@@ -431,10 +503,60 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
         }
 
       /* Apply the selected priority to the thread (hopefully back to the
-       * threads base_priority).
+       * threads base_priority).  Lowering a thread's priority on release
+       * of a priority-inherited mutex places it at the head of its new
+       * priority level per POSIX.
        */
 
-      nxsched_set_priority(htcb, hpriority);
+      if (hpriority < htcb->sched_priority)
+        {
+          nxsched_set_priority_notail(htcb, hpriority);
+        }
+      else if (hpriority > htcb->sched_priority)
+        {
+          nxsched_set_priority(htcb, hpriority);
+        }
+    }
+}
+
+static void nxsem_restore_priority(FAR struct tcb_s *htcb)
+{
+  struct sem_pi_worklist_s wl;
+  int head = 0;
+
+  wl.rtcb = NULL;
+  wl.tail = 0;
+  nxsem_pi_enqueue(&wl, htcb);
+
+  while (head < wl.tail)
+    {
+      FAR struct tcb_s *cur = wl.queue[head++];
+
+      nxsem_restore_priority_one(cur);
+
+      /* If cur is itself blocked on a priority-inheritance semaphore,
+       * enqueue that semaphore's holders for iterative re-evaluation even
+       * when cur's own priority did not change.
+       */
+
+      if (cur->task_state == TSTATE_WAIT_SEM &&
+          cur->waitobj != NULL &&
+          wl.tail < SEM_PI_MAX_CHAIN)
+        {
+          FAR struct addrenv_s *oldenv = NULL;
+          FAR sem_t *waitsem = (FAR sem_t *)cur->waitobj;
+          bool selected = nxsem_waiter_select(cur, &oldenv);
+
+          if ((waitsem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT)
+            {
+              nxsem_foreachholder(waitsem, nxsem_restore_enqueue_cb, &wl);
+            }
+
+          if (selected)
+            {
+              nxsem_waiter_restore(this_task(), oldenv);
+            }
+        }
     }
 }
 
@@ -695,18 +817,37 @@ void nxsem_add_holder(FAR sem_t *sem)
 
 void nxsem_boost_priority(FAR sem_t *sem)
 {
-  FAR struct tcb_s *rtcb = this_task();
+  struct sem_pi_worklist_s wl;
+  int head = 0;
 
   /* Boost the priority of every thread holding counts on this semaphore
-   * that are lower in priority than the new thread that is waiting for a
-   * count.
+   * (and any transitive holders along blocked PI chains) iteratively with
+   * a bounded worklist.
    */
 
-#if CONFIG_SEM_PREALLOCHOLDERS > 0
-  nxsem_foreachholder(sem, nxsem_boostholderprio, rtcb);
-#else
-  nxsem_boostholderprio(&sem->holder, sem, rtcb);
-#endif
+  wl.rtcb = this_task();
+  wl.tail = 0;
+
+  nxsem_foreachholder(sem, nxsem_boostholderprio, &wl);
+
+  while (head < wl.tail)
+    {
+      FAR struct tcb_s *wtcb = wl.queue[head++];
+      FAR struct addrenv_s *oldenv = NULL;
+      FAR sem_t *waitsem = (FAR sem_t *)wtcb->waitobj;
+      bool selected = nxsem_waiter_select(wtcb, &oldenv);
+
+      if ((waitsem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT)
+        {
+          wl.rtcb = wtcb;
+          nxsem_foreachholder(waitsem, nxsem_boostholderprio, &wl);
+        }
+
+      if (selected)
+        {
+          nxsem_waiter_restore(this_task(), oldenv);
+        }
+    }
 }
 
 /****************************************************************************

@@ -154,8 +154,10 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
    * reprioritizations.
    */
 
-#ifdef CONFIG_PRIORITY_INHERITANCE
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
   tcb->base_priority = tcb->init_priority;
+#endif
+#ifdef CONFIG_PRIORITY_INHERITANCE
   tcb->boost_priority = 0;
 #endif
 

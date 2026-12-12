@@ -28,6 +28,9 @@
 
 #include <errno.h>
 
+#include <nuttx/irq.h>
+
+#include "sched/sched.h"
 #include "semaphore/semaphore.h"
 
 /****************************************************************************
@@ -92,6 +95,30 @@ int nxsem_destroy(FAR sem_t *sem)
   while (!atomic_try_cmpxchg_release(val, &old, new));
 
   /* Release holders of the semaphore */
+
+#ifdef CONFIG_PRIORITY_PROTECT
+  if ((sem->flags & SEM_PRIO_MASK) == SEM_PRIO_PROTECT)
+    {
+      irqstate_t flags = enter_critical_section();
+      FAR struct tcb_s *htcb = NULL;
+
+      if (mutex && NXSEM_MACQUIRED(old))
+        {
+          htcb = nxsched_get_tcb(old & (~NXSEM_MBLOCKING_BIT));
+        }
+      else if (!mutex)
+        {
+          htcb = this_task();
+        }
+
+      if (htcb != NULL)
+        {
+          nxsem_protect_release(htcb, sem);
+        }
+
+      leave_critical_section(flags);
+    }
+#endif
 
   nxsem_destroyholder(sem);
   sem->flags = 0;

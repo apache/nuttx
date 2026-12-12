@@ -340,6 +340,7 @@ void nxsched_remove_self(FAR struct tcb_s *rtrtcb);
 void nxsched_add_blocked(FAR struct tcb_s *btcb, tstate_t task_state);
 void nxsched_remove_blocked(FAR struct tcb_s *btcb);
 int  nxsched_set_priority(FAR struct tcb_s *tcb, int sched_priority);
+int  nxsched_set_priority_notail(FAR struct tcb_s *tcb, int sched_priority);
 void nxsched_releasepid(pid_t pid);
 
 /* Release the vfork() parent suspended on this child, if there is one.
@@ -358,7 +359,7 @@ bool nxsched_reprioritize_rtr(FAR struct tcb_s *tcb, int priority);
 
 /* Priority inheritance support */
 
-#ifdef CONFIG_PRIORITY_INHERITANCE
+#if defined(CONFIG_PRIORITY_INHERITANCE) || defined(CONFIG_PRIORITY_PROTECT)
 int  nxsched_reprioritize(FAR struct tcb_s *tcb, int sched_priority);
 #else
 #  define nxsched_reprioritize(tcb,sched_priority) \
@@ -522,16 +523,27 @@ FAR char **nxsched_get_stackargs(FAR struct tcb_s *tcb);
  * Inline functions
  ****************************************************************************/
 
-/* Single body for both forms: inline in every caller, or emitted once by
- * sched_addprioritized.c (which defines SCHED_ADDPRIORITIZED_IMPL).
- */
+/****************************************************************************
+ * Name:  nxsched_add_prioritized_at
+ *
+ * Description:
+ *   Insert a TCB into a prioritized task list.  When 'head' is true, the
+ *   TCB is placed ahead of equal-priority tasks (head of its priority
+ *   level); otherwise it is placed after them (tail of its priority level).
+ *
+ * Input Parameters:
+ *   tcb  - The TCB to insert.
+ *   list - The prioritized list to insert into.
+ *   head - true to insert at the head of the priority level, false for tail.
+ *
+ * Returned Value:
+ *   true if the TCB was inserted at the head of the list.
+ *
+ ****************************************************************************/
 
-#if defined(CONFIG_SCHED_INLINE_ADDPRIORITIZED) || \
-    defined(SCHED_ADDPRIORITIZED_IMPL)
-#  ifdef CONFIG_SCHED_INLINE_ADDPRIORITIZED
-static inline_function
-#  endif
-bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
+static inline_function bool
+nxsched_add_prioritized_at(FAR struct tcb_s *tcb, DSEG dq_queue_t *list,
+                           bool head)
 {
   FAR struct tcb_s *next;
   FAR struct tcb_s *prev;
@@ -543,12 +555,15 @@ bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
   DEBUGASSERT(sched_priority >= SCHED_PRIORITY_MIN);
 
   /* Search the list to find the location to insert the new Tcb.
-   * Each is list is maintained in descending sched_priority order.
+   * Each list is maintained in descending sched_priority order.
    */
 
   for (next = (FAR struct tcb_s *)list->head;
-       (next && sched_priority <= next->sched_priority);
-       next = next->flink);
+       next != NULL && (head ? sched_priority < next->sched_priority :
+                               sched_priority <= next->sched_priority);
+       next = next->flink)
+    {
+    }
 
   /* Add the tcb to the spot found in the list.  Check if the tcb
    * goes at the end of the list. NOTE:  This could only happen if list
@@ -599,8 +614,8 @@ bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
         {
           /* Insert in the middle of the list */
 
-          tcb->flink = next;
-          tcb->blink = prev;
+          tcb->flink  = next;
+          tcb->blink  = prev;
           prev->flink = tcb;
           next->blink = tcb;
         }
@@ -608,9 +623,48 @@ bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
 
   return ret;
 }
+
+/* Single body for both forms: inline in every caller, or emitted once by
+ * sched_addprioritized.c (which defines SCHED_ADDPRIORITIZED_IMPL).
+ */
+
+#if defined(CONFIG_SCHED_INLINE_ADDPRIORITIZED) || \
+    defined(SCHED_ADDPRIORITIZED_IMPL)
+#  ifdef CONFIG_SCHED_INLINE_ADDPRIORITIZED
+static inline_function
+#  endif
+bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
+{
+  return nxsched_add_prioritized_at(tcb, list, false);
+}
 #else
 bool nxsched_add_prioritized(FAR struct tcb_s *tcb, DSEG dq_queue_t *list);
 #endif
+
+/****************************************************************************
+ * Name:  nxsched_add_prioritized_head
+ *
+ * Description:
+ *   Insert a TCB into a prioritized task list at the head of its priority
+ *   level (ahead of all equal-priority tasks).  Used when lowering a
+ *   thread's priority via pthread_setschedprio() or PRIO_PROTECT/PI unlock,
+ *   or when a running thread is preempted by a strictly higher-priority
+ *   thread, per POSIX XSH 2.8.4.
+ *
+ * Input Parameters:
+ *   tcb  - The TCB to insert.
+ *   list - The prioritized list to insert into.
+ *
+ * Returned Value:
+ *   true if the TCB was inserted at the head of the list.
+ *
+ ****************************************************************************/
+
+static inline_function bool
+nxsched_add_prioritized_head(FAR struct tcb_s *tcb, DSEG dq_queue_t *list)
+{
+  return nxsched_add_prioritized_at(tcb, list, true);
+}
 
 #  ifdef CONFIG_SMP
 

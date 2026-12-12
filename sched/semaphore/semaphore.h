@@ -152,8 +152,16 @@ void nxsem_release_all(FAR struct tcb_s *stcb);
 /* Special logic needed only by priority protect */
 
 #ifdef CONFIG_PRIORITY_PROTECT
+int nxsem_protect_check(FAR sem_t *sem);
+void nxsem_protect_acquire(FAR struct tcb_s *tcb, FAR sem_t *sem);
+void nxsem_protect_release(FAR struct tcb_s *tcb, FAR sem_t *sem);
+void nxsem_protect_release_all(FAR struct tcb_s *tcb);
+int nxsem_protect_maxceiling(FAR struct tcb_s *tcb);
 int nxsem_protect_wait(FAR sem_t *sem);
 void nxsem_protect_post(FAR sem_t *sem);
+#else
+#  define nxsem_protect_release_all(tcb)
+#  define nxsem_protect_maxceiling(tcb) (0)
 #endif
 
 #ifdef __cplusplus

@@ -1751,6 +1751,22 @@ config PRIORITY_PROTECT
 		When a thread locks a mutex it inherits the priority ceiling of the
 		mutex, which is defined by the application as a mutex attribute.
 
+if PRIORITY_PROTECT
+
+config SEM_PROTECT_MAX_HELD
+	int "Maximum simultaneously held PRIO_PROTECT semaphores per thread"
+	default 16
+	range 1 255
+	---help---
+		Maximum number of distinct SEM_PRIO_PROTECT semaphores (including
+		PTHREAD_PRIO_PROTECT mutexes) that a single thread may hold at the
+		same time.  Each TCB reserves CONFIG_SEM_PROTECT_MAX_HELD pointers
+		(e.g. 64 bytes per task on 32-bit targets at the default of 16).
+		Acquiring another distinct PRIO_PROTECT semaphore while at this
+		limit is refused with -EAGAIN before acquisition.
+
+endif # PRIORITY_PROTECT
+
 menu "RTOS hooks"
 
 config BOARD_EARLY_INITIALIZE

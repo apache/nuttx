@@ -193,10 +193,21 @@ bool nxsched_switch_running(int cpu, bool switch_equal)
 
           if (!is_idle_task(rtcb))
             {
-              /* Put currently running task back to ready-to-run list */
+              /* Put currently running task back to ready-to-run list.
+               * Preemption by a strictly higher-priority task keeps rtcb
+               * at the head of its priority level per POSIX XSH 2.8.4;
+               * equal-priority switching moves it to the tail.
+               */
 
               rtcb->task_state = TSTATE_TASK_READYTORUN;
-              nxsched_add_prioritized(rtcb, list_readytorun());
+              if (switch_equal)
+                {
+                  nxsched_add_prioritized(rtcb, list_readytorun());
+                }
+              else
+                {
+                  nxsched_add_prioritized_head(rtcb, list_readytorun());
+                }
             }
           else
             {
