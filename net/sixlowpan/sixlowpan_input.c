@@ -79,44 +79,9 @@
 #define INPUT_PARTIAL  0 /* Frame processed successful, packet incomplete */
 #define INPUT_COMPLETE 1 /* Frame processed successful, packet complete */
 
-/* This is the size of a buffer large enough to hold the largest uncompressed
- * HC06 or HC1 headers.
- */
-
-#ifdef CONFIG_NET_TCP
-/* The basic TCP header length is TCP_HDRLEN but could include up to 16
- * additional 32-bit words of optional data.
- */
-
-#  define UNCOMP_MAXHDR  (IPv6_HDRLEN + TCP_HDRLEN + 16*sizeof(uint32_t))
-
-#elif defined(CONFIG_NET_UDP)
-/* The UDP header length is always 8 bytes */
-
-#  define UNCOMP_MAXHDR  (IPv6_HDRLEN + UDP_HDRLEN)
-
-#elif defined(CONFIG_NET_ICMPv6)
-/* The ICMPv6 header length is a mere 4 bytes */
-
-#  define UNCOMP_MAXHDR  (IPv6_HDRLEN + ICMPv6_HDRLEN)
-
-#else
-/* No other header type is handled. */
-
-#  define UNCOMP_MAXHDR  IPv6_HDRLEN
-#endif
-
 /* Buffer access helpers */
 
 #define TCPBUF(dev)   ((FAR struct tcp_hdr_s *)&(dev)->d_buf[IPv6_HDRLEN])
-
-/****************************************************************************
- * Private Data
- ****************************************************************************/
-
-/* This big buffer could be avoided with a little more effort */
-
-static uint8_t g_bitbucket[UNCOMP_MAXHDR];
 
 /****************************************************************************
  * Private Functions
@@ -141,8 +106,7 @@ static uint8_t g_bitbucket[UNCOMP_MAXHDR];
  * Input Parameters:
  *   iob   - Pointer to the iob struct
  *   fptr  - Pointer to the beginning of the frame under construction
- *   bptr  - Output goes here.  Normally this is a known offset into d_buf,
- *           may be redirected to g_bitbucket on the case of FRAGN frames.
+ *   bptr  - Output goes here, a known offset into d_buf.
  *
  * Returned Value:
  *   On success returns 0 and a negative error otherwise
@@ -185,8 +149,7 @@ static int sixlowpan_uncompress_ipv6hdr(FAR struct iob_s *iob,
  * Input Parameters:
  *   iob   - Pointer to the iob struct
  *   fptr  - Pointer to the beginning of the frame under construction
- *   bptr  - Output goes here.  Normally this is a known offset into d_buf,
- *           may be redirected to g_bitbucket on the case of FRAGN frames.
+ *   bptr  - Output goes here, a known offset into d_buf.
  *
  * Returned Value:
  *   The size of the protocol header that was copied or a negative error.
@@ -275,10 +238,11 @@ static int sixlowpan_uncompress_ipv6proto(FAR struct iob_s *iob,
  *   Process an incoming 6LoWPAN frame in 'iob'.
  *
  *   If its a FRAG1 or a non-fragmented frame we first uncompress the IP
- *   header. The 6LoWPAN payload and possibly the uncompressed IP header
- *   are then copied into d_buf.  An indication is returned if the packet
- *   in d_buf is complete (i.e., non-fragmented frame or and the last
- *   FRAGN frame).
+ *   header.  A FRAGN frame carries only the payload at its offset in the
+ *   uncompressed packet (RFC 4944 5.3).  The 6LoWPAN payload and possibly
+ *   the uncompressed IP header are then copied into d_buf.  An indication
+ *   is returned if the packet in d_buf is complete (i.e., non-fragmented
+ *   frame or and the last FRAGN frame).
  *
  *   NOTE: We do not check for overlapping sixlowpan fragments (that is a
  *   SHALL in the RFC 4944 and should never happen)
@@ -309,14 +273,13 @@ static int sixlowpan_frame_process(FAR struct radio_driver_s *radio,
   FAR struct sixlowpan_reassbuf_s *reass;
   struct netdev_varaddr_s fragsrc;
   FAR uint8_t *fptr;          /* Convenience pointer to beginning of the frame */
-  FAR uint8_t *bptr;          /* Used to redirect uncompressed header to the bitbucket */
+  FAR uint8_t *bptr = NULL;   /* Uncompressed header goes here */
   FAR uint8_t *hc1;           /* Convenience pointer to HC1 data */
   FAR uint8_t *fragptr;       /* Pointer to the fragmentation header */
   uint16_t fragsize  = 0;     /* Size of the IP packet (read from fragment) */
   uint16_t paysize;           /* Size of the data payload */
   uint16_t fragtag   = 0;     /* Tag of the fragment */
   uint8_t fragoffset = 0;     /* Offset of the fragment in the IP packet */
-  uint16_t protosize  = 0;    /* Length of the protocol header (treated like payload) */
   bool isfrag        = false; /* true: Frame is a fragment */
   bool isfrag1       = false; /* true: Frame is the first fragment of the series */
   int reqsize;                /* Required buffer size */
@@ -460,7 +423,6 @@ static int sixlowpan_frame_process(FAR struct radio_driver_s *radio,
 
           /* Indicate that this frame is a another fragment for reassembly */
 
-          bptr   = g_bitbucket;
           isfrag = true;
         }
         break;
@@ -479,58 +441,55 @@ static int sixlowpan_frame_process(FAR struct radio_driver_s *radio,
         break;
     }
 
-  /* Process next dispatch and headers */
+  /* Process next dispatch and headers, a FRAGN frame has none */
 
-  hc1 = fptr + g_frame_hdrlen;
+  if (!isfrag || isfrag1)
+    {
+      hc1 = fptr + g_frame_hdrlen;
 
 #ifdef CONFIG_NET_6LOWPAN_COMPRESSION_HC06
-  if ((hc1[SIXLOWPAN_HC1_DISPATCH] & SIXLOWPAN_DISPATCH_IPHC_MASK) ==
-      SIXLOWPAN_DISPATCH_IPHC)
-    {
-      ninfo("IPHC Dispatch\n");
-      ret = sixlowpan_uncompresshdr_hc06(radio, metadata,
-                                         fragsize, iob, fptr, bptr);
-      if (ret < 0)
+      if ((hc1[SIXLOWPAN_HC1_DISPATCH] & SIXLOWPAN_DISPATCH_IPHC_MASK) ==
+          SIXLOWPAN_DISPATCH_IPHC)
         {
-          nerr("ERROR: HC06 header decompress failed, dropping frame: %d\n",
-               ret);
-          goto errout_with_reass;
+          ninfo("IPHC Dispatch\n");
+          ret = sixlowpan_uncompresshdr_hc06(radio, metadata,
+                                             fragsize, iob, fptr, bptr);
+          if (ret < 0)
+            {
+              nerr("ERROR: HC06 header decompress failed, "
+                   "dropping frame: %d\n", ret);
+              goto errout_with_reass;
+            }
         }
-    }
-  else
+      else
 #endif /* CONFIG_NET_6LOWPAN_COMPRESSION_HC06 */
 
 #ifdef CONFIG_NET_6LOWPAN_COMPRESSION_HC1
-  if (hc1[SIXLOWPAN_HC1_DISPATCH] == SIXLOWPAN_DISPATCH_HC1)
-    {
-      ninfo("HC1 Dispatch\n");
-      sixlowpan_uncompresshdr_hc1(radio, metadata,
-                                  fragsize, iob, fptr, bptr);
-    }
-  else
+      if (hc1[SIXLOWPAN_HC1_DISPATCH] == SIXLOWPAN_DISPATCH_HC1)
+        {
+          ninfo("HC1 Dispatch\n");
+          sixlowpan_uncompresshdr_hc1(radio, metadata,
+                                      fragsize, iob, fptr, bptr);
+        }
+      else
 #endif /* CONFIG_NET_6LOWPAN_COMPRESSION_HC1 */
 
-  if (hc1[SIXLOWPAN_HC1_DISPATCH] == SIXLOWPAN_DISPATCH_IPV6)
-    {
-      ninfo("IPv6 Dispatch\n");
-
-      /* Uncompress the IPv6 header */
-
-      ret = sixlowpan_uncompress_ipv6hdr(iob, fptr, bptr);
-      if (ret < 0)
+      if (hc1[SIXLOWPAN_HC1_DISPATCH] == SIXLOWPAN_DISPATCH_IPV6)
         {
-          nerr("ERROR: Failed to uncompress IPv6 header: %d\n",
-               ret);
-          goto errout_with_reass;
-        }
+          ninfo("IPv6 Dispatch\n");
 
-      /* A protocol header will follow the IPv6 header only on a non-
-       * fragmented packet or on the first fragment of a fragmented
-       * packet.
-       */
+          /* Uncompress the IPv6 header */
 
-      if (!isfrag || isfrag1)
-        {
+          ret = sixlowpan_uncompress_ipv6hdr(iob, fptr, bptr);
+          if (ret < 0)
+            {
+              nerr("ERROR: Failed to uncompress IPv6 header: %d\n",
+                   ret);
+              goto errout_with_reass;
+            }
+
+          /* A protocol header follows the IPv6 header */
+
           ret = sixlowpan_uncompress_ipv6proto(iob, fptr, bptr);
           if (ret < 0)
             {
@@ -538,39 +497,16 @@ static int sixlowpan_frame_process(FAR struct radio_driver_s *radio,
                    ret);
               goto errout_with_reass;
             }
-
-          protosize = (uint8_t) ret;
         }
-    }
-  else
-    {
-      /* Unknown or unsupported header */
+      else
+        {
+          /* Unknown or unsupported header */
 
-      nwarn("WARNING: Unknown dispatch: %u\n",  hc1[SIXLOWPAN_HC1_DISPATCH]);
-      ret = -ENOSYS;
-      goto errout_with_reass;
-    }
-
-  /* Is this the first fragment is a sequence? */
-
-  if (isfrag1)
-    {
-      /* Yes.. Remember the offset from the beginning of d_buf where we
-       * begin placing the data payload.
-       */
-
-      reass->rb_boffset = g_uncomp_hdrlen - protosize;
-    }
-
-  /* No.. is this a subsequent fragment in the same sequence? */
-
-  else if (isfrag)
-    {
-      /* Yes, recover the offset from the beginning of the d_buf where
-       * we began placing payload data.
-       */
-
-      g_uncomp_hdrlen = reass->rb_boffset;
+          nwarn("WARNING: Unknown dispatch: %u\n",
+                hc1[SIXLOWPAN_HC1_DISPATCH]);
+          ret = -ENOSYS;
+          goto errout_with_reass;
+        }
     }
 
   /* Copy "payload" from the frame buffer to the IEEE802.15.4 MAC driver's

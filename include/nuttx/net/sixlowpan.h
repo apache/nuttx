@@ -406,12 +406,6 @@ struct sixlowpan_reassbuf_s
 
   uint16_t rb_accumlen;
 
-  /* rb_boffset.  Offset to the beginning of data in d_buf.  As each fragment
-   * is received, data is placed at an appriate offset added to this.
-   */
-
-  uint16_t rb_boffset;
-
   /* The source MAC address of the fragments being merged */
 
   struct netdev_varaddr_s rb_fragsrc;

@@ -101,11 +101,11 @@ after the MAC header when the payload is too large to fit in a single IEEE
 802.15.4 frame. The fragment header contains three fields: Datagram size,
 datagram tag and datagram offset.
 
-#. Datagram size describes the total (un-fragmented) payload.
+#. Datagram size describes the total size of the uncompressed packet.
 #. Datagram tag identifies the set of fragments and is used to match
    fragments of the same payload.
-#. Datagram offset identifies the fragment’s offset within the un-
-   fragmented payload (in units of 8 bytes).
+#. Datagram offset identifies the fragment’s offset within the
+   uncompressed packet (in units of 8 bytes).
 
 The length of the fragment header length is four bytes for the first header
 (FRAG1) and five bytes for all subsequent headers (FRAGN).  For example,
@@ -129,13 +129,7 @@ this is a HC1 compressed first frame of a packet::
 This is the second frame of the same transfer::
 
     41 88 2b cefa 3412 cdab                       ### 9-byte MAC header
-    e50e 000b 0d                                  ### 5 byte FRAGN header
-    42                                            ### SIXLOWPAN_DISPATCH_HC1
-      fb                                          ### SIXLOWPAN_HC1_HC_UDP_HC1_ENCODING
-      e0                                          ### SIXLOWPAN_HC1_HC_UDP_UDP_ENCODING
-      00                                          ### SIXLOWPAN_HC1_HC_UDP_TTL
-      10                                          ### SIXLOWPAN_HC1_HC_UDP_PORTS
-      0000                                        ### SIXLOWPAN_HC1_HC_UDP_CHKSUM
+    e50e 000b 13                                  ### 5 byte FRAGN header
 
     104 byte Payload follows:
     476f6f646e657373 2067726163696f75 73206d6521272073 6169642048656e6e
@@ -143,10 +137,11 @@ This is the second frame of the same transfer::
     616c6c3b2049206d 75737420676f2061 6e642074656c6c20 746865206b696e67
     2e270a0a536f2073
 
-The payload length is encoded in the LS 11-bits of the first 16-bit value:
-In this example the payload size is 0x050e or 1,294.  The tag is 0x000b.  In
-the second frame, the fifth byte contains the offset 0x0d which is 13 << 3 =
-104 bytes, the size of the payload on the first packet.
+The uncompressed packet size is encoded in the LS 11-bits of the first
+16-bit value: In this example the size is 0x050e or 1,294.  The tag is
+0x000b.  The second frame carries only payload, the fifth byte contains the
+offset 0x13 which is 19 << 3 = 152 bytes: the 48 bytes of the uncompressed
+IPv6 and UDP headers plus the 104 bytes of payload in the first frame.
 
 Star Configuration
 ------------------
