@@ -33,8 +33,9 @@
 #include <stdbool.h>
 
 #include <nuttx/atomic.h>
+#include <nuttx/fs/uio.h>
 #include <nuttx/fuse.h>
-#include <nuttx/mutex.h>
+#include <nuttx/list.h>
 #include <nuttx/queue.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/spinlock.h>
@@ -47,12 +48,10 @@ struct fuse_conn_s;
 struct fuse_req_s;
 
 /* Transport abstraction.  A transport moves FUSE request/reply bytes
- * between the core and a server.  request() submits a request and returns
- * immediately (non-blocking); the completion path posts req->wait.  The
- * core (fuse_request) computes the unique/len, waits for completion and
- * returns the FUSE error code.  The optional maxbuf() reports the largest
- * payload one request can carry at this moment (bouncing transports
- * bounded by their shared memory); NULL means no limit.
+ * between the core and a server; completion invokes req->done.
+ * The optional maxbuf() reports the largest payload one request can carry
+ * at this moment (bouncing transports bounded by their shared memory);
+ * NULL means no limit.
  */
 
 struct fuse_transport_ops_s
@@ -69,7 +68,8 @@ struct fuse_req_s
 {
   struct fuse_in_header   hin;   /* Request header (filled by core) */
   struct fuse_out_header  hout;  /* Reply header (filled by transport) */
-  sem_t                   wait;  /* Per-request completion semaphore */
+  FAR void               *arg;   /* Completion callback argument */
+  CODE void             (*done)(FAR struct fuse_req_s *req);
   FAR const struct iovec *vin;   /* Request args (sent to server) */
   size_t                  vin_cnt;
   FAR const struct iovec *vout;  /* Reply buffers (received from server) */
@@ -82,37 +82,35 @@ struct fuse_req_s
 struct fuse_conn_s
 {
   FAR const struct fuse_transport_ops_s *transport;
-  FAR void  *priv;          /* Transport private data */
-  spinlock_t lock;          /* Protects unique and transport queues */
-  uint64_t   unique;        /* Monotonic request id generator */
-  uint32_t   max_write;     /* Negotiated maximum write size */
-  uint32_t   max_readahead; /* Negotiated maximum readahead */
-  mutex_t    initlock;      /* Serializes the lazy FUSE_INIT */
-  atomic_t   initialized;   /* FUSE_INIT handshake completed */
+  FAR void        *priv;      /* Transport private data */
+  sem_t            initdone;  /* Posted when FUSE_INIT completes */
+  volatile int     initerror; /* -EINPROGRESS until FUSE_INIT completes */
+  atomic_t         unique;    /* Request id generator */
+  uint32_t         max_write; /* Negotiated maximum write size */
+  spinlock_t       polllock;
+  struct list_node polls;
+  atomic_t         kh;
 };
 
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
+void fuse_abort(FAR struct fuse_conn_s *conn);
+
 /****************************************************************************
- * Name: fuse_request
+ * Name: fuse_notify
  *
  * Description:
- *   Submit a FUSE request through the connection transport and block until
- *   the reply arrives.  vout/outcnt describe the request arguments that
- *   follow the fuse_in_header; vin/incnt describe the buffers that receive
- *   the reply payload following the fuse_out_header.
- *
- * Returned Value:
- *   The FUSE reply 0 on success, or a negated errno on transport
- *   failure.
+ *   Process a server notification in task context.  The caller keeps conn
+ *   alive and supplies only the payload in uio.  No input buffers are
+ *   retained.  Returns zero on success or a negated errno.
  *
  ****************************************************************************/
 
-int fuse_request(FAR struct fuse_conn_s *conn, FAR struct fuse_req_s *req,
-                 FAR const struct iovec *vin, size_t vin_cnt,
-                 FAR const struct iovec *vout, size_t out_cnt);
+int fuse_notify(FAR struct fuse_conn_s *conn,
+                FAR const struct fuse_out_header *hout,
+                FAR struct uio *uio);
 
 #ifdef CONFIG_FS_FUSE_DEV
 /* Implemented by fs/fuse/fuse_dev.c */

@@ -32,6 +32,8 @@
 #include <sys/param.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/fs/uio.h>
+#include <nuttx/mutex.h>
 #include <nuttx/nuttx.h>
 
 #include "fs_heap.h"
@@ -76,10 +78,8 @@ struct fuse_dev_s
 
 static int     fuse_dev_open(FAR struct file *filep);
 static int     fuse_dev_close(FAR struct file *filep);
-static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
-                             size_t buflen);
-static ssize_t fuse_dev_write(FAR struct file *filep,
-                              FAR const char *buffer, size_t buflen);
+static ssize_t fuse_dev_readv(FAR struct file *filep, FAR struct uio *uio);
+static ssize_t fuse_dev_writev(FAR struct file *filep, FAR struct uio *uio);
 static int     fuse_dev_poll(FAR struct file *filep,
                              FAR struct pollfd_s *fds, bool setup);
 
@@ -95,13 +95,14 @@ static const struct file_operations g_fuse_dev_fops =
 {
   fuse_dev_open,   /* open */
   fuse_dev_close,  /* close */
-  fuse_dev_read,   /* read */
-  fuse_dev_write,  /* write */
+  NULL,            /* read */
+  NULL,            /* write */
   NULL,            /* seek */
   NULL,            /* ioctl */
-  NULL,            /* mmap */
   NULL,            /* truncate */
-  fuse_dev_poll    /* poll */
+  fuse_dev_poll,   /* poll */
+  fuse_dev_readv,  /* readv */
+  fuse_dev_writev, /* writev */
 };
 
 static const struct fuse_transport_ops_s g_fuse_dev_transport =
@@ -149,18 +150,27 @@ fuse_dev_notify(FAR struct fuse_dev_s *dev, pollevent_t events)
 
 static void fuse_dev_abort(FAR struct fuse_dev_s *dev)
 {
+  FAR struct fuse_conn_s *conn;
   FAR sq_entry_t *entry;
 
   nxmutex_lock(&dev->lock);
+  conn = dev->conn;
   dev->conn = FUSE_DEV_DEAD;
+
+  if (conn != NULL && conn != FUSE_DEV_DEAD)
+    {
+      fuse_abort(conn);
+    }
 
   while ((entry = sq_remfirst(&dev->pending)) != NULL)
     {
       FAR struct fuse_req_s *req = container_of(entry, struct fuse_req_s,
                                                 entry);
 
+      nxmutex_unlock(&dev->lock);
       req->hout.error = -ENOTCONN;
-      nxsem_post(&req->wait);
+      req->done(req);
+      nxmutex_lock(&dev->lock);
     }
 
   while ((entry = sq_remfirst(&dev->processing)) != NULL)
@@ -168,8 +178,10 @@ static void fuse_dev_abort(FAR struct fuse_dev_s *dev)
       FAR struct fuse_req_s *req = container_of(entry, struct fuse_req_s,
                                                 entry);
 
+      nxmutex_unlock(&dev->lock);
       req->hout.error = -ENOTCONN;
-      nxsem_post(&req->wait);
+      req->done(req);
+      nxmutex_lock(&dev->lock);
     }
 
   fuse_dev_notify(dev, POLLHUP);
@@ -242,7 +254,7 @@ static int fuse_dev_close(FAR struct file *filep)
 }
 
 /****************************************************************************
- * Name: fuse_dev_read
+ * Name: fuse_dev_readv
  *
  * Description:
  *   The server reads one FUSE request (fuse_in_header followed by the
@@ -250,13 +262,13 @@ static int fuse_dev_close(FAR struct file *filep)
  *
  ****************************************************************************/
 
-static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
-                             size_t buflen)
+static ssize_t fuse_dev_readv(FAR struct file *filep, FAR struct uio *uio)
 {
   FAR struct fuse_dev_s *dev = filep->f_priv;
-  FAR struct fuse_req_s *req = NULL;
+  FAR struct fuse_req_s *req;
   FAR sq_entry_t *entry;
-  size_t off;
+  bool oneway = false;
+  size_t resid;
   size_t i;
   int ret;
 
@@ -273,9 +285,29 @@ static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
       if (entry != NULL)
         {
           req = container_of(entry, struct fuse_req_s, entry);
-          sq_addlast(&req->entry, &dev->processing);
+          if (uio->uio_resid >= req->hin.len)
+            {
+              if (req->hin.unique)
+                {
+                  sq_addlast(&req->entry, &dev->processing);
+                }
+              else
+                {
+                  oneway = true;
+                }
+
+              nxmutex_unlock(&dev->lock);
+              break;
+            }
+
+          /* Fail the request like Linux does and tell the server that its
+           * read buffer is too small.
+           */
+
           nxmutex_unlock(&dev->lock);
-          break;
+          req->hout.error = -EIO;
+          req->done(req);
+          continue;
         }
 
       nxmutex_unlock(&dev->lock);
@@ -292,36 +324,26 @@ static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
         }
     }
 
-  /* The buffer must be large enough for the whole request */
-
-  if (buflen < req->hin.len)
-    {
-      /* Fail the request like Linux does and tell the server that its
-       * read buffer is too small.
-       */
-
-      nxmutex_lock(&dev->lock);
-      sq_rem(&req->entry, &dev->processing);
-      nxmutex_unlock(&dev->lock);
-      req->hout.error = -EIO;
-      nxsem_post(&req->wait);
-      return -EINVAL;
-    }
-
-  memcpy(buffer, &req->hin, sizeof(req->hin));
-  off = sizeof(req->hin);
+  resid = uio->uio_resid;
+  uio_copyfrom(uio, 0, &req->hin, sizeof(req->hin));
+  uio_advance(uio, sizeof(req->hin));
 
   for (i = 0; i < req->vin_cnt; i++)
     {
-      memcpy(buffer + off, req->vin[i].iov_base, req->vin[i].iov_len);
-      off += req->vin[i].iov_len;
+      uio_copyfrom(uio, 0, req->vin[i].iov_base, req->vin[i].iov_len);
+      uio_advance(uio, req->vin[i].iov_len);
     }
 
-  return off;
+  if (oneway)
+    {
+      req->done(req);
+    }
+
+  return resid - uio->uio_resid;
 }
 
 /****************************************************************************
- * Name: fuse_dev_write
+ * Name: fuse_dev_writev
  *
  * Description:
  *   The server writes one FUSE reply (fuse_out_header followed by the reply
@@ -329,35 +351,64 @@ static ssize_t fuse_dev_read(FAR struct file *filep, FAR char *buffer,
  *
  ****************************************************************************/
 
-static ssize_t fuse_dev_write(FAR struct file *filep,
-                              FAR const char *buffer, size_t buflen)
+static ssize_t fuse_dev_writev(FAR struct file *filep, FAR struct uio *uio)
 {
-  FAR const struct fuse_out_header *hout =
-    (FAR const struct fuse_out_header *)buffer;
   FAR struct fuse_dev_s *dev = filep->f_priv;
   FAR struct fuse_req_s *req = NULL;
+  struct fuse_out_header hout;
   FAR sq_entry_t *entry;
   size_t datalen;
-  size_t off;
+  size_t resid;
   size_t i;
 
-  if (buflen < sizeof(*hout))
+  resid = uio->uio_resid;
+  if (resid < sizeof(hout))
     {
       return -EINVAL;
     }
 
-  /* Find and detach the matching in-flight request */
+  uio_copyto(uio, 0, &hout, sizeof(hout));
+  uio_advance(uio, sizeof(hout));
+
+  datalen = hout.len - sizeof(hout);
+  if (hout.len < sizeof(hout) || datalen > uio->uio_resid)
+    {
+      return -EINVAL;
+    }
 
   nxmutex_lock(&dev->lock);
+
+  if (hout.unique == 0)
+    {
+      int ret;
+
+      if (dev->conn == NULL || dev->conn == FUSE_DEV_DEAD)
+        {
+          nxmutex_unlock(&dev->lock);
+          return -ENOTCONN;
+        }
+
+      ret = fuse_notify(dev->conn, &hout, uio);
+      nxmutex_unlock(&dev->lock);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      return resid - uio->uio_resid;
+    }
+
+  /* Find and detach the matching in-flight request */
+
   sq_for_every(&dev->processing, entry)
     {
       FAR struct fuse_req_s *tmp = container_of(entry, struct fuse_req_s,
                                                 entry);
 
-      if (tmp->hin.unique == hout->unique)
+      if (tmp->hin.unique == hout.unique)
         {
+          sq_rem(&tmp->entry, &dev->processing);
           req = tmp;
-          sq_rem(&req->entry, &dev->processing);
           break;
         }
     }
@@ -369,28 +420,21 @@ static ssize_t fuse_dev_write(FAR struct file *filep,
       return -ENOENT;
     }
 
-  memcpy(&req->hout, hout, sizeof(*hout));
+  memcpy(&req->hout, &hout, sizeof(hout));
 
   /* Scatter the reply payload into the request reply buffers */
 
-  datalen = hout->len > sizeof(*hout) ? hout->len - sizeof(*hout) : 0;
-  if (datalen > buflen - sizeof(*hout))
-    {
-      datalen = buflen - sizeof(*hout);
-    }
-
-  off = sizeof(*hout);
   for (i = 0; i < req->vout_cnt && datalen > 0; i++)
     {
       size_t chunk = MIN(req->vout[i].iov_len, datalen);
 
-      memcpy(req->vout[i].iov_base, buffer + off, chunk);
-      off     += chunk;
+      uio_copyto(uio, 0, req->vout[i].iov_base, chunk);
+      uio_advance(uio, chunk);
       datalen -= chunk;
     }
 
-  nxsem_post(&req->wait);
-  return buflen;
+  req->done(req);
+  return resid - uio->uio_resid;
 }
 
 /****************************************************************************
@@ -514,7 +558,6 @@ int fuse_dev_connect(FAR struct fuse_conn_s *conn, FAR const char *options)
   FAR struct file *filep;
   FAR const char *opt;
   int ret;
-  int fd;
 
   opt = strstr(options, "fd=");
   if (opt == NULL)
@@ -522,9 +565,7 @@ int fuse_dev_connect(FAR struct fuse_conn_s *conn, FAR const char *options)
       return -EINVAL;
     }
 
-  fd = atoi(opt + 3);
-
-  ret = file_get(fd, &filep);
+  ret = file_get(atoi(opt + 3), &filep);
   if (ret < 0)
     {
       return ret;
@@ -551,14 +592,13 @@ int fuse_dev_connect(FAR struct fuse_conn_s *conn, FAR const char *options)
       return -EBUSY;
     }
 
-  dev->conn = conn;
-  dev->crefs++;
-  nxmutex_unlock(&dev->lock);
-
-  file_put(filep);
-
   conn->priv      = dev;
   conn->transport = &g_fuse_dev_transport;
+  dev->conn       = conn;
+  dev->crefs++;
+
+  nxmutex_unlock(&dev->lock);
+  file_put(filep);
 
   return 0;
 }

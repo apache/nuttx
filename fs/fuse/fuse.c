@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
@@ -75,6 +76,23 @@ struct fuse_file_s
   char     relpath[];
 };
 
+struct fuse_poll_s
+{
+  struct list_node   node;
+  FAR struct file   *file;
+  FAR struct pollfd_s *fds;
+  uint32_t           kh;
+};
+
+struct fuse_req_init_s
+{
+  struct fuse_req_s    req;
+  struct fuse_init_in  iin;
+  struct fuse_init_out iout;
+  struct iovec         vin[1];
+  struct iovec         vout[1];
+};
+
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
@@ -88,6 +106,8 @@ static off_t   fuse_seek(FAR struct file *filep, off_t offset, int whence);
 static int     fuse_ioctl(FAR struct file *filep, int cmd,
                           unsigned long arg);
 static int     fuse_truncate(FAR struct file *filep, off_t length);
+static int     fuse_poll(FAR struct file *filep,
+                         FAR struct pollfd_s *fds, bool setup);
 static int     fuse_sync(FAR struct file *filep);
 static int     fuse_dup(FAR const struct file *oldp, FAR struct file *newp);
 static int     fuse_fstat(FAR const struct file *filep,
@@ -151,11 +171,13 @@ const struct mountpt_operations g_fuse_operations =
   NULL,           /* write */
   fuse_seek,      /* seek */
   fuse_ioctl,     /* ioctl */
-  NULL,           /* mmap */
   fuse_truncate,  /* truncate */
-  NULL,           /* poll */
+  fuse_poll,      /* poll */
   fuse_readv,     /* readv */
   fuse_writev,    /* writev */
+#ifdef CONFIG_FS_FILEMAP
+  NULL,           /* mmap */
+#endif
   fuse_sync,      /* sync */
   fuse_dup,       /* dup */
   fuse_fstat,     /* fstat */
@@ -189,6 +211,15 @@ const struct mountpt_operations g_fuse_operations =
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: fuse_is_root
+ ****************************************************************************/
+
+static inline bool fuse_is_root(FAR const char *relpath)
+{
+  return relpath[0] == '\0' || (relpath[0] == '/' && relpath[1] == '\0');
+}
+
+/****************************************************************************
  * Name: fuse_attr_to_stat
  ****************************************************************************/
 
@@ -216,6 +247,101 @@ static void fuse_attr_to_stat(FAR const struct fuse_attr *attr,
 }
 
 /****************************************************************************
+ * Name: fuse_req_done
+ ****************************************************************************/
+
+static void fuse_req_done(FAR struct fuse_req_s *req)
+{
+  nxsem_post((FAR sem_t *)req->arg);
+}
+
+/****************************************************************************
+ * Name: fuse_request_oneway
+ ****************************************************************************/
+
+static int fuse_request_oneway(FAR struct fuse_conn_s *conn,
+                               FAR struct fuse_req_s *req,
+                               FAR const struct iovec *vin, size_t vin_cnt,
+                               FAR const struct iovec *vout, size_t vout_cnt)
+{
+  bool wait = false;
+  sem_t done;
+  size_t i;
+  int ret;
+
+  if (req->hin.opcode != FUSE_INIT)
+    {
+      while ((ret = conn->initerror) == -EINPROGRESS)
+        {
+          nxsem_wait_uninterruptible(&conn->initdone);
+          nxsem_post(&conn->initdone);
+        }
+
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  req->hin.len = sizeof(req->hin);
+  for (i = 0; i < vin_cnt; i++)
+    {
+      req->hin.len += vin[i].iov_len;
+    }
+
+  req->hin.uid = geteuid();
+  req->hin.gid = getegid();
+  req->hin.pid = getpid();
+
+  req->vin      = vin;
+  req->vin_cnt  = vin_cnt;
+  req->vout     = vout;
+  req->vout_cnt = vout_cnt;
+
+  if (req->done == NULL)
+    {
+      wait = true;
+      nxsem_init(&done, 0, 0);
+      req->arg  = &done;
+      req->done = fuse_req_done;
+    }
+
+  ret = conn->transport->request(conn, req);
+  if (ret >= 0 && wait)
+    {
+      nxsem_wait_uninterruptible(&done);
+      ret = req->hout.error;
+    }
+
+  if (wait)
+    {
+      nxsem_destroy(&done);
+      req->arg  = NULL;
+      req->done = NULL;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: fuse_request
+ ****************************************************************************/
+
+static inline int fuse_request(FAR struct fuse_conn_s *conn,
+                               FAR struct fuse_req_s *req,
+                               FAR const struct iovec *vin, size_t vin_cnt,
+                               FAR const struct iovec *vout, size_t vout_cnt)
+{
+  do
+    {
+      req->hin.unique = atomic_add_relaxed(&conn->unique, 1);
+    }
+  while (req->hin.unique == 0);
+
+  return fuse_request_oneway(conn, req, vin, vin_cnt, vout, vout_cnt);
+}
+
+/****************************************************************************
  * Name: fuse_lookup
  ****************************************************************************/
 
@@ -229,7 +355,6 @@ static int fuse_lookup(FAR struct fuse_conn_s *conn, uint64_t parent,
   char nul = '\0';
 
   memset(&req, 0, sizeof(req));
-  memset(entry, 0, sizeof(*entry));
 
   req.hin.opcode = FUSE_LOOKUP;
   req.hin.nodeid = parent;
@@ -248,6 +373,227 @@ static int fuse_lookup(FAR struct fuse_conn_s *conn, uint64_t parent,
   vout[0].iov_len  = sizeof(*entry);
 
   return fuse_request(conn, &req, vin, 2, vout, 1);
+}
+
+/****************************************************************************
+ * Name: fuse_getattr
+ *
+ * Description:
+ *   Get node attributes, optionally using an open file handle.
+ ****************************************************************************/
+
+static int fuse_getattr(FAR struct fuse_conn_s *conn,
+                        uint64_t nodeid, FAR const uint64_t *fh,
+                        FAR struct fuse_attr_out *aout)
+{
+  struct fuse_getattr_in gin;
+  struct fuse_req_s req;
+  struct iovec vout[1];
+  struct iovec vin[1];
+
+  memset(&req, 0, sizeof(req));
+  memset(&gin, 0, sizeof(gin));
+
+  req.hin.opcode = FUSE_GETATTR;
+  req.hin.nodeid = nodeid;
+
+  if (fh != NULL)
+    {
+      gin.getattr_flags = FUSE_GETATTR_FH;
+      gin.fh            = *fh;
+    }
+
+  vin[0].iov_base = &gin;
+  vin[0].iov_len  = sizeof(gin);
+
+  vout[0].iov_base = aout;
+  vout[0].iov_len  = sizeof(*aout);
+
+  return fuse_request(conn, &req, vin, 1, vout, 1);
+}
+
+/****************************************************************************
+ * Name: fuse_setattr
+ *
+ * Description:
+ *   Set node attributes, optionally using an open file handle.
+ ****************************************************************************/
+
+static int fuse_setattr(FAR struct fuse_conn_s *conn,
+                        uint64_t nodeid, FAR const uint64_t *fh,
+                        FAR const struct stat *buf, int flags)
+{
+  struct fuse_setattr_in sin;
+  struct fuse_attr_out aout;
+  struct fuse_req_s req;
+  struct iovec vout[1];
+  struct iovec vin[1];
+
+  memset(&req, 0, sizeof(req));
+  memset(&sin, 0, sizeof(sin));
+
+  req.hin.opcode = FUSE_SETATTR;
+  req.hin.nodeid = nodeid;
+
+  if (fh != NULL)
+    {
+      sin.valid |= FATTR_FH;
+      sin.fh     = *fh;
+    }
+
+  if (flags & CH_STAT_MODE)
+    {
+      sin.valid |= FATTR_MODE;
+      sin.mode   = buf->st_mode;
+    }
+
+  if (flags & CH_STAT_UID)
+    {
+      sin.valid |= FATTR_UID;
+      sin.uid    = buf->st_uid;
+    }
+
+  if (flags & CH_STAT_GID)
+    {
+      sin.valid |= FATTR_GID;
+      sin.gid    = buf->st_gid;
+    }
+
+  if (flags & CH_STAT_SIZE)
+    {
+      sin.valid |= FATTR_SIZE;
+      sin.size   = buf->st_size;
+    }
+
+  if (flags & CH_STAT_ATIME)
+    {
+      sin.valid    |= FATTR_ATIME;
+      sin.atime     = buf->st_atim.tv_sec;
+      sin.atimensec = buf->st_atim.tv_nsec;
+    }
+
+  if (flags & CH_STAT_MTIME)
+    {
+      sin.valid    |= FATTR_MTIME;
+      sin.mtime     = buf->st_mtim.tv_sec;
+      sin.mtimensec = buf->st_mtim.tv_nsec;
+    }
+
+  if (flags & CH_STAT_CTIME)
+    {
+      sin.valid    |= FATTR_CTIME;
+      sin.ctime     = buf->st_ctim.tv_sec;
+      sin.ctimensec = buf->st_ctim.tv_nsec;
+    }
+
+  vin[0].iov_base = &sin;
+  vin[0].iov_len  = sizeof(sin);
+
+  vout[0].iov_base = &aout;
+  vout[0].iov_len  = sizeof(aout);
+
+  return fuse_request(conn, &req, vin, 1, vout, 1);
+}
+
+/****************************************************************************
+ * Name: fuse_open_node
+ *
+ * Description:
+ *   Open a FUSE node and return the server-side file handle.
+ *
+ ****************************************************************************/
+
+static int fuse_open_node(FAR struct fuse_conn_s *conn, uint64_t nodeid,
+                          int oflags, FAR struct fuse_open_out *oout)
+{
+  struct fuse_open_in oin;
+  struct fuse_req_s req;
+  struct iovec vout[1];
+  struct iovec vin[1];
+
+  memset(&req, 0, sizeof(req));
+  memset(&oin, 0, sizeof(oin));
+
+  req.hin.opcode = FUSE_OPEN;
+  req.hin.nodeid = nodeid;
+
+  oin.flags = oflags;
+
+  vin[0].iov_base = &oin;
+  vin[0].iov_len  = sizeof(oin);
+
+  vout[0].iov_base = oout;
+  vout[0].iov_len  = sizeof(*oout);
+
+  return fuse_request(conn, &req, vin, 1, vout, 1);
+}
+
+/****************************************************************************
+ * Name: fuse_unlink_node
+ *
+ * Description:
+ *   Remove a named child node from a FUSE directory.
+ *
+ ****************************************************************************/
+
+static int fuse_unlink_node(FAR struct fuse_conn_s *conn, uint64_t parent,
+                            FAR const char *name)
+{
+  struct fuse_req_s req;
+  struct iovec vin[1];
+
+  memset(&req, 0, sizeof(req));
+
+  req.hin.opcode = FUSE_UNLINK;
+  req.hin.nodeid = parent;
+
+  vin[0].iov_base = (FAR void *)name;
+  vin[0].iov_len  = strlen(name) + 1;
+
+  return fuse_request(conn, &req, vin, 1, NULL, 0);
+}
+
+/****************************************************************************
+ * Name: fuse_poll_node
+ *
+ * Description:
+ *   Query the server for readiness of a file handle.
+ *
+ ****************************************************************************/
+
+static int fuse_poll_node(FAR struct fuse_conn_s *conn, uint64_t nodeid,
+                          uint64_t fh, uint64_t kh, pollevent_t events,
+                          FAR struct fuse_poll_out *pout)
+{
+  struct fuse_poll_in pin;
+  struct fuse_req_s req;
+  struct iovec vout[1];
+  struct iovec vin[1];
+  int ret;
+
+  memset(&req, 0, sizeof(req));
+  memset(&pin, 0, sizeof(pin));
+
+  req.hin.opcode = FUSE_POLL;
+  req.hin.nodeid = nodeid;
+
+  pin.fh     = fh;
+  pin.kh     = kh;
+  pin.flags  = FUSE_POLL_SCHEDULE_NOTIFY;
+  pin.events = events;
+
+  vin[0].iov_base  = &pin;
+  vin[0].iov_len   = sizeof(pin);
+  vout[0].iov_base = pout;
+  vout[0].iov_len  = sizeof(*pout);
+
+  ret = fuse_request(conn, &req, vin, 1, vout, 1);
+  if (ret >= 0 && req.hout.len != sizeof(req.hout) + sizeof(*pout))
+    {
+      ret = -EIO;
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -419,30 +765,13 @@ static int fuse_lookup_path(FAR struct fuse_conn_s *conn,
   uint64_t parent;
   int ret;
 
-  if (relpath[0] == '\0' || (relpath[0] == '/' && relpath[1] == '\0'))
+  if (fuse_is_root(relpath))
     {
-      struct fuse_getattr_in gin;
       struct fuse_attr_out aout;
-      struct fuse_req_s req;
-      struct iovec vout[1];
-      struct iovec vin[1];
 
       /* Root inode: use GETATTR instead of LOOKUP */
 
-      memset(&req, 0, sizeof(req));
-      memset(&gin, 0, sizeof(gin));
-      memset(&aout, 0, sizeof(aout));
-
-      req.hin.opcode = FUSE_GETATTR;
-      req.hin.nodeid = FUSE_ROOT_ID;
-
-      vin[0].iov_base = &gin;
-      vin[0].iov_len  = sizeof(gin);
-
-      vout[0].iov_base = &aout;
-      vout[0].iov_len  = sizeof(aout);
-
-      ret = fuse_request(conn, &req, vin, 1, vout, 1);
+      ret = fuse_getattr(conn, FUSE_ROOT_ID, NULL, &aout);
       if (ret < 0)
         {
           return ret;
@@ -486,55 +815,88 @@ static int fuse_lookup_path(FAR struct fuse_conn_s *conn,
 }
 
 /****************************************************************************
+ * Name: fuse_init_done
+ *
+ * Description:
+ *   Publish the result of the asynchronous FUSE_INIT handshake.
+ *
+ ****************************************************************************/
+
+static void fuse_init_done(FAR struct fuse_req_s *req)
+{
+  FAR struct fuse_req_init_s *init = container_of(req,
+                                                  struct fuse_req_init_s,
+                                                  req);
+  FAR struct fuse_conn_s *conn = req->arg;
+  int ret;
+
+  ret = req->hout.error;
+  if (ret < 0)
+    {
+      goto end;
+    }
+
+  if (req->hout.len != sizeof(req->hout) + sizeof(init->iout))
+    {
+      ret = -EIO;
+      goto end;
+    }
+
+  if (init->iout.major != FUSE_KERNEL_VERSION)
+    {
+      ret = -EPROTO;
+      goto end;
+    }
+
+  conn->max_write = init->iout.max_write > 0 ?
+                    init->iout.max_write : FUSE_MAX_WRITE_BUFFER;
+
+end:
+  fs_heap_free(init);
+  conn->initerror = ret;
+  nxsem_post(&conn->initdone);
+}
+
+/****************************************************************************
  * Name: fuse_init
  *
  * Description:
- *   Perform the FUSE_INIT handshake to negotiate protocol capabilities.
+ *   Submit the FUSE_INIT handshake without waiting for its reply.
  *
  ****************************************************************************/
 
 static int fuse_init(FAR struct fuse_conn_s *conn)
 {
-  struct fuse_init_out fout;
-  struct fuse_init_in fin;
-  struct fuse_req_s req;
-  struct iovec vout[1];
-  struct iovec vin[1];
+  FAR struct fuse_req_init_s *init;
   int ret;
 
-  memset(&req, 0, sizeof(req));
-  memset(&fin, 0, sizeof(fin));
-  memset(&fout, 0, sizeof(fout));
+  init = fs_heap_zalloc(sizeof(*init));
+  if (init == NULL)
+    {
+      return -ENOMEM;
+    }
 
-  req.hin.opcode = FUSE_INIT;
-  req.hin.nodeid = FUSE_ROOT_ID;
+  init->req.done = fuse_init_done;
+  init->req.arg  = conn;
 
-  fin.major         = FUSE_KERNEL_VERSION;
-  fin.minor         = FUSE_KERNEL_MINOR_VERSION;
-  fin.max_readahead = FUSE_MIN_READ_BUFFER;
+  init->req.hin.opcode = FUSE_INIT;
+  init->req.hin.nodeid = FUSE_ROOT_ID;
 
-  vin[0].iov_base = &fin;
-  vin[0].iov_len  = sizeof(fin);
+  init->iin.major = FUSE_KERNEL_VERSION;
+  init->iin.minor = FUSE_KERNEL_MINOR_VERSION;
 
-  vout[0].iov_base = &fout;
-  vout[0].iov_len  = sizeof(fout);
+  init->vin[0].iov_base  = &init->iin;
+  init->vin[0].iov_len   = sizeof(init->iin);
+  init->vout[0].iov_base = &init->iout;
+  init->vout[0].iov_len  = sizeof(init->iout);
 
-  ret = fuse_request(conn, &req, vin, 1, vout, 1);
+  ret = fuse_request(conn, &init->req, init->vin, 1, init->vout, 1);
   if (ret < 0)
     {
-      return ret;
+      fs_heap_free(init);
     }
 
-  if (fout.major != FUSE_KERNEL_VERSION)
-    {
-      return -EPROTO;
-    }
-
-  conn->max_write     = fout.max_write > 0 ?
-                        fout.max_write : FUSE_MAX_WRITE_BUFFER;
-  conn->max_readahead = fout.max_readahead;
-
-  return 0;
+  return ret;
 }
 
 /****************************************************************************
@@ -549,14 +911,10 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
   FAR struct fuse_file_s *fp;
   struct fuse_entry_out entry;
   struct fuse_open_out oout;
-  struct fuse_req_s req;
   struct iovec vout[2];
   struct iovec vin[2];
   size_t pathlen;
   int ret;
-
-  memset(&req, 0, sizeof(req));
-  memset(&oout, 0, sizeof(oout));
 
   /* Record the relative path so that FIOC_FILEPATH can report it later:
    * FUSE has no reverse (nodeid to name) query.
@@ -572,6 +930,7 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
   if ((oflags & O_CREAT) != 0)
     {
       struct fuse_create_in cin;
+      struct fuse_req_s req;
       FAR const char *name;
       uint64_t parent;
 
@@ -583,7 +942,7 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
         }
 
       memset(&cin, 0, sizeof(cin));
-      memset(&entry, 0, sizeof(entry));
+      memset(&req, 0, sizeof(req));
 
       req.hin.opcode = FUSE_CREATE;
       req.hin.nodeid = parent;
@@ -606,8 +965,6 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
     }
   else /* Normal open: lookup then FUSE_OPEN */
     {
-      struct fuse_open_in oin;
-
       ret = fuse_lookup_path(conn, relpath, &entry, true);
       if (ret < 0)
         {
@@ -615,20 +972,7 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
           return ret;
         }
 
-      memset(&oin, 0, sizeof(oin));
-
-      req.hin.opcode = FUSE_OPEN;
-      req.hin.nodeid = entry.nodeid;
-
-      oin.flags = oflags;
-
-      vin[0].iov_base = &oin;
-      vin[0].iov_len  = sizeof(oin);
-
-      vout[0].iov_base = &oout;
-      vout[0].iov_len  = sizeof(oout);
-
-      ret = fuse_request(conn, &req, vin, 1, vout, 1);
+      ret = fuse_open_node(conn, entry.nodeid, oflags, &oout);
     }
 
   if (ret < 0)
@@ -663,7 +1007,7 @@ static int fuse_close(FAR struct file *filep)
    * the last user goes away.
    */
 
-  if (atomic_sub(&fp->refs, 1) == 1)
+  if (atomic_sub_relaxed(&fp->refs, 1) == 1)
     {
       memset(&req, 0, sizeof(req));
       memset(&arg, 0, sizeof(arg));
@@ -677,7 +1021,6 @@ static int fuse_close(FAR struct file *filep)
       vin[0].iov_len  = sizeof(arg);
 
       fuse_request(conn, &req, vin, 1, NULL, 0);
-
       fs_heap_free(fp);
     }
 
@@ -882,7 +1225,6 @@ static ssize_t fuse_writev(FAR struct file *filep, FAR struct uio *uio)
 
       memset(&req, 0, sizeof(req));
       memset(&win, 0, sizeof(win));
-      memset(&wout, 0, sizeof(wout));
 
       req.hin.opcode = FUSE_WRITE;
       req.hin.nodeid = fp->nodeid;
@@ -943,7 +1285,6 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
 
   memset(&req, 0, sizeof(req));
   memset(&lin, 0, sizeof(lin));
-  memset(&lout, 0, sizeof(lout));
 
   req.hin.opcode = FUSE_LSEEK;
   req.hin.nodeid = fp->nodeid;
@@ -1102,7 +1443,6 @@ static int fuse_filelock(FAR struct file *filep, int cmd,
 
   memset(&req, 0, sizeof(req));
   memset(&lin, 0, sizeof(lin));
-  memset(&lout, 0, sizeof(lout));
 
   req.hin.opcode = cmd == FIOC_GETLK ? FUSE_GETLK :
                    cmd == FIOC_SETLK ? FUSE_SETLK : FUSE_SETLKW;
@@ -1210,33 +1550,127 @@ static int fuse_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
 static int fuse_truncate(FAR struct file *filep, off_t length)
 {
+  struct stat buf;
+
+  buf.st_size = length;
+  return fuse_fchstat(filep, &buf, CH_STAT_SIZE);
+}
+
+/****************************************************************************
+ * Name: fuse_poll_teardown
+ ****************************************************************************/
+
+static inline void
+fuse_poll_teardown(FAR struct file *filep, FAR struct pollfd_s *fds)
+{
+  FAR struct inode *inode = filep->f_inode;
+  FAR struct fuse_conn_s *conn = inode->i_private;
+  FAR struct fuse_poll_s *poll = fds->priv;
+  irqstate_t flags;
+
+  flags = spin_lock_irqsave(&conn->polllock);
+  if (poll != NULL)
+    {
+      list_delete(&poll->node);
+      poll->fds->priv = NULL;
+      poll->fds = NULL;
+      spin_unlock_irqrestore(&conn->polllock, flags);
+
+      file_put(poll->file);
+      fs_heap_free(poll);
+    }
+  else
+    {
+      spin_unlock_irqrestore(&conn->polllock, flags);
+    }
+}
+
+/****************************************************************************
+ * Name: fuse_poll_setup
+ ****************************************************************************/
+
+static int fuse_poll_setup(FAR struct file *filep, FAR struct pollfd_s *fds)
+{
   FAR struct inode *inode = filep->f_inode;
   FAR struct fuse_conn_s *conn = inode->i_private;
   FAR struct fuse_file_s *fp = filep->f_priv;
-  struct fuse_setattr_in sin;
-  struct fuse_attr_out aout;
-  struct fuse_req_s req;
-  struct iovec vout[1];
-  struct iovec vin[1];
+  FAR struct fuse_poll_s *poll;
+  struct fuse_poll_out pout;
+  irqstate_t flags;
+  int ret;
 
-  memset(&req, 0, sizeof(req));
-  memset(&sin, 0, sizeof(sin));
-  memset(&aout, 0, sizeof(aout));
+  poll = fs_heap_zalloc(sizeof(*poll));
+  if (poll == NULL)
+    {
+      return -ENOMEM;
+    }
 
-  req.hin.opcode = FUSE_SETATTR;
-  req.hin.nodeid = fp->nodeid;
+  file_ref(filep);
+  poll->file = filep;
 
-  sin.valid = FATTR_SIZE | FATTR_FH;
-  sin.size  = length;
-  sin.fh    = fp->fh;
+  poll->kh = atomic_add_relaxed(&conn->kh, 1) + 1;
 
-  vin[0].iov_base = &sin;
-  vin[0].iov_len  = sizeof(sin);
+  flags = spin_lock_irqsave(&conn->polllock);
+  fds->priv = poll;
+  poll->fds = fds;
+  list_add_tail(&conn->polls, &poll->node);
+  spin_unlock_irqrestore(&conn->polllock, flags);
 
-  vout[0].iov_base = &aout;
-  vout[0].iov_len  = sizeof(aout);
+  ret = fuse_poll_node(conn, fp->nodeid, fp->fh,
+                       poll->kh, fds->events, &pout);
+  if (ret < 0)
+    {
+      fuse_poll_teardown(filep, fds);
+      return ret;
+    }
 
-  return fuse_request(conn, &req, vin, 1, vout, 1);
+  if (pout.revents)
+    {
+      poll_notify(&fds, 1, pout.revents);
+    }
+
+  return 0;
+}
+
+/****************************************************************************
+ * Name: fuse_poll_wakeup
+ ****************************************************************************/
+
+static void fuse_poll_wakeup(FAR struct fuse_conn_s *conn, uint32_t kh)
+{
+  irqstate_t flags = spin_lock_irqsave_nopreempt(&conn->polllock);
+  FAR struct fuse_poll_s *poll;
+
+  list_for_every_entry(&conn->polls, poll, struct fuse_poll_s, node)
+    {
+      FAR struct pollfd_s *fds = poll->fds;
+
+      if (poll->kh == kh)
+        {
+          poll_notify(&fds, 1, fds->events & (POLLIN | POLLOUT | POLLPRI));
+          break;
+        }
+    }
+
+  spin_unlock_irqrestore_nopreempt(&conn->polllock, flags);
+}
+
+/****************************************************************************
+ * Name: fuse_poll
+ ****************************************************************************/
+
+static int fuse_poll(FAR struct file *filep,
+                     FAR struct pollfd_s *fds, bool setup)
+{
+  if (setup)
+    {
+      return fuse_poll_setup(filep, fds);
+    }
+  else
+    {
+      fuse_poll_teardown(filep, fds);
+      return 0;
+    }
 }
 
 /****************************************************************************
@@ -1279,7 +1713,7 @@ static int fuse_dup(FAR const struct file *oldp, FAR struct file *newp)
    * same handle twice.
    */
 
-  atomic_add(&fp->refs, 1);
+  atomic_add_relaxed(&fp->refs, 1);
   newp->f_priv = fp;
 
   return 0;
@@ -1294,30 +1728,10 @@ static int fuse_fstat(FAR const struct file *filep, FAR struct stat *buf)
   FAR struct inode *inode = filep->f_inode;
   FAR struct fuse_conn_s *conn = inode->i_private;
   FAR struct fuse_file_s *fp = filep->f_priv;
-  struct fuse_getattr_in gin;
   struct fuse_attr_out aout;
-  struct fuse_req_s req;
-  struct iovec vout[1];
-  struct iovec vin[1];
   int ret;
 
-  memset(&req, 0, sizeof(req));
-  memset(&gin, 0, sizeof(gin));
-  memset(&aout, 0, sizeof(aout));
-
-  req.hin.opcode = FUSE_GETATTR;
-  req.hin.nodeid = fp->nodeid;
-
-  gin.getattr_flags = FUSE_GETATTR_FH;
-  gin.fh            = fp->fh;
-
-  vin[0].iov_base = &gin;
-  vin[0].iov_len  = sizeof(gin);
-
-  vout[0].iov_base = &aout;
-  vout[0].iov_len  = sizeof(aout);
-
-  ret = fuse_request(conn, &req, vin, 1, vout, 1);
+  ret = fuse_getattr(conn, fp->nodeid, &fp->fh, &aout);
   if (ret < 0)
     {
       return ret;
@@ -1337,74 +1751,8 @@ static int fuse_fchstat(FAR const struct file *filep,
   FAR struct inode *inode = filep->f_inode;
   FAR struct fuse_conn_s *conn = inode->i_private;
   FAR struct fuse_file_s *fp = filep->f_priv;
-  struct fuse_setattr_in sin;
-  struct fuse_attr_out aout;
-  struct fuse_req_s req;
-  struct iovec vout[1];
-  struct iovec vin[1];
 
-  memset(&req, 0, sizeof(req));
-  memset(&sin, 0, sizeof(sin));
-  memset(&aout, 0, sizeof(aout));
-
-  req.hin.opcode = FUSE_SETATTR;
-  req.hin.nodeid = fp->nodeid;
-
-  sin.valid = FATTR_FH;
-  sin.fh    = fp->fh;
-
-  if (flags & CH_STAT_MODE)
-    {
-      sin.valid |= FATTR_MODE;
-      sin.mode   = buf->st_mode;
-    }
-
-  if (flags & CH_STAT_UID)
-    {
-      sin.valid |= FATTR_UID;
-      sin.uid    = buf->st_uid;
-    }
-
-  if (flags & CH_STAT_GID)
-    {
-      sin.valid |= FATTR_GID;
-      sin.gid    = buf->st_gid;
-    }
-
-  if (flags & CH_STAT_SIZE)
-    {
-      sin.valid |= FATTR_SIZE;
-      sin.size   = buf->st_size;
-    }
-
-  if (flags & CH_STAT_ATIME)
-    {
-      sin.valid    |= FATTR_ATIME;
-      sin.atime     = buf->st_atim.tv_sec;
-      sin.atimensec = buf->st_atim.tv_nsec;
-    }
-
-  if (flags & CH_STAT_MTIME)
-    {
-      sin.valid    |= FATTR_MTIME;
-      sin.mtime     = buf->st_mtim.tv_sec;
-      sin.mtimensec = buf->st_mtim.tv_nsec;
-    }
-
-  if (flags & CH_STAT_CTIME)
-    {
-      sin.valid    |= FATTR_CTIME;
-      sin.ctime     = buf->st_ctim.tv_sec;
-      sin.ctimensec = buf->st_ctim.tv_nsec;
-    }
-
-  vin[0].iov_base = &sin;
-  vin[0].iov_len  = sizeof(sin);
-
-  vout[0].iov_base = &aout;
-  vout[0].iov_len  = sizeof(aout);
-
-  return fuse_request(conn, &req, vin, 1, vout, 1);
+  return fuse_setattr(conn, fp->nodeid, &fp->fh, buf, flags);
 }
 
 /****************************************************************************
@@ -1416,7 +1764,6 @@ static int fuse_opendir(FAR struct inode *mountpt, FAR const char *relpath,
 {
   FAR struct fuse_conn_s *conn = mountpt->i_private;
   FAR struct fuse_dir_s *fdir;
-  struct fuse_entry_out entry;
   struct fuse_open_out oout;
   struct fuse_open_in oin;
   struct fuse_req_s req;
@@ -1425,12 +1772,14 @@ static int fuse_opendir(FAR struct inode *mountpt, FAR const char *relpath,
   uint64_t nodeid;
   int ret;
 
-  if (relpath[0] == '\0' || (relpath[0] == '/' && relpath[1] == '\0'))
+  if (fuse_is_root(relpath))
     {
       nodeid = FUSE_ROOT_ID;
     }
   else
     {
+      struct fuse_entry_out entry;
+
       ret = fuse_lookup_path(conn, relpath, &entry, true);
       if (ret < 0)
         {
@@ -1448,7 +1797,6 @@ static int fuse_opendir(FAR struct inode *mountpt, FAR const char *relpath,
 
   memset(&req, 0, sizeof(req));
   memset(&oin, 0, sizeof(oin));
-  memset(&oout, 0, sizeof(oout));
 
   req.hin.opcode = FUSE_OPENDIR;
   req.hin.nodeid = nodeid;
@@ -1607,8 +1955,12 @@ static int fuse_bind(FAR struct inode *blkdriver, FAR const void *data,
       return -ENOMEM;
     }
 
-  spin_lock_init(&conn->lock);
+  nxsem_init(&conn->initdone, 0, 0);
+  conn->initerror = -EINPROGRESS;
   conn->max_write = FUSE_MAX_WRITE_BUFFER;
+
+  spin_lock_init(&conn->polllock);
+  list_initialize(&conn->polls);
 
 #ifdef CONFIG_FS_FUSE_DEV
   ret = fuse_dev_connect(conn, data);
@@ -1616,19 +1968,23 @@ static int fuse_bind(FAR struct inode *blkdriver, FAR const void *data,
 
   if (ret < 0)
     {
-      fs_heap_free(conn);
-      return ret;
+      goto err;
     }
 
-  /* The FUSE_INIT handshake is deferred to the first request (see
-   * fuse_request) so that mount() does not block while a single-threaded
-   * server is still starting its read loop.
-   */
+  ret = fuse_init(conn);
+  if (ret < 0)
+    {
+      conn->transport->destroy(conn);
+      goto err;
+    }
 
-  nxmutex_init(&conn->initlock);
   *handle = conn;
-
   return 0;
+
+err:
+  nxsem_destroy(&conn->initdone);
+  fs_heap_free(conn);
+  return ret;
 }
 
 /****************************************************************************
@@ -1639,12 +1995,23 @@ static int fuse_unbind(FAR void *handle, FAR struct inode **blkdriver,
                        unsigned int flags)
 {
   FAR struct fuse_conn_s *conn = handle;
-  struct fuse_req_s req;
+  irqstate_t irqflags;
+
+  irqflags = spin_lock_irqsave(&conn->polllock);
+  if (!list_is_empty(&conn->polls))
+    {
+      spin_unlock_irqrestore(&conn->polllock, irqflags);
+      return -EBUSY;
+    }
+
+  spin_unlock_irqrestore(&conn->polllock, irqflags);
 
   /* Send FUSE_DESTROY only if the connection completed its handshake */
 
-  if (atomic_read(&conn->initialized))
+  if (conn->initerror >= 0)
     {
+      struct fuse_req_s req;
+
       memset(&req, 0, sizeof(req));
 
       req.hin.opcode = FUSE_DESTROY;
@@ -1653,8 +2020,8 @@ static int fuse_unbind(FAR void *handle, FAR struct inode **blkdriver,
       fuse_request(conn, &req, NULL, 0, NULL, 0);
     }
 
-  nxmutex_destroy(&conn->initlock);
   conn->transport->destroy(conn);
+  nxsem_destroy(&conn->initdone);
   fs_heap_free(conn);
 
   return 0;
@@ -1673,7 +2040,6 @@ static int fuse_statfs(FAR struct inode *mountpt, FAR struct statfs *buf)
   int ret;
 
   memset(&req, 0, sizeof(req));
-  memset(&sout, 0, sizeof(sout));
 
   req.hin.opcode = FUSE_STATFS;
   req.hin.nodeid = FUSE_ROOT_ID;
@@ -1708,8 +2074,6 @@ static int fuse_statfs(FAR struct inode *mountpt, FAR struct statfs *buf)
 static int fuse_unlink(FAR struct inode *mountpt, FAR const char *relpath)
 {
   FAR struct fuse_conn_s *conn = mountpt->i_private;
-  struct fuse_req_s req;
-  struct iovec vin[1];
   FAR const char *name;
   uint64_t parent;
   int ret;
@@ -1720,15 +2084,7 @@ static int fuse_unlink(FAR struct inode *mountpt, FAR const char *relpath)
       return ret;
     }
 
-  memset(&req, 0, sizeof(req));
-
-  req.hin.opcode = FUSE_UNLINK;
-  req.hin.nodeid = parent;
-
-  vin[0].iov_base = (FAR void *)name;
-  vin[0].iov_len  = strlen(name) + 1;
-
-  return fuse_request(conn, &req, vin, 1, NULL, 0);
+  return fuse_unlink_node(conn, parent, name);
 }
 
 /****************************************************************************
@@ -1756,7 +2112,6 @@ static int fuse_mkdir(FAR struct inode *mountpt, FAR const char *relpath,
 
   memset(&req, 0, sizeof(req));
   memset(&min, 0, sizeof(min));
-  memset(&eout, 0, sizeof(eout));
 
   req.hin.opcode = FUSE_MKDIR;
   req.hin.nodeid = parent;
@@ -1883,11 +2238,6 @@ static int fuse_chstat(FAR struct inode *mountpt, FAR const char *relpath,
 {
   FAR struct fuse_conn_s *conn = mountpt->i_private;
   struct fuse_entry_out entry;
-  struct fuse_setattr_in sin;
-  struct fuse_attr_out aout;
-  struct fuse_req_s req;
-  struct iovec vout[1];
-  struct iovec vin[1];
   int ret;
 
   ret = fuse_lookup_path(conn, relpath, &entry, true);
@@ -1896,65 +2246,7 @@ static int fuse_chstat(FAR struct inode *mountpt, FAR const char *relpath,
       return ret;
     }
 
-  memset(&req, 0, sizeof(req));
-  memset(&sin, 0, sizeof(sin));
-  memset(&aout, 0, sizeof(aout));
-
-  req.hin.opcode = FUSE_SETATTR;
-  req.hin.nodeid = entry.nodeid;
-
-  if (flags & CH_STAT_MODE)
-    {
-      sin.valid |= FATTR_MODE;
-      sin.mode   = buf->st_mode;
-    }
-
-  if (flags & CH_STAT_UID)
-    {
-      sin.valid |= FATTR_UID;
-      sin.uid    = buf->st_uid;
-    }
-
-  if (flags & CH_STAT_GID)
-    {
-      sin.valid |= FATTR_GID;
-      sin.gid    = buf->st_gid;
-    }
-
-  if (flags & CH_STAT_SIZE)
-    {
-      sin.valid |= FATTR_SIZE;
-      sin.size   = buf->st_size;
-    }
-
-  if (flags & CH_STAT_ATIME)
-    {
-      sin.valid    |= FATTR_ATIME;
-      sin.atime     = buf->st_atim.tv_sec;
-      sin.atimensec = buf->st_atim.tv_nsec;
-    }
-
-  if (flags & CH_STAT_MTIME)
-    {
-      sin.valid    |= FATTR_MTIME;
-      sin.mtime     = buf->st_mtim.tv_sec;
-      sin.mtimensec = buf->st_mtim.tv_nsec;
-    }
-
-  if (flags & CH_STAT_CTIME)
-    {
-      sin.valid    |= FATTR_CTIME;
-      sin.ctime     = buf->st_ctim.tv_sec;
-      sin.ctimensec = buf->st_ctim.tv_nsec;
-    }
-
-  vin[0].iov_base = &sin;
-  vin[0].iov_len  = sizeof(sin);
-
-  vout[0].iov_base = &aout;
-  vout[0].iov_len  = sizeof(aout);
-
-  return fuse_request(conn, &req, vin, 1, vout, 1);
+  return fuse_setattr(conn, entry.nodeid, NULL, buf, flags);
 }
 
 /****************************************************************************
@@ -2050,7 +2342,6 @@ static int fuse_symlink(FAR struct inode *mountpt, FAR const char *relpath1,
     }
 
   memset(&req, 0, sizeof(req));
-  memset(&entry, 0, sizeof(entry));
 
   req.hin.opcode = FUSE_SYMLINK;
   req.hin.nodeid = parent;
@@ -2122,78 +2413,146 @@ static int fuse_lstat(FAR struct inode *mountpt, FAR const char *relpath,
  ****************************************************************************/
 
 /****************************************************************************
- * Name: fuse_request
+ * Name: fuse_abort
  ****************************************************************************/
 
-int fuse_request(FAR struct fuse_conn_s *conn, FAR struct fuse_req_s *req,
-                 FAR const struct iovec *vin, size_t vin_cnt,
-                 FAR const struct iovec *vout, size_t vout_cnt)
+void fuse_abort(FAR struct fuse_conn_s *conn)
 {
-  irqstate_t flags;
-  size_t i;
-  int ret;
+  irqstate_t flags = spin_lock_irqsave_nopreempt(&conn->polllock);
+  FAR struct fuse_poll_s *poll;
 
-  /* Lazily perform the FUSE_INIT handshake on the first non-INIT request so
-   * that mount() does not block while a single-threaded server is still
-   * starting its read loop.
-   */
-
-  if (req->hin.opcode != FUSE_INIT &&
-      !atomic_read_acquire(&conn->initialized))
+  list_for_every_entry(&conn->polls, poll, struct fuse_poll_s, node)
     {
-      nxmutex_lock(&conn->initlock);
-      if (!atomic_read(&conn->initialized))
+      poll_notify(&poll->fds, 1, POLLERR | POLLHUP);
+    }
+
+  spin_unlock_irqrestore_nopreempt(&conn->polllock, flags);
+}
+
+/****************************************************************************
+ * Name: fuse_notify
+ ****************************************************************************/
+
+int fuse_notify(FAR struct fuse_conn_s *conn,
+                FAR const struct fuse_out_header *hout,
+                FAR struct uio *uio)
+{
+  struct fuse_notify_inval_inode_out inode;
+  struct fuse_notify_inval_entry_out entry;
+  struct fuse_notify_prune_out prune;
+  struct fuse_notify_store_out store;
+  struct fuse_notify_delete_out del;
+
+  if (conn->initerror < 0)
+    {
+      return conn->initerror;
+    }
+
+  switch (hout->error)
+    {
+      case FUSE_NOTIFY_POLL:
         {
-          ret = fuse_init(conn);
-          if (ret < 0)
+          struct fuse_notify_poll_wakeup_out wakeup;
+
+          if (hout->len != sizeof(*hout) + sizeof(wakeup))
             {
-              nxmutex_unlock(&conn->initlock);
-              return ret;
+              return -EINVAL;
             }
 
-          /* Publish the fields negotiated by fuse_init before the flag:
-           * the release store pairs with the acquire load in the unlocked
-           * fast path above.
-           */
-
-          atomic_set_release(&conn->initialized, 1);
+          uio_copyto(uio, 0, &wakeup, sizeof(wakeup));
+          uio_advance(uio, sizeof(wakeup));
+          fuse_poll_wakeup(conn, wakeup.kh);
+          return 0;
         }
 
-      nxmutex_unlock(&conn->initlock);
+      case FUSE_NOTIFY_INVAL_INODE:
+        if (hout->len != sizeof(*hout) + sizeof(inode))
+          {
+            return -EINVAL;
+          }
+
+        uio_copyto(uio, 0, &inode, sizeof(inode));
+        uio_advance(uio, sizeof(inode));
+        return 0;
+
+      case FUSE_NOTIFY_INVAL_ENTRY:
+        if (hout->len < sizeof(*hout) + sizeof(entry))
+          {
+            return -EINVAL;
+          }
+
+        uio_copyto(uio, 0, &entry, sizeof(entry));
+        uio_advance(uio, sizeof(entry));
+
+        if (hout->len != sizeof(*hout) + sizeof(entry) + entry.namelen + 1)
+          {
+            return -EINVAL;
+          }
+
+        uio_advance(uio, entry.namelen + 1);
+        return 0;
+
+      case FUSE_NOTIFY_DELETE:
+        if (hout->len < sizeof(*hout) + sizeof(del))
+          {
+            return -EINVAL;
+          }
+
+        uio_copyto(uio, 0, &del, sizeof(del));
+        uio_advance(uio, sizeof(del));
+
+        if (hout->len != sizeof(*hout) + sizeof(del) + del.namelen + 1)
+          {
+            return -EINVAL;
+          }
+
+        uio_advance(uio, del.namelen + 1);
+        return 0;
+
+      case FUSE_NOTIFY_STORE:
+        if (hout->len < sizeof(*hout) + sizeof(store))
+          {
+            return -EINVAL;
+          }
+
+        uio_copyto(uio, 0, &store, sizeof(store));
+        uio_advance(uio, sizeof(store));
+
+        if (hout->len != sizeof(*hout) + sizeof(store) + store.size)
+          {
+            return -EINVAL;
+          }
+
+        uio_advance(uio, store.size);
+        return 0;
+
+      case FUSE_NOTIFY_INC_EPOCH:
+        if (hout->len != sizeof(*hout))
+          {
+            return -EINVAL;
+          }
+
+        return 0;
+
+      case FUSE_NOTIFY_PRUNE:
+        if (hout->len < sizeof(*hout) + sizeof(prune))
+          {
+            return -EINVAL;
+          }
+
+        uio_copyto(uio, 0, &prune, sizeof(prune));
+        uio_advance(uio, sizeof(prune));
+
+        if (hout->len != sizeof(*hout) + sizeof(prune) +
+                         sizeof(uint64_t) * prune.count)
+          {
+            return -EINVAL;
+          }
+
+        uio_advance(uio, sizeof(uint64_t) * prune.count);
+        return 0;
+
+      default:
+        return -ENOTSUP;
     }
-
-  /* The total request length is the header plus all request arguments */
-
-  req->hin.len = sizeof(req->hin);
-  for (i = 0; i < vin_cnt; i++)
-    {
-      req->hin.len += vin[i].iov_len;
-    }
-
-  flags = spin_lock_irqsave(&conn->lock);
-  req->hin.unique = ++conn->unique;
-  spin_unlock_irqrestore(&conn->lock, flags);
-
-  req->hin.uid = geteuid();
-  req->hin.gid = getegid();
-  req->hin.pid = getpid();
-
-  req->vin      = vin;
-  req->vin_cnt  = vin_cnt;
-  req->vout     = vout;
-  req->vout_cnt = vout_cnt;
-
-  /* Submit through the transport and wait for the reply.  The completion
-   * path posts req->wait.
-   */
-
-  nxsem_init(&req->wait, 0, 0);
-  ret = conn->transport->request(conn, req);
-  if (ret >= 0)
-    {
-      nxsem_wait_uninterruptible(&req->wait);
-    }
-
-  nxsem_destroy(&req->wait);
-  return ret < 0 ? ret : req->hout.error;
 }
