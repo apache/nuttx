@@ -38,9 +38,10 @@
 
 /* General ioctl definitions ************************************************/
 
-/* Each NuttX ioctl commands are uint16_t's consisting of an 8-bit type
- * identifier and an 8-bit command number.  All command type identifiers are
- * defined below:
+/* A NuttX ioctl command is an int.  The commands defined here use 16 bits:
+ * an 8-bit type identifier and an 8-bit command number.  All command type
+ * identifiers are defined below.  See _IOC_CMD() for the commands that also
+ * hold the direction and the size of their argument.
  */
 
 #define _TIOCBASE       (0x0100) /* Terminal I/O ioctl commands */
@@ -138,6 +139,55 @@
 #define _IOC_NR(cmd)    ((cmd) & _IOC_MASK)
 
 #define _IOC(type,nr)   ((type)|(nr))
+
+/* A command made by _IOC_CMD() also holds the direction and the size of its
+ * argument, above the 16 bits where all the commands of _IOC() are:
+ *
+ *   Bit  31     Zero, so that the command is a positive int
+ *   Bits 30-29  The direction, as the caller sees it: _IOC_NONE, _IOC_READ
+ *               (the driver writes the argument), _IOC_WRITE (the driver
+ *               reads the argument), or both
+ *   Bits 28-16  The size of the argument in bytes, _IOC_SIZEMASK at most
+ *   Bits 15-8   The type, a character
+ *   Bits  7-0   The number
+ *
+ * A command without a direction holds 1 in the size field.  So each of
+ * these commands has a bit above bit 15 set, and differs from all the
+ * commands of _IOC().  _IOC_TYPE() keeps these upper bits, so the
+ * _xxxVALID() checks below are false for these commands.  _IOC_DIR() and
+ * _IOC_SIZE() give 0 for a command of _IOC() and for a command without a
+ * direction.  These commands need an int of 32 bits.
+ */
+
+#define _IOC_NONE       0u
+#define _IOC_WRITE      1u
+#define _IOC_READ       2u
+
+#define _IOC_SIZESHIFT  16
+#define _IOC_SIZEBITS   13
+#define _IOC_SIZEMASK   ((1ul << _IOC_SIZEBITS) - 1)
+#define _IOC_DIRSHIFT   29
+#define _IOC_DIRMASK    3ul
+
+#define _IOC_DIR(cmd)   (((unsigned long)(cmd) >> _IOC_DIRSHIFT) & \
+                         _IOC_DIRMASK)
+#define _IOC_SIZE(cmd)  (_IOC_DIR(cmd) != _IOC_NONE ? \
+                         ((unsigned long)(cmd) >> _IOC_SIZESHIFT) & \
+                         _IOC_SIZEMASK : 0ul)
+
+#define _IOC_CMD(dir,type,nr,size) \
+  ((int)(((unsigned long)(dir) << _IOC_DIRSHIFT) | \
+         ((((dir) != _IOC_NONE ? (unsigned long)(size) : 1ul) & \
+           _IOC_SIZEMASK) << _IOC_SIZESHIFT) | \
+         (((unsigned long)(type) & 0xff) << 8) | \
+         ((unsigned long)(nr) & _IOC_MASK)))
+
+/* Give the size of the type t.  A type larger than _IOC_SIZEMASK bytes
+ * stops the compilation, because the size field cannot hold its size.
+ */
+
+#define _IOC_TYPECHECK(t) \
+  sizeof(char[sizeof(t) <= _IOC_SIZEMASK ? (int)sizeof(t) : -1])
 
 /* Terminal I/O ioctl commands **********************************************/
 

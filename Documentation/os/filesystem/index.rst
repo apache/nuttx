@@ -230,6 +230,16 @@ belonging to a unified interface:
   :retval OK (0): Success.
   :retval < 0: Error.
 
+  The commands of ``include/nuttx/fs/ioctl.h`` use 16 bits: a type and a
+  number. Commands made by ``_IOR()``, ``_IOW()`` and ``_IOWR()`` from
+  ``<sys/ioctl.h>`` (or by ``_IOC_CMD()``) also hold the direction and the
+  size of the argument, above these 16 bits, so they do not collide with the
+  16-bit commands. The size is 8191 bytes at most: a larger type stops the
+  compilation. A driver gets the two values with ``_IOC_DIR()`` and
+  ``_IOC_SIZE()``, which give 0 for a 16-bit command. ``_IO()`` is the same
+  as ``_IOC()``: its type is a command base, for example ``_FIOCBASE``. The VFS does not use the two values to
+  copy the argument, so the driver must check the argument itself.
+
 .. c:function:: int mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
 
   Underlying implementation of ``mmap()``. ``mmap()`` creates a new mapping
