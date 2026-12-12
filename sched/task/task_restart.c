@@ -80,7 +80,12 @@ static int restart_handler(FAR void *cookie)
       atomic_and(&tcb->shared_flags, ~TCB_FLAG_CPU_LOCKED);
     }
 
-  nxsched_remove_readytorun(tcb);
+  /* Switch to the next task if the running task was removed */
+
+  if (nxsched_remove_readytorun(tcb))
+    {
+      up_switch_context(this_task(), tcb);
+    }
 
   leave_critical_section(flags);
 
