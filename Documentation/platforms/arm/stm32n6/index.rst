@@ -27,8 +27,10 @@ Peripheral  Support  Notes
 ==========  =======  ===============================================
 Cache       Yes      L1 I- and D-cache.
 DCMIPP      Yes      Pipe1 with the CSI-2 host as a V4L2 capture
-                     interface: raw Bayer to RGB565 with scaling,
-                     automatic exposure and white balance.
+                     interface for MIPI CSI-2 sensors: raw Bayer or
+                     monochrome to RGB565 or 8-bit grey with scaling,
+                     automatic exposure and white balance.  Optional
+                     pipe2 as a second capture device (RGB24/BGR24).
 GPIO        Yes
 I2C         Yes      I2C1-4 through the common I2C v2 driver.
 LTDC        Yes      Common LTDC driver (v2 register layout), RGB565,

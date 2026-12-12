@@ -173,10 +173,10 @@ menu "DCMIPP Configuration"
 config STM32_DCMIPP_AE
 	bool "Automatic exposure"
 	default y
-	select SCHED_LPWORK
 	---help---
-		Adjust the sensor exposure time, then the gain, from the pipe1
-		statistics towards a target mean luminance.
+		Adjust the sensor exposure time, then the analogue gain, then
+		the digital gain, from the pipe1 statistics towards a target
+		mean luminance.
 
 config STM32_DCMIPP_AE_TARGET
 	int "Target mean luminance"
@@ -190,7 +190,6 @@ config STM32_DCMIPP_AE_TARGET
 config STM32_DCMIPP_AWB
 	bool "Automatic white balance"
 	default y
-	select SCHED_LPWORK
 	---help---
 		Grey world white balance: adjust the red and blue gains of the
 		pipe1 exposure block until the R, G and B means are equal.
@@ -203,6 +202,41 @@ config STM32_DCMIPP_ISP_INTERVAL
 	---help---
 		Frames ignored after each exposure or white balance update; it
 		must cover the sensor latency.
+
+config STM32_DCMIPP_PIPE1_CPU
+	bool "Pipe1 frames read by the CPU"
+	default y
+	---help---
+		Invalidate a pipe1 buffer in the data cache each time it is given
+		and when its frame is complete, for the CPU to read the frames.
+		Disable it when the frames only go to another bus master, such as
+		the NPU or the video encoder: a buffer is then invalidated only
+		the first time it is given, and an application that reads a frame
+		with the CPU has to invalidate it first.
+
+config STM32_DCMIPP_PIPE2
+	bool "Pipe2 capture device"
+	default n
+	---help---
+		Register pipe2 as a second V4L2 capture device.  It scales the
+		frames of the sensor, as pipe1 sees them after the ISP, to any
+		smaller size as 24-bit RGB (V4L2_PIX_FMT_RGB24 or BGR24) or, from
+		a monochrome sensor, 8-bit grey, e.g. for a neural network, while
+		pipe1 gives the video.  It only has frames while the pipe1 device
+		streams, at the same rate.
+
+config STM32_DCMIPP_PIPE2_DEVPATH
+	string "Pipe2 capture device path"
+	default "/dev/video2"
+	depends on STM32_DCMIPP_PIPE2
+
+config STM32_DCMIPP_PIPE2_CPU
+	bool "Pipe2 frames read by the CPU"
+	default n
+	depends on STM32_DCMIPP_PIPE2
+	---help---
+		As STM32_DCMIPP_PIPE1_CPU, for pipe2.  Off by default: its frames
+		usually go to the NPU or the video encoder.
 
 endmenu # DCMIPP Configuration
 
