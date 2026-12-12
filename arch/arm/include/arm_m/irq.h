@@ -308,7 +308,7 @@ struct xcptcontext
 
 /* Get/set the PRIMASK register */
 
-static always_inline_function uint8_t getprimask(void)
+static __nx_always_inline_function uint8_t getprimask(void)
 {
   uint32_t primask;
   __asm__ __volatile__
@@ -321,7 +321,7 @@ static always_inline_function uint8_t getprimask(void)
   return (uint8_t)primask;
 }
 
-static always_inline_function void setprimask(uint32_t primask)
+static __nx_always_inline_function void setprimask(uint32_t primask)
 {
   __asm__ __volatile__
     (
@@ -331,12 +331,12 @@ static always_inline_function void setprimask(uint32_t primask)
       : "memory");
 }
 
-static always_inline_function void cpsie(void)
+static __nx_always_inline_function void cpsie(void)
 {
   __asm__ __volatile__ ("\tcpsie  i\n");
 }
 
-static always_inline_function void cpsid(void)
+static __nx_always_inline_function void cpsid(void)
 {
   __asm__ __volatile__ ("\tcpsid  i\n");
 }
@@ -347,7 +347,7 @@ static always_inline_function void cpsid(void)
  * lower priority level as the BASEPRI value.
  */
 
-static always_inline_function uint8_t getbasepri(void)
+static __nx_always_inline_function uint8_t getbasepri(void)
 {
   uint32_t basepri;
 
@@ -361,7 +361,7 @@ static always_inline_function uint8_t getbasepri(void)
   return (uint8_t)basepri;
 }
 
-static always_inline_function void setbasepri(uint32_t basepri)
+static __nx_always_inline_function void setbasepri(uint32_t basepri)
 {
   __asm__ __volatile__
     (
@@ -378,7 +378,7 @@ static always_inline_function void setbasepri(uint32_t basepri)
  * 837070 Workaround may be required if we are raising the priority.
  */
 
-static always_inline_function void raisebasepri(uint32_t basepri)
+static __nx_always_inline_function void raisebasepri(uint32_t basepri)
 {
   register uint32_t primask;
 
@@ -471,7 +471,7 @@ static inline_function void up_irq_disable(void)
 
 /* Save the current primask state & disable IRQs */
 
-static always_inline_function irqstate_t up_irq_save(void)
+static __nx_always_inline_function irqstate_t up_irq_save(void)
 {
   /* Probably raising priority */
 
@@ -482,7 +482,7 @@ static always_inline_function irqstate_t up_irq_save(void)
 
 /* Enable IRQs */
 
-static always_inline_function void up_irq_enable(void)
+static __nx_always_inline_function void up_irq_enable(void)
 {
   /* In this case, we are always retaining or lowering the priority value */
 
@@ -492,7 +492,7 @@ static always_inline_function void up_irq_enable(void)
 
 /* Restore saved primask state */
 
-static always_inline_function
+static __nx_always_inline_function
 void up_irq_restore(irqstate_t flags)
 {
   /* In this case, we are always retaining or lowering the priority value */
@@ -503,7 +503,7 @@ void up_irq_restore(irqstate_t flags)
 
 /* Get/set IPSR */
 
-static always_inline_function uint32_t getipsr(void)
+static __nx_always_inline_function uint32_t getipsr(void)
 {
   uint32_t ipsr;
   __asm__ __volatile__
@@ -518,7 +518,7 @@ static always_inline_function uint32_t getipsr(void)
 
 /* Get/set FAULTMASK */
 
-static always_inline_function uint32_t getfaultmask(void)
+static __nx_always_inline_function uint32_t getfaultmask(void)
 {
   uint32_t faultmask;
   __asm__ __volatile__
@@ -531,7 +531,7 @@ static always_inline_function uint32_t getfaultmask(void)
   return faultmask;
 }
 
-static always_inline_function void setfaultmask(uint32_t faultmask)
+static __nx_always_inline_function void setfaultmask(uint32_t faultmask)
 {
   __asm__ __volatile__
     (
@@ -543,7 +543,7 @@ static always_inline_function void setfaultmask(uint32_t faultmask)
 
 /* Get/set CONTROL */
 
-static always_inline_function uint32_t getcontrol(void)
+static __nx_always_inline_function uint32_t getcontrol(void)
 {
   uint32_t control;
   __asm__ __volatile__
@@ -556,7 +556,7 @@ static always_inline_function uint32_t getcontrol(void)
   return control;
 }
 
-static always_inline_function void setcontrol(uint32_t control)
+static __nx_always_inline_function void setcontrol(uint32_t control)
 {
   __asm__ __volatile__
     (
@@ -566,7 +566,7 @@ static always_inline_function void setcontrol(uint32_t control)
       : "memory");
 }
 
-static always_inline_function uint32_t getpsp(void)
+static __nx_always_inline_function uint32_t getpsp(void)
 {
   uint32_t psp;
 
@@ -607,7 +607,7 @@ static inline_function uint32_t up_getpc(void)
   return pc;
 }
 
-static always_inline_function uint32_t up_getsp(void)
+static __nx_always_inline_function uint32_t up_getsp(void)
 {
   uint32_t sp;
 
@@ -620,13 +620,13 @@ static always_inline_function uint32_t up_getsp(void)
   return sp;
 }
 
-static always_inline_function uintptr_t up_getusrsp(void *regs)
+static __nx_always_inline_function uintptr_t up_getusrsp(void *regs)
 {
   uint32_t *ptr = (uint32_t *)regs;
   return ptr[REG_SP];
 }
 
-static always_inline_function bool up_interrupt_context(void)
+static __nx_always_inline_function bool up_interrupt_context(void)
 {
   return getipsr() != 0;
 }

@@ -268,7 +268,7 @@ struct jump_entry_s
       {                                                      \
         __branch = up_static_branch_jump(&(x)->key, true);   \
       }                                                      \
-    predict_true(__branch);                                  \
+    __nx_predict_true(__branch);                             \
   })
 
 #define static_branch_unlikely(x)                            \
@@ -314,7 +314,7 @@ void static_key_disable(FAR struct static_key_s *key);
   predict_false(static_key_enabled(&(x)->key))
 
 #define static_branch_likely(x) \
-  predict_true(static_key_enabled(&(x)->key))
+  __nx_predict_true(static_key_enabled(&(x)->key))
 
 /****************************************************************************
  * Public Function Prototypes (fallback path)

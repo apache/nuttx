@@ -145,9 +145,9 @@
 #  define SMP_RMB() UP_RMB()
 #  define SMP_WMB() UP_WMB()
 #else	/* !CONFIG_SMP */
-#  define SMP_MB()  memory_barrier()
-#  define SMP_RMB() memory_barrier()
-#  define SMP_WMB() memory_barrier()
+#  define SMP_MB()  __nx_memory_barrier()
+#  define SMP_RMB() __nx_memory_barrier()
+#  define SMP_WMB() __nx_memory_barrier()
 #endif
 
 /****************************************************************************

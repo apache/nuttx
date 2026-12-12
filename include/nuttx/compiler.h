@@ -341,12 +341,12 @@
 
 /* Branch prediction */
 
-#  define predict_true(x)  __builtin_expect(!!(x), 1)
+#  define __nx_predict_true(x) __builtin_expect(!!(x), 1)
 #  define predict_false(x) __builtin_expect(!!(x), 0)
 
 /* `x` can be evaluated at compile time */
 
-#  define is_constexpr(x) __builtin_constant_p(x)
+#  define __nx_is_constexpr(x) __builtin_constant_p(x)
 
 /* Check if two types are compatible at compile time */
 
@@ -364,18 +364,18 @@
  */
 
 #  if defined(__clang__)
-#    define compiler_assume(x) __builtin_assume(x)
+#    define __nx_compiler_assume(x) __builtin_assume(x)
 #  elif __GNUC__ >= 13 /* The assume(x) is supported since GCC 13. */
-#    define compiler_assume(x) __attribute__((assume(x)))
+#    define __nx_compiler_assume(x) __attribute__((assume(x)))
 #  elif defined(__has_builtin)
 #    if __has_builtin(__builtin_unreachable)
-#      define compiler_assume(x) \
+#      define __nx_compiler_assume(x) \
        do { if (!(x)) { __builtin_unreachable(); } } while(0)
 #    else
-#      define compiler_assume(x)
+#      define __nx_compiler_assume(x)
 #    endif
 #  else
-#    define compiler_assume(x) \
+#    define __nx_compiler_assume(x) \
      do { if (!(x)) { __builtin_unreachable(); } } while(0)
 #  endif
 
@@ -421,10 +421,10 @@
  */
 
 #  ifdef CONFIG_DEBUG_NOOPT
-#    define always_inline_function inline
+#    define __nx_always_inline_function inline
 #    define inline_function inline
 #  else
-#    define always_inline_function __attribute__((always_inline,no_instrument_function)) inline
+#    define __nx_always_inline_function __attribute__((always_inline,no_instrument_function)) inline
 #    define inline_function __attribute__((always_inline)) inline
 #  endif
 
@@ -479,7 +479,7 @@
 
 #  if defined(__has_attribute)
 #    if __has_attribute(no_stack_protector)
-#      define nostackprotect_function __attribute__((no_stack_protector))
+#      define __nx_nostackprotect_function __attribute__((no_stack_protector))
 #    endif
 #  endif
 
@@ -488,11 +488,11 @@
  * simply disable the entire optimization pass for the required function.
  */
 
-#  ifndef nostackprotect_function
+#  ifndef __nx_nostackprotect_function
 #    if defined(__clang__)
-#      define nostackprotect_function __attribute__((optnone))
+#      define __nx_nostackprotect_function __attribute__((optnone))
 #    else
-#      define nostackprotect_function __attribute__((__optimize__("-fno-stack-protector")))
+#      define __nx_nostackprotect_function __attribute__((__optimize__("-fno-stack-protector")))
 #    endif
 #  endif
 
@@ -781,7 +781,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()  __asm__ __volatile__ ("" : : : "memory")
+#  define __nx_memory_barrier()  __asm__ __volatile__ ("" : : : "memory")
 
 /* Atomic functions. */
 
@@ -856,10 +856,10 @@
 #  define noreturn_function
 #  define pure_function
 #  define const_function
-#  define predict_true(x) (x)
+#  define __nx_predict_true(x) (x)
 #  define predict_false(x) (x)
-#  define is_constexpr(x)  (0)
-#  define compiler_assume(x)
+#  define __nx_is_constexpr(x)  (0)
+#  define __nx_compiler_assume(x)
 #  define locate_code(n)
 #  define aligned_data(n)
 #  define locate_data(n)
@@ -876,7 +876,7 @@
 
 /* SDCC does not support forced inlining. */
 
-#  define always_inline_function
+#  define __nx_always_inline_function
 #  define inline_function inline
 #  define noinline_function
 #  define noinstrument_function
@@ -884,7 +884,7 @@
 #  define nooptimiziation_function
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 
@@ -989,7 +989,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()
+#  define __nx_memory_barrier()
 
 /* Zilog-specific definitions ***********************************************/
 
@@ -1035,17 +1035,17 @@
 #  define noreturn_function
 #  define pure_function
 #  define const_function
-#  define predict_true(x) (x)
+#  define __nx_predict_true(x) (x)
 #  define predict_false(x) (x)
-#  define is_constexpr(x)  (0)
-#  define compiler_assume(x)
+#  define __nx_is_constexpr(x)  (0)
+#  define __nx_compiler_assume(x)
 #  define aligned_data(n)
 #  define locate_code(n)
 #  define locate_data(n)
 #  define begin_packed_struct
 #  define end_packed_struct
 #  define naked_function
-#  define always_inline_function
+#  define __nx_always_inline_function
 #  define inline_function inline
 #  define noinline_function
 #  define noinstrument_function
@@ -1053,7 +1053,7 @@
 #  define nooptimiziation_function
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 #  define visibility_hidden
@@ -1156,7 +1156,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()
+#  define __nx_memory_barrier()
 
 /* ICCARM-specific definitions **********************************************/
 
@@ -1170,10 +1170,10 @@
 #  define farcall_function
 #  define pure_function
 #  define const_function
-#  define predict_true(x) (x)
+#  define __nx_predict_true(x) (x)
 #  define predict_false(x) (x)
-#  define is_constexpr(x) __builtin_constant_p(x)
-#  define compiler_assume(x)
+#  define __nx_is_constexpr(x) __builtin_constant_p(x)
+#  define __nx_compiler_assume(x)
 #  define locate_code(n)
 #  define aligned_data(n)
 #  define locate_data(n)
@@ -1181,7 +1181,7 @@
 #  define end_packed_struct
 #  define reentrant_function
 #  define naked_function
-#  define always_inline_function
+#  define __nx_always_inline_function
 #  define inline_function inline
 #  define noinline_function
 #  define noinstrument_function
@@ -1189,7 +1189,7 @@
 #  define nooptimiziation_function
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 #  define visibility_hidden
@@ -1253,7 +1253,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()
+#  define __nx_memory_barrier()
 
 /* MSVC(Microsoft Visual C++)-specific definitions **************************/
 
@@ -1285,10 +1285,10 @@
 #  define farcall_function
 #  define pure_function
 #  define const_function
-#  define predict_true(x) (x)
+#  define __nx_predict_true(x) (x)
 #  define predict_false(x) (x)
-#  define is_constexpr(x)  (0)
-#  define compiler_assume(x) __assume(x)
+#  define __nx_is_constexpr(x)  (0)
+#  define __nx_compiler_assume(x) __assume(x)
 #  define aligned_data(n)
 #  define locate_code(n)
 #  define locate_data(n)
@@ -1296,7 +1296,7 @@
 #  define end_packed_struct __pragma(pack(pop))
 #  define reentrant_function
 #  define naked_function
-#  define always_inline_function
+#  define __nx_always_inline_function
 #  define inline_function __forceinline
 #  define noinline_function
 #  define noinstrument_function
@@ -1304,7 +1304,7 @@
 #  define nooptimiziation_function
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 #  define visibility_hidden
@@ -1357,7 +1357,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()
+#  define __nx_memory_barrier()
 
 /* long double is suppose to be same as double on MSVC. */
 
@@ -1444,10 +1444,10 @@
 #  define farcall_function              __attribute__((long_call))
 #  define pure_function
 #  define const_function
-#  define predict_true(x)               (_Pragma("assume_if true") (x) _Pragma("assume_if restore"))
+#  define __nx_predict_true(x)          (_Pragma("assume_if true") (x) _Pragma("assume_if restore"))
 #  define predict_false(x)              (_Pragma("assume_if false") (x) _Pragma("assume_if restore"))
-#  define is_constexpr(x)               __builtin_constant_p(x)
-#  define compiler_assume(x)
+#  define __nx_is_constexpr(x)          __builtin_constant_p(x)
+#  define __nx_compiler_assume(x)
 #  define aligned_data(n)               __attribute__((aligned(n)))
 #  define locate_code(n)                __attribute__((section(n)))
 #  define locate_data(n)                __attribute__((section(n)))
@@ -1455,7 +1455,7 @@
 #  define end_packed_struct             __attribute__((packed))
 #  define reentrant_function
 #  define naked_function
-#  define always_inline_function        __attribute__((always_inline,no_instrument_function)) inline
+#  define __nx_always_inline_function   __attribute__((always_inline,no_instrument_function)) inline
 #  define inline_function               __attribute__((always_inline)) inline
 #  define noinline_function             __attribute__((noinline))
 #  define noinstrument_function
@@ -1463,7 +1463,7 @@
 #  define nooptimiziation_function      __attribute__((optimize(0)))
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 #  define visibility_hidden
@@ -1515,7 +1515,7 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()  __asm__ __volatile__ ("" : : : "memory")
+#  define __nx_memory_barrier()  __asm__ __volatile__ ("" : : : "memory")
 
 /* Atomic functions. */
 
@@ -1562,10 +1562,10 @@
 #  define farcall_function
 #  define pure_function
 #  define const_function
-#  define predict_true(x) (x)
+#  define __nx_predict_true(x) (x)
 #  define predict_false(x) (x)
-#  define is_constexpr(x)  (0)
-#  define compiler_assume(x)
+#  define __nx_is_constexpr(x)  (0)
+#  define __nx_compiler_assume(x)
 #  define aligned_data(n)
 #  define locate_code(n)
 #  define locate_data(n)
@@ -1573,7 +1573,7 @@
 #  define end_packed_struct
 #  define reentrant_function
 #  define naked_function
-#  define always_inline_function
+#  define __nx_always_inline_function
 #  define inline_function
 #  define noinline_function
 #  define noinstrument_function
@@ -1581,7 +1581,7 @@
 #  define nooptimiziation_function
 #  define nosanitize_address
 #  define nosanitize_undefined
-#  define nostackprotect_function
+#  define __nx_nostackprotect_function
 #  define constructor_fuction
 #  define destructor_function
 #  define visibility_hidden
@@ -1636,13 +1636,24 @@
 
 /* Memory barrier. */
 
-#  define memory_barrier()
+#  define __nx_memory_barrier()
 
 #endif
 
 #ifndef is_types_compatible
 #  define is_types_compatible(x, type) (0)
 #endif
+
+/* NuttX's own code uses the short names.  The public headers use the
+ * __nx_ names: NUTTX_NO_EXTENSIONS removes the short names (see below).
+ */
+
+#define always_inline_function  __nx_always_inline_function
+#define nostackprotect_function __nx_nostackprotect_function
+#define memory_barrier()        __nx_memory_barrier()
+#define is_constexpr(x)         __nx_is_constexpr(x)
+#define compiler_assume(x)      __nx_compiler_assume(x)
+#define predict_true(x)         __nx_predict_true(x)
 
 #ifdef CONFIG_DISABLE_FLOAT
 #  undef CONFIG_HAVE_FLOAT
