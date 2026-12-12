@@ -39,6 +39,10 @@
 #include "riscv_internal.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -74,6 +78,9 @@ int up_use_stack(struct tcb_s *tcb, void *stack, size_t stack_size)
 {
   uintptr_t top_of_stack;
   size_t size_of_stack;
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
+  size_t size_of_shadow;
+#endif
 
 #ifdef CONFIG_TLS_ALIGNED
   /* The allocated stack size must not exceed the maximum possible for the
@@ -105,6 +112,11 @@ int up_use_stack(struct tcb_s *tcb, void *stack, size_t stack_size)
   tcb->stack_alloc_ptr = stack;
   tcb->stack_base_ptr  = (void *)STACKFRAME_ALIGN_UP((uintptr_t)stack);
 
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
+  size_of_shadow = (stack_size >> 7) * CONFIG_ARCH_STACK_SPLIT_RATIO;
+  stack_size -= size_of_shadow;
+#endif
+
   top_of_stack = STACKFRAME_ALIGN_DOWN((uintptr_t)stack + stack_size);
   size_of_stack = top_of_stack - (uintptr_t)tcb->stack_base_ptr;
   tcb->adj_stack_size  = size_of_stack;
@@ -117,6 +129,12 @@ int up_use_stack(struct tcb_s *tcb, void *stack, size_t stack_size)
 
   riscv_stack_color(tcb->stack_base_ptr, tcb->adj_stack_size);
 #endif
+
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
+  tcb->shadow_base_ptr = top_of_stack;
+  tcb->shadow_top_ptr  = top_of_stack;
+  tcb->shadow_top_ptr += STACKFRAME_ALIGN_DOWN(size_of_shadow);
+#endif /* CONFIG_ARCH_HW_SHADOW_STACK */
 
   return OK;
 }

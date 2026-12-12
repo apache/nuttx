@@ -782,6 +782,26 @@ config ARCH_RV_ISA_ZICSR_ZIFENCEI
 		clang < 17 or GCC < 11.3.0, for which this is not possible or need
 		special treatment.
 
+config ARCH_RV_ISA_ZICFILP
+	bool
+	default n
+	---help---
+		Enable support for the RISC-V Zicfilp (Control Flow Integrity for Indirect Branches)
+		extension. This extension provides hardware support for control flow integrity
+		by implementing branch protection mechanisms. When enabled, the compiler will
+		generate code with control flow protection for indirect branches.
+
+config ARCH_RV_ISA_ZICFISS
+	bool
+	default n
+	select ARCH_HAVE_HW_SHADOWSTACK
+	---help---
+		Enable support for the RISC-V Zicfiss (Control Flow Integrity Shadow Stack)
+		extension. This extension provides hardware support for control flow integrity
+		by implementing shadow stack mechanisms to protect against return-oriented
+		programming (ROP) attacks. When enabled, the compiler will generate code
+		with shadow stack protection for function calls and returns.
+
 config ARCH_RV_EXPERIMENTAL_EXTENSIONS
 	string "LLVM RISC-V Experimental Extensions"
 	default ""

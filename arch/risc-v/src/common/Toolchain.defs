@@ -271,6 +271,14 @@ ifeq ($(CONFIG_RISCV_TOOLCHAIN),GNU_RVG)
       ARCHCPUEXTFLAGS := $(ARCHCPUEXTFLAGS)_$(ARCH_RV_ISA_VENDOR_EXTENSIONS)
   endif
 
+  ifeq ($(CONFIG_ARCH_RV_ISA_ZICFILP),y)
+    ARCHCPUEXTFLAGS := $(ARCHCPUEXTFLAGS)_zicfilp
+  endif
+
+  ifeq ($(CONFIG_ARCH_RV_ISA_ZICFISS),y)
+    ARCHCPUEXTFLAGS := $(ARCHCPUEXTFLAGS)_zicfiss
+  endif
+
   # Detect abi type
 
   ifeq ($(CONFIG_ARCH_RV32),y)
@@ -370,6 +378,12 @@ endif
 
 ifeq ($(CONFIG_ARCH_INSTRUMENT_ALL),y)
   ARCHOPTIMIZATION += -finstrument-functions
+endif
+
+# Shadow Stack Protection
+
+ifeq ($(CONFIG_ARCH_HW_SHADOW_STACK),y)
+  ARCHOPTIMIZATION += -fcf-protection=return
 endif
 
 # Link Time Optimization

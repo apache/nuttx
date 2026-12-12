@@ -359,6 +359,14 @@ if(CONFIG_RISCV_TOOLCHAIN STREQUAL GNU_RVG)
         ${ARCHCPUEXTFLAGS}_${CONFIG_ARCH_RV_ISA_VENDOR_EXTENSIONS})
   endif()
 
+  if(CONFIG_ARCH_RV_ISA_ZICFILP)
+    set(ARCHCPUEXTFLAGS ${ARCHCPUEXTFLAGS}_zicfilp)
+  endif()
+
+  if(CONFIG_ARCH_RV_ISA_ZICFISS)
+    set(ARCHCPUEXTFLAGS ${ARCHCPUEXTFLAGS}_zicfiss)
+  endif()
+
   # Detect abi type
 
   if(CONFIG_ARCH_RV32)
@@ -462,4 +470,10 @@ endif()
 
 if(CONFIG_MM_UBSAN_TRAP_ON_ERROR)
   add_compile_options(-fsanitize-undefined-trap-on-error)
+endif()
+
+# Shadow Stack Protection
+
+if(CONFIG_ARCH_HW_SHADOW_STACK)
+  add_compile_options(-fcf-protection=return)
 endif()

@@ -42,6 +42,10 @@
 #include "riscv_internal.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -166,7 +170,12 @@ int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
     {
       uintptr_t top_of_stack;
       size_t size_of_stack;
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
+      size_t size_of_shadow = (stack_size >> 7) *
+                              CONFIG_ARCH_STACK_SPLIT_RATIO;
 
+      stack_size -= size_of_shadow;
+#endif
       /* RISC-V uses a push-down stack: the stack grows toward lower
        * addresses in memory. The stack pointer register points to the
        * lowest, valid working address (the "top" of the stack). Items on
@@ -197,6 +206,12 @@ int up_create_stack(struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
 
 #endif /* CONFIG_STACK_COLORATION */
       tcb->flags |= TCB_FLAG_FREE_STACK;
+
+#ifdef CONFIG_ARCH_HW_SHADOW_STACK
+      tcb->shadow_base_ptr = top_of_stack;
+      tcb->shadow_top_ptr  = top_of_stack;
+      tcb->shadow_top_ptr += STACKFRAME_ALIGN_DOWN(size_of_shadow);
+#endif /* CONFIG_ARCH_HW_SHADOW_STACK */
 
       board_autoled_on(LED_STACKCREATED);
       return OK;

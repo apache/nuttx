@@ -64,6 +64,33 @@ extern "C"
 #endif
 
 #ifndef __ASSEMBLY__
+
+/* Memory layout for idle stacks (from low to high address):
+ *
+ * Low Address
+ * +-------------------------+
+ * | CPU0 Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE - SHADOW_SIZE
+ * +-------------------------+
+ * | CPU0 Shadow Stack       | SHADOW_SIZE bytes (if enabled)
+ * +-------------------------+
+ * | CPU1 Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE - SHADOW_SIZE
+ * +-------------------------+
+ * | CPU1 Shadow Stack       | SHADOW_SIZE bytes (if enabled)
+ * +-------------------------+
+ * | ...                     |
+ * +-------------------------+
+ * | CPUn Normal Stack       | CONFIG_IDLETHREAD_STACKSIZE - SHADOW_SIZE
+ * +-------------------------+
+ * | CPUn Shadow Stack       | SHADOW_SIZE bytes (if enabled)
+ * +-------------------------+ <- g_idle_topstack
+ * High Address
+ *
+ * Each CPU gets SMP_STACK_SIZE bytes total (aligned to 16-byte boundary):
+ * - CONFIG_IDLETHREAD_STACKSIZE - SHADOW_SIZE bytes for normal stack
+ * - SHADOW_SIZE bytes for shadow stack
+ *     (if CONFIG_ARCH_HW_SHADOW_STACK enabled)
+ */
+
 extern uintptr_t g_idle_topstack;
 
 /* Address of per-cpu idle stack base */
