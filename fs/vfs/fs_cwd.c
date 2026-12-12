@@ -266,9 +266,10 @@ static int cwd_set(FAR const char *path, FAR char *buf)
    * search permission of each component is checked on the way.
    */
 
-  if (lib_realpath(path, buf, false) == NULL)
+  ret = lib_realpath(path, buf, false);
+  if (ret < 0)
     {
-      return -get_errno();
+      return ret;
     }
 
   ret = nx_stat(buf, &sb, 1);
@@ -433,13 +434,9 @@ static int cwd_hostpath(FAR const char *path, FAR char *buf)
       path = dir;
     }
 
-  if (lib_realpath(path, buf, false) == NULL)
+  ret = lib_realpath(path, buf, false);
+  if (ret >= 0)
     {
-      ret = -get_errno();
-    }
-  else
-    {
-      ret = OK;
       if (base != NULL)
         {
           len = strlen(buf);

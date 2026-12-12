@@ -38,8 +38,26 @@
  * Public Functions
  ****************************************************************************/
 
-FAR char *lib_realpath(FAR const char *path, FAR char *resolved,
-                       bool notfollow)
+/****************************************************************************
+ * Name: lib_realpath
+ *
+ * Description:
+ *   Put the canonical absolute path of 'path' in 'resolved'.
+ *
+ * Input Parameters:
+ *   path      - The path to resolve.
+ *   resolved  - The buffer for the result, PATH_MAX bytes.
+ *   notfollow - If true, only remove ".", ".." and extra slashes and do
+ *               not follow symbolic links.
+ *
+ * Returned Value:
+ *   OK on success, or a negated errno value on failure.  lib_realpath()
+ *   does not set errno, but the getcwd(), lstat() and readlink() calls
+ *   that it makes can.
+ *
+ ****************************************************************************/
+
+int lib_realpath(FAR const char *path, FAR char *resolved, bool notfollow)
 {
 #ifdef CONFIG_FS_LINKS
   FAR char *wbuf[2] =
@@ -51,31 +69,19 @@ FAR char *lib_realpath(FAR const char *path, FAR char *resolved,
   ssize_t n;
 #endif
   FAR const char *q;
-  FAR char *fres = NULL;
   FAR char *p;
   struct stat sb;
   size_t len;
+  int ret = OK;
 
-  if (path == NULL)
+  if (path == NULL || resolved == NULL)
     {
-      set_errno(EINVAL);
-      return NULL;
+      return -EINVAL;
     }
 
   if (*path == '\0')
     {
-      set_errno(ENOENT);
-      return NULL;
-    }
-
-  if (resolved == NULL)
-    {
-      fres = resolved = lib_malloc(PATH_MAX);
-      if (resolved == NULL)
-        {
-          set_errno(ENOMEM);
-          return NULL;
-        }
+      return -ENOENT;
     }
 
   /* Build real path one by one with paying an attention to .,
@@ -92,11 +98,9 @@ FAR char *lib_realpath(FAR const char *path, FAR char *resolved,
 
   if (*path != '/')
     {
-      /* check for resolved pointer to appease coverity */
-
       if (getcwd(resolved, PATH_MAX) == NULL)
         {
-          goto out;
+          return -get_errno();
         }
 
       len = strlen(resolved);
@@ -123,15 +127,7 @@ loop:
         }
 
       *p = '\0';
-
-#ifdef CONFIG_FS_LINKS
-      if (wbuf[0] != NULL)
-        {
-          lib_free(wbuf[0]);
-        }
-#endif
-
-      return resolved;
+      goto out;
     }
 
   /* Find the end of this component. */
@@ -174,7 +170,7 @@ loop:
 
   if (p - resolved + 1 + q - path + 1 > PATH_MAX)
     {
-      set_errno(ENAMETOOLONG);
+      ret = -ENAMETOOLONG;
       goto out;
     }
 
@@ -193,8 +189,9 @@ loop:
    * target to unresolved path.
    */
 
-  if (lstat(resolved, &sb) == -1)
+  if (lstat(resolved, &sb) < 0)
     {
+      ret = -get_errno();
       goto out;
     }
 
@@ -203,7 +200,7 @@ loop:
     {
       if (nlnk++ >= SYMLOOP_MAX)
         {
-          set_errno(ELOOP);
+          ret = -ELOOP;
           goto out;
         }
 
@@ -212,7 +209,7 @@ loop:
           wbuf[0] = lib_calloc(2, PATH_MAX);
           if (wbuf[0] == NULL)
             {
-              set_errno(ENOMEM);
+              ret = -ENOMEM;
               goto out;
             }
 
@@ -222,11 +219,7 @@ loop:
       n = readlink(resolved, wbuf[idx], PATH_MAX - 1);
       if (n <= 0)
         {
-          if (n == 0)
-            {
-              set_errno(ENOENT);
-            }
-
+          ret = n < 0 ? -get_errno() : -ENOENT;
           goto out;
         }
 
@@ -234,7 +227,7 @@ loop:
 
       if (n + (len = strlen(q)) + 1 > PATH_MAX)
         {
-          set_errno(ENAMETOOLONG);
+          ret = -ENAMETOOLONG;
           goto out;
         }
 
@@ -255,7 +248,7 @@ loop:
 
   if (*q == '/' && !S_ISDIR(sb.st_mode))
     {
-      set_errno(ENOTDIR);
+      ret = -ENOTDIR;
       goto out;
     }
 
@@ -266,7 +259,6 @@ loop:
   goto loop;
 
 out:
-  lib_free(fres);
 #ifdef CONFIG_FS_LINKS
   if (wbuf[0] != NULL)
     {
@@ -274,10 +266,31 @@ out:
     }
 #endif
 
-  return NULL;
+  return ret;
 }
 
 FAR char *realpath(FAR const char *path, FAR char *resolved)
 {
-  return lib_realpath(path, resolved, false);
+  FAR char *alloc = NULL;
+  int ret;
+
+  if (resolved == NULL)
+    {
+      alloc = resolved = lib_malloc(PATH_MAX);
+      if (resolved == NULL)
+        {
+          set_errno(ENOMEM);
+          return NULL;
+        }
+    }
+
+  ret = lib_realpath(path, resolved, false);
+  if (ret < 0)
+    {
+      lib_free(alloc);
+      set_errno(-ret);
+      return NULL;
+    }
+
+  return resolved;
 }

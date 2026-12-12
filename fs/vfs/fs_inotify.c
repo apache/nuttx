@@ -1105,7 +1105,6 @@ static void notify_queue_path_event2(FAR const char *path, uint32_t mask,
                                      bool remote)
 {
   FAR struct inotify_watch_list_s *list;
-  FAR char *abspath;
   FAR char *pathbuffer;
   uint32_t cookie = 0;
 
@@ -1134,15 +1133,14 @@ static void notify_queue_path_event2(FAR const char *path, uint32_t mask,
       return;
     }
 
-  abspath = lib_realpath(path, pathbuffer, true);
-  if (abspath == NULL)
+  if (lib_realpath(path, pathbuffer, true) < 0)
     {
       lib_put_pathbuffer(pathbuffer);
       return;
     }
 
-  list = inotify_get_watch_list(abspath);
-  inotify_queue_parent_event(abspath, mask, cookie, remote);
+  list = inotify_get_watch_list(pathbuffer);
+  inotify_queue_parent_event(pathbuffer, mask, cookie, remote);
   lib_put_pathbuffer(pathbuffer);
   if (list == NULL || (!remote && NOTIFY_IS_REMOTE(list)))
     {
@@ -1529,7 +1527,6 @@ int file_notify_add_watch(FAR struct file *filep, FAR const char *pathname,
   FAR struct inotify_watch_s *watch;
   FAR struct inotify_watch_s *old;
   FAR char *tmpbuffer;
-  FAR char *abspath;
   struct stat buf;
   int ret;
 
@@ -1549,14 +1546,13 @@ int file_notify_add_watch(FAR struct file *filep, FAR const char *pathname,
       return -ENOMEM;
     }
 
-  abspath = lib_realpath(pathname, tmpbuffer, mask & IN_DONT_FOLLOW);
-  if (abspath == NULL)
+  ret = lib_realpath(pathname, tmpbuffer, mask & IN_DONT_FOLLOW);
+  if (ret < 0)
     {
-      ret = -get_errno();
       goto out_free;
     }
 
-  ret = nx_stat(abspath, &buf, 1);
+  ret = nx_stat(tmpbuffer, &buf, 1);
   if (ret < 0)
     {
       goto out_free;
@@ -1570,10 +1566,10 @@ int file_notify_add_watch(FAR struct file *filep, FAR const char *pathname,
 
   nxmutex_lock(&g_inotify.lock);
   nxmutex_lock(&dev->lock);
-  list = inotify_get_watch_list(abspath);
+  list = inotify_get_watch_list(tmpbuffer);
   if (list == NULL)
     {
-      list = inotify_alloc_watch_list(abspath);
+      list = inotify_alloc_watch_list(tmpbuffer);
       if (list == NULL)
         {
           ret = -ENOMEM;
@@ -1631,7 +1627,7 @@ out:
 
   if (ret >= 0)
     {
-      inotify_update_watch(list, abspath, NOTIFY_WATCH_ADD);
+      inotify_update_watch(list, tmpbuffer, NOTIFY_WATCH_ADD);
     }
 
 out_free:
