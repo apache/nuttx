@@ -29,7 +29,10 @@
 #include <debug.h>
 #include <errno.h>
 #include <sys/endian.h>
+#include <sys/param.h>
 
+#include <nuttx/bits.h>
+#include <nuttx/ioexpander/gpio.h>
 #include <nuttx/ioexpander/ioexpander.h>
 #include <nuttx/ioexpander/gpio_virtio.h>
 #include <nuttx/kmalloc.h>
@@ -104,6 +107,11 @@ struct virtio_gpio_priv_s
   FAR struct virtio_device   *vdev;
   spinlock_t                  lock;   /* Protect the request virtqueue */
   uint16_t                    ngpio;
+#ifdef CONFIG_DRIVERS_VIRTIO_GPIO_LOWER_HALF
+  /* Lines this frontend registered as /dev/gpioN */
+
+  DECLARE_BITMAP(pins, CONFIG_IOEXPANDER_NPINS);
+#endif
 
 #ifdef CONFIG_IOEXPANDER_INT_ENABLE
   spinlock_t                  evlock; /* Protect the event virtqueue and cb */
@@ -727,6 +735,63 @@ static int virtio_gpio_detach(FAR struct ioexpander_dev_s *dev,
 #endif
 
 /****************************************************************************
+ * Name: virtio_gpio_lower_half
+ *
+ * Description:
+ *   Register every line as /dev/gpio<minor> so the pins are reachable
+ *   from user space without a board specific hook.  The frontend probes
+ *   when rptun comes up, which is after board initialization, so the board
+ *   cannot do this itself.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_DRIVERS_VIRTIO_GPIO_LOWER_HALF
+static void virtio_gpio_lower_half(FAR struct virtio_gpio_priv_s *priv)
+{
+  int minor = CONFIG_DRIVERS_VIRTIO_GPIO_MINOR;
+  int n = MIN(priv->ngpio, CONFIG_IOEXPANDER_NPINS);
+  int i;
+
+  for (i = 0; i < n; i++, minor++)
+    {
+      /* GPIO_OUTPUT_PIN is used regardless of the line's direction: the
+       * ioexpander stays the authority, and an output pin is what the
+       * gpio example writes to.
+       */
+
+      if (gpio_lower_half(&priv->ioe, i, GPIO_OUTPUT_PIN, minor) < 0)
+        {
+          vrterr("Failed to register /dev/gpio%d\n", minor);
+          continue;
+        }
+
+      set_bit(i, priv->pins);
+    }
+}
+
+/****************************************************************************
+ * Name: virtio_gpio_unregister_pins
+ ****************************************************************************/
+
+static void virtio_gpio_unregister_pins(FAR struct virtio_gpio_priv_s *priv)
+{
+  int i;
+
+  /* Only the lines registered here: a minor that failed may belong to
+   * another driver.
+   */
+
+  for (i = 0; i < CONFIG_IOEXPANDER_NPINS; i++)
+    {
+      if (test_bit(i, priv->pins))
+        {
+          gpio_pin_unregister(NULL, CONFIG_DRIVERS_VIRTIO_GPIO_MINOR + i);
+        }
+    }
+}
+#endif
+
+/****************************************************************************
  * Name: virtio_gpio_probe
  ****************************************************************************/
 
@@ -847,6 +912,10 @@ static int virtio_gpio_probe(FAR struct virtio_device *vdev)
       goto err_with_vq;
     }
 
+#ifdef CONFIG_DRIVERS_VIRTIO_GPIO_LOWER_HALF
+  virtio_gpio_lower_half(priv);
+#endif
+
   return OK;
 
 err_with_vq:
@@ -885,6 +954,10 @@ static void virtio_gpio_remove(FAR struct virtio_device *vdev)
     }
 
   spin_unlock_irqrestore(&g_virtio_gpio_bus.lock, flags);
+
+#ifdef CONFIG_DRIVERS_VIRTIO_GPIO_LOWER_HALF
+  virtio_gpio_unregister_pins(priv);
+#endif
 
 #ifdef CONFIG_IOEXPANDER_INT_ENABLE
   /* eventwork touches what the teardown below frees. */
