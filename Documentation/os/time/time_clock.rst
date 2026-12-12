@@ -214,13 +214,27 @@ the kernel slews ``CLOCK_REALTIME`` in software, as Linux does:
 The kernel keeps ``CLOCK_REALTIME`` as the base time plus the system time
 plus a slew that grows linearly from the last change (``struct
 clock_slew_s``, ``clock_slew_ns()`` of ``include/nuttx/clock.h``).
-Limits: ``CLOCK_MONOTONIC``, ``CLOCK_BOOTTIME`` and the timers are not
-slewed (Linux slews ``CLOCK_MONOTONIC`` too).  An absolute
-``CLOCK_REALTIME`` wait (``clock_nanosleep()`` with ``TIMER_ABSTIME``, a
-timer, ``sem_timedwait()``) is converted with the slew at the time of the
-call, so a slew that runs during the wait moves its end by at most the
-rate times the wait (0.5 ms per second at 500 ppm).  There is no check of
-privileges, as for ``clock_settime()``.
+``CLOCK_MONOTONIC`` and ``CLOCK_BOOTTIME`` are not slewed (Linux slews
+``CLOCK_MONOTONIC`` too).  There is no check of privileges, as for
+``clock_settime()``.
+
+With this software slew, a wait on ``CLOCK_REALTIME`` ends when the
+clock reaches its time, not earlier.  An absolute wait
+(``clock_nanosleep()`` with ``TIMER_ABSTIME``, ``sem_timedwait()``, an
+absolute timer or timerfd) counts on ``CLOCK_REALTIME``.  A relative wait
+(``nanosleep()``, a relative timer) counts on the slewed time: the
+system time plus the slew.  A set of ``CLOCK_REALTIME`` does not move the
+slewed time, as on Linux.  The watchdog of the wait converts its time
+with the slew of the call.  When it expires, it reads its clock again.  If
+the clock did not reach the time (the slew changed, or the clock was set
+back), the watchdog starts again for the rest.  ``timer_gettime()`` and
+``timerfd_gettime()`` give the time that remains on the clock of the
+wait.  Limit: a set of ``CLOCK_REALTIME`` forward does not make an armed
+absolute wait end earlier.  Without the software slew (no
+``CONFIG_CLOCK_ADJTIME``, an ``adjtime()`` in hardware, or
+``CONFIG_CLOCK_TIMEKEEPING``), a wait converts its time to the system
+time once, at the start, and ``struct wdog_s`` has no fields for the
+clock of a wait.
 
 Tickless OS
 ===========
