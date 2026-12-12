@@ -410,6 +410,8 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
         return sizeof(struct audio_info_s);
 
       case AUDIOIOC_SETPARAMTER:
+#endif
+      case MTDIOC_SWITCH_BOOT:
         {
           size_t len;
 
@@ -421,8 +423,6 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
           len = strnlen((FAR const char *)(uintptr_t)arg, SSIZE_MAX);
           return ioctl_arglen_add(1, len);
         }
-
-#endif
 
       default:
         return -ENOTTY;
