@@ -1597,6 +1597,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
   uint32_t block_size_factor = CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR;
   bool autoformat = false;
   bool forceformat = false;
+  bool readonly = false;
 
   /* Open the block driver */
 
@@ -1673,6 +1674,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
   /* Parse comma-separated mount options. Recognised tokens:
    *   autoformat           - format if mount fails
    *   forceformat          - always format before mounting
+   *   ro                   - mount read-only
    *   block_size_factor=N  - override CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR
    */
 
@@ -1694,6 +1696,11 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
                    strncmp(p, "forceformat", len) == 0)
             {
               forceformat = true;
+            }
+          else if (len == LITTLEFS_OPTLEN("ro") &&
+                   strncmp(p, "ro", len) == 0)
+            {
+              readonly = true;
             }
           else if (len >= LITTLEFS_OPTLEN("block_size_factor=") &&
                    strncmp(p, "block_size_factor=",
@@ -1761,10 +1768,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
         }
     }
 
-  if (data && !strcmp(data, "ro"))
-    {
-      fs->readonly = true;
-    }
+  fs->readonly = readonly;
 
   ret = littlefs_convert_result(lfs_mount(&fs->lfs, &fs->cfg));
   if (ret < 0)
