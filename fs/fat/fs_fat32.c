@@ -2774,6 +2774,7 @@ static int fat_fstat(FAR const struct file *filep, FAR struct stat *buf)
       buf->st_blksize = fs->fs_fatsecperclus * fs->fs_hwsectorsize;
       buf->st_blocks  = (buf->st_size + buf->st_blksize - 1) /
                         buf->st_blksize;
+      buf->st_nlink   = 1;
 
       ret = OK;
       goto errout_with_lock;
@@ -4153,6 +4154,11 @@ static int fat_stat_common(FAR struct fat_mountpt_s *fs,
                       DIR_GETFILESIZE(direntry);
   buf->st_blksize   = fs->fs_fatsecperclus * fs->fs_hwsectorsize;
   buf->st_blocks    = (buf->st_size + buf->st_blksize - 1) / buf->st_blksize;
+
+  if (!S_ISDIR(buf->st_mode))
+    {
+      buf->st_nlink = 1;
+    }
 
   return OK;
 }

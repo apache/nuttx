@@ -1091,6 +1091,7 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
   buf->st_blksize      = fs->cfg.block_size;
   buf->st_blocks       = (buf->st_size + buf->st_blksize - 1) /
                          buf->st_blksize;
+  buf->st_nlink        = 1;
 
 errout:
   nxmutex_unlock(&fs->lock);
@@ -2170,6 +2171,11 @@ static int littlefs_stat(FAR struct inode *mountpt, FAR const char *relpath,
     }
 
   buf->st_blocks = (buf->st_size + buf->st_blksize - 1) / buf->st_blksize;
+
+  if (!S_ISDIR(buf->st_mode))
+    {
+      buf->st_nlink = 1;
+    }
 
 errout:
   nxmutex_unlock(&fs->lock);
