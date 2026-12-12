@@ -485,6 +485,22 @@ config DS3231_I2C_FREQUENCY
 
 endif # RTC_DSXXXX
 
+config RTC_PCF50605
+	bool "PCF50605 RTC Driver"
+	default n
+	select I2C
+	select RTC_DATETIME
+	depends on RTC_EXTERNAL
+	---help---
+		Enables support for the real-time clock of the NXP PCF50605
+		power management unit (I2C address 0x08).
+
+		The chip stores two digits of year, so only dates from 2000 to
+		2099 are supported.  The time registers are written one
+		register per I2C message.
+
+		The alarm is not implemented.
+
 config RTC_PCF85063
 	bool "PCF85063 RTC Driver"
 	default n
