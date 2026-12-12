@@ -314,7 +314,7 @@ int up_addrenv_kmap_pages(void **pages, unsigned int npages, uintptr_t vaddr,
                           int prot)
 {
   struct arch_addrenv_s *addrenv = &g_kernel_addrenv;
-  int mask                       = 0;
+  uint64_t mask                  = 0;
 
   /* Sanity checks */
 
