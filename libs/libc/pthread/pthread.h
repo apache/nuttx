@@ -153,6 +153,8 @@ int pthread_mutex_trytake(FAR struct pthread_mutex_s *mutex);
 int pthread_mutex_give(FAR struct pthread_mutex_s *mutex);
 int pthread_mutex_breaklock(FAR struct pthread_mutex_s *mutex,
                             FAR unsigned int *breakval);
+FAR sem_t *pthread_mutex_cond_sem(FAR struct pthread_mutex_s *mutex,
+                                  FAR unsigned int *breakval);
 int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
                               unsigned int breakval);
 #else
@@ -161,6 +163,13 @@ int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
 #  define pthread_mutex_trytake(m)          -mutex_trylock(&(m)->mutex)
 #  define pthread_mutex_give(m)             -mutex_unlock(&(m)->mutex)
 #  define pthread_mutex_breaklock(m,v)      -mutex_breaklock(&(m)->mutex,v)
+#  ifdef CONFIG_PTHREAD_MUTEX_TYPES
+#    define pthread_mutex_cond_sem(m,v) \
+       (*(v) = (m)->mutex.count, (m)->mutex.count = 0, &(m)->mutex.mutex.sem)
+#  else
+#    define pthread_mutex_cond_sem(m,v) \
+       (*(v) = 1, &(m)->mutex.sem)
+#  endif
 #  define pthread_mutex_restorelock(m,v)    -mutex_restorelock(&(m)->mutex,v)
 #endif
 

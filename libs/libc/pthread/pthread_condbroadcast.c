@@ -72,25 +72,7 @@ int pthread_cond_broadcast(FAR pthread_cond_t *cond)
     }
   else
     {
-      int wcnt = atomic_read(COND_WAIT_COUNT(cond));
-
-      /* Loop until all of the waiting threads have been restarted. */
-
-      while (wcnt > 0)
-        {
-          if (atomic_cmpxchg(COND_WAIT_COUNT(cond), &wcnt, wcnt - 1))
-            {
-              /* Post the condition semaphore to wake up a waiting thread.
-               * Only the highest priority waiting thread will get to execute
-               */
-
-              ret = -nxsem_post(&cond->sem);
-
-              /* Decrement the waiter count */
-
-              wcnt--;
-            }
-        }
+      ret = -nxsem_cond_wake(&cond->sem, true);
     }
 
   sinfo("Returning %d\n", ret);

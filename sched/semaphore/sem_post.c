@@ -290,3 +290,53 @@ int nxsem_post_slow(FAR sem_t *sem)
 
   return ret;
 }
+
+/****************************************************************************
+ * Name: nxsem_cond_wake
+ *
+ * Description:
+ *   Wake one or all threads currently blocked on a condition variable
+ *   semaphore.  Serialized with nxsem_cond_wait() via the critical section,
+ *   and posts only while semcount < 0 so no spare token is ever left for a
+ *   later waiter to steal.
+ *
+ * Input Parameters:
+ *   csem - Condition variable semaphore.
+ *   all  - True to wake all blocked waiters (broadcast), false for one.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int nxsem_cond_wake(FAR sem_t *csem, bool all)
+{
+  irqstate_t flags;
+  int32_t count;
+  int ret = OK;
+
+  DEBUGASSERT(csem != NULL);
+
+  sched_lock();
+  flags = enter_critical_section();
+
+  count = atomic_read(NXSEM_COUNT(csem));
+  if (count < 0)
+    {
+      int32_t n = all ? -count : 1;
+
+      while (n-- > 0 && ret == OK)
+        {
+          if (atomic_read(NXSEM_COUNT(csem)) >= 0)
+            {
+              break;
+            }
+
+          ret = nxsem_post_slow(csem);
+        }
+    }
+
+  leave_critical_section(flags);
+  sched_unlock();
+  return ret;
+}

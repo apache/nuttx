@@ -110,6 +110,8 @@
 "nxsched_get_stackinfo","nuttx/sched.h","","int","pid_t","FAR struct stackinfo_s *"
 "nxsem_tickwait","nuttx/semaphore.h","","int","FAR sem_t *","clock_t"
 "nxsem_clockwait","nuttx/semaphore.h","","int","FAR sem_t *","clockid_t","FAR const struct timespec *"
+"nxsem_cond_wait","nuttx/semaphore.h","","int","FAR sem_t *","FAR sem_t *","clockid_t","FAR const struct timespec *"
+"nxsem_cond_wake","nuttx/semaphore.h","","int","FAR sem_t *","bool"
 "nxsem_close","nuttx/semaphore.h","defined(CONFIG_FS_NAMED_SEMAPHORES)","int","FAR sem_t *"
 "nxsem_destroy","nuttx/semaphore.h","","int","FAR sem_t *"
 "nxsem_getprioceiling","nuttx/semaphore.h","defined(CONFIG_PRIORITY_PROTECT)","int","FAR const sem_t *","FAR int *"
