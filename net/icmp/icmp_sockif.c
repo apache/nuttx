@@ -42,6 +42,7 @@
 
 #include "icmp/icmp.h"
 #include "inet/inet.h"
+#include "netforward/netforward.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_ICMP_SOCKET
@@ -274,6 +275,18 @@ static int icmp_close(FAR struct socket *psock)
 
   if (conn->crefs <= 1)
     {
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+      /* If this socket owns the IPv4 multicast routing, release it and
+       * delete its vifs and entries before the connection can be reused.
+       * This fails harmlessly if it is not the owner.
+       */
+
+      if (ICMP_IS_IGMP_SOCKET(psock))
+        {
+          netfwd_mcast_done(AF_INET, conn);
+        }
+#endif
+
       /* Then free the connection structure */
 
       conn->crefs = 0;           /* No more references on the connection */

@@ -31,11 +31,13 @@
 #include <nuttx/debug.h>
 
 #include <netinet/in.h>
+#include <netinet6/ip6_mroute.h>
 
 #include <nuttx/net/net.h>
 
 #include "mld/mld.h"
 #include "netfilter/iptables.h"
+#include "netforward/netforward.h"
 #include "inet/inet.h"
 #include "socket/socket.h"
 #include "udp/udp.h"
@@ -74,6 +76,15 @@ int ipv6_getsockopt(FAR struct socket *psock, int option,
   int ret;
 
   ninfo("option: %d\n", option);
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  /* The multicast routing options */
+
+  if (option >= MRT6_BASE && option <= MRT6_MAX)
+    {
+      return netfwd_mroute6_getsockopt(psock, option, value, value_len);
+    }
+#endif
 
   conn_lock(psock->s_conn);
   switch (option)

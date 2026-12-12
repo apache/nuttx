@@ -46,6 +46,10 @@ ifeq ($(CONFIG_NET_STATISTICS),y)
 NET_CSRCS += netfwd_dropstats.c
 endif
 
+ifeq ($(CONFIG_NET_IPFORWARD_MULTICAST),y)
+NET_CSRCS += netfwd_mcast.c netfwd_mroute.c
+endif
+
 # Include IP forwarding build support
 
 DEPPATH += --dep-path netforward
