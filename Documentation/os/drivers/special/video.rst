@@ -14,17 +14,78 @@ image sensor (``imgsensor_register()``, ``include/nuttx/video/imgsensor.h``)
 for the formats and the controls and an image data interface
 (``imgdata_register()``, ``include/nuttx/video/imgdata.h``) that writes
 the frames to memory.  ``V4L2_CID_GAIN`` is the sensor gain in driver
-units, ``V4L2_CID_EXPOSURE_ABSOLUTE`` the exposure time in 100 us units.
+units, ``V4L2_CID_ANALOGUE_GAIN`` and ``V4L2_CID_DIGITAL_GAIN`` linear
+gains in Q16.16 (0x10000 = 1.0), ``V4L2_CID_EXPOSURE_ABSOLUTE`` the
+exposure time in 100 us units.
+
+MIPI CSI-2 cameras
+------------------
+
+A raw MIPI CSI-2 sensor gives Bayer or monochrome frames that a receiver
+with an image signal processor (ISP) turns into images, for example the
+STM32N6 DCMIPP.  The two are separate drivers:
+
+- The sensor driver implements ``struct imgsensor_ops_s`` and describes
+  its modes in ``mipi_csi_modes`` of ``struct imgsensor_s``.  It is not
+  registered with ``imgsensor_register()`` itself; its init function
+  returns the ``struct imgsensor_s`` to the board.
+- The board passes the sensor to the receiver, which reads the modes and
+  the CSI-2 link of the sensor, registers ``imgdata`` and its own
+  ``imgsensor`` in front of the raw sensor, and forwards the controls that
+  it does not handle itself to the sensor.
+
+``CONFIG_VIDEO_MIPI_CSI`` enables the mode tables, the
+``get_mipi_csi_config()`` operation and the helpers of
+``include/nuttx/video/csi_sensor.h`` (``drivers/video/csi_sensor.c``).
+The receiver selects it, and ``CONFIG_VIDEO_MIPI_CSI_SCALING`` if it can
+downscale: a frame size smaller than a sensor mode is then served from the
+smallest mode that is large enough.  ``CONFIG_VIDEO_MIPI_CSI_REGDEBUG``
+logs every sensor register access.
+
+Adding a MIPI CSI-2 sensor driver
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+See ``drivers/video/imx335.c`` for a complete example.
+
+1. Add ``drivers/video/<sensor>.c`` and ``include/nuttx/video/<sensor>.h``,
+   with a Kconfig option that ``depends on VIDEO_MIPI_CSI`` and
+   ``select I2C``, and add the file to both ``Make.defs`` and
+   ``CMakeLists.txt``.
+2. List the modes in a ``imgsensor_mipi_csi_mode_t`` table: the V4L2
+   fourcc that the receiver delivers to memory (for example
+   ``V4L2_PIX_FMT_SRGGB10``; the wire format is given separately), the
+   size and the default frame interval.  Set ``mipi_csi_modes`` and
+   ``mipi_csi_modes_num``, and ``fmtdescs``, ``frmsizes`` and
+   ``frmintervals`` for the V4L2 enumeration.
+3. In ``validate_frame_setting()`` and ``start_capture()``, pick the mode
+   with ``csi_sensor_find_mode()`` and check the frame interval.  Program
+   the sensor with ``csi_sensor_cci_write_list()`` and the other
+   ``csi_sensor_cci_*()`` helpers (16-bit register addresses, big-endian
+   data unless ``le`` is set in ``struct csi_sensor_cci_s``);
+   ``CSI_SENSOR_REG_DELAY`` in a register table waits ``val`` ms.
+4. Implement ``get_mipi_csi_config()``: at least the number of data
+   lanes, the line rate per lane in Mbit/s and the CSI-2 data type of a
+   mode at a frame interval.  Fill the line and frame timing when known.
+5. Implement the controls.  ``V4L2_CID_EXPOSURE_ABSOLUTE`` and
+   ``V4L2_CID_ANALOGUE_GAIN`` (and ``V4L2_CID_DIGITAL_GAIN`` if the sensor
+   has it) let the automatic exposure of the receiver drive any sensor.
+6. Check the chip ID in the init function and return NULL if the sensor
+   does not respond.  The board powers the sensor, calls the init function
+   and passes the result to the receiver.
 
 imx335
 ------
 
-Sony IMX335 5 MP sensor (``CONFIG_VIDEO_IMX335``): I2C address 0x1a,
-2592x1944 RAW10 RGGB on two MIPI CSI-2 lanes at 30 frames per second,
-input clock 6, 18, 24, 27 or 74.25 MHz.  It supports
-``V4L2_CID_EXPOSURE_ABSOLUTE`` and ``V4L2_CID_GAIN`` (0.3 dB steps, 0-240
-for 0-72 dB); the initial values are ``CONFIG_VIDEO_IMX335_EXPOSURE`` and
-``CONFIG_VIDEO_IMX335_GAIN``.  It
+Sony IMX335 5 MP sensor (``CONFIG_VIDEO_IMX335``, needs
+``CONFIG_VIDEO_MIPI_CSI``): I2C address 0x1a, RAW10 RGGB
+(``V4L2_PIX_FMT_SRGGB10``) on two MIPI CSI-2 lanes, input clock 6, 18,
+24, 27 or 74.25 MHz.  The modes are 2592x1944 at 25 or 30 frames per
+second and 2/2 binned 1296x972 at 25, 30, 50 or 60 frames per second.  It
+supports ``V4L2_CID_EXPOSURE_ABSOLUTE``, ``V4L2_CID_GAIN`` (0.3 dB steps,
+0-240 for 0-72 dB) and ``V4L2_CID_ANALOGUE_GAIN`` and
+``V4L2_CID_DIGITAL_GAIN``; the sensor has one gain, of which the part
+above 30 dB is digital.  The initial values are
+``CONFIG_VIDEO_IMX335_EXPOSURE`` and ``CONFIG_VIDEO_IMX335_GAIN``.  It
 needs a capture interface with an image signal processor.
 
 max7456
