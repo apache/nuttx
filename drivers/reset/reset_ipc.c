@@ -54,7 +54,7 @@ static int reset_ipc_rc_reset(FAR struct reset_controller_dev *rcdev,
                               unsigned int id, unsigned int reason);
 static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc);
 static int reset_ipc_set_status(FAR struct reset_ipc_s *ipc,
-                                unsigned int reason);
+                                unsigned int status);
 static int reset_ipc_panic_notifier(FAR struct notifier_block *nb,
                                     unsigned long action, FAR void *data);
 static int reset_ipc_reboot_notifier(FAR struct notifier_block *nb,
@@ -84,18 +84,18 @@ static const struct reset_control_ops g_reset_ipc_rc_ops =
  *
  ****************************************************************************/
 
-static int reset_ipc_send(FAR struct reset_ipc_s *ipc, unsigned int reason)
+static int reset_ipc_send(FAR struct reset_ipc_s *ipc, unsigned int status)
 {
   int ret;
 
-  if (reason > RESET_REASON_PRIVATE)
+  if (status > RESET_REASON_PRIVATE)
     {
       return -EINVAL;
     }
 
-  ret = reset_ipc_set_status(ipc, reason);
+  ret = reset_ipc_set_status(ipc, status);
 
-  if (reason == BOARDIOC_SOFTRESETCAUSE_PANIC && ipc->ops->dump != NULL)
+  if (status == BOARDIOC_SOFTRESETCAUSE_PANIC && ipc->ops->dump != NULL)
     {
       ipc->ops->dump(ipc);
     }
@@ -136,9 +136,9 @@ reset_ipc_get_peer_status(FAR struct reset_ipc_s *ipc)
 
 static inline_function void
 reset_ipc_set_local_notify(FAR struct reset_ipc_s *ipc,
-                           unsigned int reason)
+                           unsigned int status)
 {
-  *ipc->local = reason;
+  *ipc->local = status;
   ipc->ops->notify(ipc);
 }
 
@@ -172,7 +172,6 @@ static void reset_ipc_boardctl_work(FAR void *arg)
 
 static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
 {
-  unsigned int reason;
   unsigned int status;
 
   status = reset_ipc_get_peer_status(ipc);
@@ -206,11 +205,9 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
       ipc->shadow = status;
     }
 
-  reason = status;
-
-  if (reason < BOARDIOC_SOFTRESETCAUSE_MAX)
+  if (status < BOARDIOC_SOFTRESETCAUSE_MAX)
     {
-      if (reason == BOARDIOC_SOFTRESETCAUSE_PANIC)
+      if (status == BOARDIOC_SOFTRESETCAUSE_PANIC)
         {
           char msg[32];
 
@@ -226,8 +223,8 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
         }
 
       _emerg("FATAL: Reset by remote core: %s reason: %u\n",
-             ipc->rcdev.name, reason);
-      if (reason == BOARDIOC_SOFTRESETCAUSE_POWEROFF)
+             ipc->rcdev.name, status);
+      if (status == BOARDIOC_SOFTRESETCAUSE_POWEROFF)
         {
 #ifdef CONFIG_BOARDCTL_POWEROFF
           work_queue(HPWORK, &ipc->work, reset_ipc_boardctl_work,
@@ -240,18 +237,18 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
         {
 #ifdef CONFIG_BOARDCTL_RESET
           work_queue(HPWORK, &ipc->work, reset_ipc_boardctl_work,
-                     (FAR void *)(uintptr_t)reason, 0);
+                     (FAR void *)(uintptr_t)status, 0);
 #else
-          reset_ipc_set_local_notify(ipc, reason);
+          reset_ipc_set_local_notify(ipc, status);
 #endif
         }
     }
-  else if (reason == RESET_REASON_PRIVATE &&
+  else if (status == RESET_REASON_PRIVATE &&
            ipc->ops->handle_status != NULL)
     {
       /* Transport-private: only it knows what this means. */
 
-      ipc->ops->handle_status(ipc, reason);
+      ipc->ops->handle_status(ipc, status);
     }
 }
 
@@ -260,9 +257,8 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
  ****************************************************************************/
 
 static int reset_ipc_set_status(FAR struct reset_ipc_s *ipc,
-                                unsigned int reason)
+                                unsigned int status)
 {
-  unsigned int status = reason;
   int timeout = CONFIG_RESET_IPC_STATUS_TIMEOUT_MS;
   int ret = -ENOTSUP;
 
@@ -270,9 +266,9 @@ static int reset_ipc_set_status(FAR struct reset_ipc_s *ipc,
 
   if (ipc->ops->set_status != NULL)
     {
-      _emerg("Set status to remote %s reason: %u\n",
-             ipc->rcdev.name, reason);
-      ret = ipc->ops->set_status(ipc, reason);
+      _emerg("Set status to remote %s status: %u\n",
+             ipc->rcdev.name, status);
+      ret = ipc->ops->set_status(ipc, status);
       _emerg("Set status to remote %s ret %d\n", ipc->rcdev.name, ret);
     }
 
@@ -281,18 +277,22 @@ static int reset_ipc_set_status(FAR struct reset_ipc_s *ipc,
       return ret;
     }
 
-  /* Already sent, or already sent by the peer: no re-notify. */
+  /* Already sent, or already sent by the peer: no re-notify.  The word is
+   * still written, since that is the echo the peer polls for to see the
+   * status it asked for taken; only the interrupt is spared.
+   */
 
   if (status == *ipc->local || status == ipc->shadow)
     {
+      *ipc->local = status;
       return OK;
     }
 
-  reset_ipc_set_local_notify(ipc, reason);
+  reset_ipc_set_local_notify(ipc, status);
 
   /* Only a reset is echoed back; PAUSE and PRIVATE are fire-and-forget. */
 
-  if (reason >= BOARDIOC_SOFTRESETCAUSE_MAX)
+  if (status >= BOARDIOC_SOFTRESETCAUSE_MAX)
     {
       return OK;
     }
@@ -345,12 +345,10 @@ static int reset_ipc_panic_notifier(FAR struct notifier_block *nb,
 
       reset_ipc_set_status(ipc, RESET_IPC_PAUSE);
     }
-#ifndef CONFIG_BMP
+#ifdef CONFIG_RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER
   else if (action == PANIC_KERNEL_FINAL)
     {
-      /* This core collects the peers' dumps, so panic them here.  Under
-       * BMP each core dumps itself and the peer waits for the reboot.
-       */
+      /* This core collects the peers' dumps, so panic them here. */
 
       reset_ipc_send(ipc, BOARDIOC_SOFTRESETCAUSE_PANIC);
     }
@@ -372,22 +370,22 @@ static int reset_ipc_reboot_notifier(FAR struct notifier_block *nb,
 {
   FAR struct reset_ipc_s *ipc =
     container_of(nb, struct reset_ipc_s, reboot_nb);
-  unsigned int reason;
+  unsigned int status;
 
   if (action == SYS_POWER_OFF)
     {
-      reason = BOARDIOC_SOFTRESETCAUSE_POWEROFF;
+      status = BOARDIOC_SOFTRESETCAUSE_POWEROFF;
     }
   else if (action == SYS_HALT)
     {
-      reason = BOARDIOC_SOFTRESETCAUSE_PANIC;
+      status = BOARDIOC_SOFTRESETCAUSE_PANIC;
     }
   else
     {
-      reason = (uintptr_t)data;
+      status = (uintptr_t)data;
     }
 
-  reset_ipc_send(ipc, reason);
+  reset_ipc_send(ipc, status);
 
   return 0;
 }
@@ -400,14 +398,13 @@ static int reset_ipc_reboot_notifier(FAR struct notifier_block *nb,
  * Name: reset_ipc_register
  ****************************************************************************/
 
-FAR struct reset_control *
-reset_ipc_register(FAR struct reset_ipc_s *ipc,
-                   FAR const struct reset_ipc_ops_s *ops,
-                   FAR const char *cpuname,
-                   uintptr_t status, bool master)
+int reset_ipc_register(FAR struct reset_ipc_s *ipc,
+                       FAR const struct reset_ipc_ops_s *ops,
+                       FAR const char *cpuname,
+                       uintptr_t status, bool master)
 {
   FAR uint32_t *sts = (FAR uint32_t *)status;
-  FAR struct reset_control *rstc;
+  int ret;
 
   DEBUGASSERT(ipc != NULL && ops != NULL && cpuname != NULL &&
               status != 0 && (status % sizeof(uint32_t)) == 0);
@@ -420,14 +417,31 @@ reset_ipc_register(FAR struct reset_ipc_s *ipc,
   ipc->rcdev.name = cpuname;
   ipc->rcdev.ops  = &g_reset_ipc_rc_ops;
 
-  /* Start clean, so a status from a previous cycle is driven again. */
+  /* Start clean, so a status from a previous cycle is driven again.  Zero
+   * also leaves the pair as a transport keeping it in
+   * resource_table.reserved[] needs it: OpenAMP refuses a table whose
+   * reserved words are non zero.
+   */
 
-  *ipc->local = UINT32_MAX;
-  ipc->shadow = UINT32_MAX;
+  *ipc->local = BOARDIOC_SOFTRESETCAUSE_NONE;
+  ipc->shadow = BOARDIOC_SOFTRESETCAUSE_NONE;
 
-  if (reset_controller_register(&ipc->rcdev) < 0)
+  ret = reset_controller_register(&ipc->rcdev);
+  if (ret < 0)
     {
-      return NULL;
+      return ret;
+    }
+
+  /* Take a reset control, so the caller drives the peer through the
+   * framework.  Nothing after this can fail.
+   */
+
+  ipc->rstc = reset_control_get_exclusive(cpuname);
+  if (ipc->rstc == NULL)
+    {
+      rsterr("reset_ipc get reset control failed: %s\n", cpuname);
+      reset_controller_unregister(&ipc->rcdev);
+      return -ENOMEM;
     }
 
   /* The callback the transport runs on every peer notification. */
@@ -450,21 +464,14 @@ reset_ipc_register(FAR struct reset_ipc_s *ipc,
   ipc->reboot_nb.notifier_call = reset_ipc_reboot_notifier;
   ipc->reboot_nb.priority      = INT_MIN;
 
+#ifdef CONFIG_RESET_IPC_AUTO_RESET_IN_PANIC_NOTIFIER
   panic_notifier_chain_register(&ipc->panic_nb);
+#endif
+#ifndef CONFIG_RESET_IPC_AUTO_RESET_DISABLE
   register_reboot_notifier(&ipc->reboot_nb);
+#endif
 
-  /* Hand back a reset control, so the caller drives the peer through the
-   * framework.  Roll back on failure: NULL means nothing is registered.
-   */
-
-  rstc = reset_control_get_exclusive(cpuname);
-  if (rstc == NULL)
-    {
-      rsterr("reset_ipc get reset control failed: %s\n", cpuname);
-      reset_ipc_unregister(ipc);
-    }
-
-  return rstc;
+  return OK;
 }
 
 /****************************************************************************
@@ -473,7 +480,18 @@ reset_ipc_register(FAR struct reset_ipc_s *ipc,
 
 void reset_ipc_unregister(FAR struct reset_ipc_s *ipc)
 {
-  /* Leave the chains first: they hold pointers into this channel. */
+  /* Never registered, or already gone: nothing to undo. */
+
+  if (ipc == NULL || ipc->rstc == NULL)
+    {
+      return;
+    }
+
+  /* Put the control while its controller is still registered. */
+
+  reset_control_put(ipc->rstc);
+
+  /* Leave the chains: they hold pointers into this channel. */
 
   panic_notifier_chain_unregister(&ipc->panic_nb);
   unregister_reboot_notifier(&ipc->reboot_nb);
