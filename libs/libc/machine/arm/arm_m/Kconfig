@@ -1,0 +1,138 @@
+############################################################################
+# libs/libc/machine/arm/arm_m/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+config ARM_TARGET2_PREL
+	bool "R_ARM_TARGET2 is PC relative"
+	default CXX_EXCEPTION
+	depends on LIBC_ARCH_ELF
+	---help---
+		Perform a PC relative relocation for relocation type R_ARM_TARGET2
+
+if ARCH_ARM_M
+
+config ARM_M_STRING_FUNCTION
+	bool "Enable optimized ARM-M specific string functions"
+	default n
+	depends on ARCH_TOOLCHAIN_GNU
+	select ARM_M_MEMCHR
+	select ARM_M_MEMCMP
+	select ARM_M_MEMCPY
+	select ARM_M_MEMSET
+	select ARM_M_MEMMOVE
+	select ARM_M_STRCHR
+	select ARM_M_STRCHRNUL
+	select ARM_M_STRCMP
+	select ARM_M_STRCPY
+	select ARM_M_STRLEN
+	select ARM_M_STRNCMP
+	select ARM_M_STRNLEN
+	select ARM_M_STRRCHR
+
+config ARM_M_MEMCHR
+	bool "Enable optimized memchr() for ARM-M"
+	default n
+	select LIBC_ARCH_MEMCHR
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific memchr() library function
+
+config ARM_M_MEMCPY
+	bool "Enable optimized memcpy() for ARM-M"
+	default n
+	select LIBC_ARCH_MEMCPY
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific memcpy() library function
+
+config ARM_M_MEMSET
+	bool "Enable optimized memset() for ARM-M"
+	default n
+	select LIBC_ARCH_MEMSET
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific memset() library function
+
+config ARM_M_MEMMOVE
+	bool "Enable optimized memmove() for ARM-M"
+	default n
+	select LIBC_ARCH_MEMMOVE
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific memmove() library function
+
+config ARM_M_STRCMP
+	bool "Enable optimized strcmp() for ARM-M"
+	default n
+	select LIBC_ARCH_STRCMP
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific strcmp() library function
+
+config ARM_M_STRCPY
+	bool "Enable optimized strcpy() for ARM-M"
+	default n
+	select LIBC_ARCH_STRCPY
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific strcpy() library function
+
+config ARM_M_STRLEN
+	bool "Enable optimized strlen() for ARM-M"
+	default n
+	select LIBC_ARCH_STRLEN
+	depends on ARCH_TOOLCHAIN_GNU
+	---help---
+		Enable optimized ARM-M specific strlen() library function
+
+if ARCH_TOOLCHAIN_GNU
+
+config ARM_M_MEMCMP
+	bool "Enable optimized memcmp() for ARM-M"
+	select LIBC_ARCH_MEMCMP
+
+config ARM_M_STRCHR
+	bool "Enable optimized strchr() for ARM-M"
+	select LIBC_ARCH_STRCHR
+
+config ARM_M_STRCHRNUL
+	bool "Enable optimized strchrnul() for ARM-M"
+	select LIBC_ARCH_STRCHRNUL
+
+config ARM_M_STRNCMP
+	bool "Enable optimized strncmp() for ARM-M"
+	select LIBC_ARCH_STRNCMP
+
+config ARM_M_STRNLEN
+	bool "Enable optimized strnlen() for ARM-M"
+	select LIBC_ARCH_STRNLEN
+
+config ARM_M_STRRCHR
+	bool "Enable optimized strrchr() for ARM-M"
+	select LIBC_ARCH_STRRCHR
+
+endif
+
+endif
