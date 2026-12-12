@@ -357,7 +357,10 @@ int nxrmutex_timedlock(FAR rmutex_t *rmutex, unsigned int timeout);
  *   Possible returned errors:
  *
  * Assumptions:
- *   This function may be called from an interrupt handler.
+ *   This function must not be called from an interrupt handler.
+ *   nxsem_post() permits a plain semaphore to be posted from a
+ *   handler, but a mutex has an owner, and the post path
+ *   asserts against an interrupt-context post.
  *
  ****************************************************************************/
 
@@ -569,7 +572,10 @@ static inline_function int nxmutex_trylock(FAR mutex_t *mutex)
  *   Possible returned errors:
  *
  * Assumptions:
- *   This function may be called from an interrupt handler.
+ *   This function must not be called from an interrupt handler.
+ *   nxsem_post() permits a plain semaphore to be posted from a
+ *   handler, but a mutex has an owner, and the post path
+ *   asserts against an interrupt-context post.
  *
  ****************************************************************************/
 
