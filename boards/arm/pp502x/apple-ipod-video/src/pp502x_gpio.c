@@ -80,11 +80,13 @@ static struct pp502x_gpio_dev_s g_gpio_devs[] =
     .pin             = GPIO_USB_VBUS,
     .minor           = 0,
   },
+#ifndef CONFIG_APPLE_IPOD_VIDEO_LCD
   {
     .gpio.gp_pintype = GPIO_OUTPUT_PIN,
     .pin             = GPIO_BL_LED,
     .minor           = 1,
   },
+#endif
   {
     .gpio.gp_pintype = GPIO_INTERRUPT_PIN,
     .pin             = GPIO_HOLD,
