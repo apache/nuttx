@@ -33,6 +33,12 @@ set_source_files_properties(
   ${CMAKE_CURRENT_LIST_DIR}/../arm_a_r/arm_vectortab.S TARGET_DIRECTORY nuttx
   PROPERTIES HEADER_FILE_ONLY TRUE)
 
+# The core has no CP15: the cache operations are in pp502x_cache.c.
+set_source_files_properties(
+  ${CMAKE_CURRENT_LIST_DIR}/../arm_a_r/arm_cache.c
+  ${CMAKE_CURRENT_LIST_DIR}/../arm_a_r/cp15_cacheops.c TARGET_DIRECTORY arch
+  PROPERTIES HEADER_FILE_ONLY TRUE)
+
 target_sources(nuttx PRIVATE pp502x_head.S)
 
 set(SRCS
