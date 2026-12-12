@@ -1521,6 +1521,8 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
           primitive = ieee802154_primitive_allocate();
           primitive->type = IEEE802154_PRIMITIVE_CONF_ASSOC;
           primitive->u.assocconf.status = IEEE802154_STATUS_NO_DATA;
+          IEEE802154_SADDRCOPY(primitive->u.assocconf.saddr,
+                               &IEEE802154_SADDR_UNSPEC);
         }
 
       mac802154_oprxdisable(priv);
@@ -1872,6 +1874,7 @@ static void mac802154_rxbeaconframe(FAR struct ieee802154_privmac_s *priv,
    */
 
   primitive = ieee802154_primitive_allocate();
+  primitive->type = IEEE802154_PRIMITIVE_IND_BEACONNOTIFY;
   beacon = &primitive->u.beaconind;
 
   /* Make sure there is another 2 bytes to process */

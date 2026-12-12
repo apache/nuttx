@@ -670,11 +670,6 @@ void mac802154_rx_assocreq(FAR struct ieee802154_privmac_s *priv,
   FAR struct ieee802154_primitive_s *primitive;
   uint8_t cap;
 
-  /* Allocate a notification to pass to the next highest layer */
-
-  primitive = ieee802154_primitive_allocate();
-  primitive->type = IEEE802154_PRIMITIVE_IND_ASSOC;
-
   /* Association Requests should always be sent from a device with source
    * addressing mode set to extended mode. Throw out any request received
    * without addressing set to extended
@@ -684,6 +679,11 @@ void mac802154_rx_assocreq(FAR struct ieee802154_privmac_s *priv,
     {
       return;
     }
+
+  /* Allocate a notification to pass to the next highest layer */
+
+  primitive = ieee802154_primitive_allocate();
+  primitive->type = IEEE802154_PRIMITIVE_IND_ASSOC;
 
   /* Copy the extended address of the requesting device */
 
@@ -754,6 +754,19 @@ void mac802154_rx_assocresp(FAR struct ieee802154_privmac_s *priv,
       return;
     }
 
+  /* The response comes from the extended address of the coordinator the
+   * request was sent to (IEEE 802.15.4-2003 7.3.1.2.1)
+   */
+
+  if (ind->src.mode != IEEE802154_ADDRMODE_EXTENDED ||
+      (priv->cmd_destaddr.mode == IEEE802154_ADDRMODE_EXTENDED &&
+       !IEEE802154_EADDRCMP(ind->src.eaddr, priv->cmd_destaddr.eaddr)))
+    {
+      wlinfo("Ignoring association response of another coordinator\n");
+
+      return;
+    }
+
   /* Cancel the timeout used if we didn't get a response */
 
   mac802154_timercancel(priv);
@@ -796,6 +809,7 @@ void mac802154_rx_assocresp(FAR struct ieee802154_privmac_s *priv,
   if (primitive->u.assocconf.status == IEEE802154_STATUS_SUCCESS)
     {
       priv->isassoc = true;
+      mac802154_setcoordeaddr(priv, ind->src.eaddr);
     }
   else
     {
