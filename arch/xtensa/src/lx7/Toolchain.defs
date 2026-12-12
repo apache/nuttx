@@ -240,6 +240,24 @@ ifeq ($(CONFIG_ARCH_TOOLCHAIN_GNU),y)
   endif
 endif
 
+ifeq ($(CONFIG_ESP32S3_SPIRAM),y)
+  ifeq ($(filter clean% %clean %config dirlinks nxstyle,$(MAKECMDGOALS)),)
+    ifeq ($(XTENSA_HAVE_DISABLE_HW_ATOMICS),)
+      export XTENSA_HAVE_DISABLE_HW_ATOMICS := $(shell $(CC) \
+        -mdisable-hardware-atomics -E -x c /dev/null -o /dev/null \
+        >/dev/null 2>&1 && echo y || echo n)
+    endif
+    ifeq ($(XTENSA_HAVE_DISABLE_HW_ATOMICS),y)
+      ARCHCPUFLAGS += -mdisable-hardware-atomics
+    else
+      $(error CONFIG_ESP32S3_SPIRAM=y requires a compiler supporting \
+        -mdisable-hardware-atomics (e.g. Espressif xtensa-esp-elf GCC) \
+        because ESP32-S3 s32c1i is not atomic on external PSRAM; \
+        $(CC) does not support it)
+    endif
+  endif
+endif
+
 # Add the builtin library
 
 EXTRA_LIBS += $(wildcard $(shell $(CC) $(ARCHCPUFLAGS) --print-libgcc-file-name))

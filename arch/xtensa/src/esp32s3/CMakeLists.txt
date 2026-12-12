@@ -145,7 +145,7 @@ if(CONFIG_ESP32S3_PARTITION_TABLE)
 endif()
 
 if(CONFIG_ESP32S3_SPIRAM)
-  list(APPEND SRCS esp32s3_spiram.c esp32s3_himem.c)
+  list(APPEND SRCS esp32s3_spiram.c esp32s3_atomic.c esp32s3_himem.c)
   if(CONFIG_ESP32S3_SPIRAM_MODE_QUAD)
     list(APPEND SRCS esp32s3_psram_quad.c)
   endif()
