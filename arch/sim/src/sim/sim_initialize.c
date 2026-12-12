@@ -76,6 +76,9 @@
 static struct work_s g_x11_work;               /* Combined X11 work structure */
 #endif
 
+#undef g_current_regs
+DEFINE_PER_CPU_BSS(volatile xcpt_reg_t *, g_current_regs);
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
