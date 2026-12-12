@@ -238,6 +238,7 @@ struct mm_heap_config_s
 struct mm_pool_config_s
 {
   FAR const size_t *poolsize;
+  FAR const size_t *poolcount;
   size_t            npools;
   size_t            threshold;
   size_t            chunksize;
@@ -344,12 +345,12 @@ void kmm_initialize(FAR void *heap_start, size_t heap_size);
 
 /* Functions contained in umm_addregion.c ***********************************/
 
-void umm_addregion(FAR void *heapstart, size_t heapsize);
+void umm_addregion(FAR void *heap_start, size_t heap_size);
 
 /* Functions contained in kmm_addregion.c ***********************************/
 
 #ifdef CONFIG_MM_KERNEL_HEAP
-void kmm_addregion(FAR void *heapstart, size_t heapsize);
+void kmm_addregion(FAR void *heap_start, size_t heap_size);
 #endif
 
 /* Functions contained in mm_malloc.c ***************************************/
