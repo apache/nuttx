@@ -29,6 +29,8 @@
 #include <time.h>
 #include <errno.h>
 
+#include <nuttx/irq.h>
+
 #include "timer/timer.h"
 
 #ifndef CONFIG_DISABLE_POSIX_TIMERS
@@ -78,6 +80,8 @@
 int timer_getoverrun(timer_t timerid)
 {
   FAR struct posix_timer_s *timer = timer_gethandle(timerid);
+  irqstate_t flags;
+  clock_t count;
   int ret;
 
   if (!timer)
@@ -87,8 +91,15 @@ int timer_getoverrun(timer_t timerid)
     }
   else
     {
-      ret = timer->pt_overrun;
-      ret = ret > DELAYTIMER_MAX ? DELAYTIMER_MAX : ret;
+      /* With the expirations of a polled timer that its watchdog did not
+       * handle yet (timer_missed())
+       */
+
+      flags = enter_critical_section();
+      count = timer->pt_overrun + timer_missed(timer, NULL);
+      leave_critical_section(flags);
+
+      ret = count > DELAYTIMER_MAX ? DELAYTIMER_MAX : count;
     }
 
   return ret;
