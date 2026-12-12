@@ -40,6 +40,7 @@
 
 #include <nuttx/config.h>
 
+#include <inttypes.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -713,13 +714,15 @@ static int dns_recv_response(int sd, FAR union dns_addr_u *addr, int naddr,
 
       ans = (FAR struct dns_answer_s *)nameptr;
 
-      ninfo("Answer: type=%04x, class=%04x, ttl=%06x, length=%04x\n",
+      ninfo("Answer: type=%04x, class=%04x, ttl=%06" PRIx32
+            ", length=%04x\n",
             NTOHS(ans->type), NTOHS(ans->class),
-            (NTOHS(ans->ttl[0]) << 16) | NTOHS(ans->ttl[1]),
+            ((uint32_t)NTOHS(ans->ttl[0]) << 16) | NTOHS(ans->ttl[1]),
             NTOHS(ans->len));
       if (ttl)
         {
-          *ttl = (NTOHS(ans->ttl[0]) << 16) | NTOHS(ans->ttl[1]);
+          *ttl = ((uint32_t)NTOHS(ans->ttl[0]) << 16) |
+                 NTOHS(ans->ttl[1]);
         }
 
       /* Check for IPv4/6 address type and Internet class. Others are
