@@ -41,6 +41,7 @@
 #include <nuttx/wdog.h>
 #include <nuttx/sched_note.h>
 
+#include "clock/clock.h"
 #include "hrtimer/hrtimer.h"
 #include "sched/sched.h"
 #include "wdog/wdog.h"
@@ -90,6 +91,22 @@
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: wd_clock2nsec
+ *
+ * Description:
+ *   The system time (ns) at which the clock of a wait reaches its time.
+ *
+ ****************************************************************************/
+
+static uint64_t wd_clock2nsec(uint8_t wclock, int64_t wtime)
+{
+  return wclock == WDOG_CLOCK_REALTIME ? clock_realtime2nsec(wtime) :
+                                        clock_slewtime2nsec(wtime);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -157,6 +174,9 @@ int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
 #ifdef CONFIG_PIC
   up_getpicbase(&wdog->picbase);
 #endif
+#ifdef CLOCK_ADJTIME_SOFT
+  wdog->wclock  = WDOG_CLOCK_SYSTEM;
+#endif
 
   wdog->timer.func    = (hrtimer_entry_t)wdentry;
   wdog->timer.expired = nsec;
@@ -180,6 +200,115 @@ int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
 
   return OK;
 }
+
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: wd_start_clock
+ ****************************************************************************/
+
+int wd_start_clock(FAR struct wdog_s *wdog, uint8_t wclock, int64_t wtime,
+                   wdentry_t wdentry, wdparm_t arg)
+{
+  irqstate_t flags;
+  uint64_t nsec;
+  int ret;
+
+  if (wdog == NULL || wdentry == NULL ||
+      (wclock != WDOG_CLOCK_REALTIME && wclock != WDOG_CLOCK_SLEWED))
+    {
+      return -EINVAL;
+    }
+
+  nsec = wd_clock2nsec(wclock, wtime);
+
+  /* wd_timer() must not see the watchdog before it has its clock */
+
+  flags = enter_critical_section();
+  ret   = wd_start_abstick_internal(wdog, nsec, wdentry, arg);
+  wdog->wclock = wclock;
+  wdog->wtime  = wtime;
+  leave_critical_section(flags);
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: wd_start_realtime
+ ****************************************************************************/
+
+int wd_start_realtime(FAR struct wdog_s *wdog,
+                      FAR const struct timespec *realtime,
+                      wdentry_t wdentry, wdparm_t arg)
+{
+  const int64_t max = INT64_MAX / 4;
+  int64_t wtime;
+
+  /* A time that does not fit in 64 bits of ns is no wait */
+
+  wtime = realtime->tv_sec >= max / NSEC_PER_SEC ? max :
+          realtime->tv_sec <= -max / NSEC_PER_SEC ? -max :
+          (int64_t)realtime->tv_sec * NSEC_PER_SEC + realtime->tv_nsec;
+
+  return wd_start_clock(wdog, WDOG_CLOCK_REALTIME, wtime, wdentry, arg);
+}
+
+/****************************************************************************
+ * Name: wd_start_realdelay
+ ****************************************************************************/
+
+int wd_start_realdelay(FAR struct wdog_s *wdog, clock_t delay,
+                       wdentry_t wdentry, wdparm_t arg)
+{
+  if ((uint64_t)delay > WDOG_MAX_DELAY)
+    {
+      return -EINVAL;
+    }
+
+  /* The slewed time is read in ns: no tick more, as wd_start() adds */
+
+  return wd_start_clock(wdog, WDOG_CLOCK_SLEWED,
+                        clock_slewtime_nsec() + TICK2NSEC((int64_t)delay),
+                        wdentry, arg);
+}
+
+/****************************************************************************
+ * Name: wd_gettime_clock
+ ****************************************************************************/
+
+clock_t wd_gettime_clock(FAR struct wdog_s *wdog)
+{
+  struct timespec ts;
+  irqstate_t flags;
+  int64_t rest;
+
+  if (wdog == NULL)
+    {
+      return 0;
+    }
+
+  flags = enter_critical_section();
+  rest  = hrtimer_gettime(&wdog->timer);
+  if (rest > 0 && (wdog->wclock == WDOG_CLOCK_REALTIME ||
+                   wdog->wclock == WDOG_CLOCK_SLEWED))
+    {
+      /* Active: the time of the wait less its clock of now */
+
+      if (wdog->wclock == WDOG_CLOCK_SLEWED)
+        {
+          rest = wdog->wtime - clock_slewtime_nsec();
+        }
+      else
+        {
+          nxclock_gettime(CLOCK_REALTIME, &ts);
+          rest = wdog->wtime - (int64_t)clock_time2nsec(&ts);
+        }
+    }
+
+  leave_critical_section(flags);
+
+  return rest > 0 ? NSEC2TICK((uint64_t)rest) : 0;
+}
+#endif /* CLOCK_ADJTIME_SOFT */
 
 /****************************************************************************
  * Name: wd_timer
@@ -238,6 +367,26 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired)
       arg  = wdog->arg;
 
       hrtimer_queue_remove(&g_wdqueue, first);
+
+#ifdef CLOCK_ADJTIME_SOFT
+      /* A wait on CLOCK_REALTIME ends when its clock reaches its time, not
+       * earlier: the clock was set back, or it runs slower than when the
+       * wait started.  Then start it again for the rest.
+       */
+
+      if (wdog->wclock != WDOG_CLOCK_SYSTEM)
+        {
+          uint64_t at = wd_clock2nsec(wdog->wclock, wdog->wtime);
+
+          if (HRTIMER_TIME_BEFORE(expired, at))
+            {
+              first->func    = (hrtimer_entry_t)func;
+              first->expired = at;
+              hrtimer_queue_insert(&g_wdqueue, first);
+              continue;
+            }
+        }
+#endif
 
 #ifdef CONFIG_PIC
       up_setpicbase(wdog->picbase);

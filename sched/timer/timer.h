@@ -67,10 +67,16 @@ struct posix_timer_s
   clockid_t        pt_clock;       /* Specifies the clock to use as the timing base. */
   uint8_t          pt_flags;       /* See PT_FLAGS_* definitions */
   uint8_t          pt_crefs;       /* Reference count */
+#ifdef CLOCK_ADJTIME_SOFT
+  uint8_t          pt_wclock;      /* CLOCK_REALTIME timer: WDOG_CLOCK_* */
+#endif
   pid_t            pt_owner;       /* Creator of timer */
   int              pt_overrun;     /* Overruns since the last signal */
   clock_t          pt_delay;       /* If non-zero, used to reset repetitive timers */
   clock_t          pt_expected;    /* Expected absolute time */
+#ifdef CLOCK_ADJTIME_SOFT
+  int64_t          pt_wtime;       /* Expected time on pt_wclock (ns) */
+#endif
   struct wdog_s    pt_wdog;        /* The watchdog that provides the timing */
   struct sigevent  pt_event;       /* Notification information */
 #ifdef CONFIG_SIG_EVTHREAD
