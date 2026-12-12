@@ -58,6 +58,9 @@
 #define SOCKCAP_SENDCOPY    (1 << 2)  /* Bit 2: The send copies the data
                                        *        to kernel memory before it
                                        *        returns. */
+#define SOCKCAP_RECVCOPY    (1 << 3)  /* Bit 3: The receive copies the data
+                                       *        to the buffer in the context
+                                       *        of the caller. */
 
 /* Definitions of 8-bit socket flags */
 
@@ -953,7 +956,9 @@ ssize_t psock_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
  *   data through kernel memory, because the network can complete the I/O
  *   in another task, where the memory of the caller is not mapped.  A send
  *   on a socket with SOCKCAP_SENDCOPY is not copied, because the socket
- *   copies the data before the send returns.  In the other builds, they are
+ *   copies the data before the send returns.  A receive on a socket with
+ *   SOCKCAP_RECVCOPY is not copied, because the socket copies the data in
+ *   the context of the caller.  In the other builds, they are
  *   psock_sendmsg() and psock_recvmsg().  Kernel code calls psock_sendmsg()
  *   and psock_recvmsg() directly.  psock_sendto_user(),
  *   psock_recvfrom_user(), psock_send_user() and psock_recv_user() are the
