@@ -38,6 +38,7 @@
 #include <nuttx/fs/fs.h>
 
 #include "group/group.h"
+#include "sched/sched.h"
 #include "task/spawn.h"
 #include "task/task.h"
 
@@ -129,7 +130,7 @@ static inline int nxspawn_open(FAR struct tcb_s *tcb,
  *
  * Input Parameters:
  *
- *   pid - The pid of the new task.
+ *   tcb - The TCB of the new task.
  *   attr - The attributes to use
  *
  * Returned Value:
@@ -142,9 +143,10 @@ static inline int nxspawn_open(FAR struct tcb_s *tcb,
  *
  ****************************************************************************/
 
-int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
+int spawn_execattrs(FAR struct tcb_s *tcb, FAR const posix_spawnattr_t *attr)
 {
   struct sched_param param;
+  pid_t pid = tcb->pid;
   int ret = OK;
 
   DEBUGASSERT(attr);
@@ -156,12 +158,7 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   if ((attr->flags & POSIX_SPAWN_SETSIGMASK) != 0u)
     {
-      FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
-
-      if (tcb)
-        {
-          tcb->sigprocmask = attr->sigmask;
-        }
+      tcb->sigprocmask = attr->sigmask;
     }
 #endif
 
@@ -170,13 +167,8 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
 
   if ((attr->flags & POSIX_SPAWN_SETSID) != 0u)
     {
-      FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
-
-      if (tcb != NULL)
-        {
-          tcb->group->tg_pgid = tcb->group->tg_pid;
-          tcb->group->tg_sid  = tcb->group->tg_pid;
-        }
+      tcb->group->tg_pgid = tcb->group->tg_pid;
+      tcb->group->tg_sid  = tcb->group->tg_pid;
     }
 
   /* Then it joins a process group, as setpgid(pid, pgroup) in the caller */
@@ -206,6 +198,7 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
       if (ret == OK)
 #endif
         {
+#if CONFIG_RR_INTERVAL > 0 || defined(CONFIG_SCHED_SPORADIC)
           /* Get the priority from the attributes */
 
           param.sched_priority = attr->priority;
@@ -215,15 +208,20 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
            */
 
           if ((attr->flags & POSIX_SPAWN_SETSCHEDULER) == 0u)
+#endif
             {
               sinfo("Setting priority=%d for pid=%d\n",
                     param.sched_priority, pid);
-
+#ifdef CONFIG_SCHED_SPORADIC
               ret = nxsched_set_param(pid, &param);
+#else
+              ret = nxsched_set_priority(tcb, attr->priority);
+#endif
             }
         }
     }
 
+#if CONFIG_RR_INTERVAL > 0 || defined(CONFIG_SCHED_SPORADIC)
   /* If we are only changing the scheduling policy, then reset
    * the priority to the default value (the same as this thread) in
    * preparation for the nxsched_set_scheduler() call below.
@@ -264,6 +262,7 @@ int spawn_execattrs(pid_t pid, FAR const posix_spawnattr_t *attr)
             nxsched_set_param(pid, &param) : -EINVAL;
 #endif
     }
+#endif /* CONFIG_RR_INTERVAL > 0 || defined(CONFIG_SCHED_SPORADIC) */
 
   return ret;
 }

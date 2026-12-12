@@ -75,6 +75,7 @@ bool arm_fault_kill(uint32_t *regs)
   _alert("Segmentation fault in %s (PID %d: %s)\n",
          ptcb != NULL ? get_task_name(ptcb) : "<gone>",
          tcb->pid, get_task_name(tcb));
+  nxsched_put_tcb(ptcb);
 
   atomic_or(&tcb->shared_flags, TCB_FLAG_FORCED_CANCEL);
 

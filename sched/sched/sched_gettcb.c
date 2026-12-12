@@ -29,26 +29,79 @@
 #include <sched.h>
 
 #include "nuttx/irq.h"
+#include "nuttx/semaphore.h"
 
 #include "sched/sched.h"
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsched_hold_tcb
+ *
+ * Description:
+ *   Increment the reference count of the obtained TCB (and of this_task()
+ *   when running in thread context) so that it cannot be released while it
+ *   is in use.  Must be called while holding g_pidhashlock.
+ *
+ ****************************************************************************/
+
+static void nxsched_hold_tcb(FAR struct tcb_s *tcb)
+{
+  if (tcb && tcb != running_task())
+    {
+      if (!up_interrupt_context())
+        {
+          /* If we are in the thread context, after obtaining a reference to
+           * another task, we may not be able to release this reference
+           * immediately. The purpose of refs is also to prevent the
+           * situation where this_task is killed and thus unable to release
+           * the references to other tasks. We need to record the total
+           * number of references that this_task makes to other tasks.
+           */
+
+          atomic_add(&this_task()->refs, 1);
+        }
+
+      atomic_add(&tcb->refs, 1);
+    }
+}
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: nxsched_get_tcb
+ * Name: nxsched_park_task
  *
  * Description:
- *   Given a task ID, this function will return the a pointer to the
- *   corresponding TCB (or NULL if there is no such task ID).
+ *   Stop a task that found itself already inside a termination flow, so
+ *   that the flow can take its TCB down.  Parks on a semaphore that
+ *   nobody posts and never returns.
  *
- *   NOTE:  This function holds a critical section while examining TCB data
- *   data structures but releases that critical section before returning.
- *   When it is released, the TCB may become unstable.  If the caller
- *   requires absolute stability while using the TCB, then the caller
- *   should establish the critical section BEFORE calling this function and
- *   hold that critical section as long as necessary.
+ ****************************************************************************/
+
+void nxsched_park_task(void)
+{
+  sem_t sem;
+
+  nxsem_init(&sem, 0, 0);
+
+  for (; ; )
+    {
+      nxsem_wait(&sem);
+    }
+}
+
+/****************************************************************************
+ * Name: nxsched_get_tcb/nxsched_put_tcb/nxsched_get_tcb_by_index
+ *
+ * Description:
+ *   Given a task ID,
+ *   Obtain a valid TCB and increment the corresponding reference count to
+ *   prevent it from being released. nxsched_get_tcb and nxsched_put_tcb
+ *   must be called in pairs to ensure the proper release of the TCB.
  *
  ****************************************************************************/
 
@@ -59,10 +112,6 @@ FAR struct tcb_s *nxsched_get_tcb(pid_t pid)
   int hash_ndx;
 
   flags = enter_critical_section();
-
-  /* Verify whether g_pidhash hash table has already been allocated and
-   * whether the PID is within range.
-   */
 
   if (g_pidhash != NULL && pid >= 0)
     {
@@ -86,9 +135,79 @@ FAR struct tcb_s *nxsched_get_tcb(pid_t pid)
         }
     }
 
+  nxsched_hold_tcb(ret);
+
   leave_critical_section(flags);
 
-  /* Return the TCB. */
+  return ret;
+}
+
+void nxsched_put_tcb(FAR struct tcb_s *tcb)
+{
+  FAR struct tcb_s *rtcb;
+#ifdef CONFIG_SMP
+  irqstate_t flags;
+
+  flags = up_irq_save();
+  rtcb = running_task();
+  up_irq_restore(flags);
+#else
+  rtcb = running_task();
+#endif
+
+  if (!tcb || tcb == rtcb)
+    {
+      return;
+    }
+
+  DEBUGASSERT(atomic_read(&tcb->refs) > 0);
+
+  /* tcb may in EXIT_PROCESSING */
+
+  if (atomic_sub(&tcb->refs, 1) == 1)
+    {
+      nxsem_post(&tcb->exit_sem);
+    }
+
+  if (up_interrupt_context())
+    {
+      return;
+    }
+
+  tcb = this_task();
+
+  DEBUGASSERT(atomic_read(&tcb->refs) > 0);
+
+  /* this_task may be killed and in KILL_PROCESSING */
+
+  if (atomic_sub(&tcb->refs, 1) == 1 &&
+      (atomic_read(&tcb->shared_flags) & TCB_FLAG_KILL_PROCESSING))
+    {
+      nxsem_post(&tcb->exit_sem);
+
+      /* If the TCB is already in the exiting state, we
+       * should allow the exiting task to execute normally first.
+       * We stop the execution here.
+       *
+       * If it continues to run, it may happen that we obtain
+       * the TCB again and it gets killed.
+       */
+
+      nxsched_park_task();
+    }
+}
+
+FAR struct tcb_s *nxsched_get_tcb_by_index(int index)
+{
+  FAR struct tcb_s *ret = NULL;
+  irqstate_t flags;
+
+  flags = spin_lock_irqsave(&g_pidhashlock);
+  ret = g_pidhash[index];
+
+  nxsched_hold_tcb(ret);
+
+  spin_unlock_irqrestore(&g_pidhashlock, flags);
 
   return ret;
 }

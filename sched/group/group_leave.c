@@ -273,12 +273,6 @@ void group_leave(FAR struct tcb_s *tcb)
 
           group_release(group);
         }
-
-      /* In any event, we can detach the group from the TCB so that we won't
-       * do this again.
-       */
-
-      tcb->group = NULL;
     }
 }
 
