@@ -72,7 +72,7 @@ static void netprocfs_tcpline(FAR struct netprocfs_file_s *priv,
                  "    %2u"
                  ": %02" PRIx8
                  " %3" PRIx8 " %3" PRIu8
-                 " %3" PRIu8
+                 " %5" PRIu16
                  " %4" PRIu32
                  " %3" PRIu8
 #if CONFIG_NET_SEND_BUFSIZE > 0 && defined(CONFIG_NET_TCP_WRITE_BUFFERS)

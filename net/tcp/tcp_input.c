@@ -48,6 +48,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/param.h>
 #include <assert.h>
 #include <errno.h>
 #include <nuttx/debug.h>
@@ -658,16 +659,20 @@ static void tcp_parse_option(FAR struct net_driver_s *dev,
 static void tcp_clear_zero_probe(FAR struct tcp_conn_s *conn,
                                  FAR struct tcp_hdr_s *tcp)
 {
-  /* If the receive window is not 0,
-   * the zero window probe timer needs to be cleared
+  /* A nonzero window ends persist mode.  A zero-window ACK proves that
+   * the peer is responsive, so clear only the unanswered probe count while
+   * retaining the current probe interval.
    */
 
-  if ((tcp->wnd[0] || tcp->wnd[1]) && conn->zero_probe &&
-      (tcp->flags & TCP_ACK) != 0)
+  if (conn->zero_probe != 0 && (tcp->flags & TCP_ACK) != 0)
     {
-      conn->zero_probe = false;
       conn->nrtx = 0;
-      conn->timer = 0;
+
+      if (tcp->wnd[0] || tcp->wnd[1])
+        {
+          conn->zero_probe = 0;
+          conn->timer = 0;
+        }
     }
 }
 
@@ -715,7 +720,7 @@ static void tcp_input_dropack(FAR struct net_driver_s *dev,
           case TCP_CLOSING:
             conn->tcpstateflags = TCP_TIME_WAIT;
             tcp_update_retrantimer(conn,
-                                   TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+                                   TCP_TIME_WAIT_TIMEOUT * DSEC_PER_SEC);
             ninfo("TCP state: TCP_TIME_WAIT\n");
             break;
 
@@ -1413,7 +1418,14 @@ found:
 
       if (conn->nrtx == 0)
         {
-          signed char m;
+          /* All of rto/timer/sa/sv are in deciseconds.  'm' must be wide
+           * enough to hold the full signed range of those values (up to
+           * +/-TCP_RTO_MAX), so it cannot be a "signed char" as it was
+           * when the unit was half-seconds.
+           */
+
+          int m;
+          int rto;
 
           m = conn->rto - conn->timer;
 
@@ -1428,7 +1440,16 @@ found:
 
           m = m - (conn->sv >> 2);
           conn->sv += m;
-          conn->rto = (conn->sa >> 3) + conn->sv;
+
+          /* Clamp the result.  sa/sv are unsigned accumulators that may
+           * transiently wrap, and with the finer decisecond unit the raw
+           * sum spans a much wider range than before.  An rto of 0 would
+           * be interpreted as "no timer" and stall retransmission, while
+           * an excessive rto would overflow the uint16_t field.
+           */
+
+          rto = (conn->sa >> 3) + conn->sv;
+          conn->rto = CLAMP(rto, TCP_RTO_MIN, TCP_RTO_MAX);
         }
 #endif
 
@@ -1504,10 +1525,10 @@ skip_rtt:
           tcp_reset(dev, conn);
 
           /* Retransmit the SYN as soon as possible in order to establish
-           * the tcp connection.
+           * the tcp connection, i.e. after the minimum RTO.
            */
 
-          tcp_update_retrantimer(conn, 1);
+          tcp_update_retrantimer(conn, TCP_RTO_MIN);
 
           return;
         }
@@ -1539,8 +1560,8 @@ skip_rtt:
                   if (dupfin && (conn->tcpstateflags & TCP_STATE_MASK) ==
                       TCP_TIME_WAIT)
                     {
-                      tcp_update_retrantimer(conn, TCP_TIME_WAIT_TIMEOUT *
-                                                   HSEC_PER_SEC);
+                      tcp_start_timewait(conn, TCP_TIME_WAIT_TIMEOUT *
+                                         DSEC_PER_SEC);
                     }
 
                   tcp_input_dropack(dev, conn, flags, tcpiplen);
@@ -1946,8 +1967,8 @@ skip_rtt:
             if ((flags & TCP_ACKDATA) != 0 && conn->tx_unacked == 0)
               {
                 conn->tcpstateflags = TCP_TIME_WAIT;
-                tcp_update_retrantimer(conn,
-                                       TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+                tcp_start_timewait(conn,
+                                   TCP_TIME_WAIT_TIMEOUT * DSEC_PER_SEC);
                 ninfo("TCP state: TCP_TIME_WAIT\n");
               }
             else
@@ -2008,8 +2029,8 @@ skip_rtt:
         if ((tcp->flags & TCP_FIN) != 0)
           {
             conn->tcpstateflags = TCP_TIME_WAIT;
-            tcp_update_retrantimer(conn,
-                                   TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+            tcp_start_timewait(conn,
+                               TCP_TIME_WAIT_TIMEOUT * DSEC_PER_SEC);
             ninfo("TCP state: TCP_TIME_WAIT\n");
 
             net_incr32(conn->rcvseq, 1); /* ack FIN */
@@ -2057,8 +2078,7 @@ skip_rtt:
 
         if ((tcp->flags & TCP_FIN) != 0)
           {
-            tcp_update_retrantimer(conn,
-                                   TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+            tcp_start_timewait(conn, TCP_TIME_WAIT_TIMEOUT * DSEC_PER_SEC);
             tcp_send(dev, conn, TCP_ACK, tcpiplen);
             return;
           }
@@ -2075,8 +2095,8 @@ skip_rtt:
         if ((flags & TCP_ACKDATA) != 0 && conn->tx_unacked == 0)
           {
             conn->tcpstateflags = TCP_TIME_WAIT;
-            tcp_update_retrantimer(conn,
-                                   TCP_TIME_WAIT_TIMEOUT * HSEC_PER_SEC);
+            tcp_start_timewait(conn,
+                               TCP_TIME_WAIT_TIMEOUT * DSEC_PER_SEC);
             ninfo("TCP state: TCP_TIME_WAIT\n");
           }
 
