@@ -34,6 +34,7 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <errno.h>
 
 #include <nuttx/circbuf.h>
 #include <nuttx/lib/lib.h>
@@ -69,6 +70,11 @@ int circbuf_init(FAR struct circbuf_s *circ, FAR void *base, size_t bytes)
 {
   DEBUGASSERT(circ);
   DEBUGASSERT(!base || bytes);
+
+  if (circ == NULL || (base != NULL && bytes == 0))
+    {
+      return -EINVAL;
+    }
 
   circ->external = !!base;
 
@@ -116,6 +122,8 @@ FAR void *circbuf_reinit(FAR struct circbuf_s *circ, FAR void *base,
   size_t len = 0;
   FAR void *old;
 
+  DEBUGASSERT(circ);
+
   if (bytes && base)
     {
       len = circbuf_used(circ);
@@ -129,6 +137,7 @@ FAR void *circbuf_reinit(FAR struct circbuf_s *circ, FAR void *base,
     }
 
   old = circ->base;
+  circ->external = !!base;
   circ->base = base;
   circ->size = bytes;
   circ->head = len;
@@ -158,6 +167,12 @@ int circbuf_resize(FAR struct circbuf_s *circ, size_t bytes)
 
   DEBUGASSERT(circ);
   DEBUGASSERT(!circ->external);
+
+  if (circ == NULL || circ->external)
+    {
+      return -EINVAL;
+    }
+
   if (bytes == circ->size)
     {
       return 0;
@@ -173,6 +188,7 @@ int circbuf_resize(FAR struct circbuf_s *circ, size_t bytes)
     }
 
   lib_free(circbuf_reinit(circ, tmp, bytes));
+  circ->external = false;
   return 0;
 }
 
@@ -189,7 +205,10 @@ int circbuf_resize(FAR struct circbuf_s *circ, size_t bytes)
 void circbuf_reset(FAR struct circbuf_s *circ)
 {
   DEBUGASSERT(circ);
-  circ->head = circ->tail = 0;
+  if (circ != NULL)
+    {
+      circ->head = circ->tail = 0;
+    }
 }
 
 /****************************************************************************
@@ -205,6 +224,10 @@ void circbuf_reset(FAR struct circbuf_s *circ)
 void circbuf_uninit(FAR struct circbuf_s *circ)
 {
   DEBUGASSERT(circ);
+  if (circ == NULL)
+    {
+      return;
+    }
 
   if (!circ->external)
     {
@@ -334,8 +357,14 @@ ssize_t circbuf_peekat(FAR struct circbuf_s *circ, size_t pos,
   size_t off;
 
   DEBUGASSERT(circ);
+  DEBUGASSERT(dst || !bytes);
 
-  if (!circ->size)
+  if (!circ->size || !bytes || dst == NULL)
+    {
+      return 0;
+    }
+
+  if ((ssize_t)(pos - circ->head) >= 0)
     {
       return 0;
     }
@@ -489,7 +518,7 @@ ssize_t circbuf_write(FAR struct circbuf_s *circ,
   DEBUGASSERT(circ);
   DEBUGASSERT(src || !bytes);
 
-  if (!circ->size)
+  if (!circ->size || !bytes || src == NULL)
     {
       return 0;
     }
@@ -547,7 +576,7 @@ ssize_t circbuf_overwrite(FAR struct circbuf_s *circ,
   DEBUGASSERT(circ);
   DEBUGASSERT(src || !bytes);
 
-  if (!circ->size)
+  if (!circ->size || !bytes || src == NULL)
     {
       return 0;
     }
@@ -560,9 +589,9 @@ ssize_t circbuf_overwrite(FAR struct circbuf_s *circ,
     }
 
   space = circbuf_space(circ);
-  if (bytes > space)
+  if (bytes + skip > space)
     {
-      overwrite = bytes - space + skip;
+      overwrite = bytes + skip - space;
     }
 
   circ->head += skip;
@@ -598,15 +627,31 @@ ssize_t circbuf_overwrite(FAR struct circbuf_s *circ,
 
 FAR void *circbuf_get_writeptr(FAR struct circbuf_s *circ, FAR size_t *size)
 {
+  size_t avail;
   size_t off;
 
   DEBUGASSERT(circ);
 
-  *size = circbuf_space(circ);
-  off = circ->head % circ->size;
-  if (off + *size > circ->size)
+  if (circ->size == 0)
     {
-      *size = circ->size - off;
+      if (size != NULL)
+        {
+          *size = 0;
+        }
+
+      return circ->base;
+    }
+
+  avail = circbuf_space(circ);
+  off = circ->head % circ->size;
+  if (off + avail > circ->size)
+    {
+      avail = circ->size - off;
+    }
+
+  if (size != NULL)
+    {
+      *size = avail;
     }
 
   return (FAR char *)circ->base + off;
@@ -629,15 +674,31 @@ FAR void *circbuf_get_writeptr(FAR struct circbuf_s *circ, FAR size_t *size)
 
 FAR const void *circbuf_get_readptr(FAR struct circbuf_s *circ, size_t *size)
 {
+  size_t used;
   size_t off;
 
   DEBUGASSERT(circ);
 
-  *size = circbuf_used(circ);
-  off = circ->tail % circ->size;
-  if (off + *size > circ->size)
+  if (circ->size == 0)
     {
-      *size = circ->size - off;
+      if (size != NULL)
+        {
+          *size = 0;
+        }
+
+      return circ->base;
+    }
+
+  used = circbuf_used(circ);
+  off = circ->tail % circ->size;
+  if (off + used > circ->size)
+    {
+      used = circ->size - off;
+    }
+
+  if (size != NULL)
+    {
+      *size = used;
     }
 
   return (FAR char *)circ->base + off;
@@ -659,7 +720,16 @@ FAR const void *circbuf_get_readptr(FAR struct circbuf_s *circ, size_t *size)
 
 void circbuf_writecommit(FAR struct circbuf_s *circ, size_t writtensize)
 {
+  size_t space;
+
   DEBUGASSERT(circ);
+  space = circbuf_space(circ);
+  DEBUGASSERT(writtensize <= space);
+  if (writtensize > space)
+    {
+      writtensize = space;
+    }
+
   circ->head += writtensize;
 }
 
@@ -679,6 +749,15 @@ void circbuf_writecommit(FAR struct circbuf_s *circ, size_t writtensize)
 
 void circbuf_readcommit(FAR struct circbuf_s *circ, size_t readsize)
 {
+  size_t used;
+
   DEBUGASSERT(circ);
+  used = circbuf_used(circ);
+  DEBUGASSERT(readsize <= used);
+  if (readsize > used)
+    {
+      readsize = used;
+    }
+
   circ->tail += readsize;
 }
