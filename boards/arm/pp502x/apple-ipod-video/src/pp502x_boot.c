@@ -81,17 +81,19 @@ static void pp502x_i2c_register(int bus)
  *
  * Description:
  *   Called after the OS has initialized, before the init task starts.
- *   Registers the GPIO pins with the GPIO driver and the I2C bus as
- *   /dev/i2c0, each when its driver is enabled.
+ *   Registers the GPIO pins with the GPIO driver, the I2C bus as
+ *   /dev/i2c0 and the PWM as /dev/pwm0, each when its driver is enabled.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
 void board_late_initialize(void)
 {
-#ifdef CONFIG_DEV_GPIO
+#if defined(CONFIG_DEV_GPIO) || defined(CONFIG_PP502X_PWM)
   int ret;
+#endif
 
+#ifdef CONFIG_DEV_GPIO
   ret = pp502x_dev_gpio_init();
   if (ret < 0)
     {
@@ -101,6 +103,14 @@ void board_late_initialize(void)
 
 #if defined(CONFIG_PP502X_I2C) && defined(CONFIG_I2C_DRIVER)
   pp502x_i2c_register(0);
+#endif
+
+#ifdef CONFIG_PP502X_PWM
+  ret = pp502x_pwm_setup();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: pp502x_pwm_setup() failed: %d\n", ret);
+    }
 #endif
 }
 #endif

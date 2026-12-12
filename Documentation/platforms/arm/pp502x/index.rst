@@ -46,13 +46,20 @@ Supported Features
   ``-ETIMEDOUT``. On the iPod Video the first transfer after that reset
   returns ``-ENXIO`` and the next one succeeds, so the caller repeats it.
   The cause is not known.
+* PWM channel 0 as a PWM lower half (``CONFIG_PP502X_PWM``). The output
+  frequency is the crystal frequency / 256 divided by an integer divider.
+  The driver divides the crystal frequency / 256 by the request, which is in
+  whole Hz, and rounds the result to the nearest integer, which must be from
+  2 to 65536. On the iPod Video requests of 2 Hz to 62500 Hz are accepted and
+  the output is 2 Hz to 46875 Hz. The duty has 255 steps, and a duty of 0
+  stops the output.
 
 Not Supported
 =============
 
 DMA, I2S, the ATA controller, USB, the click wheel interface, the
-power management unit, the piezo speaker and the display have no driver. The
-register maps of the blocks that the port does not use are not defined.
+power management unit and the display have no driver. The register maps of
+the blocks that the port does not use are not defined.
 
 The common ARM7TDMI code selects ``CONFIG_ARCH_DCACHE`` and
 ``CONFIG_ARCH_ICACHE``. Their operations in ``arm_cache.S`` use CP15
