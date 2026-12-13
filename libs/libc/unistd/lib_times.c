@@ -77,5 +77,5 @@ clock_t times(FAR struct tms *buffer)
                                     NSEC_PER_SEC);
     }
 
-  return CLOCK2TICK(clock());
+  return clock_monotonic_ticks();
 }

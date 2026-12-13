@@ -151,7 +151,7 @@ static pthread_addr_t work_pthread(pthread_addr_t arg)
            * zero will always execute immediately.
            */
 
-          tick = CLOCK2TICK(clock());
+          tick = clock_monotonic_ticks();
 
           /* Is this delay work ready? */
 
