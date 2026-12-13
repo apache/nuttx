@@ -34,6 +34,9 @@
 #include <nuttx/sched_note.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_MM_KFENCE
+#  include "mm_heap/mm_kfence.h"
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -62,6 +65,10 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
   size_t allocsize;
   size_t newsize;
   bool bypass;
+#ifdef CONFIG_MM_KFENCE
+  size_t reqsize = size;
+  bool tracked;
+#endif
 
   if (mm_skip_operation(heap, NULL, size))
     {
@@ -118,6 +125,23 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
       alignment = MM_MIN_CHUNK;
     }
 
+#ifdef CONFIG_MM_KFENCE
+  /* Sample once and retain space for the canary after trimming. */
+
+  tracked = mm_kfence_sample_decide();
+  if (tracked)
+    {
+      size_t extra = mm_kfence_tracked_extra();
+
+      if (size > SIZE_MAX - extra)
+        {
+          return NULL;
+        }
+
+      size += extra;
+    }
+#endif
+
   mask = alignment - 1;
 
   /* Adjust the size to account for (1) the size of the allocated node and
@@ -149,7 +173,11 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 
   /* Then malloc that size */
 
+#ifdef CONFIG_MM_KFENCE
+  rawchunk = (uintptr_t)mm_kfence_raw_malloc(heap, allocsize);
+#else
   rawchunk = (uintptr_t)mm_malloc(heap, allocsize);
+#endif
   if (rawchunk == 0)
     {
       return NULL;
@@ -308,5 +336,13 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
   DEBUGASSERT(alignedchunk % alignment == 0);
   minfo("Aligned %"PRIxPTR" to %"PRIxPTR", size %zu\n",
         rawchunk, alignedchunk, size);
+
+#ifdef CONFIG_MM_KFENCE
+  /* Only the final aligned address is visible to the caller. */
+
+  mm_kfence_track(heap, (FAR void *)alignedchunk, reqsize, tracked,
+                  MM_KFENCE_CALLER());
+#endif
+
   return (FAR void *)alignedchunk;
 }

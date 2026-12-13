@@ -39,6 +39,9 @@
 #include <nuttx/trace.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_MM_KFENCE
+#  include "mm_heap/mm_kfence.h"
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -172,7 +175,13 @@ void mm_free_delaylist(FAR struct mm_heap_s *heap)
  *
  ****************************************************************************/
 
+#ifdef CONFIG_MM_KFENCE
+static FAR void *mm_malloc_internal(FAR struct mm_heap_s *heap,
+                                    size_t size, bool raw,
+                                    FAR void *caller)
+#else
 FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
+#endif
 {
   FAR struct mm_freenode_s *node;
   size_t alignsize;
@@ -180,6 +189,10 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
   FAR void *ret = NULL;
   bool bypass;
   int ndx;
+#ifdef CONFIG_MM_KFENCE
+  size_t reqsize = size;
+  bool tracked;
+#endif
 
   if (mm_skip_operation(heap, NULL, size))
     {
@@ -191,7 +204,11 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
   free_delaylist(heap, false);
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
+#  ifdef CONFIG_MM_KFENCE
+  if (!raw && heap->mm_mpool)
+#  else
   if (heap->mm_mpool)
+#  endif
     {
       ret = mempool_multiple_alloc(heap->mm_mpool, size);
       if (ret != NULL)
@@ -211,7 +228,16 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
       size = MM_MIN_CHUNK - MM_ALLOCNODE_OVERHEAD;
     }
 
+#ifdef CONFIG_MM_KFENCE
+  /* Never borrow the next chunk's preceding field for the canary. */
+
+  tracked = !raw && mm_kfence_sample_decide();
+  alignsize = MM_ALIGN_UP(size + MM_ALLOCNODE_OVERHEAD +
+                          (tracked ? mm_kfence_tracked_extra() : 0));
+#else
   alignsize = MM_ALIGN_UP(size + MM_ALLOCNODE_OVERHEAD);
+#endif
+
   if (alignsize < size)
     {
       /* There must have been an integer overflow */
@@ -354,6 +380,12 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 #ifdef CONFIG_DEBUG_MM
       minfo("Allocated %p, size %zu\n", ret, alignsize);
 #endif
+#ifdef CONFIG_MM_KFENCE
+      if (!raw)
+        {
+          mm_kfence_track(heap, ret, reqsize, tracked, caller);
+        }
+#endif
     }
 
 #if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
@@ -361,7 +393,11 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 
   else if (free_delaylist(heap, true))
     {
+#  ifdef CONFIG_MM_KFENCE
+      return mm_malloc_internal(heap, reqsize, raw, caller);
+#  else
       return mm_malloc(heap, size);
+#  endif
     }
 #endif
 
@@ -432,3 +468,27 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
   DEBUGASSERT(ret == NULL || ((uintptr_t)ret) % MM_ALIGN == 0);
   return ret;
 }
+
+#ifdef CONFIG_MM_KFENCE
+/****************************************************************************
+ * Name: mm_kfence_raw_malloc
+ *
+ * Description:
+ *   Allocate a heap chunk for resize or alignment without sampling twice.
+ *
+ ****************************************************************************/
+
+FAR void *mm_kfence_raw_malloc(FAR void *heap, size_t size)
+{
+  return mm_malloc_internal((FAR struct mm_heap_s *)heap, size, true, NULL);
+}
+
+/****************************************************************************
+ * Name: mm_malloc
+ ****************************************************************************/
+
+FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
+{
+  return mm_malloc_internal(heap, size, false, MM_KFENCE_CALLER());
+}
+#endif

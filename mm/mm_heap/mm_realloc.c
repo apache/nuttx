@@ -38,6 +38,9 @@
 #include <nuttx/sched_note.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_MM_KFENCE
+#  include "mm_heap/mm_kfence.h"
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -81,6 +84,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
   FAR void *oldstack = NULL;
 #endif
   bool bypass;
+#ifdef CONFIG_MM_KFENCE
+  struct mm_kfence_realloc_ctx_s kfctx;
+#endif
 
   if (mm_skip_operation(heap, oldmem, size))
     {
@@ -96,25 +102,67 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 
   DEBUGASSERT(mm_heapmember(heap, oldmem));
 
+#ifdef CONFIG_MM_KFENCE
+  /* Check the old boundary before changing the chunk.  Hold the slot
+   * across the resize and publish or restore it outside the heap lock.
+   */
+
+  if (!mm_kfence_realloc_begin(heap, oldmem, size, &kfctx, &size))
+    {
+      return NULL;
+    }
+#endif
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
+#  ifdef CONFIG_MM_KFENCE
+  /* A tracked heap allocation must stay on the same heap. */
+
+  if (heap->mm_mpool &&
+      kfctx.kind != MM_KFENCE_REALLOC_TRACKED &&
+      kfctx.kind != MM_KFENCE_REALLOC_ZERO)
+#  else
   if (heap->mm_mpool)
+#  endif
     {
       newmem = mempool_multiple_realloc(heap->mm_mpool, oldmem, size);
       if (newmem != NULL)
         {
+#  ifdef CONFIG_MM_KFENCE
+          mm_kfence_realloc_end(&kfctx, newmem);
+#  endif
           return newmem;
         }
       else if (size <= heap->mm_threshold ||
                mempool_multiple_alloc_size(heap->mm_mpool, oldmem) >= 0)
         {
+#  ifdef CONFIG_MM_KFENCE
+          newmem = kfctx.kind == MM_KFENCE_REALLOC_MEMPOOL ?
+                   mm_malloc(heap, size) :
+                   mm_kfence_raw_malloc(heap, size);
+#  else
           newmem = mm_malloc(heap, size);
+#  endif
           if (newmem != NULL)
             {
               memcpy(newmem, oldmem,
                      MIN(size, mm_malloc_size(heap, oldmem)));
+#  ifdef CONFIG_MM_KFENCE
+              if (kfctx.kind == MM_KFENCE_REALLOC_MEMPOOL)
+                {
+                  mm_free(heap, oldmem);
+                }
+              else
+                {
+                  mm_kfence_raw_free(heap, oldmem);
+                }
+#  else
               mm_free(heap, oldmem);
+#  endif
             }
 
+#  ifdef CONFIG_MM_KFENCE
+          mm_kfence_realloc_end(&kfctx, newmem);
+#  endif
           return newmem;
         }
     }
@@ -136,6 +184,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
       /* There must have been an integer overflow */
 
       DEBUGPANIC();
+#ifdef CONFIG_MM_KFENCE
+      mm_kfence_realloc_end(&kfctx, NULL);
+#endif
       return NULL;
     }
 
@@ -188,6 +239,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
       backtrace_remove(oldstack);
 #endif
 
+#ifdef CONFIG_MM_KFENCE
+      mm_kfence_realloc_end(&kfctx, oldmem);
+#endif
       return oldmem;
     }
 
@@ -449,6 +503,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
           memmove(newmem, oldmem, oldsize - MM_ALLOCNODE_OVERHEAD);
         }
 
+#ifdef CONFIG_MM_KFENCE
+      mm_kfence_realloc_end(&kfctx, newmem);
+#endif
       return newmem;
     }
 
@@ -464,13 +521,27 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 
       kasan_bypass(bypass);
       DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
+
+#ifdef CONFIG_MM_KFENCE
+      /* Move the existing record without resampling or quarantining. */
+
+      newmem = mm_kfence_raw_malloc(heap, size);
+#else
       newmem = mm_malloc(heap, size);
+#endif
       if (newmem)
         {
           memcpy(newmem, oldmem, oldsize - MM_ALLOCNODE_OVERHEAD);
+#ifdef CONFIG_MM_KFENCE
+          mm_kfence_raw_free(heap, oldmem);
+#else
           mm_free(heap, oldmem);
+#endif
         }
 
+#ifdef CONFIG_MM_KFENCE
+      mm_kfence_realloc_end(&kfctx, newmem);
+#endif
       return newmem;
     }
 }

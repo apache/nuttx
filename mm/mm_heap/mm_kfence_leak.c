@@ -1,0 +1,520 @@
+/****************************************************************************
+ * mm/mm_heap/mm_kfence_leak.c
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <nuttx/config.h>
+
+#include <string.h>
+#include <syslog.h>
+
+#include <nuttx/clock.h>
+#include <nuttx/irq.h>
+#include <nuttx/mm/kfence.h>
+#include <nuttx/mutex.h>
+#include <nuttx/sched.h>
+
+#include "mm_heap/mm_kfence.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* These weights are heuristics, not calibrated probabilities. */
+
+#define MM_KFENCE_LEAK_W_AGE      20
+#define MM_KFENCE_LEAK_W_COUNT    30
+#define MM_KFENCE_LEAK_W_BYTES    20
+#define MM_KFENCE_LEAK_W_EXITED   30
+#define MM_KFENCE_LEAK_THRESHOLD  60
+#define MM_KFENCE_LEAK_AGE_MS     2000
+#define MM_KFENCE_LEAK_SHOW_MAX   5
+#define MM_KFENCE_LEAK_GROUPS_MAX 128
+
+/****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+struct mm_kfence_leak_snap_s
+{
+  pid_t    pid;
+  char     comm[MM_KFENCE_COMM_LEN];
+  uint32_t site;       /* Call-site hash of alloc_bt */
+  FAR void *site_pc;   /* Return address for symbolization */
+  size_t   reqsize;
+  uint32_t time_ms;
+  uint32_t gen;
+};
+
+struct mm_kfence_leak_group_s
+{
+  pid_t    pid;
+  char     comm[MM_KFENCE_COMM_LEN];
+  uint32_t site;
+  FAR void *site_pc;
+  uint32_t count;
+  uint64_t bytes;
+  uint32_t oldest_ms;
+  int      score;
+  int      feat_age;
+  int      feat_count;
+  int      feat_bytes;
+  int      feat_exited;
+  bool     warned;
+};
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+/* Serialize controllers, never hold this mutex on allocator paths. */
+
+static mutex_t g_kfence_leak_lock = NXMUTEX_INITIALIZER;
+static bool     g_kfence_leak_active;
+static uint32_t g_kfence_leak_epoch;
+static int      g_kfence_leak_pid_filter = -1;
+
+/* Previous-scan group table (growth baseline) and warned set,
+ * kept across scans of one epoch.  Static: scan must not
+ * allocate (its own allocations would be tracked and scored).
+ */
+
+static struct mm_kfence_leak_group_s
+  g_kfence_leak_prev[MM_KFENCE_LEAK_GROUPS_MAX];
+static int g_kfence_leak_prev_n;
+static struct mm_kfence_leak_snap_s
+  g_kfence_leak_snap[MM_KFENCE_MAX_TRACK];
+static struct mm_kfence_leak_group_s
+  g_kfence_leak_groups[MM_KFENCE_LEAK_GROUPS_MAX];
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+static uint32_t mm_kfence_leak_now_ms(void)
+{
+  return (uint32_t)((uint64_t)clock_systime_ticks() *
+                    USEC_PER_TICK / 1000);
+}
+
+static uint32_t
+mm_kfence_leak_site(FAR const struct mm_kfence_entry_s *entry,
+                    FAR void **pc)
+{
+  uint32_t h = 2166136261u;
+  int first = entry->leak_frame;
+  int i;
+
+  /* Hash the API frame and its caller, not the outer loop.  The latter
+   * of these two addresses identifies the allocation in the common
+   * malloc path.  Both GROUP and WARN use this one saved address.
+   */
+
+  *pc = entry->alloc_bt[first];
+  for (i = first; i <= first + 1 && i < MM_KFENCE_BT_DEPTH; i++)
+    {
+      uintptr_t v = (uintptr_t)entry->alloc_bt[i];
+
+      h = (h ^ (uint32_t)v) * 16777619u;
+      h = (h ^ (uint32_t)(v >> 16)) * 16777619u;
+      if (v != 0)
+        {
+          *pc = entry->alloc_bt[i];
+        }
+    }
+
+  return h;
+}
+
+static void mm_kfence_scan(void)
+{
+  FAR const struct mm_kfence_entry_s *table;
+  irqstate_t flags;
+  uint32_t epoch;
+  int pid_filter;
+  int nsnap = 0;
+  int nstock = 0;
+  int nmoving = 0;
+  int nquar_freed = 0;
+  int nbig = 0;
+  int nother_pid = 0;
+  int ngroups = 0;
+  int i;
+  int j;
+  uint32_t now_ms;
+  int nwarn = 0;
+  int nsuppressed = 0;
+  int nshown = 0;
+
+  flags = enter_critical_section();
+  if (!g_kfence_leak_active)
+    {
+      leave_critical_section(flags);
+      syslog(LOG_ERR,
+             "KFENCE LEAK scan: no active epoch "
+             "(run kfence leak start first)\n");
+      return;
+    }
+
+  now_ms = mm_kfence_leak_now_ms();
+  table = mm_kfence_entries();
+  epoch = g_kfence_leak_epoch;
+  pid_filter = g_kfence_leak_pid_filter;
+
+  /* Snapshot only; no printing or aggregation under the lock. */
+
+  for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+    {
+      FAR const struct mm_kfence_entry_s *e = &table[i];
+      FAR struct mm_kfence_leak_snap_s *sn;
+
+      if (e->state == MM_KFENCE_STATE_MOVING)
+        {
+          nmoving++;
+          continue;
+        }
+
+      if (e->state == MM_KFENCE_STATE_QUARANTINED ||
+          e->state == MM_KFENCE_STATE_FREED)
+        {
+          nquar_freed++;
+          continue;
+        }
+
+      if (e->state != MM_KFENCE_STATE_USED)
+        {
+          continue;
+        }
+
+      if (e->leak_epoch != epoch)
+        {
+          nstock++;
+          continue;
+        }
+
+      if (e->reqsize > MM_KFENCE_QUARANTINE_MAXSIZE)
+        {
+          nbig++;
+          continue;
+        }
+
+      if (pid_filter >= 0 && (int)e->pid != pid_filter)
+        {
+          nother_pid++;
+          continue;
+        }
+
+      sn = &g_kfence_leak_snap[nsnap++];
+      sn->pid = e->pid;
+      strlcpy(sn->comm, e->comm, MM_KFENCE_COMM_LEN);
+      sn->site = mm_kfence_leak_site(e, &sn->site_pc);
+      sn->reqsize = e->reqsize;
+      sn->time_ms = e->leak_time_ms;
+      sn->gen = e->leak_gen;
+    }
+
+  leave_critical_section(flags);
+
+  /* Aggregate by (pid, call site), lock-free from here. */
+
+  for (i = 0; i < nsnap; i++)
+    {
+      FAR struct mm_kfence_leak_snap_s *sn = &g_kfence_leak_snap[i];
+      FAR struct mm_kfence_leak_group_s *g = NULL;
+
+      for (j = 0; j < ngroups; j++)
+        {
+          if (g_kfence_leak_groups[j].pid == sn->pid &&
+              g_kfence_leak_groups[j].site == sn->site)
+            {
+              g = &g_kfence_leak_groups[j];
+              break;
+            }
+        }
+
+      if (g == NULL)
+        {
+          if (ngroups >= MM_KFENCE_LEAK_GROUPS_MAX)
+            {
+              continue;
+            }
+
+          g = &g_kfence_leak_groups[ngroups++];
+          memset(g, 0, sizeof(*g));
+          g->pid = sn->pid;
+          strlcpy(g->comm, sn->comm, MM_KFENCE_COMM_LEN);
+          g->site = sn->site;
+          g->site_pc = sn->site_pc;
+          g->oldest_ms = sn->time_ms;
+        }
+
+      g->count++;
+      g->bytes += sn->reqsize;
+      if (sn->time_ms < g->oldest_ms)
+        {
+          g->oldest_ms = sn->time_ms;
+        }
+    }
+
+  /* Score each group against the previous scan. */
+
+  for (i = 0; i < ngroups; i++)
+    {
+      FAR struct mm_kfence_leak_group_s *g = &g_kfence_leak_groups[i];
+      FAR struct mm_kfence_leak_group_s *prev = NULL;
+
+      for (j = 0; j < g_kfence_leak_prev_n; j++)
+        {
+          if (g_kfence_leak_prev[j].pid == g->pid &&
+              g_kfence_leak_prev[j].site == g->site)
+            {
+              prev = &g_kfence_leak_prev[j];
+              break;
+            }
+        }
+
+      g->feat_age =
+        (now_ms - g->oldest_ms > MM_KFENCE_LEAK_AGE_MS) ? 1 : 0;
+      g->feat_exited =
+        (g->pid >= 0 && nxsched_get_tcb(g->pid) == NULL) ? 1 : 0;
+
+      if (prev != NULL && g->count > prev->count)
+        {
+          g->feat_count = 1;
+        }
+
+      if (prev != NULL && g->bytes > prev->bytes)
+        {
+          /* Correlation guard: byte growth fully explained by
+           * more objects at the previous average size does not
+           * earn the bytes weight on top of the count weight.
+           */
+
+          uint64_t predicted = prev->bytes;
+
+          if (prev->count > 0 && g->count > prev->count)
+            {
+              predicted += (prev->bytes / prev->count) *
+                           (g->count - prev->count);
+            }
+
+          if (g->bytes > predicted ||
+              (prev->count > 0 &&
+               g->bytes / g->count > prev->bytes / prev->count))
+            {
+              g->feat_bytes = 1;
+            }
+        }
+
+      g->score = MM_KFENCE_LEAK_W_AGE * g->feat_age +
+                 MM_KFENCE_LEAK_W_COUNT * g->feat_count +
+                 MM_KFENCE_LEAK_W_BYTES * g->feat_bytes +
+                 MM_KFENCE_LEAK_W_EXITED * g->feat_exited;
+      g->warned = (prev != NULL && prev->warned);
+    }
+
+  /* Print all feature bits, even for groups below the threshold. */
+
+  for (i = 0; i < ngroups; i++)
+    {
+      FAR struct mm_kfence_leak_group_s *g =
+        &g_kfence_leak_groups[i];
+
+      syslog(LOG_ERR,
+             "KFENCE LEAK GROUP pid=%d comm=%s site=%p "
+             "objects=%u bytes=%llu age_ms=%u score=%d "
+             "(T=%d N=%d B=%d E=%d)\n",
+             (int)g->pid, g->comm, g->site_pc, g->count,
+             (unsigned long long)g->bytes,
+             (unsigned)(now_ms - g->oldest_ms), g->score,
+             g->feat_age, g->feat_count, g->feat_bytes,
+             g->feat_exited);
+    }
+
+  /* Print warnings, highest score first, at most SHOW_MAX. */
+
+  for (; ; )
+    {
+      FAR struct mm_kfence_leak_group_s *g;
+      int best = -1;
+
+      for (i = 0; i < ngroups; i++)
+        {
+          if (g_kfence_leak_groups[i].score >
+                MM_KFENCE_LEAK_THRESHOLD &&
+              g_kfence_leak_groups[i].score > 0 &&
+              (best < 0 ||
+               g_kfence_leak_groups[i].score >
+                 g_kfence_leak_groups[best].score))
+            {
+              best = i;
+            }
+        }
+
+      if (best < 0)
+        {
+          break;
+        }
+
+      g = &g_kfence_leak_groups[best];
+
+      nwarn++;
+      if (g->warned)
+        {
+          nsuppressed++;
+        }
+      else if (nshown < MM_KFENCE_LEAK_SHOW_MAX)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE LEAK WARN pid=%d comm=%s site=%p "
+                 "objects=%u bytes=%llu score=%d "
+                 "(age=%d count_growth=%d bytes_growth=%d "
+                 "task_exited=%d) possible leak, "
+                 "score explains warning only\n",
+                 (int)g->pid, g->comm, g->site_pc,
+                 g->count, (unsigned long long)g->bytes,
+                 g->score, g->feat_age, g->feat_count,
+                 g->feat_bytes, g->feat_exited);
+          nshown++;
+        }
+
+      g->warned = true;
+      g->score = -g->score; /* Mark processed for this scan. */
+    }
+
+  for (i = 0; i < ngroups; i++)
+    {
+      if (g_kfence_leak_groups[i].score < 0)
+        {
+          g_kfence_leak_groups[i].score =
+            -g_kfence_leak_groups[i].score;
+        }
+    }
+
+  syslog(LOG_ERR,
+         "KFENCE LEAK scan epoch=%u scored_objects=%d groups=%d "
+         "warnings=%d shown=%d suppressed_repeat=%d "
+         "excluded stock=%d moving=%d quarantined_freed=%d "
+         "big=%d other_pid=%d\n",
+         epoch, nsnap, ngroups, nwarn, nshown, nsuppressed,
+         nstock, nmoving, nquar_freed, nbig, nother_pid);
+
+  /* This scan becomes the growth baseline for the next. */
+
+  memcpy(g_kfence_leak_prev, g_kfence_leak_groups,
+         sizeof(g_kfence_leak_groups[0]) * ngroups);
+  g_kfence_leak_prev_n = ngroups;
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/* Called with interrupts disabled when publishing a new allocation. */
+
+void mm_kfence_leak_record(FAR struct mm_kfence_entry_s *entry,
+                            FAR void *caller)
+{
+  int i;
+
+  /* Tail calls and inlining change the number of internal frames.
+   * Locate the return PC saved at the heap API boundary instead of
+   * assuming a fixed build.  If the unwinder omitted the PC, keep the
+   * SIM debug layout as a best-effort fallback.
+   */
+
+  entry->leak_frame = 2;
+  if (caller != NULL && g_kfence_leak_active)
+    {
+      for (i = 0; i < MM_KFENCE_BT_DEPTH && entry->alloc_bt[i]; i++)
+        {
+          if (entry->alloc_bt[i] == caller)
+            {
+              entry->leak_frame = i;
+              break;
+            }
+        }
+    }
+
+  entry->leak_epoch = g_kfence_leak_active ? g_kfence_leak_epoch : 0;
+  entry->leak_gen++;
+  entry->leak_time_ms = mm_kfence_leak_now_ms();
+}
+
+void mm_kfence_leak_start(int pid_filter)
+{
+  irqstate_t flags;
+
+  if (nxmutex_lock(&g_kfence_leak_lock) < 0)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
+
+  g_kfence_leak_epoch++;
+  if (g_kfence_leak_epoch == 0)
+    {
+      g_kfence_leak_epoch = 1;
+    }
+
+  g_kfence_leak_active = true;
+  g_kfence_leak_pid_filter = pid_filter;
+  g_kfence_leak_prev_n = 0;
+  leave_critical_section(flags);
+
+  syslog(LOG_ERR,
+         "KFENCE LEAK start epoch=%u pid_filter=%d "
+         "(only allocations tracked from now are scored)\n",
+         g_kfence_leak_epoch, pid_filter);
+  nxmutex_unlock(&g_kfence_leak_lock);
+}
+
+void mm_kfence_leak_stop(void)
+{
+  irqstate_t flags;
+
+  if (nxmutex_lock(&g_kfence_leak_lock) < 0)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
+
+  g_kfence_leak_active = false;
+  g_kfence_leak_pid_filter = -1;
+  g_kfence_leak_prev_n = 0;
+  leave_critical_section(flags);
+  syslog(LOG_ERR, "KFENCE LEAK stop\n");
+  nxmutex_unlock(&g_kfence_leak_lock);
+}
+
+void mm_kfence_leak_scan(void)
+{
+  if (nxmutex_lock(&g_kfence_leak_lock) == 0)
+    {
+      mm_kfence_scan();
+      nxmutex_unlock(&g_kfence_leak_lock);
+    }
+}

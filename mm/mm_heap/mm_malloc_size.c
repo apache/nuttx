@@ -33,6 +33,9 @@
 #include <nuttx/mm/mm.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_MM_KFENCE
+#  include "mm_heap/mm_kfence.h"
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -43,6 +46,9 @@ size_t mm_malloc_size(FAR struct mm_heap_s *heap, FAR void *mem)
   FAR struct mm_freenode_s *node;
   ssize_t size;
   bool flag;
+#ifdef CONFIG_MM_KFENCE
+  size_t requested;
+#endif
 
   /* Protect against attempts to query a NULL reference */
 
@@ -50,6 +56,15 @@ size_t mm_malloc_size(FAR struct mm_heap_s *heap, FAR void *mem)
     {
       return 0;
     }
+
+#ifdef CONFIG_MM_KFENCE
+  /* Keep the canary outside the writable capacity. */
+
+  if (mm_kfence_malloc_size(heap, mem, &requested))
+    {
+      return requested;
+    }
+#endif
 
   flag = kasan_bypass(true);
 #ifdef CONFIG_MM_HEAP_MEMPOOL
