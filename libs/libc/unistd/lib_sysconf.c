@@ -351,8 +351,13 @@ long sysconf(int name)
       case _SC_RTSIG_MAX:
         return RTSIG_MAX;
 
+      /* Nothing limits the number of semaphores of a process: an
+       * unnamed semaphore is memory of the process, a named one takes
+       * kernel memory.  Report "no limit" as -1 without setting errno.
+       */
+
       case _SC_SEM_NSEMS_MAX:
-        return SEM_NSEMS_MAX;
+        return -1;
 
       case _SC_SEM_VALUE_MAX:
         return SEM_VALUE_MAX;
