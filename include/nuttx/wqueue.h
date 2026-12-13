@@ -720,11 +720,7 @@ int work_cancel_sync_wq(FAR struct kwork_wqueue_s *wqueue,
 
 static inline_function clock_t work_timeleft(FAR const struct work_s *work)
 {
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-  clock_t now = clock_systime_ticks();
-#else
-  clock_t now = CLOCK2TICK(clock());
-#endif
+  clock_t now = clock_monotonic_ticks();
 
   return clock_compare(work->qtime, now) ? 0 : work->qtime - now;
 }

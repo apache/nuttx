@@ -74,5 +74,5 @@ clock_t times(FAR struct tms *buffer)
       buffer->tms_utime = clock_time2ticks_floor(&ts);
     }
 
-  return CLOCK2TICK(clock());
+  return clock_monotonic_ticks();
 }
