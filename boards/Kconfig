@@ -4855,6 +4855,9 @@ endif
 if ARCH_BOARD_A2G_TC375_LITE
 source "boards/tricore/tc3x/a2g-tc375-lite/Kconfig"
 endif
+if ARCH_BOARD_TRIBOARD_TC4X9_COM
+source "boards/tricore/tc4x/triboard_tc4x9_com/Kconfig"
+endif
 if ARCH_BOARD_A3G_TC4D7_LITE
 source "boards/tricore/tc4x/a3g-tc4d7-lite/Kconfig"
 endif
