@@ -202,6 +202,30 @@ config ARCH_CHIP_GD32F4
 	---help---
 		GD32MCU GD32 architectures (ARM Cortex-M4).
 
+config ARCH_CHIP_GD32H7
+	bool "GigaDevice GD32H7"
+	select ARCH_CORTEXM7
+	select ARCH_HAVE_DPFPU
+	select ARCH_HAVE_MPU
+	select ARCH_HAVE_HEAPCHECK
+	select ARCH_HAVE_RTC_SUBSECONDS if RTC
+	select ARCH_HAVE_TICKLESS
+	select ARM_HAVE_DSP
+	select ARM_HAVE_MPU_UNIFIED
+	select ARMV7M_HAVE_ICACHE
+	select ARMV7M_HAVE_DCACHE
+	select ARMV7M_HAVE_ITCM
+	select ARMV7M_HAVE_DTCM
+	select ARMV7M_HAVE_STACKCHECK
+	select ARM_MPU
+	---help---
+		GigaDevice GD32H7 MCUs (ARM Cortex-M7): the GD32H73x/75x line
+		(GD32H737, GD32H757, GD32H759, GD32H75E) and the GD32H77x/78x line
+		(GD32H779, GD32H789).
+
+		The MPU is always used: its background region keeps the
+		Cortex-M7 from reading the external memory space speculatively.
+
 config ARCH_CHIP_GD32W51X
 	bool "GigaDevice GD32W51x"
 	select ARCH_CORTEXM33
@@ -1483,6 +1507,7 @@ config ARCH_CHIP
 	default "efr32"		if ARCH_CHIP_EFR32
 	default "eoss3"		if ARCH_CHIP_EOSS3
 	default "gd32f4"	if ARCH_CHIP_GD32F4
+	default "gd32h7"	if ARCH_CHIP_GD32H7
 	default "gd32w51x"	if ARCH_CHIP_GD32W51X
 	default "imx1"		if ARCH_CHIP_IMX1
 	default "imx6"		if ARCH_CHIP_IMX6
@@ -2221,6 +2246,9 @@ source "arch/arm/src/eoss3/Kconfig"
 endif
 if ARCH_CHIP_GD32F4
 source "arch/arm/src/gd32f4/Kconfig"
+endif
+if ARCH_CHIP_GD32H7
+source "arch/arm/src/gd32h7/Kconfig"
 endif
 if ARCH_CHIP_GD32W51X
 source "arch/arm/src/gd32w51x/Kconfig"

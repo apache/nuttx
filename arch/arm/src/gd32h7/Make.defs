@@ -1,0 +1,133 @@
+############################################################################
+# arch/arm/src/gd32h7/Make.defs
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+include armv7-m/Make.defs
+
+CHIP_CSRCS  = gd32h7_start.c gd32h7_pmu.c gd32h7_clockconfig.c
+CHIP_CSRCS += gd32h7_irq.c gd32h7_timerisr.c gd32h7_allocateheap.c
+CHIP_CSRCS += gd32h7_lowputc.c gd32h7_serial.c gd32h7_gpio.c
+
+ifeq ($(CONFIG_ARM_MPU),y)
+CHIP_CSRCS += gd32h7_mpuinit.c
+endif
+
+ifeq ($(CONFIG_GD32H7_EXMC_SDRAM),y)
+CHIP_CSRCS += gd32h7_exmc.c
+endif
+
+ifeq ($(CONFIG_GD32H7_GPIO_IRQ),y)
+CHIP_CSRCS += gd32h7_exti.c
+endif
+
+ifeq ($(CONFIG_GD32H7_USBHS0),y)
+ifeq ($(CONFIG_USBDEV),y)
+CHIP_CSRCS += gd32h7_usbdev.c
+endif
+ifeq ($(CONFIG_USBHOST),y)
+CHIP_CSRCS += gd32h7_usbhost.c
+ifeq ($(CONFIG_USBHOST_TRACE),y)
+CHIP_CSRCS += gd32h7_usbhost_trace.c
+else ifeq ($(CONFIG_DEBUG_USB),y)
+CHIP_CSRCS += gd32h7_usbhost_trace.c
+endif
+endif
+endif
+
+ifeq ($(CONFIG_GD32H7_FWDGT),y)
+CHIP_CSRCS += gd32h7_fwdgt.c
+endif
+
+ifeq ($(CONFIG_GD32H7_WWDGT),y)
+CHIP_CSRCS += gd32h7_wwdgt.c
+endif
+
+ifeq ($(CONFIG_GD32H7_RNG),y)
+CHIP_CSRCS += gd32h7_rng.c
+endif
+
+ifeq ($(CONFIG_GD32H7_CRC),y)
+CHIP_CSRCS += gd32h7_crc.c
+endif
+
+ifeq ($(CONFIG_GD32H7_PWM),y)
+CHIP_CSRCS += gd32h7_pwm.c
+endif
+
+ifeq ($(CONFIG_GD32H7_QENCODER),y)
+CHIP_CSRCS += gd32h7_qencoder.c
+endif
+
+ifeq ($(CONFIG_GD32H7_DMA),y)
+CHIP_CSRCS += gd32h7_dma.c
+endif
+
+ifeq ($(CONFIG_GD32H7_ADC),y)
+CHIP_CSRCS += gd32h7_adc.c
+endif
+
+ifeq ($(CONFIG_GD32H7_DAC0),y)
+CHIP_CSRCS += gd32h7_dac.c
+endif
+
+ifeq ($(CONFIG_GD32H7_TRIGSEL),y)
+CHIP_CSRCS += gd32h7_trigsel.c
+endif
+
+ifeq ($(CONFIG_GD32H7_I2C),y)
+CHIP_CSRCS += gd32h7_i2c.c
+endif
+
+ifeq ($(CONFIG_GD32H7_SPI),y)
+CHIP_CSRCS += gd32h7_spi.c
+endif
+
+ifeq ($(CONFIG_GD32H7_I2S),y)
+CHIP_CSRCS += gd32h7_i2s.c
+endif
+
+ifeq ($(CONFIG_GD32H7_OSPI),y)
+CHIP_CSRCS += gd32h7_ospi.c
+endif
+
+ifeq ($(CONFIG_GD32H7_SDIO),y)
+CHIP_CSRCS += gd32h7_sdio.c
+endif
+
+ifeq ($(CONFIG_GD32H7_TLI),y)
+CHIP_CSRCS += gd32h7_tli.c
+endif
+
+ifeq ($(CONFIG_GD32H7_CAN),y)
+CHIP_CSRCS += gd32h7_can.c
+endif
+
+ifeq ($(CONFIG_RTC),y)
+CHIP_CSRCS += gd32h7_rtc.c
+endif
+
+ifeq ($(CONFIG_GD32H7_CAU),y)
+CHIP_CSRCS += gd32h7_cau.c
+endif
+
+ifeq ($(CONFIG_CRYPTO_CRYPTODEV_HARDWARE),y)
+CHIP_CSRCS += gd32h7_crypto.c
+endif
