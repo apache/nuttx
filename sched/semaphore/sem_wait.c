@@ -30,16 +30,135 @@
 #include <stdbool.h>
 #include <errno.h>
 #include <assert.h>
+#include <sys/mman.h>
 
 #include <nuttx/init.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <nuttx/mm/kmap.h>
+#include <nuttx/mm/map.h>
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
 #include "semaphore/semaphore.h"
 #include "task/task.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* A mutex in memory that another process can map (nxsem_holder_check()) */
+
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_VMA_MAPPING)
+#  define NXSEM_SHARED(s) nxsem_shared(s)
+#else
+#  define NXSEM_SHARED(s) false
+#endif
+
+/* nxsem_holder_check(): the holder is a thread of another process, and the
+ * mutex has no priority inheritance.  The caller waits, but the holder gets
+ * no holder record.
+ */
+
+#define NXSEM_HOLDER_FOREIGN 1
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsem_shared
+ *
+ * Description:
+ *   Tell if a semaphore in user memory is in a shared mapping (MAP_SHARED)
+ *   of the caller: another process can map the same memory.  It takes the
+ *   lock of the mappings, so it must not be called in a critical section.
+ *
+ * Input Parameters:
+ *   sem - The semaphore (the address of the caller)
+ *
+ * Returned Value:
+ *   true if the semaphore is in a shared mapping, else false.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_VMA_MAPPING)
+static bool nxsem_shared(FAR sem_t *sem)
+{
+  FAR struct mm_map_entry_s *entry;
+  bool shared = false;
+
+  if (mm_map_lock() == OK)
+    {
+      entry = mm_map_find(get_current_mm(), sem, sizeof(*sem));
+      shared = entry != NULL && (entry->flags & MAP_SHARED) != 0;
+      mm_map_unlock();
+    }
+
+  return shared;
+}
+#endif
+
+/****************************************************************************
+ * Name: nxsem_holder_check
+ *
+ * Description:
+ *   Check the holder of a mutex in user memory before the calling thread
+ *   gives it a holder record and its priority.  User code can write any
+ *   thread ID into the holder word, so the ID can name a thread that the
+ *   caller must not change.  The wait fails with EPERM, as FUTEX_LOCK_PI
+ *   does on Linux, if the ID names:
+ *
+ *   - a kernel thread: it never holds a mutex in user memory;
+ *   - in a kernel build, a thread of another address environment (another
+ *     process; a vfork() child shares the environment of its parent), the
+ *     mutex is not in a shared mapping, and the mutex has priority
+ *     inheritance.  Only a mutex in a shared mapping can be held by another
+ *     process (a process-shared mutex).  Linux tells that from the private
+ *     flag of the futex operation.
+ *
+ *   A mutex without priority inheritance and with such a holder is not an
+ *   error: the caller waits, as for a plain futex on Linux.  The copy of a
+ *   mutex that the parent held over fork() is an example.  The holder then
+ *   gets no record, so the wait changes nothing outside the process of the
+ *   caller.
+ *
+ *   A thread that ends gets no record (nxsem_add_holder_tcb()).
+ *
+ * Input Parameters:
+ *   rtcb   - The TCB of the calling thread
+ *   htcb   - The TCB of the thread that the holder word names
+ *   sem    - The mutex
+ *   shared - True if the mutex is in a shared mapping (NXSEM_SHARED())
+ *
+ * Returned Value:
+ *   OK if the holder can get a holder record, NXSEM_HOLDER_FOREIGN if the
+ *   caller waits without a holder record, else -EPERM.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+static int nxsem_holder_check(FAR struct tcb_s *rtcb,
+                              FAR struct tcb_s *htcb,
+                              FAR sem_t *sem, bool shared)
+{
+  if ((htcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
+    {
+      return -EPERM;
+    }
+
+#if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_ARCH_ADDRENV)
+  if (htcb->addrenv_own != rtcb->addrenv_own && !shared)
+    {
+      return (sem->flags & SEM_PRIO_MASK) == SEM_PRIO_INHERIT ?
+             -EPERM : NXSEM_HOLDER_FOREIGN;
+    }
+#endif
+
+  return OK;
+}
 
 /****************************************************************************
  * Public Functions
@@ -86,6 +205,17 @@ int nxsem_wait_slow(FAR sem_t *sem)
   bool unlocked;
   FAR struct tcb_s *htcb = NULL;
   bool mutex = NXSEM_IS_MUTEX(sem);
+  bool shared = false;
+  bool foreign = false;
+
+  /* A mutex in user memory: is it in a shared mapping?  Here, because the
+   * check takes the lock of the mappings.
+   */
+
+  if (mutex && NXSEM_USER(sem))
+    {
+      shared = NXSEM_SHARED(sem);
+    }
 
   /* The following operations must be performed with interrupts
    * disabled because nxsem_post() may be called from an interrupt
@@ -169,6 +299,28 @@ int nxsem_wait_slow(FAR sem_t *sem)
            */
 
           htcb = nxsched_get_tcb(mholder & (~NXSEM_MBLOCKING_BIT));
+
+          /* A mutex in user memory: the holder word can name a thread
+           * that the caller must not change.
+           */
+
+          if (htcb != NULL && NXSEM_USER(sem))
+            {
+              ret = nxsem_holder_check(rtcb, htcb, sem, shared);
+              if (ret < 0)
+                {
+                  if ((mholder & NXSEM_MBLOCKING_BIT) == 0)
+                    {
+                      atomic_and(NXSEM_MHOLDER(sem), ~NXSEM_MBLOCKING_BIT);
+                    }
+
+                  nxsched_put_tcb(htcb);
+                  leave_critical_section(flags);
+                  return ret;
+                }
+
+              foreign = ret == NXSEM_HOLDER_FOREIGN;
+            }
         }
 
       unlocked = htcb == NULL;
@@ -218,7 +370,10 @@ int nxsem_wait_slow(FAR sem_t *sem)
   else
     {
 #ifdef CONFIG_PRIORITY_INHERITANCE
-      uint8_t prioinherit = sem->flags & SEM_PRIO_MASK;
+      /* A holder without a record gets no priority (foreign) */
+
+      uint8_t prioinherit = foreign ? SEM_PRIO_NONE :
+                            sem->flags & SEM_PRIO_MASK;
 #endif
 
       /* First, verify that the task is not already waiting on a
@@ -258,7 +413,7 @@ int nxsem_wait_slow(FAR sem_t *sem)
 
       /* In case of a mutex, store the previous holder in the task's list */
 
-      if (mutex)
+      if (mutex && !foreign)
         {
           nxsem_add_holder_tcb(htcb, sem);
         }
