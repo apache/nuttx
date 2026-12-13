@@ -46,6 +46,10 @@ ifeq ($(CONFIG_STEPPER_DRV8825),y)
 CSRCS += drv8825.c
 endif
 
+ifeq ($(CONFIG_STEPPER_ULN2003),y)
+CSRCS += uln2003.c
+endif
+
 # Include motor drivers in the build
 
 MOTOR_DEPPATH := --dep-path motor

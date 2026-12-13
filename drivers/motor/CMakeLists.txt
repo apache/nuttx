@@ -39,3 +39,7 @@ endif()
 if(CONFIG_STEPPER_DRV8825)
   target_sources(drivers PRIVATE drv8825.c)
 endif()
+
+if(CONFIG_STEPPER_ULN2003)
+  target_sources(drivers PRIVATE uln2003.c)
+endif()
