@@ -31,6 +31,8 @@
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include "pthread.h"
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -87,7 +89,14 @@ static int tryrdlock(FAR pthread_rwlock_t *rw_lock)
 
 int pthread_rwlock_tryrdlock(FAR pthread_rwlock_t *rw_lock)
 {
-  int err = pthread_mutex_trylock(&rw_lock->lock);
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_trylock(&rw_lock->lock);
 
   if (err != 0)
     {
@@ -104,7 +113,14 @@ int pthread_rwlock_clockrdlock(FAR pthread_rwlock_t *rw_lock,
                                clockid_t clockid,
                                FAR const struct timespec *ts)
 {
-  int err = pthread_mutex_lock(&rw_lock->lock);
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_lock(&rw_lock->lock);
 
   if (err != 0)
     {
