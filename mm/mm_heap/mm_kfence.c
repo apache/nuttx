@@ -1,0 +1,1821 @@
+/****************************************************************************
+ * mm/mm_heap/mm_kfence.c
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <nuttx/config.h>
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <syslog.h>
+
+#include <nuttx/irq.h>
+#include <nuttx/mm/kfence.h>
+#include <nuttx/sched.h>
+
+#include "mm_heap/mm.h"
+#include "mm_heap/mm_kfence.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#define MM_KFENCE_CANARY_SIZE       16
+#define MM_KFENCE_CANARY_BYTE       0xa5
+#define MM_KFENCE_HASH_BUCKETS      2048
+#define MM_KFENCE_QUARANTINE_MAX    32
+#define MM_KFENCE_OBJECTS_MAX       64
+
+#define MM_KFENCE_REPORT_NONE       0
+#define MM_KFENCE_REPORT_OVERFLOW   1
+#define MM_KFENCE_REPORT_UAF        2
+#define MM_KFENCE_REPORT_DOUBLEFREE 3
+
+/****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+struct mm_kfence_report_s
+{
+  FAR void *mem;
+  size_t    size;
+  size_t    offset;
+  int       type;
+  pid_t     alloc_pid;
+  char      alloc_comm[MM_KFENCE_COMM_LEN];
+  pid_t     free_pid;
+  char      free_comm[MM_KFENCE_COMM_LEN];
+  FAR void *alloc_bt[MM_KFENCE_BT_DEPTH];
+};
+
+/****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+static void mm_kfence_rebuild(void);
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+/* The index contains USED, QUARANTINED and FREED records.  A MOVING
+ * slot belongs to its resize context and cannot be recycled.  An EMPTY
+ * slot is either on the free stack or has not yet been used.
+ */
+
+static struct mm_kfence_entry_s g_kfence_table[MM_KFENCE_MAX_TRACK];
+static int32_t g_kfence_buckets[MM_KFENCE_HASH_BUCKETS];
+static int32_t g_kfence_freed_head;
+static int32_t g_kfence_freed_tail;
+static int32_t g_kfence_quar_head;
+static int32_t g_kfence_quar_tail;
+static int32_t g_kfence_empty_head;
+static int g_kfence_fresh;
+static uint32_t g_kfence_rebuilt;
+static uint32_t g_kfence_clock;
+static int g_kfence_qcount;
+
+/* Counters for mm_kfence_stats(): allocations ever tracked,
+ * allocations that arrived while the table was full (only FREED
+ * entries are recycled, so a table full of USED/QUARANTINED entries
+ * leaves the newcomer untracked), and reports issued per class.
+ */
+
+static uint32_t g_kfence_total_tracked;
+static uint32_t g_kfence_dropped;
+
+#if CONFIG_MM_KFENCE_SAMPLE_N > 1
+static uint32_t g_kfence_sample_tick;
+#endif
+static uint32_t g_kfence_sampled_out;
+
+/* Index generation (seqlock) for the lock-free probe: every hash
+ * chain mutation runs between mm_kfence_index_begin() and
+ * mm_kfence_index_end() under the critical section, bumping the
+ * generation to odd on entry and back to even on exit (nesting
+ * via g_kfence_index_depth, only touched under the critical
+ * section).  A probe that sees an even generation unchanged
+ * across its chain walk knows the chain was stable, so a miss
+ * is a true absence; anything else falls back to the lock.
+ */
+
+static uint32_t g_kfence_index_gen;
+static int g_kfence_index_depth;
+static uint32_t g_kfence_n_overflow;
+static uint32_t g_kfence_n_uaf;
+static uint32_t g_kfence_n_doublefree;
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+static unsigned int mm_kfence_bucket(FAR void *mem)
+{
+  uint32_t h = (uint32_t)((uintptr_t)mem >> 4) * 2654435761u;
+
+  return (h >> 16) & (MM_KFENCE_HASH_BUCKETS - 1);
+}
+
+static bool mm_kfence_link_ok(int32_t v)
+{
+  return v >= 0 && v <= MM_KFENCE_MAX_TRACK;
+}
+
+/* Seqlock bracketing for index mutations.  Callers hold the
+ * critical section, so mutators are serialized and the depth
+ * counter needs no atomics; the generation itself is atomic
+ * because lock-free probes read it.  ACQ_REL on both bumps so
+ * the mutation cannot be reordered outside the odd window on
+ * SMP; on the single-CPU sim these are plain increments.
+ */
+
+static void mm_kfence_index_begin(void)
+{
+  if (g_kfence_index_depth++ == 0)
+    {
+      __atomic_add_fetch(&g_kfence_index_gen, 1, __ATOMIC_ACQ_REL);
+    }
+}
+
+static void mm_kfence_index_end(void)
+{
+  if (--g_kfence_index_depth == 0)
+    {
+      __atomic_add_fetch(&g_kfence_index_gen, 1, __ATOMIC_ACQ_REL);
+    }
+}
+
+/* Lock-free probe: return true only if mem is definitely not in
+ * the hash index (no entry, hence no stale entry to retire and
+ * no tracked block to handle).  The walk is read-only, bounded
+ * and range-checked like the locked lookup, but it never
+ * rebuilds: a corrupt-looking chain, a possible hit, or a
+ * generation change (concurrent mutation) all return false and
+ * the caller takes the critical section for the authoritative
+ * lookup.  Entry mem/hash_next are read with atomic loads; the
+ * only writes to a linked entry's mem are same-address reuse
+ * (same value), and mem changes to a different address happen
+ * only while the entry is unlinked (recycle/retire), bracketed
+ * by the generation bumps in hash_unlink/hash_link.  So a
+ * stable-generation miss cannot have skipped a live entry:
+ * the chain and the mem fields it walked did not change.
+ */
+
+static bool mm_kfence_probe_absent(FAR void *mem)
+{
+  uint32_t gen = __atomic_load_n(&g_kfence_index_gen,
+                                 __ATOMIC_ACQUIRE);
+  int32_t v;
+  int steps = 0;
+
+  if ((gen & 1u) != 0)
+    {
+      return false; /* Mutation in progress */
+    }
+
+  v = __atomic_load_n(&g_kfence_buckets[mm_kfence_bucket(mem)],
+                      __ATOMIC_RELAXED);
+  while (v != 0)
+    {
+      FAR struct mm_kfence_entry_s *e;
+
+      if (!mm_kfence_link_ok(v) || ++steps > MM_KFENCE_MAX_TRACK)
+        {
+          return false; /* Corrupt-looking: let the lock sort it */
+        }
+
+      e = &g_kfence_table[v - 1];
+      if ((FAR void *)__atomic_load_n((FAR uintptr_t *)&e->mem,
+                                      __ATOMIC_RELAXED) == mem)
+        {
+          return false; /* Possible hit: authoritative check */
+        }
+
+      v = __atomic_load_n(&e->hash_next, __ATOMIC_RELAXED);
+    }
+
+  return __atomic_load_n(&g_kfence_index_gen,
+                         __ATOMIC_ACQUIRE) == gen;
+}
+
+static int mm_kfence_lookup(FAR void *mem)
+{
+  int32_t v = g_kfence_buckets[mm_kfence_bucket(mem)];
+  int steps = 0;
+
+  while (v != 0)
+    {
+      if (!mm_kfence_link_ok(v) || ++steps > MM_KFENCE_MAX_TRACK)
+        {
+          /* Corrupt chain: rebuild from table states, retry once.
+           * The rebuilt chain is well-formed by construction, so
+           * the retry walk below cannot loop.
+           */
+
+          mm_kfence_rebuild();
+          v = g_kfence_buckets[mm_kfence_bucket(mem)];
+          while (v != 0)
+            {
+              if (g_kfence_table[v - 1].mem == mem)
+                {
+                  return (int)(v - 1);
+                }
+
+              v = g_kfence_table[v - 1].hash_next;
+            }
+
+          return -1;
+        }
+
+      if (g_kfence_table[v - 1].mem == mem)
+        {
+          return (int)(v - 1);
+        }
+
+      v = g_kfence_table[v - 1].hash_next;
+    }
+
+  return -1;
+}
+
+static void mm_kfence_hash_link(int idx)
+{
+  unsigned int b = mm_kfence_bucket(g_kfence_table[idx].mem);
+
+  mm_kfence_index_begin();
+  g_kfence_table[idx].hash_next = g_kfence_buckets[b];
+  g_kfence_buckets[b] = (int32_t)(idx + 1);
+  mm_kfence_index_end();
+}
+
+static void mm_kfence_hash_unlink(int idx)
+{
+  unsigned int b = mm_kfence_bucket(g_kfence_table[idx].mem);
+  int32_t *p = &g_kfence_buckets[b];
+  int steps = 0;
+
+  mm_kfence_index_begin();
+
+  while (*p != 0)
+    {
+      if (!mm_kfence_link_ok(*p) || ++steps > MM_KFENCE_MAX_TRACK)
+        {
+          /* Rebuild, then retry: caller expects the entry unlinked
+           * (recycle/retire overwrite mem/state right after).
+           */
+
+          mm_kfence_rebuild();
+          b = mm_kfence_bucket(g_kfence_table[idx].mem);
+          p = &g_kfence_buckets[b];
+          steps = 0;
+          continue;
+        }
+
+      if (*p == (int32_t)(idx + 1))
+        {
+          *p = g_kfence_table[idx].hash_next;
+          g_kfence_table[idx].hash_next = 0;
+          mm_kfence_index_end();
+          return;
+        }
+
+      p = &g_kfence_table[*p - 1].hash_next;
+    }
+
+  g_kfence_table[idx].hash_next = 0;
+  mm_kfence_index_end();
+}
+
+static void mm_kfence_list_push_tail(FAR int32_t *head,
+                                     FAR int32_t *tail, int idx)
+{
+  /* Dedupe guard: an entry already linked (or already head/tail)
+   * must never be pushed again -- that is how list cycles start.
+   * Callers transition state before pushing, so on inconsistency
+   * the safest recovery is to rebuild from states and let the
+   * rebuild place this entry; the push then becomes a no-op
+   * because the entry is already linked.
+   */
+
+  if (g_kfence_table[idx].list_next != 0 ||
+      g_kfence_table[idx].list_prev != 0 ||
+      *head == (int32_t)(idx + 1) || *tail == (int32_t)(idx + 1) ||
+      !mm_kfence_link_ok(*head) || !mm_kfence_link_ok(*tail))
+    {
+      mm_kfence_rebuild();
+      return;
+    }
+
+  g_kfence_table[idx].list_next = 0;
+  g_kfence_table[idx].list_prev = *tail;
+  if (*tail != 0)
+    {
+      g_kfence_table[*tail - 1].list_next = (int32_t)(idx + 1);
+    }
+  else
+    {
+      *head = (int32_t)(idx + 1);
+    }
+
+  *tail = (int32_t)(idx + 1);
+}
+
+static void mm_kfence_list_unlink(FAR int32_t *head,
+                                  FAR int32_t *tail, int idx)
+{
+  int32_t prev = g_kfence_table[idx].list_prev;
+  int32_t next = g_kfence_table[idx].list_next;
+
+  /* Consistency guard: neighbour back-pointers must agree, and
+   * head/tail must match the ends.  On any mismatch rebuild from
+   * states (the entry's state has not been changed by the caller
+   * yet at unlink time in track/retire/eviction paths, except
+   * eviction where state is still QUARANTINED -- rebuild keeps it
+   * on the quarantine list and the caller re-picks the head).
+   */
+
+  if (!mm_kfence_link_ok(prev) || !mm_kfence_link_ok(next) ||
+      !mm_kfence_link_ok(*head) || !mm_kfence_link_ok(*tail) ||
+      (prev != 0 &&
+       g_kfence_table[prev - 1].list_next != (int32_t)(idx + 1)) ||
+      (next != 0 &&
+       g_kfence_table[next - 1].list_prev != (int32_t)(idx + 1)) ||
+      (prev == 0 && *head != (int32_t)(idx + 1)) ||
+      (next == 0 && *tail != (int32_t)(idx + 1)))
+    {
+      /* Rebuild, then retry the unlink on the rebuilt list:
+       * callers (track reuse / retire / eviction) proceed on the
+       * assumption the entry is off the list.
+       */
+
+      mm_kfence_rebuild();
+      prev = g_kfence_table[idx].list_prev;
+      next = g_kfence_table[idx].list_next;
+      if ((prev == 0 && *head != (int32_t)(idx + 1)) ||
+          (next == 0 && *tail != (int32_t)(idx + 1)))
+        {
+          /* Entry not on this list after rebuild (state/list
+           * mismatch): nothing to unlink.
+           */
+
+          g_kfence_table[idx].list_next = 0;
+          g_kfence_table[idx].list_prev = 0;
+          return;
+        }
+    }
+
+  if (prev != 0)
+    {
+      g_kfence_table[prev - 1].list_next = next;
+    }
+  else
+    {
+      *head = next;
+    }
+
+  if (next != 0)
+    {
+      g_kfence_table[next - 1].list_prev = prev;
+    }
+  else
+    {
+      *tail = prev;
+    }
+
+  g_kfence_table[idx].list_next = 0;
+  g_kfence_table[idx].list_prev = 0;
+}
+
+/* Rebuild hash index + state lists from table states (source of
+ * truth).  Called with the critical section held when a guard
+ * detects inconsistency; also safe to call any time under CS.
+ * FREED/QUARANTINE lists are rebuilt oldest-first by age so
+ * eviction/recycle order is preserved.  O(table^2) worst case
+ * from the age selection, only on the recovery path.
+ */
+
+static void mm_kfence_rebuild(void)
+{
+  int i;
+  int pass;
+
+  mm_kfence_index_begin();
+  g_kfence_rebuilt++;
+  memset(g_kfence_buckets, 0, sizeof(g_kfence_buckets));
+  g_kfence_freed_head = 0;
+  g_kfence_freed_tail = 0;
+  g_kfence_quar_head  = 0;
+  g_kfence_quar_tail  = 0;
+  g_kfence_empty_head = 0;
+  g_kfence_qcount     = 0;
+  g_kfence_fresh      = MM_KFENCE_MAX_TRACK;
+
+  for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+    {
+      g_kfence_table[i].hash_next = 0;
+      g_kfence_table[i].list_next = 0;
+      g_kfence_table[i].list_prev = 0;
+      if (g_kfence_table[i].state == MM_KFENCE_STATE_EMPTY ||
+          g_kfence_table[i].mem == NULL)
+        {
+          g_kfence_table[i].state = MM_KFENCE_STATE_EMPTY;
+          g_kfence_table[i].mem   = NULL;
+          g_kfence_table[i].heap  = NULL;
+          g_kfence_table[i].list_next = g_kfence_empty_head;
+          g_kfence_empty_head = (int32_t)(i + 1);
+        }
+      else if (g_kfence_table[i].state == MM_KFENCE_STATE_MOVING)
+        {
+          /* The slot is owned by an in-flight realloc and
+           * deliberately unlinked; relinking here would publish
+           * the old address again and double-link at commit.
+           */
+        }
+      else
+        {
+          mm_kfence_hash_link(i);
+        }
+    }
+
+  for (pass = 0; pass < 2; pass++)
+    {
+      int want = pass == 0 ? MM_KFENCE_STATE_FREED
+                           : MM_KFENCE_STATE_QUARANTINED;
+      uint32_t last_age = 0;
+      int placed = 0;
+      int total = 0;
+
+      for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+        {
+          if (g_kfence_table[i].state == want)
+            {
+              total++;
+            }
+        }
+
+      while (placed < total)
+        {
+          int best = -1;
+
+          for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+            {
+              if (g_kfence_table[i].state == want &&
+                  g_kfence_table[i].age >= last_age &&
+                  g_kfence_table[i].list_next == 0 &&
+                  g_kfence_table[i].list_prev == 0 &&
+                  (pass == 0 ? g_kfence_freed_tail
+                             : g_kfence_quar_tail) != (int32_t)(i + 1) &&
+                  (best < 0 ||
+                   g_kfence_table[i].age < g_kfence_table[best].age))
+                {
+                  best = i;
+                }
+            }
+
+          if (best < 0)
+            {
+              break;
+            }
+
+          last_age = g_kfence_table[best].age;
+          if (pass == 0)
+            {
+              /* Raw append: guards would recurse into rebuild. */
+
+              g_kfence_table[best].list_prev = g_kfence_freed_tail;
+              if (g_kfence_freed_tail != 0)
+                {
+                  g_kfence_table[g_kfence_freed_tail - 1].list_next =
+                    (int32_t)(best + 1);
+                }
+              else
+                {
+                  g_kfence_freed_head = (int32_t)(best + 1);
+                }
+
+              g_kfence_freed_tail = (int32_t)(best + 1);
+            }
+          else
+            {
+              g_kfence_table[best].list_prev = g_kfence_quar_tail;
+              if (g_kfence_quar_tail != 0)
+                {
+                  g_kfence_table[g_kfence_quar_tail - 1].list_next =
+                    (int32_t)(best + 1);
+                }
+              else
+                {
+                  g_kfence_quar_head = (int32_t)(best + 1);
+                }
+
+              g_kfence_quar_tail = (int32_t)(best + 1);
+              g_kfence_qcount++;
+            }
+
+          placed++;
+        }
+    }
+
+  mm_kfence_index_end();
+}
+
+static int mm_kfence_list_pop_head(FAR int32_t *head,
+                                   FAR int32_t *tail)
+{
+  int idx;
+
+  if (!mm_kfence_link_ok(*head) || !mm_kfence_link_ok(*tail))
+    {
+      mm_kfence_rebuild();
+    }
+
+  if (*head == 0)
+    {
+      return -1;
+    }
+
+  idx = (int)(*head - 1);
+  mm_kfence_list_unlink(head, tail, idx);
+  return idx;
+}
+
+/* Transition an entry to FREED: stamp age and append to the
+ * FREED list.  The caller has already unlinked the entry from
+ * the quarantine list if it was on it.
+ */
+
+static void mm_kfence_set_freed(int idx)
+{
+  if (g_kfence_table[idx].state == MM_KFENCE_STATE_FREED)
+    {
+      return; /* Already FREED and on the list: never push twice */
+    }
+
+  g_kfence_table[idx].state = MM_KFENCE_STATE_FREED;
+  g_kfence_table[idx].age   = ++g_kfence_clock;
+  mm_kfence_list_push_tail(&g_kfence_freed_head,
+                           &g_kfence_freed_tail, idx);
+}
+
+/* Retire a stale same-address entry (sampled-out path, and
+ * cross-heap reuse in the tracked path): unlink from
+ * hash and state list, mark EMPTY, recycle the slot onto the
+ * empty stack.  A QUARANTINED entry retired this way leaks its
+ * chunk (never real-freed); that state should be impossible
+ * here because quarantined chunks are not returned to any
+ * heap, so their address cannot be reallocated.
+ */
+
+static void mm_kfence_retire(int idx)
+{
+  if (g_kfence_table[idx].state == MM_KFENCE_STATE_QUARANTINED)
+    {
+      if (g_kfence_qcount > 0)
+        {
+          g_kfence_qcount--;
+        }
+
+      mm_kfence_list_unlink(&g_kfence_quar_head,
+                            &g_kfence_quar_tail, idx);
+    }
+  else if (g_kfence_table[idx].state == MM_KFENCE_STATE_FREED)
+    {
+      mm_kfence_list_unlink(&g_kfence_freed_head,
+                            &g_kfence_freed_tail, idx);
+    }
+
+  mm_kfence_hash_unlink(idx);
+  g_kfence_table[idx].state   = MM_KFENCE_STATE_EMPTY;
+  g_kfence_table[idx].mem     = NULL;
+  g_kfence_table[idx].heap    = NULL;
+  g_kfence_table[idx].reqsize = 0;
+  g_kfence_table[idx].list_next = g_kfence_empty_head;
+  g_kfence_table[idx].list_prev = 0;
+  g_kfence_empty_head = (int32_t)(idx + 1);
+}
+
+static int mm_kfence_verify(FAR const unsigned char *p, size_t n,
+                            unsigned char byte)
+{
+  size_t i;
+
+  for (i = 0; i < n; i++)
+    {
+      if (p[i] != byte)
+        {
+          return (int)i;
+        }
+    }
+
+  return -1;
+}
+
+static uint32_t mm_kfence_hash(FAR const unsigned char *p, size_t n)
+{
+  uint32_t hash = 2166136261u;
+  size_t i;
+
+  for (i = 0; i < n; i++)
+    {
+      hash = (hash ^ p[i]) * 16777619u;
+    }
+
+  return hash;
+}
+
+/****************************************************************************
+ * Name: mm_kfence_who
+ *
+ * Description:
+ *   Record the allocating/freeing task: pid + task name from the
+ *   current TCB (nxsched_self()).  In interrupt context this is the
+ *   interrupted task; before the scheduler starts it is "-1/?".
+ *   The name is truncated to MM_KFENCE_COMM_LEN - 1 characters.
+ *   Called outside the KFENCE critical section.
+ *
+ ****************************************************************************/
+
+static void mm_kfence_who(FAR pid_t *pid, FAR char *comm)
+{
+  FAR struct tcb_s *tcb = nxsched_self();
+
+  if (tcb != NULL)
+    {
+      *pid = tcb->pid;
+      strlcpy(comm, get_task_name(tcb), MM_KFENCE_COMM_LEN);
+    }
+  else
+    {
+      *pid = (pid_t)-1;
+      strlcpy(comm, "?", MM_KFENCE_COMM_LEN);
+    }
+}
+
+/****************************************************************************
+ * Name: mm_kfence_fill_report
+ *
+ * Description:
+ *   Fill one report entry from a tracking-table entry plus the task
+ *   performing this free, and count the report by class.  Called
+ *   with the KFENCE critical section held.
+ *
+ ****************************************************************************/
+
+static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
+                                  int type, FAR void *mem, size_t size,
+                                  size_t offset,
+                                  FAR struct mm_kfence_entry_s *e,
+                                  pid_t free_pid, FAR char *free_comm)
+{
+  r->type      = type;
+  r->mem       = mem;
+  r->size      = size;
+  r->offset    = offset;
+  r->alloc_pid = e->pid;
+  strlcpy(r->alloc_comm, e->comm, MM_KFENCE_COMM_LEN);
+  r->free_pid  = free_pid;
+  strlcpy(r->free_comm, free_comm, MM_KFENCE_COMM_LEN);
+  memcpy(r->alloc_bt, e->alloc_bt, sizeof(r->alloc_bt));
+
+  if (type == MM_KFENCE_REPORT_OVERFLOW)
+    {
+      g_kfence_n_overflow++;
+    }
+  else if (type == MM_KFENCE_REPORT_UAF)
+    {
+      g_kfence_n_uaf++;
+    }
+  else if (type == MM_KFENCE_REPORT_DOUBLEFREE)
+    {
+      g_kfence_n_doublefree++;
+    }
+}
+
+/****************************************************************************
+ * Name: mm_kfence_format_bt
+ *
+ * Description:
+ *   Format a recorded allocating call stack as space-separated
+ *   hex addresses ("0x... 0x... ...") for the report line, so
+ *   each report stays a single syslog line ending in
+ *   "alloc_bt=<addresses>".  An empty stack (early boot, or no
+ *   CONFIG_SCHED_BACKTRACE) formats as "-".
+ *
+ ****************************************************************************/
+
+static void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
+                                FAR void * const *bt)
+{
+  size_t len = 0;
+  int i;
+
+  buf[0] = '\0';
+  for (i = 0; i < MM_KFENCE_BT_DEPTH && bt[i] != NULL; i++)
+    {
+      int n = snprintf(buf + len, bufsize - len, "%s%p",
+                       len > 0 ? " " : "", bt[i]);
+
+      if (n < 0 || (size_t)n >= bufsize - len)
+        {
+          break;
+        }
+
+      len += (size_t)n;
+    }
+
+  if (len == 0 && bufsize > 1)
+    {
+      buf[0] = '-';
+      buf[1] = '\0';
+    }
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/* Sampling decision, taken lock-free in mm_malloc() before the
+ * chunk is sized so a sampled-out chunk reserves no canary tail.
+ * Tracked iff this is every CONFIG_MM_KFENCE_SAMPLE_N-th decision
+ * (decisions N, 2N, ...), preserving the exact tracked counts of
+ * the sampling cadence.  The tick is a plain atomic
+ * counter: it wraps after 2^32 decisions, shifting the cadence
+ * phase once (N does not divide 2^32) -- immaterial, and the
+ * counters stay exact.  A failed allocation and the delaylist
+ * retry in mm_malloc() consume a decision without a counter,
+ * which likewise only shifts the phase.
+ */
+
+bool mm_kfence_sample_decide(void)
+{
+#if CONFIG_MM_KFENCE_SAMPLE_N > 1
+  uint32_t tick = __atomic_fetch_add(&g_kfence_sample_tick, 1,
+                                     __ATOMIC_RELAXED);
+
+  return ((tick + 1) % CONFIG_MM_KFENCE_SAMPLE_N) == 0;
+#else
+  return true;
+#endif
+}
+
+void mm_kfence_track(FAR void *heap, FAR void *mem,
+                     size_t reqsize, bool tracked, FAR void *caller)
+{
+  irqstate_t flags;
+  pid_t pid;
+  char comm[MM_KFENCE_COMM_LEN];
+  FAR void *alloc_bt[MM_KFENCE_BT_DEPTH];
+  int slot;
+
+#if CONFIG_MM_KFENCE_SAMPLE_N > 1
+  /* Sampled-out fast path: count it, then only take the critical
+   * section if a stale same-address entry may exist.  The chunk
+   * may reuse an address whose previous tracked life left a
+   * stale entry (typically FREED after quarantine eviction);
+   * without invalidation the free hook would report this
+   * ordinary free as a double free and swallow it, so any
+   * same-address entry is retired.  (A QUARANTINED same-address
+   * entry should be impossible -- quarantined chunks are not
+   * returned to the heap -- but retire it consistently and keep
+   * qcount honest.)  Retirement is heap-agnostic here: whatever
+   * heap the stale entry belonged to, this address now holds a
+   * sampled-out chunk of the current heap.  The lock-free probe
+   * proves absence in the common case; a possible hit re-checks
+   * under the lock.
+   */
+
+  if (!tracked)
+    {
+      __atomic_fetch_add(&g_kfence_sampled_out, 1,
+                         __ATOMIC_RELAXED);
+      if (!mm_kfence_probe_absent(mem))
+        {
+          int stale;
+
+          flags = enter_critical_section();
+          stale = mm_kfence_lookup(mem);
+          if (stale >= 0)
+            {
+              mm_kfence_retire(stale);
+            }
+
+          leave_critical_section(flags);
+        }
+
+      return;
+    }
+#else
+  (void)tracked; /* N=1: decide() always tracks, canary reserved */
+#endif
+
+  mm_kfence_who(&pid, comm);
+
+  /* Capture the allocating stack outside the critical section. */
+
+  memset(alloc_bt, 0, sizeof(alloc_bt));
+#ifdef CONFIG_SCHED_BACKTRACE
+  if (pid >= 0)
+    {
+      int n = sched_backtrace(pid, alloc_bt, MM_KFENCE_BT_DEPTH, 4);
+
+      if (n < 0)
+        {
+          memset(alloc_bt, 0, sizeof(alloc_bt));
+        }
+      else if (n < MM_KFENCE_BT_DEPTH)
+        {
+          memset(&alloc_bt[n], 0, (MM_KFENCE_BT_DEPTH - n) * sizeof(void *));
+        }
+    }
+#endif
+
+  memset((FAR char *)mem + reqsize, MM_KFENCE_CANARY_BYTE,
+         MM_KFENCE_CANARY_SIZE);
+
+  flags = enter_critical_section();
+  slot = mm_kfence_lookup(mem);
+  if (slot >= 0 && g_kfence_table[slot].heap != heap)
+    {
+      /* Same address, different heap: the old entry
+       * describes another heap's chunk (normally FREED after
+       * eviction, its address since reused by this heap).
+       * Retire it and fall through to allocate a fresh slot
+       * below, so no entry ever mixes two heaps' chunks.
+       */
+
+      mm_kfence_retire(slot);
+      slot = -1;
+    }
+
+  if (slot >= 0)
+    {
+      /* Same address tracked before (normally a FREED entry from
+       * the chunk's previous life): reuse it in place; it is
+       * already hash-linked.  Unlink from its state list.  A
+       * QUARANTINED same-address entry should be impossible
+       * (quarantined chunks are not returned to the heap), but
+       * keep qcount honest if it ever happens.
+       */
+
+      if (g_kfence_table[slot].state == MM_KFENCE_STATE_FREED)
+        {
+          mm_kfence_list_unlink(&g_kfence_freed_head,
+                                &g_kfence_freed_tail, slot);
+        }
+      else if (g_kfence_table[slot].state ==
+               MM_KFENCE_STATE_QUARANTINED)
+        {
+          mm_kfence_list_unlink(&g_kfence_quar_head,
+                                &g_kfence_quar_tail, slot);
+          if (g_kfence_qcount > 0)
+            {
+              g_kfence_qcount--;
+            }
+        }
+    }
+  else if (g_kfence_empty_head != 0 &&
+           mm_kfence_link_ok(g_kfence_empty_head) &&
+           g_kfence_table[g_kfence_empty_head - 1].state ==
+             MM_KFENCE_STATE_EMPTY)
+    {
+      slot = (int)(g_kfence_empty_head - 1);
+      g_kfence_empty_head = g_kfence_table[slot].list_next;
+      g_kfence_table[slot].list_next = 0;
+      g_kfence_table[slot].mem = mem;
+      mm_kfence_hash_link(slot);
+    }
+  else if (g_kfence_fresh < MM_KFENCE_MAX_TRACK)
+    {
+      slot = g_kfence_fresh++;
+      g_kfence_table[slot].mem = mem;
+      mm_kfence_hash_link(slot);
+    }
+  else
+    {
+      /* No EMPTY entry: recycle the oldest FREED entry (head of
+       * the FREED list), preserving recent double-free memory
+       * exactly as the old age scan did.
+       */
+
+      slot = mm_kfence_list_pop_head(&g_kfence_freed_head,
+                                     &g_kfence_freed_tail);
+      if (slot >= 0)
+        {
+          mm_kfence_hash_unlink(slot);
+          g_kfence_table[slot].mem = mem;
+          mm_kfence_hash_link(slot);
+        }
+    }
+
+  if (slot >= 0)
+    {
+      g_kfence_table[slot].mem     = mem;
+      g_kfence_table[slot].heap    = heap;
+      g_kfence_table[slot].reqsize = reqsize;
+      g_kfence_table[slot].age     = ++g_kfence_clock;
+      g_kfence_table[slot].state   = MM_KFENCE_STATE_USED;
+      g_kfence_table[slot].pid     = pid;
+      strlcpy(g_kfence_table[slot].comm, comm, MM_KFENCE_COMM_LEN);
+      memcpy(g_kfence_table[slot].alloc_bt, alloc_bt,
+             sizeof(g_kfence_table[slot].alloc_bt));
+#ifdef CONFIG_MM_KFENCE_LEAK
+      mm_kfence_leak_record(&g_kfence_table[slot], caller);
+#endif
+      g_kfence_total_tracked++;
+    }
+  else
+    {
+      /* Table full of USED/QUARANTINED entries (only FREED entries
+       * are recycled): the block stays untracked and is counted, so
+       * a silent coverage hole shows up in "kfence stats".
+       */
+
+      g_kfence_dropped++;
+    }
+
+  leave_critical_section(flags);
+}
+
+bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
+{
+  struct mm_kfence_report_s reports[2];
+  FAR void *mem = *pmem;
+  FAR struct mm_kfence_entry_s *e;
+  FAR void *evict_mem = NULL;
+  FAR void *evict_heap = NULL;
+  pid_t free_pid;
+  char free_comm[MM_KFENCE_COMM_LEN];
+  bool handled = false;
+  irqstate_t flags;
+  int nreports = 0;
+  int idx;
+  int i;
+
+  /* Lock-free fast path: if the probe proves no entry exists for
+   * this address, it is an ordinary untracked free -- no
+   * critical section, no who(), no report memset.  This is not
+   * the hash-v1 double lookup v2 removed: that probe could miss
+   * a live entry under concurrent mutation.  Here a miss is
+   * validated by the index generation (stable chain, see
+   * mm_kfence_probe_absent), and every possible hit still takes
+   * the critical section and the single authoritative lookup
+   * below, with identity captured only then.
+   */
+
+  if (mm_kfence_probe_absent(mem))
+    {
+      return false;
+    }
+
+  /* Capture the freeing task only when there is a report. */
+
+  free_pid = (pid_t)-1;
+  free_comm[0] = '?';
+  free_comm[1] = '\0';
+
+  flags = enter_critical_section();
+  idx = mm_kfence_lookup(mem);
+  if (idx < 0 || g_kfence_table[idx].state == MM_KFENCE_STATE_EMPTY)
+    {
+      leave_critical_section(flags);
+      return false;
+    }
+
+  if (g_kfence_table[idx].heap != heap)
+    {
+      /* Entry belongs to another heap at this address, so
+       * this free is untracked as far as the detector
+       * is concerned -- no swallow, no report, entry untouched
+       * for its own heap.  The caller really frees *pmem.
+       */
+
+      leave_critical_section(flags);
+      return false;
+    }
+
+  /* Sanity-cap reqsize before any canary/fingerprint read: a stale
+   * entry (realloc bypass) or corrupt entry must not drive an
+   * out-of-bounds read.  64 MiB is the whole sim heap; no real
+   * request approaches it.
+   */
+
+  if (g_kfence_table[idx].reqsize > (size_t)64 * 1024 * 1024)
+    {
+      mm_kfence_set_freed(idx);
+      leave_critical_section(flags);
+      return false;
+    }
+
+  e = &g_kfence_table[idx];
+  if (e->state == MM_KFENCE_STATE_QUARANTINED ||
+      e->state == MM_KFENCE_STATE_FREED)
+    {
+      mm_kfence_fill_report(&reports[nreports],
+                            MM_KFENCE_REPORT_DOUBLEFREE,
+                            mem, e->reqsize, 0, e,
+                            free_pid, free_comm);
+      nreports++;
+      handled = true;
+    }
+  else /* MM_KFENCE_STATE_USED */
+    {
+      int bad = mm_kfence_verify((FAR unsigned char *)mem +
+                                 e->reqsize,
+                                 MM_KFENCE_CANARY_SIZE,
+                                 MM_KFENCE_CANARY_BYTE);
+
+      if (bad >= 0)
+        {
+          mm_kfence_fill_report(&reports[nreports],
+                                MM_KFENCE_REPORT_OVERFLOW,
+                                mem, e->reqsize,
+                                e->reqsize + (size_t)bad, e,
+                                free_pid, free_comm);
+          nreports++;
+
+          mm_kfence_set_freed(idx);
+          handled  = false; /* Really free the corrupted block */
+        }
+      else if (e->reqsize > MM_KFENCE_QUARANTINE_MAXSIZE)
+        {
+          /* Large block (typically a task stack): canary was
+           * intact, but do not quarantine it.  A task's exit
+           * path still writes the tail of its own stack after
+           * the free, which is a benign sim pattern, not a
+           * use-after-free we can act on.
+           */
+
+          mm_kfence_set_freed(idx);
+          handled  = false; /* Really free it now */
+        }
+      else
+        {
+          e->fp_size = e->reqsize < MM_KFENCE_FP_BYTES ?
+                       e->reqsize : MM_KFENCE_FP_BYTES;
+          memcpy(e->shadow, mem, e->fp_size);
+          e->tail_hash = mm_kfence_hash(
+                           (FAR unsigned char *)mem + e->fp_size,
+                           e->reqsize - e->fp_size);
+          e->state = MM_KFENCE_STATE_QUARANTINED;
+          e->age   = ++g_kfence_clock;
+          mm_kfence_list_push_tail(&g_kfence_quar_head,
+                                   &g_kfence_quar_tail, idx);
+          g_kfence_qcount++;
+          handled = true;
+
+          if (g_kfence_qcount > MM_KFENCE_QUARANTINE_MAX)
+            {
+              /* Evict the oldest quarantined block (head of the
+               * quarantine list), never the one just added.
+               */
+
+              int cand = g_kfence_quar_head != 0 ?
+                         (int)(g_kfence_quar_head - 1) : -1;
+
+              if (cand == idx)
+                {
+                  int32_t nxt = e->list_next;
+
+                  cand = nxt != 0 ? (int)(nxt - 1) : -1;
+                }
+
+              if (cand >= 0 &&
+                  (cand >= MM_KFENCE_MAX_TRACK ||
+                   g_kfence_table[cand].state !=
+                     MM_KFENCE_STATE_QUARANTINED ||
+                   g_kfence_table[cand].mem == NULL ||
+                   g_kfence_table[cand].fp_size > MM_KFENCE_FP_BYTES ||
+                   g_kfence_table[cand].reqsize >
+                     (size_t)64 * 1024 * 1024))
+                {
+                  /* Inconsistent eviction candidate: rebuild and
+                   * re-pick the head (never the just-added entry;
+                   * qcount > MAX guarantees another candidate).
+                   */
+
+                  mm_kfence_rebuild();
+                  cand = g_kfence_quar_head != 0 ?
+                         (int)(g_kfence_quar_head - 1) : -1;
+                  if (cand == idx)
+                    {
+                      int32_t nxt = e->list_next;
+
+                      cand = nxt != 0 ? (int)(nxt - 1) : -1;
+                    }
+                }
+
+              if (cand >= 0)
+                {
+                  FAR struct mm_kfence_entry_s *oldest =
+                    &g_kfence_table[cand];
+                  int pbad = -1;
+                  size_t bi;
+
+                  for (bi = 0; bi < oldest->fp_size; bi++)
+                    {
+                      if (((FAR unsigned char *)oldest->mem)[bi] !=
+                          oldest->shadow[bi])
+                        {
+                          pbad = (int)bi;
+                          break;
+                        }
+                    }
+
+                  if (pbad < 0 &&
+                      mm_kfence_hash(
+                        (FAR unsigned char *)oldest->mem +
+                          oldest->fp_size,
+                        oldest->reqsize - oldest->fp_size) !=
+                      oldest->tail_hash)
+                    {
+                      pbad = (int)oldest->fp_size;
+                    }
+
+                  if (pbad >= 0)
+                    {
+                      mm_kfence_fill_report(&reports[nreports],
+                                            MM_KFENCE_REPORT_UAF,
+                                            oldest->mem,
+                                            oldest->reqsize,
+                                            (size_t)pbad, oldest,
+                                            free_pid, free_comm);
+                      nreports++;
+                    }
+
+                  mm_kfence_list_unlink(&g_kfence_quar_head,
+                                        &g_kfence_quar_tail, cand);
+                  mm_kfence_set_freed(cand);
+                  g_kfence_qcount--;
+
+                  /* Evict on the owning heap after leaving the lock. */
+
+                  evict_mem  = oldest->mem;
+                  evict_heap = oldest->heap;
+                }
+            }
+        }
+    }
+
+  leave_critical_section(flags);
+
+  if (nreports > 0)
+    {
+      /* Capture the freeing task now and
+       * patch it into every report snapshot before printing.
+       */
+
+      mm_kfence_who(&free_pid, free_comm);
+      for (i = 0; i < nreports; i++)
+        {
+          reports[i].free_pid = free_pid;
+          strlcpy(reports[i].free_comm, free_comm, MM_KFENCE_COMM_LEN);
+        }
+    }
+
+  for (i = 0; i < nreports; i++)
+    {
+      /* 19 bytes per address: "0x" + 16 hex digits + separator */
+
+      char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
+
+      mm_kfence_format_bt(btbuf, sizeof(btbuf), reports[i].alloc_bt);
+
+      if (reports[i].type == MM_KFENCE_REPORT_OVERFLOW)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE: heap overflow detected addr=%p size=%zu "
+                 "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
+                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
+                 reports[i].mem, reports[i].size, reports[i].offset,
+                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
+                 (int)reports[i].free_pid, reports[i].free_comm,
+                 btbuf);
+        }
+      else if (reports[i].type == MM_KFENCE_REPORT_UAF)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE: use-after-free write detected addr=%p "
+                 "size=%zu first_bad_offset=%zu alloc_pid=%d "
+                 "alloc_comm=%s free_pid=%d free_comm=%s "
+                 "alloc_bt=%s\n",
+                 reports[i].mem, reports[i].size, reports[i].offset,
+                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
+                 (int)reports[i].free_pid, reports[i].free_comm,
+                 btbuf);
+        }
+      else if (reports[i].type == MM_KFENCE_REPORT_DOUBLEFREE)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE: double free detected addr=%p size=%zu "
+                 "alloc_pid=%d alloc_comm=%s free_pid=%d "
+                 "free_comm=%s alloc_bt=%s\n",
+                 reports[i].mem, reports[i].size,
+                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
+                 (int)reports[i].free_pid, reports[i].free_comm,
+                 btbuf);
+        }
+    }
+
+  if (evict_mem != NULL)
+    {
+      /* Real-free the evicted block on its own heap.
+       * Order: reports first, then this free, both after the
+       * critical section.  Printing first keeps the UAF report
+       * ahead of any reuse of the evicted chunk and of syslog
+       * from the free path; the fingerprint was already
+       * verified under the critical section, so detection does
+       * not depend on the order.  Raw release must not run
+       * under the KFENCE critical section: it takes the heap
+       * lock and may queue on the delay list (writing the
+       * delay-node link into the block), which would invert
+       * lock order against allocator paths.  Calling it
+       * directly (not via mm_free()) bypasses this hook, so
+       * the evicted block cannot re-enter quarantine or be
+       * reported as a double free; tracked chunks are never
+       * mempool, so skipping the mempool check is safe.  The
+       * delay flag mirrors mm_free() exactly.
+       */
+
+      mm_kfence_raw_free(evict_heap, evict_mem);
+    }
+
+  return handled;
+}
+
+/****************************************************************************
+ * Name: mm_kfence_stats
+ *
+ * Description:
+ *   Print KFENCE counters.  Counts
+ *   are snapshotted under a critical section; printing happens after
+ *   the lock is released, like the error reports above.  LOG_ERR is
+ *   used deliberately: it is the same channel as the reports, proven
+ *   visible on the sim console.
+ *
+ ****************************************************************************/
+
+void mm_kfence_stats(void)
+{
+  uint32_t total;
+  uint32_t dropped;
+  uint32_t sampled_out;
+  uint32_t noverflow;
+  uint32_t nuaf;
+  uint32_t ndoublefree;
+  uint32_t rebuilt;
+  irqstate_t flags;
+  int qcount;
+  int nused = 0;
+  int nquar = 0;
+  int nfreed = 0;
+  int i;
+
+  flags = enter_critical_section();
+  for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+    {
+      if (g_kfence_table[i].state == MM_KFENCE_STATE_USED)
+        {
+          nused++;
+        }
+      else if (g_kfence_table[i].state == MM_KFENCE_STATE_QUARANTINED)
+        {
+          nquar++;
+        }
+      else if (g_kfence_table[i].state == MM_KFENCE_STATE_FREED)
+        {
+          nfreed++;
+        }
+    }
+
+  total       = g_kfence_total_tracked;
+  dropped     = g_kfence_dropped;
+  sampled_out = __atomic_load_n(&g_kfence_sampled_out,
+                                __ATOMIC_RELAXED);
+  noverflow   = g_kfence_n_overflow;
+  nuaf        = g_kfence_n_uaf;
+  ndoublefree = g_kfence_n_doublefree;
+  qcount      = g_kfence_qcount;
+  rebuilt     = g_kfence_rebuilt;
+  leave_critical_section(flags);
+
+  syslog(LOG_ERR,
+         "KFENCE stats: table=%d tracked_total=%u dropped=%u "
+         "used=%d quarantined=%d freed_entries=%d "
+         "overflow=%u uaf=%u doublefree=%u qcount=%d "
+         "sampled_out=%u rebuilt=%u\n",
+         MM_KFENCE_MAX_TRACK, total, dropped, nused, nquar, nfreed,
+         noverflow, nuaf, ndoublefree, qcount, sampled_out, rebuilt);
+}
+
+/****************************************************************************
+ * Name: mm_kfence_objects
+ *
+ * Description:
+ *   Print the live tracked objects (plan section 2 "kfence
+ *   objects"): address, requested size, allocating pid + task name,
+ *   and age (allocation order).  At most MM_KFENCE_OBJECTS_MAX
+ *   lines, with a trailing "... and N more" line when the table
+ *   holds more.  Each entry is copied under a short critical
+ *   section and printed after the lock is released.
+ *
+ ****************************************************************************/
+
+void mm_kfence_objects(void)
+{
+  int total = 0;
+  int shown = 0;
+  int i;
+
+  for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
+    {
+      FAR void *mem;
+      size_t size;
+      pid_t pid;
+      char comm[MM_KFENCE_COMM_LEN];
+      uint32_t age;
+      uint8_t state;
+      irqstate_t flags;
+
+      flags = enter_critical_section();
+      mem   = g_kfence_table[i].mem;
+      size  = g_kfence_table[i].reqsize;
+      pid   = g_kfence_table[i].pid;
+      age   = g_kfence_table[i].age;
+      state = g_kfence_table[i].state;
+      strlcpy(comm, g_kfence_table[i].comm, MM_KFENCE_COMM_LEN);
+      leave_critical_section(flags);
+
+      if (state != MM_KFENCE_STATE_USED &&
+          state != MM_KFENCE_STATE_QUARANTINED)
+        {
+          continue;
+        }
+
+      total++;
+      if (shown < MM_KFENCE_OBJECTS_MAX)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE object: addr=%p size=%zu pid=%d comm=%s "
+                 "state=%s age=%u\n",
+                 mem, size, (int)pid, comm,
+                 state == MM_KFENCE_STATE_USED ? "used" : "quarantined",
+                 age);
+          shown++;
+        }
+    }
+
+  if (total > shown)
+    {
+      syslog(LOG_ERR, "KFENCE objects: ... and %d more\n",
+             total - shown);
+    }
+  else
+    {
+      syslog(LOG_ERR, "KFENCE objects: %d live\n", total);
+    }
+}
+
+int mm_kfence_counters(FAR unsigned int *tracked_total,
+                       FAR unsigned int *overflow,
+                       FAR unsigned int *uaf,
+                       FAR unsigned int *doublefree)
+{
+  irqstate_t flags;
+
+  flags = enter_critical_section();
+  if (tracked_total != NULL)
+    {
+      *tracked_total = (unsigned int)g_kfence_total_tracked;
+    }
+
+  if (overflow != NULL)
+    {
+      *overflow = (unsigned int)g_kfence_n_overflow;
+    }
+
+  if (uaf != NULL)
+    {
+      *uaf = (unsigned int)g_kfence_n_uaf;
+    }
+
+  if (doublefree != NULL)
+    {
+      *doublefree = (unsigned int)g_kfence_n_doublefree;
+    }
+
+  leave_critical_section(flags);
+  return 1;
+}
+
+int mm_kfence_is_tracked(FAR void *mem)
+{
+  irqstate_t flags;
+  int idx;
+  int tracked = 0;
+
+  if (mem == NULL || mm_kfence_probe_absent(mem))
+    {
+      return 0;
+    }
+
+  flags = enter_critical_section();
+  idx = mm_kfence_lookup(mem);
+  if (idx >= 0 && g_kfence_table[idx].state == MM_KFENCE_STATE_USED)
+    {
+      tracked = 1;
+    }
+
+  leave_critical_section(flags);
+  return tracked;
+}
+
+size_t mm_kfence_tracked_extra(void)
+{
+  return MM_KFENCE_CANARY_SIZE + sizeof(mmsize_t);
+}
+
+/* Deferred callbacks may overwrite the payload before mm_forcefree().
+ * Retire the live record before the delay list writes its links.
+ */
+
+void mm_kfence_defer(FAR void *heap, FAR void *mem)
+{
+  irqstate_t flags;
+  int idx;
+
+  if (mm_kfence_probe_absent(mem))
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
+  idx = mm_kfence_lookup(mem);
+  if (idx >= 0 && g_kfence_table[idx].heap == heap &&
+      g_kfence_table[idx].state == MM_KFENCE_STATE_USED)
+    {
+      mm_kfence_retire(idx);
+    }
+
+  leave_critical_section(flags);
+}
+
+bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem,
+                             size_t size,
+                             FAR struct mm_kfence_realloc_ctx_s *ctx,
+                             FAR size_t *effsize)
+{
+  struct mm_kfence_report_s report;
+  bool have_report = false;
+  char unknown[] = "?";
+  bool invalid = false;
+  irqstate_t flags;
+  int idx;
+
+  ctx->heap        = heap;
+  ctx->oldmem      = oldmem;
+  ctx->old_reqsize = 0;
+  ctx->new_reqsize = size;
+  ctx->slot        = -1;
+  ctx->kind        = MM_KFENCE_REALLOC_UNTRACKED;
+  *effsize         = size;
+
+#ifdef CONFIG_MM_HEAP_MEMPOOL
+  /* A mempool block was never tracked (mm_malloc returns it
+   * before the sampling decision); leave the whole upstream
+   * realloc, internal calls included, exactly as it is.
+   */
+
+  if (((FAR struct mm_heap_s *)heap)->mm_mpool != NULL &&
+      mempool_multiple_alloc_size(
+        ((FAR struct mm_heap_s *)heap)->mm_mpool, oldmem) >= 0)
+    {
+      ctx->kind = MM_KFENCE_REALLOC_MEMPOOL;
+      return true;
+    }
+#endif
+
+  if (mm_kfence_probe_absent(oldmem))
+    {
+      return true; /* Sampled out / dropped: inherit untracked */
+    }
+
+  flags = enter_critical_section();
+  idx = mm_kfence_lookup(oldmem);
+  if (idx < 0 || g_kfence_table[idx].state == MM_KFENCE_STATE_EMPTY ||
+      g_kfence_table[idx].heap != heap)
+    {
+      /* No entry, or another heap's entry at this address;
+       * untracked as far as this heap cares.
+       */
+
+      leave_critical_section(flags);
+      return true;
+    }
+
+  if (g_kfence_table[idx].state == MM_KFENCE_STATE_QUARANTINED ||
+      g_kfence_table[idx].state == MM_KFENCE_STATE_FREED)
+    {
+      /* Realloc of a freed block: report like a double free
+       * and refuse, so the quarantined/freed chunk is never
+       * handed back to the raw realloc logic.
+       */
+
+      mm_kfence_fill_report(&report, MM_KFENCE_REPORT_DOUBLEFREE,
+                            oldmem, g_kfence_table[idx].reqsize, 0,
+                            &g_kfence_table[idx], (pid_t)-1, unknown);
+      have_report = true;
+      invalid = true;
+      ctx->kind = MM_KFENCE_REALLOC_INVALID;
+      leave_critical_section(flags);
+    }
+  else if (g_kfence_table[idx].state != MM_KFENCE_STATE_USED)
+    {
+      /* MOVING should be unlinked and unfindable; seeing one
+       * means a concurrent realloc of the same block (already
+       * undefined behaviour).  Refuse rather than corrupt.
+       */
+
+      ctx->kind = MM_KFENCE_REALLOC_INVALID;
+      leave_critical_section(flags);
+      return false;
+    }
+  else if (g_kfence_table[idx].reqsize > (size_t)64 * 1024 * 1024)
+    {
+      /* Stale/corrupt entry (same sanity cap as the free hook):
+       * retire it and treat the block as untracked rather than
+       * reading a canary at a wild offset.
+       */
+
+      mm_kfence_retire(idx);
+      leave_critical_section(flags);
+      return true;
+    }
+  else
+    {
+      FAR struct mm_kfence_entry_s *e = &g_kfence_table[idx];
+      int bad;
+
+      ctx->old_reqsize = e->reqsize;
+
+      /* Verify the old canary before the boundary moves, so a
+       * pre-existing overflow is reported, not masked.  The
+       * realloc still proceeds: the block remains tracked at
+       * its new boundary.
+       */
+
+      bad = mm_kfence_verify((FAR unsigned char *)oldmem +
+                             e->reqsize,
+                             MM_KFENCE_CANARY_SIZE,
+                             MM_KFENCE_CANARY_BYTE);
+      if (bad >= 0)
+        {
+          mm_kfence_fill_report(&report,
+                                MM_KFENCE_REPORT_OVERFLOW,
+                                oldmem, e->reqsize,
+                                e->reqsize + (size_t)bad, e,
+                                (pid_t)-1, unknown);
+          have_report = true;
+        }
+
+      if (size == 0)
+        {
+          /* realloc(p, 0): no canary at a zero boundary (it
+           * would overwrite user byte 0).  Hold the slot in
+           * MOVING like a tracked realloc; end() retires it on
+           * success, so the returned minimum chunk is simply
+           * untracked and a later free(p) is an ordinary free.
+           */
+
+          ctx->kind = MM_KFENCE_REALLOC_ZERO;
+          *effsize = 0;
+        }
+      else if (size > (size_t)-1 - mm_kfence_tracked_extra())
+        {
+          /* Effective size would wrap: fail with the old block
+           * and its entry completely untouched.
+           */
+
+          ctx->kind = MM_KFENCE_REALLOC_INVALID;
+          leave_critical_section(flags);
+          return false;
+        }
+      else
+        {
+          ctx->kind = MM_KFENCE_REALLOC_TRACKED;
+          *effsize = size + mm_kfence_tracked_extra();
+        }
+
+      /* Hold the slot across the raw realloc: MOVING and
+       * unlinked, so no lookup can find the old address (a
+       * concurrent free/realloc of it is UB anyway) and commit
+       * in end() is by slot, immune to address-reuse ABA.
+       * The critical section is released before the raw
+       * realloc runs; it is never held across it.
+       */
+
+      ctx->slot = idx;
+      e->state = MM_KFENCE_STATE_MOVING;
+      mm_kfence_hash_unlink(idx);
+      leave_critical_section(flags);
+    }
+
+  if (have_report)
+    {
+      char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
+      pid_t pid;
+      char comm[MM_KFENCE_COMM_LEN];
+
+      mm_kfence_who(&pid, comm);
+      report.free_pid = pid;
+      strlcpy(report.free_comm, comm, MM_KFENCE_COMM_LEN);
+      mm_kfence_format_bt(btbuf, sizeof(btbuf), report.alloc_bt);
+
+      if (report.type == MM_KFENCE_REPORT_OVERFLOW)
+        {
+          syslog(LOG_ERR,
+                 "KFENCE: heap overflow detected addr=%p size=%zu "
+                 "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
+                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
+                 report.mem, report.size, report.offset,
+                 (int)report.alloc_pid, report.alloc_comm,
+                 (int)report.free_pid, report.free_comm, btbuf);
+        }
+      else
+        {
+          syslog(LOG_ERR,
+                 "KFENCE: double free detected (realloc of freed "
+                 "block) addr=%p "
+                 "size=%zu alloc_pid=%d alloc_comm=%s "
+                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
+                 report.mem, report.size,
+                 (int)report.alloc_pid, report.alloc_comm,
+                 (int)report.free_pid, report.free_comm, btbuf);
+        }
+    }
+
+  return !invalid;
+}
+
+void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
+                           FAR void *newmem)
+{
+  irqstate_t flags;
+  int stale;
+
+  if (ctx->kind == MM_KFENCE_REALLOC_MEMPOOL ||
+      ctx->kind == MM_KFENCE_REALLOC_INVALID)
+    {
+      return; /* Upstream path untouched / never started */
+    }
+
+  if (ctx->kind == MM_KFENCE_REALLOC_UNTRACKED)
+    {
+      /* Inherit untracked.  The result chunk may reuse an
+       * address with a stale entry from a previous tracked
+       * life; retire it so a later free is not reported as a
+       * double free.  No counters: not a new lifecycle.
+       */
+
+      if (newmem != NULL && !mm_kfence_probe_absent(newmem))
+        {
+          flags = enter_critical_section();
+          stale = mm_kfence_lookup(newmem);
+          if (stale >= 0 &&
+              g_kfence_table[stale].state != MM_KFENCE_STATE_MOVING)
+            {
+              mm_kfence_retire(stale);
+            }
+
+          leave_critical_section(flags);
+        }
+
+      return;
+    }
+
+  /* TRACKED or ZERO, slot held in MOVING. */
+
+  if (newmem == NULL)
+    {
+      /* Rollback: raw realloc failure leaves the old chunk
+       * untouched, so republish the entry exactly as it was.
+       */
+
+      flags = enter_critical_section();
+      g_kfence_table[ctx->slot].mem   = ctx->oldmem;
+      g_kfence_table[ctx->slot].state = MM_KFENCE_STATE_USED;
+      mm_kfence_hash_link(ctx->slot);
+      leave_critical_section(flags);
+      return;
+    }
+
+  if (ctx->kind == MM_KFENCE_REALLOC_ZERO)
+    {
+      flags = enter_critical_section();
+      mm_kfence_retire(ctx->slot);
+      leave_critical_section(flags);
+      return;
+    }
+
+  /* Success.  Clear only the old-canary bytes that now fall
+   * inside the new user area (grow case; they arrived via the
+   * raw copy or stayed in place), then write the canary at
+   * the new boundary.  The old canary location beyond the new
+   * boundary is never touched: after a shrink it may already
+   * be free-chunk metadata or another block's data.  The
+   * block is caller-owned and the entry is still unlinked, so
+   * this runs outside the critical section.
+   */
+
+  if (ctx->new_reqsize > ctx->old_reqsize)
+    {
+      size_t clear = ctx->new_reqsize - ctx->old_reqsize;
+
+      if (clear > MM_KFENCE_CANARY_SIZE)
+        {
+          clear = MM_KFENCE_CANARY_SIZE;
+        }
+
+      memset((FAR char *)newmem + ctx->old_reqsize, 0, clear);
+    }
+
+  memset((FAR char *)newmem + ctx->new_reqsize,
+         MM_KFENCE_CANARY_BYTE, MM_KFENCE_CANARY_SIZE);
+
+  flags = enter_critical_section();
+
+  /* A stale entry may sit at the result address (previous
+   * tracked life of this chunk, retained for double-free
+   * detection).  Retire it before republishing our slot, so
+   * the one-entry-per-address invariant holds.  Commit is by
+   * slot: whatever now lives at the old address is not ours
+   * to touch.
+   */
+
+  stale = mm_kfence_lookup(newmem);
+  if (stale >= 0 && stale != ctx->slot &&
+      g_kfence_table[stale].state != MM_KFENCE_STATE_MOVING)
+    {
+      mm_kfence_retire(stale);
+    }
+
+  g_kfence_table[ctx->slot].mem     = newmem;
+  g_kfence_table[ctx->slot].reqsize = ctx->new_reqsize;
+  g_kfence_table[ctx->slot].age     = ++g_kfence_clock;
+  g_kfence_table[ctx->slot].state   = MM_KFENCE_STATE_USED;
+  mm_kfence_hash_link(ctx->slot);
+  leave_critical_section(flags);
+}
+
+bool mm_kfence_malloc_size(FAR void *heap, FAR void *mem,
+                           FAR size_t *out)
+{
+  irqstate_t flags;
+  int idx;
+  bool found = false;
+
+  if (mem == NULL || mm_kfence_probe_absent(mem))
+    {
+      return false;
+    }
+
+  flags = enter_critical_section();
+  idx = mm_kfence_lookup(mem);
+  if (idx >= 0 && g_kfence_table[idx].heap == heap &&
+      g_kfence_table[idx].state == MM_KFENCE_STATE_USED)
+    {
+      *out = g_kfence_table[idx].reqsize;
+      found = true;
+    }
+
+  leave_critical_section(flags);
+  return found;
+}
+
+#ifdef CONFIG_MM_KFENCE_LEAK
+FAR const struct mm_kfence_entry_s *mm_kfence_entries(void)
+{
+  return g_kfence_table;
+}
+#endif

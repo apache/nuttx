@@ -46,6 +46,14 @@ if(CONFIG_MM_DEFAULT_MANAGER)
     list(APPEND SRCS mm_addfreechunk.c)
   endif()
 
+  if(CONFIG_MM_KFENCE)
+    list(APPEND SRCS mm_kfence.c)
+  endif()
+
+  if(CONFIG_MM_KFENCE_LEAK)
+    list(APPEND SRCS mm_kfence_leak.c)
+  endif()
+
   if(CONFIG_DEBUG_MM)
     list(APPEND SRCS mm_checkcorruption.c)
   endif()

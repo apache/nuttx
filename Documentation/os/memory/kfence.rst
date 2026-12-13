@@ -1,0 +1,168 @@
+============================
+Sampled heap checks (KFENCE)
+============================
+
+KFENCE checks selected allocations in the default NuttX heap manager.
+It records the allocating task and can capture its call stack.  It
+checks memory at allocator boundaries, so the task that triggers a
+report may differ from the task that damaged the allocation.
+
+* A 16-byte canary follows the requested payload.  A change detected
+  at free or resize raises a heap overflow report.
+* Freed blocks of up to 16 KiB with intact canaries enter a FIFO
+  quarantine.  At eviction, KFENCE compares the first 128 bytes of the
+  payload (or the entire payload if smaller) and a hash of the rest.
+  A mismatch indicates a write after free.
+* A second free raises a report while the original free record remains
+  available and the address has not been reused.
+
+The checks cannot detect reads, writes that leave no observable change,
+or writes that miss the canary.  The quarantine delays reuse and can
+hold up to 32 blocks, or 512 KiB of payload plus allocator overhead.
+
+Configuration
+-------------
+
+KFENCE defaults to off.  It requires the default heap manager,
+a flat, uniprocessor build and KASAN disabled.  For a simulator, configure
+``sim:nsh`` with the matching NuttX Apps tree and select the following
+options in ``make menuconfig``.  Keep the unstripped ``nuttx`` executable
+for address lookup.
+
+.. code-block:: text
+
+   CONFIG_MM_DEFAULT_MANAGER=y
+   CONFIG_MM_KFENCE=y
+   CONFIG_MM_KFENCE_SAMPLE_N=1
+   CONFIG_SCHED_BACKTRACE=y
+   CONFIG_DEBUG_SYMBOLS=y
+   CONFIG_MM_KFENCE_LEAK=y
+   CONFIG_TESTING_KFENCE=y
+
+``CONFIG_MM_KFENCE_LEAK`` enables optional manual scans and requires
+``CONFIG_SCHED_BACKTRACE``.
+``CONFIG_TESTING_KFENCE`` builds the separate ``testing/kfence`` command
+from NuttX Apps.  Applications can use the diagnostic interfaces in
+``<nuttx/mm/kfence.h>`` without the command.
+
+Set ``CONFIG_MM_KFENCE_SAMPLE_N`` to a positive integer N to select
+every Nth eligible allocation attempt.  An aligned allocation is
+tracked at the final address.  A resize of an existing object keeps
+its original sampling decision, including when the address changes.
+For tracked blocks, ``mm_malloc_size()`` returns the requested size to
+keep the canary outside the reported capacity.
+
+The tracking table has 1024 slots.  Increasing N reduces the frequency
+of tracking but leaves the static tables in place.  Check the link map
+and available heap before enabling KFENCE on a memory-constrained board.
+
+Running the tests
+-----------------
+
+Use an isolated debug build with N set to 1.  These tests deliberately
+trigger reports and depend on the detector counters.  Run them without
+other tasks generating reports at the same time.
+
+.. code-block:: text
+
+   nsh> kfence stats
+   nsh> kfence legal
+   nsh> kfence cases
+   nsh> kfence inject 10
+   nsh> kfence stats
+
+``legal`` checks allocation, resize, alignment and size queries.  It
+includes a positive control, so check the individual outcomes.  A
+skipped branch provides no evidence of coverage.  ``cases`` exercises
+all three report types and ``inject 10`` repeats the tests.  Compare the
+initial and final counters.  ``sampled_out`` counts sampling exclusions
+and ``dropped`` counts missed registrations when the table is full.
+For a write after free, the counter may change only on a later eviction.
+
+Observing allocation growth
+---------------------------
+
+Start observation before the workload allocates its objects.  Supply a
+PID after ``start`` to restrict the scan to one allocating task.  Run
+the first scan to establish a baseline, let the workload continue,
+then scan again.
+
+.. code-block:: text
+
+   nsh> kfence leak start
+   nsh> kfence leak scan
+   nsh> kfence leak scan
+   nsh> kfence leak stop
+
+The controller operations share a mutex and require task context.
+A new start resets the baseline.  Scans run on demand and copy
+records in a critical section before processing
+them.  They exclude pre-existing objects, objects being resized,
+quarantined or freed objects, and requests above 16 KiB.  Stopping
+observation leaves the application's allocations intact.
+
+Each ``GROUP`` line describes live tracked objects grouped by allocating
+PID and a hash of allocation stack frames.  The scan compares each
+group with its previous scan and adds the following weights.
+
+* **T (20)**. The oldest member is more than 2000 ms old.
+* **N (30)**. The object count increased.
+* **B (20)**. Total requested bytes increased and either the mean
+  size increased or the total exceeded the previous total plus the
+  number of additional objects times the previous mean.  The means
+  use integer division.
+* **E (30)**. The allocating PID was valid and the scheduler can no
+  longer find it.  Objects may still belong to another task.
+
+Only scores above 60 qualify for a warning.  The first scan has no
+growth comparison.  A steady stream of equal-sized allocations from a
+live task can score only 50.  A growing cache can exceed the threshold
+despite having a valid owner.  Check ownership and expected lifetime
+before concluding that a group leaks.
+
+The scan keeps up to 128 groups.  Additional groups can be omitted.
+At most five ``WARN`` lines appear per scan.  A group above the
+threshold can be suppressed on subsequent scans even if the display
+limit prevented its first warning from appearing.  Compare the
+``warnings``, ``shown`` and ``suppressed_repeat`` counts in the summary.
+
+Checking the allocation site
+----------------------------
+
+Run ``kfence leak-demo`` separately from manual observation.  It starts
+its own session and takes two scans about 2.2 seconds apart.  With
+full tracking and distinct call sites, expect these second-scan results.
+
+======================  =======  =====  =====  =======
+Group                   Objects  Bytes  Score  Warning
+======================  =======  =====  =====  =======
+Stable cache                  8    512     20  No
+Growing allocation set       20   7360     70  Yes
+======================  =======  =====  =====  =======
+
+The ``site`` field is a return address in the allocation stack.  When
+registering an object, the detector looks for the return PC captured
+at the heap API boundary.  For a call through ``malloc``, the next
+outer frame normally identifies the application caller.  The group
+key uses this pair of frames.  The display prefers the outer frame
+and falls back to the inner one if the trace ends there.
+
+If the return PC is unavailable or absent from the trace, the
+detector uses slots 2 and 3 (numbered from zero) as a best effort
+for SIM debug builds.  An empty pair produces a null address.
+Direct heap calls and other wrappers may have a different layout.
+
+Check that the two demo ``GROUP`` addresses differ and that the ``WARN``
+address matches the growing group.  On the simulator host, set
+``cache_pc`` and ``growth_pc`` to the corresponding hexadecimal addresses
+and run the following command against the exact executable used for
+the test.
+
+.. code-block:: console
+
+   $ addr2line -f -e ./nuttx "$cache_pc" "$growth_pc"
+
+Look for ``leak_demo_cache_alloc`` and ``leak_demo_leak_alloc``,
+respectively.  Stack layout depends on the architecture and compiler.
+Inlining, missing frames or a hash collision may merge unrelated sites.
+Verify the addresses again after changing build options.
