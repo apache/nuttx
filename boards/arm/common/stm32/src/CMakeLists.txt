@@ -188,6 +188,10 @@ if(CONFIG_STEPPER_DRV8825)
   list(APPEND SRCS stm32_drv8825.c)
 endif()
 
+if(CONFIG_STEPPER_ULN2003)
+  list(APPEND SRCS stm32_uln2003.c)
+endif()
+
 if(CONFIG_INPUT_SBUTTON)
   list(APPEND SRCS stm32_sbutton.c)
 endif()
