@@ -37,6 +37,14 @@
 #include "group/group.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The default RLIMIT_MEMLOCK, as on Linux: 8 MiB */
+
+#define RLIMIT_MEMLOCK_DEFAULT (8 * 1024 * 1024)
+
+/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -60,6 +68,9 @@ static inline FAR struct rlimit *group_rlimit(FAR struct task_group_s *group,
       case RLIMIT_NOFILE:
         return &group->tg_rlimit_nofile;
 
+      case RLIMIT_MEMLOCK:
+        return &group->tg_rlimit_memlock;
+
       default:
         return NULL;
     }
@@ -74,8 +85,9 @@ static inline FAR struct rlimit *group_rlimit(FAR struct task_group_s *group,
  *
  * Description:
  *   Give a new task group the resource limits of its parent, or the
- *   defaults if it has none: no stack limit and OPEN_MAX open files.  At
- *   boot, the idle task is its own parent: it gets the defaults.
+ *   defaults if it has none: no stack limit, OPEN_MAX open files and a
+ *   lock limit of 8 MiB (as on Linux).  At boot, the idle task is its own
+ *   parent: it gets the defaults.
  *
  ****************************************************************************/
 
@@ -84,15 +96,18 @@ void group_init_rlimit(FAR struct task_group_s *group,
 {
   if (parent != NULL && parent != group)
     {
-      group->tg_rlimit_stack  = parent->tg_rlimit_stack;
-      group->tg_rlimit_nofile = parent->tg_rlimit_nofile;
+      group->tg_rlimit_stack   = parent->tg_rlimit_stack;
+      group->tg_rlimit_nofile  = parent->tg_rlimit_nofile;
+      group->tg_rlimit_memlock = parent->tg_rlimit_memlock;
     }
   else
     {
-      group->tg_rlimit_stack.rlim_cur  = RLIM_INFINITY;
-      group->tg_rlimit_stack.rlim_max  = RLIM_INFINITY;
-      group->tg_rlimit_nofile.rlim_cur = OPEN_MAX;
-      group->tg_rlimit_nofile.rlim_max = OPEN_MAX;
+      group->tg_rlimit_stack.rlim_cur   = RLIM_INFINITY;
+      group->tg_rlimit_stack.rlim_max   = RLIM_INFINITY;
+      group->tg_rlimit_nofile.rlim_cur  = OPEN_MAX;
+      group->tg_rlimit_nofile.rlim_max  = OPEN_MAX;
+      group->tg_rlimit_memlock.rlim_cur = RLIMIT_MEMLOCK_DEFAULT;
+      group->tg_rlimit_memlock.rlim_max = RLIMIT_MEMLOCK_DEFAULT;
     }
 }
 
@@ -101,8 +116,9 @@ void group_init_rlimit(FAR struct task_group_s *group,
  *
  * Description:
  *   Return the soft and hard limit of a resource of the calling process.
- *   RLIMIT_STACK and RLIMIT_NOFILE are limits of the process.  The
- *   resources that NuttX does not limit are reported as RLIM_INFINITY.
+ *   RLIMIT_STACK, RLIMIT_NOFILE and RLIMIT_MEMLOCK are limits of the
+ *   process.  The resources that NuttX does not limit are reported as
+ *   RLIM_INFINITY.
  *
  * Input Parameters:
  *   resource - The resource, RLIMIT_*.
@@ -138,7 +154,6 @@ int getrlimit(int resource, FAR struct rlimit *rlp)
       case RLIMIT_DATA:
       case RLIMIT_FSIZE:
       case RLIMIT_AS:
-      case RLIMIT_MEMLOCK:
       case RLIMIT_RSS:
       case RLIMIT_NPROC:
       case RLIMIT_LOCKS:
@@ -178,10 +193,11 @@ int getrlimit(int resource, FAR struct rlimit *rlp)
  *   Set the soft and hard limit of a resource of the calling process.  The
  *   process gives its limits to the processes that it creates.  NuttX
  *   enforces RLIMIT_STACK (the default stack size of new threads and
- *   programs) and RLIMIT_NOFILE (the number of open files).
+ *   programs), RLIMIT_NOFILE (the number of open files) and RLIMIT_MEMLOCK
+ *   (mlock() and mlockall() need a limit that is not 0).
  *
  * Input Parameters:
- *   resource - RLIMIT_STACK or RLIMIT_NOFILE.
+ *   resource - RLIMIT_STACK, RLIMIT_NOFILE or RLIMIT_MEMLOCK.
  *   rlp      - The new limits.
  *
  * Returned Value:
