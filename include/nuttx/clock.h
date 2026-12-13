@@ -749,8 +749,9 @@ void clock_resynchronize(FAR struct timespec *rtc_diff);
  *   64-bit system timer.
  *
  *   NOTE:  This is an internal OS interface and should not be called from
- *   application code.  Rather, the functionally equivalent, standard
- *   interface clock() should be used.
+ *   application code.  Rather, the standard interface
+ *   clock_gettime(CLOCK_MONOTONIC) should be used (clock() is the
+ *   processor time of the process).
  *
  * Input Parameters:
  *   None
