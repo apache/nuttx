@@ -32,6 +32,8 @@
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include "pthread.h"
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -63,8 +65,16 @@ int pthread_rwlock_init(FAR pthread_rwlock_t *lock,
 
 int pthread_rwlock_destroy(FAR pthread_rwlock_t *lock)
 {
-  int cond_err  = pthread_cond_destroy(&lock->cv);
-  int mutex_err = pthread_mutex_destroy(&lock->lock);
+  int cond_err;
+  int mutex_err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(lock))
+    {
+      return EINVAL;
+    }
+
+  cond_err  = pthread_cond_destroy(&lock->cv);
+  mutex_err = pthread_mutex_destroy(&lock->lock);
 
   if (mutex_err)
     {
@@ -77,6 +87,11 @@ int pthread_rwlock_destroy(FAR pthread_rwlock_t *lock)
 int pthread_rwlock_unlock(FAR pthread_rwlock_t *rw_lock)
 {
   int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
 
   err = pthread_mutex_lock(&rw_lock->lock);
   if (err != 0)
