@@ -210,6 +210,10 @@ ifeq ($(CONFIG_STEPPER_DRV8825),y)
   CSRCS += stm32_drv8825.c
 endif
 
+ifeq ($(CONFIG_STEPPER_ULN2003),y)
+  CSRCS += stm32_uln2003.c
+endif
+
 ifeq ($(CONFIG_INPUT_SBUTTON),y)
   CSRCS += stm32_sbutton.c
 endif
