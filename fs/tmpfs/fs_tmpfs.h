@@ -34,6 +34,7 @@
 #include <sys/stat.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/list.h>
 #include <nuttx/mutex.h>
 
 /****************************************************************************
@@ -126,6 +127,7 @@ struct tmpfs_directory_s
 
   uint16_t tdo_nentries; /* Number of directory entries */
   FAR struct tmpfs_dirent_s *tdo_entry;
+  struct list_node tdo_readers; /* The open streams of the directory */
 };
 
 #define SIZEOF_TMPFS_DIRECTORY(n) ((n) * sizeof(struct tmpfs_dirent_s))

@@ -95,11 +95,16 @@ struct tmpfs_lookup_s
   char name[NAME_MAX + 1];
 };
 
+/* An open stream reads the entries of the directory from the last one to
+ * the first one.  The entries below tf_index are not read yet.
+ */
+
 struct tmpfs_dir_s
 {
   struct fs_dirent_s tf_base;           /* Vfs directory structure */
   FAR struct tmpfs_directory_s *tf_tdo; /* Directory being enumerated */
   unsigned int tf_index;                /* Directory index */
+  struct list_node tf_node;             /* In the list tdo_readers */
 };
 
 /****************************************************************************
@@ -699,6 +704,7 @@ static int tmpfs_find_dirent(FAR struct tmpfs_directory_s *tdo,
 static int tmpfs_remove_dirent(FAR struct tmpfs_directory_s *tdo,
                                FAR const char *name)
 {
+  FAR struct tmpfs_dir_s *tdir;
   int index;
   int last;
 
@@ -717,17 +723,31 @@ static int tmpfs_remove_dirent(FAR struct tmpfs_directory_s *tdo,
       fs_heap_free(tdo->tdo_entry[index].tde_name);
     }
 
-  /* Remove by replacing this entry with the final directory entry */
+  /* Remove the entry and keep the order of the others: an open stream must
+   * not read an entry two times, or skip one.
+   */
 
   last = tdo->tdo_nentries - 1;
-  if (index != last)
-    {
-      tdo->tdo_entry[index] = tdo->tdo_entry[last];
-    }
+  memmove(&tdo->tdo_entry[index], &tdo->tdo_entry[index + 1],
+          (last - index) * sizeof(struct tmpfs_dirent_s));
 
   /* And decrement the count of directory entries */
 
   tdo->tdo_nentries = last;
+
+  /* An open stream that did not read the entry yet has one entry less to
+   * read.
+   */
+
+  list_for_every_entry(&tdo->tdo_readers, tdir, struct tmpfs_dir_s,
+                       tf_node)
+    {
+      if (tdir->tf_index > (unsigned int)index)
+        {
+          tdir->tf_index--;
+        }
+    }
+
   return OK;
 }
 
@@ -1206,6 +1226,7 @@ tmpfs_alloc_directory(FAR struct tmpfs_directory_s *parent, mode_t mode)
   tdo->tdo_ino      = tmpfs_new_ino();
   tdo->tdo_nentries = 0;
   tdo->tdo_entry    = NULL;
+  list_initialize(&tdo->tdo_readers);
 
   tmpfs_init_times((FAR struct tmpfs_object_s *)tdo);
 
@@ -2934,6 +2955,7 @@ static int tmpfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
         {
           tdir->tf_tdo   = tdo;
           tdir->tf_index = tdo->tdo_nentries;
+          list_add_tail(&tdo->tdo_readers, &tdir->tf_node);
           *dir = &tdir->tf_base;
           tmpfs_unlock_directory(tdo);
         }
@@ -2970,6 +2992,7 @@ static int tmpfs_closedir(FAR struct inode *mountpt,
   /* Decrement the reference count on the directory object */
 
   tmpfs_lock_directory(tdo);
+  list_delete(&((FAR struct tmpfs_dir_s *)dir)->tf_node);
   tdo->tdo_refs--;
   tmpfs_unlock_directory(tdo);
   fs_heap_free(dir);
@@ -3019,6 +3042,7 @@ static int tmpfs_readdir(FAR struct inode *mountpt,
 
       /* Does this entry refer to a file or a directory object? */
 
+      DEBUGASSERT(index < tdo->tdo_nentries);
       tde = &tdo->tdo_entry[index];
       to  = tde->tde_object;
       DEBUGASSERT(to != NULL);
@@ -3078,7 +3102,9 @@ static int tmpfs_rewinddir(FAR struct inode *mountpt,
 
   /* Set the readdir index pass the end */
 
+  tmpfs_lock_directory(tdo);
   tdir->tf_index = tdo->tdo_nentries;
+  tmpfs_unlock_directory(tdo);
   return OK;
 }
 
