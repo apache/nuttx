@@ -288,7 +288,10 @@
 #else
 #  define AIO_LISTIO_MAX                        _POSIX_AIO_LISTIO_MAX
 #endif
-#define AIO_MAX                                 _POSIX_AIO_MAX
+
+/* AIO_MAX is not defined: nothing limits the number of outstanding
+ * asynchronous I/O requests (sysconf(_SC_AIO_MAX) returns -1).
+ */
 
 /* Required for POSIX message passing */
 
