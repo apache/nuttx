@@ -231,7 +231,7 @@
 
 /* Bit fields in the chip status byte */
 
-#define CC1101_STATUS_CHIP_RDYn_BM              0x80
+#define CC1101_STATUS_CHIP_RDYN_BM              0x80
 #define CC1101_STATUS_STATE_BM                  0x70
 #define CC1101_STATUS_FIFO_BYTES_AVAILABLE_BM   0x0f
 
@@ -1893,6 +1893,30 @@ int cc1101_isr(int irq, FAR void *context, FAR void *arg)
 }
 
 /****************************************************************************
+ * Name: cc1101_wait_idle
+ ****************************************************************************/
+
+static int cc1101_wait_idle(FAR struct cc1101_dev_s *dev)
+{
+  uint8_t status;
+  int i;
+
+  for (i = 0; i < 5; i++)
+    {
+      status = cc1101_strobe(dev, CC1101_SNOP);
+      if ((status & (CC1101_STATUS_CHIP_RDYN_BM | CC1101_STATE_MASK)) ==
+          CC1101_STATE_IDLE)
+        {
+          return OK;
+        }
+
+      nxsig_usleep(500);
+    }
+
+  return -ETIMEDOUT;
+}
+
+/****************************************************************************
  * Name: cc1101_file_ioctl
  *
  * Description:
@@ -1953,20 +1977,39 @@ static int cc1101_file_ioctl(FAR struct file *filep, int cmd,
           regs[1] = (uint8_t)((freq_word >> 8) & 0xff);
           regs[2] = (uint8_t)(freq_word & 0xff);
 
-          if (cc1101_access(dev, CC1101_FREQ2, regs, -3) >= 0)
+          /* The synthesizer must be idle while changing frequency. */
+
+          cc1101_strobe(dev, CC1101_SIDLE);
+          ret = cc1101_wait_idle(dev);
+          if (ret < 0)
             {
-              channr = 0; /* Clear logical channel bias to ensure absolute frequency accuracy */
-              cc1101_access(dev, CC1101_CHANNR, &channr, -1);
+              break;
+            }
 
-              /* Frequency changed, immediately rebuild power table based
-               * on current band and target index.
-               */
+          cc1101_strobe(dev, CC1101_SFRX);
+          channr = 0;
+          ret = cc1101_access(dev, CC1101_FREQ2, regs, -3);
+          if (ret >= 0)
+            {
+              ret = cc1101_access(dev, CC1101_CHANNR, &channr, -1);
+            }
 
+          if (ret >= 0)
+            {
               ret = cc1101_ioctl_apply_power(dev, dev->power);
             }
-          else
+
+          /* Reset defaults leave automatic calibration disabled. */
+
+          if (ret >= 0)
             {
-              ret = -EIO;
+              cc1101_strobe(dev, CC1101_SCAL);
+              ret = cc1101_wait_idle(dev);
+            }
+
+          if (ret == OK)
+            {
+              ret = cc1101_receive(dev);
             }
         }
         break;
