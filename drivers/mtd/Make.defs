@@ -139,6 +139,10 @@ ifeq ($(CONFIG_MTD_GD25),y)
 CSRCS += gd25.c
 endif
 
+ifeq ($(CONFIG_MTD_GD25X512ME),y)
+CSRCS += gd25x512me.c
+endif
+
 ifeq ($(CONFIG_MTD_GD55),y)
 CSRCS += gd55.c
 endif

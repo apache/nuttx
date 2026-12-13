@@ -680,6 +680,17 @@ FAR struct mtd_dev_s *gd25_initialize(FAR struct spi_dev_s *dev,
 #endif
 
 /****************************************************************************
+ * Name: gd25x512me_initialize
+ *
+ * Description:
+ *   Create an initialized MTD device for a GD25X512ME octal SPI NOR flash.
+ *   The QSPI interface must support QSPIMEM_OCTALIO.
+ *
+ ****************************************************************************/
+
+FAR struct mtd_dev_s *gd25x512me_initialize(FAR struct qspi_dev_s *qspi);
+
+/****************************************************************************
  * Name: gd55_initialize
  *
  * Description:
