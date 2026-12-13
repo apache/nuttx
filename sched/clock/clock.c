@@ -29,6 +29,7 @@
 #include <time.h>
 
 #include <nuttx/clock.h>
+#include <nuttx/irq.h>
 
 /****************************************************************************
  * Public Functions
@@ -46,15 +47,16 @@
  *   be divided by the value of the macro CLOCKS_PER_SEC as defined in
  *   <time.h>.
  *
- *   NOTE:  The current implementation does NOT return the processor time
- *   used by the process.  NuttX currently does not keep any record of
- *   processing time.  Instead the elapsed time since power up is returned.
+ *   The processor time is that of CLOCK_PROCESS_CPUTIME_ID: the run time
+ *   of all the threads of the process.  NuttX keeps it only with
+ *   CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0.  Without it, the elapsed
+ *   time since power up is returned instead.
  *
  * Input Parameters:
  *   None
  *
  * Returned Value:
- *   The system time in microseconds (CLOCKS_PER_SEC units) is returned.
+ *   The processor time in microseconds (CLOCKS_PER_SEC units).
  *
  ****************************************************************************/
 
@@ -62,6 +64,14 @@ clock_t clock(void)
 {
   struct timespec ts;
 
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+  if (nxclock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) < 0)
+    {
+      return (clock_t)-1;
+    }
+#else
   clock_systime_timespec(&ts);
+#endif
+
   return (clock_t)ts.tv_sec * CLOCKS_PER_SEC + ts.tv_nsec / NSEC_PER_USEC;
 }
