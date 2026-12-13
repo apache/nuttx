@@ -95,7 +95,7 @@ struct stm32_dcmipp_config_s
  *
  ****************************************************************************/
 
-int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
-                            FAR struct imgsensor_s *sensor);
+int stm32_dcmipp_initialize(const struct stm32_dcmipp_config_s *config,
+                            struct imgsensor_s *sensor);
 
 #endif /* __ARCH_ARM_SRC_STM32N6_STM32_DCMIPP_H */

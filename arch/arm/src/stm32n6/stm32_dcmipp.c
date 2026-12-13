@@ -133,10 +133,10 @@ struct stm32_dcmipp_s
   struct imgdata_s data;              /* Must be first */
   struct imgsensor_s isp;             /* Sensor seen by V4L2 */
   struct v4l2_frmsizeenum frmsizes[3];
-  FAR struct imgsensor_s *sensor;     /* Raw sensor */
-  FAR const struct stm32_dcmipp_config_s *config;
+  struct imgsensor_s *sensor;         /* Raw sensor */
+  const struct stm32_dcmipp_config_s *config;
   imgdata_capture_t callback;         /* Frame completion callback */
-  FAR void *arg;                      /* Callback argument */
+  void *arg;                          /* Callback argument */
   uintptr_t buf;                      /* Buffer for the next frame or 0 */
   uint32_t framesize;                 /* Bytes in one output frame */
   bool capturing;
@@ -170,51 +170,51 @@ struct stm32_dcmipp_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static int dcmipp_init(FAR struct imgdata_s *data);
-static int dcmipp_uninit(FAR struct imgdata_s *data);
-static int dcmipp_set_buf(FAR struct imgdata_s *data,
+static int dcmipp_init(struct imgdata_s *data);
+static int dcmipp_uninit(struct imgdata_s *data);
+static int dcmipp_set_buf(struct imgdata_s *data,
                           uint8_t nr_datafmts,
-                          FAR imgdata_format_t *datafmts,
-                          FAR uint8_t *addr, uint32_t size);
-static int dcmipp_validate_frame_setting(FAR struct imgdata_s *data,
+                          imgdata_format_t *datafmts,
+                          uint8_t *addr, uint32_t size);
+static int dcmipp_validate_frame_setting(struct imgdata_s *data,
                                          uint8_t nr_datafmts,
-                                         FAR imgdata_format_t *datafmts,
-                                         FAR imgdata_interval_t *interval);
-static int dcmipp_start_capture(FAR struct imgdata_s *data,
+                                         imgdata_format_t *datafmts,
+                                         imgdata_interval_t *interval);
+static int dcmipp_start_capture(struct imgdata_s *data,
                                 uint8_t nr_datafmts,
-                                FAR imgdata_format_t *datafmts,
-                                FAR imgdata_interval_t *interval,
-                                FAR imgdata_capture_t callback,
-                                FAR void *arg);
-static int dcmipp_stop_capture(FAR struct imgdata_s *data);
+                                imgdata_format_t *datafmts,
+                                imgdata_interval_t *interval,
+                                imgdata_capture_t callback,
+                                void *arg);
+static int dcmipp_stop_capture(struct imgdata_s *data);
 
-static bool dcmipp_isp_is_available(FAR struct imgsensor_s *sensor);
-static int dcmipp_isp_init(FAR struct imgsensor_s *sensor);
-static int dcmipp_isp_uninit(FAR struct imgsensor_s *sensor);
-static FAR const char *
-dcmipp_isp_get_driver_name(FAR struct imgsensor_s *sensor);
-static int dcmipp_isp_validate_frame_setting(FAR struct imgsensor_s *sensor,
+static bool dcmipp_isp_is_available(struct imgsensor_s *sensor);
+static int dcmipp_isp_init(struct imgsensor_s *sensor);
+static int dcmipp_isp_uninit(struct imgsensor_s *sensor);
+static const char *
+dcmipp_isp_get_driver_name(struct imgsensor_s *sensor);
+static int dcmipp_isp_validate_frame_setting(struct imgsensor_s *sensor,
                                              imgsensor_stream_type_t type,
                                              uint8_t nr_datafmts,
-                                             FAR imgsensor_format_t *fmts,
-                                             FAR imgsensor_interval_t *ival);
-static int dcmipp_isp_start_capture(FAR struct imgsensor_s *sensor,
+                                             imgsensor_format_t *fmts,
+                                             imgsensor_interval_t *ival);
+static int dcmipp_isp_start_capture(struct imgsensor_s *sensor,
                                     imgsensor_stream_type_t type,
                                     uint8_t nr_datafmts,
-                                    FAR imgsensor_format_t *fmts,
-                                    FAR imgsensor_interval_t *ival);
-static int dcmipp_isp_stop_capture(FAR struct imgsensor_s *sensor,
+                                    imgsensor_format_t *fmts,
+                                    imgsensor_interval_t *ival);
+static int dcmipp_isp_stop_capture(struct imgsensor_s *sensor,
                                    imgsensor_stream_type_t type);
-static int dcmipp_isp_get_frame_interval(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_get_frame_interval(struct imgsensor_s *sensor,
                                          imgsensor_stream_type_t type,
-                                         FAR imgsensor_interval_t *ival);
+                                         imgsensor_interval_t *ival);
 static int
-dcmipp_isp_get_supported_value(FAR struct imgsensor_s *sensor, uint32_t id,
-                               FAR imgsensor_supported_value_t *val);
-static int dcmipp_isp_get_value(FAR struct imgsensor_s *sensor,
+dcmipp_isp_get_supported_value(struct imgsensor_s *sensor, uint32_t id,
+                               imgsensor_supported_value_t *val);
+static int dcmipp_isp_get_value(struct imgsensor_s *sensor,
                                 uint32_t id, uint32_t size,
-                                FAR imgsensor_value_t *value);
-static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
+                                imgsensor_value_t *value);
+static int dcmipp_isp_set_value(struct imgsensor_s *sensor,
                                 uint32_t id, uint32_t size,
                                 imgsensor_value_t value);
 
@@ -330,7 +330,7 @@ static uint32_t dcmipp_coef(int16_t low, int16_t high)
  *
  ****************************************************************************/
 
-static void dcmipp_setwb(FAR const uint16_t *gain)
+static void dcmipp_setwb(const uint16_t *gain)
 {
   putreg32(dcmipp_gain(gain[1], DCMIPP_P1EXCR2_MULTG_SHIFT,
                        DCMIPP_P1EXCR2_SHFG_SHIFT) |
@@ -350,7 +350,7 @@ static void dcmipp_setwb(FAR const uint16_t *gain)
  *
  ****************************************************************************/
 
-static void dcmipp_configisp(FAR const struct stm32_dcmipp_config_s *cfg)
+static void dcmipp_configisp(const struct stm32_dcmipp_config_s *cfg)
 {
   uint32_t regval;
 
@@ -412,9 +412,9 @@ static void dcmipp_configisp(FAR const struct stm32_dcmipp_config_s *cfg)
  *
  ****************************************************************************/
 
-static void dcmipp_configstats(FAR struct stm32_dcmipp_s *priv)
+static void dcmipp_configstats(struct stm32_dcmipp_s *priv)
 {
-  FAR const struct stm32_dcmipp_config_s *cfg = priv->config;
+  const struct stm32_dcmipp_config_s *cfg = priv->config;
   uint32_t width  = cfg->width & ~1;
   uint32_t height = cfg->height & ~1;
 
@@ -443,7 +443,7 @@ static void dcmipp_configstats(FAR struct stm32_dcmipp_s *priv)
  *
  ****************************************************************************/
 
-static uint64_t dcmipp_aetotal(FAR struct stm32_dcmipp_s *priv,
+static uint64_t dcmipp_aetotal(struct stm32_dcmipp_s *priv,
                                int32_t exposure, int32_t gain)
 {
   uint32_t steps = priv->config->gainsteps;
@@ -473,8 +473,8 @@ static uint64_t dcmipp_aetotal(FAR struct stm32_dcmipp_s *priv,
  *
  ****************************************************************************/
 
-static void dcmipp_aesplit(FAR struct stm32_dcmipp_s *priv, uint64_t total,
-                           FAR int32_t *exposure, FAR int32_t *gain)
+static void dcmipp_aesplit(struct stm32_dcmipp_s *priv, uint64_t total,
+                           int32_t *exposure, int32_t *gain)
 {
   uint32_t steps = priv->config->gainsteps;
   uint64_t lin;
@@ -517,8 +517,8 @@ static void dcmipp_aesplit(FAR struct stm32_dcmipp_s *priv, uint64_t total,
  *
  ****************************************************************************/
 
-static void dcmipp_ae(FAR struct stm32_dcmipp_s *priv,
-                      FAR const uint32_t *avg)
+static void dcmipp_ae(struct stm32_dcmipp_s *priv,
+                      const uint32_t *avg)
 {
   imgsensor_value_t exposure;
   imgsensor_value_t gain;
@@ -594,8 +594,8 @@ static void dcmipp_ae(FAR struct stm32_dcmipp_s *priv,
  *
  ****************************************************************************/
 
-static void dcmipp_awb(FAR struct stm32_dcmipp_s *priv,
-                       FAR const uint32_t *avg)
+static void dcmipp_awb(struct stm32_dcmipp_s *priv,
+                       const uint32_t *avg)
 {
   bool update = false;
   uint32_t target;
@@ -644,9 +644,9 @@ static void dcmipp_awb(FAR struct stm32_dcmipp_s *priv,
  *
  ****************************************************************************/
 
-static void dcmipp_worker(FAR void *arg)
+static void dcmipp_worker(void *arg)
 {
-  FAR struct stm32_dcmipp_s *priv = arg;
+  struct stm32_dcmipp_s *priv = arg;
   uint32_t avg[3];
   int i;
 
@@ -691,7 +691,7 @@ static void dcmipp_worker(FAR void *arg)
  *
  ****************************************************************************/
 
-static void dcmipp_stats(FAR struct stm32_dcmipp_s *priv)
+static void dcmipp_stats(struct stm32_dcmipp_s *priv)
 {
   if (priv->skip > 0)
     {
@@ -720,7 +720,7 @@ static void dcmipp_stats(FAR struct stm32_dcmipp_s *priv)
  *
  ****************************************************************************/
 
-static void dcmipp_autostart(FAR struct stm32_dcmipp_s *priv)
+static void dcmipp_autostart(struct stm32_dcmipp_s *priv)
 {
 #ifdef CONFIG_STM32_DCMIPP_AE
   imgsensor_supported_value_t val;
@@ -765,7 +765,7 @@ static void dcmipp_autostart(FAR struct stm32_dcmipp_s *priv)
  *
  ****************************************************************************/
 
-static void dcmipp_configscaler(FAR const struct stm32_dcmipp_config_s *cfg,
+static void dcmipp_configscaler(const struct stm32_dcmipp_config_s *cfg,
                                 uint32_t width, uint32_t height)
 {
   uint32_t srcw = cfg->width;
@@ -864,7 +864,7 @@ static void dcmipp_disablepipe(void)
  *
  ****************************************************************************/
 
-static void dcmipp_arm(FAR struct stm32_dcmipp_s *priv)
+static void dcmipp_arm(struct stm32_dcmipp_s *priv)
 {
   putreg32(priv->buf, STM32_DCMIPP_P1PPM0AR1);
   modifyreg32(STM32_DCMIPP_P1FCTCR, 0, DCMIPP_P1FCTCR_CPTREQ);
@@ -880,7 +880,7 @@ static void dcmipp_arm(FAR struct stm32_dcmipp_s *priv)
  *
  ****************************************************************************/
 
-static void dcmipp_done(FAR struct stm32_dcmipp_s *priv, bool err)
+static void dcmipp_done(struct stm32_dcmipp_s *priv, bool err)
 {
   struct timespec ts;
   struct timeval tv;
@@ -918,9 +918,9 @@ static void dcmipp_done(FAR struct stm32_dcmipp_s *priv, bool err)
  *
  ****************************************************************************/
 
-static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
+static int dcmipp_interrupt(int irq, void *context, void *arg)
 {
-  FAR struct stm32_dcmipp_s *priv = arg;
+  struct stm32_dcmipp_s *priv = arg;
   bool armed = priv->armed;
   uint32_t status;
 
@@ -995,10 +995,10 @@ static int dcmipp_interrupt(int irq, FAR void *context, FAR void *arg)
  * Name: dcmipp_init
  ****************************************************************************/
 
-static int dcmipp_init(FAR struct imgdata_s *data)
+static int dcmipp_init(struct imgdata_s *data)
 {
-  FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
-  FAR const struct stm32_dcmipp_config_s *cfg = priv->config;
+  struct stm32_dcmipp_s *priv = (struct stm32_dcmipp_s *)data;
+  const struct stm32_dcmipp_config_s *cfg = priv->config;
   int ret;
 
   /* Reset the DCMIPP and the CSI-2 host */
@@ -1047,7 +1047,7 @@ static int dcmipp_init(FAR struct imgdata_s *data)
  * Name: dcmipp_uninit
  ****************************************************************************/
 
-static int dcmipp_uninit(FAR struct imgdata_s *data)
+static int dcmipp_uninit(struct imgdata_s *data)
 {
   dcmipp_stop_capture(data);
   up_disable_irq(STM32_IRQ_DCMIPP);
@@ -1059,12 +1059,12 @@ static int dcmipp_uninit(FAR struct imgdata_s *data)
  * Name: dcmipp_set_buf
  ****************************************************************************/
 
-static int dcmipp_set_buf(FAR struct imgdata_s *data,
+static int dcmipp_set_buf(struct imgdata_s *data,
                           uint8_t nr_datafmts,
-                          FAR imgdata_format_t *datafmts,
-                          FAR uint8_t *addr, uint32_t size)
+                          imgdata_format_t *datafmts,
+                          uint8_t *addr, uint32_t size)
 {
-  FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
+  struct stm32_dcmipp_s *priv = (struct stm32_dcmipp_s *)data;
   uint32_t framesize;
   irqstate_t flags;
 
@@ -1108,14 +1108,14 @@ static int dcmipp_set_buf(FAR struct imgdata_s *data,
  * Name: dcmipp_validate_frame_setting
  ****************************************************************************/
 
-static int dcmipp_validate_frame_setting(FAR struct imgdata_s *data,
+static int dcmipp_validate_frame_setting(struct imgdata_s *data,
                                          uint8_t nr_datafmts,
-                                         FAR imgdata_format_t *datafmts,
-                                         FAR imgdata_interval_t *interval)
+                                         imgdata_format_t *datafmts,
+                                         imgdata_interval_t *interval)
 {
-  FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
-  FAR const struct stm32_dcmipp_config_s *cfg = priv->config;
-  FAR imgdata_format_t *fmt;
+  struct stm32_dcmipp_s *priv = (struct stm32_dcmipp_s *)data;
+  const struct stm32_dcmipp_config_s *cfg = priv->config;
+  imgdata_format_t *fmt;
 
   if (nr_datafmts != 1 || datafmts == NULL)
     {
@@ -1155,15 +1155,15 @@ static int dcmipp_validate_frame_setting(FAR struct imgdata_s *data,
  * Name: dcmipp_start_capture
  ****************************************************************************/
 
-static int dcmipp_start_capture(FAR struct imgdata_s *data,
+static int dcmipp_start_capture(struct imgdata_s *data,
                                 uint8_t nr_datafmts,
-                                FAR imgdata_format_t *datafmts,
-                                FAR imgdata_interval_t *interval,
-                                FAR imgdata_capture_t callback,
-                                FAR void *arg)
+                                imgdata_format_t *datafmts,
+                                imgdata_interval_t *interval,
+                                imgdata_capture_t callback,
+                                void *arg)
 {
-  FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
-  FAR imgdata_format_t *fmt = &datafmts[IMGDATA_FMT_MAIN];
+  struct stm32_dcmipp_s *priv = (struct stm32_dcmipp_s *)data;
+  imgdata_format_t *fmt = &datafmts[IMGDATA_FMT_MAIN];
   irqstate_t flags;
   int ret;
 
@@ -1218,9 +1218,9 @@ static int dcmipp_start_capture(FAR struct imgdata_s *data,
  * Name: dcmipp_stop_capture
  ****************************************************************************/
 
-static int dcmipp_stop_capture(FAR struct imgdata_s *data)
+static int dcmipp_stop_capture(struct imgdata_s *data)
 {
-  FAR struct stm32_dcmipp_s *priv = (FAR struct stm32_dcmipp_s *)data;
+  struct stm32_dcmipp_s *priv = (struct stm32_dcmipp_s *)data;
   irqstate_t flags;
 
   flags = enter_critical_section();
@@ -1267,12 +1267,12 @@ static int dcmipp_stop_capture(FAR struct imgdata_s *data)
  *
  ****************************************************************************/
 
-static int dcmipp_isp_sensorfmt(FAR struct stm32_dcmipp_s *priv,
+static int dcmipp_isp_sensorfmt(struct stm32_dcmipp_s *priv,
                                 uint8_t nr_datafmts,
-                                FAR const imgsensor_format_t *fmts,
-                                FAR imgsensor_format_t *raw)
+                                const imgsensor_format_t *fmts,
+                                imgsensor_format_t *raw)
 {
-  FAR const struct stm32_dcmipp_config_s *cfg = priv->config;
+  const struct stm32_dcmipp_config_s *cfg = priv->config;
 
   if (nr_datafmts != 1 || fmts == NULL ||
       fmts[IMGSENSOR_FMT_MAIN].pixelformat != IMGSENSOR_PIX_FMT_RGB565 ||
@@ -1292,7 +1292,7 @@ static int dcmipp_isp_sensorfmt(FAR struct stm32_dcmipp_s *priv,
  * Name: dcmipp_isp_is_available
  ****************************************************************************/
 
-static bool dcmipp_isp_is_available(FAR struct imgsensor_s *sensor)
+static bool dcmipp_isp_is_available(struct imgsensor_s *sensor)
 {
   return IMGSENSOR_IS_AVAILABLE(g_dcmipp.sensor);
 }
@@ -1301,7 +1301,7 @@ static bool dcmipp_isp_is_available(FAR struct imgsensor_s *sensor)
  * Name: dcmipp_isp_init
  ****************************************************************************/
 
-static int dcmipp_isp_init(FAR struct imgsensor_s *sensor)
+static int dcmipp_isp_init(struct imgsensor_s *sensor)
 {
   return IMGSENSOR_INIT(g_dcmipp.sensor);
 }
@@ -1310,7 +1310,7 @@ static int dcmipp_isp_init(FAR struct imgsensor_s *sensor)
  * Name: dcmipp_isp_uninit
  ****************************************************************************/
 
-static int dcmipp_isp_uninit(FAR struct imgsensor_s *sensor)
+static int dcmipp_isp_uninit(struct imgsensor_s *sensor)
 {
   return IMGSENSOR_UNINIT(g_dcmipp.sensor);
 }
@@ -1319,8 +1319,8 @@ static int dcmipp_isp_uninit(FAR struct imgsensor_s *sensor)
  * Name: dcmipp_isp_get_driver_name
  ****************************************************************************/
 
-static FAR const char *
-dcmipp_isp_get_driver_name(FAR struct imgsensor_s *sensor)
+static const char *
+dcmipp_isp_get_driver_name(struct imgsensor_s *sensor)
 {
   return IMGSENSOR_GET_DRIVER_NAME(g_dcmipp.sensor);
 }
@@ -1329,11 +1329,11 @@ dcmipp_isp_get_driver_name(FAR struct imgsensor_s *sensor)
  * Name: dcmipp_isp_validate_frame_setting
  ****************************************************************************/
 
-static int dcmipp_isp_validate_frame_setting(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_validate_frame_setting(struct imgsensor_s *sensor,
                                              imgsensor_stream_type_t type,
                                              uint8_t nr_datafmts,
-                                             FAR imgsensor_format_t *fmts,
-                                             FAR imgsensor_interval_t *ival)
+                                             imgsensor_format_t *fmts,
+                                             imgsensor_interval_t *ival)
 {
   imgsensor_format_t raw;
   int ret;
@@ -1352,11 +1352,11 @@ static int dcmipp_isp_validate_frame_setting(FAR struct imgsensor_s *sensor,
  * Name: dcmipp_isp_start_capture
  ****************************************************************************/
 
-static int dcmipp_isp_start_capture(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_start_capture(struct imgsensor_s *sensor,
                                     imgsensor_stream_type_t type,
                                     uint8_t nr_datafmts,
-                                    FAR imgsensor_format_t *fmts,
-                                    FAR imgsensor_interval_t *ival)
+                                    imgsensor_format_t *fmts,
+                                    imgsensor_interval_t *ival)
 {
   imgsensor_format_t raw;
   int ret;
@@ -1374,7 +1374,7 @@ static int dcmipp_isp_start_capture(FAR struct imgsensor_s *sensor,
  * Name: dcmipp_isp_stop_capture
  ****************************************************************************/
 
-static int dcmipp_isp_stop_capture(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_stop_capture(struct imgsensor_s *sensor,
                                    imgsensor_stream_type_t type)
 {
   return IMGSENSOR_STOP_CAPTURE(g_dcmipp.sensor, type);
@@ -1384,9 +1384,9 @@ static int dcmipp_isp_stop_capture(FAR struct imgsensor_s *sensor,
  * Name: dcmipp_isp_get_frame_interval
  ****************************************************************************/
 
-static int dcmipp_isp_get_frame_interval(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_get_frame_interval(struct imgsensor_s *sensor,
                                          imgsensor_stream_type_t type,
-                                         FAR imgsensor_interval_t *ival)
+                                         imgsensor_interval_t *ival)
 {
   return IMGSENSOR_GET_FRAME_INTERVAL(g_dcmipp.sensor, type, ival);
 }
@@ -1396,8 +1396,8 @@ static int dcmipp_isp_get_frame_interval(FAR struct imgsensor_s *sensor,
  ****************************************************************************/
 
 static int
-dcmipp_isp_get_supported_value(FAR struct imgsensor_s *sensor, uint32_t id,
-                               FAR imgsensor_supported_value_t *val)
+dcmipp_isp_get_supported_value(struct imgsensor_s *sensor, uint32_t id,
+                               imgsensor_supported_value_t *val)
 {
   switch (id)
     {
@@ -1430,9 +1430,9 @@ dcmipp_isp_get_supported_value(FAR struct imgsensor_s *sensor, uint32_t id,
  * Name: dcmipp_isp_get_value
  ****************************************************************************/
 
-static int dcmipp_isp_get_value(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_get_value(struct imgsensor_s *sensor,
                                 uint32_t id, uint32_t size,
-                                FAR imgsensor_value_t *value)
+                                imgsensor_value_t *value)
 {
   switch (id)
     {
@@ -1463,7 +1463,7 @@ static int dcmipp_isp_get_value(FAR struct imgsensor_s *sensor,
  *
  ****************************************************************************/
 
-static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
+static int dcmipp_isp_set_value(struct imgsensor_s *sensor,
                                 uint32_t id, uint32_t size,
                                 imgsensor_value_t value)
 {
@@ -1516,10 +1516,10 @@ static int dcmipp_isp_set_value(FAR struct imgsensor_s *sensor,
  * Name: stm32_dcmipp_initialize
  ****************************************************************************/
 
-int stm32_dcmipp_initialize(FAR const struct stm32_dcmipp_config_s *config,
-                            FAR struct imgsensor_s *sensor)
+int stm32_dcmipp_initialize(const struct stm32_dcmipp_config_s *config,
+                            struct imgsensor_s *sensor)
 {
-  FAR struct stm32_dcmipp_s *priv = &g_dcmipp;
+  struct stm32_dcmipp_s *priv = &g_dcmipp;
   int ret;
   int i;
 
