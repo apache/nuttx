@@ -156,6 +156,23 @@
    PTHREAD_MUTEX_IS_VALID(&(rwlock)->lock))
 
 /****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+/* A writer that waits for a read-write lock: its priority, the last round
+ * of the lock in which it gave it, and whether it is counted in
+ * num_writers.
+ */
+
+struct pthread_rwlock_wr_s
+{
+  FAR pthread_rwlock_t *rwlock;
+  uint8_t prio;
+  uint8_t gen;
+  bool entered;
+};
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
@@ -176,5 +193,9 @@ int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
 #  define pthread_mutex_breaklock(m,v)      -mutex_breaklock(&(m)->mutex,v)
 #  define pthread_mutex_restorelock(m,v)    -mutex_restorelock(&(m)->mutex,v)
 #endif
+
+bool pthread_rwlock_rdblocked(FAR pthread_rwlock_t *rwlock);
+void pthread_rwlock_wrenter(FAR struct pthread_rwlock_wr_s *wr);
+void pthread_rwlock_wrleave(FAR struct pthread_rwlock_wr_s *wr, bool took);
 
 #endif /* __INCLUDE_LIBS_LIBC_PTHREAD_H */
