@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <stdint.h>
+#include <arch/arm_a_r/cp15.h>
 
 #include "rm57_mpuinit.h"
 #include "mpu.h"
@@ -59,10 +60,10 @@ static void rm57_mpu_reset(void)
 
   for (i = 0; i < CONFIG_ARM_MPU_NREGIONS; i++)
     {
-      mpu_set_rgnr(i);
-      mpu_set_drbar(0);
-      mpu_set_drsr(0);
-      mpu_set_dracr(0);
+      CP15_SET(RGNR, i);
+      CP15_SET(DRBAR, 0);
+      CP15_SET(DRSR, 0);
+      CP15_SET(DRACR, 0);
     }
 }
 

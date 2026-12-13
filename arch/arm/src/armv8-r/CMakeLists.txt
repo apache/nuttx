@@ -20,7 +20,7 @@
 #
 # ##############################################################################
 
-# Common C source files
+# The shared MPU driver is selected in arm_a_r/CMakeLists.txt.
 
 list(APPEND SRCS arm_gicv3.c)
 

@@ -29,8 +29,4 @@ include arm_a_r/Make.defs
 
 # Common C source files
 
-ifneq ($(filter y,$(CONFIG_ARM_MPU) $(CONFIG_BUILD_PROTECTED)),)
-  CMN_CSRCS += arm_mpu.c
-endif
-
 VPATH += arm_a_r
