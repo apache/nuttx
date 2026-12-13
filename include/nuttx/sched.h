@@ -509,6 +509,7 @@ struct task_group_s
 
   struct rlimit tg_rlimit_stack;    /* RLIMIT_STACK                             */
   struct rlimit tg_rlimit_nofile;   /* RLIMIT_NOFILE                            */
+  struct rlimit tg_rlimit_memlock;  /* RLIMIT_MEMLOCK                           */
 
   /* User identity (POSIX real, effective, and saved-set IDs) ***************/
 

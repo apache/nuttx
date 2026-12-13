@@ -38,29 +38,115 @@
 #include <nuttx/sched.h>
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: mlock_allowed
+ *
+ * Description:
+ *   A process without privilege (an effective user ID other than 0) can
+ *   lock memory only with a lock limit: RLIMIT_MEMLOCK must not be 0
+ *   (-EPERM), as on Linux.
+ *
+ ****************************************************************************/
+
+static int mlock_allowed(void)
+{
+#ifdef CONFIG_SCHED_USER_IDENTITY
+  FAR struct task_group_s *group = nxsched_self()->group;
+
+  if (group != NULL && group->tg_euid != 0 &&
+      group->tg_rlimit_memlock.rlim_cur == 0)
+    {
+      return -EPERM;
+    }
+#endif
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: mlock_range
+ *
+ * Description:
+ *   Check the range of mlock() and munlock(): a range that wraps around
+ *   has no pages that are mapped (-ENOMEM).
+ *
+ ****************************************************************************/
+
+static int mlock_range(FAR const void *addr, size_t len)
+{
+  uintptr_t start = (uintptr_t)addr;
+
+  return start + len < start ? -ENOMEM : OK;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
-/* The empty implementation is enough since the paging isn't supported yet. */
+/* NuttX does not take pages from the memory of a process, so the locks
+ * only check their arguments and the lock limit.
+ */
 
 int mlock(FAR const void *addr, size_t len)
 {
-  return 0;
+  int ret;
+
+  ret = mlock_allowed();
+  if (ret >= 0)
+    {
+      ret = mlock_range(addr, len);
+    }
+
+  if (ret < 0)
+    {
+      set_errno(-ret);
+      return ERROR;
+    }
+
+  return OK;
 }
 
 int mlockall(int flags)
 {
-  return 0;
+  int ret;
+
+  if (flags == 0 || (flags & ~(MCL_CURRENT | MCL_FUTURE)) != 0)
+    {
+      ret = -EINVAL;
+    }
+  else
+    {
+      ret = mlock_allowed();
+    }
+
+  if (ret < 0)
+    {
+      set_errno(-ret);
+      return ERROR;
+    }
+
+  return OK;
 }
 
 int munlock(FAR const void *addr, size_t len)
 {
-  return 0;
+  int ret = mlock_range(addr, len);
+
+  if (ret < 0)
+    {
+      set_errno(-ret);
+      return ERROR;
+    }
+
+  return OK;
 }
 
 int munlockall(void)
 {
-  return 0;
+  return OK;
 }
 
 /* Without an address environment the arguments are checked, but there are
