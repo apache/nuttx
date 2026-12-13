@@ -300,7 +300,10 @@
 
 /* Required for POSIX semaphores */
 
-#define SEM_NSEMS_MAX                           INT_MAX
+/* SEM_NSEMS_MAX is not defined: nothing limits the number of semaphores
+ * of a process (sysconf(_SC_SEM_NSEMS_MAX) returns -1).
+ */
+
 #define SEM_VALUE_MAX                           INT_MAX
 
 /* Required for POSIX pthread management.  POSIX requires at least
