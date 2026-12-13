@@ -138,6 +138,10 @@ if(CONFIG_MTD)
     list(APPEND SRCS gd25.c)
   endif()
 
+  if(CONFIG_MTD_GD25X512ME)
+    list(APPEND SRCS gd25x512me.c)
+  endif()
+
   if(CONFIG_MTD_GD55)
     list(APPEND SRCS gd55.c)
   endif()

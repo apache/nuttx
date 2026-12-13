@@ -1536,6 +1536,30 @@ config GD25_IFDELAY
 
 endif # MTD_GD25
 
+config MTD_GD25X512ME
+	bool "GigaDevice GD25X512ME octal SPI flash"
+	default n
+	---help---
+		MTD driver for the GD25X512ME, a 512 Mbit octal SPI NOR flash.
+		The driver uses the QSPI interface, whose lower half must support
+		addresses and data on eight lines (QSPIMEM_OCTALIO).
+
+if MTD_GD25X512ME
+
+config GD25X512ME_QSPIMODE
+	int "GD25X512ME QSPI mode"
+	default 0
+	---help---
+		The GD25X512ME supports QSPI mode 0 or 3.
+
+config GD25X512ME_QSPI_FREQUENCY
+	int "GD25X512ME QSPI frequency"
+	default 30000000
+	---help---
+		Clock frequency used for the transfers.
+
+endif # MTD_GD25X512ME
+
 config MTD_GD5F
 	bool "SPI-based GD5F nand FLASH"
 	default n
