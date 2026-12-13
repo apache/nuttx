@@ -36,6 +36,8 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/uio.h>
 #include <nuttx/drivers/drivers.h>
+#include <nuttx/mm/map.h>
+#include <nuttx/sched.h>
 
 /****************************************************************************
  * Private Function Prototypes
@@ -47,6 +49,10 @@ static ssize_t devzero_write(FAR struct file *filep, FAR const char *buffer,
                              size_t buflen);
 static int     devzero_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                             bool setup);
+#ifdef CONFIG_DEV_ZERO_MMAP
+static int     devzero_mmap(FAR struct file *filep,
+                            FAR struct mm_map_entry_s *map);
+#endif
 
 /****************************************************************************
  * Private Data
@@ -64,6 +70,9 @@ static const struct file_operations g_devzero_fops =
   devzero_poll,  /* poll */
   NULL,          /* readv */
   NULL           /* writev */
+#ifdef CONFIG_DEV_ZERO_MMAP
+  , devzero_mmap /* mmap */
+#endif
 };
 
 /****************************************************************************
@@ -112,6 +121,29 @@ static int devzero_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
   return OK;
 }
+
+/****************************************************************************
+ * Name: devzero_mmap
+ *
+ * Description:
+ *   A mapping of /dev/zero is anonymous memory, as a MAP_ANONYMOUS
+ *   mapping.  The file offset does not matter.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_DEV_ZERO_MMAP
+static int devzero_mmap(FAR struct file *filep,
+                        FAR struct mm_map_entry_s *map)
+{
+  FAR struct tcb_s *tcb = nxsched_self();
+
+  UNUSED(filep);
+
+  map->offset = 0;
+  return map_anonymous(map, (tcb->flags & TCB_FLAG_TTYPE_MASK) ==
+                            TCB_FLAG_TTYPE_KERNEL);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
