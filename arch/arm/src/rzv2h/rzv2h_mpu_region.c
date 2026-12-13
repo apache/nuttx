@@ -28,6 +28,7 @@
 #include <assert.h>
 #include <sys/param.h>
 #include <nuttx/cache.h>
+#include <arch/arm_a_r/cp15.h>
 #include <arch/board/board.h>
 #include "rzv2h_mpu_region.h"
 
@@ -256,7 +257,7 @@ static_assert(nitems(g_mpu_region_table) <= CONFIG_ARM_MPU_NREGIONS,
 #endif
 #ifdef CONFIG_ARM_MPU
 /* MPUIR as read at boot.  Kept around so the region count and the
- * MPUIR_SEPARATE bit can be inspected from the debugger without CP15 access:
+ * SEPARATE bit can be inspected from the debugger without CP15 access:
  * a separate instruction/data map would mean mpu_modify_region() only
  * programs the data side and instruction fetches are left to the background
  * region.
@@ -274,8 +275,9 @@ void rzv2h_mpuinit(void)
   unsigned int nregions;
   unsigned int region;
 
-  g_rzv2h_mpuir = mpu_get_mpuir();
-  nregions = (g_rzv2h_mpuir & MPUIR_DREGION_MASK) >> MPUIR_DREGION_SHIFT;
+  g_rzv2h_mpuir = CP15_GET(MPUIR);
+  nregions = (g_rzv2h_mpuir & MPU_TYPE_DREGION_MASK) >>
+             MPU_TYPE_DREGION_SHIFT;
 
   /* Disable every region before programming our own.
    *
@@ -291,8 +293,8 @@ void rzv2h_mpuinit(void)
 
   for (region = 0; region < nregions; region++)
     {
-      mpu_set_rgnr(region);
-      mpu_set_drsr(0);
+      CP15_SET(RGNR, region);
+      CP15_SET(DRSR, 0);
     }
 
   /* A separate instruction/data map would mean mpu_modify_region() only
@@ -301,7 +303,7 @@ void rzv2h_mpuinit(void)
    * window below would both have no effect.
    */
 
-  DEBUGASSERT((g_rzv2h_mpuir & MPUIR_SEPARATE) == 0);
+  DEBUGASSERT((g_rzv2h_mpuir & MPU_TYPE_SEPARATE) == 0);
   DEBUGASSERT(nregions >= nitems(g_mpu_region_table));
 
   /* Take the bounds of the executable window from the link map so that the

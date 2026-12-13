@@ -24,8 +24,4 @@
 
 # Common C source files
 
-if(CONFIG_ARM_MPU OR CONFIG_BUILD_PROTECTED)
-  list(APPEND SRCS arm_mpu.c)
-endif()
-
 target_sources(arch PRIVATE ${SRCS})
