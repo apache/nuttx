@@ -227,8 +227,14 @@ long sysconf(int name)
       case _SC_AIO_LISTIO_MAX:
         return AIO_LISTIO_MAX;
 
+      /* Nothing limits the number of outstanding asynchronous I/O
+       * requests: they take memory (kernel builds), or a request waits for
+       * a free container (flat builds).  Report "no limit" as -1 without
+       * setting errno.
+       */
+
       case _SC_AIO_MAX:
-        return AIO_MAX;
+        return -1;
 
       case _SC_AIO_PRIO_DELTA_MAX:
         return 0;
