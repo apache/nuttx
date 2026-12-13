@@ -1,0 +1,2538 @@
+############################################################################
+# arch/arm/src/gd32h7/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+comment "GD32H7 Configuration Options"
+
+# The part number selects one of the two GigaDevice lines, which differ in
+# the flash controller (FMC or NVMC), the power supply, the option bytes,
+# the RAM split and a few register fields.  The letters of the part number
+# are, in order: line, package pin count (V = 100, Z = 144, I = 176,
+# Y = H75E BGA), flash size and package type (T = LQFP, K = BGA176,
+# J = BGA100).  The flash size letter depends on the line: G/I/M are
+# 1024/2048/3840 KB on the H73x/75x line, I/P/W are 1664/5632/9728 KB on
+# the H77x/78x line.
+
+choice
+	prompt "GD32H7 Chip Selection"
+	default ARCH_CHIP_GD32H759IMT
+	depends on ARCH_CHIP_GD32H7
+
+config ARCH_CHIP_GD32H737VG
+	bool "GD32H737VG"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H737VI
+	bool "GD32H737VI"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H737VM
+	bool "GD32H737VM"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H737ZG
+	bool "GD32H737ZG"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H737ZI
+	bool "GD32H737ZI"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H737ZM
+	bool "GD32H737ZM"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H737IG
+	bool "GD32H737IG"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H737II
+	bool "GD32H737II"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H737IM
+	bool "GD32H737IM"
+	select GD32H7_GD32H737
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H757VGT
+	bool "GD32H757VGT (LQFP100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H757VIT
+	bool "GD32H757VIT (LQFP100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H757VMT
+	bool "GD32H757VMT (LQFP100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H757VGJ
+	bool "GD32H757VGJ (BGA100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H757VIJ
+	bool "GD32H757VIJ (BGA100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H757VMJ
+	bool "GD32H757VMJ (BGA100)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H757ZGT
+	bool "GD32H757ZGT (LQFP144)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H757ZIT
+	bool "GD32H757ZIT (LQFP144)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H757ZMT
+	bool "GD32H757ZMT (LQFP144)"
+	select GD32H7_GD32H757
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H759IGT
+	bool "GD32H759IGT (LQFP176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H759IIT
+	bool "GD32H759IIT (LQFP176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H759IMT
+	bool "GD32H759IMT (LQFP176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_I
+	---help---
+		Chip of the GD32H759I-START board.
+
+config ARCH_CHIP_GD32H759IGK
+	bool "GD32H759IGK (BGA176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_G
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H759IIK
+	bool "GD32H759IIK (BGA176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H759IMK
+	bool "GD32H759IMK (BGA176)"
+	select GD32H7_GD32H759
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H75EYMJ
+	bool "GD32H75EYMJ (BGA, EtherCAT slave)"
+	select GD32H7_GD32H75E
+	select GD32H7_FLASH_CONFIG_M
+	select GD32H7_IO_CONFIG_Y
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779IIT
+	bool "GD32H779IIT (LQFP176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H779IPT
+	bool "GD32H779IPT (LQFP176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H779IWT
+	bool "GD32H779IWT (LQFP176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H779IIK
+	bool "GD32H779IIK (BGA176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779IPK
+	bool "GD32H779IPK (BGA176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779IWK
+	bool "GD32H779IWK (BGA176)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779ZIT
+	bool "GD32H779ZIT (LQFP144)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H779ZPT
+	bool "GD32H779ZPT (LQFP144)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H779ZWT
+	bool "GD32H779ZWT (LQFP144)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H779VIT
+	bool "GD32H779VIT (LQFP100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H779VPT
+	bool "GD32H779VPT (LQFP100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H779VWT
+	bool "GD32H779VWT (LQFP100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H779VIJ
+	bool "GD32H779VIJ (BGA100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779VPJ
+	bool "GD32H779VPJ (BGA100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H779VWJ
+	bool "GD32H779VWJ (BGA100)"
+	select GD32H7_GD32H779
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789IIT
+	bool "GD32H789IIT (LQFP176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H789IPT
+	bool "GD32H789IPT (LQFP176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H789IWT
+	bool "GD32H789IWT (LQFP176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_I
+
+config ARCH_CHIP_GD32H789IIK
+	bool "GD32H789IIK (BGA176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789IPK
+	bool "GD32H789IPK (BGA176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789IWK
+	bool "GD32H789IWK (BGA176)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_I
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789ZIT
+	bool "GD32H789ZIT (LQFP144)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H789ZPT
+	bool "GD32H789ZPT (LQFP144)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H789ZWT
+	bool "GD32H789ZWT (LQFP144)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_Z
+
+config ARCH_CHIP_GD32H789VIT
+	bool "GD32H789VIT (LQFP100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H789VPT
+	bool "GD32H789VPT (LQFP100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H789VWT
+	bool "GD32H789VWT (LQFP100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_V
+
+config ARCH_CHIP_GD32H789VIJ
+	bool "GD32H789VIJ (BGA100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_I
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789VPJ
+	bool "GD32H789VPJ (BGA100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_P
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+config ARCH_CHIP_GD32H789VWJ
+	bool "GD32H789VWJ (BGA100)"
+	select GD32H7_GD32H789
+	select GD32H7_FLASH_CONFIG_W
+	select GD32H7_IO_CONFIG_V
+	select GD32H7_PACKAGE_BGA
+
+endchoice # GD32H7 Chip Selection
+
+# Chips (hidden).  Each one selects its line.
+
+config GD32H7_GD32H737
+	bool
+	select GD32H7_GD32H73X_75X
+	select GD32H7_HAVE_CAU
+	select GD32H7_HAVE_HAU
+	---help---
+		No GD32H737 datasheet was available when this port was written:
+		its peripheral set is taken as the GD32H757 one of the same
+		package, without CAN FD (GD32H73x_75x User Manual).
+
+config GD32H7_GD32H757
+	bool
+	select GD32H7_GD32H73X_75X
+	select GD32H7_HAVE_CAU
+	select GD32H7_HAVE_HAU
+	select GD32H7_HAVE_CANFD
+	select GD32H7_HAVE_SDRAM if !GD32H7_IO_CONFIG_V
+
+config GD32H7_GD32H759
+	bool
+	select GD32H7_GD32H73X_75X
+	select GD32H7_HAVE_CAU
+	select GD32H7_HAVE_HAU
+	select GD32H7_HAVE_CANFD
+	select GD32H7_HAVE_SDRAM
+	select GD32H7_HAVE_USBHS1
+	select GD32H7_HAVE_ENET1 if GD32H7_PACKAGE_BGA
+
+config GD32H7_GD32H75E
+	bool
+	select GD32H7_GD32H73X_75X
+	select GD32H7_HAVE_CANFD
+	select GD32H7_HAVE_ESC
+
+config GD32H7_GD32H779
+	bool
+	select GD32H7_GD32H77X_78X
+
+config GD32H7_GD32H789
+	bool
+	select GD32H7_GD32H77X_78X
+
+# Lines (hidden)
+
+config GD32H7_GD32H73X_75X
+	bool
+	select GD32H7_HAVE_LDO
+	select GD32H7_HAVE_TCM_WAITSTATE
+	---help---
+		GD32H73x/75x line: 600 MHz, FMC flash controller without wait
+		states, LDO and SMPS core supplies, 512 KB of RAM shared by ITCM,
+		DTCM and AXI SRAM.
+
+config GD32H7_GD32H77X_78X
+	bool
+	select GD32H7_HAVE_CANFD
+	select GD32H7_HAVE_CAU
+	select GD32H7_HAVE_HAU
+	select GD32H7_HAVE_SDRAM if !GD32H7_IO_CONFIG_V
+	select GD32H7_HAVE_USBHS1
+	select GD32H7_HAVE_ENET1 if !GD32H7_IO_CONFIG_V
+	select GD32H7_HAVE_GPIO_AFSEL2
+	---help---
+		GD32H77x/78x line: 600 MHz (H77x) or 700/750 MHz (H78x), NVMC
+		flash controller with wait states, SMPS or external core supply
+		only (no LDO), 5-bit alternate function numbers.
+
+# Flash size designator (hidden).  The meaning of a letter depends on the
+# line, see the comment at the top of this file.
+
+config GD32H7_FLASH_CONFIG_G
+	bool
+
+config GD32H7_FLASH_CONFIG_I
+	bool
+
+config GD32H7_FLASH_CONFIG_M
+	bool
+
+config GD32H7_FLASH_CONFIG_P
+	bool
+
+config GD32H7_FLASH_CONFIG_W
+	bool
+
+# Package (hidden)
+
+config GD32H7_IO_CONFIG_V
+	bool
+
+config GD32H7_IO_CONFIG_Z
+	bool
+
+config GD32H7_IO_CONFIG_I
+	bool
+
+config GD32H7_IO_CONFIG_Y
+	bool
+
+config GD32H7_PACKAGE_BGA
+	bool
+
+# Hardware features (hidden)
+
+config GD32H7_HAVE_LDO
+	bool
+
+config GD32H7_HAVE_TCM_WAITSTATE
+	bool
+
+config GD32H7_HAVE_GPIO_AFSEL2
+	bool
+
+config GD32H7_HAVE_CANFD
+	bool
+
+config GD32H7_HAVE_SDRAM
+	bool
+
+config GD32H7_HAVE_USBHS1
+	bool
+
+config GD32H7_HAVE_ENET1
+	bool
+
+config GD32H7_HAVE_ESC
+	bool
+
+config GD32H7_HAVE_CAU
+	bool
+
+config GD32H7_HAVE_HAU
+	bool
+
+menu "GD32H7 System Configuration"
+
+choice
+	prompt "Core supply configuration"
+	default GD32H7_PMU_RESET
+	---help---
+		How the VCORE domain is supplied.  This must match the board:
+		a wrong choice leaves the core without supply.  The GigaDevice
+		AN225 application note asks to switch to the bypass mode right
+		after reset, before the system clock is raised.
+
+config GD32H7_PMU_RESET
+	bool "Keep the reset configuration"
+	---help---
+		Do not touch the supply configuration (mode 0 of the user
+		manual: SMPS and LDO both enabled).  This is what the vendor
+		examples do.
+
+config GD32H7_PMU_LDO
+	bool "LDO"
+	depends on GD32H7_HAVE_LDO
+
+config GD32H7_PMU_SMPS
+	bool "SMPS"
+
+config GD32H7_PMU_BYPASS
+	bool "Bypass (external VCORE supply)"
+	---help---
+		SMPS and LDO disabled, VCORE supplied by an external regulator.
+
+endchoice # Core supply configuration
+
+choice
+	prompt "ITCM size taken from the shared RAM"
+	default GD32H7_ITCM_SHRRAM_64KB
+	depends on GD32H7_GD32H73X_75X
+	---help---
+		The GD32H73x/75x share 512 KB of RAM between the ITCM, the DTCM
+		and the AXI SRAM.  The split is set by the ITCM_SZ_SHRRAM and
+		DTCM_SZ_SHRRAM option bits (FMC_OBSTAT1); NuttX does not program
+		them.  This choice must match the option bytes of the chip: the
+		boot code checks it and stops if the chip has less RAM than
+		configured.  The factory value is 64 KB of ITCM and 128 KB of
+		DTCM.
+
+config GD32H7_ITCM_SHRRAM_0KB
+	bool "0 KB"
+
+config GD32H7_ITCM_SHRRAM_64KB
+	bool "64 KB"
+
+config GD32H7_ITCM_SHRRAM_128KB
+	bool "128 KB"
+
+config GD32H7_ITCM_SHRRAM_256KB
+	bool "256 KB"
+
+config GD32H7_ITCM_SHRRAM_512KB
+	bool "512 KB"
+
+endchoice # ITCM size taken from the shared RAM
+
+choice
+	prompt "DTCM size taken from the shared RAM"
+	default GD32H7_DTCM_SHRRAM_128KB
+	depends on GD32H7_GD32H73X_75X
+	---help---
+		See the ITCM choice.  ITCM + DTCM cannot be more than 512 KB.
+
+config GD32H7_DTCM_SHRRAM_0KB
+	bool "0 KB"
+
+config GD32H7_DTCM_SHRRAM_64KB
+	bool "64 KB"
+
+config GD32H7_DTCM_SHRRAM_128KB
+	bool "128 KB"
+
+config GD32H7_DTCM_SHRRAM_256KB
+	bool "256 KB"
+
+config GD32H7_DTCM_SHRRAM_512KB
+	bool "512 KB"
+
+endchoice # DTCM size taken from the shared RAM
+
+config GD32H7_DTCM_HEAP
+	bool "Add the DTCM to the heap"
+	default n
+	depends on ARMV7M_DTCM
+	---help---
+		Add the DTCM as a separate heap region (CONFIG_MM_REGIONS must
+		allow it).  Only the CPU and the MDMA (AHBS port) reach the
+		DTCM (user manual table 1-1): a DMA buffer allocated from this
+		region does not work with the DMA0/1, SDIO, ENET or USBHS
+		masters.
+
+config GD32H7_SRAM01_HEAP
+	bool "Add SRAM0 and SRAM1 to the heap"
+	default n
+	---help---
+		Add the 32 KB of SRAM0 and SRAM1 (0x30000000) as a heap region.
+		By default they are kept free for DMA buffers.
+
+config GD32H7_EXMC_SDRAM
+	bool "External SDRAM on the EXMC"
+	default n
+	depends on GD32H7_HAVE_SDRAM && ARM_MPU
+	---help---
+		Initialize the SDRAM device 0 of the EXMC during the boot and map
+		it at 0xc0000000, as normal write-through memory.  The board
+		gives the pins, the clock and the timings of the memory in
+		board.h (BOARD_SDRAM_*).
+
+config GD32H7_SDRAM_HEAP
+	bool "Add the SDRAM to the heap"
+	default y
+	depends on GD32H7_EXMC_SDRAM
+	---help---
+		Add the SDRAM as a separate heap region (CONFIG_MM_REGIONS must
+		allow it).  Without it the application uses the memory at
+		0xc0000000 by its address.
+
+endmenu # GD32H7 System Configuration
+
+menu "GD32H7 Peripheral Support"
+
+config GD32H7_USART0
+	bool "USART0"
+	default n
+	select USART0_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		USART0, clocked from APB2.  The pins are chosen by the board
+		(board.h).
+
+config GD32H7_USART1
+	bool "USART1"
+	default n
+	select USART1_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		USART1, clocked from APB1.
+
+config GD32H7_USART2
+	bool "USART2"
+	default n
+	select USART2_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		USART2, clocked from APB1.
+
+config GD32H7_UART3
+	bool "UART3"
+	default n
+	select UART3_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		UART3, clocked from APB1.
+
+config GD32H7_UART4
+	bool "UART4"
+	default n
+	select UART4_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		UART4, clocked from APB1.
+
+config GD32H7_USART5
+	bool "USART5"
+	default n
+	select USART5_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		USART5, clocked from APB2.
+
+config GD32H7_UART6
+	bool "UART6"
+	default n
+	select UART6_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		UART6, clocked from APB1.
+
+config GD32H7_UART7
+	bool "UART7"
+	default n
+	select UART7_SERIALDRIVER
+	select ARCH_HAVE_SERIAL_TERMIOS
+	---help---
+		UART7, clocked from APB1.
+
+config GD32H7_GPIO_IRQ
+	bool "GPIO interrupts (EXTI)"
+	default n
+	---help---
+		Interrupts on GPIO pins through the EXTI lines 0-15.  Lines 5-9
+		and 10-15 share one interrupt each.
+
+config GD32H7_USBHS0
+	bool "USBHS0"
+	default n
+	select USBHOST_HAVE_ASYNCH if USBHOST
+	---help---
+		USBHS0 on its embedded high-speed PHY, either as a USB host
+		(CONFIG_USBHOST, at full and low speed) or as a USB device
+		(CONFIG_USBDEV, at full speed), not both.  The board provides the
+		PLLUSBHS0 factors (board.h); in host mode also the VBUS switch
+		(gd32_usbhost_vbusdrive()), in device mode gd32_usbsuspend().
+
+config GD32H7_FWDGT
+	bool "Free watchdog (FWDGT)"
+	default n
+	select WATCHDOG
+	---help---
+		Free (independent) watchdog timer, clocked from the IRC32K.  It
+		keeps running in the low-power modes.
+
+config GD32H7_WWDGT
+	bool "Window watchdog (WWDGT)"
+	default n
+	select WATCHDOG
+	---help---
+		Window watchdog, clocked from APB3 (PCLK3).
+
+config GD32H7_RNG
+	bool "True random number generator (TRNG)"
+	default n
+	select ARCH_HAVE_RNG
+	---help---
+		Hardware TRNG in LFSR mode, clocked by CK48M from the internal
+		48 MHz RC oscillator, and registered as /dev/random.  Note that
+		its interrupt is shared with the hash accelerator (HAU).
+
+config GD32H7_CRC
+	bool "Hardware CRC unit"
+	default n
+	---help---
+		CRC-32 calculation unit, used with its reset polynomial and
+		initial value (CRC-32/MPEG-2).
+
+config GD32H7_CAU
+	bool "Cryptographic acceleration unit (CAU)"
+	default n
+	depends on GD32H7_HAVE_CAU && CRYPTO
+	---help---
+		AES-128/192/256 in ECB, CBC and CTR modes, by polling.  It
+		provides aes_cypher() (CONFIG_CRYPTO_AES) and, with
+		CONFIG_CRYPTO_CRYPTODEV_HARDWARE, the AES-CBC and AES-CTR
+		algorithms of /dev/crypto.
+
+config GD32H7_HAU
+	bool "Hash acceleration unit (HAU)"
+	default n
+	depends on GD32H7_HAVE_HAU && CRYPTO_CRYPTODEV_HARDWARE
+	---help---
+		MD5, SHA-1, SHA-224, SHA-256 and their HMAC for /dev/crypto,
+		by polling.  The HAU interrupt is shared with the TRNG; neither
+		driver uses it.  One message is hashed at a time: a request on
+		another session while a message is in progress fails with
+		EBUSY.
+
+config GD32H7_TIMER0
+	bool "TIMER0 (advanced)"
+	default n
+	select GD32H7_TIMER
+	---help---
+		Advanced timer: 16-bit counter, channels CH0..CH3 and multi mode
+		channels MCH0..MCH3, dead time, break inputs.  APB2 domain.
+
+config GD32H7_TIMER1
+	bool "TIMER1"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 32-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER2
+	bool "TIMER2"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 16-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER3
+	bool "TIMER3"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 16-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER4
+	bool "TIMER4"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 32-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER7
+	bool "TIMER7 (advanced)"
+	default n
+	select GD32H7_TIMER
+	---help---
+		Advanced timer, same as TIMER0.  APB2 domain.
+
+config GD32H7_TIMER
+	bool
+	default n
+
+config GD32H7_DMA
+	bool "DMA0, DMA1 and DMAMUX"
+	default n
+	select ARCH_DMA
+	---help---
+		Driver of the two 8-channel general DMA controllers and of the
+		DMAMUX that routes the peripheral requests to them.  Drivers take
+		a free channel with gd32_dma_channel_alloc().  The DMA reaches
+		neither the ITCM nor the DTCM.
+
+config GD32H7_ADC0
+	bool "ADC0"
+	default n
+	select GD32H7_ADC
+	---help---
+		ADC0: 14-bit converter, up to 72 MHz.  It shares its clock
+		setting and its interrupt with ADC1.
+
+config GD32H7_ADC1
+	bool "ADC1"
+	default n
+	select GD32H7_ADC
+	---help---
+		ADC1: 14-bit converter.  It runs on the clock of ADC0, which the
+		driver also enables.
+
+config GD32H7_ADC2
+	bool "ADC2"
+	default n
+	select GD32H7_ADC
+	---help---
+		ADC2: 12-bit converter, up to 80 MHz.
+
+config GD32H7_ADC
+	bool
+	default n
+	select ANALOG
+	select ADC
+
+config GD32H7_TRIGSEL
+	bool
+	default n
+
+config GD32H7_DAC0
+	bool "DAC0"
+	default n
+	select ANALOG
+	select DAC
+	---help---
+		DAC0: 12-bit converter with two outputs, OUT0 on PA4 and OUT1 on
+		PA5.  One device serves both outputs; the channel of each message
+		selects the output.
+
+config GD32H7_I2C0
+	bool "I2C0"
+	default n
+	select GD32H7_I2C
+	select I2C
+	---help---
+		I2C0 as an I2C master (struct i2c_master_s), clocked by CK_APB1.
+		The board selects the pins with GPIO_I2C0_SCL and GPIO_I2C0_SDA
+		in board.h.
+
+config GD32H7_I2C1
+	bool "I2C1"
+	default n
+	select GD32H7_I2C
+	select I2C
+	---help---
+		I2C1 as an I2C master (struct i2c_master_s), clocked by CK_APB1.
+		The board selects the pins with GPIO_I2C1_SCL and GPIO_I2C1_SDA
+		in board.h.
+
+config GD32H7_I2C2
+	bool "I2C2"
+	default n
+	select GD32H7_I2C
+	select I2C
+	---help---
+		I2C2 as an I2C master (struct i2c_master_s), clocked by CK_APB1.
+		The board selects the pins with GPIO_I2C2_SCL and GPIO_I2C2_SDA
+		in board.h.
+
+config GD32H7_I2C3
+	bool "I2C3"
+	default n
+	select GD32H7_I2C
+	select I2C
+	---help---
+		I2C3 as an I2C master (struct i2c_master_s), clocked by CK_APB1.
+		The board selects the pins with GPIO_I2C3_SCL and GPIO_I2C3_SDA
+		in board.h.
+
+config GD32H7_I2C
+	bool
+	default n
+
+config GD32H7_SPI0
+	bool "SPI0"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI0 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI0_SCK, GPIO_SPI0_MISO and
+		GPIO_SPI0_MOSI, provides gd32_spi0select() and gd32_spi0status(),
+		and may select the kernel clock with BOARD_SPI0_CLKSEL and
+		BOARD_SPI0_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SPI1
+	bool "SPI1"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI1 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI1_SCK, GPIO_SPI1_MISO and
+		GPIO_SPI1_MOSI, provides gd32_spi1select() and gd32_spi1status(),
+		and may select the kernel clock with BOARD_SPI1_CLKSEL and
+		BOARD_SPI1_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SPI2
+	bool "SPI2"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI2 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI2_SCK, GPIO_SPI2_MISO and
+		GPIO_SPI2_MOSI, provides gd32_spi2select() and gd32_spi2status(),
+		and may select the kernel clock with BOARD_SPI2_CLKSEL and
+		BOARD_SPI2_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SPI3
+	bool "SPI3"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI3 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI3_SCK, GPIO_SPI3_MISO and
+		GPIO_SPI3_MOSI, provides gd32_spi3select() and gd32_spi3status(),
+		and may select the kernel clock with BOARD_SPI3_CLKSEL and
+		BOARD_SPI3_FREQUENCY (default CK_APB2).
+
+config GD32H7_SPI4
+	bool "SPI4"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI4 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI4_SCK, GPIO_SPI4_MISO and
+		GPIO_SPI4_MOSI, provides gd32_spi4select() and gd32_spi4status(),
+		and may select the kernel clock with BOARD_SPI4_CLKSEL and
+		BOARD_SPI4_FREQUENCY (default CK_APB2).
+
+config GD32H7_SPI5
+	bool "SPI5"
+	default n
+	select GD32H7_SPI
+	select SPI
+	---help---
+		SPI5 as a full-duplex SPI master (struct spi_dev_s).
+		The board selects the pins with GPIO_SPI5_SCK, GPIO_SPI5_MISO and
+		GPIO_SPI5_MOSI, provides gd32_spi5select() and gd32_spi5status(),
+		and may select the kernel clock with BOARD_SPI5_CLKSEL and
+		BOARD_SPI5_FREQUENCY (default CK_APB2).
+
+config GD32H7_SPI
+	bool
+	default n
+
+config GD32H7_SPI_DMA
+	bool "Move SPI data by DMA"
+	default n
+	depends on GD32H7_SPI && GD32H7_DMA
+	---help---
+		Each enabled SPI reserves two DMA channels, one per direction.
+		An exchange of at least GD32H7_SPI_DMA_THRESHOLD frames whose
+		buffers the DMA can reach (not in ITCM or DTCM) is moved by DMA
+		and the caller sleeps until it ends; the other exchanges are
+		moved by polling.
+
+config GD32H7_SPI_DMA_THRESHOLD
+	int "Shortest exchange moved by DMA, in frames"
+	default 16
+	range 1 65535
+	depends on GD32H7_SPI_DMA
+
+config GD32H7_I2S0
+	bool "I2S0 (SPI0 in I2S mode)"
+	default n
+	depends on !GD32H7_SPI0 && GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_I2S
+	---help---
+		SPI0 as an I2S master transmitter (struct i2s_dev_s).  The board
+		selects the pins with GPIO_I2S0_CK, GPIO_I2S0_WS and GPIO_I2S0_SD,
+		and may select the kernel clock with BOARD_SPI0_CLKSEL and
+		BOARD_SPI0_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S1
+	bool "I2S1 (SPI1 in I2S mode)"
+	default n
+	depends on !GD32H7_SPI1 && GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_I2S
+	---help---
+		SPI1 as an I2S master transmitter (struct i2s_dev_s).  The board
+		selects the pins with GPIO_I2S1_CK, GPIO_I2S1_WS and GPIO_I2S1_SD,
+		and may select the kernel clock with BOARD_SPI1_CLKSEL and
+		BOARD_SPI1_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S2
+	bool "I2S2 (SPI2 in I2S mode)"
+	default n
+	depends on !GD32H7_SPI2 && GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_I2S
+	---help---
+		SPI2 as an I2S master transmitter (struct i2s_dev_s).  The board
+		selects the pins with GPIO_I2S2_CK, GPIO_I2S2_WS and GPIO_I2S2_SD,
+		and may select the kernel clock with BOARD_SPI2_CLKSEL and
+		BOARD_SPI2_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S5
+	bool "I2S5 (SPI5 in I2S mode)"
+	default n
+	depends on !GD32H7_SPI5 && GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_I2S
+	---help---
+		SPI5 as an I2S master transmitter (struct i2s_dev_s).  The board
+		selects the pins with GPIO_I2S5_CK, GPIO_I2S5_WS and GPIO_I2S5_SD,
+		and may select the kernel clock with BOARD_SPI5_CLKSEL and
+		BOARD_SPI5_FREQUENCY (default CK_APB2).
+
+config GD32H7_I2S
+	bool
+	default n
+	select I2S
+
+config GD32H7_I2S_MAXINFLIGHT
+	int "I2S transmit queue size"
+	default 16
+	range 2 64
+	depends on GD32H7_I2S
+	---help---
+		Number of audio buffers that can be queued for transmission on
+		each I2S at the same time.
+
+config GD32H7_OSPI0
+	bool "OSPI0 (quad or octal SPI NOR flash)"
+	default n
+	select GD32H7_OSPI
+	---help---
+		OSPI0 as a quad SPI controller (struct qspi_dev_s) for an
+		external NOR flash, e.g. with the GD25 MTD driver in QSPI mode
+		(CONFIG_GD25_QSPI): indirect mode by polling, and a read-only
+		memory-mapped mode at 0x90000000.  The OSPIM routes OSPI0 to its
+		port 0; the board selects the pins with GPIO_OSPI0_SCK,
+		GPIO_OSPI0_CSN and GPIO_OSPI0_IO0..3 in board.h.  Clocked by the
+		AHB clock.
+
+config GD32H7_OSPI
+	bool
+	default n
+
+config GD32H7_SDIO0
+	bool "SDIO0"
+	default n
+	depends on !GD32H7_GD32H75E && SCHED_HPWORK
+	select GD32H7_SDIO
+	---help---
+		SDIO0 as an SD/MMC host (struct sdio_dev_s) with a 4-bit bus.
+		The board selects the pins with GPIO_SDIO0_CK, GPIO_SDIO0_CMD and
+		GPIO_SDIO0_D0..3 in board.h.
+
+config GD32H7_SDIO1
+	bool "SDIO1"
+	default n
+	depends on SCHED_HPWORK
+	select GD32H7_SDIO
+	---help---
+		SDIO1 as an SD/MMC host (struct sdio_dev_s) with a 4-bit bus.
+		The board selects the pins with GPIO_SDIO1_CK, GPIO_SDIO1_CMD and
+		GPIO_SDIO1_D0..3 in board.h.
+
+config GD32H7_SDIO
+	bool
+	default n
+	select ARCH_HAVE_SDIO
+	select ARCH_HAVE_SDIO_PREFLIGHT
+	select SDIO_BLOCKSETUP if MMCSD_SDIO
+	select SDIO_DMA
+
+config GD32H7_TLI
+	bool "TFT LCD interface (TLI)"
+	default n
+	depends on GD32H7_EXMC_SDRAM
+	---help---
+		TFT LCD interface with one RGB565 layer and the framebuffer in the
+		SDRAM, as a NuttX framebuffer driver.  The board gives the pins,
+		the pixel clock and the timings of the panel in board.h
+		(BOARD_TLI_*).
+
+config GD32H7_CAN0
+	bool "CAN0"
+	default n
+	depends on NET_CAN && GD32H7_GD32H73X_75X
+	select GD32H7_CAN
+	select NET_CAN_HAVE_TX_DEADLINE
+	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
+	select NET_CAN_HAVE_ERRORS
+	---help---
+		CAN0 as a SocketCAN network interface (can0).  The board selects
+		the pins with GPIO_CAN0_RX and GPIO_CAN0_TX in board.h.
+
+config GD32H7_CAN1
+	bool "CAN1"
+	default n
+	depends on NET_CAN && GD32H7_GD32H73X_75X
+	select GD32H7_CAN
+	select NET_CAN_HAVE_TX_DEADLINE
+	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
+	select NET_CAN_HAVE_ERRORS
+	---help---
+		CAN1 as a SocketCAN network interface (can1).  The board selects
+		the pins with GPIO_CAN1_RX and GPIO_CAN1_TX in board.h.
+
+config GD32H7_CAN2
+	bool "CAN2"
+	default n
+	depends on NET_CAN && GD32H7_GD32H73X_75X
+	select GD32H7_CAN
+	select NET_CAN_HAVE_TX_DEADLINE
+	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
+	select NET_CAN_HAVE_ERRORS
+	---help---
+		CAN2 as a SocketCAN network interface (can2).  The board selects
+		the pins with GPIO_CAN2_RX and GPIO_CAN2_TX in board.h.
+
+config GD32H7_CAN
+	bool
+	default n
+	select SCHED_HPWORK
+	select SCHED_LPWORK
+
+endmenu # GD32H7 Peripheral Support
+
+menu "ADC Configuration"
+	depends on GD32H7_ADC
+
+config GD32H7_ADC_CLKDIV
+	int "ADC clock divider"
+	default 6
+	range 2 16
+	---help---
+		The ADC runs on the AHB clock divided by this even number (2, 4,
+		... 16).  With HCLK at 300 MHz the default gives 50 MHz.  ADC0
+		and ADC1 accept up to 72 MHz, ADC2 up to 80 MHz.
+
+choice
+	prompt "ADC resolution"
+	default GD32H7_ADC_RES_12BIT
+
+config GD32H7_ADC_RES_14BIT
+	bool "14 bits"
+	depends on !GD32H7_ADC2
+
+config GD32H7_ADC_RES_12BIT
+	bool "12 bits"
+
+config GD32H7_ADC_RES_10BIT
+	bool "10 bits"
+
+config GD32H7_ADC_RES_8BIT
+	bool "8 bits"
+
+config GD32H7_ADC_RES_6BIT
+	bool "6 bits"
+	depends on !GD32H7_ADC0 && !GD32H7_ADC1
+
+endchoice # ADC resolution
+
+config GD32H7_ADC_SAMPLETIME
+	int "ADC sample time"
+	default 240
+	range 0 638
+	---help---
+		Sample time of every conversion, in ADC clock cycles minus 3.5
+		(ADC0, ADC1) or minus 2.5 (ADC2).  The default, 240, gives 243.5
+		cycles (4.9 us at 50 MHz), enough for sources of high impedance.
+
+config GD32H7_ADC_TIMTRIG
+	bool "Convert on a timer trigger"
+	default n
+	select GD32H7_TRIGSEL
+	---help---
+		Start the conversions from the TRGO0 output of a basic timer,
+		routed through TRIGSEL, instead of the ANIOC_TRIGGER ioctl.  The
+		conversions run from open to close.  Without DMA every timer
+		period converts one channel of the sequence, so each channel is
+		sampled at GD32H7_ADC_TIMTRIG_RATE divided by the number of
+		channels; with GD32H7_ADC_DMA every period converts the whole
+		sequence.  All the enabled ADCs share the timer.
+
+if GD32H7_ADC_TIMTRIG
+
+choice
+	prompt "ADC trigger timer"
+	default GD32H7_ADC_TIMTRIG_TIMER5
+
+config GD32H7_ADC_TIMTRIG_TIMER5
+	bool "TIMER5"
+
+config GD32H7_ADC_TIMTRIG_TIMER6
+	bool "TIMER6"
+
+endchoice # ADC trigger timer
+
+config GD32H7_ADC_TIMTRIG_RATE
+	int "Conversions per second"
+	default 1000
+	range 1 200000
+	---help---
+		Rate of the trigger timer.  Without DMA, one conversion per
+		period: the interrupt handler must read each result before the
+		next one ends.  Otherwise the result is dropped and the sequence
+		restarts at its first channel.  On the GD32H759I-START (600 MHz
+		core, 50 MHz ADC clock) 50000 ran without overrun; 150000 overran.
+		With DMA the period must exceed the conversion time of the whole
+		sequence: 90000 ran without overrun with two channels (10.24 us
+		per sequence with the default sample time).
+
+endif # GD32H7_ADC_TIMTRIG
+
+config GD32H7_ADC_DMA
+	bool "Read the conversions with DMA"
+	default n
+	depends on GD32H7_DMA
+	---help---
+		Move every result to memory with a circular DMA channel instead
+		of reading it in the ADC interrupt.  Each trigger then converts
+		the whole channel sequence, and the results reach the upper half
+		in blocks of half the buffer.  With GD32H7_ADC_TIMTRIG each
+		channel is sampled at GD32H7_ADC_TIMTRIG_RATE.  With the software
+		trigger (ANIOC_TRIGGER) the results arrive only after
+		GD32H7_ADC_DMA_NSEQ triggers.
+
+config GD32H7_ADC_DMA_NSEQ
+	int "Sequences per half buffer"
+	default 16
+	range 1 256
+	depends on GD32H7_ADC_DMA
+	---help---
+		Number of complete channel sequences in each half of the DMA
+		buffer: the results of this many triggers reach the upper half at
+		once.  The buffer holds twice this number of sequences.
+
+endmenu # ADC Configuration
+
+menu "DAC Configuration"
+	depends on GD32H7_DAC0
+
+config GD32H7_DAC0_OUT0
+	bool "Enable DAC0 OUT0 (PA4)"
+	default y
+
+config GD32H7_DAC0_OUT1
+	bool "Enable DAC0 OUT1 (PA5)"
+	default y
+
+config GD32H7_DAC_OUTPUT_BUFFER
+	bool "Enable the output buffer"
+	default y
+	---help---
+		Drive the pins through the output buffer.  Without it the output
+		impedance is high and the pin needs a high impedance load.
+
+config GD32H7_DAC_TIMTRIG
+	bool "Update the outputs on a timer trigger"
+	default n
+	select GD32H7_TRIGSEL
+	---help---
+		Move the written values to the outputs on the TRGO0 output of a
+		basic timer, routed through TRIGSEL.  Each timer period outputs
+		one message of the FIFO, so write() is paced by the timer.  The
+		update interrupt of the timer feeds the next message.
+
+if GD32H7_DAC_TIMTRIG
+
+choice
+	prompt "DAC trigger timer"
+	default GD32H7_DAC_TIMTRIG_TIMER6
+
+config GD32H7_DAC_TIMTRIG_TIMER5
+	bool "TIMER5"
+
+config GD32H7_DAC_TIMTRIG_TIMER6
+	bool "TIMER6"
+
+endchoice # DAC trigger timer
+
+config GD32H7_DAC_TIMTRIG_RATE
+	int "Updates per second"
+	default 1000
+	range 1 200000
+
+choice
+	prompt "DAC wave generation"
+	default GD32H7_DAC_WAVE_NONE
+	---help---
+		The DAC can add a wave to the written value, one step per
+		trigger.  The sum saturates at full scale.
+
+config GD32H7_DAC_WAVE_NONE
+	bool "None"
+
+config GD32H7_DAC_WAVE_TRIANGLE
+	bool "Triangle"
+	---help---
+		A triangle from 0 up to 2^GD32H7_DAC_WAVE_BITS - 1 and back, one
+		step per trigger: the period is 2 * (2^bits - 1) triggers.
+
+config GD32H7_DAC_WAVE_NOISE
+	bool "Noise (LFSR)"
+	---help---
+		Pseudo random noise of GD32H7_DAC_WAVE_BITS bits.
+
+endchoice # DAC wave generation
+
+config GD32H7_DAC_WAVE_BITS
+	int "Wave amplitude in bits"
+	default 12
+	range 1 12
+	depends on !GD32H7_DAC_WAVE_NONE
+
+config GD32H7_DAC_DMA
+	bool "Play a buffer with DMA"
+	default n
+	depends on GD32H7_DMA
+	---help---
+		Add the DMA ioctl commands (ANIOC_DAC_DMABUFF_INIT,
+		ANIOC_DAC_DMA_START, ANIOC_DAC_DMA_STOP, ANIOC_DAC_DMA_GET_EVENT,
+		ANIOC_DAC_DMAHBUF_WRITE and ANIOC_DAC_INFO).  A circular DMA
+		channel writes one sample of a buffer on every trigger.  With
+		both outputs enabled the buffer interleaves them: OUT0, OUT1,
+		OUT0, ...  Do not write to the device while the DMA runs.
+
+config GD32H7_DAC_DMA_BUFSIZE
+	int "DMA buffer length in samples"
+	default 256
+	range 4 8192
+	depends on GD32H7_DAC_DMA
+	---help---
+		Length of the DMA buffer in 16-bit samples, counting both outputs
+		when both are enabled.  It must be even, and a multiple of 4 with
+		both outputs, so that each half holds whole samples.
+
+endif # GD32H7_DAC_TIMTRIG
+
+endmenu # DAC Configuration
+
+menu "I2C Configuration"
+	depends on GD32H7_I2C
+
+config GD32H7_I2C_TIMEOSEC
+	int "Transfer timeout, seconds"
+	default 0
+
+config GD32H7_I2C_TIMEOMS
+	int "Transfer timeout, milliseconds"
+	default 500
+
+config GD32H7_I2C_TIMEOTICKS
+	int "Transfer timeout, system ticks"
+	default 0
+	---help---
+		Overrides the seconds/milliseconds pair when non-zero.
+
+config GD32H7_I2C_DMA
+	bool "Move I2C data by DMA"
+	default n
+	depends on GD32H7_DMA && !I2C_POLLED
+	---help---
+		Each I2C instance reserves two DMA channels, one per direction.
+		A message of at least GD32H7_I2C_DMA_THRESHOLD bytes whose buffer
+		the DMA can reach (not in ITCM or DTCM) is moved by DMA, with no
+		interrupt per byte; the other messages are moved by the interrupt
+		handler.
+
+config GD32H7_I2C_DMA_THRESHOLD
+	int "Shortest message moved by DMA, in bytes"
+	default 16
+	range 1 65535
+	depends on GD32H7_I2C_DMA
+
+endmenu # I2C Configuration
+
+menu "SDIO Configuration"
+	depends on GD32H7_SDIO
+
+config GD32H7_SDIO_IDMA_BOUNCE_BUFFER
+	bool "IDMA bounce buffer"
+	default y
+	---help---
+		The SDIO moves every data block with its internal DMA, which
+		is used only with the AXI SRAM and, on SDIO1, with SRAM0/1.  With
+		this option a buffer in another memory (ITCM, DTCM or SDRAM), or
+		one that is not aligned to the data cache lines, is copied through
+		a buffer of the driver; without it such a transfer fails with
+		-EFAULT.
+
+config GD32H7_SDIO_IDMA_BOUNCE_BLOCKS
+	int "IDMA bounce buffer size in 512-byte blocks"
+	default 8
+	range 1 128
+	depends on GD32H7_SDIO_IDMA_BOUNCE_BUFFER
+	---help---
+		The driver reports this size as its longest request, so the MMC/SD
+		layer splits larger transfers: a bigger buffer lets it read and
+		write more blocks per command.  The buffer takes this many 512-byte
+		blocks of RAM for each SDIO.
+
+config GD32H7_SDIO0_WIDTH_D1_ONLY
+	bool "Use D0 only on SDIO0"
+	default n
+	depends on GD32H7_SDIO0
+
+config GD32H7_SDIO0_SD_HS_MODE
+	bool "SD high speed mode on SDIO0"
+	default n
+	depends on GD32H7_SDIO0
+	---help---
+		Report SDIO_CAPS_SD_HS_MODE, so that the MMC/SD driver switches
+		the card to the 50 MHz high speed mode.  board.h must provide
+		BOARD_SDIO_SDXFR_HS_CLKDIV.
+
+config GD32H7_SDIO0_PULLUP
+	bool "Internal pull-ups on SDIO0 CMD and D0-D3"
+	default n
+	depends on GD32H7_SDIO0
+
+config GD32H7_SDIO1_WIDTH_D1_ONLY
+	bool "Use D0 only on SDIO1"
+	default n
+	depends on GD32H7_SDIO1
+
+config GD32H7_SDIO1_SD_HS_MODE
+	bool "SD high speed mode on SDIO1"
+	default n
+	depends on GD32H7_SDIO1
+	---help---
+		Report SDIO_CAPS_SD_HS_MODE, so that the MMC/SD driver switches
+		the card to the 50 MHz high speed mode.  board.h must provide
+		BOARD_SDIO_SDXFR_HS_CLKDIV.  At 50 MHz the card needs short
+		traces to a socket: on flying wires it reports command CRC
+		errors.
+
+config GD32H7_SDIO1_PULLUP
+	bool "Internal pull-ups on SDIO1 CMD and D0-D3"
+	default n
+	depends on GD32H7_SDIO1
+
+endmenu # SDIO Configuration
+
+menu "TLI Configuration"
+	depends on GD32H7_TLI
+
+config GD32H7_TLI_FBBASE
+	hex "Framebuffer address"
+	default 0xc1c00000
+	---help---
+		Start address of the framebuffer in the SDRAM.  The heap ends
+		there, so the framebuffer goes at the end of the memory.  The
+		default leaves the last 4 MB of a 32 MB SDRAM.
+
+config GD32H7_TLI_DOUBLE_BUFFER
+	bool "Double buffer"
+	default y
+	---help---
+		Reserve two frames, one after the other.  The application draws
+		on the hidden one and shows it with the FBIOPAN_DISPLAY ioctl,
+		which takes effect at the vertical blanking.
+
+endmenu # TLI Configuration
+
+menu "OSPI Configuration"
+	depends on GD32H7_OSPI0
+
+config GD32H7_OSPI0_SIZE_LOG2
+	int "OSPI0 memory size (log2 of bytes)"
+	default 24
+	range 1 28
+	---help---
+		Size of the external memory as a power of two: 24 for 16 MiB
+		(GD25Q128), 25 for 32 MiB.  An indirect access past the end fails
+		with a transfer error, and the memory-mapped mode maps that many
+		bytes.  The memory-mapped window is 256 MB at most (28).
+
+config GD32H7_OSPI0_OCTAL
+	bool "Eight data lines on OSPI0"
+	default n
+	---help---
+		Drive IO4 to IO7 as well, for an octal SPI NOR flash such as the
+		GD25X512ME, at single transfer rate.  The board selects the pins
+		with GPIO_OSPI0_IO4..7 in board.h.
+
+config GD32H7_OSPI_MEMMAP_EXEC
+	bool "Execute code from the memory-mapped window"
+	default n
+	depends on ARM_MPU
+	---help---
+		Open the MPU region of the memory-mapped window without the
+		execute-never attribute, so that code linked in the external
+		flash runs in place (XIP).  Without it the window is data only.
+
+endmenu # OSPI Configuration
+
+menu "RTC Configuration"
+	depends on RTC
+
+choice
+	prompt "RTC clock source"
+	default GD32H7_RTC_LXTAL
+
+config GD32H7_RTC_LXTAL
+	bool "LXTAL (32.768 kHz crystal)"
+	---help---
+		External 32.768 kHz crystal on OSC32_IN/OSC32_OUT.
+
+config GD32H7_RTC_IRC32K
+	bool "IRC32K (32 kHz internal RC)"
+	---help---
+		Internal 32 kHz RC oscillator, for boards without the crystal.
+		Less accurate than the crystal.
+
+endchoice # RTC clock source
+
+endmenu # RTC Configuration
+
+menu "Timer Configuration"
+	depends on GD32H7_TIMER
+
+config GD32H7_PWM
+	bool
+	default n
+
+config GD32H7_TIMER0_PWM
+	bool "TIMER0 PWM"
+	default n
+	depends on GD32H7_TIMER0
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER0 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(0)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		Only CH0..CH3 are driven; the multi mode channels (MCH0..MCH3,
+		the complementary outputs) stay disabled.
+
+if GD32H7_TIMER0_PWM
+
+choice
+	prompt "TIMER0 PWM output mode"
+	default GD32H7_TIMER0_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER0_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER0_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER0 PWM output mode
+
+config GD32H7_TIMER0_CH0
+	bool "TIMER0 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER0_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER0_CH0OUT in board.h.
+
+config GD32H7_TIMER0_CH1
+	bool "TIMER0 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER0_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER0_CH1OUT in board.h.
+
+config GD32H7_TIMER0_CH2
+	bool "TIMER0 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER0_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER0_CH2OUT in board.h.
+
+config GD32H7_TIMER0_CH3
+	bool "TIMER0 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER0_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER0_CH3OUT in board.h.
+
+endif # GD32H7_TIMER0_PWM
+
+config GD32H7_TIMER1_PWM
+	bool "TIMER1 PWM"
+	default n
+	depends on GD32H7_TIMER1
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER1 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(1)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER1_PWM
+
+choice
+	prompt "TIMER1 PWM output mode"
+	default GD32H7_TIMER1_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER1_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER1_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER1 PWM output mode
+
+config GD32H7_TIMER1_CH0
+	bool "TIMER1 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER1_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER1_CH0OUT in board.h.
+
+config GD32H7_TIMER1_CH1
+	bool "TIMER1 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER1_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER1_CH1OUT in board.h.
+
+config GD32H7_TIMER1_CH2
+	bool "TIMER1 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER1_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER1_CH2OUT in board.h.
+
+config GD32H7_TIMER1_CH3
+	bool "TIMER1 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER1_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER1_CH3OUT in board.h.
+
+endif # GD32H7_TIMER1_PWM
+
+config GD32H7_TIMER2_PWM
+	bool "TIMER2 PWM"
+	default n
+	depends on GD32H7_TIMER2
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER2 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(2)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER2_PWM
+
+choice
+	prompt "TIMER2 PWM output mode"
+	default GD32H7_TIMER2_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER2_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER2_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER2 PWM output mode
+
+config GD32H7_TIMER2_CH0
+	bool "TIMER2 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER2_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER2_CH0OUT in board.h.
+
+config GD32H7_TIMER2_CH1
+	bool "TIMER2 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER2_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER2_CH1OUT in board.h.
+
+config GD32H7_TIMER2_CH2
+	bool "TIMER2 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER2_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER2_CH2OUT in board.h.
+
+config GD32H7_TIMER2_CH3
+	bool "TIMER2 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER2_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER2_CH3OUT in board.h.
+
+endif # GD32H7_TIMER2_PWM
+
+config GD32H7_TIMER3_PWM
+	bool "TIMER3 PWM"
+	default n
+	depends on GD32H7_TIMER3
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER3 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(3)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER3_PWM
+
+choice
+	prompt "TIMER3 PWM output mode"
+	default GD32H7_TIMER3_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER3_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER3_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER3 PWM output mode
+
+config GD32H7_TIMER3_CH0
+	bool "TIMER3 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER3_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER3_CH0OUT in board.h.
+
+config GD32H7_TIMER3_CH1
+	bool "TIMER3 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER3_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER3_CH1OUT in board.h.
+
+config GD32H7_TIMER3_CH2
+	bool "TIMER3 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER3_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER3_CH2OUT in board.h.
+
+config GD32H7_TIMER3_CH3
+	bool "TIMER3 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER3_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER3_CH3OUT in board.h.
+
+endif # GD32H7_TIMER3_PWM
+
+config GD32H7_TIMER4_PWM
+	bool "TIMER4 PWM"
+	default n
+	depends on GD32H7_TIMER4
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER4 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(4)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER4_PWM
+
+choice
+	prompt "TIMER4 PWM output mode"
+	default GD32H7_TIMER4_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER4_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER4_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER4 PWM output mode
+
+config GD32H7_TIMER4_CH0
+	bool "TIMER4 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER4_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER4_CH0OUT in board.h.
+
+config GD32H7_TIMER4_CH1
+	bool "TIMER4 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER4_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER4_CH1OUT in board.h.
+
+config GD32H7_TIMER4_CH2
+	bool "TIMER4 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER4_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER4_CH2OUT in board.h.
+
+config GD32H7_TIMER4_CH3
+	bool "TIMER4 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER4_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER4_CH3OUT in board.h.
+
+endif # GD32H7_TIMER4_PWM
+
+config GD32H7_TIMER7_PWM
+	bool "TIMER7 PWM"
+	default n
+	depends on GD32H7_TIMER7
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER7 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(7)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		Only CH0..CH3 are driven; the multi mode channels (MCH0..MCH3,
+		the complementary outputs) stay disabled.
+
+if GD32H7_TIMER7_PWM
+
+choice
+	prompt "TIMER7 PWM output mode"
+	default GD32H7_TIMER7_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER7_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER7_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER7 PWM output mode
+
+config GD32H7_TIMER7_CH0
+	bool "TIMER7 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER7_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER7_CH0OUT in board.h.
+
+config GD32H7_TIMER7_CH1
+	bool "TIMER7 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER7_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER7_CH1OUT in board.h.
+
+config GD32H7_TIMER7_CH2
+	bool "TIMER7 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER7_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER7_CH2OUT in board.h.
+
+config GD32H7_TIMER7_CH3
+	bool "TIMER7 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER7_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER7_CH3OUT in board.h.
+
+endif # GD32H7_TIMER7_PWM
+
+config GD32H7_TIMER0_QE
+	bool "TIMER0 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER0 && SENSORS_QENCODER && !GD32H7_TIMER0_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER0_CH0 and TIMER0_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER0_QE_CH0IN and GPIO_TIMER0_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+config GD32H7_TIMER1_QE
+	bool "TIMER1 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER1 && SENSORS_QENCODER && !GD32H7_TIMER1_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER1_CH0 and TIMER1_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER1_QE_CH0IN and GPIO_TIMER1_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The counter is 32-bit.
+
+config GD32H7_TIMER2_QE
+	bool "TIMER2 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER2 && SENSORS_QENCODER && !GD32H7_TIMER2_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER2_CH0 and TIMER2_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER2_QE_CH0IN and GPIO_TIMER2_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+config GD32H7_TIMER3_QE
+	bool "TIMER3 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER3 && SENSORS_QENCODER && !GD32H7_TIMER3_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER3_CH0 and TIMER3_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER3_QE_CH0IN and GPIO_TIMER3_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+config GD32H7_TIMER4_QE
+	bool "TIMER4 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER4 && SENSORS_QENCODER && !GD32H7_TIMER4_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER4_CH0 and TIMER4_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER4_QE_CH0IN and GPIO_TIMER4_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The counter is 32-bit.
+
+config GD32H7_TIMER7_QE
+	bool "TIMER7 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER7 && SENSORS_QENCODER && !GD32H7_TIMER7_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER7_CH0 and TIMER7_CH1, on both
+		edges of both inputs.  The board selects the pins with
+		GPIO_TIMER7_QE_CH0IN and GPIO_TIMER7_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+config GD32H7_QENCODER
+	bool
+	default n
+
+config GD32H7_QENCODER_FILTER
+	int "Quadrature encoder input filter (CHxCAPFLT)"
+	default 0
+	range 0 15
+	depends on GD32H7_QENCODER
+	---help---
+		Digital filter of the two encoder inputs, the CHxCAPFLT value of
+		the GD32H73x_75x User Manual: 0 disables it, higher values need
+		more stable samples of a longer clock before an edge is taken.
+
+endmenu # Timer Configuration
+
+menu "Watchdog Configuration"
+	depends on GD32H7_FWDGT || GD32H7_WWDGT
+
+config GD32H7_FWDGT_DEFTIMOUT
+	int "FWDGT default timeout (ms)"
+	default 32760
+	depends on GD32H7_FWDGT
+	---help---
+		Clocked from the IRC32K; the longest timeout is about 32760 ms.
+
+config GD32H7_WWDGT_DEFTIMOUT
+	int "WWDGT default timeout (ms)"
+	default 13
+	depends on GD32H7_WWDGT
+	---help---
+		Clocked from APB3 (150 MHz with the board's 600 MHz clock); the
+		longest timeout is about 13.9 ms.
+
+endmenu # Watchdog Configuration
+
+menu "U(S)ART Configuration"
+	depends on GD32H7_USART0 || GD32H7_USART1 || GD32H7_USART2 || GD32H7_UART3 || \
+		   GD32H7_UART4 || GD32H7_USART5 || GD32H7_UART6 || GD32H7_UART7
+
+config USART0_RS485
+	bool "RS485 on USART0"
+	default n
+	depends on GD32H7_USART0 && !USART0_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of USART0: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_USART0_DE in board.h.
+
+config USART0_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on USART0_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config USART1_RS485
+	bool "RS485 on USART1"
+	default n
+	depends on GD32H7_USART1 && !USART1_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of USART1: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_USART1_DE in board.h.
+
+config USART1_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on USART1_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config USART2_RS485
+	bool "RS485 on USART2"
+	default n
+	depends on GD32H7_USART2 && !USART2_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of USART2: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_USART2_DE in board.h.
+
+config USART2_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on USART2_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config UART3_RS485
+	bool "RS485 on UART3"
+	default n
+	depends on GD32H7_UART3 && !UART3_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of UART3: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_UART3_DE in board.h.
+
+config UART3_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on UART3_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config UART4_RS485
+	bool "RS485 on UART4"
+	default n
+	depends on GD32H7_UART4 && !UART4_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of UART4: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_UART4_DE in board.h.
+
+config UART4_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on UART4_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config USART5_RS485
+	bool "RS485 on USART5"
+	default n
+	depends on GD32H7_USART5 && !USART5_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of USART5: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_USART5_DE in board.h.
+
+config USART5_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on USART5_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config UART6_RS485
+	bool "RS485 on UART6"
+	default n
+	depends on GD32H7_UART6 && !UART6_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of UART6: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_UART6_DE in board.h.
+
+config UART6_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on UART6_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config UART7_RS485
+	bool "RS485 on UART7"
+	default n
+	depends on GD32H7_UART7 && !UART7_IFLOWCONTROL
+	---help---
+		Drive the DE (driver enable) input of an RS485 transceiver from
+		the RTS pin of UART7: the hardware asserts DE before the start
+		bit and releases it after the last stop bit.  The board defines
+		the pin as GPIO_UART7_DE in board.h.
+
+config UART7_RS485_DIR_POLARITY
+	int "DE polarity while transmitting"
+	default 1
+	range 0 1
+	depends on UART7_RS485
+	---help---
+		Level of the DE pin while the transmitter drives the bus: 1 for
+		active high (MAX485 DE/RE), 0 for active low.
+
+config GD32H7_RS485_DE_ASSERT
+	int "DE assertion time (1/16 bit)"
+	default 16
+	range 0 31
+	depends on USART0_RS485 || USART1_RS485 || USART2_RS485 || UART3_RS485 || \
+		   UART4_RS485 || USART5_RS485 || UART6_RS485 || UART7_RS485
+	---help---
+		Time between the assertion of DE and the start bit, in 1/16 of a
+		bit (USART_CTL0 bits 25:21).  It gives the transceiver time to
+		enable its driver.
+
+config GD32H7_RS485_DE_DEASSERT
+	int "DE de-assertion time (1/16 bit)"
+	default 16
+	range 0 31
+	depends on USART0_RS485 || USART1_RS485 || USART2_RS485 || UART3_RS485 || \
+		   UART4_RS485 || USART5_RS485 || UART6_RS485 || UART7_RS485
+	---help---
+		Time between the end of the last stop bit and the release of DE,
+		in 1/16 of a bit (USART_CTL0 bits 20:16).
+
+config GD32H7_SERIAL_RXDMA_BUFFER_SIZE
+	int "Rx DMA buffer size"
+	default 256
+	range 32 4096
+	depends on SERIAL_RXDMA
+	---help---
+		Size of the circular buffer that the DMA fills for each port with
+		Rx DMA (USARTn_RXDMA, UARTn_RXDMA).  It is rounded up to a multiple
+		of the data cache line (32 bytes).  The driver drains it at half
+		and full buffer and when the line goes idle, so it must hold the
+		bytes received in the longest interrupt latency of the system.
+
+endmenu # U(S)ART Configuration
+
+menu "CAN Configuration"
+	depends on GD32H7_CAN
+
+choice
+	prompt "CAN clock source"
+	default GD32H7_CAN_CLKSRC_APB2
+	---help---
+		Clock of the CAN protocol controllers (RCU_CFG1 CANxSEL), from
+		which the bit time quanta are made.  The configured bit rates
+		must be whole divisions of it.
+
+		The transmitter delay compensation of CAN FD counts this clock
+		in 6 bits (delay plus offset up to 63 periods), so with the
+		300 MHz APB2 it cannot compensate the loop delay of a CAN FD
+		transceiver at data bit rates above about 4 Mbit/s.  APB2 / 2
+		(150 MHz) compensates delays up to about 250 ns and is the
+		choice for 5 Mbit/s, but 800 kbit/s and 4 Mbit/s are no whole
+		division of it.
+
+config GD32H7_CAN_CLKSRC_APB2
+	bool "APB2 clock (CK_APB2)"
+
+config GD32H7_CAN_CLKSRC_APB2DIV2
+	bool "APB2 clock / 2 (CK_APB2 / 2)"
+
+config GD32H7_CAN_CLKSRC_HXTAL
+	bool "External crystal (CK_HXTAL)"
+
+endchoice # CAN clock source
+
+config GD32H7_CAN_TXMB
+	int "Number of TX mailboxes"
+	default 3 if NET_CAN_CANFD
+	default 8
+	range 1 31
+	---help---
+		Mailboxes used for transmission.  RXMB + TXMB is at most 32
+		with classical CAN and at most 7 with CAN FD (64-byte
+		mailboxes).
+
+config GD32H7_CAN_RXMB
+	int "Number of RX mailboxes"
+	default 4 if NET_CAN_CANFD
+	default 16
+	range 1 31
+	---help---
+		Mailboxes used for reception, filled as a queue.  RXMB + TXMB is
+		at most 32 with classical CAN and at most 7 with CAN FD (64-byte
+		mailboxes).
+
+config GD32H7_CAN_LOOPBACK
+	bool "Loopback and silent mode"
+	default n
+	---help---
+		Put the controllers in loopback and silent mode (CAN_CTL1
+		LSCMOD): the transmitted frames come back to the receiver and
+		nothing goes out on the CANx_TX pin.  For tests without a
+		transceiver or a bus.
+
+menu "CAN0 Configuration"
+	depends on GD32H7_CAN0
+
+config GD32H7_CAN0_BITRATE
+	int "CAN bitrate"
+	default 125000
+	---help---
+		Bit rate of classical CAN, or of the arbitration phase of CAN
+		FD, in bit/s.
+
+config GD32H7_CAN0_SAMPLEP
+	int "CAN sample point"
+	default 87
+	range 50 95
+	---help---
+		Sample point of classical CAN, or of the arbitration phase of CAN
+		FD, in percent of the bit time.  With CAN FD all the nodes must
+		use the same arbitration phase sample point: the switch to the
+		data bit rate happens there, and a node that switches at another
+		point misses data bits.  87 is near the 87.5 % that CANopen and
+		most adapters use.
+
+config GD32H7_CAN0_DATA_BITRATE
+	int "CAN FD data phase bitrate"
+	default 1000000
+	depends on NET_CAN_CANFD
+
+config GD32H7_CAN0_DATA_SAMPLEP
+	int "CAN FD data phase sample point"
+	default 80
+	range 50 95
+	depends on NET_CAN_CANFD
+
+endmenu # CAN0 Configuration
+
+menu "CAN1 Configuration"
+	depends on GD32H7_CAN1
+
+config GD32H7_CAN1_BITRATE
+	int "CAN bitrate"
+	default 125000
+	---help---
+		Bit rate of classical CAN, or of the arbitration phase of CAN
+		FD, in bit/s.
+
+config GD32H7_CAN1_SAMPLEP
+	int "CAN sample point"
+	default 87
+	range 50 95
+	---help---
+		Sample point of classical CAN, or of the arbitration phase of CAN
+		FD, in percent of the bit time.  With CAN FD all the nodes must
+		use the same arbitration phase sample point: the switch to the
+		data bit rate happens there, and a node that switches at another
+		point misses data bits.  87 is near the 87.5 % that CANopen and
+		most adapters use.
+
+config GD32H7_CAN1_DATA_BITRATE
+	int "CAN FD data phase bitrate"
+	default 1000000
+	depends on NET_CAN_CANFD
+
+config GD32H7_CAN1_DATA_SAMPLEP
+	int "CAN FD data phase sample point"
+	default 80
+	range 50 95
+	depends on NET_CAN_CANFD
+
+endmenu # CAN1 Configuration
+
+menu "CAN2 Configuration"
+	depends on GD32H7_CAN2
+
+config GD32H7_CAN2_BITRATE
+	int "CAN bitrate"
+	default 125000
+	---help---
+		Bit rate of classical CAN, or of the arbitration phase of CAN
+		FD, in bit/s.
+
+config GD32H7_CAN2_SAMPLEP
+	int "CAN sample point"
+	default 87
+	range 50 95
+	---help---
+		Sample point of classical CAN, or of the arbitration phase of CAN
+		FD, in percent of the bit time.  With CAN FD all the nodes must
+		use the same arbitration phase sample point: the switch to the
+		data bit rate happens there, and a node that switches at another
+		point misses data bits.  87 is near the 87.5 % that CANopen and
+		most adapters use.
+
+config GD32H7_CAN2_DATA_BITRATE
+	int "CAN FD data phase bitrate"
+	default 1000000
+	depends on NET_CAN_CANFD
+
+config GD32H7_CAN2_DATA_SAMPLEP
+	int "CAN FD data phase sample point"
+	default 80
+	range 50 95
+	depends on NET_CAN_CANFD
+
+endmenu # CAN2 Configuration
+
+endmenu # CAN Configuration
+
+menu "USBHS Device Configuration"
+	depends on GD32H7_USBHS0 && USBDEV
+
+comment "The USBHS0 FIFO RAM is 1024 words: Rx + Tx0..Tx7 must fit"
+
+config GD32H7_USBDEV_RXFIFO_SIZE
+	int "Rx FIFO size"
+	default 512
+	range 16 1024
+	---help---
+		Size of the Rx FIFO, shared by all OUT endpoints, in 32-bit
+		words.
+
+config GD32H7_USBDEV_EP0_TXFIFO_SIZE
+	int "EP0 Tx FIFO size"
+	default 128
+	range 16 140
+	---help---
+		Size of the Tx FIFO of IN endpoint 0, in 32-bit words.
+
+config GD32H7_USBDEV_EP1_TXFIFO_SIZE
+	int "EP1 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 1, in 32-bit words.
+
+config GD32H7_USBDEV_EP2_TXFIFO_SIZE
+	int "EP2 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 2, in 32-bit words.
+
+config GD32H7_USBDEV_EP3_TXFIFO_SIZE
+	int "EP3 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 3, in 32-bit words.
+
+config GD32H7_USBDEV_EP4_TXFIFO_SIZE
+	int "EP4 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 4, in 32-bit words.
+
+config GD32H7_USBDEV_EP5_TXFIFO_SIZE
+	int "EP5 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 5, in 32-bit words.
+
+config GD32H7_USBDEV_EP6_TXFIFO_SIZE
+	int "EP6 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 6, in 32-bit words.
+
+config GD32H7_USBDEV_EP7_TXFIFO_SIZE
+	int "EP7 Tx FIFO size"
+	default 48
+	range 16 1024
+	---help---
+		Size of the Tx FIFO of IN endpoint 7, in 32-bit words.
+
+config GD32H7_USBDEV_REGDEBUG
+	bool "Register-level USB device debug"
+	default n
+	depends on DEBUG_USB_INFO
+	---help---
+		Output detailed register-level USB device debug information.
+
+endmenu # USBHS Device Configuration
+
+menu "USBHS Host Configuration"
+	depends on GD32H7_USBHS0 && USBHOST
+
+config GD32H7_USBHS_RXFIFO_SIZE
+	int "Rx FIFO size"
+	default 512
+	---help---
+		Size of the Rx FIFO in 32-bit words.  The Rx, non-periodic Tx
+		and periodic Tx FIFOs share 1024 words of FIFO RAM.
+
+config GD32H7_USBHS_NPTXFIFO_SIZE
+	int "Non-periodic Tx FIFO size"
+	default 256
+	---help---
+		Size of the non-periodic Tx FIFO in 32-bit words.
+
+config GD32H7_USBHS_PTXFIFO_SIZE
+	int "Periodic Tx FIFO size"
+	default 256
+	---help---
+		Size of the periodic Tx FIFO in 32-bit words.
+
+config GD32H7_USBHS_DESCSIZE
+	int "Descriptor size"
+	default 128
+	---help---
+		Maximum size of a descriptor that the host stores.
+
+config GD32H7_USBHS_SOFINTR
+	bool "Enable SOF interrupts"
+	default n
+	---help---
+		Enable the start-of-frame interrupt.
+
+config GD32H7_USBHOST_REGDEBUG
+	bool "Register-level USB host debug"
+	default n
+	depends on DEBUG_USB_INFO
+	---help---
+		Output detailed register-level USB host debug information.
+
+config GD32H7_USBHOST_PKTDUMP
+	bool "Packet dump"
+	default n
+	depends on DEBUG_USB_INFO
+	---help---
+		Dump all incoming and outgoing USB packets.
+
+endmenu # USBHS Host Configuration

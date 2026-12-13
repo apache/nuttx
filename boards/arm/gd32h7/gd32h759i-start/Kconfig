@@ -1,0 +1,49 @@
+############################################################################
+# boards/arm/gd32h7/gd32h759i-start/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+if ARCH_BOARD_GD32H759I_START
+
+config GD32H759I_START_OSPI_MEMMAP
+	bool "OSPI flash in memory-mapped mode"
+	default n
+	depends on GD32H7_OSPI0 && MTD_GD25 && GD25_QSPI
+	---help---
+		Map the quad SPI NOR flash on OSPI0 read-only at 0x90000000
+		(memory-mapped mode, quad I/O read 0xeb) instead of registering
+		it as /dev/qspiflash: constant data stored in the flash can then
+		be read in place.
+
+config GD32H759I_START_OSPI_LOGO
+	bool "NuttX logo read from the memory-mapped OSPI flash"
+	default n
+	depends on GD32H759I_START_OSPI_MEMMAP && !RAW_BINARY
+	---help---
+		Add scripts/ospimmap.ld to ld.script: the NuttX logo, an ASCII
+		string in the .ospimmap section, is loaded at 0x90000000, in the
+		first 4 KiB sector of the OSPI flash.  The debug probe programs it
+		there, with a flash algorithm (FLM) for the GD25Q128E on OSPI0;
+		the image keeps no copy in the internal flash.  Once the flash is
+		mapped, the board takes the length of the logo and prints it,
+		both read in place.  A raw binary (nuttx.bin) would span from the
+		internal flash to 0x90000000: use the ELF or nuttx.hex.
+
+endif

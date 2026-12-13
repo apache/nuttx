@@ -80,6 +80,30 @@ int cdcmbim_initialize(int minor, FAR void **handle);
 #endif
 
 /****************************************************************************
+ * Name: cdcncm_uninitialize / cdcmbim_uninitialize
+ *
+ * Description:
+ *   Un-initialize the CDC_NCM/MBIM class driver: unregister it from the USB
+ *   device controller, unregister its network device and free it.
+ *
+ * Input Parameters:
+ *   classdev - The class object returned in handle by cdcncm_initialize()
+ *     or cdcmbim_initialize().
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#ifndef CONFIG_CDCNCM_COMPOSITE
+struct usbdevclass_driver_s;
+void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev);
+#  ifdef CONFIG_NET_CDCMBIM
+void cdcmbim_uninitialize(FAR struct usbdevclass_driver_s *classdev);
+#  endif
+#endif
+
+/****************************************************************************
  * Name: cdcncm_get_composite_devdesc / cdcmbim_get_composite_devdesc
  *
  * Description:

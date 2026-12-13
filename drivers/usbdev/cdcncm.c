@@ -2703,6 +2703,14 @@ static void cdcncm_unbind(FAR struct usbdevclass_driver_s *driver,
   cdcncm_resetconfig(self);
   up_mdelay(50);
 
+  /* Free the pre-allocated notify request */
+
+  if (self->notifyreq != NULL)
+    {
+      usbdev_freereq(self->epint, self->notifyreq);
+      self->notifyreq = NULL;
+    }
+
   /* Free the interrupt IN endpoint */
 
   if (self->epint)
@@ -3136,32 +3144,29 @@ static int cdcmbim_classobject(int minor,
 #endif
 
 /****************************************************************************
- * Name: cdcncm_uninitialize
+ * Name: cdcncm_teardown
  *
  * Description:
- *   Un-initialize the USB CDC/NCM class driver.  This function is used
- *   internally by the USB composite driver to uninitialize the CDC/NCM
- *   driver.  This same interface is available (with an untyped input
- *   parameter) when the CDC/NCM driver is used standalone.
- *
- * Input Parameters:
- *   There is one parameter, it differs in typing depending upon whether the
- *   CDC/NCM driver is an internal part of a composite device, or a
- *   standalone USB driver:
- *
- *     classdev - The class object returned by cdcncm_classobject()
- *
- * Returned Value:
- *   None
+ *   Common part of cdcncm_uninitialize() and cdcmbim_uninitialize(): stop
+ *   the USB side, unregister the network device and cancel the deferred
+ *   work, in this order, so that neither a USB event nor the network can
+ *   queue new work on a driver structure that is about to be freed.
  *
  ****************************************************************************/
 
-static void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev)
+static void cdcncm_teardown(FAR struct cdcncm_driver_s *self)
 {
-  FAR struct cdcncm_driver_s *self = (FAR struct cdcncm_driver_s *)classdev;
   int ret;
 
-  /* Un-register the CDC/NCM netdev device */
+#ifndef CONFIG_CDCNCM_COMPOSITE
+  /* Unbind from the USB device controller, as the composite driver does
+   * before it un-initializes its classes.
+   */
+
+  usbdev_unregister(&self->usbdev);
+#endif
+
+  /* Un-register the netdev device */
 
   ret = netdev_lower_unregister(&self->dev);
   if (ret < 0)
@@ -3169,9 +3174,36 @@ static void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev)
       nerr("ERROR: netdev_lower_unregister failed. ret: %d\n", ret);
     }
 
-#ifndef CONFIG_CDCNCM_COMPOSITE
-  usbdev_unregister(&self->usbdev);
-#endif
+  /* Cancel the deferred work that may still reference the driver */
+
+  work_cancel_sync(ETHWORK, &self->irqwork);
+  work_cancel_sync(ETHWORK, &self->notifywork);
+  work_cancel_sync(ETHWORK, &self->carrierwork);
+  work_cancel_sync(ETHWORK, &self->delaywork);
+}
+
+/****************************************************************************
+ * Name: cdcncm_uninitialize
+ *
+ * Description:
+ *   Un-initialize the USB CDC/NCM class driver.  The USB composite driver
+ *   calls it when the CDC/NCM driver is part of a composite device; the
+ *   board calls it with the handle from cdcncm_initialize() when the
+ *   driver is standalone.
+ *
+ * Input Parameters:
+ *   classdev - The class object returned by cdcncm_classobject()
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev)
+{
+  FAR struct cdcncm_driver_s *self = (FAR struct cdcncm_driver_s *)classdev;
+
+  cdcncm_teardown(self);
 
   /* And free the driver structure */
 
@@ -3182,17 +3214,13 @@ static void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev)
  * Name: cdcmbim_uninitialize
  *
  * Description:
- *   Un-initialize the USB CDC/MBIM class driver.  This function is used
- *   internally by the USB composite driver to uninitialize the CDC/MBIM
- *   driver.  This same interface is available (with an untyped input
- *   parameter) when the CDC/MBIM driver is used standalone.
+ *   Un-initialize the USB CDC/MBIM class driver.  The USB composite driver
+ *   calls it when the CDC/MBIM driver is part of a composite device; the
+ *   board calls it with the handle from cdcmbim_initialize() when the
+ *   driver is standalone.
  *
  * Input Parameters:
- *   There is one parameter, it differs in typing depending upon whether the
- *   CDC/MBIM driver is an internal part of a composite device, or a
- *   standalone USB driver:
- *
- *     classdev - The class object returned by cdcmbim_classobject()
+ *   classdev - The class object returned by cdcmbim_classobject()
  *
  * Returned Value:
  *   None
@@ -3200,23 +3228,12 @@ static void cdcncm_uninitialize(FAR struct usbdevclass_driver_s *classdev)
  ****************************************************************************/
 
 #ifdef CONFIG_NET_CDCMBIM
-static void cdcmbim_uninitialize(FAR struct usbdevclass_driver_s *classdev)
+void cdcmbim_uninitialize(FAR struct usbdevclass_driver_s *classdev)
 {
   FAR struct cdcmbim_driver_s *self =
       (FAR struct cdcmbim_driver_s *)classdev;
-  int ret;
 
-  /* Un-register the CDC/MBIM netdev device */
-
-  ret = netdev_lower_unregister(&self->ncmdriver.dev);
-  if (ret < 0)
-    {
-      nerr("ERROR: netdev_lower_unregister failed. ret: %d\n", ret);
-    }
-
-#  ifndef CONFIG_CDCNCM_COMPOSITE
-  usbdev_unregister(&self->ncmdriver.usbdev);
-#  endif
+  cdcncm_teardown(&self->ncmdriver);
 
   /* And free the driver structure */
 
