@@ -36,6 +36,17 @@ config DEV_ZERO
 	bool "Enable /dev/zero"
 	default !DEFAULT_SMALL
 
+config DEV_ZERO_MMAP
+	bool "Enable mmap() of /dev/zero"
+	default !DEFAULT_SMALL
+	depends on DEV_ZERO && FS_FILEMAP && FS_ANONMAP
+	---help---
+		Let mmap() of /dev/zero give anonymous memory filled with zeros,
+		as a MAP_ANONYMOUS mapping does.  In a flat build without other
+		users of mmap(), this links the anonymous mapping and memalign()
+		(about 2.9 KB of code on Cortex-M).  Without it, mmap() of
+		/dev/zero fails with ENOSYS (unless FS_RAMMAP copies the file).
+
 config DEV_MEM
 	bool "Enable /dev/mem"
 	default n
