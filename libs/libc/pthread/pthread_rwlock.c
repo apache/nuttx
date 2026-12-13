@@ -29,23 +29,171 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
 #include <errno.h>
 #include <nuttx/debug.h>
 
 #include "pthread.h"
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* Every waiting writer gave its priority in this round */
+
+#define WR_PRIO_KNOWN(rw) ((rw)->wr_nreg == (rw)->num_writers)
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: pthread_rwlock_prio
+ *
+ * Description:
+ *   The scheduling priority of the calling thread, 0 if it is not known.
+ *
+ ****************************************************************************/
+
+int pthread_rwlock_prio(void)
+{
+  struct sched_param param;
+  int policy;
+
+  if (pthread_getschedparam(pthread_self(), &policy, &param) != 0)
+    {
+      return 0;
+    }
+
+  return param.sched_priority;
+}
+
+/****************************************************************************
+ * Name: pthread_rwlock_rdblocked
+ *
+ * Description:
+ *   Whether a reader must wait.  It must if a writer holds the lock.  With
+ *   waiting writers, it must unless its priority is higher than that of
+ *   each of them: a writer of higher or equal priority goes first (POSIX,
+ *   Thread Execution Scheduling).  While the highest priority of the
+ *   waiting writers is not known (a round after the writers of the highest
+ *   priority left), the reader waits.
+ *
+ *   The caller holds rwlock->lock.
+ *
+ ****************************************************************************/
+
+bool pthread_rwlock_rdblocked(FAR pthread_rwlock_t *rwlock)
+{
+  if (rwlock->writer != 0)
+    {
+      return true;
+    }
+
+  if (rwlock->num_writers == 0)
+    {
+      return false;
+    }
+
+  return !WR_PRIO_KNOWN(rwlock) ||
+         pthread_rwlock_prio() <= rwlock->wr_prio;
+}
+
+/****************************************************************************
+ * Name: pthread_rwlock_wrgive
+ *
+ * Description:
+ *   A waiting writer gives its priority, once in each round.  A new round
+ *   starts when the last writer of the highest priority leaves: the
+ *   others give theirs again when they wake up.  When the last of them
+ *   has given it, the readers that may enter now are woken up.
+ *
+ *   The caller holds rwlock->lock and counts in num_writers.
+ *
+ ****************************************************************************/
+
+void pthread_rwlock_wrgive(FAR struct pthread_rwlock_wr_s *wr)
+{
+  FAR pthread_rwlock_t *rwlock = wr->rwlock;
+  bool again = wr->given;
+
+  if (again && wr->gen == rwlock->wr_gen)
+    {
+      return;
+    }
+
+  wr->given = true;
+  wr->gen   = rwlock->wr_gen;
+
+  if (rwlock->wr_nreg == 0 || wr->prio > rwlock->wr_prio)
+    {
+      rwlock->wr_prio = wr->prio;
+      rwlock->wr_nmax = 1;
+    }
+  else if (wr->prio == rwlock->wr_prio)
+    {
+      rwlock->wr_nmax++;
+    }
+
+  rwlock->wr_nreg++;
+  if (again && WR_PRIO_KNOWN(rwlock))
+    {
+      pthread_cond_broadcast(&rwlock->cv);
+    }
+}
+
+/****************************************************************************
+ * Name: pthread_rwlock_wrleave
+ *
+ * Description:
+ *   A writer stops waiting: it took the lock ('took'), its wait ended
+ *   with an error, or it was canceled.  It leaves num_writers and its
+ *   priority.  When it was the last writer of the highest priority, a new
+ *   round starts.  Unless the writer took the lock (its unlock wakes
+ *   everyone up), the readers that may enter now and the writers that
+ *   must give their priority again are woken up.
+ *
+ *   The caller holds rwlock->lock.
+ *
+ ****************************************************************************/
+
+void pthread_rwlock_wrleave(FAR struct pthread_rwlock_wr_s *wr, bool took)
+{
+  FAR pthread_rwlock_t *rwlock = wr->rwlock;
+  bool round = false;
+
+  rwlock->num_writers--;
+  if (wr->given && wr->gen == rwlock->wr_gen)
+    {
+      rwlock->wr_nreg--;
+      if (wr->prio == rwlock->wr_prio && --rwlock->wr_nmax == 0)
+        {
+          rwlock->wr_gen++;
+          rwlock->wr_nreg = 0;
+          rwlock->wr_prio = 0;
+          round = true;
+        }
+    }
+
+  if (!took && (round || rwlock->num_writers == 0))
+    {
+      pthread_cond_broadcast(&rwlock->cv);
+    }
+}
 
 int pthread_rwlock_init(FAR pthread_rwlock_t *lock,
                         FAR const pthread_rwlockattr_t *attr)
 {
   int err;
 
-  lock->num_readers       = 0;
-  lock->num_writers       = 0;
-  lock->write_in_progress = false;
+  lock->num_readers = 0;
+  lock->writer      = 0;
+  lock->num_writers = 0;
+  lock->wr_nreg     = 0;
+  lock->wr_nmax     = 0;
+  lock->wr_prio     = 0;
+  lock->wr_gen      = 0;
 
   err = pthread_cond_init(&lock->cv, NULL);
   if (err != 0)
@@ -99,7 +247,13 @@ int pthread_rwlock_unlock(FAR pthread_rwlock_t *rw_lock)
       return err;
     }
 
-  if (rw_lock->num_readers > 0)
+  if (rw_lock->writer != 0)
+    {
+      rw_lock->writer = 0;
+
+      err = pthread_cond_broadcast(&rw_lock->cv);
+    }
+  else if (rw_lock->num_readers > 0)
     {
       rw_lock->num_readers--;
 
@@ -107,12 +261,6 @@ int pthread_rwlock_unlock(FAR pthread_rwlock_t *rw_lock)
         {
           err = pthread_cond_broadcast(&rw_lock->cv);
         }
-    }
-  else if (rw_lock->write_in_progress)
-    {
-      rw_lock->write_in_progress = false;
-
-      err = pthread_cond_broadcast(&rw_lock->cv);
     }
   else
     {

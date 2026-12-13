@@ -401,13 +401,23 @@ typedef struct pthread_rwlockattr_s pthread_rwlockattr_t;
 #  define __PTHREAD_RWLOCKATTR_T_DEFINED 1
 #endif
 
+/* A read-write lock.  The waiting writers give their priority (see
+ * libs/libc/pthread/pthread_rwlock.c): wr_prio is the highest one and
+ * wr_nmax the number of waiting writers with it, both of the round
+ * wr_gen, in which wr_nreg of the num_writers waiting writers gave it.
+ */
+
 struct pthread_rwlock_s
 {
   pthread_mutex_t lock;
   pthread_cond_t  cv;
-  unsigned int num_readers;
-  unsigned int num_writers;
-  uint8_t write_in_progress;
+  unsigned int num_readers;  /* The readers that hold the lock */
+  pid_t writer;              /* The thread that holds it for writing, or 0 */
+  uint16_t num_writers;      /* The writers that wait */
+  uint16_t wr_nreg;
+  uint16_t wr_nmax;
+  uint8_t wr_prio;
+  uint8_t wr_gen;
 };
 
 #ifndef __PTHREAD_RWLOCK_T_DEFINED
@@ -417,7 +427,7 @@ typedef struct pthread_rwlock_s pthread_rwlock_t;
 
 #define PTHREAD_RWLOCK_INITIALIZER  {PTHREAD_MUTEX_INITIALIZER, \
                                      PTHREAD_COND_INITIALIZER, \
-                                     0, 0, 0}
+                                     0, 0, 0, 0, 0, 0, 0}
 
 #ifdef CONFIG_PTHREAD_SPINLOCKS
 /* This (non-standard) structure represents a pthread spinlock */
