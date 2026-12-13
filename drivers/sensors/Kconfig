@@ -1034,7 +1034,7 @@ endif # SENSORS_KXTJ9
 config SENSORS_L86_XXX
 	bool "Quectel L86-XXX GNSS support"
 	default n
-	depends on SERIAL && STANDARD_SERIAL && UORB && SENSORS_GNSS
+	depends on SERIAL && STANDARD_SERIAL && SENSORS_GNSS
 	---help---
 		Enable driver support for the L86-XXX series of GNSS modules.
 
@@ -1441,7 +1441,7 @@ config SENSORS_INA226
 config SENSORS_INA226_UORB
 	bool "INA226 UORB Interface"
 	default n
-	depends on SENSORS_INA226 && UORB
+	depends on SENSORS_INA226
 	---help---
 		Build the sensor framework version of this driver rather than
 		the character device one.  The part then publishes voltage,
@@ -2024,7 +2024,7 @@ config SENSORS_MAX31865
 config SENSORS_MAX31865_UORB
 	bool "MAX31865 UORB Interface"
 	default n
-	depends on SENSORS_MAX31865 && UORB
+	depends on SENSORS_MAX31865
 	---help---
 		Build the sensor framework version of this driver rather than
 		the character device one.  The RTDs appear as uORB temperature
@@ -2630,7 +2630,6 @@ config TMP112_I2C_FREQUENCY
 config SENSORS_TMP112_UORB
 	bool "TMP112 UORB Interface"
 	default n
-	depends on UORB
 	---help---
 		Build the sensor framework version of this driver rather than
 		the character device one.  The part then appears as a uORB
@@ -2668,7 +2667,7 @@ endif # SENSORS_TC74
 config SENSORS_QMI8658
 	bool "QST QMI8658 6-Axis IMU Sensor support"
 	default n
-	depends on I2C && UORB
+	depends on I2C
 	---help---
 		Enable driver support for the QST QMI8658 6-axis IMU sensor.
 
