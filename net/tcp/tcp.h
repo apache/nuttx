@@ -33,6 +33,7 @@
 
 #include <nuttx/clock.h>
 #include <nuttx/queue.h>
+#include <nuttx/atomic.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/mm/iob.h>
 #include <nuttx/mutex.h>
@@ -511,6 +512,13 @@ extern "C"
 #endif
 
 extern rmutex_t g_tcp_connections_lock;
+
+/* Connections that tcp_close_work() frees, and the semaphore posted when
+ * it has freed one.
+ */
+
+extern atomic_t g_tcp_nfreeing;
+extern sem_t g_tcp_freesem;
 
 /****************************************************************************
  * Inline Functions

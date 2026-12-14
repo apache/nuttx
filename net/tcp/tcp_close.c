@@ -53,6 +53,8 @@
 static void tcp_close_work(FAR void *param)
 {
   FAR struct tcp_conn_s *conn = (FAR struct tcp_conn_s *)param;
+  bool dofree;
+  int semcount;
 
   /* The close event handler queues this work before tcp_appsend() acts on
    * its result: a TCP_ABORT sets TCP_CLOSED only after the handler
@@ -62,14 +64,37 @@ static void tcp_close_work(FAR void *param)
    */
 
   conn_dev_lock(&conn->sconn, conn->dev);
+
+  /* Count a connection to be freed before it stops being reclaimable:
+   * tcp_alloc_conn() then waits for it when tcp_reclaim() finds nothing.
+   */
+
+  dofree = conn->crefs == 0 && conn->tcpstateflags == TCP_CLOSED;
+  if (dofree)
+    {
+      atomic_add(&g_tcp_nfreeing, 1);
+    }
+
   conn->flags &= ~TCP_CLOSE_ARRANGED;
-  if (conn->crefs == 0 && conn->tcpstateflags == TCP_CLOSED)
+
+  if (dofree)
     {
       /* Stop the network monitor for all sockets */
 
       tcp_stop_monitor(conn, TCP_TXCLOSE);
       conn_dev_unlock(&conn->sconn, conn->dev);
       tcp_free(conn);
+
+      /* Wake a tcp_alloc_conn() that waits for the connection */
+
+      atomic_sub(&g_tcp_nfreeing, 1);
+
+      nxsem_get_value(&g_tcp_freesem, &semcount);
+      if (semcount < 1)
+        {
+          nxsem_post(&g_tcp_freesem);
+        }
+
       return;
     }
 

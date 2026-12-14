@@ -80,6 +80,10 @@
 #  define CONFIG_NET_TCP_MAX_CONNS 0
 #endif
 
+/* Longest wait for one connection that tcp_close_work() frees */
+
+#define TCP_FREE_WAIT_MS 10
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -87,6 +91,11 @@
 /* The TCP connections rmutex */
 
 rmutex_t g_tcp_connections_lock = NXRMUTEX_INITIALIZER;
+
+/* Connections that tcp_close_work() frees: neither free nor reclaimable */
+
+atomic_t g_tcp_nfreeing;
+sem_t g_tcp_freesem = SEM_INITIALIZER(0);
 
 /****************************************************************************
  * Private Data
@@ -1021,6 +1030,22 @@ static FAR struct tcp_conn_s *tcp_alloc_conn(uint8_t domain,
        * list, or at least there should be enough space in the heap for
        * a new connection.
        */
+
+      tcp_conn_list_lock();
+      conn = mempool_allocate(&g_tcp_connections, 0);
+      tcp_conn_list_unlock();
+    }
+
+  /* A connection that tcp_close_work() frees can neither be reclaimed nor
+   * allocated until tcp_free() releases it: wait for it if no lock is
+   * held.
+   */
+
+  while (conn == NULL && dev == NULL &&
+         atomic_read(&g_tcp_nfreeing) > 0)
+    {
+      nxsem_tickwait_uninterruptible(&g_tcp_freesem,
+                                     MSEC2TICK(TCP_FREE_WAIT_MS));
 
       tcp_conn_list_lock();
       conn = mempool_allocate(&g_tcp_connections, 0);
