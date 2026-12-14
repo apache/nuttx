@@ -359,6 +359,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_mode_s *mode =
                          (FAR struct note_filter_mode_s *)arg;
+
           mode->type_mask = driver->filter.mode.type_mask;
 #ifdef CONFIG_SMP
           mode->cpuset = driver->filter.mode.cpuset;
@@ -370,6 +371,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_mode_s *mode =
                         (FAR struct note_filter_mode_s *)arg;
+
           driver->filter.mode.type_mask = mode->type_mask;
 #ifdef CONFIG_SMP
           driver->filter.mode.cpuset = mode->cpuset;
@@ -382,6 +384,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_syscall_s *filter =
                         (FAR struct note_filter_syscall_s *)arg;
+
           *filter = driver->filter.syscall_mask;
         }
         break;
@@ -390,6 +393,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_syscall_s *filter =
                         (FAR struct note_filter_syscall_s *)arg;
+
           driver->filter.syscall_mask = *filter;
         }
         break;
@@ -400,6 +404,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_irq_s *filter =
                         (FAR struct note_filter_irq_s *)arg;
+
           *filter = driver->filter.irq_mask;
         }
         break;
@@ -408,6 +413,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_irq_s *filter =
                         (FAR struct note_filter_irq_s *)arg;
+
           driver->filter.irq_mask = *filter;
         }
         break;
@@ -418,6 +424,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_tag_s *filter =
                         (FAR struct note_filter_tag_s *)arg;
+
           *filter = driver->filter.tag_mask;
         }
         break;
@@ -426,6 +433,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_tag_s *filter =
                         (FAR struct note_filter_tag_s *)arg;
+
           driver->filter.tag_mask = *filter;
         }
         break;
@@ -436,6 +444,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_level_s *level =
                         (FAR struct note_filter_level_s *)arg;
+
           level->level = driver->filter.level.level;
         }
         break;
@@ -444,6 +453,7 @@ static int note_driver_ioctl(FAR struct file *filep, int cmd,
         {
           FAR struct note_filter_level_s *level =
                         (FAR struct note_filter_level_s *)arg;
+
           driver->filter.level.level = level->level;
         }
         break;
