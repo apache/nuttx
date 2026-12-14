@@ -113,6 +113,7 @@ off_t host_lseek(int fd, off_t pos, off_t offset, int whence)
     {
       case SEEK_CUR:
         pos += offset;
+        break;
       case SEEK_SET:
         pos = offset;
         break;
@@ -198,7 +199,7 @@ int host_rmdir(FAR const char *pathname)
       return -ENOMEM;
     }
 
-  T32_Term_Remove(path_to_t32(pathname, buf));
+  ret = T32_Term_Remove(path_to_t32(pathname, buf));
   lib_put_tempbuffer(buf);
   return ret;
 }
