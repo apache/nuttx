@@ -1042,7 +1042,12 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
             {
               if (fnmatch(entry->pathpattern, relpath, 0) == 0)
                 {
-                  DEBUGASSERT(entry->ops->opendir != NULL);
+                  if (entry->ops->opendir == NULL)
+                    {
+                      ret = -ENOENT;
+                      break;
+                    }
+
                   ret = entry->ops->opendir(relpath, dir);
                   if (ret == OK)
                     {
