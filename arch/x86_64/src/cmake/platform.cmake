@@ -74,7 +74,8 @@ if(CONFIG_ARCH_MULTIBOOT1)
   add_custom_command(
     OUTPUT ${NUTTX_MB1}
     COMMAND
-      ${CMAKE_C_COMPILER} -m32 -no-pie -nostdlib -DNUTTX_BIN='"${NUTTX_BIN}"'
+      ${CMAKE_C_COMPILER} -m32 -no-pie -nostdlib -Wl,-m,elf_i386
+      -DNUTTX_BIN='"${NUTTX_BIN}"'
       -DNUTTX_REALMODE_BIN='"${NUTTX_REALMODE_BIN}"'
       ${NUTTX_DIR}/arch/x86_64/src/common/multiboot1.S -T
       ${NUTTX_DIR}/arch/x86_64/src/common/multiboot1.ld -o ${NUTTX_MB1}
