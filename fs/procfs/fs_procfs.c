@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <sys/statfs.h>
@@ -353,8 +354,8 @@ struct procfs_level0_s
 
   /* Our private data */
 
-  uint8_t lastlen;                       /* length of last reported static dir */
-  FAR const char *lastread;              /* Pointer to last static dir read */
+  uint8_t lastlen;                       /* Length of lastread */
+  char lastread[NAME_MAX + 1];           /* Name of the last entry reported */
   pid_t pid[1];                          /* Snapshot of all active task IDs */
 };
 
@@ -369,11 +370,11 @@ struct procfs_level1_s
 
   /* Our private data */
 
-  uint8_t lastlen;                   /* length of last reported static dir */
+  uint8_t lastlen;                   /* Length of lastread */
   uint8_t subdirlen;                 /* Length of the subdir search */
   uint16_t firstindex;               /* Index of 1st entry matching this subdir */
-  FAR const char *lastread;          /* Pointer to last static dir read */
-  FAR const char *prefix;            /* Subdir prefix for dynamic matching */
+  char lastread[NAME_MAX + 1];       /* Name of the last entry reported */
+  char prefix[1];                    /* Subdir prefix for dynamic matching */
 };
 
 /****************************************************************************
@@ -896,24 +897,69 @@ static int procfs_fstat(FAR const struct file *filep, FAR struct stat *buf)
  *
  ****************************************************************************/
 
-static FAR struct procfs_level1_s *procfs_alloc_level1(uint16_t firstindex,
-                                                       uint8_t subdirlen)
+static FAR struct procfs_level1_s *
+procfs_alloc_level1(uint16_t firstindex, FAR const char *subdir,
+                    uint8_t subdirlen)
 {
   FAR struct procfs_level1_s *level1;
 
+  /* The prefix is copied: a dynamic entry it came from may be removed
+   * while the directory is open.
+   */
+
   level1 = (FAR struct procfs_level1_s *)
-     fs_heap_zalloc(sizeof(struct procfs_level1_s));
+     fs_heap_zalloc(sizeof(struct procfs_level1_s) + subdirlen);
   if (level1)
     {
       level1->base.level = 1;
       level1->base.index = firstindex;
       level1->firstindex = firstindex;
       level1->subdirlen = subdirlen;
-      level1->lastread = "";
-      level1->lastlen = 0;
+      memcpy(level1->prefix, subdir, subdirlen);
     }
 
   return level1;
+}
+
+#ifdef CONFIG_FS_PROCFS_REGISTER
+/****************************************************************************
+ * Name: procfs_isdup
+ *
+ * Description:
+ *   Test whether the first path segment of name is the name reported last.
+ *   Entries sharing a directory are listed next to each other, so this
+ *   skips every entry of a directory but the first.
+ *
+ ****************************************************************************/
+
+static bool procfs_isdup(FAR const char *lastread, uint8_t lastlen,
+                         FAR const char *name)
+{
+  return lastlen > 0 && strncmp(name, lastread, lastlen) == 0 &&
+         name[lastlen] == '/';
+}
+#endif
+
+/****************************************************************************
+ * Name: procfs_setlast
+ *
+ * Description:
+ *   Remember the first path segment of name as the name reported last.  It
+ *   is copied, as the entry it comes from may be removed before the next
+ *   readdir().
+ *
+ * Returned Value:
+ *   The length of the segment.
+ *
+ ****************************************************************************/
+
+static uint8_t procfs_setlast(FAR char *lastread, FAR const char *name)
+{
+  size_t len = MIN(strcspn(name, "/"), NAME_MAX);
+
+  memcpy(lastread, name, len);
+  lastread[len] = '\0';
+  return len;
 }
 
 /****************************************************************************
@@ -987,7 +1033,7 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
 
       /* Initialize lastread entries */
 
-      level0->lastread = "";
+      level0->lastread[0] = '\0';
       level0->lastlen = 0;
       level0->base.procfsentry = NULL;
       level0->base.hash = hash;
@@ -1045,7 +1091,7 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
             {
               FAR struct procfs_level1_s *level1;
 
-              level1 = procfs_alloc_level1(x, len);
+              level1 = procfs_alloc_level1(x, relpath, len);
               if (!level1)
                 {
                   return -ENOMEM;
@@ -1095,14 +1141,14 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
                 {
                   FAR struct procfs_level1_s *level1;
 
-                  level1 = procfs_alloc_level1(g_procfs_entrycount, len);
+                  level1 = procfs_alloc_level1(g_procfs_entrycount, relpath,
+                                               len);
                   if (!level1)
                     {
                       ret = -ENOMEM;
                       break;
                     }
 
-                  level1->prefix = entry->pathpattern;
                   level1->base.hash = hash;
                   *dir = (FAR struct fs_dirent_s *)level1;
                   ret = OK;
@@ -1310,8 +1356,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
             {
               /* Report the next static entry */
 
-              level0->lastlen = strcspn(name, "/");
-              level0->lastread = name;
+              level0->lastlen = procfs_setlast(level0->lastread, name);
               strlcpy(entry->d_name, name, level0->lastlen + 1);
 
               /* If the entry is a directory type OR if the reported name is
@@ -1352,8 +1397,6 @@ static int procfs_readdir(FAR struct inode *mountpt,
               dq_for_every_entry(&g_procfs_dynentries, pentry,
                                  struct procfs_entry_s, node)
                 {
-                  size_t seglen;
-
                   if (index < priv->index)
                     {
                       index++;
@@ -1361,19 +1404,15 @@ static int procfs_readdir(FAR struct inode *mountpt,
                     }
 
                   name = pentry->pathpattern;
-                  seglen = strcspn(name, "/");
-
-                  if (level0->lastlen == seglen &&
-                      strncmp(name, level0->lastread, seglen) == 0)
+                  if (procfs_isdup(level0->lastread, level0->lastlen, name))
                     {
                       index++;
                       continue;
                     }
 
-                  level0->lastlen = seglen;
-                  level0->lastread = name;
-                  strlcpy(entry->d_name, name, seglen + 1);
-                  entry->d_type = name[seglen] == '/' ?
+                  level0->lastlen = procfs_setlast(level0->lastread, name);
+                  strlcpy(entry->d_name, name, level0->lastlen + 1);
+                  entry->d_type = name[level0->lastlen] == '/' ?
                       DTYPE_DIRECTORY : DTYPE_FILE;
                   priv->index = index + 1;
                   ret = OK;
@@ -1451,8 +1490,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
               continue;
             }
 
-          level1->lastlen  = len;
-          level1->lastread = name;
+          level1->lastlen = procfs_setlast(level1->lastread, name);
           strlcpy(entry->d_name, name, len + 1);
 
           if (name[len] == '/')
@@ -1485,10 +1523,9 @@ static int procfs_readdir(FAR struct inode *mountpt,
           dq_for_every_entry(&g_procfs_dynentries, pentry,
                              struct procfs_entry_s, node)
             {
-              if (level1->prefix != NULL &&
-                  (strncmp(pentry->pathpattern, level1->prefix,
-                           level1->subdirlen) != 0 ||
-                   pentry->pathpattern[level1->subdirlen] != '/'))
+              if (strncmp(pentry->pathpattern, level1->prefix,
+                          level1->subdirlen) != 0 ||
+                  pentry->pathpattern[level1->subdirlen] != '/')
                 {
                   index++;
                   continue;
@@ -1501,16 +1538,13 @@ static int procfs_readdir(FAR struct inode *mountpt,
                 }
 
               name = &pentry->pathpattern[level1->subdirlen + 1];
-
-              if (level1->lastlen &&
-                  strncmp(name, level1->lastread, level1->lastlen) == 0)
+              if (procfs_isdup(level1->lastread, level1->lastlen, name))
                 {
                   index++;
                   continue;
                 }
 
-              level1->lastlen = strcspn(name, "/");
-              level1->lastread = name;
+              level1->lastlen = procfs_setlast(level1->lastread, name);
               strlcpy(entry->d_name, name, level1->lastlen + 1);
               entry->d_type = name[level1->lastlen] == '/' ?
                   DTYPE_DIRECTORY : DTYPE_FILE;
