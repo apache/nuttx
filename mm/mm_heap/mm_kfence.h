@@ -48,7 +48,6 @@
 #define MM_KFENCE_MAX_TRACK         1024
 #define MM_KFENCE_COMM_LEN          16
 #define MM_KFENCE_BT_DEPTH          8
-#define MM_KFENCE_FP_BYTES          128
 #define MM_KFENCE_QUARANTINE_MAXSIZE 16384
 
 #define MM_KFENCE_STATE_EMPTY       0
@@ -83,11 +82,9 @@ struct mm_kfence_entry_s
   FAR void   *heap;
   size_t      reqsize;
   uint32_t    age;
-  uint32_t    tail_hash;
-  size_t      fp_size;
+  uint32_t    fp_slot;    /* Fingerprint index plus one, zero if none */
   char        comm[MM_KFENCE_COMM_LEN];
   FAR void   *alloc_bt[MM_KFENCE_BT_DEPTH];
-  unsigned char shadow[MM_KFENCE_FP_BYTES];
 #ifdef CONFIG_MM_KFENCE_LEAK
   uint32_t    leak_epoch;   /* Epoch active at track time, 0=none */
   uint32_t    leak_gen;     /* Allocation generation of this slot */

@@ -50,12 +50,15 @@ menuconfig MM_KFENCE
 	bool "Sampled heap checks"
 	default n
 	depends on MM_DEFAULT_MANAGER && BUILD_FLAT && !SMP && !MM_KASAN
+	depends on FRAME_POINTER
 	---help---
 		Check a tail canary at free and resize, quarantine small freed
 		blocks, and retain recent free records.  A fixed table holds
 		1024 records.  The quarantine can retain up to 512 KiB of
 		payload in addition to the static tables.  See the memory
 		manager documentation for the coverage and memory costs.
+		Keep frame pointers so allocation backtraces can be unwound
+		across task entry in optimized builds.
 
 if MM_KFENCE
 

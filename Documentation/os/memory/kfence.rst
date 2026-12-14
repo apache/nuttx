@@ -24,7 +24,8 @@ Configuration
 -------------
 
 KFENCE defaults to off.  It requires the default heap manager,
-a flat, uniprocessor build and KASAN disabled.  For a simulator, configure
+frame pointers, a flat uniprocessor build and KASAN disabled.
+For a simulator, configure
 ``sim:nsh`` with the matching NuttX Apps tree and select the following
 options in ``make menuconfig``.  Keep the unstripped ``nuttx`` executable
 for address lookup.
@@ -32,6 +33,7 @@ for address lookup.
 .. code-block:: text
 
    CONFIG_MM_DEFAULT_MANAGER=y
+   CONFIG_FRAME_POINTER=y
    CONFIG_MM_KFENCE=y
    CONFIG_MM_KFENCE_SAMPLE_N=1
    CONFIG_SCHED_BACKTRACE=y
@@ -52,7 +54,13 @@ its original sampling decision, including when the address changes.
 For tracked blocks, ``mm_malloc_size()`` returns the requested size to
 keep the canary outside the reported capacity.
 
-The tracking table has 1024 slots.  Increasing N reduces the frequency
+The tracking table has 1024 slots.  A separate pool holds fingerprints
+for up to 32 quarantined objects.  A full FIFO returns the oldest
+object's slot before taking the new snapshot.  If no slot is available,
+the object stays in the FIFO with only its canary checked at eviction.
+Changes confined to that object's payload then go undetected.
+
+Increasing N reduces the frequency
 of tracking but leaves the static tables in place.  Check the link map
 and available heap before enabling KFENCE on a memory-constrained board.
 
@@ -78,6 +86,12 @@ all three report types and ``inject 10`` repeats the tests.  Compare the
 initial and final counters.  ``sampled_out`` counts sampling exclusions
 and ``dropped`` counts missed registrations when the table is full.
 For a write after free, the counter may change only on a later eviction.
+
+The second statistics line shows the fingerprint pool capacity and
+occupancy.  ``fallback`` counts admissions without a fingerprint,
+``checked`` counts fingerprint comparisons and ``canary_only`` counts
+evictions checked by canary alone.  ``repairs`` counts corrections
+to the ownership links.
 
 Observing allocation growth
 ---------------------------
@@ -166,3 +180,15 @@ Look for ``leak_demo_cache_alloc`` and ``leak_demo_leak_alloc``,
 respectively.  Stack layout depends on the architecture and compiler.
 Inlining, missing frames or a hash collision may merge unrelated sites.
 Verify the addresses again after changing build options.
+
+Checking task exit
+------------------
+
+With pthreads enabled, run ``kfence leak-edemo`` to exercise the E
+feature.  A worker allocates ten objects, takes a baseline, allocates
+ten more and exits.  The caller joins the worker and waits for the
+age threshold before scanning again.  The first scan should show
+no warnings.  The second should show one warning for the worker's
+20 objects (7360 bytes), with ``score=100`` and ``task_exited=1``.
+The caller's stable cache should score 20 without a warning.
+The caller releases both groups after stopping observation.
