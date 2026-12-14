@@ -67,6 +67,14 @@ if(CONFIG_FRAME_POINTER)
   add_compile_options(-fno-omit-frame-pointer -fno-optimize-sibling-calls)
 endif()
 
+if(CONFIG_ARCH_INTEL64_DISABLE_CET)
+  add_compile_options(-fcf-protection=none)
+endif()
+
+if(CONFIG_ARCH_INTEL64_DISABLE_VECTORIZE)
+  add_compile_options(-fno-tree-vectorize)
+endif()
+
 if(CONFIG_STACK_CANARIES)
   add_compile_options(${CONFIG_STACK_CANARIES_LEVEL})
 else()
@@ -206,6 +214,10 @@ endif()
 
 if(CONFIG_ARCH_X86_64_SSE4A)
   add_compile_options(-msse4a)
+endif()
+
+if(CONFIG_ARCH_X86_64_FMA)
+  add_compile_options(-mfma)
 endif()
 
 if(CONFIG_ARCH_X86_64_AVX)
