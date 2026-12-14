@@ -46,6 +46,42 @@ config MM_CUSTOMIZE_MANAGER
 
 endchoice
 
+menuconfig MM_KFENCE
+	bool "Sampled heap checks"
+	default n
+	depends on MM_DEFAULT_MANAGER && BUILD_FLAT && !SMP && !MM_KASAN
+	depends on FRAME_POINTER
+	---help---
+		Check a tail canary at free and resize, quarantine small freed
+		blocks, and retain recent free records.  A fixed table holds
+		1024 records.  The quarantine can retain up to 512 KiB of
+		payload in addition to the static tables.  See the memory
+		manager documentation for the coverage and memory costs.
+		Keep frame pointers for allocation traces. On x86-64 the
+		walk stops at the current task's stack limits. An allocation
+		failure may evict blocks early and shorten the check window.
+
+if MM_KFENCE
+
+config MM_KFENCE_SAMPLE_N
+	int "Check every Nth eligible allocation"
+	range 1 2147483647
+	default 1
+	---help---
+		Use one to check all eligible allocations.  Increasing this
+		value reduces coverage without reducing static table sizes.
+
+config MM_KFENCE_LEAK
+	bool "Manual allocation growth warnings"
+	default n
+	depends on SCHED_BACKTRACE
+	---help---
+		Snapshot live tracked allocations and compare groups by task
+		and allocation site.  The scores are experimental heuristics.
+		No periodic scanning task is created.
+
+endif # MM_KFENCE
+
 config MM_INLINE_ADDFREECHUNK
 	bool "Inline mm_addfreechunk()"
 	default !DEFAULT_SMALL
