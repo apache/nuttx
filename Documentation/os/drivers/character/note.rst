@@ -34,13 +34,31 @@ Common Data Structures
 
     struct note_filter_mode_s
     {
-      unsigned int type_mask;     /* Filter mode type mask */
+      uint64_t type_mask;         /* Filter mode type mask */
     #ifdef CONFIG_SMP
       cpu_set_t cpuset;           /* The set of monitored CPUs */
     #endif
     };
 
-  - ``type_mask`` : Filter mode type mask. Controls which types of notes are recorded.
+  - ``type_mask`` : Filter mode type mask, one bit for each note type of ``enum note_type_e``.
+    If a bit is set, the notes of the corresponding type are not recorded.
+    The following helper macros are available:
+
+    .. c:macro:: NOTE_FILTER_TYPEMASK_SET(type, s)
+
+      Set note type `type` as masked. `s` specifies the variable of `struct note_filter_mode_s`
+
+    .. c:macro:: NOTE_FILTER_TYPEMASK_CLR(type, s)
+
+      Set note type `type` as unmasked.
+
+    .. c:macro:: NOTE_FILTER_TYPEMASK_ISSET(type, s)
+
+      Check whether note type `type` is masked or not. True if masked.
+
+    .. c:macro:: NOTE_FILTER_TYPEMASK_ZERO(s)
+
+      Clear all masks.
 
   - ``cpuset`` : (SMP only) Monitor only CPUs in the bitset. Bit 0=CPU0, Bit1=CPU1, etc.
 
@@ -128,10 +146,25 @@ Common Data Structures
 
       Clear all masks.
 
+.. c:struct:: note_filter_level_s
+
+  .. code-block:: c
+
+    struct note_filter_level_s
+    {
+      uint8_t level;
+    };
+
+  - ``level`` : The highest syslog priority (``LOG_EMERG`` 0 to ``LOG_DEBUG`` 7) of the dump notes
+    that the driver records. With ``CONFIG_SCHED_INSTRUMENTATION_FILTER``, dump notes with a higher
+    value are not recorded. The default is ``CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL``.
+
 Common Ioctls
 -------------
 
-  The following ioctl commands are supported by all note driver device nodes.
+  The following ioctl commands are supported by all note driver device nodes
+  when ``CONFIG_SCHED_INSTRUMENTATION_FILTER`` is enabled. Without it the nodes
+  exist too, but only provide the operations of their driver.
 
 .. c:macro:: NOTE_GETFILTER
 
@@ -203,6 +236,26 @@ Common Ioctls
   :argument: A read-only pointer to :c:struct:`note_filter_tag_s`
 
   :return: If success, 0 (``OK``) is returned and the given tag filter mode is set as the current settings.
+    If failed, a negated ``errno`` is returned.
+
+.. c:macro:: NOTE_GETLEVEL
+
+  Get the level of the dump notes that this driver records
+  (``CONFIG_SCHED_INSTRUMENTATION_DUMP`` only)
+
+  :argument: A writable pointer to :c:struct:`note_filter_level_s`
+
+  :return: If success, 0 (``OK``) is returned and the current level is stored into the given pointer.
+    If failed, a negated ``errno`` is returned.
+
+.. c:macro:: NOTE_SETLEVEL
+
+  Set the level of the dump notes that this driver records
+  (``CONFIG_SCHED_INSTRUMENTATION_DUMP`` only)
+
+  :argument: A read-only pointer to :c:struct:`note_filter_level_s`
+
+  :return: If success, 0 (``OK``) is returned and the given level is set as the current setting.
     If failed, a negated ``errno`` is returned.
 
 Noteram Device (``/dev/note/ram``)
