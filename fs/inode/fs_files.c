@@ -58,6 +58,10 @@
 #include "inode/inode.h"
 #include "fs_heap.h"
 
+#ifndef CONFIG_FS_MAX_FILES
+#  define CONFIG_FS_MAX_FILES 0
+#endif
+
 #if CONFIG_FS_PREALLOC_FILES > 0 || CONFIG_FS_ALLOC_FILES > 0
 /****************************************************************************
  * Pre-processor Definitions
@@ -89,6 +93,7 @@ static struct mempool_s g_file_mempool =
   .expandsize  = CONFIG_FS_ALLOC_FILES *
                  MEMPOOL_REALBLOCKSIZE(FILE_POOL_BLOCKSIZE) +
                  MEMPOOL_HEADER_SIZE,
+  .maxalloc    = CONFIG_FS_MAX_FILES,
   .name        = "file",
   .alloc       = file_pool_alloc,
   .free        = file_pool_free,
