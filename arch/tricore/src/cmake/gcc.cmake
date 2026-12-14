@@ -203,6 +203,11 @@ if(NOT CONFIG_CXX_RTTI)
   add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 endif()
 
+if(NOT CONFIG_ARCH_HAVE_FPU)
+  add_compile_options(-msoft-sp-float -msoft-dp-float)
+  add_link_options(-msoft-sp-float -msoft-dp-float)
+endif()
+
 if(CONFIG_DEBUG_LINK_ORPHAN_WARN)
   add_link_options(-Wl,--orphan-handling=warn)
 endif()

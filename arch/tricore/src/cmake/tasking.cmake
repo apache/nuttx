@@ -221,7 +221,17 @@ add_compile_options(--branch-target-align)
 
 add_compile_options(--fp-model=2)
 add_link_options(-lc_fpu)
-add_link_options(-lfp_fpu)
+
+if(CONFIG_ARCH_HAVE_FPU)
+  add_link_options(-lfp_fpu)
+else()
+  if(CONFIG_ARCH_CHIP_TC3X)
+    add_compile_options(--fp-model=+soft)
+  elseif(CONFIG_ARCH_CHIP_TC4X)
+    add_compile_options(--fpu=no)
+  endif()
+  add_link_options(-lfp)
+endif()
 
 add_link_options(--core=mpe:tc0)
 add_link_options(--hex-format=s -mcrfiklsmnoduq)

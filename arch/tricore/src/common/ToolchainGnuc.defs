@@ -158,6 +158,10 @@ ifneq ($(CONFIG_CXX_RTTI),y)
   ARCHCXXFLAGS += -fno-rtti
 endif
 
+ifneq ($(CONFIG_ARCH_HAVE_FPU),y)
+  ARCHOPTIMIZATION += -msoft-sp-float -msoft-dp-float
+endif
+
 ARCHOPTIMIZATION += -fno-common -Wall -Wshadow -Wundef
 
 LDFLAGS += -nostdlib

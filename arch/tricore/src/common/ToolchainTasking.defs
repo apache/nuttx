@@ -126,7 +126,17 @@ ARCHOPTIMIZATION += --branch-target-align
 ARCHOPTIMIZATION += --fp-model=2
 LDFLAGS          += --no-default-libraries
 LDFLAGS          += --fp-model=2
+
+ifeq ($(CONFIG_ARCH_HAVE_FPU),y)
 LDFLAGS          += -lfp_fpu
+else
+ifeq ($(CONFIG_ARCH_CHIP_TC3X),y)
+ARCHOPTIMIZATION += --fp-model=+soft
+else ifeq ($(CONFIG_ARCH_CHIP_TC4X),y)
+ARCHOPTIMIZATION += --fpu=no
+endif
+LDFLAGS          += -lfp
+endif
 
 LDFLAGS          += -Wl-OtxYcL -Wl-mcrfiklsmnoduq
 LDFLAGS          += -lrt
