@@ -522,13 +522,15 @@ static ssize_t ftl_flush_direct(FAR struct ftl_struct_s *dev,
   off_t starteraseblock;
   off_t offset;
   ssize_t ret;
+  size_t remaining;
   size_t count;
 
-  while (nblocks)
+  remaining = nblocks;
+  while (remaining)
     {
       starteraseblock = startblock / dev->blkper;
       offset = startblock & (dev->blkper - 1);
-      count = MIN(dev->blkper - offset, nblocks);
+      count = MIN(dev->blkper - offset, remaining);
 
       if (offset == 0 && dev->mtd->erase != NULL && !(dev->oflags & O_SYNC))
         {
@@ -571,7 +573,7 @@ static ssize_t ftl_flush_direct(FAR struct ftl_struct_s *dev,
         }
 #endif
 
-      nblocks -= count;
+      remaining -= count;
       startblock += count;
       buffer += count * blocksize;
     }
