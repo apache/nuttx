@@ -294,6 +294,36 @@ CFLAGS += -Wno-undef -Wno-unused-variable -fno-jump-tables -fno-tree-switch-conv
 
 CFLAGS += ${DEFINE_PREFIX}CONFIG_SMP_NCPUS=CPU_SETSIZE
 
+# Temporary: the pinned esp-hal-3rdparty leaves the console macros
+# undefined when the console is not a UART or USB console, for example a
+# rpmsg UART, and then sleep_uart.c and bootloader_console_init() do not
+# build.  Define them as ESP-IDF does for ESP_CONSOLE_NONE.  Remove this
+# once ESP_HAL_3RDPARTY_VERSION includes
+# https://github.com/espressif/esp-hal-3rdparty/pull/28.
+
+ESP_CONSOLE_NONE = y
+ifeq ($(CONFIG_UART0_SERIAL_CONSOLE)$(CONFIG_ESP32S3_UART0),yy)
+  ESP_CONSOLE_NONE = n
+endif
+ifeq ($(CONFIG_UART1_SERIAL_CONSOLE)$(CONFIG_ESP32S3_UART1),yy)
+  ESP_CONSOLE_NONE = n
+endif
+ifeq ($(CONFIG_UART2_SERIAL_CONSOLE)$(CONFIG_ESP32S3_UART2),yy)
+  ESP_CONSOLE_NONE = n
+endif
+ifeq ($(CONFIG_CDCACM_CONSOLE),y)
+  ESP_CONSOLE_NONE = n
+endif
+ifeq ($(CONFIG_OTHER_SERIAL_CONSOLE)$(CONFIG_ESP32S3_USBSERIAL),yy)
+  ESP_CONSOLE_NONE = n
+endif
+
+ifeq ($(ESP_CONSOLE_NONE),y)
+  CFLAGS += ${DEFINE_PREFIX}CONFIG_ESP_CONSOLE_NONE=1
+  CFLAGS += ${DEFINE_PREFIX}CONFIG_ESP_CONSOLE_UART_NUM=-1
+  CFLAGS += ${DEFINE_PREFIX}CONFIG_ESP_CONSOLE_ROM_SERIAL_PORT_NUM=-1
+endif
+
 CFLAGS += ${DEFINE_PREFIX}_RETARGETABLE_LOCKING
 
 # Enable strict volatile bitfield access

@@ -219,6 +219,22 @@ target_compile_options(
 
 target_compile_definitions(arch PRIVATE CONFIG_SMP_NCPUS=CPU_SETSIZE)
 
+# Temporary: the pinned esp-hal-3rdparty leaves the console macros undefined
+# when the console is not a UART or USB console, for example a rpmsg UART, and
+# then sleep_uart.c and bootloader_console_init() do not build.  Define them as
+# ESP-IDF does for ESP_CONSOLE_NONE.  Remove this once ESP_HAL_3RDPARTY_VERSION
+# includes https://github.com/espressif/esp-hal-3rdparty/pull/28.
+
+if(NOT (CONFIG_UART0_SERIAL_CONSOLE AND CONFIG_ESP32S3_UART0)
+   AND NOT (CONFIG_UART1_SERIAL_CONSOLE AND CONFIG_ESP32S3_UART1)
+   AND NOT (CONFIG_UART2_SERIAL_CONSOLE AND CONFIG_ESP32S3_UART2)
+   AND NOT CONFIG_CDCACM_CONSOLE
+   AND NOT (CONFIG_OTHER_SERIAL_CONSOLE AND CONFIG_ESP32S3_USBSERIAL))
+  target_compile_definitions(
+    arch PRIVATE CONFIG_ESP_CONSOLE_NONE=1 CONFIG_ESP_CONSOLE_UART_NUM=-1
+                 CONFIG_ESP_CONSOLE_ROM_SERIAL_PORT_NUM=-1)
+endif()
+
 target_compile_definitions(arch PRIVATE _RETARGETABLE_LOCKING)
 
 target_sources(arch PRIVATE ${SRCS})
