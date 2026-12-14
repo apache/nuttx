@@ -112,6 +112,23 @@ https://en.cppreference.com/w/c/io/fscanf
        lib_stream_flush(&outstream.common);
       #endif
 
+lib_osprintf_32, lib_osprintf_64
+================================
+
+These functions format a buffer like ``lib_osprintf()``, for a buffer that a
+CPU with a different word size filled in, for example a buffer that comes
+over RPMSG from another CPU. ``lib_osprintf_32()`` reads ``long``,
+``size_t``, ``ptrdiff_t`` and pointer arguments as 32-bit values and
+``lib_osprintf_64()`` as 64-bit values, whatever CPU runs them.
+``lib_osprintf()`` uses the sizes of the CPU that runs it.
+
+::
+
+   int lib_osprintf_32(FAR struct lib_outstream_s *s,
+                       FAR const IPTR char *fmt, FAR const void *buf);
+   int lib_osprintf_64(FAR struct lib_outstream_s *s,
+                       FAR const IPTR char *fmt, FAR const void *buf);
+
 lib_oscanf
 ==========
 
