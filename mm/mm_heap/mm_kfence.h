@@ -50,6 +50,15 @@
 #define MM_KFENCE_BT_DEPTH          8
 #define MM_KFENCE_QUARANTINE_MAXSIZE 16384
 
+/* Limit the sum of requested sizes, excluding allocator overhead. */
+
+#ifndef MM_KFENCE_QUARANTINE_BUDGET_BYTES
+#  define MM_KFENCE_QUARANTINE_BUDGET_BYTES (512ul * 1024)
+#endif
+
+#define MM_KFENCE_OOM_BATCH          8
+#define MM_KFENCE_OOM_ROUNDS         8
+
 #define MM_KFENCE_STATE_EMPTY       0
 #define MM_KFENCE_STATE_USED        1
 #define MM_KFENCE_STATE_QUARANTINED 2
@@ -116,6 +125,7 @@ void mm_kfence_track(FAR void *heap, FAR void *mem, size_t reqsize,
                      bool tracked, FAR void *caller);
 void mm_kfence_defer(FAR void *heap, FAR void *mem);
 bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem);
+bool mm_kfence_oom_drain(FAR void *heap, size_t need);
 bool mm_kfence_malloc_size(FAR void *heap, FAR void *mem, FAR size_t *out);
 
 /* Internal chunks bypass sampling, registration and the mempool. */

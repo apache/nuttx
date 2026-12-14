@@ -93,6 +93,49 @@ occupancy.  ``fallback`` counts admissions without a fingerprint,
 evictions checked by canary alone.  ``repairs`` counts corrections
 to the ownership links.
 
+Quarantine limits and allocation retries
+-----------------------------------------
+
+The FIFO has a count limit of 32 and a requested-byte budget of
+512 KiB.  The default budget equals 32 times the largest eligible
+request (16 KiB).  It excludes allocator headers, padding, canaries
+and the separate fingerprint pool.  Lowering the internal
+``MM_KFENCE_QUARANTINE_BUDGET_BYTES`` value trades retention time for
+heap space.  Old entries leave first.  A block larger than the budget
+bypasses the FIFO.
+
+If no chunk fits after processing delayed frees, an allocation can
+reclaim quarantined blocks from the **same heap** and retry.  Each
+batch processes at most eight entries in FIFO order.  There are at
+most eight retries.  Each eviction applies the normal canary and
+available fingerprint checks before returning memory to the heap.
+The original request size and sampling decision survive the retries.
+Recovery depends on the size and placement of the available chunks.
+
+A large request used only to probe available memory can empty the
+eligible queue even if it ultimately fails.  A change already present
+at eviction can still be reported.  After eviction, subsequent writes
+to that block are outside the quarantine's observation window.
+Repeated probes can shorten this window for unrelated objects in the
+same heap and add verification, release and retry time.  Avoid using
+such probes to estimate ordinary retention or allocation latency.
+
+The ``KFENCE oom`` statistics report the current payload (``qbytes``),
+the configured budget, cumulative blocks and requested bytes drained
+on allocation failure (``oom_drained`` and ``oom_drained_bytes``), and
+budget evictions (``budget_evicted``).  The drain count measures blocks
+released, regardless of whether the retry succeeds.
+
+Run ``kfence oom`` on an isolated test image with full tracking and
+the default budget.  It retains 32 blocks of 16 KiB and needs at
+least a 1 MiB free chunk afterwards.  The test reserves most of that
+chunk and checks that the largest free chunk is smaller than 384 KiB.
+A passing 384 KiB request requires a positive drain count, exactly
+one report from the write-after-free control and no other reports.
+An unsuitable heap layout or budget yields no coverage.  The large
+resize probe in ``kfence legal`` also reports the queue's requested
+bytes before and after the call.
+
 Observing allocation growth
 ---------------------------
 
@@ -182,6 +225,22 @@ If the return PC is unavailable or absent from the trace, the
 detector uses slots 2 and 3 (numbered from zero) as a best effort
 for SIM debug builds.  An empty pair produces a null address.
 Direct heap calls and other wrappers may have a different layout.
+
+On x86-64 with 64-bit pointers, allocation tracking walks the saved
+RBP chain inside the current task's stack.  Each frame must be aligned
+and contain both the previous RBP and the return PC.  The next frame
+must advance by at most 64 KiB.  Missing stack bounds or interrupt
+context prevent the walk.  Other targets use ``sched_backtrace()``
+when configured.
+
+Both ``mm_kfence_capture_bt()`` and ``mm_kfence_track()`` are marked
+``noinline``.  The walk skips exactly the return into the tracker and
+keeps at most eight PCs.  Without this pairing an optimized build
+can inline the capture helper while a debug build keeps an additional
+frame.  Fixed indices can then select two common wrappers and merge
+distinct allocation sites.  Keeping these two frames stable does not
+freeze every caller's layout.  Check the demo addresses and group
+counts in both optimized and unoptimized builds after changing the walk.
 
 Check that the two demo ``GROUP`` addresses differ and that the ``WARN``
 address matches the growing group.  On the simulator host, set

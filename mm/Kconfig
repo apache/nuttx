@@ -57,8 +57,9 @@ menuconfig MM_KFENCE
 		1024 records.  The quarantine can retain up to 512 KiB of
 		payload in addition to the static tables.  See the memory
 		manager documentation for the coverage and memory costs.
-		Keep frame pointers so allocation backtraces can be unwound
-		across task entry in optimized builds.
+		Keep frame pointers for allocation traces. On x86-64 the
+		walk stops at the current task's stack limits. An allocation
+		failure may evict blocks early and shorten the check window.
 
 if MM_KFENCE
 
