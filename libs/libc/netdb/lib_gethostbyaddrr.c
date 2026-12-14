@@ -153,18 +153,20 @@ static int lib_localhost(FAR const void *addr, socklen_t len, int type,
 {
   FAR struct hostent_info_s *info;
   FAR char *dest;
-  int namelen;
+  size_t padlen;
+  size_t namelen;
 
-  /* Make sure that space remains to hold the hostent structure */
+  /* Make sure that space remains to hold the aligned hostent structure */
 
-  if (buflen <= sizeof(struct hostent_info_s))
+  padlen = (-(uintptr_t)buf) % sizeof(FAR void *);
+  if (buflen <= padlen + sizeof(struct hostent_info_s))
     {
       return -ERANGE;
     }
 
-  info    = (FAR struct hostent_info_s *)buf;
+  info    = (FAR struct hostent_info_s *)(buf + padlen);
   dest    = info->hi_data;
-  buflen -= (sizeof(struct hostent_info_s) - 1);
+  buflen -= padlen + (sizeof(struct hostent_info_s) - 1);
 
   memset(host, 0, sizeof(struct hostent_s));
   memset(info, 0, sizeof(struct hostent_info_s));
@@ -386,12 +388,28 @@ int gethostbyaddr_r(FAR const void *addr, socklen_t len, int type,
 #endif
   int ret;
 
-  DEBUGASSERT(addr != NULL && host != NULL && buf != NULL);
+  DEBUGASSERT(addr != NULL && host != NULL && buf != NULL && result != NULL);
   DEBUGASSERT(type == AF_INET || type == AF_INET6);
+
+  if (result == NULL)
+    {
+      return -EINVAL;
+    }
 
   /* Linux man page says result must be NULL in case of failure. */
 
   *result = NULL;
+
+  if (addr == NULL || host == NULL || buf == NULL ||
+      (type != AF_INET && type != AF_INET6))
+    {
+      if (h_errnop != NULL)
+        {
+          *h_errnop = NO_RECOVERY;
+        }
+
+      return -EINVAL;
+    }
 
   /* Make sure that the h_errno has a non-error code */
 
@@ -411,6 +429,15 @@ int gethostbyaddr_r(FAR const void *addr, socklen_t len, int type,
       convert_hostent(&tmp, AF_UNSPEC, host);
       *result = host;
       return OK;
+    }
+  else if (ret < 0)
+    {
+      if (h_errnop != NULL)
+        {
+          *h_errnop = NO_RECOVERY;
+        }
+
+      return ret;
     }
 #endif
 
