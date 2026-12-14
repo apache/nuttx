@@ -57,18 +57,21 @@ static long read_long_value(FAR const void *ptr, osprintf_arch_e arch)
   if (arch == ARCH_32BIT)
     {
       int32_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (long)val;
     }
   else if (arch == ARCH_64BIT)
     {
       int64_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (long)val;
     }
   else /* ARCH_NATIVE */
     {
       long val;
+
       memcpy(&val, ptr, sizeof(val));
       return val;
     }
@@ -79,18 +82,21 @@ static size_t read_sizet_value(FAR const void *ptr, osprintf_arch_e arch)
   if (arch == ARCH_32BIT)
     {
       uint32_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (size_t)val;
     }
   else if (arch == ARCH_64BIT)
     {
       uint64_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (size_t)val;
     }
   else /* ARCH_NATIVE */
     {
       size_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return val;
     }
@@ -102,18 +108,21 @@ static ptrdiff_t read_ptrdiff_value(FAR const void *ptr,
   if (arch == ARCH_32BIT)
     {
       int32_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (ptrdiff_t)val;
     }
   else if (arch == ARCH_64BIT)
     {
       int64_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (ptrdiff_t)val;
     }
   else /* ARCH_NATIVE */
     {
       ptrdiff_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return val;
     }
@@ -125,18 +134,21 @@ static FAR void *read_pointer_value(FAR const void *ptr,
   if (arch == ARCH_32BIT)
     {
       uint32_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (FAR void *)(uintptr_t)val;
     }
   else if (arch == ARCH_64BIT)
     {
       uint64_t val;
+
       memcpy(&val, ptr, sizeof(val));
       return (FAR void *)(uintptr_t)val;
     }
   else /* ARCH_NATIVE */
     {
       FAR void *val;
+
       memcpy(&val, ptr, sizeof(val));
       return val;
     }
@@ -254,12 +266,14 @@ static int lib_osprintf_internal(FAR struct lib_outstream_s *s,
           else if (*(fmt - 2) == 'l')
             {
               long long_val = read_long_value(data + *offset, arch);
+
               *offset += get_arch_dependent_size('l', arch);
               ret += lib_sprintf(s, fmtstr, long_val);
             }
           else if (*(fmt - 2) == 'z')
             {
               size_t sizet_val = read_sizet_value(data + *offset, arch);
+
               *offset += get_arch_dependent_size('z', arch);
               ret += lib_sprintf(s, fmtstr, sizet_val);
             }
@@ -267,6 +281,7 @@ static int lib_osprintf_internal(FAR struct lib_outstream_s *s,
             {
               ptrdiff_t ptrdiff_val = read_ptrdiff_value(data + *offset,
                                                          arch);
+
               *offset += get_arch_dependent_size('t', arch);
               ret += lib_sprintf(s, fmtstr, ptrdiff_val);
             }
@@ -364,6 +379,7 @@ static int lib_osprintf_internal(FAR struct lib_outstream_s *s,
             {
               FAR void *ptr_val = read_pointer_value(data + *offset,
                                                      arch);
+
               *offset += get_arch_dependent_size('p', arch);
               ret += lib_sprintf(s, fmtstr, ptr_val);
             }
@@ -413,6 +429,7 @@ int lib_osprintf_32(FAR struct lib_outstream_s *s,
                     FAR const void *buf)
 {
   size_t offset = 0;
+
   return lib_osprintf_internal(s, fmt, buf, &offset, ARCH_32BIT);
 }
 
@@ -431,5 +448,6 @@ int lib_osprintf_64(FAR struct lib_outstream_s *s,
                     FAR const void *buf)
 {
   size_t offset = 0;
+
   return lib_osprintf_internal(s, fmt, buf, &offset, ARCH_64BIT);
 }
