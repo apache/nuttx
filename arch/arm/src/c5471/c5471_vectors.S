@@ -146,7 +146,7 @@ arm_vectorirq:
 	mov	fp, #0			/* Init frame pointer */
 	mov	r1, sp			/* Get r1=xcp */
 
-#if CONFIG_ARCH_INTERRUPTSTACK > 3
+#if CONFIG_ARCH_INTERRUPTSTACK > 7
 	ldr	sp, .Lirqstacktop	/* SP = interrupt stack top */
 	str	r1, [sp, #-4]!		/* Save the xcp address at SP-4 then update SP */
 	bl	arm_doirq		/* Call the handler */
@@ -179,9 +179,9 @@ arm_vectorirq:
 
 .Lirqtmp:
 	.word	g_irqtmp
-#if CONFIG_ARCH_INTERRUPTSTACK > 3
+#if CONFIG_ARCH_INTERRUPTSTACK > 7
 .Lirqstacktop:
-	.word	g_intstacktop
+	.word	g_intstackalloc + (CONFIG_ARCH_INTERRUPTSTACK & ~7)
 #endif
 	.align	5
 
@@ -465,27 +465,4 @@ arm_vectorfiq:
 arm_vectoraddrexcptn:
 	b	arm_vectoraddrexcptn
 
-/****************************************************************************
- *  Name: g_intstackalloc/g_intstacktop
- *
- * Description:
- *   Shouldn't happen
- *
- ****************************************************************************/
-
-#if CONFIG_ARCH_INTERRUPTSTACK > 3
-	.bss
-	.balign	4
-	.global	g_intstackalloc
-	.global	g_intstacktop
-	.type	g_intstackalloc, object
-	.type	g_intstacktop, object
-
-g_intstackalloc:
-	.skip	(CONFIG_ARCH_INTERRUPTSTACK & ~3)
-g_intstacktop:
-	.size	g_intstacktop, 0
-	.size	g_intstackalloc, (CONFIG_ARCH_INTERRUPTSTACK & ~3)
-
-#endif
 	.end
