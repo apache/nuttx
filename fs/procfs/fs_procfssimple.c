@@ -105,11 +105,11 @@ static ssize_t procfs_write_##name(FAR struct file *filep,               \
                                    FAR const char *buffer,               \
                                    size_t buflen, FAR void *priv)        \
 {                                                                        \
-  FAR char *endptr;                                                      \
-  unsigned long long val = strtoull(buffer, &endptr, 0);                 \
-  if (endptr == buffer)                                                  \
+  unsigned long long val;                                                \
+  int ret = proc_simple_parse(buffer, buflen, &val);                     \
+  if (ret < 0)                                                           \
     {                                                                    \
-      return -EINVAL;                                                    \
+      return ret;                                                        \
     }                                                                    \
                                                                          \
   *(FAR type *)priv = (type)val;                                         \
@@ -172,6 +172,30 @@ static void proc_simple_refresh_size(FAR struct simple_file_s *file)
 }
 
 /****************************************************************************
+ * Name: proc_simple_parse
+ *
+ * Description:
+ *   Parse a number written to a simple entry.
+ *
+ ****************************************************************************/
+
+static int proc_simple_parse(FAR const char *buffer, size_t buflen,
+                             FAR unsigned long long *val)
+{
+  char tmp[24];
+  FAR char *endptr;
+
+  /* The write is not NUL-terminated */
+
+  buflen = MIN(buflen, sizeof(tmp) - 1);
+  memcpy(tmp, buffer, buflen);
+  tmp[buflen] = '\0';
+
+  *val = strtoull(tmp, &endptr, 0);
+  return endptr == tmp ? -EINVAL : OK;
+}
+
+/****************************************************************************
  * Name: proc_simple_open
  ****************************************************************************/
 
@@ -192,8 +216,10 @@ static int proc_simple_open(FAR struct file *filep, FAR const char *relpath,
     {
       ret = -ENOENT;
     }
-  else if ((oflags & O_ACCMODE) != O_RDONLY &&
-           (file->write == NULL || (file->entry.mode & 0222) == 0))
+  else if (((oflags & O_ACCMODE) != O_WRONLY &&
+            (file->read == NULL || (file->entry.mode & 0444) == 0)) ||
+           ((oflags & O_ACCMODE) != O_RDONLY &&
+            (file->write == NULL || (file->entry.mode & 0222) == 0)))
     {
       ret = -EACCES;
     }
@@ -536,7 +562,7 @@ void procfs_remove(FAR struct procfs_entry_s *entry)
 {
   FAR struct simple_file_s *file;
 
-  if (entry == NULL)
+  if (entry == NULL || entry->ops != &g_simple_operations)
     {
       return;
     }
