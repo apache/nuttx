@@ -45,6 +45,10 @@
 #include "fs_heap.h"
 #include "socket.h"
 
+#ifndef CONFIG_FS_MAX_SOCKETS
+#  define CONFIG_FS_MAX_SOCKETS 0
+#endif
+
 #if CONFIG_FS_PREALLOC_SOCKETS > 0 || CONFIG_FS_ALLOC_SOCKETS > 0
 #  define SOCKET_POOL_BLOCKSIZE ALIGN_UP(sizeof(struct socket), MM_ALIGN)
 #endif
@@ -94,6 +98,7 @@ static struct mempool_s g_socket_mempool =
   .expandsize  = CONFIG_FS_ALLOC_SOCKETS *
                  MEMPOOL_REALBLOCKSIZE(SOCKET_POOL_BLOCKSIZE) +
                  MEMPOOL_HEADER_SIZE,
+  .maxalloc    = CONFIG_FS_MAX_SOCKETS,
   .name        = "socket",
   .alloc       = socket_pool_alloc,
   .free        = socket_pool_free,
