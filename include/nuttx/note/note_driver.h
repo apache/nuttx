@@ -223,7 +223,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  *                Argument: A writable pointer to unsigned int
  * NOTE_SETREADMODE
  *              - Set read mode
- *                Argument: A read-only pointer to unsigned int
+ *                Argument: NOTE_MODE_READ_ASCII or NOTE_MODE_READ_BINARY
  * NOTE_GETFILTER
  *              - Get note filter mode
  *                Argument: A writable pointer to struct note_filter_mode_s
