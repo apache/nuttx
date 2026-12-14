@@ -56,6 +56,7 @@
 #include "mount/mount.h"
 #include "sched/sched.h"
 #include "fs_heap.h"
+#include "fs_procfs.h"
 
 /****************************************************************************
  * External Definitions
@@ -287,13 +288,6 @@ static int     procfs_stat(FAR struct inode *mountpt,
 static int     procfs_unlink(FAR struct inode *mountpt,
                  FAR const char *relpath);
 
-#ifdef CONFIG_FS_PROCFS_REGISTER
-static void    procfs_rlock(void);
-static void    procfs_runlock(void);
-static void    procfs_wlock(void);
-static void    procfs_wunlock(void);
-#endif
-
 /****************************************************************************
  * Public Data
  ****************************************************************************/
@@ -379,44 +373,6 @@ struct procfs_level1_s
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
-
-#ifdef CONFIG_FS_PROCFS_REGISTER
-/****************************************************************************
- * Name: procfs_rlock
- ****************************************************************************/
-
-static void procfs_rlock(void)
-{
-  down_read(&g_procfs_dynlock);
-}
-
-/****************************************************************************
- * Name: procfs_runlock
- ****************************************************************************/
-
-static void procfs_runlock(void)
-{
-  up_read(&g_procfs_dynlock);
-}
-
-/****************************************************************************
- * Name: procfs_wlock
- ****************************************************************************/
-
-static void procfs_wlock(void)
-{
-  down_write(&g_procfs_dynlock);
-}
-
-/****************************************************************************
- * Name: procfs_wunlock
- ****************************************************************************/
-
-static void procfs_wunlock(void)
-{
-  up_write(&g_procfs_dynlock);
-}
-#endif
 
 #ifndef CONFIG_FS_PROCFS_EXCLUDE_PROCESS
 
@@ -745,6 +701,9 @@ static int procfs_dup(FAR const struct file *oldp, FAR struct file *newp)
 
   if (handler->procfsentry->ops->open)
     {
+      /* Open the new file the same way as procfs_open() does */
+
+      newp->f_priv = (FAR void *)handler->procfsentry;
       ret = handler->procfsentry->ops->open(newp, handler->relpath,
                   oldp->f_oflags, handler->procfsentry->mode);
       if (ret == OK)
@@ -1806,7 +1765,8 @@ int procfs_register(FAR struct procfs_entry_s *entry)
  * Description:
  *   Remove a previously registered procfs entry from the file system.  A
  *   file opened through the entry before it was removed keeps using it, so
- *   the caller must keep the entry until such files are closed.
+ *   the caller must keep the entry until such files are closed; entries
+ *   created with procfs_create_*() are released with procfs_remove().
  *
  ****************************************************************************/
 
@@ -1846,5 +1806,41 @@ void procfs_foreach(CODE void (*callback)(FAR struct procfs_entry_s *entry,
     }
 
   procfs_wunlock();
+}
+
+/****************************************************************************
+ * Name: procfs_rlock
+ ****************************************************************************/
+
+void procfs_rlock(void)
+{
+  down_read(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_runlock
+ ****************************************************************************/
+
+void procfs_runlock(void)
+{
+  up_read(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_wlock
+ ****************************************************************************/
+
+void procfs_wlock(void)
+{
+  down_write(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_wunlock
+ ****************************************************************************/
+
+void procfs_wunlock(void)
+{
+  up_write(&g_procfs_dynlock);
 }
 #endif

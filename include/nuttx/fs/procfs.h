@@ -548,12 +548,38 @@ procfs_create_bool(FAR const char *path, mode_t mode,
                    FAR bool *value);
 
 /****************************************************************************
+ * Name: procfs_create_blob
+ *
+ * Description:
+ *   Create a read-only procfs entry that returns a block of memory as is.
+ *
+ * Input Parameters:
+ *   path  - The path of the procfs entry
+ *   mode  - The mode (permissions) for the procfs entry; write permissions
+ *           are dropped
+ *   data  - The data to return; it must stay valid until the entry is
+ *           released with procfs_remove()
+ *   size  - The size of data in bytes
+ *
+ * Returned Value:
+ *   Pointer to the procfs entry on success; NULL on failure
+ *
+ ****************************************************************************/
+
+FAR struct procfs_entry_s *
+procfs_create_blob(FAR const char *path, mode_t mode,
+                   FAR const void *data, size_t size);
+
+/****************************************************************************
  * Name: procfs_create_custom
  *
  * Description:
  *   Create a procfs entry with custom read/write callbacks.
  *   This allows modules to implement arbitrary procfs file behavior
  *   without manually defining procfs_operations.
+ *
+ *   The callbacks run with the procfs lock held: they should be short,
+ *   and the read callback must not register or remove procfs entries.
  *
  * Input Parameters:
  *   path  - The path of the procfs entry
@@ -573,6 +599,23 @@ FAR struct procfs_entry_s *
 procfs_create_custom(FAR const char *path, mode_t mode,
                      procfs_read_t read, procfs_write_t write,
                      FAR void *priv);
+
+/****************************************************************************
+ * Name: procfs_remove
+ *
+ * Description:
+ *   Remove and release an entry created by one of the procfs_create_*()
+ *   functions.  Once it returns, the entry's value or private data is no
+ *   longer accessed and may be freed: files still open on the entry fail
+ *   their reads and writes, and the entry itself is freed when the last
+ *   of them is closed.
+ *
+ * Input Parameters:
+ *   entry - The entry returned by procfs_create_*(), or NULL
+ *
+ ****************************************************************************/
+
+void procfs_remove(FAR struct procfs_entry_s *entry);
 
 #ifdef __cplusplus
 }
