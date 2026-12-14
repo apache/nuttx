@@ -116,6 +116,14 @@ Toolchains
 Currently, only the Linux GCC toolchain is tested.
 While building on a modern x86_64 PC, the default system GCC can be used.
 
+The toolchain is selected in "x86_64 Toolchain Selection":
+
+* ``CONFIG_X86_64_TOOLCHAIN_GNU_HOST`` (default): the GCC of the host.
+* ``CONFIG_X86_64_TOOLCHAIN_GNU_NONE``: a bare-metal ``x86_64-none-elf-``
+  GCC toolchain.
+* ``CONFIG_X86_64_TOOLCHAIN_CLANG_HOST``: the Clang/LLVM toolchain of the
+  host.
+
 Configurations
 ==============
 
