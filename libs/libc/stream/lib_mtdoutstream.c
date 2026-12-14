@@ -34,12 +34,6 @@
 #include "libc.h"
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
-
-/****************************************************************************
  * Private Functions
  ****************************************************************************/
 
@@ -354,5 +348,3 @@ int lib_mtdoutstream_open(FAR struct lib_mtdoutstream_s *stream,
 
   return OK;
 }
-
-#endif /* CONFIG_MTD */

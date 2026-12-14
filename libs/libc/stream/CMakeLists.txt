@@ -34,8 +34,6 @@ list(
   lib_zeroinstream.c
   lib_nullinstream.c
   lib_nulloutstream.c
-  lib_mtdoutstream.c
-  lib_mtdsostream.c
   lib_libnoflush.c
   lib_libsnoflush.c
   lib_syslogstream.c
@@ -78,8 +76,12 @@ if(CONFIG_LIBC_LZF)
   list(APPEND SRCS lib_lzfcompress.c)
 endif()
 
-if(NOT CONFIG_DISABLE_MOUNTPOINT)
+if(CONFIG_FS_BLOCK_DRIVER)
   list(APPEND SRCS lib_blkoutstream.c)
+endif()
+
+if(CONFIG_MTD)
+  list(APPEND SRCS lib_mtdoutstream.c lib_mtdsostream.c)
 endif()
 
 target_sources(c PRIVATE ${SRCS})
