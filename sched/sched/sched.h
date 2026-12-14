@@ -37,6 +37,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/clock.h>
 #include <nuttx/hrtimer.h>
+#include <nuttx/wdog.h>
 #include <nuttx/queue.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/spinlock.h>
@@ -725,8 +726,8 @@ static inline_function
 uint64_t tcb_timer_start_ticks(FAR struct tcb_s *tcb, clock_t delay,
                                hrtimer_entry_t func)
 {
-  uint64_t ticks = (uint64_t)delay > HRTIMER_MAX_DELAY / NSEC_PER_TICK ?
-                   HRTIMER_MAX_DELAY / NSEC_PER_TICK : (uint64_t)delay;
+  uint64_t ticks = (uint64_t)delay > WDOG_MAX_DELAY ?
+                   WDOG_MAX_DELAY : (uint64_t)delay;
   return tcb_timer_start(tcb, TICK2NSEC(ticks), func);
 }
 
