@@ -322,7 +322,7 @@ static const struct procfs_operations g_regulator_procfs_ops =
   regulator_procfs_stat,   /* stat */
 };
 
-static const struct procfs_entry_s g_regulator_procfs =
+static struct procfs_entry_s g_regulator_procfs =
 {
   "regulator", &g_regulator_procfs_ops, PROCFS_FILE_TYPE
 };
