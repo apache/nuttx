@@ -173,441 +173,443 @@ int up_relocate(const Elf32_Rel *rel, const Elf32_Sym *sym,
 
   switch (relotype)
     {
-    case R_ARM_NONE:
-      {
-        /* No relocation */
-      }
-      break;
+      case R_ARM_NONE:
+        {
+          /* No relocation */
+        }
+        break;
 
-    case R_ARM_PC24:
-    case R_ARM_CALL:
-    case R_ARM_JUMP24:
-      {
-        binfo("Performing PC24 [%" PRId32 "] link "
-              "at addr %08" PRIxPTR
-              " [%08" PRIx32 "] to "
-              "sym '%p' st_value=%08" PRIx32 "\n",
-              ELF32_R_TYPE(rel->r_info), addr,
-              *(uint32_t *)addr, sym, sym->st_value);
+      case R_ARM_PC24:
+      case R_ARM_CALL:
+      case R_ARM_JUMP24:
+        {
+          binfo("Performing PC24 [%" PRId32 "] link "
+                "at addr %08" PRIxPTR
+                " [%08" PRIx32 "] to "
+                "sym '%p' st_value=%08" PRIx32 "\n",
+                ELF32_R_TYPE(rel->r_info), addr,
+                *(uint32_t *)addr, sym, sym->st_value);
 
 #ifdef IS_UNDEF_WEAK
-        if (IS_UNDEF_WEAK(sym))
-          {
-            *(uint32_t *)addr = ARM_INSN_NOP;
-            break;
-          }
+          if (IS_UNDEF_WEAK(sym))
+            {
+              *(uint32_t *)addr = ARM_INSN_NOP;
+              break;
+            }
 #endif
 
-        offset = (*(uint32_t *)addr & 0x00ffffff) << 2;
-        if (offset & 0x02000000)
-          {
-            offset -= 0x04000000;
-          }
+          offset = (*(uint32_t *)addr & 0x00ffffff) << 2;
+          if (offset & 0x02000000)
+            {
+              offset -= 0x04000000;
+            }
 
-        offset += sym->st_value - addr;
+          offset += sym->st_value - addr;
 
 #if defined(CONFIG_ARCH_ARM_A_R) && defined(CONFIG_ARM_THUMB)
-        if ((offset & 2) != 0 ||
-          offset < (int32_t)0xfe000000 ||
+          if ((offset & 2) != 0 ||
+            offset < (int32_t)0xfe000000 ||
 #else
-        if ((offset & 3) != 0 ||
-          offset < (int32_t)0xfe000000 ||
+          if ((offset & 3) != 0 ||
+            offset < (int32_t)0xfe000000 ||
 #endif
-            offset >= (int32_t)0x02000000)
-          {
-            berr("ERROR: PC24 [%" PRId32 "] "
-                 "relocation out of range, "
-                 "offset=%08" PRIx32 "\n",
-                 ELF32_R_TYPE(rel->r_info), offset);
+              offset >= (int32_t)0x02000000)
+            {
+              berr("ERROR: PC24 [%" PRId32 "] "
+                   "relocation out of range, "
+                   "offset=%08" PRIx32 "\n",
+                   ELF32_R_TYPE(rel->r_info), offset);
 
-            return -EINVAL;
-          }
+              return -EINVAL;
+            }
 
-        offset >>= 2;
+          offset >>= 2;
 
-        *(uint32_t *)addr &= 0xff000000;
-        *(uint32_t *)addr |= offset & 0x00ffffff;
-      }
-      break;
+          *(uint32_t *)addr &= 0xff000000;
+          *(uint32_t *)addr |= offset & 0x00ffffff;
+        }
+        break;
 
 #ifdef CONFIG_ARCH_ARM_M
-    case R_ARM_FUNCDESC_VALUE:
-      {
-        struct fdpic_desc_s *desc = (struct fdpic_desc_s *)addr;
-        const arch_elfdata_t *data = arch_data;
+      case R_ARM_FUNCDESC_VALUE:
+        {
+          struct fdpic_desc_s *desc = (struct fdpic_desc_s *)addr;
+          const arch_elfdata_t *data = arch_data;
 
-        if (data == NULL)
-          {
-            berr("ERROR: FUNCDESC_VALUE without loader state\n");
-            return -EINVAL;
-          }
+          if (data == NULL)
+            {
+              berr("ERROR: FUNCDESC_VALUE without loader state\n");
+              return -EINVAL;
+            }
 
-        if (!data->fdpic)
-          {
-            berr("ERROR: FUNCDESC_VALUE in a non-FDPIC object\n");
-            return -ENOEXEC;
-          }
+          if (!data->fdpic)
+            {
+              berr("ERROR: FUNCDESC_VALUE in a non-FDPIC object\n");
+              return -ENOEXEC;
+            }
 
-        if (data->symisdesc)
-          {
-            /* Keep the exporting object's entry point and GOT together. */
+          if (data->symisdesc)
+            {
+              /* Keep the exporting object's entry point and GOT together. */
 
-            *desc = *(const struct fdpic_desc_s *)sym->st_value;
-          }
-        else
-          {
-            /* A PLT slot contains a stub, not an addend. */
+              *desc = *(const struct fdpic_desc_s *)sym->st_value;
+            }
+          else
+            {
+              /* A PLT slot contains a stub, not an addend. */
 
-            desc->entry = sym->st_value + (data->pltrel ? 0 : desc->entry);
-            desc->got   = data->gotbase;
-          }
-      }
-      break;
+              desc->entry = sym->st_value + (data->pltrel ? 0 : desc->entry);
+              desc->got   = data->gotbase;
+            }
+        }
+        break;
 
-    case R_ARM_FUNCDESC:
-      {
-        struct fdpic_desc_s *desc;
-        arch_elfdata_t *data = arch_data;
+      case R_ARM_FUNCDESC:
+        {
+          struct fdpic_desc_s *desc;
+          arch_elfdata_t *data = arch_data;
 
-        if (data == NULL)
-          {
-            berr("ERROR: FUNCDESC without loader state\n");
-            return -EINVAL;
-          }
+          if (data == NULL)
+            {
+              berr("ERROR: FUNCDESC without loader state\n");
+              return -EINVAL;
+            }
 
-        if (!data->fdpic)
-          {
-            berr("ERROR: FUNCDESC in a non-FDPIC object\n");
-            return -ENOEXEC;
-          }
+          if (!data->fdpic)
+            {
+              berr("ERROR: FUNCDESC in a non-FDPIC object\n");
+              return -ENOEXEC;
+            }
 
-        if (data->symisdesc)
-          {
-            /* Reuse the descriptor supplied by the exporting object. */
+          if (data->symisdesc)
+            {
+              /* Reuse the descriptor supplied by the exporting object. */
 
-            *(uint32_t *)addr = sym->st_value;
-            break;
-          }
+              *(uint32_t *)addr = sym->st_value;
+              break;
+            }
 
-        if (data->usedesc >= data->ndesc)
-          {
-            berr("ERROR: Out of function descriptors\n");
-            return -ENOMEM;
-          }
+          if (data->usedesc >= data->ndesc)
+            {
+              berr("ERROR: Out of function descriptors\n");
+              return -ENOMEM;
+            }
 
-        desc = data->descpool + data->usedesc++;
-        desc->entry = sym->st_value + *(uint32_t *)addr;
-        desc->got   = data->gotbase;
-        *(uint32_t *)addr = (uintptr_t)desc;
-      }
-      break;
+          desc = data->descpool + data->usedesc++;
+          desc->entry = sym->st_value + *(uint32_t *)addr;
+          desc->got   = data->gotbase;
+          *(uint32_t *)addr = (uintptr_t)desc;
+        }
+        break;
 #endif
 
-    case R_ARM_ABS32:
-    case R_ARM_TARGET1:  /* New ABI:  TARGET1 always treated as ABS32 */
-      {
-        binfo("Performing ABS32 link "
-              "at addr=%08" PRIxPTR
-              " [%08" PRIx32 "] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              addr, *(uint32_t *)addr,
-              sym, sym->st_value);
+      case R_ARM_ABS32:
+      case R_ARM_TARGET1:  /* New ABI:  TARGET1 always treated as ABS32 */
+        {
+          binfo("Performing ABS32 link "
+                "at addr=%08" PRIxPTR
+                " [%08" PRIx32 "] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                addr, *(uint32_t *)addr,
+                sym, sym->st_value);
 
-        *(uint32_t *)addr += sym->st_value;
-      }
-      break;
+          *(uint32_t *)addr += sym->st_value;
+        }
+        break;
 
 #ifdef CONFIG_ARM_TARGET2_PREL
-    case R_ARM_TARGET2:
-      {
-        binfo("Performing TARGET2 link "
-              "at addr=%08" PRIx32
-              " [%08" PRIx32 "] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              addr, *(uint32_t *)addr,
-              sym, sym->st_value);
+      case R_ARM_TARGET2:
+        {
+          binfo("Performing TARGET2 link "
+                "at addr=%08" PRIx32
+                " [%08" PRIx32 "] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                addr, *(uint32_t *)addr,
+                sym, sym->st_value);
 
-        *(uint32_t *)addr += sym->st_value - addr;
-      }
-      break;
+          *(uint32_t *)addr += sym->st_value - addr;
+        }
+        break;
 #endif
 
-    case R_ARM_V4BX:
-      {
-        binfo("Performing V4BX link "
-              "at addr=%08" PRIxPTR
-              " [%08" PRIx32 "]\n",
-              addr, *(uint32_t *)addr);
+      case R_ARM_V4BX:
+        {
+          binfo("Performing V4BX link "
+                "at addr=%08" PRIxPTR
+                " [%08" PRIx32 "]\n",
+                addr, *(uint32_t *)addr);
 
-        /* Preserve only Rm and the condition code */
+          /* Preserve only Rm and the condition code */
 
-        *(uint32_t *)addr &= 0xf000000f;
+          *(uint32_t *)addr &= 0xf000000f;
 
-        /* Change instruction to 'mov pc, Rm' */
+          /* Change instruction to 'mov pc, Rm' */
 
-        *(uint32_t *)addr |= 0x01a0f000;
-      }
-      break;
+          *(uint32_t *)addr |= 0x01a0f000;
+        }
+        break;
 
-    case R_ARM_PREL31:
-      {
-        binfo("Performing PREL31 link "
-              "at addr=%08" PRIxPTR
-              " [%08" PRIx32 "] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              addr, *(uint32_t *)addr,
-              sym, sym->st_value);
+      case R_ARM_PREL31:
+        {
+          binfo("Performing PREL31 link "
+                "at addr=%08" PRIxPTR
+                " [%08" PRIx32 "] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                addr, *(uint32_t *)addr,
+                sym, sym->st_value);
 
-        offset = *(uint32_t *)addr
-                 + sym->st_value - addr;
-        *(uint32_t *)addr = offset & 0x7fffffff;
-      }
-      break;
+          offset = *(uint32_t *)addr
+                   + sym->st_value - addr;
+          *(uint32_t *)addr = offset & 0x7fffffff;
+        }
+        break;
 
-    case R_ARM_MOVW_ABS_NC:
-    case R_ARM_MOVT_ABS:
-      {
-        binfo("Performing MOVx_ABS [%" PRId32 "] link "
-              "at addr=%08" PRIxPTR
-              " [%08" PRIx32 "] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              ELF32_R_TYPE(rel->r_info), addr,
-              *(uint32_t *)addr,
-              sym, sym->st_value);
+      case R_ARM_MOVW_ABS_NC:
+      case R_ARM_MOVT_ABS:
+        {
+          binfo("Performing MOVx_ABS [%" PRId32 "] link "
+                "at addr=%08" PRIxPTR
+                " [%08" PRIx32 "] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                ELF32_R_TYPE(rel->r_info), addr,
+                *(uint32_t *)addr,
+                sym, sym->st_value);
 
-        offset = *(uint32_t *)addr;
-        offset = ((offset & 0xf0000) >> 4) |
-                 (offset & 0xfff);
+          offset = *(uint32_t *)addr;
+          offset = ((offset & 0xf0000) >> 4) |
+                   (offset & 0xfff);
 
-        offset += sym->st_value;
-        if (ELF32_R_TYPE(rel->r_info) == R_ARM_MOVT_ABS)
-          {
-            offset >>= 16;
-          }
+          offset += sym->st_value;
+          if (ELF32_R_TYPE(rel->r_info) == R_ARM_MOVT_ABS)
+            {
+              offset >>= 16;
+            }
 
-        *(uint32_t *)addr &= 0xfff0f000;
-        *(uint32_t *)addr |= ((offset & 0xf000) << 4) |
-                             (offset & 0x0fff);
-      }
-      break;
+          *(uint32_t *)addr &= 0xfff0f000;
+          *(uint32_t *)addr |= ((offset & 0xf000) << 4) |
+                               (offset & 0x0fff);
+        }
+        break;
 
-    case R_ARM_THM_MOVW_ABS_NC:
-    case R_ARM_THM_MOVT_ABS:
-      {
-        upper_insn = (uint32_t)(*(uint16_t *)addr);
-        lower_insn =
-          (uint32_t)(*(uint16_t *)(addr + 2));
+      case R_ARM_THM_MOVW_ABS_NC:
+      case R_ARM_THM_MOVT_ABS:
+        {
+          upper_insn = (uint32_t)(*(uint16_t *)addr);
+          lower_insn =
+            (uint32_t)(*(uint16_t *)(addr + 2));
 
-        binfo("Performing THM_MOVx [%" PRId32 "] link "
-              "at addr=%08" PRIxPTR
-              " [%04x %04x] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              ELF32_R_TYPE(rel->r_info), addr,
-              (int)upper_insn, (int)lower_insn,
-              sym, sym->st_value);
+          binfo("Performing THM_MOVx [%" PRId32 "] link "
+                "at addr=%08" PRIxPTR
+                " [%04x %04x] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                ELF32_R_TYPE(rel->r_info), addr,
+                (int)upper_insn, (int)lower_insn,
+                sym, sym->st_value);
 
-        /* Extract the 16-bit offset from the
-         * 32-bit instruction
-         */
+          /* Extract the 16-bit offset from the
+           * 32-bit instruction
+           */
 
-        offset =
-          ((upper_insn & 0x000f) << 12) |
-          ((upper_insn & 0x0400) << 1) |
-          ((lower_insn & 0x7000) >> 4) |
-           (lower_insn & 0x00ff);
+          offset =
+            ((upper_insn & 0x000f) << 12) |
+            ((upper_insn & 0x0400) << 1) |
+            ((lower_insn & 0x7000) >> 4) |
+             (lower_insn & 0x00ff);
 
-        /* And perform the relocation */
+          /* And perform the relocation */
 
-        binfo("  offset=%08" PRIx32
-              " branch target=%08" PRIx32 "\n",
-              offset, offset + sym->st_value);
+          binfo("  offset=%08" PRIx32
+                " branch target=%08" PRIx32 "\n",
+                offset, offset + sym->st_value);
 
-        offset += sym->st_value;
+          offset += sym->st_value;
 
-        /* Update the immediate value in the instruction.
-         * For MOVW we want the bottom 16-bits; for MOVT
-         * we want the top 16-bits.
-         */
+          /* Update the immediate value in the instruction.
+           * For MOVW we want the bottom 16-bits; for MOVT
+           * we want the top 16-bits.
+           */
 
-        if (ELF32_R_TYPE(rel->r_info) ==
-            R_ARM_THM_MOVT_ABS)
-          {
-            offset >>= 16;
-          }
+          if (ELF32_R_TYPE(rel->r_info) ==
+              R_ARM_THM_MOVT_ABS)
+            {
+              offset >>= 16;
+            }
 
-        upper_insn = ((upper_insn & 0xfbf0) |
-                      ((offset & 0xf000) >> 12) |
-                      ((offset & 0x0800) >> 1));
-        *(uint16_t *)addr = (uint16_t)upper_insn;
+          upper_insn = ((upper_insn & 0xfbf0) |
+                        ((offset & 0xf000) >> 12) |
+                        ((offset & 0x0800) >> 1));
+          *(uint16_t *)addr = (uint16_t)upper_insn;
 
-        lower_insn = ((lower_insn & 0x8f00) |
-                      ((offset & 0x0700) << 4) |
-                      (offset & 0x00ff));
-        *(uint16_t *)(addr + 2) =
-          (uint16_t)lower_insn;
+          lower_insn = ((lower_insn & 0x8f00) |
+                        ((offset & 0x0700) << 4) |
+                        (offset & 0x00ff));
+          *(uint16_t *)(addr + 2) =
+            (uint16_t)lower_insn;
 
-        binfo("  insn [%04x %04x]\n",
-              (int)upper_insn, (int)lower_insn);
-      }
-      break;
+          binfo("  insn [%04x %04x]\n",
+                (int)upper_insn, (int)lower_insn);
+        }
+        break;
 
-    case R_ARM_THM_CALL:
-    case R_ARM_THM_JUMP24:
-      {
-        uint32_t S;
-        uint32_t J1;
-        uint32_t J2;
+      case R_ARM_THM_CALL:
+      case R_ARM_THM_JUMP24:
+        {
+          uint32_t S;
+          uint32_t J1;
+          uint32_t J2;
 
-        upper_insn = (uint32_t)(*(uint16_t *)addr);
-        lower_insn =
-          (uint32_t)(*(uint16_t *)(addr + 2));
+          upper_insn = (uint32_t)(*(uint16_t *)addr);
+          lower_insn =
+            (uint32_t)(*(uint16_t *)(addr + 2));
 
-        binfo("Performing THM_JUMP24 [%" PRId32
-              "] link "
-              "at addr=%08" PRIxPTR
-              " [%04x %04x] to "
-              "sym=%p st_value=%08" PRIx32 "\n",
-              ELF32_R_TYPE(rel->r_info), addr,
-              (int)upper_insn, (int)lower_insn,
-              sym, sym->st_value);
+          binfo("Performing THM_JUMP24 [%" PRId32
+                "] link "
+                "at addr=%08" PRIxPTR
+                " [%04x %04x] to "
+                "sym=%p st_value=%08" PRIx32 "\n",
+                ELF32_R_TYPE(rel->r_info), addr,
+                (int)upper_insn, (int)lower_insn,
+                sym, sym->st_value);
 
 #ifdef IS_UNDEF_WEAK
-        if (IS_UNDEF_WEAK(sym))
-          {
-            *(uint16_t *)addr = THUMB2_INSN_NOP_UPPER;
-            *(uint16_t *)(addr + 2) = THUMB2_INSN_NOP_LOWER;
-            break;
-          }
+          if (IS_UNDEF_WEAK(sym))
+            {
+              *(uint16_t *)addr = THUMB2_INSN_NOP_UPPER;
+              *(uint16_t *)(addr + 2) = THUMB2_INSN_NOP_LOWER;
+              break;
+            }
 #endif
 
-        S   = (upper_insn >> 10) & 1;
-        J1  = (lower_insn >> 13) & 1;
-        J2  = (lower_insn >> 11) & 1;
+          S   = (upper_insn >> 10) & 1;
+          J1  = (lower_insn >> 13) & 1;
+          J2  = (lower_insn >> 11) & 1;
 
-        offset =
-          (S << 24) |
-          ((~(J1 ^ S) & 1) << 23) |
-          ((~(J2 ^ S) & 1) << 22) |
-          ((upper_insn & 0x03ff) << 12) |
-          ((lower_insn & 0x07ff) << 1);
+          offset =
+            (S << 24) |
+            ((~(J1 ^ S) & 1) << 23) |
+            ((~(J2 ^ S) & 1) << 22) |
+            ((upper_insn & 0x03ff) << 12) |
+            ((lower_insn & 0x07ff) << 1);
 
-        /* Sign extend */
+          /* Sign extend */
 
-        if (offset & 0x01000000)
-          {
-            offset -= 0x02000000;
-          }
+          if (offset & 0x01000000)
+            {
+              offset -= 0x02000000;
+            }
 
-        binfo("  S=%" PRId32 " J1=%" PRId32
-              " J2=%" PRId32
-              " offset=%08" PRIx32
-              " branch target=%08" PRIx32 "\n",
-              S, J1, J2, offset,
-              offset + sym->st_value - addr);
+          binfo("  S=%" PRId32 " J1=%" PRId32
+                " J2=%" PRId32
+                " offset=%08" PRIx32
+                " branch target=%08" PRIx32 "\n",
+                S, J1, J2, offset,
+                offset + sym->st_value - addr);
 
-        offset += sym->st_value - addr;
+          offset += sym->st_value - addr;
 
-        if (ELF32_ST_TYPE(sym->st_info) == STT_FUNC
-            && (offset & 1) == 0)
-          {
-            berr("ERROR: JUMP24 [%" PRId32 "] "
-                 "requires odd offset, "
-                 "offset=%08" PRIx32 "\n",
-                 ELF32_R_TYPE(rel->r_info), offset);
+          if (ELF32_ST_TYPE(sym->st_info) == STT_FUNC
+              && (offset & 1) == 0)
+            {
+              berr("ERROR: JUMP24 [%" PRId32 "] "
+                   "requires odd offset, "
+                   "offset=%08" PRIx32 "\n",
+                   ELF32_R_TYPE(rel->r_info), offset);
 
-            return -EINVAL;
-          }
+              return -EINVAL;
+            }
 
-        if (offset < (int32_t)0xff000000 ||
-            offset >= (int32_t)0x01000000)
-          {
-            berr("ERROR: JUMP24 [%" PRId32 "] "
-                 "relocation out of range, "
-                 "branch target=%08" PRIx32 "\n",
-                 ELF32_R_TYPE(rel->r_info), offset);
+          if (offset < (int32_t)0xff000000 ||
+              offset >= (int32_t)0x01000000)
+            {
+              berr("ERROR: JUMP24 [%" PRId32 "] "
+                   "relocation out of range, "
+                   "branch target=%08" PRIx32 "\n",
+                   ELF32_R_TYPE(rel->r_info), offset);
 
-            return -EINVAL;
-          }
+              return -EINVAL;
+            }
 
-        S  = (offset >> 24) & 1;
-        J1 = S ^ (~(offset >> 23) & 1);
-        J2 = S ^ (~(offset >> 22) & 1);
+          S  = (offset >> 24) & 1;
+          J1 = S ^ (~(offset >> 23) & 1);
+          J2 = S ^ (~(offset >> 22) & 1);
 
-        upper_insn = ((upper_insn & 0xf800) |
-                      (S << 10) |
-                      ((offset >> 12) & 0x03ff));
-        *(uint16_t *)addr = (uint16_t)upper_insn;
+          upper_insn = ((upper_insn & 0xf800) |
+                        (S << 10) |
+                        ((offset >> 12) & 0x03ff));
+          *(uint16_t *)addr = (uint16_t)upper_insn;
 
-        lower_insn = ((lower_insn & 0xd000) |
-                      (J1 << 13) | (J2 << 11) |
-                      ((offset >> 1) & 0x07ff));
-        *(uint16_t *)(addr + 2) =
-          (uint16_t)lower_insn;
+          lower_insn = ((lower_insn & 0xd000) |
+                        (J1 << 13) | (J2 << 11) |
+                        ((offset >> 1) & 0x07ff));
+          *(uint16_t *)(addr + 2) =
+            (uint16_t)lower_insn;
 
-        binfo("  S=%" PRId32 " J1=%" PRId32
-              " J2=%" PRId32
-              " insn [%04" PRIx32
-              " %04" PRIx32 "]\n",
-              S, J1, J2, upper_insn, lower_insn);
-      }
-      break;
+          binfo("  S=%" PRId32 " J1=%" PRId32
+                " J2=%" PRId32
+                " insn [%04" PRIx32
+                " %04" PRIx32 "]\n",
+                S, J1, J2, upper_insn, lower_insn);
+        }
+        break;
 
-    case R_ARM_THM_JUMP11:
-      {
-        offset =
-          (uint32_t)(*(uint16_t *)addr & 0x7ff)
-          << 1;
-        if (offset & 0x0800)
-          {
-            offset -= 0x1000;
-          }
+      case R_ARM_THM_JUMP11:
+        {
+          offset =
+            (uint32_t)(*(uint16_t *)addr & 0x7ff)
+            << 1;
+          if (offset & 0x0800)
+            {
+              offset -= 0x1000;
+            }
 
-        offset += sym->st_value - addr;
+          offset += sym->st_value - addr;
 
-        if (ELF32_ST_TYPE(sym->st_info) == STT_FUNC
-            && (offset & 1) == 0)
-          {
-            berr("ERROR: JUMP11 [%" PRId32 "] "
-                 "requires odd offset, "
-                 "offset=%08" PRIx32 "\n",
-                 ELF32_R_TYPE(rel->r_info), offset);
+          if (ELF32_ST_TYPE(sym->st_info) == STT_FUNC
+              && (offset & 1) == 0)
+            {
+              berr("ERROR: JUMP11 [%" PRId32 "] "
+                   "requires odd offset, "
+                   "offset=%08" PRIx32 "\n",
+                   ELF32_R_TYPE(rel->r_info), offset);
 
-            return -EINVAL;
-          }
+              return -EINVAL;
+            }
 
-        if (offset < (int32_t)0xfffff800 ||
-            offset >= (int32_t)0x0800)
-          {
-            berr("ERROR: JUMP11 [%" PRId32 "] "
-                 "relocation out of range, "
-                 "branch target=%08" PRIx32 "\n",
-                 ELF32_R_TYPE(rel->r_info), offset);
+          if (offset < (int32_t)0xfffff800 ||
+              offset >= (int32_t)0x0800)
+            {
+              berr("ERROR: JUMP11 [%" PRId32 "] "
+                   "relocation out of range, "
+                   "branch target=%08" PRIx32 "\n",
+                   ELF32_R_TYPE(rel->r_info), offset);
 
-            return -EINVAL;
-          }
+              return -EINVAL;
+            }
 
-        offset >>= 1;
+          offset >>= 1;
 
-        *(uint16_t *)addr &= 0xf800;
-        *(uint16_t *)addr |= offset & 0x7ff;
-      }
-      break;
+          *(uint16_t *)addr &= 0xf800;
+          *(uint16_t *)addr |= offset & 0x7ff;
+        }
+        break;
 
-    case R_ARM_RELATIVE:
-  #ifdef CONFIG_ARCH_ARM_M
-    case R_ARM_GLOB_DAT:
-  #endif
-    case R_ARM_JUMP_SLOT:
-      {
-        *(uint32_t *)addr = (uint32_t)sym->st_value;
-      }
-      break;
+      case R_ARM_RELATIVE:
+#ifdef CONFIG_ARCH_ARM_M
+      case R_ARM_GLOB_DAT:
+#endif
+      case R_ARM_JUMP_SLOT:
+        {
+          *(uint32_t *)addr = (uint32_t)sym->st_value;
+        }
+        break;
 
-    default:
-      berr("ERROR: Unsupported relocation: "
-           "%" PRId32 "\n",
-           ELF32_R_TYPE(rel->r_info));
-      return -EINVAL;
+      default:
+        {
+          berr("ERROR: Unsupported relocation: "
+               "%" PRId32 "\n",
+               ELF32_R_TYPE(rel->r_info));
+          return -EINVAL;
+        }
     }
 
   return OK;
