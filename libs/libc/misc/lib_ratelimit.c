@@ -84,7 +84,7 @@ bool ratelimit_islimited(FAR struct ratelimit_state_s *state)
   pthread_mutex_lock(&state->lock.mutex);
 #endif
 
-  now = TICK2SEC(clock());
+  now = TICK2SEC(CLOCK2TICK(clock()));
 
   /* Start a new window on the first event, or when the current window
    * has expired.  count is zero only before the first event of a window,
