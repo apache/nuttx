@@ -86,6 +86,9 @@ The count-based interface is as follows:
   * ``void     (*cancel)(FAR struct oneshot_lowerhalf_s *lower);``
   * ``clkcnt_t (*max_delay)(FAR struct oneshot_lowerhalf_s *lower);``
 
+The ``start_absolute`` operation is required: the absolute-start helpers
+assert its presence and do not emulate it from a relative delay.
+
 The above count-based interfaces provide functions for:
 
   * getting the current timer count,

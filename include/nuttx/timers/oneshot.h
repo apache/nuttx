@@ -212,7 +212,9 @@ struct oneshot_operations_s
   CODE void     (*start)(FAR struct oneshot_lowerhalf_s *lower,
                          clkcnt_t delay);
 
-  /* Start an absolute timer. */
+  /* Start an absolute timer.  This operation is required: the absolute
+   * start helpers assert it and do not emulate it from a relative delay.
+   */
 
   CODE void     (*start_absolute)(FAR struct oneshot_lowerhalf_s *lower,
                                   clkcnt_t cnt);
@@ -492,8 +494,11 @@ int oneshot_start(FAR struct oneshot_lowerhalf_s *lower,
  * Description:
  *   Set the absolute time to trigger the clockevent.
  *
+ *   The lower-half must provide ops->start_absolute; there is no
+ *   emulation fallback for a missing operation.
+ *
  * Input Parameters:
- *   ops - The oneshot interface.
+ *   lower - The oneshot lower-half interface.
  *   expected - The expected time count.
  *
  * Returned Value:
