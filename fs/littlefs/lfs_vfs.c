@@ -601,6 +601,17 @@ static int littlefs_open(FAR struct file *filep, FAR const char *relpath,
           goto errout;
         }
     }
+  else if (ret < 0)
+    {
+      /* Metadata read failed (e.g. LFS_ERR_IO). Do not continue with
+       * the open: the failed read may have left the littlefs read
+       * cache inconsistent, so opening based on it could expose stale
+       * directory state. Match the other lfs_stat() call sites.
+       */
+
+      ret = littlefs_convert_result(ret);
+      goto errout;
+    }
 #endif
 
   oflags = littlefs_convert_oflags(oflags);
