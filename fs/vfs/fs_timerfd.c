@@ -342,6 +342,7 @@ static ssize_t timerfd_read(FAR struct file *filep, FAR char *buffer,
             {
               dev->cancel = false;
               leave_critical_section(intflags);
+              nxsem_destroy(&sem.sem);
               return -ECANCELED;
             }
         }
