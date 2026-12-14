@@ -1,6 +1,8 @@
 /****************************************************************************
  * drivers/trace32/hostfs_t32term.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -190,6 +192,7 @@ int host_rmdir(FAR const char *pathname)
 {
   FAR char *buf = lib_get_tempbuffer(PATH_MAX);
   int ret;
+
   if (buf == NULL)
     {
       return -ENOMEM;
