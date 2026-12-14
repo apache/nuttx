@@ -155,7 +155,27 @@ int genphy_config_aneg(FAR struct phy_device_s *phydev)
 
   if (!phydev->autoneg)
     {
-      return -EOPNOTSUPP;
+      uint16_t mcr = 0;
+
+      if (phydev->speed == 1000)
+        {
+          mcr |= MII_MCR_SPEED1000;
+        }
+      else if (phydev->speed == 100)
+        {
+          mcr |= MII_MCR_SPEED100;
+        }
+
+      if (phydev->duplex == DUPLEX_FULL)
+        {
+          mcr |= MII_MCR_FULLDPLX;
+        }
+
+      return phy_modify(phydev, MII_MCR,
+                        MII_MCR_ANENABLE | MII_MCR_ANRESTART |
+                        MII_MCR_SPEED1000 | MII_MCR_SPEED100 |
+                        MII_MCR_FULLDPLX,
+                        mcr);
     }
 
   /* Build ADVERTISE register value from advertising bitmask */
@@ -260,6 +280,32 @@ int genphy_read_status(FAR struct phy_device_s *phydev)
     {
       phydev->speed = 0;
       phydev->duplex = DUPLEX_UNKNOWN;
+      return OK;
+    }
+
+  if (!phydev->autoneg)
+    {
+      int mcr = phy_read(phydev, MII_MCR);
+
+      if (mcr < 0)
+        {
+          return mcr;
+        }
+
+      if (mcr & MII_MCR_SPEED1000)
+        {
+          phydev->speed = 1000;
+        }
+      else if (mcr & MII_MCR_SPEED100)
+        {
+          phydev->speed = 100;
+        }
+      else
+        {
+          phydev->speed = 10;
+        }
+
+      phydev->duplex = (mcr & MII_MCR_FULLDPLX) ? DUPLEX_FULL : DUPLEX_HALF;
       return OK;
     }
 

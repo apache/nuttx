@@ -40,7 +40,6 @@
 
 #include "arm_internal.h"
 #include "chip.h"
-#include "hardware/stm32_eth_v2.h"
 #include "stm32.h"
 #include "stm32_mdio_gpio.h"
 
