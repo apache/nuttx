@@ -234,3 +234,43 @@ Scan  Groups  Warnings  Shown  Deferred  Repeats  Overflow  Objects
 The fifth scan follows no new allocations.  Its five warnings come
 from the fourth scan's backlog.  After further growth the sixth scan
 suppresses the ten groups already shown.
+
+Checking concurrent allocations
+-------------------------------
+
+With pthreads and full tracking enabled, run ``kfence conc`` on an
+isolated test image.  Six workers start together and each performs
+3000 iterations.  They check data patterns, resize prefixes and
+alignment.  Shared slots allow one worker to release a block allocated
+by another.  ``handoffs`` counts these transfers.  The number of
+operations can vary with scheduling.
+
+At the midpoint, three workers each run one positive control.  Each
+control temporarily excludes competing heap activity from the other
+workers.  Expect a nonzero handoff count, no pattern or allocation
+failures, and one additional report of each type.  Compare ``dropped``
+and ``rebuilt`` before and after the test.  A passing run exercises
+task interleaving on one CPU.  It does not test SMP.
+
+Measuring scan time
+-------------------
+
+With growth scans and full tracking enabled, run ``kfence leak-bench``.
+Use a quiet console and an image with enough free heap for 768 live
+blocks (128640 bytes of payload), their pointers and heap overhead.
+
+* Check five empty scans for zero groups and zero scored objects.
+  Each scan still visits all 1024 tracking entries.
+* Check five populated scans for 128 groups and 768 scored objects.
+  Each of the 128 distinct allocation sites contributes six blocks.
+  Reject the measurement if the observed counts differ from the labels.
+* The last measurement covers 20 consecutive start and stop pairs.
+
+The command reports minimum, median and maximum scan times and the
+mean time per pair, in microseconds.  Elapsed time includes logging
+inside the calls.  With synchronous console output, an empty scan
+prints one summary, a populated scan prints 128 group lines and a
+summary, and each start and stop pair prints two lines.  Allocation,
+cleanup and the benchmark's own summaries are outside the timers.
+Console speed and simulator host load can dominate these times.
+They do not measure CPU time or time spent in the critical section.
