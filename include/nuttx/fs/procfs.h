@@ -257,9 +257,7 @@ void procfs_sprintf(FAR char *buf, size_t size, FAR off_t *offset,
  * Description:
  *   Add a new entry to the procfs file system.
  *
- *   NOTE: This function should be called *prior* to mounting the procfs
- *   file system to prevent concurrency problems with the modification of
- *   the procfs data set while it is in use.
+ *   The entry may be registered while the procfs file system is in use.
  *
  * Input Parameters:
  *   entry - Describes the entry to be registered.
