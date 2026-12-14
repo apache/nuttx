@@ -60,7 +60,7 @@ else ifeq ($(CONFIG_ARCH_CORTEX_R82),y)
   ARCHCPUFLAGS += -mcpu=cortex-r82
 endif
 
-ifeq ($(CONFIG_ARM_TOOLCHAIN_CLANG),y)
+ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),y)
   ARCHCPUFLAGS += --target=aarch64-none-elf
 endif
 
@@ -123,7 +123,7 @@ ifeq ($(CONFIG_MM_KASAN_INSTRUMENT_ALL),y)
     KASAN_PARAM += asan-instrument-writes=0
   endif
 
-  ifeq ($(CONFIG_ARM_TOOLCHAIN_CLANG),y)
+  ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),y)
     ARCHOPTIMIZATION += $(addprefix -mllvm ,$(KASAN_PARAM))
   else
     ARCHOPTIMIZATION += $(addprefix --param ,$(KASAN_PARAM))
