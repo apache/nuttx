@@ -296,7 +296,7 @@ static inline_function uint64_t *x86_64_get_ktopstk(void)
 {
   uint64_t *ktopstk;
   __asm__ volatile("movq %%gs:(%c1), %0"
-                   : "=rm" (ktopstk)
+                   : "=r" (ktopstk)
                    : "i" (offsetof(struct intel64_cpu_s, ktopstk)));
   return ktopstk;
 }
