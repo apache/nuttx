@@ -570,7 +570,8 @@ procfs_create_custom(FAR const char *path, mode_t mode,
  *   of them is closed.
  *
  * Input Parameters:
- *   entry - The entry returned by procfs_create_*(), or NULL
+ *   entry - The entry returned by procfs_create_*().  NULL and entries
+ *           not created by procfs_create_*() are ignored.
  *
  ****************************************************************************/
 
