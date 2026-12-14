@@ -106,6 +106,24 @@ static struct pm_stability_governor_s g_stability_governor;
  * Private Functions
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: stability_governor_thresh
+ *
+ * Description:
+ *   Return the stability threshold of a PM state in a domain.
+ *
+ ****************************************************************************/
+
+static clock_t stability_governor_thresh(int domain, enum pm_state_e state)
+{
+#ifdef PM_GOVERNOR_STABILITY_THRESH
+  return g_stability_governor_thresh[domain][state];
+#else
+  UNUSED(domain);
+  return g_stability_governor_thresh[state];
+#endif
+}
+
 /* Timer cb only to make sure system will wake from WFI */
 
 static void stability_governor_timer_cb(wdparm_t arg)
@@ -169,7 +187,6 @@ static enum pm_state_e stability_governor_checkstate(int domain)
   enum pm_state_e state_pending;
   enum pm_state_e state;
   bool wdog_wakeup;
-  clock_t thresh;
 
   gdom = &g_stability_governor.domain[domain];
   pdom = &g_pmdomains[domain];
@@ -187,18 +204,13 @@ static enum pm_state_e stability_governor_checkstate(int domain)
   gdom->state_pending = state;
   gdom->wdog_wakeup = false;
 
-#ifdef PM_GOVERNOR_STABILITY_THRESH
-  thresh = g_stability_governor_thresh[domain][state];
-#else
-  thresh = g_stability_governor_thresh[state];
-#endif
   /* If pm stability check disabled state or pm stable enough, do nothing */
 
-  if (thresh > 0 &&
+  if (stability_governor_thresh(domain, state) > 0 &&
      (!wdog_wakeup || state_pending != state))
     {
       state = pdom->state;
-      if (thresh > 0)
+      if (stability_governor_thresh(domain, state) > 0)
         {
           /* The domain last state can not be backward, need to holding
            * to the lowest power-level with stability check disabled
@@ -206,7 +218,7 @@ static enum pm_state_e stability_governor_checkstate(int domain)
 
           for (; state > PM_NORMAL; state--)
             {
-              if (thresh == 0)
+              if (stability_governor_thresh(domain, state) == 0)
                 {
                   break;
                 }
