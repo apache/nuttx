@@ -155,7 +155,8 @@ add_compile_options(
   -Wundef
   -Wno-attributes
   -Wno-unknown-pragmas
-  $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>)
+  $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes>
+  $<$<COMPILE_LANGUAGE:ASM>:-Wa,--divide>)
 
 # LLVM target definitions
 set(LLVM_ARCHTYPE "x86_64")
