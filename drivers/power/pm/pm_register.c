@@ -61,7 +61,7 @@ static int pm_register_callback(FAR struct pm_domain_s *pdom,
   dq_queue_t *head = &pdom->registry;
   dq_entry_t *node;
 
-  for (node = head->tail; node; node = node->flink)
+  for (node = head->tail; node; node = node->blink)
     {
       struct pm_callback_s *ncb;
 
@@ -71,11 +71,13 @@ static int pm_register_callback(FAR struct pm_domain_s *pdom,
           return -EEXIST;
         }
 
-      /* Callbacks with higher prio should be in front of registry dqlist
-       * so that they are called first.
+      /* The registry is walked from the tail when entering a lower power
+       * state, so keep it sorted by ascending prio: higher prio callbacks
+       * are called first on entry and last on exit.  Equal prio keeps the
+       * registration order.
        */
 
-      if (cb->prio <= ncb->prio)
+      if (ncb->prio <= cb->prio)
         {
           dq_addafter(node, &cb->entry, head);
           return OK;
