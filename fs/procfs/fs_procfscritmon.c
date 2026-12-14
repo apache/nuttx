@@ -186,8 +186,10 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0
 #  ifdef CONFIG_SMP
   clock_t *busywait_max = &per_cpu_var_smp(g_busywait_max, cpu);
+  clock_t *busywait_total = &per_cpu_var_smp(g_busywait_total, cpu);
 #  else
   clock_t *busywait_max = &this_cpu_var(g_busywait_max);
+  clock_t *busywait_total = &this_cpu_var(g_busywait_total);
 #  endif
 #endif
   UNUSED(maxtime);
@@ -301,9 +303,9 @@ static ssize_t critmon_read_cpu(FAR struct critmon_file_s *attr,
 
   /* Convert and generate output for all busywait time when trying spinlock */
 
-  if (*busywait_max > 0)
+  if (*busywait_total > 0)
     {
-      perf_convert(*busywait_max, &all_time);
+      perf_convert(*busywait_total, &all_time);
     }
   else
     {
