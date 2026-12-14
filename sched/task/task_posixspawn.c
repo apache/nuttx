@@ -126,7 +126,7 @@ static int nxposix_spawn_exec(FAR pid_t *pidp, FAR const char *path,
 
   /* Return the task ID to the caller */
 
-  if (pid)
+  if (pidp != NULL)
     {
       *pidp = pid;
     }
