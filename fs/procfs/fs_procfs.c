@@ -231,8 +231,8 @@ static const struct procfs_entry_s g_procfs_entries[] =
 #ifdef CONFIG_FS_PROCFS_REGISTER
 static DEFINE_PER_CPU_BSS_BMP(struct dq_queue_s, g_procfs_dynentries);
 #define g_procfs_dynentries this_cpu_var_bmp(g_procfs_dynentries)
-static DEFINE_PER_CPU_BMP_INIT(rw_semaphore_t, g_procfs_dynlock,
-                               RWSEM_INITIALIZER);
+static DEFINE_PER_CPU_BMP(rw_semaphore_t, g_procfs_dynlock) =
+  RWSEM_INITIALIZER;
 #define g_procfs_dynlock this_cpu_var_bmp(g_procfs_dynlock)
 #endif
 
