@@ -134,11 +134,28 @@ live task can score only 50.  A growing cache can exceed the threshold
 despite having a valid owner.  Check ownership and expected lifetime
 before concluding that a group leaks.
 
-The scan keeps up to 128 groups.  Additional groups can be omitted.
-At most five ``WARN`` lines appear per scan.  A group above the
-threshold can be suppressed on subsequent scans even if the display
-limit prevented its first warning from appearing.  Compare the
-``warnings``, ``shown`` and ``suppressed_repeat`` counts in the summary.
+The scan keeps up to 128 groups.  It admits groups still present
+from the previous scan before filling free slots with new groups.
+This preserves their growth baselines even if the order of objects
+changes.  The summary counts all eligible objects in ``scored_objects``,
+including those omitted from scoring.  ``groups_overflow`` counts
+distinct omitted keys and ``overflow_objects`` counts their objects.
+Counting distinct keys can take quadratic time in the snapshot size
+and runs outside the critical section.
+
+Each scan prints at most five ``WARN`` lines, highest score first.
+The ``warnings`` count is the sum of three counts.
+
+* ``shown`` counts warnings printed by this scan.
+* ``suppressed_repeat`` counts qualifying groups already shown.
+* ``deferred`` counts warnings waiting for a later scan.  While a group
+  stays present, it retains its highest pending score and the features
+  that earned it.  Its ``GROUP`` line always shows the current score.
+  A delayed ``WARN`` can show an earlier score alongside the current
+  object count and byte total.
+
+Leaving the group table or ending observation clears a group's history.
+An omitted group needs a free slot to establish a new baseline.
 
 Checking the allocation site
 ----------------------------
@@ -192,3 +209,28 @@ no warnings.  The second should show one warning for the worker's
 20 objects (7360 bytes), with ``score=100`` and ``task_exited=1``.
 The caller's stable cache should score 20 without a warning.
 The caller releases both groups after stopping observation.
+
+Checking group and display limits
+---------------------------------
+
+Run ``kfence leak-gdemo`` with full tracking on an isolated test image.
+The test needs 129 distinguishable call sites, room for 387 tracked
+objects and 132096 bytes of payload plus bookkeeping and heap overhead.
+Compare the six ``KFENCE LEAK scan`` summaries with the expected counts
+below.  The last three columns show ``suppressed_repeat``,
+``groups_overflow`` and ``overflow_objects``, respectively.
+
+====  ======  ========  =====  ========  =======  ========  =======
+Scan  Groups  Warnings  Shown  Deferred  Repeats  Overflow  Objects
+====  ======  ========  =====  ========  =======  ========  =======
+1     127     0         0      0         0        0         0
+2     128     0         0      0         0        0         0
+3     128     0         0      0         0        1         1
+4     128     128       5      123       0        1         2
+5     128     123       5      118       0        1         2
+6     128     128       5      113       10       1         3
+====  ======  ========  =====  ========  =======  ========  =======
+
+The fifth scan follows no new allocations.  Its five warnings come
+from the fourth scan's backlog.  After further growth the sixth scan
+suppresses the ten groups already shown.
