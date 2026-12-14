@@ -174,7 +174,7 @@ static const struct procfs_operations g_gpio_procfs_ops =
   gpio_procfs_stat,   /* stat */
 };
 
-static const struct procfs_entry_s g_gpio_procfs =
+static struct procfs_entry_s g_gpio_procfs =
 {
   "gpio", &g_gpio_procfs_ops, PROCFS_FILE_TYPE
 };

@@ -76,7 +76,7 @@ static const struct procfs_operations g_sensor_monitor_operations =
   sensor_monitor_write,   /* write */
 };
 
-static const struct procfs_entry_s g_sensor_monitor_entry =
+static struct procfs_entry_s g_sensor_monitor_entry =
 {
   "sensor_monitor", &g_sensor_monitor_operations
 };
