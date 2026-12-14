@@ -32,6 +32,8 @@
 
 #ifdef CONFIG_MM_KFENCE
 
+#include <stddef.h>
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -53,6 +55,12 @@ void mm_kfence_objects(void);
 int mm_kfence_counters(FAR unsigned int *tracked_total,
                        FAR unsigned int *overflow, FAR unsigned int *uaf,
                        FAR unsigned int *doublefree);
+
+/* Read the cumulative number of blocks drained on allocation failure
+ * and the current quarantined payload in bytes. Either output may be NULL.
+ */
+
+int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes);
 
 /* Return one if the address currently names a live tracked object. */
 

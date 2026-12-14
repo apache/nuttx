@@ -192,6 +192,10 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 #ifdef CONFIG_MM_KFENCE
   size_t reqsize = size;
   bool tracked;
+  unsigned int rounds = 0;
+#  if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
+  bool flushed = false;
+#  endif
 #endif
 
   if (mm_skip_operation(heap, NULL, size))
@@ -246,6 +250,12 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
     }
 
   DEBUGASSERT(alignsize >= MM_ALIGN);
+
+#ifdef CONFIG_MM_KFENCE
+  /* Retain the original request and sampling decision across retries. */
+
+retry:
+#endif
 
   /* We need to hold the MM mutex while we muck with the nodelist. */
 
@@ -391,13 +401,28 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 #if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
   /* Try again after free delay list */
 
+#  ifdef CONFIG_MM_KFENCE
+  else if (!flushed && free_delaylist(heap, true))
+    {
+      flushed = true;
+      goto retry;
+    }
+#  else
   else if (free_delaylist(heap, true))
     {
-#  ifdef CONFIG_MM_KFENCE
-      return mm_malloc_internal(heap, reqsize, raw, caller);
-#  else
       return mm_malloc(heap, size);
+    }
 #  endif
+#endif
+
+#ifdef CONFIG_MM_KFENCE
+  /* Drain only after releasing the heap lock and trying delayed frees. */
+
+  else if (rounds < MM_KFENCE_OOM_ROUNDS &&
+           mm_kfence_oom_drain(heap, alignsize))
+    {
+      rounds++;
+      goto retry;
     }
 #endif
 

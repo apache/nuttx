@@ -27,11 +27,13 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
 #include <syslog.h>
 
+#include <nuttx/arch.h>
 #include <nuttx/irq.h>
 #include <nuttx/mm/kfence.h>
 #include <nuttx/sched.h>
@@ -110,6 +112,11 @@ static int g_kfence_fresh;
 static uint32_t g_kfence_rebuilt;
 static uint32_t g_kfence_clock;
 static int g_kfence_qcount;
+static size_t g_kfence_qbytes;
+static uint32_t g_kfence_oom_drained;
+static size_t g_kfence_oom_drained_bytes;
+static uint32_t g_kfence_budget_evicted;
+static bool g_kfence_draining;
 
 /* Only quarantined entries hold fingerprints.  Both directions use
  * one-based indices.  The quarantine critical section protects the pool.
@@ -498,6 +505,7 @@ static void mm_kfence_rebuild(void)
   g_kfence_quar_tail  = 0;
   g_kfence_empty_head = 0;
   g_kfence_qcount     = 0;
+  g_kfence_qbytes     = 0;
   g_kfence_fresh      = MM_KFENCE_MAX_TRACK;
 
   for (i = 0; i < MM_KFENCE_MAX_TRACK; i++)
@@ -610,6 +618,7 @@ static void mm_kfence_rebuild(void)
 
               g_kfence_quar_tail = (int32_t)(best + 1);
               g_kfence_qcount++;
+              g_kfence_qbytes += g_kfence_table[best].reqsize;
             }
 
           placed++;
@@ -644,12 +653,19 @@ static int mm_kfence_list_pop_head(FAR int32_t *head,
 
 static void mm_kfence_unquarantine(int idx)
 {
+  size_t size = g_kfence_table[idx].reqsize;
+
   mm_kfence_list_unlink(&g_kfence_quar_head,
                         &g_kfence_quar_tail, idx);
+
+  /* Unlink can rebuild both totals, so subtract only afterwards. */
+
   if (g_kfence_qcount > 0)
     {
       g_kfence_qcount--;
     }
+
+  g_kfence_qbytes = g_kfence_qbytes >= size ? g_kfence_qbytes - size : 0;
 
   if (g_kfence_table[idx].fp_slot != 0)
     {
@@ -836,10 +852,10 @@ static int mm_kfence_fp_check(int idx)
          ? -1 : (int)n;
 }
 
-static bool mm_kfence_fp_candidate(int cand, int idx)
+static bool mm_kfence_fp_candidate(int cand)
 {
-  return cand >= 0 && cand < MM_KFENCE_MAX_TRACK && cand != idx &&
-         g_kfence_table[cand].state == MM_KFENCE_STATE_QUARANTINED &&
+  return g_kfence_table[cand].state == MM_KFENCE_STATE_QUARANTINED &&
+         g_kfence_table[cand].heap != NULL &&
          g_kfence_table[cand].mem != NULL &&
          g_kfence_table[cand].reqsize <= MM_KFENCE_QUARANTINE_MAXSIZE;
 }
@@ -951,6 +967,231 @@ static void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
     }
 }
 
+#if defined(__x86_64__) && defined(CONFIG_FRAME_POINTER) && \
+    UINTPTR_MAX == UINT64_MAX
+#  define MM_KFENCE_RBP_WALK 1
+
+/* Keep this function and mm_kfence_track out of line.  The first return
+ * PC belongs to mm_kfence_track and is skipped in both debug and optimized
+ * builds.  Stop at the task stack boundary instead of unwinding through
+ * the host thread on SIM.
+ */
+
+static noinline_function void mm_kfence_capture_bt(FAR void **bt)
+{
+  FAR struct tcb_s *tcb = nxsched_self();
+  uintptr_t fp = (uintptr_t)__builtin_frame_address(0);
+  uintptr_t base;
+  uintptr_t top;
+  unsigned int i;
+
+  if (tcb == NULL || tcb->stack_base_ptr == NULL ||
+      up_interrupt_context())
+    {
+      return;
+    }
+
+  base = (uintptr_t)tcb->stack_base_ptr;
+  if (tcb->adj_stack_size > UINTPTR_MAX - base)
+    {
+      return;
+    }
+
+  top = base + tcb->adj_stack_size;
+  for (i = 0; i <= MM_KFENCE_BT_DEPTH; i++)
+    {
+      uintptr_t frame[2];
+
+      if (fp < base || fp >= top || top - fp < sizeof(frame) ||
+          (fp & (sizeof(uintptr_t) - 1)) != 0)
+        {
+          break;
+        }
+
+      /* The saved RBP precedes the return PC. */
+
+      memcpy(frame, (FAR const void *)fp, sizeof(frame));
+      if (frame[1] < 4096)
+        {
+          break;
+        }
+
+      if (i > 0)
+        {
+          bt[i - 1] = (FAR void *)frame[1];
+        }
+
+      if (frame[0] <= fp || frame[0] - fp > 64 * 1024)
+        {
+          break;
+        }
+
+      fp = frame[0];
+    }
+}
+#endif
+
+/* Hold the critical section while picking and checking a victim.  A NULL
+ * heap selects the global FIFO head.  An allocation failure can reclaim
+ * memory only from the heap on which the allocation was attempted.
+ */
+
+static int mm_kfence_oldest(FAR void *heap)
+{
+  int32_t link = g_kfence_quar_head;
+  int i;
+
+  for (i = 0; link != 0 && i < MM_KFENCE_QUARANTINE_MAX; i++)
+    {
+      int idx;
+
+      if (!mm_kfence_link_ok(link))
+        {
+          break;
+        }
+
+      idx = link - 1;
+      if (!mm_kfence_fp_candidate(idx))
+        {
+          break;
+        }
+
+      if (heap == NULL || g_kfence_table[idx].heap == heap)
+        {
+          return idx;
+        }
+
+      link = g_kfence_table[idx].list_next;
+    }
+
+  /* Distinguish an empty or unrelated queue from inconsistent links. */
+
+  return link == 0 && i == g_kfence_qcount ? -ENOENT : -EINVAL;
+}
+
+static FAR void *mm_kfence_evict(FAR void *heap,
+                                 FAR struct mm_kfence_report_s *report)
+{
+  FAR struct mm_kfence_entry_s *e;
+  int idx = mm_kfence_oldest(heap);
+  int bad;
+
+  if (idx == -EINVAL)
+    {
+      mm_kfence_rebuild();
+      idx = mm_kfence_oldest(heap);
+    }
+
+  if (idx < 0)
+    {
+      return NULL;
+    }
+
+  e = &g_kfence_table[idx];
+  report->type = MM_KFENCE_REPORT_NONE;
+  report->mem  = e->mem;
+  report->size = e->reqsize;
+  bad = mm_kfence_fp_check(idx);
+  if (bad >= 0)
+    {
+      mm_kfence_fill_report(report, MM_KFENCE_REPORT_UAF, e->mem,
+                            e->reqsize, (size_t)bad, e, (pid_t)-1, "?");
+    }
+
+  if (heap != NULL)
+    {
+      g_kfence_oom_drained++;
+      g_kfence_oom_drained_bytes += e->reqsize;
+    }
+  else if (g_kfence_qcount < MM_KFENCE_QUARANTINE_MAX)
+    {
+      /* Count only evictions additional to the ordinary FIFO limit. */
+
+      g_kfence_budget_evicted++;
+    }
+
+  mm_kfence_set_freed(idx);
+  return e->heap;
+}
+
+/* The caller checks an individual block against the byte cap first. */
+
+static bool mm_kfence_room(size_t size)
+{
+  return g_kfence_qcount < MM_KFENCE_QUARANTINE_MAX &&
+         g_kfence_qbytes <= MM_KFENCE_QUARANTINE_BUDGET_BYTES - size;
+}
+
+static void mm_kfence_print_report(FAR struct mm_kfence_report_s *r)
+{
+  /* 19 bytes per address: "0x" + 16 hex digits + separator */
+
+  char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
+
+  mm_kfence_who(&r->free_pid, r->free_comm);
+  mm_kfence_format_bt(btbuf, sizeof(btbuf), r->alloc_bt);
+
+  if (r->type == MM_KFENCE_REPORT_OVERFLOW)
+    {
+      syslog(LOG_ERR,
+             "KFENCE: heap overflow detected addr=%p size=%zu "
+             "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
+             "free_pid=%d free_comm=%s alloc_bt=%s\n",
+             r->mem, r->size, r->offset,
+             (int)r->alloc_pid, r->alloc_comm,
+             (int)r->free_pid, r->free_comm,
+             btbuf);
+    }
+  else if (r->type == MM_KFENCE_REPORT_UAF)
+    {
+      syslog(LOG_ERR,
+             "KFENCE: use-after-free write detected addr=%p "
+             "size=%zu first_bad_offset=%zu alloc_pid=%d "
+             "alloc_comm=%s free_pid=%d free_comm=%s "
+             "alloc_bt=%s\n",
+             r->mem, r->size, r->offset,
+             (int)r->alloc_pid, r->alloc_comm,
+             (int)r->free_pid, r->free_comm,
+             btbuf);
+    }
+  else if (r->type == MM_KFENCE_REPORT_DOUBLEFREE)
+    {
+      syslog(LOG_ERR,
+             "KFENCE: double free detected addr=%p size=%zu "
+             "alloc_pid=%d alloc_comm=%s free_pid=%d "
+             "free_comm=%s alloc_bt=%s\n",
+             r->mem, r->size,
+             (int)r->alloc_pid, r->alloc_comm,
+             (int)r->free_pid, r->free_comm,
+             btbuf);
+    }
+}
+
+/* The record has been retired.  Report before reuse, then clear stale
+ * payload (including old task stack contents) before returning the block.
+ * Acquire the heap lock only after releasing the detector critical section.
+ */
+
+static void mm_kfence_release(FAR void *heap,
+                              FAR struct mm_kfence_report_s *report,
+                              bool immediate)
+{
+  if (report->type != MM_KFENCE_REPORT_NONE)
+    {
+      mm_kfence_print_report(report);
+    }
+
+  memset(report->mem, 0, report->size);
+  if (immediate)
+    {
+      mm_forcefree(heap, report->mem);
+    }
+  else
+    {
+      mm_kfence_raw_free(heap, report->mem);
+    }
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -979,8 +1220,9 @@ bool mm_kfence_sample_decide(void)
 #endif
 }
 
-void mm_kfence_track(FAR void *heap, FAR void *mem,
-                     size_t reqsize, bool tracked, FAR void *caller)
+noinline_function void mm_kfence_track(FAR void *heap, FAR void *mem,
+                                       size_t reqsize, bool tracked,
+                                       FAR void *caller)
 {
   irqstate_t flags;
   pid_t pid;
@@ -1031,12 +1273,15 @@ void mm_kfence_track(FAR void *heap, FAR void *mem,
 
   mm_kfence_who(&pid, comm);
 
-  /* Capture outside the critical section.  Unwinding across task
-   * startup requires frame pointers on the simulator.
-   */
+  /* Capture outside the critical section.  Unused slots stay empty. */
 
   memset(alloc_bt, 0, sizeof(alloc_bt));
-#if defined(CONFIG_SCHED_BACKTRACE) && defined(CONFIG_FRAME_POINTER)
+#ifdef MM_KFENCE_RBP_WALK
+  if (pid >= 0)
+    {
+      mm_kfence_capture_bt(alloc_bt);
+    }
+#elif defined(CONFIG_SCHED_BACKTRACE) && defined(CONFIG_FRAME_POINTER)
   if (pid >= 0)
     {
       int n = sched_backtrace(pid, alloc_bt, MM_KFENCE_BT_DEPTH, 4);
@@ -1161,20 +1406,66 @@ void mm_kfence_track(FAR void *heap, FAR void *mem,
   leave_critical_section(flags);
 }
 
+/****************************************************************************
+ * Name: mm_kfence_oom_drain
+ *
+ * Description:
+ *   Reclaim one bounded batch and let the caller retry the allocation.
+ *   A large probe can shorten the monitoring window even if it still fails.
+ *   Keep the recursion guard set across logging and heap operations.
+ *
+ ****************************************************************************/
+
+bool mm_kfence_oom_drain(FAR void *heap, size_t need)
+{
+  struct mm_kfence_report_s report;
+  size_t drained = 0;
+  unsigned int count = 0;
+  irqstate_t flags;
+
+  if (heap == NULL || up_interrupt_context())
+    {
+      return false;
+    }
+
+  flags = enter_critical_section();
+  if (g_kfence_draining || g_kfence_qcount == 0)
+    {
+      leave_critical_section(flags);
+      return false;
+    }
+
+  g_kfence_draining = true;
+  while (count < MM_KFENCE_OOM_BATCH && drained < need)
+    {
+      if (mm_kfence_evict(heap, &report) == NULL)
+        {
+          break;
+        }
+
+      leave_critical_section(flags);
+      count++;
+      drained += report.size;
+      mm_kfence_release(heap, &report, true);
+      flags = enter_critical_section();
+    }
+
+  g_kfence_draining = false;
+  leave_critical_section(flags);
+  return count != 0;
+}
+
 bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
 {
-  struct mm_kfence_report_s reports[2];
+  struct mm_kfence_report_s report;
   FAR void *mem = *pmem;
   FAR struct mm_kfence_entry_s *e;
-  FAR void *evict_mem = NULL;
-  FAR void *evict_heap = NULL;
-  pid_t free_pid;
-  char free_comm[MM_KFENCE_COMM_LEN];
+  FAR void *owner;
   bool handled = false;
+  bool retry;
   irqstate_t flags;
-  int nreports = 0;
+  int evicted = 0;
   int idx;
-  int i;
 
   /* Lock-free fast path: if the probe proves no entry exists for
    * this address, it is an ordinary untracked free -- no
@@ -1192,12 +1483,10 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
       return false;
     }
 
-  /* Capture the freeing task only when there is a report. */
-
-  free_pid = (pid_t)-1;
-  free_comm[0] = '?';
-  free_comm[1] = '\0';
-
+again:
+  retry = false;
+  owner = NULL;
+  report.type = MM_KFENCE_REPORT_NONE;
   flags = enter_critical_section();
   idx = mm_kfence_lookup(mem);
   if (idx < 0 || g_kfence_table[idx].state == MM_KFENCE_STATE_EMPTY)
@@ -1235,11 +1524,10 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
   if (e->state == MM_KFENCE_STATE_QUARANTINED ||
       e->state == MM_KFENCE_STATE_FREED)
     {
-      mm_kfence_fill_report(&reports[nreports],
+      mm_kfence_fill_report(&report,
                             MM_KFENCE_REPORT_DOUBLEFREE,
                             mem, e->reqsize, 0, e,
-                            free_pid, free_comm);
-      nreports++;
+                            (pid_t)-1, "?");
       handled = true;
     }
   else /* MM_KFENCE_STATE_USED */
@@ -1251,12 +1539,11 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
 
       if (bad >= 0)
         {
-          mm_kfence_fill_report(&reports[nreports],
+          mm_kfence_fill_report(&report,
                                 MM_KFENCE_REPORT_OVERFLOW,
                                 mem, e->reqsize,
                                 e->reqsize + (size_t)bad, e,
-                                free_pid, free_comm);
-          nreports++;
+                                (pid_t)-1, "?");
 
           mm_kfence_set_freed(idx);
           handled  = false; /* Really free the corrupted block */
@@ -1273,161 +1560,66 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
           mm_kfence_set_freed(idx);
           handled  = false; /* Really free it now */
         }
+      else if (e->reqsize > MM_KFENCE_QUARANTINE_BUDGET_BYTES)
+        {
+          /* Evicting the entire FIFO cannot make this block fit. */
+
+          g_kfence_budget_evicted++;
+          mm_kfence_set_freed(idx);
+        }
       else
         {
-          e->fp_slot = 0;
-          e->state = MM_KFENCE_STATE_QUARANTINED;
-          e->age   = ++g_kfence_clock;
-          g_kfence_qcount++;
-          mm_kfence_list_push_tail(&g_kfence_quar_head,
-                                   &g_kfence_quar_tail, idx);
-          handled = true;
+          /* Reserve space before admission.  A smaller byte cap may
+           * require multiple victims.  Keep just one snapshot on the
+           * stack and recheck the entry after each unlocked release.
+           */
 
-          if (g_kfence_qcount > MM_KFENCE_QUARANTINE_MAX)
+          if (!mm_kfence_room(e->reqsize))
             {
-              /* Evict the oldest quarantined block (head of the
-               * quarantine list), never the one just added.
-               */
-
-              int cand = g_kfence_quar_head != 0 ?
-                         (int)(g_kfence_quar_head - 1) : -1;
-
-              if (cand == idx)
-                {
-                  int32_t nxt = e->list_next;
-
-                  cand = nxt != 0 ? (int)(nxt - 1) : -1;
-                }
-
-              if (!mm_kfence_fp_candidate(cand, idx))
-                {
-                  /* Inconsistent eviction candidate: rebuild and
-                   * re-pick the head (never the just-added entry;
-                   * qcount > MAX guarantees another candidate).
-                   */
-
-                  mm_kfence_rebuild();
-                  cand = g_kfence_quar_head != 0 ?
-                         (int)(g_kfence_quar_head - 1) : -1;
-                  if (cand == idx)
-                    {
-                      int32_t nxt = e->list_next;
-
-                      cand = nxt != 0 ? (int)(nxt - 1) : -1;
-                    }
-                }
-
-              if (mm_kfence_fp_candidate(cand, idx))
-                {
-                  FAR struct mm_kfence_entry_s *oldest =
-                    &g_kfence_table[cand];
-                  int pbad = mm_kfence_fp_check(cand);
-
-                  if (pbad >= 0)
-                    {
-                      mm_kfence_fill_report(&reports[nreports],
-                                            MM_KFENCE_REPORT_UAF,
-                                            oldest->mem,
-                                            oldest->reqsize,
-                                            (size_t)pbad, oldest,
-                                            free_pid, free_comm);
-                      nreports++;
-                    }
-
-                  mm_kfence_set_freed(cand);
-
-                  /* Evict on the owning heap after leaving the lock. */
-
-                  evict_mem  = oldest->mem;
-                  evict_heap = oldest->heap;
-                }
+              owner = mm_kfence_evict(NULL, &report);
+              evicted++;
             }
 
-          mm_kfence_fp_capture(idx);
+          if (mm_kfence_room(e->reqsize))
+            {
+              e->state = MM_KFENCE_STATE_QUARANTINED;
+              e->age   = ++g_kfence_clock;
+              g_kfence_qcount++;
+              g_kfence_qbytes += e->reqsize;
+              mm_kfence_list_push_tail(&g_kfence_quar_head,
+                                       &g_kfence_quar_tail, idx);
+              mm_kfence_fp_capture(idx);
+              handled = true;
+            }
+          else if (owner != NULL && evicted < MM_KFENCE_QUARANTINE_MAX)
+            {
+              retry = true;
+            }
+          else
+            {
+              /* The queue changed between releases or cannot be
+               * repaired.  Bypass quarantine rather than exceed its cap.
+               */
+
+              g_kfence_budget_evicted++;
+              mm_kfence_set_freed(idx);
+            }
         }
     }
 
   leave_critical_section(flags);
 
-  if (nreports > 0)
+  if (owner != NULL)
     {
-      /* Capture the freeing task now and
-       * patch it into every report snapshot before printing.
-       */
-
-      mm_kfence_who(&free_pid, free_comm);
-      for (i = 0; i < nreports; i++)
+      mm_kfence_release(owner, &report, false);
+      if (retry)
         {
-          reports[i].free_pid = free_pid;
-          strlcpy(reports[i].free_comm, free_comm, MM_KFENCE_COMM_LEN);
+          goto again;
         }
     }
-
-  for (i = 0; i < nreports; i++)
+  else if (report.type != MM_KFENCE_REPORT_NONE)
     {
-      /* 19 bytes per address: "0x" + 16 hex digits + separator */
-
-      char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
-
-      mm_kfence_format_bt(btbuf, sizeof(btbuf), reports[i].alloc_bt);
-
-      if (reports[i].type == MM_KFENCE_REPORT_OVERFLOW)
-        {
-          syslog(LOG_ERR,
-                 "KFENCE: heap overflow detected addr=%p size=%zu "
-                 "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
-                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
-                 reports[i].mem, reports[i].size, reports[i].offset,
-                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
-                 (int)reports[i].free_pid, reports[i].free_comm,
-                 btbuf);
-        }
-      else if (reports[i].type == MM_KFENCE_REPORT_UAF)
-        {
-          syslog(LOG_ERR,
-                 "KFENCE: use-after-free write detected addr=%p "
-                 "size=%zu first_bad_offset=%zu alloc_pid=%d "
-                 "alloc_comm=%s free_pid=%d free_comm=%s "
-                 "alloc_bt=%s\n",
-                 reports[i].mem, reports[i].size, reports[i].offset,
-                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
-                 (int)reports[i].free_pid, reports[i].free_comm,
-                 btbuf);
-        }
-      else if (reports[i].type == MM_KFENCE_REPORT_DOUBLEFREE)
-        {
-          syslog(LOG_ERR,
-                 "KFENCE: double free detected addr=%p size=%zu "
-                 "alloc_pid=%d alloc_comm=%s free_pid=%d "
-                 "free_comm=%s alloc_bt=%s\n",
-                 reports[i].mem, reports[i].size,
-                 (int)reports[i].alloc_pid, reports[i].alloc_comm,
-                 (int)reports[i].free_pid, reports[i].free_comm,
-                 btbuf);
-        }
-    }
-
-  if (evict_mem != NULL)
-    {
-      /* Real-free the evicted block on its own heap.
-       * Order: reports first, then this free, both after the
-       * critical section.  Printing first keeps the UAF report
-       * ahead of any reuse of the evicted chunk and of syslog
-       * from the free path; the fingerprint was already
-       * verified under the critical section, so detection does
-       * not depend on the order.  Raw release must not run
-       * under the KFENCE critical section: it takes the heap
-       * lock and may queue on the delay list (writing the
-       * delay-node link into the block), which would invert
-       * lock order against allocator paths.  Calling it
-       * directly (not via mm_free()) bypasses this hook, so
-       * the evicted block cannot re-enter quarantine or be
-       * reported as a double free; tracked chunks are never
-       * mempool, so skipping the mempool check is safe.  The
-       * delay flag mirrors mm_free() exactly.
-       */
-
-      mm_kfence_raw_free(evict_heap, evict_mem);
+      mm_kfence_print_report(&report);
     }
 
   return handled;
@@ -1458,6 +1650,10 @@ void mm_kfence_stats(void)
   uint32_t checked;
   uint32_t canary_only;
   uint32_t repairs;
+  uint32_t oom_drained;
+  uint32_t budget_evicted;
+  size_t oom_drained_bytes;
+  size_t qbytes;
   int inuse = 0;
   irqstate_t flags;
   int qcount;
@@ -1497,6 +1693,11 @@ void mm_kfence_stats(void)
   canary_only = g_kfence_fp_canary_only;
   repairs     = g_kfence_fp_repairs;
 
+  qbytes            = g_kfence_qbytes;
+  oom_drained       = g_kfence_oom_drained;
+  oom_drained_bytes = g_kfence_oom_drained_bytes;
+  budget_evicted    = g_kfence_budget_evicted;
+
   for (i = 0; i < MM_KFENCE_FP_SLOTS; i++)
     {
       if (g_kfence_fp_pool[i].owner != 0)
@@ -1518,6 +1719,11 @@ void mm_kfence_stats(void)
          "KFENCE fp: slots=%d inuse=%d fallback=%u checked=%u "
          "canary_only=%u repairs=%u\n",
          MM_KFENCE_FP_SLOTS, inuse, fallback, checked, canary_only, repairs);
+  syslog(LOG_ERR,
+         "KFENCE oom: qbytes=%zu budget=%zu oom_drained=%u "
+         "oom_drained_bytes=%zu budget_evicted=%u\n",
+         qbytes, (size_t)MM_KFENCE_QUARANTINE_BUDGET_BYTES, oom_drained,
+         oom_drained_bytes, budget_evicted);
 }
 
 /****************************************************************************
@@ -1614,6 +1820,24 @@ int mm_kfence_counters(FAR unsigned int *tracked_total,
   if (doublefree != NULL)
     {
       *doublefree = (unsigned int)g_kfence_n_doublefree;
+    }
+
+  leave_critical_section(flags);
+  return 1;
+}
+
+int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes)
+{
+  irqstate_t flags = enter_critical_section();
+
+  if (oom_drained != NULL)
+    {
+      *oom_drained = (unsigned int)g_kfence_oom_drained;
+    }
+
+  if (qbytes != NULL)
+    {
+      *qbytes = g_kfence_qbytes;
     }
 
   leave_critical_section(flags);
