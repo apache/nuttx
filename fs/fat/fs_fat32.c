@@ -1373,6 +1373,15 @@ fat_read_restart:
 
           fat_ffcacheinvalidate(fs, ff);
 
+          /* Another open file of the same file may hold a newer copy */
+
+          ret = fat_ffpeersync(fs, ff, ff->ff_currentsector, nsectors,
+                               true);
+          if (ret < 0)
+            {
+              goto errout_with_lock;
+            }
+
           /* Read all of the sectors directly into user memory */
 
           ret = fat_hwread(fs, userbuffer, ff->ff_currentsector, nsectors);
@@ -1605,6 +1614,10 @@ fat_write_restart:
               goto errout_with_lock;
             }
 
+          /* The copies of the other open files are old now */
+
+          fat_ffpeersync(fs, ff, ff->ff_currentsector, nsectors, false);
+
           ff->ff_sectorsincluster -= nsectors;
           ff->ff_currentsector    += nsectors;
           writesize                = nsectors * fs->fs_hwsectorsize;
@@ -1634,6 +1647,14 @@ fat_write_restart:
               /* Flush unwritten data in the sector cache. */
 
               ret = fat_ffcacheflush(fs, ff);
+              if (ret < 0)
+                {
+                  goto errout_with_lock;
+                }
+
+              /* A dirty copy of another open file would overwrite it */
+
+              ret = fat_ffpeersync(fs, ff, ff->ff_currentsector, 1, true);
               if (ret < 0)
                 {
                   goto errout_with_lock;

@@ -1129,6 +1129,9 @@ extern int    fat_ffcacheread(FAR struct fat_mountpt_s *fs,
                               FAR struct fat_file_s *ff, off_t sector);
 extern int    fat_ffcacheinvalidate(FAR struct fat_mountpt_s *fs,
                                     FAR struct fat_file_s *ff);
+extern int    fat_ffpeersync(FAR struct fat_mountpt_s *fs,
+                             FAR struct fat_file_s *ff, off_t sector,
+                             off_t nsectors, bool flush);
 
 /* FSINFO sector support */
 

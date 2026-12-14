@@ -1924,6 +1924,55 @@ int fat_ffcacheflush(struct fat_mountpt_s *fs, struct fat_file_s *ff)
       /* No longer dirty, but still valid */
 
       ff->ff_bflags &= ~FFBUFF_DIRTY;
+
+      /* The copies of the other open files are old now */
+
+      fat_ffpeersync(fs, ff, ff->ff_cachesector, 1, false);
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: fat_ffpeersync
+ *
+ * Description:
+ *   Keep the sector caches of the other open files of the same file
+ *   coherent with the volume for the sectors from sector to
+ *   sector + nsectors - 1: write back their dirty copies before the volume
+ *   is read (flush true), or drop their copies after the volume was
+ *   written (flush false).
+ *
+ ****************************************************************************/
+
+int fat_ffpeersync(FAR struct fat_mountpt_s *fs, FAR struct fat_file_s *ff,
+                   off_t sector, off_t nsectors, bool flush)
+{
+  FAR struct fat_file_s *peer;
+  int ret;
+
+  for (peer = fs->fs_head; peer != NULL; peer = peer->ff_next)
+    {
+      if (peer == ff || peer->ff_shared != ff->ff_shared ||
+          (peer->ff_bflags & FFBUFF_VALID) == 0 ||
+          peer->ff_cachesector < sector ||
+          peer->ff_cachesector >= sector + nsectors)
+        {
+          continue;
+        }
+
+      if (flush)
+        {
+          ret = fat_ffcacheflush(fs, peer);
+          if (ret < 0)
+            {
+              return ret;
+            }
+        }
+      else
+        {
+          peer->ff_bflags &= ~(FFBUFF_VALID | FFBUFF_DIRTY);
+        }
     }
 
   return OK;
@@ -1942,23 +1991,13 @@ int fat_ffcacheread(struct fat_mountpt_s *fs, struct fat_file_s *ff,
                     off_t sector)
 {
   int ret;
-  FAR struct fat_file_s *peer;
 
-  for (peer = fs->fs_head; peer != NULL; peer = peer->ff_next)
+  /* Another open file of the same file may hold a newer copy */
+
+  ret = fat_ffpeersync(fs, ff, sector, 1, true);
+  if (ret < 0)
     {
-      if (peer != ff && peer->ff_shared == ff->ff_shared &&
-          (peer->ff_bflags & FFBUFF_DIRTY) != 0 &&
-          peer->ff_cachesector == sector)
-        {
-          ret = fat_hwwrite(fs, peer->ff_buffer, sector, 1);
-          if (ret < 0)
-            {
-              return ret;
-            }
-
-          peer->ff_bflags &= ~FFBUFF_DIRTY;
-          ff->ff_bflags  &= ~FFBUFF_VALID;
-        }
+      return ret;
     }
 
   /* ff->ff_cachesector holds the current sector that is buffered in
