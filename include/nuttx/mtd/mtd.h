@@ -393,8 +393,8 @@ FAR struct mtd_dev_s *mtd_rwb_initialize(FAR struct mtd_dev_s *mtd);
  *   MTD_BREAD/MTD_BWRITE/MTD_ERASE macros and bad blocks are handled
  *   underneath, the exposed address space containing good blocks only.
  *
- *   A device that cannot report bad blocks (NOR flash returns -ENOSYS for
- *   isbad) needs no translation, so 'mtd' itself is handed back and this
+ *   A device that cannot report bad blocks (no isbad method, as on NOR
+ *   flash) needs no translation, so 'mtd' itself is handed back and this
  *   layer stays out of the data path entirely.
  *
  * Input Parameters:

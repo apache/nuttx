@@ -675,14 +675,15 @@ FAR struct mtd_dev_s *mtd_bbm_initialize(FAR struct mtd_dev_s *mtd)
 
   DEBUGASSERT(mtd != NULL);
 
-  /* Probe bad block support.  A device that cannot report bad blocks (NOR
-   * flash returns -ENOSYS) needs no logical to physical translation, so
-   * hand back the lower device and keep this layer out of the data path
-   * entirely.  Every wrapper that is created therefore always owns a valid
-   * mapping table.
+  /* A device without an isbad method (NOR flash) cannot report bad blocks
+   * and needs no logical to physical translation, so hand back the lower
+   * device and keep this layer out of the data path entirely.  Every
+   * wrapper that is created therefore always owns a valid mapping table.
+   * MTD_ISBAD() cannot tell this case apart: it returns OK when the method
+   * is missing.
    */
 
-  if (MTD_ISBAD(mtd, 0) == -ENOSYS)
+  if (mtd->isbad == NULL)
     {
       return mtd;
     }
