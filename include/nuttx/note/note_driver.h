@@ -169,13 +169,18 @@
 #  define NOTE_FILTER_TAGMASK_FILL(s)
 #endif
 
-/* Sometimes perf_getime is not a syscall */
+/* perf_gettime()/perf_convert() are system calls unless user space
+ * reads the perf counter itself: syscall.csv excludes them with
+ * CONFIG_ARCH_PERF_EVENTS_USER_ACCESS.  With syscall notes enabled
+ * they are wrapped for every build mode, so the note drivers must call
+ * the real symbols through the wrappers: calling perf_gettime() itself
+ * would record a syscall note for the time stamp of every note.
+ */
 
 #ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
 #  define NOTE_PERF_GETTIME  perf_gettime
 #  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
-#elif defined(CONFIG_LIB_SYSCALL) && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
+#elif defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
 clock_t UP_REALSYM(perf_gettime)(void);
 void UP_REALSYM(perf_convert)(clock_t elapsed,
                               FAR struct timespec *ts);

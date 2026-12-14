@@ -35,8 +35,20 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-#if defined(CONFIG_LIB_SYSCALL) && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
+/* The syscall wrappers of sched/sched_note.c are built and linked with
+ * --wrap whenever CONFIG_SCHED_INSTRUMENTATION_SYSCALL is enabled, for
+ * any build mode: they record the syscall notes of the calls of the
+ * kernel itself, and, with CONFIG_LIB_SYSCALL, of user-space calls that
+ * go through the stubs.  Align the UP_WRAPSYM()/UP_REALSYM() spellings
+ * with that condition, so that code which includes this header calls
+ * the real symbol where the wrapper is in effect.  de78522658 ("drivers
+ * note: REALSYM perf_xxx") tied them to CONFIG_LIB_SYSCALL as well;
+ * without it, a flat build with syscall notes resolved the identity
+ * macros into the wrapped symbols and the note timestamp recursion
+ * stayed.
+ */
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
 #  ifndef UP_WRAPSYM
 #    define UP_WRAPSYM(s) __wrap_##s
 #  endif
