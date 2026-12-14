@@ -73,6 +73,16 @@ See ``drivers/video/imx335.c`` for a complete example.
    does not respond.  The board powers the sensor, calls the init function
    and passes the result to the receiver.
 
+imx219
+------
+
+Sony IMX219 8 MP sensor (``CONFIG_VIDEO_IMX219``, needs
+``CONFIG_VIDEO_MIPI_CSI``): I2C address 0x10, RAW10 on two MIPI CSI-2
+lanes, input clock given to ``imx219_initialize()`` (24 MHz on Raspberry
+Pi modules).  The modes are 3280x2464, 1920x1080, 1640x1232 and 640x480;
+the start-up mode is selected with ``CONFIG_VIDEO_IMX219_DEFMODE_*``.  It
+supports exposure, analogue gain and test pattern controls.
+
 imx335
 ------
 
