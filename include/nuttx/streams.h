@@ -33,11 +33,9 @@
 #  include <lzf.h>
 #endif
 #include <stdio.h>
-#ifndef CONFIG_DISABLE_MOUNTPOINT
-#  include <nuttx/fs/fs.h>
-#  ifdef CONFIG_MTD
-#    include <nuttx/mtd/mtd.h>
-#  endif
+#include <nuttx/fs/fs.h>
+#ifdef CONFIG_MTD
+#  include <nuttx/mtd/mtd.h>
 #endif
 
 /****************************************************************************
@@ -301,7 +299,7 @@ struct lib_lzfoutstream_s
 };
 #endif
 
-#ifndef CONFIG_DISABLE_MOUNTPOINT
+#ifdef CONFIG_FS_BLOCK_DRIVER
 struct lib_blkoutstream_s
 {
   struct lib_sostream_s  common;
@@ -311,7 +309,7 @@ struct lib_blkoutstream_s
 };
 #endif
 
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
+#ifdef CONFIG_MTD
 struct lib_mtdoutstream_s
 {
   struct lib_outstream_s common;
@@ -667,7 +665,7 @@ void lib_lzfoutstream(FAR struct lib_lzfoutstream_s *stream,
  *
  ****************************************************************************/
 
-#ifndef CONFIG_DISABLE_MOUNTPOINT
+#ifdef CONFIG_FS_BLOCK_DRIVER
 int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
                           FAR const char *name);
 #endif
@@ -687,7 +685,7 @@ int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
  *
  ****************************************************************************/
 
-#ifndef CONFIG_DISABLE_MOUNTPOINT
+#ifdef CONFIG_FS_BLOCK_DRIVER
 void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
 #endif
 
@@ -707,7 +705,7 @@ void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
  *
  ****************************************************************************/
 
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
+#ifdef CONFIG_MTD
 int lib_mtdoutstream_open(FAR struct lib_mtdoutstream_s *stream,
                           FAR const char *name);
 #endif
@@ -727,7 +725,7 @@ int lib_mtdoutstream_open(FAR struct lib_mtdoutstream_s *stream,
  *
  ****************************************************************************/
 
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
+#ifdef CONFIG_MTD
 void lib_mtdoutstream_close(FAR struct lib_mtdoutstream_s *stream);
 #endif
 
@@ -747,7 +745,7 @@ void lib_mtdoutstream_close(FAR struct lib_mtdoutstream_s *stream);
  *
  ****************************************************************************/
 
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
+#ifdef CONFIG_MTD
 int lib_mtdsostream_open(FAR struct lib_mtdsostream_s *stream,
                          FAR const char *name);
 #endif
@@ -767,7 +765,7 @@ int lib_mtdsostream_open(FAR struct lib_mtdsostream_s *stream,
  *
  ****************************************************************************/
 
-#if !defined(CONFIG_DISABLE_MOUNTPOINT) && defined(CONFIG_MTD)
+#ifdef CONFIG_MTD
 void lib_mtdsostream_close(FAR struct lib_mtdsostream_s *stream);
 #endif
 

@@ -27,9 +27,9 @@ CSRCS += lib_meminstream.c lib_memoutstream.c lib_memsistream.c
 CSRCS += lib_memsostream.c lib_lowoutstream.c lib_rawinstream.c
 CSRCS += lib_rawoutstream.c lib_rawsistream.c lib_rawsostream.c
 CSRCS += lib_zeroinstream.c lib_nullinstream.c lib_nulloutstream.c
-CSRCS += lib_mtdoutstream.c lib_libnoflush.c lib_libsnoflush.c
+CSRCS += lib_libnoflush.c lib_libsnoflush.c
 CSRCS += lib_syslogstream.c
-CSRCS += lib_hexdumpstream.c lib_base64outstream.c lib_mtdsostream.c
+CSRCS += lib_hexdumpstream.c lib_base64outstream.c
 CSRCS += lib_fileinstream.c lib_fileoutstream.c lib_libosprintf.c
 CSRCS += lib_libbsprintf.c lib_libvscanf.c lib_libvsprintf.c lib_ultoa_invert.c
 
@@ -64,8 +64,12 @@ ifeq ($(CONFIG_LIBC_LZF),y)
 CSRCS += lib_lzfcompress.c
 endif
 
-ifeq ($(CONFIG_DISABLE_MOUNTPOINT),)
+ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
 CSRCS += lib_blkoutstream.c
+endif
+
+ifeq ($(CONFIG_MTD),y)
+CSRCS += lib_mtdoutstream.c lib_mtdsostream.c
 endif
 
 # Add the stdio directory to the build
