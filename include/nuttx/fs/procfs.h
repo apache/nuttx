@@ -328,7 +328,7 @@ procfs_register_meminfo(FAR const char *name, FAR struct mm_heap_s *heap,
 void procfs_unregister_meminfo(FAR struct procfs_meminfo_entry_s *entry);
 
 /****************************************************************************
- * Name: procfs_create_u8
+ * Name: procfs_create_uint8
  *
  * Description:
  *   Create a procfs entry for an 8-bit unsigned integer variable.
@@ -337,6 +337,8 @@ void procfs_unregister_meminfo(FAR struct procfs_meminfo_entry_s *entry);
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the 8-bit unsigned integer variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%" PRIu8 "\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -344,11 +346,11 @@ void procfs_unregister_meminfo(FAR struct procfs_meminfo_entry_s *entry);
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_u8(FAR const char *path, mode_t mode,
-                 FAR uint8_t *value);
+procfs_create_uint8(FAR const char *path, mode_t mode,
+                    FAR uint8_t *value, FAR const char *fmt);
 
 /****************************************************************************
- * Name: procfs_create_u16
+ * Name: procfs_create_uint16
  *
  * Description:
  *   Create a procfs entry for a 16-bit unsigned integer variable.
@@ -357,6 +359,8 @@ procfs_create_u8(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the 16-bit unsigned integer variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%" PRIu16 "\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -364,11 +368,11 @@ procfs_create_u8(FAR const char *path, mode_t mode,
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_u16(FAR const char *path, mode_t mode,
-                  FAR uint16_t *value);
+procfs_create_uint16(FAR const char *path, mode_t mode,
+                     FAR uint16_t *value, FAR const char *fmt);
 
 /****************************************************************************
- * Name: procfs_create_u32
+ * Name: procfs_create_uint32
  *
  * Description:
  *   Create a procfs entry for a 32-bit unsigned integer variable.
@@ -377,6 +381,8 @@ procfs_create_u16(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the 32-bit unsigned integer variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%" PRIu32 "\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -384,11 +390,11 @@ procfs_create_u16(FAR const char *path, mode_t mode,
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_u32(FAR const char *path, mode_t mode,
-                  FAR uint32_t *value);
+procfs_create_uint32(FAR const char *path, mode_t mode,
+                     FAR uint32_t *value, FAR const char *fmt);
 
 /****************************************************************************
- * Name: procfs_create_u64
+ * Name: procfs_create_uint64
  *
  * Description:
  *   Create a procfs entry for a 64-bit unsigned integer variable.
@@ -397,6 +403,8 @@ procfs_create_u32(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the 64-bit unsigned integer variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%" PRIu64 "\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -404,8 +412,8 @@ procfs_create_u32(FAR const char *path, mode_t mode,
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_u64(FAR const char *path, mode_t mode,
-                  FAR uint64_t *value);
+procfs_create_uint64(FAR const char *path, mode_t mode,
+                     FAR uint64_t *value, FAR const char *fmt);
 
 /****************************************************************************
  * Name: procfs_create_ulong
@@ -417,6 +425,8 @@ procfs_create_u64(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the unsigned long variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%lu\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -425,90 +435,10 @@ procfs_create_u64(FAR const char *path, mode_t mode,
 
 FAR struct procfs_entry_s *
 procfs_create_ulong(FAR const char *path, mode_t mode,
-                    FAR unsigned long *value);
+                    FAR unsigned long *value, FAR const char *fmt);
 
 /****************************************************************************
- * Name: procfs_create_x8
- *
- * Description:
- *   Create a procfs entry for an 8-bit hexadecimal variable.
- *
- * Input Parameters:
- *   path  - The path of the procfs entry
- *   mode  - The mode (permissions) for the procfs entry
- *   value - Pointer to the 8-bit variable to be displayed in hex
- *
- * Returned Value:
- *   Pointer to the procfs entry on success; NULL on failure
- *
- ****************************************************************************/
-
-FAR struct procfs_entry_s *
-procfs_create_x8(FAR const char *path, mode_t mode,
-                 FAR uint8_t *value);
-
-/****************************************************************************
- * Name: procfs_create_x16
- *
- * Description:
- *   Create a procfs entry for a 16-bit hexadecimal variable.
- *
- * Input Parameters:
- *   path  - The path of the procfs entry
- *   mode  - The mode (permissions) for the procfs entry
- *   value - Pointer to the 16-bit variable to be displayed in hex
- *
- * Returned Value:
- *   Pointer to the procfs entry on success; NULL on failure
- *
- ****************************************************************************/
-
-FAR struct procfs_entry_s *
-procfs_create_x16(FAR const char *path, mode_t mode,
-                  FAR uint16_t *value);
-
-/****************************************************************************
- * Name: procfs_create_x32
- *
- * Description:
- *   Create a procfs entry for a 32-bit hexadecimal variable.
- *
- * Input Parameters:
- *   path  - The path of the procfs entry
- *   mode  - The mode (permissions) for the procfs entry
- *   value - Pointer to the 32-bit variable to be displayed in hex
- *
- * Returned Value:
- *   Pointer to the procfs entry on success; NULL on failure
- *
- ****************************************************************************/
-
-FAR struct procfs_entry_s *
-procfs_create_x32(FAR const char *path, mode_t mode,
-                  FAR uint32_t *value);
-
-/****************************************************************************
- * Name: procfs_create_x64
- *
- * Description:
- *   Create a procfs entry for a 64-bit hexadecimal variable.
- *
- * Input Parameters:
- *   path  - The path of the procfs entry
- *   mode  - The mode (permissions) for the procfs entry
- *   value - Pointer to the 64-bit variable to be displayed in hex
- *
- * Returned Value:
- *   Pointer to the procfs entry on success; NULL on failure
- *
- ****************************************************************************/
-
-FAR struct procfs_entry_s *
-procfs_create_x64(FAR const char *path, mode_t mode,
-                  FAR uint64_t *value);
-
-/****************************************************************************
- * Name: procfs_create_size_t
+ * Name: procfs_create_size
  *
  * Description:
  *   Create a procfs entry for a size_t variable.
@@ -517,6 +447,8 @@ procfs_create_x64(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the size_t variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%zu\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -524,8 +456,8 @@ procfs_create_x64(FAR const char *path, mode_t mode,
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_size_t(FAR const char *path, mode_t mode,
-                     FAR size_t *value);
+procfs_create_size(FAR const char *path, mode_t mode,
+                   FAR size_t *value, FAR const char *fmt);
 
 /****************************************************************************
  * Name: procfs_create_bool
@@ -537,6 +469,8 @@ procfs_create_size_t(FAR const char *path, mode_t mode,
  *   path  - The path of the procfs entry
  *   mode  - The mode (permissions) for the procfs entry
  *   value - Pointer to the boolean variable
+ *   fmt   - printf() format of the value including its newline, or NULL
+ *           for "%d\n"
  *
  * Returned Value:
  *   Pointer to the procfs entry on success; NULL on failure
@@ -545,7 +479,32 @@ procfs_create_size_t(FAR const char *path, mode_t mode,
 
 FAR struct procfs_entry_s *
 procfs_create_bool(FAR const char *path, mode_t mode,
-                   FAR bool *value);
+                   FAR bool *value, FAR const char *fmt);
+
+/****************************************************************************
+ * Name: procfs_create_str
+ *
+ * Description:
+ *   Create a read-only procfs entry that shows a string.  At most 127
+ *   bytes of the formatted string are shown.
+ *
+ * Input Parameters:
+ *   path  - The path of the procfs entry
+ *   mode  - The mode (permissions) for the procfs entry; write permissions
+ *           are dropped
+ *   str   - The string to show; it must stay valid until the entry is
+ *           released with procfs_remove()
+ *   fmt   - printf() format of the string including its newline, or NULL
+ *           for "%s\n"
+ *
+ * Returned Value:
+ *   Pointer to the procfs entry on success; NULL on failure
+ *
+ ****************************************************************************/
+
+FAR struct procfs_entry_s *
+procfs_create_str(FAR const char *path, mode_t mode, FAR const char *str,
+                  FAR const char *fmt);
 
 /****************************************************************************
  * Name: procfs_create_blob

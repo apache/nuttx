@@ -24,8 +24,11 @@
  * Included Files
  ****************************************************************************/
 
+#include <sys/param.h>
+
 #include <debug.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/atomic.h>
@@ -46,6 +49,7 @@ struct simple_file_s
   FAR void *value;             /* Pointer to variable or priv data */
   procfs_read_t read;          /* Read callback */
   procfs_write_t write;        /* Write callback */
+  FAR const char *fmt;         /* Output format */
   atomic_t refs;               /* SIMPLE_REF_ENTRY + SIMPLE_REF_FILE each */
   char path[1];                /* Copy of the entry path */
 };
@@ -75,16 +79,17 @@ struct simple_open_s
 #define SIMPLE_REF_ENTRY 1
 #define SIMPLE_REF_FILE  2
 
-#define PROCFS_DEFINE_READ(name, type, fmt)                              \
+#define PROCFS_DEFINE_READ(name, type)                                   \
 static ssize_t procfs_read_##name(FAR struct file *filep,                \
                                   FAR char *buffer, size_t buflen,       \
                                   FAR void *priv)                        \
 {                                                                        \
+  FAR struct simple_file_s *file = SIMPLE_FILE(filep);                   \
   char line[32];                                                         \
   size_t linesize;                                                       \
   off_t offset = filep->f_pos;                                           \
   ssize_t ret;                                                           \
-  linesize = procfs_snprintf(line, sizeof(line), fmt "\n",               \
+  linesize = procfs_snprintf(line, sizeof(line), file->fmt,              \
                              *(FAR const type *)priv);                   \
   ret = procfs_memcpy(line, linesize, buffer, buflen, &offset);          \
   if (ret > 0)                                                           \
@@ -319,27 +324,33 @@ static ssize_t procfs_read_blob(FAR struct file *filep, FAR char *buffer,
   return ret;
 }
 
-PROCFS_DEFINE_READ(u8, uint8_t, "%" PRIu8)
-PROCFS_DEFINE_WRITE(u8, uint8_t)
-PROCFS_DEFINE_READ(u16, uint16_t, "%" PRIu16)
-PROCFS_DEFINE_WRITE(u16, uint16_t)
-PROCFS_DEFINE_READ(u32, uint32_t, "%" PRIu32)
-PROCFS_DEFINE_WRITE(u32, uint32_t)
-PROCFS_DEFINE_READ(u64, uint64_t, "%" PRIu64)
-PROCFS_DEFINE_WRITE(u64, uint64_t)
-PROCFS_DEFINE_READ(ulong, unsigned long, "%lu")
+static ssize_t procfs_read_str(FAR struct file *filep, FAR char *buffer,
+                               size_t buflen, FAR void *priv)
+{
+  FAR struct simple_file_s *file = SIMPLE_FILE(filep);
+  off_t offset = filep->f_pos;
+
+  procfs_sprintf(buffer, buflen, &offset, file->fmt,
+                 (FAR const char *)priv);
+
+  offset = offset < 0 ? -offset : 0;
+  filep->f_pos += offset;
+  return offset;
+}
+
+PROCFS_DEFINE_READ(uint8, uint8_t)
+PROCFS_DEFINE_WRITE(uint8, uint8_t)
+PROCFS_DEFINE_READ(uint16, uint16_t)
+PROCFS_DEFINE_WRITE(uint16, uint16_t)
+PROCFS_DEFINE_READ(uint32, uint32_t)
+PROCFS_DEFINE_WRITE(uint32, uint32_t)
+PROCFS_DEFINE_READ(uint64, uint64_t)
+PROCFS_DEFINE_WRITE(uint64, uint64_t)
+PROCFS_DEFINE_READ(ulong, unsigned long)
 PROCFS_DEFINE_WRITE(ulong, unsigned long)
-PROCFS_DEFINE_READ(x8, uint8_t, "0x%" PRIx8)
-PROCFS_DEFINE_WRITE(x8, uint8_t)
-PROCFS_DEFINE_READ(x16, uint16_t, "0x%" PRIx16)
-PROCFS_DEFINE_WRITE(x16, uint16_t)
-PROCFS_DEFINE_READ(x32, uint32_t, "0x%" PRIx32)
-PROCFS_DEFINE_WRITE(x32, uint32_t)
-PROCFS_DEFINE_READ(x64, uint64_t, "0x%" PRIx64)
-PROCFS_DEFINE_WRITE(x64, uint64_t)
-PROCFS_DEFINE_READ(size, size_t, "%zu")
+PROCFS_DEFINE_READ(size, size_t)
 PROCFS_DEFINE_WRITE(size, size_t)
-PROCFS_DEFINE_READ(bool, bool, "%d")
+PROCFS_DEFINE_READ(bool, bool)
 PROCFS_DEFINE_WRITE(bool, bool)
 
 /****************************************************************************
@@ -348,7 +359,8 @@ PROCFS_DEFINE_WRITE(bool, bool)
 
 static FAR struct procfs_entry_s *
 procfs_create_var(FAR const char *path, mode_t mode, FAR void *value,
-                  procfs_read_t read, procfs_write_t write, size_t size)
+                  procfs_read_t read, procfs_write_t write,
+                  FAR const char *fmt, size_t size)
 {
   FAR struct simple_file_s *file;
   size_t len = strlen(path);
@@ -367,6 +379,7 @@ procfs_create_var(FAR const char *path, mode_t mode, FAR void *value,
   file->value = value;
   file->read = read;
   file->write = write;
+  file->fmt = fmt;
   file->entry.pathpattern = file->path;
   file->entry.type = PROCFS_FILE_TYPE;
   file->entry.mode = mode;
@@ -396,91 +409,111 @@ procfs_create_var(FAR const char *path, mode_t mode, FAR void *value,
  ****************************************************************************/
 
 FAR struct procfs_entry_s *
-procfs_create_u8(FAR const char *path, mode_t mode,
-                 FAR uint8_t *value)
+procfs_create_uint8(FAR const char *path, mode_t mode,
+                    FAR uint8_t *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_u8, procfs_write_u8, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%" PRIu8 "\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_uint8,
+                           procfs_write_uint8, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
-procfs_create_u16(FAR const char *path, mode_t mode,
-                  FAR uint16_t *value)
+procfs_create_uint16(FAR const char *path, mode_t mode,
+                     FAR uint16_t *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_u16, procfs_write_u16, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%" PRIu16 "\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_uint16,
+                           procfs_write_uint16, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
-procfs_create_u32(FAR const char *path, mode_t mode,
-                  FAR uint32_t *value)
+procfs_create_uint32(FAR const char *path, mode_t mode,
+                     FAR uint32_t *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_u32, procfs_write_u32, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%" PRIu32 "\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_uint32,
+                           procfs_write_uint32, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
-procfs_create_u64(FAR const char *path, mode_t mode,
-                  FAR uint64_t *value)
+procfs_create_uint64(FAR const char *path, mode_t mode,
+                     FAR uint64_t *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_u64, procfs_write_u64, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%" PRIu64 "\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_uint64,
+                           procfs_write_uint64, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
 procfs_create_ulong(FAR const char *path, mode_t mode,
-                    FAR unsigned long *value)
+                    FAR unsigned long *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_ulong, procfs_write_ulong, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%lu\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_ulong,
+                           procfs_write_ulong, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
-procfs_create_x8(FAR const char *path, mode_t mode,
-                 FAR uint8_t *value)
+procfs_create_size(FAR const char *path, mode_t mode,
+                   FAR size_t *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_x8, procfs_write_x8, 0);
-}
+  if (fmt == NULL)
+    {
+      fmt = "%zu\n";
+    }
 
-FAR struct procfs_entry_s *
-procfs_create_x16(FAR const char *path, mode_t mode,
-                  FAR uint16_t *value)
-{
-  return procfs_create_var(path, mode, value,
-                           procfs_read_x16, procfs_write_x16, 0);
-}
-
-FAR struct procfs_entry_s *
-procfs_create_x32(FAR const char *path, mode_t mode,
-                  FAR uint32_t *value)
-{
-  return procfs_create_var(path, mode, value,
-                           procfs_read_x32, procfs_write_x32, 0);
-}
-
-FAR struct procfs_entry_s *
-procfs_create_x64(FAR const char *path, mode_t mode,
-                  FAR uint64_t *value)
-{
-  return procfs_create_var(path, mode, value,
-                           procfs_read_x64, procfs_write_x64, 0);
-}
-
-FAR struct procfs_entry_s *
-procfs_create_size_t(FAR const char *path, mode_t mode,
-                     FAR size_t *value)
-{
-  return procfs_create_var(path, mode, value,
-                           procfs_read_size, procfs_write_size, 0);
+  return procfs_create_var(path, mode, value, procfs_read_size,
+                           procfs_write_size, fmt, 0);
 }
 
 FAR struct procfs_entry_s *
 procfs_create_bool(FAR const char *path, mode_t mode,
-                   FAR bool *value)
+                   FAR bool *value, FAR const char *fmt)
 {
-  return procfs_create_var(path, mode, value,
-                           procfs_read_bool, procfs_write_bool, 0);
+  if (fmt == NULL)
+    {
+      fmt = "%d\n";
+    }
+
+  return procfs_create_var(path, mode, value, procfs_read_bool,
+                           procfs_write_bool, fmt, 0);
+}
+
+FAR struct procfs_entry_s *
+procfs_create_str(FAR const char *path, mode_t mode, FAR const char *str,
+                  FAR const char *fmt)
+{
+  int len;
+
+  if (fmt == NULL)
+    {
+      fmt = "%s\n";
+    }
+
+  len = snprintf(NULL, 0, fmt, str);
+  len = MIN(len, LINEBUF_SIZE - 1);
+  return procfs_create_var(path, mode & ~0222, (FAR void *)str,
+                           procfs_read_str, NULL, fmt, len > 0 ? len : 0);
 }
 
 FAR struct procfs_entry_s *
@@ -488,7 +521,7 @@ procfs_create_blob(FAR const char *path, mode_t mode,
                    FAR const void *data, size_t size)
 {
   return procfs_create_var(path, mode & ~0222, (FAR void *)data,
-                           procfs_read_blob, NULL, size);
+                           procfs_read_blob, NULL, NULL, size);
 }
 
 FAR struct procfs_entry_s *
@@ -496,7 +529,7 @@ procfs_create_custom(FAR const char *path, mode_t mode,
                      procfs_read_t read, procfs_write_t write,
                      FAR void *priv)
 {
-  return procfs_create_var(path, mode, priv, read, write, 0);
+  return procfs_create_var(path, mode, priv, read, write, NULL, 0);
 }
 
 void procfs_remove(FAR struct procfs_entry_s *entry)
