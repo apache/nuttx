@@ -325,7 +325,8 @@ Noteram Device (``/dev/note/ram``)
 
   Set read mode (binary or text)
 
-  :argument: A read-only pointer to ``unsigned int``.
+  :argument: The read mode itself as an ``unsigned int`` value, ``NOTE_MODE_READ_ASCII``
+    or ``NOTE_MODE_READ_BINARY``, not a pointer to it.
 
   :return: If success, 0 (``OK``) is returned and the given read mode is set as the current settings.
     If failed, a negated ``errno`` is returned.
