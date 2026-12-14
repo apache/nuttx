@@ -179,8 +179,8 @@ ifeq ($(CONFIG_MM_KASAN_INSTRUMENT_ALL),y)
     KASAN_PARAM += asan-instrument-writes=0
   endif
 
-  ifeq ($(CONFIG_ARM_TOOLCHAIN_CLANG),y)
-    ARCHOPTIMIZATION += $(addprefix -mllvm ,$(KASAN_PARAM))
+  ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),y)
+    ARCHOPTIMIZATION += $(addprefix -mllvm=-,$(KASAN_PARAM))
   else
     ARCHOPTIMIZATION += $(addprefix --param ,$(KASAN_PARAM))
   endif
@@ -201,7 +201,7 @@ else
   CC = clang
   CXX = clang++
   CPP = clang -E -P -x c
-  LD = ld.lld
+  LD = ld
   STRIP = llvm-strip --strip-unneeded
   AR = llvm-ar rcs
   UNAR = llvm-ar x
