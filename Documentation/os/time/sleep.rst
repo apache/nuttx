@@ -55,13 +55,6 @@ or the thread is explicitly woken up through scheduler operations.
 
     :return: 0 (OK), or negated errno if unsuccessful.
 
-.. c:function:: void nxsched_wakeup(struct tcb_s *tcb)
-
-    This function is used to wake up a thread that is currently in sleeping state
-    before its timeout expires.
-
-    :param tcb: Pointer to the TCB of the task to be awakened.
-
 Signal-based Sleep Interfaces (timespec-based)
 ----------------------------------------------
 
