@@ -873,6 +873,7 @@ int main(int argc, char **argv)
                        remainder >= sizeof(uintptr_t); i++)
                     {
                       uintptr_t addr;
+
                       memcpy(&addr, &buffer[bufndx], sizeof(uintptr_t));
                       bufndx += sizeof(uintptr_t);
                       remainder -= sizeof(uintptr_t);
