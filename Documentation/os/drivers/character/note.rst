@@ -379,3 +379,32 @@ Noteram Device (``/dev/note/ram``)
   :argument: A writable pointer to ``unsigned long`` to receive the frequency in Hz.
 
   :return: Always returns 0 (``OK``).
+
+.. c:macro:: PIPEIOC_GETSIZE
+
+  Get the size of the buffer
+
+  :argument: A writable pointer to ``unsigned int`` to receive the size of the buffer in bytes.
+
+  :return: If success, 0 (``OK``) is returned and the size is stored into the given pointer.
+    If the argument is NULL, ``-EINVAL`` is returned.
+
+.. c:macro:: NOTE_CREATE
+
+  Create another RAM note device, whose buffer is allocated from the kernel heap
+
+  :argument: A read-only pointer to ``struct noteram_config_s``: ``devname``, the name of the
+    device, which is registered as ``/dev/note/<devname>``; ``bufsize``, the size of its buffer
+    in bytes; and ``overwrite``, whether the oldest notes are overwritten when the buffer is full.
+
+  :return: If success, 0 (``OK``) is returned. If the argument or ``devname`` is NULL or
+    ``bufsize`` is 0, ``-EINVAL`` is returned, and if the device cannot be created, ``-ENOMEM``.
+
+.. c:macro:: NOTE_DESTROY
+
+  Remove a RAM note device. Its memory is freed when its last open file is closed.
+
+  :argument: A read-only pointer to the name of the device, as given to ``NOTE_CREATE``.
+
+  :return: If success, 0 (``OK``) is returned. If the argument is NULL, ``-EINVAL`` is returned,
+    and if the device cannot be opened, the negated ``errno`` of the open.
