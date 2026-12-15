@@ -46,8 +46,16 @@ if(NOT EXISTS ${NUTTX_BINARY_DIR}/include/arch)
   file(GLOB CONTENTS ${NUTTX_DIR}/arch/${CONFIG_ARCH}/include/*)
   foreach(ARCH_INCDIR ${CONTENTS})
     get_filename_component(SUB_ELEMENT ${ARCH_INCDIR} NAME)
-    nuttx_create_symlink(${NUTTX_DIR}/arch/${CONFIG_ARCH}/include/${SUB_ELEMENT}
-                         ${NUTTX_BINARY_DIR}/include/arch/${SUB_ELEMENT})
+    if(CONFIG_ARCH_SIM AND SUB_ELEMENT STREQUAL "elf.h")
+      # Preserve the source location used by Simulator's relative includes.
+
+      file(WRITE ${NUTTX_BINARY_DIR}/include/arch/${SUB_ELEMENT}
+           "#include \"${ARCH_INCDIR}\"\n")
+    else()
+      nuttx_create_symlink(
+        ${NUTTX_DIR}/arch/${CONFIG_ARCH}/include/${SUB_ELEMENT}
+        ${NUTTX_BINARY_DIR}/include/arch/${SUB_ELEMENT})
+    endif()
   endforeach()
 endif()
 
