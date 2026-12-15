@@ -2,10 +2,10 @@
 ``mkfsdata.pl``
 ===============
 
-This perl script is used to build the "fake" file system and CGI support
-as needed for the apps/netutils/webserver.  It is currently used only
-by the Makefile at apps/examples/uip.  That example serves as an example
-of how to configure the uIP webserver "fake" file system.
+The Makefile in ``apps/examples/webserver`` runs this Perl script to
+generate ``httpd_fsdata.c`` from ``httpd-fs``.  The script requires Perl
+at ``/usr/bin/perl``.  To generate the file manually with Python, see
+:doc:`mkfsdata-py`.
 
 .. note::
 
