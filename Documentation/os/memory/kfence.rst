@@ -10,9 +10,11 @@ report may differ from the task that damaged the allocation.
 * A 16-byte canary follows the requested payload.  A change detected
   at free or resize raises a heap overflow report.
 * Freed blocks of up to 16 KiB with intact canaries enter a FIFO
-  quarantine.  At eviction, KFENCE compares the first 128 bytes of the
-  payload (or the entire payload if smaller) and a hash of the rest.
-  A mismatch indicates a write after free.
+  quarantine.  Every eviction rechecks the canary.  When a fingerprint
+  is available, KFENCE also compares the first 128 bytes of the payload
+  (or the entire payload if smaller) and a hash of the rest.  A payload
+  change alone raises a write-after-free report.  A damaged canary
+  raises one overflow report even if the payload also changed.
 * A second free raises a report while the original free record remains
   available and the address has not been reused.
 
@@ -47,10 +49,21 @@ for address lookup.
 from NuttX Apps.  Applications can use the diagnostic interfaces in
 ``<nuttx/mm/kfence.h>`` without the command.
 
-Set ``CONFIG_MM_KFENCE_SAMPLE_N`` to a positive integer N to select
-every Nth eligible allocation attempt.  An aligned allocation is
-tracked at the final address.  A resize of an existing object keeps
-its original sampling decision, including when the address changes.
+Set ``CONFIG_MM_KFENCE_SAMPLE_N`` to a positive integer N.  For N
+greater than one, each complete block of N sampling decisions selects
+one position.  KFENCE hashes the zero-based block index and takes the
+remainder modulo N to select a zero-based position.  This varies the
+phase for periodic workloads and repeats for the same decision order.
+Selection does not guarantee a successful allocation or registration.
+
+The ``KFENCE sample`` line in ``kfence stats`` reports N, the number
+of decisions (``tick``), sampling exclusions and ``phase=block-hash``.
+The sequence restarts when the 32-bit tick wraps, which can truncate
+the final block.  For N equal to one, all eligible attempts are
+selected and the tick stays at zero.
+
+An aligned allocation is tracked at its final address.  A resize of an
+existing object keeps its sampling decision across address changes.
 For tracked blocks, ``mm_malloc_size()`` returns the requested size to
 keep the canary outside the reported capacity.
 
@@ -77,6 +90,7 @@ other tasks generating reports at the same time.
    nsh> kfence legal
    nsh> kfence cases
    nsh> kfence inject 10
+   nsh> kfence evict
    nsh> kfence stats
 
 ``legal`` checks allocation, resize, alignment and size queries.  It
@@ -86,6 +100,11 @@ all three report types and ``inject 10`` repeats the tests.  Compare the
 initial and final counters.  ``sampled_out`` counts sampling exclusions
 and ``dropped`` counts missed registrations when the table is full.
 For a write after free, the counter may change only on a later eviction.
+
+``evict`` first checks that ordinary evictions raise no reports.  The
+positive control changes only the canary of a quarantined 32-byte
+object.  Expect one overflow at offset 32 when the object leaves the
+queue, with no additional write-after-free or double-free reports.
 
 The second statistics line shows the fingerprint pool capacity and
 occupancy.  ``fallback`` counts admissions without a fingerprint,
@@ -170,12 +189,24 @@ group with its previous scan and adds the following weights.
   use integer division.
 * **E (30)**. The allocating PID was valid and the scheduler can no
   longer find it.  Objects may still belong to another task.
+* **S (20)**. The live count increased in at least two consecutive
+  scan intervals.  A flat or falling count resets the streak.  A group
+  absent from the previous scan needs a new baseline.
 
-Only scores above 60 qualify for a warning.  The first scan has no
-growth comparison.  A steady stream of equal-sized allocations from a
-live task can score only 50.  A growing cache can exceed the threshold
-despite having a valid owner.  Check ownership and expected lifetime
+The maximum score is 120.  Only scores strictly above 60 qualify for
+a warning.  The first scan has no growth comparison.  A growing cache
+can score 70 from T, N and B in one interval even if it subsequently
+stabilizes.  Repeated growth can also be intentional.  The score helps
+prioritize investigation.  Check ownership and expected lifetime
 before concluding that a group leaks.
+
+Both ``GROUP`` and ``WARN`` show the oldest member's address and request
+size in ``rep_addr`` and ``rep_size``.  The tracking sequence breaks
+ties within a millisecond.  Before printing ``rep_alloc_bt`` on a
+warning, KFENCE checks the live entry at that address against its PID,
+size, observation epoch, tracking sequence and allocation site.  A
+failed check or an unavailable trace yields ``-``.  The representative
+describes the current snapshot even for a deferred warning.
 
 The scan keeps up to 128 groups.  It admits groups still present
 from the previous scan before filling free slots with new groups.
@@ -268,6 +299,20 @@ no warnings.  The second should show one warning for the worker's
 20 objects (7360 bytes), with ``score=100`` and ``task_exited=1``.
 The caller's stable cache should score 20 without a warning.
 The caller releases both groups after stopping observation.
+
+Checking sustained growth
+-------------------------
+
+Run ``kfence leak-sdemo`` with full tracking and distinct allocation
+sites.  All objects are 64 bytes, so the byte growth feature stays
+clear.  Compare the live counts across three scans.
+
+* The stable cache keeps eight objects throughout.
+* The warm-up group grows from 4 to 16 objects and falls back to 8.
+  Its streak resets and its final score is 20.
+* The backlog grows from 10 to 20 to 30 objects.  The second scan
+  scores 50 from T and N.  The third adds S, giving 70 and the only
+  warning.  Look for ``S=1`` in ``GROUP`` and ``sustained=1`` in ``WARN``.
 
 Checking group and display limits
 ---------------------------------

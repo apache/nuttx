@@ -137,11 +137,14 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem, size_t size,
                              FAR size_t *effsize);
 void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
                            FAR void *newmem);
+void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
+                         FAR void * const *bt);
 
 #ifdef CONFIG_MM_KFENCE_LEAK
 /* Access only while holding the heap detector critical section. */
 
 FAR const struct mm_kfence_entry_s *mm_kfence_entries(void);
+FAR const struct mm_kfence_entry_s *mm_kfence_entry(FAR void *mem);
 void mm_kfence_leak_record(FAR struct mm_kfence_entry_s *entry,
                             FAR void *caller);
 #endif
