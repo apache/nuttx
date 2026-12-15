@@ -81,6 +81,52 @@ config MM_KFENCE_LEAK
 		and allocation site.  The scores are experimental heuristics.
 		No periodic scanning task is created.
 
+if MM_KFENCE_LEAK
+
+config MM_KFENCE_LEAK_W_AGE
+	int "Weight for old allocations (T)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_W_COUNT
+	int "Weight for a growing object count (N)"
+	range 0 100
+	default 30
+
+config MM_KFENCE_LEAK_W_BYTES
+	int "Weight for growth in total and mean size (B)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_W_EXITED
+	int "Weight for an exited allocating task (E)"
+	range 0 100
+	default 30
+
+config MM_KFENCE_LEAK_W_STREAK
+	int "Weight for consecutive count increases (S)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_THRESHOLD
+	int "Allocation growth warning threshold"
+	range 0 500
+	default 60
+	---help---
+		Warn when the sum of the active weights exceeds this value.
+		Set a weight to zero to ignore that feature.  A threshold
+		at or above the sum of all weights disables warnings.
+
+config MM_KFENCE_LEAK_AGE_MS
+	int "Minimum allocation age in milliseconds"
+	range 0 2147483647
+	default 2000
+	---help---
+		Apply the age weight when the oldest member of a group has
+		lived longer than this interval.
+
+endif # MM_KFENCE_LEAK
+
 endif # MM_KFENCE
 
 config MM_INLINE_ADDFREECHUNK

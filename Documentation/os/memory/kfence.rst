@@ -43,7 +43,7 @@ for address lookup.
    CONFIG_MM_KFENCE_LEAK=y
    CONFIG_TESTING_KFENCE=y
 
-``CONFIG_MM_KFENCE_LEAK`` enables optional manual scans and requires
+``CONFIG_MM_KFENCE_LEAK`` enables allocation growth scans and requires
 ``CONFIG_SCHED_BACKTRACE``.
 ``CONFIG_TESTING_KFENCE`` builds the separate ``testing/kfence`` command
 from NuttX Apps.  Applications can use the diagnostic interfaces in
@@ -73,9 +73,11 @@ object's slot before taking the new snapshot.  If no slot is available,
 the object stays in the FIFO with only its canary checked at eviction.
 Changes confined to that object's payload then go undetected.
 
-Increasing N reduces the frequency
-of tracking but leaves the static tables in place.  Check the link map
-and available heap before enabling KFENCE on a memory-constrained board.
+The detector also keeps a circular history of 512 reports.  Each slot
+uses one address and one byte for the report class.  Increasing N
+reduces tracking frequency but leaves the static tables in place.
+Check the link map and available heap before enabling KFENCE on a
+memory-constrained board.
 
 Running the tests
 -----------------
@@ -112,8 +114,40 @@ occupancy.  ``fallback`` counts admissions without a fingerprint,
 evictions checked by canary alone.  ``repairs`` counts corrections
 to the ownership links.
 
+Interpreting injection counts
+-----------------------------
+
+``kfence inject [count]`` accepts 1 to 1000 candidates per class and
+defaults to 100.  For sparse sampling use a fresh boot for each run
+so that reports pending from earlier tests do not affect the counters.
+The command holds up to 16 candidates at a time at distinct addresses.
+Only tracked candidates receive positive controls.
+
+The command records ``mm_kfence_report_seq()`` before each batch of
+controls.  If reports are still pending, ordinary allocation and free
+pairs advance the FIFO, up to 200000 pairs per batch.  The command then
+checks each tracked address and class with ``mm_kfence_report_match()``.
+This function counts matching reports since the snapshot and returns
+``-EOVERFLOW`` if more than 512 reports have arrived.  A match identifies
+an address within this test window.  Address reuse outside the batch
+can make that address ambiguous.
+
+* ``n`` counts candidates and ``tracked`` counts registered test objects.
+  Neither includes allocations made to advance the FIFO.
+* ``hits_immediate`` is the cumulative count for the class before the
+  last batch's flush.  It includes reports from earlier batch flushes.
+* ``hits`` is the final class count relative to the start of the class.
+  ``rate`` reports ``hits / n`` as a percentage.  ``flush`` counts the
+  extra pairs, which also advance the sampling sequence.
+* ``attributed`` counts targets with exactly one matching report.
+  ``unmatched`` counts the remaining tracked targets.
+
+For each class, require a nonzero ``tracked``, equal ``hits``,
+``attributed`` and ``tracked``, and no reports of another class.
+Check the command status as well as the summary.
+
 Quarantine limits and allocation retries
------------------------------------------
+----------------------------------------
 
 The FIFO has a count limit of 32 and a requested-byte budget of
 512 KiB.  The default budget equals 32 times the largest eligible
@@ -145,6 +179,15 @@ on allocation failure (``oom_drained`` and ``oom_drained_bytes``), and
 budget evictions (``budget_evicted``).  The drain count measures blocks
 released, regardless of whether the retry succeeds.
 
+The ``KFENCE quarantine`` line classifies each eviction once.
+``count_evicted`` counts space reclaimed at the block limit, even
+if the byte limit also applies.  ``bytes_evicted`` counts evictions
+due only to the byte limit and matches ``budget_evicted``.
+``oom_drained`` counts evictions on allocation failure.  Blocks that
+never enter the FIFO are counted separately when their size exceeds
+16 KiB (``bypass_large``) or the FIFO cannot admit them within the
+budget (``bypass_budget``).
+
 Run ``kfence oom`` on an isolated test image with full tracking and
 the default budget.  It retains 32 blocks of 16 KiB and needs at
 least a 1 MiB free chunk afterwards.  The test reserves most of that
@@ -171,30 +214,77 @@ then scan again.
    nsh> kfence leak stop
 
 The controller operations share a mutex and require task context.
-A new start resets the baseline.  Scans run on demand and copy
-records in a critical section before processing
-them.  They exclude pre-existing objects, objects being resized,
-quarantined or freed objects, and requests above 16 KiB.  Stopping
-observation leaves the application's allocations intact.
+A new start resets the baseline.  Scans copy records in a critical
+section before processing them.  They exclude pre-existing objects,
+objects being resized, quarantined or freed objects, and requests
+above 16 KiB.  Stopping observation leaves the application's
+allocations intact.
 
-Each ``GROUP`` line describes live tracked objects grouped by allocating
-PID and a hash of allocation stack frames.  The scan compares each
-group with its previous scan and adds the following weights.
+Use ``kfence leak-auto [count] [interval_ms] [pid]`` to run a bounded
+series in the foreground.  The command starts observation, scans
+immediately, waits between scans and stops observation on completion.
+It defaults to three scans, a 500 ms interval and all tasks.  The
+count range is 1 to 100 and the interval range is 0 to 60000 ms.
+For example, ``kfence leak-auto 4 1000 9`` requests four scans for PID 9.
+Start the target workload after observation begins.  Avoid running
+other controller commands during the series.
+
+Applications can use ``mm_kfence_leak_start()`` to replace a baseline.
+The automatic command uses ``mm_kfence_leak_try_start()`` instead,
+which atomically refuses an active session with ``-EBUSY``.
+``mm_kfence_leak_is_active()`` queries the current state.
+``mm_kfence_leak_scan()`` returns the number of qualifying groups,
+including deferred and repeat warnings, or a negative error such
+as ``-ENOENT`` when no session is active.  End the session with
+``mm_kfence_leak_stop()``.  Start and stop return zero on success.
+
+Logging and coverage
+--------------------
+
+The default ``summary`` level shows warnings and a scan summary.
+Use ``kfence leak verbose`` to add a ``GROUP`` line for each group.
+``kfence leak summary`` restores the shorter output.  Switching levels
+preserves growth baselines, pending warnings and repeat suppression.
+The corresponding ``mm_kfence_leak_set_verbose()`` call returns the
+previous setting on success (0 for summary, 1 for verbose).
+
+The summary includes ``log`` and ``coverage``.  Coverage is partial
+when N exceeds one, the detector skipped or dropped allocations
+in this session, or the current scan overflowed the group table.
+An extra line gives the sampling interval, session-wide exclusions
+and drops, overflow group count and eligible object count.  Counts
+and bytes describe the observed subset without extrapolation.
+``coverage=full`` still respects the normal scan exclusions and PID
+filter.  A scan without warnings cannot rule out a leak.
+
+Scoring allocation growth
+-------------------------
+
+The scan groups live tracked objects by allocating PID and a hash of
+allocation stack frames.  It compares each group with its previous
+scan and adds the following weights by default.
 
 * **T (20)**. The oldest member is more than 2000 ms old.
 * **N (30)**. The object count increased.
-* **B (20)**. Total requested bytes increased and either the mean
-  size increased or the total exceeded the previous total plus the
-  number of additional objects times the previous mean.  The means
-  use integer division.
+* **B (20)**. Both total requested bytes and mean object size grew.
+  A 64-bit cross product comparison preserves fractional means.
 * **E (30)**. The allocating PID was valid and the scheduler can no
   longer find it.  Objects may still belong to another task.
 * **S (20)**. The live count increased in at least two consecutive
   scan intervals.  A flat or falling count resets the streak.  A group
   absent from the previous scan needs a new baseline.
 
-The maximum score is 120.  Only scores strictly above 60 qualify for
-a warning.  The first scan has no growth comparison.  A growing cache
+Set the five weights in ``make menuconfig`` and rebuild.  The options
+share the prefix ``CONFIG_MM_KFENCE_LEAK_W_`` and use the suffixes
+``AGE``, ``COUNT``, ``BYTES``, ``EXITED`` and ``STREAK``, respectively.
+Each weight ranges from 0 to 100.  Zero removes its contribution.
+``CONFIG_MM_KFENCE_LEAK_AGE_MS`` sets the age limit in milliseconds.
+``CONFIG_MM_KFENCE_LEAK_THRESHOLD`` sets the warning threshold from
+0 to 500.  Only scores strictly above the threshold qualify.
+``kfence stats`` prints the active settings on the ``KFENCE leak`` line.
+
+With the defaults, the maximum score is 120 and the threshold is 60.
+The first scan has no growth comparison.  A growing cache
 can score 70 from T, N and B in one interval even if it subsequently
 stabilizes.  Repeated growth can also be intentional.  The score helps
 prioritize investigation.  Check ownership and expected lifetime
@@ -233,6 +323,10 @@ An omitted group needs a free slot to establish a new baseline.
 
 Checking the allocation site
 ----------------------------
+
+The examples below assume full tracking, the default score settings
+and no other controller activity.  Use ``kfence leak verbose`` before
+a demo to inspect the individual groups.
 
 Run ``kfence leak-demo`` separately from manual observation.  It starts
 its own session and takes two scans about 2.2 seconds apart.  With
@@ -314,6 +408,31 @@ clear.  Compare the live counts across three scans.
   scores 50 from T and N.  The third adds S, giving 70 and the only
   warning.  Look for ``S=1`` in ``GROUP`` and ``sustained=1`` in ``WARN``.
 
+Checking filtering and score boundaries
+---------------------------------------
+
+* With pthreads, ``kfence leak-pdemo`` observes a worker and a stable
+  cache in two sessions.  The worker filter excludes eight cache
+  objects on both scans and reports one growing group at 70.  The
+  caller filter excludes 10 and then 20 worker objects.  The cache
+  scores 20 without a warning.  Check ``other_pid`` in each summary.
+* ``kfence leak-cdemo`` grows two groups of 64-byte allocations from
+  10 to 20 objects each.  Both score 50.  One group then releases
+  15 objects and scores 20.  The other grows to 30 and scores 70
+  with sustained growth.
+* With pthreads, ``kfence leak-bdemo`` compares two groups that start
+  at two objects totalling 129 bytes.  Four objects totalling 258
+  bytes retain the 64.5-byte mean and score 50.  Four totalling 259
+  bytes earn B and score 70.  A separate session checks that N and E
+  alone give exactly 60 and no warning.  The age feature becomes
+  active only after the configured interval.
+* ``kfence leak-rdemo`` resizes an initial ten objects totalling 640
+  bytes, checks rollback on a failed resize and frees one object.
+  Nine objects totalling 2080 bytes score 40 from T and B.  Further
+  allocations at the same site bring the total to 20 objects and
+  4896 bytes, scoring 70.  This demo enables verbose logging and
+  restores summary mode on completion.
+
 Checking group and display limits
 ---------------------------------
 
@@ -337,7 +456,9 @@ Scan  Groups  Warnings  Shown  Deferred  Repeats  Overflow  Objects
 
 The fifth scan follows no new allocations.  Its five warnings come
 from the fourth scan's backlog.  After further growth the sixth scan
-suppresses the ten groups already shown.
+suppresses the ten groups already shown.  The six ``warnings`` counts
+sum to 379, including repeated and deferred groups.  The third through
+sixth scans should show partial coverage.
 
 Checking concurrent allocations
 -------------------------------
@@ -362,6 +483,7 @@ Measuring scan time
 With growth scans and full tracking enabled, run ``kfence leak-bench``.
 Use a quiet console and an image with enough free heap for 768 live
 blocks (128640 bytes of payload), their pointers and heap overhead.
+This command enables verbose output and restores summary mode when done.
 
 * Check five empty scans for zero groups and zero scored objects.
   Each scan still visits all 1024 tracking entries.
@@ -378,3 +500,37 @@ summary, and each start and stop pair prints two lines.  Allocation,
 cleanup and the benchmark's own summaries are outside the timers.
 Console speed and simulator host load can dominate these times.
 They do not measure CPU time or time spent in the critical section.
+
+Command exit status
+-------------------
+
+Use ``echo $?`` in NSH immediately after the command.  A successful
+scan can report warnings.  The command status is separate from the
+warning count and the exit status of the simulator.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Command
+     - Status 0
+     - Status 1
+   * - ``stats``, ``leak start``, ``leak stop``, log level selection
+     - Operation completed
+     - Invalid arguments or controller error
+   * - ``leak scan``
+     - Scan completed with any warning count
+     - No active session or scan error
+   * - ``leak-auto``
+     - Requested scans completed
+     - Invalid arguments, active session or execution failure
+   * - ``inject``
+     - All classes pass the attribution checks
+     - No tracked target in a class, unmatched reports or test failure
+   * - Growth demos
+     - Expected warning totals and test conditions met
+     - Unexpected result or incomplete run
+   * - Other tests and ``leak-bench``
+     - Test passed or benchmark completed
+     - Failure or required coverage unavailable
+
+An unknown subcommand also returns 1.
