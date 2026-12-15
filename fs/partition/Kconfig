@@ -56,8 +56,9 @@ config TXTABLE_DEFAULT_PARTITION_PATH
 	string "Path of default txtable in device"
 	---help---
 		Path of the fallback table file, read when the last erase
-		block holds no valid table.  If not set, no file fallback
-		is attempted.
+		block holds no valid table.  It may contain %s, replaced by
+		the device name.  Only one %s is supported.  If not set, no
+		file fallback is attempted.
 
 endif
 
