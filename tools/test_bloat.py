@@ -30,11 +30,13 @@ import io
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(__file__))
 from bloat import (  # noqa: E402
     check_size_warnings,
     compute_deltas,
+    main,
     parse_berkeley_sections,
     parse_nm,
     parse_sysv_sections,
@@ -272,6 +274,27 @@ class TestBloatParser(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             print_symbol_table("Added Symbols", items, max_display=0)
         self.assertEqual(buf.getvalue(), "")
+
+    @patch("bloat.get_symbols", return_value=None)
+    @patch("bloat.get_berkeley_sections", side_effect=[(100, 20, 8), (110, 30, 8)])
+    def test_stripped_binary_still_enforces_flash_budget(self, _sizes, _symbols):
+        """Missing symbols must not disable section size checks."""
+        argv = [
+            "bloat.py",
+            "--warn-flash",
+            "16",
+            "--fail-on-warn",
+            __file__,
+            __file__,
+        ]
+        stderr = io.StringIO()
+        with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stderr(stderr), self.assertRaises(
+                SystemExit
+            ) as exit_code:
+                main()
+        self.assertEqual(exit_code.exception.code, 2)
+        self.assertIn("Flash (text+data) increased by +20 B", stderr.getvalue())
 
     def test_check_size_warnings_under_threshold(self):
         """No warnings when Flash and RAM deltas are within thresholds."""
