@@ -316,22 +316,6 @@ void group_drop(FAR struct task_group_s *group)
 
   if (atomic_sub(&group->tg_refs, 1) == 1)
     {
-#if defined(CONFIG_SCHED_WAITPID) && !defined(CONFIG_SCHED_HAVE_PARENT)
-      /* Keep the group until pending waitpid() waiters have drained. */
-
-      if (group->tg_nwaiters > 0)
-        {
-          /* A waitpid() waiter still needs the group: hand the reference
-           * back and let group_del_waiter() drop it when the last waiter
-           * is gone.
-           */
-
-          sinfo("Keep group %p (waiters > 0)\n", group);
-          atomic_add(&group->tg_refs, 1);
-          return;
-        }
-#endif
-
 #ifdef CONFIG_SIGNAL_FD
       /* Free the lazily-allocated signalfd poll waiter array, if any. */
 
