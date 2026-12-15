@@ -46,6 +46,18 @@ int ivshmem_uio_register(void);
 #endif
 
 /****************************************************************************
+ * Name: ivshmem_noteram_register
+ *
+ * Description:
+ *   Register noteram ivshmem device driver
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NOTERAM_IVSHMEM
+int ivshmem_noteram_register(void);
+#endif
+
+/****************************************************************************
  * Name: ivshmem_ramdisk_register
  *
  * Description:

@@ -32,6 +32,8 @@
 #include <sched/sched.h>
 #include <sys/param.h>
 
+#include "note_driver.h"
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -135,24 +137,6 @@ static const struct note_driver_ops_s g_notesnap_ops =
 #endif
 };
 
-static struct notesnap_s g_notesnap =
-{
-  {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-    "snap",
-    {
-      {
-        CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
-        CONFIG_DRIVERS_NOTESNAP_CPUSET
-#  endif
-      },
-    },
-#endif
-    &g_notesnap_ops
-  }
-};
-
 static FAR const char *g_notesnap_type[] =
 {
   "NOTE_ALL",
@@ -198,10 +182,33 @@ static_assert(
 );
 
 /****************************************************************************
- * Private Functions
+ * Public Data
  ****************************************************************************/
 
-static void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
+DEFINE_PER_CPU_BMP(struct notesnap_s, g_notesnap) =
+{
+  {
+    "snap",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    {
+      {
+        CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,
+#  ifdef CONFIG_SMP
+        CONFIG_DRIVERS_NOTESNAP_CPUSET
+#  endif
+      },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
+    },
+#endif
+    &g_notesnap_ops
+  }
+};
+#define g_notesnap this_cpu_var_bmp(g_notesnap)
 
 /****************************************************************************
  * Name: notesnap_common
@@ -237,15 +244,6 @@ static inline void notesnap_common(FAR struct note_driver_s *drv,
 /****************************************************************************
  * Name: notesnap_*
  ****************************************************************************/
-
-static void notesnap_dump(void)
-{
-  struct lib_syslograwstream_s stream;
-
-  lib_syslograwstream_open(&stream);
-  notesnap_dump_with_stream(&stream.common);
-  lib_syslograwstream_close(&stream);
-}
 
 static void notesnap_start(FAR struct note_driver_s *drv,
                            FAR struct tcb_s *tcb)
@@ -337,6 +335,16 @@ static void notesnap_syscall_leave(FAR struct note_driver_s *drv, int nr,
 }
 #endif
 
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
+static void notesnap_dump(void)
+{
+  struct lib_syslograwstream_s stream;
+
+  lib_syslograwstream_open(&stream);
+  notesnap_dump_with_stream(&stream.common);
+  lib_syslograwstream_close(&stream);
+}
+
 static int notesnap_notifier(FAR struct notifier_block *nb,
                              unsigned long action, FAR void *data)
 {
@@ -347,21 +355,23 @@ static int notesnap_notifier(FAR struct notifier_block *nb,
 
   return 0;
 }
+#endif
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: notesnap_register
+ * Name: notesnap_notify_register
  ****************************************************************************/
 
-int notesnap_register(void)
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
+void notesnap_notify_register(void)
 {
   g_notesnap.nb.notifier_call = notesnap_notifier;
   panic_notifier_chain_register(&g_notesnap.nb);
-  return note_driver_register(&g_notesnap.driver);
 }
+#endif
 
 /****************************************************************************
  * Name: notesnap_dump_with_stream

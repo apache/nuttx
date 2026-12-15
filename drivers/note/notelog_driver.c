@@ -108,10 +108,10 @@ static const struct note_driver_ops_s g_notelog_ops =
  * Public Data
  ****************************************************************************/
 
-struct note_driver_s g_notelog_driver =
+DEFINE_PER_CPU_BMP(struct note_driver_s, g_notelog_driver) =
 {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "log",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTELOG_FILTER_DEFAULT_MODE,
@@ -119,10 +119,17 @@ struct note_driver_s g_notelog_driver =
         CONFIG_DRIVERS_NOTELOG_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
   &g_notelog_ops,
 };
+#define g_notelog_driver this_cpu_var_bmp(g_notelog_driver)
 
 /****************************************************************************
  * Private Functions
