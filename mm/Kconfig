@@ -52,8 +52,8 @@ menuconfig MM_KFENCE
 	depends on MM_DEFAULT_MANAGER && BUILD_FLAT && !SMP && !MM_KASAN
 	depends on FRAME_POINTER
 	---help---
-		Check a tail canary at free and resize, quarantine small freed
-		blocks, and retain recent free records.  A fixed table holds
+		Check a tail canary at free, resize and quarantine eviction.
+		Retain small freed blocks and recent free records.  A table holds
 		1024 records.  The quarantine can retain up to 512 KiB of
 		payload in addition to the static tables.  See the memory
 		manager documentation for the coverage and memory costs.
@@ -64,11 +64,12 @@ menuconfig MM_KFENCE
 if MM_KFENCE
 
 config MM_KFENCE_SAMPLE_N
-	int "Check every Nth eligible allocation"
+	int "Select one allocation per block of N decisions"
 	range 1 2147483647
 	default 1
 	---help---
-		Use one to check all eligible allocations.  Increasing this
+		Use one to check all eligible allocations.  Otherwise a hash
+		of each block number selects the position.  Increasing this
 		value reduces coverage without reducing static table sizes.
 
 config MM_KFENCE_LEAK

@@ -815,41 +815,61 @@ static void mm_kfence_fp_capture(int idx)
   e->fp_slot = (uint32_t)(pos + 1);
 }
 
-static int mm_kfence_fp_check(int idx)
+/* Check every canary on eviction, including allocation failure drains.
+ * Compare the payload as well whenever we have a fingerprint.  Count
+ * a change spanning both regions as a single overflow.
+ */
+
+static int mm_kfence_quarantine_check(int idx, FAR int *type)
 {
   FAR struct mm_kfence_entry_s *e = &g_kfence_table[idx];
   FAR struct mm_kfence_fp_s *fp = mm_kfence_fp_owned(idx);
   FAR const unsigned char *p = e->mem;
+  int cbad;
+  int pbad = -1;
   size_t i;
   size_t n;
 
+  cbad = mm_kfence_verify(p + e->reqsize, MM_KFENCE_CANARY_SIZE,
+                          MM_KFENCE_CANARY_BYTE);
   if (fp == NULL)
     {
-      /* The canary was intact at admission.  Without a fingerprint,
-       * this is the only region we can check on eviction.
-       */
-
-      int bad = mm_kfence_verify(p + e->reqsize, MM_KFENCE_CANARY_SIZE,
-                                 MM_KFENCE_CANARY_BYTE);
-
       g_kfence_fp_canary_only++;
-      return bad < 0 ? -1 : (int)e->reqsize + bad;
     }
-
-  g_kfence_fp_checked++;
-  n = e->reqsize < MM_KFENCE_FP_BYTES ? e->reqsize : MM_KFENCE_FP_BYTES;
-  for (i = 0; i < n; i++)
+  else
     {
-      if (p[i] != fp->shadow[i])
+      g_kfence_fp_checked++;
+      n = e->reqsize < MM_KFENCE_FP_BYTES ? e->reqsize : MM_KFENCE_FP_BYTES;
+      for (i = 0; i < n; i++)
         {
-          return (int)i;
+          if (p[i] != fp->shadow[i])
+            {
+              pbad = (int)i;
+              break;
+            }
+        }
+
+      /* Report the start of the hashed region on a tail mismatch. */
+
+      if (pbad < 0 &&
+          mm_kfence_hash(p + n, e->reqsize - n) != fp->tail_hash)
+        {
+          pbad = (int)n;
         }
     }
 
-  /* Report the start of the hashed region on a tail mismatch. */
+  if (cbad >= 0)
+    {
+      *type = MM_KFENCE_REPORT_OVERFLOW;
+      return (int)e->reqsize + cbad;
+    }
 
-  return mm_kfence_hash(p + n, e->reqsize - n) == fp->tail_hash
-         ? -1 : (int)n;
+  if (pbad >= 0)
+    {
+      *type = MM_KFENCE_REPORT_UAF;
+    }
+
+  return pbad;
 }
 
 static bool mm_kfence_fp_candidate(int cand)
@@ -925,45 +945,6 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
   else if (type == MM_KFENCE_REPORT_DOUBLEFREE)
     {
       g_kfence_n_doublefree++;
-    }
-}
-
-/****************************************************************************
- * Name: mm_kfence_format_bt
- *
- * Description:
- *   Format a recorded allocating call stack as space-separated
- *   hex addresses ("0x... 0x... ...") for the report line, so
- *   each report stays a single syslog line ending in
- *   "alloc_bt=<addresses>".  An empty stack (early boot, or no
- *   frame pointers or scheduler backtrace) formats as "-".
- *
- ****************************************************************************/
-
-static void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
-                                FAR void * const *bt)
-{
-  size_t len = 0;
-  int i;
-
-  buf[0] = '\0';
-  for (i = 0; i < MM_KFENCE_BT_DEPTH && bt[i] != NULL; i++)
-    {
-      int n = snprintf(buf + len, bufsize - len, "%s%p",
-                       len > 0 ? " " : "", bt[i]);
-
-      if (n < 0 || (size_t)n >= bufsize - len)
-        {
-          break;
-        }
-
-      len += (size_t)n;
-    }
-
-  if (len == 0 && bufsize > 1)
-    {
-      buf[0] = '-';
-      buf[1] = '\0';
     }
 }
 
@@ -1091,10 +1072,10 @@ static FAR void *mm_kfence_evict(FAR void *heap,
   report->type = MM_KFENCE_REPORT_NONE;
   report->mem  = e->mem;
   report->size = e->reqsize;
-  bad = mm_kfence_fp_check(idx);
+  bad = mm_kfence_quarantine_check(idx, &report->type);
   if (bad >= 0)
     {
-      mm_kfence_fill_report(report, MM_KFENCE_REPORT_UAF, e->mem,
+      mm_kfence_fill_report(report, report->type, e->mem,
                             e->reqsize, (size_t)bad, e, (pid_t)-1, "?");
     }
 
@@ -1196,16 +1177,49 @@ static void mm_kfence_release(FAR void *heap,
  * Public Functions
  ****************************************************************************/
 
-/* Sampling decision, taken lock-free in mm_malloc() before the
- * chunk is sized so a sampled-out chunk reserves no canary tail.
- * Tracked iff this is every CONFIG_MM_KFENCE_SAMPLE_N-th decision
- * (decisions N, 2N, ...), preserving the exact tracked counts of
- * the sampling cadence.  The tick is a plain atomic
- * counter: it wraps after 2^32 decisions, shifting the cadence
- * phase once (N does not divide 2^32) -- immaterial, and the
- * counters stay exact.  A failed allocation and the delaylist
- * retry in mm_malloc() consume a decision without a counter,
- * which likewise only shifts the phase.
+/****************************************************************************
+ * Name: mm_kfence_format_bt
+ *
+ * Description:
+ *   Format a recorded allocating call stack as space-separated
+ *   hex addresses ("0x... 0x... ...") for the report line, so
+ *   each report stays a single syslog line ending in
+ *   "alloc_bt=<addresses>".  An empty stack (early boot, or no
+ *   frame pointers or scheduler backtrace) formats as "-".
+ *
+ ****************************************************************************/
+
+void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
+                         FAR void * const *bt)
+{
+  size_t len = 0;
+  int i;
+
+  buf[0] = '\0';
+  for (i = 0; i < MM_KFENCE_BT_DEPTH && bt[i] != NULL; i++)
+    {
+      int n = snprintf(buf + len, bufsize - len, "%s%p",
+                       len > 0 ? " " : "", bt[i]);
+
+      if (n < 0 || (size_t)n >= bufsize - len)
+        {
+          break;
+        }
+
+      len += (size_t)n;
+    }
+
+  if (len == 0 && bufsize > 1)
+    {
+      buf[0] = '-';
+      buf[1] = '\0';
+    }
+}
+
+/* Take the decision before sizing the allocation.  Select one position
+ * in each complete block of N decisions.  Hashing the block index varies
+ * the phase for periodic workloads while keeping the sequence repeatable.
+ * The 32-bit tick starts a new sequence on wrap.
  */
 
 bool mm_kfence_sample_decide(void)
@@ -1213,8 +1227,14 @@ bool mm_kfence_sample_decide(void)
 #if CONFIG_MM_KFENCE_SAMPLE_N > 1
   uint32_t tick = __atomic_fetch_add(&g_kfence_sample_tick, 1,
                                      __ATOMIC_RELAXED);
+  uint32_t block = tick / CONFIG_MM_KFENCE_SAMPLE_N;
+  uint32_t pos = tick % CONFIG_MM_KFENCE_SAMPLE_N;
+  uint32_t h = block + 0x9e3779b9u;
 
-  return ((tick + 1) % CONFIG_MM_KFENCE_SAMPLE_N) == 0;
+  h = (h ^ (h >> 16)) * 0x85ebca6bu;
+  h = (h ^ (h >> 13)) * 0xc2b2ae35u;
+  h ^= h >> 16;
+  return pos == h % CONFIG_MM_KFENCE_SAMPLE_N;
 #else
   return true;
 #endif
@@ -1642,6 +1662,7 @@ void mm_kfence_stats(void)
   uint32_t total;
   uint32_t dropped;
   uint32_t sampled_out;
+  uint32_t tick = 0;
   uint32_t noverflow;
   uint32_t nuaf;
   uint32_t ndoublefree;
@@ -1683,6 +1704,9 @@ void mm_kfence_stats(void)
   dropped     = g_kfence_dropped;
   sampled_out = __atomic_load_n(&g_kfence_sampled_out,
                                 __ATOMIC_RELAXED);
+#if CONFIG_MM_KFENCE_SAMPLE_N > 1
+  tick        = __atomic_load_n(&g_kfence_sample_tick, __ATOMIC_RELAXED);
+#endif
   noverflow   = g_kfence_n_overflow;
   nuaf        = g_kfence_n_uaf;
   ndoublefree = g_kfence_n_doublefree;
@@ -1724,6 +1748,9 @@ void mm_kfence_stats(void)
          "oom_drained_bytes=%zu budget_evicted=%u\n",
          qbytes, (size_t)MM_KFENCE_QUARANTINE_BUDGET_BYTES, oom_drained,
          oom_drained_bytes, budget_evicted);
+  syslog(LOG_ERR,
+         "KFENCE sample: n=%d tick=%u sampled_out=%u phase=block-hash\n",
+         CONFIG_MM_KFENCE_SAMPLE_N, tick, sampled_out);
 }
 
 /****************************************************************************
@@ -2232,5 +2259,12 @@ bool mm_kfence_malloc_size(FAR void *heap, FAR void *mem,
 FAR const struct mm_kfence_entry_s *mm_kfence_entries(void)
 {
   return g_kfence_table;
+}
+
+FAR const struct mm_kfence_entry_s *mm_kfence_entry(FAR void *mem)
+{
+  int idx = mm_kfence_lookup(mem);
+
+  return idx < 0 ? NULL : &g_kfence_table[idx];
 }
 #endif
