@@ -78,6 +78,22 @@ int mm_kfence_report_match(FAR void *mem, int type, unsigned int since_seq);
 
 int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes);
 
+/* Return the zero-based sample position for the given block. */
+
+unsigned int mm_kfence_sample_offset(unsigned int block, unsigned int n);
+
+/* Snapshot tracking loss, fingerprint fallback and resize counters.
+ * Outputs may be NULL.  The return value is one.
+ */
+
+int mm_kfence_table_stats(FAR unsigned int *dropped,
+                          FAR unsigned int *fp_fallback,
+                          FAR unsigned int *fp_canary_only);
+int mm_kfence_realloc_stats(FAR unsigned int *inplace,
+                            FAR unsigned int *move,
+                            FAR unsigned int *fail,
+                            FAR unsigned int *untracked);
+
 /* Return one if the address currently names a live tracked object. */
 
 int mm_kfence_is_tracked(FAR void *mem);
@@ -96,6 +112,23 @@ int mm_kfence_leak_try_start(int pid_filter);
 int mm_kfence_leak_scan(void);
 int mm_kfence_leak_stop(void);
 int mm_kfence_leak_is_active(void);
+
+/* Read display counts and longest wait in scans from the last scan.
+ * Return one on success.  Query a group by zero-based index before
+ * stopping the epoch.  The group query returns the group count and
+ * exposes the retained score with feature bits T=1 N=2 B=4 E=8 S=16.
+ * Each call is serialized separately.  Output pointers may be NULL.
+ */
+
+int mm_kfence_leak_scan_stats(FAR int *shown_pending,
+                              FAR int *shown_new,
+                              FAR int *deferred,
+                              FAR int *max_pending_wait);
+int mm_kfence_leak_last_group(int index, FAR int *pid,
+                              FAR unsigned int *count,
+                              FAR unsigned long long *bytes,
+                              FAR int *score, FAR int *feats,
+                              FAR unsigned int *first_over_seq);
 
 /* Set per-group logging.  Return the old setting or a negative errno. */
 

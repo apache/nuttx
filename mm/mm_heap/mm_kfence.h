@@ -52,9 +52,8 @@
 
 /* Limit the sum of requested sizes, excluding allocator overhead. */
 
-#ifndef MM_KFENCE_QUARANTINE_BUDGET_BYTES
-#  define MM_KFENCE_QUARANTINE_BUDGET_BYTES (512ul * 1024)
-#endif
+#define MM_KFENCE_QUARANTINE_BUDGET_BYTES \
+  CONFIG_MM_KFENCE_QUARANTINE_BUDGET_BYTES
 
 #define MM_KFENCE_OOM_BATCH          8
 #define MM_KFENCE_OOM_ROUNDS         8
@@ -94,9 +93,12 @@ struct mm_kfence_entry_s
   uint32_t    fp_slot;    /* Fingerprint index plus one, zero if none */
   char        comm[MM_KFENCE_COMM_LEN];
   FAR void   *alloc_bt[MM_KFENCE_BT_DEPTH];
+  pid_t       free_pid;   /* First release, retained until address reuse */
+  char        free_comm[MM_KFENCE_COMM_LEN];
 #ifdef CONFIG_MM_KFENCE_LEAK
   uint32_t    leak_epoch;   /* Epoch active at track time, 0=none */
   uint32_t    leak_gen;     /* Allocation generation of this slot */
+  uint32_t    leak_task_id; /* Task token or zero when unknown */
   uint32_t    leak_time_ms; /* Monotonic allocation time, ms */
 #endif
 };
@@ -137,8 +139,8 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem, size_t size,
                              FAR size_t *effsize);
 void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
                            FAR void *newmem);
-void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
-                         FAR void * const *bt);
+int mm_kfence_format_bt(FAR char *buf, size_t bufsize,
+                        FAR void * const *bt);
 
 #ifdef CONFIG_MM_KFENCE_LEAK
 /* Access only while holding the heap detector critical section. */

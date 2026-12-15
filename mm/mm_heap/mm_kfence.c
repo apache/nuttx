@@ -50,7 +50,7 @@
 #define MM_KFENCE_HASH_BUCKETS      2048
 #define MM_KFENCE_QUARANTINE_MAX    32
 #define MM_KFENCE_FP_BYTES          128
-#define MM_KFENCE_FP_SLOTS          MM_KFENCE_QUARANTINE_MAX
+#define MM_KFENCE_FP_SLOTS          CONFIG_MM_KFENCE_FP_SLOTS
 #define MM_KFENCE_OBJECTS_MAX       64
 #define MM_KFENCE_RPT_RING          512
 
@@ -79,6 +79,7 @@ struct mm_kfence_report_s
   FAR void *mem;
   size_t    size;
   size_t    offset;
+  bool      region;    /* Tail hash mismatch, precise byte unknown */
   int       type;
   pid_t     alloc_pid;
   char      alloc_comm[MM_KFENCE_COMM_LEN];
@@ -114,6 +115,10 @@ static uint32_t g_kfence_rebuilt;
 static uint32_t g_kfence_clock;
 static int g_kfence_qcount;
 static size_t g_kfence_qbytes;
+static uint32_t g_kfence_realloc_inplace;
+static uint32_t g_kfence_realloc_move;
+static uint32_t g_kfence_realloc_fail;
+static uint32_t g_kfence_realloc_untracked;
 static uint32_t g_kfence_oom_drained;
 static size_t g_kfence_oom_drained_bytes;
 static uint32_t g_kfence_budget_evicted;
@@ -830,7 +835,8 @@ static void mm_kfence_fp_capture(int idx)
  * a change spanning both regions as a single overflow.
  */
 
-static int mm_kfence_quarantine_check(int idx, FAR int *type)
+static int mm_kfence_quarantine_check(int idx, FAR int *type,
+                                      FAR bool *region)
 {
   FAR struct mm_kfence_entry_s *e = &g_kfence_table[idx];
   FAR struct mm_kfence_fp_s *fp = mm_kfence_fp_owned(idx);
@@ -840,6 +846,7 @@ static int mm_kfence_quarantine_check(int idx, FAR int *type)
   size_t i;
   size_t n;
 
+  *region = false;
   cbad = mm_kfence_verify(p + e->reqsize, MM_KFENCE_CANARY_SIZE,
                           MM_KFENCE_CANARY_BYTE);
   if (fp == NULL)
@@ -865,6 +872,7 @@ static int mm_kfence_quarantine_check(int idx, FAR int *type)
           mm_kfence_hash(p + n, e->reqsize - n) != fp->tail_hash)
         {
           pbad = (int)n;
+          *region = cbad < 0;
         }
     }
 
@@ -922,17 +930,16 @@ static void mm_kfence_who(FAR pid_t *pid, FAR char *comm)
  * Name: mm_kfence_fill_report
  *
  * Description:
- *   Fill one report entry from a tracking-table entry plus the task
- *   performing this free, and count the report by class.  Called
+ *   Copy allocation and first release data from the entry and count
+ *   the report.  Resolve the detecting task when printing.  Called
  *   with the KFENCE critical section held.
  *
  ****************************************************************************/
 
 static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
                                   int type, FAR void *mem, size_t size,
-                                  size_t offset,
-                                  FAR struct mm_kfence_entry_s *e,
-                                  pid_t free_pid, FAR char *free_comm)
+                                  size_t offset, bool region,
+                                  FAR struct mm_kfence_entry_s *e)
 {
   unsigned int slot = g_kfence_rpt_seq % MM_KFENCE_RPT_RING;
 
@@ -940,10 +947,11 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
   r->mem       = mem;
   r->size      = size;
   r->offset    = offset;
+  r->region    = region;
   r->alloc_pid = e->pid;
   strlcpy(r->alloc_comm, e->comm, MM_KFENCE_COMM_LEN);
-  r->free_pid  = free_pid;
-  strlcpy(r->free_comm, free_comm, MM_KFENCE_COMM_LEN);
+  r->free_pid  = e->free_pid;
+  strlcpy(r->free_comm, e->free_comm, MM_KFENCE_COMM_LEN);
   memcpy(r->alloc_bt, e->alloc_bt, sizeof(r->alloc_bt));
 
   if (type == MM_KFENCE_REPORT_OVERFLOW)
@@ -1071,6 +1079,7 @@ static FAR void *mm_kfence_evict(FAR void *heap,
 {
   FAR struct mm_kfence_entry_s *e;
   int idx = mm_kfence_oldest(heap);
+  bool region;
   int bad;
 
   if (idx == -EINVAL)
@@ -1088,11 +1097,11 @@ static FAR void *mm_kfence_evict(FAR void *heap,
   report->type = MM_KFENCE_REPORT_NONE;
   report->mem  = e->mem;
   report->size = e->reqsize;
-  bad = mm_kfence_quarantine_check(idx, &report->type);
+  bad = mm_kfence_quarantine_check(idx, &report->type, &region);
   if (bad >= 0)
     {
       mm_kfence_fill_report(report, report->type, e->mem,
-                            e->reqsize, (size_t)bad, e, (pid_t)-1, "?");
+                            e->reqsize, (size_t)bad, region, e);
     }
 
   if (heap != NULL)
@@ -1123,49 +1132,56 @@ static bool mm_kfence_room(size_t size)
          g_kfence_qbytes <= MM_KFENCE_QUARANTINE_BUDGET_BYTES - size;
 }
 
-static void mm_kfence_print_report(FAR struct mm_kfence_report_s *r)
+/* A tail hash localizes the change only to [offset, size).  A full
+ * trace buffer may omit deeper frames.  The detector is the current
+ * caller, which can differ from both the allocator and the first freer.
+ */
+
+static void mm_kfence_print_report(FAR struct mm_kfence_report_s *r,
+                                    bool resizing)
 {
-  /* 19 bytes per address: "0x" + 16 hex digits + separator */
-
+  FAR const char *what;
   char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
+  char comm[MM_KFENCE_COMM_LEN];
+  char region[48] = "";
+  pid_t pid;
+  int frames;
 
-  mm_kfence_who(&r->free_pid, r->free_comm);
-  mm_kfence_format_bt(btbuf, sizeof(btbuf), r->alloc_bt);
-
-  if (r->type == MM_KFENCE_REPORT_OVERFLOW)
+  mm_kfence_who(&pid, comm);
+  frames = mm_kfence_format_bt(btbuf, sizeof(btbuf), r->alloc_bt);
+  if (r->type == MM_KFENCE_REPORT_DOUBLEFREE)
     {
       syslog(LOG_ERR,
-             "KFENCE: heap overflow detected addr=%p size=%zu "
-             "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
-             "free_pid=%d free_comm=%s alloc_bt=%s\n",
-             r->mem, r->size, r->offset,
-             (int)r->alloc_pid, r->alloc_comm,
-             (int)r->free_pid, r->free_comm,
-             btbuf);
-    }
-  else if (r->type == MM_KFENCE_REPORT_UAF)
-    {
-      syslog(LOG_ERR,
-             "KFENCE: use-after-free write detected addr=%p "
-             "size=%zu first_bad_offset=%zu alloc_pid=%d "
-             "alloc_comm=%s free_pid=%d free_comm=%s "
-             "alloc_bt=%s\n",
-             r->mem, r->size, r->offset,
-             (int)r->alloc_pid, r->alloc_comm,
-             (int)r->free_pid, r->free_comm,
-             btbuf);
-    }
-  else if (r->type == MM_KFENCE_REPORT_DOUBLEFREE)
-    {
-      syslog(LOG_ERR,
-             "KFENCE: double free detected addr=%p size=%zu "
+             "KFENCE: double free%s detected addr=%p size=%zu "
              "alloc_pid=%d alloc_comm=%s free_pid=%d "
-             "free_comm=%s alloc_bt=%s\n",
-             r->mem, r->size,
-             (int)r->alloc_pid, r->alloc_comm,
-             (int)r->free_pid, r->free_comm,
-             btbuf);
+             "free_comm=%s detect_pid=%d detect_comm=%s "
+             "bt_frames=%d bt_truncated=%d alloc_bt=%s\n",
+             resizing ? " (realloc of freed block)" : "",
+             r->mem, r->size, (int)r->alloc_pid, r->alloc_comm,
+             (int)r->free_pid, r->free_comm, (int)pid, comm,
+             frames, frames == MM_KFENCE_BT_DEPTH, btbuf);
+      return;
     }
+
+  if (r->region)
+    {
+      snprintf(region, sizeof(region), " offset_region=%zu..%zu",
+               r->offset, r->size);
+    }
+
+  what = r->type == MM_KFENCE_REPORT_UAF ?
+         "use-after-free write" : "heap overflow";
+  syslog(LOG_ERR,
+         "KFENCE: %s detected addr=%p size=%zu "
+         "first_bad_offset=%zu offset_kind=%s%s "
+         "alloc_pid=%d alloc_comm=%s free_pid=%d "
+         "free_comm=%s detect_pid=%d detect_comm=%s "
+         "bt_frames=%d bt_truncated=%d alloc_bt=%s\n",
+         what, r->mem, r->size, r->offset,
+         r->region ? "region" : "exact", region,
+         (int)r->alloc_pid, r->alloc_comm, (int)r->free_pid,
+         r->free_comm, (int)pid, comm, frames,
+         frames == MM_KFENCE_BT_DEPTH, btbuf);
 }
 
 /* The record has been retired.  Report before reuse, then clear stale
@@ -1179,7 +1195,7 @@ static void mm_kfence_release(FAR void *heap,
 {
   if (report->type != MM_KFENCE_REPORT_NONE)
     {
-      mm_kfence_print_report(report);
+      mm_kfence_print_report(report, false);
     }
 
   memset(report->mem, 0, report->size);
@@ -1209,8 +1225,8 @@ static void mm_kfence_release(FAR void *heap,
  *
  ****************************************************************************/
 
-void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
-                         FAR void * const *bt)
+int mm_kfence_format_bt(FAR char *buf, size_t bufsize,
+                        FAR void * const *bt)
 {
   size_t len = 0;
   int i;
@@ -1234,6 +1250,18 @@ void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
       buf[0] = '-';
       buf[1] = '\0';
     }
+
+  return i;
+}
+
+unsigned int mm_kfence_sample_offset(unsigned int block, unsigned int n)
+{
+  uint32_t h = block + 0x9e3779b9u;
+
+  h = (h ^ (h >> 16)) * 0x85ebca6bu;
+  h = (h ^ (h >> 13)) * 0xc2b2ae35u;
+  h ^= h >> 16;
+  return n > 1 ? h % n : 0;
 }
 
 /* Take the decision before sizing the allocation.  Select one position
@@ -1249,12 +1277,8 @@ bool mm_kfence_sample_decide(void)
                                      __ATOMIC_RELAXED);
   uint32_t block = tick / CONFIG_MM_KFENCE_SAMPLE_N;
   uint32_t pos = tick % CONFIG_MM_KFENCE_SAMPLE_N;
-  uint32_t h = block + 0x9e3779b9u;
 
-  h = (h ^ (h >> 16)) * 0x85ebca6bu;
-  h = (h ^ (h >> 13)) * 0xc2b2ae35u;
-  h ^= h >> 16;
-  return pos == h % CONFIG_MM_KFENCE_SAMPLE_N;
+  return pos == mm_kfence_sample_offset(block, CONFIG_MM_KFENCE_SAMPLE_N);
 #else
   return true;
 #endif
@@ -1425,6 +1449,9 @@ noinline_function void mm_kfence_track(FAR void *heap, FAR void *mem,
       g_kfence_table[slot].age     = ++g_kfence_clock;
       g_kfence_table[slot].state   = MM_KFENCE_STATE_USED;
       g_kfence_table[slot].pid     = pid;
+      g_kfence_table[slot].free_pid = (pid_t)-1;
+      g_kfence_table[slot].free_comm[0] = '?';
+      g_kfence_table[slot].free_comm[1] = '\0';
       strlcpy(g_kfence_table[slot].comm, comm, MM_KFENCE_COMM_LEN);
       memcpy(g_kfence_table[slot].alloc_bt, alloc_bt,
              sizeof(g_kfence_table[slot].alloc_bt));
@@ -1504,6 +1531,8 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
   bool handled = false;
   bool retry;
   irqstate_t flags;
+  char comm[MM_KFENCE_COMM_LEN];
+  pid_t pid;
   int evicted = 0;
   int idx;
 
@@ -1522,6 +1551,8 @@ bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem)
     {
       return false;
     }
+
+  mm_kfence_who(&pid, comm);
 
 again:
   retry = false;
@@ -1566,8 +1597,7 @@ again:
     {
       mm_kfence_fill_report(&report,
                             MM_KFENCE_REPORT_DOUBLEFREE,
-                            mem, e->reqsize, 0, e,
-                            (pid_t)-1, "?");
+                            mem, e->reqsize, 0, false, e);
       handled = true;
     }
   else /* MM_KFENCE_STATE_USED */
@@ -1577,13 +1607,14 @@ again:
                                  MM_KFENCE_CANARY_SIZE,
                                  MM_KFENCE_CANARY_BYTE);
 
+      e->free_pid = pid;
+      strlcpy(e->free_comm, comm, MM_KFENCE_COMM_LEN);
       if (bad >= 0)
         {
           mm_kfence_fill_report(&report,
                                 MM_KFENCE_REPORT_OVERFLOW,
                                 mem, e->reqsize,
-                                e->reqsize + (size_t)bad, e,
-                                (pid_t)-1, "?");
+                                e->reqsize + (size_t)bad, false, e);
 
           mm_kfence_set_freed(idx);
           handled  = false; /* Really free the corrupted block */
@@ -1660,7 +1691,7 @@ again:
     }
   else if (report.type != MM_KFENCE_REPORT_NONE)
     {
-      mm_kfence_print_report(&report);
+      mm_kfence_print_report(&report, false);
     }
 
   return handled;
@@ -1697,6 +1728,10 @@ void mm_kfence_stats(void)
   uint32_t count_evicted;
   uint32_t bypass_large;
   uint32_t bypass_budget;
+  unsigned int inplace;
+  unsigned int moved;
+  unsigned int failed;
+  unsigned int untracked;
   size_t oom_drained_bytes;
   size_t qbytes;
   int inuse = 0;
@@ -1759,6 +1794,10 @@ void mm_kfence_stats(void)
 
   leave_critical_section(flags);
 
+  mm_kfence_realloc_stats(&inplace, &moved, &failed, &untracked);
+  syslog(LOG_ERR,
+         "KFENCE realloc: inplace=%u move=%u fail=%u untracked=%u\n",
+         inplace, moved, failed, untracked);
   syslog(LOG_ERR,
          "KFENCE stats: table=%d tracked_total=%u dropped=%u "
          "used=%d quarantined=%d freed_entries=%d "
@@ -1954,6 +1993,61 @@ int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes)
   return 1;
 }
 
+int mm_kfence_table_stats(FAR unsigned int *dropped,
+                          FAR unsigned int *fp_fallback,
+                          FAR unsigned int *fp_canary_only)
+{
+  irqstate_t flags = enter_critical_section();
+
+  if (dropped != NULL)
+    {
+      *dropped = g_kfence_dropped;
+    }
+
+  if (fp_fallback != NULL)
+    {
+      *fp_fallback = g_kfence_fp_fallback;
+    }
+
+  if (fp_canary_only != NULL)
+    {
+      *fp_canary_only = g_kfence_fp_canary_only;
+    }
+
+  leave_critical_section(flags);
+  return 1;
+}
+
+int mm_kfence_realloc_stats(FAR unsigned int *inplace,
+                            FAR unsigned int *move,
+                            FAR unsigned int *fail,
+                            FAR unsigned int *untracked)
+{
+  if (inplace != NULL)
+    {
+      *inplace = __atomic_load_n(&g_kfence_realloc_inplace,
+                                 __ATOMIC_RELAXED);
+    }
+
+  if (move != NULL)
+    {
+      *move = __atomic_load_n(&g_kfence_realloc_move, __ATOMIC_RELAXED);
+    }
+
+  if (fail != NULL)
+    {
+      *fail = __atomic_load_n(&g_kfence_realloc_fail, __ATOMIC_RELAXED);
+    }
+
+  if (untracked != NULL)
+    {
+      *untracked = __atomic_load_n(&g_kfence_realloc_untracked,
+                                   __ATOMIC_RELAXED);
+    }
+
+  return 1;
+}
+
 int mm_kfence_is_tracked(FAR void *mem)
 {
   irqstate_t flags;
@@ -2013,7 +2107,6 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem,
 {
   struct mm_kfence_report_s report;
   bool have_report = false;
-  char unknown[] = "?";
   bool invalid = false;
   irqstate_t flags;
   int idx;
@@ -2069,7 +2162,7 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem,
 
       mm_kfence_fill_report(&report, MM_KFENCE_REPORT_DOUBLEFREE,
                             oldmem, g_kfence_table[idx].reqsize, 0,
-                            &g_kfence_table[idx], (pid_t)-1, unknown);
+                            false, &g_kfence_table[idx]);
       have_report = true;
       invalid = true;
       ctx->kind = MM_KFENCE_REALLOC_INVALID;
@@ -2119,8 +2212,7 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem,
           mm_kfence_fill_report(&report,
                                 MM_KFENCE_REPORT_OVERFLOW,
                                 oldmem, e->reqsize,
-                                e->reqsize + (size_t)bad, e,
-                                (pid_t)-1, unknown);
+                                e->reqsize + (size_t)bad, false, e);
           have_report = true;
         }
 
@@ -2168,36 +2260,7 @@ bool mm_kfence_realloc_begin(FAR void *heap, FAR void *oldmem,
 
   if (have_report)
     {
-      char btbuf[MM_KFENCE_BT_DEPTH * 19 + 2];
-      pid_t pid;
-      char comm[MM_KFENCE_COMM_LEN];
-
-      mm_kfence_who(&pid, comm);
-      report.free_pid = pid;
-      strlcpy(report.free_comm, comm, MM_KFENCE_COMM_LEN);
-      mm_kfence_format_bt(btbuf, sizeof(btbuf), report.alloc_bt);
-
-      if (report.type == MM_KFENCE_REPORT_OVERFLOW)
-        {
-          syslog(LOG_ERR,
-                 "KFENCE: heap overflow detected addr=%p size=%zu "
-                 "first_bad_offset=%zu alloc_pid=%d alloc_comm=%s "
-                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
-                 report.mem, report.size, report.offset,
-                 (int)report.alloc_pid, report.alloc_comm,
-                 (int)report.free_pid, report.free_comm, btbuf);
-        }
-      else
-        {
-          syslog(LOG_ERR,
-                 "KFENCE: double free detected (realloc of freed "
-                 "block) addr=%p "
-                 "size=%zu alloc_pid=%d alloc_comm=%s "
-                 "free_pid=%d free_comm=%s alloc_bt=%s\n",
-                 report.mem, report.size,
-                 (int)report.alloc_pid, report.alloc_comm,
-                 (int)report.free_pid, report.free_comm, btbuf);
-        }
+      mm_kfence_print_report(&report, true);
     }
 
   return !invalid;
@@ -2217,10 +2280,12 @@ void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
 
   if (ctx->kind == MM_KFENCE_REALLOC_UNTRACKED)
     {
+      __atomic_fetch_add(&g_kfence_realloc_untracked, 1, __ATOMIC_RELAXED);
+
       /* Inherit untracked.  The result chunk may reuse an
        * address with a stale entry from a previous tracked
        * life; retire it so a later free is not reported as a
-       * double free.  No counters: not a new lifecycle.
+       * double free.  Keep the allocation count unchanged.
        */
 
       if (newmem != NULL && !mm_kfence_probe_absent(newmem))
@@ -2243,6 +2308,8 @@ void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
 
   if (newmem == NULL)
     {
+      __atomic_fetch_add(&g_kfence_realloc_fail, 1, __ATOMIC_RELAXED);
+
       /* Rollback: raw realloc failure leaves the old chunk
        * untouched, so republish the entry exactly as it was.
        */
@@ -2253,6 +2320,15 @@ void mm_kfence_realloc_end(FAR struct mm_kfence_realloc_ctx_s *ctx,
       mm_kfence_hash_link(ctx->slot);
       leave_critical_section(flags);
       return;
+    }
+
+  if (newmem == ctx->oldmem)
+    {
+      __atomic_fetch_add(&g_kfence_realloc_inplace, 1, __ATOMIC_RELAXED);
+    }
+  else
+    {
+      __atomic_fetch_add(&g_kfence_realloc_move, 1, __ATOMIC_RELAXED);
     }
 
   if (ctx->kind == MM_KFENCE_REALLOC_ZERO)

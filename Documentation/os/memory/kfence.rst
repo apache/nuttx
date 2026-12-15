@@ -108,11 +108,64 @@ positive control changes only the canary of a quarantined 32-byte
 object.  Expect one overflow at offset 32 when the object leaves the
 queue, with no additional write-after-free or double-free reports.
 
-The second statistics line shows the fingerprint pool capacity and
+The ``KFENCE fp`` line shows the fingerprint pool capacity and
 occupancy.  ``fallback`` counts admissions without a fingerprint,
 ``checked`` counts fingerprint comparisons and ``canary_only`` counts
 evictions checked by canary alone.  ``repairs`` counts corrections
 to the ownership links.
+
+Checking pressure and sampling
+------------------------------
+
+With full tracking, run ``kfence pressure`` on a dedicated test image.
+The test holds 1400 allocations across 1024 tracking slots.  Expect
+missed registrations, intact data and no unexpected reports.  A second
+phase checks 20000 allocation and release pairs for address reuse.
+Check the change in ``dropped`` within this test.
+
+For a separate stress build, set ``CONFIG_MM_KFENCE_FP_SLOTS=2`` and
+``CONFIG_MM_KFENCE_QUARANTINE_BUDGET_BYTES=65536``.  The defaults are
+32 and 524288 respectively.  Watch ``fallback`` and ``canary_only``
+as the pool fills.  A payload write that leaves the canary intact
+can escape detection when a block has no fingerprint.  The reduced
+budget can also prevent the allocation retry test from recovering
+enough space.  Restore both defaults for ordinary tests.
+
+``kfence phase`` and ``kfence phase 100`` compare sampling periods of
+10 and 100 with a fixed choice at the end of each period.  The test
+calls ``mm_kfence_sample_offset()`` for successive blocks and counts
+selections at every position.  A fixed phase misses all other
+positions.  Rotation preserves one selection per block.  Use the
+injection test to check actual heap reports.
+
+``kfence phase [n] [blocks]`` accepts periods from 2 to 1000 and
+100 to 1000000 blocks.  The defaults are 10 and 10000.  Some positions
+can remain unselected in a short run.
+
+Reading a report
+----------------
+
+Run ``kfence report`` with the default pool.  The two payload writes
+are at offsets 10 and 300 in separate 512-byte blocks.  A byte
+comparison gives ``first_bad_offset=10 offset_kind=exact``.  A hash
+mismatch beyond the first 128 bytes gives ``offset_kind=region`` and
+``offset_region=128..512``.  Here 128 is the first byte of the region
+and 512 is its exclusive end.  A canary mismatch takes precedence
+and identifies a byte.
+
+The allocation, first release and detection contexts each have a PID
+and task name.  For a live block with no release, ``free_pid=-1``.
+An eviction can run in a different task.  ``bt_frames`` gives the
+number of captured allocation frames.  Zero means unavailable.
+``bt_truncated=1`` means the trace reached the eight-frame limit and
+may be a prefix.  The same convention applies to ``rep_bt_frames``
+and ``rep_bt_truncated`` in a growth warning.
+
+Check ``KFENCE realloc`` in the statistics and the deltas from
+``kfence legal``.  In-place changes, moves, failures and untracked
+paths have separate counters.  A null input and early returns that
+bypass the resize hooks do not contribute.  Heap layout affects
+which paths the allocator takes.
 
 Interpreting injection counts
 -----------------------------
@@ -149,11 +202,11 @@ Check the command status as well as the summary.
 Quarantine limits and allocation retries
 ----------------------------------------
 
-The FIFO has a count limit of 32 and a requested-byte budget of
+The FIFO has a count limit of 32 and a default byte budget of
 512 KiB.  The default budget equals 32 times the largest eligible
 request (16 KiB).  It excludes allocator headers, padding, canaries
-and the separate fingerprint pool.  Lowering the internal
-``MM_KFENCE_QUARANTINE_BUDGET_BYTES`` value trades retention time for
+and the separate fingerprint pool.  Lowering
+``CONFIG_MM_KFENCE_QUARANTINE_BUDGET_BYTES`` trades retention time for
 heap space.  Old entries leave first.  A block larger than the budget
 bypasses the FIFO.
 
@@ -252,7 +305,7 @@ The summary includes ``log`` and ``coverage``.  Coverage is partial
 when N exceeds one, the detector skipped or dropped allocations
 in this session, or the current scan overflowed the group table.
 An extra line gives the sampling interval, session-wide exclusions
-and drops, overflow group count and eligible object count.  Counts
+and drops, overflow groups, eligible and scored objects.  Counts
 and bytes describe the observed subset without extrapolation.
 ``coverage=full`` still respects the normal scan exclusions and PID
 filter.  A scan without warnings cannot rule out a leak.
@@ -260,19 +313,28 @@ filter.  A scan without warnings cannot rule out a leak.
 Scoring allocation growth
 -------------------------
 
-The scan groups live tracked objects by allocating PID and a hash of
-allocation stack frames.  It compares each group with its previous
-scan and adds the following weights by default.
+The group key includes the allocating PID, the allocation site and a
+task token derived from the PID, task control block address and entry
+point.  An unknown token falls back to a PID check.  Reuse of all three
+values or a hash collision can still hide a task change.  This token
+cannot uniquely identify a task generation.
+
+The scan compares each group with its previous scan and adds the
+following weights by default.
 
 * **T (20)**. The oldest member is more than 2000 ms old.
 * **N (30)**. The object count increased.
 * **B (20)**. Both total requested bytes and mean object size grew.
   A 64-bit cross product comparison preserves fractional means.
-* **E (30)**. The allocating PID was valid and the scheduler can no
-  longer find it.  Objects may still belong to another task.
+* **E (30)**. The allocating task has disappeared or its known token
+  no longer matches.  Objects may still belong to another task.
 * **S (20)**. The live count increased in at least two consecutive
   scan intervals.  A flat or falling count resets the streak.  A group
   absent from the previous scan needs a new baseline.
+
+Age uses unsigned millisecond differences.  Ordering the oldest
+allocation across a 32-bit wrap uses a signed difference.  Keep
+timestamps being compared less than 2^31 ms apart (about 24.9 days).
 
 Set the five weights in ``make menuconfig`` and rebuild.  The options
 share the prefix ``CONFIG_MM_KFENCE_LEAK_W_`` and use the suffixes
@@ -301,13 +363,17 @@ describes the current snapshot even for a deferred warning.
 The scan keeps up to 128 groups.  It admits groups still present
 from the previous scan before filling free slots with new groups.
 This preserves their growth baselines even if the order of objects
-changes.  The summary counts all eligible objects in ``scored_objects``,
-including those omitted from scoring.  ``groups_overflow`` counts
+changes.  ``eligible_objects`` counts live records in the observation
+epoch and ``scored_objects`` counts only those aggregated into groups.
+Their difference is the sum of ``big``, ``other_pid`` and
+``overflow_objects``.  ``groups_overflow`` counts
 distinct omitted keys and ``overflow_objects`` counts their objects.
 Counting distinct keys can take quadratic time in the snapshot size
 and runs outside the critical section.
 
-Each scan prints at most five ``WARN`` lines, highest score first.
+Each scan prints at most five ``WARN`` lines.  Previously deferred
+groups go first, oldest deferral first, with score breaking ties.
+New warnings compete by score for any remaining slots.
 The ``warnings`` count is the sum of three counts.
 
 * ``shown`` counts warnings printed by this scan.
@@ -318,6 +384,9 @@ The ``warnings`` count is the sum of three counts.
   A delayed ``WARN`` can show an earlier score alongside the current
   object count and byte total.
 
+Within an epoch, subtract ``first_over_scan`` from ``shown_scan`` to
+find how many scans elapsed between the first threshold crossing
+and display.  A retained score does not move the first crossing.
 Leaving the group table or ending observation clears a group's history.
 An omitted group needs a free slot to establish a new baseline.
 
@@ -460,11 +529,41 @@ suppresses the ten groups already shown.  The six ``warnings`` counts
 sum to 379, including repeated and deferred groups.  The third through
 sixth scans should show partial coverage.
 
+Run ``kfence leak-fdemo`` with the defaults.  Scan two shows five of
+twelve warnings.  Five new sites qualify in scan three, but all five
+display slots go to the backlog.  Check ``shown_pending=5`` and
+``shown_new=0`` in scan three, then watch the backlog drain.  The
+sum of 33 warning counts includes groups waiting across scans.
+
+Checking the default threshold
+------------------------------
+
+With pthreads enabled, run ``kfence leak-calib``.  Five controlled
+workloads share an observation epoch.  The test reads back scores
+from ``mm_kfence_leak_last_group()`` using distinct object counts
+and byte totals.  Expect the following scores at default settings.
+
+==========================  ======  ======  ======
+Workload                    Scan 1  Scan 2  Scan 3
+==========================  ======  ======  ======
+Stable cache                     0      20      20
+Warm-up and release              0      50      20
+Same-size backlog                0      50      70
+Variable-size backlog            0      70      20
+Exited task                      0     100      50
+==========================  ======  ======  ======
+
+Compare the peak score of each workload.  The two controls peak at
+20 and 50.  Each of the other three crosses 60 once and reaches at
+least 70.  This is a regression check for these five workloads.
+Other applications may need different weights and thresholds.
+
 Checking concurrent allocations
 -------------------------------
 
 With pthreads and full tracking enabled, run ``kfence conc`` on an
-isolated test image.  Six workers start together and each performs
+isolated test image.  Choose 3 to 16 workers, for example with
+``kfence conc 12``.  Six workers start by default and each performs
 3000 iterations.  They check data patterns, resize prefixes and
 alignment.  Shared slots allow one worker to release a block allocated
 by another.  ``handoffs`` counts these transfers.  The number of
@@ -494,12 +593,24 @@ This command enables verbose output and restores summary mode when done.
 
 The command reports minimum, median and maximum scan times and the
 mean time per pair, in microseconds.  Elapsed time includes logging
-inside the calls.  With synchronous console output, an empty scan
-prints one summary, a populated scan prints 128 group lines and a
-summary, and each start and stop pair prints two lines.  Allocation,
+inside the calls.  A full verbose scan prints 128 group lines, a
+summary and timing information.  Allocation,
 cleanup and the benchmark's own summaries are outside the timers.
 Console speed and simulator host load can dominate these times.
-They do not measure CPU time or time spent in the critical section.
+The ``timing`` line separates time inside the snapshot critical
+section (``snapshot_us``), aggregation and scoring after that
+section (``aggregate_us``), and selection and output (``print_us``).
+Task lookup and representative stack checks each use a separate
+short critical section.
+The calculation excludes printing the timing line itself and saving
+the next baseline.  Tick resolution can mask short intervals.
+
+``kfence leak-offbench`` alternates three pairs of 100000 allocation
+and release loops with 64-byte requests.  Full tracking stays active.
+Only observation changes.  Compare median nanoseconds per operation
+to estimate the cost of recording allocation time and task identity.
+The loop performs no growth scans.  Scheduling noise can dominate
+small differences.
 
 Command exit status
 -------------------
@@ -526,10 +637,10 @@ warning count and the exit status of the simulator.
    * - ``inject``
      - All classes pass the attribution checks
      - No tracked target in a class, unmatched reports or test failure
-   * - Growth demos
+   * - Growth demos and ``leak-calib``
      - Expected warning totals and test conditions met
      - Unexpected result or incomplete run
-   * - Other tests and ``leak-bench``
+   * - Other tests, ``leak-bench`` and ``leak-offbench``
      - Test passed or benchmark completed
      - Failure or required coverage unavailable
 
