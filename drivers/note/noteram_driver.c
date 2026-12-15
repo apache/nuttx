@@ -1055,6 +1055,7 @@ static int noteram_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           else
             {
               FAR struct note_driver_s *new_drv;
+
               new_drv = noteram_initialize(config->devname,
                                            config->bufsize,
                                            config->overwrite,
