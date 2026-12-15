@@ -29,6 +29,18 @@ ENTRY(__start)
 SECTIONS
 {
   /* where the global variable out-of-bounds detection information located */
+#ifdef CONFIG_MM_KASAN_GLOBAL
+  .kasan.unused :
+  {
+    *(.data..LASANLOC*)
+  }
+  .kasan.global :
+  {
+    KEEP (*(.data..LASAN0))
+    KEEP (*(.data.rel.local..LASAN0))
+  }
+#endif
+
   .text : {
       . = ALIGN(64);
       _stext = .;            /* Text section */
