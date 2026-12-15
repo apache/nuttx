@@ -22,7 +22,7 @@
 
 # Include SYSLOG Infrastructure
 
-set(SRCS)
+set(SRCS setlogmask.c)
 
 if(CONFIG_ARCH_LOWPUTC)
   list(APPEND SRCS syslog_early.c)
@@ -36,7 +36,7 @@ if(CONFIG_SYSLOG)
     list(APPEND SRCS vsyslog.c)
   endif()
 
-  list(APPEND SRCS setlogmask.c syslog_channel.c syslog_write.c syslog_flush.c)
+  list(APPEND SRCS syslog_channel.c syslog_write.c syslog_flush.c)
 endif()
 
 if(CONFIG_SYSLOG_INTBUFFER)

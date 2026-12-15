@@ -36,6 +36,10 @@ ifeq ($(CONFIG_IVSHMEM_FLAT),y)
 CSRCS += ivshmem_flat.c
 endif
 
+ifeq ($(CONFIG_NOTERAM_IVSHMEM),y)
+CSRCS += ivshmem_noteram.c
+endif
+
 DEPPATH += --dep-path ivshmem
 VPATH += :ivshmem
 

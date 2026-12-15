@@ -279,9 +279,9 @@ void nx_syslog(int priority, FAR const IPTR char *fmt, ...)
 
 #ifdef CONFIG_SYSLOG_TO_SCHED_NOTE
 #  define syslog(priority, fmt, ...) \
-          sched_note_printf(NOTE_TAG_LOG + priority, fmt, ##__VA_ARGS__)
+          sched_note_printf(NOTE_TAG_LOG, priority, fmt, ##__VA_ARGS__)
 #  define vsyslog(priority, fmt, ap) \
-          sched_note_vprintf(NOTE_TAG_LOG + priority, fmt, ap)
+          sched_note_vprintf(NOTE_TAG_LOG, priority, fmt, ap)
 #endif
 
 /****************************************************************************
