@@ -247,6 +247,13 @@ int parse_txtable_partition(FAR struct partition_state_s *state,
             }
         }
 
+      if (part[j].firstblock > state->nblocks ||
+          part[j].nblocks > state->nblocks - part[j].firstblock)
+        {
+          ret = -EINVAL;
+          goto out;
+        }
+
       /* Reserved for txtable */
 
       if (k == 0 && j + 1 == i &&
@@ -254,7 +261,10 @@ int parse_txtable_partition(FAR struct partition_state_s *state,
         {
           part[j].nblocks = lasteraseblk - part[j].firstblock;
         }
+    }
 
+  for (j = 0; j < i; j++)
+    {
       /* Notify the caller */
 
       handler(&part[j], arg);
