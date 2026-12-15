@@ -67,7 +67,8 @@
 #  define ARM_TIMER_CTL         CNTV_CTL
 #else
 #  if defined(CONFIG_ARCH_TRUSTZONE_SECURE) || \
-      defined(CONFIG_ARCH_TRUSTZONE_DISABLED)
+      (defined(CONFIG_ARCH_TRUSTZONE_DISABLED) && \
+      !defined(CONFIG_ARM_TIMER_PTM_NS))
 #    define ARM_TIMER_IRQ       GIC_IRQ_STM
 #  else
 #    define ARM_TIMER_IRQ       GIC_IRQ_PTM

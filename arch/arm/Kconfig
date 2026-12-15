@@ -2003,6 +2003,15 @@ config ARM_HAVE_PTM
 		Selected by the configuration tool if the architecture supports the
 		per-processor Private Timers (PTMs)
 
+config ARM_TIMER_PTM_NS
+	bool "Use the non-secure physical timer interrupt"
+	depends on ARM_HAVE_PTM && ARCH_TRUSTZONE_DISABLED
+	default n
+	---help---
+		Enable if boot firmware enters NuttX in the non-secure state and
+		the physical timer signals PPI 30. Leave disabled for platforms
+		where the physical timer signals the secure PPI 29.
+
 config ARM_GIC_EOIMODE
 	bool "Enable GIC EOImode"
 	default n
