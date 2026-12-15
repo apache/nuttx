@@ -2133,11 +2133,17 @@ void note_driver_unregister(FAR struct note_driver_s *driver)
     {
       if (g_note_drivers[i] == driver)
         {
-          note_driver_fs_unregister(driver);
           g_note_drivers[i] = NULL;
           break;
         }
     }
 
   spin_unlock_irqrestore_notrace(&g_note_lock, flags);
+
+  /* unregister_driver() takes the inode lock, which can block */
+
+  if (i < CONFIG_DRIVERS_NOTE_MAX)
+    {
+      note_driver_fs_unregister(driver);
+    }
 }
