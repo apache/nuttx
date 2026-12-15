@@ -76,7 +76,15 @@ ssize_t readlink(FAR const char *path, FAR char *buf, size_t bufsize)
   ssize_t nread;
   int ret;
 
-  DEBUGASSERT(path != NULL && buf != NULL && bufsize > 0);
+  DEBUGASSERT(path != NULL && buf != NULL);
+
+  /* bufsize is a caller value, fail it like Linux instead of asserting */
+
+  if (bufsize == 0)
+    {
+      set_errno(EINVAL);
+      return ERROR;
+    }
 
   /* Find the inode that includes this path (without dereferencing the final)
    * symbolic link node.
