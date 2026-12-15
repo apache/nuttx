@@ -28,24 +28,27 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/tag.h>
 
 #include <sys/types.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdarg.h>
+#include <syslog.h>
+#include <limits.h>
 
-#include <nuttx/arch.h>
-#include <nuttx/macro.h>
-#include <nuttx/ratelimit.h>
-#include <nuttx/sched.h>
-#include <nuttx/spinlock_type.h>
+#ifdef CONFIG_SCHED_INSTRUMENTATION
+  #include <nuttx/arch.h>
+  #include <nuttx/macro.h>
+  #include <nuttx/ratelimit.h>
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-#define NOTE_ALIGN(a) (((a) + sizeof(uintptr_t) - 1) & \
-                       ~(sizeof(uintptr_t) - 1))
+#define NOTE_ALIGN(a) (((a) + sizeof(uint64_t) - 1) & \
+                       ~(sizeof(uint64_t) - 1))
 
 /* Printf argument type */
 
@@ -53,6 +56,15 @@
 #define NOTE_PRINTF_UINT64 1
 #define NOTE_PRINTF_DOUBLE 2
 #define NOTE_PRINTF_STRING 3
+
+/* Backward compatibility: map old NOTE_TAG_* to new NXTAG_* */
+
+#define NOTE_TAG_ALWAYS   NXTAG_ALWAYS
+#define NOTE_TAG_LOG      NXTAG_LOG
+#define NOTE_TAG_APP      NXTAG_APP
+#define NOTE_TAG_GRAPHICS NXTAG_GRAPHICS
+#define NOTE_TAG_LAST     NXTAG_KERNEL_MAX
+#define NOTE_TAG_MAX      NXTAG_MAX
 
 /* Get/set printf tag. each parameter occupies 2 bits. The highest
  * four bits are used to represent the number of parameters, So up to
@@ -109,10 +121,10 @@
 #define NOTE_PRINTF_TAG(...) \
         ((GET_ARG_COUNT(__VA_ARGS__) << 28) + NOTE_PRINTF_TYPES(__VA_ARGS__))
 
-#define sched_note_event(tag, event, buf, len) \
-        sched_note_event_ip(tag, up_getpc(), event, buf, len)
-#define sched_note_vprintf(tag, fmt, va) \
-        sched_note_vprintf_ip(tag, up_getpc(), fmt, 0, &(va))
+#define sched_note_event(tag, level, event, buf, len) \
+        sched_note_event_ip(tag, level, up_getpc(), event, buf, len)
+#define sched_note_vprintf(tag, level, fmt, va) \
+        sched_note_vprintf_ip(tag, level, up_getpc(), fmt, 0, &(va))
 
 #if defined(CONFIG_DRIVERS_NOTE_STRIP_FORMAT) && !defined(__cplusplus)
 /* The type tag describes at most 14 arguments.  A call with more arguments
@@ -120,12 +132,12 @@
  * calls keep their format string too.
  */
 
-#  define sched_note_printf(tag, fmt, ...) \
+#  define sched_note_printf(tag, level, fmt, ...) \
           do \
             { \
               if (GET_ARG_COUNT(__VA_ARGS__) > 14) \
                 { \
-                  sched_note_printf_ip(tag, up_getpc(), fmt, 0, \
+                  sched_note_printf_ip(tag, level, up_getpc(), fmt, 0, \
                                        ##__VA_ARGS__); \
                 } \
               else \
@@ -133,26 +145,27 @@
                   static const locate_data(".printf_format") \
                   char __fmt__[] = fmt; \
                   uint32_t __type__ = NOTE_PRINTF_TAG(__VA_ARGS__); \
-                  sched_note_printf_ip(tag, up_getpc(), __fmt__, \
+                  sched_note_printf_ip(tag, level, up_getpc(), __fmt__, \
                                        __type__, ##__VA_ARGS__); \
                 } \
             } \
           while (0)
 #else
-#  define sched_note_printf(tag, fmt, ...) \
-          sched_note_printf_ip(tag, up_getpc(), fmt, 0, ##__VA_ARGS__)
+#  define sched_note_printf(tag, level, fmt, ...) \
+          sched_note_printf_ip(tag, level, up_getpc(),                      \
+                               fmt, 0, ##__VA_ARGS__)
 #endif
 
 #define sched_note_begin(tag) \
-        sched_note_event(tag, NOTE_DUMP_BEGIN, NULL, 0)
+        sched_note_event(tag, LOG_INFO, NOTE_DUMP_BEGIN, NULL, 0)
 #define sched_note_end(tag) \
-        sched_note_event(tag, NOTE_DUMP_END, NULL, 0)
+        sched_note_event(tag, LOG_INFO, NOTE_DUMP_END, NULL, 0)
 #define sched_note_beginex(tag, str) \
-        sched_note_event(tag, NOTE_DUMP_BEGIN, str, strlen(str))
+        sched_note_event(tag, LOG_INFO, NOTE_DUMP_BEGIN, str, strlen(str))
 #define sched_note_endex(tag, str) \
-        sched_note_event(tag, NOTE_DUMP_END, str, strlen(str))
+        sched_note_event(tag, LOG_INFO, NOTE_DUMP_END, str, strlen(str))
 #define sched_note_mark(tag, str) \
-        sched_note_event(tag, NOTE_DUMP_MARK, str, strlen(str))
+        sched_note_event(tag, LOG_INFO, NOTE_DUMP_MARK, str, strlen(str))
 
 #define sched_note_counter(tag, name_, value_) \
         do \
@@ -160,7 +173,7 @@
             struct note_counter_s counter; \
             counter.value = value_; \
             strlcpy(counter.name, name_, NAME_MAX); \
-            sched_note_event(tag, NOTE_DUMP_COUNTER, \
+            sched_note_event(tag, LOG_INFO, NOTE_DUMP_COUNTER, \
                              &counter, sizeof(counter)); \
           } \
         while (0)
@@ -170,7 +183,7 @@
           { \
             struct note_threadtime_s threadtime; \
             threadtime.elapsed = (_elapsed); \
-            sched_note_event(NOTE_TAG_SCHED, NOTE_DUMP_THREADTIME, \
+            sched_note_event(NXTAG_SCHED, LOG_INFO, NOTE_DUMP_THREADTIME, \
                              &threadtime, sizeof(threadtime)); \
           } \
         while (0)
@@ -224,41 +237,6 @@ enum note_type_e
   NOTE_TYPE_LAST
 };
 
-enum note_tag_e
-{
-  NOTE_TAG_ALWAYS = 0,
-  NOTE_TAG_LOG,
-  NOTE_TAG_LOG_EMERG = NOTE_TAG_LOG,
-  NOTE_TAG_LOG_ALERT,
-  NOTE_TAG_LOG_CRIT,
-  NOTE_TAG_LOG_ERR,
-  NOTE_TAG_LOG_WARNING,
-  NOTE_TAG_LOG_NOTICE,
-  NOTE_TAG_LOG_INFO,
-  NOTE_TAG_LOG_DEBUG,
-  NOTE_TAG_APP,
-  NOTE_TAG_ARCH,
-  NOTE_TAG_AUDIO,
-  NOTE_TAG_BOARDS,
-  NOTE_TAG_CRYPTO,
-  NOTE_TAG_DRIVERS,
-  NOTE_TAG_FS,
-  NOTE_TAG_GRAPHICS,
-  NOTE_TAG_INPUT,
-  NOTE_TAG_LIBS,
-  NOTE_TAG_MM,
-  NOTE_TAG_NET,
-  NOTE_TAG_SCHED,
-  NOTE_TAG_VIDEO,
-  NOTE_TAG_WIRLESS,
-  NOTE_TAG_RPMSG,
-
-  /* Always last */
-
-  NOTE_TAG_LAST,
-  NOTE_TAG_MAX = NOTE_TAG_LAST + 16
-};
-
 /* This structure provides the common header of each note */
 
 struct note_common_s
@@ -267,8 +245,8 @@ struct note_common_s
   uint8_t nc_type;             /* See enum note_type_e */
   uint8_t nc_priority;         /* Thread/task priority */
   uint8_t nc_cpu;              /* CPU thread/task running on */
-  pid_t   nc_pid;              /* ID of the thread/task */
-  clock_t nc_systime;          /* Time when note was buffered */
+  uint32_t nc_pid;             /* ID of the thread/task */
+  uint64_t nc_systime;         /* Time when note was buffered */
 };
 
 /* This is the specific form of the NOTE_STOP note */
@@ -284,6 +262,9 @@ struct note_suspend_s
 {
   struct note_common_s nsu_cmn; /* Common note parameters */
   uint8_t nsu_state;            /* Task state */
+#if CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE > 0
+  uintptr_t nsu_backtrace[CONFIG_SCHED_INSTRUMENTATION_SWITCH_BACKTRACE];
+#endif
 };
 
 /* This is the specific form of the NOTE_RESUME note */
@@ -347,18 +328,18 @@ struct note_spinlock_s
 struct note_syscall_enter_s
 {
   struct note_common_s nsc_cmn;         /* Common note parameters */
-  uint8_t nsc_nr;                       /* System call number */
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER_SYSCALL_ARGS
-  uint8_t nsc_argc;                     /* Number of system call arguments */
   uintptr_t nsc_args[MAX_SYSCALL_ARGS]; /* System call arguments */
+  uint8_t nsc_argc;                     /* Number of system call arguments */
 #endif
+  uint8_t nsc_nr;                       /* System call number */
 };
 
 struct note_syscall_leave_s
 {
   struct note_common_s nsc_cmn;         /* Common note parameters */
-  uint8_t nsc_nr;                       /* System call number */
   uintptr_t nsc_result;                 /* Result of the system call */
+  uint8_t nsc_nr;                       /* System call number */
 };
 
 /* This is the specific form of the NOTE_IRQ_ENTER/LEAVE notes */
@@ -380,8 +361,8 @@ struct note_wdog_s
 struct note_heap_s
 {
   struct note_common_s nhp_cmn;      /* Common note parameters */
-  FAR void *heap;
-  FAR void *mem;
+  uintptr_t heap;
+  uintptr_t mem;
   size_t size;
   size_t used;
 };
@@ -399,25 +380,27 @@ struct note_printf_s
 {
   struct note_common_s npt_cmn; /* Common note parameters */
   uintptr_t npt_ip;             /* Instruction pointer called from */
-  FAR const char *npt_fmt;      /* Printf format string */
-  uint32_t npt_tag;             /* Printf tag */
+  uintptr_t npt_fmt;            /* Printf format string */
+  uint8_t npt_tag;              /* Printf tag */
+  uint8_t npt_level;            /* Event level */
   uint32_t npt_type;            /* Printf parameter type */
-  char npt_data[4];             /* Print arguments */
+  char npt_data[2];             /* Print arguments */
 };
 
 #define SIZEOF_NOTE_PRINTF(n) (sizeof(struct note_printf_s) + \
-                              ((n) - 4) * sizeof(uint8_t))
+                              ((n) - 2) * sizeof(uint8_t))
 
 struct note_event_s
 {
   struct note_common_s nev_cmn;      /* Common note parameters */
   uintptr_t nev_ip;                  /* Instruction pointer called from */
-  uint32_t nev_tag;                  /* Event tag */
-  uint8_t nev_data[4];               /* Event data */
+  uint8_t nev_tag;                   /* Event tag */
+  uint8_t nev_level;                 /* Event level */
+  uint8_t nev_data[2];               /* Event data */
 };
 
 #define SIZEOF_NOTE_EVENT(n) (sizeof(struct note_event_s) + \
-                             ((n - 4)) * sizeof(uint8_t))
+                             ((n - 2)) * sizeof(uint8_t))
 
 struct note_counter_s
 {
@@ -428,6 +411,15 @@ struct note_counter_s
 struct note_threadtime_s
 {
   clock_t elapsed;
+};
+
+/* Maximum note structure for temporary buffer when copying from byte stream.
+ */
+
+struct note_max_s
+{
+  struct note_common_s cmn;
+  uint8_t data[256 - sizeof(struct note_common_s)];
 };
 
 /****************************************************************************
@@ -467,13 +459,15 @@ void sched_note_start(FAR struct tcb_s *tcb);
 void sched_note_stop(FAR struct tcb_s *tcb);
 void sched_note_suspend(FAR struct tcb_s *tcb);
 void sched_note_resume(FAR struct tcb_s *tcb);
-void sched_note_taskname(void);
+void sched_note_taskname(void (FAR *handler)(FAR const void *,
+                                             size_t, FAR void *),
+                         FAR void *arg);
 #else
 #  define sched_note_stop(t)
 #  define sched_note_start(t)
 #  define sched_note_suspend(t)
 #  define sched_note_resume(t)
-#  define sched_note_taskname()
+#  define sched_note_taskname(t,a)
 #endif
 
 #if defined(CONFIG_SMP) && \
@@ -508,7 +502,7 @@ void sched_note_csection_leave(FAR struct tcb_s *tcb);
     defined(CONFIG_DRIVERS_NOTE)
 void sched_note_spinlock(FAR volatile spinlock_t *spinlock, int type);
 #else
-#  define sched_note_spinlock(spinlock, type)
+#  define sched_note_spinlock(s,t)
 #endif
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL) && \
@@ -561,68 +555,73 @@ void sched_note_heap_free(FAR void *heap, FAR void *mem,
 
 #if defined(CONFIG_SCHED_INSTRUMENTATION_DUMP) && \
     defined(CONFIG_DRIVERS_NOTE)
-void sched_note_event_ip(uint32_t tag, uintptr_t ip, uint8_t event,
-                         FAR const void *buf, size_t len);
-void sched_note_vprintf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
-                           uint32_t type, va_list *va) printf_like(3, 0);
+void sched_note_event_ip(uint8_t tag, uint8_t level, uintptr_t ip,
+                         uint8_t event, FAR const void *buf,
+                         size_t len);
+void sched_note_vprintf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
+                           FAR const char *fmt, uint32_t type,
+                           va_list *va) printf_like(4, 0);
 #else
-#  define sched_note_event_ip(t,ip,e,b,l)
-#  define sched_note_vprintf_ip(t,ip,f,p,v)
+#  define sched_note_event_ip(t,l,i,e,b,n)
+#  define sched_note_vprintf_ip(t,l,i,f,p,v)
 #endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-void sched_note_printf_ip(uint32_t tag, uintptr_t ip, FAR const char *fmt,
-                          uint32_t type, ...) printf_like(3, 5);
+void sched_note_printf_ip(uint8_t tag, uint8_t level, uintptr_t ip,
+                          FAR const char *fmt, uint32_t type, ...)
+                          printf_like(4, 6);
 
-void sched_note_event_ip_ratelimit(uint32_t tag, uintptr_t ip, uint8_t event,
-                                   FAR const void *buf, size_t len);
-void sched_note_vprintf_ip_ratelimit(uint32_t tag, uintptr_t ip,
-                                     FAR const char *fmt, uint64_t type,
-                                     va_list *va) printf_like(3, 0);
-void sched_note_printf_ip_ratelimit(uint32_t tag, uintptr_t ip,
-                                    FAR const char *fmt,
-                                    uint64_t type, ...) printf_like(3, 5);
+void sched_note_event_ip_ratelimit(uint8_t tag, uint8_t level, uintptr_t ip,
+                                   uint8_t event, FAR const void *buf,
+                                   size_t len);
+void sched_note_vprintf_ip_ratelimit(uint8_t tag, uint8_t level,
+                                     uintptr_t ip, FAR const char *fmt,
+                                     uint64_t type, va_list *va)
+                                     printf_like(4, 0);
+void sched_note_printf_ip_ratelimit(uint8_t tag, uint8_t level,
+                                    uintptr_t ip, FAR const char *fmt,
+                                    uint64_t type, ...) printf_like(4, 6);
 
-#define sched_note_event_ip_ratelimited(tag, ip, event, buf, len) \
-  ({                                                              \
-    static DEFINE_RATELIMIT_STATE(_rs,                            \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
-    if (!ratelimit_islimited(&_rs))                               \
-      {                                                           \
-        sched_note_event_ip(tag, ip, event, buf, len);            \
-      }                                                           \
+#define sched_note_event_ip_ratelimited(tag, level, ip, event, buf, len) \
+  ({                                                                     \
+    static DEFINE_RATELIMIT_STATE(_rs,                                   \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                              \
+    if (!ratelimit_islimited(&_rs))                                      \
+      {                                                                  \
+        sched_note_event_ip(tag, level, ip, event, buf, len);            \
+      }                                                                  \
   })
 
-#define sched_note_vprintf_ip_ratelimited(tag, ip, fmt, type, va) \
-  ({                                                              \
-    static DEFINE_RATELIMIT_STATE(_rs,                            \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
-    if (!ratelimit_islimited(&_rs))                               \
-      {                                                           \
-        sched_note_vprintf_ip(tag, ip, fmt, type, va);            \
-      }                                                           \
+#define sched_note_vprintf_ip_ratelimited(tag, level, ip, fmt, type, va) \
+  ({                                                                     \
+    static DEFINE_RATELIMIT_STATE(_rs,                                   \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                              \
+    if (!ratelimit_islimited(&_rs))                                      \
+      {                                                                  \
+        sched_note_vprintf_ip(tag, level, ip, fmt, type, va);            \
+      }                                                                  \
   })
 
-#define sched_note_printf_ip_ratelimited(tag, ip, fmt, type, ...) \
-  ({                                                              \
-    static DEFINE_RATELIMIT_STATE(_rs,                            \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                     \
-      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                       \
-    if (!ratelimit_islimited(&_rs))                               \
-      {                                                           \
-        sched_note_printf_ip(tag, ip, fmt, type, ##__VA_ARGS__);  \
-      }                                                           \
+#define sched_note_printf_ip_ratelimited(tag, level, ip, fmt, type, ...) \
+  ({                                                                     \
+    static DEFINE_RATELIMIT_STATE(_rs,                                   \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_INTERVAL,                            \
+      CONFIG_DRIVERS_NOTE_RATELIMIT_BURST);                              \
+    if (!ratelimit_islimited(&_rs))                                      \
+      {                                                                  \
+        sched_note_printf_ip(tag, level, ip, fmt, type, ##__VA_ARGS__);  \
+      }                                                                  \
   })
 #else
-#  define sched_note_printf_ip(t,ip,f,p,...)
-#  define sched_note_event_ip_ratelimit(t,ip,e,b,l)
-#  define sched_note_vprintf_ip_ratelimit(t,ip,f,p,v)
-#  define sched_note_printf_ip_ratelimit(t,ip,f,p,...)
-#  define sched_note_event_ip_ratelimited(tag, ip, event, buf, len)
-#  define sched_note_vprintf_ip_ratelimited(tag, ip, fmt, type, va)
-#  define sched_note_printf_ip_ratelimited(tag, ip, fmt, type, ...)
+#  define sched_note_printf_ip(t,l,i,f,p,...)
+#  define sched_note_event_ip_ratelimit(t,l,i,e,b,n)
+#  define sched_note_vprintf_ip_ratelimit(t,l,i,f,p,v)
+#  define sched_note_printf_ip_ratelimit(t,l,i,f,p,...)
+#  define sched_note_event_ip_ratelimited(t,l,i,e,b,n)
+#  define sched_note_vprintf_ip_ratelimited(t,l,i,f,p,va)
+#  define sched_note_printf_ip_ratelimited(t,l,i,f,p,...)
 #endif /* CONFIG_SCHED_INSTRUMENTATION_DUMP */
 
 #if defined(__cplusplus)

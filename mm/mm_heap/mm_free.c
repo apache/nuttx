@@ -32,6 +32,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/sched.h>
+#include <nuttx/trace.h>
 #include <nuttx/mm/mm.h>
 #include <nuttx/mm/kasan.h>
 #include <nuttx/sched_note.h>
@@ -157,7 +158,16 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   /* Sanity check against double-frees */
 
-  DEBUGASSERT(MM_NODE_IS_ALLOC(node));
+  if (!MM_NODE_IS_ALLOC(node))
+    {
+      mm_trace_event(LOG_EMERG, DIAG_MM_FREE_FAIL,
+                     "address:%p, reason:double-free", mem);
+      kasan_bypass(bypass);
+      mm_unlock(heap);
+      DEBUGPANIC();
+      return;
+    }
+
   node->size &= ~MM_ALLOC_BIT;
 
   /* Update heap statistics */
