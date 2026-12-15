@@ -193,6 +193,10 @@ static int  kvaser_sock_ifdown(FAR struct netdev_lowerhalf_s *dev);
 static int  kvaser_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
                                  FAR netpkt_t *pkt);
 static FAR netpkt_t *kvaser_sock_recv(FAR struct netdev_lowerhalf_s *dev);
+#  ifdef CONFIG_NET_NETPOLL
+static void kvaser_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                             enum netpkt_type_e type);
+#  endif
 
 #  ifdef CONFIG_NETDEV_IOCTL
 static int  kvaser_sock_ioctl(FAR struct netdev_lowerhalf_s *dev, int cmd,
@@ -245,6 +249,9 @@ static const struct netdev_ops_s g_kvaser_net_ops =
   .receive  = kvaser_sock_recv,
 #ifdef CONFIG_NETDEV_IOCTL
   .ioctl    = kvaser_sock_ioctl,
+#endif
+#ifdef CONFIG_NET_NETPOLL
+  .poll     = kvaser_sock_poll,
 #endif
 };
 #endif
@@ -1419,6 +1426,24 @@ static FAR netpkt_t *kvaser_sock_error(FAR struct netdev_lowerhalf_s *dev)
   return pkt;
 }
 #endif
+
+#  ifdef CONFIG_NET_NETPOLL
+/*****************************************************************************
+ * Name: kvaser_sock_poll
+ *
+ * Description:
+ *   NuttX callback for netpoll.  There is nothing to do in either
+ *   direction: kvaser_sock_transmit() frees the packet as soon as it is
+ *   written to the single TX buffer, and reports -EBUSY while the buffer
+ *   is in use, and kvaser_sock_recv() reads the RX FIFO directly.
+ *
+ *****************************************************************************/
+
+static void kvaser_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                             enum netpkt_type_e type)
+{
+}
+#  endif
 
 /*****************************************************************************
  * Name: kvaser_sock_interrupt

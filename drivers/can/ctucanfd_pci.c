@@ -186,6 +186,10 @@ static int  ctucanfd_sock_ifdown(FAR struct netdev_lowerhalf_s *dev);
 static int  ctucanfd_sock_transmit(FAR struct netdev_lowerhalf_s *dev,
                                    FAR netpkt_t *pkt);
 static FAR netpkt_t *ctucanfd_sock_recv(FAR struct netdev_lowerhalf_s *dev);
+#  ifdef CONFIG_NET_NETPOLL
+static void ctucanfd_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                               enum netpkt_type_e type);
+#  endif
 static void ctucanfd_sock_reclaim(FAR struct netdev_lowerhalf_s *dev);
 
 #  ifdef CONFIG_NETDEV_IOCTL
@@ -241,6 +245,9 @@ static const struct netdev_ops_s g_ctucanfd_net_ops =
   .receive  = ctucanfd_sock_recv,
 #ifdef CONFIG_NETDEV_IOCTL
   .ioctl    = ctucanfd_sock_ioctl,
+#endif
+#ifdef CONFIG_NET_NETPOLL
+  .poll     = ctucanfd_sock_poll,
 #endif
 };
 #endif
@@ -1351,6 +1358,34 @@ static void ctucanfd_sock_reclaim(FAR struct netdev_lowerhalf_s *dev)
       priv->txpkt[i] = NULL;
     }
 }
+
+#  ifdef CONFIG_NET_NETPOLL
+/*****************************************************************************
+ * Name: ctucanfd_sock_poll
+ *
+ * Description:
+ *   NuttX callback for netpoll: free the packets of the TXT buffers the
+ *   hardware has finished with.  Nothing to do for RX, since
+ *   ctucanfd_sock_recv() reads the RX buffer directly.  It does not wait,
+ *   the caller retries.
+ *
+ *****************************************************************************/
+
+static void ctucanfd_sock_poll(FAR struct netdev_lowerhalf_s *dev,
+                               enum netpkt_type_e type)
+{
+  irqstate_t flags;
+
+  if (type != NETPKT_TX)
+    {
+      return;
+    }
+
+  flags = enter_critical_section();
+  ctucanfd_sock_reclaim(dev);
+  leave_critical_section(flags);
+}
+#  endif
 
 /*****************************************************************************
  * Name: ctucanfd_sock_recv
