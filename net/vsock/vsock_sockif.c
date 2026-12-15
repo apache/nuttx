@@ -818,7 +818,19 @@ vsock_update_tx_credit(FAR struct vsock_conn_s *conn,
 
   flags = spin_lock_irqsave(&conn->cnt_lock);
   conn->tx_buf_alloc = hdr->buf_alloc;
-  conn->tx_fwd_cnt = hdr->fwd_cnt;
+
+  /* fwd_cnt is a cumulative count that the peer fills in before the
+   * packet is queued, so an older value may arrive after a newer one
+   * and carries nothing new: only move tx_fwd_cnt forward.  A count
+   * past what was sent cannot come from that race.
+   */
+
+  if ((int32_t)(hdr->fwd_cnt - conn->tx_fwd_cnt) > 0 &&
+      (int32_t)(conn->tx_cnt - hdr->fwd_cnt) >= 0)
+    {
+      conn->tx_fwd_cnt = hdr->fwd_cnt;
+    }
+
   spin_unlock_irqrestore(&conn->cnt_lock, flags);
 }
 
