@@ -32,6 +32,7 @@
 
 #include <nuttx/kmalloc.h>
 #include <nuttx/net/ioctl.h>
+#include <nuttx/signal.h>
 
 #ifdef CONFIG_NET_OA_TC6_NCV7410
 #include "oa_tc6_ncv7410.h"
@@ -50,6 +51,9 @@
 #define OA_TC6_WORK LPWORK
 
 #define OA_TC6_N_TRIES 5
+
+#define OA_TC6_RESET_POLL_US 1000
+#define OA_TC6_RESET_TRIES   100
 
 #define OA_TC6_RECOVERY_WORK_INTERVAL_MS 1000
 
@@ -1106,7 +1110,8 @@ static int oa_tc6_init_by_id(FAR struct spi_dev_s *spi,
 
 static int oa_tc6_reset(FAR struct oa_tc6_driver_s *priv)
 {
-  int tries = OA_TC6_N_TRIES;
+  int tries = OA_TC6_RESET_TRIES;
+  int ret = ERROR;
   uint32_t regval = (1 << OA_TC6_RESET_SWRESET_POS);
 
   if (oa_tc6_write_reg(priv, OA_TC6_RESET_REGID, regval))
@@ -1116,34 +1121,39 @@ static int oa_tc6_reset(FAR struct oa_tc6_driver_s *priv)
 
   /* Check whether the RESET bit cleared itself */
 
-  do
+  while (tries-- > 0)
     {
-      if (oa_tc6_read_reg(priv, OA_TC6_RESET_REGID, &regval))
+      ret = oa_tc6_read_reg(priv, OA_TC6_RESET_REGID, &regval);
+      if (ret == OK && !(regval & OA_TC6_RESET_SWRESET_MASK))
         {
-          return ERROR;
+          break;
         }
-    }
-  while (--tries && (regval & OA_TC6_RESET_SWRESET_MASK));
 
-  if (regval & OA_TC6_RESET_SWRESET_MASK)
+      nxsched_usleep(OA_TC6_RESET_POLL_US);
+    }
+
+  if (ret != OK || (regval & OA_TC6_RESET_SWRESET_MASK))
     {
       return ERROR;
     }
 
   /* Check whether the reset complete flag is set */
 
-  tries = OA_TC6_N_TRIES;
+  tries = OA_TC6_RESET_TRIES;
+  ret = ERROR;
 
-  do
+  while (tries-- > 0)
     {
-      if (oa_tc6_read_reg(priv, OA_TC6_STATUS0_REGID, &regval))
+      ret = oa_tc6_read_reg(priv, OA_TC6_STATUS0_REGID, &regval);
+      if (ret == OK && (regval & OA_TC6_STATUS0_RESETC_MASK))
         {
-          return ERROR;
+          break;
         }
-    }
-  while (--tries && !(regval & OA_TC6_STATUS0_RESETC_MASK));
 
-  if (!(regval & OA_TC6_STATUS0_RESETC_MASK))
+      nxsched_usleep(OA_TC6_RESET_POLL_US);
+    }
+
+  if (ret != OK || !(regval & OA_TC6_STATUS0_RESETC_MASK))
     {
       return ERROR;
     }
