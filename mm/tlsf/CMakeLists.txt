@@ -50,6 +50,8 @@ if(CONFIG_MM_TLSF_MANAGER)
         ${CMAKE_CURRENT_LIST_DIR}/0006-Add-tlsf_largest_free_block-api.patch &&
         patch -p1 -d ${CMAKE_CURRENT_LIST_DIR} <
         ${CMAKE_CURRENT_LIST_DIR}/0007-Floor-tlsf_largest_free_block-to-a-satisfiable-request-size.patch
+        && patch -p1 -d ${CMAKE_CURRENT_LIST_DIR} <
+        ${CMAKE_CURRENT_LIST_DIR}/0008-Add-tlsf_block_is_free-public-API.patch
       DOWNLOAD_NO_PROGRESS true
       TIMEOUT 30)
 

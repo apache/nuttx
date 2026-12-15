@@ -36,6 +36,8 @@ config SYSLOG
 	bool "Enable system logging"
 	---help---
 		Enables the SYSLOG interface.
+		Use SYSLOG as NuttX built-in backend: The standard backend supporting
+		multiple output channels (character devices, files, RAMLOG, RPMSG, etc.)
 
 config ARCH_SYSLOG
 	bool "Architecture-specific SYSLOG support"
@@ -62,6 +64,7 @@ endchoice
 
 config SYSLOG_CHARDEV
 	bool "SYSLOG character device"
+	depends on SYSLOG
 	default n
 	---help---
 		Enables support for a simple character driver at /dev/log whose

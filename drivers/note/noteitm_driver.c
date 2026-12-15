@@ -57,15 +57,21 @@ static const struct note_driver_ops_s g_noteitm_ops =
 struct noteitm_s g_noteitm =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "itm",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
-        CONFIG_NOTE_RTT_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
-        CONFIG_NOTE_RTT_CPUSET
+        CONFIG_DRIVERS_NOTERTT_FILTER_DEFAULT_MODE,
+#  ifndef CONFIG_UP
+        CONFIG_DRIVERS_NOTERTT_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_noteitm_ops

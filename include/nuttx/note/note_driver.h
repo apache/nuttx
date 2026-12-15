@@ -30,9 +30,9 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <limits.h>
 
 #include <nuttx/fs/ioctl.h>
-#include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
 
 /* For system call numbers definition */
@@ -89,18 +89,27 @@
   ((1ULL << NOTE_SPINLOCK_LOCK) | (1ULL << NOTE_SPINLOCK_LOCKED) | \
    (1ULL << NOTE_SPINLOCK_UNLOCK) | (1ULL << NOTE_SPINLOCK_ABORT))
 
+#define NOTE_FILTER_MODE_FLAG_WDOG                            \
+  ((1ULL << NOTE_WDOG_START) | (1ULL << NOTE_WDOG_CANCEL) |   \
+   (1ULL << NOTE_WDOG_ENTER) | (1ULL << NOTE_WDOG_LEAVE))
+
 #define NOTE_FILTER_MODE_FLAG_HEAP                            \
   ((1ULL << NOTE_HEAP_ADD) | (1ULL << NOTE_HEAP_REMOVE) |     \
    (1ULL << NOTE_HEAP_ALLOC) | (1ULL << NOTE_HEAP_FREE))
 
 /* Helper macros for type instrumentation filter */
 
+#define NOTE_BPL (sizeof(unsigned long) * CHAR_BIT)
+
 #define NOTE_FILTER_TYPEMASK_SET(type, s) \
-          (((uint8_t *)&(s)->type_mask)[(type) / 8] |= (1 << ((type) % 8)))
+          (((unsigned long *)&(s)->type_mask)[(type) / NOTE_BPL] |= \
+           (1ul << ((type) % NOTE_BPL)))
 #define NOTE_FILTER_TYPEMASK_CLR(type, s) \
-          (((uint8_t *)&(s)->type_mask)[(type) / 8] &= ~(1 << ((type) % 8)))
+          (((unsigned long *)&(s)->type_mask)[(type) / NOTE_BPL] &= \
+           ~(1ul << ((type) % NOTE_BPL)))
 #define NOTE_FILTER_TYPEMASK_ISSET(type, s) \
-          (((uint8_t *)&(s)->type_mask)[(type) / 8] & (1 << ((type) % 8)))
+          (((unsigned long *)&(s)->type_mask)[(type) / NOTE_BPL] & \
+           (1ul << ((type) % NOTE_BPL)))
 #define NOTE_FILTER_TYPEMASK_ZERO(s) \
           memset((s), 0, sizeof(struct note_filter_mode_s))
 #define NOTE_FILTER_TYPEMASK_FILL(s) \
@@ -110,11 +119,17 @@
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
 #  define NOTE_FILTER_SYSCALLMASK_SET(nr, s) \
-          ((s)->syscall_mask[(nr) / 8] |= (1 << ((nr) % 8)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] |= \
+            (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_CLR(nr, s) \
-          ((s)->syscall_mask[(nr) / 8] &= ~(1 << ((nr) % 8)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] &= \
+            ~(1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_ISSET(nr, s) \
-          ((s)->syscall_mask[(nr) / 8] & (1 << ((nr) % 8)))
+          ((nr) < SYS_nsyscalls ? \
+           ((s)->syscall_mask[(nr) / NOTE_BPL] & \
+            (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_SYSCALLMASK_ZERO(s) \
           memset((s), 0, sizeof(struct note_filter_syscall_s))
 #  define NOTE_FILTER_SYSCALLMASK_FILL(s) \
@@ -131,11 +146,16 @@
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
 #  define NOTE_FILTER_IRQMASK_SET(nr, s) \
-          ((s)->irq_mask[(nr) / 8] |= (1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / NOTE_BPL] |= \
+            (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_IRQMASK_CLR(nr, s) \
-          ((s)->irq_mask[(nr) / 8] &= ~(1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / NOTE_BPL] &= \
+            ~(1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_IRQMASK_ISSET(nr, s) \
-          ((s)->irq_mask[(nr) / 8] & (1 << ((nr) % 8)))
+          ((nr) < NR_IRQS ? \
+           ((s)->irq_mask[(nr) / NOTE_BPL] & (1ul << ((nr) % NOTE_BPL))) : 0)
 #  define NOTE_FILTER_IRQMASK_ZERO(s) \
           memset((s), 0, sizeof(struct note_filter_irq_s))
 #  define NOTE_FILTER_IRQMASK_FILL(s) \
@@ -150,62 +170,18 @@
 
 /* Helper macros for dump instrumentation filter */
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-#  define NOTE_FILTER_TAGMASK_SET(tag, s) \
-          ((s)->tag_mask[(tag) / 8] |= (1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_CLR(tag, s) \
-          ((s)->tag_mask[(tag) / 8] &= ~(1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_ISSET(tag, s) \
-          ((s)->tag_mask[(tag) / 8] & (1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_ZERO(s) \
-          memset((s), 0, sizeof(struct note_filter_tag_s));
-#  define NOTE_FILTER_TAGMASK_FILL(s) \
-          memset((s), 0xff, sizeof(struct note_filter_tag_s))
-#else
-#  define NOTE_FILTER_TAGMASK_SET(tag, s)
-#  define NOTE_FILTER_TAGMASK_CLR(tag, s)
-#  define NOTE_FILTER_TAGMASK_ISSET(tag, s) (0)
-#  define NOTE_FILTER_TAGMASK_ZERO(s)
-#  define NOTE_FILTER_TAGMASK_FILL(s)
-#endif
-
-/* perf_gettime()/perf_convert() are system calls unless user space
- * reads the perf counter itself: syscall.csv excludes them with
- * CONFIG_ARCH_PERF_EVENTS_USER_ACCESS.  With syscall notes enabled
- * they are wrapped for every build mode, so the note drivers must call
- * the real symbols through the wrappers: calling perf_gettime() itself
- * would record a syscall note for the time stamp of every note.
- */
-
-#ifdef CONFIG_ARCH_PERF_EVENTS_USER_ACCESS
-#  define NOTE_PERF_GETTIME  perf_gettime
-#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
-#elif defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
-clock_t UP_REALSYM(perf_gettime)(void);
-void UP_REALSYM(perf_convert)(clock_t elapsed,
-                              FAR struct timespec *ts);
-#  define NOTE_PERF_GETTIME  UP_REALSYM(perf_gettime)
-#  define NOTE_PERF_CONVERT(e, t) UP_REALSYM(perf_convert)(e, t)
-#else
-#  define NOTE_PERF_GETTIME  perf_gettime
-#  define NOTE_PERF_CONVERT(e, t) perf_convert(e, t)
-#endif
-
-#define note_driver_event(driver, tag, event, buf, len) \
-        note_driver_event_ip(driver, tag, up_getpc(), event, buf, len)
-#define note_driver_vprintf(driver, tag, fmt, va) \
-        note_driver_vprintf_ip(driver, tag, up_getpc(), 0, fmt, va)
-#define note_driver_printf(driver, tag, fmt, ...) \
-        note_driver_printf_ip(driver, tag, up_getpc(), 0, fmt, ##__VA_ARGS__)
-
-#define note_driver_begin(driver, tag) \
-        note_driver_event(driver, tag, NOTE_DUMP_BEGIN, NULL, 0)
-#define note_driver_end(driver, tag) \
-        note_driver_event(driver, tag, NOTE_DUMP_END, NULL, 0)
-#define note_driver_mark(driver, tag, buf) \
-        note_driver_event(driver, tag, NOTE_DUMP_MARK, buf, strlen(buf))
-#define note_driver_binary(driver, tag, buf, len) \
-        note_driver_event(driver, tag, NOTE_DUMP_BINARY, buf, len)
+#define NOTE_FILTER_TAGMASK_SET(tag, s) \
+        NXTAG_MASK_SET((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_CLR(tag, s) \
+        NXTAG_MASK_CLR((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_ISSET(tag, s) \
+        NXTAG_MASK_ISSET((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_ZERO(s) \
+        NXTAG_MASK_ZERO((s)->tag_mask)
+#define NOTE_FILTER_TAGMASK_FILL(s) \
+        NXTAG_MASK_FILL((s)->tag_mask)
+#define NOTE_FILTER_LEVEL_SET(l, s) \
+        ((s)->level = (l))
 
 /* IOCTL Commands ***********************************************************/
 
@@ -223,7 +199,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  *                Argument: A writable pointer to unsigned int
  * NOTE_SETREADMODE
  *              - Set read mode
- *                Argument: A read-only pointer to unsigned int
+ *                Argument: NOTE_MODE_READ_ASCII or NOTE_MODE_READ_BINARY
  * NOTE_GETFILTER
  *              - Get note filter mode
  *                Argument: A writable pointer to struct note_filter_mode_s
@@ -264,6 +240,19 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #define NOTE_GETFREQ                     _NOTEIOC(0x0E)
 #define NOTE_GETRATELIMIT                _NOTEIOC(0x0F)
 #define NOTE_SETRATELIMIT                _NOTEIOC(0x10)
+#define NOTE_GETLEVEL                    _NOTEIOC(0x11)
+#define NOTE_SETLEVEL                    _NOTEIOC(0x12)
+
+/* NOTE_CREATE
+ *              - Dynamically create a new note backend device
+ *                Argument: Backend-specific configuration pointer
+ * NOTE_DESTROY
+ *              - Dynamically destroy a note backend device
+ *                Argument: A read-only pointer to the device name string
+ */
+
+#define NOTE_CREATE                      _NOTEIOC(0x13)
+#define NOTE_DESTROY                     _NOTEIOC(0x14)
 
 /* Overwrite mode definitions */
 
@@ -278,6 +267,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  * Public Types
  ****************************************************************************/
 
+struct tcb_s;
 struct note_driver_s;
 
 struct note_driver_ops_s
@@ -328,11 +318,22 @@ struct note_driver_ops_s
                     size_t curused);
 #endif
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-  CODE void (*event)(FAR struct note_driver_s *drv, uintptr_t ip,
-                     uint8_t event, FAR const void *buf, size_t len);
-  CODE void (*vprintf)(FAR struct note_driver_s *drv, uintptr_t ip,
-                       FAR const char *fmt, va_list va) printf_like(3, 0);
+  CODE void (*event)(FAR struct note_driver_s *drv, uint8_t tag,
+                     uint8_t level, uintptr_t ip, uint8_t event,
+                     FAR const void *buf, size_t len);
+  CODE void (*vprintf)(FAR struct note_driver_s *drv, uint8_t tag,
+                       uint8_t level, uintptr_t ip, uint64_t type,
+                       FAR const char *fmt, va_list va) printf_like(6, 0);
 #endif
+  CODE int (*open)(FAR struct file *filep);
+  CODE int (*close)(FAR struct file *filep);
+  CODE ssize_t (*read)(FAR struct file *filep, FAR char *buffer,
+                       size_t buflen);
+  CODE ssize_t (*write)(FAR struct file *filep, FAR const char *buffer,
+                        size_t buflen);
+  CODE int (*ioctl)(FAR struct file *filep, int cmd, unsigned long arg);
+  CODE int (*poll)(FAR struct file *filep, FAR struct pollfd_s *fds,
+                   bool setup);
 };
 
 /* This is the type of the argument passed to the NOTE_GETRATELIMIT and
@@ -352,15 +353,9 @@ struct note_ratelimit_s
 struct note_filter_mode_s
 {
   uint64_t type_mask;         /* The type mask of the note */
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
   cpu_set_t cpuset;           /* The set of monitored CPUs */
 #endif
-};
-
-struct note_filter_named_mode_s
-{
-  char name[NAME_MAX];
-  struct note_filter_mode_s mode;
 };
 
 /* This is the type of the argument passed to the NOTECTL_GETSYSCALLFILTER
@@ -370,13 +365,7 @@ struct note_filter_named_mode_s
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
 struct note_filter_syscall_s
 {
-  uint8_t syscall_mask[(SYS_nsyscalls + 7) / 8];
-};
-
-struct note_filter_named_syscall_s
-{
-  char name[NAME_MAX];
-  struct note_filter_syscall_s syscall_mask;
+  unsigned long syscall_mask[(SYS_nsyscalls + NOTE_BPL - 1) / NOTE_BPL];
 };
 #endif
 
@@ -384,48 +373,42 @@ struct note_filter_named_syscall_s
  * NOTECTL_SETIRQFILTER ioctls
  */
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
 struct note_filter_irq_s
 {
-  uint8_t irq_mask[(NR_IRQS + 7) / 8];
-};
-
-struct note_filter_named_irq_s
-{
-  char name[NAME_MAX];
-  struct note_filter_irq_s irq_mask;
-};
-
-struct note_filter_tag_s
-{
-  uint8_t tag_mask[(NOTE_TAG_MAX + 7) / 8];
-};
-
-struct note_filter_named_tag_s
-{
-  char name[NAME_MAX];
-  struct note_filter_tag_s tag_mask;
-};
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-struct note_filter_s
-{
-  struct note_filter_mode_s mode;
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-  struct note_filter_tag_s tag_mask;
-#  endif
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
-  struct note_filter_irq_s irq_mask;
-#  endif
-#  ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
-  struct note_filter_syscall_s syscall_mask;
-#  endif
+  unsigned long irq_mask[(NR_IRQS + NOTE_BPL - 1) / NOTE_BPL];
 };
 #endif
 
+struct note_filter_tag_s
+{
+  unsigned long tag_mask[NXTAG_MASK_NWORDS];
+};
+
+struct note_filter_level_s
+{
+  uint8_t level;
+};
+
+struct note_filter_s
+{
+  struct note_filter_mode_s mode;
+#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  struct note_filter_level_s level;
+  struct note_filter_tag_s tag_mask;
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER
+  struct note_filter_irq_s irq_mask;
+#endif
+#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
+  struct note_filter_syscall_s syscall_mask;
+#endif
+};
+
 struct note_driver_s
 {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   FAR const char *name;
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
   struct note_filter_s filter;
 #endif
   FAR const struct note_driver_ops_s *ops;
@@ -470,113 +453,18 @@ int note_early_initialize(void);
  ****************************************************************************/
 
 int note_initialize(void);
-#endif
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-void note_driver_printf_ip(FAR struct note_driver_s *driver, uint32_t tag,
-                           uintptr_t ip, uint32_t type,
-                           FAR const char *fmt, ...) printf_like(5, 6);
-
-void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint32_t tag,
-                            uintptr_t ip, uint32_t type,
-                            FAR const char *fmt,
-                            va_list *va) printf_like(5, 0);
-
-size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint32_t tag,
-                            uintptr_t ip, uint8_t event, FAR const void *buf,
-                            size_t len);
-#else
-#  define note_driver_printf_ip(d,t,i,p,f,a)
-#  define note_driver_vprintf_ip(d,t,i,p,f,a)
-#  define note_driver_event_ip(d,t,i,e,b,l)
-#endif
 
 /****************************************************************************
  * Name: note_driver_register
  ****************************************************************************/
 
 int note_driver_register(FAR struct note_driver_s *driver);
-
-/****************************************************************************
- * Name: note_filter_mode
- *
- * Description:
- *   Set and get note filter mode.
- *   (Same as NOTECTL_GETMODE / NOTECTL_SETMODE ioctls)
- *
- * Input Parameters:
- *   oldm - A writable pointer to struct note_filter_mode_s to get current
- *          filter mode
- *          If 0, no data is written.
- *   newm - A read-only pointer to struct note_filter_mode_s which holds the
- *          new filter mode
- *          If 0, the filter mode is not updated.
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
-void note_filter_mode(FAR struct note_filter_named_mode_s *oldm,
-                      FAR struct note_filter_named_mode_s *newm);
 #endif
 
 /****************************************************************************
- * Name: note_filter_syscall
- *
- * Description:
- *   Set and get syscall filter setting
- *   (Same as NOTECTL_GETSYSCALLFILTER / NOTECTL_SETSYSCALLFILTER ioctls)
- *
- * Input Parameters:
- *   oldf - A writable pointer to struct note_filter_syscall_s to get
- *          current syscall filter setting
- *          If 0, no data is written.
- *   newf - A read-only pointer to struct note_filter_syscall_s of the
- *          new syscall filter setting
- *          If 0, the setting is not updated.
- *
- * Returned Value:
- *   None
- *
+ * Name: note_driver_unregister
  ****************************************************************************/
 
-#if defined(CONFIG_SCHED_INSTRUMENTATION_FILTER) && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_SYSCALL)
-void note_filter_syscall(FAR struct note_filter_named_syscall_s *oldf,
-                         FAR struct note_filter_named_syscall_s *newf);
-#endif
+void note_driver_unregister(FAR struct note_driver_s *driver);
 
-/****************************************************************************
- * Name: note_filter_irq
- *
- * Description:
- *   Set and get IRQ filter setting
- *   (Same as NOTECTL_GETIRQFILTER / NOTECTL_SETIRQFILTER ioctls)
- *
- * Input Parameters:
- *   oldf - A writable pointer to struct note_filter_irq_s to get
- *          current IRQ filter setting
- *          If 0, no data is written.
- *   newf - A read-only pointer to struct note_filter_irq_s of the new
- *          IRQ filter setting
- *          If 0, the setting is not updated.
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-#if defined(CONFIG_SCHED_INSTRUMENTATION_FILTER) && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_IRQHANDLER)
-void note_filter_irq(FAR struct note_filter_named_irq_s *oldf,
-                     FAR struct note_filter_named_irq_s *newf);
-#endif
-
-#if defined(CONFIG_SCHED_INSTRUMENTATION_FILTER) && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_DUMP)
-void note_filter_tag(FAR struct note_filter_named_tag_s *oldf,
-                     FAR struct note_filter_named_tag_s *newf);
-#endif
 #endif /* __INCLUDE_NUTTX_NOTE_NOTE_DRIVER_H */
