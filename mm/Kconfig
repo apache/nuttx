@@ -121,6 +121,25 @@ config MM_KFENCE_SAMPLE_N
 		of each block number selects the position.  Increasing this
 		value reduces coverage without reducing static table sizes.
 
+config MM_KFENCE_FP_SLOTS
+	int "Payload fingerprint slots"
+	range 1 32
+	default 32
+	---help---
+		Reserve one fingerprint per quarantined block by default.
+		With fewer slots, a block admitted when the pool is full
+		keeps only its tail check.  Payload writes after release can
+		go undetected.  See fallback and canary_only in kfence stats.
+
+config MM_KFENCE_QUARANTINE_BUDGET_BYTES
+	int "Quarantine payload limit in bytes"
+	range 1 524288
+	default 524288
+	---help---
+		Cap the total requested payload of up to 32 quarantined
+		blocks.  A lower limit can shorten the detection window.
+		Blocks larger than the limit bypass quarantine.
+
 config MM_KFENCE_LEAK
 	bool "Manual allocation growth warnings"
 	default n
