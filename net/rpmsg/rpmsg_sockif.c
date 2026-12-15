@@ -464,7 +464,19 @@ static int rpmsg_socket_ept_cb(FAR struct rpmsg_endpoint *ept,
       FAR uint8_t *buf = msg->data;
 
       flags = spin_lock_irqsave_nopreempt(&conn->sendlock);
-      conn->ackpos = msg->pos;
+
+      /* msg->pos is read before the payload is copied and sent, so an
+       * explicit ack sent meanwhile may arrive first.  pos is a
+       * cumulative ack, so an older one carries nothing new: only move
+       * ackpos forward.  An ack past sendpos cannot come from that race.
+       */
+
+      DEBUGASSERT((int32_t)(conn->sendpos - msg->pos) >= 0);
+      if ((int32_t)(msg->pos - conn->ackpos) > 0)
+        {
+          conn->ackpos = msg->pos;
+        }
+
       if (rpmsg_socket_get_space(conn) > 0)
         {
           rpmsg_socket_post(&conn->sendsem);
