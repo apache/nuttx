@@ -26,6 +26,7 @@
 
 #include <ctype.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -42,8 +43,10 @@
 
 #ifdef CONFIG_TXTABLE_DEFAULT_PARTITION_PATH
 #  define TXTABLE_NUM_SRCS 2
+#  define TXTABLE_PATH_LEN PATH_MAX
 #else
 #  define TXTABLE_NUM_SRCS 1
+#  define TXTABLE_PATH_LEN 0
 #endif
 
 #define TXTABLE_MAGIC   "TXTABLE0"
@@ -88,7 +91,7 @@ int parse_txtable_partition(FAR struct partition_state_s *state,
 
   part = lib_get_tempbuffer(CONFIG_TXTABLE_PARTITION_MAX_NUM *
                             sizeof(struct partition_s) +
-                            TXTABLE_LENGTH);
+                            TXTABLE_LENGTH + TXTABLE_PATH_LEN);
   if (part == NULL)
     {
       return -ENOMEM;
@@ -122,8 +125,42 @@ int parse_txtable_partition(FAR struct partition_state_s *state,
         {
           struct file f;
 
-          ret = file_open(&f, CONFIG_TXTABLE_DEFAULT_PARTITION_PATH,
-                          O_RDONLY);
+          if (strstr(CONFIG_TXTABLE_DEFAULT_PARTITION_PATH, "%s") != NULL)
+            {
+              FAR const char *dname;
+              FAR char *fpath;
+
+              if (state->mtd != NULL && state->mtd->name != NULL)
+                {
+                  dname = state->mtd->name;
+                }
+              else if (state->blk != NULL)
+                {
+                  dname = state->blk->i_name;
+                }
+              else
+                {
+                  ret = -EINVAL;
+                  continue;
+                }
+
+              fpath = token + TXTABLE_LENGTH;
+              if (snprintf(fpath, TXTABLE_PATH_LEN,
+                           CONFIG_TXTABLE_DEFAULT_PARTITION_PATH,
+                           dname) >= TXTABLE_PATH_LEN)
+                {
+                  ret = -ENAMETOOLONG;
+                  continue;
+                }
+
+              ret = file_open(&f, fpath, O_RDONLY);
+            }
+          else
+            {
+              ret = file_open(&f, CONFIG_TXTABLE_DEFAULT_PARTITION_PATH,
+                              O_RDONLY);
+            }
+
           if (ret < 0)
             {
               continue;
