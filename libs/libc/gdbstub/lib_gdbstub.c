@@ -2196,29 +2196,6 @@ static int gdb_step(FAR struct gdb_state_s *state)
   return gdb_send_ok_packet(state);
 }
 
-/****************************************************************************
- * Name: gdb_continue
- *
- * Description:
- *   The handle continue packet is used by GDB to request information from
- *
- * Input Parameters:
- *   state  - The pointer to the GDB state structure.
- *
- * Returned Value:
- *   0  if successful.
- *   Negative value on error.
- *
- * Note : Command Format: c
- *        Response Format: OK
- *
- ****************************************************************************/
-
-static int gdb_continue(FAR struct gdb_state_s *state)
-{
-  return gdb_send_ok_packet(state);
-}
-
 #endif
 
 /****************************************************************************
@@ -2556,12 +2533,7 @@ int gdb_process(FAR struct gdb_state_s *state, int stopreason,
 
             goto out;
           case 'c': /* Continue */
-            ret = gdb_continue(state);
-            if (ret < 0)
-              {
-                break;
-              }
-
+            ret = OK;
             goto out;
 #endif
           default:
