@@ -128,3 +128,33 @@ ARCH_SYNC_DEFINE(__sync, uint64_t, 8)
 #    endif
 #  endif
 #endif
+
+/****************************************************************************
+ * Name: __atomic_*_4, __sync_*_4 for user space
+ *
+ * Description:
+ *   With CONFIG_LIBC_ATOMIC_LIBCALL the compiler emits library calls even
+ *   for the 4-byte atomics, which user code in protected and kernel builds
+ *   must find in its own libc.  User code can neither disable interrupts
+ *   nor rely on the hardware atomic instructions for its memory, so lock
+ *   the scheduler alone.  That is atomic only without SMP.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_LIBC_ATOMIC_LIBCALL) && \
+    !defined(CONFIG_BUILD_FLAT) && !defined(__KERNEL__)
+#  ifdef CONFIG_SMP
+#    error "CONFIG_LIBC_ATOMIC_LIBCALL user-space atomics need !CONFIG_SMP"
+#  endif
+
+#  undef atomic_lock
+#  undef atomic_unlock
+#  define atomic_lock() (sched_lock(), (irqstate_t)0)
+#  define atomic_unlock(flags) ((void)(flags), sched_unlock())
+
+ARCH_ATOMIC_DEFINE(__atomic, uint32_t, 4)
+
+#  if !defined(__clang__) && defined(ARCH_SYNC_DEFINE)
+ARCH_SYNC_DEFINE(__sync, uint32_t, 4)
+#  endif
+#endif

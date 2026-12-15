@@ -304,6 +304,7 @@ config XTENSA_EXTMEM_BSS
 config XTENSA_DISABLE_HW_ATOMICS
 	bool
 	default n
+	select LIBC_ATOMIC_LIBCALL
 	---help---
 		Build with -mdisable-hardware-atomics.  Select this when the
 		S32C1I instruction is not atomic on some memory the chip can use

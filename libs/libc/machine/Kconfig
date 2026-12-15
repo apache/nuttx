@@ -63,6 +63,18 @@ config LIBC_ATOMIC_NOINLINE
 		read must also place arch_atomic.o in RAM, and loadable modules
 		that use the atomic functions need them in the symbol table.
 
+config LIBC_ATOMIC_LIBCALL
+	bool
+	default n
+	---help---
+		The compiler emits library calls for 4-byte atomic operations
+		(for example Xtensa GCC with -mdisable-hardware-atomics), so the
+		user-space libc of protected and kernel builds must provide
+		them.  User code can neither disable interrupts nor rely on the
+		hardware atomic instructions, so these lock the scheduler, which
+		is only atomic without SMP.  The kernel uses the architecture's
+		implementation.
+
 config LIBC_ATOMIC_TOOLCHAIN
 	bool
 	default y if !LIBC_ATOMIC_ARCH && !LIBC_ATOMIC_HWSPINLOCK && !LIBC_ATOMIC_IRQ
