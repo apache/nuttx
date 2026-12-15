@@ -16,9 +16,11 @@ TXTABLE - A text based partition table stored in last eraseblock
 #. Size or offset can be default zero(means zero(for 1st entry) or
    calculated(for others)), and will be calculated by the parser refs to previous
    and next entries.
-#. The last eraseblock will be registered as pseudo partition named "txtable".
-   If the last eraseblock included by the last real partition, it will be
-   excluded from.
+#. A table read from the last eraseblock reserves that block: it is
+   registered as pseudo partition named "txtable", and it is excluded from
+   the last real partition if that partition reaches it.  A fallback table
+   file is used as is, so no pseudo partition is registered and the last
+   real partition may cover the entire device.
 
 To avoid problems of PTABLE: In case of multiple NuttX binary,
 partition table maybe out of sync.
@@ -28,21 +30,26 @@ And it's easier:
 1. Text format with simple rules(name + size + offset).
 #. Size or offset can be default(calculated refs to previous
    and next entries).
-#. Support backup table(eg. /etc/txtable.txt in ROMFS)
+#. Support a fallback table file(eg. /etc/txtable.txt in ROMFS), read when
+   the last eraseblock holds no valid table.
 
 Size / Offset can be automatically calculated, case:
 
 1. The offset of the first entry is zero, and the offset of other entries
    is zero: automatic calculation;
 #. The size of the last entry is zero: fill to the end of the entire Flash
-   (keep the last eraseblock); the size of other entries is zero:
-   automatically calculated(next.offset - current.offset);
+   (the last eraseblock is kept only when the table is read from it); the
+   size of other entries is zero: automatically calculated
+   (next.offset - current.offset);
 #. Typical case 1: The size of all entries is
    zero (calculated automatically), and the offset is non-zero;
 #. Typical case 2: The size and offset of a certain entry are all zero,
    but the size and offset of two adjacent entries are all non-zero;
 
 **Examples**
+
+The examples below show a table stored in the last eraseblock, which is also
+where the parser looks for the table first.
 
 Both size and offset of "partition6" are zero,
 gap exists between "partition7" and "data",
