@@ -143,6 +143,7 @@ void mm_kfence_format_bt(FAR char *buf, size_t bufsize,
 #ifdef CONFIG_MM_KFENCE_LEAK
 /* Access only while holding the heap detector critical section. */
 
+void mm_kfence_loss_counters(FAR uint32_t *dropped, FAR uint32_t *sampled);
 FAR const struct mm_kfence_entry_s *mm_kfence_entries(void);
 FAR const struct mm_kfence_entry_s *mm_kfence_entry(FAR void *mem);
 void mm_kfence_leak_record(FAR struct mm_kfence_entry_s *entry,

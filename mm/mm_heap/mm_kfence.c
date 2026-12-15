@@ -52,11 +52,12 @@
 #define MM_KFENCE_FP_BYTES          128
 #define MM_KFENCE_FP_SLOTS          MM_KFENCE_QUARANTINE_MAX
 #define MM_KFENCE_OBJECTS_MAX       64
+#define MM_KFENCE_RPT_RING          512
 
 #define MM_KFENCE_REPORT_NONE       0
-#define MM_KFENCE_REPORT_OVERFLOW   1
-#define MM_KFENCE_REPORT_UAF        2
-#define MM_KFENCE_REPORT_DOUBLEFREE 3
+#define MM_KFENCE_REPORT_OVERFLOW   MM_KFENCE_RPT_OVERFLOW
+#define MM_KFENCE_REPORT_UAF        MM_KFENCE_RPT_UAF
+#define MM_KFENCE_REPORT_DOUBLEFREE MM_KFENCE_RPT_DOUBLEFREE
 
 #if MM_KFENCE_FP_SLOTS < 1 || MM_KFENCE_FP_SLOTS > 32
 #  error "Fingerprint pool requires 1..32 slots"
@@ -116,6 +117,9 @@ static size_t g_kfence_qbytes;
 static uint32_t g_kfence_oom_drained;
 static size_t g_kfence_oom_drained_bytes;
 static uint32_t g_kfence_budget_evicted;
+static uint32_t g_kfence_count_evicted;
+static uint32_t g_kfence_bypass_large;
+static uint32_t g_kfence_bypass_budget;
 static bool g_kfence_draining;
 
 /* Only quarantined entries hold fingerprints.  Both directions use
@@ -158,6 +162,12 @@ static int g_kfence_index_depth;
 static uint32_t g_kfence_n_overflow;
 static uint32_t g_kfence_n_uaf;
 static uint32_t g_kfence_n_doublefree;
+
+/* Keep classes separate from addresses to avoid per-entry padding. */
+
+static uintptr_t g_kfence_rpt_mem[MM_KFENCE_RPT_RING];
+static uint8_t g_kfence_rpt_type[MM_KFENCE_RPT_RING];
+static unsigned int g_kfence_rpt_seq;
 
 /****************************************************************************
  * Private Functions
@@ -924,6 +934,8 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
                                   FAR struct mm_kfence_entry_s *e,
                                   pid_t free_pid, FAR char *free_comm)
 {
+  unsigned int slot = g_kfence_rpt_seq % MM_KFENCE_RPT_RING;
+
   r->type      = type;
   r->mem       = mem;
   r->size      = size;
@@ -946,6 +958,10 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
     {
       g_kfence_n_doublefree++;
     }
+
+  g_kfence_rpt_mem[slot] = (uintptr_t)mem;
+  g_kfence_rpt_type[slot] = type;
+  g_kfence_rpt_seq++;
 }
 
 #if defined(__x86_64__) && defined(CONFIG_FRAME_POINTER) && \
@@ -1084,10 +1100,14 @@ static FAR void *mm_kfence_evict(FAR void *heap,
       g_kfence_oom_drained++;
       g_kfence_oom_drained_bytes += e->reqsize;
     }
-  else if (g_kfence_qcount < MM_KFENCE_QUARANTINE_MAX)
+  else if (g_kfence_qcount >= MM_KFENCE_QUARANTINE_MAX)
     {
-      /* Count only evictions additional to the ordinary FIFO limit. */
+      /* The count cap takes precedence if both limits are binding. */
 
+      g_kfence_count_evicted++;
+    }
+  else
+    {
       g_kfence_budget_evicted++;
     }
 
@@ -1577,6 +1597,7 @@ again:
            * use-after-free we can act on.
            */
 
+          g_kfence_bypass_large++;
           mm_kfence_set_freed(idx);
           handled  = false; /* Really free it now */
         }
@@ -1584,7 +1605,7 @@ again:
         {
           /* Evicting the entire FIFO cannot make this block fit. */
 
-          g_kfence_budget_evicted++;
+          g_kfence_bypass_budget++;
           mm_kfence_set_freed(idx);
         }
       else
@@ -1621,7 +1642,7 @@ again:
                * repaired.  Bypass quarantine rather than exceed its cap.
                */
 
-              g_kfence_budget_evicted++;
+              g_kfence_bypass_budget++;
               mm_kfence_set_freed(idx);
             }
         }
@@ -1673,6 +1694,9 @@ void mm_kfence_stats(void)
   uint32_t repairs;
   uint32_t oom_drained;
   uint32_t budget_evicted;
+  uint32_t count_evicted;
+  uint32_t bypass_large;
+  uint32_t bypass_budget;
   size_t oom_drained_bytes;
   size_t qbytes;
   int inuse = 0;
@@ -1721,6 +1745,9 @@ void mm_kfence_stats(void)
   oom_drained       = g_kfence_oom_drained;
   oom_drained_bytes = g_kfence_oom_drained_bytes;
   budget_evicted    = g_kfence_budget_evicted;
+  count_evicted     = g_kfence_count_evicted;
+  bypass_large      = g_kfence_bypass_large;
+  bypass_budget     = g_kfence_bypass_budget;
 
   for (i = 0; i < MM_KFENCE_FP_SLOTS; i++)
     {
@@ -1749,8 +1776,23 @@ void mm_kfence_stats(void)
          qbytes, (size_t)MM_KFENCE_QUARANTINE_BUDGET_BYTES, oom_drained,
          oom_drained_bytes, budget_evicted);
   syslog(LOG_ERR,
+         "KFENCE quarantine: count_evicted=%u bytes_evicted=%u "
+         "oom_drained=%u bypass_large=%u qcount=%d qbytes=%zu "
+         "bypass_budget=%u\n",
+         count_evicted, budget_evicted, oom_drained, bypass_large,
+         qcount, qbytes, bypass_budget);
+  syslog(LOG_ERR,
          "KFENCE sample: n=%d tick=%u sampled_out=%u phase=block-hash\n",
          CONFIG_MM_KFENCE_SAMPLE_N, tick, sampled_out);
+#ifdef CONFIG_MM_KFENCE_LEAK
+  syslog(LOG_ERR,
+         "KFENCE leak: weights T=%d N=%d B=%d E=%d S=%d "
+         "threshold=%d age_ms=%d\n",
+         CONFIG_MM_KFENCE_LEAK_W_AGE, CONFIG_MM_KFENCE_LEAK_W_COUNT,
+         CONFIG_MM_KFENCE_LEAK_W_BYTES, CONFIG_MM_KFENCE_LEAK_W_EXITED,
+         CONFIG_MM_KFENCE_LEAK_W_STREAK, CONFIG_MM_KFENCE_LEAK_THRESHOLD,
+         CONFIG_MM_KFENCE_LEAK_AGE_MS);
+#endif
 }
 
 /****************************************************************************
@@ -1851,6 +1893,47 @@ int mm_kfence_counters(FAR unsigned int *tracked_total,
 
   leave_critical_section(flags);
   return 1;
+}
+
+unsigned int mm_kfence_report_seq(void)
+{
+  irqstate_t flags = enter_critical_section();
+  unsigned int seq = g_kfence_rpt_seq;
+
+  leave_critical_section(flags);
+  return seq;
+}
+
+int mm_kfence_report_match(FAR void *mem, int type, unsigned int since_seq)
+{
+  irqstate_t flags;
+  unsigned int count;
+  unsigned int slot;
+  int hits = 0;
+
+  flags = enter_critical_section();
+  count = g_kfence_rpt_seq - since_seq;
+  if (count > MM_KFENCE_RPT_RING)
+    {
+      leave_critical_section(flags);
+      return -EOVERFLOW;
+    }
+
+  while (count > 0)
+    {
+      slot = since_seq % MM_KFENCE_RPT_RING;
+      if (g_kfence_rpt_mem[slot] == (uintptr_t)mem &&
+          g_kfence_rpt_type[slot] == type)
+        {
+          hits++;
+        }
+
+      since_seq++;
+      count--;
+    }
+
+  leave_critical_section(flags);
+  return hits;
 }
 
 int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes)
@@ -2256,6 +2339,12 @@ bool mm_kfence_malloc_size(FAR void *heap, FAR void *mem,
 }
 
 #ifdef CONFIG_MM_KFENCE_LEAK
+void mm_kfence_loss_counters(FAR uint32_t *dropped, FAR uint32_t *sampled)
+{
+  *dropped = g_kfence_dropped;
+  *sampled = __atomic_load_n(&g_kfence_sampled_out, __ATOMIC_RELAXED);
+}
+
 FAR const struct mm_kfence_entry_s *mm_kfence_entries(void)
 {
   return g_kfence_table;

@@ -35,6 +35,14 @@
 #include <stddef.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#define MM_KFENCE_RPT_OVERFLOW   1
+#define MM_KFENCE_RPT_UAF        2
+#define MM_KFENCE_RPT_DOUBLEFREE 3
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 
@@ -56,6 +64,14 @@ int mm_kfence_counters(FAR unsigned int *tracked_total,
                        FAR unsigned int *overflow, FAR unsigned int *uaf,
                        FAR unsigned int *doublefree);
 
+/* Snapshot the report sequence before a batch with distinct addresses.
+ * Count matching reports since that snapshot, or return a negative errno
+ * if the requested window no longer fits in the 512-report history.
+ */
+
+unsigned int mm_kfence_report_seq(void);
+int mm_kfence_report_match(FAR void *mem, int type, unsigned int since_seq);
+
 /* Read the cumulative number of blocks drained on allocation failure
  * and the current quarantined payload in bytes. Either output may be NULL.
  */
@@ -68,13 +84,22 @@ int mm_kfence_is_tracked(FAR void *mem);
 
 #ifdef CONFIG_MM_KFENCE_LEAK
 /* Task context only.  A negative PID includes all allocating tasks.
- * Starting observation replaces any previous baseline.  Stop does not
- * release application memory.
+ * Start replaces the baseline.  Try-start refuses an active session.
+ * Start and stop return zero on success.  Scan returns the number of
+ * qualifying groups, including deferred and suppressed warnings.
+ * The session query returns one while an epoch is active.  Errors
+ * are reported as negative errno values.
  */
 
-void mm_kfence_leak_start(int pid_filter);
-void mm_kfence_leak_scan(void);
-void mm_kfence_leak_stop(void);
+int mm_kfence_leak_start(int pid_filter);
+int mm_kfence_leak_try_start(int pid_filter);
+int mm_kfence_leak_scan(void);
+int mm_kfence_leak_stop(void);
+int mm_kfence_leak_is_active(void);
+
+/* Set per-group logging.  Return the old setting or a negative errno. */
+
+int mm_kfence_leak_set_verbose(int verbose);
 #endif
 
 #ifdef __cplusplus
