@@ -743,13 +743,15 @@ int up_prioritize_irq(int irq, int priority)
 
 void up_affinity_irq(int irq, cpu_set_t cpuset)
 {
-  if (GIC_IS_SPI(irq))
+  if (GIC_IS_SPI(irq) && cpuset != 0)
     {
       /* Only support interrupt routing mode 0,
        * so routing to the first cpu in cpuset.
        */
 
-      arm_gic_write_irouter(ffs(cpuset) - 1, irq);
+      uint32_t mpid = arm_get_mpid(ffs(cpuset) - 1);
+
+      arm_gic_write_irouter(mpid & MPIDR_ID_MASK, irq);
     }
 }
 
