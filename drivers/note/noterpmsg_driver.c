@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/init.h>
 #include <nuttx/note/note_driver.h>
 #include <nuttx/rpmsg/rpmsg.h>
 #include <nuttx/sched_note.h>
@@ -31,6 +32,7 @@
 #include <nuttx/spinlock.h>
 
 #include "note_driver.h"
+#include "sched/sched.h"
 
 /****************************************************************************
  * Pre-processor definitions
@@ -60,23 +62,30 @@ struct noterpmsg_driver_s
 static void noterpmsg_add(FAR struct note_driver_s *driver,
                           FAR const void *note, size_t notelen,
                           bool noswitches);
+static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
+                              uint8_t level, uintptr_t ip, uint64_t type,
+                              FAR const char *fmt, va_list va);
 
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
-static uint8_t g_noterpmsg_buffer[CONFIG_DRIVERS_NOTERPMSG_BUFSIZE];
+typedef uint8_t noterpmsg_buffer_t[CONFIG_DRIVERS_NOTERPMSG_BUFSIZE];
+
+static DEFINE_PER_CPU_BSS_BMP(noterpmsg_buffer_t, g_noterpmsg_buffer);
+#define g_noterpmsg_buffer this_cpu_var_bmp(g_noterpmsg_buffer)
 
 static const struct note_driver_ops_s g_noterpmsg_ops =
 {
-  noterpmsg_add
+  .add = noterpmsg_add,
+  .vprintf = noterpmsg_vprintf,
 };
 
-struct noterpmsg_driver_s g_noterpmsg_driver =
+DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "rpmsg",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,
@@ -84,16 +93,37 @@ struct noterpmsg_driver_s g_noterpmsg_driver =
         CONFIG_DRIVERS_NOTERPMSG_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_noterpmsg_ops
   },
+#ifndef CONFIG_BMP
   g_noterpmsg_buffer
+#endif
 };
+#define g_noterpmsg_driver this_cpu_var_bmp(g_noterpmsg_driver)
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+#ifdef CONFIG_BMP
+static void noterpmsg_driver_initialize(void)
+{
+  if (g_noterpmsg_driver.buffer == NULL)
+    {
+      g_noterpmsg_driver.buffer = g_noterpmsg_buffer;
+    }
+}
+#else
+#  define noterpmsg_driver_initialize()
+#endif
 
 static inline size_t noterpmsg_next(FAR struct noterpmsg_driver_s *drv,
                                     size_t pos, size_t offset)
@@ -212,6 +242,8 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
   irqstate_t flags;
   size_t space;
 
+  noterpmsg_driver_initialize();
+
   flags = spin_lock_irqsave_notrace(&drv->lock);
 
   space = CONFIG_DRIVERS_NOTERPMSG_BUFSIZE - noterpmsg_length(drv);
@@ -247,11 +279,45 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
   drv->head = noterpmsg_next(drv, drv->head, NOTE_ALIGN(notelen));
   spin_unlock_irqrestore_notrace(&drv->lock, flags);
 
-  if (!noswitches && work_available(&drv->work))
+  if (!noswitches && OSINIT_OS_READY() && work_available(&drv->work))
     {
       work_queue(HPWORK, &drv->work, noterpmsg_work, drv,
                  NOTE_RPMSG_WORK_DELAY);
     }
+}
+
+static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
+                              uint8_t level, uintptr_t ip, uint64_t type,
+                              FAR const char *fmt, va_list va)
+{
+  FAR struct tcb_s *tcb = running_task();
+  FAR struct note_printf_s *note;
+  uint8_t data[NOTE_BUFFER_SIZE];
+  size_t length;
+  size_t fmtlen;
+  size_t next;
+
+  noterpmsg_driver_initialize();
+
+  note = (FAR struct note_printf_s *)data;
+  fmtlen = strlen(fmt) + 1;
+  memcpy(note->npt_data, fmt, fmtlen);
+
+  length = sizeof(data) - SIZEOF_NOTE_PRINTF(0) - fmtlen;
+  next = lib_bsprintf(note->npt_data + fmtlen, length, fmt, va);
+  DEBUGASSERT(next < sizeof(data) - sizeof(*note));
+
+  length = SIZEOF_NOTE_PRINTF(next + fmtlen);
+  note_common(tcb, &note->npt_cmn, length, NOTE_DUMP_PRINTF);
+  note->npt_ip = ip;
+  note->npt_tag = tag;
+  note->npt_fmt = 0;
+  note->npt_type = type;
+  note->npt_level = level;
+
+  /* Add the note to circular buffer */
+
+  noterpmsg_add(drv, note, length, false);
 }
 
 static int noterpmsg_ept_cb(FAR struct rpmsg_endpoint *ept,
