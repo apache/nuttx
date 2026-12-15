@@ -1,0 +1,54 @@
+From 675d8de4f30b61de6ebee0fff1505fb5b9606bf2 Mon Sep 17 00:00:00 2001
+From: cuiziwei <cuiziwei@xiaomi.com>
+Date: Wed, 18 Mar 2026 12:00:54 +0800
+Subject: [PATCH] tlsf: add tlsf_block_is_free public API
+
+Add a public API tlsf_block_is_free() that exposes the internal
+block_is_free() check. This allows external callers (e.g. mm_tlsf.c)
+to detect whether a pointer has already been freed, enabling
+double-free detection in the TLSF heap implementation.
+
+Signed-off-by: cuiziwei <cuiziwei@xiaomi.com>
+---
+ tlsf.c | 10 ++++++++++
+ tlsf.h |  3 +++
+ 2 files changed, 13 insertions(+)
+
+diff --git a/tlsf.c tlsf/tlsf/tlsf.c
+index 837b6fa..b608e33 100644
+--- a/tlsf.c
++++ tlsf/tlsf/tlsf.c
+@@ -949,6 +949,16 @@ TLSF_API size_t tlsf_block_size(void* ptr)
+ 	return size;
+ }
+ 
++TLSF_API int tlsf_block_is_free(void* ptr)
++{
++	if (ptr)
++	{
++		const block_header_t* block = block_from_ptr(ptr);
++		return block_is_free(block);
++	}
++	return 0;
++}
++
+ /*
+ ** Floor a free block's size to the largest request that tlsf_malloc is
+ ** guaranteed to satisfy from that block. tlsf_malloc rounds the request up
+diff --git a/tlsf.h tlsf/tlsf/tlsf.h
+index 5703e5e..4464513 100644
+--- a/tlsf.h
++++ tlsf/tlsf/tlsf.h
+@@ -75,6 +75,9 @@ TLSF_API void tlsf_free(tlsf_t tlsf, void* ptr);
+ /* Returns internal block size, not original request size */
+ TLSF_API size_t tlsf_block_size(void* ptr);
+ 
++/* Returns nonzero if the block is free (already freed) */
++TLSF_API int tlsf_block_is_free(void* ptr);
++
+ /* Returns the largest free block size */
+ TLSF_API size_t tlsf_largest_free_block(tlsf_t tlsf);
+ 
+-- 
+2.34.1
+
