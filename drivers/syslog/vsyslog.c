@@ -188,27 +188,27 @@ int nx_vsyslog(int priority, FAR const IPTR char *fmt, FAR va_list *ap)
 #ifdef CONFIG_SYSLOG_TIMESTAMP
 #  if defined(CONFIG_SYSLOG_TIMESTAMP_FORMATTED)
 #    if defined(CONFIG_SYSLOG_TIMESTAMP_FORMAT_MICROSECOND)
-                             "[%s.%06ld] "
+                             "%s.%06ld "
 #    else
-                             "[%s] "
+                             "%s "
 #    endif
 #  else
 #    if defined(CONFIG_SYSLOG_TIMESTAMP_MS)
-                             "[%5jd.%03ld] "
+                             "%5jd.%03ld "
 #    else
-                             "[%5jd.%06ld] "
+                             "%5jd.%06ld "
 #    endif
 #  endif
 #endif
 
 #ifndef CONFIG_UP
-                             "[CPU%d] "
+                             "CPU%d "
 #endif
 
 #if defined(CONFIG_SYSLOG_PROCESSID)
   /* Prepend the Thread ID */
 
-                             "[%2d] "
+                             "%2d "
 #endif
 
 #if defined(CONFIG_SYSLOG_COLOR_OUTPUT)
@@ -220,13 +220,13 @@ int nx_vsyslog(int priority, FAR const IPTR char *fmt, FAR va_list *ap)
 #if defined(CONFIG_SYSLOG_PRIORITY)
   /* Prepend the message priority. */
 
-                             "[%6s] "
+                             "%6s "
 #endif
 
 #if defined(CONFIG_SYSLOG_PREFIX)
   /* Prepend the prefix, if available */
 
-                             "[%s] "
+                             "%s "
 #endif
 #ifdef CONFIG_SYSLOG_PROCESS_NAME
   /* Prepend the thread name */
