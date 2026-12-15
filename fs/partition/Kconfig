@@ -52,17 +52,12 @@ config TXTABLE_PARTITION_MAX_NUM
 	---help---
 		Include one pseudo partition named "txtable"
 
-config TXTABLE_DEFAULT_PARTITION
-	int "Enable default txtable"
-	default 0
-	---help---
-		0: Disable
-		1: Enable
-
 config TXTABLE_DEFAULT_PARTITION_PATH
 	string "Path of default txtable in device"
-	default "/etc/txtable.txt"
-	depends on TXTABLE_DEFAULT_PARTITION != 0
+	---help---
+		Path of the fallback table file, read when the last erase
+		block holds no valid table.  If not set, no file fallback
+		is attempted.
 
 endif
 
