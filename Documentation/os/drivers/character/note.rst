@@ -265,6 +265,11 @@ Noteram Device (``/dev/note/ram``)
   In addition to common ioctls, it provides read function to get the trace data
   and additional ioctls to control the buffer mode.
 
+  Each open file of the device reads from its own position in the buffer, so
+  every reader gets all the notes. ``FIONREAD`` and ``PIPEIOC_POLLINTHRD`` apply
+  to the file they are called on, and ``NOTE_CLEAR`` empties the buffer for all
+  of them.
+
 ``/dev/note/ram`` Header Files
 ------------------------------
 
@@ -333,7 +338,7 @@ Noteram Device (``/dev/note/ram``)
 
 .. c:macro:: FIONREAD
 
-  Get the number of unread bytes in the buffer
+  Get the number of bytes in the buffer that this file has not read yet
 
   :argument: A writable pointer to ``unsigned int`` to receive the number of unread bytes.
 
@@ -342,9 +347,9 @@ Noteram Device (``/dev/note/ram``)
 
 .. c:macro:: PIPEIOC_POLLINTHRD
 
-  Set the poll threshold for POLLIN event
+  Set the poll threshold of this file for the POLLIN event
 
-  :argument: An unsigned int value specifying the threshold in bytes. When the unread data in the buffer is greater than or equal to this value, POLLIN will be notified.
+  :argument: An unsigned int value specifying the threshold in bytes. When the data that this file has not read yet is greater than or equal to this value, POLLIN will be notified.
 
   :return: If success, 0 (``OK``) is returned and the threshold is set. If failed, a negated ``errno`` is returned.
 
