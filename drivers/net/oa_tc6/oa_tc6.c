@@ -1897,11 +1897,12 @@ int oa_tc6_write_reg(FAR struct oa_tc6_driver_s *priv,
 
   txdata[0] = header;
   txdata[1] = word;
+  txdata[2] = 0;
 
   oa_tc6_select_spi(priv);
   SPI_EXCHANGE(priv->spi, txdata, rxdata, 12);
   oa_tc6_deselect_spi(priv);
-  if (rxdata[1] != header)
+  if (rxdata[1] != header || rxdata[2] != word)
     {
       nerr("Error: Writing register failed, MMS: %d, ADDR: 0x%x\n",
            mms, addr);
