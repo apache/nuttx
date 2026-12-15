@@ -123,6 +123,7 @@ static int vsock_local_alloc_pkt(FAR struct vsock_transport_s *t,
   irqstate_t flags;
   size_t vbcnt;
 
+  pkt->len = 0;
   data_len += VIRTIO_VSOCK_HDR_LEN;
   vbcnt = div_round_up(data_len, CONFIG_NET_VSOCK_PKT_BUFSIZE);
   vbcnt = MIN(vbcnt, CONFIG_NET_VSOCK_PKT_BUFCOUNT);
