@@ -78,13 +78,18 @@ bool ratelimit_islimited(FAR struct ratelimit_state_s *state)
       return true;
     }
 
+  /* clock() is a system call, which records a note with
+   * CONFIG_SCHED_INSTRUMENTATION_SYSCALL, and the RAM note driver calls
+   * this function for every note: read the ticks directly in the kernel.
+   */
+
 #if defined(__KERNEL__) || defined(CONFIG_BUILD_FLAT)
   flags = spin_lock_irqsave_notrace(&state->lock.spin);
+  now = TICK2SEC(clock_systime_ticks());
 #else
   pthread_mutex_lock(&state->lock.mutex);
-#endif
-
   now = TICK2SEC(CLOCK2TICK(clock()));
+#endif
 
   /* Start a new window on the first event, or when the current window
    * has expired.  count is zero only before the first event of a window,
