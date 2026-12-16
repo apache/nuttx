@@ -220,3 +220,75 @@ and header to match the serial driver used on your board.
    implementation and **may change between NuttX releases**. Use this ioctl
    for interactive debugging and diagnostics only — never in production
    application logic.
+
+GSM 07.10 Multiplexer (GSMMUX)
+------------------------------
+
+``drivers/serial/uart_gsmmux.c`` runs several virtual serial ports over one
+physical serial port, with the basic mode framing of GSM 07.10
+(3GPP TS 27.010).  Each virtual port is a normal serial device, so it can be
+used for a shell, a log or any other byte stream while the other ports keep
+working.
+
+NuttX is the responding side of the multiplexer:
+
+-  The peer must open the control channel (DLCI 0) and each data channel with
+   SABM.  NuttX answers SABM with UA and DISC with DM; it never sends SABM
+   itself.
+-  Data is carried in UIH frames.  Received UI frames are accepted as data
+   too.
+-  On the control channel only MSC is answered (it is sent back as
+   received); the other control commands are ignored.
+-  Only basic mode (frames delimited by ``0xF9``) is supported.
+
+The physical port is opened, in raw mode, when the first virtual port is
+opened, and closed when the last one is closed.
+
+Configuration
+~~~~~~~~~~~~~
+
+``CONFIG_UART_GSMMUX`` enables the driver.  It selects
+``CONFIG_SERIAL_TXDMA`` and ``CONFIG_SERIAL_RXDMA`` for the virtual ports.
+
+-  ``CONFIG_UART_GSMMUX_DEVNAME``: the physical port, for example
+   ``"/dev/ttyS1"``.
+-  ``CONFIG_UART_GSMMUX_CONSOLE``, ``CONFIG_UART_GSMMUX_TTYGSM1`` to
+   ``CONFIG_UART_GSMMUX_TTYGSM3``: the virtual ports to create.  They get
+   DLCI 1, 2, ... in this order, counting only the enabled ones.  With
+   ``CONFIG_UART_GSMMUX_CONSOLE`` the first channel is ``/dev/console`` and is
+   also registered as ``/dev/ttyGSM0``; the board must then not register a
+   console of its own on ``/dev/console``.
+-  ``CONFIG_UART_GSMMUX_BUFFER_SIZE``: the largest payload of a frame, used
+   for both directions (default 127).  Longer data is split into several
+   frames; a received frame with a longer payload is dropped.
+-  ``CONFIG_UART_GSMMUX_RXBUF_SIZE`` and ``CONFIG_UART_GSMMUX_TXBUF_SIZE``:
+   the receive and transmit buffer of each virtual port.
+-  ``CONFIG_UART_GSMMUX_DEBUG``: a bit mask of the messages to log:
+   ``0x01`` errors, ``0x02`` warnings, ``0x04`` information, ``0x08`` frames
+   and ``0x10`` payloads.
+
+When one of the virtual ports is enabled, ``gsmmux_initialize()`` registers
+them from the common driver initialization.  A board that needs another set
+of ports can call ``gsmmux_register()`` from ``include/nuttx/serial/gsmmux.h``
+with its own device list; the devices get DLCI 1, 2, ... in the order of the
+list.
+
+The peer can be any GSM 07.10 basic mode implementation that acts as the
+initiator, for example the ``n_gsm`` line discipline of Linux configured as
+initiator.
+
+Example on the Simulator
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The simulator can expose a UART as a host pseudoterminal, which gives the
+multiplexer a physical port to run on::
+
+   CONFIG_SIM_UART_NUMBER=1
+   CONFIG_SIM_UART_PTY=y
+   CONFIG_UART_GSMMUX=y
+   CONFIG_UART_GSMMUX_DEVNAME="/dev/ttySIM0"
+   CONFIG_UART_GSMMUX_TTYGSM1=y
+
+``/dev/ttyGSM1`` is then on DLCI 1.  The host pseudoterminal is created when
+``/dev/ttySIM0`` is opened, that is when ``/dev/ttyGSM1`` is first opened, and
+its path is printed at that time.
