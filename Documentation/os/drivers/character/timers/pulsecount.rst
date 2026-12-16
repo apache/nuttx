@@ -46,6 +46,7 @@ The driver is controlled through ``ioctl`` commands:
 - ``PULSECOUNTIOC_GETCHARACTERISTICS``
 - ``PULSECOUNTIOC_START``
 - ``PULSECOUNTIOC_STOP``
+- ``PULSECOUNTIOC_GETSTATUS``
 
 Pulse Characteristics
 =====================
@@ -86,6 +87,18 @@ pulse train and return immediately.
 
 ``PULSECOUNTIOC_STOP`` stops pulse generation before the count completes.
 TODO: support cancelling a blocking ``PULSECOUNTIOC_START``.
+
+``PULSECOUNTIOC_GETSTATUS`` takes a pointer to
+``struct pulsecount_status_s`` and tells whether pulse output is active.
+With the device opened with ``O_NONBLOCK``, ``PULSECOUNTIOC_START`` returns
+at once, and this command tells when the last pulse has completed:
+
+.. code-block:: c
+
+   struct pulsecount_status_s
+   {
+     bool started;  /* True: pulse output is active */
+   };
 
 Example
 =======

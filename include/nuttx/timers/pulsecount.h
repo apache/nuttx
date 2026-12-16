@@ -40,6 +40,7 @@
 #include <nuttx/compiler.h>
 #include <nuttx/clock.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <fixedmath.h>
 
@@ -73,12 +74,17 @@
  *   TODO: Support cancelling a blocking PULSECOUNTIOC_START.
  *
  *   ioctl argument: None.
+ *
+ * PULSECOUNTIOC_GETSTATUS - Get the state of the pulse generation.
+ *
+ *   ioctl argument: A writable reference to struct pulsecount_status_s.
  */
 
 #define PULSECOUNTIOC_SETCHARACTERISTICS _PULSECOUNTIOC(1)
 #define PULSECOUNTIOC_GETCHARACTERISTICS _PULSECOUNTIOC(2)
 #define PULSECOUNTIOC_START              _PULSECOUNTIOC(3)
 #define PULSECOUNTIOC_STOP               _PULSECOUNTIOC(4)
+#define PULSECOUNTIOC_GETSTATUS          _PULSECOUNTIOC(5)
 
 /****************************************************************************
  * Public Types
@@ -89,6 +95,11 @@ struct pulsecount_info_s
   uint32_t high_ns;        /* Pulse high time in nanoseconds */
   uint32_t low_ns;         /* Pulse low time in nanoseconds */
   uint32_t count;          /* Number of pulses to generate */
+};
+
+struct pulsecount_status_s
+{
+  bool started;            /* True: pulse output is active */
 };
 
 /****************************************************************************
