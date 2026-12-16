@@ -46,4 +46,8 @@ if(CONFIG_WL_ESP_HOSTED)
     target_sources(drivers PRIVATE esp_hosted_bt.c)
   endif()
 
+  if(CONFIG_WL_ESP_HOSTED_OTA)
+    target_sources(drivers PRIVATE esp_hosted_ota.c)
+  endif()
+
 endif()

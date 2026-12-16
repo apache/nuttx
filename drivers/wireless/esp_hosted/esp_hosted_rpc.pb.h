@@ -56,6 +56,7 @@
 #define ESPH_REQ_MAC_INIT_DEFAULT                {0, 0}
 #define ESPH_RESP_MAC_INIT_DEFAULT               {0, {0, {0}}}
 #define ESPH_REQ_FEATURE_INIT_DEFAULT            {0, 0, 0}
+#define ESPH_REQ_OTA_WRITE_INIT_DEFAULT          {NULL}
 #define ESPH_PMF_CONFIG_INIT_DEFAULT             {0, 0}
 #define ESPH_SCAN_THRESHOLD_INIT_DEFAULT         {0, 0}
 #define ESPH_AP_CONFIG_INIT_DEFAULT \
@@ -104,6 +105,7 @@
 #define ESPH_REQ_MAC_INIT_ZERO                   {0, 0}
 #define ESPH_RESP_MAC_INIT_ZERO                  {0, {0, {0}}}
 #define ESPH_REQ_FEATURE_INIT_ZERO               {0, 0, 0}
+#define ESPH_REQ_OTA_WRITE_INIT_ZERO             {NULL}
 #define ESPH_PMF_CONFIG_INIT_ZERO                {0, 0}
 #define ESPH_SCAN_THRESHOLD_INIT_ZERO            {0, 0}
 #define ESPH_AP_CONFIG_INIT_ZERO \
@@ -173,6 +175,7 @@
 #define ESPH_REQ_FEATURE_FEATURE_TAG             1
 #define ESPH_REQ_FEATURE_COMMAND_TAG             2
 #define ESPH_REQ_FEATURE_OPTION_TAG              3
+#define ESPH_REQ_OTA_WRITE_OTA_DATA_TAG          1
 #define ESPH_PMF_CONFIG_CAPABLE_TAG              1
 #define ESPH_PMF_CONFIG_REQUIRED_TAG             2
 #define ESPH_SCAN_THRESHOLD_RSSI_TAG             1
@@ -236,8 +239,12 @@
 #define ESPH_RPC_MSG_ID_TAG                      2
 #define ESPH_RPC_UID_TAG                         3
 #define ESPH_RPC_REQ_SET_WIFI_MODE_TAG           260
+#define ESPH_RPC_REQ_OTA_ACTIVATE_TAG            266
 #define ESPH_RPC_REQ_WIFI_SET_PS_TAG             270
 #define ESPH_RPC_REQ_WIFI_GET_PS_TAG             271
+#define ESPH_RPC_REQ_OTA_BEGIN_TAG               272
+#define ESPH_RPC_REQ_OTA_WRITE_TAG               273
+#define ESPH_RPC_REQ_OTA_END_TAG                 274
 #define ESPH_RPC_REQ_WIFI_INIT_TAG               278
 #define ESPH_RPC_REQ_WIFI_START_TAG              280
 #define ESPH_RPC_REQ_WIFI_STOP_TAG               281
@@ -251,8 +258,12 @@
 #define ESPH_RPC_REQ_IFACE_MAC_ADDR_SET_GET_TAG  385
 #define ESPH_RPC_REQ_FEATURE_CONTROL_TAG         387
 #define ESPH_RPC_RESP_SET_WIFI_MODE_TAG          516
+#define ESPH_RPC_RESP_OTA_ACTIVATE_TAG           522
 #define ESPH_RPC_RESP_WIFI_SET_PS_TAG            526
 #define ESPH_RPC_RESP_WIFI_GET_PS_TAG            527
+#define ESPH_RPC_RESP_OTA_BEGIN_TAG              528
+#define ESPH_RPC_RESP_OTA_WRITE_TAG              529
+#define ESPH_RPC_RESP_OTA_END_TAG                530
 #define ESPH_RPC_RESP_WIFI_INIT_TAG              534
 #define ESPH_RPC_RESP_WIFI_START_TAG             536
 #define ESPH_RPC_RESP_WIFI_STOP_TAG              537
@@ -344,6 +355,11 @@
   X(a, STATIC, SINGULAR, INT32, option, 3)
 #define ESPH_REQ_FEATURE_CALLBACK                NULL
 #define ESPH_REQ_FEATURE_DEFAULT                 NULL
+
+#define ESPH_REQ_OTA_WRITE_FIELDLIST(X, a) \
+  X(a, POINTER, SINGULAR, BYTES, ota_data, 1)
+#define ESPH_REQ_OTA_WRITE_CALLBACK              NULL
+#define ESPH_REQ_OTA_WRITE_DEFAULT               NULL
 
 #define ESPH_PMF_CONFIG_FIELDLIST(X, a) \
   X(a, STATIC, SINGULAR, BOOL, capable, 1) \
@@ -512,9 +528,17 @@
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,req_set_wifi_mode,payload.req_set_wifi_mode), 260) \
   X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,req_ota_activate,payload.req_ota_activate), 266) \
+  X(a, STATIC, ONEOF, MESSAGE, \
     (payload,req_wifi_set_ps,payload.req_wifi_set_ps), 270) \
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,req_wifi_get_ps,payload.req_wifi_get_ps), 271) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,req_ota_begin,payload.req_ota_begin), 272) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,req_ota_write,payload.req_ota_write), 273) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,req_ota_end,payload.req_ota_end), 274) \
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,req_wifi_init,payload.req_wifi_init), 278) \
   X(a, STATIC, ONEOF, MESSAGE, \
@@ -542,9 +566,17 @@
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,resp_set_wifi_mode,payload.resp_set_wifi_mode), 516) \
   X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,resp_ota_activate,payload.resp_ota_activate), 522) \
+  X(a, STATIC, ONEOF, MESSAGE, \
     (payload,resp_wifi_set_ps,payload.resp_wifi_set_ps), 526) \
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,resp_wifi_get_ps,payload.resp_wifi_get_ps), 527) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,resp_ota_begin,payload.resp_ota_begin), 528) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,resp_ota_write,payload.resp_ota_write), 529) \
+  X(a, STATIC, ONEOF, MESSAGE, \
+    (payload,resp_ota_end,payload.resp_ota_end), 530) \
   X(a, STATIC, ONEOF, MESSAGE, \
     (payload,resp_wifi_init,payload.resp_wifi_init), 534) \
   X(a, STATIC, ONEOF, MESSAGE, \
@@ -582,8 +614,12 @@
 #define ESPH_RPC_CALLBACK                        NULL
 #define ESPH_RPC_DEFAULT                         NULL
 #define esph_rpc_t_payload_req_set_wifi_mode_MSGTYPE esph_req_mode_t
+#define esph_rpc_t_payload_req_ota_activate_MSGTYPE esph_empty_t
 #define esph_rpc_t_payload_req_wifi_set_ps_MSGTYPE esph_req_ps_t
 #define esph_rpc_t_payload_req_wifi_get_ps_MSGTYPE esph_empty_t
+#define esph_rpc_t_payload_req_ota_begin_MSGTYPE esph_empty_t
+#define esph_rpc_t_payload_req_ota_write_MSGTYPE esph_req_ota_write_t
+#define esph_rpc_t_payload_req_ota_end_MSGTYPE esph_empty_t
 #define esph_rpc_t_payload_req_wifi_init_MSGTYPE esph_req_init_t
 #define esph_rpc_t_payload_req_wifi_start_MSGTYPE esph_empty_t
 #define esph_rpc_t_payload_req_wifi_stop_MSGTYPE esph_empty_t
@@ -598,8 +634,12 @@
 #define esph_rpc_t_payload_req_iface_mac_addr_set_get_MSGTYPE esph_req_mac_t
 #define esph_rpc_t_payload_req_feature_control_MSGTYPE esph_req_feature_t
 #define esph_rpc_t_payload_resp_set_wifi_mode_MSGTYPE esph_result_t
+#define esph_rpc_t_payload_resp_ota_activate_MSGTYPE esph_result_t
 #define esph_rpc_t_payload_resp_wifi_set_ps_MSGTYPE esph_result_t
 #define esph_rpc_t_payload_resp_wifi_get_ps_MSGTYPE esph_resp_ps_t
+#define esph_rpc_t_payload_resp_ota_begin_MSGTYPE esph_result_t
+#define esph_rpc_t_payload_resp_ota_write_MSGTYPE esph_result_t
+#define esph_rpc_t_payload_resp_ota_end_MSGTYPE esph_result_t
 #define esph_rpc_t_payload_resp_wifi_init_MSGTYPE esph_result_t
 #define esph_rpc_t_payload_resp_wifi_start_MSGTYPE esph_result_t
 #define esph_rpc_t_payload_resp_wifi_stop_MSGTYPE esph_result_t
@@ -635,6 +675,7 @@
 #define ESPH_REQ_MAC_FIELDS                      &esph_req_mac_t_msg
 #define ESPH_RESP_MAC_FIELDS                     &esph_resp_mac_t_msg
 #define ESPH_REQ_FEATURE_FIELDS                  &esph_req_feature_t_msg
+#define ESPH_REQ_OTA_WRITE_FIELDS                &esph_req_ota_write_t_msg
 #define ESPH_PMF_CONFIG_FIELDS                   &esph_pmf_config_t_msg
 #define ESPH_SCAN_THRESHOLD_FIELDS               &esph_scan_threshold_t_msg
 #define ESPH_AP_CONFIG_FIELDS                    &esph_ap_config_t_msg
@@ -660,8 +701,9 @@
 #define ESPH_EVENT_AP_STA_FIELDS                 &esph_event_ap_sta_t_msg
 #define ESPH_RPC_FIELDS                          &esph_rpc_t_msg
 
-/* Maximum encoded size of the messages.  esph_resp_ap_records_t and
- * esph_rpc_t have none, it depends on runtime parameters.
+/* Maximum encoded size of the messages.  esph_req_ota_write_t,
+ * esph_resp_ap_records_t and esph_rpc_t have none, it depends on runtime
+ * parameters.
  */
 
 #define ESPH_AP_CONFIG_SIZE                      135
@@ -774,6 +816,11 @@ typedef struct esph_req_feature
   int32_t command;
   int32_t option;
 } esph_req_feature_t;
+
+typedef struct esph_req_ota_write
+{
+  pb_bytes_array_t *ota_data;
+} esph_req_ota_write_t;
 
 typedef struct esph_pmf_config
 {
@@ -960,8 +1007,12 @@ typedef struct esph_rpc
   union esph_rpc_payload
     {
       esph_req_mode_t req_set_wifi_mode;
+      esph_empty_t req_ota_activate;
       esph_req_ps_t req_wifi_set_ps;
       esph_empty_t req_wifi_get_ps;
+      esph_empty_t req_ota_begin;
+      esph_req_ota_write_t req_ota_write;
+      esph_empty_t req_ota_end;
       esph_req_init_t req_wifi_init;
       esph_empty_t req_wifi_start;
       esph_empty_t req_wifi_stop;
@@ -975,8 +1026,12 @@ typedef struct esph_rpc
       esph_req_mac_t req_iface_mac_addr_set_get;
       esph_req_feature_t req_feature_control;
       esph_result_t resp_set_wifi_mode;
+      esph_result_t resp_ota_activate;
       esph_result_t resp_wifi_set_ps;
       esph_resp_ps_t resp_wifi_get_ps;
+      esph_result_t resp_ota_begin;
+      esph_result_t resp_ota_write;
+      esph_result_t resp_ota_end;
       esph_result_t resp_wifi_init;
       esph_result_t resp_wifi_start;
       esph_result_t resp_wifi_stop;
@@ -1016,6 +1071,7 @@ extern const pb_msgdesc_t esph_resp_ps_t_msg;
 extern const pb_msgdesc_t esph_req_mac_t_msg;
 extern const pb_msgdesc_t esph_resp_mac_t_msg;
 extern const pb_msgdesc_t esph_req_feature_t_msg;
+extern const pb_msgdesc_t esph_req_ota_write_t_msg;
 extern const pb_msgdesc_t esph_pmf_config_t_msg;
 extern const pb_msgdesc_t esph_scan_threshold_t_msg;
 extern const pb_msgdesc_t esph_ap_config_t_msg;

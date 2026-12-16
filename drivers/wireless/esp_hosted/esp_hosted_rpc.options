@@ -16,3 +16,7 @@ esph.ApRecord.ssid      max_size:33
 # The list of networks has any size: allocate it
 
 esph.RespApRecords.ap_records type:FT_POINTER
+
+# A piece of firmware stays in the buffer of who sends it
+
+esph.ReqOtaWrite.ota_data type:FT_POINTER
