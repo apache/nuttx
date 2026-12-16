@@ -35,6 +35,7 @@
 
 #ifndef __ASSEMBLY__
 #  include <stdint.h>
+#  include <nuttx/percpu.h>
 #endif
 
 #include <arch/arch.h>
@@ -341,6 +342,10 @@ struct xcptcontext
 #endif
 };
 
+#if __ARM_ARCH < 7
+extern volatile bool g_interrupt_context[CONFIG_NCPUS];
+#endif
+
 /****************************************************************************
  * Inline functions
  ****************************************************************************/
@@ -494,6 +499,12 @@ static inline_function uintptr_t up_getusrsp(void *regs)
   return ptr[REG_SP];
 }
 
+/* Use TPIDRPRW for the task pointer and IRQ flag on ARMv7-A/R and later.
+ * Earlier cores need not implement this register; leave task tracking to
+ * the scheduler and keep the IRQ flag in memory instead.
+ */
+
+#if __ARM_ARCH >= 7
 noinstrument_function
 static inline_function void up_set_interrupt_context(bool flag)
 {
@@ -503,6 +514,29 @@ static inline_function void up_set_interrupt_context(bool flag)
 #define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
 #define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
 #define up_interrupt_context() (CP15_GET(TPIDRPRW) & 1)
+
+#else
+noinstrument_function
+static inline_function bool up_interrupt_context(void)
+{
+#ifdef CONFIG_SMP
+  irqstate_t flags = up_irq_save();
+#endif
+  bool ret = g_interrupt_context[this_cpu()];
+
+#ifdef CONFIG_SMP
+  up_irq_restore(flags);
+#endif
+
+  return ret;
+}
+
+noinstrument_function
+static inline_function void up_set_interrupt_context(bool flag)
+{
+  g_interrupt_context[this_cpu()] = flag;
+}
+#endif
 
 /****************************************************************************
  * Public Data
