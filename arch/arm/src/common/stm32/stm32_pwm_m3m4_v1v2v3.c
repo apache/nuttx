@@ -2159,6 +2159,15 @@ static int pwm_frequency_update(struct pwm_lowerhalf_s *dev,
    *            = 60,000
    */
 
+  /* In center-aligned mode one PWM period is two counter periods */
+
+  if (priv->mode == STM32_TIMMODE_CENTER1 ||
+      priv->mode == STM32_TIMMODE_CENTER2 ||
+      priv->mode == STM32_TIMMODE_CENTER3)
+    {
+      frequency = frequency * 2;
+    }
+
   prescaler = (priv->pclk / frequency + 65534) / 65535;
   if (prescaler < 1)
     {
