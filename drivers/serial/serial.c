@@ -2350,19 +2350,14 @@ static int uart_poll(FAR struct file *filep,
           goto errout;
         }
 
-      uart_spinunlock(dev, false, flags);
-
       /* Should we immediately notify on any of the requested events?
        * First, check if the xmit buffer is full.
        *
-       * Get exclusive access to the xmit buffer indices.
-       * NOTE: that we do not let this wait be interrupted by a signal
-       * (we probably should, but that would be a little awkward).
+       * Do not take xmit.lock: a writer holds it while it waits for
+       * space in the xmit buffer, and poll() must not wait for that.
        */
 
       eventset = 0;
-      nxmutex_lock(&dev->xmit.lock);
-
       ndx = dev->xmit.head + 1;
       if (ndx >= dev->xmit.size)
         {
@@ -2374,7 +2369,7 @@ static int uart_poll(FAR struct file *filep,
           eventset |= POLLOUT;
         }
 
-      nxmutex_unlock(&dev->xmit.lock);
+      uart_spinunlock(dev, false, flags);
 
       /* Check if the receive buffer is empty.
        *
