@@ -488,7 +488,15 @@ errout:
   conn->id  = 0;
   conn->dev = NULL;
 
-  iob_free_queue(&conn->readahead);
+  /* A datagram socket drops the replies of its last request.  A raw
+   * socket keeps what it has received: the error is about this send.
+   */
+
+  if (psock->s_type != SOCK_RAW)
+    {
+      iob_free_queue(&conn->readahead);
+    }
+
   return ret;
 }
 

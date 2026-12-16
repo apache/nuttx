@@ -456,7 +456,12 @@ errout:
           conn->id  = 0;
           conn->dev = NULL;
 
-          iob_free_queue(&conn->readahead);
+          /* A raw socket keeps the packets that it has received */
+
+          if (psock->s_type != SOCK_RAW)
+            {
+              iob_free_queue(&conn->readahead);
+            }
         }
     }
 
