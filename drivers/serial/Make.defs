@@ -97,6 +97,12 @@ ifeq ($(CONFIG_16550_PCI_UART),y)
   CSRCS += uart_pci_16550.c
 endif
 
+# Uart gsmmux driver
+
+ifeq ($(CONFIG_UART_GSMMUX),y)
+  CSRCS += uart_gsmmux.c
+endif
+
 # Netdev console
 
 ifeq ($(CONFIG_CONSOLE_NETDEV),y)
