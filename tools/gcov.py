@@ -751,10 +751,16 @@ def copy_files_with_suffix(suffix: str, source: str, target: str) -> None:
     Skips paths inside `target` to avoid recursive copies when target is a
     descendant of source.
     """
-    target_abs = os.path.abspath(target)
-    for root, _, files in os.walk(source):
-        if os.path.abspath(root).startswith(target_abs):
+    target_abs = os.path.normcase(os.path.abspath(target))
+    for root, dirs, files in os.walk(source):
+        if os.path.normcase(os.path.abspath(root)) == target_abs:
+            dirs.clear()
             continue
+        dirs[:] = [
+            name
+            for name in dirs
+            if os.path.normcase(os.path.abspath(os.path.join(root, name))) != target_abs
+        ]
         for f in files:
             if f.endswith(suffix):
                 src = os.path.join(root, f)
