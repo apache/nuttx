@@ -122,10 +122,6 @@ ifeq ($(CONFIG_STM32_LTDC),y)
 CHIP_CSRCS += stm32_ltdc.c
 endif
 
-ifeq ($(CONFIG_STM32_PWM),y)
-CHIP_CSRCS += stm32_pwm.c
-endif
-
 ifeq ($(CONFIG_PM),y)
 CHIP_CSRCS += stm32_pmsleep.c stm32_pmstandby.c stm32_pmstop.c
 ifneq ($(CONFIG_ARCH_CUSTOM_PMINIT),y)

@@ -119,10 +119,6 @@ if(CONFIG_STM32_LTDC)
   list(APPEND SRCS stm32_ltdc.c)
 endif()
 
-if(CONFIG_STM32_PWM)
-  list(APPEND SRCS stm32_pwm.c)
-endif()
-
 if(CONFIG_PM)
   list(APPEND SRCS stm32_pmsleep.c stm32_pmstandby.c stm32_pmstop.c)
   if(NOT CONFIG_ARCH_CUSTOM_PMINIT)

@@ -708,7 +708,7 @@ BBSRAM        n/a           arch/arm/src/stm32h7/stm32_bbsram.c
 CAPTURE       n/a           arch/arm/src/stm32h7/stm32_capture.c   
 LPTIM         v1, H7RS v2   arch/arm/src/common/stm32/stm32_lptim.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
-PWM           n/a           arch/arm/src/stm32h7/stm32_pwm.c       
+PWM           n/a           arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
 QENCODER      n/a           arch/arm/src/common/stm32/stm32_qencoder.c  
 USB host      OTG v2        arch/arm/src/common/stm32/stm32_otghost_v2.c
 ============  ============  ============================================
