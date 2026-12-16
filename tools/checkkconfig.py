@@ -224,7 +224,7 @@ def parse_diff(diff_path):
             full_name = f"{name}"
 
             if op == "-":
-                changes[full_name] = "n"
+                changes.setdefault(full_name, "n")
             elif op == "+":
                 changes[full_name] = value.lower()
     return changes
