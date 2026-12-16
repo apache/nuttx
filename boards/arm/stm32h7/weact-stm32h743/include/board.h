@@ -364,10 +364,22 @@
 
 /* Alternate function pin selections ****************************************/
 
-/* USART1 (Serial Console) */
+/* USART1 (Serial Console), or the UART of the Wi-Fi co-processor */
 
-#define GPIO_USART1_RX   (GPIO_USART1_RX_1 | GPIO_SPEED_100MHz)  /* PB15 */
-#define GPIO_USART1_TX   (GPIO_USART1_TX_1 | GPIO_SPEED_100MHz)  /* PB14 */
+#ifdef CONFIG_WL_ESP_HOSTED_UART
+#  define GPIO_USART1_RX (GPIO_USART1_RX_2 | GPIO_SPEED_100MHz)  /* PA10 */
+#  define GPIO_USART1_TX (GPIO_USART1_TX_2 | GPIO_SPEED_100MHz)  /* PA9 */
+#else
+#  define GPIO_USART1_RX (GPIO_USART1_RX_1 | GPIO_SPEED_100MHz)  /* PB15 */
+#  define GPIO_USART1_TX (GPIO_USART1_TX_1 | GPIO_SPEED_100MHz)  /* PB14 */
+#endif
+
+/* UART4, serial console of the esphosted configuration: USART1 takes the
+ * SPI2 pins.
+ */
+
+#define GPIO_UART4_RX    (GPIO_UART4_RX_2 | GPIO_SPEED_100MHz)   /* PA1 */
+#define GPIO_UART4_TX    (GPIO_UART4_TX_2 | GPIO_SPEED_100MHz)   /* PA0 */
 
 /* SPI4 LCD ST7735 (Only SCK and MOSI pins) */
 
@@ -399,6 +411,20 @@
 #  define GPIO_SPI1_MOSI (GPIO_SPI1_MOSI_1 | GPIO_SPEED_2MHz)   /* PA7 */
 
 #endif
+
+/* SPI2 - Wi-Fi co-processor, 18.75 MHz with DMA */
+
+#define GPIO_SPI2_SCK    (GPIO_SPI2_SCK_4  | GPIO_SPEED_100MHz)  /* PB13 */
+#define GPIO_SPI2_MISO   (GPIO_SPI2_MISO_1 | GPIO_SPEED_100MHz)  /* PB14 */
+#define GPIO_SPI2_MOSI   (GPIO_SPI2_MOSI_1 | GPIO_SPEED_100MHz)  /* PB15 */
+
+#define DMAMAP_SPI2_RX   DMAMAP_DMA12_SPI2RX_1                   /* DMA2 */
+#define DMAMAP_SPI2_TX   DMAMAP_DMA12_SPI2TX_1                   /* DMA2 */
+
+/* USART1 - Wi-Fi co-processor, up to 4 Mbaud with DMA */
+
+#define DMAMAP_USART1_RX DMAMAP_DMA12_USART1RX_1                 /* DMA2 */
+#define DMAMAP_USART1_TX DMAMAP_DMA12_USART1TX_1                 /* DMA2 */
 
 /* OTGFS */
 

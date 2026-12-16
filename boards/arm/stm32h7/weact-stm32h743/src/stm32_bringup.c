@@ -107,6 +107,17 @@ int stm32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_WL_ESP_HOSTED
+  /* Initialize the Wi-Fi co-processor and its network driver */
+
+  ret = stm32_esp_hosted_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: stm32_esp_hosted_initialize() failed: %d\n",
+             ret);
+    }
+#endif
+
 #ifdef CONFIG_SENSORS_IIS3DWB10IS
   /* Initialize the IIS3DWB10IS vibration sensor */
 

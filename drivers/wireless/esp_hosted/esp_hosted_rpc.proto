@@ -1,0 +1,324 @@
+/****************************************************************************
+ * drivers/wireless/esp_hosted/esp_hosted_rpc.proto
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2015-2025 Espressif Systems (Shanghai) CO LTD
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.  The
+ * ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the
+ * License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ *
+ ****************************************************************************/
+
+/* Commands of the esp-hosted-mcu protocol 3.x (RPC V2) used by the driver.
+ *
+ * Only the messages and fields needed are here.  The field numbers are the
+ * ones of the protocol and cannot change; the names are not sent.  Fields
+ * not listed are ignored on reception.
+ *
+ * esp_hosted_rpc.pb.c and esp_hosted_rpc.pb.h are generated from this file,
+ * with the options in esp_hosted_rpc.options:
+ *
+ *   nanopb_generator.py -C -T esp_hosted_rpc.proto
+ *
+ * and then reformatted to the NuttX coding style.
+ */
+
+syntax = "proto3";
+
+package esph;
+
+/* Many requests have no fields, and many responses only the result */
+
+message Empty
+{
+}
+
+message Result
+{
+  int32 resp = 1;                       /* esp_err_t, zero is success */
+}
+
+/* Wi-Fi driver */
+
+message InitConfig
+{
+  int32 static_rx_buf_num = 1;
+  int32 dynamic_rx_buf_num = 2;
+  int32 tx_buf_type = 3;
+  int32 static_tx_buf_num = 4;
+  int32 dynamic_tx_buf_num = 5;
+  int32 ampdu_rx_enable = 8;
+  int32 ampdu_tx_enable = 9;
+  int32 nvs_enable = 11;
+  int32 rx_ba_win = 13;
+  int32 beacon_max_len = 15;
+  int32 mgmt_sbuf_num = 16;
+  uint64 feature_caps = 17;
+  bool sta_disconnected_pm = 18;
+  int32 espnow_max_encrypt_num = 19;
+  int32 magic = 20;
+  int32 rx_mgmt_buf_num = 22;
+  int32 tx_hetb_queue_num = 23;
+}
+
+message ReqInit
+{
+  InitConfig cfg = 1;
+}
+
+message ReqMode
+{
+  int32 mode = 1;
+}
+
+message ReqPs
+{
+  int32 type = 1;
+}
+
+message RespPs
+{
+  int32 resp = 1;
+  int32 type = 2;
+}
+
+message ReqMac
+{
+  bool set = 1;
+  uint32 type = 2;
+}
+
+message RespMac
+{
+  int32 resp = 1;
+  bytes mac = 4;
+}
+
+/* Bluetooth controller */
+
+message ReqFeature
+{
+  int32 feature = 1;
+  int32 command = 2;
+  int32 option = 3;
+}
+
+/* Station and access point configuration */
+
+message PmfConfig
+{
+  bool capable = 1;
+  bool required = 2;
+}
+
+message ScanThreshold
+{
+  int32 rssi = 1;
+  int32 authmode = 2;
+}
+
+message ApConfig
+{
+  bytes ssid = 1;
+  bytes password = 2;
+  uint32 ssid_len = 3;
+  uint32 channel = 4;
+  int32 authmode = 5;
+  uint32 max_connection = 7;
+  uint32 beacon_interval = 8;
+}
+
+message StaConfig
+{
+  bytes ssid = 1;
+  bytes password = 2;
+  bool bssid_set = 4;
+  bytes bssid = 5;
+  uint32 channel = 6;
+  ScanThreshold threshold = 9;
+  PmfConfig pmf_cfg = 10;
+  int32 sae_pwe_h2e = 12;
+}
+
+message WifiConfig
+{
+  oneof u
+  {
+    ApConfig ap = 1;
+    StaConfig sta = 2;
+  }
+}
+
+message ReqSetConfig
+{
+  int32 iface = 1;
+  WifiConfig cfg = 2;
+}
+
+/* Scan */
+
+message ScanActiveTime
+{
+  uint32 min = 1;
+  uint32 max = 2;
+}
+
+message ScanTime
+{
+  ScanActiveTime active = 1;
+  uint32 passive = 2;
+}
+
+message ScanConfig
+{
+  ScanTime scan_time = 6;
+  uint32 home_chan_dwell_time = 7;
+}
+
+message ReqScan
+{
+  ScanConfig config = 1;
+  bool block = 2;
+  int32 config_set = 3;
+}
+
+message RespApNum
+{
+  int32 resp = 1;
+  int32 number = 2;
+}
+
+message ApRecord
+{
+  bytes bssid = 1;
+  bytes ssid = 2;
+  uint32 primary = 3;
+  int32 rssi = 5;
+  int32 authmode = 6;
+}
+
+message ReqApRecords
+{
+  int32 number = 1;
+}
+
+message RespApRecords
+{
+  int32 resp = 1;
+  int32 number = 2;
+  repeated ApRecord ap_records = 3;
+}
+
+message RespApInfo
+{
+  int32 resp = 1;
+  ApRecord ap_record = 2;
+}
+
+/* Events */
+
+message ScanDone
+{
+  uint32 status = 1;
+  uint32 number = 2;
+}
+
+message EventScanDone
+{
+  int32 resp = 1;
+  ScanDone scan_done = 2;
+}
+
+message Connected
+{
+  bytes bssid = 3;
+  uint32 channel = 4;
+  int32 authmode = 5;
+}
+
+message EventConnected
+{
+  int32 resp = 1;
+  Connected sta_connected = 2;
+}
+
+message Disconnected
+{
+  uint32 reason = 4;
+}
+
+message EventDisconnected
+{
+  int32 resp = 1;
+  Disconnected sta_disconnected = 2;
+}
+
+message EventApSta
+{
+  int32 resp = 1;
+  bytes mac = 2;
+}
+
+/* The number of the payload field is also the message identifier, and a
+ * response is the request plus 256.
+ */
+
+message Rpc
+{
+  int32 msg_type = 1;
+  int32 msg_id = 2;
+  uint32 uid = 3;
+
+  oneof payload
+  {
+    ReqMode req_set_wifi_mode = 260;
+    ReqPs req_wifi_set_ps = 270;
+    Empty req_wifi_get_ps = 271;
+    ReqInit req_wifi_init = 278;
+    Empty req_wifi_start = 280;
+    Empty req_wifi_stop = 281;
+    Empty req_wifi_connect = 282;
+    Empty req_wifi_disconnect = 283;
+    ReqSetConfig req_wifi_set_config = 284;
+    ReqScan req_wifi_scan_start = 286;
+    Empty req_wifi_scan_get_ap_num = 288;
+    ReqApRecords req_wifi_scan_get_ap_records = 289;
+    Empty req_wifi_sta_get_ap_info = 294;
+    ReqMac req_iface_mac_addr_set_get = 385;
+    ReqFeature req_feature_control = 387;
+
+    Result resp_set_wifi_mode = 516;
+    Result resp_wifi_set_ps = 526;
+    RespPs resp_wifi_get_ps = 527;
+    Result resp_wifi_init = 534;
+    Result resp_wifi_start = 536;
+    Result resp_wifi_stop = 537;
+    Result resp_wifi_connect = 538;
+    Result resp_wifi_disconnect = 539;
+    Result resp_wifi_set_config = 540;
+    Result resp_wifi_scan_start = 542;
+    RespApNum resp_wifi_scan_get_ap_num = 544;
+    RespApRecords resp_wifi_scan_get_ap_records = 545;
+    RespApInfo resp_wifi_sta_get_ap_info = 550;
+    RespMac resp_iface_mac_addr_set_get = 641;
+    Result resp_feature_control = 643;
+
+    EventApSta event_ap_sta_connected = 771;
+    EventApSta event_ap_sta_disconnected = 772;
+    EventScanDone event_sta_scan_done = 774;
+    EventConnected event_sta_connected = 775;
+    EventDisconnected event_sta_disconnected = 776;
+  }
+}

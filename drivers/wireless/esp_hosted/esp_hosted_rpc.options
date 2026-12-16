@@ -1,0 +1,18 @@
+# drivers/wireless/esp_hosted/esp_hosted_rpc.options
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Limits of IEEE 802.11
+
+*.ssid                  max_size:32
+*.password              max_size:64
+*.bssid                 max_size:6
+*.mac                   max_size:6
+
+# The SSID of the networks found may come with a terminator
+
+esph.ApRecord.ssid      max_size:33
+
+# The list of networks has any size: allocate it
+
+esph.RespApRecords.ap_records type:FT_POINTER

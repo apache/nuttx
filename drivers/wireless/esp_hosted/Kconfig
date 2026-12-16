@@ -1,0 +1,133 @@
+############################################################################
+# drivers/wireless/esp_hosted/Kconfig
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.  The
+# ASF licenses this file to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance with the
+# License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+############################################################################
+
+#
+# For a description of the syntax of this configuration file,
+# see the file kconfig-language.txt in the NuttX tools repository.
+#
+
+menuconfig WL_ESP_HOSTED
+	bool "Wi-Fi co-processor (esp-hosted-mcu protocol)"
+	default n
+	depends on DRIVERS_IEEE80211 && NET && NETDEV_WIRELESS_HANDLER
+	depends on LIBC_NANOPB && SCHED_LPWORK
+	---help---
+		Host driver for a Wi-Fi co-processor that runs a firmware
+		compatible with the esp-hosted-mcu protocol, version 3.x (RPC V2).
+		The Wi-Fi stack and the WPA supplicant run in the co-processor, the
+		host only exchanges Ethernet frames and commands with it.
+
+		The commands are protocol buffers, encoded with the nanopb library
+		(LIBC_NANOPB).
+
+if WL_ESP_HOSTED
+
+choice
+	prompt "Transport"
+	default WL_ESP_HOSTED_SPI
+
+config WL_ESP_HOSTED_SPI
+	bool "SPI"
+	depends on SPI
+	---help---
+		SPI plus the handshake, data ready and reset lines.
+
+config WL_ESP_HOSTED_UART
+	bool "UART"
+	depends on SERIAL_TERMIOS
+	---help---
+		UART without flow control plus the reset line.  The co-processor
+		should support the receive credit (protocol 3.1.0), or it may lose
+		data.
+
+config WL_ESP_HOSTED_SDIO
+	bool "SDIO"
+	depends on MMCSD_SDIO
+	---help---
+		SDIO bus, with 4 data lines or 1, plus the reset line.  The bus
+		cannot be shared with an SD card.
+
+endchoice # Transport
+
+config WL_ESP_HOSTED_PRIORITY
+	int "Transport thread priority"
+	default 120
+	---help---
+		Priority of the threads that talk to the co-processor.  It should
+		be higher than the one of the network work queue, or the
+		co-processor runs out of buffers while the host is busy.
+
+config WL_ESP_HOSTED_STACKSIZE
+	int "Transport thread stack size"
+	default 3072
+
+config WL_ESP_HOSTED_NET_PRIORITY
+	int "Network thread priority"
+	default 100
+	---help---
+		Priority of the thread that gives the received packets to the
+		network.
+
+config WL_ESP_HOSTED_CONNECT_TIMEOUT
+	int "Time to join a network, in seconds"
+	default 15
+	---help---
+		How long to wait for the co-processor to join a network, which
+		includes looking for it.
+
+config WL_ESP_HOSTED_BT
+	bool "Bluetooth LE"
+	default n
+	depends on DRIVERS_BLUETOOTH
+	depends on UART_BTH4 || NET_BLUETOOTH
+	---help---
+		Register the Bluetooth LE controller of the co-processor, with the
+		HCI transported along with the Wi-Fi.  It is ignored if the
+		co-processor has no Bluetooth.
+
+if WL_ESP_HOSTED_BT
+
+config WL_ESP_HOSTED_BT_STACKSIZE
+	int "Bluetooth receive thread stack size"
+	default 2048
+
+config WL_ESP_HOSTED_BT_RXBUFSIZE
+	int "Bluetooth receive buffer size"
+	default 4096
+	range 1024 65535
+	---help---
+		Size of the buffer of the events and data received, until the
+		Bluetooth stack takes them.  Advertising reports are dropped when
+		it is half full.
+
+endif # WL_ESP_HOSTED_BT
+
+config WL_ESP_HOSTED_RPC_BUFSIZE
+	int "Largest command response"
+	default 4096
+	range 1588 65535
+	---help---
+		Size of the buffer where a response split over several frames is
+		put together.  The largest one is the list of networks found by a
+		scan, about 100 bytes per network.
+
+endif # WL_ESP_HOSTED

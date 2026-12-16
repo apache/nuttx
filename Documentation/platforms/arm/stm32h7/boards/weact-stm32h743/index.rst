@@ -367,6 +367,104 @@ WPA3-SAE access point and get an address with DHCP::
 The default regulatory domain is US (``CONFIG_IEEE80211_MORSE_COUNTRY``). It
 can be changed while disconnected with ``wapi country wlan0 AU``.
 
+esphosted
+---------
+
+This config enables a Wi-Fi network interface through a co-processor connected
+to SPI2, which runs a firmware compatible with the esp-hosted-mcu 3.1.0
+protocol. It was tested with an ESP32-C3 and a GD32VW553. See
+:doc:`/os/drivers/special/wireless/esp_hosted` for the driver and the firmware
+of the co-processor.
+
+The serial console is UART4 at 115200 bps, TX on PA0 and RX on PA1, because the
+pins of USART1 are used by SPI2.
+
+The co-processor is wired as below. Its pins depend on its firmware, these are
+the ones used in the tests:
+
+=============== ========== ======== ========= ================================
+Signal          WeAct H743 ESP32-C3 GD32VW553 Notes
+=============== ========== ======== ========= ================================
+GND             GND        GND      GND       Keep it next to the SPI wires
+CS              PB12       IO4      PA4       GPIO chip select
+SCK             PB13       IO3      PA2       SPI2_SCK
+MISO            PB14       IO2      PA1       SPI2_MISO
+MOSI            PB15       IO1      PA0       SPI2_MOSI
+RESET           PD8        IO7      PB0       GPIO, a low pulse restarts it
+DATA READY      PD9        IO6      PA3       EXTI9, active high, pull-down
+HANDSHAKE       PD10       IO5      PA5       EXTI10, active high, pull-down
+=============== ========== ======== ========= ================================
+
+The SPI clock is 18.75 MHz (75 MHz / 4) and the transfers use DMA, through a
+1600-byte buffer that holds one frame.
+
+Join a WPA2 network and get an address with DHCP::
+
+    nsh> ifup wlan0
+    nsh> wapi scan wlan0
+    nsh> wapi psk wlan0 mypassphrase 3 2
+    nsh> wapi essid wlan0 myssid 1
+    nsh> renew wlan0
+    nsh> ping -c 3 10.0.0.1
+
+The boot takes about two seconds more, while the co-processor starts. If it does
+not answer, the board boots without ``wlan0``.
+
+esphosted-ble
+-------------
+
+The same as ``esphosted`` plus the Bluetooth LE controller of the co-processor,
+as the ``bnep0`` network device. Use it with the
+:doc:`btsak </applications/wireless/btsak/index>` tool::
+
+    nsh> bt bnep0 scan start
+    nsh> bt bnep0 scan get
+    nsh> bt bnep0 scan stop
+
+It was tested with an ESP32-C3 and a GD32VW553. With a co-processor without
+Bluetooth only ``wlan0`` is registered.
+
+The NuttX Bluetooth stack starts advertising at boot, and the ESP32-C3 has one
+radio for Wi-Fi and Bluetooth: to get the full Wi-Fi speed, stop it with
+``bt bnep0 advertise stop``.
+
+esphosted-sdcard
+----------------
+
+The same as ``esphosted`` plus the microSD card slot and the ``curl`` command, to
+transfer files through the Wi-Fi. Join the network as above, then mount the card
+(FAT)::
+
+    nsh> mkdir /mnt
+    nsh> mount -t vfat /dev/mmcsd0 /mnt/sd
+    nsh> curl -o /mnt/sd/file.bin http://10.0.0.2:8000/file.bin
+    nsh> md5 -f /mnt/sd/file.bin
+    nsh> curl -F file=@/mnt/sd/file.bin http://10.0.0.2:8000/upload
+
+This config has larger TCP buffers than ``esphosted``, which make the transfers
+two to three times as fast, depending on the co-processor, and need about 115 KB
+more RAM.
+
+esphosted-uart
+--------------
+
+The same as ``esphosted``, but the co-processor is connected to USART1 at
+4 Mbaud, without hardware flow control. The console is also UART4. It was
+tested with a GD32VW553, wired as below, and with an ESP32-C3 on other pins of
+USART1:
+
+=============== ========== ========= ========================================
+Signal          WeAct H743 GD32VW553 Notes
+=============== ========== ========= ========================================
+GND             GND        GND       Keep it next to the UART wires
+TX              PA9        PA8       USART1_TX, to the RX of the co-processor
+RX              PA10       PB15      USART1_RX, received with DMA
+RESET           PD8        PB0       GPIO, a low pulse restarts it
+=============== ========== ========= ========================================
+
+The baud rate is ``CONFIG_USART1_BAUD`` and must be the one of the firmware of
+the co-processor.
+
 iis3dwb10is
 -----------
 

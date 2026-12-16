@@ -64,6 +64,10 @@ void stm32_spidev_initialize(void)
   stm32_configgpio(GPIO_IIS3DWB10IS_CS);
 #endif
 
+#ifdef CONFIG_STM32_SPI2
+  stm32_configgpio(GPIO_ESP_HOSTED_CS);  /* Wi-Fi co-processor */
+#endif
+
 #ifdef CONFIG_LCD_ST7735
   stm32_configgpio(GPIO_LCD_CS);    /* ST7735 chip select */
 #endif
@@ -114,6 +118,25 @@ void stm32_spi1select(struct spi_dev_s *dev,
 }
 
 uint8_t stm32_spi1status(struct spi_dev_s *dev, uint32_t devid)
+{
+  return 0;
+}
+#endif
+
+#ifdef CONFIG_STM32_SPI2
+void stm32_spi2select(struct spi_dev_s *dev,
+                      uint32_t devid, bool selected)
+{
+  spiinfo("devid: %d CS: %s\n",
+          (int)devid, selected ? "assert" : "de-assert");
+
+  if (devid == SPIDEV_WIRELESS(0))
+    {
+      stm32_gpiowrite(GPIO_ESP_HOSTED_CS, !selected);
+    }
+}
+
+uint8_t stm32_spi2status(struct spi_dev_s *dev, uint32_t devid)
 {
   return 0;
 }
