@@ -650,10 +650,13 @@ static int pulsecount_duty_update(struct pulsecount_lowerhalf_s *dev,
 
   /* Duty cycle:
    *
-   * duty cycle = ccr / reload (fractional value)
+   * duty cycle = high / reload (fractional value)
+   *
+   * The output is in PWM mode 2: inactive while the counter is below CCR,
+   * so the low time comes first and the pulse ends at the update event.
    */
 
-  ccr = b16toi(duty * reload + b16HALF);
+  ccr = reload + 1 - b16toi(duty * reload + b16HALF);
 
   _info("ccr: %" PRIu32 "\n", ccr);
 
@@ -811,7 +814,7 @@ static int pulsecount_channel_configure(struct pulsecount_lowerhalf_s *dev,
 
   /* Configure output compare mode */
 
-  chanmode = GTIM_CCMR_MODE_PWM1;
+  chanmode = GTIM_CCMR_MODE_PWM2;
 
   /* Get CCMR offset */
 
@@ -1241,6 +1244,13 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
       priv->count = info->count;
       priv->curr  = pulsecount_count(info->count - priv->prev);
       pulsecount_putreg(priv, STM32_ATIM_RCR_OFFSET, priv->curr - 1);
+
+      /* One pulse mode in the last batch: the timer stops itself at the
+       * update event that ends the last pulse.
+       */
+
+      pulsecount_modifyreg(priv, STM32_GTIM_CR1_OFFSET, GTIM_CR1_OPM,
+                           priv->curr == 0 ? GTIM_CR1_OPM : 0);
     }
 
   /* Otherwise, just clear the repetition counter */
@@ -1372,6 +1382,12 @@ static int pulsecount_interrupt(struct pulsecount_lowerhalf_s *dev)
       priv->prev = priv->curr;
       priv->curr = pulsecount_count(priv->count - priv->prev);
       pulsecount_putreg(priv, STM32_ATIM_RCR_OFFSET, priv->curr - 1);
+
+      if (priv->curr == 0)
+        {
+          pulsecount_modifyreg(priv, STM32_GTIM_CR1_OFFSET, 0,
+                               GTIM_CR1_OPM);
+        }
     }
 
   /* Now all of the time critical stuff is done so we can do some debug
