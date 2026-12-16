@@ -343,7 +343,7 @@ struct xcptcontext
 };
 
 #if __ARM_ARCH < 7
-extern volatile bool g_interrupt_context[CONFIG_NCPUS];
+DECLARE_PER_CPU(volatile bool, g_interrupt_context);
 #endif
 
 /****************************************************************************
@@ -522,7 +522,7 @@ static inline_function bool up_interrupt_context(void)
 #ifdef CONFIG_SMP
   irqstate_t flags = up_irq_save();
 #endif
-  bool ret = g_interrupt_context[this_cpu()];
+  bool ret = this_cpu_var(g_interrupt_context);
 
 #ifdef CONFIG_SMP
   up_irq_restore(flags);
@@ -534,7 +534,7 @@ static inline_function bool up_interrupt_context(void)
 noinstrument_function
 static inline_function void up_set_interrupt_context(bool flag)
 {
-  g_interrupt_context[this_cpu()] = flag;
+  this_cpu_var(g_interrupt_context) = flag;
 }
 #endif
 

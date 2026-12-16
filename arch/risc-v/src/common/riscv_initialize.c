@@ -26,6 +26,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
+#include <nuttx/percpu.h>
 #include <arch/board/board.h>
 
 #include "riscv_internal.h"
@@ -36,7 +37,7 @@
 
 /* g_interrupt_context store irq status */
 
-volatile bool g_interrupt_context[CPU_SETSIZE];
+DEFINE_PER_CPU_BSS(volatile bool, g_interrupt_context);
 
 /****************************************************************************
  * Public Functions
