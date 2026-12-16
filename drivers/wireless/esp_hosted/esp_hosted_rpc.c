@@ -57,11 +57,13 @@
 
 /* Results, esp_err_t */
 
-#define ESP_OK                 0
-#define ESP_ERR_NO_MEM         0x101
-#define ESP_ERR_INVALID_ARG    0x102
-#define ESP_ERR_INVALID_STATE  0x103
-#define ESP_ERR_NOT_SUPPORTED  0x106
+#define ESP_OK                      0
+#define ESP_ERR_NO_MEM              0x101
+#define ESP_ERR_INVALID_ARG         0x102
+#define ESP_ERR_INVALID_STATE       0x103
+#define ESP_ERR_INVALID_SIZE        0x104
+#define ESP_ERR_NOT_SUPPORTED       0x106
+#define ESP_ERR_OTA_VALIDATE_FAILED 0x1503
 
 /****************************************************************************
  * Private Functions
@@ -91,8 +93,14 @@ static int esph_rpc_errno(int32_t result)
       case ESP_ERR_INVALID_STATE:
         return -EBUSY;
 
+      case ESP_ERR_INVALID_SIZE:
+        return -EFBIG;
+
       case ESP_ERR_NOT_SUPPORTED:
         return -EOPNOTSUPP;
+
+      case ESP_ERR_OTA_VALIDATE_FAILED:
+        return -EBADMSG;
 
       default:
         return -EIO;

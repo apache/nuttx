@@ -115,6 +115,13 @@ message ReqFeature
   int32 option = 3;
 }
 
+/* Firmware update */
+
+message ReqOtaWrite
+{
+  bytes ota_data = 1;
+}
+
 /* Station and access point configuration */
 
 message PmfConfig
@@ -284,8 +291,12 @@ message Rpc
   oneof payload
   {
     ReqMode req_set_wifi_mode = 260;
+    Empty req_ota_activate = 266;
     ReqPs req_wifi_set_ps = 270;
     Empty req_wifi_get_ps = 271;
+    Empty req_ota_begin = 272;
+    ReqOtaWrite req_ota_write = 273;
+    Empty req_ota_end = 274;
     ReqInit req_wifi_init = 278;
     Empty req_wifi_start = 280;
     Empty req_wifi_stop = 281;
@@ -300,8 +311,12 @@ message Rpc
     ReqFeature req_feature_control = 387;
 
     Result resp_set_wifi_mode = 516;
+    Result resp_ota_activate = 522;
     Result resp_wifi_set_ps = 526;
     RespPs resp_wifi_get_ps = 527;
+    Result resp_ota_begin = 528;
+    Result resp_ota_write = 529;
+    Result resp_ota_end = 530;
     Result resp_wifi_init = 534;
     Result resp_wifi_start = 536;
     Result resp_wifi_stop = 537;

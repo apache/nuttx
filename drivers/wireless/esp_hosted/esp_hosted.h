@@ -523,4 +523,16 @@ size_t esph_bt_txnext(FAR struct esph_dev_s *dev, FAR uint8_t *type,
                       FAR uint8_t *buf);
 #endif
 
+#ifdef CONFIG_WL_ESP_HOSTED_OTA
+/****************************************************************************
+ * Name: esph_ota_register
+ *
+ * Description:
+ *   Register the device to update the firmware of the co-processor.
+ *
+ ****************************************************************************/
+
+int esph_ota_register(FAR struct esph_dev_s *dev);
+#endif
+
 #endif /* __DRIVERS_WIRELESS_ESP_HOSTED_ESP_HOSTED_H */

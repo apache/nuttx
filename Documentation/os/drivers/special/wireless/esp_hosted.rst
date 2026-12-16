@@ -8,6 +8,13 @@ supplicant and the Bluetooth controller. The MCU that runs NuttX, the *host*,
 exchanges Ethernet frames, commands and HCI packets with it through SPI, UART or
 SDIO.
 
+.. figure:: esp_hosted_architecture.png
+   :align: center
+   :width: 600px
+
+   The driver between the NuttX stacks and the co-processor. The same driver
+   works with the ESP32 chips and with the GD32VW553.
+
 For the network stack it is like any other Wi-Fi interface: the driver
 registers a ``wlanN`` network device that is configured with the standard
 wireless IOCTLs, for example with the
@@ -182,6 +189,9 @@ Configuration
    * - ``CONFIG_WL_ESP_HOSTED_BT_RXBUFSIZE``
      - Bluetooth receive buffer (default 4096). Advertising reports are dropped
        when it is half full.
+   * - ``CONFIG_WL_ESP_HOSTED_OTA``
+     - Register ``/dev/esp_hosted_fw``, to update the firmware of the
+       co-processor.
    * - ``CONFIG_WL_ESP_HOSTED_RPC_BUFSIZE``
      - Largest command response (default 4096). A scan result takes about 100
        bytes per network.
@@ -395,6 +405,36 @@ ignores this event: start the scan or the advertising again. The stack does not
 repeat its HCI initialization either, so a firmware for another co-processor
 must start with the LE events enabled.
 
+Firmware update
+---------------
+
+With ``CONFIG_WL_ESP_HOSTED_OTA`` the driver registers ``/dev/esp_hosted_fw``.
+Reading it gives the version of the firmware that is running. A firmware image
+written to it replaces the firmware of the co-processor, which restarts with
+the new one when the device is closed. For example, with an image downloaded
+to an SD card::
+
+   nsh> cat /dev/esp_hosted_fw
+   3.1.0
+   nsh> curl -o /mnt/sd/fw.bin http://10.0.0.2:8000/fw.bin
+   nsh> cp /mnt/sd/fw.bin /dev/esp_hosted_fw
+   nsh> cat /dev/esp_hosted_fw
+   3.1.1
+
+The image is the one the firmware of the co-processor accepts. For the
+Espressif firmware it is the application image of its build,
+``network_adapter.bin``.
+
+The co-processor writes the new image while the old one runs, so it needs room
+for two images. It checks the new one before it switches to it. If the check
+fails, ``close()`` returns ``-EBADMSG`` and the old firmware keeps running; an
+image larger than the room for it is ``-EFBIG``. An update that is interrupted
+also leaves the old firmware. ``cp`` does not report the result of
+``close()``: the driver also logs it.
+
+Only one program can write to the device at a time. The data goes in pieces of
+1400 bytes, one command each, so an update takes tens of seconds.
+
 Adding another co-processor
 ===========================
 
@@ -525,6 +565,12 @@ The firmware needs to implement these commands:
    * - 387
      - Control a feature
      - Bluetooth. Without it, return the error 0x106 (not supported).
+   * - 272, 273, 274, 266
+     - Begin a firmware update, write a piece of the image, end it, activate
+       it
+     - ``/dev/esp_hosted_fw`` (optional). End checks the image: on failure
+       return 0x1503. Write returns 0x104 when the image does not fit.
+       Activate restarts the co-processor after its response is sent.
 
 And to send these events: 774 (scan done), 775 (connected) and 776
 (disconnected, also when it fails to connect). Send 776 only when the firmware
@@ -584,4 +630,4 @@ Limitations
 - WEP and WPA Enterprise are not supported. WPA3 was only tested with the
   GD32VW553.
 - The channel and the bit rate cannot be set, the co-processor chooses them.
-- The firmware of the co-processor is not updated by the driver.
+- The firmware update was only tested with the GD32VW553 and the ESP32-C6.

@@ -222,6 +222,16 @@ static int esph_start(FAR struct esph_dev_s *dev)
   nxsched_usleep(ESPH_READY_DELAY_MS * 1000);
 #endif
 
+#ifdef CONFIG_WL_ESP_HOSTED_OTA
+  /* Before the Wi-Fi: a firmware that cannot start it can be replaced */
+
+  ret = esph_ota_register(dev);
+  if (ret < 0)
+    {
+      wlerr("ERROR: failed to register the firmware update: %d\n", ret);
+    }
+#endif
+
   ret = esph_netdev_register(dev);
 
 #ifdef CONFIG_WL_ESP_HOSTED_BT

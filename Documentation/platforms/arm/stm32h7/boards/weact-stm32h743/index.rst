@@ -441,6 +441,11 @@ transfer files through the Wi-Fi. Join the network as above, then mount the card
     nsh> md5 -f /mnt/sd/file.bin
     nsh> curl -F file=@/mnt/sd/file.bin http://10.0.0.2:8000/upload
 
+It also has ``/dev/esp_hosted_fw``, to update the firmware of the co-processor
+with an image from the card::
+
+    nsh> cp /mnt/sd/fw.bin /dev/esp_hosted_fw
+
 This config has larger TCP buffers than ``esphosted``, which make the transfers
 two to three times as fast, depending on the co-processor, and need about 115 KB
 more RAM.

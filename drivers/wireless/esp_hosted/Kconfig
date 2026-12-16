@@ -121,6 +121,15 @@ config WL_ESP_HOSTED_BT_RXBUFSIZE
 
 endif # WL_ESP_HOSTED_BT
 
+config WL_ESP_HOSTED_OTA
+	bool "Firmware update"
+	default n
+	---help---
+		Register /dev/esp_hosted_fw.  A firmware image written to it
+		replaces the firmware of the co-processor, which restarts when the
+		device is closed.  The co-processor needs a memory layout with two
+		images.  Reading the device returns the version that is running.
+
 config WL_ESP_HOSTED_RPC_BUFSIZE
 	int "Largest command response"
 	default 4096

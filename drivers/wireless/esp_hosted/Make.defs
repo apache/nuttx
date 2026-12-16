@@ -41,6 +41,10 @@ ifeq ($(CONFIG_WL_ESP_HOSTED_BT),y)
 CSRCS += esp_hosted_bt.c
 endif
 
+ifeq ($(CONFIG_WL_ESP_HOSTED_OTA),y)
+CSRCS += esp_hosted_ota.c
+endif
+
 CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)libs$(DELIM)libc$(DELIM)nanopb$(DELIM)nanopb
 
 DEPPATH += --dep-path wireless$(DELIM)esp_hosted
