@@ -117,6 +117,10 @@ if(CONFIG_STM32_SPI
   list(APPEND SRCS stm32_spi_v1v2.c)
 endif()
 
+if(CONFIG_STM32_PWM AND CONFIG_ARCH_CHIP_STM32F7)
+  list(APPEND SRCS stm32_pwm_m3m4_v1v2v3.c)
+endif()
+
 if(CONFIG_STM32_SPI_SLAVE)
   list(APPEND SRCS stm32_spi_v3_slave.c)
 endif()

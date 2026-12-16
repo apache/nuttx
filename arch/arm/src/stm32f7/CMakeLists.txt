@@ -132,10 +132,6 @@ if(CONFIG_STM32_SAI)
   list(APPEND SRCS stm32_sai.c)
 endif()
 
-if(CONFIG_STM32_PWM)
-  list(APPEND SRCS stm32_pwm.c)
-endif()
-
 if(CONFIG_STM32_FOC)
   list(APPEND SRCS stm32_foc.c)
 endif()

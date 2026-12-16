@@ -598,7 +598,7 @@ BBSRAM        n/a           arch/arm/src/stm32f7/stm32_bbsram.c
 CAPTURE       n/a           arch/arm/src/stm32f7/stm32_capture.c   
 FOC           n/a           arch/arm/src/stm32f7/stm32_foc.c       
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
-PWM           n/a           arch/arm/src/stm32f7/stm32_pwm.c       
+PWM           n/a           arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
 QENCODER      n/a           arch/arm/src/common/stm32/stm32_qencoder.c  
 SAI           n/a           arch/arm/src/stm32f7/stm32_sai.c       
 USB host      n/a           arch/arm/src/stm32f7/stm32_otghost.c   
