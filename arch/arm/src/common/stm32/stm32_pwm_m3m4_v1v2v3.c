@@ -38,9 +38,8 @@
 
 #include "arm_internal.h"
 #include "chip.h"
+#include "stm32.h"
 #include "stm32_pwm.h"
-#include "stm32_rcc.h"
-#include "stm32_gpio.h"
 #include "stm32_tim_clk.h"
 
 /* This module then only compiles if there is at least one enabled timer
@@ -104,16 +103,8 @@
 
 #if defined(CONFIG_STM32_STM32F10XX)
 #  define PINCFG_DEFAULT (GPIO_INPUT | GPIO_CNF_INFLOAT | GPIO_MODE_INPUT)
-#elif defined(CONFIG_STM32_STM32F20XX) ||         \
-    defined(CONFIG_STM32_STM32F30XX) ||           \
-    defined(CONFIG_STM32_STM32F33XX) ||           \
-    defined(CONFIG_STM32_STM32F37XX) ||           \
-    defined(CONFIG_STM32_STM32F4XXX) ||           \
-    defined(CONFIG_STM32_STM32L15XX) ||           \
-    defined(CONFIG_STM32_STM32G4XXX)
-#  define PINCFG_DEFAULT (GPIO_INPUT | GPIO_FLOAT)
 #else
-#  error "Unrecognized STM32 chip"
+#  define PINCFG_DEFAULT (GPIO_INPUT | GPIO_FLOAT)
 #endif
 
 /* Advanced Timer support
