@@ -23,13 +23,14 @@
 
 import argparse
 import os
+import sys
 
 try:
     from kconfiglib import Kconfig
 except ModuleNotFoundError:
-    print("Please execute the following command to install dependencies:")
-    print("sudo apt install python3-kconfiglib")
-    exit()
+    sys.exit(
+        "kconfiglib is required. Install it with sudo apt install python3-kconfiglib"
+    )
 
 script_path = os.path.split(os.path.realpath(__file__))[0]
 topdir = os.path.join(script_path, "..")
