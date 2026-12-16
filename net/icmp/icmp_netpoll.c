@@ -68,8 +68,6 @@ static uint32_t icmp_poll_eventhandler(FAR struct net_driver_s *dev,
                                        FAR void *pvpriv, uint32_t flags)
 {
   FAR struct icmp_poll_s *info = pvpriv;
-  FAR struct icmp_conn_s *conn;
-  FAR struct socket *psock;
   pollevent_t eventset;
 
   ninfo("flags: %" PRIx32 "\n", flags);
@@ -83,17 +81,12 @@ static uint32_t icmp_poll_eventhandler(FAR struct net_driver_s *dev,
 
   if (info != NULL)
     {
-      /* Is this a response on the same device that we sent the request out
-       * on?
+      /* The input path has already matched the packet to this socket, so
+       * wake up for it whatever the device: a raw socket that has never
+       * sent has no conn->dev, and one that has sent can still receive on
+       * other devices.  The callback gets NETDEV_DOWN only from the device
+       * it was set up on.
        */
-
-      psock = info->psock;
-      conn  = psock->s_conn;
-      if (dev != conn->dev)
-        {
-          ninfo("Wrong device\n");
-          return flags;
-        }
 
       /* Check for data or connection availability events. */
 
