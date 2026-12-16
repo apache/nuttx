@@ -359,19 +359,19 @@ static int foc_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         }
 
       case MTRIOC_PWM_OFF:
-      {
-        FAR bool *off = (FAR bool *)arg;
+        {
+          FAR bool *off = (FAR bool *)arg;
 
-        DEBUGASSERT(off != NULL);
+          DEBUGASSERT(off != NULL);
 
-        ret = foc_pwm_off(dev, *off);
-        if (ret != OK)
-          {
-            mtrerr("MTRIOC_PWM_OFF failed %d\n", ret);
-          }
+          ret = foc_pwm_off(dev, *off);
+          if (ret != OK)
+            {
+              mtrerr("MTRIOC_PWM_OFF failed %d\n", ret);
+            }
 
-        break;
-      }
+          break;
+        }
 
       /* Not supported */
 
