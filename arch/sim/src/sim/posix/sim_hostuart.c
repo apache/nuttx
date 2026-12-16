@@ -41,6 +41,8 @@
 #include <stdlib.h>
 #include <termios.h>
 #include <poll.h>
+#include <signal.h>
+#include <pthread.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -174,6 +176,24 @@ static void restoremode(void)
 }
 
 /****************************************************************************
+ * Name: restoremode_on_sigterm
+ ****************************************************************************/
+
+static void restoremode_on_sigterm(int signo)
+{
+  /* SA_RESETHAND has restored the default action.  Re-raise the signal so
+   * the parent still observes termination by SIGTERM.
+   */
+
+  tcsetattr(STDIN_FILENO, TCSANOW, &g_cooked);
+  /* Use the host pthread APIs.  raise() can resolve to NuttX libc
+   * and deliver a NuttX signal instead of terminating the simulator.
+   */
+
+  pthread_kill(pthread_self(), signo);
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -183,15 +203,30 @@ static void restoremode(void)
 
 void host_uart_start(void)
 {
+  struct sigaction act;
   int nonblock = 1;
 
-  /* Get the current stdin terminal mode */
+  if (host_uninterruptible(tcgetattr, STDIN_FILENO, &g_cooked) == 0)
+    {
+      /* Keep inherited signal handling if it is already set.  Block
+       * SIGTTOU during restoration in case the simulator is in the
+       * background.
+       */
 
-  host_uninterruptible(tcgetattr, 0, &g_cooked);
+      if (sigaction(SIGTERM, NULL, &act) == 0 && act.sa_handler == SIG_DFL)
+        {
+          memset(&act, 0, sizeof(act));
+          act.sa_handler = restoremode_on_sigterm;
+          act.sa_flags = SA_RESETHAND;
+          sigemptyset(&act.sa_mask);
+          sigaddset(&act.sa_mask, SIGTTOU);
+          sigaddset(&act.sa_mask, SIGTERM);
+          sigaction(SIGTERM, &act, NULL);
+        }
 
-  /* Put stdin into raw mode */
-
-  host_uninterruptible(setrawmode, 0);
+      host_uninterruptible(atexit, restoremode);
+      host_uninterruptible(setrawmode, STDIN_FILENO);
+    }
 
   host_uninterruptible(ioctl, 0, FIONBIO, &nonblock);
 
@@ -200,10 +235,6 @@ void host_uart_start(void)
    */
 
   host_uninterruptible(ioctl, 1, FIONBIO, &nonblock);
-
-  /* Restore the original terminal mode before exit */
-
-  host_uninterruptible(atexit, restoremode);
 }
 
 /****************************************************************************
