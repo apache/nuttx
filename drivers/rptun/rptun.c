@@ -1751,6 +1751,7 @@ static int rptun_dev_reset(FAR struct rptun_priv_s *priv, unsigned long val)
 {
   int timeout = CONFIG_RPTUN_STATUS_TIMEOUT_MS;
   int ret = -ENOTSUP;
+  clock_t end;
 
   if (priv->rproc.rsc_table == NULL)
     {
@@ -1782,6 +1783,7 @@ static int rptun_dev_reset(FAR struct rptun_priv_s *priv, unsigned long val)
           return OK;
         }
 
+      end = clock_systime_ticks() + MSEC2TICK(timeout);
       ret = -ETIMEDOUT;
       while (timeout-- > 0)
         {
@@ -1803,6 +1805,13 @@ static int rptun_dev_reset(FAR struct rptun_priv_s *priv, unsigned long val)
             }
           else
             {
+              /* nxsig_usleep() sleeps whole ticks: stop on the clock */
+
+              if (clock_systime_ticks() >= end)
+                {
+                  break;
+                }
+
               nxsig_usleep(1000);
             }
         }
