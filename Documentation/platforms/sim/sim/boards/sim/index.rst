@@ -1918,16 +1918,19 @@ This is another NSH configuration that includes the built-in application of
 ``apps/examples/userfs`` to support test of the UserFS on the simulation
 platform.
 
-To use the test:
+The example daemon mounts a UserFS file system that passes the operations
+through to a directory.  Its arguments are the mount point, the directory and
+the largest read or write (default ``/mnt/ufstest``, ``/tmp`` and 4096).  It
+keeps running to serve the file system, so start it in the background:
 
 .. code:: console
 
-   nsh> userfs                 # Mounts the UserFS test file system at
-                               # /mnt/ufstest
-   nsh> mount                  # Testing is then performed by exercising the
-                               # file system from the command line
-   nsh> ls -l /mnt/ufstest
-   nsh> cat /mnt/ufstest/File1
+   nsh> userfs &               # Mounts /tmp at /mnt/ufstest
+   nsh> echo hello > /mnt/ufstest/a.txt
+   nsh> cat /tmp/a.txt
+   hello
+   nsh> userfs_test            # Tests the VFS APIs through /mnt/ufstest
+   nsh> userfs_perf 100        # Compares /mnt/ufstest with /tmp, 100 times
 
 ustream
 -------
