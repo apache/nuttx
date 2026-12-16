@@ -1199,6 +1199,7 @@ static void enc_linkstatus(FAR struct enc_driver_s *priv)
 {
 #if 0
   uint16_t regval = enc_rdphy(priv, ENC_PHSTAT2);
+
   priv->duplex    = ((regval & PHSTAT2_DPXSTAT) != 0);
   priv->carrier   = ((regval & PHSTAT2_LSTAT) != 0);
 #endif
@@ -1684,6 +1685,7 @@ static void enc_irqworker(FAR void *arg)
 #endif
         {
           uint8_t pktcnt = enc_rdbreg(priv, ENC_EPKTCNT);
+
           if (pktcnt > 0)
             {
               ninfo("EPKTCNT: %02x\n", pktcnt);
