@@ -78,7 +78,7 @@ struct rpmsg_work_s
 
 struct rpmsg_s
 {
-  bool                         init;
+  bool                         init;   /* This CPU can send to the peer */
   struct list_node             bind;
   rmutex_t                     lock;
   dq_entry_t                   node;

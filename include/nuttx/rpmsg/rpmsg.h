@@ -192,6 +192,7 @@ void rpmsg_unregister_callback_extra(FAR void *priv,
 
 int rpmsg_ioctl(FAR const char *cpuname, int cmd, unsigned long arg);
 int rpmsg_panic(FAR const char *cpuname);
+bool rpmsg_ready(FAR const char *cpuname);
 void rpmsg_dump_all(void);
 
 #ifdef CONFIG_RPMSG_TRACE

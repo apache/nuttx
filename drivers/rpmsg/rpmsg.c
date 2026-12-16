@@ -96,6 +96,12 @@ struct rpmsg_ioctl_s
   unsigned long   arg;
 };
 
+struct rpmsg_ready_s
+{
+  FAR const char *cpuname;
+  int             count;
+};
+
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
@@ -211,6 +217,24 @@ static int rpmsg_dev_ioctl_(FAR struct rpmsg_s *rpmsg, int cmd,
           }
 
         break;
+    }
+
+  return ret;
+}
+
+static int rpmsg_ready_foreach_cb(FAR struct rpmsg_s *rpmsg, FAR void *arg)
+{
+  FAR struct rpmsg_ready_s *ready = arg;
+  int ret = OK;
+
+  if (ready->cpuname == NULL || strcmp(rpmsg->cpuname, ready->cpuname) == 0)
+    {
+      ready->count++;
+
+      if (!rpmsg->init)
+        {
+          ret = -EAGAIN;
+        }
     }
 
   return ret;
@@ -1092,6 +1116,23 @@ int rpmsg_ioctl(FAR const char *cpuname, int cmd, unsigned long arg)
 int rpmsg_panic(FAR const char *cpuname)
 {
   return rpmsg_ioctl(cpuname, RPMSGIOC_PANIC, 0);
+}
+
+bool rpmsg_ready(FAR const char *cpuname)
+{
+  struct rpmsg_ready_s ready;
+  int ret;
+
+  ready.cpuname = cpuname;
+  ready.count   = 0;
+
+  ret = rpmsg_foreach(rpmsg_ready_foreach_cb, &ready);
+
+  /* No matching device at all means the start works have not registered
+   * them yet, so it is not ready either.
+   */
+
+  return ready.count > 0 && ret >= 0;
 }
 
 void rpmsg_dump_all(void)
