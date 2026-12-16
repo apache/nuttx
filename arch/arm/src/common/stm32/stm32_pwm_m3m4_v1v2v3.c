@@ -41,6 +41,7 @@
 #include "stm32_pwm.h"
 #include "stm32_rcc.h"
 #include "stm32_gpio.h"
+#include "stm32_tim_clk.h"
 
 /* This module then only compiles if there is at least one enabled timer
  * intended for use with the PWM upper half driver.
@@ -98,161 +99,6 @@
 #define TIMTYPE_TIM15      TIMTYPE_COUNTUP16_N /* Treated as ADVTIM */
 #define TIMTYPE_TIM16      TIMTYPE_COUNTUP16_N /* Treated as ADVTIM */
 #define TIMTYPE_TIM17      TIMTYPE_COUNTUP16_N /* Treated as ADVTIM */
-
-/* Timer clock source, RCC EN offset, enable bit,
- * RCC RST offset, reset bit to use
- *
- * TODO: simplify this and move somewhere else.
- */
-
-#if defined(CONFIG_STM32_STM32F37XX)
-#  define TIMCLK_TIM2      STM32_TIM2_CLKIN
-#  define TIMRCCEN_TIM2    STM32_RCC_APB1ENR
-#  define TIMEN_TIM2       RCC_APB1ENR_TIM2EN
-#  define TIMRCCRST_TIM2   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM2      RCC_APB1RSTR_TIM2RST
-#  define TIMCLK_TIM3      STM32_TIM3_CLKIN
-#  define TIMRCCEN_TIM3    STM32_RCC_APB1ENR
-#  define TIMEN_TIM3       RCC_APB1ENR_TIM3EN
-#  define TIMRCCRST_TIM3   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM3      RCC_APB1RSTR_TIM3RST
-#  define TIMCLK_TIM4      STM32_TIM4_CLKIN
-#  define TIMRCCEN_TIM4    STM32_RCC_APB1ENR
-#  define TIMEN_TIM4       RCC_APB1ENR_TIM4EN
-#  define TIMRCCRST_TIM4   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM4      RCC_APB1RSTR_TIM4RST
-#  define TIMCLK_TIM5      STM32_TIM5_CLKIN
-#  define TIMRCCEN_TIM5    STM32_RCC_APB1ENR
-#  define TIMEN_TIM5       RCC_APB1ENR_TIM5EN
-#  define TIMRCCRST_TIM5   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM5      RCC_APB1RSTR_TIM5RST
-#  define TIMCLK_TIM6      STM32_TIM6_CLKIN
-#  define TIMRCCEN_TIM6    STM32_RCC_APB1ENR
-#  define TIMEN_TIM6       RCC_APB1ENR_TIM6EN
-#  define TIMRCCRST_TIM6   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM6      RCC_APB1RSTR_TIM6RST
-#  define TIMCLK_TIM7      STM32_TIM7_CLKIN
-#  define TIMRCCEN_TIM7    STM32_RCC_APB1ENR
-#  define TIMEN_TIM7       RCC_APB1ENR_TIM7EN
-#  define TIMRCCRST_TIM7   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM7      RCC_APB1RSTR_TIM7RST
-#  define TIMCLK_TIM12     STM32_TIM12_CLKIN
-#  define TIMRCCEN_TIM12   STM32_RCC_APB1ENR
-#  define TIMEN_TIM12      RCC_APB1ENR_TIM12EN
-#  define TIMRCCRST_TIM12  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM12     RCC_APB1RSTR_TIM12RST
-#  define TIMCLK_TIM13     STM32_TIM13_CLKIN
-#  define TIMRCCEN_TIM13   STM32_RCC_APB1ENR
-#  define TIMEN_TIM13      RCC_APB1ENR_TIM13EN
-#  define TIMRCCRST_TIM13  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM13     RCC_APB1RSTR_TIM13RST
-#  define TIMCLK_TIM14     STM32_TIM14_CLKIN
-#  define TIMRCCEN_TIM14   STM32_RCC_APB1ENR
-#  define TIMEN_TIM14      RCC_APB1ENR_TIM14EN
-#  define TIMRCCRST_TIM14  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM14     RCC_APB1RSTR_TIM14RST
-#  define TIMCLK_TIM15     STM32_TIM15_CLKIN
-#  define TIMRCCEN_TIM15   STM32_RCC_APB2ENR
-#  define TIMEN_TIM15      RCC_APB2ENR_TIM15EN
-#  define TIMRCCRST_TIM15  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM15     RCC_APB2RSTR_TIM15RST
-#  define TIMCLK_TIM16     STM32_TIM16_CLKIN
-#  define TIMRCCEN_TIM16   STM32_RCC_APB2ENR
-#  define TIMEN_TIM16      RCC_APB2ENR_TIM16EN
-#  define TIMRCCRST_TIM16  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM16     RCC_APB2RSTR_TIM16RST
-#  define TIMCLK_TIM17     STM32_TIM17_CLKIN
-#  define TIMRCCEN_TIM17   STM32_RCC_APB2ENR
-#  define TIMEN_TIM17      RCC_APB2ENR_TIM17EN
-#  define TIMRCCRST_TIM17  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM17     RCC_APB2RSTR_TIM17RST
-#  define TIMCLK_TIM18     STM32_TIM18_CLKIN
-#  define TIMRCCEN_TIM18   STM32_RCC_APB1ENR
-#  define TIMEN_TIM18      RCC_APB1ENR_TIM18EN
-#  define TIMRCCRST_TIM18  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM18     RCC_APB1RSTR_TIM18RST
-#  define TIMCLK_TIM19     STM32_TIM19_CLKIN
-#  define TIMRCCEN_TIM19   STM32_RCC_APB2ENR
-#  define TIMEN_TIM19      RCC_APB2ENR_TIM19EN
-#  define TIMRCCRST_TIM19  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM19     RCC_APB2RSTR_TIM19RST
-#else
-#  define TIMCLK_TIM1      STM32_TIM1_CLKIN
-#  define TIMRCCEN_TIM1    STM32_RCC_APB2ENR
-#  define TIMEN_TIM1       RCC_APB2ENR_TIM1EN
-#  define TIMRCCRST_TIM1   STM32_RCC_APB2RSTR
-#  define TIMRST_TIM1      RCC_APB2RSTR_TIM1RST
-#  define TIMCLK_TIM2      STM32_TIM2_CLKIN
-#  define TIMRCCEN_TIM2    STM32_RCC_APB1ENR
-#  define TIMEN_TIM2       RCC_APB1ENR_TIM2EN
-#  define TIMRCCRST_TIM2   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM2      RCC_APB1RSTR_TIM2RST
-#  define TIMCLK_TIM3      STM32_TIM3_CLKIN
-#  define TIMRCCEN_TIM3    STM32_RCC_APB1ENR
-#  define TIMEN_TIM3       RCC_APB1ENR_TIM3EN
-#  define TIMRCCRST_TIM3   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM3      RCC_APB1RSTR_TIM3RST
-#  define TIMCLK_TIM4      STM32_TIM4_CLKIN
-#  define TIMRCCEN_TIM4    STM32_RCC_APB1ENR
-#  define TIMEN_TIM4       RCC_APB1ENR_TIM4EN
-#  define TIMRCCRST_TIM4   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM4      RCC_APB1RSTR_TIM4RST
-#  define TIMCLK_TIM5      STM32_TIM5_CLKIN
-#  define TIMRCCEN_TIM5    STM32_RCC_APB1ENR
-#  define TIMEN_TIM5       RCC_APB1ENR_TIM5EN
-#  define TIMRCCRST_TIM5   STM32_RCC_APB1RSTR
-#  define TIMRST_TIM5      RCC_APB1RSTR_TIM5RST
-#  define TIMCLK_TIM8      STM32_TIM8_CLKIN
-#  define TIMRCCEN_TIM8    STM32_RCC_APB2ENR
-#  define TIMEN_TIM8       RCC_APB2ENR_TIM8EN
-#  define TIMRCCRST_TIM8   STM32_RCC_APB2RSTR
-#  define TIMRST_TIM8      RCC_APB2RSTR_TIM8RST
-#  define TIMCLK_TIM9      STM32_TIM9_CLKIN
-#  define TIMRCCEN_TIM9    STM32_RCC_APB2ENR
-#  define TIMEN_TIM9       RCC_APB2ENR_TIM9EN
-#  define TIMRCCRST_TIM9   STM32_RCC_APB2RSTR
-#  define TIMRST_TIM9      RCC_APB2RSTR_TIM9RST
-#  define TIMCLK_TIM10     STM32_TIM10_CLKIN
-#  define TIMRCCEN_TIM10   STM32_RCC_APB2ENR
-#  define TIMEN_TIM10      RCC_APB2ENR_TIM10EN
-#  define TIMRCCRST_TIM10  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM10     RCC_APB2RSTR_TIM10RST
-#  define TIMCLK_TIM11     STM32_TIM11_CLKIN
-#  define TIMRCCEN_TIM11   STM32_RCC_APB2ENR
-#  define TIMEN_TIM11      RCC_APB2ENR_TIM11EN
-#  define TIMRCCRST_TIM11  STM32_RCC_APB2RSTR
-#  define TIMRST_TIM11     RCC_APB2RSTR_TIM11RST
-#  define TIMCLK_TIM12     STM32_TIM12_CLKIN
-#  define TIMRCCEN_TIM12   STM32_RCC_APB1ENR
-#  define TIMEN_TIM12      RCC_APB1ENR_TIM12EN
-#  define TIMRCCRST_TIM12  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM12     RCC_APB1RSTR_TIM12RST
-#  define TIMCLK_TIM13     STM32_TIM13_CLKIN
-#  define TIMRCCEN_TIM13   STM32_RCC_APB1ENR
-#  define TIMEN_TIM13      RCC_APB1ENR_TIM13EN
-#  define TIMRCCRST_TIM13  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM13     RCC_APB1RSTR_TIM13RST
-#  define TIMCLK_TIM14     STM32_TIM14_CLKIN
-#  define TIMRCCEN_TIM14   STM32_RCC_APB1ENR
-#  define TIMEN_TIM14      RCC_APB1ENR_TIM14EN
-#  define TIMRCCRST_TIM14  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM14     RCC_APB1RSTR_TIM14RST
-#  define TIMCLK_TIM15     STM32_TIM15_CLKIN
-#  define TIMRCCEN_TIM15   STM32_RCC_APB1ENR
-#  define TIMEN_TIM15      RCC_APB1ENR_TIM15EN
-#  define TIMRCCRST_TIM15  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM15     RCC_APB1RSTR_TIM15RST
-#  define TIMCLK_TIM16     STM32_TIM16_CLKIN
-#  define TIMRCCEN_TIM16   STM32_RCC_APB1ENR
-#  define TIMEN_TIM16      RCC_APB1ENR_TIM16EN
-#  define TIMRCCRST_TIM16  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM16     RCC_APB1RSTR_TIM16RST
-#  define TIMCLK_TIM17     STM32_TIM17_CLKIN
-#  define TIMRCCEN_TIM17   STM32_RCC_APB1ENR
-#  define TIMEN_TIM17      RCC_APB1ENR_TIM17EN
-#  define TIMRCCRST_TIM17  STM32_RCC_APB1RSTR
-#  define TIMRST_TIM17     RCC_APB1RSTR_TIM17RST
-#endif
 
 /* Default GPIO pins state */
 
@@ -664,7 +510,7 @@ static struct stm32_pwmtimer_s g_pwm1dev =
   .trgo        = STM32_TIM1_TRGO,
 #endif
   .base        = STM32_TIM1_BASE,
-  .pclk        = TIMCLK_TIM1,
+  .pclk        = STM32_TIM1_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM1_PWM */
 
@@ -760,7 +606,7 @@ static struct stm32_pwmtimer_s g_pwm2dev =
   .trgo        = STM32_TIM2_TRGO,
 #endif
   .base        = STM32_TIM2_BASE,
-  .pclk        = TIMCLK_TIM2,
+  .pclk        = STM32_TIM2_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM2_PWM */
 
@@ -856,7 +702,7 @@ static struct stm32_pwmtimer_s g_pwm3dev =
   .trgo        = STM32_TIM3_TRGO,
 #endif
   .base        = STM32_TIM3_BASE,
-  .pclk        = TIMCLK_TIM3,
+  .pclk        = STM32_TIM3_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM3_PWM */
 
@@ -952,7 +798,7 @@ static struct stm32_pwmtimer_s g_pwm4dev =
   .trgo        = STM32_TIM4_TRGO,
 #endif
   .base        = STM32_TIM4_BASE,
-  .pclk        = TIMCLK_TIM4,
+  .pclk        = STM32_TIM4_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM4_PWM */
 
@@ -1046,7 +892,7 @@ static struct stm32_pwmtimer_s g_pwm5dev =
   .trgo        = STM32_TIM5_TRGO,
 #endif
   .base        = STM32_TIM5_BASE,
-  .pclk        = TIMCLK_TIM5,
+  .pclk        = STM32_TIM5_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM5_PWM */
 
@@ -1209,7 +1055,7 @@ static struct stm32_pwmtimer_s g_pwm8dev =
   .trgo        = STM32_TIM8_TRGO,
 #endif
   .base        = STM32_TIM8_BASE,
-  .pclk        = TIMCLK_TIM8,
+  .pclk        = STM32_TIM8_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM8_PWM */
 
@@ -1273,7 +1119,7 @@ static struct stm32_pwmtimer_s g_pwm9dev =
   .trgo        = 0,             /* TRGO not supported for TIM9 */
 #endif
   .base        = STM32_TIM9_BASE,
-  .pclk        = TIMCLK_TIM9,
+  .pclk        = STM32_TIM9_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM9_PWM */
 
@@ -1321,7 +1167,7 @@ static struct stm32_pwmtimer_s g_pwm10dev =
   .trgo        = 0,             /* TRGO not supported for TIM10 */
 #endif
   .base        = STM32_TIM10_BASE,
-  .pclk        = TIMCLK_TIM10,
+  .pclk        = STM32_TIM10_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM10_PWM */
 
@@ -1369,7 +1215,7 @@ static struct stm32_pwmtimer_s g_pwm11dev =
   .trgo        = 0,             /* TRGO not supported for TIM11 */
 #endif
   .base        = STM32_TIM11_BASE,
-  .pclk        = TIMCLK_TIM11,
+  .pclk        = STM32_TIM11_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM11_PWM */
 
@@ -1433,7 +1279,7 @@ static struct stm32_pwmtimer_s g_pwm12dev =
   .trgo        = 0,             /* TRGO not supported for TIM12 */
 #endif
   .base        = STM32_TIM12_BASE,
-  .pclk        = TIMCLK_TIM12,
+  .pclk        = STM32_TIM12_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM12_PWM */
 
@@ -1481,7 +1327,7 @@ static struct stm32_pwmtimer_s g_pwm13dev =
   .trgo        = 0,             /* TRGO not supported for TIM13 */
 #endif
   .base        = STM32_TIM13_BASE,
-  .pclk        = TIMCLK_TIM13,
+  .pclk        = STM32_TIM13_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM13_PWM */
 
@@ -1529,7 +1375,7 @@ static struct stm32_pwmtimer_s g_pwm14dev =
   .trgo        = 0,             /* TRGO not supported for TIM14 */
 #endif
   .base        = STM32_TIM14_BASE,
-  .pclk        = TIMCLK_TIM14,
+  .pclk        = STM32_TIM14_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM14_PWM */
 
@@ -1611,7 +1457,7 @@ static struct stm32_pwmtimer_s g_pwm15dev =
   .trgo        = STM32_TIM15_TRGO,
 #endif
   .base        = STM32_TIM15_BASE,
-  .pclk        = TIMCLK_TIM15,
+  .pclk        = STM32_TIM15_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM15_PWM */
 
@@ -1677,7 +1523,7 @@ static struct stm32_pwmtimer_s g_pwm16dev =
   .trgo        = 0,             /* TRGO not supported for TIM16 */
 #endif
   .base        = STM32_TIM16_BASE,
-  .pclk        = TIMCLK_TIM16,
+  .pclk        = STM32_TIM16_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM16_PWM */
 
@@ -1743,7 +1589,7 @@ static struct stm32_pwmtimer_s g_pwm17dev =
   .trgo        = 0,             /* TRGO not supported for TIM17 */
 #endif
   .base        = STM32_TIM17_BASE,
-  .pclk        = TIMCLK_TIM17,
+  .pclk        = STM32_TIM17_CLKIN,
 };
 #endif /* CONFIG_STM32_TIM17_PWM */
 
@@ -3454,8 +3300,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM1_PWM
       case 1:
         {
-          regaddr = TIMRCCEN_TIM1;
-          en_bit  = TIMEN_TIM1;
+          regaddr = STM32_RCC_TIM1_EN_REG;
+          en_bit  = STM32_RCC_TIM1_EN;
           break;
         }
 #endif
@@ -3463,8 +3309,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM2_PWM
       case 2:
         {
-          regaddr = TIMRCCEN_TIM2;
-          en_bit  = TIMEN_TIM2;
+          regaddr = STM32_RCC_TIM2_EN_REG;
+          en_bit  = STM32_RCC_TIM2_EN;
           break;
         }
 #endif
@@ -3472,8 +3318,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM3_PWM
       case 3:
         {
-          regaddr = TIMRCCEN_TIM3;
-          en_bit  = TIMEN_TIM3;
+          regaddr = STM32_RCC_TIM3_EN_REG;
+          en_bit  = STM32_RCC_TIM3_EN;
           break;
         }
 #endif
@@ -3481,8 +3327,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM4_PWM
       case 4:
         {
-          regaddr = TIMRCCEN_TIM4;
-          en_bit  = TIMEN_TIM4;
+          regaddr = STM32_RCC_TIM4_EN_REG;
+          en_bit  = STM32_RCC_TIM4_EN;
           break;
         }
 #endif
@@ -3490,8 +3336,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM5_PWM
       case 5:
         {
-          regaddr = TIMRCCEN_TIM5;
-          en_bit  = TIMEN_TIM5;
+          regaddr = STM32_RCC_TIM5_EN_REG;
+          en_bit  = STM32_RCC_TIM5_EN;
           break;
         }
 #endif
@@ -3499,8 +3345,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM8_PWM
       case 8:
         {
-          regaddr = TIMRCCEN_TIM8;
-          en_bit  = TIMEN_TIM8;
+          regaddr = STM32_RCC_TIM8_EN_REG;
+          en_bit  = STM32_RCC_TIM8_EN;
           break;
         }
 #endif
@@ -3508,8 +3354,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM9_PWM
       case 9:
         {
-          regaddr = TIMRCCEN_TIM9;
-          en_bit  = TIMEN_TIM9;
+          regaddr = STM32_RCC_TIM9_EN_REG;
+          en_bit  = STM32_RCC_TIM9_EN;
           break;
         }
 #endif
@@ -3517,8 +3363,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM10_PWM
       case 10:
         {
-          regaddr = TIMRCCEN_TIM10;
-          en_bit  = TIMEN_TIM10;
+          regaddr = STM32_RCC_TIM10_EN_REG;
+          en_bit  = STM32_RCC_TIM10_EN;
           break;
         }
 #endif
@@ -3526,8 +3372,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM11_PWM
       case 11:
         {
-          regaddr = TIMRCCEN_TIM11;
-          en_bit  = TIMEN_TIM11;
+          regaddr = STM32_RCC_TIM11_EN_REG;
+          en_bit  = STM32_RCC_TIM11_EN;
           break;
         }
 #endif
@@ -3535,8 +3381,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM12_PWM
       case 12:
         {
-          regaddr = TIMRCCEN_TIM12;
-          en_bit  = TIMEN_TIM12;
+          regaddr = STM32_RCC_TIM12_EN_REG;
+          en_bit  = STM32_RCC_TIM12_EN;
           break;
         }
 #endif
@@ -3544,8 +3390,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM13_PWM
       case 13:
         {
-          regaddr = TIMRCCEN_TIM13;
-          en_bit  = TIMEN_TIM13;
+          regaddr = STM32_RCC_TIM13_EN_REG;
+          en_bit  = STM32_RCC_TIM13_EN;
           break;
         }
 #endif
@@ -3553,8 +3399,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM14_PWM
       case 14:
         {
-          regaddr = TIMRCCEN_TIM14;
-          en_bit  = TIMEN_TIM14;
+          regaddr = STM32_RCC_TIM14_EN_REG;
+          en_bit  = STM32_RCC_TIM14_EN;
           break;
         }
 #endif
@@ -3562,8 +3408,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM15_PWM
       case 15:
         {
-          regaddr = TIMRCCEN_TIM15;
-          en_bit  = TIMEN_TIM15;
+          regaddr = STM32_RCC_TIM15_EN_REG;
+          en_bit  = STM32_RCC_TIM15_EN;
           break;
         }
 #endif
@@ -3571,8 +3417,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM16_PWM
       case 16:
         {
-          regaddr = TIMRCCEN_TIM16;
-          en_bit  = TIMEN_TIM16;
+          regaddr = STM32_RCC_TIM16_EN_REG;
+          en_bit  = STM32_RCC_TIM16_EN;
           break;
         }
 #endif
@@ -3580,8 +3426,8 @@ static int pwm_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM17_PWM
       case 17:
         {
-          regaddr = TIMRCCEN_TIM17;
-          en_bit  = TIMEN_TIM17;
+          regaddr = STM32_RCC_TIM17_EN_REG;
+          en_bit  = STM32_RCC_TIM17_EN;
           break;
         }
 #endif
