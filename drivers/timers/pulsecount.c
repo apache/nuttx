@@ -306,6 +306,17 @@ static int pulsecount_ioctl(FAR struct file *filep, int cmd,
         }
         break;
 
+      case PULSECOUNTIOC_GETSTATUS:
+        {
+          FAR struct pulsecount_status_s *status =
+            (FAR struct pulsecount_status_s *)((uintptr_t)arg);
+
+          DEBUGASSERT(status != NULL);
+
+          status->started = upper->started;
+        }
+        break;
+
       default:
         {
           DEBUGASSERT(lower->ops->ioctl != NULL);
