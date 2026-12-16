@@ -66,6 +66,8 @@ static int shmfs_munmap(FAR struct task_group_s *group,
                         FAR struct mm_map_entry_s *entry,
                         FAR void *start,
                         size_t length);
+static int shmfs_unmap_area(FAR struct task_group_s *group,
+                            FAR void *vaddr, size_t length);
 #endif
 
 /****************************************************************************
@@ -545,6 +547,7 @@ out:
 
   if (ret >= 0 && (ret = shmfs_add_map(entry, filep->f_inode)) < 0)
     {
+      shmfs_unmap_area(nxsched_self()->group, entry->vaddr, entry->length);
       atomic_sub(&object->nmaps, 1);
     }
 
