@@ -54,6 +54,25 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_basetime_lock);
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: clock_realtime2nsec
+ *
+ * Description:
+ *   Convert an absolute time on the given clock to an absolute expiration
+ *   time in nanoseconds, clamped to the current time.
+ *
+ * Input Parameters:
+ *   clockid  - The clock the absolute time belongs to.
+ *   abstime  - The absolute time.
+ *
+ * Returned Value:
+ *   The absolute expiration time in nanoseconds.
+ *
+ ****************************************************************************/
+
+uint64_t clock_realtime2nsec(clockid_t clockid,
+                             FAR const struct timespec *abstime);
+
+/****************************************************************************
  * Name: clock_basetime
  *
  * Description:

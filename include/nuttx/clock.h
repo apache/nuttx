@@ -552,28 +552,6 @@ bool clock_timespec_iszero(FAR const struct timespec *ts)
   while (0)
 
 /****************************************************************************
- * Name: clock_realtime2absticks
- *
- * Description:
- *   Convert real time to monotonic ticks.
- *
- * Input Parameters:
- *   mono - Return the converted time here.
- *   abstime - Convert this absolute time to ticks
- *
- * Returned Value:
- *   OK (0) on success; a negated errno value on failure.
- *
- * Assumptions:
- *   Interrupts should be disabled so that the time is not changing during
- *   the calculation
- *
- ****************************************************************************/
-
-int clock_realtime2abstime(FAR const struct timespec *reltime,
-                           FAR struct timespec *ts);
-
-/****************************************************************************
  * Name: clock_compare
  *
  * Description:
