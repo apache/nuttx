@@ -137,9 +137,9 @@ The following types is used to pass parameters to/from signal handlers:
 
   typedef struct siginfo
   {
-   uint8_t      si_signo;
-   uint8_t      si_code;
-   uint8_t      si_errno;
+   int          si_signo;
+   int          si_code;
+   int          si_errno;
    union sigval si_value;
   #ifdef CONFIG_SCHED_HAVE_PARENT
    pid_t        si_pid;
@@ -147,7 +147,15 @@ The following types is used to pass parameters to/from signal handlers:
    int          si_status;
   #endif
    void        *si_user;
+   long         si_band;
   } siginfo_t;
+
+``si_errno`` is 0, or an error number that is associated with the signal.
+The signals of ``kill()``, ``raise()``, ``sigqueue()`` and timers have 0.
+
+``si_band`` is the band event (the poll events, ``POLLIN`` ...) of a
+``SIGPOLL`` signal of signal-driven I/O. NuttX has no signal-driven I/O, so it
+is 0 for every signal.
 
 ``si_pid`` and ``si_uid`` are the process ID and the real user ID of the
 sender. For ``SIGCHLD`` and ``waitid()``, they are those of the child.
