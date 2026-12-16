@@ -102,10 +102,10 @@ menuconfig MM_KFENCE
 	depends on FRAME_POINTER
 	---help---
 		Check a tail canary at free, resize and quarantine eviction.
-		Retain small freed blocks and recent free records.  A table holds
-		1024 records.  The quarantine can retain up to 512 KiB of
-		payload in addition to the static tables.  See the memory
-		manager documentation for the coverage and memory costs.
+		Retain small freed blocks and recent free records.  The table
+		holds 1024 records by default.  The quarantine retains up to
+		512 KiB of payload in addition to the static tables.  See the
+		memory manager documentation for coverage and memory costs.
 		Keep frame pointers for allocation traces. On x86-64 the
 		walk stops at the current task's stack limits. An allocation
 		failure may evict blocks early and shorten the check window.
@@ -121,10 +121,33 @@ config MM_KFENCE_SAMPLE_N
 		of each block number selects the position.  Increasing this
 		value reduces coverage without reducing static table sizes.
 
-config MM_KFENCE_FP_SLOTS
-	int "Payload fingerprint slots"
+config MM_KFENCE_MAX_TRACK
+	int "Heap tracking records"
+	range 256 1024
+	default 1024
+	---help---
+		Live allocations and retained release records share this table.
+		A smaller table also reduces the growth snapshot capacity.
+		Check dropped in kfence stats when choosing a capacity.
+
+config MM_KFENCE_HASH_BUCKETS
+	int
+	default 512 if MM_KFENCE_MAX_TRACK <= 256
+	default 1024 if MM_KFENCE_MAX_TRACK <= 512
+	default 2048
+
+config MM_KFENCE_QUARANTINE_MAX
+	int "Maximum quarantined blocks"
 	range 1 32
 	default 32
+	---help---
+		The FIFO evicts the oldest block when the count or payload
+		limit would be exceeded.  A shorter FIFO allows earlier reuse.
+
+config MM_KFENCE_FP_SLOTS
+	int "Payload fingerprint slots"
+	range 1 MM_KFENCE_QUARANTINE_MAX
+	default MM_KFENCE_QUARANTINE_MAX
 	---help---
 		Reserve one fingerprint per quarantined block by default.
 		With fewer slots, a block admitted when the pool is full

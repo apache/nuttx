@@ -47,8 +47,8 @@
 
 #define MM_KFENCE_CANARY_SIZE       16
 #define MM_KFENCE_CANARY_BYTE       0xa5
-#define MM_KFENCE_HASH_BUCKETS      2048
-#define MM_KFENCE_QUARANTINE_MAX    32
+#define MM_KFENCE_HASH_BUCKETS      CONFIG_MM_KFENCE_HASH_BUCKETS
+#define MM_KFENCE_QUARANTINE_MAX    CONFIG_MM_KFENCE_QUARANTINE_MAX
 #define MM_KFENCE_FP_BYTES          128
 #define MM_KFENCE_FP_SLOTS          CONFIG_MM_KFENCE_FP_SLOTS
 #define MM_KFENCE_OBJECTS_MAX       64
@@ -59,8 +59,13 @@
 #define MM_KFENCE_REPORT_UAF        MM_KFENCE_RPT_UAF
 #define MM_KFENCE_REPORT_DOUBLEFREE MM_KFENCE_RPT_DOUBLEFREE
 
-#if MM_KFENCE_FP_SLOTS < 1 || MM_KFENCE_FP_SLOTS > 32
-#  error "Fingerprint pool requires 1..32 slots"
+#if (MM_KFENCE_HASH_BUCKETS & (MM_KFENCE_HASH_BUCKETS - 1)) != 0 || \
+    MM_KFENCE_HASH_BUCKETS < 2 * MM_KFENCE_MAX_TRACK
+#  error "Hash size must be a power of two and at least twice the table size"
+#endif
+
+#if MM_KFENCE_FP_SLOTS < 1 || MM_KFENCE_FP_SLOTS > MM_KFENCE_QUARANTINE_MAX
+#  error "Fingerprint slots must fit in the quarantine"
 #endif
 
 /****************************************************************************
@@ -1817,9 +1822,10 @@ void mm_kfence_stats(void)
   syslog(LOG_ERR,
          "KFENCE quarantine: count_evicted=%u bytes_evicted=%u "
          "oom_drained=%u bypass_large=%u qcount=%d qbytes=%zu "
-         "bypass_budget=%u\n",
+         "bypass_budget=%u limit=%d buckets=%d\n",
          count_evicted, budget_evicted, oom_drained, bypass_large,
-         qcount, qbytes, bypass_budget);
+         qcount, qbytes, bypass_budget, MM_KFENCE_QUARANTINE_MAX,
+         MM_KFENCE_HASH_BUCKETS);
   syslog(LOG_ERR,
          "KFENCE sample: n=%d tick=%u sampled_out=%u phase=block-hash\n",
          CONFIG_MM_KFENCE_SAMPLE_N, tick, sampled_out);
