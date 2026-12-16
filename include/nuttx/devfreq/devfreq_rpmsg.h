@@ -1,6 +1,8 @@
 /****************************************************************************
  * include/nuttx/devfreq/devfreq_rpmsg.h
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -32,13 +34,9 @@
  * Public Function Prototypes
  ****************************************************************************/
 
-#undef EXTERN
-#if defined(__cplusplus)
-#define EXTERN extern "C"
+#ifdef __cplusplus
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 /****************************************************************************
@@ -132,8 +130,7 @@ int devfreq_rpmsg_server_init(void);
 
 int devfreq_rpmsg_init(void);
 
-#undef EXTERN
-#if defined(__cplusplus)
+#ifdef __cplusplus
 }
 #endif
 
