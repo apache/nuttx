@@ -31,6 +31,8 @@
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
 
+#include "inode/inode.h"
+
 #include <errno.h>
 
 /****************************************************************************
@@ -50,6 +52,17 @@
 int file_syncfs(FAR struct file *filep)
 {
   FAR struct inode *inode = filep->f_inode;
+
+  /* A directory that open() opened has a stand-in inode: use the inode
+   * where the directory starts.
+   */
+
+  if (dir_isdirectory(filep))
+    {
+      FAR struct fs_dirent_s *dir = filep->f_priv;
+
+      inode = dir->fd_root;
+    }
 
   if (inode != NULL)
     {
