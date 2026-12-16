@@ -35,6 +35,7 @@
 #include <limits.h>
 #include <sched.h>
 #include <signal.h>
+#include <stdint.h>
 #include <errno.h>
 
 /****************************************************************************
@@ -251,7 +252,24 @@ long sysconf(int name)
         return _POSIX2_BC_STRING_MAX;
 
       case _SC_CHILD_MAX:
-        return CHILD_MAX;
+        {
+          struct rlimit rlim;
+
+          /* The RLIMIT_NPROC soft limit of the process.  -1 if there is
+           * no limit.
+           */
+
+          if (getrlimit(RLIMIT_NPROC, &rlim) == 0 &&
+              rlim.rlim_cur != RLIM_INFINITY)
+            {
+              /* rlim_t can be narrower than long.  Compare in uintmax_t. */
+
+              return (uintmax_t)rlim.rlim_cur > LONG_MAX ?
+                     LONG_MAX : rlim.rlim_cur;
+            }
+
+          return -1;
+        }
 
       case _SC_CLK_TCK:
         return CLK_TCK;

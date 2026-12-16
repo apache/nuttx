@@ -136,7 +136,9 @@
 #  define ARG_MAX                               _POSIX_ARG_MAX
 #endif
 
-#define CHILD_MAX                               _POSIX_CHILD_MAX
+/* CHILD_MAX is not defined: the limit is the RLIMIT_NPROC soft limit of
+ * the process, which setrlimit() can change.  Use sysconf(_SC_CHILD_MAX).
+ */
 
 #ifdef CONFIG_LINE_MAX
 #  define LINE_MAX                              CONFIG_LINE_MAX
