@@ -128,7 +128,7 @@ endif
 
 ifeq ($(CONFIG_STM32_PWM),y)
 ifneq ($(filter y,$(CONFIG_ARCH_CHIP_STM32F7) $(CONFIG_ARCH_CHIP_STM32H7) \
-                 $(CONFIG_ARCH_CHIP_STM32H5)),)
+                 $(CONFIG_ARCH_CHIP_STM32H5) $(CONFIG_ARCH_CHIP_STM32L4)),)
 CHIP_CSRCS += stm32_pwm_m3m4_v1v2v3.c
 endif
 endif

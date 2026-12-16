@@ -557,7 +557,7 @@ USART/LPUART  v3            arch/arm/src/stm32l4/stm32l4_serial.c
 USB           OTG FS        arch/arm/src/stm32l4/stm32l4_otgfsdev.c  
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
-PWM           n/a           arch/arm/src/stm32l4/stm32l4_pwm.c       
+PWM           n/a           arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
 QENCODER      n/a           arch/arm/src/common/stm32/stm32_qencoder.c  
 USB host      n/a           arch/arm/src/stm32l4/stm32l4_otgfshost.c 
 ============  ============  ============================================
