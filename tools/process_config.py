@@ -47,14 +47,14 @@ def parse_config_line(line):
         return None, None
 
     # Handle "# CONFIG_XXX is not set" format
-    if line.startswith("# ") and line.endswith(" is not set"):
-        config_name = line.split()[1]
-        return config_name, "n"
+    disabled = re.fullmatch(r"# (CONFIG_\w+) is not set", line)
+    if disabled:
+        return disabled.group(1), "n"
 
     # Handle "CONFIG_XXX=value" format
-    if "=" in line:
-        key, value = line.split("=", 1)
-        return key, value
+    assignment = re.fullmatch(r"(CONFIG_\w+)=(.*)", line)
+    if assignment:
+        return assignment.group(1), assignment.group(2)
 
     return None, None
 
