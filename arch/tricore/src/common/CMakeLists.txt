@@ -59,6 +59,10 @@ if(CONFIG_BUILD_PROTECTED OR CONFIG_BUILD_KERNEL)
   endif()
 endif()
 
+if(CONFIG_TRICORE_TOOLCHAIN_LLVM)
+  list(APPEND SRCS tricore_llvm.c)
+endif()
+
 if(CONFIG_SCHED_BACKTRACE)
   list(APPEND SRCS tricore_backtrace.c)
 endif()
