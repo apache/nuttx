@@ -65,28 +65,38 @@
                                                  * IN: None
                                                  * OUT: Number of samples
                                                  * waiting to be read */
-#define ANIOC_DAC_DMABUFF_INIT  _ANIOC(0x0007)  /* Copy full buffer to DAC DMA
-                                                 * IN: uint16_t * (buffer to copy)
-                                                 * Caller must provide buffer of
-                                                 * CONFIG_STM32_DACxCHy_DMA_BUFFER_SIZE
-                                                 * OUT: None */
-#define ANIOC_DAC_DMA_START     _ANIOC(0x0008)  /* Start DAC DMA transfer
-                                                 * IN: struct dac_dma_start_s *
-                                                 * OUT: None */
-#define ANIOC_DAC_DMA_STOP      _ANIOC(0x0009)  /* Stop DAC DMA transfer
-                                                 * IN: None
-                                                 * OUT: None */
-#define ANIOC_DAC_DMA_GET_EVENT _ANIOC(0x000a)  /* Wait for half-transfer DMA event
-                                                 * IN: None
-                                                 * OUT: struct dac_dma_event_s * */
-#define ANIOC_DAC_DMAHBUF_WRITE _ANIOC(0x000b)  /* Write half-buffer to DMA
-                                                 * IN: struct dac_dma_event_s *
-                                                 * OUT: None */
-#define ANIOC_DAC_INFO          _ANIOC(0x000c)  /* Get DAC info
-                                                 * IN: None
-                                                 * OUT: struct dac_info_s * */
+#define ANIOC_DAC_DMABUFF_INIT  _ANIOCW(0x0007, uint16_t)
+#define ANIOC_DAC_DMA_START     _ANIOCW(0x0008, struct dac_dma_start_s)
+#define ANIOC_DAC_DMA_STOP      _ANIOC(0x0009)
+#define ANIOC_DAC_DMA_GET_EVENT _ANIOCR(0x000a, struct dac_dma_event_s)
+#define ANIOC_DAC_DMAHBUF_WRITE _ANIOCW(0x000b, struct dac_dma_event_s)
+#define ANIOC_DAC_INFO          _ANIOCR(0x000c, struct dac_info_s)
 
-/* COMP */
+/* ANIOC_DAC_DMABUFF_INIT: Copy full buffer to DAC DMA
+ * IN: uint16_t * (buffer to copy)
+ * Caller must provide buffer of CONFIG_STM32_DACxCHy_DMA_BUFFER_SIZE
+ * OUT: None
+ *
+ * ANIOC_DAC_DMA_START: Start DAC DMA transfer
+ * IN: struct dac_dma_start_s *
+ * OUT: None
+ *
+ * ANIOC_DAC_DMA_STOP: Stop DAC DMA transfer
+ * IN: None
+ * OUT: None
+ *
+ * ANIOC_DAC_DMA_GET_EVENT: Wait for half-transfer DMA event
+ * IN: None
+ * OUT: struct dac_dma_event_s *
+ *
+ * ANIOC_DAC_DMAHBUF_WRITE: Write half-buffer to DMA
+ * IN: struct dac_dma_event_s *
+ * OUT: None
+ *
+ * ANIOC_DAC_INFO: Get DAC info
+ * IN: None
+ * OUT: struct dac_info_s *
+ */
 
 #define ANIOC_COMP_ENABLE       _ANIOC(0x000d)  /* Enable comparator
                                                  * IN: None
