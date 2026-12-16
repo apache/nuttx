@@ -50,6 +50,21 @@ Example::
   nsh> cat /proc/2/cmdline
   <pthread> 0x527420
 
+Open file descriptors
+=====================
+
+``/proc/<pid>/fd`` (also ``/proc/self/fd``) is a directory with one entry
+for each open file descriptor of the task group of ``<pid>``.  The name of
+an entry is the descriptor number.  ``readdir()`` reads the descriptor table
+at each call, so a program can list its own descriptors, for example to close
+all descriptors above a number (``closefrom()``).  The descriptor of the
+listing itself is in the list.
+
+Each entry has the type of a symbolic link.  ``stat()`` of an entry gives
+``S_IFLNK`` and the access mode of the descriptor for the owner: ``r-x``
+for ``O_RDONLY``, ``-wx`` for ``O_WRONLY`` and ``rwx`` for ``O_RDWR``.  An
+entry of a descriptor that is not open gives ``ENOENT``.
+
 Process user and group
 ======================
 
