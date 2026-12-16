@@ -26,6 +26,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/board.h>
+#include <nuttx/percpu.h>
 #include <arch/board/board.h>
 
 #include "arm_internal.h"
@@ -36,7 +37,7 @@
 
 /* Keep one IRQ flag per CPU, including secondary CPUs in BMP builds. */
 
-volatile bool g_interrupt_context[CONFIG_NCPUS];
+DEFINE_PER_CPU_BSS(volatile bool, g_interrupt_context);
 
 /****************************************************************************
  * Public Functions

@@ -33,6 +33,7 @@
 
 #ifndef __ASSEMBLY__
 #  include <stdint.h>
+#  include <nuttx/percpu.h>
 #endif
 
 /****************************************************************************
@@ -176,7 +177,7 @@ struct xcptcontext
 
 /* g_interrupt_context store irq status */
 
-extern volatile bool g_interrupt_context[CONFIG_NCPUS];
+DECLARE_PER_CPU(volatile bool, g_interrupt_context);
 
 /****************************************************************************
  * Inline functions
@@ -287,22 +288,20 @@ static inline_function bool up_interrupt_context(void)
 {
 #ifdef CONFIG_SMP
   irqstate_t flags = up_irq_save();
-  bool ret = g_interrupt_context[up_cpu_index()];
-  up_irq_restore(flags);
-  return ret;
-#else
-  return g_interrupt_context[0];
 #endif
+  bool ret = this_cpu_var(g_interrupt_context);
+
+#ifdef CONFIG_SMP
+  up_irq_restore(flags);
+#endif
+
+  return ret;
 }
 
 noinstrument_function
 static inline_function void up_set_interrupt_context(bool flag)
 {
-#ifdef CONFIG_ARCH_HAVE_MULTICPU
-  g_interrupt_context[up_cpu_index()] = flag;
-#else
-  g_interrupt_context[0] = flag;
-#endif
+  this_cpu_var(g_interrupt_context) = flag;
 }
 
 #define up_switch_context(tcb, rtcb)                        \
