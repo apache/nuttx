@@ -67,7 +67,7 @@ existing object keeps its sampling decision across address changes.
 For tracked blocks, ``mm_malloc_size()`` returns the requested size to
 keep the canary outside the reported capacity.
 
-The tracking table has 1024 slots.  A separate pool holds fingerprints
+The tracking table defaults to 1024 slots.  A separate pool holds fingerprints
 for up to 32 quarantined objects.  A full FIFO returns the oldest
 object's slot before taking the new snapshot.  If no slot is available,
 the object stays in the FIFO with only its canary checked at eviction.
@@ -78,6 +78,36 @@ uses one address and one byte for the report class.  Increasing N
 reduces tracking frequency but leaves the static tables in place.
 Check the link map and available heap before enabling KFENCE on a
 memory-constrained board.
+
+Sizing the tables
+-----------------
+
+Use the generated ``.config`` to verify the effective settings.  The
+following names omit the common ``CONFIG_MM_KFENCE_`` prefix.
+
+=========================  =======  =======  ==========================
+Setting                    Default  Small    Effect
+=========================  =======  =======  ==========================
+MAX_TRACK                     1024      256  Live and retained records
+HASH_BUCKETS                  2048      512  Derived index size
+QUARANTINE_MAX                  32        8  Retained block limit
+FP_SLOTS                        32        8  Payload fingerprints
+QUARANTINE_BUDGET_BYTES     524288   524288  Separate payload ceiling
+=========================  =======  =======  ==========================
+
+Select 256 to 1024 records.  Kconfig derives 512, 1024 or 2048 hash
+buckets for up to 256, 512 or 1024 records, respectively.  This keeps
+the mask valid and reserves at least two buckets per record.  The FIFO
+holds 1 to 32 blocks.  Fingerprint slots default to the FIFO limit and
+cannot exceed it.  Check ``limit``, ``buckets``, ``dropped`` and
+``fallback`` in ``kfence stats`` under a representative workload.
+
+Measure both profiles with growth tracking on and off.  Keep the same
+toolchain, optimization, frame pointers and test command.  Compare
+``size nuttx`` and ``nm -S --size-sort nuttx`` for each build.  Static
+tables are part of BSS.  Delayed reuse and benchmark buffers consume
+heap space separately.  With eight blocks of up to 16 KiB each the
+count limit caps retained payload at 128 KiB even with a larger budget.
 
 Running the tests
 -----------------
@@ -114,11 +144,33 @@ occupancy.  ``fallback`` counts admissions without a fingerprint,
 evictions checked by canary alone.  ``repairs`` counts corrections
 to the ownership links.
 
+Running the test suite
+----------------------
+
+Use the default capacities, budget, score settings and full sampling.
+Enable growth scans and pthreads.  Start with no active scan session.
+On a fresh simulator run the following commands.
+
+.. code-block:: text
+
+   nsh> kfence all
+   nsh> echo $?
+   nsh> ostest
+   nsh> echo $?
+
+Expect ``mode=full pass=24/24 verdict=PASS``.  Inspect the separate
+``leak-bench`` INFO line and its return code.  It contributes no point
+to that total.  Check the OS test independently.  The suite restores
+the scan log setting but changes counters and heap history.  Restart
+before measuring latency.  For a shorter run use ``kfence all quick``
+on a fresh image.  Its six checks cover legal operations, injection,
+the growth demo, calibration, allocation retry and report fields.
+
 Checking pressure and sampling
 ------------------------------
 
 With full tracking, run ``kfence pressure`` on a dedicated test image.
-The test holds 1400 allocations across 1024 tracking slots.  Expect
+The test holds 1400 allocations across 1024 slots by default.  Expect
 missed registrations, intact data and no unexpected reports.  A second
 phase checks 20000 allocation and release pairs for address reuse.
 Check the change in ``dropped`` within this test.
@@ -202,7 +254,7 @@ Check the command status as well as the summary.
 Quarantine limits and allocation retries
 ----------------------------------------
 
-The FIFO has a count limit of 32 and a default byte budget of
+The FIFO has a default count limit of 32 and a default byte budget of
 512 KiB.  The default budget equals 32 times the largest eligible
 request (16 KiB).  It excludes allocator headers, padding, canaries
 and the separate fingerprint pool.  Lowering
@@ -242,7 +294,7 @@ never enter the FIFO are counted separately when their size exceeds
 budget (``bypass_budget``).
 
 Run ``kfence oom`` on an isolated test image with full tracking and
-the default budget.  It retains 32 blocks of 16 KiB and needs at
+the default limits.  It retains 32 blocks of 16 KiB and needs at
 least a 1 MiB free chunk afterwards.  The test reserves most of that
 chunk and checks that the largest free chunk is smaller than 384 KiB.
 A passing 384 KiB request requires a positive drain count, exactly
@@ -451,6 +503,19 @@ respectively.  Stack layout depends on the architecture and compiler.
 Inlining, missing frames or a hash collision may merge unrelated sites.
 Verify the addresses again after changing build options.
 
+For a warning, also resolve each nonzero PC in ``rep_alloc_bt`` with
+the same unstripped ELF.  Keep its digest with the log.  For example,
+set ``site`` and ``frame`` from one warning and run:
+
+.. code-block:: console
+
+   $ sha256sum ./nuttx
+   $ addr2line -f -e ./nuttx "$site" "$frame"
+
+Check both the function and the source line.  A representative object
+gives one example from the group.  Changing optimization or linking
+another image can move every address.
+
 Checking task exit
 ------------------
 
@@ -576,6 +641,23 @@ failures, and one additional report of each type.  Compare ``dropped``
 and ``rebuilt`` before and after the test.  A passing run exercises
 task interleaving on one CPU.  It does not test SMP.
 
+Measuring allocation latency
+----------------------------
+
+Run ``kfence latency`` separately on an idle simulator.  After 2000
+warmup iterations the command measures 10000 clock pairs, 10000
+allocations of 64 bytes and their frees.  It reports the integer mean,
+p50, p99 and maximum in nanoseconds.  The percentiles use zero-based
+indices 5000 and 9900 in each sorted set.  Clock readings are included
+in the timings.  The clock pair is a reference and is never subtracted.
+
+The workload holds all blocks before freeing any.  It can exhaust the
+record table even at N equal to one.  Quote ``tracked_delta``,
+``dropped_delta`` and ``alloc_fails`` with the timing results.  A
+successful allocation can lack a record.  The distribution mixes these
+paths and includes host scheduling delays.  A pass checks completion
+and allocation success, without a latency limit.
+
 Measuring scan time
 -------------------
 
@@ -585,7 +667,7 @@ blocks (128640 bytes of payload), their pointers and heap overhead.
 This command enables verbose output and restores summary mode when done.
 
 * Check five empty scans for zero groups and zero scored objects.
-  Each scan still visits all 1024 tracking entries.
+  Each scan still visits the entire table (1024 entries by default).
 * Check five populated scans for 128 groups and 768 scored objects.
   Each of the 128 distinct allocation sites contributes six blocks.
   Reject the measurement if the observed counts differ from the labels.
@@ -640,6 +722,12 @@ warning count and the exit status of the simulator.
    * - Growth demos and ``leak-calib``
      - Expected warning totals and test conditions met
      - Unexpected result or incomplete run
+   * - ``all`` and ``all quick``
+     - Counted checks passed and logging restored
+     - Unsupported setup, active session or failed check
+   * - ``latency``
+     - Timings collected and allocations succeeded
+     - Invalid clock interval or allocation failure
    * - Other tests, ``leak-bench`` and ``leak-offbench``
      - Test passed or benchmark completed
      - Failure or required coverage unavailable

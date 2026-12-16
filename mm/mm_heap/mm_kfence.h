@@ -45,7 +45,7 @@
 #  define MM_KFENCE_CALLER() NULL
 #endif
 
-#define MM_KFENCE_MAX_TRACK         1024
+#define MM_KFENCE_MAX_TRACK         CONFIG_MM_KFENCE_MAX_TRACK
 #define MM_KFENCE_COMM_LEN          16
 #define MM_KFENCE_BT_DEPTH          8
 #define MM_KFENCE_QUARANTINE_MAXSIZE 16384
