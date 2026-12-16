@@ -664,7 +664,7 @@ USB           FS            arch/arm/src/stm32h5/stm32_usbfs.c
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
 LPTIM         v2            arch/arm/src/common/stm32/stm32_lptim.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
-PWM           n/a           arch/arm/src/stm32h5/stm32_pwm.c       
+PWM           n/a           arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
 RNG           v1            arch/arm/src/common/stm32/stm32_rng_v1.c
 USB host      n/a           arch/arm/src/stm32h5/stm32_usbdrdhost.c
 ============  ============  ============================================
