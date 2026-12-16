@@ -4110,8 +4110,8 @@ static void adc_llops_dumpregs(struct at32_adc_dev_s *dev)
  *
  ****************************************************************************/
 
-static int adc_llops_multicfg(struct at32_adc_dev_s *dev, uint8_t mode)
 #if defined(HAVE_IP_ADC_V2)
+static int adc_llops_multicfg(struct at32_adc_dev_s *dev, uint8_t mode)
 {
   struct at32_dev_s *priv    = (struct at32_dev_s *)dev;
   int                 ret     = OK;
@@ -4164,6 +4164,7 @@ errout:
   return ret;
 }
 #elif defined(HAVE_IP_ADC_V1) && !defined(HAVE_BASIC_ADC)
+static int adc_llops_multicfg(struct at32_adc_dev_s *dev, uint8_t mode)
 {
   struct at32_dev_s *priv    = (struct at32_dev_s *)dev;
   int                 ret     = OK;
@@ -4238,6 +4239,7 @@ errout:
   return ret;
 }
 #else  /* ADV IPv1 BASIC */
+static int adc_llops_multicfg(struct at32_adc_dev_s *dev, uint8_t mode)
 {
   if (mode != ADC_MULTIMODE_INDEP)
     {
