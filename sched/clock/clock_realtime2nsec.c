@@ -1,5 +1,5 @@
 /****************************************************************************
- * sched/clock/clock_realtime2abstime.c
+ * sched/clock/clock_realtime2nsec.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -27,8 +27,10 @@
 #include <nuttx/config.h>
 
 #include <time.h>
-#include <errno.h>
-#include <nuttx/debug.h>
+
+#include <nuttx/clock.h>
+#include <nuttx/hrtimer.h>
+
 #include "clock/clock.h"
 
 /****************************************************************************
@@ -36,37 +38,42 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: clock_realtime2abstime
+ * Name: clock_realtime2nsec
  *
  * Description:
- *   Convert real time to monotonic ticks.
- *
- * Input Parameters:
- *   mono - Return the converted time here.
- *   abstime - Convert this absolute time to ticks
- *
- * Returned Value:
- *   OK (0) on success; a negated errno value on failure.
- *
- * Assumptions:
- *   Interrupts should be disabled so that the time is not changing during
- *   the calculation
+ *   Convert an absolute time on the given clock to an absolute expiration
+ *   time in nanoseconds, clamped to the current time.
  *
  ****************************************************************************/
 
-int clock_realtime2abstime(FAR const struct timespec *realtime,
-                           FAR struct timespec *ts)
+uint64_t clock_realtime2nsec(clockid_t clockid,
+                             FAR const struct timespec *abstime)
 {
+  uint64_t now = clock_systime_nsec();
+  uint64_t expected;
+
+  if (clockid == CLOCK_REALTIME)
+    {
 #ifdef CONFIG_CLOCK_TIMEKEEPING
-  struct timespec now;
+      struct timespec rt;
 
-  nxclock_gettime(CLOCK_REALTIME, &now);
-  clock_timespec_subtract(realtime, &now, ts);
-
-  clock_systime_timespec(&now);
-  clock_timespec_add(ts, &now, ts);
+      nxclock_gettime(CLOCK_REALTIME, &rt);
+      clock_timespec_subtract(abstime, &rt, &rt);
+      expected = clock_time2nsec(&rt) + now;
 #else
-  clock_timespec_subtract(realtime, &g_basetime, ts);
+      struct timespec ts;
+
+      clock_timespec_subtract(abstime, &g_basetime, &ts);
+      expected = clock_time2nsec(&ts);
+      expected = HRTIMER_TIME_BEFORE(now, expected) ? expected : now;
 #endif
-  return OK;
+    }
+  else
+    {
+      DEBUGASSERT(abstime->tv_sec >= 0);
+      expected = clock_time2nsec(abstime);
+      expected = HRTIMER_TIME_BEFORE(now, expected) ? expected : now;
+    }
+
+  return expected;
 }

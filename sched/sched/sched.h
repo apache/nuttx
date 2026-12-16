@@ -745,25 +745,7 @@ uint64_t tcb_timer_start_abstime(FAR struct tcb_s *tcb, clockid_t clockid,
                                  FAR const struct timespec *abstime,
                                  hrtimer_entry_t func)
 {
-  uint64_t now = clock_systime_nsec();
-  uint64_t expected;
-
-  if (clockid == CLOCK_REALTIME)
-    {
-      struct timespec ts;
-
-      clock_realtime2abstime(abstime, &ts);
-      expected = clock_time2nsec(&ts);
-    }
-  else
-    {
-      DEBUGASSERT(abstime->tv_sec >= 0 &&
-                  (uint64_t)abstime->tv_sec <=
-                  HRTIMER_MAX_DELAY / NSEC_PER_SEC - 1u);
-      expected = clock_time2nsec(abstime);
-    }
-
-  expected = HRTIMER_TIME_BEFORE(now, expected) ? expected : now;
+  uint64_t expected = clock_realtime2nsec(clockid, abstime);
 
   hrtimer_start(&tcb->waittimer, func, expected, HRTIMER_MODE_ABS);
   return expected;
