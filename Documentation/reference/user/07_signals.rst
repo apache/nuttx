@@ -263,7 +263,8 @@ provided by NuttX:
     -  ``sa_u.sa_sigaction``. An alternative form for the signal catching
        function.
     -  ``sa_mask``. Additional set of signals to be blocked during execution
-       of the signal-catching function.
+       of the signal-catching function. ``SIGKILL`` and ``SIGSTOP`` are
+       removed from it, and a query of the action does not show them.
     -  ``sa_flags``: Special flags to affect behavior of a signal.
 
   If the argument act is not NULL, it points to a structure specifying the
@@ -358,6 +359,11 @@ provided by NuttX:
   returns.
 
   If sigprocmask() fails, the signal mask of the task is not changed.
+
+  ``SIGKILL`` and ``SIGSTOP`` cannot be blocked: they are removed from the
+  new mask without an error. This is also true for the temporary mask of
+  sigsuspend(), pselect() and ppoll() and for the mask of a
+  signal-catching function.
 
   :param how: How the signal mask will be changed.
     - ``SIG_BLOCK`` The resulting set is the union of the current set and the signal set pointed to by the ``set`` input parameter.
