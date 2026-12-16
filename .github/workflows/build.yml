@@ -30,16 +30,23 @@ on:
     branches:
       - "releases/*"
     tags:
+  # Merge queue runs the full matrix on the merged result. Enable the queue
+  # in the repository settings; .asf.yaml cannot configure it.
+  merge_group:
 
 # pull-requests read: Fetch-Source re-reads the PR description so that a
 # manual re-run picks up Depends-On lines edited after the run was created.
+# checks read: the Arch workflow reads the informational fork check when a
+# maintainer gates reduced CI on it.
 permissions:
   contents: read
   pull-requests: read
+  checks: read
 
 concurrency:
   group: build-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Never cancel a merge queue run: it validates the merged result.
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
 
 jobs:
   # Fetch the source from nuttx and nuttx-apps repos
@@ -61,6 +68,9 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MERGE_GROUP_BASE_REF: ${{ github.event.merge_group.base_ref }}
           REPORT_PATH: depends-on-report/result.json
         run: |
           . .github/scripts/gh_api_retry.sh
@@ -68,11 +78,21 @@ jobs:
           OS_REF=""
           APPS_REF=""
 
+          # A merge queue run has no pull_request payload. Resolve the PR
+          # number and base branch from the merge group ref so Depends-On is
+          # applied to the merged result too.
+          BASE_BRANCH="$GITHUB_BASE_REF"
+          DEP_PR_NUMBER="$PR_NUMBER"
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            BASE_BRANCH="${MERGE_GROUP_BASE_REF#refs/heads/}"
+            DEP_PR_NUMBER=$(echo "$MERGE_GROUP_HEAD_REF" | sed -n 's#.*/pr-\([0-9][0-9]*\)-.*#\1#p')
+          fi
+
           # The event payload keeps the PR description from when the run was
           # created; re-read it so a manual re-run picks up an edited
           # Depends-On line. Keep the payload copy if the API call fails.
-          if [ -n "${PR_NUMBER:-}" ]; then
-            if LIVE_BODY="$(gh_api_retry "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.body // ""')"; then
+          if [ -n "${DEP_PR_NUMBER:-}" ]; then
+            if LIVE_BODY="$(gh_api_retry "repos/${GITHUB_REPOSITORY}/pulls/${DEP_PR_NUMBER}" --jq '.body // ""')"; then
               PR_BODY="$LIVE_BODY"
             else
               echo "::warning::Could not re-read the PR description; using the copy from the event payload."
@@ -122,7 +142,7 @@ jobs:
           fi
 
           # Release and backport PRs ignore dependencies.
-          if [ -n "$PR_BODY" ] && [ "$GITHUB_BASE_REF" = "master" ]; then
+          if [ -n "$PR_BODY" ] && [ "$BASE_BRANCH" = "master" ]; then
             python3 .github/scripts/depends_on.py --github-output
           fi
 
@@ -317,6 +337,11 @@ jobs:
     needs: Fetch-Source
     with:
       os: Linux
+      # A maintainer can reduce upstream work with the CI: fork label once
+      # the fork check is green. Set NUTTX_FORK_CI_REDUCE=true only after
+      # the merge queue validates master, then external PRs are reduced by
+      # default. CI: full always restores the full matrix.
+      reduce-default: ${{ vars.NUTTX_FORK_CI_REDUCE == 'true' && '1' || '0' }}
       boards: |
         [
           "arm-imx", "risc-v-01", "sim-01", "xtensa-01", "arm64-01", "x86_64-01", "tricore-01", "rh850-01", "other",
