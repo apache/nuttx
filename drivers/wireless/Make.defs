@@ -65,6 +65,12 @@ ifeq ($(CONFIG_WL_NRF24L01),y)
 CSRCS += nrf24l01.c
 endif
 
+# Include the esp-hosted-mcu co-processor support
+
+ifeq ($(CONFIG_WL_ESP_HOSTED),y)
+include wireless/esp_hosted/Make.defs
+endif
+
 # Include wireless devices build support
 
 DEPPATH += --dep-path wireless

@@ -88,6 +88,10 @@ if(CONFIG_ARCH_BOARD_COMMON)
     list(APPEND SRCS esp_board_mpu60x0.c)
   endif()
 
+  if(CONFIG_WL_ESP_HOSTED_SPI)
+    list(APPEND SRCS esp_board_esp_hosted.c)
+  endif()
+
   if(CONFIG_NET_OA_TC6)
     list(APPEND SRCS esp_board_oa_tc6.c)
   endif()

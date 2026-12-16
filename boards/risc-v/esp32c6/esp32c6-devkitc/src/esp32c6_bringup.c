@@ -139,6 +139,10 @@
 #  include "espressif/esp_pm.h"
 #endif
 
+#ifdef CONFIG_WL_ESP_HOSTED_SPI
+#  include "esp_board_esp_hosted.h"
+#endif
+
 #ifdef CONFIG_NET_OA_TC6
 #  include "esp_board_oa_tc6.h"
 #endif
@@ -417,6 +421,7 @@ int esp_bringup(void)
   };
 
   struct dac_dev_s *dev = esp_sdminitialize(config);
+
   ret = dac_register("/dev/dac0", dev);
   if (ret < 0)
     {
@@ -427,6 +432,7 @@ int esp_bringup(void)
 
 #ifdef CONFIG_ESPRESSIF_TEMP
   struct esp_temp_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG(10, 50);
+
   ret = esp_temperature_sensor_initialize(cfg);
   if (ret < 0)
     {
@@ -571,6 +577,15 @@ int esp_bringup(void)
 #  ifdef CONFIG_ESPRESSIF_ULP_USE_TEST_BIN
       esp_ulp_load_bin((char *)esp_ulp_bin, esp_ulp_bin_len);
 #  endif
+    }
+#endif
+
+#ifdef CONFIG_WL_ESP_HOSTED_SPI
+  ret = board_esp_hosted_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: board_esp_hosted_initialize failed: %d\n",
+             ret);
     }
 #endif
 

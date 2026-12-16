@@ -298,6 +298,46 @@ The following snippet demonstrates how to read MAC address:
 To find offset and count variables for related eFuse,
 please refer to Espressif's Technical Reference Manuals.
 
+esphosted
+---------
+
+This configuration enables a Wi-Fi network interface through a second chip, a
+co-processor connected to SPI2, instead of the radio of the ESP32-C6. The
+co-processor runs a firmware compatible with the esp-hosted-mcu 3.1.0 protocol.
+See :doc:`/os/drivers/special/wireless/esp_hosted` for the driver and the
+firmware of the co-processor.
+
+The co-processor is wired as below. Its pins depend on its firmware, the ones of
+the table are for an ESP32-C5-DevKitC-1:
+
+=============== ============ ======== =======================================
+Signal          ESP32-C6 Pin ESP32-C5 Notes
+=============== ============ ======== =======================================
+GND             GND          GND      Keep it next to the SPI wires
+SCK             6            6        SPI2 clock, mode 3
+MOSI            7            4
+MISO            2            5
+CS              10           23       GPIO chip select
+HANDSHAKE       11           24       Interrupt, active high, pull-down
+DATA READY      3            1        Interrupt, active high, pull-down
+RESET           1            RST      Open drain, a low pulse restarts it
+=============== ============ ======== =======================================
+
+The SPI clock is 26.7 MHz (80 MHz / 3) and the transfers use DMA. The radio of
+the ESP32-C6 is not used.
+
+Join a WPA2 network and get an address with DHCP::
+
+    nsh> ifup wlan0
+    nsh> wapi scan wlan0
+    nsh> wapi psk wlan0 mypassphrase 3 2
+    nsh> wapi essid wlan0 myssid 1
+    nsh> renew wlan0
+    nsh> ping -c 3 10.0.0.1
+
+The boot takes about two seconds more, while the co-processor starts. If it does
+not answer, the board boots without ``wlan0``.
+
 gpio
 ----
 

@@ -163,6 +163,29 @@
 
 #define IIS3DWB10IS_SPI_BUS   1
 
+/* Wi-Fi co-processor (esp-hosted protocol) on SPI2
+ *
+ *   PB12 - CS          GPIO output, idle high
+ *   PD8  - RESET       GPIO output, the co-processor restarts on the rising
+ *                      edge: the line rests high
+ *   PD9  - DATA READY  GPIO input, active high, EXTI9
+ *   PD10 - HANDSHAKE   GPIO input, active high, EXTI10
+ *
+ * The co-processor releases its outputs during a reset: the pull-downs keep
+ * the two inputs inactive meanwhile.
+ */
+
+#define GPIO_ESP_HOSTED_CS        (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                                   GPIO_SPEED_100MHz | GPIO_OUTPUT_SET | \
+                                   GPIO_PORTB | GPIO_PIN12)
+#define GPIO_ESP_HOSTED_RESET     (GPIO_OUTPUT | GPIO_PUSHPULL | \
+                                   GPIO_SPEED_2MHz | GPIO_OUTPUT_SET | \
+                                   GPIO_PORTD | GPIO_PIN8)
+#define GPIO_ESP_HOSTED_DATAREADY (GPIO_INPUT | GPIO_PULLDOWN | GPIO_EXTI | \
+                                   GPIO_PORTD | GPIO_PIN9)
+#define GPIO_ESP_HOSTED_HANDSHAKE (GPIO_INPUT | GPIO_PULLDOWN | GPIO_EXTI | \
+                                   GPIO_PORTD | GPIO_PIN10)
+
 /* SD Card
  *
  * PD4  Card detected pin
@@ -173,6 +196,12 @@
 #endif
 
 #if defined(CONFIG_DISABLE_MOUNTPOINT) || !defined(CONFIG_MMCSD_SDIO)
+#  undef HAVE_SDIO
+#endif
+
+/* The Wi-Fi co-processor takes the bus of the SD card */
+
+#ifdef CONFIG_WL_ESP_HOSTED_SDIO
 #  undef HAVE_SDIO
 #endif
 
@@ -211,6 +240,10 @@ int stm32_bringup(void);
 
 #ifdef CONFIG_IEEE80211_MORSE
 int stm32_morse_initialize(void);
+#endif
+
+#ifdef CONFIG_WL_ESP_HOSTED
+int stm32_esp_hosted_initialize(void);
 #endif
 
 /****************************************************************************

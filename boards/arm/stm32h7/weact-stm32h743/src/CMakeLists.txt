@@ -40,6 +40,10 @@ if(CONFIG_IEEE80211_MORSE)
   list(APPEND SRCS stm32_morse.c)
 endif()
 
+if(CONFIG_WL_ESP_HOSTED)
+  list(APPEND SRCS stm32_esp_hosted.c)
+endif()
+
 if(CONFIG_SENSORS_IIS3DWB10IS)
   list(APPEND SRCS stm32_iis3dwb10is.c)
 endif()
