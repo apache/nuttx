@@ -164,7 +164,7 @@ static int pulsecount_ccr_update(struct pulsecount_lowerhalf_s *dev,
 static int pulsecount_duty_update(struct pulsecount_lowerhalf_s *dev,
                                   uint8_t channel, ub16_t duty);
 static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
-                                       uint32_t frequency);
+                                       uint64_t period_ns);
 static int pulsecount_timer_configure(struct stm32_tim_s *priv);
 static int pulsecount_channel_configure(struct pulsecount_lowerhalf_s *dev,
                                         uint8_t channel);
@@ -640,9 +640,10 @@ static int pulsecount_duty_update(struct pulsecount_lowerhalf_s *dev,
  ****************************************************************************/
 
 static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
-                                       uint32_t frequency)
+                                       uint64_t period_ns)
 {
   struct stm32_tim_s *priv = (struct stm32_tim_s *)dev;
+  uint64_t cycles    = 0;
   uint32_t reload    = 0;
   uint32_t timclk    = 0;
   uint32_t prescaler = 0;
@@ -678,9 +679,15 @@ static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
    *            = 6,000,000
    *  reload    = 6,000,000 / 100
    *            = 60,000
+   *
+   * pclk / frequency is the period in cycles of pclk.  It is computed from
+   * the period in ns, not from a frequency rounded to a whole Hz.
    */
 
-  prescaler = (priv->pclk / frequency + 65534) / 65535;
+  cycles = ((uint64_t)priv->pclk * period_ns + NSEC_PER_SEC / 2) /
+           NSEC_PER_SEC;
+
+  prescaler = (cycles + 65534) / 65535;
   if (prescaler < 1)
     {
       prescaler = 1;
@@ -692,7 +699,7 @@ static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
 
   timclk = priv->pclk / prescaler;
 
-  reload = timclk / frequency;
+  reload = (cycles + prescaler / 2) / prescaler;
   if (reload < 2)
     {
       reload = 1;
@@ -706,10 +713,10 @@ static int pulsecount_frequency_update(struct pulsecount_lowerhalf_s *dev,
       reload--;
     }
 
-  _info("TIM%u PCLK: %" PRIu32" frequency: %" PRIu32
+  _info("TIM%u PCLK: %" PRIu32" period: %" PRIu64 " ns"
           " TIMCLK: %" PRIu32 " "
           "prescaler: %" PRIu32 " reload: %" PRIu32 "\n",
-          priv->timid, priv->pclk, frequency, timclk, prescaler, reload);
+          priv->timid, priv->pclk, period_ns, timclk, prescaler, reload);
 
   /* Set the reload and prescaler values */
 
@@ -1128,7 +1135,7 @@ static int pulsecount_timer(struct pulsecount_lowerhalf_s *dev,
 
   /* Set timer frequency */
 
-  ret = pulsecount_frequency_update(dev, pulsecount_frequency(info));
+  ret = pulsecount_frequency_update(dev, pulsecount_period_ns(info));
   if (ret < 0)
     {
       goto errout;
