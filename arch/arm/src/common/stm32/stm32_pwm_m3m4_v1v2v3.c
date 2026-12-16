@@ -3699,10 +3699,7 @@ static int pwm_setup(struct pwm_lowerhalf_s *dev)
    *       counter, disabled outputs, not configured frequency and duty cycle
    */
 
-    {
-      ret = pwm_configure(dev);
-    }
-
+  ret = pwm_configure(dev);
   if (ret < 0)
     {
       pwmerr("failed to configure PWM %d\n", priv->timid);
