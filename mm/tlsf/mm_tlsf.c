@@ -176,6 +176,10 @@ struct mm_heap_s
 
   bool mm_nokasan;
 
+  /* The heap structure itself is allocated by this manager */
+
+  bool mm_allocheap;
+
 #ifdef CONFIG_MM_TASK_HEAP
   /* Number of task groups sharing this heap */
 
@@ -1304,6 +1308,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
     }
 
   (*heap)->mm_nokasan = config->nokasan;
+  (*heap)->mm_allocheap = config->allocheap;
 
 #ifdef CONFIG_MM_TASK_HEAP
   (*heap)->mm_refs = 1;
@@ -2082,6 +2087,11 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   nxmutex_destroy(&heap->mm_brklock);
 #endif
   tlsf_destroy(&heap->mm_tlsf);
+
+  if (heap->mm_allocheap)
+    {
+      lib_free(heap);
+    }
 }
 
 /****************************************************************************
