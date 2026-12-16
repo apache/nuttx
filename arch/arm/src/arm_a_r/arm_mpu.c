@@ -221,6 +221,11 @@ static void mpu_reset_internal(void)
   int region;
   int regions;
 
+  /* Disable the MPU before clearing regions installed by the bootloader. */
+
+  cp15_wrsctlr(cp15_rdsctlr() & ~SCTLR_M);
+  UP_ISB();
+
   regions = (CP15_GET(MPUIR) & MPU_TYPE_DREGION_MASK)
                                   >> MPU_TYPE_DREGION_SHIFT;
 
