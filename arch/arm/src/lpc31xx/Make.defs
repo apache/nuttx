@@ -22,6 +22,14 @@
 
 include arm/Make.defs
 
+ifeq ($(CONFIG_LEGACY_PAGING),y)
+	# The two-pass linker script places arm_head.o in locked text.
+
+	HEAD_ASRC = arm_head.S
+	CMN_ASRCS := $(filter-out arm_pghead.S arm_head.S,$(CMN_ASRCS)) arm_vectortab.S
+	CMN_CSRCS := $(filter-out arm_mmu.c,$(CMN_CSRCS))
+endif
+
 CFLAGS += -Wno-array-bounds
 
 CGU_CSRCS  = lpc31_bcrndx.c lpc31_clkdomain.c lpc31_clkexten.c

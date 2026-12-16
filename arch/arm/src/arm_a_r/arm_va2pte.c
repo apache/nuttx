@@ -34,6 +34,7 @@
 #include <nuttx/page.h>
 
 #include "chip.h"
+#include "pg_macros.h"
 #include "arm_internal.h"
 
 #ifdef CONFIG_LEGACY_PAGING
