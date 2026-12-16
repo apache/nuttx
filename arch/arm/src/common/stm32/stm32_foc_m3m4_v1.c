@@ -1073,11 +1073,9 @@ static int stm32_foc_pwm_freq_set(struct foc_dev_s *dev, uint32_t freq)
   DEBUGASSERT(pwm);
   DEBUGASSERT(freq > 0);
 
-  /* Update the PWM frequency.
-   * IMPORTANT: must be x2 as the PWM is in center-aligned mode.
-   */
+  /* Update the PWM frequency */
 
-  ret = PWM_FREQ_UPDATE(pwm, (freq * 2));
+  ret = PWM_FREQ_UPDATE(pwm, freq);
   if (ret < 0)
     {
       goto errout;
