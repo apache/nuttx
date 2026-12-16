@@ -2255,9 +2255,11 @@ str_lpad:
                               {
                                 total_len +=
                                 lib_sprintf_internal(stream,
-                                      "+%#tx/%#zx",
-                                      addr - symbol->sym_value,
-                                      symbolsize);
+                                                     "+%#tx/%#zx",
+                                                     (FAR const char *)addr -
+                                                     (FAR const char *)
+                                                         symbol->sym_value,
+                                                     symbolsize);
                               }
 
                             continue;

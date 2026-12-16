@@ -108,7 +108,8 @@ allsyms_lookup(FAR const char *name, FAR void *value,
 #else
   if (symbol != &g_allsyms[g_nallsyms - 1])
     {
-      *size = (symbol + 1)->sym_value - symbol->sym_value;
+      *size = (size_t)((uintptr_t)(symbol + 1)->sym_value -
+                       (uintptr_t)symbol->sym_value);
     }
   else
     {
