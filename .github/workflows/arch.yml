@@ -12,6 +12,16 @@ on:
         description: "List of All Builds: [arm-01, risc-v-01, xtensa-01, ...]"
         required: true
         type: string
+      reduce-default:
+        description: "Reduce upstream builds for external PRs without the CI: fork label (requires a merge queue)"
+        required: false
+        type: string
+        default: '0'
+      fork-check-name:
+        description: "Name of the informational fork check"
+        required: false
+        type: string
+        default: 'Build (fork)'
     outputs:
       skip_all_builds:
         description: "Set to 1 if all builds should be skipped"
@@ -30,361 +40,88 @@ jobs:
 
     steps:
 
-      # Get the Arch for the PR: arm, arm64, risc-v, xtensa, ...
-      - name: Get arch
-        id: get-arch
-        run: |
+      # The selection script must come from the base commit. Never run
+      # PR-controlled code in this privileged job.
+      - name: Checkout selection script
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
 
-          # If PR is Not Created or Modified: Build all targets
-          pr=${{github.event.pull_request.number}}
-          if [[ "$pr" == "" ]]; then
-            echo "Not a Created or Modified PR, will build all targets"
-            exit
-          fi
-
-          # Ignore the Label "Area: Documentation", because it won't affect the Build Targets
-          query='.labels | map(select(.name != "Area: Documentation")) | '
-          select_name='.[].name'
-          select_length='length'
-
-          # Get the Labels for the PR: "Arch: risc-v \n Board: risc-v \n Size: XS"
-          # If GitHub CLI Fails: Build all targets
-          labels=$(gh pr view $pr --repo $GITHUB_REPOSITORY --json labels --jq "$query$select_name" || echo "")
-          numlabels=$(gh pr view $pr --repo $GITHUB_REPOSITORY --json labels --jq "$query$select_length" || echo "")
-          echo "labels=$labels"
-          echo "numlabels=$numlabels" | tee -a $GITHUB_OUTPUT
-
-          # Identify the Size, Arch and Board Labels
-          if [[ "$labels" == *"Size: "* ]]; then
-            echo 'labels_contain_size=1' | tee -a $GITHUB_OUTPUT
-          fi
-          if [[ "$labels" == *"Arch: "* ]]; then
-            echo 'labels_contain_arch=1' | tee -a $GITHUB_OUTPUT
-          fi
-          if [[ "$labels" == *"Board: "* ]]; then
-            echo 'labels_contain_board=1' | tee -a $GITHUB_OUTPUT
-          fi
-
-          # Get the Arch Label
-          if [[ "$labels" == *"Arch: arm64"* ]]; then
-            echo 'arch_contains_arm64=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: arm"* ]]; then
-            echo 'arch_contains_arm=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: risc-v"* ]]; then
-            echo 'arch_contains_riscv=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: simulator"* ]]; then
-            echo 'arch_contains_sim=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: x86_64"* ]]; then
-            echo 'arch_contains_x86_64=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: x86"* ]]; then
-            echo 'arch_contains_x86=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: xtensa"* ]]; then
-            echo 'arch_contains_xtensa=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Arch: tricore"* ]]; then
-            echo 'arch_contains_tricore=1' | tee -a $GITHUB_OUTPUT
-          fi
-
-          # Get the Board Label
-          if [[ "$labels" == *"Board: arm64"* ]]; then
-            echo 'board_contains_arm64=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: arm"* ]]; then
-            echo 'board_contains_arm=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: risc-v"* ]]; then
-            echo 'board_contains_riscv=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: simulator"* ]]; then
-            echo 'board_contains_sim=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: x86_64"* ]]; then
-            echo 'board_contains_x86_64=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: x86"* ]]; then
-            echo 'board_contains_x86=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: xtensa"* ]]; then
-            echo 'board_contains_xtensa=1' | tee -a $GITHUB_OUTPUT
-          elif [[ "$labels" == *"Board: tricore"* ]]; then
-            echo 'board_contains_tricore=1' | tee -a $GITHUB_OUTPUT
-          fi
-
-          # Identify ARM Chip Family if PR is isolated to a single family
-          if [[ "$labels" == *"Arch: arm"* || "$labels" == *"Board: arm"* ]]; then
-            num_changed=$(gh pr view $pr --repo $GITHUB_REPOSITORY --json changedFiles --jq '.changedFiles' 2>/dev/null || echo "0")
-            pr_files=$(gh pr diff $pr --repo $GITHUB_REPOSITORY --name-only 2>/dev/null || gh pr view $pr --repo $GITHUB_REPOSITORY --json files --jq '.files[].path' 2>/dev/null || echo "")
-            if [[ "$pr_files" != "" ]]; then
-          arm_family=$(echo "$pr_files" | TOTAL_CHANGED="$num_changed" python3 -c '
-          import sys, re, os
-
-          try:
-              total_changed = int(os.environ.get("TOTAL_CHANGED", "0") or "0")
-          except ValueError:
-              sys.exit(0)
-          files = [l.strip() for l in sys.stdin if l.strip()]
-
-          # If file list is incomplete or PR is large (>100 files), leave arm_family unset
-          if total_changed <= 0 or len(files) < total_changed:
-              sys.exit(0)
-          if total_changed > 100:
-              sys.exit(0)
-
-          code_files = [f for f in files if not (f.startswith("Documentation/") or f.startswith(".github/") or f.endswith(".md") or f.endswith(".rst"))]
-          if not code_files:
-              sys.exit(0)
-
-          common_dirs = {"common", "arm", "armv6-m", "armv7-a", "armv7-m", "armv7-r", "armv8-m", "armv8-r", "cmake"}
-          chip_to_family = {
-              "stm32f4": "arm-stm32f4",
-              "stm32f0": "arm-stm32f0-f3",
-              "stm32f1": "arm-stm32f0-f3",
-              "stm32f2": "arm-stm32f0-f3",
-              "stm32f3": "arm-stm32f0-f3",
-              "stm32h7": "arm-stm32h7",
-              "stm32f7": "arm-stm32-other",
-              "stm32h5": "arm-stm32-other",
-              "stm32c0": "arm-stm32-other",
-              "stm32c5": "arm-stm32-other",
-              "stm32n6": "arm-stm32-other",
-              "stm32l0": "arm-stm32l-u-g",
-              "stm32l1": "arm-stm32l-u-g",
-              "stm32l4": "arm-stm32l-u-g",
-              "stm32l5": "arm-stm32l-u-g",
-              "stm32u0": "arm-stm32l-u-g",
-              "stm32u3": "arm-stm32l-u-g",
-              "stm32u5": "arm-stm32l-u-g",
-              "stm32g0": "arm-stm32l-u-g",
-              "stm32g4": "arm-stm32l-u-g",
-              "stm32wb": "arm-stm32l-u-g",
-              "stm32wl5": "arm-stm32l-u-g",
-              "rp2040": "arm-rp2xxx",
-              "rp23xx": "arm-rp2xxx",
-              "imxrt": "arm-imx",
-              "imx6": "arm-imx",
-              "imx9": "arm-imx",
-              "mx8mp": "arm-imx",
-              "lpc17xx_40xx": "arm-nxp",
-              "lpc214x": "arm-nxp",
-              "lpc2378": "arm-nxp",
-              "lpc31xx": "arm-nxp",
-              "lpc43xx": "arm-nxp",
-              "lpc54xx": "arm-nxp",
-              "kinetis": "arm-nxp",
-              "kl": "arm-nxp",
-              "s32k1xx": "arm-nxp",
-              "s32k3xx": "arm-nxp",
-              "lc823450": "arm-nxp",
-              "nrf52": "arm-nrf",
-              "nrf53": "arm-nrf",
-              "nrf54l": "arm-nrf",
-              "nrf91": "arm-nrf",
-              "sam34": "arm-sam",
-              "sama5": "arm-sam",
-              "samd2l2": "arm-sam",
-              "samd5e5": "arm-sam",
-              "samv7": "arm-sam",
-              "tiva": "arm-ti",
-              "cxd56xx": "arm-ti",
-              "rm57": "arm-ti",
-              "tms570": "arm-ti"
-          }
-
-          families = set()
-          for f in code_files:
-              if f.startswith("arch/arm/src/common/stm32/") or f.startswith("boards/arm/common/stm32/"):
-                  families.add("arm-stm32")
-                  continue
-              m_arch = re.match(r"^arch/arm/src/([^/]+)/", f)
-              m_board = re.match(r"^boards/arm/([^/]+)/", f)
-              chip = None
-              if m_arch:
-                  chip = m_arch.group(1)
-              elif m_board:
-                  chip = m_board.group(1)
-              else:
-                  sys.exit(0)
-              if chip in common_dirs or chip not in chip_to_family:
-                  sys.exit(0)
-              fam = chip_to_family[chip]
-              families.add(fam)
-              if len(families) > 1 and not all(f_item.startswith("arm-stm32") for f_item in families):
-                  sys.exit(0)
-
-          if len(families) == 1:
-              print(list(families)[0])
-          elif len(families) > 1 and all(f_item.startswith("arm-stm32") for f_item in families):
-              print("arm-stm32")
-          ' || echo "")
-              if [[ "$arm_family" != "" ]]; then
-                echo "arm_family=$arm_family" | tee -a $GITHUB_OUTPUT
-              fi
-            fi
-          fi
-
+      # Gather the labels and the changed files. This is data only: the
+      # script below decides what to build.
+      - name: Gather PR data
+        id: pr-data
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          labels="$RUNNER_TEMP/labels.txt"
+          files="$RUNNER_TEMP/files.txt"
+          : > "$labels"
+          : > "$files"
+          {
+            echo "total_changed=0"
+            echo "external=false"
+            echo "fork_check="
+          } >> "$GITHUB_OUTPUT"
 
-      # Select the Builds for the PR: arm-01, risc-v-01, xtensa-01, ...
+          if [[ -z "$PR_NUMBER" ]]; then
+            echo "Not a pull request, will build all targets"
+            exit 0
+          fi
+
+          gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json labels --jq '.labels[].name' > "$labels" || true
+
+          # The ARM family heuristic needs the complete file list.
+          if grep -qE '^(Arch|Board): arm' "$labels"; then
+            total=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --json changedFiles --jq '.changedFiles' 2>/dev/null || echo 0)
+            echo "total_changed=$total" >> "$GITHUB_OUTPUT"
+            { gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --name-only 2>/dev/null ||
+              gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+                --json files --jq '.files[].path' 2>/dev/null || true; } > "$files"
+          fi
+
+          external=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json isCrossRepository --jq '.isCrossRepository' 2>/dev/null || echo false)
+          echo "external=$external" >> "$GITHUB_OUTPUT"
+
+          # The fork check is only read when it could gate a reduction.
+          if [[ "$external" == "true" && "$GITHUB_BASE_REF" == "master" ]]; then
+            if grep -qx 'CI: fork' "$labels" || [[ "${{ inputs.reduce-default }}" == "1" ]]; then
+              check=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs" \
+                -f check_name="${{ inputs.fork-check-name }}" -f filter=latest \
+                --jq '.check_runs[0].conclusion // ""' 2>/dev/null || echo "")
+              echo "fork_check=$check" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Select builds
         id: select-builds
+        env:
+          BOARDS: ${{ inputs.boards }}
         run: |
-
-          # Skip all macOS Builds
-          if [[ "${{ inputs.os }}" == "macOS" ]]; then
-            echo "Skipping all macOS Builds"
-            echo "skip_all_builds=1" | tee -a $GITHUB_OUTPUT
-            exit
+          args=(
+            --mode labels
+            --os "${{ inputs.os }}"
+            --boards "$BOARDS"
+            --labels-file "$RUNNER_TEMP/labels.txt"
+            --changed-files-file "$RUNNER_TEMP/files.txt"
+            --total-changed "${{ steps.pr-data.outputs.total_changed }}"
+            --base-ref "$GITHUB_BASE_REF"
+            --fork-check "${{ steps.pr-data.outputs.fork_check }}"
+            --github-output
+            --summary-file "$GITHUB_STEP_SUMMARY"
+          )
+          if [[ "${{ steps.pr-data.outputs.external }}" == "true" ]]; then
+            args+=(--external-pr)
           fi
-
-          # Fetch the outputs from the previous step
-          numlabels=${{ steps.get-arch.outputs.numlabels }}
-          labels_contain_size=${{ steps.get-arch.outputs.labels_contain_size }}
-          labels_contain_arch=${{ steps.get-arch.outputs.labels_contain_arch }}
-          labels_contain_board=${{ steps.get-arch.outputs.labels_contain_board }}
-          arch_contains_arm=${{ steps.get-arch.outputs.arch_contains_arm }}
-          arch_contains_arm64=${{ steps.get-arch.outputs.arch_contains_arm64 }}
-          arch_contains_riscv=${{ steps.get-arch.outputs.arch_contains_riscv }}
-          arch_contains_sim=${{ steps.get-arch.outputs.arch_contains_sim }}
-          arch_contains_x86=${{ steps.get-arch.outputs.arch_contains_x86 }}
-          arch_contains_x86_64=${{ steps.get-arch.outputs.arch_contains_x86_64 }}
-          arch_contains_xtensa=${{ steps.get-arch.outputs.arch_contains_xtensa }}
-          arch_contains_tricore=${{ steps.get-arch.outputs.arch_contains_tricore }}
-          board_contains_arm=${{ steps.get-arch.outputs.board_contains_arm }}
-          board_contains_arm64=${{ steps.get-arch.outputs.board_contains_arm64 }}
-          board_contains_riscv=${{ steps.get-arch.outputs.board_contains_riscv }}
-          board_contains_sim=${{ steps.get-arch.outputs.board_contains_sim }}
-          board_contains_x86=${{ steps.get-arch.outputs.board_contains_x86 }}
-          board_contains_x86_64=${{ steps.get-arch.outputs.board_contains_x86_64 }}
-          board_contains_xtensa=${{ steps.get-arch.outputs.board_contains_xtensa }}
-          board_contains_tricore=${{ steps.get-arch.outputs.board_contains_tricore }}
-          arm_family=${{ steps.get-arch.outputs.arm_family }}
-
-          # inputs.boards is a JSON Array: ["arm-01", "risc-v-01", "xtensa-01", ...]
-          # We compact and remove the newlines
-          boards=$( echo '${{ inputs.boards }}' | jq --compact-output ".")
-          numboards=$( echo "$boards" | jq "length" )
-
-          # We consider only Simple PRs with:
-          # Arch + Size Labels Only
-          # Board + Size Labels Only
-          # Arch + Board + Size Labels Only
-          if [[ "$labels_contain_size" != "1" ]]; then
-            echo "Size Label Missing, will build all targets"
-            quit=1
-          elif [[ "$numlabels" == "2" && "$labels_contain_arch" == "1" ]]; then
-            echo "Arch + Size Labels Only"
-          elif [[ "$numlabels" == "2" && "$labels_contain_board" == "1" ]]; then
-            echo "Board + Size Labels Only"
-          elif [[ "$numlabels" == "3" && "$labels_contain_arch" == "1"  && "$labels_contain_board" == "1" ]]; then
-            # Arch and Board must be the same
-            if [[
-              "$arch_contains_arm" != "$board_contains_arm" ||
-              "$arch_contains_arm64" != "$board_contains_arm64" ||
-              "$arch_contains_riscv" != "$board_contains_riscv" ||
-              "$arch_contains_sim" != "$board_contains_sim" ||
-              "$arch_contains_x86" != "$board_contains_x86" ||
-              "$arch_contains_x86_64" != "$board_contains_x86_64" ||
-              "$arch_contains_xtensa" != "$board_contains_xtensa" ||
-              "$arch_contains_tricore" != "$board_contains_tricore"
-            ]]; then
-              echo "Arch and Board are not the same, will build all targets"
-              quit=1
-            else
-              echo "Arch + Board + Size Labels Only"
-            fi
-          else
-            echo "Not a Simple PR, will build all targets"
-            quit=1
+          if [[ "${{ inputs.reduce-default }}" == "1" ]]; then
+            args+=(--reduce-default)
           fi
-
-          # If Not a Simple PR: Build all targets
-          if [[ "$quit" == "1" ]]; then
-            # If PR was Created or Modified: Include all boards
-            pr=${{github.event.pull_request.number}}
-            if [[ "$pr" != "" ]]; then
-              echo "Include all boards"
-              boards=$(
-                echo '${{ inputs.boards }}' |
-                jq --compact-output \
-                '.'
-              )
-            fi
-            echo "selected_builds=$boards" | tee -a $GITHUB_OUTPUT
-            exit
-          fi
-
-          # For every board
-          for (( i=0; i<numboards; i++ ))
-          do
-            # Fetch the board
-            board=$( echo "$boards" | jq ".[$i]" )
-            skip_build=0
-
-            # For "Arch / Board: arm": Build arm-* or targeted family
-            if [[ "$arch_contains_arm" == "1" || "$board_contains_arm" == "1" ]]; then
-              if [[ "$arm_family" != "" ]]; then
-                if [[ "$board" != *"$arm_family"* ]]; then
-                  skip_build=1
-                fi
-              elif [[ "$board" != *"arm-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: arm64": Build arm64-01
-            elif [[ "$arch_contains_arm64" == "1" || "$board_contains_arm64" == "1" ]]; then
-              if [[ "$board" != *"arm64-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: risc-v": Build risc-v-01, risc-v-02, ...
-            elif [[ "$arch_contains_riscv" == "1" || "$board_contains_riscv" == "1" ]]; then
-              if [[ "$board" != *"risc-v-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: simulator": Build sim-01, sim-02
-            elif [[ "$arch_contains_sim" == "1" || "$board_contains_sim" == "1" ]]; then
-              if [[ "$board" != *"sim-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: x86": Build other
-            elif [[ "$arch_contains_x86" == "1" || "$board_contains_x86" == "1" ]]; then
-              if [[ "$board" != '"other"' ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: x86_64": Build x86_64-01
-            elif [[ "$arch_contains_x86_64" == "1" || "$board_contains_x86_64" == "1" ]]; then
-              if [[ "$board" != *"x86_64-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: xtensa": Build xtensa-01, xtensa-02, xtensa-03
-            elif [[ "$arch_contains_xtensa" == "1" || "$board_contains_xtensa" == "1" ]]; then
-              if [[ "$board" != *"xtensa-"* ]]; then
-                skip_build=1
-              fi
-
-            # For "Arch / Board: tricore": Build tricore-01
-            elif [[ "$arch_contains_tricore" == "1" || "$board_contains_tricore" == "1" ]]; then
-              if [[ "$board" != *"tricore-"* ]]; then
-                skip_build=1
-              fi
-
-            # For Other Arch: Allow the build
-            else
-              echo Build by default: $board
-            fi
-
-            # Add the board to the selected builds
-            if [[ "$skip_build" == "0" ]]; then
-              echo Add $board to selected_builds
-              if [[ "$selected_builds" == "" ]]; then
-                selected_builds=$board
-              else
-                selected_builds=$selected_builds,$board
-              fi
-            fi
-          done
-
-          # Return the selected builds as JSON Array
-          # If Selected Builds is empty: Skip all builds
-          echo "selected_builds=[$selected_builds]" | tee -a $GITHUB_OUTPUT
-          if [[ "$selected_builds" == "" ]]; then
-            echo "skip_all_builds=1" | tee -a $GITHUB_OUTPUT
-          fi
+          python3 .github/scripts/select_builds.py "${args[@]}"

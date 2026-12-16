@@ -21,6 +21,10 @@ github:
       required_status_checks:
         strict: false
 # Contexts cause hanging CI etc disable for now.
+# Do not add "Build (fork)" or "Apps build (fork)": they are
+# informational and controlled by the contributor's fork. The merge
+# queue, when enabled in the repository settings, runs the full Build
+# on the merge_group event.
 #        contexts:
 #          - Check
 #          - Lint

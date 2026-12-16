@@ -1,0 +1,339 @@
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+name: Fork Build
+
+# Runs in a contributor's NuttX fork on their Actions allowance. The
+# upstream repository mirrors the result as the informational
+# "Build (fork)" check. This workflow never receives upstream secrets.
+# See Documentation/testing/nuttx-ci.rst.
+
+on:
+  push:
+    branches-ignore:
+      - 'gh-readonly-queue/**'
+    paths-ignore:
+      - 'AUTHORS'
+      - 'CONTRIBUTING.md'
+      - 'Documentation/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      boards:
+        description: 'Testlist categories, comma separated. Empty selects from the diff.'
+        required: false
+        default: ''
+        type: string
+      full:
+        description: 'Build every Linux category'
+        required: false
+        default: false
+        type: boolean
+      max-parallel:
+        description: 'Maximum parallel build jobs'
+        required: false
+        default: '8'
+        type: string
+      base-ref:
+        description: 'Base branch used to select categories'
+        required: false
+        default: 'master'
+        type: string
+      apps-repository:
+        description: 'nuttx-apps repository (owner/name)'
+        required: false
+        default: 'apache/nuttx-apps'
+        type: string
+      apps-ref:
+        description: 'nuttx-apps branch or tag'
+        required: false
+        default: 'master'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+env:
+  DOCKER_IMAGE: ghcr.io/apache/nuttx/apache-nuttx-ci-linux
+  UPSTREAM_REPOSITORY: apache/nuttx
+  BOARDS: |
+    [
+      "arm-imx", "risc-v-01", "sim-01", "xtensa-01", "arm64-01", "x86_64-01", "tricore-01", "rh850-01", "other",
+      "arm-nrf", "risc-v-02", "sim-02", "xtensa-02",
+      "arm-nxp", "risc-v-03", "sim-03", "xtensa-03",
+      "arm-rp2xxx", "risc-v-04",
+      "arm-sam", "risc-v-05",
+      "arm-ti", "risc-v-06",
+      "arm-stm32f4-1", "arm-stm32f4-2", "arm-stm32f0-f3", "arm-stm32h7",
+      "arm-stm32l-u-g", "arm-stm32-other", "arm-other"
+    ]
+
+jobs:
+  select:
+    # A push that only syncs the fork's default branch has nothing
+    # to compare; the comparison against upstream master could
+    # otherwise select the whole matrix.
+    if: github.event_name != 'push' || github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      skip_all_builds: ${{ steps.select.outputs.skip_all_builds }}
+      selected_builds: ${{ steps.select.outputs.selected_builds }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Select build categories
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ inputs.base-ref || 'master' }}
+          FORCE_BOARDS: ${{ inputs.boards }}
+          FULL: ${{ inputs.full }}
+          HEAD_OWNER: ${{ github.repository_owner }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          files=$(mktemp)
+          args=(--mode files --os Linux --boards "$BOARDS"
+                --changed-files-file "$files" --github-output
+                --summary-file "$GITHUB_STEP_SUMMARY")
+
+          if [[ -n "$FORCE_BOARDS" ]]; then
+            args+=(--force-boards "$FORCE_BOARDS")
+          elif [[ "$FULL" == "true" ]]; then
+            args+=(--full)
+          else
+            # The compare API resolves the merge base, so no history is
+            # fetched. A failure or a truncated list builds everything.
+            if ! gh api "repos/$UPSTREAM_REPOSITORY/compare/$BASE_REF...$HEAD_OWNER:$HEAD_BRANCH" \
+                 --jq '(.files // [])[].filename' > "$files" 2>/dev/null; then
+              echo "::warning::Could not compare with $UPSTREAM_REPOSITORY/$BASE_REF; building all categories."
+              args+=(--full)
+            elif [[ $(wc -l < "$files") -ge 300 ]]; then
+              echo "::warning::The compare result is truncated at 300 files; building all categories."
+              args+=(--full)
+            fi
+          fi
+
+          python3 .github/scripts/select_builds.py "${args[@]}"
+
+  linux:
+    needs: select
+    if: >-
+      (github.event_name != 'push' || github.ref_name != github.event.repository.default_branch) &&
+      needs.select.outputs.skip_all_builds != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ startsWith(matrix.boards, 'xtensa-') && 240 || 180 }}
+    env:
+      DOCKER_BUILDKIT: 1
+      # Documented sim/login CI test credential (not a production secret).
+      NUTTX_ROMFS_PASSWD_PASSWORD: NuttXSim1!
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max-parallel || '8') }}
+      matrix:
+        boards: ${{ fromJSON(needs.select.outputs.selected_builds) }}
+    steps:
+      - name: Checkout NuttX
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: sources/nuttx
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout nuttx-apps
+        env:
+          APPS_REPOSITORY: ${{ inputs.apps-repository || 'apache/nuttx-apps' }}
+          APPS_REF: ${{ inputs.apps-ref || 'master' }}
+        run: |
+          # Anonymous clone: the fork token does not need access to the
+          # counterpart repository.
+          for i in 1 2 3; do
+            rm -rf sources/apps
+            if git clone --depth 1 --branch "$APPS_REF" \
+                 "https://github.com/$APPS_REPOSITORY.git" sources/apps; then
+              exit 0
+            fi
+            sleep $((i * 15))
+          done
+          exit 1
+
+      - name: Free Disk Space (Ubuntu)
+        run: sudo rm -rf /usr/local/lib/android
+
+      - name: Pull CI image
+        run: |
+          for i in 1 2 3; do
+            if docker pull "$DOCKER_IMAGE"; then
+              exit 0
+            fi
+            sleep $((i * 15))
+          done
+          exit 1
+
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.0.0
+        with:
+          path: sources/tools/ccache
+          key: ${{ runner.os }}-${{ matrix.boards }}-ccache-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.boards }}-ccache-
+
+      - name: Export NuttX Repo SHA
+        run: echo "nuttx_sha=$(git -C sources/nuttx rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Run builds
+        uses: ./sources/nuttx/.github/actions/ci-container
+        env:
+          BLOBDIR: /tools/blobs
+        with:
+          run: |
+            export ARTIFACTDIR=$(pwd)/buildartifacts
+
+            # Configure curl defaults to handle CI network timeouts & flakiness
+            printf 'connect-timeout = 30\nretry = 5\nretry-delay = 5\n' > ~/.curlrc
+
+            for i in 1 2 3; do
+              if python -m pip install \
+                --default-timeout=100 \
+                --retries 10 \
+                ntfc==0.0.4; then
+                break
+              fi
+              if [ "$i" -eq 3 ]; then
+                echo "Failed to install NTFC after $i attempts"
+                exit 1
+              fi
+              echo "Retry $i failed..."
+              sleep 5
+            done
+
+            mkdir /github/workspace/nuttx-ntfc
+            mkdir /github/workspace/nuttx-ntfc/external
+            cd /github/workspace/nuttx-ntfc
+            cd external
+            for i in 1 2 3 4 5; do
+              git clone --depth 1 -b release-0.0.2 https://github.com/apache/nuttx-ntfc-testing && break
+              if [ "$i" -eq 5 ]; then
+                echo "Failed to clone nuttx-ntfc-testing after $i attempts"
+                exit 1
+              fi
+              delay=$((i * 10))
+              echo "Clone attempt $i failed; retrying in ${delay}s..."
+              rm -rf nuttx-ntfc-testing
+              sleep "$delay"
+            done
+            mv nuttx-ntfc-testing nuttx-testing
+            export NTFCDIR=/github/workspace/nuttx-ntfc
+
+            echo "::add-matcher::sources/nuttx/.github/gcc.json"
+            git config --global --add safe.directory /github/workspace/sources/nuttx
+            git config --global --add safe.directory /github/workspace/sources/apps
+            cd /github/workspace/sources/nuttx/tools/ci
+            ./cibuild.sh -c -A -N -R -S testlist/${{ matrix.boards }}.dat
+
+      - name: Run host_info sanity check
+        uses: ./sources/nuttx/.github/actions/ci-container
+        with:
+          run: |
+            cd sources/nuttx
+            make host_info
+
+      - name: Prepare ccache for caching
+        if: always()
+        run: |
+          if [ -d sources/tools/ccache ]; then
+            sudo chmod -R a+rwX sources/tools/ccache
+          fi
+
+      - name: Upload build artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fork-linux-${{ matrix.boards }}-builds
+          path: buildartifacts/
+          retention-days: 7
+          if-no-files-found: ignore
+        continue-on-error: true
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Fork build: ${{ matrix.boards }}"
+            echo ""
+            echo "- Result: ${{ job.status }}"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  oot:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DOCKER_BUILDKIT: 1
+    steps:
+      - name: Checkout NuttX
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: sources/nuttx
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout nuttx-apps
+        env:
+          APPS_REPOSITORY: ${{ inputs.apps-repository || 'apache/nuttx-apps' }}
+          APPS_REF: ${{ inputs.apps-ref || 'master' }}
+        run: |
+          for i in 1 2 3; do
+            rm -rf sources/apps
+            if git clone --depth 1 --branch "$APPS_REF" \
+                 "https://github.com/$APPS_REPOSITORY.git" sources/apps; then
+              exit 0
+            fi
+            sleep $((i * 15))
+          done
+          exit 1
+
+      - name: Pull CI image
+        run: |
+          for i in 1 2 3; do
+            if docker pull "$DOCKER_IMAGE"; then
+              exit 0
+            fi
+            sleep $((i * 15))
+          done
+          exit 1
+
+      - name: Export NuttX Repo SHA
+        run: echo "nuttx_sha=$(git -C sources/nuttx rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Run Out-of-Tree Build Test
+        uses: ./sources/nuttx/.github/actions/ci-container
+        env:
+          BLOBDIR: /tools/blobs
+        with:
+          run: |
+            echo "::add-matcher::sources/nuttx/.github/gcc.json"
+            git config --global --add safe.directory /github/workspace/sources/nuttx
+            git config --global --add safe.directory /github/workspace/sources/apps
+            cd sources/nuttx
+            ./tools/ci/cibuild-oot.sh
