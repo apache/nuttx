@@ -73,6 +73,7 @@ include wchar/Make.defs
 include wctype/Make.defs
 include wqueue/Make.defs
 include fdt/Make.defs
+include nanopb/Make.defs
 
 CSRCS += limits_check.c
 
