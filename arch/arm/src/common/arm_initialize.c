@@ -34,9 +34,9 @@
  * Public Data
  ****************************************************************************/
 
-/* g_interrupt_context store irq status */
+/* Keep one IRQ flag per CPU, including secondary CPUs in BMP builds. */
 
-volatile bool g_interrupt_context[CPU_SETSIZE];
+volatile bool g_interrupt_context[CONFIG_NCPUS];
 
 /****************************************************************************
  * Public Functions

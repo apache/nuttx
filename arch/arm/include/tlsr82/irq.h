@@ -176,7 +176,7 @@ struct xcptcontext
 
 /* g_interrupt_context store irq status */
 
-extern volatile bool g_interrupt_context[CPU_SETSIZE];
+extern volatile bool g_interrupt_context[CONFIG_NCPUS];
 
 /****************************************************************************
  * Inline functions
