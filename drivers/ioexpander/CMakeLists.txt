@@ -47,6 +47,10 @@ if(CONFIG_IOEXPANDER)
     list(APPEND SRCS iso1i813t.c)
   endif()
 
+  if(CONFIG_IOEXPANDER_ISO8200AQ)
+    list(APPEND SRCS iso8200aq.c)
+  endif()
+
   if(CONFIG_IOEXPANDER_PCA9555)
     list(APPEND SRCS pca9555.c)
   endif()

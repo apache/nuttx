@@ -148,6 +148,13 @@ config ISO1I813T_MULTIPLE
 
 endif # IOEXPANDER_ISO1I813T
 
+config IOEXPANDER_ISO8200AQ
+	bool "ISO8200AQ SPI IO expander"
+	default n
+	depends on SPI
+	---help---
+		Enable support for the ISO8200AQ octal isolated high-side switch.
+
 config IOEXPANDER_MCP23X08
 	bool "MCP23008/MCP23S08 I2C/SPI IO expander"
 	default n

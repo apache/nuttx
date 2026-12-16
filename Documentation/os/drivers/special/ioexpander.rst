@@ -79,6 +79,10 @@ routine in the header of the same name under
      - SPI
      - 8
      - ``CONFIG_IOEXPANDER_ISO1I813T``
+   * - ST ISO8200AQ
+     - SPI
+     - 8
+     - ``CONFIG_IOEXPANDER_ISO8200AQ``
    * - Microchip MCP23008 / MCP23S08
      - I2C
      - 8
@@ -134,6 +138,12 @@ Notes on individual drivers:
   asked of each pin and puts the group in output mode once at least one of
   them is an output.  Reading a pin of a group held in output mode reports
   the value last written, because the device cannot report the pin level.
+- ``CONFIG_IOEXPANDER_ISO8200AQ`` drives the eight outputs of the ST
+  ISO8200AQ isolated high-side switch, pins 0-7 as OUT1-OUT8, all with
+  one 8-bit SPI frame (mode 0, up to 20 MHz). Each frame also returns the
+  per-channel thermal fault bits, so reading a pin returns the level the
+  output drives: off while in fault. The board must drive OUT_EN high
+  before ``iso8200aq_initialize()``.
 - Drivers with a ``<device>_MULTIPLE`` option support more than one
   instance of the same chip on a board.
 - Drivers with a ``<device>_SHADOW_MODE`` option keep the output and
