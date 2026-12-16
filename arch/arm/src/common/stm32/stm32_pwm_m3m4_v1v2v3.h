@@ -48,6 +48,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* TIMER IP version 3 has all the version 2 extensions */
+
+#if defined(CONFIG_STM32_HAVE_IP_TIMERS_V3) && !defined(HAVE_IP_TIMERS_V2)
+#  define HAVE_IP_TIMERS_V2 1
+#endif
+
 /* Configuration ************************************************************/
 
 /* Timer devices may be used for different purposes.  One special purpose is
