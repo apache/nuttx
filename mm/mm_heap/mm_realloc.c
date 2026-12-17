@@ -297,7 +297,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
                */
 
               kasan_bypass(bypass);
-              DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
+              mm_unlock(heap);
               return NULL;
             }
 
