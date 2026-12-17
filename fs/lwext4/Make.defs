@@ -1,6 +1,8 @@
 ############################################################################
 # fs/lwext4/Make.defs
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.  The
@@ -84,12 +86,25 @@ DEPPATH += --dep-path lwext4/lwext4/src
 VPATH += :lwext4
 DEPPATH += --dep-path lwext4
 
-# Clone master branch if lwext4 directory doesn't exist
+LWEXT4_VERSION = 58bcf89a121b72d4fb66334f1693d3b30e4cb9c5
+LWEXT4_TARBALL = $(LWEXT4_VERSION).tar.gz
+LWEXT4_PATCHES = $(sort $(wildcard lwext4/patches/*.patch))
+
+$(LWEXT4_TARBALL):
+	$(call DOWNLOAD,https://github.com/gkostka/lwext4/archive,$(LWEXT4_TARBALL),lwext4/$(LWEXT4_TARBALL))
+
+.lwext4unpack: $(LWEXT4_TARBALL)
+	$(Q) tar zxf lwext4/$(LWEXT4_TARBALL) -C lwext4
+	$(Q) mv lwext4/lwext4-$(LWEXT4_VERSION) lwext4/lwext4
+	$(Q) for p in $(LWEXT4_PATCHES); do patch -p1 -d lwext4/lwext4 < $$p || exit 1; done
+	$(Q) touch lwext4/.lwext4unpack
+
 ifeq ($(wildcard lwext4/lwext4/.git),)
-context::
-	$(Q) git clone -b master https://github.com/gkostka/lwext4.git lwext4/lwext4
+context:: .lwext4unpack
 
 distclean::
+	$(call DELFILE, lwext4/.lwext4unpack)
+	$(call DELFILE, lwext4/$(LWEXT4_TARBALL))
 	$(call DELDIR, lwext4/lwext4)
 endif
 

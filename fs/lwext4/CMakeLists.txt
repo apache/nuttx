@@ -1,6 +1,8 @@
 # ##############################################################################
 # fs/lwext4/CMakeLists.txt
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more contributor
 # license agreements.  See the NOTICE file distributed with this work for
 # additional information regarding copyright ownership.  The ASF licenses this
@@ -25,8 +27,15 @@ if(CONFIG_FS_LWEXT4)
     FetchContent_Declare(
       lwext4
       URL https://github.com/gkostka/lwext4/archive/${LWEXT4_VERSION}.tar.gz
-          SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/lwext4 BINARY_DIR
-          ${CMAKE_BINARY_DIR}/fs/lwext4/lwext4)
+      URL_HASH
+        SHA256=8f7cce20f5dad2719cb22982e64c75069af51741555c98d34a247a5d8f154890
+      SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/lwext4 BINARY_DIR
+      ${CMAKE_BINARY_DIR}/fs/lwext4/lwext4
+      PATCH_COMMAND
+        patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0001-open-flags.patch
+        COMMAND patch -p1 -i
+        ${CMAKE_CURRENT_LIST_DIR}/patches/0002-mkfs-free-blocks.patch COMMAND
+        patch -p1 -i ${CMAKE_CURRENT_LIST_DIR}/patches/0003-lock-context.patch)
     FetchContent_Populate(lwext4)
   endif()
 
