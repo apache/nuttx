@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 ############################################################################
-# tools/test_memdump_per_pid.py
+# tools/test/test_memdump_per_pid.py
 #
 # SPDX-License-Identifier: Apache-2.0
 #
