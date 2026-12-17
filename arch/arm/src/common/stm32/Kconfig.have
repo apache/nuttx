@@ -922,10 +922,6 @@ config STM32_HAVE_IOCOMPENSATION
 
 # TIM capabilities
 
-config STM32_HAVE_TIM_PWM
-	bool
-	default y if STM32_COMMON_FULL_FEATURED
-
 config STM32_ENERGYLITE
 	bool
 	select STM32_HAVE_TIM6 if STM32_HAVE_IP_TIMERS
