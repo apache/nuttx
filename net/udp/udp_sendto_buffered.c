@@ -414,7 +414,7 @@ static uint32_t sendto_eventhandler(FAR struct net_driver_s *dev,
   if (dev->d_sndlen <= 0 && (flags & UDP_NEWDATA) == 0 &&
       (flags & UDP_POLL) != 0 && !sq_empty(&conn->write_q))
     {
-      uint16_t udpiplen = udpip_hdrsize(conn);
+      uint16_t udpiplen = udpip_hdrsize(conn, NULL);
       FAR struct udp_wrbuffer_s *wrb;
 
       /* Peek at the head of the write queue (but don't remove anything
@@ -598,6 +598,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
   FAR struct net_driver_s *dev;
   unsigned int timeout;
   uint16_t udpiplen;
+  uint16_t hdrlen;
   bool nonblock;
   bool empty;
   int ret = OK;
@@ -606,14 +607,6 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
   /* Get the underlying the UDP connection structure.  */
 
   conn = psock->s_conn;
-
-  /* The length of a datagram to be up to 65,535 octets */
-
-  if (len > 65535)
-    {
-      nwarn("WARNING: UDP datagram too large: %zu bytes\n", len);
-      return -EMSGSIZE;
-    }
 
   /* If the UDP socket was previously assigned a remote peer address via
    * connect(), then as with connection-mode socket, sendto() may not be
@@ -645,6 +638,18 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
       nwarn("WARNING: Destination address required for"
             " unconnected socket\n");
       return -EDESTADDRREQ;
+    }
+
+  /* The complete IP packet length must fit in net_driver_s::d_len.  The
+   * connection's remote address is only updated to 'to' below, so size the
+   * headers from the actual destination here.
+   */
+
+  hdrlen = udpip_hdrsize(conn, to);
+  if (len > (size_t)(UINT16_MAX - hdrlen))
+    {
+      nwarn("WARNING: UDP datagram too large: %zu bytes\n", len);
+      return -EMSGSIZE;
     }
 
 #if defined(CONFIG_NET_ARP_SEND) || defined(CONFIG_NET_NEIGHBOR_SEND)
@@ -821,12 +826,12 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
   if (nonblock)
     {
-      wrb = udp_wrbuffer_tryalloc(dev, len + udpip_hdrsize(conn) +
+      wrb = udp_wrbuffer_tryalloc(dev, len + udpip_hdrsize(conn, NULL) +
                                   NET_LL_GUARDSIZE(dev));
     }
   else
     {
-      wrb = udp_wrbuffer_timedalloc(dev, len + udpip_hdrsize(conn) +
+      wrb = udp_wrbuffer_timedalloc(dev, len + udpip_hdrsize(conn, NULL) +
                                          NET_LL_GUARDSIZE(dev),
                                     udp_send_gettimeout(start, timeout));
     }
@@ -915,7 +920,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
   /* Skip l2/l3/l4 offset before copy */
 
-  udpiplen = udpip_hdrsize(conn);
+  udpiplen = udpip_hdrsize(conn, NULL);
 
   iob_reserve(wrb->wb_iob, NET_LL_GUARDSIZE(dev));
   iob_update_pktlen(wrb->wb_iob, udpiplen, false);

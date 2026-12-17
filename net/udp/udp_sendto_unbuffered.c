@@ -156,7 +156,7 @@ static uint32_t sendto_eventhandler(FAR struct net_driver_s *dev,
           if (pstate->st_buflen > 0)
             {
               int ret = devif_send(dev, pstate->st_buffer, pstate->st_buflen,
-                                   udpip_hdrsize(pstate->st_conn));
+                                   udpip_hdrsize(pstate->st_conn, NULL));
 
               if (ret <= 0)
                 {
@@ -172,7 +172,8 @@ static uint32_t sendto_eventhandler(FAR struct net_driver_s *dev,
                   goto end_wait;
                 }
 
-              iob_update_pktlen(dev->d_iob, udpip_hdrsize(pstate->st_conn),
+              iob_update_pktlen(dev->d_iob,
+                                udpip_hdrsize(pstate->st_conn, NULL),
                                 false);
               dev->d_sndlen = 0;
             }
@@ -287,13 +288,21 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
   else if (to == NULL && !_SS_ISCONNECTED(conn->sconn.s_flags))
     {
-      /* EDESTADDRREQ - The socket is not connection-mode and no peer\
+      /* EDESTADDRREQ - The socket is not connection-mode and no peer
        * address is set.
        */
 
       nwarn("WARNING: Destination address required for"
             " unconnected socket\n");
       return -EDESTADDRREQ;
+    }
+
+  /* The complete IP packet length must fit in net_driver_s::d_len. */
+
+  if (len > (size_t)(UINT16_MAX - udpip_hdrsize(conn, to)))
+    {
+      nwarn("WARNING: UDP datagram too large: %zu bytes\n", len);
+      return -EMSGSIZE;
     }
 
 #if defined(CONFIG_NET_ARP_SEND) || defined(CONFIG_NET_NEIGHBOR_SEND)
@@ -396,7 +405,6 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
    */
 
   memset(&state, 0, sizeof(struct sendto_s));
-  nxsem_init(&state.st_sem, 0, 0);
 
   state.st_buflen = len;
   state.st_buffer = buf;
@@ -442,6 +450,7 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
       return -EHOSTUNREACH;
     }
 
+  nxsem_init(&state.st_sem, 0, 0);
   conn_dev_lock(&conn->sconn, state.st_dev);
 
   /* Set up the callback in the connection */

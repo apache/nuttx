@@ -335,31 +335,47 @@ void udp_send(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn)
  * Name: udpip_hdrsize
  *
  * Description:
- *   Get the total size of L3 and L4 UDP header
+ *   Get the total size of the L3 and L4 UDP headers.  If addr is non-NULL,
+ *   use it instead of the connection's current remote address to select
+ *   IPv4 for an IPv4-mapped IPv6 destination.
  *
  * Input Parameters:
- *   conn     The connection structure associated with the socket
+ *   conn - The connection structure associated with the socket
+ *   addr - Optional destination address
  *
  * Returned Value:
- *   the total size of L3 and L4 TCP header
+ *   The total size of the L3 and L4 UDP headers.
  *
  ****************************************************************************/
 
-uint16_t udpip_hdrsize(FAR struct udp_conn_s *conn)
+uint16_t udpip_hdrsize(FAR struct udp_conn_s *conn,
+                       FAR const struct sockaddr *addr)
 {
   uint16_t hdrsize = sizeof(struct udp_hdr_s);
 
 #if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
-  if (conn->domain == PF_INET6 &&
-      ip6_is_ipv4addr((FAR struct in6_addr *)conn->u.ipv6.raddr))
-    {
-      /* Select the IPv4 domain for hybrid dual-stack IPv6/IPv4 socket */
+  FAR const struct in6_addr *raddr = NULL;
 
-      return sizeof(struct ipv4_hdr_s) + hdrsize;
+  if (conn->domain == PF_INET6)
+    {
+      if (addr == NULL)
+        {
+          raddr = (FAR const struct in6_addr *)conn->u.ipv6.raddr;
+        }
+      else if (addr->sa_family == AF_INET6)
+        {
+          raddr = &((FAR const struct sockaddr_in6 *)addr)->sin6_addr;
+        }
+
+      if (raddr != NULL && ip6_is_ipv4addr(raddr))
+        {
+          /* Select IPv4 for a mapped destination on a dual-stack socket. */
+
+          return sizeof(struct ipv4_hdr_s) + hdrsize;
+        }
     }
 #endif
 
-  UNUSED(conn);
   return net_ip_domain_select(conn->domain,
                               sizeof(struct ipv4_hdr_s) + hdrsize,
                               sizeof(struct ipv6_hdr_s) + hdrsize);
