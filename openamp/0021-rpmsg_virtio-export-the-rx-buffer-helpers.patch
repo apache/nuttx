@@ -12,10 +12,10 @@ Signed-off-by: Yongrong Wang <wangyongrong@xiaomi.com>
 Signed-off-by: Bowen Wang <wangbowen6@xiaomi.com>
 ---
  lib/include/openamp/rpmsg.h        |   1 +
- lib/include/openamp/rpmsg_virtio.h |  33 ++++++
+ lib/include/openamp/rpmsg_virtio.h |  32 ++++++
  lib/rpmsg/rpmsg_internal.h         |  19 ++++
- lib/rpmsg/rpmsg_virtio.c           | 158 +++++++++++------------------
- 4 files changed, 112 insertions(+), 99 deletions(-)
+ lib/rpmsg/rpmsg_virtio.c           | 153 +++++++++++-----------------
+ 4 files changed, 109 insertions(+), 96 deletions(-)
 
 diff --git a/lib/include/openamp/rpmsg.h open-amp/lib/include/openamp/rpmsg.h
 index e6409de..5737066 100644
@@ -30,10 +30,10 @@ index e6409de..5737066 100644
  struct rpmsg_device;
  
 diff --git a/lib/include/openamp/rpmsg_virtio.h open-amp/lib/include/openamp/rpmsg_virtio.h
-index 5eef8b7..89275db 100644
+index 5eef8b7..336db61 100644
 --- a/lib/include/openamp/rpmsg_virtio.h
 +++ open-amp/lib/include/openamp/rpmsg_virtio.h
-@@ -297,6 +297,39 @@ static inline int rpmsg_virtio_get_buffer_size(struct rpmsg_device *rdev)
+@@ -297,6 +297,38 @@ static inline int rpmsg_virtio_get_buffer_size(struct rpmsg_device *rdev)
  	return rpmsg_virtio_get_tx_buffer_size(rdev);
  }
  
@@ -63,12 +63,11 @@ index 5eef8b7..89275db 100644
 + * @param rvdev	Pointer to rpmsg device
 + * @param len	Size of received buffer
 + * @param idx	Index of buffer
-+ * @param last	Indicates whether this is the last buffer
 + *
 + * @return Pointer to received buffer
 + */
 +void *rpmsg_virtio_get_rx_buffer(struct rpmsg_virtio_device *rvdev,
-+				 uint32_t *len, uint16_t *idx, bool *last);
++				 uint32_t *len, uint16_t *idx);
 +
  /**
   * @brief Initialize rpmsg virtio device
@@ -104,7 +103,7 @@ index 3e9ff02..52eeaf0 100644
  	((struct rpmsg_hdr *)((unsigned char *)(p) - sizeof(struct rpmsg_hdr)))
  #define RPMSG_LOCATE_DATA(p) ((unsigned char *)(p) + sizeof(struct rpmsg_hdr))
 diff --git a/lib/rpmsg/rpmsg_virtio.c open-amp/lib/rpmsg/rpmsg_virtio.c
-index 46ce306..1d6259e 100644
+index f69a60b..c9f3596 100644
 --- a/lib/rpmsg/rpmsg_virtio.c
 +++ open-amp/lib/rpmsg/rpmsg_virtio.c
 @@ -20,25 +20,6 @@
@@ -133,7 +132,7 @@ index 46ce306..1d6259e 100644
  /**
   * struct vbuff_reclaimer_t - vring buffer recycler
   *
-@@ -210,44 +191,6 @@ static void *rpmsg_virtio_get_tx_buffer(struct rpmsg_virtio_device *rvdev,
+@@ -210,41 +191,6 @@ static void *rpmsg_virtio_get_tx_buffer(struct rpmsg_virtio_device *rvdev,
  	return data;
  }
  
@@ -145,12 +144,11 @@ index 46ce306..1d6259e 100644
 - * @param rvdev	Pointer to rpmsg device
 - * @param len	Size of received buffer
 - * @param idx	Index of buffer
-- * @param last	Indicates whether this is the last buffer
 - *
 - * @return Pointer to received buffer
 - */
 -static void *rpmsg_virtio_get_rx_buffer(struct rpmsg_virtio_device *rvdev,
--					uint32_t *len, uint16_t *idx, bool *last)
+-					uint32_t *len, uint16_t *idx)
 -{
 -	void *data = NULL;
 -
@@ -159,13 +157,11 @@ index 46ce306..1d6259e 100644
 -		/* used->len was written by the remote; never exceed our buffer */
 -		if (data && *len > rvdev->config.r2h_buf_size)
 -			*len = rvdev->config.r2h_buf_size;
--		*last = virtqueue_nused(rvdev->rvq) == 0;
 -	}
 -
 -	if (VIRTIO_ROLE_IS_DEVICE(rvdev->vdev)) {
 -		data =
 -		    virtqueue_get_first_avail_buffer(rvdev->rvq, idx, len);
--		*last = virtqueue_navail(rvdev->rvq) == 0;
 -	}
 -
 -	/* Invalidate the buffer before returning it */
@@ -178,7 +174,7 @@ index 46ce306..1d6259e 100644
  /**
   * @internal
   *
-@@ -279,33 +222,6 @@ static int rpmsg_virtio_wait_remote_ready(struct rpmsg_virtio_device *rvdev)
+@@ -276,33 +222,6 @@ static int rpmsg_virtio_wait_remote_ready(struct rpmsg_virtio_device *rvdev)
  	}
  }
  
@@ -212,7 +208,7 @@ index 46ce306..1d6259e 100644
  static void rpmsg_virtio_hold_rx_buffer(struct rpmsg_device *rdev, void *rxbuf)
  {
  	metal_mutex_acquire(&rdev->lock);
-@@ -313,21 +229,6 @@ static void rpmsg_virtio_hold_rx_buffer(struct rpmsg_device *rdev, void *rxbuf)
+@@ -310,21 +229,6 @@ static void rpmsg_virtio_hold_rx_buffer(struct rpmsg_device *rdev, void *rxbuf)
  	metal_mutex_release(&rdev->lock);
  }
  
@@ -234,12 +230,12 @@ index 46ce306..1d6259e 100644
  static void rpmsg_virtio_release_rx_buffer(struct rpmsg_device *rdev,
  					   void *rxbuf)
  {
-@@ -774,6 +675,32 @@ int rpmsg_virtio_get_tx_buffer_size(struct rpmsg_device *rdev)
+@@ -770,6 +674,30 @@ int rpmsg_virtio_get_tx_buffer_size(struct rpmsg_device *rdev)
  	return size;
  }
  
 +void *rpmsg_virtio_get_rx_buffer(struct rpmsg_virtio_device *rvdev,
-+				 uint32_t *len, uint16_t *idx, bool *last)
++				 uint32_t *len, uint16_t *idx)
 +{
 +	void *data = NULL;
 +
@@ -248,13 +244,11 @@ index 46ce306..1d6259e 100644
 +		/* used->len was written by the remote; never exceed our buffer */
 +		if (data && *len > rvdev->config.r2h_buf_size)
 +			*len = rvdev->config.r2h_buf_size;
-+		*last = virtqueue_nused(rvdev->rvq) == 0;
 +	}
 +
 +	if (VIRTIO_ROLE_IS_DEVICE(rvdev->vdev)) {
 +		data =
 +		    virtqueue_get_first_avail_buffer(rvdev->rvq, idx, len);
-+		*last = virtqueue_navail(rvdev->rvq) == 0;
 +	}
 +
 +	/* Invalidate the buffer before returning it */
@@ -267,7 +261,7 @@ index 46ce306..1d6259e 100644
  int rpmsg_virtio_get_rx_buffer_size(struct rpmsg_device *rdev)
  {
  	struct rpmsg_virtio_device *rvdev;
-@@ -810,6 +737,39 @@ int rpmsg_virtio_get_rx_buffer_size(struct rpmsg_device *rdev)
+@@ -806,6 +734,39 @@ int rpmsg_virtio_get_rx_buffer_size(struct rpmsg_device *rdev)
  	return size;
  }
  
