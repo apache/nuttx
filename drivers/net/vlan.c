@@ -413,7 +413,7 @@ void vlan_unregister(FAR struct netdev_lowerhalf_s *dev)
     }
 
   netdev_lower_vlan_del(vlan->real, vlan->tci & VLAN_VID_MASK);
-  iob_destroy_queue(&vlan->rxq);
+  iob_free_queue(&vlan->rxq);
   netdev_lower_unregister(dev);
   kmm_free(dev);
 }

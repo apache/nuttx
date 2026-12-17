@@ -117,7 +117,7 @@ void neighbor_add(FAR struct net_driver_s *dev, FAR net_ipv6addr_t ipaddr,
       /* Neighbor entry will be replaced, clean delayed IOBs if exist */
 
       work_cancel_sync(LPWORK, &g_neighbors[oldest_ndx].ne_work);
-      iob_destroy_queue(&g_neighbors[oldest_ndx].ne_queue);
+      iob_free_queue(&g_neighbors[oldest_ndx].ne_queue);
     }
   else if (found && addr != NULL)
     {

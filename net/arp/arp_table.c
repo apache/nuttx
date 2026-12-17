@@ -264,7 +264,7 @@ static void arp_unreach_work(FAR void *param)
 {
   FAR struct arp_entry_s *tabptr = (FAR struct arp_entry_s *)param;
 
-  iob_destroy_queue(&tabptr->at_queue);
+  iob_free_queue(&tabptr->at_queue);
 }
 #endif
 
@@ -352,7 +352,7 @@ int arp_update(FAR struct net_driver_s *dev, in_addr_t ipaddr,
       /* arp entry will be replaced, clean delayed iobs if exist */
 
       work_cancel_sync(LPWORK, &tabptr->at_work);
-      iob_destroy_queue(&tabptr->at_queue);
+      iob_free_queue(&tabptr->at_queue);
     }
   else if (found && ethaddr != NULL)
     {
@@ -619,7 +619,7 @@ void arp_cleanup(FAR struct net_driver_s *dev, bool skip_perm)
 
 #ifdef CONFIG_NET_ARP_SEND_QUEUE
           work_cancel_sync(LPWORK, &g_arptable[i].at_work);
-          iob_destroy_queue(&g_arptable[i].at_queue);
+          iob_free_queue(&g_arptable[i].at_queue);
 #endif
 
           memset(&g_arptable[i], 0, sizeof(struct arp_entry_s));
