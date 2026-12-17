@@ -136,7 +136,12 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
        * move.
        */
 
-      bytesize = pgincr << MM_PGSHIFT;
+      /* Widen the page count before the shift: pgincr is an unsigned int,
+       * so the shift below would wrap in 32 bits for a large increment
+       * even when the page count itself fits.
+       */
+
+      bytesize = (size_t)pgincr << MM_PGSHIFT;
       mm_extend(heap, (FAR void *)allocbase, bytesize, 0);
       if ((uintptr_t)mm_brkaddr(heap, 0) == brkaddr)
         {
