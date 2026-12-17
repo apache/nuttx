@@ -319,7 +319,7 @@ class ParseBinaryLogTool:
         one.add("uint8", "nc_priority")
         one.add("uint8", "nc_cpu")
         one.add(self.symbol_tables.typeinfo["pid_t"], "nc_pid")
-        one.add(self.symbol_tables.typeinfo["clock_t"], "nc_systime")
+        one.add("uint64", "nc_systime")
         res = one.deserialize(self.in_bytes, st)
 
         # check length
@@ -653,7 +653,7 @@ class TraceDecoder(SymbolTables):
         note_common.add("uint8", "nc_priority")
         note_common.add("uint8", "nc_cpu")
         note_common.add(self.typeinfo["pid_t"], "nc_pid")
-        note_common.add(self.typeinfo["clock_t"], "nc_systime")
+        note_common.add("uint64", "nc_systime")
         return note_common
 
     def note_printf_define(self, length):

@@ -47,7 +47,7 @@ struct notefdx_s
 struct notefdx_channel_s
 {
   T32_FDX_BUFFER header;
-  volatile T32_FDX_DATATYPE data[CONFIG_TRACE32_FDX_NOTE_BUFSIZE];
+  volatile T32_FDX_DATATYPE data[CONFIG_DRIVERS_NOTET32FDX_BUFSIZE];
   spinlock_t lock;
 };
 
@@ -62,32 +62,61 @@ static void notefdx_add(FAR struct note_driver_s *drv,
  * Private Data
  ****************************************************************************/
 
-#ifdef TRACE32_FDX_NOTE_SECTION
-locate_data(CONFIG_TRACE32_FDX_NOTE_SECTION)
+#ifdef DRIVERS_NOTET32FDX_SECTION
+locate_data(CONFIG_DRIVERS_NOTET32FDX_SECTION)
 #endif
-static struct notefdx_channel_s g_fdx_note_channel;
+static struct notefdx_channel_s g_fdx_note_channel =
+{
+  .header =
+    {
+      .enable = 0,
+      .size = sizeof(g_fdx_note_channel.data),
+      .hostindex = 0,
+      .targetindex = 0,
+      .stall = 0,
+      .pending = 0,
+      .transferlen = 0,
+      .transferchannel = 0x1,
+    },
+  .data =
+    {
+      0
+    },
+  .lock = SP_UNLOCKED,
+};
 
 static const struct note_driver_ops_s g_notefdx_ops =
 {
   notefdx_add,
 };
 
+/****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
 struct notefdx_s g_notefdx =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "fdx",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
-        CONFIG_TRACE32_FDX_NOTE_FILTER_DEFAULT_MODE,
+        CONFIG_DRIVERS_NOTET32FDX_FILTER_DEFAULT_MODE,
 #  ifdef CONFIG_SMP
-        CONFIG_TRACE32_FDX_NOTE_CPUSET
+        CONFIG_DRIVERS_NOTET32FDX_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notefdx_ops
   },
+  .channel = &g_fdx_note_channel,
   NULL,
 };
 
@@ -143,26 +172,4 @@ static void notefdx_add(FAR struct note_driver_s *drv,
 
   T32_Fdx_SendPoll(channel, (FAR void *)buf, notelen);
   spin_unlock_irqrestore(&channel->lock, flags);
-}
-
-/****************************************************************************
- * Name: notefdx_register
- *
- * Description:
- *   Register a trace32 fdx driver using note_driver_register
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
- ****************************************************************************/
-
-int notefdx_register(void)
-{
-  T32_Fdx_InitChannel(g_fdx_note_channel);
-  T32_Fdx_EnableChannel(g_fdx_note_channel);
-  g_notefdx.channel = &g_fdx_note_channel;
-  return note_driver_register(&g_notefdx.driver);
 }
