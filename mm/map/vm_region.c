@@ -30,6 +30,8 @@
 #include <nuttx/pgalloc.h>
 #include <nuttx/debug.h>
 
+#include <errno.h>
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -150,6 +152,14 @@ int vm_unmap_region(FAR struct mm_map_s *mm,
   int ret;
 
   DEBUGASSERT(size && vaddr);
+
+  /* Account for the offset of vaddr in the first page without wrapping. */
+
+  if (size > SIZE_MAX - ((uintptr_t)vaddr & MM_PGMASK))
+    {
+      return -EINVAL;
+    }
+
   size += ((uintptr_t)vaddr & MM_PGMASK);
   vaddr = (FAR void *)MM_PGALIGNDOWN(vaddr);
   ret = up_shmdt((uintptr_t)vaddr, MM_NPAGES(size));
