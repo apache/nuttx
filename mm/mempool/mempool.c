@@ -572,6 +572,16 @@ FAR void *mempool_tryallocate_throttled(FAR struct mempool_s *pool,
 
   flags = spin_lock_irqsave_notrace(&pool->lock);
 
+  /* The maximum number of concurrent allocations applies whether or not a
+   * free block is queued.
+   */
+
+  if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
+    {
+      spin_unlock_irqrestore_notrace(&pool->lock, flags);
+      return NULL;
+    }
+
   /* Check throttle limit */
 
   if (throttled && pool->throttle &&
@@ -661,6 +671,17 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           minfo("INFO: mempool_allocate: free:%zu throttle=%zu\n",
                 pool->ntotal - pool->nalloc, pool->throttle);
         }
+      else if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
+        {
+          /* The maximum number of concurrent allocations is reached,
+           * whether or not a free block is queued.
+           */
+
+          spin_unlock_irqrestore_notrace(&pool->lock, flags);
+          merr("ERROR: mempool_allocate: maxalloc=%zu\n",
+               pool->maxalloc);
+          break;
+        }
       else
         {
           bypass = kasan_bypass(true);
@@ -669,15 +690,6 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           if (blk == NULL)
             {
               size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
-
-              if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
-                {
-                  kasan_bypass(bypass);
-                  spin_unlock_irqrestore_notrace(&pool->lock, flags);
-                  merr("ERROR: mempool_allocate: maxalloc=%zu\n",
-                       pool->maxalloc);
-                  break;
-                }
 
               kasan_bypass(bypass);
               spin_unlock_irqrestore_notrace(&pool->lock, flags);
@@ -865,12 +877,25 @@ size_t mempool_navail_throttled(FAR struct mempool_s *pool, bool throttled)
 {
   irqstate_t flags;
   size_t ret;
+  size_t left;
 
   DEBUGASSERT(pool != NULL);
   mempool_try_init(pool);
 
   flags = spin_lock_irqsave_notrace(&pool->lock);
   ret = pool->ntotal - pool->nalloc;
+  if (pool->maxalloc > 0u)
+    {
+      /* Allocations stop at maxalloc even when free blocks remain. */
+
+      left = pool->nalloc < pool->maxalloc ?
+             pool->maxalloc - pool->nalloc : 0;
+      if (ret > left)
+        {
+          ret = left;
+        }
+    }
+
   if (throttled && pool->throttle)
     {
       if (ret > pool->throttle)
