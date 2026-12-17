@@ -383,6 +383,14 @@ mempool_multiple_init(FAR const char *name,
       minpoolsize = config->poolsize[0];
       for (i = 0; i < config->npools; i++)
         {
+          if (i > 0u &&
+              config->poolsize[i] < config->poolsize[i - 1u])
+            {
+              /* The delta calculation below assumes increasing sizes. */
+
+              return NULL;
+            }
+
           if (minpoolsize > config->poolsize[i])
             {
               minpoolsize = config->poolsize[i];
