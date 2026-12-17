@@ -1249,6 +1249,7 @@ static uint32_t mcan_getreg(struct sam_mcan_s *priv, int offset)
 static uint32_t mcan_getreg(struct sam_mcan_s *priv, int offset)
 {
   const struct sam_config_s *config = priv->config;
+
   return getreg32(config->base + offset);
 }
 
@@ -1854,12 +1855,12 @@ static int mcan_add_extfilter(struct sam_mcan_s *priv,
               regval |= (MCAN_CCCR_INIT | MCAN_CCCR_CCE);
               mcan_putreg(priv, SAM_MCAN_CCCR_OFFSET, regval);
 
-             /* Update the Global Filter Configuration so that received
-              * messages are rejected if they do not match the acceptance
-              * filter.
-              *
-              *   ANFE=2: Discard all rejected frames
-              */
+              /* Update the Global Filter Configuration so that received
+               * messages are rejected if they do not match the acceptance
+               * filter.
+               *
+               *   ANFE=2: Discard all rejected frames
+               */
 
               regval  = mcan_getreg(priv, SAM_MCAN_GFC_OFFSET);
               regval &= ~MCAN_GFC_ANFE_MASK;
@@ -2121,12 +2122,12 @@ static int mcan_add_stdfilter(struct sam_mcan_s *priv,
               regval |= (MCAN_CCCR_INIT | MCAN_CCCR_CCE);
               mcan_putreg(priv, SAM_MCAN_CCCR_OFFSET, regval);
 
-             /* Update the Global Filter Configuration so that received
-              * messages are rejected if they do not match the acceptance
-              * filter.
-              *
-              *   ANFS=2: Discard all rejected frames
-              */
+              /* Update the Global Filter Configuration so that received
+               * messages are rejected if they do not match the acceptance
+               * filter.
+               *
+               *   ANFS=2: Discard all rejected frames
+               */
 
               regval  = mcan_getreg(priv, SAM_MCAN_GFC_OFFSET);
               regval &= ~MCAN_GFC_ANFS_MASK;
@@ -2924,7 +2925,7 @@ static int mcan_ioctl(struct can_dev_s *dev, int cmd, unsigned long arg)
 
       /* CANIOC_IOFLUSH
        *   Description:    Flush data received but not read, and data queued
-                           but not transmitted
+       *                   but not transmitted
        *   Argument:       None
        *   Returned Value: Zero (OK) is returned on success.  Otherwise -1
        *                   (ERROR) is returned with the errno variable set
@@ -3818,8 +3819,8 @@ static int mcan_interrupt(int irq, void *context, void *arg)
 
           if ((ie & MCAN_INT_ACKE) == 0)
             {
-                ie |= MCAN_INT_ACKE;
-                mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
+              ie |= MCAN_INT_ACKE;
+              mcan_putreg(priv, SAM_MCAN_IE_OFFSET, ie);
             }
 
           /* Clear the pending TX completion interrupt (and all
@@ -4229,10 +4230,10 @@ static int mcan_hw_initialize(struct sam_mcan_s *priv)
 
   if (config->loopback)
     {
-     /* MCAN_CCCR_TEST  - Test mode enable
-      * MCAN_CCCR_MON   - Bus monitoring mode (for internal loopback)
-      * MCAN_TEST_LBCK  - Loopback mode
-      */
+      /* MCAN_CCCR_TEST  - Test mode enable
+       * MCAN_CCCR_MON   - Bus monitoring mode (for internal loopback)
+       * MCAN_TEST_LBCK  - Loopback mode
+       */
 
       regval = mcan_getreg(priv, SAM_MCAN_CCCR_OFFSET);
       regval |= (MCAN_CCCR_TEST | MCAN_CCCR_MON);
@@ -4323,19 +4324,19 @@ struct can_dev_s *sam_mcan_initialize(int port)
 #ifdef CONFIG_SAMA5_MCAN0
       case MCAN0:
 
-        /* Enable CLK */
+      /* Enable CLK */
 
         regval |= PMC_PCR_PID(SAM_PID_MCAN0);
         putreg32(regval, SAM_PMC_PCR);
         sam_mcan0_enableclk();
 
-        /* Select the MCAN0 device structure */
+      /* Select the MCAN0 device structure */
 
         dev    = &g_mcan0dev;
         priv   = &g_mcan0priv;
         config = &g_mcan0const;
 
-        /* Configure MCAN0 Message RAM Base Address */
+      /* Configure MCAN0 Message RAM Base Address */
 
         regval  = getreg32(SAM_SFR_VBASE + SAM_SFR_CAN_OFFSET) &
                            SAM_MCAN0_SFR_MASK;
@@ -4347,19 +4348,19 @@ struct can_dev_s *sam_mcan_initialize(int port)
 #ifdef CONFIG_SAMA5_MCAN1
       case MCAN1:
 
-        /* Enable CLK */
+      /* Enable CLK */
 
         regval |= PMC_PCR_PID(SAM_PID_MCAN1);
         putreg32(regval, SAM_PMC_PCR);
         sam_mcan1_enableclk();
 
-        /* Select the MCAN1 device structure */
+      /* Select the MCAN1 device structure */
 
         dev    = &g_mcan1dev;
         priv   = &g_mcan1priv;
         config = &g_mcan1const;
 
-        /* Configure MCAN1 Message RAM Base Address */
+      /* Configure MCAN1 Message RAM Base Address */
 
         regval = getreg32(SAM_SFR_VBASE + SAM_SFR_CAN_OFFSET) &
                           SAM_MCAN1_SFR_MASK;
@@ -4370,9 +4371,10 @@ struct can_dev_s *sam_mcan_initialize(int port)
         break;
 #endif
       default:
-        canerr("ERROR: Unsupported mcan port %d\n", port);
-        return NULL;
-        break;
+        {
+          canerr("ERROR: Unsupported mcan port %d\n", port);
+          return NULL;
+        }
     }
 
   /* Is this the first time that we have handed out this device? */

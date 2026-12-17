@@ -193,7 +193,8 @@ static int imxrt_flexspi_fram_get_vendor_id(
                 const struct imxrt_flexspi_fram_dev_s *dev,
     uint8_t *vendor_id)
 {
-  uint8_t buffer[1] = {
+  uint8_t buffer[1] =
+  {
     0
   };
 
@@ -306,7 +307,8 @@ static int imxrt_flexspi_fram_erase_sector(
 {
   int stat;
   size_t remaining = FRAM_SECTOR_SIZE;
-  uint8_t buffer[FRAM_SECTOR_SIZE] = {
+  uint8_t buffer[FRAM_SECTOR_SIZE] =
+  {
     0xff
   };
 
@@ -343,7 +345,8 @@ static int imxrt_flexspi_fram_erase_chip(
   int stat;
   size_t remaining = FRAM_SIZE;
   size_t offset = 0;
-  uint8_t buffer[FRAM_SECTOR_SIZE] = {
+  uint8_t buffer[FRAM_SECTOR_SIZE] =
+  {
     0xff
   };
 
@@ -616,6 +619,7 @@ static int imxrt_flexspi_fram_ioctl(struct mtd_dev_s *dev,
         {
           struct partition_info_s *info =
             (struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = (FRAM_SIZE / FRAM_SECTOR_SIZE);

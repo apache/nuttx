@@ -750,6 +750,7 @@ static struct sam_gtd_s *sam_tdalloc(void)
 static void sam_tdfree(struct sam_gtd_s *td)
 {
   struct sam_list_s *tdfree = (struct sam_list_s *)td;
+
   DEBUGASSERT(td);
 
   tdfree->flink = g_tdfree;
@@ -771,6 +772,7 @@ static void sam_tdfree(struct sam_gtd_s *td)
 static uint8_t *sam_tballoc(void)
 {
   uint8_t *ret = (uint8_t *)g_tbfree;
+
   if (ret)
     {
       g_tbfree = ((struct sam_list_s *)ret)->flink;
@@ -1952,6 +1954,7 @@ static void sam_rhsc_bottomhalf(void)
       if ((rhportst & OHCI_RHPORTST_CSC) != 0)
         {
           uint32_t rhstatus = sam_getreg(SAM_USBHOST_RHSTATUS);
+
           usbhost_vtrace1(OHCI_VTRACE1_CSC, rhstatus);
 
           /* If DRWE is set, Connect Status Change indicates a remote
@@ -2358,6 +2361,7 @@ static int sam_wait(struct usbhost_connection_s *conn,
           if (!rhport->connected)
             {
               uint32_t regval  = getreg32(SAM_SFR_OHCIICR);
+
               regval &= ~SFR_OHCIICR_RES(rhpndx);
               putreg32(regval, SAM_SFR_OHCIICR);
             }
@@ -2785,25 +2789,25 @@ static int sam_epalloc(struct usbhost_driver_s *drvr,
 
   switch (ed->xfrtype)
     {
-    case USB_EP_ATTR_XFER_CONTROL:
-      ret = sam_addctrled(ed);
-      break;
+      case USB_EP_ATTR_XFER_CONTROL:
+        ret = sam_addctrled(ed);
+        break;
 
-    case USB_EP_ATTR_XFER_BULK:
-      ret = sam_addbulked(ed);
-      break;
+      case USB_EP_ATTR_XFER_BULK:
+        ret = sam_addbulked(ed);
+        break;
 
-    case USB_EP_ATTR_XFER_INT:
-      ret = sam_addinted(epdesc, ed);
-      break;
+      case USB_EP_ATTR_XFER_INT:
+        ret = sam_addinted(epdesc, ed);
+        break;
 
-    case USB_EP_ATTR_XFER_ISOC:
-      ret = sam_addisoced(epdesc, ed);
-      break;
+      case USB_EP_ATTR_XFER_ISOC:
+        ret = sam_addisoced(epdesc, ed);
+        break;
 
-    default:
-      ret = -EINVAL;
-      break;
+      default:
+        ret = -EINVAL;
+        break;
     }
 
   /* Was the ED successfully added? */
@@ -2880,25 +2884,25 @@ static int sam_epfree(struct usbhost_driver_s *drvr, usbhost_ep_t ep)
 
   switch (ed->xfrtype)
     {
-    case USB_EP_ATTR_XFER_CONTROL:
-      ret = sam_remctrled(eplist->ed);
-      break;
+      case USB_EP_ATTR_XFER_CONTROL:
+        ret = sam_remctrled(eplist->ed);
+        break;
 
-    case USB_EP_ATTR_XFER_BULK:
-      ret = sam_rembulked(eplist->ed);
-      break;
+      case USB_EP_ATTR_XFER_BULK:
+        ret = sam_rembulked(eplist->ed);
+        break;
 
-    case USB_EP_ATTR_XFER_INT:
-      ret = sam_reminted(eplist->ed);
-      break;
+      case USB_EP_ATTR_XFER_INT:
+        ret = sam_reminted(eplist->ed);
+        break;
 
-    case USB_EP_ATTR_XFER_ISOC:
-      ret = sam_remisoced(eplist->ed);
-      break;
+      case USB_EP_ATTR_XFER_ISOC:
+        ret = sam_remisoced(eplist->ed);
+        break;
 
-    default:
-      ret = -EINVAL;
-      break;
+      default:
+        ret = -EINVAL;
+        break;
     }
 
   /* Put the ED and tail TDs back into the free list */
@@ -3465,17 +3469,17 @@ static ssize_t sam_transfer(struct usbhost_driver_s *drvr, usbhost_ep_t ep,
   usbhost_trace2(OHCI_TRACE2_BADTDSTATUS, RHPORT(rhport), ed->tdstatus);
   switch (ed->tdstatus)
     {
-    case TD_CC_STALL:
-      ret = -EPERM;
-      break;
+      case TD_CC_STALL:
+        ret = -EPERM;
+        break;
 
-    case TD_CC_USER:
-      ret = -ESHUTDOWN;
-      break;
+      case TD_CC_USER:
+        ret = -ESHUTDOWN;
+        break;
 
-    default:
-      ret = -EIO;
-      break;
+      default:
+        ret = -EIO;
+        break;
     }
 
 errout:
@@ -3535,6 +3539,7 @@ static void sam_asynch_completion(struct sam_eplist_s *eplist)
       if ((ed->hw.ctrl & ED_CONTROL_D_MASK) == ED_CONTROL_D_IN)
         {
           uintptr_t buffaddr = (uintptr_t)eplist->buffer;
+
           up_invalidate_dcache(buffaddr, buffaddr + eplist->buflen);
         }
 
@@ -3551,17 +3556,17 @@ static void sam_asynch_completion(struct sam_eplist_s *eplist)
 
       switch (ed->tdstatus)
         {
-        case TD_CC_STALL:
-          nbytes = -EPERM;
-          break;
+          case TD_CC_STALL:
+            nbytes = -EPERM;
+            break;
 
-        case TD_CC_USER:
-          nbytes = -ESHUTDOWN;
-          break;
+          case TD_CC_USER:
+            nbytes = -ESHUTDOWN;
+            break;
 
-        default:
-          nbytes = -EIO;
-          break;
+          default:
+            nbytes = -EIO;
+            break;
         }
     }
 

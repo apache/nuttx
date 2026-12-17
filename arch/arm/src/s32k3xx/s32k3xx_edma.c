@@ -640,13 +640,13 @@ static inline void s32k3xx_tcd_configure(struct s32k3xx_edmatcd_s *tcd,
   if (tcd->saddr >= (uint32_t)DTCM_BASE_ADDR &&
       tcd->saddr < (uint32_t)DTCM_END_ADDR)
     {
-        tcd->saddr += DTCM_BACKDOOR_OFFSET;
+      tcd->saddr += DTCM_BACKDOOR_OFFSET;
     }
 
   if (tcd->daddr >= (uint32_t)DTCM_BASE_ADDR &&
       tcd->daddr < (uint32_t)DTCM_END_ADDR)
     {
-        tcd->daddr += DTCM_BACKDOOR_OFFSET;
+      tcd->daddr += DTCM_BACKDOOR_OFFSET;
     }
 #endif
 
@@ -746,10 +746,10 @@ static void s32k3xx_dmaterminate(struct s32k3xx_dmach_s *dmach, int result)
        * if not continue to free tcds in chain
        */
 
-       next = dmach->flags & EDMA_CONFIG_LOOPDEST ?
-              NULL : (struct s32k3xx_edmatcd_s *)tcd->dlastsga;
+      next = dmach->flags & EDMA_CONFIG_LOOPDEST ?
+             NULL : (struct s32k3xx_edmatcd_s *)tcd->dlastsga;
 
-       s32k3xx_tcd_free_nolock(tcd);
+      s32k3xx_tcd_free_nolock(tcd);
     }
 
   dmach->head = NULL;
@@ -1524,6 +1524,7 @@ unsigned int s32k3xx_dmach_getcount(DMACH_HANDLE *handle)
 unsigned int s32k3xx_dmach_idle(DMACH_HANDLE handle)
 {
   struct s32k3xx_dmach_s *dmach = (struct s32k3xx_dmach_s *)handle;
+
   return dmach->state == S32K3XX_DMA_IDLE ? 0 : -1;
 }
 
