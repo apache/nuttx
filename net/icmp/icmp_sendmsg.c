@@ -447,6 +447,16 @@ ssize_t icmp_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
     {
       return -EMSGSIZE;
     }
+
+  /* As on Linux, multicast with TTL 0 does not leave the host.  NuttX does
+   * not loop multicast back to local sockets, so nothing is sent.
+   */
+
+  if (conn->proto == IPPROTO_IGMP && conn->mcast_ttl == 0 &&
+      IN_MULTICAST(NTOHL(inaddr->sin_addr.s_addr)))
+    {
+      return len;
+    }
 #endif
 
 #ifndef CONFIG_NET_IPFRAG
@@ -501,11 +511,14 @@ ssize_t icmp_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
                                                * data payload */
 
 #ifdef CONFIG_NET_IGMP_SOCKET
-  /* IGMP: TTL 1 for a multicast address (RFC 2236 section 2) */
+  /* IGMP: IP_MULTICAST_TTL (default 1) for a multicast address, else
+   * IP_TTL
+   */
 
   state.snd_igmp   = conn->proto == IPPROTO_IGMP;
   state.snd_ttl    = IN_MULTICAST(NTOHL(state.snd_toaddr)) ?
-                     IGMP_TTL : IP_TTL_DEFAULT;
+                     conn->mcast_ttl :
+                     conn->ttl != 0 ? conn->ttl : IP_TTL_DEFAULT;
 #endif
 
   conn_dev_lock(&conn->sconn, dev);

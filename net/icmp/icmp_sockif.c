@@ -39,6 +39,9 @@
 #include <nuttx/mm/iob.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/icmp.h>
+#ifdef CONFIG_NET_IGMP_SOCKET
+#  include <nuttx/net/igmp.h>
+#endif
 #include <socket/socket.h>
 
 #include "icmp/icmp.h"
@@ -148,6 +151,7 @@ static int icmp_setup(FAR struct socket *psock)
       conn->crefs = 1;
 #ifdef CONFIG_NET_IGMP_SOCKET
       conn->proto = psock->s_proto;
+      conn->mcast_ttl = IGMP_TTL;
 #endif
       if (psock->s_type != SOCK_RAW)
         {
@@ -559,6 +563,54 @@ static int icmp_igmp_multicast_if(FAR struct socket *psock,
   conn_unlock(&conn->sconn);
   return OK;
 }
+
+/****************************************************************************
+ * Name: icmp_igmp_ttl
+ *
+ * Description:
+ *   IP_TTL and IP_MULTICAST_TTL of a raw IPPROTO_IGMP socket, as on Linux:
+ *   IP_TTL is 1 to 255 for a unicast destination, and -1 restores the
+ *   default.  IP_MULTICAST_TTL is 0 to 255 for a multicast destination,
+ *   and -1 restores the default 1.  With 0 the message does not leave the
+ *   host.
+ *
+ ****************************************************************************/
+
+static int icmp_igmp_ttl(FAR struct socket *psock, int option,
+                         FAR const void *value, socklen_t value_len)
+{
+  FAR struct icmp_conn_s *conn = psock->s_conn;
+  int ttl;
+
+  if (value == NULL || value_len == 0)
+    {
+      return -EINVAL;
+    }
+
+  ttl = value_len >= sizeof(int) ? *(FAR const int *)value :
+                                   *(FAR const uint8_t *)value;
+  if (ttl == -1)
+    {
+      ttl = option == IP_TTL ? 0 : IGMP_TTL;
+    }
+  else if (ttl < (option == IP_TTL ? 1 : 0) || ttl > 255)
+    {
+      return -EINVAL;
+    }
+
+  conn_lock(&conn->sconn);
+  if (option == IP_TTL)
+    {
+      conn->ttl = ttl;
+    }
+  else
+    {
+      conn->mcast_ttl = ttl;
+    }
+
+  conn_unlock(&conn->sconn);
+  return OK;
+}
 #endif
 
 /****************************************************************************
@@ -599,9 +651,16 @@ static int icmp_setsockopt(FAR struct socket *psock, int level, int option,
 
       case SOL_IP:
 #ifdef CONFIG_NET_IGMP_SOCKET
-        if (ICMP_IS_IGMP_SOCKET(psock) && option == IP_MULTICAST_IF)
+        if (ICMP_IS_IGMP_SOCKET(psock))
           {
-            return icmp_igmp_multicast_if(psock, value, value_len);
+            if (option == IP_MULTICAST_IF)
+              {
+                return icmp_igmp_multicast_if(psock, value, value_len);
+              }
+            else if (option == IP_TTL || option == IP_MULTICAST_TTL)
+              {
+                return icmp_igmp_ttl(psock, option, value, value_len);
+              }
           }
 #endif
 
