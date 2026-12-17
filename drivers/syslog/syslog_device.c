@@ -669,7 +669,7 @@ static int syslog_dev_flush(FAR syslog_channel_t *channel)
  *
  * Description:
  *   Initialize to use the character device (or file) at
- *   CONFIG_SYSLOG_DEVPATH as the SYSLOG sink.
+ *   CONFIG_SYSLOG_CHAR_DEVPATH as the SYSLOG sink.
  *
  *   On power up, the SYSLOG facility is non-existent or limited to very
  *   low-level output.  This function may be called later in the
