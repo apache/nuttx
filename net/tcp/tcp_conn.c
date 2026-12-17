@@ -1936,13 +1936,15 @@ uint32_t tcp_conn_lastid(void)
  *   remove the connection from the list of active TCP connections
  *
  * Assumptions:
- *   This function is called from network logic with the network locked.
+ *   The caller may hold the lock of the connection's device.
  *
  ****************************************************************************/
 
 void tcp_removeconn(FAR struct tcp_conn_s *conn)
 {
+  tcp_conn_list_lock();
   dq_rem(&conn->sconn.s_node, &g_active_tcp_connections);
+  tcp_conn_list_unlock();
 }
 
 /****************************************************************************
