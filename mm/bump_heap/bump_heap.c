@@ -877,6 +877,14 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
 
   flags = spin_lock_irqsave(&heap->lock);
 
+#if CONFIG_MM_REGIONS > 1
+  if (heap->region >= heap->nregions)
+    {
+      spin_unlock_irqrestore(&heap->lock, flags);
+      return -ENOMEM;
+    }
+#endif
+
   end = mm_bump_region_end(heap);
 
   if (heap->next >= end)
