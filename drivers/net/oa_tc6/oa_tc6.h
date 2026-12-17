@@ -357,6 +357,7 @@ struct oa_tc6_driver_s
   int rx_pkt_idx;                       /* Position in the RX netpacket    */
   int tx_pkt_len;                       /* Length of the TX packet         */
   bool rx_pkt_ready;                    /* RX packet ready to be received  */
+  bool no_csarfe;                       /* Do not set CSARFE with ZARFE    */
 
   const struct oa_tc6_ops_s *ops;       /* MAC-PHY device-specific hooks   */
 };
