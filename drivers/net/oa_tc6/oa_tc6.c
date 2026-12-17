@@ -121,9 +121,6 @@ static void oa_tc6_deselect_spi_raw(FAR struct spi_dev_s *spi,
 
 /* OA-TC6 reset and configuration */
 
-static int oa_tc6_read_reg_raw(FAR struct spi_dev_s *spi,
-                               FAR const struct oa_tc6_config_s *config,
-                               oa_tc6_regid_t regid, FAR uint32_t *word);
 static int oa_tc6_get_phyid(FAR struct spi_dev_s *spi,
                             FAR const struct oa_tc6_config_s *config,
                             FAR uint32_t *phyid);
@@ -990,9 +987,9 @@ static void oa_tc6_deselect_spi_raw(FAR struct spi_dev_s *spi,
  *
  ****************************************************************************/
 
-static int oa_tc6_read_reg_raw(FAR struct spi_dev_s *spi,
-                               FAR const struct oa_tc6_config_s *config,
-                               oa_tc6_regid_t regid, FAR uint32_t *word)
+int oa_tc6_read_reg_raw(FAR struct spi_dev_s *spi,
+                        FAR const struct oa_tc6_config_s *config,
+                        oa_tc6_regid_t regid, FAR uint32_t *word)
 {
   uint32_t txdata[3];
   uint32_t rxdata[3];
@@ -1074,24 +1071,26 @@ static int oa_tc6_init_by_id(FAR struct spi_dev_s *spi,
                              FAR const struct oa_tc6_config_s *config,
                              uint32_t phyid)
 {
-  switch (phyid)
-    {
 #ifdef CONFIG_NET_OA_TC6_NCV7410
-      case OA_TC6_NCV7410_PHYID:
-        ninfo("Info: Detected NCV7410 or NCN26010\n");
-        return ncv7410_initialize(spi, config);
-#endif
-#ifdef CONFIG_NET_OA_TC6_LAN865X
-      case OA_TC6_LAN865X_PHYID:
-        ninfo("Info: Detected LAN865x\n");
-        return lan865x_initialize(spi, config);
-#endif
-      default:
-        nerr("Error: Unknown PHYID 0x%08lX. "
-             "Is the support enabled in Kconfig? "
-             "Does the revision match?\n", phyid);
-        return -EINVAL;
+  if (phyid == OA_TC6_NCV7410_PHYID)
+    {
+      ninfo("Info: Detected NCV7410 or NCN26010\n");
+      return ncv7410_initialize(spi, config);
     }
+#endif
+
+#ifdef CONFIG_NET_OA_TC6_LAN865X
+  if (((phyid & OA_TC6_PHYID_OUI_MASK) >> OA_TC6_PHYID_OUI_POS) ==
+      OA_TC6_LAN865X_OUI)
+    {
+      return lan865x_initialize(spi, config);
+    }
+#endif
+
+  nerr("Error: Unknown PHYID 0x%08lX. "
+       "Is the support enabled in Kconfig? "
+       "Does the revision match?\n", phyid);
+  return -EINVAL;
 }
 
 /****************************************************************************
