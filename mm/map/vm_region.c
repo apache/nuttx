@@ -110,9 +110,19 @@ FAR void *vm_map_region(FAR struct mm_map_s *mm,
 
   DEBUGASSERT(paddr);
 
+  /* Account for the offset of paddr in the first page without wrapping. */
+
+  if (size > SIZE_MAX - (paddr & MM_PGMASK))
+    {
+      return NULL;
+    }
+
   size += (paddr & MM_PGMASK);
   npages = MM_NPAGES(size);
-  DEBUGASSERT(npages);
+  if (npages == 0u)
+    {
+      return NULL;
+    }
 
   vaddr = vm_alloc_region(mm, 0, size);
   if (vaddr)
