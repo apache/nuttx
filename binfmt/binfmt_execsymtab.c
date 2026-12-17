@@ -70,9 +70,13 @@ extern int CONFIG_EXECFUNCS_NSYMBOLS_VAR;
  * Private Data
  ****************************************************************************/
 
-static FAR const struct symtab_s *g_exec_symtab;
-static int g_exec_nsymbols;
-static spinlock_t g_exec_lock = SP_UNLOCKED;
+static DEFINE_PER_CPU_BSS_BMP(FAR const struct symtab_s *, g_exec_symtab);
+static DEFINE_PER_CPU_BSS_BMP(int, g_exec_nsymbols);
+static DEFINE_PER_CPU_BSS_BMP(spinlock_t, g_exec_lock);
+
+#define g_exec_symtab   this_cpu_var_bmp(g_exec_symtab)
+#define g_exec_nsymbols this_cpu_var_bmp(g_exec_nsymbols)
+#define g_exec_lock     this_cpu_var_bmp(g_exec_lock)
 
 /****************************************************************************
  * Public Functions
