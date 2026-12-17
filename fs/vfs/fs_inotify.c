@@ -1088,7 +1088,7 @@ static void inotify_queue_parent_event(FAR char *path, uint32_t mask,
   list = inotify_get_watch_list(path);
   if (list != NULL && (remote || !NOTIFY_IS_REMOTE(list)))
     {
-      inotify_queue_watch_list_event(list, mask | IN_ISDIR, cookie, name);
+      inotify_queue_watch_list_event(list, mask, cookie, name);
     }
 }
 
@@ -1745,14 +1745,19 @@ void notify_open(FAR const char *path, int oflags)
 
 void notify_close(FAR const char *path, int oflags)
 {
+  uint32_t mask = IN_CLOSE_NOWRITE;
+
   if ((oflags & O_ACCMODE) != O_RDONLY)
     {
-      notify_queue_path_event(path, IN_CLOSE_WRITE);
+      mask = IN_CLOSE_WRITE;
     }
-  else
+
+  if (oflags & O_DIRECTORY)
     {
-      notify_queue_path_event(path, IN_CLOSE_NOWRITE);
+      mask |= IN_ISDIR;
     }
+
+  notify_queue_path_event(path, mask);
 }
 
 /****************************************************************************
@@ -1848,7 +1853,7 @@ void notify_unlink(FAR const char *path)
 void notify_unmount(FAR const char *path)
 {
   nxmutex_lock(&g_inotify.lock);
-  notify_queue_path_event(path, IN_DELETE | IN_UNMOUNT);
+  notify_queue_path_event(path, IN_DELETE | IN_UNMOUNT | IN_ISDIR);
   nxmutex_unlock(&g_inotify.lock);
 }
 
@@ -1879,6 +1884,21 @@ void notify_create(FAR const char *path)
 {
   nxmutex_lock(&g_inotify.lock);
   notify_queue_path_event(path, IN_CREATE);
+  nxmutex_unlock(&g_inotify.lock);
+}
+
+/****************************************************************************
+ * Name: notify_rmdir
+ *
+ * Description:
+ *   Report the removal of a directory.
+ *
+ ****************************************************************************/
+
+void notify_rmdir(FAR const char *path)
+{
+  nxmutex_lock(&g_inotify.lock);
+  notify_queue_path_event(path, IN_DELETE | IN_ISDIR);
   nxmutex_unlock(&g_inotify.lock);
 }
 
