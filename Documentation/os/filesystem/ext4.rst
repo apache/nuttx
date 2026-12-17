@@ -216,13 +216,13 @@ The type is registered like any other block-device file system:
 Comparison with other file systems
 ==================================
 
-============= ============ ========= ==========
-Feature       lwext4       FAT       LittleFS
-============= ============ ========= ==========
-Journaling    yes          no        yes
-Permissions   limited      basic     none
-Large files   yes (>2 GiB) up to 4 GiB limited
-============= ============ ========= ==========
+============= ============ ============ ==========
+Feature       lwext4       FAT          LittleFS
+============= ============ ============ ==========
+Journaling    yes          no           yes
+Permissions   limited      basic        none
+Large files   yes (>2 GiB) up to 4 GiB   limited
+============= ============ ============ ==========
 
 Limitations
 ===========
