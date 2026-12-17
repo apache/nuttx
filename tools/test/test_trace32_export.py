@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 ############################################################################
-# tools/test_trace32_export.py
+# tools/test/test_trace32_export.py
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -32,7 +32,7 @@ from pathlib import Path
 
 class Trace32ExportTest(unittest.TestCase):
     def test_exports_cpu_registers_and_stack(self):
-        script = Path(__file__).with_name("parsecallstack.py")
+        script = Path(__file__).resolve().parents[1].joinpath("parsecallstack.py")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             trace = root / "crash.log"
