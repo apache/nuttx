@@ -834,7 +834,7 @@ uint32_t *arm_decodefiq(uint32_t *regs)
  *   regs - A pointer to the register save area on the stack.
  ***************************************************************************/
 
-uint32_t * arm_decodeirq(uint32_t * regs)
+uint32_t *arm_decodeirq(uint32_t *regs)
 {
   int irq;
 
