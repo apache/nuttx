@@ -1573,8 +1573,8 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
  *   within that chunk that meets the alignment request and then frees any
  *   leading or trailing space.
  *
- *   The alignment argument must be a power of two (not checked).  8-byte
- *   alignment is guaranteed by normal malloc calls.
+ *   The alignment argument must be a power of two.  8-byte alignment is
+ *   guaranteed by normal malloc calls.
  *
  ****************************************************************************/
 
@@ -1591,6 +1591,17 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
   if (alignment == 0)
     {
       alignment = MM_ALIGN;
+    }
+
+  /* Make sure that alignment is less than half max size_t and that it is
+   * a power of two, so the alignment arithmetic cannot wrap or misalign
+   * the result.
+   */
+
+  if (alignment >= (SIZE_MAX / 2) ||
+      (alignment & (alignment - 1u)) != 0u)
+    {
+      return NULL;
     }
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
