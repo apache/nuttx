@@ -1159,6 +1159,15 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
       return;
     }
 
+  /* Reject an extension that would wrap the heap size or region end. */
+
+  if (size > SIZE_MAX - heap->mm_heapsize ||
+      size > SIZE_MAX - (uintptr_t)heap->mm_heapend[region])
+    {
+      mm_unlock(heap);
+      return;
+    }
+
   /* Extend the tlsf pool */
 
   oldsize = heap->mm_heapend[region] - heap->mm_heapstart[region];
