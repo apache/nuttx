@@ -207,6 +207,54 @@ else
   ARCHCPUFLAGS += -mfloat-abi=soft
 endif
 
-endif # CONFIG_ARCH_ARMV7A / CONFIG_ARCH_ARMV7R / CONFIG_ARCH_ARMV8R
+############################################################################
+# ARMv8-A AArch32 Toolchain
+############################################################################
+
+else ifeq ($(CONFIG_ARCH_ARMV8A),y)
+
+ifeq ($(CONFIG_ARCH_CORTEXA53_AARCH32),y)
+  ARCHCPUFLAGS += -mcpu=cortex-a53
+  LLVM_CPUTYPE := cortex-a53
+endif
+
+ifeq ($(CONFIG_ARM_THUMB),y)
+  LLVM_ARCHTYPE := thumbv8a
+else
+  LLVM_ARCHTYPE := armv8a
+endif
+
+ifeq ($(CONFIG_ARCH_FPU),y)
+  ifeq ($(CONFIG_ARM_FPU_ABI_SOFT),y)
+    LLVM_ABITYPE := eabi
+    ARCHCPUFLAGS += -mfloat-abi=softfp
+  else
+    LLVM_ABITYPE := eabihf
+    ARCHCPUFLAGS += -mfloat-abi=hard
+  endif
+
+  ifeq ($(CONFIG_ARM_NEON),y)
+    ARCHCPUFLAGS += -mfpu=neon-fp-armv8
+  else ifeq ($(CONFIG_ARM_DPFPU32),y)
+    ARCHCPUFLAGS += -mfpu=fp-armv8
+  else
+    ARCHCPUFLAGS += -mfpu=fpv5-d16
+  endif
+else
+  LLVM_ABITYPE := eabi
+  ARCHCPUFLAGS += -mfloat-abi=soft
+endif
+
+ifeq ($(CONFIG_ARM_TOOLCHAIN_ARMCLANG),y)
+  ifneq ($(CONFIG_ARCH_FPU),y)
+    LDFLAGS += --cpu=Cortex-A53.no_neon.no_vfp
+  else ifneq ($(CONFIG_ARM_NEON),y)
+    LDFLAGS += --cpu=Cortex-A53.no_neon
+  else
+    LDFLAGS += --cpu=Cortex-A53
+  endif
+endif
+
+endif # ARM A/R architecture
 
 include $(TOPDIR)/arch/arm/src/common/Toolchain.defs

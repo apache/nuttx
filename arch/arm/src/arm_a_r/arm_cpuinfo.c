@@ -150,7 +150,7 @@ ssize_t up_show_cpuinfo(char *buf, size_t buf_size, off_t file_off)
       /* Cpuid info */
 
       cpuid = CP15_GET(MIDR);
-#ifdef CONFIG_ARCH_ARMV8R
+#if defined(CONFIG_ARCH_ARMV8R) || defined(CONFIG_ARCH_ARMV8A)
       procfs_sprintf(buf, buf_size, &file_off,
                      "\nmodel name\t: %s rev %" PRIx32 " (%s)\n"
                      "CPU architecture: %s\n",
