@@ -1008,6 +1008,13 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
       /* Convert the increment to multiples of the page size */
 
       pgincr = MM_NPAGES(incr);
+      if (pgincr != MM_NPAGES(incr))
+        {
+          /* The page count does not fit in pgalloc() */
+
+          ret = -ENOMEM;
+          goto out;
+        }
 
       /* Allocate the requested number of pages and map them to the
        * break address.
@@ -1025,7 +1032,7 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
        * move.
        */
 
-      bytesize = pgincr << MM_PGSHIFT;
+      bytesize = (size_t)pgincr << MM_PGSHIFT;
       mm_extend(heap, (FAR void *)allocbase, bytesize, 0);
       if ((uintptr_t)mm_brkaddr(heap, 0) == brkaddr)
         {
