@@ -47,7 +47,7 @@
 
 #define MM_KFENCE_MAX_TRACK         CONFIG_MM_KFENCE_MAX_TRACK
 #define MM_KFENCE_COMM_LEN          16
-#define MM_KFENCE_BT_DEPTH          8
+#define MM_KFENCE_BT_DEPTH          CONFIG_MM_KFENCE_BT_DEPTH
 #define MM_KFENCE_QUARANTINE_MAXSIZE 16384
 
 /* Limit the sum of requested sizes, excluding allocator overhead. */
@@ -123,8 +123,9 @@ struct mm_kfence_realloc_ctx_s
 
 bool mm_kfence_sample_decide(void);
 size_t mm_kfence_tracked_extra(void);
+void mm_kfence_untracked(FAR void *mem);
 void mm_kfence_track(FAR void *heap, FAR void *mem, size_t reqsize,
-                     bool tracked, FAR void *caller);
+                     FAR void *caller);
 void mm_kfence_defer(FAR void *heap, FAR void *mem);
 bool mm_kfence_free_hook(FAR void *heap, FAR void **pmem);
 bool mm_kfence_oom_drain(FAR void *heap, size_t need);

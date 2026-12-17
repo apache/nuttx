@@ -72,9 +72,36 @@ config MM_KFENCE_SAMPLE_N
 		of each block number selects the position.  Increasing this
 		value reduces coverage without reducing static table sizes.
 
+choice
+	prompt "Heap checker profile"
+	default MM_KFENCE_TIER_STANDARD
+	---help---
+		Set initial capacities for new configurations. Individual
+		settings can be overridden. Recheck explicit values after
+		switching profiles in an existing configuration.
+
+config MM_KFENCE_TIER_LITE
+	bool "Lite"
+
+config MM_KFENCE_TIER_STANDARD
+	bool "Standard"
+
+config MM_KFENCE_TIER_FULL
+	bool "Full"
+
+endchoice
+
+config MM_KFENCE_BT_DEPTH
+	int "Allocation backtrace depth"
+	range 4 8
+	default 4 if MM_KFENCE_TIER_LITE
+	default 8
+
 config MM_KFENCE_MAX_TRACK
 	int "Heap tracking records"
-	range 256 1024
+	range 256 2048
+	default 256 if MM_KFENCE_TIER_LITE
+	default 2048 if MM_KFENCE_TIER_FULL
 	default 1024
 	---help---
 		Live allocations and retained release records share this table.
@@ -85,11 +112,14 @@ config MM_KFENCE_HASH_BUCKETS
 	int
 	default 512 if MM_KFENCE_MAX_TRACK <= 256
 	default 1024 if MM_KFENCE_MAX_TRACK <= 512
-	default 2048
+	default 2048 if MM_KFENCE_MAX_TRACK <= 1024
+	default 4096
 
 config MM_KFENCE_QUARANTINE_MAX
 	int "Maximum quarantined blocks"
-	range 1 32
+	range 1 64
+	default 16 if MM_KFENCE_TIER_LITE
+	default 64 if MM_KFENCE_TIER_FULL
 	default 32
 	---help---
 		The FIFO evicts the oldest block when the count or payload
@@ -97,20 +127,24 @@ config MM_KFENCE_QUARANTINE_MAX
 
 config MM_KFENCE_FP_SLOTS
 	int "Payload fingerprint slots"
-	range 1 MM_KFENCE_QUARANTINE_MAX
+	range 1 MM_KFENCE_QUARANTINE_MAX if MM_KFENCE_QUARANTINE_MAX < 32
+	range 1 32
+	default 32 if MM_KFENCE_QUARANTINE_MAX >= 32
 	default MM_KFENCE_QUARANTINE_MAX
 	---help---
-		Reserve one fingerprint per quarantined block by default.
+		Reserve up to 32 fingerprint slots for the quarantine.
 		With fewer slots, a block admitted when the pool is full
 		keeps only its tail check.  Payload writes after release can
 		go undetected.  See fallback and canary_only in kfence stats.
 
 config MM_KFENCE_QUARANTINE_BUDGET_BYTES
 	int "Quarantine payload limit in bytes"
-	range 1 524288
+	range 1 1048576
+	default 131072 if MM_KFENCE_TIER_LITE
+	default 1048576 if MM_KFENCE_TIER_FULL
 	default 524288
 	---help---
-		Cap the total requested payload of up to 32 quarantined
+		Cap the total requested payload of up to 64 quarantined
 		blocks.  A lower limit can shorten the detection window.
 		Blocks larger than the limit bypass quarantine.
 
@@ -125,9 +159,20 @@ config MM_KFENCE_LEAK
 
 if MM_KFENCE_LEAK
 
+config MM_KFENCE_LEAK_SNAP_MAX
+	int "Objects in a growth scan snapshot"
+	range 8 MM_KFENCE_MAX_TRACK
+	default 128 if MM_KFENCE_TIER_LITE
+	default MM_KFENCE_MAX_TRACK
+	---help---
+		Excess objects count toward eligibility but cannot be scored.
+		Check snap_overflow and the coverage line in the scan output.
+
 config MM_KFENCE_LEAK_GROUPS_MAX
 	int "Maximum groups per growth scan"
-	range 8 128
+	range 8 256
+	default 32 if MM_KFENCE_TIER_LITE
+	default 256 if MM_KFENCE_TIER_FULL
 	default 128
 	---help---
 		Limit the number of task and call site pairs retained in each
