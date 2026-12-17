@@ -41,7 +41,7 @@ on:
       max-parallel:
         description: 'Maximum parallel build jobs'
         required: false
-        default: '8'
+        default: '12'
         type: string
       base-ref:
         description: 'Base branch used to select categories'
@@ -140,14 +140,14 @@ jobs:
       (github.event_name != 'push' || github.ref_name != github.event.repository.default_branch) &&
       needs.select.outputs.skip_all_builds != '1'
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ startsWith(matrix.boards, 'xtensa-') && 240 || 180 }}
+    timeout-minutes: 300
     env:
       DOCKER_BUILDKIT: 1
       # Documented sim/login CI test credential (not a production secret).
       NUTTX_ROMFS_PASSWD_PASSWORD: NuttXSim1!
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(inputs.max-parallel || '8') }}
+      max-parallel: ${{ fromJSON(inputs.max-parallel || '12') }}
       matrix:
         boards: ${{ fromJSON(needs.select.outputs.selected_builds) }}
     steps:
