@@ -294,7 +294,26 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap,
   FAR char *end;
   size_t remaining;
 
-  if (size == 0 || alignment == 0)
+  if (size == 0)
+    {
+      return NULL;
+    }
+
+  /* Treat zero as a request for the natural malloc alignment.  Some
+   * internal callers pass zero when no extra alignment is required.
+   */
+
+  if (alignment == 0)
+    {
+      alignment = MM_ALIGN;
+    }
+
+  /* Make sure that alignment is less than half max size_t and that it is
+   * a power of two, so ALIGN_UP() cannot wrap or misalign the result.
+   */
+
+  if (alignment >= (SIZE_MAX / 2) ||
+      (alignment & (alignment - 1u)) != 0u)
     {
       return NULL;
     }
