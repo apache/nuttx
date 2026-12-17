@@ -436,11 +436,12 @@ def generate_header(args):
     # System Path
 
     if args.path:
-        info["SYSTEM_PATH"] = str(get_system_path()).split(":")
+        info["SYSTEM_PATH"] = get_system_path().split(os.pathsep)
         output += "#define SYSTEM_PATH_ARRAY_SIZE {}\n".format(len(info["SYSTEM_PATH"]))
         output += "static const char *SYSTEM_PATH[SYSTEM_PATH_ARRAY_SIZE] =\n{\n"
         for i in range(len(info["SYSTEM_PATH"])):
-            output += '  "' + info["SYSTEM_PATH"][i] + '",\n'
+            entry = info["SYSTEM_PATH"][i].replace("\\", "\\\\")
+            output += '  "' + entry.replace('"', '\\"') + '",\n'
         output += "};\n\n"
 
     # Installed Packages
