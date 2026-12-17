@@ -714,6 +714,16 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
         }
 
       heap->regions[last].end += size;
+
+#if CONFIG_MM_REGIONS > 1
+      /* Re-activate the last region if all regions were exhausted */
+
+      if (heap->region == heap->nregions)
+        {
+          heap->region = last;
+        }
+#endif
+
       spin_unlock_irqrestore(&heap->lock, flags);
       return;
     }
