@@ -399,6 +399,13 @@ mempool_multiple_init(FAR const char *name,
           minpoolsize = sizeof(size_t);
         }
 
+      if (config->npools >
+          (SIZE_MAX - sizeof(struct mempool_multiple_s)) /
+          sizeof(struct mempool_s))
+        {
+          return NULL;
+        }
+
       mempoolsize = sizeof(struct mempool_multiple_s) +
                     config->npools * sizeof(struct mempool_s);
       mpool = alloc(arg, sizeof(uintptr_t), mempoolsize);
