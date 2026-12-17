@@ -393,7 +393,14 @@ retry:
 #ifdef CONFIG_MM_KFENCE
       if (!raw)
         {
-          mm_kfence_track(heap, ret, reqsize, tracked, caller);
+          if (tracked)
+            {
+              mm_kfence_track(heap, ret, reqsize, caller);
+            }
+          else
+            {
+              mm_kfence_untracked(ret);
+            }
         }
 #endif
     }

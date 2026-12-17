@@ -85,29 +85,32 @@ Sizing the tables
 Use the generated ``.config`` to verify the effective settings.  The
 following names omit the common ``CONFIG_MM_KFENCE_`` prefix.
 
-=========================  =======  =======  ==========================
-Setting                    Default  Small    Effect
-=========================  =======  =======  ==========================
-MAX_TRACK                     1024      256  Live and retained records
-HASH_BUCKETS                  2048      512  Derived index size
-QUARANTINE_MAX                  32        8  Retained block limit
-FP_SLOTS                        32        8  Payload fingerprints
-QUARANTINE_BUDGET_BYTES     524288   524288  Separate payload ceiling
-=========================  =======  =======  ==========================
+========================  ======  ========  =======
+Setting                     Lite  Standard     Full
+========================  ======  ========  =======
+MAX_TRACK                    256      1024     2048
+HASH_BUCKETS                 512      2048     4096
+BT_DEPTH                       4         8        8
+QUARANTINE_MAX                16        32       64
+FP_SLOTS                      16        32       32
+QUARANTINE_BUDGET_BYTES   131072    524288  1048576
+LEAK_SNAP_MAX                128      1024     2048
+LEAK_GROUPS_MAX               32       128      256
+========================  ======  ========  =======
 
-Select 256 to 1024 records.  Kconfig derives 512, 1024 or 2048 hash
-buckets for up to 256, 512 or 1024 records, respectively.  This keeps
-the mask valid and reserves at least two buckets per record.  The FIFO
-holds 1 to 32 blocks.  Fingerprint slots default to the FIFO limit and
-cannot exceed it.  Check ``limit``, ``buckets``, ``dropped`` and
-``fallback`` in ``kfence stats`` under a representative workload.
+Select Lite, Standard (default) or Full when configuring a new build.
+Explicit values in an existing configuration can override the new
+defaults. Kconfig derives at least two hash buckets per record. The
+32-bit ownership mask limits fingerprints to 32. A longer FIFO can
+therefore hold entries protected only by the tail canary. Check
+``dropped`` and ``fallback`` under a representative workload.
 
-Measure both profiles with growth tracking on and off.  Keep the same
+Measure profiles with growth tracking on and off. Keep the same
 toolchain, optimization, frame pointers and test command.  Compare
 ``size nuttx`` and ``nm -S --size-sort nuttx`` for each build.  Static
 tables are part of BSS.  Delayed reuse and benchmark buffers consume
-heap space separately.  With eight blocks of up to 16 KiB each the
-count limit caps retained payload at 128 KiB even with a larger budget.
+heap space separately. The Lite profile caps payload at 128 KiB and
+reduces both the number of objects scanned and the backtrace depth.
 
 Running the tests
 -----------------
@@ -162,8 +165,8 @@ On a fresh simulator run the following commands.
    nsh> ostest
    nsh> echo $?
 
-The hash36 test command reports its build and lists the available
-commands (42 with the full test configuration).  Expect
+The hash61 command identifies its build and lists the available
+commands (43 with the Standard test configuration). Expect
 ``mode=full round=1/1 pass=36/36 verdict=PASS``.  Inspect the separate
 ``leak-bench`` INFO line and its return code.  It contributes no point
 to that total.  Check the OS test independently.  The suite restores
@@ -194,6 +197,38 @@ full and sampled tiers.  Keep the test command enabled in the off
 tier.  Check for drops before comparing the three-round medians.
 ``leak-scanbench`` compares summary and verbose output including
 console costs.  These timings depend on the simulator host.
+Paired measurements and growth evaluation
+-----------------------------------------
+
+Run these commands on an isolated Standard test image outside the
+36 counted scenarios, with no active scan or concurrent test command.
+
+.. code-block:: text
+
+   nsh> kfence perf paired
+   nsh> kfence perf breakdown
+   nsh> kfence leak-eval
+
+The paired test alternates the order of bypass and one-in-1000
+sampling across ten pairs, warming each block separately. Bypass
+still executes hooks, including stale address cleanup. Its throughput
+is not a compile-time disabled baseline. The median uses ten paired
+losses. The drift diagnostic compares medians of five bypass blocks
+per half. The breakdown probes include call overhead. Timings are
+observations and never determine the verdict.
+
+The evaluation exercises five legal and six growing groups, then
+removes one feature weight at a time. Use ``leak-eval baseline`` for
+the first run alone. The test verifies weight restoration. Report
+the independent holdout results alongside the eleven groups. At the
+default settings the combined counts are six true positives, two
+false positives, one false negative and five true negatives. These
+small constructed sets do not estimate rates for a deployed workload.
+
+The test command enables global sampling and weight overrides in the
+test image only. Let each experiment finish. Reboot after interrupting
+an experiment before drawing conclusions from subsequent results.
+
 
 Checking pressure and sampling
 ------------------------------
@@ -442,14 +477,18 @@ failed check or an unavailable trace yields ``-``.  The representative
 describes the current snapshot even for a deferred warning.
 
 ``CONFIG_MM_KFENCE_LEAK_GROUPS_MAX`` selects the group capacity
-from 8 to 128 (default 128).  The scan admits groups still present
+from 8 to 256 (default 128).  The scan admits groups still present
 from the previous scan before filling free slots with new groups.
 This preserves their growth baselines even if the order of objects
 changes.  ``eligible_objects`` counts live records in the observation
 epoch and ``scored_objects`` counts only those aggregated into groups.
-Their difference is the sum of ``big``, ``other_pid`` and
-``overflow_objects``.  ``groups_overflow`` counts
-distinct omitted keys and ``overflow_objects`` counts their objects.
+Their difference is the sum of ``big``, ``other_pid``,
+``overflow_objects`` and ``snap_overflow``. Snapshot capacity ranges
+from 8 to the tracking table size. The scan takes records in table
+order. When a snapshot fills, excess records count toward eligibility
+and the scan reports partial coverage. Scores are not extrapolated.
+``groups_overflow`` counts distinct omitted keys and
+``overflow_objects`` counts their objects.
 Counting distinct keys can take quadratic time in the snapshot size
 and runs outside the critical section.
 

@@ -124,6 +124,17 @@ int mm_kfence_oom_stats(FAR unsigned int *oom_drained, FAR size_t *qbytes);
 /* Return the zero-based sample position for the given block. */
 
 unsigned int mm_kfence_sample_offset(unsigned int block, unsigned int n);
+#ifdef CONFIG_TESTING_KFENCE
+/* Isolated test images only. A negative override bypasses selection.
+ * Zero restores the configured interval. The probes share global state.
+ */
+
+int mm_kfence_perf_set_sample_override(int n);
+int mm_kfence_perf_decide_once(void);
+int mm_kfence_perf_capture_bt_once(void);
+int mm_kfence_perf_probe_absent_once(FAR void *mem);
+int mm_kfence_perf_counter_once(void);
+#endif
 
 /* Snapshot tracking loss, fingerprint fallback and resize counters.
  * Outputs may be NULL.  The return value is one.
@@ -142,6 +153,16 @@ int mm_kfence_realloc_stats(FAR unsigned int *inplace,
 int mm_kfence_is_tracked(FAR void *mem);
 
 #ifdef CONFIG_MM_KFENCE_LEAK
+/* Read the five effective weights. The test setter rejects changes
+ * during an active session. Both return one on success.
+ */
+
+int mm_kfence_leak_get_weights(FAR int *weights);
+#ifdef CONFIG_TESTING_KFENCE
+int mm_kfence_leak_set_weights(int age, int count, int bytes, int exited,
+                               int streak);
+#endif
+
 /* Task context only.  A negative PID includes all allocating tasks.
  * Start replaces the baseline.  Try-start refuses an active session.
  * Start and stop return zero on success.  Scan returns the number of

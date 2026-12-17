@@ -340,8 +340,15 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
 #ifdef CONFIG_MM_KFENCE
   /* Only the final aligned address is visible to the caller. */
 
-  mm_kfence_track(heap, (FAR void *)alignedchunk, reqsize, tracked,
-                  MM_KFENCE_CALLER());
+  if (tracked)
+    {
+      mm_kfence_track(heap, (FAR void *)alignedchunk, reqsize,
+                      MM_KFENCE_CALLER());
+    }
+  else
+    {
+      mm_kfence_untracked((FAR void *)alignedchunk);
+    }
 #endif
 
   return (FAR void *)alignedchunk;

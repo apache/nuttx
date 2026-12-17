@@ -74,8 +74,9 @@
 #  error "Hash size must be a power of two and at least twice the table size"
 #endif
 
-#if MM_KFENCE_FP_SLOTS < 1 || MM_KFENCE_FP_SLOTS > MM_KFENCE_QUARANTINE_MAX
-#  error "Fingerprint slots must fit in the quarantine"
+#if MM_KFENCE_FP_SLOTS < 1 || MM_KFENCE_FP_SLOTS > 32 || \
+    MM_KFENCE_FP_SLOTS > MM_KFENCE_QUARANTINE_MAX
+#  error "Fingerprint slots must fit the quarantine and bitmap"
 #endif
 
 /****************************************************************************
@@ -162,8 +163,13 @@ static uint32_t g_kfence_fp_repairs;
 static uint32_t g_kfence_total_tracked;
 static uint32_t g_kfence_dropped;
 
-#if CONFIG_MM_KFENCE_SAMPLE_N > 1
 static uint32_t g_kfence_sample_tick;
+#ifdef CONFIG_TESTING_KFENCE
+static int g_kfence_sample_override;
+static uint32_t g_kfence_probe_counter;
+#endif
+#ifdef __GCC_HAVE_SYNC_COMPARE_AND_SWAP_8
+static uint64_t g_kfence_offset_cache = UINT64_MAX;
 #endif
 static uint32_t g_kfence_sampled_out;
 
@@ -194,14 +200,28 @@ static struct mm_kfence_last_s g_kfence_last;
  * Private Functions
  ****************************************************************************/
 
-static unsigned int mm_kfence_bucket(FAR void *mem)
+static inline int mm_kfence_interval(void)
+{
+#ifdef CONFIG_TESTING_KFENCE
+  int n = __atomic_load_n(&g_kfence_sample_override, __ATOMIC_RELAXED);
+
+  if (n != 0)
+    {
+      return n;
+    }
+#endif
+
+  return CONFIG_MM_KFENCE_SAMPLE_N;
+}
+
+static inline unsigned int mm_kfence_bucket(FAR void *mem)
 {
   uint32_t h = (uint32_t)((uintptr_t)mem >> 4) * 2654435761u;
 
   return (h >> 16) & (MM_KFENCE_HASH_BUCKETS - 1);
 }
 
-static bool mm_kfence_link_ok(int32_t v)
+static inline bool mm_kfence_link_ok(int32_t v)
 {
   return v >= 0 && v <= MM_KFENCE_MAX_TRACK;
 }
@@ -246,7 +266,7 @@ static void mm_kfence_index_end(void)
  * the chain and the mem fields it walked did not change.
  */
 
-static bool mm_kfence_probe_absent(FAR void *mem)
+static inline bool mm_kfence_probe_absent(FAR void *mem)
 {
   uint32_t gen = __atomic_load_n(&g_kfence_index_gen,
                                  __ATOMIC_ACQUIRE);
@@ -1319,68 +1339,124 @@ unsigned int mm_kfence_sample_offset(unsigned int block, unsigned int n)
 
 bool mm_kfence_sample_decide(void)
 {
-#if CONFIG_MM_KFENCE_SAMPLE_N > 1
-  uint32_t tick = __atomic_fetch_add(&g_kfence_sample_tick, 1,
-                                     __ATOMIC_RELAXED);
-  uint32_t block = tick / CONFIG_MM_KFENCE_SAMPLE_N;
-  uint32_t pos = tick % CONFIG_MM_KFENCE_SAMPLE_N;
+  int interval = mm_kfence_interval();
+  uint32_t tick;
+  uint32_t block;
+  uint32_t n;
+  uint32_t offset;
 
-  return pos == mm_kfence_sample_offset(block, CONFIG_MM_KFENCE_SAMPLE_N);
-#else
-  return true;
+  if (interval <= 1)
+    {
+      return interval == 1;
+    }
+
+  n = interval;
+  tick = __atomic_fetch_add(&g_kfence_sample_tick, 1, __ATOMIC_RELAXED);
+  block = tick / n;
+
+  /* Cache the interval, block and selected position as one word.
+   * A competing miss can only replace the hint. Platforms without
+   * native 64-bit atomics compute the same position directly.
+   */
+
+#ifdef __GCC_HAVE_SYNC_COMPARE_AND_SWAP_8
+  if (n <= UINT16_MAX)
+    {
+      uint64_t key = ((uint64_t)n << 48) | ((uint64_t)block << 16);
+      uint64_t hint = __atomic_load_n(&g_kfence_offset_cache,
+                                      __ATOMIC_RELAXED);
+
+      if ((hint >> 16) == (key >> 16))
+        {
+          offset = (uint16_t)hint;
+        }
+      else
+        {
+          offset = mm_kfence_sample_offset(block, n);
+          __atomic_store_n(&g_kfence_offset_cache, key | offset,
+                           __ATOMIC_RELAXED);
+        }
+    }
+  else
 #endif
+    {
+      offset = mm_kfence_sample_offset(block, n);
+    }
+
+  return tick - block * n == offset;
+}
+
+#ifdef CONFIG_TESTING_KFENCE
+int mm_kfence_perf_set_sample_override(int n)
+{
+  return __atomic_exchange_n(&g_kfence_sample_override, n,
+                             __ATOMIC_RELAXED);
+}
+
+int mm_kfence_perf_decide_once(void)
+{
+  return mm_kfence_sample_decide();
+}
+
+int mm_kfence_perf_probe_absent_once(FAR void *mem)
+{
+  return mm_kfence_probe_absent(mem);
+}
+
+int mm_kfence_perf_counter_once(void)
+{
+  __atomic_fetch_add(&g_kfence_probe_counter, 1, __ATOMIC_RELAXED);
+  return 1;
+}
+
+int mm_kfence_perf_capture_bt_once(void)
+{
+#ifdef MM_KFENCE_RBP_WALK
+  FAR void *bt[MM_KFENCE_BT_DEPTH];
+  int i;
+
+  memset(bt, 0, sizeof(bt));
+  mm_kfence_capture_bt(bt);
+  for (i = 0; i < MM_KFENCE_BT_DEPTH && bt[i] != NULL; i++)
+    {
+    }
+
+  return i;
+#else
+  return -1;
+#endif
+}
+#endif
+
+/* Even a skipped allocation can reuse a previously tracked address.
+ * Resolve possible hits under the lock before retiring stale history.
+ */
+
+void mm_kfence_untracked(FAR void *mem)
+{
+  __atomic_fetch_add(&g_kfence_sampled_out, 1, __ATOMIC_RELAXED);
+  if (!mm_kfence_probe_absent(mem))
+    {
+      irqstate_t flags = enter_critical_section();
+      int stale = mm_kfence_lookup(mem);
+
+      if (stale >= 0)
+        {
+          mm_kfence_retire(stale);
+        }
+
+      leave_critical_section(flags);
+    }
 }
 
 noinline_function void mm_kfence_track(FAR void *heap, FAR void *mem,
-                                       size_t reqsize, bool tracked,
-                                       FAR void *caller)
+                                       size_t reqsize, FAR void *caller)
 {
   irqstate_t flags;
   pid_t pid;
   char comm[MM_KFENCE_COMM_LEN];
   FAR void *alloc_bt[MM_KFENCE_BT_DEPTH];
   int slot;
-
-#if CONFIG_MM_KFENCE_SAMPLE_N > 1
-  /* Sampled-out fast path: count it, then only take the critical
-   * section if a stale same-address entry may exist.  The chunk
-   * may reuse an address whose previous tracked life left a
-   * stale entry (typically FREED after quarantine eviction);
-   * without invalidation the free hook would report this
-   * ordinary free as a double free and swallow it, so any
-   * same-address entry is retired.  (A QUARANTINED same-address
-   * entry should be impossible -- quarantined chunks are not
-   * returned to the heap -- but retire it consistently and keep
-   * qcount honest.)  Retirement is heap-agnostic here: whatever
-   * heap the stale entry belonged to, this address now holds a
-   * sampled-out chunk of the current heap.  The lock-free probe
-   * proves absence in the common case; a possible hit re-checks
-   * under the lock.
-   */
-
-  if (!tracked)
-    {
-      __atomic_fetch_add(&g_kfence_sampled_out, 1,
-                         __ATOMIC_RELAXED);
-      if (!mm_kfence_probe_absent(mem))
-        {
-          int stale;
-
-          flags = enter_critical_section();
-          stale = mm_kfence_lookup(mem);
-          if (stale >= 0)
-            {
-              mm_kfence_retire(stale);
-            }
-
-          leave_critical_section(flags);
-        }
-
-      return;
-    }
-#else
-  (void)tracked; /* N=1: decide() always tracks, canary reserved */
-#endif
 
   mm_kfence_who(&pid, comm);
 
@@ -1761,7 +1837,10 @@ void mm_kfence_stats(void)
   uint32_t total;
   uint32_t dropped;
   uint32_t sampled_out;
-  uint32_t tick = 0;
+  uint32_t tick;
+#ifdef CONFIG_MM_KFENCE_LEAK
+  int weights[5];
+#endif
   uint32_t noverflow;
   uint32_t nuaf;
   uint32_t ndoublefree;
@@ -1810,9 +1889,7 @@ void mm_kfence_stats(void)
   dropped     = g_kfence_dropped;
   sampled_out = __atomic_load_n(&g_kfence_sampled_out,
                                 __ATOMIC_RELAXED);
-#if CONFIG_MM_KFENCE_SAMPLE_N > 1
-  tick        = __atomic_load_n(&g_kfence_sample_tick, __ATOMIC_RELAXED);
-#endif
+  tick = __atomic_load_n(&g_kfence_sample_tick, __ATOMIC_RELAXED);
   noverflow   = g_kfence_n_overflow;
   nuaf        = g_kfence_n_uaf;
   ndoublefree = g_kfence_n_doublefree;
@@ -1848,7 +1925,7 @@ void mm_kfence_stats(void)
          "threshold=%d groups_max=%d rebuilt=%u\n",
          total, dropped, sampled_out, noverflow + nuaf + ndoublefree,
          noverflow, nuaf, ndoublefree, nused, nquar, qbytes,
-         CONFIG_MM_KFENCE_SAMPLE_N, KFENCE_THRESHOLD, KFENCE_GROUPS,
+         mm_kfence_interval(), KFENCE_THRESHOLD, KFENCE_GROUPS,
          rebuilt);
   mm_kfence_realloc_stats(&inplace, &moved, &failed, &untracked);
   syslog(LOG_ERR,
@@ -1879,15 +1956,15 @@ void mm_kfence_stats(void)
          MM_KFENCE_HASH_BUCKETS);
   syslog(LOG_ERR,
          "KFENCE sample: n=%d tick=%u sampled_out=%u phase=block-hash\n",
-         CONFIG_MM_KFENCE_SAMPLE_N, tick, sampled_out);
+         mm_kfence_interval(), tick, sampled_out);
 #ifdef CONFIG_MM_KFENCE_LEAK
+  mm_kfence_leak_get_weights(weights);
   syslog(LOG_ERR,
          "KFENCE leak: weights T=%d N=%d B=%d E=%d S=%d "
-         "threshold=%d age_ms=%d groups_max=%d\n",
-         CONFIG_MM_KFENCE_LEAK_W_AGE, CONFIG_MM_KFENCE_LEAK_W_COUNT,
-         CONFIG_MM_KFENCE_LEAK_W_BYTES, CONFIG_MM_KFENCE_LEAK_W_EXITED,
-         CONFIG_MM_KFENCE_LEAK_W_STREAK, CONFIG_MM_KFENCE_LEAK_THRESHOLD,
-         CONFIG_MM_KFENCE_LEAK_AGE_MS, KFENCE_GROUPS);
+         "threshold=%d age_ms=%d groups_max=%d snap_max=%d\n",
+         weights[0], weights[1], weights[2], weights[3], weights[4],
+         CONFIG_MM_KFENCE_LEAK_THRESHOLD, CONFIG_MM_KFENCE_LEAK_AGE_MS,
+         KFENCE_GROUPS, CONFIG_MM_KFENCE_LEAK_SNAP_MAX);
 #endif
 
   /* Query only the default heap, outside the detector critical section. */
@@ -2051,7 +2128,7 @@ int mm_kfence_perf_stats(FAR unsigned int *tracked_total,
 
   if (sample_n != NULL)
     {
-      *sample_n = CONFIG_MM_KFENCE_SAMPLE_N;
+      *sample_n = mm_kfence_interval();
     }
 
   if (groups_max != NULL)
