@@ -1212,9 +1212,13 @@ static int oa_tc6_config(FAR struct oa_tc6_driver_s *priv)
   /* Setup SPI protocol and set SYNC flag */
 
   regval =   (1 << OA_TC6_CONFIG0_SYNC_POS)
-           | (1 << OA_TC6_CONFIG0_CSARFE_POS)
            | (1 << OA_TC6_CONFIG0_ZARFE_POS)
            | (3 << OA_TC6_CONFIG0_TXCTHRESH_POS);
+
+  if (!priv->no_csarfe)
+    {
+      regval |= (1 << OA_TC6_CONFIG0_CSARFE_POS);
+    }
 
   if (priv->config->rx_cut_through)
     {

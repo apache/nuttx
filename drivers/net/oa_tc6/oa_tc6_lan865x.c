@@ -710,6 +710,13 @@ int lan865x_initialize(FAR struct spi_dev_s *spi,
 
   dev->ops = &g_lan865x_ops;
 
+  /* On LAN8650/1 (DS60001734E, Section 11.1.5), CONFIG0 bits 13:12 form
+   * the 2-bit RFA field where setting both CSARFE and ZARFE (11b) is
+   * invalid and causes undefined operation.  Keep only ZARFE enabled.
+   */
+
+  dev->no_csarfe = true;
+
   retval = oa_tc6_common_init(dev, spi, config);
   if (retval)
     {
