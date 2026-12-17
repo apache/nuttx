@@ -34,9 +34,9 @@
  ****************************************************************************/
 
 #if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV7R) || \
-    defined(CONFIG_ARCH_ARMV8R)
+    defined(CONFIG_ARCH_ARMV8R) || defined(CONFIG_ARCH_ARMV8A)
 
-/* ARMv7-A/R and ARMv8-R memory barriers */
+/* ARMv7-A/R and ARMv8-A/R memory barriers */
 
 #define arm_dsb(n) __asm__ __volatile__ ("dsb " #n : : : "memory")
 #define arm_dmb(n) __asm__ __volatile__ ("dmb " #n : : : "memory")

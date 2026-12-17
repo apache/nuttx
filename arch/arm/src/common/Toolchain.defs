@@ -32,7 +32,7 @@
 #                   reliable code generation.
 #
 
-ifneq ($(filter y,$(CONFIG_ARCH_ARMV7A) $(CONFIG_ARCH_ARMV7R) $(CONFIG_ARCH_ARMV8R)),)
+ifneq ($(filter y,$(CONFIG_ARCH_ARMV7A) $(CONFIG_ARCH_ARMV7R) $(CONFIG_ARCH_ARMV8R) $(CONFIG_ARCH_ARMV8A)),)
   ARCHINCLUDES += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)arm$(DELIM)src$(DELIM)arm_a_r
 endif
 

@@ -26,7 +26,7 @@ if(CONFIG_ARCH_ARMV7R OR CONFIG_ARCH_ARMV8R)
   nuttx_add_subdirectory()
 endif()
 
-if(CONFIG_ARCH_ARMV7A)
+if(CONFIG_ARCH_ARMV7A OR CONFIG_ARCH_ARMV8A)
   list(APPEND SRCS qemu_pgalloc.c qemu_memorymap.c)
 endif()
 

@@ -82,7 +82,7 @@ void arm_boot(void)
   up_perf_init((void *)QEMU_PMU_CYCLES_PER_SEC);
 #endif
 
-#ifdef CONFIG_ARCH_ARMV7A
+#if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV8A)
   /* Set the page table for section */
 
   qemu_setupmappings();
