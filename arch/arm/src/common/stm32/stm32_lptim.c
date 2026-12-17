@@ -621,7 +621,7 @@ static int stm32_lptim_setclock(struct stm32_lptim_dev_s *dev,
  * Name: stm32_lptim_setchannel
  *
  * Description:
- *   Configure (enable != 0) or release the pin of an output channel.
+ *   Configure (enable != 0) or release the pin and output of a channel.
  *
  ****************************************************************************/
 
@@ -631,6 +631,10 @@ static int stm32_lptim_setchannel(struct stm32_lptim_dev_s *dev,
 {
   struct stm32_lptim_priv_s *priv = (struct stm32_lptim_priv_s *)dev;
   uint32_t pin;
+#ifdef CONFIG_STM32_HAVE_IP_LPTIM_V2
+  uint32_t offset;
+  uint32_t ccxe;
+#endif
 
   DEBUGASSERT(dev != NULL);
 
@@ -646,12 +650,26 @@ static int stm32_lptim_setchannel(struct stm32_lptim_dev_s *dev,
       return -EINVAL;
     }
 
+#ifdef CONFIG_STM32_HAVE_IP_LPTIM_V2
+  /* CCMR1 holds channels 1/2, CCMR2 channels 3/4, at the same bits */
+
+  offset = channel <= 2 ? STM32_LPTIM_CCMR1_OFFSET :
+                          STM32_LPTIM_CCMR2_OFFSET;
+  ccxe   = (channel & 1) ? LPTIM_CCMR1_CC1E : LPTIM_CCMR1_CC2E;
+#endif
+
   if (enable)
     {
       stm32_configgpio(pin);
+#ifdef CONFIG_STM32_HAVE_IP_LPTIM_V2
+      stm32_modifyreg32(dev, offset, 0, ccxe);
+#endif
     }
   else
     {
+#ifdef CONFIG_STM32_HAVE_IP_LPTIM_V2
+      stm32_modifyreg32(dev, offset, ccxe, 0);
+#endif
       stm32_unconfiggpio(pin);
     }
 
