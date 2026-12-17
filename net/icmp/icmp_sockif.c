@@ -32,6 +32,7 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
+#include <netinet/in.h>
 #include <nuttx/debug.h>
 #include <nuttx/poll.h>
 
@@ -42,6 +43,7 @@
 
 #include "icmp/icmp.h"
 #include "inet/inet.h"
+#include "netdev/netdev.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_ICMP_SOCKET
@@ -490,6 +492,75 @@ static int icmp_setsockopt_internal(FAR struct socket *psock, int option,
   return ret;
 }
 
+#ifdef CONFIG_NET_IGMP_SOCKET
+/****************************************************************************
+ * Name: icmp_igmp_multicast_if
+ *
+ * Description:
+ *   IP_MULTICAST_IF of a raw IPPROTO_IGMP socket: the device for sending to
+ *   a multicast address.  As on Linux, the value is a struct ip_mreqn (the
+ *   index, or else the local address), a struct ip_mreq or a struct in_addr
+ *   (the local address).  Index 0 with INADDR_ANY clears the setting.
+ *
+ ****************************************************************************/
+
+static int icmp_igmp_multicast_if(FAR struct socket *psock,
+                                  FAR const void *value,
+                                  socklen_t value_len)
+{
+  FAR struct icmp_conn_s *conn = psock->s_conn;
+  FAR struct net_driver_s *dev = NULL;
+  struct ip_mreqn mreq;
+
+  memset(&mreq, 0, sizeof(mreq));
+  if (value == NULL || value_len < sizeof(struct in_addr))
+    {
+      return -EINVAL;
+    }
+  else if (value_len >= sizeof(struct ip_mreqn))
+    {
+      memcpy(&mreq, value, sizeof(mreq));
+    }
+  else if (value_len >= sizeof(struct ip_mreq))
+    {
+      mreq.imr_address =
+        ((FAR const struct ip_mreq *)value)->imr_interface;
+    }
+  else
+    {
+      memcpy(&mreq.imr_address, value, sizeof(struct in_addr));
+    }
+
+  if (mreq.imr_ifindex != 0)
+    {
+      dev = netdev_findbyindex(mreq.imr_ifindex);
+    }
+  else if (mreq.imr_address.s_addr != INADDR_ANY)
+    {
+      dev = netdev_findby_lipv4addr(mreq.imr_address.s_addr);
+    }
+
+  if (dev == NULL && (mreq.imr_ifindex != 0 ||
+                      mreq.imr_address.s_addr != INADDR_ANY))
+    {
+      return -EADDRNOTAVAIL;
+    }
+
+#ifdef CONFIG_NET_BINDTODEVICE
+  if (dev != NULL && conn->sconn.s_boundto != 0 &&
+      dev->d_ifindex != conn->sconn.s_boundto)
+    {
+      return -EINVAL;
+    }
+#endif
+
+  conn_lock(&conn->sconn);
+  conn->mcast_ifindex = dev != NULL ? dev->d_ifindex : 0;
+  conn_unlock(&conn->sconn);
+  return OK;
+}
+#endif
+
 /****************************************************************************
  * Name: icmp_setsockopt
  *
@@ -527,6 +598,13 @@ static int icmp_setsockopt(FAR struct socket *psock, int level, int option,
         return -ENOPROTOOPT;
 
       case SOL_IP:
+#ifdef CONFIG_NET_IGMP_SOCKET
+        if (ICMP_IS_IGMP_SOCKET(psock) && option == IP_MULTICAST_IF)
+          {
+            return icmp_igmp_multicast_if(psock, value, value_len);
+          }
+#endif
+
         return ipv4_setsockopt(psock, option, value, value_len);
 
       case SOL_RAW:
