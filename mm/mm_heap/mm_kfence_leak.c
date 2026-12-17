@@ -44,7 +44,7 @@
  ****************************************************************************/
 
 #define MM_KFENCE_LEAK_SHOW_MAX   5
-#define MM_KFENCE_LEAK_GROUPS_MAX 128
+#define MM_KFENCE_LEAK_GROUPS_MAX CONFIG_MM_KFENCE_LEAK_GROUPS_MAX
 
 /****************************************************************************
  * Private Types
@@ -116,6 +116,9 @@ static int g_kfence_leak_shown_pending;
 static int g_kfence_leak_shown_new;
 static int g_kfence_leak_deferred;
 static int g_kfence_leak_max_wait;
+static int g_kfence_leak_last_suppressed;
+static int g_kfence_leak_last_big;
+static uint64_t g_kfence_leak_last_big_bytes;
 static struct mm_kfence_leak_snap_s
   g_kfence_leak_snap[MM_KFENCE_MAX_TRACK];
 static struct mm_kfence_leak_group_s
@@ -327,6 +330,7 @@ static int mm_kfence_scan(void)
   int nstock = 0;
   int nmoving = 0;
   int nquar_freed = 0;
+  uint64_t nbig_bytes = 0;
   int nbig = 0;
   int nother_pid = 0;
   int ngroups = 0;
@@ -402,6 +406,7 @@ static int mm_kfence_scan(void)
       if (e->reqsize > MM_KFENCE_QUARANTINE_MAXSIZE)
         {
           nbig++;
+          nbig_bytes += e->reqsize;
           continue;
         }
 
@@ -690,6 +695,9 @@ static int mm_kfence_scan(void)
   g_kfence_leak_shown_new = shown_new;
   g_kfence_leak_deferred = ndeferred;
   g_kfence_leak_max_wait = max_wait;
+  g_kfence_leak_last_suppressed = nsuppressed;
+  g_kfence_leak_last_big = nbig;
+  g_kfence_leak_last_big_bytes = nbig_bytes;
 
   /* Count all live tracked objects from this epoch as eligible.  Only
    * objects admitted to a group participate in scoring.
@@ -709,6 +717,17 @@ static int mm_kfence_scan(void)
          nstock, nmoving, nquar_freed, nbig, nother_pid,
          g_kfence_leak_verbose ? "verbose" : "summary",
          partial ? "partial" : "full");
+
+  if (nbig > 0)
+    {
+      syslog(LOG_ERR,
+             "KFENCE LEAK big-block hint big_objects=%d "
+             "big_bytes=%llu threshold=%d "
+             "note=excluded-from-scoring "
+             "growth-here-cannot-warn\n",
+             nbig, (unsigned long long)nbig_bytes,
+             MM_KFENCE_QUARANTINE_MAXSIZE);
+    }
 
   if (partial)
     {
@@ -769,6 +788,9 @@ static int mm_kfence_start(int pid_filter, bool exclusive)
   g_kfence_leak_shown_new = 0;
   g_kfence_leak_deferred = 0;
   g_kfence_leak_max_wait = 0;
+  g_kfence_leak_last_suppressed = 0;
+  g_kfence_leak_last_big = 0;
+  g_kfence_leak_last_big_bytes = 0;
   g_kfence_leak_active = true;
   g_kfence_leak_pid_filter = pid_filter;
   g_kfence_leak_prev_n = 0;
@@ -936,6 +958,43 @@ int mm_kfence_leak_scan_stats(FAR int *shown_pending,
 
   nxmutex_unlock(&g_kfence_leak_lock);
   return 1;
+}
+
+int mm_kfence_leak_last_big(FAR int *big_objects,
+                            FAR unsigned long long *big_bytes)
+{
+  int ret = nxmutex_lock(&g_kfence_leak_lock);
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (big_objects != NULL)
+    {
+      *big_objects = g_kfence_leak_last_big;
+    }
+
+  if (big_bytes != NULL)
+    {
+      *big_bytes = g_kfence_leak_last_big_bytes;
+    }
+
+  nxmutex_unlock(&g_kfence_leak_lock);
+  return 1;
+}
+
+int mm_kfence_leak_last_suppressed(void)
+{
+  int ret = nxmutex_lock(&g_kfence_leak_lock);
+
+  if (ret >= 0)
+    {
+      ret = g_kfence_leak_last_suppressed;
+      nxmutex_unlock(&g_kfence_leak_lock);
+    }
+
+  return ret;
 }
 
 int mm_kfence_leak_last_group(int index, FAR int *pid,

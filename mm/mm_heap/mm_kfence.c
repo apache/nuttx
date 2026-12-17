@@ -28,6 +28,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <malloc.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -36,6 +37,7 @@
 #include <nuttx/arch.h>
 #include <nuttx/irq.h>
 #include <nuttx/mm/kfence.h>
+#include <nuttx/mm/mm.h>
 #include <nuttx/sched.h>
 
 #include "mm_heap/mm.h"
@@ -53,6 +55,14 @@
 #define MM_KFENCE_FP_SLOTS          CONFIG_MM_KFENCE_FP_SLOTS
 #define MM_KFENCE_OBJECTS_MAX       64
 #define MM_KFENCE_RPT_RING          512
+
+#ifdef CONFIG_MM_KFENCE_LEAK
+#  define KFENCE_GROUPS CONFIG_MM_KFENCE_LEAK_GROUPS_MAX
+#  define KFENCE_THRESHOLD CONFIG_MM_KFENCE_LEAK_THRESHOLD
+#else
+#  define KFENCE_GROUPS 0
+#  define KFENCE_THRESHOLD 0
+#endif
 
 #define MM_KFENCE_REPORT_NONE       0
 #define MM_KFENCE_REPORT_OVERFLOW   MM_KFENCE_RPT_OVERFLOW
@@ -178,6 +188,7 @@ static uint32_t g_kfence_n_doublefree;
 static uintptr_t g_kfence_rpt_mem[MM_KFENCE_RPT_RING];
 static uint8_t g_kfence_rpt_type[MM_KFENCE_RPT_RING];
 static unsigned int g_kfence_rpt_seq;
+static struct mm_kfence_last_s g_kfence_last;
 
 /****************************************************************************
  * Private Functions
@@ -946,7 +957,10 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
                                   size_t offset, bool region,
                                   FAR struct mm_kfence_entry_s *e)
 {
+  FAR struct mm_kfence_last_s *last = &g_kfence_last;
   unsigned int slot = g_kfence_rpt_seq % MM_KFENCE_RPT_RING;
+  pid_t pid;
+  int frames;
 
   r->type      = type;
   r->mem       = mem;
@@ -975,6 +989,34 @@ static void mm_kfence_fill_report(FAR struct mm_kfence_report_s *r,
   g_kfence_rpt_mem[slot] = (uintptr_t)mem;
   g_kfence_rpt_type[slot] = type;
   g_kfence_rpt_seq++;
+
+  /* Publish the fields with their own sequence under the same lock as
+   * the ring. Printing later can interleave with another task's report.
+   */
+
+  mm_kfence_who(&pid, last->detect_comm);
+  for (frames = 0; frames < MM_KFENCE_BT_DEPTH; frames++)
+    {
+      if (r->alloc_bt[frames] == NULL)
+        {
+          break;
+        }
+    }
+
+  last->seq          = g_kfence_rpt_seq;
+  last->type         = type;
+  last->mem          = mem;
+  last->size         = size;
+  last->offset       = offset;
+  last->offset_kind  = region ? MM_KFENCE_OFFSET_REGION :
+                                MM_KFENCE_OFFSET_EXACT;
+  last->alloc_pid    = r->alloc_pid;
+  last->free_pid     = r->free_pid;
+  last->detect_pid   = pid;
+  last->bt_frames    = frames;
+  last->bt_truncated = frames == MM_KFENCE_BT_DEPTH;
+  strlcpy(last->alloc_comm, r->alloc_comm, sizeof(last->alloc_comm));
+  strlcpy(last->free_comm, r->free_comm, sizeof(last->free_comm));
 }
 
 #if defined(__x86_64__) && defined(CONFIG_FRAME_POINTER) && \
@@ -1799,6 +1841,15 @@ void mm_kfence_stats(void)
 
   leave_critical_section(flags);
 
+  syslog(LOG_ERR,
+         "KFENCE summary: tracked=%u dropped=%u sampled_out=%u "
+         "reports=%u overflow=%u uaf=%u doublefree=%u "
+         "used=%d quarantined=%d qbytes=%zu sample_n=%d "
+         "threshold=%d groups_max=%d rebuilt=%u\n",
+         total, dropped, sampled_out, noverflow + nuaf + ndoublefree,
+         noverflow, nuaf, ndoublefree, nused, nquar, qbytes,
+         CONFIG_MM_KFENCE_SAMPLE_N, KFENCE_THRESHOLD, KFENCE_GROUPS,
+         rebuilt);
   mm_kfence_realloc_stats(&inplace, &moved, &failed, &untracked);
   syslog(LOG_ERR,
          "KFENCE realloc: inplace=%u move=%u fail=%u untracked=%u\n",
@@ -1832,12 +1883,30 @@ void mm_kfence_stats(void)
 #ifdef CONFIG_MM_KFENCE_LEAK
   syslog(LOG_ERR,
          "KFENCE leak: weights T=%d N=%d B=%d E=%d S=%d "
-         "threshold=%d age_ms=%d\n",
+         "threshold=%d age_ms=%d groups_max=%d\n",
          CONFIG_MM_KFENCE_LEAK_W_AGE, CONFIG_MM_KFENCE_LEAK_W_COUNT,
          CONFIG_MM_KFENCE_LEAK_W_BYTES, CONFIG_MM_KFENCE_LEAK_W_EXITED,
          CONFIG_MM_KFENCE_LEAK_W_STREAK, CONFIG_MM_KFENCE_LEAK_THRESHOLD,
-         CONFIG_MM_KFENCE_LEAK_AGE_MS);
+         CONFIG_MM_KFENCE_LEAK_AGE_MS, KFENCE_GROUPS);
 #endif
+
+  /* Query only the default heap, outside the detector critical section. */
+
+  if (g_mmheap != NULL)
+    {
+      struct mallinfo info = mm_mallinfo(g_mmheap);
+      int64_t scaled = (int64_t)info.mxordblk * 1000;
+      int arena = info.arena > 0 ? scaled / info.arena : 0;
+      int avail = info.fordblks > 0 ? scaled / info.fordblks : 1000;
+
+      syslog(LOG_ERR,
+             "KFENCE frag: arena=%d uordblks=%d fordblks=%d "
+             "largest_free=%d free_chunks=%d "
+             "largest_free_permille_arena=%d "
+             "largest_free_permille_free=%d frag_permille=%d\n",
+             info.arena, info.uordblks, info.fordblks, info.mxordblk,
+             info.ordblks, arena, avail, 1000 - avail);
+    }
 }
 
 /****************************************************************************
@@ -1937,6 +2006,59 @@ int mm_kfence_counters(FAR unsigned int *tracked_total,
     }
 
   leave_critical_section(flags);
+  return 1;
+}
+
+int mm_kfence_report_last(FAR struct mm_kfence_last_s *out)
+{
+  irqstate_t flags;
+
+  if (out == NULL)
+    {
+      return -EINVAL;
+    }
+
+  flags = enter_critical_section();
+  *out = g_kfence_last;
+  leave_critical_section(flags);
+  return out->type != MM_KFENCE_REPORT_NONE;
+}
+
+int mm_kfence_perf_stats(FAR unsigned int *tracked_total,
+                         FAR unsigned int *dropped,
+                         FAR unsigned int *sampled_out,
+                         FAR int *sample_n, FAR int *groups_max)
+{
+  irqstate_t flags = enter_critical_section();
+
+  if (tracked_total != NULL)
+    {
+      *tracked_total = g_kfence_total_tracked;
+    }
+
+  if (dropped != NULL)
+    {
+      *dropped = g_kfence_dropped;
+    }
+
+  if (sampled_out != NULL)
+    {
+      *sampled_out = __atomic_load_n(&g_kfence_sampled_out,
+                                     __ATOMIC_RELAXED);
+    }
+
+  leave_critical_section(flags);
+
+  if (sample_n != NULL)
+    {
+      *sample_n = CONFIG_MM_KFENCE_SAMPLE_N;
+    }
+
+  if (groups_max != NULL)
+    {
+      *groups_max = KFENCE_GROUPS;
+    }
+
   return 1;
 }
 

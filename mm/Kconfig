@@ -174,6 +174,15 @@ config MM_KFENCE_LEAK
 
 if MM_KFENCE_LEAK
 
+config MM_KFENCE_LEAK_GROUPS_MAX
+	int "Maximum groups per growth scan"
+	range 8 128
+	default 128
+	---help---
+		Limit the number of task and call site pairs retained in each
+		of the current and previous scans. A smaller limit saves RAM
+		but objects in excess groups cannot contribute to a warning.
+
 config MM_KFENCE_LEAK_W_AGE
 	int "Weight for old allocations (T)"
 	range 0 100

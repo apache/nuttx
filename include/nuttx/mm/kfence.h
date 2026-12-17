@@ -42,6 +42,33 @@
 #define MM_KFENCE_RPT_UAF        2
 #define MM_KFENCE_RPT_DOUBLEFREE 3
 
+#define MM_KFENCE_OFFSET_EXACT   0
+#define MM_KFENCE_OFFSET_REGION  1
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+/* The address identifies a report. It may already have been released. */
+
+struct mm_kfence_last_s
+{
+  unsigned int seq;
+  int          type;
+  FAR void    *mem;
+  size_t       size;
+  size_t       offset;
+  int          offset_kind;
+  int          alloc_pid;
+  int          free_pid;
+  int          detect_pid;
+  int          bt_frames;
+  int          bt_truncated;
+  char         alloc_comm[16];
+  char         free_comm[16];
+  char         detect_comm[16];
+};
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -71,6 +98,22 @@ int mm_kfence_counters(FAR unsigned int *tracked_total,
 
 unsigned int mm_kfence_report_seq(void);
 int mm_kfence_report_match(FAR void *mem, int type, unsigned int since_seq);
+
+/* Copy the latest report. Return one for a snapshot, zero if none has
+ * been recorded, or -EINVAL if out is NULL. Use seq to check attribution.
+ * Offset applies only to overflow and write-after-free reports.
+ */
+
+int mm_kfence_report_last(FAR struct mm_kfence_last_s *out);
+
+/* Read counters together with the sampling interval and group capacity.
+ * Any output may be NULL. The group capacity is zero without scans.
+ */
+
+int mm_kfence_perf_stats(FAR unsigned int *tracked_total,
+                         FAR unsigned int *dropped,
+                         FAR unsigned int *sampled_out,
+                         FAR int *sample_n, FAR int *groups_max);
 
 /* Read the cumulative number of blocks drained on allocation failure
  * and the current quarantined payload in bytes. Either output may be NULL.
@@ -129,6 +172,16 @@ int mm_kfence_leak_last_group(int index, FAR int *pid,
                               FAR unsigned long long *bytes,
                               FAR int *score, FAR int *feats,
                               FAR unsigned int *first_over_seq);
+
+/* Read large objects excluded from scoring and repeat warnings withheld
+ * during the latest scan. Both observations reset at the next start.
+ * The first query returns one on success. The second returns the count.
+ * A negative value reports a lock error.
+ */
+
+int mm_kfence_leak_last_big(FAR int *big_objects,
+                            FAR unsigned long long *big_bytes);
+int mm_kfence_leak_last_suppressed(void);
 
 /* Set per-group logging.  Return the old setting or a negative errno. */
 
