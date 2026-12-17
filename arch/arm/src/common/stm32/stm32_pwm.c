@@ -42,9 +42,10 @@
 #include "stm32_pwm.h"
 #include "stm32_tim_clk.h"
 
-#if defined(CONFIG_STM32_LPTIM1_PWM) || defined(CONFIG_STM32_LPTIM2_PWM)
-#  include "hardware/stm32_lptim.h"
-#  include "stm32_lptim_clk.h"
+#if defined(CONFIG_STM32_LPTIM1_PWM) || defined(CONFIG_STM32_LPTIM2_PWM) || \
+    defined(CONFIG_STM32_LPTIM3_PWM) || defined(CONFIG_STM32_LPTIM4_PWM) || \
+    defined(CONFIG_STM32_LPTIM5_PWM) || defined(CONFIG_STM32_LPTIM6_PWM)
+#  include "stm32_lptim.h"
 #endif
 
 /* This module then only compiles if there is at least one enabled timer
@@ -106,6 +107,10 @@
 #define TIMTYPE_TIM17      TIMTYPE_COUNTUP16_N /* Treated as ADVTIM */
 #define TIMTYPE_LPTIM1     TIMTYPE_LOWPOWER
 #define TIMTYPE_LPTIM2     TIMTYPE_LOWPOWER
+#define TIMTYPE_LPTIM3     TIMTYPE_LOWPOWER
+#define TIMTYPE_LPTIM4     TIMTYPE_LOWPOWER
+#define TIMTYPE_LPTIM5     TIMTYPE_LOWPOWER
+#define TIMTYPE_LPTIM6     TIMTYPE_LOWPOWER
 
 /* Default GPIO pins state */
 
@@ -131,10 +136,33 @@
 
 /* Low-power timer support */
 
-#if defined(CONFIG_STM32_LPTIM1_PWM) || defined(CONFIG_STM32_LPTIM2_PWM)
+#if defined(CONFIG_STM32_LPTIM1_PWM) || defined(CONFIG_STM32_LPTIM2_PWM) || \
+    defined(CONFIG_STM32_LPTIM3_PWM) || defined(CONFIG_STM32_LPTIM4_PWM) || \
+    defined(CONFIG_STM32_LPTIM5_PWM) || defined(CONFIG_STM32_LPTIM6_PWM)
 #  define HAVE_LPTIM
 #else
 #  undef HAVE_LPTIM
+#endif
+
+/* The LPTIM kernel clock frequency comes from board.h */
+
+#if defined(CONFIG_STM32_LPTIM1_PWM) && !defined(STM32_LPTIM1_CLKIN)
+#  error "STM32_LPTIM1_CLKIN must be defined in board.h"
+#endif
+#if defined(CONFIG_STM32_LPTIM2_PWM) && !defined(STM32_LPTIM2_CLKIN)
+#  error "STM32_LPTIM2_CLKIN must be defined in board.h"
+#endif
+#if defined(CONFIG_STM32_LPTIM3_PWM) && !defined(STM32_LPTIM3_CLKIN)
+#  error "STM32_LPTIM3_CLKIN must be defined in board.h"
+#endif
+#if defined(CONFIG_STM32_LPTIM4_PWM) && !defined(STM32_LPTIM4_CLKIN)
+#  error "STM32_LPTIM4_CLKIN must be defined in board.h"
+#endif
+#if defined(CONFIG_STM32_LPTIM5_PWM) && !defined(STM32_LPTIM5_CLKIN)
+#  error "STM32_LPTIM5_CLKIN must be defined in board.h"
+#endif
+#if defined(CONFIG_STM32_LPTIM6_PWM) && !defined(STM32_LPTIM6_CLKIN)
+#  error "STM32_LPTIM6_CLKIN must be defined in board.h"
 #endif
 
 /* TRGO/TRGO2 support */
@@ -235,6 +263,9 @@ struct stm32_pwmtimer_s
   uint32_t pclk;                    /* The frequency of the peripheral
                                      * clock that drives the timer module
                                      */
+#ifdef HAVE_LPTIM
+  struct stm32_lptim_dev_s *lptim;  /* LPTIM driver, while set up */
+#endif
 };
 
 /****************************************************************************
@@ -1652,15 +1683,7 @@ static struct stm32_pwmtimer_s g_pwmlp1dev =
   .trgo        = 0,             /* TRGO not supported for LPTIM1 */
 #endif
   .base        = STM32_LPTIM1_BASE,
-#if defined(CONFIG_STM32_LPTIM1_CLK_APB1)
-  .pclk        = STM32_PCLK1_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM1_CLK_LSE)
-  .pclk        = STM32_LSE_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM1_CLK_LSI)
-  .pclk        = STM32_LSI_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM1_CLK_HSI)
-  .pclk        = STM32_HSI_FREQUENCY,
-#endif
+  .pclk        = STM32_LPTIM1_CLKIN,
 };
 #endif /* CONFIG_STM32_LPTIM1_PWM */
 
@@ -1708,17 +1731,201 @@ static struct stm32_pwmtimer_s g_pwmlp2dev =
   .trgo        = 0,             /* TRGO not supported for LPTIM2 */
 #endif
   .base        = STM32_LPTIM2_BASE,
-#if defined(CONFIG_STM32_LPTIM2_CLK_APB1)
-  .pclk        = STM32_PCLK1_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM2_CLK_LSE)
-  .pclk        = STM32_LSE_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM2_CLK_LSI)
-  .pclk        = STM32_LSI_FREQUENCY,
-#elif defined(CONFIG_STM32_LPTIM2_CLK_HSI)
-  .pclk        = STM32_HSI_FREQUENCY,
-#endif
+  .pclk        = STM32_LPTIM2_CLKIN,
 };
 #endif /* CONFIG_STM32_LPTIM2_PWM */
+
+#ifdef CONFIG_STM32_LPTIM3_PWM
+
+static struct stm32_pwmchan_s g_pwmlp3channels[] =
+{
+  /* LPTIM3 has 1 channel */
+
+#ifdef CONFIG_STM32_LPTIM3_CHANNEL1
+  {
+    .channel = 1,
+    .mode    = 0,
+#ifdef CONFIG_STM32_LPTIM3_CH1OUT
+    .out1    =
+    {
+      .in_use  = 1,
+      .pol     = 0,
+      .idle    = 0,
+      .pincfg  = PWM_LPTIM3_CH1CFG,
+    }
+#endif
+    /* No complementary outputs */
+  },
+#endif
+};
+
+static struct stm32_pwmtimer_s g_pwmlp3dev =
+{
+  .ops         = &g_pwmops,
+#ifdef CONFIG_STM32_PWM_LL_OPS
+  .llops       = &g_llpwmops,
+#endif
+  .timid       = 3,
+  .chan_num    = PWM_LPTIM3_NCHANNELS,
+  .channels    = g_pwmlp3channels,
+  .timtype     = TIMTYPE_LPTIM3,
+  .mode        = STM32_TIMMODE_COUNTUP,
+  .lock        = 0,             /* No lock */
+  .t_dts       = 0,             /* No t_dts */
+#ifdef HAVE_PWM_COMPLEMENTARY
+  .deadtime    = 0,             /* No deadtime */
+#endif
+#if defined(HAVE_TRGO)
+  .trgo        = 0,             /* TRGO not supported for LPTIM3 */
+#endif
+  .base        = STM32_LPTIM3_BASE,
+  .pclk        = STM32_LPTIM3_CLKIN,
+};
+#endif /* CONFIG_STM32_LPTIM3_PWM */
+
+#ifdef CONFIG_STM32_LPTIM4_PWM
+
+static struct stm32_pwmchan_s g_pwmlp4channels[] =
+{
+  /* LPTIM4 has 1 channel */
+
+#ifdef CONFIG_STM32_LPTIM4_CHANNEL1
+  {
+    .channel = 1,
+    .mode    = 0,
+#ifdef CONFIG_STM32_LPTIM4_CH1OUT
+    .out1    =
+    {
+      .in_use  = 1,
+      .pol     = 0,
+      .idle    = 0,
+      .pincfg  = PWM_LPTIM4_CH1CFG,
+    }
+#endif
+    /* No complementary outputs */
+  },
+#endif
+};
+
+static struct stm32_pwmtimer_s g_pwmlp4dev =
+{
+  .ops         = &g_pwmops,
+#ifdef CONFIG_STM32_PWM_LL_OPS
+  .llops       = &g_llpwmops,
+#endif
+  .timid       = 4,
+  .chan_num    = PWM_LPTIM4_NCHANNELS,
+  .channels    = g_pwmlp4channels,
+  .timtype     = TIMTYPE_LPTIM4,
+  .mode        = STM32_TIMMODE_COUNTUP,
+  .lock        = 0,             /* No lock */
+  .t_dts       = 0,             /* No t_dts */
+#ifdef HAVE_PWM_COMPLEMENTARY
+  .deadtime    = 0,             /* No deadtime */
+#endif
+#if defined(HAVE_TRGO)
+  .trgo        = 0,             /* TRGO not supported for LPTIM4 */
+#endif
+  .base        = STM32_LPTIM4_BASE,
+  .pclk        = STM32_LPTIM4_CLKIN,
+};
+#endif /* CONFIG_STM32_LPTIM4_PWM */
+
+#ifdef CONFIG_STM32_LPTIM5_PWM
+
+static struct stm32_pwmchan_s g_pwmlp5channels[] =
+{
+  /* LPTIM5 has 1 channel */
+
+#ifdef CONFIG_STM32_LPTIM5_CHANNEL1
+  {
+    .channel = 1,
+    .mode    = 0,
+#ifdef CONFIG_STM32_LPTIM5_CH1OUT
+    .out1    =
+    {
+      .in_use  = 1,
+      .pol     = 0,
+      .idle    = 0,
+      .pincfg  = PWM_LPTIM5_CH1CFG,
+    }
+#endif
+    /* No complementary outputs */
+  },
+#endif
+};
+
+static struct stm32_pwmtimer_s g_pwmlp5dev =
+{
+  .ops         = &g_pwmops,
+#ifdef CONFIG_STM32_PWM_LL_OPS
+  .llops       = &g_llpwmops,
+#endif
+  .timid       = 5,
+  .chan_num    = PWM_LPTIM5_NCHANNELS,
+  .channels    = g_pwmlp5channels,
+  .timtype     = TIMTYPE_LPTIM5,
+  .mode        = STM32_TIMMODE_COUNTUP,
+  .lock        = 0,             /* No lock */
+  .t_dts       = 0,             /* No t_dts */
+#ifdef HAVE_PWM_COMPLEMENTARY
+  .deadtime    = 0,             /* No deadtime */
+#endif
+#if defined(HAVE_TRGO)
+  .trgo        = 0,             /* TRGO not supported for LPTIM5 */
+#endif
+  .base        = STM32_LPTIM5_BASE,
+  .pclk        = STM32_LPTIM5_CLKIN,
+};
+#endif /* CONFIG_STM32_LPTIM5_PWM */
+
+#ifdef CONFIG_STM32_LPTIM6_PWM
+
+static struct stm32_pwmchan_s g_pwmlp6channels[] =
+{
+  /* LPTIM6 has 1 channel */
+
+#ifdef CONFIG_STM32_LPTIM6_CHANNEL1
+  {
+    .channel = 1,
+    .mode    = 0,
+#ifdef CONFIG_STM32_LPTIM6_CH1OUT
+    .out1    =
+    {
+      .in_use  = 1,
+      .pol     = 0,
+      .idle    = 0,
+      .pincfg  = PWM_LPTIM6_CH1CFG,
+    }
+#endif
+    /* No complementary outputs */
+  },
+#endif
+};
+
+static struct stm32_pwmtimer_s g_pwmlp6dev =
+{
+  .ops         = &g_pwmops,
+#ifdef CONFIG_STM32_PWM_LL_OPS
+  .llops       = &g_llpwmops,
+#endif
+  .timid       = 6,
+  .chan_num    = PWM_LPTIM6_NCHANNELS,
+  .channels    = g_pwmlp6channels,
+  .timtype     = TIMTYPE_LPTIM6,
+  .mode        = STM32_TIMMODE_COUNTUP,
+  .lock        = 0,             /* No lock */
+  .t_dts       = 0,             /* No t_dts */
+#ifdef HAVE_PWM_COMPLEMENTARY
+  .deadtime    = 0,             /* No deadtime */
+#endif
+#if defined(HAVE_TRGO)
+  .trgo        = 0,             /* TRGO not supported for LPTIM6 */
+#endif
+  .base        = STM32_LPTIM6_BASE,
+  .pclk        = STM32_LPTIM6_CLKIN,
+};
+#endif /* CONFIG_STM32_LPTIM6_PWM */
 
 /* TODO: support for TIM19,20,21,22 */
 
@@ -2006,7 +2213,7 @@ static int pwm_ccr_update(struct pwm_lowerhalf_s *dev, uint8_t index,
     {
       /* LPTIM has one compare register */
 
-      pwm_putreg(priv, STM32_LPTIM_CMP_OFFSET, ccr);
+      STM32_LPTIM_SETCOMPARE(priv->lptim, ccr);
       return OK;
     }
 #endif
@@ -2153,7 +2360,7 @@ static int pwm_arr_update(struct pwm_lowerhalf_s *dev, uint32_t arr)
 #ifdef HAVE_LPTIM
   if (priv->timtype == TIMTYPE_LOWPOWER)
     {
-      pwm_putreg(priv, STM32_LPTIM_ARR_OFFSET, arr);
+      STM32_LPTIM_SETPERIOD(priv->lptim, arr);
       return OK;
     }
 #endif
@@ -2174,7 +2381,7 @@ static uint32_t pwm_arr_get(struct pwm_lowerhalf_s *dev)
 #ifdef HAVE_LPTIM
   if (priv->timtype == TIMTYPE_LOWPOWER)
     {
-      return pwm_getreg(priv, STM32_LPTIM_ARR_OFFSET);
+      return STM32_LPTIM_GETPERIOD(priv->lptim);
     }
 #endif
 
@@ -2274,15 +2481,7 @@ static int pwm_timer_enable(struct pwm_lowerhalf_s *dev, bool state)
 #ifdef HAVE_LPTIM
   if (priv->timtype == TIMTYPE_LOWPOWER)
     {
-      if (state == true)
-        {
-          pwm_modifyreg(priv, STM32_LPTIM_CR_OFFSET, 0, LPTIM_CR_ENABLE);
-        }
-      else
-        {
-          pwm_modifyreg(priv, STM32_LPTIM_CR_OFFSET, LPTIM_CR_ENABLE, 0);
-        }
-
+      STM32_LPTIM_ENABLE(priv->lptim, state);
       return OK;
     }
 #endif
@@ -2318,6 +2517,13 @@ static int pwm_frequency_update(struct pwm_lowerhalf_s *dev,
   uint32_t reload    = 0;
   uint32_t timclk    = 0;
   uint32_t prescaler = 0;
+
+#ifdef HAVE_LPTIM
+  if (priv->timtype == TIMTYPE_LOWPOWER)
+    {
+      return pwm_lp_frequency_update(dev, frequency);
+    }
+#endif
 
   /* Calculate optimal values for the timer prescaler and for the timer
    * reload register. If 'frequency' is the desired frequency, then
@@ -2413,26 +2619,26 @@ static int pwm_lp_frequency_update(struct pwm_lowerhalf_s *dev,
                                    uint32_t frequency)
 {
   struct stm32_pwmtimer_s *priv = (struct stm32_pwmtimer_s *)dev;
-  uint32_t timclk    = 0;
-  uint32_t reload    = 0;
-  uint32_t cfgr      = 0;
-  uint8_t  prescaler = 0;
+  uint64_t maxclk;
+  uint32_t reload;
+  int      timclk;
 
-  /* LPTIM only has 8 possible prescaler values, from /1 to /128.
-   * Find the lowest prescaler that gives a 16-bit reload value.
+  /* Use the lowest prescaler that gives a 16-bit reload value.  The
+   * prescaler can be changed only while the LPTIM is disabled.
    */
 
-  for (prescaler = 0; prescaler < 8; prescaler++)
-    {
-      timclk = priv->pclk / (1 << prescaler);
-      reload = timclk / frequency;
+  maxclk = (uint64_t)frequency * 65535;
 
-      if (reload <= 65535)
-        {
-          break;
-        }
+  STM32_LPTIM_ENABLE(priv->lptim, false);
+  timclk = STM32_LPTIM_SETCLOCK(priv->lptim,
+                                maxclk > UINT32_MAX ? UINT32_MAX : maxclk);
+  if (timclk <= 0)
+    {
+      pwmerr("ERROR: LPTIM%u has no kernel clock\n", priv->timid);
+      return -EINVAL;
     }
 
+  reload = (uint32_t)timclk / frequency;
   if (reload < 2)
     {
       reload = 1;
@@ -2442,20 +2648,14 @@ static int pwm_lp_frequency_update(struct pwm_lowerhalf_s *dev,
       reload = 65535;
     }
 
-  pwminfo("LPTIM%u PCLK: %" PRIu32 " frequency: %" PRIu32
-          " TIMCLK: %" PRIu32 " prescaler: %u reload: %" PRIu32 "\n",
-          priv->timid, priv->pclk, frequency, timclk, prescaler, reload);
+  pwminfo("LPTIM%u CLKIN: %" PRIu32 " frequency: %" PRIu32
+          " TIMCLK: %d reload: %" PRIu32 "\n",
+          priv->timid, priv->pclk, frequency, timclk, reload);
 
-  /* Set the reload register value */
+  /* ARR and CMP can be written only when LPTIM is enabled */
 
+  STM32_LPTIM_ENABLE(priv->lptim, true);
   pwm_arr_update(dev, reload);
-
-  /* Set the prescaler value */
-
-  cfgr  = pwm_getreg(priv, STM32_LPTIM_CFGR_OFFSET);
-  cfgr &= ~LPTIM_CFGR_PRESC_MASK;
-  cfgr |= (prescaler << LPTIM_CFGR_PRESC_SHIFT);
-  pwm_putreg(priv, STM32_LPTIM_CFGR_OFFSET, cfgr);
 
   return OK;
 }
@@ -3548,8 +3748,7 @@ static int pwm_lptimer(struct pwm_lowerhalf_s *dev,
                        const struct pwm_info_s *info)
 {
   struct stm32_pwmtimer_s *priv = (struct stm32_pwmtimer_s *)dev;
-  uint32_t cr  = 0;
-  int      ret = OK;
+  int ret;
 
   DEBUGASSERT(priv != NULL && info != NULL);
 
@@ -3558,37 +3757,45 @@ static int pwm_lptimer(struct pwm_lowerhalf_s *dev,
 
   DEBUGASSERT(info->frequency > 0);
 
-  /* ARR and CMP can be written only when LPTIM is enabled */
-
-  pwm_timer_enable(dev, true);
-
-  /* Set timer frequency */
+  /* Set timer frequency, this leaves the timer enabled */
 
   ret = pwm_lp_frequency_update(dev, info->frequency);
   if (ret < 0)
     {
-      goto errout;
+      return ret;
     }
 
-  /* Update duty cycle */
-
-  ret = pwm_duty_update(dev, priv->channels[0].channel,
-                        info->channels[0].duty);
-  if (ret < 0)
+  if (priv->chan_num > 0)
     {
-      goto errout;
+      /* Update duty cycle */
+
+      ret = pwm_duty_update(dev, priv->channels[0].channel,
+                            info->channels[0].duty);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      /* Enable the channel output */
+
+      if (priv->channels[0].out1.in_use == 1)
+        {
+          ret = STM32_LPTIM_SETCHANNEL(priv->lptim, STM32_LPTIM_CH_CH1,
+                                       1);
+          if (ret < 0)
+            {
+              return ret;
+            }
+        }
     }
 
   /* Start counter */
 
-  cr  = pwm_getreg(priv, STM32_LPTIM_CR_OFFSET);
-  cr |= LPTIM_CR_CNTSTRT;
-  pwm_putreg(priv, STM32_LPTIM_CR_OFFSET, cr);
+  STM32_LPTIM_START(priv->lptim, STM32_LPTIM_MODE_CONTINUOUS);
 
   pwm_dumpregs(dev, "After starting");
 
-errout:
-  return ret;
+  return OK;
 }
 #endif /* HAVE_LPTIM */
 
@@ -3796,71 +4003,26 @@ errout:
 #ifdef HAVE_LPTIM
 static int pwm_lp_set_apb_clock(struct stm32_pwmtimer_s *priv, bool on)
 {
-  uint32_t clock_bits = 0;
-
   pwminfo("LPTIM%d clock enable: %d\n", priv->timid, on ? 1 : 0);
 
-  switch (priv->timid)
+  if (on)
     {
-#ifdef CONFIG_STM32_LPTIM1_PWM
-      case 1:
+      /* Reserve the LPTIM, this enables and resets it */
+
+      if (priv->lptim == NULL)
         {
-#if defined(CONFIG_STM32_LPTIM1_CLK_APB1)
-          if (on)
+          priv->lptim = stm32_lptim_init(priv->timid);
+          if (priv->lptim == NULL)
             {
-              modifyreg32(STM32_RCC_LPTIM1_EN_REG, 0, STM32_RCC_LPTIM1_EN);
+              pwmerr("ERROR: LPTIM%d not available\n", priv->timid);
+              return -EBUSY;
             }
-          else
-            {
-              modifyreg32(STM32_RCC_LPTIM1_EN_REG, STM32_RCC_LPTIM1_EN, 0);
-            }
-
-          clock_bits = RCC_CCIPR_LPTIM1SEL_PCLK;
-#elif defined(CONFIG_STM32_LPTIM1_CLK_LSI)
-          clock_bits = RCC_CCIPR_LPTIM1SEL_LSI;
-#elif defined(CONFIG_STM32_LPTIM1_CLK_LSE)
-          clock_bits = RCC_CCIPR_LPTIM1SEL_LSE;
-#elif defined(CONFIG_STM32_LPTIM1_CLK_HSI)
-          clock_bits = RCC_CCIPR_LPTIM1SEL_HSI;
-#endif
-          modifyreg32(STM32_RCC_CCIPR, RCC_CCIPR_LPTIM1SEL_MASK,
-                      clock_bits);
-          break;
         }
-#endif
-
-#ifdef CONFIG_STM32_LPTIM2_PWM
-      case 2:
-        {
-#if defined(CONFIG_STM32_LPTIM2_CLK_APB1)
-          if (on)
-            {
-              modifyreg32(STM32_RCC_LPTIM2_EN_REG, 0, STM32_RCC_LPTIM2_EN);
-            }
-          else
-            {
-              modifyreg32(STM32_RCC_LPTIM2_EN_REG, STM32_RCC_LPTIM2_EN, 0);
-            }
-
-          clock_bits = RCC_CCIPR_LPTIM2SEL_PCLK;
-#elif defined(CONFIG_STM32_LPTIM2_CLK_LSI)
-          clock_bits = RCC_CCIPR_LPTIM2SEL_LSI;
-#elif defined(CONFIG_STM32_LPTIM2_CLK_LSE)
-          clock_bits = RCC_CCIPR_LPTIM2SEL_LSE;
-#elif defined(CONFIG_STM32_LPTIM2_CLK_HSI)
-          clock_bits = RCC_CCIPR_LPTIM2SEL_HSI;
-#endif
-          modifyreg32(STM32_RCC_CCIPR, RCC_CCIPR_LPTIM2SEL_MASK,
-                      clock_bits);
-          break;
-        }
-#endif
-
-      default:
-        {
-          pwmerr("ERROR: No such timer configured %d\n", priv->timid);
-          return -EINVAL;
-        }
+    }
+  else if (priv->lptim != NULL)
+    {
+      stm32_lptim_deinit(priv->lptim);
+      priv->lptim = NULL;
     }
 
   return OK;
@@ -4199,36 +4361,14 @@ static int pwm_stop(struct pwm_lowerhalf_s *dev)
 static int pwm_lp_stop(struct pwm_lowerhalf_s *dev)
 {
   struct stm32_pwmtimer_s *priv = (struct stm32_pwmtimer_s *)dev;
-  irqstate_t flags    = 0;
-  uint32_t   resetbit = 0;
-  uint32_t   regaddr  = 0;
+  irqstate_t flags;
+  int ret = OK;
 
   pwminfo("LPTIM%u\n", priv->timid);
 
-  switch (priv->timid)
+  if (priv->lptim == NULL)
     {
-#ifdef CONFIG_STM32_LPTIM1_PWM
-      case 1:
-        {
-          regaddr  = STM32_RCC_LPTIM1_RST_REG;
-          resetbit = STM32_RCC_LPTIM1_RST;
-          break;
-        }
-#endif
-
-#ifdef CONFIG_STM32_LPTIM2_PWM
-      case 2:
-        {
-          regaddr  = STM32_RCC_LPTIM2_RST_REG;
-          resetbit = STM32_RCC_LPTIM2_RST;
-          break;
-        }
-#endif
-
-      default:
-        {
-          return -EINVAL;
-        }
+      return OK;
     }
 
   flags = enter_critical_section();
@@ -4237,16 +4377,25 @@ static int pwm_lp_stop(struct pwm_lowerhalf_s *dev)
 
   priv->frequency = 0;
 
+  if (priv->chan_num > 0 && priv->channels[0].out1.in_use == 1)
+    {
+      STM32_LPTIM_SETCHANNEL(priv->lptim, STM32_LPTIM_CH_CH1, 0);
+    }
+
   /* Reset the timer.  pwm_lptimer() configures it again on start. */
 
-  modifyreg32(regaddr, 0, resetbit);
-  modifyreg32(regaddr, resetbit, 0);
+  stm32_lptim_deinit(priv->lptim);
+  priv->lptim = stm32_lptim_init(priv->timid);
+  if (priv->lptim == NULL)
+    {
+      ret = -EBUSY;
+    }
 
   leave_critical_section(flags);
 
   pwm_dumpregs(dev, "After stop");
 
-  return OK;
+  return ret;
 }
 #endif /* HAVE_LPTIM */
 
@@ -4456,7 +4605,7 @@ errout:
  * Input Parameters:
  *   timer - A number identifying the timer use.  The number of valid timer
  *     IDs varies with the STM32 MCU and MCU family but is somewhere in
- *     the range of {1,..,2}.
+ *     the range of {1,..,6}.
  *
  * Returned Value:
  *   On success, a pointer to the STM32 lower half PWM driver is returned.
@@ -4485,6 +4634,38 @@ struct pwm_lowerhalf_s *stm32_lp_pwminitialize(int timer)
       case 2:
         {
           lower = &g_pwmlp2dev;
+          break;
+        }
+#endif
+
+#ifdef CONFIG_STM32_LPTIM3_PWM
+      case 3:
+        {
+          lower = &g_pwmlp3dev;
+          break;
+        }
+#endif
+
+#ifdef CONFIG_STM32_LPTIM4_PWM
+      case 4:
+        {
+          lower = &g_pwmlp4dev;
+          break;
+        }
+#endif
+
+#ifdef CONFIG_STM32_LPTIM5_PWM
+      case 5:
+        {
+          lower = &g_pwmlp5dev;
+          break;
+        }
+#endif
+
+#ifdef CONFIG_STM32_LPTIM6_PWM
+      case 6:
+        {
+          lower = &g_pwmlp6dev;
           break;
         }
 #endif

@@ -120,6 +120,18 @@
 #ifndef CONFIG_STM32_LPTIM2
 #  undef CONFIG_STM32_LPTIM2_PWM
 #endif
+#ifndef CONFIG_STM32_LPTIM3
+#  undef CONFIG_STM32_LPTIM3_PWM
+#endif
+#ifndef CONFIG_STM32_LPTIM4
+#  undef CONFIG_STM32_LPTIM4_PWM
+#endif
+#ifndef CONFIG_STM32_LPTIM5
+#  undef CONFIG_STM32_LPTIM5_PWM
+#endif
+#ifndef CONFIG_STM32_LPTIM6
+#  undef CONFIG_STM32_LPTIM6_PWM
+#endif
 
 /* The basic timers (timer 6 and 7) are not capable of generating output
  * pulses
@@ -397,6 +409,54 @@
 #  define PWM_LPTIM2_CHANNEL1 0
 #endif
 #define PWM_LPTIM2_NCHANNELS PWM_LPTIM2_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM3_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM3_CH1OUT
+#    define PWM_LPTIM3_CH1CFG GPIO_LPTIM3_CH1OUT
+#  else
+#    define PWM_LPTIM3_CH1CFG 0
+#  endif
+#  define PWM_LPTIM3_CHANNEL1 1
+#else
+#  define PWM_LPTIM3_CHANNEL1 0
+#endif
+#define PWM_LPTIM3_NCHANNELS PWM_LPTIM3_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM4_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM4_CH1OUT
+#    define PWM_LPTIM4_CH1CFG GPIO_LPTIM4_CH1OUT
+#  else
+#    define PWM_LPTIM4_CH1CFG 0
+#  endif
+#  define PWM_LPTIM4_CHANNEL1 1
+#else
+#  define PWM_LPTIM4_CHANNEL1 0
+#endif
+#define PWM_LPTIM4_NCHANNELS PWM_LPTIM4_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM5_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM5_CH1OUT
+#    define PWM_LPTIM5_CH1CFG GPIO_LPTIM5_CH1OUT
+#  else
+#    define PWM_LPTIM5_CH1CFG 0
+#  endif
+#  define PWM_LPTIM5_CHANNEL1 1
+#else
+#  define PWM_LPTIM5_CHANNEL1 0
+#endif
+#define PWM_LPTIM5_NCHANNELS PWM_LPTIM5_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM6_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM6_CH1OUT
+#    define PWM_LPTIM6_CH1CFG GPIO_LPTIM6_CH1OUT
+#  else
+#    define PWM_LPTIM6_CH1CFG 0
+#  endif
+#  define PWM_LPTIM6_CHANNEL1 1
+#else
+#  define PWM_LPTIM6_CHANNEL1 0
+#endif
+#define PWM_LPTIM6_NCHANNELS PWM_LPTIM6_CHANNEL1
 
 #else  /* !CONFIG_STM32_PWM_MULTICHAN */
 
@@ -678,6 +738,54 @@
 #    error "Unsupported value of CONFIG_STM32_LPTIM2_CHANNEL"
 #  endif
 #  define PWM_LPTIM2_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM3_PWM
+#  if !defined(CONFIG_STM32_LPTIM3_CHANNEL)
+#    error "CONFIG_STM32_LPTIM3_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM3_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM3_CHANNEL1 1
+#    define PWM_LPTIM3_CH1CFG            GPIO_LPTIM3_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM3_CHANNEL"
+#  endif
+#  define PWM_LPTIM3_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM4_PWM
+#  if !defined(CONFIG_STM32_LPTIM4_CHANNEL)
+#    error "CONFIG_STM32_LPTIM4_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM4_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM4_CHANNEL1 1
+#    define PWM_LPTIM4_CH1CFG            GPIO_LPTIM4_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM4_CHANNEL"
+#  endif
+#  define PWM_LPTIM4_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM5_PWM
+#  if !defined(CONFIG_STM32_LPTIM5_CHANNEL)
+#    error "CONFIG_STM32_LPTIM5_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM5_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM5_CHANNEL1 1
+#    define PWM_LPTIM5_CH1CFG            GPIO_LPTIM5_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM5_CHANNEL"
+#  endif
+#  define PWM_LPTIM5_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM6_PWM
+#  if !defined(CONFIG_STM32_LPTIM6_CHANNEL)
+#    error "CONFIG_STM32_LPTIM6_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM6_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM6_CHANNEL1 1
+#    define PWM_LPTIM6_CH1CFG            GPIO_LPTIM6_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM6_CHANNEL"
+#  endif
+#  define PWM_LPTIM6_NCHANNELS 1
 #endif
 
 #endif /* CONFIG_STM32_PWM_MULTICHAN */
@@ -1239,7 +1347,7 @@ struct pwm_lowerhalf_s *stm32_pwminitialize(int timer);
  * Input Parameters:
  *   timer - A number identifying the timer use.  The number of valid timer
  *     IDs varies with the STM32 MCU and MCU family but is somewhere in
- *     the range of {1,..,2}.
+ *     the range of {1,..,6}.
  *
  * Returned Value:
  *   On success, a pointer to the STM32 lower half PWM driver is returned.
