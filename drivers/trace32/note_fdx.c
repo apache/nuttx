@@ -47,7 +47,7 @@ struct notefdx_s
 struct notefdx_channel_s
 {
   T32_FDX_BUFFER header;
-  volatile T32_FDX_DATATYPE data[CONFIG_TRACE32_FDX_NOTE_BUFSIZE];
+  volatile T32_FDX_DATATYPE data[CONFIG_DRIVERS_NOTET32FDX_BUFSIZE];
   spinlock_t lock;
 };
 
@@ -62,38 +62,87 @@ static void notefdx_add(FAR struct note_driver_s *drv,
  * Private Data
  ****************************************************************************/
 
-#ifdef TRACE32_FDX_NOTE_SECTION
-locate_data(CONFIG_TRACE32_FDX_NOTE_SECTION)
+static
+#ifdef DRIVERS_NOTET32FDX_SECTION
+locate_data(CONFIG_DRIVERS_NOTET32FDX_SECTION)
 #endif
-static struct notefdx_channel_s g_fdx_note_channel;
+#ifdef CONFIG_DRIVERS_NOTET32FDX_SECTION_SHARED
+struct notefdx_channel_s g_fdx_note_channel =
+#else
+DEFINE_PER_CPU_BMP(struct notefdx_channel_s, g_fdx_note_channel) =
+#endif
+{
+  .header =
+    {
+      .enable = 0,
+      .size = sizeof(((FAR struct notefdx_channel_s *)0)->data),
+      .hostindex = 0,
+      .targetindex = 0,
+      .stall = 0,
+      .pending = 0,
+      .transferlen = 0,
+      .transferchannel = 0x1,
+    },
+  .data =
+    {
+      0
+    },
+  .lock = SP_UNLOCKED,
+};
+#define g_fdx_note_channel this_cpu_var_bmp(g_fdx_note_channel)
 
 static const struct note_driver_ops_s g_notefdx_ops =
 {
   notefdx_add,
 };
 
-struct notefdx_s g_notefdx =
+/****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
+DEFINE_PER_CPU_BMP(struct notefdx_s, g_notefdx) =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "fdx",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
-        CONFIG_TRACE32_FDX_NOTE_FILTER_DEFAULT_MODE,
+        CONFIG_DRIVERS_NOTET32FDX_FILTER_DEFAULT_MODE,
 #  ifdef CONFIG_SMP
-        CONFIG_TRACE32_FDX_NOTE_CPUSET
+        CONFIG_DRIVERS_NOTET32FDX_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notefdx_ops
   },
-  NULL,
+#ifndef CONFIG_BMP
+  .channel = &g_fdx_note_channel,
+#endif
 };
+#define g_notefdx this_cpu_var_bmp(g_notefdx)
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+#ifdef CONFIG_BMP
+static void notefdx_initialize(void)
+{
+  if (g_notefdx.channel == NULL)
+    {
+      g_notefdx.channel = &g_fdx_note_channel;
+    }
+}
+#else
+#  define notefdx_initialize()
+#endif
 
 static void
 notefdx_taskname_handler(FAR const void *note, size_t len, FAR void *arg)
@@ -125,6 +174,8 @@ static void notefdx_add(FAR struct note_driver_s *drv,
   FAR struct notefdx_channel_s *channel = note->channel;
   irqstate_t flags;
 
+  notefdx_initialize();
+
   if (channel == NULL || !T32_Fdx_Is_Enable(channel))
     {
       note->enable = false;
@@ -143,26 +194,4 @@ static void notefdx_add(FAR struct note_driver_s *drv,
 
   T32_Fdx_SendPoll(channel, (FAR void *)buf, notelen);
   spin_unlock_irqrestore(&channel->lock, flags);
-}
-
-/****************************************************************************
- * Name: notefdx_register
- *
- * Description:
- *   Register a trace32 fdx driver using note_driver_register
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
- ****************************************************************************/
-
-int notefdx_register(void)
-{
-  T32_Fdx_InitChannel(g_fdx_note_channel);
-  T32_Fdx_EnableChannel(g_fdx_note_channel);
-  g_notefdx.channel = &g_fdx_note_channel;
-  return note_driver_register(&g_notefdx.driver);
 }

@@ -138,8 +138,8 @@ static const struct note_driver_ops_s g_note_sysview_ops =
 static struct note_sysview_driver_s g_note_sysview_driver =
 {
   {
-#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     "sysview",
+#ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
     {
       {
         CONFIG_SEGGER_SYSVIEW_FILTER_DEFAULT_MODE,
@@ -147,6 +147,12 @@ static struct note_sysview_driver_s g_note_sysview_driver =
         CONFIG_SEGGER_SYSVIEW_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_note_sysview_ops

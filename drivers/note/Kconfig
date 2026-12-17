@@ -67,14 +67,6 @@ config DRIVERS_NOTE_CLOCKID
 		If -1 means disable timestamp add note comm.
 		CLOCK_REALTIME, CLOCK_MONOTONIC etc. clockID
 
-config DRIVERS_NOTECTL
-	bool "Scheduler instrumentation filter control driver"
-	depends on SCHED_INSTRUMENTATION_FILTER
-	default SCHED_INSTRUMENTATION_FILTER
-	---help---
-		If this option is selected, the instrumentation filter control device
-		/dev/notectl is provided.
-
 config DRIVERS_NOTE_RATELIMIT_INTERVAL
 	int "NOTE rate limiting interval"
 	default 0
@@ -86,6 +78,23 @@ config DRIVERS_NOTE_RATELIMIT_BURST
 	default 0
 	---help---
 		"The burst traffic allowed within the window."
+
+config DRIVERS_NOTE_DEFAULT_LEVEL
+	int "NOTE driver default level"
+	range 0 7
+	default 7
+	depends on SCHED_INSTRUMENTATION_DUMP
+	---help---
+		The note driver default level for SCHED_INSTRUMENTATION_DUMP
+		Refer to syslog for level definition.
+		LOG_EMERG     0  /* System is unusable */
+		LOG_ALERT     1  /* Action must be taken immediately */
+		LOG_CRIT      2  /* Critical conditions */
+		LOG_ERR       3  /* Error conditions */
+		LOG_WARNING   4  /* Warning conditions */
+		LOG_NOTICE    5  /* Normal, but significant, condition */
+		LOG_INFO      6  /* Informational message */
+		LOG_DEBUG     7  /* Debug-level message */
 
 config DRIVERS_NOTERAM
 	bool "Note RAM driver"
@@ -123,8 +132,20 @@ config DRIVERS_NOTERAM_BUFSIZE
 	---help---
 		The size of the in-memory, circular instrumentation buffer (in bytes).
 
+config DRIVERS_NOTERAM_SECTION_SHARED
+	bool "Note RAM section shared in the BMP"
+	depends on BMP
+	default y
+	---help---
+		In the BMP, is the noteram section shared among multiple cores?
+		If the noteram section is shared among multiple cores, there will
+		be only one global buffer. If each core has its own noteram section,
+		then the DRIVERS_NOTERAM_SECTION must be configured as a percpu
+		buffer, which is usually supported by the hardware.
+
 config DRIVERS_NOTERAM_SECTION
 	string "Note RAM section"
+	depends on !BMP || DRIVERS_NOTERAM_SECTION_SHARED
 	---help---
 		Enable section information.
 
@@ -261,6 +282,14 @@ config DRIVERS_NOTESNAP_NBUFFERS
 	default 128
 	---help---
 		Number of last scheduling information buffers.
+
+config DRIVERS_NOTESNAP_CRASH_DUMP
+	bool "Dump notesnap buffer on panic"
+	depends on SYSLOG
+	default n
+	---help---
+		If this option is enabled, dump all contents when a crash occurs.
+
 endif
 
 config DRIVERS_NOTEITM
