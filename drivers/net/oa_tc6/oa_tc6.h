@@ -409,6 +409,27 @@ int oa_tc6_read_reg(FAR struct oa_tc6_driver_s *priv,
                     oa_tc6_regid_t regid, FAR uint32_t *word);
 
 /****************************************************************************
+ * Name: oa_tc6_read_reg_raw
+ *
+ * Description:
+ *   Read a MAC-PHY register before driver initialization.
+ *
+ * Input Parameters:
+ *   spi    - pointer to the spi device instance
+ *   config - pointer to the MAC-PHY configuration structure
+ *   regid  - register id encapsulating MMS and ADDR
+ *   word   - pointer to a 32-bit destination variable
+ *
+ * Returned Value:
+ *   On successful transaction OK is returned, otherwise ERROR is returned.
+ *
+ ****************************************************************************/
+
+int oa_tc6_read_reg_raw(FAR struct spi_dev_s *spi,
+                        FAR const struct oa_tc6_config_s *config,
+                        oa_tc6_regid_t regid, FAR uint32_t *word);
+
+/****************************************************************************
  * Name: oa_tc6_set_clear_bits
  *
  * Description:

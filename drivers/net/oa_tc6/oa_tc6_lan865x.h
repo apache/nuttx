@@ -33,7 +33,7 @@
  * Preprocessor Macros
  ****************************************************************************/
 
-#define OA_TC6_LAN865X_PHYID 0x0007C1B4U
+#define OA_TC6_LAN865X_OUI          0x0001F0U
 
 /* Registers specific to the LAN865x */
 
@@ -55,5 +55,16 @@
 
 #define LAN865X_MAC_SAB_REGID(i)    OA_TC6_MAKE_REGID(LAN865X_MAC_SAB1_MMS, LAN865X_MAC_SAB1_ADDR + 2 * (i - 1))
 #define LAN865X_MAC_SAT_REGID(i)    OA_TC6_MAKE_REGID(LAN865X_MAC_SAB1_MMS, LAN865X_MAC_SAB1_ADDR + 2 * (i - 1) + 1)
+
+#define LAN865X_DEVID_MMS           10
+#define LAN865X_DEVID_ADDR          0x0094U
+#define LAN865X_DEVID_REGID         OA_TC6_MAKE_REGID(LAN865X_DEVID_MMS, \
+                                                      LAN865X_DEVID_ADDR)
+#define LAN865X_DEVID_MODEL_MASK    GENMASK(19, 4)
+#define LAN865X_DEVID_MODEL_POS     4
+#define LAN865X_DEVID_REV_MASK      GENMASK(3, 0)
+#define LAN865X_DEVID_REV_POS       0
+#define LAN865X_DEVID_MODEL_LAN8650 0x8650U
+#define LAN865X_DEVID_MODEL_LAN8651 0x8651U
 
 #endif /* __DRIVERS_NET_OA_TC6_LAN865X_H */

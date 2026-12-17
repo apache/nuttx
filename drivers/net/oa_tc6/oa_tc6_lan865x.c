@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <inttypes.h>
 #include <string.h>
 
 #include <nuttx/debug.h>
@@ -486,20 +487,20 @@ static int lan865x_action(FAR struct oa_tc6_driver_s *dev,
   switch (action)
     {
       case OA_TC6_ACTION_CONFIG:
-          return lan865x_config(priv);
+        return lan865x_config(priv);
 
       case OA_TC6_ACTION_ENABLE:
-          return lan865x_enable(priv);
+        return lan865x_enable(priv);
 
       case OA_TC6_ACTION_DISABLE:
-          return lan865x_disable(priv);
+        return lan865x_disable(priv);
 
       case OA_TC6_ACTION_EXST:
-          break;
+        break;
 
       default:
-          nerr("Error: Unknown OA-TC6 lower action number\n");
-          return ERROR;
+        nerr("Error: Unknown OA-TC6 lower action number\n");
+        return ERROR;
     }
 
   return OK;
@@ -671,7 +672,30 @@ int lan865x_initialize(FAR struct spi_dev_s *spi,
 {
   FAR struct lan865x_driver_s *priv;
   FAR struct oa_tc6_driver_s *dev;
+  uint32_t devid;
+  uint16_t model;
+  uint8_t rev;
   int retval;
+
+  retval = oa_tc6_read_reg_raw(spi, config, LAN865X_DEVID_REGID, &devid);
+  if (retval != OK)
+    {
+      nerr("Error: Failed to read LAN865x DEVID register\n");
+      return -EIO;
+    }
+
+  model = (devid & LAN865X_DEVID_MODEL_MASK) >> LAN865X_DEVID_MODEL_POS;
+  rev = (devid & LAN865X_DEVID_REV_MASK) >> LAN865X_DEVID_REV_POS;
+
+  if (model != LAN865X_DEVID_MODEL_LAN8650 &&
+      model != LAN865X_DEVID_MODEL_LAN8651)
+    {
+      nerr("Error: Unknown LAN865x device model 0x%04X (DEVID 0x%08" PRIX32
+           ")\n", model, devid);
+      return -ENODEV;
+    }
+
+  ninfo("Info: Detected LAN%04X rev %u\n", model, rev);
 
   priv = kmm_zalloc(sizeof(*priv));
   if (priv == NULL)
