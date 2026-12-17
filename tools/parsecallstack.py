@@ -25,8 +25,7 @@ import os
 
 def parse_args():
 
-    parser = argparse.ArgumentParser(
-        """
+    parser = argparse.ArgumentParser("""
         parsecallstack.py -c CPUTYPE -f FILENAME\n\
         This file can get the call stack when you get the log with the
         register values from R0 to R15, together with the stack dump.\n
@@ -34,8 +33,7 @@ def parse_args():
         in Trace32, load the symbol according to the indication, the call
         stack will pop up.\n
         Trace32 software is available at: https://www.lauterbach.com
-        """
-    )
+        """)
 
     parser.add_argument(
         "-f",
@@ -94,14 +92,14 @@ def generate_cmm(cpu, regs, stackvalue):
     filename = os.path.join(os.getcwd(), "callstack.cmm")
     with open(filename, mode="w") as fl:
         # Select the CPU and symbol.
-        fl.write("SYStem.CPU %d\n" % cpu)
+        fl.write("SYStem.CPU %s\n" % cpu)
         fl.write("SYS.M UP\n")
         fl.write("Data.LOAD *\n")
         fl.write("\n")
 
         # Set R0-R15.
         for num in range(len(regs)):
-            fl.write("Register.Set R%d 0x%s\n" % num, regs[num])
+            fl.write("Register.Set R%d 0x%s\n" % (num, regs[num]))
         fl.write("\n")
 
         # Recover the value in stack.
@@ -109,7 +107,7 @@ def generate_cmm(cpu, regs, stackvalue):
         for num in range(len(stackvalue) - 1):
             address = hex(sp + num * 4)
             value = stackvalue[num + 1]
-            fl.write("Data.Set ZSD:%d %%LE %%Long 0x%d\n" % address, value)
+            fl.write("Data.Set ZSD:%s %%LE %%Long 0x%s\n" % (address, value))
         fl.write("\n")
 
         # Show the call stack.
@@ -121,4 +119,4 @@ if __name__ == "__main__":
     args = parse_args()
     regs = get_regs(args.filename)
     stackvalue = get_stackvalue(args.filename)
-    generate_cmm(args.cpu, regs, stackvalue)
+    generate_cmm(args.cputype, regs, stackvalue)
