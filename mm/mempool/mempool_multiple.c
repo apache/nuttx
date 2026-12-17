@@ -223,25 +223,44 @@ static FAR void *mempool_multiple_alloc_callback(FAR struct mempool_s *pool,
         {
           row = mpool->dict_used >> mpool->dict_col_num_log2;
 
-          /* There is no new pointer address to store the dictionaries */
-
-          DEBUGASSERT(mpool->dict_row_num > row);
-
-          col = mpool->dict_used - (row << mpool->dict_col_num_log2);
-
-          if (mpool->dict[row] == NULL)
+          if (row >= mpool->dict_row_num)
             {
-              mpool->dict[row] =
-                mempool_multiple_alloc_chunk(mpool, sizeof(uintptr_t),
-                                            (1u << mpool->dict_col_num_log2)
-                                            * sizeof(struct mpool_dict_s));
-            }
+              /* No dictionary row is left for another allocation */
 
-          mpool->dict[row][col].pool = pool;
-          mpool->dict[row][col].addr = ret;
-          mpool->dict[row][col].size = mpool->minpoolsize + size;
-          *(FAR size_t *)ret = mpool->dict_used++;
-          ret = (FAR char *)ret + mpool->minpoolsize;
+              mempool_multiple_free_chunk(mpool, ret);
+              ret = NULL;
+            }
+          else
+            {
+              col = mpool->dict_used - (row << mpool->dict_col_num_log2);
+
+              if (mpool->dict[row] == NULL)
+                {
+                  mpool->dict[row] =
+                    mempool_multiple_alloc_chunk(
+                      mpool, sizeof(uintptr_t),
+                      (1u << mpool->dict_col_num_log2) *
+                      sizeof(struct mpool_dict_s));
+                }
+
+              if (mpool->dict[row] == NULL)
+                {
+                  /* The dictionary entry cannot be recorded, give the
+                   * allocated chunk back instead of dereferencing NULL.
+                   */
+
+                  mempool_multiple_free_chunk(mpool, ret);
+                  ret = NULL;
+                }
+              else
+                {
+                  mpool->dict[row][col].pool = pool;
+                  mpool->dict[row][col].addr = ret;
+                  mpool->dict[row][col].size = mpool->minpoolsize + size;
+                  *(FAR size_t *)ret = mpool->dict_used++;
+                  ret = (FAR char *)ret + mpool->minpoolsize;
+                }
+            }
         }
 
       nxrmutex_unlock(&mpool->lock);
