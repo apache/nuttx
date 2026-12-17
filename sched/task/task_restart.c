@@ -109,7 +109,7 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
 
   /* Try to recover from any bad states */
 
-  nxtask_recover(tcb);
+  nxtask_recover(tcb, tcb->task_state);
 
   /* Kill any children of this thread */
 

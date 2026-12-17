@@ -65,7 +65,7 @@
  *
  ****************************************************************************/
 
-void nxsem_recover(FAR struct tcb_s *tcb)
+void nxsem_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
 {
   irqstate_t flags;
 
@@ -83,7 +83,7 @@ void nxsem_recover(FAR struct tcb_s *tcb)
    */
 
   flags = enter_critical_section();
-  if (tcb->task_state == TSTATE_WAIT_SEM)
+  if (exit_state == TSTATE_WAIT_SEM)
     {
       FAR sem_t *sem = tcb->waitobj;
 
