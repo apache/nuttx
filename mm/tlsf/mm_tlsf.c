@@ -1928,6 +1928,15 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
       return NULL;
     }
 
+  /* Like mm_malloc() and mm_realloc(), allocate the minimum object for a
+   * zero-length request instead of failing.
+   */
+
+  if (size < 1)
+    {
+      size = 1;
+    }
+
   /* Treat zero as a request for the natural malloc alignment.  Some
    * internal callers pass zero when no extra alignment is required.
    */
