@@ -35,12 +35,6 @@ config STM32_QE
 	bool
 	default n
 
-config STM32_PWM_MULTICHAN_L5_TIMERS
-	bool
-	default y if STM32_TIM1_PWM || STM32_TIM2_PWM || STM32_TIM3_PWM
-	default y if STM32_TIM4_PWM || STM32_TIM5_PWM || STM32_TIM8_PWM
-	default y if STM32_TIM15_PWM || STM32_TIM16_PWM || STM32_TIM17_PWM
-
 config STM32_PWM
 	bool
 
@@ -1005,7 +999,7 @@ config STM32_ONESHOT_MAXTIMERS
 
 config STM32_PWM_LL_OPS
 	bool "PWM low-level operations"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM) || STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5
+	depends on STM32_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	---help---
 		Enable low-level PWM ops.
 
@@ -1013,10 +1007,7 @@ config STM32_TIM1_PWM
 	bool "TIM1 PWM"
 	depends on STM32_TIM1
 	depends on STM32_HAVE_TIM_PWM
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	select STM32_PWM
 	---help---
 		Reserve timer 1 for use by PWM
 
@@ -1035,8 +1026,7 @@ config STM32_TIM1_MODE
 
 config STM32_TIM1_LOCK
 	int "TIM1 Lock Level Configuration"
-	depends on STM32_TIM1_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
+	depends on STM32_TIM1_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 3
 	---help---
@@ -1044,8 +1034,7 @@ config STM32_TIM1_LOCK
 
 config STM32_TIM1_TDTS
 	int "TIM1 t_DTS Division"
-	depends on STM32_TIM1_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
+	depends on STM32_TIM1_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 2
 	---help---
@@ -1053,8 +1042,7 @@ config STM32_TIM1_TDTS
 
 config STM32_TIM1_DEADTIME
 	int "TIM1 Initial Dead-time"
-	depends on STM32_TIM1_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
+	depends on STM32_TIM1_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 255
 	---help---
@@ -1069,26 +1057,25 @@ config STM32_TIM1_CHANNEL1
 config STM32_TIM1_CH1MODE
 	int "TIM1 Channel 1 Mode"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM1_CH1OUT
 	bool "TIM1 Channel 1 Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
 config STM32_TIM1_CH1NOUT
 	bool "TIM1 Channel 1 Complementary Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM1_CH1OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 1)
 	---help---
 		Enables channel 1 Complementary Output.
 
@@ -1101,26 +1088,25 @@ config STM32_TIM1_CHANNEL2
 config STM32_TIM1_CH2MODE
 	int "TIM1 Channel 2 Mode"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM1_CH2OUT
 	bool "TIM1 Channel 2 Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
 config STM32_TIM1_CH2NOUT
 	bool "TIM1 Channel 2 Complementary Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM1_CH2OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 2)
 	---help---
 		Enables channel 2 Complementary Output.
 
@@ -1133,67 +1119,62 @@ config STM32_TIM1_CHANNEL3
 config STM32_TIM1_CH3MODE
 	int "TIM1 Channel 3 Mode"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM1_CH3OUT
 	bool "TIM1 Channel 3 Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM1_CH3NOUT
 	bool "TIM1 Channel 3 Complementary Output"
 	depends on STM32_TIM1_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM1_CH3OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 3)
 	---help---
 		Enables channel 3 Complementary Output.
 
 config STM32_TIM1_CHANNEL4
 	bool "TIM1 Channel 4"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_IP_TIMERS || STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM1_CH4MODE
 	int "TIM1 Channel 4 Mode"
-	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM1_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM1_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL4
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM1_CH4OUT
 	bool "TIM1 Channel 4 Output"
 	depends on STM32_TIM1_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM1_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM1_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM1_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
 config STM32_TIM1_CHANNEL5
 	bool "TIM1 Channel 5 (internal)"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN
-	depends on (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_F7_H7_H5 || STM32_COMMON_L5_U5
+	depends on STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
 	---help---
 		Enables channel 5 (not available externally)
 
 config STM32_TIM1_CH5MODE
 	int "TIM1 Channel 5 Mode"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL5
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	default 6
 	range 0 11
 	---help---
@@ -1202,21 +1183,19 @@ config STM32_TIM1_CH5MODE
 config STM32_TIM1_CH5OUT
 	bool "TIM1 Channel 5 Output"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL5
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	---help---
 		Enables channel 5 output.
 
 config STM32_TIM1_CHANNEL6
 	bool "TIM1 Channel 6 (internal)"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN
-	depends on (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_F7_H7_H5
+	depends on STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
 	---help---
 		Enables channel 6 (not available externally)
 
 config STM32_TIM1_CH6MODE
 	int "TIM1 Channel 6 Mode"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL6
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	default 6
 	range 0 11
 	---help---
@@ -1225,7 +1204,6 @@ config STM32_TIM1_CH6MODE
 config STM32_TIM1_CH6OUT
 	bool "TIM1 Channel 6 Output"
 	depends on STM32_TIM1_PWM && STM32_PWM_MULTICHAN && STM32_TIM1_CHANNEL6
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	---help---
 		Enables channel 6 output.
 
@@ -1243,11 +1221,11 @@ config STM32_TIM1_CHANNEL
 config STM32_TIM1_CHMODE
 	int "TIM1 Channel Mode"
 	depends on STM32_TIM1_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -1255,10 +1233,7 @@ config STM32_TIM2_PWM
 	bool "TIM2 PWM"
 	depends on STM32_TIM2
 	depends on STM32_HAVE_TIM_PWM
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	select STM32_PWM
 	---help---
 		Reserve timer 2 for use by PWM
 
@@ -1284,18 +1259,18 @@ config STM32_TIM2_CHANNEL1
 config STM32_TIM2_CH1MODE
 	int "TIM2 Channel 1 Mode"
 	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM2_CH1OUT
 	bool "TIM2 Channel 1 Output"
 	depends on STM32_TIM2_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -1308,18 +1283,18 @@ config STM32_TIM2_CHANNEL2
 config STM32_TIM2_CH2MODE
 	int "TIM2 Channel 2 Mode"
 	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM2_CH2OUT
 	bool "TIM2 Channel 2 Output"
 	depends on STM32_TIM2_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -1332,45 +1307,42 @@ config STM32_TIM2_CHANNEL3
 config STM32_TIM2_CH3MODE
 	int "TIM2 Channel 3 Mode"
 	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM2_CH3OUT
 	bool "TIM2 Channel 3 Output"
 	depends on STM32_TIM2_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM2_CHANNEL4
 	bool "TIM2 Channel 4"
 	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_IP_TIMERS || STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM2_CH4MODE
 	int "TIM2 Channel 4 Mode"
-	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM2_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM2_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM2_PWM && STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL4
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM2_CH4OUT
 	bool "TIM2 Channel 4 Output"
 	depends on STM32_TIM2_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM2_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM2_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM2_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM2_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
@@ -1387,11 +1359,11 @@ config STM32_TIM2_CHANNEL
 config STM32_TIM2_CHMODE
 	int "TIM2 Channel Mode"
 	depends on STM32_TIM2_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -1399,10 +1371,7 @@ config STM32_TIM3_PWM
 	bool "TIM3 PWM"
 	depends on STM32_TIM3
 	depends on STM32_HAVE_TIM_PWM
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	select STM32_PWM
 	---help---
 		Reserve timer 3 for use by PWM
 
@@ -1428,18 +1397,18 @@ config STM32_TIM3_CHANNEL1
 config STM32_TIM3_CH1MODE
 	int "TIM3 Channel 1 Mode"
 	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM3_CH1OUT
 	bool "TIM3 Channel 1 Output"
 	depends on STM32_TIM3_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -1452,18 +1421,18 @@ config STM32_TIM3_CHANNEL2
 config STM32_TIM3_CH2MODE
 	int "TIM3 Channel 2 Mode"
 	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM3_CH2OUT
 	bool "TIM3 Channel 2 Output"
 	depends on STM32_TIM3_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -1476,45 +1445,42 @@ config STM32_TIM3_CHANNEL3
 config STM32_TIM3_CH3MODE
 	int "TIM3 Channel 3 Mode"
 	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM3_CH3OUT
 	bool "TIM3 Channel 3 Output"
 	depends on STM32_TIM3_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM3_CHANNEL4
 	bool "TIM3 Channel 4"
 	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_IP_TIMERS || STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM3_CH4MODE
 	int "TIM3 Channel 4 Mode"
-	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM3_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM3_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM3_PWM && STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL4
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM3_CH4OUT
 	bool "TIM3 Channel 4 Output"
 	depends on STM32_TIM3_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM3_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM3_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM3_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM3_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
@@ -1531,22 +1497,19 @@ config STM32_TIM3_CHANNEL
 config STM32_TIM3_CHMODE
 	int "TIM3 Channel Mode"
 	depends on STM32_TIM3_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM4_PWM
 	bool "TIM4 PWM"
 	depends on STM32_TIM4
-	depends on STM32_HAVE_TIM_PWM_NO_F0
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 4 for use by PWM
 
@@ -1572,18 +1535,18 @@ config STM32_TIM4_CHANNEL1
 config STM32_TIM4_CH1MODE
 	int "TIM4 Channel 1 Mode"
 	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM4_CH1OUT
 	bool "TIM4 Channel 1 Output"
 	depends on STM32_TIM4_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -1596,18 +1559,18 @@ config STM32_TIM4_CHANNEL2
 config STM32_TIM4_CH2MODE
 	int "TIM4 Channel 2 Mode"
 	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM4_CH2OUT
 	bool "TIM4 Channel 2 Output"
 	depends on STM32_TIM4_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -1620,45 +1583,42 @@ config STM32_TIM4_CHANNEL3
 config STM32_TIM4_CH3MODE
 	int "TIM4 Channel 3 Mode"
 	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM4_CH3OUT
 	bool "TIM4 Channel 3 Output"
 	depends on STM32_TIM4_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM4_CHANNEL4
 	bool "TIM4 Channel 4"
 	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM4_CH4MODE
 	int "TIM4 Channel 4 Mode"
-	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM4_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM4_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM4_PWM && STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL4
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM4_CH4OUT
 	bool "TIM4 Channel 4 Output"
 	depends on STM32_TIM4_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM4_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM4_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM4_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM4_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
@@ -1675,22 +1635,19 @@ config STM32_TIM4_CHANNEL
 config STM32_TIM4_CHMODE
 	int "TIM4 Channel Mode"
 	depends on STM32_TIM4_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 5 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM5_PWM
 	bool "TIM5 PWM"
 	depends on STM32_TIM5
-	depends on STM32_HAVE_TIM_PWM_NO_F0
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 5 for use by PWM
 
@@ -1716,18 +1673,16 @@ config STM32_TIM5_CHANNEL1
 config STM32_TIM5_CH1MODE
 	int "TIM5 Channel 1 Mode"
 	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM5_CH1OUT
 	bool "TIM5 Channel 1 Output"
 	depends on STM32_TIM5_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -1740,18 +1695,16 @@ config STM32_TIM5_CHANNEL2
 config STM32_TIM5_CH2MODE
 	int "TIM5 Channel 2 Mode"
 	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM5_CH2OUT
 	bool "TIM5 Channel 2 Output"
 	depends on STM32_TIM5_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -1764,45 +1717,38 @@ config STM32_TIM5_CHANNEL3
 config STM32_TIM5_CH3MODE
 	int "TIM5 Channel 3 Mode"
 	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM5_CH3OUT
 	bool "TIM5 Channel 3 Output"
 	depends on STM32_TIM5_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM5_CHANNEL4
 	bool "TIM5 Channel 4"
 	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM5_CH4MODE
 	int "TIM5 Channel 4 Mode"
-	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM5_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM5_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM5_PWM && STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL4
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM5_CH4OUT
 	bool "TIM5 Channel 4 Output"
 	depends on STM32_TIM5_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM5_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM5_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM5_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM5_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
@@ -1819,22 +1765,17 @@ config STM32_TIM5_CHANNEL
 config STM32_TIM5_CHMODE
 	int "TIM5 Channel Mode"
 	depends on STM32_TIM5_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM8_PWM
 	bool "TIM8 PWM"
 	depends on STM32_TIM8
-	depends on STM32_HAVE_TIM_PWM_NO_F0
-	depends on !STM32_HAVE_IP_TIMERS || STM32_TIM
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
-	select ARCH_HAVE_PWM_PULSECOUNT if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 8 for use by PWM
 
@@ -1854,7 +1795,6 @@ config STM32_TIM8_MODE
 config STM32_TIM8_LOCK
 	int "TIM8 Lock Level Configuration"
 	depends on STM32_TIM8_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	default 0
 	range 0 3
 	---help---
@@ -1863,7 +1803,6 @@ config STM32_TIM8_LOCK
 config STM32_TIM8_DEADTIME
 	int "TIM8 Initial Dead-time"
 	depends on STM32_TIM8_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	default 0
 	range 0 255
 	---help---
@@ -1872,7 +1811,6 @@ config STM32_TIM8_DEADTIME
 config STM32_TIM8_TDTS
 	int "TIM8 t_DTS Division"
 	depends on STM32_TIM8_PWM
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	default 0
 	range 0 2
 	---help---
@@ -1887,26 +1825,23 @@ config STM32_TIM8_CHANNEL1
 config STM32_TIM8_CH1MODE
 	int "TIM8 Channel 1 Mode"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM8_CH1OUT
 	bool "TIM8 Channel 1 Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
 config STM32_TIM8_CH1NOUT
 	bool "TIM8 Channel 1 Complementary Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM8_CH1OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 1)
 	---help---
 		Enables channel 1 Complementary Output.
 
@@ -1919,26 +1854,23 @@ config STM32_TIM8_CHANNEL2
 config STM32_TIM8_CH2MODE
 	int "TIM8 Channel 2 Mode"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM8_CH2OUT
 	bool "TIM8 Channel 2 Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
 config STM32_TIM8_CH2NOUT
 	bool "TIM8 Channel 2 Complementary Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM8_CH2OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 2)
 	---help---
 		Enables channel 2 Complementary Output.
 
@@ -1951,67 +1883,58 @@ config STM32_TIM8_CHANNEL3
 config STM32_TIM8_CH3MODE
 	int "TIM8 Channel 3 Mode"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL3
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM8_CH3OUT
 	bool "TIM8 Channel 3 Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 3)
 	---help---
 		Enables channel 3 output.
 
 config STM32_TIM8_CH3NOUT
 	bool "TIM8 Channel 3 Complementary Output"
 	depends on STM32_TIM8_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 3 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM8_CH3OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL3) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 3)
 	---help---
 		Enables channel 3 Complementary Output.
 
 config STM32_TIM8_CHANNEL4
 	bool "TIM8 Channel 4"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_HAVE_TIM_PWM_ADVANCED
 	---help---
 		Enables channel 4.
 
 config STM32_TIM8_CH4MODE
 	int "TIM8 Channel 4 Mode"
-	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN
-	depends on STM32_TIM8_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM8_CHANNEL5)
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL4
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM8_CH4OUT
 	bool "TIM8 Channel 4 Output"
 	depends on STM32_TIM8_PWM
-	depends on STM32_PWM_MULTICHAN || (STM32_TIM8_CHANNEL = 4 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on !STM32_PWM_MULTICHAN || STM32_TIM8_CHANNEL4 || (STM32_COMMON_L5_U5 && STM32_TIM8_CHANNEL5)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL4) || (!STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL = 4)
 	---help---
 		Enables channel 4 output.
 
 config STM32_TIM8_CHANNEL5
 	bool "TIM8 Channel 5 (internal)"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN
-	depends on (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_F7_H7_H5 || STM32_COMMON_L5_U5
+	depends on STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
 	---help---
 		Enables channel 5 (not available externally)
 
 config STM32_TIM8_CH5MODE
 	int "TIM8 Channel 5 Mode"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL5
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	default 6
 	range 0 11
 	---help---
@@ -2020,21 +1943,19 @@ config STM32_TIM8_CH5MODE
 config STM32_TIM8_CH5OUT
 	bool "TIM8 Channel 5 Output"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL5
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	---help---
 		Enables channel 5 output.
 
 config STM32_TIM8_CHANNEL6
 	bool "TIM8 Channel 6 (internal)"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN
-	depends on (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_F7_H7_H5
+	depends on STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
 	---help---
 		Enables channel 6 (not available externally)
 
 config STM32_TIM8_CH6MODE
 	int "TIM8 Channel 6 Mode"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL6
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	default 6
 	range 0 11
 	---help---
@@ -2043,7 +1964,6 @@ config STM32_TIM8_CH6MODE
 config STM32_TIM8_CH6OUT
 	bool "TIM8 Channel 6 Output"
 	depends on STM32_TIM8_PWM && STM32_PWM_MULTICHAN && STM32_TIM8_CHANNEL6
-	depends on STM32_HAVE_TIM_PWM_INTERNAL
 	---help---
 		Enables channel 6 output.
 
@@ -2061,18 +1981,17 @@ config STM32_TIM8_CHANNEL
 config STM32_TIM8_CHMODE
 	int "TIM8 Channel Mode"
 	depends on STM32_TIM8_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
 	default 6
-	range 0 11 if STM32_HAVE_TIM_PWM_CHMODE_EXTENDED
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 5 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 11 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM9_PWM
 	bool "TIM9 PWM"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9) || (ARCH_CHIP_STM32F7 && STM32_TIM9)
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM9
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 9 for use by PWM
 
@@ -2083,7 +2002,7 @@ config STM32_TIM9_PWM
 
 config STM32_TIM9_CHANNEL1
 	bool "TIM9 Channel 1"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_PWM && STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM9_PWM && STM32_PWM_MULTICHAN)
+	depends on STM32_TIM9_PWM && STM32_PWM_MULTICHAN
 	---help---
 		Enables channel 1.
 
@@ -2091,9 +2010,8 @@ config STM32_TIM9_CH1MODE
 	int "TIM9 Channel 1 Mode"
 	depends on STM32_TIM9_PWM && STM32_PWM_MULTICHAN && STM32_TIM9_CHANNEL1
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -2106,7 +2024,7 @@ config STM32_TIM9_CH1OUT
 
 config STM32_TIM9_CHANNEL2
 	bool "TIM9 Channel 2"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_PWM && STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM9_PWM && STM32_PWM_MULTICHAN)
+	depends on STM32_TIM9_PWM && STM32_PWM_MULTICHAN
 	---help---
 		Enables channel 2.
 
@@ -2114,9 +2032,8 @@ config STM32_TIM9_CH2MODE
 	int "TIM9 Channel 2 Mode"
 	depends on STM32_TIM9_PWM && STM32_PWM_MULTICHAN && STM32_TIM9_CHANNEL2
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -2139,18 +2056,18 @@ config STM32_TIM9_CHANNEL
 
 config STM32_TIM9_CHMODE
 	int "TIM9 Channel Mode"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_PWM && !STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM9_PWM && !STM32_PWM_MULTICHAN)
+	depends on STM32_TIM9_PWM && !STM32_PWM_MULTICHAN
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM10_PWM
 	bool "TIM10 PWM"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM10) || (ARCH_CHIP_STM32F7 && STM32_TIM10)
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM10
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 10 for use by PWM
 
@@ -2161,7 +2078,7 @@ config STM32_TIM10_PWM
 
 config STM32_TIM10_CHANNEL1
 	bool "TIM10 Channel 1"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM10_PWM && STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM10_PWM && STM32_PWM_MULTICHAN)
+	depends on STM32_TIM10_PWM && STM32_PWM_MULTICHAN
 	---help---
 		Enables channel 1.
 
@@ -2169,8 +2086,7 @@ config STM32_TIM10_CH1MODE
 	int "TIM10 Channel 1 Mode"
 	depends on STM32_TIM10_PWM && STM32_PWM_MULTICHAN && STM32_TIM10_CHANNEL1
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -2193,17 +2109,17 @@ config STM32_TIM10_CHANNEL
 
 config STM32_TIM10_CHMODE
 	int "TIM10 Channel Mode"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM10_PWM && !STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM10_PWM && !STM32_PWM_MULTICHAN)
+	depends on STM32_TIM10_PWM && !STM32_PWM_MULTICHAN
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM11_PWM
 	bool "TIM11 PWM"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM11) || (ARCH_CHIP_STM32F7 && STM32_TIM11)
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM11
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 11 for use by PWM
 
@@ -2214,7 +2130,7 @@ config STM32_TIM11_PWM
 
 config STM32_TIM11_CHANNEL1
 	bool "TIM11 Channel 1"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM11_PWM && STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM11_PWM && STM32_PWM_MULTICHAN)
+	depends on STM32_TIM11_PWM && STM32_PWM_MULTICHAN
 	---help---
 		Enables channel 1.
 
@@ -2222,8 +2138,7 @@ config STM32_TIM11_CH1MODE
 	int "TIM11 Channel 1 Mode"
 	depends on STM32_TIM11_PWM && STM32_PWM_MULTICHAN && STM32_TIM11_CHANNEL1
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
@@ -2246,17 +2161,17 @@ config STM32_TIM11_CHANNEL
 
 config STM32_TIM11_CHMODE
 	int "TIM11 Channel Mode"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM11_PWM && !STM32_PWM_MULTICHAN) || (ARCH_CHIP_STM32F7 && STM32_TIM11_PWM && !STM32_PWM_MULTICHAN)
+	depends on STM32_TIM11_PWM && !STM32_PWM_MULTICHAN
 	default 6
-	range 0 11 if STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM12_PWM
 	bool "TIM12 PWM"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM12 || (STM32_COMMON_F7_H7_H5) && STM32_TIM12
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM12
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 12 for use by PWM
 
@@ -2275,16 +2190,15 @@ config STM32_TIM12_CH1MODE
 	int "TIM12 Channel 1 Mode"
 	depends on STM32_TIM12_PWM && STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL1
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM12_CH1OUT
 	bool "TIM12 Channel 1 Output"
 	depends on STM32_TIM12_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL = 1 && STM32_HAVE_TIM_PWM_INTERNAL)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -2298,16 +2212,15 @@ config STM32_TIM12_CH2MODE
 	int "TIM12 Channel 2 Mode"
 	depends on STM32_TIM12_PWM && STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL2
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM12_CH2OUT
 	bool "TIM12 Channel 2 Output"
 	depends on STM32_TIM12_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL = 2 && STM32_HAVE_TIM_PWM_INTERNAL)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM12_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -2326,16 +2239,16 @@ config STM32_TIM12_CHMODE
 	int "TIM12 Channel Mode"
 	depends on STM32_TIM12_PWM && !STM32_PWM_MULTICHAN
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 9 if ARCH_CHIP_STM32F7
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM13_PWM
 	bool "TIM13 PWM"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM13 || (STM32_COMMON_F7_H7_H5) && STM32_TIM13
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM13
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 13 for use by PWM
 
@@ -2354,15 +2267,14 @@ config STM32_TIM13_CH1MODE
 	int "TIM13 Channel 1 Mode"
 	depends on STM32_TIM13_PWM && STM32_PWM_MULTICHAN && STM32_TIM13_CHANNEL1
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM13_CH1OUT
 	bool "TIM13 Channel 1 Output"
 	depends on STM32_TIM13_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM13_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM13_CHANNEL = 1 && STM32_HAVE_TIM_PWM_INTERNAL)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM13_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM13_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -2380,15 +2292,15 @@ config STM32_TIM13_CHMODE
 	int "TIM13 Channel Mode"
 	depends on STM32_TIM13_PWM && !STM32_PWM_MULTICHAN
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM14_PWM
 	bool "TIM14 PWM"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM14 || (STM32_HAVE_IP_TIMERS || STM32_COMMON_F7_H7_H5) && STM32_TIM14
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
+	depends on STM32_TIM14
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 14 for use by PWM
 
@@ -2406,18 +2318,17 @@ config STM32_TIM14_CHANNEL1
 config STM32_TIM14_CH1MODE
 	int "TIM14 Channel 1 Mode"
 	depends on STM32_TIM14_PWM && STM32_PWM_MULTICHAN && STM32_TIM14_CHANNEL1
-	default 0 if STM32_HAVE_IP_TIMERS
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
-	range 0 1 if STM32_HAVE_IP_TIMERS
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM14_CH1OUT
 	bool "TIM14 Channel 1 Output"
 	depends on STM32_TIM14_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM14_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM14_CHANNEL = 1 && STM32_HAVE_TIM_PWM_INTERNAL)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM14_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM14_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -2434,20 +2345,18 @@ config STM32_TIM14_CHANNEL
 config STM32_TIM14_CHMODE
 	int "TIM14 Channel Mode"
 	depends on STM32_TIM14_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_IP_TIMERS
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY || ARCH_CHIP_STM32F7
-	range 0 1 if STM32_HAVE_IP_TIMERS
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM15_PWM
 	bool "TIM15 PWM"
 	depends on STM32_TIM15
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM) || STM32_HAVE_IP_TIMERS || ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5 || STM32_COMMON_L5_U5
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 15 for use by PWM
 
@@ -2458,7 +2367,7 @@ config STM32_TIM15_PWM
 
 config STM32_TIM15_LOCK
 	int "TIM15 Lock Level Configuration"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_PWM
+	depends on STM32_TIM15_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 3
 	---help---
@@ -2466,7 +2375,7 @@ config STM32_TIM15_LOCK
 
 config STM32_TIM15_TDTS
 	int "TIM15 t_DTS Division"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_PWM
+	depends on STM32_TIM15_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 2
 	---help---
@@ -2474,7 +2383,7 @@ config STM32_TIM15_TDTS
 
 config STM32_TIM15_DEADTIME
 	int "TIM15 Initial Dead-time"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_PWM
+	depends on STM32_TIM15_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 255
 	---help---
@@ -2489,27 +2398,25 @@ config STM32_TIM15_CHANNEL1
 config STM32_TIM15_CH1MODE
 	int "TIM15 Channel 1 Mode"
 	depends on STM32_TIM15_PWM && STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if ARCH_CHIP_STM32L4
-	range 0 9 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 3 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 3 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM15_CH1OUT
 	bool "TIM15 Channel 1 Output"
 	depends on STM32_TIM15_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
 config STM32_TIM15_CH1NOUT
 	bool "TIM15 Channel 1 Complementary Output"
 	depends on STM32_TIM15_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
-	depends on STM32_HAVE_TIM_PWM_INTERNAL || STM32_TIM15_CH1OUT || !STM32_PWM_MULTICHAN
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 1)
 	---help---
 		Enables channel 1 Complementary Output.
 
@@ -2522,19 +2429,18 @@ config STM32_TIM15_CHANNEL2
 config STM32_TIM15_CH2MODE
 	int "TIM15 Channel 2 Mode"
 	depends on STM32_TIM15_PWM && STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL2
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 11 if ARCH_CHIP_STM32L4
-	range 0 9 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || STM32_COMMON_H7_H5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 3 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 3 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM15_CH2OUT
 	bool "TIM15 Channel 2 Output"
 	depends on STM32_TIM15_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 2 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL2) || (!STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 2)
 	---help---
 		Enables channel 2 output.
 
@@ -2548,30 +2454,22 @@ config STM32_TIM15_CHANNEL
 		If TIM15 is enabled for PWM usage, you also need specifies the timer output
 		channel {1,2}
 
-config STM32_TIM15_CH2NOUT
-	bool "TIM15 Channel 2 Complementary Output"
-	depends on STM32_TIM15_PWM && !STM32_PWM_MULTICHAN && STM32_TIM15_CHANNEL = 2
-	depends on STM32_HAVE_TIM_PWM_SINGLECHAN
-	---help---
-		Enables channel 2 Complementary Output.
-
 config STM32_TIM15_CHMODE
 	int "TIM15 Channel Mode"
 	depends on STM32_TIM15_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 9 if (STM32_HAVE_IP_TIMERS && STM32_HAVE_IP_TIMERS_V2) || ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_LEGACY
-	range 0 3 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 3 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 9 if STM32_HAVE_IP_TIMERS_V2 || STM32_HAVE_IP_TIMERS_V3
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM16_PWM
 	bool "TIM16 PWM"
 	depends on STM32_TIM16
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM) || STM32_HAVE_IP_TIMERS || ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5 || STM32_COMMON_L5_U5
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 16 for use by PWM
 
@@ -2582,7 +2480,7 @@ config STM32_TIM16_PWM
 
 config STM32_TIM16_LOCK
 	int "TIM16 Lock Level Configuration"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_PWM
+	depends on STM32_TIM16_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 3
 	---help---
@@ -2590,7 +2488,7 @@ config STM32_TIM16_LOCK
 
 config STM32_TIM16_TDTS
 	int "TIM16 t_DTS division"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_PWM
+	depends on STM32_TIM16_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 2
 	---help---
@@ -2598,7 +2496,7 @@ config STM32_TIM16_TDTS
 
 config STM32_TIM16_DEADTIME
 	int "TIM16 Initial Dead-time"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_PWM
+	depends on STM32_TIM16_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 255
 	---help---
@@ -2613,17 +2511,17 @@ config STM32_TIM16_CHANNEL1
 config STM32_TIM16_CH1MODE
 	int "TIM16 Channel 1 Mode"
 	depends on STM32_TIM16_PWM && STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_TIM16_17_EXTENDED
-	range 0 1 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM16_CH1OUT
 	bool "TIM16 Channel 1 Output"
 	depends on STM32_TIM16_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -2639,19 +2537,18 @@ config STM32_TIM16_CHANNEL
 config STM32_TIM16_CHMODE
 	int "TIM16 Channel Mode"
 	depends on STM32_TIM16_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_TIM16_17_EXTENDED
-	range 0 1 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM17_PWM
 	bool "TIM17 PWM"
 	depends on STM32_TIM17
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM) || STM32_HAVE_IP_TIMERS || ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5 || STM32_COMMON_L5_U5
-	select STM32_PWM if STM32_HAVE_TIM_PWM_STM32PWM
-	select PWM if ARCH_CHIP_STM32L5
+	depends on STM32_HAVE_TIM_PWM
+	select STM32_PWM
 	---help---
 		Reserve timer 17 for use by PWM
 
@@ -2662,7 +2559,7 @@ config STM32_TIM17_PWM
 
 config STM32_TIM17_LOCK
 	int "TIM17 Lock Level Configuration"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_PWM
+	depends on STM32_TIM17_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 3
 	---help---
@@ -2670,7 +2567,7 @@ config STM32_TIM17_LOCK
 
 config STM32_TIM17_TDTS
 	int "TIM17 t_DTS Division"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_PWM
+	depends on STM32_TIM17_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 2
 	---help---
@@ -2678,7 +2575,7 @@ config STM32_TIM17_TDTS
 
 config STM32_TIM17_DEADTIME
 	int "TIM17 Initial Dead-time"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_PWM || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_PWM
+	depends on STM32_TIM17_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 255
 	---help---
@@ -2693,17 +2590,17 @@ config STM32_TIM17_CHANNEL1
 config STM32_TIM17_CH1MODE
 	int "TIM17 Channel 1 Mode"
 	depends on STM32_TIM17_PWM && STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL1
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_TIM16_17_EXTENDED
-	range 0 1 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_TIM17_CH1OUT
 	bool "TIM17 Channel 1 Output"
 	depends on STM32_TIM17_PWM
-	depends on (STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL = 1 && STM32_HAVE_TIM_PWM_SINGLECHAN)
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
@@ -2719,16 +2616,16 @@ config STM32_TIM17_CHANNEL
 config STM32_TIM17_CHMODE
 	int "TIM17 Channel Mode"
 	depends on STM32_TIM17_PWM && !STM32_PWM_MULTICHAN
-	default 0 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	default 0 if STM32_HAVE_IP_TIMERS_M0_V1
 	default 6
-	range 0 7 if STM32_HAVE_TIM_PWM_CHMODE_TIM16_17_EXTENDED
-	range 0 1 if STM32_HAVE_TIM_PWM_CHMODE_LIMITED
+	range 0 1 if STM32_HAVE_IP_TIMERS_M0_V1
+	range 0 7
 	---help---
 		Specifies the channel mode. See enum stm32_pwm_chanmode_e in stm32_pwm.h.
 
 config STM32_PWM_MULTICHAN
 	bool "PWM Multiple Output Channels"
-	depends on STM32_HAVE_PWM_MULTICHAN
+	depends on STM32_PWM
 	---help---
 		Specifies that the PWM driver supports multiple output
 		channels per timer.
@@ -2825,7 +2722,7 @@ endif # STM32_TIM8_PULSECOUNT
 
 config STM32_PWM_TRGO
 	bool "TIM PWM TRGO support"
-	depends on (STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_PWM) || (ARCH_CHIP_STM32F7 && STM32_PWM)
+	depends on STM32_PWM && !STM32_HAVE_IP_TIMERS_M0_V1
 	---help---
 		Enable TRGO support for PWM driver
 
@@ -3032,7 +2929,7 @@ config STM32_TIM14_CLOCK
 
 config STM32_TIM1_CH1POL
 	int "TIM1 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH1OUT
+	depends on STM32_TIM1_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3040,7 +2937,7 @@ config STM32_TIM1_CH1POL
 
 config STM32_TIM1_CH1IDLE
 	int "TIM1 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH1OUT
+	depends on STM32_TIM1_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3048,7 +2945,7 @@ config STM32_TIM1_CH1IDLE
 
 config STM32_TIM1_CH1NPOL
 	int "TIM1 Channel 1 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH1NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH1NOUT
+	depends on STM32_TIM1_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3056,7 +2953,7 @@ config STM32_TIM1_CH1NPOL
 
 config STM32_TIM1_CH1NIDLE
 	int "TIM1 Channel 1 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH1NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH1NOUT
+	depends on STM32_TIM1_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3064,7 +2961,7 @@ config STM32_TIM1_CH1NIDLE
 
 config STM32_TIM1_CH2POL
 	int "TIM1 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH2OUT
+	depends on STM32_TIM1_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3072,7 +2969,7 @@ config STM32_TIM1_CH2POL
 
 config STM32_TIM1_CH2IDLE
 	int "TIM1 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH2OUT
+	depends on STM32_TIM1_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3080,7 +2977,7 @@ config STM32_TIM1_CH2IDLE
 
 config STM32_TIM1_CH2NPOL
 	int "TIM1 Channel 2 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH2NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH2NOUT
+	depends on STM32_TIM1_CH2NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3088,7 +2985,7 @@ config STM32_TIM1_CH2NPOL
 
 config STM32_TIM1_CH2NIDLE
 	int "TIM1 Channel 2 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH2NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH2NOUT
+	depends on STM32_TIM1_CH2NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3096,7 +2993,7 @@ config STM32_TIM1_CH2NIDLE
 
 config STM32_TIM1_CH3POL
 	int "TIM1 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH3OUT
+	depends on STM32_TIM1_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3104,7 +3001,7 @@ config STM32_TIM1_CH3POL
 
 config STM32_TIM1_CH3IDLE
 	int "TIM1 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH3OUT
+	depends on STM32_TIM1_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3112,7 +3009,7 @@ config STM32_TIM1_CH3IDLE
 
 config STM32_TIM1_CH3NPOL
 	int "TIM1 Channel 3 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH3NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH3NOUT
+	depends on STM32_TIM1_CH3NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3120,7 +3017,7 @@ config STM32_TIM1_CH3NPOL
 
 config STM32_TIM1_CH3NIDLE
 	int "TIM1 Channel 3 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH3NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH3NOUT
+	depends on STM32_TIM1_CH3NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3128,7 +3025,7 @@ config STM32_TIM1_CH3NIDLE
 
 config STM32_TIM1_CH4POL
 	int "TIM1 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH4OUT
+	depends on STM32_TIM1_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3136,7 +3033,7 @@ config STM32_TIM1_CH4POL
 
 config STM32_TIM1_CH4IDLE
 	int "TIM1 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH4OUT
+	depends on STM32_TIM1_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3144,7 +3041,7 @@ config STM32_TIM1_CH4IDLE
 
 config STM32_TIM1_CH5POL
 	int "TIM1 Channel 5 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH5OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH5OUT
+	depends on STM32_TIM1_CH5OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3152,7 +3049,7 @@ config STM32_TIM1_CH5POL
 
 config STM32_TIM1_CH5IDLE
 	int "TIM1 Channel 5 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH5OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH5OUT
+	depends on STM32_TIM1_CH5OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3160,7 +3057,7 @@ config STM32_TIM1_CH5IDLE
 
 config STM32_TIM1_CH6POL
 	int "TIM1 Channel 6 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH6OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH6OUT
+	depends on STM32_TIM1_CH6OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3168,7 +3065,7 @@ config STM32_TIM1_CH6POL
 
 config STM32_TIM1_CH6IDLE
 	int "TIM1 Channel 6 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM1_CH6OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM1_CH6OUT
+	depends on STM32_TIM1_CH6OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3176,7 +3073,7 @@ config STM32_TIM1_CH6IDLE
 
 config STM32_TIM2_CH1POL
 	int "TIM2 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH1OUT
+	depends on STM32_TIM2_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3184,7 +3081,7 @@ config STM32_TIM2_CH1POL
 
 config STM32_TIM2_CH1IDLE
 	int "TIM2 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH1OUT
+	depends on STM32_TIM2_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3192,7 +3089,7 @@ config STM32_TIM2_CH1IDLE
 
 config STM32_TIM2_CH2POL
 	int "TIM2 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH2OUT
+	depends on STM32_TIM2_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3200,7 +3097,7 @@ config STM32_TIM2_CH2POL
 
 config STM32_TIM2_CH2IDLE
 	int "TIM2 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH2OUT
+	depends on STM32_TIM2_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3208,7 +3105,7 @@ config STM32_TIM2_CH2IDLE
 
 config STM32_TIM2_CH3POL
 	int "TIM2 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH3OUT
+	depends on STM32_TIM2_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3216,7 +3113,7 @@ config STM32_TIM2_CH3POL
 
 config STM32_TIM2_CH3IDLE
 	int "TIM2 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH3OUT
+	depends on STM32_TIM2_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3224,7 +3121,7 @@ config STM32_TIM2_CH3IDLE
 
 config STM32_TIM2_CH4POL
 	int "TIM2 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH4OUT
+	depends on STM32_TIM2_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3232,7 +3129,7 @@ config STM32_TIM2_CH4POL
 
 config STM32_TIM2_CH4IDLE
 	int "TIM2 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM2_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM2_CH4OUT
+	depends on STM32_TIM2_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3240,7 +3137,7 @@ config STM32_TIM2_CH4IDLE
 
 config STM32_TIM3_CH1POL
 	int "TIM3 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH1OUT
+	depends on STM32_TIM3_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3248,7 +3145,7 @@ config STM32_TIM3_CH1POL
 
 config STM32_TIM3_CH1IDLE
 	int "TIM3 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH1OUT
+	depends on STM32_TIM3_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3256,7 +3153,7 @@ config STM32_TIM3_CH1IDLE
 
 config STM32_TIM3_CH2POL
 	int "TIM3 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH2OUT
+	depends on STM32_TIM3_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3264,7 +3161,7 @@ config STM32_TIM3_CH2POL
 
 config STM32_TIM3_CH2IDLE
 	int "TIM3 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH2OUT
+	depends on STM32_TIM3_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3272,7 +3169,7 @@ config STM32_TIM3_CH2IDLE
 
 config STM32_TIM3_CH3POL
 	int "TIM3 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH3OUT
+	depends on STM32_TIM3_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3280,7 +3177,7 @@ config STM32_TIM3_CH3POL
 
 config STM32_TIM3_CH3IDLE
 	int "TIM3 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH3OUT
+	depends on STM32_TIM3_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3288,7 +3185,7 @@ config STM32_TIM3_CH3IDLE
 
 config STM32_TIM3_CH4POL
 	int "TIM3 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH4OUT
+	depends on STM32_TIM3_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3296,7 +3193,7 @@ config STM32_TIM3_CH4POL
 
 config STM32_TIM3_CH4IDLE
 	int "TIM3 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM3_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM3_CH4OUT
+	depends on STM32_TIM3_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3304,7 +3201,7 @@ config STM32_TIM3_CH4IDLE
 
 config STM32_TIM4_CH1POL
 	int "TIM4 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH1OUT
+	depends on STM32_TIM4_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3312,7 +3209,7 @@ config STM32_TIM4_CH1POL
 
 config STM32_TIM4_CH1IDLE
 	int "TIM4 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH1OUT
+	depends on STM32_TIM4_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3320,7 +3217,7 @@ config STM32_TIM4_CH1IDLE
 
 config STM32_TIM4_CH2POL
 	int "TIM4 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH2OUT
+	depends on STM32_TIM4_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3328,7 +3225,7 @@ config STM32_TIM4_CH2POL
 
 config STM32_TIM4_CH2IDLE
 	int "TIM4 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH2OUT
+	depends on STM32_TIM4_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3336,7 +3233,7 @@ config STM32_TIM4_CH2IDLE
 
 config STM32_TIM4_CH3POL
 	int "TIM4 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH3OUT
+	depends on STM32_TIM4_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3344,7 +3241,7 @@ config STM32_TIM4_CH3POL
 
 config STM32_TIM4_CH3IDLE
 	int "TIM4 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH3OUT
+	depends on STM32_TIM4_CH3OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3352,7 +3249,7 @@ config STM32_TIM4_CH3IDLE
 
 config STM32_TIM4_CH4POL
 	int "TIM4 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH4OUT
+	depends on STM32_TIM4_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3360,7 +3257,7 @@ config STM32_TIM4_CH4POL
 
 config STM32_TIM4_CH4IDLE
 	int "TIM4 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM4_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM4_CH4OUT
+	depends on STM32_TIM4_CH4OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3368,7 +3265,7 @@ config STM32_TIM4_CH4IDLE
 
 config STM32_TIM5_CH1POL
 	int "TIM5 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH1OUT
+	depends on STM32_TIM5_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3376,7 +3273,7 @@ config STM32_TIM5_CH1POL
 
 config STM32_TIM5_CH1IDLE
 	int "TIM5 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH1OUT
+	depends on STM32_TIM5_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3384,7 +3281,7 @@ config STM32_TIM5_CH1IDLE
 
 config STM32_TIM5_CH2POL
 	int "TIM5 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH2OUT
+	depends on STM32_TIM5_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3392,7 +3289,7 @@ config STM32_TIM5_CH2POL
 
 config STM32_TIM5_CH2IDLE
 	int "TIM5 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH2OUT
+	depends on STM32_TIM5_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3400,7 +3297,7 @@ config STM32_TIM5_CH2IDLE
 
 config STM32_TIM5_CH3POL
 	int "TIM5 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH3OUT
+	depends on STM32_TIM5_CH3OUT
 	default 0
 	range 0 1
 	---help---
@@ -3408,7 +3305,7 @@ config STM32_TIM5_CH3POL
 
 config STM32_TIM5_CH3IDLE
 	int "TIM5 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH3OUT
+	depends on STM32_TIM5_CH3OUT
 	default 0
 	range 0 1
 	---help---
@@ -3416,7 +3313,7 @@ config STM32_TIM5_CH3IDLE
 
 config STM32_TIM5_CH4POL
 	int "TIM5 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH4OUT
+	depends on STM32_TIM5_CH4OUT
 	default 0
 	range 0 1
 	---help---
@@ -3424,7 +3321,7 @@ config STM32_TIM5_CH4POL
 
 config STM32_TIM5_CH4IDLE
 	int "TIM5 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM5_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM5_CH4OUT
+	depends on STM32_TIM5_CH4OUT
 	default 0
 	range 0 1
 	---help---
@@ -3432,7 +3329,7 @@ config STM32_TIM5_CH4IDLE
 
 config STM32_TIM8_CH1POL
 	int "TIM8 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH1OUT
+	depends on STM32_TIM8_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3440,7 +3337,7 @@ config STM32_TIM8_CH1POL
 
 config STM32_TIM8_CH1IDLE
 	int "TIM8 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH1OUT
+	depends on STM32_TIM8_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3448,7 +3345,7 @@ config STM32_TIM8_CH1IDLE
 
 config STM32_TIM8_CH1NPOL
 	int "TIM8 Channel 1 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH1NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH1NOUT
+	depends on STM32_TIM8_CH1NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3456,7 +3353,7 @@ config STM32_TIM8_CH1NPOL
 
 config STM32_TIM8_CH1NIDLE
 	int "TIM8 Channel 1 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH1NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH1NOUT
+	depends on STM32_TIM8_CH1NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3464,7 +3361,7 @@ config STM32_TIM8_CH1NIDLE
 
 config STM32_TIM8_CH2POL
 	int "TIM8 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH2OUT
+	depends on STM32_TIM8_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3472,7 +3369,7 @@ config STM32_TIM8_CH2POL
 
 config STM32_TIM8_CH2IDLE
 	int "TIM8 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH2OUT
+	depends on STM32_TIM8_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3480,7 +3377,7 @@ config STM32_TIM8_CH2IDLE
 
 config STM32_TIM8_CH2NPOL
 	int "TIM8 Channel 2 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH2NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH2NOUT
+	depends on STM32_TIM8_CH2NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3488,7 +3385,7 @@ config STM32_TIM8_CH2NPOL
 
 config STM32_TIM8_CH2NIDLE
 	int "TIM8 Channel 2 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH2NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH2NOUT
+	depends on STM32_TIM8_CH2NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3496,7 +3393,7 @@ config STM32_TIM8_CH2NIDLE
 
 config STM32_TIM8_CH3POL
 	int "TIM8 Channel 3 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH3OUT
+	depends on STM32_TIM8_CH3OUT
 	default 0
 	range 0 1
 	---help---
@@ -3504,7 +3401,7 @@ config STM32_TIM8_CH3POL
 
 config STM32_TIM8_CH3IDLE
 	int "TIM8 Channel 3 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH3OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH3OUT
+	depends on STM32_TIM8_CH3OUT
 	default 0
 	range 0 1
 	---help---
@@ -3512,7 +3409,7 @@ config STM32_TIM8_CH3IDLE
 
 config STM32_TIM8_CH3NPOL
 	int "TIM8 Channel 3 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH3NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH3NOUT
+	depends on STM32_TIM8_CH3NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3520,7 +3417,7 @@ config STM32_TIM8_CH3NPOL
 
 config STM32_TIM8_CH3NIDLE
 	int "TIM8 Channel 3 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH3NOUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH3NOUT
+	depends on STM32_TIM8_CH3NOUT
 	default 0
 	range 0 1
 	---help---
@@ -3528,7 +3425,7 @@ config STM32_TIM8_CH3NIDLE
 
 config STM32_TIM8_CH4POL
 	int "TIM8 Channel 4 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH4OUT
+	depends on STM32_TIM8_CH4OUT
 	default 0
 	range 0 1
 	---help---
@@ -3536,7 +3433,7 @@ config STM32_TIM8_CH4POL
 
 config STM32_TIM8_CH4IDLE
 	int "TIM8 Channel 4 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH4OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH4OUT
+	depends on STM32_TIM8_CH4OUT
 	default 0
 	range 0 1
 	---help---
@@ -3544,7 +3441,7 @@ config STM32_TIM8_CH4IDLE
 
 config STM32_TIM8_CH5POL
 	int "TIM8 Channel 5 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH5OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH5OUT
+	depends on STM32_TIM8_CH5OUT
 	default 0
 	range 0 1
 	---help---
@@ -3552,7 +3449,7 @@ config STM32_TIM8_CH5POL
 
 config STM32_TIM8_CH5IDLE
 	int "TIM8 Channel 5 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH5OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH5OUT
+	depends on STM32_TIM8_CH5OUT
 	default 0
 	range 0 1
 	---help---
@@ -3560,7 +3457,7 @@ config STM32_TIM8_CH5IDLE
 
 config STM32_TIM8_CH6POL
 	int "TIM8 Channel 6 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH6OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH6OUT
+	depends on STM32_TIM8_CH6OUT
 	default 0
 	range 0 1
 	---help---
@@ -3568,7 +3465,7 @@ config STM32_TIM8_CH6POL
 
 config STM32_TIM8_CH6IDLE
 	int "TIM8 Channel 6 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM8_CH6OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM8_CH6OUT
+	depends on STM32_TIM8_CH6OUT
 	default 0
 	range 0 1
 	---help---
@@ -3576,7 +3473,7 @@ config STM32_TIM8_CH6IDLE
 
 config STM32_TIM9_CH1POL
 	int "TIM9 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM9_CH1OUT
+	depends on STM32_TIM9_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3584,7 +3481,7 @@ config STM32_TIM9_CH1POL
 
 config STM32_TIM9_CH1IDLE
 	int "TIM9 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM9_CH1OUT
+	depends on STM32_TIM9_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3592,7 +3489,7 @@ config STM32_TIM9_CH1IDLE
 
 config STM32_TIM9_CH2POL
 	int "TIM9 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_CH2OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM9_CH2OUT
+	depends on STM32_TIM9_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3600,7 +3497,7 @@ config STM32_TIM9_CH2POL
 
 config STM32_TIM9_CH2IDLE
 	int "TIM9 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM9_CH2OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM9_CH2OUT
+	depends on STM32_TIM9_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3608,7 +3505,7 @@ config STM32_TIM9_CH2IDLE
 
 config STM32_TIM10_CH1POL
 	int "TIM10 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM10_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM10_CH1OUT
+	depends on STM32_TIM10_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3616,7 +3513,7 @@ config STM32_TIM10_CH1POL
 
 config STM32_TIM10_CH1IDLE
 	int "TIM10 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM10_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM10_CH1OUT
+	depends on STM32_TIM10_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3624,7 +3521,7 @@ config STM32_TIM10_CH1IDLE
 
 config STM32_TIM11_CH1POL
 	int "TIM11 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM11_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM11_CH1OUT
+	depends on STM32_TIM11_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3632,7 +3529,7 @@ config STM32_TIM11_CH1POL
 
 config STM32_TIM11_CH1IDLE
 	int "TIM11 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM11_CH1OUT || (ARCH_CHIP_STM32F7 || ARCH_CHIP_STM32L4) && STM32_TIM11_CH1OUT
+	depends on STM32_TIM11_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3640,7 +3537,7 @@ config STM32_TIM11_CH1IDLE
 
 config STM32_TIM12_CH1POL
 	int "TIM12 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM12_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM12_CH1OUT
+	depends on STM32_TIM12_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3648,7 +3545,7 @@ config STM32_TIM12_CH1POL
 
 config STM32_TIM12_CH1IDLE
 	int "TIM12 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM12_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM12_CH1OUT
+	depends on STM32_TIM12_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3656,7 +3553,7 @@ config STM32_TIM12_CH1IDLE
 
 config STM32_TIM12_CH2POL
 	int "TIM12 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM12_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM12_CH2OUT
+	depends on STM32_TIM12_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3664,7 +3561,7 @@ config STM32_TIM12_CH2POL
 
 config STM32_TIM12_CH2IDLE
 	int "TIM12 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM12_CH2OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM12_CH2OUT
+	depends on STM32_TIM12_CH2OUT
 	default 0
 	range 0 1
 	---help---
@@ -3672,7 +3569,7 @@ config STM32_TIM12_CH2IDLE
 
 config STM32_TIM13_CH1POL
 	int "TIM13 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM13_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM13_CH1OUT
+	depends on STM32_TIM13_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3680,7 +3577,7 @@ config STM32_TIM13_CH1POL
 
 config STM32_TIM13_CH1IDLE
 	int "TIM13 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM13_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM13_CH1OUT
+	depends on STM32_TIM13_CH1OUT
 	default 0
 	range 0 1
 	---help---
@@ -3688,7 +3585,7 @@ config STM32_TIM13_CH1IDLE
 
 config STM32_TIM14_CH1POL
 	int "TIM14 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM14_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM14_CH1OUT
+	depends on STM32_TIM14_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3696,7 +3593,7 @@ config STM32_TIM14_CH1POL
 
 config STM32_TIM14_CH1IDLE
 	int "TIM14 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM14_CH1OUT || (STM32_COMMON_F7_H7 || ARCH_CHIP_STM32L4 || ARCH_CHIP_STM32H5) && STM32_TIM14_CH1OUT
+	depends on STM32_TIM14_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3704,7 +3601,7 @@ config STM32_TIM14_CH1IDLE
 
 config STM32_TIM15_CH1POL
 	int "TIM15 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH1OUT
+	depends on STM32_TIM15_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3712,7 +3609,7 @@ config STM32_TIM15_CH1POL
 
 config STM32_TIM15_CH1IDLE
 	int "TIM15 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH1OUT
+	depends on STM32_TIM15_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3720,7 +3617,7 @@ config STM32_TIM15_CH1IDLE
 
 config STM32_TIM15_CH1NPOL
 	int "TIM15 Channel 1 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH1NOUT
+	depends on STM32_TIM15_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3728,7 +3625,7 @@ config STM32_TIM15_CH1NPOL
 
 config STM32_TIM15_CH1NIDLE
 	int "TIM15 Channel 1 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH1NOUT
+	depends on STM32_TIM15_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3736,7 +3633,7 @@ config STM32_TIM15_CH1NIDLE
 
 config STM32_TIM15_CH2POL
 	int "TIM15 Channel 2 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH2OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH2OUT
+	depends on STM32_TIM15_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3744,31 +3641,15 @@ config STM32_TIM15_CH2POL
 
 config STM32_TIM15_CH2IDLE
 	int "TIM15 Channel 2 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH2OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH2OUT
+	depends on STM32_TIM15_CH2OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
 		TIM15 Channel 2 output IDLE
 
-config STM32_TIM15_CH2NPOL
-	int "TIM15 Channel 2 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH2NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH2NOUT
-	default 0
-	range 0 1
-	---help---
-		TIM15 Channel 2 Complementary Output polarity
-
-config STM32_TIM15_CH2NIDLE
-	int "TIM15 Channel 2 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM15_CH2NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM15_CH2NOUT
-	default 0
-	range 0 1
-	---help---
-		TIM15 Channel 2 Complementary Output IDLE
-
 config STM32_TIM16_CH1POL
 	int "TIM16 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1OUT
+	depends on STM32_TIM16_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3776,7 +3657,7 @@ config STM32_TIM16_CH1POL
 
 config STM32_TIM16_CH1IDLE
 	int "TIM16 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1OUT
+	depends on STM32_TIM16_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3784,7 +3665,7 @@ config STM32_TIM16_CH1IDLE
 
 config STM32_TIM16_CH1NPOL
 	int "TIM16 Channel 1 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1NOUT
+	depends on STM32_TIM16_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3792,7 +3673,7 @@ config STM32_TIM16_CH1NPOL
 
 config STM32_TIM16_CH1NIDLE
 	int "TIM16 Channel 1 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1NOUT
+	depends on STM32_TIM16_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3800,7 +3681,7 @@ config STM32_TIM16_CH1NIDLE
 
 config STM32_TIM17_CH1POL
 	int "TIM17 Channel 1 Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1OUT
+	depends on STM32_TIM17_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3808,7 +3689,7 @@ config STM32_TIM17_CH1POL
 
 config STM32_TIM17_CH1IDLE
 	int "TIM17 Channel 1 Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1OUT
+	depends on STM32_TIM17_CH1OUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3816,7 +3697,7 @@ config STM32_TIM17_CH1IDLE
 
 config STM32_TIM17_CH1NPOL
 	int "TIM17 Channel 1 Complementary Output polarity"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1NOUT
+	depends on STM32_TIM17_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3824,7 +3705,7 @@ config STM32_TIM17_CH1NPOL
 
 config STM32_TIM17_CH1NIDLE
 	int "TIM17 Channel 1 Complementary Output IDLE"
-	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1NOUT
+	depends on STM32_TIM17_CH1NOUT && !STM32_HAVE_IP_TIMERS_M0_V1
 	default 0
 	range 0 1
 	---help---
@@ -3955,13 +3836,15 @@ config STM32_QENCODER_FILTER
 
 config STM32_TIM16_CH1NOUT
 	bool "TIM16 Channel 1 Complementary Output"
-	depends on (STM32_HAVE_IP_TIMERS || STM32_COMMON_L4_L5_U5) && STM32_TIM16_PWM && STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL1 && STM32_TIM16_CH1OUT
+	depends on STM32_TIM16_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM16_CHANNEL = 1)
 	---help---
 		Enables channel 1 complementary output.
 
 config STM32_TIM17_CH1NOUT
 	bool "TIM17 Channel 1 Complementary Output"
-	depends on (STM32_HAVE_IP_TIMERS || STM32_COMMON_L4_L5_U5) && STM32_TIM17_PWM && STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL1 && STM32_TIM17_CH1OUT
+	depends on STM32_TIM17_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_TIM17_CHANNEL = 1)
 	---help---
 		Enables channel 1 complementary output.
 
@@ -4171,30 +4054,6 @@ config STM32_LPTIM2_CH1NOUT
 	depends on STM32_LPTIM2_HAVE_CH1NOUT
 	---help---
 		Enables channel 1 complementary output.
-
-config STM32_TIM2_CHANNEL5
-	bool "TIM2 Channel 4"
-	depends on STM32_COMMON_L5_U5 && STM32_TIM2_PWM && STM32_PWM_MULTICHAN
-	---help---
-		Enables channel 4.
-
-config STM32_TIM3_CHANNEL5
-	bool "TIM3 Channel 4"
-	depends on STM32_COMMON_L5_U5 && STM32_TIM3_PWM && STM32_PWM_MULTICHAN
-	---help---
-		Enables channel 4.
-
-config STM32_TIM4_CHANNEL5
-	bool "TIM4 Channel 4"
-	depends on STM32_COMMON_L5_U5 && STM32_TIM4_PWM && STM32_PWM_MULTICHAN
-	---help---
-		Enables channel 4.
-
-config STM32_TIM5_CHANNEL5
-	bool "TIM5 Channel 4"
-	depends on STM32_COMMON_L5_U5 && STM32_TIM5_PWM && STM32_PWM_MULTICHAN
-	---help---
-		Enables channel 4.
 
 menu "Timer Configuration"
 	depends on STM32_TIM
