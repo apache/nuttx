@@ -180,8 +180,8 @@ static int shm_extend(int shmid, size_t size)
 {
   FAR struct shm_region_s *region = &g_shminfo.si_region[shmid];
   FAR uintptr_t *pages;
-  unsigned int pgalloc;
-  unsigned int pgneeded;
+  size_t pgalloc;
+  size_t pgneeded;
 
   /* This is the number of pages that are needed to satisfy the allocation */
 
