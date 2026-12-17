@@ -62,7 +62,7 @@
  *
  ****************************************************************************/
 
-void nxtask_recover(FAR struct tcb_s *tcb)
+void nxtask_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
 {
 #ifdef CONFIG_ARCH_ADDRENV
   FAR struct addrenv_s *oldenv = NULL;
@@ -89,12 +89,12 @@ void nxtask_recover(FAR struct tcb_s *tcb)
    *  count, then release the counts.
    */
 
-  nxsem_recover(tcb);
+  nxsem_recover(tcb, exit_state);
 
 #if !defined(CONFIG_DISABLE_MQUEUE) || !defined(CONFIG_DISABLE_MQUEUE_SYSV)
   /* Handle cases where the thread was waiting for a message queue event */
 
-  nxmq_recover(tcb);
+  nxmq_recover(tcb, exit_state);
 #endif
 
 #ifdef CONFIG_SCHED_SPORADIC

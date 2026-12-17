@@ -142,7 +142,8 @@ void nxmq_notify_send(FAR struct mqueue_inode_s *msgq);
 
 /* mq_recover.c *************************************************************/
 
-static inline_function void nxmq_recover(FAR struct tcb_s *tcb)
+static inline_function void nxmq_recover(FAR struct tcb_s *tcb,
+                                         tstate_t exit_state)
 {
   FAR struct mqueue_inode_s *msgq;
 
@@ -155,7 +156,7 @@ static inline_function void nxmq_recover(FAR struct tcb_s *tcb)
 
   msgq = tcb->waitobj;
 
-  if (tcb->task_state == TSTATE_WAIT_MQNOTEMPTY)
+  if (exit_state == TSTATE_WAIT_MQNOTEMPTY)
     {
       /* Decrement the count of waiters */
 
@@ -165,7 +166,7 @@ static inline_function void nxmq_recover(FAR struct tcb_s *tcb)
 
   /* Was the task waiting for a message queue to become non-full? */
 
-  else if (tcb->task_state == TSTATE_WAIT_MQNOTFULL)
+  else if (exit_state == TSTATE_WAIT_MQNOTFULL)
     {
       /* Decrement the count of waiters */
 
