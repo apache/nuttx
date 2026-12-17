@@ -78,13 +78,14 @@ config MM_POOL_PARAM
 		values in this strict order:
 		poolsize: array of block size(bytes) for pool
 		npools: total number of pools
+		throttle: throttle threshold when allocate from the mempool, 0 means no limit
 		threshold: max allocation size for pool management
 		chunksize: multiples pool chunk size
 		init_chunksize: multiples pool chunk initial size
 		expandsize: expand size for each mempool in multiple mempool
 		dict_expandsize: expand size for multiple mempool's dictionary
 		example for one CPU:
-		{(size_t[]){4,8,16,32,64,128,256},7,256,4096,65536,4096,4096}
+		{(size_t[]){4,8,16,32,64,128,256},7,0,256,4096,65536,4096,4096}
 		For multiple CPUs list one such brace group per CPU, separated by
 		commas.
 
@@ -146,13 +147,14 @@ config MM_POOL_PARAM_KERNEL
 		values in this strict order:
 		poolsize: array of block size(bytes) for pool
 		npools: total number of pools
+		throttle: throttle threshold when allocate from the mempool, 0 means no limit
 		threshold: max allocation size for pool management
 		chunksize: multiples pool chunk size
 		init_chunksize: multiples pool chunk initial size
 		expandsize: expand size for each mempool in multiple mempool
 		dict_expandsize: expand size for multiple mempool's dictionary
 		example for one CPU:
-		{(size_t[]){4,8,16,32,64,128,256},7,256,4096,65536,4096,4096}
+		{(size_t[]){4,8,16,32,64,128,256},7,0,256,4096,65536,4096,4096}
 		For multiple CPUs list one such brace group per CPU, separated by
 		commas.
 
