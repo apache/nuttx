@@ -273,10 +273,11 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 
   minfo("Region %d: base=%p size=%zu\n", idx + 1, heapstart, heapsize);
 
-  /* Save the start and end of the heap */
+  /* Save the start, end and allocation cursor of the heap */
 
   heap->mm_heapstart[idx] = heapstart;
   heap->mm_heapend[idx]   = heapstart + heapsize;
+  heap->mm_heapnext[idx]  = heapstart;
 
 #undef idx
 
