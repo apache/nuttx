@@ -26,11 +26,15 @@ ifeq ($(CONFIG_MM_TLSF_MANAGER),y)
 
 TLSF_VERSION = deff9ab509341f264addbd3c8ada533678591905
 
-TLSF = tlsf/tlsf/.git
+TLSF = tlsf/tlsf
+
+ifeq ($(wildcard $(TLSF)/.git),)
 $(TLSF):
 	$(Q) echo "Downloading: tlsf"
-	$(Q) git clone https://github.com/mattconte/tlsf.git tlsf/tlsf
-	$(Q) git -C tlsf/tlsf checkout --quiet $(TLSF_VERSION)
+	$(call DOWNLOAD,https://github.com/mattconte/tlsf/archive,$(TLSF_VERSION).tar.gz)
+	$(Q) tar -xf $(TLSF_VERSION).tar.gz -C tlsf
+	$(Q) mv tlsf/tlsf-$(TLSF_VERSION) $@
+	$(Q) $(DELFILE) $(TLSF_VERSION).tar.gz
 	$(Q) patch -p0 < tlsf/0001-Add-TLSF_API-and-tlsf_printf.patch
 	$(Q) patch -p0 < tlsf/0002-Define-_DEBUG-to-0-if-not-done-yet.patch
 	$(Q) patch -p0 < tlsf/0003-Support-customize-FL_INDEX_MAX-to-reduce-the-memory-.patch
@@ -39,10 +43,12 @@ $(TLSF):
 	$(Q) patch -p0 < tlsf/0006-Add-tlsf_largest_free_block-api.patch
 	$(Q) patch -p0 < tlsf/0007-Floor-tlsf_largest_free_block-to-a-satisfiable-request-size.patch
 	$(Q) patch -p0 < tlsf/0008-Add-tlsf_block_is_free-api.patch
-context::$(TLSF)
+
+context:: $(TLSF)
 
 distclean::
-	$(Q) rm -rf tlsf/tlsf
+	$(Q) $(DELDIR) $(TLSF)
+endif
 
 CSRCS += mm_tlsf.c tlsf.c
 
