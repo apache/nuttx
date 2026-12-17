@@ -126,6 +126,7 @@ void mm_pginitialize(FAR void *heap_start, size_t heap_size)
 void mm_pgreserve(uintptr_t start, size_t size)
 {
   FAR void * ret = gran_reserve(g_pgalloc, start, size);
+
   DEBUGASSERT(ret != NULL);
 }
 
@@ -147,6 +148,13 @@ void mm_pgreserve(uintptr_t start, size_t size)
 
 uintptr_t mm_pgalloc(unsigned int npages)
 {
+  /* Converting the page count to bytes must not wrap */
+
+  if (npages > SIZE_MAX >> MM_PGSHIFT)
+    {
+      return 0;
+    }
+
   return (uintptr_t)gran_alloc(g_pgalloc, (size_t)npages << MM_PGSHIFT);
 }
 
@@ -169,8 +177,19 @@ uintptr_t mm_pgalloc(unsigned int npages)
 
 uintptr_t mm_pgalloc_align(unsigned int npages, unsigned int align)
 {
-  size_t alloc_size = (size_t)npages << MM_PGSHIFT;
-  size_t align_size = (size_t)align << MM_PGSHIFT;
+  size_t alloc_size;
+  size_t align_size;
+
+  /* Converting the page counts to bytes must not wrap */
+
+  if (npages > SIZE_MAX >> MM_PGSHIFT ||
+      align > SIZE_MAX >> MM_PGSHIFT)
+    {
+      return 0;
+    }
+
+  alloc_size = (size_t)npages << MM_PGSHIFT;
+  align_size = (size_t)align << MM_PGSHIFT;
   return (uintptr_t)gran_alloc_align(g_pgalloc, alloc_size, align_size);
 }
 
@@ -193,6 +212,13 @@ uintptr_t mm_pgalloc_align(unsigned int npages, unsigned int align)
 
 void mm_pgfree(uintptr_t paddr, unsigned int npages)
 {
+  /* Converting the page count to bytes must not wrap */
+
+  if (npages > SIZE_MAX >> MM_PGSHIFT)
+    {
+      return;
+    }
+
   gran_free(g_pgalloc, (FAR void *)paddr, (size_t)npages << MM_PGSHIFT);
 }
 
