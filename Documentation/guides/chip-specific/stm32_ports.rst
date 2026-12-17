@@ -193,6 +193,19 @@ move to the matching family directory::
     arch/arm/src/stm32        ->  stm32f1, stm32f2, stm32f3, stm32f4, stm32g4, stm32l1
     boards/arm/stm32          ->  boards/arm/stm32{f1,f2,f3,f4,g4,l1}
 
+LPTIM PWM clock from ``board.h``
+--------------------------------
+
+LPTIM PWM is available on every family with the common PWM driver and uses
+the LPTIM kernel clock ``STM32_LPTIMn_CLKIN`` from ``board.h``.  The
+``CONFIG_STM32_LPTIMn_CLK_*`` options are removed.  On STM32L4 the kernel
+clock source is selected in ``board.h``::
+
+    CONFIG_STM32_LPTIMn_CLK_APB1  ->  (CCIPR reset value, PCLK1)
+    CONFIG_STM32_LPTIMn_CLK_LSI   ->  STM32_RCC_CCIPR_LPTIMnSEL RCC_CCIPR_LPTIMnSEL_LSI
+    CONFIG_STM32_LPTIMn_CLK_LSE   ->  STM32_RCC_CCIPR_LPTIMnSEL RCC_CCIPR_LPTIMnSEL_LSE
+    CONFIG_STM32_LPTIMn_CLK_HSI   ->  STM32_RCC_CCIPR_LPTIMnSEL RCC_CCIPR_LPTIMnSEL_HSI
+
 Timer (TIM) IP cores
 ====================
 

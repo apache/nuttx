@@ -280,6 +280,11 @@
 #define GPIO_LPTIM1_CH1OUT  (GPIO_LPTIM1_OUT_1|GPIO_SPEED_50MHz)
 #define GPIO_LPTIM2_CH1OUT  (GPIO_LPTIM2_OUT_2|GPIO_SPEED_50MHz)
 
+/* LPTIM kernel clock is PCLK1 (CCIPR reset value) */
+
+#define STM32_LPTIM1_CLKIN  STM32_PCLK1_FREQUENCY
+#define STM32_LPTIM2_CLKIN  STM32_PCLK1_FREQUENCY
+
 /****************************************************************************
  * Public Data
  ****************************************************************************/

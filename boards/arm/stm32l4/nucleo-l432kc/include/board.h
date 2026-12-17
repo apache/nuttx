@@ -259,7 +259,6 @@
 #define GPIO_TIM1_CH4OUT   (GPIO_TIM1_CH4OUT_1|GPIO_SPEED_50MHz)
 
 /* LPTIM2 PWM output
- * REVISIT : Add support for the other clock sources, LSE, LSI and HSI
  *
  * CH1     | 1(A4) 2(A8)
  */
@@ -269,6 +268,13 @@
 #else
 #  define GPIO_LPTIM2_CH1OUT (GPIO_LPTIM2_OUT_2|GPIO_SPEED_50MHz)
 #endif
+
+/* LPTIM kernel clock is PCLK1 (CCIPR reset value).  Select another source
+ * with STM32_RCC_CCIPR_LPTIMnSEL.
+ */
+
+#define STM32_LPTIM1_CLKIN STM32_PCLK1_FREQUENCY
+#define STM32_LPTIM2_CLKIN STM32_PCLK1_FREQUENCY
 
 /****************************************************************************
  * Public Data

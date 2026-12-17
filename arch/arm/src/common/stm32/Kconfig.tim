@@ -2,26 +2,6 @@
 # STM32 timer configuration options.
 #
 
-config STM32_LPTIM1_HAVE_CH1OUT
-	bool
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM1_PWM && STM32_PWM_MULTICHAN && STM32_LPTIM1_CHANNEL1
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN && STM32_LPTIM1_CHANNEL = 1
-
-config STM32_LPTIM1_HAVE_CH1NOUT
-	bool
-	default y if STM32_LPTIM1_HAVE_CH1OUT && STM32_LPTIM1_CH1OUT
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN && STM32_LPTIM1_CHANNEL = 1
-
-config STM32_LPTIM2_HAVE_CH1OUT
-	bool
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM2_PWM && STM32_PWM_MULTICHAN && STM32_LPTIM2_CHANNEL1
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN && STM32_LPTIM2_CHANNEL = 1
-
-config STM32_LPTIM2_HAVE_CH1NOUT
-	bool
-	default y if STM32_LPTIM2_HAVE_CH1OUT && STM32_LPTIM2_CH1OUT
-	default y if ARCH_CHIP_STM32L4 && STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN && STM32_LPTIM2_CHANNEL = 1
-
 config STM32_CAP
 	bool
 	default n
@@ -39,37 +19,7 @@ config STM32_PWM
 	bool
 
 menu "Timer Configuration"
-	depends on STM32_HAVE_LPTIM_CHANNEL || STM32_HAVE_TIM_ADC_CHANNEL
-
-if STM32_LPTIM1_PWM
-
-if STM32_PWM_MULTICHAN
-
-config STM32_LPTIM1_CHANNEL1
-	bool "LPTIM1 Channel 1"
-	depends on STM32_HAVE_LPTIM_CHANNEL
-	default n
-	---help---
-		Enables channel 1.
-
-endif # STM32_PWM_MULTICHAN
-
-endif # STM32_LPTIM1_PWM
-
-if STM32_LPTIM2_PWM
-
-if STM32_PWM_MULTICHAN
-
-config STM32_LPTIM2_CHANNEL1
-	bool "LPTIM2 Channel 1"
-	depends on STM32_HAVE_LPTIM_CHANNEL
-	default n
-	---help---
-		Enables channel 1.
-
-endif # STM32_PWM_MULTICHAN
-
-endif # STM32_LPTIM2_PWM
+	depends on STM32_HAVE_TIM_ADC_CHANNEL
 
 config STM32_TIM1_ADC_CHAN
 	int "TIM1 channel"
@@ -931,44 +881,6 @@ config STM32_QENCODER_SAMPLE_EVENT_6
 config STM32_QENCODER_SAMPLE_EVENT_8
 	bool "8"
 	depends on !STM32_QENCODER_SAMPLE_FDTS
-
-endchoice
-
-choice
-	prompt "LPTIM1 clock source"
-	default STM32_LPTIM1_CLK_APB1
-	depends on STM32_LPTIM1_PWM
-
-config STM32_LPTIM1_CLK_APB1
-	bool "Clock LPTIM1 from APB1"
-
-config STM32_LPTIM1_CLK_LSE
-	bool "Clock LPTIM1 from LSE"
-
-config STM32_LPTIM1_CLK_LSI
-	bool "Clock LPTIM1 from LSI"
-
-config STM32_LPTIM1_CLK_HSI
-	bool "Clock LPTIM1 from HSI"
-
-endchoice
-
-choice
-	prompt "LPTIM2 clock source"
-	default STM32_LPTIM2_CLK_APB1
-	depends on STM32_LPTIM2_PWM
-
-config STM32_LPTIM2_CLK_APB1
-	bool "Clock LPTIM2 from APB1"
-
-config STM32_LPTIM2_CLK_LSE
-	bool "Clock LPTIM2 from LSE"
-
-config STM32_LPTIM2_CLK_LSI
-	bool "Clock LPTIM2 from LSI"
-
-config STM32_LPTIM2_CLK_HSI
-	bool "Clock LPTIM2 from HSI"
 
 endchoice
 
@@ -3907,19 +3819,19 @@ config STM32_LPTIM2_CLOCK
 
 config STM32_LPTIM1_CHANNEL
 	int "LPTIM1 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP) || (ARCH_CHIP_STM32L4 && STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN)
+	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP) || (STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN)
 	default 1
 	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP
-	range 1 1 if ARCH_CHIP_STM32L4 && STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN
+	range 1 1
 	---help---
 		Specifies the timer input channel {1,2} for LPTIM1.
 
 config STM32_LPTIM2_CHANNEL
 	int "LPTIM2 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP) || (ARCH_CHIP_STM32L4 && STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN)
+	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP) || (STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN)
 	default 1
 	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP
-	range 1 1 if ARCH_CHIP_STM32L4 && STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN
+	range 1 1
 	---help---
 		Specifies the timer input channel {1,2} for LPTIM2.
 
@@ -3933,9 +3845,10 @@ config STM32_LPTIM3_CAP
 
 config STM32_LPTIM3_CHANNEL
 	int "LPTIM3 Capture Input Channel"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP
+	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP) || (STM32_LPTIM3_PWM && !STM32_PWM_MULTICHAN)
 	default 1
-	range 1 2
+	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP
+	range 1 1
 	---help---
 		Specifies the timer input channel {1,2} for LPTIM3.
 
@@ -3956,9 +3869,10 @@ config STM32_LPTIM4_CAP
 
 config STM32_LPTIM4_CHANNEL
 	int "LPTIM4 Capture Input Channel"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP
+	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP) || (STM32_LPTIM4_PWM && !STM32_PWM_MULTICHAN)
 	default 1
-	range 1 2
+	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP
+	range 1 1
 	---help---
 		Specifies the timer input channel {1,2} for LPTIM4.
 
@@ -3979,9 +3893,10 @@ config STM32_LPTIM5_CAP
 
 config STM32_LPTIM5_CHANNEL
 	int "LPTIM5 Capture Input Channel"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP
+	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP) || (STM32_LPTIM5_PWM && !STM32_PWM_MULTICHAN)
 	default 1
-	range 1 2
+	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP
+	range 1 1
 	---help---
 		Specifies the timer input channel {1,2} for LPTIM5.
 
@@ -3992,10 +3907,19 @@ config STM32_LPTIM5_CLOCK
 	---help---
 		This clock frequency determines the timer's counting rate.
 
+config STM32_LPTIM6_CHANNEL
+	int "LPTIM6 PWM Output Channel"
+	depends on STM32_LPTIM6_PWM && !STM32_PWM_MULTICHAN
+	default 1
+	range 1 1
+	---help---
+		Specifies the timer output channel {1} for LPTIM6.
+
 config STM32_LPTIM1_PWM
 	bool "LPTIM1 PWM"
-	depends on ARCH_CHIP_STM32L4 && STM32_LPTIM1
+	depends on STM32_LPTIM1 && !STM32_HAVE_IP_TIMERS_M0_V1
 	select PWM
+	select STM32_PWM
 	---help---
 		Reserve low-power timer 1 for use by PWM
 
@@ -4004,10 +3928,27 @@ config STM32_LPTIM1_PWM
 		is defined then THIS following may also be defined to indicate that
 		the timer is intended to be used for pulsed output modulation.
 
+		The LPTIM1 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM1_CLKIN.
+
+config STM32_LPTIM1_CHANNEL1
+	bool "LPTIM1 Channel 1"
+	depends on STM32_LPTIM1_PWM && STM32_PWM_MULTICHAN
+	---help---
+		Enables channel 1.
+
+config STM32_LPTIM1_CH1OUT
+	bool "LPTIM1 Channel 1 Output"
+	depends on STM32_LPTIM1_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM1_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM1_CHANNEL = 1)
+	---help---
+		Enables channel 1 output.
+
 config STM32_LPTIM2_PWM
 	bool "LPTIM2 PWM"
-	depends on ARCH_CHIP_STM32L4 && STM32_LPTIM2
+	depends on STM32_LPTIM2 && !STM32_HAVE_IP_TIMERS_M0_V1
 	select PWM
+	select STM32_PWM
 	---help---
 		Reserve low-power timer 2 for use by PWM
 
@@ -4016,29 +3957,137 @@ config STM32_LPTIM2_PWM
 		is defined then THIS following may also be defined to indicate that
 		the timer is intended to be used for pulsed output modulation.
 
-config STM32_LPTIM1_CH1OUT
-	bool "LPTIM1 Channel 1 Output"
-	depends on STM32_LPTIM1_HAVE_CH1OUT
-	---help---
-		Enables channel 1 output.
+		The LPTIM2 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM2_CLKIN.
 
-config STM32_LPTIM1_CH1NOUT
-	bool "LPTIM1 Channel 1 Complementary Output"
-	depends on STM32_LPTIM1_HAVE_CH1NOUT
+config STM32_LPTIM2_CHANNEL1
+	bool "LPTIM2 Channel 1"
+	depends on STM32_LPTIM2_PWM && STM32_PWM_MULTICHAN
 	---help---
-		Enables channel 1 complementary output.
+		Enables channel 1.
 
 config STM32_LPTIM2_CH1OUT
 	bool "LPTIM2 Channel 1 Output"
-	depends on STM32_LPTIM2_HAVE_CH1OUT
+	depends on STM32_LPTIM2_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM2_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM2_CHANNEL = 1)
 	---help---
 		Enables channel 1 output.
 
-config STM32_LPTIM2_CH1NOUT
-	bool "LPTIM2 Channel 1 Complementary Output"
-	depends on STM32_LPTIM2_HAVE_CH1NOUT
+config STM32_LPTIM3_PWM
+	bool "LPTIM3 PWM"
+	depends on STM32_LPTIM3 && !STM32_HAVE_IP_TIMERS_M0_V1
+	select PWM
+	select STM32_PWM
 	---help---
-		Enables channel 1 complementary output.
+		Reserve low-power timer 3 for use by PWM
+
+		Timer devices may be used for different purposes.  One special purpose is
+		to generate modulated outputs for such things as motor control.  If STM32_LPTIM3
+		is defined then THIS following may also be defined to indicate that
+		the timer is intended to be used for pulsed output modulation.
+
+		The LPTIM3 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM3_CLKIN.
+
+config STM32_LPTIM3_CHANNEL1
+	bool "LPTIM3 Channel 1"
+	depends on STM32_LPTIM3_PWM && STM32_PWM_MULTICHAN
+	---help---
+		Enables channel 1.
+
+config STM32_LPTIM3_CH1OUT
+	bool "LPTIM3 Channel 1 Output"
+	depends on STM32_LPTIM3_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM3_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM3_CHANNEL = 1)
+	---help---
+		Enables channel 1 output.
+
+config STM32_LPTIM4_PWM
+	bool "LPTIM4 PWM"
+	depends on STM32_LPTIM4 && !STM32_HAVE_IP_TIMERS_M0_V1
+	select PWM
+	select STM32_PWM
+	---help---
+		Reserve low-power timer 4 for use by PWM
+
+		Timer devices may be used for different purposes.  One special purpose is
+		to generate modulated outputs for such things as motor control.  If STM32_LPTIM4
+		is defined then THIS following may also be defined to indicate that
+		the timer is intended to be used for pulsed output modulation.
+
+		The LPTIM4 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM4_CLKIN.
+
+config STM32_LPTIM4_CHANNEL1
+	bool "LPTIM4 Channel 1"
+	depends on STM32_LPTIM4_PWM && STM32_PWM_MULTICHAN
+	---help---
+		Enables channel 1.
+
+config STM32_LPTIM4_CH1OUT
+	bool "LPTIM4 Channel 1 Output"
+	depends on STM32_LPTIM4_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM4_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM4_CHANNEL = 1)
+	---help---
+		Enables channel 1 output.
+
+config STM32_LPTIM5_PWM
+	bool "LPTIM5 PWM"
+	depends on STM32_LPTIM5 && !STM32_HAVE_IP_TIMERS_M0_V1
+	select PWM
+	select STM32_PWM
+	---help---
+		Reserve low-power timer 5 for use by PWM
+
+		Timer devices may be used for different purposes.  One special purpose is
+		to generate modulated outputs for such things as motor control.  If STM32_LPTIM5
+		is defined then THIS following may also be defined to indicate that
+		the timer is intended to be used for pulsed output modulation.
+
+		The LPTIM5 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM5_CLKIN.
+
+config STM32_LPTIM5_CHANNEL1
+	bool "LPTIM5 Channel 1"
+	depends on STM32_LPTIM5_PWM && STM32_PWM_MULTICHAN
+	---help---
+		Enables channel 1.
+
+config STM32_LPTIM5_CH1OUT
+	bool "LPTIM5 Channel 1 Output"
+	depends on STM32_LPTIM5_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM5_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM5_CHANNEL = 1)
+	---help---
+		Enables channel 1 output.
+
+config STM32_LPTIM6_PWM
+	bool "LPTIM6 PWM"
+	depends on STM32_LPTIM6 && !STM32_HAVE_IP_TIMERS_M0_V1
+	select PWM
+	select STM32_PWM
+	---help---
+		Reserve low-power timer 6 for use by PWM
+
+		Timer devices may be used for different purposes.  One special purpose is
+		to generate modulated outputs for such things as motor control.  If STM32_LPTIM6
+		is defined then THIS following may also be defined to indicate that
+		the timer is intended to be used for pulsed output modulation.
+
+		The LPTIM6 kernel clock frequency must be provided by board.h as
+		STM32_LPTIM6_CLKIN.
+
+config STM32_LPTIM6_CHANNEL1
+	bool "LPTIM6 Channel 1"
+	depends on STM32_LPTIM6_PWM && STM32_PWM_MULTICHAN
+	---help---
+		Enables channel 1.
+
+config STM32_LPTIM6_CH1OUT
+	bool "LPTIM6 Channel 1 Output"
+	depends on STM32_LPTIM6_PWM
+	depends on (STM32_PWM_MULTICHAN && STM32_LPTIM6_CHANNEL1) || (!STM32_PWM_MULTICHAN && STM32_LPTIM6_CHANNEL = 1)
+	---help---
+		Enables channel 1 output.
 
 menu "Timer Configuration"
 	depends on STM32_TIM

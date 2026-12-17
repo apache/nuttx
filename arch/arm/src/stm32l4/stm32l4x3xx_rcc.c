@@ -572,6 +572,20 @@ static inline void rcc_enableccip(void)
   regval |= RCC_CCIPR_DFSDMSEL_SYSCLK;
 #endif
 
+#ifdef STM32_RCC_CCIPR_LPTIM1SEL
+  /* Select the LPTIM1 kernel clock source from board.h */
+
+  regval &= ~RCC_CCIPR_LPTIM1SEL_MASK;
+  regval |= STM32_RCC_CCIPR_LPTIM1SEL;
+#endif
+
+#ifdef STM32_RCC_CCIPR_LPTIM2SEL
+  /* Select the LPTIM2 kernel clock source from board.h */
+
+  regval &= ~RCC_CCIPR_LPTIM2SEL_MASK;
+  regval |= STM32_RCC_CCIPR_LPTIM2SEL;
+#endif
+
   putreg32(regval, STM32_RCC_CCIPR);
 
   /* I2C4 alone has their clock selection in CCIPR2 register. */
