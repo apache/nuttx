@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 ############################################################################
-# tools/test_merge_config.py
+# tools/test/test_merge_config.py
 #
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -32,7 +32,7 @@ from pathlib import Path
 
 class MergeConfigTest(unittest.TestCase):
     def test_missing_kconfiglib_fails_without_creating_output(self):
-        script = Path(__file__).with_name("merge_config.py")
+        script = Path(__file__).resolve().parents[1].joinpath("merge_config.py")
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / "defconfig"
             config.write_text("CONFIG_EXAMPLE=y\n", encoding="utf-8")
