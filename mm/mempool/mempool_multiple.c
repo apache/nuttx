@@ -801,7 +801,15 @@ mempool_multiple_mallinfo(FAR struct mempool_multiple_s *mpool)
                 }
             }
 
-          info.uordblks += mpool->alloced - info.fordblks;
+          /* An allocator may not report the size of its chunks; alloced
+           * then stays zero while fordblks still counts the free blocks,
+           * and the subtraction below would wrap.
+           */
+
+          if (mpool->alloced > info.fordblks)
+            {
+              info.uordblks += mpool->alloced - info.fordblks;
+            }
         }
     }
 
