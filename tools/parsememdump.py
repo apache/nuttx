@@ -125,8 +125,11 @@ class addr2line_db:
         ]
 
     def parse_all(self):
+        if not self.mem:
+            return
+
         cmds = []
-        batch_cnt = len(self.mem) // self.ncpu
+        batch_cnt = max(1, len(self.mem) // self.ncpu)
         if batch_cnt > self.batch_max:
             batch_cnt = self.batch_max
         segments = self.split_array(self.mem, batch_cnt)
