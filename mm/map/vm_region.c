@@ -127,16 +127,18 @@ FAR void *vm_map_region(FAR struct mm_map_s *mm,
     }
 
   vaddr = vm_alloc_region(mm, 0, size);
-  if (vaddr)
+  if (vaddr == NULL)
     {
-      tvaddr = (uintptr_t)vaddr;
-      for (; i < npages; i++, tvaddr += MM_PGSIZE, tpaddr += MM_PGSIZE)
+      return NULL;
+    }
+
+  tvaddr = (uintptr_t)vaddr;
+  for (; i < npages; i++, tvaddr += MM_PGSIZE, tpaddr += MM_PGSIZE)
+    {
+      ret = up_shmat(&tpaddr, 1, tvaddr);
+      if (ret)
         {
-          ret = up_shmat(&tpaddr, 1, tvaddr);
-          if (ret)
-            {
-              goto error;
-            }
+          goto error;
         }
     }
 
