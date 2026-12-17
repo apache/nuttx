@@ -2877,6 +2877,7 @@ static int imxrt_qtd_ioccheck(struct imxrt_qtd_s *qtd, uint32_t **bp,
                               void *arg, struct imxrt_ehci_dev_s *ehci_dev)
 {
   struct imxrt_epinfo_s *epinfo = (struct imxrt_epinfo_s *)arg;
+
   DEBUGASSERT(qtd && epinfo);
 
   /* Make sure we reload the QH from memory */
@@ -3391,7 +3392,7 @@ static inline void imxrt_portsc_bottomhalf(struct imxrt_ehci_dev_s *ehci_dev)
                 }
               else
                 {
-                   usbhost_vtrace1(EHCI_VTRACE1_PORTSC_DISCALREADY, portsc);
+                  usbhost_vtrace1(EHCI_VTRACE1_PORTSC_DISCALREADY, portsc);
                 }
             }
         }
@@ -4251,6 +4252,7 @@ static int imxrt_alloc(struct usbhost_driver_s *drvr,
                        uint8_t **buffer, size_t *maxlen)
 {
   int ret = -ENOMEM;
+
   DEBUGASSERT(drvr && buffer && maxlen);
 
   /* The only special requirements for transfer/descriptor buffers are that

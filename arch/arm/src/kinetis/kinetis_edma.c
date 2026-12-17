@@ -482,10 +482,10 @@ static void kinetis_dmaterminate(struct kinetis_dmach_s *dmach, int result)
        * if not continue to free tcds in chain
        */
 
-       next = dmach->flags & EDMA_CONFIG_LOOPDEST ?
-              NULL : (struct kinetis_edmatcd_s *)tcd->dlastsga;
+      next = dmach->flags & EDMA_CONFIG_LOOPDEST ?
+             NULL : (struct kinetis_edmatcd_s *)tcd->dlastsga;
 
-       kinetis_tcd_free_nolock(tcd);
+      kinetis_tcd_free_nolock(tcd);
     }
 
   dmach->head = NULL;

@@ -2035,379 +2035,383 @@ static void sam_ep0_setup(struct sam_usbdev_s *priv)
   ep0result = USBHS_EP0SETUP_SUCCESS;
   switch (priv->ctrl.req)
     {
-    case USB_REQ_GETSTATUS:
-      {
-        /* type:  device-to-host; recipient = device, interface, endpoint
-         * value: 0
-         * index: zero interface endpoint
-         * len:   2; data = status
-         */
+      case USB_REQ_GETSTATUS:
+        {
+          /* type:  device-to-host; recipient = device, interface, endpoint
+           * value: 0
+           * index: zero interface endpoint
+           * len:   2; data = status
+           */
 
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSTATUS), priv->ctrl.type);
-        if (len.w != 2 || (priv->ctrl.type & USB_REQ_DIR_IN) == 0 ||
-            index.b[MSB] != 0 || value.w != 0)
-          {
-            usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADEPGETSTATUS), 0);
-            ep0result = USBHS_EP0SETUP_STALL;
-          }
-        else
-          {
-            switch (priv->ctrl.type & USB_REQ_RECIPIENT_MASK)
-              {
-               case USB_REQ_RECIPIENT_ENDPOINT:
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSTATUS),
+                   priv->ctrl.type);
+          if (len.w != 2 || (priv->ctrl.type & USB_REQ_DIR_IN) == 0 ||
+              index.b[MSB] != 0 || value.w != 0)
+            {
+              usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADEPGETSTATUS), 0);
+              ep0result = USBHS_EP0SETUP_STALL;
+            }
+          else
+            {
+              switch (priv->ctrl.type & USB_REQ_RECIPIENT_MASK)
                 {
-                  epno = USB_EPNO(index.b[LSB]);
-                  usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_EPGETSTATUS),
-                          epno);
-                  if (epno >= SAM_USBHS_NENDPOINTS)
+                 case USB_REQ_RECIPIENT_ENDPOINT:
+                  {
+                    epno = USB_EPNO(index.b[LSB]);
+                    usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_EPGETSTATUS),
+                            epno);
+                    if (epno >= SAM_USBHS_NENDPOINTS)
+                      {
+                        usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADEPGETSTATUS),
+                                epno);
+                        ep0result = USBHS_EP0SETUP_STALL;
+                      }
+                    else
+                      {
+                        privep     = &priv->eplist[epno];
+                        response.w = 0; /* Not stalled */
+                        nbytes     = 2; /* Response size: 2 bytes */
+
+                        if (privep->stalled)
+                          {
+                            /* Endpoint stalled */
+
+                            response.b[LSB] = 1; /* Stalled */
+                          }
+                      }
+                  }
+                  break;
+
+                case USB_REQ_RECIPIENT_DEVICE:
+                  {
+                    if (index.w == 0)
+                      {
+                        usbtrace(
+                          TRACE_INTDECODE(SAM_TRACEINTID_DEVGETSTATUS), 0);
+
+                        /* Features:  Remote Wakeup=YES; selfpowered=? */
+
+                        response.w      = 0;
+                        response.b[LSB] = (priv->selfpowered <<
+                                          USB_FEATURE_SELFPOWERED) |
+                                          (1 << USB_FEATURE_REMOTEWAKEUP);
+                        nbytes          = 2; /* Response size: 2 bytes */
+                      }
+                    else
+                      {
+                        usbtrace(
+                          TRACE_DEVERROR(SAM_TRACEERR_BADDEVGETSTATUS), 0);
+                        ep0result = USBHS_EP0SETUP_STALL;
+                      }
+                  }
+                  break;
+
+                case USB_REQ_RECIPIENT_INTERFACE:
+                  {
+                    usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_IFGETSTATUS),
+                            0);
+                    response.w = 0;
+                    nbytes     = 2; /* Response size: 2 bytes */
+                  }
+                  break;
+
+                default:
+                  {
+                    usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETSTATUS),
+                            0);
+                    ep0result = USBHS_EP0SETUP_STALL;
+                  }
+                  break;
+                }
+            }
+        }
+        break;
+
+      case USB_REQ_CLEARFEATURE:
+        {
+          /* type:  host-to-device; recipient = device, interface or endpoint
+           * value: feature selector
+           * index: zero interface endpoint;
+           * len:   zero, data = none
+           */
+
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_CLEARFEATURE),
+                  priv->ctrl.type);
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
+              USB_REQ_RECIPIENT_ENDPOINT)
+            {
+              /* Let the class implementation handle all
+               * recipients (except for the endpoint recipient)
+               */
+
+              sam_ep0_dispatch(priv);
+              ep0result = USBHS_EP0SETUP_DISPATCHED;
+            }
+          else
+            {
+              /* Endpoint recipient */
+
+              epno = USB_EPNO(index.b[LSB]);
+              if (epno < SAM_USBHS_NENDPOINTS && index.b[MSB] == 0 &&
+                  value.w == USB_FEATURE_ENDPOINTHALT && len.w == 0)
+                {
+                  privep         = &priv->eplist[epno];
+                  privep->halted = 0;
+
+                  ret = sam_ep_stall(&privep->ep, true);
+                  if (ret < 0)
                     {
-                      usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADEPGETSTATUS),
-                              epno);
                       ep0result = USBHS_EP0SETUP_STALL;
                     }
-                  else
-                    {
-                      privep     = &priv->eplist[epno];
-                      response.w = 0; /* Not stalled */
-                      nbytes     = 2; /* Response size: 2 bytes */
-
-                      if (privep->stalled)
-                        {
-                          /* Endpoint stalled */
-
-                          response.b[LSB] = 1; /* Stalled */
-                        }
-                    }
                 }
-                break;
-
-              case USB_REQ_RECIPIENT_DEVICE:
+              else
                 {
-                 if (index.w == 0)
-                    {
-                      usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_DEVGETSTATUS),
-                              0);
-
-                      /* Features:  Remote Wakeup=YES; selfpowered=? */
-
-                      response.w      = 0;
-                      response.b[LSB] = (priv->selfpowered <<
-                                        USB_FEATURE_SELFPOWERED) |
-                                        (1 << USB_FEATURE_REMOTEWAKEUP);
-                      nbytes          = 2; /* Response size: 2 bytes */
-                    }
-                  else
-                    {
-                      usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADDEVGETSTATUS),
-                              0);
-                      ep0result = USBHS_EP0SETUP_STALL;
-                    }
-                }
-                break;
-
-              case USB_REQ_RECIPIENT_INTERFACE:
-                {
-                  usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_IFGETSTATUS),
-                          0);
-                  response.w = 0;
-                  nbytes     = 2; /* Response size: 2 bytes */
-                }
-                break;
-
-              default:
-                {
-                  usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETSTATUS),
-                          0);
+                  usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADCLEARFEATURE), 0);
                   ep0result = USBHS_EP0SETUP_STALL;
                 }
-                break;
-              }
-          }
-      }
-      break;
+            }
+        }
+        break;
 
-    case USB_REQ_CLEARFEATURE:
-      {
-        /* type:  host-to-device; recipient = device, interface or endpoint
-         * value: feature selector
-         * index: zero interface endpoint;
-         * len:   zero, data = none
-         */
+      case USB_REQ_SETFEATURE:
+        {
+          /* type:  host-to-device; recipient = device, interface, endpoint
+           * value: feature selector
+           * index: zero interface endpoint;
+           * len:   0; data = none
+           */
 
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_CLEARFEATURE),
-                priv->ctrl.type);
-        if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
-            USB_REQ_RECIPIENT_ENDPOINT)
-          {
-            /* Let the class implementation handle all
-             * recipients (except for the endpoint recipient)
-             */
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SETFEATURE),
+                  priv->ctrl.type);
+          if (((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+                USB_REQ_RECIPIENT_DEVICE) &&
+              value.w == USB_FEATURE_TESTMODE)
+            {
+              /* Special case recipient=device test mode */
 
-            sam_ep0_dispatch(priv);
-            ep0result = USBHS_EP0SETUP_DISPATCHED;
-          }
-        else
-          {
-            /* Endpoint recipient */
+              uinfo("test mode: %d\n", index.w);
+            }
+          else if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
+                    USB_REQ_RECIPIENT_ENDPOINT)
+            {
+              /* The class driver handles all
+              * recipients except recipient=endpoint
+              */
 
-            epno = USB_EPNO(index.b[LSB]);
-            if (epno < SAM_USBHS_NENDPOINTS && index.b[MSB] == 0 &&
-                value.w == USB_FEATURE_ENDPOINTHALT && len.w == 0)
-              {
-                privep         = &priv->eplist[epno];
-                privep->halted = 0;
+              sam_ep0_dispatch(priv);
+              ep0result = USBHS_EP0SETUP_DISPATCHED;
+            }
+          else
+            {
+              /* Handler recipient=endpoint */
 
-                ret = sam_ep_stall(&privep->ep, true);
-                if (ret < 0)
-                  {
-                    ep0result = USBHS_EP0SETUP_STALL;
-                  }
-              }
-            else
-              {
-                usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADCLEARFEATURE), 0);
-                ep0result = USBHS_EP0SETUP_STALL;
-              }
-          }
-      }
-      break;
+              epno = USB_EPNO(index.b[LSB]);
+              if (epno < SAM_USBHS_NENDPOINTS && index.b[MSB] == 0 &&
+                  value.w == USB_FEATURE_ENDPOINTHALT && len.w == 0)
+                {
+                  privep         = &priv->eplist[epno];
+                  privep->halted = 1;
 
-    case USB_REQ_SETFEATURE:
-      {
-        /* type:  host-to-device; recipient = device, interface, endpoint
-         * value: feature selector
-         * index: zero interface endpoint;
-         * len:   0; data = none
-         */
+                  ret = sam_ep_stall(&privep->ep, false);
+                  if (ret < 0)
+                    {
+                      ep0result = USBHS_EP0SETUP_STALL;
+                    }
+                }
+              else
+                {
+                  usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETFEATURE), 0);
+                  ep0result = USBHS_EP0SETUP_STALL;
+                }
+            }
+        }
+        break;
 
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SETFEATURE),
-                priv->ctrl.type);
-        if (((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
-              USB_REQ_RECIPIENT_DEVICE) &&
-            value.w == USB_FEATURE_TESTMODE)
-          {
-            /* Special case recipient=device test mode */
+      case USB_REQ_SETADDRESS:
+        {
+          /* type:  host-to-device; recipient = device
+           * value: device address
+           * index: 0
+           * len:   0; data = none
+           */
 
-            uinfo("test mode: %d\n", index.w);
-          }
-        else if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
-                  USB_REQ_RECIPIENT_ENDPOINT)
-          {
-            /* The class driver handles all
-            * recipients except recipient=endpoint
-            */
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
+              USB_REQ_RECIPIENT_DEVICE ||
+              index.w != 0 || len.w != 0 || value.w > 127)
+            {
+              usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETADDRESS), 0);
+              ep0result = USBHS_EP0SETUP_STALL;
+            }
+          else
+            {
+              /* Note that setting of the device address will be deferred.  A
+               * zero-length packet will be sent and the device address will
+               * be set when the zero-length packet transfer completes.
+               */
 
-            sam_ep0_dispatch(priv);
-            ep0result = USBHS_EP0SETUP_DISPATCHED;
-          }
-        else
-          {
-            /* Handler recipient=endpoint */
+              usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_EP0SETUPSETADDRESS),
+                      value.w);
 
-            epno = USB_EPNO(index.b[LSB]);
-            if (epno < SAM_USBHS_NENDPOINTS && index.b[MSB] == 0 &&
-                value.w == USB_FEATURE_ENDPOINTHALT && len.w == 0)
-              {
-                privep         = &priv->eplist[epno];
-                privep->halted = 1;
+              /* Write this address to the USB Address
+               * (USBHS_DEVCTRL.UADD) field
+               * but do not yet enable (USBHS_DEVCTRL.ADDEN)
+               * so the actual address is still 0.
+               *
+               * USBHS_DEVCTRL.UADD and USBHS_DEVCTRL.ADDEN
+               * must not be written all at once.
+               */
 
-                ret = sam_ep_stall(&privep->ep, false);
-                if (ret < 0)
-                  {
-                    ep0result = USBHS_EP0SETUP_STALL;
-                  }
-              }
-            else
-              {
-                usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETFEATURE), 0);
-                ep0result = USBHS_EP0SETUP_STALL;
-              }
-          }
-      }
-      break;
+              regval  = sam_getreg(SAM_USBHS_DEVCTRL);
+              regval &= ~(USBHS_DEVCTRL_UADD_MASK | USBHS_DEVCTRL_ADDEN);
+              regval |= USBHS_DEVCTRL_UADD(value.w);
+              sam_putreg(regval, SAM_USBHS_DEVCTRL);
 
-    case USB_REQ_SETADDRESS:
-      {
-        /* type:  host-to-device; recipient = device
-         * value: device address
-         * index: 0
-         * len:   0; data = none
-         */
+              ep0result = USBHS_EP0SETUP_ADDRESS;
+            }
+        }
+        break;
 
-        if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) !=
-            USB_REQ_RECIPIENT_DEVICE ||
-            index.w != 0 || len.w != 0 || value.w > 127)
-          {
-            usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETADDRESS), 0);
-            ep0result = USBHS_EP0SETUP_STALL;
-          }
-        else
-          {
-            /* Note that setting of the device address will be deferred.  A
-             * zero-length packet will be sent and the device address will
-             * be set when the zero-length packet transfer completes.
-             */
-
-            usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_EP0SETUPSETADDRESS),
-                    value.w);
-
-            /* Write this address to the USB Address
-             * (USBHS_DEVCTRL.UADD) field
-             * but do not yet enable (USBHS_DEVCTRL.ADDEN)
-             * so the actual address is still 0.
-             *
-             * USBHS_DEVCTRL.UADD and USBHS_DEVCTRL.ADDEN
-             * must not be written all at once.
-             */
-
-            regval  = sam_getreg(SAM_USBHS_DEVCTRL);
-            regval &= ~(USBHS_DEVCTRL_UADD_MASK | USBHS_DEVCTRL_ADDEN);
-            regval |= USBHS_DEVCTRL_UADD(value.w);
-            sam_putreg(regval, SAM_USBHS_DEVCTRL);
-
-            ep0result = USBHS_EP0SETUP_ADDRESS;
-          }
-      }
-      break;
-
-    case USB_REQ_GETDESCRIPTOR:
       /* type:  device-to-host; recipient = device
        * value: descriptor type and index
        * index: 0 or language ID;
        * len:   descriptor len; data = descriptor
        */
 
-    case USB_REQ_SETDESCRIPTOR:
+      case USB_REQ_GETDESCRIPTOR:
+
       /* type:  host-to-device; recipient = device
        * value: descriptor type and index
        * index: 0 or language ID;
        * len:   descriptor len; data = descriptor
        */
 
-      {
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSETDESC),
-                priv->ctrl.type);
-        if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
-            USB_REQ_RECIPIENT_DEVICE)
-          {
-            /* The request seems valid...
-             * let the class implementation handle it
-             */
+      case USB_REQ_SETDESCRIPTOR:
+        {
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSETDESC),
+                  priv->ctrl.type);
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+              USB_REQ_RECIPIENT_DEVICE)
+            {
+              /* The request seems valid...
+               * let the class implementation handle it
+               */
 
-            sam_ep0_dispatch(priv);
-            ep0result = USBHS_EP0SETUP_DISPATCHED;
-          }
-        else
-          {
-            usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETSETDESC), 0);
-            ep0result = USBHS_EP0SETUP_STALL;
-          }
-      }
-      break;
+              sam_ep0_dispatch(priv);
+              ep0result = USBHS_EP0SETUP_DISPATCHED;
+            }
+          else
+            {
+              usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETSETDESC), 0);
+              ep0result = USBHS_EP0SETUP_STALL;
+            }
+        }
+        break;
 
-    case USB_REQ_GETCONFIGURATION:
       /* type:  device-to-host; recipient = device
        * value: 0;
        * index: 0;
        * len:   1; data = configuration value
        */
 
-      {
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETCONFIG),
-                priv->ctrl.type);
-        if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
-            USB_REQ_RECIPIENT_DEVICE &&
-            value.w == 0 && index.w == 0 && len.w == 1)
-          {
-            /* The request seems valid...
-             * let the class implementation handle it
-             */
+      case USB_REQ_GETCONFIGURATION:
+        {
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETCONFIG),
+                  priv->ctrl.type);
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+              USB_REQ_RECIPIENT_DEVICE &&
+              value.w == 0 && index.w == 0 && len.w == 1)
+            {
+              /* The request seems valid...
+               * let the class implementation handle it
+               */
 
-            sam_ep0_dispatch(priv);
-            ep0result = USBHS_EP0SETUP_DISPATCHED;
-          }
-        else
-          {
-            usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETCONFIG), 0);
-            ep0result = USBHS_EP0SETUP_STALL;
-          }
-      }
-      break;
+              sam_ep0_dispatch(priv);
+              ep0result = USBHS_EP0SETUP_DISPATCHED;
+            }
+          else
+            {
+              usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADGETCONFIG), 0);
+              ep0result = USBHS_EP0SETUP_STALL;
+            }
+        }
+        break;
 
-    case USB_REQ_SETCONFIGURATION:
       /* type:  host-to-device; recipient = device
        * value: configuration value
        * index: 0;
        * len:   0; data = none
        */
 
-      {
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SETCONFIG),
-                priv->ctrl.type);
-        if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
-            USB_REQ_RECIPIENT_DEVICE &&
-            index.w == 0 && len.w == 0)
-          {
-            /* The request seems valid...
-             * let the class implementation handle it.
-             * If the class implementation accespts
-             * it new configuration, it will
-             * call sam_ep_configure() to configure the endpoints.
-             */
+      case USB_REQ_SETCONFIGURATION:
+        {
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SETCONFIG),
+                  priv->ctrl.type);
+          if ((priv->ctrl.type & USB_REQ_RECIPIENT_MASK) ==
+              USB_REQ_RECIPIENT_DEVICE &&
+              index.w == 0 && len.w == 0)
+            {
+              /* The request seems valid...
+               * let the class implementation handle it.
+               * If the class implementation accespts
+               * it new configuration, it will
+               * call sam_ep_configure() to configure the endpoints.
+               */
 
-            sam_ep0_dispatch(priv);
-            ep0result = USBHS_EP0SETUP_DISPATCHED;
-          }
-        else
-          {
-            usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETCONFIG), 0);
-            ep0result = USBHS_EP0SETUP_STALL;
-          }
-      }
-      break;
+              sam_ep0_dispatch(priv);
+              ep0result = USBHS_EP0SETUP_DISPATCHED;
+            }
+          else
+            {
+              usbtrace(TRACE_DEVERROR(SAM_TRACEERR_BADSETCONFIG), 0);
+              ep0result = USBHS_EP0SETUP_STALL;
+            }
+        }
+        break;
 
-    case USB_REQ_GETINTERFACE:
       /* type:  device-to-host; recipient = interface
        * value: 0
        * index: interface;
        * len:   1; data = alt interface
        */
 
-    case USB_REQ_SETINTERFACE:
+      case USB_REQ_GETINTERFACE:
+
       /* type:  host-to-device; recipient = interface
        * value: alternate setting
        * index: interface;
        * len:   0; data = none
        */
 
-      {
-        /* Let the class implementation handle the request */
+      case USB_REQ_SETINTERFACE:
+        {
+          /* Let the class implementation handle the request */
 
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSETIF), priv->ctrl.type);
-        sam_ep0_dispatch(priv);
-        ep0result = USBHS_EP0SETUP_DISPATCHED;
-      }
-      break;
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_GETSETIF),
+                   priv->ctrl.type);
+          sam_ep0_dispatch(priv);
+          ep0result = USBHS_EP0SETUP_DISPATCHED;
+        }
+        break;
 
-    case USB_REQ_SYNCHFRAME:
       /* type:  device-to-host; recipient = endpoint
        * value: 0
        * index: endpoint;
        * len:   2; data = frame number
        */
 
-      {
-        usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SYNCHFRAME), 0);
-      }
-      break;
+      case USB_REQ_SYNCHFRAME:
+        {
+          usbtrace(TRACE_INTDECODE(SAM_TRACEINTID_SYNCHFRAME), 0);
+        }
+        break;
 
-    default:
-      {
-        usbtrace(TRACE_DEVERROR(SAM_TRACEERR_INVALIDCTRLREQ),
-                priv->ctrl.req);
-        ep0result = USBHS_EP0SETUP_STALL;
-      }
-      break;
+      default:
+        {
+          usbtrace(TRACE_DEVERROR(SAM_TRACEERR_INVALIDCTRLREQ),
+                  priv->ctrl.req);
+          ep0result = USBHS_EP0SETUP_STALL;
+        }
+        break;
     }
 
   /* Restrict the data length to the length requested in the setup packet */

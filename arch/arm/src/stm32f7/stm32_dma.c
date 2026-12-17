@@ -636,9 +636,9 @@ void stm32_dmasetup(DMA_HANDLE handle, uint32_t paddr, uint32_t maddr,
           timeout--;
         }
 
-        DEBUGASSERT(timeout != 0 &&
-                    (dmast_getreg(dmast, STM32_DMA_SCR_OFFSET) &
-                     DMA_SCR_EN) == 0);
+      DEBUGASSERT(timeout != 0 &&
+                  (dmast_getreg(dmast, STM32_DMA_SCR_OFFSET) &
+                   DMA_SCR_EN) == 0);
     }
 
   /* "... All the stream dedicated bits set in the status register (DMA_LISR
@@ -839,6 +839,7 @@ void stm32_dmastart(DMA_HANDLE handle, dma_callback_t callback, void *arg,
 void stm32_dmastop(DMA_HANDLE handle)
 {
   struct stm32_dma_s *dmast = (struct stm32_dma_s *)handle;
+
   stm32_dmastreamdisable(dmast);
 }
 
@@ -992,7 +993,7 @@ bool stm32_dmacapable(uintptr_t maddr, uint32_t count, uint32_t ccr)
             break;
 
           default:
-          dmainfo("stm32_dmacapable: bad burst size in CCR\n");
+            dmainfo("stm32_dmacapable: bad burst size in CCR\n");
             return false;
         }
 

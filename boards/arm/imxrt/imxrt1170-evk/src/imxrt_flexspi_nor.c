@@ -584,6 +584,7 @@ static int imxrt_flexspi_nor_ioctl(struct mtd_dev_s *dev,
         {
           struct partition_info_s *info =
             (struct partition_info_s *)arg;
+
           if (info != NULL)
             {
               info->numsectors  = 32768; /* 8MB only */

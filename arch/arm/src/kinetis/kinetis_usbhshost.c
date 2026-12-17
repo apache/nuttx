@@ -2757,6 +2757,7 @@ static int kinetis_qtd_ioccheck(struct kinetis_qtd_s *qtd, uint32_t **bp,
                               void *arg)
 {
   struct kinetis_epinfo_s *epinfo = (struct kinetis_epinfo_s *)arg;
+
   DEBUGASSERT(qtd && epinfo);
 
   /* Make sure we reload the QH from memory */
@@ -3257,6 +3258,7 @@ static inline void kinetis_portsc_bottomhalf(void)
                   if (hport->speed == USB_SPEED_HIGH)
                     {
                       uint32_t regval = getreg32(KINETIS_USBHSPHY_CTRL);
+
                       regval &= ~(USBPHY_CTRLN_ENHOSTDISCONDETECT);
                       putreg32(regval, KINETIS_USBHSPHY_CTRL);
                     }
@@ -3282,7 +3284,7 @@ static inline void kinetis_portsc_bottomhalf(void)
                 }
               else
                 {
-                   usbhost_vtrace1(EHCI_VTRACE1_PORTSC_DISCALREADY, portsc);
+                  usbhost_vtrace1(EHCI_VTRACE1_PORTSC_DISCALREADY, portsc);
                 }
             }
         }
@@ -3332,6 +3334,7 @@ static inline void kinetis_syserr_bottomhalf(void)
 static inline void kinetis_async_advance_bottomhalf(void)
 {
   struct kinetis_qh_s *qh;
+
   usbhost_vtrace1(EHCI_VTRACE1_AAINTR, 0);
 
   while (g_ehci.qhaawait != NULL)
@@ -4130,6 +4133,7 @@ static int kinetis_alloc(struct usbhost_driver_s *drvr,
                          uint8_t **buffer, size_t *maxlen)
 {
   int ret = -ENOMEM;
+
   DEBUGASSERT(drvr && buffer && maxlen);
 
   /* The only special requirements for transfer/descriptor buffers are that

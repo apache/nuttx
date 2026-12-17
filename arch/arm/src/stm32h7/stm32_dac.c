@@ -637,6 +637,7 @@ static void stm32_dac_reset(struct dac_dev_s *dev)
   uint32_t clearbits = DAC_CR_TSEL_MASK(chan->ch) |
                        DAC_CR_WAVE_MASK(chan->ch) |
                        DAC_CR_MAMP_MASK(chan->ch);
+
   stm32_dac_modify_cr(chan, clearbits, 0);
 
   stm32_dac_modify_mcr(chan, DAC_MCR_MODE_MASK(chan->ch), 0);
@@ -655,6 +656,7 @@ static int stm32_dac_setup(struct dac_dev_s *dev)
   if (!chan->inuse)
     {
       int ret = stm32_dac_chaninit(chan);
+
       if (ret < 0)
         {
           aerr("ERROR: DAC channel init failed: %d\n", ret);
@@ -769,96 +771,97 @@ static int stm32_dac_ioctl(struct dac_dev_s *dev, int cmd, unsigned long arg)
   switch (cmd)
     {
 #ifdef HAVE_DMA
-    case ANIOC_DAC_DMABUFF_INIT:
-      {
-        uint16_t *buffer = (uint16_t *)arg;
+      case ANIOC_DAC_DMABUFF_INIT:
+        {
+          uint16_t *buffer = (uint16_t *)arg;
 
-        /* The caller is responsible for providing buffer with
-         * suitable length equal to CONFIG_STM32_DACxCHy_DMA_BUFFER_SIZE
-         */
+          /* The caller is responsible for providing buffer with
+           * suitable length equal to CONFIG_STM32_DACxCHy_DMA_BUFFER_SIZE
+           */
 
-        uint32_t len = chan->buffer_len * sizeof(uint16_t);
-        memcpy(chan->dmabuffer, buffer, len);
+          uint32_t len = chan->buffer_len * sizeof(uint16_t);
+
+          memcpy(chan->dmabuffer, buffer, len);
 #ifdef CONFIG_ARCH_DCACHE
-        up_clean_dcache((uintptr_t)chan->dmabuffer,
-                        (uintptr_t)chan->dmabuffer + len);
+          up_clean_dcache((uintptr_t)chan->dmabuffer,
+                          (uintptr_t)chan->dmabuffer + len);
 #endif
+          ret = OK;
+        }
+        break;
+
+      case ANIOC_DAC_DMA_START:
+        {
+          struct dac_dma_start_s *req =
+            (struct dac_dma_start_s *)arg;
+
+          chan->halfint = req->halfint;
+          stm32_dac_dma_start(chan, req->halfint);
+          ret = OK;
+        }
+        break;
+
+      case ANIOC_DAC_DMA_STOP:
+        stm32_dac_dma_stop(chan);
+        chan->halfint = 0;
         ret = OK;
-      }
-      break;
+        break;
 
-    case ANIOC_DAC_DMA_START:
-      {
-        struct dac_dma_start_s *req =
-          (struct dac_dma_start_s *)arg;
+      case ANIOC_DAC_DMA_GET_EVENT:
+        {
+          struct dac_dma_event_s *req =
+            (struct dac_dma_event_s *)arg;
 
-        chan->halfint = req->halfint;
-        stm32_dac_dma_start(chan, req->halfint);
-        ret = OK;
-      }
-      break;
+          ret = nxsem_wait(&chan->dma_halfsem);
+          if (ret == OK)
+            {
+              req->half =
+                chan->dma_half_q[chan->dma_half_q_tail];
+              chan->dma_half_q_tail =
+                (chan->dma_half_q_tail + 1) & 15;
+            }
+        }
+        break;
 
-    case ANIOC_DAC_DMA_STOP:
-      stm32_dac_dma_stop(chan);
-      chan->halfint = 0;
-      ret = OK;
-      break;
+      case ANIOC_DAC_DMAHBUF_WRITE:
+        {
+          struct dac_dma_event_s *req =
+            (struct dac_dma_event_s *)arg;
+          uint32_t half_len = chan->buffer_len / 2;
+          uint16_t *dst = chan->dmabuffer + req->half * half_len;
 
-    case ANIOC_DAC_DMA_GET_EVENT:
-      {
-        struct dac_dma_event_s *req =
-          (struct dac_dma_event_s *)arg;
-
-        ret = nxsem_wait(&chan->dma_halfsem);
-        if (ret == OK)
-          {
-            req->half =
-              chan->dma_half_q[chan->dma_half_q_tail];
-            chan->dma_half_q_tail =
-              (chan->dma_half_q_tail + 1) & 15;
-          }
-      }
-      break;
-
-    case ANIOC_DAC_DMAHBUF_WRITE:
-      {
-        struct dac_dma_event_s *req =
-          (struct dac_dma_event_s *)arg;
-        uint32_t half_len = chan->buffer_len / 2;
-        uint16_t *dst = chan->dmabuffer + req->half * half_len;
-
-        memcpy(dst, req->buffer, half_len * sizeof(uint16_t));
+          memcpy(dst, req->buffer, half_len * sizeof(uint16_t));
 #ifdef CONFIG_ARCH_DCACHE
-        up_clean_dcache((uintptr_t)dst,
-                        (uintptr_t)dst + half_len * sizeof(uint16_t));
+          up_clean_dcache((uintptr_t)dst,
+                          (uintptr_t)dst + half_len * sizeof(uint16_t));
 #endif
-        ret = OK;
-      }
-      break;
+          ret = OK;
+        }
+        break;
 #endif
 
-    case ANIOC_DAC_INFO:
-      {
-        struct dac_info_s *info = (struct dac_info_s *)arg;
+      case ANIOC_DAC_INFO:
+        {
+          struct dac_info_s *info = (struct dac_info_s *)arg;
 
-        info->sample_bits  = 12;
+          info->sample_bits  = 12;
 #ifdef HAVE_DMA
-        info->dma_enabled  = chan->dma_active;
-        info->halfint_enabled = chan->halfint;
-        info->dma_buffer_size  = chan->buffer_len;
-        info->dma_timer_frequency = chan->tfrequency;
+          info->dma_enabled  = chan->dma_active;
+          info->halfint_enabled = chan->halfint;
+          info->dma_buffer_size  = chan->buffer_len;
+          info->dma_timer_frequency = chan->tfrequency;
 #else
-        info->dma_enabled  = false;
-        info->halfint_enabled = 0;
-        info->dma_buffer_size  = 0;
-        info->dma_timer_frequency = 0;
+          info->dma_enabled  = false;
+          info->halfint_enabled = 0;
+          info->dma_buffer_size  = 0;
+          info->dma_timer_frequency = 0;
 #endif
-        ret = OK;
-      }
-      break;
+          ret = OK;
+        }
+        break;
 
-    default:
-      break;
+      default:
+        break;
     }
 
   return ret;
@@ -946,12 +949,22 @@ static int stm32_dac_timinit(struct stm32_chan_s *chan)
   /* Calculate prescaler and reload */
 
   prescaler = (pclk / chan->tfrequency + 65534) / 65535;
-  if (prescaler < 1) prescaler = 1;
-  if (prescaler > 65536) prescaler = 65536;
+  if (prescaler < 1)
+    {
+      prescaler = 1;
+    }
+
+  if (prescaler > 65536)
+    {
+      prescaler = 65536;
+    }
 
   timclk = pclk / prescaler;
   reload = (timclk + chan->tfrequency / 2) / chan->tfrequency - 1;
-  if (reload > 65535) reload = 65535;
+  if (reload > 65535)
+    {
+      reload = 65535;
+    }
 
   stm32_tim_putreg(chan, STM32_GTIM_ARR_OFFSET, (uint16_t)reload);
   stm32_tim_putreg(chan, STM32_GTIM_PSC_OFFSET, (uint16_t)(prescaler - 1));
@@ -984,7 +997,9 @@ static void stm32_dac_timstart(struct stm32_chan_s *chan)
 static void stm32_dac_dma_start(struct stm32_chan_s *chan, bool halfint)
 {
   if (chan->dma_active)
-    return;
+    {
+      return;
+    }
 
   chan->result = -EBUSY;
 
@@ -1012,7 +1027,9 @@ static void stm32_dac_dma_start(struct stm32_chan_s *chan, bool halfint)
 static void stm32_dac_dma_stop(struct stm32_chan_s *chan)
 {
   if (!chan->dma_active)
-    return;
+    {
+      return;
+    }
 
   stm32_tim_modifyreg(chan, STM32_GTIM_CR1_OFFSET, GTIM_CR1_CEN, 0);
   stm32_dac_modify_cr(chan, DAC_CR_TEN(chan->ch) |
@@ -1071,7 +1088,9 @@ static int stm32_dac_chaninit(struct stm32_chan_s *chan)
   /* Configure GPIO pin if needed */
 
   if (chan->pin != 0xffffffffu)
-    stm32_configgpio(chan->pin);
+    {
+      stm32_configgpio(chan->pin);
+    }
 
   /* Disable channel before configuration */
 
@@ -1095,10 +1114,14 @@ static int stm32_dac_chaninit(struct stm32_chan_s *chan)
     {
 #ifdef HAVE_DMA
       if (chan->hasdma)
-        setbits = 0;  /* MODE=000: DMA capable */
+        {
+          setbits = 0;  /* MODE=000: DMA capable */
+        }
       else
 #endif
-        setbits = DAC_MCR_MODE_EXT(chan->ch);  /* MODE=001 */
+        {
+          setbits = DAC_MCR_MODE_EXT(chan->ch);  /* MODE=001 */
+        }
     }
   else
     {
@@ -1122,6 +1145,7 @@ static int stm32_dac_chaninit(struct stm32_chan_s *chan)
       stm32_dac_modify_cr(chan, 0, DAC_CR_TEN(chan->ch));
 
       int ret = stm32_dac_dmainit(chan);
+
       if (ret < 0)
         {
           aerr("ERROR: Failed to allocate DMA channel\n");
@@ -1149,7 +1173,9 @@ static int stm32_dac_chaninit(struct stm32_chan_s *chan)
 static void stm32_dac_blockinit(void)
 {
   if (g_dacblock.init)
-    return;
+    {
+      return;
+    }
 
   irqstate_t flags = enter_critical_section();
 
@@ -1172,10 +1198,15 @@ static void stm32_dac_blockinit(void)
 static void stm32_dac_llops_enable(struct stm32_dac_dev_s *dev, bool enabled)
 {
   struct stm32_chan_s *priv = (struct stm32_chan_s *)dev;
+
   if (enabled)
-    stm32_dac_modify_cr(priv, 0, DAC_CR_EN(priv->ch));
+    {
+      stm32_dac_modify_cr(priv, 0, DAC_CR_EN(priv->ch));
+    }
   else
-    stm32_dac_modify_cr(priv, DAC_CR_EN(priv->ch), 0);
+    {
+      stm32_dac_modify_cr(priv, DAC_CR_EN(priv->ch), 0);
+    }
 }
 
 /****************************************************************************
@@ -1186,6 +1217,7 @@ static void stm32_dac_llops_writedro(struct stm32_dac_dev_s *dev,
                                      uint16_t data)
 {
   struct stm32_chan_s *priv = (struct stm32_chan_s *)dev;
+
   putreg16(data, priv->dro);
 }
 
@@ -1197,6 +1229,7 @@ static void stm32_dac_llops_writedro(struct stm32_dac_dev_s *dev,
 static void stm32_dac_llops_startdma(struct stm32_dac_dev_s *dev)
 {
   struct stm32_chan_s *priv = (struct stm32_chan_s *)dev;
+
   stm32_dac_dma_start(priv, false);
 }
 
@@ -1207,6 +1240,7 @@ static void stm32_dac_llops_startdma(struct stm32_dac_dev_s *dev)
 static void stm32_dac_llops_stopdma(struct stm32_dac_dev_s *dev)
 {
   struct stm32_chan_s *priv = (struct stm32_chan_s *)dev;
+
   stm32_dac_dma_stop(priv);
 }
 #endif
@@ -1218,6 +1252,7 @@ static void stm32_dac_llops_stopdma(struct stm32_dac_dev_s *dev)
 static void stm32_dac_llops_dumpregs(struct stm32_dac_dev_s *dev)
 {
   struct stm32_chan_s *priv = (struct stm32_chan_s *)dev;
+
   stm32_dac_dumpregs(priv);
 }
 
