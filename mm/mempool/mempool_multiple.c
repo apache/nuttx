@@ -79,8 +79,16 @@ mempool_multiple_find(FAR struct mempool_multiple_s *mpool, size_t size)
             }
           else
             {
-              mid = (size - left + mpool->delta - 1u) / mpool->delta;
-              ret = mid < right ? &mpool->pools[mid] : NULL;
+              if (size - left > SIZE_MAX - (mpool->delta - 1u))
+                {
+                  ret = NULL;
+                }
+              else
+                {
+                  mid = (size - left + mpool->delta - 1u) /
+                        mpool->delta;
+                  ret = mid < right ? &mpool->pools[mid] : NULL;
+                }
             }
         }
       else
