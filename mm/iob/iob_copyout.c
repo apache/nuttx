@@ -71,7 +71,17 @@ int iob_copyout(FAR uint8_t *dest, FAR const struct iob_s *iob,
   while ((int)(offset - iob->io_len) >= 0)
     {
       offset -= iob->io_len;
-      iob     = IOB_LINK_GET(iob);
+
+      /* The last buffer of a queued chain links to the next chain in the
+       * queue.  The requested data ends with this chain.
+       */
+
+      if (IOB_FLAG_TEST(iob, IOB_CHAIN_END))
+        {
+          return 0;
+        }
+
+      iob = IOB_LINK_GET(iob);
       if (iob == NULL)
         {
           /* We have no requested data in iob chain */
@@ -103,6 +113,15 @@ int iob_copyout(FAR uint8_t *dest, FAR const struct iob_s *iob,
 
       remaining -= ncopy;
       dest += ncopy;
+
+      /* The last buffer of a queued chain links to the next chain in the
+       * queue.  The requested data ends with this chain.
+       */
+
+      if (IOB_FLAG_TEST(iob, IOB_CHAIN_END))
+        {
+          break;
+        }
 
       /* Skip to the next I/O buffer in the chain */
 
