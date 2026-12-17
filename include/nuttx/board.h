@@ -819,6 +819,53 @@ void board_userled_getall(uint32_t *ledset);
 #endif
 
 /****************************************************************************
+ * Name:  board_userled_effect_sup
+ *
+ * Description:
+ *   This interface may be used by application specific logic to query the
+ *   LED effects supported by the board for a given LED.  Definitions for
+ *   the LED effect capabilities are defined in include/nuttx/leds/userled.h.
+ *
+ *   If CONFIG_ARCH_LEDS is defined, then NuttX will control the on-board
+ *   LEDs.  If CONFIG_ARCH_LEDS is not defined, then this interfaces may be
+ *   available to control the LEDs directly from user board logic or
+ *   indirectly user applications (via the common LED character driver).
+ *
+ * Input Parameters:
+ *   supp - Identifies the LED to query (supp->led) and returns the effect
+ *          capabilities supported by that LED in the remaining fields.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_ARCH_HAVE_LEDS) && defined(CONFIG_USERLED_EFFECTS)
+struct userled_effect_sup_s;
+struct userled_effect_set_s;
+
+void board_userled_effect_sup(FAR struct userled_effect_sup_s *supp);
+
+/****************************************************************************
+ * Name:  board_userled_effect_set
+ *
+ * Description:
+ *   This interface may be used by application specific logic to set a LED
+ *   effect on the board.  Definitions for the LED effect parameters are
+ *   provided in include/nuttx/leds/userled.h.
+ *
+ * Input Parameters:
+ *   effect - Identifies the LED and the effect parameters to apply.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int board_userled_effect_set(FAR const struct userled_effect_set_s *effect);
+#endif
+
+/****************************************************************************
  * Name: board_button_initialize
  *
  * Description:
