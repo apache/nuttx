@@ -116,8 +116,6 @@ void arm_boot(void)
   qemu_userspace();
 #endif
 
-  arm_finish_busy_wait();
-
   nx_start();
 }
 

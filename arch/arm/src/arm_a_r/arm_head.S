@@ -32,6 +32,11 @@
 #include "sctlr.h"
 #include "arm_internal.h"
 
+#ifdef CONFIG_ARM_BUSY_WAIT
+#  include "mpcore.h"
+#  include "gic.h"
+#endif
+
 #ifdef CONFIG_ARCH_HAVE_MMU
 #  include "mmu.h"
 #  include "chip.h"
@@ -258,16 +263,24 @@ __start:
 	beq		__cpu0_start
 
 #ifdef CONFIG_ARM_BUSY_WAIT
-	ldr		r2, =CONFIG_ARM_BUSY_WAIT_FLAG_ADDR
+
+	/* Wait until the boot SGI is pending on this CPU; the pending state is
+	 * kept per CPU, so a release signalled earlier is still observed here.
+	 */
+
+	cpsid		if
+	ldr		r2, =(CHIP_MPCORE_VBASE + MPCORE_ICD_OFFSET)
 1:
-	ldr		r1, [r2, #0]
-	cmp		r1, #0
+	ldr		r1, [r2, #0x200]
+	tst		r1, #(1 << GIC_CPU_CALL)
 	beq		1b
+
+	mov		r1, #0xff
+	strb		r1, [r2, #(0xf10 + GIC_CPU_CALL)]
 #else
 	wfe
 #endif
 
-	cpsid		if			/* Disable IRQs and FIQs */
 	mov		fp, #0			/* Clear frame pointer */
 	ldr		r1, =cpu1_start
 	ldr		r1, [r1]
@@ -936,15 +949,6 @@ __cpu0_start:
 	 */
 
 	bl		arm_boot
-
-	/* finish busy wait */
-
-#ifdef CONFIG_ARM_BUSY_WAIT
-	ldr		r0, =CONFIG_ARM_BUSY_WAIT_FLAG_ADDR
-	mov		r1, #1
-	str		r1, [r0]
-	dsb		sy
-#endif
 
 	/* Finally branch to the OS entry point */
 
