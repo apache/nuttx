@@ -190,6 +190,20 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 
   heapbase = MM_ALIGN_UP((uintptr_t)heapstart + 2 * MM_SIZEOF_ALLOCNODE) -
              2 * MM_SIZEOF_ALLOCNODE;
+
+  /* A region that cannot hold the aligned base and the two guard nodes has
+   * no usable space: subtracting the adjustment below would wrap heapsize
+   * and the free node would cover the whole address space.
+   */
+
+  if (heapsize <= heapbase - (uintptr_t)heapstart +
+                 2 * MM_SIZEOF_ALLOCNODE)
+    {
+      kasan_bypass(bypass);
+      mm_unlock(heap);
+      return;
+    }
+
   heapsize = MM_ALIGN_DOWN(heapsize - (heapbase - (uintptr_t)heapstart));
 
   /* Register KASan for access rights check. We need to register after
