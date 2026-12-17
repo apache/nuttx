@@ -62,6 +62,10 @@ Because the framework counts consumers, a driver should hold a rail for
 exactly as long as it needs it, and should not assume that disabling it turns
 anything off.
 
+The calls on a rail hold its lock while they call the driver, which may wait
+on a bus.  The lock is a mutex, so call them from a task, not from an
+interrupt handler or the idle task, unless the driver sets ``lock_spin``.
+
 Writing a regulator driver
 ==========================
 
@@ -80,6 +84,9 @@ it behaves at start up:
    ``boot_on``      The rail is expected to be on already at start up
    ``always_on``    The rail must never be switched off
    ``apply_uv``     Apply a voltage during initialisation
+   ``lock_spin``    Lock the rail with a spinlock instead of a mutex, so
+                    that it can be used in interrupt context.  The driver
+                    operations must not sleep then.
    ================ ========================================================
 
 The remaining members describe the hardware to the generic helpers: the
@@ -157,8 +164,8 @@ set.
 The voltage and the enabled state are read back from the hardware rather than
 recalled, so a rail the boot loader set and nothing has touched since reads as
 it actually is.  For a regulator on a bus that means a transfer per rail per
-read, which is why the entry takes the list mutex rather than the framework's
-own lock: that one also disables interrupts, and a bus transfer waits.
+read, which is why the entry takes the list mutex rather than the list
+spinlock: a spinlock cannot be held while a bus transfer waits.
 
 The entry is read only.  What voltage a rail may be is knowledge its consumers
 hold, and arranging the order between them is what the framework is for, so
