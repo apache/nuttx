@@ -866,6 +866,14 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
 
   DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
+  /* Reject an extension that would wrap the region end. */
+
+  if (size > SIZE_MAX - (uintptr_t)heap->mm_heapend[region])
+    {
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
+      return;
+    }
+
   /* Save the new size */
 
   heap->mm_heapend[region] += size;
