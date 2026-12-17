@@ -95,7 +95,7 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
     {
       /* Discard all unsent data in the write queue */
 
-      iob_destroy_queue(&conn->write_q);
+      iob_free_queue(&conn->write_q);
       pkt_sendbuffer_notify(conn);
       return flags;
     }

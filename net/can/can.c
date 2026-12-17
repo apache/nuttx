@@ -814,7 +814,7 @@ void can_conn_uninit(FAR struct can_conn_s *conn)
 #ifdef CONFIG_NET_CAN_WRITE_BUFFERS
   /* Free the write queue */
 
-  iob_destroy_queue(&conn->write_q);
+  iob_free_queue(&conn->write_q);
 
 #   if CONFIG_NET_SEND_BUFSIZE > 0
   /* Notify the send buffer available */
@@ -834,7 +834,7 @@ void can_conn_uninit(FAR struct can_conn_s *conn)
 
   /* Free the readahead queue */
 
-  iob_destroy_queue(&conn->readahead);
+  iob_free_queue(&conn->readahead);
 
   can_conn_list_unlock();
 }

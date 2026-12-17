@@ -13,7 +13,7 @@ NuttX-10.2.0
 * [#4594](https://github.com/apache/nuttx/pull/4594) libc/string: add lib_strchrnul
 * [#3672](https://github.com/apache/nuttx/pull/3672) include/spawn.h: Add POSIX_SPAWN_SETSID definition
 * [#4265](https://github.com/apache/nuttx/pull/4265) libc: Support message catalog function
-* [#3102](https://github.com/apache/nuttx/pull/3102) mm/iob: add iob_destroy_queue() interface
+* [#3102](https://github.com/apache/nuttx/pull/3102) mm/iob: add iob_free_queue() interface
 * [#3893](https://github.com/apache/nuttx/pull/3893) libs/libc/netdb: add dns clear interface
 * [#3959](https://github.com/apache/nuttx/pull/3959) libc/time: Implement timegm function
 * [#3963](https://github.com/apache/nuttx/pull/3963) libc/sched: Implement nice API
