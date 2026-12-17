@@ -24,13 +24,22 @@ Enable the file system in your configuration::
 
   CONFIG_FS_LWEXT4=y
 
-The lwext4 sources are fetched automatically at build time when they are not
-already present (``git clone`` for the Make build, ``FetchContent`` for the
-CMake build), so no manual setup is required. To manage the sources by hand
-instead::
+The lwext4 sources are an optional external dependency. Both Make and CMake
+fetch public revision ``58bcf89a121b72d4fb66334f1693d3b30e4cb9c5`` and apply
+the patches in ``fs/lwext4/patches``. These patches adapt NuttX access flags,
+correct the mkfs free-block count, and pass context to the lock callbacks.
+The host needs a download tool, tar, and patch. Read `Licensing`_ before
+enabling this file system.
+
+To prepare the same sources by hand::
 
   cd nuttx/fs/lwext4
   git clone https://github.com/gkostka/lwext4.git
+  git -C lwext4 checkout 58bcf89a121b72d4fb66334f1693d3b30e4cb9c5
+  for p in patches/*.patch; do patch -p1 -d lwext4 < "$p"; done
+
+A pre-existing git checkout is used as supplied; prepare its revision and
+patches before building.
 
 Configuration options
 =====================
@@ -46,7 +55,9 @@ All options live in ``fs/lwext4/Kconfig``:
 
 ``CONFIG_LWEXT4_ENABLE_JOURNAL``
   Enable the JBD2 journal for data consistency (default ``y``). Disabling it
-  improves performance at the cost of crash safety.
+  disables recovery and journal startup. With the current adapter, use
+  this option for ext3/ext4 images that have a journal. A writable ext2
+  image without a journal returns ``ENOTSUP`` when this option is enabled.
 
 ``CONFIG_LWEXT4_MAX_MOUNTPOINTS``
   Maximum number of ext4 file systems mounted simultaneously (default 4).
@@ -100,8 +111,9 @@ The ``data`` argument of ``mount()`` accepts a comma-separated option string:
   Mount the file system read-only.
 
 ``autoformat``
-  If the initial mount fails because the on-device data is invalid or damaged,
-  format the device as ext4 and retry the mount.
+  If the initial library mount fails, format the device as ext4 and retry
+  the mount. This destroys the existing contents; the adapter does not
+  restrict formatting to a particular mount error.
 
 ``forceformat``
   Always format the device as ext4 before mounting.
@@ -205,10 +217,10 @@ Comparison with other file systems
 ==================================
 
 ============= ============ ========= ==========
-Feature       ext4         FAT       LittleFS
+Feature       lwext4       FAT       LittleFS
 ============= ============ ========= ==========
 Journaling    yes          no        yes
-Permissions   full         basic     none
+Permissions   limited      basic     none
 Large files   yes (>2 GiB) up to 4 GiB limited
 ============= ============ ========= ==========
 
@@ -217,12 +229,47 @@ Limitations
 
 - Some advanced ext4 features are not supported.
 - Performance is generally lower than a native Linux ext4 implementation.
+- File creation does not apply the caller's requested mode. For example,
+  a request for mode ``0600`` creates a file with mode ``0666`` when the
+  process umask is zero.
+- ``O_EXCL`` does not reject an existing file.
+- ``O_APPEND`` sets the initial file position but does not force each
+  later write to the end after a seek.
+- Writable ext2 images require ``CONFIG_LWEXT4_ENABLE_JOURNAL=n``.
 
-License
-=======
+Validation
+==========
 
-The lwext4 library is distributed under the MIT license. The NuttX
-integration code (``lwext4_vfs.c``) is licensed under Apache 2.0.
+The initial sim validation used 64 MiB ext2/ext3/ext4 images created by
+e2fsprogs 1.46.5 with 1 KiB blocks and the ``64bit`` and ``metadata_csum``
+features disabled. Basic read/write, directory, symbolic-link, truncate,
+sync, descriptor duplication, read-only remount, and persistence checks
+passed for ext3/ext4 with journaling enabled and for all three image types
+with journaling disabled. Offline ``e2fsck -fn`` returned zero after clean
+unmounts. The mode and open-flag limitations above were confirmed separately.
+
+This validation does not cover physical hardware, power loss, concurrent
+operations, files over 2 GiB, xattr APIs, formatting options, or other
+on-disk feature profiles. Journal recovery after a crash is not qualified
+by a successful clean mount or by ``fsync()`` alone.
+
+Licensing
+=========
+
+The NuttX integration is licensed under Apache-2.0. The external lwext4
+library has mixed licensing: most code is BSD-3-Clause, while
+``src/ext4_extent.c`` and ``src/ext4_xattr.c`` are GPL-2.0-or-later. It is
+not an MIT-licensed library. The bundled patches modify BSD-3-Clause files;
+their upstream notices are retained in ``fs/lwext4/patches/LICENSE``.
+
+The external library is not included in the NuttX source distribution.
+ASF policy permits certain optional external dependencies but prohibits
+distributing Category X components in ASF source or binary releases. See
+https://www.apache.org/legal/resolved.html#optional. Do not include the
+downloaded library or a binary containing its GPL components in an ASF
+release. Users enabling this optional dependency must consider the license
+obligations of the resulting combined firmware. This integration does not
+relicense the external library or assert approval of a distribution model.
 
 References
 ==========

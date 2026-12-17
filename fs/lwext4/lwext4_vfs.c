@@ -1,6 +1,8 @@
 /****************************************************************************
  * fs/lwext4/lwext4_vfs.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -268,6 +270,7 @@ static void lwext4_lock(FAR const struct ext4_lock *lock)
 {
   FAR struct lwext4_mountpt_s *fs =
     container_of(lock, struct lwext4_mountpt_s, oslock);
+
   nxrmutex_lock(&fs->lock);
 }
 
@@ -275,6 +278,7 @@ static void lwext4_unlock(FAR const struct ext4_lock *lock)
 {
   FAR struct lwext4_mountpt_s *fs =
     container_of(lock, struct lwext4_mountpt_s, oslock);
+
   nxrmutex_unlock(&fs->lock);
 }
 
@@ -566,7 +570,8 @@ static int lwext4_bdev_bwrite(FAR struct ext4_blockdev *bdev,
   ret = drv->u.i_bops->write(drv, buf, blk_id, blk_cnt);
   if (ret < 0)
     {
-      ferr("Block write failed: sector=%llu count=%" PRIu32 " ret=%zd\n",
+      ferr("Block write failed: sector=%" PRIu64 " count=%" PRIu32
+           " ret=%zd\n",
            blk_id, blk_cnt, ret);
       return -ret;
     }
@@ -690,6 +695,7 @@ static int lwext4_open(FAR struct file *filep, FAR const char *relpath,
           /* Relative to the directory containing the symlink */
 
           FAR char *slash = strrchr(tmppath, '/');
+
           if (slash != NULL)
             {
               *(slash + 1) = '\0';
@@ -906,6 +912,7 @@ static int lwext4_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           if (ret >= 0)
             {
               size_t len = strlen(path);
+
               if (path[len - 1] != '/')
                 {
                   path[len++] = '/';
@@ -1121,6 +1128,7 @@ static int lwext4_opendir(FAR struct inode *mountpt,
     }
 
   FAR char *tmppath = lib_get_tempbuffer(PATH_MAX);
+
   if (tmppath == NULL)
     {
       return -ENOMEM;
@@ -1293,8 +1301,8 @@ static int lwext4_bind(FAR struct inode *driver, FAR const void *data,
       goto errout_with_open;
     }
 
-  finfo("Block device: sector_size=%u nsectors=%llu\n",
-        geo.geo_sectorsize, geo.geo_nsectors);
+  finfo("Block device: sector_size=%u nsectors=%" PRIu64 "\n",
+        geo.geo_sectorsize, (uint64_t)geo.geo_nsectors);
 
   /* Allocate mount point structure with physical block buffer */
 
@@ -1434,7 +1442,9 @@ static int lwext4_bind(FAR struct inode *driver, FAR const void *data,
   *handle = fs;
   return OK;
 
+#ifdef CONFIG_LWEXT4_ENABLE_JOURNAL
 errout_with_mount:
+#endif
   cleanupret = -ext4_umount(fs->mount_name);
   if (cleanupret < 0)
     {
@@ -1802,6 +1812,7 @@ static int lwext4_stat(FAR struct inode *mountpt,
            */
 
           FAR char *slash = strrchr(path, '/');
+
           if (slash != NULL)
             {
               *(slash + 1) = '\0';
