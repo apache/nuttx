@@ -38,7 +38,9 @@ USER_BINFILE += $(call CONVERT_PATH,$(TOPDIR)$(DELIM)nuttx_user.bin)
 
 USER_LDFLAGS = --undefined=$(ENTRYPT) --entry=$(ENTRYPT) -T $(addsuffix .tmp,$(USER_LDSCRIPT))
 USER_LDLIBS = $(patsubst lib%,-l%,$(basename $(notdir $(USERLIBS))))
-USER_LIBGCC = "${shell "$(CC)" $(ARCHCPUFLAGS) -print-libgcc-file-name}"
+
+USER_LDLIBS += "${shell "$(CC)" $(ARCHCPUFLAGS) -print-libgcc-file-name}"
+USER_LDLIBS += "${shell "$(CC)" $(ARCHCPUFLAGS) -print-file-name=libm.a}"
 
 # Source files
 
@@ -60,7 +62,7 @@ $(addsuffix .tmp,$(USER_LDSCRIPT)): $(USER_LDSCRIPT)
 # Create the nuttx_user file containing all of the user-mode code
 
 nuttx_user: $(OBJS) $(addsuffix .tmp,$(USER_LDSCRIPT))
-	$(Q) $(LD) -o $@ $(USER_LDFLAGS) $(USER_LIBPATHS) $(OBJS) --start-group $(USER_LDLIBS) $(USER_LIBGCC) --end-group
+	$(Q) $(LD) -o $@ $(USER_LDFLAGS) $(USER_LIBPATHS) $(OBJS) --start-group $(USER_LDLIBS) --end-group
 
 $(TOPDIR)$(DELIM)nuttx_user: nuttx_user
 	@echo "LD: nuttx_user"
