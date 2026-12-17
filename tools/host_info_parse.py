@@ -87,7 +87,9 @@ def parse_information_from_header(file_path):
                     line = line.rstrip(",")
                     if line.startswith('"') and line.endswith('"'):
                         line = line[1:-1]
-                        line = bytes(line, "utf-8").decode("unicode_escape")
+                        line = line.encode("ascii", "backslashreplace").decode(
+                            "unicode_escape"
+                        )
                     items.append(line)
                 processed_values.append(tuple(items))
             else:
