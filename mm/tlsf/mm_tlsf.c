@@ -883,6 +883,15 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
       return;
     }
 
+  /* Reject a region that would wrap the region end or the total heap size. */
+
+  if (heapsize > SIZE_MAX - (uintptr_t)heapstart ||
+      heapsize > SIZE_MAX - heap->mm_heapsize)
+    {
+      mm_unlock(heap);
+      return;
+    }
+
   minfo("Region %d: base=%p size=%zu\n", idx + 1, heapstart, heapsize);
 
   /* Add the size of this region to the total size of the heap */
