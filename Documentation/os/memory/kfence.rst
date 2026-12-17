@@ -153,18 +153,47 @@ On a fresh simulator run the following commands.
 
 .. code-block:: text
 
-   nsh> kfence all
+   nsh> kfence version
+   nsh> kfence help
+   nsh> kfence all json
+   nsh> echo $?
+   nsh> kfence all quick repeat json
    nsh> echo $?
    nsh> ostest
    nsh> echo $?
 
-Expect ``mode=full pass=24/24 verdict=PASS``.  Inspect the separate
+The hash36 test command reports its build and lists the available
+commands (42 with the full test configuration).  Expect
+``mode=full round=1/1 pass=36/36 verdict=PASS``.  Inspect the separate
 ``leak-bench`` INFO line and its return code.  It contributes no point
 to that total.  Check the OS test independently.  The suite restores
 the scan log setting but changes counters and heap history.  Restart
 before measuring latency.  For a shorter run use ``kfence all quick``
 on a fresh image.  Its six checks cover legal operations, injection,
-the growth demo, calibration, allocation retry and report fields.
+the growth demo, calibration, allocation retry and report offsets.
+
+``repeat`` defaults to three rounds in the same boot.  Check each
+``KFENCE ALL JSON`` line for the correct mode, count, item return
+codes and verdict.  For the quick run expect six successes per
+round and ``pass_rounds=3/3``.  On failure, follow the ``RERUN`` hints
+and keep the original log.  A passing rerun can hide an ordering
+dependency.  ``fields`` checks the reported object, size, task and
+stack, including cases where detection follows the write.
+
+``leak-holdout`` illustrates limits outside the calibration set.
+The capped cache and ownership transfer can both trigger warnings.
+A single retained object without growth can go unreported.  The
+test passes when it reproduces these two false alarms and one miss.
+``leak-trend`` exports scores for inspection.  Objects over the size
+limit remain excluded even if ``leak-big`` reports a hint.
+
+``diag`` combines detector counters with a heap summary from
+``mallinfo()``.  ``bench`` times two throughput workloads.  Run
+``perf median`` on separate, otherwise matched builds for the off,
+full and sampled tiers.  Keep the test command enabled in the off
+tier.  Check for drops before comparing the three-round medians.
+``leak-scanbench`` compares summary and verbose output including
+console costs.  These timings depend on the simulator host.
 
 Checking pressure and sampling
 ------------------------------
@@ -412,7 +441,8 @@ size, observation epoch, tracking sequence and allocation site.  A
 failed check or an unavailable trace yields ``-``.  The representative
 describes the current snapshot even for a deferred warning.
 
-The scan keeps up to 128 groups.  It admits groups still present
+``CONFIG_MM_KFENCE_LEAK_GROUPS_MAX`` selects the group capacity
+from 8 to 128 (default 128).  The scan admits groups still present
 from the previous scan before filling free slots with new groups.
 This preserves their growth baselines even if the order of objects
 changes.  ``eligible_objects`` counts live records in the observation
