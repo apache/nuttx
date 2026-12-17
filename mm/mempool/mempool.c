@@ -1051,7 +1051,13 @@ int mempool_deinit(FAR struct mempool_s *pool)
 
   if (pool->nalloc == 0u)
     {
-      if (pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
+      /* The initial blocks are only queued when mempool_init() allocated
+       * them; a caller-provided initialbase is not part of equeue, so the
+       * queued chunks are all expansions of expandsize blocks.
+       */
+
+      if (pool->initialbase == NULL &&
+          pool->initialsize >= blocksize + MEMPOOL_HEADER_SIZE)
         {
           count = (pool->initialsize - MEMPOOL_HEADER_SIZE) / blocksize;
         }
