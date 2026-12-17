@@ -1414,7 +1414,7 @@ static struct stm32_pwmchan_s g_pwm15channels[] =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM15_CH1NPOL,
       .idle    = CONFIG_STM32_TIM15_CH1NIDLE,
-      .pincfg  = PWM_TIM15_CH2CFG,
+      .pincfg  = PWM_TIM15_CH1NCFG,
     }
 #endif
   },
@@ -1423,7 +1423,7 @@ static struct stm32_pwmchan_s g_pwm15channels[] =
   {
     .channel = 2,
     .mode    = CONFIG_STM32_TIM15_CH2MODE,
-#ifdef CONFIG_STM32_TIM12_CH2OUT
+#ifdef CONFIG_STM32_TIM15_CH2OUT
     .out1    =
     {
       .in_use  = 1,
@@ -1496,7 +1496,7 @@ static struct stm32_pwmchan_s g_pwm16channels[] =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM16_CH1NPOL,
       .idle    = CONFIG_STM32_TIM16_CH1NIDLE,
-      .pincfg  = PWM_TIM16_CH2CFG,
+      .pincfg  = PWM_TIM16_CH1NCFG,
     }
 #endif
   },
@@ -1562,7 +1562,7 @@ static struct stm32_pwmchan_s g_pwm17channels[] =
       .in_use  = 1,
       .pol     = CONFIG_STM32_TIM17_CH1NPOL,
       .idle    = CONFIG_STM32_TIM17_CH1NIDLE,
-      .pincfg  = PWM_TIM17_CH2CFG,
+      .pincfg  = PWM_TIM17_CH1NCFG,
     }
 #endif
   },

@@ -3782,6 +3782,22 @@ config STM32_TIM16_CH1IDLE
 	---help---
 		TIM16 Channel 1 output IDLE
 
+config STM32_TIM16_CH1NPOL
+	int "TIM16 Channel 1 Complementary Output polarity"
+	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1NOUT
+	default 0
+	range 0 1
+	---help---
+		TIM16 Channel 1 Complementary Output polarity
+
+config STM32_TIM16_CH1NIDLE
+	int "TIM16 Channel 1 Complementary Output IDLE"
+	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM16_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM16_CH1NOUT
+	default 0
+	range 0 1
+	---help---
+		TIM16 Channel 1 Complementary Output IDLE
+
 config STM32_TIM17_CH1POL
 	int "TIM17 Channel 1 Output polarity"
 	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1OUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1OUT
@@ -3797,6 +3813,22 @@ config STM32_TIM17_CH1IDLE
 	range 0 1
 	---help---
 		TIM17 Channel 1 output IDLE
+
+config STM32_TIM17_CH1NPOL
+	int "TIM17 Channel 1 Complementary Output polarity"
+	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1NOUT
+	default 0
+	range 0 1
+	---help---
+		TIM17 Channel 1 Complementary Output polarity
+
+config STM32_TIM17_CH1NIDLE
+	int "TIM17 Channel 1 Complementary Output IDLE"
+	depends on STM32_HAVE_IP_TIMERS && STM32_TIM && STM32_TIM17_CH1NOUT || (ARCH_CHIP_STM32H7 || STM32_COMMON_L4_H5_L5_U5) && STM32_TIM17_CH1NOUT
+	default 0
+	range 0 1
+	---help---
+		TIM17 Channel 1 Complementary Output IDLE
 
 config STM32_QENCODER_DISABLE_EXTEND16BTIMERS
 	bool "Disable QEncoder timers extension from 16-bit to 32-bit"
