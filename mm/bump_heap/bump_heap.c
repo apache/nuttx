@@ -254,6 +254,16 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *start, size_t size)
 
   heap->regions[idx].start = start;
   heap->regions[idx].end   = (FAR char *)start + size;
+
+  /* If the previous regions were already exhausted, heap->region names
+   * this new region; start allocating at its base.
+   */
+
+  if (idx == heap->region)
+    {
+      heap->next = start;
+    }
+
   heap->nregions = idx + 1;
 #else
   heap->regions[0].start = start;
