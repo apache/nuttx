@@ -49,6 +49,17 @@ FAR void *gran_alloc(GRAN_HANDLE handle, size_t size)
   uintptr_t retp;
 
   DEBUGASSERT(gran);
+
+  /* NGRANULE() adds the granule mask before the shift; a size within a mask
+   * of SIZE_MAX wraps and yields a small count for a request that cannot be
+   * satisfied.
+   */
+
+  if (size > SIZE_MAX - GRANMASK(gran))
+    {
+      return NULL;
+    }
+
   ngran = NGRANULE(gran, size);
   if (!ngran || ngran > gran->ngranules)
     {
@@ -92,6 +103,17 @@ FAR void *gran_alloc_align(GRAN_HANDLE handle, size_t size, size_t align)
   int ret;
 
   DEBUGASSERT(gran);
+
+  /* NGRANULE() adds the granule mask before the shift; a size or alignment
+   * within a mask of SIZE_MAX wraps and yields a small count for a request
+   * that cannot be satisfied.
+   */
+
+  if (size > SIZE_MAX - GRANMASK(gran) ||
+      (align != 0 && align > SIZE_MAX - GRANMASK(gran)))
+    {
+      return NULL;
+    }
 
   /* As in mm_memalign(): a power of two, or zero for no alignment */
 
