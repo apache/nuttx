@@ -1539,16 +1539,6 @@ static int rptun_do_start(FAR struct remoteproc *rproc)
                   rptunerr("rptun reset_ipc register failed\n");
                 }
 
-#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
-              /* Secure and non-secure worlds share the CPU: pausing would
-               * stall the non-secure side too.  Marking PAUSE as handled
-               * drops it both ways.  Must follow the register above, which
-               * starts the shadow clean.
-               */
-
-              priv->reset.shadow = RESET_IPC_PAUSE;
-#endif
-
               /* Register callback to mbox for receiving remote message */
 
               RPTUN_REGISTER_CALLBACK(priv->dev, rptun_callback, priv);
