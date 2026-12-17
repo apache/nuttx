@@ -153,9 +153,16 @@ static FAR void *mempool_memalign(FAR void *arg, size_t alignment,
   DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
   for (i = 0; i < CONFIG_MM_REGIONS; i++)
     {
-      ret = (void *)ALIGN_UP((uintptr_t)(char *)heap->mm_heapnext[i],
-                              alignment);
-      if (ret + size <= (char *)heap->mm_heapend[i])
+      FAR char *end = (FAR char *)heap->mm_heapend[i];
+
+      ret = (FAR char *)ALIGN_UP((uintptr_t)heap->mm_heapnext[i],
+                                 alignment);
+
+      /* Check the remaining space without adding ret and size, which can
+       * wrap when size is close to SIZE_MAX.
+       */
+
+      if (ret != NULL && ret <= end && size <= (size_t)(end - ret))
         {
           heap->mm_heapnext[i] = ret + size;
           heap->mm_curused += size;
