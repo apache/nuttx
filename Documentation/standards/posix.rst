@@ -90,9 +90,10 @@ POSIX.1 Option Requirements:
 | `_POSIX2_SW_DEV`_                               | Yes [#fn5]_ |                                  |
 +-------------------------------------------------+-------------+----------------------------------+
 
-.. [#fn3] NuttX provides dummy implementations for ``_POSIX_MEMLOCK`` and
-          ``_POSIX_MEMLOCK_RANGE`` which is sufficient for devices without MMU,
-          but doesn't meet the requirement for devices with MMU.
+.. [#fn3] ``mlock()`` and ``mlockall()`` check their arguments and
+          ``RLIMIT_MEMLOCK``, but do not lock pages.  This is sufficient for
+          devices without MMU, but does not meet the requirement for devices
+          with MMU.
 .. [#fn4] Deprecated in new revisions of POSIX. Merged into other base options.
 .. [#fn5] Required only for the development platform.
           For PSE54 this requirement is also for execution platform which is

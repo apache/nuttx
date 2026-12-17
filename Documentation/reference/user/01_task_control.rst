@@ -36,6 +36,9 @@ loader and NXFLAT documentation.
 **Resource Limits**. A task keeps its resource limits, and the tasks that
 it creates get the same limits. NuttX enforces two of them:
 
+- ``RLIMIT_MEMLOCK``: ``mlock()`` and ``mlockall()`` fail with ``EPERM``
+  when the soft limit is 0 and the effective user ID is not 0. The
+  default is 8 MiB, as on Linux.
 - ``RLIMIT_NOFILE``: a new file descriptor must be below the soft limit.
   The default and the largest value is ``OPEN_MAX``.
 - ``RLIMIT_STACK``: when the soft limit is set, it is the default stack
@@ -1001,8 +1004,8 @@ Functions
     to ``EINVAL``: ``rlp`` is ``NULL`` or ``resource`` is not valid.
 
   **POSIX Compatibility:** Comparable to the POSIX interface of the same
-  name. Only ``RLIMIT_NOFILE`` and ``RLIMIT_STACK`` are limits of the
-  task.
+  name. Only ``RLIMIT_MEMLOCK``, ``RLIMIT_NOFILE`` and ``RLIMIT_STACK``
+  are limits of the task.
 
 .. c:function:: int setrlimit(int resource, FAR const struct rlimit *rlp)
 
@@ -1010,7 +1013,8 @@ Functions
   resource of the calling task. The tasks that it creates later get the
   same limits.
 
-  :param resource: ``RLIMIT_NOFILE`` or ``RLIMIT_STACK``.
+  :param resource: ``RLIMIT_MEMLOCK``, ``RLIMIT_NOFILE`` or
+    ``RLIMIT_STACK``.
   :param rlp: The new limits.
   :return: 0 on success. On failure, -1 is returned and ``errno`` is set:
 
