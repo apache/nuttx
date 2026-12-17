@@ -437,8 +437,19 @@ static inline_function void mempool_try_init(FAR struct mempool_s *pool)
 int mempool_init(FAR struct mempool_s *pool)
 {
   static mutex_t g_mempool_init_lock = NXMUTEX_INITIALIZER;
-  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+  size_t blocksize;
   int ret = OK;
+
+  /* A zero block size would make the initial block count calculation
+   * divide by zero.
+   */
+
+  if (pool->blocksize == 0)
+    {
+      return -EINVAL;
+    }
+
+  blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
 
   if (!pool->init)
     {
