@@ -590,8 +590,27 @@ FAR void *mempool_multiple_realloc(FAR struct mempool_multiple_s *mpool,
               blk = mempool_multiple_alloc(mpool, size);
               if (blk != NULL && oldblk != NULL)
                 {
-                  size = MIN(size, dict->pool->blocksize);
-                  memcpy(blk, oldblk, size);
+                  size_t blocksize = MEMPOOL_REALBLOCKSIZE(
+                                       dict->pool->blocksize);
+                  size_t offset;
+
+                  /* A block returned by mempool_multiple_memalign() starts
+                   * inside its pool block.  Copy only the rest of that
+                   * block so the read stays inside the allocation.
+                   */
+
+                  offset = (size_t)((FAR char *)kasan_clear_tag(oldblk) -
+                           ((FAR char *)kasan_clear_tag(dict->addr) +
+                            mpool->minpoolsize)) % blocksize;
+#ifdef CONFIG_MM_RECORD
+                  offset -= MEMPOOL_RECORD_SIZE;
+#endif
+                  if (offset < dict->pool->blocksize)
+                    {
+                      size = MIN(size, dict->pool->blocksize - offset);
+                      memcpy(blk, oldblk, size);
+                    }
+
                   mempool_multiple_free(mpool, oldblk);
                 }
             }
