@@ -1848,6 +1848,17 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
       size = 1;
     }
 
+#ifdef CONFIG_MM_RECORD
+  /* The record header is allocated on top of the user size; reject a size
+   * whose addition would wrap.
+   */
+
+  if (size > SIZE_MAX - sizeof(struct memdump_record_s))
+    {
+      return NULL;
+    }
+#endif
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
   if (heap->mm_mpool)
     {
@@ -1975,6 +1986,17 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
       return NULL;
     }
 
+#ifdef CONFIG_MM_RECORD
+  /* The record header is allocated on top of the user size; reject a size
+   * whose addition would wrap.
+   */
+
+  if (size > SIZE_MAX - sizeof(struct memdump_record_s))
+    {
+      return NULL;
+    }
+#endif
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
   if (heap->mm_mpool)
     {
@@ -2099,6 +2121,17 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
     {
       size = 1;
     }
+
+#ifdef CONFIG_MM_RECORD
+  /* The record header is allocated on top of the user size; reject a size
+   * whose addition would wrap.
+   */
+
+  if (size > SIZE_MAX - sizeof(struct memdump_record_s))
+    {
+      return NULL;
+    }
+#endif
 
 #ifdef CONFIG_MM_HEAP_MEMPOOL
   if (heap->mm_mpool)
