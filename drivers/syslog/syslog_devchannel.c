@@ -51,12 +51,12 @@
  * Name: syslog_dev_channel
  *
  * Description:
- *   Configure to use the character device at CONFIG_SYSLOG_DEVPATH as the
- *   SYSLOG channel.
+ *   Configure to use the character device at CONFIG_SYSLOG_CHAR_DEVPATH as
+ *   the SYSLOG channel.
  *
  *   This tiny function is simply a wrapper around syslog_dev_initialize()
  *   and syslog_channel_register().  It calls syslog_dev_initialize() to
- *   configure the character device at CONFIG_SYSLOG_DEVPATH then calls
+ *   configure the character device at CONFIG_SYSLOG_CHAR_DEVPATH then calls
  *   syslog_channel_register() to use that device as the SYSLOG output
  *   channel.
  *
@@ -77,7 +77,7 @@ FAR syslog_channel_t *syslog_dev_channel(void)
 
   /* Initialize the character driver interface */
 
-  dev_channel = syslog_dev_initialize(CONFIG_SYSLOG_DEVPATH,
+  dev_channel = syslog_dev_initialize(CONFIG_SYSLOG_CHAR_DEVPATH,
                                       OPEN_FLAGS, OPEN_MODE);
   if (dev_channel == NULL)
     {

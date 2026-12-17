@@ -1108,7 +1108,7 @@ void ramlog_syslog_register(void)
 {
   /* Register the syslog character driver */
 
-  register_driver(CONFIG_SYSLOG_DEVPATH, &g_ramlogfops, 0600, &g_sysdev);
+  register_driver(CONFIG_RAMLOG_DEVPATH, &g_ramlogfops, 0600, &g_sysdev);
 }
 #endif
 
