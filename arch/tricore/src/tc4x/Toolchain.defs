@@ -25,6 +25,8 @@ ifeq ($(CONFIG_ARCH_CHIP_TC4DX),y)
     ARCHCPUFLAGS += --misrac-version=2004 --user-mode=hypervisor
     ARCHCPUFLAGS += --default-near-size=0
     LDFLAGS      += -Ctc4dx
+  else ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+    ARCHCPUFLAGS += -march=tc18 -mcpu=tc4xx
   else
     ARCHCPUFLAGS += -mcpu=tc4DAx
     ARCHCPUFLAGS += -mtc18
@@ -34,6 +36,8 @@ else ifeq ($(CONFIG_ARCH_CHIP_TC48X),y)
     ARCHCPUFLAGS += --misrac-version=2004 --user-mode=hypervisor
     ARCHCPUFLAGS += --default-near-size=0
     LDFLAGS      += -Ctc48x
+  else ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+    ARCHCPUFLAGS += -march=tc18 -mcpu=tc4xx
   else
     ARCHCPUFLAGS += -mcpu=tc48xx
     ARCHCPUFLAGS += -mtc18
@@ -43,6 +47,8 @@ else ifeq ($(CONFIG_ARCH_CHIP_TC4ZX),y)
     ARCHCPUFLAGS += --misrac-version=2004 --user-mode=hypervisor
     ARCHCPUFLAGS += --default-near-size=0
     LDFLAGS      += -Ctc4zx
+  else ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+    ARCHCPUFLAGS += -march=tc18 -mcpu=tc4xx
   else
     ARCHCPUFLAGS += -mcpu=tc4Zxx
     ARCHCPUFLAGS += -mtc18

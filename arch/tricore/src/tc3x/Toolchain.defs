@@ -25,6 +25,8 @@ ifeq ($(CONFIG_ARCH_CHIP_TC375),y)
     ARCHCPUFLAGS += --cpu=tc37x
     ARCHCPUFLAGS += --default-near-size=0
     LDFLAGS      += -Ctc37x
+  else ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+    ARCHCPUFLAGS += -march=tc162 -mcpu=tc3xx
   else
     ARCHCPUFLAGS += -mtc162
   endif
@@ -35,6 +37,8 @@ ifeq ($(CONFIG_ARCH_CHIP_TC397),y)
     ARCHCPUFLAGS += --cpu=tc39xb
     ARCHCPUFLAGS += --default-near-size=0
     LDFLAGS      += -Ctc39xb
+  else ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+    ARCHCPUFLAGS += -march=tc162 -mcpu=tc3xx
   else
     ARCHCPUFLAGS += -mcpu=tc39xx
     ARCHCPUFLAGS += -mtc162

@@ -96,6 +96,10 @@ if(CONFIG_TRICORE_TOOLCHAIN_TASKING)
   list(APPEND SRCS tricore_cxx_initialize.c)
 endif()
 
+if(CONFIG_TRICORE_TOOLCHAIN_LLVM)
+  list(APPEND SRCS arch_llvm.c)
+endif()
+
 target_include_directories(c PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(c PRIVATE ${SRCS})

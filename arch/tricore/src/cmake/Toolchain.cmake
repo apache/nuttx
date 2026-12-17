@@ -24,6 +24,8 @@
 
 if(CONFIG_TRICORE_TOOLCHAIN_TASKING)
   include(${CMAKE_CURRENT_LIST_DIR}/tasking.cmake)
+elseif(CONFIG_TRICORE_TOOLCHAIN_LLVM)
+  include(${CMAKE_CURRENT_LIST_DIR}/clang.cmake)
 elseif(CONFIG_TRICORE_TOOLCHAIN_GNU)
   include(${CMAKE_CURRENT_LIST_DIR}/gcc.cmake)
 endif()

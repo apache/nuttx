@@ -118,6 +118,10 @@ ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
 CSRCS += tricore_cxx_initialize.c
 endif
 
+ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
+CSRCS += arch_llvm.c
+endif
+
 DEPPATH += --dep-path machine/tricore/$(TRICORE_SUBDIR)
 DEPPATH += --dep-path machine/tricore
 VPATH += :machine/tricore/$(TRICORE_SUBDIR)
