@@ -697,6 +697,8 @@ static void rpmsg_bmp_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
     container_of(rpmsg, struct rpmsg_bmp_link_s, rpmsg);
   FAR struct rpmsg_bmp_pool_s *lpool = RPMSG_BMP_POOL(priv->dev);
   FAR struct rpmsg_bmp_pool_s *rpool = RPMSG_BMP_RPOOL(priv);
+  int lsig = atomic_read_acquire(&lpool->ready);
+  int rsig = atomic_read_acquire(&rpool->ready);
 
   _emerg("rpmsg_bmp link %s <-> %s:\n",
          priv->rpmsg.local_cpuname, priv->rpmsg.cpuname);
@@ -704,16 +706,29 @@ static void rpmsg_bmp_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
          lpool->buf_size, lpool->buf_num,
          rpmsg_bmp_mpmc_count(&lpool->free_q) == 0,
          mpsc_empty(&lpool->data_q));
-  _emerg("  rpool: size=%"PRIu32" num=%"PRIu32" empty=%d/%d\n",
-         rpool->buf_size, rpool->buf_num,
-         rpmsg_bmp_mpmc_count(&rpool->free_q) == 0,
-         mpsc_empty(&rpool->data_q));
-  _emerg("  rx_suppress=0x%"PRIx32" tx_wait=0x%"PRIx32"\n",
-         (uint32_t)atomic_read(&lpool->rx_suppress),
-         (uint32_t)atomic_read(&rpool->tx_wait));
-  _emerg("  peers=0x%"PRIx32"/0x%"PRIx32"\n",
-         (uint32_t)atomic_read(&lpool->peers),
-         (uint32_t)atomic_read(&rpool->peers));
+
+  if (rsig == 0 || rsig != lsig)
+    {
+      _emerg("  rpool: not ready (0x%"PRIx32"/0x%"PRIx32")\n",
+             (uint32_t)rsig, (uint32_t)lsig);
+      _emerg("  rx_suppress=0x%"PRIx32"\n",
+             (uint32_t)atomic_read(&lpool->rx_suppress));
+      _emerg("  peers=0x%"PRIx32"\n",
+             (uint32_t)atomic_read(&lpool->peers));
+    }
+  else
+    {
+      _emerg("  rpool: size=%"PRIu32" num=%"PRIu32" empty=%d/%d\n",
+             rpool->buf_size, rpool->buf_num,
+             rpmsg_bmp_mpmc_count(&rpool->free_q) == 0,
+             mpsc_empty(&rpool->data_q));
+      _emerg("  rx_suppress=0x%"PRIx32" tx_wait=0x%"PRIx32"\n",
+             (uint32_t)atomic_read(&lpool->rx_suppress),
+             (uint32_t)atomic_read(&rpool->tx_wait));
+      _emerg("  peers=0x%"PRIx32"/0x%"PRIx32"\n",
+             (uint32_t)atomic_read(&lpool->peers),
+             (uint32_t)atomic_read(&rpool->peers));
+    }
 
   if (verbose)
     {
