@@ -273,7 +273,11 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *start, size_t size)
 
 FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 {
-  return mm_memalign(heap, MM_ALIGN, size);
+  /* Like the other heap backends, a zero-length request allocates the
+   * minimum object instead of failing.
+   */
+
+  return mm_memalign(heap, MM_ALIGN, size > 0 ? size : 1);
 }
 
 /****************************************************************************
