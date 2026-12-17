@@ -53,7 +53,8 @@ config NET_IGMP_SOCKET
 		IGMP protocol.  sendto() sends an IGMP message given by the
 		application (checksum included): the stack adds the IPv4 header
 		with the Router Alert option and TTL 1 for a multicast address.
-		The device is chosen by SO_BINDTODEVICE, then the routing lookup.
+		The device is chosen by SO_BINDTODEVICE, then IP_MULTICAST_IF,
+		then the routing lookup.
 
 		These sockets are needed by multicast routing applications.  They
 		share the connection structures of IPPROTO_ICMP sockets, see

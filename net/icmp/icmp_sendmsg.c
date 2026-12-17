@@ -407,6 +407,16 @@ ssize_t icmp_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
     }
   else
 #endif
+#ifdef CONFIG_NET_IGMP_SOCKET
+  if (conn->proto == IPPROTO_IGMP && conn->mcast_ifindex != 0 &&
+      IN_MULTICAST(NTOHL(inaddr->sin_addr.s_addr)))
+    {
+      /* IP_MULTICAST_IF of a raw IGMP socket */
+
+      dev = netdev_findbyindex(conn->mcast_ifindex);
+    }
+  else
+#endif
     {
       dev = netdev_findby_ripv4addr(INADDR_ANY, inaddr->sin_addr.s_addr);
     }
