@@ -184,10 +184,23 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
  ****************************************************************************/
 
 /****************************************************************************
- * Name: exec_module
+ * Name: exec_module_init
  *
  * Description:
- *   Execute a module that has been loaded into memory by load_module().
+ *   Create and initialize the task for a module loaded into memory by
+ *   load_module(), without activating it.  The caller must either call
+ *   nxtask_activate() to start the task or nxtask_uninit() to discard it.
+ *
+ * Input Parameters:
+ *   binp     - Load information populated by load_module().
+ *   filename - Path to the module.
+ *   argv     - Argument list; may be NULL.
+ *   envp     - Environment; may be NULL.
+ *   actions  - Spawn file actions; may be NULL.
+ *   attr     - Spawn attributes; may be NULL.
+ *   spawn    - True to create a separate task, false to replace the
+ *              calling task as exec() does.
+ *   tcbp     - Receives the initialized TCB on success.
  *
  * Returned Value:
  *   This is a NuttX internal function so it follows the convention that
@@ -196,12 +209,12 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
  *
  ****************************************************************************/
 
-int exec_module(FAR struct binary_s *binp,
-                FAR const char *filename, FAR char * const *argv,
-                FAR char * const *envp,
-                FAR const posix_spawn_file_actions_t *actions,
-                FAR const posix_spawnattr_t *attr,
-                bool spawn)
+int exec_module_init(FAR struct binary_s *binp,
+                     FAR const char *filename, FAR char * const *argv,
+                     FAR char * const *envp,
+                     FAR const posix_spawn_file_actions_t *actions,
+                     FAR const posix_spawnattr_t *attr, bool spawn,
+                     FAR struct tcb_s **tcbp)
 {
   FAR struct tcb_s *tcb;
 #if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_BUILD_KERNEL)
@@ -462,11 +475,8 @@ int exec_module(FAR struct binary_s *binp,
   tcb->group->tg_flags |= GROUP_FLAG_EXECED;
 #endif
 
-  /* Then activate the task at the provided priority */
-
-  nxtask_activate(tcb);
-
-  return pid;
+  *tcbp = tcb;
+  return OK;
 
 errout_with_tcbinit:
 #ifndef CONFIG_BUILD_KERNEL
@@ -496,6 +506,50 @@ errout_with_args:
 errout_with_tcb:
   kmm_free(tcb);
   return ret;
+}
+
+/****************************************************************************
+ * Name: exec_module
+ *
+ * Description:
+ *   Execute a module that has been loaded into memory by load_module().
+ *   The new task takes the address environment of the module.  On failure
+ *   the caller releases a binp->addrenv that is not NULL.
+ *
+ * Returned Value:
+ *   This is a NuttX internal function so it follows the convention that
+ *   0 (OK) is returned on success and a negated errno is returned on
+ *   failure.
+ *
+ ****************************************************************************/
+
+int exec_module(FAR struct binary_s *binp,
+                FAR const char *filename, FAR char * const *argv,
+                FAR char * const *envp,
+                FAR const posix_spawn_file_actions_t *actions,
+                FAR const posix_spawnattr_t *attr,
+                bool spawn)
+{
+  FAR struct tcb_s *tcb;
+  pid_t pid;
+  int ret;
+
+  ret = exec_module_init(binp, filename, argv, envp, actions, attr,
+                         spawn, &tcb);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* Get the assigned pid before we start the task */
+
+  pid = tcb->pid;
+
+  /* Then activate the task at the provided priority */
+
+  nxtask_activate(tcb);
+
+  return pid;
 }
 
 #endif /* CONFIG_BINFMT_DISABLE */
