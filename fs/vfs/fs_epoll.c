@@ -212,7 +212,7 @@ static FAR epoll_head_t *epoll_head_from_fd(int fd, FAR struct file **filep)
     {
       file_put(*filep);
       tls_cleanup_pop(tls_get_info(), 0);
-      set_errno(EBADF);
+      set_errno(EINVAL);
       return NULL;
     }
 
@@ -838,7 +838,6 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
   eph = epoll_head_from_fd(epfd, &filep);
   if (eph == NULL)
     {
-      set_errno(EBADF);
       return ERROR;
     }
 
