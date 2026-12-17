@@ -103,7 +103,7 @@ static struct progmem_dev_s g_progmem =
     progmem_write,
 #endif
     progmem_ioctl,
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
     NULL,
     NULL,
 #endif

@@ -385,7 +385,7 @@ static ssize_t bbm_bread(FAR struct mtd_dev_s *dev, off_t startblock,
   FAR struct mtd_bbm_s *bbm = (FAR struct mtd_bbm_s *)dev;
   off_t mask = bbm->blkper - 1;
   size_t nread = nblocks;
-  ssize_t ret;
+  ssize_t ret = OK;
 
   while (nblocks > 0)
     {

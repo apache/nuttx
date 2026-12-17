@@ -213,7 +213,7 @@ static int ftl_close(FAR struct inode *inode)
  *
  * Description:
  *   Read the specified number of sectors.  Bad block handling, if any, is
- *   performed by the underlying MTD device (see CONFIG_FTL_BBM).
+ *   performed by the underlying MTD device (see CONFIG_MTD_BBM).
  *
  ****************************************************************************/
 
@@ -237,7 +237,7 @@ static ssize_t ftl_mtd_bread(FAR struct ftl_struct_s *dev, off_t startblock,
  *
  * Description:
  *   Erase one erase block.  Bad block handling, if any, is performed by
- *   the underlying MTD device (see CONFIG_FTL_BBM).
+ *   the underlying MTD device (see CONFIG_MTD_BBM).
  *
  ****************************************************************************/
 
@@ -260,8 +260,9 @@ static ssize_t ftl_mtd_erase(FAR struct ftl_struct_s *dev, off_t startblock)
  * Name: ftl_mtd_bwrite
  *
  * Description:
- *   Write one full erase block.  Bad block handling, if any, is performed
- *   by the underlying MTD device (see CONFIG_FTL_BBM).
+ *   Write the given number of R/W blocks to the MTD device.  All FTL writes
+ *   funnel through here.  Bad block handling, if any, is performed by the
+ *   underlying MTD device (see CONFIG_MTD_BBM).
  *
  ****************************************************************************/
 

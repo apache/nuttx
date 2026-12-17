@@ -155,7 +155,7 @@
 #endif
 #define MTD_IOCTL(d,c,a)   ((d)->ioctl   ? (d)->ioctl(d,c,a)    : (-ENOSYS))
 
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
 #  define MTD_ISBAD(d,b)   ((d)->isbad   ? (d)->isbad(d,b)      : (OK))
 #  define MTD_MARKBAD(d,b) ((d)->markbad ? (d)->markbad(d,b)    : (OK))
 #else
@@ -294,7 +294,7 @@ struct mtd_dev_s
 
   /* Check/Mark bad block for the specified block number */
 
-#ifdef CONFIG_FTL_BBM
+#ifdef CONFIG_MTD_BBM
   CODE int (*isbad)(FAR struct mtd_dev_s *dev, off_t block);
   CODE int (*markbad)(FAR struct mtd_dev_s *dev, off_t block);
 #endif
