@@ -72,7 +72,9 @@ FAR sigpendq_t *nxsig_remove_pendingsignal(FAR struct tcb_s *stcb, int signo)
        currsig = (FAR sigpendq_t *)group->tg_sigpendingq.head;
        currsig && (currsig->info.si_signo != signo ||
                    (currsig->tcb != NULL && currsig->tcb != stcb));
-       prevsig = currsig, currsig = currsig->flink);
+       prevsig = currsig, currsig = currsig->flink)
+    {
+    }
 
   if (currsig)
     {
