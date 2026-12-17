@@ -1006,7 +1006,6 @@ config STM32_PWM_LL_OPS
 config STM32_TIM1_PWM
 	bool "TIM1 PWM"
 	depends on STM32_TIM1
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 1 for use by PWM
@@ -1232,7 +1231,6 @@ config STM32_TIM1_CHMODE
 config STM32_TIM2_PWM
 	bool "TIM2 PWM"
 	depends on STM32_TIM2
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 2 for use by PWM
@@ -1370,7 +1368,6 @@ config STM32_TIM2_CHMODE
 config STM32_TIM3_PWM
 	bool "TIM3 PWM"
 	depends on STM32_TIM3
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 3 for use by PWM
@@ -1508,7 +1505,6 @@ config STM32_TIM3_CHMODE
 config STM32_TIM4_PWM
 	bool "TIM4 PWM"
 	depends on STM32_TIM4
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 4 for use by PWM
@@ -1646,7 +1642,6 @@ config STM32_TIM4_CHMODE
 config STM32_TIM5_PWM
 	bool "TIM5 PWM"
 	depends on STM32_TIM5
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 5 for use by PWM
@@ -1774,7 +1769,6 @@ config STM32_TIM5_CHMODE
 config STM32_TIM8_PWM
 	bool "TIM8 PWM"
 	depends on STM32_TIM8
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 8 for use by PWM
@@ -1990,7 +1984,6 @@ config STM32_TIM8_CHMODE
 config STM32_TIM9_PWM
 	bool "TIM9 PWM"
 	depends on STM32_TIM9
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 9 for use by PWM
@@ -2066,7 +2059,6 @@ config STM32_TIM9_CHMODE
 config STM32_TIM10_PWM
 	bool "TIM10 PWM"
 	depends on STM32_TIM10
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 10 for use by PWM
@@ -2118,7 +2110,6 @@ config STM32_TIM10_CHMODE
 config STM32_TIM11_PWM
 	bool "TIM11 PWM"
 	depends on STM32_TIM11
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 11 for use by PWM
@@ -2170,7 +2161,6 @@ config STM32_TIM11_CHMODE
 config STM32_TIM12_PWM
 	bool "TIM12 PWM"
 	depends on STM32_TIM12
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 12 for use by PWM
@@ -2247,7 +2237,6 @@ config STM32_TIM12_CHMODE
 config STM32_TIM13_PWM
 	bool "TIM13 PWM"
 	depends on STM32_TIM13
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 13 for use by PWM
@@ -2299,7 +2288,6 @@ config STM32_TIM13_CHMODE
 config STM32_TIM14_PWM
 	bool "TIM14 PWM"
 	depends on STM32_TIM14
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 14 for use by PWM
@@ -2355,7 +2343,6 @@ config STM32_TIM14_CHMODE
 config STM32_TIM15_PWM
 	bool "TIM15 PWM"
 	depends on STM32_TIM15
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 15 for use by PWM
@@ -2468,7 +2455,6 @@ config STM32_TIM15_CHMODE
 config STM32_TIM16_PWM
 	bool "TIM16 PWM"
 	depends on STM32_TIM16
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 16 for use by PWM
@@ -2547,7 +2533,6 @@ config STM32_TIM16_CHMODE
 config STM32_TIM17_PWM
 	bool "TIM17 PWM"
 	depends on STM32_TIM17
-	depends on STM32_HAVE_TIM_PWM
 	select STM32_PWM
 	---help---
 		Reserve timer 17 for use by PWM
