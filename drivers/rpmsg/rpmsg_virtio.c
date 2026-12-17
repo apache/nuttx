@@ -572,7 +572,6 @@ static void rpmsg_virtio_rx_dispatch(FAR struct rpmsg_virtio_priv_s *priv)
   FAR struct rpmsg_endpoint *ept;
   FAR struct rpmsg_hdr *hdr;
   bool release = false;
-  bool last;
   uint32_t len;
   uint16_t idx;
   int status;
@@ -581,12 +580,11 @@ static void rpmsg_virtio_rx_dispatch(FAR struct rpmsg_virtio_priv_s *priv)
   do
     {
       virtqueue_disable_cb(rvdev->rvq);
-      last = false;
-      while (!last)
+      while (1)
         {
           /* Process the received data from remote node */
 
-          hdr = rpmsg_virtio_get_rx_buffer(rvdev, &len, &idx, &last);
+          hdr = rpmsg_virtio_get_rx_buffer(rvdev, &len, &idx);
           if (hdr == NULL)
             {
               break;
