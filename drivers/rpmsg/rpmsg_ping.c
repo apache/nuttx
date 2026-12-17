@@ -280,6 +280,8 @@ int rpmsg_ping(FAR struct rpmsg_ping_dev_s *dev,
         }
     }
 
+  _emerg("core info: %s <-> %s\n", rpmsg_get_local_cpuname(ept->rdev),
+         rpmsg_get_cpuname(ept->rdev));
   _emerg("ping times: %d\n", ping->times);
   _emerg("buffer_len: %" PRIu32 ", send_len: %d\n",
                     buf_len, send_len);
