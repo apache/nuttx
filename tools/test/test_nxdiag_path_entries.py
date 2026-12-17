@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 ############################################################################
-# tools/test_nxdiag_path_entries.py
+# tools/test/test_nxdiag_path_entries.py
 #
 # SPDX-License-Identifier: Apache-2.0
 #
