@@ -199,6 +199,7 @@ errout_with_search:
 int nx_stat(FAR const char *path, FAR struct stat *buf, int resolve)
 {
   struct stat kbuf;
+  size_t len;
   int ret;
 
   /* Sanity checks */
@@ -213,6 +214,22 @@ int nx_stat(FAR const char *path, FAR struct stat *buf, int resolve)
       return -ENOENT;
     }
 
+  /* Clear it first: a file system fills only some of the fields, and the
+   * others must not give the caller what the kernel stack held.
+   */
+
+  memset(&kbuf, 0, sizeof(kbuf));
+
+  /* A trailing '/' names a directory, through a symbolic link if need be;
+   * the search drops it, so check the result here.
+   */
+
+  len = strlen(path);
+  if (len > 1 && path[len - 1] == '/')
+    {
+      resolve = 1;
+    }
+
   /* The perform the stat() operation on the path.  This is potentially
    * recursive if soft link support is enabled.
    *
@@ -221,12 +238,13 @@ int nx_stat(FAR const char *path, FAR struct stat *buf, int resolve)
    * with nothing held.
    */
 
-  /* Clear it first: a file system fills only some of the fields, and the
-   * others must not give the caller what the kernel stack held.
-   */
-
-  memset(&kbuf, 0, sizeof(kbuf));
   ret = stat_recursive(path, &kbuf, resolve);
+  if (ret >= 0 && len > 1 && path[len - 1] == '/' &&
+      !S_ISDIR(kbuf.st_mode))
+    {
+      ret = -ENOTDIR;
+    }
+
   if (ret >= 0)
     {
       memcpy(buf, &kbuf, sizeof(kbuf));
