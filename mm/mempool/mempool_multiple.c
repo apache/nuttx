@@ -407,8 +407,19 @@ mempool_multiple_init(FAR const char *name,
   size_t mempoolsize;
   size_t i;
 
+  if (config == NULL || config->poolsize == NULL || config->npools == 0u)
+    {
+      return NULL;
+    }
+
   if (!(config->expandsize & (config->expandsize - 1u)))
     {
+      if (config->expandsize == 0u ||
+          config->dict_expandsize < sizeof(struct mpool_dict_s))
+        {
+          return NULL;
+        }
+
       minpoolsize = config->poolsize[0];
       for (i = 0; i < config->npools; i++)
         {
@@ -439,6 +450,15 @@ mempool_multiple_init(FAR const char *name,
       if (config->npools >
           (SIZE_MAX - sizeof(struct mempool_multiple_s)) /
           sizeof(struct mempool_s))
+        {
+          return NULL;
+        }
+
+      /* Subtracting minpoolsize from an expandsize smaller than it would
+       * underflow pools[i].expandsize.
+       */
+
+      if (config->expandsize < minpoolsize)
         {
           return NULL;
         }
