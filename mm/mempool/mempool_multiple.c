@@ -708,7 +708,15 @@ FAR void *mempool_multiple_memalign(FAR struct mempool_multiple_s *mpool,
   FAR struct mempool_s *pool;
   FAR char *ret = NULL;
 
-  DEBUGASSERT((alignment & (alignment - 1u)) == 0u);
+  /* Validate the alignment here as well, because this function is public
+   * and callers other than the heap backends can reach it directly.
+   */
+
+  if (alignment == 0u || alignment >= (SIZE_MAX / 2) ||
+      (alignment & (alignment - 1u)) != 0u)
+    {
+      return NULL;
+    }
 
   /* Guard against size + alignment wrapping around, which would select a
    * pool whose blocks are too small for the caller.
