@@ -53,59 +53,57 @@ if(NOT EXISTS ${CMAKE_CURRENT_LIST_DIR}/open-amp)
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
       ${CMAKE_CURRENT_LIST_DIR}/0007-virtqueue-move-virtqueue_nused-and-virtqueue_navail-.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0008-lib-rpmsg-rpmsg_virtio-add-last-buffer-check-to-fix-.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0008-virtio-change-feature-to-64-bit-in-all-virtio_dispat.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0009-virtio-change-feature-to-64-bit-in-all-virtio_dispat.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0009-openamp-add-assert-when-get-tx-buffer-failed.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0010-openamp-add-assert-when-get-tx-buffer-failed.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0010-remoteproc_virtio-add-shm_io-for-remoteproc-virtio-a.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0011-remoteproc_virtio-add-shm_io-for-remoteproc-virtio-a.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0011-remoteproc-sync-the-virtio-rpmsg-config-with-linux-s.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0012-remoteproc-sync-the-virtio-rpmsg-config-with-linux-s.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0012-virtio.h-add-mm_priv-to-struct-virtio_deivce.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0013-virtio.h-add-mm_priv-to-struct-virtio_deivce.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0013-lib-rpmsg_virtio-use-virtio_alloc_buf-to-alloc-share.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0014-lib-rpmsg_virtio-use-virtio_alloc_buf-to-alloc-share.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0014-lib-remoteproc_virtio-optimize-virtqueue_notificatio.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0015-lib-remoteproc_virtio-optimize-virtqueue_notificatio.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0015-lib-rpmsg_virtio-support-release-the-name-service-me.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0016-lib-rpmsg_virtio-support-release-the-name-service-me.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0016-lib-virtio-virtqueue-change-the-virtqueue-dump-log-l.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0017-lib-virtio-virtqueue-change-the-virtqueue-dump-log-l.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0017-lib-rpmsg-add-priority-support-for-rpmsg-endpoint.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0018-lib-rpmsg-add-priority-support-for-rpmsg-endpoint.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0018-rpmsg-Add-VIRTIO_RPMSG_F_BUFADDR-to-support-specify-.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0019-rpmsg-Add-VIRTIO_RPMSG_F_BUFADDR-to-support-specify-.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0019-rpmsg_virtio-do-not-trust-lengths-written-by-the-remote.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0020-rpmsg_virtio-do-not-trust-lengths-written-by-the-remote.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0020-virtio-add-buffer-map-unmap-ops-for-non-coherent-tra.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0021-virtio-add-buffer-map-unmap-ops-for-non-coherent-tra.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0021-rpmsg_virtio-export-the-rx-buffer-helpers.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0022-rpmsg_virtio-export-the-rx-buffer-helpers.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0022-rpmsg_virtio-let-the-caller-provide-the-virtqueue-ca.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0023-rpmsg_virtio-let-the-caller-provide-the-virtqueue-ca.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0023-virtio-restore-the-virtio_dev_name-declaration.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0024-virtio-restore-the-virtio_dev_name-declaration.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0024-rpmsg_virtio-add-priority-in-the-rpmsg-virtio-config.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0025-rpmsg_virtio-add-priority-in-the-rpmsg-virtio-config.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0025-rpmsg_virtio-hold-the-endpoint-across-the-ns-bound-c.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0026-rpmsg_virtio-hold-the-endpoint-across-the-ns-bound-c.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0026-rpmsg-extract-the-name-service-handling-into-a-commo.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0027-rpmsg-extract-the-name-service-handling-into-a-commo.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0027-rpmsg-take-the-ns-endpoint-reference-just-once.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0028-rpmsg-take-the-ns-endpoint-reference-just-once.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0028-rpmsg-let-a-reference-outlive-the-endpoint-s-registr.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0029-rpmsg-let-a-reference-outlive-the-endpoint-s-registr.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0029-rpmsg-export-rpmsg_unregister_endpoint.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0030-rpmsg-export-rpmsg_unregister_endpoint.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0030-rpmsg-let-a-service-attach-extra-data-to-its-ns-anno.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0031-rpmsg-let-a-service-attach-extra-data-to-its-ns-anno.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0031-rpmsg-hand-the-announced-extra-data-to-the-bound-and.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0032-rpmsg-hand-the-announced-extra-data-to-the-bound-and.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0032-virtio-add-get_shm_region-to-virtio_memory_ops.patch
       && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0033-virtio-add-get_shm_region-to-virtio_memory_ops.patch
-      && patch -p0 -d ${CMAKE_CURRENT_LIST_DIR} <
-      ${CMAKE_CURRENT_LIST_DIR}/0034-virtio-use-size_t-for-the-config-access-length.patch
+      ${CMAKE_CURRENT_LIST_DIR}/0033-virtio-use-size_t-for-the-config-access-length.patch
     DOWNLOAD_NO_PROGRESS true
     TIMEOUT 30)
 

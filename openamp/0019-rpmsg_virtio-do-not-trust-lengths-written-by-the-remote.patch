@@ -15,7 +15,7 @@ Signed-off-by: Lourens Naude <lourens@bearmetal.eu>
  1 file changed, 14 insertions(+), 2 deletions(-)
 
 diff --git a/lib/rpmsg/rpmsg_virtio.c open-amp/lib/rpmsg/rpmsg_virtio.c
-index 9913d87..45783ab 100644
+index 757a961..f69a60b 100644
 --- a/lib/rpmsg/rpmsg_virtio.c
 +++ open-amp/lib/rpmsg/rpmsg_virtio.c
 @@ -198,9 +198,11 @@ static void *rpmsg_virtio_get_tx_buffer(struct rpmsg_virtio_device *rvdev,
@@ -31,16 +31,16 @@ index 9913d87..45783ab 100644
  	} else if (VIRTIO_ROLE_IS_DEVICE(rvdev->vdev)) {
  		data = virtqueue_get_first_avail_buffer(rvdev->svq, idx, len);
  	}
-@@ -227,6 +229,9 @@ static void *rpmsg_virtio_get_rx_buffer(struct rpmsg_virtio_device *rvdev,
+@@ -226,6 +228,9 @@ static void *rpmsg_virtio_get_rx_buffer(struct rpmsg_virtio_device *rvdev,
  
  	if (VIRTIO_ROLE_IS_DRIVER(rvdev->vdev)) {
  		data = virtqueue_get_buffer(rvdev->rvq, len, idx);
 +		/* used->len was written by the remote; never exceed our buffer */
 +		if (data && *len > rvdev->config.r2h_buf_size)
 +			*len = rvdev->config.r2h_buf_size;
- 		*last = virtqueue_nused(rvdev->rvq) == 0;
  	}
  
+ 	if (VIRTIO_ROLE_IS_DEVICE(rvdev->vdev)) {
 @@ -578,7 +583,14 @@ static void rpmsg_virtio_rx_callback(struct virtqueue *vq)
  		rp_hdr->reserved = idx;
  
