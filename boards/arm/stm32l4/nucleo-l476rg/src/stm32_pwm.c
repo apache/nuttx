@@ -37,7 +37,7 @@
 
 #include "chip.h"
 #include "arm_internal.h"
-#include "stm32l4_pwm.h"
+#include "stm32_pwm.h"
 #include "nucleo-l476rg.h"
 
 /****************************************************************************

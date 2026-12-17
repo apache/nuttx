@@ -27,7 +27,6 @@ list(
   SRCS
   stm32_allocateheap.c
   stm32_exti_gpio.c
-  stm32_gpio.c
   stm32_irq.c
   stm32_start.c
   stm32_rcc.c
@@ -119,10 +118,6 @@ if(CONFIG_STM32_LTDC)
   list(APPEND SRCS stm32_ltdc.c)
 endif()
 
-if(CONFIG_STM32_PWM)
-  list(APPEND SRCS stm32_pwm.c)
-endif()
-
 if(CONFIG_PM)
   list(APPEND SRCS stm32_pmsleep.c stm32_pmstandby.c stm32_pmstop.c)
   if(NOT CONFIG_ARCH_CUSTOM_PMINIT)
@@ -130,11 +125,7 @@ if(CONFIG_PM)
   endif()
 endif()
 
-if(CONFIG_STM32_CRYP AND CONFIG_STM32_HAVE_IP_CRYPTO_H7)
-  list(APPEND SRCS stm32_aes.c)
-endif()
-
-if(CONFIG_CRYPTO_CRYPTODEV_HARDWARE AND CONFIG_STM32_HAVE_IP_CRYPTO_H7)
+if(CONFIG_CRYPTO_CRYPTODEV_HARDWARE AND CONFIG_STM32_HAVE_IP_CRYP_V1)
   list(APPEND SRCS stm32_crypto.c)
 endif()
 

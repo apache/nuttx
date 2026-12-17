@@ -43,7 +43,7 @@
 #include "arm_internal.h"
 #include "ram_vectors.h"
 
-#include "stm32l4_pwm.h"
+#include "stm32_pwm.h"
 #include "stm32_tim.h"
 
 #ifdef CONFIG_NUCLEOL432KC_SPWM

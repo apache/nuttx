@@ -106,13 +106,13 @@
  *   RX - PB8, TX - PB9
  */
 
-#define GPIO_FDCAN1_RX               (GPIO_FDCAN1_RX_3 | GPIO_SPEED_50MHZ)
-#define GPIO_FDCAN1_TX               (GPIO_FDCAN1_TX_4 | GPIO_SPEED_50MHZ)
+#define GPIO_FDCAN1_RX               (GPIO_FDCAN1_RX_3 | GPIO_SPEED_50MHz)
+#define GPIO_FDCAN1_TX               (GPIO_FDCAN1_TX_4 | GPIO_SPEED_50MHz)
 
 /* MCP2562FD transceiver STBY - PE2 */
 
 #define BOARD_CAN_GPIO_STBY          (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_25MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_25MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTE | GPIO_PIN2)
 
 /* SPI1 on the Arduino connector: PA5 SCK (D13), PA6 MISO (D12) and
@@ -120,28 +120,28 @@
  * with the LEDs.
  */
 
-#define GPIO_SPI1_SCK                (GPIO_SPI1_SCK_1 | GPIO_SPEED_25MHZ)
+#define GPIO_SPI1_SCK                (GPIO_SPI1_SCK_1 | GPIO_SPEED_25MHz)
 #define GPIO_SPI1_MISO               GPIO_SPI1_MISO_1
-#define GPIO_SPI1_MOSI               (GPIO_SPI1_MOSI_1 | GPIO_SPEED_25MHZ)
+#define GPIO_SPI1_MOSI               (GPIO_SPI1_MOSI_1 | GPIO_SPEED_25MHz)
 
 /* X-NUCLEO-EEPRMA1 chip selects (D10, D9, D2), write protect (A0) and
  * hold (A3)
  */
 
 #define GPIO_EEPRMA1_CS_M95M01       (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_25MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_25MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTC | GPIO_PIN9)
 #define GPIO_EEPRMA1_CS_M95256       (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_25MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_25MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTC | GPIO_PIN6)
 #define GPIO_EEPRMA1_CS_M95040       (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_25MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_25MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTA | GPIO_PIN10)
 #define GPIO_EEPRMA1_W               (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_2MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_2MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTA | GPIO_PIN0)
 #define GPIO_EEPRMA1_HOLD            (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                      GPIO_SPEED_2MHZ | GPIO_OUTPUT_SET | \
+                                      GPIO_SPEED_2MHz | GPIO_OUTPUT_SET | \
                                       GPIO_PORTB | GPIO_PIN0)
 
 /* User LEDs */

@@ -232,28 +232,28 @@
 
 /* SPI1 on the Arduino connector */
 
-#define GPIO_SPI1_SCK    (GPIO_SPI1_SCK_2|GPIO_SPEED_50MHZ)  /* PA5 - D13 */
+#define GPIO_SPI1_SCK    (GPIO_SPI1_SCK_2|GPIO_SPEED_50MHz)  /* PA5 - D13 */
 #define GPIO_SPI1_MISO   GPIO_SPI1_MISO_3                    /* PA6 - D12 */
-#define GPIO_SPI1_MOSI   (GPIO_SPI1_MOSI_2|GPIO_SPEED_50MHZ) /* PA7 - D11 */
+#define GPIO_SPI1_MOSI   (GPIO_SPI1_MOSI_2|GPIO_SPEED_50MHz) /* PA7 - D11 */
 
 /* X-NUCLEO-EEPRMA1 chip selects (D10, D9, D2), write protect (A0) and
  * hold (A3).  D2 is PC8 on MB1814 C01, PA10 on older revisions.
  */
 
 #define GPIO_EEPRMA1_CS_M95M01 (GPIO_OUTPUT|GPIO_PUSHPULL| \
-                                GPIO_SPEED_50MHZ|GPIO_OUTPUT_SET| \
+                                GPIO_SPEED_50MHz|GPIO_OUTPUT_SET| \
                                 GPIO_PORTC|GPIO_PIN9) /* D10 */
 #define GPIO_EEPRMA1_CS_M95256 (GPIO_OUTPUT|GPIO_PUSHPULL| \
-                                GPIO_SPEED_50MHZ|GPIO_OUTPUT_SET| \
+                                GPIO_SPEED_50MHz|GPIO_OUTPUT_SET| \
                                 GPIO_PORTC|GPIO_PIN6) /* D9 */
 #define GPIO_EEPRMA1_CS_M95040 (GPIO_OUTPUT|GPIO_PUSHPULL| \
-                                GPIO_SPEED_50MHZ|GPIO_OUTPUT_SET| \
+                                GPIO_SPEED_50MHz|GPIO_OUTPUT_SET| \
                                 GPIO_PORTC|GPIO_PIN8) /* D2 */
 #define GPIO_EEPRMA1_W         (GPIO_OUTPUT|GPIO_PUSHPULL| \
-                                GPIO_SPEED_2MHZ|GPIO_OUTPUT_SET| \
+                                GPIO_SPEED_2MHz|GPIO_OUTPUT_SET| \
                                 GPIO_PORTA|GPIO_PIN0) /* A0 */
 #define GPIO_EEPRMA1_HOLD      (GPIO_OUTPUT|GPIO_PUSHPULL| \
-                                GPIO_SPEED_2MHZ|GPIO_OUTPUT_SET| \
+                                GPIO_SPEED_2MHz|GPIO_OUTPUT_SET| \
                                 GPIO_PORTB|GPIO_PIN0) /* A3 */
 
 /****************************************************************************

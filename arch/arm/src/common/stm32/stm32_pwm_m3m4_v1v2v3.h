@@ -48,6 +48,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* TIMER IP version 3 has all the version 2 extensions */
+
+#if defined(CONFIG_STM32_HAVE_IP_TIMERS_V3) && !defined(HAVE_IP_TIMERS_V2)
+#  define HAVE_IP_TIMERS_V2 1
+#endif
+
 /* Configuration ************************************************************/
 
 /* Timer devices may be used for different purposes.  One special purpose is
@@ -101,6 +107,12 @@
 #endif
 #ifndef CONFIG_STM32_TIM17
 #  undef CONFIG_STM32_TIM17_PWM
+#endif
+#ifndef CONFIG_STM32_LPTIM1
+#  undef CONFIG_STM32_LPTIM1_PWM
+#endif
+#ifndef CONFIG_STM32_LPTIM2
+#  undef CONFIG_STM32_LPTIM2_PWM
 #endif
 
 /* The basic timers (timer 6 and 7) are not capable of generating output
@@ -355,6 +367,30 @@
 #  define PWM_TIM17_CHANNEL1 0
 #endif
 #define PWM_TIM17_NCHANNELS PWM_TIM17_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM1_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM1_CH1OUT
+#    define PWM_LPTIM1_CH1CFG GPIO_LPTIM1_CH1OUT
+#  else
+#    define PWM_LPTIM1_CH1CFG 0
+#  endif
+#  define PWM_LPTIM1_CHANNEL1 1
+#else
+#  define PWM_LPTIM1_CHANNEL1 0
+#endif
+#define PWM_LPTIM1_NCHANNELS PWM_LPTIM1_CHANNEL1
+
+#ifdef CONFIG_STM32_LPTIM2_CHANNEL1
+#  ifdef CONFIG_STM32_LPTIM2_CH1OUT
+#    define PWM_LPTIM2_CH1CFG GPIO_LPTIM2_CH1OUT
+#  else
+#    define PWM_LPTIM2_CH1CFG 0
+#  endif
+#  define PWM_LPTIM2_CHANNEL1 1
+#else
+#  define PWM_LPTIM2_CHANNEL1 0
+#endif
+#define PWM_LPTIM2_NCHANNELS PWM_LPTIM2_CHANNEL1
 
 #else  /* !CONFIG_STM32_PWM_MULTICHAN */
 
@@ -612,6 +648,30 @@
 #    error "Unsupported value of CONFIG_STM32_TIM17_CHANNEL"
 #  endif
 #  define PWM_TIM17_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM1_PWM
+#  if !defined(CONFIG_STM32_LPTIM1_CHANNEL)
+#    error "CONFIG_STM32_LPTIM1_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM1_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM1_CHANNEL1 1
+#    define PWM_LPTIM1_CH1CFG            GPIO_LPTIM1_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM1_CHANNEL"
+#  endif
+#  define PWM_LPTIM1_NCHANNELS 1
+#endif
+
+#ifdef CONFIG_STM32_LPTIM2_PWM
+#  if !defined(CONFIG_STM32_LPTIM2_CHANNEL)
+#    error "CONFIG_STM32_LPTIM2_CHANNEL must be provided"
+#  elif CONFIG_STM32_LPTIM2_CHANNEL == 1
+#    define CONFIG_STM32_LPTIM2_CHANNEL1 1
+#    define PWM_LPTIM2_CH1CFG            GPIO_LPTIM2_CH1OUT
+#  else
+#    error "Unsupported value of CONFIG_STM32_LPTIM2_CHANNEL"
+#  endif
+#  define PWM_LPTIM2_NCHANNELS 1
 #endif
 
 #endif /* CONFIG_STM32_PWM_MULTICHAN */
@@ -1163,6 +1223,25 @@ extern "C"
  ****************************************************************************/
 
 struct pwm_lowerhalf_s *stm32_pwminitialize(int timer);
+
+/****************************************************************************
+ * Name: stm32_lp_pwminitialize
+ *
+ * Description:
+ *   Initialize one low-power timer for use with the upper_level PWM driver.
+ *
+ * Input Parameters:
+ *   timer - A number identifying the timer use.  The number of valid timer
+ *     IDs varies with the STM32 MCU and MCU family but is somewhere in
+ *     the range of {1,..,2}.
+ *
+ * Returned Value:
+ *   On success, a pointer to the STM32 lower half PWM driver is returned.
+ *   NULL is returned on any failure.
+ *
+ ****************************************************************************/
+
+struct pwm_lowerhalf_s *stm32_lp_pwminitialize(int timer);
 
 #if defined(__cplusplus)
 }

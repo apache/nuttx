@@ -46,7 +46,7 @@ endif
 
 # Required STM32H7 files
 
-CHIP_CSRCS += stm32_allocateheap.c stm32_exti_gpio.c stm32_gpio.c stm32_irq.c
+CHIP_CSRCS += stm32_allocateheap.c stm32_exti_gpio.c stm32_irq.c
 CHIP_CSRCS += stm32_start.c stm32_rcc.c stm32_lowputc.c stm32_serial.c
 
 ifeq ($(CONFIG_ARM_MPU),y)
@@ -122,10 +122,6 @@ ifeq ($(CONFIG_STM32_LTDC),y)
 CHIP_CSRCS += stm32_ltdc.c
 endif
 
-ifeq ($(CONFIG_STM32_PWM),y)
-CHIP_CSRCS += stm32_pwm.c
-endif
-
 ifeq ($(CONFIG_PM),y)
 CHIP_CSRCS += stm32_pmsleep.c stm32_pmstandby.c stm32_pmstop.c
 ifneq ($(CONFIG_ARCH_CUSTOM_PMINIT),y)
@@ -133,14 +129,9 @@ CHIP_CSRCS += stm32_pminitialize.c
 endif
 endif
 
-ifeq ($(CONFIG_STM32_CRYP),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_CRYPTO_H7),y)
-CHIP_CSRCS += stm32_aes.c
-endif
-endif
-
 ifeq ($(CONFIG_CRYPTO_CRYPTODEV_HARDWARE),y)
-ifeq ($(CONFIG_STM32_HAVE_IP_CRYPTO_H7),y)
+ifeq ($(CONFIG_STM32_HAVE_IP_CRYP_V1),y)
 CHIP_CSRCS += stm32_crypto.c
 endif
 endif
+

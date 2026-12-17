@@ -197,41 +197,41 @@
  * Connected to the on-board ST-Link to provide a Virtual COM Port.
  */
 
-#define GPIO_USART1_TX   (GPIO_USART1_TX_3 | GPIO_SPEED_50MHZ)
-#define GPIO_USART1_RX   (GPIO_USART1_RX_3 | GPIO_SPEED_50MHZ)
+#define GPIO_USART1_TX   (GPIO_USART1_TX_3 | GPIO_SPEED_50MHz)
+#define GPIO_USART1_RX   (GPIO_USART1_RX_3 | GPIO_SPEED_50MHz)
 
 /* SPI5 on the Arduino connector */
 
-#define GPIO_SPI5_SCK    (GPIO_SPI5_SCK_1 | GPIO_SPEED_50MHZ)  /* PE15 - D13 */
+#define GPIO_SPI5_SCK    (GPIO_SPI5_SCK_1 | GPIO_SPEED_50MHz)  /* PE15 - D13 */
 #define GPIO_SPI5_MISO   GPIO_SPI5_MISO_3                      /* PG1 - D12 */
-#define GPIO_SPI5_MOSI   (GPIO_SPI5_MOSI_4 | GPIO_SPEED_50MHZ) /* PG2 - D11 */
+#define GPIO_SPI5_MOSI   (GPIO_SPI5_MOSI_4 | GPIO_SPEED_50MHz) /* PG2 - D11 */
 
 /* X-NUCLEO-EEPRMA1 chip selects (D10, D9, D2), write protect (A0) and
  * hold (A3)
  */
 
 #define GPIO_EEPRMA1_CS_M95M01 (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                GPIO_SPEED_50MHZ | GPIO_OUTPUT_SET | \
+                                GPIO_SPEED_50MHz | GPIO_OUTPUT_SET | \
                                 GPIO_PORTA | GPIO_PIN3) /* D10 */
 #define GPIO_EEPRMA1_CS_M95256 (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                GPIO_SPEED_50MHZ | GPIO_OUTPUT_SET | \
+                                GPIO_SPEED_50MHz | GPIO_OUTPUT_SET | \
                                 GPIO_PORTD | GPIO_PIN7) /* D9 */
 #define GPIO_EEPRMA1_CS_M95040 (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                GPIO_SPEED_50MHZ | GPIO_OUTPUT_SET | \
+                                GPIO_SPEED_50MHz | GPIO_OUTPUT_SET | \
                                 GPIO_PORTD | GPIO_PIN0) /* D2 */
 #define GPIO_EEPRMA1_W         (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                GPIO_SPEED_2MHZ | GPIO_OUTPUT_SET | \
+                                GPIO_SPEED_2MHz | GPIO_OUTPUT_SET | \
                                 GPIO_PORTA | GPIO_PIN8) /* A0 */
 #define GPIO_EEPRMA1_HOLD      (GPIO_OUTPUT | GPIO_PUSHPULL | \
-                                GPIO_SPEED_2MHZ | GPIO_OUTPUT_SET | \
+                                GPIO_SPEED_2MHz | GPIO_OUTPUT_SET | \
                                 GPIO_PORTA | GPIO_PIN12) /* A3 */
 
 /* I2C GPIOs ****************************************************************/
 
 /* I2C1: Arduino D15/D14 (PH9 SCL, PC1 SDA), kernel clock from the HSI */
 
-#define GPIO_I2C1_SCL     (GPIO_I2C1_SCL_2 | GPIO_SPEED_50MHZ)
-#define GPIO_I2C1_SDA     (GPIO_I2C1_SDA_1 | GPIO_SPEED_50MHZ)
+#define GPIO_I2C1_SCL     (GPIO_I2C1_SCL_2 | GPIO_SPEED_50MHz)
+#define GPIO_I2C1_SDA     (GPIO_I2C1_SDA_1 | GPIO_SPEED_50MHz)
 
 #define STM32_RCC_CCIPR4_I2C1SEL RCC_CCIPR4_I2C1SEL_HSI
 #define STM32_I2C1_FREQUENCY     STM32_HSI_FREQUENCY
@@ -243,15 +243,15 @@
  * TXD0-1.  The PHY drives the 50 MHz REF_CLK.
  */
 
-#define GPIO_ETH_MDC            (GPIO_ETH_MDC_2 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_MDIO           (GPIO_ETH_MDIO_2 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_REF_CLK   (GPIO_ETH_RMII_REF_CLK_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_CRS_DV    (GPIO_ETH_RMII_CRS_DV_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_RXD0      (GPIO_ETH_RMII_RXD0_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_RXD1      (GPIO_ETH_RMII_RXD1_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_TX_EN     (GPIO_ETH_RMII_TX_EN_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_TXD0      (GPIO_ETH_RMII_TXD0_1 | GPIO_SPEED_100MHZ)
-#define GPIO_ETH_RMII_TXD1      (GPIO_ETH_RMII_TXD1_1 | GPIO_SPEED_100MHZ)
+#define GPIO_ETH_MDC            (GPIO_ETH_MDC_2 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_MDIO           (GPIO_ETH_MDIO_2 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_REF_CLK   (GPIO_ETH_RMII_REF_CLK_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_CRS_DV    (GPIO_ETH_RMII_CRS_DV_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_RXD0      (GPIO_ETH_RMII_RXD0_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_RXD1      (GPIO_ETH_RMII_RXD1_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_TX_EN     (GPIO_ETH_RMII_TX_EN_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_TXD0      (GPIO_ETH_RMII_TXD0_1 | GPIO_SPEED_100MHz)
+#define GPIO_ETH_RMII_TXD1      (GPIO_ETH_RMII_TXD1_1 | GPIO_SPEED_100MHz)
 
 /* The PTP clock is HCLK, as the Ethernet driver assumes */
 
