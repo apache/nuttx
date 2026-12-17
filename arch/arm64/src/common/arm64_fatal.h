@@ -125,7 +125,7 @@
 
 #define ESR_ELX_EC_SHIFT        (26)
 #define ESR_ELX_EC_WIDTH        (6)
-#define ESR_ELX_EC_MASK         (0x3F << ESR_ELX_EC_SHIFT)
+#define ESR_ELX_EC_MASK         (0x3FU << ESR_ELX_EC_SHIFT)
 #define ESR_ELX_EC(esr)         (((esr) & ESR_ELX_EC_MASK) \
                                 >> ESR_ELX_EC_SHIFT)
 
@@ -187,7 +187,7 @@ typedef int (*fatal_handle_func_t)(uint64_t *regs, uint64_t far,
  *
  ****************************************************************************/
 
-uint64_t *arm64_fatal_handler(uint64_t *reg);
+uint64_t *arm64_fatal_handler(uint64_t *regs);
 
 /****************************************************************************
  * Name: arm64_register_debug_hook
