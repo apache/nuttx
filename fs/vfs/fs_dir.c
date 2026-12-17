@@ -239,6 +239,11 @@ static off_t seek_pseudodir(FAR struct file *filep, off_t offset)
   FAR struct inode *prev;
   off_t pos;
 
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
   /* Determine a starting point for the seek. If the seek
    * is "forward" from the current position, then we will
    * start at the current position. Otherwise, we will
@@ -302,6 +307,11 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
   struct dirent entry;
   off_t pos;
 
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
   /* Determine a starting point for the seek. If the seek
    * is "forward" from the current position, then we will
    * start at the current position. Otherwise, we will
@@ -342,6 +352,11 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
       ret = inode->u.i_mops->readdir(inode, dir, &entry);
       if (ret < 0)
         {
+          if (ret == -ENOENT)
+            {
+              break;
+            }
+
           return ret;
         }
 
@@ -350,7 +365,7 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
       pos++;
     }
 
-  return pos;
+  return offset;
 }
 #endif
 
