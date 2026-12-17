@@ -389,6 +389,16 @@ mempool_multiple_init(FAR const char *name,
             }
         }
 
+      /* The dictionary index sits at the start of every chunk and the
+       * first block starts minpoolsize bytes later, so the chunk header
+       * must be at least one index wide.
+       */
+
+      if (minpoolsize < sizeof(size_t))
+        {
+          minpoolsize = sizeof(size_t);
+        }
+
       mempoolsize = sizeof(struct mempool_multiple_s) +
                     config->npools * sizeof(struct mempool_s);
       mpool = alloc(arg, sizeof(uintptr_t), mempoolsize);
