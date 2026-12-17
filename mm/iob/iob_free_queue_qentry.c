@@ -79,9 +79,13 @@ void iob_free_queue_qentry(FAR struct iob_s *iob,
               IOB_FLAG_SET(prev, IOB_LINK_GET(last), IOB_CHAIN_END);
             }
 
-          /* Update tail if necessary */
+          /* Update tail if necessary.  The chain may have been extended
+           * after it was enqueued, so qh_tail can point inside this chain
+           * instead of at its real end; the link to the next chain is NULL
+           * exactly for the chain at the tail of the queue.
+           */
 
-          if (iobq->qh_tail == last)
+          if (IOB_LINK_GET(last) == NULL)
             {
               iobq->qh_tail = prev;
             }
