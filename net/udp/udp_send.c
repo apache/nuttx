@@ -258,10 +258,15 @@ void udp_send(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn)
 
 #if defined(CONFIG_NET_UDP_CHECKSUMS) || defined(CONFIG_NET_IPv6)
       /* Calculate UDP checksum.  CONFIG_NET_UDP_CHECKSUMS only gates IPv4:
-       * RFC 8200 forbids a zero UDP checksum over IPv6.
+       * RFC 8200 forbids a zero UDP checksum over IPv6.  The hardware
+       * cannot checksum a datagram that ip_fragout() will split.
        */
 
-      if ((dev->d_features & NETDEV_TX_CSUM) == 0
+      if (((dev->d_features & NETDEV_TX_CSUM) == 0
+#ifdef CONFIG_NET_IPFRAG
+           || dev->d_len > devif_get_mtu(dev)
+#endif
+          )
 #if !defined(CONFIG_NET_UDP_CHECKSUMS) && defined(CONFIG_NET_IPv4)
           && !IFF_IS_IPv4(dev->d_flags)
 #endif
