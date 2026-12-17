@@ -12,7 +12,8 @@ Using Sphinx, the RST files are rendered into HTML files that can be read in you
 Building
 ========
 
-To render the Documentation locally, you should clone the NuttX main repository and navigate into it. Then,
+To render the Documentation locally, you should clone the NuttX main repository and, next to it, the
+apps repository as ``apps`` (see `Applications Documentation`_). Navigate into the NuttX repository. Then,
 
   1. Install Sphinx and other dependencies using pipenv.
      You may also find it helpful on platforms such as Windows and MacOS to use *pyenv*
@@ -48,6 +49,32 @@ To render the Documentation locally, you should clone the NuttX main repository 
 
       $ xdg-open _build/html/index.html
 
+Applications Documentation
+--------------------------
+
+The pages under ``applications/`` (except ``applications/testing/``) are in
+the apps repository, `apache/nuttx-apps <https://github.com/apache/nuttx-apps>`_,
+in ``Documentation/applications/``.  ``make`` links them into
+``Documentation/applications/`` before it runs Sphinx.  It uses the apps tree
+that ``NUTTX_APPS_DIR`` gives (relative to ``Documentation/``).  If
+``NUTTX_APPS_DIR`` is not set, it uses ``../apps`` or ``../nuttx-apps`` (next
+to the nuttx tree), as the NuttX build does:
+
+.. code-block:: console
+
+  $ make html NUTTX_APPS_DIR=/path/to/apps
+
+Without an apps tree, the build does not fail.  The documentation then has
+no applications pages, and references to them show as plain text.
+
+Any apps tree can be used, also your own.  The footer of each applications
+page shows the remote URL, the ``git describe`` output and the commit of the
+apps tree.  It adds "out of tree" when the remote is not apache/nuttx-apps or
+when the apps tree has local changes.
+
+``make.bat`` (Windows) does not link the applications pages.  To build them
+on Windows, use ``make``, for example in WSL.
+
 Live Rebuild
 ------------
 
@@ -74,7 +101,9 @@ Contributions to documentation are appreciated. These can be as simple as fixing
 changes such as documenting parts of NuttX which are not yet covered or even writing guides for other users.
 
 The contribution workflow is the same as for the code, so check the :doc:`/contributing/workflow` to understand
-how your changes should be upstreamed.
+how your changes should be upstreamed.  Send changes to the applications pages
+that are in the apps repository (see `Applications Documentation`_) to
+`apache/nuttx-apps <https://github.com/apache/nuttx-apps>`__.
 
 Some templates are available below for standard documentation types, such as board support documentation or certain
 drivers, etc. These templates can be viewed here in the browser as an HTML render, but when writing your own
