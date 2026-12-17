@@ -74,6 +74,14 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
   /* Make sure that the memory region are properly aligned */
 
   blockstart = (uintptr_t)mem;
+
+  /* Reject an extension whose block end would wrap the address space. */
+
+  if (size > UINTPTR_MAX - blockstart)
+    {
+      return;
+    }
+
   blockend   = blockstart + size;
 
   DEBUGASSERT(MM_ALIGN_UP(blockstart) == blockstart);
@@ -89,6 +97,15 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
     }
 
   bypass = kasan_bypass(true);
+
+  /* Reject an extension that would wrap the total heap size. */
+
+  if (size > SIZE_MAX - heap->mm_heapsize)
+    {
+      kasan_bypass(bypass);
+      mm_unlock(heap);
+      return;
+    }
 
   /* Get the terminal node in the old heap.  The block to extend must
    * immediately follow this node.
