@@ -142,7 +142,9 @@ mempool_multiple_alloc_chunk(FAR struct mempool_multiple_s *mpool,
                                                             align);
         }
 
-      while (chunk == NULL || (FAR char *)chunk->end < ret + size)
+      while (chunk == NULL || ret == NULL ||
+             (FAR char *)chunk->end < ret ||
+             size > (size_t)((FAR char *)chunk->end - ret))
         {
           size_t chunksize;
           FAR char *tmp;
