@@ -87,7 +87,7 @@ def compare_dump_line(dump_line_list, str):
 
     find = 0
     for line in dump_line_list:
-        if line.mem == t.mem and line.size == t.size and t.mem != []:
+        if line.pid == t.pid and line.mem == t.mem and line.size == t.size and t.mem:
             find = 1
             line.cnt += 1
             break
