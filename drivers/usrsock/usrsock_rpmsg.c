@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/atomic.h>
 #include <nuttx/net/dns.h>
 #include <nuttx/net/net.h>
 #include <nuttx/percpu.h>
@@ -39,6 +40,9 @@ struct usrsock_rpmsg_s
 {
   sem_t                 wait;
   struct rpmsg_endpoint ept;
+#ifdef CONFIG_NETDB_DNSCLIENT
+  atomic_t              dns_rx_tid; /* Thread applying a server DNS event */
+#endif
 };
 
 /****************************************************************************
@@ -91,6 +95,16 @@ static int usrsock_rpmsg_send_dns_request(FAR void *arg,
   uint32_t len;
   int ret;
 
+  /* The server already has a nameserver it sent us.  Echoing it back
+   * would also block this rpmsg RX thread waiting for a TX buffer, which
+   * deadlocks once the server is itself blocked sending to us.
+   */
+
+  if (atomic_read(&priv->dns_rx_tid) == gettid())
+    {
+      return OK;
+    }
+
   dns = rpmsg_get_tx_payload_buffer(ept, &len, true);
   if (dns == NULL)
     {
@@ -138,7 +152,12 @@ static int usrsock_rpmsg_dns_handler(FAR struct rpmsg_endpoint *ept,
                                   FAR struct usrsock_rpmsg_dns_event_s *dns)
 {
 #ifdef CONFIG_NETDB_DNSCLIENT
+  FAR struct usrsock_rpmsg_s *priv = ept->priv;
+  pid_t prev = atomic_read(&priv->dns_rx_tid);
+
+  atomic_set(&priv->dns_rx_tid, gettid());
   dns_add_nameserver((FAR struct sockaddr *)(dns + 1), dns->addrlen);
+  atomic_set(&priv->dns_rx_tid, prev);
 #endif
   return 0;
 }
