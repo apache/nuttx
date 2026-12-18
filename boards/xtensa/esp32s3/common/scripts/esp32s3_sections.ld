@@ -340,6 +340,8 @@ SECTIONS
 
     *libc.a:*lib_instrument.*(.text .text.* .literal .literal.*)
     *libc.a:arch_atomic.*(.text .text.* .literal .literal.*)
+    *libc.a:arch_atomic_spinlock.*(.text .text.* .literal .literal.*)
+    *libc.a:arch_atomic_lock.*(.text .text.* .literal .literal.*)
 
     *(.wifirxiram .wifirxiram.*)
     *(.wifi0iram  .wifi0iram.*)

@@ -23,6 +23,10 @@ if(CONFIG_LIBC_ARCH_ELF)
   list(APPEND CSRCS arch_elf.c)
 endif()
 
+if(CONFIG_XTENSA_DISABLE_HW_ATOMICS)
+  list(APPEND CSRCS arch_atomic_lock.c)
+endif()
+
 if(CONFIG_XTENSA_MEMCPY)
   list(APPEND CSRCS arch_memcpy.S)
 endif()
