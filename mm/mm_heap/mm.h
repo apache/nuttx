@@ -248,7 +248,7 @@ struct mm_heap_s
 {
   /* Mutex for controlling access to this heap */
 
-  mutex_t mm_lock;
+  rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
   /* Mutex for the growth of the heap with sbrk() */
@@ -323,13 +323,6 @@ typedef CODE void (*mm_node_handler_t)(FAR struct mm_allocnode_s *node,
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
-
-/* Functions contained in mm_lock.c *****************************************/
-
-int mm_lock(FAR struct mm_heap_s *heap);
-void mm_unlock(FAR struct mm_heap_s *heap);
-irqstate_t mm_lock_irq(FAR struct mm_heap_s *heap);
-void mm_unlock_irq(FAR struct mm_heap_s *heap, irqstate_t state);
 
 /* Functions contained in mm_shrinkchunk.c **********************************/
 

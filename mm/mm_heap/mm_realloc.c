@@ -144,14 +144,9 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
   oldnode = (FAR struct mm_allocnode_s *)
     ((FAR char *)kasan_clear_tag(oldmem) - MM_SIZEOF_ALLOCNODE);
 
-  /* We need to hold the MM mutex while we muck with the nodelist.  When
-   * the lock fails (see mm_malloc()), the old memory stays as it is.
-   */
+  /* We need to hold the MM mutex while we muck with the nodelist. */
 
-  if (mm_lock(heap) < 0)
-    {
-      return NULL;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -188,7 +183,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 
       MM_RECORD(heap, oldnode);
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 #ifdef CONFIG_MM_RECORD_STACK
       backtrace_remove(oldstack);
 #endif
@@ -424,7 +419,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
 
       MM_RECORD(heap, (FAR char *)newmem - MM_SIZEOF_ALLOCNODE);
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 #ifdef CONFIG_MM_RECORD_STACK
       backtrace_remove(oldstack);
 #endif
@@ -456,7 +451,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
        */
 
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       newmem = mm_malloc(heap, size);
       if (newmem)
         {

@@ -79,14 +79,9 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
   DEBUGASSERT(MM_ALIGN_UP(blockstart) == blockstart);
   DEBUGASSERT(MM_ALIGN_DOWN(blockend) == blockend);
 
-  /* Take the memory manager mutex.  When the lock fails (see mm_malloc()),
-   * leave the heap as it is: the break does not move, and sbrk() fails.
-   */
+  /* Take the memory manager mutex. */
 
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -122,7 +117,7 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
   heap->mm_heapsize += size;
 
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   /* Finally "free" the new block of memory where the old terminal node was
    * located.

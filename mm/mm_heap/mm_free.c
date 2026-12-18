@@ -31,6 +31,7 @@
 #include <execinfo.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/irq.h>
 #include <nuttx/sched.h>
 #include <nuttx/trace.h>
 #include <nuttx/mm/mm.h>
@@ -54,7 +55,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
 
   /* Delay the deallocation until a more appropriate time. */
 
-  flags = mm_lock_irq(heap);
+  flags = irq_save();
   delay = get_delayhead(heap);
   bypass = kasan_bypass(true);
 
@@ -90,7 +91,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
 #endif
 
   kasan_bypass(bypass);
-  mm_unlock_irq(heap, flags);
+  irq_restore(flags);
 #endif
 }
 
@@ -124,16 +125,7 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
     }
 #endif
 
-  if (mm_lock(heap) < 0)
-    {
-      /* Meet -ESRCH return, which means we are in situations
-       * during context switching(See mm_lock() & gettid()).
-       * Then add to the delay list.
-       */
-
-      add_delaylist(heap, mem, NULL, false);
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
   nodesize = mm_malloc_size(heap, mem);
@@ -249,7 +241,7 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
   mm_addfreechunk(heap, node);
 
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -322,18 +314,6 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
 #endif
 
 #if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
-  if (mm_lock(heap) < 0)
-    {
-      /* Meet -ESRCH return, which means we are in situations
-       * during context switching(See mm_lock() & gettid()).
-       * The block may be the running thread stack, don't touch it.
-       */
-
-      add_delaylist(heap, mem, NULL, false);
-      return;
-    }
-
-  mm_unlock(heap);
   add_delaylist(heap, mem, NULL, true);
 #else
 

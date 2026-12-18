@@ -130,7 +130,7 @@ struct mm_heap_s
    * the following un-named mutex.
    */
 
-  mutex_t mm_lock;
+  rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
   /* Mutex for the growth of the heap with sbrk() */
@@ -238,9 +238,6 @@ struct mm_memdump_priv_s
  * Private Function Prototypes
  ****************************************************************************/
 
-static int mm_lock(FAR struct mm_heap_s *heap);
-static void mm_unlock(FAR struct mm_heap_s *heap);
-
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -296,38 +293,6 @@ void memdump_dump_pool(FAR struct mm_memdump_priv_s *priv,
 #else
 #  define memdump_info_pool(priv,heap)
 #  define memdump_dump_pool(priv,heap)
-#endif
-
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-
-/****************************************************************************
- * Name: mm_lock_irq
- *
- * Description:
- *   Locking by pausing interruption
- *
- ****************************************************************************/
-
-static irqstate_t mm_lock_irq(FAR struct mm_heap_s *heap)
-{
-  UNUSED(heap);
-  return irq_save();
-}
-
-/****************************************************************************
- * Name: mm_unlock_irq
- *
- * Description:
- *   Release the lock by resuming the interrupt
- *
- ****************************************************************************/
-
-static void mm_unlock_irq(FAR struct mm_heap_s *heap, irqstate_t state)
-{
-  UNUSED(heap);
-  irq_restore(state);
-}
-
 #endif
 
 static void memdump_allocnode(FAR void *ptr, size_t size)
@@ -460,7 +425,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
 
   /* Delay the deallocation until a more appropriate time. */
 
-  flags = mm_lock_irq(heap);
+  flags = irq_save();
   delay = get_delayhead(heap);
 
   if (asan_check)
@@ -481,7 +446,7 @@ static void add_delaylist(FAR struct mm_heap_s *heap, FAR void *mem,
   delay->delaycount++;
 #  endif
 
-  mm_unlock_irq(heap, flags);
+  irq_restore(flags);
 #endif
 }
 
@@ -506,14 +471,7 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
     }
 #endif
 
-  if (mm_lock(heap) < 0)
-    {
-      /* Add to the delay list(see the comment in mm_lock) */
-
-      add_delaylist(heap, mem, NULL, false);
-      return;
-    }
-
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
   size = mm_malloc_size(heap, mem);
 #ifdef CONFIG_MM_RECORD_STACK
   backtrace_remove(((FAR struct memdump_record_s *)
@@ -534,7 +492,7 @@ static void forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
   heap->mm_curused -= size;
   sched_note_heap_free(heap, mem, size, heap->mm_curused);
   tlsf_free(heap->mm_tlsf, mem);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -551,7 +509,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
 
   /* Move the delay list to local */
 
-  flags = mm_lock_irq(heap);
+  flags = irq_save();
   delay = get_delayhead(heap);
 
   tmp = delay->head;
@@ -560,7 +518,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
   if (tmp == NULL || (!force &&
       delay->delaycount < CONFIG_MM_FREE_DELAYCOUNT_MAX))
     {
-      mm_unlock_irq(heap, flags);
+      irq_restore(flags);
       return false;
     }
 
@@ -569,7 +527,7 @@ static bool free_delaylist(FAR struct mm_heap_s *heap, bool force)
 
   delay->head = NULL;
 
-  mm_unlock_irq(heap, flags);
+  irq_restore(flags);
 
   /* Test if the delayed is empty */
 
@@ -683,103 +641,6 @@ static void mallinfo_task_handler(FAR void *ptr, size_t size, int used,
 }
 
 /****************************************************************************
- * Name: mm_lock
- *
- * Description:
- *   Take the MM mutex. This may be called from the OS in certain conditions
- *   when it is impossible to wait on a mutex:
- *     1.The idle process performs the memory corruption check.
- *     2.The task/thread free the memory in the exiting process.
- *
- * Input Parameters:
- *   heap  - heap instance want to take mutex
- *
- * Returned Value:
- *   0 if the lock can be taken, otherwise negative errno.
- *
- ****************************************************************************/
-
-static int mm_lock(FAR struct mm_heap_s *heap)
-{
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-  /* Check current environment */
-
-  if (up_interrupt_context())
-    {
-#  ifndef CONFIG_SMP
-      /* Check the mutex value, if held by someone, then return false.
-       * Or, touch the heap internal data directly.
-       */
-
-      return nxmutex_is_locked(&heap->mm_lock) ? -EAGAIN : 0;
-#  else
-      /* Can't take mutex in SMP interrupt handler */
-
-      return -EAGAIN;
-#  endif
-    }
-  else
-#endif
-
-  /* _SCHED_GETTID() returns the task ID of the task at the head of the
-   * ready-to-run task list.  mm_lock() may be called during context
-   * switches.  There are certain situations during context switching when
-   * the OS data structures are in flux and then can't be freed immediately
-   * (e.g. the running thread stack).
-   *
-   * This is handled by _SCHED_GETTID() to return the special value
-   * -ESRCH to indicate this special situation.
-   */
-
-  if (_SCHED_GETTID() < 0)
-    {
-      return -ESRCH;
-    }
-  else
-    {
-      int ret;
-
-      /* Not nxmutex_lock(): it retries -ECANCELED, and the end of the
-       * process must end the wait for a heap in user memory (see
-       * mm_malloc()).
-       */
-
-      do
-        {
-          ret = nxsem_wait(&heap->mm_lock.sem);
-        }
-      while (ret == -EINTR);
-
-      if (ret >= 0)
-        {
-          nxmutex_add_backtrace(&heap->mm_lock);
-        }
-
-      return ret;
-    }
-}
-
-/****************************************************************************
- * Name: mm_unlock
- *
- * Description:
- *   Release the MM mutex when it is not longer needed.
- *
- ****************************************************************************/
-
-static void mm_unlock(FAR struct mm_heap_s *heap)
-{
-#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
-  if (up_interrupt_context())
-    {
-      return;
-    }
-#endif
-
-  DEBUGVERIFY(nxmutex_unlock(&heap->mm_lock));
-}
-
-/****************************************************************************
  * Name: memdump_handler
  ****************************************************************************/
 
@@ -876,19 +737,14 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
       kasan_register(heapstart, &heapsize);
     }
 
-  /* When the lock fails (see mm_malloc()), add nothing */
-
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   /* Reject a region that would wrap the region end or the total heap size. */
 
   if (heapsize > SIZE_MAX - (uintptr_t)heapstart ||
       heapsize > SIZE_MAX - heap->mm_heapsize)
     {
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
@@ -914,7 +770,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
   tlsf_add_pool(heap->mm_tlsf, heapstart, heapsize);
   sched_note_heap_add(heap, heapstart, heapsize,
                       heap->mm_curused);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -983,8 +839,7 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
     }
 
   /* Other threads of the process, and the kernel, can grow the heap at the
-   * same time.  Hold the break until the heap includes the new pages.  Not
-   * nxmutex_lock(): see mm_lock().
+   * same time.  Hold the break until the heap includes the new pages.
    */
 
   do
@@ -1103,10 +958,7 @@ void mm_checkcorruption(FAR struct mm_heap_s *heap)
     {
       /* Retake the mutex for each region to reduce latencies */
 
-      if (mm_lock(heap) < 0)
-        {
-          return;
-        }
+      DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
       /* Check tlsf control block in the first pass */
 
@@ -1121,7 +973,7 @@ void mm_checkcorruption(FAR struct mm_heap_s *heap)
 
       /* Release the mutex */
 
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
     }
 #undef region
 }
@@ -1150,21 +1002,16 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
 #endif
   DEBUGASSERT(mem == heap->mm_heapend[region]);
 
-  /* Take the memory manager mutex.  When the lock fails (see mm_malloc()),
-   * leave the heap as it is: the break does not move, and sbrk() fails.
-   */
+  /* Take the memory manager mutex. */
 
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   /* Reject an extension that would wrap the heap size or region end. */
 
   if (size > SIZE_MAX - heap->mm_heapsize ||
       size > SIZE_MAX - (uintptr_t)heap->mm_heapend[region])
     {
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
@@ -1178,7 +1025,7 @@ void mm_extend(FAR struct mm_heap_s *heap, FAR void *mem, size_t size,
   heap->mm_heapsize += size;
   heap->mm_heapend[region] += size;
 
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -1220,17 +1067,6 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
 #endif
 
 #if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
-  if (mm_lock(heap) < 0)
-    {
-      /* Add to the delay list(see the comment in mm_lock), the block may
-       * be the running thread stack, don't touch it.
-       */
-
-      add_delaylist(heap, mem, NULL, false);
-      return;
-    }
-
-  mm_unlock(heap);
   add_delaylist(heap, mem, NULL, true);
 #else
   forcefree(heap, mem);
@@ -1453,7 +1289,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
    * a-time access to private data sets).
    */
 
-  nxmutex_init(&(*heap)->mm_lock);
+  nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_init(&(*heap)->mm_brklock);
 #endif
@@ -1592,14 +1428,9 @@ struct mallinfo mm_mallinfo(FAR struct mm_heap_s *heap)
     {
       /* Retake the mutex for each region to reduce latencies */
 
-      /* A lock that fails (see mm_malloc()) leaves the region out */
-
-      if (mm_lock(heap) >= 0)
-        {
-          tlsf_walk_pool(heap->mm_heapstart[region],
-                         mallinfo_handler, &info);
-          mm_unlock(heap);
-        }
+      DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
+      tlsf_walk_pool(heap->mm_heapstart[region], mallinfo_handler, &info);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
     }
 #undef region
 
@@ -1646,14 +1477,10 @@ struct mallinfo_task mm_mallinfo_task(FAR struct mm_heap_s *heap,
     {
       /* Retake the mutex for each region to reduce latencies */
 
-      /* A lock that fails (see mm_malloc()) leaves the region out */
-
-      if (mm_lock(heap) >= 0)
-        {
-          tlsf_walk_pool(heap->mm_heapstart[region],
-                         mallinfo_task_handler, &handle);
-          mm_unlock(heap);
-        }
+      DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
+      tlsf_walk_pool(heap->mm_heapstart[region],
+                     mallinfo_task_handler, &handle);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
     }
 #undef region
 
@@ -1766,14 +1593,9 @@ void mm_memdump(FAR struct mm_heap_s *heap,
   for (region = 0; region < heap->mm_nregions; region++)
 #endif
     {
-      /* A lock that fails (see mm_malloc()) leaves the region out */
-
-      if (mm_lock(heap) >= 0)
-        {
-          tlsf_walk_pool(heap->mm_heapstart[region],
-                         memdump_handler, &priv);
-          mm_unlock(heap);
-        }
+      DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
+      tlsf_walk_pool(heap->mm_heapstart[region], memdump_handler, &priv);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
     }
 #undef region
 
@@ -1868,11 +1690,7 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
    * caller: then there is no memory.
    */
 
-  if (mm_lock(heap) < 0)
-    {
-      return NULL;
-    }
-
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 #ifdef CONFIG_MM_RECORD
   ret = tlsf_malloc(heap->mm_tlsf, size +
                     sizeof(struct memdump_record_s));
@@ -1893,7 +1711,7 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
                             heap->mm_curused);
     }
 
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   if (ret)
     {
@@ -1995,11 +1813,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
    * caller: then there is no memory.
    */
 
-  if (mm_lock(heap) < 0)
-    {
-      return NULL;
-    }
-
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 #ifdef CONFIG_MM_RECORD
   ret = tlsf_memalign(heap->mm_tlsf, alignment, size +
                       sizeof(struct memdump_record_s));
@@ -2020,7 +1834,7 @@ FAR void *mm_memalign(FAR struct mm_heap_s *heap, size_t alignment,
                             heap->mm_curused);
     }
 
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   if (ret)
     {
@@ -2153,11 +1967,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
    * the old memory stays as it is.
    */
 
-  if (mm_lock(heap) < 0)
-    {
-      return NULL;
-    }
-
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
   oldsize = mm_malloc_size(heap, oldmem);
 #ifdef CONFIG_MM_RECORD_STACK
   oldstack = ((FAR struct memdump_record_s *)
@@ -2187,7 +1997,7 @@ FAR void *mm_realloc(FAR struct mm_heap_s *heap, FAR void *oldmem,
                             heap->mm_curused);
     }
 
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   if (newmem)
     {
@@ -2256,7 +2066,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   procfs_unregister_meminfo(heap->mm_procfs);
 #  endif
 #endif
-  nxmutex_destroy(&heap->mm_lock);
+  nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
@@ -2317,9 +2127,9 @@ size_t mm_heapfree_largest(FAR struct mm_heap_s *heap)
 
   free_delaylist(heap, true);
 
-  DEBUGVERIFY(mm_lock(heap));
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
   max_free = tlsf_largest_free_block(heap->mm_tlsf);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 
   return max_free;
 }
