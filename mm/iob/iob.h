@@ -61,7 +61,12 @@
 
 /* Multiple mempool for I/O buffers */
 
-extern FAR struct mempool_s *g_iob_pool[];
+#ifdef CONFIG_BMP
+extern FAR struct mempool_s *g_iob_cpu_pool[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+#  define g_iob_pool g_iob_cpu_pool[this_cpu()]
+#else
+extern FAR struct mempool_s *g_iob_pool[CONFIG_IOB_NPOOLS];
+#endif
 
 /****************************************************************************
  * Inline Functions
