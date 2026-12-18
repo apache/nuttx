@@ -82,21 +82,91 @@ struct ifconf_ipv6_info_s
  *
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: ifconf_ipv4_addr_callback
+ *
+ * Description:
+ *   Callback from netdev_ipv4_foreach() that does the real implementation of
+ *   netdev_ipv4_ifconf().
+ *
+ * Input Parameters:
+ *   dev  - The network device for this callback.
+ *   addr - The IPv4 address.
+ *   arg  - User callback argument
+ *
+ * Returned Value:
+ *   Zero is returned on success; a negated errno value is returned on any
+ *   failure.
+ *
+ ****************************************************************************/
+
 #ifdef CONFIG_NET_IPv4
+static int ifconf_ipv4_addr_callback(FAR struct net_driver_s *dev,
+                                     FAR struct netdev_ifaddr4_s *addr,
+                                     FAR void *arg)
+{
+  FAR struct ifconf_ipv4_info_s *info = (FAR struct ifconf_ipv4_info_s *)arg;
+  FAR struct ifconf *ifc = info->ifc;
+
+  if (ifc->ifc_len + sizeof(struct ifreq) <= info->bufsize)
+    {
+      FAR struct ifreq *req =
+        (FAR struct ifreq *)&ifc->ifc_buf[ifc->ifc_len];
+      FAR struct sockaddr_in *inaddr =
+        (FAR struct sockaddr_in *)&req->ifr_addr;
+#ifdef CONFIG_NETDEV_MULTIPLE_IPv4
+      int addr_idx = addr - dev->d_ipv4;
+      char ifname[IFNAMSIZ + 16];
+
+      /* There is space for information about another adapter.  Within
+       * each ifreq structure, ifr_name will receive the interface name
+       * and ifr_addr the address.  The actual number of bytes
+       * transferred is returned in ifc_len.
+       */
+
+      if (addr_idx > 0)
+        {
+          /* eth0:0 represents the second addr on eth0 */
+
+          if (snprintf(ifname, sizeof(ifname),
+                       "%s:%d", dev->d_ifname, addr_idx - 1) >= IFNAMSIZ)
+            {
+              nwarn("WARNING: ifname too long to print %s:%d\n",
+                    dev->d_ifname, addr_idx - 1);
+            }
+
+          strlcpy(req->ifr_name, ifname, IFNAMSIZ);
+        }
+      else
+#endif
+        {
+          strlcpy(req->ifr_name, dev->d_ifname, IFNAMSIZ);
+        }
+
+      inaddr->sin_family = AF_INET;
+      inaddr->sin_port   = 0;
+      net_ipv4addr_copy(inaddr->sin_addr.s_addr, addr->addr);
+      memset(inaddr->sin_zero, 0, sizeof(inaddr->sin_zero));
+    }
+
+  /* Increment the size of the buffer in any event */
+
+  ifc->ifc_len += sizeof(struct ifreq);
+
+  return OK;
+}
+
 static int ifconf_ipv4_callback(FAR struct net_driver_s *dev, FAR void *arg)
 {
   FAR struct ifconf_ipv4_info_s *info = (FAR struct ifconf_ipv4_info_s *)arg;
-  FAR struct ifconf *ifc;
 
   DEBUGASSERT(dev != NULL && info != NULL && info->ifc != NULL);
-  ifc = info->ifc;
 
   /* Check if this adapter has an IPv4 address assigned and is in the UP
    * state.
    */
 
-  if (!net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY) &&
-      (dev->d_flags & IFF_UP) != 0)
+  if (NETDEV_HAS_V4ADDR(dev) && IFF_IS_UP(dev->d_flags))
     {
       /* Check if we would exceed the buffer space provided by the caller.
        * NOTE: A common usage model is:
@@ -108,35 +178,12 @@ static int ifconf_ipv4_callback(FAR struct net_driver_s *dev, FAR void *arg)
        * 3) Then use the allocated buffer to receive all of the IPv4
        *    interface information on the second SIOCGIFCONF command.
        *
-       * CAUTION: The number of IPv6 capable interface may change between
+       * CAUTION: The number of IPv4 capable interfaces may change between
        * calls.  It is the callers responsibility to behave sanely in such
        * cases.
        */
 
-      if (ifc->ifc_len + sizeof(struct ifreq) <= info->bufsize)
-        {
-          FAR struct ifreq *req =
-            (FAR struct ifreq *)&ifc->ifc_buf[ifc->ifc_len];
-          FAR struct sockaddr_in *inaddr =
-            (FAR struct sockaddr_in *)&req->ifr_addr;
-
-          /* There is space for information about another adapter.  Within
-           * each ifreq structure, ifr_name will receive the interface name
-           * and ifr_addr the address.  The actual number of bytes
-           * transferred is returned in ifc_len.
-           */
-
-          strlcpy(req->ifr_name, dev->d_ifname, IFNAMSIZ);
-
-          inaddr->sin_family = AF_INET;
-          inaddr->sin_port   = 0;
-          net_ipv4addr_copy(inaddr->sin_addr.s_addr, dev->d_ipaddr);
-          memset(inaddr->sin_zero, 0, sizeof(inaddr->sin_zero));
-        }
-
-      /* Increment the size of the buffer in any event */
-
-      ifc->ifc_len += sizeof(struct ifreq);
+      return netdev_ipv4_foreach(dev, ifconf_ipv4_addr_callback, arg);
     }
 
   return 0;
