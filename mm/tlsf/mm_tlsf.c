@@ -49,6 +49,7 @@
 #include <nuttx/mm/mempool.h>
 #include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
+#include <nuttx/trace.h>
 #include <nuttx/pgalloc.h>
 
 #include "tlsf/tlsf.h"
@@ -1900,6 +1901,11 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
       return mm_malloc(heap, size);
     }
 #endif
+
+  else if (MM_INTERNAL_HEAP(heap))
+    {
+      mm_trace_diag(DIAG_MM_ALLOC_FAIL, "Size:%zu", size);
+    }
 
   return ret;
 }
