@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 #include <nuttx/atomic.h>
 #include <nuttx/compiler.h>
+#include <nuttx/percpu.h>
 
 #include <stdint.h>
 #include <stddef.h>
@@ -71,6 +72,212 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
 #  define CONFIG_IOB_THROTTLE 0
 #endif
 
+#ifdef CONFIG_BMP
+
+/* Fill in 0 defaults so the MAX macros and static arrays below are
+ * valid for CPUs and levels that are not configured.
+ */
+
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU0
+#    define CONFIG_IOB_NBUFFERS2_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU0
+#    define CONFIG_IOB_BUFSIZE2_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU0
+#    define CONFIG_IOB_NBUFFERS3_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU0
+#    define CONFIG_IOB_BUFSIZE3_CPU0 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU1
+#    define CONFIG_IOB_NPOOLS_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU1
+#    define CONFIG_IOB_NBUFFERS1_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU1
+#    define CONFIG_IOB_BUFSIZE1_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU1
+#    define CONFIG_IOB_NBUFFERS2_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU1
+#    define CONFIG_IOB_BUFSIZE2_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU1
+#    define CONFIG_IOB_NBUFFERS3_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU1
+#    define CONFIG_IOB_BUFSIZE3_CPU1 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU2
+#    define CONFIG_IOB_NPOOLS_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU2
+#    define CONFIG_IOB_NBUFFERS1_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU2
+#    define CONFIG_IOB_BUFSIZE1_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU2
+#    define CONFIG_IOB_NBUFFERS2_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU2
+#    define CONFIG_IOB_BUFSIZE2_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU2
+#    define CONFIG_IOB_NBUFFERS3_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU2
+#    define CONFIG_IOB_BUFSIZE3_CPU2 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU3
+#    define CONFIG_IOB_NPOOLS_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU3
+#    define CONFIG_IOB_NBUFFERS1_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU3
+#    define CONFIG_IOB_BUFSIZE1_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU3
+#    define CONFIG_IOB_NBUFFERS2_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU3
+#    define CONFIG_IOB_BUFSIZE2_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU3
+#    define CONFIG_IOB_NBUFFERS3_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU3
+#    define CONFIG_IOB_BUFSIZE3_CPU3 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU4
+#    define CONFIG_IOB_NPOOLS_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU4
+#    define CONFIG_IOB_NBUFFERS1_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU4
+#    define CONFIG_IOB_BUFSIZE1_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU4
+#    define CONFIG_IOB_NBUFFERS2_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU4
+#    define CONFIG_IOB_BUFSIZE2_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU4
+#    define CONFIG_IOB_NBUFFERS3_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU4
+#    define CONFIG_IOB_BUFSIZE3_CPU4 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU5
+#    define CONFIG_IOB_NPOOLS_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU5
+#    define CONFIG_IOB_NBUFFERS1_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU5
+#    define CONFIG_IOB_BUFSIZE1_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU5
+#    define CONFIG_IOB_NBUFFERS2_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU5
+#    define CONFIG_IOB_BUFSIZE2_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU5
+#    define CONFIG_IOB_NBUFFERS3_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU5
+#    define CONFIG_IOB_BUFSIZE3_CPU5 0
+#  endif
+
+/* Maximum number of pool levels across all CPUs.  Used as the second
+ * dimension of g_iob_cpu_pool[NCPUS][NPOOLS].
+ */
+
+#  define CONFIG_IOB_NPOOLS \
+    MAX(MAX(MAX(CONFIG_IOB_NPOOLS_CPU0, CONFIG_IOB_NPOOLS_CPU1), \
+            MAX(CONFIG_IOB_NPOOLS_CPU2, CONFIG_IOB_NPOOLS_CPU3)), \
+            MAX(CONFIG_IOB_NPOOLS_CPU4, CONFIG_IOB_NPOOLS_CPU5))
+
+/* Maximum level-1 buffer size across all CPUs.  struct iob_s is
+ * shared by every CPU, so its field widths must fit the widest.
+ */
+
+#  define CONFIG_IOB_BUFSIZE_MAX \
+    MAX(MAX(MAX(CONFIG_IOB_BUFSIZE1_CPU0, CONFIG_IOB_BUFSIZE1_CPU1), \
+            MAX(CONFIG_IOB_BUFSIZE1_CPU2, CONFIG_IOB_BUFSIZE1_CPU3)), \
+            MAX(CONFIG_IOB_BUFSIZE1_CPU4, CONFIG_IOB_BUFSIZE1_CPU5))
+
+#  define CONFIG_IOB_NBUFFERS_CPU0 \
+    (CONFIG_IOB_NBUFFERS1_CPU0 + CONFIG_IOB_NBUFFERS2_CPU0 + \
+     CONFIG_IOB_NBUFFERS3_CPU0)
+#  define CONFIG_IOB_NBUFFERS_CPU1 \
+    (CONFIG_IOB_NBUFFERS1_CPU1 + CONFIG_IOB_NBUFFERS2_CPU1 + \
+     CONFIG_IOB_NBUFFERS3_CPU1)
+#  define CONFIG_IOB_NBUFFERS_CPU2 \
+    (CONFIG_IOB_NBUFFERS1_CPU2 + CONFIG_IOB_NBUFFERS2_CPU2 + \
+     CONFIG_IOB_NBUFFERS3_CPU2)
+#  define CONFIG_IOB_NBUFFERS_CPU3 \
+    (CONFIG_IOB_NBUFFERS1_CPU3 + CONFIG_IOB_NBUFFERS2_CPU3 + \
+     CONFIG_IOB_NBUFFERS3_CPU3)
+#  define CONFIG_IOB_NBUFFERS_CPU4 \
+    (CONFIG_IOB_NBUFFERS1_CPU4 + CONFIG_IOB_NBUFFERS2_CPU4 + \
+     CONFIG_IOB_NBUFFERS3_CPU4)
+#  define CONFIG_IOB_NBUFFERS_CPU5 \
+    (CONFIG_IOB_NBUFFERS1_CPU5 + CONFIG_IOB_NBUFFERS2_CPU5 + \
+     CONFIG_IOB_NBUFFERS3_CPU5)
+
+#  define CONFIG_IOB_NBUFFERS_MAX \
+    MAX(MAX(MAX(CONFIG_IOB_NBUFFERS_CPU0, CONFIG_IOB_NBUFFERS_CPU1), \
+            MAX(CONFIG_IOB_NBUFFERS_CPU2, CONFIG_IOB_NBUFFERS_CPU3)), \
+            MAX(CONFIG_IOB_NBUFFERS_CPU4, CONFIG_IOB_NBUFFERS_CPU5))
+
+/* Per-CPU per-level configuration, indexed by [cpu][level].  Defined
+ * once in mm/iob/iob_initialize.c.
+ */
+
+extern const int g_iob_nbuffers[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+extern const int g_iob_bufsize[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+
+static inline_function int iob_get_nbuffers(int level)
+{
+  if (level >= CONFIG_IOB_NPOOLS)
+    {
+      return 0;
+    }
+
+  return g_iob_nbuffers[this_cpu()][level];
+}
+
+static inline_function int iob_get_bufsize(int level)
+{
+  if (level >= CONFIG_IOB_NPOOLS)
+    {
+      return 0;
+    }
+
+  return g_iob_bufsize[this_cpu()][level];
+}
+
+#  define CONFIG_IOB_NBUFFERS  iob_get_nbuffers(0)
+#  define CONFIG_IOB_NBUFFERS2 iob_get_nbuffers(1)
+#  define CONFIG_IOB_NBUFFERS3 iob_get_nbuffers(2)
+#  define CONFIG_IOB_BUFSIZE   iob_get_bufsize(0)
+#  define CONFIG_IOB_BUFSIZE2  iob_get_bufsize(1)
+#  define CONFIG_IOB_BUFSIZE3  iob_get_bufsize(2)
+#else /* !CONFIG_BMP */
+
 /* Some I/O buffers should be allocated */
 
 #if !defined(CONFIG_IOB_NBUFFERS)
@@ -85,6 +292,19 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
 #if CONFIG_IOB_NBUFFERS <= CONFIG_IOB_THROTTLE
 #  error CONFIG_IOB_NBUFFERS <= CONFIG_IOB_THROTTLE
 #endif
+
+#  define CONFIG_IOB_BUFSIZE_MAX CONFIG_IOB_BUFSIZE
+
+#  if CONFIG_IOB_NPOOLS <= 1
+#    define CONFIG_IOB_NBUFFERS_MAX CONFIG_IOB_NBUFFERS
+#  elif CONFIG_IOB_NPOOLS <= 2
+#    define CONFIG_IOB_NBUFFERS_MAX \
+       (CONFIG_IOB_NBUFFERS + CONFIG_IOB_NBUFFERS2)
+#  else
+#    define CONFIG_IOB_NBUFFERS_MAX \
+       (CONFIG_IOB_NBUFFERS + CONFIG_IOB_NBUFFERS2 + CONFIG_IOB_NBUFFERS3)
+#  endif
+#endif /* CONFIG_BMP */
 
 /* Default config of alignment and head padding size */
 
@@ -194,7 +414,7 @@ struct iob_s
 
   /* Payload */
 
-#if CONFIG_IOB_BUFSIZE < 256
+#if CONFIG_IOB_BUFSIZE_MAX < 256
   uint8_t  io_len;      /* Length of the data in the entry */
   uint8_t  io_offset;   /* Data begins at this offset */
 #else
