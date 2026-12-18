@@ -107,6 +107,9 @@ class SymbolTables(object):
         if self.elffile is None:
             return
         symtable = self.get_symtable()
+        if symtable is None:
+            return
+
         for nsym, symbol in enumerate(symtable.iter_symbols()):
             if self.symbol_filter(symbol) is not None:
                 try:
