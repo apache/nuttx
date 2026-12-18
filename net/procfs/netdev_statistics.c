@@ -50,8 +50,15 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#define NETSTAT_IPv4_IDX 1
+
 #ifdef CONFIG_NET_IPv4
-#  define NETSTAT_IPv6_IDX 2
+#  if defined(CONFIG_NETDEV_MULTIPLE_IPv4) && \
+      defined(CONFIG_DESIGNATED_INITIALIZERS)
+#    define NETSTAT_IPv6_IDX (NETSTAT_IPv4_IDX + CONFIG_NETDEV_MAX_IPv4_ADDR)
+#  else
+#    define NETSTAT_IPv6_IDX (NETSTAT_IPv4_IDX + 1)
+#  endif
 #else
 #  define NETSTAT_IPv6_IDX 1
 #endif
@@ -93,7 +100,13 @@ static const linegen_t g_netstat_linegen[] =
 {
   netprocfs_linklayer
 #ifdef CONFIG_NET_IPv4
+#  if defined(CONFIG_NETDEV_MULTIPLE_IPv4) && \
+      defined(CONFIG_DESIGNATED_INITIALIZERS)
+  , [NETSTAT_IPv4_IDX ... NETSTAT_IPv4_IDX + CONFIG_NETDEV_MAX_IPv4_ADDR - 1]
+  = netprocfs_inet4addresses
+#  else
   , netprocfs_inet4addresses
+#  endif
 #endif
 #ifdef CONFIG_NET_IPv6
 #  if defined(CONFIG_NETDEV_MULTIPLE_IPv6) && \
@@ -284,46 +297,60 @@ static int netprocfs_inet4addresses(FAR struct netprocfs_file_s *netfile)
 {
   FAR struct net_driver_s *dev;
   struct in_addr addr;
+  int idx = netfile->lineno - NETSTAT_IPv4_IDX;
   int len = 0;
   char inetaddr[INET_ADDRSTRLEN];
 
   DEBUGASSERT(netfile != NULL && netfile->dev != NULL);
   dev = netfile->dev;
 
+#ifdef CONFIG_NETDEV_MULTIPLE_IPv4
+  if (idx > 0 && net_ipv4addr_cmp(dev->d_ipv4[idx].addr, INADDR_ANY))
+    {
+      return 0;
+    }
+#endif
+
   /* Show the IPv4 address */
 
-  addr.s_addr = dev->d_ipaddr;
+  addr.s_addr = dev->d_ipv4[idx].addr;
   len += snprintf(&netfile->line[len], NET_LINELEN - len,
                   "\tinet addr:%s ", inet_ntoa_r(addr, inetaddr,
                                                  sizeof(inetaddr)));
 #ifdef CONFIG_NET_ARP_ACD
-  if (dev->d_acd.conflict_flag == ARP_ACD_ADDRESS_CONFLICT)
+  if (idx == 0)
     {
-      len += snprintf(&netfile->line[len], NET_LINELEN - len,
-                      "(conflict!) ");
-    }
-  else if (dev->d_acd.state == ARP_ACD_STATE_ANNOUNCING ||
-           (dev->d_acd.state == ARP_ACD_STATE_INIT &&
-            dev->d_acd.need_announce))
-    {
-      len += snprintf(&netfile->line[len], NET_LINELEN - len,
-                      "(acd:ann) ");
+      if (dev->d_acd.conflict_flag == ARP_ACD_ADDRESS_CONFLICT)
+        {
+          len += snprintf(&netfile->line[len], NET_LINELEN - len,
+                          "(conflict!) ");
+        }
+      else if (dev->d_acd.state == ARP_ACD_STATE_ANNOUNCING ||
+               (dev->d_acd.state == ARP_ACD_STATE_INIT &&
+                dev->d_acd.need_announce))
+        {
+          len += snprintf(&netfile->line[len], NET_LINELEN - len,
+                          "(acd:ann) ");
+        }
     }
 #endif
 
-  /* Show the IPv4 default router address */
+  /* Show the IPv4 default router address on the primary entry */
 
-  addr.s_addr = dev->d_draddr;
-  len += snprintf(&netfile->line[len], NET_LINELEN - len,
-                  "DRaddr:%s ", inet_ntoa_r(addr, inetaddr,
-                                            sizeof(inetaddr)));
+  if (idx == 0)
+    {
+      addr.s_addr = dev->d_draddr;
+      len += snprintf(&netfile->line[len], NET_LINELEN - len,
+                      "DRaddr:%s ", inet_ntoa_r(addr, inetaddr,
+                                                sizeof(inetaddr)));
+    }
 
   /* Show the IPv4 network mask */
 
-  addr.s_addr = dev->d_netmask;
+  addr.s_addr = dev->d_ipv4[idx].mask;
   len += snprintf(&netfile->line[len], NET_LINELEN - len,
-#ifdef CONFIG_NET_IPv6
-                  "Mask:%s\n",    /* IPv6 addresses will follow */
+#if defined(CONFIG_NET_IPv6) || defined(CONFIG_NETDEV_MULTIPLE_IPv4)
+                  "Mask:%s\n",
 #else
                   "Mask:%s\n\n",  /* Double space at end of device description */
 #endif
