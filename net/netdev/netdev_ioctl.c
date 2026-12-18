@@ -1029,7 +1029,8 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
     {
 #ifdef CONFIG_NET_IPv4
       case SIOCGIFADDR:  /* Get IP address */
-        ioctl_get_ipv4addr(&req->ifr_addr, dev->d_ipaddr);
+        idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
+        ioctl_get_ipv4addr(&req->ifr_addr, dev->d_ipv4[idx].addr);
         break;
 
       case SIOCGIFDSTADDR:  /* Get P-to-P address */
@@ -1041,8 +1042,9 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
         break;
 
       case SIOCGIFBRDADDR:  /* Get broadcast IP address */
-        ioctl_get_ipv4broadcast(&req->ifr_broadaddr, dev->d_ipaddr,
-                                dev->d_netmask, dev->d_flags);
+        idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
+        ioctl_get_ipv4broadcast(&req->ifr_broadaddr, dev->d_ipv4[idx].addr,
+                                dev->d_ipv4[idx].mask, dev->d_flags);
         break;
 
       case SIOCSIFBRDADDR:  /* Set broadcast IP address */
@@ -1050,11 +1052,13 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
         break;
 
       case SIOCGIFNETMASK:  /* Get network mask */
-        ioctl_get_ipv4addr(&req->ifr_addr, dev->d_netmask);
+        idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
+        ioctl_get_ipv4addr(&req->ifr_addr, dev->d_ipv4[idx].mask);
         break;
 
       case SIOCSIFNETMASK:  /* Set network mask */
-        ioctl_set_ipv4addr(&dev->d_netmask, &req->ifr_addr);
+        idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
+        ioctl_set_ipv4addr(&dev->d_ipv4[idx].mask, &req->ifr_addr);
         break;
 #endif
 
@@ -1315,15 +1319,17 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
 #ifdef CONFIG_NET_IPv4
         if (psock->s_domain != PF_INET6)
           {
-            if (net_ipv4addr_cmp(dev->d_ipaddr,
+            idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
+            if (net_ipv4addr_cmp(dev->d_ipv4[idx].addr,
                 ((FAR struct sockaddr_in *)&req->ifr_addr)->sin_addr.s_addr))
               {
                 break;
               }
 
-            ioctl_set_ipv4addr(&dev->d_ipaddr, &req->ifr_addr);
+            ioctl_set_ipv4addr(&dev->d_ipv4[idx].addr, &req->ifr_addr);
             netlink_device_notify_ipaddr(dev, RTM_NEWADDR, AF_INET,
-                         &dev->d_ipaddr, net_ipv4_mask2pref(dev->d_netmask));
+              &dev->d_ipv4[idx].addr,
+              net_ipv4_mask2pref(dev->d_ipv4[idx].mask));
 
 #ifdef CONFIG_NET_ARP_ACD
             arp_acd_set_addr(dev);
@@ -1351,9 +1357,11 @@ static int netdev_ifr_ioctl(FAR struct socket *psock, int cmd,
 #ifdef CONFIG_NET_IPv4
         if (psock->s_domain != PF_INET6)
           {
+            idx = MIN(idx, CONFIG_NETDEV_MAX_IPv4_ADDR - 1);
             netlink_device_notify_ipaddr(dev, RTM_DELADDR, AF_INET,
-                         &dev->d_ipaddr, net_ipv4_mask2pref(dev->d_netmask));
-            dev->d_ipaddr = 0;
+              &dev->d_ipv4[idx].addr,
+              net_ipv4_mask2pref(dev->d_ipv4[idx].mask));
+            dev->d_ipv4[idx].addr = 0;
           }
 #endif
 
