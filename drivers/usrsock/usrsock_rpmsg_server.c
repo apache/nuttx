@@ -603,16 +603,21 @@ static int usrsock_rpmsg_recvfrom_handler(FAR struct rpmsg_endpoint *ept,
               outaddrlen ? (FAR struct sockaddr *)(ack + 1) : NULL,
               outaddrlen ? &outaddrlen : NULL);
       totlen = ret;
+
+      /* The client expects the payload right after the returned address
+       * rather than after the requested address size.
+       */
+
+      if (ret > 0 && outaddrlen < inaddrlen)
+        {
+          memmove((FAR void *)(ack + 1) + outaddrlen,
+                  (FAR void *)(ack + 1) + inaddrlen, ret);
+        }
+
       if (ret > 0 && (priv->socks[req->usockid].s_type & SOCK_TYPE_MASK) ==
                       SOCK_STREAM)
         {
           FAR struct socket_conn_s *conn = priv->socks[req->usockid].s_conn;
-
-          if (outaddrlen < inaddrlen)
-            {
-              memcpy((FAR void *)(ack + 1) + outaddrlen,
-                     (FAR void *)(ack + 1) + inaddrlen, ret);
-            }
 
           /* Hold conn_lock to combine get_tx_payload and recvfrom together.
            * Otherwise we may keep holding tx buffer when waiting conn_lock
