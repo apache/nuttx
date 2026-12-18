@@ -752,11 +752,9 @@ static int esph_transmit(FAR struct netdev_lowerhalf_s *dev,
     }
   else
     {
-      ret = netpkt_tryadd_queue(pkt, &priv->txq);
-      if (ret >= 0)
-        {
-          priv->txcount++;
-        }
+      netpkt_add_queue(pkt, &priv->txq);
+      priv->txcount++;
+      ret = OK;
     }
 
   spin_unlock_irqrestore(&priv->qlock, flags);
@@ -1576,7 +1574,15 @@ void esph_netdev_rx(FAR struct esph_dev_s *dev, FAR const uint8_t *frame,
   if (ret >= 0)
     {
       flags = spin_lock_irqsave(&priv->qlock);
-      ret = priv->up ? netpkt_tryadd_queue(pkt, &priv->rxq) : -ENETDOWN;
+      if (priv->up)
+        {
+          netpkt_add_queue(pkt, &priv->rxq);
+        }
+      else
+        {
+          ret = -ENETDOWN;
+        }
+
       spin_unlock_irqrestore(&priv->qlock, flags);
     }
 
