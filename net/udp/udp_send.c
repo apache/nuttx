@@ -191,7 +191,8 @@ void udp_send(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn)
           dev->d_len        = dev->d_sndlen + IPv4UDP_HDRLEN;
 
           src = net_ipv4addr_cmp(conn->u.ipv4.laddr, INADDR_ANY) ?
-                &dev->d_ipaddr : &conn->u.ipv4.laddr;
+                &netdev_ipv4_srcifaddr(dev, raddr)->addr :
+                &conn->u.ipv4.laddr;
 
           ipv4_build_header(IPv4BUF, dev->d_len, IP_PROTO_UDP,
                             src, &raddr, conn->sconn.s_ttl,

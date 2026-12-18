@@ -88,7 +88,9 @@ static void netpoll_udp_build_header(FAR struct netpoll_s *np,
   offset += ETH_HDRLEN;
   ipv4   = (FAR struct ipv4_hdr_s *)&data[offset];
   ipv4_build_header(ipv4, pkt->io_pktlen, IP_PROTO_UDP,
-                    &lower->netdev.d_ipaddr, &np->destipaddr,
+                    &netdev_ipv4_srcifaddr(&lower->netdev,
+                                           np->destipaddr)->addr,
+                    &np->destipaddr,
                     IP_TTL_DEFAULT, 0, NULL);
 
   /* Fill UDP header */
@@ -477,7 +479,7 @@ ssize_t netpoll_udp_recv(FAR struct netpoll_s *np, FAR void *buf, size_t len)
       /* Check if the packet is destined for our IP address. */
 
       addr = net_ip4addr_conv32(ipv4->destipaddr);
-      if (!net_ipv4addr_cmp(addr, lower->netdev.d_ipaddr))
+      if (!NETDEV_IS_MY_V4ADDR(&lower->netdev, addr))
         {
           NETDEV_RXDROPPED(&lower->netdev);
           goto errout;

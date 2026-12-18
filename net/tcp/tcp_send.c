@@ -588,7 +588,9 @@ void tcp_reset(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
       FAR struct ipv4_hdr_s *ipv4 = IPv4BUF;
 
       ipv4_build_header(IPv4BUF, dev->d_len, IP_PROTO_TCP,
-                        &dev->d_ipaddr, (FAR in_addr_t *)ipv4->srcipaddr,
+                        &netdev_ipv4_srcifaddr(dev,
+                          net_ip4addr_conv32(ipv4->destipaddr))->addr,
+                        (FAR in_addr_t *)ipv4->srcipaddr,
                         conn ? conn->sconn.s_ttl : IP_TTL_DEFAULT,
                         conn ? conn->sconn.s_tos : 0, NULL);
 

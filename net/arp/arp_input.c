@@ -122,7 +122,7 @@ static int arp_in(FAR struct net_driver_s *dev)
 
         /* ARP request. If it asked for our address, we send out a reply. */
 
-        if (net_ipv4addr_cmp(ipaddr, dev->d_ipaddr))
+        if (NETDEV_IS_MY_V4ADDR(dev, ipaddr))
           {
             FAR struct eth_hdr_s *eth = ETHBUF;
 
@@ -143,7 +143,7 @@ static int arp_in(FAR struct net_driver_s *dev)
 
             arp->ah_dipaddr[0] = arp->ah_sipaddr[0];
             arp->ah_dipaddr[1] = arp->ah_sipaddr[1];
-            net_ipv4addr_hdrcopy(arp->ah_sipaddr, &dev->d_ipaddr);
+            net_ipv4addr_hdrcopy(arp->ah_sipaddr, &ipaddr);
             arp_dump(arp);
 
             eth->type  = HTONS(ETHTYPE_ARP);
@@ -160,7 +160,7 @@ static int arp_in(FAR struct net_driver_s *dev)
             /* Gratuitous request arp the sender ip should be a unicast ip */
 
             if (net_ipv4addr_cmp(sipaddr, dev->d_draddr) ||
-                net_ipv4addr_maskcmp(sipaddr, dev->d_ipaddr, dev->d_netmask))
+                NETDEV_V4ADDR_ONLINK(dev, sipaddr))
               {
                 arp_hdr_update(dev, arp->ah_sipaddr, arp->ah_shwaddr);
               }
@@ -175,7 +175,7 @@ static int arp_in(FAR struct net_driver_s *dev)
          * for us.
          */
 
-        if (net_ipv4addr_cmp(ipaddr, dev->d_ipaddr))
+        if (NETDEV_IS_MY_V4ADDR(dev, ipaddr))
           {
             /* Yes... Insert the address mapping in the ARP table */
 
@@ -196,7 +196,7 @@ static int arp_in(FAR struct net_driver_s *dev)
             /* Gratuitous request arp the sender ip should be a unicast ip */
 
             if (net_ipv4addr_cmp(sipaddr, dev->d_draddr) ||
-                net_ipv4addr_maskcmp(sipaddr, dev->d_ipaddr, dev->d_netmask))
+                NETDEV_V4ADDR_ONLINK(dev, sipaddr))
               {
                 arp_hdr_update(dev, arp->ah_sipaddr, arp->ah_shwaddr);
               }

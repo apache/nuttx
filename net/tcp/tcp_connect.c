@@ -350,7 +350,9 @@ int psock_tcp_connect(FAR struct socket *psock,
         {
           if (net_ipv4addr_cmp(conn->u.ipv4.laddr, INADDR_ANY))
             {
-              net_ipv4addr_copy(conn->u.ipv4.laddr, conn->dev->d_ipaddr);
+              net_ipv4addr_copy(conn->u.ipv4.laddr,
+                                netdev_ipv4_srcaddr(conn->dev,
+                                                    conn->u.ipv4.raddr));
             }
         }
 #endif /* CONFIG_NET_IPv4 */

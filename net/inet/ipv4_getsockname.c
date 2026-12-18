@@ -230,7 +230,7 @@ int ipv4_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
   /* Set the address family and the IP address */
 
   outaddr.sin_family      = psock->s_domain;
-  outaddr.sin_addr.s_addr = dev->d_ipaddr;
+  outaddr.sin_addr.s_addr = netdev_ipv4_srcaddr(dev, ripaddr);
 
   /* Copy as much of the address as the buffer holds.  *addrlen gives the
    * length of the whole address, so the caller sees a truncation.

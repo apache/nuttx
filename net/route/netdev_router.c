@@ -141,7 +141,7 @@ static int net_ipv4_devmatch(FAR struct net_route_ipv4_s *route,
    */
 
   if (net_ipv4addr_maskcmp(route->target, match->target, route->netmask) &&
-      net_ipv4addr_maskcmp(route->router, dev->d_ipaddr, dev->d_netmask)
+      NETDEV_V4ADDR_ONLINK(dev, route->router)
 #ifdef CONFIG_ROUTE_LONGEST_MATCH
       && prefixlen > match->prefixlen
 #endif

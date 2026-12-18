@@ -132,7 +132,7 @@ static int arp_match(FAR struct net_driver_s *dev, FAR void *arg)
    * lookup.
    */
 
-  if (!net_ipv4addr_cmp(dev->d_ipaddr, info->ai_ipaddr))
+  if (!NETDEV_IS_MY_V4ADDR(dev, info->ai_ipaddr))
     {
       return 0;
     }

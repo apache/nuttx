@@ -954,7 +954,7 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
           netdev_list_lock();
           for (dev = g_netdevices; dev; dev = dev->flink)
             {
-              if (net_ipv4addr_cmp(inaddr->sin_addr.s_addr, dev->d_ipaddr))
+              if (NETDEV_IS_MY_V4ADDR(dev, inaddr->sin_addr.s_addr))
                 {
                   ret = 0;
                   break;

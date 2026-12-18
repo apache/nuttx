@@ -92,7 +92,7 @@ void arp_ipin(FAR struct net_driver_s *dev)
    */
 
   srcipaddr = net_ip4addr_conv32(ARPIPBUF->eh_srcipaddr);
-  if (net_ipv4addr_maskcmp(srcipaddr, dev->d_ipaddr, dev->d_netmask))
+  if (NETDEV_V4ADDR_ONLINK(dev, srcipaddr))
     {
       arp_hdr_update(dev, ARPIPBUF->eh_srcipaddr, ETHBUF->src);
     }

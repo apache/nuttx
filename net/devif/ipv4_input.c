@@ -345,20 +345,11 @@ static int ipv4_in(FAR struct net_driver_s *dev)
    * non-local packets as broadcast, multicast, or forwardable unicast.
    */
 
-  if (net_ipv4addr_cmp(destipaddr, dev->d_ipaddr))
+  if (NETDEV_IS_MY_V4ADDR(dev, destipaddr))
     {
-#ifdef CONFIG_NET_ICMP
-      if (net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY))
-        {
-          nwarn("WARNING: No IP address assigned\n");
-          goto drop;
-        }
-#endif
     }
   else if (net_ipv4addr_cmp(destipaddr, INADDR_BROADCAST) ||
-           (net_ipv4addr_maskcmp(destipaddr, dev->d_ipaddr,
-                                 dev->d_netmask) &&
-            net_ipv4addr_broadcast(destipaddr, dev->d_netmask)))
+           netdev_ipv4_is_broadcast(dev, destipaddr))
     {
 #ifdef CONFIG_NET_IPFORWARD_BROADCAST
       ipv4_forward_broadcast(dev, ipv4);
@@ -405,7 +396,7 @@ static int ipv4_in(FAR struct net_driver_s *dev)
 #ifdef CONFIG_NET_IPFORWARD
       /* Try to forward the packet if device has a configured IP */
 
-      if (!net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY) &&
+      if (NETDEV_HAS_V4ADDR(dev) &&
           ipv4_forward(dev, ipv4) >= 0)
         {
           /* The packet was forwarded.  Return success; d_len will

@@ -87,7 +87,8 @@ static void udp_path(FAR struct udp_conn_s *conn, FAR char *buf, size_t len)
               dev = udp_find_raddr_device(conn, NULL);
               if (dev != NULL)
                 {
-                  laddr = &dev->d_ipaddr;
+                  laddr = (FAR void *)&netdev_ipv4_srcifaddr(
+                                       dev, conn->u.ipv4.raddr)->addr;
                 }
             }
         }

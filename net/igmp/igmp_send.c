@@ -73,6 +73,7 @@
 static uint16_t igmp_chksum(FAR uint8_t *buffer, int buflen)
 {
   uint16_t sum = net_chksum((FAR uint16_t *)buffer, buflen);
+
   return sum ? sum : 0xffff;
 }
 #endif
@@ -150,7 +151,8 @@ void igmp_send(FAR struct net_driver_s *dev, FAR struct igmp_group_s *group,
   opt.len = sizeof(uint32_t);
 
   ipv4_build_header(IPv4BUF, dev->d_len, IP_PROTO_IGMP,
-                    &dev->d_ipaddr, destipaddr, IGMP_TTL, 0, &opt);
+                    &netdev_ipv4_srcifaddr(dev, *destipaddr)->addr,
+                    destipaddr, IGMP_TTL, 0, &opt);
 
   /* Set up the IGMP message */
 
