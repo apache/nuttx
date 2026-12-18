@@ -76,6 +76,118 @@ struct myifaddrs
  *
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: getmulti_ipv4addr
+ *
+ * Input Parameters:
+ *   fd     - socket fd of ioctl.
+ *   req    - lifreq struct for ioctl request.
+ *   ifaddr - the ifaddrs struct to be filled.
+ *
+ * Returned Value:
+ *   On success, getmulti_ipv4addr() returns newest pointer of the linked
+ *   list; on error, NULL is returned.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NETDEV_MAX_IPv4_ADDR
+static FAR struct myifaddrs *getmulti_ipv4addr(int fd,
+                                               FAR struct lifreq *req,
+                                               FAR struct myifaddrs *ifaddr)
+{
+  FAR struct sockaddr_in *ipv4addr;
+  FAR struct myifaddrs *next;
+  int index;
+
+  if (req == NULL || ifaddr == NULL)
+    {
+      return NULL;
+    }
+
+  /* eth0:0 is the second ipaddr */
+
+  for (index = 0; index < CONFIG_NETDEV_MAX_IPv4_ADDR - 1; index++)
+    {
+      char alias[IFNAMSIZ];
+      int len = snprintf(alias, sizeof(alias), "%s:%d", ifaddr->name, index);
+
+      if (len < 0 || len >= sizeof(alias))
+        {
+          nwarn("ifname %s:%2d error or too long\n", ifaddr->name, index);
+          return ifaddr;
+        }
+
+      strlcpy(req->lifr_name, alias, sizeof(req->lifr_name));
+      if (ioctl(fd, SIOCGIFADDR, (unsigned long)req) < 0)
+        {
+          continue;
+        }
+
+      ipv4addr = (FAR struct sockaddr_in *)&(req->lifr_addr);
+      if (ipv4addr->sin_addr.s_addr == INADDR_ANY)
+        {
+          continue;
+        }
+
+      if (ifaddr->addrs.ifa_addr != NULL)
+        {
+          next = lib_zalloc(sizeof(*next));
+          if (next == NULL)
+            {
+              return NULL;
+            }
+
+          strlcpy(next->name, ifaddr->name, sizeof(next->name));
+          next->addrs.ifa_name  = next->name;
+          next->addrs.ifa_flags = ifaddr->addrs.ifa_flags;
+          if (ifaddr->addrs.ifa_data != NULL)
+            {
+              memcpy(&next->hwaddr, &ifaddr->hwaddr, sizeof(next->hwaddr));
+              next->addrs.ifa_data = &next->hwaddr;
+            }
+
+          ifaddr->addrs.ifa_next = &next->addrs;
+          ifaddr = next;
+        }
+
+      memcpy(&ifaddr->addr, &req->lifr_addr, sizeof(req->lifr_addr));
+      ifaddr->addrs.ifa_addr = (FAR struct sockaddr *)&ifaddr->addr;
+
+      strlcpy(req->lifr_name, alias, sizeof(req->lifr_name));
+      if (ioctl(fd, SIOCGIFNETMASK, (unsigned long)req) >= 0)
+        {
+          ifaddr->addrs.ifa_netmask =
+            (FAR struct sockaddr *)&ifaddr->netmask;
+          memcpy(&ifaddr->netmask, &req->lifr_netmask,
+                 sizeof(req->lifr_netmask));
+        }
+
+      strlcpy(req->lifr_name, alias, sizeof(req->lifr_name));
+      if (ioctl(fd, SIOCGIFDSTADDR, (unsigned long)req) >= 0)
+        {
+          ifaddr->addrs.ifa_dstaddr =
+            (FAR struct sockaddr *)&ifaddr->dstaddr;
+          memcpy(&ifaddr->dstaddr, &req->lifr_dstaddr,
+                 sizeof(req->lifr_dstaddr));
+        }
+      else
+        {
+          strlcpy(req->lifr_name, alias, sizeof(req->lifr_name));
+          if (ioctl(fd, SIOCGIFBRDADDR, (unsigned long)req) >= 0)
+            {
+              ifaddr->addrs.ifa_broadaddr =
+                (FAR struct sockaddr *)&ifaddr->broadaddr;
+              memcpy(&ifaddr->broadaddr, &req->lifr_broadaddr,
+                     sizeof(req->lifr_broadaddr));
+            }
+        }
+    }
+
+  ifaddr->addrs.ifa_next = NULL;
+  return ifaddr;
+}
+#endif
+
 #ifdef CONFIG_NETDEV_MAX_IPv6_ADDR
 static FAR struct myifaddrs *getmutil_ipv6addr(int fd,
                                                FAR struct lifreq *req,
@@ -323,6 +435,14 @@ int getifaddrs(FAR struct ifaddrs **addrs)
                      &req.lifr_broadaddr, sizeof(req.lifr_broadaddr));
             }
         }
+
+#  ifdef CONFIG_NETDEV_MAX_IPv4_ADDR
+      myaddrs = getmulti_ipv4addr(sockfd, &req, myaddrs);
+      if (myaddrs == NULL)
+        {
+          goto err;
+        }
+#  endif
 #endif
 
 #ifdef CONFIG_NET_IPv6
