@@ -85,25 +85,26 @@ netdev_prefixlen_findby_lipv4addr(in_addr_t lipaddr, FAR int8_t *prefixlen)
     {
       /* Is the interface in the "running" state? */
 
-      if (IFF_IS_UP(dev->d_flags) &&
-          !net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY))
+      if (IFF_IS_UP(dev->d_flags) && NETDEV_HAS_V4ADDR(dev))
         {
+          FAR struct netdev_ifaddr4_s *ifaddr;
+
 #ifndef CONFIG_ROUTE_LONGEST_MATCH
           /* Yes.. check for an address match (under the netmask) */
 
-          if (net_ipv4addr_maskcmp(dev->d_ipaddr, lipaddr,
-                                   dev->d_netmask))
+          ifaddr = netdev_ipv4_lookup(dev, lipaddr, true);
+          if (ifaddr != NULL)
             {
               /* Its a match */
 
               bestdev  = dev;
-              bestpref = (int8_t)net_ipv4_mask2pref(dev->d_netmask);
+              bestpref = (int8_t)net_ipv4_mask2pref(ifaddr->mask);
               break;
             }
 #else
           /* Longest prefix flow: First, check for an exact address match */
 
-          if (net_ipv4addr_cmp(dev->d_ipaddr, lipaddr))
+          if (NETDEV_IS_MY_V4ADDR(dev, lipaddr))
             {
               /* It's an exact match */
 
@@ -114,10 +115,10 @@ netdev_prefixlen_findby_lipv4addr(in_addr_t lipaddr, FAR int8_t *prefixlen)
 
           /* Then, check for an address match (under the netmask) */
 
-          if (net_ipv4addr_maskcmp(dev->d_ipaddr, lipaddr,
-                                   dev->d_netmask))
+          ifaddr = netdev_ipv4_lookup(dev, lipaddr, true);
+          if (ifaddr != NULL)
             {
-              len = (int8_t)net_ipv4_mask2pref(dev->d_netmask);
+              len = (int8_t)net_ipv4_mask2pref(ifaddr->mask);
 
               /* Regard current device as better if:
                * 1. It has longer prefix length
@@ -350,7 +351,7 @@ FAR struct net_driver_s *netdev_findby_ripv4addr(in_addr_t lipaddr,
            */
 
           dev = netdev_default();
-          if (dev && net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY))
+          if (dev && !NETDEV_HAS_V4ADDR(dev))
             {
               return NULL;
             }
@@ -404,7 +405,7 @@ FAR struct net_driver_s *netdev_findby_ripv4addr(in_addr_t lipaddr,
    */
 
   dev = netdev_default();
-  if (dev && net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY))
+  if (dev && !NETDEV_HAS_V4ADDR(dev))
     {
       return NULL;
     }

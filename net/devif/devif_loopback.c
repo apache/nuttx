@@ -56,7 +56,8 @@ bool devif_is_loopback(FAR struct net_driver_s *dev)
     {
 #ifdef CONFIG_NET_IPv4
       if ((IPv4BUF->vhl & IP_VERSION_MASK) == IPv4_VERSION &&
-           net_ipv4addr_hdrcmp(IPv4BUF->destipaddr, &dev->d_ipaddr))
+          NETDEV_IS_MY_V4ADDR(dev,
+                              net_ip4addr_conv32(IPv4BUF->destipaddr)))
         {
           return true;
         }
@@ -102,13 +103,13 @@ int devif_loopback(FAR struct net_driver_s *dev)
 
   do
     {
-       NETDEV_TXPACKETS(dev);
-       NETDEV_RXPACKETS(dev);
+      NETDEV_TXPACKETS(dev);
+      NETDEV_RXPACKETS(dev);
 
 #ifdef CONFIG_NET_PKT
       /* When packet sockets are enabled, feed the frame into the tap */
 
-       pkt_input(dev);
+      pkt_input(dev);
 #endif
 
       /* We only accept IP packets of the configured type */

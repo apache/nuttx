@@ -197,6 +197,7 @@ ipv4_nat_inbound_tcp(FAR struct ipv4_hdr_s *ipv4,
                                              *external_port,
                                              net_ip4addr_conv32(peer_ip),
                                              *peer_port, true);
+
   if (!entry)
     {
       return NULL;
@@ -746,7 +747,7 @@ void ipv4_nat_inbound(FAR struct net_driver_s *dev,
    */
 
   if (IFF_IS_NAT(dev->d_flags) &&
-      net_ipv4addr_hdrcmp(ipv4->destipaddr, &dev->d_ipaddr))
+      NETDEV_IS_MY_V4ADDR(dev, net_ip4addr_conv32(ipv4->destipaddr)))
     {
       ipv4_nat_inbound_internal(ipv4, NAT_MANIP_DST);
     }
@@ -784,13 +785,14 @@ int ipv4_nat_outbound(FAR struct net_driver_s *dev,
    */
 
   if (IFF_IS_NAT(dev->d_flags) &&
-      !net_ipv4addr_hdrcmp(ipv4->srcipaddr, &dev->d_ipaddr) &&
-      !net_ipv4addr_hdrcmp(ipv4->destipaddr, &dev->d_ipaddr))
+      !NETDEV_IS_MY_V4ADDR(dev, net_ip4addr_conv32(ipv4->srcipaddr)) &&
+      !NETDEV_IS_MY_V4ADDR(dev, net_ip4addr_conv32(ipv4->destipaddr)))
     {
       /* TODO: Skip broadcast? */
 
       FAR ipv4_nat_entry_t *entry =
           ipv4_nat_outbound_internal(dev, ipv4, manip_type);
+
       if (manip_type == NAT_MANIP_SRC && !entry)
         {
           /* Outbound entry creation failed, should have entry. */

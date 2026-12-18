@@ -262,7 +262,7 @@ int arp_send(in_addr_t ipaddr)
 
   /* Check if the destination address is on the local network. */
 
-  if (!net_ipv4addr_maskcmp(ipaddr, dev->d_ipaddr, dev->d_netmask))
+  if (!NETDEV_V4ADDR_ONLINK(dev, ipaddr))
     {
       in_addr_t dripaddr;
 
@@ -294,7 +294,7 @@ int arp_send(in_addr_t ipaddr)
    * the sub-net broadcast address.
    */
 
-  else if (net_ipv4addr_broadcast(ipaddr, dev->d_netmask))
+  else if (netdev_ipv4_is_broadcast(dev, ipaddr))
     {
       /* Yes.. We don't need to send the ARP request */
 

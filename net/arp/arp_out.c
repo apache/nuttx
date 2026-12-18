@@ -201,7 +201,7 @@ void arp_out(FAR struct net_driver_s *dev)
   /* Check if the destination address is on the local network. */
 
   destipaddr = net_ip4addr_conv32(pip->eh_destipaddr);
-  if (!net_ipv4addr_maskcmp(destipaddr, dev->d_ipaddr, dev->d_netmask))
+  if (!NETDEV_V4ADDR_ONLINK(dev, destipaddr))
     {
       /* Destination address is not on the local network */
 
@@ -233,7 +233,7 @@ void arp_out(FAR struct net_driver_s *dev)
    * the sub-net broadcast address.
    */
 
-  else if (net_ipv4addr_broadcast(destipaddr, dev->d_netmask))
+  else if (netdev_ipv4_is_broadcast(dev, destipaddr))
     {
       /* Yes.. then we won't need to know the destination MAC address */
 

@@ -125,7 +125,8 @@ static void sendto_request(FAR struct net_driver_s *dev,
   /* Initialize the IP header. */
 
   ipv4_build_header(IPv4BUF, dev->d_len, IP_PROTO_ICMP,
-                    &dev->d_ipaddr, &pstate->snd_toaddr,
+                    &netdev_ipv4_srcifaddr(dev, pstate->snd_toaddr)->addr,
+                    &pstate->snd_toaddr,
                     IP_TTL_DEFAULT, 0, NULL);
 
   /* Copy the ICMP header and payload into place after the IPv4 header */
@@ -459,8 +460,7 @@ ssize_t icmp_sendmsg(FAR struct socket *psock, FAR const struct msghdr *msg,
                * destination device.
                */
 
-              if (!net_ipv4addr_maskcmp(state.snd_toaddr, dev->d_ipaddr,
-                                        dev->d_netmask))
+              if (!NETDEV_V4ADDR_ONLINK(dev, state.snd_toaddr))
                 {
                   /* Destination address was not on the local network served
                    * by this device.  If a timeout occurs, then the most

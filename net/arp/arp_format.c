@@ -76,6 +76,7 @@ void arp_format(FAR struct net_driver_s *dev, in_addr_t ipaddr)
 {
   FAR struct arp_hdr_s *arp;
   FAR struct eth_hdr_s *eth;
+  in_addr_t srcaddr;
 
   /* Prepare device buffer before format arp */
 
@@ -95,8 +96,9 @@ void arp_format(FAR struct net_driver_s *dev, in_addr_t ipaddr)
   memcpy(eth->src, dev->d_mac.ether.ether_addr_octet, ETHER_ADDR_LEN);
   memcpy(arp->ah_shwaddr, dev->d_mac.ether.ether_addr_octet, ETHER_ADDR_LEN);
 
+  srcaddr = netdev_ipv4_srcaddr(dev, ipaddr);
   net_ipv4addr_hdrcopy(arp->ah_dipaddr, &ipaddr);
-  net_ipv4addr_hdrcopy(arp->ah_sipaddr, &dev->d_ipaddr);
+  net_ipv4addr_hdrcopy(arp->ah_sipaddr, &srcaddr);
 
   arp->ah_opcode   = HTONS(ARP_REQUEST);
   arp->ah_hwtype   = HTONS(ARP_HWTYPE_ETH);

@@ -103,8 +103,7 @@ void icmp_reply(FAR struct net_driver_s *dev, int type, int code)
   if (net_ipv4addr_hdrcmp(ipv4->destipaddr, &any)
 #  ifdef CONFIG_NET_BROADCAST
       || net_ipv4addr_hdrcmp(ipv4->destipaddr, &bcast)
-      || net_ipv4addr_broadcast(net_ip4addr_conv32(ipv4->destipaddr),
-                                dev->d_netmask)
+      || netdev_ipv4_is_broadcast(dev, net_ip4addr_conv32(ipv4->destipaddr))
 #  endif /* CONFIG_NET_BROADCAST */
      )
     {
@@ -185,7 +184,9 @@ void icmp_reply(FAR struct net_driver_s *dev, int type, int code)
   dev->d_len = ipicmplen + datalen;
 
   ipv4_build_header(IPv4BUF, dev->d_len, IP_PROTO_ICMP,
-                    &dev->d_ipaddr, (FAR in_addr_t *)ipv4->srcipaddr,
+                    &netdev_ipv4_srcifaddr(dev,
+                      net_ip4addr_conv32(ipv4->srcipaddr))->addr,
+                    (FAR in_addr_t *)ipv4->srcipaddr,
                     IP_TTL_DEFAULT, 0, NULL);
 
   /* Initialize the ICMP header */

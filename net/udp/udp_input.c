@@ -90,8 +90,7 @@ static bool udp_is_broadcast(FAR struct net_driver_s *dev)
 
       return net_ipv4addr_cmp(destipaddr, INADDR_BROADCAST) ||
              IN_MULTICAST(NTOHL(destipaddr)) ||
-             (net_ipv4addr_maskcmp(destipaddr, dev->d_ipaddr, dev->d_netmask)
-              && net_ipv4addr_broadcast(destipaddr, dev->d_netmask));
+             netdev_ipv4_is_broadcast(dev, destipaddr);
     }
 #endif
 #ifdef CONFIG_NET_IPv6
