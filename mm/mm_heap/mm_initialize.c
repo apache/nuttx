@@ -132,12 +132,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
 #if CONFIG_MM_REGIONS > 1
   int idx;
 
-  /* The lock can fail (see mm_malloc()): then add nothing */
-
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 
@@ -149,19 +144,14 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
   if (idx >= CONFIG_MM_REGIONS)
     {
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
 #else
 #  define idx 0
 
-  /* The lock can fail (see mm_malloc()): then add nothing */
-
-  if (mm_lock(heap) < 0)
-    {
-      return;
-    }
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
 
   bypass = kasan_bypass(true);
 #endif
@@ -200,7 +190,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                  2 * MM_SIZEOF_ALLOCNODE)
     {
       kasan_bypass(bypass);
-      mm_unlock(heap);
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
       return;
     }
 
@@ -268,7 +258,7 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                       heap->mm_curused);
 
   kasan_bypass(bypass);
-  mm_unlock(heap);
+  DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
 }
 
 /****************************************************************************
@@ -352,7 +342,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
    * a-time access to private data sets).
    */
 
-  nxmutex_init(&(*heap)->mm_lock);
+  nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_init(&(*heap)->mm_brklock);
 #endif
@@ -501,7 +491,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
   procfs_unregister_meminfo(heap->mm_procfs);
 #  endif
 #endif
-  nxmutex_destroy(&heap->mm_lock);
+  nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
   nxmutex_destroy(&heap->mm_brklock);
 #endif
