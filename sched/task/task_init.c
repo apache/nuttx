@@ -143,6 +143,14 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
   DEBUGASSERT(tcb && ttype != TCB_FLAG_TTYPE_PTHREAD);
 #endif
 
+  /* Only the IDLE task has a priority below SCHED_PRIORITY_MIN */
+
+  if (priority < SCHED_PRIORITY_MIN || priority > SCHED_PRIORITY_MAX)
+    {
+      sched_trace_end();
+      return -EINVAL;
+    }
+
 #ifdef CONFIG_TLS_ALIGNED
   /* The TLS alignment limits the size of the stack */
 

@@ -94,7 +94,18 @@ bool nxsched_remove_readytorun(FAR struct tcb_s *rtcb)
    * is always the g_readytorun list.
    */
 
+#ifdef CONFIG_SCHED_READYLIST_INDEX
+  if (tasklist == list_readytorun())
+    {
+      nxsched_readylist_unmark(rtcb);
+    }
+#endif
+
   dq_rem((FAR dq_entry_t *)rtcb, tasklist);
+
+#ifdef CONFIG_SCHED_READYLIST_INDEX
+  nxsched_readylist_verify();
+#endif
 
   /* Since the TCB is not in any list, it is now invalid */
 

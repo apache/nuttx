@@ -57,6 +57,10 @@ else
 CSRCS += sched_reprioritizertr.c sched_mergepending.c
 endif
 
+ifeq ($(CONFIG_SCHED_READYLIST_INDEX),y)
+CSRCS += sched_readylist.c
+endif
+
 ifeq ($(CONFIG_SIG_SIGSTOP_ACTION),y)
 CSRCS += sched_suspend.c
 endif
