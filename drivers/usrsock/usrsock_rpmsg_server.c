@@ -812,15 +812,12 @@ static int usrsock_rpmsg_recvfrom_handler(FAR struct rpmsg_endpoint *ept,
       if (ret > 0 && (priv->socks[req->usockid].s_type & SOCK_TYPE_MASK) ==
                       SOCK_STREAM)
         {
-          FAR struct socket_conn_s *conn = priv->socks[req->usockid].s_conn;
-
-          /* Hold conn_lock to combine get_tx_payload and recvfrom together.
-           * Otherwise we may keep holding tx buffer when waiting conn_lock
-           * in recvfrom, which may block rpmsg and may cause dead lock if
-           * another thread tries to get tx buffer with conn_lock held.
+          /* No conn->s_lock here: FIONREAD and recvfrom take
+           * conn_dev_lock (netdev_lock -> s_lock) themselves, and holding
+           * s_lock first inverts that order against devif_poll ->
+           * tcp_poll in the netdev's work thread.
            */
 
-          nxrmutex_lock(&conn->s_lock);
           while (totlen < buflen &&
                  i < CONFIG_NET_USRSOCK_RPMSG_SERVER_NIOVEC)
             {
@@ -875,8 +872,6 @@ static int usrsock_rpmsg_recvfrom_handler(FAR struct rpmsg_endpoint *ept,
             {
               events |= USRSOCK_EVENT_RECVFROM_AVAIL;
             }
-
-          nxrmutex_unlock(&conn->s_lock);
         }
     }
 
