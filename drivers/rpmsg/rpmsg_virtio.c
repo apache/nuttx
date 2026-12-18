@@ -96,6 +96,7 @@ struct rpmsg_virtio_priv_s
   struct wdog_s                   wdog;
 #endif
   bool                            init;
+  bool                            registered;
 };
 
 /****************************************************************************
@@ -119,6 +120,22 @@ static void rpmsg_virtio_tx_notify(FAR struct virtqueue *vq);
 /****************************************************************************
  * Private Data
  ****************************************************************************/
+
+static const struct rpmsg_ops_s g_rpmsg_virtio_ops =
+{
+  rpmsg_virtio_wait,
+  rpmsg_virtio_post,
+  NULL,
+  NULL,
+#if CONFIG_RPMSG_DUMP_LEVEL > RPMSG_DUMP_DISABLE
+  rpmsg_virtio_dump,
+#else
+  NULL,
+#endif
+  NULL,
+  rpmsg_virtio_alloc_buf,
+  rpmsg_virtio_free_buf,
+};
 
 /****************************************************************************
  * Private Functions
@@ -451,7 +468,7 @@ static void rpmsg_virtio_dump(FAR struct rpmsg_s *rpmsg, bool verbose)
          priv->rpmsg.local_cpuname, priv->rpmsg.cpuname, priv->headrx,
          priv->headtx);
 
-  if (rvdev->vdev && rdev->ns_unbind_cb)
+  if (priv->init && rvdev->vdev && rdev->ns_unbind_cb)
     {
       metal_mutex_acquire(&rdev->lock);
       if (verbose)
@@ -798,34 +815,18 @@ static int rpmsg_virtio_notify_wait(FAR struct rpmsg_device *rdev,
 }
 
 /****************************************************************************
- * Name: rpmsg_virtio_start_worker
+ * Name: rpmsg_virtio_start
  *
  * Description:
- *   Register the rpmsg device and bring up the rpmsg virtio device.  Runs
- *   either inline in the probe context (CONFIG_RPMSG_VIRTIO_START_SYNC) or
- *   on the rpmsg work queue.
+ *   Bring up the rpmsg virtio device registered by the probe.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
  *
  ****************************************************************************/
 
-static void rpmsg_virtio_start_worker(FAR void *arg)
+static int rpmsg_virtio_start(FAR struct rpmsg_s *rpmsg)
 {
-  static const struct rpmsg_ops_s g_rpmsg_virtio_ops =
-  {
-    rpmsg_virtio_wait,
-    rpmsg_virtio_post,
-    NULL,
-    NULL,
-#if CONFIG_RPMSG_DUMP_LEVEL > RPMSG_DUMP_DISABLE
-    rpmsg_virtio_dump,
-#else
-    NULL,
-#endif
-    NULL,
-    rpmsg_virtio_alloc_buf,
-    rpmsg_virtio_free_buf,
-  };
-
-  FAR struct rpmsg_s *rpmsg = (FAR struct rpmsg_s *)arg;
   FAR struct rpmsg_virtio_priv_s *priv =
     (FAR struct rpmsg_virtio_priv_s *)rpmsg;
   FAR struct virtio_device *vdev = priv->vdev;
@@ -839,7 +840,6 @@ static void rpmsg_virtio_start_worker(FAR void *arg)
   };
 
   char name[64];
-  uint16_t nrx = 0;
   int ret;
 
   if (virtio_has_feature(vdev, VIRTIO_RPMSG_F_BUFSZ))
@@ -882,59 +882,61 @@ static void rpmsg_virtio_start_worker(FAR void *arg)
 
           config.split_shpool = true;
         }
-
-      nrx = vdev->vrings_info[0].info.num_descs;
-    }
-  else if (VIRTIO_ROLE_IS_DEVICE(vdev))
-    {
-      nrx = vdev->vrings_info[1].info.num_descs;
     }
 
-  /* Register the rpmsg to rpmsg framework */
+  /* The name service bind callback is passed as NULL here and the
+   * extra-carrying variant is installed below instead: taking the
+   * announced extra data needs a wider signature than the one
+   * rpmsg_init_vdev_with_config() accepts. Installing it afterwards is
+   * required in any case, as the init memsets the whole device.
+   */
 
-  snprintf(name, sizeof(name), "/dev/rpmsg/%s", priv->rpmsg.cpuname);
-  ret = rpmsg_register(name, &priv->rpmsg, &g_rpmsg_virtio_ops, nrx);
+  ret = rpmsg_init_vdev_with_config(&priv->rvdev, vdev, NULL,
+                                    metal_io_get_region(),
+                                    priv->pool, &config);
   if (ret >= 0)
     {
-      /* The name service bind callback is passed as NULL here and the
-       * extra-carrying variant is installed below instead: taking the
-       * announced extra data needs a wider signature than the one
-       * rpmsg_init_vdev_with_config() accepts. Installing it afterwards is
-       * required in any case, as the init memsets the whole device.
-       */
+      priv->notifytx = priv->rvdev.svq->notify;
+      priv->rvdev.svq->notify = rpmsg_virtio_tx_notify;
+      priv->rvdev.notify_wait_cb = rpmsg_virtio_notify_wait;
+      priv->rvdev.rdev.ns_bind_extra_cb = rpmsg_ns_bind_extra;
+      priv->rvdev.rdev.ns_unbind_cb = rpmsg_ns_unbind;
 
-      ret = rpmsg_init_vdev_with_config(&priv->rvdev, vdev, NULL,
-                                        metal_io_get_region(),
-                                        priv->pool, &config);
-      if (ret >= 0)
-        {
-          priv->notifytx = priv->rvdev.svq->notify;
-          priv->rvdev.svq->notify = rpmsg_virtio_tx_notify;
-          priv->rvdev.notify_wait_cb = rpmsg_virtio_notify_wait;
-          priv->rvdev.rdev.ns_bind_extra_cb = rpmsg_ns_bind_extra;
-          priv->rvdev.rdev.ns_unbind_cb = rpmsg_ns_unbind;
+      /* Wake up the rx thread to process message */
 
-          /* Wake up the rx thread to process message */
+      rpmsg_virtio_rx_update(priv, priv->rvdev.rvq);
+      rpmsg_virtio_rx_dispatch(priv);
+      priv->init = true;
 
-          rpmsg_virtio_rx_update(priv, priv->rvdev.rvq);
-          rpmsg_virtio_rx_dispatch(priv);
-          priv->init = true;
+      /* Broadcast device_created to all registers */
 
-          /* Broadcast device_created to all registers */
-
-          rpmsg_device_created(&priv->rpmsg);
-        }
-      else
-        {
-          rpmsgerr("rpmsg_init_vdev failed, ret=%d\n", ret);
-          rpmsg_unregister(name, &priv->rpmsg);
-        }
+      rpmsg_device_created(&priv->rpmsg);
     }
   else
     {
-      rpmsgerr("rpmsg register failed, ret=%d\n", ret);
+      rpmsgerr("rpmsg_init_vdev failed, ret=%d\n", ret);
+      snprintf(name, sizeof(name), "/dev/rpmsg/%s", priv->rpmsg.cpuname);
+      rpmsg_unregister(name, &priv->rpmsg);
+      priv->registered = false;
     }
+
+  return ret;
 }
+
+/****************************************************************************
+ * Name: rpmsg_virtio_start_worker
+ *
+ * Description:
+ *   Bring up the rpmsg virtio device from the rpmsg work queue.
+ *
+ ****************************************************************************/
+
+#ifndef CONFIG_RPMSG_VIRTIO_START_SYNC
+static void rpmsg_virtio_start_worker(FAR void *arg)
+{
+  (void)rpmsg_virtio_start((FAR struct rpmsg_s *)arg);
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -949,15 +951,16 @@ int rpmsg_virtio_probe_cpuname(FAR struct virtio_device *vdev,
 {
   FAR struct rpmsg_virtio_priv_s *priv;
   uint8_t priority;
-#ifdef CONFIG_RPMSG_VIRTIO_PM
   char name[64];
-#endif
+  uint16_t nrx = 0;
   int ret = -ENOMEM;
 
   priv = kmm_zalloc(sizeof(*priv));
   if (priv != NULL)
     {
       priv->vdev = vdev;
+      priv->rvdev.vdev = vdev;
+      vdev->priv = &priv->rvdev;
       nxsem_init(&priv->semrx, 0, 0);
       nxsem_init(&priv->semtx, 0, 0);
 
@@ -1020,6 +1023,37 @@ int rpmsg_virtio_probe_cpuname(FAR struct virtio_device *vdev,
       ret = rpmsg_init_wqueues(&priv->rpmsg, priority);
       if (ret >= 0)
         {
+          if (VIRTIO_ROLE_IS_DRIVER(vdev))
+            {
+              nrx = vdev->vrings_info[0].info.num_descs;
+            }
+          else if (VIRTIO_ROLE_IS_DEVICE(vdev))
+            {
+              nrx = vdev->vrings_info[1].info.num_descs;
+            }
+
+          /* Register before the rdev comes up so the device is visible
+           * without waiting for the start work to be scheduled.
+           */
+
+          snprintf(name, sizeof(name), "/dev/rpmsg/%s",
+                   priv->rpmsg.cpuname);
+          ret = rpmsg_register(name, &priv->rpmsg, &g_rpmsg_virtio_ops,
+                               nrx);
+          if (ret < 0)
+            {
+              rpmsgerr("rpmsg register failed, ret=%d\n", ret);
+              rpmsg_deinit_wqueues(&priv->rpmsg);
+            }
+        }
+      else
+        {
+          rpmsgerr("rpmsg_init_wqueues failed, ret=%d\n", ret);
+        }
+
+      if (ret >= 0)
+        {
+          priv->registered = true;
 #ifdef CONFIG_RPMSG_VIRTIO_PM
           spin_lock_init(&priv->lock);
           snprintf(name, sizeof(name), "rpmsg-virtio-%s",
@@ -1028,16 +1062,33 @@ int rpmsg_virtio_probe_cpuname(FAR struct virtio_device *vdev,
 #endif
 
 #ifdef CONFIG_RPMSG_VIRTIO_START_SYNC
-          rpmsg_virtio_start_worker(&priv->rpmsg);
+          ret = rpmsg_virtio_start(&priv->rpmsg);
 #else
-          rpmsg_queue_work(&priv->rpmsg, RPMSG_PRIO_DEFAULT,
-                           &priv->startwork, rpmsg_virtio_start_worker,
-                           &priv->rpmsg);
+          ret = rpmsg_queue_work(&priv->rpmsg, RPMSG_PRIO_DEFAULT,
+                                 &priv->startwork,
+                                 rpmsg_virtio_start_worker, &priv->rpmsg);
+          if (ret < 0)
+            {
+              rpmsgerr("rpmsg queue start work failed: %d\n", ret);
+              snprintf(name, sizeof(name), "/dev/rpmsg/%s",
+                       priv->rpmsg.cpuname);
+              rpmsg_unregister(name, &priv->rpmsg);
+              priv->registered = false;
+            }
 #endif
+
+          if (ret < 0)
+            {
+              rpmsg_deinit_wqueues(&priv->rpmsg);
+#ifdef CONFIG_RPMSG_VIRTIO_PM
+              pm_wakelock_uninit(&priv->wakelock);
+#endif
+            }
         }
-      else
+
+      if (ret < 0)
         {
-          rpmsgerr("rpmsg_init_wqueues failed, ret=%d\n", ret);
+          vdev->priv = NULL;
           nxsem_destroy(&priv->semtx);
           nxsem_destroy(&priv->semrx);
           kmm_free(priv);
@@ -1070,17 +1121,24 @@ void rpmsg_virtio_remove(FAR struct virtio_device *vdev)
     container_of(vdev->priv, struct rpmsg_virtio_priv_s, rvdev);
   char name[64];
 
+#ifndef CONFIG_RPMSG_VIRTIO_START_SYNC
+  rpmsg_cancel_work(&priv->rpmsg, RPMSG_PRIO_DEFAULT, &priv->startwork);
+#endif
+
 #ifdef CONFIG_RPMSG_VIRTIO_PM
   pm_wakelock_uninit(&priv->wakelock);
 #endif
 
-  /* Disable tx buffer return callback */
+  if (priv->init)
+    {
+      /* Disable tx buffer return callback */
 
-  virtqueue_disable_cb(priv->rvdev.svq);
+      virtqueue_disable_cb(priv->rvdev.svq);
 
-  /* Destroy all the rpmsg services */
+      /* Destroy all the rpmsg services */
 
-  rpmsg_device_destroy(&priv->rpmsg);
+      rpmsg_device_destroy(&priv->rpmsg);
+    }
 
   /* Deinit the rpmsg wqueues */
 
@@ -1088,8 +1146,11 @@ void rpmsg_virtio_remove(FAR struct virtio_device *vdev)
 
   /* Unregister the rpmsg */
 
-  snprintf(name, sizeof(name), "/dev/rpmsg/%s", priv->rpmsg.cpuname);
-  rpmsg_unregister(name, &priv->rpmsg);
+  if (priv->registered)
+    {
+      snprintf(name, sizeof(name), "/dev/rpmsg/%s", priv->rpmsg.cpuname);
+      rpmsg_unregister(name, &priv->rpmsg);
+    }
 
   /* Reset the rpmsg virtio device for driver */
 
@@ -1100,7 +1161,10 @@ void rpmsg_virtio_remove(FAR struct virtio_device *vdev)
 
   /* Deinit the rpmsg virtio device */
 
-  rpmsg_deinit_vdev(&priv->rvdev);
+  if (priv->init)
+    {
+      rpmsg_deinit_vdev(&priv->rvdev);
+    }
 
   /* Destroy the rpmsg virtio semaphores */
 
@@ -1109,5 +1173,6 @@ void rpmsg_virtio_remove(FAR struct virtio_device *vdev)
 
   /* Free the private data */
 
+  vdev->priv = NULL;
   kmm_free(priv);
 }
