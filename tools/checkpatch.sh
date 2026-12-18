@@ -428,6 +428,12 @@ check_cmake_parity_files() {
       if ! file_exists "$cmake_file" "$commit"; then
         local parent_dir
         parent_dir=$(dirname "$dir")
+        # Board linker script selection may live in src/CMakeLists.txt.
+        if [[ "$file" =~ ^boards/[^/]+/[^/]+/[^/]+/scripts/Make\.defs$ ]] &&
+           echo "$files" | grep -Fqx -- "$parent_dir/src/CMakeLists.txt"; then
+          continue
+        fi
+
         local parent_cmake
         if [ "$parent_dir" = "." ]; then
           parent_cmake="CMakeLists.txt"
