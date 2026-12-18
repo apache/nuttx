@@ -340,6 +340,8 @@ unsigned int net_timeval2dsec(FAR struct timeval *tv,
 
 #ifdef CONFIG_NET_IPv4
 uint8_t net_ipv4_mask2pref(in_addr_t mask);
+in_addr_t net_ipv4_pref2mask(uint8_t preflen);
+uint8_t net_ipv4_common_pref(in_addr_t a1, in_addr_t a2);
 #endif
 
 /****************************************************************************
