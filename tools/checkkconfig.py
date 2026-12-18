@@ -216,6 +216,11 @@ def parse_diff(diff_path):
         for line in f:
             line = line.strip()
 
+            disabled = re.fullmatch(r"\+# CONFIG_(\w+) is not set", line)
+            if disabled:
+                changes[disabled.group(1)] = "n"
+                continue
+
             match = diff_pattern.match(line)
             if not match:
                 continue
