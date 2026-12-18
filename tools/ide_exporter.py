@@ -180,20 +180,14 @@ ASM_EXTS = (".s", ".S")
 
 def get_common_dir(dir_list):
     """Get common parent directory of a given directory list"""
-    com_dir = dir_list[0]
-    found = False
-    while not found:
-        found = True
-        com_dir = os.path.split(com_dir)[0]
-        for directory in dir_list:
-            if com_dir not in directory:
-                found = False
-                break
+    if not dir_list:
+        return ""
 
-    if found:
-        return com_dir
-    else:
-        return "/"  # return root
+    parents = [os.path.dirname(path) for path in dir_list]
+    try:
+        return os.path.commonpath(parents)
+    except ValueError:
+        return ""
 
 
 class SourceInfo(object):
