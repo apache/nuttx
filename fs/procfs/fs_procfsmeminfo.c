@@ -45,6 +45,7 @@
 #include <nuttx/progmem.h>
 #include <nuttx/sched.h>
 #include <nuttx/mm/mm.h>
+#include <nuttx/tls.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/procfs.h>
 #include <nuttx/spinlock.h>
@@ -561,7 +562,8 @@ static ssize_t memdump_write(FAR struct file *filep, FAR const char *buffer,
 #endif
     };
 
-#if defined(CONFIG_MM_RECORD_SEQNO) || defined(CONFIG_MM_RECORD_PID)
+#if defined(CONFIG_MM_RECORD_SEQNO) || defined(CONFIG_MM_RECORD_PID) || \
+    defined(CONFIG_MM_RECORD_STACK)
   FAR char *p;
 #endif
 
@@ -573,26 +575,46 @@ static ssize_t memdump_write(FAR struct file *filep, FAR const char *buffer,
   DEBUGASSERT(procfile);
 
 #ifdef CONFIG_MM_RECORD_STACK
-  if (strcmp(buffer, "on") == 0)
+  if ((p = strstr(buffer, "on")) != NULL)
     {
-      flags = spin_lock_irqsave(&g_procfs_meminfo_lock);
-      for (entry = g_procfs_meminfo; entry != NULL; entry = entry->next)
+      FAR struct tls_info_s *info;
+      FAR struct tcb_s *tcb;
+
+      *p = '\0';
+      dump.pid = atoi(buffer);
+      tcb = nxsched_get_tcb(dump.pid);
+      if (tcb == NULL)
         {
-          entry->backtrace = true;
+          return -EINVAL;
         }
 
-      spin_unlock_irqrestore(&g_procfs_meminfo_lock, flags);
+      info = nxsched_get_tls(tcb);
+      if (info != NULL)
+        {
+          info->tl_flags |= TLS_FLAG_HEAP_DUMP;
+        }
+
       return buflen;
     }
-  else if (strcmp(buffer, "off") == 0)
+  else if ((p = strstr(buffer, "off")) != NULL)
     {
-      flags = spin_lock_irqsave(&g_procfs_meminfo_lock);
-      for (entry = g_procfs_meminfo; entry != NULL; entry = entry->next)
+      FAR struct tls_info_s *info;
+      FAR struct tcb_s *tcb;
+
+      *p = '\0';
+      dump.pid = atoi(buffer);
+      tcb = nxsched_get_tcb(dump.pid);
+      if (tcb == NULL)
         {
-          entry->backtrace = false;
+          return -EINVAL;
         }
 
-      spin_unlock_irqrestore(&g_procfs_meminfo_lock, flags);
+      info = nxsched_get_tls(tcb);
+      if (info != NULL)
+        {
+          info->tl_flags &= ~TLS_FLAG_HEAP_DUMP;
+        }
+
       return buflen;
     }
 #endif

@@ -419,12 +419,17 @@ static void memdump_dump_biggestnodes(FAR struct mm_memdump_priv_s *priv)
 static void memdump_backtrace(FAR struct mm_heap_s *heap,
                               FAR struct memdump_record_s *buf)
 {
+#  ifdef CONFIG_MM_RECORD_STACK
+  FAR struct tls_info_s *info = tls_get_info();
+#  endif
+
 #  ifdef CONFIG_MM_RECORD_PID
   buf->pid = _SCHED_GETTID();
 #  endif
   MM_INCSEQNO(buf);
 #  ifdef CONFIG_MM_RECORD_STACK
-  if (heap->mm_procfs && heap->mm_procfs->backtrace)
+  if ((heap->mm_procfs && heap->mm_procfs->backtrace) ||
+      (info && info->tl_flags & TLS_FLAG_HEAP_DUMP))
     {
       buf->stack = backtrace_record(CONFIG_MM_RECORD_STACK_SKIP);
     }

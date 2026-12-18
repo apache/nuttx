@@ -85,6 +85,11 @@
 #  define TLS_INFO(sp)     ((FAR struct tls_info_s *)((sp) & ~TLS_STACK_MASK))
 #endif
 
+/* Values for struct tls_info_s tl_flags bits */
+
+#define TLS_FLAG_HEAP_CHECK (1 << 0)  /* Bit 0: Heap check */
+#define TLS_FLAG_HEAP_DUMP  (1 << 1)  /* Bit 1: Heap dump */
+
 #define task_info_init_buffer(buffer, size) \
   do                                        \
     {                                       \
@@ -362,6 +367,7 @@ struct tls_info_s
   int16_t                     tl_cpcount; /* Nested cancellation point count */
 #endif
 
+  uint8_t  tl_flags;                   /* Thread local flags */
   uint16_t tl_size;                    /* Actual size with alignments */
   int tl_errno;                        /* Per-thread error number */
 #ifdef CONFIG_LIBC_DLFCN

@@ -1029,7 +1029,9 @@ static ssize_t proc_heapcheck(FAR struct proc_file_s *procfile,
   size_t totalsize = 0;
   size_t heapcheck = 0;
 
-  if (atomic_read(&tcb->shared_flags) & TCB_FLAG_HEAP_CHECK)
+  FAR struct tls_info_s *info = nxsched_get_tls(tcb);
+
+  if (info && (info->tl_flags & TLS_FLAG_HEAP_CHECK))
     {
       heapcheck = 1;
     }
@@ -1048,13 +1050,20 @@ static ssize_t proc_heapcheck_write(FAR struct proc_file_s *procfile,
                                     FAR const char *buffer,
                                     size_t buflen, off_t offset)
 {
+  FAR struct tls_info_s *info = nxsched_get_tls(tcb);
+
+  if (info == NULL)
+    {
+      return -EINVAL;
+    }
+
   switch (buffer[0])
     {
       case '0':
-        atomic_and(&tcb->shared_flags, ~TCB_FLAG_HEAP_CHECK);
+        info->tl_flags &= ~TLS_FLAG_HEAP_CHECK;
         break;
       case '1':
-        atomic_or(&tcb->shared_flags, TCB_FLAG_HEAP_CHECK);
+        info->tl_flags |= TLS_FLAG_HEAP_CHECK;
         break;
       default:
         ferr("ERROR: invalid argument\n");

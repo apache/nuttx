@@ -28,6 +28,7 @@
 
 #include <nuttx/debug.h>
 #include <nuttx/arch.h>
+#include <nuttx/tls.h>
 #include <nuttx/irq.h>
 #include <nuttx/irq_monitor.h>
 #include <nuttx/mm/mm.h>
@@ -289,9 +290,8 @@ int irq_monitor_get_wakeup_latency(int irq,
 void irq_dispatch(int irq, FAR void *context)
 {
 #ifdef CONFIG_DEBUG_MM
-  struct tcb_s *rtcb = this_task();
-  uint32_t heap_check = atomic_read(&rtcb->shared_flags) &
-                        TCB_FLAG_HEAP_CHECK;
+  FAR struct tls_info_s *info = tls_get_info();
+  int heap_check = info && (info->tl_flags & TLS_FLAG_HEAP_CHECK);
 #endif
   xcpt_t vector = irq_unexpected_isr;
   FAR void *arg = NULL;
@@ -343,8 +343,7 @@ void irq_dispatch(int irq, FAR void *context)
 #endif
 
 #ifdef CONFIG_DEBUG_MM
-  if (heap_check || (atomic_read(&(this_task()->shared_flags)) &
-                     TCB_FLAG_HEAP_CHECK))
+  if (heap_check)
     {
       kmm_checkcorruption();
     }
