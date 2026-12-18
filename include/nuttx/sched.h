@@ -125,7 +125,6 @@
 #  define TCB_FLAG_SCHED_OTHER     (3U << TCB_FLAG_POLICY_SHIFT)  /* Other scheduling policy */
 #define TCB_FLAG_CPU_LOCKED        (1U << 2)                      /* Bit 2: Locked to this CPU */
 #define TCB_FLAG_EXIT_PROCESSING   (1U << 3)                      /* Bit 3: Exiting */
-#define TCB_FLAG_HEAP_CHECK        (1U << 4)                      /* Bit 4: Heap check */
 #define TCB_FLAG_DETACHED          (1U << 5)                      /* Bit 5: Pthread detached */
 #define TCB_FLAG_FORCED_CANCEL     (1U << 6)                      /* Bit 6: Pthread cancel is forced */
 #define TCB_FLAG_JOIN_COMPLETED    (1U << 7)                      /* Bit 7: Pthread join completed */
@@ -1070,6 +1069,22 @@ void nxsched_foreach(nxsched_foreach_t handler, FAR void *arg);
  ****************************************************************************/
 
 FAR struct tcb_s *nxsched_get_tcb(pid_t pid);
+
+/****************************************************************************
+ * Name: nxsched_get_tls
+ *
+ * Description:
+ *   Get the TLS of any task / TCB with no security checks.
+ *
+ * Input Parameters:
+ *   tcb - The TCB to query.
+ *
+ * Returned Value:
+ *   Pointer to the TLS structure.
+ *
+ ****************************************************************************/
+
+FAR struct tls_info_s *nxsched_get_tls(FAR struct tcb_s *tcb);
 
 /****************************************************************************
  * Name:  nxsched_releasepid

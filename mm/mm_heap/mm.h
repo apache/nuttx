@@ -36,6 +36,7 @@
 #include <nuttx/lib/math32.h>
 #include <nuttx/mm/mempool.h>
 #include <nuttx/mm/mm.h>
+#include <nuttx/tls.h>
 
 #include <assert.h>
 #include <execinfo.h>
@@ -85,7 +86,9 @@
 #  define MM_RECORD_STACK(node, tid) \
     do \
       { \
-        if ((heap)->mm_procfs && (heap)->mm_procfs->backtrace) \
+        FAR struct tls_info_s *info = tls_get_info(); \
+        if (((heap)->mm_procfs && (heap)->mm_procfs->backtrace) || \
+            (info && info->tl_flags & TLS_FLAG_HEAP_DUMP)) \
           { \
             (node)->stack = backtrace_record(CONFIG_MM_RECORD_STACK_SKIP); \
           } \
