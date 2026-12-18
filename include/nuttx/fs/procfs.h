@@ -30,6 +30,7 @@
 #include <nuttx/config.h>
 #include <stdbool.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/queue.h>
 #include <nuttx/mm/mm.h>
 
 /****************************************************************************
@@ -99,6 +100,7 @@ struct procfs_entry_s
   FAR const struct procfs_operations *ops;
   uint8_t type;
   mode_t mode;
+  struct dq_entry_s node;
 };
 
 /* Specifies the common elements for an open file in the procfs
@@ -255,9 +257,7 @@ void procfs_sprintf(FAR char *buf, size_t size, FAR off_t *offset,
  * Description:
  *   Add a new entry to the procfs file system.
  *
- *   NOTE: This function should be called *prior* to mounting the procfs
- *   file system to prevent concurrency problems with the modification of
- *   the procfs data set while it is in use.
+ *   The entry may be registered while the procfs file system is in use.
  *
  * Input Parameters:
  *   entry - Describes the entry to be registered.
@@ -268,7 +268,8 @@ void procfs_sprintf(FAR char *buf, size_t size, FAR off_t *offset,
  ****************************************************************************/
 
 #ifdef CONFIG_FS_PROCFS_REGISTER
-int procfs_register(FAR const struct procfs_entry_s *entry);
+int procfs_register(FAR struct procfs_entry_s *entry);
+void procfs_unregister(FAR struct procfs_entry_s *entry);
 #endif
 
 /****************************************************************************

@@ -727,7 +727,7 @@ static const struct procfs_operations g_reset_procfs_ops =
   reset_procfs_stat,     /* stat */
 };
 
-static const struct procfs_entry_s g_reset_procfs =
+static struct procfs_entry_s g_reset_procfs =
 {
   "reset", &g_reset_procfs_ops, PROCFS_FILE_TYPE
 };
