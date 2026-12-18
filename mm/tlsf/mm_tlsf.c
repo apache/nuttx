@@ -1949,6 +1949,11 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
     }
 #endif
 
+  else if (MM_INTERNAL_HEAP(heap))
+    {
+      mm_trace_diag(DIAG_MM_ALLOC_FAIL, "Size:%zu", size);
+    }
+
   return ret;
 }
 

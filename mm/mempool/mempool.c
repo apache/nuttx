@@ -39,6 +39,7 @@
 #include <nuttx/mutex.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/sched.h>
+#include <nuttx/trace.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -862,7 +863,13 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 
   /* Check double free or out of out of bounds */
 
-  DEBUGASSERT(record->magic == MEMPOOL_MAGIC_ALLOC);
+  if (record->magic != MEMPOOL_MAGIC_ALLOC)
+    {
+      mm_trace_diag(DIAG_MM_FREE_FAIL,
+                    "Address:%p,Reason:double-free", blk);
+      DEBUGPANIC();
+      return;
+    }
 
   mempool_record(pool, record, MEMPOOL_MAGIC_FREE);
 #endif
