@@ -691,14 +691,14 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
                   goto done;
                 }
 
-              /* Exponential backoff: this timeout doubles the wait for
-               * the next one (RFC 6298, section 5.5).
+              /* Exponential backoff (RFC 6298 Section 5.5): double the
+               * current RTO on every expiry, capped at TCP_RTO_MAX (at
+               * least 60s as Section 2.5 requires).
                */
 
               conn->nrtx++;
 #ifndef CONFIG_NET_TCP_FIXED_RTO
-              conn->rto = MIN(TCP_RTO << (conn->nrtx > 4 ? 4 : conn->nrtx),
-                              TCP_RTO_MAX);
+              conn->rto = MIN(conn->rto << 1, TCP_RTO_MAX);
 #endif
               tcp_update_retrantimer(conn, conn->rto);
 
