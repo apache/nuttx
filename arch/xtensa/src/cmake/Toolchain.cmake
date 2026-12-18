@@ -89,6 +89,10 @@ if(CONFIG_ESP32_SPIRAM)
   add_compile_options(-mfix-esp32-psram-cache-issue)
 endif()
 
+if(CONFIG_XTENSA_DISABLE_HW_ATOMICS)
+  add_compile_options(-mdisable-hardware-atomics)
+endif()
+
 if(CONFIG_MM_KASAN_INSTRUMENT_ALL)
   add_compile_options(-fsanitize=kernel-address)
   set(KASAN_PARAM "")
