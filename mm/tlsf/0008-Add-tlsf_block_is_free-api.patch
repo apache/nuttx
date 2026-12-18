@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: anjiahao <anjiahao@xiaomi.com>
+Date: Thu, 18 Dec 2026 10:25:00 +0800
+Subject: [PATCH] tlsf: add tlsf_block_is_free API
+
+Expose whether a block is currently free, for the heap double-free
+sanity check.
+
+Signed-off-by: anjiahao <anjiahao@xiaomi.com>
+---
+ tlsf.c | 6 ++++++
+ tlsf.h | 1 +
+ 2 files changed, 7 insertions(+)
+
+--- a/tlsf.c
++++ tlsf/tlsf/tlsf.c
+@@ -949,6 +949,12 @@
+ 	return size;
+ }
+ 
++TLSF_API int tlsf_block_is_free(void* ptr)
++{
++	const block_header_t* block = block_from_ptr(ptr);
++	return block_is_free(block);
++}
++
+ /*
+ ** Floor a free block's size to the largest request that tlsf_malloc is
+ ** guaranteed to satisfy from that block. tlsf_malloc rounds the request up
+--- a/tlsf.h
++++ tlsf/tlsf/tlsf.h
+@@ -74,6 +74,7 @@
+ 
+ /* Returns internal block size, not original request size */
+ TLSF_API size_t tlsf_block_size(void* ptr);
++TLSF_API int tlsf_block_is_free(void* ptr);
+ 
+ /* Returns the largest free block size */
+ TLSF_API size_t tlsf_largest_free_block(tlsf_t tlsf);
