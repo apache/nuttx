@@ -92,6 +92,23 @@ config NETDEV_IFINDEX
 		When enabled, these option also enables the user interfaces:
 		if_nametoindex() and if_indextoname().
 
+config NETDEV_MULTIPLE_IPv4
+	bool "Enable multiple IPv4 addresses support"
+	default n
+	select NETDEV_IFINDEX
+	depends on NET_IPv4
+	---help---
+		Enable support for multiple IPv4 addresses per network device.
+
+config NETDEV_MAX_IPv4_ADDR
+	int "Maximum number of IPv4 addresses per network device"
+	range 2 255
+	default 2
+	depends on NETDEV_MULTIPLE_IPv4
+	---help---
+		Maximum number of IPv4 addresses that can be assigned to a single
+		network device.
+
 config NETDEV_MULTIPLE_IPv6
 	bool "Enable multiple IPv6 addresses support"
 	default n

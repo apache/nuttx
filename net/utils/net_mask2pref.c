@@ -150,9 +150,68 @@ uint8_t net_ipv4_mask2pref(in_addr_t mask)
 {
   uint32_t hmask = NTOHL(mask);
   uint8_t ones = net_msbits16((uint16_t)(hmask >> 16));
+
   if (ones == 16)
     {
       ones += net_msbits16((uint16_t)(hmask & 0xffff));
+    }
+
+  return ones;
+}
+
+/****************************************************************************
+ * Name: net_ipv4_pref2mask
+ *
+ * Description:
+ *   Convert an IPv4 prefix length to a network mask.  The prefix length
+ *   specifies the number of MS bits under mask (0-32).
+ *
+ * Input Parameters:
+ *   preflen - Determines the width of the netmask (in bits).  Range 0-32
+ *
+ * Returned Value:
+ *   The IPv4 netmask in network byte order.
+ *
+ ****************************************************************************/
+
+in_addr_t net_ipv4_pref2mask(uint8_t preflen)
+{
+  if (preflen == 0)
+    {
+      return 0;
+    }
+
+  if (preflen >= 32)
+    {
+      return HTONL(0xffffffff);
+    }
+
+  return HTONL(~((1u << (32 - preflen)) - 1u));
+}
+
+/****************************************************************************
+ * Name: net_ipv4_common_pref
+ *
+ * Description:
+ *   Calculate the common prefix length of two IPv4 addresses.
+ *
+ * Input Parameters:
+ *   a1, a2 - IPv4 addresses in network byte order
+ *
+ * Returned Value:
+ *   The common prefix length, range 0-32 on success;  This function will
+ *   not fail.
+ *
+ ****************************************************************************/
+
+uint8_t net_ipv4_common_pref(in_addr_t a1, in_addr_t a2)
+{
+  uint32_t same = ~NTOHL(a1 ^ a2);
+  uint8_t ones = net_msbits16((uint16_t)(same >> 16));
+
+  if (ones == 16)
+    {
+      ones += net_msbits16((uint16_t)(same & 0xffff));
     }
 
   return ones;
