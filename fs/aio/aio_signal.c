@@ -95,7 +95,9 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
    * batch: because an entry leaves the list before its result is
    * published, every entry still on the list is still in progress and
    * thus still valid.  Even the in-list check needs the lock: completing a
-   * neighboring batch entry updates lio_link.prev under it.
+   * neighboring batch entry updates lio_link.prev under it.  The lock is
+   * held until this entry has queued its own notification, so the batch
+   * cannot look complete before that.
    */
 
   aio_lock();
@@ -104,8 +106,6 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
       last = list_is_empty(&aiocbp->lio_link);
       list_delete(&aiocbp->lio_link);
     }
-
-  aio_unlock();
 
   /* Copy what the notifications need.  nxsig_notification() reads the
    * sigevent only during the call, so local copies are enough.  The
@@ -133,6 +133,8 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
   /* Signal the client */
 
   status = nxsig_notification(pid, &event, SI_ASYNCIO, work);
+  aio_unlock();
+
   if (status < 0)
     {
       ferr("ERROR: nxsig_notification failed: %d\n", status);
