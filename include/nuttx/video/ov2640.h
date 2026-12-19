@@ -64,6 +64,25 @@ extern "C"
 struct i2c_master_s;
 int ov2640_initialize(FAR struct i2c_master_s *i2c);
 
+/****************************************************************************
+ * Name: ov2640_sensor_initialize
+ *
+ * Description:
+ *   Return the OV2640 as an image sensor driver.  The board starts the input
+ *   clock of the sensor (6 to 24 MHz) and registers the driver with
+ *   imgsensor_register().
+ *
+ * Input Parameters:
+ *   i2c - I2C bus of the sensor
+ *
+ * Returned Value:
+ *   The image sensor; NULL on failure.
+ *
+ ****************************************************************************/
+
+struct imgsensor_s;
+struct imgsensor_s *ov2640_sensor_initialize(struct i2c_master_s *i2c);
+
 #ifdef __cplusplus
 }
 #endif

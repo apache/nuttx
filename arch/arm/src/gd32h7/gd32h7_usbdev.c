@@ -50,94 +50,48 @@
 #include "arm_internal.h"
 #include "gd32h7.h"
 #include "gd32h7_usbdev.h"
-#include "hardware/gd32h7_pmu.h"
-#include "hardware/gd32h7_rcu.h"
+#include "gd32h7_usbhs.h"
 #include "hardware/gd32h7_usbhs.h"
 
-#if defined(CONFIG_USBDEV) && defined(CONFIG_GD32H7_USBHS0)
+#if defined(CONFIG_USBDEV) && defined(CONFIG_GD32H7_USBHS)
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* One driver owns USBHS0: the device and the host drivers both attach its
- * interrupt and program the core for their own role.
+/* One driver owns a USBHS controller: the device and the host drivers both
+ * attach its interrupt and program the core for their own role.
  */
 
-#ifdef CONFIG_USBHOST
-#  error "USBHS0 works either as a USB device or as a USB host, not both"
+#if (defined(CONFIG_GD32H7_USBDEV_USBHS0) && \
+     defined(CONFIG_GD32H7_USBHOST_USBHS0)) || \
+    (defined(CONFIG_GD32H7_USBDEV_USBHS1) && \
+     defined(CONFIG_GD32H7_USBHOST_USBHS1))
+#  error "A USBHS works either as a USB device or as a USB host, not both"
 #endif
 
 /* USBHS instance ***********************************************************/
 
-/* Only USBHS0 is supported.  It runs on its embedded high-speed PHY, which
- * this driver limits to full speed (DCFG.DS = 01, UM Table 49-2).  The DM
- * and DP pins are dedicated, so there is no GPIO to configure, and VBUS is
- * not sensed: the B-session valid override tells the core that the host
+/* USBHS0 runs on its embedded high-speed PHY, which this driver limits to
+ * full speed, and the USBHS1 of the GD32H77x/78x on its embedded full-speed
+ * PHY (DCFG.DS = 01 for both, UM Table 49-2).  There is no GPIO to
+ * configure: the DM and DP pins of USBHS0 are dedicated, and those of
+ * USBHS1 (PB14 and PB15) stay in the analog mode of the reset.  VBUS is not
+ * sensed: the B-session valid override tells the core that the host
  * supplies VBUS.
  */
 
-#define GD32_USBHS_BASE            GD32H7_USBHS0_BASE
-#define GD32_IRQ_USBHS             GD32H7_IRQ_USBHS0
-
-/* PLLUSBHS0 factors, from board.h.  The PLL output must be 480 MHz: the
- * 60 MHz clock of the high-speed PHY is that output divided by 8.  Divided
- * by BOARD_USBHS0_DV it must give the 48 MHz clock.
- */
-
-#if !defined(BOARD_PLLUSBHS0_PREDV) || !defined(BOARD_PLLUSBHS0_MF) || \
-    !defined(BOARD_USBHS0_DV)
-#  error "board.h must define BOARD_PLLUSBHS0_PREDV/MF and BOARD_USBHS0_DV"
-#endif
-
-#if BOARD_PLLUSBHS0_PREDV < 1 || BOARD_PLLUSBHS0_PREDV > 15
-#  error "BOARD_PLLUSBHS0_PREDV out of range (1-15)"
-#endif
-
-#if BOARD_PLLUSBHS0_MF < 16 || BOARD_PLLUSBHS0_MF > 127
-#  error "BOARD_PLLUSBHS0_MF out of range (16-127)"
-#endif
-
-#if BOARD_USBHS0_DV < 2 || BOARD_USBHS0_DV > 16 || (BOARD_USBHS0_DV & 1) != 0
-#  error "BOARD_USBHS0_DV must be an even divisor from 2 to 16"
-#endif
-
-#define GD32_PLLUSBHS0_FREQUENCY \
-  (BOARD_HXTAL_FREQUENCY / BOARD_PLLUSBHS0_PREDV * BOARD_PLLUSBHS0_MF)
-
-#if GD32_PLLUSBHS0_FREQUENCY != 480000000
-#  error "PLLUSBHS0 must run at 480 MHz"
-#endif
-
-#if GD32_PLLUSBHS0_FREQUENCY / BOARD_USBHS0_DV != 48000000
-#  error "PLLUSBHS0 / BOARD_USBHS0_DV must be 48 MHz"
-#endif
-
-#define GD32_USBHS0DV_CODE         ((BOARD_USBHS0_DV / 2) - 1)
-
-/* USB 3.3 V regulator controls: PMU_CTL2 on the GD32H73x/75x, PMU_CTL3
- * (same bits, same offset 0x10) on the GD32H77x/78x.
- */
-
-#ifdef CONFIG_GD32H7_GD32H77X_78X
-#  define GD32_PMU_USBREG          GD32H7_PMU_CTL3
-#  define GD32_PMU_USBSEN          PMU_CTL3_USBSEN
-#  define GD32_PMU_VUSB33DEN       PMU_CTL3_VUSB33DEN
-#  define GD32_PMU_USB33RF         PMU_CTL3_USB33RF
+#ifdef CONFIG_GD32H7_USBDEV_USBHS1
+#  define GD32_USBHS_PORT          1
+#  define GD32_USBHS_BASE          GD32H7_USBHS1_BASE
+#  define GD32_IRQ_USBHS           GD32H7_IRQ_USBHS1
+#  define GD32_USBHS_EMBPHY        OTG_GUSBCFG_EMBPHYFS
 #else
-#  define GD32_PMU_USBREG          GD32H7_PMU_CTL2
-#  define GD32_PMU_USBSEN          PMU_CTL2_USBSEN
-#  define GD32_PMU_VUSB33DEN       PMU_CTL2_VUSB33DEN
-#  define GD32_PMU_USB33RF         PMU_CTL2_USB33RF
+#  define GD32_USBHS_PORT          0
+#  define GD32_USBHS_BASE          GD32H7_USBHS0_BASE
+#  define GD32_IRQ_USBHS           GD32H7_IRQ_USBHS0
+#  define GD32_USBHS_EMBPHY        OTG_GUSBCFG_EMBPHYHS
 #endif
-
-/* USB 3.3 V regulator ready timeout, in loop counts */
-
-#define GD32_USB33_TIMEOUT         0x100000
-
-/* PLLUSBHS0 lock timeout, in loop counts */
-
-#define GD32_PLLUSB_TIMEOUT        0x100000
 
 /* Configuration ************************************************************/
 
@@ -765,7 +719,6 @@ static int         gd32_rxfifo_flush(void);
 /* Initialization ***********************************************************/
 
 static void        gd32_swinitialize(struct gd32_usbdev_s *priv);
-static int         gd32_usbhs_clockconfig(void);
 static int         gd32_hwinitialize(struct gd32_usbdev_s *priv);
 
 /****************************************************************************
@@ -5464,107 +5417,11 @@ static void gd32_swinitialize(struct gd32_usbdev_s *priv)
 static bool g_usbdev_ready;
 
 /****************************************************************************
- * Name: gd32_usbhs_clockconfig
- *
- * Description:
- *   Power the USBHS PHY and clock the USBHS0 block, as the USB host driver
- *   (gd32h7_usbhost.c) and the GigaDevice USBHS library do:
- *
- *   1. Enable the USB 3.3 V regulator and its level detector (USBSEN and
- *      VUSB33DEN) and wait for USB33RF.
- *   2. Program PLLUSBHS0 from HXTAL to 480 MHz.  Its output divided by
- *      USBHS0DV is the 48 MHz clock; the 60 MHz clock of the high-speed
- *      PHY is its output divided by 8.
- *   3. Select PLLUSBHS0/USBHS0DV as the USBHS0 48 MHz clock and 60 MHz as
- *      the USBHS0 clock.  USBHS0SWEN is left at zero, so the USBHS0 block
- *      switches between the two by itself.
- *   4. Enable the USBHS0 AHB clock.  The ULPI clock stays off.
- *
- * Returned Value:
- *   Zero on success; -ETIMEDOUT if the regulator or the PLL does not get
- *   ready.
- *
- ****************************************************************************/
-
-static int gd32_usbhs_clockconfig(void)
-{
-  uint32_t regval;
-  uint32_t timeout;
-
-  /* USB 3.3 V regulator */
-
-  modifyreg32(GD32_PMU_USBREG, 0, GD32_PMU_USBSEN | GD32_PMU_VUSB33DEN);
-  for (timeout = 0; timeout < GD32_USB33_TIMEOUT; timeout++)
-    {
-      if ((getreg32(GD32_PMU_USBREG) & GD32_PMU_USB33RF) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= GD32_USB33_TIMEOUT)
-    {
-      uerr("ERROR: USB 3.3 V regulator not ready\n");
-      return -ETIMEDOUT;
-    }
-
-  /* USBHS0 AHB clock and embedded high-speed PHY.  PLLUSBHS0 does not lock
-   * (RCU_ADDCTL1.PLLUSBHS0STB stays clear) until the embedded HS PHY is
-   * selected in GUSBCFG and powered in GCCFG; the GigaDevice examples also
-   * start the PLL after the core setup.
-   */
-
-  modifyreg32(GD32H7_RCU_AHB1EN, 0, RCU_AHB1EN_USBHS0EN);
-  modifyreg32(GD32_USBHS_GUSBCFG, OTG_GUSBCFG_EMBPHYFS,
-              OTG_GUSBCFG_EMBPHYHS);
-  modifyreg32(GD32_USBHS_GCCFG, 0, OTG_GCCFG_PWRON);
-
-  /* PLLUSBHS0: disable it, select HXTAL and program the factors */
-
-  modifyreg32(GD32H7_RCU_ADDCTL1, RCU_ADDCTL1_PLLUSBHS0EN, 0);
-  modifyreg32(GD32H7_RCU_USBCLKCTL, RCU_USBCLKCTL_PLLUSBHS0PRESEL, 0);
-
-  regval  = getreg32(GD32H7_RCU_PLLUSBCFG);
-  regval &= ~(RCU_PLLUSBCFG_PLLUSBHS0PREDV_MASK |
-              RCU_PLLUSBCFG_USBHS0DV_MASK |
-              RCU_PLLUSBCFG_PLLUSBHS0MF_MASK);
-  regval |= (BOARD_PLLUSBHS0_PREDV << RCU_PLLUSBCFG_PLLUSBHS0PREDV_SHIFT) |
-            (GD32_USBHS0DV_CODE << RCU_PLLUSBCFG_USBHS0DV_SHIFT) |
-            (BOARD_PLLUSBHS0_MF << RCU_PLLUSBCFG_PLLUSBHS0MF_SHIFT);
-  putreg32(regval, GD32H7_RCU_PLLUSBCFG);
-
-  modifyreg32(GD32H7_RCU_ADDCTL1, 0, RCU_ADDCTL1_PLLUSBHS0EN);
-  for (timeout = 0; timeout < GD32_PLLUSB_TIMEOUT; timeout++)
-    {
-      if ((getreg32(GD32H7_RCU_ADDCTL1) & RCU_ADDCTL1_PLLUSBHS0STB) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= GD32_PLLUSB_TIMEOUT)
-    {
-      uerr("ERROR: PLLUSBHS0 did not lock\n");
-      return -ETIMEDOUT;
-    }
-
-  /* USBHS0 48 MHz clock = PLLUSBHS0 / USBHS0DV, USBHS0 clock = 60 MHz */
-
-  regval  = getreg32(GD32H7_RCU_USBCLKCTL);
-  regval &= ~(RCU_USBCLKCTL_USBHS048MSEL_MASK | RCU_USBCLKCTL_USBHS0SWEN);
-  regval |= (1 << RCU_USBCLKCTL_USBHS048MSEL_SHIFT) |
-            RCU_USBCLKCTL_USBHS0SEL;
-  putreg32(regval, GD32H7_RCU_USBCLKCTL);
-
-  return OK;
-}
-
-/****************************************************************************
  * Name: gd32_hwinitialize
  *
  * Description:
  *   Configure the USBHS core for device operation at full speed on its
- *   embedded high-speed PHY.  The sequence is the one of the GigaDevice
+ *   embedded PHY.  The sequence is the one of the GigaDevice
  *   USBHS library (usbd_init(): usb_core_init(), usbd_disconnect(),
  *   usb_curmode_set() and usb_devcore_init()).
  *
@@ -5589,13 +5446,13 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
 
   gd32_putreg(OTG_GAHBCFG_TXFELVL, GD32_USBHS_GAHBCFG);
 
-  /* Select the embedded high-speed PHY.  EMBPHY_FS may only be set when
-   * EMBPHY_HS is clear.
+  /* Select the embedded PHY.  EMBPHY_FS may only be set when EMBPHY_HS is
+   * clear.
    */
 
   regval  = gd32_getreg(GD32_USBHS_GUSBCFG);
-  regval &= ~OTG_GUSBCFG_EMBPHYFS;
-  regval |= OTG_GUSBCFG_EMBPHYHS;
+  regval &= ~(OTG_GUSBCFG_EMBPHYFS | OTG_GUSBCFG_EMBPHYHS);
+  regval |= GD32_USBHS_EMBPHY;
   gd32_putreg(regval, GD32_USBHS_GUSBCFG);
 
   /* Reset after a PHY select.  First, wait for AHB master IDLE state. */
@@ -5669,7 +5526,7 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
   gd32_putreg(0, GD32_USBHS_PCGCCTL);
 
   /* Device configuration register: periodic frame interval of 80 % and
-   * full speed on the embedded high-speed PHY (DS = 01, UM Table 49-2).
+   * full speed on the embedded PHY (DS = 01, UM Table 49-2).
    */
 
   regval  = gd32_getreg(GD32_USBHS_DCFG);
@@ -5818,8 +5675,8 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
  *
  * Assumptions:
  * - This function is called very early in the initialization sequence
- * - board.h provides the PLLUSBHS0 factors (BOARD_PLLUSBHS0_PREDV/MF and
- *   BOARD_USBHS0_DV): the USBHS0 clocks are configured here.
+ * - board.h provides the clock factors of the controller: see
+ *   gd32h7_usbhs.c.
  * - The board does not drive VBUS: in device mode the host supplies it.
  *
  ****************************************************************************/
@@ -5838,14 +5695,12 @@ void arm_usbinitialize(void)
 
   usbtrace(TRACE_DEVINIT, 0);
 
-  /* Power the PHY and clock the USBHS0 block.  DM and DP are dedicated
-   * pins of the embedded PHY, so there is no pin to configure.
-   */
+  /* Power the PHY and clock the controller */
 
-  ret = gd32_usbhs_clockconfig();
+  ret = gd32_usbhs_clockconfig(GD32_USBHS_PORT);
   if (ret < 0)
     {
-      uerr("ERROR: USBHS0 clock configuration failed: %d\n", ret);
+      uerr("ERROR: USBHS clock configuration failed: %d\n", ret);
       return;
     }
 
@@ -5859,7 +5714,7 @@ void arm_usbinitialize(void)
 
   gd32_swinitialize(priv);
 
-  /* Attach the USBHS0 interrupt handler */
+  /* Attach the USBHS interrupt handler */
 
   ret = irq_attach(GD32_IRQ_USBHS, gd32_usbinterrupt, NULL);
   if (ret < 0)
@@ -6095,4 +5950,4 @@ int usbdev_unregister(struct usbdevclass_driver_s *driver)
   return OK;
 }
 
-#endif /* CONFIG_USBDEV && CONFIG_GD32H7_USBHS0 */
+#endif /* CONFIG_USBDEV && CONFIG_GD32H7_USBHS */

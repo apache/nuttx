@@ -31,6 +31,8 @@
 #include <arch/board/board.h>
 
 #include "arm_internal.h"
+#include "chip.h"
+#include "hardware/gd32h7_fmc.h"
 #include "hardware/gd32h7_memorymap.h"
 #include "hardware/gd32h7_rcu.h"
 #include "hardware/gd32h7_syscfg.h"
@@ -39,15 +41,6 @@
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-#ifdef CONFIG_GD32H7_GD32H77X_78X
-/* The GD32H77x/78x needs the flash wait states (NVMC WSCNT) and the VCORE
- * voltage (PMU_CTL4 VC_VOS) programmed for the target frequency before the
- * switch to PLL0.  None of it is implemented yet.
- */
-
-#  error "Clock configuration of the GD32H77x/78x is not implemented yet"
-#endif
 
 /* The board.h file provides:
  *
@@ -65,14 +58,24 @@
  *   BOARD_HCLK_FREQUENCY    AHB clock
  *   BOARD_PCLK1..4_FREQUENCY APB clocks
  *
- * The limits are the ones of the GD32H73x/75x user manual (RCU_PLL0 and
- * RCU_PLLALL) and of the DS759 clock tree.
+ * The limits are the ones of the user manual (RCU_PLL0 and RCU_PLLALL) and
+ * of the clock tree of the datasheet.  Both lines have the same ones, except
+ * for the range of the wide VCO and the maximum clocks (GD32H7_SYSCLK_MAX
+ * and the bus limits that follow from it, in chip.h).
  */
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define PLL_VCO_MIN     100000000
+#  define PLL_VCO_MAX     850000000
+#else
+#  define PLL_VCO_MIN     192000000
+#  define PLL_VCO_MAX     836000000
+#endif
 
 #define PLL0_VCOSRC_FREQ  (BOARD_HXTAL_FREQUENCY / BOARD_PLL0_PSC)
 #define PLL0_VCO_FREQ     (PLL0_VCOSRC_FREQ * BOARD_PLL0_N)
 
-/* Only the wide VCO is used: input 2-16 MHz, VCO 192-836 MHz */
+/* Only the wide VCO is used, with an input of 2-16 MHz */
 
 #if PLL0_VCOSRC_FREQ < 2000000 || PLL0_VCOSRC_FREQ > 16000000
 #  error "PLL0 input frequency out of the 2-16 MHz range of the wide VCO"
@@ -84,8 +87,8 @@
 #  define PLL0_RNG RCU_PLLALL_PLL0RNG_8M_16M
 #endif
 
-#if PLL0_VCO_FREQ < 192000000 || PLL0_VCO_FREQ > 836000000
-#  error "PLL0 VCO frequency out of the 192-836 MHz range"
+#if PLL0_VCO_FREQ < PLL_VCO_MIN || PLL0_VCO_FREQ > PLL_VCO_MAX
+#  error "PLL0 VCO frequency out of range"
 #endif
 
 #if BOARD_PLL0_N < 9 || BOARD_PLL0_N > 512
@@ -96,21 +99,22 @@
 #  error "BOARD_SYSCLK_FREQUENCY does not match the PLL0 settings"
 #endif
 
-#if BOARD_SYSCLK_FREQUENCY > 600000000
-#  error "CK_SYS above 600 MHz"
+#if BOARD_SYSCLK_FREQUENCY > GD32H7_SYSCLK_MAX
+#  error "CK_SYS above the maximum of the chip"
 #endif
 
-#if BOARD_HCLK_FREQUENCY > 300000000
-#  error "AHB clock above 300 MHz"
+#if BOARD_HCLK_FREQUENCY > GD32H7_HCLK_MAX
+#  error "AHB clock above the maximum of the chip"
 #endif
 
-#if BOARD_PCLK1_FREQUENCY > 150000000 || BOARD_PCLK3_FREQUENCY > 150000000 || \
-    BOARD_PCLK4_FREQUENCY > 150000000
-#  error "APB1, APB3 or APB4 clock above 150 MHz"
+#if BOARD_PCLK1_FREQUENCY > GD32H7_PCLK_MAX || \
+    BOARD_PCLK3_FREQUENCY > GD32H7_PCLK_MAX || \
+    BOARD_PCLK4_FREQUENCY > GD32H7_PCLK_MAX
+#  error "APB1, APB3 or APB4 clock above the maximum of the chip"
 #endif
 
-#if BOARD_PCLK2_FREQUENCY > 300000000
-#  error "APB2 clock above 300 MHz"
+#if BOARD_PCLK2_FREQUENCY > GD32H7_PCLK2_MAX
+#  error "APB2 clock above the maximum of the chip"
 #endif
 
 #ifdef BOARD_PLL1_PSC
@@ -127,8 +131,8 @@
 #    define PLL1_RNG RCU_PLLALL_PLL1RNG_8M_16M
 #  endif
 
-#  if PLL1_VCO_FREQ < 192000000 || PLL1_VCO_FREQ > 836000000
-#    error "PLL1 VCO frequency out of the 192-836 MHz range"
+#  if PLL1_VCO_FREQ < PLL_VCO_MIN || PLL1_VCO_FREQ > PLL_VCO_MAX
+#    error "PLL1 VCO frequency out of range"
 #  endif
 
 #  if BOARD_PLL1_N < 9 || BOARD_PLL1_N > 512
@@ -160,8 +164,8 @@
 #    define PLL2_RNG RCU_PLLALL_PLL2RNG_8M_16M
 #  endif
 
-#  if PLL2_VCO_FREQ < 192000000 || PLL2_VCO_FREQ > 836000000
-#    error "PLL2 VCO frequency out of the 192-836 MHz range"
+#  if PLL2_VCO_FREQ < PLL_VCO_MIN || PLL2_VCO_FREQ > PLL_VCO_MAX
+#    error "PLL2 VCO frequency out of range"
 #  endif
 
 #  if BOARD_PLL2_N < 9 || BOARD_PLL2_N > 512
@@ -179,10 +183,27 @@
    ((BOARD_PLL2_R - 1) << RCU_PLL2_PLL2R_SHIFT))
 #endif
 
-/* Above fTWW = 350 MHz (DS759) the ITCM and DTCM need one wait state */
+/* Above fTWW = 350 MHz (DS759) the ITCM and DTCM of the GD32H73x/75x need
+ * one wait state.  The GD32H77x/78x has no such setting.
+ */
 
-#if BOARD_SYSCLK_FREQUENCY > 350000000
+#if defined(CONFIG_GD32H7_HAVE_TCM_WAITSTATE) && \
+    BOARD_SYSCLK_FREQUENCY > 350000000
 #  define TCM_NEEDS_WAITSTATE 1
+#endif
+
+/* Wait states of the CNVM of the GD32H77x/78x.  They depend on the AHB
+ * clock: the vendor library uses 1 up to 64 MHz, 3 at 200 MHz, 4 at 240 MHz,
+ * 5 at 300 MHz, 6 at 350 MHz and 7 at 375 MHz, that is one per 50 MHz and at
+ * least 1.  The flash controller of the GD32H73x/75x has no wait states.
+ */
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  if BOARD_HCLK_FREQUENCY > 100000000
+#    define NVMC_WAITSTATES ((BOARD_HCLK_FREQUENCY - 1) / 50000000)
+#  else
+#    define NVMC_WAITSTATES 1
+#  endif
 #endif
 
 #define RCU_PLL0_FIELDS \
@@ -271,13 +292,27 @@ void gd32h7_clockconfig(void)
         }
     }
 
+  modifyreg32(GD32H7_RCU_APB4EN, 0, RCU_APB4EN_SYSCFGEN);
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+  /* Flash wait states before the AHB clock is raised */
+
+  modifyreg32(GD32H7_NVMC_PERFCTL, NVMC_PERFCTL_WSCNT_MASK,
+              NVMC_WAITSTATES << NVMC_PERFCTL_WSCNT_SHIFT);
+  while ((getreg32(GD32H7_NVMC_PERFCTL) & NVMC_PERFCTL_WSCNT_MASK) !=
+         (NVMC_WAITSTATES << NVMC_PERFCTL_WSCNT_SHIFT))
+    {
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_HAVE_TCM_WAITSTATE
   /* TCM wait state before the clock goes above fTWW */
 
-  modifyreg32(GD32H7_RCU_APB4EN, 0, RCU_APB4EN_SYSCFGEN);
-#ifdef TCM_NEEDS_WAITSTATE
+#  ifdef TCM_NEEDS_WAITSTATE
   modifyreg32(GD32H7_SYSCFG_SRAMCFG1, 0, SYSCFG_SRAMCFG1_TCM_WAITSTATE);
-#else
+#  else
   modifyreg32(GD32H7_SYSCFG_SRAMCFG1, SYSCFG_SRAMCFG1_TCM_WAITSTATE, 0);
+#  endif
 #endif
 
   /* Bus prescalers */

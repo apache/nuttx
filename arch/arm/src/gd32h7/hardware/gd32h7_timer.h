@@ -73,6 +73,9 @@
 #define GD32H7_TIMER_MCHCTL2_OFFSET   0x0050  /* Multi mode ch. ctl 2 */
 #define GD32H7_TIMER_CTL2_OFFSET      0x0074  /* Control register 2 */
 #define GD32H7_TIMER_CREP1_OFFSET     0x0098  /* Counter repetition 1 */
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define GD32H7_TIMER_CHBRKCTL_OFFSET 0x00ac /* Channel break control */
+#endif
 #define GD32H7_TIMER_CFG_OFFSET       0x00fc  /* Configuration */
 
 /* Channel n (n=0..3) capture/compare value register offset */
@@ -220,6 +223,15 @@
 #define TIMER_CCHP_BRK0P             (1 << 13) /* BREAK0 polarity */
 #define TIMER_CCHP_OAEN              (1 << 14) /* Output automatic enable */
 #define TIMER_CCHP_POEN              (1 << 15) /* Primary output enable */
+
+/* Channel break control register (CHBRKCTL), TIMER0 and TIMER7 of the
+ * GD32H77x/78x.
+ */
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define TIMER_CHBRKCTL_CHPOEN(n)   (1 << (20 + (n))) /* Ch. output en. */
+#  define TIMER_CHBRKCTL_CHPOEN_MASK (15 << 20)
+#endif
 
 /* Configuration register (CFG) */
 

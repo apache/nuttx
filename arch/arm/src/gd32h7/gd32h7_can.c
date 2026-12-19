@@ -175,18 +175,14 @@
 #define NOM_NUMTQ_MAX          (1 + NOM_PROP_MAX + NOM_PBS1_MAX + NOM_PBS2_MAX)
 
 #define DATA_PROP_MIN          0
-#define DATA_PROP_MAX          31
-#define DATA_PBS1_MAX          8
+#define DATA_PROP_MAX          CAN_FDBT_DPTS_MAX
+#define DATA_PBS1_MAX          CAN_FDBT_DPBS_MAX
 #define DATA_PBS2_MIN          2
-#define DATA_PBS2_MAX          8
-#define DATA_SJW_MAX           8
+#define DATA_PBS2_MAX          CAN_FDBT_DPBS_MAX
+#define DATA_SJW_MAX           CAN_FDBT_DSJW_MAX
 #define DATA_NUMTQ_MIN         5
 #define DATA_NUMTQ_MAX         (1 + DATA_PROP_MAX + DATA_PBS1_MAX + \
                                 DATA_PBS2_MAX)
-
-/* Transmitter delay compensation offset, in CANCLK periods (5 bits) */
-
-#define TDCO_MAX               31
 
 /* Timeout of the mode changes, in units of 10 us */
 
@@ -1413,7 +1409,16 @@ static void gd32_tx_work(void *arg)
   if (priv->bifup)
     {
       modifyreg32(GD32H7_CAN_INTEN(priv->base), 0, IFLAG_TX);
-      devif_poll(&priv->dev, gd32_txpoll);
+
+      /* Poll only if a frame can be loaded.  The mailboxes are used in
+       * order, so the ring is still full while the last one is pending,
+       * and a frame taken from the network then would be lost.
+       */
+
+      if (!gd32_txringfull(priv))
+        {
+          devif_poll(&priv->dev, gd32_txpoll);
+        }
     }
 
   net_unlock();
@@ -2230,11 +2235,12 @@ static int gd32_initialize(struct gd32_driver_s *priv)
    * switch.  The transmitter delay compensation checks each transmitted
    * data bit at the measured loop delay plus TDCO: put that check at the
    * data phase sample point, as the FlexCAN driver does.  TDCO counts
-   * CANCLK periods in 5 bits; when the sample point lies further than
-   * that (any data bit rate under about 8 Mbit/s with the 300 MHz APB2,
-   * under about 4 Mbit/s with APB2 / 2) the compensation stays off, as
-   * in the GigaDevice library default, and the bits are checked at the
-   * sample point.  It must be off in loopback mode.
+   * CANCLK periods in 5 bits (7 bits on the GD32H77x/78x); when the sample
+   * point lies further than that (any data bit rate under about 8 Mbit/s
+   * with the 300 MHz APB2, under about 4 Mbit/s with APB2 / 2; a quarter
+   * of those rates on the GD32H77x/78x) the compensation stays off, as in
+   * the GigaDevice library default, and the bits are checked at the sample
+   * point.  It must be off in loopback mode.
    */
 
   modifyreg32(GD32H7_CAN_CTL2(base), 0, CAN_CTL2_ISO);
@@ -2248,7 +2254,7 @@ static int gd32_initialize(struct gd32_driver_s *priv)
 
   regval = CAN_FDCTL_BRSEN | CAN_FDCTL_MDSZ_64;
 #  ifndef CONFIG_GD32H7_CAN_LOOPBACK
-  if (tdco <= TDCO_MAX)
+  if (tdco <= CAN_FDCTL_TDCO_MAX)
     {
       regval |= CAN_FDCTL_TDCEN | CAN_FDCTL_TDCO(tdco);
     }

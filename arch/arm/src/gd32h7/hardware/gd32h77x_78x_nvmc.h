@@ -105,6 +105,11 @@
 #define NVMC_CNVM_KEY_KEY_MASK \
           (0xffffffff << NVMC_CNVM_KEY_KEY_SHIFT)
 
+/* Keys that unlock CNVM_CTL and ECNVM_CTL, written in this order */
+
+#define NVMC_UNLOCK_KEY0                (0x45670123)
+#define NVMC_UNLOCK_KEY1                (0xcdef89ab)
+
 /* CNVM_CTL register */
 
 #define NVMC_CNVM_CTL_REPRESC           (1 << 31)
@@ -459,71 +464,47 @@
           (0x7fff << NVMC_OBSTAT1_MDF_DATA_SHIFT)
 #define NVMC_OBSTAT1_MDF_CPUBUSTO       (1 << 31)
 
-/* WP_CNVM_EFT register */
+/* Erase and program protection.  The number of bits depends on the flash:
+ * 1664 KB of CNVM (I), 2048 KB of CNVM with 3584 KB (P) or 7680 KB (W) of
+ * ECNVM.
+ */
+
+/* WP_CNVM_EFT and WP_CNVM_MDF registers */
 
 #define NVMC_WP_CNVM_EFT_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_EFT_WP_MASK        (0xffff << NVMC_WP_CNVM_EFT_WP_SHIFT)
-
-/* WP_CNVM_EFT register */
-
 #define NVMC_WP_CNVM_MDF_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_MDF_WP_MASK        (0xffff << NVMC_WP_CNVM_MDF_WP_SHIFT)
 
-/* WP0_ECNVM_EFT register */
+#ifdef CONFIG_GD32H7_FLASH_CONFIG_I
+#  define NVMC_WP_CNVM_EFT_WP_MASK      (0x1fff << NVMC_WP_CNVM_EFT_WP_SHIFT)
+#  define NVMC_WP_CNVM_MDF_WP_MASK      (0x1fff << NVMC_WP_CNVM_MDF_WP_SHIFT)
+#else
+#  define NVMC_WP_CNVM_EFT_WP_MASK      (0xffff << NVMC_WP_CNVM_EFT_WP_SHIFT)
+#  define NVMC_WP_CNVM_MDF_WP_MASK      (0xffff << NVMC_WP_CNVM_MDF_WP_SHIFT)
+#endif
 
-#define NVMC_WP0_ECNVM_EFT_WP_SHIFT     (0)
-#define NVMC_WP0_ECNVM_EFT_WP_MASK \
-          (0xfffffff << NVMC_WP0_ECNVM_EFT_WP_SHIFT)
+/* WP0_ECNVM_EFT and WP0_ECNVM_MDF registers */
 
-/* WP0_ECNVM_MDF register */
+#ifndef CONFIG_GD32H7_FLASH_CONFIG_I
+#  define NVMC_WP0_ECNVM_EFT_WP_SHIFT   (0)
+#  define NVMC_WP0_ECNVM_MDF_WP_SHIFT   (0)
+#endif
 
-#define NVMC_WP0_ECNVM_MDF_WP_SHIFT     (0)
-#define NVMC_WP0_ECNVM_MDF_WP_MASK \
-          (0xfffffff << NVMC_WP0_ECNVM_MDF_WP_SHIFT)
+#if defined(CONFIG_GD32H7_FLASH_CONFIG_P)
+#  define NVMC_WP0_ECNVM_EFT_WP_MASK    (0xfffffff << 0)
+#  define NVMC_WP0_ECNVM_MDF_WP_MASK    (0xfffffff << 0)
+#elif defined(CONFIG_GD32H7_FLASH_CONFIG_W)
+#  define NVMC_WP0_ECNVM_EFT_WP_MASK    (0xffffffff << 0)
+#  define NVMC_WP0_ECNVM_MDF_WP_MASK    (0xffffffff << 0)
+#endif
 
-/* WP_CNVM_EFT register */
+/* WP1_ECNVM_EFT and WP1_ECNVM_MDF registers */
 
-#define NVMC_WP_CNVM_EFT_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_EFT_WP_MASK        (0x1fff << NVMC_WP_CNVM_EFT_WP_SHIFT)
-
-/* WP_CNVM_EFT register */
-
-#define NVMC_WP_CNVM_MDF_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_MDF_WP_MASK        (0x1fff << NVMC_WP_CNVM_MDF_WP_SHIFT)
-
-/* WP_CNVM_EFT register */
-
-#define NVMC_WP_CNVM_EFT_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_EFT_WP_MASK        (0xffff << NVMC_WP_CNVM_EFT_WP_SHIFT)
-
-/* WP_CNVM_EFT register */
-
-#define NVMC_WP_CNVM_MDF_WP_SHIFT       (0)
-#define NVMC_WP_CNVM_MDF_WP_MASK        (0xffff << NVMC_WP_CNVM_MDF_WP_SHIFT)
-
-/* WP0_ECNVM_EFT register */
-
-#define NVMC_WP0_ECNVM_EFT_WP_SHIFT     (0)
-#define NVMC_WP0_ECNVM_EFT_WP_MASK \
-          (0xffffffff << NVMC_WP0_ECNVM_EFT_WP_SHIFT)
-
-/* WP0_ECNVM_MDF register */
-
-#define NVMC_WP0_ECNVM_MDF_WP_SHIFT     (0)
-#define NVMC_WP0_ECNVM_MDF_WP_MASK \
-          (0xffffffff << NVMC_WP0_ECNVM_MDF_WP_SHIFT)
-
-/* WP1_ECNVM_EFT register */
-
-#define NVMC_WP1_ECNVM_EFT_WP_SHIFT     (0)
-#define NVMC_WP1_ECNVM_EFT_WP_MASK \
-          (0xfffffff << NVMC_WP1_ECNVM_EFT_WP_SHIFT)
-
-/* WP1_ECNVM_MDF register */
-
-#define NVMC_WP1_ECNVM_MDF_WP_SHIFT     (0)
-#define NVMC_WP1_ECNVM_MDF_WP_MASK \
-          (0xfffffff << NVMC_WP1_ECNVM_MDF_WP_SHIFT)
+#ifdef CONFIG_GD32H7_FLASH_CONFIG_W
+#  define NVMC_WP1_ECNVM_EFT_WP_SHIFT   (0)
+#  define NVMC_WP1_ECNVM_EFT_WP_MASK    (0xfffffff << 0)
+#  define NVMC_WP1_ECNVM_MDF_WP_SHIFT   (0)
+#  define NVMC_WP1_ECNVM_MDF_WP_MASK    (0xfffffff << 0)
+#endif
 
 /* OBREPCTL_EFT register */
 

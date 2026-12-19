@@ -44,6 +44,9 @@
 #  include "hardware/gd32h7_fmc.h"
 #endif
 #include "gd32h7_exmc.h"
+#ifdef CONFIG_GD32H7_TLI
+#  include "gd32h7_tli.h"
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -52,12 +55,14 @@
 /* Heap regions:
  *
  *   1. AXI SRAM, from the end of .bss and the idle stack (g_idle_topstack)
- *      to the end of the AXI SRAM.  Every DMA master reaches it.
+ *      to the end of the AXI SRAM.  Every DMA master reaches it.  With
+ *      CONFIG_GD32H7_TLI_FB_AXISRAM it ends where the framebuffer starts.
  *   2. SRAM0 and SRAM1 (CONFIG_GD32H7_SRAM01_HEAP).  Non-cacheable (see
  *      gd32h7_mpuinit.c); all DMA masters but the TLI and SDIO0 reach it.
  *   3. DTCM (CONFIG_GD32H7_DTCM_HEAP).  Only the CPU and the MDMA reach it.
  *   4. External SDRAM (CONFIG_GD32H7_SDRAM_HEAP).  Write-through cached.
- *      With the TLI it ends where the framebuffer starts.
+ *      With CONFIG_GD32H7_TLI_FB_SDRAM it ends where the framebuffer
+ *      starts.
  */
 
 #ifdef CONFIG_BUILD_PROTECTED
@@ -90,7 +95,7 @@
 #  warning "CONFIG_MM_REGIONS larger than the number of heap regions"
 #endif
 
-#ifdef CONFIG_GD32H7_TLI
+#ifdef CONFIG_GD32H7_TLI_FB_SDRAM
 #  define SDRAM_HEAP_SIZE (CONFIG_GD32H7_TLI_FBBASE - GD32H7_SDRAM0_BASE)
 #else
 #  define SDRAM_HEAP_SIZE BOARD_SDRAM_SIZE
@@ -100,6 +105,18 @@
 #  define up_heap_color(start, size) memset(start, HEAP_COLOR, size)
 #else
 #  define up_heap_color(start, size)
+#endif
+
+/* The TLI reads the frames in bursts: start them on a cache line */
+
+#define TLI_FB_ALIGN 32
+
+/****************************************************************************
+ * Private Data
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_TLI_FB_AXISRAM
+static uintptr_t g_tli_fb;
 #endif
 
 /****************************************************************************
@@ -196,7 +213,8 @@ static size_t gd32h7_dtcm_size(void)
  *
  * Description:
  *   This function will be called to dynamically set aside the heap region.
- *   The heap is the AXI SRAM from g_idle_topstack to its end.
+ *   The heap is the AXI SRAM from g_idle_topstack to its end, or to the
+ *   framebuffer of the TLI if it is there.
  *
  ****************************************************************************/
 
@@ -206,12 +224,40 @@ void up_allocate_heap(void **heap_start, size_t *heap_size)
 
   DEBUGASSERT(g_idle_topstack < end);
 
+#ifdef CONFIG_GD32H7_TLI_FB_AXISRAM
+  /* Without room for the framebuffer the heap keeps the memory and
+   * gd32_tli_initialize() fails.
+   */
+
+  if (end - g_idle_topstack > GD32_TLI_FBSIZE + TLI_FB_ALIGN)
+    {
+      g_tli_fb = (end - GD32_TLI_FBSIZE) & ~(TLI_FB_ALIGN - 1);
+      end      = g_tli_fb;
+    }
+#endif
+
   board_autoled_on(LED_HEAPALLOCATE);
   *heap_start = (void *)g_idle_topstack;
   *heap_size  = end - g_idle_topstack;
 
   up_heap_color(*heap_start, *heap_size);
 }
+
+/****************************************************************************
+ * Name: gd32_tli_axisram_fb
+ *
+ * Description:
+ *   Return the address of the framebuffer that up_allocate_heap() reserved
+ *   at the end of the AXI SRAM; zero if it did not fit.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_TLI_FB_AXISRAM
+uintptr_t gd32_tli_axisram_fb(void)
+{
+  return g_tli_fb;
+}
+#endif
 
 /****************************************************************************
  * Name: arm_addregion

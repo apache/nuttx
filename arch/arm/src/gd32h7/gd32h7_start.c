@@ -156,6 +156,9 @@ void __start(void)
 
   gd32h7_pmu_supply_config();
   gd32h7_clockconfig();
+#ifdef CONFIG_GD32H7_VCORE_UVD
+  gd32h7_pmu_vcore_protect();
+#endif
   arm_fpuconfig();
   gd32h7_lowsetup();
   showprogress('A');

@@ -53,6 +53,10 @@ if(CONFIG_DRIVERS_VIDEO)
       list(APPEND SRCS ov2640.c)
     endif()
 
+    if(CONFIG_VIDEO_OV2640_SENSOR)
+      list(APPEND SRCS ov2640_sensor.c)
+    endif()
+
     if(CONFIG_VIDEO_GC0308)
       list(APPEND SRCS gc0308.c)
     endif()

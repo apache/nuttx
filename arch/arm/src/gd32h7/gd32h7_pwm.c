@@ -512,6 +512,10 @@ static void pwm_disable_outputs(struct gd32_pwmtimer_s *priv)
   if (priv->advanced)
     {
       pwm_modifyreg(priv, GD32H7_TIMER_CCHP_OFFSET, TIMER_CCHP_POEN, 0);
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+      pwm_modifyreg(priv, GD32H7_TIMER_CHBRKCTL_OFFSET,
+                    TIMER_CHBRKCTL_CHPOEN_MASK, 0);
+#endif
     }
 }
 
@@ -718,6 +722,16 @@ static int pwm_timer(struct gd32_pwmtimer_s *priv,
         }
 
       pwm_putreg(priv, GD32H7_TIMER_CHCV_OFFSET(index), ccr);
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+      /* This line has one more output enable per channel */
+
+      if (priv->advanced)
+        {
+          pwm_modifyreg(priv, GD32H7_TIMER_CHBRKCTL_OFFSET, 0,
+                        TIMER_CHBRKCTL_CHPOEN(index));
+        }
+#endif
     }
 
   pwm_putreg(priv, GD32H7_TIMER_CHCTL0_OFFSET, chctl0);

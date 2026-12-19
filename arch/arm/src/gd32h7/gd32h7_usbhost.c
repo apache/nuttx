@@ -57,11 +57,10 @@
 #include "arm_internal.h"
 #include "gd32h7.h"
 #include "gd32h7_usbhost.h"
-#include "hardware/gd32h7_pmu.h"
-#include "hardware/gd32h7_rcu.h"
+#include "gd32h7_usbhs.h"
 #include "hardware/gd32h7_usbhs.h"
 
-#if defined(CONFIG_USBHOST) && defined(CONFIG_GD32H7_USBHS0)
+#if defined(CONFIG_USBHOST) && defined(CONFIG_GD32H7_USBHS)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -69,72 +68,24 @@
 
 /* USBHS instance ***********************************************************/
 
-/* Only USBHS0 is supported.  It runs on its embedded high-speed PHY, which
- * this driver limits to full and low speed (HCTL.SPDFSLS).  The DM/DP pins
- * are dedicated, so there is no GPIO to configure.
+/* USBHS0 runs on its embedded high-speed PHY, which this driver limits to
+ * full and low speed (HCTL.SPDFSLS), and the USBHS1 of the GD32H77x/78x on
+ * its embedded full-speed PHY.  There is no GPIO to configure: the DM and DP
+ * pins of USBHS0 are dedicated, and those of USBHS1 (PB14 and PB15) stay in
+ * the analog mode of the reset.
  */
 
-#define GD32_USBHS_BASE            GD32H7_USBHS0_BASE
-#define GD32_IRQ_USBHS             GD32H7_IRQ_USBHS0
-
-/* PLLUSBHS0 factors, from board.h.  The PLL output must be 480 MHz: the
- * 60 MHz high-speed PHY clock is that output divided by 8.  Divided by
- * BOARD_USBHS0_DV it must give the 48 MHz full-speed PHY clock.
- */
-
-#if !defined(BOARD_PLLUSBHS0_PREDV) || !defined(BOARD_PLLUSBHS0_MF) || \
-    !defined(BOARD_USBHS0_DV)
-#  error "board.h must define BOARD_PLLUSBHS0_PREDV/MF and BOARD_USBHS0_DV"
-#endif
-
-#if BOARD_PLLUSBHS0_PREDV < 1 || BOARD_PLLUSBHS0_PREDV > 15
-#  error "BOARD_PLLUSBHS0_PREDV out of range (1-15)"
-#endif
-
-#if BOARD_PLLUSBHS0_MF < 16 || BOARD_PLLUSBHS0_MF > 127
-#  error "BOARD_PLLUSBHS0_MF out of range (16-127)"
-#endif
-
-#if BOARD_USBHS0_DV < 2 || BOARD_USBHS0_DV > 16 || (BOARD_USBHS0_DV & 1) != 0
-#  error "BOARD_USBHS0_DV must be an even divisor from 2 to 16"
-#endif
-
-#define GD32_PLLUSBHS0_FREQUENCY \
-  (BOARD_HXTAL_FREQUENCY / BOARD_PLLUSBHS0_PREDV * BOARD_PLLUSBHS0_MF)
-
-#if GD32_PLLUSBHS0_FREQUENCY != 480000000
-#  error "PLLUSBHS0 must run at 480 MHz"
-#endif
-
-#if GD32_PLLUSBHS0_FREQUENCY / BOARD_USBHS0_DV != 48000000
-#  error "PLLUSBHS0 / BOARD_USBHS0_DV must be 48 MHz"
-#endif
-
-#define GD32_USBHS0DV_CODE         ((BOARD_USBHS0_DV / 2) - 1)
-
-/* USB 3.3 V regulator controls: PMU_CTL2 on the GD32H73x/75x, PMU_CTL3
- * (same bits, same offset 0x10) on the GD32H77x/78x.
- */
-
-#ifdef CONFIG_GD32H7_GD32H77X_78X
-#  define GD32_PMU_USBREG          GD32H7_PMU_CTL3
-#  define GD32_PMU_USBSEN          PMU_CTL3_USBSEN
-#  define GD32_PMU_VUSB33DEN       PMU_CTL3_VUSB33DEN
-#  define GD32_PMU_USB33RF         PMU_CTL3_USB33RF
+#ifdef CONFIG_GD32H7_USBHOST_USBHS1
+#  define GD32_USBHS_PORT          1
+#  define GD32_USBHS_BASE          GD32H7_USBHS1_BASE
+#  define GD32_IRQ_USBHS           GD32H7_IRQ_USBHS1
+#  define GD32_USBHS_EMBPHY        OTG_GUSBCFG_EMBPHYFS
 #else
-#  define GD32_PMU_USBREG          GD32H7_PMU_CTL2
-#  define GD32_PMU_USBSEN          PMU_CTL2_USBSEN
-#  define GD32_PMU_VUSB33DEN       PMU_CTL2_VUSB33DEN
-#  define GD32_PMU_USB33RF         PMU_CTL2_USB33RF
+#  define GD32_USBHS_PORT          0
+#  define GD32_USBHS_BASE          GD32H7_USBHS0_BASE
+#  define GD32_IRQ_USBHS           GD32H7_IRQ_USBHS0
+#  define GD32_USBHS_EMBPHY        OTG_GUSBCFG_EMBPHYHS
 #endif
-
-/* USB 3.3 V regulator ready timeout, in loop counts */
-
-#define GD32_USB33_TIMEOUT         0x100000
-
-/* PLLUSBHS0 lock timeout, in loop counts */
-
-#define GD32_PLLUSB_TIMEOUT        0x100000
 
 /* Configuration ************************************************************/
 
@@ -143,7 +94,7 @@
  * Pre-requisites
  *
  *  CONFIG_USBHOST       - Enable general USB host support
- *  CONFIG_GD32H7_USBHS0 - Enable the GD32H7 USBHS0 block
+ *  CONFIG_GD32H7_USBHS0 or CONFIG_GD32H7_USBHS1 - Enable a USBHS block
  *
  * Options:
  *
@@ -1879,23 +1830,31 @@ static ssize_t gd32_in_transfer(struct gd32_usbhost_s *priv, int chidx,
 {
   struct gd32_chan_s *chan;
   clock_t start;
-  ssize_t xfrd;
+  size_t xfrd;
+  size_t chunk;
   int ret;
 
-  /* Loop until the transfer completes (i.e., buflen is decremented to zero)
-   * or a fatal error occurs any error other than a simple NAK.  NAK would
-   * simply indicate the end of the transfer (short-transfer).
+  /* Loop until all of the data is received, a short packet ends the transfer
+   * or a fatal error occurs (any error other than a simple NAK).
    */
 
-  chan         = &priv->chan[chidx];
-  chan->buffer = buffer;
-  chan->buflen = buflen;
-  chan->xfrd   = 0;
-  xfrd         = 0;
+  chan  = &priv->chan[chidx];
+  xfrd  = 0;
 
   start = clock_systime_ticks();
-  while (chan->xfrd < chan->buflen)
+  while (xfrd < buflen)
     {
+      /* One transfer of the channel is limited to GD32_MAX_PKTCOUNT
+       * packets.  Ask only for the data that is still missing: the device
+       * may have NAKed the previous transfer in the middle.
+       */
+
+      chunk        = MIN(buflen - xfrd,
+                         (size_t)GD32_MAX_PKTCOUNT * chan->maxpacket);
+      chan->buffer = buffer + xfrd;
+      chan->buflen = chunk;
+      chan->xfrd   = 0;
+
       /* Set up for the wait BEFORE starting the transfer */
 
       ret = gd32_chan_waitsetup(priv, chan);
@@ -1922,25 +1881,18 @@ static ssize_t gd32_in_transfer(struct gd32_usbhost_s *priv, int chidx,
 
       if (ret < 0)
         {
-          /* The transfer failed.  If we received a NAK, return all data
-           * buffered so far (if any).
+          /* The transfer failed.  After a NAK, keep the packets that were
+           * received before it and try again.
            */
 
           if (ret == -EAGAIN)
             {
-              /* Was data buffered prior to the NAK? */
-
-              if (xfrd > 0)
+              if (chan->xfrd > 0)
                 {
-                  /* Yes, return the amount of data received.
-                   *
-                   * REVISIT: This behavior is clearly correct for CDC/ACM
-                   * bulk transfers and HID interrupt transfers.  But I am
-                   * not so certain for MSC bulk transfers which, I think,
-                   * could have NAKed packets in the middle of a transfer.
-                   */
+                  /* The device is sending: restart the NAK timeout */
 
-                  return xfrd;
+                  xfrd += chan->xfrd;
+                  start = clock_systime_ticks();
                 }
               else
                 {
@@ -1954,11 +1906,11 @@ static ssize_t gd32_in_transfer(struct gd32_usbhost_s *priv, int chidx,
 
                   if (elapsed >= GD32_DATANAK_DELAY)
                     {
-                      /* Timeout out... break out returning the NAK as
-                       * as a failure.
+                      /* Timed out: return the data received so far or, if
+                       * there is none, the NAK as a failure.
                        */
 
-                      return (ssize_t)ret;
+                      return xfrd > 0 ? (ssize_t)xfrd : (ssize_t)ret;
                     }
 
                   /* Wait a bit before retrying after a NAK. */
@@ -2040,15 +1992,18 @@ static ssize_t gd32_in_transfer(struct gd32_usbhost_s *priv, int chidx,
         {
           /* Successfully received another chunk of data... add that to the
            * running total.  Then continue reading until we read 'buflen'
-           * bytes of data or until the devices NAKs (implying a short
-           * packet).
+           * bytes of data or until a short packet ends the transfer.
            */
 
           xfrd += chan->xfrd;
+          if (chan->xfrd < chunk)
+            {
+              break;
+            }
         }
     }
 
-  return xfrd;
+  return (ssize_t)xfrd;
 }
 
 /****************************************************************************
@@ -5147,8 +5102,8 @@ static void gd32_host_initialize(struct gd32_usbhost_s *priv)
 
   gd32_putreg(GD32_USBHS_PCGCCTL, 0);
 
-  /* The driver supports full and low speed only: limit the embedded HS PHY
-   * to them with the FS/LS-only speed bit (HCTL.SPDFSLS) before the port
+  /* The driver supports full and low speed only: limit the embedded PHY to
+   * them with the FS/LS-only speed bit (HCTL.SPDFSLS) before the port
    * reset, where the speed is negotiated.  HCTL has no PHY clock select
    * field on the USBHS.
    */
@@ -5290,102 +5245,6 @@ static inline void gd32_sw_initialize(struct gd32_usbhost_s *priv)
 }
 
 /****************************************************************************
- * Name: gd32_usbhs_clockconfig
- *
- * Description:
- *   Power the USBHS PHY and clock the USBHS0 block, as the GigaDevice USBHS
- *   library does:
- *
- *   1. Enable the USB 3.3 V regulator and its level detector (USBSEN and
- *      VUSB33DEN) and wait for USB33RF.
- *   2. Program PLLUSBHS0 from HXTAL to 480 MHz.  Its output divided by
- *      USBHS0DV is the 48 MHz clock that the PHY uses at full and low
- *      speed; the 60 MHz high-speed clock is its output divided by 8.
- *   3. Select PLLUSBHS0/USBHS0DV as the USBHS0 48 MHz clock and 60 MHz as
- *      the USBHS0 clock.  USBHS0SWEN is left at zero, so the USBHS0 block
- *      switches between the two by itself.
- *   4. Enable the USBHS0 AHB clock.  The ULPI clock stays off.
- *
- * Returned Value:
- *   Zero on success; -ETIMEDOUT if the regulator or the PLL does not get
- *   ready.
- *
- ****************************************************************************/
-
-static int gd32_usbhs_clockconfig(void)
-{
-  uint32_t regval;
-  uint32_t timeout;
-
-  /* USB 3.3 V regulator */
-
-  modifyreg32(GD32_PMU_USBREG, 0, GD32_PMU_USBSEN | GD32_PMU_VUSB33DEN);
-  for (timeout = 0; timeout < GD32_USB33_TIMEOUT; timeout++)
-    {
-      if ((getreg32(GD32_PMU_USBREG) & GD32_PMU_USB33RF) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= GD32_USB33_TIMEOUT)
-    {
-      uerr("ERROR: USB 3.3 V regulator not ready\n");
-      return -ETIMEDOUT;
-    }
-
-  /* USBHS0 AHB clock and embedded high-speed PHY.  PLLUSBHS0 does not lock
-   * (RCU_ADDCTL1.PLLUSBHS0STB stays clear) until the embedded HS PHY is
-   * selected in GUSBCFG and powered in GCCFG; the GigaDevice examples also
-   * start the PLL after the core setup.
-   */
-
-  modifyreg32(GD32H7_RCU_AHB1EN, 0, RCU_AHB1EN_USBHS0EN);
-  modifyreg32(GD32_USBHS_GUSBCFG, OTG_GUSBCFG_EMBPHYFS,
-              OTG_GUSBCFG_EMBPHYHS);
-  modifyreg32(GD32_USBHS_GCCFG, 0, OTG_GCCFG_PWRON);
-
-  /* PLLUSBHS0: disable it, select HXTAL and program the factors */
-
-  modifyreg32(GD32H7_RCU_ADDCTL1, RCU_ADDCTL1_PLLUSBHS0EN, 0);
-  modifyreg32(GD32H7_RCU_USBCLKCTL, RCU_USBCLKCTL_PLLUSBHS0PRESEL, 0);
-
-  regval  = getreg32(GD32H7_RCU_PLLUSBCFG);
-  regval &= ~(RCU_PLLUSBCFG_PLLUSBHS0PREDV_MASK |
-              RCU_PLLUSBCFG_USBHS0DV_MASK |
-              RCU_PLLUSBCFG_PLLUSBHS0MF_MASK);
-  regval |= (BOARD_PLLUSBHS0_PREDV << RCU_PLLUSBCFG_PLLUSBHS0PREDV_SHIFT) |
-            (GD32_USBHS0DV_CODE << RCU_PLLUSBCFG_USBHS0DV_SHIFT) |
-            (BOARD_PLLUSBHS0_MF << RCU_PLLUSBCFG_PLLUSBHS0MF_SHIFT);
-  putreg32(regval, GD32H7_RCU_PLLUSBCFG);
-
-  modifyreg32(GD32H7_RCU_ADDCTL1, 0, RCU_ADDCTL1_PLLUSBHS0EN);
-  for (timeout = 0; timeout < GD32_PLLUSB_TIMEOUT; timeout++)
-    {
-      if ((getreg32(GD32H7_RCU_ADDCTL1) & RCU_ADDCTL1_PLLUSBHS0STB) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= GD32_PLLUSB_TIMEOUT)
-    {
-      uerr("ERROR: PLLUSBHS0 did not lock\n");
-      return -ETIMEDOUT;
-    }
-
-  /* USBHS0 48 MHz clock = PLLUSBHS0 / USBHS0DV, USBHS0 clock = 60 MHz */
-
-  regval  = getreg32(GD32H7_RCU_USBCLKCTL);
-  regval &= ~(RCU_USBCLKCTL_USBHS048MSEL_MASK | RCU_USBCLKCTL_USBHS0SWEN);
-  regval |= (1 << RCU_USBCLKCTL_USBHS048MSEL_SHIFT) |
-            RCU_USBCLKCTL_USBHS0SEL;
-  putreg32(regval, GD32H7_RCU_USBCLKCTL);
-
-  return OK;
-}
-
-/****************************************************************************
  * Name: gd32_hw_initialize
  *
  * Description:
@@ -5404,13 +5263,13 @@ static inline int gd32_hw_initialize(struct gd32_usbhost_s *priv)
   uint32_t regval;
   unsigned long timeout;
 
-  /* Select the embedded high-speed PHY.  EMBPHY_FS may only be set when
-   * EMBPHY_HS is clear.
+  /* Select the embedded PHY.  EMBPHY_FS may only be set when EMBPHY_HS is
+   * clear.
    */
 
   regval  = gd32_getreg(GD32_USBHS_GUSBCFG);
-  regval &= ~OTG_GUSBCFG_EMBPHYFS;
-  regval |= OTG_GUSBCFG_EMBPHYHS;
+  regval &= ~(OTG_GUSBCFG_EMBPHYFS | OTG_GUSBCFG_EMBPHYHS);
+  regval |= GD32_USBHS_EMBPHY;
   gd32_putreg(GD32_USBHS_GUSBCFG, regval);
 
   /* Reset after a PHY select and set Host mode.  First, wait for AHB master
@@ -5523,9 +5382,9 @@ struct usbhost_connection_s *gd32_usbhost_initialize(int controller)
 
   DEBUGASSERT(controller == 0);
 
-  /* Power the PHY and clock the USBHS0 block */
+  /* Power the PHY and clock the controller */
 
-  if (gd32_usbhs_clockconfig() < 0)
+  if (gd32_usbhs_clockconfig(GD32_USBHS_PORT) < 0)
     {
       return NULL;
     }
@@ -5538,9 +5397,7 @@ struct usbhost_connection_s *gd32_usbhost_initialize(int controller)
 
   gd32_sw_initialize(priv);
 
-  /* Initialize the USBHS core.  DM and DP are dedicated pins of the
-   * embedded PHY, so there is no pin to configure.
-   */
+  /* Initialize the USBHS core */
 
   if (gd32_hw_initialize(priv) < 0)
     {
@@ -5565,4 +5422,4 @@ struct usbhost_connection_s *gd32_usbhost_initialize(int controller)
   return &g_usbconn;
 }
 
-#endif /* CONFIG_USBHOST && CONFIG_GD32H7_USBHS0 */
+#endif /* CONFIG_USBHOST && CONFIG_GD32H7_USBHS */

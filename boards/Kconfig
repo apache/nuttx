@@ -178,6 +178,19 @@ config ARCH_BOARD_GD32H759I_GUI
 		600 MHz, 3840 KB flash, 1 MB SRAM, 32 MB SDRAM, 1024x600 RGB LCD
 		with capacitive touch, USB high-speed).
 
+config ARCH_BOARD_GD32H779I_EVAL
+	bool "GigaDevice GD32H779I-EVAL Board"
+	depends on ARCH_CHIP_GD32H779IWK
+	select ARCH_HAVE_LEDS
+	select ARCH_HAVE_BUTTONS
+	select ARCH_HAVE_IRQBUTTONS
+	---help---
+		This is the board configuration for the port of NuttX to the
+		GigaDevice GD32H779I-EVAL evaluation board (GD32H779IWK7,
+		Cortex-M7 at 600 MHz, 9728 KB flash, 768 KB of AXI SRAM, two
+		LEDs, three keys, SDRAM, OSPI flash, SD card, CAN, USB, Ethernet
+		and a USB to serial console).
+
 config ARCH_BOARD_SPACEMIT_K1X_RCPU_MUSE_PI_PRO
 	bool "SpacemiT MUSE Pi Pro (K1 RCPU)"
 	depends on ARCH_CHIP_SPACEMIT_K1X_RCPU
@@ -4413,6 +4426,7 @@ config ARCH_BOARD
 	default "gd-xd-w515-eval"              if ARCH_BOARD_GD_XD_W515_EVAL
 	default "gd32h759i-start"              if ARCH_BOARD_GD32H759I_START
 	default "gd32h759i-gui"                if ARCH_BOARD_GD32H759I_GUI
+	default "gd32h779i-eval"               if ARCH_BOARD_GD32H779I_EVAL
 	default "gd32vw553k-start"             if ARCH_BOARD_GD32VW553K_START
 	default "muse-pi-pro"                  if ARCH_BOARD_SPACEMIT_K1X_RCPU_MUSE_PI_PRO
 	default "gd32vw553-hmq"                if ARCH_BOARD_GD32VW553_HMQ
@@ -6033,6 +6047,9 @@ source "boards/arm/gd32h7/gd32h759i-start/Kconfig"
 endif
 if ARCH_BOARD_GD32H759I_GUI
 source "boards/arm/gd32h7/gd32h759i-gui/Kconfig"
+endif
+if ARCH_BOARD_GD32H779I_EVAL
+source "boards/arm/gd32h7/gd32h779i-eval/Kconfig"
 endif
 if ARCH_BOARD_SPACEMIT_K1X_RCPU_MUSE_PI_PRO
 source "boards/risc-v/spacemit-k1x-rcpu/muse-pi-pro/Kconfig"

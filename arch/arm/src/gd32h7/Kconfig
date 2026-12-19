@@ -549,6 +549,10 @@ config GD32H7_PMU_LDO
 
 config GD32H7_PMU_SMPS
 	bool "SMPS"
+	depends on !GD32H7_GD32H77X_78X || GD32H7_IO_CONFIG_I
+	---help---
+		The GD32H77x/78x in 100 and 144-pin packages have no SMPS pins
+		and only support the bypass mode.
 
 config GD32H7_PMU_BYPASS
 	bool "Bypass (external VCORE supply)"
@@ -556,6 +560,27 @@ config GD32H7_PMU_BYPASS
 		SMPS and LDO disabled, VCORE supplied by an external regulator.
 
 endchoice # Core supply configuration
+
+config GD32H7_HIGH_PERFORMANCE
+	bool "High-performance mode (750 MHz)"
+	depends on GD32H7_GD32H789 && GD32H7_PMU_BYPASS
+	---help---
+		Raise the maximum clocks of the GD32H789 from 700 MHz (CK_SYS),
+		350 MHz (AHB, APB2) and 175 MHz (APB1, APB3, APB4) to 750, 375
+		and 187.5 MHz.  The board must supply VCORE with 0.97 V instead
+		of 0.9 V, in bypass mode, and the chip must stay at or below
+		85 degrees C.  This only moves the limits checked at build time:
+		the clocks are those of the board.
+
+config GD32H7_VCORE_UVD
+	bool "VCORE undervoltage reset"
+	default y
+	depends on GD32H7_GD32H77X_78X
+	---help---
+		Enable the VCORE undervoltage detector at 0.8 V and the core
+		power-down reset (PMU_CTL0 VUVDEN and COREPDREN) once the clock is
+		set, as the SystemInit() of the GD32H77x/78x firmware library
+		does.  A reset caused by a low VCORE is flagged in PMU_CS UVDF.
 
 choice
 	prompt "ITCM size taken from the shared RAM"
@@ -724,16 +749,64 @@ config GD32H7_GPIO_IRQ
 		Interrupts on GPIO pins through the EXTI lines 0-15.  Lines 5-9
 		and 10-15 share one interrupt each.
 
+config GD32H7_USBHS
+	bool
+	select USBHOST_HAVE_ASYNCH if USBHOST
+
 config GD32H7_USBHS0
 	bool "USBHS0"
 	default n
-	select USBHOST_HAVE_ASYNCH if USBHOST
+	select GD32H7_USBHS
 	---help---
 		USBHS0 on its embedded high-speed PHY, either as a USB host
 		(CONFIG_USBHOST, at full and low speed) or as a USB device
 		(CONFIG_USBDEV, at full speed), not both.  The board provides the
 		PLLUSBHS0 factors (board.h); in host mode also the VBUS switch
 		(gd32_usbhost_vbusdrive()), in device mode gd32_usbsuspend().
+
+config GD32H7_USBHS1
+	bool "USBHS1"
+	default n
+	depends on GD32H7_GD32H77X_78X
+	select GD32H7_USBHS
+	---help---
+		USBHS1 on its embedded full-speed PHY (PB14 and PB15), either as
+		a USB host (CONFIG_USBHOST) or as a USB device (CONFIG_USBDEV),
+		not both.  The 48 MHz clock comes from PLL1Q: the board provides
+		the PLL1 factors and BOARD_USBHS1_PSC (board.h).
+
+choice
+	prompt "USB device controller"
+	default GD32H7_USBDEV_USBHS0 if GD32H7_USBHS0
+	default GD32H7_USBDEV_USBHS1
+	depends on GD32H7_USBHS && USBDEV
+
+config GD32H7_USBDEV_USBHS0
+	bool "USBHS0"
+	depends on GD32H7_USBHS0
+
+config GD32H7_USBDEV_USBHS1
+	bool "USBHS1"
+	depends on GD32H7_USBHS1
+
+endchoice # USB device controller
+
+choice
+	prompt "USB host controller"
+	default GD32H7_USBHOST_USBHS1 if GD32H7_USBDEV_USBHS0 && GD32H7_USBHS1
+	default GD32H7_USBHOST_USBHS0 if GD32H7_USBHS0
+	default GD32H7_USBHOST_USBHS1
+	depends on GD32H7_USBHS && USBHOST
+
+config GD32H7_USBHOST_USBHS0
+	bool "USBHS0"
+	depends on GD32H7_USBHS0
+
+config GD32H7_USBHOST_USBHS1
+	bool "USBHS1"
+	depends on GD32H7_USBHS1
+
+endchoice # USB host controller
 
 config GD32H7_FWDGT
 	bool "Free watchdog (FWDGT)"
@@ -758,6 +831,48 @@ config GD32H7_RNG
 		Hardware TRNG in LFSR mode, clocked by CK48M from the internal
 		48 MHz RC oscillator, and registered as /dev/random.  Note that
 		its interrupt is shared with the hash accelerator (HAU).
+
+config GD32H7_PROGMEM
+	bool "Internal flash as progmem"
+	depends on GD32H7_GD32H77X_78X
+	select ARCH_HAVE_PROGMEM
+	---help---
+		Erase and program a region of the internal flash through the
+		up_progmem interface, for example as an MTD device with
+		CONFIG_MTD_PROGMEM.
+
+if GD32H7_PROGMEM
+
+choice
+	prompt "Progmem region"
+	default GD32H7_PROGMEM_CNVM
+
+config GD32H7_PROGMEM_CNVM
+	bool "End of the code flash (CNVM)"
+	---help---
+		The region is at the end of the CNVM, in 64 KB sectors, and must
+		not hold the firmware.  An erased CNVM reads 0x00.  The CPU stops
+		while a sector is erased (about 0.2 s with its copy in the ECNVM)
+		because it runs from the same flash.
+
+config GD32H7_PROGMEM_ECNVM
+	bool "Start of the extended flash (ECNVM)"
+	depends on GD32H7_FLASH_CONFIG_P || GD32H7_FLASH_CONFIG_W
+	---help---
+		The region starts at 0x08200000, in the first data area of the
+		ECNVM (1 MB on the P parts, 3 MB on the W parts), in 4 KB pages
+		written 64 bits at a time.  An erased ECNVM reads 0xff.
+
+endchoice
+
+config GD32H7_PROGMEM_SIZE
+	hex "Size of the progmem region"
+	default 0x80000
+	---help---
+		Size in bytes of the progmem region, a multiple of the erase
+		block: 64 KB in the CNVM, 4 KB in the ECNVM.
+
+endif # GD32H7_PROGMEM
 
 config GD32H7_CRC
 	bool "Hardware CRC unit"
@@ -1032,8 +1147,17 @@ config GD32H7_I2S0
 	---help---
 		SPI0 as an I2S master transmitter (struct i2s_dev_s).  The board
 		selects the pins with GPIO_I2S0_CK, GPIO_I2S0_WS and GPIO_I2S0_SD,
-		and may select the kernel clock with BOARD_SPI0_CLKSEL and
+		and GPIO_I2S0_MCK for a codec that needs a master clock, and may
+		select the kernel clock with BOARD_SPI0_CLKSEL and
 		BOARD_SPI0_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S0_MSB
+	bool "I2S0 in the MSB-justified standard"
+	default n
+	depends on GD32H7_I2S0
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
 
 config GD32H7_I2S1
 	bool "I2S1 (SPI1 in I2S mode)"
@@ -1043,8 +1167,17 @@ config GD32H7_I2S1
 	---help---
 		SPI1 as an I2S master transmitter (struct i2s_dev_s).  The board
 		selects the pins with GPIO_I2S1_CK, GPIO_I2S1_WS and GPIO_I2S1_SD,
-		and may select the kernel clock with BOARD_SPI1_CLKSEL and
+		and GPIO_I2S1_MCK for a codec that needs a master clock, and may
+		select the kernel clock with BOARD_SPI1_CLKSEL and
 		BOARD_SPI1_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S1_MSB
+	bool "I2S1 in the MSB-justified standard"
+	default n
+	depends on GD32H7_I2S1
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
 
 config GD32H7_I2S2
 	bool "I2S2 (SPI2 in I2S mode)"
@@ -1054,8 +1187,17 @@ config GD32H7_I2S2
 	---help---
 		SPI2 as an I2S master transmitter (struct i2s_dev_s).  The board
 		selects the pins with GPIO_I2S2_CK, GPIO_I2S2_WS and GPIO_I2S2_SD,
-		and may select the kernel clock with BOARD_SPI2_CLKSEL and
+		and GPIO_I2S2_MCK for a codec that needs a master clock, and may
+		select the kernel clock with BOARD_SPI2_CLKSEL and
 		BOARD_SPI2_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_I2S2_MSB
+	bool "I2S2 in the MSB-justified standard"
+	default n
+	depends on GD32H7_I2S2
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
 
 config GD32H7_I2S5
 	bool "I2S5 (SPI5 in I2S mode)"
@@ -1065,8 +1207,17 @@ config GD32H7_I2S5
 	---help---
 		SPI5 as an I2S master transmitter (struct i2s_dev_s).  The board
 		selects the pins with GPIO_I2S5_CK, GPIO_I2S5_WS and GPIO_I2S5_SD,
-		and may select the kernel clock with BOARD_SPI5_CLKSEL and
+		and GPIO_I2S5_MCK for a codec that needs a master clock, and may
+		select the kernel clock with BOARD_SPI5_CLKSEL and
 		BOARD_SPI5_FREQUENCY (default CK_APB2).
+
+config GD32H7_I2S5_MSB
+	bool "I2S5 in the MSB-justified standard"
+	default n
+	depends on GD32H7_I2S5
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
 
 config GD32H7_I2S
 	bool
@@ -1081,6 +1232,160 @@ config GD32H7_I2S_MAXINFLIGHT
 	---help---
 		Number of audio buffers that can be queued for transmission on
 		each I2S at the same time.
+
+config GD32H7_SAI0
+	bool "SAI0 (one audio block as an I2S transmitter)"
+	default n
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_SAI
+	---help---
+		One audio block of SAI0 as a master transmitter of two-slot
+		frames (struct i2s_dev_s), 16 or 32-bit samples, one or two
+		channels.  The board selects the block with BOARD_SAI0_BLOCK (0
+		or 1, default 0), the pins with GPIO_SAI0_SCK, GPIO_SAI0_FS and
+		GPIO_SAI0_SD, and GPIO_SAI0_MCLK for a codec that needs a master
+		clock, and may select the kernel clock with BOARD_SAI0_CLKSEL and
+		BOARD_SAI0_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SAI0_MSB
+	bool "SAI0 in the MSB-justified standard"
+	default n
+	depends on GD32H7_SAI0
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
+
+config GD32H7_SAI1
+	bool "SAI1 (one audio block as an I2S transmitter)"
+	default n
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_SAI
+	---help---
+		One audio block of SAI1 as a master transmitter of two-slot
+		frames (struct i2s_dev_s), 16 or 32-bit samples, one or two
+		channels.  The board selects the block with BOARD_SAI1_BLOCK (0
+		or 1, default 0), the pins with GPIO_SAI1_SCK, GPIO_SAI1_FS and
+		GPIO_SAI1_SD, and GPIO_SAI1_MCLK for a codec that needs a master
+		clock, and may select the kernel clock with BOARD_SAI1_CLKSEL and
+		BOARD_SAI1_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SAI1_MSB
+	bool "SAI1 in the MSB-justified standard"
+	default n
+	depends on GD32H7_SAI1
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
+
+config GD32H7_SAI2
+	bool "SAI2 (one audio block as an I2S transmitter)"
+	default n
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_SAI
+	---help---
+		One audio block of SAI2 as a master transmitter of two-slot
+		frames (struct i2s_dev_s), 16 or 32-bit samples, one or two
+		channels.  The board selects the block with BOARD_SAI2_BLOCK (0
+		or 1, default 0), the pins with GPIO_SAI2_SCK, GPIO_SAI2_FS and
+		GPIO_SAI2_SD, and GPIO_SAI2_MCLK for a codec that needs a master
+		clock, and may select the kernel clock with BOARD_SAI2_CLKSEL and
+		BOARD_SAI2_FREQUENCY (default CK_PLL0Q).
+
+config GD32H7_SAI2_MSB
+	bool "SAI2 in the MSB-justified standard"
+	default n
+	depends on GD32H7_SAI2
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
+
+config GD32H7_SAI
+	bool
+	default n
+	select I2S
+
+config GD32H7_SAI_MAXINFLIGHT
+	int "SAI transmit queue size"
+	default 16
+	range 2 64
+	depends on GD32H7_SAI
+	---help---
+		Number of audio buffers that can be queued for transmission on
+		each SAI at the same time.
+
+config GD32H7_HPDF
+	bool "HPDF (PDM microphones)"
+	default n
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select I2S
+	---help---
+		The HPDF filters the bit stream of one PDM microphone, or of two
+		that share a data line, as a receive-only I2S device (struct
+		i2s_dev_s) for audio_i2s.c.  The board selects the pins with
+		GPIO_HPDF_CKOUT and GPIO_HPDF_DATAIN, and the source of CKOUT
+		with BOARD_SAI0_CLKSEL and BOARD_SAI0_FREQUENCY (default CK_APB2).
+
+if GD32H7_HPDF
+
+config GD32H7_HPDF_CHANNEL
+	int "HPDF channel of the data pin"
+	default 1
+	range 1 7
+	---help---
+		GPIO_HPDF_DATAIN is the data input of this channel n.  Channel n
+		reads the left microphone on the rising edge of CKOUT and channel
+		n - 1 the right one on the falling edge.
+
+config GD32H7_HPDF_GAIN
+	int "HPDF digital gain, in steps of 6 dB"
+	default 2
+	range 0 8
+	---help---
+		The samples are multiplied by 2 to the power of this value, with
+		saturation.  0 maps the full scale of the microphone to the full
+		scale of the samples.
+
+config GD32H7_HPDF_DCBLOCK
+	bool "Remove the DC offset of the microphones"
+	default y
+	---help---
+		Pass the samples through a first order high-pass filter with the
+		corner between 5 and 10 Hz.  At the start of a capture the PDM
+		microphones, which sleep while CKOUT is stopped, give a DC offset
+		that decays over a few seconds, and the HPDF has no filter for
+		it.
+
+config GD32H7_HPDF_CKOUT_MIN
+	int "Lowest CKOUT frequency (Hz)"
+	default 1200000
+	---help---
+		The lowest clock frequency of the microphones in their normal
+		mode.
+
+config GD32H7_HPDF_CKOUT_MAX
+	int "Highest CKOUT frequency (Hz)"
+	default 3250000
+	---help---
+		The highest clock frequency of the microphones.
+
+config GD32H7_HPDF_DMASAMPLES
+	int "HPDF samples per half DMA ring"
+	default 256
+	range 32 4096
+	---help---
+		Each filter writes to a ring of twice this number of samples.
+		The work queue converts one half while the DMA fills the other.
+		Must be a multiple of 8.
+
+config GD32H7_HPDF_MAXINFLIGHT
+	int "HPDF receive queue size"
+	default 8
+	range 2 64
+	---help---
+		Number of audio buffers that can be queued for reception at the
+		same time.
+
+endif # GD32H7_HPDF
 
 config GD32H7_OSPI0
 	bool "OSPI0 (quad or octal SPI NOR flash)"
@@ -1130,17 +1435,28 @@ config GD32H7_SDIO
 config GD32H7_TLI
 	bool "TFT LCD interface (TLI)"
 	default n
-	depends on GD32H7_EXMC_SDRAM
+	depends on GD32H7_EXMC_SDRAM || !ARCH_DCACHE || ARCH_DCACHE_WRITETHROUGH
 	---help---
 		TFT LCD interface with one RGB565 layer and the framebuffer in the
-		SDRAM, as a NuttX framebuffer driver.  The board gives the pins,
-		the pixel clock and the timings of the panel in board.h
-		(BOARD_TLI_*).
+		SDRAM or in the AXI SRAM, as a NuttX framebuffer driver.  The board
+		gives the pins, the pixel clock and the timings of the panel in
+		board.h (BOARD_TLI_*).
+
+config GD32H7_DCI
+	bool "Digital camera interface (DCI)"
+	default n
+	depends on VIDEO_STREAM
+	select GD32H7_DMA
+	---help---
+		Parallel camera interface as a V4L2 image data driver: 8-bit bus
+		with hardware synchronization, for the formats of two bytes per
+		pixel and JPEG.  The board gives the pins and the polarity of the
+		signals in board.h (BOARD_DCI_*) and registers the image sensor.
 
 config GD32H7_CAN0
 	bool "CAN0"
 	default n
-	depends on NET_CAN && GD32H7_GD32H73X_75X
+	depends on NET_CAN
 	select GD32H7_CAN
 	select NET_CAN_HAVE_TX_DEADLINE
 	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
@@ -1152,7 +1468,7 @@ config GD32H7_CAN0
 config GD32H7_CAN1
 	bool "CAN1"
 	default n
-	depends on NET_CAN && GD32H7_GD32H73X_75X
+	depends on NET_CAN
 	select GD32H7_CAN
 	select NET_CAN_HAVE_TX_DEADLINE
 	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
@@ -1164,7 +1480,7 @@ config GD32H7_CAN1
 config GD32H7_CAN2
 	bool "CAN2"
 	default n
-	depends on NET_CAN && GD32H7_GD32H73X_75X
+	depends on NET_CAN
 	select GD32H7_CAN
 	select NET_CAN_HAVE_TX_DEADLINE
 	select NET_CAN_HAVE_CANFD if GD32H7_HAVE_CANFD
@@ -1177,6 +1493,33 @@ config GD32H7_CAN
 	bool
 	default n
 	select SCHED_HPWORK
+	select SCHED_LPWORK
+
+config GD32H7_ENET0
+	bool "ENET0"
+	default n
+	depends on NET
+	select GD32H7_ENET
+	---help---
+		Ethernet MAC ENET0 as a network interface, with an RMII PHY.  The
+		board selects the pins with GPIO_ENET0_* in board.h.
+
+config GD32H7_ENET1
+	bool "ENET1"
+	default n
+	depends on NET && GD32H7_HAVE_ENET1
+	select GD32H7_ENET
+	---help---
+		Ethernet MAC ENET1 as a network interface, with an RMII PHY.  The
+		board selects the pins with GPIO_ENET1_* in board.h.
+
+config GD32H7_ENET
+	bool
+	default n
+	select NETDEVICES
+	select ARCH_HAVE_PHY
+	select ARCH_HAVE_NETDEV_STATISTICS
+	select SCHED_WORKQUEUE
 	select SCHED_LPWORK
 
 endmenu # GD32H7 Peripheral Support
@@ -1501,9 +1844,36 @@ endmenu # SDIO Configuration
 menu "TLI Configuration"
 	depends on GD32H7_TLI
 
+choice
+	prompt "Framebuffer memory"
+	default GD32H7_TLI_FB_SDRAM if GD32H7_EXMC_SDRAM
+	default GD32H7_TLI_FB_AXISRAM
+
+config GD32H7_TLI_FB_SDRAM
+	bool "SDRAM"
+	depends on GD32H7_EXMC_SDRAM
+	---help---
+		Any panel fits, but the drawing and the TLI share the bandwidth of
+		the SDRAM.
+
+config GD32H7_TLI_FB_AXISRAM
+	bool "AXI SRAM"
+	depends on !ARCH_DCACHE || ARCH_DCACHE_WRITETHROUGH
+	---help---
+		Faster to draw on, for panels small enough.  The framebuffer takes
+		the end of the AXI SRAM and the heap ends where it starts: two
+		frames of 480x272 pixels take 510 KB.  Without enough memory after
+		the static data the TLI does not start.
+
+		The TLI does not see the D-cache, so a write-back D-cache is not
+		supported.
+
+endchoice
+
 config GD32H7_TLI_FBBASE
 	hex "Framebuffer address"
 	default 0xc1c00000
+	depends on GD32H7_TLI_FB_SDRAM
 	---help---
 		Start address of the framebuffer in the SDRAM.  The heap ends
 		there, so the framebuffer goes at the end of the memory.  The
@@ -2254,13 +2624,14 @@ choice
 		which the bit time quanta are made.  The configured bit rates
 		must be whole divisions of it.
 
-		The transmitter delay compensation of CAN FD counts this clock
-		in 6 bits (delay plus offset up to 63 periods), so with the
-		300 MHz APB2 it cannot compensate the loop delay of a CAN FD
-		transceiver at data bit rates above about 4 Mbit/s.  APB2 / 2
-		(150 MHz) compensates delays up to about 250 ns and is the
-		choice for 5 Mbit/s, but 800 kbit/s and 4 Mbit/s are no whole
-		division of it.
+		On the GD32H73x/75x the transmitter delay compensation of CAN FD
+		counts this clock in 6 bits (delay plus offset up to 63
+		periods), so with the 300 MHz APB2 it cannot compensate the loop
+		delay of a CAN FD transceiver at data bit rates above about
+		4 Mbit/s.  APB2 / 2 (150 MHz) compensates delays up to about
+		250 ns and is the choice for 5 Mbit/s, but 800 kbit/s and
+		4 Mbit/s are no whole division of it.  The GD32H77x/78x counts
+		in 8 bits and does not have this limit.
 
 config GD32H7_CAN_CLKSRC_APB2
 	bool "APB2 clock (CK_APB2)"
@@ -2410,9 +2781,9 @@ endmenu # CAN2 Configuration
 endmenu # CAN Configuration
 
 menu "USBHS Device Configuration"
-	depends on GD32H7_USBHS0 && USBDEV
+	depends on GD32H7_USBHS && USBDEV
 
-comment "The USBHS0 FIFO RAM is 1024 words: Rx + Tx0..Tx7 must fit"
+comment "The USBHS FIFO RAM is 1024 words: Rx + Tx0..Tx7 must fit"
 
 config GD32H7_USBDEV_RXFIFO_SIZE
 	int "Rx FIFO size"
@@ -2488,7 +2859,7 @@ config GD32H7_USBDEV_REGDEBUG
 endmenu # USBHS Device Configuration
 
 menu "USBHS Host Configuration"
-	depends on GD32H7_USBHS0 && USBHOST
+	depends on GD32H7_USBHS && USBHOST
 
 config GD32H7_USBHS_RXFIFO_SIZE
 	int "Rx FIFO size"
@@ -2536,3 +2907,142 @@ config GD32H7_USBHOST_PKTDUMP
 		Dump all incoming and outgoing USB packets.
 
 endmenu # USBHS Host Configuration
+
+menu "ENET Configuration"
+	depends on GD32H7_ENET
+
+config GD32H7_ENET0_PHYADDR
+	int "ENET0 PHY address"
+	default 1
+	depends on GD32H7_ENET0
+	---help---
+		The 5-bit address of the PHY of ENET0 on the MDIO bus.
+
+config GD32H7_ENET1_PHYADDR
+	int "ENET1 PHY address"
+	default 2
+	depends on GD32H7_ENET1
+	---help---
+		The 5-bit address of the PHY of ENET1 on the MDIO bus.
+
+config GD32H7_ENET_CKOUT0
+	bool "Clock the PHYs from CKOUT0"
+	default n
+	---help---
+		Output the 50 MHz RMII reference clock on CKOUT0 (GPIO_CKOUT0 in
+		board.h) for PHYs without their own oscillator.  The board gives
+		the source and the divider in board.h: BOARD_CKOUT0_SEL and
+		BOARD_CKOUT0_DIV, for example the PLL0 P output of 600 MHz divided
+		by 12.
+
+config GD32H7_ENET_PHYINIT
+	bool "Board-specific PHY initialization"
+	default n
+	---help---
+		The board provides gd32_phy_boardinitialize(intf), called after the
+		reset of the PHY and before it is used.
+
+config GD32H7_ENET_AUTONEG
+	bool "Use autonegotiation"
+	default y
+	---help---
+		Use PHY autonegotiation to determine the speed and the duplex mode.
+
+if !GD32H7_ENET_AUTONEG
+
+config GD32H7_ENET_FULLDUPLEX
+	bool "Full duplex"
+	default n
+	---help---
+		Full duplex without autonegotiation.  Default: half duplex.
+
+config GD32H7_ENET_100MBPS
+	bool "100 Mbps"
+	default n
+	---help---
+		100 Mbps without autonegotiation.  Default: 10 Mbps.
+
+endif # !GD32H7_ENET_AUTONEG
+
+if GD32H7_ENET_AUTONEG
+
+config GD32H7_PHYSR
+	int "PHY status register address (decimal)"
+	---help---
+		Address of the PHY register that gives the result of the
+		autonegotiation, 16 on the DP83848.
+
+config GD32H7_PHYSR_ALTCONFIG
+	bool "PHY status alternate bit layout"
+	default n
+	---help---
+		The PHY gives the speed and the duplex mode combined, for example
+		as separate values for 10HD, 100HD, 10FD and 100FD.
+
+if !GD32H7_PHYSR_ALTCONFIG
+
+config GD32H7_PHYSR_SPEED
+	hex "PHY speed mask"
+	---help---
+		Bit mask of the speed indication in the PHY status register.
+
+config GD32H7_PHYSR_100MBPS
+	hex "PHY 100 Mbps speed value"
+	---help---
+		Value of the speed bits for 100 Mbps.
+
+config GD32H7_PHYSR_MODE
+	hex "PHY mode mask"
+	---help---
+		Bit mask of the duplex mode indication in the PHY status register.
+
+config GD32H7_PHYSR_FULLDUPLEX
+	hex "PHY full duplex mode value"
+	---help---
+		Value of the mode bits for full duplex.
+
+endif # !GD32H7_PHYSR_ALTCONFIG
+
+if GD32H7_PHYSR_ALTCONFIG
+
+config GD32H7_PHYSR_ALTMODE
+	hex "PHY mode mask"
+	---help---
+		Bit mask of the combined speed and duplex mode bits.
+
+config GD32H7_PHYSR_10HD
+	hex "10BASE-T half duplex value"
+
+config GD32H7_PHYSR_100HD
+	hex "100BASE-TX half duplex value"
+
+config GD32H7_PHYSR_10FD
+	hex "10BASE-T full duplex value"
+
+config GD32H7_PHYSR_100FD
+	hex "100BASE-TX full duplex value"
+
+endif # GD32H7_PHYSR_ALTCONFIG
+
+endif # GD32H7_ENET_AUTONEG
+
+config GD32H7_ENET_NRXDESC
+	int "Number of RX frames"
+	default 8
+	---help---
+		Number of frames in the RX ring of each MAC.  Each frame takes
+		as many descriptors and IOBs as the largest frame needs.
+
+config GD32H7_ENET_NTXDESC
+	int "Number of TX frames"
+	default 4
+	---help---
+		Number of frames in the TX ring of each MAC.
+
+config GD32H7_ENET_TXTIMEOUT
+	int "TX timeout (seconds)"
+	default 60
+	---help---
+		The MAC is reset when a transmission takes longer than this.
+
+endmenu # ENET Configuration

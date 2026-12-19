@@ -48,6 +48,12 @@
 #define GD32H7_SDRAM0_BASE       0xc0000000  /* EXMC SDRAM device 0 */
 #define GD32H7_SDRAM1_BASE       0xd0000000  /* EXMC SDRAM device 1 */
 
+/* Device electronic signature: the 96-bit unique device ID, also the
+ * serial number of the USBHS device library of the firmware libraries.
+ */
+
+#define GD32H7_UID_BASE          0x1ff0f7e8  /* 96-bit unique ID */
+
 /* Bus bases */
 
 #define GD32H7_APB1_BASE         0x40000000

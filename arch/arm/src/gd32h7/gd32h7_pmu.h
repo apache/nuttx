@@ -40,4 +40,18 @@
 
 void gd32h7_pmu_supply_config(void);
 
+/****************************************************************************
+ * Name: gd32h7_pmu_vcore_protect
+ *
+ * Description:
+ *   Enable the VCORE undervoltage detector at 0.8 V and the core
+ *   power-down reset (CONFIG_GD32H7_VCORE_UVD), after the system clock is
+ *   set.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_VCORE_UVD
+void gd32h7_pmu_vcore_protect(void);
+#endif
+
 #endif /* __ARCH_ARM_SRC_GD32H7_GD32H7_PMU_H */

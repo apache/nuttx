@@ -537,6 +537,25 @@ config OV2640_REGDEBUG
 
 endif # VIDEO_OV2640
 
+config VIDEO_OV2640_SENSOR
+	bool "OV2640 image sensor (V4L2)"
+	default n
+	depends on VIDEO_STREAM
+	select I2C
+	---help---
+		OmniVision OV2640 with an 8-bit parallel bus as a V4L2 image
+		sensor, for any frame size up to 800x600 in RGB565 or YUV 4:2:2
+		and up to 1600x1200 in JPEG.  It needs an image data driver for
+		the parallel bus.
+
+config VIDEO_OV2640_SENSOR_I2C_FREQUENCY
+	int "OV2640 I2C frequency"
+	default 100000
+	range 10000 400000
+	depends on VIDEO_OV2640_SENSOR
+	---help---
+		Clock in Hz of the control bus (SCCB) of the sensor.
+
 config VIDEO_GC0308
 	bool "GC0308 camera chip"
 	default n
