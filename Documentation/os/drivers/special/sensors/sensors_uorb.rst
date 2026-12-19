@@ -19,9 +19,9 @@ within the driver, and device nodes are registered separately through the API
 
 .. note::
 
-   When writing a uORB driver for GNSS/GPS devices, please use the :doc:`GNSS
-   lower-half driver </os/drivers/special/sensors/gnss_lowerhalf>`. This
-   driver abstracts parsing and advertising of NMEA information.
+   When writing a sensor framework driver for GNSS/GPS devices, please use the
+   :doc:`GNSS lower-half driver </os/drivers/special/sensors/gnss_lowerhalf>`.
+   This driver abstracts parsing and advertising of NMEA information.
 
 Naming
 ======
@@ -142,7 +142,7 @@ macros:
 
 - ``sensor_data_abs(f1)`` - get absolute value for sensor data number
 
-- ``sensor_data_sqrt(f1)`` - get sqrt for sensro data number
+- ``sensor_data_sqrt(f1)`` - get sqrt for sensor data number
 
 - ``sensor_data_usat(f1)`` - unsigned saturation for sensor data.
 
@@ -189,9 +189,7 @@ changes or is dynamically altered. It is registered using ``sensor_custom_regist
 
 **SENSOR_TYPE_ACCELEROMETER**
 
-Accelerometer, used to measure the acceleration vector of the device. Units: m/s=2.
-Event data structure: (This indicates that there is a specific data structure for
-accelerometer events, but the actual structure is not provided in the text you gave.)
+Accelerometer, used to measure the acceleration vector of the device. Units: m/s^2.
 
 **SENSOR_TYPE_INCLINOMETER**
 
@@ -463,8 +461,9 @@ Call flow:
 **Downsampling**
 ----------------
 
-The downsampling capability of Vela Sensor is provided by the sensor upper half
-at the driver layer, supporting both aligned and unaligned downsampling mechanisms.
+The downsampling capability of the sensor framework is provided by the sensor
+upper half at the driver layer, supporting both aligned and unaligned
+downsampling mechanisms.
 When the publisher pushes the main line index each time, the subscriber retrieves
 data from its own index. If the difference between the two indexes exceeds the
 length of the internal queue, data will be lost. Otherwise, the next theoretical
@@ -474,9 +473,9 @@ frequency factor, and the current index.
 **Multi-Core Mechanism**
 ------------------------
 
-The cross-core capability of Vela Sensor is provided by the sensor rpmsg lower
-half at the driver layer, which is primarily responsible for sending or receiving
-subscription and broadcast messages from other cores.
+The cross-core capability of the sensor framework is provided by the sensor
+rpmsg lower half at the driver layer, which is primarily responsible for
+sending or receiving subscription and broadcast messages from other cores.
 
 **Publishing Topics**
 ---------------------
@@ -528,7 +527,7 @@ interrupt-driven, and polling. The proactive method allows filling sensor events
 using a buffer passed in by the app, reducing memory copy operations.
 The interrupt-driven and polling methods open an internal circular buffer, where
 each event is automatically pushed upon generation. The size of the buffer is set
-by sensor_lowerhalf_s::buffer_size. For sensors with high sampling rates, it is
+by sensor_lowerhalf_s::nbuffer. For sensors with high sampling rates, it is
 recommended to set the buffer size for 2-3 events, while for sensors with low
 sampling rates, setting it for 1 event is sufficient.
 
