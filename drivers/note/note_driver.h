@@ -30,10 +30,10 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 #include <nuttx/fs/ioctl.h>
 #include <nuttx/note/note_driver.h>
-#include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
 #include <nuttx/streams.h>
 
@@ -69,6 +69,14 @@ extern struct noterpmsg_driver_s g_noterpmsg_driver;
 
 #ifdef CONFIG_DRIVERS_NOTELOWEROUT
 extern struct notestream_driver_s g_notestream_lowerout;
+#endif
+
+#ifdef CONFIG_DRIVERS_NOTET32FDX
+extern struct notefdx_s g_notefdx;
+#endif
+
+#ifdef CONFIG_DRIVERS_NOTESNAP
+extern struct notesnap_s g_notesnap;
 #endif
 
 /****************************************************************************
@@ -152,11 +160,18 @@ int noteram_register(void);
 #endif
 
 /****************************************************************************
- * Name: notesnap_register
+ * Name: notesnap_notify_register
  ****************************************************************************/
 
 #ifdef CONFIG_DRIVERS_NOTESNAP
-int notesnap_register(void);
+void notesnap_notify_register(void);
+#endif
+
+/****************************************************************************
+ * Name: notesnap_dump_with_stream
+ ****************************************************************************/
+
+#ifdef CONFIG_DRIVERS_NOTESNAP
 void notesnap_dump_with_stream(FAR struct lib_outstream_s *stream);
 #endif
 

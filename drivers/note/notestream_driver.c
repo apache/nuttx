@@ -76,6 +76,12 @@ struct notestream_driver_s g_notestream_lowerout =
         CONFIG_DRIVERS_NOTELOWEROUT_CPUSET
 #  endif
       },
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
+#  endif
     },
 #endif
     &g_notestream_ops
@@ -128,6 +134,11 @@ int notefile_register(FAR const char *filename)
 #  ifdef CONFIG_SMP
   notefile->driver.driver.filter.mode.cpuset =
                       CONFIG_DRIVERS_NOTEFILE_CPUSET;
+#  endif
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  notefile->driver.driver.filter.level.level =
+                      CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
 #  endif
 
 #endif

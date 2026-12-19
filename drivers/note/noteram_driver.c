@@ -52,16 +52,6 @@
 
 #include "note_driver.h"
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
-#  ifdef CONFIG_LIB_SYSCALL
-#    include <syscall.h>
-#  else
-#    define CONFIG_LIB_SYSCALL
-#    include <syscall.h>
-#    undef CONFIG_LIB_SYSCALL
-#  endif
-#endif
-
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -220,14 +210,9 @@ DEFINE_PER_CPU_BMP(struct noteram_driver_s, g_noteram_driver) =
       },
 
 #  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-        {
-          {
-            0
-          },
-        },
-        {
-          LOG_DEBUG,
-        }
+      {
+        CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL,
+      },
 #  endif
     },
 #endif
@@ -1683,6 +1668,10 @@ noteram_initialize_with_buffer(FAR const char *devpath,
 #  ifdef CONFIG_SMP
   drv->driver.filter.mode.cpuset =
     CONFIG_SCHED_INSTRUMENTATION_CPUSET;
+#  endif
+
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+  drv->driver.filter.level.level = CONFIG_DRIVERS_NOTE_DEFAULT_LEVEL;
 #  endif
 #endif
 
