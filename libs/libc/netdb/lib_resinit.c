@@ -46,8 +46,8 @@
  *   (_res) and RES_INIT, as BIND does.  The DNS client gets the name
  *   servers at each query: from CONFIG_NETDB_RESOLVCONF_PATH with
  *   CONFIG_NETDB_RESOLVCONF, otherwise from the list that
- *   dns_add_nameserver() changes.  The resolver state does not change
- *   the queries.
+ *   dns_add_nameserver() changes.  res_send() then uses the timeout
+ *   (retrans) and the number of tries (retry) of the resolver state.
  *
  * Input Parameters:
  *   None
@@ -69,7 +69,7 @@ int res_init(void)
     }
 
   /* The defaults of BIND for the fields that the program did not set.
-   * NuttX's resolver does not use them.
+   * res_send() uses retrans and retry.
    */
 
   if (res->retrans == 0)

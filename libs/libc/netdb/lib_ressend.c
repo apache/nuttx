@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <assert.h>
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
@@ -31,6 +32,9 @@
 
 #include <arpa/nameser.h>
 #include <sys/socket.h>
+
+#include <nuttx/mutex.h>
+#include <nuttx/tls.h>
 
 #include "netdb/lib_dns.h"
 
@@ -44,6 +48,9 @@ struct res_send_s
   int msglen;                     /* The size of the query */
   FAR unsigned char *answer;      /* The buffer for the answer */
   int anslen;                     /* The size of the answer buffer */
+  int timeout;                    /* Timeout of a try, seconds */
+  int tries;                      /* Number of tries per name server */
+  bool backoff;                   /* Double the timeout with each try */
   int result;                     /* Size of the answer or negated errno */
 };
 
@@ -72,9 +79,10 @@ static int res_send_callback(FAR void *arg, FAR struct sockaddr *addr,
   int rcode;
   int sd;
 
-  for (retries = 0; retries < CONFIG_NETDB_DNSCLIENT_RETRIES; retries++)
+  for (retries = 0; retries < rs->tries; retries++)
     {
-      sd = dns_bind(addr->sa_family, false, retries);
+      sd = dns_bind(addr->sa_family, false, rs->timeout,
+                    rs->backoff ? retries : 0);
       if (sd < 0)
         {
           rs->result = sd;
@@ -144,6 +152,11 @@ static int res_send_callback(FAR void *arg, FAR struct sockaddr *addr,
  *   refuses the query is skipped.  An answer that does not fit the buffer
  *   is truncated.
  *
+ *   After res_init(), the resolver state (_res) gives the timeout of each
+ *   try (retrans, in seconds) and the number of tries (retry) for each
+ *   name server, as in glibc.  Without res_init(), the DNS client's
+ *   configuration gives them, and the timeout doubles with each try.
+ *
  * Input Parameters:
  *   msg    - The query message, for example from res_mkquery().
  *   msglen - The size of the query message.
@@ -159,6 +172,8 @@ static int res_send_callback(FAR void *arg, FAR struct sockaddr *addr,
 int res_send(FAR const unsigned char *msg, int msglen,
              FAR unsigned char *answer, int anslen)
 {
+  FAR struct task_info_s *info = task_get_info();
+  FAR struct __res_state *res;
   struct res_send_s rs;
   int ret;
 
@@ -174,6 +189,35 @@ int res_send(FAR const unsigned char *msg, int msglen,
   rs.answer = answer;
   rs.anslen = anslen;
   rs.result = -EADDRNOTAVAIL;
+
+  rs.timeout = CONFIG_NETDB_DNSCLIENT_RECV_TIMEOUT;
+  rs.tries   = CONFIG_NETDB_DNSCLIENT_RETRIES;
+  rs.backoff = true;
+
+  /* Read the resolver state without __res_state(), which allocates it.
+   * Without res_init(), the configured values stay.
+   */
+
+  DEBUGASSERT(info != NULL);
+  if (nxrmutex_lock(&info->ta_lock) >= 0)
+    {
+      res = info->ta_res;
+      if (res != NULL && (res->options & RES_INIT) != 0)
+        {
+          rs.backoff = false;
+          if (res->retrans > 0)
+            {
+              rs.timeout = res->retrans;
+            }
+
+          if (res->retry > 0)
+            {
+              rs.tries = res->retry;
+            }
+        }
+
+      nxrmutex_unlock(&info->ta_lock);
+    }
 
   ret = dns_foreach_nameserver(res_send_callback, &rs);
   if (ret < 0)
