@@ -98,6 +98,14 @@ struct icmp_conn_s
   uint8_t  crefs;              /* Reference counts on this instance */
 #ifdef CONFIG_NET_IGMP_SOCKET
   uint8_t  proto;              /* IPPROTO_ICMP or IPPROTO_IGMP */
+
+  /* Raw IGMP sockets only: IP_MULTICAST_IF, IP_TTL (0: the default) and
+   * IP_MULTICAST_TTL.
+   */
+
+  uint8_t  mcast_ifindex;
+  uint8_t  ttl;
+  uint8_t  mcast_ttl;
 #endif
 
   /* The device that the ICMP request was sent on */

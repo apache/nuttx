@@ -50,7 +50,12 @@ config NET_IGMP_SOCKET
 		socket(AF_INET, SOCK_RAW, IPPROTO_IGMP).  Such a socket receives
 		a copy of every IGMP packet that is accepted by the host,
 		including the IP header, before the packet is processed by the
-		IGMP protocol.  Sending through the socket is not supported yet.
+		IGMP protocol.  sendto() sends an IGMP message given by the
+		application (checksum included): the stack adds the IPv4 header
+		with the Router Alert option.  The TTL is IP_MULTICAST_TTL
+		(default 1) for a multicast address and IP_TTL otherwise.  The
+		device is chosen by SO_BINDTODEVICE, then IP_MULTICAST_IF, then
+		the routing lookup.
 
 		These sockets are needed by multicast routing applications.  They
 		share the connection structures of IPPROTO_ICMP sockets, see
