@@ -81,7 +81,7 @@ ssize_t readlink(FAR const char *path, FAR char *buf, size_t bufsize)
    * symbolic link node.
    */
 
-  ret = inode_search_setup(&desc, path, true);
+  ret = inode_file_setup(&desc, path, true, EINVAL);
   if (ret < 0)
     {
       goto errout;

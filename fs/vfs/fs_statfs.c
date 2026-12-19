@@ -115,6 +115,11 @@ int statfs(FAR const char *path, FAR struct statfs *buf)
   DEBUGASSERT(inode != NULL);
 
   ret = inode_checkpathperm(inode, INODE_PATH_AMODE(&desc), 0);
+  if (ret >= 0 && desc.trailing)
+    {
+      ret = inode_checkdir(inode, desc.relpath);
+    }
+
   if (ret < 0)
     {
       inode_release(inode);

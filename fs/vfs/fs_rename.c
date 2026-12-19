@@ -92,7 +92,7 @@ static bool pseudorename_isdot(FAR const char *path)
  ****************************************************************************/
 
 static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
-                        FAR struct inode *oldparent,
+                        FAR const struct inode_search_s *olddesc,
                         FAR const char *newpath)
 {
   struct inode_search_s newdesc;
@@ -126,12 +126,23 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
       goto errout_with_lock;
     }
 
+  /* A trailing slash on either name requires moving a directory, even
+   * when the destination does not exist yet.
+   */
+
+  if (!isdir && !INODE_IS_MOUNTPT(oldinode) &&
+      (olddesc->trailing || newdesc.trailing))
+    {
+      ret = -ENOTDIR;
+      goto errout_with_newsearch;
+    }
+
   /* Ancestor X_OK was already checked by rename() via
    * inode_checkpathperm(oldinode, ...).  Still require parent W_OK here
    * under the tree lock before mutating.
    */
 
-  ret = inode_checkperm(oldparent, W_OK);
+  ret = inode_checkperm(olddesc->parent, W_OK);
   if (ret < 0)
     {
       goto errout_with_newsearch;
@@ -384,11 +395,14 @@ errout_with_lock:
 
 #ifndef CONFIG_DISABLE_MOUNTPOINT
 static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
-                         FAR const char *oldrelpath, FAR const char *newpath)
+                         FAR const struct inode_search_s *olddesc,
+                         FAR const char *newpath)
 {
   struct inode_search_s newdesc;
   FAR struct inode *newinode;
+  FAR const char *oldrelpath = olddesc->relpath;
   FAR const char *newrelpath;
+  bool trailing;
   bool newexists = false;
   bool newisdir = false;
   bool oldisdir = false;
@@ -417,6 +431,7 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
   /* Get the search results */
 
   newrelpath = newdesc.relpath;
+  trailing = olddesc->trailing || newdesc.trailing;
   DEBUGASSERT(newinode != NULL && newrelpath != NULL);
 
   /* Verify that the two paths lie on the same mountpoint inode */
@@ -427,14 +442,12 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
       goto errout_with_newinode;
     }
 
-  /* If oldrelpath and newrelpath are the same, then this is an attempt
-   * to move the directory entry onto itself.  Let's not but say we did.
-   */
+  /* A rename onto itself still has to satisfy a trailing slash. */
 
   if (strcmp(oldrelpath, newrelpath) == 0)
     {
-      ret = OK;
-      goto errout_with_newinode; /* Same name, this is not an error case. */
+      ret = trailing ? inode_checkdir(oldinode, oldrelpath) : OK;
+      goto errout_with_newinode;
     }
 
   /* Does a directory entry already exist at the 'newrelpath'?  And is it
@@ -480,6 +493,11 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
         }
 
       oldisdir = S_ISDIR(oldbuf.st_mode);
+      if (trailing && !oldisdir)
+        {
+          ret = -ENOTDIR;
+          goto errout_with_newinode;
+        }
 
       /* It is an error to rename a directory into one of its own
        * subdirectories (new is below old), whether new exists or not.
@@ -560,6 +578,11 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 
           newexists = true;
         }
+    }
+  else if (trailing)
+    {
+      ret = -ENOSYS;
+      goto errout_with_newinode;
     }
 
   /* A file system without the rename method cannot rename.  Check this
@@ -691,13 +714,13 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
 
   if (INODE_IS_MOUNTPT(oldinode) && *olddesc.relpath != '\0')
     {
-      ret = mountptrename(oldpath, oldinode, olddesc.relpath, newpath);
+      ret = mountptrename(oldpath, oldinode, &olddesc, newpath);
     }
   else
 #endif /* CONFIG_DISABLE_MOUNTPOINT */
     {
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
-      ret = pseudorename(oldpath, oldinode, olddesc.parent, newpath);
+      ret = pseudorename(oldpath, oldinode, &olddesc, newpath);
 #else
       ret = -EPERM;
 #endif

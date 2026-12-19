@@ -61,6 +61,12 @@ static int chstat_recursive(FAR const char *path,
       return ret;
     }
 
+  if (desc.trailing)
+    {
+      desc.nofollow = false;
+      resolve = 1;
+    }
+
   ret = inode_find(&desc, &inode);
   if (ret < 0)
     {
@@ -76,6 +82,11 @@ static int chstat_recursive(FAR const char *path,
   DEBUGASSERT(inode != NULL);
 
   ret = inode_checkpathperm(inode, INODE_PATH_AMODE(&desc), 0);
+  if (ret >= 0 && desc.trailing)
+    {
+      ret = inode_checkdir(inode, desc.relpath);
+    }
+
   if (ret < 0)
     {
       inode_release(inode);
