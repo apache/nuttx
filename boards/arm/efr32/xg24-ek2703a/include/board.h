@@ -41,6 +41,9 @@
  *   SYSCLK = 39 MHz * (3839 + 1) / (1919 + 1) = 78 MHz
  *   HCLK   = SYSCLK                           = 78 MHz
  *   PCLK   = HCLK / 2                         = 39 MHz (USART0)
+ *
+ * EM01GRPACLK (the TIMERs) stays on its reset source, the HFRCODPLL, so it
+ * runs at SYSCLK.
  */
 
 #define BOARD_HFXO_FREQUENCY      39000000
@@ -52,6 +55,8 @@
 #define BOARD_SYSCLK_FREQUENCY    78000000
 #define BOARD_HCLK_FREQUENCY      BOARD_SYSCLK_FREQUENCY
 #define BOARD_PCLK_FREQUENCY      (BOARD_HCLK_FREQUENCY / 2)
+
+#define BOARD_EM01GRPACLK_FREQUENCY BOARD_SYSCLK_FREQUENCY
 
 /* LED definitions **********************************************************/
 
@@ -116,5 +121,12 @@
 #define GPIO_USART0_TX  (GPIO_PORTA | GPIO_PIN(5) | GPIO_PUSHPULL | \
                          GPIO_OUTPUT_SET)
 #define GPIO_USART0_RX  (GPIO_PORTA | GPIO_PIN(6) | GPIO_INPUT_PULLUP)
+
+/* TIMER0 CC0 drives the mikroBUS PWM pin, PA0 (breakout pad
+ * BREAKOUT_LEFT10), as PWM channel 1 of /dev/pwm0.
+ */
+
+#define GPIO_TIMER0_CC0 (GPIO_PORTA | GPIO_PIN(0) | GPIO_PUSHPULL | \
+                         GPIO_OUTPUT_CLEAR)
 
 #endif /* __BOARDS_ARM_EFR32_XG24_EK2703A_INCLUDE_BOARD_H */
