@@ -34,9 +34,11 @@
 #include <nuttx/net/net.h>
 
 #include <netinet/in.h>
+#include <netinet/ip_mroute.h>
 
 #include "netdev/netdev.h"
 #include "netfilter/iptables.h"
+#include "netforward/netforward.h"
 #include "igmp/igmp.h"
 #include "inet/inet.h"
 #include "socket/socket.h"
@@ -79,6 +81,15 @@ int ipv4_setsockopt(FAR struct socket *psock, int option,
   int ret;
 
   ninfo("option: %d\n", option);
+
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  /* The multicast routing options */
+
+  if (option >= MRT_BASE && option <= MRT_MAX)
+    {
+      return netfwd_mroute_setsockopt(psock, option, value, value_len);
+    }
+#endif
 
   /* With IPv4, the multicast-related socket options are simply an
    * alternative way to access IGMP.  That IGMP functionality can also be
