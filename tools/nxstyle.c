@@ -2660,20 +2660,39 @@ int main(int argc, char **argv, char **envp)
 
               if (pnest == 0)
                 {
-                  int tmppnest;
-                  bool tmpbstring;
+                  int tmppnest = 0;
+                  char quote = '\0';
 
-                  /* Note, we have not yet parsed each character on the line so
-                   * a comma have have been be preceded by '(' on the same line.
-                   * We will have parse up to any comma to see if that is the
-                   * case.
-                   */
+                  /* Ignore punctuation in literals and block comments. */
 
-                  for (i = indent, tmppnest = 0, tmpbstring = false;
-                       line[i] != '\n' && line[i] != '\0';
-                       i++)
+                  for (i = indent; line[i] != '\n' && line[i] != '\0'; i++)
                     {
-                      if (tmppnest == 0 && !tmpbstring && line[i] == ',')
+                      if (quote != '\0')
+                        {
+                          if (line[i] == '\\' && line[i + 1] != '\0')
+                            {
+                              i++;
+                            }
+                          else if (line[i] == quote)
+                            {
+                              quote = '\0';
+                            }
+                        }
+                      else if (strchr("'\"", line[i]) != NULL)
+                        {
+                          quote = line[i];
+                        }
+                      else if (line[i] == '/' && line[i + 1] == '*')
+                        {
+                          lptr = strstr(&line[i + 2], "*/");
+                          if (lptr == NULL)
+                            {
+                              break;
+                            }
+
+                          i = lptr - line + 1;
+                        }
+                      else if (tmppnest == 0 && line[i] == ',')
                         {
                           ERROR("Multiple data definitions", lineno, i + 1);
                           break;
@@ -2692,10 +2711,6 @@ int main(int argc, char **argv, char **envp)
                             }
 
                           tmppnest--;
-                        }
-                      else if (line[i] == '"')
-                        {
-                          tmpbstring = !tmpbstring;
                         }
                       else if (line[i] == ';')
                         {
