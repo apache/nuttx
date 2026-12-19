@@ -59,36 +59,40 @@
 int fseeko(FAR FILE *stream, off_t offset, int whence)
 {
   off_t newpos;
-#ifdef CONFIG_DEBUG_FEATURES
-  /* Verify that we were provided with a stream */
+  int ret = ERROR;
 
-  if (!stream)
+  /* Verify that we were provided with a valid stream and whence */
+
+  if (stream == NULL)
     {
       set_errno(EBADF);
       return ERROR;
     }
-#endif
 
-#ifndef CONFIG_STDIO_DISABLE_BUFFERING
-  /* Flush any valid read/write data in the buffer (also verifies stream) */
+  if (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END)
+    {
+      set_errno(EINVAL);
+      return ERROR;
+    }
 
   flockfile(stream);
+
+#ifndef CONFIG_STDIO_DISABLE_BUFFERING
+  /* Flush any valid read/write data in the buffer */
+
   if (lib_rdflush_unlocked(stream) < 0 || lib_wrflush_unlocked(stream) < 0)
     {
       funlockfile(stream);
       return ERROR;
     }
-
-  funlockfile(stream);
+#elif CONFIG_NUNGET_CHARS > 0
+  if (whence == SEEK_CUR)
+    {
+      offset -= stream->fs_nungotten;
+    }
 #endif
 
-  /* On success or failure, discard any characters saved by ungetc() */
-
-#if CONFIG_NUNGET_CHARS > 0
-  stream->fs_nungotten = 0;
-#endif
-
-  /* Perform the fseeko on the underlying file descriptor */
+  /* Perform the fseeko on the underlying file descriptor or cookie */
 
   if (stream->fs_iofunc.seek != NULL)
     {
@@ -101,9 +105,13 @@ int fseeko(FAR FILE *stream, off_t offset, int whence)
 
   if (newpos != (off_t)-1)
     {
+#if CONFIG_NUNGET_CHARS > 0
+      stream->fs_nungotten = 0;
+#endif
       stream->fs_flags &= ~__FS_FLAG_EOF;
-      return OK;
+      ret = OK;
     }
 
-  return ERROR;
+  funlockfile(stream);
+  return ret;
 }
