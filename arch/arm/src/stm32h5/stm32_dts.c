@@ -75,6 +75,12 @@ static int stm32_dts_isr             (int irq, void *context, void *arg);
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* Only float data type supported now */
+
+#ifdef CONFIG_SENSORS_USE_B16
+#  error fixed-point data type not supported yet
+#endif
+
 #if CONFIG_STM32_DTS_TRIGGER != 0
 # error "Hardware triggers not implemented. Need LP Timers first."
 #endif
