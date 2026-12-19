@@ -128,7 +128,7 @@ static const struct procfs_operations g_pinctrl_procfs_ops =
   pinctrl_procfs_stat,   /* stat */
 };
 
-static const struct procfs_entry_s g_pinctrl_procfs =
+static struct procfs_entry_s g_pinctrl_procfs =
 {
   "pinctrl", &g_pinctrl_procfs_ops, PROCFS_FILE_TYPE
 };

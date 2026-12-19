@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <sys/statfs.h>
@@ -47,6 +48,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/signal.h>
 #include <nuttx/kmalloc.h>
+#include <nuttx/rwsem.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/procfs.h>
 
@@ -54,6 +56,7 @@
 #include "mount/mount.h"
 #include "sched/sched.h"
 #include "fs_heap.h"
+#include "fs_procfs.h"
 
 /****************************************************************************
  * External Definitions
@@ -109,11 +112,7 @@ extern const struct procfs_operations g_smartfs_procfs_operations;
 
 /* Table of all known / pre-registered procfs handlers / participants. */
 
-#ifdef CONFIG_FS_PROCFS_REGISTER
-static const struct procfs_entry_s g_base_entries[] =
-#else
 static const struct procfs_entry_s g_procfs_entries[] =
-#endif
 {
 #ifndef CONFIG_FS_PROCFS_EXCLUDE_PROCESS
   { "[0-9]*/**",    &g_proc_operations,     PROCFS_UNKOWN_TYPE, 0    },
@@ -233,17 +232,15 @@ static const struct procfs_entry_s g_procfs_entries[] =
 };
 
 #ifdef CONFIG_FS_PROCFS_REGISTER
-static const uint8_t g_base_entrycount = sizeof(g_base_entries) /
-                                         sizeof(struct procfs_entry_s);
+static DEFINE_PER_CPU_BSS_BMP(struct dq_queue_s, g_procfs_dynentries);
+#define g_procfs_dynentries this_cpu_var_bmp(g_procfs_dynentries)
+static DEFINE_PER_CPU_BMP(rw_semaphore_t, g_procfs_dynlock) =
+  RWSEM_INITIALIZER;
+#define g_procfs_dynlock this_cpu_var_bmp(g_procfs_dynlock)
+#endif
 
-static DEFINE_PER_CPU_BSS_BMP(FAR struct procfs_entry_s *, g_procfs_entries);
-#  define g_procfs_entries this_cpu_var_bmp(g_procfs_entries)
-static DEFINE_PER_CPU_BSS_BMP(uint8_t, g_procfs_entrycount);
-#  define g_procfs_entrycount this_cpu_var_bmp(g_procfs_entrycount)
-#else
 static const uint8_t g_procfs_entrycount = sizeof(g_procfs_entries) /
                                            sizeof(struct procfs_entry_s);
-#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -290,12 +287,8 @@ static int     procfs_statfs(FAR struct inode *mountpt,
 
 static int     procfs_stat(FAR struct inode *mountpt,
                  FAR const char *relpath, FAR struct stat *buf);
-
-/* Initialization */
-
-#ifdef CONFIG_FS_PROCFS_REGISTER
-static int     procfs_initialize(void);
-#endif
+static int     procfs_unlink(FAR struct inode *mountpt,
+                 FAR const char *relpath);
 
 /****************************************************************************
  * Public Data
@@ -336,7 +329,7 @@ const struct mountpt_operations g_procfs_operations =
   procfs_unbind,     /* unbind */
   procfs_statfs,     /* statfs */
 
-  NULL,              /* unlink */
+  procfs_unlink,     /* unlink */
   NULL,              /* mkdir */
   NULL,              /* rmdir */
   NULL,              /* rename */
@@ -356,8 +349,8 @@ struct procfs_level0_s
 
   /* Our private data */
 
-  uint8_t lastlen;                       /* length of last reported static dir */
-  FAR const char *lastread;              /* Pointer to last static dir read */
+  uint8_t lastlen;                       /* Length of lastread */
+  char lastread[NAME_MAX + 1];           /* Name of the last entry reported */
   pid_t pid[1];                          /* Snapshot of all active task IDs */
 };
 
@@ -372,10 +365,11 @@ struct procfs_level1_s
 
   /* Our private data */
 
-  uint8_t lastlen;                   /* length of last reported static dir */
+  uint8_t lastlen;                   /* Length of lastread */
   uint8_t subdirlen;                 /* Length of the subdir search */
   uint16_t firstindex;               /* Index of 1st entry matching this subdir */
-  FAR const char *lastread;          /* Pointer to last static dir read */
+  char lastread[NAME_MAX + 1];       /* Name of the last entry reported */
+  char prefix[1];                    /* Subdir prefix for dynamic matching */
 };
 
 /****************************************************************************
@@ -481,6 +475,7 @@ static int procfs_open(FAR struct file *filep, FAR const char *relpath,
           DEBUGASSERT(g_procfs_entries[x].ops &&
                       g_procfs_entries[x].ops->open);
 
+          filep->f_priv = (FAR void *)&g_procfs_entries[x];
           ret = g_procfs_entries[x].ops->open(filep, relpath, oflags, mode);
           if (ret == OK)
             {
@@ -500,6 +495,43 @@ static int procfs_open(FAR struct file *filep, FAR const char *relpath,
             }
         }
     }
+
+#ifdef CONFIG_FS_PROCFS_REGISTER
+  if (ret == -ENOENT)
+    {
+      FAR struct procfs_entry_s *entry;
+
+      procfs_rlock();
+
+      dq_for_every_entry(&g_procfs_dynentries, entry,
+                         struct procfs_entry_s, node)
+        {
+          if (fnmatch(entry->pathpattern, relpath, 0) == 0)
+            {
+              filep->f_priv = entry;
+              ret = entry->ops->open(filep, relpath, oflags, mode);
+              if (ret == OK)
+                {
+                  DEBUGASSERT(filep->f_priv);
+
+                  attr = filep->f_priv;
+                  attr->procfsentry = entry;
+                  attr->ino = inode_hash(INODE_HASH_INIT, relpath);
+                  attr->relpath = fs_heap_strdup(relpath);
+                  if (attr->relpath == NULL)
+                    {
+                      procfs_close(filep);
+                      ret = -ENOMEM;
+                    }
+
+                  break;
+                }
+            }
+        }
+
+      procfs_runlock();
+    }
+#endif
 
   return ret;
 }
@@ -671,6 +703,9 @@ static int procfs_dup(FAR const struct file *oldp, FAR struct file *newp)
 
   if (handler->procfsentry->ops->open)
     {
+      /* Open the new file the same way as procfs_open() does */
+
+      newp->f_priv = (FAR void *)handler->procfsentry;
       ret = handler->procfsentry->ops->open(newp, handler->relpath,
                   oldp->f_oflags, handler->procfsentry->mode);
       if (ret == OK)
@@ -739,6 +774,80 @@ static int procfs_fstat(FAR const struct file *filep, FAR struct stat *buf)
     }
 
   return OK;
+}
+
+/****************************************************************************
+ * Name: procfs_alloc_level1
+ *
+ * Description:
+ *   Allocate and initialize a level1 directory entry for subdirectory
+ *   enumeration.  Used by both the static and dynamic opendir paths.
+ *
+ ****************************************************************************/
+
+static FAR struct procfs_level1_s *
+procfs_alloc_level1(uint16_t firstindex, FAR const char *subdir,
+                    uint8_t subdirlen)
+{
+  FAR struct procfs_level1_s *level1;
+
+  /* The prefix is copied: a dynamic entry it came from may be removed
+   * while the directory is open.
+   */
+
+  level1 = (FAR struct procfs_level1_s *)
+     fs_heap_zalloc(sizeof(struct procfs_level1_s) + subdirlen);
+  if (level1)
+    {
+      level1->base.level = 1;
+      level1->base.index = firstindex;
+      level1->firstindex = firstindex;
+      level1->subdirlen = subdirlen;
+      memcpy(level1->prefix, subdir, subdirlen);
+    }
+
+  return level1;
+}
+
+#ifdef CONFIG_FS_PROCFS_REGISTER
+/****************************************************************************
+ * Name: procfs_isdup
+ *
+ * Description:
+ *   Test whether the first path segment of name is the name reported last.
+ *   Entries sharing a directory are listed next to each other, so this
+ *   skips every entry of a directory but the first.
+ *
+ ****************************************************************************/
+
+static bool procfs_isdup(FAR const char *lastread, uint8_t lastlen,
+                         FAR const char *name)
+{
+  return lastlen > 0 && strncmp(name, lastread, lastlen) == 0 &&
+         name[lastlen] == '/';
+}
+#endif
+
+/****************************************************************************
+ * Name: procfs_setlast
+ *
+ * Description:
+ *   Remember the first path segment of name as the name reported last.  It
+ *   is copied, as the entry it comes from may be removed before the next
+ *   readdir().
+ *
+ * Returned Value:
+ *   The length of the segment.
+ *
+ ****************************************************************************/
+
+static uint8_t procfs_setlast(FAR char *lastread, FAR const char *name)
+{
+  size_t len = MIN(strcspn(name, "/"), NAME_MAX);
+
+  memcpy(lastread, name, len);
+  lastread[len] = '\0';
+  return len;
 }
 
 /****************************************************************************
@@ -813,7 +922,7 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
 
       /* Initialize lastread entries */
 
-      level0->lastread = "";
+      level0->lastread[0] = '\0';
       level0->lastlen = 0;
       level0->base.procfsentry = NULL;
       level0->base.hash = hash;
@@ -871,30 +980,13 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
             {
               FAR struct procfs_level1_s *level1;
 
-              /* Doing an intermediate directory search */
-
-              /* The path refers to the top level directory.  Allocate
-               * the level1 dirent structure.
-               */
-
-              level1 = (FAR struct procfs_level1_s *)
-                 fs_heap_zalloc(sizeof(struct procfs_level1_s));
+              level1 = procfs_alloc_level1(x, relpath, len);
               if (!level1)
                 {
-                  ferr("ERROR: Failed to allocate the level0 directory "
-                       "structure\n");
                   return -ENOMEM;
                 }
 
-              level1->base.level = 1;
-              level1->base.index = x;
-              level1->firstindex = x;
-              level1->subdirlen = len;
-              level1->lastread = "";
-              level1->lastlen = 0;
-              level1->base.procfsentry = NULL;
               level1->base.hash = hash;
-
               *dir = (FAR struct fs_dirent_s *)level1;
               break;
             }
@@ -902,7 +994,67 @@ static int procfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
 
       if (x == g_procfs_entrycount)
         {
+#ifdef CONFIG_FS_PROCFS_REGISTER
+          FAR struct procfs_entry_s *entry;
+
+          ret = -ENOENT;
+          procfs_rlock();
+
+          dq_for_every_entry(&g_procfs_dynentries, entry,
+                             struct procfs_entry_s, node)
+            {
+              if (fnmatch(entry->pathpattern, relpath, 0) == 0)
+                {
+                  if (entry->ops->opendir == NULL)
+                    {
+                      ret = -ENOENT;
+                      break;
+                    }
+
+                  ret = entry->ops->opendir(relpath, dir);
+                  if (ret == OK)
+                    {
+                      FAR struct procfs_dir_priv_s *dirpriv;
+
+                      DEBUGASSERT(*dir);
+
+                      /* Set the procfs_entry handler */
+
+                      dirpriv = (FAR struct procfs_dir_priv_s *)(*dir);
+                      dirpriv->procfsentry = entry;
+                      dirpriv->hash = hash;
+                    }
+
+                  break;
+                }
+
+              /* Test for a sub-string match */
+
+              else if (strncmp(entry->pathpattern, relpath, len) == 0 &&
+                       entry->pathpattern[len] == '/')
+                {
+                  FAR struct procfs_level1_s *level1;
+
+                  level1 = procfs_alloc_level1(g_procfs_entrycount, relpath,
+                                               len);
+                  if (!level1)
+                    {
+                      ret = -ENOMEM;
+                      break;
+                    }
+
+                  level1->base.hash = hash;
+                  *dir = (FAR struct fs_dirent_s *)level1;
+                  ret = OK;
+                  break;
+                }
+            }
+
+          procfs_runlock();
+          return ret;
+#else
           return -ENOENT;
+#endif
         }
     }
 
@@ -989,7 +1141,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
                           FAR struct fs_dirent_s *dir,
                           FAR struct dirent *entry)
 {
-  FAR const struct procfs_entry_s *pentry = NULL;
+  FAR struct procfs_entry_s *pentry = NULL;
   FAR struct procfs_dir_priv_s *priv;
   FAR struct procfs_level0_s *level0;
   FAR const char *name = NULL;
@@ -1037,7 +1189,8 @@ static int procfs_readdir(FAR struct inode *mountpt,
 
           while (index < g_procfs_entrycount)
             {
-              pentry = &g_procfs_entries[index];
+              pentry = (FAR struct procfs_entry_s *)
+                       &g_procfs_entries[index];
               name = pentry->pathpattern;
 
               while (*name != '/' && *name != '\0')
@@ -1093,8 +1246,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
             {
               /* Report the next static entry */
 
-              level0->lastlen = strcspn(name, "/");
-              level0->lastread = name;
+              level0->lastlen = procfs_setlast(level0->lastread, name);
               strlcpy(entry->d_name, name, level0->lastlen + 1);
 
               /* If the entry is a directory type OR if the reported name is
@@ -1117,6 +1269,49 @@ static int procfs_readdir(FAR struct inode *mountpt,
               priv->index = priv->nentries + index + 1;
               ret = OK;
             }
+#ifdef CONFIG_FS_PROCFS_REGISTER
+          else
+            {
+              /* Static entries exhausted.  Enumerate unique first-level
+               * names from dynamically registered entries.
+               *
+               * Use index as the node position counter (starting from
+               * nentries + g_procfs_entrycount).  Walk the list, skip
+               * nodes before priv->index (already reported), skip
+               * first-level-name duplicates, return the first new entry.
+               */
+
+              index = priv->nentries + g_procfs_entrycount;
+              procfs_rlock();
+
+              dq_for_every_entry(&g_procfs_dynentries, pentry,
+                                 struct procfs_entry_s, node)
+                {
+                  if (index < priv->index)
+                    {
+                      index++;
+                      continue;
+                    }
+
+                  name = pentry->pathpattern;
+                  if (procfs_isdup(level0->lastread, level0->lastlen, name))
+                    {
+                      index++;
+                      continue;
+                    }
+
+                  level0->lastlen = procfs_setlast(level0->lastread, name);
+                  strlcpy(entry->d_name, name, level0->lastlen + 1);
+                  entry->d_type = name[level0->lastlen] == '/' ?
+                      DTYPE_DIRECTORY : DTYPE_FILE;
+                  priv->index = index + 1;
+                  ret = OK;
+                  break;
+                }
+
+              procfs_runlock();
+            }
+#endif
         }
 #ifndef CONFIG_FS_PROCFS_EXCLUDE_PROCESS
       else
@@ -1185,8 +1380,7 @@ static int procfs_readdir(FAR struct inode *mountpt,
               continue;
             }
 
-          level1->lastlen  = len;
-          level1->lastread = name;
+          level1->lastlen = procfs_setlast(level1->lastread, name);
           strlcpy(entry->d_name, name, len + 1);
 
           if (name[len] == '/')
@@ -1201,6 +1395,57 @@ static int procfs_readdir(FAR struct inode *mountpt,
           ret = OK;
           break;
         }
+
+#ifdef CONFIG_FS_PROCFS_REGISTER
+      /* If static entries didn't match, enumerate dynamic entries
+       * that share the same subdirectory prefix.
+       *
+       * Use index as the node position counter (starting from
+       * g_procfs_entrycount).  Walk the list, skip nodes before
+       * base.index, skip duplicates, return the first new entry.
+       */
+
+      if (ret != OK)
+        {
+          index = g_procfs_entrycount;
+          procfs_rlock();
+
+          dq_for_every_entry(&g_procfs_dynentries, pentry,
+                             struct procfs_entry_s, node)
+            {
+              if (strncmp(pentry->pathpattern, level1->prefix,
+                          level1->subdirlen) != 0 ||
+                  pentry->pathpattern[level1->subdirlen] != '/')
+                {
+                  index++;
+                  continue;
+                }
+
+              if (index < level1->base.index)
+                {
+                  index++;
+                  continue;
+                }
+
+              name = &pentry->pathpattern[level1->subdirlen + 1];
+              if (procfs_isdup(level1->lastread, level1->lastlen, name))
+                {
+                  index++;
+                  continue;
+                }
+
+              level1->lastlen = procfs_setlast(level1->lastread, name);
+              strlcpy(entry->d_name, name, level1->lastlen + 1);
+              entry->d_type = name[level1->lastlen] == '/' ?
+                  DTYPE_DIRECTORY : DTYPE_FILE;
+              level1->base.index = index + 1;
+              ret = OK;
+              break;
+            }
+
+          procfs_runlock();
+        }
+#endif
     }
   else
     {
@@ -1261,12 +1506,6 @@ static int procfs_rewinddir(FAR struct inode *mountpt,
 static int procfs_bind(FAR struct inode *blkdriver, FAR const void *data,
                        FAR void **handle)
 {
-#ifdef CONFIG_FS_PROCFS_REGISTER
-  /* Make sure that we are properly initialized */
-
-  procfs_initialize();
-#endif
-
   return OK;
 }
 
@@ -1383,6 +1622,50 @@ static int procfs_stat(FAR struct inode *mountpt, FAR const char *relpath,
               break;
             }
         }
+
+#ifdef CONFIG_FS_PROCFS_REGISTER
+      if (ret == -ENOENT)
+        {
+          FAR struct procfs_entry_s *entry;
+
+          procfs_rlock();
+
+          dq_for_every_entry(&g_procfs_dynentries, entry,
+                             struct procfs_entry_s, node)
+            {
+              if (fnmatch(entry->pathpattern, relpath, 0) == 0)
+                {
+                  if (entry->mode != 0)
+                    {
+                      buf->st_mode = entry->mode;
+                      buf->st_mode |= entry->type ==
+                          PROCFS_DIR_TYPE ? S_IFDIR : S_IFREG;
+                      buf->st_size = entry->size;
+                      ret = OK;
+                    }
+                  else if (entry->ops && entry->ops->stat)
+                    {
+                      ret = entry->ops->stat(relpath, buf);
+                    }
+
+                  break;
+                }
+
+              /* Test for an internal subdirectory stat */
+
+              else if (strncmp(entry->pathpattern, relpath, len) == 0 &&
+                       entry->pathpattern[len] == '/')
+                {
+                  buf->st_mode = S_IFDIR | S_IROTH | S_IRGRP | S_IRUSR;
+                  buf->st_mode |= S_IXOTH | S_IXGRP | S_IXUSR;
+                  ret = OK;
+                  break;
+                }
+            }
+
+          procfs_runlock();
+        }
+#endif
     }
 
   if (ret >= 0)
@@ -1393,45 +1676,40 @@ static int procfs_stat(FAR struct inode *mountpt, FAR const char *relpath,
   return ret;
 }
 
-/****************************************************************************
- * Name: procfs_initialize
- *
- * Description:
- *   Configure the initial set of entries in the procfs file system.
- *
- * Input Parameters:
- *   None
- *
- * Returned Value:
- *   Zero (OK) on success; a negated errno value on failure
- *
- ****************************************************************************/
-
-#ifdef CONFIG_FS_PROCFS_REGISTER
-int procfs_initialize(void)
+static int procfs_unlink(FAR struct inode *mountpt,
+                         FAR const char *relpath)
 {
-  /* Are we already initialized? */
+#ifdef CONFIG_FS_PROCFS_REGISTER
+  FAR struct procfs_entry_s *entry;
+  int ret = -ENOENT;
 
-  if (g_procfs_entries == NULL)
+  procfs_wlock();
+
+  dq_for_every_entry(&g_procfs_dynentries, entry,
+                     struct procfs_entry_s, node)
     {
-      /* No.. allocate a modifiable list of entries */
-
-      g_procfs_entries = (FAR struct procfs_entry_s *)
-        fs_heap_malloc(sizeof(g_base_entries));
-      if (g_procfs_entries == NULL)
+      if (fnmatch(entry->pathpattern, relpath, 0) == 0)
         {
-          return -ENOMEM;
+          if (entry->ops && entry->ops->unlink)
+            {
+              procfs_unregister(entry);
+              ret = entry->ops->unlink(entry, relpath);
+            }
+          else
+            {
+              ret = -EPERM;
+            }
+
+          break;
         }
-
-      /* And copy the fixed entries into the allocated array */
-
-      memcpy(g_procfs_entries, g_base_entries, sizeof(g_base_entries));
-      g_procfs_entrycount = g_base_entrycount;
     }
 
-  return OK;
-}
+  procfs_wunlock();
+  return ret;
+#else
+  return -ENOENT;
 #endif
+}
 
 /****************************************************************************
  * Public Functions
@@ -1443,9 +1721,7 @@ int procfs_initialize(void)
  * Description:
  *   Add a new entry to the procfs file system.
  *
- *   NOTE: This function should be called *prior* to mounting the procfs
- *   file system to prevent concurrency problems with the modification of
- *   the procfs data set while it is in use.
+ *   The entry may be registered while the procfs file system is in use.
  *
  * Input Parameters:
  *   entry - Describes the entry to be registered.
@@ -1456,48 +1732,117 @@ int procfs_initialize(void)
  ****************************************************************************/
 
 #ifdef CONFIG_FS_PROCFS_REGISTER
-int procfs_register(FAR const struct procfs_entry_s *entry)
+int procfs_register(FAR struct procfs_entry_s *entry)
 {
-  FAR struct procfs_entry_s *newtable;
-  unsigned int newcount;
-  size_t newsize;
-  int ret = -ENOMEM;
+  FAR struct procfs_entry_s *e;
 
-  /* Make sure that we are properly initialized */
-
-  procfs_initialize();
-
-  /* realloc the table of procfs entries.
-   *
-   * REVISIT:  This reallocation may free memory previously used for the
-   * procfs entry table.  If that table were actively in use, then that
-   * could cause procfs logic to use a stale memory pointer!  We avoid that
-   * problem by requiring that the procfs file be unmounted when the new
-   * entry is added.  That requirement, however, is not enforced explicitly.
-   *
-   * Locking the scheduler as done below is insufficient.  As would be just
-   * marking the entries as volatile.
-   */
-
-  newcount = g_procfs_entrycount + 1;
-  newsize  = newcount * sizeof(struct procfs_entry_s);
-
-  newtable = (FAR struct procfs_entry_s *)
-    fs_heap_realloc(g_procfs_entries, newsize);
-  if (newtable != NULL)
+  if (entry == NULL || entry->ops == NULL)
     {
-      /* Copy the new entry at the end of the reallocated table */
-
-      memcpy(&newtable[g_procfs_entrycount], entry,
-             sizeof(struct procfs_entry_s));
-
-      /* Instantiate the reallocated table */
-
-      g_procfs_entries    = newtable;
-      g_procfs_entrycount = newcount;
-      ret = OK;
+      return -EINVAL;
     }
 
-  return ret;
+  procfs_wlock();
+
+  /* Insert sorted by pathpattern */
+
+  dq_for_every_entry(&g_procfs_dynentries, e,
+                     struct procfs_entry_s, node)
+    {
+      if (strcmp(entry->pathpattern, e->pathpattern) < 0)
+        {
+          dq_addbefore(&e->node, &entry->node, &g_procfs_dynentries);
+          procfs_wunlock();
+          return OK;
+        }
+    }
+
+  dq_addlast(&entry->node, &g_procfs_dynentries);
+  procfs_wunlock();
+  return OK;
+}
+
+/****************************************************************************
+ * Name: procfs_unregister
+ *
+ * Description:
+ *   Remove a previously registered procfs entry from the file system.  A
+ *   file opened through the entry before it was removed keeps using it, so
+ *   the caller must keep the entry until such files are closed; entries
+ *   created with procfs_create_*() are released with procfs_remove().
+ *
+ ****************************************************************************/
+
+void procfs_unregister(FAR struct procfs_entry_s *entry)
+{
+  if (entry != NULL)
+    {
+      procfs_wlock();
+      dq_rem(&entry->node, &g_procfs_dynentries);
+      procfs_wunlock();
+    }
+}
+
+/****************************************************************************
+ * Name: procfs_foreach
+ *
+ * Description:
+ *   Invoke callback for each dynamically registered entry.  The callback
+ *   itself decides whether an entry is of interest.  Uses the safe
+ *   iterator so the callback may unregister the entry.
+ *
+ ****************************************************************************/
+
+void procfs_foreach(CODE void (*callback)(FAR struct procfs_entry_s *entry,
+                                          FAR void *arg),
+                    FAR void *arg)
+{
+  FAR struct procfs_entry_s *entry;
+  FAR struct procfs_entry_s *tmp;
+
+  procfs_wlock();
+
+  dq_for_every_entry_safe(&g_procfs_dynentries, entry, tmp,
+                          struct procfs_entry_s, node)
+    {
+      callback(entry, arg);
+    }
+
+  procfs_wunlock();
+}
+
+/****************************************************************************
+ * Name: procfs_rlock
+ ****************************************************************************/
+
+void procfs_rlock(void)
+{
+  down_read(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_runlock
+ ****************************************************************************/
+
+void procfs_runlock(void)
+{
+  up_read(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_wlock
+ ****************************************************************************/
+
+void procfs_wlock(void)
+{
+  down_write(&g_procfs_dynlock);
+}
+
+/****************************************************************************
+ * Name: procfs_wunlock
+ ****************************************************************************/
+
+void procfs_wunlock(void)
+{
+  up_write(&g_procfs_dynlock);
 }
 #endif
