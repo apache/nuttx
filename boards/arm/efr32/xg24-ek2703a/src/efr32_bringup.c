@@ -39,6 +39,15 @@
 #  include <nuttx/input/buttons.h>
 #endif
 
+#ifdef CONFIG_EFR32_TIMER0_PWM
+#  include <nuttx/timers/pwm.h>
+#  include "efr32_pwm.h"
+#endif
+
+#ifdef CONFIG_EFR32_TIMER1_TIMER
+#  include "efr32_tim_lowerhalf.h"
+#endif
+
 #ifdef CONFIG_EFR32_WDOG0
 #  include "efr32_wdog.h"
 #endif
@@ -66,6 +75,9 @@
 int efr32_bringup(void)
 {
   int ret = OK;
+#ifdef CONFIG_EFR32_TIMER0_PWM
+  FAR struct pwm_lowerhalf_s *pwm;
+#endif
 
 #ifdef CONFIG_FS_PROCFS
   /* Mount the procfs file system */
@@ -95,6 +107,34 @@ int efr32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_EFR32_TIMER0_PWM
+  /* Register TIMER0 as the PWM device, channel 1 (CC0) on PA00 */
+
+  pwm = efr32_pwminitialize(0);
+  if (pwm == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: efr32_pwminitialize() failed\n");
+    }
+  else
+    {
+      ret = pwm_register("/dev/pwm0", pwm);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: pwm_register() failed: %d\n", ret);
+        }
+    }
+#endif
+
+#ifdef CONFIG_EFR32_TIMER1_TIMER
+  /* Register TIMER1 as the timer device */
+
+  ret = efr32_timer_initialize("/dev/timer0", 1);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: efr32_timer_initialize() failed: %d\n", ret);
     }
 #endif
 
