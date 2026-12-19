@@ -18,8 +18,8 @@ Network Devices
 IP Addresses
 ============
 
-The structure ``struct net_driver_s`` now supports one IPv4 address and
-multiple IPv6 addresses. Multiple IPv6 addresses is common in modern
+The structure ``struct net_driver_s`` supports multiple IPv4 and IPv6
+addresses per network device. Multiple IPv6 addresses is common in modern
 network devices. For example, a network device may have a link-local
 address and a global address. The link-local address is used for
 neighbor discovery protocol and the global address is used for
@@ -28,6 +28,12 @@ communication with the Internet.
 Configuration Options
 ---------------------
 
+``CONFIG_NETDEV_MULTIPLE_IPv4``
+  Enable support for multiple IPv4 addresses per network device.
+  Depends on ``CONFIG_NET_IPv4``.
+``CONFIG_NETDEV_MAX_IPv4_ADDR``
+  Maximum number of IPv4 addresses that can be assigned to a single
+  network device.
 ``CONFIG_NETDEV_MULTIPLE_IPv6``
   Enable support for multiple IPv6 addresses per network device.
   Depends on ``CONFIG_NET_IPv6``.
@@ -39,9 +45,11 @@ Configuration Options
 IPv4 Interfaces
 ---------------
 
-Now we only support one IPv4 address per network device, and directly
-use the :c:member:`d_ipaddr`, :c:member:`d_draddr` and :c:member:`d_netmask`
-in :c:struct:`net_driver_s`.
+Multiple IPv4 addresses per network device are supported via
+:c:member:`d_ipv4` in :c:struct:`net_driver_s`. For historical reasons,
+:c:member:`d_ipaddr` and :c:member:`d_netmask` are kept as backward
+compatibility aliases to ``d_ipv4[0]``. Please use :c:member:`d_ipv4` and
+the ``netdev_ipv4_*`` helpers for new code.
 
 .. c:struct:: net_driver_s
 
@@ -50,11 +58,24 @@ in :c:struct:`net_driver_s`.
     struct net_driver_s
     {
     #ifdef CONFIG_NET_IPv4
-      in_addr_t      d_ipaddr;      /* Host IPv4 address assigned to the network interface */
-      in_addr_t      d_draddr;      /* Default router IP address */
-      in_addr_t      d_netmask;     /* Network subnet mask */
+      struct netdev_ifaddr4_s d_ipv4[CONFIG_NETDEV_MAX_IPv4_ADDR];
+      in_addr_t               d_draddr; /* Default router IP address */
     #endif
     };
+
+Managing IPv4 addresses via the provided APIs:
+
+  - :c:func:`netdev_ipv4_add()`
+  - :c:func:`netdev_ipv4_del()`
+  - :c:func:`netdev_ipv4_srcaddr()`
+  - :c:func:`netdev_ipv4_lookup()`
+  - :c:func:`netdev_ipv4_is_broadcast()`
+  - :c:func:`netdev_ipv4_foreach()`
+
+When ``CONFIG_NETDEV_MULTIPLE_IPv4`` is enabled, Linux-style interface
+aliases (e.g. ``eth0:0`` for the second IPv4 address) are supported by
+``SIOCGIFADDR``, ``SIOCSIFADDR``, ``SIOCDIFADDR``, ``SIOCGIFNETMASK``,
+``SIOCSIFNETMASK``, ``SIOCGIFBRDADDR``, and ``SIOCGIFCONF``.
 
 IPv6 Interfaces
 ---------------

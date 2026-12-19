@@ -154,7 +154,8 @@ static void arp_acd_try_announce(FAR void *net_dev)
 
       /* arp_acd_announce */
 
-      arp_send_async(dev->d_ipaddr, arp_acd_send_finish);
+      arp_send_async(netdev_ipv4_srcaddr(dev, INADDR_ANY),
+                     arp_acd_send_finish);
     }
 }
 
@@ -186,7 +187,7 @@ void arp_acd_update(FAR struct net_driver_s *dev)
       return;
     }
 
-  if (!net_ipv4addr_hdrcmp(arp->ah_sipaddr, &dev->d_ipaddr) ||
+  if (!NETDEV_IS_MY_V4ADDR(dev, net_ip4addr_conv32(arp->ah_sipaddr)) ||
       (memcmp(arp->ah_shwaddr, dev->d_mac.ether.ether_addr_octet,
               sizeof(arp->ah_shwaddr)) == 0))
     {
@@ -270,7 +271,7 @@ void arp_acd_setup(FAR struct net_driver_s *dev)
 
 void arp_acd_set_addr(FAR struct net_driver_s *dev)
 {
-  if (!net_ipv4addr_cmp(dev->d_ipaddr, INADDR_ANY))
+  if (NETDEV_HAS_V4ADDR(dev))
     {
       dev->d_acd.need_announce = true;
       if (IFF_IS_RUNNING(dev->d_flags))

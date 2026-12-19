@@ -250,7 +250,7 @@ static void ipv4_nat_entry_clear_cb(FAR ipv4_nat_entry_t *entry,
 {
   FAR struct net_driver_s *dev = arg;
 
-  if (net_ipv4addr_cmp(entry->external_ip, dev->d_ipaddr))
+  if (NETDEV_IS_MY_V4ADDR(dev, entry->external_ip))
     {
       ipv4_nat_entry_delete(entry);
     }
@@ -413,6 +413,7 @@ ipv4_nat_outbound_entry_find(FAR struct net_driver_s *dev, uint8_t protocol,
 {
   FAR hash_node_t *p;
   FAR hash_node_t *tmp;
+  in_addr_t external_ip = netdev_ipv4_srcaddr(dev, peer_ip);
   uint16_t external_port;
   int32_t current_time = TICK2SEC(clock_systime_ticks());
   int ret;
@@ -434,7 +435,7 @@ ipv4_nat_outbound_entry_find(FAR struct net_driver_s *dev, uint8_t protocol,
         }
 
       if (entry->protocol == protocol &&
-          net_ipv4addr_cmp(entry->external_ip, dev->d_ipaddr) &&
+          net_ipv4addr_cmp(entry->external_ip, external_ip) &&
           net_ipv4addr_cmp(entry->local_ip, local_ip) &&
           entry->local_port == local_port
 #ifdef CONFIG_NET_NAT44_SYMMETRIC
@@ -460,7 +461,7 @@ ipv4_nat_outbound_entry_find(FAR struct net_driver_s *dev, uint8_t protocol,
         protocol, local_ip, local_port);
 
   ret = nat_port_select(dev, PF_INET, protocol,
-                        (FAR union ip_addr_u *)&dev->d_ipaddr, local_port,
+                        (FAR union ip_addr_u *)&external_ip, local_port,
                         &external_port);
   if (ret < 0)
     {
@@ -468,7 +469,7 @@ ipv4_nat_outbound_entry_find(FAR struct net_driver_s *dev, uint8_t protocol,
       return NULL;
     }
 
-  return ipv4_nat_entry_create(protocol, dev->d_ipaddr, external_port,
+  return ipv4_nat_entry_create(protocol, external_ip, external_port,
                                local_ip, local_port, peer_ip, peer_port);
 }
 

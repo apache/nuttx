@@ -381,7 +381,7 @@ static inline int tcp_ipv4_bind(FAR struct tcp_conn_s *conn,
       netdev_list_lock();
       for (dev = g_netdevices; dev; dev = dev->flink)
         {
-          if (net_ipv4addr_cmp(addr->sin_addr.s_addr, dev->d_ipaddr))
+          if (NETDEV_IS_MY_V4ADDR(dev, addr->sin_addr.s_addr))
             {
               ret = 0;
               break;

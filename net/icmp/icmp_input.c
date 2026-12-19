@@ -442,10 +442,13 @@ void icmp_input(FAR struct net_driver_s *dev)
       net_ipv4addr_hdrcopy(ipv4->destipaddr, ipv4->srcipaddr);
 
       if (net_ipv4addr_cmp(org_dest, INADDR_BROADCAST) ||
-          net_ipv4addr_broadcast(org_dest, dev->d_netmask) ||
+          netdev_ipv4_is_broadcast(dev, org_dest) ||
           IN_MULTICAST(NTOHL(org_dest)))
         {
-          net_ipv4addr_hdrcopy(ipv4->srcipaddr, &dev->d_ipaddr);
+          in_addr_t srcaddr =
+            netdev_ipv4_srcaddr(dev, net_ip4addr_conv32(ipv4->destipaddr));
+
+          net_ipv4addr_hdrcopy(ipv4->srcipaddr, &srcaddr);
         }
       else
         {
@@ -539,6 +542,8 @@ void icmp_input(FAR struct net_driver_s *dev)
                      3 * sizeof(uint32_t);
       uint32_t timestamp;
       FAR uint8_t *buf;
+      in_addr_t org_dest;
+      in_addr_t srcaddr;
 
       /* Change the ICMP type */
 
@@ -546,8 +551,13 @@ void icmp_input(FAR struct net_driver_s *dev)
 
       /* Swap IP addresses. */
 
+      org_dest = net_ip4addr_conv32(ipv4->destipaddr);
       net_ipv4addr_hdrcopy(ipv4->destipaddr, ipv4->srcipaddr);
-      net_ipv4addr_hdrcopy(ipv4->srcipaddr, &dev->d_ipaddr);
+      srcaddr = NETDEV_IS_MY_V4ADDR(dev, org_dest) ?
+                org_dest :
+                netdev_ipv4_srcaddr(dev,
+                                    net_ip4addr_conv32(ipv4->destipaddr));
+      net_ipv4addr_hdrcopy(ipv4->srcipaddr, &srcaddr);
 
       ipv4->len[0] = (len >> 8);
       ipv4->len[1] = (len & 0xff);

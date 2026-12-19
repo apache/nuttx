@@ -1184,14 +1184,19 @@ static int netlink_new_ipv4addr(NETLINK_HANDLE handle,
     }
 
   netdev_lock(dev);
-  dev->d_ipaddr  = nla_get_in_addr(tb[IFA_LOCAL]);
-  dev->d_netmask = make_mask(ifm->ifa_prefixlen);
+  ret = netdev_ipv4_add(dev, nla_get_in_addr(tb[IFA_LOCAL]),
+                        ifm->ifa_prefixlen);
+  if (ret == OK)
+    {
+      in_addr_t addr = nla_get_in_addr(tb[IFA_LOCAL]);
 
-  netlink_device_notify_ipaddr(dev, RTM_NEWADDR, AF_INET, &dev->d_ipaddr,
-                               ifm->ifa_prefixlen);
+      netlink_device_notify_ipaddr(dev, RTM_NEWADDR, AF_INET, &addr,
+                                   ifm->ifa_prefixlen);
+    }
+
   netdev_unlock(dev);
 
-  return OK;
+  return ret;
 }
 #endif
 
@@ -1279,19 +1284,28 @@ static int netlink_del_ipv4addr(NETLINK_HANDLE handle,
     }
 
   netdev_lock(dev);
-  if (tb[IFA_LOCAL] && dev->d_ipaddr != nla_get_in_addr(tb[IFA_LOCAL]))
+  if (tb[IFA_LOCAL])
     {
-      netdev_unlock(dev);
-      return -EADDRNOTAVAIL;
-    }
+      in_addr_t addr = nla_get_in_addr(tb[IFA_LOCAL]);
 
-  netlink_device_notify_ipaddr(dev, RTM_DELADDR, AF_INET, &dev->d_ipaddr,
-                               net_ipv4_mask2pref(dev->d_netmask));
-  dev->d_ipaddr  = 0;
+      ret = netdev_ipv4_del(dev, addr, ifm->ifa_prefixlen);
+      if (ret == OK)
+        {
+          netlink_device_notify_ipaddr(dev, RTM_DELADDR, AF_INET, &addr,
+                                       ifm->ifa_prefixlen);
+        }
+    }
+  else
+    {
+      netlink_device_notify_ipaddr(dev, RTM_DELADDR, AF_INET, &dev->d_ipaddr,
+                                   net_ipv4_mask2pref(dev->d_netmask));
+      dev->d_ipaddr = 0;
+      ret = OK;
+    }
 
   netdev_unlock(dev);
 
-  return OK;
+  return ret;
 }
 #endif
 
@@ -1381,6 +1395,26 @@ static int netlink_ipv6_addr_callback(FAR struct net_driver_s *dev,
 }
 #endif
 
+#ifdef CONFIG_NET_IPv4
+static int netlink_ipv4_addr_callback(FAR struct net_driver_s *dev,
+                                      FAR struct netdev_ifaddr4_s *addr,
+                                      FAR void *arg)
+{
+  FAR struct nlroute_info_s *info = arg;
+  FAR struct netlink_response_s *resp;
+
+  resp = netlink_get_ifaddr(dev, AF_INET, RTM_NEWADDR, &addr->addr,
+                            net_ipv4_mask2pref(addr->mask), info->req);
+  if (resp == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  netlink_add_response(info->handle, resp);
+  return OK;
+}
+#endif
+
 static int netlink_addr_callback(FAR struct net_driver_s *dev, FAR void *arg)
 {
   FAR struct nlroute_info_s *info = arg;
@@ -1389,17 +1423,12 @@ static int netlink_addr_callback(FAR struct net_driver_s *dev, FAR void *arg)
   if (info->req->gen.rtgen_family == AF_INET ||
       info->req->gen.rtgen_family == AF_UNSPEC)
     {
-      FAR struct netlink_response_s *resp;
+      int ret = netdev_ipv4_foreach(dev, netlink_ipv4_addr_callback, arg);
 
-      resp = netlink_get_ifaddr(dev, AF_INET, RTM_NEWADDR, &dev->d_ipaddr,
-                                net_ipv4_mask2pref(dev->d_netmask),
-                                info->req);
-      if (resp == NULL)
+      if (ret < 0)
         {
-          return -ENOMEM;
+          return ret;
         }
-
-      netlink_add_response(info->handle, resp);
     }
 #endif
 
