@@ -377,8 +377,12 @@ static int timerfd_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
       /* Remove all memory of the poll setup */
 
-      *slot     = NULL;
-      fds->priv = NULL;
+      if (slot != NULL)
+        {
+          *slot     = NULL;
+          fds->priv = NULL;
+        }
+
       goto out;
     }
 
@@ -441,7 +445,7 @@ static void timerfd_notify(FAR struct timerfd_priv_s *dev)
 
   dev->rdsems = NULL;
 
-  if (dev->delay > 0)
+  if (!dev->cancel && dev->delay > 0)
     {
       wd_start(&dev->wdog, dev->delay, timerfd_timeout,
                (wdparm_t)dev);
@@ -626,17 +630,23 @@ int timerfd_settime(int fd, int flags,
 
   timerfd_unregister_clock_notifier(dev);
 
-  /* Clear expiration counter */
+  /* Clear expiration counter, cancel flag, and interval */
 
   dev->counter = 0;
+  dev->cancel  = false;
+  dev->delay   = 0;
 
-  /* If the it_value member of value is zero, the timer will not be
-   * re-armed
-   */
+  /* If the it_value member of value is zero, the timer is disarmed */
 
-  if (clock_timespec_iszero(&new_value->it_value) ||
-      (new_value->it_interval.tv_sec >= TICK2SEC(WDOG_MAX_DELAY)))
+  if (clock_timespec_iszero(&new_value->it_value))
     {
+      ret = OK;
+      goto errout_with_csection;
+    }
+
+  if (new_value->it_interval.tv_sec >= TICK2SEC(WDOG_MAX_DELAY))
+    {
+      ret = -EINVAL;
       goto errout_with_csection;
     }
 
@@ -667,15 +677,6 @@ int timerfd_settime(int fd, int flags,
       delay = clock_time2ticks(&new_value->it_value);
     }
 
-  /* If the time is in the past or now, then set up the next interval
-   * instead (assuming a repetitive timer).
-   */
-
-  if (delay <= 0)
-    {
-      delay = dev->delay;
-    }
-
   if ((flags & TFD_TIMER_CANCEL_ON_SET) != 0 &&
       (flags & TFD_TIMER_ABSTIME) != 0 &&
       dev->clock == CLOCK_REALTIME)
@@ -684,11 +685,24 @@ int timerfd_settime(int fd, int flags,
       register_clock_notifier(&dev->nb);
     }
 
+  /* If an absolute expiration time is already in the past, expire
+   * immediately (which also arms the periodic interval if dev->delay > 0).
+   */
+
+  if ((flags & TFD_TIMER_ABSTIME) != 0 && delay <= 0)
+    {
+      dev->counter++;
+      timerfd_notify(dev);
+      ret = OK;
+      goto errout_with_csection;
+    }
+
   /* Then start the watchdog */
 
   ret = wd_start(&dev->wdog, delay, timerfd_timeout, (wdparm_t)dev);
   if (ret < 0)
     {
+      dev->delay = 0;
       timerfd_unregister_clock_notifier(dev);
       goto errout_with_csection;
     }
