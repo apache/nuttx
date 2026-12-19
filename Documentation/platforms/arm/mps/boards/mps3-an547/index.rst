@@ -57,6 +57,22 @@ Configuring and Running (Single Core)
 
      ap> ostest
 
+5. ELF fixup (fixed address applications)::
+
+     cmake -B ../build \
+       -DBOARD_CONFIG=boards/arm/mps/mps3-an547/configs/elffixup
+     cmake --build ../build
+     qemu-system-arm -M mps3-an547 -m 2G -nographic \
+       -device loader,file=../build/nuttx.hex
+     nsh> hello
+     nsh> null
+
+   The applications are linked at fixed addresses into the ELF fixup flash
+   and RAM regions, and the fixed address images replace the relocatable
+   ones.  The kernel heap stays out of their RAM region, which is why the
+   RAM region is placed in the larger PSRAM.  The console input needs the
+   UART interrupt order that matches the QEMU version, see Precautions.
+
 Precautions
 ===========
 
