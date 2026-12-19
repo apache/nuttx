@@ -30,6 +30,7 @@
 #include <mqueue.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/irq.h>
 #include <nuttx/mqueue.h>
 
 /****************************************************************************
@@ -60,6 +61,7 @@ int file_mq_getattr(FAR struct file *mq, FAR struct mq_attr *mq_stat)
 {
   FAR struct mqueue_inode_s *msgq;
   FAR struct inode *inode;
+  irqstate_t flags;
 
   if (!mq || !mq_stat)
     {
@@ -67,17 +69,19 @@ int file_mq_getattr(FAR struct file *mq, FAR struct mq_attr *mq_stat)
     }
 
   inode = mq->f_inode;
-  if (!inode)
+  if (inode == NULL || !INODE_IS_MQUEUE(inode) || inode->i_private == NULL)
     {
       return -EBADF;
     }
 
   msgq = inode->i_private;
 
+  flags = enter_critical_section();
   mq_stat->mq_maxmsg  = msgq->maxmsgs;
   mq_stat->mq_msgsize = msgq->maxmsgsize;
   mq_stat->mq_flags   = mq->f_oflags;
   mq_stat->mq_curmsgs = msgq->nmsgs;
+  leave_critical_section(flags);
 
   return 0;
 }

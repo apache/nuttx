@@ -31,6 +31,7 @@
 #include <string.h>
 #include <errno.h>
 
+#include <nuttx/fs/fs.h>
 #include <nuttx/irq.h>
 #include <nuttx/sched.h>
 
@@ -119,12 +120,45 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
 
   /* Was a valid message queue descriptor provided? */
 
-  if (!inode->i_private)
+  if (inode == NULL || !INODE_IS_MQUEUE(inode) || inode->i_private == NULL)
     {
       /* No.. return EBADF */
 
       errval = EBADF;
       goto errout_with_filep;
+    }
+
+  /* Validate notification parameters before modifying queue state */
+
+  if (notification != NULL)
+    {
+      switch (notification->sigev_notify)
+        {
+          case SIGEV_NONE:
+            break;
+
+          case SIGEV_SIGNAL:
+            if (!GOOD_SIGNO(notification->sigev_signo))
+              {
+                errval = EINVAL;
+                goto errout_with_filep;
+              }
+            break;
+
+#ifdef CONFIG_SIG_EVTHREAD
+          case SIGEV_THREAD:
+            if (notification->sigev_notify_function == NULL)
+              {
+                errval = EINVAL;
+                goto errout_with_filep;
+              }
+            break;
+#endif
+
+          default:
+            errval = EINVAL;
+            goto errout_with_filep;
+        }
     }
 
   /* Get a pointer to the message queue */
@@ -142,18 +176,8 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
     {
       /* No... Have we been asked to establish one? */
 
-      if (notification)
+      if (notification != NULL)
         {
-          /* Yes... Was a valid signal number supplied? */
-
-          if (!GOOD_SIGNO(notification->sigev_signo))
-            {
-              /* No... Return EINVAL */
-
-              errval = EINVAL;
-              goto errout;
-            }
-
           /* Yes... Assign it to the current task. */
 
           memcpy(&msgq->ntevent, notification,
