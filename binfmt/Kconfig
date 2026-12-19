@@ -150,6 +150,80 @@ config FDPIC
 endif
 endif
 
+config ELF_FIXUP
+	bool "NuttX fixed address elf"
+	default n
+	---help---
+		Build fixed address applications to elf.
+
+if ELF_FIXUP
+
+config ELF_FIXUP_FLASH_START
+	hex "Elf fixup flash start"
+	default FLASH_START if BOOT_RUNFROMFLASH
+	default 0x0
+	---help---
+		Start address of the flash region that holds the fixed
+		address ELF segments and the fixup table.
+
+config ELF_FIXUP_FLASH_SIZE
+	int "Elf fixup flash size"
+	default FLASH_SIZE if BOOT_RUNFROMFLASH
+	default 0
+	---help---
+		Size in bytes of the flash region that holds the fixed
+		address ELF segments and the fixup table.
+
+config ELF_FIXUP_RAM_START
+	hex "Elf fixup ram start"
+	default RAM_START
+	---help---
+		Start address of the RAM region used by the fixed address
+		ELF applications.
+
+config ELF_FIXUP_RAM_SIZE
+	int "Elf fixup ram size"
+	default RAM_SIZE
+	---help---
+		Size in bytes of the RAM region used by the fixed address
+		ELF applications.
+
+config ELF_FIXUP_NSEGMENTS
+	int "Elf fixup segments"
+	default 3
+	---help---
+		Describes how many memory segments the loaded
+		elf can load at most.
+
+config ELF_FIXUP_CUSTOM_LAYOUT
+	string "Elf fixup custom layout"
+	default ""
+	---help---
+		ELF Fixup allows for customized memory allocation for apps,
+		formatted as follows: app1, [app2, [app3]], flash start,
+		flash size, ram start, ram size [, appX, flash startX, flash
+		sizeX, ram startX, ram sizeX]
+		app1, app2, and app3 will allocate memory from flash start
+		and ram start. Multiple app groups can be parsed.
+
+config ELF_FIXUP_CUSTOM_TABLE
+	bool "Use externally-defined elf fixup table"
+	default n
+	---help---
+		Bypass the automatically generated fixup table at the end of
+		the ELF fixup flash region and require the user to provide the
+		table in their own translation unit:
+
+		  extern const struct elf_fixup_s g_elf_fixup_table[];
+		  extern const size_t g_elf_fixup_table_size;
+
+		The first element MUST be { .entry = 0 } (head sentinel) so
+		the existing reverse scan terminates correctly. The user file
+		is typically placed under the board source directory and added
+		to the board build via Make.defs/CMakeLists.txt.
+
+endif # ELF_FIXUP
+
 config BINFMT_CONSTRUCTORS
 	bool "C++ Static Constructor Support"
 	default n
