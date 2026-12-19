@@ -29,6 +29,13 @@ add_subdirectory(common)
 target_include_directories(arch BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR} common
                                               ${ARCH_SUBDIR})
 
+if(NOT "${CONFIG_ARCH_INTERRUPTSTACK_SECTION}" STREQUAL "")
+  target_compile_definitions(
+    arch
+    PRIVATE
+      ARCH_INTERRUPTSTACK_SECTION=\"${CONFIG_ARCH_INTERRUPTSTACK_SECTION}\")
+endif()
+
 if(NOT CONFIG_BUILD_FLAT)
   target_include_directories(arch_interface BEFORE PUBLIC ${NUTTX_CHIP_ABS_DIR}
                                                           common ${ARCH_SUBDIR})
