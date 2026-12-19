@@ -68,9 +68,16 @@ static pid_t getholder(FAR struct tcb_s *tcb)
         }
     }
 #ifdef CONFIG_SPINLOCK_DEBUG
-  else if (tcb->wait_spinlock)
+  else
     {
-      return spinlock_get_holder(tcb->wait_spinlock);
+      /* Read it once: the thread can stop waiting at any time */
+
+      FAR spinlock_debug_t *info = tcb->wait_spinlock;
+
+      if (info != NULL)
+        {
+          return spinlock_get_holder(info);
+        }
     }
 #endif
 
@@ -79,56 +86,67 @@ static pid_t getholder(FAR struct tcb_s *tcb)
 
 /****************************************************************************
  * Name: deadlock_next
+ *
+ * Description:
+ *   Return the pid of the thread that 'pid' is waiting for.  The chain is
+ *   walked by pid, so a thread that exits while it is walked is simply not
+ *   found again, instead of its TCB being used after it is freed.
+ *
  ****************************************************************************/
 
-static FAR struct tcb_s *deadlock_next(FAR struct tcb_s *tcb)
+static pid_t deadlock_next(pid_t pid)
 {
-  pid_t holder = getholder(tcb);
+  FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
 
-  if (holder == INVALID_PROCESS_ID)
+  if (tcb == NULL)
     {
-      return NULL;
+      return INVALID_PROCESS_ID;
     }
 
-  return nxsched_get_tcb(holder);
+  return getholder(tcb);
 }
 
 /****************************************************************************
  * Name: find_deadlock_cycle
  ****************************************************************************/
 
-static FAR struct tcb_s *find_deadlock_cycle(FAR struct tcb_s *tcb)
+static pid_t find_deadlock_cycle(pid_t pid)
 {
-  FAR struct tcb_s *slow = tcb;
-  FAR struct tcb_s *fast = tcb;
+  pid_t slow = pid;
+  pid_t fast = pid;
 
   /* Each thread has at most one outgoing edge in the mutex wait-for graph.
    * Use Floyd's algorithm to determine whether the chain contains a cycle.
+   * The chain may change while it is walked, so every step is checked.
    */
 
   do
     {
       slow = deadlock_next(slow);
       fast = deadlock_next(fast);
-      if (fast != NULL)
+      if (fast != INVALID_PROCESS_ID)
         {
           fast = deadlock_next(fast);
         }
 
-      if (slow == NULL || fast == NULL)
+      if (slow == INVALID_PROCESS_ID || fast == INVALID_PROCESS_ID)
         {
-          return NULL;
+          return INVALID_PROCESS_ID;
         }
     }
   while (slow != fast);
 
-  /* Then locate the first TCB in the cycle. */
+  /* Then locate the first thread in the cycle. */
 
-  slow = tcb;
+  slow = pid;
   while (slow != fast)
     {
       slow = deadlock_next(slow);
       fast = deadlock_next(fast);
+      if (slow == INVALID_PROCESS_ID || fast == INVALID_PROCESS_ID)
+        {
+          return INVALID_PROCESS_ID;
+        }
     }
 
   return slow;
@@ -161,8 +179,8 @@ static bool deadlock_contains(FAR const struct deadlock_info_s *info,
 static void collect_deadlock(FAR struct tcb_s *tcb, FAR void *arg)
 {
   FAR struct deadlock_info_s *info = arg;
-  FAR struct tcb_s *entry;
-  FAR struct tcb_s *current;
+  pid_t entry;
+  pid_t current;
 
   if (info->holdercnt >= info->arraylen ||
       deadlock_contains(info, tcb->pid))
@@ -170,14 +188,15 @@ static void collect_deadlock(FAR struct tcb_s *tcb, FAR void *arg)
       return;
     }
 
-  entry = find_deadlock_cycle(tcb);
-  if (entry == NULL || deadlock_contains(info, entry->pid))
+  entry = find_deadlock_cycle(tcb->pid);
+  if (entry == INVALID_PROCESS_ID || deadlock_contains(info, entry))
     {
       return;
     }
 
-  /* Only copy TCBs which are members of the cycle.  Threads which merely
-   * wait on a deadlocked thread are not themselves part of the deadlock.
+  /* Only copy threads which are members of the cycle.  Threads which
+   * merely wait on a deadlocked thread are not themselves part of the
+   * deadlock.  Stop if the chain was broken in the meantime.
    */
 
   current = entry;
@@ -188,10 +207,10 @@ static void collect_deadlock(FAR struct tcb_s *tcb, FAR void *arg)
           return;
         }
 
-      info->holders[info->holdercnt++] = current->pid;
+      info->holders[info->holdercnt++] = current;
       current = deadlock_next(current);
     }
-  while (current != entry);
+  while (current != entry && current != INVALID_PROCESS_ID);
 }
 
 /****************************************************************************
