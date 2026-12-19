@@ -24,6 +24,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <stdbool.h>
 #include <string.h>
 #include <unistd.h>
 #include <netdb.h>
@@ -73,14 +74,30 @@ static pthread_cond_t  g_gai_cond = PTHREAD_COND_INITIALIZER;
 
 static void gai_complete(FAR struct gaicb *req, int ret)
 {
+  bool updated = false;
+
   pthread_mutex_lock(&req->ar_lock);
-  req->ar_return = ret;
-  pthread_cond_broadcast(&req->ar_cond);
+  if (req->ar_return == EAI_INPROGRESS)
+    {
+      if (ret == EAI_CANCELED && req->ar_result != NULL)
+        {
+          freeaddrinfo(req->ar_result);
+          req->ar_result = NULL;
+        }
+
+      req->ar_return = ret;
+      pthread_cond_broadcast(&req->ar_cond);
+      updated = true;
+    }
+
   pthread_mutex_unlock(&req->ar_lock);
 
-  pthread_mutex_lock(&g_gai_lock);
-  pthread_cond_broadcast(&g_gai_cond);
-  pthread_mutex_unlock(&g_gai_lock);
+  if (updated)
+    {
+      pthread_mutex_lock(&g_gai_lock);
+      pthread_cond_broadcast(&g_gai_cond);
+      pthread_mutex_unlock(&g_gai_lock);
+    }
 }
 
 /****************************************************************************
@@ -137,7 +154,11 @@ static void gai_notify(FAR const struct sigevent *sevp, pid_t pid)
           {
             sevp->sigev_notify_function(sevp->sigev_value);
           }
+        break;
 #endif
+
+      default:
+        break;
     }
 }
 
@@ -219,11 +240,17 @@ static FAR void *gai_worker(FAR void *arg)
  *
  ****************************************************************************/
 
-static void gai_cb_init(FAR struct gaicb *req)
+static int gai_cb_init(FAR struct gaicb *req)
 {
   pthread_mutexattr_t attr;
+  int ret;
 
-  pthread_mutexattr_init(&attr);
+  ret = pthread_mutexattr_init(&attr);
+  if (ret != 0)
+    {
+      return ret;
+    }
+
   pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_NONE);
   pthread_mutexattr_setrobust(&attr, PTHREAD_MUTEX_STALLED);
 
@@ -231,10 +258,21 @@ static void gai_cb_init(FAR struct gaicb *req)
   req->ar_return = EAI_INPROGRESS;
   req->ar_worker = 0;
 
-  pthread_mutex_init(&req->ar_lock, &attr);
-  pthread_cond_init(&req->ar_cond, NULL);
-
+  ret = pthread_mutex_init(&req->ar_lock, &attr);
   pthread_mutexattr_destroy(&attr);
+  if (ret != 0)
+    {
+      return ret;
+    }
+
+  ret = pthread_cond_init(&req->ar_cond, NULL);
+  if (ret != 0)
+    {
+      pthread_mutex_destroy(&req->ar_lock);
+      return ret;
+    }
+
+  return 0;
 }
 
 /****************************************************************************
@@ -263,15 +301,22 @@ int getaddrinfo_a(int mode, FAR struct gaicb *list[], int n,
   FAR struct gaicb *req;
   pthread_attr_t attr;
   pthread_t tid;
+  int nvalid = 0;
   int ret;
   int i;
 
-  if (list == NULL || n <= 0)
+  if (list == NULL || n < 0 || (mode != GAI_WAIT && mode != GAI_NOWAIT))
     {
       return EAI_SYSTEM;
     }
 
-  if (mode != GAI_WAIT && mode != GAI_NOWAIT)
+  if (sevp != NULL &&
+      sevp->sigev_notify != SIGEV_NONE &&
+      sevp->sigev_notify != SIGEV_SIGNAL
+#ifdef CONFIG_SIG_EVTHREAD
+      && sevp->sigev_notify != SIGEV_THREAD
+#endif
+     )
     {
       return EAI_SYSTEM;
     }
@@ -283,7 +328,14 @@ int getaddrinfo_a(int mode, FAR struct gaicb *list[], int n,
       req = list[i];
       if (req != NULL)
         {
-          gai_cb_init(req);
+          ret = gai_cb_init(req);
+          if (ret != 0)
+            {
+              ret = EAI_SYSTEM;
+              goto err;
+            }
+
+          nvalid++;
           if (mode == GAI_WAIT)
             {
               req->ar_return = getaddrinfo(req->ar_name,
@@ -294,8 +346,13 @@ int getaddrinfo_a(int mode, FAR struct gaicb *list[], int n,
         }
     }
 
-  if (mode == GAI_WAIT)
+  if (mode == GAI_WAIT || nvalid == 0)
     {
+      if (mode == GAI_NOWAIT && sevp != NULL)
+        {
+          gai_notify(sevp, getpid());
+        }
+
       return 0;
     }
 
@@ -391,14 +448,29 @@ int gai_suspend(FAR const struct gaicb * const list[], int n,
   int ret = 0;
   int rc;
 
-  if (list == NULL || n <= 0)
+  if (list == NULL || n < 0)
     {
       return EAI_SYSTEM;
     }
 
+  if (n == 0)
+    {
+      return EAI_ALLDONE;
+    }
+
   if (timeout != NULL)
     {
-      clock_gettime(CLOCK_REALTIME, &timeout_abs);
+      if (timeout->tv_sec < 0 || timeout->tv_nsec < 0 ||
+          timeout->tv_nsec >= NSEC_PER_SEC)
+        {
+          return EAI_SYSTEM;
+        }
+
+      if (clock_gettime(CLOCK_REALTIME, &timeout_abs) < 0)
+        {
+          return EAI_SYSTEM;
+        }
+
       timeout_abs.tv_sec  += timeout->tv_sec;
       timeout_abs.tv_nsec += timeout->tv_nsec;
       if (timeout_abs.tv_nsec >= NSEC_PER_SEC)
@@ -422,26 +494,33 @@ int gai_suspend(FAR const struct gaicb * const list[], int n,
     {
       ret = EAI_ALLDONE;
     }
-
-  while (pending > 0 && gai_inprogress(list, n) >= pending)
+  else if (timeout != NULL && timeout->tv_sec == 0 && timeout->tv_nsec == 0)
     {
-      rc = timeout != NULL
-          ? pthread_cond_timedwait(&g_gai_cond, &g_gai_lock, &timeout_abs)
-          : pthread_cond_wait(&g_gai_cond, &g_gai_lock);
-      if (rc == ETIMEDOUT)
+      ret = EAI_AGAIN;
+    }
+  else
+    {
+      while (gai_inprogress(list, n) >= pending)
         {
-          ret = EAI_AGAIN;
-          break;
-        }
-      else if (rc == EINTR)
-        {
-          ret = EAI_INTR;
-          break;
-        }
-      else if (rc != 0)
-        {
-          ret = EAI_SYSTEM;
-          break;
+          rc = timeout != NULL
+              ? pthread_cond_timedwait(&g_gai_cond, &g_gai_lock,
+                                       &timeout_abs)
+              : pthread_cond_wait(&g_gai_cond, &g_gai_lock);
+          if (rc == ETIMEDOUT)
+            {
+              ret = EAI_AGAIN;
+              break;
+            }
+          else if (rc == EINTR)
+            {
+              ret = EAI_INTR;
+              break;
+            }
+          else if (rc != 0)
+            {
+              ret = EAI_SYSTEM;
+              break;
+            }
         }
     }
 
@@ -501,13 +580,17 @@ int gai_cancel(FAR struct gaicb *req)
   pthread_mutex_lock(&req->ar_lock);
   if (req->ar_return == EAI_INPROGRESS)
     {
-      pthread_cancel(req->ar_worker);
+      if (req->ar_worker != 0)
+        {
+          pthread_cancel(req->ar_worker);
+        }
+
       while (req->ar_return == EAI_INPROGRESS)
         {
           pthread_cond_wait(&req->ar_cond, &req->ar_lock);
         }
 
-      ret = EAI_CANCELED;
+      ret = req->ar_return == EAI_CANCELED ? EAI_CANCELED : EAI_ALLDONE;
     }
 
   pthread_mutex_unlock(&req->ar_lock);
