@@ -102,14 +102,11 @@ static int inet_ipv4_pton(FAR const char *src, FAR void *dest)
   int value;
   int ndots;
   uint8_t ch;
-  char numstr[4];
-  uint8_t *ip;
+  uint8_t ip[4];
 
-  memset(dest, 0, sizeof(struct in_addr));
-
-  ip        = (FAR uint8_t *)dest;
   srcoffset = 0;
   numoffset = 0;
+  value     = 0;
   ndots     = 0;
 
   for (; ; )
@@ -118,29 +115,18 @@ static int inet_ipv4_pton(FAR const char *src, FAR void *dest)
 
       if (ch == '.' || ch == '\0')
         {
-          if (ch == '.' && ndots >= 4)
-            {
-              /* Too many dots */
-
-              break;
-            }
-
           if (numoffset < 1)
             {
               /* Empty numeric string */
 
-              break;
+              return 0;
             }
 
-          numstr[numoffset] = '\0';
-          numoffset = 0;
-
-          value = atoi(numstr);
-          if (value < 0 || value > 255)
+          if (ch == '.' && ndots >= 3)
             {
-              /* Out of range value */
+              /* Too many dots */
 
-              break;
+              return 0;
             }
 
           ip[ndots] = (uint8_t)value;
@@ -151,37 +137,45 @@ static int inet_ipv4_pton(FAR const char *src, FAR void *dest)
                 {
                   /* Not enough dots */
 
-                  break;
+                  return 0;
                 }
 
               /* Return 1 if the conversion succeeds */
 
+              memcpy(dest, ip, sizeof(ip));
               return 1;
             }
 
           ndots++;
+          numoffset = 0;
+          value = 0;
         }
       else if (ch >= '0' && ch <= '9')
         {
-          numstr[numoffset++] = ch;
-          if (numoffset >= 4)
+          if (numoffset == 1 && value == 0)
             {
-              /* Number is too long */
+              /* Leading zeros are not permitted in dotted-decimal octets */
 
-              break;
+              return 0;
             }
+
+          value = value * 10 + (ch - '0');
+          if (value > 255)
+            {
+              /* Out of range value */
+
+              return 0;
+            }
+
+          numoffset++;
         }
       else
         {
           /* Illegal character */
 
-          break;
+          return 0;
         }
     }
-
-  /* Return zero if there is any problem parsing the input */
-
-  return 0;
 }
 #endif
 
@@ -208,15 +202,13 @@ static int inet_ipv4_pton(FAR const char *src, FAR void *dest)
 static int inet_ipv6_pton(FAR const char *src, FAR void *dest)
 {
   FAR const char *field;
-  FAR uint8_t *addr = dest;
+  uint8_t out[sizeof(struct in6_addr)];
   uint8_t ip[sizeof(struct in6_addr)];
   unsigned int value;
   size_t nbytes;
   int ndigits;
   int gap;
   uint8_t ch;
-
-  memset(dest, 0, sizeof(struct in6_addr));
 
   /* The address can start with "::", but not with one ':' */
 
@@ -330,8 +322,10 @@ static int inet_ipv6_pton(FAR const char *src, FAR void *dest)
 
   /* The fields after "::" go to the end of the address */
 
-  memcpy(addr, ip, gap);
-  memcpy(&addr[sizeof(ip) - (nbytes - gap)], &ip[gap], nbytes - gap);
+  memset(out, 0, sizeof(out));
+  memcpy(out, ip, gap);
+  memcpy(&out[sizeof(out) - (nbytes - gap)], &ip[gap], nbytes - gap);
+  memcpy(dest, out, sizeof(out));
   return 1;
 }
 #endif
@@ -401,12 +395,22 @@ int inet_pton(int af, FAR const char *src, FAR void *dest)
 #if defined(CONFIG_NET_IPv4) || defined(CONFIG_LIBC_IPv4_ADDRCONV)
       case AF_INET:
         DEBUGASSERT(src != NULL && dest != NULL);
+        if (src == NULL || dest == NULL)
+          {
+            return 0;
+          }
+
         return inet_ipv4_pton(src, dest);
 #endif
 
 #if defined(CONFIG_NET_IPv6) || defined(CONFIG_LIBC_IPv6_ADDRCONV)
       case AF_INET6:
         DEBUGASSERT(src != NULL && dest != NULL);
+        if (src == NULL || dest == NULL)
+          {
+            return 0;
+          }
+
         return inet_ipv6_pton(src, dest);
 #endif
 

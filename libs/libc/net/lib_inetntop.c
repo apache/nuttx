@@ -100,37 +100,17 @@ static int inet_ipv4_ntop(FAR const void *src, FAR char *dest,
                           socklen_t size)
 {
   FAR const uint8_t *ptr = src;
-  size_t len;
+  char str[INET_ADDRSTRLEN];
+  int len;
 
-  /* Data is in network order.  However, indexed access is the same in both
-   * big and little endian cases:
-   *
-   * Big Endian:
-   *                  +---+---+---+---+
-   *   Network Order: | 0 | 1 | 2 | 3 |  n=Network byte order
-   *                  |192|168| 1 | 2 |  Example
-   *                  +---+---+---+---+
-   *   Host Index:    | 0 | 1 | 2 | 3 |  n=Host Index
-   *                  |192|168| 1 | 2 |  Example
-   *                  +---+---+---+---+
-   *
-   * Little Endian:
-   *
-   *                +---+---+---+---+
-   * Network Order: | 0 | 1 | 2 | 3 |  n=Network byte order
-   *                |192|168| 1 | 2 |  Example
-   *                +---+---+---+---+
-   * Host Index:    | 3 | 2 | 1 | 0 |  n=Host Index
-   *                | 2 | 1 |168|192|  Example
-   *                +---+---+---+---+
-   */
-
-  len = snprintf(dest, size, "%u.%u.%u.%u", ptr[0], ptr[1], ptr[2], ptr[3]);
-  if (len >= size)
+  len = snprintf(str, sizeof(str), "%u.%u.%u.%u",
+                 ptr[0], ptr[1], ptr[2], ptr[3]);
+  if (len < 0 || (socklen_t)len >= size)
     {
       return -ENOSPC;
     }
 
+  memcpy(dest, str, len + 1);
   return OK;
 }
 #endif
@@ -167,7 +147,7 @@ static int inet_ipv4_ntop(FAR const void *src, FAR char *dest,
 static int inet_ipv6_ntop(FAR const void *src, FAR char *dest,
                           socklen_t size)
 {
-  FAR const struct in6_addr *in6_addr = src;
+  FAR const uint8_t *bytes = src;
   char str[INET6_ADDRSTRLEN];
   uint16_t warray[8];
   int maxentry = -1;
@@ -181,7 +161,7 @@ static int inet_ipv6_ntop(FAR const void *src, FAR char *dest,
 
   for (i = 0; i < 8; i++)
     {
-      warray[i] = NTOHS(in6_addr->s6_addr16[i]);
+      warray[i] = ((uint16_t)bytes[2 * i] << 8) | bytes[2 * i + 1];
       if (warray[i] != 0)
         {
           entry = -1;
@@ -235,8 +215,7 @@ static int inet_ipv6_ntop(FAR const void *src, FAR char *dest,
           (maxcount == 6 || (maxcount == 5 && warray[5] == 0xffff)))
         {
           len += snprintf(&str[len], sizeof(str) - len, "%u.%u.%u.%u",
-                          in6_addr->s6_addr[12], in6_addr->s6_addr[13],
-                          in6_addr->s6_addr[14], in6_addr->s6_addr[15]);
+                          bytes[12], bytes[13], bytes[14], bytes[15]);
           break;
         }
 
@@ -300,6 +279,12 @@ FAR const char *inet_ntop(int af, FAR const void *src, FAR char *dest,
 #if defined(CONFIG_NET_IPv4) || defined(CONFIG_LIBC_IPv4_ADDRCONV)
       case AF_INET:
         DEBUGASSERT(src != NULL && dest != NULL);
+        if (src == NULL || dest == NULL)
+          {
+            set_errno(EINVAL);
+            return NULL;
+          }
+
         ret = inet_ipv4_ntop(src, dest, size);
         break;
 #endif
@@ -307,6 +292,12 @@ FAR const char *inet_ntop(int af, FAR const void *src, FAR char *dest,
 #if defined(CONFIG_NET_IPv6) || defined(CONFIG_LIBC_IPv6_ADDRCONV)
       case AF_INET6:
         DEBUGASSERT(src != NULL && dest != NULL);
+        if (src == NULL || dest == NULL)
+          {
+            set_errno(EINVAL);
+            return NULL;
+          }
+
         ret = inet_ipv6_ntop(src, dest, size);
         break;
 #endif
@@ -321,7 +312,11 @@ FAR const char *inet_ntop(int af, FAR const void *src, FAR char *dest,
   if (ret < 0)
     {
       set_errno(-ret);
-      memset(dest, 0, size);
+      if (size > 0)
+        {
+          memset(dest, 0, size);
+        }
+
       return NULL;
     }
 
