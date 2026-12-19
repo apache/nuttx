@@ -26,15 +26,30 @@
 
 #include <nuttx/config.h>
 
+#include <sys/stat.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <errno.h>
 
 #include "libc.h"
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Private Functions
  ****************************************************************************/
+
+static bool tempnam_isdir(FAR const char *path)
+{
+  struct stat buf;
+
+  if (path == NULL || path[0] == '\0')
+    {
+      return false;
+    }
+
+  return stat(path, &buf) == 0 && S_ISDIR(buf.st_mode);
+}
 
 /****************************************************************************
  * Public Functions
@@ -74,11 +89,55 @@
 
 FAR char *tempnam(FAR const char *dir, FAR const char *pfx)
 {
+  FAR const char *tmpdir = NULL;
   FAR char *template;
   FAR char *path;
+  size_t dlen;
   int ret;
 
-  ret = asprintf(&template, "%s/%s-XXXXXX", dir, pfx);
+#ifndef CONFIG_DISABLE_ENVIRON
+  tmpdir = getenv("TMPDIR");
+  if (!tempnam_isdir(tmpdir))
+    {
+      tmpdir = NULL;
+    }
+#endif
+
+  if (tmpdir == NULL)
+    {
+      if (tempnam_isdir(dir))
+        {
+          tmpdir = dir;
+        }
+      else if (tempnam_isdir(P_tmpdir))
+        {
+          tmpdir = P_tmpdir;
+        }
+      else if (dir != NULL && dir[0] != '\0')
+        {
+          tmpdir = dir;
+        }
+      else
+        {
+          tmpdir = P_tmpdir;
+        }
+    }
+
+  dlen = strlen(tmpdir);
+  while (dlen > 1 && tmpdir[dlen - 1] == '/')
+    {
+      dlen--;
+    }
+
+  if (pfx == NULL || pfx[0] == '\0')
+    {
+      ret = asprintf(&template, "%.*s/XXXXXX", (int)dlen, tmpdir);
+    }
+  else
+    {
+      ret = asprintf(&template, "%.*s/%.5sXXXXXX", (int)dlen, tmpdir, pfx);
+    }
+
   if (ret > 0)
     {
       path = mktemp(template);
