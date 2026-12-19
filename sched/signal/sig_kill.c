@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/sched.h>
 
 #include <sys/types.h>
 #include <sched.h>
@@ -155,6 +156,7 @@ int nxsig_kill_target(pid_t pid)
   int ret = -ESRCH;
   int tflags;
 #ifdef CONFIG_SCHED_CHILD_STATUS
+  FAR struct tcb_s *ptcb;
   int ndx;
 #endif
 
@@ -182,10 +184,10 @@ int nxsig_kill_target(pid_t pid)
 
   for (ndx = 0; ndx < g_npidhash && ret < 0; ndx++)
     {
-      tcb = g_pidhash[ndx];
-      if (tcb != NULL && tcb->group != NULL &&
-          tcb->pid == tcb->group->tg_pid &&
-          group_find_child(tcb->group, pid) != NULL)
+      ptcb = g_pidhash[ndx];
+      if (ptcb != NULL && ptcb->group != NULL &&
+          ptcb->pid == ptcb->group->tg_pid &&
+          group_find_child(ptcb->group, pid) != NULL)
         {
           ret = 0;
         }
@@ -193,6 +195,7 @@ int nxsig_kill_target(pid_t pid)
 #endif
 
   leave_critical_section(flags);
+  nxsched_put_tcb(tcb);
   return ret;
 }
 

@@ -37,6 +37,7 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/pthread.h>
+#include <nuttx/sched.h>
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
@@ -76,8 +77,6 @@ void nx_pthread_exit(FAR void *exit_value)
   DEBUGASSERT(tcb != NULL);
 
   nxtask_kcancel_exit(tcb);
-  atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
-
   /* Block any signal actions that would awaken us while were
    * are performing the JOIN handshake.
    */
@@ -97,6 +96,17 @@ void nx_pthread_exit(FAR void *exit_value)
        */
 
       _exit(EXIT_FAILURE);
+    }
+
+  if ((atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING) &
+       TCB_FLAG_EXIT_PROCESSING) != 0)
+    {
+      /* If the TCB is already in the exiting state, we
+       * should allow the killing task to execute normally first.
+       * We stop the execution here.
+       */
+
+      nxsched_park_task();
     }
 
   /* Make sure that we are in a critical section with local interrupts.
@@ -119,5 +129,10 @@ void nx_pthread_exit(FAR void *exit_value)
 
   nxtask_exithook(tcb, status);
 
+  /* In nxtask_exithook, nxmutex_lock is used, and nxmutex_lock depends
+   * on nxsched_get_tcb. Therefore, release the PID after the hook.
+   */
+
+  nxsched_releasepid(tcb->pid);
   up_exit(EXIT_SUCCESS);
 }

@@ -38,6 +38,8 @@
 #include <fcntl.h>
 #include <assert.h>
 #include <errno.h>
+
+#include "sched/sched.h"
 #include <nuttx/debug.h>
 #include <malloc.h>
 #include <execinfo.h>
@@ -1506,6 +1508,7 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
       if (tcb == NULL || tcb->group == NULL)
         {
           leave_critical_section(flags);
+          nxsched_put_tcb(tcb);
           break;
         }
 
@@ -1518,6 +1521,7 @@ static ssize_t proc_groupfd(FAR struct proc_file_s *procfile, int count,
 #endif
 
       leave_critical_section(flags);
+      nxsched_put_tcb(tcb);
       if (ret < 0)
         {
           continue;
@@ -1738,7 +1742,6 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
 {
   FAR struct proc_file_s *procfile;
   FAR const struct proc_node_s *node;
-  FAR struct tcb_s *tcb;
   FAR char *ptr;
   unsigned long tmp;
   pid_t pid;
@@ -1785,8 +1788,7 @@ static int proc_open(FAR struct file *filep, FAR const char *relpath,
 
   pid = (pid_t)tmp;
 
-  tcb = nxsched_get_tcb(pid);
-  if (tcb == NULL || nxsig_kill_target(pid) < 0)
+  if (!nxsched_verify_pid(pid) || nxsig_kill_target(pid) < 0)
     {
       ferr("ERROR: PID %d is no longer valid\n", pid);
       return -ENOENT;
@@ -1945,6 +1947,8 @@ static ssize_t proc_read(FAR struct file *filep, FAR char *buffer,
 
   leave_critical_section(flags);
 
+  nxsched_put_tcb(tcb);
+
   /* A pipe holds its d_bflock when it posts a semaphore, and the post
    * enters the critical section.  So the file methods of the group file
    * descriptors run after the critical section, or two CPUs can wait for
@@ -2007,6 +2011,8 @@ static ssize_t proc_write(FAR struct file *filep, FAR const char *buffer,
         break;
     }
 
+  nxsched_put_tcb(tcb);
+
   return ret;
 }
 
@@ -2023,7 +2029,6 @@ static int proc_opendir(FAR const char *relpath,
 {
   FAR struct proc_dir_s *procdir;
   FAR const struct proc_node_s *node;
-  FAR struct tcb_s *tcb;
   unsigned long tmp;
   FAR char *ptr;
   pid_t pid;
@@ -2074,8 +2079,7 @@ static int proc_opendir(FAR const char *relpath,
 
   pid = (pid_t)tmp;
 
-  tcb = nxsched_get_tcb(pid);
-  if (tcb == NULL || nxsig_kill_target(pid) < 0)
+  if (!nxsched_verify_pid(pid) || nxsig_kill_target(pid) < 0)
     {
       ferr("ERROR: PID %d is not valid\n", pid);
       return -ENOENT;
@@ -2212,7 +2216,6 @@ static int proc_readdir(FAR struct fs_dirent_s *dir,
 {
   FAR struct proc_dir_s *procdir;
   FAR const struct proc_node_s *node = NULL;
-  FAR struct tcb_s *tcb;
   unsigned int index;
   pid_t pid;
   int ret;
@@ -2245,9 +2248,7 @@ static int proc_readdir(FAR struct fs_dirent_s *dir,
       /* Verify that the pid still refers to an active task/thread */
 
       pid = procdir->pid;
-
-      tcb = nxsched_get_tcb(pid);
-      if (tcb == NULL)
+      if (!nxsched_verify_pid(pid))
         {
           ferr("ERROR: PID %d is no longer valid\n", pid);
           return -ENOENT;
@@ -2369,6 +2370,7 @@ static int proc_stat(const char *relpath, struct stat *buf)
   if (tcb == NULL || nxsig_kill_target(pid) < 0)
     {
       ferr("ERROR: PID %d is no longer valid\n", pid);
+      nxsched_put_tcb(tcb);
       return -ENOENT;
     }
 
@@ -2387,6 +2389,8 @@ static int proc_stat(const char *relpath, struct stat *buf)
       buf->st_gid = tcb->group->tg_egid;
     }
 #endif
+
+  nxsched_put_tcb(tcb);
 
   if (*ptr == '\0' || strcmp(ptr, "/") == 0)
     {

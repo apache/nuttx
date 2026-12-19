@@ -868,6 +868,7 @@ uint64_t *arm64_fatal_handler(uint64_t *regs)
                      ptcb != NULL ? get_task_name(ptcb) : "<gone>",
                      tcb->pid, get_task_name(tcb));
               _alert("Reason: %s - %s\n", reason, desc);
+              nxsched_put_tcb(ptcb);
             }
 
           if (resume)

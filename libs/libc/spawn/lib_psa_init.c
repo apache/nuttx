@@ -56,8 +56,12 @@
 
 int posix_spawnattr_init(posix_spawnattr_t *attr)
 {
+#ifdef CONFIG_SCHED_SPORADIC
   struct sched_param param;
+#endif
+#if CONFIG_RR_INTERVAL > 0 || defined(CONFIG_SCHED_SPORADIC)
   int ret;
+#endif
 
   DEBUGASSERT(attr);
 
@@ -69,11 +73,13 @@ int posix_spawnattr_init(posix_spawnattr_t *attr)
 
   /* Set the default priority to the same priority as this task */
 
+#ifdef CONFIG_SCHED_SPORADIC
   ret = _SCHED_GETPARAM(0, &param);
   if (ret < 0)
     {
       return _SCHED_ERRNO(ret);
     }
+#endif
 
   /* attr->priority left at 0: callers that do not set a priority will have
    * it filled in from the loaded binary (binp->priority) by the binary

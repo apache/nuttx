@@ -55,6 +55,7 @@
 bool nxsched_may_control(pid_t pid)
 {
   FAR struct tcb_s *tcb;
+  bool may_control;
 
   if (pid == 0 || nxsched_capable(PR_CAP_ADMIN))
     {
@@ -62,5 +63,8 @@ bool nxsched_may_control(pid_t pid)
     }
 
   tcb = nxsched_get_tcb(pid);
-  return tcb == NULL || tcb->group == nxsched_self()->group;
+  may_control = tcb == NULL || tcb->group == nxsched_self()->group;
+
+  nxsched_put_tcb(tcb);
+  return may_control;
 }
