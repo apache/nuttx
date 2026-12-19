@@ -31,6 +31,7 @@
 #include <mqueue.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/irq.h>
 #include <nuttx/mqueue.h>
 
 /****************************************************************************
@@ -66,16 +67,33 @@
 int file_mq_setattr(FAR struct file *mq, FAR const struct mq_attr *mq_stat,
                     FAR struct mq_attr *oldstat)
 {
+  FAR struct mqueue_inode_s *msgq;
+  FAR struct inode *inode;
+  irqstate_t flags;
+
   if (!mq || !mq_stat)
     {
       return -EINVAL;
     }
 
+  inode = mq->f_inode;
+  if (inode == NULL || !INODE_IS_MQUEUE(inode) || inode->i_private == NULL)
+    {
+      return -EBADF;
+    }
+
+  msgq = inode->i_private;
+
+  flags = enter_critical_section();
+
   /* Return the attributes if so requested */
 
-  if (oldstat)
+  if (oldstat != NULL)
     {
-      file_mq_getattr(mq, oldstat);
+      oldstat->mq_maxmsg  = msgq->maxmsgs;
+      oldstat->mq_msgsize = msgq->maxmsgsize;
+      oldstat->mq_flags   = mq->f_oflags;
+      oldstat->mq_curmsgs = msgq->nmsgs;
     }
 
   /* Set the new value of the O_NONBLOCK flag. */
@@ -83,6 +101,7 @@ int file_mq_setattr(FAR struct file *mq, FAR const struct mq_attr *mq_stat,
   mq->f_oflags = ((mq_stat->mq_flags & O_NONBLOCK) |
                  (mq->f_oflags & (~O_NONBLOCK)));
 
+  leave_critical_section(flags);
   return 0;
 }
 
