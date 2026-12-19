@@ -344,9 +344,9 @@ static int tc74_get_info(FAR struct sensor_lowerhalf_s *lower,
                          FAR struct sensor_device_info_s *info)
 {
   info->version                   = 0;
-  info->power                     = 0.2f;    /* 200 uA operating current */
-  info->max_range                 = 125.0f;  /* Specified -40C to +125C */
-  info->resolution                = 1.0f;    /* 8-bit signed, 1C step */
+  info->power                     = sensor_data_ftof(0.2f);   /* 200 uA */
+  info->max_range                 = sensor_data_ftof(125.0f); /* +125C */
+  info->resolution                = sensor_data_ftof(1.0f);   /* 1C step */
   info->min_delay                 = 0;
   info->max_delay                 = 0;
   info->fifo_reserved_event_count = 0;
