@@ -59,7 +59,9 @@ USART      Yes     USART0, asynchronous mode (console)
 EUSART     No
 I2C        No
 SPI        No
-TIMER      No      The system tick is the SysTick
+TIMER      Yes     PWM on TIMER0-4, up to 3 channels each; no capture, no
+                   dead-time insertion. Timer device counting
+                   microseconds. The system tick is the SysTick
 LETIMER    No
 SYSRTC     No
 IADC       No

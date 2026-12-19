@@ -62,6 +62,7 @@ Pin Mapping
 =======  ==========  ==================================
 Pin      Signal      Notes
 =======  ==========  ==================================
+PA0      TIMER0_CC0  PWM channel 1 (mikroBUS PWM)
 PA1      SWCLK       Debugger
 PA2      SWDIO       Debugger
 PA3      SWO         Debugger
@@ -123,6 +124,49 @@ ostest
 ------
 
 ``nsh`` with :doc:`ostest </applications/testing/ostest/index>`.
+
+pwm
+---
+
+``nsh`` with TIMER0 as ``/dev/pwm0`` (``CONFIG_EFR32_TIMER0_PWM``) and the
+``pwm`` example (``CONFIG_EXAMPLES_PWM``). Channel 1 is TIMER0 CC0 on PA0,
+the PWM pin of the mikroBUS socket (breakout pad BREAKOUT_LEFT10). The
+TIMER counts the 78 MHz EM01GRPACLK, so a period is a whole number of
+12.8 ns clocks: 1 kHz has about 16 bits of duty resolution and 100 kHz
+about 9.6 bits. 0 % and 100 % give a constant low and high level. The
+counter stops, and the output holds its level, while a debugger halts the
+core. The other TIMERs are enabled with ``CONFIG_EFR32_TIMER1_PWM``,
+``CONFIG_EFR32_TIMER2_PWM``, ``CONFIG_EFR32_TIMER3_PWM`` or
+``CONFIG_EFR32_TIMER4_PWM`` and a ``GPIO_TIMERn_CCc`` pin in ``board.h``.
+
+.. code:: console
+
+   nsh> pwm -f 1000 -d 25 -t 5
+
+The example outputs 1 kHz at 25 % duty on PA0 for 5 seconds, then stops.
+A stopped output is driven at its idle level (low, or high with
+``PWM_DCPOL_HIGH``) while ``/dev/pwm0`` is open; when the last user closes it,
+the pin is disabled and floats.
+
+timer
+-----
+
+``nsh`` with TIMER1 as ``/dev/timer0`` (``CONFIG_EFR32_TIMER1_TIMER``) and
+the ``timer`` example (``CONFIG_EXAMPLES_TIMER``). The TIMER counts
+microseconds (78 MHz EM01GRPACLK divided by 78). TIMER0 and TIMER1 are
+32-bit, with intervals up to UINT32_MAX us (about 71.6 minutes); TIMER2-4
+are 16-bit, up to 65536 us. A new interval set while the timer runs starts
+after the current one. ``CONFIG_EFR32_TIMER0_TIMER``,
+``CONFIG_EFR32_TIMER2_TIMER``, ``CONFIG_EFR32_TIMER3_TIMER`` and
+``CONFIG_EFR32_TIMER4_TIMER`` enable the other TIMERs, which the board does
+not register; a TIMER is either a PWM or a timer device.
+
+.. code:: console
+
+   nsh> timer
+
+The example starts a 1 second periodic timer, prints its status (time left
+and number of expiry signals) 20 times, 100 ms apart, and stops it.
 
 watchdog
 --------
