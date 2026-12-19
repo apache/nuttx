@@ -27,7 +27,9 @@
 #include <nuttx/config.h>
 
 #include <sys/param.h>
+#include <string.h>
 
+#include <nuttx/init.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netpoll.h>
 #include <nuttx/spinlock.h>
@@ -40,25 +42,27 @@
 
 #define SYSLOG_NETDEV_WORK_DELAY MSEC2TICK(CONFIG_SYSLOG_NETDEV_WORK_DELAY)
 
+/* The number of full packets that can wait for the work.  Output that
+ * does not fit in them is dropped.
+ */
+
+#define SYSLOG_NETDEV_NTXQ       2
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
 
 struct syslog_netdev_s
 {
-  spinlock_t       lock;    /* Lock */
-  FAR netpkt_t    *pkt;     /* Allocated net packet */
+  spinlock_t       lock;    /* Protects pkt, next, txq and ntxq */
+  FAR netpkt_t    *pkt;     /* Packet being filled */
   size_t           next;    /* The next index (where data is added) */
-  struct work_s    work;    /* Used for deferred callback work */
+  size_t           ntxq;    /* Number of full packets in txq */
+  FAR netpkt_t    *txq[SYSLOG_NETDEV_NTXQ];
+  struct work_s    work;    /* Used for deferred send */
   struct netpoll_s np;      /* Netpoll */
+  bool             bound;   /* Netpoll is bound to a device */
 };
-
-/****************************************************************************
- * Private Functions Prototypes
- ****************************************************************************/
-
-static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv);
-static void syslog_netdev_work(FAR void *arg);
 
 /****************************************************************************
  * Private Data
@@ -70,72 +74,156 @@ static struct syslog_netdev_s g_syslog_netdev =
 };
 
 /****************************************************************************
- * Private Types
+ * Private Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: syslog_netdev_transfer
+ * Name: syslog_netdev_newpkt
+ *
+ * Description:
+ *   Put the full packet in the send queue and start a new packet.  The
+ *   caller holds priv->lock.  This does not call the driver, so it can run
+ *   in any context.
+ *
+ * Returned Value:
+ *   true if there is a new packet, false if the queue is full or no
+ *   packet can be allocated.
+ *
  ****************************************************************************/
 
-static bool syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
+static bool syslog_netdev_newpkt(FAR struct syslog_netdev_s *priv)
 {
-  FAR struct net_driver_s *dev = &priv->np.lower->netdev;
-  irqstate_t flags;
-  int        ret;
+  FAR netpkt_t *pkt;
 
-  flags = spin_lock_irqsave(&priv->lock);
-
-  /* Len can be zero if flush with no data in buffer */
-
-  if (priv->next == 0)
+  if (priv->pkt != NULL && priv->ntxq >= SYSLOG_NETDEV_NTXQ)
     {
-      spin_unlock_irqrestore(&priv->lock, flags);
-      return true;
-    }
-
-  /* netpoll_udp_pkt_send() requires the caller to hold netdev_lock(),
-   * the same lock the upper half holds when it calls transmit().
-   */
-
-  spin_unlock_irqrestore(&priv->lock, flags);
-  netdev_lock(dev);
-
-  flags = spin_lock_irqsave(&priv->lock);
-
-  /* Send IOB */
-
-  ret = netpoll_udp_pkt_send(&priv->np, priv->pkt);
-  if (ret < 0)
-    {
-      spin_unlock_irqrestore(&priv->lock, flags);
-      netdev_unlock(dev);
       return false;
     }
 
-  /* Get IOB - blocking */
+  pkt = netpkt_alloc(priv->np.lower, NETPKT_TX);
+  if (pkt == NULL)
+    {
+      return false;
+    }
 
-  priv->pkt = netpoll_udp_pkt_alloc(&priv->np);
+  netpkt_setdatalen(priv->np.lower, pkt, priv->np.hdrlen);
+
+  if (priv->pkt != NULL)
+    {
+      priv->txq[priv->ntxq++] = priv->pkt;
+    }
+
+  priv->pkt  = pkt;
   priv->next = 0;
-
-  spin_unlock_irqrestore(&priv->lock, flags);
-  netdev_unlock(dev);
-
   return true;
 }
 
 /****************************************************************************
+ * Name: syslog_netdev_refill
+ *
+ * Description:
+ *   Allocate a packet for syslog_netdev_write() if there is none.  The
+ *   allocation can call the driver's txpoll(), so the caller holds
+ *   netdev_lock().
+ *
+ ****************************************************************************/
+
+static void syslog_netdev_refill(FAR struct syslog_netdev_s *priv)
+{
+  FAR netpkt_t *pkt;
+  irqstate_t    flags;
+
+  if (priv->pkt != NULL)
+    {
+      return;
+    }
+
+  pkt = netpoll_udp_pkt_alloc(&priv->np);
+  if (pkt == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&priv->lock);
+  if (priv->pkt == NULL)
+    {
+      priv->pkt  = pkt;
+      priv->next = 0;
+      pkt        = NULL;
+    }
+
+  spin_unlock_irqrestore(&priv->lock, flags);
+
+  if (pkt != NULL)
+    {
+      netpkt_free(priv->np.lower, pkt, NETPKT_TX);
+    }
+}
+
+/****************************************************************************
+ * Name: syslog_netdev_transfer
+ *
+ * Description:
+ *   Send the queued packets and the packet being filled, then allocate a
+ *   new packet.  A packet that the driver refuses, for example because
+ *   the interface is down, is freed.  The caller holds netdev_lock(), as
+ *   netpoll_udp_pkt_send() requires, except on the panic path.
+ *
+ ****************************************************************************/
+
+static void syslog_netdev_transfer(FAR struct syslog_netdev_s *priv)
+{
+  FAR netpkt_t *pkts[SYSLOG_NETDEV_NTXQ + 1];
+  irqstate_t    flags;
+  size_t        npkts;
+  size_t        i;
+
+  /* Detach the packets, so they are sent without priv->lock */
+
+  flags = spin_lock_irqsave(&priv->lock);
+
+  npkts = priv->ntxq;
+  memcpy(pkts, priv->txq, npkts * sizeof(pkts[0]));
+  priv->ntxq = 0;
+
+  if (priv->pkt != NULL && priv->next > 0)
+    {
+      pkts[npkts++] = priv->pkt;
+      priv->pkt     = NULL;
+      priv->next    = 0;
+    }
+
+  spin_unlock_irqrestore(&priv->lock, flags);
+
+  for (i = 0; i < npkts; i++)
+    {
+      if (netpoll_udp_pkt_send(&priv->np, pkts[i]) < 0)
+        {
+          netpkt_free(priv->np.lower, pkts[i], NETPKT_TX);
+        }
+    }
+
+  syslog_netdev_refill(priv);
+}
+
+/****************************************************************************
  * Name: syslog_netdev_work
+ *
+ * Description:
+ *   Send the buffered output.  The driver's transmit() is called with
+ *   netdev_lock() held, the same lock the upper half holds when it calls
+ *   transmit(), so the two never run in the driver at the same time.
+ *
  ****************************************************************************/
 
 static void syslog_netdev_work(FAR void *arg)
 {
   FAR struct syslog_netdev_s *priv = arg;
+  FAR struct net_driver_s    *dev  = &priv->np.lower->netdev;
 
-  if (!syslog_netdev_transfer(priv))
-    {
-      work_queue(HPWORK, &priv->work, syslog_netdev_work, priv,
-                 SYSLOG_NETDEV_WORK_DELAY);
-    }
+  netdev_lock(dev);
+  syslog_netdev_transfer(priv);
+  netdev_unlock(dev);
 }
 
 /****************************************************************************
@@ -156,89 +244,119 @@ int syslog_netdev_putc(FAR syslog_channel_t *channel, int ch)
 
 /****************************************************************************
  * Name: syslog_netdev_flush
+ *
+ * Description:
+ *   Send the buffered output at once.  On the panic path the work does
+ *   not run anymore, so send here.
+ *
  ****************************************************************************/
 
 int syslog_netdev_flush(FAR syslog_channel_t *channel)
 {
   FAR struct syslog_netdev_s *priv = &g_syslog_netdev;
 
-  syslog_netdev_transfer(priv);
+  if (!priv->bound)
+    {
+      return OK;
+    }
+
+  if (OSINIT_IS_PANIC())
+    {
+      syslog_netdev_transfer(priv);
+    }
+  else
+    {
+      work_queue(HPWORK, &priv->work, syslog_netdev_work, priv, 0);
+    }
 
   return OK;
 }
 
 /****************************************************************************
  * Name: syslog_netdev_write
+ *
+ * Description:
+ *   Copy the data to the packet being filled.  This can be called from
+ *   any context, also with netdev_lock() held or from an interrupt
+ *   handler, so it never calls the driver: the work sends the packets.
+ *   Data longer than one packet goes in more packets.  When the send
+ *   queue is full, the rest of the data is dropped.
+ *
  ****************************************************************************/
 
 ssize_t syslog_netdev_write(FAR syslog_channel_t *channel,
                             FAR const char *buffer, size_t buflen)
 {
-  FAR struct syslog_netdev_s *priv   = &g_syslog_netdev;
-  clock_t                     delay  = SYSLOG_NETDEV_WORK_DELAY;
-  size_t                      maxlen = netpoll_get_maxlen(&priv->np);
+  FAR struct syslog_netdev_s *priv     = &g_syslog_netdev;
+  clock_t                     delay    = SYSLOG_NETDEV_WORK_DELAY;
   size_t                      nwritten = 0;
-  size_t                      space;
+  size_t                      maxlen;
   size_t                      len;
   irqstate_t                  flags;
-  bool                        sent;
 
   flags = spin_lock_irqsave(&priv->lock);
 
   /* Ignore data if device is not ready */
 
-  if (!priv->pkt || buflen <= 0)
+  if (!priv->bound || buflen == 0)
     {
       spin_unlock_irqrestore(&priv->lock, flags);
       return buflen;
     }
 
-  while (priv->pkt != NULL && nwritten < buflen)
+  maxlen = netpoll_get_maxlen(&priv->np);
+
+  while (nwritten < buflen)
     {
-      /* Data longer than one packet is sent in more packets */
-
-      len = MIN(buflen - nwritten, maxlen);
-      if (priv->next + len > maxlen)
+      if (priv->pkt == NULL || priv->next >= maxlen)
         {
-          /* Unlock before entering syslog_netdev_transfer,
-           * it is already locked internally
-           */
+          if (OSINIT_IS_PANIC())
+            {
+              /* The work does not run anymore, send at once */
 
-          spin_unlock_irqrestore(&priv->lock, flags);
-          sent = syslog_netdev_transfer(priv);
-          flags = spin_lock_irqsave(&priv->lock);
-
-          /* Drop the rest of the data if the packet can not be sent now,
-           * the work tries to send the packet again later.
-           */
-
-          if (!sent)
+              spin_unlock_irqrestore(&priv->lock, flags);
+              syslog_netdev_transfer(priv);
+              flags = spin_lock_irqsave(&priv->lock);
+            }
+          else if (!syslog_netdev_newpkt(priv))
             {
               break;
             }
 
-          continue;
+          if (priv->pkt == NULL)
+            {
+              break;
+            }
         }
 
-      /* Copy data to packet */
+      len = MIN(buflen - nwritten, maxlen - priv->next);
+      if (netpoll_pkt_copy(&priv->np, priv->pkt, buffer + nwritten, len,
+                           priv->next) < 0)
+        {
+          /* Out of IOBs: drop the data, and trim what was partly copied */
 
-      netpoll_pkt_copy(&priv->np, priv->pkt, buffer + nwritten, len,
-                       priv->next);
+          netpkt_setdatalen(priv->np.lower, priv->pkt,
+                            priv->np.hdrlen + priv->next);
+          break;
+        }
+
       priv->next += len;
       nwritten   += len;
     }
 
-  /* Start work immediately when data more then 75% */
+  /* Start work immediately when a packet is full, data was dropped, or
+   * the packet is more than 75% full.
+   */
 
-  space = maxlen - priv->next;
-  if (space < maxlen / 4)
+  if (priv->ntxq > 0 || nwritten < buflen ||
+      maxlen - priv->next < maxlen / 4)
     {
       delay = 0;
     }
 
   spin_unlock_irqrestore(&priv->lock, flags);
 
-  if (work_available(&priv->work))
+  if (!OSINIT_IS_PANIC() && (delay == 0 || work_available(&priv->work)))
     {
       work_queue(HPWORK, &priv->work, syslog_netdev_work, priv, delay);
     }
@@ -263,20 +381,17 @@ ssize_t syslog_netdev_write(FAR syslog_channel_t *channel,
 int syslog_netdev_init(FAR struct netdev_lowerhalf_s *dev)
 {
   FAR struct syslog_netdev_s *priv = &g_syslog_netdev;
+  FAR netpkt_t               *pkt;
   irqstate_t                  flags;
   int                         ret;
 
-  flags = spin_lock_irqsave(&priv->lock);
-
-  /* netdev_upper_ifup() calls netdev_drivers_init() on every ifup.
-   * Skip re-initialization to avoid leaking the old packet and
-   * losing buffered data.
+  /* Bind only once: ifup calls this again after every ifdown, and the
+   * packet with the buffered output stays valid.
    */
 
-  if (priv->pkt != NULL)
+  if (priv->bound)
     {
-      spin_unlock_irqrestore(&priv->lock, flags);
-      return OK;
+      return priv->np.lower == dev ? OK : -EBUSY;
     }
 
   /* Initialize netpoll */
@@ -288,14 +403,18 @@ int syslog_netdev_init(FAR struct netdev_lowerhalf_s *dev)
                          CONFIG_SYSLOG_NETDEV_MAC);
   if (ret < 0)
     {
-      goto errout;
+      return ret;
     }
 
   /* Allocate packet */
 
-  priv->pkt = netpoll_udp_pkt_alloc(&priv->np);
+  pkt = netpoll_udp_pkt_alloc(&priv->np);
 
-errout:
+  flags = spin_lock_irqsave(&priv->lock);
+  priv->pkt   = pkt;
+  priv->next  = 0;
+  priv->bound = true;
   spin_unlock_irqrestore(&priv->lock, flags);
-  return ret;
+
+  return OK;
 }
