@@ -85,11 +85,14 @@ int32_t uuid_compare(FAR const uuid_t *a, FAR const uuid_t *b,
 
   /* We have to compare the hard way. */
 
+  int diff;
+
   DIFF_RETURN(a, b, time_low);
   DIFF_RETURN(a, b, time_mid);
   DIFF_RETURN(a, b, time_hi_and_version);
   DIFF_RETURN(a, b, clock_seq_hi_and_reserved);
   DIFF_RETURN(a, b, clock_seq_low);
 
-  return memcmp(a->node, b->node, sizeof(a->node));
+  diff = memcmp(a->node, b->node, sizeof(a->node));
+  return diff < 0 ? -1 : (diff > 0 ? 1 : 0);
 }
