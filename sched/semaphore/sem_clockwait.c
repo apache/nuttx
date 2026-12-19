@@ -31,6 +31,7 @@
 #include <time.h>
 #include <assert.h>
 #include <errno.h>
+#include <sched.h>
 
 #include <nuttx/debug.h>
 #include <nuttx/irq.h>
@@ -150,3 +151,68 @@ int nxsem_clockwait(FAR sem_t *sem, clockid_t clockid,
   return ret;
 }
 
+/****************************************************************************
+ * Name: nxsem_cond_wait
+ *
+ * Description:
+ *   Atomically release a mutex semaphore and block on a condition variable
+ *   semaphore (optionally with an absolute timeout).  Holding both
+ *   sched_lock() and a critical section across the mutex release and wait
+ *   entry ensures that no concurrent nxsem_cond_wake() on any CPU can run
+ *   between releasing the mutex and queuing the caller on csem->waitlist
+ *   (sched_lock() is required because enter_critical_section() alone does
+ *   not prevent up_switch_context() inside nxsem_post_slow() when a
+ *   higher-priority waiter on msem is unblocked).
+ *
+ * Input Parameters:
+ *   csem    - Condition variable semaphore.
+ *   msem    - Mutex semaphore to release before blocking.
+ *   clockid - Clock ID when abstime is non-NULL.
+ *   abstime - Optional absolute timeout, or NULL for an untimed wait.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, or a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int nxsem_cond_wait(FAR sem_t *csem, FAR sem_t *msem,
+                    clockid_t clockid,
+                    FAR const struct timespec *abstime)
+{
+  irqstate_t flags;
+  int ret;
+
+  DEBUGASSERT(csem != NULL && msem != NULL);
+  DEBUGASSERT(up_interrupt_context() == false);
+
+  sched_lock();
+  flags = enter_critical_section();
+
+  ret = nxsem_post(msem);
+  if (ret == OK)
+    {
+      if (abstime != NULL)
+        {
+          ret = nxsem_clockwait(csem, clockid, abstime);
+        }
+      else
+        {
+          ret = nxsem_wait(csem);
+        }
+
+      /* POSIX: pthread_cond_wait() and pthread_cond_timedwait() shall not
+       * return EINTR.  Convert signal interruption into a spurious wakeup
+       * so the caller reacquires the mutex and rechecks its predicate.
+       */
+
+      if (ret == -EINTR)
+        {
+          ret = OK;
+        }
+    }
+
+  leave_critical_section(flags);
+  sched_unlock();
+
+  return ret;
+}
