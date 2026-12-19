@@ -465,8 +465,12 @@ static int eventfd_do_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
       /* Remove all memory of the poll setup */
 
-      *slot     = NULL;
-      fds->priv = NULL;
+      if (slot != NULL)
+        {
+          *slot     = NULL;
+          fds->priv = NULL;
+        }
+
       goto out;
     }
 
@@ -495,12 +499,12 @@ static int eventfd_do_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
       goto out;
     }
 
-  /* Notify the POLLOUT event if the pipe is not full, but only if
-   * there is readers.
+  /* Notify POLLOUT when at least 1 can be written without overflow
+   * (maximum valid eventfd counter is UINT64_MAX - 1, i.e., (eventfd_t)-2).
    */
 
   eventset = 0;
-  if (dev->counter < (eventfd_t)-1)
+  if (dev->counter < (eventfd_t)-2)
     {
       eventset |= POLLOUT;
     }
