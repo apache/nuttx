@@ -167,14 +167,6 @@ static inline void group_release(FAR struct task_group_s *group)
       group->tg_bininfo = NULL;
     }
 #endif
-
-  /* Mark the group as deleted now */
-
-  group->tg_flags |= GROUP_FLAG_DELETED;
-
-  /* Then drop the group freeing the allocated memory */
-
-  group_drop(group);
 }
 
 /****************************************************************************
@@ -253,6 +245,12 @@ void group_leave(FAR struct tcb_s *tcb)
         }
 #endif
 
+      /* tcb->group stays valid until the TCB is released, so kill() needs
+       * this mark to see that the thread has left its group.
+       */
+
+      atomic_or(&tcb->shared_flags, TCB_FLAG_GROUP_LEFT);
+
       if (release)
         {
           /* Yes.. Release all of the resource held by the task group */
@@ -273,12 +271,6 @@ void group_leave(FAR struct tcb_s *tcb)
 
           group_release(group);
         }
-
-      /* In any event, we can detach the group from the TCB so that we won't
-       * do this again.
-       */
-
-      tcb->group = NULL;
     }
 }
 
@@ -305,24 +297,24 @@ void group_leave(FAR struct tcb_s *tcb)
 
 void group_drop(FAR struct task_group_s *group)
 {
-#if defined(CONFIG_SCHED_WAITPID) && !defined(CONFIG_SCHED_HAVE_PARENT)
-  /* If there are threads waiting for this group to be freed, then we cannot
-   * yet free the memory resources.  Instead just mark the group deleted
-   * and wait for those threads complete their waits.
+  /* Kernel-thread groups use a static global (g_kthread_group) and are
+   * never ref-counted via group_join.  Skip the ref-count entirely to
+   * avoid underflowing tg_refs; the static object must never be freed.
    */
 
-  if (group->tg_nwaiters > 0)
+  if ((group->tg_flags & GROUP_FLAG_KERNEL) != 0)
     {
-      /* Hold the group still */
-
-      sinfo("Keep group %p (waiters > 0)\n", group);
+      return;
     }
-  else
-#endif
 
-  /* Finally, if no one needs the group and it has been deleted, remove it */
+  /* Free the group when tg_refs reaches zero.  Every group member holds one
+   * reference (the main task's is taken in group_allocate, each pthread's in
+   * group_join) and drops it here, so the count reaching zero means the last
+   * member is gone and group_release() has already run.  atomic_sub()
+   * returns the pre-decrement value, so == 1 means it just dropped to zero.
+   */
 
-  if (group->tg_flags & GROUP_FLAG_DELETED)
+  if (atomic_sub(&group->tg_refs, 1) == 1)
     {
 #ifdef CONFIG_SIGNAL_FD
       /* Free the lazily-allocated signalfd poll waiter array, if any. */

@@ -111,6 +111,7 @@
 #define TCB_FLAG_EXIT_COUNTED      (1U << 9)                      /* Bit 9: Counted as exited in group */
 #define TCB_FLAG_USER_FAULT        (1U << 10)                     /* Bit 10: Bad user address in syscall */
 #define TCB_FLAG_MUTEX_WAIT        (1U << 11)                     /* Bit 11: The semaphore wait is a mutex wait */
+#define TCB_FLAG_FREE_GROUP        (1U << 12)                     /* Bit 12: Free group before tcb free */
 
 /* Values for the struct tcb_s shared_flags bits.  Other tasks and CPUs
  * change them, so they are accessed with atomic operations.  They are
@@ -129,6 +130,7 @@
 #define TCB_FLAG_FORCED_CANCEL     (1U << 6)                      /* Bit 6: Pthread cancel is forced */
 #define TCB_FLAG_JOIN_COMPLETED    (1U << 7)                      /* Bit 7: Pthread join completed */
 #define TCB_FLAG_REAPED            (1U << 8)                      /* Bit 8: Exit waited for by parent */
+#define TCB_FLAG_GROUP_LEFT        (1U << 9)                      /* Bit 9: Left its task group */
 
 /* Values for struct task_group tg_flags */
 
@@ -142,6 +144,7 @@
 #define GROUP_FLAG_VFORK           (1U << 7)                      /* Bit 7: In the address environment of the vfork() parent */
 #define GROUP_FLAG_EXECED          (1U << 8)                      /* Bit 8: The process image came from exec() */
 #define GROUP_FLAG_STOPPED         (1U << 9)                      /* Bit 9: Stopped, the parent knows it */
+#define GROUP_FLAG_KERNEL          (1U << 10)                     /* Bit 10: Kernel task group (not user) */
 
 /* Values for struct child_status_s ch_flags */
 
@@ -486,6 +489,7 @@ struct task_group_s
   pid_t tg_pid;                     /* The ID of the task within the group      */
   pid_t tg_ppid;                    /* This is the ID of the parent thread      */
   uint16_t tg_flags;                /* See GROUP_FLAG_* definitions             */
+  atomic_t tg_refs;                 /* Group lifetime reference count           */
 #ifdef CONFIG_SCHED_CAPABILITIES
   uint8_t tg_caps;                  /* See PR_CAP_* definitions                 */
 #endif

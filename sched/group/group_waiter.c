@@ -42,7 +42,9 @@
  *
  * Description:
  *   Increment the number of instances of waitpid that are waiting for this
- *   group to exit.
+ *   group to exit.  The waiter takes a reference on the group, so that the
+ *   drop in group_del_waiter() always balances and the group survives even
+ *   when the waiter comes and goes while every member is still alive.
  *
  * Assumptions:
  *   Caller has assured mutually exclusive access to the group.
@@ -52,6 +54,16 @@
 void group_add_waiter(FAR struct task_group_s *group)
 {
   group->tg_nwaiters++;
+
+  /* Kernel-thread groups are static and are not reference-counted; see
+   * group_drop().
+   */
+
+  if ((group->tg_flags & GROUP_FLAG_KERNEL) == 0)
+    {
+      atomic_add(&group->tg_refs, 1);
+    }
+
   DEBUGASSERT(group->tg_nwaiters > 0);
 }
 

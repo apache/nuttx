@@ -32,12 +32,68 @@
 
 #include <nuttx/arch.h>
 #include <nuttx/addrenv.h>
+#include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
 
 #include "task/task.h"
 #include "sched/sched.h"
 #include "group/group.h"
 #include "timer/timer.h"
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+static void release_tcb_resources(FAR struct tcb_s *tcb)
+{
+  FAR struct task_group_s *group = tcb->group;
+
+#ifdef CONFIG_PIC
+  /* Delete the task's allocated DSpace region (external modules only) */
+
+  if (tcb->dspace != NULL)
+    {
+      if (tcb->dspace->crefs <= 1)
+        {
+          kmm_free(tcb->dspace);
+        }
+      else
+        {
+          tcb->dspace->crefs--;
+        }
+    }
+#endif
+
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_KERNEL_STACK)
+  /* Release the kernel stack */
+
+  up_addrenv_kstackfree(tcb);
+#endif
+
+#ifdef CONFIG_ARCH_ADDRENV
+  /* Release this thread's reference to the address environment */
+
+  addrenv_leave(tcb);
+#endif
+
+  /* All accesses to tcb->group are done; null it out before dropping the
+   * group reference so any subsequent stray access faults visibly rather
+   * than silently reading stale data.
+   */
+
+  tcb->group = NULL;
+  if (group != NULL)
+    {
+      group_drop(group);
+    }
+}
+
+static void release_tcb_cb(FAR void *arg)
+{
+  FAR struct tcb_s *tcb = arg;
+
+  release_tcb_resources(tcb);
+}
 
 /****************************************************************************
  * Public Functions
@@ -77,7 +133,8 @@ void nxsched_releasepid(pid_t pid)
  * Name: nxsched_release_tcb
  *
  * Description:
- *   Free all resources contained in a TCB
+ *   Free all resources contained in a TCB. The actual release is deferred
+ *   to the next mm_malloc() call via delay callback mechanism.
  *
  * Input Parameters:
  *   tcb - The TCB to be released
@@ -97,8 +154,6 @@ void nxsched_releasepid(pid_t pid)
 
 int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
 {
-  int ret = OK;
-
   if (tcb)
     {
       /* Released tcb shouldn't on any list */
@@ -132,45 +187,6 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
           nxsched_releasepid(tcb->pid);
         }
 
-      /* Delete the thread's stack if one has been allocated */
-
-      if (tcb->stack_alloc_ptr)
-        {
-          up_release_stack(tcb, ttype);
-        }
-
-#ifdef CONFIG_PIC
-      /* Delete the task's allocated DSpace region (external modules only) */
-
-      if (tcb->dspace != NULL)
-        {
-          if (tcb->dspace->crefs <= 1)
-            {
-              kmm_free(tcb->dspace);
-            }
-          else
-            {
-              tcb->dspace->crefs--;
-            }
-        }
-#endif
-
-#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_KERNEL_STACK)
-      /* Release the kernel stack */
-
-      up_addrenv_kstackfree(tcb);
-#endif
-
-#ifdef CONFIG_ARCH_ADDRENV
-      /* Release this thread's reference to the address environment */
-
-      ret = addrenv_leave(tcb);
-#endif
-
-      /* Leave the group (if we did not already leave in task_exithook.c) */
-
-      group_leave(tcb);
-
 #ifndef CONFIG_DISABLE_PTHREAD
       /* Destroy the pthread join mutex */
 
@@ -186,13 +202,31 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
       nxtask_resume_vfork(tcb);
 #endif
 
-      /* And, finally, release the TCB itself */
+      /* Free the stack while the address environment of the exiting task
+       * is still selected: kumm_free() resolves the user heap from the
+       * current task in the kernel build, so releasing it later from an
+       * unrelated task's context would free into the wrong heap.
+       */
+
+      if (tcb->stack_alloc_ptr)
+        {
+          up_release_stack(tcb, ttype);
+        }
+
+      /* Schedule the release on the mm delay list: the callback runs on
+       * the next allocation, outside of any spinlock.  The heap manager
+       * frees the TCB block itself after the callback returns.
+       */
 
       if (tcb->flags & TCB_FLAG_FREE_TCB)
         {
-          kmm_free(tcb);
+          kmm_delayfreecb(tcb, release_tcb_cb);
+        }
+      else
+        {
+          release_tcb_resources(tcb);
         }
     }
 
-  return ret;
+  return OK;
 }

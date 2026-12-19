@@ -203,6 +203,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
     {
       group = &g_kthread_group;
       tcb->group = group;
+      group->tg_flags |= GROUP_FLAG_KERNEL;
 #ifdef CONFIG_SCHED_CAPABILITIES
       group->tg_caps = PR_CAP_ALL;
 #endif
@@ -214,6 +215,10 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
   else
     {
       group = kmm_zalloc(sizeof(struct task_group_s));
+      if (group != NULL)
+        {
+          atomic_set(&group->tg_refs, 1);
+        }
     }
 
   if (!group)
