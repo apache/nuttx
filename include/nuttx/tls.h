@@ -544,7 +544,12 @@ void __wrap___emutls_register_common(FAR void *arg, emutls_word_t size,
  *
  ****************************************************************************/
 
-FAR struct task_info_s *task_get_info(void);
+static inline_function FAR struct task_info_s *task_get_info(void)
+{
+  FAR struct tls_info_s *info = tls_get_info();
+
+  return info ? info->tl_task : NULL;
+}
 
 #if defined(CONFIG_LIBC_ELF) || defined(CONFIG_BINFMT_LOADABLE)
 /****************************************************************************

@@ -35,6 +35,7 @@
 #include <nuttx/semaphore.h>
 #include <nuttx/pthread.h>
 #include <nuttx/atomic.h>
+#include <nuttx/tls.h>
 
 #ifndef CONFIG_BUILD_FLAT
 #  include <nuttx/addrenv.h>

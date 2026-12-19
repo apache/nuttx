@@ -37,6 +37,7 @@
 #include <arpa/inet.h>
 
 #include <nuttx/net/dns.h>
+#include <nuttx/tls.h>
 #if CONFIG_TLS_NCLEANUP > 0
 #  include <nuttx/tls.h>
 #endif

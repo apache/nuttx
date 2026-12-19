@@ -49,6 +49,7 @@
 #include <nuttx/mm/mempool.h>
 #include <nuttx/sched.h>
 #include <nuttx/sched_note.h>
+#include <nuttx/tls.h>
 #include <nuttx/trace.h>
 #include <nuttx/pgalloc.h>
 

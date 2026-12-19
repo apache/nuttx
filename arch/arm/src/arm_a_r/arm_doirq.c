@@ -36,6 +36,7 @@
 #include <nuttx/board.h>
 #include <arch/board/board.h>
 #include <sched/sched.h>
+#include <nuttx/tls.h>
 
 #include "arm_internal.h"
 

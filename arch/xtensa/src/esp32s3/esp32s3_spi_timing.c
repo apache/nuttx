@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 #include <nuttx/debug.h>
 #include <sys/param.h>
+#include <stdlib.h>
 
 #include "xtensa.h"
 #include "esp_gpio.h"

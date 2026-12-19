@@ -30,6 +30,8 @@
 #include <dlfcn.h>
 #include <string.h>
 
+#include <nuttx/tls.h>
+
 #include "libc.h"
 
 /****************************************************************************

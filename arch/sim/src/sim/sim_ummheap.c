@@ -29,6 +29,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 #include <execinfo.h>
+#include <malloc.h>
 #include <string.h>
 #include <stdbool.h>
 

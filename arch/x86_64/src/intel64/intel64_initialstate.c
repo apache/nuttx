@@ -31,6 +31,7 @@
 
 #include <nuttx/arch.h>
 #include <arch/arch.h>
+#include <nuttx/tls.h>
 
 #ifdef CONFIG_SCHED_THREAD_LOCAL
 #  include <nuttx/tls.h>
