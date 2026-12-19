@@ -1439,8 +1439,8 @@ static int ovr2640_chipid(FAR struct i2c_master_s *i2c)
       return ret;
     }
 
-  pidl = ov2640_getreg(i2c, 0x0a);      /* Product ID (MS) */
-  pidh = ov2640_getreg(i2c, 0x0b);      /* Product ID (LS) */
+  pidh = ov2640_getreg(i2c, 0x0a);      /* Product ID (MS) */
+  pidl = ov2640_getreg(i2c, 0x0b);      /* Product ID (LS) */
 
 #ifdef CONFIG_DEBUG_GRAPHICS
   midh = ov2640_getreg(i2c, 0x1c); /* Manufacturer ID (high) = 0x7f */
@@ -1450,14 +1450,14 @@ static int ovr2640_chipid(FAR struct i2c_master_s *i2c)
   if (pidl != OVR2640_PRODUCT_IDL || pidh != OVR2640_PRODUCT_IDH)
     {
 #ifdef CONFIG_DEBUG_GRAPHICS
-      gerr("ERROR: Unsupported PID=%02x$02x MID=%02x%02x\n",
+      gerr("ERROR: Unsupported PID=%02x%02x MID=%02x%02x\n",
             pidh, pidl, midh, midl);
 #endif
       return -ENOSYS;
     }
 
 #ifdef CONFIG_DEBUG_GRAPHICS
-  ginfo("PID=%02x$02x MID=%02x%02x\n", pidh, pidl, midh, midl);
+  ginfo("PID=%02x%02x MID=%02x%02x\n", pidh, pidl, midh, midl);
 #endif
   return OK;
 }
