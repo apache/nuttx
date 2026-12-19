@@ -37,13 +37,13 @@
 
 /* IOCTL commands unique to the BH1750FVI */
 
-#define SNIOC_CHRM                 _SNIOC(0x0001) /* Contin. H-Res Mode Arg: None   */
-#define SNIOC_CHRM2                _SNIOC(0x0002) /* Contin. H-Res Mode2 Arg: None  */
-#define SNIOC_CLRM                 _SNIOC(0x0003) /* Contin. L-Res Mode Arg: None   */
-#define SNIOC_OTHRM                _SNIOC(0x0004) /* One Time H-Res Mode Arg: None  */
-#define SNIOC_OTHRM2               _SNIOC(0x0005) /* One Time H-Res Mode2 Arg: None */
-#define SNIOC_OTLRM                _SNIOC(0x0006) /* One Time L-Res Mode Arg: None  */
-#define SNIOC_CHMEATIME            _SNIOC(0x0007) /* Change Meas. Time Arg: uint8_t */
+#define SNIOC_CHRM                 _SNIOC(0x0001)           /* Contin. H-Res Mode Arg: None   */
+#define SNIOC_CHRM2                _SNIOC(0x0002)           /* Contin. H-Res Mode2 Arg: None  */
+#define SNIOC_CLRM                 _SNIOC(0x0003)           /* Contin. L-Res Mode Arg: None   */
+#define SNIOC_OTHRM                _SNIOC(0x0004)           /* One Time H-Res Mode Arg: None  */
+#define SNIOC_OTHRM2               _SNIOC(0x0005)           /* One Time H-Res Mode2 Arg: None */
+#define SNIOC_OTLRM                _SNIOC(0x0006)           /* One Time L-Res Mode Arg: None  */
+#define SNIOC_CHMEATIME            _SNIOCW(0x0007, uint8_t) /* Change Meas. Time Arg: uint8_t */
 
 /* IOCTL commands unique to the KXTJ9 */
 
@@ -53,29 +53,29 @@
 
 /* IOCTL commands common to the LM75, LM92 (and compatible parts) */
 
-#define SNIOC_READCONF             _SNIOC(0x000b) /* Arg: uint8_t* pointer */
-#define SNIOC_WRITECONF            _SNIOC(0x000c) /* Arg: uint8_t value */
-#define SNIOC_SHUTDOWN             _SNIOC(0x000d) /* Arg: None */
-#define SNIOC_POWERUP              _SNIOC(0x000e) /* Arg: None */
-#define SNIOC_FAHRENHEIT           _SNIOC(0x000f) /* Arg: None */
-#define SNIOC_CENTIGRADE           _SNIOC(0x0010) /* Arg: None */
-#define SNIOC_READTHYS             _SNIOC(0x0011) /* Arg: b16_t* pointer */
-#define SNIOC_WRITETHYS            _SNIOC(0x0012) /* Arg: b16_t value */
+#define SNIOC_READCONF             _SNIOCR(0x000b, uint8_t) /* Arg: uint8_t* pointer */
+#define SNIOC_WRITECONF            _SNIOC(0x000c)           /* Arg: uint8_t value */
+#define SNIOC_SHUTDOWN             _SNIOC(0x000d)           /* Arg: None */
+#define SNIOC_POWERUP              _SNIOC(0x000e)           /* Arg: None */
+#define SNIOC_FAHRENHEIT           _SNIOC(0x000f)           /* Arg: None */
+#define SNIOC_CENTIGRADE           _SNIOC(0x0010)           /* Arg: None */
+#define SNIOC_READTHYS             _SNIOCR(0x0011, b16_t)   /* Arg: b16_t* pointer */
+#define SNIOC_WRITETHYS            _SNIOC(0x0012)           /* Arg: b16_t value */
 
 /* IOCTL commands unique to the LM75 */
 
-#define SNIOC_READTOS              _SNIOC(0x0013) /* Arg: b16_t* pointer */
-#define SNIOC_WRITETOS             _SNIOC(0x0014) /* Arg: b16_t value */
+#define SNIOC_READTOS              _SNIOCR(0x0013, b16_t) /* Arg: b16_t* pointer */
+#define SNIOC_WRITETOS             _SNIOC(0x0014)         /* Arg: b16_t value */
 
 /* IOCTL commands unique to the LM92 */
 
-#define SNIOC_READTCRIT            _SNIOC(0x0015) /* Arg: b16_t* pointer */
-#define SNIOC_WRITETCRIT           _SNIOC(0x0016) /* Arg: b16_t value */
-#define SNIOC_READTLOW             _SNIOC(0x0017) /* Arg: b16_t* pointer */
-#define SNIOC_WRITETLOW            _SNIOC(0x0018) /* Arg: b16_t value */
-#define SNIOC_READTHIGH            _SNIOC(0x0019) /* Arg: b16_t* pointer */
-#define SNIOC_WRITETHIGH           _SNIOC(0x001a) /* Arg: b16_t value */
-#define SNIOC_READID               _SNIOC(0x001b) /* Arg: uint16_t* pointer */
+#define SNIOC_READTCRIT            _SNIOCR(0x0015, b16_t)    /* Arg: b16_t* pointer */
+#define SNIOC_WRITETCRIT           _SNIOC(0x0016)            /* Arg: b16_t value */
+#define SNIOC_READTLOW             _SNIOCR(0x0017, b16_t)    /* Arg: b16_t* pointer */
+#define SNIOC_WRITETLOW            _SNIOC(0x0018)            /* Arg: b16_t value */
+#define SNIOC_READTHIGH            _SNIOCR(0x0019, b16_t)    /* Arg: b16_t* pointer */
+#define SNIOC_WRITETHIGH           _SNIOC(0x001a)            /* Arg: b16_t value */
+#define SNIOC_READID               _SNIOCR(0x001b, uint16_t) /* Arg: uint16_t* pointer */
 
 /* IOCTL commands unique to the LSM9DS1 */
 
@@ -86,55 +86,55 @@
 
 /* IOCTL commands unique to the MB7040 */
 
-#define SNIOC_MEASURE              _SNIOC(0x0020) /* Arg: None */
-#define SNIOC_RANGE                _SNIOC(0x0021) /* Arg: int32_t* pointer */
-#define SNIOC_CHANGEADDR           _SNIOC(0x0022) /* Arg: uint8_t value */
+#define SNIOC_MEASURE              _SNIOC(0x0020)           /* Arg: None */
+#define SNIOC_RANGE                _SNIOCR(0x0021, int32_t) /* Arg: int32_t* pointer */
+#define SNIOC_CHANGEADDR           _SNIOC(0x0022)           /* Arg: uint8_t value */
 
 /* IOCTL commands unique to the MCP9844 */
 
-#define SNIOC_READTEMP             _SNIOC(0x0023)  /* Arg: mcp9844_temp_arg_s* pointer */
-#define SNIOC_SETRESOLUTION        _SNIOC(0x0024)  /* Arg: uint16_t value */
+#define SNIOC_READTEMP             _SNIOCR(0x0023, struct mcp9844_temp_arg_s) /* Arg: mcp9844_temp_arg_s* pointer */
+#define SNIOC_SETRESOLUTION        _SNIOC(0x0024)                             /* Arg: uint16_t value */
 
 /* IOCTL commands unique to the MS58XX */
 
-#define SNIOC_TEMPERATURE          _SNIOC(0x0026) /* Arg: int32_t* pointer */
-#define SNIOC_PRESSURE             _SNIOC(0x0027) /* Arg: int32_t* pointer */
-#define SNIOC_RESET                _SNIOC(0x0028) /* Arg: None */
-#define SNIOC_OVERSAMPLING         _SNIOC(0x0029) /* Arg: uint16_t value */
+#define SNIOC_TEMPERATURE          _SNIOCR(0x0026, int32_t) /* Arg: int32_t* pointer */
+#define SNIOC_PRESSURE             _SNIOCR(0x0027, int32_t) /* Arg: int32_t* pointer */
+#define SNIOC_RESET                _SNIOC(0x0028)           /* Arg: None */
+#define SNIOC_OVERSAMPLING         _SNIOC(0x0029)           /* Arg: uint16_t value */
 
 /* IOCTL commands to the HTS221 & LPS25H */
 
-#define SNIOC_CFGR                 _SNIOC(0x002a)
-#define SNIOC_GET_DEV_ID           _SNIOC(0x002b)
+#define SNIOC_CFGR                 _IOC(_IOC_WRITE, _SNIOCBASE, 0x002a, 0)
+#define SNIOC_GET_DEV_ID           _SNIOCR(0x002b, uint8_t)
 
 /* IOCTL commands unique to the HTS221 */
 
 #define SNIOC_START_CONVERSION     _SNIOC(0x002c)
-#define SNIOC_CHECK_STATUS_REG     _SNIOC(0x002d)
-#define SNIOC_READ_RAW_DATA        _SNIOC(0x002e)
-#define SNIOC_READ_CONVERT_DATA    _SNIOC(0x002f)
+#define SNIOC_CHECK_STATUS_REG     _SNIOCR(0x002d, hts221_status_t)
+#define SNIOC_READ_RAW_DATA        _IOC(_IOC_READ, _SNIOCBASE, 0x002e, 0)
+#define SNIOC_READ_CONVERT_DATA    _IOC(_IOC_READ, _SNIOCBASE, 0x002f, 0)
 #define SNIOC_DUMP_REGS            _SNIOC(0x0030)
 
 /* IOCTL commands unique to the LPS25H */
 
-#define SNIOC_TEMPERATURE_OUT      _SNIOC(0x0031)
-#define SNIOC_PRESSURE_OUT         _SNIOC(0x0032)
+#define SNIOC_TEMPERATURE_OUT      _SNIOCR(0x0031, lps25h_temper_data_t)
+#define SNIOC_PRESSURE_OUT         _SNIOCR(0x0032, lps25h_pressure_data_t)
 #define SNIOC_SENSOR_OFF           _SNIOC(0x0033)
 
 /* IOCTL commands unique to the LIS2DH */
 
-#define SNIOC_WRITESETUP           _SNIOC(0x0034) /* Arg: uint8_t value */
-#define SNIOC_WRITE_INT1THRESHOLD  _SNIOC(0x0035) /* Arg: uint8_t value */
-#define SNIOC_WRITE_INT2THRESHOLD  _SNIOC(0x0036) /* Arg: uint8_t value */
-#define SNIOC_RESET_HPFILTER       _SNIOC(0x0037) /* Arg: uint8_t value */
-#define SNIOC_START_SELFTEST       _SNIOC(0x0038) /* Arg: uint8_t value */
-#define SNIOC_WHO_AM_I             _SNIOC(0x0039)
-#define SNIOC_READ_TEMP            _SNIOC(0x003a) /* Arg: int16_t value */
+#define SNIOC_WRITESETUP           _SNIOCW(0x0034, struct lis2dh_setup) /* Arg: struct lis2dh_setup* */
+#define SNIOC_WRITE_INT1THRESHOLD  _SNIOC(0x0035)                       /* Arg: uint8_t value */
+#define SNIOC_WRITE_INT2THRESHOLD  _SNIOC(0x0036)                       /* Arg: uint8_t value */
+#define SNIOC_RESET_HPFILTER       _SNIOC(0x0037)                       /* Arg: uint8_t value */
+#define SNIOC_START_SELFTEST       _SNIOC(0x0038)                       /* Arg: uint8_t value */
+#define SNIOC_WHO_AM_I             _SNIOCR(0x0039, uint8_t)
+#define SNIOC_READ_TEMP            _SNIOCR(0x003a, int16_t) /* Arg: int16_t value */
 
 /* IOCTL commands unique to the MAX44009 */
 
-#define SNIOC_INIT                 _SNIOC(0x003b)
-#define SNIOC_THRESHOLD            _SNIOC(0x003c)
+#define SNIOC_INIT                 _SNIOCW(0x003b, struct max44009_init_s)
+#define SNIOC_THRESHOLD            _SNIOCW(0x003c, struct max44009_threshold_s)
 
 /* IOCTL commands unique to LIS3DH */
 
@@ -149,19 +149,19 @@
 
 /* IOCTL commands unique to the LSM6DSL */
 
-#define SNIOC_LSM6DSLSENSORREAD    _SNIOC(0x0046) /* Arg: file *filep, FAR char *buffer,size_t buflen */
+#define SNIOC_LSM6DSLSENSORREAD    _SNIOCR(0x0046, struct lsm6dsl_sensor_data_s) /* Arg: file *filep, FAR char *buffer,size_t buflen */
 
 /* SNIOC_START_SELFTEST */                        /* Arg: file *filep, FAR char *buffer,size_t mode */
 
 /* IOCTL commands unique to the LSM303AGR */
 
-#define SNIOC_LSM303AGRSENSORREAD  _SNIOC(0x0051) /* Arg: file *filep, FAR char *buffer,size_t buflen */
+#define SNIOC_LSM303AGRSENSORREAD  _SNIOCR(0x0051, struct lsm303agr_sensor_data_s) /* Arg: file *filep, FAR char *buffer,size_t buflen */
 
 /* SNIOC_START_SELFTEST */                        /* Arg: file *filep, FAR char *buffer,size_t mode */
 
 /* IOCTL commands unique to the MLX90614 */
 
-#define SNIOC_CHANGE_SMBUSADDR     _SNIOC(0x0053) /* Arg: uint8_t value */
+#define SNIOC_CHANGE_SMBUSADDR     _SNIOCW(0x0053, uint8_t) /* Arg: uint8_t value */
 
 /* IOCTL commands unique to the SCD30 */
 
@@ -190,9 +190,9 @@
 
 /* SNIOC_READ_RAW_DATA */                         /* Arg: struct sgp30_raw_data_s* */
 
-#define SNIOC_GET_BASELINE         _SNIOC(0x005a) /* Arg: struct sgp30_baseline_s* */
-#define SNIOC_SET_BASELINE         _SNIOC(0x005b) /* Arg: const struct sgp30_baseline_s* */
-#define SNIOC_SET_HUMIDITY         _SNIOC(0x005c) /* Arg: uint32_t value (mg/m³) */
+#define SNIOC_GET_BASELINE         _SNIOCR(0x005a, struct sgp30_baseline_s) /* Arg: struct sgp30_baseline_s* */
+#define SNIOC_SET_BASELINE         _SNIOCW(0x005b, struct sgp30_baseline_s) /* Arg: const struct sgp30_baseline_s* */
+#define SNIOC_SET_HUMIDITY         _SNIOC(0x005c)                           /* Arg: uint32_t value (mg/m³) */
 
 /* IOCTL commands unique to the SPS30 */
 
@@ -209,7 +209,7 @@
 
 /* IOCTL commands unique to the ADT7320 */
 
-#define SNIOC_READSTAT             _SNIOC(0x005f) /* Arg: uint8_t* pointer */
+#define SNIOC_READSTAT             _SNIOCR(0x005f, uint8_t) /* Arg: uint8_t* pointer */
 
 /* IOCTL commands unique to the VL53L1X */
 
@@ -219,22 +219,22 @@
 
 /* IOCTL commands unique to the ISL29023 */
 
-#define SNIOC_SET_OPERATIONAL_MODE _SNIOC(0x0064) /* Arg: uint8_t value */
-#define SNIOC_SET_RESOLUTION       _SNIOC(0x0065) /* Arg: uint8_t value */
-#define SNIOC_SET_RANGE            _SNIOC(0x0066) /* Arg: uint8_t value */
+#define SNIOC_SET_OPERATIONAL_MODE _IOC(_IOC_WRITE, _SNIOCBASE, 0x0064, 0) /* Arg: uint8_t value */
+#define SNIOC_SET_RESOLUTION       _SNIOC(0x0065)                          /* Arg: uint8_t value */
+#define SNIOC_SET_RANGE            _SNIOC(0x0066)                          /* Arg: uint8_t value */
 
 /* IOCTL commands unique to the HYS271 */
 
 /* SNIOC_CHANGEADDR */                            /* Arg: uint8_t value */
 
-#define SNIOC_READADDR             SNIOC_READID   /* Arg: uint8_t* pointer */
+#define SNIOC_READADDR             _SNIOCR(0x0062, uint8_t) /* Arg: uint8_t* pointer */
 
 /* IOCTL commands unique to the DS18B20 */
 
 /* SNIOC_SETRESOLUTION */                          /* Arg: uint8_t value */
 
-#define SNIOC_READROMCODE          _SNIOC(0x0067)  /* Arg: uint64_t* pointer */
-#define SNIOC_SETALARM             _SNIOC(0x0068)  /* Arg: struct ds18b20_alarm_s* */
+#define SNIOC_READROMCODE          _SNIOCR(0x0067, uint64_t)               /* Arg: uint64_t* pointer */
+#define SNIOC_SETALARM             _SNIOCW(0x0068, struct ds18b20_alarm_s) /* Arg: struct ds18b20_alarm_s* */
 
 /* IOCTL commands for accelerators */
 
@@ -256,7 +256,7 @@
  * Arg:          amg88xx_fps_e
  */
 
-#define SNIOC_SET_FRAMERATE        _SNIOC(0x006d)
+#define SNIOC_SET_FRAMERATE        _SNIOCW(0x006d, amg88xx_fps_e)
 
 /* Command:      SNIOC_SET_MOVING_AVG
  * Description:  Toggle moving average mode
@@ -285,7 +285,7 @@
  * Argument:     This is the state pointer
  */
 
-#define SNIOC_GET_STATE            _SNIOC(0x0080)
+#define SNIOC_GET_STATE            _SNIOCR(0x0080, struct sensor_state_s)
 
 /* Command:      SNIOC_SET_INTERVAL
  * Description:  Set interval between samples
@@ -320,7 +320,7 @@
 
 /* IOCTL commands unique to the Hall effect sensor */
 
-#define SNIOC_GET_POSITION         _SNIOC(0x0085)
+#define SNIOC_GET_POSITION         _SNIOCR(0x0085, uint8_t)
 
 /* Command:      SNIOC_SELFTEST
  * Description:  Take a selftest for sensor.
@@ -339,7 +339,7 @@
  *               This cmd is handled by sensor_ops_s::set_calibvalue.
  */
 
-#define SNIOC_SET_CALIBVALUE       _SNIOC(0x0087)
+#define SNIOC_SET_CALIBVALUE       _IOC(_IOC_WRITE, _SNIOCBASE, 0x0087, 0)
 
 /* Command:      SNIOC_CALIBRATE
  * Description:  Trigger calibration and obtain calibration value.
@@ -349,7 +349,7 @@
  *               This cmd is handled by sensor_ops_s::get_calibvalue.
  */
 
-#define SNIOC_CALIBRATE            _SNIOC(0x0088)
+#define SNIOC_CALIBRATE            _IOC(_IOC_READ | _IOC_WRITE, _SNIOCBASE, 0x0088, 0)
 
 #ifdef CONFIG_USENSOR
 /* Command:      SNIOC_REGISTER
@@ -359,7 +359,7 @@
  *               return OK.
  */
 
-#define SNIOC_REGISTER             _SNIOC(0x0089)
+#define SNIOC_REGISTER             _SNIOCW(0x0089, struct sensor_reginfo_s)
 
 /* Command:      SNIOC_UNREGISTER
  * Description:  Unregister user sensor.
@@ -368,7 +368,7 @@
  *               return OK.
  */
 
-#define SNIOC_UNREGISTER           _SNIOC(0x0090)
+#define SNIOC_UNREGISTER           _IOC(_IOC_WRITE, _SNIOCBASE, 0x0090, 0)
 #endif
 
 /* Command:      SNIOC_UPDATED
@@ -377,14 +377,14 @@
  * Argument:     Sets *(bool *)arg
  */
 
-#define SNIOC_UPDATED              _SNIOC(0x0091)
+#define SNIOC_UPDATED              _SNIOCR(0x0091, bool)
 
 /* Command:      SNIOC_GET_USTATE
  * Description:  Get state for user.
  * Argument:     This is the state pointer(struct sensor_state_s)
  */
 
-#define SNIOC_GET_USTATE           _SNIOC(0x0092)
+#define SNIOC_GET_USTATE           _SNIOCR(0x0092, struct sensor_ustate_s)
 
 /* IOCTL commands unique to the APDS9922 sensor.
  * The sensor detects both ambient light and proximity.
@@ -396,10 +396,17 @@
 
 /* SNIOC_GET_DEV_ID - as defined already, above      uint8_t* pointer      */
 
-#define SNIOC_ALS_CONFIG           _SNIOC(0x0093) /* struct
-                                                   * apds9922_als_setup_s* */
-#define SNIOC_PS_CONFIG            _SNIOC(0x0094) /* struct
-                                                   * apds9922_ps_setup_s*  */
+/* struct
+ * apds9922_als_setup_s*
+ */
+
+#define SNIOC_ALS_CONFIG           _SNIOCW(0x0093, struct apds9922_als_setup_s)
+
+/* struct
+ * apds9922_ps_setup_s*
+ */
+
+#define SNIOC_PS_CONFIG            _SNIOCW(0x0094, struct apds9922_ps_setup_s)
 
 /* Set proximity sensor cancellation level */
 
@@ -428,7 +435,7 @@
  *               store integer approximation of current sample rate.
  */
 
-#define SNIOC_READ_SAMPLE_RATE        _SNIOC(0x0098)
+#define SNIOC_READ_SAMPLE_RATE        _SNIOCR(0x0098, uint32_t)
 
 /* Command:      SNIOC_READ_FIFO_COUNT
  * Description:  Reads the current number of bytes in FIFO buffer.
@@ -436,7 +443,7 @@
  *               store current number of bytes available.
  */
 
-#define SNIOC_READ_FIFO_COUNT         _SNIOC(0x0099)
+#define SNIOC_READ_FIFO_COUNT         _SNIOCR(0x0099, uint16_t)
 
 /* Command:      SNIOC_ENABLE_FIFO
  * Description:  Enables or disabled FIFO buffer.
@@ -450,14 +457,14 @@
  * Argument:     Heater configuration.
  */
 
-#define SNIOC_HEAT                    _SNIOC(0x009B)
+#define SNIOC_HEAT                    _SNIOCWR(0x009B, struct sht4x_conv_data_s)
 
 /* Command:      SNIOC_GET_INFO
  * Description:  Get device information.
  * Argument:     This is the device info pointer.
  */
 
-#define SNIOC_GET_INFO                _SNIOC(0x009C)
+#define SNIOC_GET_INFO                _SNIOCR(0x009C, struct sensor_device_info_s)
 
 /* Command:      SNIOC_FLUSH
  * Description:  Flush sensor hardware fifo buffer.
@@ -470,7 +477,7 @@
  * Argument:     The events pointer, (unsigned int *)
  */
 
-#define SNIOC_GET_EVENTS              _SNIOC(0x009E)
+#define SNIOC_GET_EVENTS              _SNIOCR(0x009E, unsigned int)
 
 /* Command:      SNIOC_SET_THERMO
  * Description:  Set the thermocouple type.
@@ -502,7 +509,7 @@
  * Description:  Get the gain calibration value of the sensor.
  */
 
-#define SNIOC_GET_CALIBVALUE          _SNIOC(0x00A3)
+#define SNIOC_GET_CALIBVALUE          _SNIOCR(0x00A3, uint32_t)
 
 /* Command:      SNIOC_SET_BAUD
  * Description:  Sets the baud rate of the sensor.

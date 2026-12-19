@@ -32,6 +32,6 @@
 
 /* Generic IOCTLs commands used for digital attenuators */
 
-#define RFIOC_SETATT                        _RFIOC(0x0001) /* Set the attenuation, Arg: struct attenuator_control* */
+#define RFIOC_SETATT _RFIOCW(0x0001, struct attenuator_control) /* Set the attenuation, Arg: struct attenuator_control* */
 
 #endif

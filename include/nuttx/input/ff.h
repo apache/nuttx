@@ -87,13 +87,13 @@
  *      "unsigned long features[BITS_TO_LONGS(FF_CNT)]".
  */
 
-#define EVIOCGBIT         _FFIOC(0)
+#define EVIOCGBIT         _FFIOCR(0, unsigned long[BITS_TO_LONGS(FF_CNT)])
 
 /* This cmd use to send a force effect to a force feedback device.
  * Arg: pointer to address of struct ff_effect.
  */
 
-#define EVIOCSFF          _FFIOC(1)
+#define EVIOCSFF          _FFIOCWR(1, struct ff_effect)
 
 /* This cmd use to erase a force effect.
  * Arg: int value, the effect id.
@@ -105,26 +105,26 @@
  * Arg: pointer to address of int value, return the number of effects.
  */
 
-#define EVIOCGEFFECTS     _FFIOC(3)
+#define EVIOCGEFFECTS     _FFIOCR(3, int)
 
 /* This cmd use to get the duration of the effect.
  * Arg: pointer to address of struct ff_effect, return the status.
  */
 
-#define EVIOCGDURATION    _FFIOC(4)
+#define EVIOCGDURATION    _FFIOCWR(4, struct ff_effect)
 
 /* This cmd use to calibrate the device and return the calibration value.
  * Arg: pointer to address of integer array value, return the calibration
  * value.
  */
 
-#define EVIOCCALIBRATE    _FFIOC(5)
+#define EVIOCCALIBRATE    _IOC(_IOC_READ, _FFIOCBASE, 5, 0)
 
 /* This cmd use to set calibration value for the device.
  * Arg: pointer to address of the calibration value which should be set.
  */
 
-#define EVIOCSETCALIBDATA _FFIOC(6)
+#define EVIOCSETCALIBDATA _IOC(_IOC_WRITE, _FFIOCBASE, 6, 0)
 
 /****************************************************************************
  * Public Types

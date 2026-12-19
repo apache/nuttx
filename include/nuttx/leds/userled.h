@@ -46,7 +46,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ULEDIOC_SUPPORTED  _ULEDIOC(0x0001)
+#define ULEDIOC_SUPPORTED  _ULEDIOCR(0x0001, userled_set_t)
 
 /* Command:     ULEDIOC_SETLED
  * Description: Set the state of one LED.
@@ -55,7 +55,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ULEDIOC_SETLED     _ULEDIOC(0x0002)
+#define ULEDIOC_SETLED     _ULEDIOCW(0x0002, struct userled_s)
 
 /* Command:     ULEDIOC_SETALL
  * Description: Set the state of all LEDs.
@@ -74,7 +74,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ULEDIOC_GETALL     _ULEDIOC(0x0004)
+#define ULEDIOC_GETALL     _ULEDIOCR(0x0004, userled_set_t)
 
 /* Command:     ULEDIOC_SUPEFFECT
  * Description: Get supported effects of one LED.
@@ -84,7 +84,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ULEDIOC_SUPEFFECT  _ULEDIOC(0x0005)
+#define ULEDIOC_SUPEFFECT  _ULEDIOCWR(0x0005, struct userled_effect_sup_s)
 
 /* Command:     ULEDIOC_SETEFFECT
  * Description: Set effects for one LED.
@@ -94,7 +94,7 @@
  *              with the errno value set appropriately.
  */
 
-#define ULEDIOC_SETEFFECT  _ULEDIOC(0x0006)
+#define ULEDIOC_SETEFFECT  _ULEDIOCW(0x0006, struct userled_effect_set_s)
 
 /****************************************************************************
  * Public Types
@@ -118,8 +118,6 @@ struct userled_s
   uint8_t  ul_led;          /* Identifies the LED */
   bool     ul_on;           /* The LED state.  true: ON; false: OFF */
 };
-
-#ifdef CONFIG_USERLED_EFFECTS
 
 /* This structure describes LED effects supported by a given LED. */
 
@@ -149,7 +147,6 @@ struct userled_effect_set_s
   uint8_t  t_fade;              /* Fade in setting */
   uint8_t  t_fall;              /* Fade out setting */
 };
-#endif
 
 /* The user LED driver is a two-part driver:
  *

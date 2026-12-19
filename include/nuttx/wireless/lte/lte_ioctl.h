@@ -44,14 +44,14 @@
  *   Description:   Perform LTE command
  */
 
-#define SIOCLTECMD            _LTEIOC(0)
+#define SIOCLTECMD            _LTEIOCWR(0, struct lte_ioctl_data_s)
 
 /* SIOCSMSENSTREP
  *   Description:   Enable or disable the function to confirm whether or not
  *                  the SMS has been delivered to the destination device.
  */
 
-#define SIOCSMSENSTREP        _LTEIOC(1)
+#define SIOCSMSENSTREP        _LTEIOCW(1, struct lte_smsreq_s)
 
 /* SIOCSMSGREFID
  *   Description:   Obtain the ID associated with the submitted SMS.
@@ -60,13 +60,13 @@
  *                  otherwise, a single ID will be obtained.
  */
 
-#define SIOCSMSGREFID         _LTEIOC(2)
+#define SIOCSMSGREFID         _LTEIOCR(2, struct lte_smsreq_s)
 
 /* SIOCSMSSSCA
  *   Description:   Set the service center address of the destination.
  */
 
-#define SIOCSMSSSCA           _LTEIOC(3)
+#define SIOCSMSSSCA           _LTEIOCW(3, struct lte_smsreq_s)
 
 /* for cmdid */
 

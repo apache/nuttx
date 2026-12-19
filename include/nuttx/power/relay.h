@@ -55,17 +55,23 @@
 
 /* IOCTL Commands ***********************************************************/
 
-#define RELAYIOC_SET    _RELAYIOC(0x0001) /* Relay state set
-                                           * IN: pointer of bool
-                                           *     false=disable, open
-                                           *     true=enable, close
-                                           * OUT: None */
+/* Relay state set
+ * IN: pointer of bool
+ *     false=disable, open
+ *     true=enable, close
+ * OUT: None
+ */
 
-#define RELAYIOC_GET    _RELAYIOC(0x0002) /* Relay state get
-                                           * IN: pointer of bool
-                                           * OUT:
-                                           *     false=disable, open
-                                           *     true=enable, close */
+#define RELAYIOC_SET    _RELAYIOCW(0x0001, bool)
+
+/* Relay state get
+ * IN: pointer of bool
+ * OUT:
+ *     false=disable, open
+ *     true=enable, close
+ */
+
+#define RELAYIOC_GET    _RELAYIOCR(0x0002, bool)
 
 /****************************************************************************
  * Public Types

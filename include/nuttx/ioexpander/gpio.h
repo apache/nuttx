@@ -90,14 +90,14 @@
  */
 
 #define GPIOC_WRITE       _GPIOC(1)
-#define GPIOC_READ        _GPIOC(2)
-#define GPIOC_PINTYPE     _GPIOC(3)
-#define GPIOC_REGISTER    _GPIOC(4)
+#define GPIOC_READ        _GPIOCR(2, bool)
+#define GPIOC_PINTYPE     _GPIOCR(3, enum gpio_pintype_e)
+#define GPIOC_REGISTER    _GPIOCW(4, struct sigevent)
 #define GPIOC_UNREGISTER  _GPIOC(5)
 #define GPIOC_SETPINTYPE  _GPIOC(6)
 #define GPIOC_SETDEBOUNCE _GPIOC(7)
 #define GPIOC_IRQ_SETMASK _GPIOC(8)
-#define GPIOC_TOGGLE      _GPIOC(9)
+#define GPIOC_TOGGLE      _GPIOCR(9, bool)
 
 /****************************************************************************
  * Public Types

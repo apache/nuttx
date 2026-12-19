@@ -36,25 +36,25 @@
 
 /* MFRC522 IOCTL Commands ***************************************************/
 
-#define MFRC522IOC_GET_PICC_UID         _CLIOC(0x0001)
+#define MFRC522IOC_GET_PICC_UID         _CLIOCR(0x0001, struct picc_uid_s)
 #define MFRC522IOC_GET_STATE            _CLIOC(0x0002)
 
 /* PN532 IOCTL Commands *****************************************************/
 
-#define PN532IOC_SET_SAM_CONF           _CLIOC(0x0003)
-#define PN532IOC_READ_PASSIVE           _CLIOC(0x0004)
-#define PN532IOC_SET_RF_CONF            _CLIOC(0x0005)
+#define PN532IOC_SET_SAM_CONF           _CLIOCW(0x0003, struct pn_sam_settings_s)
+#define PN532IOC_READ_PASSIVE           _CLIOCR(0x0004, uint32_t)
+#define PN532IOC_SET_RF_CONF            _CLIOCW(0x0005, struct pn_rf_config_s)
 #define PN532IOC_SEND_CMD_READ_PASSIVE  _CLIOC(0x0006)
 #define PN532IOC_GET_DATA_READY         _CLIOC(0x0007)
-#define PN532IOC_GET_TAG_ID             _CLIOC(0x0008)
+#define PN532IOC_GET_TAG_ID             _CLIOCR(0x0008, uint32_t)
 #define PN532IOC_GET_STATE              _CLIOC(0x0009)
-#define PN532IOC_READ_TAG_DATA          _CLIOC(0x000a)
-#define PN532IOC_WRITE_TAG_DATA         _CLIOC(0x000b)
+#define PN532IOC_READ_TAG_DATA          _CLIOCWR(0x000a, struct pn_mifare_tag_data_s)
+#define PN532IOC_WRITE_TAG_DATA         _CLIOCW(0x000b, struct pn_mifare_tag_data_s)
 
 /* Contactless common IOCTL Commands ****************************************/
 
-#define CLIOC_READ_MIFARE_DATA          _CLIOC(0x000c)
-#define CLIOC_WRITE_MIFARE_DATA         _CLIOC(0x000d)
+#define CLIOC_READ_MIFARE_DATA          _CLIOCWR(0x000c, struct mifare_tag_data_s)
+#define CLIOC_WRITE_MIFARE_DATA         _CLIOCW(0x000d, struct mifare_tag_data_s)
 
 /****************************************************************************
  * Public Types

@@ -47,23 +47,23 @@
 
 #define RPMSGIOC_PANIC                  _RPMSGIOC(1)
 #define RPMSGIOC_DUMP                   _RPMSGIOC(2)
-#define RPMSGIOC_PING                   _RPMSGIOC(3)
+#define RPMSGIOC_PING                   _RPMSGIOCW(3, struct rpmsg_ping_s)
 #define RPMSGIOC_TEST                   _RPMSGIOC(4)
-#define RPMSGIOC_RUNNING                _RPMSGIOC(5)
-#define RPMSGIOC_ACQUIRE_WAKELOCK       _RPMSGIOC(6)
-#define RPMSGIOC_RELEASE_WAKELOCK       _RPMSGIOC(7)
+#define RPMSGIOC_RUNNING                _RPMSGIOCR(5, bool)
+#define RPMSGIOC_ACQUIRE_WAKELOCK       _IOC(_IOC_WRITE, _RPMSGBASE, 6, 0)
+#define RPMSGIOC_RELEASE_WAKELOCK       _IOC(_IOC_WRITE, _RPMSGBASE, 7, 0)
 
 /* Rpmsg IOCTL for the rpmsg ctrldev */
 
-#define RPMSG_CREATE_EPT_IOCTL          _RPMSGIOC(8)
-#define RPMSG_CREATE_DEV_IOCTL          _RPMSGIOC(9)
-#define RPMSG_RELEASE_DEV_IOCTL         _RPMSGIOC(10)
+#define RPMSG_CREATE_EPT_IOCTL          _RPMSGIOCW(8, struct rpmsg_endpoint_info)
+#define RPMSG_CREATE_DEV_IOCTL          _RPMSGIOCW(9, struct rpmsg_endpoint_info)
+#define RPMSG_RELEASE_DEV_IOCTL         _RPMSGIOCW(10, struct rpmsg_endpoint_info)
 
 /* Rpmsg IOCTL for the rpmsg eptdev */
 
 #define RPMSG_DESTROY_EPT_IOCTL         _RPMSGIOC(11)
-#define RPMSG_GET_OUTGOING_FLOWCONTROL  _RPMSGIOC(12)
-#define RPMSG_SET_INCOMING_FLOWCONTROL  _RPMSGIOC(13)
+#define RPMSG_GET_OUTGOING_FLOWCONTROL  _RPMSGIOCR(12, int)
+#define RPMSG_SET_INCOMING_FLOWCONTROL  _RPMSGIOCW(13, int)
 
 #define RPMSG_SIGNAL_ALLOC_LOCAL        1
 #define RPMSG_SIGNAL_RUNNING            TIOCM_CD

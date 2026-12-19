@@ -115,11 +115,17 @@
 #define NUTTX_CH_STAT_MTIME     (1 << 4)
 #define NUTTX_CH_STAT_NOFOLLOW  (1 << 8)
 
-/* These must exactly match the definitions from include/nuttx/fs/ioctl.h: */
+/* These must exactly match the encoded values from
+ * include/nuttx/fs/ioctl.h: direction, type 0x03, number and the size of
+ * struct flock, which is struct nuttx_flock_s on the host side.
+ */
 
-#define NUTTX_FIOC_SETLK        0x0312
-#define NUTTX_FIOC_GETLK        0x0313
-#define NUTTX_FIOC_SETLKW       0x0314
+#define NUTTX_FIOC_SETLK \
+  ((int)(0x40000312 | (sizeof(struct nuttx_flock_s) << 16)))
+#define NUTTX_FIOC_GETLK \
+  ((int)(0xc0000313 | (sizeof(struct nuttx_flock_s) << 16)))
+#define NUTTX_FIOC_SETLKW \
+  ((int)(0x40000314 | (sizeof(struct nuttx_flock_s) << 16)))
 
 /* These must exactly match the definitions from include/fcntl.h: */
 

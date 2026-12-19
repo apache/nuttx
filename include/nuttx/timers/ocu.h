@@ -107,14 +107,14 @@
 
 #define OCUIOC_START               _OCUIOC(0x0001)
 #define OCUIOC_STOP                _OCUIOC(0x0002)
-#define OCUIOC_GETSTATUS           _OCUIOC(0x0003)
-#define OCUIOC_GETCOUNTER          _OCUIOC(0x0004)
-#define OCUIOC_SETABSTHRESHOLD     _OCUIOC(0x0005)
-#define OCUIOC_SETRELTHRESHOLD     _OCUIOC(0x0006)
-#define OCUIOC_SETADVANCETHRESHOLD _OCUIOC(0x0007)
+#define OCUIOC_GETSTATUS           _OCUIOCR(0x0003, struct ocu_status_s)
+#define OCUIOC_GETCOUNTER          _OCUIOCR(0x0004, uint32_t)
+#define OCUIOC_SETABSTHRESHOLD     _OCUIOCWR(0x0005, struct ocu_abs_threshold_s)
+#define OCUIOC_SETRELTHRESHOLD     _OCUIOCWR(0x0006, struct ocu_rel_threshold_s)
+#define OCUIOC_SETADVANCETHRESHOLD _OCUIOCWR(0x0007, struct ocu_advance_threshold_s)
 #define OCUIOC_SETPINSTATE         _OCUIOC(0x0008)
 #define OCUIOC_SETPINACTION        _OCUIOC(0x0009)
-#define OCUIOC_NOTIFICATION        _OCUIOC(0x000a)
+#define OCUIOC_NOTIFICATION        _OCUIOCW(0x000a, struct ocu_notify_s)
 
 /* Bit Settings *************************************************************/
 

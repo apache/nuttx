@@ -383,15 +383,15 @@
  *   Dependencies:   CONFIG_CAN_BUSOFF_AUTORECOVERY enabled.
  */
 
-#define CANIOC_RTR                _CANIOC(1)
-#define CANIOC_GET_BITTIMING      _CANIOC(2)
-#define CANIOC_SET_BITTIMING      _CANIOC(3)
-#define CANIOC_ADD_STDFILTER      _CANIOC(4)
-#define CANIOC_ADD_EXTFILTER      _CANIOC(5)
+#define CANIOC_RTR                _CANIOCW(1, struct canioc_rtr_s)
+#define CANIOC_GET_BITTIMING      _CANIOCWR(2, struct canioc_bittiming_s)
+#define CANIOC_SET_BITTIMING      _CANIOCW(3, struct canioc_bittiming_s)
+#define CANIOC_ADD_STDFILTER      _CANIOCW(4, struct canioc_stdfilter_s)
+#define CANIOC_ADD_EXTFILTER      _CANIOCW(5, struct canioc_extfilter_s)
 #define CANIOC_DEL_STDFILTER      _CANIOC(6)
 #define CANIOC_DEL_EXTFILTER      _CANIOC(7)
-#define CANIOC_GET_CONNMODES      _CANIOC(8)
-#define CANIOC_SET_CONNMODES      _CANIOC(9)
+#define CANIOC_GET_CONNMODES      _CANIOCR(8, struct canioc_connmodes_s)
+#define CANIOC_SET_CONNMODES      _CANIOCW(9, struct canioc_connmodes_s)
 #define CANIOC_BUSOFF_RECOVERY    _CANIOC(10)
 #define CANIOC_SET_NART           _CANIOC(11)
 #define CANIOC_SET_ABOM           _CANIOC(12)
@@ -399,16 +399,16 @@
 #define CANIOC_OFLUSH             _CANIOC(14)
 #define CANIOC_IOFLUSH            _CANIOC(15)
 #define CANIOC_SET_STATE          _CANIOC(16)
-#define CANIOC_GET_STATE          _CANIOC(17)
+#define CANIOC_GET_STATE          _CANIOCR(17, unsigned long)
 #define CANIOC_SET_TRANSVSTATE    _CANIOC(18)
-#define CANIOC_GET_TRANSVSTATE    _CANIOC(19)
-#define CANIOC_SET_MSGALIGN       _CANIOC(20)
-#define CANIOC_GET_MSGALIGN       _CANIOC(21)
-#define CANIOC_GET_ERRORS         _CANIOC(22)
-#define CANIOC_SET_FIFO_FILTER    _CANIOC(23)
-#define CANIOC_GET_FIFO_FILTER    _CANIOC(24)
-#define CANIOC_SET_AUTORECOVERY_DELAY _CANIOC(25)
-#define CANIOC_GET_AUTORECOVERY_DELAY _CANIOC(26)
+#define CANIOC_GET_TRANSVSTATE    _CANIOCR(19, int)
+#define CANIOC_SET_MSGALIGN       _CANIOCW(20, unsigned int)
+#define CANIOC_GET_MSGALIGN       _CANIOCR(21, unsigned int)
+#define CANIOC_GET_ERRORS         _CANIOCR(22, struct canioc_errors_s)
+#define CANIOC_SET_FIFO_FILTER    _CANIOCW(23, struct can_filter_s)
+#define CANIOC_GET_FIFO_FILTER    _CANIOCR(24, struct can_filter_s)
+#define CANIOC_SET_AUTORECOVERY_DELAY _CANIOCW(25, unsigned int)
+#define CANIOC_GET_AUTORECOVERY_DELAY _CANIOCR(26, unsigned int)
 
 #define CAN_FIRST                 0x0001         /* First common command */
 #define CAN_NCMDS                 26             /* 26 common commands   */
@@ -1037,7 +1037,6 @@ struct canioc_connmodes_s
                                           * The node still receives messages. */
 };
 
-#ifdef CONFIG_CAN_EXTID
 /* CANIOC_ADD_EXTFILTER: */
 
 struct canioc_extfilter_s
@@ -1049,7 +1048,6 @@ struct canioc_extfilter_s
   uint8_t               xf_type;         /* See CAN_FILTER_* definitions */
   uint8_t               xf_prio;         /* See CAN_MSGPRIO_* definitions */
 };
-#endif
 
 /* CANIOC_ADD_STDFILTER: */
 

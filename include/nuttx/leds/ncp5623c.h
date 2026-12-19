@@ -68,7 +68,7 @@
 
 /* IOCTL commands */
 
-#define LEDIOC_SET_REG _ULEDIOC(1)        /* Arg: ncp5623c_set_reg_s * pointer */
+#define LEDIOC_SET_REG _ULEDIOCW(1, struct ncp5623c_set_reg_s) /* Arg: ncp5623c_set_reg_s * pointer */
 
 /****************************************************************************
  * Public Types

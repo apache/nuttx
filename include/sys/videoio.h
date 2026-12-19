@@ -1603,187 +1603,187 @@ struct v4l2_decoder_cmd
  * Address pointing to struct v4l2_capability
  */
 
-#define VIDIOC_QUERYCAP               _VIDIOC(0x0000)
+#define VIDIOC_QUERYCAP               _VIDIOCR(0x0000, struct v4l2_capability)
 
 /* Enumerate the formats supported by device */
 
-#define VIDIOC_ENUM_FMT               _VIDIOC(0x0002)
+#define VIDIOC_ENUM_FMT               _VIDIOCWR(0x0002, struct v4l2_fmtdesc)
 
 /* Get the data format */
 
-#define VIDIOC_G_FMT                  _VIDIOC(0x0004)
+#define VIDIOC_G_FMT                  _VIDIOCWR(0x0004, struct v4l2_format)
 
 /* Set the data format */
 
-#define VIDIOC_S_FMT                  _VIDIOC(0x0005)
+#define VIDIOC_S_FMT                  _VIDIOCWR(0x0005, struct v4l2_format)
 
 /* Initiate user pointer I/O */
 
-#define VIDIOC_REQBUFS                _VIDIOC(0x0008)
+#define VIDIOC_REQBUFS                _VIDIOCWR(0x0008, struct v4l2_requestbuffers)
 
 /* Query the status of a buffer */
 
-#define VIDIOC_QUERYBUF               _VIDIOC(0x0009)
+#define VIDIOC_QUERYBUF               _VIDIOCWR(0x0009, struct v4l2_buffer)
 
 /* Get frame buffer overlay parameters */
 
-#define VIDIOC_G_FBUF                 _VIDIOC(0x000a)
+#define VIDIOC_G_FBUF                 _IOC(_IOC_READ, _VIDIOCBASE, 0x000a, 0)
 
 /* Set frame buffer overlay parameters */
 
-#define VIDIOC_S_FBUF                 _VIDIOC(0x000b)
+#define VIDIOC_S_FBUF                 _IOC(_IOC_WRITE, _VIDIOCBASE, 0x000b, 0)
 
 /* Start or stop video overlay */
 
-#define VIDIOC_OVERLAY                _VIDIOC(0x000e)
+#define VIDIOC_OVERLAY                _VIDIOCW(0x000e, int)
 
 /* Enqueue an empty buffer */
 
-#define VIDIOC_QBUF                   _VIDIOC(0x000f)
+#define VIDIOC_QBUF                   _VIDIOCWR(0x000f, struct v4l2_buffer)
 
 /* Export a buffer as a DMABUF file descriptor */
 
-#define VIDIOC_EXPBUF                 _VIDIOC(0x0010)
+#define VIDIOC_EXPBUF                 _VIDIOCWR(0x0010, struct v4l2_exportbuffer)
 
 /* Dequeue a filled buffer */
 
-#define VIDIOC_DQBUF                  _VIDIOC(0x0011)
+#define VIDIOC_DQBUF                  _VIDIOCWR(0x0011, struct v4l2_buffer)
 
 /* Start streaming */
 
-#define VIDIOC_STREAMON               _VIDIOC(0x0012)
+#define VIDIOC_STREAMON               _VIDIOCW(0x0012, enum v4l2_buf_type)
 
 /* Stop streaming */
 
-#define VIDIOC_STREAMOFF              _VIDIOC(0x0013)
+#define VIDIOC_STREAMOFF              _VIDIOCW(0x0013, enum v4l2_buf_type)
 
 /* Get streaming parameters */
 
-#define VIDIOC_G_PARM                 _VIDIOC(0x0015)
+#define VIDIOC_G_PARM                 _VIDIOCWR(0x0015, struct v4l2_streamparm)
 
 /* Set streaming parameters */
 
-#define VIDIOC_S_PARM                 _VIDIOC(0x0016)
+#define VIDIOC_S_PARM                 _VIDIOCWR(0x0016, struct v4l2_streamparm)
 
 /* Query the video standard of the current input */
 
-#define VIDIOC_G_STD                  _VIDIOC(0x0017)
+#define VIDIOC_G_STD                  _VIDIOCR(0x0017, v4l2_std_id)
 
 /* Select the video standard of the current input */
 
-#define VIDIOC_S_STD                  _VIDIOC(0x0018)
+#define VIDIOC_S_STD                  _VIDIOCW(0x0018, v4l2_std_id)
 
 /* Enumerate supported video standards */
 
-#define VIDIOC_ENUMSTD                _VIDIOC(0x0019)
+#define VIDIOC_ENUMSTD                _VIDIOCWR(0x0019, struct v4l2_standard)
 
 /* Enumerate video inputs */
 
-#define VIDIOC_ENUMINPUT              _VIDIOC(0x001a)
+#define VIDIOC_ENUMINPUT              _VIDIOCWR(0x001a, struct v4l2_input)
 
 /* Get current control value.
  *  This request is a special case of VIDIOC_G_EXT_CTRLS.
  *  Address pointing to struct #v4l2_control
  */
 
-#define VIDIOC_G_CTRL                 _VIDIOC(0x001b)
+#define VIDIOC_G_CTRL                 _VIDIOCWR(0x001b, struct v4l2_control)
 
 /* Set control value.
  *  This request is a special case of VIDIOC_S_EXT_CTRLS.
  *  Address pointing to struct #v4l2_control
  */
 
-#define VIDIOC_S_CTRL                 _VIDIOC(0x001c)
+#define VIDIOC_S_CTRL                 _VIDIOCWR(0x001c, struct v4l2_control)
 
 /* Query control */
 
-#define VIDIOC_QUERYCTRL              _VIDIOC(0x0024)
+#define VIDIOC_QUERYCTRL              _VIDIOCWR(0x0024, struct v4l2_queryctrl)
 
 /* Query menu */
 
-#define VIDIOC_QUERYMENU              _VIDIOC(0x0025)
+#define VIDIOC_QUERYMENU              _VIDIOCWR(0x0025, struct v4l2_querymenu)
 
 /* Get video input */
 
-#define VIDIOC_G_INPUT                _VIDIOC(0x0026)
+#define VIDIOC_G_INPUT                _VIDIOCR(0x0026, int)
 
 /* Set video input */
 
-#define VIDIOC_S_INPUT                _VIDIOC(0x0027)
+#define VIDIOC_S_INPUT                _VIDIOCWR(0x0027, int)
 
 /* Set video crop and scale */
 
-#define VIDIOC_CROPCAP                _VIDIOC(0x003a)
+#define VIDIOC_CROPCAP                _VIDIOCWR(0x003a, struct v4l2_cropcap)
 
 /* Query video standard */
 
-#define VIDIOC_QUERYSTD               _VIDIOC(0x003f)
+#define VIDIOC_QUERYSTD               _VIDIOCR(0x003f, v4l2_std_id)
 
 /* Try format */
 
-#define VIDIOC_TRY_FMT                _VIDIOC(0x0040)
+#define VIDIOC_TRY_FMT                _VIDIOCWR(0x0040, struct v4l2_format)
 
 /* Get current control value
  *  Address pointing to struct #v4l2_ext_controls
  */
 
-#define VIDIOC_G_EXT_CTRLS            _VIDIOC(0x0047)
+#define VIDIOC_G_EXT_CTRLS            _VIDIOCWR(0x0047, struct v4l2_ext_controls)
 
 /* Set control value
  *  Address pointing to struct #v4l2_ext_controls
  */
 
-#define VIDIOC_S_EXT_CTRLS            _VIDIOC(0x0048)
+#define VIDIOC_S_EXT_CTRLS            _VIDIOCWR(0x0048, struct v4l2_ext_controls)
 
 /* Try control value
  *  Address pointing to struct #v4l2_ext_controls
  */
 
-#define VIDIOC_TRY_EXT_CTRLS          _VIDIOC(0x0049)
+#define VIDIOC_TRY_EXT_CTRLS          _VIDIOCWR(0x0049, struct v4l2_ext_controls)
 
 /* Enumerate the framesizes supported by device */
 
-#define VIDIOC_ENUM_FRAMESIZES        _VIDIOC(0x004a)
+#define VIDIOC_ENUM_FRAMESIZES        _VIDIOCWR(0x004a, struct v4l2_frmsizeenum)
 
 /* Enumerate the frameintervals supported by device */
 
-#define VIDIOC_ENUM_FRAMEINTERVALS    _VIDIOC(0x004b)
+#define VIDIOC_ENUM_FRAMEINTERVALS    _VIDIOCWR(0x004b, struct v4l2_frmivalenum)
 
 /* Execute an encoder command */
 
-#define VIDIOC_ENCODER_CMD            _VIDIOC(0x004d)
+#define VIDIOC_ENCODER_CMD            _VIDIOCWR(0x004d, struct v4l2_encoder_cmd)
 
 /* Dequeue event */
 
-#define VIDIOC_DQEVENT                _VIDIOC(0x0059)
+#define VIDIOC_DQEVENT                _VIDIOCR(0x0059, struct v4l2_event)
 
 /* Subscribe event */
 
-#define VIDIOC_SUBSCRIBE_EVENT        _VIDIOC(0x005a)
+#define VIDIOC_SUBSCRIBE_EVENT        _VIDIOCW(0x005a, struct v4l2_event_subscription)
 
 /* Unsubscribe event */
 
-#define VIDIOC_UNSUBSCRIBE_EVENT      _VIDIOC(0x005b)
+#define VIDIOC_UNSUBSCRIBE_EVENT      _VIDIOCW(0x005b, struct v4l2_event_subscription)
 
 /* Get clip
  * Address pointing to struct v4l2_selection
  */
 
-#define VIDIOC_G_SELECTION            _VIDIOC(0x005e)
+#define VIDIOC_G_SELECTION            _VIDIOCWR(0x005e, struct v4l2_selection)
 
 /* Set clip
  * Address pointing to struct v4l2_selection
  */
 
-#define VIDIOC_S_SELECTION            _VIDIOC(0x005f)
+#define VIDIOC_S_SELECTION            _VIDIOCWR(0x005f, struct v4l2_selection)
 
 /* Execute an decoder command */
 
-#define VIDIOC_DECODER_CMD            _VIDIOC(0x0060)
+#define VIDIOC_DECODER_CMD            _VIDIOCWR(0x0060, struct v4l2_decoder_cmd)
 
 /* Query control */
 
-#define VIDIOC_QUERY_EXT_CTRL         _VIDIOC(0x00c0)
+#define VIDIOC_QUERY_EXT_CTRL         _VIDIOCWR(0x00c0, struct v4l2_query_ext_ctrl)
 
 /* Cancel DQBUF
  *  enum #v4l2_buf_type
@@ -1813,25 +1813,25 @@ struct v4l2_decoder_cmd
  *  Address pointing to struct v4s_query_ext_ctrl_scene
  */
 
-#define V4SIOC_QUERY_EXT_CTRL_SCENE   _VIDIOC(0x00c5)
+#define V4SIOC_QUERY_EXT_CTRL_SCENE   _VIDIOCWR(0x00c5, struct v4s_query_ext_ctrl_scene)
 
 /* Query menu for scene parameter
  *  Address pointing to struct v4s_querymenu_scene
  */
 
-#define V4SIOC_QUERYMENU_SCENE        _VIDIOC(0x00c6)
+#define V4SIOC_QUERYMENU_SCENE        _VIDIOCWR(0x00c6, struct v4s_querymenu_scene)
 
 /* Get current control value
  *  Address pointing to struct v4s_ext_controls_scene
  */
 
-#define V4SIOC_G_EXT_CTRLS_SCENE      _VIDIOC(0x00c7)
+#define V4SIOC_G_EXT_CTRLS_SCENE      _VIDIOCWR(0x00c7, struct v4s_ext_controls_scene)
 
 /* Set control value
  *  Address pointing to struct v4s_ext_controls_scene
  */
 
-#define V4SIOC_S_EXT_CTRLS_SCENE      _VIDIOC(0x00c8)
+#define V4SIOC_S_EXT_CTRLS_SCENE      _VIDIOCWR(0x00c8, struct v4s_ext_controls_scene)
 
 #ifdef __cplusplus
 }
