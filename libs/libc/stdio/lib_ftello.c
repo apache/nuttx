@@ -51,35 +51,30 @@
  *
  ****************************************************************************/
 
-#ifndef CONFIG_STDIO_DISABLE_BUFFERING
-static off_t lib_getoffset(FAR FILE *stream)
+static off_t lib_getoffset_unlocked(FAR FILE *stream)
 {
   off_t offset = 0;
 
-  flockfile(stream);
-
-  if (stream->fs_bufstart !=
-      NULL && stream->fs_bufread !=
-      stream->fs_bufstart)
+#ifndef CONFIG_STDIO_DISABLE_BUFFERING
+  if (stream->fs_bufstart != NULL)
     {
-#if CONFIG_NUNGET_CHARS > 0
-      offset = stream->fs_bufread - stream->fs_bufpos +
-                 stream->fs_nungotten;
-#else
-      offset = stream->fs_bufread - stream->fs_bufpos;
+      if (stream->fs_bufread != stream->fs_bufstart)
+        {
+          offset = stream->fs_bufread - stream->fs_bufpos;
+        }
+      else
+        {
+          offset = -(stream->fs_bufpos - stream->fs_bufstart);
+        }
+    }
 #endif
-    }
-  else
-    {
-      offset = -(stream->fs_bufpos - stream->fs_bufstart);
-    }
 
-  funlockfile(stream);
+#if CONFIG_NUNGET_CHARS > 0
+  offset += stream->fs_nungotten;
+#endif
+
   return offset;
 }
-#else
-#  define lib_getoffset(stream) (0)
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -93,7 +88,8 @@ static off_t lib_getoffset(FAR FILE *stream)
  *   the stream pointed to by stream.
  *
  * Returned Value:
- *   Zero on success; -1 on failure with errno set appropriately.
+ *   The current file position on success; -1 on failure with errno set
+ *   appropriately.
  *
  ****************************************************************************/
 
@@ -104,14 +100,16 @@ off_t ftello(FAR FILE *stream)
 
   /* Verify that we were provided with a stream */
 
-  if (!stream)
+  if (stream == NULL)
     {
       set_errno(EBADF);
       return ERROR;
     }
 
+  flockfile(stream);
+
   /* Perform the lseek to the current position.  This will not move the
-   * file pointer, but will return its current setting
+   * file pointer, but will return its current setting.
    */
 
   if (stream->fs_iofunc.seek != NULL)
@@ -126,10 +124,13 @@ off_t ftello(FAR FILE *stream)
 
   if (position != (off_t)-1)
     {
-      return position - lib_getoffset(stream);
+      position -= lib_getoffset_unlocked(stream);
+      if (position < 0)
+        {
+          position = 0;
+        }
     }
-  else
-    {
-      return ERROR;
-    }
+
+  funlockfile(stream);
+  return position;
 }

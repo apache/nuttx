@@ -41,36 +41,41 @@
 
 int ungetc(int c, FAR FILE *stream)
 {
+  int ret = EOF;
 #if CONFIG_NUNGET_CHARS > 0
   int nungotten;
+  unsigned char ch;
 #endif
 
   /* Verify that a non-NULL stream was provided and c is not EOF */
 
-  if (!stream || c == EOF)
+  if (stream == NULL || c == EOF)
     {
       return EOF;
     }
+
+  flockfile(stream);
 
   /* Stream must be open for read access */
 
   if ((stream->fs_oflags & O_ACCMODE) == O_WRONLY)
     {
+      funlockfile(stream);
       return EOF;
     }
 
 #if CONFIG_NUNGET_CHARS > 0
   nungotten = stream->fs_nungotten;
-  if (stream->fs_nungotten < CONFIG_NUNGET_CHARS)
+  if (nungotten < CONFIG_NUNGET_CHARS)
     {
-      stream->fs_ungotten[nungotten] = c;
+      ch = (unsigned char)c;
+      stream->fs_ungotten[nungotten] = ch;
       stream->fs_nungotten = nungotten + 1;
       stream->fs_flags &= ~__FS_FLAG_EOF;
-      return c;
+      ret = ch;
     }
-  else
 #endif
-    {
-      return EOF;
-    }
+
+  funlockfile(stream);
+  return ret;
 }

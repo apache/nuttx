@@ -50,6 +50,7 @@
 
 int lib_rdflush_unlocked(FAR FILE *stream)
 {
+  off_t rdoffset = 0;
   int ret;
 
   /* Sanity checking */
@@ -60,41 +61,21 @@ int lib_rdflush_unlocked(FAR FILE *stream)
       return ERROR;
     }
 
-  /* Do nothing if there is no I/O buffer */
+  /* Calculate any unread buffered bytes and ungetc() characters */
 
-  if (stream->fs_bufstart == NULL)
+  if (stream->fs_bufstart != NULL &&
+      stream->fs_bufread != stream->fs_bufstart)
     {
-      return OK;
+      rdoffset = stream->fs_bufread - stream->fs_bufpos;
     }
 
-  /* If the buffer is currently being used for read access, then discard all
-   * of the read-ahead data. We do not support concurrent buffered read/write
-   * access.
-   */
+#if CONFIG_NUNGET_CHARS > 0
+  rdoffset += stream->fs_nungotten;
+#endif
 
-  if (stream->fs_bufread != stream->fs_bufstart)
+  if (rdoffset > 0)
     {
-      /* Now adjust the stream pointer to account for the read-ahead data
-       * that was not actually read by the user.
-       */
-
-#if CONFIG_NUNGET_CHARS > 0
-      off_t rdoffset = stream->fs_bufread - stream->fs_bufpos +
-                       stream->fs_nungotten;
-#else
-      off_t rdoffset = stream->fs_bufread - stream->fs_bufpos;
-#endif
-      /* Mark the buffer as empty (do this before calling fseek() because
-       * fseek() also calls this function).
-       */
-
-      stream->fs_bufpos = stream->fs_bufread = stream->fs_bufstart;
-#if CONFIG_NUNGET_CHARS > 0
-      stream->fs_nungotten = 0;
-#endif
-      /* Then seek to the position corresponding to the last data read by the
-       * user
-       */
+      /* Adjust the stream pointer to account for the unread data */
 
       rdoffset = -rdoffset;
       if (stream->fs_iofunc.seek != NULL)
@@ -112,6 +93,18 @@ int lib_rdflush_unlocked(FAR FILE *stream)
           return ERROR;
         }
     }
+
+  /* Mark the read buffer and ungetc() state as empty */
+
+  if (stream->fs_bufstart != NULL &&
+      stream->fs_bufread != stream->fs_bufstart)
+    {
+      stream->fs_bufpos = stream->fs_bufread = stream->fs_bufstart;
+    }
+
+#if CONFIG_NUNGET_CHARS > 0
+  stream->fs_nungotten = 0;
+#endif
 
   return OK;
 }
