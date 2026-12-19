@@ -78,12 +78,14 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
   int want_century = 0;
   int century = 0;
   int relyear = 0;
-  #ifdef CONFIG_LIBC_LOCALE
+  int hour12 = -1;
+  int ampm = -1;
+#ifdef CONFIG_LIBC_LOCALE
   FAR const char *ex;
 #endif
 #if defined(CONFIG_LIBC_LOCALE) || defined(CONFIG_LIBC_LOCALTIME)
   size_t len;
-  #endif
+#endif
 
   if (!s || !f || !tm)
     {
@@ -136,6 +138,16 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
       else
         {
           w = -1;
+        }
+
+      if (*f == 'E' || *f == 'O')
+        {
+          f++;
+        }
+
+      if (*f == '\0')
+        {
+          return NULL;
         }
 
       adj = 0;
@@ -216,10 +228,11 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
             dest = &tm->tm_hour;
             min = 0;
             range = 24;
+            hour12 = -1;
             goto numeric_range;
 
           case 'I':
-            dest = &tm->tm_hour;
+            dest = &hour12;
             min = 1;
             range = 12;
             goto numeric_range;
@@ -266,23 +279,35 @@ FAR char *strptime(FAR const char *restrict s, FAR const char *restrict f,
 
           case 's':
 
-            /* Seconds since epoch (effect on tm is unspecified) */
+            /* Seconds since epoch */
 
-            if (*s == '-')
-              {
-                s++;
-              }
+            {
+              FAR char *endptr;
+              time_t epoch;
+              long long val;
 
-            if (!isdigit(*s))
-              {
-                return NULL;
-              }
+              if (*s != '-' && *s != '+' && !isdigit(*s))
+                {
+                  return NULL;
+                }
 
-            while (isdigit(*s))
-              {
-                s++;
-              }
+              val = strtoll(s, &endptr, 10);
+              if (endptr == s)
+                {
+                  return NULL;
+                }
 
+              epoch = (time_t)val;
+              if (gmtime_r(&epoch, tm) == NULL)
+                {
+                  return NULL;
+                }
+
+              want_century = 0;
+              hour12 = -1;
+              ampm = -1;
+              s = endptr;
+            }
             break;
 
           case 'S':
@@ -456,6 +481,11 @@ numeric_range:
               }
 
             *dest -= adj;
+            if (dest == &tm->tm_wday && *dest == 7)
+              {
+                *dest = 0;
+              }
+
             goto update;
 
 numeric_digits:
@@ -483,17 +513,17 @@ numeric_digits:
                 *dest = *dest * 10 + *s++ - '0';
               }
 
+            if ((neg || *dest > 99) && dest == &relyear)
+              {
+                return NULL;
+              }
+
             if (neg)
               {
                 *dest = -*dest;
               }
 
             *dest -= adj;
-            if (*dest < 0 || (*dest > 99 && w == 2))
-              {
-                return NULL;
-              }
-
             goto update;
 
 #ifdef CONFIG_LIBC_LOCALE
@@ -532,7 +562,7 @@ numeric_digits:
             len = strlen(ex);
             if (!strncasecmp(s, ex, len))
               {
-                tm->tm_hour %= 12;
+                ampm = 0;
                 s += len;
                 break;
               }
@@ -541,8 +571,7 @@ numeric_digits:
             len = strlen(ex);
             if (!strncasecmp(s, ex, len))
               {
-                tm->tm_hour %= 12;
-                tm->tm_hour += 12;
+                ampm = 1;
                 s += len;
                 break;
               }
@@ -617,6 +646,27 @@ update:
 
             ;
         }
+    }
+
+  if (hour12 >= 0)
+    {
+      tm->tm_hour = hour12;
+      if (ampm == 0)
+        {
+          tm->tm_hour %= 12;
+        }
+      else if (ampm == 1)
+        {
+          tm->tm_hour = (tm->tm_hour % 12) + 12;
+        }
+    }
+  else if (ampm == 0)
+    {
+      tm->tm_hour %= 12;
+    }
+  else if (ampm == 1)
+    {
+      tm->tm_hour = (tm->tm_hour % 12) + 12;
     }
 
   /* Finalize year calculations */
