@@ -29,6 +29,7 @@
 #include <assert.h>
 #include <nuttx/debug.h>
 #include <execinfo.h>
+#include <sys/param.h>
 
 #include <nuttx/arch.h>
 #include <nuttx/sched.h>
@@ -160,8 +161,20 @@ void mm_forcefree(FAR struct mm_heap_s *heap, FAR void *mem)
 
   if (!MM_NODE_IS_ALLOC(node))
     {
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+      FAR void *bt[8];
+
+      mm_trace_backtrace(NULL, bt, nitems(bt));
+      mm_trace_diag(DIAG_MM_FREE_FAIL,
+                    "address:%p, reason:%s,"
+                    "Backtrace:%p %p %p %p %p %p %p %p",
+                    mem, "double-free", bt[0], bt[1], bt[2], bt[3],
+                    bt[4], bt[5], bt[6], bt[7]);
+#else
       mm_trace_diag(DIAG_MM_FREE_FAIL, "address:%p, reason:%s",
                     mem, "double-free");
+#endif
       kasan_bypass(bypass);
       mm_unlock(heap);
       DEBUGPANIC();

@@ -27,6 +27,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <string.h>
+
 #include <nuttx/sched_note.h>
 
 /****************************************************************************
@@ -349,6 +351,28 @@
 #  define wireless_trace_mark(s)
 #  define wireless_trace_printf(...)
 #  define wireless_trace_diag(...)
+#endif
+
+/* Helper: capture a backtrace for the heap failure reports.  It is only
+ * compiled in when the mm trace itself is enabled and the architecture
+ * can provide a backtrace: CONFIG_SCHED_BACKTRACE builds the
+ * up_backtrace() sources, and CONFIG_ARCH_HAVE_BACKTRACE is what makes
+ * <nuttx/arch.h>, included through <nuttx/sched_note.h>, declare it.
+ * The buffer is cleared before the capture so that the unused slots
+ * report as NULL instead of stale stack data.
+ */
+
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+#  define mm_trace_backtrace(tcb, buf, size) \
+     do \
+       { \
+         memset(buf, 0, (size) * sizeof((buf)[0])); \
+         up_backtrace(tcb, buf, size, 0); \
+       } \
+     while (0)
+#else
+#  define mm_trace_backtrace(tcb, buf, size) do {} while (0)
 #endif
 
 /* Diagnostic IDs */

@@ -756,9 +756,24 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           spin_unlock_irqrestore_notrace(&pool->lock, flags);
           merr("ERROR: mempool_allocate: maxalloc=%zu\n",
                pool->maxalloc);
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+          {
+            FAR void *bt[8];
+
+            mm_trace_backtrace(NULL, bt, nitems(bt));
+            mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+                          "Pool:%p,BlockSize:%zu,Total:%zu,Alloc:%zu,"
+                          "Backtrace:%p %p %p %p %p %p %p %p",
+                          pool, pool->blocksize, pool->ntotal,
+                          pool->nalloc, bt[0], bt[1], bt[2], bt[3],
+                          bt[4], bt[5], bt[6], bt[7]);
+          }
+#else
           mm_trace_diag(DIAG_MM_ALLOC_FAIL,
                         "Pool:%p,BlockSize:%zu,Total:%zu,Alloc:%zu",
                         pool, pool->blocksize, pool->ntotal, pool->nalloc);
+#endif
           break;
         }
       else
@@ -796,10 +811,24 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                     }
                   else
                     {
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+                      FAR void *bt[8];
+
+                      mm_trace_backtrace(NULL, bt, nitems(bt));
+                      mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+                                    "Pool:%p,BlockSize:%zu,Total:%zu,"
+                                    "Alloc:%zu,"
+                                    "Backtrace:%p %p %p %p %p %p %p %p",
+                                    pool, pool->blocksize, pool->ntotal,
+                                    pool->nalloc, bt[0], bt[1], bt[2],
+                                    bt[3], bt[4], bt[5], bt[6], bt[7]);
+#else
                       mm_trace_diag(DIAG_MM_ALLOC_FAIL,
                                     "Pool:%p,BlockSize:%zu,Total:%zu,"
                                     "Alloc:%zu", pool, pool->blocksize,
                                     pool->ntotal, pool->nalloc);
+#endif
                     }
                 }
               else if (mempool_can_wait(pool) && timeout)
@@ -921,8 +950,20 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 
   if (record->magic != MEMPOOL_MAGIC_ALLOC)
     {
+#if defined(CONFIG_TRACE_MM) && defined(CONFIG_SCHED_BACKTRACE) && \
+    defined(CONFIG_ARCH_HAVE_BACKTRACE)
+      FAR void *bt[8];
+
+      mm_trace_backtrace(NULL, bt, nitems(bt));
+      mm_trace_diag(DIAG_MM_FREE_FAIL,
+                    "Address:%p,Reason:double-free,"
+                    "Backtrace:%p %p %p %p %p %p %p %p",
+                    blk, bt[0], bt[1], bt[2], bt[3],
+                    bt[4], bt[5], bt[6], bt[7]);
+#else
       mm_trace_diag(DIAG_MM_FREE_FAIL,
                     "Address:%p,Reason:double-free", blk);
+#endif
       DEBUGPANIC();
       return;
     }
