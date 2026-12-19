@@ -588,7 +588,9 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info);
  *
  * Description:
  *   Iterate over all allocated (in-use) blocks in the mempool and invoke
- *   the callback for each one. The pool lock is held during iteration.
+ *   the callback for each one. The callback is invoked without holding
+ *   the pool lock, so it may sleep, but the block may be freed or
+ *   reallocated concurrently.
  *
  * Input Parameters:
  *   pool     - Address of the memory pool.
@@ -606,8 +608,9 @@ void mempool_foreach_used(FAR struct mempool_s *pool,
  * Name: mempool_foreach_free
  *
  * Description:
- *   Iterate over all free blocks in the mempool and invoke
- *   the callback for each one. The pool lock is held during iteration.
+ *   Iterate over all free blocks in the mempool and invoke the callback
+ *   for each one. The callback is invoked without holding the pool lock,
+ *   so it may sleep, but the block may be allocated concurrently.
  *
  * Input Parameters:
  *   pool     - Address of the memory pool.
