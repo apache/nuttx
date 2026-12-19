@@ -26,48 +26,47 @@ if(CONFIG_MM_IOB)
       iob_add_queue.c
       iob_alloc.c
       iob_clone.c
-      iob_concat.c
       iob_copyin.c
       iob_copyout.c
       iob_contig.c
       iob_foreach.c
       iob_free.c
-      iob_free_chain.c
-      iob_free_queue.c
       iob_initialize.c
       iob_pack.c
-      iob_peek_queue.c
-      iob_remove_queue.c
       iob_trimhead.c
-      iob_trimhead_queue.c
       iob_trimtail.c
       iob_navail.c
       iob_free_queue_qentry.c
-      iob_tailroom.c
-      iob_get_queue_info.c
       iob_reserve.c
       iob_share.c
-      iob_update_pktlen.c
-      iob_count.c)
-
-  if(CONFIG_IOB_NOTIFIER)
-    list(APPEND SRCS iob_notifier.c)
-  endif()
+      iob_update_pktlen.c)
 
   if(CONFIG_DEBUG_FEATURES)
     list(APPEND SRCS iob_dump.c)
   endif()
 
-  if(CONFIG_IOB_SECTION)
-    target_compile_options(mm PRIVATE -DIOB_SECTION="${CONFIG_IOB_SECTION}")
-  endif()
+  if(CONFIG_BMP)
+    foreach(cpu RANGE 0 5)
+      foreach(level "1" "2" "3")
+        set(varname "CONFIG_IOB_SECTION${level}_CPU${cpu}")
+        if(${varname})
+          target_compile_options(
+            mm PRIVATE -DIOB_SECTION${level}_CPU${cpu}="${${varname}}")
+        endif()
+      endforeach()
+    endforeach()
+  else()
+    if(CONFIG_IOB_SECTION)
+      target_compile_options(mm PRIVATE -DIOB_SECTION="${CONFIG_IOB_SECTION}")
+    endif()
 
-  if(CONFIG_IOB_SECTION2)
-    target_compile_options(mm PRIVATE -DIOB_SECTION2="${CONFIG_IOB_SECTION2}")
-  endif()
+    if(CONFIG_IOB_SECTION2)
+      target_compile_options(mm PRIVATE -DIOB_SECTION2="${CONFIG_IOB_SECTION2}")
+    endif()
 
-  if(CONFIG_IOB_SECTION3)
-    target_compile_options(mm PRIVATE -DIOB_SECTION3="${CONFIG_IOB_SECTION3}")
+    if(CONFIG_IOB_SECTION3)
+      target_compile_options(mm PRIVATE -DIOB_SECTION3="${CONFIG_IOB_SECTION3}")
+    endif()
   endif()
   target_sources(mm PRIVATE ${SRCS})
 

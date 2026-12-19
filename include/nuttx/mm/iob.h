@@ -30,10 +30,12 @@
 #include <nuttx/config.h>
 #include <nuttx/atomic.h>
 #include <nuttx/compiler.h>
+#include <nuttx/percpu.h>
 
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include <assert.h>
 #include <stdio.h>
 #include <sys/param.h>
 #include <nuttx/mm/mm.h>
@@ -70,6 +72,212 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
 #  define CONFIG_IOB_THROTTLE 0
 #endif
 
+#ifdef CONFIG_BMP
+
+/* Fill in 0 defaults so the MAX macros and static arrays below are
+ * valid for CPUs and levels that are not configured.
+ */
+
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU0
+#    define CONFIG_IOB_NBUFFERS2_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU0
+#    define CONFIG_IOB_BUFSIZE2_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU0
+#    define CONFIG_IOB_NBUFFERS3_CPU0 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU0
+#    define CONFIG_IOB_BUFSIZE3_CPU0 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU1
+#    define CONFIG_IOB_NPOOLS_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU1
+#    define CONFIG_IOB_NBUFFERS1_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU1
+#    define CONFIG_IOB_BUFSIZE1_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU1
+#    define CONFIG_IOB_NBUFFERS2_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU1
+#    define CONFIG_IOB_BUFSIZE2_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU1
+#    define CONFIG_IOB_NBUFFERS3_CPU1 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU1
+#    define CONFIG_IOB_BUFSIZE3_CPU1 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU2
+#    define CONFIG_IOB_NPOOLS_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU2
+#    define CONFIG_IOB_NBUFFERS1_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU2
+#    define CONFIG_IOB_BUFSIZE1_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU2
+#    define CONFIG_IOB_NBUFFERS2_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU2
+#    define CONFIG_IOB_BUFSIZE2_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU2
+#    define CONFIG_IOB_NBUFFERS3_CPU2 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU2
+#    define CONFIG_IOB_BUFSIZE3_CPU2 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU3
+#    define CONFIG_IOB_NPOOLS_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU3
+#    define CONFIG_IOB_NBUFFERS1_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU3
+#    define CONFIG_IOB_BUFSIZE1_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU3
+#    define CONFIG_IOB_NBUFFERS2_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU3
+#    define CONFIG_IOB_BUFSIZE2_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU3
+#    define CONFIG_IOB_NBUFFERS3_CPU3 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU3
+#    define CONFIG_IOB_BUFSIZE3_CPU3 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU4
+#    define CONFIG_IOB_NPOOLS_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU4
+#    define CONFIG_IOB_NBUFFERS1_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU4
+#    define CONFIG_IOB_BUFSIZE1_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU4
+#    define CONFIG_IOB_NBUFFERS2_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU4
+#    define CONFIG_IOB_BUFSIZE2_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU4
+#    define CONFIG_IOB_NBUFFERS3_CPU4 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU4
+#    define CONFIG_IOB_BUFSIZE3_CPU4 0
+#  endif
+
+#  ifndef CONFIG_IOB_NPOOLS_CPU5
+#    define CONFIG_IOB_NPOOLS_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS1_CPU5
+#    define CONFIG_IOB_NBUFFERS1_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE1_CPU5
+#    define CONFIG_IOB_BUFSIZE1_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS2_CPU5
+#    define CONFIG_IOB_NBUFFERS2_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE2_CPU5
+#    define CONFIG_IOB_BUFSIZE2_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_NBUFFERS3_CPU5
+#    define CONFIG_IOB_NBUFFERS3_CPU5 0
+#  endif
+#  ifndef CONFIG_IOB_BUFSIZE3_CPU5
+#    define CONFIG_IOB_BUFSIZE3_CPU5 0
+#  endif
+
+/* Maximum number of pool levels across all CPUs.  Used as the second
+ * dimension of g_iob_cpu_pool[NCPUS][NPOOLS].
+ */
+
+#  define CONFIG_IOB_NPOOLS \
+    MAX(MAX(MAX(CONFIG_IOB_NPOOLS_CPU0, CONFIG_IOB_NPOOLS_CPU1), \
+            MAX(CONFIG_IOB_NPOOLS_CPU2, CONFIG_IOB_NPOOLS_CPU3)), \
+            MAX(CONFIG_IOB_NPOOLS_CPU4, CONFIG_IOB_NPOOLS_CPU5))
+
+/* Maximum level-1 buffer size across all CPUs.  struct iob_s is
+ * shared by every CPU, so its field widths must fit the widest.
+ */
+
+#  define CONFIG_IOB_BUFSIZE_MAX \
+    MAX(MAX(MAX(CONFIG_IOB_BUFSIZE1_CPU0, CONFIG_IOB_BUFSIZE1_CPU1), \
+            MAX(CONFIG_IOB_BUFSIZE1_CPU2, CONFIG_IOB_BUFSIZE1_CPU3)), \
+            MAX(CONFIG_IOB_BUFSIZE1_CPU4, CONFIG_IOB_BUFSIZE1_CPU5))
+
+#  define CONFIG_IOB_NBUFFERS_CPU0 \
+    (CONFIG_IOB_NBUFFERS1_CPU0 + CONFIG_IOB_NBUFFERS2_CPU0 + \
+     CONFIG_IOB_NBUFFERS3_CPU0)
+#  define CONFIG_IOB_NBUFFERS_CPU1 \
+    (CONFIG_IOB_NBUFFERS1_CPU1 + CONFIG_IOB_NBUFFERS2_CPU1 + \
+     CONFIG_IOB_NBUFFERS3_CPU1)
+#  define CONFIG_IOB_NBUFFERS_CPU2 \
+    (CONFIG_IOB_NBUFFERS1_CPU2 + CONFIG_IOB_NBUFFERS2_CPU2 + \
+     CONFIG_IOB_NBUFFERS3_CPU2)
+#  define CONFIG_IOB_NBUFFERS_CPU3 \
+    (CONFIG_IOB_NBUFFERS1_CPU3 + CONFIG_IOB_NBUFFERS2_CPU3 + \
+     CONFIG_IOB_NBUFFERS3_CPU3)
+#  define CONFIG_IOB_NBUFFERS_CPU4 \
+    (CONFIG_IOB_NBUFFERS1_CPU4 + CONFIG_IOB_NBUFFERS2_CPU4 + \
+     CONFIG_IOB_NBUFFERS3_CPU4)
+#  define CONFIG_IOB_NBUFFERS_CPU5 \
+    (CONFIG_IOB_NBUFFERS1_CPU5 + CONFIG_IOB_NBUFFERS2_CPU5 + \
+     CONFIG_IOB_NBUFFERS3_CPU5)
+
+#  define CONFIG_IOB_NBUFFERS_MAX \
+    MAX(MAX(MAX(CONFIG_IOB_NBUFFERS_CPU0, CONFIG_IOB_NBUFFERS_CPU1), \
+            MAX(CONFIG_IOB_NBUFFERS_CPU2, CONFIG_IOB_NBUFFERS_CPU3)), \
+            MAX(CONFIG_IOB_NBUFFERS_CPU4, CONFIG_IOB_NBUFFERS_CPU5))
+
+/* Per-CPU per-level configuration, indexed by [cpu][level].  Defined
+ * once in mm/iob/iob_initialize.c.
+ */
+
+extern const int g_iob_nbuffers[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+extern const int g_iob_bufsize[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+
+static inline_function int iob_get_nbuffers(int level)
+{
+  if (level >= CONFIG_IOB_NPOOLS)
+    {
+      return 0;
+    }
+
+  return g_iob_nbuffers[this_cpu()][level];
+}
+
+static inline_function int iob_get_bufsize(int level)
+{
+  if (level >= CONFIG_IOB_NPOOLS)
+    {
+      return 0;
+    }
+
+  return g_iob_bufsize[this_cpu()][level];
+}
+
+#  define CONFIG_IOB_NBUFFERS  iob_get_nbuffers(0)
+#  define CONFIG_IOB_NBUFFERS2 iob_get_nbuffers(1)
+#  define CONFIG_IOB_NBUFFERS3 iob_get_nbuffers(2)
+#  define CONFIG_IOB_BUFSIZE   iob_get_bufsize(0)
+#  define CONFIG_IOB_BUFSIZE2  iob_get_bufsize(1)
+#  define CONFIG_IOB_BUFSIZE3  iob_get_bufsize(2)
+#else /* !CONFIG_BMP */
+
 /* Some I/O buffers should be allocated */
 
 #if !defined(CONFIG_IOB_NBUFFERS)
@@ -84,6 +292,19 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
 #if CONFIG_IOB_NBUFFERS <= CONFIG_IOB_THROTTLE
 #  error CONFIG_IOB_NBUFFERS <= CONFIG_IOB_THROTTLE
 #endif
+
+#  define CONFIG_IOB_BUFSIZE_MAX CONFIG_IOB_BUFSIZE
+
+#  if CONFIG_IOB_NPOOLS <= 1
+#    define CONFIG_IOB_NBUFFERS_MAX CONFIG_IOB_NBUFFERS
+#  elif CONFIG_IOB_NPOOLS <= 2
+#    define CONFIG_IOB_NBUFFERS_MAX \
+       (CONFIG_IOB_NBUFFERS + CONFIG_IOB_NBUFFERS2)
+#  else
+#    define CONFIG_IOB_NBUFFERS_MAX \
+       (CONFIG_IOB_NBUFFERS + CONFIG_IOB_NBUFFERS2 + CONFIG_IOB_NBUFFERS3)
+#  endif
+#endif /* CONFIG_BMP */
 
 /* Default config of alignment and head padding size */
 
@@ -193,7 +414,7 @@ struct iob_s
 
   /* Payload */
 
-#if CONFIG_IOB_BUFSIZE < 256
+#if CONFIG_IOB_BUFSIZE_MAX < 256
   uint8_t  io_len;      /* Length of the data in the entry */
   uint8_t  io_offset;   /* Data begins at this offset */
 #else
@@ -466,7 +687,21 @@ int iob_unshare(FAR struct iob_s **iob, bool data);
  ****************************************************************************/
 
 #ifdef CONFIG_IOB_NOTIFIER
-int iob_notifier_setup(int qid, worker_t worker, FAR void *arg);
+static inline_function
+int iob_notifier_setup(int qid, worker_t worker, FAR void *arg)
+{
+  struct work_notifier_s info;
+
+  DEBUGASSERT(worker != NULL);
+
+  info.evtype    = WORK_IOB_AVAIL;
+  info.qid       = qid;
+  info.qualifier = NULL;
+  info.arg       = arg;
+  info.worker    = worker;
+
+  return work_notifier_setup(&info);
+}
 #endif
 
 /****************************************************************************
@@ -488,7 +723,10 @@ int iob_notifier_setup(int qid, worker_t worker, FAR void *arg);
  ****************************************************************************/
 
 #ifdef CONFIG_IOB_NOTIFIER
-void iob_notifier_teardown(int key);
+static inline_function void iob_notifier_teardown(int key)
+{
+  work_notifier_teardown(key);
+}
 #endif
 
 /****************************************************************************
@@ -500,7 +738,16 @@ void iob_notifier_teardown(int key);
  *
  ****************************************************************************/
 
-void iob_free_chain(FAR struct iob_s *iob);
+static inline_function
+void iob_free_chain(FAR struct iob_s *iob)
+{
+  FAR struct iob_s *next;
+
+  for (; iob; iob = next)
+    {
+      next = iob_free(iob);
+    }
+}
 
 /****************************************************************************
  * Name: iob_add_queue
@@ -549,7 +796,32 @@ void iob_concat_queue(FAR struct iob_queue_s *dest,
  *
  ****************************************************************************/
 
-FAR struct iob_s *iob_remove_queue(FAR struct iob_queue_s *iobq);
+static inline_function
+FAR struct iob_s *iob_remove_queue(FAR struct iob_queue_s *iobq)
+{
+  FAR struct iob_s *iob;
+  FAR struct iob_s *last;
+
+  iob = iobq->qh_head;
+  if (iob != NULL)
+    {
+      last = iob;
+      while (!IOB_FLAG_TEST(last, IOB_CHAIN_END))
+        {
+          last = IOB_LINK_GET(last);
+        }
+
+      iobq->qh_head = IOB_LINK_GET(last);
+      if (iobq->qh_head == NULL)
+        {
+          iobq->qh_tail = NULL;
+        }
+
+      last->io_flink = NULL;
+    }
+
+  return iob;
+}
 
 /****************************************************************************
  * Name: iob_peek_queue
@@ -566,7 +838,11 @@ FAR struct iob_s *iob_remove_queue(FAR struct iob_queue_s *iobq);
  *
  ****************************************************************************/
 
-FAR struct iob_s *iob_peek_queue(FAR struct iob_queue_s *iobq);
+static inline_function
+FAR struct iob_s *iob_peek_queue(FAR struct iob_queue_s *iobq)
+{
+  return iobq->qh_head;
+}
 
 /****************************************************************************
  * Name: iob_peek_tail
@@ -593,7 +869,31 @@ FAR struct iob_s *iob_peek_tail(FAR struct iob_queue_s *iobq)
  *
  ****************************************************************************/
 
-void iob_free_queue(FAR struct iob_queue_s *qhead);
+static inline_function
+void iob_free_queue(FAR struct iob_queue_s *qhead)
+{
+  FAR struct iob_s *iob;
+  FAR struct iob_s *next_chain;
+  FAR struct iob_s *last;
+
+  iob = qhead->qh_head;
+  qhead->qh_head = NULL;
+  qhead->qh_tail = NULL;
+
+  while (iob != NULL)
+    {
+      last = iob;
+      while (!IOB_FLAG_TEST(last, IOB_CHAIN_END))
+        {
+          last = IOB_LINK_GET(last);
+        }
+
+      next_chain = IOB_LINK_GET(last);
+      last->io_flink = NULL;
+      iob_free_chain(iob);
+      iob = next_chain;
+    }
+}
 
 /****************************************************************************
  * Name: iob_free_queue_qentry
@@ -614,8 +914,49 @@ void iob_free_queue_qentry(FAR struct iob_s *iob,
  *
  ****************************************************************************/
 
-unsigned int iob_get_queue_size(FAR struct iob_queue_s *queue);
-unsigned int iob_get_queue_entry_count(FAR struct iob_queue_s *queue);
+static inline_function
+unsigned int iob_get_queue_size(FAR struct iob_queue_s *queue)
+{
+  FAR struct iob_s *iob;
+  unsigned int total = 0;
+
+  iob = queue->qh_head;
+  while (iob != NULL)
+    {
+      total += iob->io_pktlen;
+
+      while (!IOB_FLAG_TEST(iob, IOB_CHAIN_END))
+        {
+          iob = IOB_LINK_GET(iob);
+        }
+
+      iob = IOB_LINK_GET(iob);
+    }
+
+  return total;
+}
+
+static inline_function
+unsigned int iob_get_queue_entry_count(FAR struct iob_queue_s *queue)
+{
+  FAR struct iob_s *iob;
+  unsigned int count = 0;
+
+  iob = queue->qh_head;
+  while (iob != NULL)
+    {
+      count++;
+
+      while (!IOB_FLAG_TEST(iob, IOB_CHAIN_END))
+        {
+          iob = IOB_LINK_GET(iob);
+        }
+
+      iob = IOB_LINK_GET(iob);
+    }
+
+  return count;
+}
 
 /****************************************************************************
  * Name: iob_copyin
@@ -703,7 +1044,16 @@ int iob_copyout_iov(FAR const struct iovec *iov, unsigned int iovlen,
  *
  ****************************************************************************/
 
-unsigned int iob_tailroom(FAR struct iob_s *iob);
+static inline_function
+unsigned int iob_tailroom(FAR struct iob_s *iob)
+{
+  while (IOB_LINK_GET(iob) != NULL)
+    {
+      iob = IOB_LINK_GET(iob);
+    }
+
+  return IOB_BUFSIZE(iob) - (iob->io_offset + iob->io_len);
+}
 
 /****************************************************************************
  * Name: iob_clone
@@ -749,7 +1099,22 @@ int iob_clone_partial(FAR struct iob_s *iob1, unsigned int len,
  *
  ****************************************************************************/
 
-void iob_concat(FAR struct iob_s *iob1, FAR struct iob_s *iob2);
+static inline_function
+void iob_concat(FAR struct iob_s *iob1, FAR struct iob_s *iob2)
+{
+  IOB_ASSERT_UNSHARED(iob1);
+  IOB_ASSERT_UNSHARED(iob2);
+
+  iob1->io_pktlen += iob2->io_pktlen;
+  iob2->io_pktlen  = 0;
+
+  while (IOB_LINK_GET(iob1) != NULL)
+    {
+      iob1 = IOB_LINK_GET(iob1);
+    }
+
+  iob1->io_flink = iob2;
+}
 
 /****************************************************************************
  * Name: iob_trimhead
@@ -778,8 +1143,21 @@ FAR struct iob_s *iob_trimhead(FAR struct iob_s *iob, unsigned int trimlen);
  *
  ****************************************************************************/
 
+static inline_function
 FAR struct iob_s *iob_trimhead_queue(FAR struct iob_queue_s *qhead,
-                                     unsigned int trimlen);
+                                     unsigned int trimlen)
+{
+  FAR struct iob_s *iob;
+
+  iob = qhead->qh_head;
+  if (iob)
+    {
+      iob = iob_trimhead(iob, trimlen);
+      qhead->qh_head = iob;
+    }
+
+  return iob;
+}
 
 /****************************************************************************
  * Name: iob_trimtail
@@ -850,7 +1228,16 @@ int iob_update_pktlen(FAR struct iob_s *iob, unsigned int pktlen,
  *
  ****************************************************************************/
 
-int iob_count(FAR struct iob_s *iob);
+static inline_function
+int iob_count(FAR struct iob_s *iob)
+{
+  int count;
+
+  for (count = 0; iob != NULL;
+       iob = IOB_LINK_GET(iob), count++);
+
+  return count;
+}
 
 /****************************************************************************
  * Name: iob_foreach

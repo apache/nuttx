@@ -61,7 +61,12 @@
 
 /* Multiple mempool for I/O buffers */
 
-extern FAR struct mempool_s *g_iob_pool[];
+#ifdef CONFIG_BMP
+extern FAR struct mempool_s *g_iob_cpu_pool[CONFIG_NCPUS][CONFIG_IOB_NPOOLS];
+#  define g_iob_pool g_iob_cpu_pool[this_cpu()]
+#else
+extern FAR struct mempool_s *g_iob_pool[CONFIG_IOB_NPOOLS];
+#endif
 
 /****************************************************************************
  * Inline Functions
@@ -135,7 +140,10 @@ static inline_function bool iob_claim_chain_end(FAR struct iob_s *iob)
  ****************************************************************************/
 
 #ifdef CONFIG_IOB_NOTIFIER
-void iob_notifier_signal(void);
+static inline_function void iob_notifier_signal(void)
+{
+  work_notifier_signal(WORK_IOB_AVAIL, NULL);
+}
 #endif
 
 /****************************************************************************

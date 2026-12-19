@@ -36,6 +36,7 @@
 #include <nuttx/net/icmp.h>
 #include <nuttx/net/icmpv6.h>
 #include <nuttx/mm/mempool.h>
+#include <nuttx/mm/iob.h>
 
 #include "netforward/netforward.h"
 #include "utils/utils.h"
@@ -64,7 +65,8 @@
 
 #define MAX_HDRLEN (L2_MAXHDRLEN + L3_MAXHDRLEN)
 
-static_assert(MAX_HDRLEN <= CONFIG_IOB_BUFSIZE, "IOB buffer size too small");
+static_assert(MAX_HDRLEN <= CONFIG_IOB_BUFSIZE_MAX,
+              "IOB buffer size too small");
 #endif /* CONFIG_NET_IPFORWARD */
 
 /****************************************************************************
@@ -75,7 +77,7 @@ static_assert(MAX_HDRLEN <= CONFIG_IOB_BUFSIZE, "IOB buffer size too small");
 
 MEMPOOL_DEFINE(g_fwdpool, sizeof(struct forward_s),
                CONFIG_NET_FORWARD_NSTRUCT,
-               CONFIG_IOB_NBUFFERS - CONFIG_IOB_THROTTLE,
+               CONFIG_IOB_NBUFFERS_MAX - CONFIG_IOB_THROTTLE,
                CONFIG_NET_FORWARD_ALLOC_STRUCT);
 
 /****************************************************************************
@@ -98,6 +100,18 @@ MEMPOOL_DEFINE(g_fwdpool, sizeof(struct forward_s),
 FAR struct forward_s *netfwd_alloc(void)
 {
   FAR struct forward_s *fwd = mempool_allocate(&g_fwdpool, 0);
+
+#ifdef CONFIG_BMP
+  /* The compile-time checks above use the largest per-CPU IOB
+   * configuration.  Validate the configuration of the CPU that runs
+   * this code.
+   */
+
+#  ifdef CONFIG_NET_IPFORWARD
+  DEBUGASSERT(MAX_HDRLEN <= CONFIG_IOB_BUFSIZE);
+#  endif
+  DEBUGASSERT(CONFIG_IOB_NBUFFERS > CONFIG_NET_FORWARD_NSTRUCT);
+#endif
 
   if (fwd != NULL)
     {
