@@ -60,15 +60,6 @@ void iob_reserve(FAR struct iob_s *iob, unsigned int reserved)
           offset = reserved;
         }
 
-      /* The buffer already starts at or beyond the remaining headroom, so
-       * the reservation is complete.  Do not move the data start backwards.
-       */
-
-      if (offset < iob->io_offset)
-        {
-          break;
-        }
-
       trimlen = offset - iob->io_offset;
 
       /* At most trim iob->io_len to 0. */
