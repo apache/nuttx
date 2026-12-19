@@ -337,9 +337,9 @@ static int tmp112_uorb_get_info(FAR struct sensor_lowerhalf_s *lower,
                                FAR struct sensor_device_info_s *info)
 {
   info->version    = 0;
-  info->power      = 0.01f;    /* 10uA quiescent */
-  info->max_range  = 125.0f;   /* Specified -40C to +125C */
-  info->resolution = 0.0625f;  /* Twelve bits over 128C */
+  info->power      = sensor_data_ftof(0.01f);    /* 10uA quiescent */
+  info->max_range  = sensor_data_ftof(125.0f);   /* Specified -40C to +125C */
+  info->resolution = sensor_data_ftof(0.0625f);  /* Twelve bits over 128C */
   info->min_delay  = 0;
   info->max_delay  = 0;
   info->fifo_reserved_event_count = 0;

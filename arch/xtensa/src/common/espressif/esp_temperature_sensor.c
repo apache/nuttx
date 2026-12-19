@@ -70,6 +70,12 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* Only float data type supported now */
+
+#if defined(CONFIG_ESPRESSIF_TEMP_UORB) && defined(CONFIG_SENSORS_USE_B16)
+#  error fixed-point data type not supported yet
+#endif
+
 #define ESP_TEMP_MIN_INTERVAL 30000
 
 #if !SOC_RCC_IS_INDEPENDENT

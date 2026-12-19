@@ -349,9 +349,9 @@ static int max31865_get_info(FAR struct sensor_lowerhalf_s *lower,
                              FAR struct sensor_device_info_s *info)
 {
   memset(info, 0, sizeof(*info));
-  info->power      = 2.0f;      /* 2mA typical with the bias on */
-  info->max_range  = 850.0f;    /* IEC 60751 range */
-  info->resolution = 0.03125f;  /* 15 bit, about 1/32 C for a PT100 */
+  info->power      = sensor_data_ftof(2.0f);      /* 2mA, bias on */
+  info->max_range  = sensor_data_ftof(850.0f);    /* IEC 60751 range */
+  info->resolution = sensor_data_ftof(0.03125f);  /* about 1/32 C, PT100 */
   info->min_delay  = MAX31865_BIAS_TIME + MAX31865_CONVERSION_TIME;
   strlcpy(info->name, "MAX31865", sizeof(info->name));
   strlcpy(info->vendor, "Maxim", sizeof(info->vendor));
