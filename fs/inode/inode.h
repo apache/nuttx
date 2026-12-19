@@ -138,6 +138,7 @@ struct inode_search_s
   FAR const char *relpath;   /* Relative path into the mountpoint */
   FAR char *buffer;          /* Path expansion buffer */
   bool nofollow;             /* true: Don't follow terminal soft link */
+  bool trailing;             /* Original path ended in a slash after a name */
 };
 
 /* Callback used by foreach_inode to traverse all inodes in the pseudo-
@@ -354,6 +355,17 @@ void fs_cwd_unmounted(FAR struct inode *mountpt, FAR const char *path);
  ****************************************************************************/
 
 int inode_find(FAR struct inode_search_s *desc, FAR struct inode **inode);
+
+/* Check a resolved path without opening the directory. */
+
+int inode_checkdir(FAR struct inode *inode, FAR const char *relpath);
+
+/* Like inode_search_setup(), but reject a trailing slash with the lookup
+ * error or -direrr for a directory.
+ */
+
+int inode_file_setup(FAR struct inode_search_s *desc, FAR const char *path,
+                     bool nofollow, int direrr);
 
 /****************************************************************************
  * Name: inode_stat

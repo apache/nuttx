@@ -49,47 +49,6 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: file_checkdir
- *
- * Description:
- *   Check that the path of an open with O_DIRECTORY is a directory, without
- *   opening the directory.
- *
- * Returned Value:
- *   Zero (OK) if the path is a directory, -ENOTDIR if it is not, or the
- *   negated errno value of the stat method of the file system.
- *
- ****************************************************************************/
-
-static int file_checkdir(FAR struct inode *inode, FAR const char *relpath)
-{
-#ifndef CONFIG_DISABLE_MOUNTPOINT
-  if (INODE_IS_MOUNTPT(inode))
-    {
-      struct stat buf;
-      int ret;
-
-      if (inode->u.i_mops == NULL || inode->u.i_mops->stat == NULL)
-        {
-          return -ENOSYS;
-        }
-
-      ret = inode->u.i_mops->stat(inode, relpath, &buf);
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      return S_ISDIR(buf.st_mode) ? OK : -ENOTDIR;
-    }
-#else
-  UNUSED(relpath);
-#endif
-
-  return INODE_IS_PSEUDODIR(inode) ? OK : -ENOTDIR;
-}
-
-/****************************************************************************
  * Name: file_vopen
  *
  * Description:
@@ -117,6 +76,7 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
 {
   struct inode_search_s desc;
   FAR struct inode *inode;
+  bool nofollow = (oflags & O_NOFOLLOW) != 0;
 #if !defined(CONFIG_DISABLE_MOUNTPOINT) || defined(CONFIG_PSEUDOFS_FILE)
   mode_t mode = 0666;
 #endif
@@ -142,12 +102,24 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
   mode &= ~umask;
 #endif
 
-  /* Get an inode for this file */
+  /* O_CREAT cannot create a regular file under a name ending in '/'. */
 
-  ret = inode_search_setup(&desc, path, (oflags & O_NOFOLLOW) != 0);
+  ret = (oflags & O_CREAT) != 0 ?
+        inode_file_setup(&desc, path, nofollow, EISDIR) :
+        inode_search_setup(&desc, path, nofollow);
   if (ret < 0)
     {
+      if (ret == -ENOENT && desc.trailing && (oflags & O_CREAT) != 0)
+        {
+          return -EISDIR;
+        }
+
       return ret;
+    }
+
+  if (desc.trailing)
+    {
+      desc.nofollow = false;
     }
 
   ret = inode_find(&desc, &inode);
@@ -202,6 +174,13 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
       goto errout_with_inode;
     }
 #endif
+
+  if (desc.trailing && !INODE_IS_MOUNTPT(inode) &&
+      !INODE_IS_PSEUDODIR(inode))
+    {
+      ret = -ENOTDIR;
+      goto errout_with_inode;
+    }
 
   if ((INODE_IS_BLOCK(inode) || INODE_IS_MTD(inode)) &&
       !nxsched_capable(PR_CAP_RAWIO))
@@ -290,13 +269,13 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
 
   FS_PROFILE_START(start_time);
 
-  if (oflags & O_DIRECTORY)
+  if (desc.trailing || (oflags & O_DIRECTORY) != 0)
     {
       /* A file fails with ENOTDIR.  Without a stat method, the opendir
        * method of the file system decides.
        */
 
-      ret = file_checkdir(inode, desc.relpath);
+      ret = inode_checkdir(inode, desc.relpath);
       if ((oflags & O_ACCMODE) == O_RDONLY)
         {
           if (ret >= 0 || ret == -ENOSYS)

@@ -95,7 +95,7 @@ int link(FAR const char *path1, FAR const char *path2)
       goto errout;
     }
 
-  ret = inode_search_setup(&desc_path1, path1, false);
+  ret = inode_file_setup(&desc_path1, path1, false, EPERM);
   if (ret < 0)
     {
       goto errout;
@@ -119,7 +119,7 @@ int link(FAR const char *path1, FAR const char *path2)
    * 'path2' does not lie on a mounted volume.
    */
 
-  ret = inode_search_setup(&desc_path2, path2, true);
+  ret = inode_file_setup(&desc_path2, path2, true, EEXIST);
   if (ret < 0)
     {
       goto errout_with_target;

@@ -26,8 +26,10 @@
 
 #include <nuttx/config.h>
 
+#include <sys/stat.h>
 #include <assert.h>
 #include <errno.h>
+#include <unistd.h>
 
 #include <nuttx/fs/fs.h>
 
@@ -77,4 +79,82 @@ int inode_find(FAR struct inode_search_s *desc, FAR struct inode **inode)
 
   inode_runlock();
   return ret;
+}
+
+/****************************************************************************
+ * Name: inode_checkdir
+ *
+ * Description:
+ *   Check a resolved path without opening the directory.
+ *
+ * Returned Value:
+ *   Zero (OK) if the path is a directory, -ENOTDIR if it is not, or the
+ *   negated errno value of the stat method of the file system.
+ *
+ ****************************************************************************/
+
+int inode_checkdir(FAR struct inode *inode, FAR const char *relpath)
+{
+#ifndef CONFIG_DISABLE_MOUNTPOINT
+  if (INODE_IS_MOUNTPT(inode))
+    {
+      struct stat buf;
+      int ret;
+
+      if (inode->u.i_mops == NULL || inode->u.i_mops->stat == NULL)
+        {
+          return -ENOSYS;
+        }
+
+      ret = inode->u.i_mops->stat(inode, relpath, &buf);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      return S_ISDIR(buf.st_mode) ? OK : -ENOTDIR;
+    }
+#else
+  UNUSED(relpath);
+#endif
+
+  return INODE_IS_PSEUDODIR(inode) ? OK : -ENOTDIR;
+}
+
+/****************************************************************************
+ * Name: inode_file_setup
+ *
+ * Description:
+ *   Set up an operation that cannot take a directory.  With a trailing
+ *   slash, return the lookup error or the operation's directory error.
+ *
+ ****************************************************************************/
+
+int inode_file_setup(FAR struct inode_search_s *desc, FAR const char *path,
+                     bool nofollow, int direrr)
+{
+  FAR struct inode *inode;
+  int ret;
+
+  ret = inode_search_setup(desc, path, nofollow);
+  if (ret < 0 || !desc->trailing)
+    {
+      return ret;
+    }
+
+  desc->nofollow = false;
+  ret = inode_find(desc, &inode);
+  if (ret >= 0)
+    {
+      ret = inode_checkpathperm(inode, INODE_PATH_AMODE(desc), 0);
+      if (ret >= 0)
+        {
+          ret = inode_checkdir(inode, desc->relpath);
+        }
+
+      inode_release(inode);
+    }
+
+  inode_search_release(desc);
+  return ret < 0 ? ret : -direrr;
 }

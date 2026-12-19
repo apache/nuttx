@@ -160,6 +160,7 @@ static int _inode_linktarget(FAR struct inode **inode,
                              FAR struct inode_search_s *desc)
 {
   unsigned int count = 0;
+  bool trailing;
   bool save;
   int ret = -ENOENT;
 
@@ -168,6 +169,7 @@ static int _inode_linktarget(FAR struct inode **inode,
   /* An infinite loop is avoided only by the loop count. */
 
   save = desc->nofollow;
+  trailing = desc->trailing;
   while (INODE_IS_SOFTLINK(*inode))
     {
       FAR const char *link = (FAR const char *)(*inode)->u.i_link;
@@ -203,6 +205,7 @@ static int _inode_linktarget(FAR struct inode **inode,
     }
 
   desc->nofollow = save;
+  desc->trailing = trailing;
   return ret;
 }
 #endif
@@ -332,7 +335,7 @@ static int _inode_canonicalize(FAR char *path, FAR char *dst_min)
  *   simple absolute path that needs no canonicalization.
  ****************************************************************************/
 
-static int _inode_checkpath(FAR const char *path)
+static int _inode_checkpath(FAR const char *path, FAR bool *trailing)
 {
   bool is_simple = true;
   int namelen = 0;
@@ -351,6 +354,13 @@ static int _inode_checkpath(FAR const char *path)
     {
       if (*path == '/' || *path == '\0')
         {
+          /* Remember how the last nonempty component ended. */
+
+          if (namelen > 0)
+            {
+              *trailing = *path == '/';
+            }
+
           if (is_simple && pathlen > 0 &&
               !(pathlen == 1 && namelen == 0 && *path == '\0'))
             {
@@ -481,13 +491,14 @@ int inode_search_setup(FAR struct inode_search_s *desc,
   desc->relpath  = NULL;
   desc->buffer   = NULL;
   desc->nofollow = nofollow;
+  desc->trailing = false;
 
   if (path == NULL)
     {
       return -EINVAL;
     }
 
-  ret = _inode_checkpath(path);
+  ret = _inode_checkpath(path, &desc->trailing);
   if (ret < 0)
     {
       return ret;
