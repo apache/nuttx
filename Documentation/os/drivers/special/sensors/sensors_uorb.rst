@@ -30,6 +30,31 @@ The name used for this component in NuttX may be misleading because this sensor
 framework is not dependent on "uORB" in any way. Sensors implemented in this way
 can be used as general character drivers with a standardized interface.
 
+Using a sensor as a character device
+=====================================
+
+The framework does not need the "uORB" library of NuttX Apps (``CONFIG_UORB``)
+or any uORB code. A driver only depends on ``CONFIG_SENSORS``, and the upper
+half registers its node with ``sensor_register()``, as
+``/dev/uorb/sensor_<name><devno>`` (for example ``/dev/uorb/sensor_accel0``).
+That node is a plain character device, which an application uses with
+``open()``, ``read()``, ``poll()`` and ``ioctl()``. ``read()`` returns one event
+in the structure of the sensor type, defined in ``include/nuttx/uorb.h``
+(``struct sensor_accel`` for ``sensor_accel0``).
+
+The first ``open()`` for reading calls ``activate()`` of the lower half. How
+``read()`` gets its data depends on the lower half:
+
+- If it implements ``fetch()``, no polling thread and no ring buffer are used.
+  Each ``read()`` calls ``fetch()``, which reads the sensor on the bus, and
+  ``poll()`` reports ``POLLIN`` immediately (or once per interval, if one was
+  set with ``SNIOC_SET_INTERVAL``).
+
+- Otherwise the lower half pushes events to the ring buffer of the upper half
+  with ``push_event()``, from an interrupt or from its own worker. ``read()``
+  does not block: it returns ``-ENODATA`` while there is no event, so wait for
+  ``POLLIN`` with ``poll()``.
+
 **Driver Model**
 ================
 
@@ -59,7 +84,17 @@ The framework supports two types of sensor data:
 #. ``b16_t`` if ``CONFIG_SENSORS_USE_B16=y``, recommended for targets without
    FPU.
 
-Currently all sensors support ``float``, support for ``b16_t`` is work-in-progress.
+All drivers support ``float``. Support for ``b16_t`` is per driver. These
+drivers support it:
+
+``adxl362``, ``adxl367``, ``adxl372``, ``bh1745nuc``, ``bh1749nuc``, ``bmi270``,
+``bmm150``, ``bmp280``, ``hts221``, ``hyt271``, ``iis3dwb10is``, ``ina226``,
+``lis2mdl``, ``lps22hb``, ``lsm303agr``, ``lsm6ds3trc``, ``max31865``,
+``scl3300``, ``tc74``, ``tmp112`` and the RM57 ADC temperature sensor.
+
+The other drivers fail at build time with
+``#error fixed-point data type not supported yet`` when
+``CONFIG_SENSORS_USE_B16=y``.
 
 .. warning::
 
@@ -246,7 +281,7 @@ including registration and timestamp acquisition.
 For the 50+ types of sensors, the sensor_register function can be used to register
 a character device. The parameter dev represents the handle of the lower half,
 and devno is the index of the device name. If the registration is successful,
-a node will be created under ``/dev/{topic}``, for example: ``/dev/topic/sensor_accel0``.
+a node will be created under ``/dev/uorb``, for example: ``/dev/uorb/sensor_accel0``.
 If it fails, an error code will be returned.
 
 For custom special-type drivers, the ``sensor_custom_register`` function needs
