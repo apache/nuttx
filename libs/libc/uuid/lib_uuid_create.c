@@ -45,15 +45,18 @@
 
 void uuid_create(FAR uuid_t *u, FAR uint32_t *status)
 {
-  arc4random_buf(u, sizeof(uuid_t));
+  if (u != NULL)
+    {
+      arc4random_buf(u, sizeof(uuid_t));
 
-  u->clock_seq_hi_and_reserved &= ~(1 << 6);
-  u->clock_seq_hi_and_reserved |= (1 << 7);
+      u->clock_seq_hi_and_reserved &= ~(1 << 6);
+      u->clock_seq_hi_and_reserved |= (1 << 7);
 
-  u->time_hi_and_version &= ~(1 << 12);
-  u->time_hi_and_version &= ~(1 << 13);
-  u->time_hi_and_version |= (1 << 14);
-  u->time_hi_and_version &= ~(1 << 15);
+      u->time_hi_and_version &= ~(1 << 12);
+      u->time_hi_and_version &= ~(1 << 13);
+      u->time_hi_and_version |= (1 << 14);
+      u->time_hi_and_version &= ~(1 << 15);
+    }
 
   if (status)
     {
