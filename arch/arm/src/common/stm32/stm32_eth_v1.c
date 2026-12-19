@@ -47,6 +47,7 @@
 #include <nuttx/queue.h>
 #include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
+#include <nuttx/ethtool.h>
 #include <nuttx/net/phy.h>
 #include <nuttx/net/mii.h>
 #include <nuttx/net/ip.h>
@@ -67,6 +68,11 @@
 #include "chip.h"
 #include "stm32.h"
 #include "stm32_eth_m3m4_v1.h"
+#ifdef CONFIG_STM32_ETH_MDIO_GPIO
+#  include "stm32_mdio_gpio.h"
+#else
+#  include "stm32_mdio.h"
+#endif
 #include "stm32_syscfg.h"
 #include "stm32_uid.h"
 
@@ -151,77 +157,13 @@
 #  endif
 #endif
 
-#ifdef CONFIG_STM32_AUTONEG
-#  ifndef CONFIG_STM32_PHYSR
-#    error "CONFIG_STM32_PHYSR must be defined in the NuttX configuration"
-#  endif
-#  ifdef CONFIG_STM32_PHYSR_ALTCONFIG
-#    ifndef CONFIG_STM32_PHYSR_ALTMODE
-#      error "CONFIG_STM32_PHYSR_ALTMODE must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_10HD
-#      error "CONFIG_STM32_PHYSR_10HD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100HD
-#      error "CONFIG_STM32_PHYSR_100HD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_10FD
-#      error "CONFIG_STM32_PHYSR_10FD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100FD
-#      error "CONFIG_STM32_PHYSR_100FD must be defined in the NuttX configuration"
-#    endif
-#  else
-#    ifndef CONFIG_STM32_PHYSR_SPEED
-#      error "CONFIG_STM32_PHYSR_SPEED must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100MBPS
-#      error "CONFIG_STM32_PHYSR_100MBPS must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_MODE
-#      error "CONFIG_STM32_PHYSR_MODE must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_FULLDUPLEX
-#      error "CONFIG_STM32_PHYSR_FULLDUPLEX must be defined in the NuttX configuration"
-#    endif
-#  endif
-#endif
+/* The PHY interface mode given to PHYLIB. */
 
-/* These definitions are used to enable the PHY interrupts */
-
-#if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
-#  if defined( CONFIG_ETH0_PHY_AM79C874)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_KS8721)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_KSZ8041)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_KSZ8051)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_KSZ8061)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_KSZ8081)
-#    define MII_INT_REG    MII_KSZ8081_INT
-#    define MII_INT_SETEN  MII_KSZ80X1_INT_LDEN | MII_KSZ80X1_INT_LUEN
-#    define MII_INT_CLREN  0
-#  elif defined( CONFIG_ETH0_PHY_KSZ90x1)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_DP83848C)
-#    define MII_INT_REG    MII_DP83848C_MISR
-#    define MII_INT_SETEN  MII_DP83848C_LINK_INT_EN
-#    define MII_INT_CLREN  0
-#  elif defined( CONFIG_ETH0_PHY_LAN8720)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_LAN8740)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_LAN8740A)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_LAN8742A)
-#    error missing logic
-#  elif defined( CONFIG_ETH0_PHY_DM9161)
-#    error missing logic
+#ifndef BOARD_ETH_PHY_INTERFACE
+#  if defined(CONFIG_STM32_MII)
+#    define BOARD_ETH_PHY_INTERFACE PHY_INTERFACE_MII
 #  else
-#    error unknown PHY
+#    define BOARD_ETH_PHY_INTERFACE PHY_INTERFACE_RMII
 #  endif
 #endif
 
@@ -343,16 +285,18 @@
 
 #define STM32_TXTIMEOUT   (CONFIG_STM32_ETH_TXTIMEOUT*CLK_TCK)
 
-/* PHY reset/configuration delays in milliseconds */
+/* PHY polling / link wait timing in milliseconds */
 
-#define PHY_RESET_DELAY   (65)
-#define PHY_CONFIG_DELAY  (1000)
+#define PHY_POLL_MS         (10)
+#define PHY_LINK_TIMEOUT_MS (10000)
 
-/* PHY read/write delays in loop counts */
+/* With PHYLIB, the PHY state machine polls the link every
+ * CONFIG_NET_PHYLIB_POLL_INTERVAL milliseconds, and auto-negotiation can
+ * take a few seconds more.
+ */
 
-#define PHY_READ_TIMEOUT  (0x0004ffff)
-#define PHY_WRITE_TIMEOUT (0x0004ffff)
-#define PHY_RETRY_TIMEOUT (0x0004ffff)
+#define PHYLIB_LINK_TIMEOUT_MS (PHY_LINK_TIMEOUT_MS + \
+                                2 * CONFIG_NET_PHYLIB_POLL_INTERVAL)
 
 /* Register values **********************************************************/
 
@@ -689,6 +633,9 @@ struct stm32_ethmac_s
   netpkt_t            *rxpkt[STM32_ETH_NRXBUF];
   netpkt_t            *txpkt[STM32_ETH_NTXBUF];
 
+  struct mdio_bus_s   *mdio;
+  struct phy_device_s *phydev;
+
 #ifdef CONFIG_STM32_ETH_TIMESTAMP_RX
   uint32_t             rxtimelow;   /* Received packet timestamp subsecond */
   uint32_t             rxtimehigh;  /* Received packet timestamp seconds */
@@ -814,16 +761,7 @@ static int  stm32_rxdescinit(struct stm32_ethmac_s *priv,
 #if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
 static int  stm32_phyintenable(struct stm32_ethmac_s *priv);
 #endif
-#if defined(CONFIG_STM32_AUTONEG) || defined(CONFIG_NETDEV_PHY_IOCTL) || \
-    defined(CONFIG_ETH0_PHY_DM9161)
-static int  stm32_phyread(uint16_t phydevaddr, uint16_t phyregaddr,
-              uint16_t *value);
-#endif
-static int  stm32_phywrite(uint16_t phydevaddr, uint16_t phyregaddr,
-              uint16_t value);
-#ifdef CONFIG_ETH0_PHY_DM9161
-static inline int stm32_dm9161(struct stm32_ethmac_s *priv);
-#endif
+static int  stm32_phylib_init(struct stm32_ethmac_s *priv);
 static int  stm32_phyinit(struct stm32_ethmac_s *priv);
 
 /* MAC/DMA Initialization */
@@ -2887,9 +2825,7 @@ static int stm32_rxdescinit(struct stm32_ethmac_s *priv,
 static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
                        unsigned long arg)
 {
-#if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
   struct stm32_ethmac_s *priv = (struct stm32_ethmac_s *)dev;
-#endif
   int ret;
 
   switch (cmd)
@@ -2899,7 +2835,7 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
       case SIOCMIINOTIFY: /* Set up for PHY event notifications */
         {
           struct mii_ioctl_notify_s *req =
-        (struct mii_ioctl_notify_s *)((uintptr_t)arg);
+            (struct mii_ioctl_notify_s *)((uintptr_t)arg);
 
           ret = phy_notify_subscribe(dev->netdev.d_ifname, req->pid,
                                      &req->event);
@@ -2916,7 +2852,7 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
       case SIOCGMIIPHY: /* Get MII PHY address */
         {
           struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
           req->phy_id = CONFIG_STM32_PHYADDR;
           ret = OK;
@@ -2926,27 +2862,36 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
       case SIOCGMIIREG: /* Get register from MII PHY */
         {
           struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
-          ret = stm32_phyread(req->phy_id, req->reg_num, &req->val_out);
+          ret = mdio_read(priv->mdio,
+                          req->phy_id, req->reg_num, &req->val_out);
         }
         break;
 
       case SIOCSMIIREG: /* Set register in MII PHY */
         {
           struct mii_ioctl_data_s *req =
-        (struct mii_ioctl_data_s *)((uintptr_t)arg);
+            (struct mii_ioctl_data_s *)((uintptr_t)arg);
 
-          ret = stm32_phywrite(req->phy_id, req->reg_num, req->val_in);
+          ret = mdio_write(priv->mdio,
+                           req->phy_id, req->reg_num, req->val_in);
         }
         break;
 #endif /* CONFIG_NETDEV_PHY_IOCTL */
+
+#ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
+      case SIOCETHTOOL:
+        ret = phy_ioctl(priv->phydev, cmd, arg);
+        break;
+#endif
 
       default:
         ret = -ENOTTY;
         break;
     }
 
+  UNUSED(priv);
   return ret;
 }
 #endif /* CONFIG_NETDEV_IOCTL */
@@ -2955,247 +2900,117 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
  * Function: stm32_phyintenable
  *
  * Description:
- *  Enable link up/down PHY interrupts.  The interrupt protocol is like this:
- *
- *  - Interrupt status is cleared when the interrupt is enabled.
- *  - Interrupt occurs.  Interrupt is disabled (at the processor level) when
- *    is received.
- *  - Interrupt status is cleared when the interrupt is re-enabled.
+ *  Enable link up/down PHY interrupts.
  *
  * Input Parameters:
  *   priv - A reference to the private driver state structure
  *
  * Returned Value:
- *   OK on success; Negated errno (-ETIMEDOUT) on failure.
+ *   OK on success; Negated errno on failure.
  *
  ****************************************************************************/
 
 #if defined(CONFIG_NETDEV_PHY_IOCTL) && defined(CONFIG_ARCH_PHY_INTERRUPT)
 static int stm32_phyintenable(struct stm32_ethmac_s *priv)
 {
-  uint16_t phyval;
-  int ret;
-
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_INT_REG, &phyval);
-  if (ret == OK)
-    {
-      /* Enable link up/down interrupts */
-
-#ifdef CONFIG_ETH0_PHY_DP83848C
-      ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_DP83848C_MICR,
-                           MII_DP83848C_INT_EN | MII_DP83848C_INT_OEN);
-#endif
-      ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_INT_REG,
-                           (phyval & ~MII_INT_CLREN) | MII_INT_SETEN);
-    }
-
-  return ret;
+#warning Missing logic
+  return -ENOSYS;
 }
 #endif
 
 /****************************************************************************
- * Function: stm32_phyread
+ * Function: stm32_phylib_init
  *
  * Description:
- *  Read a PHY register.
- *
- * Input Parameters:
- *   phydevaddr - The PHY device address
- *   phyregaddr - The PHY register address
- *   value - The location to return the 16-bit PHY register value.
- *
- * Returned Value:
- *   OK on success; Negated errno on failure.
- *
- * Assumptions:
- *
- ****************************************************************************/
-
-#if defined(CONFIG_STM32_AUTONEG) || defined(CONFIG_NETDEV_PHY_IOCTL) || \
-    defined(CONFIG_ETH0_PHY_DM9161)
-static int stm32_phyread(uint16_t phydevaddr,
-                         uint16_t phyregaddr, uint16_t *value)
-{
-  volatile uint32_t timeout;
-  uint32_t regval;
-
-  regval = stm32_getreg(STM32_ETH_MACMIIAR);
-
-  /* Clear the busy bit before accessing the MACMIIAR register. */
-
-  regval &= ~ETH_MACMIIAR_MB;
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Configure the MACMIIAR register,
-   * preserving CSR Clock Range CR[2:0] bits
-   */
-
-  regval &= ETH_MACMIIAR_CR_MASK;
-
-  /* Set the PHY device address, PHY register address, and set the busy bit.
-   * the ETH_MACMIIAR_MW is clear, indicating a read operation.
-   */
-
-  regval |= (phydevaddr << ETH_MACMIIAR_PA_SHIFT) & ETH_MACMIIAR_PA_MASK;
-  regval |= (phyregaddr << ETH_MACMIIAR_MR_SHIFT) & ETH_MACMIIAR_MR_MASK;
-  regval |= ETH_MACMIIAR_MB;
-
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Wait for the transfer to complete */
-
-  for (timeout = 0; timeout < PHY_READ_TIMEOUT; timeout++)
-    {
-      if ((stm32_getreg(STM32_ETH_MACMIIAR) & ETH_MACMIIAR_MB) == 0)
-        {
-          *value = (uint16_t)stm32_getreg(STM32_ETH_MACMIIDR);
-          return OK;
-        }
-    }
-
-  nerr("ERROR: MII transfer timed out: phydevaddr: %04x phyregaddr: %04x\n",
-       phydevaddr, phyregaddr);
-
-  return -ETIMEDOUT;
-}
-#endif
-
-/****************************************************************************
- * Function: stm32_phywrite
- *
- * Description:
- *  Write to a PHY register.
- *
- * Input Parameters:
- *   phydevaddr - The PHY device address
- *   phyregaddr - The PHY register address
- *   value - The 16-bit value to write to the PHY register value.
- *
- * Returned Value:
- *   OK on success; Negated errno on failure.
- *
- * Assumptions:
- *
- ****************************************************************************/
-
-static int stm32_phywrite(uint16_t phydevaddr,
-                          uint16_t phyregaddr, uint16_t value)
-{
-  volatile uint32_t timeout;
-  uint32_t regval;
-
-  regval = stm32_getreg(STM32_ETH_MACMIIAR);
-
-  /* Clear the busy bit before accessing the MACMIIAR register. */
-
-  regval &= ~ETH_MACMIIAR_MB;
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Configure the MACMIIAR register,
-   * preserving CSR Clock Range CR[2:0] bits
-   */
-
-  regval &= ETH_MACMIIAR_CR_MASK;
-
-  /* Set the PHY device address, PHY register address, and set the busy bit.
-   * the ETH_MACMIIAR_MW is set, indicating a write operation.
-   */
-
-  regval |= (phydevaddr << ETH_MACMIIAR_PA_SHIFT) & ETH_MACMIIAR_PA_MASK;
-  regval |= (phyregaddr << ETH_MACMIIAR_MR_SHIFT) & ETH_MACMIIAR_MR_MASK;
-  regval |= (ETH_MACMIIAR_MB | ETH_MACMIIAR_MW);
-
-  /* Write the value into the MACIIDR register before setting the new
-   * MACMIIAR register value.
-   */
-
-  stm32_putreg(value, STM32_ETH_MACMIIDR);
-  stm32_putreg(regval, STM32_ETH_MACMIIAR);
-
-  /* Wait for the transfer to complete */
-
-  for (timeout = 0; timeout < PHY_WRITE_TIMEOUT; timeout++)
-    {
-      if ((stm32_getreg(STM32_ETH_MACMIIAR) & ETH_MACMIIAR_MB) == 0)
-        {
-          return OK;
-        }
-    }
-
-  nerr("ERROR: MII transfer timed out: "
-       "phydevaddr: %04x phyregaddr: %04x value: %04x\n",
-       phydevaddr, phyregaddr, value);
-
-  return -ETIMEDOUT;
-}
-
-/****************************************************************************
- * Function: stm32_dm9161
- *
- * Description:
- *   Special workaround for the Davicom DM9161 PHY is required.  On power,
- *   up, the PHY is not usually configured correctly but will work after
- *   a powered-up reset.  This is really a workaround for some more
- *   fundamental issue with the PHY clocking initialization, but the
- *   root cause has not been studied (nor will it be with this workaround).
+ *   Hand the PHY over to PHYLIB: create and connect the PHY device on the
+ *   first call and start its state machine, then wait for the link and
+ *   take its speed and duplex mode.
  *
  * Input Parameters:
  *   priv - A reference to the private driver state structure
  *
  * Returned Value:
- *   None
+ *   OK on success; Negated errno on failure.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_ETH0_PHY_DM9161
-static inline int stm32_dm9161(struct stm32_ethmac_s *priv)
+static int stm32_phylib_init(struct stm32_ethmac_s *priv)
 {
-  uint16_t phyval;
+  struct phy_device_s *phydev = priv->phydev;
+  uint32_t speed = 0;
+  bool link = false;
+  bool fduplex = false;
   int ret;
+  int to;
 
-  /* Read the PHYID1 register;  A failure to read the PHY ID is one
-   * indication that check if the DM9161 PHY CHIP is not ready.
-   */
-
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_PHYID1, &phyval);
-  if (ret < 0)
+  if (phydev == NULL)
     {
-      nerr("ERROR: Failed to read the PHY ID1: %d\n", ret);
-      return ret;
+      phydev = phy_device_create(priv->mdio, CONFIG_STM32_PHYADDR);
+      if (phydev == NULL)
+        {
+          nerr("ERROR: No PHY at address %d\n", CONFIG_STM32_PHYADDR);
+          return -ENODEV;
+        }
+
+      phydev->interface = BOARD_ETH_PHY_INTERFACE;
+
+      ret = phy_connect(phydev, NULL);
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to connect the PHY: %d\n", ret);
+          phy_device_free(phydev);
+          return ret;
+        }
+
+#ifdef CONFIG_STM32_AUTONEG_10FD_ONLY
+      phydev->advertising &= SUPPORTED_10BASET_FULL | SUPPORTED_AUTONEG |
+                             SUPPORTED_TP | SUPPORTED_MII;
+#endif
+
+      ret = phy_start(phydev);
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to start the PHY: %d\n", ret);
+          phy_disconnect(phydev);
+          return ret;
+        }
+
+      priv->phydev = phydev;
     }
 
-  /* If we failed to read the PHY ID1 register,
-   * then reset the MCU to recover
-   */
+  /* Wait for the PHYLIB state machine to report the link. */
 
-  else if (phyval == 0xffff)
+  for (to = 0; to < PHYLIB_LINK_TIMEOUT_MS; to += PHY_POLL_MS)
     {
-      up_systemreset();
+      nxmutex_lock(&phydev->lock);
+      link    = phydev->link;
+      speed   = phydev->speed;
+      fduplex = phydev->duplex == DUPLEX_FULL;
+      nxmutex_unlock(&phydev->lock);
+
+      if (link)
+        {
+          break;
+        }
+
+      nxsched_msleep(PHY_POLL_MS);
     }
 
-  ninfo("PHY ID1: 0x%04X\n", phyval);
-
-  /* Now check the "DAVICOM Specified Configuration Register (DSCR)"(16) */
-
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, 16, &phyval);
-  if (ret < 0)
+  if (!link)
     {
-      nerr("ERROR: Failed to read the PHY Register 0x10: %d\n", ret);
-      return ret;
+      nerr("ERROR: Timed out waiting for the link\n");
+      return -ETIMEDOUT;
     }
 
-  /* Bit 8 of the DSCR register is zero, then the DM9161 has not selected
-   * RMII. If RMII is not selected, then reset the MCU to recover.
-   */
+  priv->fduplex = fduplex;
+  priv->mbps100 = speed == 100;
 
-  else if ((phyval & (1 << 8)) == 0)
-    {
-      up_systemreset();
-    }
+  ninfo("Duplex: %s Speed: %d MBps\n",
+        priv->fduplex ? "FULL" : "HALF",
+        priv->mbps100 ? 100 : 10);
 
   return OK;
 }
-#endif
 
 /****************************************************************************
  * Function: stm32_phyinit
@@ -3209,216 +3024,25 @@ static inline int stm32_dm9161(struct stm32_ethmac_s *priv)
  * Returned Value:
  *   OK on success; Negated errno on failure.
  *
- * Assumptions:
- *
  ****************************************************************************/
 
 static int stm32_phyinit(struct stm32_ethmac_s *priv)
 {
-#ifdef CONFIG_STM32_AUTONEG
-  volatile uint32_t timeout;
-#endif
-
   uint32_t regval;
-  uint16_t phyval;
-  int ret;
 
   /* Assume 10MBps and half duplex */
 
   priv->mbps100 = 0;
   priv->fduplex = 0;
 
-  /* Setup up PHY clocking by setting the SR field in the MACMIIAR register */
+  /* Setup up PHY clocking by setting the CR field in the MACMIIAR register */
 
   regval  = stm32_getreg(STM32_ETH_MACMIIAR);
   regval &= ~ETH_MACMIIAR_CR_MASK;
   regval |= ETH_MACMIIAR_CR;
   stm32_putreg(regval, STM32_ETH_MACMIIAR);
 
-  /* Put the PHY in reset mode */
-
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_RESET);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to reset the PHY: %d\n", ret);
-      return ret;
-    }
-
-  up_mdelay(PHY_RESET_DELAY);
-
-  /* Perform any necessary, board-specific PHY initialization */
-
-#ifdef CONFIG_STM32_PHYINIT
-  ret = stm32_phy_boardinitialize(0);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to initialize the PHY: %d\n", ret);
-      return ret;
-    }
-#endif
-
-  /* Special workaround for the Davicom DM9161 PHY is required. */
-
-#ifdef CONFIG_ETH0_PHY_DM9161
-  ret = stm32_dm9161(priv);
-  if (ret < 0)
-    {
-      return ret;
-    }
-#endif
-
-  /* Perform auto-negotiation if so configured */
-
-#ifdef CONFIG_STM32_AUTONEG
-  /* Wait for link status */
-
-  for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
-    {
-      ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
-          return ret;
-        }
-      else if ((phyval & MII_MSR_LINKSTATUS) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= PHY_RETRY_TIMEOUT)
-    {
-      nerr("ERROR: Timed out waiting for link status: %04x\n", phyval);
-      return -ETIMEDOUT;
-    }
-
-  /* Enable auto-gegotiation */
-
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_ANENABLE);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to enable auto-negotiation: %d\n", ret);
-      return ret;
-    }
-
-  /* Wait until auto-negotiation completes */
-
-  for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
-    {
-      ret = stm32_phyread(CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
-          return ret;
-        }
-      else if ((phyval & MII_MSR_ANEGCOMPLETE) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= PHY_RETRY_TIMEOUT)
-    {
-      nerr("ERROR: Timed out waiting for auto-negotiation\n");
-      return -ETIMEDOUT;
-    }
-
-  /* Read the result of the auto-negotiation from the PHY-specific register */
-
-  ret = stm32_phyread(CONFIG_STM32_PHYADDR, CONFIG_STM32_PHYSR, &phyval);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to read PHY status register\n");
-      return ret;
-    }
-
-  /* Remember the selected speed and duplex modes */
-
-  ninfo("PHYSR[%d]: %04x\n", CONFIG_STM32_PHYSR, phyval);
-
-  /* Different PHYs present speed and mode information in different ways.
-   * IF This CONFIG_STM32_PHYSR_ALTCONFIG is selected, this indicates that
-   * the PHY represents speed and mode information are combined, for example,
-   * with separate bits for 10HD, 100HD, 10FD and 100FD.
-   */
-
-#ifdef CONFIG_STM32_PHYSR_ALTCONFIG
-  switch (phyval & CONFIG_STM32_PHYSR_ALTMODE)
-    {
-      default:
-      case CONFIG_STM32_PHYSR_10HD:
-        priv->fduplex = 0;
-        priv->mbps100 = 0;
-        break;
-
-      case CONFIG_STM32_PHYSR_100HD:
-        priv->fduplex = 0;
-        priv->mbps100 = 1;
-        break;
-
-      case CONFIG_STM32_PHYSR_10FD:
-        priv->fduplex = 1;
-        priv->mbps100 = 0;
-        break;
-
-      case CONFIG_STM32_PHYSR_100FD:
-        priv->fduplex = 1;
-        priv->mbps100 = 1;
-        break;
-    }
-
-  /* Different PHYs present speed and mode information in different ways.
-   * Some will present separate information for speed and mode (this is the
-   * default). Those PHYs, for example, may provide a 10/100 Mbps indication
-   * and a separate full/half duplex indication.
-   */
-
-#else
-  if ((phyval & CONFIG_STM32_PHYSR_MODE) == CONFIG_STM32_PHYSR_FULLDUPLEX)
-    {
-      priv->fduplex = 1;
-    }
-
-  if ((phyval & CONFIG_STM32_PHYSR_SPEED) == CONFIG_STM32_PHYSR_100MBPS)
-    {
-      priv->mbps100 = 1;
-    }
-#endif
-
-#else /* Auto-negotiation not selected */
-
-  phyval = 0;
-#ifdef CONFIG_STM32_ETHFD
-  phyval |= MII_MCR_FULLDPLX;
-#endif
-#ifdef CONFIG_STM32_ETH100MBPS
-  phyval |= MII_MCR_SPEED100;
-#endif
-
-  ret = stm32_phywrite(CONFIG_STM32_PHYADDR, MII_MCR, phyval);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
-      return ret;
-    }
-
-  up_mdelay(PHY_CONFIG_DELAY);
-
-  /* Remember the selected speed and duplex modes */
-
-#ifdef CONFIG_STM32_ETHFD
-  priv->fduplex = 1;
-#endif
-#ifdef CONFIG_STM32_ETH100MBPS
-  priv->mbps100 = 1;
-#endif
-#endif
-
-  ninfo("Duplex: %s Speed: %d MBps\n",
-        priv->fduplex ? "FULL" : "HALF",
-        priv->mbps100 ? 100 : 10);
-
-  return OK;
+  return stm32_phylib_init(priv);
 }
 
 /****************************************************************************
@@ -4395,6 +4019,17 @@ static int stm32_ethconfig(struct stm32_ethmac_s *priv)
    * sequence in stm32_rcc.c.
    */
 
+#ifdef CONFIG_STM32_PHYINIT
+  /* Perform any necessary, board-specific PHY initialization */
+
+  ret = stm32_phy_boardinitialize(0);
+  if (ret < 0)
+    {
+      nerr("ERROR: Failed to initialize the PHY: %d\n", ret);
+      return ret;
+    }
+#endif
+
   /* Reset the Ethernet block */
 
   ninfo("Reset the Ethernet block\n");
@@ -4512,6 +4147,21 @@ int stm32_ethinitialize(int intf)
 
   stm32_ethgpioconfig(priv);
 
+  /* Initialize the MDIO device */
+
+#ifdef CONFIG_STM32_ETH_MDIO_GPIO
+  priv->mdio = stm32_mdiogpio_bus_initialize(GPIO_ETH_MDC_GPIO,
+                                             GPIO_ETH_MDIO_GPIO_OUT,
+                                             GPIO_ETH_MDIO_GPIO_IN);
+#else
+  priv->mdio = stm32_mdio_bus_initialize();
+#endif
+  if (!priv->mdio)
+    {
+      nerr("ERROR: Failed to initialize MDIO bus\n");
+      return -ENOMEM;
+    }
+
   /* Attach the IRQ to the driver */
 
   if (irq_attach(STM32_IRQ_ETH, stm32_interrupt, NULL))
@@ -4521,6 +4171,17 @@ int stm32_ethinitialize(int intf)
       return -EAGAIN;
     }
 
+#ifdef CONFIG_STM32_PHYINIT
+  /* Perform any necessary, board-specific PHY initialization */
+
+  ret = stm32_phy_boardinitialize(0);
+  if (ret < 0)
+    {
+      nerr("ERROR: Failed to initialize the PHY: %d\n", ret);
+      return ret;
+    }
+#endif
+
   /* Put the EMAC in its reset, non-operational state. */
 
   ret = stm32_ethreset(priv);
@@ -4529,6 +4190,11 @@ int stm32_ethinitialize(int intf)
       nerr("ERROR: Initialization of Ethernet block failed: %d\n", ret);
       return ret;
     }
+
+  /* Setup PHY clocking so pre-ifup MDIO ioctls work */
+
+  stm32_putreg((stm32_getreg(STM32_ETH_MACMIIAR) & ~ETH_MACMIIAR_CR_MASK) |
+               ETH_MACMIIAR_CR, STM32_ETH_MACMIIAR);
 
 #ifdef CONFIG_STM32_ETH_TIMESTAMP_RX
   priv->dev.netdev.d_features |= NETDEV_RX_STAMP;
