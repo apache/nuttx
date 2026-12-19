@@ -65,6 +65,13 @@ need for legacy registration methods ``ftl_initialize()`` and
 via standard file operations (e.g., ``open()``, ``read()``, ``write()``)
 after registration.
 
+An explicit BCH node created with ``bchdev_register()`` reports
+``S_IFCHR`` in pathname ``stat()``. The ``st_size`` field reports the byte
+length of the BCH device when that length fits in ``off_t``. If the
+length exceeds that limit, ``st_size`` is zero.
+Use ``MTDIOC_GEOMETRY`` to query erase geometry on an underlying MTD
+device that supports it.
+
 - **Character Device Mode** (via ``open()``):
   Enables byte-oriented access with both FTL and BCH layers applied
   (requires ``CONFIG_BCH``).

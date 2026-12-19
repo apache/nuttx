@@ -149,7 +149,7 @@ int bchlib_flushsector(FAR struct bchlib_s *bch, bool discard)
 
   if (discard)
     {
-      bch->sector = (size_t)-1;
+      bch->sector = (blkcnt_t)-1;
     }
 
   return (int)ret;
@@ -166,7 +166,7 @@ int bchlib_flushsector(FAR struct bchlib_s *bch, bool discard)
  *
  ****************************************************************************/
 
-int bchlib_readsector(FAR struct bchlib_s *bch, size_t sector)
+int bchlib_readsector(FAR struct bchlib_s *bch, blkcnt_t sector)
 {
   FAR struct inode *inode;
   ssize_t ret = OK;

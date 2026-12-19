@@ -232,7 +232,7 @@ static off_t bch_seek(FAR struct file *filep, off_t offset, int whence)
 {
   FAR struct inode *inode = filep->f_inode;
   FAR struct bchlib_s *bch;
-  off_t newpos;
+  blkcnt_t base;
   off_t ret;
 
   DEBUGASSERT(inode->i_private);
@@ -249,15 +249,21 @@ static off_t bch_seek(FAR struct file *filep, off_t offset, int whence)
   switch (whence)
     {
       case SEEK_CUR:
-        newpos = filep->f_pos + offset;
+        base = filep->f_pos;
         break;
 
       case SEEK_SET:
-        newpos = offset;
+        base = 0;
         break;
 
       case SEEK_END:
-        newpos = (off_t)bch->sectsize * bch->nsectors + offset;
+        if (bch->nsectors > (blkcnt_t)-1 / bch->sectsize)
+          {
+            nxmutex_unlock(&bch->lock);
+            return -EOVERFLOW;
+          }
+
+        base = bch->nsectors * bch->sectsize;
         break;
 
       default:
@@ -268,32 +274,52 @@ static off_t bch_seek(FAR struct file *filep, off_t offset, int whence)
         return -EINVAL;
     }
 
-  /* Opengroup.org:
-   *
-   *  "The lseek() function shall allow the file offset to be set beyond the
-   *   end of the existing data in the file. If data is later written at this
-   *   point, subsequent reads of data in the gap shall return bytes with the
-   *   value 0 until data is actually written into the gap."
-   *
-   * We can conform to the first part, but not the second. But return -EINVAL
-   * if:
-   *
-   *  "...the resulting file offset would be negative for a regular file,
-   *  block special file, or directory."
+  /* Check the final position. A negative displacement can bring a device
+   * end larger than NX_OFF_MAX back into the range of off_t.
    */
 
-  if (newpos >= 0)
+  if (offset < 0 && base < -(blkcnt_t)offset)
     {
-      filep->f_pos = newpos;
-      ret = newpos;
+      ret = -EINVAL;
+    }
+  else if (base > (blkcnt_t)NX_OFF_MAX - (blkcnt_t)offset)
+    {
+      ret = -EOVERFLOW;
     }
   else
     {
-      ret = -EINVAL;
+      filep->f_pos = (off_t)(base + (blkcnt_t)offset);
+      ret = filep->f_pos;
     }
 
   nxmutex_unlock(&bch->lock);
   return ret;
+}
+
+/****************************************************************************
+ * Name: bch_limit_transfer
+ ****************************************************************************/
+
+static int bch_limit_transfer(FAR struct bchlib_s *bch, off_t pos,
+                              FAR size_t *len)
+{
+  blkcnt_t remaining = (blkcnt_t)NX_OFF_MAX - (blkcnt_t)pos;
+
+  /* Keep f_pos representable. At the device end let bchlib return its
+   * usual EOF or write error.
+   */
+
+  if (*len > remaining && (blkcnt_t)pos / bch->sectsize < bch->nsectors)
+    {
+      if (remaining == 0)
+        {
+          return -EOVERFLOW;
+        }
+
+      *len = remaining;
+    }
+
+  return OK;
 }
 
 /****************************************************************************
@@ -315,7 +341,12 @@ static ssize_t bch_read(FAR struct file *filep, FAR char *buffer, size_t len)
       return ret;
     }
 
-  ret = bchlib_read(bch, buffer, filep->f_pos, len);
+  ret = bch_limit_transfer(bch, filep->f_pos, &len);
+  if (ret == OK)
+    {
+      ret = bchlib_read(bch, buffer, filep->f_pos, len);
+    }
+
   if (ret > 0)
     {
       filep->f_pos += ret;
@@ -347,7 +378,12 @@ static ssize_t bch_write(FAR struct file *filep, FAR const char *buffer,
           return ret;
         }
 
-      ret = bchlib_write(bch, buffer, filep->f_pos, len);
+      ret = bch_limit_transfer(bch, filep->f_pos, &len);
+      if (ret == OK)
+        {
+          ret = bchlib_write(bch, buffer, filep->f_pos, len);
+        }
+
       if (ret > 0)
         {
           filep->f_pos += ret;
@@ -447,7 +483,7 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           /* Invalidate the sector so next read is from the device- */
 
-          bch->sector = (size_t)-1;
+          bch->sector = (blkcnt_t)-1;
           goto ioctl_default;
         }
 
