@@ -33,7 +33,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#if defined(CONFIG_GD32H7_USBHS0) && defined(CONFIG_USBHOST)
+#if defined(CONFIG_GD32H7_USBHS) && defined(CONFIG_USBHOST)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -131,7 +131,7 @@ extern "C"
  * Name: gd32_usbhost_initialize
  *
  * Description:
- *   Initialize the USBHS0 host controller.  See gd32h7_usbhost.c.
+ *   Initialize the USBHS host controller.  See gd32h7_usbhost.c.
  *
  * Input Parameters:
  *   controller -- Must be zero.
@@ -166,5 +166,5 @@ void gd32_usbhost_vbusdrive(int iface, bool enable);
 #endif
 
 #endif /* __ASSEMBLY__ */
-#endif /* CONFIG_GD32H7_USBHS0 && CONFIG_USBHOST */
+#endif /* CONFIG_GD32H7_USBHS && CONFIG_USBHOST */
 #endif /* __ARCH_ARM_SRC_GD32H7_GD32H7_USBHOST_H */

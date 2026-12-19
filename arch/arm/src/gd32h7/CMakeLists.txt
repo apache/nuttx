@@ -43,11 +43,15 @@ if(CONFIG_GD32H7_GPIO_IRQ)
   list(APPEND SRCS gd32h7_exti.c)
 endif()
 
-if(CONFIG_GD32H7_USBHS0 AND CONFIG_USBDEV)
+if(CONFIG_GD32H7_USBHS)
+  list(APPEND SRCS gd32h7_usbhs.c)
+endif()
+
+if(CONFIG_GD32H7_USBHS AND CONFIG_USBDEV)
   list(APPEND SRCS gd32h7_usbdev.c)
 endif()
 
-if(CONFIG_GD32H7_USBHS0 AND CONFIG_USBHOST)
+if(CONFIG_GD32H7_USBHS AND CONFIG_USBHOST)
   list(APPEND SRCS gd32h7_usbhost.c)
   if(CONFIG_USBHOST_TRACE OR CONFIG_DEBUG_USB)
     list(APPEND SRCS gd32h7_usbhost_trace.c)
@@ -68,6 +72,10 @@ endif()
 
 if(CONFIG_GD32H7_CRC)
   list(APPEND SRCS gd32h7_crc.c)
+endif()
+
+if(CONFIG_GD32H7_PROGMEM)
+  list(APPEND SRCS gd32h7_progmem.c)
 endif()
 
 if(CONFIG_GD32H7_PWM)
@@ -106,6 +114,14 @@ if(CONFIG_GD32H7_I2S)
   list(APPEND SRCS gd32h7_i2s.c)
 endif()
 
+if(CONFIG_GD32H7_SAI)
+  list(APPEND SRCS gd32h7_sai.c)
+endif()
+
+if(CONFIG_GD32H7_HPDF)
+  list(APPEND SRCS gd32h7_hpdf.c)
+endif()
+
 if(CONFIG_GD32H7_OSPI)
   list(APPEND SRCS gd32h7_ospi.c)
 endif()
@@ -118,12 +134,23 @@ if(CONFIG_GD32H7_TLI)
   list(APPEND SRCS gd32h7_tli.c)
 endif()
 
+if(CONFIG_GD32H7_DCI)
+  list(APPEND SRCS gd32h7_dci.c)
+endif()
+
 if(CONFIG_GD32H7_CAN)
   list(APPEND SRCS gd32h7_can.c)
 endif()
 
+if(CONFIG_GD32H7_ENET)
+  list(APPEND SRCS gd32h7_enet.c)
+endif()
+
 if(CONFIG_RTC)
   list(APPEND SRCS gd32h7_rtc.c)
+  if(CONFIG_RTC_DRIVER)
+    list(APPEND SRCS gd32h7_rtc_lowerhalf.c)
+  endif()
 endif()
 
 if(CONFIG_GD32H7_CAU)

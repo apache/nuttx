@@ -31,7 +31,7 @@
 #include <nuttx/usb/usbdev.h>
 #include <stdbool.h>
 
-#if defined(CONFIG_GD32H7_USBHS0) && defined(CONFIG_USBDEV)
+#if defined(CONFIG_GD32H7_USBHS) && defined(CONFIG_USBDEV)
 
 /****************************************************************************
  * Public Function Prototypes
@@ -48,7 +48,7 @@ extern "C"
  * Name: gd32_usbsuspend
  *
  * Description:
- *   Board logic must provide the gd32_usbsuspend() logic if the USBHS0
+ *   Board logic must provide the gd32_usbsuspend() logic if the USBHS
  *   device driver is used.  This function is called whenever the USB
  *   enters or leaves suspend mode.  This is an opportunity for the board
  *   logic to shutdown clocks, power, etc. while the USB is suspended.
@@ -69,5 +69,5 @@ void gd32_usbsuspend(struct usbdev_s *dev, bool resume);
 #endif
 
 #endif /* __ASSEMBLY__ */
-#endif /* CONFIG_GD32H7_USBHS0 && CONFIG_USBDEV */
+#endif /* CONFIG_GD32H7_USBHS && CONFIG_USBDEV */
 #endif /* __ARCH_ARM_SRC_GD32H7_GD32H7_USBDEV_H */

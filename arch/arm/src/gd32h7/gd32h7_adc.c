@@ -390,12 +390,17 @@ static int adc_calibrate(struct gd32_adc_s *priv)
   uint32_t ctl1 = GD32H7_ADC_CTL1(priv->base);
   int timeout;
 
-  /* One calibration pass.  ADC0/ADC1 support the offset-only mode that the
-   * user manual recommends; ADC2 only has the offset + mismatch mode.
+  /* One calibration pass.  ADC0/ADC1 of the GD32H73x/75x support the
+   * offset-only mode that the user manual recommends; ADC2 only has the
+   * offset + mismatch mode.  The GD32H77x/78x has no mode selection.
    */
 
+#ifdef ADC_CTL1_CALMOD
   modifyreg32(ctl1, ADC_CTL1_CALNUM_MASK | ADC_CTL1_CALMOD,
               ADC_CTL1_CALNUM(0) | (priv->calmod ? ADC_CTL1_CALMOD : 0));
+#else
+  modifyreg32(ctl1, ADC_CTL1_CALNUM_MASK, ADC_CTL1_CALNUM(0));
+#endif
 
   /* Reset the calibration, then calibrate */
 
@@ -1050,7 +1055,8 @@ static int adc_ioctl(struct adc_dev_s *dev, int cmd, unsigned long arg)
  *
  * Input Parameters:
  *   intf      - The ADC number: 0, 1 or 2
- *   chanlist  - The channels (0..20) to convert, in sequence order
+ *   chanlist  - The channels (0..20, or 0..21 on the GD32H77x/78x) to
+ *               convert, in sequence order
  *   nchannels - Number of entries of chanlist (1..16)
  *
  * Returned Value:

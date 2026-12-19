@@ -312,15 +312,29 @@
  * are written in Inactive mode only; SWRST does not reset this register.
  */
 
-#define CAN_FDCTL_TDCV_SHIFT         (0)        /* Bits 0-5: Measured delay
+#define CAN_FDCTL_TDCV_SHIFT         (0)        /* Bits 0-5 (0-7 on the
+                                                 * H77x/78x): Measured delay
                                                  * plus offset (TDCVAL) */
-#define CAN_FDCTL_TDCV_MASK          (0x3f << CAN_FDCTL_TDCV_SHIFT)
 #define CAN_FDCTL_TDCO_SHIFT         (8)        /* Bits 8-12: Delay
                                                  * compensation offset, in
                                                  * CANCLK periods (TDCOFF) */
-#define CAN_FDCTL_TDCO_MASK          (0x1f << CAN_FDCTL_TDCO_SHIFT)
+#ifdef CONFIG_GD32H7_GD32H73X_75X
+#  define CAN_FDCTL_TDCV_MASK        (0x3f << CAN_FDCTL_TDCV_SHIFT)
+#  define CAN_FDCTL_TDCO_MAX         31
+#  define CAN_FDCTL_TDCO_MASK        (0x1f << CAN_FDCTL_TDCO_SHIFT)
 #  define CAN_FDCTL_TDCO(n)          (((n) << CAN_FDCTL_TDCO_SHIFT) & \
                                       CAN_FDCTL_TDCO_MASK)
+#else
+#  define CAN_FDCTL_TDCV_MASK        (0xff << CAN_FDCTL_TDCV_SHIFT)
+#  define CAN_FDCTL_TDCO_MAX         127
+#  define CAN_FDCTL_TDCOH_SHIFT      (18)       /* Bits 18-19: Bits 5 and 6
+                                                 * of the offset */
+#  define CAN_FDCTL_TDCO_MASK        ((0x1f << CAN_FDCTL_TDCO_SHIFT) | \
+                                      (3 << CAN_FDCTL_TDCOH_SHIFT))
+#  define CAN_FDCTL_TDCO(n)          ((((n) & 0x1f) << CAN_FDCTL_TDCO_SHIFT) | \
+                                      ((((n) >> 5) & 3) << \
+                                       CAN_FDCTL_TDCOH_SHIFT))
+#endif
 #define CAN_FDCTL_TDCS               (1 << 14)  /* Delay out of range
                                                  * (TDCFAIL) */
 #define CAN_FDCTL_TDCEN              (1 << 15)  /* Delay compensation
@@ -336,27 +350,45 @@
                                                  * (FDRATE) */
 
 /* FD bit timing register (FDCBT).  DPTS holds its value as is; the other
- * fields hold their value minus one.  Written in Inactive mode only.
+ * fields hold their value minus one.  Written in Inactive mode only.  The
+ * segments are wider on the GD32H77x/78x, at the same positions.
  */
 
-#define CAN_FDBT_DPBS2_SHIFT         (0)        /* Bits 0-2: Phase buffer
-                                                 * segment 2 (FPSEG2) */
-#define CAN_FDBT_DPBS2_MASK          (7 << CAN_FDBT_DPBS2_SHIFT)
+#ifdef CONFIG_GD32H7_GD32H73X_75X
+#  define CAN_FDBT_DPBS_MAX          8          /* DPBS1 and DPBS2, 3 bits */
+#  define CAN_FDBT_DPTS_MAX          31         /* DPTS, 5 bits */
+#  define CAN_FDBT_DSJW_MAX          8          /* DSJW, 3 bits */
+#else
+#  define CAN_FDBT_DPBS_MAX          32         /* DPBS1 and DPBS2, 5 bits */
+#  define CAN_FDBT_DPTS_MAX          63         /* DPTS, 6 bits */
+#  define CAN_FDBT_DSJW_MAX          16         /* DSJW, 4 bits */
+#endif
+
+#define CAN_FDBT_DPBS2_SHIFT         (0)        /* Bits 0-2 (0-4): Phase
+                                                 * buffer segment 2
+                                                 * (FPSEG2) */
+#define CAN_FDBT_DPBS2_MASK          ((CAN_FDBT_DPBS_MAX - 1) << \
+                                      CAN_FDBT_DPBS2_SHIFT)
 #  define CAN_FDBT_DPBS2(n)          ((((n) - 1) << CAN_FDBT_DPBS2_SHIFT) & \
                                       CAN_FDBT_DPBS2_MASK)
-#define CAN_FDBT_DPBS1_SHIFT         (5)        /* Bits 5-7: Phase buffer
-                                                 * segment 1 (FPSEG1) */
-#define CAN_FDBT_DPBS1_MASK          (7 << CAN_FDBT_DPBS1_SHIFT)
+#define CAN_FDBT_DPBS1_SHIFT         (5)        /* Bits 5-7 (5-9): Phase
+                                                 * buffer segment 1
+                                                 * (FPSEG1) */
+#define CAN_FDBT_DPBS1_MASK          ((CAN_FDBT_DPBS_MAX - 1) << \
+                                      CAN_FDBT_DPBS1_SHIFT)
 #  define CAN_FDBT_DPBS1(n)          ((((n) - 1) << CAN_FDBT_DPBS1_SHIFT) & \
                                       CAN_FDBT_DPBS1_MASK)
-#define CAN_FDBT_DPTS_SHIFT          (10)       /* Bits 10-14: Propagation
-                                                 * segment (FPROPSEG) */
-#define CAN_FDBT_DPTS_MASK           (0x1f << CAN_FDBT_DPTS_SHIFT)
+#define CAN_FDBT_DPTS_SHIFT          (10)       /* Bits 10-14 (10-15):
+                                                 * Propagation segment
+                                                 * (FPROPSEG) */
+#define CAN_FDBT_DPTS_MASK           (CAN_FDBT_DPTS_MAX << \
+                                      CAN_FDBT_DPTS_SHIFT)
 #  define CAN_FDBT_DPTS(n)           (((n) << CAN_FDBT_DPTS_SHIFT) & \
                                       CAN_FDBT_DPTS_MASK)
-#define CAN_FDBT_DSJW_SHIFT          (16)       /* Bits 16-18: Jump width
-                                                 * (FRJW) */
-#define CAN_FDBT_DSJW_MASK           (7 << CAN_FDBT_DSJW_SHIFT)
+#define CAN_FDBT_DSJW_SHIFT          (16)       /* Bits 16-18 (16-19): Jump
+                                                 * width (FRJW) */
+#define CAN_FDBT_DSJW_MASK           ((CAN_FDBT_DSJW_MAX - 1) << \
+                                      CAN_FDBT_DSJW_SHIFT)
 #  define CAN_FDBT_DSJW(n)           ((((n) - 1) << CAN_FDBT_DSJW_SHIFT) & \
                                       CAN_FDBT_DSJW_MASK)
 #define CAN_FDBT_DBAUDPSC_SHIFT      (20)       /* Bits 20-29: Prescaler

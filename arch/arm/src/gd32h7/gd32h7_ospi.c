@@ -870,8 +870,7 @@ int gd32_ospi_enter_memorymapped(struct qspi_dev_s *dev,
    * GigaDevice memory-mapped examples do.
    */
 
-  putreg32(timcfg & (OSPI_TIMCFG_DUMYC_MASK | OSPI_TIMCFG_SSAMPLE),
-           GD32H7_OSPI_WPTIMCFG(base));
+  putreg32(timcfg & OSPI_WPTIMCFG_READ_MASK, GD32H7_OSPI_WPTIMCFG(base));
   putreg32(tcfg, GD32H7_OSPI_WPTCFG(base));
   putreg32(meminfo->cmd, GD32H7_OSPI_WPINS(base));
   putreg32(OSPI_MODE_BYTE, GD32H7_OSPI_WPALTE(base));

@@ -42,7 +42,11 @@
  * RSQ8 (rank 0) .. RSQ0 (rank 15), two per register from rank 1 on.
  */
 
-#define GD32H7_ADC_NCHANNELS          21  /* Channels 0..20 */
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define GD32H7_ADC_NCHANNELS        22  /* Channels 0..21 */
+#else
+#  define GD32H7_ADC_NCHANNELS        21  /* Channels 0..20 */
+#endif
 #define GD32H7_ADC_MAX_SAMPLES        16  /* Length of the routine sequence */
 
 /* Register offsets *********************************************************/
@@ -162,9 +166,13 @@
 #define ADC_CTL1_ETMIC_MASK           (3 << ADC_CTL1_ETMIC_SHIFT)
 #define ADC_CTL1_SWICST               (1 << 22)  /* SW start inserted */
 #define ADC_CTL1_TSVEN1               (1 << 23)  /* Temperature sensor */
-#define ADC_CTL1_INREFEN              (1 << 24)  /* VREFINT channel */
+#ifdef CONFIG_GD32H7_GD32H73X_75X
+#  define ADC_CTL1_INREFEN            (1 << 24)  /* VREFINT channel */
+#endif
 #define ADC_CTL1_VBATEN               (1 << 25)  /* VBAT channel */
-#define ADC_CTL1_CALMOD               (1 << 27)  /* Offset-only calibration */
+#ifdef CONFIG_GD32H7_GD32H73X_75X
+#  define ADC_CTL1_CALMOD             (1 << 27)  /* Offset-only calibration */
+#endif
 #define ADC_CTL1_ETMRC_SHIFT          (28)       /* Routine ext. trigger */
 #define ADC_CTL1_ETMRC_MASK           (3 << ADC_CTL1_ETMRC_SHIFT)
 #  define ADC_CTL1_ETMRC_DISABLE      (0 << ADC_CTL1_ETMRC_SHIFT)

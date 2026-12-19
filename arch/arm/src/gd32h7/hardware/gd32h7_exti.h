@@ -65,5 +65,6 @@
 #define EXTI_LINE(line)              (1 << ((line) & 31))
 
 #define EXTI_GPIO_LINE_MASK          0x0000ffff  /* GPIO lines 0-15 */
+#define EXTI_LINE_RTC_ALARM          17          /* RTC alarms 0 and 1 */
 
 #endif /* __ARCH_ARM_SRC_GD32H7_HARDWARE_GD32H7_EXTI_H */

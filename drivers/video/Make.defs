@@ -64,6 +64,10 @@ ifeq ($(CONFIG_VIDEO_OV2640),y)
   CSRCS += ov2640.c
 endif
 
+ifeq ($(CONFIG_VIDEO_OV2640_SENSOR),y)
+  CSRCS += ov2640_sensor.c
+endif
+
 ifeq ($(CONFIG_VIDEO_GC0308),y)
   CSRCS += gc0308.c
 endif

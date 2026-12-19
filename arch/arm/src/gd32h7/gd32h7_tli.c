@@ -74,24 +74,12 @@
 #define TLI_REG(h, v)  (((h) << TLI_HALF_HIGH_SHIFT) | \
                         ((v) << TLI_HALF_LOW_SHIFT))
 
-/* Framebuffer: RGB565, one or two frames one after the other */
-
-#define TLI_BPP        16
-#define TLI_STRIDE     (BOARD_TLI_WIDTH * TLI_BPP / 8)
-#define TLI_FRAMESIZE  (TLI_STRIDE * BOARD_TLI_HEIGHT)
-
-#ifdef CONFIG_GD32H7_TLI_DOUBLE_BUFFER
-#  define TLI_NFRAMES  2
-#else
-#  define TLI_NFRAMES  1
-#endif
-
-#define TLI_FBSIZE     (TLI_FRAMESIZE * TLI_NFRAMES)
-
-#if CONFIG_GD32H7_TLI_FBBASE < GD32H7_SDRAM0_BASE || \
-    CONFIG_GD32H7_TLI_FBBASE + TLI_FBSIZE > \
-    GD32H7_SDRAM0_BASE + BOARD_SDRAM_SIZE
-#  error "The framebuffer does not fit in the SDRAM"
+#ifdef CONFIG_GD32H7_TLI_FB_SDRAM
+#  if CONFIG_GD32H7_TLI_FBBASE < GD32H7_SDRAM0_BASE || \
+      CONFIG_GD32H7_TLI_FBBASE + GD32_TLI_FBSIZE > \
+      GD32H7_SDRAM0_BASE + BOARD_SDRAM_SIZE
+#    error "The framebuffer does not fit in the SDRAM"
+#  endif
 #endif
 
 /****************************************************************************
@@ -104,6 +92,7 @@ struct gd32_tli_s
 #ifdef CONFIG_FB_SYNC
   sem_t              vsync;     /* Posted at the end of the active area */
 #endif
+  uintptr_t          fbmem;     /* Address of the framebuffer */
   uint32_t           fifoerrs;  /* Number of FIFO underruns */
   uint32_t           buserrs;   /* Number of bus errors */
 };
@@ -174,7 +163,7 @@ static int gd32_tli_interrupt(int irq, void *context, void *arg)
        * frame there is nothing to keep.
        */
 
-      if (TLI_NFRAMES == 1 ||
+      if (GD32_TLI_NFRAMES == 1 ||
           fb_paninfo_count(&priv->vtable, FB_NO_OVERLAY) > 1)
         {
           fb_remove_paninfo(&priv->vtable, FB_NO_OVERLAY);
@@ -252,6 +241,8 @@ static int gd32_tli_getvideoinfo(struct fb_vtable_s *vtable,
 static int gd32_tli_getplaneinfo(struct fb_vtable_s *vtable, int planeno,
                                  struct fb_planeinfo_s *pinfo)
 {
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+
   DEBUGASSERT(vtable != NULL && pinfo != NULL);
 
   if (planeno != 0)
@@ -260,12 +251,12 @@ static int gd32_tli_getplaneinfo(struct fb_vtable_s *vtable, int planeno,
     }
 
   memset(pinfo, 0, sizeof(*pinfo));
-  pinfo->fbmem        = (void *)CONFIG_GD32H7_TLI_FBBASE;
-  pinfo->fblen        = TLI_FBSIZE;
-  pinfo->stride       = TLI_STRIDE;
-  pinfo->bpp          = TLI_BPP;
+  pinfo->fbmem        = (void *)priv->fbmem;
+  pinfo->fblen        = GD32_TLI_FBSIZE;
+  pinfo->stride       = GD32_TLI_STRIDE;
+  pinfo->bpp          = GD32_TLI_BPP;
   pinfo->xres_virtual = BOARD_TLI_WIDTH;
-  pinfo->yres_virtual = BOARD_TLI_HEIGHT * TLI_NFRAMES;
+  pinfo->yres_virtual = BOARD_TLI_HEIGHT * GD32_TLI_NFRAMES;
   return OK;
 }
 
@@ -281,14 +272,16 @@ static int gd32_tli_getplaneinfo(struct fb_vtable_s *vtable, int planeno,
 static int gd32_tli_pandisplay(struct fb_vtable_s *vtable,
                                struct fb_planeinfo_s *pinfo)
 {
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+
   DEBUGASSERT(vtable != NULL && pinfo != NULL);
 
-  if (pinfo->yoffset > BOARD_TLI_HEIGHT * (TLI_NFRAMES - 1))
+  if (pinfo->yoffset > BOARD_TLI_HEIGHT * (GD32_TLI_NFRAMES - 1))
     {
       return -EINVAL;
     }
 
-  putreg32(CONFIG_GD32H7_TLI_FBBASE + pinfo->yoffset * TLI_STRIDE,
+  putreg32(priv->fbmem + pinfo->yoffset * GD32_TLI_STRIDE,
            GD32H7_TLI_LFBADDR(0));
   putreg32(TLI_RL_FBR, GD32H7_TLI_RL);
   return OK;
@@ -320,13 +313,24 @@ int gd32_tli_initialize(void)
   unsigned int i;
   int ret;
 
+#ifdef CONFIG_GD32H7_TLI_FB_AXISRAM
+  g_tli.fbmem = gd32_tli_axisram_fb();
+  if (g_tli.fbmem == 0)
+    {
+      lcderr("ERROR: No AXI SRAM left for the framebuffer\n");
+      return -ENOMEM;
+    }
+#else
   if (!gd32h7_sdram_ready())
     {
       lcderr("ERROR: No SDRAM for the framebuffer\n");
       return -ENODEV;
     }
 
-  memset((void *)CONFIG_GD32H7_TLI_FBBASE, 0, TLI_FBSIZE);
+  g_tli.fbmem = CONFIG_GD32H7_TLI_FBBASE;
+#endif
+
+  memset((void *)g_tli.fbmem, 0, GD32_TLI_FBSIZE);
 
   for (i = 0; i < nitems(g_tli_gpios); i++)
     {
@@ -359,9 +363,9 @@ int gd32_tli_initialize(void)
   putreg32(TLI_LSA_OPAQUE, GD32H7_TLI_LSA(0));
   putreg32(0, GD32H7_TLI_LDC(0));
   putreg32(TLI_LBLEND_PASA, GD32H7_TLI_LBLEND(0));
-  putreg32(CONFIG_GD32H7_TLI_FBBASE, GD32H7_TLI_LFBADDR(0));
-  putreg32((TLI_STRIDE << TLI_LFLLEN_STDOFF_SHIFT) |
-           (TLI_STRIDE + TLI_LFLLEN_FLL_EXTRA), GD32H7_TLI_LFLLEN(0));
+  putreg32(g_tli.fbmem, GD32H7_TLI_LFBADDR(0));
+  putreg32((GD32_TLI_STRIDE << TLI_LFLLEN_STDOFF_SHIFT) |
+           (GD32_TLI_STRIDE + TLI_LFLLEN_FLL_EXTRA), GD32H7_TLI_LFLLEN(0));
   putreg32(BOARD_TLI_HEIGHT, GD32H7_TLI_LFTLN(0));
   putreg32(TLI_LCTL_LEN, GD32H7_TLI_LCTL(0));
   putreg32(TLI_RL_RQR, GD32H7_TLI_RL);

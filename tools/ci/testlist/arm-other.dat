@@ -46,5 +46,6 @@ CMake,arduino-nano-33ble-rev2:usbnsh
 CMake,arduino-nano-33ble:nsh
 CMake,arduino-nano-33ble:usbnsh
 CMake,gd32h759i-start:nsh
+CMake,gd32h779i-eval:nsh
 CMake,mps3-an547:gcov
 CMake,qemu-armv7a:full

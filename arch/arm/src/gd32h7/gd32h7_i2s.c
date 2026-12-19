@@ -22,12 +22,14 @@
 
 /****************************************************************************
  * SPI0, SPI1, SPI2 and SPI5 have an I2S mode (SPI_I2SCTL.I2SSEL).  This
- * driver uses it as a master transmitter in the Philips standard, two
- * channels of 16 or 32 bits, the samples moved from the audio buffers to
+ * driver uses it as a master transmitter in the Philips standard, or in
+ * the MSB-justified standard with CONFIG_GD32H7_I2Sn_MSB, two channels of
+ * 16 or 32 bits, the samples moved from the audio buffers to
  * SPI_TDATA by one DMA channel.  It is the lower half of audio_i2s.c and
  * of i2schar.c.
  *
- * Each audio buffer is one DMA transfer.  The interrupt at the end of a
+ * The first buffer sent starts the I2S, as does AUDIOIOC_START.  Each
+ * audio buffer is one DMA transfer.  The interrupt at the end of a
  * transfer starts the next queued buffer at once, while the 16-frame
  * TxFIFO still feeds the bus, and leaves the callbacks to the high
  * priority work queue.  Once the buffer marked AUDIO_APB_FINAL is sent,
@@ -37,7 +39,9 @@
  * divided by DIV * 2 + OF (2..511) to give CK at 32 or 64 times the sample
  * rate (channels of 16 or 32 bits, Table 27-10 of the user manual).  16-bit
  * samples use 16-bit channels unless the divider would overflow, then
- * 32-bit channels.  The I2S_MCK output is not used.
+ * 32-bit channels.  If the board defines GPIO_I2Sn_MCK, the I2S_MCK output
+ * is enabled: it runs at 256 times the sample rate, and the divider gives
+ * MCK instead of CK (Table 27-10).
  *
  * Not supported: reception, one channel (the I2S has no mono mode, the
  * buffer would play at twice its rate), 8 and 24-bit samples, and the
@@ -133,6 +137,42 @@
 #  endif
 #endif
 
+/* Optional master clock output and audio standard of each I2S */
+
+#ifndef GPIO_I2S0_MCK
+#  define GPIO_I2S0_MCK            0
+#endif
+#ifndef GPIO_I2S1_MCK
+#  define GPIO_I2S1_MCK            0
+#endif
+#ifndef GPIO_I2S2_MCK
+#  define GPIO_I2S2_MCK            0
+#endif
+#ifndef GPIO_I2S5_MCK
+#  define GPIO_I2S5_MCK            0
+#endif
+
+#ifdef CONFIG_GD32H7_I2S0_MSB
+#  define GD32_I2S0_STD            SPI_I2SCTL_I2SSTD_MSB
+#else
+#  define GD32_I2S0_STD            SPI_I2SCTL_I2SSTD_PHILIPS
+#endif
+#ifdef CONFIG_GD32H7_I2S1_MSB
+#  define GD32_I2S1_STD            SPI_I2SCTL_I2SSTD_MSB
+#else
+#  define GD32_I2S1_STD            SPI_I2SCTL_I2SSTD_PHILIPS
+#endif
+#ifdef CONFIG_GD32H7_I2S2_MSB
+#  define GD32_I2S2_STD            SPI_I2SCTL_I2SSTD_MSB
+#else
+#  define GD32_I2S2_STD            SPI_I2SCTL_I2SSTD_PHILIPS
+#endif
+#ifdef CONFIG_GD32H7_I2S5_MSB
+#  define GD32_I2S5_STD            SPI_I2SCTL_I2SSTD_MSB
+#else
+#  define GD32_I2S5_STD            SPI_I2SCTL_I2SSTD_PHILIPS
+#endif
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -161,6 +201,8 @@ struct gd32_i2s_s
   uint32_t ck_pin;              /* GPIO configuration of CK */
   uint32_t ws_pin;              /* GPIO configuration of WS */
   uint32_t sd_pin;              /* GPIO configuration of SD */
+  uint32_t mck_pin;             /* GPIO configuration of MCK, or 0 */
+  uint32_t std;                 /* SPI_I2SCTL audio standard */
   uint8_t  dmareq;              /* DMAMUX request of the transmitter */
   uint8_t  port;                /* I2S number */
   bool     initialized;         /* Clocks, pins and DMA set up */
@@ -230,6 +272,8 @@ static struct gd32_i2s_s g_i2s0dev =
   .ck_pin    = GPIO_I2S0_CK,
   .ws_pin    = GPIO_I2S0_WS,
   .sd_pin    = GPIO_I2S0_SD,
+  .mck_pin   = GPIO_I2S0_MCK,
+  .std       = GD32_I2S0_STD,
   .dmareq    = DMAMUX_REQ_SPI0_TX,
   .port      = 0,
   .lock      = NXMUTEX_INITIALIZER,
@@ -253,6 +297,8 @@ static struct gd32_i2s_s g_i2s1dev =
   .ck_pin    = GPIO_I2S1_CK,
   .ws_pin    = GPIO_I2S1_WS,
   .sd_pin    = GPIO_I2S1_SD,
+  .mck_pin   = GPIO_I2S1_MCK,
+  .std       = GD32_I2S1_STD,
   .dmareq    = DMAMUX_REQ_SPI1_TX,
   .port      = 1,
   .lock      = NXMUTEX_INITIALIZER,
@@ -276,6 +322,8 @@ static struct gd32_i2s_s g_i2s2dev =
   .ck_pin    = GPIO_I2S2_CK,
   .ws_pin    = GPIO_I2S2_WS,
   .sd_pin    = GPIO_I2S2_SD,
+  .mck_pin   = GPIO_I2S2_MCK,
+  .std       = GD32_I2S2_STD,
   .dmareq    = DMAMUX_REQ_SPI2_TX,
   .port      = 2,
   .lock      = NXMUTEX_INITIALIZER,
@@ -299,6 +347,8 @@ static struct gd32_i2s_s g_i2s5dev =
   .ck_pin    = GPIO_I2S5_CK,
   .ws_pin    = GPIO_I2S5_WS,
   .sd_pin    = GPIO_I2S5_SD,
+  .mck_pin   = GPIO_I2S5_MCK,
+  .std       = GD32_I2S5_STD,
   .dmareq    = DMAMUX_REQ_SPI5_TX,
   .port      = 5,
   .lock      = NXMUTEX_INITIALIZER,
@@ -401,14 +451,16 @@ static uint32_t gd32_i2s_setclock(struct gd32_i2s_s *priv)
     }
 
   /* CK runs at 2 * chlen * Fs.  A 16-bit sample may use a 32-bit channel
-   * to keep the divider in range at low rates.
+   * to keep the divider in range at low rates.  With the MCK output the
+   * divider gives MCK, 256 * Fs, whatever the channel length.
    */
 
   for (; ; )
     {
-      ckrate = 2 * chlen * priv->samplerate;
+      ckrate = priv->mck_pin != 0 ? 256 * priv->samplerate :
+                                    2 * chlen * priv->samplerate;
       div    = (priv->kerclk + ckrate / 2) / ckrate;
-      if (div <= GD32_I2S_MAXDIV || chlen == 32)
+      if (div <= GD32_I2S_MAXDIV || chlen == 32 || priv->mck_pin != 0)
         {
           break;
         }
@@ -423,9 +475,10 @@ static uint32_t gd32_i2s_setclock(struct gd32_i2s_s *priv)
       return 0;
     }
 
-  priv->actual = priv->kerclk / (2 * chlen * div);
+  priv->actual = priv->kerclk / (ckrate / priv->samplerate * div);
 
   ctl = SPI_I2SCTL_DIV(div >> 1) | ((div & 1) != 0 ? SPI_I2SCTL_OF : 0) |
+        (priv->mck_pin != 0 ? SPI_I2SCTL_MCKOEN : 0) |
         (chlen == 32 ? SPI_I2SCTL_CHLEN : 0) |
         (priv->datalen == 32 ? SPI_I2SCTL_DTLEN_32BIT :
                                SPI_I2SCTL_DTLEN_16BIT);
@@ -693,7 +746,7 @@ static int gd32_i2s_start(struct gd32_i2s_s *priv)
   gd32_i2s_putreg(priv, GD32H7_SPI_STATC_OFFSET, SPI_STATC_ALL);
   gd32_i2s_putreg(priv, GD32H7_SPI_I2SCTL_OFFSET,
                   SPI_I2SCTL_I2SSEL | SPI_I2SCTL_I2SOPMOD_MASTERTX |
-                  SPI_I2SCTL_I2SSTD_PHILIPS | ctl);
+                  priv->std | ctl);
   modifyreg32(priv->base + GD32H7_SPI_I2SCTL_OFFSET, 0, SPI_I2SCTL_I2SEN);
 
   priv->running = true;
@@ -838,6 +891,21 @@ static int gd32_i2s_send(struct i2s_dev_s *dev, struct ap_buffer_s *apb,
       return ret;
     }
 
+  /* Clients such as cs4344.c and i2schar.c never send AUDIOIOC_START: the
+   * first buffer starts the I2S, and the end of the stream stops it.
+   */
+
+  if (!priv->running)
+    {
+      ret = gd32_i2s_start(priv);
+      if (ret < 0)
+        {
+          nxmutex_unlock(&priv->lock);
+          gd32_i2s_buf_free(priv, bfcontainer);
+          return ret;
+        }
+    }
+
   apb_reference(apb);
 
   bfcontainer->callback = callback;
@@ -869,7 +937,7 @@ static int gd32_i2s_ioctl(struct i2s_dev_s *dev, int cmd, unsigned long arg)
     {
       case AUDIOIOC_START:
         i2sinfo("I2S%u: start\n", priv->port);
-        ret = gd32_i2s_start(priv);
+        ret = priv->running ? OK : gd32_i2s_start(priv);
         break;
 
 #ifndef CONFIG_AUDIO_EXCLUDE_STOP
@@ -997,6 +1065,10 @@ struct i2s_dev_s *gd32_i2sbus_initialize(int port)
   gd32_gpio_config(priv->ck_pin);
   gd32_gpio_config(priv->ws_pin);
   gd32_gpio_config(priv->sd_pin);
+  if (priv->mck_pin != 0)
+    {
+      gd32_gpio_config(priv->mck_pin);
+    }
 
   sq_init(&priv->pend);
   sq_init(&priv->act);

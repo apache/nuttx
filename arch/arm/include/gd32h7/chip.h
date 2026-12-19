@@ -64,10 +64,13 @@
 #elif defined(CONFIG_GD32H7_GD32H77X_78X)
 #  if defined(CONFIG_GD32H7_FLASH_CONFIG_I)
 #    define GD32H7_FLASH_SIZE          (1664 * 1024)
+#    define GD32H7_CNVM_SIZE           (1664 * 1024)
 #  elif defined(CONFIG_GD32H7_FLASH_CONFIG_P)
 #    define GD32H7_FLASH_SIZE          (5632 * 1024)
+#    define GD32H7_CNVM_SIZE           (2048 * 1024)
 #  elif defined(CONFIG_GD32H7_FLASH_CONFIG_W)
 #    define GD32H7_FLASH_SIZE          (9728 * 1024)
+#    define GD32H7_CNVM_SIZE           (2048 * 1024)
 #  else
 #    error "Unknown GD32H77x/78x flash size"
 #  endif
@@ -75,13 +78,24 @@
 #  error "Unknown GD32H7 line"
 #endif
 
-/* Maximum system clock */
+/* Maximum clocks: CK_SYS, the AHB (and AXI) clock, the APB2 clock and the
+ * APB1, APB3 and APB4 clocks.  The buses run at half of the maximum CK_SYS
+ * and the APB1/3/4 at a quarter of it.  The GD32H789 runs at 700 MHz in
+ * the general mode and at 750 MHz in the high-performance mode
+ * (GD32H77x/78x firmware library, system_gd32h77x_78x.c).
+ */
 
-#if defined(CONFIG_GD32H7_GD32H789)
+#if defined(CONFIG_GD32H7_HIGH_PERFORMANCE)
+#  define GD32H7_SYSCLK_MAX            750000000
+#elif defined(CONFIG_GD32H7_GD32H789)
 #  define GD32H7_SYSCLK_MAX            700000000
 #else
 #  define GD32H7_SYSCLK_MAX            600000000
 #endif
+
+#define GD32H7_HCLK_MAX                (GD32H7_SYSCLK_MAX / 2)
+#define GD32H7_PCLK2_MAX               (GD32H7_SYSCLK_MAX / 2)
+#define GD32H7_PCLK_MAX                (GD32H7_SYSCLK_MAX / 4)
 
 /* RAM.  The AXI SRAM is 512 KB at 0x24000000, followed by the part of the
  * shared RAM that is not given to the TCMs.

@@ -27,6 +27,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
 #include "gd32h7_memorymap.h"
 
 /****************************************************************************
@@ -152,8 +154,17 @@
 #define SDIO_STAT_DATHOLD               (1 << 9)  /* Data transfer hold */
 #define SDIO_STAT_DTBLKEND              (1 << 10) /* Data block end */
 #define SDIO_STAT_DATABOR               (1 << 11) /* Aborted by CMD12 */
-#define SDIO_STAT_CMDSTA                (1 << 12) /* Command path active */
-#define SDIO_STAT_DATSTA                (1 << 13) /* Data path active */
+
+/* The two lines have the path active flags swapped */
+
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define SDIO_STAT_DATSTA              (1 << 12) /* Data path active */
+#  define SDIO_STAT_CMDSTA              (1 << 13) /* Command path active */
+#else
+#  define SDIO_STAT_CMDSTA              (1 << 12) /* Command path active */
+#  define SDIO_STAT_DATSTA              (1 << 13) /* Data path active */
+#endif
+
 #define SDIO_STAT_TFH                   (1 << 14) /* TX FIFO half empty */
 #define SDIO_STAT_RFH                   (1 << 15) /* RX FIFO half full */
 #define SDIO_STAT_TFF                   (1 << 16) /* TX FIFO full */

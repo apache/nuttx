@@ -177,6 +177,34 @@
 #  define GD32_SDIO_CLKCTL_EDGE 0
 #endif
 
+/* A divider n of board.h gives SDIO_CLK = CK_SDIO / (2 * n), and n = 0
+ * gives CK_SDIO.  Stop the build when a divider gives a card clock above
+ * 400 kHz for the identification, 20 MHz for MMC, 25 MHz for SD or 50 MHz
+ * for SD high speed: a faster CK_SDIO (a GD32H789 at 700 MHz, for example)
+ * needs larger dividers.
+ */
+
+#define GD32_SDIO_CARDCLK(d) \
+  (((d) & SDIO_CLKCTL_DIV_MASK) == 0 ? BOARD_SDIO_FREQUENCY : \
+   BOARD_SDIO_FREQUENCY / (2 * ((d) & SDIO_CLKCTL_DIV_MASK)))
+
+#if GD32_SDIO_CARDCLK(BOARD_SDIO_INIT_CLKDIV) > 400000
+#  error "BOARD_SDIO_INIT_CLKDIV gives an SDIO clock above 400 kHz"
+#endif
+
+#if GD32_SDIO_CARDCLK(BOARD_SDIO_MMCXFR_CLKDIV) > 20000000
+#  error "BOARD_SDIO_MMCXFR_CLKDIV gives an SDIO clock above 20 MHz"
+#endif
+
+#if GD32_SDIO_CARDCLK(BOARD_SDIO_SDXFR_CLKDIV) > 25000000
+#  error "BOARD_SDIO_SDXFR_CLKDIV gives an SDIO clock above 25 MHz"
+#endif
+
+#if defined(BOARD_SDIO_SDXFR_HS_CLKDIV) && \
+    GD32_SDIO_CARDCLK(BOARD_SDIO_SDXFR_HS_CLKDIV) > 50000000
+#  error "BOARD_SDIO_SDXFR_HS_CLKDIV gives an SDIO clock above 50 MHz"
+#endif
+
 /* Mode dependent settings, from the clock divisors of board.h */
 
 #define GD32_SDIO_CLKCTL_INIT        (BOARD_SDIO_INIT_CLKDIV | \

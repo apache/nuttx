@@ -98,6 +98,24 @@ above 30 dB is digital.  The initial values are
 ``CONFIG_VIDEO_IMX335_EXPOSURE`` and ``CONFIG_VIDEO_IMX335_GAIN``.  It
 needs a capture interface with an image signal processor.
 
+ov2640
+------
+
+OmniVision OV2640 2 MP sensor with an 8-bit parallel bus
+(``CONFIG_VIDEO_OV2640_SENSOR``, ``drivers/video/ov2640_sensor.c``): I2C
+address 0x30, input clock 6 to 24 MHz, RGB565, YUV 4:2:2 or JPEG.  An
+RGB565 or YUV frame can have any size from 160x120 to 800x600 with width and
+height multiples of four.  A JPEG frame can have any size from 320x240 to
+1600x1200 with the width a multiple of 16 and the height a multiple of eight.
+The sensor crops the image to the aspect ratio of the frame and scales it
+down.  Its array runs in the 800x600 mode, or in the 1600x1200 mode, at half
+the frame rate, for larger frames.  A JPEG picture taken during a video
+stream keeps the exposure of the video.  The driver supports the horizontal
+and vertical flip and the test pattern controls.
+
+``CONFIG_VIDEO_OV2640`` selects an older driver, which only configures the
+sensor for a fixed size and has no V4L2 interface.
+
 max7456
 -------
 

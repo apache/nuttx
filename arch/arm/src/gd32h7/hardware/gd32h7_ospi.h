@@ -27,6 +27,8 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
 #include "gd32h7_memorymap.h"
 
 /****************************************************************************
@@ -34,7 +36,8 @@
  ****************************************************************************/
 
 /* OSPI (GD32H73x_75x User Manual Rev1.8, chapter 29) and OSPI I/O manager
- * (OSPIM, chapter 28).  Both lines of the GD32H7 have the same registers.
+ * (OSPIM, chapter 28).  The GD32H77x/78x has the same registers at the same
+ * offsets; the bits that differ are noted below.
  */
 
 /* OSPI register offsets ****************************************************/
@@ -138,8 +141,10 @@
 
 #define OSPI_DCFG1_PSC_SHIFT          (0)        /* Bits 0-7: SCK = kernel/(PSC+1) */
 #define OSPI_DCFG1_PSC_MASK           (0xff << OSPI_DCFG1_PSC_SHIFT)
-#define OSPI_DCFG1_WPSZ_SHIFT         (16)       /* Bits 16-18: Wrap size */
-#define OSPI_DCFG1_WPSZ_MASK          (7 << OSPI_DCFG1_WPSZ_SHIFT)
+#ifndef CONFIG_GD32H7_GD32H77X_78X
+#  define OSPI_DCFG1_WPSZ_SHIFT       (16)       /* Bits 16-18: Wrap size */
+#  define OSPI_DCFG1_WPSZ_MASK        (7 << OSPI_DCFG1_WPSZ_SHIFT)
+#endif
 
 /* Status register (STAT) and status clear register (STATC) */
 
@@ -183,16 +188,26 @@
 #define OSPI_TCFG_DATAMOD_MASK        (7 << OSPI_TCFG_DATAMOD_SHIFT)
 #define OSPI_TCFG_DADTR               (1 << 27)  /* Bit 27: Data in DTR */
 
-/* Timing configuration register (TIMCFG).  DEHQC is bit 27 in TIMCFG and
- * bit 28 in WPTIMCFG; WTIMCFG only has DUMYC.
+/* Timing configuration register (TIMCFG).  WTIMCFG only has DUMYC.  DEHQC
+ * is bit 27 in TIMCFG and bit 28 in WPTIMCFG on the GD32H73x/75x, and bit 28
+ * in TIMCFG on the GD32H77x/78x, whose WPTIMCFG only has DUMYC.
+ * OSPI_WPTIMCFG_READ_MASK has the bits of TIMCFG that a read frame repeats
+ * in WPTIMCFG.
  */
 
 #define OSPI_TIMCFG_DUMYC_SHIFT       (0)        /* Bits 0-4: Dummy cycles */
 #define OSPI_TIMCFG_DUMYC_MASK        (0x1f << OSPI_TIMCFG_DUMYC_SHIFT)
-#define OSPI_TIMCFG_DEHQC             (1 << 27)  /* Bit 27: Hold 1/4 cycle */
 #define OSPI_TIMCFG_SSAMPLE           (1 << 30)  /* Bit 30: Sample 1/2 cycle later */
 
-#define OSPI_WPTIMCFG_DEHQC           (1 << 28)  /* Bit 28: Hold 1/4 cycle */
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define OSPI_TIMCFG_DEHQC           (1 << 28)  /* Bit 28: Hold 1/4 cycle */
+#  define OSPI_WPTIMCFG_READ_MASK     OSPI_TIMCFG_DUMYC_MASK
+#else
+#  define OSPI_TIMCFG_DEHQC           (1 << 27)  /* Bit 27: Hold 1/4 cycle */
+#  define OSPI_WPTIMCFG_DEHQC         (1 << 28)  /* Bit 28: Hold 1/4 cycle */
+#  define OSPI_WPTIMCFG_READ_MASK     (OSPI_TIMCFG_DUMYC_MASK | \
+                                       OSPI_TIMCFG_SSAMPLE)
+#endif
 
 /* OSPIM register offsets and addresses *************************************/
 

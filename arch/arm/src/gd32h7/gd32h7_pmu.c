@@ -31,6 +31,7 @@
 #include "arm_internal.h"
 #include "hardware/gd32h7_memorymap.h"
 #include "hardware/gd32h7_pmu.h"
+#include "hardware/gd32h7_rcu.h"
 #include "gd32h7_pmu.h"
 
 /****************************************************************************
@@ -75,6 +76,7 @@
 void gd32h7_pmu_supply_config(void)
 {
 #ifdef PMU_SUPPLY_MODE
+  modifyreg32(GD32H7_RCU_APB4EN, 0, RCU_APB4EN_PMUEN);
   modifyreg32(PMU_SUPPLY_REG, PMU_SUPPLY_MASK, PMU_SUPPLY_MODE);
 
 #  ifdef CONFIG_GD32H7_GD32H73X_75X
@@ -84,3 +86,22 @@ void gd32h7_pmu_supply_config(void)
 #  endif
 #endif
 }
+
+/****************************************************************************
+ * Name: gd32h7_pmu_vcore_protect
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_VCORE_UVD
+void gd32h7_pmu_vcore_protect(void)
+{
+  /* Same order as the firmware library: detector off, 0.8 V threshold
+   * (VUVDVC = 0), core power-down reset on, detector on.
+   */
+
+  modifyreg32(GD32H7_RCU_APB4EN, 0, RCU_APB4EN_PMUEN);
+  modifyreg32(GD32H7_PMU_CTL0, PMU_CTL0_VUVDEN, 0);
+  modifyreg32(GD32H7_PMU_CTL0, PMU_CTL0_VUVDVC_MASK, 0);
+  modifyreg32(GD32H7_PMU_CTL0, 0, PMU_CTL0_COREPDREN);
+  modifyreg32(GD32H7_PMU_CTL0, 0, PMU_CTL0_VUVDEN);
+}
+#endif
