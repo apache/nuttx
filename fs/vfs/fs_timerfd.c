@@ -377,8 +377,12 @@ static int timerfd_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
       /* Remove all memory of the poll setup */
 
-      *slot     = NULL;
-      fds->priv = NULL;
+      if (slot != NULL)
+        {
+          *slot     = NULL;
+          fds->priv = NULL;
+        }
+
       goto out;
     }
 
@@ -441,7 +445,7 @@ static void timerfd_notify(FAR struct timerfd_priv_s *dev)
 
   dev->rdsems = NULL;
 
-  if (dev->delay > 0)
+  if (!dev->cancel && dev->delay > 0)
     {
       wd_start(&dev->wdog, dev->delay, timerfd_timeout,
                (wdparm_t)dev);
@@ -458,11 +462,14 @@ static int timerfd_changed_handler(FAR struct notifier_block *nb,
   if (action == CLOCK_REALTIME)
     {
       FAR struct timerfd_priv_s *dev;
+      irqstate_t intflags;
 
       dev = container_of(nb, struct timerfd_priv_s, nb);
+      intflags = enter_critical_section();
       dev->cancel = true;
       wd_cancel(&dev->wdog);
       timerfd_notify(dev);
+      leave_critical_section(intflags);
     }
 
   return 0;
@@ -626,17 +633,23 @@ int timerfd_settime(int fd, int flags,
 
   timerfd_unregister_clock_notifier(dev);
 
-  /* Clear expiration counter */
+  /* Clear expiration counter, cancel flag, and interval */
 
   dev->counter = 0;
+  dev->cancel  = false;
+  dev->delay   = 0;
 
-  /* If the it_value member of value is zero, the timer will not be
-   * re-armed
-   */
+  /* If the it_value member of value is zero, the timer is disarmed */
 
-  if (clock_timespec_iszero(&new_value->it_value) ||
-      (new_value->it_interval.tv_sec >= TICK2SEC(WDOG_MAX_DELAY)))
+  if (clock_timespec_iszero(&new_value->it_value))
     {
+      ret = OK;
+      goto errout_with_csection;
+    }
+
+  if (new_value->it_interval.tv_sec >= TICK2SEC(WDOG_MAX_DELAY))
+    {
+      ret = -EINVAL;
       goto errout_with_csection;
     }
 
@@ -667,15 +680,6 @@ int timerfd_settime(int fd, int flags,
       delay = clock_time2ticks(&new_value->it_value);
     }
 
-  /* If the time is in the past or now, then set up the next interval
-   * instead (assuming a repetitive timer).
-   */
-
-  if (delay <= 0)
-    {
-      delay = dev->delay;
-    }
-
   if ((flags & TFD_TIMER_CANCEL_ON_SET) != 0 &&
       (flags & TFD_TIMER_ABSTIME) != 0 &&
       dev->clock == CLOCK_REALTIME)
@@ -684,11 +688,24 @@ int timerfd_settime(int fd, int flags,
       register_clock_notifier(&dev->nb);
     }
 
+  /* If an absolute expiration time is already in the past, expire
+   * immediately (which also arms the periodic interval if dev->delay > 0).
+   */
+
+  if ((flags & TFD_TIMER_ABSTIME) != 0 && delay <= 0)
+    {
+      dev->counter++;
+      timerfd_notify(dev);
+      ret = OK;
+      goto errout_with_csection;
+    }
+
   /* Then start the watchdog */
 
   ret = wd_start(&dev->wdog, delay, timerfd_timeout, (wdparm_t)dev);
   if (ret < 0)
     {
+      dev->delay = 0;
       timerfd_unregister_clock_notifier(dev);
       goto errout_with_csection;
     }
@@ -711,7 +728,9 @@ int timerfd_gettime(int fd, FAR struct itimerspec *curr_value)
 {
   FAR struct timerfd_priv_s *dev;
   FAR struct file *filep;
+  irqstate_t intflags;
   clock_t ticks;
+  clock_t delay;
   int ret;
 
   /* Some sanity checks */
@@ -740,14 +759,17 @@ int timerfd_gettime(int fd, FAR struct itimerspec *curr_value)
 
   dev = (FAR struct timerfd_priv_s *)filep->f_priv;
 
-  /* Get the number of ticks before the underlying watchdog expires */
+  /* Get the remaining ticks and interval atomically */
 
+  intflags = enter_critical_section();
   ticks = wd_gettime(&dev->wdog);
+  delay = dev->delay;
+  leave_critical_section(intflags);
 
   /* Convert that to a struct timespec and return it */
 
   clock_ticks2time(&curr_value->it_value, ticks);
-  clock_ticks2time(&curr_value->it_interval, dev->delay);
+  clock_ticks2time(&curr_value->it_interval, delay);
   file_put(filep);
   return OK;
 
