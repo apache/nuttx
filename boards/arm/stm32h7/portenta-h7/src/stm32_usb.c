@@ -1,5 +1,5 @@
 /****************************************************************************
- * sched/mqueue/mq_recover.c
+ * boards/arm/stm32h7/portenta-h7/src/stm32_usb.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,64 +26,48 @@
 
 #include <nuttx/config.h>
 
-#include <assert.h>
+#include <stdbool.h>
+#include <nuttx/debug.h>
+#include <nuttx/arch.h>
+#include <nuttx/usb/usbdev.h>
 
-#include <nuttx/mqueue.h>
-#include <nuttx/sched.h>
-
-#include "mqueue/mqueue.h"
+#include "stm32_gpio.h"
+#include "stm32_otg.h"
+#include "portenta-h7.h"
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: nxmq_recover
+ * Name:  stm32_usbsuspend
  *
  * Description:
- *   This function is called when a task is deleted via task_deleted or
- *   via pthread_cancel. I checks if the task was waiting for a message
- *   queue event and adjusts counts appropriately.
- *
- * Input Parameters:
- *   tcb - The TCB of the terminated task or thread
- *
- * Returned Value:
- *   None.
- *
- * Assumptions:
- *   This function is called from task deletion logic in a safe context.
+ *   Called when the USB enters or leaves suspend mode.
  *
  ****************************************************************************/
 
-void nxmq_recover(FAR struct tcb_s *tcb)
+void stm32_usbsuspend(struct usbdev_s *dev, bool resume)
 {
-  FAR struct mqueue_inode_s *msgq;
-
-  /* If were were waiting for a timed message queue event, then the
-   * timer was canceled and deleted in nxtask_recover() before this
-   * function was called.
-   */
-
-  /* Was the task waiting for a message queue to become non-empty? */
-
-  msgq = tcb->waitobj;
-
-  if (tcb->task_state == TSTATE_WAIT_MQNOTEMPTY)
-    {
-      /* Decrement the count of waiters */
-
-      DEBUGASSERT(msgq && msgq->cmn.nwaitnotempty > 0);
-      msgq->cmn.nwaitnotempty--;
-    }
-
-  /* Was the task waiting for a message queue to become non-full? */
-
-  else if (tcb->task_state == TSTATE_WAIT_MQNOTFULL)
-    {
-      /* Decrement the count of waiters */
-
-      DEBUGASSERT(msgq && msgq->cmn.nwaitnotfull > 0);
-      msgq->cmn.nwaitnotfull--;
-    }
+  uinfo("resume: %d\n", resume);
 }
+
+#ifdef CONFIG_STM32_OTGHS_EXTERNAL_ULPI
+/****************************************************************************
+ * Name:  stm32_usbulpireset
+ *
+ * Description:
+ *   Reset the external ULPI PHY.
+ *
+ ****************************************************************************/
+
+void stm32_usbulpireset(struct usbdev_s *dev)
+{
+  stm32_configgpio(GPIO_ULPI_RESET);
+
+  stm32_gpiowrite(GPIO_ULPI_RESET, false);
+  up_mdelay(10);
+  stm32_gpiowrite(GPIO_ULPI_RESET, true);
+  up_mdelay(10);
+}
+#endif

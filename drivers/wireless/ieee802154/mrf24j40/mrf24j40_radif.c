@@ -357,6 +357,18 @@ int mrf24j40_txdelayed(FAR struct ieee802154_radio_s *radio,
 
   mrf24j40_norm_setup(dev, txdesc->frame, false);
 
+  /* An indirect frame is sent once and stays pending in the MAC if it is
+   * not acknowledged (IEEE 802.15.4-2003 7.5.6.5).  The radio clears the
+   * bit at the next trigger.
+   */
+
+  if (txdesc->indirect)
+    {
+      reg  = mrf24j40_getreg(dev->spi, MRF24J40_TXNCON);
+      reg |= MRF24J40_TXNCON_INDIRECT;
+      mrf24j40_setreg(dev->spi, MRF24J40_TXNCON, reg);
+    }
+
   if (symboldelay == 0)
     {
       mrf24j40_norm_trigger(dev);

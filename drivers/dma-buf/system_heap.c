@@ -372,6 +372,7 @@ int dmabuf_system_heap_create(void)
 
   exp_info.name = "system";
   exp_info.allocate = system_heap_allocate;
+  exp_info.release = NULL;
   exp_info.priv = system_heap_reserve_initialize();
   if (exp_info.priv == NULL)
     {

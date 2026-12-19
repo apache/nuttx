@@ -58,8 +58,8 @@
  * This function requires the workers are located next to the wqueue.
  */
 
-#define wq_get_worker(wq) \
-  (FAR struct kworker_s *)((FAR char *)(wq) + sizeof(struct kwork_wqueue_s))
+#define wq_get_worker(wq) (FAR struct kworker_s *)(FAR void *) \
+          ((FAR char *)(FAR void *)(wq) + sizeof(struct kwork_wqueue_s))
 
 /****************************************************************************
  * Public Type Definitions
@@ -152,14 +152,14 @@ static inline_function FAR struct kwork_wqueue_s *work_qid2wq(int qid)
 #ifdef CONFIG_SCHED_HPWORK
   if (qid == HPWORK)
     {
-      return (FAR struct kwork_wqueue_s *)&g_hpwork;
+      return &g_hpwork.wq;
     }
   else
 #endif
 #ifdef CONFIG_SCHED_LPWORK
   if (qid == LPWORK)
     {
-      return (FAR struct kwork_wqueue_s *)&g_lpwork;
+      return &g_lpwork.wq;
     }
   else
 #endif
@@ -386,6 +386,71 @@ void work_timer_reset(FAR struct kwork_wqueue_s *wqueue)
 }
 
 /****************************************************************************
+ * Name: wqueue_lock
+ *
+ * Description:
+ *   Lock the workqueue spinlock and save interrupt state.
+ *   When nopreempt is true, use the nopreempt variant (for non-SMP or
+ *   contexts that must not trigger preemption on non-SMP).
+ *
+ * Input Parameters:
+ *   wqueue    - The work queue.
+ *   nopreempt - Use spin_lock_irqsave_nopreempt when true on non-SMP.
+ *
+ * Returned Value:
+ *   The saved interrupt state.
+ *
+ ****************************************************************************/
+
+static inline_function
+irqstate_t wqueue_lock(FAR struct kwork_wqueue_s *wqueue, bool nopreempt)
+{
+  if (nopreempt)
+    {
+      irqstate_t flags;
+      flags = spin_lock_irqsave_notrace(&wqueue->lock);
+      sched_lock();
+      return flags;
+    }
+  else
+    {
+      return spin_lock_irqsave_notrace(&wqueue->lock);
+    }
+}
+
+/****************************************************************************
+ * Name: wqueue_unlock
+ *
+ * Description:
+ *   Unlock the workqueue spinlock and restore interrupt state.
+ *   The nopreempt flag must match the one used in wqueue_lock.
+ *
+ * Input Parameters:
+ *   wqueue    - The work queue.
+ *   flags     - The saved interrupt state from wqueue_lock.
+ *   nopreempt - Use spin_unlock_irqrestore_nopreempt when true on non-SMP.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static inline_function
+void wqueue_unlock(FAR struct kwork_wqueue_s *wqueue,
+                   irqstate_t flags, bool nopreempt)
+{
+  if (nopreempt)
+    {
+      spin_unlock_irqrestore_notrace(&wqueue->lock, flags);
+      sched_unlock();
+    }
+  else
+    {
+      spin_unlock_irqrestore_notrace(&wqueue->lock, flags);
+    }
+}
+
+/****************************************************************************
  * Name: work_initialize
  *
  * Description:
@@ -432,18 +497,6 @@ int work_start_highpri(void);
 
 #ifdef CONFIG_SCHED_LPWORK
 int work_start_lowpri(void);
-#endif
-
-/****************************************************************************
- * Name: work_initialize_notifier
- *
- * Description:
- *   Set up the notification data structures for normal operation.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_WQUEUE_NOTIFIER
-void work_initialize_notifier(void);
 #endif
 
 #endif /* CONFIG_SCHED_WORKQUEUE */

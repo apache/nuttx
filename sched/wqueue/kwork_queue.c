@@ -93,11 +93,11 @@ static int work_qqueue(FAR struct kwork_wqueue_s *wqueue,
    * logic or interrupt handling logic.
    */
 
-  flags = spin_lock_irqsave_nopreempt(&wqueue->lock);
+  flags = wqueue_lock(wqueue, true);
 
   if (wqueue->exit)
     {
-      spin_unlock_irqrestore_nopreempt(&wqueue->lock, flags);
+      wqueue_unlock(wqueue, flags, true);
       return -ESHUTDOWN;
     }
 
@@ -159,7 +159,7 @@ static int work_qqueue(FAR struct kwork_wqueue_s *wqueue,
    * stays disabled until the post is done.
    */
 
-  spin_unlock_irqrestore(&wqueue->lock, flags);
+  wqueue_unlock(wqueue, flags, false);
 
   if (delay == 0)
     {

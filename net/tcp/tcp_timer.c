@@ -101,6 +101,13 @@ static int tcp_get_timeout(FAR struct tcp_conn_s *conn)
 {
   int timeout = conn->timer;
 
+#ifdef CONFIG_NET_TCP_DELAYED_ACK
+  if (timeout == 0 || (conn->rx_acktimer > 0 && timeout > conn->rx_acktimer))
+    {
+      timeout = conn->rx_acktimer;
+    }
+#endif
+
 #ifdef CONFIG_NET_TCP_KEEPALIVE
   if (timeout == 0)
     {
@@ -326,6 +333,23 @@ void tcp_update_keeptimer(FAR struct tcp_conn_s *conn, int timeout)
 #endif
 
 /****************************************************************************
+ * Name: tcp_update_delaytimer
+ *
+ * Description:
+ *   Update the delayed ACK TCP timer for the provided TCP connection,
+ *   The timeout is accurate
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_TCP_DELAYED_ACK
+void tcp_update_delaytimer(FAR struct tcp_conn_s *conn, int timeout)
+{
+  conn->rx_acktimer = timeout;
+  tcp_update_timer(conn);
+}
+#endif
+
+/****************************************************************************
  * Name: tcp_stop_timer
  *
  * Description:
@@ -492,6 +516,31 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
 
   if (conn->tcpstateflags == TCP_TIME_WAIT)
     {
+#ifdef CONFIG_NET_TCP_DELAYED_ACK
+      /* Flush pending delayed ACKs before checking the connection timer.
+       * The timer expiry (hsec) may have been driven by rx_acktimer
+       * rather than conn->timer, so we must handle delayed ACKs first.
+       * Only FIN_WAIT_2 can have one pending here: rx_unackseg is set
+       * solely in ESTABLISHED, FIN_WAIT_1 and FIN_WAIT_2, and every path
+       * into TIME_WAIT sends an ACK first, which clears it.  Like
+       * tcp_delack_timer_handler() in Linux, this keeps a pending delayed
+       * ACK from being dropped during teardown.
+       */
+
+      if (conn->rx_unackseg > 0)
+        {
+          /* Do not pre-clear rx_unackseg here: tcp_sendcommon() clears both
+           * rx_unackseg and rx_acktimer, but only when rx_unackseg is still
+           * set.  Clearing it first would leave rx_acktimer armed, and
+           * tcp_get_timeout() would then keep re-arming the work queue at
+           * the delayed-ACK interval until FIN_WAIT_2 ends.
+           */
+
+          tcp_send(dev, conn, TCP_ACK, hdrlen);
+          goto done;
+        }
+#endif
+
       /* Check if the timer exceeds the timeout value */
 
       if (conn->timer <= hsec)
@@ -667,10 +716,9 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
 
                     conn->max_cwnd = (conn->max_cwnd + 7 * conn->cwnd) >> 3;
 
-                    /* reset cwnd and ssthresh, refers to RFC5861. */
+                    /* reset cwnd and ssthresh, refers to RFC5681. */
 
-                    conn->ssthresh =
-                                    MAX(conn->tx_unacked / 2, 2 * conn->mss);
+                    conn->ssthresh = MAX(conn->cwnd / 2, 2 * conn->mss);
                     conn->cwnd = conn->mss;
 #endif
                     goto done;
@@ -692,8 +740,8 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
        * connection has been established.
        */
 
-      else if ((conn->tcpstateflags & TCP_STATE_MASK) == TCP_ESTABLISHED ||
-               (conn->tcpstateflags & TCP_STATE_MASK) == TCP_CLOSE_WAIT)
+      if ((conn->tcpstateflags & TCP_STATE_MASK) == TCP_ESTABLISHED ||
+          (conn->tcpstateflags & TCP_STATE_MASK) == TCP_CLOSE_WAIT)
         {
 #ifdef CONFIG_NET_TCP_KEEPALIVE
           /* Is this an established connected with KeepAlive enabled? */
@@ -802,26 +850,8 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
 
           if (conn->rx_unackseg > 0)
             {
-              /* Increment the ACK delay. */
-
-              conn->rx_acktimer += hsec;
-
-              /* Per RFC 1122:  "...an ACK should not be excessively
-               * delayed; in particular, the delay must be less than
-               * 0.5 seconds..."
-               */
-
-              if (conn->rx_acktimer >= ACK_DELAY)
-                {
-                  /* Reset the delayed ACK state and send the ACK
-                   * packet.
-                   */
-
-                  conn->rx_unackseg = 0;
-                  conn->rx_acktimer = 0;
-                  tcp_synack(dev, conn, TCP_ACK);
-                  goto done;
-                }
+              tcp_send(dev, conn, TCP_ACK, hdrlen);
+              goto done;
             }
 #endif
 
@@ -835,6 +865,22 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
           tcp_appsend(dev, conn, result);
           goto done;
         }
+
+#ifdef CONFIG_NET_TCP_DELAYED_ACK
+      /* Flush pending delayed ACKs for connections that have transitioned
+       * out of ESTABLISHED/CLOSE_WAIT state (e.g., to FIN_WAIT_1) while a
+       * delayed ACK was still pending.  FIN_WAIT_2 does not reach here; it
+       * is served by the TIME_WAIT/FIN_WAIT_2 branch above.  Like
+       * tcp_delack_timer_handler() in Linux, this keeps delayed ACKs from
+       * being silently dropped during connection teardown.
+       */
+
+      if (conn->rx_unackseg > 0)
+        {
+          tcp_send(dev, conn, TCP_ACK, hdrlen);
+          goto done;
+        }
+#endif
     }
 
   /* Nothing to be done */

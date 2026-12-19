@@ -28,7 +28,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -55,6 +55,8 @@
 #ifndef CONFIG_C99_BOOL
 #  error littlefs requires CONFIG_C99_BOOL to be selected
 #endif
+
+#define LITTLEFS_OPTLEN(opt) (sizeof(opt) - 1)
 
 /****************************************************************************
  * Private Types
@@ -1037,13 +1039,13 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
   inode = filep->f_inode;
   fs    = inode->i_private;
 
-  /* Call LFS to get file size */
-
   ret = nxmutex_lock(&fs->lock);
   if (ret < 0)
     {
       return ret;
     }
+
+  /* Call LFS to get file size */
 
   buf->st_size = lfs_file_size(&fs->lfs, &priv->file);
   if (buf->st_size < 0)
@@ -1053,6 +1055,12 @@ static int littlefs_fstat(FAR const struct file *filep, FAR struct stat *buf)
     }
 
 #ifdef CONFIG_FS_LITTLEFS_ATTR_UPDATE
+  /* Fetch extended attributes directly via the open file handle.
+   * Using lfs_file_getattr() avoids resolving the absolute path (which
+   * would call lfs_file_path() -> lfs_fs_parent() and walk every mdir
+   * pair in the filesystem, i.e. O(n * flash_read) per fstat()).
+   */
+
   ret = littlefs_convert_result(lfs_file_getattr(&fs->lfs, &priv->file, 0,
                                                  &attr, sizeof(attr)));
   if (ret < 0)
@@ -1103,13 +1111,15 @@ static int littlefs_fchstat(FAR const struct file *filep,
   inode = filep->f_inode;
   fs    = inode->i_private;
 
-  /* Call LFS to get file size */
-
   ret = nxmutex_lock(&fs->lock);
   if (ret < 0)
     {
       return ret;
     }
+
+  /* Operate on extended attributes through the open file handle to avoid
+   * the O(n * flash_read) path lookup that lfs_file_path() performs.
+   */
 
   ret = littlefs_convert_result(lfs_file_getattr(&fs->lfs, &priv->file,
                                                  0, &attr, sizeof(attr)));
@@ -1138,6 +1148,10 @@ static int littlefs_fchstat(FAR const struct file *filep,
     {
       attr.at_gid = buf->st_gid;
     }
+
+  /* The VFS layer sets CH_STAT_CTIME (with st_ctim holding the current time)
+   * whenever any metadata field changes, so just honor the flag here.
+   */
 
   if ((CH_STAT_CTIME & flags) == CH_STAT_CTIME)
     {
@@ -1578,9 +1592,10 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
 {
   FAR struct littlefs_mountpt_s *fs;
   int ret;
-  int block_size_factor = CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR;
+  uint32_t block_size_factor = CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR;
   bool autoformat = false;
   bool forceformat = false;
+  bool readonly = false;
 
   /* Open the block driver */
 
@@ -1657,6 +1672,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
   /* Parse comma-separated mount options. Recognised tokens:
    *   autoformat           - format if mount fails
    *   forceformat          - always format before mounting
+   *   ro                   - mount read-only
    *   block_size_factor=N  - override CONFIG_FS_LITTLEFS_BLOCK_SIZE_FACTOR
    */
 
@@ -1669,17 +1685,38 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
           FAR const char *end = strchrnul(p, ',');
           size_t len = end - p;
 
-          if (strncmp(p, "autoformat", len) == 0)
+          if (len == LITTLEFS_OPTLEN("autoformat") &&
+              strncmp(p, "autoformat", len) == 0)
             {
               autoformat = true;
             }
-          else if (strncmp(p, "forceformat", len) == 0)
+          else if (len == LITTLEFS_OPTLEN("forceformat") &&
+                   strncmp(p, "forceformat", len) == 0)
             {
               forceformat = true;
             }
-          else
+          else if (len == LITTLEFS_OPTLEN("ro") &&
+                   strncmp(p, "ro", len) == 0)
             {
-              sscanf(p, "block_size_factor=%d", &block_size_factor);
+              readonly = true;
+            }
+          else if (len >= LITTLEFS_OPTLEN("block_size_factor=") &&
+                   strncmp(p, "block_size_factor=",
+                           LITTLEFS_OPTLEN("block_size_factor=")) == 0)
+            {
+              FAR char *num_end;
+              unsigned long value;
+
+              value = strtoul(p + LITTLEFS_OPTLEN("block_size_factor="),
+                              &num_end, 10);
+              if (num_end != end || value == 0 ||
+                  value > fs->geo.neraseblocks)
+                {
+                  ret = -EINVAL;
+                  goto errout_with_fs;
+                }
+
+              block_size_factor = value;
             }
 
           p = (*end != '\0') ? end + 1 : end;
@@ -1714,6 +1751,26 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
   fs->cfg.disk_version   = CONFIG_FS_LITTLEFS_DISK_VERSION;
 #endif
 
+  /* littlefs asserts on sizes it cannot use.  They come from the driver
+   * geometry and the Kconfig factors, so a bad combination has to fail
+   * this mount rather than the system.
+   */
+
+  if (fs->cfg.read_size == 0 || fs->cfg.prog_size == 0 ||
+      fs->cfg.cache_size == 0 || fs->cfg.block_count == 0 ||
+      fs->cfg.block_size < 128 ||
+      fs->cfg.cache_size % fs->cfg.read_size != 0 ||
+      fs->cfg.cache_size % fs->cfg.prog_size != 0 ||
+      fs->cfg.block_size % fs->cfg.cache_size != 0)
+    {
+      ferr("ERROR: unusable geometry: read %" PRIu32 " prog %" PRIu32
+           " cache %" PRIu32 " block %" PRIu32 " count %" PRIu32 "\n",
+           fs->cfg.read_size, fs->cfg.prog_size, fs->cfg.cache_size,
+           fs->cfg.block_size, fs->cfg.block_count);
+      ret = -EINVAL;
+      goto errout_with_fs;
+    }
+
   /* Then get information about the littlefs filesystem on the devices
    * managed by this driver.
    */
@@ -1729,10 +1786,7 @@ static int littlefs_bind(FAR struct inode *driver, FAR const void *data,
         }
     }
 
-  if (data && !strcmp(data, "ro"))
-    {
-      fs->readonly = true;
-    }
+  fs->readonly = readonly;
 
   ret = littlefs_convert_result(lfs_mount(&fs->lfs, &fs->cfg));
   if (ret < 0)
@@ -2192,6 +2246,10 @@ static int littlefs_chstat(FAR struct inode *mountpt,
     {
       attr.at_gid = buf->st_gid;
     }
+
+  /* The VFS layer sets CH_STAT_CTIME (with st_ctim holding the current time)
+   * whenever any metadata field changes, so just honor the flag here.
+   */
 
   if ((CH_STAT_CTIME & flags) == CH_STAT_CTIME)
     {

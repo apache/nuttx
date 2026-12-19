@@ -244,6 +244,7 @@ int mac802154_txdesc_alloc(FAR struct ieee802154_privmac_s *priv,
 
   (*txdesc)->purgetime = 0;
   (*txdesc)->retrycount = priv->maxretries;
+  (*txdesc)->indirect = false;
 
   (*txdesc)->conf = &primitive->u.dataconf;
   return OK;
@@ -678,9 +679,13 @@ void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
   uint32_t ticks;
   uint32_t symbols;
 
-  /* Link the tx descriptor into the list */
+  /* Link the tx descriptor into the list.  A failed indirect transmission
+   * is not retransmitted (IEEE 802.15.4-2003 7.5.6.5).
+   */
 
   sq_addlast((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+  txdesc->indirect = true;
+  txdesc->retrycount = 0;
 
   /* Update the timestamp for purging the transaction */
 
@@ -728,6 +733,54 @@ void mac802154_setupindirect(FAR struct ieee802154_privmac_s *priv,
       work_queue(HPWORK, &priv->purge_work, mac802154_purge_worker,
                 (FAR void *)priv, ticks);
     }
+}
+
+/****************************************************************************
+ * Name: mac802154_requeueindirect
+ *
+ * Description:
+ *   Put an indirect transaction whose transmission failed back in the
+ *   indirect list, ordered by its purge time (IEEE 802.15.4-2003 7.5.6.5).
+ *
+ * Assumptions:
+ *   Called with the MAC locked
+ *
+ ****************************************************************************/
+
+static void mac802154_requeueindirect(FAR struct ieee802154_privmac_s *priv,
+                                      FAR struct ieee802154_txdesc_s *txdesc)
+{
+  FAR struct ieee802154_txdesc_s *prev = NULL;
+  FAR struct ieee802154_txdesc_s *next;
+
+  next = (FAR struct ieee802154_txdesc_s *)sq_peek(&priv->indirect_queue);
+  while (next != NULL && next->purgetime <= txdesc->purgetime)
+    {
+      prev = next;
+      next = (FAR struct ieee802154_txdesc_s *)
+               sq_next((FAR sq_entry_t *)next);
+    }
+
+  if (prev == NULL)
+    {
+      sq_addfirst((FAR sq_entry_t *)txdesc, &priv->indirect_queue);
+    }
+  else
+    {
+      sq_addafter((FAR sq_entry_t *)prev, (FAR sq_entry_t *)txdesc,
+                  &priv->indirect_queue);
+    }
+
+  if (priv->sfspec.beaconorder < 15)
+    {
+      priv->beaconupdate = true;
+    }
+
+  /* The purge worker reschedules itself for the first transaction */
+
+  work_cancel(HPWORK, &priv->purge_work);
+  work_queue(HPWORK, &priv->purge_work, mac802154_purge_worker,
+             (FAR void *)priv, 0);
 }
 
 /****************************************************************************
@@ -944,6 +997,15 @@ static void mac802154_txdone_worker(FAR void *arg)
 
       wlinfo("Tx status: %s\n",
              g_ieee802154_status_string[txdesc->conf->status]);
+
+      /* An unacknowledged indirect frame stays pending */
+
+      if (txdesc->indirect &&
+          txdesc->conf->status == IEEE802154_STATUS_NO_ACK)
+        {
+          mac802154_requeueindirect(priv, txdesc);
+          continue;
+        }
 
       switch (txdesc->frametype)
         {
@@ -1394,38 +1456,6 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
       priv->curr_op == MAC802154_OP_ASSOC ||
       priv->curr_op == MAC802154_OP_AUTOEXTRACT)
     {
-      /* If we are in promiscuous mode, we need to check if the
-       * frame is even for us first. If the address is not ours,
-       * then handle the frame like a normal transaction.
-       */
-
-      if (priv->promisc)
-        {
-          if (!IEEE802154_PANIDCMP(ind->dest.panid, priv->addr.panid))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-
-          if (ind->dest.mode == IEEE802154_ADDRMODE_SHORT &&
-              !IEEE802154_SADDRCMP(ind->dest.saddr, priv->addr.saddr))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-          else if (ind->dest.mode == IEEE802154_ADDRMODE_EXTENDED &&
-                   !IEEE802154_EADDRCMP(ind->dest.eaddr, priv->addr.eaddr))
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-          else
-            {
-              mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                     ind);
-            }
-        }
-
       /* If this was our extracted data, the source addressing field can only
        * be NONE if we are trying to extract data from the PAN coordinator.
        * A PAN coordinator shouldn't be sending us a frame if it wasn't
@@ -1433,25 +1463,23 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
        * to NONE, we process it as our extracted frame
        */
 
-      if (ind->src.mode != priv->cmd_destaddr.mode)
+      if (ind->src.mode != IEEE802154_ADDRMODE_NONE &&
+          ind->src.mode != priv->cmd_destaddr.mode)
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                 ind);
+          goto notify;
         }
 
       if (ind->src.mode == IEEE802154_ADDRMODE_SHORT &&
           !IEEE802154_SADDRCMP(ind->src.saddr,
                                priv->cmd_destaddr.saddr))
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                  ind);
+          goto notify;
         }
       else if (ind->src.mode == IEEE802154_ADDRMODE_EXTENDED &&
                !IEEE802154_EADDRCMP(ind->src.eaddr,
                                     priv->cmd_destaddr.eaddr))
         {
-          mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)
-                                 ind);
+          goto notify;
         }
 
       /* If we've gotten this far, the frame is our extracted data. Cancel
@@ -1466,10 +1494,13 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
        * 111
        */
 
-      primitive = ieee802154_primitive_allocate();
+      /* No confirm for automatic extraction (macAutoRequest) */
+
+      primitive = NULL;
 
       if (priv->curr_op == MAC802154_OP_POLL)
         {
+          primitive = ieee802154_primitive_allocate();
           primitive->type = IEEE802154_PRIMITIVE_CONF_POLL;
 
           if (ind->frame->io_offset == ind->frame->io_len)
@@ -1487,6 +1518,7 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
            * association request, we assume it means there wasn't any data.
            */
 
+          primitive = ieee802154_primitive_allocate();
           primitive->type = IEEE802154_PRIMITIVE_CONF_ASSOC;
           primitive->u.assocconf.status = IEEE802154_STATUS_NO_DATA;
         }
@@ -1500,7 +1532,10 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
 
       /* Release the MAC and notify the next highest layer */
 
-      mac802154_notify(priv, primitive);
+      if (primitive != NULL)
+        {
+          mac802154_notify(priv, primitive);
+        }
 
       /* If there was data, pass it along */
 
@@ -1513,12 +1548,16 @@ static void mac802154_rxdataframe(FAR struct ieee802154_privmac_s *priv,
           ieee802154_primitive_free(
             (FAR struct ieee802154_primitive_s *)ind);
         }
-    }
-  else
-    {
-      mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)ind);
+
+      nxmutex_unlock(&priv->lock);
+      return;
     }
 
+notify:
+
+  /* Not extracted data, handle the frame like a normal transaction */
+
+  mac802154_notify(priv, (FAR struct ieee802154_primitive_s *)ind);
   nxmutex_unlock(&priv->lock);
 }
 

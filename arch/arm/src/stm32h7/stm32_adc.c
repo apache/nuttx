@@ -660,6 +660,7 @@ static void tim_modifyreg32(struct stm32_dev_s *priv, int offset,
                             uint32_t clrbits, uint32_t setbits)
 {
   uint32_t addr = priv->tbase + offset;
+
   putreg32((getreg32(addr) & ~clrbits) | setbits, addr);
 }
 
@@ -1627,10 +1628,11 @@ static void adc_setupclock(struct stm32_dev_s *priv)
 
   /* The maximum clock is different for rev Y devices and rev V devices.
    * rev V can support an ADC clock of up to 50MHz. rev Y only supports
-   * up to 36MHz.
+   * up to 36MHz.  Later revisions (REV_ID 0x2007, marked T, 4, 5 or 6)
+   * share the rev V ADC.
    */
 
-  if ((getreg32(STM32_DEBUGMCU_BASE) & DBGMCU_IDCODE_REVID_MASK) ==
+  if ((getreg32(STM32_DEBUGMCU_BASE) & DBGMCU_IDCODE_REVID_MASK) >=
       STM32_IDCODE_REVID_V)
     {
       /* The max fadc is 50MHz, but there is an always-present /2 divider
@@ -1720,7 +1722,7 @@ static void adc_setupclock(struct stm32_dev_s *priv)
 
   adc_modifyregm(priv, STM32_ADC_CCR_OFFSET, ADC_CCR_PRESC_MASK, setbits);
 
-  if ((getreg32(STM32_DEBUGMCU_BASE) & DBGMCU_IDCODE_REVID_MASK) ==
+  if ((getreg32(STM32_DEBUGMCU_BASE) & DBGMCU_IDCODE_REVID_MASK) >=
       STM32_IDCODE_REVID_V)
     {
       if (adc_clock >= 25000000)
@@ -1802,7 +1804,7 @@ static bool adc_internal(struct stm32_dev_s * priv, uint32_t *adc_ccr)
                     break;
 
                   case 19:
-                     *adc_ccr |= ADC_CCR_VREFEN;
+                    *adc_ccr |= ADC_CCR_VREFEN;
                     break;
                 }
             }

@@ -56,6 +56,15 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
       return -EINVAL;
     }
 
+#ifdef CONFIG_FS_SHMFS_NAME_INITIAL_SLASH
+  /* POSIX.1-2001 requires the shm object name to begin with a '/' */
+
+  if (name[0] != '/')
+    {
+      return -EINVAL;
+    }
+#endif
+
   /* Remove any number of leading '/' */
 
   while (*name == '/')
@@ -175,7 +184,7 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
 
       /* Create an inode in the pseudo-filesystem at this path */
 
-      ret = inode_reserve(fullpath, mode, &inode);
+      ret = inode_reserve(fullpath, mode & ~getumask(), &inode);
       if (ret < 0)
         {
           shmfs_free_object(object);

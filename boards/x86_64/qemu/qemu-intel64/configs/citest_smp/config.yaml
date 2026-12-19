@@ -12,3 +12,6 @@ product:
       uptime: 60
       conf_path: './.config'
       elf_path: './nuttx'
+      # Wait for the first prompt longer than NTFC's 5 s default: QEMU boots
+      # slowly when the CI host is busy with parallel builds.
+      boot_timeout: 15

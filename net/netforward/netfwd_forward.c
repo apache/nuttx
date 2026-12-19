@@ -53,10 +53,8 @@
  * Name: forward_ipselect
  *
  * Description:
- *   If both IPv4 and IPv6 support are enabled, then we will need to select
- *   which one to use when generating the outgoing packet.  If only one
- *   domain is selected, then the setup is already in place and we need do
- *   nothing.
+ *   Mark the outgoing packet as IPv4 or IPv6 in the device flags, so that
+ *   devif_out() adds the link layer header of that domain.
  *
  * Input Parameters:
  *   fwd - The forwarding state structure
@@ -69,13 +67,14 @@
  *
  ****************************************************************************/
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#if defined(CONFIG_NET_IPv4) || defined(CONFIG_NET_IPv6)
 static inline void forward_ipselect(FAR struct forward_s *fwd)
 {
   FAR struct net_driver_s *dev = fwd->f_dev;
 
   /* Select IPv4 or IPv6 */
 
+#ifdef CONFIG_NET_IPv4
   if (fwd->f_domain == PF_INET)
     {
       /* Clear a bit in the d_flags to distinguish this from an IPv6 packet */
@@ -86,7 +85,10 @@ static inline void forward_ipselect(FAR struct forward_s *fwd)
 
       dev->d_appdata = IPBUF(IPv4UDP_HDRLEN);
     }
-  else if (fwd->f_domain == PF_INET6)
+#endif
+
+#ifdef CONFIG_NET_IPv6
+  if (fwd->f_domain == PF_INET6)
     {
       /* Set a bit in the d_flags to distinguish this from an IPv6 packet */
 
@@ -96,6 +98,7 @@ static inline void forward_ipselect(FAR struct forward_s *fwd)
 
       dev->d_appdata = IPBUF(IPv6UDP_HDRLEN);
     }
+#endif
 }
 #endif
 
@@ -168,12 +171,8 @@ static uint32_t netfwd_eventhandler(FAR struct net_driver_s *dev,
           devif_forward(fwd);
           flags &= ~IPFWD_POLL;
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
-          /* If both IPv4 and IPv6 support are enabled, then we will need to
-           * select which one to use when generating the outgoing packet.
-           * If only one domain is selected, then the setup is already in
-           * place and we need do nothing.
-           */
+#if defined(CONFIG_NET_IPv4) || defined(CONFIG_NET_IPv6)
+          /* Select the domain the link layer header is generated for */
 
           forward_ipselect(fwd);
 #endif

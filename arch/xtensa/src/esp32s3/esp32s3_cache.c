@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/arch.h>
 #include <nuttx/cache.h>
 
 /****************************************************************************
@@ -564,9 +565,38 @@ void up_unlock_dcache(uintptr_t start, uintptr_t end)
 #if defined(CONFIG_ARCH_ICACHE) && defined(CONFIG_ARCH_DCACHE)
 void up_coherent_dcache(uintptr_t addr, size_t len)
 {
-  uint32_t items = (len) / up_get_dcache_linesize();
+  uint32_t daddr;
+  uint32_t iline;
+  uint32_t start;
+  uint32_t end;
+  uint32_t items;
 
-  cache_writeback_addr((uint32_t)addr, (uint32_t)len);
-  cache_invalidate_icache_items((uint32_t)addr, items);
+  if (len == 0)
+    {
+      return;
+    }
+
+  /* Translate instruction-bus textheap addresses to their data-bus alias
+   * so cache_writeback_addr() flushes dirty D-cache lines to external
+   * PSRAM before the I-cache refills from them.
+   */
+
+#ifdef CONFIG_ARCH_USE_TEXT_HEAP
+  daddr = (uint32_t)(uintptr_t)up_textheap_data_address((void *)addr);
+#else
+  daddr = (uint32_t)addr;
+#endif
+  cache_writeback_addr(daddr, (uint32_t)len);
+
+  /* Align start down and end up to the I-cache line size so every touched
+   * I-cache line is invalidated.
+   */
+
+  iline = up_get_icache_linesize();
+  start = (uint32_t)addr & ~(iline - 1);
+  end   = ((uint32_t)addr + (uint32_t)len + iline - 1) & ~(iline - 1);
+  items = (end - start) / iline;
+
+  cache_invalidate_icache_items(start, items);
 }
 #endif

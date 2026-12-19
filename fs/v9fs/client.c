@@ -1075,6 +1075,7 @@ int v9fs_client_chstat(FAR struct v9fs_client_s *client, uint32_t fid,
 ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
                          FAR void *buffer, off_t offset, size_t buflen)
 {
+  FAR char *bufptr = (FAR char *)buffer;
   FAR struct v9fs_fid_s *fidp;
   struct v9fs_read_s request;
   struct v9fs_rread_s response;
@@ -1108,7 +1109,7 @@ ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
                         V9FS_BIT32SZ;
       riov[0].iov_base = &response;
       riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
-      riov[1].iov_base = (FAR void *)buffer;
+      riov[1].iov_base = bufptr;
       riov[1].iov_len = request.count;
 
       ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 2,
@@ -1125,7 +1126,7 @@ ssize_t v9fs_client_read(FAR struct v9fs_client_s *client, uint32_t fid,
 
       nread += response.count;
       offset += response.count;
-      buffer += response.count;
+      bufptr += response.count;
       buflen -= response.count;
     }
 
@@ -1171,8 +1172,15 @@ ssize_t v9fs_client_readdir(FAR struct v9fs_client_s *client, uint32_t fid,
   riov[1].iov_base = buffer;
   riov[1].iov_len = request.count;
 
+  /* A server can fail a Treaddir when a name of the directory goes away
+   * while it reads the directory (QEMU since 10.0 gets the attributes of
+   * each name).  No removal through this mount runs at the same time.
+   */
+
+  down_read(&client->dirlock);
   ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 2,
                         request.header.tag);
+  up_read(&client->dirlock);
   if (ret < 0)
     {
       return ret;
@@ -1263,6 +1271,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
                           FAR const void *buffer, off_t offset,
                           size_t buflen)
 {
+  FAR const char *bufptr = (FAR const char *)buffer;
   FAR struct v9fs_fid_s *fidp;
   struct v9fs_write_s request;
   struct v9fs_rwrite_s response;
@@ -1294,7 +1303,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
       wiov[0].iov_base = &request;
       wiov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ + V9FS_BIT64SZ +
                         V9FS_BIT32SZ;
-      wiov[1].iov_base = (FAR void *)buffer;
+      wiov[1].iov_base = (FAR void *)bufptr;
       wiov[1].iov_len = request.count;
       riov[0].iov_base = &response;
       riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
@@ -1308,7 +1317,7 @@ ssize_t v9fs_client_write(FAR struct v9fs_client_s *client, uint32_t fid,
 
       nwrite += response.count;
       offset += response.count;
-      buffer += response.count;
+      bufptr += response.count;
       buflen -= response.count;
     }
 
@@ -1358,6 +1367,7 @@ int v9fs_client_rename(FAR struct v9fs_client_s *client, uint32_t fid,
   struct v9fs_lerror_s response;
   struct iovec wiov[1];
   struct iovec riov[1];
+  int ret;
 
   /* size[4] Trename tag[2] fid[4] dfid[4] name[s]
    * size[4] Rrename tag[2]
@@ -1378,8 +1388,11 @@ int v9fs_client_rename(FAR struct v9fs_client_s *client, uint32_t fid,
   riov[0].iov_base = &response;
   riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
 
-  return v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
-                         request.header.tag);
+  down_write(&client->dirlock);
+  ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
+                        request.header.tag);
+  up_write(&client->dirlock);
+  return ret;
 }
 
 /****************************************************************************
@@ -1392,6 +1405,7 @@ int v9fs_client_remove(FAR struct v9fs_client_s *client, uint32_t fid)
   struct v9fs_lerror_s response;
   struct iovec wiov[1];
   struct iovec riov[1];
+  int ret;
 
   /* size[4] Tremove tag[2] fid[4]
    * size[4] Rremove tag[2]
@@ -1411,8 +1425,11 @@ int v9fs_client_remove(FAR struct v9fs_client_s *client, uint32_t fid)
   riov[0].iov_base = &response;
   riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
 
-  return v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
-                         request.header.tag);
+  down_write(&client->dirlock);
+  ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
+                        request.header.tag);
+  up_write(&client->dirlock);
+  return ret;
 }
 
 /****************************************************************************
@@ -1427,6 +1444,7 @@ int v9fs_client_unlink(FAR struct v9fs_client_s *client, uint32_t fid,
   struct iovec wiov[1];
   struct iovec riov[1];
   int flags = isdir ? V9FS_REMOVEDIR : 0;
+  int ret;
 
   /* size[4] Tunlinkat tag[2] dirfd[4] name[s] flags[4]
    * size[4] Runlinkat tag[2]
@@ -1447,8 +1465,11 @@ int v9fs_client_unlink(FAR struct v9fs_client_s *client, uint32_t fid,
   riov[0].iov_base = &response;
   riov[0].iov_len = V9FS_HDRSZ + V9FS_BIT32SZ;
 
-  return v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
-                         request.header.tag);
+  down_write(&client->dirlock);
+  ret = v9fs_client_rpc(client->transport, wiov, 1, riov, 1,
+                        request.header.tag);
+  up_write(&client->dirlock);
+  return ret;
 }
 
 /****************************************************************************
@@ -1908,6 +1929,7 @@ static int v9fs_client_walk_internal(FAR struct v9fs_client_s *client,
   int ret;
 #ifdef CONFIG_FS_LINKS
   FAR char *symlink_path = NULL;
+  FAR const char *name = NULL;
   FAR char *readlink_buf;
   FAR char *new_path;
   bool is_symlink;
@@ -2131,8 +2153,19 @@ static int v9fs_client_walk_internal(FAR struct v9fs_client_s *client,
 
       snprintf(new_path, PATH_MAX, "%.*s%s%s",
                (int)(start - path), path, readlink_buf, end);
-      ret = v9fs_client_walk_internal(client, root, new_path, childname,
+      ret = v9fs_client_walk_internal(client, root, new_path,
+                                      childname != NULL ? &name : NULL,
                                       nofollow, symloop_count + 1);
+
+      /* new_path is released below.  Its last component is copied from
+       * the suffix of path, so point the child name into path instead.
+       */
+
+      if (ret >= 0 && name != NULL)
+        {
+          *childname = path + strlen(path) - strlen(name);
+        }
+
       goto errout_with_newpath;
     }
 
@@ -2266,6 +2299,7 @@ int v9fs_client_init(FAR struct v9fs_client_s *client,
     }
 
   nxmutex_init(&client->lock);
+  init_rwsem(&client->dirlock);
 
   /* Do Version */
 
@@ -2308,6 +2342,7 @@ int v9fs_client_init(FAR struct v9fs_client_s *client,
 out:
   v9fs_transport_destroy(client->transport);
   nxmutex_destroy(&client->lock);
+  destroy_rwsem(&client->dirlock);
   idr_destroy(client->fids);
   lib_put_pathbuffer(aname);
   return ret;
@@ -2344,6 +2379,7 @@ int v9fs_client_uninit(FAR struct v9fs_client_s *client)
 
   v9fs_transport_destroy(client->transport);
   nxmutex_destroy(&client->lock);
+  destroy_rwsem(&client->dirlock);
   idr_destroy(client->fids);
   return 0;
 }

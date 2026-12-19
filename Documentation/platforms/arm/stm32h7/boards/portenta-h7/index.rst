@@ -80,6 +80,9 @@ Flashing with dfu-utils
 
      dfu-util --device 0x2341:0x035b -D nuttx.bin -a0 --dfuse-address=0x08040000:leave
 
+With ``CONFIG_BOARDCTL_RESET``, ``reboot 3`` (enter bootloader) starts the
+DFU mode from NSH, so step 1 is not needed.
+
 Flashing with debugger
 ----------------------
 
@@ -113,4 +116,12 @@ This configuration enables many Apache NuttX features.  This is
 mostly to help provide additional code coverage in CI, but also
 allows for user to see a wide range of features that are
 supported by the OS.
+Configuration dedicated for CM7 core.
+
+usbnsh_cm7
+----------
+
+Configures the NuttShell (nsh) on CDC/ACM over the USB-C port (OTG HS
+with external ULPI PHY). Press ENTER three times to start the session.
+Syslog goes to RAMLOG, use ``dmesg`` to read it.
 Configuration dedicated for CM7 core.

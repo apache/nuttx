@@ -3176,6 +3176,13 @@ static int nfs_symlink(FAR struct inode *mountpt,
 
   nmp = mountpt->i_private;
 
+  /* SYMLINK3args.target_path holds at most NFS_MAXPATHLEN bytes */
+
+  if (strlen(target) > NFS_MAXPATHLEN)
+    {
+      return -ENAMETOOLONG;
+    }
+
   /* Allocate buffer for filename */
 
   filename = lib_get_tempbuffer(NAME_MAX + 1);

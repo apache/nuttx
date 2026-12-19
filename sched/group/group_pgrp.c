@@ -47,6 +47,12 @@ struct group_find_s
   bool  found;  /* A process of the process group is in the session */
 };
 
+struct group_orphan_s
+{
+  pid_t pgid;   /* The process group ID */
+  bool  linked; /* A parent in the session is out of the process group */
+};
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -91,8 +97,60 @@ static bool group_has_pgrp(pid_t pgid, pid_t sid)
 }
 
 /****************************************************************************
+ * Name: group_find_link
+ *
+ * Description:
+ *   The nxsched_foreach() function of group_pgrp_orphaned().  Look for a
+ *   process of the process group whose parent is in a different process
+ *   group of the same session.  Processes that exit do not count, as
+ *   members or as parents.
+ *
+ ****************************************************************************/
+
+static void group_find_link(FAR struct tcb_s *tcb, FAR void *arg)
+{
+  FAR struct group_orphan_s *orphan = arg;
+  FAR struct task_group_s *group = tcb->group;
+  FAR struct task_group_s *pgroup;
+
+  if (orphan->linked || !group_in_pgrp(tcb, orphan->pgid))
+    {
+      return;
+    }
+
+  pgroup = task_getgroup(group->tg_ppid);
+  if (pgroup != NULL && pgroup->tg_pid == group->tg_ppid &&
+      (pgroup->tg_flags & GROUP_FLAG_EXITING) == 0 &&
+      pgroup->tg_pgid != orphan->pgid && pgroup->tg_sid == group->tg_sid)
+    {
+      orphan->linked = true;
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: group_pgrp_orphaned
+ *
+ * Description:
+ *   Return true if the process group pgid is orphaned (POSIX): the parent
+ *   of each process of the group is in the group, or in another session.
+ *   A process group that has no process is orphaned.  For the stop
+ *   signals (nxsig_stop_task()).
+ *
+ ****************************************************************************/
+
+bool group_pgrp_orphaned(pid_t pgid)
+{
+  struct group_orphan_s orphan;
+
+  orphan.pgid   = pgid;
+  orphan.linked = false;
+  nxsched_foreach(group_find_link, &orphan);
+  return !orphan.linked;
+}
 
 /****************************************************************************
  * Name: group_in_pgrp

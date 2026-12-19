@@ -452,7 +452,7 @@ $(HOSTMOBJS): %$(OBJEXT): %.m
 
 # The architecture-specific library
 
-libarch$(LIBEXT): $(NUTTXOBJS) $(STARTUP_OBJS)
+libarch$(LIBEXT): $(STARTUP_OBJS) $(NUTTXOBJS)
 	$(call ARCHIVE_REBUILD, $@, $(NUTTXOBJS))
 
 # The "board"-specific library. Of course, there really are no boards in
@@ -587,7 +587,7 @@ config.h: $(TOPDIR)/include/nuttx/config.h
 
 depend: .depend
 
-context::
+context:: $(STARTUP_OBJS)
 
 clean:
 	$(Q) if [ -e board/Makefile ]; then \
@@ -597,6 +597,7 @@ clean:
 	$(call DELFILE, nuttx.rel)
 	$(call DELFILE, nuttx-names.dat)
 	$(call DELFILE, libarch$(LIBEXT))
+	$(call DELFILE, .context)
 	$(call CLEAN)
 
 distclean:: clean

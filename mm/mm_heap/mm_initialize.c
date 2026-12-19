@@ -90,8 +90,11 @@ static FAR void *mempool_memalign(FAR void *arg, size_t alignment,
   return ret;
 }
 #else
-#  define mempool_memalign mm_memalign
+#  define mempool_memalign ((mempool_multiple_alloc_t)mm_memalign)
 #endif
+
+#  define mempool_malloc_size ((mempool_multiple_alloc_size_t)mm_malloc_size)
+#  define mempool_free ((mempool_multiple_free_t)mm_free)
 
 /****************************************************************************
  * Public Functions
@@ -336,25 +339,26 @@ mm_initialize_heap(FAR const struct mm_heap_config_s *config)
 #ifdef CONFIG_MM_HEAP_MEMPOOL
 FAR struct mm_heap_s *
 mm_initialize_pool(FAR const struct mm_heap_config_s *config,
-                   FAR const struct mempool_init_s *init)
-{
-  return mm_initialize_pool_initial(config, init, 0);
-}
-
-FAR struct mm_heap_s *
-mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
-                           FAR const struct mempool_init_s *init,
-                           size_t initialsize)
+                   FAR const struct mm_pool_config_s *poolconfig)
 {
   FAR struct mm_heap_s *heap;
 #if CONFIG_MM_HEAP_MEMPOOL_THRESHOLD > 0
   size_t poolsize[MEMPOOL_NPOOLS];
-  struct mempool_init_s def;
+#endif
+  struct mm_pool_config_s def;
 
-  if (init == NULL)
+  if (poolconfig)
     {
-      /* Initialize the multiple mempool default parameter */
+      memcpy(&def, poolconfig, sizeof(struct mm_pool_config_s));
+    }
+  else
+    {
+      memset(&def, 0, sizeof(struct mm_pool_config_s));
+    }
 
+#if CONFIG_MM_HEAP_MEMPOOL_THRESHOLD > 0
+  if (def.poolsize == 0 || def.npools == 0)
+    {
       int i;
 
       for (i = 0; i < MEMPOOL_NPOOLS; i++)
@@ -362,14 +366,33 @@ mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
           poolsize[i] = (i + 1 + MEMPOOL_SKIP) * MEMPOOL_STEP;
         }
 
-      def.poolsize        = poolsize;
-      def.npools          = MEMPOOL_NPOOLS;
-      def.threshold       = CONFIG_MM_HEAP_MEMPOOL_THRESHOLD;
-      def.chunksize       = CONFIG_MM_HEAP_MEMPOOL_CHUNK_SIZE;
-      def.expandsize      = CONFIG_MM_HEAP_MEMPOOL_EXPAND_SIZE;
-      def.dict_expendsize = CONFIG_MM_HEAP_MEMPOOL_DICTIONARY_EXPAND_SIZE;
+      def.poolsize = poolsize;
+      def.npools = MEMPOOL_NPOOLS;
+    }
 
-      init = &def;
+  if (def.threshold == 0)
+    {
+      def.threshold = CONFIG_MM_HEAP_MEMPOOL_THRESHOLD;
+    }
+
+  if (def.chunksize == 0)
+    {
+      def.chunksize = CONFIG_MM_HEAP_MEMPOOL_CHUNK_SIZE;
+    }
+
+  if (def.init_chunksize == 0)
+    {
+      def.init_chunksize = CONFIG_MM_HEAP_MEMPOOL_INIT_CHUNK_SIZE;
+    }
+
+  if (def.expandsize == 0)
+    {
+      def.expandsize = CONFIG_MM_HEAP_MEMPOOL_EXPAND_SIZE;
+    }
+
+  if (def.dict_expendsize == 0)
+    {
+      def.dict_expendsize = CONFIG_MM_HEAP_MEMPOOL_DICTIONARY_EXPAND_SIZE;
     }
 #endif
 
@@ -377,16 +400,20 @@ mm_initialize_pool_initial(FAR const struct mm_heap_config_s *config,
 
   /* Initialize the multiple mempool in heap */
 
-  if (init != NULL && init->poolsize != NULL && init->npools != 0)
+  heap->mm_threshold = def.threshold;
+  if (def.poolsize != NULL && def.npools != 0)
     {
-      heap->mm_threshold = init->threshold;
-      heap->mm_mpool     = mempool_multiple_init_initial(config->name,
-                               init->poolsize, init->npools,
-                               (mempool_multiple_alloc_t)mempool_memalign,
-                               (mempool_multiple_alloc_size_t)mm_malloc_size,
-                               (mempool_multiple_free_t)mm_free, heap,
-                               init->chunksize, init->expandsize,
-                               init->dict_expendsize, initialsize);
+      heap->mm_mpool = mempool_multiple_init(config->name,
+                                            def.poolsize,
+                                            def.npools,
+                                            mempool_memalign,
+                                            mempool_malloc_size,
+                                            mempool_free,
+                                            heap,
+                                            def.chunksize,
+                                            def.init_chunksize,
+                                            def.expandsize,
+                                            def.dict_expendsize);
     }
 
   return heap;

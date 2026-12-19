@@ -268,8 +268,8 @@ rpmsg_virtio_process_rx_buffer(FAR struct rpmsg_device *rdev,
   RPMSG_ASSERT(status >= 0 || status == RPMSG_SUCCESS_BUFFER_RELEASED,
                "unexpected callback status\r\n");
 
-  metal_mutex_acquire(&rdev->lock);
   rpmsg_ept_decref(ept);
+  metal_mutex_acquire(&rdev->lock);
   return status;
 }
 

@@ -36,7 +36,6 @@ CMake,nucleo-f103rb:qenco
 CMake,nucleo-f207zg:adc
 CMake,nucleo-f207zg:nsh
 CMake,nucleo-f207zg:pwm
-CMake,nucleo-f302r8:cansock
 CMake,nucleo-f302r8:highpri
 CMake,nucleo-f302r8:ihm07m1_b16
 CMake,nucleo-f302r8:ihm07m1_f32

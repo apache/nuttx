@@ -97,6 +97,10 @@ if((CONFIG_ARCH_CHIP_ESP32C2
 
   target_compile_definitions(arch PRIVATE ESP_PLATFORM=1)
 
+  if(CONFIG_ARCH_CHIP_ESP32C6 OR CONFIG_ARCH_CHIP_ESP32H2)
+    target_compile_definitions(arch PRIVATE CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=1)
+  endif()
+
   if(CONFIG_ARCH_CHIP_ESP32C2)
     target_sources(
       arch

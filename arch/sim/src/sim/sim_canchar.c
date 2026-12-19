@@ -329,9 +329,13 @@ static void sim_can_work(void *arg)
       hdr.ch_extid = (bool)(frame.can_id & CAN_EFF_FLAG);
 #endif
 #ifdef CONFIG_CAN_FD
-      hdr.ch_edl   = (bool)(frame.flags & CANFD_FDF);
-      hdr.ch_brs   = (bool)(frame.flags & CANFD_BRS);
-      hdr.ch_esi   = (bool)(frame.flags & CANFD_ESI);
+      /* The read size tells the frame type, flags exist only in CAN FD
+       * frames.
+       */
+
+      hdr.ch_edl   = (ret == sizeof(struct canfd_frame));
+      hdr.ch_brs   = hdr.ch_edl && (frame.flags & CANFD_BRS);
+      hdr.ch_esi   = hdr.ch_edl && (frame.flags & CANFD_ESI);
 #endif
       hdr.ch_tcf   = 0;
 #ifdef CONFIG_CAN_TIMESTAMP

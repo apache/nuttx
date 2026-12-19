@@ -315,8 +315,9 @@ static int rpmsg_create_wqueues(FAR struct rpmsg_wqueue_s *wqueues,
       snprintf(wqname, sizeof(wqname), "rpmsg-%.*s-%d", RPMSG_NAME_SIZE,
                name, i);
       wqueue = &wqueues[i];
-      wqueue->kwqueue = work_queue_create(wqname, priority, NULL,
-                                          CONFIG_RPMSG_WQUEUE_STACKSIZE, 1);
+      wqueue->kwqueue = work_queue_create(wqname,
+          priority - CONFIG_RPMSG_WQUEUE_NUMBER + i + 1, NULL,
+          CONFIG_RPMSG_WQUEUE_STACKSIZE, 1);
       if (wqueue->kwqueue == NULL)
         {
           rpmsgerr("rpmsg wqueue [%d] create failed\n", i);
@@ -669,7 +670,7 @@ int rpmsg_get_signals(FAR struct rpmsg_device *rdev)
 {
   FAR struct rpmsg_s *rpmsg = rpmsg_get_by_rdev(rdev);
 
-  return atomic_read(&rpmsg->signals);
+  return rpmsg ? atomic_read(&rpmsg->signals) : 0;
 }
 
 int rpmsg_get_timestamp(FAR struct rpmsg_device *rdev, FAR const void *data,
@@ -1052,13 +1053,13 @@ void rpmsg_dump_epts(FAR struct rpmsg_device *rdev)
   FAR struct rpmsg_endpoint *ept;
   FAR struct metal_list *node;
 
-  _emerg("  rpmsg ept list:\n");
+  _emerg("rpmsg ept list:\n");
   metal_list_for_each(&rdev->endpoints, node)
     {
       ept = container_of(node, struct rpmsg_endpoint, node);
-      _emerg("    ept %s %p: addr=%" PRIu32 " "
-             "dest=%" PRIu32 " refcnt=%u priority=%" PRIu8
-             " priv=%p\n", ept->name, ept, ept->addr, ept->dest_addr,
+      _emerg("  ept %s %p: s=%" PRIu32 " d=%" PRIu32 " "
+             "r=%u pr=%" PRIu8 " p=%p\n",
+             ept->name, ept, ept->addr, ept->dest_addr,
              atomic_load(&ept->refcnt), ept->priority, ept->priv);
     }
 }

@@ -172,7 +172,7 @@ int nx_select(int nfds, FAR fd_set *readfds, FAR fd_set *writefds,
 
   /* Initialize the descriptor list for poll() */
 
-  for (fd = 0, ndx = 0; fd < nfds; fd++)
+  for (fd = 0, ndx = 0; pollset != NULL && fd < nfds; fd++)
     {
       int incr = 0;
 
@@ -233,6 +233,20 @@ int nx_select(int nfds, FAR fd_set *readfds, FAR fd_set *writefds,
    */
 
   ret = nx_poll(pollset, npfds, msec, sigmask);
+
+  /* "[EBADF] One or more of the file descriptor sets specified a file
+   * descriptor that is not a valid open file descriptor."  poll() reports
+   * such a descriptor with POLLNVAL.  The sets stay as they are.
+   */
+
+  for (ndx = 0; ret > 0 && ndx < npfds; ndx++)
+    {
+      if ((pollset[ndx].revents & POLLNVAL) != 0)
+        {
+          ret = -EBADF;
+          goto errout;
+        }
+    }
 
   /* Now set up the return values */
 
@@ -302,6 +316,7 @@ int nx_select(int nfds, FAR fd_set *readfds, FAR fd_set *writefds,
         }
     }
 
+errout:
   if (pollset != NULL)
     {
       lib_put_tempbuffer(pollset);

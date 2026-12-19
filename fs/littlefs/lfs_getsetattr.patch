@@ -5,13 +5,13 @@ Subject: [PATCH] littlefs: Add lfs_file_getattr and lfs_file_setattr
 
 Signed-off-by: zhouliang3 <zhouliang3@xiaomi.com>
 ---
- lfs.c | 35 +++++++++++++++++++++++++++++++++++
+ lfs.c | 54 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
  lfs.h | 27 +++++++++++++++++++++++++++
- 2 files changed, 62 insertions(+)
+ 2 files changed, 81 insertions(+)
 
 --- ./littlefs/littlefs/lfs.c
 +++ ./littlefs/littlefs/lfs.c
-@@ -6380,6 +6380,41 @@ lfs_ssize_t lfs_file_path(lfs_t *lfs, lfs_file_t *file, char *path, lfs_size_t s
+@@ -6380,6 +6380,60 @@ lfs_ssize_t lfs_file_path(lfs_t *lfs, lfs_file_t *file, char *path, lfs_size_t s
      return res;
  }
  
@@ -22,14 +22,24 @@ Signed-off-by: zhouliang3 <zhouliang3@xiaomi.com>
 +    if (err) {
 +        return err;
 +    }
-+    LFS_TRACE("lfs_file_setattr(%p, %p)", (void*)lfs, (void*)file);
-+    LFS_TRACE("lfs_file_setattr(%"PRIu8", %p, %"PRIu32")",
++    LFS_TRACE("lfs_file_getattr(%p, %p)", (void*)lfs, (void*)file);
++    LFS_TRACE("lfs_file_getattr(%"PRIu8", %p, %"PRIu32")",
 +            type, buffer, size);
 +    LFS_ASSERT(lfs_mlist_isopen(lfs->mlist, (struct lfs_mlist*)file));
 +
-+    return lfs_dir_get(lfs, &file->m, LFS_MKTAG(0x7ff, 0x3ff, 0),
++    lfs_stag_t tag = lfs_dir_get(lfs, &file->m, LFS_MKTAG(0x7ff, 0x3ff, 0),
 +            LFS_MKTAG(LFS_TYPE_USERATTR + type,
 +                file->id, lfs_min(size, lfs->attr_max)), buffer);
++    lfs_ssize_t res;
++    if (tag < 0) {
++        res = (tag == LFS_ERR_NOENT) ? LFS_ERR_NOATTR : tag;
++    } else {
++        res = lfs_tag_size(tag);
++    }
++
++    LFS_TRACE("lfs_file_getattr -> %"PRId32, res);
++    LFS_UNLOCK(lfs->cfg);
++    return res;
 +}
 +
 +#ifndef LFS_READONLY
@@ -40,13 +50,22 @@ Signed-off-by: zhouliang3 <zhouliang3@xiaomi.com>
 +    if (err) {
 +        return err;
 +    }
-+    LFS_TRACE("lfs_file_getattr(%p, %p)", (void*)lfs, (void*)file);
-+    LFS_TRACE("lfs_file_getattr(%"PRIu8", %p, %"PRIu32")",
++    LFS_TRACE("lfs_file_setattr(%p, %p)", (void*)lfs, (void*)file);
++    LFS_TRACE("lfs_file_setattr(%"PRIu8", %p, %"PRIu32")",
 +            type, buffer, size);
 +    LFS_ASSERT(lfs_mlist_isopen(lfs->mlist, (struct lfs_mlist*)file));
 +
-+    return lfs_dir_commit(lfs, &file->m, LFS_MKATTRS(
-+            {LFS_MKTAG(LFS_TYPE_USERATTR + type, file->id, size), buffer}));
++    if (size > lfs->attr_max) {
++        err = LFS_ERR_NOSPC;
++    } else {
++        err = lfs_dir_commit(lfs, &file->m, LFS_MKATTRS(
++                {LFS_MKTAG(LFS_TYPE_USERATTR + type, file->id, size),
++                    buffer}));
++    }
++
++    LFS_TRACE("lfs_file_setattr -> %d", err);
++    LFS_UNLOCK(lfs->cfg);
++    return err;
 +}
 +#endif
 +

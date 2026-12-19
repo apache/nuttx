@@ -50,6 +50,17 @@
 #ifdef CONFIG_NET_NETLINK
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* The kind of a NETLINK_ROUTE request is in the two low bits of its type:
+ * RTM_NEW*, RTM_DEL*, RTM_GET*, RTM_SET* (Linux RTNL_KIND_*).
+ */
+
+#define RTNL_KIND_MASK 0x3
+#define RTNL_KIND_GET  0x2
+
+/****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
 
@@ -582,6 +593,31 @@ static int netlink_poll(FAR struct socket *psock, FAR struct pollfd_s *fds,
 }
 
 /****************************************************************************
+ * Name: netlink_isdump
+ *
+ * Description:
+ *   Return true if the request is a dump.  NLM_F_ROOT and NLM_F_MATCH
+ *   (NLM_F_DUMP) are flags of a GET request only.  A NEW request uses the
+ *   same bits for NLM_F_REPLACE and NLM_F_EXCL.
+ *
+ ****************************************************************************/
+
+static bool netlink_isdump(FAR struct socket *psock,
+                           FAR const struct nlmsghdr *nlmsg)
+{
+#ifdef CONFIG_NETLINK_ROUTE
+  if (psock->s_proto == NETLINK_ROUTE)
+    {
+      return nlmsg->nlmsg_type >= RTM_BASE &&
+             (nlmsg->nlmsg_type & RTNL_KIND_MASK) == RTNL_KIND_GET &&
+             (nlmsg->nlmsg_flags & NLM_F_DUMP) != 0;
+    }
+#endif
+
+  return (nlmsg->nlmsg_flags & NLM_F_DUMP) == NLM_F_DUMP;
+}
+
+/****************************************************************************
  * Name: netlink_sendmsg
  *
  * Description:
@@ -718,20 +754,26 @@ static ssize_t netlink_sendmsg(FAR struct socket *psock,
         break;
     }
 
-  /* As Linux, answer a request with NLM_F_ACK with an ACK.  A dump ends
-   * with NLMSG_DONE instead.  A request that fails still returns its error
-   * from sendto() and gets no ACK.
+  /* As Linux, answer a request with NLM_F_ACK with an NLMSG_ERROR
+   * message: its error, or an ACK (error 0).  A dump that succeeds ends
+   * with NLMSG_DONE instead.  The result is then in the answer, so the
+   * send of a request that fails succeeds.  Without NLM_F_ACK, the send
+   * returns the error.
    */
 
-  if (ret >= 0 && (nlmsg->nlmsg_flags & NLM_F_ACK) != 0 &&
-      (nlmsg->nlmsg_flags & NLM_F_DUMP) == 0)
+  if ((nlmsg->nlmsg_flags & NLM_F_ACK) != 0 &&
+      (ret < 0 || !netlink_isdump(psock, nlmsg)))
     {
       int err;
 
-      err = netlink_add_ack(conn, nlmsg);
+      err = netlink_add_ack(conn, nlmsg, ret < 0 ? ret : 0);
       if (err < 0)
         {
           ret = err;
+        }
+      else if (ret < 0)
+        {
+          ret = msg->msg_iov[0].iov_len;
         }
     }
 

@@ -216,3 +216,16 @@ config MMCSD_CHECK_READY_STATUS_WITHOUT_SLEEP
 endif
 
 endif # MMCSD
+
+config MMCSD_RPMB
+	bool "RPMB-backed block device"
+	default n
+	depends on CRYPTO_BACKENDS && (DEV_RANDOM || DEV_URANDOM) && FS_BLOCK_DRIVER
+	---help---
+		Enable the authenticated RPMB stack: a JEDEC JESD84-B51
+		frame engine (HMAC-SHA256 MAC, write-counter caching)
+		talking to the eMMC RPMB partition through any character
+		device that serves the MMC ioctl protocol.  Every write is
+		an authenticated RPMB transaction and every read is
+		MAC-verified, so a filesystem mounted on the device sits
+		directly on the anti-rollback partition.
