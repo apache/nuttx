@@ -1954,6 +1954,47 @@ static int littlefs_statfs(FAR struct inode *mountpt, FAR struct statfs *buf)
 }
 
 /****************************************************************************
+ * Name: littlefs_remove
+ *
+ * Description: Remove a file or directory of the requested type
+ *
+ ****************************************************************************/
+
+static int littlefs_remove(FAR struct inode *mountpt,
+                           FAR const char *relpath, uint8_t type)
+{
+  FAR struct littlefs_mountpt_s *fs = mountpt->i_private;
+  struct lfs_info info;
+  int ret;
+
+  /* Keep the type check and removal under the same lock. */
+
+  ret = nxmutex_lock(&fs->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  relpath = littlefs_convert_path(relpath);
+  ret = littlefs_convert_result(lfs_stat(&fs->lfs, relpath, &info));
+  if (ret == 0)
+    {
+      if (info.type == type)
+        {
+          ret = littlefs_convert_result(lfs_remove(&fs->lfs, relpath));
+        }
+      else
+        {
+          ret = type == LFS_TYPE_DIR ? -ENOTDIR : -EISDIR;
+        }
+    }
+
+  nxmutex_unlock(&fs->lock);
+
+  return ret;
+}
+
+/****************************************************************************
  * Name: littlefs_unlink
  *
  * Description: Remove a file
@@ -1963,26 +2004,7 @@ static int littlefs_statfs(FAR struct inode *mountpt, FAR struct statfs *buf)
 static int littlefs_unlink(FAR struct inode *mountpt,
                            FAR const char *relpath)
 {
-  FAR struct littlefs_mountpt_s *fs;
-  int ret;
-
-  /* Get the mountpoint private data from the inode structure */
-
-  fs = mountpt->i_private;
-
-  /* Call the LFS to perform the unlink */
-
-  ret = nxmutex_lock(&fs->lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  relpath = littlefs_convert_path(relpath);
-  ret = littlefs_convert_result(lfs_remove(&fs->lfs, relpath));
-  nxmutex_unlock(&fs->lock);
-
-  return ret;
+  return littlefs_remove(mountpt, relpath, LFS_TYPE_REG);
 }
 
 /****************************************************************************
@@ -2078,24 +2100,7 @@ errout:
 
 static int littlefs_rmdir(FAR struct inode *mountpt, FAR const char *relpath)
 {
-  struct stat buf;
-  int ret;
-
-  relpath = littlefs_convert_path(relpath);
-  ret = littlefs_stat(mountpt, relpath, &buf);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  if (S_ISDIR(buf.st_mode))
-    {
-      return littlefs_unlink(mountpt, relpath);
-    }
-  else
-    {
-      return -ENOTDIR;
-    }
+  return littlefs_remove(mountpt, relpath, LFS_TYPE_DIR);
 }
 
 /****************************************************************************
