@@ -19,6 +19,7 @@ The following packages are available:
 - :doc:`cmsis-nn/index` — standalone ARM CMSIS-NN kernels for TensorFlow Lite Micro
 - :doc:`darknet/index` — Darknet YOLO object detection (Makefile only)
 - :doc:`libnnablart/index` — Sony NNABLA C inference runtime (Makefile only)
+- :doc:`simmatch/index` — lightweight embedding similarity and centroid matching library
 - :doc:`tflite-micro/index` — TensorFlow Lite for Microcontrollers
 
 ``CONFIG_CMSIS_NN`` (nested under CMSIS Libraries) is not the same
