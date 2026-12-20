@@ -759,7 +759,9 @@ else
                                                   rm kwarning; \
                                                  fi
   KCONFIG_OLDCONFIG     = oldconfig ${KCONFIG_WARNING}
-  KCONFIG_OLDDEFCONFIG  = olddefconfig ${KCONFIG_WARNING}
+  KCONFIG_OLDDEFCONFIG  = $(if $(shell command -v olddefconfig 2> /dev/null), \
+                            olddefconfig ${KCONFIG_WARNING}, \
+                            kconfig-conf --olddefconfig Kconfig)
   KCONFIG_MENUCONFIG    = menuconfig $(subst | cat,,${KCONFIG_WARNING})
   KCONFIG_NCONFIG       = guiconfig ${KCONFIG_WARNING}
   KCONFIG_QCONFIG       = ${KCONFIG_NCONFIG}

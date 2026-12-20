@@ -126,6 +126,10 @@ some Kconfig syntax errors.  Install kconfiglib via following command:
 
   sudo apt install python3-kconfiglib
 
+On Unix, the Make build uses kconfiglib for ``make olddefconfig`` when
+both ``menuconfig`` and ``olddefconfig`` are on ``PATH``. Otherwise it uses
+``kconfig-conf --olddefconfig Kconfig`` from ``kconfig-frontends``.
+
 If you are a working on Windows, which also need the support of windows-curses:
 
 .. code-block:: shell
