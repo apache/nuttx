@@ -931,9 +931,10 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
     }
 #endif
 
-  /* Interrupts must be disabled while access the UDP connection list */
-
-  conn_lock(&conn->sconn);
+  /* Check the address and take the port number first, without a lock held:
+   * looking for the device takes the device list lock, and the connection
+   * is not touched.
+   */
 
 #ifdef CONFIG_NET_IPv4
 #ifdef CONFIG_NET_IPv6
@@ -963,7 +964,6 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
           netdev_list_unlock();
           if (ret == -EADDRNOTAVAIL)
             {
-              conn_unlock(&conn->sconn);
               return ret;
             }
         }
@@ -971,13 +971,6 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
       /* Get the port number that we are binding to */
 
       portno = inaddr->sin_port;
-
-      /* Bind the local IP address to the connection.  NOTE this address may
-       * be INADDR_ANY meaning, essentially, that we are binding to all
-       * interfaces for receiving (Sending will use the default port).
-       */
-
-      net_ipv4addr_copy(conn->u.ipv4.laddr, inaddr->sin_addr.s_addr);
     }
 #endif /* CONFIG_NET_IPv4 */
 
@@ -1013,7 +1006,6 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
           netdev_list_unlock();
           if (ret == -EADDRNOTAVAIL)
             {
-              conn_unlock(&conn->sconn);
               return ret;
             }
         }
@@ -1021,11 +1013,45 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
       /* Get the port number that we are binding to */
 
       portno = inaddr->sin6_port;
+    }
+#endif /* CONFIG_NET_IPv6 */
 
-      /* Bind the local IP address to the connection.  NOTE this address may
-       * be INADDR_ANY meaning, essentially, that we are binding to all
-       * interfaces for receiving (Sending will use the default port).
-       */
+  /* Take the connection list lock before the connection lock: this is the
+   * order of devif_poll_udp_connections() and udp_input(), which hold the
+   * list lock and take the connection lock of the connection they poll or
+   * deliver to.  The lock is also needed to look for a port that is in use.
+   * Taking them in the other order can deadlock with a poll when the
+   * connection has a local port already (a bind() of a socket that is
+   * bound, or that got a port from connect() or sendto()).
+   */
+
+  udp_conn_list_lock();
+  conn_lock(&conn->sconn);
+
+  /* Bind the local IP address to the connection.  NOTE this address may
+   * be INADDR_ANY meaning, essentially, that we are binding to all
+   * interfaces for receiving (Sending will use the default port).
+   */
+
+#ifdef CONFIG_NET_IPv4
+#ifdef CONFIG_NET_IPv6
+  if (conn->domain == PF_INET)
+#endif
+    {
+      FAR const struct sockaddr_in *inaddr =
+        (FAR const struct sockaddr_in *)addr;
+
+      net_ipv4addr_copy(conn->u.ipv4.laddr, inaddr->sin_addr.s_addr);
+    }
+#endif /* CONFIG_NET_IPv4 */
+
+#ifdef CONFIG_NET_IPv6
+#ifdef CONFIG_NET_IPv4
+  else
+#endif
+    {
+      FAR const struct sockaddr_in6 *inaddr =
+        (FAR const struct sockaddr_in6 *)addr;
 
       net_ipv6addr_copy(conn->u.ipv6.laddr,
                         inaddr->sin6_addr.in6_u.u6_addr16);
@@ -1082,6 +1108,7 @@ int udp_bind(FAR struct udp_conn_s *conn, FAR const struct sockaddr *addr)
     }
 
   conn_unlock(&conn->sconn);
+  udp_conn_list_unlock();
   return ret;
 }
 
