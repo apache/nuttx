@@ -124,7 +124,9 @@ void gd32_usbhost_vbusdrive(int iface, bool enable)
  * Description:
  *   Choose the USB configuration of a device with more than one.  The
  *   Realtek RTL8153 Ethernet adapters offer CDC/ECM only in their second
- *   configuration.
+ *   configuration, the ASIX AX88179A in their third one (the first is the
+ *   vendor protocol, the second CDC/NCM).  The older AX88179 has the same
+ *   IDs and only the vendor configuration.
  *
  ****************************************************************************/
 
@@ -136,6 +138,11 @@ int board_usbhost_select_configuration(struct usbhost_hubport_s *hport,
   if (id->vid == 0x0bda && id->pid == 0x8153)
     {
       return 1;
+    }
+
+  if (id->vid == 0x0b95 && id->pid == 0x1790 && devdesc->nconfigs >= 3)
+    {
+      return 2;
     }
 
   return 0;

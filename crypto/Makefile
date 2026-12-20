@@ -77,6 +77,7 @@ CRYPTO_CSRCS += siphash.c
 CRYPTO_CSRCS += hmac_buff.c
 CRYPTO_CSRCS += bn.c
 CRYPTO_CSRCS += rsa.c
+CRYPTO_CSRCS += rsassa.c
 
 # Entropy pool random number generator
 

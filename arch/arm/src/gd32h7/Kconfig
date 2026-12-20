@@ -760,9 +760,10 @@ config GD32H7_USBHS0
 	---help---
 		USBHS0 on its embedded high-speed PHY, either as a USB host
 		(CONFIG_USBHOST, at full and low speed) or as a USB device
-		(CONFIG_USBDEV, at full speed), not both.  The board provides the
-		PLLUSBHS0 factors (board.h); in host mode also the VBUS switch
-		(gd32_usbhost_vbusdrive()), in device mode gd32_usbsuspend().
+		(CONFIG_USBDEV, at high or full speed), not both.  The board
+		provides the PLLUSBHS0 factors (board.h); in host mode also the
+		VBUS switch (gd32_usbhost_vbusdrive()), in device mode
+		gd32_usbsuspend().
 
 config GD32H7_USBHS1
 	bool "USBHS1"
@@ -831,6 +832,66 @@ config GD32H7_RNG
 		Hardware TRNG in LFSR mode, clocked by CK48M from the internal
 		48 MHz RC oscillator, and registered as /dev/random.  Note that
 		its interrupt is shared with the hash accelerator (HAU).
+
+config GD32H7_TMU
+	bool "Trigonometric math unit (TMU)"
+	default n
+	select MATH_CORDIC
+	---help---
+		The CORDIC co-processor as a CORDIC device of the math upper half,
+		used with MATHIOC_CORDIC_CALC: sine, cosine, phase, modulus,
+		arctangent, hyperbolic functions, logarithm and square root in
+		q1.31.  The board registers it, for example as /dev/cordic0.
+
+config GD32H7_FFT
+	bool "Fast Fourier transform accelerator (FFT)"
+	default n
+	depends on GD32H7_GD32H77X_78X
+	select MATH_FFT
+	---help---
+		The FFT accelerator of the GD32H77x/78x as an FFT device of the
+		math upper half, used with MATHIOC_FFT_CALC, on IEEE-754 single
+		precision floats (bitwidth 32): FFT and inverse FFT of 16 to 4096
+		points (the hardware computes 32 to 1024, the CPU adds the rest),
+		and DCT-II, DCT-III, DCT-IV and their inverses of 8 to 2048 points,
+		built on the FFT.  A real input (real = true) is fft_length floats;
+		a complex input is fft_length interleaved {re, im} pairs.  The FFT
+		output is always complex; the DCT output has the layout of the
+		input.  Buffers in the AXI SRAM aligned to 32 bytes are used in
+		place; the others go through 16 KB of bounce buffers in .bss.  The
+		board registers it, for example as /dev/fft0.
+
+config GD32H7_LPDTS
+	bool "Low power digital temperature sensor (LPDTS)"
+	default n
+	depends on SENSORS
+	---help---
+		The temperature of the die as /dev/uorb/sensor_temp<n>, from the
+		factory calibration of the sensor.  Each read starts one
+		measurement.
+
+if GD32H7_LPDTS
+
+config GD32H7_LPDTS_LXTAL
+	bool "Measure against the LXTAL"
+	default n
+	depends on RTC && GD32H7_RTC_LXTAL
+	---help---
+		Count the sensor clock against the 32.768 kHz crystal, which the
+		RTC starts, instead of PCLK4.  The result does not depend on the
+		APB4 clock but has a coarser resolution: about 0.4 degree with
+		the longest sampling time, against below 0.1 degree with PCLK4
+		at 150 MHz.
+
+config GD32H7_LPDTS_SPT
+	int "Sampling time"
+	default 15
+	range 1 15
+	---help---
+		Length of a measurement: this number of periods of the LXTAL,
+		or of the sensor clock with PCLK4.  Longer is more precise.
+
+endif # GD32H7_LPDTS
 
 config GD32H7_PROGMEM
 	bool "Internal flash as progmem"
@@ -902,6 +963,46 @@ config GD32H7_HAU
 		another session while a message is in progress fails with
 		EBUSY.
 
+config GD32H7_PKCAU
+	bool "Public key cryptographic acceleration unit (PKCAU)"
+	default n
+	depends on GD32H7_GD32H77X_78X && CRYPTO_CRYPTODEV_HARDWARE
+	---help---
+		Register the PKCAU with /dev/crypto as a key-operation driver:
+		RSA modular exponentiation, plain and CRT (CRK_MOD_EXP,
+		CRK_MOD_EXP_CRT), and the RSA signatures with SHA-256
+		(CRK_RSA_PKCS15_SIGN/VERIFY, CRK_RSA_PSS_SIGN/VERIFY), whose
+		padding is done in software.  The unit takes odd moduli of up to
+		3136 bits; other keys, up to CRYPTO_RSA_MAX_BITS, are computed by
+		crypto/rsa.c.  The unit is interrupt driven and its RAM is
+		cleared after every operation.  The X25519 operations
+		(CRK_DH_*) stay with the software driver.
+
+config GD32H7_PKCAU_ECC
+	bool "ECDSA and ECDH on secp256r1"
+	default y
+	depends on GD32H7_PKCAU && (DEV_RANDOM || CRYPTO_RANDOM_POOL)
+	---help---
+		Also register the ECDSA sign, verify and key generation and the
+		ECDH key generation and shared secret key operations for the
+		NIST P-256 curve.  The ECDSA nonces and the private keys come
+		from arc4random_buf(), so a real entropy source is required.
+
+config GD32H7_PKCAU_MPI
+	bool "Multiple precision integer (MPI) driver"
+	default n
+	depends on GD32H7_PKCAU
+	select MATH_MPI
+	---help---
+		Provide gd32_pkcau_mpi_register(), the PKCAU as the lower half
+		of the MPI driver (include/nuttx/math/mpi.h), which the board
+		registers as /dev/mpi0, with the interface that the
+		MBEDTLS_BIGNUM_ALT code of nuttx-apps is written for.
+		Addition, subtraction and multiplication of operands up to 3136
+		bits and the modular reduction, exponentiation and inversion
+		with an odd modulus up to 3136 bits run on the unit; division,
+		GCD, even moduli and larger operands are computed in software.
+
 config GD32H7_TIMER0
 	bool "TIMER0 (advanced)"
 	default n
@@ -959,6 +1060,20 @@ config GD32H7_DMA
 		a free channel with gd32_dma_channel_alloc().  The DMA reaches
 		neither the ITCM nor the DTCM.
 
+config GD32H7_MDMA
+	bool "MDMA (master DMA)"
+	default n
+	select ARCH_DMA
+	---help---
+		Driver of the 16-channel master DMA.  Drivers take a free channel
+		with gd32_mdma_channel_alloc(), for a hardware request (OSPI,
+		SDIO0, TLI, IPA, end of a DMA0/1 channel) or for software
+		requests (memory-to-memory copies).  Buffer, block and
+		multi-block transfers; no linked lists.  The MDMA reaches every
+		memory, the ITCM and the DTCM included, but not from a TCM to a
+		TCM.  The caller keeps the data cache coherent (see
+		gd32h7_mdma.h).
+
 config GD32H7_ADC0
 	bool "ADC0"
 	default n
@@ -1001,6 +1116,32 @@ config GD32H7_DAC0
 		DAC0: 12-bit converter with two outputs, OUT0 on PA4 and OUT1 on
 		PA5.  One device serves both outputs; the channel of each message
 		selects the output.
+
+config GD32H7_CMP0
+	bool "CMP0"
+	default n
+	select GD32H7_CMP
+	---help---
+		Analog comparator CMP0: non-inverting input on PB0 or PB2,
+		inverting input on VREFINT (or 1/4, 1/2, 3/4 of it), a DAC0
+		output, PB1 or PC4.  The board registers it, for example as
+		/dev/comp0.
+
+config GD32H7_CMP1
+	bool "CMP1"
+	default n
+	select GD32H7_CMP
+	---help---
+		Analog comparator CMP1: non-inverting input on PE9 or PE11,
+		inverting input on VREFINT (or 1/4, 1/2, 3/4 of it), a DAC0
+		output, PE10 or PE7.  The board registers it, for example as
+		/dev/comp1.
+
+config GD32H7_CMP
+	bool
+	default n
+	select ANALOG
+	select COMP
 
 config GD32H7_I2C0
 	bool "I2C0"
@@ -1564,9 +1705,22 @@ config GD32H7_ADC_SAMPLETIME
 	default 240
 	range 0 638
 	---help---
-		Sample time of every conversion, in ADC clock cycles minus 3.5
-		(ADC0, ADC1) or minus 2.5 (ADC2).  The default, 240, gives 243.5
-		cycles (4.9 us at 50 MHz), enough for sources of high impedance.
+		Sample time of the conversions of the pins, in ADC clock cycles
+		minus 3.5 (ADC0, ADC1) or minus 2.5 (ADC2).  The default, 240,
+		gives 243.5 cycles (4.9 us at 50 MHz), enough for sources of high
+		impedance.
+
+config GD32H7_ADC_SAMPLETIME_INTERNAL
+	int "ADC sample time of the internal channels"
+	default 638
+	range 0 638
+	---help---
+		Sample time of the internal channels (VREFINT, VBAT / 4, the
+		temperature sensors and the DAC outputs), in the same unit as
+		GD32H7_ADC_SAMPLETIME.  The datasheet asks for at least 5 us for
+		VREFINT and the precise temperature sensor, and 17.1 us for the
+		other temperature sensor.  The default, 638, gives 12.8 us at
+		50 MHz.
 
 config GD32H7_ADC_TIMTRIG
 	bool "Convert on a timer trigger"
@@ -1634,6 +1788,45 @@ config GD32H7_ADC_DMA_NSEQ
 		buffer: the results of this many triggers reach the upper half at
 		once.  The buffer holds twice this number of sequences.
 
+config GD32H7_ADC_OVERSAMPLE
+	bool "Hardware oversampling"
+	default n
+	---help---
+		Sum GD32H7_ADC_OVSR conversions of each channel in hardware and
+		shift the sum right by GD32H7_ADC_OVSS bits.  Each value passed to
+		the upper half is one such result, so the rate of the results is
+		the conversion rate divided by the ratio.  ADC0 and ADC1 keep up
+		to 24 bits; ADC2 accepts at most 256 conversions and an 8-bit
+		shift, and keeps the 16 low bits of the rounded result.
+
+if GD32H7_ADC_OVERSAMPLE
+
+config GD32H7_ADC_OVSR
+	int "Oversampling ratio"
+	default 16
+	range 2 1024
+	---help---
+		Number of conversions summed into one result: 2 to 1024 on ADC0
+		and ADC1, 2 to 256 on ADC2.  It need not be a power of two.
+
+config GD32H7_ADC_OVSS
+	int "Oversampling right shift"
+	default 4
+	range 0 11
+	---help---
+		Right shift of the sum, in bits: 0 to 11 on ADC0 and ADC1, 0 to 8
+		on ADC2.  A shift of log2(GD32H7_ADC_OVSR) gives the average.
+
+config GD32H7_ADC_TOVS
+	bool "One conversion per trigger"
+	default n
+	depends on GD32H7_ADC_TIMTRIG
+	---help---
+		Start each of the GD32H7_ADC_OVSR conversions of a result from
+		its own timer period, instead of all of them from one period.
+
+endif # GD32H7_ADC_OVERSAMPLE
+
 endmenu # ADC Configuration
 
 menu "DAC Configuration"
@@ -1653,6 +1846,14 @@ config GD32H7_DAC_OUTPUT_BUFFER
 	---help---
 		Drive the pins through the output buffer.  Without it the output
 		impedance is high and the pin needs a high impedance load.
+
+config GD32H7_DAC_PERIPH
+	bool "Connect the outputs to the on-chip peripherals"
+	default n
+	depends on GD32H7_DAC_OUTPUT_BUFFER
+	---help---
+		Connect the outputs to the comparators (inverting inputs 4 and
+		5 of CMP0 and CMP1) as well as to their pins.
 
 config GD32H7_DAC_TIMTRIG
 	bool "Update the outputs on a timer trigger"
@@ -1737,6 +1938,183 @@ config GD32H7_DAC_DMA_BUFSIZE
 endif # GD32H7_DAC_TIMTRIG
 
 endmenu # DAC Configuration
+
+menu "CMP Configuration"
+	depends on GD32H7_CMP
+
+config GD32H7_CMP_WINDOW
+	bool "Window mode"
+	default n
+	depends on GD32H7_CMP0 && GD32H7_CMP1
+	---help---
+		CMP1 compares the non-inverting input of CMP0
+		(GD32H7_CMP0_INP) instead of its own.  With different inverting
+		inputs the two outputs tell whether the input is below, inside
+		or above the window.
+
+if GD32H7_CMP0
+
+config GD32H7_CMP0_INP
+	int "CMP0 non-inverting input"
+	default 0
+	range 0 1
+	---help---
+		0: PB0, 1: PB2.
+
+config GD32H7_CMP0_INM
+	int "CMP0 inverting input"
+	default 3
+	range 0 7
+	---help---
+		0: VREFINT / 4, 1: VREFINT / 2, 2: VREFINT * 3 / 4, 3: VREFINT
+		(about 1.2 V), 4: DAC0 OUT0, 5: DAC0 OUT1, 6: PB1, 7: PC4.  The
+		DAC outputs reach the comparator only with GD32H7_DAC_PERIPH.
+
+config GD32H7_CMP0_HYST
+	int "CMP0 hysteresis"
+	default 0
+	range 0 3
+	---help---
+		0: none, 1: low, 2: medium, 3: high.
+
+config GD32H7_CMP0_POL
+	int "CMP0 output polarity"
+	default 0
+	range 0 1
+	---help---
+		0: not inverted (1 when the non-inverting input is above the
+		inverting input), 1: inverted.
+
+config GD32H7_CMP0_MODE
+	int "CMP0 speed and power"
+	default 0
+	range 0 3
+	---help---
+		0: high speed, 1 or 2: medium speed, 3: very low speed and
+		power.
+
+config GD32H7_CMP0_BLANK
+	int "CMP0 output blanking source"
+	default 0
+	range 0 6
+	---help---
+		0: no blanking.  The output compare signal of 1: TIMER0_CH0,
+		2: TIMER1_CH2, 3: TIMER2_CH2, 4: TIMER2_CH3, 5: TIMER7_CH0,
+		6: TIMER14_CH0 masks the output.  Other code sets the timer up.
+
+config GD32H7_CMP0_DFSCDIV
+	int "CMP0 digital filter sampling clock"
+	default 0
+	range 0 3
+	depends on GD32H7_GD32H77X_78X
+	---help---
+		0: no filter, 1: PCLK / 8, 2: PCLK / 16, 3: PCLK / 32.
+
+config GD32H7_CMP0_DFSNUM
+	int "CMP0 digital filter samples"
+	default 2
+	range 2 3
+	depends on GD32H7_GD32H77X_78X
+
+config GD32H7_CMP0_RISING
+	bool "CMP0 rising edges wake up read() and poll()"
+	default y
+
+config GD32H7_CMP0_FALLING
+	bool "CMP0 falling edges wake up read() and poll()"
+	default y
+
+config GD32H7_CMP0_LOCK
+	bool "Lock CMP0 once enabled"
+	default n
+	---help---
+		CMP0_CS and CMP_SR become read-only until the next reset: CMP0
+		cannot be disabled, and CMP1 can no longer take a shared
+		output pin.
+
+endif # GD32H7_CMP0
+
+if GD32H7_CMP1
+
+config GD32H7_CMP1_INP
+	int "CMP1 non-inverting input"
+	default 0
+	range 0 1
+	---help---
+		0: PE9, 1: PE11.  Not used in window mode.
+
+config GD32H7_CMP1_INM
+	int "CMP1 inverting input"
+	default 3
+	range 0 7
+	---help---
+		0: VREFINT / 4, 1: VREFINT / 2, 2: VREFINT * 3 / 4, 3: VREFINT
+		(about 1.2 V), 4: DAC0 OUT0, 5: DAC0 OUT1, 6: PE10, 7: PE7.  The
+		DAC outputs reach the comparator only with GD32H7_DAC_PERIPH.
+
+config GD32H7_CMP1_HYST
+	int "CMP1 hysteresis"
+	default 0
+	range 0 3
+	---help---
+		0: none, 1: low, 2: medium, 3: high.
+
+config GD32H7_CMP1_POL
+	int "CMP1 output polarity"
+	default 0
+	range 0 1
+	---help---
+		0: not inverted (1 when the non-inverting input is above the
+		inverting input), 1: inverted.
+
+config GD32H7_CMP1_MODE
+	int "CMP1 speed and power"
+	default 0
+	range 0 3
+	---help---
+		0: high speed, 1 or 2: medium speed, 3: very low speed and
+		power.
+
+config GD32H7_CMP1_BLANK
+	int "CMP1 output blanking source"
+	default 0
+	range 0 6
+	---help---
+		0: no blanking.  The output compare signal of 1: TIMER0_CH0,
+		2: TIMER1_CH2, 3: TIMER2_CH2, 4: TIMER2_CH3, 5: TIMER7_CH0,
+		6: TIMER14_CH0 masks the output.  Other code sets the timer up.
+
+config GD32H7_CMP1_DFSCDIV
+	int "CMP1 digital filter sampling clock"
+	default 0
+	range 0 3
+	depends on GD32H7_GD32H77X_78X
+	---help---
+		0: no filter, 1: PCLK / 8, 2: PCLK / 16, 3: PCLK / 32.
+
+config GD32H7_CMP1_DFSNUM
+	int "CMP1 digital filter samples"
+	default 2
+	range 2 3
+	depends on GD32H7_GD32H77X_78X
+
+config GD32H7_CMP1_RISING
+	bool "CMP1 rising edges wake up read() and poll()"
+	default y
+
+config GD32H7_CMP1_FALLING
+	bool "CMP1 falling edges wake up read() and poll()"
+	default y
+
+config GD32H7_CMP1_LOCK
+	bool "Lock CMP1 once enabled"
+	default n
+	---help---
+		CMP1_CS and CMP_SR become read-only until the next reset.
+
+endif # GD32H7_CMP1
+
+endmenu # CMP Configuration
 
 menu "I2C Configuration"
 	depends on GD32H7_I2C
@@ -2652,17 +3030,74 @@ config GD32H7_CAN_TXMB
 	---help---
 		Mailboxes used for transmission.  RXMB + TXMB is at most 32
 		with classical CAN and at most 7 with CAN FD (64-byte
-		mailboxes).
+		mailboxes).  With GD32H7_CAN_RXFIFO_DMA the Rx FIFO takes the
+		place of 8 mailboxes and TXMB is at most 24.
+
+config GD32H7_CAN_RXFIFO_DMA
+	bool "Receive through the Rx FIFO and DMA (classical CAN only)"
+	default n
+	depends on GD32H7_DMA && !NET_CAN_CANFD
+	---help---
+		Receive through the 6-frame Rx FIFO of the controller, emptied
+		by a DMA channel (DMAMUX request CANx) into a ring of
+		GD32H7_CAN_RXDMA_FRAMES frames in memory, instead of through Rx
+		mailboxes.  The frames are kept in arrival order by the
+		hardware and the work queue can be late by the whole ring
+		instead of by GD32H7_CAN_RXMB frames.  Each frame still costs
+		one interrupt (the end of its DMA transfer), so this does not
+		lower the CPU load.
+
+		The Rx FIFO only exists in classical CAN mode (CAN_CTL0 FDEN
+		clear): it holds 8-byte frames and cannot be used with CAN FD.
+		In DMA mode the controller reports no Rx FIFO overflow
+		(CAN_STAT MS7 is reserved): a frame that arrives while the ring
+		and the FIFO are full is lost without a trace.  rx_overruns of
+		SIOCGCANERRORS then counts the times the ring was full.
+
+		Takes one DMA channel per controller.
+
+config GD32H7_CAN_RXDMA_FRAMES
+	int "Rx DMA ring size, in frames"
+	default 32
+	range 2 1024
+	depends on GD32H7_CAN_RXFIFO_DMA
+	---help---
+		Frames that the Rx DMA can store before the reception work has
+		read them, per controller.  Each one takes 32 bytes (one data
+		cache line).
 
 config GD32H7_CAN_RXMB
 	int "Number of RX mailboxes"
 	default 4 if NET_CAN_CANFD
 	default 16
 	range 1 31
+	depends on !GD32H7_CAN_RXFIFO_DMA
 	---help---
 		Mailboxes used for reception, filled as a queue.  RXMB + TXMB is
 		at most 32 with classical CAN and at most 7 with CAN FD (64-byte
 		mailboxes).
+
+config GD32H7_CAN_TX_INORDER
+	bool "Transmit the frames in write order"
+	default n
+	---help---
+		Send the pending frames in the order they were written (CAN_CTL1
+		MTO: lowest mailbox number first; the driver loads the
+		mailboxes in increasing order).  Without this option the
+		controller sends the pending frame with the highest priority
+		identifier first, as on a CAN bus, and only frames with the
+		same identifier keep their order.  With it, a pending frame of
+		low priority delays the frames written after it.
+
+config GD32H7_CAN_BUSOFF_MANUAL
+	bool "Manual bus off recovery"
+	default n
+	---help---
+		Stay in bus off state until the application asks for the
+		recovery with the SIOCCANRECOVERY ioctl (CAN_CTL1 ABORDIS).
+		The recovery then takes the 128 x 11 recessive bits of the CAN
+		standard.  Without this option the controller recovers by
+		itself after that sequence.
 
 config GD32H7_CAN_LOOPBACK
 	bool "Loopback and silent mode"
@@ -2783,32 +3218,96 @@ endmenu # CAN Configuration
 menu "USBHS Device Configuration"
 	depends on GD32H7_USBHS && USBDEV
 
+choice
+	prompt "USBHS0 device speed"
+	default GD32H7_USBDEV_HIGHSPEED
+	depends on GD32H7_USBDEV_USBHS0
+
+config GD32H7_USBDEV_HIGHSPEED
+	bool "High speed (480 Mbit/s)"
+	select USBDEV_DUALSPEED
+	---help---
+		Let the USBHS0 device enumerate at high speed on its embedded
+		high-speed PHY.  On a full-speed host or hub port the device
+		falls back to full speed: the driver reports the speed that the
+		host chose, and the class drivers send the matching descriptors
+		(USBDEV_DUALSPEED).  An IN endpoint with 512-byte packets (bulk
+		at high speed) needs a Tx FIFO of at least 128 words.
+
+		The sizes of the USBHS FIFOs and of the CDC/ACM requests have
+		their own defaults for each speed.  When the speed is changed in
+		a .config that already holds them, set them again (or remove
+		them from the .config before "make olddefconfig"): with the
+		full-speed values the high-speed device is not configured by the
+		host or loses OUT data.
+
+config GD32H7_USBDEV_FULLSPEED
+	bool "Full speed (12 Mbit/s)"
+	---help---
+		Limit the USBHS0 device to full speed on its embedded high-speed
+		PHY.
+
+endchoice # USBHS0 device speed
+
+config GD32H7_USBDEV_DMA
+	bool "Internal DMA"
+	default n
+	depends on GD32H7_USBDEV_USBHS0 && !GD32H7_DTCM_HEAP
+	select USBDEV_DMA
+	---help---
+		Move the endpoint data with the internal DMA of the USBHS
+		(buffer DMA mode) instead of copying it through the FIFOs with
+		the CPU.  An IN transfer then carries the whole request, many
+		packets, with one interrupt at its end.
+
+		The DMA reads and writes the request buffers in memory: they
+		must be 4-byte aligned and outside the ITCM/DTCM.  The buffers
+		that the class drivers allocate with EP_ALLOCBUFFER() are
+		aligned to the D-cache line and padded to whole lines, and the
+		driver cleans and invalidates the D-cache around each transfer.
+		An OUT request (other than EP0) needs room for at least one
+		packet of the endpoint.
+
+		Validated on USBHS0 of the GD32H77x/78x with CDC/ACM at high
+		speed.
+
 comment "The USBHS FIFO RAM is 1024 words: Rx + Tx0..Tx7 must fit"
 
 config GD32H7_USBDEV_RXFIFO_SIZE
 	int "Rx FIFO size"
+	default 288 if GD32H7_USBDEV_HIGHSPEED
 	default 512
 	range 16 1024
 	---help---
 		Size of the Rx FIFO, shared by all OUT endpoints, in 32-bit
-		words.
+		words.  At high speed it must hold at least one 512-byte packet
+		(129 words with its status word) plus the SETUP packets; the
+		default of 288 words holds two.
 
 config GD32H7_USBDEV_EP0_TXFIFO_SIZE
 	int "EP0 Tx FIFO size"
+	default 32 if GD32H7_USBDEV_HIGHSPEED
 	default 128
 	range 16 140
 	---help---
-		Size of the Tx FIFO of IN endpoint 0, in 32-bit words.
+		Size of the Tx FIFO of IN endpoint 0, in 32-bit words.  EP0
+		packets are 64 bytes (16 words) at full and at high speed.
 
 config GD32H7_USBDEV_EP1_TXFIFO_SIZE
 	int "EP1 Tx FIFO size"
+	default 128 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
-		Size of the Tx FIFO of IN endpoint 1, in 32-bit words.
+		Size of the Tx FIFO of IN endpoint 1, in 32-bit words.  At high
+		speed the defaults give 128 words (one 512-byte packet) to
+		EP1-EP4 and 64 words to EP5-EP7, which then only take IN
+		endpoints with packets of up to 256 bytes (interrupt IN, for
+		example).
 
 config GD32H7_USBDEV_EP2_TXFIFO_SIZE
 	int "EP2 Tx FIFO size"
+	default 128 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
@@ -2816,6 +3315,7 @@ config GD32H7_USBDEV_EP2_TXFIFO_SIZE
 
 config GD32H7_USBDEV_EP3_TXFIFO_SIZE
 	int "EP3 Tx FIFO size"
+	default 128 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
@@ -2823,6 +3323,7 @@ config GD32H7_USBDEV_EP3_TXFIFO_SIZE
 
 config GD32H7_USBDEV_EP4_TXFIFO_SIZE
 	int "EP4 Tx FIFO size"
+	default 128 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
@@ -2830,6 +3331,7 @@ config GD32H7_USBDEV_EP4_TXFIFO_SIZE
 
 config GD32H7_USBDEV_EP5_TXFIFO_SIZE
 	int "EP5 Tx FIFO size"
+	default 64 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
@@ -2837,6 +3339,7 @@ config GD32H7_USBDEV_EP5_TXFIFO_SIZE
 
 config GD32H7_USBDEV_EP6_TXFIFO_SIZE
 	int "EP6 Tx FIFO size"
+	default 64 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---
@@ -2844,6 +3347,7 @@ config GD32H7_USBDEV_EP6_TXFIFO_SIZE
 
 config GD32H7_USBDEV_EP7_TXFIFO_SIZE
 	int "EP7 Tx FIFO size"
+	default 64 if GD32H7_USBDEV_HIGHSPEED
 	default 48
 	range 16 1024
 	---help---

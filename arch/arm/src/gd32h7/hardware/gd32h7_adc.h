@@ -49,6 +49,26 @@
 #endif
 #define GD32H7_ADC_MAX_SAMPLES        16  /* Length of the routine sequence */
 
+/* Internal channels.  The switches of VBAT / 4, VREFINT (GD32H73x/75x
+ * only) and the temperature sensors are in ADC_CTL1 of ADC2, also for the
+ * channels of ADC1.  VREFINT is always connected on the GD32H77x/78x, and
+ * the DAC channels follow the output mode of the DAC.
+ */
+
+#define ADC0_CHANNEL_DAC0_OUT0        20  /* DAC0 OUT0 */
+#ifdef CONFIG_GD32H7_GD32H77X_78X
+#  define ADC0_CHANNEL_VREFINT        21  /* Internal reference */
+#endif
+#define ADC1_CHANNEL_VBAT             16  /* VBAT / 4, VBATEN */
+#define ADC1_CHANNEL_VREFINT          17  /* Internal reference */
+#define ADC1_CHANNEL_DAC0_OUT1        20  /* DAC0 OUT1 */
+#define ADC2_CHANNEL_VBAT             17  /* VBAT / 4, VBATEN */
+#define ADC2_CHANNEL_TEMP             18  /* Temperature sensor, TSVEN1 */
+#ifdef CONFIG_GD32H7_GD32H73X_75X
+#  define ADC2_CHANNEL_VREFINT        19  /* Internal reference */
+#endif
+#define ADC2_CHANNEL_HPTEMP           20  /* Precise sensor, TSVEN2 */
+
 /* Register offsets *********************************************************/
 
 #define GD32H7_ADC_STAT_OFFSET        0x0000  /* Status register */
@@ -199,18 +219,33 @@
 #define ADC_RSMP_MAX_ADC01            807        /* 810.5 cycles */
 #define ADC_RSMP_MAX_ADC2             638        /* 640.5 cycles */
 
-/* Routine data register */
+/* Routine data register: 32 bits on ADC0/ADC1 (up to 24 bits with
+ * oversampling), 16 bits on ADC2
+ */
 
 #define ADC_RDATA_MASK                0x0000ffff
+#define ADC01_RDATA_MASK              0x00ffffff
+
+/* Watchdog thresholds: 24 bits on ADC0/ADC1, 12 bits on ADC2 */
+
+#define ADC01_WDT_MAX                 0x00ffffff
+#define ADC2_WDT_MAX                  0x00000fff
 
 /* Oversampling control register */
 
 #define ADC_OVSAMPCTL_OVSEN           (1 << 0)   /* Oversampling enable */
 #define ADC_OVSAMPCTL_OVSS_SHIFT      (5)        /* Oversampling shift */
 #define ADC_OVSAMPCTL_OVSS_MASK       (0xf << ADC_OVSAMPCTL_OVSS_SHIFT)
+#  define ADC_OVSAMPCTL_OVSS(n)       ((n) << ADC_OVSAMPCTL_OVSS_SHIFT)
 #define ADC_OVSAMPCTL_TOVS            (1 << 9)   /* Triggered oversampling */
-#define ADC_OVSAMPCTL_OVSR_SHIFT      (16)       /* Oversampling ratio */
+#define ADC_OVSAMPCTL_OVSR_SHIFT      (16)       /* Oversampling ratio - 1 */
 #define ADC_OVSAMPCTL_OVSR_MASK       (0x3ff << ADC_OVSAMPCTL_OVSR_SHIFT)
+#  define ADC_OVSAMPCTL_OVSR(n)       (((n) - 1) << ADC_OVSAMPCTL_OVSR_SHIFT)
+
+#define ADC_OVSR_MAX_ADC01            1024       /* Largest ratio */
+#define ADC_OVSR_MAX_ADC2             256
+#define ADC_OVSS_MAX_ADC01            11         /* Largest shift */
+#define ADC_OVSS_MAX_ADC2             8
 
 /* Sync control register.  The one of ADC0 serves ADC0 and ADC1. */
 

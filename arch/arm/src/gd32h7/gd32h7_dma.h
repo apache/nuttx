@@ -174,6 +174,22 @@ size_t gd32_dma_residual(DMA_HANDLE handle);
 
 bool gd32_dma_capable(uintptr_t addr, size_t size);
 
+/****************************************************************************
+ * Name: gd32_dma_narrow_read_ok
+ *
+ * Description:
+ *   Tell whether a DMA may read a memory range with 8-bit accesses.  It may
+ *   not read the EXMC SDRAM that way: with the read burst of the SDRAM
+ *   controller off, an 8-bit read leaves data in the read FIFO of the EXMC
+ *   that the next 64-bit burst of the same row returns in place of the
+ *   SDRAM data, so a later cache line fill of the CPU reads wrong data (see
+ *   "EXMC SDRAM" in the GD32H7 documentation).  Wider reads and all writes
+ *   are not affected.
+ *
+ ****************************************************************************/
+
+bool gd32_dma_narrow_read_ok(uintptr_t addr, size_t size);
+
 #if defined(__cplusplus)
 }
 #endif

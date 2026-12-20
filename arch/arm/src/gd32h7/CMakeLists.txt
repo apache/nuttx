@@ -70,6 +70,18 @@ if(CONFIG_GD32H7_RNG)
   list(APPEND SRCS gd32h7_rng.c)
 endif()
 
+if(CONFIG_GD32H7_TMU)
+  list(APPEND SRCS gd32h7_tmu.c)
+endif()
+
+if(CONFIG_GD32H7_FFT)
+  list(APPEND SRCS gd32h7_fft.c)
+endif()
+
+if(CONFIG_GD32H7_LPDTS)
+  list(APPEND SRCS gd32h7_lpdts.c)
+endif()
+
 if(CONFIG_GD32H7_CRC)
   list(APPEND SRCS gd32h7_crc.c)
 endif()
@@ -88,6 +100,10 @@ endif()
 
 if(CONFIG_GD32H7_DMA)
   list(APPEND SRCS gd32h7_dma.c)
+endif()
+
+if(CONFIG_GD32H7_MDMA)
+  list(APPEND SRCS gd32h7_mdma.c)
 endif()
 
 if(CONFIG_GD32H7_ADC)
@@ -159,6 +175,18 @@ endif()
 
 if(CONFIG_CRYPTO_CRYPTODEV_HARDWARE)
   list(APPEND SRCS gd32h7_crypto.c)
+endif()
+
+if(CONFIG_GD32H7_PKCAU)
+  list(APPEND SRCS gd32h7_pkcau.c)
+endif()
+
+if(CONFIG_GD32H7_PKCAU_MPI)
+  list(APPEND SRCS gd32h7_pkcau_mpi.c)
+endif()
+
+if(CONFIG_GD32H7_CMP)
+  list(APPEND SRCS gd32h7_cmp.c)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})

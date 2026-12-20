@@ -461,8 +461,14 @@
  *
  * SDCLK = CK_EXMC / 2 = CK_AHB / 2 = 150 MHz (6.67 ns).  The write recovery
  * is RASD - RCD, so that a row closed right after a single write was open
- * for tRAS.  The burst read (EXMC_SDCTL_BRSTRD) stays off: see the
- * GD32GUI-WSVGA-H759.
+ * for tRAS.
+ *
+ * The burst read (EXMC_SDCTL_BRSTRD) stays off.  With it, a DMA master
+ * that reads the SDRAM while another master reads it with bursts (the TLI,
+ * the MDMA) gets words of a neighbouring address.  With it off, 8-bit
+ * reads of a row may still leave data that the next 64-bit burst read of
+ * that row (a D-cache line fill) returns as its first word: see the EXMC
+ * SDRAM section of the GD32H7 documentation.
  */
 
 #define BOARD_EXMC_CLKSEL        0          /* CK_AHB */
@@ -565,6 +571,14 @@
   GPIO_TLI_G7_PD3, GPIO_TLI_B0_PE4, GPIO_TLI_B1_PC10, GPIO_TLI_B2_PD6, \
   GPIO_TLI_B3_PA8, GPIO_TLI_B4_PD2, GPIO_TLI_B5_PB5, GPIO_TLI_B6_PB8, \
   GPIO_TLI_B7_PB9
+
+/* ADC1 input IN19 on PA5 (/dev/adc1), on the extension header JP8 (pin
+ * 11).  PA5 is also DAC0 OUT1 and TLI R4.  The ADC2 inputs PC2_C and
+ * PC3_C are dedicated analog pads with no GPIO setting.
+ */
+
+#define GPIO_ADC1_IN19           (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_A | \
+                                  GPIO_CFG_PIN_5)
 
 /* SPI5: SCK on PG13, MISO on PG12 and MOSI on PG14, alternate function 5,
  * wired to a GD25Q16 flash (2 MiB).  JP23, JP24, JP25 and JP26 must be in

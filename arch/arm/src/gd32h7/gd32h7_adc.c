@@ -29,6 +29,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <sys/param.h>
 #include <errno.h>
 #include <debug.h>
 
@@ -92,12 +93,70 @@
 #define GD32_ADC01_DRES  ADC_CTL0_DRES((14 - GD32_ADC_RESOLUTION) / 2)
 #define GD32_ADC2_DRES   ADC_CTL0_DRES((12 - GD32_ADC_RESOLUTION) / 2)
 
+/* The analog watchdog compares the conversions at the full resolution of
+ * the converter: its thresholds are the values read shifted left by this
+ * number of bits.  With oversampling, ADC0/ADC1 compare the sum before the
+ * right shift, and ADC2 compares each conversion before the sum.
+ */
+
+#ifdef CONFIG_GD32H7_ADC_OVERSAMPLE
+#  define GD32_ADC01_WDSHIFT  (14 - GD32_ADC_RESOLUTION + \
+                               CONFIG_GD32H7_ADC_OVSS)
+#else
+#  define GD32_ADC01_WDSHIFT  (14 - GD32_ADC_RESOLUTION)
+#endif
+#define GD32_ADC2_WDSHIFT     (12 - GD32_ADC_RESOLUTION)
+
 /* Sample time of every entry of the sequence, in ADC clock cycles minus
  * 3.5 (ADC0/ADC1) or 2.5 (ADC2).
  */
 
-#if CONFIG_GD32H7_ADC_SAMPLETIME > ADC_RSMP_MAX_ADC2
-#  error "CONFIG_GD32H7_ADC_SAMPLETIME is out of range"
+#if CONFIG_GD32H7_ADC_SAMPLETIME > ADC_RSMP_MAX_ADC2 || \
+    CONFIG_GD32H7_ADC_SAMPLETIME_INTERNAL > ADC_RSMP_MAX_ADC2
+#  error "CONFIG_GD32H7_ADC_SAMPLETIME(_INTERNAL) is out of range"
+#endif
+
+/* The internal channels of each ADC, which use their own sample time */
+
+#define GD32_ADC0_INTCHANS  ((1 << 20) | (1 << 21))
+#define GD32_ADC1_INTCHANS  ((1 << 16) | (1 << 17) | (1 << 20))
+#define GD32_ADC2_INTCHANS  ((1 << 17) | (1 << 18) | (1 << 19) | (1 << 20))
+
+/* Turn-on time of the precise temperature sensor (datasheet tON) */
+
+#define GD32_ADC_TON_US  50
+
+/* Hardware oversampling: CONFIG_GD32H7_ADC_OVSR conversions of a channel
+ * are summed and shifted right by CONFIG_GD32H7_ADC_OVSS bits.  ADC2 has
+ * smaller limits than ADC0/ADC1.
+ */
+
+#ifdef CONFIG_GD32H7_ADC_OVERSAMPLE
+#  if defined(CONFIG_GD32H7_ADC2) && \
+      (CONFIG_GD32H7_ADC_OVSR > ADC_OVSR_MAX_ADC2 || \
+       CONFIG_GD32H7_ADC_OVSS > ADC_OVSS_MAX_ADC2)
+#    error "ADC2 oversamples at most 256 times and shifts at most 8 bits"
+#  endif
+#  ifdef CONFIG_GD32H7_ADC_TOVS
+#    define GD32_ADC_TOVS  ADC_OVSAMPCTL_TOVS
+#  else
+#    define GD32_ADC_TOVS  0
+#  endif
+#  define GD32_ADC_OVSAMPCTL (ADC_OVSAMPCTL_OVSEN | GD32_ADC_TOVS | \
+                              ADC_OVSAMPCTL_OVSR(CONFIG_GD32H7_ADC_OVSR) | \
+                              ADC_OVSAMPCTL_OVSS(CONFIG_GD32H7_ADC_OVSS))
+#else
+#  define GD32_ADC_OVSAMPCTL 0
+#endif
+
+/* Switches of the internal channels, in ADC_CTL1 of ADC2 */
+
+#ifdef ADC_CTL1_INREFEN
+#  define GD32_ADC_INTBITS  (ADC_CTL1_TSVEN1 | ADC_CTL1_INREFEN | \
+                             ADC_CTL1_VBATEN | ADC_CTL1_TSVEN2)
+#else
+#  define GD32_ADC_INTBITS  (ADC_CTL1_TSVEN1 | ADC_CTL1_VBATEN | \
+                             ADC_CTL1_TSVEN2)
 #endif
 
 /* The calibration takes 1082 ADC clock cycles on ADC0/ADC1 and 46 on ADC2
@@ -167,8 +226,13 @@ struct gd32_adc_s
   uint32_t rcu_en;                  /* APB2EN bits to enable */
   uint32_t rcu_rst;                 /* APB2RST bit of this ADC */
   uint32_t dres;                    /* CTL0.DRES value */
+  uint32_t datamask;                /* Significant bits of RDATA */
+  uint32_t wdtmax;                  /* Largest watchdog register value */
+  uint32_t intbits;                 /* Internal channel switches used */
+  uint32_t intchans;                /* Bit n: channel n is internal */
   int      irq;                     /* Interrupt number */
   uint8_t  trgtarget;               /* TRIGSEL target of the sequence */
+  uint8_t  wdshift;                 /* Watchdog register = value << shift */
   bool     calmod;                  /* Offset-only calibration available */
   bool     enabled;                 /* The ADC is powered up */
   uint8_t  intf;                    /* ADC number */
@@ -177,12 +241,22 @@ struct gd32_adc_s
   bool     busy;                    /* A sequence is being converted */
   bool     timtrig;                 /* Counted as a user of the timer */
   uint8_t  chanlist[GD32H7_ADC_MAX_SAMPLES];
+#ifndef CONFIG_GD32H7_ADC_DMA
+  int32_t  results[GD32H7_ADC_MAX_SAMPLES]; /* Sequence being converted */
+#endif
 #ifdef CONFIG_GD32H7_ADC_DMA
   uint8_t  dmareq;                  /* DMAMUX request of this ADC */
   DMA_HANDLE dma;                   /* DMA channel, NULL when closed */
   uint32_t *dmabuf;                 /* Circular buffer of results */
   uint32_t  ndata;                  /* Results in the whole buffer */
 #endif
+};
+
+struct gd32_adc_intch_s
+{
+  uint8_t  intf;                    /* ADC number */
+  uint8_t  channel;                 /* Channel number */
+  uint32_t bit;                     /* Switch in ADC_CTL1 of ADC2 */
 };
 
 /****************************************************************************
@@ -194,6 +268,9 @@ struct gd32_adc_s
 static void adc_set_rank(struct gd32_adc_s *priv, uint8_t rank,
                          uint8_t channel);
 static int  adc_calibrate(struct gd32_adc_s *priv);
+static void adc_internal_update(uint32_t extra);
+static int  adc_wdog_set(struct gd32_adc_s *priv, bool upper,
+                         unsigned long arg);
 static void adc_process(struct adc_dev_s *dev);
 static int  adc_interrupt(int irq, void *context, void *arg);
 #ifdef CONFIG_GD32H7_ADC_DMA
@@ -226,6 +303,22 @@ static const struct adc_ops_s g_adcops =
   .ao_ioctl      = adc_ioctl,
 };
 
+/* Internal channels with a switch.  The switch is on while a device that
+ * converts the channel is open.
+ */
+
+static const struct gd32_adc_intch_s g_adc_intch[] =
+{
+  { 1, ADC1_CHANNEL_VBAT,    ADC_CTL1_VBATEN },
+#ifdef ADC_CTL1_INREFEN
+  { 1, ADC1_CHANNEL_VREFINT, ADC_CTL1_INREFEN },
+  { 2, ADC2_CHANNEL_VREFINT, ADC_CTL1_INREFEN },
+#endif
+  { 2, ADC2_CHANNEL_VBAT,    ADC_CTL1_VBATEN },
+  { 2, ADC2_CHANNEL_TEMP,    ADC_CTL1_TSVEN1 },
+  { 2, ADC2_CHANNEL_HPTEMP,  ADC_CTL1_TSVEN2 },
+};
+
 /* DMA buffers.  The DMA reaches neither the ITCM nor the DTCM, so they
  * stay in .bss (AXI SRAM).  Lines are 32 bytes: aligning the buffer keeps
  * the cache maintenance off other data.
@@ -251,8 +344,12 @@ static struct gd32_adc_s g_adc0priv =
   .rcu_en        = RCU_APB2EN_ADC0EN,
   .rcu_rst       = RCU_APB2RST_ADC0RST,
   .dres          = GD32_ADC01_DRES,
+  .datamask      = ADC01_RDATA_MASK,
+  .wdtmax        = ADC01_WDT_MAX,
+  .wdshift       = GD32_ADC01_WDSHIFT,
   .irq           = GD32H7_IRQ_ADC0_1,
   .trgtarget     = TRIGSEL_OUTPUT_ADC0_ROUTRG,
+  .intchans      = GD32_ADC0_INTCHANS,
   .calmod        = true,
   .intf          = 0,
 #ifdef CONFIG_GD32H7_ADC_DMA
@@ -281,8 +378,12 @@ static struct gd32_adc_s g_adc1priv =
   .rcu_en        = RCU_APB2EN_ADC0EN | RCU_APB2EN_ADC1EN,
   .rcu_rst       = RCU_APB2RST_ADC1RST,
   .dres          = GD32_ADC01_DRES,
+  .datamask      = ADC01_RDATA_MASK,
+  .wdtmax        = ADC01_WDT_MAX,
+  .wdshift       = GD32_ADC01_WDSHIFT,
   .irq           = GD32H7_IRQ_ADC0_1,
   .trgtarget     = TRIGSEL_OUTPUT_ADC1_ROUTRG,
+  .intchans      = GD32_ADC1_INTCHANS,
   .calmod        = true,
   .intf          = 1,
 #ifdef CONFIG_GD32H7_ADC_DMA
@@ -306,8 +407,12 @@ static struct gd32_adc_s g_adc2priv =
   .rcu_en        = RCU_APB2EN_ADC2EN,
   .rcu_rst       = RCU_APB2RST_ADC2RST,
   .dres          = GD32_ADC2_DRES,
+  .datamask      = ADC_RDATA_MASK,
+  .wdtmax        = ADC2_WDT_MAX,
+  .wdshift       = GD32_ADC2_WDSHIFT,
   .irq           = GD32H7_IRQ_ADC2,
   .trgtarget     = TRIGSEL_OUTPUT_ADC2_ROUTRG,
+  .intchans      = GD32_ADC2_INTCHANS,
   .calmod        = false,
   .intf          = 2,
 #ifdef CONFIG_GD32H7_ADC_DMA
@@ -344,9 +449,9 @@ static uint8_t g_adc_timer_nopen;
  *
  * Description:
  *   Put one channel at the given rank of the routine sequence, with the
- *   configured sample time.  Rank 0 is in the low half of RSQ8; from rank 1
- *   on there are two entries per register: ranks 1 and 2 in RSQ7, ... and
- *   rank 15 in the low half of RSQ0.
+ *   sample time of the pins or of the internal channels.  Rank 0 is in the
+ *   low half of RSQ8; from rank 1 on there are two entries per register:
+ *   ranks 1 and 2 in RSQ7, ... and rank 15 in the low half of RSQ0.
  *
  ****************************************************************************/
 
@@ -368,8 +473,17 @@ static void adc_set_rank(struct gd32_adc_s *priv, uint8_t rank,
       shift   = ((rank - 1) & 1) * ADC_RSQ_ENTRY_SHIFT;
     }
 
+  if ((priv->intchans & (1 << channel)) != 0)
+    {
+      entry = CONFIG_GD32H7_ADC_SAMPLETIME_INTERNAL;
+    }
+  else
+    {
+      entry = CONFIG_GD32H7_ADC_SAMPLETIME;
+    }
+
   entry = (channel << ADC_RSQX_RSQN_SHIFT) |
-          (CONFIG_GD32H7_ADC_SAMPLETIME << ADC_RSQX_RSMPN_SHIFT);
+          (entry << ADC_RSQX_RSMPN_SHIFT);
 
   modifyreg32(regaddr, (ADC_RSQX_RSQN_MASK | ADC_RSQX_RSMPN_MASK) << shift,
               entry << shift);
@@ -432,13 +546,124 @@ static int adc_calibrate(struct gd32_adc_s *priv)
 }
 
 /****************************************************************************
+ * Name: adc_internal_update
+ *
+ * Description:
+ *   Turn on the switches of the internal channels converted by the open
+ *   devices, and those in extra, and turn off the others.  The switches
+ *   are in ADC_CTL1 of ADC2, whose bus clock must be on.  Called with
+ *   interrupts disabled.
+ *
+ ****************************************************************************/
+
+static void adc_internal_update(uint32_t extra)
+{
+  uint32_t bits = extra;
+
+#ifdef CONFIG_GD32H7_ADC1
+  if (g_adc1priv.enabled)
+    {
+      bits |= g_adc1priv.intbits;
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_ADC2
+  if (g_adc2priv.enabled)
+    {
+      bits |= g_adc2priv.intbits;
+    }
+#endif
+
+  modifyreg32(GD32H7_ADC_CTL1(GD32H7_ADC2_BASE), GD32_ADC_INTBITS, bits);
+}
+
+/****************************************************************************
+ * Name: adc_wdog_set
+ *
+ * Description:
+ *   Set the high (upper = true) or the low threshold of the analog
+ *   watchdog 0 and arm it on every channel of the routine sequence.  The
+ *   thresholds are in the unit of the values passed to the upper half: a
+ *   value above the high threshold or below the low one is an event.  The
+ *   first event is reported by a warning and disarms the watchdog until
+ *   the next threshold is set.
+ *
+ ****************************************************************************/
+
+static int adc_wdog_set(struct gd32_adc_s *priv, bool upper,
+                        unsigned long arg)
+{
+  uint64_t reg = arg;
+  irqstate_t flags;
+  int ret = OK;
+
+#ifdef CONFIG_GD32H7_ADC_OVERSAMPLE
+  /* ADC2 compares each conversion: the threshold of their average */
+
+  if (priv->intf == 2)
+    {
+      reg = (reg << CONFIG_GD32H7_ADC_OVSS) / CONFIG_GD32H7_ADC_OVSR;
+    }
+#endif
+
+  reg <<= priv->wdshift;
+  if (reg > priv->wdtmax)
+    {
+      return -EINVAL;
+    }
+
+  flags = enter_critical_section();
+
+  if (upper)
+    {
+      /* The watchdog sees the bits below the resolution: a value equal to
+       * the high threshold must not be an event.
+       */
+
+      reg |= (1 << priv->wdshift) - 1;
+      if (reg < getreg32(GD32H7_ADC_WDLT0(priv->base)))
+        {
+          ret = -EINVAL;
+        }
+      else
+        {
+          putreg32(reg, GD32H7_ADC_WDHT0(priv->base));
+        }
+    }
+  else if (reg > getreg32(GD32H7_ADC_WDHT0(priv->base)))
+    {
+      ret = -EINVAL;
+    }
+  else
+    {
+      putreg32(reg, GD32H7_ADC_WDLT0(priv->base));
+    }
+
+  if (ret < 0)
+    {
+      leave_critical_section(flags);
+      return ret;
+    }
+
+  /* Discard an old event, then watch all the routine channels */
+
+  putreg32(~ADC_STAT_WDE0, GD32H7_ADC_STAT(priv->base));
+  modifyreg32(GD32H7_ADC_CTL0(priv->base),
+              ADC_CTL0_WD0SC | ADC_CTL0_IWD0EN,
+              ADC_CTL0_RWD0EN | ADC_CTL0_WDE0IE);
+
+  leave_critical_section(flags);
+  return OK;
+}
+
+/****************************************************************************
  * Name: adc_process
  *
  * Description:
  *   Handle the pending events of one ADC.  EOC is set at the end of every
  *   conversion (EOCM = 1) and is cleared by reading ADC_RDATA.  The value
- *   is passed to the upper half driver and, with the software trigger, the
- *   conversion of the next channel of the sequence is started.
+ *   is kept until the sequence is complete and, with the software trigger,
+ *   the conversion of the next channel of the sequence is started.
  *
  ****************************************************************************/
 
@@ -448,6 +673,7 @@ static void adc_process(struct adc_dev_s *dev)
   uint32_t stat;
 #ifndef CONFIG_GD32H7_ADC_DMA
   int32_t  data;
+  int      i;
 #endif
 
   if (!priv->enabled)
@@ -456,6 +682,18 @@ static void adc_process(struct adc_dev_s *dev)
     }
 
   stat = getreg32(GD32H7_ADC_STAT(priv->base));
+
+  /* Analog watchdog 0: report the first value out of the window, then
+   * disarm the watchdog interrupt.
+   */
+
+  if ((stat & ADC_STAT_WDE0) != 0 &&
+      (getreg32(GD32H7_ADC_CTL0(priv->base)) & ADC_CTL0_WDE0IE) != 0)
+    {
+      modifyreg32(GD32H7_ADC_CTL0(priv->base), ADC_CTL0_WDE0IE, 0);
+      putreg32(~ADC_STAT_WDE0, GD32H7_ADC_STAT(priv->base));
+      awarn("WARNING: ADC%u analog watchdog event\n", priv->intf);
+    }
 
 #ifdef CONFIG_GD32H7_ADC_DMA
   /* The DMA reads the results.  Only an overrun interrupts: the DMA did
@@ -475,7 +713,7 @@ static void adc_process(struct adc_dev_s *dev)
 #else
   if ((stat & (ADC_STAT_EOC | ADC_STAT_ROVF)) == ADC_STAT_EOC)
     {
-      data = getreg32(GD32H7_ADC_RDATA(priv->base)) & ADC_RDATA_MASK;
+      data = getreg32(GD32H7_ADC_RDATA(priv->base)) & priv->datamask;
 
       /* A conversion that ends between the read of STAT and the read of
        * RDATA replaces the data and sets ROVF: the value read is then the
@@ -486,14 +724,22 @@ static void adc_process(struct adc_dev_s *dev)
       stat = getreg32(GD32H7_ADC_STAT(priv->base));
       if ((stat & ADC_STAT_ROVF) == 0)
         {
-          if (priv->cb != NULL && priv->cb->au_receive != NULL)
-            {
-              priv->cb->au_receive(dev, priv->chanlist[priv->current],
-                                   data);
-            }
-
+          priv->results[priv->current] = data;
           if (++priv->current >= priv->nchannels)
             {
+              /* Pass the whole sequence at once.  A reader woken by its
+               * first value would otherwise find the sequence still busy.
+               */
+
+              if (priv->cb != NULL && priv->cb->au_receive != NULL)
+                {
+                  for (i = 0; i < priv->nchannels; i++)
+                    {
+                      priv->cb->au_receive(dev, priv->chanlist[i],
+                                           priv->results[i]);
+                    }
+                }
+
               priv->current = 0;
               priv->busy    = false;
             }
@@ -580,7 +826,7 @@ static void adc_dma_callback(DMA_HANDLE handle, uint8_t status, void *arg)
       for (i = 0; i < half; i++)
         {
           priv->cb->au_receive(dev, priv->chanlist[i % priv->nchannels],
-                               priv->dmabuf[first + i] & ADC_RDATA_MASK);
+                               priv->dmabuf[first + i] & priv->datamask);
         }
     }
 }
@@ -735,10 +981,12 @@ static void adc_reset(struct adc_dev_s *dev)
 
   putreg32(ADC_CTL1_EOCM, GD32H7_ADC_CTL1(priv->base));
 
-  /* Single-ended inputs and no oversampling */
+  /* Single-ended inputs.  The oversampling can only be set while the ADC
+   * is off.
+   */
 
   putreg32(0, GD32H7_ADC_DIFCTL(priv->base));
-  putreg32(0, GD32H7_ADC_OVSAMPCTL(priv->base));
+  putreg32(GD32_ADC_OVSAMPCTL, GD32H7_ADC_OVSAMPCTL(priv->base));
 
   /* The routine sequence */
 
@@ -776,6 +1024,19 @@ static int adc_setup(struct adc_dev_s *dev)
   modifyreg32(ctl0, ADC_CTL0_EOCIE | ADC_CTL0_ROVFIE | ADC_CTL0_WDE0IE |
               ADC_CTL0_EOICIE | ADC_CTL0_WDE1IE | ADC_CTL0_WDE2IE, 0);
 
+  /* Connect the internal channels of the sequence and wait for the
+   * temperature sensors to turn on.
+   */
+
+  if (priv->intbits != 0)
+    {
+      flags = enter_critical_section();
+      modifyreg32(GD32H7_RCU_APB2EN, 0, RCU_APB2EN_ADC2EN);
+      adc_internal_update(priv->intbits);
+      leave_critical_section(flags);
+      up_udelay(GD32_ADC_TON_US);
+    }
+
   /* Power up the ADC and wait for it to settle (tSTAB = 1 us; the user
    * manual asks for 14 ADC clock cycles).
    */
@@ -788,7 +1049,7 @@ static int adc_setup(struct adc_dev_s *dev)
     {
       aerr("ERROR: ADC%u calibration timed out\n", priv->intf);
       modifyreg32(GD32H7_ADC_CTL1(priv->base), ADC_CTL1_ADCON, 0);
-      return ret;
+      goto errout;
     }
 
   /* The calibration leaves RDATA unread: without this read the first
@@ -823,7 +1084,7 @@ static int adc_setup(struct adc_dev_s *dev)
           leave_critical_section(flags);
           aerr("ERROR: Failed to attach IRQ %d: %d\n", priv->irq, ret);
           modifyreg32(GD32H7_ADC_CTL1(priv->base), ADC_CTL1_ADCON, 0);
-          return ret;
+          goto errout;
         }
 
       up_enable_irq(priv->irq);
@@ -889,6 +1150,16 @@ static int adc_setup(struct adc_dev_s *dev)
   leave_critical_section(flags);
   return OK;
 #endif
+
+errout:
+  if (priv->intbits != 0)
+    {
+      flags = enter_critical_section();
+      adc_internal_update(0);
+      leave_critical_section(flags);
+    }
+
+  return ret;
 }
 
 /****************************************************************************
@@ -909,7 +1180,8 @@ static void adc_shutdown(struct adc_dev_s *dev)
   flags = enter_critical_section();
 
   modifyreg32(GD32H7_ADC_CTL0(priv->base),
-              ADC_CTL0_EOCIE | ADC_CTL0_ROVFIE, 0);
+              ADC_CTL0_EOCIE | ADC_CTL0_ROVFIE | ADC_CTL0_WDE0IE |
+              ADC_CTL0_RWD0EN, 0);
 
 #ifdef CONFIG_GD32H7_ADC_DMA
   if (priv->dma != NULL)
@@ -925,6 +1197,11 @@ static void adc_shutdown(struct adc_dev_s *dev)
   priv->enabled = false;
   priv->busy    = false;
   priv->current = 0;
+
+  if (priv->intbits != 0)
+    {
+      adc_internal_update(0);
+    }
 
 #ifdef CONFIG_GD32H7_ADC_TIMTRIG
   /* The last device closed stops the timer */
@@ -1034,6 +1311,11 @@ static int adc_ioctl(struct adc_dev_s *dev, int cmd, unsigned long arg)
         ret = priv->nchannels;
         break;
 
+      case ANIOC_WDOG_UPPER:
+      case ANIOC_WDOG_LOWER:
+        ret = adc_wdog_set(priv, cmd == ANIOC_WDOG_UPPER, arg);
+        break;
+
       default:
         aerr("ERROR: Unknown cmd: %d\n", cmd);
         ret = -ENOTTY;
@@ -1070,6 +1352,7 @@ struct adc_dev_s *gd32_adc_initialize(int intf, const uint8_t *chanlist,
   struct adc_dev_s  *dev;
   struct gd32_adc_s *priv;
   int i;
+  int j;
 
   ainfo("intf: %d nchannels: %d\n", intf, nchannels);
 
@@ -1115,6 +1398,19 @@ struct adc_dev_s *gd32_adc_initialize(int intf, const uint8_t *chanlist,
   memcpy(priv->chanlist, chanlist, nchannels);
   priv->nchannels = nchannels;
   priv->current   = 0;
+  priv->intbits   = 0;
+
+  for (i = 0; i < nchannels; i++)
+    {
+      for (j = 0; j < nitems(g_adc_intch); j++)
+        {
+          if (g_adc_intch[j].intf == intf &&
+              g_adc_intch[j].channel == chanlist[i])
+            {
+              priv->intbits |= g_adc_intch[j].bit;
+            }
+        }
+    }
 
   return dev;
 }

@@ -108,6 +108,7 @@
 #define GD32_USBHS_DIEPCTL_EPOFFSET    0x0000 /* Device endpoint control register */
 #define GD32_USBHS_DIEPINT_EPOFFSET    0x0008 /* Device endpoint interrupt register */
 #define GD32_USBHS_DIEPTSIZ_EPOFFSET   0x0010 /* Device IN endpoint transfer size register */
+#define GD32_USBHS_DIEPDMA_EPOFFSET    0x0014 /* Device IN endpoint DMA address register */
 #define GD32_USBHS_DTXFSTS_EPOFFSET    0x0018 /* Device IN endpoint transmit FIFO status register */
 
 #define GD32_USBHS_DIEPCTL_OFFSET(n)   (0x0900 + ((n) << 5))
@@ -115,6 +116,8 @@
 #define GD32_USBHS_DIEPINT_OFFSET(n)   (0x0908 + ((n) << 5))
 
 #define GD32_USBHS_DIEPTSIZ_OFFSET(n)  (0x910 + ((n) << 5))
+
+#define GD32_USBHS_DIEPDMA_OFFSET(n)   (0x0914 + ((n) << 5))
 
 #define GD32_USBHS_DTXFSTS_OFFSET(n)   (0x0918 + ((n) << 5))
 
@@ -127,6 +130,8 @@
 #define GD32_USBHS_DOEPINT_OFFSET(n)   (0x0b08 + ((n) << 5))
 
 #define GD32_USBHS_DOEPTSIZ_OFFSET(n)  (0x0b10 + ((n) << 5))
+
+#define GD32_USBHS_DOEPDMA_OFFSET(n)   (0x0b14 + ((n) << 5))
 
 /* Power and clock gating registers */
 
@@ -199,6 +204,8 @@
 
 #define GD32_USBHS_DIEPTSIZ(n)         (GD32_USBHS_BASE+GD32_USBHS_DIEPTSIZ_OFFSET(n))
 
+#define GD32_USBHS_DIEPDMA(n)          (GD32_USBHS_BASE+GD32_USBHS_DIEPDMA_OFFSET(n))
+
 #define GD32_USBHS_DTXFSTS(n)          (GD32_USBHS_BASE+GD32_USBHS_DTXFSTS_OFFSET(n))
 
 #define GD32_USBHS_DOEP(n)             (GD32_USBHS_BASE+GD32_USBHS_DOEP_OFFSET(n))
@@ -208,6 +215,8 @@
 #define GD32_USBHS_DOEPINT(n)          (GD32_USBHS_BASE+GD32_USBHS_DOEPINT_OFFSET(n))
 
 #define GD32_USBHS_DOEPTSIZ(n)         (GD32_USBHS_BASE+GD32_USBHS_DOEPTSIZ_OFFSET(n))
+
+#define GD32_USBHS_DOEPDMA(n)          (GD32_USBHS_BASE+GD32_USBHS_DOEPDMA_OFFSET(n))
 
 /* Power and clock gating registers */
 
@@ -264,6 +273,11 @@
 #define OTG_GAHBCFG_GINTMSK           (1 << 0)  /* Bit 0: Global interrupt mask */
 #define OTG_GAHBCFG_HBSTLEN_SHIFT     (1)       /* Bits 1-4: Bust length/type */
 #  define OTG_GAHBCFG_HBSTLEN_MASK    (0xf << OTG_GAHBCFG_HBSTLEN_SHIFT)
+#  define OTG_GAHBCFG_HBSTLEN_SINGLE  (0 << OTG_GAHBCFG_HBSTLEN_SHIFT)
+#  define OTG_GAHBCFG_HBSTLEN_INCR    (1 << OTG_GAHBCFG_HBSTLEN_SHIFT)
+#  define OTG_GAHBCFG_HBSTLEN_INCR4   (3 << OTG_GAHBCFG_HBSTLEN_SHIFT)
+#  define OTG_GAHBCFG_HBSTLEN_INCR8   (5 << OTG_GAHBCFG_HBSTLEN_SHIFT)
+#  define OTG_GAHBCFG_HBSTLEN_INCR16  (7 << OTG_GAHBCFG_HBSTLEN_SHIFT)
 #define OTG_GAHBCFG_DMAEN             (1 << 5)  /* Bit 5: DMA enable */
                                                 /* Bit 6: Reserved */
 #define OTG_GAHBCFG_TXFELVL           (1 << 7)  /* Bit 7: TxFIFO empty level */

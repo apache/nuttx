@@ -74,6 +74,7 @@ if(CONFIG_CRYPTO)
   list(APPEND SRCS hmac_buff.c)
   list(APPEND SRCS bn.c)
   list(APPEND SRCS rsa.c)
+  list(APPEND SRCS rsassa.c)
 
   # Entropy pool random number generator
 

@@ -79,6 +79,11 @@
 #  include "gd32h7_can.h"
 #endif
 
+#ifdef CONFIG_GD32H7_CMP
+#  include <nuttx/analog/comp.h>
+#  include "gd32h7_cmp.h"
+#endif
+
 #include "gd32h759i-start.h"
 
 /****************************************************************************
@@ -221,6 +226,26 @@ int gd32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: gd32_dac_setup() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CMP0
+  /* Analog comparator CMP0 as /dev/comp0 */
+
+  ret = comp_register("/dev/comp0", gd32_cmp_initialize(0));
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register CMP0: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CMP1
+  /* Analog comparator CMP1 as /dev/comp1 */
+
+  ret = comp_register("/dev/comp1", gd32_cmp_initialize(1));
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register CMP1: %d\n", ret);
     }
 #endif
 

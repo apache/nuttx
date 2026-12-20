@@ -974,7 +974,8 @@ static void gd32_i2c_finish(struct gd32_i2c_priv_s *priv, int result)
  * Name: gd32_i2c_dma_usable
  *
  * Description:
- *   Check if the DMA can move the data of a message.
+ *   Check if the DMA can move the data of a message.  The data to send
+ *   must not be in the SDRAM (see gd32_dma_narrow_read_ok()).
  *
  ****************************************************************************/
 
@@ -986,7 +987,8 @@ static bool gd32_i2c_dma_usable(struct gd32_i2c_priv_s *priv,
 
   if ((read ? priv->rxdma : priv->txdma) == NULL ||
       msg->length < CONFIG_GD32H7_I2C_DMA_THRESHOLD ||
-      msg->length > 65535 || !gd32_dma_capable(addr, msg->length))
+      msg->length > 65535 || !gd32_dma_capable(addr, msg->length) ||
+      (!read && !gd32_dma_narrow_read_ok(addr, msg->length)))
     {
       return false;
     }

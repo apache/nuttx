@@ -52,14 +52,17 @@ extern "C"
  *
  * Description:
  *   Initialize one ADC for the routine sequence given by chanlist.  The
- *   conversions are started by software (ANIOC_TRIGGER) and each converted
- *   value is passed to the upper half driver from the end of conversion
- *   interrupt.  The board must configure the pins of the channels as
- *   analog inputs before the device is opened.
+ *   conversions are started by software (ANIOC_TRIGGER) or by a timer and
+ *   each converted value is passed to the upper half driver.  The board
+ *   must configure the pins of the channels as analog inputs before the
+ *   device is opened.  The internal channels (ADCn_CHANNEL_* in
+ *   hardware/gd32h7_adc.h) need no pin; the driver connects them while
+ *   the device is open.
  *
  * Input Parameters:
  *   intf      - The ADC number: 0, 1 or 2
- *   chanlist  - The channels (0..20) to convert, in sequence order
+ *   chanlist  - The channels (0..20, or 0..21 on the GD32H77x/78x) to
+ *               convert, in sequence order
  *   nchannels - Number of entries of chanlist (1..16)
  *
  * Returned Value:

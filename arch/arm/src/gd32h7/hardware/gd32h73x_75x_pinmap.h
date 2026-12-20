@@ -910,6 +910,25 @@
 #define GPIO_DAC0_OUT1            (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_A | \
                                    GPIO_CFG_PIN_5)
 
+/* CMP0 and CMP1.  The inputs have fixed pins, used in analog mode. */
+
+#define GPIO_CMP0_IP0             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_B | \
+                                   GPIO_CFG_PIN_0)
+#define GPIO_CMP0_IP1             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_B | \
+                                   GPIO_CFG_PIN_2)
+#define GPIO_CMP0_IM6             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_B | \
+                                   GPIO_CFG_PIN_1)
+#define GPIO_CMP0_IM7             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_C | \
+                                   GPIO_CFG_PIN_4)
+#define GPIO_CMP1_IP0             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_E | \
+                                   GPIO_CFG_PIN_9)
+#define GPIO_CMP1_IP1             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_E | \
+                                   GPIO_CFG_PIN_11)
+#define GPIO_CMP1_IM6             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_E | \
+                                   GPIO_CFG_PIN_10)
+#define GPIO_CMP1_IM7             (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PORT_E | \
+                                   GPIO_CFG_PIN_7)
+
 /* TIMER2 */
 
 #define GPIO_TIMER2_CH0_PA6       (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_NONE | \
