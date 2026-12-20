@@ -38,6 +38,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/cache.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/usb/usb.h>
 #include <nuttx/usb/usbdev.h>
@@ -72,10 +73,11 @@
 
 /* USBHS instance ***********************************************************/
 
-/* USBHS0 runs on its embedded high-speed PHY, which this driver limits to
- * full speed, and the USBHS1 of the GD32H77x/78x on its embedded full-speed
- * PHY (DCFG.DS = 01 for both, UM Table 49-2).  There is no GPIO to
- * configure: the DM and DP pins of USBHS0 are dedicated, and those of
+/* USBHS0 runs on its embedded high-speed PHY, at high speed (DCFG.DS = 00)
+ * or limited to full speed (DCFG.DS = 01) by
+ * CONFIG_GD32H7_USBDEV_HIGHSPEED, and the USBHS1 of the GD32H77x/78x on its
+ * embedded full-speed PHY (DCFG.DS = 01, UM Table 49-2).  There is no GPIO
+ * to configure: the DM and DP pins of USBHS0 are dedicated, and those of
  * USBHS1 (PB14 and PB15) stay in the analog mode of the reset.  VBUS is not
  * sensed: the B-session valid override tells the core that the host
  * supplies VBUS.
@@ -91,6 +93,54 @@
 #  define GD32_USBHS_BASE          GD32H7_USBHS0_BASE
 #  define GD32_IRQ_USBHS           GD32H7_IRQ_USBHS0
 #  define GD32_USBHS_EMBPHY        OTG_GUSBCFG_EMBPHYHS
+#endif
+
+/* The fastest speed that the device offers to the host.  Until the
+ * enumeration is done, usbdev.speed holds it, so that a class driver
+ * allocates its request buffers for the largest packets when it binds;
+ * gd32_enuminterrupt() then sets the speed that the host chose.
+ */
+
+#if defined(CONFIG_GD32H7_USBDEV_USBHS0) && \
+    defined(CONFIG_GD32H7_USBDEV_HIGHSPEED)
+#  define GD32_USBDEV_MAXSPEED     USB_SPEED_HIGH
+#  define GD32_USBDEV_DCFG_DSPD    OTG_DCFG_DSPD_HS
+#else
+#  define GD32_USBDEV_MAXSPEED     USB_SPEED_FULL
+#  define GD32_USBDEV_DCFG_DSPD    OTG_DCFG_DSPD_FSHS
+#endif
+
+/* USB turnaround time (GUSBCFG.UTT, in PHY clocks) after a high-speed and
+ * after a full-speed enumeration: the values of the GigaDevice USBHS
+ * library (usbd_int_enumfinish()).
+ */
+
+#define GD32_TRDT_HS               9
+#define GD32_TRDT_FS               5
+
+/* Internal DMA (buffer DMA mode, CONFIG_GD32H7_USBDEV_DMA).  The DMA moves
+ * the data between the FIFOs and the request buffers: one DIEPTSIZ or
+ * DOEPTSIZ transfer carries up to 1023 packets and 2^19 - 1 bytes.  The
+ * driver's own EP0 buffers are aligned and padded to the D-cache line, so
+ * that the cache maintenance never touches other data.
+ */
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+#  define GD32_GAHBCFG_DMA         (OTG_GAHBCFG_DMAEN | \
+                                    OTG_GAHBCFG_HBSTLEN_INCR8)
+#  define GD32_DMA_MAXPKTCNT       1023
+#  define GD32_DMA_MAXXFRSIZE      0x7ffff
+#  define GD32_DMA_ALIGNUP(n)      (((n) + ARCH_DCACHE_LINESIZE - 1) & \
+                                    ~(ARCH_DCACHE_LINESIZE - 1))
+#  define GD32_DMA_ALIGNED         aligned_data(ARCH_DCACHE_LINESIZE)
+#  define GD32_SETUPBUF_SIZE       GD32_DMA_ALIGNUP(3 * USB_SIZEOF_CTRLREQ)
+#  define GD32_EP0OUTBUF_SIZE      GD32_DMA_ALIGNUP(CONFIG_USBDEV_EP0_MAXSIZE)
+#  define GD32_EP0DATA_SIZE \
+     GD32_DMA_ALIGNUP(CONFIG_USBDEV_SETUP_MAXDATASIZE)
+#else
+#  define GD32_GAHBCFG_DMA         0
+#  define GD32_DMA_ALIGNED
+#  define GD32_EP0DATA_SIZE        CONFIG_USBDEV_SETUP_MAXDATASIZE
 #endif
 
 /* Configuration ************************************************************/
@@ -113,9 +163,10 @@
 
 /* The 4 KB (1024 words) of FIFO RAM hold the Rx FIFO, shared by all OUT
  * endpoints, and one Tx FIFO per IN endpoint (UM 49.5, "Device mode").
- * All sizes are in 32-bit words.  The defaults are those of the GigaDevice
- * USBHS CDC-ACM example (Rx 512, Tx0 128 words), with the rest split among
- * the other IN endpoints.
+ * All sizes are in 32-bit words.  The full-speed defaults are those of the
+ * GigaDevice USBHS CDC-ACM example (Rx 512, Tx0 128 words), with the rest
+ * split among the other IN endpoints.  The high-speed defaults (Kconfig)
+ * give 128 words, one 512-byte packet, to the Tx FIFOs of EP1-EP4.
  */
 
 #ifndef CONFIG_GD32H7_USBDEV_RXFIFO_SIZE
@@ -169,7 +220,8 @@
 #endif
 
 /* UM: 16 <= IEP0TXFD <= 140 words.  The other Tx FIFOs must hold at least
- * one 64-byte full-speed packet (16 words).
+ * one 64-byte full-speed packet (16 words); gd32_epin_configure() checks
+ * the packet size of each IN endpoint against its Tx FIFO.
  */
 
 #if CONFIG_GD32H7_USBDEV_EP0_TXFIFO_SIZE < 16 || \
@@ -317,10 +369,6 @@
 
 #define GD32_EP_AVAILABLE           (0xfe)       /* All available endpoints */
 
-/* Maximum packet sizes for full speed endpoints */
-
-#define GD32_MAXPACKET              (64)         /* Max packet size (1-64) */
-
 /* Delays *******************************************************************/
 
 #define GD32_READY_DELAY            200000
@@ -460,6 +508,9 @@ struct gd32_ep_s
   uint8_t                isin:1;       /* 1: IN Endpoint */
   uint8_t                odd:1;        /* 1: Odd frame */
   uint8_t                zlp:1;        /* 1: Transmit a zero-length-packet (IN EPs only) */
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  uint32_t               xfrlen;       /* Bytes of the DMA transfer in progress */
+#endif
 };
 
 /* This structure retains the state of the USB device controller */
@@ -518,8 +569,17 @@ struct gd32_usbdev_s
    */
 
   struct usb_ctrlreq_s    ctrlreq;
-  uint8_t                 ep0data[CONFIG_USBDEV_SETUP_MAXDATASIZE];
+  uint8_t                 ep0data[GD32_EP0DATA_SIZE] GD32_DMA_ALIGNED;
   uint16_t                ep0datlen;
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  /* DMA buffers of EP0 OUT: the SETUP packets (up to three back-to-back)
+   * and one packet of the data stage of an OUT SETUP request.
+   */
+
+  uint8_t                 setupbuf[GD32_SETUPBUF_SIZE] GD32_DMA_ALIGNED;
+  uint8_t                 ep0outbuf[GD32_EP0OUTBUF_SIZE] GD32_DMA_ALIGNED;
+#endif
 
   /* The endpoint lists */
 
@@ -562,8 +622,10 @@ static void        gd32_ep0out_datasetup(struct gd32_usbdev_s *priv);
 
 /* IN request and TxFIFO handling */
 
+#ifndef CONFIG_GD32H7_USBDEV_DMA
 static void        gd32_txfifo_write(struct gd32_ep_s *privep,
                      uint8_t *buf, int nbytes);
+#endif
 static void        gd32_epin_transfer(struct gd32_ep_s *privep,
                      uint8_t *buf, int nbytes);
 static void        gd32_epin_request(struct gd32_usbdev_s *priv,
@@ -1091,6 +1153,25 @@ static void gd32_ep0out_ctrlsetup(struct gd32_usbdev_s *priv)
 {
   uint32_t regval;
 
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  /* The DMA writes the SETUP packets to setupbuf.  A SETUP packet, like
+   * the packet of a status stage, ends the transfer and disables EP0 OUT
+   * (DOEPINT0 XFRC and EPDISD, DOEPTSIZ0 0x40000018 and DOEPDMA0 moved by
+   * 8 bytes were read after a SETUP).  Program EP0 OUT only when it is
+   * disabled, never under a transfer in progress.
+   */
+
+  regval = gd32_getreg(GD32_USBHS_DOEPCTL(0));
+  if ((regval & OTG_DOEPCTL0_EPENA) != 0)
+    {
+      return;
+    }
+
+  up_invalidate_dcache((uintptr_t)priv->setupbuf,
+                       (uintptr_t)priv->setupbuf + GD32_SETUPBUF_SIZE);
+  gd32_putreg((uint32_t)(uintptr_t)priv->setupbuf, GD32_USBHS_DOEPDMA(0));
+#endif
+
   /* Setup the hardware to perform the SETUP transfer */
 
   regval = (USB_SIZEOF_CTRLREQ * 3 << OTG_DOEPTSIZ0_XFRSIZ_SHIFT) |
@@ -1125,6 +1206,13 @@ static void gd32_ep0out_datasetup(struct gd32_usbdev_s *priv)
   regval = gd32_getreg(GD32_USBHS_DOEPCTL(0));
   if ((regval & OTG_DOEPCTL0_EPENA) == 0)
     {
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+      up_invalidate_dcache((uintptr_t)priv->ep0outbuf,
+                           (uintptr_t)priv->ep0outbuf +
+                           GD32_EP0OUTBUF_SIZE);
+      gd32_putreg((uint32_t)(uintptr_t)priv->ep0outbuf,
+                  GD32_USBHS_DOEPDMA(0));
+#endif
       gd32_putreg((CONFIG_USBDEV_EP0_MAXSIZE <<
                    OTG_DOEPTSIZ0_XFRSIZ_SHIFT) |
                   OTG_DOEPTSIZ0_PKTCNT |
@@ -1145,6 +1233,7 @@ static void gd32_ep0out_datasetup(struct gd32_usbdev_s *priv)
  *
  ****************************************************************************/
 
+#ifndef CONFIG_GD32H7_USBDEV_DMA
 static void gd32_txfifo_write(struct gd32_ep_s *privep,
                                uint8_t *buf, int nbytes)
 {
@@ -1179,6 +1268,7 @@ static void gd32_txfifo_write(struct gd32_ep_s *privep,
       gd32_putreg(regval, regaddr);
     }
 }
+#endif
 
 /****************************************************************************
  * Name: gd32_epin_transfer
@@ -1270,18 +1360,37 @@ static void gd32_epin_transfer(struct gd32_ep_s *privep,
         }
     }
 
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  /* The DMA reads the data from memory: write it out of the D-cache first.
+   * A zero-length packet reads nothing, but the address must still be a
+   * valid, word-aligned one.
+   */
+
+  if (buf == NULL || nbytes == 0)
+    {
+      buf = privep->dev->ep0data;
+    }
+
+  DEBUGASSERT(((uintptr_t)buf & 3) == 0);
+  up_clean_dcache((uintptr_t)buf, (uintptr_t)buf + nbytes);
+  gd32_putreg((uint32_t)(uintptr_t)buf,
+              GD32_USBHS_DIEPDMA(privep->epphy));
+#endif
+
   /* EP enable, IN data in FIFO */
 
   regval &= ~OTG_DIEPCTL_EPDIS;
   regval |= (OTG_DIEPCTL_CNAK | OTG_DIEPCTL_EPENA);
   gd32_putreg(regval, GD32_USBHS_DIEPCTL(privep->epphy));
 
+#ifndef CONFIG_GD32H7_USBDEV_DMA
   /* Transfer the data to the TxFIFO.  At this point, the caller has already
    * assured that there is sufficient space in the TxFIFO to hold the
    * transfer we can just blindly continue.
    */
 
   gd32_txfifo_write(privep, buf, nbytes);
+#endif
 }
 
 /****************************************************************************
@@ -1290,8 +1399,116 @@ static void gd32_epin_transfer(struct gd32_ep_s *privep,
  * Description:
  *   Begin or continue write request processing.
  *
+ *   With the internal DMA, one transfer carries as much of the request as
+ *   DIEPTSIZ allows (one packet on EP0) and the request is only completed
+ *   at the transfer complete interrupt, once the DMA has read its buffer.
+ *   privep->active is set while a transfer of privep->xfrlen bytes is in
+ *   progress; a call with privep->active set comes from the transfer
+ *   complete interrupt.
+ *
  ****************************************************************************/
 
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+static void gd32_epin_request(struct gd32_usbdev_s *priv,
+                               struct gd32_ep_s *privep)
+{
+  struct gd32_req_s *privreq;
+  uint32_t regaddr;
+  uint32_t regval;
+  uint32_t maxxfr;
+  uint32_t nbytes;
+
+  privreq = gd32_rqpeek(privep);
+
+  /* Account for the transfer that just completed */
+
+  if (privep->active && privreq != NULL)
+    {
+      privreq->req.xfrd += privep->xfrlen;
+      privep->xfrlen     = 0;
+
+      if (privreq->req.xfrd >= privreq->req.len && !privep->zlp)
+        {
+          usbtrace(TRACE_COMPLETE(privep->epphy), privreq->req.xfrd);
+          gd32_req_complete(privep, OK);
+          privreq = gd32_rqpeek(privep);
+        }
+    }
+
+  privep->active = false;
+
+  if (privreq == NULL)
+    {
+      usbtrace(TRACE_DEVERROR(GD32_TRACEERR_EPINREQEMPTY), privep->epphy);
+
+      /* Nothing more to send: NAK the IN tokens */
+
+      regaddr = GD32_USBHS_DIEPCTL(privep->epphy);
+      regval  = gd32_getreg(regaddr);
+      regval |= OTG_DIEPCTL_SNAK;
+      gd32_putreg(regval, regaddr);
+      return;
+    }
+
+  uinfo("EP%d req=%p: len=%zu xfrd=%zu zlp=%d\n",
+        privep->epphy, privreq, privreq->req.len,
+        privreq->req.xfrd, privep->zlp);
+
+  if (privreq->req.xfrd < privreq->req.len)
+    {
+      /* Send the rest of the request, or as much of it as one transfer
+       * can carry: a whole number of packets, or the last short packet.
+       * EP0 sends one packet per transfer.
+       */
+
+      nbytes = privreq->req.len - privreq->req.xfrd;
+      if (privep->epphy == EP0)
+        {
+          maxxfr = privep->ep.maxpacket;
+        }
+      else
+        {
+          maxxfr = MIN(GD32_DMA_MAXPKTCNT * privep->ep.maxpacket,
+                       GD32_DMA_MAXXFRSIZE);
+          maxxfr -= maxxfr % privep->ep.maxpacket;
+        }
+
+      if (nbytes > maxxfr)
+        {
+          nbytes = maxxfr;
+        }
+
+      /* A request that ends with a full packet is followed by a
+       * zero-length packet if the class driver asks for one.
+       */
+
+      if (privreq->req.xfrd + nbytes == privreq->req.len &&
+          (privreq->req.len % privep->ep.maxpacket) == 0 &&
+          (privreq->req.flags & USBDEV_REQFLAGS_NULLPKT) != 0)
+        {
+          privep->zlp = true;
+        }
+    }
+  else
+    {
+      /* A zero-length request, or the zero-length packet that ends a
+       * request.
+       */
+
+      nbytes      = 0;
+      privep->zlp = false;
+    }
+
+  privep->xfrlen = nbytes;
+  privep->active = true;
+  gd32_epin_transfer(privep, privreq->req.buf + privreq->req.xfrd, nbytes);
+
+  if (privep->epphy == EP0)
+    {
+      priv->ep0state = EP0STATE_DATA_IN;
+    }
+}
+#else
 static void gd32_epin_request(struct gd32_usbdev_s *priv,
                                struct gd32_ep_s *privep)
 {
@@ -1519,6 +1736,7 @@ static void gd32_epin_request(struct gd32_usbdev_s *priv,
       gd32_req_complete(privep, OK);
     }
 }
+#endif /* CONFIG_GD32H7_USBDEV_DMA */
 
 /****************************************************************************
  * Name: gd32_rxfifo_read
@@ -1598,6 +1816,59 @@ static void gd32_rxfifo_discard(struct gd32_ep_s *privep, int len)
 }
 
 /****************************************************************************
+ * Name: gd32_epout_dmadone
+ *
+ * Description:
+ *   With the internal DMA: an OUT transfer completed.  Count the bytes that
+ *   the DMA wrote from the transfer size left in DOEPTSIZ, drop the stale
+ *   D-cache lines and, for EP0, copy the packet out of ep0outbuf when it
+ *   went there.
+ *
+ * Returned Value:
+ *   True if the request is complete; false if the transfer ended with a
+ *   full packet and the request has room for more.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+static bool gd32_epout_dmadone(struct gd32_usbdev_s *priv,
+                               struct gd32_ep_s *privep,
+                               struct gd32_req_s *privreq)
+{
+  uint8_t *dest = privreq->req.buf + privreq->req.xfrd;
+  size_t bufleft = privreq->req.len - privreq->req.xfrd;
+  uint32_t remain;
+  uint32_t nrecv;
+
+  remain = gd32_getreg(GD32_USBHS_DOEPTSIZ(privep->epphy));
+  remain &= privep->epphy == EP0 ? OTG_DOEPTSIZ0_XFRSIZ_MASK :
+                                   OTG_DOEPTSIZ_XFRSIZ_MASK;
+  nrecv   = privep->xfrlen > remain ? privep->xfrlen - remain : 0;
+
+  if (privep->epphy == EP0 &&
+      (bufleft < privep->ep.maxpacket || ((uintptr_t)dest & 3) != 0))
+    {
+      nrecv = MIN(nrecv, bufleft);
+      up_invalidate_dcache((uintptr_t)priv->ep0outbuf,
+                           (uintptr_t)priv->ep0outbuf + GD32_EP0OUTBUF_SIZE);
+      memcpy(dest, priv->ep0outbuf, nrecv);
+    }
+  else
+    {
+      up_invalidate_dcache((uintptr_t)dest,
+                           (uintptr_t)dest + privep->xfrlen);
+    }
+
+  privreq->req.xfrd += nrecv;
+
+  return nrecv < privep->xfrlen ||
+         privreq->req.xfrd >= privreq->req.len ||
+         (privep->epphy != EP0 &&
+          privreq->req.len - privreq->req.xfrd < privep->ep.maxpacket);
+}
+#endif
+
+/****************************************************************************
  * Name: gd32_epout_complete
  *
  * Description:
@@ -1629,6 +1900,17 @@ static void gd32_epout_complete(struct gd32_usbdev_s *priv,
       privep->active = false;
       return;
     }
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  if (!gd32_epout_dmadone(priv, privep, privreq))
+    {
+      /* More packets to receive into this request */
+
+      privep->active = false;
+      gd32_epout_request(priv, privep);
+      return;
+    }
+#endif
 
   uinfo("EP%d: len=%zu xfrd=%zu\n",
         privep->epphy, privreq->req.len, privreq->req.xfrd);
@@ -1727,6 +2009,101 @@ static inline void gd32_ep0out_receive(struct gd32_ep_s *privep,
       privep->active = false;
     }
 }
+
+/****************************************************************************
+ * Name: gd32_ep0out_dmareceive
+ *
+ * Description:
+ *   With the internal DMA: a packet of the data stage of an OUT SETUP
+ *   request is in ep0outbuf.  Append it to ep0data[] and, once the data
+ *   stage is complete, process the SETUP request.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+static void gd32_ep0out_dmareceive(struct gd32_usbdev_s *priv)
+{
+  uint32_t remain;
+  int bcnt;
+  int readlen;
+
+  remain = gd32_getreg(GD32_USBHS_DOEPTSIZ(0)) & OTG_DOEPTSIZ0_XFRSIZ_MASK;
+  bcnt   = remain < CONFIG_USBDEV_EP0_MAXSIZE ?
+           CONFIG_USBDEV_EP0_MAXSIZE - remain : 0;
+
+  usbtrace(TRACE_READ(EP0), bcnt);
+  up_invalidate_dcache((uintptr_t)priv->ep0outbuf,
+                       (uintptr_t)priv->ep0outbuf + GD32_EP0OUTBUF_SIZE);
+
+  /* Keep what fits in ep0data[]: the excess is counted but dropped */
+
+  if (priv->ep0datlen < CONFIG_USBDEV_SETUP_MAXDATASIZE)
+    {
+      readlen = MIN(CONFIG_USBDEV_SETUP_MAXDATASIZE - priv->ep0datlen,
+                    bcnt);
+      memcpy(priv->ep0data + priv->ep0datlen, priv->ep0outbuf, readlen);
+    }
+
+  priv->ep0datlen += bcnt;
+
+  /* A short packet or the length of the request ends the data stage */
+
+  if (priv->ep0datlen >= GETUINT16(priv->ctrlreq.len) ||
+      bcnt < CONFIG_USBDEV_EP0_MAXSIZE)
+    {
+      priv->epout[EP0].active = false;
+      priv->ep0state  = EP0STATE_SETUP_READY;
+      priv->ep0datlen = MIN(CONFIG_USBDEV_SETUP_MAXDATASIZE,
+                            priv->ep0datlen);
+
+      gd32_ep0out_setup(priv);
+    }
+  else
+    {
+      gd32_ep0out_datasetup(priv);
+    }
+}
+
+/****************************************************************************
+ * Name: gd32_ep0out_dmasetup
+ *
+ * Description:
+ *   With the internal DMA: the SETUP stage is done and the DMA wrote the
+ *   SETUP packet to setupbuf.  DOEPDMA0 has moved past the last packet
+ *   received (a host may send up to three back-to-back): take that one.
+ *
+ ****************************************************************************/
+
+static void gd32_ep0out_dmasetup(struct gd32_usbdev_s *priv)
+{
+  uintptr_t start = (uintptr_t)priv->setupbuf;
+  uintptr_t last;
+  uint16_t datlen;
+
+  last = gd32_getreg(GD32_USBHS_DOEPDMA(0)) - USB_SIZEOF_CTRLREQ;
+  if (last < start || last > start + 2 * USB_SIZEOF_CTRLREQ)
+    {
+      last = start;
+    }
+
+  up_invalidate_dcache(start, start + GD32_SETUPBUF_SIZE);
+  memcpy(&priv->ctrlreq, (const void *)last, USB_SIZEOF_CTRLREQ);
+
+  /* An OUT SETUP request with data waits for its data stage */
+
+  datlen = GETUINT16(priv->ctrlreq.len);
+  if (USB_REQ_ISOUT(priv->ctrlreq.type) && datlen > 0)
+    {
+      priv->ep0state  = EP0STATE_SETUP_OUT;
+      priv->ep0datlen = 0;
+      gd32_ep0out_datasetup(priv);
+    }
+  else
+    {
+      priv->ep0state = EP0STATE_SETUP_READY;
+    }
+}
+#endif
 
 /****************************************************************************
  * Name: gd32_epout_receive
@@ -1832,6 +2209,10 @@ static void gd32_epout_request(struct gd32_usbdev_s *priv,
   uint32_t regval;
   uint32_t xfrsize;
   uint32_t pktcnt;
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+  uint8_t *dest;
+  size_t bufleft;
+#endif
 
   /* Make sure that there is not already a pending request request.  If
    * there is, just return, leaving the newly received request in the
@@ -1884,18 +2265,57 @@ static void gd32_epout_request(struct gd32_usbdev_s *priv,
             {
               usbtrace(TRACE_DEVERROR(GD32_TRACEERR_EPOUTNULLPACKET), 0);
               gd32_req_complete(privep, OK);
+              continue;
             }
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+          /* The DMA writes whole packets to the request buffer: receive as
+           * many whole packets as fit in the rest of it (one on EP0).  EP0
+           * receives through ep0outbuf when the buffer cannot take a
+           * packet.
+           */
+
+          bufleft = privreq->req.len - privreq->req.xfrd;
+          dest    = privreq->req.buf + privreq->req.xfrd;
+          if (privep->epphy == EP0)
+            {
+              pktcnt = 1;
+              if (bufleft < privep->ep.maxpacket ||
+                  ((uintptr_t)dest & 3) != 0)
+                {
+                  dest = priv->ep0outbuf;
+                }
+            }
+          else
+            {
+              pktcnt = MIN(bufleft / privep->ep.maxpacket,
+                           GD32_DMA_MAXXFRSIZE / privep->ep.maxpacket);
+              pktcnt = MIN(pktcnt, GD32_DMA_MAXPKTCNT);
+              if (pktcnt == 0 || ((uintptr_t)dest & 3) != 0)
+                {
+                  uerr("ERROR: EP%d: buffer %p/%zu unusable by the DMA\n",
+                       privep->epphy, dest, bufleft);
+                  gd32_req_complete(privep, -EINVAL);
+                  continue;
+                }
+            }
+#endif
 
           /* Otherwise, we have a usable read request... break out of the
            * loop
            */
 
-          else
-            {
-              break;
-            }
+          break;
         }
 
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+      xfrsize = pktcnt * privep->ep.maxpacket;
+      privep->xfrlen = xfrsize;
+
+      up_invalidate_dcache((uintptr_t)dest, (uintptr_t)dest + xfrsize);
+      gd32_putreg((uint32_t)(uintptr_t)dest,
+                  GD32_USBHS_DOEPDMA(privep->epphy));
+#else
       /* Setup the pending read into the request buffer.  First calculate:
        *
        * pktcnt  = the number of packets (of maxpacket bytes) required to
@@ -1907,6 +2327,7 @@ static void gd32_epout_request(struct gd32_usbdev_s *priv,
       pktcnt = (privreq->req.len + (privep->ep.maxpacket - 1)) /
                privep->ep.maxpacket;
       xfrsize = pktcnt * privep->ep.maxpacket;
+#endif
 
       /* Then setup the hardware to perform this transfer */
 
@@ -2207,7 +2628,7 @@ static void gd32_usbreset(struct gd32_usbdev_s *priv)
 
   gd32_setaddress(priv, 0);
   priv->devstate = DEVSTATE_DEFAULT;
-  priv->usbdev.speed = USB_SPEED_FULL;
+  priv->usbdev.speed = GD32_USBDEV_MAXSPEED;
 
   /* Re-configure EP0 */
 
@@ -2782,8 +3203,27 @@ static inline void gd32_epout(struct gd32_usbdev_s *priv, uint8_t epno)
 
       else if (priv->ep0state == EP0STATE_SETUP_OUT)
         {
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+          gd32_ep0out_dmareceive(priv);
+#else
           gd32_ep0out_datasetup(priv);
+#endif
         }
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+      /* EP0 OUT was waiting for a SETUP packet or for the zero-length
+       * packet of a status stage.  A SETUP packet also completes the
+       * transfer: the DMA wrote it to setupbuf and moved DOEPDMA0, and its
+       * SETUP phase done interrupt follows.  The zero-length packet leaves
+       * DOEPDMA0 alone: get EP0 OUT ready for the next SETUP packet.
+       */
+
+      else if (gd32_getreg(GD32_USBHS_DOEPDMA(0)) ==
+               (uint32_t)(uintptr_t)priv->setupbuf)
+        {
+          gd32_ep0out_ctrlsetup(priv);
+        }
+#endif
     }
 
   /* For other endpoints, the only possibility is that we are continuing
@@ -2917,6 +3357,12 @@ static inline void gd32_epout_interrupt(struct gd32_usbdev_s *priv)
             {
               usbtrace(TRACE_INTDECODE(GD32_TRACEINTID_EPOUT_SETUP),
                        priv->ep0state);
+
+#ifdef CONFIG_GD32H7_USBDEV_DMA
+              /* Fetch the SETUP packet that the DMA wrote to memory */
+
+              gd32_ep0out_dmasetup(priv);
+#endif
 
               /* Handle the receipt of the IN SETUP packets now (OUT setup
                * packet processing may be delayed until the accompanying
@@ -3195,17 +3641,19 @@ static inline void gd32_epin_interrupt(struct gd32_usbdev_s *priv)
             }
 #endif
 
-          /* Endpoint disabled interrupt (ignored as this used only in polled
-           * mode)
+          /* Endpoint disabled interrupt.  gd32_epin_disable() polls for it
+           * inside a critical section, so here it is only acknowledged.
+           * With the internal DMA the core sets it together with XFRC at
+           * the end of every IN transfer (DIEPINTn read 0x3); left pending,
+           * it would keep this handler looping.
            */
-#if 0
+
           if ((diepint & OTG_DIEPINT_EPDISD) != 0)
             {
               usbtrace(TRACE_INTDECODE(GD32_TRACEINTID_EPIN_EPDISD),
                        (uint16_t)diepint);
               gd32_putreg(OTG_DIEPINT_EPDISD, GD32_USBHS_DIEPINT(epno));
             }
-#endif
 
           /* Transmit FIFO empty */
 
@@ -3537,19 +3985,32 @@ static inline void gd32_rxinterrupt(struct gd32_usbdev_s *priv)
 static inline void gd32_enuminterrupt(struct gd32_usbdev_s *priv)
 {
   uint32_t regval;
+  uint32_t trdt;
 
   /* Activate EP0 */
 
   gd32_ep0in_activate();
 
-  /* Set the USB turnaround time for a full-speed enumeration, the value
-   * that the GigaDevice USBHS library uses (usbd_int_enumfinish(): 5 at
-   * full speed, 9 at high speed).
+  /* Report the speed that the host chose (DSTS.ENUMSPD) and set the USB
+   * turnaround time for it.  A high-speed device falls back to full speed
+   * on a full-speed host or hub port.
    */
+
+  regval = gd32_getreg(GD32_USBHS_DSTS);
+  if ((regval & OTG_DSTS_ENUMSPD_MASK) == OTG_DSTS_ENUMSPD_HS)
+    {
+      priv->usbdev.speed = USB_SPEED_HIGH;
+      trdt = GD32_TRDT_HS;
+    }
+  else
+    {
+      priv->usbdev.speed = USB_SPEED_FULL;
+      trdt = GD32_TRDT_FS;
+    }
 
   regval  = gd32_getreg(GD32_USBHS_GUSBCFG);
   regval &= ~OTG_GUSBCFG_TRDT_MASK;
-  regval |=  OTG_GUSBCFG_TRDT(5);
+  regval |=  OTG_GUSBCFG_TRDT(trdt);
   gd32_putreg(regval, GD32_USBHS_GUSBCFG);
 }
 
@@ -4182,10 +4643,20 @@ static int gd32_epin_configure(struct gd32_ep_s *privep,
         }
     }
 
-  /* For other endpoints, the packet size is in bytes */
+  /* For other endpoints, the packet size is in bytes.  The core only
+   * sends a packet once it is whole in the Tx FIFO, so the FIFO must hold
+   * at least one packet.
+   */
 
   else
     {
+      if (maxpacket > 4 * g_txfifo_size[privep->epphy])
+        {
+          uerr("ERROR: EP%d maxpacket %d > Tx FIFO of %d words\n",
+               privep->epphy, maxpacket, g_txfifo_size[privep->epphy]);
+          return -EINVAL;
+        }
+
       mpsiz = (maxpacket << OTG_DIEPCTL_MPSIZ_SHIFT);
     }
 
@@ -4572,6 +5043,12 @@ static void *gd32_ep_allocbuffer(struct usbdev_ep_s *ep, uint16_t bytes)
 
 #ifdef CONFIG_USBDEV_DMAMEMORY
   return usbdev_dma_alloc(bytes);
+#elif defined(CONFIG_GD32H7_USBDEV_DMA)
+  /* Whole D-cache lines, so that the cache maintenance around a DMA
+   * transfer never touches other data.
+   */
+
+  return kmm_memalign(ARCH_DCACHE_LINESIZE, GD32_DMA_ALIGNUP(bytes));
 #else
   return kmm_malloc(bytes);
 #endif
@@ -5420,10 +5897,10 @@ static bool g_usbdev_ready;
  * Name: gd32_hwinitialize
  *
  * Description:
- *   Configure the USBHS core for device operation at full speed on its
- *   embedded PHY.  The sequence is the one of the GigaDevice
- *   USBHS library (usbd_init(): usb_core_init(), usbd_disconnect(),
- *   usb_curmode_set() and usb_devcore_init()).
+ *   Configure the USBHS core for device operation on its embedded PHY.
+ *   The sequence is the one of the GigaDevice USBHS library (usbd_init():
+ *   usb_core_init(), usbd_disconnect(), usb_curmode_set() and
+ *   usb_devcore_init()).
  *
  * Returned Value:
  *   Zero on success; -ETIMEDOUT if the core soft reset does not complete.
@@ -5440,11 +5917,11 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
   /* Disable global interrupts by clearing the GINTMASK bit in the GAHBCFG
    * register; Set the TXFELVL bit in the GAHBCFG register so that TxFIFO
    * interrupts will occur when the TxFIFO is truly empty (not just half
-   * full).  The internal DMA stays off: the driver moves the data through
-   * the FIFOs.
+   * full).  With CONFIG_GD32H7_USBDEV_DMA the internal DMA moves the
+   * data, otherwise the driver copies it through the FIFOs.
    */
 
-  gd32_putreg(OTG_GAHBCFG_TXFELVL, GD32_USBHS_GAHBCFG);
+  gd32_putreg(OTG_GAHBCFG_TXFELVL | GD32_GAHBCFG_DMA, GD32_USBHS_GAHBCFG);
 
   /* Select the embedded PHY.  EMBPHY_FS may only be set when EMBPHY_HS is
    * clear.
@@ -5526,12 +6003,13 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
   gd32_putreg(0, GD32_USBHS_PCGCCTL);
 
   /* Device configuration register: periodic frame interval of 80 % and
-   * full speed on the embedded PHY (DS = 01, UM Table 49-2).
+   * the device speed: high speed (DS = 00) or full speed (DS = 01) on the
+   * embedded PHY (UM Table 49-2).
    */
 
   regval  = gd32_getreg(GD32_USBHS_DCFG);
   regval &= ~(OTG_DCFG_PFIVL_MASK | OTG_DCFG_DSPD_MASK);
-  regval |= OTG_DCFG_PFIVL_80PCT | OTG_DCFG_DSPD_FSHS;
+  regval |= OTG_DCFG_PFIVL_80PCT | GD32_USBDEV_DCFG_DSPD;
   gd32_putreg(regval, GD32_USBHS_DCFG);
 
   /* Set Rx FIFO size */
@@ -5630,9 +6108,14 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
 
   /* Enable the interrupts in the INTMSK */
 
-  regval = (OTG_GINT_RXFLVL | OTG_GINT_USBSUSP | OTG_GINT_WKUP |
-            OTG_GINT_ENUMDNE | OTG_GINT_IEP | OTG_GINT_OEP |
-            OTG_GINT_USBRST);
+  regval = (OTG_GINT_USBSUSP | OTG_GINT_WKUP | OTG_GINT_ENUMDNE |
+            OTG_GINT_IEP | OTG_GINT_OEP | OTG_GINT_USBRST);
+
+  /* Without the DMA, the driver empties the Rx FIFO */
+
+#ifndef CONFIG_GD32H7_USBDEV_DMA
+  regval |= OTG_GINT_RXFLVL;
+#endif
 
 #ifdef CONFIG_USBDEV_ISOCHRONOUS
   regval |= (OTG_GINT_IISOIXFR | OTG_GINT_IISOOXFR);
@@ -5658,7 +6141,7 @@ static int gd32_hwinitialize(struct gd32_usbdev_s *priv)
    * empty (not just half full).
    */
 
-  gd32_putreg(OTG_GAHBCFG_GINTMSK | OTG_GAHBCFG_TXFELVL,
+  gd32_putreg(OTG_GAHBCFG_GINTMSK | OTG_GAHBCFG_TXFELVL | GD32_GAHBCFG_DMA,
               GD32_USBHS_GAHBCFG);
   return OK;
 }
@@ -5882,7 +6365,7 @@ int usbdev_register(struct usbdevclass_driver_s *driver)
        */
 
       gd32_pullup(&priv->usbdev, true);
-      priv->usbdev.speed = USB_SPEED_FULL;
+      priv->usbdev.speed = GD32_USBDEV_MAXSPEED;
     }
 
   return ret;

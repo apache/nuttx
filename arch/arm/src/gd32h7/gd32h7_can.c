@@ -27,11 +27,16 @@
  * the high priority work queue, transmission completions and deadline
  * aborts on the low priority work queue.
  *
- * Mailbox use: mailboxes 0 .. RXMBCOUNT - 1 receive every frame (private
- * filters all "don't care", Rx mailbox queue enabled), the next TXMBCOUNT
- * mailboxes transmit.  With CONFIG_NET_CAN_CANFD the controller runs in
- * CAN FD mode with 64-byte mailboxes (7 at most); it receives and sends
- * both classical and FD frames.
+ * Mailbox use: mailboxes 0 .. RXMBCOUNT - 1 receive (Rx mailbox queue
+ * enabled, private filters all "don't care" or set by the hardware filter
+ * ioctls), the next TXMBCOUNT mailboxes transmit.  With CONFIG_NET_CAN_CANFD
+ * the controller runs in CAN FD mode with 64-byte mailboxes (7 at most); it
+ * receives and sends both classical and FD frames.
+ *
+ * With CONFIG_GD32H7_CAN_RXFIFO_DMA (classical CAN only) the Rx FIFO and
+ * its ID filter table take mailboxes 0 .. 7 and a DMA channel moves each
+ * received frame from the FIFO output to a ring in memory.  The Rx FIFO
+ * cannot be enabled together with CAN FD (user manual, Rx FIFO reception).
  */
 
 /****************************************************************************
@@ -68,6 +73,10 @@
 #include "chip.h"
 #include "gd32h7_gpio.h"
 #include "gd32h7_can.h"
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+#  include "gd32h7_dma.h"
+#  include "hardware/gd32h7_dma.h"
+#endif
 #include "hardware/gd32h7_rcu.h"
 
 #ifdef CONFIG_GD32H7_CAN
@@ -95,11 +104,36 @@
 #define FLAGEFF                (1u << 31) /* Extended frame format */
 #define FLAGRTR                (1u << 30) /* Remote transmission request */
 
-/* Mailboxes */
+/* Mailboxes.  TXMBFIRST is the first Tx mailbox: after the Rx mailboxes,
+ * or after the Rx FIFO and its 8 ID filter table elements, which take the
+ * place of mailboxes 0 .. 7 (CAN_CTL2 RFFN = 0, user manual table "Rx FIFO
+ * filter element number").
+ */
 
-#define RXMBCOUNT              CONFIG_GD32H7_CAN_RXMB
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+#  if defined(CONFIG_NET_CAN_CANFD)
+#    error The Rx FIFO does not work in CAN FD mode
+#  endif
+#  define RXMBCOUNT            0
+#  define TXMBFIRST            8
+#  define RXFIFO_NFILTERS      8          /* ID filter table, RFFN = 0 */
+#  define RXFIFO_FILTER_OFFSET 0x60       /* FDES4, from the mailbox RAM */
+#  define RXDMA_FRAMES         CONFIG_GD32H7_CAN_RXDMA_FRAMES
+#  define RXDMA_SLOTWORDS      8          /* 4 FIFO words, padded to one
+                                           * 32-byte data cache line */
+#else
+#  define RXMBCOUNT            CONFIG_GD32H7_CAN_RXMB
+#  define TXMBFIRST            RXMBCOUNT
+#endif
+
 #define TXMBCOUNT              CONFIG_GD32H7_CAN_TXMB
-#define TOTALMBCOUNT           (RXMBCOUNT + TXMBCOUNT)
+#define TOTALMBCOUNT           (TXMBFIRST + TXMBCOUNT)
+
+/* Hardware filters (SIOCACANSTDFILTER / SIOCACANEXTFILTER), each one taking
+ * a share of the Rx mailboxes or of the Rx FIFO ID filter table elements.
+ */
+
+#define NFILTERS               8
 
 #if defined(CONFIG_NET_CAN_CANFD) && !defined(CONFIG_GD32H7_HAVE_CANFD)
 #  error This chip has no CAN FD: disable CONFIG_NET_CAN_CANFD
@@ -120,7 +154,9 @@
 #define MB_UNITS               ((TOTALMBCOUNT * MB_SIZE + 15) / 16)
 
 #if TOTALMBCOUNT > MB_MAX
-#  ifdef CONFIG_NET_CAN_CANFD
+#  ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+#    error CONFIG_GD32H7_CAN_TXMB > 24 (8 mailboxes taken by the Rx FIFO)
+#  elif defined(CONFIG_NET_CAN_CANFD)
 #    error CONFIG_GD32H7_CAN_RXMB + CONFIG_GD32H7_CAN_TXMB > 7 (CAN FD)
 #  else
 #    error CONFIG_GD32H7_CAN_RXMB + CONFIG_GD32H7_CAN_TXMB > 32
@@ -129,7 +165,14 @@
 
 #define IFLAG_ALL              (0xffffffffu >> (32 - TOTALMBCOUNT))
 #define IFLAG_RX               ((1u << RXMBCOUNT) - 1)
-#define IFLAG_TX               (IFLAG_ALL & ~IFLAG_RX)
+#define IFLAG_TX               (IFLAG_ALL & ~((1u << TXMBFIRST) - 1))
+
+/* Filter data bits of CAN_RFIFOMPFx and of the Rx FIFO ID filter table
+ * elements (format A): RTR, IDE, then the identifier as in MDES1.
+ */
+
+#define FILTER_RTR             (1u << 31)
+#define FILTER_IDE             (1u << 30)
 
 /* Space after the frame in the Tx buffer for the deadline (struct timeval)
  * that the socket layer appends to it.
@@ -270,6 +313,15 @@ struct gd32_seglimits_s
   uint8_t numtq_max;
 };
 
+/* One hardware filter: frames whose identifier matches id under mask */
+
+struct gd32_filter_s
+{
+  uint32_t id;                  /* 11- or 29-bit identifier */
+  uint32_t mask;                /* Identifier bits that must match */
+  bool     ext;                 /* Extended (29-bit) identifiers */
+};
+
 /* Fixed configuration of one controller */
 
 struct gd32_can_config_s
@@ -288,6 +340,9 @@ struct gd32_can_config_s
   int32_t  data_samplep;        /* Default data sample point */
 #endif
   int      mb_irq;              /* Mailbox interrupt */
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  uint8_t  dmareq;              /* DMAMUX request of the Rx FIFO */
+#endif
 #ifdef CONFIG_NET_CAN_ERRORS
   int      boff_irq;            /* Bus off / bus off recovery */
   int      err_irq;             /* Error summary */
@@ -334,7 +389,27 @@ struct gd32_driver_s
 #endif
 
   uint32_t bus_errors;          /* CAN_ERR1 error flags seen, monotonic */
-  uint32_t rx_overruns;         /* Rx mailbox CODE=OVERRUN count */
+  uint32_t rx_overruns;         /* Rx mailbox CODE=OVERRUN count, or Rx
+                                 * DMA ring full count */
+
+  /* Hardware filters, applied at ifup and when they change */
+
+  struct gd32_filter_s filters[NFILTERS];
+  uint8_t nfilters;
+
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  /* Rx DMA ring.  rxhead counts the frames the DMA has completed, rxtail
+   * the frames the reception work has read; slot rxhead % RXDMA_FRAMES is
+   * the one being filled when rxarmed is true.
+   */
+
+  DMA_HANDLE rxdma;
+  uint32_t rxhead;
+  uint32_t rxtail;
+  bool rxarmed;
+  uint32_t rxring[RXDMA_FRAMES][RXDMA_SLOTWORDS]
+    aligned_data(RXDMA_SLOTWORDS * 4);
+#endif
 };
 
 /****************************************************************************
@@ -356,6 +431,8 @@ static int  gd32_settimings(struct gd32_driver_s *priv,
 static uint32_t gd32_mb_addr(struct gd32_driver_s *priv, uint32_t mbi);
 static uint32_t gd32_sample_errors(struct gd32_driver_s *priv);
 static bool gd32_waitctl0(uint32_t base, uint32_t mask, uint32_t value);
+static int  gd32_freeze(struct gd32_driver_s *priv, bool freeze);
+static void gd32_setfilters(struct gd32_driver_s *priv);
 
 /* Common TX logic */
 
@@ -366,7 +443,14 @@ static int  gd32_txpoll(struct net_driver_s *dev);
 
 /* Interrupt handling */
 
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+static void gd32_rxdma_arm(struct gd32_driver_s *priv);
+static void gd32_rxdma_callback(DMA_HANDLE handle, uint8_t status,
+                                void *arg);
+static void gd32_rxfifo_receive(struct gd32_driver_s *priv);
+#else
 static void gd32_receive(struct gd32_driver_s *priv, uint32_t flags);
+#endif
 static void gd32_txdone(struct gd32_driver_s *priv);
 static void gd32_tx_work(void *arg);
 static void gd32_rx_work(void *arg);
@@ -389,6 +473,17 @@ static int  gd32_ifup(struct net_driver_s *dev);
 static int  gd32_ifdown(struct net_driver_s *dev);
 static void gd32_txavail_work(void *arg);
 static int  gd32_txavail(struct net_driver_s *dev);
+#ifdef CONFIG_NETDEV_CAN_IOCTL
+static int  gd32_filter_parse(bool ext, const struct can_ioctl_filter_s *req,
+                              struct gd32_filter_s *f);
+static int  gd32_filter_apply(struct gd32_driver_s *priv);
+static int  gd32_filter_add(struct gd32_driver_s *priv, bool ext,
+                            const struct can_ioctl_filter_s *req);
+static int  gd32_filter_del(struct gd32_driver_s *priv, bool ext,
+                            const struct can_ioctl_filter_s *req);
+static int  gd32_txflush(struct gd32_driver_s *priv);
+static int  gd32_recovery(struct gd32_driver_s *priv);
+#endif
 #ifdef CONFIG_NETDEV_IOCTL
 static int  gd32_ioctl(struct net_driver_s *dev, int cmd,
                        unsigned long arg);
@@ -446,6 +541,9 @@ static const struct gd32_can_config_s g_can0_config =
   .data_samplep = CONFIG_GD32H7_CAN0_DATA_SAMPLEP,
 #endif
   .mb_irq       = GD32H7_IRQ_CAN0_MESSAGE,
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  .dmareq       = DMAMUX_REQ_CAN0,
+#endif
 #ifdef CONFIG_NET_CAN_ERRORS
   .boff_irq     = GD32H7_IRQ_CAN0_BUSOFF,
   .err_irq      = GD32H7_IRQ_CAN0_ERROR,
@@ -475,6 +573,9 @@ static const struct gd32_can_config_s g_can1_config =
   .data_samplep = CONFIG_GD32H7_CAN1_DATA_SAMPLEP,
 #endif
   .mb_irq       = GD32H7_IRQ_CAN1_MESSAGE,
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  .dmareq       = DMAMUX_REQ_CAN1,
+#endif
 #ifdef CONFIG_NET_CAN_ERRORS
   .boff_irq     = GD32H7_IRQ_CAN1_BUSOFF,
   .err_irq      = GD32H7_IRQ_CAN1_ERROR,
@@ -504,6 +605,9 @@ static const struct gd32_can_config_s g_can2_config =
   .data_samplep = CONFIG_GD32H7_CAN2_DATA_SAMPLEP,
 #endif
   .mb_irq       = GD32H7_IRQ_CAN2_MESSAGE,
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  .dmareq       = DMAMUX_REQ_CAN2,
+#endif
 #ifdef CONFIG_NET_CAN_ERRORS
   .boff_irq     = GD32H7_IRQ_CAN2_BUSOFF,
   .err_irq      = GD32H7_IRQ_CAN2_ERROR,
@@ -807,6 +911,107 @@ static bool gd32_waitctl0(uint32_t base, uint32_t mask, uint32_t value)
 }
 
 /****************************************************************************
+ * Name: gd32_freeze
+ *
+ * Description:
+ *   Enter or leave Inactive mode on a running controller, to change the
+ *   registers that are written in that mode only.  The pending Tx frames
+ *   wait in their mailboxes.
+ *
+ * Returned Value:
+ *   OK on success; -ETIMEDOUT if the controller does not respond.
+ *
+ ****************************************************************************/
+
+static int gd32_freeze(struct gd32_driver_s *priv, bool freeze)
+{
+  uint32_t base = priv->base;
+
+  if (freeze)
+    {
+      modifyreg32(GD32H7_CAN_CTL0(base), 0, CAN_CTL0_INAMOD | CAN_CTL0_HALT);
+      return gd32_waitctl0(base, CAN_CTL0_INAS, CAN_CTL0_INAS) ?
+             OK : -ETIMEDOUT;
+    }
+
+  modifyreg32(GD32H7_CAN_CTL0(base), CAN_CTL0_INAMOD | CAN_CTL0_HALT, 0);
+  return gd32_waitctl0(base, CAN_CTL0_INAS, 0) ? OK : -ETIMEDOUT;
+}
+
+/****************************************************************************
+ * Name: gd32_setfilters
+ *
+ * Description:
+ *   Program the hardware filters into the Rx mailboxes (identifier and
+ *   private filter of each one, the filters sharing the mailboxes in turn)
+ *   or into the Rx FIFO ID filter table (format A, one element per filter,
+ *   the filters repeated over the 8 elements).  Without a filter every
+ *   frame is received.  IDE is always checked when a filter is set; RTR
+ *   never is.  The controller must be in Inactive mode; the frames still
+ *   unread in the Rx mailboxes are dropped.
+ *
+ * Input Parameters:
+ *   priv - Reference to the driver state structure
+ *
+ ****************************************************************************/
+
+static void gd32_setfilters(struct gd32_driver_s *priv)
+{
+  const struct gd32_filter_s *f;
+  uint32_t base = priv->base;
+  uint32_t id;
+  uint32_t mask;
+  uint32_t i;
+#ifndef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  uint32_t mb;
+#endif
+
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  for (i = 0; i < RXFIFO_NFILTERS; i++)
+#else
+  for (i = 0; i < RXMBCOUNT; i++)
+#endif
+    {
+      id   = 0;
+      mask = 0;
+
+      if (priv->nfilters > 0)
+        {
+          f = &priv->filters[i % priv->nfilters];
+          if (f->ext)
+            {
+              id   = FILTER_IDE | (f->id & MASKEXTID);
+              mask = FILTER_IDE | (f->mask & MASKEXTID);
+            }
+          else
+            {
+              id   = (f->id & MASKSTDID) << CAN_MDES1_ID_STD_SHIFT;
+              mask = FILTER_IDE |
+                     ((f->mask & MASKSTDID) << CAN_MDES1_ID_STD_SHIFT);
+            }
+        }
+
+      putreg32(mask, GD32H7_CAN_RFIFOMPF(base, i));
+
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+      putreg32(id, GD32H7_CAN_MB(base) + RXFIFO_FILTER_OFFSET + 4 * i);
+#else
+      /* The identifier in MDES1, IDE in MDES0 */
+
+      mb = gd32_mb_addr(priv, i);
+      putreg32(CAN_MDES0_CODE(CAN_MB_RX_INACTIVE), mb);
+      putreg32(id & ~(FILTER_RTR | FILTER_IDE), mb + 4);
+      putreg32(CAN_MDES0_CODE(CAN_MB_RX_EMPTY) |
+               ((id & FILTER_IDE) ? CAN_MDES0_IDE : 0), mb);
+#endif
+    }
+
+  /* Clear the flags of the Rx mailboxes emptied above */
+
+  putreg32(IFLAG_RX, GD32H7_CAN_STAT(base));
+}
+
+/****************************************************************************
  * Function: gd32_txmb_next
  *
  * Description:
@@ -832,8 +1037,8 @@ static bool gd32_waitctl0(uint32_t base, uint32_t mask, uint32_t value)
 
 static uint32_t gd32_txmb_next(struct gd32_driver_s *priv)
 {
-  uint32_t mbi  = RXMBCOUNT;
-  uint32_t next = RXMBCOUNT;
+  uint32_t mbi  = TXMBFIRST;
+  uint32_t next = TXMBFIRST;
 
   while (mbi < TOTALMBCOUNT)
     {
@@ -874,7 +1079,7 @@ static bool gd32_txringfull(struct gd32_driver_s *priv)
  *
  * Description:
  *   Start hardware transmission.  Called from gd32_txpoll() with the
- *   network locked.
+ *   device locked.
  *
  * Input Parameters:
  *   priv  - Reference to the driver state structure
@@ -917,7 +1122,7 @@ static int gd32_transmit(struct gd32_driver_s *priv)
   putreg32(mb_bit, GD32H7_CAN_STAT(priv->base));
 
 #ifdef CONFIG_NET_CAN_RAW_TX_DEADLINE
-  txmb = mbi - RXMBCOUNT;
+  txmb = mbi - TXMBFIRST;
 
   clock_systime_timespec(&ts);
 
@@ -1098,7 +1303,7 @@ static int gd32_transmit(struct gd32_driver_s *priv)
  *   OK on success; a negated errno on failure
  *
  * Assumptions:
- *   The network is locked.
+ *   The device is locked (netdev_lock()).
  *
  ****************************************************************************/
 
@@ -1135,6 +1340,8 @@ static int gd32_txpoll(struct net_driver_s *dev)
   return 0;
 }
 
+#ifndef CONFIG_GD32H7_CAN_RXFIFO_DMA
+
 /****************************************************************************
  * Function: gd32_receive
  *
@@ -1150,7 +1357,7 @@ static int gd32_txpoll(struct net_driver_s *dev)
  *   None
  *
  * Assumptions:
- *   The network is locked.
+ *   The device is locked (netdev_lock()).
  *
  ****************************************************************************/
 
@@ -1308,6 +1515,186 @@ static void gd32_receive(struct gd32_driver_s *priv, uint32_t flags)
     }
 }
 
+#else /* CONFIG_GD32H7_CAN_RXFIFO_DMA */
+
+/****************************************************************************
+ * Function: gd32_rxdma_arm
+ *
+ * Description:
+ *   Start the DMA transfer of the next received frame (FDES0 .. FDES3)
+ *   into the ring slot rxhead.  In DMA mode the controller hands out the
+ *   four words of the frame in turn on successive reads and pops the frame
+ *   with the fourth one; the offset of a read adds to that position, so
+ *   all four reads must be of FDES0: the peripheral address is fixed.  The
+ *   transfer is single data, one word per request: the request stays on
+ *   until the frame is read.  Each frame is a transfer of its own, re-armed
+ *   from the DMA interrupt; the FIFO keeps up to 6 frames meanwhile.
+ *
+ * Input Parameters:
+ *   priv - Reference to the driver state structure
+ *
+ * Assumptions:
+ *   The slot is free (rxhead - rxtail < RXDMA_FRAMES); called with the
+ *   driver lock held or from the DMA interrupt.
+ *
+ ****************************************************************************/
+
+static void gd32_rxdma_arm(struct gd32_driver_s *priv)
+{
+  struct gd32_dma_config_s cfg;
+
+  cfg.paddr = GD32H7_CAN_MB(priv->base);
+  cfg.maddr = (uint32_t)(uintptr_t)
+              priv->rxring[priv->rxhead % RXDMA_FRAMES];
+  cfg.ndata = 4;
+  cfg.ctl   = DMA_CHCTL_TM_P2M | DMA_CHCTL_MNAGA |
+              DMA_CHCTL_PWIDTH_32BIT | DMA_CHCTL_MWIDTH_32BIT |
+              DMA_CHCTL_PRIO_HIGH;
+  cfg.fctl  = 0;
+
+  if (gd32_dma_setup(priv->rxdma, &cfg) < 0)
+    {
+      priv->rxarmed = false;
+      return;
+    }
+
+  priv->rxarmed = true;
+  gd32_dma_start(priv->rxdma, gd32_rxdma_callback, priv, false);
+}
+
+/****************************************************************************
+ * Function: gd32_rxdma_callback
+ *
+ * Description:
+ *   End of the DMA transfer of one frame: count it, move the DMA to the
+ *   next slot if the ring has room and hand the frames to the reception
+ *   work.
+ *
+ ****************************************************************************/
+
+static void gd32_rxdma_callback(DMA_HANDLE handle, uint8_t status,
+                                void *arg)
+{
+  struct gd32_driver_s *priv = (struct gd32_driver_s *)arg;
+  irqstate_t flags;
+
+  flags = spin_lock_irqsave(&priv->lock);
+
+  if ((status & DMA_STATUS_ERROR) != 0)
+    {
+      /* The slot holds nothing valid: transfer the frame again */
+
+      NETDEV_RXERRORS(&priv->dev);
+      gd32_rxdma_arm(priv);
+    }
+  else if ((status & DMA_STATUS_FULL) != 0)
+    {
+      priv->rxhead++;
+      if (priv->rxhead - priv->rxtail < RXDMA_FRAMES)
+        {
+          gd32_rxdma_arm(priv);
+        }
+      else
+        {
+          /* Ring full: the frames wait in the Rx FIFO until the work
+           * frees a slot.
+           */
+
+          priv->rxarmed = false;
+          priv->rx_overruns++;
+        }
+    }
+
+  spin_unlock_irqrestore(&priv->lock, flags);
+
+  if (work_available(&priv->rcvwork))
+    {
+      work_queue(CANRCVWORK, &priv->rcvwork, gd32_rx_work, priv, 0);
+    }
+}
+
+/****************************************************************************
+ * Function: gd32_rxfifo_receive
+ *
+ * Description:
+ *   Pass the frames that the DMA has stored in the ring to the network, in
+ *   arrival order, and restart the DMA if the ring was full.
+ *
+ * Input Parameters:
+ *   priv - Reference to the driver state structure
+ *
+ * Assumptions:
+ *   The device is locked (netdev_lock()).
+ *
+ ****************************************************************************/
+
+static void gd32_rxfifo_receive(struct gd32_driver_s *priv)
+{
+  struct can_frame *frame = (struct can_frame *)priv->rxbuf;
+  irqstate_t flags;
+  uint32_t *slot;
+  uint32_t cs;
+  uint32_t id;
+  uint8_t dlc;
+
+  while (priv->rxtail != priv->rxhead)
+    {
+      slot = priv->rxring[priv->rxtail % RXDMA_FRAMES];
+      up_invalidate_dcache((uintptr_t)slot,
+                           (uintptr_t)slot + RXDMA_SLOTWORDS * 4);
+
+      /* FDES0 has the layout of MDES0 without CODE; FDES1 of MDES1 */
+
+      cs = slot[0];
+      id = slot[1];
+
+      if (cs & CAN_MDES0_IDE)
+        {
+          frame->can_id = (id & MASKEXTID) | FLAGEFF;
+        }
+      else
+        {
+          frame->can_id = (id & CAN_MDES1_ID_STD_MASK) >>
+                          CAN_MDES1_ID_STD_SHIFT;
+        }
+
+      if (cs & CAN_MDES0_RTR)
+        {
+          frame->can_id |= FLAGRTR;
+        }
+
+      dlc = (cs & CAN_MDES0_DLC_MASK) >> CAN_MDES0_DLC_SHIFT;
+      frame->can_dlc = dlc > CAN_MAX_DLEN ? CAN_MAX_DLEN : dlc;
+
+      *(uint32_t *)&frame->data[0] = __builtin_bswap32(slot[2]);
+      *(uint32_t *)&frame->data[4] = __builtin_bswap32(slot[3]);
+
+      /* Give the slot back, and the DMA too if it stopped on a full
+       * ring.
+       */
+
+      flags = spin_lock_irqsave(&priv->lock);
+      priv->rxtail++;
+      if (!priv->rxarmed && priv->bifup)
+        {
+          gd32_rxdma_arm(priv);
+        }
+
+      spin_unlock_irqrestore(&priv->lock, flags);
+
+      priv->dev.d_len = sizeof(struct can_frame);
+      priv->dev.d_buf = (uint8_t *)priv->rxbuf;
+
+      NETDEV_RXPACKETS(&priv->dev);
+
+      can_input(&priv->dev);
+
+      priv->dev.d_buf = (uint8_t *)priv->txbuf;
+    }
+}
+
+#endif /* CONFIG_GD32H7_CAN_RXFIFO_DMA */
+
 /****************************************************************************
  * Function: gd32_txdone
  *
@@ -1333,7 +1720,7 @@ static void gd32_txdone(struct gd32_driver_s *priv)
   flags  = getreg32(GD32H7_CAN_STAT(priv->base));
   flags &= IFLAG_TX;
 
-  for (mbi = RXMBCOUNT; mbi < TOTALMBCOUNT; mbi++)
+  for (mbi = TXMBFIRST; mbi < TOTALMBCOUNT; mbi++)
     {
       mb_bit = CAN_STAT_MS(mbi);
       if ((flags & mb_bit) == 0)
@@ -1360,10 +1747,10 @@ static void gd32_txdone(struct gd32_driver_s *priv)
        * frame has since been loaded here.
        */
 
-      wd_cancel(&priv->txtimeout[mbi - RXMBCOUNT]);
+      wd_cancel(&priv->txtimeout[mbi - TXMBFIRST]);
 
-      priv->txmb[mbi - RXMBCOUNT].deadline.tv_sec  = 0;
-      priv->txmb[mbi - RXMBCOUNT].deadline.tv_usec = 0;
+      priv->txmb[mbi - TXMBFIRST].deadline.tv_sec  = 0;
+      priv->txmb[mbi - TXMBFIRST].deadline.tv_usec = 0;
 #endif
 
       putreg32(CAN_MDES0_CODE(CAN_MB_TX_INACTIVE), mb);
@@ -1393,7 +1780,7 @@ static void gd32_tx_work(void *arg)
 
   gd32_sample_errors(priv);
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
   gd32_txdone(priv);
 
@@ -1421,7 +1808,7 @@ static void gd32_tx_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1445,8 +1832,12 @@ static void gd32_rx_work(void *arg)
 
   gd32_sample_errors(priv);
 
-  net_lock();
+  netdev_lock(&priv->dev);
 
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  UNUSED(flags);
+  gd32_rxfifo_receive(priv);
+#else
   flags  = getreg32(GD32H7_CAN_STAT(priv->base));
   flags &= IFLAG_RX;
 
@@ -1458,8 +1849,9 @@ static void gd32_rx_work(void *arg)
     {
       modifyreg32(GD32H7_CAN_INTEN(priv->base), 0, IFLAG_RX);
     }
+#endif
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1486,11 +1878,13 @@ static int gd32_can_interrupt(int irq, void *context, void *arg)
 
   flags = getreg32(GD32H7_CAN_STAT(priv->base));
 
+#ifndef CONFIG_GD32H7_CAN_RXFIFO_DMA
   if (flags & IFLAG_RX)
     {
       modifyreg32(GD32H7_CAN_INTEN(priv->base), IFLAG_RX, 0);
       work_queue(CANRCVWORK, &priv->rcvwork, gd32_rx_work, priv, 0);
     }
+#endif
 
   if (flags & IFLAG_TX)
     {
@@ -1621,7 +2015,7 @@ static void gd32_err_work(void *arg)
       data[6] = tec;
       data[7] = rec;
 
-      net_lock();
+      netdev_lock(&priv->dev);
 
       frame->can_id  = CAN_ERR_FLAG | errbits;
       frame->can_dlc = CAN_ERR_DLC;
@@ -1636,7 +2030,7 @@ static void gd32_err_work(void *arg)
 
       priv->dev.d_buf = (uint8_t *)priv->txbuf;
 
-      net_unlock();
+      netdev_unlock(&priv->dev);
     }
 
   if (!priv->bifup)
@@ -1744,7 +2138,7 @@ static void gd32_txtimeout_abort(struct gd32_driver_s *priv)
        */
 
       putreg32(CAN_MDES0_CODE(CAN_MB_TX_ABORT),
-               gd32_mb_addr(priv, RXMBCOUNT + txmb));
+               gd32_mb_addr(priv, TXMBFIRST + txmb));
     }
 }
 
@@ -1865,6 +2259,15 @@ static int gd32_ifdown(struct net_driver_s *dev)
     }
 #endif
 
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  /* No more Rx DMA completion to queue the reception work */
+
+  if (priv->rxdma != NULL)
+    {
+      gd32_dma_stop(priv->rxdma);
+    }
+#endif
+
   work_cancel(CANWORK, &priv->irqwork);
   work_cancel(CANRCVWORK, &priv->rcvwork);
 
@@ -1895,7 +2298,7 @@ static void gd32_txavail_work(void *arg)
 
   /* Ignore the notification if the interface is not yet up */
 
-  net_lock();
+  netdev_lock(&priv->dev);
   if (priv->bifup)
     {
       /* Check if there is room in the hardware to hold another outgoing
@@ -1912,7 +2315,7 @@ static void gd32_txavail_work(void *arg)
         }
     }
 
-  net_unlock();
+  netdev_unlock(&priv->dev);
 }
 
 /****************************************************************************
@@ -1950,6 +2353,268 @@ static int gd32_txavail(struct net_driver_s *dev)
 
   return OK;
 }
+
+#ifdef CONFIG_NETDEV_CAN_IOCTL
+
+/****************************************************************************
+ * Function: gd32_filter_parse
+ *
+ * Description:
+ *   Convert a filter request to hardware filters: one for CAN_FILTER_MASK
+ *   (fid1 under the mask fid2), two exact ones for CAN_FILTER_DUAL.  The
+ *   controller matches under a mask only, so CAN_FILTER_RANGE is refused.
+ *
+ * Returned Value:
+ *   The number of filters (1 or 2); -EINVAL for an unsupported type.
+ *
+ ****************************************************************************/
+
+static int gd32_filter_parse(bool ext, const struct can_ioctl_filter_s *req,
+                             struct gd32_filter_s *f)
+{
+  uint32_t idmask = ext ? MASKEXTID : MASKSTDID;
+
+  switch (req->ftype)
+    {
+      case CAN_FILTER_MASK:
+        f[0].id   = req->fid1 & idmask;
+        f[0].mask = req->fid2 & idmask;
+        f[0].ext  = ext;
+        return 1;
+
+      case CAN_FILTER_DUAL:
+        f[0].id   = req->fid1 & idmask;
+        f[0].mask = idmask;
+        f[0].ext  = ext;
+        f[1].id   = req->fid2 & idmask;
+        f[1].mask = idmask;
+        f[1].ext  = ext;
+        return 2;
+
+      default:
+        return -EINVAL;
+    }
+}
+
+/****************************************************************************
+ * Function: gd32_filter_apply
+ *
+ * Description:
+ *   Program the filter list.  A controller that is up stops in Inactive
+ *   mode meanwhile; the frames already in the Rx mailboxes are passed to
+ *   the network first.  A controller that is down gets them at ifup.
+ *
+ ****************************************************************************/
+
+static int gd32_filter_apply(struct gd32_driver_s *priv)
+{
+  int ret;
+
+  if (!priv->bifup)
+    {
+      return OK;
+    }
+
+  netdev_lock(&priv->dev);
+
+  ret = gd32_freeze(priv, true);
+  if (ret == OK)
+    {
+#ifndef CONFIG_GD32H7_CAN_RXFIFO_DMA
+      gd32_receive(priv, getreg32(GD32H7_CAN_STAT(priv->base)) & IFLAG_RX);
+#endif
+      gd32_setfilters(priv);
+    }
+
+  if (gd32_freeze(priv, false) < 0)
+    {
+      ret = -ETIMEDOUT;
+    }
+
+  netdev_unlock(&priv->dev);
+  return ret;
+}
+
+/****************************************************************************
+ * Function: gd32_filter_add
+ *
+ * Description:
+ *   SIOCACANSTDFILTER / SIOCACANEXTFILTER: add a hardware filter.  Once a
+ *   filter is set, only the frames that match one of them are received.
+ *   At most NFILTERS filters, and in mailbox mode at most one per Rx
+ *   mailbox.
+ *
+ ****************************************************************************/
+
+static int gd32_filter_add(struct gd32_driver_s *priv, bool ext,
+                           const struct can_ioctl_filter_s *req)
+{
+  struct gd32_filter_s f[2];
+  int max = NFILTERS;
+  int n;
+  int i;
+
+#ifndef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  if (max > RXMBCOUNT)
+    {
+      max = RXMBCOUNT;
+    }
+#endif
+
+  n = gd32_filter_parse(ext, req, f);
+  if (n < 0)
+    {
+      return n;
+    }
+
+  if (priv->nfilters + n > max)
+    {
+      return -ENOSPC;
+    }
+
+  for (i = 0; i < n; i++)
+    {
+      priv->filters[priv->nfilters++] = f[i];
+    }
+
+  return gd32_filter_apply(priv);
+}
+
+/****************************************************************************
+ * Function: gd32_filter_del
+ *
+ * Description:
+ *   SIOCDCANSTDFILTER / SIOCDCANEXTFILTER: remove the hardware filter(s)
+ *   given with the same arguments to the add ioctl.
+ *
+ * Returned Value:
+ *   OK on success; -ENOENT if no such filter is set.
+ *
+ ****************************************************************************/
+
+static int gd32_filter_del(struct gd32_driver_s *priv, bool ext,
+                           const struct can_ioctl_filter_s *req)
+{
+  struct gd32_filter_s f[2];
+  int idx[2];
+  int n;
+  int i;
+  int j;
+
+  idx[0] = -1;
+  n = gd32_filter_parse(ext, req, f);
+  if (n < 0)
+    {
+      return n;
+    }
+
+  for (i = 0; i < n; i++)
+    {
+      for (j = 0; j < priv->nfilters; j++)
+        {
+          if (priv->filters[j].id == f[i].id &&
+              priv->filters[j].mask == f[i].mask &&
+              priv->filters[j].ext == f[i].ext &&
+              (i == 0 || j != idx[0]))
+            {
+              break;
+            }
+        }
+
+      if (j >= priv->nfilters)
+        {
+          return -ENOENT;
+        }
+
+      idx[i] = j;
+    }
+
+  /* Remove the highest index first so that the other one stays valid */
+
+  if (n == 2 && idx[1] > idx[0])
+    {
+      j = idx[0];
+      idx[0] = idx[1];
+      idx[1] = j;
+    }
+
+  for (i = 0; i < n; i++)
+    {
+      priv->nfilters--;
+      for (j = idx[i]; j < priv->nfilters; j++)
+        {
+          priv->filters[j] = priv->filters[j + 1];
+        }
+    }
+
+  return gd32_filter_apply(priv);
+}
+
+/****************************************************************************
+ * Function: gd32_txflush
+ *
+ * Description:
+ *   SIOCCANOFLUSH: abort the frames still pending in the Tx mailboxes.
+ *   A frame being sent is aborted when it ends (or not, if it wins); the
+ *   mailbox flags then come and gd32_txdone() retires the mailboxes.
+ *
+ ****************************************************************************/
+
+static int gd32_txflush(struct gd32_driver_s *priv)
+{
+  uint32_t mbi;
+  uint32_t mb;
+
+  netdev_lock(&priv->dev);
+
+  for (mbi = TXMBFIRST; mbi < TOTALMBCOUNT; mbi++)
+    {
+      mb = gd32_mb_addr(priv, mbi);
+      if ((getreg32(mb) & CAN_MDES0_CODE_MASK) ==
+          CAN_MDES0_CODE(CAN_MB_TX_DATA))
+        {
+          putreg32(CAN_MDES0_CODE(CAN_MB_TX_ABORT), mb);
+        }
+    }
+
+  netdev_unlock(&priv->dev);
+  return OK;
+}
+
+/****************************************************************************
+ * Function: gd32_recovery
+ *
+ * Description:
+ *   SIOCCANRECOVERY: leave bus off state.  With
+ *   CONFIG_GD32H7_CAN_BUSOFF_MANUAL, clearing ABORDIS lets the controller
+ *   recover after the 128 x 11 recessive bits of the CAN standard (at once
+ *   if they have already been seen); setting it again keeps the manual
+ *   recovery for the next bus off (user manual, Bus off recovery).
+ *   Otherwise the controller recovers by itself.
+ *
+ * Returned Value:
+ *   OK
+ *
+ ****************************************************************************/
+
+static int gd32_recovery(struct gd32_driver_s *priv)
+{
+  uint32_t err1 = gd32_sample_errors(priv);
+
+  if ((err1 & CAN_ERR1_ERRSI_MASK) < CAN_ERR1_ERRSI_BUSOFF)
+    {
+      return OK;
+    }
+
+#ifdef CONFIG_GD32H7_CAN_BUSOFF_MANUAL
+  modifyreg32(GD32H7_CAN_CTL1(priv->base), CAN_CTL1_ABORDIS, 0);
+  modifyreg32(GD32H7_CAN_CTL1(priv->base), 0, CAN_CTL1_ABORDIS);
+#endif
+
+  return OK;
+}
+
+#endif /* CONFIG_NETDEV_CAN_IOCTL */
 
 /****************************************************************************
  * Function: gd32_ioctl
@@ -2018,6 +2683,28 @@ static int gd32_ioctl(struct net_driver_s *dev, int cmd,
 
           ret = gd32_settimings(priv, &arbi, &data, 10);
         }
+        break;
+
+      case SIOCACANSTDFILTER: /* Add a hardware filter */
+      case SIOCACANEXTFILTER:
+        ret = gd32_filter_add(priv, cmd == SIOCACANEXTFILTER,
+                              (const struct can_ioctl_filter_s *)
+                              ((uintptr_t)arg));
+        break;
+
+      case SIOCDCANSTDFILTER: /* Remove a hardware filter */
+      case SIOCDCANEXTFILTER:
+        ret = gd32_filter_del(priv, cmd == SIOCDCANEXTFILTER,
+                              (const struct can_ioctl_filter_s *)
+                              ((uintptr_t)arg));
+        break;
+
+      case SIOCCANOFLUSH: /* Abort the pending Tx frames */
+        ret = gd32_txflush(priv);
+        break;
+
+      case SIOCCANRECOVERY: /* Leave bus off */
+        ret = gd32_recovery(priv);
         break;
 
       case SIOCGCANERRORS: /* Get error counters and state */
@@ -2097,6 +2784,25 @@ static int gd32_reset(struct gd32_driver_s *priv)
       return -ETIMEDOUT;
     }
 
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  /* Before DMAEN is cleared the Rx FIFO has to be cleared, in Inactive
+   * mode, which also cancels the DMA request (user manual, DMA mode).
+   */
+
+  if ((getreg32(GD32H7_CAN_CTL0(base)) & CAN_CTL0_RFEN) != 0)
+    {
+      gd32_freeze(priv, true);
+      putreg32(CAN_STAT_MS(0), GD32H7_CAN_STAT(base));
+    }
+
+  if (priv->rxdma != NULL)
+    {
+      gd32_dma_stop(priv->rxdma);
+    }
+
+  priv->rxarmed = false;
+#endif
+
   /* Software reset.  It sets INAMOD and HALT again (CAN_CTL0 reset value
    * 0x5900000f), so the controller ends in Inactive mode.
    */
@@ -2138,10 +2844,11 @@ static int gd32_reset(struct gd32_driver_s *priv)
   putreg32(0, GD32H7_CAN_RMPUBF(base));
   putreg32(0, GD32H7_CAN_RFIFOPUBF(base));
 
-  /* CAN_CTL0: mailboxes only (no Rx FIFO, no Pretended Networking), Rx
-   * private filters and mailbox queue, transmission abort, error warning
-   * flags, and the memory used by the mailboxes.  Self reception is off
-   * except in loopback mode, where it is how the frames come back.
+  /* CAN_CTL0: mailboxes, or the Rx FIFO (format A filter table) read by
+   * DMA, no Pretended Networking, Rx private filters and mailbox queue,
+   * transmission abort, error warning flags, and the memory used by the
+   * mailboxes.  Self reception is off except in loopback mode, where it is
+   * how the frames come back.
    */
 
   regval  = getreg32(GD32H7_CAN_CTL0(base));
@@ -2150,15 +2857,19 @@ static int gd32_reset(struct gd32_driver_s *priv)
               CAN_CTL0_SRDIS | CAN_CTL0_FS_MASK | CAN_CTL0_MSZ_MASK);
   regval |= CAN_CTL0_WERREN | CAN_CTL0_RPFQEN | CAN_CTL0_MST |
             CAN_CTL0_MSZ(MB_UNITS);
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  regval |= CAN_CTL0_RFEN | CAN_CTL0_DMAEN;
+#endif
 #ifndef CONFIG_GD32H7_CAN_LOOPBACK
   regval |= CAN_CTL0_SRDIS;
 #endif
   putreg32(regval, GD32H7_CAN_CTL0(base));
 
   /* CAN_CTL2 (not reset by SWRST): remote request frames stored like data
-   * frames, IDE and RTR filtered by the (all "don't care") filters, Rx
-   * mailboxes only, timer counting bits, edge filtering on, no error
-   * interrupts.  ASD keeps its reset value.
+   * frames, IDE and RTR filtered by the filter data, 8 Rx FIFO filter
+   * elements (RFFN = 0) and the Rx FIFO matched first, timer counting
+   * bits, edge filtering on, no error interrupts.  ASD keeps its reset
+   * value.
    */
 
   regval  = getreg32(GD32H7_CAN_CTL2(base));
@@ -2211,14 +2922,20 @@ static int gd32_initialize(struct gd32_driver_s *priv)
       return ret;
     }
 
-  /* CAN_CTL1: highest priority mailbox first, one sample per bit,
-   * automatic bus off recovery, and the loopback and silent mode if
-   * selected.
+  /* CAN_CTL1: highest priority mailbox first (or lowest numbered mailbox
+   * first, that is in write order), one sample per bit, automatic or
+   * manual bus off recovery, and the loopback and silent mode if selected.
    */
 
   regval  = getreg32(GD32H7_CAN_CTL1(base));
   regval &= ~(CAN_CTL1_MMOD | CAN_CTL1_MTO | CAN_CTL1_TSYNC |
               CAN_CTL1_ABORDIS | CAN_CTL1_BSPMOD | CAN_CTL1_LSCMOD);
+#ifdef CONFIG_GD32H7_CAN_TX_INORDER
+  regval |= CAN_CTL1_MTO;
+#endif
+#ifdef CONFIG_GD32H7_CAN_BUSOFF_MANUAL
+  regval |= CAN_CTL1_ABORDIS;
+#endif
 #ifdef CONFIG_GD32H7_CAN_LOOPBACK
   regval |= CAN_CTL1_LSCMOD;
 #endif
@@ -2268,20 +2985,15 @@ static int gd32_initialize(struct gd32_driver_s *priv)
   putreg32(0, GD32H7_CAN_FDCTL(base));
 #endif
 
-  /* Rx mailboxes: EMPTY, matching any identifier (the private filters
-   * are all "don't care").
+  /* Rx mailboxes (EMPTY) or Rx FIFO filter table, matching any identifier
+   * or the hardware filters.
    */
 
-  for (i = 0; i < RXMBCOUNT; i++)
-    {
-      mb = gd32_mb_addr(priv, i);
-      putreg32(0, mb + 4);
-      putreg32(CAN_MDES0_CODE(CAN_MB_RX_EMPTY) | CAN_MDES0_IDE, mb);
-    }
+  gd32_setfilters(priv);
 
   /* Tx mailboxes: INACTIVE */
 
-  for (i = RXMBCOUNT; i < TOTALMBCOUNT; i++)
+  for (i = TXMBFIRST; i < TOTALMBCOUNT; i++)
     {
       mb = gd32_mb_addr(priv, i);
       putreg32(0, mb + 4);
@@ -2294,10 +3006,36 @@ static int gd32_initialize(struct gd32_driver_s *priv)
   getreg32(GD32H7_CAN_ERR1(base));
   putreg32(ERR1_W1CFLAGS, GD32H7_CAN_ERR1(base));
 
-  /* Interrupts: the Rx mailboxes now, each Tx mailbox when it is loaded */
+  /* Interrupts: the Rx mailboxes now, each Tx mailbox when it is loaded.
+   * With the Rx FIFO, writing MS0 in Inactive mode also clears the FIFO.
+   */
 
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  putreg32(IFLAG_TX | CAN_STAT_MS(0), GD32H7_CAN_STAT(base));
+#else
   putreg32(IFLAG_ALL, GD32H7_CAN_STAT(base));
+#endif
   putreg32(IFLAG_RX, GD32H7_CAN_INTEN(base));
+
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  /* The DMA waits for the first frame (MS5 = Rx FIFO not empty) */
+
+  /* The CPU never writes the ring: drop any cache line of it (dirty from
+   * the clearing of .bss) before the DMA writes there.
+   */
+
+  up_invalidate_dcache((uintptr_t)priv->rxring,
+                       (uintptr_t)priv->rxring + sizeof(priv->rxring));
+
+  priv->rxhead = 0;
+  priv->rxtail = 0;
+  gd32_rxdma_arm(priv);
+  if (!priv->rxarmed)
+    {
+      nerr("ERROR: Rx DMA setup failed\n");
+      return -EIO;
+    }
+#endif
 
 #ifdef CONFIG_NET_CAN_ERRORS
   modifyreg32(GD32H7_CAN_CTL1(base), 0, CTL1_STATEINT | CTL1_ERRINT);
@@ -2418,6 +3156,17 @@ int gd32_caninitialize(int intf)
     {
       return ret;
     }
+
+#ifdef CONFIG_GD32H7_CAN_RXFIFO_DMA
+  /* A DMA channel for the Rx FIFO, kept for good */
+
+  priv->rxdma = gd32_dma_channel_alloc(config->dmareq);
+  if (priv->rxdma == NULL)
+    {
+      nerr("ERROR: No DMA channel for CAN%d\n", intf);
+      return -EBUSY;
+    }
+#endif
 
   /* Attach the interrupts; they are enabled by gd32_ifup() */
 

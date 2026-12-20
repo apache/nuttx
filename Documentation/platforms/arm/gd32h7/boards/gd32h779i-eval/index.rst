@@ -92,6 +92,8 @@ CAN0         PH13 (TX), PH14 (RX), AF9    On JP13, shared with the SDRAM and
                                           the camera
 CAN1         PB4 (TX, AF4), PB5 (RX, AF9) On JP12, shared with the LCD
 CAN2         PF7 (TX), PF6 (RX), AF2      On JP14, shared with the SDRAM
+ADC1         PA5 (IN19)                   On JP8-11, shared with DAC0 OUT1
+                                          and the LCD
 ADC2         PC2_C (IN0), PC3_C (IN1)     Dedicated analog pads. IN0 is the
                                           wiper of VR1 (TP2), IN1 is on
                                           JP7-34
@@ -245,8 +247,11 @@ Each configuration is selected with::
 analog
 ------
 
-The ``nsh`` configuration plus ADC2 as ``/dev/adc0`` and DAC0 as
-``/dev/dac0``, with the ``adc`` and ``dac`` examples.
+The ``nsh`` configuration plus ADC2 as ``/dev/adc0``, ADC1 as ``/dev/adc1``,
+DAC0 as ``/dev/dac0``,
+the temperature sensor of the chip (LPDTS) as ``/dev/uorb/sensor_temp0`` and
+the comparator CMP0 as ``/dev/comp0``, with the ``adc``, ``dac``,
+``sensortest`` and ``comp`` examples.
 
 Each conversion of ADC2 reads two channels: channel 0 is PC2_C, the wiper of
 the trimmer VR1, and channel 1 is PC3_C, on the extension header JP7 (pin 34,
@@ -254,6 +259,11 @@ with GND on pin 36). The channel 0 of DAC0 is OUT0 on PA4, on the extension
 header JP8 (pin 10, with GND on pin 8), and the channel 1 is OUT1 on PA5, on
 JP71 (pin 2, with GND on pin 1). The reference of both is VREF, which JP76
 connects to VDDA (3.3 V).
+
+Each conversion of ADC1 reads three channels: channel 19 is PA5, on JP8
+(pin 11), which is also the output OUT1 of DAC0, then the internal channels
+VREFINT (17) and VBAT / 4 (16). The DAC output can thus be read back without
+a wire.
 
 ======== ======================== ==========================================
 Jumper   Position                 Function
@@ -264,13 +274,25 @@ JP76     Closed                   VREF to VDDA
 
 ``adc`` starts the conversions by software, and ``dac`` turns the output off
 when it closes the device, so the last argument keeps the value on the pin for
-1.5 s::
+1.5 s, or 3 s below, while ADC1 reads it::
 
     nsh> adc -n 4
     nsh> dac -c 1 put 2048 1500
+    nsh> dac -c 1 put 2048 3000 &
+    nsh> adc -p /dev/adc1 -n 4
+
+The temperature of the die needs no jumper::
+
+    nsh> sensortest -n 10 temp0
 
 On the board V1.1 the wiper of VR1 goes from 0.65 V to 2.2 V, not from 0 V to
 VREF.
+
+CMP0 compares PB2, on the extension header JP8 (pin 18), with half of VREFINT,
+about 0.6 V, with the low hysteresis. To drive it with DAC0 OUT1, connect JP8
+pin 11 (PA5) to JP8 pin 18; JP8 pin 11 is PA5 itself, whatever the position
+of JP35. Its output goes to 1 when PB2 rises above about 0.6 V, and back to 0
+about 10 mV lower.
 
 audio
 -----
@@ -364,7 +386,7 @@ cdcncm
 ------
 
 A CDC/NCM USB device (USB Ethernet) on CN2, with the NuttShell over Telnet.
-Connect CN2 to the PC: the board enumerates as 0525:a4a1 at full speed, the PC
+Connect CN2 to the PC: the board enumerates as 0525:a4a1 at high speed, the PC
 uses its CDC/NCM driver (``cdc_ncm`` on Linux) and the board is ``eth0`` with
 the address 192.168.7.2. Give the interface of the PC an address in the same
 subnet and open a session::
@@ -384,14 +406,17 @@ To use CN3 instead, disable ``CONFIG_GD32H7_USBHS0``, enable
 crypto
 ------
 
-The ``nsh`` configuration plus the CAU and the HAU through ``/dev/crypto``,
-and the crypto tests. It does not register ``/dev/rtc0``, and it needs the
-common jumpers only::
+The ``nsh`` configuration plus the CAU, the HAU and the PKCAU through
+``/dev/crypto``, and the crypto tests. It does not register ``/dev/rtc0``, and
+it needs the common jumpers only::
 
     nsh> aescbc
     nsh> aesctr
     nsh> hash
     nsh> hmac
+    nsh> rsa
+    nsh> ecdsa -s SECP256R1
+    nsh> ecdh
 
 The HAU has no SHA-384 and SHA-512, so ``hmac`` reports a failure in them.
 
@@ -691,12 +716,14 @@ nsh
 
 NuttShell on the console, with the LEDs, the keys, the RTC with two alarms
 (``/dev/rtc0``), the watchdogs (``/dev/watchdog0`` is the free watchdog and
-``/dev/watchdog1`` the window watchdog) and ``/dev/random``. It needs the
+``/dev/watchdog1`` the window watchdog), ``/dev/random``, the TMU as
+``/dev/cordic0`` and the FFT accelerator as ``/dev/fft0``. It needs the
 common jumpers, and the ones of the LEDs and the keys to use them::
 
     nsh> leds
     nsh> buttons
     nsh> alarm 3
+    nsh> cordic
 
 ostest
 ------
@@ -863,7 +890,7 @@ usbnsh
 ------
 
 The ``nsh`` configuration with the console on a CDC/ACM USB device instead of
-USART0. Connect CN2 to the PC: the board enumerates as 0525:a4a7 at full speed
+USART0. Connect CN2 to the PC: the board enumerates as 0525:a4a7 at high speed
 and the console is a ``/dev/ttyACMx`` port on Linux. Press Enter a few times
 to get the prompt. It needs no jumper other than JP2, and the ones of the LEDs
 and the keys to use them.
@@ -927,6 +954,13 @@ Validated on a board V1.1:
   PC, and 250 changes between the video and a picture without losses;
 - ADC2 against an oscilloscope: PC3_C from 0.15 V to 3.24 V within 14 mV, and
   the wiper of VR1 at both ends within 10 mV;
+- ADC1 on PA5 against DAC0 OUT1, from code 0 to 4095: a gain of 1.0005 and a
+  deviation from a straight line below 0.3 LSB from code 256 to 3840, with
+  the software trigger, the timer and DMA, and an oversampling of 16, 100 and
+  256 conversions; the same through the internal channel 20 of ADC1 with
+  ``CONFIG_GD32H7_DAC_PERIPH``;
+- the analog watchdog of ADC1 and ADC2: an event for a value out of the
+  window and none inside, at 12 and 10 bits and with oversampling;
 - DAC0 against an oscilloscope: both outputs from code 0 to 4095, with steps
   of 0.809 mV per code and a deviation from a straight line below 2.1 mV on
   OUT0;

@@ -44,6 +44,7 @@
 #include "hardware/gd32h7_hau.h"
 #include "hardware/gd32h7_rcu.h"
 #include "gd32h7_cau.h"
+#include "gd32h7_pkcau.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -990,9 +991,9 @@ static int gd32_process(FAR struct cryptop *crp)
  * Name: hwcr_init
  *
  * Description:
- *   Register the CAU and HAU algorithms with the crypto framework.  Called
- *   by crypto_backends_init() when CONFIG_CRYPTO_CRYPTODEV_HARDWARE is
- *   enabled.
+ *   Register the CAU and HAU algorithms, and the PKCAU key operations,
+ *   with the crypto framework.  Called by crypto_backends_init() when
+ *   CONFIG_CRYPTO_CRYPTODEV_HARDWARE is enabled.
  *
  ****************************************************************************/
 
@@ -1026,4 +1027,10 @@ void hwcr_init(void)
 
   crypto_register(hwcr_id, algs, gd32_newsession, gd32_freesession,
                   gd32_process);
+
+#ifdef CONFIG_GD32H7_PKCAU
+  /* The PKCAU is a driver of its own, for the key operations */
+
+  DEBUGVERIFY(gd32_pkcau_register());
+#endif
 }

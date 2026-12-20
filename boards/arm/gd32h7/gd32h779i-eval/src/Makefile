@@ -99,7 +99,7 @@ CSRCS += gd32_usbhost.c
 endif
 endif
 
-ifeq ($(CONFIG_GD32H7_ADC2),y)
+ifeq ($(CONFIG_GD32H7_ADC),y)
 CSRCS += gd32_adc.c
 endif
 

@@ -84,7 +84,7 @@ if(CONFIG_GD32H7_USBHS AND CONFIG_USBHOST)
   list(APPEND SRCS gd32_usbhost.c)
 endif()
 
-if(CONFIG_GD32H7_ADC2)
+if(CONFIG_GD32H7_ADC)
   list(APPEND SRCS gd32_adc.c)
 endif()
 

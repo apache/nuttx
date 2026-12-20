@@ -37,6 +37,7 @@
 #include "arm_internal.h"
 #include "chip.h"
 #include "gd32h7_dma.h"
+#include "gd32h7_mdma.h"
 #include "hardware/gd32h7_rcu.h"
 
 #ifdef CONFIG_GD32H7_DMA
@@ -210,8 +211,9 @@ static int gd32_dma_interrupt(int irq, void *context, void *arg)
  * Name: arm_dma_initialize
  *
  * Description:
- *   Enable DMA0, DMA1 and the DMAMUX and attach the channel interrupts.
- *   Called early by arm_initialize().
+ *   Enable DMA0, DMA1 and the DMAMUX and attach the channel interrupts,
+ *   and initialize the MDMA when it is selected.  Called early by
+ *   arm_initialize().
  *
  ****************************************************************************/
 
@@ -233,6 +235,10 @@ void weak_function arm_dma_initialize(void)
       irq_attach(dmach->irq, gd32_dma_interrupt, dmach);
       up_enable_irq(dmach->irq);
     }
+
+#ifdef CONFIG_GD32H7_MDMA
+  gd32_mdma_initialize();
+#endif
 }
 
 /****************************************************************************
@@ -418,6 +424,20 @@ bool gd32_dma_capable(uintptr_t addr, size_t size)
 
   return !(addr < GD32_ITCM_END ||
            (end > GD32H7_DTCM_BASE && addr < GD32_DTCM_END));
+}
+
+/****************************************************************************
+ * Name: gd32_dma_narrow_read_ok
+ ****************************************************************************/
+
+bool gd32_dma_narrow_read_ok(uintptr_t addr, size_t size)
+{
+  uintptr_t end = addr + size;
+
+  /* The two SDRAM devices of the EXMC span 0xc0000000 to 0xdfffffff */
+
+  return !(end > GD32H7_SDRAM0_BASE &&
+           addr < GD32H7_SDRAM1_BASE + 0x10000000);
 }
 
 #endif /* CONFIG_GD32H7_DMA */

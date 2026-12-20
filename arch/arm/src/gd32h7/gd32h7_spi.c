@@ -837,7 +837,8 @@ static int gd32_spi_transfer(struct gd32_spidev_s *priv,
  *
  * Description:
  *   Check if the DMA can move an exchange: long enough, buffers reachable
- *   by the DMA and a caller that can sleep.
+ *   by the DMA, no transmit buffer of 8-bit words in the SDRAM (see
+ *   gd32_dma_narrow_read_ok()) and a caller that can sleep.
  *
  ****************************************************************************/
 
@@ -855,6 +856,8 @@ static bool gd32_spi_dma_usable(struct gd32_spidev_s *priv,
 
   if ((txbuffer != NULL &&
        !gd32_dma_capable((uintptr_t)txbuffer, nbytes)) ||
+      (txbuffer != NULL && priv->nbits <= 8 &&
+       !gd32_dma_narrow_read_ok((uintptr_t)txbuffer, nbytes)) ||
       (rxbuffer != NULL &&
        !gd32_dma_capable((uintptr_t)rxbuffer, nbytes)))
     {

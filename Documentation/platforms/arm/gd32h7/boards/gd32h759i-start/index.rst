@@ -82,6 +82,15 @@ the DAC can also be paced by TIMER5 or TIMER6 through TRIGSEL
 DMA (``CONFIG_GD32H7_ADC_DMA``, ``CONFIG_GD32H7_DAC_DMA``); this
 configuration does not enable them.
 
+The board registers the analog comparators as ``/dev/comp0`` and
+``/dev/comp1`` when ``CONFIG_GD32H7_CMP0`` or ``CONFIG_GD32H7_CMP1`` is
+enabled; the inputs, the hysteresis and the edges that wake up ``poll()``
+come from the ``CONFIG_GD32H7_CMP0_*`` options. The non-inverting input
+PB0 of CMP0 (``CONFIG_GD32H7_CMP0_INP=0``) is JP6 D6, so a wire from D2
+(DAC0 OUT0) to D6 lets DAC0 drive the comparator. Without hysteresis the
+output toggles many times while the input stays at the threshold; use
+``CONFIG_GD32H7_CMP0_HYST`` when the edges are counted.
+
 audio
 -----
 
@@ -116,7 +125,7 @@ cdcncm
 
 NuttShell on the USART0 console with a CDC/NCM USB device (USB Ethernet)
 on the USBHS0 mini-AB connector (CN3). Connect CN3 to the PC with a mini-B
-cable: the board enumerates as 0525:a4a1 at full speed, the PC side uses
+cable: the board enumerates as 0525:a4a1, the PC side uses
 its CDC/NCM driver (``cdc_ncm`` on Linux) and the board side is ``eth0``
 with the address 192.168.7.2. Give the PC interface an address in the same
 subnet and test::
@@ -602,11 +611,14 @@ show them::
 
     nsh> candump -e can0,#1FFFFFFF &
 
-A frame that is not sent by its deadline (``CONFIG_NET_CAN_RAW_TX_DEADLINE``,
-500 us by default in this configuration) is aborted and its mailbox is
+A frame that is not sent in 100 ms
+(``CONFIG_NET_CAN_RAW_DEFAULT_TX_DEADLINE``) is aborted and its mailbox is
 freed, so a bus without any other node does not block the transmission.
-The deadline is checked on the system tick, so the abort comes one or two
-ticks after it.
+The driver reads the time with the resolution of the system tick (10 ms),
+so the abort comes up to two ticks after the deadline. Keep the deadline
+longer than the time the frames wait in the TX mailboxes: with 500 us, less
+than one 8-byte frame at 125 kbit/s, a frame still waiting when a tick
+passes is aborted, and a stream of 20000 frames lost 14 of them.
 
 usbhost
 -------
@@ -631,7 +643,8 @@ usbnet
 NuttShell with the USB host and the CDC/ECM class, for USB Ethernet
 adapters that implement CDC/ECM. Composite devices are supported, and the
 Realtek RTL8153 adapters are switched to their second USB configuration,
-which is the CDC/ECM one (``board_usbhost_select_configuration()``). The
+which is the CDC/ECM one, and the ASIX AX88179A adapters to their third one
+(``board_usbhost_select_configuration()``). The
 interface appears as ``eth0`` when the adapter is plugged in; the network
 initialization runs in its own thread, so the boot does not wait for it.
 Ask for an address and test with::
@@ -643,8 +656,8 @@ usbnsh
 ------
 
 NuttShell on a CDC/ACM USB device on CN3 instead of USART0. Connect CN3 to
-the PC with a mini-B cable: the board enumerates as 0525:a4a7 at full
-speed and the console is a ``/dev/ttyACMx`` port on Linux. Press Enter a
+the PC with a mini-B cable: the board enumerates as 0525:a4a7 at high
+speed (480 Mbit/s) and the console is a ``/dev/ttyACMx`` port on Linux. Press Enter a
 few times to get the prompt.
 
 zmodem
@@ -682,8 +695,13 @@ The port runs on the board. Validated on hardware:
 - the free and the window watchdogs (both reset the chip), the TRNG, the
   CRC unit and the RTC;
 - the CAU and the HAU (``crypto`` configuration);
-- the USB host with a flash drive (``usbhost``, ``zmodem``) and the USB
-  device as CDC/ACM (``usbnsh``) and CDC/NCM (``cdcncm``);
+- the USB host with a flash drive (``usbhost``, ``zmodem``), the USB
+  device as CDC/ACM at full and high speed, with and without
+  ``CONFIG_GD32H7_USBDEV_DMA`` (``usbnsh``), and as CDC/NCM at full and
+  high speed, with TCP in both directions (``cdcncm``);
+- CMP0 against VREFINT and VREFINT / 2, with DAC0 OUT0 wired to PB0: the
+  same thresholds in each sweep and one ``poll()`` wake-up per edge with
+  the low hysteresis;
 - the OSPI0 with a GD25Q128E: LittleFS (``littlefs``) and the
   memory-mapped mode (``ospimmap``);
 - the ADC and the DAC (``analog``), with TIMER5/6 triggers through TRIGSEL
@@ -737,4 +755,4 @@ resets but not when the board is powered off. The ADC, the DAC, the I2C,
 the SPI, the SDIO, the I2S and the USART (``rs485``) use DMA; the USB,
 the OSPI and the CAN do not. SPI0 to SPI2, SPI4 and SPI5, and I2S0 to
 I2S2, are built but not tested on hardware. The internal flash and the
-high-speed USB mode are not supported yet.
+high-speed mode of the USB host are not supported yet.

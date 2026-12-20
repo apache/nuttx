@@ -71,6 +71,10 @@
 #  include "gd32h7_rtc.h"
 #endif
 
+#ifdef CONFIG_GD32H7_LPDTS
+#  include "gd32h7_lpdts.h"
+#endif
+
 #ifdef CONFIG_GD32H7_FWDGT
 #  include "gd32h7_fwdgt.h"
 #endif
@@ -81,6 +85,23 @@
 
 #ifdef CONFIG_GD32H7_CAN
 #  include "gd32h7_can.h"
+#endif
+
+#ifdef CONFIG_GD32H7_TMU
+#  include "gd32h7_tmu.h"
+#endif
+
+#ifdef CONFIG_GD32H7_FFT
+#  include "gd32h7_fft.h"
+#endif
+
+#ifdef CONFIG_GD32H7_PKCAU_MPI
+#  include "gd32h7_pkcau.h"
+#endif
+
+#ifdef CONFIG_GD32H7_CMP
+#  include <nuttx/analog/comp.h>
+#  include "gd32h7_cmp.h"
 #endif
 
 #include "gd32h779i-eval.h"
@@ -235,8 +256,10 @@ int gd32_bringup(void)
     }
 #endif
 
-#ifdef CONFIG_GD32H7_ADC2
-  /* ADC2 on the trimmer and the extension header: /dev/adc0 */
+#if defined(CONFIG_GD32H7_ADC1) || defined(CONFIG_GD32H7_ADC2)
+  /* ADC2 on the trimmer and the extension header: /dev/adc0.  ADC1 on
+   * PA5 and two internal channels: /dev/adc1.
+   */
 
   ret = gd32_adc_setup();
   if (ret < 0)
@@ -347,6 +370,16 @@ int gd32_bringup(void)
     }
 #endif
 
+#ifdef CONFIG_GD32H7_LPDTS
+  /* Temperature of the die: /dev/uorb/sensor_temp0 */
+
+  ret = gd32_lpdts_register(0);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the LPDTS: %d\n", ret);
+    }
+#endif
+
 #ifdef CONFIG_GD32H7_SPI5
   /* GD25Q16 flash on SPI5: /dev/spiflash and /flash */
 
@@ -408,6 +441,57 @@ int gd32_bringup(void)
   /* Window watchdog (PCLK3) as /dev/watchdog1 */
 
   gd32_wwdgt_initialize("/dev/watchdog1");
+#endif
+
+#ifdef CONFIG_GD32H7_TMU
+  /* CORDIC co-processor as /dev/cordic0 */
+
+  ret = gd32_tmu_register("/dev/cordic0");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the TMU: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_FFT
+  /* FFT accelerator as /dev/fft0 */
+
+  ret = gd32_fft_register("/dev/fft0");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the FFT: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_PKCAU_MPI
+  /* PKCAU as the multiple precision integer driver /dev/mpi0 */
+
+  ret = gd32_pkcau_mpi_register("/dev/mpi0");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the MPI driver: %d\n",
+             ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CMP0
+  /* Analog comparator CMP0 as /dev/comp0 */
+
+  ret = comp_register("/dev/comp0", gd32_cmp_initialize(0));
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register CMP0: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CMP1
+  /* Analog comparator CMP1 as /dev/comp1 */
+
+  ret = comp_register("/dev/comp1", gd32_cmp_initialize(1));
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register CMP1: %d\n", ret);
+    }
 #endif
 
   UNUSED(ret);

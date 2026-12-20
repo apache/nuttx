@@ -577,6 +577,7 @@ int crypto_kinvoke(FAR struct cryptkop *krp)
 {
   extern int cryptodevallowsoft;
   uint32_t hid;
+  int turn;
   int error;
 
   /* Sanity checks. */
@@ -587,41 +588,67 @@ int crypto_kinvoke(FAR struct cryptkop *krp)
     }
 
   nxmutex_lock(&g_crypto_lock);
-  for (hid = 0; hid < crypto_drivers_num; hid++)
+
+  /* As in crypto_newsession(): local hardware first, then the remote
+   * drivers, then software.  A request by key id keeps the order of
+   * registration, since the key is held by the driver that stored it.
+   */
+
+  for (turn = 0; turn < 3; turn++)
     {
-      if (krp->krp_cap != 0 &&
-          (crypto_drivers[hid].cc_flags & krp->krp_cap) != krp->krp_cap)
+      for (hid = 0; hid < crypto_drivers_num; hid++)
         {
-          continue;
-        }
+          uint32_t flags = crypto_drivers[hid].cc_flags;
+          int want;
 
-      if ((crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE) &&
-          cryptodevallowsoft == 0)
-        {
-          continue;
-        }
+          if (krp->krp_cap != 0 && (flags & krp->krp_cap) != krp->krp_cap)
+            {
+              continue;
+            }
 
-      if (crypto_drivers[hid].cc_kprocess == NULL)
-        {
-          continue;
-        }
+          if ((flags & CRYPTOCAP_F_SOFTWARE) && cryptodevallowsoft == 0)
+            {
+              continue;
+            }
 
-      if ((crypto_drivers[hid].cc_kalg[krp->krp_op] &
-          CRYPTO_ALG_FLAG_SUPPORTED) == 0)
-        {
-          continue;
-        }
+          if (krp->krp_flags & CRD_F_KEYID)
+            {
+              want = 0;
+            }
+          else if (flags & CRYPTOCAP_F_SOFTWARE)
+            {
+              want = 2;
+            }
+          else if (flags & CRYPTOCAP_F_REMOTE)
+            {
+              want = 1;
+            }
+          else
+            {
+              want = 0;
+            }
 
-      break;
+          if (turn != want)
+            {
+              continue;
+            }
+
+          if (crypto_drivers[hid].cc_kprocess == NULL ||
+              (crypto_drivers[hid].cc_kalg[krp->krp_op] &
+               CRYPTO_ALG_FLAG_SUPPORTED) == 0)
+            {
+              continue;
+            }
+
+          goto found;
+        }
     }
 
-  if (hid == crypto_drivers_num)
-    {
-      krp->krp_status = -ENODEV;
-      nxmutex_unlock(&g_crypto_lock);
-      return 0;
-    }
+  krp->krp_status = -ENODEV;
+  nxmutex_unlock(&g_crypto_lock);
+  return 0;
 
+found:
   krp->krp_hid = hid;
 
   crypto_drivers[hid].cc_koperations++;

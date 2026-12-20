@@ -87,6 +87,10 @@
 #  error "The LCD uses the pin of DAC0 OUT1 (PA5)"
 #endif
 
+#if defined(CONFIG_GD32H7_ADC1) && defined(CONFIG_GD32H7_TLI)
+#  error "The LCD uses the pin of ADC1 IN19 (PA5)"
+#endif
+
 /* LEDs: LED1 on PE2 and LED2 on PH7, active high (schematic V1.0, page
  * 18).  PH7 is also the I2C2 SCL line: JP19 selects the LED (1-2) or the
  * I2C bus (2-3).
@@ -284,11 +288,12 @@ int gd32_usbhost_setup(void);
  *
  * Description:
  *   Register /dev/adc0: ADC2 converting IN0 (PC2_C, trimmer VR1) and IN1
- *   (PC3_C, extension header JP7).
+ *   (PC3_C, extension header JP7), and /dev/adc1: ADC1 converting IN19
+ *   (PA5, extension header JP8), VREFINT and VBAT / 4.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_GD32H7_ADC2
+#if defined(CONFIG_GD32H7_ADC1) || defined(CONFIG_GD32H7_ADC2)
 int gd32_adc_setup(void);
 #endif
 

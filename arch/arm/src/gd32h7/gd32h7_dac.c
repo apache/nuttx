@@ -62,7 +62,11 @@
 /* Output mode: pin only, with or without the output buffer */
 
 #ifdef CONFIG_GD32H7_DAC_OUTPUT_BUFFER
-#  define GD32_DAC_MODE  DAC_MODE_NORMAL_PIN_BUFFON
+#  ifdef CONFIG_GD32H7_DAC_PERIPH
+#    define GD32_DAC_MODE  DAC_MODE_NORMAL_PIN_PERIPH
+#  else
+#    define GD32_DAC_MODE  DAC_MODE_NORMAL_PIN_BUFFON
+#  endif
 #else
 #  define GD32_DAC_MODE  DAC_MODE_NORMAL_PIN_BUFFOFF
 #endif

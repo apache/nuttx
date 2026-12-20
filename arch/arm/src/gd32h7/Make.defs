@@ -65,6 +65,18 @@ ifeq ($(CONFIG_GD32H7_RNG),y)
 CHIP_CSRCS += gd32h7_rng.c
 endif
 
+ifeq ($(CONFIG_GD32H7_TMU),y)
+CHIP_CSRCS += gd32h7_tmu.c
+endif
+
+ifeq ($(CONFIG_GD32H7_FFT),y)
+CHIP_CSRCS += gd32h7_fft.c
+endif
+
+ifeq ($(CONFIG_GD32H7_LPDTS),y)
+CHIP_CSRCS += gd32h7_lpdts.c
+endif
+
 ifeq ($(CONFIG_GD32H7_CRC),y)
 CHIP_CSRCS += gd32h7_crc.c
 endif
@@ -83,6 +95,10 @@ endif
 
 ifeq ($(CONFIG_GD32H7_DMA),y)
 CHIP_CSRCS += gd32h7_dma.c
+endif
+
+ifeq ($(CONFIG_GD32H7_MDMA),y)
+CHIP_CSRCS += gd32h7_mdma.c
 endif
 
 ifeq ($(CONFIG_GD32H7_ADC),y)
@@ -154,4 +170,16 @@ endif
 
 ifeq ($(CONFIG_CRYPTO_CRYPTODEV_HARDWARE),y)
 CHIP_CSRCS += gd32h7_crypto.c
+endif
+
+ifeq ($(CONFIG_GD32H7_PKCAU),y)
+CHIP_CSRCS += gd32h7_pkcau.c
+endif
+
+ifeq ($(CONFIG_GD32H7_PKCAU_MPI),y)
+CHIP_CSRCS += gd32h7_pkcau_mpi.c
+endif
+
+ifeq ($(CONFIG_GD32H7_CMP),y)
+CHIP_CSRCS += gd32h7_cmp.c
 endif
