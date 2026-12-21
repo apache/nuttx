@@ -26,7 +26,7 @@ Features
 * mikroBUS socket, Qwiic connector and 20 breakout pads
 * Powered from the USB Type-C connector
 
-NuttX does not support the radio, the mikroBUS socket (SPI, I2C, UART) or
+NuttX does not support the radio, the I2C pins of the mikroBUS socket or
 the Qwiic connector (I2C) yet.
 
 Buttons and LEDs
@@ -74,7 +74,53 @@ PA8      VCOM_RTS    Not used
 PA9      VCOM_CTS    Not used
 PB2      BTN0
 PB3      BTN1
+PC0      SPI_CS      mikroBUS CS (J201 pin 3), GPIO
+PC1      SPI_SCK     mikroBUS SCK (J201 pin 4), EUSART1
+PC2      SPI_MISO    mikroBUS MISO (J201 pin 5), EUSART1
+PC3      SPI_MOSI    mikroBUS MOSI (J201 pin 6), EUSART1
+PD4      UART_TX     mikroBUS TX (J202 pin 4), EUSART1
+PD5      UART_RX     mikroBUS RX (J202 pin 3), EUSART1
 =======  ==========  ==================================
+
+SPI Bus
+=======
+
+EUSART1 drives the SPI pins of the mikroBUS socket: SCK on PC1, MISO on PC2
+and MOSI on PC3 (also breakout pads 7, 6 and 5). The chip select on PC0
+(breakout pad 8) is a GPIO, driven by ``efr32_spi1_select()`` for the
+device with index 0. EUSART1 is enabled as an SPI master with
+``CONFIG_EFR32_EUSART1`` and ``CONFIG_EFR32_EUSART1_ISSPI`` and registered
+as ``/dev/spi1`` with ``CONFIG_SPI_DRIVER``.
+
+There is no SPI device on the EFR32 side of the board: the serial flash
+shown in the kit user guide is connected to the on-board debugger. MISO has
+the internal pull-up, so it reads all ones with nothing connected.
+
+EUSART1 runs from EM01GRPCCLK (78 MHz), so the SCK frequency is 78 MHz
+divided by 4 to 256: 19.5 MHz at most and 304.7 kHz at least. Transfers use
+programmed I/O. ``CONFIG_EFR32_EUSART_SPI_LOOPBACK`` connects the receiver
+to MOSI inside the EUSART, so every exchange returns the data it sent; it
+is meant for testing the driver with nothing connected.
+
+mikroBUS UART
+=============
+
+EUSART1 can instead drive the UART pins of the mikroBUS socket: TX on PD4
+and RX on PD5 (also breakout pads 7 and 8 on the left side). EUSART1 is
+either the SPI bus or this UART, not both: select the UART with
+``CONFIG_EFR32_EUSART1`` and ``CONFIG_EFR32_EUSART1_ISUART``. It is
+registered as ``/dev/ttyS1`` (``/dev/ttyS0`` is the console) and takes its
+settings from the UART1 options: ``CONFIG_UART1_BAUD``, ``CONFIG_UART1_BITS``
+(7 or 8), ``CONFIG_UART1_PARITY`` and ``CONFIG_UART1_2STOP``. With
+``CONFIG_SERIAL_TERMIOS`` they can be changed at run time. There is no
+flow control and no DMA, and EUSART1 cannot be the console.
+
+RX has the internal pull-up, so the line idles high with nothing
+connected. EUSART1 runs from EM01GRPCCLK (78 MHz) with 16x oversampling and
+a fractional divider: 115200 baud is within 0.02 %, and the rate can go up
+to 4.875 Mbaud. ``CONFIG_EFR32_EUSART_UART_LOOPBACK`` connects the receiver
+to TX inside the EUSART, so everything written is read back; it is meant
+for testing the driver with nothing connected.
 
 Power Supply
 ============
@@ -148,6 +194,18 @@ A stopped output is driven at its idle level (low, or high with
 ``PWM_DCPOL_HIGH``) while ``/dev/pwm0`` is open; when the last user closes it,
 the pin is disabled and floats.
 
+spi
+---
+
+``nsh`` with EUSART1 as ``/dev/spi1`` (mikroBUS socket) and the
+:doc:`SPI tool </applications/system/spi/index>`
+(``CONFIG_SYSTEM_SPITOOL``). For example, to exchange four bytes in mode 0
+at 1 MHz with the device on the mikroBUS chip select:
+
+.. code:: console
+
+   nsh> spi exch -b 1 -m 0 -f 1000000 -x 4 deadbeef
+
 timer
 -----
 
@@ -167,6 +225,17 @@ not register; a TIMER is either a PWM or a timer device.
 
 The example starts a 1 second periodic timer, prints its status (time left
 and number of expiry signals) 20 times, 100 ms apart, and stops it.
+
+uart
+----
+
+``nsh`` with EUSART1 as ``/dev/ttyS1`` on the UART pins of the mikroBUS
+socket, at 115200 8N1, and ``CONFIG_SERIAL_TERMIOS``. For example, to send
+a line to a device on the mikroBUS socket:
+
+.. code:: console
+
+   nsh> echo hello > /dev/ttyS1
 
 watchdog
 --------

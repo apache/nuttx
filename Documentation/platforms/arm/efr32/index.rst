@@ -10,7 +10,9 @@ which has:
 - Up to 1536 KB flash and 256 KB RAM
 - HFXO (39 MHz crystal), LFXO, HFRCODPLL with a DPLL, FSRCO, LFRCO
 - USART0, EUSART0 and EUSART1, I2C0 and I2C1, TIMER0-4, IADC, LDMA
-- Peripheral pins routed to any pin of ports A and B through the GPIO block
+- Peripheral pins routed through the GPIO block; most peripherals reach
+  ports A-D, some fewer (EUSART0, TIMER2 and TIMER4 only ports A and B,
+  TIMER3 only ports C and D)
 - 2.4 GHz radio (Bluetooth LE, 802.15.4)
 
 The older EFM32 Series 0/1 parts are in ``arch/arm/src/efm32``. Their clock
@@ -39,6 +41,7 @@ Clock        Frequency   Notes
 ============ =========== =================================================
 SYSCLK, HCLK 78 MHz      HFXO 39 MHz x (N + 1) / (M + 1), N = 3839, M = 1919
 PCLK         39 MHz      HCLK / 2 (USART0)
+EM01GRPCCLK  78 MHz      HFRCODPLL, reset source (EUSART1)
 RHCLK        39 MHz      SYSCLK / 2 (radio AHB, at most 40 MHz)
 ============ =========== =================================================
 
@@ -56,9 +59,15 @@ Peripheral Support Notes
 ========== ======= ==========================================================
 GPIO       Yes     Input, output, pin interrupts on pins 0-11 (EXTI)
 USART      Yes     USART0, asynchronous mode (console)
-EUSART     No
+EUSART     Yes     EUSART1 as SPI master (see SPI) or as UART, one mode at
+                   a time. UART: 7 or 8 data bits, none, even or odd
+                   parity, 1 or 2 stop bits, termios, interrupt driven, no
+                   DMA, no flow control
 I2C        No
-SPI        No
+SPI        Yes     EUSART1 in synchronous mode as SPI master: modes 0-3,
+                   8-16 bit words, MSB or LSB first (CONFIG_SPI_BITORDER),
+                   304.7 kHz to 19.5 MHz, chip selects as GPIOs. Programmed
+                   I/O, no DMA, no slave mode
 TIMER      Yes     PWM on TIMER0-4, up to 3 channels each; no capture, no
                    dead-time insertion. Timer device counting
                    microseconds. The system tick is the SysTick
