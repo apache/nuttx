@@ -94,20 +94,36 @@ static uint32_t udp_poll_eventhandler(FAR struct net_driver_s *dev,
           eventset |= (POLLHUP | POLLERR);
         }
 
-      /* A poll is a sign that we are free to send data.  Without write
-       * buffers the device polls every UDP connection when one of them
-       * sends: an epoll set (POLLALWAYS) gets POLLOUT only from its own.
+      /* A poll is a sign that we are free to send data.  But the device
+       * polls the UDP connections when any of them sends, so an epoll set
+       * (POLLALWAYS) gets POLLOUT only for a send of this connection: a
+       * poll while sendto() waits, or udp_pollout_notify() with write
+       * buffers.  There a poll also gives it with data or after no room.
        */
 
-      else if (psock_udp_cansend(info->conn) >= 0
-#ifndef CONFIG_NET_UDP_WRITE_BUFFERS
-               && ((info->fds->events & POLLALWAYS) == 0 ||
-                   info->conn->sending > 0)
-#endif
-              )
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+      else if (psock_udp_cansend(info->conn) >= 0)
+        {
+          if ((info->fds->events & POLLALWAYS) == 0 || info->full ||
+              (flags & UDP_NEWDATA) != 0)
+            {
+              eventset |= POLLOUT;
+            }
+
+          info->full = false;
+        }
+      else
+        {
+          info->full = true;
+        }
+#else
+      else if (psock_udp_cansend(info->conn) >= 0 &&
+               ((info->fds->events & POLLALWAYS) == 0 ||
+                info->conn->sending > 0))
         {
           eventset |= POLLOUT;
         }
+#endif
 
 #ifdef CONFIG_NET_TIMESTAMP
       /* Check for timestamping data */
@@ -260,6 +276,10 @@ int udp_pollsetup(FAR struct socket *psock, FAR struct pollfd_s *fds)
       eventset |= POLLWRNORM;
     }
 
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+  info->full = (eventset & POLLWRNORM) == 0;
+#endif
+
   /* Check if any requested events are already in effect */
 
   poll_notify(&fds, 1, eventset);
@@ -269,6 +289,78 @@ errout_with_lock:
 
   return ret;
 }
+
+/****************************************************************************
+ * Name: udp_pollout_notify
+ *
+ * Description:
+ *   Report POLLOUT to the epoll sets that wait on the connection.  The
+ *   send logic calls it when a datagram of the connection left its write
+ *   buffers, so there is room for a new one (Linux reports EPOLLOUT when a
+ *   datagram that the socket sent leaves it).  The waiters of poll() and
+ *   select() get POLLOUT from each poll of the device.
+ *
+ * Input Parameters:
+ *   conn - The UDP connection of interest
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+void udp_pollout_notify(FAR struct udp_conn_s *conn)
+{
+  FAR struct devif_callback_s *cb;
+  FAR struct udp_poll_s *info;
+  bool cansend = psock_udp_cansend(conn) >= 0;
+
+  for (cb = conn->sconn.s_list; cb != NULL; cb = cb->nxtconn)
+    {
+      info = cb->priv;
+      if (cb->event == udp_poll_eventhandler && info != NULL &&
+          (info->fds->events & (POLLALWAYS | POLLOUT)) ==
+          (POLLALWAYS | POLLOUT))
+        {
+          info->full = !cansend;
+          if (cansend)
+            {
+              poll_notify(&info->fds, 1, POLLOUT);
+            }
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: udp_pollout_full
+ *
+ * Description:
+ *   Tell the epoll sets that wait on the connection that a send found no
+ *   free write buffer.  They get POLLOUT at the first poll that finds one.
+ *
+ * Input Parameters:
+ *   conn - The UDP connection of interest
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+void udp_pollout_full(FAR struct udp_conn_s *conn)
+{
+  FAR struct devif_callback_s *cb;
+  FAR struct udp_poll_s *info;
+
+  for (cb = conn->sconn.s_list; cb != NULL; cb = cb->nxtconn)
+    {
+      info = cb->priv;
+      if (cb->event == udp_poll_eventhandler && info != NULL)
+        {
+          info->full = true;
+        }
+    }
+}
+#endif
 
 /****************************************************************************
  * Name: udp_pollteardown

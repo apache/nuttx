@@ -117,6 +117,9 @@ struct udp_poll_s
   FAR struct net_driver_s *dev;    /* Needed to free the callback structure */
   FAR struct pollfd_s *fds;        /* Needed to handle poll events */
   FAR struct devif_callback_s *cb; /* Needed to teardown the poll */
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+  bool                     full;   /* The last check found no room */
+#endif
 };
 
 struct udp_conn_s
@@ -973,6 +976,42 @@ int udp_txdrain(FAR struct socket *psock, unsigned int timeout);
  ****************************************************************************/
 
 int udp_ioctl(FAR struct udp_conn_s *conn, int cmd, unsigned long arg);
+
+/****************************************************************************
+ * Name: udp_pollout_notify
+ *
+ * Description:
+ *   Report POLLOUT to the epoll sets that wait on the connection, after a
+ *   datagram of the connection left its write buffers.
+ *
+ * Input Parameters:
+ *   conn - The UDP connection of interest
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_UDP_WRITE_BUFFERS
+void udp_pollout_notify(FAR struct udp_conn_s *conn);
+
+/****************************************************************************
+ * Name: udp_pollout_full
+ *
+ * Description:
+ *   Tell the epoll sets that wait on the connection that a send found no
+ *   free write buffer.  They get POLLOUT at the first poll that finds one.
+ *
+ * Input Parameters:
+ *   conn - The UDP connection of interest
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+void udp_pollout_full(FAR struct udp_conn_s *conn);
+#endif
 
 /****************************************************************************
  * Name: udp_sendbuffer_notify
