@@ -136,6 +136,8 @@
                                                     * field */
 #define IPV6_RECVHOPLIMIT     (__SO_PROTOCOL + 11) /* Access the hop limit field */
 #define IPV6_HOPLIMIT         (__SO_PROTOCOL + 12) /* Hop limit */
+#define IPV6_HOPOPTS          (__SO_PROTOCOL + 13) /* Hop-by-Hop Options header of
+                                                    * the packets to send */
 
 /* Protocol-independent multicast options (RFC 3678) for the level
  * IPPROTO_IP or IPPROTO_IPV6, with the values of Linux.

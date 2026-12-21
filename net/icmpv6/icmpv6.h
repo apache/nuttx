@@ -36,6 +36,7 @@
 
 #include <nuttx/mm/iob.h>
 #include <nuttx/net/ip.h>
+#include <nuttx/net/ipv6ext.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
 #include <nuttx/semaphore.h>
@@ -103,6 +104,13 @@ struct icmpv6_conn_s
 
   struct iob_queue_s readahead;  /* Read-ahead buffering */
   struct icmp6_filter filter;    /* ICMP6 type filter */
+
+#ifdef CONFIG_NET_SOCKOPTS
+  /* The Hop-by-Hop Options header to send, set by IPV6_HOPOPTS */
+
+  struct ipv6_hopbyhop_extension_s hopopts;
+  uint8_t    hopoptslen;         /* 0: none */
+#endif
 
   /* The following is a list of poll structures of threads waiting for
    * socket events.

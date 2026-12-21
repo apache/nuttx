@@ -72,6 +72,9 @@ struct icmpv6_sendto_s
   uint16_t snd_buflen;                 /* Size of the ICMPv6 header + data
                                         * payload */
   uint8_t snd_ttl;                     /* Hop limit */
+  uint8_t snd_iplen;                   /* Size of the IPv6 header + Hop-by-Hop
+                                        * Options header */
+  struct ipv6_hopbyhop_extension_s snd_hopopts;
   int16_t snd_result;                  /* 0: success; <0:negated errno on
                                         * fail */
 };
@@ -102,15 +105,16 @@ static void sendto_request(FAR struct net_driver_s *dev,
                            FAR struct icmpv6_sendto_s *pstate)
 {
   FAR struct icmpv6_echo_request_s *icmpv6;
+  uint8_t proto = IP_PROTO_ICMP6;
 
 #ifdef CONFIG_NET_JUMBO_FRAME
-  netdev_iob_prepare_with_size(dev, pstate->snd_buflen + IPv6_HDRLEN,
+  netdev_iob_prepare_with_size(dev, pstate->snd_buflen + pstate->snd_iplen,
                                true, UINT_MAX);
 #endif
 
   /* Set-up to send that amount of data. */
 
-  devif_send(dev, pstate->snd_buf, pstate->snd_buflen, IPv6_HDRLEN);
+  devif_send(dev, pstate->snd_buf, pstate->snd_buflen, pstate->snd_iplen);
   if (dev->d_sndlen != pstate->snd_buflen)
     {
       return;
@@ -122,22 +126,30 @@ static void sendto_request(FAR struct net_driver_s *dev,
    * IP and ICMPv6 headers (and, eventually, the Ethernet header)
    */
 
-  dev->d_len = IPv6_HDRLEN + pstate->snd_buflen;
+  dev->d_len = pstate->snd_iplen + pstate->snd_buflen;
 
-  ipv6_build_header(IPv6BUF, pstate->snd_buflen, IP_PROTO_ICMP6,
+  if (pstate->snd_iplen > IPv6_HDRLEN)
+    {
+      pstate->snd_hopopts.nxthdr = IP_PROTO_ICMP6;
+      memcpy(IPBUF(IPv6_HDRLEN), &pstate->snd_hopopts,
+             sizeof(pstate->snd_hopopts));
+      proto = NEXT_HOPBYBOT_EH;
+    }
+
+  ipv6_build_header(IPv6BUF, dev->d_len - IPv6_HDRLEN, proto,
                     netdev_ipv6_srcaddr(dev, pstate->snd_toaddr.s6_addr16),
                     pstate->snd_toaddr.s6_addr16, pstate->snd_ttl, 0);
 
-  /* Copy the ICMPv6 request and payload into place after the IPv6 header */
+  /* The ICMPv6 request and payload follow the headers */
 
-  icmpv6 = IPBUF(IPv6_HDRLEN);
+  icmpv6 = IPBUF(pstate->snd_iplen);
 
   /* Calculate the ICMPv6 checksum over the ICMPv6 header and payload. */
 
   icmpv6->chksum = 0;
 
 #ifdef CONFIG_NET_ICMPv6_CHECKSUMS
-  icmpv6->chksum = ~icmpv6_chksum(dev, IPv6_HDRLEN);
+  icmpv6->chksum = ~icmpv6_chksum(dev, pstate->snd_iplen);
   if (icmpv6->chksum == 0)
     {
       icmpv6->chksum = 0xffff;
@@ -360,10 +372,26 @@ ssize_t icmpv6_sendmsg(FAR struct socket *psock,
       goto errout;
     }
 
+  /* Take the options that this message is sent with */
+
+  state.snd_iplen = IPv6_HDRLEN;
+
+  conn_lock(&conn->sconn);
+  state.snd_ttl = conn->sconn.s_ttl;
+#ifdef CONFIG_NET_SOCKOPTS
+  if (conn->hopoptslen > 0)
+    {
+      state.snd_hopopts = conn->hopopts;
+      state.snd_iplen  += conn->hopoptslen;
+    }
+#endif
+
+  conn_unlock(&conn->sconn);
+
 #ifndef CONFIG_NET_IPFRAG
   /* Sanity check if the request len is greater than the net payload len */
 
-  if (len > NETDEV_PKTSIZE(dev) - (NET_LL_HDRLEN(dev) + IPv6_HDRLEN))
+  if (len > NETDEV_PKTSIZE(dev) - (NET_LL_HDRLEN(dev) + state.snd_iplen))
     {
       nerr("ERROR: Invalid packet length\n");
       return -EINVAL;
@@ -405,7 +433,6 @@ ssize_t icmpv6_sendmsg(FAR struct socket *psock,
   state.snd_result = -ENOMEM;           /* Assume allocation failure */
   state.snd_buf    = buf;               /* ICMPv6 header + data payload */
   state.snd_buflen = len;               /* Size of the ICMPv6 header+data payload */
-  state.snd_ttl    = conn->sconn.s_ttl; /* Hop limit */
 
   net_ipv6addr_copy(state.snd_toaddr.s6_addr16,
                     inaddr->sin6_addr.s6_addr16);
