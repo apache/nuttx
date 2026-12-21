@@ -89,7 +89,7 @@ RUN cd /tools \
   && unzip v2023.10.09-nightly.zip \
   && mv zap-2023.10.09-nightly zap \
   && rm v2023.10.09-nightly.zip \
-  && cd zap && npm install cross-spawn folder-hash
+  && cd zap && npm install cross-spawn@7.1.2 folder-hash
 
 #########################
 # Programming languages
