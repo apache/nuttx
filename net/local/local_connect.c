@@ -289,6 +289,11 @@ int psock_local_connect(FAR struct socket *psock,
     }
 
   local_unlock();
+  if (type == LOCAL_TYPE_ABSTRACT)
+    {
+      return -ECONNREFUSED;
+    }
+
   ret = nx_stat(unpath, &buf, 1);
   return ret < 0 ? ret : -ECONNREFUSED;
 }
