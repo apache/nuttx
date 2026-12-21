@@ -106,6 +106,16 @@ static inline bool mempool_can_wait(FAR struct mempool_s *pool)
   return pool->wait && pool->expandsize < blocksize + MEMPOOL_HEADER_SIZE;
 }
 
+static int mempool_wait(FAR sem_t *sem, unsigned int timeout)
+{
+  if (timeout == UINT_MAX)
+    {
+      return nxsem_wait_uninterruptible(sem);
+    }
+
+  return nxsem_tickwait_uninterruptible(sem, MSEC2TICK(timeout));
+}
+
 static inline FAR sq_entry_t *
 mempool_remove_queue(FAR struct mempool_s *pool, FAR sq_queue_t *queue)
 {
@@ -662,6 +672,7 @@ int mempool_init(FAR struct mempool_s *pool)
               if (mempool_can_wait(pool))
                 {
                   nxsem_init(&pool->waitsem, 0, 0);
+                  nxsem_init(&pool->tsem, 0, 0);
                 }
 
 #ifdef MEMPOOL_HAVE_PROCFS
@@ -827,6 +838,15 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           spin_unlock_irqrestore_notrace(&pool->lock, flags);
           minfo("INFO: mempool_allocate: free:%zu throttle=%zu\n",
                 pool->ntotal - pool->nalloc, pool->throttle);
+
+          /* Wait until a release leaves more free blocks than the
+           * throttle limit.
+           */
+
+          if (mempool_can_wait(pool) && timeout)
+            {
+              retry = mempool_wait(&pool->tsem, timeout) >= 0;
+            }
         }
       else if (pool->maxalloc > 0u && pool->nalloc >= pool->maxalloc)
         {
@@ -885,22 +905,7 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                 }
               else if (mempool_can_wait(pool) && timeout)
                 {
-                  int ret;
-
-                  if (timeout == UINT_MAX)
-                    {
-                      ret = nxsem_wait_uninterruptible(&pool->waitsem);
-                    }
-                  else
-                    {
-                      ret = nxsem_tickwait_uninterruptible
-                              (&pool->waitsem, MSEC2TICK(timeout));
-                    }
-
-                  if (ret >= 0)
-                    {
-                      retry = true;
-                    }
+                  retry = mempool_wait(&pool->waitsem, timeout) >= 0;
                 }
             }
         }
@@ -989,6 +994,7 @@ FAR void *mempool_zallocate_throttled(FAR struct mempool_s *pool,
 void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 {
   irqstate_t flags;
+  size_t nfree;
   bool bypass;
 #ifdef CONFIG_MM_RECORD
   FAR struct mempool_record_s *record;
@@ -1027,6 +1033,7 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 #endif
 
   sq_addlast(blk, &pool->queue);
+  nfree = pool->ntotal - pool->nalloc;
 
   kasan_poison(blk, pool->blocksize);
   kasan_bypass(bypass);
@@ -1039,6 +1046,15 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
       if (semcount < 1)
         {
           nxsem_post(&pool->waitsem);
+        }
+
+      if (pool->throttle && nfree > pool->throttle)
+        {
+          nxsem_get_value(&pool->tsem, &semcount);
+          if (semcount < 1)
+            {
+              nxsem_post(&pool->tsem);
+            }
         }
     }
 }
@@ -1218,6 +1234,8 @@ int mempool_info(FAR struct mempool_s *pool, FAR struct mempoolinfo_s *info)
 
       nxsem_get_value(&pool->waitsem, &semcount);
       info->nwaiter = semcount >= 0 ? 0 : (unsigned long)-semcount;
+      nxsem_get_value(&pool->tsem, &semcount);
+      info->nwaiter += semcount >= 0 ? 0 : (unsigned long)-semcount;
     }
   else
     {
@@ -1418,6 +1436,7 @@ int mempool_deinit(FAR struct mempool_s *pool)
       if (mempool_can_wait(pool))
         {
           nxsem_destroy(&pool->waitsem);
+          nxsem_destroy(&pool->tsem);
         }
 
       kasan_bypass(bypass);
