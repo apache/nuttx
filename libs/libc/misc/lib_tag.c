@@ -89,6 +89,7 @@ static FAR const char *const g_nxtag_names[] =
   "virtio",
   "watchdog",
   "wireless",
+  "boot",
 };
 
 /****************************************************************************

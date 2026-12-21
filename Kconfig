@@ -2873,6 +2873,10 @@ config TRACE_ARCH
 	bool "Enable tracepoints in arch"
 	default n
 
+config TRACE_BOOT
+	bool "Enable boot/shutdown timing tracepoints"
+	default n
+
 config TRACE_AUDIO
 	bool "Enable tracepoints in audio"
 	default n

@@ -356,4 +356,35 @@
 #define DIAG_MM_ALLOC_FAIL       0
 #define DIAG_MM_FREE_FAIL        1
 
+/* Boot timing tracepoints: wrap the common trace macros with NXTAG_BOOT
+ * so the milestones of the bring-up and the shutdown are easy to filter.
+ */
+
+#ifdef CONFIG_TRACE_BOOT
+#  define boot_trace_begin()              trace_begin(NXTAG_BOOT)
+#  define boot_trace_end()                trace_end(NXTAG_BOOT)
+#  define boot_trace_beginex(name)        trace_beginex(NXTAG_BOOT, name)
+#  define boot_trace_endex(name)          trace_endex(NXTAG_BOOT, name)
+#  define boot_trace_mark(s)              sched_note_mark(NXTAG_BOOT, s)
+#  define boot_trace_printf(fmt, ...) \
+    trace_printf(NXTAG_BOOT, fmt, ##__VA_ARGS__)
+#  define boot_trace_mark_once(s)       do                        \
+                                        {                         \
+                                          static bool once = false; \
+                                          if (!once)               \
+                                            {                       \
+                                              boot_trace_mark(s);   \
+                                              once = true;          \
+                                            }                       \
+                                        }  while (0)
+#else
+#  define boot_trace_begin()
+#  define boot_trace_end()
+#  define boot_trace_beginex(name)
+#  define boot_trace_endex(name)
+#  define boot_trace_mark(s)
+#  define boot_trace_printf(fmt, ...)
+#  define boot_trace_mark_once(s)
+#endif
+
 #endif /* __INCLUDE_NUTTX_TRACE_H */
