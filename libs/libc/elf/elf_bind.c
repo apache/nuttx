@@ -95,6 +95,18 @@
 #  define ARCH_ELFDATA_SYMISDESC(v) ((void)(v))
 #endif
 
+/* Let the architecture finish a relocation section: apply what had to wait
+ * for a later relocation, free what it kept, and change the result.  It is
+ * used only by libelf_relocateadd(), that is for SHT_RELA sections of an
+ * ET_REL object.
+ */
+
+#if defined(ARCH_ELFDATA) && defined(ARCH_ELFDATA_SECTION_END)
+#  define ARCH_ELFDATA_ENDSECT(ret) ARCH_ELFDATA_SECTION_END(&arch_data, ret)
+#else
+#  define ARCH_ELFDATA_ENDSECT(ret)
+#endif
+
 #if defined(ARCH_ELFDATA) && defined(ARCH_ELFDATA_INIT)
 #  define ARCH_ELFDATA_SETUP(l)    ARCH_ELFDATA_INIT(&arch_data, l)
 #  define ARCH_ELFDATA_TEARDOWN(l) ARCH_ELFDATA_FINI(&arch_data, l)
@@ -817,6 +829,8 @@ static int libelf_relocateadd(FAR struct module_s *modp,
           break;
         }
     }
+
+  ARCH_ELFDATA_ENDSECT(ret);
 
   lib_free(relas);
   lib_free(syms);

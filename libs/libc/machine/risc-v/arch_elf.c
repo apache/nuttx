@@ -28,11 +28,13 @@
 
 #include <inttypes.h>
 #include <stdlib.h>
+#include <string.h>
 #include <errno.h>
 #include <nuttx/debug.h>
 #include <assert.h>
 
 #include <nuttx/elf.h>
+#include <nuttx/lib/lib.h>
 #include <arch/barriers.h>
 
 /****************************************************************************
@@ -45,6 +47,10 @@
 #define RVI_OPCODE_MASK 0x7F
 
 #define RVI_INSN_NOP    0x00000013  /* addi x0, x0, 0 */
+
+/* Number of entries a table of the arch_data block starts with */
+
+#define PCREL_TABLE_INIT 16
 
 /* ELF32 and ELF64 definitions */
 
@@ -186,41 +192,140 @@ static void _calc_imm(long offset, long *imm_hi, long *imm_lo)
 }
 
 /****************************************************************************
+ * Name: _grow
+ *
+ * Description:
+ *   Make room for one more entry in a table of the arch_data block.  A
+ *   table starts with PCREL_TABLE_INIT entries and then doubles.
+ *
+ * Input Parameters:
+ *   table - The table pointer.
+ *   used  - Entries in use.
+ *   max   - Entries allocated; updated when the table grows.
+ *   size  - Size of an entry.
+ *
+ * Returned Value:
+ *   The table, moved if it had to grow; NULL if it cannot grow (the table
+ *   passed in is then still valid and unchanged).
+ *
+ ****************************************************************************/
+
+static FAR void *_grow(FAR void *table, size_t used, FAR size_t *max,
+                       size_t size)
+{
+  FAR void *tmp;
+  size_t newmax;
+
+  if (used < *max)
+    {
+      return table;
+    }
+
+  newmax = *max == 0 ? PCREL_TABLE_INIT : *max * 2;
+  if (newmax < *max || newmax > SIZE_MAX / size)
+    {
+      berr("ERROR: Too many PCREL entries: %zu\n", newmax);
+      return NULL;
+    }
+
+  tmp = lib_realloc(table, newmax * size);
+  if (tmp == NULL)
+    {
+      berr("ERROR: No memory for %zu PCREL entries\n", newmax);
+      return NULL;
+    }
+
+  *max = newmax;
+  return tmp;
+}
+
+/****************************************************************************
+ * Name: _search_hi20
+ *
+ * Description:
+ *   Find the first entry of the PCREL_HI20 table whose address is not below
+ *   the given one.
+ *
+ ****************************************************************************/
+
+static size_t _search_hi20(arch_elfdata_t *data, uintptr_t hi20_addr)
+{
+  size_t lo = 0;
+  size_t hi = data->nhi20;
+
+  while (lo < hi)
+    {
+      size_t mid = lo + (hi - lo) / 2;
+
+      if (data->hi20[mid].hi20_addr < hi20_addr)
+        {
+          lo = mid + 1;
+        }
+      else
+        {
+          hi = mid;
+        }
+    }
+
+  return lo;
+}
+
+/****************************************************************************
  * Name: _add_hi20
  *
  * Description:
  *   Add PCREL_HI20 relocation offset to the LUT. When a PCREL_LO12_I/_S is
  *   encountered, the corresponding PCREL_HI20 value can be found from it.
+ *   The entry stays until the end of the relocation section, because any
+ *   number of PCREL_LO12_I/_S may name the same PCREL_HI20.
  *
  * Input Parameters:
  *   arch_data   - Where the PCREL_HI20 relocations are listed.
- *   hi20_rel    - The PCREL_HI20 relocation entry.
+ *   hi20_addr   - The address of the AUIPC the PCREL_HI20 relocates.
  *   hi20_offset - The corresponding offset value.
  *
  * Returned Value:
- *   None.
+ *   Zero (OK) on success; -ENOMEM if the LUT cannot grow.
  *
  ****************************************************************************/
 
-static void _add_hi20(void *arch_data, uintptr_t hi20_rel,
-                      uintptr_t hi20_offset)
+static int _add_hi20(void *arch_data, uintptr_t hi20_addr,
+                     long hi20_offset)
 {
   arch_elfdata_t *data = (arch_elfdata_t *)arch_data;
-  int i;
+  struct riscv_hi20_s *tmp;
+  size_t pos;
 
-  /* Try to find a free slot from the list */
+  /* The table is sorted by address, and the relocations of a section come
+   * mostly in address order, so this is usually an append.
+   */
 
-  for (i = 0; i < ARCH_ELF_RELCNT; i++)
+  pos = data->nhi20;
+  if (pos != 0 && data->hi20[pos - 1].hi20_addr >= hi20_addr)
     {
-      struct hi20_rels_s *hi20 = &data->hi20_rels[i];
-
-      if (hi20->hi20_rel == 0)
+      pos = _search_hi20(data, hi20_addr);
+      if (pos < data->nhi20 && data->hi20[pos].hi20_addr == hi20_addr)
         {
-          hi20->hi20_rel = hi20_rel;
-          hi20->hi20_offset = hi20_offset;
-          break;
+          data->hi20[pos].hi20_offset = hi20_offset;
+          return OK;
         }
     }
+
+  tmp = _grow(data->hi20, data->nhi20, &data->maxhi20,
+              sizeof(struct riscv_hi20_s));
+  if (tmp == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  data->hi20 = tmp;
+
+  memmove(&data->hi20[pos + 1], &data->hi20[pos],
+          (data->nhi20 - pos) * sizeof(struct riscv_hi20_s));
+  data->hi20[pos].hi20_addr   = hi20_addr;
+  data->hi20[pos].hi20_offset = hi20_offset;
+  data->nhi20++;
+  return OK;
 }
 
 /****************************************************************************
@@ -233,34 +338,104 @@ static void _add_hi20(void *arch_data, uintptr_t hi20_rel,
  *
  * Input Parameters:
  *   arch_data   - Where the PCREL_HI20 relocations are listed.
- *   hi20_rel    - The PCREL_HI20 relocation entry.
+ *   hi20_addr   - The address of the AUIPC.
+ *   hi20_offset - Where to return the corresponding offset value.
  *
  * Returned Value:
- *   The corresponding hi20_offset value.
+ *   true if the PCREL_HI20 was relocated already; false otherwise.
  *
  ****************************************************************************/
 
-static uintptr_t _find_hi20(void *arch_data, uintptr_t hi20_rel)
+static bool _find_hi20(void *arch_data, uintptr_t hi20_addr,
+                       long *hi20_offset)
 {
   arch_elfdata_t *data = (arch_elfdata_t *)arch_data;
-  int i;
+  size_t pos = _search_hi20(data, hi20_addr);
 
-  /* Try to find the hi20 value from the list */
-
-  for (i = 0; i < ARCH_ELF_RELCNT; i++)
+  if (pos < data->nhi20 && data->hi20[pos].hi20_addr == hi20_addr)
     {
-      struct hi20_rels_s *hi20 = &data->hi20_rels[i];
-
-      if (hi20->hi20_rel == hi20_rel)
-        {
-          /* Found it, we can clear the entry now */
-
-          hi20->hi20_rel = 0;
-          return hi20->hi20_offset;
-        }
+      *hi20_offset = data->hi20[pos].hi20_offset;
+      return true;
     }
 
-  return 0;
+  return false;
+}
+
+/****************************************************************************
+ * Name: _apply_lo12
+ *
+ * Description:
+ *   Relocate a PCREL_LO12_I/_S instruction, given the offset its
+ *   PCREL_HI20 was relocated with.
+ *
+ ****************************************************************************/
+
+static void _apply_lo12(uintptr_t addr, bool store, long offset)
+{
+  uint32_t val;
+  long imm_hi;
+  long imm_lo;
+
+  _calc_imm(offset, &imm_hi, &imm_lo);
+
+  if (store)
+    {
+      /* Adjust imm for SW : S-type */
+
+      val = ((uint32_t)((int32_t)imm_lo >> 5) << 25) +
+            ((uint32_t)((int32_t)imm_lo & 0x1f) << 7);
+
+      binfo("imm_lo=%ld (%lx), val=%" PRIx32 "\n", imm_lo, imm_lo, val);
+    }
+  else
+    {
+      /* Adjust imm for MV(ADDI) / JR (JALR) : I-type */
+
+      val = (uint32_t)imm_lo << 20;
+    }
+
+  _add_val((uint16_t *)addr, val);
+}
+
+/****************************************************************************
+ * Name: _reloc_lo12
+ *
+ * Description:
+ *   Relocate a PCREL_LO12_I/_S, now if its PCREL_HI20 was relocated
+ *   already, or at the end of the relocation section if not.
+ *
+ * Returned Value:
+ *   Zero (OK) on success; -ENOMEM if the relocation cannot be deferred.
+ *
+ ****************************************************************************/
+
+static int _reloc_lo12(void *arch_data, uintptr_t addr, uintptr_t hi20_addr,
+                       bool store)
+{
+  arch_elfdata_t *data = (arch_elfdata_t *)arch_data;
+  struct riscv_lo12_s *tmp;
+  long offset;
+
+  if (_find_hi20(arch_data, hi20_addr, &offset))
+    {
+      _apply_lo12(addr, store, offset);
+      return OK;
+    }
+
+  tmp = _grow(data->lo12, data->nlo12, &data->maxlo12,
+              sizeof(struct riscv_lo12_s));
+  if (tmp == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  data->lo12 = tmp;
+
+  data->lo12[data->nlo12].lo12_addr  = addr;
+  data->lo12[data->nlo12].lo12_hi20  = hi20_addr;
+  data->lo12[data->nlo12].lo12_store = store;
+  data->nlo12++;
+  return OK;
 }
 
 /****************************************************************************
@@ -437,50 +612,16 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
         break;
 
       case R_RISCV_PCREL_LO12_I:
-        {
-          long imm_hi;
-          long imm_lo;
-
-          binfo("%s at %08" PRIxPTR " [%08" PRIx32 "] "
-                "to sym=%p st_value=%" PRIxPTR "\n",
-                _get_rname(relotype),
-                addr, _get_val((uint16_t *)addr),
-                sym, (uintptr_t)sym->st_value);
-
-          offset = _find_hi20(arch_data, sym->st_value);
-
-          /* Adjust imm for MV(ADDI) / JR (JALR) : I-type */
-
-          _calc_imm(offset, &imm_hi, &imm_lo);
-
-          _add_val((uint16_t *)addr, (int32_t)imm_lo << 20);
-        }
-        break;
-
       case R_RISCV_PCREL_LO12_S:
         {
-          uint32_t val;
-          long imm_hi;
-          long imm_lo;
-
           binfo("%s at %08" PRIxPTR " [%08" PRIx32 "] "
                 "to sym=%p st_value=%" PRIxPTR "\n",
                 _get_rname(relotype),
                 addr, _get_val((uint16_t *)addr),
                 sym, (uintptr_t)sym->st_value);
 
-          offset = _find_hi20(arch_data, sym->st_value);
-
-          /* Adjust imm for SW : S-type */
-
-          _calc_imm(offset, &imm_hi, &imm_lo);
-
-          val = (((int32_t)imm_lo >> 5) << 25) +
-                (((int32_t)imm_lo & 0x1f) << 7);
-
-          binfo("imm_lo=%ld (%lx), val=%" PRIx32 "\n", imm_lo, imm_lo, val);
-
-          _add_val((uint16_t *)addr, val);
+          return _reloc_lo12(arch_data, addr, sym->st_value,
+                             relotype == R_RISCV_PCREL_LO12_S);
         }
         break;
 
@@ -517,7 +658,7 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
 
           /* Add the hi20 value to the cache */
 
-          _add_hi20(arch_data, addr, offset);
+          return _add_hi20(arch_data, addr, offset);
         }
         break;
 
@@ -795,4 +936,55 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
     }
 
   return OK;
+}
+
+/****************************************************************************
+ * Name: up_elf_finish
+ *
+ * Description:
+ *   Called when all relocations of a SHT_RELA section have gone through
+ *   up_relocateadd().  Relocate the PCREL_LO12_I/_S whose PCREL_HI20 came
+ *   after them in the relocation table, and free the arch_data block.
+ *
+ *   The state is that of one relocation section, as on master, and as the
+ *   GNU assembler and ld -r emit it (one relocation section per code
+ *   section).  A PCREL_HI20 and the PCREL_LO12 that names it in two
+ *   different SHT_RELA sections of one code section are not paired: that
+ *   load now fails with -EINVAL, where it used to be left with a wrong
+ *   immediate without any error.
+ *
+ * Input Parameters:
+ *   data - The arch_data block of the section.
+ *   ret  - The result of the section so far.
+ *
+ * Returned Value:
+ *   ret if it is not zero.  Otherwise zero (OK), or -EINVAL if a
+ *   PCREL_LO12_I/_S has no PCREL_HI20 to take its offset from.
+ *
+ ****************************************************************************/
+
+int up_elf_finish(FAR arch_elfdata_t *data, int ret)
+{
+  size_t i;
+
+  for (i = 0; ret == OK && i < data->nlo12; i++)
+    {
+      struct riscv_lo12_s *lo12 = &data->lo12[i];
+      long offset;
+
+      if (!_find_hi20(data, lo12->lo12_hi20, &offset))
+        {
+          berr("ERROR: PCREL_LO12 at %08" PRIxPTR " has no PCREL_HI20 at "
+               "%08" PRIxPTR "\n", lo12->lo12_addr, lo12->lo12_hi20);
+          ret = -EINVAL;
+          break;
+        }
+
+      _apply_lo12(lo12->lo12_addr, lo12->lo12_store, offset);
+    }
+
+  lib_free(data->hi20);
+  lib_free(data->lo12);
+  memset(data, 0, sizeof(arch_elfdata_t));
+  return ret;
 }
