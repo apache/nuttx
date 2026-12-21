@@ -186,7 +186,7 @@ static void sendto_igmp(FAR struct net_driver_s *dev,
 
 #ifdef CONFIG_NET_JUMBO_FRAME
   netdev_iob_prepare_with_size(dev, pstate->snd_buflen + IPv4_HDRLEN +
-                               sizeof(ra));
+                               sizeof(ra), true, UINT_MAX);
 #endif
 
   devif_send(dev, pstate->snd_buf, pstate->snd_buflen,
