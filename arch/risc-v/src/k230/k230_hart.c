@@ -61,7 +61,7 @@
 #define MHCR_IE_MSK    (1 << 0)
 #define MHCR_DE_MSK    (1 << 1)
 
-#define RISCV_PMBT_EN  (1 << 62)
+#define RISCV_PMBT_EN  (1UL << 62)
 
 /* K230 cache flush instructions */
 
