@@ -131,6 +131,8 @@ void mld_send(FAR struct net_driver_s *dev, FAR struct mld_group_s *group,
         break;
 
       case MLD_SEND_V2REPORT:           /* Send MLDv2 Report message */
+      case MLD_SEND_V2JOIN:
+      case MLD_SEND_V2LEAVE:
         {
           unsigned int addreclen;
 
@@ -197,6 +199,8 @@ void mld_send(FAR struct net_driver_s *dev, FAR struct mld_group_s *group,
         break;
 
       case MLD_SEND_V2REPORT:           /* Send MLDv2 Report message */
+      case MLD_SEND_V2JOIN:
+      case MLD_SEND_V2LEAVE:
         destipaddr = g_ipv6_allmldv2routers;
         break;
 
@@ -343,6 +347,8 @@ void mld_send(FAR struct net_driver_s *dev, FAR struct mld_group_s *group,
         break;
 
       case MLD_SEND_V2REPORT:           /* Send MLDv2 Report message */
+      case MLD_SEND_V2JOIN:
+      case MLD_SEND_V2LEAVE:
         {
           FAR struct mld_mcast_listen_report_v2_s *report =
                                                    IPBUF(MLD_HDRLEN);
@@ -355,7 +361,24 @@ void mld_send(FAR struct net_driver_s *dev, FAR struct mld_group_s *group,
           report->naddrec = HTONS(1);
 
           addrec          = report->addrec;
-          addrec->rectype = MODE_IS_INCLUDE;
+
+          /* A join without a source filter is EXCLUDE mode without sources,
+           * and no membership is INCLUDE mode without sources.
+           */
+
+          if (msgtype == MLD_SEND_V2JOIN)
+            {
+              addrec->rectype = CHANGE_TO_EXCLUDE_MODE;
+            }
+          else if (msgtype == MLD_SEND_V2LEAVE)
+            {
+              addrec->rectype = CHANGE_TO_INCLUDE_MODE;
+            }
+          else
+            {
+              addrec->rectype = MODE_IS_EXCLUDE;
+            }
+
           net_ipv6addr_hdrcopy(addrec->mcast, &group->grpaddr);
 
           /* Calculate the ICMPv6 checksum. */

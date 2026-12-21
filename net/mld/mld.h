@@ -179,7 +179,9 @@ enum mld_msgtype_e
   MLD_SEND_GENQUERY,           /* Send General Query */
   MLD_SEND_MASQUERY,           /* Send General Query */
   MLD_SEND_V1REPORT,           /* Send MLDv1 Report message */
-  MLD_SEND_V2REPORT,           /* Send MLDv2 Report message */
+  MLD_SEND_V2REPORT,           /* Send MLDv2 Report message: current state */
+  MLD_SEND_V2JOIN,             /* Send MLDv2 Report message: group joined */
+  MLD_SEND_V2LEAVE,            /* Send MLDv2 Report message: group left */
   MLD_SEND_DONE                /* Send Done message */
 };
 

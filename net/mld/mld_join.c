@@ -76,7 +76,7 @@ static int mld_group_startup(FAR const struct ipv6_mreq *mrec,
 
   MLD_STATINCR(g_netstats.mld.report_sched);
 
-  ret = mld_waitmsg(dev, group, MLD_SEND_V2REPORT);
+  ret = mld_waitmsg(dev, group, MLD_SEND_V2JOIN);
   if (ret < 0)
     {
       mlderr("ERROR: Failed to schedule Report: %d\n", ret);
