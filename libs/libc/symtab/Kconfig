@@ -36,6 +36,7 @@ config ALLSYMS
 config ALLSYMS_SECTION
 	string "Symbol table storage section"
 	depends on ALLSYMS
+	default ".data.allsyms" if ARCH_SIM
 	default ""
 	---help---
 		Location of the symbol table storage section
