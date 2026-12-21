@@ -754,7 +754,9 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
                 addr, _get_val((uint16_t *)addr),
                 sym, (uintptr_t)sym->st_value);
 
-          addr = (long)sym->st_value + (long)rel->r_addend - (long)addr;
+          _set_val((uint16_t *)addr,
+                   (uint32_t)((long)sym->st_value + (long)rel->r_addend -
+                              (long)addr));
         }
         break;
       case R_RISCV_ADD32:
