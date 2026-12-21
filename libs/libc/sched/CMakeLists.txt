@@ -34,6 +34,8 @@ set(SRCS
 
 if(CONFIG_SMP)
   list(APPEND SRCS sched_cpucount.c)
+else()
+  list(APPEND SRCS sched_affinity.c)
 endif()
 
 if(CONFIG_SCHED_BACKTRACE)

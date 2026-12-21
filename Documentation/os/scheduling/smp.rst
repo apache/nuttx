@@ -810,27 +810,40 @@ in ``sched.h``.
 
 .. code-block:: c
 
-  #ifdef CONFIG_SMP
   int sched_setaffinity(pid_t pid, size_t cpusetsize,
                         FAR const cpu_set_t *mask);
   int sched_getaffinity(pid_t pid, size_t cpusetsize, FAR cpu_set_t *mask);
-  #endif
 
 There are similar interfaces for a ``pthread`` prototyped in ``pthread.h``:
 
 .. code-block:: c
 
-  #ifdef CONFIG_SMP
   int pthread_setaffinity_np(pthread_t thread, size_t cpusetsize,
                              FAR const cpu_set_t *cpuset);
   int pthread_getaffinity_np(pthread_t thread, size_t cpusetsize,
                              FAR cpu_set_t *cpuset);
-  #endif
+
+``pthread_setaffinity_np()`` and ``pthread_getaffinity_np()`` are not
+available when ``CONFIG_DISABLE_PTHREAD`` is selected.
 
 .. note::
 
   The ``_np`` in the naming is to remind you that
   this **interface is non-POSIX**!
+
+These interfaces are also available when ``CONFIG_SMP`` is not selected, so
+that a program that uses them can be built and loaded for a single-CPU
+configuration.  There is exactly one CPU, CPU 0, so the get functions return
+a mask with only CPU 0 set, and the set functions accept a mask that contains
+CPU 0 (other bits are ignored) and fail with ``EINVAL`` otherwise.  As with
+``CONFIG_SMP``, ``cpusetsize`` must be ``sizeof(cpu_set_t)`` (``EINVAL``), a
+``pid`` of zero selects the calling task and a ``pid`` that does not name a
+task fails with ``ESRCH``.  Without ``CONFIG_SMP`` a ``thread`` of zero is
+accepted by ``pthread_setaffinity_np()`` and ``pthread_getaffinity_np()`` and
+also selects the calling thread (with ``CONFIG_SMP`` the thread must be
+greater than zero).  ``sched_setaffinity()`` and ``sched_getaffinity()`` set
+``errno``; the ``pthread_*_np()`` functions return the error number and leave
+``errno`` unchanged.
 
 By default, a child task or pthread inherits the affinity mask of its parent.
 The thread affinity mask for a ``pthread``, however, can also be set before
