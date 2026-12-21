@@ -172,7 +172,6 @@ if [ ! -d ${configpath} ]; then
 fi
 
 src_makedefs=${TOPDIR}/boards/*/*/${boarddir}/configs/${configdir}/Make.defs
-dest_makedefs="${TOPDIR}/Make.defs"
 
 if [ ! -r ${src_makedefs} ]; then
   src_makedefs=${TOPDIR}/boards/*/*/${boarddir}/scripts/Make.defs
@@ -239,8 +238,20 @@ fi
 # Okay... Everything looks good.  Setup the configuration
 
 echo "  Copy files"
-ln -sf ${src_makedefs} ${dest_makedefs} || \
+
+# Resolve the board glob and directory components, but not Make.defs
+# itself, which may be a symlink.
+
+rootdir=$(cd -P "${TOPDIR}" && pwd -P)
+makedir=$(cd -P "$(dirname ${src_makedefs})" && pwd -P)
+
+# Keep external boards absolute since they need not move with the tree.
+
+src_makedefs=${makedir}/Make.defs
+src_makedefs=${src_makedefs#"${rootdir}/"}
+ln -sf "${src_makedefs}" "${TOPDIR}/Make.defs" || \
   { echo "Failed to symlink ${src_makedefs}" ; exit 8 ; }
+
 ${TOPDIR}/tools/process_config.sh -I ${configpath}/../../common/configs \
   -I ${configpath}/../common -I ${configpath} -I ${TOPDIR}/../apps -I ${TOPDIR}/../nuttx-apps \
   -o ${dest_config} ${src_config}
@@ -350,7 +361,12 @@ fi
 
 posboardconfig=`echo "${boardconfig}" | sed -e 's/\\\\/\\//g'`
 if [[ "$posboardconfig" = /* ]]; then
+  posboardconfig=$(cd -P "$posboardconfig" && pwd -P)
+  if [[ "$posboardconfig" = "${rootdir}/"* ]]; then
+    posboardconfig=${posboardconfig#"${rootdir}/"}
+  else
     posboardconfig=$(realpath --relative-to="$TOPDIR" "$posboardconfig")
+  fi
 fi
 echo "CONFIG_BASE_DEFCONFIG=\"$posboardconfig\"" >> "${dest_config}"
 

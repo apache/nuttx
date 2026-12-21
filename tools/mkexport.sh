@@ -162,7 +162,7 @@ cp -a "${TOPDIR}/.config" "${EXPORTDIR}/.config" ||
 
 # Copy the Make.defs files
 
-cp -a "${TOPDIR}/Make.defs" "${EXPORTDIR}/Make.defs" ||
+cp -L "${TOPDIR}/Make.defs" "${EXPORTDIR}/Make.defs" ||
   { echo "MK: Failed to copy ${TOPDIR}/Make.defs to ${EXPORTDIR}/Make.defs"; exit 1; }
 
 # Extract information from the Make.defs file.  A Makefile can do this best
