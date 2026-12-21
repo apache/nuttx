@@ -106,6 +106,7 @@ FAR struct icmpv6_conn_s *icmpv6_alloc(void)
       /* Use conn_init to initialize the connection structure */
 
       conn_init(&conn->sconn);
+      conn->sconn.s_ttl = 255;
 
       /* Enqueue the connection into the active list */
 
