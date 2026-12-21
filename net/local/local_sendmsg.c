@@ -85,10 +85,11 @@ static int local_sendctl(FAR struct local_conn_s *conn,
   FAR struct local_conn_s *peer;
   FAR struct file *filep;
   FAR struct cmsghdr *cmsg;
-  int count = 0;
+  int count;
+  int total = 0;
   FAR int *fds;
   int ret;
-  int i = 0;
+  int i;
 
   local_lock();
   *speer = conn->lc_peer;
@@ -108,10 +109,16 @@ static int local_sendctl(FAR struct local_conn_s *conn,
           goto fail;
         }
 
-      fds = (FAR int *)CMSG_DATA(cmsg);
-      count = (cmsg->cmsg_len - sizeof(struct cmsghdr)) / sizeof(int);
+      if (cmsg->cmsg_len < CMSG_LEN(0))
+        {
+          ret = -EINVAL;
+          goto fail;
+        }
 
-      if (count + peer->lc_cfpcount >= LOCAL_NCONTROLFDS)
+      fds = (FAR int *)CMSG_DATA(cmsg);
+      count = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+
+      if (count > LOCAL_NCONTROLFDS - peer->lc_cfpcount)
         {
           ret = -EMFILE;
           goto fail;
@@ -126,14 +133,15 @@ static int local_sendctl(FAR struct local_conn_s *conn,
             }
 
           peer->lc_cfps[peer->lc_cfpcount++] = filep;
+          total++;
         }
     }
 
   local_unlock();
-  return count;
+  return total;
 
 fail:
-  local_freectl(conn, i);
+  local_freectl(conn, total);
   local_unlock();
   return ret;
 }
@@ -257,14 +265,14 @@ static ssize_t local_sendto(FAR struct socket *psock,
   FAR const struct sockaddr_un *unaddr;
   struct sockaddr_un kaddr;
   FAR const char *path;
+  int32_t rcvsize;
   ssize_t ret;
 
   /* Verify that a valid address has been provided */
 
-  if (to->sa_family != AF_LOCAL || tolen < sizeof(sa_family_t))
+  if (tolen < sizeof(sa_family_t) || to->sa_family != AF_LOCAL)
     {
-      nerr("ERROR: Unrecognized address family: %d\n",
-           to->sa_family);
+      nerr("ERROR: Unrecognized address family\n");
       return -EAFNOSUPPORT;
     }
 
@@ -334,6 +342,7 @@ static ssize_t local_sendto(FAR struct socket *psock,
     }
 #endif
 
+  rcvsize = server->lc_rcvsize;
   local_unlock();
 
   /* Make sure that dgram is sent safely */
@@ -362,7 +371,7 @@ static ssize_t local_sendto(FAR struct socket *psock,
    * REVISIT:  Or should be just make sure that it already exists?
    */
 
-  ret = local_create_halfduplex(conn, path, server->lc_rcvsize);
+  ret = local_create_halfduplex(conn, path, rcvsize);
   if (ret < 0)
     {
       nerr("ERROR: Failed to create FIFO for %s: %zd\n", path, ret);
@@ -383,8 +392,7 @@ static ssize_t local_sendto(FAR struct socket *psock,
 
   /* Send preamble and payload as one atomic frame */
 
-  ret = local_send_frame(conn, conn->lc_path, buf, len,
-                         server->lc_rcvsize);
+  ret = local_send_frame(conn, conn->lc_path, buf, len, rcvsize);
   if (ret < 0)
     {
       nerr("ERROR: Failed to send the frame: %zd\n", ret);
