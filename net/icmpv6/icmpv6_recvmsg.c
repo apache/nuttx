@@ -44,13 +44,6 @@
 #ifdef CONFIG_NET_ICMPv6_SOCKET
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#define ICMPv6_SIZE \
-  ((dev)->d_len - IPv6_HDRLEN)
-
-/****************************************************************************
  * Private Types
  ****************************************************************************/
 
@@ -122,15 +115,25 @@ static uint32_t recvfrom_eventhandler(FAR struct net_driver_s *dev,
           FAR struct icmpv6_conn_s *conn = pstate->recv_sock->s_conn;
 #endif
           unsigned int recvsize;
+          unsigned int iplen;
+          uint8_t proto;
 
           ninfo("Received ICMPv6 message\n");
+
+          /* The ICMPv6 message follows the IPv6 header and the extension
+           * headers.  An MLD message has a Hop-by-Hop Options header.
+           */
+
+          ipv6  = IPBUF(0);
+          iplen = (FAR uint8_t *)net_ipv6_payload(ipv6, &proto) -
+                  (FAR uint8_t *)ipv6;
 
           /* What should we do if the received message is larger that the
            * buffer that the caller of sendto provided?  Truncate?  Error
            * out?
            */
 
-          recvsize = ICMPv6_SIZE;
+          recvsize = dev->d_len - iplen;
           if (recvsize > pstate->recv_buflen)
             {
               recvsize = pstate->recv_buflen;
@@ -140,14 +143,11 @@ static uint32_t recvfrom_eventhandler(FAR struct net_driver_s *dev,
                 }
             }
 
-          /* Copy the ICMPv6 message to the user provided buffer
-           * REVISIT:  What if there are IPv6 extension headers present?
-           */
+          /* Copy the ICMPv6 message to the user provided buffer */
 
           if (recvsize > 0)
             {
-              iob_copyout(pstate->recv_buf, dev->d_iob, recvsize,
-                          IPv6_HDRLEN);
+              iob_copyout(pstate->recv_buf, dev->d_iob, recvsize, iplen);
             }
 
           /* Return the size of the returned data */
@@ -156,7 +156,6 @@ static uint32_t recvfrom_eventhandler(FAR struct net_driver_s *dev,
 
           /* Return the IPv6 address of the sender from the IPv6 header */
 
-          ipv6 = IPBUF(0);
           net_ipv6addr_hdrcopy(&pstate->recv_from, ipv6->srcipaddr);
 
           /* Indicate that the data has been consumed */
