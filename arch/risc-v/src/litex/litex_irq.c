@@ -63,6 +63,7 @@ void up_irqinitialize(void)
 
 #if defined(CONFIG_STACK_COLORATION) && CONFIG_ARCH_INTERRUPTSTACK > 15
   size_t intstack_size = (CONFIG_ARCH_INTERRUPTSTACK & ~15);
+
   riscv_stack_color(g_intstackalloc, intstack_size);
 #endif
 
@@ -123,13 +124,13 @@ void up_disable_irq(int irq)
 
       CLEAR_CSR(CSR_IE, IE_TIE);
     }
-  else if (irq > RISCV_IRQ_EXT)
+  else if (irq >= RISCV_IRQ_EXT)
     {
       extirq = irq - RISCV_IRQ_EXT;
 
       /* Clear enable bit for the irq */
 
-      if (1 <= extirq && extirq <= 31)
+      if (0 <= extirq && extirq <= 31)
         {
           modifyreg32(LITEX_PLIC_ENABLE1 + (4 * (extirq / 32)),
                       1 << (extirq % 32), 0);
