@@ -255,6 +255,7 @@
 #define ICC_IAR1_EL1                S3_0_C12_C12_0
 #define ICC_EOIR0_EL1               S3_0_C12_C8_1
 #define ICC_EOIR1_EL1               S3_0_C12_C12_1
+#define ICC_DIR_EL1                 S3_0_C12_C11_1
 #define ICC_SGI0R_EL1               S3_0_C12_C11_7
 #define ICC_DIR_EL1                 S3_0_C12_C11_1
 
@@ -265,6 +266,65 @@
 #define ICC_SRE_ELX_EN_BIT          BIT(3)
 #define ICC_SRE_EL3_EN_BIT          ICC_SRE_ELX_EN_BIT
 #define ICC_CTLR_EOIMODE_BIT        BIT(1)
+
+/* EOImode bit of ICC_CTLR_EL1.  With it set, a write to ICC_EOIR1_EL1 only
+ * drops the running priority and deactivation is a separate write to
+ * ICC_DIR_EL1.  The two have to be separable to hand an interrupt to a
+ * guest: the guest's own completion is what deactivates it.
+ */
+
+#define ICC_CTLR_EL1_EOIMODE_BIT    BIT(1)
+
+/* GIC virtual CPU interface, programmed while a guest runs.  With it
+ * enabled the guest's ICC_* accesses are redirected to their virtual
+ * counterparts by hardware and never reach EL2.
+ *
+ *   ICH_HCR_EL2  - Control of the virtual CPU interface
+ *   ICH_VTR_EL2  - Reports how many list registers the core implements
+ *   ICH_VMCR_EL2 - Virtual machine control, the guest's view of ICC_CTLR
+ *   ICH_HCR_EL2_EN_BIT  - Enable the virtual CPU interface
+ *   ICH_HCR_EL2_UIE_BIT - Raise the maintenance interrupt while at most one
+ *                         list register holds a valid entry
+ *   ICH_VTR_EL2_LR_MASK - List register count less one, in ICH_VTR_EL2
+ */
+
+#define ICH_HCR_EL2                 S3_4_C12_C11_0
+#define ICH_VTR_EL2                 S3_4_C12_C11_1
+#define ICH_VMCR_EL2                S3_4_C12_C11_7
+#define ICH_HCR_EL2_EN_BIT          BIT(0)
+#define ICH_HCR_EL2_UIE_BIT         BIT(1)
+#define ICH_VTR_EL2_LR_MASK         (0x1f)
+
+/* List registers, which carry the interrupts injected into a guest.  Eight
+ * are enough for this stage: a core implements at least four, and the
+ * configuration is rejected when it needs more than are present.
+ *
+ *   ICH_LR0_EL2 .. ICH_LR7_EL2 - The list registers themselves
+ *   ICH_LR_VINTID   - INTID the guest sees, bits[31:0]
+ *   ICH_LR_PINTID_SHIFT - Physical INTID of a forwarded interrupt
+ *   ICH_LR_PRIO_SHIFT   - Priority the guest sees
+ *   ICH_LR_GROUP1   - Interrupt belongs to group 1
+ *   ICH_LR_HW       - Interrupt has a physical one behind it, so the guest
+ *                     deactivates both when it finishes
+ *   ICH_LR_PENDING  - State field value for pending
+ */
+
+#define ICH_LR0_EL2                 S3_4_C12_C12_0
+#define ICH_LR1_EL2                 S3_4_C12_C12_1
+#define ICH_LR2_EL2                 S3_4_C12_C12_2
+#define ICH_LR3_EL2                 S3_4_C12_C12_3
+#define ICH_LR4_EL2                 S3_4_C12_C12_4
+#define ICH_LR5_EL2                 S3_4_C12_C12_5
+#define ICH_LR6_EL2                 S3_4_C12_C12_6
+#define ICH_LR7_EL2                 S3_4_C12_C12_7
+
+#define ICH_LR_VINTID(lr)           ((lr) & 0xffffffff)
+#define ICH_LR_PINTID_SHIFT         32
+#define ICH_LR_PRIO_SHIFT           48
+#define ICH_LR_GROUP1               BIT(60)
+#define ICH_LR_HW                   BIT(61)
+#define ICH_LR_PENDING              (0x1ULL << 62)
+#define ICH_LR_STATE_MASK           (0x3ULL << 62)
 
 /* ICC SGI macros */
 #define SGIR_TGT_MASK               (0xffff)
@@ -317,6 +377,7 @@
 #define HCR_AMO_BIT                 BIT(5)
 #define HCR_TWI_BIT                 BIT(13)
 #define HCR_TWE_BIT                 BIT(14)
+#define HCR_TSC_BIT                 BIT(19)
 #define HCR_RW_BIT                  BIT(31)
 #define HCR_ATA_BIT                 BIT(56)
 
