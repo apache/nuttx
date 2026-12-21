@@ -3382,6 +3382,23 @@ _POSIX2_SW_DEV
 | nm                                | No      |
 +-----------------------------------+---------+
 
+Limits Below the POSIX Minimum
+==============================
+
+Two limits in ``<limits.h>`` are smaller than the POSIX minimum. NuttX keeps
+them small to save memory.
+
+* ``LINE_MAX`` is ``CONFIG_LINE_MAX``: 80 (64 with ``CONFIG_DEFAULT_SMALL``).
+  The POSIX minimum is 2048 (``_POSIX2_LINE_MAX``). NSH and other programs
+  use it as the size of line buffers, some of them on the stack, so a larger
+  value costs memory in every command.
+* ``HOST_NAME_MAX`` is ``CONFIG_HOST_NAME_MAX``: 32. The POSIX minimum is 255
+  (``_POSIX_HOST_NAME_MAX``). It sets the size of the host name, the NIS
+  domain name and ``struct utsname``.
+
+``sysconf(_SC_LINE_MAX)`` and ``sysconf(_SC_HOST_NAME_MAX)`` return the
+configured values. A board that needs the POSIX minimum can set the options.
+
 References
 ==========
 
