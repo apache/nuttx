@@ -144,6 +144,53 @@ static void _add_val(uint16_t *addr, uint32_t val)
 }
 
 /****************************************************************************
+ * Name: _load16, _store16, _load32, _store32, _load64, _store64
+ *
+ * Description:
+ *   These functions access the 16-bit, 32-bit and 64-bit data fields
+ *   written by the ADD, SUB, SET and PCREL data relocations.  Such a field
+ *   can start at any byte offset (for example the operand of
+ *   DW_CFA_advance_loc2 and DW_CFA_advance_loc4 in .eh_frame), so it is
+ *   accessed a byte at a time instead of through a possibly misaligned
+ *   uint16_t, uint32_t or uint64_t pointer.  The fields are little endian.
+ *
+ ****************************************************************************/
+
+static uint16_t _load16(const uint8_t *addr)
+{
+  return (uint16_t)(addr[0] | (addr[1] << 8));
+}
+
+static void _store16(uint8_t *addr, uint16_t val)
+{
+  addr[0] = val & 0xff;
+  addr[1] = (val >> 8) & 0xff;
+}
+
+static uint32_t _load32(const uint8_t *addr)
+{
+  return (uint32_t)addr[0] | ((uint32_t)addr[1] << 8) |
+         ((uint32_t)addr[2] << 16) | ((uint32_t)addr[3] << 24);
+}
+
+static void _store32(uint8_t *addr, uint32_t val)
+{
+  _store16(addr, val & 0xffff);
+  _store16(addr + 2, val >> 16);
+}
+
+static uint64_t _load64(const uint8_t *addr)
+{
+  return (uint64_t)_load32(addr) | ((uint64_t)_load32(addr + 4) << 32);
+}
+
+static void _store64(uint8_t *addr, uint64_t val)
+{
+  _store32(addr, (uint32_t)val);
+  _store32(addr + 4, (uint32_t)(val >> 32));
+}
+
+/****************************************************************************
  * Name: _calc_imm
  *
  * Description:
@@ -423,16 +470,28 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
   switch (relotype)
     {
       case R_RISCV_32:
+        {
+          binfo("%s at %08" PRIxPTR " [%08" PRIx32 "] "
+                "to sym=%p st_value=%" PRIxPTR "\n",
+                _get_rname(relotype),
+                addr, _load32((const uint8_t *)addr),
+                sym, (uintptr_t)sym->st_value);
+
+          _store32((uint8_t *)addr,
+                   (uint32_t)(sym->st_value + rel->r_addend));
+        }
+        break;
+
       case R_RISCV_64:
         {
           binfo("%s at %08" PRIxPTR " [%08" PRIx32 "] "
                 "to sym=%p st_value=%" PRIxPTR "\n",
                 _get_rname(relotype),
-                addr, _get_val((uint16_t *)addr),
+                addr, _load32((const uint8_t *)addr),
                 sym, (uintptr_t)sym->st_value);
 
-          _set_val((uint16_t *)addr,
-                   (uint32_t)(sym->st_value + rel->r_addend));
+          _store64((uint8_t *)addr,
+                   (uint64_t)(sym->st_value + rel->r_addend));
         }
         break;
 
@@ -751,42 +810,53 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
           binfo("%s at %08" PRIxPTR " [%08" PRIx32 "] "
                 "to sym=%p st_value=%" PRIxPTR "\n",
                 _get_rname(relotype),
-                addr, _get_val((uint16_t *)addr),
+                addr, _load32((const uint8_t *)addr),
                 sym, (uintptr_t)sym->st_value);
 
-          _set_val((uint16_t *)addr,
+          _store32((uint8_t *)addr,
                    (uint32_t)((long)sym->st_value + (long)rel->r_addend -
                               (long)addr));
         }
         break;
       case R_RISCV_ADD32:
         {
-          *(uint32_t *)addr += (uint32_t)(sym->st_value + rel->r_addend);
+          _store32((uint8_t *)addr,
+                   _load32((const uint8_t *)addr) +
+                   (uint32_t)(sym->st_value + rel->r_addend));
         }
         break;
       case R_RISCV_ADD64:
         {
-          *(uint64_t *)addr += (uint64_t)(sym->st_value + rel->r_addend);
+          _store64((uint8_t *)addr,
+                   _load64((const uint8_t *)addr) +
+                   (uint64_t)(sym->st_value + rel->r_addend));
         }
         break;
       case R_RISCV_SUB16:
         {
-          *(uint16_t *)addr -= (uint16_t)(sym->st_value + rel->r_addend);
+          _store16((uint8_t *)addr,
+                   _load16((const uint8_t *)addr) -
+                   (uint16_t)(sym->st_value + rel->r_addend));
         }
         break;
       case R_RISCV_SUB32:
         {
-          *(uint32_t *)addr -= (uint32_t)(sym->st_value + rel->r_addend);
+          _store32((uint8_t *)addr,
+                   _load32((const uint8_t *)addr) -
+                   (uint32_t)(sym->st_value + rel->r_addend));
         }
         break;
       case R_RISCV_SUB64:
         {
-          *(uint64_t *)addr -= (uint64_t)(sym->st_value + rel->r_addend);
+          _store64((uint8_t *)addr,
+                   _load64((const uint8_t *)addr) -
+                   (uint64_t)(sym->st_value + rel->r_addend));
         }
         break;
       case R_RISCV_SET16:
         {
-          *(uint16_t *)addr = (uint16_t)(sym->st_value + rel->r_addend);
+          _store16((uint8_t *)addr, (uint16_t)(sym->st_value +
+                                               rel->r_addend));
         }
         break;
       default:
