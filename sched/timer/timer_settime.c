@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
 #include <string.h>
@@ -167,6 +168,79 @@ static int timer_cpu_settime(FAR struct posix_timer_s *timer, int flags,
 }
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0 */
 
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: timer_real_now
+ *
+ * Description:
+ *   The time now on the clock of a CLOCK_REALTIME timer (pt_wclock).
+ *
+ ****************************************************************************/
+
+static int64_t timer_real_now(FAR struct posix_timer_s *timer)
+{
+  struct timespec ts;
+
+  if (timer->pt_wclock == WDOG_CLOCK_SLEWED)
+    {
+      return clock_slewtime_nsec();
+    }
+
+  nxclock_gettime(CLOCK_REALTIME, &ts);
+  return clock_wait_nsec(&ts);
+}
+
+/****************************************************************************
+ * Name: timer_real_start
+ *
+ * Description:
+ *   Start the watchdog of a CLOCK_REALTIME timer at the time at (ns) of its
+ *   clock, not earlier (wd_start_clock()).  An absolute timer counts on
+ *   CLOCK_REALTIME, a relative one on the slewed time, as Linux runs
+ *   relative CLOCK_REALTIME timers on its slewed CLOCK_MONOTONIC.  The
+ *   period of a periodic timer counts on the same clock.  pt_expected
+ *   keeps the system tick of pt_wtime.
+ *
+ ****************************************************************************/
+
+static int timer_real_start(FAR struct posix_timer_s *timer, int64_t at,
+                            wdparm_t itimer)
+{
+  bool realtime = timer->pt_wclock == WDOG_CLOCK_REALTIME;
+
+  timer->pt_expected = NSEC2TICK(clock_wait2nsec(realtime, timer->pt_wtime));
+
+  return wd_start_clock(&timer->pt_wdog, timer->pt_wclock, at,
+                        timer_timeout, itimer);
+}
+
+/****************************************************************************
+ * Name: timer_real_restart
+ *
+ * Description:
+ *   timer_restart() of a CLOCK_REALTIME timer: the same count of the
+ *   overruns, on the clock of the timer.
+ *
+ ****************************************************************************/
+
+static void timer_real_restart(FAR struct posix_timer_s *timer,
+                               wdparm_t itimer)
+{
+  int64_t period = TICK2NSEC((int64_t)timer->pt_delay);
+  int64_t now = timer_real_now(timer);
+  int64_t frame = 1;
+
+  if (now >= timer->pt_wtime)
+    {
+      frame = (now - timer->pt_wtime) / period + 1;
+    }
+
+  timer_overrun(timer, frame - 1);
+  timer->pt_wtime += frame * period;
+  timer_real_start(timer, timer->pt_wtime, itimer);
+}
+#endif /* CLOCK_ADJTIME_SOFT */
+
 /****************************************************************************
  * Name: timer_delay_validate
  *
@@ -267,6 +341,14 @@ static inline void timer_restart(FAR struct posix_timer_s *timer,
   clock_t frame;
 
   /* If this is a repetitive timer, then restart the watchdog */
+
+#ifdef CLOCK_ADJTIME_SOFT
+  if (timer->pt_delay && timer->pt_wclock != WDOG_CLOCK_SYSTEM)
+    {
+      timer_real_restart(timer, itimer);
+      return;
+    }
+#endif
 
   if (timer->pt_delay)
     {
@@ -495,6 +577,9 @@ int timer_settime(timer_t timerid, int flags,
        */
 
       wd_cancel(&timer->pt_wdog);
+#ifdef CLOCK_ADJTIME_SOFT
+      timer->pt_wclock = WDOG_CLOCK_SYSTEM;
+#endif
 
       /* Cancel any pending notification */
 
@@ -522,6 +607,31 @@ int timer_settime(timer_t timerid, int flags,
           if (timer_is_cputime(timer))
             {
               ret = timer_cpu_settime(timer, flags, &value->it_value);
+            }
+          else
+#endif
+#ifdef CLOCK_ADJTIME_SOFT
+          if (timer->pt_clock == CLOCK_REALTIME)
+            {
+              /* Not before CLOCK_REALTIME reaches an absolute time, nor
+               * before a relative time of CLOCK_REALTIME has passed,
+               * whatever the slew (adjtime()) or a set of the clock
+               */
+
+              if ((flags & TIMER_ABSTIME) != 0)
+                {
+                  timer->pt_wclock = WDOG_CLOCK_REALTIME;
+                  timer->pt_wtime  = clock_wait_nsec(&value->it_value);
+                }
+              else
+                {
+                  timer->pt_wclock = WDOG_CLOCK_SLEWED;
+                  timer->pt_wtime  = clock_slewtime_nsec() +
+                                     clock_wait_nsec(&value->it_value);
+                }
+
+              ret = timer_real_start(timer, timer->pt_wtime,
+                                     (wdparm_t)timer);
             }
           else
 #endif

@@ -443,8 +443,20 @@ static void timerfd_notify(FAR struct timerfd_priv_s *dev)
 
   if (dev->delay > 0)
     {
-      wd_start(&dev->wdog, dev->delay, timerfd_timeout,
-               (wdparm_t)dev);
+#ifdef CLOCK_ADJTIME_SOFT
+      /* A period of CLOCK_REALTIME: at the rate of the clock (adjtime()) */
+
+      if (dev->clock == CLOCK_REALTIME)
+        {
+          wd_start_realdelay(&dev->wdog, dev->delay, timerfd_timeout,
+                             (wdparm_t)dev);
+        }
+      else
+#endif
+        {
+          wd_start(&dev->wdog, dev->delay, timerfd_timeout,
+                   (wdparm_t)dev);
+        }
     }
   else
     {
@@ -558,6 +570,9 @@ int timerfd_settime(int fd, int flags,
   FAR struct file *filep;
   irqstate_t intflags;
   clock_t delay;
+#ifdef CLOCK_ADJTIME_SOFT
+  bool realwait;
+#endif
   int ret;
 
   /* Some sanity checks */
@@ -671,6 +686,9 @@ int timerfd_settime(int fd, int flags,
    * instead (assuming a repetitive timer).
    */
 
+#ifdef CLOCK_ADJTIME_SOFT
+  realwait = dev->clock == CLOCK_REALTIME && delay > 0;
+#endif
   if (delay <= 0)
     {
       delay = dev->delay;
@@ -686,7 +704,27 @@ int timerfd_settime(int fd, int flags,
 
   /* Then start the watchdog */
 
-  ret = wd_start(&dev->wdog, delay, timerfd_timeout, (wdparm_t)dev);
+#ifdef CLOCK_ADJTIME_SOFT
+  /* On CLOCK_REALTIME not before the clock reaches the time, or a relative
+   * time of the clock has passed, whatever the slew or a set of the clock
+   */
+
+  if (realwait && (flags & TFD_TIMER_ABSTIME) != 0)
+    {
+      ret = wd_start_realtime(&dev->wdog, &new_value->it_value,
+                              timerfd_timeout, (wdparm_t)dev);
+    }
+  else if (dev->clock == CLOCK_REALTIME && delay > 0)
+    {
+      ret = wd_start_realdelay(&dev->wdog, delay, timerfd_timeout,
+                               (wdparm_t)dev);
+    }
+  else
+#endif
+    {
+      ret = wd_start(&dev->wdog, delay, timerfd_timeout, (wdparm_t)dev);
+    }
+
   if (ret < 0)
     {
       timerfd_unregister_clock_notifier(dev);

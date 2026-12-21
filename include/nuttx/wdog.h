@@ -100,6 +100,10 @@ struct wdog_s
 #ifdef CONFIG_PIC
   FAR void        *picbase; /* PIC base address */
 #endif
+#ifdef CLOCK_ADJTIME_SOFT
+  int64_t          wtime;   /* Time of a wait on CLOCK_REALTIME (ns) */
+  uint8_t          wclock;  /* The clock of wtime: WDOG_CLOCK_* */
+#endif
 };
 
 /****************************************************************************
@@ -208,6 +212,106 @@ int wd_start(FAR struct wdog_s *wdog, clock_t delay,
          -EINVAL;
 }
 
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: wd_start_realtime
+ *
+ * Description:
+ *   Start a watchdog that expires when CLOCK_REALTIME reaches the time
+ *   realtime, not earlier: a slew or a set of CLOCK_REALTIME during the wait
+ *   does not end it early (wd_start_clock()).  Only with the software slew
+ *   of adjtime() (CLOCK_ADJTIME_SOFT).
+ *
+ * Input Parameters:
+ *   wdog     - Watchdog ID
+ *   realtime - The time of CLOCK_REALTIME
+ *   wdentry  - Function to call on timeout
+ *   arg      - Parameter to pass to wdentry
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success; a negated errno value is return to
+ *   indicate the nature of any failure.
+ *
+ ****************************************************************************/
+
+int wd_start_realtime(FAR struct wdog_s *wdog,
+                      FAR const struct timespec *realtime,
+                      wdentry_t wdentry, wdparm_t arg);
+
+/****************************************************************************
+ * Name: wd_start_realdelay
+ *
+ * Description:
+ *   Start a watchdog that expires after delay ticks of CLOCK_REALTIME: at
+ *   the rate of CLOCK_REALTIME (the slew of adjtime() and clock_adjtime()),
+ *   but a set of CLOCK_REALTIME (clock_settime()) does not move it.  This
+ *   is the time of a relative wait on CLOCK_REALTIME (nanosleep(), a
+ *   relative CLOCK_REALTIME timer).
+ *
+ * Input Parameters:
+ *   wdog     - Watchdog ID
+ *   delay    - Delay in clock ticks
+ *   wdentry  - Function to call on timeout
+ *   arg      - Parameter to pass to wdentry
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success; a negated errno value is return to
+ *   indicate the nature of any failure.
+ *
+ ****************************************************************************/
+
+int wd_start_realdelay(FAR struct wdog_s *wdog, clock_t delay,
+                       wdentry_t wdentry, wdparm_t arg);
+
+/****************************************************************************
+ * Name: wd_start_clock
+ *
+ * Description:
+ *   Start a watchdog that expires when the clock wclock
+ *   (WDOG_CLOCK_REALTIME or WDOG_CLOCK_SLEWED) reaches the time wtime (ns),
+ *   not earlier.  The watchdog converts the time into the system time with
+ *   the clock of now, and when it expires it checks the clock again: if the
+ *   clock was set back or runs slower than before, it starts again for the
+ *   rest.
+ *   wd_start_realtime() and wd_start_realdelay() use it; a periodic
+ *   timer uses it to keep the period on the clock of its first expiration.
+ *
+ * Input Parameters:
+ *   wdog     - Watchdog ID
+ *   wclock   - WDOG_CLOCK_REALTIME or WDOG_CLOCK_SLEWED
+ *   wtime    - The time on that clock (ns)
+ *   wdentry  - Function to call on timeout
+ *   arg      - Parameter to pass to wdentry
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success; a negated errno value is return to
+ *   indicate the nature of any failure.
+ *
+ ****************************************************************************/
+
+int wd_start_clock(FAR struct wdog_s *wdog, uint8_t wclock, int64_t wtime,
+                   wdentry_t wdentry, wdparm_t arg);
+
+/****************************************************************************
+ * Name: wd_gettime_clock
+ *
+ * Description:
+ *   The time remaining before a watchdog of wd_start_clock() expires, on
+ *   the clock of its wait (the time of the wait less the clock of now), not
+ *   on the system time.  wd_gettime() uses it for such a watchdog.
+ *
+ * Input Parameters:
+ *   wdog - watchdog ID
+ *
+ * Returned Value:
+ *   The time in ticks of the clock of the wait, rounded up.  Zero if the
+ *   watchdog is not active or its clock has reached the time.
+ *
+ ****************************************************************************/
+
+clock_t wd_gettime_clock(FAR struct wdog_s *wdog);
+#endif
+
 /****************************************************************************
  * Name: wd_start_next
  *
@@ -294,6 +398,15 @@ static inline_function int wd_cancel(FAR struct wdog_s *wdog)
 
 static inline_function clock_t wd_gettime(FAR struct wdog_s *wdog)
 {
+#ifdef CLOCK_ADJTIME_SOFT
+  /* A wait on CLOCK_REALTIME: the time remaining on its own clock */
+
+  if (wdog != NULL && wdog->wclock != WDOG_CLOCK_SYSTEM)
+    {
+      return wd_gettime_clock(wdog);
+    }
+#endif
+
   return wdog ? NSEC2TICK(hrtimer_gettime(&wdog->timer)) : 0;
 }
 
