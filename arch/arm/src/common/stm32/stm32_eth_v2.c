@@ -3571,6 +3571,16 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
       return ret;
     }
 
+#ifdef CONFIG_STM32_AUTONEG_10FD_ONLY
+  /* Advertise only 10BASE-T full duplex */
+
+  phydev->advertising &= ~(SUPPORTED_10BASET_HALF |
+                           SUPPORTED_100BASET_HALF |
+                           SUPPORTED_100BASET_FULL |
+                           SUPPORTED_1000BASET_HALF |
+                           SUPPORTED_1000BASET_FULL);
+#endif
+
   ret = phy_start(phydev);
   if (ret < 0 && ret != -EBUSY)
     {
