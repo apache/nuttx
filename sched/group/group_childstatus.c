@@ -269,21 +269,27 @@ void group_free_child(FAR struct child_status_s *child)
  *   child  - The structure to be added
  *
  * Returned Value:
- *   N
+ *   None
  *
  * Assumptions:
- *   Called during task creation processing in a safe context.  No special
- *   precautions are required here.
+ *   The caller does not hold the lock of the group.  Other threads of the
+ *   group can create children, and wait for children, at the same time:
+ *   the lock of the group keeps the list whole, as in
+ *   group_remove_child().
  *
  ****************************************************************************/
 
 void group_add_child(FAR struct task_group_s *group,
                      FAR struct child_status_s *child)
 {
+  irqstate_t flags;
+
   /* Add the entry into the TCB list of children */
 
+  flags = spin_lock_irqsave(&group->tg_lock);
   child->flink  = group->tg_children;
   group->tg_children = child;
+  spin_unlock_irqrestore(&group->tg_lock, flags);
 
   group_dump_children(group, "group_add_child");
 }

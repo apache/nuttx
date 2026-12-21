@@ -39,6 +39,7 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/sched.h>
+#include <nuttx/spinlock.h>
 #include <nuttx/tls.h>
 #include <group/group.h>
 #include <sched/sched.h>
@@ -126,9 +127,16 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
 
 #ifdef CONFIG_SCHED_HAVE_PARENT
 #  ifdef CONFIG_SCHED_CHILD_STATUS
+  /* Other threads of the caller can add children to its list at the same
+   * time (group_add_child()).  No thread of the new program runs yet: its
+   * list needs no lock.
+   */
+
+  spin_lock(&ptcb->group->tg_lock);
   child = chtcb->group->tg_children;
   chtcb->group->tg_children = ptcb->group->tg_children;
   ptcb->group->tg_children = child;
+  spin_unlock(&ptcb->group->tg_lock);
 #  else
   nchildren = chtcb->group->tg_nchildren;
   chtcb->group->tg_nchildren = ptcb->group->tg_nchildren;
