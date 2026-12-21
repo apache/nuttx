@@ -1039,6 +1039,14 @@ static int usbhost_mouse_poll(int argc, FAR char *argv[])
 
           if (rpt != NULL)
             {
+              /* A report without a wheel byte leaves an old byte there */
+
+              if ((size_t)nbytes < sizeof(struct usbhid_mousereport_s) +
+                                   (priv->reportid != 0))
+                {
+                  rpt->wdisp = 0;
+                }
+
               /* Get exclusive access to the mouse state data */
 
               ret = nxmutex_lock(&priv->lock);
