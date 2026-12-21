@@ -189,7 +189,6 @@ static ssize_t shmfs_read(FAR struct file *filep, FAR char *buffer,
   FAR struct shmfs_object_s *sho;
   ssize_t nread;
   off_t startpos;
-  off_t endpos;
 
   DEBUGASSERT(filep->f_inode->i_private != NULL);
 
@@ -201,23 +200,18 @@ static ssize_t shmfs_read(FAR struct file *filep, FAR char *buffer,
       return nread;
     }
 
-  if (filep->f_pos > sho->length)
+  startpos = filep->f_pos;
+  if (startpos < 0 || (size_t)startpos >= sho->length)
     {
       nread = 0;
       goto out;
     }
 
-  /* Handle attempts to read beyond the end of the file. */
+  /* Handle attempts to read beyond the end of the file without overflowing
+   * off_t when buflen is large.
+   */
 
-  startpos = filep->f_pos;
-  nread    = buflen;
-  endpos   = startpos + buflen;
-
-  if (endpos > sho->length)
-    {
-      endpos = sho->length;
-      nread  = endpos - startpos;
-    }
+  nread = MIN(buflen, sho->length - (size_t)startpos);
 
   /* Copy data from the memory object to the user buffer */
 
@@ -246,7 +240,6 @@ static ssize_t shmfs_write(FAR struct file *filep, FAR const char *buffer,
   FAR struct shmfs_object_s *sho;
   ssize_t nwritten;
   off_t startpos;
-  off_t endpos;
 
   DEBUGASSERT(filep->f_inode->i_private != NULL);
 
@@ -258,19 +251,19 @@ static ssize_t shmfs_write(FAR struct file *filep, FAR const char *buffer,
       return nwritten;
     }
 
-  /* Handle attempts to write beyond the end of the file */
+  /* Handle attempts to write beyond the end of the file.
+   * Doesn't support shm auto expand, truncate first.
+   */
 
   startpos = filep->f_pos;
-  nwritten = buflen;
-  endpos   = startpos + buflen;
-
-  /* Doesn't support shm auto expand, truncate first */
-
-  if (endpos > sho->length)
+  if (startpos < 0 || (size_t)startpos > sho->length ||
+      buflen > sho->length - (size_t)startpos)
     {
       nwritten = -EFBIG;
       goto out;
     }
+
+  nwritten = buflen;
 
   /* Copy data from the user buffer to the memory object */
 
