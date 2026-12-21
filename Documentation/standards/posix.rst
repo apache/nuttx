@@ -2586,10 +2586,8 @@ File Synchronization:
 +--------------------------------+---------+
 | API                            | Support |
 +================================+=========+
-| :c:func:`fsync`  [#fn13]_      | Yes     |
+| :c:func:`fsync`                | Yes     |
 +--------------------------------+---------+
-
-.. [#fn13] Revisit: why ``#undef  _POSIX_FSYNC`` in ``unistd.h`` ?
 
 _POSIX_IPV6
 -----------
