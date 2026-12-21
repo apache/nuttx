@@ -88,6 +88,29 @@ static void pipecommon_wakeup(FAR sem_t *sem)
 }
 
 /****************************************************************************
+ * Name: pipecommon_wakeone
+ *
+ * Description:
+ *   Wake one waiter of sem, the first by priority.  With no waiter, leave
+ *   one count for a reader that gave up d_bflock but does not wait yet.
+ *   New data wakes one reader only, and a reader that leaves data in the
+ *   buffer wakes the next one (see pipecommon_read()).  If each write
+ *   woke all readers, many readers that each take one byte would all run
+ *   and wait again for each byte that is written.
+ *
+ ****************************************************************************/
+
+static void pipecommon_wakeone(FAR sem_t *sem)
+{
+  int sval;
+
+  if (nxsem_get_value(sem, &sval) >= 0 && sval <= 0)
+    {
+      nxsem_post(sem);
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -500,6 +523,13 @@ ssize_t pipecommon_read(FAR struct file *filep, FAR char *buffer, size_t len)
 
   pipecommon_wakeup(&dev->d_wrsem);
 
+  /* A write wakes one reader only: if data is left, wake the next one */
+
+  if (!circbuf_is_empty(&dev->d_buffer))
+    {
+      pipecommon_wakeone(&dev->d_rdsem);
+    }
+
   rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
   pipe_dumpbuffer("From PIPE:", buffer, nread);
   return nread;
@@ -586,11 +616,9 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
                               POLLIN);
                 }
 
-              /* Yes.. Notify all of the waiting readers that more data is
-               * available.
-               */
+              /* Yes.. Wake a waiting reader: more data is available */
 
-              pipecommon_wakeup(&dev->d_rdsem);
+              pipecommon_wakeone(&dev->d_rdsem);
 
               /* Return the number of bytes written */
 
@@ -612,11 +640,9 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
 
               poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS, POLLIN);
 
-              /* Yes.. Notify all of the waiting readers that more data is
-               * available.
-               */
+              /* Yes.. Wake a waiting reader: more data is available */
 
-              pipecommon_wakeup(&dev->d_rdsem);
+              pipecommon_wakeone(&dev->d_rdsem);
             }
 
           last = nwritten;
@@ -773,7 +799,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
                                   POLLIN);
                     }
 
-                  pipecommon_wakeup(&dev->d_rdsem);
+                  pipecommon_wakeone(&dev->d_rdsem);
 
                   rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
                   uio_advance(uio, ntotal);
@@ -790,7 +816,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
                 {
                   poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS,
                               POLLIN);
-                  pipecommon_wakeup(&dev->d_rdsem);
+                  pipecommon_wakeone(&dev->d_rdsem);
                 }
 
               last = ntotal;
@@ -917,7 +943,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
       poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS, POLLIN);
     }
 
-  pipecommon_wakeup(&dev->d_rdsem);
+  pipecommon_wakeone(&dev->d_rdsem);
 
   rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
 
