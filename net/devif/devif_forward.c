@@ -60,12 +60,15 @@
 
 void devif_forward(FAR struct forward_s *fwd)
 {
-  DEBUGASSERT(fwd != NULL && fwd->f_iob != NULL && fwd->f_dev != NULL);
+  FAR struct net_driver_s *dev = fwd->f_dev;
 
-  /* Move the IOB chain that contains the L3 header and any data payload */
+  /* Move the IOB chain that contains the L3 header and any data payload.
+   * Its source already placed it in a buffer for dev when needed (d_alloc
+   * or insufficient headroom, see netdev_iob_clone_alloc).
+   */
 
-  netdev_iob_replace(fwd->f_dev, fwd->f_iob);
-
-  fwd->f_dev->d_sndlen = 0;
+  DEBUGASSERT(fwd->f_iob->io_offset >= CONFIG_NET_LL_GUARDSIZE);
+  netdev_iob_replace(dev, fwd->f_iob);
+  dev->d_sndlen = 0;
   fwd->f_iob = NULL;
 }

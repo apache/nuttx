@@ -40,6 +40,7 @@
 #include <sys/socket.h>
 
 #include <inttypes.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -948,7 +949,8 @@ static uint32_t psock_send_eventhandler(FAR struct net_driver_s *dev,
               /* alloc iob */
 
               netdev_iob_prepare_with_size(dev,
-                                           sndlen + tcpip_hdrsize(conn));
+                                           sndlen + tcpip_hdrsize(conn),
+                                           true, UINT_MAX);
             }
 #endif
 
