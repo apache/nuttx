@@ -38,13 +38,13 @@
  * Name: getlocalename_l
  *
  * Description:
- *   Return the name of the locale of one category of a locale object
+ *   Return the locale name for one or all categories of a locale object
  *   (POSIX.1-2024).  LC_GLOBAL_LOCALE means the global locale.  NuttX
  *   supports only the "C" locale, so every category of every locale is
  *   "C".
  *
  * Input Parameters:
- *   category - LC_CTYPE, LC_NUMERIC, ... (not LC_ALL)
+ *   category - LC_CTYPE through LC_MESSAGES, or LC_ALL
  *   locobj   - A locale object, or LC_GLOBAL_LOCALE
  *
  * Returned Value:
@@ -57,7 +57,7 @@ FAR const char *getlocalename_l(int category, locale_t locobj)
 {
   UNUSED(locobj);
 
-  if (category < 0 || category >= LC_ALL)
+  if (category < 0 || category > LC_ALL)
     {
       set_errno(EINVAL);
       return NULL;
