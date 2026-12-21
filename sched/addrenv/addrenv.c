@@ -131,7 +131,13 @@ static void addrenv_switch_kernel(void)
   int cpu;
   int i;
 
-  flags = spin_lock_irqsave_nopreempt(&g_addrenv_lock);
+  /* Interrupts stay off while the lock is held, so this CPU cannot switch.
+   * Do not lock the scheduler: some architectures call addrenv_switch()
+   * in up_switch_context() in task context, where sched_unlock() must not
+   * run.
+   */
+
+  flags = spin_lock_irqsave(&g_addrenv_lock);
 
   cpu = this_cpu();
   curr = g_addrenv[cpu];
@@ -160,7 +166,7 @@ static void addrenv_switch_kernel(void)
         }
     }
 
-  spin_unlock_irqrestore_nopreempt(&g_addrenv_lock, flags);
+  spin_unlock_irqrestore(&g_addrenv_lock, flags);
 
   /* Drop it after the lock is released, as addrenv_switch() does */
 
@@ -305,7 +311,9 @@ int addrenv_switch(FAR struct tcb_s *tcb)
       return OK;
     }
 
-  flags = spin_lock_irqsave_nopreempt(&g_addrenv_lock);
+  /* Not the scheduler lock, see addrenv_switch_kernel() */
+
+  flags = spin_lock_irqsave(&g_addrenv_lock);
 
   cpu = this_cpu();
   curr = g_addrenv[cpu];
@@ -350,7 +358,7 @@ int addrenv_switch(FAR struct tcb_s *tcb)
       g_addrenv[cpu] = next;
     }
 
-  spin_unlock_irqrestore_nopreempt(&g_addrenv_lock, flags);
+  spin_unlock_irqrestore(&g_addrenv_lock, flags);
 
   /* Drop the old address environment after the lock is released:
    * addrenv_drop() may queue work, which enters the critical section.
