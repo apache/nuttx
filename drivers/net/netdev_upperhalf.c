@@ -340,7 +340,7 @@ static void netdev_upper_txavail_work(FAR struct netdev_upperhalf_s *upper)
        * every completion that landed while we were transmitting.
        */
 
-      atomic_xchg(&upper->txdone, 0);
+      (void)atomic_xchg(&upper->txdone, 0);
 
       do
         {
@@ -2036,7 +2036,7 @@ void netdev_lower_txdone(FAR struct netdev_lowerhalf_s *dev)
    * cannot miss a completion and strand a re-queued packet.
    */
 
-  atomic_xchg(&upper->txdone, 1);
+  (void)atomic_xchg(&upper->txdone, 1);
 
 #ifdef CONFIG_NET_VLAN
   /* VLAN children transmit through the real device.  A child whose packet
