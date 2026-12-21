@@ -643,6 +643,27 @@ struct net_driver_s
   CODE int (*d_ioctl)(FAR struct net_driver_s *dev, int cmd,
                       unsigned long arg);
 #endif
+#if CONFIG_IOB_EXTRA_HEADS > 0
+  /* Optional: driver-supplied IOB allocator. When set, the network stack
+   * obtains the device IOB from this callback instead of the global IOB
+   * pool. The returned IOB is owned by the device and reserved for
+   * CONFIG_NET_LL_GUARDSIZE at its head.
+   *
+   *   dev       - The device requesting the buffer.
+   *   size      - Requested total buffer capacity in bytes, including the
+   *               L2 guard. 0 means "default single IOB
+   *               (CONFIG_IOB_BUFSIZE)".
+   *   throttled - Draw from the throttled reserve when true.
+   *   timeout   - Allocation timeout in milliseconds (0 = no wait,
+   *               UINT_MAX = wait forever).
+   *
+   * Returns a prepared FAR struct iob_s * on success, or NULL on failure.
+   */
+
+  CODE FAR struct iob_s *(*d_alloc)(FAR struct net_driver_s *dev,
+                                    uint16_t size, bool throttled,
+                                    unsigned int timeout);
+#endif
 
 #ifdef CONFIG_NET_CANFORWARD
   FAR hash_head_t *d_cangw_rules; /* Allocated on first add_cangw_rule */
@@ -1159,15 +1180,88 @@ int netdev_iob_prepare(FAR struct net_driver_s *dev, bool throttled,
  * Name: netdev_iob_prepare_with_size
  *
  * Description:
- *   Pre-alloc the iob for the data to be sent with the specified size.
+ *   Prepare data buffer for a given NIC, big enough for a packet of the
+ *   given size, which excludes the l2 guard size.  Unlike
+ *   netdev_iob_prepare() a buffer in place but too small for the packet is
+ *   replaced.  The resulting iob layout is the one above.
  *
  * Assumptions:
  *   The caller has locked the network.
  *
+ * Returned Value:
+ *   OK on success, or a negative errno value on allocation failure.
+ *
  ****************************************************************************/
 
-void netdev_iob_prepare_with_size(FAR struct net_driver_s *dev,
-                                  uint16_t size);
+int netdev_iob_prepare_with_size(FAR struct net_driver_s *dev, uint16_t size,
+                                 bool throttled, unsigned int timeout);
+
+/****************************************************************************
+ * Name: netdev_iob_timedalloc
+ *
+ * Description:
+ *   Allocate and initialize a single IOB for a given NIC, waiting up to the
+ *   caller-specified timeout.  This is the allocation core of
+ *   netdev_iob_prepare(): it dispatches to the driver-supplied d_alloc
+ *   callback when present (CONFIG_IOB_EXTRA_HEADS > 0), otherwise to the
+ *   global IOB pool, but it returns the prepared IOB to the caller WITHOUT
+ *   assigning dev->d_iob or dev->d_buf.  The returned IOB has
+ *   CONFIG_NET_LL_GUARDSIZE reserved at its head and is owned by the device.
+ *
+ * Input Parameters:
+ *   dev       - The device requesting the buffer.
+ *   size      - Requested total buffer capacity in bytes, including the
+ *               L2 guard.
+ *   throttled - Draw from the throttled reserve when true.
+ *   timeout   - Allocation timeout in milliseconds (0 = no wait,
+ *               UINT_MAX = wait forever).
+ *
+ * Assumptions:
+ *   The caller has locked the network.
+ *
+ * Returned Value:
+ *   A prepared FAR struct iob_s * on success, or NULL on allocation failure.
+ *
+ ****************************************************************************/
+
+FAR struct iob_s *netdev_iob_timedalloc(FAR struct net_driver_s *dev,
+                                        uint16_t size, bool throttled,
+                                        unsigned int timeout);
+
+/****************************************************************************
+ * Name: netdev_iob_alloc
+ *
+ * Description:
+ *   Allocate and initialize a single IOB for a given NIC, waiting
+ *   indefinitely for a buffer to become available.  Same source selection
+ *   as netdev_iob_timedalloc (driver-supplied d_alloc when present,
+ *   otherwise the global IOB pool).
+ *
+ ****************************************************************************/
+
+static inline_function FAR struct iob_s *
+netdev_iob_alloc(FAR struct net_driver_s *dev, uint16_t size, bool throttled)
+{
+  return netdev_iob_timedalloc(dev, size, throttled, UINT_MAX);
+}
+
+/****************************************************************************
+ * Name: netdev_iob_tryalloc
+ *
+ * Description:
+ *   Try to allocate and initialize a single IOB for a given NIC without
+ *   waiting for a buffer to become free.  Same source selection as
+ *   netdev_iob_timedalloc (driver-supplied d_alloc when present,
+ *   otherwise the global IOB pool).
+ *
+ ****************************************************************************/
+
+static inline_function FAR struct iob_s *
+netdev_iob_tryalloc(FAR struct net_driver_s *dev, uint16_t size,
+                    bool throttled)
+{
+  return netdev_iob_timedalloc(dev, size, throttled, 0);
+}
 
 /****************************************************************************
  * Name: netdev_iob_replace / netdev_iob_replace_l2
@@ -1359,6 +1453,30 @@ bool netdev_ipv4_is_broadcast(FAR struct net_driver_s *dev, in_addr_t addr);
 int netdev_ipv4_foreach(FAR struct net_driver_s *dev,
                         devif_ipv4_callback_t callback, FAR void *arg);
 #endif
+
+/****************************************************************************
+ * Name: netdev_iob_clone_alloc
+ *
+ * Description:
+ *   Clone an IOB chain into a buffer for dev, from its allocator (d_alloc)
+ *   or the global pool when it supplies none, with CONFIG_NET_LL_GUARDSIZE
+ *   reserved at the head.  For a copy that is sent on dev, e.g. a
+ *   forwarded packet.  A d_alloc device must still accept a foreign
+ *   buffer on transmit, as the pool fallback hands it one.
+ *
+ * Input Parameters:
+ *   dev       - The device the copy is sent on.
+ *   iob       - The IOB chain to clone.
+ *   throttled - Draw from the throttled reserve when true.
+ *
+ * Assumptions:
+ *   The caller has locked the network.
+ *
+ ****************************************************************************/
+
+FAR struct iob_s *netdev_iob_clone_alloc(FAR struct net_driver_s *dev,
+                                         FAR struct iob_s *iob,
+                                         bool throttled);
 
 /****************************************************************************
  * Name: netdev_ipv6_add/del
