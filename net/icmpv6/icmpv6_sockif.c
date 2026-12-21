@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <stdbool.h>
@@ -290,6 +291,84 @@ static int icmpv6_close(FAR struct socket *psock)
 #ifdef CONFIG_NET_SOCKOPTS
 
 /****************************************************************************
+ * Name: icmpv6_gethopopts
+ *
+ * Description:
+ *   Get the Hop-by-Hop Options header that was set with IPV6_HOPOPTS.
+ *
+ * Input Parameters:
+ *   psock     Socket structure of the socket to query
+ *   value     Location to return the header
+ *   value_len Size of the location; returns the size of the header or 0
+ *
+ * Returned Value:
+ *   Returns zero (OK) on success, or a negated errno value.
+ *
+ ****************************************************************************/
+
+static int icmpv6_gethopopts(FAR struct socket *psock, FAR void *value,
+                             FAR socklen_t *value_len)
+{
+  FAR struct icmpv6_conn_s *conn = psock->s_conn;
+
+  if (psock->s_type != SOCK_RAW)
+    {
+      return -ENOPROTOOPT;
+    }
+
+  conn_lock(&conn->sconn);
+  *value_len = MIN(*value_len, conn->hopoptslen);
+  memcpy(value, &conn->hopopts, *value_len);
+  conn_unlock(&conn->sconn);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: icmpv6_sethopopts
+ *
+ * Description:
+ *   Set the Hop-by-Hop Options header of the messages to send (RFC 3542).
+ *   Only one unit of 8 bytes is supported, enough for a Router Alert.
+ *
+ * Input Parameters:
+ *   psock     Socket structure of the socket to operate on
+ *   value     The header.  The next header field is ignored.
+ *   value_len The size of the header, or 0 to remove it
+ *
+ * Returned Value:
+ *   Returns zero (OK) on success, or a negated errno value.
+ *
+ ****************************************************************************/
+
+static int icmpv6_sethopopts(FAR struct socket *psock, FAR const void *value,
+                             socklen_t value_len)
+{
+  FAR const struct ipv6_hopbyhop_extension_s *hopopts = value;
+  FAR struct icmpv6_conn_s *conn = psock->s_conn;
+
+  if (psock->s_type != SOCK_RAW)
+    {
+      return -ENOPROTOOPT;
+    }
+
+  if (value_len != 0 &&
+      (value_len != sizeof(*hopopts) || hopopts->len != 0))
+    {
+      return -EINVAL;
+    }
+
+  conn_lock(&conn->sconn);
+  if (value_len != 0)
+    {
+      conn->hopopts = *hopopts;
+    }
+
+  conn->hopoptslen = value_len;
+  conn_unlock(&conn->sconn);
+  return OK;
+}
+
+/****************************************************************************
  * Name: icmpv6_getsockopt_internal
  *
  * Description:
@@ -385,6 +464,11 @@ static int icmpv6_getsockopt(FAR struct socket *psock, int level, int option,
   switch (level)
     {
       case SOL_IPV6:
+        if (option == IPV6_HOPOPTS)
+          {
+            return icmpv6_gethopopts(psock, value, value_len);
+          }
+
         return ipv6_getsockopt(psock, option, value, value_len);
 
       case SOL_ICMPV6:
@@ -488,6 +572,11 @@ static int icmpv6_setsockopt(FAR struct socket *psock, int level, int option,
   switch (level)
     {
       case SOL_IPV6:
+        if (option == IPV6_HOPOPTS)
+          {
+            return icmpv6_sethopopts(psock, value, value_len);
+          }
+
         return ipv6_setsockopt(psock, option, value, value_len);
 
       case SOL_ICMPV6:
