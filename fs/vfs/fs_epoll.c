@@ -374,7 +374,7 @@ static int epoll_do_poll(FAR struct file *filep,
 
       list_for_every_entry(&eph->setup, epn, epoll_node_t, node)
         {
-          if (epn->notified && epn->pfd.revents != 0)
+          if (epn->notified && atomic_read(&epn->pfd.revents) != 0)
             {
               eventset |= POLLIN;
               break;
@@ -385,7 +385,7 @@ static int epoll_do_poll(FAR struct file *filep,
         {
           list_for_every_entry(&eph->teardown, epn, epoll_node_t, node)
             {
-              if (epn->notified && epn->pfd.revents != 0)
+              if (epn->notified && atomic_read(&epn->pfd.revents) != 0)
                 {
                   eventset |= POLLIN;
                   break;
@@ -531,7 +531,7 @@ static int epoll_setup(FAR epoll_head_t *eph)
 
       epoll_disarm(epn);
       epn->notified    = false;
-      epn->pfd.revents = 0;
+      atomic_set(&epn->pfd.revents, 0);
       ret = epoll_arm(epn);
       if (ret < 0)
         {
@@ -547,6 +547,30 @@ static int epoll_setup(FAR epoll_head_t *eph)
   eph->insetup = false;
   nxrmutex_unlock(&eph->lock);
   return ret;
+}
+
+/****************************************************************************
+ * Name: epoll_take
+ *
+ * Description:
+ *   Take the events of a notified node, under the lock of the set.  The
+ *   file can notify the node on another CPU at the same time, without this
+ *   lock (poll_notify()).  So clear the flag first, then take the events in
+ *   one atomic operation.  An event that comes after that sets the flag
+ *   again, and no event that was taken comes back.
+ *
+ * Input Parameters:
+ *   epn - The epoll node
+ *
+ * Returned Value:
+ *   The events of the node, or zero
+ *
+ ****************************************************************************/
+
+static pollevent_t epoll_take(FAR epoll_node_t *epn)
+{
+  epn->notified = false;
+  return atomic_xchg(&epn->pfd.revents, 0);
 }
 
 /****************************************************************************
@@ -572,6 +596,7 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 {
   FAR epoll_node_t *tepn;
   FAR epoll_node_t *epn;
+  pollevent_t revents;
   bool pending = false;
   int i = 0;
   int ret;
@@ -599,36 +624,39 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 
       if ((epn->pfd.events & EPOLLET) != 0)
         {
-          if (epn->pfd.revents == 0)
+          if (i >= maxevents)
             {
-              /* A POLLALWAYS notification with nothing to report.  The
-               * registration is still valid; leaving the flag set would
-               * strand this node, never reported nor registered again.
+              /* Array full.  An ET node stays registered, so the driver
+               * will not notify again; post the semaphore below or the
+               * next epoll_wait() blocks with this event pending.  A node
+               * with nothing to report keeps its flag until then.
                */
 
-              epn->notified = false;
+              if (atomic_read(&epn->pfd.revents) != 0)
+                {
+                  pending = true;
+                }
+
+              continue;
             }
-          else if (i < maxevents)
+
+          /* A node with nothing to report (a POLLALWAYS notification) also
+           * loses its flag: the registration is still valid, and leaving
+           * the flag set would strand this node, never reported nor
+           * registered again.
+           */
+
+          revents = epoll_take(epn);
+          if (revents != 0)
             {
               evs[i].data      = epn->data;
-              evs[i++].events  = epn->pfd.revents;
-              epn->notified    = false;
-              epn->pfd.revents = 0;
+              evs[i++].events  = revents;
               if ((epn->pfd.events & EPOLLONESHOT) != 0)
                 {
                   epoll_disarm(epn);
                   list_delete(&epn->node);
                   list_add_tail(&eph->oneshot, &epn->node);
                 }
-            }
-          else
-            {
-              /* Array full.  An ET node stays registered, so the driver
-               * will not notify again; post the semaphore below or the
-               * next epoll_wait() blocks with this event pending.
-               */
-
-              pending = true;
             }
         }
       else
@@ -643,12 +671,15 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 
           list_delete(&epn->node);
 
-          if (epn->pfd.revents != 0 && i < maxevents)
+          /* A node with no room in the array keeps its event for the next
+           * epoll_wait().
+           */
+
+          revents = i < maxevents ? epoll_take(epn) : 0;
+          if (revents != 0)
             {
               evs[i].data      = epn->data;
-              evs[i++].events  = epn->pfd.revents;
-              epn->notified    = false;
-              epn->pfd.revents = 0;
+              evs[i++].events  = revents;
               if ((epn->pfd.events & EPOLLONESHOT) != 0)
                 {
                   epoll_disarm(epn);
@@ -662,14 +693,8 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
           else
             {
               /* A notification with nothing to report: the node waits for
-               * a new one.  A node with no room in the array keeps its
-               * event for the next epoll_wait().
+               * a new one.
                */
-
-              if (epn->pfd.revents == 0)
-                {
-                  epn->notified = false;
-                }
 
               list_add_tail(&eph->teardown, &epn->node);
             }
@@ -726,7 +751,7 @@ static void epoll_default_cb(FAR struct pollfd_s *fds)
   int semcount = 0;
 
   epn->notified = true;
-  if (fds->revents != 0)
+  if (atomic_read(&fds->revents) != 0)
     {
       nxsem_get_value(&epn->eph->sem, &semcount);
       if (semcount < 1)
@@ -914,7 +939,7 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
         epn->pfd.fd      = fd;
         epn->pfd.arg     = epn;
         epn->pfd.cb      = epoll_default_cb;
-        epn->pfd.revents = 0;
+        atomic_set(&epn->pfd.revents, 0);
 
         ret = file_get(fd, &epn->filep);
         if (ret < 0)
@@ -990,7 +1015,7 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
                     epn->notified    = false;
                     epn->data        = ev->data;
                     epn->pfd.events  = ev->events | POLLALWAYS;
-                    epn->pfd.revents = 0;
+                    atomic_set(&epn->pfd.revents, 0);
 
                     ret = epoll_arm(epn);
                     if (ret < 0)
@@ -1020,7 +1045,7 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
                     epn->notified    = false;
                     epn->data        = ev->data;
                     epn->pfd.events  = ev->events | POLLALWAYS;
-                    epn->pfd.revents = 0;
+                    atomic_set(&epn->pfd.revents, 0);
 
                     ret = epoll_arm(epn);
                     if (ret < 0)
@@ -1043,7 +1068,7 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
                 epn->notified    = false;
                 epn->data        = ev->data;
                 epn->pfd.events  = ev->events | POLLALWAYS;
-                epn->pfd.revents = 0;
+                atomic_set(&epn->pfd.revents, 0);
 
                 ret = epoll_arm(epn);
                 if (ret < 0)

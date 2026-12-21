@@ -27,6 +27,7 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/atomic.h>
 #include <nuttx/compiler.h>
 
 #include <stdint.h>
@@ -70,7 +71,7 @@ struct pollfd_s
 {
   int          fd;      /* The descriptor being polled */
   pollevent_t  events;  /* The input event flags */
-  pollevent_t  revents; /* The output event flags */
+  atomic_t     revents; /* The output event flags */
   FAR void    *arg;     /* The poll callback function argument */
   pollcb_t     cb;      /* The poll callback function */
   FAR void    *priv;    /* For use by drivers */

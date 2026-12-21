@@ -100,13 +100,13 @@ static inline void poll_teardown(FAR struct pollfd_s *fds, nfds_t nfds,
           fds[i].filep = NULL;
           if (ret < 0)
             {
-              fds[i].revents |= POLLERR;
+              atomic_or(&fds[i].revents, POLLERR);
             }
         }
 
       /* Check if any events were posted */
 
-      if (fds[i].revents != 0)
+      if (atomic_read(&fds[i].revents) != 0)
         {
           (*count)++;
         }
@@ -141,7 +141,7 @@ static inline int poll_setup(FAR struct pollfd_s *fds, nfds_t nfds,
 
       fds[i].arg     = sem;
       fds[i].cb      = poll_default_cb;
-      fds[i].revents = 0;
+      atomic_set(&fds[i].revents, 0);
       fds[i].priv    = NULL;
       fds[i].filep   = NULL;
 
@@ -165,7 +165,7 @@ static inline int poll_setup(FAR struct pollfd_s *fds, nfds_t nfds,
           ret = file_get(fds[i].fd, &filep);
           if (ret < 0)
             {
-              fds[i].revents = POLLNVAL;
+              atomic_set(&fds[i].revents, POLLNVAL);
               fds[i].arg = NULL;
               fds[i].cb = NULL;
               count++;
@@ -178,7 +178,7 @@ static inline int poll_setup(FAR struct pollfd_s *fds, nfds_t nfds,
           if (ret < 0)
             {
               file_put(filep);
-              fds[i].revents |= POLLERR;
+              atomic_or(&fds[i].revents, POLLERR);
               fds[i].arg = NULL;
               fds[i].cb = NULL;
             }
@@ -187,7 +187,7 @@ static inline int poll_setup(FAR struct pollfd_s *fds, nfds_t nfds,
               fds[i].filep = filep;
             }
 
-          if (fds[i].revents != 0)
+          if (atomic_read(&fds[i].revents) != 0)
             {
               count++;
             }
@@ -283,6 +283,8 @@ void poll_notify(FAR struct pollfd_s **afds, int nfds, pollevent_t eventset)
 {
   int i;
   FAR struct pollfd_s *fds;
+  pollevent_t revents;
+  pollevent_t set;
 
   DEBUGASSERT(afds != NULL && nfds >= 1);
 
@@ -293,23 +295,30 @@ void poll_notify(FAR struct pollfd_s **afds, int nfds, pollevent_t eventset)
         {
           /* The error event must be set in fds->revents */
 
-          fds->revents |= eventset & (fds->events | POLLERR | POLLHUP) &
-                          ~POLLALWAYS;
+          set = eventset & (fds->events | POLLERR | POLLHUP) & ~POLLALWAYS;
+
+          /* An epoll set takes the events of its members on another CPU
+           * while they are notified (epoll_teardown()).  Change
+           * fds->revents with atomic operations only, so that no event
+           * is lost and no event that was taken comes back.
+           */
+
+          revents = atomic_or(&fds->revents, set) | set;
 
           /* POLLHUP and POLLOUT are mutually exclusive (POSIX).  POLLERR
            * may come with POLLOUT, as on Linux.
            */
 
-          if ((fds->revents & POLLHUP) != 0)
+          if ((revents & POLLHUP) != 0 && (revents & POLLOUT) != 0)
             {
-              fds->revents &= ~POLLOUT;
+              revents = atomic_and(&fds->revents, ~POLLOUT) & ~POLLOUT;
             }
 
-          if ((fds->revents != 0 ||
+          if ((revents != 0 ||
                (fds->events & eventset & POLLALWAYS) != 0) &&
               fds->cb != NULL)
             {
-              finfo("Report events: %08" PRIx32 "\n", fds->revents);
+              finfo("Report events: %08" PRIx32 "\n", revents);
               fds->cb(fds);
             }
         }
@@ -593,7 +602,7 @@ int nx_poll(FAR struct pollfd *fds, nfds_t nfds, int timeout,
 
   for (i = 0; i < nfds; i++)
     {
-      fds[i].revents = kfds[i].revents;
+      fds[i].revents = atomic_read(&kfds[i].revents);
     }
 
   if (kfds != sfds)
