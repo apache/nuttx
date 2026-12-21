@@ -97,9 +97,9 @@ static uint64_t nxmq_rcvtimeout(FAR const hrtimer_t *timer, uint64_t expired)
  *
  * Description:
  *   This is internal, common logic shared by both [nx]mq_receive and
- *   [nx]mq_timedreceive.  This function waits for a message to be received
- *   on the specified message queue, removes the message from the queue, and
- *   returns it.
+ *   [nx]mq_timedreceive.  This function waits until a sender gives a
+ *   message to the calling task (see nxmq_handoff_msg()), and returns that
+ *   message.  The message is never added to the message queue.
  *
  * Input Parameters:
  *   msgq   - Message queue descriptor
@@ -115,6 +115,7 @@ static uint64_t nxmq_rcvtimeout(FAR const hrtimer_t *timer, uint64_t expired)
  * Assumptions:
  * - The caller has provided all validity checking of the input parameters
  *   using nxmq_verify_receive.
+ * - The caller has found the message queue empty.
  * - Interrupts should be disabled throughout this call.  This is necessary
  *   because messages can be sent from interrupt level processing.
  * - For mq_timedreceive, setting of the timer and this wait must be atomic.
@@ -127,6 +128,7 @@ int nxmq_wait_receive(FAR struct mqueue_inode_s *msgq,
                       clock_t ticks)
 {
   FAR struct mqueue_msg_s *newmsg;
+  FAR struct mqueue_msg_s *oldmsg;
   FAR struct tcb_s *rtcb = this_task();
 
 #ifdef CONFIG_CANCELLATION_POINTS
@@ -163,44 +165,51 @@ int nxmq_wait_receive(FAR struct mqueue_inode_s *msgq,
       tcb_timer_start_ticks(rtcb, ticks, nxmq_rcvtimeout);
     }
 
-  /* Get the message from the head of the queue */
+  /* A sender gives its message to this task in 'waitmsg' of the TCB.  A
+   * signal handler may run on this task after it was given a message and
+   * before it takes the message below.  If the signal handler waits for
+   * a message as well, the message of the interrupted wait must not be
+   * lost.  So save 'waitmsg' here and restore it when the wait is over.
+   */
 
-  while ((newmsg = (FAR struct mqueue_msg_s *)
-                   list_remove_head(&msgq->msglist)) == NULL)
-    {
-      msgq->cmn.nwaitnotempty++;
+  oldmsg        = rtcb->waitmsg;
+  rtcb->waitmsg = NULL;
 
-      /* Initialize the 'errcode" used to communication wake-up error
-       * conditions.
-       */
+  msgq->cmn.nwaitnotempty++;
 
-      rtcb->waitobj = msgq;
-      rtcb->errcode = OK;
+  /* Initialize the 'errcode" used to communication wake-up error
+   * conditions.
+   */
 
-      /* Remove the tcb task from the running list. */
+  rtcb->waitobj = msgq;
+  rtcb->errcode = OK;
 
-      nxsched_remove_self(rtcb);
+  /* Remove the tcb task from the running list. */
 
-      /* Add the task to the specified blocked task list */
+  nxsched_remove_self(rtcb);
 
-      rtcb->task_state = TSTATE_WAIT_MQNOTEMPTY;
-      nxsched_add_prioritized(rtcb, MQ_WNELIST(msgq->cmn));
+  /* Add the task to the specified blocked task list */
 
-      /* Now, perform the context switch */
+  rtcb->task_state = TSTATE_WAIT_MQNOTEMPTY;
+  nxsched_add_prioritized(rtcb, MQ_WNELIST(msgq->cmn));
 
-      up_switch_context(this_task(), rtcb);
+  /* Now, perform the context switch */
 
-      /* When we resume at this point, either (1) the message queue
-       * is no longer empty, or (2) the wait has been interrupted by
-       * a signal.  We can detect the latter case be examining the
-       * errno value (should be either EINTR or ETIMEDOUT).
-       */
+  up_switch_context(this_task(), rtcb);
 
-      if (rtcb->errcode != OK)
-        {
-          break;
-        }
-    }
+  /* When we resume at this point, either (1) a sender has given its
+   * message to this task, or (2) the wait has been interrupted by
+   * a signal.  We can detect the latter case be examining the
+   * errno value (should be either EINTR or ETIMEDOUT).
+   *
+   * There is no need to wait again:  In case (1) the message belongs to
+   * this task only, no other task can have received it.
+   */
+
+  newmsg        = rtcb->waitmsg;
+  rtcb->waitmsg = oldmsg;
+
+  DEBUGASSERT(newmsg != NULL || rtcb->errcode != OK);
 
   if (abstime || ticks >= 0)
     {

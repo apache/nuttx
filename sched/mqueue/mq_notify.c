@@ -88,14 +88,15 @@
  * POSIX Compatibility:
  *   int mq_notify(mqd_t mqdes, const struct sigevent *notification);
  *
- *   The notification will be sent to the registered task even if another
- *   task is waiting for the message queue to become non-empty.  This is
- *   inconsistent with the POSIX specification which says, "If a process
- *   has registered for notification of message a arrival at a message
- *   queue and some process is blocked in [nx]mq_receive() waiting to receive
- *   a message when a message arrives at the queue, the arriving message
- *   message shall satisfy [nx]mq_receive()... The resulting behavior is as
- *   if the message queue remains empty, and no notification shall be sent."
+ *   The notification is not sent if another task is waiting for the
+ *   message queue to become non-empty.  The message is given to that task
+ *   directly (see nxmq_handoff_msg()).  This is consistent with the POSIX
+ *   specification which says, "If a process has registered for
+ *   notification of message arrival at a message queue and some process
+ *   is blocked in [nx]mq_receive() waiting to receive a message when a
+ *   message arrives at the queue, the arriving message shall satisfy
+ *   [nx]mq_receive()... The resulting behavior is as if the message queue
+ *   remains empty, and no notification shall be sent."
  *
  ****************************************************************************/
 

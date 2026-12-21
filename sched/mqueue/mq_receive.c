@@ -207,7 +207,10 @@ ssize_t file_mq_timedreceive_internal(FAR struct file *mq, FAR char *msg,
           return -EAGAIN;
         }
 
-      /* Wait & get the message from the message queue */
+      /* Wait until a sender gives a message to this task.  That message
+       * was never added to the message queue, so the number of messages
+       * in the queue does not change.
+       */
 
       ret = nxmq_wait_receive(msgq, &mqmsg, abstime, ticks);
       if (ret < 0)
@@ -216,19 +219,21 @@ ssize_t file_mq_timedreceive_internal(FAR struct file *mq, FAR char *msg,
           return ret;
         }
     }
-
-  /* If we got message, then decrement the number of messages in
-   * the queue while we are still in the critical section
-   */
-
-  if (msgq->nmsgs-- == msgq->maxmsgs)
+  else
     {
-      nxmq_pollnotify(msgq, POLLOUT);
+      /* If we got message, then decrement the number of messages in
+       * the queue while we are still in the critical section
+       */
+
+      if (msgq->nmsgs-- == msgq->maxmsgs)
+        {
+          nxmq_pollnotify(msgq, POLLOUT);
+        }
+
+      /* Notify all threads waiting for a message in the message queue */
+
+      nxmq_notify_receive(msgq);
     }
-
-  /* Notify all threads waiting for a message in the message queue */
-
-  nxmq_notify_receive(msgq);
 
   leave_critical_section(flags);
 
