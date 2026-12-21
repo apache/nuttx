@@ -164,9 +164,10 @@ static int regulator_procfs_close(FAR struct file *filep)
  *   software last left it.
  *
  *   That is why this takes the list mutex rather than the list spinlock,
- *   which cannot be held across a wait.  Asking a regulator on a bus what
- *   it is doing means bus traffic, and bus traffic waits; a reader of this
- *   file is always a task and can afford to.
+ *   which cannot be held across a wait, and the lock of each regulator
+ *   while it is read.  Asking a regulator on a bus what it is doing means
+ *   bus traffic, and bus traffic waits; a reader of this file is always a
+ *   task and can afford to.
  *
  * Input Parameters:
  *   filep  - The open file, carrying the offset reached so far
@@ -184,6 +185,7 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
 {
   FAR struct regulator_dev_s *rdev;
   off_t offset = filep->f_pos;
+  irqstate_t flags;
   char extra[48];
   int ret;
 
@@ -196,6 +198,8 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
   list_for_every_entry(&g_reg_list, rdev, struct regulator_dev_s, list)
     {
       FAR const struct regulator_desc_s *desc = rdev->desc;
+      uint32_t open_count;
+      uint32_t use_count;
       int enabled;
       int uv;
 
@@ -208,12 +212,11 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
           break;
         }
 
-      /* procfs_sprintf() formats each field into a bounded buffer and
-       * copies only what fits the caller buffer at the file offset.
+      /* The regulator lock keeps the calls below from running in the
+       * driver beside a consumer call on the same regulator.
        */
 
-      procfs_sprintf(buffer, buflen, &offset, "%-20s",
-                     desc->name != NULL ? desc->name : "-");
+      flags = regulator_lock(rdev);
 
       /* Both of these reach the hardware and can fail; a failure reports
        * - rather than an errno formatted as a voltage, or as a rail that
@@ -221,6 +224,29 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
        */
 
       uv = _regulator_get_voltage(rdev);
+      enabled = _regulator_is_enabled(rdev);
+      use_count = rdev->use_count;
+      open_count = rdev->open_count;
+
+      /* Whatever the driver has that the fields below cannot hold */
+
+      extra[0] = '\0';
+      if (rdev->ops->describe != NULL &&
+          rdev->ops->describe(rdev, extra, sizeof(extra)) < 0)
+        {
+          extra[0] = '\0';
+        }
+
+      extra[sizeof(extra) - 1] = '\0';
+      regulator_unlock(rdev, flags);
+
+      /* procfs_sprintf() formats each field into a bounded buffer and
+       * copies only what fits the caller buffer at the file offset.
+       */
+
+      procfs_sprintf(buffer, buflen, &offset, "%-20s",
+                     desc->name != NULL ? desc->name : "-");
+
       if (uv >= 0)
         {
           procfs_sprintf(buffer, buflen, &offset, " uv:%d", uv);
@@ -233,7 +259,6 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
       procfs_sprintf(buffer, buflen, &offset, " min:%u max:%u",
                      desc->min_uv, desc->max_uv);
 
-      enabled = _regulator_is_enabled(rdev);
       if (enabled >= 0)
         {
           procfs_sprintf(buffer, buflen, &offset, " enabled:%d",
@@ -246,26 +271,15 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
 
       procfs_sprintf(buffer, buflen, &offset,
                      " users:%" PRIu32 " opens:%" PRIu32,
-                     rdev->use_count, rdev->open_count);
+                     use_count, open_count);
       procfs_sprintf(buffer, buflen, &offset, " supply:%s",
                      desc->supply_name != NULL ? desc->supply_name : "-");
       procfs_sprintf(buffer, buflen, &offset, " always_on:%u boot_on:%u",
                      desc->always_on, desc->boot_on);
 
-      /* Whatever the driver has that the fields above cannot hold.  The
-       * lock this runs under is the list mutex rather than the framework's
-       * own, so a driver reading its part over a bus is allowed to wait.
-       */
-
-      extra[0] = '\0';
-      if (rdev->ops->describe != NULL &&
-          rdev->ops->describe(rdev, extra, sizeof(extra)) >= 0)
+      if (extra[0] != '\0')
         {
-          extra[sizeof(extra) - 1] = '\0';
-          if (extra[0] != '\0')
-            {
-              procfs_sprintf(buffer, buflen, &offset, " %s", extra);
-            }
+          procfs_sprintf(buffer, buflen, &offset, " %s", extra);
         }
 
       procfs_sprintf(buffer, buflen, &offset, "\n");
