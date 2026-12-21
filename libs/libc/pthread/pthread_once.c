@@ -30,6 +30,7 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <pthread.h>
+#include <nuttx/atomic.h>
 #include <nuttx/mutex.h>
 #include <nuttx/debug.h>
 
@@ -86,16 +87,16 @@ int pthread_once(FAR pthread_once_t *once_control,
                  fdpic_callback((FAR void *)init_routine);
 #endif
 
-  if (!once_control->done)
+  if (!atomic_read_acquire(&once_control->done))
     {
       pthread_mutex_lock(&once_control->mutex);
 
-      if (!once_control->done)
+      if (!atomic_read(&once_control->done))
         {
           /* Call the init_routine with pre-emption enabled. */
 
           init_routine();
-          once_control->done = true;
+          atomic_set_release(&once_control->done, 1);
         }
 
       pthread_mutex_unlock(&once_control->mutex);

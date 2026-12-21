@@ -29,6 +29,7 @@
 
 #include <nuttx/config.h>    /* Default settings */
 #include <nuttx/compiler.h>  /* Compiler settings, noreturn_function */
+#include <nuttx/atomic.h>
 #include <nuttx/mutex.h>
 
 #include <sys/types.h>       /* Needed for general types */
@@ -37,10 +38,6 @@
 #include <signal.h>          /* Needed for sigset_t, includes this file */
 #include <sched.h>           /* POSIX: pthread.h makes sched.h visible */
 #include <time.h>            /* Needed for struct timespec */
-
-#ifdef CONFIG_PTHREAD_SPINLOCKS
-#  include <nuttx/atomic.h>  /* atomic_t, the lock word of a spin lock */
-#endif
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -382,7 +379,7 @@ typedef struct pthread_barrier_s pthread_barrier_t;
 
 struct pthread_once_s
 {
-  volatile uint8_t done;
+  atomic_t done;
   pthread_mutex_t mutex;
 };
 
