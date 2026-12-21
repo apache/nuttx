@@ -219,6 +219,9 @@ static int ipv4_in(FAR struct net_driver_s *dev)
   in_addr_t destipaddr;
   uint16_t totlen;
   bool isfrag;
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+  bool mrouter = false;
+#endif
   int ret = OK;
 
   /* This is where the input processing starts.
@@ -398,7 +401,14 @@ static int ipv4_in(FAR struct net_driver_s *dev)
 
           bool forwarded = ipv4_forward_broadcast(dev, ipv4);
 
-          if (!forwarded)
+          /* A multicast router needs the reports of other hosts, which are
+           * sent to groups that this host did not join.
+           */
+
+          mrouter = ipv4->proto == IP_PROTO_IGMP &&
+                    netfwd_mcast_hasowner(AF_INET);
+
+          if (!forwarded && !mrouter)
 #endif
             {
 #ifdef CONFIG_NET_STATISTICS
@@ -406,7 +416,12 @@ static int ipv4_in(FAR struct net_driver_s *dev)
 #endif
             }
 
-          goto drop;
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+          if (!mrouter)
+#endif
+            {
+              goto drop;
+            }
         }
     }
   else
@@ -512,6 +527,18 @@ static int ipv4_in(FAR struct net_driver_s *dev)
       /* Check for IGMP input */
 
       case IP_PROTO_IGMP:  /* IGMP input */
+#ifdef CONFIG_NET_IPFORWARD_MULTICAST
+        if (mrouter)
+          {
+            /* Only for the raw sockets: igmp_input() would add the group to
+             * the groups of this host.
+             */
+
+            icmp_igmp_deliver(dev);
+            goto drop;
+          }
+#endif
+
         igmp_input(dev);
         break;
 #endif

@@ -36,6 +36,9 @@ With ``CONFIG_NET_IPFORWARD_MULTICAST``:
     ffx2), and the TTL or hop limit.
   * Delivery of the packet to the local host is not changed.  It still depends
     on the groups that were joined with IGMP or MLD on the receiving device.
+    The exception is IGMP: while IPv4 multicast routing has an owner, raw
+    ``IPPROTO_IGMP`` sockets also receive the IGMP packets sent to groups that
+    were not joined, so that the owner sees the reports of other hosts.
 
 Without ``CONFIG_NET_IPFORWARD_MULTICAST``, the behavior does not change, the
 ``MRT_*`` options fail with ``ENOPROTOOPT``, and no additional code or data is

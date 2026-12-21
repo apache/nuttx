@@ -26,7 +26,10 @@ The behavior follows Linux raw sockets for what is implemented:
     not change.
   * Only packets that the host accepts are delivered: the destination is
     an address of the host or a group that was joined on the receiving
-    device, including 224.0.0.1.
+    device, including 224.0.0.1.  While a socket owns the IPv4 multicast
+    routing (``MRT_INIT``, see :doc:`ipforward_mcast`), IGMP packets to
+    every other group are delivered too, to all raw IGMP sockets.  The
+    IGMP protocol of the host does not process those.
   * The data starts with the IP header, including IP options.  A short
     buffer truncates the packet and sets ``MSG_TRUNC`` in ``msg_flags``.
   * The source address is returned as a ``struct sockaddr_in`` with a zero

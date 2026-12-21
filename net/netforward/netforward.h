@@ -498,6 +498,20 @@ int netfwd_mcast_done(sa_family_t family, FAR const void *owner);
 bool netfwd_mcast_isowner(sa_family_t family, FAR const void *owner);
 
 /****************************************************************************
+ * Name: netfwd_mcast_hasowner
+ *
+ * Description:
+ *   Check if the multicast routing of a family has an owner.  It takes the
+ *   lock of the table itself.
+ *
+ * Returned Value:
+ *   true if it has.
+ *
+ ****************************************************************************/
+
+bool netfwd_mcast_hasowner(sa_family_t family);
+
+/****************************************************************************
  * Name: netfwd_mcast_addvif
  *
  * Description:
