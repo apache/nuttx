@@ -43,6 +43,7 @@
 #include "utils/utils.h"
 #include "icmpv6/icmpv6.h"
 #include "mld/mld.h"
+#include "netdev/netdev.h"
 
 #ifdef CONFIG_NET_ICMPv6
 
@@ -505,13 +506,32 @@ void icmpv6_input(FAR struct net_driver_s *dev, unsigned int iplen)
                       FAR struct icmpv6_mtu_s *mtuopt =
                                           (FAR struct icmpv6_mtu_s *)opt;
 
+                      int mtu;
+
                       if (optbytes < sizeof(*mtuopt))
                         {
                           goto icmpv6_drop_packet;
                         }
 
-                      dev->d_pktsize = MIN(dev->d_pktsize,
-                          NTOHS(mtuopt->mtu[1]) + dev->d_llhdrlen);
+                      mtu = NTOHS(mtuopt->mtu[0]) << 16 |
+                            NTOHS(mtuopt->mtu[1]);
+
+                      /* RFC 4861: Copy the advertised value only if it is
+                       * not below the IPv6 minimum link MTU and does not
+                       * exceed what this link/driver can really handle.  A
+                       * router announcing a larger MTU than the hardware
+                       * supports (e.g. 1500 on a device limited to 1400)
+                       * must not be allowed to enlarge our MTU:  we would
+                       * build frames that the driver can only drop or
+                       * truncate.
+                       */
+
+                      if (mtu < IPv6_MIN_MTU || netdev_setmtu(dev, mtu) < 0)
+                        {
+                          nwarn("WARNING: %s: Ignoring advertised MTU %d"
+                                ", keeping %d\n", dev->d_ifname, mtu,
+                                netdev_getmtu(dev));
+                        }
                     }
                     break;
 
