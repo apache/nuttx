@@ -181,11 +181,15 @@ static void e1000_rxclean(FAR struct e1000_driver_s *priv);
 
 static int e1000_transmit(FAR struct netdev_lowerhalf_s *dev,
                           FAR netpkt_t *pkt);
+#ifdef CONFIG_NET_NETPOLL
+static void e1000_poll(FAR struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type);
+#endif
 
 /* Interrupt handling */
 
 static FAR netpkt_t *e1000_receive(FAR struct netdev_lowerhalf_s *dev);
-static void e1000_txdone(FAR struct netdev_lowerhalf_s *dev);
+static bool e1000_txdone(FAR struct netdev_lowerhalf_s *dev);
 
 static void e1000_msi_interrupt(FAR struct e1000_driver_s *priv);
 #ifdef CONFIG_PCI_MSIX
@@ -301,6 +305,9 @@ static const struct netdev_ops_s g_e1000_ops =
 #ifdef CONFIG_NET_MCASTGROUP
   .addmac   = e1000_addmac,
   .rmmac    = e1000_rmmac,
+#endif
+#ifdef CONFIG_NET_NETPOLL
+  .poll     = e1000_poll
 #endif
 };
 
@@ -755,16 +762,14 @@ static FAR netpkt_t *e1000_receive(FAR struct netdev_lowerhalf_s *dev)
  *   priv - Reference to the driver state structure
  *
  * Returned Value:
- *   None
- *
- * Assumptions:
- *   The network is locked.
+ *   Return true if any netpkt has been released, otherwise return false
  *
  *****************************************************************************/
 
-static void e1000_txdone(FAR struct netdev_lowerhalf_s *dev)
+static bool e1000_txdone(FAR struct netdev_lowerhalf_s *dev)
 {
   FAR struct e1000_driver_s *priv = (FAR struct e1000_driver_s *)dev;
+  bool ret = false;
 
   while (priv->tx_now != priv->tx_done)
     {
@@ -786,10 +791,53 @@ static void e1000_txdone(FAR struct netdev_lowerhalf_s *dev)
       /* Next descriptor */
 
       priv->tx_done = (priv->tx_done + 1) % E1000_TX_DESC;
+      ret = true;
     }
 
   netdev_lower_txdone(dev);
+
+  return ret;
 }
+
+#ifdef CONFIG_NET_NETPOLL
+/*****************************************************************************
+ * Name: e1000_poll
+ *
+ * Description:
+ *   Advance TX or RX in a polled (interrupt-disabled) context for netpoll.
+ *
+ * Input Parameters:
+ *   dev - Reference to the driver state structure
+ *   type - NETPKT_TX to drain TX, NETPKT_RX to service RX
+ *
+ * Returned Value:
+ *   None
+ *
+ *****************************************************************************/
+
+static void e1000_poll(FAR struct netdev_lowerhalf_s *dev,
+                       enum netpkt_type_e type)
+{
+  FAR struct e1000_driver_s *priv = (FAR struct e1000_driver_s *)dev;
+
+  /* RX is self-contained: e1000_receive() polls the RX descriptor DD bit
+   * directly and does not depend on the RX ISR, so nothing to do here.
+   */
+
+  if (type == NETPKT_RX)
+    {
+      return;
+    }
+
+  /* Wait for TX done with interrupt disabled */
+
+  e1000_putreg_mem(priv, E1000_IMC, priv->irqs);
+
+  while (!e1000_txdone(dev));
+
+  e1000_putreg_mem(priv, E1000_IMS, priv->irqs);
+}
+#endif
 
 /*****************************************************************************
  * Name: e1000_link_work
