@@ -105,6 +105,11 @@ up_saveusercontext:
 
 	movq    %rbp, (8*REG_RBP)(%rdi)
 
+	/* Save the FS base */
+
+	rdfsbase %rax
+	movq     %rax, (8*REG_FSBASE)(%rdi)
+
 #ifdef CONFIG_ARCH_HAVE_SYSCALL
 	/* Save CS and SS if we support syscalls */
 	mov     %cs, %eax

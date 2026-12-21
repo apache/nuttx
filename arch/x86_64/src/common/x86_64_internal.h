@@ -346,6 +346,18 @@ static inline_function void x86_64_tp_guard_init(uintptr_t tp)
 #  define x86_64_tp_guard_init(tp)
 #endif
 
+/* Write the words at the thread pointer of a TCB: the self pointer, and the
+ * address of the TLS info for up_tls_info().
+ */
+
+static inline_function void x86_64_tp_set(struct tcb_s *tcb)
+{
+  uintptr_t *tp = (uintptr_t *)x86_64_tp_addr(tcb);
+
+  tp[0] = (uintptr_t)tp;
+  tp[ARCH_TP_INFO / sizeof(uintptr_t)] = (uintptr_t)tcb->stack_alloc_ptr;
+}
+
 /* TCB specific thread local zone initialization */
 
 static inline_function void x86_64_tp_init(struct tcb_s *tcb)
@@ -354,7 +366,7 @@ static inline_function void x86_64_tp_init(struct tcb_s *tcb)
 
   if (!*tp)  /* Do only once */
     {
-      *tp = (uintptr_t)tp;
+      x86_64_tp_set(tcb);
       x86_64_tp_guard_init((uintptr_t)tp);
     }
 }

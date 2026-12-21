@@ -98,10 +98,8 @@ x86_64_fullcontextrestore:
 	* XXX: Should use wrgsbase and wrfsbase to restore the gs and fs register
 	*/
 
-#ifdef CONFIG_SCHED_THREAD_LOCAL
 	mov     (8*REG_FSBASE)(%rdi), %rax
 	wrfsbase  %rax
-#endif
 
 	movq    (8*REG_RAX)(%rdi), %rax
 
