@@ -84,6 +84,8 @@
 #define R_RISCV_SET16         55
 #define R_RISCV_SET32         56
 #define R_RISCV_32_PCREL      57
+#define R_RISCV_SET_ULEB128   60
+#define R_RISCV_SUB_ULEB128   61
 
 #define ARCH_ELFDATA          1
 #define ARCH_ELF_RELCNT       8

@@ -344,6 +344,132 @@ static inline bool _valid_hi20_imm(long imm_hi)
 #  define _valid_hi20_imm(imm_hi) 1
 #endif
 
+/* A ULEB128 value carries 7 bits per byte, so the longest encoding of an
+ * XLEN-bit value is 5 bytes on RV32 and 10 bytes on RV64.
+ */
+
+#define ULEB128_XLEN    ((int)(8 * sizeof(uintptr_t)))
+#define ULEB128_MAXLEN  ((ULEB128_XLEN + 6) / 7)
+
+/****************************************************************************
+ * Name: _uleb128_len
+ *
+ * Description:
+ *   Return the number of bytes of the ULEB128 value stored at addr.  The
+ *   assembler reserves the final width when it emits the SET_ULEB128 and
+ *   SUB_ULEB128 relocations, so the field is rewritten in place.  At most
+ *   ULEB128_MAXLEN bytes are examined, so a field that is never terminated
+ *   is rejected after that many bytes instead of being scanned without a
+ *   limit.  The bound is on the length of the scan, not on the section: a
+ *   field that starts less than ULEB128_MAXLEN bytes before the end of the
+ *   section is read up to ULEB128_MAXLEN - 1 bytes past it.
+ *
+ * Input Parameters:
+ *   addr - The address of the first byte of the ULEB128 field.
+ *
+ * Returned Value:
+ *   The length of the field in bytes (1 to ULEB128_MAXLEN) on success;
+ *   -EINVAL if the field is still continued after ULEB128_MAXLEN bytes.
+ *
+ ****************************************************************************/
+
+static int _uleb128_len(const uint8_t *addr)
+{
+  int len;
+
+  for (len = 1; len <= ULEB128_MAXLEN; len++)
+    {
+      if ((addr[len - 1] & 0x80) == 0)
+        {
+          return len;
+        }
+    }
+
+  return -EINVAL;
+}
+
+/****************************************************************************
+ * Name: _uleb128_get
+ *
+ * Description:
+ *   Decode the len byte ULEB128 field at addr.
+ *
+ * Input Parameters:
+ *   addr - The address of the first byte of the field.
+ *   len  - The length of the field, from _uleb128_len().
+ *   val  - The location to receive the decoded value.
+ *
+ * Returned Value:
+ *   OK on success; -EINVAL if the value does not fit in XLEN bits.
+ *
+ ****************************************************************************/
+
+static int _uleb128_get(const uint8_t *addr, int len, uintptr_t *val)
+{
+  uintptr_t result = 0;
+  int i;
+
+  for (i = 0; i < len; i++)
+    {
+      uintptr_t bits = addr[i] & 0x7f;
+      int shift = 7 * i;
+
+      if (shift >= ULEB128_XLEN)
+        {
+          if (bits != 0)
+            {
+              return -EINVAL;
+            }
+
+          continue;
+        }
+
+      if (ULEB128_XLEN - shift < 7 && (bits >> (ULEB128_XLEN - shift)) != 0)
+        {
+          return -EINVAL;
+        }
+
+      result |= bits << shift;
+    }
+
+  *val = result;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: _uleb128_set
+ *
+ * Description:
+ *   Encode val into the len byte ULEB128 field at addr, keeping the field
+ *   width (padding with continuation bytes) as the assembler reserved it.
+ *   A value wider than the field is truncated to the field's 7 * len bits.
+ *   SET_ULEB128 stores the address of the later symbol, which is larger
+ *   than the field, and SUB_ULEB128 then subtracts the earlier one, so the
+ *   pair is only correct modulo the field width, as in GNU ld.
+ *
+ * Input Parameters:
+ *   addr - The address of the first byte of the field.
+ *   len  - The length of the field, from _uleb128_len().
+ *   val  - The value to store.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static void _uleb128_set(uint8_t *addr, int len, uintptr_t val)
+{
+  int i;
+
+  for (i = 0; i < len; i++)
+    {
+      int shift = 7 * i;
+
+      addr[i] = (shift < ULEB128_XLEN ? (val >> shift) & 0x7f : 0) |
+                (i < len - 1 ? 0x80 : 0);
+    }
+}
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -818,6 +944,18 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
                               (long)addr));
         }
         break;
+      case R_RISCV_ADD8:
+        {
+          *(uint8_t *)addr += (uint8_t)(sym->st_value + rel->r_addend);
+        }
+        break;
+      case R_RISCV_ADD16:
+        {
+          _store16((uint8_t *)addr,
+                   _load16((const uint8_t *)addr) +
+                   (uint16_t)(sym->st_value + rel->r_addend));
+        }
+        break;
       case R_RISCV_ADD32:
         {
           _store32((uint8_t *)addr,
@@ -830,6 +968,20 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
           _store64((uint8_t *)addr,
                    _load64((const uint8_t *)addr) +
                    (uint64_t)(sym->st_value + rel->r_addend));
+        }
+        break;
+      case R_RISCV_SUB6:
+        {
+          uint8_t cur = *(uint8_t *)addr;
+
+          *(uint8_t *)addr = (cur & 0xc0) |
+                             ((cur - (uint8_t)(sym->st_value +
+                                               rel->r_addend)) & 0x3f);
+        }
+        break;
+      case R_RISCV_SUB8:
+        {
+          *(uint8_t *)addr -= (uint8_t)(sym->st_value + rel->r_addend);
         }
         break;
       case R_RISCV_SUB16:
@@ -853,10 +1005,59 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
                    (uint64_t)(sym->st_value + rel->r_addend));
         }
         break;
+      case R_RISCV_SET6:
+        {
+          *(uint8_t *)addr = (*(uint8_t *)addr & 0xc0) |
+                             ((uint8_t)(sym->st_value + rel->r_addend) &
+                              0x3f);
+        }
+        break;
+      case R_RISCV_SET8:
+        {
+          *(uint8_t *)addr = (uint8_t)(sym->st_value + rel->r_addend);
+        }
+        break;
       case R_RISCV_SET16:
         {
           _store16((uint8_t *)addr, (uint16_t)(sym->st_value +
                                                rel->r_addend));
+        }
+        break;
+      case R_RISCV_SET32:
+        {
+          _store32((uint8_t *)addr, (uint32_t)(sym->st_value +
+                                               rel->r_addend));
+        }
+        break;
+      case R_RISCV_SET_ULEB128:
+      case R_RISCV_SUB_ULEB128:
+        {
+          uintptr_t val = (uintptr_t)(sym->st_value + rel->r_addend);
+          int len = _uleb128_len((const uint8_t *)addr);
+
+          if (len > 0 && relotype == R_RISCV_SUB_ULEB128)
+            {
+              uintptr_t cur;
+
+              if (_uleb128_get((const uint8_t *)addr, len, &cur) < 0)
+                {
+                  len = -EINVAL;
+                }
+              else
+                {
+                  val = cur - val;
+                }
+            }
+
+          if (len < 0)
+            {
+              berr("ERROR: %s at %08" PRIxPTR ": malformed ULEB128 field\n",
+                   relotype == R_RISCV_SET_ULEB128 ?
+                   "SET_ULEB128" : "SUB_ULEB128", addr);
+              return -EINVAL;
+            }
+
+          _uleb128_set((uint8_t *)addr, len, val);
         }
         break;
       default:
