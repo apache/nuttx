@@ -527,9 +527,9 @@ config HIDMOUSE_DEFPRIO
 
 config HIDMOUSE_STACKSIZE
 	int "Polling thread stack size"
-	default 1024
+	default 2048
 	---help---
-		Stack size for polling thread.  Default: 1024
+		Stack size for polling thread.  Default: 2048
 
 config HIDMOUSE_BUFSIZE
 	int "Scancode Buffer Size"
