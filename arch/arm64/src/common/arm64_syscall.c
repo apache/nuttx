@@ -117,20 +117,13 @@ uintptr_t dispatch_syscall(unsigned int nbr, uintptr_t parm1,
                            uintptr_t parm4, uintptr_t parm5,
                            uintptr_t parm6, void *context)
 {
-  struct tcb_s *rtcb         = this_task();
-  register long x0 asm("x0") = (long)(nbr);
-  register long x1 asm("x1") = (long)(parm1);
-  register long x2 asm("x2") = (long)(parm2);
-  register long x3 asm("x3") = (long)(parm3);
-  register long x4 asm("x4") = (long)(parm4);
-  register long x5 asm("x5") = (long)(parm5);
-  register long x6 asm("x6") = (long)(parm6);
+  struct tcb_s *rtcb = this_task();
   syscall_t do_syscall;
   uintptr_t ret;
 
   /* Valid system call ? */
 
-  if (x0 >= SYS_maxsyscall)
+  if (nbr >= SYS_maxsyscall)
     {
       /* Nope, get out */
 
@@ -145,17 +138,17 @@ uintptr_t dispatch_syscall(unsigned int nbr, uintptr_t parm1,
 
   rtcb->flags |= TCB_FLAG_SYSCALL;
 
-  /* Offset a0 to account for the reserved syscalls */
+  /* Offset nbr to account for the reserved syscalls */
 
-  x0 -= CONFIG_SYS_RESERVED;
+  nbr -= CONFIG_SYS_RESERVED;
 
   /* Find the system call from the lookup table */
 
-  do_syscall = (syscall_t)g_stublookup[x0];
+  do_syscall = (syscall_t)g_stublookup[nbr];
 
   /* Run the system call, save return value locally */
 
-  ret = do_syscall(x0, x1, x2, x3, x4, x5, x6);
+  ret = do_syscall(nbr, parm1, parm2, parm3, parm4, parm5, parm6);
 
   /* System call is now done */
 
