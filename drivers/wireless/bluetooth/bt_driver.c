@@ -130,7 +130,8 @@ int bt_driver_register_with_id(FAR struct bt_driver_s *driver, int id)
  * Name: bt_driver_unregister_with_id
  *
  * Description:
- *   Unregister bluetooth driver.
+ *   Unregister bluetooth driver.  Only a driver registered with the
+ *   network stack can be unregistered for now.
  *
  * Input Parameters:
  *   driver - an instance of the bt_driver_s interface
@@ -144,8 +145,12 @@ int bt_driver_register_with_id(FAR struct bt_driver_s *driver, int id)
 
 int bt_driver_unregister_with_id(FAR struct bt_driver_s *driver, int id)
 {
-  UNUSED(driver);
   UNUSED(id);
 
+#ifdef CONFIG_UART_BTH4
+  UNUSED(driver);
   return -ENOSYS;
+#else
+  return bt_netdev_unregister(driver);
+#endif
 }
