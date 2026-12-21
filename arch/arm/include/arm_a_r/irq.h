@@ -508,8 +508,10 @@ static inline_function uintptr_t up_getusrsp(void *regs)
   return ptr[REG_SP];
 }
 
-/* Keep the IRQ flag in per-CPU memory; TPIDRPRW stores the task pointer
- * and TPIDRURW stores the TLS base on ARMv7-A/R and later.
+/* Keep the IRQ flag in per-CPU memory.  TPIDRPRW stores the task pointer
+ * and TPIDRURW stores the TLS base on ARMv7-A/R and later.  Earlier cores
+ * need not implement these registers; leave task tracking to the scheduler
+ * and the TLS base to the tls_get_info() fallbacks instead.
  */
 
 noinstrument_function
@@ -518,9 +520,11 @@ static inline_function void up_set_interrupt_context(bool flag)
   g_interrupt_context = flag;
 }
 
-#define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
-#define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
-#define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW) - 1)
+#if __ARM_ARCH >= 7
+#  define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
+#  define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
+#  define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW) - 1)
+#endif
 
 noinstrument_function
 static inline_function bool up_interrupt_context(void)
