@@ -183,12 +183,8 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
                                      FAR char *buffer, size_t buflen)
 {
   FAR struct regulator_dev_s *rdev;
-  size_t remaining = buflen;
-  FAR char *dest = buffer;
-  off_t pos = filep->f_pos;
-  char line[192];
+  off_t offset = filep->f_pos;
   char extra[48];
-  size_t n;
   int ret;
 
   ret = nxrmutex_lock(&g_reg_lock);
@@ -203,13 +199,21 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
       int enabled;
       int uv;
 
-      if (remaining == 0)
+      /* A negative offset is what has been copied: stop once it fills
+       * the buffer.
+       */
+
+      if (offset < 0 && -offset >= (off_t)buflen)
         {
           break;
         }
 
-      n = snprintf(line, sizeof(line), "%-20s",
-                   desc->name != NULL ? desc->name : "-");
+      /* procfs_sprintf() formats each field into a bounded buffer and
+       * copies only what fits the caller buffer at the file offset.
+       */
+
+      procfs_sprintf(buffer, buflen, &offset, "%-20s",
+                     desc->name != NULL ? desc->name : "-");
 
       /* Both of these reach the hardware and can fail; a failure reports
        * - rather than an errno formatted as a voltage, or as a rail that
@@ -219,33 +223,34 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
       uv = _regulator_get_voltage(rdev);
       if (uv >= 0)
         {
-          n += snprintf(line + n, sizeof(line) - n, " uv:%d", uv);
+          procfs_sprintf(buffer, buflen, &offset, " uv:%d", uv);
         }
       else
         {
-          n += snprintf(line + n, sizeof(line) - n, " uv:-");
+          procfs_sprintf(buffer, buflen, &offset, " uv:-");
         }
 
-      n += snprintf(line + n, sizeof(line) - n, " min:%u max:%u",
-                    desc->min_uv, desc->max_uv);
+      procfs_sprintf(buffer, buflen, &offset, " min:%u max:%u",
+                     desc->min_uv, desc->max_uv);
 
       enabled = _regulator_is_enabled(rdev);
       if (enabled >= 0)
         {
-          n += snprintf(line + n, sizeof(line) - n, " enabled:%d",
-                        enabled != 0);
+          procfs_sprintf(buffer, buflen, &offset, " enabled:%d",
+                         enabled != 0);
         }
       else
         {
-          n += snprintf(line + n, sizeof(line) - n, " enabled:-");
+          procfs_sprintf(buffer, buflen, &offset, " enabled:-");
         }
 
-      n += snprintf(line + n, sizeof(line) - n,
-                    " users:%" PRIu32 " opens:%" PRIu32
-                    " supply:%s always_on:%u boot_on:%u",
-                    rdev->use_count, rdev->open_count,
-                    desc->supply_name != NULL ? desc->supply_name : "-",
-                    desc->always_on, desc->boot_on);
+      procfs_sprintf(buffer, buflen, &offset,
+                     " users:%" PRIu32 " opens:%" PRIu32,
+                     rdev->use_count, rdev->open_count);
+      procfs_sprintf(buffer, buflen, &offset, " supply:%s",
+                     desc->supply_name != NULL ? desc->supply_name : "-");
+      procfs_sprintf(buffer, buflen, &offset, " always_on:%u boot_on:%u",
+                     desc->always_on, desc->boot_on);
 
       /* Whatever the driver has that the fields above cannot hold.  The
        * lock this runs under is the list mutex rather than the framework's
@@ -259,31 +264,18 @@ static ssize_t regulator_procfs_read(FAR struct file *filep,
           extra[sizeof(extra) - 1] = '\0';
           if (extra[0] != '\0')
             {
-              n += snprintf(line + n, sizeof(line) - n, " %s", extra);
+              procfs_sprintf(buffer, buflen, &offset, " %s", extra);
             }
         }
 
-      n += snprintf(line + n, sizeof(line) - n, "\n");
-
-      /* snprintf() reports the length it wanted, so a line longer than
-       * the buffer would otherwise carry n past it.
-       */
-
-      if (n >= sizeof(line))
-        {
-          n = sizeof(line) - 1;
-          line[n - 1] = '\n';
-        }
-
-      n = procfs_memcpy(line, n, dest, remaining, &pos);
-      dest      += n;
-      remaining -= n;
+      procfs_sprintf(buffer, buflen, &offset, "\n");
     }
 
   nxrmutex_unlock(&g_reg_lock);
 
-  filep->f_pos += dest - buffer;
-  return dest - buffer;
+  offset = offset < 0 ? -offset : 0;
+  filep->f_pos += offset;
+  return offset;
 }
 
 /****************************************************************************
