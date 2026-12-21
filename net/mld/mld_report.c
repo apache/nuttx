@@ -239,6 +239,20 @@ int mld_report_v2(FAR struct net_driver_s *dev,
           break;
         }
 
+      ptr += addreclen;
+
+      /* INCLUDE mode without sources: the sender left the group.  Ignore it,
+       * like a Done message.
+       */
+
+      if (nsources == 0 && (addrec->rectype == MODE_IS_INCLUDE ||
+                            addrec->rectype == CHANGE_TO_INCLUDE_MODE))
+        {
+          dev->d_len = 0;
+          ret = OK;
+          continue;
+        }
+
       /* Handle this mcast address in the list */
 
       status = mld_report(dev, addrec->mcast);
@@ -255,8 +269,6 @@ int mld_report_v2(FAR struct net_driver_s *dev,
           ret = status;
           break;
         }
-
-      ptr += addreclen;
     }
 
   if (i == naddrec && ptr != end)
