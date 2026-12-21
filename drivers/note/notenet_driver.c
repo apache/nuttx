@@ -207,6 +207,8 @@ static void notenetdev_refill(FAR struct notenet_driver_s *drv)
  *   Send the buffered notes.  The driver's transmit() is called with
  *   netdev_lock() held, the same lock the upper half holds when it calls
  *   transmit(), so the two never run in the driver at the same time.
+ *   The work queues itself again while notes come, because the notes
+ *   added with noswitches set (suspend, resume, ...) cannot queue it.
  *
  ****************************************************************************/
 
@@ -222,6 +224,12 @@ static void notenetdev_work(FAR void *arg)
   if (pkt != NULL)
     {
       notenetdev_send(drv, pkt);
+
+      if (work_available(&drv->work))
+        {
+          work_queue(HPWORK, &drv->work, notenetdev_work, drv,
+                     NOTENET_WORK_DELAY);
+        }
     }
 
   notenetdev_refill(drv);
@@ -394,6 +402,14 @@ int notenet_init(FAR struct netdev_lowerhalf_s *dev)
 
   note->nb.notifier_call = netdev_note_panic_callback;
   panic_notifier_chain_register(&note->nb);
+
+  /* Start the work: the first notes can be suspend and resume notes */
+
+  if (work_available(&note->work))
+    {
+      work_queue(HPWORK, &note->work, notenetdev_work, note,
+                 NOTENET_WORK_DELAY);
+    }
 
   return OK;
 }

@@ -397,6 +397,9 @@ config DRIVERS_NOTENET_PORT
 config DRIVERS_NOTENET_WORK_DELAY
 	int "Note netdev work delay (ms)"
 	default 100
+	---help---
+		The time from a note to the send of its packet.  The work sends
+		the buffered notes again after this time while notes come.
 
 endif
 
