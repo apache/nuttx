@@ -664,6 +664,7 @@ static uint32_t IRAM_ATTR esp32c3_rtc_clk_cal_internal(
   uint32_t us_time_estimate;
   int dig_32k_xtal_state;
   enum esp32c3_rtc_slow_freq_e slow_freq;
+
   if (cal_clk == RTC_CAL_RTC_MUX)
     {
       slow_freq = REG_GET_FIELD(RTC_CNTL_CLK_CONF_REG,
@@ -790,6 +791,7 @@ static uint32_t IRAM_ATTR esp32c3_rtc_clk_cal_internal(
 static void IRAM_ATTR esp32c3_rtc_clk_32k_enable(bool enable)
 {
   struct esp32c3_x32k_config_s cfg = X32K_CONFIG_DEFAULT();
+
   if (enable)
     {
       REG_SET_FIELD(RTC_CNTL_EXT_XTL_CONF_REG,
@@ -876,6 +878,7 @@ static uint32_t IRAM_ATTR esp32c3_rtc_clk_slow_freq_get_hz(void)
 {
   enum esp32c3_rtc_slow_freq_e slow_clk_freq =
                                esp32c3_rtc_clk_slow_freq_get();
+
   switch (slow_clk_freq)
     {
       case RTC_SLOW_FREQ_RTC:
@@ -913,6 +916,7 @@ static void IRAM_ATTR esp32c3_select_rtc_slow_clk(
   uint64_t cal_dividend;
   enum esp32c3_rtc_slow_freq_e rtc_slow_freq = slow_clk &
                              RTC_CNTL_ANA_CLK_RTC_SEL_V;
+
   do
     {
       if (rtc_slow_freq == RTC_SLOW_FREQ_32K_XTAL)
@@ -1027,6 +1031,7 @@ static void IRAM_ATTR esp32c3_rtc_clk_apb_freq_update(uint32_t apb_freq)
 {
   uint32_t val = ((apb_freq >> 12) & UINT16_MAX) |
                  (((apb_freq >> 12) & UINT16_MAX) << 16);
+
   putreg32(val, RTC_APB_FREQ_REG);
 }
 
@@ -1049,6 +1054,7 @@ static void IRAM_ATTR esp32c3_wait_dig_dbias_valid(uint64_t rtc_cycles)
   enum esp32c3_rtc_slow_freq_e slow_clk_freq =
                                     esp32c3_rtc_clk_slow_freq_get();
   enum esp32c3_rtc_cal_sel_e cal_clk = RTC_CAL_RTC_MUX;
+
   if (slow_clk_freq == RTC_SLOW_FREQ_32K_XTAL)
     {
       cal_clk = RTC_CAL_32K_XTAL;
@@ -1082,6 +1088,7 @@ static void IRAM_ATTR esp32c3_rtc_update_to_xtal(int freq, int div)
                                      SYSTEM_SOC_CLK_SEL);
   int origin_div_cnt = REG_GET_FIELD(SYSTEM_SYSCLK_CONF_REG,
                                      SYSTEM_PRE_DIV_CNT);
+
   ets_update_cpu_frequency(freq);
 
   /* lower the voltage */
@@ -1302,6 +1309,7 @@ static void IRAM_ATTR esp32c3_rtc_clk_cpu_freq_to_8m(void)
                                         SYSTEM_SOC_CLK_SEL);
   int origin_div_cnt = REG_GET_FIELD(SYSTEM_SYSCLK_CONF_REG,
                                         SYSTEM_PRE_DIV_CNT);
+
   ets_update_cpu_frequency(8);
   REGI2C_WRITE_MASK(I2C_DIG_REG, I2C_DIG_REG_EXT_DIG_DREG,
                                           DIG_DBIAS_XTAL);
@@ -1340,6 +1348,7 @@ static void IRAM_ATTR esp32c3_rtc_clk_cpu_freq_to_pll_mhz(
                                               SYSTEM_CPUPERIOD_SEL);
   int dbias = DIG_DBIAS_80M;
   int per_conf = DPORT_CPUPERIOD_SEL_80;
+
   if (cpu_freq_mhz == 160)
     {
       dbias = DIG_DBIAS_160M;
@@ -1453,6 +1462,7 @@ static void esp32c3_rtc_calibrate_ocode(void)
   enum esp32c3_rtc_slow_freq_e rtc_slow_freq_8md256 =
                                          RTC_SLOW_FREQ_8MD256;
   enum esp32c3_rtc_cal_sel_e cal_clk = RTC_CAL_RTC_MUX;
+
   if (slow_clk_freq == rtc_slow_freq_x32k)
     {
       cal_clk = RTC_CAL_32K_XTAL;
@@ -1745,8 +1755,8 @@ static inline uint32_t IRAM_ATTR esp32c3_periph_ll_get_rst_en_mask
         if (enable == true)
           {
             /* Clear reset on digital signature,
-              * otherwise AES unit is held in reset also.
-              */
+             * otherwise AES unit is held in reset also.
+             */
 
             return (SYSTEM_CRYPTO_AES_RST | SYSTEM_CRYPTO_DS_RST);
           }
@@ -1777,9 +1787,9 @@ static inline uint32_t IRAM_ATTR esp32c3_periph_ll_get_rst_en_mask
       case PERIPH_RSA_MODULE:
         if (enable == true)
           {
-          /* also clear reset on digital signature,
-           * otherwise RSA is held in reset
-           */
+            /* also clear reset on digital signature,
+             * otherwise RSA is held in reset
+             */
 
             return (SYSTEM_CRYPTO_RSA_RST | SYSTEM_CRYPTO_DS_RST);
           }
@@ -1907,6 +1917,7 @@ static uint32_t esp32c3_get_rtc_dbias_by_efuse(uint8_t chip_version,
                                      V_RTC_DBIAS20_LEN);
   int v_dig_bias20 = esp32c3_read_efuse(BLOCK1_VERSION, V_DIG_DBIAS20_OFFSET,
                                      V_DIG_DBIAS20_LEN);
+
   k_rtc_ldo =  ((k_rtc_ldo & BIT(6)) != 0) ?
                -(k_rtc_ldo & 0x3f): k_rtc_ldo;
   k_dig_ldo =  ((k_dig_ldo & BIT(6)) != 0) ?
@@ -1965,6 +1976,7 @@ static void esp32c3_set_rtc_dig_dbias(void)
   uint32_t dig_dbias = 28;
   uint32_t chip_version = esp32c3_read_efuse(BLOCK1_VERSION,
                               CHIP_VERSION_OFFSET, CHIP_VERSION_LEN);
+
   if (chip_version >= 3)
     {
       /* Get digital voltage from efuse */
@@ -2044,6 +2056,7 @@ enum esp32c3_rtc_xtal_freq_e IRAM_ATTR
   /* We may have already written XTAL value into RTC_XTAL_FREQ_REG */
 
   uint32_t xtal_freq_reg = getreg32(RTC_XTAL_FREQ_REG);
+
   if (!esp32c3_clk_val_is_valid(xtal_freq_reg))
     {
       return RTC_XTAL_FREQ_40M;
@@ -2190,6 +2203,7 @@ void IRAM_ATTR esp32c3_rtc_init(void)
    */
 
   struct esp32c3_rtc_sleep_pu_config_s pu_cfg = RTC_SLEEP_PU_CONFIG_ALL(0);
+
   if (rtc_get_reset_reason(0) == POWERON_RESET)
     {
       cfg.cali_ocode = 1;
@@ -2233,12 +2247,14 @@ void IRAM_ATTR esp32c3_rtc_init(void)
     {
       uint32_t rtc_calib_version = esp32c3_read_efuse(BLOCK2_VERSION,
                                        RTC_CALIB_OFFSET, RTC_CALIB_LEN);
+
       if (rtc_calib_version == 1)
         {
           /* use efuse ocode */
 
           uint32_t ocode = esp32c3_read_efuse(BLOCK2_VERSION, OCODE_OFFSET,
                                               OCODE_LEN);
+
           REGI2C_WRITE_MASK(I2C_ULP, I2C_ULP_EXT_CODE, ocode);
           REGI2C_WRITE_MASK(I2C_ULP, I2C_ULP_IR_FORCE_CODE, 1);
         }
@@ -2577,6 +2593,7 @@ uint64_t IRAM_ATTR esp32c3_rtc_time_slowclk_to_us(uint64_t rtc_cycles,
 void IRAM_ATTR esp32c3_rtc_cpu_freq_set_xtal(void)
 {
   int freq_mhz = (int) esp32c3_rtc_clk_xtal_freq_get();
+
   esp32c3_rtc_update_to_xtal(freq_mhz, 1);
   esp32c3_rtc_clk_bbpll_disable();
 }
@@ -2599,6 +2616,7 @@ void IRAM_ATTR esp32c3_rtc_sleep_init(uint32_t flags)
 {
   struct esp32c3_rtc_sleep_config_s cfg = RTC_SLEEP_CONFIG_DEFAULT(flags);
   struct esp32c3_rtc_sleep_pu_config_s pu_cfg = RTC_SLEEP_PU_CONFIG_ALL(1);
+
   if (cfg.lslp_mem_inf_fpu)
     {
       esp32c3_rtc_sleep_pu(pu_cfg);
@@ -2789,7 +2807,7 @@ uint32_t IRAM_ATTR esp32c3_rtc_deep_sleep_start(uint32_t wakeup_opt,
       "r" (RTC_CNTL_SLEEP_EN),
       "r" (RTC_CNTL_INT_RAW_REG),
       "r" (RTC_CNTL_SLP_REJECT_INT_RAW | RTC_CNTL_SLP_WAKEUP_INT_RAW)
-    : "t0", "t1"
+    : "t0", "t1", "memory"
   );
 
   return esp32c3_rtc_sleep_finish(0);
@@ -2846,6 +2864,7 @@ void IRAM_ATTR esp32c3_rtc_clk_cpu_freq_set_config(
 {
   uint32_t soc_clk_sel = REG_GET_FIELD(SYSTEM_SYSCLK_CONF_REG,
                                           SYSTEM_SOC_CLK_SEL);
+
   if (config->source == RTC_CPU_FREQ_SRC_XTAL)
     {
       esp32c3_rtc_update_to_xtal(config->freq_mhz, config->div);
@@ -2927,6 +2946,7 @@ void IRAM_ATTR esp32c3_rtc_clk_cpu_freq_get_config(
   enum esp32c3_rtc_cpu_freq_src_e source = RTC_CPU_FREQ_SRC_PLL;
   uint32_t soc_clk_sel = REG_GET_FIELD(SYSTEM_SYSCLK_CONF_REG,
                                        SYSTEM_SOC_CLK_SEL);
+
   switch (soc_clk_sel)
     {
       case DPORT_SOC_CLK_SEL_XTAL:
@@ -2945,6 +2965,7 @@ void IRAM_ATTR esp32c3_rtc_clk_cpu_freq_get_config(
                                                    SYSTEM_CPUPERIOD_SEL);
           uint32_t pllfreq_sel = REG_GET_FIELD(SYSTEM_CPU_PER_CONF_REG,
                                                    SYSTEM_PLL_FREQ_SEL);
+
           source = RTC_CPU_FREQ_SRC_PLL;
           source_freq_mhz = (pllfreq_sel) ?
                              RTC_PLL_FREQ_480M : RTC_PLL_FREQ_320M;
@@ -3384,6 +3405,7 @@ int up_rtc_rdalarm(struct timespec *tp, uint32_t alarmid)
   irqstate_t flags;
   struct alm_cbinfo_s *cbinfo;
   uint64_t time_us;
+
   DEBUGASSERT(tp != NULL);
   DEBUGASSERT((RTC_ALARM0 <= alarmid) &&
               (alarmid < RTC_ALARM_LAST));
