@@ -477,6 +477,12 @@ static uint32_t sendto_eventhandler(FAR struct net_driver_s *dev,
 
       sendto_writebuffer_release(conn, wrb);
 
+      /* The datagram left the write buffers: tell the epoll sets that the
+       * socket can send.
+       */
+
+      udp_pollout_notify(conn);
+
       /* Only one data can be sent by low level driver at once,
        * tell the caller stop polling the other connections.
        */
@@ -823,6 +829,11 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
 
       if (nonblock || timeout != UINT_MAX)
         {
+          /* The epoll sets get POLLOUT when a buffer is free again */
+
+          conn_lock(&conn->sconn);
+          udp_pollout_full(conn);
+          conn_unlock(&conn->sconn);
           ret = -EAGAIN;
         }
       else
