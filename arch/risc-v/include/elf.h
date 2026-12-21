@@ -24,6 +24,14 @@
 #define __ARCH_RISCV_INCLUDE_ELF_H
 
 /****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#ifndef __ASSEMBLY__
+#  include <stddef.h>
+#endif
+
+/****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
@@ -86,7 +94,21 @@
 #define R_RISCV_32_PCREL      57
 
 #define ARCH_ELFDATA          1
-#define ARCH_ELF_RELCNT       8
+
+/* A PCREL_LO12 names the AUIPC of its PCREL_HI20, and the two may be far
+ * apart, share one AUIPC, or come in either order in the relocation table.
+ * The loader hands each relocation section to up_relocateadd() one entry at
+ * a time, so the arch_data block keeps what it needs.
+ * ARCH_ELFDATA_SECTION_END runs when the section is done: it frees the
+ * block and fails the load if a PCREL_LO12 never found its PCREL_HI20.  ret
+ * is the result of the section so far and is replaced by the result to
+ * return.  It runs only for SHT_RELA sections, in the ET_REL path of the
+ * loader (libelf_relocateadd()).  The block belongs to one relocation
+ * section, so a PCREL_HI20 and the PCREL_LO12 that names it must be in the
+ * same one, as the assembler and ld -r emit them.
+ */
+
+#define ARCH_ELFDATA_SECTION_END(d, ret) ((ret) = up_elf_finish(d, ret))
 
 #define EM_ARCH               EM_RISCV
 #define EF_FLAG               0
@@ -97,16 +119,36 @@
 
 #ifndef __ASSEMBLY__
 
+struct riscv_hi20_s
+{
+  uintptr_t hi20_addr;           /* Address of the AUIPC */
+  long      hi20_offset;         /* Its (signed) offset, as relocated */
+};
+
+struct riscv_lo12_s
+{
+  uintptr_t lo12_addr;           /* Address of the instruction */
+  uintptr_t lo12_hi20;           /* Address of the AUIPC it names */
+  uint8_t   lo12_store;          /* S-type (PCREL_LO12_S) if set */
+};
+
 struct arch_elfdata_s
 {
-  struct hi20_rels_s
-  {
-    uintptr_t hi20_rel;
-    uintptr_t hi20_offset;
-  }
-  hi20_rels[ARCH_ELF_RELCNT];
+  FAR struct riscv_hi20_s *hi20; /* Relocated AUIPCs, sorted by address */
+  size_t nhi20;
+  size_t maxhi20;
+  FAR struct riscv_lo12_s *lo12; /* PCREL_LO12 seen before their AUIPC */
+  size_t nlo12;
+  size_t maxlo12;
 };
 typedef struct arch_elfdata_s arch_elfdata_t;
+
+/* Free the arch_data block of a relocation section, and apply the
+ * PCREL_LO12 that came before their PCREL_HI20.  Returns ret if it is not
+ * zero, -EINVAL if a PCREL_LO12 has no PCREL_HI20, and zero otherwise.
+ */
+
+int up_elf_finish(FAR arch_elfdata_t *data, int ret);
 
 struct user_pt_regs
 {
