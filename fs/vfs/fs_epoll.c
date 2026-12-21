@@ -37,6 +37,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/nuttx.h>
+#include <nuttx/atomic.h>
 #include <nuttx/clock.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/kmalloc.h>
@@ -550,6 +551,30 @@ static int epoll_setup(FAR epoll_head_t *eph)
 }
 
 /****************************************************************************
+ * Name: epoll_take
+ *
+ * Description:
+ *   Take the events of a notified node, under the lock of the set.  The
+ *   file can notify the node on another CPU at the same time, without this
+ *   lock (poll_notify()).  So clear the flag first, then take the events in
+ *   one atomic operation.  An event that comes after that sets the flag
+ *   again, and no event that was taken comes back.
+ *
+ * Input Parameters:
+ *   epn - The epoll node
+ *
+ * Returned Value:
+ *   The events of the node, or zero
+ *
+ ****************************************************************************/
+
+static pollevent_t epoll_take(FAR epoll_node_t *epn)
+{
+  epn->notified = false;
+  return atomic_xchg(POLL_REVENTS(&epn->pfd), 0);
+}
+
+/****************************************************************************
  * Name: epoll_teardown
  *
  * Description:
@@ -572,6 +597,7 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 {
   FAR epoll_node_t *tepn;
   FAR epoll_node_t *epn;
+  pollevent_t revents;
   bool pending = false;
   int i = 0;
   int ret;
@@ -599,36 +625,39 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 
       if ((epn->pfd.events & EPOLLET) != 0)
         {
-          if (epn->pfd.revents == 0)
+          if (i >= maxevents)
             {
-              /* A POLLALWAYS notification with nothing to report.  The
-               * registration is still valid; leaving the flag set would
-               * strand this node, never reported nor registered again.
+              /* Array full.  An ET node stays registered, so the driver
+               * will not notify again; post the semaphore below or the
+               * next epoll_wait() blocks with this event pending.  A node
+               * with nothing to report keeps its flag until then.
                */
 
-              epn->notified = false;
+              if (epn->pfd.revents != 0)
+                {
+                  pending = true;
+                }
+
+              continue;
             }
-          else if (i < maxevents)
+
+          /* A node with nothing to report (a POLLALWAYS notification) also
+           * loses its flag: the registration is still valid, and leaving
+           * the flag set would strand this node, never reported nor
+           * registered again.
+           */
+
+          revents = epoll_take(epn);
+          if (revents != 0)
             {
               evs[i].data      = epn->data;
-              evs[i++].events  = epn->pfd.revents;
-              epn->notified    = false;
-              epn->pfd.revents = 0;
+              evs[i++].events  = revents;
               if ((epn->pfd.events & EPOLLONESHOT) != 0)
                 {
                   epoll_disarm(epn);
                   list_delete(&epn->node);
                   list_add_tail(&eph->oneshot, &epn->node);
                 }
-            }
-          else
-            {
-              /* Array full.  An ET node stays registered, so the driver
-               * will not notify again; post the semaphore below or the
-               * next epoll_wait() blocks with this event pending.
-               */
-
-              pending = true;
             }
         }
       else
@@ -643,12 +672,15 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
 
           list_delete(&epn->node);
 
-          if (epn->pfd.revents != 0 && i < maxevents)
+          /* A node with no room in the array keeps its event for the next
+           * epoll_wait().
+           */
+
+          revents = i < maxevents ? epoll_take(epn) : 0;
+          if (revents != 0)
             {
               evs[i].data      = epn->data;
-              evs[i++].events  = epn->pfd.revents;
-              epn->notified    = false;
-              epn->pfd.revents = 0;
+              evs[i++].events  = revents;
               if ((epn->pfd.events & EPOLLONESHOT) != 0)
                 {
                   epoll_disarm(epn);
@@ -662,14 +694,8 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
           else
             {
               /* A notification with nothing to report: the node waits for
-               * a new one.  A node with no room in the array keeps its
-               * event for the next epoll_wait().
+               * a new one.
                */
-
-              if (epn->pfd.revents == 0)
-                {
-                  epn->notified = false;
-                }
 
               list_add_tail(&eph->teardown, &epn->node);
             }
