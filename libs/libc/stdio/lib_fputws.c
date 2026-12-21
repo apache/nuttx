@@ -59,7 +59,7 @@
 int fputws_unlocked(FAR const wchar_t *ws, FAR FILE *f)
 {
   char buf[BUFSIZ];
-  size_t l = 0;
+  ssize_t l = 0;
 
   while (ws &&
         (l = wcsrtombs(buf, &ws, sizeof(buf), NULL)) + 1 > 1)
