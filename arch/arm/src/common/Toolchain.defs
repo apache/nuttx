@@ -641,9 +641,9 @@ ARCHPICFLAGS ?= -fpic -msingle-pic-base -mpic-register=r9
 ifeq ($(CONFIG_NXFLAT),y)
   # A module's D-Space is separate from its I-Space, so its read-only data is
   # not at a fixed offset from its text.  gnu-nxflat-gotoff.ld reaches that
-  # data through the GOT; this makes the compiler do the same.  lm3s6965-ek
-  # carried the flag in its own Make.defs, and the CMake build gives it to
-  # every PIC configuration.  See issue #3737.  Clang has no such option.
+  # data through the GOT; this makes the compiler do the same.  The CMake
+  # build gives it to every PIC configuration.  See issue #3737.
+  # Clang has no such option.
 
   ifeq ($(CONFIG_ARCH_TOOLCHAIN_CLANG),)
     ARCHPICFLAGS += -mno-pic-data-is-text-relative
@@ -656,7 +656,7 @@ ifeq ($(CONFIG_NXFLAT),y)
   endif
 
   # Both tools are in the tree.  Naming ldnxflat here also keeps a board that
-  # never assigned it -- lm3s6965-ek is one -- from expanding it to nothing
+  # never assigned it from expanding it to nothing
   # and handing make a recipe that starts with '-e', whose leading dash make
   # then eats as "ignore errors".
 

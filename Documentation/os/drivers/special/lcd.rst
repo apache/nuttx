@@ -120,7 +120,6 @@ OLEDs
   older versions of the TI/Luminary LM3S8962 Evaluation Kit.  Example
   usage::
 
-      boards/arm/tiva/lm3s6965-ek/src
       boards/arm/tiva/lm3s8962-ek/src
 
 - ``ug-2864ambag01.c``

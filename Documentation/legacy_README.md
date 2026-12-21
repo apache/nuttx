@@ -2251,8 +2251,6 @@ Below is a guide to the available README files in the NuttX source tree:
      |   |   |   |   `- README.txt
      |   |   |   |- lm3s6432-s2e/
      |   |   |   |   `- README.txt
-     |   |   |   |- lm3s6965-ek/
-     |   |   |   |   `- README.txt
      |   |   |   |- lm3s8962-ek/
      |   |   |   |   `- README.txt
      |   |   |   |- lm4f120-launchpad/

@@ -1285,15 +1285,6 @@ config ARCH_BOARD_LM3S6432S2E
 		Stellaris RDK-S2E Reference Design Kit and the MDL-S2E Ethernet to
 		Serial module.
 
-config ARCH_BOARD_LM3S6965EK
-	bool "Stellaris LM3S6965 Evaluation Kit"
-	depends on ARCH_CHIP_LM3S6965
-	select ARCH_HAVE_LEDS
-	---help---
-		Stellaris LM3S6965 Evaluation Kit.  This board is based on the
-		an ARM Cortex-M3 MCU, the Luminary/TI LM3S6965. This OS is built with the
-		arm-nuttx-elf toolchain*.  STATUS:  This port is complete and mature.
-
 config ARCH_BOARD_LM3S8962EK
 	bool "Stellaris LMS38962 Evaluation Kit"
 	depends on ARCH_CHIP_LM3S8962
@@ -4453,7 +4444,6 @@ config ARCH_BOARD
 	default "lc823450-xgevk"               if ARCH_BOARD_LC823450_XGEVK
 	default "lincoln60"                    if ARCH_BOARD_LINCOLN60
 	default "lm3s6432-s2e"                 if ARCH_BOARD_LM3S6432S2E
-	default "lm3s6965-ek"                  if ARCH_BOARD_LM3S6965EK
 	default "lm3s8962-ek"                  if ARCH_BOARD_LM3S8962EK
 	default "lm4f120-launchpad"            if ARCH_BOARD_LM4F120_LAUNCHPAD
 	default "lpc4088-devkit"               if ARCH_BOARD_LPC4088_DEVKIT
@@ -5669,9 +5659,6 @@ source "boards/arm/tiva/launchxl-cc1312r1/Kconfig"
 endif
 if ARCH_BOARD_LM3S6432S2E
 source "boards/arm/tiva/lm3s6432-s2e/Kconfig"
-endif
-if ARCH_BOARD_LM3S6965EK
-source "boards/arm/tiva/lm3s6965-ek/Kconfig"
 endif
 if ARCH_BOARD_LM3S8962EK
 source "boards/arm/tiva/lm3s8962-ek/Kconfig"
