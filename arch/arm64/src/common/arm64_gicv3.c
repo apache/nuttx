@@ -209,18 +209,13 @@ static void arm64_gic_irq_enable(unsigned int intid)
   uint32_t mask = BIT(intid & (GIC_NUM_INTR_PER_REG - 1));
   uint32_t idx  = intid / GIC_NUM_INTR_PER_REG;
 
-  /* Affinity routing is enabled for Non-secure state (GICD_CTLR.ARE_NS
-   * is set to '1' when GIC distributor is initialized) ,so need to set
-   * SPI's affinity, now set it to be the PE on which it is enabled.
+  /* Re-enabling resets the route to this CPU.  Set a custom affinity only
+   * after up_enable_irq().
    */
 
   if (GIC_IS_SPI(intid))
     {
-#ifdef CONFIG_ARM64_GICV3_SPI_ROUTING_CPU0
-      arm64_gic_write_irouter(arm64_get_mpid(0), intid);
-#else
-      arm64_gic_write_irouter(up_cpu_index(), intid);
-#endif
+      up_affinity_irq(intid, 1u << up_cpu_index());
     }
 
   putreg32(mask, ISENABLER(GET_DIST_BASE(intid), idx));
@@ -782,7 +777,7 @@ int up_prioritize_irq(int irq, int priority)
 
 void up_affinity_irq(int irq, cpu_set_t cpuset)
 {
-  if (GIC_IS_SPI(irq))
+  if (GIC_IS_SPI(irq) && cpuset != 0)
     {
       /* Only support interrupt routing mode 0,
        * so routing to the first cpu in cpuset.
