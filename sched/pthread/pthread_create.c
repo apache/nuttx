@@ -190,6 +190,7 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
   FAR struct tcb_s *ptcb;
   struct sched_param param;
   FAR struct tcb_s *parent;
+  irqstate_t flags;
   int policy;
   int ret;
 
@@ -421,7 +422,7 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
   ret = tls_init_info(ptcb);
   if (ret != OK)
     {
-      goto errout_with_tcb;
+      goto errout_with_inactive;
     }
 
 #ifdef CONFIG_SMP
@@ -443,10 +444,6 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
    */
 
   pthread_tcb_setup(ptcb, parent, trampoline, arg);
-
-  /* Join the parent's task group */
-
-  group_join(ptcb);
 
   /* Set the appropriate scheduling policy in the TCB */
 
@@ -479,11 +476,49 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
       *thread = (pthread_t)ptcb->pid;
     }
 
+  /* Join the parent's task group and start the thread in one critical
+   * section, after a check that the group does not exit.  When the group
+   * exits, group_kill_children() ends the members that it finds in the
+   * critical section; a thread that joined after that would run on, alone
+   * in a process that ends, and the parent of the process would wait for
+   * it for ever.
+   */
+
+  flags = enter_critical_section();
+  if ((parent->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+    {
+      leave_critical_section(flags);
+
+#ifdef CONFIG_BUILD_KERNEL
+      /* The other threads of the process can end while they change the user
+       * heap: do not free the stack into it, as in group_leave().
+       */
+
+      ptcb->flags &= ~TCB_FLAG_FREE_STACK;
+#endif
+
+      ret = -EAGAIN;
+      goto errout_with_inactive;
+    }
+
+  group_join(ptcb);
+
   /* Then activate the task */
 
   nxtask_activate(ptcb);
+  leave_critical_section(flags);
 
   return OK;
+
+errout_with_inactive:
+
+  /* pthread_setup_scheduler() added the TCB to the list of inactive tasks:
+   * take it out before it is freed.
+   */
+
+  flags = enter_critical_section();
+  dq_rem((FAR dq_entry_t *)ptcb, list_inactivetasks());
+  leave_critical_section(flags);
 
 errout_with_tcb:
 
@@ -494,7 +529,7 @@ errout_with_tcb:
 
   if (ptcb->sporadic != NULL)
     {
-      irqstate_t flags = enter_critical_section();
+      flags = enter_critical_section();
 
       DEBUGVERIFY(nxsched_stop_sporadic(ptcb));
 
