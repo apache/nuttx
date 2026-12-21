@@ -412,6 +412,32 @@ netdev_upper_vlan_dev(FAR struct netdev_upperhalf_s *upper, uint16_t vid)
 }
 
 /****************************************************************************
+ * Name: netdev_upper_has_vlan
+ *
+ * Description:
+ *   Return true if the device has at least one VLAN child attached.  The
+ *   vlan[] table may be sparse (delete leaves holes without compaction), so
+ *   the whole table must be scanned rather than only checking vlan[0].
+ *
+ ****************************************************************************/
+
+static inline_function
+bool netdev_upper_has_vlan(FAR struct netdev_upperhalf_s *upper)
+{
+  int i;
+
+  for (i = 0; i < CONFIG_NET_VLAN_COUNT; i++)
+    {
+      if (upper->vlan[i].dev != NULL)
+        {
+          return true;
+        }
+    }
+
+  return false;
+}
+
+/****************************************************************************
  * Name: netdev_upper_vlan_foreach
  *
  * Description:
@@ -808,6 +834,10 @@ static void netdev_upper_rxpoll_work(FAR struct netdev_upperhalf_s *upper)
 static void netdev_upper_work(FAR void *arg)
 {
   FAR struct netdev_upperhalf_s *upper = arg;
+
+#ifdef CONFIG_NET_VLAN
+  netdev_upper_vlan_foreach(upper, netdev_lower_txdone);
+#endif
 
   /* RX path may release driver-side resources, so do RX first. */
 
@@ -2008,13 +2038,31 @@ void netdev_lower_txdone(FAR struct netdev_lowerhalf_s *dev)
 
   atomic_xchg(&upper->txdone, 1);
 
+#ifdef CONFIG_NET_VLAN
+  /* VLAN children transmit through the real device.  A child whose packet
+   * got -EBUSY keeps it in its own txq and waits for a completion, which
+   * only the real device reports.  So always notify the children, even
+   * when the real device itself has nothing queued; otherwise their
+   * packets stay queued until the real device sends something.
+   *
+   * The recursion is bounded: VLAN devices do not have grand-children,
+   * so the inner call only walks an empty vlan[] table.
+   *
+   * For NETDEV_RX_DIRECT we drive the children synchronously here.
+   * For the worker-thread variants the propagation is done inside
+   * netdev_upper_work (scheduled below).
+   */
+
+  if (dev->rxtype == NETDEV_RX_DIRECT)
+    {
+      netdev_upper_vlan_foreach(upper, netdev_lower_txdone);
+    }
+#endif
+
   if (!IOB_QEMPTY(&dev->netdev.d_txq))
     {
       if (dev->rxtype == NETDEV_RX_DIRECT)
         {
-#ifdef CONFIG_NET_VLAN
-          netdev_upper_vlan_foreach(upper, netdev_lower_txdone);
-#endif
           netdev_upper_txavail_work(dev->netdev.d_private);
         }
       else
@@ -2022,6 +2070,18 @@ void netdev_lower_txdone(FAR struct netdev_lowerhalf_s *dev)
           netdev_upper_queue_work(&dev->netdev);
         }
     }
+#ifdef CONFIG_NET_VLAN
+  else if (dev->rxtype != NETDEV_RX_DIRECT && netdev_upper_has_vlan(upper))
+    {
+      /* The physical has nothing of its own to send, but VLAN children
+       * might.  Schedule the worker so netdev_upper_work can run the
+       * VLAN foreach (work_queue() dedups duplicate enqueues, so this
+       * is safe to call unconditionally).
+       */
+
+      netdev_upper_queue_work(&dev->netdev);
+    }
+#endif
 
   NETDEV_TXDONE(&dev->netdev);
 }
