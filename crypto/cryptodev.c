@@ -582,6 +582,9 @@ static int cryptodev_dispatch(FAR struct cryptop *crp)
       return crypto_invoke(crp);
     }
 
+  crypto_drivers[hid].cc_operations++;
+  crypto_drivers[hid].cc_bytes += crp->crp_ilen;
+
   crp->crp_flags |= CRYPTO_F_NOQUEUE;
   return crypto_drivers[hid].cc_process(crp);
 }
