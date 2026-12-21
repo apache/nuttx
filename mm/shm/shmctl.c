@@ -159,8 +159,8 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
       case IPC_SET:
         {
           /* Set the value of the shm_perm.mode member of the shmid_ds
-           * data structure associated with shmid to the corresponding
-           * value found in the structure pointed to by buf.
+           * data structure associated with shmid to the low-order nine
+           * bits of buf->shm_perm.mode and update shm_ctime.
            */
 
           if (buf == NULL)
@@ -169,7 +169,8 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
               goto errout_with_lock;
             }
 
-          region->sr_ds.shm_perm.mode = buf->shm_perm.mode;
+          region->sr_ds.shm_perm.mode = buf->shm_perm.mode & IPC_MODE;
+          region->sr_ds.shm_ctime     = time(NULL);
         }
         break;
 
@@ -204,15 +205,6 @@ int shmctl(int shmid, int cmd, struct shmid_ds *buf)
         ret = -EINVAL;
         goto errout_with_lock;
     }
-
-  /* Save the process ID of the last operation */
-
-  region = &g_shminfo.si_region[shmid];
-  region->sr_ds.shm_lpid = _SCHED_GETPID();
-
-  /* Save the time of the last shmctl() */
-
-  region->sr_ds.shm_ctime = time(NULL);
 
   /* Release our lock on the entry */
 

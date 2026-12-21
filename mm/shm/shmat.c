@@ -56,25 +56,28 @@ static int munmap_shm(FAR struct task_group_s *group,
   unsigned int npages;
   int ret;
 
+  /* Get the region associated with the shmid */
+
+  region = &g_shminfo.si_region[shmid];
+  DEBUGASSERT((region->sr_flags & SRFLAG_INUSE) != 0);
+
+  /* Get exclusive access to the region data structure before removing the
+   * mapping entry so a lock failure does not leak the mapping or attachment.
+   */
+
+  ret = nxmutex_lock(&region->sr_lock);
+  if (ret < 0)
+    {
+      shmerr("ERROR: nxmutex_lock failed: %d\n", ret);
+      return ret;
+    }
+
   /* Remove the entry from the process' mappings */
 
   ret = mm_map_remove(get_group_mm(group), entry);
   if (ret < 0)
     {
-      return ret;
-    }
-
-  /* Get the region associated with the shmid */
-
-  region =  &g_shminfo.si_region[shmid];
-  DEBUGASSERT((region->sr_flags & SRFLAG_INUSE) != 0);
-
-  /* Get exclusive access to the region data structure */
-
-  ret = nxmutex_lock(&region->sr_lock);
-  if (ret < 0)
-    {
-      shmerr("ERROR: nxsem_wait failed: %d\n", ret);
+      nxmutex_unlock(&region->sr_lock);
       return ret;
     }
 
@@ -245,6 +248,12 @@ FAR void *shmat(int shmid, FAR const void *shmaddr, int shmflg)
     {
       shmerr("ERROR: nxsem_wait failed: %d\n", ret);
       goto errout_with_ret;
+    }
+
+  if ((region->sr_flags & SRFLAG_INUSE) == 0)
+    {
+      ret = -EINVAL;
+      goto errout_with_lock;
     }
 
   /* Set aside a virtual address space to span this physical region */
