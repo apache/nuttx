@@ -637,7 +637,6 @@ int crypto_unregister(uint32_t driverid, int alg)
 
 int crypto_kinvoke(FAR struct cryptkop *krp)
 {
-  extern int cryptodevallowsoft;
   uint32_t hid;
   int turn;
   int error;
@@ -668,10 +667,12 @@ int crypto_kinvoke(FAR struct cryptkop *krp)
               continue;
             }
 
-          if ((flags & CRYPTOCAP_F_SOFTWARE) && cryptodevallowsoft == 0)
+#ifndef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
+          if ((flags & CRYPTOCAP_F_SOFTWARE))
             {
               continue;
             }
+#endif
 
           if (krp->krp_flags & CRD_F_KEYID)
             {
@@ -816,24 +817,18 @@ migrate:
 
 int crypto_getfeat(FAR int *featp)
 {
-  extern int cryptodevallowsoft;
-  extern int userasymcrypto;
   int hid;
   int kalg;
   int feat = 0;
 
-  if (userasymcrypto == 0)
-    {
-      goto out;
-    }
-
   for (hid = 0; hid < crypto_drivers_num; hid++)
     {
-      if ((crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE) &&
-          cryptodevallowsoft == 0)
+#ifndef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
+      if (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE)
         {
           continue;
         }
+#endif
 
       if (crypto_drivers[hid].cc_kprocess == NULL)
         {
@@ -850,7 +845,6 @@ int crypto_getfeat(FAR int *featp)
         }
     }
 
-out:
   *featp = feat;
   return 0;
 }

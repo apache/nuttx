@@ -63,15 +63,6 @@
 
 extern FAR struct cryptocap *crypto_drivers;
 extern int crypto_drivers_num;
-int usercrypto = 1;         /* userland may do crypto requests */
-int userasymcrypto = 1;     /* userland may do asymmetric crypto reqs */
-#ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
-int cryptodevallowsoft = 1; /* 0 is only use hardware crypto
-                             * 1 is use hardware & software crypto
-                             */
-#else
-int cryptodevallowsoft = 0;
-#endif
 
 /****************************************************************************
  * Private Types
@@ -437,8 +428,7 @@ static int cryptof_ioctl(FAR struct file *filep,
             cria.cri_key = sop->mackey;
           }
 
-        error = crypto_newsession(&sid, txform ? &crie : &cria,
-                                  !cryptodevallowsoft);
+        error = crypto_newsession(&sid, txform ? &crie : &cria, 1);
 
         if (error)
           {
@@ -1853,8 +1843,7 @@ static int cryptof_open(FAR struct file *filep)
           cria.cri_key = (caddr_t)cse->mackey;
         }
 
-      ret = crypto_newsession(&sid, cse->txform ? &crie : &cria,
-                              !cryptodevallowsoft);
+      ret = crypto_newsession(&sid, cse->txform ? &crie : &cria, 1);
       if (ret < 0)
         {
           goto bail;
@@ -1891,11 +1880,6 @@ bail:
 
 static int cryptoopen(FAR struct file *filep)
 {
-  if (usercrypto == 0)
-    {
-      return -ENXIO;
-    }
-
   return 0;
 }
 
