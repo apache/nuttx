@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -79,9 +80,20 @@ FAR void *shmfs_alloc_buffer(size_t length)
    * keep the page addresses in a separate vector.
    */
 
-  size_t n_pages = MM_NPAGES(length);
+  size_t n_pages;
   FAR void **pages;
   size_t i;
+
+  if (length > SIZE_MAX - MM_PGMASK)
+    {
+      return NULL;
+    }
+
+  n_pages = MM_NPAGES(length);
+  if (n_pages > SIZE_MAX / sizeof(FAR void *))
+    {
+      return NULL;
+    }
 
   pages = fs_heap_zalloc(n_pages * sizeof(FAR void *));
   if (pages == NULL)
@@ -130,9 +142,19 @@ FAR void *shmfs_alloc_buffer(size_t length)
   size_t cachesize = up_get_dcache_linesize();
 #  endif
 
+  if (alloc_size < length)
+    {
+      return NULL;
+    }
+
   if (cachesize > 0)
     {
       alloc_size = ALIGN_UP(alloc_size, cachesize);
+      if (alloc_size < length)
+        {
+          return NULL;
+        }
+
 #  ifdef CONFIG_BUILD_FLAT
       paddr = fs_large_memalign(cachesize, alloc_size);
 #  else
