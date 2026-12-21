@@ -514,6 +514,59 @@ static int x86_64_fault_panic_isr(int irq, void *c, void *arg)
 }
 
 /****************************************************************************
+ * Name: x86_64_fault_exit
+ *
+ * Description:
+ *   Change the frame of a fault of a task so that the return from the
+ *   exception runs _exit(signo) in ring 0, not the instruction that faulted.
+ *
+ ****************************************************************************/
+
+static void x86_64_fault_exit(uint64_t *regs, struct tcb_s *tcb, int signo)
+{
+  atomic_or(&tcb->shared_flags, TCB_FLAG_FORCED_CANCEL);
+
+  /* Return to _exit(signo) in ring 0 instead of to the instruction that
+   * faulted, which would only fault again.  The frame this rewrites is the
+   * one x86_64_fullcontextrestore() is about to iretq from, so CS and SS
+   * have to move to the kernel selectors together with RIP:  iretq takes
+   * the target privilege level from the CS it pops and, in long mode, pops
+   * SS with it even when the level does not change.
+   */
+
+  regs[REG_RIP] = (uint64_t)_exit;
+  regs[REG_RDI] = signo;
+  regs[REG_CS]  = X86_GDT_CODE_SEL;
+  regs[REG_SS]  = X86_GDT_DATA_SEL;
+  regs[REG_DS]  = X86_GDT_DATA_SEL;
+  regs[REG_ES]  = X86_GDT_DATA_SEL;
+
+  /* RFLAGS is reset rather than carried over.  The faulting task's flags are
+   * its own to set, and DF in particular must be clear on entry to any C
+   * function.  This is the value up_initial_state() gives a new thread.
+   */
+
+  regs[REG_RFLAGS] = X86_64_RFLAGS_IF;
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+  /* _exit() must not run on the user stack the fault came from:  the address
+   * environment it belongs to is torn down while _exit() is still running on
+   * it.  The task's kernel stack is unused -- the fault was taken in user
+   * mode, so no system call of this task is in flight -- so start from its
+   * top.  The -8 reproduces the offset a call instruction would have left,
+   * which is what the SysV ABI's 16-byte alignment rule is stated against
+   * and what up_initial_state() sets up for the same reason.
+   */
+
+  regs[REG_RSP] = (uint64_t)tcb->xcp.ktopstk - 8;
+#else
+  /* _exit() runs on the stack of the fault.  Align it as for a call. */
+
+  regs[REG_RSP] = STACKFRAME_ALIGN_DOWN(regs[REG_RSP]) - 8;
+#endif
+}
+
+/****************************************************************************
  * Name: x86_64_fault_user_isr
  *
  * Description:
@@ -602,43 +655,7 @@ static int x86_64_fault_user_isr(int irq, void *c, void *arg)
   sched_dumpstack(tcb->pid);
 #endif
 
-  atomic_or(&tcb->shared_flags, TCB_FLAG_FORCED_CANCEL);
-
-  /* Return to _exit(SIGSEGV) in ring 0 instead of to the instruction that
-   * faulted, which would only fault again.  The frame this rewrites is the
-   * one x86_64_fullcontextrestore() is about to iretq from, so CS and SS
-   * have to move to the kernel selectors together with RIP:  iretq takes
-   * the target privilege level from the CS it pops and, in long mode, pops
-   * SS with it even when the level does not change.
-   */
-
-  regs[REG_RIP] = (uint64_t)_exit;
-  regs[REG_RDI] = SIGSEGV;
-  regs[REG_CS]  = X86_GDT_CODE_SEL;
-  regs[REG_SS]  = X86_GDT_DATA_SEL;
-  regs[REG_DS]  = X86_GDT_DATA_SEL;
-  regs[REG_ES]  = X86_GDT_DATA_SEL;
-
-  /* RFLAGS is reset rather than carried over.  The faulting task's flags are
-   * its own to set, and DF in particular must be clear on entry to any C
-   * function.  This is the value up_initial_state() gives a new thread.
-   */
-
-  regs[REG_RFLAGS] = X86_64_RFLAGS_IF;
-
-#ifdef CONFIG_ARCH_KERNEL_STACK
-  /* _exit() must not run on the user stack the fault came from:  the address
-   * environment it belongs to is torn down while _exit() is still running on
-   * it.  The task's kernel stack is unused -- the fault was taken in user
-   * mode, so no system call of this task is in flight -- so start from its
-   * top.  The -8 reproduces the offset a call instruction would have left,
-   * which is what the SysV ABI's 16-byte alignment rule is stated against
-   * and what up_initial_state() sets up for the same reason.
-   */
-
-  regs[REG_RSP] = (uint64_t)tcb->xcp.ktopstk - 8;
-#endif
-
+  x86_64_fault_exit(regs, tcb, SIGSEGV);
   return 0;
 }
 
@@ -650,12 +667,15 @@ static int x86_64_fault_user_isr(int irq, void *c, void *arg)
  *   error.  The handler returns to the instruction that faulted, so a fault
  *   of the kernel itself (a kernel thread, the idle task, or ring 0 code in
  *   a build with a user mode) panics instead of looping on that instruction.
+ *   If no signal action runs for SIGFPE, the task ends with _exit(SIGFPE).
  *
  ****************************************************************************/
 
 static int x86_64_fault_kill_isr(int irq, void *c, void *arg)
 {
-  struct tcb_s *tcb = this_task();
+  uint64_t     *regs = c;
+  struct tcb_s *tcb  = this_task();
+  bool          busy;
 
   if ((tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL
 #ifndef CONFIG_BUILD_FLAT
@@ -668,7 +688,19 @@ static int x86_64_fault_kill_isr(int irq, void *c, void *arg)
 
   __asm__ volatile("fnclex":::"memory");
 
+  /* A blocked or ignored SIGFPE, or one without a default action, runs
+   * nothing, and the instruction faults again at once.  A signal sent
+   * while a handler of the task runs waits for the end of that handler.
+   * End the task in both cases.
+   */
+
+  busy = tcb->sigdeliver != NULL;
   nxsig_kill(tcb->pid, SIGFPE);
+
+  if (busy || tcb->sigdeliver == NULL)
+    {
+      x86_64_fault_exit(regs, tcb, SIGFPE);
+    }
 
   return 0;
 }
