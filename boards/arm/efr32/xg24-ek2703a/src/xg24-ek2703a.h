@@ -54,6 +54,11 @@
 #define GPIO_BTN1    (GPIO_PORTB | GPIO_PIN(3) | GPIO_INPUT_PULLFILTER | \
                       GPIO_PULLUP | GPIO_INT_BOTH)
 
+/* SPI chip select of the mikroBUS socket: PC0, active low */
+
+#define GPIO_MIKROE_CS (GPIO_PORTC | GPIO_PIN(0) | GPIO_OUTPUT | \
+                        GPIO_OUTPUT_SET)
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -75,6 +80,18 @@
  ****************************************************************************/
 
 int efr32_bringup(void);
+
+/****************************************************************************
+ * Name: efr32_spidev_initialize
+ *
+ * Description:
+ *   Configure the SPI chip select pins (inactive).
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_EFR32_EUSART1_ISSPI
+void efr32_spidev_initialize(void);
+#endif
 
 #endif /* __ASSEMBLY__ */
 #endif /* __BOARDS_ARM_EFR32_XG24_EK2703A_SRC_XG24_EK2703A_H */

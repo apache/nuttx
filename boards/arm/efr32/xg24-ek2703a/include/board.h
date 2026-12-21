@@ -42,8 +42,8 @@
  *   HCLK   = SYSCLK                           = 78 MHz
  *   PCLK   = HCLK / 2                         = 39 MHz (USART0)
  *
- * EM01GRPACLK (the TIMERs) stays on its reset source, the HFRCODPLL, so it
- * runs at SYSCLK.
+ * EM01GRPACLK (the TIMERs) and EM01GRPCCLK (EUSART1) stay on their reset
+ * source, the HFRCODPLL, so they run at SYSCLK.
  */
 
 #define BOARD_HFXO_FREQUENCY      39000000
@@ -57,6 +57,7 @@
 #define BOARD_PCLK_FREQUENCY      (BOARD_HCLK_FREQUENCY / 2)
 
 #define BOARD_EM01GRPACLK_FREQUENCY BOARD_SYSCLK_FREQUENCY
+#define BOARD_EM01GRPCCLK_FREQUENCY BOARD_SYSCLK_FREQUENCY
 
 /* LED definitions **********************************************************/
 
@@ -128,5 +129,28 @@
 
 #define GPIO_TIMER0_CC0 (GPIO_PORTA | GPIO_PIN(0) | GPIO_PUSHPULL | \
                          GPIO_OUTPUT_CLEAR)
+
+#ifdef CONFIG_EFR32_EUSART1_ISUART
+/* EUSART1 is the UART of the mikroBUS socket: TX on PD4, RX on PD5.  RX
+ * has the internal pull-up, so the line idles high with nothing
+ * connected.
+ */
+
+#define GPIO_EUSART1_TX   (GPIO_PORTD | GPIO_PIN(4) | GPIO_PUSHPULL | \
+                           GPIO_OUTPUT_SET)
+#define GPIO_EUSART1_RX   (GPIO_PORTD | GPIO_PIN(5) | GPIO_INPUT_PULLUP)
+#else
+/* EUSART1 is the SPI bus of the mikroBUS socket: SCK on PC1, MISO on PC2
+ * and MOSI on PC3.  MISO has the internal pull-up, so it reads all ones
+ * with nothing connected.  The chip select (PC0) is a GPIO, see
+ * src/xg24-ek2703a.h.
+ */
+
+#define GPIO_EUSART1_SCLK (GPIO_PORTC | GPIO_PIN(1) | GPIO_PUSHPULL | \
+                           GPIO_OUTPUT_CLEAR)
+#define GPIO_EUSART1_TX   (GPIO_PORTC | GPIO_PIN(3) | GPIO_PUSHPULL | \
+                           GPIO_OUTPUT_CLEAR)
+#define GPIO_EUSART1_RX   (GPIO_PORTC | GPIO_PIN(2) | GPIO_INPUT_PULLUP)
+#endif
 
 #endif /* __BOARDS_ARM_EFR32_XG24_EK2703A_INCLUDE_BOARD_H */

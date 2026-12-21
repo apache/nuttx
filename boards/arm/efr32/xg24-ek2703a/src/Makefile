@@ -38,4 +38,8 @@ ifeq ($(CONFIG_ARCH_BUTTONS),y)
 CSRCS += efr32_buttons.c
 endif
 
+ifeq ($(CONFIG_EFR32_EUSART1_ISSPI),y)
+CSRCS += efr32_spi.c
+endif
+
 include $(TOPDIR)/boards/Board.mk

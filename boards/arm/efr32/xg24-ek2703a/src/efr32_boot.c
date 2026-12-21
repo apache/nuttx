@@ -54,6 +54,12 @@ void efr32_boardinitialize(void)
 
   board_autoled_initialize();
 #endif
+
+#ifdef CONFIG_EFR32_EUSART1_ISSPI
+  /* Release the SPI chip selects before the bus is used */
+
+  efr32_spidev_initialize();
+#endif
 }
 
 /****************************************************************************
