@@ -101,6 +101,7 @@ static int crypto_select_driver(FAR struct cryptoini *cri, int hard)
               continue;
             }
 
+#ifndef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
           if (cpc->cc_flags & CRYPTOCAP_F_SOFTWARE)
             {
               /* Thread round of search only for software */
@@ -110,7 +111,9 @@ static int crypto_select_driver(FAR struct cryptoini *cri, int hard)
                   continue;
                 }
             }
-          else if (cpc->cc_flags & CRYPTOCAP_F_REMOTE)
+          else
+#endif
+          if (cpc->cc_flags & CRYPTOCAP_F_REMOTE)
             {
               /* Second round of search only for remote */
 
