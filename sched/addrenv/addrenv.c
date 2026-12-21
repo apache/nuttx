@@ -702,7 +702,7 @@ void addrenv_drop(FAR struct addrenv_s *addrenv, bool deferred)
         }
     }
 #if defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_SMP)
-  else
+  else if (addrenv != NULL)
     {
       /* Let the CPUs that still have it leave it, when no task owns it */
 
