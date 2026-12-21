@@ -546,7 +546,7 @@ config HIDMOUSE_XMAX
 	range 0 32767
 	---help---
 		This is the maximum value of the X position that will be reported.
-		Default: 320
+		Used only with HIDMOUSE_TSCIF.  Default: 320
 
 config HIDMOUSE_YMAX
 	int "Maximum Y position"
@@ -554,15 +554,16 @@ config HIDMOUSE_YMAX
 	range 0 32767
 	---help---
 		This is the maximum value of the Y position that will be reported.
-		Default: 240
+		Used only with HIDMOUSE_TSCIF.  Default: 240
 
 config HIDMOUSE_XSCALE
 	hex "X scaling factor"
 	default 0x00010000
 	---help---
-		Mouse positions are accumulated from X/Y displacements reported by
-		the mouse device. This setting provides a scaling value for the X
-		displacement.  This is a fixed precision floating point number with
+		This setting provides a scaling value for the X displacement
+		reported by the mouse device.  The mouse interface reports the scaled
+		displacement of each report, the touchscreen emulation accumulates it
+		into a position.  This is a fixed precision floating point number with
 		16 bits of fraction.  So a value of 0x00010000 is 1.0, 0x00018000
 		is 1.5, 0x00024000 is 2.25, etc.
 
@@ -575,9 +576,10 @@ config HIDMOUSE_YSCALE
 	hex "Y scaling factor"
 	default 0x00010000
 	---help---
-		Mouse positions are accumulated from X/Y displacements reported by
-		the mouse device. This setting provides a scaling value for the Y
-		displacement.  This is a fixed precision floating point number with
+		This setting provides a scaling value for the Y displacement
+		reported by the mouse device.  The mouse interface reports the scaled
+		displacement of each report, the touchscreen emulation accumulates it
+		into a position.  This is a fixed precision floating point number with
 		16 bits of fraction.  So a value of 0x00010000 is 1.0, 0x00018000
 		is 1.5, 0x00024000 is 2.25, etc.
 
@@ -590,9 +592,10 @@ config HIDMOUSE_XTHRESH
 	int "X threshold"
 	default 12
 	---help---
-		New mouse positions will only be reported when the X or Y data changes by these
-		thresholds. This tradeoff reduces data rate for some loss in dragging accuracy.
-		Both X and Y axis thresholding can be disabled by setting this value to zero.
+		Mouse movement will only be reported when the scaled X or Y
+		displacement of a report reaches these thresholds.  Not used with
+		HIDMOUSE_TSCIF.  Both X and Y axis thresholding can be disabled by
+		setting this value to zero.
 
 		Default: 12
 
@@ -600,9 +603,10 @@ config HIDMOUSE_YTHRESH
 	int "Y threshold"
 	default 12
 	---help---
-		New touch positions will only be reported when the X or Y data changes by these
-		thresholds. This tradeoff reduces data rate for some loss in dragging accuracy.
-		Both X and Y axis thresholding can be disabled by setting this value to zero.
+		Mouse movement will only be reported when the scaled X or Y
+		displacement of a report reaches these thresholds.  Not used with
+		HIDMOUSE_TSCIF.  Both X and Y axis thresholding can be disabled by
+		setting this value to zero.
 
 		Default: 12
 
@@ -613,16 +617,16 @@ config HIDMOUSE_WMAX
 	default 320
 	range 0 32767
 	---help---
-		This is the maximum value of the wheel position that will be
-		reported. Default: 320
+		The mouse interface reports wheel displacements, so this value is
+		not used by the driver.  Default: 320
 
 config HIDMOUSE_WSCALE
 	hex "Wheel scaling factor"
 	default 0x00010000
 	---help---
-		Mouse wheel position are accumulated from wheel displacements
-		reported by the mouse device. This setting provides a scaling
-		value for the wheel displacement.  This is a fixed precision
+		This setting provides a scaling value for the wheel displacement
+		reported by the mouse device.  The scaled displacement of each
+		report is reported.  This is a fixed precision
 		floating point number with 16 bits of fraction.  So a value of
 		0x00010000 is 1.0, 0x00018000 is 1.5, 0x00024000 is 2.25, etc.
 
@@ -635,9 +639,8 @@ config HIDMOUSE_WTHRESH
 	int "Wheel threshold"
 	default 1
 	---help---
-		New wheel positions will only be reported when the wheel position
-		changes by these thresholds. This tradeoff reduces data rate for some
-		loss in wheel responsiveness.
+		Wheel movement will only be reported when the scaled wheel
+		displacement of a report reaches this threshold.
 
 		Default: 1
 

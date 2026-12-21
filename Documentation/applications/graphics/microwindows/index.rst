@@ -117,6 +117,10 @@ Mouse / Touchscreen Drivers
 
     Device path config: ``MICROWINDOWS_MOUSE_PATH`` (default ``/dev/mouse0``).
 
+    The USB HID mouse (``CONFIG_USBHOST_HIDMOUSE``) reports relative x/y
+    movement, so the Microwindows ``mou_nuttx_mouse.c`` driver must return
+    ``MOUSE_RELPOS`` instead of ``MOUSE_ABSPOS`` to move the cursor.
+
 ``MICROWINDOWS_MOUSE_TS``
     Reads ``touch_sample_s`` events from ``/dev/input0`` (path configurable).
     Supports absolute positioning.
