@@ -78,11 +78,9 @@ int setenv(FAR const char *name, FAR const char *value, int overwrite)
       return ERROR;
     }
 
-  /* if no value is provided, then this is the same as unsetenv (unless
-   * overwrite is false)
-   */
+  /* An empty string is a valid value.  Only NULL requests removal. */
 
-  if (!value || *value == '\0')
+  if (!value)
     {
       /* If overwrite is set then this is the same as unsetenv */
 
