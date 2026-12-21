@@ -171,13 +171,16 @@ static FAR const char * const g_policy[4] =
 
 #if CONFIG_FS_PROCFS_PREALLOC_PROCFILE > 0
 
-/* Static mempool: prealloc slots, no dynamic expansion */
+/* Static mempool: prealloc slots, no dynamic expansion, per-CPU on BMP.
+ * Requests that cannot be served fall back to the heap.
+ */
 
-MEMPOOL_DEFINE(g_proc_file_pool,
-               sizeof(struct proc_file_s),
-               CONFIG_FS_PROCFS_PREALLOC_PROCFILE,
-               CONFIG_FS_PROCFS_PREALLOC_PROCFILE,
-               0);
+MEMPOOL_DEFINE_BMP_WITH_ALLOC(g_proc_file_pool,
+                              sizeof(struct proc_file_s),
+                              CONFIG_FS_PROCFS_PREALLOC_PROCFILE,
+                              CONFIG_FS_PROCFS_PREALLOC_PROCFILE,
+                              0, NULL, NULL);
+#define g_proc_file_pool this_cpu_var_bmp(g_proc_file_pool)
 
 #endif /* CONFIG_FS_PROCFS_PREALLOC_PROCFILE > 0 */
 
@@ -446,33 +449,49 @@ static FAR const char * const g_ttypenames[4] =
  * Private Functions
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: proc_file_alloc
+ *
+ * Description:
+ *   Allocate a zeroed proc_file_s.  Use the pre-allocated pool when a slot
+ *   is free, otherwise fall back to the heap.
+ *
+ ****************************************************************************/
+
+static FAR struct proc_file_s *proc_file_alloc(void)
+{
 #if CONFIG_FS_PROCFS_PREALLOC_PROCFILE > 0
+  FAR struct proc_file_s *procfile;
 
-static FAR struct proc_file_s *proc_file_alloc(void)
-{
-  return (FAR struct proc_file_s *)
-    mempool_zallocate(&g_proc_file_pool, 0);
+  procfile = mempool_tryallocate(&g_proc_file_pool);
+  if (procfile != NULL)
+    {
+      memset(procfile, 0, sizeof(struct proc_file_s));
+      return procfile;
+    }
+
+  fwarn("WARNING: proc_file_s falls back to heap\n");
+#endif
+
+  return fs_heap_zalloc(sizeof(struct proc_file_s));
 }
+
+/****************************************************************************
+ * Name: proc_file_free
+ ****************************************************************************/
 
 static void proc_file_free(FAR struct proc_file_s *procfile)
 {
-  mempool_release(&g_proc_file_pool, (FAR void *)procfile);
-}
+#if CONFIG_FS_PROCFS_PREALLOC_PROCFILE > 0
+  if (mempool_member(&g_proc_file_pool, procfile))
+    {
+      mempool_release(&g_proc_file_pool, procfile);
+      return;
+    }
+#endif
 
-#else /* CONFIG_FS_PROCFS_PREALLOC_PROCFILE == 0 */
-
-static FAR struct proc_file_s *proc_file_alloc(void)
-{
-  return (FAR struct proc_file_s *)
-    fs_heap_zalloc(sizeof(struct proc_file_s));
-}
-
-static void proc_file_free(FAR struct proc_file_s *procfile)
-{
   fs_heap_free(procfile);
 }
-
-#endif /* CONFIG_FS_PROCFS_PREALLOC_PROCFILE */
 
 /****************************************************************************
  * Name: proc_fdnum

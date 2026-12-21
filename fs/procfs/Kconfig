@@ -218,7 +218,9 @@ config FS_PROCFS_PREALLOC_PROCFILE
 		used when opening procfs per-task files (e.g. /proc/<pid>/status).
 		When set to a non-zero value, proc_open() will use pre-allocated
 		buffers instead of dynamic heap allocation. If all slots are in
-		use, proc_open will fail with ENOMEM.
+		use, proc_open() falls back to heap allocation.
+
+		With BMP, each CPU has its own set of slots.
 
 		Set to 0 to use dynamic allocation (original behavior).
 		Typical value: 2~4. ps command uses open/read/close serially,
