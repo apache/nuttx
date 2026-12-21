@@ -144,6 +144,66 @@ static FAR sigactq_t *nxsig_alloc_action(void)
 }
 
 /****************************************************************************
+ * Name: nxsig_discard_pending
+ *
+ * Description:
+ *   Discard the pending signals signo of the task group, also when they
+ *   are blocked.
+ *
+ ****************************************************************************/
+
+static void nxsig_discard_pending(FAR struct task_group_s *group, int signo)
+{
+  FAR sigpendq_t *sigpend;
+  sq_queue_t sigpendq;
+  irqstate_t flags;
+
+  sq_init(&sigpendq);
+
+  flags = spin_lock_irqsave(&group->tg_lock);
+
+  /* Traverse the pending signal queue
+   * to find signals with matching signo
+   */
+
+  sigpend = (FAR sigpendq_t *)group->tg_sigpendingq.head;
+  while (sigpend)
+    {
+      FAR sigpendq_t *next_sigpend = sigpend->flink;
+
+      if (sigpend->info.si_signo == signo)
+        {
+          /* Remove the pending signal from the group's pending queue */
+
+          sq_rem((FAR sq_entry_t *)sigpend, &group->tg_sigpendingq);
+
+          /* Add it to the temporary queue for later release
+           * We cannot call nxsig_release_pendingsignal() here: it may
+           * call kmm_free(), which must not happen while holding the
+           * group spinlock.
+           */
+
+          sq_addlast((FAR sq_entry_t *)sigpend, &sigpendq);
+        }
+
+      sigpend = next_sigpend;
+    }
+
+  spin_unlock_irqrestore(&group->tg_lock, flags);
+
+  /* Now release the collected pending signals outside the spinlock */
+
+  sigpend = (FAR sigpendq_t *)sigpendq.head;
+  while (sigpend)
+    {
+      FAR sigpendq_t *next_sigpend = sigpend->flink;
+
+      nxsig_release_pendingsignal(sigpend);
+      sigpend = next_sigpend;
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -220,8 +280,6 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
   FAR struct tcb_s *rtcb = this_task();
   FAR struct task_group_s *group;
   FAR sigactq_t *sigact;
-  FAR sigpendq_t *sigpend;
-  sq_queue_t sigpendq;
   _sa_handler_t handler;
   irqstate_t flags;
 
@@ -239,10 +297,6 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
     {
       return -EINVAL;
     }
-
-  /* Initialize a queue to collect pending signals that need to be released */
-
-  sq_init(&sigpendq);
 
   /* Verify the signal number */
 
@@ -379,48 +433,6 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
 
           nxsig_release_action(sigact);
         }
-
-      flags = spin_lock_irqsave(&group->tg_lock);
-
-      /* Traverse the pending signal queue
-       * to find signals with matching signo
-       */
-
-      sigpend = (FAR sigpendq_t *)group->tg_sigpendingq.head;
-      while (sigpend)
-        {
-          FAR sigpendq_t *next_sigpend = sigpend->flink;
-
-          if (sigpend->info.si_signo == signo)
-            {
-              /* Remove the pending signal from the group's pending queue */
-
-              sq_rem((FAR sq_entry_t *)sigpend, &group->tg_sigpendingq);
-
-              /* Add it to the temporary queue for later release
-               * We cannot call nxsig_release_pendingsignal() here: it may
-               * call kmm_free(), which must not happen while holding the
-               * group spinlock.
-               */
-
-              sq_addlast((FAR sq_entry_t *)sigpend, &sigpendq);
-            }
-
-          sigpend = next_sigpend;
-        }
-
-      spin_unlock_irqrestore(&group->tg_lock, flags);
-
-      /* Now release the collected pending signals outside the spinlock */
-
-      sigpend = (FAR sigpendq_t *)sigpendq.head;
-      while (sigpend)
-        {
-          FAR sigpendq_t *next_sigpend = sigpend->flink;
-
-          nxsig_release_pendingsignal(sigpend);
-          sigpend = next_sigpend;
-        }
     }
 
   /* A sigaction has been supplied */
@@ -461,6 +473,17 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
       sigact->act.sa_mask    = act->sa_mask;
       sigact->act.sa_flags   = act->sa_flags;
       sigact->act.sa_user    = act->sa_user;
+    }
+
+  /* A signal that is pending when its action becomes SIG_IGN, or SIG_DFL
+   * with a default action that ignores it (SIGCHLD, SIGURG, SIGCONT), is
+   * discarded, also when it is blocked (POSIX).
+   */
+
+  if (handler == SIG_IGN ||
+      (act->sa_handler == SIG_DFL && nxsig_default_ignores(signo)))
+    {
+      nxsig_discard_pending(group, signo);
     }
 
 #if defined(CONFIG_SCHED_HAVE_PARENT) && defined(CONFIG_SCHED_CHILD_STATUS)
