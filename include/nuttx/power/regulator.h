@@ -106,8 +106,9 @@ struct regulator_ops_s
    * Write at most len bytes into extra as further key:value fields, in
    * the form the renderer uses, and return OK.  The renderer owns the
    * line and appends this to it, so a driver needs no procfs knowledge
-   * of its own.  Called with the framework's list lock held and not from
-   * interrupt context, so reading a part over a bus is allowed.
+   * of its own.  Called with the list mutex and the lock of the regulator
+   * held and not from interrupt context, so reading a part over a bus is
+   * allowed, except for a regulator with lock_spin, which must not sleep.
    */
 
   CODE int (*describe)(FAR struct regulator_dev_s *rdev, FAR char *extra,
