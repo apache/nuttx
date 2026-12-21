@@ -314,6 +314,12 @@
 
 #define PHY_RESET_DELAY   (65)
 
+/* Two writes to the same MAC or DMA register need 4 TX_CLK/RX_CLK cycles
+ * between them, 1.6 us at 10 Mbps.
+ */
+
+#define ETH_REG_WRITE_DELAY_US (2)
+
 /* The PHYLIB state machine polls the link every
  * CONFIG_NET_PHYLIB_POLL_INTERVAL milliseconds, and auto-negotiation can
  * take a few seconds more.
@@ -4153,12 +4159,14 @@ static int stm32_macenable(struct stm32_ethmac_s *priv)
   regval  = stm32_getreg(STM32_ETH_MACCR);
   regval |= ETH_MACCR_TE;
   stm32_putreg(regval, STM32_ETH_MACCR);
+  up_udelay(ETH_REG_WRITE_DELAY_US);
 
   /* Flush Transmit FIFO */
 
   regval  = stm32_getreg(STM32_ETH_DMAOMR);
   regval |= ETH_DMAOMR_FTF;
   stm32_putreg(regval, STM32_ETH_DMAOMR);
+  up_udelay(ETH_REG_WRITE_DELAY_US);
 
   /* Enable receive state machine of the MAC for reception from the MII */
 
@@ -4173,6 +4181,7 @@ static int stm32_macenable(struct stm32_ethmac_s *priv)
   regval  = stm32_getreg(STM32_ETH_DMAOMR);
   regval |= ETH_DMAOMR_ST;
   stm32_putreg(regval, STM32_ETH_DMAOMR);
+  up_udelay(ETH_REG_WRITE_DELAY_US);
 
   /* Start DMA reception */
 
