@@ -535,6 +535,34 @@ bool nxsig_iscatchable(int signo)
 }
 
 /****************************************************************************
+ * Name: nxsig_default_ignores
+ *
+ * Description:
+ *   Tell if the default action of a signal is to ignore it: the signal has
+ *   no default action (SIGCHLD, for example), or its default action does
+ *   nothing (SIGURG, and SIGCONT, which continues the process when it is
+ *   generated).
+ *
+ * Input Parameters:
+ *   signo - The signal number
+ *
+ * Returned Value:
+ *   True if the default action of the signal is to ignore it.
+ *
+ ****************************************************************************/
+
+bool nxsig_default_ignores(int signo)
+{
+  _sa_handler_t action = nxsig_default_action(signo);
+
+#ifdef HAVE_NXSIG_NULL_ACTION
+  return action == SIG_IGN || action == nxsig_null_action;
+#else
+  return action == SIG_IGN;
+#endif
+}
+
+/****************************************************************************
  * Name: nxsig_default
  *
  * Description:
