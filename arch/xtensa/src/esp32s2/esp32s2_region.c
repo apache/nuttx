@@ -58,6 +58,7 @@ static inline void xtensa_write_dtlb(uint32_t vpn, unsigned int attr)
     "wdtlb  %1, %0\n"
     "dsync\n"
     : : "r" (vpn), "r" (attr)
+    : "memory"
   );
 }
 
@@ -68,6 +69,7 @@ static inline void xtensa_write_itlb(unsigned vpn, unsigned int attr)
     "witlb  %1, %0\n"
     "isync\n"
     : : "r" (vpn), "r" (attr)
+    : "memory"
   );
 }
 
