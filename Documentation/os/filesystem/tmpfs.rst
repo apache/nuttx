@@ -55,7 +55,8 @@ With ``CONFIG_FS_LINKS`` enabled, TMPFS supports ``link()``, ``symlink()``,
 Hard links share the same file object, contents and ``st_ino``.  The
 ``st_nlink`` field reports the number of directory entries referring to that
 object.  A regular file or symbolic link may have up to ``LINK_MAX`` names
-within one mounted volume.  Directories cannot be hard linked.  Removing a
+within one mounted volume.  Directories cannot be hard linked; the
+``st_nlink`` of a directory is 2 plus one for each subdirectory.  Removing a
 name does not release the data while another name, open file or mapping still
 refers to it.  ``statfs()`` counts a shared file object once, while each name
 still consumes memory.  ``FIOC_FILEPATH`` can return any surviving alias;
