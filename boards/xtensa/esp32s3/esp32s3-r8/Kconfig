@@ -36,4 +36,18 @@ config ESP32S3_R8_LCD
 	---help---
 		Enable board LCD support, IC is LCD_ST7789V.
 
+config ESP32S3_R8_AUDIO
+	bool "Enable ESP32-S3-R8 audio"
+	default n
+	select DRIVERS_AUDIO
+	select AUDIO
+	select AUDIO_I2S
+	select AUDIO_ES8311
+	select AUDIO_DRIVER_SPECIFIC_BUFFERS
+	select ESP32S3_I2C0
+	select ESP32S3_I2S
+	select ESP32S3_I2S0
+	---help---
+		Enable board audio support using the ES8311 codec.
+
 endif # ARCH_BOARD_ESP32S3_R8

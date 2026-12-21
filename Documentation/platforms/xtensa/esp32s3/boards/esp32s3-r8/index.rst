@@ -74,6 +74,14 @@ Board LEDs
 One LED is available through the GPIO subsystem and can be controlled from
 NuttX.
 
+Audio
+=====
+
+The ESP32-S3-R8 provides an ES8311 audio codec. Enable
+``CONFIG_ESP32S3_R8_AUDIO`` to select the ES8311 audio driver and its I2S/I2C
+dependencies. The codec uses I2S0, I2C0 at address ``0x18``, and GPIO46 for
+speaker amplifier control.
+
 Pin Mapping
 ===========
 
