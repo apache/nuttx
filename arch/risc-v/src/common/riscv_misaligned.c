@@ -297,7 +297,7 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
       case INSN_C_LDSP:
         imm = insn.ldsp.imm43 << 3 | insn.ldsp.imm5 << 5 |
               insn.ldsp.imm86 << 6;
-        ctx->dest = (uint8_t *)&regs[insn.ld.rd];
+        ctx->dest = (uint8_t *)&regs[insn.ldsp.rd];
         ctx->src  = (uint8_t *)regs[REG_SP] + imm;
         ctx->len  = 8;
         break;
