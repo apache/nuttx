@@ -83,7 +83,14 @@
 
 #define PGT_L1_SIZE     (512)  /* Enough to map 512 GiB */
 #define PGT_L2_SIZE     (512)  /* Enough to map 1 GiB */
-#define PGT_L3_SIZE     (2048) /* Enough to map 8 MiB (2MiB x 4) */
+
+/* Enough L3 tables to map the kernel text and RAM with 4 KiB pages: one
+ * table for each 2 MiB of RAM, two for the text (2 MiB in ld-kernel.script,
+ * 4 MiB here for a margin), and one more at each end of an unaligned region.
+ */
+
+#define PGT_L3_TABLES   (CONFIG_RAM_SIZE / RV_MMU_L2_PAGE_SIZE + 4)
+#define PGT_L3_SIZE     (512 * PGT_L3_TABLES)
 
 #define SLAB_COUNT      (sizeof(m_l3_pgtable) / RV_MMU_PAGE_SIZE)
 
