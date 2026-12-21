@@ -235,7 +235,7 @@ int aio_write_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio)
   flags = fcntl(aiocbp->aio_fildes, F_GETFL);
   if (flags == ERROR || (flags & O_ACCMODE) == O_RDONLY)
     {
-      aiocbp->aio_result = -EBADF;
+      aio_fail(aiocbp, -EBADF);
       return OK;
     }
 
@@ -250,9 +250,11 @@ int aio_write_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio)
   aioc = aio_contain(aiocbp, lio);
   if (!aioc)
     {
-      /* The errno has already been set (probably EBADF) */
+      /* The errno has already been set (probably EBADF).  The request
+       * completes with this error, and its notification is sent.
+       */
 
-      aiocbp->aio_result = -get_errno();
+      aio_fail(aiocbp, -get_errno());
       return OK;
     }
 
