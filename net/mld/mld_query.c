@@ -315,9 +315,12 @@ int mld_query(FAR struct net_driver_s *dev,
            member != NULL;
            member = member->next)
         {
-          /* Skip over the all systems group entry */
+          /* Skip over the all systems group entry, and over the groups that
+           * a router only knows from the Reports of other hosts.
+           */
 
-          if (!net_ipv6addr_cmp(member->grpaddr, g_ipv6_allnodes))
+          if (member->njoins > 0 &&
+              !net_ipv6addr_cmp(member->grpaddr, g_ipv6_allnodes))
             {
               /* Have we already sent a report from this loop? */
 
@@ -376,6 +379,14 @@ int mld_query(FAR struct net_driver_s *dev,
 
   group->lstmbrs = group->members;
   group->members = 0;
+
+  /* Do not report a group that only other hosts have joined */
+
+  if (group->njoins == 0)
+    {
+      dev->d_len = 0;
+      return OK;
+    }
 #endif
 
   /* Warn if we received a MLDv2 query in MLDv1 compatibility mode. */
