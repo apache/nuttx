@@ -124,15 +124,29 @@ int nxclock_gettime(clockid_t clock_id, FAR struct timespec *tp)
 #ifndef CONFIG_CLOCK_TIMEKEEPING
       irqstate_t flags;
 
-      clock_systime_timespec(tp);
-
-      /* Add the base time to this.  The base time is the time-of-day
-       * setting.  When added to the elapsed time since the time-of-day
-       * was last set, this gives us the current time.
+#  if defined(CLOCK_ADJTIME_SOFT) && !defined(CONFIG_RTC_HIRES)
+      /* Read the system time and the slew under one lock: a change of the
+       * slew between the two would move the time by a few ns.
        */
 
       flags = spin_lock_irqsave(&g_basetime_lock);
+      clock_systime_timespec(tp);
+#  else
+      clock_systime_timespec(tp);
+      flags = spin_lock_irqsave(&g_basetime_lock);
+#  endif
+
+      /* Add the base time to this.  The base time is the time-of-day
+       * setting.  When added to the elapsed time since the time-of-day
+       * was last set, this gives us the current time.  With the software
+       * slew of adjtime(), add the slew up to now as well.
+       */
+
+#  ifdef CLOCK_ADJTIME_SOFT
+      clock_slew_realtime(tp);
+#  else
       clock_timespec_add(&g_basetime, tp, tp);
+#  endif
       spin_unlock_irqrestore(&g_basetime_lock, flags);
 #else
       clock_timekeeping_get_wall_time(tp);

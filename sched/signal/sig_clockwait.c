@@ -359,8 +359,28 @@ int nxsig_clockwait(int clockid, int flags,
               expect = clock_time2ticks(rqtp);
             }
 
-          wd_start_abstick(&rtcb->waitdog, expect,
-                           nxsig_timeout, (uintptr_t)rtcb);
+#ifdef CLOCK_ADJTIME_SOFT
+          /* A wait on CLOCK_REALTIME ends when the clock reaches the time,
+           * or a relative time of the clock has passed, whatever the slew
+           * or a set of the clock during the wait
+           */
+
+          if (clockid == CLOCK_REALTIME && (flags & TIMER_ABSTIME) != 0)
+            {
+              wd_start_realtime(&rtcb->waitdog, rqtp,
+                                nxsig_timeout, (uintptr_t)rtcb);
+            }
+          else if (clockid == CLOCK_REALTIME)
+            {
+              wd_start_realdelay(&rtcb->waitdog, clock_time2ticks(rqtp),
+                                 nxsig_timeout, (uintptr_t)rtcb);
+            }
+          else
+#endif
+            {
+              wd_start_abstick(&rtcb->waitdog, expect,
+                               nxsig_timeout, (uintptr_t)rtcb);
+            }
         }
 
       /* Remove the tcb task from the ready-to-run list. */

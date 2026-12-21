@@ -49,6 +49,22 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_basetime_lock);
 #  define g_basetime_lock this_cpu_var_bmp(g_basetime_lock)
 #endif
 
+/* The software slew of CLOCK_REALTIME (clock_adjtime.c), under
+ * g_basetime_lock
+ */
+
+#ifdef CLOCK_ADJTIME_SOFT
+extern struct clock_slew_s g_clock_slew;
+
+/* The slew of the past: the sum of the slews up to the start of
+ * g_clock_slew.  The slewed time (clock_slewtime_nsec()) is the system time
+ * plus all of the slew: it runs at the rate of CLOCK_REALTIME, but a set of
+ * CLOCK_REALTIME does not move it.
+ */
+
+extern int64_t g_clock_slewsum;
+#endif
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
@@ -124,6 +140,61 @@ void clock_increase_sched_ticks(clock_t ticks);
  ****************************************************************************/
 
 clock_t clock_get_sched_ticks(void);
+
+#ifdef CLOCK_ADJTIME_SOFT
+/****************************************************************************
+ * Name: clock_slew_realtime
+ *
+ * Description:
+ *   Convert the system time ts into CLOCK_REALTIME: the base time plus the
+ *   software slew at that time.  The caller holds g_basetime_lock.
+ *
+ ****************************************************************************/
+
+void clock_slew_realtime(FAR struct timespec *ts);
+
+/****************************************************************************
+ * Name: clock_slew_settime
+ *
+ * Description:
+ *   CLOCK_REALTIME was set (the new base time is in g_basetime): end the
+ *   adjtime() slew at the system time now (ns), keep the frequency offset,
+ *   and mark the clock not synchronized, as Linux does.  The caller holds
+ *   g_basetime_lock.
+ *
+ ****************************************************************************/
+
+void clock_slew_settime(int64_t now);
+
+/****************************************************************************
+ * Name: clock_slewtime_nsec
+ *
+ * Description:
+ *   The slewed time now in ns: the system time plus the software slew of
+ *   CLOCK_REALTIME.  It runs at the rate of CLOCK_REALTIME, and a set of
+ *   CLOCK_REALTIME does not move it.  Relative waits on CLOCK_REALTIME
+ *   count this time.
+ *
+ ****************************************************************************/
+
+int64_t clock_slewtime_nsec(void);
+
+/****************************************************************************
+ * Name: clock_realtime2nsec and clock_slewtime2nsec
+ *
+ * Description:
+ *   The system time in ns at which CLOCK_REALTIME (clock_realtime2nsec())
+ *   or the slewed time (clock_slewtime2nsec()) reaches t ns, with the base
+ *   time and the slew of now: the exact inverse of the slew.  Not earlier.
+ *   0 for a time before the start of the system time.  A later set of
+ *   CLOCK_REALTIME or change of the slew can move that time: a wait checks
+ *   its clock again when the time comes (wd_start_realtime()).
+ *
+ ****************************************************************************/
+
+uint64_t clock_realtime2nsec(int64_t t);
+uint64_t clock_slewtime2nsec(int64_t t);
+#endif
 
 #ifdef CONFIG_SCHED_CPULOAD_SYSCLK
 
