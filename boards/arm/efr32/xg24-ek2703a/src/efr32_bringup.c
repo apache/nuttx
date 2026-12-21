@@ -48,6 +48,11 @@
 #  include "efr32_tim_lowerhalf.h"
 #endif
 
+#if defined(CONFIG_SPI_DRIVER) && defined(CONFIG_EFR32_EUSART1_ISSPI)
+#  include <nuttx/spi/spi_transfer.h>
+#  include "efr32_spi.h"
+#endif
+
 #ifdef CONFIG_EFR32_WDOG0
 #  include "efr32_wdog.h"
 #endif
@@ -77,6 +82,9 @@ int efr32_bringup(void)
   int ret = OK;
 #ifdef CONFIG_EFR32_TIMER0_PWM
   FAR struct pwm_lowerhalf_s *pwm;
+#endif
+#if defined(CONFIG_SPI_DRIVER) && defined(CONFIG_EFR32_EUSART1_ISSPI)
+  FAR struct spi_dev_s *spi;
 #endif
 
 #ifdef CONFIG_FS_PROCFS
@@ -135,6 +143,24 @@ int efr32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: efr32_timer_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_SPI_DRIVER) && defined(CONFIG_EFR32_EUSART1_ISSPI)
+  /* EUSART1: SPI bus of the mikroBUS socket, /dev/spi1 */
+
+  spi = efr32_spibus_initialize(1);
+  if (spi == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to initialize EUSART1 as SPI\n");
+    }
+  else
+    {
+      ret = spi_register(spi, 1);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: Failed to register /dev/spi1: %d\n", ret);
+        }
     }
 #endif
 
