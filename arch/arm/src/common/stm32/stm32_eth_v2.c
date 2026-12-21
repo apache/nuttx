@@ -824,8 +824,10 @@ struct stm32_ethmac_s
   netpkt_t            *rxpkt[STM32_ETH_NRXBUF];
   netpkt_t            *txpkt[STM32_ETH_NTXBUF];
 
+#ifndef CONFIG_STM32_NO_PHY
   struct mdio_bus_s *mdio;
   struct phy_device_s *phydev; /* PHYLIB device of the PHY */
+#endif
 
 #ifdef CONFIG_STM32_ETH_TIMESTAMP_TX
   struct iob_queue_s txtstampq;     /* Timestamped frames to loop back */
@@ -3195,12 +3197,11 @@ static int stm32_ioctl(struct netdev_lowerhalf_s *dev, int cmd,
 #ifdef CONFIG_ARCH_PHY_INTERRUPT
       case SIOCMIINOTIFY: /* Set up for PHY event notifications */
         {
-          struct mii_iotcl_notify_s *req =
-            (struct mii_iotcl_notify_s *)((uintptr_t)arg);
+          struct mii_ioctl_notify_s *req =
+            (struct mii_ioctl_notify_s *)((uintptr_t)arg);
 
           ret = phy_notify_subscribe(dev->netdev.d_ifname, req->pid,
-                                     req->signo,
-                                     req->arg);
+                                     &req->event);
           if (ret == OK)
             {
               /* Enable PHY link up/down interrupts */
@@ -4527,6 +4528,16 @@ static int stm32_ethreset(struct stm32_ethmac_s *priv)
   regval &= ~DMASBMR_CLEAR_MASK;
   regval |= DMASBMR_SET_MASK;
   stm32_putreg(regval, STM32_ETH_DMASBMR);
+
+#ifndef CONFIG_STM32_NO_PHY
+  /* Restore PHY clocking so MDIO ioctls and PHYLIB polls work after reset */
+
+  regval  = stm32_getreg(STM32_ETH_MACMDIOAR);
+  regval &= ~ETH_MACMDIOAR_CR_MASK;
+  regval |= ETH_MACMDIOAR_CR;
+  stm32_putreg(regval, STM32_ETH_MACMDIOAR);
+#endif
+
   return OK;
 }
 
@@ -5022,6 +5033,7 @@ static inline int stm32_ethinitialize(int intf)
 
   /* Initialize the MDIO device */
 
+#ifndef CONFIG_STM32_NO_PHY
 #ifdef CONFIG_STM32_ETH_MDIO_GPIO
   priv->mdio = stm32_mdiogpio_bus_initialize(GPIO_ETH_MDC_GPIO,
                                              GPIO_ETH_MDIO_GPIO_OUT,
@@ -5034,6 +5046,7 @@ static inline int stm32_ethinitialize(int intf)
       nerr("ERROR: Failed to initialize MDIO bus\n");
       return -ENOMEM;
     }
+#endif
 
   /* Attach the IRQ to the driver */
 

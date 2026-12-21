@@ -69,7 +69,11 @@
 #include "chip.h"
 #include "stm32.h"
 #include "stm32_eth_m3m4_v1.h"
-#include "stm32_mdio.h"
+#ifdef CONFIG_STM32_ETH_MDIO_GPIO
+#  include "stm32_mdio_gpio.h"
+#else
+#  include "stm32_mdio.h"
+#endif
 #include "stm32_syscfg.h"
 #include "stm32_uid.h"
 
@@ -4017,6 +4021,13 @@ static int stm32_ethreset(struct stm32_ethmac_s *priv)
       up_udelay(1);
     }
 
+  /* Restore PHY clocking so MDIO ioctls and PHYLIB polls work after reset */
+
+  regval  = stm32_getreg(STM32_ETH_MACMIIAR);
+  regval &= ~ETH_MACMIIAR_CR_MASK;
+  regval |= ETH_MACMIIAR_CR;
+  stm32_putreg(regval, STM32_ETH_MACMIIAR);
+
   return 0;
 }
 
@@ -4383,7 +4394,13 @@ int stm32_ethinitialize(int intf)
 
   /* Initialize the MDIO bus */
 
+#ifdef CONFIG_STM32_ETH_MDIO_GPIO
+  priv->mdio = stm32_mdiogpio_bus_initialize(GPIO_ETH_MDC_GPIO,
+                                             GPIO_ETH_MDIO_GPIO_OUT,
+                                             GPIO_ETH_MDIO_GPIO_IN);
+#else
   priv->mdio = stm32_mdio_bus_initialize();
+#endif
   if (priv->mdio == NULL)
     {
       nerr("ERROR: Failed to initialize the MDIO bus\n");

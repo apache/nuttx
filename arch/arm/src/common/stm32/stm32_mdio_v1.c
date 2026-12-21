@@ -24,13 +24,13 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/mutex.h>
 #include <nuttx/config.h>
 #include <nuttx/nuttx.h>
 
+#include <nuttx/arch.h>
 #include <nuttx/debug.h>
 #include <errno.h>
-#include <inttypes.h>
+#include <stdint.h>
 
 #include "arm_internal.h"
 #include "stm32_mdio.h"
@@ -70,14 +70,14 @@ static int stm32_c22_write(struct mdio_lowerhalf_s *dev, uint8_t phydev,
  * Private Data
  ****************************************************************************/
 
-const struct mdio_ops_s g_stm32_mdio_ops =
+static const struct mdio_ops_s g_stm32_mdio_ops =
 {
   .read  = stm32_c22_read,
   .write = stm32_c22_write,
   .reset = NULL,
 };
 
-struct stm32_mdio_lowerhalf_s g_stm32_mdio_lowerhalf =
+static struct stm32_mdio_lowerhalf_s g_stm32_mdio_lowerhalf =
 {
   .base =
     {
@@ -107,7 +107,7 @@ static int stm32_c22_read(struct mdio_lowerhalf_s *dev, uint8_t phydev,
   regval  = stm32_getreg(STM32_ETH_MACMIIAR);
   regval &= ETH_MACMIIAR_CR_MASK;
 
-  /* Set the PHY device address, PHY register address, and set the buy bit.
+  /* Set the PHY device address, PHY register address, and set the busy bit.
    * ETH_MACMIIAR_MW is clear, indicating a read operation.
    */
 
@@ -140,8 +140,8 @@ static int stm32_c22_read(struct mdio_lowerhalf_s *dev, uint8_t phydev,
 
   if (retval < 0)
     {
-      ninfo("MII transfer timed out: phydev: %04x regaddr: %04x\n",
-            phydev, regaddr);
+      nerr("ERROR: MII transfer timed out: phydev: %04x regaddr: %04x\n",
+           phydev, regaddr);
     }
 
   return retval;
@@ -163,8 +163,6 @@ static int stm32_c22_write(struct mdio_lowerhalf_s *dev, uint8_t phydev,
 
   regval  = stm32_getreg(STM32_ETH_MACMIIAR);
   regval &= ETH_MACMIIAR_CR_MASK;
-
-  /* Read the existing register value, if clear mask is given */
 
   /* Set the PHY device address, PHY register address, and set the busy bit.
    * ETH_MACMIIAR_MW is set, indicating a write operation.
@@ -198,8 +196,8 @@ static int stm32_c22_write(struct mdio_lowerhalf_s *dev, uint8_t phydev,
 
   if (retval < 0)
     {
-      ninfo("MII transfer timed out: phydevaddr: %04x phyregaddr: %04x"
-            "value: %04x\n", phydev, regaddr, value);
+      nerr("ERROR: MII transfer timed out: phydev: %04x regaddr: %04x "
+           "value: %04x\n", phydev, regaddr, value);
     }
 
   return retval;
