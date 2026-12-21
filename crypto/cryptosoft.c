@@ -1249,9 +1249,9 @@ int swcr_encdec(FAR struct cryptop *crp, FAR struct cryptodesc *crd,
 /* Compute keyed-hash authenticator. */
 
 int swcr_authcompute(FAR struct cryptop *crp,
-                     FAR struct cryptodesc *crd,
-                     FAR struct swcr_data *sw,
-                     caddr_t buf)
+                      FAR struct cryptodesc *crd,
+                      FAR struct swcr_data *sw,
+                      caddr_t buf)
 {
   unsigned char aalg[AALG_MAX_RESULT_LEN];
   FAR const struct auth_hash *axf = sw->sw_axf;
@@ -1262,50 +1262,28 @@ int swcr_authcompute(FAR struct cryptop *crp,
       return -EINVAL;
     }
 
-  err = axf->update(&sw->sw_ctx, (FAR uint8_t *)buf + crd->crd_skip,
-                    crd->crd_len);
-
-  if (err)
+  if (crd->crd_flags & CRD_F_UPDATE)
     {
-      return err;
+      err = axf->update(&sw->sw_ctx, (FAR uint8_t *)buf + crd->crd_skip,
+                        crd->crd_len);
+    }
+  else
+    {
+      if (crd->crd_flags & CRD_F_ESN)
+        {
+          axf->update(&sw->sw_ctx, crd->crd_esn, 4);
+        }
+
+      axf->final(aalg, &sw->sw_ctx);
+      bcopy(sw->sw_octx, &sw->sw_ctx, axf->ctxsize);
+      err = axf->update(&sw->sw_ctx, aalg, axf->hashsize);
+      if (err == 0)
+        {
+          axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
+        }
     }
 
-  if (crd->crd_flags & CRD_F_ESN)
-    {
-      axf->update(&sw->sw_ctx, crd->crd_esn, 4);
-    }
-
-  switch (sw->sw_alg)
-    {
-      case CRYPTO_MD5_HMAC:
-      case CRYPTO_SHA1_HMAC:
-      case CRYPTO_RIPEMD160_HMAC:
-      case CRYPTO_SHA2_224_HMAC:
-      case CRYPTO_SHA2_256_HMAC:
-      case CRYPTO_SHA2_384_HMAC:
-      case CRYPTO_SHA2_512_HMAC:
-      case CRYPTO_PBKDF2_HMAC_SHA1:
-      case CRYPTO_PBKDF2_HMAC_SHA256:
-
-        if (sw->sw_octx == NULL)
-          {
-            return -EINVAL;
-          }
-
-        if (crd->crd_flags & CRD_F_UPDATE)
-          {
-            break;
-          }
-
-        axf->final(aalg, &sw->sw_ctx);
-        bcopy(sw->sw_octx, &sw->sw_ctx, axf->ctxsize);
-        axf->update(&sw->sw_ctx, aalg, axf->hashsize);
-        axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
-        bcopy(sw->sw_ictx, &sw->sw_ctx, axf->ctxsize);
-        break;
-    }
-
-  return 0;
+  return err;
 }
 
 int swcr_hash(FAR struct cryptop *crp,
@@ -2505,10 +2483,6 @@ done:
 
   return 0;
 }
-
-/* HMAC over msg with the schedule of a PBKDF2 session: the ipad and
- * opad states were captured at setkey, so an iteration restores one
- * instead of rebuilding it.
 
 /* Whether alg is run by swcr_hash()/swcr_authcompute(), which absorb data
  * only on CRD_F_UPDATE and write the digest on the next call.
