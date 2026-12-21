@@ -502,13 +502,6 @@ endif
 
 if ARM64_GIC_VERSION = 3
 
-config ARM64_GICV3_SPI_ROUTING_CPU0
-	bool "Configure SPI interrupt affinity routing to CPU0 by default"
-	default y if SMP
-	default n
-	---help---
-		Configure SPI interrupt affinity routing to CPU0 by default.
-
 config ARM64_GICV3_LEGACY_IRQ0
 	int "Base INTID for PCI legacy INTx (INTA)"
 	default -1
