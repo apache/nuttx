@@ -62,7 +62,7 @@ SECTIONS
 
     __exidx_end = ABSOLUTE(.);
 
-    _eronly = ABSOLUTE(.);
+    _eronly = LOADADDR(.data);
 
     .data : {
         _sdata = ABSOLUTE(.);
