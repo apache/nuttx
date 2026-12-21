@@ -91,6 +91,17 @@ These *generic* names are mapped to the *actual* names by symlinks:
 - The *current* board directory gets symlinked to ``nutt/include/arch/board``.
 - The *current* arch directory gets symlinked to ``nutt/include/arch``.
 
+``tools/configure.sh`` links the selected board's ``Make.defs`` into the
+NuttX root as ``Make.defs``. For files inside the tree, the link is
+relative so that ``make distclean`` still works after moving the tree.
+Files outside the tree use absolute paths because the board directory
+may stay in place.
+
+After moving a configured tree, save any local configuration changes
+before running ``tools/configure.sh -E`` with the board selection.
+This removes generated dependencies that may still refer to the old
+location and configures the board again.
+
 The board config is stored as ``defconfig`` file, which is a minimal config,
 storing only the configs that differs from default config values.
 Due to NuttX's particularity of strict dependence on the ``app``
@@ -102,15 +113,13 @@ and generate an output file (the ``$(TOPDIR)/.config`` file).
 
 .. code-block:: console
 
-  # part of configure.sh shell script, starting at line 240
+  # Excerpt from tools/configure.sh
   #
   # src_config=${configpath}/defconfig
   # dest_config="${TOPDIR}/.config"
   # original_config="${TOPDIR}/.config.orig"
   # backup_config="${TOPDIR}/defconfig"
 
-  $ ln -sf ${src_makedefs} ${dest_makedefs} || \
-    { echo "Failed to symlink ${src_makedefs}" ; exit 8 ; }
   $ ${TOPDIR}/tools/process_config.sh -I ${configpath}/../../common/configs \
     -I ${configpath}/../common \
     -I ${configpath} -I ${TOPDIR}/../apps \
