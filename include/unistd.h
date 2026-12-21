@@ -67,12 +67,29 @@
 #endif
 #undef  _POSIX_MEMLOCK
 #undef  _POSIX_MEMLOCK_RANGE
-#undef  _POSIX_FSYNC
 #define _POSIX_SYNCHRONIZED_IO 1
 #define _POSIX_GETPW_R_SIZE_MAX 1024
 
 #define _POSIX_VERSION 201712L
 #define _POSIX_PRIORITIZED_IO _POSIX_VERSION
+
+/* fsync() is always there.  IPv6 and the regular expressions of <regex.h>
+ * depend on the configuration.
+ */
+
+#define _POSIX_FSYNC _POSIX_VERSION
+
+#ifdef CONFIG_NET_IPv6
+#  define _POSIX_IPV6 _POSIX_VERSION
+#else
+#  define _POSIX_IPV6 -1
+#endif
+
+#ifdef CONFIG_LIBC_REGEX
+#  define _POSIX_REGEXP _POSIX_VERSION
+#else
+#  define _POSIX_REGEXP -1
+#endif
 
 /* CPU-time clocks need the run-time accounting of the critical section
  * monitor.

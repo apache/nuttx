@@ -488,26 +488,14 @@ long sysconf(int name)
       case _SC_XOPEN_VERSION:
         return _XOPEN_VERSION;
 
-      /* Options that <unistd.h> leaves undefined: sysconf() tells if this
-       * configuration has them.
-       */
-
       case _SC_FSYNC:
-        return _POSIX_VERSION;
+        return _POSIX_FSYNC;
 
       case _SC_IPV6:
-#ifdef CONFIG_NET_IPv6
-        return _POSIX_VERSION;
-#else
-        return -1;
-#endif
+        return _POSIX_IPV6;
 
       case _SC_REGEXP:
-#ifdef CONFIG_LIBC_REGEX
-        return _POSIX_VERSION;
-#else
-        return -1;
-#endif
+        return _POSIX_REGEXP;
 
       case _SC_THREAD_PRIO_INHERIT:
         return _POSIX_THREAD_PRIO_INHERIT;
