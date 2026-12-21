@@ -36,10 +36,39 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: nxsig_find_action_locked
+ *
+ * Description:
+ *   Search group->tg_sigactionq for signo while holding group->tg_lock.
+ *
+ ****************************************************************************/
+
+FAR sigactq_t *nxsig_find_action_locked(FAR struct task_group_s *group,
+                                        int signo)
+{
+  FAR sigactq_t *sigact = NULL;
+
+  /* Verify the caller's sanity */
+
+  if (group != NULL)
+    {
+      /* Search the list for a sigaction on this signal */
+
+      for (sigact = (FAR sigactq_t *)group->tg_sigactionq.head;
+           sigact != NULL && sigact->signo != signo;
+           sigact = sigact->flink)
+        {
+        }
+    }
+
+  return sigact;
+}
+
+/****************************************************************************
  * Name: nxsig_find_action
  *
  * Description:
- *   Allocate a new element for a signal queue
+ *   Search group->tg_sigactionq for signo.
  *
  ****************************************************************************/
 
@@ -50,23 +79,10 @@ FAR sigactq_t *nxsig_find_action(FAR struct task_group_s *group, int signo)
 
   /* Verify the caller's sanity */
 
-  if (group)
+  if (group != NULL)
     {
-      /* Sigactions can only be assigned to the currently executing
-       * thread.  So, a simple lock ought to give us sufficient
-       * protection.
-       */
-
       flags = spin_lock_irqsave(&group->tg_lock);
-
-      /* Search the list for a sigaction on this signal */
-
-      for (sigact = (FAR sigactq_t *)group->tg_sigactionq.head;
-           ((sigact) && (sigact->signo != signo));
-           sigact = sigact->flink)
-        {
-        }
-
+      sigact = nxsig_find_action_locked(group, signo);
       spin_unlock_irqrestore(&group->tg_lock, flags);
     }
 
