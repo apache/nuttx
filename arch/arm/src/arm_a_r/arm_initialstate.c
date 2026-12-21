@@ -90,8 +90,14 @@ void up_initial_state(struct tcb_s *tcb)
       tcb->stack_base_ptr  = tcb->stack_alloc_ptr;
       tcb->adj_stack_size  = CONFIG_IDLETHREAD_STACKSIZE;
 
+#if __ARM_ARCH >= 7
+      /* TPIDRURW does not exist before ARMv7; tls_get_info() falls back
+       * to the current TCB on those cores.
+       */
+
       CP15_SET(TPIDRURW, (uintptr_t)tcb->stack_alloc_ptr +
                          sizeof(struct tls_info_s));
+#endif
 
 #ifdef CONFIG_STACK_COLORATION
       /* If stack debug is enabled, then fill the stack with a
