@@ -138,7 +138,9 @@ config HOST_NAME_MAX
 	---help---
 		The maximum size of a host name, not including the terminating
 		null (HOST_NAME_MAX in limits.h).  POSIX requires at least 255
-		(_POSIX_HOST_NAME_MAX).  It is also the maximum size of the NIS
+		(_POSIX_HOST_NAME_MAX).  The default is 32 and is kept below
+		the minimum to save memory (struct utsname, the host name and
+		the NIS domain name).  It is also the maximum size of the NIS
 		domain name (setdomainname()).
 
 config LIBC_OPEN_MAX
@@ -168,4 +170,7 @@ config LINE_MAX
 		The maximum size of line. Unless otherwise noted, the maximum length, in bytes,
 		of a utility's input line (either standard input or another file), when the
 		utility is described as processing text files. The length includes room for
-		the trailing newline.
+		the trailing newline.  POSIX requires at least 2048
+		(_POSIX2_LINE_MAX).  The default is below the minimum and is
+		kept to save memory: NSH and other programs use it as the size
+		of line buffers, some of them on the stack.
