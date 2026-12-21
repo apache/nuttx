@@ -288,6 +288,25 @@ int aio_queue(FAR struct aio_container_s *aioc,
 void aio_signal(FAR struct aio_container_s *aioc, ssize_t result);
 
 /****************************************************************************
+ * Name: aio_fail
+ *
+ * Description:
+ *   Complete a request that failed before it was queued, as if it failed
+ *   in the worker: publish the error and send the notification of the
+ *   request.
+ *
+ * Input Parameters:
+ *   aiocbp - The AIO control block of the request
+ *   result - The negated errno value, stored into aio_result
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void aio_fail(FAR struct aiocb *aiocbp, ssize_t result);
+
+/****************************************************************************
  * Name: aio_lio_put
  *
  * Description:

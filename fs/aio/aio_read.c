@@ -224,9 +224,11 @@ int aio_read_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio)
   aioc = aio_contain(aiocbp, lio);
   if (!aioc)
     {
-      /* The errno has already been set (probably EBADF) */
+      /* The errno has already been set (probably EBADF).  The request
+       * completes with this error, and its notification is sent.
+       */
 
-      aiocbp->aio_result = -get_errno();
+      aio_fail(aiocbp, -get_errno());
       return OK;
     }
 

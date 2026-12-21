@@ -58,8 +58,8 @@
  * Returned Value:
  *  Zero (OK) is returned if all I/O completed successfully.
  *  -EINPROGRESS is returned if one or more I/Os have not yet completed.
- *  The negated errno value if first error noted in the case where all I/O
- *  completed but one or more I/Os completed with an error.
+ *  -EIO is returned if all I/O completed but one or more I/Os completed
+ *  with an error.  aio_error() gives the error of each I/O.
  *
  * Assumptions:
  *  The scheduler is locked and no I/O can complete asynchronously with
@@ -98,11 +98,11 @@ static int lio_checkio(FAR struct aiocb *restrict const *restrict list,
 
           /* Check for an I/O error */
 
-          else if (aiocbp->aio_result < 0 && ret == OK)
+          else if (aiocbp->aio_result < 0)
             {
               /* Some other error other than -EINPROGRESS */
 
-              ret = aiocbp->aio_result;
+              ret = -EIO;
             }
         }
     }
@@ -123,9 +123,10 @@ static int lio_checkio(FAR struct aiocb *restrict const *restrict list,
  *   nent - The number of elements in the list
  *
  * Returned Value:
- *  Zero (OK) is returned if all I/O completed successfully; Otherwise, a
- *  negated errno value is returned corresponding to the first error
- *  detected.
+ *  Zero (OK) is returned if all I/O completed successfully.  -EIO is
+ *  returned if all I/O completed but one or more I/Os completed with an
+ *  error.  The negated errno value of sigwaitinfo() (-EINTR) is returned
+ *  if a signal ends the wait before all I/O completed.
  *
  * Assumptions:
  *  The scheduler is locked and no I/O can complete asynchronously with
@@ -328,7 +329,6 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
 {
   FAR struct aio_lio_s *lio = NULL;
   FAR struct aiocb *aiocbp;
-  int nqueued;
   int errcode;
   int retcode;
   int status;
@@ -370,8 +370,7 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
       lio->lio_refs = 1;
     }
 
-  nqueued = 0;    /* No I/O operations yet queued */
-  ret     = OK;   /* Assume success */
+  ret = OK;   /* Assume success */
 
   /* Submit each asynchronous I/O operation in the list, skipping over NULL
    * entries.
@@ -426,13 +425,6 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
                   aiocbp->aio_result = -errcode;
                   ret = ERROR;
                 }
-              else if (aiocbp->aio_result != -EBADF &&
-                       aiocbp->aio_result != -EINVAL)
-                {
-                  /* Increment the count of successfully queue operations */
-
-                  nqueued++;
-                }
             }
             break;
 
@@ -462,24 +454,16 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
 
   if (mode == LIO_WAIT)
     {
-      /* Don't wait if all if no I/O was queue */
+      /* Wait until all I/O completes, also if some I/O failed before it
+       * was queued.  EIO is returned if one or more I/Os failed, EINTR if
+       * a signal ended the wait.
+       */
 
-      if (nqueued > 0)
+      status = lio_waitall(list, nent);
+      if (status < 0)
         {
-          /* Wait until all I/O completes.  The scheduler will be unlocked
-           * while we are waiting.
-           */
-
-          status = lio_waitall(list, nent);
-          if (status < 0 && ret == OK)
-            {
-              /* Something bad happened while waiting and this is the first
-               * error to be reported.
-               */
-
-              retcode = -status;
-              ret     = ERROR;
-            }
+          retcode = -status;
+          ret     = ERROR;
         }
     }
 

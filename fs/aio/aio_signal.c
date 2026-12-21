@@ -29,6 +29,7 @@
 #include <sys/types.h>
 #include <sched.h>
 #include <signal.h>
+#include <string.h>
 #include <aio.h>
 #include <assert.h>
 #include <errno.h>
@@ -247,7 +248,10 @@ void aio_signal(FAR struct aio_container_s *aioc, ssize_t result)
   if (aioc->aioc_pid != INVALID_PROCESS_ID)
     {
       list_delete(&aioc->aioc_link);
-      file_put(aioc->aioc_filep);
+      if (aioc->aioc_filep != NULL)
+        {
+          file_put(aioc->aioc_filep);
+        }
 
 #ifdef CONFIG_SIG_EVTHREAD
       /* Keep the sigwork until the work queue has taken it */
@@ -262,6 +266,55 @@ void aio_signal(FAR struct aio_container_s *aioc, ssize_t result)
     }
 
   aio_unlock();
+}
+
+/****************************************************************************
+ * Name: aio_fail
+ *
+ * Description:
+ *   Complete a request that failed before it was queued, as if it failed
+ *   in the worker: publish the error and send the notification of the
+ *   request.  A container that is not in the pending list holds the copy
+ *   of the notification.
+ *
+ * Input Parameters:
+ *   aiocbp - The AIO control block of the request
+ *   result - The negated errno value, stored into aio_result
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void aio_fail(FAR struct aiocb *aiocbp, ssize_t result)
+{
+  FAR struct aio_container_s *aioc;
+  struct sigevent event;
+
+  /* Without a notification, only publish the error */
+
+  event = aiocbp->aio_sigevent;
+  if (event.sigev_notify == SIGEV_NONE || nxsig_event_valid(&event) < 0)
+    {
+      aiocbp->aio_result = result;
+      return;
+    }
+
+  aioc = aioc_alloc();
+  if (aioc == NULL)
+    {
+      aiocbp->aio_result = result;
+      return;
+    }
+
+  memset(aioc, 0, sizeof(struct aio_container_s));
+  list_initialize(&aioc->aioc_link);
+  aioc->aioc_aiocbp   = aiocbp;
+  aioc->aioc_sigevent = event;
+  aioc->aioc_fildes   = aiocbp->aio_fildes;
+  aioc->aioc_pid      = nxsched_getpid();
+
+  aio_signal(aioc, result);
 }
 
 #endif /* CONFIG_FS_AIO */
