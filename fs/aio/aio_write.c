@@ -46,43 +46,24 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: aio_write_worker
+ * Name: aio_write_op
  *
  * Description:
  *   This function executes on the worker thread and performs the
  *   asynchronous I/O operation.
  *
  * Input Parameters:
- *   arg - Worker argument.  In this case, a pointer to an instance of
- *     struct aiocb cast to void *.
+ *   aioc - The AIO container of the request
  *
  * Returned Value:
- *   None
+ *   The result of the write
  *
  ****************************************************************************/
 
-static void aio_write_worker(FAR void *arg)
+static ssize_t aio_write_op(FAR struct aio_container_s *aioc)
 {
-  FAR struct aio_container_s *aioc = (FAR struct aio_container_s *)arg;
-  FAR struct aiocb *aiocbp;
-  pid_t pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  uint8_t prio;
-#endif
-  ssize_t nwritten = 0;
+  ssize_t nwritten;
   int oflags;
-
-  /* Get the information from the container, decant the AIO control block,
-   * and free the container before starting any I/O.  That will minimize
-   * the delays by any other threads waiting for a pre-allocated container.
-   */
-
-  DEBUGASSERT(aioc && aioc->aioc_aiocbp);
-  pid    = aioc->aioc_pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  prio   = aioc->aioc_prio;
-#endif
-  aiocbp = aioc->aioc_aiocbp;
 
   /* Call fcntl(F_GETFL) to get the file open mode. */
 
@@ -90,16 +71,15 @@ static void aio_write_worker(FAR void *arg)
   if (oflags < 0)
     {
       ferr("ERROR: file_fcntl failed: %d\n", oflags);
-      nwritten = oflags;
-      goto errout;
+      return oflags;
     }
 
   /* Perform the write using:
    *
    *   aioc_filep   - File structure pointer
-   *   aio_buf      - Location of buffer
-   *   aio_nbytes   - Length of transfer
-   *   aio_offset   - File offset
+   *   aioc_buf     - Location of buffer
+   *   aioc_nbytes  - Length of transfer
+   *   aioc_offset  - File offset
    */
 
   /* Check if O_APPEND is set in the file open flags.  A pipe, a FIFO or a
@@ -112,15 +92,15 @@ static void aio_write_worker(FAR void *arg)
       /* Write at the current file position */
 
       nwritten = file_write(aioc->aioc_filep,
-                            (FAR const void *)aiocbp->aio_buf,
-                            aiocbp->aio_nbytes);
+                            (FAR const void *)aioc->aioc_buf,
+                            aioc->aioc_nbytes);
     }
   else
     {
       nwritten = file_pwrite(aioc->aioc_filep,
-                             (FAR const void *)aiocbp->aio_buf,
-                             aiocbp->aio_nbytes,
-                             aiocbp->aio_offset);
+                             (FAR const void *)aioc->aioc_buf,
+                             aioc->aioc_nbytes,
+                             aioc->aioc_offset);
     }
 
   if (nwritten < 0)
@@ -128,20 +108,7 @@ static void aio_write_worker(FAR void *arg)
       ferr("ERROR: write/pwrite/send failed: %zd\n", nwritten);
     }
 
-errout:
-
-  /* Publish the result and signal the client.  aiocbp must not be
-   * dereferenced after this call.
-   */
-
-  aio_signal(pid, aiocbp, nwritten);
-  aioc_decant(aioc);
-
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  /* Restore the low priority worker thread default priority */
-
-  lpwork_restorepriority(prio);
-#endif
+  return nwritten;
 }
 
 /****************************************************************************
@@ -246,7 +213,7 @@ errout:
  *
  ****************************************************************************/
 
-int aio_write_internal(FAR struct aiocb *aiocbp)
+int aio_write_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio)
 {
   FAR struct aio_container_s *aioc;
   int ret;
@@ -274,14 +241,13 @@ int aio_write_internal(FAR struct aiocb *aiocbp)
 
   /* The result -EINPROGRESS means that the transfer has not yet completed */
 
-  sigwork_init(&aiocbp->aio_sigwork);
   aiocbp->aio_result = -EINPROGRESS;
 
   /* Create a container for the AIO control block.  This may cause us to
    * block if there are insufficient resources to satisfy the request.
    */
 
-  aioc = aio_contain(aiocbp);
+  aioc = aio_contain(aiocbp, lio);
   if (!aioc)
     {
       /* The errno has already been set (probably EBADF) */
@@ -292,7 +258,7 @@ int aio_write_internal(FAR struct aiocb *aiocbp)
 
   /* Defer the work to the worker thread */
 
-  ret = aio_queue(aioc, aio_write_worker);
+  ret = aio_queue(aioc, aio_write_op);
   if (ret < 0)
     {
       /* The result and the errno have already been set */
@@ -312,12 +278,7 @@ int aio_write(FAR struct aiocb *aiocbp)
       return ERROR;
     }
 
-  /* Clear lio_link so aio_signal() skips the lio_listio path (see
-   * aio_fsync.c); list_initialize() would wrongly leave prev non-NULL.
-   */
-
-  list_clear_node(&aiocbp->lio_link);
-  return aio_write_internal(aiocbp);
+  return aio_write_internal(aiocbp, NULL);
 }
 
 #endif /* CONFIG_FS_AIO */

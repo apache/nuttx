@@ -44,42 +44,23 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: aio_fsync_worker
+ * Name: aio_fsync_op
  *
  * Description:
  *   This function executes on the worker thread and performs the
  *   asynchronous I/O operation.
  *
  * Input Parameters:
- *   arg - Worker argument.  In this case, a pointer to an instance of
- *     struct aiocb cast to void *.
+ *   aioc - The AIO container of the request
  *
  * Returned Value:
- *   None
+ *   The result of the fsync
  *
  ****************************************************************************/
 
-static void aio_fsync_worker(FAR void *arg)
+static ssize_t aio_fsync_op(FAR struct aio_container_s *aioc)
 {
-  FAR struct aio_container_s *aioc = (FAR struct aio_container_s *)arg;
-  FAR struct aiocb *aiocbp;
-  pid_t pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  uint8_t prio;
-#endif
   int ret;
-
-  /* Get the information from the container, decant the AIO control block,
-   * and free the container before starting any I/O.  That will minimize
-   * the delays by any other threads waiting for a pre-allocated container.
-   */
-
-  DEBUGASSERT(aioc && aioc->aioc_aiocbp);
-  pid    = aioc->aioc_pid;
-#ifdef CONFIG_PRIORITY_INHERITANCE
-  prio   = aioc->aioc_prio;
-#endif
-  aiocbp = aioc->aioc_aiocbp;
 
   /* Perform the fsync using aioc_filep */
 
@@ -89,18 +70,7 @@ static void aio_fsync_worker(FAR void *arg)
       ferr("ERROR: file_fsync failed: %d\n", ret);
     }
 
-  /* Publish the result and signal the client.  aiocbp must not be
-   * dereferenced after this call.
-   */
-
-  aio_signal(pid, aiocbp, ret < 0 ? ret : OK);
-  aioc_decant(aioc);
-
-#if defined(CONFIG_PRIORITY_INHERITANCE) && defined(CONFIG_SCHED_LPWORK)
-  /* Restore the low priority worker thread default priority */
-
-  lpwork_restorepriority(prio);
-#endif
+  return ret < 0 ? ret : OK;
 }
 
 /****************************************************************************
@@ -214,22 +184,13 @@ int aio_fsync(int op, FAR struct aiocb *aiocbp)
 
   /* The result -EINPROGRESS means that the transfer has not yet completed */
 
-  sigwork_init(&aiocbp->aio_sigwork);
   aiocbp->aio_result = -EINPROGRESS;
-
-  /* Clear lio_link so list_in_list() returns false and aio_signal() skips
-   * the lio_listio path; list_initialize() would leave prev non-NULL, so
-   * list_in_list() wrongly returns true and aio_signal() notifies through
-   * the uninitialized lio_sigevent/lio_sigwork.
-   */
-
-  list_clear_node(&aiocbp->lio_link);
 
   /* Create a container for the AIO control block.  This may cause us to
    * block if there are insufficient resources to satisfy the request.
    */
 
-  aioc = aio_contain(aiocbp);
+  aioc = aio_contain(aiocbp, NULL);
   if (!aioc)
     {
       /* The errno has already been set (probably EBADF) */
@@ -240,7 +201,7 @@ int aio_fsync(int op, FAR struct aiocb *aiocbp)
 
   /* Defer the work to the worker thread */
 
-  ret = aio_queue(aioc, aio_fsync_worker);
+  ret = aio_queue(aioc, aio_fsync_op);
   if (ret < 0)
     {
       /* The result and the errno have already been set */
