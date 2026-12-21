@@ -117,6 +117,7 @@ struct fcrypt
 {
   TAILQ_HEAD(csessionlist, csession) csessions;
   TAILQ_HEAD(cryptopinflight, cryptop) crp_inflight;
+  TAILQ_HEAD(cryptkopinflight, cryptkop) crpk_inflight;
   TAILQ_HEAD(cryptoplist, cryptop) crp_ret;
   TAILQ_HEAD(cryptkoplist, cryptkop) crpk_ret;
   atomic_t refcount;
@@ -184,6 +185,9 @@ static int cryptodevop_cb(FAR struct cryptop *);
 static int cryptodev_getopstatus(FAR struct fcrypt *,
                                  FAR struct crypt_op *);
 static int cryptodev_key(FAR struct fcrypt *, FAR struct crypt_kop *);
+static void cryptkop_free_params(FAR struct cryptkop *);
+static int cryptodevkey_cancel(FAR struct fcrypt *,
+                               FAR struct crypt_kop *);
 static int cryptodevkey_cb(FAR struct cryptkop *);
 static int cryptodev_getkeystatus(FAR struct fcrypt *,
                                   FAR struct crypt_kop *);
@@ -266,6 +270,7 @@ MEMPOOL_DEFINE(g_cryptkop_pool, sizeof(struct cryptkop),
 #define cryptkop_free(p)                                            \
     do                                                              \
       {                                                             \
+        cryptkop_free_params((p));                                  \
         if ((p)->krp_flags & CRYPTO_F_REL)                          \
           {                                                         \
             cryptkop_pool_release((p));                             \
@@ -351,6 +356,7 @@ static int cryptof_ioctl(FAR struct file *filep,
   FAR struct csession *cse;
   FAR struct session_op *sop;
   FAR struct crypt_op *cop;
+  FAR struct crypt_kop *kop;
   bool txform = false;
   bool thash = false;
   uint64_t sid;
@@ -457,7 +463,14 @@ static int cryptof_ioctl(FAR struct file *filep,
         error = cryptodev_getopstatus(fcr, (FAR struct crypt_op *)arg);
         break;
       case CIOCKEY:
-        error = cryptodev_key(fcr, (FAR struct crypt_kop *)arg);
+        kop = (FAR struct crypt_kop *)arg;
+        if (kop->crk_flags & CRYPTO_F_CANCEL)
+          {
+            error = cryptodevkey_cancel(fcr, kop);
+            break;
+          }
+
+        error = cryptodev_key(fcr, kop);
         break;
       case CIOCKEYRET:
         error = cryptodev_getkeystatus(fcr, (FAR struct crypt_kop *)arg);
@@ -1033,8 +1046,8 @@ static int cryptodev_getopstatus(FAR struct fcrypt *fcr,
 
 static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
 {
-  FAR struct cryptkop *krp_async = NULL;
   FAR struct cryptkop *krp = NULL;
+  irqstate_t iflags;
   int error = -EINVAL;
   int in;
   int out;
@@ -1252,16 +1265,13 @@ static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
 
   if (krp->krp_flags & CRYPTO_F_CBIMM)
     {
-      if (kop->crk_arg == NULL)
-        {
-          error = -EINVAL;
-          goto fail;
-        }
+      krp->krp_fcr = fcr;
+      krp->krp_callback = cryptodevkey_cb;
+      fcrypt_get(fcr);
 
-      krp_async = (FAR struct cryptkop *)kop->crk_arg;
-      krp_async->krp_fcr = fcr;
-      krp_async->krp_callback = cryptodevkey_cb;
-      krp->krp_opaque = krp_async;
+      iflags = spin_lock_irqsave(&fcr->lock);
+      TAILQ_INSERT_TAIL(&fcr->crpk_inflight, krp, krp_next);
+      spin_unlock_irqrestore(&fcr->lock, iflags);
     }
 
   for (i = 0; i < CRK_MAXPARAM; i++)
@@ -1300,14 +1310,40 @@ static int cryptodev_key(FAR struct fcrypt *fcr, FAR struct crypt_kop *kop)
     }
 
   error = crypto_kinvoke(krp);
-  if (error)
+  if (error < 0)
     {
+      /* Never reached a driver: clean up here. */
+
+      if (krp->krp_flags & CRYPTO_F_CBIMM)
+        {
+          iflags = spin_lock_irqsave(&fcr->lock);
+          TAILQ_REMOVE(&fcr->crpk_inflight, krp, krp_next);
+          spin_unlock_irqrestore(&fcr->lock, iflags);
+          fcrypt_put(fcr);
+        }
+
       goto fail;
     }
 
   if (krp->krp_status != 0)
     {
+      /* The driver failed the op: report it when the result is
+       * retrieved, the way a crypt op does.
+       */
+
+      if (krp->krp_flags & CRYPTO_F_CBIMM)
+        {
+          return OK;
+        }
+
       goto fail;
+    }
+
+  /* Async path: krp stays alive, the callback will enqueue it */
+
+  if (krp->krp_flags & CRYPTO_F_CBIMM)
+    {
+      return OK;
     }
 
   if (!(krp->krp_flags & CRYPTO_F_REL))
@@ -1330,23 +1366,73 @@ fail:
   if (krp)
     {
       kop->crk_status = krp->krp_status;
-      if (!(krp->krp_flags & CRYPTO_F_REL))
-        {
-          for (i = 0; i < CRK_MAXPARAM; i++)
-            {
-              if (krp->krp_param[i].crp_p)
-                {
-                  explicit_bzero(krp->krp_param[i].crp_p,
-                      (krp->krp_param[i].crp_nbits + 7) / 8);
-                  kmm_free(krp->krp_param[i].crp_p);
-                }
-            }
-        }
-
       cryptkop_free(krp);
     }
 
   return error;
+}
+
+static void cryptkop_free_params(FAR struct cryptkop *krp)
+{
+  int i;
+
+  for (i = 0; i < CRK_MAXPARAM; i++)
+    {
+      if (krp->krp_param[i].crp_p)
+        {
+          explicit_bzero(krp->krp_param[i].crp_p,
+                         (krp->krp_param[i].crp_nbits + 7) / 8);
+          kmm_free(krp->krp_param[i].crp_p);
+        }
+    }
+}
+
+static void cryptodevkey_cancel_dispatch(uint32_t reqid, u_int op)
+{
+  struct cryptkop krp;
+
+  memset(&krp, 0, sizeof(krp));
+  krp.krp_op = op;
+  krp.krp_flags = CRYPTO_F_CANCEL;
+  krp.krp_reqid = reqid;
+  crypto_kinvoke(&krp);
+}
+
+static int cryptodevkey_cancel(FAR struct fcrypt *fcr,
+                               FAR struct crypt_kop *kop)
+{
+  FAR struct cryptkop *krp;
+  irqstate_t flags;
+
+  flags = spin_lock_irqsave(&fcr->lock);
+
+  /* Still in-flight: flag it; the completion callback drops the result. */
+
+  TAILQ_FOREACH(krp, &fcr->crpk_inflight, krp_next)
+    {
+      if (krp->krp_reqid == kop->crk_reqid)
+        {
+          krp->krp_flags |= CRYPTO_F_CANCEL;
+          spin_unlock_irqrestore(&fcr->lock, flags);
+
+          cryptodevkey_cancel_dispatch(kop->crk_reqid, kop->crk_op);
+          return OK;
+        }
+    }
+
+  TAILQ_FOREACH(krp, &fcr->crpk_ret, krp_next)
+    {
+      if (krp->krp_reqid == kop->crk_reqid)
+        {
+          TAILQ_REMOVE(&fcr->crpk_ret, krp, krp_next);
+          spin_unlock_irqrestore(&fcr->lock, flags);
+          cryptkop_free(krp);
+          return OK;
+        }
+    }
+
+  spin_unlock_irqrestore(&fcr->lock, flags);
+  return -ENOENT;
 }
 
 static int cryptodevkey_cb(FAR struct cryptkop *krp)
@@ -1356,6 +1442,18 @@ static int cryptodevkey_cb(FAR struct cryptkop *krp)
   irqstate_t flags;
 
   flags = spin_lock_irqsave(&fcr->lock);
+  TAILQ_REMOVE(&fcr->crpk_inflight, krp, krp_next);
+
+  /* Discard the result if a concurrent cancel flagged this op. */
+
+  if (krp->krp_flags & CRYPTO_F_CANCEL)
+    {
+      spin_unlock_irqrestore(&fcr->lock, flags);
+      cryptkop_free(krp);
+      fcrypt_put(fcr);
+      return OK;
+    }
+
   TAILQ_INSERT_TAIL(&fcr->crpk_ret, krp, krp_next);
   fds = fcr->fds;
   spin_unlock_irqrestore(&fcr->lock, flags);
@@ -1365,6 +1463,7 @@ static int cryptodevkey_cb(FAR struct cryptkop *krp)
       poll_notify(&fds, 1, POLLIN);
     }
 
+  fcrypt_put(fcr);
   return OK;
 }
 
@@ -1405,29 +1504,17 @@ static int cryptodev_getkeystatus(struct fcrypt *fcr, struct crypt_kop *ret)
   ret->crk_oparams = krp->krp_oparams;
 
   if (!(krp->krp_flags & CRYPTO_F_REL))
+  for (i = 0; i < krp->krp_iparams + krp->krp_oparams; i++)
     {
-      for (i = 0; i < krp->krp_iparams + krp->krp_oparams; i++)
+      size = (krp->krp_param[i].crp_nbits + 7) / 8;
+
+      if (i < ret->crk_iparams || size == 0)
         {
-          size = (krp->krp_param[i].crp_nbits + 7) / 8;
-
-          if (i < ret->crk_iparams || size == 0)
-            {
-              continue;
-            }
-
-          ret->crk_param[i].crp_nbits = krp->krp_param[i].crp_nbits;
-          memcpy(ret->crk_param[i].crp_p, krp->krp_param[i].crp_p, size);
+          continue;
         }
 
-      for (i = 0; i < CRK_MAXPARAM; i++)
-        {
-          if (krp->krp_param[i].crp_p)
-            {
-              explicit_bzero(krp->krp_param[i].crp_p,
-                  (krp->krp_param[i].crp_nbits + 7) / 8);
-              kmm_free(krp->krp_param[i].crp_p);
-            }
-        }
+      ret->crk_param[i].crp_nbits = krp->krp_param[i].crp_nbits;
+      memcpy(ret->crk_param[i].crp_p, krp->krp_param[i].crp_p, size);
     }
 
   cryptkop_free(krp);
@@ -1496,6 +1583,7 @@ static int cryptodev_clone(FAR struct fcrypt *src, FAR struct fcrypt **dst)
   TAILQ_INIT(&fcrd->csessions);
   TAILQ_INIT(&fcrd->crp_inflight);
   TAILQ_INIT(&fcrd->crp_ret);
+  TAILQ_INIT(&fcrd->crpk_inflight);
   TAILQ_INIT(&fcrd->crpk_ret);
   atomic_set(&fcrd->refcount, 1);
   spin_lock_init(&fcrd->lock);
@@ -1638,6 +1726,8 @@ static int cryptof_open(FAR struct file *filep)
   TAILQ_INIT(&fcrd->csessions);
   TAILQ_INIT(&fcrd->crp_inflight);
   TAILQ_INIT(&fcrd->crp_ret);
+  TAILQ_INIT(&fcrd->crpk_inflight);
+  TAILQ_INIT(&fcrd->crpk_ret);
   atomic_set(&fcrd->refcount, 1);
   spin_lock_init(&fcrd->lock);
   TAILQ_FOREACH(cse, &fcr->csessions, next)
@@ -1744,6 +1834,7 @@ static int cryptoioctl(FAR struct file *filep, int cmd, unsigned long arg)
         TAILQ_INIT(&fcr->csessions);
         TAILQ_INIT(&fcr->crp_inflight);
         TAILQ_INIT(&fcr->crp_ret);
+        TAILQ_INIT(&fcr->crpk_inflight);
         TAILQ_INIT(&fcr->crpk_ret);
         atomic_set(&fcr->refcount, 1);
         spin_lock_init(&fcr->lock);
