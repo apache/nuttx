@@ -317,14 +317,13 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
     }
 #endif
 
-  /* Find the signal in the signal action queue */
-
-  sigact = nxsig_find_action(group, signo);
-
   /* Return the old sigaction value if so requested */
 
   if (oact != NULL)
     {
+      flags = spin_lock_irqsave(&group->tg_lock);
+      sigact = nxsig_find_action_locked(group, signo);
+
 #ifdef CONFIG_SIG_DEFAULT
       if (sigact != NULL && nxsig_isdefault(rtcb, signo))
         {
@@ -336,7 +335,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
         }
       else
 #endif
-      if (sigact)
+      if (sigact != NULL)
         {
           /* Return the old signal action */
 
@@ -369,6 +368,8 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
           oact->sa_flags |= SA_NOCLDWAIT;
         }
 #endif
+
+      spin_unlock_irqrestore(&group->tg_lock, flags);
     }
 
   /* If the argument act is a null pointer, signal handling is unchanged;
@@ -419,18 +420,21 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
 
   if (handler == SIG_IGN)
     {
-      /* Do we still have a sigaction container from the previous setting? */
+      /* Remove any existing sigaction container under tg_lock to avoid
+       * double-freeing if two threads concurrently ignore the same signal.
+       */
 
-      if (sigact)
+      flags = spin_lock_irqsave(&group->tg_lock);
+      sigact = nxsig_find_action_locked(group, signo);
+      if (sigact != NULL)
         {
-          /* Yes.. Remove it from signal action queue */
-
-          flags = spin_lock_irqsave(&group->tg_lock);
           sq_rem((FAR sq_entry_t *)sigact, &group->tg_sigactionq);
-          spin_unlock_irqrestore(&group->tg_lock, flags);
+        }
 
-          /* And deallocate it */
+      spin_unlock_irqrestore(&group->tg_lock, flags);
 
+      if (sigact != NULL)
+        {
           nxsig_release_action(sigact);
         }
     }
@@ -439,47 +443,63 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
 
   else
     {
-      /* Do we still have a sigaction container from the previous setting?
-       * If so, then reuse for the new signal action.
-       */
-
-      if (sigact == NULL)
-        {
-          /* No.. Then we need to allocate one for the new action. */
-
-          sigact = nxsig_alloc_action();
-
-          /* An error has occurred if we could not allocate the sigaction */
-
-          if (!sigact)
-            {
-              return -ENOMEM;
-            }
-
-          /* Put the signal number in the queue entry */
-
-          sigact->signo = (uint8_t)signo;
-
-          /* Add the new sigaction to signal action queue */
-
-          flags = spin_lock_irqsave(&group->tg_lock);
-          sq_addlast((FAR sq_entry_t *)sigact, &group->tg_sigactionq);
-          spin_unlock_irqrestore(&group->tg_lock, flags);
-        }
-
-      /* Set the new sigaction */
-
-      sigact->act.sa_handler = handler;
-      sigact->act.sa_mask    = act->sa_mask;
-      sigact->act.sa_flags   = act->sa_flags;
-      sigact->act.sa_user    = act->sa_user;
+      FAR sigactq_t *newact = NULL;
+      sigset_t mask = act->sa_mask;
 
       /* No handler blocks SIGKILL or SIGSTOP: they are not kept in its
        * mask, and a later query of the action does not show them.
        */
 
-      nxsig_delset(&sigact->act.sa_mask, SIGKILL);
-      nxsig_delset(&sigact->act.sa_mask, SIGSTOP);
+      nxsig_delset(&mask, SIGKILL);
+      nxsig_delset(&mask, SIGSTOP);
+
+      for (; ; )
+        {
+          flags = spin_lock_irqsave(&group->tg_lock);
+          sigact = nxsig_find_action_locked(group, signo);
+          if (sigact != NULL)
+            {
+              /* Update the existing sigaction atomically under tg_lock */
+
+              sigact->act.sa_handler = handler;
+              sigact->act.sa_mask    = mask;
+              sigact->act.sa_flags   = act->sa_flags;
+              sigact->act.sa_user    = act->sa_user;
+              spin_unlock_irqrestore(&group->tg_lock, flags);
+              break;
+            }
+
+          if (newact != NULL)
+            {
+              /* Publish the already-initialized sigaction container */
+
+              sq_addlast((FAR sq_entry_t *)newact, &group->tg_sigactionq);
+              newact = NULL;
+              spin_unlock_irqrestore(&group->tg_lock, flags);
+              break;
+            }
+
+          spin_unlock_irqrestore(&group->tg_lock, flags);
+
+          /* Allocate and initialize the new sigaction outside tg_lock */
+
+          newact = nxsig_alloc_action();
+          if (newact == NULL)
+            {
+              return -ENOMEM;
+            }
+
+          newact->signo          = (uint8_t)signo;
+          newact->act.sa_handler = handler;
+          newact->act.sa_mask    = mask;
+          newact->act.sa_flags   = act->sa_flags;
+          newact->act.sa_user    = act->sa_user;
+        }
+
+      if (newact != NULL)
+        {
+          nxsig_release_action(newact);
+        }
     }
 
   /* A signal that is pending when its action becomes SIG_IGN, or SIG_DFL
