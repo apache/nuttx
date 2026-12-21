@@ -110,6 +110,7 @@ static inline uint32_t arm64_cache_get_info(uint32_t *sets, uint32_t *ways,
   write_sysreg((csselr & ~CSSELR_EL1_IND_MASK) |
                (icache << CSSELR_EL1_IND_SHIFT),
                csselr_el1);
+  UP_ISB();
 
   ccsidr = read_sysreg(ccsidr_el1);
 
