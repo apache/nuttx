@@ -586,6 +586,27 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
       return OK;
     }
 
+  if (relotype == R_RISCV_ALIGN)
+    {
+      /* R_RISCV_ALIGN marks the padding of a .balign or .p2align in an
+       * object that was assembled with linker relaxation (-mrelax).
+       * Relaxation can change the address of everything before the
+       * directive, so the assembler cannot know the final alignment and
+       * emits the worst-case padding, the alignment minus the size of the
+       * smallest instruction, as NOPs.  The linker then deletes the excess
+       * NOPs so that the next instruction lands on the requested
+       * boundary (psABI, R_RISCV_ALIGN).  This loader does not relax and
+       * deletes nothing, so the code after the padding stays where the
+       * assembler put it, which is in general not aligned.  Fail the load
+       * instead.  Programs must be built with -mno-relax.
+       */
+
+      berr("ERROR: R_RISCV_ALIGN at %08" PRIxPTR ": object was assembled "
+           "with linker relaxation, rebuild with -mno-relax\n", addr);
+
+      return -EINVAL;
+    }
+
   if (sym == NULL && relotype != R_RISCV_NONE)
     {
       return -EINVAL;
