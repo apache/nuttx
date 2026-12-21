@@ -182,9 +182,12 @@ static int systick_getstatus(struct timer_lowerhalf_s *lower_,
 
   if (pend2)
     {
-      /* Interrupt is pending and the timer wrap happen? */
+      /* Interrupt is pending and the timer wrap happen?  Test the count,
+       * not timeleft: a count below 1 us converts to timeleft == 0 but the
+       * counter has not reached the next wrap yet.
+       */
 
-      if (status->timeleft)
+      if (count)
         {
           /* Make timeout-timeleft equal the real elapsed time */
 
