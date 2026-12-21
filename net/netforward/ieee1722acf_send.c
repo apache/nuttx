@@ -206,7 +206,7 @@ errout:
  *   src_msg    - source can message
  *   dest_hdr   - pointer of target acf can msg header
  *   dest_canif - pointer to save acf can message id
- *   msg_len_bytes - acf msg lenth in bytes, include common hdr & data
+ *   msg_len_bytes - acf msg length in bytes, include common hdr & data
  *
  ****************************************************************************/
 
@@ -244,16 +244,16 @@ ieee1722acf_update_header(FAR void *src_msg,
     }
 
   switch (msg_type)
-  {
-    case IEEE1722ACF_TYPE_CAN:
-      data_len += sizeof(struct ieee1722acf_can_hdr_s);
-      break;
+    {
+      case IEEE1722ACF_TYPE_CAN:
+        data_len += sizeof(struct ieee1722acf_can_hdr_s);
+        break;
 
-    case IEEE1722ACF_TYPE_CAN_BRIEF:
-    default:
-      data_len += sizeof(struct ieee1722acf_canbrief_hdr_s);
-      break;
-  }
+      case IEEE1722ACF_TYPE_CAN_BRIEF:
+      default:
+        data_len += sizeof(struct ieee1722acf_canbrief_hdr_s);
+        break;
+    }
 
   aligned_len = div_round_up(data_len, IEEE1722ACF_MSG_LEN_ALIGN);
 
@@ -281,39 +281,43 @@ static uint16_t
 ieee1722acf_update_packet_length(FAR struct ieee1722acf_stream_s *stream)
 {
   uint16_t payload_len;
+
   switch (stream->stream_type)
-  {
-    case IEEE1722_SUBTYPE_TSCF:
-      {
-        FAR struct ieee1722acf_tscf_hdr_s *packt_hdr =
-        (FAR struct ieee1722acf_tscf_hdr_s *)IOB_DATA(stream->iob);
-        payload_len = stream->iob->io_pktlen - sizeof(*packt_hdr);
+    {
+      case IEEE1722_SUBTYPE_TSCF:
+        {
+          FAR struct ieee1722acf_tscf_hdr_s *packt_hdr =
+          (FAR struct ieee1722acf_tscf_hdr_s *)IOB_DATA(stream->iob);
+
+          payload_len = stream->iob->io_pktlen - sizeof(*packt_hdr);
 
 #ifdef CONFIG_NET_TIMESTAMP
-        struct timespec tv;
-        if (ieee1722acf_stream_gettime(stream, &tv) == OK)
-          {
-            packt_hdr->time_valid = 1;
-            packt_hdr->avtp_timestamp = HTONQ(tv.tv_sec * 1000000000ull +
-                                              tv.tv_nsec);
-          }
+          struct timespec tv;
+
+          if (ieee1722acf_stream_gettime(stream, &tv) == OK)
+            {
+              packt_hdr->time_valid = 1;
+              packt_hdr->avtp_timestamp = HTONQ(tv.tv_sec * 1000000000ull +
+                                                tv.tv_nsec);
+            }
 #endif
 
-        packt_hdr->stream_data_length = HTONS(payload_len);
-      }
-    break;
+          packt_hdr->stream_data_length = HTONS(payload_len);
+        }
+        break;
 
-    case IEEE1722_SUBTYPE_NTSCF:
-    default:
-      {
-        FAR struct ieee1722acf_ntscf_hdr_s *packt_hdr =
-        (FAR struct ieee1722acf_ntscf_hdr_s *)IOB_DATA(stream->iob);
-        payload_len = stream->iob->io_pktlen - sizeof(*packt_hdr);
-        packt_hdr->ntscf_data_length_h = payload_len >> 8;
-        packt_hdr->ntscf_data_length_l = payload_len;
-      }
-    break;
-  }
+      case IEEE1722_SUBTYPE_NTSCF:
+      default:
+        {
+          FAR struct ieee1722acf_ntscf_hdr_s *packt_hdr =
+          (FAR struct ieee1722acf_ntscf_hdr_s *)IOB_DATA(stream->iob);
+
+          payload_len = stream->iob->io_pktlen - sizeof(*packt_hdr);
+          packt_hdr->ntscf_data_length_h = payload_len >> 8;
+          packt_hdr->ntscf_data_length_l = payload_len;
+        }
+        break;
+    }
 
   return payload_len;
 }
@@ -365,50 +369,50 @@ ieee1722acf_alloc_packet(FAR struct ieee1722acf_stream_s *stream,
   /* Set stream header */
 
   switch (stream->stream_type)
-  {
-    case IEEE1722_SUBTYPE_TSCF:
-      {
-        struct ieee1722acf_tscf_hdr_s packt_hdr;
+    {
+      case IEEE1722_SUBTYPE_TSCF:
+        {
+          struct ieee1722acf_tscf_hdr_s packt_hdr;
 
-        memset(&packt_hdr, 0, sizeof(packt_hdr));
-        packt_hdr.subtype = IEEE1722_SUBTYPE_TSCF;
-        packt_hdr.stream_id_valid = 1;
-        packt_hdr.sequence_num = stream->stream_seq;
-        packt_hdr.stream_id = HTONQ(stream->stream_id);
+          memset(&packt_hdr, 0, sizeof(packt_hdr));
+          packt_hdr.subtype = IEEE1722_SUBTYPE_TSCF;
+          packt_hdr.stream_id_valid = 1;
+          packt_hdr.sequence_num = stream->stream_seq;
+          packt_hdr.stream_id = HTONQ(stream->stream_id);
 
-        /* timestamp */
+          /* timestamp */
 
-        ret = iob_trycopyin(iob, (FAR const uint8_t *)&packt_hdr,
-                            sizeof(packt_hdr), 0, true);
-        if (ret != sizeof(packt_hdr))
-          {
-            nerr("ERROR: Failed to copy data into iob buffer\n");
-            goto errout;
-          }
-      }
-    break;
+          ret = iob_trycopyin(iob, (FAR const uint8_t *)&packt_hdr,
+                              sizeof(packt_hdr), 0, true);
+          if (ret != sizeof(packt_hdr))
+            {
+              nerr("ERROR: Failed to copy data into iob buffer\n");
+              goto errout;
+            }
+        }
+        break;
 
-    case IEEE1722_SUBTYPE_NTSCF:
-    default:
-      {
-        struct ieee1722acf_ntscf_hdr_s packt_hdr;
+      case IEEE1722_SUBTYPE_NTSCF:
+      default:
+        {
+          struct ieee1722acf_ntscf_hdr_s packt_hdr;
 
-        memset(&packt_hdr, 0, sizeof(packt_hdr));
-        packt_hdr.subtype = IEEE1722_SUBTYPE_NTSCF;
-        packt_hdr.stream_id_valid = 1;
-        packt_hdr.sequence_num = stream->stream_seq;
-        packt_hdr.stream_id = HTONQ(stream->stream_id);
+          memset(&packt_hdr, 0, sizeof(packt_hdr));
+          packt_hdr.subtype = IEEE1722_SUBTYPE_NTSCF;
+          packt_hdr.stream_id_valid = 1;
+          packt_hdr.sequence_num = stream->stream_seq;
+          packt_hdr.stream_id = HTONQ(stream->stream_id);
 
-        ret = iob_trycopyin(iob, (FAR const uint8_t *)&packt_hdr,
-                            sizeof(packt_hdr), 0, true);
-        if (ret != sizeof(packt_hdr))
-          {
-            nerr("ERROR: Failed to copy data into iob buffer\n");
-            goto errout;
-          }
-      }
-    break;
-  }
+          ret = iob_trycopyin(iob, (FAR const uint8_t *)&packt_hdr,
+                              sizeof(packt_hdr), 0, true);
+          if (ret != sizeof(packt_hdr))
+            {
+              nerr("ERROR: Failed to copy data into iob buffer\n");
+              goto errout;
+            }
+        }
+        break;
+    }
 
   return iob;
 
@@ -658,6 +662,7 @@ find_1722acf_stream(FAR struct net_driver_s *dev, uint16_t index)
     {
       FAR struct ieee1722acf_stream_s *stream =
                 (FAR struct ieee1722acf_stream_s *)entry;
+
       if (stream->index == index)
         {
           return stream;
@@ -705,6 +710,7 @@ int add_1722acf_stream(FAR struct net_driver_s *dev,
   snprintf(path, sizeof(path), "/dev/ptp%d", streams->ptp_id);
   int ret = file_open(&streams->ptp_filep, path,
                       O_RDONLY | O_CLOEXEC);
+
   if (ret < 0)
     {
       nerr("ERROR: Failed to open PTP clock device %s: %d\n", path, ret);
@@ -819,105 +825,107 @@ int ieee1722acf_send(FAR struct cangw_rule_s *fwdrule,
           /* Copy can hdr infos */
 
           switch (fwdrule->gw.cegw.acf_msg_type)
-          {
-            case IEEE1722ACF_TYPE_CAN:
-              {
-                struct ieee1722acf_can_hdr_s dest_hdr;
-                canid_t can_id;
+            {
+              case IEEE1722ACF_TYPE_CAN:
+                {
+                  struct ieee1722acf_can_hdr_s dest_hdr;
+                  canid_t can_id;
 
-                memset(&dest_hdr, 0, sizeof(dest_hdr));
-                msg_len = ieee1722acf_update_header(msg,
-                                                    &dest_hdr.msg_hdr,
-                                                    &dest_hdr.can_hdr,
-                                                    &can_id,
-                                                    IEEE1722ACF_TYPE_CAN);
+                  memset(&dest_hdr, 0, sizeof(dest_hdr));
+                  msg_len = ieee1722acf_update_header(msg,
+                                                      &dest_hdr.msg_hdr,
+                                                      &dest_hdr.can_hdr,
+                                                      &can_id,
+                                                      IEEE1722ACF_TYPE_CAN);
 
 #ifdef CONFIG_NET_TIMESTAMP
 
-                /* If the source CAN IOB already carries a valid receive
-                 * timestamp (e.g. from hardware RX timestamping via
-                 * routing), reuse it directly.  Otherwise fall back to
-                 * reading the stream's PTP / system clock.
-                 */
+                  /* If the source CAN IOB already carries a valid receive
+                   * timestamp (e.g. from hardware RX timestamping via
+                   * routing), reuse it directly.  Otherwise fall back to
+                   * reading the stream's PTP / system clock.
+                   */
 
 #ifdef CONFIG_NET_IEEE1722ACF_CAN_RX_TIMESTAMP
-                if (can_iob->io_time.tv_sec != 0 ||
-                    can_iob->io_time.tv_nsec != 0)
-                  {
-                    dest_hdr.can_hdr.msg_time_valid = 1;
-                    dest_hdr.msg_timestamp =
-                        HTONQ(1000000000ull * can_iob->io_time.tv_sec +
-                              can_iob->io_time.tv_nsec);
-                  }
-                else
+                  if (can_iob->io_time.tv_sec != 0 ||
+                      can_iob->io_time.tv_nsec != 0)
+                    {
+                      dest_hdr.can_hdr.msg_time_valid = 1;
+                      dest_hdr.msg_timestamp =
+                          HTONQ(1000000000ull * can_iob->io_time.tv_sec +
+                                can_iob->io_time.tv_nsec);
+                    }
+                  else
 #endif
-                  {
-                    struct timespec tv;
-                    if (ieee1722acf_stream_gettime(stream, &tv) == OK)
-                      {
-                        dest_hdr.can_hdr.msg_time_valid = 1;
-                        dest_hdr.msg_timestamp =
-                            HTONQ(1000000000ull * tv.tv_sec + tv.tv_nsec);
-                      }
-                  }
+                    {
+                      struct timespec tv;
+
+                      if (ieee1722acf_stream_gettime(stream, &tv) == OK)
+                        {
+                          dest_hdr.can_hdr.msg_time_valid = 1;
+                          dest_hdr.msg_timestamp =
+                              HTONQ(1000000000ull * tv.tv_sec + tv.tv_nsec);
+                        }
+                    }
 #endif
 
-                dest_hdr.canid = HTONL(can_id);
-                dest_hdr.msg_hdr.acf_msg_type = IEEE1722ACF_TYPE_CAN;
-                dest_hdr.can_hdr.can_bus_id = fwdrule->gw.cegw.can_bus_id;
+                  dest_hdr.canid = HTONL(can_id);
+                  dest_hdr.msg_hdr.acf_msg_type = IEEE1722ACF_TYPE_CAN;
+                  dest_hdr.can_hdr.can_bus_id = fwdrule->gw.cegw.can_bus_id;
 
-                ret = iob_update_pktlen(iob, offset + msg_len, true);
-                if (ret < offset + msg_len)
-                  {
-                    ret = -ENOMEM;
-                    goto errout_trim_iob;
-                  }
+                  ret = iob_update_pktlen(iob, offset + msg_len, true);
+                  if (ret < offset + msg_len)
+                    {
+                      ret = -ENOMEM;
+                      goto errout_trim_iob;
+                    }
 
-                hdr_len = iob_trycopyin(iob, (FAR const uint8_t *)&dest_hdr,
-                                        sizeof(dest_hdr), offset, true);
-                if (hdr_len != sizeof(dest_hdr))
-                  {
-                    ret = -ENOMEM;
-                    goto errout_trim_iob;
-                  }
-              }
-            break;
+                  hdr_len = iob_trycopyin(iob,
+                                          (FAR const uint8_t *)&dest_hdr,
+                                          sizeof(dest_hdr), offset, true);
+                  if (hdr_len != sizeof(dest_hdr))
+                    {
+                      ret = -ENOMEM;
+                      goto errout_trim_iob;
+                    }
+                }
+                break;
 
-            case IEEE1722ACF_TYPE_CAN_BRIEF:
-            default:
-              {
-                struct ieee1722acf_canbrief_hdr_s dest_hdr;
-                canid_t can_id;
+              case IEEE1722ACF_TYPE_CAN_BRIEF:
+              default:
+                {
+                  struct ieee1722acf_canbrief_hdr_s dest_hdr;
+                  canid_t can_id;
 
-                memset(&dest_hdr, 0, sizeof(dest_hdr));
-                msg_len = ieee1722acf_update_header(msg,
-                                                    &dest_hdr.msg_hdr,
-                                                    &dest_hdr.can_hdr,
-                                                    &can_id,
-                                                IEEE1722ACF_TYPE_CAN_BRIEF);
+                  memset(&dest_hdr, 0, sizeof(dest_hdr));
+                  msg_len =
+                    ieee1722acf_update_header(msg, &dest_hdr.msg_hdr,
+                                              &dest_hdr.can_hdr, &can_id,
+                                              IEEE1722ACF_TYPE_CAN_BRIEF);
 
-                dest_hdr.canid = HTONL(can_id);
-                dest_hdr.msg_hdr.acf_msg_type = IEEE1722ACF_TYPE_CAN_BRIEF;
-                dest_hdr.can_hdr.can_bus_id = fwdrule->gw.cegw.can_bus_id;
+                  dest_hdr.canid = HTONL(can_id);
+                  dest_hdr.msg_hdr.acf_msg_type = IEEE1722ACF_TYPE_CAN_BRIEF;
+                  dest_hdr.can_hdr.can_bus_id = fwdrule->gw.cegw.can_bus_id;
 
-                ret = iob_update_pktlen(iob, offset + msg_len, true);
-                if (ret < offset + msg_len)
-                  {
-                    ret = -ENOMEM;
-                    goto errout_trim_iob;
-                  }
+                  ret = iob_update_pktlen(iob, offset + msg_len, true);
+                  if (ret < offset + msg_len)
+                    {
+                      ret = -ENOMEM;
+                      goto errout_trim_iob;
+                    }
 
-                hdr_len = iob_trycopyin(iob, (FAR const uint8_t *)&dest_hdr,
-                                        sizeof(dest_hdr), offset, true);
+                  hdr_len = iob_trycopyin(iob,
+                                          (FAR const uint8_t *)&dest_hdr,
+                                          sizeof(dest_hdr), offset, true);
 
-                if (hdr_len != sizeof(dest_hdr))
-                  {
-                    ret = -ENOMEM;
-                    goto errout_trim_iob;
-                  }
-              }
-            break;
-          }
+                  if (hdr_len != sizeof(dest_hdr))
+                    {
+                      ret = -ENOMEM;
+                      goto errout_trim_iob;
+                    }
+                }
+                break;
+            }
 
           /* Copy can msg data */
 
@@ -929,7 +937,7 @@ int ieee1722acf_send(FAR struct cangw_rule_s *fwdrule,
               goto errout_trim_iob;
             }
 
-          /* Check CAN msg lenth */
+          /* Check CAN msg length */
 
           if (iob->io_pktlen > offset + msg_len)
             {

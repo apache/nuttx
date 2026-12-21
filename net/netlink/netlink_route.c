@@ -1668,8 +1668,8 @@ static int netlink_add_cangw_rule(FAR struct rtcanmsg *rt_msg,
     }
 
   if (cgw_rule->gwtype == CGW_TYPE_CAN_ETH1722)
-#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
     {
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
       ret = -EINVAL;
 
       if (!tb[CGW1722_DST_STREAM_ID])
@@ -1695,13 +1695,11 @@ static int netlink_add_cangw_rule(FAR struct rtcanmsg *rt_msg,
 
       cgw_rule->gw.cegw.acf_msg_type =
                nla_get_u8(tb[CGW1722_ACF_CAN_MSG_TYPE]);
-    }
 #else
-    {
       ret = -EAFNOSUPPORT;
       goto errout_with_rule;
-    }
 #endif
+    }
 
   ret = add_cangw_rule(src_dev, cgw_rule);
   if (ret < 0)
