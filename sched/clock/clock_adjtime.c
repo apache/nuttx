@@ -71,6 +71,10 @@
 /* The software slew of CLOCK_REALTIME, under g_basetime_lock */
 
 struct clock_slew_s g_clock_slew;
+
+/* The sum of the slews before g_clock_slew.start, under g_basetime_lock */
+
+int64_t g_clock_slewsum;
 #endif
 
 /****************************************************************************
@@ -324,9 +328,10 @@ static void clock_slew_addns(FAR struct timespec *ts, int64_t ns)
 static void clock_slew_fold(int64_t now)
 {
   FAR struct clock_slew_s *s = &g_clock_slew;
+  int64_t slew = clock_slew_ns(now, s->start, s->end, s->rate, s->freq);
 
-  clock_slew_addns(&g_basetime, clock_slew_ns(now, s->start, s->end,
-                                              s->rate, s->freq));
+  clock_slew_addns(&g_basetime, slew);
+  g_clock_slewsum += slew;
   s->start = now;
   if (now >= s->end)
     {
@@ -625,6 +630,9 @@ void clock_slew_settime(int64_t now)
 {
   FAR struct clock_slew_s *s = &g_clock_slew;
 
+  /* The slewed time does not move: keep the slew up to now */
+
+  g_clock_slewsum += clock_slew_ns(now, s->start, s->end, s->rate, s->freq);
   s->start        = now;
   s->end          = now;
   s->rate         = s->freq;

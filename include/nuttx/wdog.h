@@ -51,6 +51,19 @@
 
 #define WDOG_MAX_DELAY     (HRTIMER_MAX_DELAY / NSEC_PER_TICK)
 
+/* The clock of a wait on CLOCK_REALTIME with the software slew of
+ * adjtime() (CLOCK_ADJTIME_SOFT): the wait ends when that clock reaches
+ * the time of the wait, not earlier.  WDOG_CLOCK_REALTIME is CLOCK_REALTIME
+ * (absolute waits).  WDOG_CLOCK_SLEWED is the system time with the slew of
+ * CLOCK_REALTIME (adjtime(), clock_adjtime()) but without its sets
+ * (clock_settime()): relative waits on CLOCK_REALTIME.  WDOG_CLOCK_SYSTEM
+ * is the system time (all other waits).
+ */
+
+#define WDOG_CLOCK_SYSTEM   0
+#define WDOG_CLOCK_REALTIME 1
+#define WDOG_CLOCK_SLEWED   2
+
 /****************************************************************************
  * Public Type Declarations
  ****************************************************************************/
