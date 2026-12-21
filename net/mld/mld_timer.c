@@ -360,7 +360,8 @@ static void mld_polldog_work(FAR void *arg)
 
       /* Schedule (and forget) the Report. */
 
-      ret = mld_schedmsg(group, mld_report_msgtype(dev));
+      ret = mld_schedmsg(group, IS_MLD_V1COMPAT(dev->d_mld.flags) ?
+                                MLD_SEND_V1REPORT : MLD_SEND_V2JOIN);
       if (ret < 0)
         {
           mlderr("ERROR: Failed to schedule message: %d\n", ret);

@@ -135,8 +135,9 @@ int mld_leavegroup(FAR const struct ipv6_mreq *mrec)
 
       if (group->njoins == 0)
         {
-          /* Send a leave if the LASTREPORT flag is set for the group.  If
-           * there are other members of the group, then their reports will
+          /* In MLDv2 mode, always report the change.  In MLDv1 compatibility
+           * mode, send a Done if the LASTREPORT flag is set for the group.
+           * If there are other members of the group, then their reports will
            * clear the LAST REPORT flag.  In this case we know that there are
            * other members of the group and we do not have to send the Done
            * message.
@@ -147,7 +148,20 @@ int mld_leavegroup(FAR const struct ipv6_mreq *mrec)
            * present.
            */
 
-          if (IFF_IS_UP(dev->d_flags) && IS_MLD_LASTREPORT(group->flags))
+          if (IFF_IS_UP(dev->d_flags) && !IS_MLD_V1COMPAT(dev->d_mld.flags))
+            {
+              mldinfo("Schedule Report message\n");
+
+              MLD_STATINCR(g_netstats.mld.report_sched);
+
+              ret = mld_waitmsg(dev, group, MLD_SEND_V2LEAVE);
+              if (ret < 0)
+                {
+                  mlderr("ERROR: Failed to schedule message: %d\n", ret);
+                }
+            }
+          else if (IFF_IS_UP(dev->d_flags) &&
+                   IS_MLD_LASTREPORT(group->flags))
             {
               mldinfo("Schedule Done message\n");
 
