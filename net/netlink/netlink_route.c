@@ -482,7 +482,8 @@ netlink_get_device(FAR struct net_driver_s *dev, int type,
 }
 #endif
 
-#ifdef CONFIG_NET_IPv4
+#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_ROUTE) && \
+    !defined(CONFIG_NETLINK_DISABLE_NEWROUTE)
 static uint32_t make_mask(int prefixlen)
 {
   if (prefixlen)
