@@ -338,44 +338,46 @@ int ieee1722acf_input(FAR struct net_driver_s *dev, uint8_t subtype)
   int ret = OK;
 
   switch (subtype)
-  {
-    case IEEE1722_SUBTYPE_NTSCF:
-      {
-        FAR struct ieee1722acf_ntscf_hdr_s *packt_hdr =
-          (FAR struct ieee1722acf_ntscf_hdr_s *)IOB_DATA(dev->d_iob);
-        payload_len = packt_hdr->ntscf_data_length_l +
-                      (packt_hdr->ntscf_data_length_h << 8);
+    {
+      case IEEE1722_SUBTYPE_NTSCF:
+        {
+          FAR struct ieee1722acf_ntscf_hdr_s *packt_hdr =
+            (FAR struct ieee1722acf_ntscf_hdr_s *)IOB_DATA(dev->d_iob);
 
-        offset = sizeof(struct ieee1722acf_ntscf_hdr_s);
+          payload_len = packt_hdr->ntscf_data_length_l +
+                        (packt_hdr->ntscf_data_length_h << 8);
 
-#ifdef CONFIG_NET_STATISTICS
-        g_netstats.cangw.acf_ntscf_recv++;
-#endif
-      }
-    break;
-
-    case IEEE1722_SUBTYPE_TSCF:
-      {
-        FAR struct ieee1722acf_tscf_hdr_s *packt_hdr =
-          (FAR struct ieee1722acf_tscf_hdr_s *)IOB_DATA(dev->d_iob);
-        payload_len = HTONS(packt_hdr->stream_data_length);
-
-        offset = sizeof(struct ieee1722acf_tscf_hdr_s);
+          offset = sizeof(struct ieee1722acf_ntscf_hdr_s);
 
 #ifdef CONFIG_NET_STATISTICS
-        g_netstats.cangw.acf_tscf_recv++;
+          g_netstats.cangw.acf_ntscf_recv++;
 #endif
-      }
-    break;
+        }
+        break;
 
-    default:
-      {
-        nwarn("WARNING: Not supported avtp subtype %02x\n", subtype);
-        ret = -ENOTSUP;
-        goto out;
-      }
-    break;
-  }
+      case IEEE1722_SUBTYPE_TSCF:
+        {
+          FAR struct ieee1722acf_tscf_hdr_s *packt_hdr =
+            (FAR struct ieee1722acf_tscf_hdr_s *)IOB_DATA(dev->d_iob);
+
+          payload_len = HTONS(packt_hdr->stream_data_length);
+
+          offset = sizeof(struct ieee1722acf_tscf_hdr_s);
+
+#ifdef CONFIG_NET_STATISTICS
+          g_netstats.cangw.acf_tscf_recv++;
+#endif
+        }
+        break;
+
+      default:
+        {
+          nwarn("WARNING: Not supported avtp subtype %02x\n", subtype);
+          ret = -ENOTSUP;
+          goto out;
+        }
+        break;
+    }
 
   /* AVTP CRR Ethernet II payload length validation:
    *

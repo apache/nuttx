@@ -128,11 +128,8 @@ begin_packed_struct struct ieee1722acf_canbrief_hdr_s
  ****************************************************************************/
 
 #ifdef __cplusplus
-#  define EXTERN extern "C"
 extern "C"
 {
-#else
-#  define EXTERN extern
 #endif
 
 /****************************************************************************
@@ -145,7 +142,6 @@ int ieee1722acf_send(FAR struct cangw_rule_s *fwdrule,
 FAR struct ieee1722acf_stream_s *
 find_1722acf_stream(FAR struct net_driver_s *dev, uint16_t index);
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif

@@ -116,11 +116,8 @@ struct ieee1722acf_stream_s
  ****************************************************************************/
 
 #ifdef __cplusplus
-#define EXTERN extern "C"
 extern "C"
 {
-#else
-#define EXTERN extern
 #endif
 
 /****************************************************************************
@@ -132,7 +129,6 @@ int add_1722acf_stream(FAR struct net_driver_s *dev,
 int del_1722acf_stream(FAR struct net_driver_s *dev,
                        int index, FAR sq_queue_t *removed);
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif
