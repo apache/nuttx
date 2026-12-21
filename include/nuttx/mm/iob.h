@@ -219,6 +219,18 @@ struct iovec; /* Forward declaration for scatter-gather I/O */
             MAX(CONFIG_IOB_BUFSIZE1_CPU2, CONFIG_IOB_BUFSIZE1_CPU3)), \
             MAX(CONFIG_IOB_BUFSIZE1_CPU4, CONFIG_IOB_BUFSIZE1_CPU5))
 
+/* Maximum extra-head count across all CPUs.
+ * Used as a compile-time guard for struct iob_s layout choices and any
+ * #if-style decision that depends on whether the head pool feature is in
+ * use.  Per-CPU runtime sizing should use the CONFIG_IOB_EXTRA_HEADS
+ * macro (BMP-redirected to iob_get_extra_heads()).
+ */
+
+#  define CONFIG_IOB_EXTRA_HEADS \
+    MAX(MAX(MAX(CONFIG_IOB_EXTRA_HEADS_CPU0, CONFIG_IOB_EXTRA_HEADS_CPU1), \
+            MAX(CONFIG_IOB_EXTRA_HEADS_CPU2, CONFIG_IOB_EXTRA_HEADS_CPU3)), \
+            MAX(CONFIG_IOB_EXTRA_HEADS_CPU4, CONFIG_IOB_EXTRA_HEADS_CPU5))
+
 #  define CONFIG_IOB_NBUFFERS_CPU0 \
     (CONFIG_IOB_NBUFFERS1_CPU0 + CONFIG_IOB_NBUFFERS2_CPU0 + \
      CONFIG_IOB_NBUFFERS3_CPU0)
@@ -309,8 +321,16 @@ static inline_function int iob_get_bufsize(int level)
 /* Default config of alignment and head padding size */
 
 #define IOB_ALIGNMENT           MAX(CONFIG_IOB_ALIGNMENT, MM_ALIGN)
-#define IOB_ALIGN_SIZE(blksize) ALIGN_UP(offsetof(struct iob_s, io_data) + \
-                                         blksize, IOB_ALIGNMENT)
+
+#if CONFIG_IOB_EXTRA_HEADS > 0
+/* io_data is a pointer here; the inline payload starts at io_data_[] */
+
+#  define IOB_ALIGN_SIZE(blksize) ALIGN_UP(sizeof(struct iob_s) + blksize, \
+                                           IOB_ALIGNMENT)
+#else
+#  define IOB_ALIGN_SIZE(blksize) ALIGN_UP(offsetof(struct iob_s, io_data) + \
+                                           blksize, IOB_ALIGNMENT)
+#endif
 
 /* IOB helpers */
 
@@ -372,7 +392,9 @@ static inline_function int iob_get_bufsize(int level)
 
 #define IOB_ASSERT_UNSHARED(iob) DEBUGASSERT(!IOB_IS_SHARED(iob))
 
-#if CONFIG_IOB_NPOOLS > 1
+#if CONFIG_IOB_EXTRA_HEADS > 0
+#  define IOB_BUFSIZE(p) ((p)->io_bufsize)
+#elif CONFIG_IOB_NPOOLS > 1
 #  define IOB_BUFSIZE(p) ((size_t)(uintptr_t)(p)->io_pool->priv)
 #else
 #  define IOB_BUFSIZE(p) CONFIG_IOB_BUFSIZE
@@ -414,12 +436,15 @@ struct iob_s
 
   /* Payload */
 
-#if CONFIG_IOB_BUFSIZE_MAX < 256
+#if CONFIG_IOB_BUFSIZE_MAX < 256 && CONFIG_IOB_EXTRA_HEADS == 0
   uint8_t  io_len;      /* Length of the data in the entry */
   uint8_t  io_offset;   /* Data begins at this offset */
 #else
   uint16_t io_len;      /* Length of the data in the entry */
   uint16_t io_offset;   /* Data begins at this offset */
+#endif
+#if CONFIG_IOB_EXTRA_HEADS > 0
+  uint16_t io_bufsize;  /* Total length of the data buffer */
 #endif
   unsigned int io_pktlen; /* Total length of the packet */
 
@@ -448,7 +473,13 @@ struct iob_s
   char io_owner[IOB_OWNER_SIZE]; /* Owner string for tracking */
 #endif
 
+#if CONFIG_IOB_EXTRA_HEADS > 0
+  iob_free_cb_t io_free;  /* Custom free callback */
+  FAR uint8_t  *io_data;
+  uint8_t io_data_[] aligned_data(IOB_ALIGNMENT);
+#else
   uint8_t io_data[1] aligned_data(IOB_ALIGNMENT);
+#endif
 };
 
 /* The I/O buffer queue head structure.
@@ -578,6 +609,61 @@ FAR struct iob_s *iob_alloc_with_size(uint16_t size, bool throttled)
 {
   return iob_timedalloc_with_size(size, throttled, UINT_MAX);
 }
+
+#if CONFIG_IOB_EXTRA_HEADS > 0
+/****************************************************************************
+ * Name: iob_alloc_with_data
+ *
+ * Description:
+ *   Allocate an I/O buffer from heap and attach the external payload
+ *
+ * Input Parameters:
+ *   data    - Make io_data point to a specific address, the caller is
+ *             responsible for the memory management. The caller should
+ *             ensure that the memory is not freed before the iob is freed.
+ *
+ *             +---------+  +-->+--------+
+ *             |   IOB   |  |   |  data  |
+ *             | io_data |--+   +--------+
+ *             +---------+
+ *
+ *   size    - The size of the data parameter
+ *   free_cb - Notify the caller when the iob is freed. The caller can
+ *             perform additional operations on the data before it is freed.
+ *             The free_cb is called when the iob is freed.
+ *
+ ****************************************************************************/
+
+FAR struct iob_s *iob_alloc_with_data(FAR void *data, uint16_t size,
+                                      iob_free_cb_t free_cb);
+
+/****************************************************************************
+ * Name: iob_init_with_data
+ *
+ * Description:
+ *   Initialize an I/O buffer and playload
+ *
+ * Input Parameters:
+ *   data    - Make io_data point to a specific address, the caller is
+ *             responsible for the memory management. The caller should
+ *             ensure that the memory is not freed before the iob is freed,
+ *             and caller need to reserve space for alignment.
+ *   size    - The size of the data parameter
+ *   free_cb - Notify the caller when the iob is freed. The caller can
+ *             perform additional operations on the data before it is freed.
+ *
+ *             +---------+
+ *             |   IOB   |
+ *             | io_data |--+
+ *             | buffer  |<-+
+ *             +---------+
+ *
+ ****************************************************************************/
+
+FAR struct iob_s *iob_init_with_data(FAR void *data, uint16_t size,
+                                     iob_free_cb_t free_cb);
+
+#endif
 
 /****************************************************************************
  * Name: iob_navail_with_size

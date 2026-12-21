@@ -138,6 +138,23 @@ FAR struct iob_s *iob_free(FAR struct iob_s *iob)
   iob->io_owner[0] = '\0';
 #endif
 
+#if CONFIG_IOB_EXTRA_HEADS > 0
+  if (iob->io_free != NULL)
+    {
+      if (iob->io_data == iob->io_data_)
+        {
+          iob->io_free(iob);
+        }
+      else
+        {
+          iob->io_free(iob->io_data);
+          mempool_release(g_iob_head_pool, iob);
+        }
+
+      return next;
+    }
+#endif
+
   /* Free the I/O buffer using mempool */
 
 #if CONFIG_IOB_NPOOLS > 1
