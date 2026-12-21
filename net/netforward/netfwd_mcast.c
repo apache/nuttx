@@ -467,6 +467,31 @@ bool netfwd_mcast_isowner(sa_family_t family, FAR const void *owner)
 }
 
 /****************************************************************************
+ * Name: netfwd_mcast_hasowner
+ *
+ * Description:
+ *   Check if the multicast routing of a family has an owner.
+ *
+ ****************************************************************************/
+
+bool netfwd_mcast_hasowner(sa_family_t family)
+{
+  FAR struct netfwd_mrt_s *mrt = netfwd_mrt(family);
+  bool ret;
+
+  if (mrt == NULL)
+    {
+      return false;
+    }
+
+  nxmutex_lock(&g_netfwd_mcast_lock);
+  ret = mrt->owner != NULL;
+  nxmutex_unlock(&g_netfwd_mcast_lock);
+
+  return ret;
+}
+
+/****************************************************************************
  * Name: netfwd_mcast_addvif
  *
  * Description:
