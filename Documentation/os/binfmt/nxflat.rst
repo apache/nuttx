@@ -401,8 +401,7 @@ to say something when it differs from the default::
 ``ARCHPICFLAGS`` uses ``?=``, and the two derived variables use deferred
 ``=``, so a board that includes this file may still override
 ``ARCHPICFLAGS`` afterwards or append to it, and ``CFLAGS`` is whatever the
-board finally set it to.  One board does differ: lm3s6965-ek conditionally
-appends ``-mno-pic-data-is-text-relative``.
+board finally set it to.
 
 Reserving r9 in the base firmware
 ---------------------------------

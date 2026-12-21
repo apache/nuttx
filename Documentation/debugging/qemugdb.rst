@@ -6,24 +6,24 @@ How to debug NuttX using QEMU and GDB
 =====================================
 
 This guide explains the steps needed to use QEMU and GDB to debug
-an ARM board (lm3s6965-ek), but it could be modified to work with other
+an ARM board (qemu-armv7a), but it could be modified to work with other
 board or architecture supported by QEMU.
 
-Start configuring and compiling the lm3s6965-ek board with qemu-flat profile.
+Start configuring and compiling the qemu-armv7a board with the nsh profile.
 
 Compiling
 =========
 
-#. Configure the lm3s6965-ek
+#. Configure the qemu-armv7a
 
-   There is a sample configuration to use lm3s6965-ek on QEMU.
+   There is a sample configuration to use qemu-armv7a on QEMU.
 
-   Just use ``lm3s6965-ek:qemu-flat`` board profile for this purpose.
+   Just use ``qemu-armv7a:nsh`` board profile for this purpose.
 
     .. code-block:: console
 
        $ cd nuttx
-       $ ./tools/configure.sh lm3s6965-ek:qemu-flat
+       $ ./tools/configure.sh qemu-armv7a:nsh
 
 #. Compile
 
@@ -38,12 +38,10 @@ Start QEMU
 
     .. code-block:: console
 
-       $ qemu-system-arm -M lm3s6965evb -device loader,file=nuttx -serial mon:stdio -nographic -s
-       Timer with period zero, disabling
-       ABCDF
-       telnetd [4:100]
-
-       NuttShell (NSH) NuttX-12.0.0
+       $ qemu-system-arm -cpu cortex-a7 -nographic \
+         -machine virt,virtualization=off,gic-version=2 \
+         -net none -chardev stdio,id=con,mux=on -serial chardev:con \
+         -mon chardev=con,mode=readline -kernel ./nuttx -s
        nsh>
 
 Start GDB to connect to QEMU
@@ -53,37 +51,35 @@ Start GDB to connect to QEMU
 
     .. code-block:: console
 
-      $ gdb-multiarch nuttx -ex "source tools/pynuttx/gdbinit.py" -ex "target remote 127.0.0.1:1234"
+      $ arm-none-eabi-gdb-py nuttx -ex "source tools/pynuttx/gdbinit.py" -ex "target remote 127.0.0.1:1234"
       Reading symbols from nuttx...
-      Registering NuttX GDB commands from ~/nuttx/nuttx/tools/gdb/nuttxgdb
+      Registering NuttX GDB commands from ~/nuttx/nuttx/tools/pynuttx/nxgdb
       set pagination off
       set python print-stack full
       "handle SIGUSR1 "nostop" "pass" "noprint"
-      Load macro: ~/nuttx/nuttx/b73e7dbb3d3bbd6ff2eb9be4e5f01d5e.json
-      readelf took 0.1 seconds
-      Parse macro took 0.1 seconds
-      Cache macro info to ~/nuttx/nuttx/b73e7dbb3d3bbd6ff2eb9be4e5f01d5e.json
+      ...
 
       if use thread command, please don't use 'continue', use 'c' instead !!!
       if use thread command, please don't use 'step', use 's' instead !!!
-      Build version:  "86868a9e194-dirty Nov 26 2024 00:14:53"
+      Build version:  "..."
 
-      Remote debugging using :1234
-      0x0000b78a in up_idle () at chip/common/tiva_idle.c:62
-      62      }
+      Remote debugging using 127.0.0.1:1234
+      0x00011234 in up_idle () at chip/qemu_idle.c:89
+      89      }
       (gdb)
+
+   The GDB needs Python support, as ``arm-none-eabi-gdb-py`` has.
 
 #. From (gdb) prompt you can run commands to inspect NuttX:
 
     .. code-block:: console
 
         (gdb) info threads
-        Id   Thread                Info                                                                             Frame
-        *0   Thread 0x2000168c     (Name: Idle_Task, State: Running, Priority: 0, Stack: 1008)                      0xa45a up_idle() at chip/common/tiva_idle.c:62
-        1    Thread 0x20005270     (Name: hpwork, State: Waiting,Semaphore, Priority: 224, Stack: 1984)             0xa68c up_switch_context() at common/arm_switchcontext.c:95
-        2    Thread 0x20005e30     (Name: nsh_main, State: Waiting,Semaphore, Priority: 100, Stack: 2008)           0xa68c up_switch_context() at common/arm_switchcontext.c:95
-        3    Thread 0x20006d48     (Name: NTP_daemon, State: Waiting,Signal, Priority: 100, Stack: 1960)            0xa68c up_switch_context() at common/arm_switchcontext.c:95
-        4    Thread 0x20008b60     (Name: telnetd, State: Waiting,Semaphore, Priority: 100, Stack: 2016)            0xa68c up_switch_context() at common/arm_switchcontext.c:95
-       (gdb)
+        Index Tid  Pid  Thread                Info                                                                             Frame
+        *0    0    0    Thread 0x400041d0     (Name: Idle_Task, State: Running, Priority: 0, Stack: 4064)  0x11234 up_idle() at chip/qemu_idle.c:89
+         1    1    0    Thread 0x400096a8     (Name: hpwork, State: Waiting,Semaphore, Priority: 192, Stack: 4016) 0x21ffc nxsem_wait_slow() at semaphore/sem_wait.c:342
+         3    3    3    Thread 0x4000bb30     (Name: init_main, State: Waiting,Semaphore, Priority: 100, Stack: 4040) 0x21ffc nxsem_wait_slow() at semaphore/sem_wait.c:342
+         4    4    4    Thread 0x4000aa58     (Name: sh, State: Waiting,Semaphore, Priority: 100, Stack: 4048) 0x21ffc nxsem_wait_slow() at semaphore/sem_wait.c:342
+        (gdb)
 
 As you can see QEMU and GDB are powerful tools to debug NuttX without using external board or expensive debugging hardware.

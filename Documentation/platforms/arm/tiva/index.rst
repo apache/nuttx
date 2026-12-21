@@ -36,11 +36,8 @@ package.
 TI/Stellaris LM3S6965
 ---------------------
 
-This port uses the Stellaris LM3S6965 Ethernet
-Evaluation Kit with a GNU arm-nuttx-elf toolchain\* under either Linux
-or Cygwin.
-
-**Development Environments:** See the Eagle-100 LM3S6918 above.
+Chip support only.  The Stellaris LM3S6965 Ethernet Evaluation Kit
+board was removed.
 
 TI/Stellaris LM3S8962
 ---------------------

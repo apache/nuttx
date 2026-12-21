@@ -563,7 +563,6 @@ Documentation/platforms/arm/tiva/boards/ekk-lm3s9b96/README.txt raiden00@railab.
 Documentation/platforms/arm/tiva/boards/launchxl-cc1310/README.txt raiden00@railab.me
 Documentation/platforms/arm/tiva/boards/launchxl-cc1312r1/README.txt raiden00@railab.me
 Documentation/platforms/arm/tiva/boards/lm3s6432-s2e/README.txt raiden00@railab.me
-Documentation/platforms/arm/tiva/boards/lm3s6965-ek/README.txt raiden00@railab.me
 Documentation/platforms/arm/tiva/boards/lm3s8962-ek/README.txt raiden00@railab.me
 Documentation/platforms/arm/tiva/boards/lm4f120-launchpad/README.txt raiden00@railab.me
 Documentation/platforms/arm/tiva/boards/tm4c123g-launchpad/README.txt raiden00@railab.me devel@sumpfralle.de emmanuelferdman@gmail.com
@@ -11462,34 +11461,6 @@ boards/arm/tiva/lm3s6432-s2e/src/lm_boot.c alin.jerpelea@sony.com xiaoxiang@xiao
 boards/arm/tiva/lm3s6432-s2e/src/lm_ethernet.c alin.jerpelea@sony.com yamamoto@midokura.com xiaoxiang@xiaomi.com gustavo.nihei@espressif.com
 boards/arm/tiva/lm3s6432-s2e/src/lm_leds.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
 boards/arm/tiva/lm3s6432-s2e/src/lm_ssi.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/Kconfig alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/configs/discover/defconfig alin.jerpelea@sony.com masayuki.ishikawa@gmail.com xiaoxiang@xiaomi.com abdelatif.guettouche@espressif.com wangjianyu3@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/configs/nsh/defconfig alin.jerpelea@sony.com xiaoxiang@xiaomi.com anchao@xiaomi.com wangjianyu3@xiaomi.com liguiding1@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/configs/nx/defconfig alin.jerpelea@sony.com xiaoxiang@xiaomi.com anchao@xiaomi.com liguiding1@xiaomi.com dongjiuzhu1@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/configs/qemu-flat/defconfig yamamoto@midokura.com xiaoxiang@xiaomi.com acassis@gmail.com masayuki.ishikawa@gmail.com liguiding1@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/configs/qemu-kostest/defconfig masayuki.ishikawa@gmail.com acassis@gmail.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/configs/qemu-nxflat/defconfig alexanderlunev@mail.ru xiaoxiang@xiaomi.com anchao@xiaomi.com liguiding1@xiaomi.com 41312067+SPRESENSE@users.noreply.github.com
-boards/arm/tiva/lm3s6965-ek/configs/qemu-protected/defconfig yamamoto@midokura.com xiaoxiang@xiaomi.com masayuki.ishikawa@gmail.com acassis@gmail.com anchao.archer@bytedance.com
-boards/arm/tiva/lm3s6965-ek/configs/tcpecho/defconfig alin.jerpelea@sony.com xiaoxiang@xiaomi.com dongjiuzhu1@xiaomi.com f.panag@amco.gr liguiding1@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/include/board.h alin.jerpelea@sony.com masayuki.ishikawa@gmail.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/kernel/Makefile yamamoto@midokura.com xiaoxiang@xiaomi.com liguiding1@xiaomi.com alexvasiljev@gmail.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/kernel/lm_userspace.c yamamoto@midokura.com xiaoxiang@xiaomi.com liguiding1@xiaomi.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/scripts/kernel-space.ld yamamoto@midokura.com cuiziwei@xiaomi.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/scripts/ld.script alin.jerpelea@sony.com acassis@gmail.com cuiziwei@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/scripts/ld.sct anchao@xiaomi.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/scripts/memory.ld yamamoto@midokura.com yfliu2008@qq.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/scripts/user-space.ld yamamoto@midokura.com cuiziwei@xiaomi.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/src/Makefile alin.jerpelea@sony.com xiaoxiang@xiaomi.com yamamoto@midokura.com
-boards/arm/tiva/lm3s6965-ek/src/lm3s6965-ek.h alin.jerpelea@sony.com yamamoto@midokura.com petro.karashchenko@gmail.com
-boards/arm/tiva/lm3s6965-ek/src/lm_appinit.c alin.jerpelea@sony.com yamamoto@midokura.com miguel@midokura.com 59230071+hartmannathan@users.noreply.github.com hartman.nathan@gmail.com
-boards/arm/tiva/lm3s6965-ek/src/lm_boot.c alin.jerpelea@sony.com yamamoto@midokura.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/src/lm_bringup.c yamamoto@midokura.com xiaoxiang@xiaomi.com alin.jerpelea@sony.com
-boards/arm/tiva/lm3s6965-ek/src/lm_ethernet.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/src/lm_leds.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/src/lm_oled.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com yamamoto@midokura.com
-boards/arm/tiva/lm3s6965-ek/src/lm_ssi.c alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/tools/lm3s6965-ek.cfg alin.jerpelea@sony.com xiaoxiang@xiaomi.com
-boards/arm/tiva/lm3s6965-ek/tools/oocd.sh alin.jerpelea@sony.com emmanuelferdman@gmail.com manuelstuehn@freenet.de xiaoxiang@xiaomi.com
 boards/arm/tiva/lm3s8962-ek/Kconfig alin.jerpelea@sony.com
 boards/arm/tiva/lm3s8962-ek/configs/nsh/defconfig alin.jerpelea@sony.com xiaoxiang@xiaomi.com wangjianyu3@xiaomi.com anchao@xiaomi.com liguiding1@xiaomi.com
 boards/arm/tiva/lm3s8962-ek/configs/nx/defconfig alin.jerpelea@sony.com xiaoxiang@xiaomi.com anchao@xiaomi.com liguiding1@xiaomi.com dongjiuzhu1@xiaomi.com
