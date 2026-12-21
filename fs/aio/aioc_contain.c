@@ -31,6 +31,7 @@
 #include <errno.h>
 
 #include <nuttx/sched.h>
+#include <nuttx/signal.h>
 #include <nuttx/fs/fs.h>
 
 #include "aio/aio.h"
@@ -45,10 +46,12 @@
  * Name: aio_contain
  *
  * Description:
- *   Create and initialize a container for the provided AIO control block
+ *   Create and initialize a container for the provided AIO control block.
+ *   Copy the request from the user AIO control block into the container.
  *
  * Input Parameters:
  *   aiocbp - The AIO control block pointer
+ *   lio    - The lio_listio() notification of the request, or NULL
  *
  * Returned Value:
  *   A reference to the new AIO control block container.   This function
@@ -58,15 +61,26 @@
  *
  ****************************************************************************/
 
-FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp)
+FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp,
+                                        FAR struct aio_lio_s *lio)
 {
   FAR struct aio_container_s *aioc;
   FAR struct file *filep;
+  struct sigevent event;
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
   struct sched_param param;
 #endif
   int ret;
+
+  /* Check the copy of the sigevent that the worker will use */
+
+  event = aiocbp->aio_sigevent;
+  ret = nxsig_event_valid(&event);
+  if (ret < 0)
+    {
+      goto errout;
+    }
 
   /* Get the file structure corresponding to the file descriptor. */
 
@@ -88,16 +102,29 @@ FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp)
       goto err_putfilep;
     }
 
-  /* Initialize the container */
+  /* Initialize the container.  The worker uses only these copies: the
+   * task can change its aiocb while the request is in progress.
+   */
 
   memset(aioc, 0, sizeof(struct aio_container_s));
-  aioc->aioc_aiocbp = aiocbp;
-  aioc->aioc_filep  = filep;
-  aioc->aioc_pid    = nxsched_getpid();
+  aioc->aioc_aiocbp   = aiocbp;
+  aioc->aioc_filep    = filep;
+  aioc->aioc_sigevent = event;
+  aioc->aioc_buf      = aiocbp->aio_buf;
+  aioc->aioc_offset   = aiocbp->aio_offset;
+  aioc->aioc_nbytes   = aiocbp->aio_nbytes;
+  aioc->aioc_fildes   = aiocbp->aio_fildes;
+  aioc->aioc_pid      = nxsched_getpid();
+
+#ifdef CONFIG_ARCH_ADDRENV
+  /* The worker does the I/O in the address environment of the task */
+
+  aioc->aioc_addrenv  = nxsched_self()->addrenv_own;
+#endif
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
   DEBUGVERIFY(nxsched_get_param(aioc->aioc_pid, &param));
-  aioc->aioc_prio   = param.sched_priority;
+  aioc->aioc_prio     = param.sched_priority;
 #endif
 
   /* Add the container to the pending transfer list. */
@@ -107,6 +134,12 @@ FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp)
     {
       aioc_free(aioc);
       goto err_putfilep;
+    }
+
+  if (lio != NULL)
+    {
+      lio->lio_refs++;
+      aioc->aioc_lio = lio;
     }
 
   list_add_tail(&g_aio_pending, &aioc->aioc_link);
@@ -145,6 +178,7 @@ errout:
 FAR struct aiocb *aioc_decant(FAR struct aio_container_s *aioc)
 {
   FAR struct aiocb *aiocbp = NULL;
+  FAR struct aio_lio_s *lio = NULL;
   int ret;
 
   DEBUGASSERT(aioc);
@@ -168,11 +202,19 @@ FAR struct aiocb *aioc_decant(FAR struct aio_container_s *aioc)
            */
 
           aiocbp = aioc->aioc_aiocbp;
+          lio    = aioc->aioc_lio;
           file_put(aioc->aioc_filep);
           aioc_free(aioc);
         }
 
       aio_unlock();
+    }
+
+  /* The request was not queued: it does not count for lio_listio() */
+
+  if (lio != NULL)
+    {
+      aio_lio_put(lio, false);
     }
 
   return aiocbp;

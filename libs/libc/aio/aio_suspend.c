@@ -32,6 +32,8 @@
 #include <assert.h>
 #include <errno.h>
 
+#include <nuttx/clock.h>
+
 #ifdef CONFIG_FS_AIO
 
 /****************************************************************************

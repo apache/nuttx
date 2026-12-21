@@ -34,6 +34,7 @@
 #include <aio.h>
 
 #include <nuttx/list.h>
+#include <nuttx/signal.h>
 #include <nuttx/wqueue.h>
 
 #ifdef CONFIG_FS_AIO
@@ -50,26 +51,65 @@
 #  define CONFIG_FS_NAIOC 8
 #endif
 
+/* True if the sigevent asks for a SIGEV_THREAD notification.  The work
+ * queue then uses the sigwork of the request until it runs the function.
+ */
+
+#ifdef CONFIG_SIG_EVTHREAD
+#  define AIO_THREAD_NOTIFY(e) \
+     (((e)->sigev_notify & (SIGEV_SIGNAL | SIGEV_THREAD)) == SIGEV_THREAD)
+#endif
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
 
-/* This structure contains one AIO control block and appends information
- * needed by the logic running on the worker thread.  These structures are
- * pre-allocated, the number pre-allocated controlled by CONFIG_FS_NAIOC.
+/* A lio_listio() call with LIO_NOWAIT and a sigevent: the notification
+ * when all of its requests are complete.  lio_listio() and each request
+ * in progress hold a reference.
+ */
+
+struct aio_lio_s
+{
+  struct sigevent lio_sigevent;    /* Copy of the sigevent of the caller */
+  struct sigwork_s lio_sigwork;    /* Work for a SIGEV_THREAD notification */
+#ifdef CONFIG_SIG_EVTHREAD
+  struct work_s lio_free;          /* Frees the object after the notification */
+#endif
+  pid_t lio_pid;                   /* ID of the task to notify */
+  int lio_refs;                    /* References, under aio_lock() */
+};
+
+/* This structure contains the kernel data of one AIO request.  The I/O and
+ * the notification use only the copies made when the request was queued.
+ * The user AIO control block receives only the result.  These structures
+ * are pre-allocated, the number pre-allocated controlled by CONFIG_FS_NAIOC.
  */
 
 struct file;
+struct addrenv_s;
 struct aio_container_s
 {
   struct list_node aioc_link;      /* Supports a doubly linked list */
-  FAR struct aiocb *aioc_aiocbp;   /* The contained AIO control block */
+  FAR struct aiocb *aioc_aiocbp;   /* The user AIO control block */
   FAR struct file *aioc_filep;     /* File structure to use with the I/O */
+  FAR struct aio_lio_s *aioc_lio;  /* lio_listio() notification or NULL */
+#ifdef CONFIG_ARCH_ADDRENV
+  FAR struct addrenv_s *aioc_addrenv; /* Address environment of the task */
+#endif
+  CODE ssize_t (*aioc_op)(FAR struct aio_container_s *aioc);
   struct work_s aioc_work;         /* Used to defer I/O to the work thread */
+  struct sigevent aioc_sigevent;   /* Copy of aio_sigevent */
+  struct sigwork_s aioc_sigwork;   /* Work for a SIGEV_THREAD notification */
+  FAR volatile void *aioc_buf;     /* Copy of aio_buf */
+  off_t aioc_offset;               /* Copy of aio_offset */
+  size_t aioc_nbytes;              /* Copy of aio_nbytes */
+  int aioc_fildes;                 /* Copy of aio_fildes */
   pid_t aioc_pid;                  /* ID of the waiting task.  Set to
                                     * INVALID_PROCESS_ID once aio_cleanup()
                                     * has taken ownership of the container;
-                                    * aioc_decant() then leaves it alone.
+                                    * aio_signal() and aioc_decant() then
+                                    * leave it alone.
                                     */
 #ifdef CONFIG_PRIORITY_INHERITANCE
   uint8_t aioc_prio;               /* Priority of the waiting task */
@@ -172,10 +212,12 @@ void aioc_free(FAR struct aio_container_s *aioc);
  * Name: aio_contain
  *
  * Description:
- *   Create and initialize a container for the provided AIO control block
+ *   Create and initialize a container for the provided AIO control block.
+ *   Copy the request from the user AIO control block into the container.
  *
  * Input Parameters:
  *   aiocbp - The AIO control block pointer
+ *   lio    - The lio_listio() notification of the request, or NULL
  *
  * Returned Value:
  *   A reference to the new AIO control block container.   This function
@@ -185,7 +227,8 @@ void aioc_free(FAR struct aio_container_s *aioc);
  *
  ****************************************************************************/
 
-FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp);
+FAR struct aio_container_s *aio_contain(FAR struct aiocb *aiocbp,
+                                        FAR struct aio_lio_s *lio);
 
 /****************************************************************************
  * Name: aioc_decant
@@ -211,8 +254,9 @@ FAR struct aiocb *aioc_decant(FAR struct aio_container_s *aioc);
  *   Schedule the asynchronous I/O on the low priority work queue
  *
  * Input Parameters:
- *   arg - Worker argument.  In this case, a pointer to an instance of
- *     struct aiocb cast to void *.
+ *   aioc - The AIO container of the request
+ *   op   - The operation to do on the worker thread.  It returns the
+ *          result of the I/O.
  *
  * Returned Value:
  *   Zero (OK) on success.  Otherwise, -1 is returned and the errno is set
@@ -220,32 +264,50 @@ FAR struct aiocb *aioc_decant(FAR struct aio_container_s *aioc);
  *
  ****************************************************************************/
 
-int aio_queue(FAR struct aio_container_s *aioc, worker_t worker);
+int aio_queue(FAR struct aio_container_s *aioc,
+              CODE ssize_t (*op)(FAR struct aio_container_s *aioc));
 
 /****************************************************************************
  * Name: aio_signal
  *
  * Description:
- *   Publish the final result of an I/O and signal the client that it has
- *   completed.  aiocbp must not be dereferenced by the caller after this
- *   call.
+ *   Publish the final result of an I/O, signal the client that it has
+ *   completed and release the container.  The caller must be in the
+ *   address environment of the client.  The container must not be used
+ *   by the caller after this call.
  *
  * Input Parameters:
- *   pid    - ID of the task to signal
- *   aiocbp - Pointer to the asynchronous I/O state structure that includes
- *            information about how to signal the client
- *   result - The final result of the I/O, stored into aiocbp->aio_result
+ *   aioc   - The AIO container of the request
+ *   result - The final result of the I/O, stored into aio_result
  *
  * Returned Value:
- *   Zero (OK) if the client was successfully signalled.  Otherwise, a
- *   negated errno value is returned.
+ *   None
  *
  ****************************************************************************/
 
-int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result);
+void aio_signal(FAR struct aio_container_s *aioc, ssize_t result);
 
-int aio_read_internal(FAR struct aiocb *aiocbp);
-int aio_write_internal(FAR struct aiocb *aiocbp);
+/****************************************************************************
+ * Name: aio_lio_put
+ *
+ * Description:
+ *   Give back a reference to a lio_listio() notification.  The last
+ *   reference sends the notification if 'notify' is true, and frees the
+ *   object.
+ *
+ * Input Parameters:
+ *   lio    - The lio_listio() notification
+ *   notify - Send the notification with the last reference
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void aio_lio_put(FAR struct aio_lio_s *lio, bool notify);
+
+int aio_read_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio);
+int aio_write_internal(FAR struct aiocb *aiocbp, FAR struct aio_lio_s *lio);
 
 #if defined(__cplusplus)
 }

@@ -35,89 +35,169 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/arch.h>
+#include <nuttx/kmalloc.h>
+#include <nuttx/sched.h>
 #include <nuttx/signal.h>
+#include <nuttx/fs/fs.h>
 
 #include "aio/aio.h"
 
 #ifdef CONFIG_FS_AIO
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: aio_notify
+ *
+ * Description:
+ *   Send one notification.
+ *
+ * Input Parameters:
+ *   pid   - ID of the task to notify
+ *   event - How to notify the task
+ *   work  - The work for a SIGEV_THREAD notification
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void aio_notify(pid_t pid, FAR struct sigevent *event,
+                       FAR struct sigwork_s *work)
+{
+  int ret;
+
+  ret = nxsig_notification(pid, event, SI_ASYNCIO, work);
+  if (ret < 0)
+    {
+      ferr("ERROR: nxsig_notification failed: %d\n", ret);
+    }
+}
+
+#ifdef CONFIG_SIG_EVTHREAD
+/****************************************************************************
+ * Name: aioc_free_worker and aio_lio_free_worker
+ *
+ * Description:
+ *   Free an object after its SIGEV_THREAD notification.  The work queue
+ *   takes the work in the order it was queued, so the notification has
+ *   left the queue.  nxsig_cancel_notification() waits if it still runs.
+ *
+ ****************************************************************************/
+
+static void aioc_free_worker(FAR void *arg)
+{
+  FAR struct aio_container_s *aioc = arg;
+
+  nxsig_cancel_notification(&aioc->aioc_sigwork);
+  aioc_free(aioc);
+}
+
+static void aio_lio_free_worker(FAR void *arg)
+{
+  FAR struct aio_lio_s *lio = arg;
+
+  nxsig_cancel_notification(&lio->lio_sigwork);
+  kmm_free(lio);
+}
+#endif
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: aio_lio_put
+ *
+ * Description:
+ *   Give back a reference to a lio_listio() notification.  The last
+ *   reference sends the notification if 'notify' is true, and frees the
+ *   object.
+ *
+ * Input Parameters:
+ *   lio    - The lio_listio() notification
+ *   notify - Send the notification with the last reference
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void aio_lio_put(FAR struct aio_lio_s *lio, bool notify)
+{
+  bool last;
+
+  aio_lock();
+  last = --lio->lio_refs == 0;
+  aio_unlock();
+
+  if (last)
+    {
+      if (notify)
+        {
+          aio_notify(lio->lio_pid, &lio->lio_sigevent, &lio->lio_sigwork);
+        }
+
+#ifdef CONFIG_SIG_EVTHREAD
+      /* Keep the sigwork until the work queue has taken it */
+
+      if (notify && AIO_THREAD_NOTIFY(&lio->lio_sigevent) &&
+          work_queue(SIG_EVTHREAD_WORK, &lio->lio_free,
+                     aio_lio_free_worker, lio, 0) >= 0)
+        {
+          return;
+        }
+#endif
+
+      kmm_free(lio);
+    }
+}
 
 /****************************************************************************
  * Name: aio_signal
  *
  * Description:
- *   Publish the final result of an I/O and signal the client that it has
- *   completed.
+ *   Publish the final result of an I/O, signal the client that it has
+ *   completed and release the container.  The caller must be in the
+ *   address environment of the client.  The container must not be used
+ *   by the caller after this call.
  *
  * Input Parameters:
- *   pid    - ID of the task to signal
- *   aiocbp - Pointer to the asynchronous I/O state structure that includes
- *            information about how to signal the client
- *   result - The final result of the I/O, stored into aiocbp->aio_result
+ *   aioc   - The AIO container of the request
+ *   result - The final result of the I/O, stored into aio_result
  *
  * Returned Value:
- *   Zero (OK) if the client was successfully signalled.  Otherwise, a
- *   negated errno value is returned.
+ *   None
  *
  * Assumptions:
- *   The aiocbp is owned by the submitter.  The submitter may decide that
+ *   The aiocb is owned by the submitter.  The submitter may decide that
  *   the I/O has completed just by polling aio_result (aio_error(),
  *   aio_suspend(), lio_listio() all do), and may then call aio_return()
  *   and free or reuse the aiocb without waiting for any notification.  So
  *   once aio_result leaves -EINPROGRESS this function must not dereference
- *   aiocbp again.  Callers must not store aio_result themselves; they pass
- *   the result here instead.
+ *   the aiocb again.  The notifications use the copies in the container.
  *
  ****************************************************************************/
 
-int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
+void aio_signal(FAR struct aio_container_s *aioc, ssize_t result)
 {
-  FAR struct sigwork_s *lio_work;
-  FAR struct sigwork_s *work;
-  struct sigevent lio_event;
-  struct sigevent event;
+  FAR struct aiocb *aiocbp = aioc->aioc_aiocbp;
+  FAR struct aio_lio_s *lio;
   union sigval value;
-  int status;
+  pid_t pid;
   int ret;
-  bool last = false; /* This completion emptied the lio_listio batch */
 
-  DEBUGASSERT(aiocbp);
-
-  ret = OK; /* Assume success */
-
-  /* Finish every access to *aiocbp before the result is published.
-   *
-   * Unlink from the lio_listio batch first.  list_delete() also updates
-   * the neighboring batch entries, which are other aiocbs of the same
-   * batch: because an entry leaves the list before its result is
-   * published, every entry still on the list is still in progress and
-   * thus still valid.  Even the in-list check needs the lock: completing a
-   * neighboring batch entry updates lio_link.prev under it.
+  /* Take the lio_listio() reference of the request.  aio_cleanup() gives
+   * it back if it is still in the container.
    */
 
   aio_lock();
-  if (list_in_list(&aiocbp->lio_link))
-    {
-      last = list_is_empty(&aiocbp->lio_link);
-      list_delete(&aiocbp->lio_link);
-    }
-
+  pid = aioc->aioc_pid;
+  lio = aioc->aioc_lio;
+  aioc->aioc_lio = NULL;
   aio_unlock();
-
-  /* Copy what the notifications need.  nxsig_notification() reads the
-   * sigevent only during the call, so local copies are enough.  The
-   * sigwork addresses and the SIGPOLL value are computed here as plain
-   * pointer values and are not dereferenced for SIGEV_NONE/SIGEV_SIGNAL.
-   */
-
-  event           = aiocbp->aio_sigevent;
-  work            = &aiocbp->aio_sigwork;
-  lio_event       = aiocbp->lio_sigevent;
-  lio_work        = &aiocbp->lio_sigwork;
-  value.sival_ptr = aiocbp;
 
   /* Publish the result.  The barrier keeps the accesses above from being
    * reordered after this store.  The result must be visible before any
@@ -130,58 +210,58 @@ int aio_signal(pid_t pid, FAR struct aiocb *aiocbp, ssize_t result)
   SMP_MB();
   aiocbp->aio_result = result;
 
-  /* Signal the client */
-
-  status = nxsig_notification(pid, &event, SI_ASYNCIO, work);
-  if (status < 0)
-    {
-      ferr("ERROR: nxsig_notification failed: %d\n", status);
-      if (ret >= OK)
-        {
-          ret = status;
-        }
-    }
-
-  /* Send the poll signal in any event in case the caller is waiting
-   * on sig_suspend();
+  /* Signal the client, unless aio_cleanup() owns the container: the task
+   * exits.
    */
 
-  status = nxsig_queue(pid, SIGPOLL, value);
-  if (status < 0)
+  if (pid != INVALID_PROCESS_ID)
     {
-      ferr("ERROR: nxsig_queue #2 failed: %d\n", status);
-      if (ret >= OK)
+      aio_notify(pid, &aioc->aioc_sigevent, &aioc->aioc_sigwork);
+
+      /* Send the poll signal in any event in case the caller is waiting
+       * on sig_suspend();
+       */
+
+      value.sival_ptr = aiocbp;
+      ret = nxsig_queue(pid, SIGPOLL, value);
+      if (ret < 0)
         {
-          ret = status;
+          ferr("ERROR: nxsig_queue #2 failed: %d\n", ret);
         }
     }
 
-  /* This I/O was queued by lio_listio and emptied the batch: signal the
-   * client that all I/O of the batch has completed.
+  /* This I/O was queued by lio_listio: signal the client when all I/O of
+   * the list has completed.
    */
 
-  if (last)
+  if (lio != NULL)
     {
-      status = nxsig_notification(pid, &lio_event, SI_ASYNCIO, lio_work);
-      if (status < 0)
+      aio_lio_put(lio, pid != INVALID_PROCESS_ID);
+    }
+
+  /* Release the container.  A container that aio_cleanup() owns is not in
+   * the pending list: aio_cleanup() releases it.
+   */
+
+  aio_lock();
+  if (aioc->aioc_pid != INVALID_PROCESS_ID)
+    {
+      list_delete(&aioc->aioc_link);
+      file_put(aioc->aioc_filep);
+
+#ifdef CONFIG_SIG_EVTHREAD
+      /* Keep the sigwork until the work queue has taken it */
+
+      if (!AIO_THREAD_NOTIFY(&aioc->aioc_sigevent) ||
+          work_queue(SIG_EVTHREAD_WORK, &aioc->aioc_work,
+                     aioc_free_worker, aioc, 0) < 0)
+#endif
         {
-          ferr("ERROR: nxsig_notification failed: %d\n", status);
-          if (ret >= OK)
-            {
-              ret = status;
-            }
+          aioc_free(aioc);
         }
     }
 
-  /* Make sure that errno is set correctly on return */
-
-  if (ret < 0)
-    {
-      set_errno(-ret);
-      return ERROR;
-    }
-
-  return OK;
+  aio_unlock();
 }
 
 #endif /* CONFIG_FS_AIO */
