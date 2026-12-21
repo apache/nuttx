@@ -123,8 +123,12 @@ static bool timer_notifier(FAR uint32_t *next_interval_us, FAR void *arg)
 {
   FAR struct timer_upperhalf_s *upper = (FAR struct timer_upperhalf_s *)arg;
   FAR struct timer_notify_s *notify = &upper->notify;
+  irqstate_t flags;
+  bool periodic;
 
   DEBUGASSERT(upper != NULL);
+
+  flags = spin_lock_irqsave_nopreempt(&upper->spinlock);
 
   /* Signal the waiter.. if there is one */
 
@@ -139,7 +143,10 @@ static bool timer_notifier(FAR uint32_t *next_interval_us, FAR void *arg)
                          &upper->work);
     }
 
-  return notify->periodic;
+  periodic = notify->periodic;
+  spin_unlock_irqrestore_nopreempt(&upper->spinlock, flags);
+
+  return periodic;
 }
 #endif
 
@@ -162,7 +169,11 @@ static int timer_open(FAR struct file *filep)
 
   /* Get exclusive access to the device structures */
 
-  nxmutex_lock(&upper->lock);
+  ret = nxmutex_lock(&upper->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   /* Increment the count of references to the device.  If this the first
    * time that the driver has been opened for this device, then initialize
@@ -200,12 +211,17 @@ static int timer_close(FAR struct file *filep)
 {
   FAR struct inode *inode = filep->f_inode;
   FAR struct timer_upperhalf_s *upper = inode->i_private;
+  int ret;
 
   tmrinfo("crefs: %d\n", upper->crefs);
 
   /* Get exclusive access to the device structures */
 
-  nxmutex_lock(&upper->lock);
+  ret = nxmutex_lock(&upper->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   upper->crefs--;
   nxmutex_unlock(&upper->lock);
@@ -266,7 +282,11 @@ static int timer_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
   /* Get exclusive access to the device structures */
 
-  nxmutex_lock(&upper->lock);
+  ret = nxmutex_lock(&upper->lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   /* Handle built-in ioctl commands */
 
@@ -385,7 +405,10 @@ static int timer_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
           if (notify != NULL)
             {
+              irqstate_t flags = spin_lock_irqsave(&upper->spinlock);
+
               memcpy(&upper->notify, notify, sizeof(*notify));
+              spin_unlock_irqrestore(&upper->spinlock, flags);
               ret = timer_setcallback((FAR void *)upper, timer_notifier,
                                       (FAR void *)upper);
             }
@@ -404,9 +427,18 @@ static int timer_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case TCIOC_MAXTIMEOUT:
         {
-          /*  Get the maximum supported timeout value */
+          FAR uint32_t *maxtimeout = (FAR uint32_t *)((uintptr_t)arg);
 
-          ret = TIMER_MAXTIMEOUT(lower, (FAR uint32_t *)arg);
+          /* Get the maximum supported timeout value */
+
+          if (maxtimeout != NULL)
+            {
+              ret = TIMER_MAXTIMEOUT(lower, maxtimeout);
+            }
+          else
+            {
+              ret = -EINVAL;
+            }
         }
         break;
 
@@ -417,9 +449,18 @@ static int timer_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case TCIOC_TICK_MAXTIMEOUT:
         {
-          /*  Get the maximum supported timeout value */
+          FAR uint32_t *maxtimeout = (FAR uint32_t *)((uintptr_t)arg);
 
-          ret = TIMER_TICK_MAXTIMEOUT(lower, (FAR uint32_t *)arg);
+          /* Get the maximum supported timeout value */
+
+          if (maxtimeout != NULL)
+            {
+              ret = TIMER_TICK_MAXTIMEOUT(lower, maxtimeout);
+            }
+          else
+            {
+              ret = -EINVAL;
+            }
         }
         break;
 
@@ -471,7 +512,7 @@ static int timer_poll(FAR struct file *filep,
 
       upper->fds = fds;
     }
-  else
+  else if (upper->fds == fds)
     {
       upper->fds = NULL;
     }
