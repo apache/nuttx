@@ -732,6 +732,26 @@ uint64_t tcb_timer_start_ticks(FAR struct tcb_s *tcb, clock_t delay,
 }
 
 /****************************************************************************
+ * Name: tcb_timer_start_clock
+ *
+ * Description:
+ *   Start the wait timer of a wait on CLOCK_REALTIME with the software slew
+ *   of adjtime(): ts is an absolute time of CLOCK_REALTIME
+ *   (WDOG_CLOCK_REALTIME) or a relative time of the slewed time
+ *   (WDOG_CLOCK_SLEWED).  When the timer expires, it checks the clock again
+ *   and starts again for the rest if the clock did not reach the time (a set
+ *   of the clock back, or a slower slew); else it calls func.  Returns the
+ *   absolute expiration time in nanoseconds.
+ *
+ ****************************************************************************/
+
+#ifdef CLOCK_ADJTIME_SOFT
+uint64_t tcb_timer_start_clock(FAR struct tcb_s *tcb, uint8_t wclock,
+                               FAR const struct timespec *ts,
+                               hrtimer_entry_t func);
+#endif
+
+/****************************************************************************
  * Name: tcb_timer_start_abstime
  *
  * Description:
@@ -746,11 +766,47 @@ uint64_t tcb_timer_start_abstime(FAR struct tcb_s *tcb, clockid_t clockid,
                                  FAR const struct timespec *abstime,
                                  hrtimer_entry_t func)
 {
-  uint64_t expected = clock_realtime2nsec(clockid, abstime);
+  uint64_t expected;
+
+#ifdef CLOCK_ADJTIME_SOFT
+  if (clockid == CLOCK_REALTIME)
+    {
+      return tcb_timer_start_clock(tcb, WDOG_CLOCK_REALTIME, abstime, func);
+    }
+#endif
+
+  expected = clock_realtime2nsec(clockid, abstime);
 
   hrtimer_start(&tcb->waittimer, func, expected, HRTIMER_MODE_ABS);
   return expected;
 }
+
+/****************************************************************************
+ * Name: tcb_timer_start_reltime
+ *
+ * Description:
+ *   Start the wait timer with a relative time (timespec) on the clock
+ *   clockid.  Returns the absolute expiration time in nanoseconds.
+ *
+ ****************************************************************************/
+
+#ifdef CLOCK_ADJTIME_SOFT
+static inline_function
+uint64_t tcb_timer_start_reltime(FAR struct tcb_s *tcb, clockid_t clockid,
+                                 FAR const struct timespec *reltime,
+                                 hrtimer_entry_t func)
+{
+  if (clockid == CLOCK_REALTIME)
+    {
+      return tcb_timer_start_clock(tcb, WDOG_CLOCK_SLEWED, reltime, func);
+    }
+
+  return tcb_timer_start(tcb, clock_time2nsec(reltime), func);
+}
+#else
+#  define tcb_timer_start_reltime(tcb, clockid, reltime, func) \
+     tcb_timer_start(tcb, clock_time2nsec(reltime), func)
+#endif
 
 /****************************************************************************
  * Name: tcb_timer_cancel

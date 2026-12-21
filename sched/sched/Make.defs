@@ -104,6 +104,10 @@ ifeq ($(CONFIG_SCHED_DUMP_ON_EXIT),y)
 CSRCS += sched_dumponexit.c
 endif
 
+ifeq ($(CONFIG_CLOCK_ADJTIME),y)
+CSRCS += sched_waittimer.c
+endif
+
 ifneq ($(CONFIG_UP),y)
 CSRCS += sched_cpucall.c
 endif
