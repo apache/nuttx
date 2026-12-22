@@ -31,6 +31,8 @@ list(
   lib_rawoutstream.c
   lib_rawsistream.c
   lib_rawsostream.c
+  lib_wrapsistream.c
+  lib_wrapsostream.c
   lib_zeroinstream.c
   lib_nullinstream.c
   lib_nulloutstream.c
