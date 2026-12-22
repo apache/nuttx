@@ -5,6 +5,7 @@
 # You can then do "make savedefconfig" to generate a new defconfig file that includes your
 # modifications.
 #
+# CONFIG_DEV_ZERO_MMAP is not set
 # CONFIG_FS_CWD_TRACKING is not set
 # CONFIG_LIBC_INLINE_QUEUE is not set
 # CONFIG_MM_INLINE_ADDFREECHUNK is not set
