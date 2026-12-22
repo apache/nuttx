@@ -185,6 +185,9 @@ static int  rpmsgfs_server_ept_cb(FAR struct rpmsg_endpoint *ept,
                                   FAR void *priv);
 #if CONFIG_FS_LOCK_BUCKET_SIZE > 0
 static void rpmsgfs_lock_done(FAR void *arg, int result);
+static int  rpmsgfs_cancel_handler(FAR struct rpmsg_endpoint *ept,
+                                   FAR void *data, size_t len,
+                                   uint32_t src, FAR void *priv);
 #endif
 
 /****************************************************************************
@@ -222,6 +225,9 @@ static const rpmsg_ept_cb g_rpmsgfs_handler[] =
   [RPMSGFS_LSTAT]     = rpmsgfs_lstat_handler,
 #endif
   [RPMSGFS_WATCH]     = rpmsgfs_watch_handler,
+#if CONFIG_FS_LOCK_BUCKET_SIZE > 0
+  [RPMSGFS_CANCEL]    = rpmsgfs_cancel_handler,
+#endif
 };
 
 /****************************************************************************
@@ -656,6 +662,52 @@ static int rpmsgfs_lock_handler(FAR struct rpmsg_endpoint *ept,
 reply:
   msg->header.result = ret;
   return rpmsg_send(ept, msg, len);
+}
+
+/* A signal ended the FIOC_SETLKW wait of the client: drop the deferred
+ * request and answer it with -ECANCELED.  A request that can no longer be
+ * cancelled was granted, and its reply is sent or on its way.
+ */
+
+static int rpmsgfs_cancel_handler(FAR struct rpmsg_endpoint *ept,
+                                  FAR void *data, size_t len,
+                                  uint32_t src, FAR void *priv)
+{
+  FAR struct rpmsgfs_header_s *header = data;
+  FAR struct rpmsgfs_server_s *server = priv;
+  FAR struct rpmsgfs_lockctx_s *found = NULL;
+  FAR struct rpmsgfs_lockctx_s *ctx;
+  FAR struct rpmsgfs_ioctl_s *msg;
+
+  nxmutex_lock(&server->lock);
+  list_for_every_entry(&server->lock_waiters, ctx,
+                       struct rpmsgfs_lockctx_s, node)
+    {
+      msg = (FAR struct rpmsgfs_ioctl_s *)ctx->msg;
+      if (ctx->ept == ept && msg->header.cookie == header->cookie)
+        {
+          if (file_setlk_cancel(&ctx->waiter) == OK)
+            {
+              list_delete(&ctx->node);
+              found = ctx;
+            }
+
+          break;
+        }
+    }
+
+  nxmutex_unlock(&server->lock);
+
+  if (found == NULL)
+    {
+      return 0;
+    }
+
+  msg = (FAR struct rpmsgfs_ioctl_s *)found->msg;
+  msg->header.result = -ECANCELED;
+  rpmsg_send(ept, msg, found->len);
+  fs_heap_free(found);
+  return 0;
 }
 #endif
 

@@ -68,6 +68,7 @@
 #define RPMSGFS_LSTAT           26
 #define RPMSGFS_WATCH           27
 #define RPMSGFS_NOTIFY          28
+#define RPMSGFS_CANCEL          29 /* Drop a deferred FIOC_SETLKW */
 
 /****************************************************************************
  * Public Types
