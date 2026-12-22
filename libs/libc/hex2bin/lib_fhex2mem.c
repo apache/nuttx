@@ -75,7 +75,7 @@ int fhex2mem(FAR FILE *instream, unsigned long baseaddr,
    */
 
   lib_stdinstream(&stdinstream, instream);
-  lib_memsostream(&memoutstream, (FAR char *)baseaddr,
+  lib_memsostream(&memoutstream, (FAR char *)(uintptr_t)baseaddr,
                   (int)(endpaddr - baseaddr));
 
   /* And do the deed */
