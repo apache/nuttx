@@ -31,6 +31,8 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#ifndef __ASSEMBLY__
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -61,4 +63,5 @@ extern void (*_einit[])(void)
 }
 #endif
 
+#endif /* __ASSEMBLY__ */
 #endif /* __ARCH_SIM_INCLUDE_ARCH_H */
