@@ -37,6 +37,7 @@
 #include <nuttx/sched_note.h>
 
 #include "sched/sched.h"
+#include <arch/barriers.h>
 #include "riscv_internal.h"
 #include "riscv_ipi.h"
 #include "chip.h"
@@ -62,11 +63,12 @@ int riscv_cpu_call_handler(int irq, void *c, void *arg)
   struct tcb_s *tcb;
   int cpu = this_cpu();
 
-  nxsched_cpu_call_handler(irq, c, arg);
-
-  /* Clear IPI (Inter-Processor-Interrupt) */
+  /* Clear the IPI before draining; new requests then retrigger it. */
 
   riscv_ipi_clear(cpu);
+  UP_DSB();
+
+  nxsched_cpu_call_handler(irq, c, arg);
 
   tcb = current_task(cpu);
   riscv_savecontext(tcb);
