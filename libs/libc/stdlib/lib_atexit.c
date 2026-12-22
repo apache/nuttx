@@ -33,6 +33,10 @@
 #include <nuttx/mutex.h>
 #include <nuttx/tls.h>
 
+#ifdef CONFIG_FDPIC
+#  include <nuttx/fdpic.h>
+#endif
+
 #if CONFIG_LIBC_MAX_EXITFUNS > 0
 
 /****************************************************************************
@@ -42,6 +46,16 @@
 /* Number of entries that each heap allocation adds */
 
 #define ATEXIT_GROW 8
+
+/* An FDPIC module gives a function descriptor.  The exit functions run in
+ * the same process, so resolve them at registration.
+ */
+
+#ifdef CONFIG_FDPIC
+#  define exitfunc(f) ((CODE void (*)(void))fdpic_callback((FAR void *)(f)))
+#else
+#  define exitfunc(f) ((CODE void (*)(void))(f))
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -231,7 +245,7 @@ void atexit_call_exitfuncs(int status, bool quick)
 
 int atexit(CODE void (*func)(void))
 {
-  return atexit_register(ATTYPE_ATEXIT, func, NULL, NULL);
+  return atexit_register(ATTYPE_ATEXIT, exitfunc(func), NULL, NULL);
 }
 
 /****************************************************************************
@@ -251,7 +265,7 @@ int atexit(CODE void (*func)(void))
 
 int at_quick_exit(CODE void (*func)(void))
 {
-  return atexit_register(ATTYPE_ATQUICKEXIT, func, NULL, NULL);
+  return atexit_register(ATTYPE_ATQUICKEXIT, exitfunc(func), NULL, NULL);
 }
 
 /****************************************************************************
@@ -285,8 +299,7 @@ int at_quick_exit(CODE void (*func)(void))
 
 int on_exit(CODE void (*func)(int, FAR void *), FAR void *arg)
 {
-  return atexit_register(ATTYPE_ONEXIT, (CODE void (*)(void))func, arg,
-                         NULL);
+  return atexit_register(ATTYPE_ONEXIT, exitfunc(func), arg, NULL);
 }
 
 #endif /* CONFIG_LIBC_MAX_EXITFUNS > 0 */
