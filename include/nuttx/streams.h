@@ -338,6 +338,15 @@ struct lib_blkoutstream_s
   struct geometry        geo;
   FAR unsigned char     *cache;
 };
+
+struct lib_blksistream_s
+{
+  struct lib_sistream_s  common;
+  FAR struct inode      *inode;
+  struct geometry        geo;
+  FAR unsigned char     *cache;
+  off_t                  sector;
+};
 #endif
 
 #ifdef CONFIG_MTD
@@ -762,6 +771,41 @@ int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
 
 #ifdef CONFIG_FS_BLOCK_DRIVER
 void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
+
+/****************************************************************************
+ * Name: lib_blksistream_open
+ *
+ * Description:
+ *  Open block driver stream backend, seekable read side
+ *
+ * Input Parameters:
+ *   stream  - User allocated, uninitialized instance of struct
+ *                lib_blksistream_s to be initialized.
+ *   name    - The full path to the block driver to be opened.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, a negated errno on failure.
+ *
+ ****************************************************************************/
+
+int lib_blksistream_open(FAR struct lib_blksistream_s *stream,
+                         FAR const char *name);
+
+/****************************************************************************
+ * Name: lib_blksistream_close
+ *
+ * Description:
+ *  Close block driver seekable read stream
+ *
+ * Input Parameters:
+ *   stream  - The stream to close.
+ *
+ * Returned Value:
+ *   None (User allocated instance is deinitialized).
+ *
+ ****************************************************************************/
+
+void lib_blksistream_close(FAR struct lib_blksistream_s *stream);
 #endif
 
 /****************************************************************************

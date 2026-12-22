@@ -79,7 +79,7 @@ if(CONFIG_LIBC_LZF)
 endif()
 
 if(CONFIG_FS_BLOCK_DRIVER)
-  list(APPEND SRCS lib_blkoutstream.c)
+  list(APPEND SRCS lib_blkoutstream.c lib_blksistream.c)
 endif()
 
 if(CONFIG_MTD)

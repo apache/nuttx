@@ -65,7 +65,7 @@ CSRCS += lib_lzfcompress.c lib_lzfdecompress.c
 endif
 
 ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
-CSRCS += lib_blkoutstream.c
+CSRCS += lib_blkoutstream.c lib_blksistream.c
 endif
 
 ifeq ($(CONFIG_MTD),y)
