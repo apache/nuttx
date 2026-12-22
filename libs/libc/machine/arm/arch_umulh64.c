@@ -35,10 +35,12 @@
 /* UMULH: high 64 bits of the 128-bit product a * b, the ARM form of
  * up_umulh64() declared in include/nuttx/lib/math32.h.  UMULL exists in
  * the ARM and Thumb-2 instruction sets only; a Thumb-1 target keeps the
- * portable fallback from libs/libc/machine/up_umulh64.c instead.
+ * portable fallback from libs/libc/machine/up_umulh64.c instead.  An
+ * unoptimized build also keeps the fallback: there GCC can have too few
+ * free registers for the ten operands of the asm statement.
  */
 
-#if !defined(__thumb__) || defined(__thumb2__)
+#if (!defined(__thumb__) || defined(__thumb2__)) && defined(__OPTIMIZE__)
 
 uint64_t up_umulh64(uint64_t a, uint64_t b)
 {
@@ -78,4 +80,4 @@ uint64_t up_umulh64(uint64_t a, uint64_t b)
   return ((uint64_t)rhi << 32) | rlo;
 }
 
-#endif /* !__thumb__ || __thumb2__ */
+#endif /* (!__thumb__ || __thumb2__) && __OPTIMIZE__ */
