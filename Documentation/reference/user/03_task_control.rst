@@ -434,7 +434,9 @@ Functions
     ``atexit()``, ``on_exit()`` and ``at_quick_exit()``.  A C++ ELF
     program (built with ``-fno-use-cxa-atexit``) with a static object
     calls ``atexit()`` too, so the default is 1 when both ``CONFIG_ELF``
-    and ``CONFIG_HAVE_CXX`` are enabled.
+    and ``CONFIG_HAVE_CXX`` are enabled.  The default is also 1 with
+    ``CONFIG_COVERAGE_COMPILER_RT``, whose profile library calls
+    ``atexit()``.
 
   The number of functions is limited only by memory: the first
   ``CONFIG_LIBC_MAX_EXITFUNS`` entries are in the task information, the

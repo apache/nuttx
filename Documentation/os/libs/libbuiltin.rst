@@ -32,7 +32,9 @@ Off by default -- ``CONFIG_COVERAGE_NONE`` -- with three ways to turn it on:
 
 ``CONFIG_COVERAGE_COMPILER_RT``
    LLVM's ``libclang_rt.profile``, for a Clang toolchain, which brings the
-   ``-fprofile-*`` options with it.
+   ``-fprofile-*`` options with it.  It writes its data from an
+   ``atexit()`` function, so ``CONFIG_LIBC_MAX_EXITFUNS`` must be larger
+   than 0; the default is 1 with this option.
 
 ``CONFIG_COVERAGE_MINI``
    A cut-down library for either toolchain.
