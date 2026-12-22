@@ -72,9 +72,7 @@ int sam4cm_cpu_call_handler(int irq, void *c, void *arg)
 {
   int cpu = this_cpu();
 
-  nxsched_cpu_call_handler(irq, c, arg);
-
-  /* Clear : Pause IRQ */
+  /* Clear the Pause IRQ before draining; new requests retrigger it. */
 
   /* IPC Interrupt Clear Command Register (write-only) */
 
@@ -88,6 +86,8 @@ int sam4cm_cpu_call_handler(int irq, void *c, void *arg)
       DPRINTF("CPU1 -> CPU0\n");
       putreg32(0x1, SAM_IPC0_ICCR);
     }
+
+  nxsched_cpu_call_handler(irq, c, arg);
 
   nxsched_process_delivered(cpu);
 
