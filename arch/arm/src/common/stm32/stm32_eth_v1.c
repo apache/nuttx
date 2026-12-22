@@ -50,9 +50,7 @@
 #include <nuttx/wqueue.h>
 #include <nuttx/net/phy.h>
 #include <nuttx/net/mii.h>
-#ifdef CONFIG_NET_PHYLIB
-#  include <nuttx/ethtool.h>
-#endif
+#include <nuttx/ethtool.h>
 #include <nuttx/net/ip.h>
 #include <nuttx/net/netdev_lowerhalf.h>
 #include <nuttx/spinlock.h>
@@ -152,42 +150,6 @@
 #  elif defined(CONFIG_STM32_CONNECTIVITYLINE)
 #    if !defined(CONFIG_STM32_RMII_MCO) && !defined(CONFIG_STM32_RMII_EXTCLK)
 #      warning "Neither CONFIG_STM32_RMII_MCO nor CONFIG_STM32_RMII_EXTCLK defined"
-#    endif
-#  endif
-#endif
-
-#if defined(CONFIG_STM32_AUTONEG) && !defined(CONFIG_NET_PHYLIB)
-#  ifndef CONFIG_STM32_PHYSR
-#    error "CONFIG_STM32_PHYSR must be defined in the NuttX configuration"
-#  endif
-#  ifdef CONFIG_STM32_PHYSR_ALTCONFIG
-#    ifndef CONFIG_STM32_PHYSR_ALTMODE
-#      error "CONFIG_STM32_PHYSR_ALTMODE must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_10HD
-#      error "CONFIG_STM32_PHYSR_10HD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100HD
-#      error "CONFIG_STM32_PHYSR_100HD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_10FD
-#      error "CONFIG_STM32_PHYSR_10FD must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100FD
-#      error "CONFIG_STM32_PHYSR_100FD must be defined in the NuttX configuration"
-#    endif
-#  else
-#    ifndef CONFIG_STM32_PHYSR_SPEED
-#      error "CONFIG_STM32_PHYSR_SPEED must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_100MBPS
-#      error "CONFIG_STM32_PHYSR_100MBPS must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_MODE
-#      error "CONFIG_STM32_PHYSR_MODE must be defined in the NuttX configuration"
-#    endif
-#    ifndef CONFIG_STM32_PHYSR_FULLDUPLEX
-#      error "CONFIG_STM32_PHYSR_FULLDUPLEX must be defined in the NuttX configuration"
 #    endif
 #  endif
 #endif
@@ -351,13 +313,8 @@
 /* PHY reset/configuration delays in milliseconds */
 
 #define PHY_RESET_DELAY   (65)
-#define PHY_CONFIG_DELAY  (1000)
 
-/* PHY link wait in loop counts */
-
-#define PHY_RETRY_TIMEOUT (0x0004ffff)
-
-/* With PHYLIB, the PHY state machine polls the link every
+/* The PHYLIB state machine polls the link every
  * CONFIG_NET_PHYLIB_POLL_INTERVAL milliseconds, and auto-negotiation can
  * take a few seconds more.
  */
@@ -693,9 +650,7 @@ struct stm32_ethmac_s
   struct work_s        irqwork;     /* For deferring interrupt work to the work queue */
   mutex_t              lock;        /* Protects the descriptor rings */
   struct mdio_bus_s   *mdio;        /* MDIO bus of the PHY */
-#ifdef CONFIG_NET_PHYLIB
   struct phy_device_s *phydev;      /* PHYLIB device of the PHY */
-#endif
 
   /* Used to track transmit and receive descriptors */
 
@@ -841,9 +796,7 @@ static int  stm32_phyintenable(struct stm32_ethmac_s *priv);
 #ifdef CONFIG_ETH0_PHY_DM9161
 static inline int stm32_dm9161(struct stm32_ethmac_s *priv);
 #endif
-#ifdef CONFIG_NET_PHYLIB
 static int  stm32_phylib_init(struct stm32_ethmac_s *priv);
-#endif
 static int  stm32_phyinit(struct stm32_ethmac_s *priv);
 
 /* MAC/DMA Initialization */
@@ -3087,7 +3040,6 @@ static inline int stm32_dm9161(struct stm32_ethmac_s *priv)
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_PHYLIB
 static void stm32_phylib_adjust_link(struct phy_device_s *phydev)
 {
   struct stm32_ethmac_s *priv =
@@ -3227,7 +3179,6 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
 
   return OK;
 }
-#endif
 
 /****************************************************************************
  * Function: stm32_phyinit
@@ -3247,14 +3198,7 @@ static int stm32_phylib_init(struct stm32_ethmac_s *priv)
 
 static int stm32_phyinit(struct stm32_ethmac_s *priv)
 {
-#if defined(CONFIG_STM32_AUTONEG) && !defined(CONFIG_NET_PHYLIB)
-  volatile uint32_t timeout;
-#endif
-
   uint32_t regval;
-#ifndef CONFIG_NET_PHYLIB
-  uint16_t phyval;
-#endif
   int ret;
 
   /* Assume 10MBps and half duplex */
@@ -3269,14 +3213,12 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
   regval |= ETH_MACMIIAR_CR;
   stm32_putreg(regval, STM32_ETH_MACMIIAR);
 
-#ifdef CONFIG_NET_PHYLIB
-  /* PHYLIB keeps the PHY running across ifdown, reset it only once */
+  /* PHYLIB keeps the PHY running across ifdown, set it up only once */
 
   if (priv->phydev != NULL)
     {
       return stm32_phylib_init(priv);
     }
-#endif
 
   /* Put the PHY in reset mode */
 
@@ -3310,164 +3252,7 @@ static int stm32_phyinit(struct stm32_ethmac_s *priv)
     }
 #endif
 
-#ifdef CONFIG_NET_PHYLIB
   return stm32_phylib_init(priv);
-#else
-  /* Perform auto-negotiation if so configured */
-
-#ifdef CONFIG_STM32_AUTONEG
-  /* Wait for link status */
-
-  for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
-    {
-      ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
-          return ret;
-        }
-      else if ((phyval & MII_MSR_LINKSTATUS) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= PHY_RETRY_TIMEOUT)
-    {
-      nerr("ERROR: Timed out waiting for link status: %04x\n", phyval);
-      return -ETIMEDOUT;
-    }
-
-  /* Enable auto-gegotiation */
-
-  ret = mdio_write(priv->mdio,
-                   CONFIG_STM32_PHYADDR, MII_MCR, MII_MCR_ANENABLE);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to enable auto-negotiation: %d\n", ret);
-      return ret;
-    }
-
-  /* Wait until auto-negotiation completes */
-
-  for (timeout = 0; timeout < PHY_RETRY_TIMEOUT; timeout++)
-    {
-      ret = mdio_read(priv->mdio, CONFIG_STM32_PHYADDR, MII_MSR, &phyval);
-      if (ret < 0)
-        {
-          nerr("ERROR: Failed to read the PHY MSR: %d\n", ret);
-          return ret;
-        }
-      else if ((phyval & MII_MSR_ANEGCOMPLETE) != 0)
-        {
-          break;
-        }
-    }
-
-  if (timeout >= PHY_RETRY_TIMEOUT)
-    {
-      nerr("ERROR: Timed out waiting for auto-negotiation\n");
-      return -ETIMEDOUT;
-    }
-
-  /* Read the result of the auto-negotiation from the PHY-specific register */
-
-  ret = mdio_read(priv->mdio,
-                  CONFIG_STM32_PHYADDR, CONFIG_STM32_PHYSR, &phyval);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to read PHY status register\n");
-      return ret;
-    }
-
-  /* Remember the selected speed and duplex modes */
-
-  ninfo("PHYSR[%d]: %04x\n", CONFIG_STM32_PHYSR, phyval);
-
-  /* Different PHYs present speed and mode information in different ways.
-   * IF This CONFIG_STM32_PHYSR_ALTCONFIG is selected, this indicates that
-   * the PHY represents speed and mode information are combined, for example,
-   * with separate bits for 10HD, 100HD, 10FD and 100FD.
-   */
-
-#ifdef CONFIG_STM32_PHYSR_ALTCONFIG
-  switch (phyval & CONFIG_STM32_PHYSR_ALTMODE)
-    {
-      default:
-      case CONFIG_STM32_PHYSR_10HD:
-        priv->fduplex = 0;
-        priv->mbps100 = 0;
-        break;
-
-      case CONFIG_STM32_PHYSR_100HD:
-        priv->fduplex = 0;
-        priv->mbps100 = 1;
-        break;
-
-      case CONFIG_STM32_PHYSR_10FD:
-        priv->fduplex = 1;
-        priv->mbps100 = 0;
-        break;
-
-      case CONFIG_STM32_PHYSR_100FD:
-        priv->fduplex = 1;
-        priv->mbps100 = 1;
-        break;
-    }
-
-  /* Different PHYs present speed and mode information in different ways.
-   * Some will present separate information for speed and mode (this is the
-   * default). Those PHYs, for example, may provide a 10/100 Mbps indication
-   * and a separate full/half duplex indication.
-   */
-
-#else
-  if ((phyval & CONFIG_STM32_PHYSR_MODE) == CONFIG_STM32_PHYSR_FULLDUPLEX)
-    {
-      priv->fduplex = 1;
-    }
-
-  if ((phyval & CONFIG_STM32_PHYSR_SPEED) == CONFIG_STM32_PHYSR_100MBPS)
-    {
-      priv->mbps100 = 1;
-    }
-#endif
-
-#else /* Auto-negotiation not selected */
-
-  phyval = 0;
-#ifdef CONFIG_STM32_ETHFD
-  phyval |= MII_MCR_FULLDPLX;
-#endif
-#ifdef CONFIG_STM32_ETH100MBPS
-  phyval |= MII_MCR_SPEED100;
-#endif
-
-  ret = mdio_write(priv->mdio, CONFIG_STM32_PHYADDR, MII_MCR, phyval);
-  if (ret < 0)
-    {
-      nerr("ERROR: Failed to write the PHY MCR: %d\n", ret);
-      return ret;
-    }
-
-  up_mdelay(PHY_CONFIG_DELAY);
-
-  /* Remember the selected speed and duplex modes */
-
-#ifdef CONFIG_STM32_ETHFD
-  priv->fduplex = 1;
-#endif
-#ifdef CONFIG_STM32_ETH100MBPS
-  priv->mbps100 = 1;
-#endif
-#endif
-
-  ninfo("Duplex: %s Speed: %d MBps\n",
-        priv->fduplex ? "FULL" : "HALF",
-        priv->mbps100 ? 100 : 10);
-
-  return OK;
-#endif /* CONFIG_NET_PHYLIB */
 }
 
 /****************************************************************************

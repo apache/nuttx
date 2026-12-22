@@ -248,29 +248,13 @@ Options:
 
 - CONFIG_STM32_RMII - Support Ethernet RMII interface
 
-- CONFIG_STM32_AUTONEG - Use PHY autonegotiation to determine speed and mode
+- CONFIG_NET_PHYLIB_AUTONEG - Use PHY autonegotiation to determine speed and mode
 
-- CONFIG_STM32_ETHFD - If CONFIG_STM32_AUTONEG is not defined, then this
-  may be defined to select full duplex mode. Default: half-duplex
+- CONFIG_NET_PHYLIB_FORCE_FULLDUPLEX - If CONFIG_NET_PHYLIB_AUTONEG is not
+  defined, then this may be defined to select full duplex mode.
 
-- CONFIG_STM32_ETH100MBPS - If CONFIG_STM32_AUTONEG is not defined, then this
-  may be defined to select 100 MBps speed.  Default: 10 Mbps
-
-- CONFIG_STM32_PHYSR - This must be provided if CONFIG_STM32_AUTONEG is
-  defined.  The PHY status register address may diff from PHY to PHY.  This
-  configuration sets the address of the PHY status register.
-
-- CONFIG_STM32_PHYSR_SPEED - This must be provided if CONFIG_STM32_AUTONEG is
-  defined.  This provides bit mask indicating 10 or 100MBps speed.
-
-- CONFIG_STM32_PHYSR_100MBPS - This must be provided if CONFIG_STM32_AUTONEG is
-  defined.  This provides the value of the speed bit(s) indicating 100MBps speed.
-
-- CONFIG_STM32_PHYSR_MODE - This must be provided if CONFIG_STM32_AUTONEG is
-  defined.  This provide bit mask indicating full or half duplex modes.
-
-- CONFIG_STM32_PHYSR_FULLDUPLEX - This must be provided if CONFIG_STM32_AUTONEG is
-  defined.  This provides the value of the mode bits indicating full duplex mode.
+- CONFIG_NET_PHYLIB_FORCE_100MBPS - If CONFIG_NET_PHYLIB_AUTONEG is not
+  defined, then this may be defined to select 100 MBps speed.
 
 - CONFIG_STM32_ETH_PTP - Precision Time Protocol (PTP).  Not supported
   but some hooks are indicated with this condition.
