@@ -28,6 +28,7 @@
 
 #include <sys/types.h>
 #include <sched.h>
+#include <stdbool.h>
 #include <errno.h>
 
 #include <nuttx/arch.h>
@@ -48,15 +49,40 @@ static void release_tcb_resources(FAR struct tcb_s *tcb)
 {
   FAR struct task_group_s *group = tcb->group;
   int ttype = tcb->flags & TCB_FLAG_TTYPE_MASK;
+#if defined(CONFIG_ARCH_ADDRENV)
+  FAR struct addrenv_s *oldenv = NULL;
+  bool switched = false;
+#endif
 
   /* Delete the thread's stack if one has been allocated.  This runs from
    * release_tcb_cb() on the mm delay list, in a normal task context, and
-   * while the group reference above is still valid.
+   * while the group reference above is still valid.  The stack of a user
+   * thread lives in the group's heap, whose address is only mapped in the
+   * group's address environment.  This callback can be flushed by any
+   * task's kernel heap allocation, so temporarily select the group's
+   * address environment before freeing the stack when it is not the
+   * current one.
    */
 
   if (tcb->stack_alloc_ptr)
     {
+#if defined(CONFIG_ARCH_ADDRENV)
+      if (tcb->addrenv_own != NULL &&
+          tcb->addrenv_own != this_task()->addrenv_curr)
+        {
+          addrenv_select(tcb->addrenv_own, &oldenv);
+          switched = true;
+        }
+
       up_release_stack(tcb, ttype);
+
+      if (switched)
+        {
+          addrenv_restore(oldenv);
+        }
+#else
+      up_release_stack(tcb, ttype);
+#endif
     }
 
 #ifdef CONFIG_PIC
