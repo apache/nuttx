@@ -106,5 +106,5 @@ Notes
   omitting either produces an error.
 - When the ``-e`` end address is non-zero and the HEX data exceeds that
   range, the conversion fails with an error.
-- The ``hex2bin`` library function (``CONFIG_LIBC_HEX2BIN``) can also
-  be used directly from C code without the NSH command interface.
+- The ``hex2bin`` library function can also be used directly from C code
+  without the NSH command interface.
