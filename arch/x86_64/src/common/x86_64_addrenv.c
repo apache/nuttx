@@ -30,6 +30,8 @@
  *
  *   up_addrenv_create   - Create an address environment
  *   up_addrenv_destroy  - Destroy an address environment.
+ *   up_addrenv_rss      - Count the pages in memory of an address
+ *                         environment
  *   up_addrenv_vtext    - Returns the virtual base address of the .text
  *                         address environment
  *   up_addrenv_vdata    - Returns the virtual base address of the .bss/.data
@@ -781,6 +783,46 @@ int up_addrenv_destroy(arch_addrenv_t *addrenv)
 
   memset(addrenv, 0, sizeof(arch_addrenv_t));
   return OK;
+}
+
+/****************************************************************************
+ * Name: up_addrenv_rss
+ *
+ * Description:
+ *   See include/nuttx/arch.h.  The same tables as up_addrenv_destroy().
+ *
+ ****************************************************************************/
+
+size_t up_addrenv_rss(arch_addrenv_t *addrenv)
+{
+  uintptr_t *ptprev;
+  uintptr_t *ptlast;
+  size_t     count = 0;
+  int        i;
+  int        j;
+
+  DEBUGASSERT(addrenv);
+
+  ptprev = (uintptr_t *)x86_64_pgvaddr(addrenv->spgtables[ARCH_SPGTS - 1]);
+  if (ptprev)
+    {
+      for (i = 0; i < X86_MMU_ENTRIES_PER_PGT; i++)
+        {
+          ptlast = (uintptr_t *)x86_64_pgvaddr(mmu_pte_to_paddr(ptprev[i]));
+          if (ptlast)
+            {
+              for (j = 0; j < X86_MMU_ENTRIES_PER_PGT; j++)
+                {
+                  if (mmu_pte_to_paddr(ptlast[j]) != 0)
+                    {
+                      count++;
+                    }
+                }
+            }
+        }
+    }
+
+  return count;
 }
 
 /****************************************************************************

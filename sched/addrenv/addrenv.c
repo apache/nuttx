@@ -719,6 +719,21 @@ void addrenv_drop(FAR struct addrenv_s *addrenv, bool deferred)
 #endif
 }
 
+/****************************************************************************
+ * Name: up_addrenv_rss
+ *
+ * Description:
+ *   The default for an architecture that does not count the pages in
+ *   memory of an address environment (see include/nuttx/arch.h): 0.
+ *
+ ****************************************************************************/
+
+size_t weak_function up_addrenv_rss(FAR arch_addrenv_t *addrenv)
+{
+  UNUSED(addrenv);
+  return 0;
+}
+
 #ifdef CONFIG_BUILD_KERNEL
 bool uaccess_ok(FAR const void *ptr, size_t len)
 {
