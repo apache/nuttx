@@ -55,7 +55,7 @@ config LIBC_MAX_TMPFILE
 
 config LIBC_MAX_EXITFUNS
 	int "Number of preallocated exit functions"
-	default 1 if ELF && HAVE_CXX
+	default 1 if (ELF && HAVE_CXX) || COVERAGE_COMPILER_RT
 	default 0
 	---help---
 		The number of exit functions (atexit(), on_exit(), at_quick_exit()
@@ -70,7 +70,9 @@ config LIBC_MAX_EXITFUNS
 		of static C++ objects do not run).  A C++ ELF program is built with
 		-fno-use-cxa-atexit, so a static object calls atexit() (GCC: a
 		static object in a function, Clang: every static object).  That is
-		why the default is 1 when both ELF and C++ are enabled.
+		why the default is 1 when both ELF and C++ are enabled.  The
+		compiler-rt profile library (COVERAGE_COMPILER_RT) writes its data
+		from an atexit() function, so the default is 1 with it too.
 
 config LIBC_DISABLE_HEXSTR_TO_FLOAT
 	bool "Disable hex-string to float/double conversions"
