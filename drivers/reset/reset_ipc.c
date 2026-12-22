@@ -191,9 +191,16 @@ static void reset_ipc_check_peer(FAR struct reset_ipc_s *ipc)
   unsigned int status;
 
   status = reset_ipc_get_peer_status(ipc);
-  if (status == ipc->shadow || status == *ipc->local ||
-      RESET_IPC_STATUS_DROPPED(status))
+  if (status == ipc->shadow || status == *ipc->local)
     {
+      return;
+    }
+
+  if (RESET_IPC_STATUS_DROPPED(status))
+    {
+      /* Echo so the sender doesn't wait out its timeout. */
+
+      *ipc->local = status;
       return;
     }
 
