@@ -28,6 +28,7 @@
 
 #include <sys/wait.h>
 #include <signal.h>
+#include <string.h>
 #include <assert.h>
 #include <errno.h>
 
@@ -62,18 +63,24 @@ struct child_search_s
  * Name: report_child
  *
  * Description:
- *   Give the event of a child (see group_child_event()) in info.  The
- *   event is then forgotten, and a child that exited is discarded, unless
- *   WNOWAIT keeps the child in a waitable state.
+ *   Give the event of a child (see group_child_event()) in info, and the
+ *   resource use of the child in usage (if not NULL).  The event is then
+ *   forgotten, and a child that exited is discarded, unless WNOWAIT keeps
+ *   the child in a waitable state.  The resource use of a discarded child
+ *   goes to the waited-for children of the caller (RUSAGE_CHILDREN).
  *
  ****************************************************************************/
 
 #ifdef CONFIG_SCHED_CHILD_STATUS
 static void report_child(FAR struct tcb_s *rtcb,
                          FAR struct child_status_s *child,
-                         FAR siginfo_t *info, int options)
+                         FAR siginfo_t *info, int options,
+                         FAR struct sched_usage_s *usage)
 {
   uint8_t event = group_child_event(child, options);
+#ifdef HAVE_SCHED_RUSAGE
+  FAR struct tcb_s *ctcb;
+#endif
 
   info->si_signo           = SIGCHLD;
   info->si_errno           = OK;
@@ -101,10 +108,34 @@ static void report_child(FAR struct tcb_s *rtcb,
       info->si_status = child->ch_status;
     }
 
+#ifdef HAVE_SCHED_RUSAGE
+  if (usage != NULL)
+    {
+      /* A child that exited has its use at the exit, else it still runs */
+
+      if (event == CHILD_FLAG_EXITED)
+        {
+          *usage = child->ch_usage;
+        }
+      else
+        {
+          ctcb = nxsched_get_tcb(child->ch_pid);
+          if (ctcb != NULL)
+            {
+              nxsched_group_usage(ctcb, usage);
+              nxsched_put_tcb(ctcb);
+            }
+        }
+    }
+#endif
+
   if ((options & WNOWAIT) == 0)
     {
       if (event == CHILD_FLAG_EXITED)
         {
+#ifdef HAVE_SCHED_RUSAGE
+          nxsched_add_usage(&rtcb->group->tg_cusage, &child->ch_usage);
+#endif
           nxsched_reaped(child->ch_pid);
           group_remove_child(rtcb->group, child->ch_pid);
           group_free_child(child);
@@ -309,7 +340,8 @@ static int check_children(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id)
  ****************************************************************************/
 
 static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
-                   FAR siginfo_t *info, int options)
+                   FAR siginfo_t *info, int options,
+                   FAR struct sched_usage_s *usage)
 {
 #ifdef CONFIG_SCHED_CHILD_STATUS
   FAR struct child_status_s *child;
@@ -341,7 +373,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
                                    &found);
           if (child != NULL)
             {
-              report_child(rtcb, child, info, options);
+              report_child(rtcb, child, info, options, usage);
               return OK;
             }
         }
@@ -408,13 +440,15 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
  *   idtype and id select exited (WEXITED), stopped (WSTOPPED or WUNTRACED)
  *   or continued (WCONTINUED), and give the event in info as the SIGCHLD of
  *   the event.  P_PGID with an id of 0 selects the process group of the
- *   caller.
+ *   caller.  usage gets the resource use of the child (wait4()): zero
+ *   without a child status.
  *
  * Input Parameters:
  *   idtype  - P_PID, P_PGID or P_ALL
  *   id      - The process ID or the process group ID
  *   info    - The location for the event
  *   options - See waitid(); WUNTRACED is the same as WSTOPPED
+ *   usage   - The location for the resource use (in the kernel), or NULL
  *
  * Returned Value:
  *   OK (0) on success; with WNOHANG and no event, si_pid in info is 0.
@@ -423,7 +457,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
  ****************************************************************************/
 
 int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
-                   int options)
+                   int options, FAR struct sched_usage_s *usage)
 {
   FAR struct tcb_s *rtcb = this_task();
   irqstate_t flags;
@@ -432,6 +466,11 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
   if (idtype == P_PGID && id == 0)
     {
       id = group_getpgid(rtcb->group);
+    }
+
+  if (usage != NULL)
+    {
+      memset(usage, 0, sizeof(*usage));
     }
 
   /* NOTE: sched_lock() is not enough for SMP
@@ -443,7 +482,7 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
   ret = check_children(rtcb, idtype, id);
   if (ret == OK)
     {
-      ret = waittcb(rtcb, idtype, id, info, options);
+      ret = waittcb(rtcb, idtype, id, info, options, usage);
     }
 
   leave_critical_section(flags);
@@ -530,7 +569,7 @@ int waitid(idtype_t idtype, id_t id, FAR siginfo_t *info, int options)
     }
   else
     {
-      ret = nxsched_waitid(idtype, id, info, options);
+      ret = nxsched_waitid(idtype, id, info, options, NULL);
     }
 
   leave_cancellation_point();

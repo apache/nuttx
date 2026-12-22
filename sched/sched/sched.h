@@ -417,7 +417,30 @@ void nxsched_reaped(pid_t pid);
 
 #if defined(CONFIG_SCHED_WAITPID) && defined(CONFIG_SCHED_HAVE_PARENT)
 int  nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
-                    int options);
+                    int options, FAR struct sched_usage_s *usage);
+pid_t nxsched_waitpid_usage(pid_t pid, FAR int *stat_loc, int options,
+                            FAR struct sched_usage_s *usage);
+#endif
+
+/* Resource use (getrusage(), wait4()) */
+
+struct rusage; /* Forward reference */
+void nxsched_rusage(FAR const struct sched_usage_s *usage,
+                    FAR struct rusage *rusage);
+#ifdef HAVE_SCHED_RUSAGE
+void nxsched_add_usage(FAR struct sched_usage_s *total,
+                       FAR const struct sched_usage_s *usage);
+void nxsched_group_usage(FAR struct tcb_s *tcb,
+                         FAR struct sched_usage_s *usage);
+void nxsched_exec_usage(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb);
+#else
+#  define nxsched_exec_usage(ptcb, chtcb)
+#endif
+
+#ifdef HAVE_SCHED_MAXRSS
+void nxsched_update_maxrss(FAR struct tcb_s *tcb);
+#else
+#  define nxsched_update_maxrss(tcb)
 #endif
 
 static inline_function int32_t nxsched_get_policy(FAR struct tcb_s *tcb)

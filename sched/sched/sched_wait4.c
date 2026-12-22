@@ -1,5 +1,5 @@
 /****************************************************************************
- * libs/libc/unistd/lib_getrusage.c
+ * sched/sched/sched_wait4.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,45 +26,72 @@
 
 #include <nuttx/config.h>
 
+#include <sys/resource.h>
+#include <sys/wait.h>
 #include <string.h>
 #include <errno.h>
 
-#include <sys/resource.h>
+#include <nuttx/cancelpt.h>
+#include <nuttx/sched.h>
+
+#include "sched/sched.h"
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: getrusage
+ * Name: wait4
  *
  * Description:
- *   The getrusage() function shall provide measures of the resources used
- *   by the current process or its terminated and waited-for child processes.
- *   If the value of the who argument is RUSAGE_SELF, information shall be
- *   returned about resources used by the current process. If the value of
- *   the who argument is RUSAGE_CHILDREN, information shall be returned
- *   about resources used by the terminated and waited-for children of the
- *   current process. If the child is never waited for (for example, if the
- *   parent has SA_NOCLDWAIT set or sets SIGCHLD to SIG_IGN), the resource
- *   information for the child process is discarded and not included in the
- *   resource information provided by getrusage().
+ *   waitpid() that also gives the resource use of the child in rusage (if
+ *   not NULL): for a child that exited, the use of the child and of its
+ *   waited-for children (see getrusage()).  For a child that stopped or
+ *   continued, the use of the child so far.  wait3() is wait4() for any
+ *   child.  Without CONFIG_SCHED_CHILD_STATUS, the resource use is zero.
  *
- *   Note: This is currently a dummy implementation and as such does not
- *   honor the 'who' parameter.
+ * Input Parameters:
+ *   pid      - See waitpid()
+ *   stat_loc - The location to return the exit status
+ *   options  - See waitpid()
+ *   rusage   - The location for the resource use, or NULL
+ *
+ * Returned Value:
+ *   See waitpid().
  *
  ****************************************************************************/
 
-int getrusage(int who, FAR struct rusage *r_usage)
+pid_t wait4(pid_t pid, FAR int *stat_loc, int options,
+            FAR struct rusage *rusage)
 {
-  UNUSED(who);
+  struct sched_usage_s usage;
+  pid_t ret;
 
-  if (r_usage == NULL)
+  /* wait4() is a cancellation point */
+
+  enter_cancellation_point();
+
+#ifdef CONFIG_SCHED_HAVE_PARENT
+  ret = nxsched_waitpid_usage(pid, stat_loc, options, &usage);
+#else
+  /* Without the parent, the resource use of the child is not known */
+
+  memset(&usage, 0, sizeof(usage));
+  ret = nxsched_waitpid(pid, stat_loc, options);
+#endif
+
+  if (ret < 0)
     {
-      set_errno(EINVAL);
-      return ERROR;
+      set_errno(-ret);
+      ret = ERROR;
+    }
+  else if (ret > 0 && rusage != NULL)
+    {
+      /* With WNOHANG and no event, rusage stays as it is */
+
+      nxsched_rusage(&usage, rusage);
     }
 
-  memset(r_usage, 0, sizeof(*r_usage));
-  return OK;
+  leave_cancellation_point();
+  return ret;
 }

@@ -27,47 +27,16 @@
 #include <nuttx/config.h>
 
 #include <sys/wait.h>
-#include <sys/resource.h>
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: wait4
- *
- * Description:
- *   wait4() is waitpid() plus the reaped child's resource usage in one
- *   call. Built entirely on top of the existing waitpid()/getrusage()
- *   primitives (each already correctly proxied across build separation --
- *   waitpid() is a real syscall, getrusage() is plain libc), so this needs
- *   no syscall plumbing of its own and works unmodified in flat,
- *   protected, and kernel builds alike.
- *
- *   NuttX's getrusage() only supports RUSAGE_SELF/RUSAGE_CHILDREN (not a
- *   specific pid), so the returned usage is exact only when the caller has
- *   a single outstanding child at a time.
- *
- ****************************************************************************/
-
-pid_t wait4(pid_t pid, FAR int *stat_loc, int options,
-            FAR struct rusage *rusage)
-{
-  pid_t ret = waitpid(pid, stat_loc, options);
-
-  if (ret > 0 && rusage != NULL)
-    {
-      getrusage(RUSAGE_CHILDREN, rusage);
-    }
-
-  return ret;
-}
-
-/****************************************************************************
  * Name: wait3
  *
  * Description:
- *   Wait for any child, as wait4(-1, ...).
+ *   Wait for any child, as wait4(-1, ...): see wait4().
  *
  ****************************************************************************/
 

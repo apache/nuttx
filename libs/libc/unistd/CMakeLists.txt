@@ -46,7 +46,6 @@ set(SRCS
     lib_statvfs.c
     lib_sleep.c
     lib_nice.c
-    lib_getrusage.c
     lib_utime.c
     lib_utimes.c
     lib_setpriority.c

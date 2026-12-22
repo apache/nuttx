@@ -125,11 +125,13 @@ void nxsched_reaped(pid_t pid)
  *
  * If CONFIG_SCHED_HAVE_PARENT is defined, then waitpid() is waitid() with
  * a status in place of the siginfo: the pid argument gives the idtype and
- * the id, and WEXITED is always set.
+ * the id, and WEXITED is always set.  nxsched_waitpid_usage() also gives
+ * the resource use of the child in usage (wait4()).
  *
  ****************************************************************************/
 
-pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
+pid_t nxsched_waitpid_usage(pid_t pid, FAR int *stat_loc, int options,
+                            FAR struct sched_usage_s *usage)
 {
   siginfo_t info;
   idtype_t idtype;
@@ -154,7 +156,7 @@ pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
       id     = -pid;
     }
 
-  ret = nxsched_waitid(idtype, id, &info, options | WEXITED);
+  ret = nxsched_waitid(idtype, id, &info, options | WEXITED, usage);
   if (ret < 0)
     {
       return ret;
@@ -184,6 +186,11 @@ pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
     }
 
   return info.si_pid;
+}
+
+pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
+{
+  return nxsched_waitpid_usage(pid, stat_loc, options, NULL);
 }
 #else
 pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)

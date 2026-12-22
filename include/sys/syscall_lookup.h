@@ -485,3 +485,13 @@ SYSCALL_LOOKUP(setdomainname,              2)
 #ifdef CONFIG_PERF_EVENTS
   SYSCALL_LOOKUP(perf_event_open,          5)
 #endif
+
+/* Resource use of the process and of its children.  At the end, so that
+ * the numbers of the other system calls do not change.
+ */
+
+SYSCALL_LOOKUP(getrusage,                  2)
+
+#ifdef CONFIG_SCHED_WAITPID
+  SYSCALL_LOOKUP(wait4,                    4)
+#endif
