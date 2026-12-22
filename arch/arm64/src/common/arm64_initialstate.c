@@ -105,7 +105,7 @@ void arm64_new_task(struct tcb_s * tcb)
   xcp->regs[REG_SP_EL0]    = (uint64_t)stack_ptr - XCPTCONTEXT_SIZE;
 #endif
 
-  /* TPIDR_EL0 points to the TLS info of the thread, see up_tls_info() */
+  /* TPIDR_EL0 points just past the TLS info, see up_tls_info() */
 
   xcp->regs[REG_TPIDR_EL0] = (uint64_t)tcb->stack_alloc_ptr +
                              sizeof(struct tls_info_s);
