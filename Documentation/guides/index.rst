@@ -71,6 +71,7 @@ Guides
 .. toctree::
    :maxdepth: 1
 
+   networking/ieee1722acf.rst
    networking/ipv6.rst
    networking/nfs.rst
    networking/nsh_network_link_management.rst
