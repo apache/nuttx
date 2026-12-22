@@ -130,6 +130,7 @@
 #define TCB_FLAG_JOIN_COMPLETED    (1U << 7)                      /* Bit 7: Pthread join completed */
 #define TCB_FLAG_REAPED            (1U << 8)                      /* Bit 8: Exit waited for by parent */
 #define TCB_FLAG_GROUP_LEFT        (1U << 9)                      /* Bit 9: Left its task group */
+#define TCB_FLAG_MUTEX_WAITED      (1U << 10)                     /* Bit 10: A thread waited for its mutex */
 #define TCB_FLAG_KILL_PROCESSING   (1U << 12)                     /* Bit 12: tcb is killed */
 
 /* Values for struct task_group tg_flags */

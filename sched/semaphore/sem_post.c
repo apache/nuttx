@@ -225,6 +225,16 @@ int nxsem_post_slow(FAR sem_t *sem)
 
                   atomic_set(NXSEM_MHOLDER(sem),
                             ((uint32_t)stcb->pid) | blocking_bit);
+
+                  /* Other threads wait for the new holder: its release
+                   * wakes them if it ends without an unlock
+                   * (nxsem_recover_mholder()).
+                   */
+
+                  if (blocking_bit != 0)
+                    {
+                      atomic_or(&stcb->shared_flags, TCB_FLAG_MUTEX_WAITED);
+                    }
                 }
               else
                 {

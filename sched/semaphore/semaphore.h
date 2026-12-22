@@ -117,6 +117,10 @@ uint64_t nxsem_timeout(FAR const hrtimer_t *timer, uint64_t expired);
 
 void nxsem_recover(FAR struct tcb_s *tcb, tstate_t exit_state);
 
+/* Wake the threads that wait for a mutex of a thread that ended */
+
+void nxsem_recover_mholder(FAR struct tcb_s *tcb);
+
 /* Empty the wait list of a semaphore that fork() copied */
 
 #ifdef CONFIG_ARCH_HAVE_FORK

@@ -126,6 +126,7 @@ int nxsem_wait_slow(FAR sem_t *sem)
     }
 #endif
 
+retry:
 #ifdef HAVE_TASK_KCANCEL
   /* A thread that the end of its process canceled in a system call does
    * not start a wait that the cancellation ends (nxnotify_kcancel()).
@@ -172,6 +173,15 @@ int nxsem_wait_slow(FAR sem_t *sem)
         }
 
       unlocked = htcb == NULL;
+      if (!unlocked)
+        {
+          /* This thread blocks: the release of the holder wakes it if the
+           * holder ends without an unlock (nxsem_recover_mholder()).
+           */
+
+          atomic_or(&htcb->shared_flags, TCB_FLAG_MUTEX_WAITED);
+        }
+
       nxsched_put_tcb(htcb);
     }
   else
@@ -360,6 +370,17 @@ int nxsem_wait_slow(FAR sem_t *sem)
           sched_unlock();
         }
 #endif
+
+      /* The holder ended without an unlock while this thread waited
+       * (nxsem_recover_mholder()).  Try again to take the mutex over.
+       */
+
+      if (ret == -EOWNERDEAD)
+        {
+          htcb = NULL;
+          ret  = OK;
+          goto retry;
+        }
     }
 
   /* If this now holds the mutex, set the holder TID and the lock bit */
@@ -370,6 +391,13 @@ int nxsem_wait_slow(FAR sem_t *sem)
         dq_empty(SEM_WAITLIST(sem)) ? 0 : NXSEM_MBLOCKING_BIT;
 
       atomic_set(NXSEM_MHOLDER(sem), ((uint32_t)rtcb->pid) | blocking_bit);
+
+      /* Other threads wait for this thread (nxsem_recover_mholder()) */
+
+      if (blocking_bit != 0)
+        {
+          atomic_or(&rtcb->shared_flags, TCB_FLAG_MUTEX_WAITED);
+        }
     }
 
   leave_critical_section(flags);

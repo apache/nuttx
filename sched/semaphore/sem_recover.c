@@ -27,12 +27,15 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <errno.h>
 
+#include <nuttx/addrenv.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <nuttx/sched.h>
 #include <nuttx/mm/kmap.h>
 
+#include "sched/sched.h"
 #include "semaphore/semaphore.h"
 
 /****************************************************************************
@@ -135,6 +138,93 @@ void nxsem_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
   /* Release all semaphore holders for the task */
 
   nxsem_release_all(tcb);
+
+  leave_critical_section(flags);
+}
+
+/****************************************************************************
+ * Name: nxsem_recover_mholder
+ *
+ * Description:
+ *   Wake the threads that wait for a mutex that a thread held when it
+ *   ended.  nxsem_wait_slow() takes such a mutex over only if the TCB of
+ *   the holder is gone when the wait starts.  A thread that started to
+ *   wait before that gets no unlock.  The woken threads try again and take
+ *   the mutex over.
+ *
+ *   The caller calls this only for a thread with TCB_FLAG_MUTEX_WAITED:
+ *   a thread blocked on a mutex while this thread held it.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread that ended.  Its pid is not in g_pidhash
+ *         any more.
+ *
+ * Returned Value:
+ *   None.
+ *
+ * Assumptions:
+ *   This can select another address environment (kernel build).
+ *
+ ****************************************************************************/
+
+void nxsem_recover_mholder(FAR struct tcb_s *tcb)
+{
+  uint32_t holder = NXSEM_MAKE_MHOLDER(tcb->pid);
+#ifdef CONFIG_BUILD_KERNEL
+  FAR struct addrenv_s *oldenv = NULL;
+  bool selected = false;
+#endif
+  FAR struct tcb_s *wtcb;
+  FAR sem_t *sem;
+  irqstate_t flags;
+  int i;
+
+  flags = enter_critical_section();
+
+  for (i = 0; i < g_npidhash; i++)
+    {
+      wtcb = g_pidhash[i];
+      if (wtcb == NULL || wtcb->task_state != TSTATE_WAIT_SEM)
+        {
+          continue;
+        }
+
+      sem = wtcb->waitobj;
+
+#ifdef CONFIG_BUILD_KERNEL
+      /* A semaphore in user memory has waiters of its process only.  Read
+       * it in that address environment: the current one can be another.
+       */
+
+      if (up_addrenv_user_vaddr((uintptr_t)sem))
+        {
+          if (wtcb->addrenv_own == NULL ||
+              wtcb->addrenv_own != tcb->addrenv_own)
+            {
+              continue;
+            }
+
+          if (!selected)
+            {
+              addrenv_select(tcb->addrenv_own, &oldenv);
+              selected = true;
+            }
+        }
+#endif
+
+      if ((atomic_read(NXSEM_MHOLDER(sem)) & ~NXSEM_MBLOCKING_BIT) ==
+          holder)
+        {
+          nxsem_wait_irq(wtcb, EOWNERDEAD);
+        }
+    }
+
+#ifdef CONFIG_BUILD_KERNEL
+  if (selected)
+    {
+      addrenv_restore(oldenv);
+    }
+#endif
 
   leave_critical_section(flags);
 }
