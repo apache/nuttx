@@ -199,6 +199,7 @@ static int elf_fixup_loadbinary(FAR struct binary_s *binp,
                      fixup->phdr[i].p_filesz);
             }
 
+#ifndef CONFIG_ELF_FIXUP_SKIP_ZERO_BSS
           /* Zero out the uninitialized data segment (BSS) */
 
           memset((FAR void *)(fixup->phdr[i].p_vaddr +
@@ -212,6 +213,7 @@ static int elf_fixup_loadbinary(FAR struct binary_s *binp,
                   binp->heapsize : 0)
 #endif
                   );
+#endif
         }
 
 #ifdef CONFIG_ARCH_ADDRENV
