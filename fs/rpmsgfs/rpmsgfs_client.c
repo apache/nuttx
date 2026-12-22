@@ -494,6 +494,79 @@ fail:
 }
 
 /****************************************************************************
+ * Name: rpmsgfs_setlkw
+ *
+ * Description:
+ *   Send FIOC_SETLKW and wait for the reply, which the server sends when
+ *   it grants the lock.  A signal or a cancellation ends the wait: then
+ *   the server is asked to drop the request, and the reply to the request
+ *   is awaited, as in file_setlk().
+ *
+ * Input Parameters:
+ *   priv - The client endpoint
+ *   msg  - The FIOC_SETLKW request, in a tx buffer of the endpoint
+ *   len  - The length of the request
+ *   data - The struct flock of the caller
+ *
+ * Returned Value:
+ *   0 if the lock is set, else a negated errno value: -EINTR for a signal,
+ *   -ECANCELED for a cancellation.
+ *
+ ****************************************************************************/
+
+static int rpmsgfs_setlkw(FAR struct rpmsgfs_s *priv,
+                          FAR struct rpmsgfs_header_s *msg, size_t len,
+                          FAR void *data)
+{
+  struct rpmsgfs_cookie_s cookie;
+  struct rpmsgfs_header_s cancel;
+  int ret;
+
+  memset(&cookie, 0, sizeof(cookie));
+  nxsem_init(&cookie.sem, 0, 0);
+  cookie.data = data;
+
+  msg->command = RPMSGFS_IOCTL;
+  msg->result  = -ENXIO;
+  msg->cookie  = (uintptr_t)&cookie;
+
+  ret = rpmsg_send_nocopy(&priv->ept, msg, len);
+  if (ret < 0)
+    {
+      rpmsg_release_tx_buffer(&priv->ept, msg);
+      goto out;
+    }
+
+  ret = nxsem_wait(&cookie.sem);
+  if (ret < 0)
+    {
+      /* The server sends one reply to the request in any case: the grant,
+       * or -ECANCELED if it dropped the request.  The cookie must live
+       * until that reply comes.
+       */
+
+      memset(&cancel, 0, sizeof(cancel));
+      cancel.command = RPMSGFS_CANCEL;
+      cancel.cookie  = (uintptr_t)&cookie;
+      rpmsg_send(&priv->ept, &cancel, sizeof(cancel));
+
+      rpmsg_wait(&priv->ept, &cookie.sem);
+      if (cookie.result != -ECANCELED)
+        {
+          ret = cookie.result;
+        }
+    }
+  else
+    {
+      ret = cookie.result;
+    }
+
+out:
+  nxsem_destroy(&cookie.sem);
+  return ret;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -709,9 +782,13 @@ int rpmsgfs_client_ioctl(FAR void *handle, int fd,
       memcpy(msg->buf, (FAR void *)(uintptr_t)arg, arglen);
     }
 
-  /* FIOC_SETLKW blocks here: the server defers its reply until the lock is
-   * granted, so only this caller waits (rpmsg_wait is uninterruptible).
-   */
+  /* The server defers its reply to FIOC_SETLKW until it grants the lock */
+
+  if (request == FIOC_SETLKW)
+    {
+      return rpmsgfs_setlkw(priv, (FAR struct rpmsgfs_header_s *)msg, len,
+                            (FAR void *)(uintptr_t)arg);
+    }
 
   return rpmsgfs_send_recv(handle, RPMSGFS_IOCTL, false,
                            (FAR struct rpmsgfs_header_s *)msg, len,

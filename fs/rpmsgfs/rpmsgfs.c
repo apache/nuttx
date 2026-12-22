@@ -656,6 +656,16 @@ static int rpmsgfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
   DEBUGASSERT(fs != NULL);
 
+  /* FIOC_SETLKW can wait for a long time: it does not hold the lock of the
+   * mount, so that other calls on the mount (such as the unlock by the
+   * owner of the file lock) do not wait for it.
+   */
+
+  if (cmd == FIOC_SETLKW)
+    {
+      return rpmsgfs_client_ioctl(fs->handle, hf->fd, cmd, arg);
+    }
+
   /* Take the lock */
 
   ret = nxmutex_lock(&fs->fs_lock);
