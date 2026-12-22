@@ -390,13 +390,13 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
 #endif
 #ifdef CONFIG_MM_DUMP_ON_FAILURE
       minfo = mm_mallinfo(heap);
-      mwarn("Total:%d, used:%d, free:%d, largest:%d, nused:%d, nfree:%d\n",
+      mwarn("Total:%u, used:%u, free:%u, largest:%u, nused:%u, nfree:%u\n",
             minfo.arena, minfo.uordblks, minfo.fordblks,
             minfo.mxordblk, minfo.aordblks, minfo.ordblks);
 
       mm_trace_diag(DIAG_MM_ALLOC_FAIL,
-                    "size:%zu, total:%d, used:%d, free:%d, "
-                    "largest:%d, nused:%d, nfree:%d",
+                    "size:%zu, total:%u, used:%u, free:%u, "
+                    "largest:%u, nused:%u, nfree:%u",
                     alignsize, minfo.arena, minfo.uordblks, minfo.fordblks,
                     minfo.mxordblk, minfo.aordblks, minfo.ordblks);
 #  ifdef CONFIG_MM_RECORD_PID
