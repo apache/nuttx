@@ -204,6 +204,20 @@ function(nuttx_add_romfs)
     set(IMGNAME romfs.img)
   endif()
 
+  # The array is const and aligned, unless the caller gives NONCONST
+
+  if(NONCONST)
+    set(CONST_COMMANDS)
+  else()
+    set(CONST_COMMANDS
+        COMMAND sed -E -e
+        "s/^unsigned char/const unsigned char aligned_data\\(4\\)/g"
+        romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp
+        romfs_${NAME}.${EXTENSION} COMMAND bash -c
+        'echo \"\#include <nuttx/compiler.h>\" | cat - romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp romfs_${NAME}.${EXTENSION}'
+    )
+  endif()
+
   add_custom_command(
     OUTPUT romfs_${NAME}.${EXTENSION}
     COMMAND ${CMAKE_COMMAND} -E rm -rf romfs_${NAME}
@@ -211,15 +225,7 @@ function(nuttx_add_romfs)
     COMMAND if \[ \"${PATH}\" != \"\" \]; then ${CMAKE_COMMAND} -E
             copy_directory ${PATH} romfs_${NAME} \; fi
     COMMAND genromfs -f ${IMGNAME} -d romfs_${NAME} -V ${NAME}
-    COMMAND xxd -i ${IMGNAME} romfs_${NAME}.${EXTENSION}
-    COMMAND
-      if ! [ -z "${NONCONST}" ]\; then sed -E -e
-      "s/^unsigned char/const unsigned char aligned_data\\(4\\)/g"
-      romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp
-      romfs_${NAME}.${EXTENSION} \; fi
-    COMMAND
-      bash -c
-      'echo \"\#include <nuttx/compiler.h>\" | cat - romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp romfs_${NAME}.${EXTENSION}'
+    COMMAND xxd -i ${IMGNAME} romfs_${NAME}.${EXTENSION} ${CONST_COMMANDS}
     DEPENDS ${DEPENDS})
 
   if(NOT HEADER)
