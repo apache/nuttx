@@ -1190,7 +1190,6 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
   FAR struct tcb_s *tcb = nxsched_get_tcb(state->pid);
   FAR uint8_t *reg;
 
-  reg = (FAR uint8_t *)tcb->xcp.regs;
   if (state->pid == _SCHED_GETTID())
     {
       if (up_interrupt_context() && running_regs())
@@ -1202,6 +1201,19 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
           up_saveusercontext(state->running_regs);
           reg = state->running_regs;
         }
+    }
+  else if (tcb != NULL)
+    {
+      reg = (FAR uint8_t *)tcb->xcp.regs;
+    }
+  else
+    {
+      /* The task is gone; report zeroed registers instead of whatever
+       * the save buffer holds from an earlier query.
+       */
+
+      memset(state->running_regs, 0, XCPTCONTEXT_SIZE);
+      reg = state->running_regs;
     }
 
   state->xcpregs = reg;
