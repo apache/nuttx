@@ -30,6 +30,7 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "libc.h"
 
@@ -87,6 +88,18 @@ int lib_getfullpath(int dirfd, FAR const char *path,
   else
     {
       int ret;
+      struct stat st;
+
+      ret = fstat(dirfd, &st);
+      if (ret < 0)
+        {
+          return -get_errno();
+        }
+
+      if (!S_ISDIR(st.st_mode))
+        {
+          return -ENOTDIR;
+        }
 
       /* Get real directory path by dirfd */
 
