@@ -34,7 +34,7 @@
 
 FAR FILE *tmpfile(void)
 {
-  char path[L_tmpnam] = P_tmpdir "/XXXXXX.tmp";
+  char path[L_tmpnam] = P_tmpdir "/XXXXXX";
   FAR FILE *fp = NULL;
   int fd;
 
