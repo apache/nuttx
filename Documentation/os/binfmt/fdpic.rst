@@ -351,8 +351,14 @@ these do so:
 ``qsort``, ``bsearch``, ``lfind``/``lsearch``, ``tsearch``, ``tfind``,
 ``tdelete``, ``twalk``, ``tdestroy``, ``pthread_create``,
 ``signal``/``sigaction``, ``task_create``/``task_create_with_stack``,
-``task_spawn``, ``pthread_once``, ``scandir``, and
+``task_spawn``, ``pthread_once``, ``pthread_key_create``, ``scandir``,
+``atexit``/``on_exit``/``at_quick_exit``, and
 ``mq_notify``/``timer_create`` with ``SIGEV_THREAD``.
+
+``__cxa_atexit`` does not resolve its function: a C++ module is built with
+``-fno-use-cxa-atexit`` and calls ``atexit()``, and the C++ library of the
+firmware can call ``__cxa_atexit()`` with a firmware function while a
+module runs.
 
 Whether a pointer is a descriptor is decided by reading the PIC base
 register: a module's task runs with its data base there, a firmware task
