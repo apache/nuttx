@@ -29,6 +29,7 @@
 #include <nuttx/tls.h>
 
 #include <unistd.h>
+#include <signal.h>
 #include <stdio.h>
 #include <sys/wait.h>
 #include <errno.h>
@@ -144,6 +145,46 @@ static void atfork_parent(void)
 }
 #endif
 
+#if defined(CONFIG_ARCH_HAVE_FORK) && !defined(CONFIG_DISABLE_ALL_SIGNALS)
+/****************************************************************************
+ * Name: fork_block_signals
+ *
+ * Description:
+ *   Block every signal of the calling thread and save its mask in oset.
+ *   fork() holds the lock of the task information from here until the
+ *   lock is free in the parent and in the child.  A signal that is pending
+ *   for the child is delivered on its first return to user mode, before
+ *   fork() gives the child a free copy of the lock.  The child inherits
+ *   the mask, so its handlers wait until then.
+ *
+ ****************************************************************************/
+
+static void fork_block_signals(FAR sigset_t *oset)
+{
+  sigset_t set;
+
+  sigfillset(&set);
+  sigprocmask(SIG_SETMASK, &set, oset);
+}
+
+/****************************************************************************
+ * Name: fork_restore_signals
+ *
+ * Description:
+ *   Set the mask that fork_block_signals() saved.  A signal that came in
+ *   meanwhile is delivered now.
+ *
+ ****************************************************************************/
+
+static void fork_restore_signals(FAR const sigset_t *oset)
+{
+  sigprocmask(SIG_SETMASK, oset, NULL);
+}
+#elif defined(CONFIG_ARCH_HAVE_FORK)
+#  define fork_block_signals(oset)
+#  define fork_restore_signals(oset)
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -228,6 +269,9 @@ pid_t vfork(void)
 pid_t fork(void)
 {
   FAR struct task_info_s *info = task_get_info();
+#ifndef CONFIG_DISABLE_ALL_SIGNALS
+  sigset_t oset;
+#endif
   pid_t pid;
 
 #ifdef CONFIG_PTHREAD_ATFORK
@@ -239,6 +283,12 @@ pid_t fork(void)
     }
 #endif
 
+  /* No signal handler runs while the lock below is held, in the parent or
+   * in the child.  See fork_block_signals().
+   */
+
+  fork_block_signals(&oset);
+
   /* Hold the lock of the task information during the copy.  Then no other
    * thread changes the environment, the exit functions or the fork
    * handlers while the child gets its copy of them.
@@ -247,6 +297,7 @@ pid_t fork(void)
   pid = nxrmutex_lock(&info->ta_lock);
   if (pid < 0)
     {
+      fork_restore_signals(&oset);
 #ifdef CONFIG_PTHREAD_ATFORK
       atfork_parent();
 #endif
@@ -261,6 +312,7 @@ pid_t fork(void)
       /* The copy of the lock has a holder that is not in the child */
 
       nxrmutex_init(&info->ta_lock);
+      fork_restore_signals(&oset);
 #ifdef CONFIG_PTHREAD_ATFORK
       atfork_child();
 #endif
@@ -268,6 +320,7 @@ pid_t fork(void)
   else
     {
       nxrmutex_unlock(&info->ta_lock);
+      fork_restore_signals(&oset);
 #ifdef CONFIG_PTHREAD_ATFORK
       atfork_parent();
 #endif
