@@ -91,7 +91,7 @@ void riscv_imsic_send_ipi(int cpu)
    * target hart before the interrupt arrives.
    */
 
-  __asm__ __volatile__ ("fence rw, w" ::: "memory");
+  __asm__ __volatile__ ("fence rw, ow" ::: "memory");
 
   putreg32(RISCV_IMSIC_IPI_ID, page + RISCV_IMSIC_MMIO_PAGE_LE);
 }
