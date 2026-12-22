@@ -102,6 +102,12 @@ struct elf_dumpinfo_s
 static uint8_t g_running_regs[XCPTCONTEXT_SIZE]
                aligned_data(XCPTCONTEXT_ALIGN);
 
+#ifdef CONFIG_BOARD_COREDUMP_DEV
+/* Sequence number of the next core dump written to the device. */
+
+static uint32_t g_coredump_seqno;
+#endif
+
 #ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
 static struct lib_lzfoutstream_s  g_lzfstream;
 #endif
@@ -903,6 +909,7 @@ static void coredump_dump_syslog(pid_t pid, uint32_t level)
 static void coredump_dump_dev(pid_t pid, uint32_t level)
 {
   FAR void *stream = &g_devstream;
+  struct coredump_head_s head;
   int ret;
 
 # if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || defined(CONFIG_BOARD_COREDUMP_MTDDEV)
@@ -924,6 +931,14 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
       return;
     }
 # endif
+
+  /* The head stays outside a compressed payload so a reader can find
+   * and compare dumps without inflating them.
+   */
+
+  head.magic = COREDUMP_MAGIC;
+  head.seqno = g_coredump_seqno++;
+  lib_stream_puts(stream, &head, sizeof(head));
 
 # ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   lib_lzfoutstream(&g_lzfstream, stream);
