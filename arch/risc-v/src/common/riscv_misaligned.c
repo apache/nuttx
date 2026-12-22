@@ -224,6 +224,7 @@ typedef struct
   uint8_t *src;
   int      len;
   bool     sext;
+  bool     nanbox;
 } riscv_insn_ctx_t;
 
 /****************************************************************************
@@ -338,9 +339,10 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* flw share the same encoding layout with lw */
 
         imm = insn.lw.imm2 << 2 | insn.lw.imm53 << 3 | insn.lw.imm6 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F8 + insn.lw.rd];
-        ctx->src  = (uint8_t *)regs[REG_X8 + insn.lw.rs1] + imm;
-        ctx->len  = 4;
+        ctx->dest   = (uint8_t *)&regs[REG_F8 + insn.lw.rd];
+        ctx->src    = (uint8_t *)regs[REG_X8 + insn.lw.rs1] + imm;
+        ctx->len    = 4;
+        ctx->nanbox = true;
         break;
 
       case INSN_C_FLWSP:
@@ -349,9 +351,10 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
 
         imm = insn.lwsp.imm42 << 2 | insn.lwsp.imm5 << 5 |
               insn.lwsp.imm76 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F0 + insn.lwsp.rd];
-        ctx->src  = (uint8_t *)regs[REG_SP] + imm;
-        ctx->len  = 4;
+        ctx->dest   = (uint8_t *)&regs[REG_F0 + insn.lwsp.rd];
+        ctx->src    = (uint8_t *)regs[REG_SP] + imm;
+        ctx->len    = 4;
+        ctx->nanbox = true;
         break;
 
       case INSN_C_FSW:
@@ -526,7 +529,8 @@ static bool decode_insn(uintptr_t *regs, riscv_insn_ctx_t *ctx)
 
         /* Is instruction flw or fld ? */
 
-        ctx->len = insn.l.funct3 == 0x2 ? 4 : 8;
+        ctx->len    = insn.l.funct3 == 0x2 ? 4 : 8;
+        ctx->nanbox = (ctx->len == 4);
         break;
 
       case INSN_FSW:
@@ -579,7 +583,7 @@ int riscv_misaligned(int irq, void *context, void *arg)
 
   riscv_insn_ctx_t ctx =
     {
-      NULL, NULL, 0, false
+      NULL, NULL, 0, false, false
     };
 
   /* Try to decode compressed instruction if it is */
@@ -601,6 +605,16 @@ int riscv_misaligned(int irq, void *context, void *arg)
   /* Byte copy */
 
   memcpy(ctx.dest, ctx.src, ctx.len);
+
+#if defined(CONFIG_ARCH_DPFPU) || defined(CONFIG_ARCH_QPFPU)
+  /* NaN-box single-precision loads into wider FP register slots. */
+
+  if (ctx.nanbox)
+    {
+      memset(ctx.dest + ctx.len, 0xff,
+             INT_REG_SIZE * FPU_REG_SIZE - ctx.len);
+    }
+#endif
 
   /* Do sign extension on need */
 
