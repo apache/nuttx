@@ -32,6 +32,7 @@
 #include <errno.h>
 
 #include <nuttx/addrenv.h>
+#include <nuttx/arch.h>
 #include <nuttx/debug.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/irq.h>
@@ -232,6 +233,24 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
 #ifdef CONFIG_MM_TASK_HEAP
   if (ttype == TCB_FLAG_TTYPE_TASK)
     {
+#if defined(CONFIG_BUILD_KERNEL)
+      FAR struct addrenv_s *addrenv;
+
+      addrenv = tcb->addrenv_curr != NULL ?
+                tcb->addrenv_curr : this_task()->addrenv_curr;
+      if (addrenv == NULL)
+        {
+          ret = -EINVAL;
+          goto errout_with_group;
+        }
+
+      ret = up_addrenv_vheap(&addrenv->addrenv,
+                             (FAR void **)&group->tg_heap);
+      if (ret < 0)
+        {
+          goto errout_with_group;
+        }
+#else
       if (share != NULL)
         {
           /* The child runs in the memory image of the parent: share its
@@ -251,6 +270,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
               goto errout_with_group;
             }
         }
+#endif
     }
 #endif
 
@@ -368,7 +388,7 @@ errout_with_group:
 
   if (group != &g_kthread_group)
     {
-#ifdef CONFIG_MM_TASK_HEAP
+#if defined(CONFIG_MM_TASK_HEAP) && !defined(CONFIG_BUILD_KERNEL)
       /* Drop this group's reference to its heap. */
 
       if (group->tg_heap != NULL &&

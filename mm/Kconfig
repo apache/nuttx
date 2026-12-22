@@ -557,8 +557,6 @@ endif # MM_UBSAN
 config MM_TASK_HEAP
 	bool "support task heap"
 	default n
-	depends on !BUILD_KERNEL
-	depends on MM_KERNEL_HEAP
 	---help---
 		Support task heap.
 
