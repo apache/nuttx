@@ -87,6 +87,11 @@
 
 void umm_initialize(FAR void *heap_start, size_t heap_size)
 {
+#if defined(CONFIG_BUILD_PROTECTED) && defined(__KERNEL__)
+  FAR struct mm_heap_s **heap = &USERSPACE_HEAP;
+#else
+  FAR struct mm_heap_s **heap = &g_mmheap;
+#endif
   struct mm_heap_config_s config;
 #if !defined(CONFIG_BUILD_KERNEL) && defined(CONFIG_MM_POOL_PARAM)
   /* Array of mm_pool_config_s, indexed by this_cpu().
@@ -107,14 +112,14 @@ void umm_initialize(FAR void *heap_start, size_t heap_size)
   config.size  = heap_size;
 #ifdef CONFIG_BUILD_KERNEL
   config.nokasan = true;
-  mm_initialize_pool(&config, NULL, &USR_HEAP);
+  mm_initialize_pool(&config, NULL, heap);
 #else
   config.name = "Umem";
 #  ifdef CONFIG_MM_POOL_PARAM
   DEBUGASSERT(cpu < nitems(pool_configs));
-  mm_initialize_pool(&config, &pool_configs[cpu], &USR_HEAP);
+  mm_initialize_pool(&config, &pool_configs[cpu], heap);
 #  else
-  mm_initialize_pool(&config, NULL, &USR_HEAP);
+  mm_initialize_pool(&config, NULL, heap);
 #  endif
 #endif
 
@@ -124,7 +129,7 @@ void umm_initialize(FAR void *heap_start, size_t heap_size)
    * only takes effect on the system heaps that opt in here.
    */
 
-  mm_heap_forbid(USR_HEAP, MM_FORBID_INIT);
+  mm_heap_forbid(*heap, MM_FORBID_INIT);
 #endif
 }
 
