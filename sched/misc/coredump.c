@@ -106,6 +106,12 @@ typedef uint8_t running_regs_t[XCPTCONTEXT_SIZE]
 static DEFINE_PER_CPU_BSS_BMP(running_regs_t, g_running_regs);
 #define g_running_regs this_cpu_var_bmp(g_running_regs)
 
+#ifdef CONFIG_BOARD_COREDUMP_DEV
+/* Sequence number of the next core dump written to the device. */
+
+static uint32_t g_coredump_seqno;
+#endif
+
 #ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
 static DEFINE_PER_CPU_BSS_BMP(struct lib_lzfoutstream_s, g_lzfstream);
 #define g_lzfstream this_cpu_var_bmp(g_lzfstream)
@@ -914,6 +920,7 @@ static void coredump_dump_syslog(pid_t pid, uint32_t level)
 static void coredump_dump_dev(pid_t pid, uint32_t level)
 {
   FAR void *stream = &g_devstream;
+  struct coredump_head_s head;
   int ret;
 
 # if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || defined(CONFIG_BOARD_COREDUMP_MTDDEV)
@@ -935,6 +942,14 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
       return;
     }
 # endif
+
+  /* The head stays outside a compressed payload so a reader can find
+   * and compare dumps without inflating them.
+   */
+
+  head.magic = COREDUMP_MAGIC;
+  head.seqno = g_coredump_seqno++;
+  lib_stream_puts(stream, &head, sizeof(head));
 
 # ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   lib_lzfoutstream(&g_lzfstream, stream);
