@@ -123,7 +123,7 @@ struct lib_sistream_s
   off_t                  nget;    /* Total number of characters gotten.  Written
                                    * by get method, readable by user */
   lib_sigetc_t           getc;    /* Get one character from the instream */
-  lib_gets_t             gets;    /* Get the string from the instream */
+  lib_sigets_t           gets;    /* Get the string from the instream */
   lib_siseek_t           seek;    /* Seek to a position in the instream */
 };
 
@@ -167,6 +167,24 @@ struct lib_memsostream_s
   FAR char              *buffer;  /* Address of first byte in the buffer */
   off_t                  offset;  /* Current buffer offset in bytes */
   size_t                 buflen;  /* Size of the buffer in bytes */
+};
+
+/* These are wrap-around stream wrappers.  Reads/writes wrap back to
+ * the beginning of the backend stream when the end is reached.
+ */
+
+struct lib_wrapsostream_s
+{
+  struct lib_sostream_s   common;
+  FAR struct lib_sostream_s *backend;
+  off_t                   length;
+};
+
+struct lib_wrapsistream_s
+{
+  struct lib_sistream_s   common;
+  FAR struct lib_sistream_s *backend;
+  off_t                   length;
 };
 
 /* These are streams that operate on a FILE */
@@ -376,6 +394,29 @@ void lib_memsistream(FAR struct lib_memsistream_s *stream,
                      FAR const char *bufstart, size_t buflen);
 void lib_memsostream(FAR struct lib_memsostream_s *stream,
                      FAR char *bufstart, size_t buflen);
+
+/****************************************************************************
+ * Name: lib_wrapsostream_init, lib_wrapsistream_init
+ *
+ * Description:
+ *   Initialize wrap-around stream wrappers.  Reads/writes wrap back to
+ *   the beginning of the backend stream when the end is reached.
+ *   The stream length is auto-detected via SEEK_END on the backend.
+ *
+ * Input Parameters:
+ *   stream  - User allocated, uninitialized instance of stream
+ *             wrapper.
+ *   backend - The stream to wrap around.
+ *
+ * Returned Value:
+ *   None (User allocated instance initialized).
+ *
+ ****************************************************************************/
+
+void lib_wrapsostream_init(FAR struct lib_wrapsostream_s *stream,
+                           FAR struct lib_sostream_s *backend);
+void lib_wrapsistream_init(FAR struct lib_wrapsistream_s *stream,
+                           FAR struct lib_sistream_s *backend);
 
 /****************************************************************************
  * Name: lib_stdinstream, lib_stdoutstream
