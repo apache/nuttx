@@ -97,7 +97,17 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
   DEBUGASSERT(ptcb);
   DEBUGASSERT(chtcb);
 
+  /* The resident set of the caller, for the use that the new image takes
+   * below.  The count walks the page tables: not in the critical section.
+   */
+
+  nxsched_update_maxrss(ptcb);
+
   flags = enter_critical_section();
+
+  /* The new image takes the resource use of the process (getrusage()) */
+
+  nxsched_exec_usage(ptcb, chtcb);
 
   pndx  = PIDHASH(ptcb->pid);
   chndx = PIDHASH(chtcb->pid);

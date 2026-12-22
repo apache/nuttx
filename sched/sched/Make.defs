@@ -30,7 +30,7 @@ CSRCS += sched_yield.c sched_rrgetinterval.c sched_foreach.c
 CSRCS += sched_lock.c sched_unlock.c sched_lockcount.c
 CSRCS += sched_idletask.c sched_self.c sched_get_stackinfo.c sched_get_tls.c
 CSRCS += sched_sysinfo.c sched_get_stateinfo.c sched_getcpu.c
-CSRCS += sched_switchcontext.c sched_sleep.c
+CSRCS += sched_switchcontext.c sched_sleep.c sched_getrusage.c
 
 ifneq ($(CONFIG_SCHED_INLINE_ADDPRIORITIZED),y)
 CSRCS += sched_addprioritized.c
@@ -62,7 +62,7 @@ CSRCS += sched_suspend.c
 endif
 
 ifeq ($(CONFIG_SCHED_WAITPID),y)
-CSRCS += sched_waitpid.c
+CSRCS += sched_waitpid.c sched_wait4.c
 ifeq ($(CONFIG_SCHED_HAVE_PARENT),y)
 CSRCS += sched_waitid.c sched_wait.c
 endif

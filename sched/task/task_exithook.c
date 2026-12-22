@@ -154,6 +154,86 @@ static inline void nxtask_exitstatus(FAR struct task_group_s *group,
 #endif /* CONFIG_SCHED_CHILD_STATUS */
 
 /****************************************************************************
+ * Name: nxtask_exitusage
+ *
+ * Description:
+ *   Keep the resource use of an ended process in the child status of its
+ *   parent: its own use and the use of its waited-for children.  A wait
+ *   for the child gives it (wait4()) and adds it to the waited-for
+ *   children of the parent (getrusage()).
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_SCHED_CHILD_STATUS) && defined(HAVE_SCHED_RUSAGE)
+static void nxtask_exitusage(FAR struct task_group_s *group,
+                             FAR struct tcb_s *ctcb)
+{
+  FAR struct child_status_s *child;
+
+  if ((group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+    {
+      child = group_find_child(group, ctcb->group->tg_pid);
+      if (child)
+        {
+          nxsched_group_usage(ctcb, &child->ch_usage);
+          nxsched_add_usage(&child->ch_usage, &ctcb->group->tg_cusage);
+        }
+    }
+}
+#else
+#  define nxtask_exitusage(group,ctcb)
+#endif
+
+/****************************************************************************
+ * Name: nxtask_exitmaxrss
+ *
+ * Description:
+ *   Count the resident set of the process at the exit of its last thread,
+ *   for getrusage() and wait4() of the parent.  The other threads of the
+ *   process are in exit processing.  Two threads that exit at the same
+ *   time can both count, which only repeats the count.
+ *
+ ****************************************************************************/
+
+#ifdef HAVE_SCHED_MAXRSS
+static void nxtask_exitmaxrss(FAR struct tcb_s *tcb)
+{
+#ifdef HAVE_GROUP_MEMBERS
+  FAR struct task_group_s *group = tcb->group;
+  FAR struct tcb_s *mtcb;
+  irqstate_t flags;
+  bool last = true;
+
+  if (group == NULL)
+    {
+      return;
+    }
+
+  flags = spin_lock_irqsave(&group->tg_lock);
+  sq_for_every_entry(&group->tg_members, mtcb, struct tcb_s, member)
+    {
+      if (mtcb != tcb && (atomic_read(&mtcb->shared_flags) &
+                          TCB_FLAG_EXIT_PROCESSING) == 0)
+        {
+          last = false;
+          break;
+        }
+    }
+
+  spin_unlock_irqrestore(&group->tg_lock, flags);
+  if (!last)
+    {
+      return;
+    }
+#endif
+
+  nxsched_update_maxrss(tcb);
+}
+#else
+#  define nxtask_exitmaxrss(tcb)
+#endif
+
+/****************************************************************************
  * Name: nxtask_groupexit
  *
  * Description:
@@ -246,6 +326,7 @@ static inline void nxtask_sigchild(pid_t ppid, FAR struct tcb_s *ctcb,
     {
       /* Mark that all of the threads in the task group have exited */
 
+      nxtask_exitusage(pgrp, ctcb);
       nxtask_groupexit(pgrp, chgrp->tg_pid);
 
       /* Create the siginfo structure.  We don't actually know the cause.
@@ -300,6 +381,7 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
        */
 
       nxtask_exitstatus(ptcb->group, ctcb, status);
+      nxtask_exitusage(ptcb->group, ctcb);
       nxtask_groupexit(ptcb->group, ctcb->group->tg_pid);
 
 #else /* CONFIG_SCHED_CHILD_STATUS */
@@ -542,6 +624,10 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status, tstate_t exit_state)
    */
 
   tcb_timer_cancel_sync(tcb);
+
+  /* The resident set of the process at the exit of its last thread */
+
+  nxtask_exitmaxrss(tcb);
 
   flags = enter_critical_section();
 

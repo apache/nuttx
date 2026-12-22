@@ -71,6 +71,21 @@
 #  define HAVE_GROUP_MEMBERS  1
 #endif
 
+/* The resource use of a process (getrusage(), wait4()): the CPU time needs
+ * the run time of the threads, the largest resident set needs address
+ * environments.
+ */
+
+#undef HAVE_SCHED_MAXRSS
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_MM_PGALLOC)
+#  define HAVE_SCHED_MAXRSS 1
+#endif
+
+#undef HAVE_SCHED_RUSAGE
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0 || defined(HAVE_SCHED_MAXRSS)
+#  define HAVE_SCHED_RUSAGE 1
+#endif
+
 /* Sporadic scheduling */
 
 #ifndef CONFIG_SCHED_SPORADIC_MAXREPL
@@ -385,6 +400,18 @@ struct sporadic_s
 
 #endif /* CONFIG_SCHED_SPORADIC */
 
+/* struct sched_usage_s *****************************************************/
+
+/* The resource use of a process that getrusage() and wait4() give: the CPU
+ * time in perf_gettime() units and the largest resident set in KiB.
+ */
+
+struct sched_usage_s
+{
+  clock_t run_time;                 /* CPU time                                */
+  size_t  maxrss;                   /* Largest resident set size, in KiB       */
+};
+
 /* struct child_status_s ****************************************************/
 
 /* This structure is used to maintain information about child tasks.
@@ -406,6 +433,10 @@ struct child_status_s
   int     ch_status;                /* Child exit status                       */
 #ifdef CONFIG_SCHED_USER_IDENTITY
   uid_t   ch_uid;                   /* Child real user ID at exit              */
+#endif
+#ifdef HAVE_SCHED_RUSAGE
+  struct sched_usage_s ch_usage;    /* Use of the child and of its waited-for
+                                     * children, at exit                       */
 #endif
 };
 #endif
@@ -545,6 +576,12 @@ struct task_group_s
 #  endif
 #endif
 
+#ifdef HAVE_SCHED_RUSAGE
+  /* Resource use (getrusage()) *********************************************/
+
+  struct sched_usage_s tg_usage;    /* CPU time before execve(), largest RSS */
+#endif
+
 #ifdef CONFIG_BINFMT_LOADABLE
   /* Loadable module support ************************************************/
 
@@ -556,6 +593,9 @@ struct task_group_s
 
 #ifdef CONFIG_SCHED_CHILD_STATUS
   FAR struct child_status_s *tg_children; /* Head of a list of child status     */
+#  ifdef HAVE_SCHED_RUSAGE
+  struct sched_usage_s tg_cusage;         /* Use of the waited-for children     */
+#  endif
 #else
   uint16_t tg_nchildren;                  /* This is the number active children */
 #endif

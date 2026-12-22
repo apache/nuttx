@@ -48,7 +48,8 @@ set(SRCS
     sched_sysinfo.c
     sched_get_stateinfo.c
     sched_switchcontext.c
-    sched_sleep.c)
+    sched_sleep.c
+    sched_getrusage.c)
 
 if(NOT CONFIG_SCHED_INLINE_ADDPRIORITIZED)
   list(APPEND SRCS sched_addprioritized.c)
@@ -80,7 +81,7 @@ if(CONFIG_SIG_SIGSTOP_ACTION)
 endif()
 
 if(CONFIG_SCHED_WAITPID)
-  list(APPEND SRCS sched_waitpid.c)
+  list(APPEND SRCS sched_waitpid.c sched_wait4.c)
   if(CONFIG_SCHED_HAVE_PARENT)
     list(APPEND SRCS sched_waitid.c sched_wait.c)
   endif()
