@@ -33,6 +33,10 @@
 #include <nuttx/mutex.h>
 #include <nuttx/tls.h>
 
+#ifdef CONFIG_FDPIC
+#  include <nuttx/fdpic.h>
+#endif
+
 #if defined(CONFIG_TLS_NELEM) && CONFIG_TLS_NELEM > 0
 
 /****************************************************************************
@@ -93,6 +97,15 @@ int pthread_key_create(FAR pthread_key_t *key,
 
   DEBUGASSERT(key != NULL);
   DEBUGASSERT(info != NULL);
+
+#ifdef CONFIG_FDPIC
+  /* An FDPIC module passes the address of a function descriptor, not a
+   * code address.  The destructor runs in a thread of the same process.
+   */
+
+  destructor = (CODE void (*)(FAR void *))
+               fdpic_callback((FAR void *)destructor);
+#endif
 
   /* Search for an unused index.  This is done in a critical section here to
    * avoid concurrent modification of the group TLS index set.
