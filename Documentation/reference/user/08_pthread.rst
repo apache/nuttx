@@ -393,7 +393,10 @@ No support for the following pthread interfaces is provided by NuttX:
   (``OK``). Otherwise, an error number will be returned to indicate the
   error:
 
-  -  ``To be provided``.
+  -  ``EINVAL``. The stack of the caller (``pthread_attr_setstack()``) is
+     not aligned to ``STACK_ALIGNMENT``: the stack frame alignment of the
+     architecture or, with ``CONFIG_TLS_ALIGNED``,
+     ``2^CONFIG_TLS_LOG2_MAXSTACK`` bytes.
 
   **Assumptions/Limitations:**
 

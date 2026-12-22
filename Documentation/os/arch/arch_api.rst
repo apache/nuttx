@@ -103,6 +103,9 @@ APIs Exported by Architecture-Specific Logic to NuttX
   :param tcb: The TCB of new task.
   :param stack_size: The allocated stack size.
 
+  The callers give EINVAL for a stack that is not aligned to
+  ``STACK_ALIGNMENT``, so ``stack`` is always aligned.
+
   NOTE: Unlike ``up_stack_create()`` and ``up_stack_release``, this
   function does not require the task type (``ttype``) parameter. The
   TCB flags will always be set to provide the task type to
