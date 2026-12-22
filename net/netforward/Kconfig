@@ -107,8 +107,8 @@ config NET_IPFORWARD_MULTICAST_NENTRIES
 	---help---
 		The maximum number of (*,G) entries of the multicast forwarding
 		table, for IPv4 and IPv6 together.  The table is statically
-		allocated, each entry takes 24 bytes with IPv6 and 12 bytes
-		without.
+		allocated, each entry takes 56 bytes when IPv6 is enabled and
+		44 bytes for IPv4 only.
 
 config NET_FORWARD_NCALLBACKS
 	int "Temporary cached forward callbacks max number"
