@@ -237,6 +237,15 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
     }
 #endif
 
+  /* A stack of the caller must have the alignment that up_use_stack() and
+   * the TLS need (with CONFIG_TLS_ALIGNED, the TLS alignment).
+   */
+
+  if (attr->stackaddr != NULL && !STACK_IS_ALIGNED(attr->stackaddr))
+    {
+      return EINVAL;
+    }
+
   /* Allocate a TCB for the new task. */
 
   ptcb = kmm_zalloc(sizeof(struct tcb_s) + sizeof(struct pthread_entry_s));

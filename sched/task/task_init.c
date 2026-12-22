@@ -153,6 +153,16 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
     }
 #endif
 
+  /* A pre-allocated stack must have the alignment that up_use_stack() and
+   * the TLS need (with CONFIG_TLS_ALIGNED, the TLS alignment).
+   */
+
+  if (stack != NULL && !STACK_IS_ALIGNED(stack))
+    {
+      sched_trace_end();
+      return -EINVAL;
+    }
+
 #ifdef CONFIG_ARCH_ADDRENV
   /* Kernel threads do not own any address environment */
 
