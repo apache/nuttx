@@ -213,12 +213,13 @@ function(nuttx_add_romfs)
     COMMAND genromfs -f ${IMGNAME} -d romfs_${NAME} -V ${NAME}
     COMMAND xxd -i ${IMGNAME} romfs_${NAME}.${EXTENSION}
     COMMAND
-      if ! [ -z "${NONCONST}" ]\; then sed -E -i'' -e
+      if ! [ -z "${NONCONST}" ]\; then sed -E -e
       "s/^unsigned char/const unsigned char aligned_data\\(4\\)/g"
+      romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp
       romfs_${NAME}.${EXTENSION} \; fi
     COMMAND
       bash -c
-      'sed -i \"1i\\\#include <nuttx/compiler.h>\" romfs_${NAME}.${EXTENSION}'
+      'echo \"\#include <nuttx/compiler.h>\" | cat - romfs_${NAME}.${EXTENSION} > romfs_${NAME}.tmp && mv romfs_${NAME}.tmp romfs_${NAME}.${EXTENSION}'
     DEPENDS ${DEPENDS})
 
   if(NOT HEADER)
@@ -527,9 +528,11 @@ function(process_all_directory_romfs)
     COMMAND genromfs -f romfs.img -d romfs_etc -V etc
     COMMAND xxd -i romfs.img romfs_etc.c
     COMMAND
-      sed -E -i'' -e
-      "s/^unsigned char/const unsigned char aligned_data\\(4\\)/g" romfs_etc.c
-    COMMAND bash -c 'sed -i \"1i\\\#include <nuttx/compiler.h>\" romfs_etc.c'
+      sed -E -e "s/^unsigned char/const unsigned char aligned_data\\(4\\)/g"
+      romfs_etc.c > romfs_etc.tmp && mv romfs_etc.tmp romfs_etc.c
+    COMMAND
+      bash -c
+      'echo \"\#include <nuttx/compiler.h>\" | cat - romfs_etc.c > romfs_etc.tmp && mv romfs_etc.tmp romfs_etc.c'
     DEPENDS ${DEPENDS})
 
   add_custom_target(target-romfs DEPENDS ${DEPENDS})
