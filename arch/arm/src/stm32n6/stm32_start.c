@@ -278,14 +278,14 @@ void __start_c(void)
            STM32_RCC_APB4HENSR);
 
   /* Enable the LPEN bits that keep clocks running through WFI (CSLEEP).
-   * Without these, WFI halts the clocks for the AXISRAM banks and any
-   * enabled peripherals, and the system never wakes up.
+   * Without these, WFI halts the clocks for the AXISRAM banks, the FLEXRAM
+   * and any enabled peripherals, and the system never wakes up.
    */
 
   putreg32(RCC_BUSLPENR_ACLKNLPEN | RCC_BUSLPENR_ACLKNCLPEN,
            STM32_RCC_BUSLPENSR);
-  putreg32(RCC_MEMLPENR_ALLAXISRAM | RCC_MEMLPENR_CACHEAXIRAMLPEN,
-           STM32_RCC_MEMLPENSR);
+  putreg32(RCC_MEMLPENR_ALLAXISRAM | RCC_MEMLPENR_FLEXRAMLPEN |
+           RCC_MEMLPENR_CACHEAXIRAMLPEN, STM32_RCC_MEMLPENSR);
 #ifdef CONFIG_STM32_LPUART1
   putreg32(RCC_APB4LLPENR_LPUART1LPEN, STM32_RCC_APB4LLPENSR);
 #endif
