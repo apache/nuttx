@@ -75,7 +75,7 @@ int hex2mem(int fd, unsigned long baseaddr, unsigned long endpaddr,
    */
 
   lib_rawinstream(&rawinstream, fd);
-  lib_memsostream(&memoutstream, (FAR char *)baseaddr,
+  lib_memsostream(&memoutstream, (FAR char *)(uintptr_t)baseaddr,
                   (int)(endpaddr - baseaddr));
 
   /* And do the deed */
