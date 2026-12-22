@@ -132,15 +132,16 @@ int cxd56_cpu_call_handler(int irq, void *c, void *arg)
   int cpu = this_cpu();
   int ret = OK;
 
+  /* Clear SW_INT before draining; new requests then retrigger it. */
+
+  putreg32(0, CXD56_CPU_P2_INT + (4 * cpu));
+  UP_DSB();
+
   handle_irqreq(cpu);
 
   nxsched_cpu_call_handler(irq, c, arg);
 
   DPRINTF("cpu%d will be paused\n", cpu);
-
-  /* Clear SW_INT for APP_DSP(cpu) */
-
-  putreg32(0, CXD56_CPU_P2_INT + (4 * cpu));
 
   nxsched_process_delivered(cpu);
 
