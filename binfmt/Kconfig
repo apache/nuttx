@@ -195,6 +195,14 @@ config ELF_FIXUP_NSEGMENTS
 		Describes how many memory segments the loaded
 		elf can load at most.
 
+config ELF_FIXUP_SKIP_ZERO_BSS
+	bool "Skip zeroing BSS of fixed address elf"
+	default n
+	---help---
+		Skip zeroing the uninitialized data segment (BSS) when
+		loading a fixed address elf.  Only enable this if BSS
+		memory is already zeroed by other means.
+
 config ELF_FIXUP_CUSTOM_LAYOUT
 	string "Elf fixup custom layout"
 	default ""
