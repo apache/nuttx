@@ -40,6 +40,7 @@
 #include "sched/sched.h"
 #include "group/group.h"
 #include "timer/timer.h"
+#include "semaphore/semaphore.h"
 
 /****************************************************************************
  * Private Functions
@@ -243,6 +244,17 @@ int nxsched_release_tcb(FAR struct tcb_s *tcb, uint8_t ttype)
 
       nxtask_resume_vfork(tcb);
 #endif
+
+      /* Wake the threads that wait for a mutex that it held: they take the
+       * mutex over now.  Only if a thread blocked on a mutex of this thread
+       * (TCB_FLAG_MUTEX_WAITED).  Before the release of the resources:
+       * the scan uses the address environment of the thread.
+       */
+
+      if ((atomic_read(&tcb->shared_flags) & TCB_FLAG_MUTEX_WAITED) != 0)
+        {
+          nxsem_recover_mholder(tcb);
+        }
 
       /* Schedule the release on the mm delay list: the callback runs on
        * the next allocation, outside of any spinlock, and releases the
