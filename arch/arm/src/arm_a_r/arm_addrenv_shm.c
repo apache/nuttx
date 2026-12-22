@@ -223,8 +223,6 @@ int up_shmdt(uintptr_t vaddr, unsigned int npages)
       DEBUGASSERT(get_l2_entry(l2table, vaddr) != 0);
 
       clr_l2_entry(l2table, vaddr);
-      nunmapped++;
-      vaddr += MM_PGSIZE;
 
       /* Make sure that the modified L2 table is flushed to physical
        * memory.
@@ -236,6 +234,11 @@ int up_shmdt(uintptr_t vaddr, unsigned int npages)
       up_flush_dcache((uintptr_t)l2table,
                       (uintptr_t)l2table +
                       ENTRIES_PER_L2TABLE * sizeof(uint32_t));
+
+      cp15_invalidate_tlb_bymva(vaddr);
+
+      nunmapped++;
+      vaddr += MM_PGSIZE;
     }
 
   return OK;
