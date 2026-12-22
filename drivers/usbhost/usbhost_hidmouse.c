@@ -597,7 +597,8 @@ static void usbhost_position(FAR struct usbhost_state_s *priv,
 
   /* Scale the X displacement and determine the new X position */
 
-#ifdef CONFIG_HIDMOUSE_TSCIF
+#if defined(CONFIG_HIDMOUSE_TSCIF) || \
+    !defined(CONFIG_USBHOST_HIDMOUSE_RELATIVE)
   pos = priv->xaccum + CONFIG_HIDMOUSE_XSCALE * disp;
 
   /* Make sure that the scaled X position does not become negative or exceed
@@ -636,7 +637,8 @@ static void usbhost_position(FAR struct usbhost_state_s *priv,
     }
 #endif
 
-#ifdef CONFIG_HIDMOUSE_TSCIF
+#if defined(CONFIG_HIDMOUSE_TSCIF) || \
+    !defined(CONFIG_USBHOST_HIDMOUSE_RELATIVE)
   pos = priv->yaccum + CONFIG_HIDMOUSE_YSCALE * disp;
 
   if (pos > HIDMOUSE_YMAX_B16)
@@ -696,7 +698,6 @@ static bool usbhost_touchscreen(FAR struct usbhost_state_s *priv,
 
       priv->xlast = INVALID_POSITION_B16;
       priv->ylast = INVALID_POSITION_B16;
-      priv->touchsample.point[0].flags &= ~TOUCH_POS_VALID;
 
       /* Filter consecutive release events */
 
@@ -707,7 +708,8 @@ static bool usbhost_touchscreen(FAR struct usbhost_state_s *priv,
 
       /* Update release state flag */
 
-      priv->touchsample.point[0].flags = TOUCH_UP;
+      priv->touchsample.point[0].flags = TOUCH_UP | TOUCH_ID_VALID |
+                                         TOUCH_POS_VALID;
     }
 
   /* Handle left-button down events */
@@ -719,7 +721,7 @@ static bool usbhost_touchscreen(FAR struct usbhost_state_s *priv,
           return true;
         }
 
-      uint8_t new_flags = TOUCH_POS_VALID;
+      uint8_t new_flags = TOUCH_ID_VALID | TOUCH_POS_VALID;
 
       new_flags |= priv->touchsample.point[0].flags & TOUCH_DOWN ?
                    TOUCH_MOVE : TOUCH_DOWN;
@@ -751,7 +753,28 @@ static bool usbhost_touchscreen(FAR struct usbhost_state_s *priv,
 static bool usbhost_threshold(FAR struct usbhost_state_s *priv)
 {
 #if CONFIG_HIDMOUSE_XTHRESH > 0 && CONFIG_HIDMOUSE_YTHRESH > 0
+#ifndef CONFIG_USBHOST_HIDMOUSE_RELATIVE
+  b16_t pos;
+  b16_t diff;
 
+  /* Get the difference in the X position from the last report */
+
+  pos = priv->xaccum;
+  diff = pos > priv->xlast ? pos - priv->xlast : priv->xlast - pos;
+  if (diff >= HIDMOUSE_XTHRESH_B16)
+    {
+      return true;
+    }
+
+  /* Get the difference in the Y position from the last report */
+
+  pos = priv->yaccum;
+  diff = pos > priv->ylast ? pos - priv->ylast : priv->ylast - pos;
+  if (diff >= HIDMOUSE_YTHRESH_B16)
+    {
+      return true;
+    }
+#else
   /* Check if the X exceeds the report threshold */
 
   if (priv->xaccum >= HIDMOUSE_XTHRESH_B16 ||
@@ -760,14 +783,14 @@ static bool usbhost_threshold(FAR struct usbhost_state_s *priv)
       return true;
     }
 
-  /* Check if the Y exceeds the report threshold  */
+  /* Check if the Y exceeds the report threshold */
 
   if (priv->yaccum >= HIDMOUSE_YTHRESH_B16 ||
       priv->yaccum <= -HIDMOUSE_YTHRESH_B16)
     {
       return true;
     }
-
+#endif
 #ifndef CONFIG_HIDMOUSE_TSCIF
 
   /* Check if the wheel exceeds the report threshold */
@@ -1566,7 +1589,15 @@ static inline int usbhost_devinit(FAR struct usbhost_state_s *priv)
 #ifdef CONFIG_HIDMOUSE_TSCIF
   priv->touchlower.maxpoint = 1;
   priv->touchsample.npoints = 1;
+#endif
 
+#if defined(CONFIG_HIDMOUSE_TSCIF) || \
+    !defined(CONFIG_USBHOST_HIDMOUSE_RELATIVE)
+  priv->xaccum = HIDMOUSE_XMAX_B16 >> 1;
+  priv->yaccum = HIDMOUSE_YMAX_B16 >> 1;
+#endif
+
+#ifdef CONFIG_HIDMOUSE_TSCIF
   touch_register(&(priv->touchlower), devname, HIDMOUSE_NBUFFER);
 #else
   mouse_register(&(priv->mouselower), devname, HIDMOUSE_NBUFFER);
