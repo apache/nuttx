@@ -76,7 +76,7 @@ endfunction()
 # Parameters:
 #   NAME    : determines the romfs label and name of target (romfs_${NAME})
 #   HEADER  : option to indicate that a .h file is to be generated instead of a .c
-#   PREFIX  : optional prefix to add to image name (as romfs_${PREFIX}.img)
+#   PREFIX  : optional image name (as ${PREFIX}.img), default romfs.img
 #   NONCONST: option to indicate the array should be non-const
 #   DEPENDS : list of targets that should be depended on
 # ~~~
