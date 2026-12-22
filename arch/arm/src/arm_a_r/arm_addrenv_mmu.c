@@ -30,6 +30,8 @@
  *
  *   up_addrenv_create   - Create an address environment
  *   up_addrenv_destroy  - Destroy an address environment.
+ *   up_addrenv_rss      - Count the pages in memory of an address
+ *                         environment
  *   up_addrenv_vtext    - Returns the virtual base address of the .text
  *                         address environment
  *   up_addrenv_vdata    - Returns the virtual base address of the .bss/.data
@@ -430,6 +432,78 @@ int up_addrenv_destroy(arch_addrenv_t *addrenv)
 
   memset(addrenv, 0, sizeof(arch_addrenv_t));
   return OK;
+}
+
+/****************************************************************************
+ * Name: rss_region
+ *
+ * Description:
+ *   Count the pages in memory of one region (the pages of
+ *   arm_addrenv_destroy_region()).
+ *
+ ****************************************************************************/
+
+static size_t rss_region(uintptr_t *l1table, unsigned int listlen,
+                         uintptr_t vaddr)
+{
+  uintptr_t l1entry;
+  uintptr_t *l2table;
+  size_t count = 0;
+  int i;
+  int j;
+
+  for (i = 0; i < listlen; vaddr += SECTION_SIZE, i++)
+    {
+      l1entry = mmu_l1table_getentry(l1table, vaddr);
+      if (l1entry != 0)
+        {
+          l2table = (uintptr_t *)arm_pgvaddr(l1entry & PTE_SMALL_PADDR_MASK);
+          for (j = 0; j < ENTRIES_PER_L2TABLE; j++)
+            {
+              if (l2table[j] != 0)
+                {
+                  count++;
+                }
+            }
+        }
+    }
+
+  return count;
+}
+
+/****************************************************************************
+ * Name: up_addrenv_rss
+ *
+ * Description:
+ *   See include/nuttx/arch.h.  The regions of up_addrenv_destroy().
+ *
+ ****************************************************************************/
+
+size_t up_addrenv_rss(arch_addrenv_t *addrenv)
+{
+  size_t count;
+
+  DEBUGASSERT(addrenv);
+
+  if (addrenv->l1table == NULL)
+    {
+      return 0;
+    }
+
+  count  = rss_region(addrenv->l1table, ARCH_TEXT_NSECTS,
+                      CONFIG_ARCH_TEXT_VBASE);
+  count += rss_region(addrenv->l1table, ARCH_DATA_NSECTS,
+                      CONFIG_ARCH_DATA_VBASE);
+#ifdef CONFIG_BUILD_KERNEL
+  count += rss_region(addrenv->l1table, ARCH_HEAP_NSECTS,
+                      CONFIG_ARCH_HEAP_VBASE);
+#ifdef CONFIG_ARCH_VMA_MAPPING
+  count += rss_region(addrenv->l1table, ARCH_SHM_NSECTS,
+                      CONFIG_ARCH_SHM_VBASE);
+#endif
+#endif
+
+  return count;
 }
 
 /****************************************************************************

@@ -1081,6 +1081,8 @@ int up_copy_section(FAR void *dest, FAR const void *src, size_t n);
  *
  *   up_addrenv_create   - Create an address environment
  *   up_addrenv_destroy  - Destroy an address environment.
+ *   up_addrenv_rss      - Count the pages in memory of an address
+ *                         environment
  *   up_addrenv_vtext    - Returns the virtual base address of the .text
  *                         address environment
  *   up_addrenv_vdata    - Returns the virtual base address of the .bss/.data
@@ -1193,6 +1195,28 @@ int up_addrenv_create(size_t textsize, size_t datasize, size_t heapsize,
 
 #ifdef CONFIG_ARCH_ADDRENV
 int up_addrenv_destroy(FAR arch_addrenv_t *addrenv);
+#endif
+
+/****************************************************************************
+ * Name: up_addrenv_rss
+ *
+ * Description:
+ *   Count the user pages of an address environment that are in memory:
+ *   the resident set size of getrusage().  A page that another address
+ *   environment shares (shared memory) counts in each.  The other threads
+ *   of the process can change the page tables during the count: the count
+ *   is a sample.  An architecture without this function counts 0.
+ *
+ * Input Parameters:
+ *   addrenv - The user address environment.
+ *
+ * Returned Value:
+ *   The number of pages (MM_PGSIZE bytes) in memory.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ARCH_ADDRENV
+size_t up_addrenv_rss(FAR arch_addrenv_t *addrenv);
 #endif
 
 /****************************************************************************
