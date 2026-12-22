@@ -22,6 +22,28 @@
 
 set(SRCS sam_boot.c)
 
+if(CONFIG_MMCSD_SPI)
+  list(APPEND SRCS sam_spi.c)
+endif()
+
+if(CONFIG_SAM34_EXTNAND)
+  if(CONFIG_MTD_NAND)
+    list(APPEND SRCS sam_nandflash.c)
+  endif()
+endif()
+
+if(CONFIG_SAM34_HSMCI)
+  list(APPEND SRCS sam_hsmci.c)
+endif()
+
+if(CONFIG_SAM34_UDP)
+  list(APPEND SRCS sam_udp.c)
+endif()
+
+if(CONFIG_SAM34_WDT)
+  list(APPEND SRCS sam_wdt.c)
+endif()
+
 if(CONFIG_SAM34_EXTSRAM0)
   list(APPEND SRCS sam_sram.c)
 endif()
@@ -39,4 +61,4 @@ endif()
 target_sources(board PRIVATE ${SRCS})
 
 set_property(GLOBAL PROPERTY LD_SCRIPT
-                             "${NUTTX_BOARD_DIR}/scripts/sam4s-xplained.ld")
+                             "${NUTTX_BOARD_DIR}/scripts/sam4s-xplained-pro.ld")
