@@ -179,6 +179,9 @@ void host_reset(int status)
 {
   char path[PATH_MAX];
   ssize_t len = PATH_MAX;
+#ifdef CONFIG_HOST_MACOS
+  uint32_t size = PATH_MAX;
+#endif
 
   /* Ignore SIGALRM during reboot */
 
@@ -195,7 +198,10 @@ void host_reset(int status)
 #ifdef CONFIG_HOST_LINUX
   len = host_uninterruptible(readlink, "/proc/self/exe", path, len);
 #elif defined (CONFIG_HOST_MACOS)
-  host_uninterruptible(_NSGetExecutablePath, path, &len);
+  if (host_uninterruptible(_NSGetExecutablePath, path, &size) == 0)
+    {
+      len = strlen(path);
+    }
 #endif
 
   if (len > 0 && len < PATH_MAX)
