@@ -42,7 +42,7 @@
 
 /* The default RLIMIT_MEMLOCK, as on Linux: 8 MiB */
 
-#define RLIMIT_MEMLOCK_DEFAULT (8 * 1024 * 1024)
+#define RLIMIT_MEMLOCK_DEFAULT (8UL * 1024 * 1024)
 
 /****************************************************************************
  * Private Functions
