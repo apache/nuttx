@@ -110,11 +110,21 @@ int lib_flushall(FAR struct streamlist *list)
   if (list != NULL)
     {
       FAR FILE *stream;
+      bool locked;
       int i;
 
-      /* Process each stream in the thread's stream list */
+      /* A signal handler that interrupts a flush with the list locked can
+       * call fflush(NULL) or exit().  Do not lock the list again then: a
+       * flush does not change the list, and the stream locks are recursive.
+       */
 
-      nxmutex_lock(&list->sl_lock);
+      locked = !nxmutex_is_hold(&list->sl_lock);
+      if (locked)
+        {
+          nxmutex_lock(&list->sl_lock);
+        }
+
+      /* Process each stream in the thread's stream list */
 
       for (i = 0; i < 3; i++)
         {
@@ -146,7 +156,10 @@ int lib_flushall(FAR struct streamlist *list)
             }
         }
 
-      nxmutex_unlock(&list->sl_lock);
+      if (locked)
+        {
+          nxmutex_unlock(&list->sl_lock);
+        }
     }
 
   /* If any flush failed, return the errorcode of the last failed flush */
