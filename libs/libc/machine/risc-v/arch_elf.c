@@ -838,7 +838,8 @@ int up_relocateadd(const Elf_Rela *rel, const Elf_Sym *sym,
 
           binfo("imm_lo=%ld (%lx), val=%" PRIx32 "\n", imm_lo, imm_lo, val);
 
-          _add_val((uint16_t *)addr, val);
+          _set_val((uint16_t *)addr,
+                   (_get_val((uint16_t *)addr) & 0x01fff07f) | val);
         }
         break;
 
