@@ -196,13 +196,16 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
 
       case SO_ERROR:      /* Reports and clears error status. */
         {
-          if (*value_len != sizeof(int))
+          if (*value_len < sizeof(int))
             {
               return -EINVAL;
             }
 
+          conn_lock(conn);
           *(FAR int *)value = (int)conn->s_error;
           conn->s_error = 0;
+          conn_unlock(conn);
+          *value_len = sizeof(int);
         }
         break;
 
