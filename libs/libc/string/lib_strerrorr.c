@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <errno.h>
 #include <sys/types.h>
 #include <string.h>
 #include <assert.h>
@@ -56,6 +57,10 @@ int strerror_r(int errnum, FAR char *buf, size_t buflen)
   FAR const char *errstr = strerror(errnum);
 
   DEBUGASSERT(buf != NULL);
-  strlcpy(buf, errstr, buflen);
+  if (strlcpy(buf, errstr, buflen) >= buflen)
+    {
+      return ERANGE;
+    }
+
   return OK;
 }
