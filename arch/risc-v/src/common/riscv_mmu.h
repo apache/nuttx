@@ -281,9 +281,9 @@ static inline void mmu_invalidate_tlb_by_vaddr(uintptr_t vaddr)
 {
   __asm__ __volatile__
     (
-      "sfence.vma x0, %0\n"
+      "sfence.vma %0, x0\n"
       :
-      : "rK" (vaddr)
+      : "r" (vaddr)
       : "memory"
     );
 }
