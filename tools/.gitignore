@@ -15,6 +15,7 @@
 /lowhex
 /mksymtab
 /mksyscall
+/wrapsymbol
 /mkversion
 /mkpasswd
 /nxstyle
