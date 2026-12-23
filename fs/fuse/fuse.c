@@ -1327,6 +1327,14 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
   struct iovec vin[1];
   int ret;
 
+  /* The server does not know the file position of the client */
+
+  if (whence == SEEK_CUR)
+    {
+      offset += filep->f_pos;
+      whence  = SEEK_SET;
+    }
+
   memset(&req, 0, sizeof(req));
   memset(&lin, 0, sizeof(lin));
 
@@ -1358,10 +1366,6 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
         {
           case SEEK_SET:
             filep->f_pos = offset;
-            break;
-
-          case SEEK_CUR:
-            filep->f_pos += offset;
             break;
 
           case SEEK_END:
