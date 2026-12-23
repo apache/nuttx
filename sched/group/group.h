@@ -60,7 +60,8 @@ void task_initialize(void);
 /* Task group data structure management */
 
 int  group_allocate(FAR struct tcb_s *tcb, uint8_t ttype,
-                    size_t heapsize, FAR struct mm_heap_s *share);
+                    size_t heapsize, FAR struct mm_heap_s *share,
+                    FAR struct task_info_s *info);
 void group_init_rlimit(FAR struct task_group_s *group,
                        FAR struct task_group_s *parent);
 void group_initialize(FAR struct tcb_s *tcb);

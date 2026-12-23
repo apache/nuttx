@@ -537,7 +537,7 @@ static void idle_group_initialize(void)
       /* Allocate the IDLE group */
 
       DEBUGVERIFY(
-        group_allocate(tcb, tcb->flags, 0, NULL));
+        group_allocate(tcb, tcb->flags, 0, NULL, NULL));
 
       /* Initialize the task join */
 
@@ -582,7 +582,7 @@ static void idle_group_initialize(void)
 
   /* Allocate the IDLE group */
 
-  DEBUGVERIFY(group_allocate(tcb, tcb->flags, 0, NULL));
+  DEBUGVERIFY(group_allocate(tcb, tcb->flags, 0, NULL, NULL));
 
   /* Initialize the task join */
 
