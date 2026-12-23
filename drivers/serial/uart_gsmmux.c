@@ -854,7 +854,7 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
             dlci = ch >> 2;
             if (ch == GSMMUX_FLAG)
               {
-                gsmmux_warn("addr error, skip %02x\n", ch);
+                break;
               }
             else if (dlci > gsmmux->nchannel)
               {
@@ -944,7 +944,9 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
                   }
                 else
                   {
-                    gsmmux->state = GSMMUX_STATE_INIT;
+                    gsmmux->state = GSMMUX_STATE_ADDRESS;
+                    gsmmux->fcs = 0;
+                    gsmmux->offset = 0;
                   }
               }
             else
