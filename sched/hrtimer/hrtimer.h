@@ -35,6 +35,8 @@
 #include <nuttx/seqlock.h>
 #include <nuttx/spinlock.h>
 
+#include <limits.h>
+#include <stddef.h>
 #include <sys/tree.h>
 
 #include "sched/sched.h"
@@ -332,11 +334,14 @@ static inline_function void hrtimer_reprogram(uint64_t next_expired)
 static inline_function
 int hrtimer_compare(FAR const hrtimer_t *a, FAR const hrtimer_t *b)
 {
-  /* This branchless compare is equivalent to:
-   * (int64_t)(a->expired - b->expired) >= 0 ? 1 : -1;
+  uint64_t diff  = a->expired - b->expired;
+  size_t   shift = 64u - sizeof(int) * CHAR_BIT;
+
+  /* Return a positive or negative result without branches.  This is
+   * sign-equivalent to (int64_t)(a->expired - b->expired) >= 0 ? 1 : -1.
    */
 
-  return 1 - (HRTIMER_TIME_BEFORE(a->expired, b->expired) << 1u);
+  return (int)((diff >> shift) | 1u);
 }
 #endif
 
