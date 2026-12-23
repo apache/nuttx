@@ -172,6 +172,29 @@ void board_late_initialize(void);
 #endif
 
 /****************************************************************************
+ * Name: board_app_start
+ *
+ * Description:
+ *   If CONFIG_INIT_NONE is selected there is no initialization task, and
+ *   board_app_start() is called at the end of the boot-up sequence, after
+ *   board_late_initialize() and the C++ static constructors, to start the
+ *   applications.  It takes over from the initialization task:
+ *   board_late_initialize() brings up the board and its drivers, and
+ *   board_app_start() starts what the initialization task used to start.
+ *   Boards that select CONFIG_INIT_NONE must provide it.
+ *
+ *   With CONFIG_BOARD_LATE_INITIALIZE it runs on the same temporary kernel
+ *   thread as board_late_initialize().  Otherwise it runs on the IDLE
+ *   thread with the scheduler locked: it must not wait, and the tasks it
+ *   creates only run once the boot-up sequence has completed.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_INIT_NONE
+void board_app_start(void);
+#endif
+
+/****************************************************************************
  * Name: board_app_finalinitialize
  *
  * Description:

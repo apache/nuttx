@@ -335,6 +335,8 @@ static inline void nx_start_application(void)
 
 #ifdef CONFIG_INIT_NONE
 
+  board_app_start();
+
   /* An initialization task is not mandatory. */
 
   sinfo("No init thread\n");

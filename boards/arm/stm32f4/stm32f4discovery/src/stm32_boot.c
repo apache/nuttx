@@ -116,3 +116,19 @@ void board_late_initialize(void)
   stm32_bringup();
 }
 #endif
+
+/****************************************************************************
+ * Name: board_app_start
+ *
+ * Description:
+ *   This configuration only verifies out-of-tree C++ support and does not
+ *   start an application.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_INIT_NONE
+void board_app_start(void)
+{
+  /* No application to start. */
+}
+#endif
