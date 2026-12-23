@@ -541,6 +541,9 @@ choice
 
 config INIT_NONE
 	bool "None"
+	---help---
+		Do not start an initialization task.  The board initialization hooks
+		are responsible for starting any required applications.
 
 config INIT_ENTRY
 	bool "Via application entry"
