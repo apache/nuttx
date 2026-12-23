@@ -31,10 +31,8 @@
  * Public Functions
  ****************************************************************************/
 
-/* The implementation of libc is introduced by default in the Tricore
- * toolchain, in nuttx we made a fake libc_fpu.a library to bypass
- * this issue, but the linker will still generate markup code,
- * add a few definitions to fool the linker.
+/* TASKING emits references to these helper symbols even when NuttX's libc
+ * is used. Provide no-op definitions for the linker-generated references.
  */
 
 void __printf_float(void)
