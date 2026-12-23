@@ -532,7 +532,7 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status, tstate_t exit_state)
    * signals.
    */
 
-  timer_deleteall(tcb->pid);
+  timer_deleteall(tcb);
 #endif
 
   /* The task is being deleted.  Cancel pending timeout events
