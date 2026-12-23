@@ -98,13 +98,16 @@ int nxevent_post(FAR nxevent_t *event, nxevent_mask_t events,
 
   dq_for_every_safe(waitlist, entry, tmp)
     {
+      nxevent_mask_t avail = postall ? event->events :
+                                       (event->events & ~clear);
+
       wtcb = (FAR struct tcb_s *)entry;
       waitall = ((wtcb->eflags & NXEVENT_WAIT_ALL) != 0);
 
       /* Check if this task's wait condition is satisfied */
 
-      if ((!waitall && (wtcb->expect & event->events) != 0) ||
-          (waitall && ((wtcb->expect & event->events) == wtcb->expect)))
+      if ((!waitall && (wtcb->expect & avail) != 0) ||
+          (waitall && ((wtcb->expect & avail) == wtcb->expect)))
         {
           dq_rem((FAR dq_entry_t *)wtcb, waitlist);
 
@@ -127,7 +130,7 @@ int nxevent_post(FAR nxevent_t *event, nxevent_mask_t events,
 
           if (!waitall)
             {
-              wtcb->expect &= event->events;
+              wtcb->expect &= avail;
             }
 
           if ((wtcb->eflags & NXEVENT_WAIT_NOCLEAR) == 0)

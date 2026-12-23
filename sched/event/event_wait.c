@@ -157,9 +157,12 @@ nxevent_mask_t nxevent_tickwait(FAR nxevent_t *event, nxevent_mask_t events,
 
   else
     {
-      /* Start the watchdog with interrupts still disabled */
+      /* Start the watchdog for finite waits with interrupts still disabled */
 
-      tcb_timer_start_ticks(rtcb, delay, nxevent_timeout);
+      if (delay != UINT32_MAX)
+        {
+          tcb_timer_start_ticks(rtcb, delay, nxevent_timeout);
+        }
 
       /* First, verify that the task is not already waiting on a
        * event
