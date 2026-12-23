@@ -67,6 +67,11 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
 
   /* Get rid of this special case right away */
 
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
   if (len < 1)
     {
       return 0;
@@ -130,7 +135,7 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
   /* indirectly by using sector buffer.
    */
 
-  while (len > 0)
+  while (len > 0 && sector < bch->nsectors)
     {
       /* Read the sector into the sector buffer */
 
@@ -170,7 +175,7 @@ ssize_t bchlib_write(FAR void *handle, FAR const char *buffer, off_t offset,
   if (len >= bch->sectsize)
     {
       nsectors = len / bch->sectsize;
-      if (sector + nsectors > bch->nsectors)
+      if (nsectors > bch->nsectors - sector)
         {
           nsectors = bch->nsectors - sector;
         }
