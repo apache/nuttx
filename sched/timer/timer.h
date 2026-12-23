@@ -34,6 +34,7 @@
 
 #include <nuttx/compiler.h>
 #include <nuttx/irq.h>
+#include <nuttx/sched.h>
 #include <nuttx/signal.h>
 #include <nuttx/wdog.h>
 #include <nuttx/spinlock.h>
@@ -106,7 +107,7 @@ DECLARE_PER_CPU_BMP(spinlock_t, g_locktimers);
  ****************************************************************************/
 
 void timer_initialize(void);
-void timer_deleteall(pid_t pid);
+void timer_deleteall(FAR struct tcb_s *tcb);
 int timer_release(FAR struct posix_timer_s *timer);
 clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);

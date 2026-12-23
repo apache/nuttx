@@ -129,36 +129,62 @@ void timer_initialize(void)
  *
  * Description:
  *   This function is called whenever a thread exits.  Any timers owned by
- *   that thread are deleted as though called by timer_delete().
+ *   that thread pass to another thread of the process.  If there is none,
+ *   they are deleted as though called by timer_delete().
  *
  *   It is provided in this file so that it can be weakly defined but also,
  *   like timer_intitialize(), be brought into the link whenever the timer
  *   resources are referenced.
  *
  * Input Parameters:
- *   pid - the task ID of the thread that exited
+ *   tcb - the thread that exits
  *
  * Returned Value:
  *   None
  *
  ****************************************************************************/
 
-void timer_deleteall(pid_t pid)
+void timer_deleteall(FAR struct tcb_s *tcb)
 {
   FAR struct posix_timer_s *timer;
   FAR struct posix_timer_s *next;
+  FAR struct tcb_s *heir = NULL;
   sq_queue_t freetimers;
   irqstate_t flags;
 
   sq_init(&freetimers);
 
   flags = spin_lock_irqsave(&g_locktimers);
+
+#ifdef HAVE_GROUP_MEMBERS
+  /* Kernel threads share a group but are not one process */
+
+  if ((tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
+    {
+      spin_lock(&tcb->group->tg_lock);
+      sq_for_every_entry(&tcb->group->tg_members, heir, struct tcb_s, member)
+        {
+          if ((atomic_read(&heir->shared_flags) &
+               TCB_FLAG_EXIT_PROCESSING) == 0)
+            {
+              break;
+            }
+        }
+
+      spin_unlock(&tcb->group->tg_lock);
+    }
+#endif
+
   for (timer = (FAR struct posix_timer_s *)g_alloctimers.head;
        timer != NULL;
        timer = next)
     {
       next = timer->flink;
-      if (timer->pt_owner == pid)
+      if (timer->pt_owner == tcb->pid && heir != NULL)
+        {
+          timer->pt_owner = heir->pid;
+        }
+      else if (timer->pt_owner == tcb->pid)
         {
           sq_rem((FAR sq_entry_t *)timer, (FAR sq_queue_t *)&g_alloctimers);
           sq_addlast((FAR sq_entry_t *)timer, (FAR sq_queue_t *)&freetimers);
