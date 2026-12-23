@@ -132,8 +132,20 @@ config DRIVERS_NOTERAM_BUFSIZE
 	---help---
 		The size of the in-memory, circular instrumentation buffer (in bytes).
 
+config DRIVERS_NOTERAM_SECTION_SHARED
+	bool "Note RAM section shared in the BMP"
+	depends on BMP
+	default y
+	---help---
+		In the BMP, is the noteram section shared among multiple cores?
+		If the noteram section is shared among multiple cores, there will
+		be only one global buffer. If each core has its own noteram section,
+		then the DRIVERS_NOTERAM_SECTION must be configured as a percpu
+		buffer, which is usually supported by the hardware.
+
 config DRIVERS_NOTERAM_SECTION
 	string "Note RAM section"
+	depends on !BMP || DRIVERS_NOTERAM_SECTION_SHARED
 	---help---
 		Enable section information.
 
@@ -167,6 +179,22 @@ config DRIVERS_NOTERAM_POLLTIMEOUT_MS
 		Default 0 to disable this feature, positive value (ms) to make noteram trigger a
 		wdog to enable idle timeout notify poll waiter.
 
+config DRIVERS_NOTERAM_FILTER_DEFAULT_MODE
+	hex "Note RAM filter mode"
+	depends on SCHED_INSTRUMENTATION_FILTER
+	default SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE
+	---help---
+		Filter mode bitmask for the static noteram instance.
+		Each bit corresponds to a note_type_e value; a set bit
+		rejects that type.
+
+config DRIVERS_NOTERAM_CPUSET
+	hex "Note RAM CPU set"
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
+	default SCHED_INSTRUMENTATION_CPUSET
+	---help---
+		CPU set for noteram
+
 endif # DRIVERS_NOTERAM
 
 config DRIVERS_NOTE_STRIP_FORMAT
@@ -190,7 +218,7 @@ config DRIVERS_NOTELOWEROUT_FILTER_DEFAULT_MODE
 
 config DRIVERS_NOTELOWEROUT_CPUSET
 	hex "Note lower output CPU set"
-	depends on DRIVERS_NOTELOWEROUT && SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on DRIVERS_NOTELOWEROUT && !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notelowerout
@@ -210,7 +238,7 @@ config DRIVERS_NOTEFILE_FILTER_DEFAULT_MODE
 
 config DRIVERS_NOTEFILE_CPUSET
 	hex "Note file driver CPU set"
-	depends on DRIVERS_NOTEFILE && SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on DRIVERS_NOTEFILE && !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notefile
@@ -237,7 +265,7 @@ config DRIVERS_NOTELOG_FILTER_DEFAULT_MODE
 
 config DRIVERS_NOTELOG_CPUSET
 	hex "Note syslog driver CPU set"
-	depends on DRIVERS_NOTELOG && SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on DRIVERS_NOTELOG && !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notelog
@@ -260,7 +288,7 @@ config DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE
 
 config DRIVERS_NOTESNAP_CPUSET
 	hex "Note snap driver CPU set"
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for notesnap
@@ -325,7 +353,7 @@ config DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE
 
 config DRIVERS_NOTERPMSG_CPUSET
 	hex "Note RPMSG client CPU set"
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	default SCHED_INSTRUMENTATION_CPUSET
 	---help---
 		CPU set for noterpmsg

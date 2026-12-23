@@ -265,6 +265,11 @@ Noteram Device (``/dev/note/ram``)
   In addition to common ioctls, it provides read function to get the trace data
   and additional ioctls to control the buffer mode.
 
+  Each open file of the device reads from its own position in the buffer, so
+  every reader gets all the notes. ``FIONREAD`` and ``PIPEIOC_POLLINTHRD`` apply
+  to the file they are called on, and ``NOTE_CLEAR`` empties the buffer for all
+  of them.
+
 ``/dev/note/ram`` Header Files
 ------------------------------
 
@@ -325,14 +330,15 @@ Noteram Device (``/dev/note/ram``)
 
   Set read mode (binary or text)
 
-  :argument: A read-only pointer to ``unsigned int``.
+  :argument: The read mode itself as an ``unsigned int`` value, ``NOTE_MODE_READ_ASCII``
+    or ``NOTE_MODE_READ_BINARY``, not a pointer to it.
 
   :return: If success, 0 (``OK``) is returned and the given read mode is set as the current settings.
     If failed, a negated ``errno`` is returned.
 
 .. c:macro:: FIONREAD
 
-  Get the number of unread bytes in the buffer
+  Get the number of bytes in the buffer that this file has not read yet
 
   :argument: A writable pointer to ``unsigned int`` to receive the number of unread bytes.
 
@@ -341,9 +347,9 @@ Noteram Device (``/dev/note/ram``)
 
 .. c:macro:: PIPEIOC_POLLINTHRD
 
-  Set the poll threshold for POLLIN event
+  Set the poll threshold of this file for the POLLIN event
 
-  :argument: An unsigned int value specifying the threshold in bytes. When the unread data in the buffer is greater than or equal to this value, POLLIN will be notified.
+  :argument: An unsigned int value specifying the threshold in bytes. When the data that this file has not read yet is greater than or equal to this value, POLLIN will be notified.
 
   :return: If success, 0 (``OK``) is returned and the threshold is set. If failed, a negated ``errno`` is returned.
 
@@ -373,3 +379,32 @@ Noteram Device (``/dev/note/ram``)
   :argument: A writable pointer to ``unsigned long`` to receive the frequency in Hz.
 
   :return: Always returns 0 (``OK``).
+
+.. c:macro:: PIPEIOC_GETSIZE
+
+  Get the size of the buffer
+
+  :argument: A writable pointer to ``unsigned int`` to receive the size of the buffer in bytes.
+
+  :return: If success, 0 (``OK``) is returned and the size is stored into the given pointer.
+    If the argument is NULL, ``-EINVAL`` is returned.
+
+.. c:macro:: NOTE_CREATE
+
+  Create another RAM note device, whose buffer is allocated from the kernel heap
+
+  :argument: A read-only pointer to ``struct noteram_config_s``: ``devname``, the name of the
+    device, which is registered as ``/dev/note/<devname>``; ``bufsize``, the size of its buffer
+    in bytes; and ``overwrite``, whether the oldest notes are overwritten when the buffer is full.
+
+  :return: If success, 0 (``OK``) is returned. If the argument or ``devname`` is NULL or
+    ``bufsize`` is 0, ``-EINVAL`` is returned, and if the device cannot be created, ``-ENOMEM``.
+
+.. c:macro:: NOTE_DESTROY
+
+  Remove a RAM note device. Its memory is freed when its last open file is closed.
+
+  :argument: A read-only pointer to the name of the device, as given to ``NOTE_CREATE``.
+
+  :return: If success, 0 (``OK``) is returned. If the argument is NULL, ``-EINVAL`` is returned,
+    and if the device cannot be opened, the negated ``errno`` of the open.
