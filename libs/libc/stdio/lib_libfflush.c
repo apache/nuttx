@@ -28,6 +28,7 @@
 
 #include <sys/types.h>
 #include <stdbool.h>
+#include <string.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
@@ -122,9 +123,13 @@ ssize_t lib_fflush_unlocked(FAR FILE *stream)
 
           if (bytes_written < 0)
             {
-              /* Write failed.  The cause of the failure is in 'errno'.
-               * returned the negated errno value.
-               */
+              /* Keep only the unwritten bytes for the next flush. */
+
+              if (src != stream->fs_bufstart)
+                {
+                  memmove(stream->fs_bufstart, src, nbuffer);
+                  stream->fs_bufpos = stream->fs_bufstart + nbuffer;
+                }
 
               stream->fs_flags |= __FS_FLAG_ERROR;
               return _NX_GETERRVAL(bytes_written);
@@ -143,17 +148,6 @@ ssize_t lib_fflush_unlocked(FAR FILE *stream)
       /* Reset the buffer position to the beginning of the buffer */
 
       stream->fs_bufpos = stream->fs_bufstart;
-
-      /* For the case of an incomplete write, nbuffer will be non-zero
-       * It will hold the number of bytes that were not written.
-       * Move the data down in the buffer to handle this (rare) case
-       */
-
-      while (nbuffer)
-        {
-          *stream->fs_bufpos++ = *src++;
-          --nbuffer;
-        }
     }
 
   /* Restore normal access to the stream and return the number of bytes
