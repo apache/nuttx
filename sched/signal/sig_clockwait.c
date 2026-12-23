@@ -335,8 +335,8 @@ int nxsig_clockwait(int clockid, int flags,
 
           if ((flags & TIMER_ABSTIME) == 0)
             {
-              expect = tcb_timer_start(rtcb, clock_time2nsec(rqtp),
-                                       nxsig_timeout);
+              expect = tcb_timer_start_reltime(rtcb, clockid, rqtp,
+                                               nxsig_timeout);
             }
           else
             {

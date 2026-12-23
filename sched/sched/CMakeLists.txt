@@ -122,6 +122,10 @@ if(CONFIG_SCHED_DUMP_ON_EXIT)
   list(APPEND SRCS sched_dumponexit.c)
 endif()
 
+if(CONFIG_CLOCK_ADJTIME)
+  list(APPEND SRCS sched_waittimer.c)
+endif()
+
 if(NOT CONFIG_UP)
   list(APPEND SRCS sched_cpucall.c)
 endif()

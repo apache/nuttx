@@ -759,6 +759,11 @@ struct tcb_s
 #endif
 
   struct hrtimer_s waittimer;            /* High-res timer for timed waits. */
+#ifdef CLOCK_ADJTIME_SOFT
+  hrtimer_entry_t waitfunc;              /* Timeout of a realtime wait      */
+  int64_t  waittime;                     /* Its time on waitclock (ns)      */
+  uint8_t  waitclock;                    /* WDOG_CLOCK_REALTIME or _SLEWED  */
+#endif
 
   /* Stack-Related Fields ***************************************************/
 
