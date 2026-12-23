@@ -27,3 +27,13 @@ nsh
 NuttShell with the ostest and hello examples::
 
   tools/configure.sh triboard-tc4x7-com:nsh
+
+User LEDs
+=========
+
+The LEDs D402 to D405 are on P33.0, P33.1, P33.4 and P33.5, LEDs D406 to D409 are on
+P13.0 to P13.3 and are ON when their pin is low.  With ``CONFIG_GPIO_LOWER_HALF`` the
+board registers them through the GPIO driver of port 33 as ``/dev/gpio0`` to ``/dev/gpio3``,
+port 13 as ``/dev/gpio4`` to ``/dev/gpio7``, OFF at boot, for example for the ``gpio`` example::
+
+  nsh> gpio -o 0 /dev/gpio0
