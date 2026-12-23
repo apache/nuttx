@@ -81,6 +81,12 @@ bool nxnotify_cancellation(FAR struct tcb_s *tcb);
 #  define TASK_KCANCEL_UWAIT (1 << 1) /* Waits for a mutex of user code */
 #  define TASK_KCANCEL_EXIT  (1 << 2) /* In its own end, as _exit() */
 
+/* The end of its process cancels this user thread (forced cancellation) */
+
+#  define nxtask_kcancel_target(tcb) \
+     ((atomic_read(&(tcb)->shared_flags) & TCB_FLAG_FORCED_CANCEL) != 0 && \
+      ((tcb)->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
+
 bool nxtask_kcancel_notify(FAR struct tcb_s *tcb);
 void nxtask_kcancel(void);
 bool nxtask_kcancel_wait(FAR struct tcb_s *tcb, FAR sem_t *sem);
@@ -107,6 +113,7 @@ bool nxtask_kcancel_wait(FAR struct tcb_s *tcb, FAR sem_t *sem);
 #  define nxtask_kcancel_exiting(tcb) \
      (((tcb)->kcancel & TASK_KCANCEL_EXIT) != 0)
 #else
+#  define nxtask_kcancel_target(tcb) false
 #  define nxtask_kcancel_notify(tcb) false
 #  define nxtask_kcancel()
 #  define nxtask_kcancel_wait(tcb, sem) false
