@@ -71,7 +71,7 @@
                                "IN" : "NOT", (uintmax_t)elapsed); \
            } \
        } \
-     while (0)
+     while (false)
 #else
 #  define CALL_FUNC(func, arg) \
       do \
@@ -80,7 +80,7 @@
           func(arg); \
           sched_note_wdog_leave(func, (FAR void *)arg); \
         } \
-      while (0)
+      while (false)
 
 #endif
 
@@ -138,7 +138,7 @@ int wd_start_abstick_internal(FAR struct wdog_s *wdog, uint64_t nsec,
   bool       reassess = false;
   irqstate_t flags    = enter_critical_section();
 
-  DEBUGASSERT(wdog && wdentry);
+  DEBUGASSERT(wdog != NULL && wdentry != NULL);
 
   /* If the wdog is already active, remove it from the wdog queue first. */
 
