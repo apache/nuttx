@@ -24,15 +24,16 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/config.h>
-
 #include <nuttx/clock.h>
-#include <nuttx/power/pm.h>
+#include <nuttx/config.h>
+#include <nuttx/debug.h>
 #include <nuttx/sched.h>
-#include <nuttx/wdog.h>
 
+#include <nuttx/wdog.h>
 #include <sys/types.h>
 #include <stdbool.h>
+
+#include <nuttx/power/pm.h>
 
 #include "pm.h"
 
@@ -52,9 +53,12 @@ struct pm_stability_governor_domain_s
 
 #ifdef CONFIG_SMP
 
-  /* SMP call data to wake self up */
+  /* Delayed CPU-call state for the current stability check */
 
-  struct smp_call_delay_data_s call_data;
+  bool call_initialized;
+  bool armed;
+  int arm_cpu;
+  struct cpu_call_delay_data_s call_data;
 #else
 
   /* Timer to wakeup system, delay the sleep request */
@@ -134,20 +138,26 @@ static clock_t stability_governor_thresh(int domain, enum pm_state_e state)
 }
 
 /****************************************************************************
- * Name: stability_governor_cb
+ * Name: stability_governor_cpu_call_cb
  ****************************************************************************/
 
-static int stability_governor_cb(void *arg)
+#ifdef CONFIG_SMP
+static int stability_governor_cpu_call_cb(void *arg)
 {
-  /* Timer cb only to make sure system will wake from WFI
-   * For SMP, cb maybe called in smp async callback.
-   */
-
-  FAR struct pm_stability_governor_domain_s *dom;
-  dom = (FAR struct pm_stability_governor_domain_s *)arg;
-  dom->wdog_wakeup = true;
-  return 0;
+  UNUSED(arg);
+  return OK;
 }
+#else
+
+/****************************************************************************
+ * Name: stability_governor_timer_cb
+ ****************************************************************************/
+
+static void stability_governor_timer_cb(wdparm_t arg)
+{
+  UNUSED(arg);
+}
+#endif
 
 /****************************************************************************
  * Name: stability_governor_statechanged
@@ -157,23 +167,44 @@ static void stability_governor_statechanged(int domain,
                                             enum pm_state_e newstate)
 {
   FAR struct pm_stability_governor_domain_s *gdom;
-  FAR struct wdog_s *wdog;
 
   gdom = &g_stability_governor.domain[domain];
 
-#ifdef CONFIG_SMP
-  wdog = &gdom->call_data.delay;
-#else
-  wdog = &gdom->wdog;
-#endif
-
   if (newstate == PM_RESTORE)
     {
-      if (WDOG_ISACTIVE(wdog))
+#ifdef CONFIG_SMP
+      if (gdom->armed)
         {
+          uint64_t left;
+          int ret;
+
+          /* Save the current arm's expiry state before taking ownership. */
+
+          left = hrtimer_gettime(&gdom->call_data.delay);
+          ret = hrtimer_cancel_sync(&gdom->call_data.delay);
+          if (ret < 0)
+            {
+              pwrerr("Failed to cancel stability timer: %d\n", ret);
+            }
+          else
+            {
+              gdom->armed = false;
+              gdom->arm_cpu = -1;
+
+              if (left == 0)
+                {
+                  gdom->wdog_wakeup = true;
+                }
+            }
+        }
+#else
+      if (WDOG_ISACTIVE(&gdom->wdog))
+        {
+          clock_t left;
+
           /* The left tick from wdog, if >0 should be other irq source */
 
-          sclock_t left = wd_gettime(wdog);
+          left = wd_gettime(&gdom->wdog);
           if (left <= 0)
             {
               gdom->wdog_wakeup = true;
@@ -184,27 +215,53 @@ static void stability_governor_statechanged(int domain,
            * so active wdog can always be canceled.
            */
 
-          wd_cancel(wdog);
+          wd_cancel(&gdom->wdog);
         }
+#endif
     }
   else
     {
-      /* PM_NORMAL always no detect, if thresh 0, also no detect */
+      enum pm_state_e state;
+      clock_t thresh;
 
-      enum pm_state_e state = gdom->state_pending;
-      clock_t thresh = stability_governor_thresh(domain, state);
+      state = gdom->state_pending;
+      thresh = stability_governor_thresh(domain, state);
 
       if (thresh > 0 && state != newstate)
         {
 #ifdef CONFIG_SMP
-          nxsched_smp_call_delay_init(&gdom->call_data,
-                                      stability_governor_cb,
-                                      gdom);
+          int cpu;
+          int ret;
 
-          nxsched_smp_call_single_delay(this_cpu(), thresh,
-                                        &gdom->call_data);
+          if (gdom->armed)
+            {
+              return;
+            }
+
+          if (!gdom->call_initialized)
+            {
+              nxsched_cpu_call_delay_init(&gdom->call_data,
+                                          stability_governor_cpu_call_cb,
+                                          gdom);
+              gdom->call_initialized = true;
+              gdom->arm_cpu = -1;
+            }
+
+          cpu = this_cpu();
+          ret = nxsched_cpu_call_single_delay(cpu, thresh,
+                                              &gdom->call_data);
+          if (ret < 0)
+            {
+              pwrerr("Failed to start stability timer: %d\n", ret);
+            }
+          else
+            {
+              gdom->armed = true;
+              gdom->arm_cpu = cpu;
+            }
 #else
-          wd_start(wdog, thresh, (wdentry_t)stability_governor_cb, 0);
+          wd_start(&gdom->wdog, thresh,
+                   stability_governor_timer_cb, 0);
 #endif
         }
     }
