@@ -62,6 +62,7 @@ config ARCH_CHIP_QEMU_CORTEXA53_AARCH32
 config ARCH_CHIP_QEMU_CORTEXR5
 	bool "Qemu virtual Processor (cortex-r5)"
 	select ARCH_CORTEXR5
+	select ARCH_HAVE_ADDRENV
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_LOWVECTORS
 	select ARM_SEMIHOSTING_POWEROFF
@@ -70,6 +71,7 @@ config ARCH_CHIP_QEMU_CORTEXR5
 config ARCH_CHIP_QEMU_CORTEXR52
 	bool "Qemu virtual Processor (cortex-r52)"
 	select ARCH_CORTEXR52
+	select ARCH_HAVE_ADDRENV
 	select ARCH_HAVE_FETCHADD
 	select ARCH_HAVE_FPU
 	select ARCH_HAVE_LOWVECTORS
