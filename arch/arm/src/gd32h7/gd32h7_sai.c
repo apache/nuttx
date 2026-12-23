@@ -202,6 +202,34 @@
 #  endif
 #endif
 
+/* SAI3, on the GD32H77x/78x only, uses the clock selection of SAI1 */
+
+#ifdef CONFIG_GD32H7_SAI3
+#  ifdef BOARD_SAI3_CLKSEL
+#    define GD32_SAI3_CLKSEL       BOARD_SAI3_CLKSEL
+#    define GD32_SAI3_FREQUENCY    BOARD_SAI3_FREQUENCY
+#  else
+#    define GD32_SAI3_CLKSEL       0
+#    define GD32_SAI3_FREQUENCY    GD32_SAI_PLL0Q_FREQUENCY
+#  endif
+#  ifdef BOARD_SAI3_BLOCK
+#    define GD32_SAI3_BLOCK        BOARD_SAI3_BLOCK
+#  else
+#    define GD32_SAI3_BLOCK        0
+#  endif
+#  ifndef GPIO_SAI3_MCLK
+#    define GPIO_SAI3_MCLK         0
+#  endif
+#  ifdef CONFIG_GD32H7_SAI3_MSB
+#    define GD32_SAI3_FSOST        0
+#  else
+#    define GD32_SAI3_FSOST        SAI_FCFG_FSOST
+#  endif
+#  if defined(CONFIG_GD32H7_SAI1) && GD32_SAI1_CLKSEL != GD32_SAI3_CLKSEL
+#    error "SAI1 and SAI3 share their kernel clock selection"
+#  endif
+#endif
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -351,6 +379,30 @@ static struct gd32_sai_s g_sai2dev =
   .block     = GD32_SAI2_BLOCK,
   .dmareq    = DMAMUX_REQ_SAI2_B0 + GD32_SAI2_BLOCK,
   .port      = 2,
+  .lock      = NXMUTEX_INITIALIZER,
+};
+#endif
+
+#ifdef CONFIG_GD32H7_SAI3
+static struct gd32_sai_s g_sai3dev =
+{
+  .dev       =
+  {
+    .ops     = &g_saiops,
+  },
+  .base      = GD32H7_SAI3_BASE,
+  .kerclk    = GD32_SAI3_FREQUENCY,
+  .rcu_bit   = RCU_APB2EN_SAI3EN,
+  .sel_mask  = GD32_RCU_SAI1SEL_MASK,
+  .sel_val   = GD32_SAI3_CLKSEL << GD32_RCU_SAI1SEL_SHIFT,
+  .sck_pin   = GPIO_SAI3_SCK,
+  .fs_pin    = GPIO_SAI3_FS,
+  .sd_pin    = GPIO_SAI3_SD,
+  .mclk_pin  = GPIO_SAI3_MCLK,
+  .fsost     = GD32_SAI3_FSOST,
+  .block     = GD32_SAI3_BLOCK,
+  .dmareq    = DMAMUX_REQ_SAI3_B0 + GD32_SAI3_BLOCK,
+  .port      = 3,
   .lock      = NXMUTEX_INITIALIZER,
 };
 #endif
@@ -1071,6 +1123,11 @@ struct i2s_dev_s *gd32_saibus_initialize(int port)
 #ifdef CONFIG_GD32H7_SAI2
       case 2:
         priv = &g_sai2dev;
+        break;
+#endif
+#ifdef CONFIG_GD32H7_SAI3
+      case 3:
+        priv = &g_sai3dev;
         break;
 #endif
       default:

@@ -49,13 +49,14 @@ extern "C"
  * Name: gd32_saibus_initialize
  *
  * Description:
- *   Initialize one audio block of SAI0, SAI1 or SAI2 as a master
- *   transmitter of I2S or MSB-justified frames.  The block comes from
- *   BOARD_SAIn_BLOCK (default 0) and the pins from GPIO_SAIn_SCK,
- *   GPIO_SAIn_FS, GPIO_SAIn_SD and, if defined, GPIO_SAIn_MCLK in board.h.
+ *   Initialize one audio block of SAI0, SAI1, SAI2 or SAI3 (SAI3 on the
+ *   GD32H77x/78x only) as a master transmitter of I2S or MSB-justified
+ *   frames.  The block comes from BOARD_SAIn_BLOCK (default 0) and the
+ *   pins from GPIO_SAIn_SCK, GPIO_SAIn_FS, GPIO_SAIn_SD and, if defined,
+ *   GPIO_SAIn_MCLK in board.h.
  *
  * Input Parameters:
- *   port - 0, 1 or 2
+ *   port - 0, 1, 2 or 3
  *
  * Returned Value:
  *   The I2S device on success; NULL if the SAI is not enabled or no DMA

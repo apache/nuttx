@@ -113,6 +113,11 @@ SAI1, HPDF, CAN0-2, the LPDTS, the TMU, the FFT, the PKCAU, CMP0 and the
 internal flash (progmem) were tested; the other drivers are only built for
 that line.
 
+The pin maps (``hardware/gd32h73x_75x_pinmap.h`` and
+``hardware/gd32h77x_78x_pinmap.h``) list every pin of the signals that the
+drivers use, with the alternate functions of the GD32H759, GD32H779 and
+GD32H789 datasheets (the GD32H779 and the GD32H789 have the same ones).
+
 ========== ======= ==========================================================
 Peripheral Support Notes
 ========== ======= ==========================================================
@@ -125,28 +130,41 @@ FWDGT      Yes     Free watchdog, clocked by the IRC32K
 WWDGT      Yes     Window watchdog on PCLK3: 13 ms at most with 150 MHz
 RTC        Yes     Calendar on the LXTAL or the IRC32K, two alarms
 TRNG       Yes     /dev/random, LFSR mode, clocked by the IRC48M
+CTC        Partial IRC48M trim on CTC_SYNC or LXTAL, /dev/ctc; not tested
+HWSEM      Partial 32 semaphores, 1/2-step lock, unlock all, /dev/hwsem
 TMU        Yes     CORDIC co-processor, /dev/cordicN, q1.31; no IRQ or DMA
 FFT        Yes     FFT/IFFT 16-4096, DCT-II/III/IV 8-2048, float, /dev/fftN
+FAC        Partial FIR/IIR, q1.15 or float, /dev/fac by polling; not tested
 CRC        Yes     CRC-32/MPEG-2 (reset polynomial and initial value)
 CAU        Yes     AES-128/192/256 ECB, CBC, CTR by polling; /dev/crypto
 HAU        Yes     MD5, SHA-1, SHA-224, SHA-256 and HMAC; /dev/crypto
 PKCAU      Yes     RSA, ECDSA/ECDH P-256 (/dev/crypto), /dev/mpi0; no X25519
 LPDTS      Yes     Die temperature, /dev/uorb/sensor_temp; PCLK4 or LXTAL
-TIMER/PWM  Partial PWM on CH0..CH3 of TIMER0/1/2/3/4/7; no MCHx, DMA, capture
-QENCODER   Partial TIMER0/1/2/3/4/7 quadrature, x4; no index; TIMER2 tested
-OSPI       Partial OSPI0 quad and octal (STR), polled, memory-mapped read
-EXMC       Partial SDRAM on device 0; 8-bit DMA reads, see EXMC SDRAM
+TIMER/PWM  Partial PWM on TIMER0-4/7/14-16/22/23/30/31/40-44, MCHx; no DMA
+QENCODER   Partial TIMER0-4/7/22/23/30/31, x4; no index; TIMER2 tested
+TIMER      Partial TIMER5/6/50/51 as /dev/timerN or oneshot (count interface)
+EDOUT      Partial A/B/Z encoder output, /dev/edout; not tested
+OSPI       Partial OSPI0/1 quad and octal (STR), polled, memory-mapped read
+RTDEC      Partial RTDEC0/1, decrypts the OSPI windows; API only, no device
+CPDM       Partial SDIO0/1 (and OSPI0/1 on H77x/78x) clock phase, /dev/cpdmN
+EXMC       Partial SDRAM on devices 0 and 1; 8-bit DMA reads, see EXMC SDRAM
 TLI        Partial One RGB565 layer in the SDRAM or the AXI SRAM, page flip
+IPA        Partial Fill, copy/convert, blend; direct formats; TLI overlays
 DCI        Partial 8-bit bus, hardware sync, 2 bytes/pixel or JPEG; V4L2
-ENET       Partial ENET0/1, RMII, no PTP; pins in the GD32H77x/78x pin map
+GPSI       Partial H77x/78x, 8/16-bit slave, /dev/gpsi read()/write() by DMA
+ENET       Partial ENET0/1, RMII, no PTP
+MDIO       Partial Clause 45 slave, register table, /dev/mdio; not tested
 ADC        Partial ADC0-2, timer trigger, DMA, oversampling, watchdog 0
 DAC        Yes     DAC0 OUT0/OUT1, TIMER5/6 trigger by TRIGSEL, DMA
 CMP        Yes     CMP0/CMP1, /dev/compN, output edges by EXTI, window mode
 I2C        Partial I2C0-3 master with DMA; I2C0, I2C2 and I2C3 tested
 SPI        Partial SPI0-5 master, DMA above a threshold; SPI3/5 tested
 I2S        Partial I2S0/1/2/5 master TX, Philips or MSB, stereo, MCK, DMA
-SAI        Partial SAI0-2, one block, master TX, I2S or MSB, mono/stereo, DMA
+SAI        Partial SAI0-3 (SAI3: H77x/78x), one block, master TX, I2S/MSB, DMA
+RSPDIF     Partial S/PDIF receiver, one input of CH0-3, 16/32 bits, DMA
 HPDF       Partial One or two PDM microphones on one pin pair, Sinc4, DMA
+EDIM       Partial H77x/78x, A-format, T-format, EnDat, BiSS-C; polled; no DSL
+RDCM       Partial H77x/78x, /dev/rdcm, exciter, I/Q chain, tracking loop
 SDIO       Yes     SDIO0/1, 4-bit, internal DMA with a bounce buffer
 CAN        Partial CAN0-2 SocketCAN, classic and FD; Rx FIFO DMA (classic)
 ========== ======= ==========================================================
@@ -210,7 +228,12 @@ DTCM to AXI  376          299
 EXMC SDRAM
 ----------
 
-The board sets the SDRAM in ``board.h`` (``BOARD_SDRAM_*``). The burst read
+The board sets the SDRAM of device 0 (``CONFIG_GD32H7_EXMC_SDRAM``) in
+``board.h`` with ``BOARD_SDRAM_*``, and the one of device 1
+(``CONFIG_GD32H7_EXMC_SDRAM1``, not tested on hardware) with
+``BOARD_SDRAM1_*``. The two devices share the SDCLK divider, the burst read
+and the pipe delay, and get the longest ARFD, WRD and RPD of the two;
+``CONFIG_GD32H7_SDRAM1_HEAP`` adds device 1 to the heap. The burst read
 of the controller (``EXMC_SDCTL_BRSTRD``) stays off. With it on, a DMA
 master that reads the SDRAM while another master reads it with bursts gets
 words of a neighbouring address: on the ``gd32h779i-eval``, DMA0 reads of
@@ -255,6 +278,30 @@ and reading the buffer again through the data cache: 0 of 2000 sends left
 a wrong buffer, against 157 of 2000 with the DMA reading the SDRAM. The data
 reached the SPI flash and the I2C EEPROM unchanged either way.
 
+IPA
+---
+
+``CONFIG_GD32H7_IPA`` adds the driver of the image processing accelerator
+(``gd32h7_ipa.h``). ``gd32_ipa_fill()`` fills an area with a color,
+``gd32_ipa_blit()`` copies an area to another surface and converts the pixel
+format if the two differ, and ``gd32_ipa_blend()`` blends a foreground over a
+background with the alpha of each pixel times a global alpha. The surfaces are
+ARGB8888, RGB888, RGB565, ARGB1555 or ARGB4444. Each call sleeps until the
+transfer ends, and one runs at a time.
+
+The IPA reads and writes the AXI SRAM, SRAM0/1, the SDRAM and the flash, but
+not the TCMs: an area there gives ``-EFAULT``. The driver cleans the sources in
+the D-cache before the transfer, and cleans and invalidates the destination
+before and after it.
+
+With ``CONFIG_GD32H7_TLI_IPA`` (and ``CONFIG_FB_OVERLAY``) each frame of the
+TLI framebuffer is also an overlay: ``FBIOSET_AREA`` and ``FBIOSET_COLOR`` fill
+an area, and with ``CONFIG_FB_OVERLAY_BLIT`` ``FBIOSET_BLIT`` and
+``FBIOSET_BLEND`` copy and blend areas between the frames. Without that option
+the TLI driver is the same. The indirect formats with their LUTs, A8/A4, the
+YUV formats, scaling, rotation and the BGR formats of the GD32H77x/78x are not
+supported. Not tested on hardware.
+
 Watchdogs
 ---------
 
@@ -280,6 +327,41 @@ TRNG
 
 ``CONFIG_GD32H7_RNG`` registers ``/dev/random``. The driver switches CK48M to
 the internal 48 MHz RC oscillator, which the TRNG needs.
+
+CTC
+---
+
+``CONFIG_GD32H7_CTC`` adds the clock trim controller, which counts IRC48M
+cycles between two pulses of a reference and trims the IRC48M. The board
+registers it with ``gd32h7_ctc_register()``, e.g. as ``/dev/ctc``, with the
+``CTCIOC_*`` commands of ``<arch/chip/ctc.h>``: ``CTCIOC_CONFIGURE`` sets the
+reference (the CTC_SYNC pin, ``GPIO_CTC_SYNC`` in ``board.h``, or the LXTAL),
+the prescaler, the polarity, the reload value and the limit (computed from
+the reference frequency when given), the automatic trim and the events that
+interrupt; ``CTCIOC_START``, ``CTCIOC_STOP``, ``CTCIOC_SETTRIM`` (manual trim,
+32 at reset, about 57 kHz a step) and ``CTCIOC_SWPULSE``.
+``CTCIOC_GETSTATUS`` returns the trim value, the counter captured at the last
+pulse, its direction and the events since the last read; ``CTCIOC_WAIT`` and
+``poll()`` wait for an event. The driver turns the IRC48M on. The GD32H7 has
+no USB SOF reference (that selection is reserved), so the CTC cannot trim the
+IRC48M for a crystal-less USB device. CTC_SYNC is on PB3 only.
+
+HWSEM
+-----
+
+``CONFIG_GD32H7_HWSEM`` adds the 32 hardware semaphores (not on the
+GD32H75E). The GD32H7 has one core, and only its bus master ID (0xb) can
+lock and unlock, so the semaphores arbitrate between processes of the
+Cortex-M7, each with its own process ID. ``gd32h7_hwsem_trylock()`` is the
+2-step write lock (write, then read back), ``gd32h7_hwsem_readlock()`` the
+1-step read lock (process ID 0, which every reader sees as its own),
+``gd32h7_hwsem_unlock()`` releases, and ``gd32h7_hwsem_unlockall()`` releases
+all the semaphores when its key matches the one set with
+``gd32h7_hwsem_setkey()``. ``gd32h7_hwsem_lock()`` waits as the user manual
+asks: two tries, then the release interrupt (``CONFIG_GD32H7_HWSEM_IRQ``) or a
+try every tick. None of them may be called from an interrupt handler.
+``gd32h7_hwsem_register()`` exposes them as ``/dev/hwsem`` with the
+``HWSEMIOC_*`` commands of ``<arch/chip/hwsem.h>``.
 
 TMU
 ---
@@ -317,6 +399,38 @@ down sampling of the accelerator are not used. The accelerator reads and
 writes memory with its own bus master: buffers in the AXI SRAM aligned to 32
 bytes are used in place, the others are copied through 16 KB of
 bounce buffers. The end of the calculation comes by interrupt.
+
+FAC
+---
+
+``CONFIG_GD32H7_FAC`` adds the filter arithmetic accelerator, registered by
+the board with ``gd32_fac_register()`` (``/dev/fac`` for example). The ioctls
+of ``arch/chip/fac.h`` choose an FIR filter of 2 to 127 taps or an IIR filter
+of 2 to 64 feed-forward and 1 to 63 feedback taps, the sample format (q1.15
+or IEEE-754 float), the gain and the room for samples in the input and
+output buffers, which with the coefficients share 256 words. After the
+coefficients and an optional preload of the buffers, ``FACIOC_START`` starts
+the filter and each ``FACIOC_PROCESS`` writes input samples and reads the
+outputs by polling; the filter gives one output per input once the input
+buffer holds as many samples as feed-forward taps. The interrupt and the
+DMA of the unit are not used.
+
+EDOUT
+-----
+
+``CONFIG_GD32H7_EDOUT`` adds the encoder divided output, registered by the
+board with ``gd32_edout_register()`` (``/dev/edout`` for example) on the
+pins ``GPIO_EDOUT_A``, ``GPIO_EDOUT_B`` and, if defined, ``GPIO_EDOUT_Z`` of
+``board.h``. It outputs a position as the A, B and Z pulses of an
+incremental encoder with 16 to 65536 edges per turn (a multiple of 4).
+``EDOUTIOC_CONFIGURE`` of ``arch/chip/edout.h`` sets the edges per turn,
+the scale of the positions, the initial position, the polarity of B and the
+update rate; ``EDOUTIOC_SETZ`` sets the Z pulse. While it runs, each
+``EDOUTIOC_SETPOS`` (absolute position) or ``EDOUTIOC_MOVE`` (edges) gives
+the edges of the next update period, which the hardware spreads over the
+period. With ``CONFIG_GD32H7_EDOUT_TIMTRIG`` the driver starts the update
+periods with TIMER5 or TIMER6 through TRIGSEL; without it the board routes
+a trigger to ``TRIGSEL_OUTPUT_EDOUT_TRG``.
 
 CAU and HAU
 -----------
@@ -373,6 +487,56 @@ The reference is PCLK4 by default. ``CONFIG_GD32H7_LPDTS_LXTAL`` selects the
 about 0.4 degrees, with PCLK4 at 150 MHz in steps below 0.1 degree::
 
     nsh> sensortest -n 10 temp0
+
+PWM
+---
+
+``CONFIG_GD32H7_TIMERn_PWM`` drives PWM on the channels CHm enabled with
+``CONFIG_GD32H7_TIMERn_CHm``, on the pins ``GPIO_TIMERn_CHmOUT`` of
+``board.h``. Hardware channel CHm is PWM channel m + 1 of the upper half.
+
+The advanced timers TIMER0 and TIMER7 (MCH0..MCH3) and the timers TIMER14..16
+and TIMER40..44 (MCH0) also drive complementary outputs.
+``CONFIG_GD32H7_TIMERn_MCHm`` makes the multi mode channel MCHm the inverse of
+CHm, with the same polarity, on the pin ``GPIO_TIMERn_MCHmOUT``.
+``CONFIG_GD32H7_TIMERn_DEADTIME`` is the time, in nanoseconds, during which
+both outputs of a pair are inactive at each edge. It is rounded up to a value
+of the DTCFG field; above 1008 CK_TIMER cycles the open of the device fails.
+
+``CONFIG_GD32H7_TIMERn_BREAK`` enables the break input BRKIN0, on the pin
+``GPIO_TIMERn_BRKIN0``, active low or, with
+``CONFIG_GD32H7_TIMERn_BREAK_HIGH``, active high. An active break clears the
+primary output enable at once and every output of the timer takes its
+inactive level. The outputs come back with the next ``pwm_start()`` or, with
+``CONFIG_GD32H7_TIMERn_BREAK_AUTO``, at the first update event after the
+break. Without these options the driver leaves the dead time and break
+registers at their reset value. BREAK1, the inputs BRKIN1 and BRKIN2, the
+comparator and HPDF break sources and the dead time per channel pair
+(FCCHPy) are not supported. The complementary outputs, the dead time and the
+break have not been tested on a board yet.
+
+Basic timers
+------------
+
+TIMER5 and TIMER6 (32-bit counter) and TIMER50 and TIMER51 (64-bit counter)
+only count up and have no channel. ``CONFIG_GD32H7_TIMERn`` (n = 5, 6, 50 or
+51) enables one, and the Timer Configuration menu chooses its driver:
+
+* ``CONFIG_GD32H7_TIMERn_TIM``: a timer device, registered by the board with
+  ``gd32_timer_initialize("/dev/timer0", n)``. The counter counts
+  microseconds, so the timeout goes up to 2^32 - 1 us.
+* ``CONFIG_GD32H7_TIMERn_ONESHOT``: a oneshot lower half on the clock count
+  interface (``CONFIG_ONESHOT_COUNT``), returned by
+  ``oneshot_initialize(n, resolution)``. One count lasts ``resolution``
+  microseconds, at most 65536 CK_TIMER cycles. The counter runs all the time
+  and the driver extends it to 64 bits in software; to fire at a count it
+  ends the current counter period at that count.
+
+TIMER5 and TIMER6 are also the trigger timers of the ADC and the DAC
+(``CONFIG_GD32H7_ADC_TIMTRIG``, ``CONFIG_GD32H7_DAC_TIMTRIG``): a timer that
+triggers them cannot be enabled here. The board gives the clock of each timer
+in ``BOARD_TIMERn_FREQUENCY``. These drivers have not been tested on a board
+yet.
 
 ADC
 ---
@@ -485,6 +649,51 @@ only for the parts with 9728 KB of flash (``CONFIG_GD32H7_FLASH_CONFIG_W``);
 on the other parts a sector covered by the copy is not erased. The driver
 does not change the option bytes.
 
+RTDEC
+-----
+
+``CONFIG_GD32H7_RTDEC0`` and ``CONFIG_GD32H7_RTDEC1`` add the real-time
+decryption of the memory-mapped windows of OSPI0 (0x90000000) and OSPI1
+(0x70000000), four areas each, on all the parts but the GD32H75E. There is no
+device: the code that owns the key calls ``gd32h7_rtdec_setkey()`` with the
+mode (code, data or both), the 16 bytes of the key and their expected CRC-8,
+then ``gd32h7_rtdec_config()`` with the range (4 KB granule), the nonce and
+the firmware version, and ``gd32h7_rtdec_enable()``. The mode is written
+before the key because changing it clears the key. The key never comes from
+Kconfig, is never logged, and the word the driver builds from it is cleared
+after use. ``gd32h7_rtdec_lock()`` locks the key or the whole area until the
+next reset; the driver never calls it. The RTDEC decrypts only the
+memory-mapped reads of the OSPI (``gd32_ospi_enter_memorymapped()``); indirect
+reads return the encrypted data. After a key error (tamper, debug, protection
+level change) the RTDEC returns zeros until a system reset.
+
+CPDM
+----
+
+``CONFIG_GD32H7_CPDM`` adds the clock phase delay modules that delay the
+clock of SDIO0 and SDIO1 and, on the GD32H77x/78x, of OSPI0 and OSPI1 (not
+on the GD32H75E). ``gd32h7_cpdm_calibrate()`` follows the sequence of the
+user manual: it raises the delay steps per unit delay until the delay line
+covers one period of the input clock, and returns the step count and the
+number of unit delays in a period. ``gd32h7_cpdm_setphase()`` then delays the
+output clock by 0 to 12 unit delays. The output clock stops while the delay
+line is sampled, and the controller in front of the CPDM must be clocked and
+must output its clock (25 to 208 MHz) for the calibration. A write of the
+delay line configuration completes, and the line is sampled, only on edges of
+the input clock, and the SCK of an OSPI runs only during a transfer: for an
+OSPI the board passes to ``gd32h7_cpdm_setclock()`` a function that reads the
+memory, which the calibration calls after each step. The board can
+expose an instance with ``gd32h7_cpdm_register()`` as ``/dev/cpdmN``, with
+the ``CPDMIOC_*`` commands of ``<arch/chip/cpdm.h>``. The SDIO driver does
+not use the CPDM. ``gd32_ospi_sampledelay()`` makes an OSPI sample its read
+data with the output clock of its CPDM (``OSPI_DCFG0`` RSCKDEN). The board
+calibrates the CPDM, keeps a phase whose reads match reads on SCK, and runs
+one transfer on SCK after each change of the CPDM: the first transfer with
+the delay after a change starts late (2 SCK cycles measured at 30 MHz). A
+reset of the OSPI (the end of the memory-mapped mode, a failed transfer)
+also clears its CPDM, and a change of SCK leaves the phase wrong: the OSPI
+then samples on SCK again.
+
 USBHS0 and USBHS1
 -----------------
 
@@ -542,6 +751,28 @@ no clock the initialization fails with ``ETIMEDOUT``. The clock can come from
 an oscillator next to the PHY, or from CKOUT0 on PA8 with
 ``CONFIG_GD32H7_ENET_CKOUT0`` (PLL0P divided by ``BOARD_CKOUT0_DIV``).
 
+MDIO slave
+----------
+
+``CONFIG_GD32H7_MDIO`` adds the MDIO slave, which answers the clause 45
+frames of an MDIO host as a CFP module does. It is not the MDIO master of
+the MACs. The board registers it with ``gd32_mdio_register()``
+(``/dev/mdio`` for example) on the pins ``GPIO_MDIO_MDC``,
+``GPIO_MDIO_MDIO`` and, for the PHY address bits taken from pins,
+``GPIO_MDIO_A0`` to ``GPIO_MDIO_A4`` of ``board.h``. ``MDIOIOC_CONFIGURE``
+of ``arch/chip/mdio.h`` sets the PHY address (bits from the pins or from
+software), the device address and the bit timeout.
+
+The data of a read frame has to be ready 3 MDC cycles before its
+turnaround, a few microseconds after the address frame, so the interrupt
+handler answers the reads from a table of ``CONFIG_GD32H7_MDIO_NREGS``
+registers starting at ``CONFIG_GD32H7_MDIO_BASEADDR``, which the
+application fills with ``MDIOIOC_SETREG``. The writes of the host go to the
+same table. ``read()`` returns the frames chosen in the configuration
+(address, write, read, errors) and ``poll()`` waits for them. The MDIO
+interrupt has the priority of the other peripherals: a long critical
+section can make it miss the read of a fast host.
+
 I2S
 ---
 
@@ -569,9 +800,10 @@ audio keeps the error low: on the GD32H779I-EVAL, PLL2P at 135.23 MHz gives
 SAI
 ---
 
-``CONFIG_GD32H7_SAI0``, ``CONFIG_GD32H7_SAI1`` and ``CONFIG_GD32H7_SAI2`` use
-one audio block of the SAI as a master transmitter, with the same interface
-and the same queueing as the I2S driver. The frame has two slots as wide as
+``CONFIG_GD32H7_SAI0``, ``CONFIG_GD32H7_SAI1``, ``CONFIG_GD32H7_SAI2`` and
+``CONFIG_GD32H7_SAI3`` (GD32H77x/78x only) use one audio block of the SAI as a
+master transmitter, with the same interface and the same queueing as the I2S
+driver. The frame has two slots as wide as
 the samples, 16 or 32 bits; a mono buffer is sent in both slots. The data are
 sent in the Philips standard, or in the MSB-justified standard with
 ``CONFIG_GD32H7_SAIn_MSB``.
@@ -582,9 +814,29 @@ kernel clock with ``BOARD_SAIn_CLKSEL`` and ``BOARD_SAIn_FREQUENCY`` (default
 CK_PLL0Q). If it also defines ``GPIO_SAIn_MCLK``, the master clock output runs
 at 256 times the sample rate. The kernel clock is divided by 256 times an
 integer from 1 to 63, or by 512 times when the rate is too low for that. SAI0
-shares its kernel clock with the clock output of the HPDF. Tested on hardware
+shares its kernel clock with the clock output of the HPDF, and SAI1 and SAI3
+share one kernel clock selection. Tested on hardware
 on SAI1 of the GD32H779, with MCLK and the MSB-justified standard, from 16 kHz
 to 48 kHz.
+
+RSPDIF
+------
+
+``CONFIG_GD32H7_RSPDIF`` receives an IEC 60958 (S/PDIF) stream for
+``audio_i2s`` as a receiver, like the HPDF. The board defines
+``GPIO_RSPDIF_IN``, a pin of the input ``CONFIG_GD32H7_RSPDIF_INPUT``
+(RSPDIF_CH0 to RSPDIF_CH3), and may define ``BOARD_RSPDIF_CLKSEL`` and
+``BOARD_RSPDIF_FREQUENCY`` for the decoding clock (default CK_PLL0Q). That
+clock must be at least 704 times the sample rate: 135.2 MHz for 192 kHz. The
+sample rate is the one of the stream; the driver only checks that the clock is
+fast enough for the rate that ``audio_i2s`` asks for.
+
+The RSPDIF keeps the preamble of each subframe, and the driver pairs the left
+and right samples by it, so a lost word does not swap the channels. The
+samples are given as 16 or 32 bits (24 bits of audio, MSB aligned). On a
+frame, sync or time-out error the RSPDIF stops and the driver starts it again
+after 10 ms. Channel status, user data and non-linear (IEC 61937) streams are
+not supported. Not tested on hardware.
 
 HPDF
 ----
@@ -606,6 +858,81 @@ driver picks the CKOUT divider and the oversampling of the Sinc4 filters, from
 dropped while the microphones wake up, and ``CONFIG_GD32H7_HPDF_DCBLOCK``
 removes their DC offset. Tested on hardware on the GD32H779 with two
 MP34DT06J microphones, from 8 kHz to 48 kHz.
+
+GPSI
+----
+
+``CONFIG_GD32H7_GPSI`` registers the general parallel slave interface of the
+GD32H77x/78x as ``/dev/gpsi``. The master clocks the 8 or 16 data lines on
+GPSI_PDCK; ``read()`` receives a block and ``write()`` sends one, in multiples
+of 4 bytes, by DMA. A buffer aligned on 32 bytes, of a multiple of 32 bytes and
+out of the TCM is used directly, up to 262112 bytes; any other goes through a
+bounce buffer of ``CONFIG_GD32H7_GPSI_BUFSIZE`` bytes. The ioctl commands of
+``arch/chip/gpsi.h`` set the direction, the width, the use of the GPSI_DE and
+GPSI_RDY handshake pins, the polarities and the timeout, and read the FIFO
+state and the count of overruns and underruns. The interface runs only during
+a transfer, so GPSI_RDY tells the master when the GPSI waits for data.
+
+The GPSI shares the pins, the interrupt vector, the reset and the DMA request
+of the DCI, and the two cannot be used together. Its pins are the DCI pins:
+GPSI_PDCK on DCI_PIXCLK and D[15:0] on DCI_D0 to DCI_D15. The documents do not
+tell which DCI pins carry GPSI_DE and GPSI_RDY. The board lists the pins in
+``BOARD_GPSI_GPIOS``. Not tested on hardware.
+
+EDIM
+----
+
+``CONFIG_GD32H7_EDIM`` registers the encoder interface module of the
+GD32H77x/78x as ``/dev/edim``, the master of absolute encoders with the
+A-format, the T-format (Tamagawa), EnDat 2.2 or BiSS-C. ``EDIMIOC_SETUP`` of
+``arch/chip/edim.h`` selects the protocol, its baud rate or clock, the number
+of encoders on the bus and the pin group, 0 or 1, which SYSCFG connects to
+the protocol. The board lists the pins of each group in
+``BOARD_EDIM_GROUP0_GPIOS`` and ``BOARD_EDIM_GROUP1_GPIOS``.
+``EDIMIOC_POSITION``, ``EDIMIOC_REGACCESS``, ``EDIMIOC_CONTROL`` and
+``EDIMIOC_RAW`` run one exchange by software trigger and polling, as the GD32
+firmware library does, and give back the data registers and the status
+register of the protocol; the driver clears the flags before each exchange.
+The BiSS-C register access and control commands run with automatic frames,
+stopped at the end of the exchange.
+
+The A-format, the T-format and EnDat take their kernel clock from
+``BOARD_EDIM_CLKSEL`` (``RCU_CFG6_ENCODERSEL_*``) at ``BOARD_EDIM_FREQUENCY``,
+CK_SYS by default, divided to at most 80 MHz (A-format, T-format) or 100 MHz
+(EnDat). The baud rate tables of the firmware library match those
+frequencies, so another kernel clock scales the baud rates: the setup
+returns it. BiSS-C runs on CK_APB1. The external triggers, the DMA, the
+interrupts and HIPERFACE DSL, the largest block of the firmware library, are
+not supported. Not tested on hardware.
+
+RDCM
+----
+
+``CONFIG_GD32H7_RDCM`` registers the resolver to digital converter module of
+the GD32H77x/78x as ``/dev/rdcm``. The ioctl commands of ``arch/chip/rdcm.h``
+follow the configuration structures of the GD32 firmware library:
+``RDCMIOC_SETEXC`` sets the exciter (frequency, phase, amplitude, NCO divider
+and trigger edge) and its PWM output, ``RDCMIOC_SETINPUT`` the trigger of each
+calculation (end of conversion of ADC0 or ADC1, or a TRIGSEL input), the gate,
+the timestamp capture and the source of the samples and of the reference
+signs, ``RDCMIOC_SETCHAN`` the high pass filter, the reference mixer and the
+demodulator (FIR0, FIR1, CIC3) of the I or the Q channel, ``RDCMIOC_SETTRACK``
+the tracking loop and ``RDCMIOC_SETFAULT`` the four threshold matches.
+``RDCMIOC_START`` and ``RDCMIOC_STOP`` enable and disable the module,
+``RDCMIOC_READ`` returns the angle, the velocity, the outputs of each stage
+and the status flags, ``RDCMIOC_WAIT`` polls for a flag, ``RDCMIOC_CLRSTATUS``
+clears flags, ``RDCMIOC_SIMDATA`` feeds simulation samples and
+``RDCMIOC_RESET`` resets the NCO phase or a demodulator. The TRIGSEL routes to
+the RDCM NCO, main chain and timestamp triggers are set when a source is given.
+
+The sine and cosine samples come from ADC0 and ADC1, the analog exciter from
+the DAC, and the trigger timers from their drivers: this driver does not
+configure them. CK_RDCM is the ADC clock (datasheet clock tree), and the
+exciter must stay between 2 and 100 kHz (datasheet RDCM characteristics). The
+board may list ``GPIO_RDCM_PWM_P_PA11``, ``GPIO_RDCM_PWM_N_PA12``,
+``GPIO_RDCM_ISIGN_PB12`` and ``GPIO_RDCM_QSIGN_PB13`` in ``BOARD_RDCM_GPIOS``;
+the GD32H779I-EVAL uses PA11 and PA12 for USB and lists none. The interrupts,
+the result FIFO and the DMA are not supported. Not tested on hardware.
 
 CAN
 ---

@@ -163,6 +163,20 @@
 #define BOARD_TIMER5_FREQUENCY   BOARD_TIMER_APB1_FREQUENCY
 #define BOARD_TIMER6_FREQUENCY   BOARD_TIMER_APB1_FREQUENCY
 #define BOARD_TIMER7_FREQUENCY   BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER14_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER15_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER16_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER22_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
+#define BOARD_TIMER23_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
+#define BOARD_TIMER30_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
+#define BOARD_TIMER31_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
+#define BOARD_TIMER40_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER41_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER42_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER43_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER44_FREQUENCY  BOARD_TIMER_APB2_FREQUENCY
+#define BOARD_TIMER50_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
+#define BOARD_TIMER51_FREQUENCY  BOARD_TIMER_APB1_FREQUENCY
 
 /* LED definitions **********************************************************/
 
@@ -624,5 +638,41 @@
 #define GPIO_SAI1_FS             GPIO_SAI1_FS1_PG9
 #define GPIO_SAI1_SD             GPIO_SAI1_SD1_PG10
 #define GPIO_SAI1_MCLK           GPIO_SAI1_MCLK1_PH3
+
+/* Pins of the drivers that the board does not wire (configuration
+ * drivers).  Each one takes pins of a block that the configuration leaves
+ * off, with the same jumpers as that block:
+ *
+ *   GPSI    PIXCLK PE3, D0 PC6, D1 PC7, D2 PC8, D3 PC9, D4 PH14, D5 PD3,
+ *           D6 PE5 and D7 PE6, without the GPSI_DE and GPSI_RDY handshake
+ *           pins.  Not D1 on PA10 and D5 on PB6 as the camera: they are
+ *           the console RX and the OSPI0 CSN.
+ *   MDIO    slave on the management pins of ENET0: MDC PC1, MDIO PA2.  The
+ *           DP83848 PHY of ENET0 stays on the bus at address 1.
+ *   RSPDIF  input RSPDIF_CH1 on PG12, the ENET0 TXD1 pin
+ *   EDOUT   A on PH7 and B on PH8: the I2C2 pins, also LED2 (the
+ *           configuration has no user LEDs) and the SDRAM data line D16
+ */
+
+#ifdef CONFIG_GD32H7_GPSI
+#  define BOARD_GPSI_GPIOS \
+  GPIO_DCI_PIXCLK_PE3, GPIO_DCI_D0_PC6, GPIO_DCI_D1_PC7, GPIO_DCI_D2_PC8, \
+  GPIO_DCI_D3_PC9, GPIO_DCI_D4_PH14, GPIO_DCI_D5_PD3, GPIO_DCI_D6_PE5, \
+  GPIO_DCI_D7_PE6
+#endif
+
+#ifdef CONFIG_GD32H7_MDIO
+#  define GPIO_MDIO_MDC          GPIO_MDIO_MDC_PC1
+#  define GPIO_MDIO_MDIO         GPIO_MDIO_MDIO_PA2
+#endif
+
+#ifdef CONFIG_GD32H7_RSPDIF
+#  define GPIO_RSPDIF_IN         GPIO_RSPDIF_CH1_PG12
+#endif
+
+#ifdef CONFIG_GD32H7_EDOUT
+#  define GPIO_EDOUT_A           GPIO_EDOUT_A_PH7
+#  define GPIO_EDOUT_B           GPIO_EDOUT_B_PH8
+#endif
 
 #endif /* __BOARDS_ARM_GD32H7_GD32H779I_EVAL_INCLUDE_BOARD_H */

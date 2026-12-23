@@ -121,6 +121,15 @@ void gd32h7_mpuinitialize(void)
     }
 #endif
 
+#ifdef CONFIG_GD32H7_EXMC_SDRAM1
+  if (gd32h7_sdram1_ready())
+    {
+      mpu_configure_region(GD32H7_SDRAM1_BASE, BOARD_SDRAM1_SIZE,
+                           MPU_RASR_TEX_SO | MPU_RASR_C |
+                           MPU_RASR_AP_RWRW | MPU_RASR_XN);
+    }
+#endif
+
   /* Then enable the MPU, with the default memory map as the background
    * for privileged accesses.
    */

@@ -37,33 +37,55 @@
  * Public Function Prototypes
  ****************************************************************************/
 
-#ifdef CONFIG_GD32H7_EXMC_SDRAM
+#if defined(CONFIG_GD32H7_EXMC_SDRAM) || defined(CONFIG_GD32H7_EXMC_SDRAM1)
 
 /****************************************************************************
  * Name: gd32h7_sdraminitialize
  *
  * Description:
- *   Initialize the EXMC and the SDRAM device 0, at GD32H7_SDRAM0_BASE.  It
- *   runs once, early in the boot: after the clocks and before the MPU opens
- *   the SDRAM region and the caches are enabled.
+ *   Initialize the EXMC and the SDRAM devices: the device 0 at
+ *   GD32H7_SDRAM0_BASE (CONFIG_GD32H7_EXMC_SDRAM) and the device 1 at
+ *   GD32H7_SDRAM1_BASE (CONFIG_GD32H7_EXMC_SDRAM1).  It runs once, early
+ *   in the boot: after the clocks and before the MPU opens the SDRAM
+ *   regions and the caches are enabled.
  *
  * Returned Value:
  *   Zero (OK) on success; -ETIMEDOUT if the controller does not accept the
- *   commands; -ENODEV if the memory does not keep what is written to it.
+ *   commands; -ENODEV if a memory does not keep what is written to it.
  *
  ****************************************************************************/
 
 int gd32h7_sdraminitialize(void);
 
+#endif
+
+#ifdef CONFIG_GD32H7_EXMC_SDRAM
+
 /****************************************************************************
  * Name: gd32h7_sdram_ready
  *
  * Description:
- *   Return true if gd32h7_sdraminitialize() found a working SDRAM.
+ *   Return true if gd32h7_sdraminitialize() found a working SDRAM on the
+ *   device 0.
  *
  ****************************************************************************/
 
 bool gd32h7_sdram_ready(void);
 
 #endif /* CONFIG_GD32H7_EXMC_SDRAM */
+
+#ifdef CONFIG_GD32H7_EXMC_SDRAM1
+
+/****************************************************************************
+ * Name: gd32h7_sdram1_ready
+ *
+ * Description:
+ *   Return true if gd32h7_sdraminitialize() found a working SDRAM on the
+ *   device 1.
+ *
+ ****************************************************************************/
+
+bool gd32h7_sdram1_ready(void);
+
+#endif /* CONFIG_GD32H7_EXMC_SDRAM1 */
 #endif /* __ARCH_ARM_SRC_GD32H7_GD32H7_EXMC_H */

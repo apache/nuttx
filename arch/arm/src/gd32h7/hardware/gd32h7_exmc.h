@@ -85,6 +85,14 @@
 #define EXMC_SDCTL_PIPED_MASK        (3 << EXMC_SDCTL_PIPED_SHIFT)
 #  define EXMC_SDCTL_PIPED(n)        ((n) << EXMC_SDCTL_PIPED_SHIFT)
 
+/* Fields of EXMC_SDCTL0 that hold for both devices: reserved in
+ * EXMC_SDCTL1.
+ */
+
+#define EXMC_SDCTL_COMMON_MASK       (EXMC_SDCTL_SDCLK_MASK | \
+                                      EXMC_SDCTL_BRSTRD | \
+                                      EXMC_SDCTL_PIPED_MASK)
+
 /* SDRAM timing registers: n is a number of SDCLK cycles (1-16) */
 
 #define EXMC_SDTCFG_LMRD(n)          (((n) - 1) << 0)  /* Load mode register */
@@ -94,6 +102,17 @@
 #define EXMC_SDTCFG_WRD(n)           (((n) - 1) << 16) /* Write recovery */
 #define EXMC_SDTCFG_RPD(n)           (((n) - 1) << 20) /* Row precharge */
 #define EXMC_SDTCFG_RCD(n)           (((n) - 1) << 24) /* Row to column */
+
+/* Fields of EXMC_SDTCFG0 that hold for both devices, programmed with the
+ * timing of the slower one: reserved in EXMC_SDTCFG1.
+ */
+
+#define EXMC_SDTCFG_ARFD_MASK        (15 << 12)
+#define EXMC_SDTCFG_WRD_MASK         (15 << 16)
+#define EXMC_SDTCFG_RPD_MASK         (15 << 20)
+#define EXMC_SDTCFG_COMMON_MASK      (EXMC_SDTCFG_ARFD_MASK | \
+                                      EXMC_SDTCFG_WRD_MASK | \
+                                      EXMC_SDTCFG_RPD_MASK)
 
 /* SDRAM command register */
 

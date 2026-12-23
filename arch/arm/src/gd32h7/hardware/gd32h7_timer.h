@@ -43,6 +43,13 @@
  *   TIMER2, TIMER3  General level0 timers, 16-bit counter, CH0..CH3.
  *                   APB1 domain.
  *
+ * TIMER14, TIMER40..44 (CH0, CH1) and TIMER15, TIMER16 (CH0) have the
+ * complementary output MCH0, dead time and the break input BRKIN0.
+ *
+ * The basic timers TIMER5 and TIMER6 (32-bit counter) and TIMER50 and
+ * TIMER51 (64-bit counter, CNTH and CARH hold the upper word) only count
+ * up.
+ *
  * Unlike the older GD32 parts, the channel mode (CHxMS) and the output
  * compare mode (CHxCOMCTL) fields of CHCTL0/CHCTL1 are split: their top
  * bit lies in the upper half of the register.
@@ -72,10 +79,14 @@
 #define GD32H7_TIMER_MCHCTL1_OFFSET   0x004c  /* Multi mode ch. ctl 1 */
 #define GD32H7_TIMER_MCHCTL2_OFFSET   0x0050  /* Multi mode ch. ctl 2 */
 #define GD32H7_TIMER_CTL2_OFFSET      0x0074  /* Control register 2 */
+#define GD32H7_TIMER_AFCTL0_OFFSET    0x008c  /* Alt. function control 0 */
+#define GD32H7_TIMER_AFCTL1_OFFSET    0x0090  /* Alt. function control 1 */
 #define GD32H7_TIMER_CREP1_OFFSET     0x0098  /* Counter repetition 1 */
 #ifdef CONFIG_GD32H7_GD32H77X_78X
 #  define GD32H7_TIMER_CHBRKCTL_OFFSET 0x00ac /* Channel break control */
 #endif
+#define GD32H7_TIMER_CNTH_OFFSET      0x00d0  /* Counter high, 64-bit */
+#define GD32H7_TIMER_CARH_OFFSET      0x00d4  /* Auto reload high, 64-bit */
 #define GD32H7_TIMER_CFG_OFFSET       0x00fc  /* Configuration */
 
 /* Channel n (n=0..3) capture/compare value register offset */
@@ -118,6 +129,8 @@
 #  define TIMER_CTL1_MMC0_RESET      (0 << TIMER_CTL1_MMC0_SHIFT)
 #  define TIMER_CTL1_MMC0_ENABLE     (1 << TIMER_CTL1_MMC0_SHIFT)
 #  define TIMER_CTL1_MMC0_UPDATE     (2 << TIMER_CTL1_MMC0_SHIFT)
+#define TIMER_CTL1_ISO(n)            (1 << (8 + ((n) << 1))) /* CHx idle */
+#define TIMER_CTL1_ISON(n)           (1 << (9 + ((n) << 1))) /* MCHx idle */
 
 /* DMA and interrupt enable register (DMAINTEN) */
 
@@ -223,6 +236,47 @@
 #define TIMER_CCHP_BRK0P             (1 << 13) /* BREAK0 polarity */
 #define TIMER_CCHP_OAEN              (1 << 14) /* Output automatic enable */
 #define TIMER_CCHP_POEN              (1 << 15) /* Primary output enable */
+#define TIMER_CCHP_BRK0F_SHIFT       (16)      /* BREAK0 input filter */
+#define TIMER_CCHP_BRK0F_MASK        (15 << TIMER_CCHP_BRK0F_SHIFT)
+
+/* Dead time configuration (DTCFG).  tDTS is the CK_TIMER period divided by
+ * CKDIV:
+ *
+ *   DTCFG[7:5] = 0xx: DTCFG[7:0] * tDTS             (0..127 tDTS)
+ *   DTCFG[7:5] = 10x: (64 + DTCFG[5:0]) * 2 * tDTS  (128..254 tDTS)
+ *   DTCFG[7:5] = 110: (32 + DTCFG[4:0]) * 8 * tDTS  (256..504 tDTS)
+ *   DTCFG[7:5] = 111: (32 + DTCFG[4:0]) * 16 * tDTS (512..1008 tDTS)
+ */
+
+#define TIMER_CCHP_DTCFG_MUL2        (0x80)
+#define TIMER_CCHP_DTCFG_MUL8        (0xc0)
+#define TIMER_CCHP_DTCFG_MUL16       (0xe0)
+#define TIMER_CCHP_DTCFG_MAXTDTS     (1008)
+
+/* Control register 2 (CTL2), advanced timers (n = 0..3) and the general
+ * level3 and level4 timers (MCH0MSEL only).  The reset value selects the
+ * complementary mode, dead time and break for every channel: the outputs
+ * MCHx stay off as long as MCHxEN is clear.
+ */
+
+#define TIMER_CTL2_DTIENCH(n)        (1 << (n))        /* Dead time en. */
+#define TIMER_CTL2_BRKENCH(n)        (1 << (4 + (n)))  /* Break enable */
+#define TIMER_CTL2_MCHMSEL_SHIFT(n)  (20 + ((n) << 1)) /* MCHx mode sel. */
+#define TIMER_CTL2_MCHMSEL_MASK(n)   (3 << TIMER_CTL2_MCHMSEL_SHIFT(n))
+#  define TIMER_CTL2_MCHMSEL_INDEP(n) (0 << TIMER_CTL2_MCHMSEL_SHIFT(n))
+#  define TIMER_CTL2_MCHMSEL_COMPL(n) (3 << TIMER_CTL2_MCHMSEL_SHIFT(n))
+
+/* Alternate function control register 0 (AFCTL0, sources of BREAK0) and 1
+ * (AFCTL1, sources of BREAK1, advanced timers only).  The BRKINn bits exist
+ * on every timer with a break function for n = 0, on the advanced timers
+ * for n = 0..2.
+ */
+
+#define TIMER_AFCTL_BRKINEN(n)       (1 << (n))        /* BRKINn enable */
+#define TIMER_AFCTL_BRKHPDFEN        (1 << 8)          /* HPDF enable */
+#define TIMER_AFCTL_BRKCMP0EN        (1 << 9)          /* CMP0 enable */
+#define TIMER_AFCTL_BRKCMP1EN        (1 << 10)         /* CMP1 enable */
+#define TIMER_AFCTL_BRKINP(n)        (1 << (16 + (n))) /* BRKINn invert */
 
 /* Channel break control register (CHBRKCTL), TIMER0 and TIMER7 of the
  * GD32H77x/78x.
@@ -244,5 +298,6 @@
 #define TIMER_PSC_MAX                0xffff
 #define TIMER_CAR_MAX16              0xffff
 #define TIMER_CAR_MAX32              0xffffffff
+#define TIMER_CAR_MAX64              0xffffffffffffffffull
 
 #endif /* __ARCH_ARM_SRC_GD32H7_HARDWARE_GD32H7_TIMER_H */

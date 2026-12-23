@@ -48,6 +48,10 @@
 #include "gd32h7_gpio.h"
 #include "gd32h7_tli.h"
 
+#ifdef CONFIG_GD32H7_TLI_IPA
+#  include "gd32h7_ipa.h"
+#endif
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -95,6 +99,9 @@ struct gd32_tli_s
   uintptr_t          fbmem;     /* Address of the framebuffer */
   uint32_t           fifoerrs;  /* Number of FIFO underruns */
   uint32_t           buserrs;   /* Number of bus errors */
+#ifdef CONFIG_GD32H7_TLI_IPA
+  struct fb_area_s   sarea[GD32_TLI_NFRAMES]; /* FBIOSET_AREA of each frame */
+#endif
 };
 
 /****************************************************************************
@@ -109,6 +116,21 @@ static int gd32_tli_pandisplay(struct fb_vtable_s *vtable,
                                struct fb_planeinfo_s *pinfo);
 #ifdef CONFIG_FB_SYNC
 static int gd32_tli_waitforvsync(struct fb_vtable_s *vtable);
+#endif
+#ifdef CONFIG_GD32H7_TLI_IPA
+static int gd32_tli_getoverlayinfo(struct fb_vtable_s *vtable,
+                                   int overlayno,
+                                   struct fb_overlayinfo_s *oinfo);
+static int gd32_tli_setcolor(struct fb_vtable_s *vtable,
+                             const struct fb_overlayinfo_s *oinfo);
+static int gd32_tli_setarea(struct fb_vtable_s *vtable,
+                            const struct fb_overlayinfo_s *oinfo);
+#  ifdef CONFIG_FB_OVERLAY_BLIT
+static int gd32_tli_blit(struct fb_vtable_s *vtable,
+                         const struct fb_overlayblit_s *blit);
+static int gd32_tli_blend(struct fb_vtable_s *vtable,
+                          const struct fb_overlayblend_s *blend);
+#  endif
 #endif
 
 /****************************************************************************
@@ -129,6 +151,15 @@ static struct gd32_tli_s g_tli =
     .pandisplay   = gd32_tli_pandisplay,
 #ifdef CONFIG_FB_SYNC
     .waitforvsync = gd32_tli_waitforvsync,
+#endif
+#ifdef CONFIG_GD32H7_TLI_IPA
+    .getoverlayinfo = gd32_tli_getoverlayinfo,
+    .setcolor       = gd32_tli_setcolor,
+    .setarea        = gd32_tli_setarea,
+#  ifdef CONFIG_FB_OVERLAY_BLIT
+    .blit           = gd32_tli_blit,
+    .blend          = gd32_tli_blend,
+#  endif
 #endif
   },
 #ifdef CONFIG_FB_SYNC
@@ -231,6 +262,9 @@ static int gd32_tli_getvideoinfo(struct fb_vtable_s *vtable,
   vinfo->xres    = BOARD_TLI_WIDTH;
   vinfo->yres    = BOARD_TLI_HEIGHT;
   vinfo->nplanes = 1;
+#ifdef CONFIG_GD32H7_TLI_IPA
+  vinfo->noverlays = GD32_TLI_NFRAMES;
+#endif
   return OK;
 }
 
@@ -301,6 +335,202 @@ static int gd32_tli_waitforvsync(struct fb_vtable_s *vtable)
 #endif
 
 /****************************************************************************
+ * Name: gd32_tli_surface
+ *
+ * Description:
+ *   The frame of an overlay as a surface for the IPA.  Overlay n is frame
+ *   n of the framebuffer.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_TLI_IPA
+static int gd32_tli_surface(struct gd32_tli_s *priv, int overlay,
+                            struct gd32_ipa_surface_s *surface)
+{
+  if (overlay < 0 || overlay >= GD32_TLI_NFRAMES)
+    {
+      return -EINVAL;
+    }
+
+  surface->mem    = priv->fbmem + overlay * GD32_TLI_FRAMESIZE;
+  surface->stride = GD32_TLI_STRIDE;
+  surface->xres   = BOARD_TLI_WIDTH;
+  surface->yres   = BOARD_TLI_HEIGHT;
+  surface->fmt    = GD32_IPA_RGB565;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: gd32_tli_getoverlayinfo
+ ****************************************************************************/
+
+static int gd32_tli_getoverlayinfo(struct fb_vtable_s *vtable,
+                                   int overlayno,
+                                   struct fb_overlayinfo_s *oinfo)
+{
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+  struct gd32_ipa_surface_s surface;
+
+  DEBUGASSERT(vtable != NULL && oinfo != NULL);
+
+  if (gd32_tli_surface(priv, overlayno, &surface) < 0)
+    {
+      return -EINVAL;
+    }
+
+  memset(oinfo, 0, sizeof(*oinfo));
+  oinfo->fbmem        = (void *)surface.mem;
+  oinfo->fblen        = GD32_TLI_FRAMESIZE;
+  oinfo->stride       = GD32_TLI_STRIDE;
+  oinfo->overlay      = overlayno;
+  oinfo->bpp          = GD32_TLI_BPP;
+  oinfo->xres         = BOARD_TLI_WIDTH;
+  oinfo->yres         = BOARD_TLI_HEIGHT;
+  oinfo->xres_virtual = BOARD_TLI_WIDTH;
+  oinfo->yres_virtual = BOARD_TLI_HEIGHT;
+  oinfo->sarea        = priv->sarea[overlayno];
+  oinfo->accl         = FB_ACCL_COLOR | FB_ACCL_AREA;
+#  ifdef CONFIG_FB_OVERLAY_BLIT
+  oinfo->accl        |= FB_ACCL_BLIT | FB_ACCL_BLEND;
+#  endif
+  return OK;
+}
+
+/****************************************************************************
+ * Name: gd32_tli_setarea
+ *
+ * Description:
+ *   Select the area of an overlay that gd32_tli_setcolor() fills.
+ *
+ ****************************************************************************/
+
+static int gd32_tli_setarea(struct fb_vtable_s *vtable,
+                            const struct fb_overlayinfo_s *oinfo)
+{
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+  const struct fb_area_s *area = &oinfo->sarea;
+
+  DEBUGASSERT(vtable != NULL && oinfo != NULL);
+
+  if (oinfo->overlay >= GD32_TLI_NFRAMES ||
+      (uint32_t)area->x + area->w > BOARD_TLI_WIDTH ||
+      (uint32_t)area->y + area->h > BOARD_TLI_HEIGHT)
+    {
+      return -EINVAL;
+    }
+
+  priv->sarea[oinfo->overlay] = *area;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: gd32_tli_setcolor
+ *
+ * Description:
+ *   Fill the selected area of an overlay with oinfo->color (ARGB8888).
+ *
+ ****************************************************************************/
+
+static int gd32_tli_setcolor(struct fb_vtable_s *vtable,
+                             const struct fb_overlayinfo_s *oinfo)
+{
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+  struct gd32_ipa_surface_s surface;
+
+  DEBUGASSERT(vtable != NULL && oinfo != NULL);
+
+  if (gd32_tli_surface(priv, oinfo->overlay, &surface) < 0)
+    {
+      return -EINVAL;
+    }
+
+  return gd32_ipa_fill(&surface, &priv->sarea[oinfo->overlay],
+                       oinfo->color);
+}
+
+/****************************************************************************
+ * Name: gd32_tli_blit
+ *
+ * Description:
+ *   Copy an area of an overlay into another, or elsewhere in the same one
+ *   if the two areas do not overlap.  The size is the smaller of the two
+ *   areas.
+ *
+ ****************************************************************************/
+
+#  ifdef CONFIG_FB_OVERLAY_BLIT
+static int gd32_tli_blit(struct fb_vtable_s *vtable,
+                         const struct fb_overlayblit_s *blit)
+{
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+  const struct fb_area_s *darea = &blit->dest.area;
+  struct gd32_ipa_surface_s dst;
+  struct gd32_ipa_surface_s src;
+  struct fb_area_s sarea;
+
+  DEBUGASSERT(vtable != NULL && blit != NULL);
+
+  if (gd32_tli_surface(priv, blit->dest.overlay, &dst) < 0 ||
+      gd32_tli_surface(priv, blit->src.overlay, &src) < 0)
+    {
+      return -EINVAL;
+    }
+
+  sarea   = blit->src.area;
+  sarea.w = MIN(sarea.w, darea->w);
+  sarea.h = MIN(sarea.h, darea->h);
+
+  if (blit->dest.overlay == blit->src.overlay &&
+      darea->x < sarea.x + sarea.w && sarea.x < darea->x + sarea.w &&
+      darea->y < sarea.y + sarea.h && sarea.y < darea->y + sarea.h)
+    {
+      return -EINVAL;
+    }
+
+  return gd32_ipa_blit(&dst, darea->x, darea->y, &src, &sarea);
+}
+
+/****************************************************************************
+ * Name: gd32_tli_blend
+ *
+ * Description:
+ *   Blend an area of a foreground overlay over an area of a background
+ *   overlay into a destination overlay.  The size is the smallest of the
+ *   three areas.
+ *
+ ****************************************************************************/
+
+static int gd32_tli_blend(struct fb_vtable_s *vtable,
+                          const struct fb_overlayblend_s *blend)
+{
+  struct gd32_tli_s *priv = (struct gd32_tli_s *)vtable;
+  const struct fb_area_s *darea = &blend->dest.area;
+  const struct fb_area_s *farea = &blend->foreground.area;
+  struct gd32_ipa_surface_s dst;
+  struct gd32_ipa_surface_s fg;
+  struct gd32_ipa_surface_s bg;
+  struct fb_area_s barea;
+
+  DEBUGASSERT(vtable != NULL && blend != NULL);
+
+  if (gd32_tli_surface(priv, blend->dest.overlay, &dst) < 0 ||
+      gd32_tli_surface(priv, blend->foreground.overlay, &fg) < 0 ||
+      gd32_tli_surface(priv, blend->background.overlay, &bg) < 0)
+    {
+      return -EINVAL;
+    }
+
+  barea   = blend->background.area;
+  barea.w = MIN(barea.w, MIN(darea->w, farea->w));
+  barea.h = MIN(barea.h, MIN(darea->h, farea->h));
+
+  return gd32_ipa_blend(&dst, darea->x, darea->y, &fg, farea->x, farea->y,
+                        0xff, &bg, &barea);
+}
+#  endif /* CONFIG_FB_OVERLAY_BLIT */
+#endif /* CONFIG_GD32H7_TLI_IPA */
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -331,6 +561,22 @@ int gd32_tli_initialize(void)
 #endif
 
   memset((void *)g_tli.fbmem, 0, GD32_TLI_FBSIZE);
+
+#ifdef CONFIG_GD32H7_TLI_IPA
+  ret = gd32_ipa_initialize();
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  for (i = 0; i < GD32_TLI_NFRAMES; i++)
+    {
+      g_tli.sarea[i].x = 0;
+      g_tli.sarea[i].y = 0;
+      g_tli.sarea[i].w = BOARD_TLI_WIDTH;
+      g_tli.sarea[i].h = BOARD_TLI_HEIGHT;
+    }
+#endif
 
   for (i = 0; i < nitems(g_tli_gpios); i++)
     {

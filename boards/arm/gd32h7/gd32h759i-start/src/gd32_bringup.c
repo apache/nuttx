@@ -84,6 +84,10 @@
 #  include "gd32h7_cmp.h"
 #endif
 
+#ifdef CONFIG_GD32H7_EFUSE
+#  include "gd32h7_efuse.h"
+#endif
+
 #include "gd32h759i-start.h"
 
 /****************************************************************************
@@ -187,6 +191,18 @@ int gd32_bringup(void)
   /* Window watchdog (PCLK3) as /dev/watchdog1 */
 
   gd32_wwdgt_initialize("/dev/watchdog1");
+#endif
+
+#ifdef CONFIG_GD32H7_EFUSE
+  /* Efuse as /dev/efuse; programming is off unless a
+   * CONFIG_GD32H7_EFUSE_WRITE_* option allows it.
+   */
+
+  ret = gd32h7_efuse_initialize("/dev/efuse");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: gd32h7_efuse_initialize() failed: %d\n", ret);
+    }
 #endif
 
 #ifdef CONFIG_GD32H7_PWM

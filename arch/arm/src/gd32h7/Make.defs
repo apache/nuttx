@@ -30,7 +30,7 @@ ifeq ($(CONFIG_ARM_MPU),y)
 CHIP_CSRCS += gd32h7_mpuinit.c
 endif
 
-ifeq ($(CONFIG_GD32H7_EXMC_SDRAM),y)
+ifneq ($(CONFIG_GD32H7_EXMC_SDRAM)$(CONFIG_GD32H7_EXMC_SDRAM1),)
 CHIP_CSRCS += gd32h7_exmc.c
 endif
 
@@ -65,12 +65,24 @@ ifeq ($(CONFIG_GD32H7_RNG),y)
 CHIP_CSRCS += gd32h7_rng.c
 endif
 
+ifeq ($(CONFIG_GD32H7_CTC),y)
+CHIP_CSRCS += gd32h7_ctc.c
+endif
+
+ifeq ($(CONFIG_GD32H7_HWSEM),y)
+CHIP_CSRCS += gd32h7_hwsem.c
+endif
+
 ifeq ($(CONFIG_GD32H7_TMU),y)
 CHIP_CSRCS += gd32h7_tmu.c
 endif
 
 ifeq ($(CONFIG_GD32H7_FFT),y)
 CHIP_CSRCS += gd32h7_fft.c
+endif
+
+ifeq ($(CONFIG_GD32H7_FAC),y)
+CHIP_CSRCS += gd32h7_fac.c
 endif
 
 ifeq ($(CONFIG_GD32H7_LPDTS),y)
@@ -83,6 +95,18 @@ endif
 
 ifeq ($(CONFIG_GD32H7_PROGMEM),y)
 CHIP_CSRCS += gd32h7_progmem.c
+else ifeq ($(CONFIG_GD32H7_ECNVM_MTD),y)
+CHIP_CSRCS += gd32h7_progmem.c
+else ifeq ($(CONFIG_GD32H7_OTP),y)
+CHIP_CSRCS += gd32h7_progmem.c
+endif
+
+ifeq ($(CONFIG_GD32H7_OTP),y)
+CHIP_CSRCS += gd32h7_otp.c
+endif
+
+ifeq ($(CONFIG_GD32H7_EFUSE),y)
+CHIP_CSRCS += gd32h7_efuse.c
 endif
 
 ifeq ($(CONFIG_GD32H7_PWM),y)
@@ -91,6 +115,18 @@ endif
 
 ifeq ($(CONFIG_GD32H7_QENCODER),y)
 CHIP_CSRCS += gd32h7_qencoder.c
+endif
+
+ifeq ($(CONFIG_GD32H7_TIM_LOWERHALF),y)
+CHIP_CSRCS += gd32h7_tim_lowerhalf.c
+endif
+
+ifeq ($(CONFIG_GD32H7_ONESHOT),y)
+CHIP_CSRCS += gd32h7_oneshot_lowerhalf.c
+endif
+
+ifeq ($(CONFIG_GD32H7_EDOUT),y)
+CHIP_CSRCS += gd32h7_edout.c
 endif
 
 ifeq ($(CONFIG_GD32H7_DMA),y)
@@ -129,12 +165,32 @@ ifeq ($(CONFIG_GD32H7_SAI),y)
 CHIP_CSRCS += gd32h7_sai.c
 endif
 
+ifeq ($(CONFIG_GD32H7_RSPDIF),y)
+CHIP_CSRCS += gd32h7_rspdif.c
+endif
+
 ifeq ($(CONFIG_GD32H7_HPDF),y)
 CHIP_CSRCS += gd32h7_hpdf.c
 endif
 
+ifeq ($(CONFIG_GD32H7_EDIM),y)
+CHIP_CSRCS += gd32h7_edim.c
+endif
+
+ifeq ($(CONFIG_GD32H7_RDCM),y)
+CHIP_CSRCS += gd32h7_rdcm.c
+endif
+
 ifeq ($(CONFIG_GD32H7_OSPI),y)
 CHIP_CSRCS += gd32h7_ospi.c
+endif
+
+ifeq ($(CONFIG_GD32H7_RTDEC),y)
+CHIP_CSRCS += gd32h7_rtdec.c
+endif
+
+ifeq ($(CONFIG_GD32H7_CPDM),y)
+CHIP_CSRCS += gd32h7_cpdm.c
 endif
 
 ifeq ($(CONFIG_GD32H7_SDIO),y)
@@ -145,8 +201,16 @@ ifeq ($(CONFIG_GD32H7_TLI),y)
 CHIP_CSRCS += gd32h7_tli.c
 endif
 
+ifeq ($(CONFIG_GD32H7_IPA),y)
+CHIP_CSRCS += gd32h7_ipa.c
+endif
+
 ifeq ($(CONFIG_GD32H7_DCI),y)
 CHIP_CSRCS += gd32h7_dci.c
+endif
+
+ifeq ($(CONFIG_GD32H7_GPSI),y)
+CHIP_CSRCS += gd32h7_gpsi.c
 endif
 
 ifeq ($(CONFIG_GD32H7_CAN),y)
@@ -155,6 +219,10 @@ endif
 
 ifeq ($(CONFIG_GD32H7_ENET),y)
 CHIP_CSRCS += gd32h7_enet.c
+endif
+
+ifeq ($(CONFIG_GD32H7_MDIO),y)
+CHIP_CSRCS += gd32h7_mdio.c
 endif
 
 ifeq ($(CONFIG_RTC),y)

@@ -62,6 +62,8 @@ endif
 
 ifeq ($(CONFIG_BOARDCTL_RESET),y)
 CSRCS += gd32_reset.c
+else ifeq ($(CONFIG_BOARDCTL_RESET_CAUSE),y)
+CSRCS += gd32_reset.c
 endif
 
 ifeq ($(CONFIG_GD32H7_SDIO0),y)

@@ -215,6 +215,18 @@
 int gd32_bringup(void);
 
 /****************************************************************************
+ * Name: gd32_reset_cause_latch
+ *
+ * Description:
+ *   Save and clear the reset flags, at the start of the bring-up.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BOARDCTL_RESET_CAUSE
+void gd32_reset_cause_latch(void);
+#endif
+
+/****************************************************************************
  * Name: gd32_sdio_setup
  *
  * Description:
