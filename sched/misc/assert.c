@@ -1008,7 +1008,7 @@ void nx_assert(FAR const char *filename, int linenum,
   struct panic_notifier_s notifier_data;
   irqstate_t flags;
 
-  if (OSINIT_IS_PANIC())
+  if (OSINIT_IS_PANIC() || !OSINIT_TASK_READY())
     {
       /* Already in fatal state, reset board directly.  The registers of
        * the nested fault are the only thing still worth reporting.
