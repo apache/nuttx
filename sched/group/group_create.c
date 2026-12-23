@@ -178,6 +178,8 @@ static int group_inherit_chroot(FAR struct task_group_s *group,
  *   tcb      - The tcb in need of the task group.
  *   ttype    - Type of the thread that is the parent of the group
  *   heapsize - heap size to allocate for the group
+ *   share    - The heap of the parent, when the group shares it
+ *   info     - The task information of the group; NULL to allocate it
  *
  * Returned Value:
  *   0 (OK) on success; a negated errno value on failure.
@@ -189,7 +191,8 @@ static int group_inherit_chroot(FAR struct task_group_s *group,
  ****************************************************************************/
 
 int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
-                   FAR struct mm_heap_s *share)
+                   FAR struct mm_heap_s *share,
+                   FAR struct task_info_s *info)
 {
   FAR struct task_group_s *group;
   int ret;
@@ -348,12 +351,19 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
 
   fdlist_init(&group->tg_fdlist);
 
-  /* Alloc task info for group  */
+  /* Alloc task info for group, unless the caller gives it */
 
-  ret = task_init_info(group);
-  if (ret < 0)
+  if (info != NULL)
     {
-      goto errout_with_group;
+      group->tg_info = info;
+    }
+  else
+    {
+      ret = task_init_info(group);
+      if (ret < 0)
+        {
+          goto errout_with_group;
+        }
     }
 
   nxrmutex_init(&group->tg_mutex);

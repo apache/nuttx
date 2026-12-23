@@ -176,7 +176,7 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
 
   /* Create a new task group */
 
-  ret = group_allocate(tcb, tcb->flags, heapsize, NULL);
+  ret = group_allocate(tcb, tcb->flags, heapsize, NULL, NULL);
   if (ret < 0)
     {
       goto errout;
