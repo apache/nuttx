@@ -88,6 +88,9 @@ void fs_initialize(void)
   fuse_dev_initialize();
 #endif
 
+#ifdef CONFIG_FS_BLOCK_DRIVER
   fs_reboot_initialize();
+#endif
+
   fs_trace_end();
 }
