@@ -38,13 +38,13 @@
 #include <nuttx/signal.h>
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/lib/lib.h>
 #include <nuttx/net/net.h>
 #include <nuttx/tls.h>
 
 #include <arch/irq.h>
 
 #include "inode/inode.h"
-#include "fs_heap.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -62,7 +62,7 @@ struct pollinfo_s
 {
   FAR struct pollfd_s *fds;
   nfds_t nfds;
-  bool heap;
+  FAR void *tempbuf;
 };
 
 /****************************************************************************
@@ -220,9 +220,9 @@ static void poll_cleanup(FAR void *arg)
   int count;
 
   poll_teardown(fdsinfo->fds, fdsinfo->nfds, &count);
-  if (fdsinfo->heap)
+  if (fdsinfo->tempbuf)
     {
-      fs_heap_free(fdsinfo->fds);
+      lib_put_tempbuffer(fdsinfo->tempbuf);
     }
 }
 
@@ -469,7 +469,7 @@ int nx_poll(FAR struct pollfd *fds, nfds_t nfds, int timeout,
     }
   else
     {
-      kfds = fs_heap_malloc(nfds * sizeof(struct pollfd_s));
+      kfds = lib_get_tempbuffer(nfds * sizeof(struct pollfd_s));
       if (kfds == NULL)
         {
           ret = -ENOMEM;
@@ -500,7 +500,7 @@ int nx_poll(FAR struct pollfd *fds, nfds_t nfds, int timeout,
 
       fdsinfo.fds  = kfds;
       fdsinfo.nfds = nfds;
-      fdsinfo.heap = kfds != sfds;
+      fdsinfo.tempbuf = kfds != sfds ? kfds : NULL;
       tls_cleanup_push(tls_get_info(), poll_cleanup, &fdsinfo);
 
       /* Driver setup can block.  Keep signals masked until setup is done
@@ -598,7 +598,7 @@ int nx_poll(FAR struct pollfd *fds, nfds_t nfds, int timeout,
 
   if (kfds != sfds)
     {
-      fs_heap_free(kfds);
+      lib_put_tempbuffer(kfds);
     }
 
 out_with_cancelpt:
