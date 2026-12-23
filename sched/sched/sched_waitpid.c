@@ -261,6 +261,14 @@ pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
               ret = nxsem_wait(&group->tg_exitsem);
             }
 
+          if (ret < 0 && mystat)
+            {
+              /* Releasing the waiter reference below may free the group. */
+
+              group->tg_statloc   = NULL;
+              group->tg_waitflags = 0;
+            }
+
           group_del_waiter(group);
 
           if (ret >= 0)
@@ -270,16 +278,6 @@ pid_t nxsched_waitpid(pid_t pid, FAR int *stat_loc, int options)
 
           if (ret < 0)
             {
-              /* Handle the awkward case of whether or not we
-               * need to nullify the stat_loc value.
-               */
-
-              if (mystat)
-                {
-                  group->tg_statloc   = NULL;
-                  group->tg_waitflags = 0;
-                }
-
               if ((options & WNOHANG) != 0)
                 {
                   pid = 0;
