@@ -279,10 +279,7 @@ static inline_function int wd_cancel(FAR struct wdog_s *wdog)
  *
  ****************************************************************************/
 
-static inline_function clock_t wd_gettime(FAR struct wdog_s *wdog)
-{
-  return wdog ? NSEC2TICK(hrtimer_gettime(&wdog->timer)) : 0;
-}
+clock_t wd_gettime(FAR struct wdog_s *wdog);
 
 #ifdef __cplusplus
 }
