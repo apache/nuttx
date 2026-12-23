@@ -1,6 +1,8 @@
 /****************************************************************************
  * arch/arm/src/arm_a_r/arm_pmuv2.c
  *
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
  * this work for additional information regarding copyright ownership.  The
@@ -539,6 +541,7 @@ static void armv7pmu_disable(FAR struct pmu_s *pmu)
 static int armv7pmu_dispatch_irq(int irq, FAR void *context, FAR void *arg)
 {
   FAR struct armv7_pmu_s *armv7pmu = arg;
+
   return armv7pmu->handle_irq(armv7pmu);
 }
 
@@ -559,6 +562,7 @@ static int armv7pmu_request_irq(int irq, FAR struct armv7_pmu_s *armv7pmu)
 static int armv7pmu_request_irqs(FAR struct armv7_pmu_s *armv7pmu)
 {
   FAR struct pmu_hw_events_s *hw_events = armv7pmu->hw_events;
+
   return armv7pmu_request_irq(hw_events->irq, armv7pmu);
 }
 
@@ -630,6 +634,7 @@ static inline void armv7pmu_write_evcntr(int idx, uint32_t val)
 static inline uint32_t armv7pmu_getreset_flags(void)
 {
   uint32_t flags = cp15_pmu_rdofsr();
+
   flags &= ARMV7_OVERFLOWED_MASK;
   cp15_pmu_wrofsr(flags);
   return flags;
