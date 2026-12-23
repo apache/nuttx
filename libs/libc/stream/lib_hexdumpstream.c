@@ -28,52 +28,11 @@
 #include <nuttx/compiler.h>
 #include <nuttx/streams.h>
 
+#include <hex2bin.h>
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
-
-/****************************************************************************
- * Name: nibble2hex
- *
- * Description:
- *  Convert a binary nibble to a hexadecimal character.
- *
- ****************************************************************************/
-
-static char nibble2hex(unsigned char nibble)
-{
-  if (nibble < 10)
-    {
-      return '0' + nibble;
-    }
-  else
-    {
-      return 'A' + nibble - 10;
-    }
-}
-
-/****************************************************************************
- * Name: bin2hex
- ****************************************************************************/
-
-static size_t bin2hex(FAR const uint8_t *buf, size_t buflen,
-                      FAR char *hex, size_t hexlen)
-{
-  size_t i;
-
-  if (buflen > hexlen)
-    {
-      buflen = hexlen;
-    }
-
-  for (i = 0; i < buflen; i++)
-    {
-      hex[2 * i]     = nibble2hex(buf[i] >> 4);
-      hex[2 * i + 1] = nibble2hex(buf[i] & 0xf);
-    }
-
-  return buflen;
-}
 
 /****************************************************************************
  * Name: hexdumpstream_flush
@@ -103,8 +62,8 @@ static void hexdumpstream_putc(FAR struct lib_outstream_s *self, int ch)
   size_t outlen = CONFIG_STREAM_HEXDUMP_BUFFER_SIZE;
   const uint8_t byte = ch;
 
-  bin2hex(&byte, 1, stream->buffer + stream->pending,
-          (outlen - stream->pending) / 2);
+  hex_encode(&byte, 1, stream->buffer + stream->pending,
+             outlen - stream->pending);
 
   stream->pending += 2;
 
@@ -126,15 +85,17 @@ static ssize_t hexdumpstream_puts(FAR struct lib_outstream_s *self,
   FAR struct lib_hexdumpstream_s *stream = (FAR void *)self;
   const unsigned char *p = buf;
   size_t outlen = CONFIG_STREAM_HEXDUMP_BUFFER_SIZE;
-  size_t line = outlen / 2;
   size_t remain = len;
-  ssize_t ret;
+  size_t avail;
+  size_t ret;
 
   while (remain > 0)
     {
-      ret = remain > line ? line : remain;
-      ret = bin2hex(p, ret, stream->buffer + stream->pending,
-                    (outlen - stream->pending) / 2);
+      avail = (outlen - stream->pending) / 2;
+      ret = remain > avail ? avail : remain;
+
+      hex_encode(p, ret, stream->buffer + stream->pending,
+                 outlen - stream->pending);
 
       p               += ret;
       remain          -= ret;
