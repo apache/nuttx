@@ -99,6 +99,10 @@ if(CONFIG_ARM_MPU)
   list(APPEND CSRCS arm_mpu.c)
 endif()
 
+if(CONFIG_ARCH_ADDRENV AND CONFIG_ARM_MPU)
+  list(APPEND CSRCS arm_addrenv_mpu.c)
+endif()
+
 if(CONFIG_ARCH_ADDRENV AND CONFIG_ARCH_USE_MMU)
   list(APPEND CSRCS arm_addrenv_mmu.c)
 endif()

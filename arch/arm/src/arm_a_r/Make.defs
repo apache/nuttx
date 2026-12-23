@@ -97,6 +97,10 @@ ifeq ($(CONFIG_ARM_MPU),y)
   CMN_CSRCS += arm_mpu.c
 endif
 
+ifeq ($(CONFIG_ARCH_ADDRENV)$(CONFIG_ARM_MPU),yy)
+  CMN_CSRCS += arm_addrenv_mpu.c
+endif
+
 ifeq ($(CONFIG_ARCH_ADDRENV)$(CONFIG_ARCH_USE_MMU),yy)
   CMN_CSRCS += arm_addrenv_mmu.c
 endif
