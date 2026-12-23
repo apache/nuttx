@@ -1489,7 +1489,7 @@ config SCHED_INSTRUMENTATION_FILTER_DEFAULT_MODE
 config SCHED_INSTRUMENTATION_CPUSET
 	hex "CPU bit set"
 	default 0xffff
-	depends on SMP && SCHED_INSTRUMENTATION_FILTER
+	depends on !UP && SCHED_INSTRUMENTATION_FILTER
 	---help---
 		Monitor only CPUs in the bitset.  Bit 0=CPU0, Bit1=CPU1, etc.
 
@@ -1507,6 +1507,18 @@ config SCHED_INSTRUMENTATION_SWITCH
 		critical locations in the OS. There is very little that can be
 		done in these interfaces.  For example, normal devices may not be
 		used; syslog output cannot be performed.
+
+config SCHED_INSTRUMENTATION_SWITCH_BACKTRACE
+	int "Maximum backtrace depth on context switch out"
+	default 0
+	depends on ARCH_HAVE_BACKTRACE
+	depends on SCHED_INSTRUMENTATION_SWITCH
+	depends on DRIVERS_NOTE
+	---help---
+		Specifies the maximum number of backtrace entries to capture
+		when a task is switched out. This helps diagnose why a task
+		is waiting or blocked by recording the call stack at the
+		point of context switch. Set to zero to disable.
 
 config SCHED_INSTRUMENTATION_PREEMPTION
 	bool "Preemption monitor hooks"

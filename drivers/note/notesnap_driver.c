@@ -174,6 +174,8 @@ static FAR const char *g_notesnap_type[] =
   "NOTE_DUMP_BINARY",
   "NOTE_DUMP_COUNTER",
   "NOTE_DUMP_THREADTIME",
+  "NOTE_DUMP_ASYNC_BEGIN",
+  "NOTE_DUMP_ASYNC_END",
 };
 
 static_assert(
@@ -185,7 +187,7 @@ static_assert(
  * Public Data
  ****************************************************************************/
 
-struct notesnap_s g_notesnap =
+DEFINE_PER_CPU_BMP(struct notesnap_s, g_notesnap) =
 {
   {
     "snap",
@@ -193,7 +195,7 @@ struct notesnap_s g_notesnap =
     {
       {
         CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,
-#  ifdef CONFIG_SMP
+#  ifndef CONFIG_UP
         CONFIG_DRIVERS_NOTESNAP_CPUSET
 #  endif
       },
@@ -208,6 +210,7 @@ struct notesnap_s g_notesnap =
     &g_notesnap_ops
   }
 };
+#define g_notesnap this_cpu_var_bmp(g_notesnap)
 
 /****************************************************************************
  * Private Functions

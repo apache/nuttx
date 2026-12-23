@@ -70,7 +70,10 @@ static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
  * Private Data
  ****************************************************************************/
 
-static uint8_t g_noterpmsg_buffer[CONFIG_DRIVERS_NOTERPMSG_BUFSIZE];
+typedef uint8_t noterpmsg_buffer_t[CONFIG_DRIVERS_NOTERPMSG_BUFSIZE];
+
+static DEFINE_PER_CPU_BSS_BMP(noterpmsg_buffer_t, g_noterpmsg_buffer);
+#define g_noterpmsg_buffer this_cpu_var_bmp(g_noterpmsg_buffer)
 
 static const struct note_driver_ops_s g_noterpmsg_ops =
 {
@@ -78,7 +81,7 @@ static const struct note_driver_ops_s g_noterpmsg_ops =
   .vprintf = noterpmsg_vprintf,
 };
 
-struct noterpmsg_driver_s g_noterpmsg_driver =
+DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
 {
   {
     "rpmsg",
@@ -100,12 +103,27 @@ struct noterpmsg_driver_s g_noterpmsg_driver =
 #endif
     &g_noterpmsg_ops
   },
+#ifndef CONFIG_BMP
   g_noterpmsg_buffer
+#endif
 };
+#define g_noterpmsg_driver this_cpu_var_bmp(g_noterpmsg_driver)
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+#ifdef CONFIG_BMP
+static void noterpmsg_driver_initialize(void)
+{
+  if (g_noterpmsg_driver.buffer == NULL)
+    {
+      g_noterpmsg_driver.buffer = g_noterpmsg_buffer;
+    }
+}
+#else
+#  define noterpmsg_driver_initialize()
+#endif
 
 static inline size_t noterpmsg_next(FAR struct noterpmsg_driver_s *drv,
                                     size_t pos, size_t offset)
@@ -224,6 +242,8 @@ static void noterpmsg_add(FAR struct note_driver_s *driver,
   irqstate_t flags;
   size_t space;
 
+  noterpmsg_driver_initialize();
+
   flags = spin_lock_irqsave_notrace(&drv->lock);
 
   space = CONFIG_DRIVERS_NOTERPMSG_BUFSIZE - noterpmsg_length(drv);
@@ -273,23 +293,40 @@ static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
   FAR struct tcb_s *tcb = running_task();
   FAR struct note_printf_s *note;
   uint8_t data[NOTE_BUFFER_SIZE];
+  size_t cpunamelen;
   size_t length;
   size_t fmtlen;
   size_t next;
 
+  noterpmsg_driver_initialize();
+
   note = (FAR struct note_printf_s *)data;
+
+  /* npt_data layout: [cpuname\0][fmt\0][args...]
+   * When npt_fmt == 0, receiver can extract cpuname to identify source core
+   */
+
+  cpunamelen = strlen(CONFIG_RPMSG_LOCAL_CPUNAME) + 1;
+  memcpy(note->npt_data, CONFIG_RPMSG_LOCAL_CPUNAME, cpunamelen);
+
   fmtlen = strlen(fmt) + 1;
-  memcpy(note->npt_data, fmt, fmtlen);
+  memcpy(note->npt_data + cpunamelen, fmt, fmtlen);
 
-  length = sizeof(data) - SIZEOF_NOTE_PRINTF(0) - fmtlen;
-  next = lib_bsprintf(note->npt_data + fmtlen, length, fmt, va);
-  DEBUGASSERT(next < sizeof(data) - sizeof(*note));
+  length = sizeof(data) - SIZEOF_NOTE_PRINTF(0) - cpunamelen - fmtlen;
+  next = lib_bsprintf(note->npt_data + cpunamelen + fmtlen, length, fmt, va);
 
-  length = SIZEOF_NOTE_PRINTF(next + fmtlen);
+  /* Silently truncate if data exceeds buffer - avoid assert in syslog path */
+
+  if (next > length)
+    {
+      next = length;
+    }
+
+  length = SIZEOF_NOTE_PRINTF(next + cpunamelen + fmtlen);
   note_common(tcb, &note->npt_cmn, length, NOTE_DUMP_PRINTF);
   note->npt_ip = ip;
   note->npt_tag = tag;
-  note->npt_fmt = NULL;
+  note->npt_fmt = 0;
   note->npt_type = type;
   note->npt_level = level;
 
