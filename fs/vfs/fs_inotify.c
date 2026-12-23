@@ -1609,12 +1609,16 @@ int file_notify_add_watch(FAR struct file *filep, FAR const char *pathname,
   else
     {
       watch = inotify_alloc_watch(dev, list, mask);
-      if (watch == NULL && list_is_empty(&list->watches))
+      if (watch == NULL)
         {
-          ENTRY item;
+          if (list_is_empty(&list->watches))
+            {
+              ENTRY item;
 
-          item.key = list->path;
-          hsearch_r(item, DELETE, NULL, &g_inotify.hash);
+              item.key = list->path;
+              hsearch_r(item, DELETE, NULL, &g_inotify.hash);
+            }
+
           ret = -ENOMEM;
           goto out;
         }
