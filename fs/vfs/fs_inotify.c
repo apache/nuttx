@@ -288,7 +288,7 @@ inotify_alloc_event(int wd, uint32_t mask, uint32_t cookie,
       len = ALIGN_UP(strlen(name) + 1, sizeof(struct inotify_event));
     }
 
-  event = fs_heap_malloc(sizeof(struct inotify_event_s) + len);
+  event = fs_heap_zalloc(sizeof(struct inotify_event_s) + len);
   if (event == NULL)
     {
       return NULL;
