@@ -156,27 +156,18 @@
 
 /* Helper macros for dump instrumentation filter */
 
-#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
-#  define NOTE_FILTER_TAGMASK_SET(tag, s) \
-          ((s)->tag_mask[(tag) / 8] |= (1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_CLR(tag, s) \
-          ((s)->tag_mask[(tag) / 8] &= ~(1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_ISSET(tag, s) \
-          ((s)->tag_mask[(tag) / 8] & (1 << ((tag) % 8)))
-#  define NOTE_FILTER_TAGMASK_ZERO(s) \
-          memset((s), 0, sizeof(struct note_filter_tag_s));
-#  define NOTE_FILTER_TAGMASK_FILL(s) \
-          memset((s), 0xff, sizeof(struct note_filter_tag_s))
-#  define NOTE_FILTER_LEVEL_SET(level, s) \
-          ((s)->level = (level))
-#else
-#  define NOTE_FILTER_TAGMASK_SET(tag, s)
-#  define NOTE_FILTER_TAGMASK_CLR(tag, s)
-#  define NOTE_FILTER_TAGMASK_ISSET(tag, s) (0)
-#  define NOTE_FILTER_TAGMASK_ZERO(s)
-#  define NOTE_FILTER_TAGMASK_FILL(s)
-#  define NOTE_FILTER_LEVEL_SET(level, s)
-#endif
+#define NOTE_FILTER_TAGMASK_SET(tag, s) \
+        NXTAG_MASK_SET((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_CLR(tag, s) \
+        NXTAG_MASK_CLR((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_ISSET(tag, s) \
+        NXTAG_MASK_ISSET((s)->tag_mask, (tag))
+#define NOTE_FILTER_TAGMASK_ZERO(s) \
+        NXTAG_MASK_ZERO((s)->tag_mask)
+#define NOTE_FILTER_TAGMASK_FILL(s) \
+        NXTAG_MASK_FILL((s)->tag_mask)
+#define NOTE_FILTER_LEVEL_SET(level, s) \
+        ((s)->level = (level))
 
 /* perf_gettime()/perf_convert() are system calls unless user space
  * reads the perf counter itself: syscall.csv excludes them with
@@ -232,7 +223,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  *                Argument: A writable pointer to unsigned int
  * NOTE_SETREADMODE
  *              - Set read mode
- *                Argument: A read-only pointer to unsigned int
+ *                Argument: NOTE_MODE_READ_ASCII or NOTE_MODE_READ_BINARY
  * NOTE_GETFILTER
  *              - Get note filter mode
  *                Argument: A writable pointer to struct note_filter_mode_s
@@ -435,12 +426,6 @@ struct note_filter_mode_s
 #endif
 };
 
-struct note_filter_named_mode_s
-{
-  char name[NAME_MAX];
-  struct note_filter_mode_s mode;
-};
-
 /* This is the type of the argument passed to the NOTECTL_GETSYSCALLFILTER
  * and NOTECTL_SETSYSCALLFILTER ioctls
  */
@@ -449,12 +434,6 @@ struct note_filter_named_mode_s
 struct note_filter_syscall_s
 {
   uint8_t syscall_mask[(SYS_nsyscalls + 7) / 8];
-};
-
-struct note_filter_named_syscall_s
-{
-  char name[NAME_MAX];
-  struct note_filter_syscall_s syscall_mask;
 };
 #endif
 
@@ -467,28 +446,16 @@ struct note_filter_irq_s
 {
   uint8_t irq_mask[(NR_IRQS + 7) / 8];
 };
-
-struct note_filter_named_irq_s
-{
-  char name[NAME_MAX];
-  struct note_filter_irq_s irq_mask;
-};
 #endif
 
 struct note_filter_tag_s
 {
-  uint8_t tag_mask[(NOTE_TAG_MAX + 7) / 8];
+  uint8_t tag_mask[NXTAG_MASK_SIZE];
 };
 
 struct note_filter_level_s
 {
   uint8_t level;
-};
-
-struct note_filter_named_tag_s
-{
-  char name[NAME_MAX];
-  struct note_filter_tag_s tag_mask;
 };
 
 struct note_filter_s
