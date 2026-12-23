@@ -902,7 +902,8 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
               }
             else
               {
-                gsmmux->state = GSMMUX_STATE_DATA;
+                gsmmux->state = gsmmux->len ? GSMMUX_STATE_DATA :
+                                GSMMUX_STATE_FCS;
               }
             break;
           case GSMMUX_STATE_DATA:
