@@ -229,7 +229,7 @@ static int pseudofile_expand(FAR struct inode *node,
 {
   FAR struct fs_pseudofile_s *pf = node->i_private;
   FAR void *tmp;
-  size_t oldsize = node->i_size;
+  size_t oldsize = (size_t)node->i_size;
 
   if (pf->content != NULL && fs_large_malloc_size(pf->content) >= size)
     {
@@ -266,6 +266,8 @@ static ssize_t pseudofile_write(FAR struct file *filep,
 {
   FAR struct inode *node = filep->f_inode;
   FAR struct fs_pseudofile_s *pf = node->i_private;
+  uintmax_t limit;
+  off_t pos;
   int ret;
 
   ret = nxmutex_lock(&pf->lock);
@@ -274,32 +276,17 @@ static ssize_t pseudofile_write(FAR struct file *filep,
       return ret;
     }
 
-  if (filep->f_oflags & O_APPEND)
+  limit = MIN((uintmax_t)NX_OFF_MAX, SIZE_MAX);
+  pos = (filep->f_oflags & O_APPEND) ? node->i_size : filep->f_pos;
+  if ((uintmax_t)pos > limit || buflen > limit - (uintmax_t)pos)
     {
-      if (buflen > SIZE_MAX - node->i_size)
-        {
-          nxmutex_unlock(&pf->lock);
-          return -EFBIG;
-        }
-
-      ret = pseudofile_expand(node, node->i_size + buflen);
-      if (ret < 0)
-        {
-          nxmutex_unlock(&pf->lock);
-          return ret;
-        }
-
-      filep->f_pos = node->i_size - buflen;
+      nxmutex_unlock(&pf->lock);
+      return -EFBIG;
     }
-  else
-    {
-      if (filep->f_pos > SIZE_MAX - buflen)
-        {
-          nxmutex_unlock(&pf->lock);
-          return -EFBIG;
-        }
 
-      ret = pseudofile_expand(node, filep->f_pos + buflen);
+  if (pos + (off_t)buflen > node->i_size)
+    {
+      ret = pseudofile_expand(node, (size_t)pos + buflen);
       if (ret < 0)
         {
           nxmutex_unlock(&pf->lock);
@@ -307,8 +294,8 @@ static ssize_t pseudofile_write(FAR struct file *filep,
         }
     }
 
-  memcpy(pf->content + filep->f_pos, buffer, buflen);
-  filep->f_pos += buflen;
+  memcpy(pf->content + pos, buffer, buflen);
+  filep->f_pos = pos + (off_t)buflen;
 #ifdef CONFIG_PSEUDOFS_ATTRIBUTES
   node->i_mtime.tv_sec = time(NULL);
 #endif
@@ -325,18 +312,19 @@ static ssize_t pseudofile_read(FAR struct file *filep, FAR char *buffer,
   FAR struct fs_pseudofile_s *pf = node->i_private;
   int ret;
 
-  if (buffer == NULL || node->i_size < filep->f_pos)
-    {
-      return -EINVAL;
-    }
-
   ret = nxmutex_lock(&pf->lock);
   if (ret < 0)
     {
       return ret;
     }
 
-  buflen = MIN(node->i_size - filep->f_pos, buflen);
+  if (buffer == NULL || node->i_size < filep->f_pos)
+    {
+      nxmutex_unlock(&pf->lock);
+      return -EINVAL;
+    }
+
+  buflen = MIN((size_t)(node->i_size - filep->f_pos), buflen);
   memcpy(buffer, pf->content + filep->f_pos, buflen);
   filep->f_pos += buflen;
 
@@ -353,6 +341,7 @@ static off_t pseudofile_seek(FAR struct file *filep, off_t offset,
 {
   FAR struct inode *node = filep->f_inode;
   FAR struct fs_pseudofile_s *pf = node->i_private;
+  off_t base;
   int ret;
 
   ret = nxmutex_lock(&pf->lock);
@@ -366,14 +355,15 @@ static off_t pseudofile_seek(FAR struct file *filep, off_t offset,
   switch (whence)
     {
       case SEEK_SET:
+        base = 0;
         break;
 
       case SEEK_CUR:
-        offset += filep->f_pos;
+        base = filep->f_pos;
         break;
 
       case SEEK_END:
-        offset += node->i_size;
+        base = node->i_size;
         break;
 
       default:
@@ -381,6 +371,13 @@ static off_t pseudofile_seek(FAR struct file *filep, off_t offset,
         return -EINVAL;
     }
 
+  if (offset > NX_OFF_MAX - base)
+    {
+      nxmutex_unlock(&pf->lock);
+      return -EOVERFLOW;
+    }
+
+  offset += base;
   if (offset < 0)
     {
       nxmutex_unlock(&pf->lock);
@@ -414,7 +411,8 @@ static int pseudofile_mmap(FAR struct file *filep,
 
   inode_addref(node);
   if (map->offset >= 0 && map->offset < node->i_size &&
-      map->length != 0 && map->offset + map->length <= node->i_size)
+      map->length != 0 &&
+      map->length <= (uintmax_t)(node->i_size - map->offset))
     {
       map->vaddr = pf->content + map->offset;
       map->munmap = pseudofile_munmap;
@@ -487,6 +485,12 @@ static int pseudofile_truncate(FAR struct file *filep, off_t length)
   if (length < 0)
     {
       ret = -EINVAL;
+      goto out;
+    }
+
+  if ((uintmax_t)length > SIZE_MAX)
+    {
+      ret = -EFBIG;
       goto out;
     }
 
