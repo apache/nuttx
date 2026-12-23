@@ -38,6 +38,8 @@
 #include <nuttx/gdbstub.h>
 #include <inttypes.h>
 
+#include <hex2bin.h>
+
 #include <nuttx/lib/lib.h>
 #include <nuttx/clock.h>
 #include <nuttx/panic_notifier.h>
@@ -833,48 +835,13 @@ static int gdb_recv_ack(FAR struct gdb_state_s *state)
 static ssize_t gdb_bin2hex(FAR void *buf, size_t buf_len,
                            FAR const void *data, size_t data_len)
 {
-  size_t skip = (uintptr_t)data % 4;
-  size_t ret = data_len * 2;
-  FAR char *out = buf;
-  size_t total;
-  uint32_t in;
+  size_t ret = hex_encode(data, data_len, buf, buf_len);
 
-  if (buf_len < data_len * 2)
+  /* hex_encode() also returns 0 for empty input, which is success here. */
+
+  if (ret == 0 && data_len != 0)
     {
       return -EOVERFLOW; /* Buffer too small */
-    }
-
-  if (skip != 0)
-    {
-      data = (FAR const void *)((uintptr_t)data & ~3);
-      data_len += skip;
-    }
-
-  total = data_len;
-
-  for (size_t i = 0; i < (data_len + 3) / 4; i++)
-    {
-      in = *((FAR uint32_t *)data + i);
-
-      for (size_t j = 0; j < 4; j++)
-        {
-          if (skip == 0)
-            {
-              itoa(in >> 4 & 0xf, out++, 16);
-              itoa(in & 0xf, out++, 16);
-            }
-          else
-            {
-              skip--;
-            }
-
-          in >>= 8;
-
-          if (--total == 0)
-            {
-              break;
-            }
-        }
     }
 
   return ret;
@@ -902,32 +869,30 @@ static ssize_t gdb_bin2hex(FAR void *buf, size_t buf_len,
 static ssize_t gdb_hex2bin(FAR void *buf, size_t buf_len,
                            FAR const void *data, size_t data_len)
 {
-  FAR const char *in = data;
-  FAR char *out = buf;
-  size_t pos;
+  size_t ret;
+
+  /* hex_decode() returns 0 for empty input too; without this early
+   * return it would be mistaken for junk.
+   */
+
+  if (data_len == 0)
+    {
+      return 0;
+    }
 
   if (buf_len * 2 < data_len)
     {
       return -EOVERFLOW; /* Buffer too small */
     }
 
-  for (pos = 0; pos < data_len; pos += 2)
+  ret = hex_decode((FAR const char *)data, data_len,
+                   (FAR uint8_t *)buf, buf_len);
+  if (ret == 0)
     {
-      char ch[3] =
-        {
-          in[pos], in[pos + 1], 0
-        };
-
-      set_errno(0);
-      out[pos / 2] = strtoul(ch, NULL, 16); /* Decode high nibble */
-      if (out[pos / 2] == 0 && get_errno())
-        {
-          GDB_ASSERT();
-          return -get_errno(); /* Buffer contained junk. */
-        }
+      return -EINVAL; /* Buffer contained junk. */
     }
 
-  return data_len / 2;
+  return (ssize_t)ret;
 }
 
 /****************************************************************************
