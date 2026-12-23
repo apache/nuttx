@@ -34,7 +34,3 @@ ifeq ($(CONFIG_BUILD_PROTECTED),y)
 endif
 
 VPATH += tc3x
-
-# The TASKING link takes libc_fpu.a from here
-
-LIBPATHS += $(CURDIR)

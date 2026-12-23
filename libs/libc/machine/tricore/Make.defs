@@ -28,28 +28,6 @@ else
 TRICORE_SUBDIR = gnu
 endif
 
-# TASKING toolchain: build a fake libc_fpu.a to override the toolchain's
-# default C library and provide stubs for the symbols the linker still
-# references (see tricore_libc.c for details).
-
-ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
-
-EXTRA_ARCHIVES += libc_fpu$(LIBEXT)
-
-tricore_libc$(OBJEXT): machine/tricore/tricore_libc.c
-	$(call COMPILE, $<, $@)
-
-libc_fpu$(LIBEXT): tricore_libc$(OBJEXT)
-	$(call ARCHIVE, $@, $<)
-
-$(TOPDIR)$(DELIM)staging$(DELIM)libc_fpu$(LIBEXT): libc_fpu$(LIBEXT)
-	$(Q) $(call INSTALL_LIB,$<,$@)
-
-libc$(LIBEXT) libkc$(LIBEXT): \
-        $(TOPDIR)$(DELIM)staging$(DELIM)libc_fpu$(LIBEXT)
-
-endif
-
 AFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)libs$(DELIM)libc$(DELIM)machine$(DELIM)tricore
 
 ifeq ($(CONFIG_ARCH_SETJMP_H),y)
@@ -118,6 +96,7 @@ endif
 
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_TASKING),y)
 CSRCS += tricore_cxx_initialize.c
+CSRCS += tricore_libc.c
 endif
 
 ifeq ($(CONFIG_TRICORE_TOOLCHAIN_LLVM),y)
