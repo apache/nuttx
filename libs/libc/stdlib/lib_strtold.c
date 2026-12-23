@@ -570,7 +570,8 @@ static long_double hexfloat(FAR char *ptr, FAR char **endptr, int bits,
       x *= 16, dc++;
     }
 
-  if ((c | 32) == 'p')
+  if ((c | 32) == 'p' && (isdigit(*f) || ((*f == '+' || *f == '-') &&
+                                          (isdigit(*(f + 1))))))
     {
       e2 = scanexp(&f, 1);
       if (e2 == llong_min)
@@ -750,7 +751,9 @@ static long_double strtox(FAR const char *str, FAR char **endptr, int flag)
 
   s -= i;
 #ifndef CONFIG_LIBC_DISABLE_HEXSTR_TO_FLOAT
-  if (*s == '0' && (*(s + 1) | 32) == 'x')
+  if (*s == '0' && (*(s + 1) | 32) == 'x' &&
+      (isxdigit(*(s + 2)) ||
+       (*(s + 2) == '.' && isxdigit(*(s + 3)))))
     {
       s += 2;
       y = hexfloat(s, endptr, bits, emin, negative);
