@@ -28,6 +28,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 
 #include <nuttx/mm/gran.h>
 #include <nuttx/kmalloc.h>
@@ -125,43 +126,67 @@ GRAN_HANDLE gran_initialize(FAR void *heapstart, size_t heapsize,
 
 GRAN_HANDLE gran_initialize_config(FAR const struct gran_config_s *config)
 {
-  FAR void          *heapstart = config->start;
-  size_t             heapsize = config->size;
-  uint8_t            log2gran = config->log2gran;
-  uint8_t            log2align = config->log2align;
+  FAR void          *heapstart;
+  size_t             heapsize;
+  uint8_t            log2gran;
+  uint8_t            log2align;
   FAR struct gran_s *priv;
   size_t             cbmsize;
   uintptr_t          heapend;
   uintptr_t          alignedstart;
   size_t             mask;
-  unsigned int       alignedsize;
-  unsigned int       ngranules;
+  size_t             alignedsize;
+  size_t             ngranules;
 
-  /* Check parameters if debug is on.  Note the size of a granule is
-   * limited to 2**31 bytes and that the size of the granule must be greater
-   * than or equal to the alignment size.
+  /* Check parameters.  Note the size of a granule is limited to 2**31 bytes
+   * and the size of the granule must be greater than or equal to the
+   * alignment size.
    */
+
+  if (config == NULL)
+    {
+      return NULL;
+    }
+
+  heapstart = config->start;
+  heapsize  = config->size;
+  log2gran  = config->log2gran;
+  log2align = config->log2align;
 
   DEBUGASSERT(heapstart && heapsize > 0 &&
               log2gran > 0 && log2gran < 32 &&
               log2gran >= log2align);
 
+  if (heapstart == NULL || heapsize == 0 ||
+      log2gran == 0 || log2gran >= 32 ||
+      log2gran < log2align)
+    {
+      return NULL;
+    }
+
   /* Get the aligned start of the heap */
 
-  mask         = (1 << log2align) - 1;
+  mask         = ((size_t)1 << log2align) - 1;
   alignedstart = ((uintptr_t)heapstart + mask) & ~mask;
+  heapend      = (uintptr_t)heapstart + heapsize;
+
+  if (alignedstart < (uintptr_t)heapstart ||
+      heapend < (uintptr_t)heapstart ||
+      alignedstart >= heapend)
+    {
+      return NULL;
+    }
 
   /* Determine the number of granules */
 
-  mask         = (1 << log2gran) - 1;
-  heapend      = (uintptr_t)heapstart + heapsize;
+  mask         = ((size_t)1 << log2gran) - 1;
   alignedsize  = (heapend - alignedstart) & ~mask;
   ngranules    = alignedsize >> log2gran;
 
-  /* Reject empty pools. */
+  /* Reject empty or oversized pools. */
 
-  DEBUGASSERT(ngranules > 0);
-  if (ngranules == 0)
+  DEBUGASSERT(ngranules > 0 && ngranules <= UINT_MAX);
+  if (ngranules == 0 || ngranules > UINT_MAX)
     {
       return NULL;
     }

@@ -84,7 +84,7 @@ FAR void *gran_alloc(GRAN_HANDLE handle, size_t size)
       return NULL;
     }
 
-  retp = gran->heapstart + (posi << gran->log2gran);
+  retp = gran->heapstart + ((uintptr_t)posi << gran->log2gran);
   graninfo("heap=%"PRIxPTR" posi=%d retp=%"PRIxPTR" size=%zu n=%zu\n",
            gran->heapstart, posi, retp, size, ngran);
   DEBUGASSERT(retp >= gran->heapstart);
@@ -125,11 +125,13 @@ FAR void *gran_alloc_align(GRAN_HANDLE handle, size_t size, size_t align)
   nalign = align ? NGRANULE(gran, align) : 1;
   ngran = NGRANULE(gran, size);
 
-  naligned_up = ngran + (nalign - 1);
-  if (!naligned_up || naligned_up > gran->ngranules)
+  if (ngran == 0 || ngran > gran->ngranules ||
+      nalign - 1 > gran->ngranules - ngran)
     {
       return NULL;
     }
+
+  naligned_up = ngran + (nalign - 1);
 
   ret = gran_enter_critical(gran);
   if (ret < 0)
@@ -150,7 +152,7 @@ FAR void *gran_alloc_align(GRAN_HANDLE handle, size_t size, size_t align)
       return NULL;
     }
 
-  retp = gran->heapstart + (posi << gran->log2gran);
+  retp = gran->heapstart + ((uintptr_t)posi << gran->log2gran);
   graninfo("heap=%"PRIxPTR" posi=%d retp=%"PRIxPTR" size=%zu n=%zu\n",
            gran->heapstart, posi, retp, size, ngran);
   DEBUGASSERT(retp >= gran->heapstart);
