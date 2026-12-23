@@ -38,6 +38,7 @@
 #include <nuttx/spinlock.h>
 #include <nuttx/signal.h>
 #include <nuttx/tls.h>
+#include <nuttx/cancelpt.h>
 
 #include "group/group.h"
 #include "sched/sched.h"
@@ -247,6 +248,40 @@ static void nxsig_abnormal_termination(int signo)
       return;
     }
 
+#if defined(CONFIG_CANCELLATION_POINTS) && defined(CONFIG_BUILD_FLAT)
+  /* The kernel must not run the cleanup handlers of the thread here:
+   * termination by a signal is as by _exit().  But the function that
+   * the signal interrupted must still unwind: the teardown at its
+   * exit releases what the wait holds (a poll() drops the references
+   * of its descriptors, an accept() that of the listening socket).
+   * Defer the termination to the exit of the cancellation point that
+   * the thread is inside of, be it a pthread or a task: the wake of
+   * the signal makes the wait return, and leave_cancellation_point()
+   * ends the thread there.  The wake is ECANCELED when the wait
+   * retries on EINTR, so that it unwinds instead of blocking again
+   * (see nxsig_tcbdispatch()).
+   *
+   * Flat only: in the protected and kernel builds the default action
+   * runs at the return-to-user boundary, after the kernel side of the
+   * wait unwound, so there is nothing to defer there.  The deferral
+   * also relies on libc code of the thread reading its own TLS, which
+   * the kernel copy of this handler cannot reach otherwise.
+   *
+   * The update of tl_cpstate must not race with nxnotify_cancellation()
+   * writing the same byte on another CPU: both are read-modify-writes
+   * on the flags of the same thread.
+   */
+
+  if (tls_get_info()->tl_cpcount > 0)
+    {
+      irqstate_t flags = enter_critical_section();
+
+      tls_get_info()->tl_cpstate |= CANCEL_FLAG_TERM_PENDING;
+      leave_critical_section(flags);
+      return;
+    }
+#endif
+
 #ifndef CONFIG_DISABLE_PTHREAD
   /* Check if the currently running task is actually a pthread */
 
@@ -415,6 +450,42 @@ static _sa_handler_t nxsig_default_action(int signo)
 
   return SIG_IGN;
 }
+
+/****************************************************************************
+ * Name: nxsig_action_terminates
+ *
+ * Description:
+ *   Check whether a signal handler that the dispatch queued for a task is
+ *   the default action that terminates it.  A wait that the interrupted
+ *   cancellation point retries on EINTR (pthread_cond_wait() and
+ *   pthread_join() block in nxsem_*wait_uninterruptible()) must be woken
+ *   with ECANCELED for that action, or the task blocks again and never
+ *   unwinds to where the deferred termination ends it.
+ *
+ *   The caller passes the handler that it queued: the decision must not
+ *   read the signal action a second time, the action can change between
+ *   the reads and its node can even go away.
+ *
+ * Input Parameters:
+ *   handler - The handler that nxsig_queue_action() queued, NULL for none
+ *
+ * Returned Value:
+ *   true if the handler terminates the task
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_SIG_DEFAULT) && defined(CONFIG_CANCELLATION_POINTS)
+bool nxsig_action_terminates(_sa_handler_t handler)
+{
+#ifdef HAVE_NXSIG_ABNORMAL_TERMINANTION
+  return handler == nxsig_abnormal_termination;
+#else
+  /* No terminating default action can be installed. */
+
+  return false;
+#endif
+}
+#endif
 
 /****************************************************************************
  * Name: nxsig_setup_default_action

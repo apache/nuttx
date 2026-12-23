@@ -40,6 +40,8 @@
 #include <nuttx/nuttx.h>
 #include <nuttx/arch.h>
 #include <nuttx/signal.h>
+#include <nuttx/cancelpt.h>
+#include <nuttx/tls.h>
 #include <nuttx/signalfd.h>
 #include <nuttx/queue.h>
 
@@ -147,7 +149,8 @@ static int nxsig_queue_action(FAR struct tcb_s *stcb,
                               FAR sigactq_t *sigact,
                               FAR siginfo_t *info,
                               FAR const void *source,
-                              FAR bool *deliver)
+                              FAR bool *deliver,
+                              FAR _sa_handler_t *queued)
 {
   FAR sigq_t    *sigq;
   int            ret = OK;
@@ -158,7 +161,22 @@ static int nxsig_queue_action(FAR struct tcb_s *stcb,
    * unblocked. NOTE: There is no default action.
    */
 
-  if ((sigact) && (sigact->act.sa_u._sa_sigaction))
+  _sa_handler_t handler = NULL;
+
+  *queued = NULL;
+
+  if (sigact)
+    {
+      /* Read the handler once, through the member of its own type:
+       * the caller decides the wake of the task from the action that
+       * will run, and a concurrent sigaction() can rewrite the node
+       * between two reads.
+       */
+
+      handler = sigact->act.sa_u._sa_handler;
+    }
+
+  if (handler)
     {
       /* Allocate a new element for the signal queue. NOTE:
        * nxsig_alloc_pendingsigaction will force a system crash if it is
@@ -172,9 +190,14 @@ static int nxsig_queue_action(FAR struct tcb_s *stcb,
         }
       else
         {
-          /* Populate the new signal queue element */
+          /* Populate the new signal queue element.  Report the handler
+           * that was queued: the caller decides the wake of the task
+           * from the action that will run, not from the action table.
+           */
 
-          sigq->action.sighandler = sigact->act.sa_u._sa_sigaction;
+          *queued = handler;
+          sigq->action.sighandler =
+            (void (*)(int, siginfo_t *, void *))handler;
           sigq->mask = sigact->act.sa_mask;
           if ((sigact->act.sa_flags & SA_NODEFER) == 0)
             {
@@ -784,6 +807,7 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
   FAR sigpendq_t *sigpend = NULL;
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
   FAR sigactq_t *sigact;
+  _sa_handler_t queued = NULL;
   bool deliver = false;
 #endif
 #if defined(CONFIG_SIG_SIGSTOP_ACTION) && defined(CONFIG_SCHED_HAVE_PARENT)
@@ -973,7 +997,8 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
 
           /* Queue any sigaction's requested by this task. */
 
-          ret = nxsig_queue_action(stcb, sigact, info, source, &deliver);
+          ret = nxsig_queue_action(stcb, sigact, info, source, &deliver,
+                                   &queued);
 #endif
 
           /* Check if the task is waiting for an unmasked signal. If so,
@@ -1005,6 +1030,34 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
 
       if (masked == 0)
         {
+          /* The default action of the signal terminates the task: defer
+           * that termination to the exit of the cancellation point that
+           * the task may be blocked inside of.  A wait the interrupted
+           * cancellation point retries on EINTR (pthread_cond_wait() and
+           * pthread_join() block in nxsem_*wait_uninterruptible()) would
+           * swallow an EINTR wake and block again; ECANCELED unwinds.
+           */
+
+          int wakecode = EINTR;
+
+          /* The wake code must match the signal action that the dispatch
+           * queued for the target: a wait woken with ECANCELED that no
+           * deferred termination ends anymore would report a cancellation
+           * that nothing asked for, and one woken with EINTR although the
+           * queued action terminates would block again.  The handler that
+           * the queueing reported is the action that will run, and a
+           * queueing that failed runs nothing.
+           */
+
+#if defined(CONFIG_CANCELLATION_POINTS) && defined(CONFIG_SIG_DEFAULT) && \
+    defined(CONFIG_ENABLE_ALL_SIGNALS) && defined(CONFIG_BUILD_FLAT)
+          if (nxsched_get_tls(stcb)->tl_cpcount > 0 &&
+              ret == OK && nxsig_action_terminates(queued))
+            {
+              wakecode = ECANCELED;
+            }
+#endif
+
           /* If the task is blocked waiting for a semaphore, then that task
            * must be unblocked when a signal is received.
            */
@@ -1013,13 +1066,15 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
             {
               /* Not for an uninterruptible semaphore in a system call:
                * the handler runs only when the call returns, and the wait
-               * would block again.
+               * would block again.  A wait the deferred termination of the
+               * task ends is woken whatever the wait: it must unwind.
                */
 
-              if ((stcb->flags & TCB_FLAG_SYSCALL) == 0 ||
+              if (wakecode == ECANCELED ||
+                  (stcb->flags & TCB_FLAG_SYSCALL) == 0 ||
                   (stcb->flags & TCB_FLAG_UNINTERRUPTIBLE) == 0)
                 {
-                  nxsem_wait_irq(stcb, EINTR);
+                  nxsem_wait_irq(stcb, wakecode);
                 }
             }
 

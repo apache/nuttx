@@ -66,6 +66,7 @@
 #define CANCEL_FLAG_NONCANCELABLE   (1u << 0) /* Pthread is non-cancelable */
 #define CANCEL_FLAG_CANCEL_ASYNC    (1u << 1) /* Async (vs deferred) cancellation type */
 #define CANCEL_FLAG_CANCEL_PENDING  (1u << 2) /* Pthread cancel is pending */
+#define CANCEL_FLAG_TERM_PENDING    (1u << 3) /* Term by signal default action is pending */
 
 /****************************************************************************
  * Public Function Prototypes

@@ -196,6 +196,9 @@ void               nxsig_release_action(FAR sigactq_t *sigact);
 #ifdef CONFIG_SIG_DEFAULT
 bool               nxsig_isdefault(FAR struct tcb_s *tcb, int signo);
 bool               nxsig_iscatchable(int signo);
+#if defined(CONFIG_CANCELLATION_POINTS) && defined(CONFIG_SIG_DEFAULT)
+bool               nxsig_action_terminates(_sa_handler_t handler);
+#endif
 _sa_handler_t      nxsig_default(FAR struct tcb_s *tcb, int signo,
                                  bool defaction);
 int                nxsig_default_initialize(FAR struct tcb_s *tcb);
