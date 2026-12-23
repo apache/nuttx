@@ -97,6 +97,12 @@ static uint64_t *common_handler(int irq, uint64_t *regs)
       tcb = this_task();
 #endif
 
+#ifdef CONFIG_ARCH_KERNEL_STACK
+      /* Update kernel stack top pointer */
+
+      x86_64_set_ktopstk(tcb->xcp.kstkptr);
+#endif
+
       /* The GS base of the user code of the threads */
 
       x86_64_switch_ugsbase(*running_task, tcb);
