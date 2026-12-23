@@ -313,19 +313,20 @@ static ssize_t gpio_procfs_read(FAR struct file *filep, FAR char *buffer,
       if (entry->dev->gp_ops->go_read != NULL &&
           entry->dev->gp_ops->go_read(entry->dev, &value) >= 0)
         {
-          n = snprintf(line, sizeof(line), "%-12s type:%-18s val:%u",
-                       entry->name, type, value);
+          n = procfs_snprintf(line, sizeof(line), "%-12s type:%-18s val:%u",
+                              entry->name, type, value);
         }
       else
         {
-          n = snprintf(line, sizeof(line), "%-12s type:%-18s val:-",
-                       entry->name, type);
+          n = procfs_snprintf(line, sizeof(line), "%-12s type:%-18s val:-",
+                              entry->name, type);
         }
 
-      n += snprintf(line + n, sizeof(line) - n,
-                    " regs:%u ints:%" PRIuPTR,
-                    (unsigned int)atomic_read(&entry->dev->register_count),
-                    entry->dev->int_count);
+      n += procfs_snprintf(line + n, sizeof(line) - n,
+                           " regs:%u ints:%" PRIuPTR,
+                           (unsigned int)
+                           atomic_read(&entry->dev->register_count),
+                           entry->dev->int_count);
 
       extra[0] = '\0';
       if (entry->dev->gp_ops->go_describe != NULL)
@@ -336,19 +337,16 @@ static ssize_t gpio_procfs_read(FAR struct file *filep, FAR char *buffer,
 
       if (extra[0] != '\0')
         {
-          n += snprintf(line + n, sizeof(line) - n, " %s", extra);
+          n += procfs_snprintf(line + n, sizeof(line) - n, " %s", extra);
         }
 
-      n += snprintf(line + n, sizeof(line) - n, "\n");
-
-      /* snprintf() reports the length it wanted, so a line longer than the
-       * buffer would otherwise carry n past it.
-       */
-
-      if (n >= sizeof(line))
+      if (n == sizeof(line) - 1)
         {
-          n = sizeof(line) - 1;
           line[n - 1] = '\n';
+        }
+      else
+        {
+          n += procfs_snprintf(line + n, sizeof(line) - n, "\n");
         }
 
       n = procfs_memcpy(line, n, dest, remaining, &pos);
