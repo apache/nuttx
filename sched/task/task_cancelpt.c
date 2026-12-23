@@ -353,8 +353,7 @@ bool nxnotify_cancellation(FAR struct tcb_s *tcb)
 #ifdef HAVE_TASK_KCANCEL
 bool nxtask_kcancel_notify(FAR struct tcb_s *tcb)
 {
-  if ((atomic_read(&tcb->shared_flags) & TCB_FLAG_FORCED_CANCEL) == 0 ||
-      (tcb->flags & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
+  if (!nxtask_kcancel_target(tcb))
     {
       return false;
     }

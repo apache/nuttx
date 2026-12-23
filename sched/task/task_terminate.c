@@ -65,10 +65,12 @@ static int terminat_handler(FAR void *cookie)
   /* The thread can have entered a system call meanwhile: then it ends
    * when the call is over.  It does not run now, so its flags can change.
    * A thread in its own end keeps TCB_FLAG_EXIT_PROCESSING: it can have
-   * set the flag itself.
+   * set the flag itself.  A thread with TCB_FLAG_KILL_PROCESSING has no pid
+   * any more: it must end here.
    */
 
-  if (nxtask_kcancel_notify(tcb))
+  if ((atomic_read(&tcb->shared_flags) & TCB_FLAG_KILL_PROCESSING) == 0 &&
+      nxtask_kcancel_notify(tcb))
     {
       if (!nxtask_kcancel_exiting(tcb))
         {
@@ -176,6 +178,7 @@ int nxtask_terminate(pid_t pid)
   FAR struct tcb_s *dtcb;
   tstate_t exit_state;
   irqstate_t flags;
+  bool kcancel;
   int ret;
 
   /* Find for the TCB associated with matching PID */
@@ -193,13 +196,13 @@ int nxtask_terminate(pid_t pid)
    */
 
   nxsched_put_tcb(dtcb);
-  nxsched_releasepid(pid);
 
   flags = enter_critical_section();
 
   /* The thread can have entered a system call since the caller looked at
    * it (pthread_completejoin() can block): it ends when the call is over.
-   * A thread in its own end keeps TCB_FLAG_EXIT_PROCESSING.
+   * A thread in its own end keeps TCB_FLAG_EXIT_PROCESSING.  In both cases
+   * the thread releases its pid itself.
    */
 
   if (nxtask_kcancel_notify(dtcb))
@@ -213,15 +216,30 @@ int nxtask_terminate(pid_t pid)
       return OK;
     }
 
-  /* Set under the lock, after the system call check: a thread that ends
-   * at the end of its call must not stop at its last nxsched_put_tcb().
+  /* A user thread that the end of its process cancels can be in a system
+   * call on another CPU, and then it needs its pid to end, and must not stop
+   * at its last nxsched_put_tcb().  Release its pid when it is removed.
    */
 
-  atomic_or(&dtcb->shared_flags, TCB_FLAG_KILL_PROCESSING);
+  kcancel = nxtask_kcancel_target(dtcb);
+  if (!kcancel)
+    {
+      /* Any other thread can hold TCB references.  It must run until its
+       * last nxsched_put_tcb(), which stops it and wakes the wait in
+       * nxsched_releasepid(): set the flag before that wait.
+       */
 
-  /* Remove dtcb from tasklist, let remove_readtorun() do the job */
+      atomic_or(&dtcb->shared_flags, TCB_FLAG_KILL_PROCESSING);
+    }
 
   leave_critical_section(flags);
+
+  if (!kcancel)
+    {
+      nxsched_releasepid(pid);
+    }
+
+  /* Remove dtcb from tasklist, let remove_readtorun() do the job */
 
   ret = remove_running_task(dtcb, &exit_state);
   if (ret == -EINPROGRESS)
@@ -240,6 +258,11 @@ int nxtask_terminate(pid_t pid)
     }
 
   nxtask_exithook(dtcb, EXIT_SUCCESS, exit_state);
+
+  if (kcancel)
+    {
+      nxsched_releasepid(pid);
+    }
 
   /* Since all tasks pass through this function as the final step in their
    * exit sequence, this is an appropriate place to inform any
