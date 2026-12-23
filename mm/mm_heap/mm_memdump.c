@@ -330,7 +330,14 @@ void mm_memdump(FAR struct mm_heap_s *heap,
                                 get_task_name(tcb));
               }
 
+            /* mm/ is compiled for user space too, but only the kernel has
+             * nxsched_put_tcb().  nxsched_get_tcb() above has the same
+             * condition.
+             */
+
+#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
             nxsched_put_tcb(tcb);
+#endif
             memdump_info_pool(&priv, heap);
           }
         else
