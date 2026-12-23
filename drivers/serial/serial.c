@@ -1444,7 +1444,12 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
                * anything to the caller?
                */
 
-              else if (recvd > 0 && !(dev->termios.lflag & ICANON))
+              else if (recvd > 0 && !(dev->termios.lflag & ICANON)
+#  ifdef CONFIG_SERIAL_TERMIOS
+                       && (recvd >= dev->termios.vmin ||
+                           (filep->f_oflags & O_NONBLOCK) != 0)
+#  endif
+                      )
                 {
                   /* Yes.. break out of the loop and return the number
                    * of bytes received up to the wait condition.
@@ -1512,9 +1517,16 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
                   else
                     {
 #ifdef CONFIG_SERIAL_TERMIOS
-                      dev->minrecv = MIN(buflen - recvd,
+                      /* TIME runs from the read() call if MIN=0 and from
+                       * the last byte received if MIN>0: wake up for each
+                       * byte then, the next wait restarts it.
+                       */
+
+                      dev->minrecv = dev->termios.vtime > 0 ? 1 :
+                                     MIN(buflen - recvd,
                                          dev->termios.vmin - recvd);
-                      if (dev->termios.vtime)
+                      if (dev->termios.vmin == 0 ||
+                          (dev->termios.vtime > 0 && recvd > 0))
                         {
                           uart_spinunlock(dev, false, flags);
                           nxmutex_unlock(&dev->recv.lock);
@@ -1539,6 +1551,15 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
                 }
 
               uart_spinunlock(dev, false, flags);
+
+#ifdef CONFIG_SERIAL_TERMIOS
+              /* TIME expired: return the bytes received, if any */
+
+              if (ret == -ETIMEDOUT)
+                {
+                  break;
+                }
+#endif
 
               /* Was a signal received while waiting for data to be
                * received?  Was a removable device disconnected while
