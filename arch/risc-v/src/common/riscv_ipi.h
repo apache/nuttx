@@ -46,6 +46,9 @@ static inline void riscv_ipi_send(int cpu)
 #elif defined(CONFIG_ARCH_USE_S_MODE)
   riscv_sbi_send_ipi(0x1, riscv_cpuid_to_hartid(cpu));
 #elif defined(RISCV_IPI)
+  /* Ensure prior memory writes are visible to the target hart before the IPI. */
+
+  __asm__ __volatile__ ("fence rw, ow" ::: "memory");
   putreg32(1, (uintptr_t)RISCV_IPI + (4 * riscv_cpuid_to_hartid(cpu)));
 #else
 #  error "No IPI support for this SoC"
