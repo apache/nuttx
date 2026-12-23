@@ -62,20 +62,6 @@
   ((1ull << CONFIG_HRTIMER_PRECISION_SHIFT) - 1u)
 
 /****************************************************************************
- * Public Types
- ****************************************************************************/
-
-/* Red-black tree head for managing active high-resolution timers.
- *
- * Timers are ordered by expiration time, the earliest expiring timer
- * being the left-most (minimum) node in the tree.
- */
-
-#ifdef CONFIG_HRTIMER_TREE
-RB_HEAD(hrtimer_tree_s, hrtimer_s);
-#endif
-
-/****************************************************************************
  * Public Data
  ****************************************************************************/
 
