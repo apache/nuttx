@@ -565,7 +565,6 @@ int arm_dbgmonitor(int irq, void *context, void *arg);
 int arm_pmu_initialize(void);
 #endif
 
-#undef EXTERN
 #ifdef __cplusplus
 }
 #endif
