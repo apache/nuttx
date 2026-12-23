@@ -2107,7 +2107,15 @@ int note_driver_register(FAR struct note_driver_s *driver)
       return -ENOSPC;
     }
 
-  /* Register device node /dev/note/xxx */
+  /* Register the device node /dev/note/xxx.  A driver can register before
+   * the memory manager is initialized (e.g. SEGGER SysView from the early
+   * driver init); note_driver_initialize() registers those later.
+   */
+
+  if (!OSINIT_MM_READY())
+    {
+      return OK;
+    }
 
   return note_driver_fs_register(driver);
 }
