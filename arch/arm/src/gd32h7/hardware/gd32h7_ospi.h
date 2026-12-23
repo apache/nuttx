@@ -108,6 +108,7 @@
 #define OSPI_CTL_TCIE                 (1 << 17)  /* Bit 17: Transfer complete int. */
 #define OSPI_CTL_FTIE                 (1 << 18)  /* Bit 18: FIFO threshold int. */
 #define OSPI_CTL_SMIE                 (1 << 19)  /* Bit 19: Status match int. */
+#define OSPI_CTL_RCKDVMUX             (1 << 21)  /* Bit 21: Internal delay, not CPDM */
 #define OSPI_CTL_SPS                  (1 << 22)  /* Bit 22: Polling stop on match */
 #define OSPI_CTL_SPMOD                (1 << 23)  /* Bit 23: Polling OR match mode */
 #define OSPI_CTL_FMOD_SHIFT           (28)       /* Bits 28-29: Functional mode */
@@ -119,6 +120,8 @@
 
 /* Device configuration register 0 (DCFG0) */
 
+#define OSPI_DCFG0_FRCK               (1 << 1)   /* Bit 1: SCK free running */
+#define OSPI_DCFG0_RSCKDEN            (1 << 3)   /* Bit 3: Delayed sampling clock */
 #define OSPI_DCFG0_CSHC_SHIFT         (8)        /* Bits 8-13: CS high cycles - 1 */
 #define OSPI_DCFG0_CSHC_MASK          (0x3f << OSPI_DCFG0_CSHC_SHIFT)
 #  define OSPI_DCFG0_CSHC(n)          ((((n) - 1) << OSPI_DCFG0_CSHC_SHIFT) & \

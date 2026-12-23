@@ -26,7 +26,6 @@
 
 #include <nuttx/config.h>
 
-#include <sys/param.h>
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -88,20 +87,39 @@
 
 #define OSPI_FIFO_SIZE      32
 
-/* Number of pins and the flags of transfers that are not supported: double
- * transfer rate always, eight lines without CONFIG_GD32H7_OSPI0_OCTAL.
+/* Pins of a controller: SCK, CSN and IO0..IO3, and IO4..IO7 with eight
+ * data lines.
  */
 
-#ifdef CONFIG_GD32H7_OSPI0_OCTAL
-#  define OSPI_NPINS        10
-#  define OSPI_CMD_BADFLAGS QSPICMD_DTR
-#  define OSPI_MEM_BADFLAGS (QSPIMEM_DTR | QSPIMEM_SCRAMBLE)
-#else
-#  define OSPI_NPINS        6
-#  define OSPI_CMD_BADFLAGS (QSPICMD_IOCTAL | QSPICMD_OCTALIO | QSPICMD_DTR)
-#  define OSPI_MEM_BADFLAGS (QSPIMEM_IOCTAL | QSPIMEM_OCTALIO | \
-                             QSPIMEM_DTR | QSPIMEM_SCRAMBLE)
-#endif
+#define OSPI_NPINS_QUAD     6
+#define OSPI_NPINS_OCTAL    10
+
+/* Flags of transfers that are not supported: double transfer rate always,
+ * eight lines on a controller with four.
+ */
+
+#define OSPI_CMD_BADFLAGS   QSPICMD_DTR
+#define OSPI_CMD_OCTFLAGS   (QSPICMD_IOCTAL | QSPICMD_OCTALIO)
+#define OSPI_MEM_BADFLAGS   (QSPIMEM_DTR | QSPIMEM_SCRAMBLE)
+#define OSPI_MEM_OCTFLAGS   (QSPIMEM_IOCTAL | QSPIMEM_OCTALIO)
+
+/* OSPIM port configurations: every signal of the port from OSPI0 (the reset
+ * value of port 0) or from OSPI1 (the reset value of port 1).
+ */
+
+#define OSPIM_PORT_OSPI0    (OSPIM_PCFG_SCKEN | OSPIM_PCFG_NCSEN | \
+                             OSPIM_PCFG_POLEN | OSPIM_PCFG_POHEN | \
+                             (OSPIM_SRC_OSPI0_IOLO << \
+                              OSPIM_PCFG_SRCPLIO_SHIFT) | \
+                             (OSPIM_SRC_OSPI0_IOHI << \
+                              OSPIM_PCFG_SRCPHIO_SHIFT))
+#define OSPIM_PORT_OSPI1    (OSPIM_PCFG_SCKEN | OSPIM_PCFG_SRCPCK | \
+                             OSPIM_PCFG_NCSEN | OSPIM_PCFG_SRCPCS | \
+                             OSPIM_PCFG_POLEN | OSPIM_PCFG_POHEN | \
+                             (OSPIM_SRC_OSPI1_IOLO << \
+                              OSPIM_PCFG_SRCPLIO_SHIFT) | \
+                             (OSPIM_SRC_OSPI1_IOHI << \
+                              OSPIM_PCFG_SRCPHIO_SHIFT))
 
 /* Mode byte sent by quad I/O reads, see ospi_memtcfg() */
 
@@ -118,7 +136,15 @@ struct gd32_ospidev_s
   uint32_t membase;             /* Memory-mapped window */
   uint32_t rcuen;               /* Clock enable bit in RCU_AHB3EN */
   uint32_t rcurst;              /* Reset bit in RCU_AHB3RST */
-  uint32_t pins[OSPI_NPINS];    /* SCK, CSN, IO0..IO3 or IO0..IO7 */
+  uint32_t pcfg;                /* OSPIM port configuration register */
+  uint32_t pcfgval;             /* Its value: the port from this OSPI */
+  uint32_t pcfgoff;             /* Port to disable, or 0 */
+
+  /* Pins: SCK, CSN, IO0..IO3, then IO4..IO7 when octal */
+
+  uint32_t pins[OSPI_NPINS_OCTAL];
+  uint8_t npins;                /* Number of pins used */
+  bool octal;                   /* Eight data lines */
   uint8_t sizelog2;             /* Memory size, log2 of bytes */
   mutex_t lock;                 /* Assures mutually exclusive access */
   uint32_t frequency;           /* Requested clock frequency */
@@ -127,6 +153,7 @@ struct gd32_ospidev_s
   uint8_t mode;                 /* Mode 0 or 3 */
   bool initialized;
   bool memmap;                  /* In memory-mapped mode */
+  bool sampledelay;             /* Sample with the clock of the CPDM */
 #ifdef CONFIG_ARM_MPU
   int mpuregion;                /* MPU region of the window, -1 if none */
 #endif
@@ -175,6 +202,8 @@ static struct gd32_ospidev_s g_ospi0dev =
   .membase  = GD32H7_OSPI0_MEM_BASE,
   .rcuen    = RCU_AHB3EN_OSPI0EN,
   .rcurst   = RCU_AHB3RST_OSPI0RST,
+  .pcfg     = GD32H7_OSPIM_PCFG0,
+  .pcfgval  = OSPIM_PORT_OSPI0,
   .pins     =
   {
     GPIO_OSPI0_SCK, GPIO_OSPI0_CSN, GPIO_OSPI0_IO0, GPIO_OSPI0_IO1,
@@ -183,7 +212,53 @@ static struct gd32_ospidev_s g_ospi0dev =
     GPIO_OSPI0_IO4, GPIO_OSPI0_IO5, GPIO_OSPI0_IO6, GPIO_OSPI0_IO7
 #endif
   },
+#ifdef CONFIG_GD32H7_OSPI0_OCTAL
+  .npins    = OSPI_NPINS_OCTAL,
+  .octal    = true,
+#else
+  .npins    = OSPI_NPINS_QUAD,
+#endif
   .sizelog2 = CONFIG_GD32H7_OSPI0_SIZE_LOG2,
+  .lock     = NXMUTEX_INITIALIZER,
+#ifdef CONFIG_ARM_MPU
+  .mpuregion = -1,
+#endif
+};
+#endif
+
+#ifdef CONFIG_GD32H7_OSPI1
+static struct gd32_ospidev_s g_ospi1dev =
+{
+  .qspi =
+  {
+    .ops = &g_ospi_ops,
+  },
+  .base     = GD32H7_OSPI1_BASE,
+  .membase  = GD32H7_OSPI1_MEM_BASE,
+  .rcuen    = RCU_AHB3EN_OSPI1EN,
+  .rcurst   = RCU_AHB3RST_OSPI1RST,
+#ifdef CONFIG_GD32H7_OSPI1_PORT0
+  .pcfg     = GD32H7_OSPIM_PCFG0,
+  .pcfgoff  = GD32H7_OSPIM_PCFG1,
+#else
+  .pcfg     = GD32H7_OSPIM_PCFG1,
+#endif
+  .pcfgval  = OSPIM_PORT_OSPI1,
+  .pins     =
+  {
+    GPIO_OSPI1_SCK, GPIO_OSPI1_CSN, GPIO_OSPI1_IO0, GPIO_OSPI1_IO1,
+    GPIO_OSPI1_IO2, GPIO_OSPI1_IO3,
+#ifdef CONFIG_GD32H7_OSPI1_OCTAL
+    GPIO_OSPI1_IO4, GPIO_OSPI1_IO5, GPIO_OSPI1_IO6, GPIO_OSPI1_IO7
+#endif
+  },
+#ifdef CONFIG_GD32H7_OSPI1_OCTAL
+  .npins    = OSPI_NPINS_OCTAL,
+  .octal    = true,
+#else
+  .npins    = OSPI_NPINS_QUAD,
+#endif
+  .sizelog2 = CONFIG_GD32H7_OSPI1_SIZE_LOG2,
   .lock     = NXMUTEX_INITIALIZER,
 #ifdef CONFIG_ARM_MPU
   .mpuregion = -1,
@@ -194,6 +269,27 @@ static struct gd32_ospidev_s g_ospi0dev =
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: ospi_cmd_badflags and ospi_mem_badflags
+ *
+ * Description:
+ *   The flags of a command or memory transfer that the controller cannot
+ *   do: eight lines are refused on a controller wired with four.
+ *
+ ****************************************************************************/
+
+static uint32_t ospi_cmd_badflags(struct gd32_ospidev_s *priv)
+{
+  return priv->octal ? OSPI_CMD_BADFLAGS :
+                       OSPI_CMD_BADFLAGS | OSPI_CMD_OCTFLAGS;
+}
+
+static uint32_t ospi_mem_badflags(struct gd32_ospidev_s *priv)
+{
+  return priv->octal ? OSPI_MEM_BADFLAGS :
+                       OSPI_MEM_BADFLAGS | OSPI_MEM_OCTFLAGS;
+}
 
 /****************************************************************************
  * Name: ospi_wait_idle
@@ -311,7 +407,8 @@ static void ospi_hw_setup(struct gd32_ospidev_s *priv)
 
   putreg32(OSPI_DCFG0_DTYSEL_MICRON |
            OSPI_DCFG0_MESZ(priv->sizelog2) |
-           OSPI_DCFG0_CSHC(OSPI_CSHIGH_CYCLES),
+           OSPI_DCFG0_CSHC(OSPI_CSHIGH_CYCLES) |
+           (priv->sampledelay ? OSPI_DCFG0_RSCKDEN : 0),
            GD32H7_OSPI_DCFG0(priv->base));
 
   putreg32((uint32_t)priv->psc << OSPI_DCFG1_PSC_SHIFT,
@@ -330,6 +427,28 @@ static void ospi_hw_setup(struct gd32_ospidev_s *priv)
 }
 
 /****************************************************************************
+ * Name: ospi_setsampledelay
+ *
+ * Description:
+ *   Sample the data with SCK delayed by the CPDM (OSPI_DCFG0 RSCKDEN) or
+ *   on SCK.  DCFG0 changes with the controller disabled; CTL.RCKDVMUX
+ *   stays 0, so the delayed clock comes from the CPDM.
+ *
+ ****************************************************************************/
+
+static void ospi_setsampledelay(struct gd32_ospidev_s *priv, bool enable)
+{
+  uint32_t ctl;
+
+  priv->sampledelay = enable;
+  ctl = getreg32(GD32H7_OSPI_CTL(priv->base)) & ~OSPI_CTL_RCKDVMUX;
+  putreg32(ctl & ~OSPI_CTL_OSPIEN, GD32H7_OSPI_CTL(priv->base));
+  modifyreg32(GD32H7_OSPI_DCFG0(priv->base), OSPI_DCFG0_RSCKDEN,
+              enable ? OSPI_DCFG0_RSCKDEN : 0);
+  putreg32(ctl, GD32H7_OSPI_CTL(priv->base));
+}
+
+/****************************************************************************
  * Name: ospi_reset
  *
  * Description:
@@ -341,6 +460,14 @@ static void ospi_hw_setup(struct gd32_ospidev_s *priv)
 
 static void ospi_reset(struct gd32_ospidev_s *priv)
 {
+  /* The reset also clears the CPDM of the controller: sample on SCK */
+
+  if (priv->sampledelay)
+    {
+      spiwarn("WARNING: sampling back on SCK after a reset\n");
+      priv->sampledelay = false;
+    }
+
   modifyreg32(GD32H7_RCU_AHB3RST, 0, priv->rcurst);
   modifyreg32(GD32H7_RCU_AHB3RST, priv->rcurst, 0);
   ospi_hw_setup(priv);
@@ -512,6 +639,14 @@ static uint32_t ospi_setfrequency(struct qspi_dev_s *dev,
       return priv->actual;
     }
 
+  /* The CPDM was calibrated for the old SCK period: sample on SCK */
+
+  if (priv->sampledelay && psc != priv->psc)
+    {
+      spiwarn("WARNING: sampling back on SCK after a change of SCK\n");
+      ospi_setsampledelay(priv, false);
+    }
+
   priv->frequency = frequency;
   priv->psc       = psc;
   priv->actual    = OSPI_CLOCK / (psc + 1);
@@ -585,7 +720,7 @@ static int ospi_command(struct qspi_dev_s *dev,
       return -EBUSY;
     }
 
-  if ((cmdinfo->flags & OSPI_CMD_BADFLAGS) != 0)
+  if ((cmdinfo->flags & ospi_cmd_badflags(priv)) != 0)
     {
       return -EINVAL;
     }
@@ -717,7 +852,7 @@ static int ospi_memory(struct qspi_dev_s *dev,
       return -EBUSY;
     }
 
-  if ((meminfo->flags & OSPI_MEM_BADFLAGS) != 0)
+  if ((meminfo->flags & ospi_mem_badflags(priv)) != 0)
     {
       return -EINVAL;
     }
@@ -756,13 +891,19 @@ static void ospi_free(struct qspi_dev_s *dev, void *buffer)
 struct qspi_dev_s *gd32_ospi_initialize(int intf)
 {
   struct gd32_ospidev_s *priv;
-  int i;
+  unsigned int i;
 
   switch (intf)
     {
 #ifdef CONFIG_GD32H7_OSPI0
       case 0:
         priv = &g_ospi0dev;
+        break;
+#endif
+
+#ifdef CONFIG_GD32H7_OSPI1
+      case 1:
+        priv = &g_ospi1dev;
         break;
 #endif
 
@@ -774,7 +915,7 @@ struct qspi_dev_s *gd32_ospi_initialize(int intf)
 
   if (!priv->initialized)
     {
-      for (i = 0; i < nitems(priv->pins); i++)
+      for (i = 0; i < priv->npins; i++)
         {
           gd32_gpio_config(priv->pins[i]);
         }
@@ -782,16 +923,19 @@ struct qspi_dev_s *gd32_ospi_initialize(int intf)
       modifyreg32(GD32H7_RCU_AHB3EN, 0, RCU_AHB3EN_OSPIMEN | priv->rcuen);
       UNUSED(getreg32(GD32H7_RCU_AHB3EN));
 
-      /* OSPIM port 0: SCK, CSN and IO[3:0] from OSPI0, IO[7:4] from
-       * OSPI0_IO[7:4].  This is the reset value; it is written in
-       * case a boot loader changed it.  Port 1 is left alone.
+      /* OSPIM: every signal of the port from this controller, which is
+       * the reset value for OSPI0 on port 0 and OSPI1 on port 1; it is
+       * written in case a boot loader changed it.  With OSPI1 on port 0,
+       * port 1 is disabled, so that its pins carry nothing.  The other
+       * port is left alone otherwise.
        */
 
-      putreg32(OSPIM_PCFG_SCKEN | OSPIM_PCFG_NCSEN | OSPIM_PCFG_POLEN |
-               (OSPIM_SRC_OSPI0_IOLO << OSPIM_PCFG_SRCPLIO_SHIFT) |
-               OSPIM_PCFG_POHEN |
-               (OSPIM_SRC_OSPI0_IOHI << OSPIM_PCFG_SRCPHIO_SHIFT),
-               GD32H7_OSPIM_PCFG0);
+      if (priv->pcfgoff != 0)
+        {
+          putreg32(0, priv->pcfgoff);
+        }
+
+      putreg32(priv->pcfgval, priv->pcfg);
 
       /* A slow clock until the upper half asks for more */
 
@@ -824,7 +968,7 @@ int gd32_ospi_enter_memorymapped(struct qspi_dev_s *dev,
   int ret = OK;
 
   if (!QSPIMEM_ISREAD(meminfo->flags) ||
-      (meminfo->flags & OSPI_MEM_BADFLAGS) != 0)
+      (meminfo->flags & ospi_mem_badflags(priv)) != 0)
     {
       return -EINVAL;
     }
@@ -923,6 +1067,32 @@ int gd32_ospi_enter_memorymapped(struct qspi_dev_s *dev,
 out:
   ospi_lock(dev, false);
   return ret;
+}
+
+/****************************************************************************
+ * Name: gd32_ospi_sampledelay
+ ****************************************************************************/
+
+int gd32_ospi_sampledelay(struct qspi_dev_s *dev, bool enable)
+{
+  struct gd32_ospidev_s *priv = (struct gd32_ospidev_s *)dev;
+  int ret;
+
+  ret = ospi_lock(dev, true);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (priv->memmap)
+    {
+      ospi_lock(dev, false);
+      return -EBUSY;
+    }
+
+  ospi_setsampledelay(priv, enable);
+  ospi_lock(dev, false);
+  return OK;
 }
 
 /****************************************************************************

@@ -673,6 +673,25 @@ config GD32H7_SDRAM_HEAP
 		allow it).  Without it the application uses the memory at
 		0xc0000000 by its address.
 
+config GD32H7_EXMC_SDRAM1
+	bool "External SDRAM on the EXMC device 1"
+	default n
+	depends on GD32H7_HAVE_SDRAM && ARM_MPU
+	---help---
+		Initialize the SDRAM device 1 of the EXMC (SDCKE1, SDNE1) during
+		the boot and map it at 0xd0000000, as normal write-through
+		memory.  The board gives the memory in board.h as for the device
+		0, with BOARD_SDRAM1_* names.  The SDCLK frequency and some
+		timings are common to both devices: see gd32h7_exmc.c.
+
+config GD32H7_SDRAM1_HEAP
+	bool "Add the SDRAM of the device 1 to the heap"
+	default y
+	depends on GD32H7_EXMC_SDRAM1
+	---help---
+		Add the SDRAM at 0xd0000000 as a separate heap region
+		(CONFIG_MM_REGIONS must allow it).
+
 endmenu # GD32H7 System Configuration
 
 menu "GD32H7 Peripheral Support"
@@ -833,6 +852,37 @@ config GD32H7_RNG
 		48 MHz RC oscillator, and registered as /dev/random.  Note that
 		its interrupt is shared with the hash accelerator (HAU).
 
+config GD32H7_CTC
+	bool "Clock trim controller (CTC)"
+	default n
+	---help---
+		Trims the IRC48M against the CTC_SYNC pin or the LXTAL.  The
+		board registers it with gd32h7_ctc_register() as a character
+		device driven by the CTCIOC_* commands of <arch/chip/ctc.h>:
+		reference, prescaler, polarity, reload and limit, automatic or
+		manual trim, status, and a blocking wait or poll() on the trim
+		events.  The board selects the pin with GPIO_CTC_SYNC in
+		board.h.  There is no USB SOF reference on the GD32H7.
+
+config GD32H7_HWSEM
+	bool "Hardware semaphores (HWSEM)"
+	default n
+	depends on !GD32H7_GD32H75E
+	---help---
+		The 32 hardware semaphores: 2-step write lock by process ID,
+		1-step read lock, unlock, state, and the key that unlocks them
+		all, with gd32h7_hwsem_*() or, after gd32h7_hwsem_register(),
+		with the HWSEMIOC_* commands of <arch/chip/hwsem.h>.  Not on
+		the GD32H75E.
+
+config GD32H7_HWSEM_IRQ
+	bool "Wait for a semaphore release by interrupt"
+	default y
+	depends on GD32H7_HWSEM
+	---help---
+		A blocking lock waits for the release interrupt of the
+		semaphore.  Without it, the lock tries again every tick.
+
 config GD32H7_TMU
 	bool "Trigonometric math unit (TMU)"
 	default n
@@ -860,6 +910,17 @@ config GD32H7_FFT
 		input.  Buffers in the AXI SRAM aligned to 32 bytes are used in
 		place; the others go through 16 KB of bounce buffers in .bss.  The
 		board registers it, for example as /dev/fft0.
+
+config GD32H7_FAC
+	bool "Filter arithmetic accelerator (FAC)"
+	default n
+	---help---
+		The FIR and IIR (direct form 1) filter accelerator as a
+		character device, on q1.15 or single precision float samples.
+		The ioctl commands of arch/chip/fac.h configure the filter, load
+		the coefficients and feed input samples while they collect the
+		output samples, by polling.  The board registers it with
+		gd32_fac_register(), for example as /dev/fac.
 
 config GD32H7_LPDTS
 	bool "Low power digital temperature sensor (LPDTS)"
@@ -934,6 +995,167 @@ config GD32H7_PROGMEM_SIZE
 		block: 64 KB in the CNVM, 4 KB in the ECNVM.
 
 endif # GD32H7_PROGMEM
+
+config GD32H7_ECNVM_MTD
+	bool "Extended flash (ECNVM) as an MTD device"
+	depends on GD32H7_GD32H77X_78X && MTD
+	depends on GD32H7_FLASH_CONFIG_P || GD32H7_FLASH_CONFIG_W
+	depends on !GD32H7_PROGMEM_ECNVM
+	---help---
+		gd32h7_ecnvm_initialize() returns an MTD device of the first
+		data area of the ECNVM, from 0x08200000, in 4 KB erase blocks
+		written 64 bits at a time.  An erased ECNVM reads 0xff.  The
+		CPU can run code from it, so it can hold a firmware slot.  It
+		works together with a progmem region in the CNVM.
+
+config GD32H7_ECNVM_MTD_SIZE
+	hex "Size of the ECNVM MTD device"
+	default 0x100000
+	depends on GD32H7_ECNVM_MTD
+	---help---
+		Size in bytes, a multiple of 4 KB: up to 1 MB on the P parts
+		and 3 MB on the W parts.
+
+config GD32H7_OTP
+	bool "OTP as an efuse device"
+	depends on GD32H7_GD32H77X_78X && EFUSE
+	---help---
+		gd32h7_otp_initialize() registers the OTP of the GD32H77x/78x
+		(208 words of 16 bits at 0x1fff0000) as an efuse character
+		device.  Reading is always built in, except the debug password
+		and the AES key, which cannot be read.  Programming is refused
+		unless one of the options below allows the word and the bits
+		that change.
+
+		The OTP starts at 0.  A bit that is not locked can be programmed
+		again, to 1 or back to 0; a lock bit set to 1 never goes back,
+		and the security, secure area, debug and image verification bits
+		lock themselves when they are set (AN310, 2.2.5).
+
+		The user manual asks for a monitored supply while the OTP is
+		programmed: VCORE undervoltage detector on at 0.8 V with the core
+		power-down reset (GD32H7_VCORE_UVD).  The programming options
+		depend on it, and a program is refused if PMU_CTL0 does not hold
+		that setting.
+
+if GD32H7_OTP
+
+config GD32H7_OTP_WRITE_USER
+	bool "Program the user data area"
+	default n
+	depends on GD32H7_VCORE_UVD
+	---help---
+		Allow programming the data bits of the user data area, words
+		38..207.  Each word holds 8 data bits (7..0) and their 8 lock
+		bits (15..8, the lock of bit n is bit n + 8): 170 bytes of data.
+		A data bit that is not locked can go back to 0.  The lock bits
+		need GD32H7_OTP_WRITE_USER_LOCK.  Words 22..37 hold the hash of
+		the public key and need GD32H7_OTP_WRITE_KEYS.
+
+config GD32H7_OTP_WRITE_USER_LOCK
+	bool "Lock bits of the user data area (irreversible)"
+	default n
+	depends on GD32H7_OTP_WRITE_USER || GD32H7_OTP_WRITE_KEYS
+	---help---
+		Allow programming the lock bits (15..8) of the user data words
+		that GD32H7_OTP_WRITE_USER or GD32H7_OTP_WRITE_KEYS allow.  A
+		lock bit set to 1 never goes back, and the data bit it locks
+		never changes again.
+
+config GD32H7_OTP_WRITE_KEYS
+	bool "Program the debug password, the AES key and the key hash"
+	default n
+	depends on GD32H7_VCORE_UVD
+	---help---
+		Allow programming the debug password (words 10..13) and the AES
+		key (words 14..21), whole words only: they cannot be read back.
+		Their locks (DPLK and AES_KEY_ON of NVMC_OTP_USER_CTL4) need
+		GD32H7_OTP_WRITE_IRREVERSIBLE.  Allow also the data bits (7..0)
+		of words 22..37 of the user data area, which hold the hash of
+		the public key; their lock bits need GD32H7_OTP_WRITE_USER_LOCK.
+		The user manual gives 32 bytes to the hash, which does not match
+		8 data bits per word over 16 words: check the layout before
+		provisioning a hash.
+
+config GD32H7_OTP_WRITE_CONFIG
+	bool "Program the flash configuration of the OTP"
+	default n
+	depends on GD32H7_VCORE_UVD
+	---help---
+		Allow programming the data bits of NVMC_OTP_USER_CTL1 (word 2):
+		UPDATE_DISABLE, REPAIR_DISABLE, DIE_EN, DIE_MODE_LOCK,
+		SWAP_DISABLE, BBREPL_DISABLE and ECNVM_DIE_DISABLE.  They can go
+		back to 0 while their lock bits are 0, and their lock bits are
+		refused here.  They change the repair, the data integrity
+		enhancement copy and the hardware OTA update of the flash.
+
+config GD32H7_OTP_WRITE_IRREVERSIBLE
+	bool "Program the security, debug and lock bits (irreversible)"
+	default n
+	depends on GD32H7_OTP_WRITE_CONFIG
+	---help---
+		Allow programming every defined bit of NVMC_OTP_USER_CTL0..4:
+		security protection (SPC_L, SPC_H), secure mode and areas (SCR),
+		DCRP areas, debug access (NDBG, JTAGNSW), firmware image
+		verification (VFIMG, VFALL), licensed firmware install, and all
+		the lock bits.  These bits cannot be undone and some of them
+		stop the debug port or the boot of an unsigned firmware: a
+		wrong value makes the chip unusable for good.  Enable only to
+		provision a product, with the GD32H77x/78x user manual at hand.
+
+endif # GD32H7_OTP
+
+config GD32H7_EFUSE
+	bool "EFUSE as an efuse device"
+	depends on GD32H7_GD32H73X_75X && EFUSE
+	---help---
+		gd32h7_efuse_initialize() registers the efuse of the
+		GD32H73x/75x (384 bits for the user: user control, MCU
+		reserved, debug password, AES key and user data) as an efuse
+		character device.  Reading is always built in, except the AES
+		key, which cannot be read, and the debug password while it is
+		locked for secure JTAG or no debug.  Programming is refused
+		unless one of the options below allows the bits that change.
+
+		A bit goes from 0 to 1 once and never back: every write is
+		permanent.  The lock bits (DPLK, SCRLK, UCLK, AESEN, UDLK,
+		MCURSVLK, DCRPLK) are checked before a program operation.
+
+if GD32H7_EFUSE
+
+config GD32H7_EFUSE_WRITE_USER
+	bool "Program the user data"
+	default n
+	---help---
+		Allow programming the user data parameter (EFUSE_USER_DATA0..3,
+		16 bytes).  Its lock bit (UDLK) needs
+		GD32H7_EFUSE_WRITE_CONFIG.
+
+config GD32H7_EFUSE_WRITE_KEYS
+	bool "Program the debug password and the AES key"
+	default n
+	---help---
+		Allow programming the debug password (EFUSE_DP0..1) and the AES
+		key of the firmware decryption (EFUSE_AES_KEY0..3, whole key
+		only, checked by the CRC-8 of the controller).  The key cannot
+		be read back.  Their locks (DPLK, AESEN) need
+		GD32H7_EFUSE_WRITE_CONFIG.
+
+config GD32H7_EFUSE_WRITE_CONFIG
+	bool "Program the security, debug and lock bits (irreversible)"
+	default n
+	---help---
+		Allow programming every defined bit of the user control and MCU
+		reserved parameters: security protection (SPC_L, SPC_H), secure
+		mode and area (SCR), DCRP area, debug access (NDBG, JTAGNSW),
+		firmware image verification (VFIMG), licensed firmware install
+		(DISLFI), AES decryption (AESEN), the AES key for the CAU
+		(AESNCAU) and all the lock bits.  Some of them stop the debug
+		port or the boot of an unsigned firmware: a wrong value makes
+		the chip unusable for good.  Enable only to provision a product,
+		with the GD32H73x/75x user manual at hand.
+
+endif # GD32H7_EFUSE
 
 config GD32H7_CRC
 	bool "Hardware CRC unit"
@@ -1039,12 +1261,148 @@ config GD32H7_TIMER4
 	---help---
 		General level0 timer: 32-bit counter, CH0..CH3.  APB1 domain.
 
+config GD32H7_TIMER5
+	bool "TIMER5 (basic)"
+	default n
+	depends on !GD32H7_ADC_TIMTRIG_TIMER5 && !GD32H7_DAC_TIMTRIG_TIMER5
+	select GD32H7_TIMER
+	---help---
+		Basic timer: 32-bit counter, counts up, no channels.  APB1
+		domain.  It serves as a timer or as a oneshot timer, chosen in
+		the Timer Configuration menu.
+
+config GD32H7_TIMER6
+	bool "TIMER6 (basic)"
+	default n
+	depends on !GD32H7_ADC_TIMTRIG_TIMER6 && !GD32H7_DAC_TIMTRIG_TIMER6
+	select GD32H7_TIMER
+	---help---
+		Basic timer: 32-bit counter, counts up, no channels.  APB1
+		domain.  It serves as a timer or as a oneshot timer, chosen in
+		the Timer Configuration menu.
+
 config GD32H7_TIMER7
 	bool "TIMER7 (advanced)"
 	default n
 	select GD32H7_TIMER
 	---help---
 		Advanced timer, same as TIMER0.  APB2 domain.
+
+config GD32H7_TIMER14
+	bool "TIMER14"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER15
+	bool "TIMER15"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level4 timer: 16-bit counter, CH0 and the multi mode
+		channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER16
+	bool "TIMER16"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level4 timer: 16-bit counter, CH0 and the multi mode
+		channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER22
+	bool "TIMER22"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 32-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER23
+	bool "TIMER23"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 32-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER30
+	bool "TIMER30"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 16-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER31
+	bool "TIMER31"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level0 timer: 16-bit counter, CH0..CH3.  APB1 domain.
+
+config GD32H7_TIMER40
+	bool "TIMER40"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER41
+	bool "TIMER41"
+	default n
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+# The GD32H779/H789 LQFP100 and BGA100 parts have seven general 16-bit
+# timers (2, 3, 14-16, 40, 41): no TIMER42..44 (datasheets Rev0.92).
+
+config GD32H7_TIMER42
+	bool "TIMER42"
+	default n
+	depends on !GD32H7_GD32H77X_78X || !GD32H7_IO_CONFIG_V
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER43
+	bool "TIMER43"
+	default n
+	depends on !GD32H7_GD32H77X_78X || !GD32H7_IO_CONFIG_V
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER44
+	bool "TIMER44"
+	default n
+	depends on !GD32H7_GD32H77X_78X || !GD32H7_IO_CONFIG_V
+	select GD32H7_TIMER
+	---help---
+		General level3 timer: 16-bit counter, CH0, CH1 and the multi
+		mode channel MCH0, dead time, break input.  APB2 domain.
+
+config GD32H7_TIMER50
+	bool "TIMER50 (basic)"
+	default n
+	select GD32H7_TIMER
+	---help---
+		Basic timer: 64-bit counter, counts up, no channels.  APB1
+		domain.  It serves as a timer or as a oneshot timer, chosen in
+		the Timer Configuration menu.
+
+config GD32H7_TIMER51
+	bool "TIMER51 (basic)"
+	default n
+	select GD32H7_TIMER
+	---help---
+		Basic timer: 64-bit counter, counts up, no channels.  APB1
+		domain.  It serves as a timer or as a oneshot timer, chosen in
+		the Timer Configuration menu.
 
 config GD32H7_TIMER
 	bool
@@ -1440,6 +1798,31 @@ config GD32H7_SAI2_MSB
 		Send in the MSB-justified (left-justified) standard instead of
 		the Philips standard, for DACs such as the CS4344.
 
+config GD32H7_SAI3
+	bool "SAI3 (one audio block as an I2S transmitter)"
+	default n
+	depends on GD32H7_GD32H77X_78X
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select GD32H7_SAI
+	---help---
+		One audio block of SAI3, on the GD32H77x/78x only, as a master
+		transmitter of two-slot frames (struct i2s_dev_s), 16 or 32-bit
+		samples, one or two channels.  The board selects the block with
+		BOARD_SAI3_BLOCK (0 or 1, default 0), the pins with
+		GPIO_SAI3_SCK, GPIO_SAI3_FS and GPIO_SAI3_SD, and GPIO_SAI3_MCLK
+		for a codec that needs a master clock, and may select the
+		kernel clock with BOARD_SAI3_CLKSEL and BOARD_SAI3_FREQUENCY
+		(default CK_PLL0Q).  SAI1 and SAI3 share one kernel clock
+		selection: with both enabled, they must select the same clock.
+
+config GD32H7_SAI3_MSB
+	bool "SAI3 in the MSB-justified standard"
+	default n
+	depends on GD32H7_SAI3
+	---help---
+		Send in the MSB-justified (left-justified) standard instead of
+		the Philips standard, for DACs such as the CS4344.
+
 config GD32H7_SAI
 	bool
 	default n
@@ -1453,6 +1836,48 @@ config GD32H7_SAI_MAXINFLIGHT
 	---help---
 		Number of audio buffers that can be queued for transmission on
 		each SAI at the same time.
+
+config GD32H7_RSPDIF
+	bool "RSPDIF (S/PDIF receiver)"
+	default n
+	depends on GD32H7_DMA && AUDIO && SCHED_HPWORK
+	select I2S
+	---help---
+		The RSPDIF decodes an IEC 60958 (S/PDIF) stream as a
+		receive-only I2S device (struct i2s_dev_s) for audio_i2s.c.
+		The board selects the input pin with GPIO_RSPDIF_IN, and the
+		decoding clock with BOARD_RSPDIF_CLKSEL and
+		BOARD_RSPDIF_FREQUENCY (default CK_PLL0Q).  That clock must be
+		at least 704 times the sample rate.
+
+if GD32H7_RSPDIF
+
+config GD32H7_RSPDIF_INPUT
+	int "RSPDIF input (RSPDIF_CHn)"
+	default 0
+	range 0 3
+	---help---
+		Input decoded by the RSPDIF.  GPIO_RSPDIF_IN must be a pin of
+		this input, RSPDIF_CH0..RSPDIF_CH3.
+
+config GD32H7_RSPDIF_DMAWORDS
+	int "RSPDIF DMA half-buffer size, in words"
+	default 256
+	range 32 4096
+	---help---
+		Size of each half of the circular DMA buffer, in 32-bit words
+		(one word per subframe).  It must be a multiple of 8, so that
+		each half fills whole cache lines.
+
+config GD32H7_RSPDIF_MAXINFLIGHT
+	int "RSPDIF receive queue size"
+	default 8
+	range 2 64
+	---help---
+		Number of audio buffers that can be queued for reception at the
+		same time.
+
+endif # GD32H7_RSPDIF
 
 config GD32H7_HPDF
 	bool "HPDF (PDM microphones)"
@@ -1528,6 +1953,52 @@ config GD32H7_HPDF_MAXINFLIGHT
 
 endif # GD32H7_HPDF
 
+config GD32H7_EDIM
+	bool "Encoder interface module (EDIM)"
+	default n
+	depends on GD32H7_GD32H77X_78X
+	---help---
+		Master of an absolute encoder, A-format, T-format, EnDat 2.2 or
+		BiSS-C, as the character device /dev/edim: the ioctl commands of
+		arch/chip/edim.h select the protocol and the pin group and run
+		the position, register and control exchanges.  The board lists
+		the pins of each group in board.h (BOARD_EDIM_GROUPn_GPIOS).
+		HIPERFACE DSL is not supported.
+
+if GD32H7_EDIM
+
+config GD32H7_EDIM_TIMEOUT
+	int "EDIM default timeout (ms)"
+	default 10
+	---help---
+		Milliseconds an exchange with the encoder may last when the
+		request does not give its own timeout.
+
+endif # GD32H7_EDIM
+
+config GD32H7_RDCM
+	bool "Resolver to digital converter module (RDCM)"
+	default n
+	depends on GD32H7_GD32H77X_78X
+	select GD32H7_TRIGSEL
+	---help---
+		Resolver to digital converter as the character device
+		/dev/rdcm: the ioctl commands of arch/chip/rdcm.h configure the
+		exciter, the I/Q channels, the tracking loop and the fault
+		detection, and read the angle, the velocity and the status.  The
+		ADC, the DAC and the trigger timers are set up by their drivers.
+
+if GD32H7_RDCM
+
+config GD32H7_RDCM_TIMEOUT
+	int "RDCM default wait timeout (ms)"
+	default 100
+	---help---
+		Milliseconds RDCMIOC_WAIT waits for a status flag when the
+		request does not give its own timeout.
+
+endif # GD32H7_RDCM
+
 config GD32H7_OSPI0
 	bool "OSPI0 (quad or octal SPI NOR flash)"
 	default n
@@ -1541,9 +2012,63 @@ config GD32H7_OSPI0
 		GPIO_OSPI0_CSN and GPIO_OSPI0_IO0..3 in board.h.  Clocked by the
 		AHB clock.
 
+config GD32H7_OSPI1
+	bool "OSPI1 (quad or octal SPI NOR flash)"
+	default n
+	depends on !GD32H7_GD32H75E || !GD32H7_OSPI0
+	select GD32H7_OSPI
+	---help---
+		OSPI1 as a quad SPI controller, as OSPI0, with its memory-mapped
+		window at 0x70000000.  The OSPIM routes OSPI1 to its port 1, or
+		to port 0 when OSPI0 is not used; the board selects the pins with
+		GPIO_OSPI1_SCK, GPIO_OSPI1_CSN and GPIO_OSPI1_IO0..3 in board.h.
+		The port 1 pins PF0..PF4, PG0 and PG1 are also EXMC address lines
+		A0..A4, A10 and A11: OSPI1 on port 1 and an SDRAM do not fit
+		together.
+
 config GD32H7_OSPI
 	bool
 	default n
+
+config GD32H7_RTDEC0
+	bool "RTDEC0 (on-the-fly decryption of OSPI0)"
+	default n
+	depends on GD32H7_OSPI0 && !GD32H7_GD32H75E
+	select GD32H7_RTDEC
+	---help---
+		Real-time decryption of up to four areas of the OSPI0
+		memory-mapped window, with gd32h7_rtdec_setkey(),
+		gd32h7_rtdec_config() and gd32h7_rtdec_enable().  The key is
+		always passed by the caller; the driver never locks an area by
+		itself.  Not on the GD32H75E.
+
+config GD32H7_RTDEC1
+	bool "RTDEC1 (on-the-fly decryption of OSPI1)"
+	default n
+	depends on GD32H7_OSPI1 && !GD32H7_GD32H75E
+	select GD32H7_RTDEC
+	---help---
+		Real-time decryption of the OSPI1 memory-mapped window, as
+		RTDEC0.
+
+config GD32H7_RTDEC
+	bool
+	default n
+
+config GD32H7_CPDM
+	bool "CPDM (clock phase delay of SDIO and OSPI)"
+	default n
+	depends on !GD32H7_GD32H75E
+	---help---
+		Clock phase delay modules of SDIO0 and SDIO1, and on the
+		GD32H77x/78x of OSPI0 and OSPI1: gd32h7_cpdm_calibrate() fits
+		the delay line to one period of the clock, and
+		gd32h7_cpdm_setphase() delays the output clock by 0 to 12 unit
+		delays.
+		gd32h7_cpdm_register() exposes one as /dev/cpdmN with the
+		CPDMIOC_* commands of <arch/chip/cpdm.h>.  The SDIO driver does
+		not use it; an OSPI samples its read data with it after
+		gd32_ospi_sampledelay().  Not on the GD32H75E.
 
 config GD32H7_SDIO0
 	bool "SDIO0"
@@ -1583,6 +2108,16 @@ config GD32H7_TLI
 		gives the pins, the pixel clock and the timings of the panel in
 		board.h (BOARD_TLI_*).
 
+config GD32H7_IPA
+	bool "Image processing accelerator (IPA)"
+	default n
+	---help---
+		2D accelerator that fills, copies with or without a pixel
+		format conversion, and blends images in memory, with
+		gd32_ipa_fill(), gd32_ipa_blit() and gd32_ipa_blend() of
+		gd32h7_ipa.h.  Formats ARGB8888, RGB888, RGB565, ARGB1555 and
+		ARGB4444.  The IPA cannot reach the TCMs.
+
 config GD32H7_DCI
 	bool "Digital camera interface (DCI)"
 	default n
@@ -1593,6 +2128,42 @@ config GD32H7_DCI
 		with hardware synchronization, for the formats of two bytes per
 		pixel and JPEG.  The board gives the pins and the polarity of the
 		signals in board.h (BOARD_DCI_*) and registers the image sensor.
+
+config GD32H7_GPSI
+	bool "General parallel slave interface (GPSI)"
+	default n
+	depends on GD32H7_GD32H77X_78X && !GD32H7_DCI
+	select GD32H7_DMA
+	---help---
+		Parallel slave interface of 8 or 16 data lines, clocked by the
+		master, as the character device /dev/gpsi: read() receives a
+		block and write() sends one, by DMA, and the ioctl commands of
+		arch/chip/gpsi.h set the width, the handshake and the
+		polarities.  It uses the pins, the interrupt and the DMA request
+		of the DCI, so the two cannot be used together.  The board gives
+		the pins in board.h (BOARD_GPSI_GPIOS).
+
+if GD32H7_GPSI
+
+config GD32H7_GPSI_BUFSIZE
+	int "GPSI bounce buffer size"
+	default 4096
+	range 32 65536
+	---help---
+		Bytes of the internal buffer for the user buffers that the DMA
+		cannot use directly: not aligned on 32 bytes, of a length that
+		is not a multiple of 32, or in the TCM.  A read() or write()
+		moves at most this much through it.  Use a multiple of 32.
+
+config GD32H7_GPSI_TIMEOUT
+	int "GPSI default timeout (ms)"
+	default 1000
+	---help---
+		Milliseconds a read() or write() waits for the master before it
+		returns what was moved, until GPSIIOC_SETCONFIG sets another
+		value.  Zero waits without limit.
+
+endif # GD32H7_GPSI
 
 config GD32H7_CAN0
 	bool "CAN0"
@@ -1662,6 +2233,44 @@ config GD32H7_ENET
 	select ARCH_HAVE_NETDEV_STATISTICS
 	select SCHED_WORKQUEUE
 	select SCHED_LPWORK
+
+config GD32H7_MDIO
+	bool "MDIO slave"
+	default n
+	---help---
+		The MDIO slave (clause 45 frames, as in a CFP module) as a
+		character device.  The driver answers the reads of the host
+		from a table of registers filled with the ioctl commands of
+		arch/chip/mdio.h, stores the writes of the host in the same
+		table and queues the frames for read() and poll().  The board
+		defines GPIO_MDIO_MDC, GPIO_MDIO_MDIO and optionally
+		GPIO_MDIO_A0-4, and registers the device with
+		gd32_mdio_register().  This is not the MDIO master of the
+		Ethernet MACs.
+
+if GD32H7_MDIO
+
+config GD32H7_MDIO_NREGS
+	int "Registers in the table"
+	default 32
+	range 1 4096
+
+config GD32H7_MDIO_BASEADDR
+	hex "Address of the first register of the table"
+	default 0x0
+	range 0x0 0xffff
+
+config GD32H7_MDIO_NEVENTS
+	int "Frames queued for read()"
+	default 16
+	range 1 1024
+
+config GD32H7_MDIO_NPOLLWAITERS
+	int "Poll waiters"
+	default 2
+	range 1 8
+
+endif # GD32H7_MDIO
 
 endmenu # GD32H7 Peripheral Support
 
@@ -2265,15 +2874,26 @@ config GD32H7_TLI_DOUBLE_BUFFER
 		on the hidden one and shows it with the FBIOPAN_DISPLAY ioctl,
 		which takes effect at the vertical blanking.
 
+config GD32H7_TLI_IPA
+	bool "Overlay operations with the IPA"
+	default n
+	depends on GD32H7_IPA && FB_OVERLAY
+	---help---
+		Give each frame of the framebuffer as an overlay, and fill
+		(FBIOSET_AREA, FBIOSET_COLOR), copy (FBIOSET_BLIT) and blend
+		(FBIOSET_BLEND) areas of the overlays with the IPA.  Blit and
+		blend need FB_OVERLAY_BLIT.
+
 endmenu # TLI Configuration
 
 menu "OSPI Configuration"
-	depends on GD32H7_OSPI0
+	depends on GD32H7_OSPI
 
 config GD32H7_OSPI0_SIZE_LOG2
 	int "OSPI0 memory size (log2 of bytes)"
 	default 24
 	range 1 28
+	depends on GD32H7_OSPI0
 	---help---
 		Size of the external memory as a power of two: 24 for 16 MiB
 		(GD25Q128), 25 for 32 MiB.  An indirect access past the end fails
@@ -2283,10 +2903,51 @@ config GD32H7_OSPI0_SIZE_LOG2
 config GD32H7_OSPI0_OCTAL
 	bool "Eight data lines on OSPI0"
 	default n
+	depends on GD32H7_OSPI0
 	---help---
 		Drive IO4 to IO7 as well, for an octal SPI NOR flash such as the
 		GD25X512ME, at single transfer rate.  The board selects the pins
 		with GPIO_OSPI0_IO4..7 in board.h.
+
+config GD32H7_OSPI1_SIZE_LOG2
+	int "OSPI1 memory size (log2 of bytes)"
+	default 24
+	range 1 28
+	depends on GD32H7_OSPI1
+	---help---
+		Size of the memory on OSPI1 as a power of two, as for OSPI0.
+
+config GD32H7_OSPI1_OCTAL
+	bool "Eight data lines on OSPI1"
+	default n
+	depends on GD32H7_OSPI1
+	---help---
+		Drive IO4 to IO7 of OSPI1 as well.  The board selects the pins
+		with GPIO_OSPI1_IO4..7 in board.h.
+
+choice
+	prompt "OSPI1 OSPIM port"
+	default GD32H7_OSPI1_PORT0 if GD32H7_GD32H75E
+	default GD32H7_OSPI1_PORT1
+	depends on GD32H7_OSPI1
+
+config GD32H7_OSPI1_PORT1
+	bool "Port 1"
+	depends on !GD32H7_GD32H75E
+	---help---
+		OSPI1 on OSPIM port 1, the GPIO_OSPIM_P1_* pins.  OSPI0 keeps
+		port 0.
+
+config GD32H7_OSPI1_PORT0
+	bool "Port 0"
+	depends on !GD32H7_OSPI0
+	---help---
+		OSPI1 on OSPIM port 0, the GPIO_OSPIM_P0_* pins, with port 1
+		disabled.  For a board that wires its memory to port 0 pins but
+		leaves OSPI0 unused, and for the GD32H75E, which has no port 1
+		pins.
+
+endchoice
 
 config GD32H7_OSPI_MEMMAP_EXEC
 	bool "Execute code from the memory-mapped window"
@@ -2328,6 +2989,14 @@ config GD32H7_PWM
 	bool
 	default n
 
+config GD32H7_PWM_COMPLEMENTARY
+	bool
+	default n
+
+config GD32H7_PWM_BREAK
+	bool
+	default n
+
 config GD32H7_TIMER0_PWM
 	bool "TIMER0 PWM"
 	default n
@@ -2340,8 +3009,8 @@ config GD32H7_TIMER0_PWM
 		(gd32_pwminitialize(0)).  Hardware channel CHm is PWM channel
 		m + 1.
 
-		Only CH0..CH3 are driven; the multi mode channels (MCH0..MCH3,
-		the complementary outputs) stay disabled.
+		The multi mode channels MCH0..MCH3 can drive the complementary
+		outputs of CH0..CH3, with dead time and a break input.
 
 if GD32H7_TIMER0_PWM
 
@@ -2387,6 +3056,85 @@ config GD32H7_TIMER0_CH3
 	---help---
 		Drive TIMER0_CH3 as PWM channel 4.  The board selects its
 		pin with GPIO_TIMER0_CH3OUT in board.h.
+
+config GD32H7_TIMER0_MCH0
+	bool "TIMER0 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER0_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER0_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER0_MCH0OUT in board.h.
+
+config GD32H7_TIMER0_MCH1
+	bool "TIMER0 MCH1 output (complementary of CH1)"
+	default n
+	depends on GD32H7_TIMER0_CH1
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER0_MCH1 as the complementary output of CH1, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER0_MCH1OUT in board.h.
+
+config GD32H7_TIMER0_MCH2
+	bool "TIMER0 MCH2 output (complementary of CH2)"
+	default n
+	depends on GD32H7_TIMER0_CH2
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER0_MCH2 as the complementary output of CH2, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER0_MCH2OUT in board.h.
+
+config GD32H7_TIMER0_MCH3
+	bool "TIMER0 MCH3 output (complementary of CH3)"
+	default n
+	depends on GD32H7_TIMER0_CH3
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER0_MCH3 as the complementary output of CH3, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER0_MCH3OUT in board.h.
+
+config GD32H7_TIMER0_DEADTIME
+	int "TIMER0 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER0_MCH0 || GD32H7_TIMER0_MCH1 || \
+	           GD32H7_TIMER0_MCH2 || GD32H7_TIMER0_MCH3
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER0_BREAK
+	bool "TIMER0 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER0_BRKIN0 in board.h.
+
+if GD32H7_TIMER0_BREAK
+
+config GD32H7_TIMER0_BREAK_HIGH
+	bool "TIMER0 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER0_BREAK_AUTO
+	bool "TIMER0 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER0_BREAK
 
 endif # GD32H7_TIMER0_PWM
 
@@ -2638,8 +3386,8 @@ config GD32H7_TIMER7_PWM
 		(gd32_pwminitialize(7)).  Hardware channel CHm is PWM channel
 		m + 1.
 
-		Only CH0..CH3 are driven; the multi mode channels (MCH0..MCH3,
-		the complementary outputs) stay disabled.
+		The multi mode channels MCH0..MCH3 can drive the complementary
+		outputs of CH0..CH3, with dead time and a break input.
 
 if GD32H7_TIMER7_PWM
 
@@ -2686,7 +3434,1076 @@ config GD32H7_TIMER7_CH3
 		Drive TIMER7_CH3 as PWM channel 4.  The board selects its
 		pin with GPIO_TIMER7_CH3OUT in board.h.
 
+config GD32H7_TIMER7_MCH0
+	bool "TIMER7 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER7_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER7_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER7_MCH0OUT in board.h.
+
+config GD32H7_TIMER7_MCH1
+	bool "TIMER7 MCH1 output (complementary of CH1)"
+	default n
+	depends on GD32H7_TIMER7_CH1
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER7_MCH1 as the complementary output of CH1, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER7_MCH1OUT in board.h.
+
+config GD32H7_TIMER7_MCH2
+	bool "TIMER7 MCH2 output (complementary of CH2)"
+	default n
+	depends on GD32H7_TIMER7_CH2
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER7_MCH2 as the complementary output of CH2, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER7_MCH2OUT in board.h.
+
+config GD32H7_TIMER7_MCH3
+	bool "TIMER7 MCH3 output (complementary of CH3)"
+	default n
+	depends on GD32H7_TIMER7_CH3
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER7_MCH3 as the complementary output of CH3, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER7_MCH3OUT in board.h.
+
+config GD32H7_TIMER7_DEADTIME
+	int "TIMER7 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER7_MCH0 || GD32H7_TIMER7_MCH1 || \
+	           GD32H7_TIMER7_MCH2 || GD32H7_TIMER7_MCH3
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER7_BREAK
+	bool "TIMER7 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER7_BRKIN0 in board.h.
+
+if GD32H7_TIMER7_BREAK
+
+config GD32H7_TIMER7_BREAK_HIGH
+	bool "TIMER7 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER7_BREAK_AUTO
+	bool "TIMER7 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER7_BREAK
+
 endif # GD32H7_TIMER7_PWM
+
+config GD32H7_TIMER14_PWM
+	bool "TIMER14 PWM"
+	default n
+	depends on GD32H7_TIMER14
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER14 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(14)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER14_PWM
+
+choice
+	prompt "TIMER14 PWM output mode"
+	default GD32H7_TIMER14_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER14_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER14_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER14 PWM output mode
+
+config GD32H7_TIMER14_CH0
+	bool "TIMER14 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER14_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER14_CH0OUT in board.h.
+
+config GD32H7_TIMER14_CH1
+	bool "TIMER14 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER14_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER14_CH1OUT in board.h.
+
+config GD32H7_TIMER14_MCH0
+	bool "TIMER14 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER14_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER14_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER14_MCH0OUT in board.h.
+
+config GD32H7_TIMER14_DEADTIME
+	int "TIMER14 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER14_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER14_BREAK
+	bool "TIMER14 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER14_BRKIN0 in board.h.
+
+if GD32H7_TIMER14_BREAK
+
+config GD32H7_TIMER14_BREAK_HIGH
+	bool "TIMER14 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER14_BREAK_AUTO
+	bool "TIMER14 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER14_BREAK
+
+endif # GD32H7_TIMER14_PWM
+
+config GD32H7_TIMER15_PWM
+	bool "TIMER15 PWM"
+	default n
+	depends on GD32H7_TIMER15
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER15 output channel CH0 enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(15)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER15_PWM
+
+choice
+	prompt "TIMER15 PWM output mode"
+	default GD32H7_TIMER15_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER15_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER15_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER15 PWM output mode
+
+config GD32H7_TIMER15_CH0
+	bool "TIMER15 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER15_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER15_CH0OUT in board.h.
+
+config GD32H7_TIMER15_MCH0
+	bool "TIMER15 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER15_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER15_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER15_MCH0OUT in board.h.
+
+config GD32H7_TIMER15_DEADTIME
+	int "TIMER15 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER15_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER15_BREAK
+	bool "TIMER15 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER15_BRKIN0 in board.h.
+
+if GD32H7_TIMER15_BREAK
+
+config GD32H7_TIMER15_BREAK_HIGH
+	bool "TIMER15 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER15_BREAK_AUTO
+	bool "TIMER15 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER15_BREAK
+
+endif # GD32H7_TIMER15_PWM
+
+config GD32H7_TIMER16_PWM
+	bool "TIMER16 PWM"
+	default n
+	depends on GD32H7_TIMER16
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER16 output channel CH0 enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(16)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER16_PWM
+
+choice
+	prompt "TIMER16 PWM output mode"
+	default GD32H7_TIMER16_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER16_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER16_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER16 PWM output mode
+
+config GD32H7_TIMER16_CH0
+	bool "TIMER16 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER16_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER16_CH0OUT in board.h.
+
+config GD32H7_TIMER16_MCH0
+	bool "TIMER16 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER16_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER16_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER16_MCH0OUT in board.h.
+
+config GD32H7_TIMER16_DEADTIME
+	int "TIMER16 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER16_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER16_BREAK
+	bool "TIMER16 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER16_BRKIN0 in board.h.
+
+if GD32H7_TIMER16_BREAK
+
+config GD32H7_TIMER16_BREAK_HIGH
+	bool "TIMER16 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER16_BREAK_AUTO
+	bool "TIMER16 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER16_BREAK
+
+endif # GD32H7_TIMER16_PWM
+
+config GD32H7_TIMER22_PWM
+	bool "TIMER22 PWM"
+	default n
+	depends on GD32H7_TIMER22
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER22 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(22)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER22_PWM
+
+choice
+	prompt "TIMER22 PWM output mode"
+	default GD32H7_TIMER22_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER22_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER22_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER22 PWM output mode
+
+config GD32H7_TIMER22_CH0
+	bool "TIMER22 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER22_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER22_CH0OUT in board.h.
+
+config GD32H7_TIMER22_CH1
+	bool "TIMER22 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER22_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER22_CH1OUT in board.h.
+
+config GD32H7_TIMER22_CH2
+	bool "TIMER22 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER22_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER22_CH2OUT in board.h.
+
+config GD32H7_TIMER22_CH3
+	bool "TIMER22 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER22_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER22_CH3OUT in board.h.
+
+endif # GD32H7_TIMER22_PWM
+
+config GD32H7_TIMER23_PWM
+	bool "TIMER23 PWM"
+	default n
+	depends on GD32H7_TIMER23
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER23 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(23)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER23_PWM
+
+choice
+	prompt "TIMER23 PWM output mode"
+	default GD32H7_TIMER23_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER23_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER23_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER23 PWM output mode
+
+config GD32H7_TIMER23_CH0
+	bool "TIMER23 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER23_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER23_CH0OUT in board.h.
+
+config GD32H7_TIMER23_CH1
+	bool "TIMER23 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER23_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER23_CH1OUT in board.h.
+
+config GD32H7_TIMER23_CH2
+	bool "TIMER23 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER23_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER23_CH2OUT in board.h.
+
+config GD32H7_TIMER23_CH3
+	bool "TIMER23 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER23_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER23_CH3OUT in board.h.
+
+endif # GD32H7_TIMER23_PWM
+
+config GD32H7_TIMER30_PWM
+	bool "TIMER30 PWM"
+	default n
+	depends on GD32H7_TIMER30
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER30 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(30)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER30_PWM
+
+choice
+	prompt "TIMER30 PWM output mode"
+	default GD32H7_TIMER30_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER30_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER30_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER30 PWM output mode
+
+config GD32H7_TIMER30_CH0
+	bool "TIMER30 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER30_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER30_CH0OUT in board.h.
+
+config GD32H7_TIMER30_CH1
+	bool "TIMER30 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER30_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER30_CH1OUT in board.h.
+
+config GD32H7_TIMER30_CH2
+	bool "TIMER30 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER30_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER30_CH2OUT in board.h.
+
+config GD32H7_TIMER30_CH3
+	bool "TIMER30 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER30_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER30_CH3OUT in board.h.
+
+endif # GD32H7_TIMER30_PWM
+
+config GD32H7_TIMER31_PWM
+	bool "TIMER31 PWM"
+	default n
+	depends on GD32H7_TIMER31
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER31 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(31)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+if GD32H7_TIMER31_PWM
+
+choice
+	prompt "TIMER31 PWM output mode"
+	default GD32H7_TIMER31_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER31_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER31_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER31 PWM output mode
+
+config GD32H7_TIMER31_CH0
+	bool "TIMER31 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER31_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER31_CH0OUT in board.h.
+
+config GD32H7_TIMER31_CH1
+	bool "TIMER31 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER31_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER31_CH1OUT in board.h.
+
+config GD32H7_TIMER31_CH2
+	bool "TIMER31 CH2 output (PWM channel 3)"
+	default n
+	---help---
+		Drive TIMER31_CH2 as PWM channel 3.  The board selects its
+		pin with GPIO_TIMER31_CH2OUT in board.h.
+
+config GD32H7_TIMER31_CH3
+	bool "TIMER31 CH3 output (PWM channel 4)"
+	default n
+	---help---
+		Drive TIMER31_CH3 as PWM channel 4.  The board selects its
+		pin with GPIO_TIMER31_CH3OUT in board.h.
+
+endif # GD32H7_TIMER31_PWM
+
+config GD32H7_TIMER40_PWM
+	bool "TIMER40 PWM"
+	default n
+	depends on GD32H7_TIMER40
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER40 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(40)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER40_PWM
+
+choice
+	prompt "TIMER40 PWM output mode"
+	default GD32H7_TIMER40_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER40_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER40_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER40 PWM output mode
+
+config GD32H7_TIMER40_CH0
+	bool "TIMER40 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER40_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER40_CH0OUT in board.h.
+
+config GD32H7_TIMER40_CH1
+	bool "TIMER40 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER40_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER40_CH1OUT in board.h.
+
+config GD32H7_TIMER40_MCH0
+	bool "TIMER40 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER40_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER40_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER40_MCH0OUT in board.h.
+
+config GD32H7_TIMER40_DEADTIME
+	int "TIMER40 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER40_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER40_BREAK
+	bool "TIMER40 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER40_BRKIN0 in board.h.
+
+if GD32H7_TIMER40_BREAK
+
+config GD32H7_TIMER40_BREAK_HIGH
+	bool "TIMER40 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER40_BREAK_AUTO
+	bool "TIMER40 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER40_BREAK
+
+endif # GD32H7_TIMER40_PWM
+
+config GD32H7_TIMER41_PWM
+	bool "TIMER41 PWM"
+	default n
+	depends on GD32H7_TIMER41
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER41 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(41)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER41_PWM
+
+choice
+	prompt "TIMER41 PWM output mode"
+	default GD32H7_TIMER41_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER41_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER41_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER41 PWM output mode
+
+config GD32H7_TIMER41_CH0
+	bool "TIMER41 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER41_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER41_CH0OUT in board.h.
+
+config GD32H7_TIMER41_CH1
+	bool "TIMER41 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER41_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER41_CH1OUT in board.h.
+
+config GD32H7_TIMER41_MCH0
+	bool "TIMER41 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER41_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER41_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER41_MCH0OUT in board.h.
+
+config GD32H7_TIMER41_DEADTIME
+	int "TIMER41 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER41_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER41_BREAK
+	bool "TIMER41 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER41_BRKIN0 in board.h.
+
+if GD32H7_TIMER41_BREAK
+
+config GD32H7_TIMER41_BREAK_HIGH
+	bool "TIMER41 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER41_BREAK_AUTO
+	bool "TIMER41 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER41_BREAK
+
+endif # GD32H7_TIMER41_PWM
+
+config GD32H7_TIMER42_PWM
+	bool "TIMER42 PWM"
+	default n
+	depends on GD32H7_TIMER42
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER42 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(42)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER42_PWM
+
+choice
+	prompt "TIMER42 PWM output mode"
+	default GD32H7_TIMER42_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER42_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER42_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER42 PWM output mode
+
+config GD32H7_TIMER42_CH0
+	bool "TIMER42 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER42_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER42_CH0OUT in board.h.
+
+config GD32H7_TIMER42_CH1
+	bool "TIMER42 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER42_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER42_CH1OUT in board.h.
+
+config GD32H7_TIMER42_MCH0
+	bool "TIMER42 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER42_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER42_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER42_MCH0OUT in board.h.
+
+config GD32H7_TIMER42_DEADTIME
+	int "TIMER42 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER42_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER42_BREAK
+	bool "TIMER42 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER42_BRKIN0 in board.h.
+
+if GD32H7_TIMER42_BREAK
+
+config GD32H7_TIMER42_BREAK_HIGH
+	bool "TIMER42 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER42_BREAK_AUTO
+	bool "TIMER42 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER42_BREAK
+
+endif # GD32H7_TIMER42_PWM
+
+config GD32H7_TIMER43_PWM
+	bool "TIMER43 PWM"
+	default n
+	depends on GD32H7_TIMER43
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER43 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(43)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER43_PWM
+
+choice
+	prompt "TIMER43 PWM output mode"
+	default GD32H7_TIMER43_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER43_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER43_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER43 PWM output mode
+
+config GD32H7_TIMER43_CH0
+	bool "TIMER43 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER43_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER43_CH0OUT in board.h.
+
+config GD32H7_TIMER43_CH1
+	bool "TIMER43 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER43_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER43_CH1OUT in board.h.
+
+config GD32H7_TIMER43_MCH0
+	bool "TIMER43 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER43_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER43_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER43_MCH0OUT in board.h.
+
+config GD32H7_TIMER43_DEADTIME
+	int "TIMER43 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER43_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER43_BREAK
+	bool "TIMER43 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER43_BRKIN0 in board.h.
+
+if GD32H7_TIMER43_BREAK
+
+config GD32H7_TIMER43_BREAK_HIGH
+	bool "TIMER43 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER43_BREAK_AUTO
+	bool "TIMER43 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER43_BREAK
+
+endif # GD32H7_TIMER43_PWM
+
+config GD32H7_TIMER44_PWM
+	bool "TIMER44 PWM"
+	default n
+	depends on GD32H7_TIMER44
+	select PWM
+	select GD32H7_PWM
+	---help---
+		Drive PWM on the TIMER44 output channels enabled below.  The
+		board registers the timer as a /dev/pwmN device
+		(gd32_pwminitialize(44)).  Hardware channel CHm is PWM channel
+		m + 1.
+
+		The multi mode channel MCH0 can drive the complementary output
+		of CH0, with dead time and a break input.
+
+if GD32H7_TIMER44_PWM
+
+choice
+	prompt "TIMER44 PWM output mode"
+	default GD32H7_TIMER44_PWM_MODE0
+	---help---
+		Both modes give the requested duty cycle.  In PWM mode 0 the
+		pulse starts the period, in PWM mode 1 it ends the period.
+
+config GD32H7_TIMER44_PWM_MODE0
+	bool "PWM mode 0 (pulse at the start of the period)"
+
+config GD32H7_TIMER44_PWM_MODE1
+	bool "PWM mode 1 (pulse at the end of the period)"
+
+endchoice # TIMER44 PWM output mode
+
+config GD32H7_TIMER44_CH0
+	bool "TIMER44 CH0 output (PWM channel 1)"
+	default n
+	---help---
+		Drive TIMER44_CH0 as PWM channel 1.  The board selects its
+		pin with GPIO_TIMER44_CH0OUT in board.h.
+
+config GD32H7_TIMER44_CH1
+	bool "TIMER44 CH1 output (PWM channel 2)"
+	default n
+	---help---
+		Drive TIMER44_CH1 as PWM channel 2.  The board selects its
+		pin with GPIO_TIMER44_CH1OUT in board.h.
+
+config GD32H7_TIMER44_MCH0
+	bool "TIMER44 MCH0 output (complementary of CH0)"
+	default n
+	depends on GD32H7_TIMER44_CH0
+	select GD32H7_PWM_COMPLEMENTARY
+	---help---
+		Drive TIMER44_MCH0 as the complementary output of CH0, with
+		the dead time below.  The board selects its pin with
+		GPIO_TIMER44_MCH0OUT in board.h.
+
+config GD32H7_TIMER44_DEADTIME
+	int "TIMER44 dead time (ns)"
+	default 0
+	range 0 65535
+	depends on GD32H7_TIMER44_MCH0
+	---help---
+		Time during which both outputs of a complementary pair are
+		inactive at each transition.  At most 1008 CK_TIMER cycles,
+		3360 ns with a 300 MHz CK_TIMER: a longer dead time makes the
+		open of the PWM device fail.
+
+config GD32H7_TIMER44_BREAK
+	bool "TIMER44 break input BRKIN0"
+	default n
+	select GD32H7_PWM_BREAK
+	---help---
+		Force the outputs of the timer to their inactive level while
+		the BRKIN0 input is active.  The board selects its pin with
+		GPIO_TIMER44_BRKIN0 in board.h.
+
+if GD32H7_TIMER44_BREAK
+
+config GD32H7_TIMER44_BREAK_HIGH
+	bool "TIMER44 BRKIN0 active high"
+	default n
+	---help---
+		The break input is active high.  Otherwise it is active low.
+
+config GD32H7_TIMER44_BREAK_AUTO
+	bool "TIMER44 outputs restart after a break"
+	default n
+	---help---
+		Turn the outputs on again at the first update event after the
+		break input becomes inactive.  Otherwise they stay off until
+		the next pwm_start().
+
+endif # GD32H7_TIMER44_BREAK
+
+endif # GD32H7_TIMER44_PWM
 
 config GD32H7_TIMER0_QE
 	bool "TIMER0 quadrature encoder"
@@ -2764,6 +4581,172 @@ config GD32H7_TIMER7_QE
 		The 16-bit counter is extended to 32 bits by the update
 		interrupt.
 
+config GD32H7_TIMER22_QE
+	bool "TIMER22 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER22 && SENSORS_QENCODER && !GD32H7_TIMER22_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER22_CH0 and TIMER22_CH1, on
+		both edges of both inputs.  The board selects the pins with
+		GPIO_TIMER22_QE_CH0IN and GPIO_TIMER22_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The counter is 32-bit.
+
+config GD32H7_TIMER23_QE
+	bool "TIMER23 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER23 && SENSORS_QENCODER && !GD32H7_TIMER23_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER23_CH0 and TIMER23_CH1, on
+		both edges of both inputs.  The board selects the pins with
+		GPIO_TIMER23_QE_CH0IN and GPIO_TIMER23_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The counter is 32-bit.
+
+config GD32H7_TIMER30_QE
+	bool "TIMER30 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER30 && SENSORS_QENCODER && !GD32H7_TIMER30_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER30_CH0 and TIMER30_CH1, on
+		both edges of both inputs.  The board selects the pins with
+		GPIO_TIMER30_QE_CH0IN and GPIO_TIMER30_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+config GD32H7_TIMER31_QE
+	bool "TIMER31 quadrature encoder"
+	default n
+	depends on GD32H7_TIMER31 && SENSORS_QENCODER && !GD32H7_TIMER31_PWM
+	select GD32H7_QENCODER
+	---help---
+		Count a quadrature encoder on TIMER31_CH0 and TIMER31_CH1, on
+		both edges of both inputs.  The board selects the pins with
+		GPIO_TIMER31_QE_CH0IN and GPIO_TIMER31_QE_CH1IN in board.h and
+		registers the timer with gd32_qeinitialize().
+		The 16-bit counter is extended to 32 bits by the update
+		interrupt.
+
+if GD32H7_TIMER5
+
+choice
+	prompt "TIMER5 driver"
+	default GD32H7_TIMER5_TIM
+
+config GD32H7_TIMER5_TIM
+	bool "Timer (/dev/timer)"
+	select TIMER
+	select GD32H7_TIM_LOWERHALF
+	---help---
+		Register TIMER5 as a timer device with
+		gd32_timer_initialize(devpath, 5).
+
+config GD32H7_TIMER5_ONESHOT
+	bool "Oneshot timer"
+	select ONESHOT
+	select ONESHOT_COUNT
+	select GD32H7_ONESHOT
+	---help---
+		Use TIMER5 as a oneshot timer, oneshot_initialize(5,
+		resolution).
+
+endchoice # TIMER5 driver
+
+endif # GD32H7_TIMER5
+
+if GD32H7_TIMER6
+
+choice
+	prompt "TIMER6 driver"
+	default GD32H7_TIMER6_TIM
+
+config GD32H7_TIMER6_TIM
+	bool "Timer (/dev/timer)"
+	select TIMER
+	select GD32H7_TIM_LOWERHALF
+	---help---
+		Register TIMER6 as a timer device with
+		gd32_timer_initialize(devpath, 6).
+
+config GD32H7_TIMER6_ONESHOT
+	bool "Oneshot timer"
+	select ONESHOT
+	select ONESHOT_COUNT
+	select GD32H7_ONESHOT
+	---help---
+		Use TIMER6 as a oneshot timer, oneshot_initialize(6,
+		resolution).
+
+endchoice # TIMER6 driver
+
+endif # GD32H7_TIMER6
+
+if GD32H7_TIMER50
+
+choice
+	prompt "TIMER50 driver"
+	default GD32H7_TIMER50_TIM
+
+config GD32H7_TIMER50_TIM
+	bool "Timer (/dev/timer)"
+	select TIMER
+	select GD32H7_TIM_LOWERHALF
+	---help---
+		Register TIMER50 as a timer device with
+		gd32_timer_initialize(devpath, 50).
+
+config GD32H7_TIMER50_ONESHOT
+	bool "Oneshot timer"
+	select ONESHOT
+	select ONESHOT_COUNT
+	select GD32H7_ONESHOT
+	---help---
+		Use TIMER50 as a oneshot timer, oneshot_initialize(50,
+		resolution).
+
+endchoice # TIMER50 driver
+
+endif # GD32H7_TIMER50
+
+if GD32H7_TIMER51
+
+choice
+	prompt "TIMER51 driver"
+	default GD32H7_TIMER51_TIM
+
+config GD32H7_TIMER51_TIM
+	bool "Timer (/dev/timer)"
+	select TIMER
+	select GD32H7_TIM_LOWERHALF
+	---help---
+		Register TIMER51 as a timer device with
+		gd32_timer_initialize(devpath, 51).
+
+config GD32H7_TIMER51_ONESHOT
+	bool "Oneshot timer"
+	select ONESHOT
+	select ONESHOT_COUNT
+	select GD32H7_ONESHOT
+	---help---
+		Use TIMER51 as a oneshot timer, oneshot_initialize(51,
+		resolution).
+
+endchoice # TIMER51 driver
+
+endif # GD32H7_TIMER51
+
+config GD32H7_TIM_LOWERHALF
+	bool
+	default n
+
+config GD32H7_ONESHOT
+	bool
+	default n
+
 config GD32H7_QENCODER
 	bool
 	default n
@@ -2779,6 +4762,55 @@ config GD32H7_QENCODER_FILTER
 		more stable samples of a longer clock before an edge is taken.
 
 endmenu # Timer Configuration
+
+menu "EDOUT Configuration"
+
+config GD32H7_EDOUT
+	bool "Encoder divided output (EDOUT)"
+	default n
+	---help---
+		The encoder divided output as a character device: it outputs a
+		position as the A, B and Z pulses of an incremental encoder,
+		with 16 to 65536 edges per turn.  The ioctl commands of
+		arch/chip/edout.h set it up and give the position once per
+		update period.  The board defines GPIO_EDOUT_A, GPIO_EDOUT_B
+		and optionally GPIO_EDOUT_Z, and registers the device with
+		gd32_edout_register(), for example as /dev/edout.
+
+config GD32H7_EDOUT_TIMTRIG
+	bool "Start the update periods with a basic timer"
+	default y
+	depends on GD32H7_EDOUT
+	depends on (!GD32H7_TIMER5 && !GD32H7_ADC_TIMTRIG_TIMER5 && \
+	            !GD32H7_DAC_TIMTRIG_TIMER5) || \
+	           (!GD32H7_TIMER6 && !GD32H7_ADC_TIMTRIG_TIMER6 && \
+	            !GD32H7_DAC_TIMTRIG_TIMER6)
+	select GD32H7_TRIGSEL
+	---help---
+		Program a basic timer to the update rate and route its TRGO0
+		output to EDOUT through TRIGSEL.  Without it the board routes a
+		trigger to TRIGSEL_OUTPUT_EDOUT_TRG with the rate given to
+		EDOUTIOC_CONFIGURE.  It needs TIMER5 or TIMER6 free: not the ADC
+		or DAC trigger timer and not a timer or oneshot device.
+
+choice
+	prompt "EDOUT update period timer"
+	default GD32H7_EDOUT_TIMTRIG_TIMER5
+	depends on GD32H7_EDOUT_TIMTRIG
+
+config GD32H7_EDOUT_TIMTRIG_TIMER5
+	bool "TIMER5"
+	depends on !GD32H7_ADC_TIMTRIG_TIMER5 && !GD32H7_DAC_TIMTRIG_TIMER5
+	depends on !GD32H7_TIMER5
+
+config GD32H7_EDOUT_TIMTRIG_TIMER6
+	bool "TIMER6"
+	depends on !GD32H7_ADC_TIMTRIG_TIMER6 && !GD32H7_DAC_TIMTRIG_TIMER6
+	depends on !GD32H7_TIMER6
+
+endchoice # EDOUT update period timer
+
+endmenu # EDOUT Configuration
 
 menu "Watchdog Configuration"
 	depends on GD32H7_FWDGT || GD32H7_WWDGT

@@ -420,6 +420,31 @@ it needs the common jumpers only::
 
 The HAU has no SHA-384 and SHA-512, so ``hmac`` reports a failure in them.
 
+drivers
+-------
+
+The ``nsh`` configuration with the octal flash on OSPI0 and the drivers of
+blocks that the board does not use otherwise:
+
+- ``/dev/otp`` (OTP, read only), ``/dev/ecnvm`` (the start of the extended
+  flash as an MTD device) and the reset cause for ``resetcause``.
+- ``/dev/timer5``, ``/dev/timer6`` and ``/dev/timer50`` (``timer``
+  example), and ``/dev/oneshot51`` (``oneshot`` example).
+- ``/dev/hwsem``, ``/dev/fac``, ``/dev/ctc`` and ``/dev/cpdm0`` to
+  ``/dev/cpdm3``. Only CPDM2, the clock phase delay module of OSPI0, runs:
+  the others belong to SDIO0, SDIO1 and OSPI1, which have no clock here, and
+  answer ``-ENODEV``.
+- The IPA and the RTDEC0 of OSPI0, for the code that uses them.
+- ``/dev/edim``, ``/dev/rdcm``, ``/dev/gpsi``, ``/dev/mdio``,
+  ``/dev/edout`` and the S/PDIF receiver as ``/dev/i2schar0``.
+
+The last group needs hardware that the board does not have, on pins of blocks
+that this configuration leaves off: the GPSI on PE3 (PIXCLK), PC6, PC7, PC8,
+PC9, PH14, PD3, PE5 and PE6 (D0 to D7), the MDIO slave on the management pins
+of ENET0 (PC1 and PA2, see ``netnsh``), the S/PDIF input on PG12 (ENET0 TXD1)
+and the encoder output on PH7 and PH8 (I2C2, see ``eeprom``). PH7 also drives
+LED2, so the configuration has no user LEDs.
+
 eeprom
 ------
 

@@ -736,4 +736,47 @@
 #define OTP_AXI_PROGRAM_DATA_DUMMY0_MASK \
           (0xff << OTP_AXI_PROGRAM_DATA_DUMMY0_SHIFT)
 
+/* OTP memory (AXI access at GD32H7_OTP_BASE): 208 16-bit words, word n at
+ * GD32H7_OTP_BASE + n * NVMC_OTP_STRIDE, read and programmed one 16-bit
+ * access at a time (GD32H77x_78x firmware library, AN310 2.2.5, user
+ * manual 7.3.16):
+ *
+ *   words  0..9    configuration, loaded into NVMC_OTP_USER_CTL0..5 (word
+ *                  2k is the low half of a register, 2k + 1 the high
+ *                  half, the OTP_AXI_PROGRAM_DATA_* fields above)
+ *   words 10..13   debug password (8 bytes), write only
+ *   words 14..21   AES key (16 bytes), write only
+ *   words 22..207  user data (372 bytes); words 22..37 hold the hash of
+ *                  the public key (32 bytes in the user manual)
+ *
+ * Each word of user data has 8 data bits (7..0) and their 8 lock bits
+ * (15..8): the lock of data bit n is bit n + 8.  A lock bit set to 1 never
+ * goes back, and a locked data bit cannot change (PGLKERRF).
+ */
+
+#define NVMC_OTP_STRIDE                 0x20
+#define NVMC_OTP_NWORDS                 208
+
+#define NVMC_OTP_CFG_CTL0_LO            0    /* NVMC_OTP_USER_CTL0[15:0] */
+#define NVMC_OTP_CFG_CTL0_HI            1    /* NVMC_OTP_USER_CTL0[31:16] */
+#define NVMC_OTP_CFG_CTL1_LO            2    /* NVMC_OTP_USER_CTL1[15:0] */
+#define NVMC_OTP_CFG_CTL2_LO            3    /* NVMC_OTP_USER_CTL2[15:0] */
+#define NVMC_OTP_CFG_CTL2_HI            4    /* NVMC_OTP_USER_CTL2[31:16] */
+#define NVMC_OTP_CFG_CTL3_LO            5    /* NVMC_OTP_USER_CTL3[15:0] */
+#define NVMC_OTP_CFG_CTL3_HI            6    /* NVMC_OTP_USER_CTL3[31:16] */
+#define NVMC_OTP_CFG_CTL4_LO            7    /* NVMC_OTP_USER_CTL4[15:0] */
+#define NVMC_OTP_CFG_CTL5_LO            8    /* NVMC_OTP_USER_CTL5[15:0] */
+#define NVMC_OTP_CFG_CTL5_HI            9    /* NVMC_OTP_USER_CTL5[31:16] */
+#define NVMC_OTP_DBGPSWD_WORD           10
+#define NVMC_OTP_DBGPSWD_NWORDS         4
+#define NVMC_OTP_AESKEY_WORD            14
+#define NVMC_OTP_AESKEY_NWORDS          8
+#define NVMC_OTP_USER_WORD              22
+#define NVMC_OTP_USER_NWORDS            186
+#define NVMC_OTP_HASH_WORD              22
+#define NVMC_OTP_HASH_NWORDS            16
+
+#define NVMC_OTP_USER_DATA_MASK         0x00ff  /* Data bits of a word */
+#define NVMC_OTP_USER_LOCK_MASK         0xff00  /* Their lock bits */
+
 #endif /* __ARCH_ARM_SRC_GD32H7_HARDWARE_GD32H77X_78X_NVMC_H */

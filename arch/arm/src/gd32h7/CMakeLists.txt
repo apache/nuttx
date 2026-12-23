@@ -35,7 +35,7 @@ if(CONFIG_ARM_MPU)
   list(APPEND SRCS gd32h7_mpuinit.c)
 endif()
 
-if(CONFIG_GD32H7_EXMC_SDRAM)
+if(CONFIG_GD32H7_EXMC_SDRAM OR CONFIG_GD32H7_EXMC_SDRAM1)
   list(APPEND SRCS gd32h7_exmc.c)
 endif()
 
@@ -70,12 +70,24 @@ if(CONFIG_GD32H7_RNG)
   list(APPEND SRCS gd32h7_rng.c)
 endif()
 
+if(CONFIG_GD32H7_CTC)
+  list(APPEND SRCS gd32h7_ctc.c)
+endif()
+
+if(CONFIG_GD32H7_HWSEM)
+  list(APPEND SRCS gd32h7_hwsem.c)
+endif()
+
 if(CONFIG_GD32H7_TMU)
   list(APPEND SRCS gd32h7_tmu.c)
 endif()
 
 if(CONFIG_GD32H7_FFT)
   list(APPEND SRCS gd32h7_fft.c)
+endif()
+
+if(CONFIG_GD32H7_FAC)
+  list(APPEND SRCS gd32h7_fac.c)
 endif()
 
 if(CONFIG_GD32H7_LPDTS)
@@ -86,8 +98,18 @@ if(CONFIG_GD32H7_CRC)
   list(APPEND SRCS gd32h7_crc.c)
 endif()
 
-if(CONFIG_GD32H7_PROGMEM)
+if(CONFIG_GD32H7_PROGMEM
+   OR CONFIG_GD32H7_ECNVM_MTD
+   OR CONFIG_GD32H7_OTP)
   list(APPEND SRCS gd32h7_progmem.c)
+endif()
+
+if(CONFIG_GD32H7_OTP)
+  list(APPEND SRCS gd32h7_otp.c)
+endif()
+
+if(CONFIG_GD32H7_EFUSE)
+  list(APPEND SRCS gd32h7_efuse.c)
 endif()
 
 if(CONFIG_GD32H7_PWM)
@@ -96,6 +118,18 @@ endif()
 
 if(CONFIG_GD32H7_QENCODER)
   list(APPEND SRCS gd32h7_qencoder.c)
+endif()
+
+if(CONFIG_GD32H7_TIM_LOWERHALF)
+  list(APPEND SRCS gd32h7_tim_lowerhalf.c)
+endif()
+
+if(CONFIG_GD32H7_ONESHOT)
+  list(APPEND SRCS gd32h7_oneshot_lowerhalf.c)
+endif()
+
+if(CONFIG_GD32H7_EDOUT)
+  list(APPEND SRCS gd32h7_edout.c)
 endif()
 
 if(CONFIG_GD32H7_DMA)
@@ -134,12 +168,32 @@ if(CONFIG_GD32H7_SAI)
   list(APPEND SRCS gd32h7_sai.c)
 endif()
 
+if(CONFIG_GD32H7_RSPDIF)
+  list(APPEND SRCS gd32h7_rspdif.c)
+endif()
+
 if(CONFIG_GD32H7_HPDF)
   list(APPEND SRCS gd32h7_hpdf.c)
 endif()
 
+if(CONFIG_GD32H7_EDIM)
+  list(APPEND SRCS gd32h7_edim.c)
+endif()
+
+if(CONFIG_GD32H7_RDCM)
+  list(APPEND SRCS gd32h7_rdcm.c)
+endif()
+
 if(CONFIG_GD32H7_OSPI)
   list(APPEND SRCS gd32h7_ospi.c)
+endif()
+
+if(CONFIG_GD32H7_RTDEC)
+  list(APPEND SRCS gd32h7_rtdec.c)
+endif()
+
+if(CONFIG_GD32H7_CPDM)
+  list(APPEND SRCS gd32h7_cpdm.c)
 endif()
 
 if(CONFIG_GD32H7_SDIO)
@@ -150,8 +204,16 @@ if(CONFIG_GD32H7_TLI)
   list(APPEND SRCS gd32h7_tli.c)
 endif()
 
+if(CONFIG_GD32H7_IPA)
+  list(APPEND SRCS gd32h7_ipa.c)
+endif()
+
 if(CONFIG_GD32H7_DCI)
   list(APPEND SRCS gd32h7_dci.c)
+endif()
+
+if(CONFIG_GD32H7_GPSI)
+  list(APPEND SRCS gd32h7_gpsi.c)
 endif()
 
 if(CONFIG_GD32H7_CAN)
@@ -160,6 +222,10 @@ endif()
 
 if(CONFIG_GD32H7_ENET)
   list(APPEND SRCS gd32h7_enet.c)
+endif()
+
+if(CONFIG_GD32H7_MDIO)
+  list(APPEND SRCS gd32h7_mdio.c)
 endif()
 
 if(CONFIG_RTC)

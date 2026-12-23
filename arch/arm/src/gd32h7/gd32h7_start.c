@@ -168,10 +168,10 @@ void __start(void)
   gd32h7_boardinitialize();
   showprogress('B');
 
-#ifdef CONFIG_GD32H7_EXMC_SDRAM
+#if defined(CONFIG_GD32H7_EXMC_SDRAM) || defined(CONFIG_GD32H7_EXMC_SDRAM1)
   /* The SDRAM must work before the MPU opens its region, or a speculative
-   * read could reach it.  On an error the region stays closed and the heap
-   * does without it.
+   * read could reach it.  On an error the region of that device stays
+   * closed and the heap does without it.
    */
 
   gd32h7_sdraminitialize();

@@ -60,6 +60,10 @@
 #define TRIGSEL_OUTPUT_ADC2_INSTRG     0x19  /* ADC2 inserted sequence */
 #define TRIGSEL_OUTPUT_DAC0_OUT0_EXTRG 0x1c  /* DAC0 OUT0 trigger */
 #define TRIGSEL_OUTPUT_DAC0_OUT1_EXTRG 0x20  /* DAC0 OUT1 trigger */
+#define TRIGSEL_OUTPUT_EDOUT_TRG       0x84  /* EDOUT update period */
+#define TRIGSEL_OUTPUT_RDCM_NCO        0xd4  /* RDCM NCO (H77x/78x) */
+#define TRIGSEL_OUTPUT_RDCM_TS         0xd5  /* RDCM timestamp capture */
+#define TRIGSEL_OUTPUT_RDCM_MAINCAL    0xd6  /* RDCM main chain */
 
 /* Trigger sources (inputs of TRIGSEL) **************************************/
 

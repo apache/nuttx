@@ -43,7 +43,7 @@
  *
  * Input Parameters:
  *   devpath - The full path to the driver to register, e.g. "/dev/qe0"
- *   timer   - The timer number: 0, 1, 2, 3, 4 or 7
+ *   timer   - The timer number: 0..4, 7, 22, 23, 30 or 31
  *
  * Returned Value:
  *   Zero on success; a negated errno value on failure.

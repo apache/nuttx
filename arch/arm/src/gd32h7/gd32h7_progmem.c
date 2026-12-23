@@ -35,14 +35,17 @@
 #include <nuttx/arch.h>
 #include <nuttx/cache.h>
 #include <nuttx/irq.h>
+#include <nuttx/mtd/mtd.h>
 #include <nuttx/mutex.h>
 #include <nuttx/progmem.h>
 
 #include "arm_internal.h"
 #include "hardware/gd32h7_fmc.h"
 #include "hardware/gd32h7_memorymap.h"
+#include "gd32h7_progmem.h"
 
-#ifdef CONFIG_GD32H7_PROGMEM
+#if defined(CONFIG_GD32H7_PROGMEM) || defined(CONFIG_GD32H7_ECNVM_MTD) || \
+    defined(CONFIG_GD32H7_OTP)
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -62,6 +65,10 @@
  * described below.  The ECNVM is erased in 4 KB pages and programmed 64
  * bits at a time, and an erased ECNVM reads 0xff.
  *
+ * With the progmem region in the CNVM, gd32h7_ecnvm_initialize() gives the
+ * start of the same data area as an MTD device (CONFIG_GD32H7_ECNVM_MTD).
+ * Both share the lock of the flash controller with the OTP (gd32h7_otp.c).
+ *
  * The data integrity enhancement (option bytes NVMC_OBREPCTL, on from the
  * factory) keeps a copy of the first (DIESZ + 1) sectors of the CNVM in the
  * extended flash (ECNVM), and a power-on reset writes the copy over the
@@ -73,6 +80,14 @@
  * other parts a sector inside the copied area is not erased.
  */
 
+/* Erase and program of the CNVM or of the ECNVM.  Without them the file only
+ * gives the lock of the flash controller to the OTP (gd32h7_otp.c).
+ */
+
+#if defined(CONFIG_GD32H7_PROGMEM) || defined(CONFIG_GD32H7_ECNVM_MTD)
+#  define NVMC_FLASH
+#endif
+
 #define CNVM_BASE           GD32H7_FLASH_BASE
 #define ECNVM_BASE          (CNVM_BASE + 0x00200000)
 #define SECTOR_SIZE         (64 * 1024)
@@ -81,32 +96,30 @@
 #define ERASED_CNVM         0x00
 #define ERASED_ECNVM        0xffffffff
 
+#define CNVM_PROG_SIZE      32
+#define ECNVM_PROG_SIZE     8
+
+#ifdef CONFIG_GD32H7_FLASH_CONFIG_W
+#  define ECNVM_DATA_SIZE   (3 * 1024 * 1024)
+#else
+#  define ECNVM_DATA_SIZE   (1024 * 1024)
+#endif
+
+#ifdef CONFIG_GD32H7_PROGMEM
 #define PROGMEM_SIZE        CONFIG_GD32H7_PROGMEM_SIZE
 
 #ifdef CONFIG_GD32H7_PROGMEM_ECNVM
 #  define PROGMEM_BASE      ECNVM_BASE
 #  define BLOCK_SIZE        ECNVM_PAGE_SIZE
-#  define PROG_SIZE         8
+#  define PROG_SIZE         ECNVM_PROG_SIZE
 #  define ERASED_STATE      0xff
-#  ifdef CONFIG_GD32H7_FLASH_CONFIG_W
-#    define PROGMEM_MAX     (3 * 1024 * 1024)
-#  else
-#    define PROGMEM_MAX     (1024 * 1024)
-#  endif
+#  define PROGMEM_MAX       ECNVM_DATA_SIZE
 #else
 #  define PROGMEM_BASE      (CNVM_BASE + GD32H7_CNVM_SIZE - PROGMEM_SIZE)
 #  define BLOCK_SIZE        SECTOR_SIZE
-#  define PROG_SIZE         32
+#  define PROG_SIZE         CNVM_PROG_SIZE
 #  define ERASED_STATE      ERASED_CNVM
 #  define PROGMEM_MAX       GD32H7_CNVM_SIZE
-#endif
-
-#ifdef CONFIG_GD32H7_PROGMEM_ECNVM
-#  define PROG_CTL          GD32H7_NVMC_ECNVM_CTL
-#  define PROG_STAT         GD32H7_NVMC_ECNVM_STAT
-#else
-#  define PROG_CTL          GD32H7_NVMC_CNVM_CTL
-#  define PROG_STAT         GD32H7_NVMC_CNVM_STAT
 #endif
 
 #define PROGMEM_NBLOCKS     (PROGMEM_SIZE / BLOCK_SIZE)
@@ -119,9 +132,22 @@
 #if PROGMEM_SIZE > PROGMEM_MAX
 #  error "CONFIG_GD32H7_PROGMEM_SIZE is larger than the flash area"
 #endif
+#endif /* CONFIG_GD32H7_PROGMEM */
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+#  define ECNVM_MTD_SIZE    CONFIG_GD32H7_ECNVM_MTD_SIZE
+
+#  if (ECNVM_MTD_SIZE % ECNVM_PAGE_SIZE) != 0 || ECNVM_MTD_SIZE == 0
+#    error "CONFIG_GD32H7_ECNVM_MTD_SIZE must be a multiple of 4 KB"
+#  endif
+
+#  if ECNVM_MTD_SIZE > ECNVM_DATA_SIZE
+#    error "CONFIG_GD32H7_ECNVM_MTD_SIZE is larger than the ECNVM data area"
+#  endif
+#endif
 
 #if defined(CONFIG_GD32H7_FLASH_CONFIG_W) && \
-    !defined(CONFIG_GD32H7_PROGMEM_ECNVM)
+    defined(CONFIG_GD32H7_PROGMEM_CNVM)
 #  define DIE_COPY_BANK0    0x08700000
 #  define DIE_COPY_BANK1    0x08500000
 #endif
@@ -140,10 +166,39 @@
 #define BUSY_RISE           0xff
 
 /****************************************************************************
+ * Private Function Prototypes
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+static int     ecnvm_erase(FAR struct mtd_dev_s *dev, off_t startblock,
+                           size_t nblocks);
+static ssize_t ecnvm_bread(FAR struct mtd_dev_s *dev, off_t startblock,
+                           size_t nblocks, FAR uint8_t *buffer);
+static ssize_t ecnvm_bwrite(FAR struct mtd_dev_s *dev, off_t startblock,
+                            size_t nblocks, FAR const uint8_t *buffer);
+static ssize_t ecnvm_read(FAR struct mtd_dev_s *dev, off_t offset,
+                          size_t nbytes, FAR uint8_t *buffer);
+static int     ecnvm_ioctl(FAR struct mtd_dev_s *dev, int cmd,
+                           unsigned long arg);
+#endif
+
+/****************************************************************************
  * Private Data
  ****************************************************************************/
 
 static mutex_t g_progmem_lock = NXMUTEX_INITIALIZER;
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+static struct mtd_dev_s g_ecnvm_mtd =
+{
+  .erase  = ecnvm_erase,
+  .bread  = ecnvm_bread,
+  .bwrite = ecnvm_bwrite,
+  .read   = ecnvm_read,
+  .ioctl  = ecnvm_ioctl,
+  .name   = "ecnvm",
+};
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -180,6 +235,7 @@ static int gd32_nvmc_idle(void)
   return OK;
 }
 
+#ifdef NVMC_FLASH
 /****************************************************************************
  * Name: gd32_nvmc_wait
  *
@@ -201,6 +257,7 @@ static int gd32_nvmc_wait(uint32_t stat)
 
   return gd32_nvmc_idle();
 }
+#endif
 
 /****************************************************************************
  * Name: gd32_nvmc_unlock / gd32_nvmc_lock
@@ -240,25 +297,27 @@ static void gd32_nvmc_lock(void)
   modifyreg32(GD32H7_NVMC_ECNVM_CTL, 0, NVMC_ECNVM_CTL_LK);
 }
 
+#ifdef NVMC_FLASH
 /****************************************************************************
  * Name: gd32_nvmc_flush
  *
  * Description:
- *   Drop what the CNVM read buffers and the D-cache hold of a range that
- *   was erased or programmed.
+ *   Drop what the CNVM read buffers (for a range of the CNVM) and the
+ *   D-cache hold of a range that was erased or programmed.
  *
  ****************************************************************************/
 
 static void gd32_nvmc_flush(uintptr_t addr, size_t size)
 {
-#ifndef CONFIG_GD32H7_PROGMEM_ECNVM
   uint32_t timeout = BUSY_RISE * 256;
 
-  modifyreg32(GD32H7_NVMC_PERFCTL, 0, NVMC_PERFCTL_EMPTY_CNVM_BUF);
-  while ((getreg32(GD32H7_NVMC_CS) & NVMC_CS_ECBBUSY) != 0 && --timeout)
+  if (addr < ECNVM_BASE)
     {
+      modifyreg32(GD32H7_NVMC_PERFCTL, 0, NVMC_PERFCTL_EMPTY_CNVM_BUF);
+      while ((getreg32(GD32H7_NVMC_CS) & NVMC_CS_ECBBUSY) != 0 && --timeout)
+        {
+        }
     }
-#endif
 
   up_invalidate_dcache(addr, addr + size);
 }
@@ -273,7 +332,7 @@ static void gd32_nvmc_flush(uintptr_t addr, size_t size)
  *
  ****************************************************************************/
 
-#ifndef CONFIG_GD32H7_PROGMEM_ECNVM
+#ifdef CONFIG_GD32H7_PROGMEM_CNVM
 static int gd32_die_copy(uintptr_t addr, uintptr_t *copy)
 {
   uint32_t rep = getreg32(GD32H7_NVMC_OBREPCTL_EFT);
@@ -353,20 +412,374 @@ static bool gd32_is_blank(uintptr_t addr, size_t size, uint32_t erased)
  * Name: gd32_in_image
  *
  * Description:
- *   Return true if the range overlaps the firmware image in the flash.
+ *   Return true if the range overlaps the firmware image in the flash: the
+ *   sectors from the one that holds the start of the image (a header in
+ *   front of the vectors included, as a bootloader puts there) to the end
+ *   of its initialized data.  The flash below the image is free: a
+ *   bootloader slot below the running image may be written.
  *
  ****************************************************************************/
 
 static bool gd32_in_image(uintptr_t addr, size_t size)
 {
-  uintptr_t end = (uintptr_t)_eronly + (_edata - _sdata);
+  uintptr_t start = (uintptr_t)_stext & ~(uintptr_t)(SECTOR_SIZE - 1);
+  uintptr_t end   = (uintptr_t)_eronly + (_edata - _sdata);
 
-  return addr < end && addr + size > CNVM_BASE;
+  return addr < end && addr + size > start;
 }
+
+/****************************************************************************
+ * Name: gd32_ecnvm_erasepage
+ *
+ * Description:
+ *   Erase a 4 KB page of the ECNVM and check that it reads erased.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_GD32H7_PROGMEM_ECNVM) || defined(CONFIG_GD32H7_ECNVM_MTD)
+static int gd32_ecnvm_erasepage(uintptr_t addr)
+{
+  int ret;
+
+  if (gd32_in_image(addr, ECNVM_PAGE_SIZE))
+    {
+      return -EFAULT;
+    }
+
+  ret = nxmutex_lock(&g_progmem_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = gd32_nvmc_unlock();
+  if (ret >= 0)
+    {
+      ret = gd32_erase(GD32H7_NVMC_ECNVM_CTL, GD32H7_NVMC_ECNVM_ADDR,
+                       GD32H7_NVMC_ECNVM_STAT, NVMC_ECNVM_CTL_PER, addr);
+    }
+
+  gd32_nvmc_lock();
+  gd32_nvmc_flush(addr, ECNVM_PAGE_SIZE);
+  nxmutex_unlock(&g_progmem_lock);
+
+  if (ret >= 0 && !gd32_is_blank(addr, ECNVM_PAGE_SIZE, ERASED_ECNVM))
+    {
+      ret = -EIO;
+    }
+
+  if (ret < 0)
+    {
+      ferr("ERROR: Erase of the page at %08lx failed: %d\n",
+           (unsigned long)addr, ret);
+    }
+
+  return ret;
+}
+#endif
+
+/****************************************************************************
+ * Name: gd32_program
+ *
+ * Description:
+ *   Program count bytes at addr, in the CNVM (progsize CNVM_PROG_SIZE) or in
+ *   the ECNVM (ECNVM_PROG_SIZE), and read them back.  addr and count are
+ *   multiples of progsize: a unit of the flash is programmed once, with its
+ *   ECC.
+ *
+ ****************************************************************************/
+
+static ssize_t gd32_program(uintptr_t addr, FAR const void *buf,
+                            size_t count, size_t progsize)
+{
+  FAR const uint8_t *src = buf;
+  volatile uint64_t *dest;
+  uint64_t data[CNVM_PROG_SIZE / sizeof(uint64_t)];
+  bool ecnvm = addr >= ECNVM_BASE;
+  uint32_t ctl = ecnvm ? GD32H7_NVMC_ECNVM_CTL : GD32H7_NVMC_CNVM_CTL;
+  uint32_t stat = ecnvm ? GD32H7_NVMC_ECNVM_STAT : GD32H7_NVMC_CNVM_STAT;
+  irqstate_t flags;
+  size_t done;
+  size_t i;
+  int ret;
+
+  if (gd32_in_image(addr, count))
+    {
+      return -EFAULT;
+    }
+
+  if ((addr % progsize) != 0 || (count % progsize) != 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = nxmutex_lock(&g_progmem_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = gd32_nvmc_unlock();
+
+  if (ecnvm)
+    {
+      /* Program the ECNVM one doubleword at a time */
+
+      modifyreg32(GD32H7_NVMC_PERFCTL, NVMC_PERFCTL_ECNVM_PG_SZ_MASK, 0);
+    }
+
+  for (done = 0; ret >= 0 && done < count; done += progsize)
+    {
+      memcpy(data, src + done, progsize);
+      dest = (volatile uint64_t *)(addr + done);
+
+      modifyreg32(ctl, 0, NVMC_CNVM_CTL_PG);
+      UP_MB();
+
+      /* The doublewords fill the program buffer of the flash */
+
+      flags = enter_critical_section();
+      for (i = 0; i < progsize / sizeof(uint64_t); i++)
+        {
+          dest[i] = data[i];
+          UP_DMB();
+        }
+
+      leave_critical_section(flags);
+
+      ret = gd32_nvmc_wait(stat);
+      modifyreg32(ctl, NVMC_CNVM_CTL_PG, 0);
+    }
+
+  gd32_nvmc_lock();
+  gd32_nvmc_flush(addr, count);
+  nxmutex_unlock(&g_progmem_lock);
+
+  if (ret >= 0 && memcmp((FAR const void *)addr, buf, count) != 0)
+    {
+      ret = -EIO;
+    }
+
+  if (ret < 0)
+    {
+      ferr("ERROR: Program of %zu bytes at %08lx failed: %d\n",
+           count, (unsigned long)addr, ret);
+      return ret;
+    }
+
+  return count;
+}
+#endif /* NVMC_FLASH */
+
+/****************************************************************************
+ * Name: ecnvm_erase / ecnvm_bread / ecnvm_bwrite / ecnvm_read
+ *
+ * Description:
+ *   MTD methods of the ECNVM: 8 byte blocks (the program unit) in 4 KB
+ *   erase blocks (the page), from the start of the ECNVM.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+static int ecnvm_erase(FAR struct mtd_dev_s *dev, off_t startblock,
+                       size_t nblocks)
+{
+  size_t i;
+  int ret;
+
+  if (startblock < 0 ||
+      startblock + nblocks > ECNVM_MTD_SIZE / ECNVM_PAGE_SIZE)
+    {
+      return -EINVAL;
+    }
+
+  for (i = 0; i < nblocks; i++)
+    {
+      ret = gd32_ecnvm_erasepage(ECNVM_BASE +
+                                 (startblock + i) * ECNVM_PAGE_SIZE);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  return nblocks;
+}
+
+static ssize_t ecnvm_bread(FAR struct mtd_dev_s *dev, off_t startblock,
+                           size_t nblocks, FAR uint8_t *buffer)
+{
+  ssize_t ret;
+
+  ret = ecnvm_read(dev, startblock * ECNVM_PROG_SIZE,
+                   nblocks * ECNVM_PROG_SIZE, buffer);
+  return ret < 0 ? ret : nblocks;
+}
+
+static ssize_t ecnvm_bwrite(FAR struct mtd_dev_s *dev, off_t startblock,
+                            size_t nblocks, FAR const uint8_t *buffer)
+{
+  size_t size = nblocks * ECNVM_PROG_SIZE;
+  ssize_t ret;
+
+  if (startblock < 0 ||
+      startblock * ECNVM_PROG_SIZE + size > ECNVM_MTD_SIZE)
+    {
+      return -EINVAL;
+    }
+
+  ret = gd32_program(ECNVM_BASE + startblock * ECNVM_PROG_SIZE, buffer,
+                     size, ECNVM_PROG_SIZE);
+  return ret < 0 ? ret : nblocks;
+}
+
+static ssize_t ecnvm_read(FAR struct mtd_dev_s *dev, off_t offset,
+                          size_t nbytes, FAR uint8_t *buffer)
+{
+  if (offset < 0 || offset + nbytes > ECNVM_MTD_SIZE)
+    {
+      return -EINVAL;
+    }
+
+  memcpy(buffer, (FAR const void *)(ECNVM_BASE + offset), nbytes);
+  return nbytes;
+}
+
+/****************************************************************************
+ * Name: ecnvm_ioctl
+ ****************************************************************************/
+
+static int ecnvm_ioctl(FAR struct mtd_dev_s *dev, int cmd,
+                       unsigned long arg)
+{
+  int ret;
+
+  switch (cmd)
+    {
+      case MTDIOC_GEOMETRY:
+        {
+          FAR struct mtd_geometry_s *geo =
+            (FAR struct mtd_geometry_s *)((uintptr_t)arg);
+
+          if (geo == NULL)
+            {
+              return -EINVAL;
+            }
+
+          memset(geo, 0, sizeof(*geo));
+          geo->blocksize    = ECNVM_PROG_SIZE;
+          geo->erasesize    = ECNVM_PAGE_SIZE;
+          geo->neraseblocks = ECNVM_MTD_SIZE / ECNVM_PAGE_SIZE;
+          return OK;
+        }
+
+      case BIOC_PARTINFO:
+        {
+          FAR struct partition_info_s *info =
+            (FAR struct partition_info_s *)((uintptr_t)arg);
+
+          if (info == NULL)
+            {
+              return -EINVAL;
+            }
+
+          memset(info, 0, sizeof(*info));
+          info->numsectors  = ECNVM_MTD_SIZE / ECNVM_PROG_SIZE;
+          info->sectorsize  = ECNVM_PROG_SIZE;
+          info->startsector = 0;
+          return OK;
+        }
+
+      case BIOC_XIPBASE:
+        {
+          FAR void **ppv = (FAR void **)((uintptr_t)arg);
+
+          if (ppv == NULL)
+            {
+              return -EINVAL;
+            }
+
+          *ppv = (FAR void *)ECNVM_BASE;
+          return OK;
+        }
+
+      case MTDIOC_BULKERASE:
+        ret = ecnvm_erase(dev, 0, ECNVM_MTD_SIZE / ECNVM_PAGE_SIZE);
+        return ret < 0 ? ret : OK;
+
+      case MTDIOC_ERASESTATE:
+        {
+          FAR uint8_t *result = (FAR uint8_t *)((uintptr_t)arg);
+
+          if (result == NULL)
+            {
+              return -EINVAL;
+            }
+
+          *result = 0xff;
+          return OK;
+        }
+
+      default:
+        return -ENOTTY;
+    }
+}
+#endif /* CONFIG_GD32H7_ECNVM_MTD */
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: gd32h7_nvmc_take
+ ****************************************************************************/
+
+int gd32h7_nvmc_take(bool program)
+{
+  int ret;
+
+  ret = nxmutex_lock(&g_progmem_lock);
+  if (ret < 0 || !program)
+    {
+      return ret;
+    }
+
+  ret = gd32_nvmc_unlock();
+  if (ret < 0)
+    {
+      gd32_nvmc_lock();
+      nxmutex_unlock(&g_progmem_lock);
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: gd32h7_nvmc_give
+ ****************************************************************************/
+
+void gd32h7_nvmc_give(bool program)
+{
+  if (program)
+    {
+      gd32_nvmc_lock();
+    }
+
+  nxmutex_unlock(&g_progmem_lock);
+}
+
+/****************************************************************************
+ * Name: gd32h7_ecnvm_initialize
+ ****************************************************************************/
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+FAR struct mtd_dev_s *gd32h7_ecnvm_initialize(void)
+{
+  return &g_ecnvm_mtd;
+}
+#endif
+
+#ifdef CONFIG_GD32H7_PROGMEM
 
 size_t up_progmem_pagesize(size_t page)
 {
@@ -434,7 +847,6 @@ ssize_t up_progmem_ispageerased(size_t page)
 #ifdef CONFIG_GD32H7_PROGMEM_ECNVM
 ssize_t up_progmem_eraseblock(size_t block)
 {
-  uintptr_t addr = PROGMEM_BASE + block * BLOCK_SIZE;
   int ret;
 
   if (block >= PROGMEM_NBLOCKS)
@@ -442,36 +854,8 @@ ssize_t up_progmem_eraseblock(size_t block)
       return -EFAULT;
     }
 
-  ret = nxmutex_lock(&g_progmem_lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  ret = gd32_nvmc_unlock();
-  if (ret >= 0)
-    {
-      ret = gd32_erase(GD32H7_NVMC_ECNVM_CTL, GD32H7_NVMC_ECNVM_ADDR,
-                       GD32H7_NVMC_ECNVM_STAT, NVMC_ECNVM_CTL_PER, addr);
-    }
-
-  gd32_nvmc_lock();
-  gd32_nvmc_flush(addr, BLOCK_SIZE);
-  nxmutex_unlock(&g_progmem_lock);
-
-  if (ret >= 0 && !gd32_is_blank(addr, BLOCK_SIZE, ERASED_ECNVM))
-    {
-      ret = -EIO;
-    }
-
-  if (ret < 0)
-    {
-      ferr("ERROR: Erase of the page at %08lx failed: %d\n",
-           (unsigned long)addr, ret);
-      return ret;
-    }
-
-  return BLOCK_SIZE;
+  ret = gd32_ecnvm_erasepage(PROGMEM_BASE + block * BLOCK_SIZE);
+  return ret < 0 ? ret : BLOCK_SIZE;
 }
 
 #else
@@ -541,81 +925,12 @@ ssize_t up_progmem_eraseblock(size_t block)
 
 ssize_t up_progmem_write(size_t addr, const void *buf, size_t count)
 {
-  const uint8_t *src = buf;
-  volatile uint64_t *dest;
-  uint64_t data[PROG_SIZE / sizeof(uint64_t)];
-  irqstate_t flags;
-  size_t done;
-  int ret;
-  int i;
-
-  if (addr < PROGMEM_BASE || addr + count > PROGMEM_BASE + PROGMEM_SIZE ||
-      gd32_in_image(addr, count))
+  if (addr < PROGMEM_BASE || addr + count > PROGMEM_BASE + PROGMEM_SIZE)
     {
       return -EFAULT;
     }
 
-  /* A word of the flash is programmed once, with its ECC */
-
-  if ((addr % PROG_SIZE) != 0 || (count % PROG_SIZE) != 0)
-    {
-      return -EINVAL;
-    }
-
-  ret = nxmutex_lock(&g_progmem_lock);
-  if (ret < 0)
-    {
-      return ret;
-    }
-
-  ret = gd32_nvmc_unlock();
-
-#ifdef CONFIG_GD32H7_PROGMEM_ECNVM
-  /* Program the ECNVM one doubleword at a time */
-
-  modifyreg32(GD32H7_NVMC_PERFCTL, NVMC_PERFCTL_ECNVM_PG_SZ_MASK, 0);
-#endif
-
-  for (done = 0; ret >= 0 && done < count; done += PROG_SIZE)
-    {
-      memcpy(data, src + done, PROG_SIZE);
-      dest = (volatile uint64_t *)(addr + done);
-
-      modifyreg32(PROG_CTL, 0, NVMC_CNVM_CTL_PG);
-      UP_MB();
-
-      /* The doublewords fill the program buffer of the flash */
-
-      flags = enter_critical_section();
-      for (i = 0; i < PROG_SIZE / sizeof(uint64_t); i++)
-        {
-          dest[i] = data[i];
-          UP_DMB();
-        }
-
-      leave_critical_section(flags);
-
-      ret = gd32_nvmc_wait(PROG_STAT);
-      modifyreg32(PROG_CTL, NVMC_CNVM_CTL_PG, 0);
-    }
-
-  gd32_nvmc_lock();
-  gd32_nvmc_flush(addr, count);
-  nxmutex_unlock(&g_progmem_lock);
-
-  if (ret >= 0 && memcmp((const void *)addr, buf, count) != 0)
-    {
-      ret = -EIO;
-    }
-
-  if (ret < 0)
-    {
-      ferr("ERROR: Program of %zu bytes at %08lx failed: %d\n",
-           count, (unsigned long)addr, ret);
-      return ret;
-    }
-
-  return count;
+  return gd32_program(addr, buf, count, PROG_SIZE);
 }
 
 uint8_t up_progmem_erasestate(void)
@@ -624,3 +939,4 @@ uint8_t up_progmem_erasestate(void)
 }
 
 #endif /* CONFIG_GD32H7_PROGMEM */
+#endif /* CONFIG_GD32H7_PROGMEM || ECNVM_MTD || OTP */

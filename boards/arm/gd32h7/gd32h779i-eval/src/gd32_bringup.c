@@ -49,7 +49,7 @@
 #  include <nuttx/video/fb.h>
 #endif
 
-#ifdef CONFIG_MTD_PROGMEM
+#if defined(CONFIG_MTD_PROGMEM) || defined(CONFIG_GD32H7_ECNVM_MTD)
 #  include <nuttx/mtd/mtd.h>
 #endif
 
@@ -104,6 +104,63 @@
 #  include "gd32h7_cmp.h"
 #endif
 
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+#  include "gd32h7_progmem.h"
+#endif
+
+#ifdef CONFIG_GD32H7_OTP
+#  include "gd32h7_otp.h"
+#endif
+
+#ifdef CONFIG_GD32H7_TIM_LOWERHALF
+#  include "gd32h7_tim_lowerhalf.h"
+#endif
+
+#ifdef CONFIG_GD32H7_ONESHOT
+#  include <nuttx/timers/oneshot.h>
+#endif
+
+#ifdef CONFIG_GD32H7_HWSEM
+#  include "gd32h7_hwsem.h"
+#endif
+
+#ifdef CONFIG_GD32H7_FAC
+#  include "gd32h7_fac.h"
+#endif
+
+#ifdef CONFIG_GD32H7_CTC
+#  include "gd32h7_ctc.h"
+#endif
+
+#ifdef CONFIG_GD32H7_CPDM
+#  include "gd32h7_cpdm.h"
+#endif
+
+#ifdef CONFIG_GD32H7_EDIM
+#  include "gd32h7_edim.h"
+#endif
+
+#ifdef CONFIG_GD32H7_EDOUT
+#  include "gd32h7_edout.h"
+#endif
+
+#ifdef CONFIG_GD32H7_RDCM
+#  include "gd32h7_rdcm.h"
+#endif
+
+#ifdef CONFIG_GD32H7_GPSI
+#  include "gd32h7_gpsi.h"
+#endif
+
+#ifdef CONFIG_GD32H7_MDIO
+#  include "gd32h7_mdio.h"
+#endif
+
+#if defined(CONFIG_GD32H7_RSPDIF) && defined(CONFIG_AUDIO_I2SCHAR)
+#  include <nuttx/audio/i2s.h>
+#  include "gd32h7_rspdif.h"
+#endif
+
 #include "gd32h779i-eval.h"
 
 /****************************************************************************
@@ -129,10 +186,16 @@ int gd32_bringup(void)
 #ifdef CONFIG_GD32H7_I2C2
   struct i2c_master_s *i2c;
 #endif
-#ifdef CONFIG_MTD_PROGMEM
+#if defined(CONFIG_MTD_PROGMEM) || defined(CONFIG_GD32H7_ECNVM_MTD)
   struct mtd_dev_s *mtd;
 #endif
   int ret = OK;
+
+#ifdef CONFIG_BOARDCTL_RESET_CAUSE
+  /* Reset flags of this boot, read by the "resetcause" NSH command */
+
+  gd32_reset_cause_latch();
+#endif
 
 #ifdef CONFIG_FS_PROCFS
   /* Mount the procfs file system */
@@ -241,6 +304,25 @@ int gd32_bringup(void)
       if (ret < 0)
         {
           syslog(LOG_ERR, "ERROR: Failed to register /dev/progmem: %d\n",
+                 ret);
+        }
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_ECNVM_MTD
+  /* The start of the extended flash (ECNVM) as /dev/ecnvm */
+
+  mtd = gd32h7_ecnvm_initialize();
+  if (mtd == NULL)
+    {
+      syslog(LOG_ERR, "ERROR: gd32h7_ecnvm_initialize() failed\n");
+    }
+  else
+    {
+      ret = register_mtddriver("/dev/ecnvm", mtd, 0755, NULL);
+      if (ret < 0)
+        {
+          syslog(LOG_ERR, "ERROR: Failed to register /dev/ecnvm: %d\n",
                  ret);
         }
     }
@@ -492,6 +574,177 @@ int gd32_bringup(void)
     {
       syslog(LOG_ERR, "ERROR: Failed to register CMP1: %d\n", ret);
     }
+#endif
+
+#ifdef CONFIG_GD32H7_OTP
+  /* OTP as an efuse device: /dev/otp.  Programming is off unless a
+   * CONFIG_GD32H7_OTP_WRITE_* option allows it.
+   */
+
+  ret = gd32h7_otp_initialize("/dev/otp");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: gd32h7_otp_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER5_TIM
+  /* Basic timers as timer devices: /dev/timer5, 6 and 50 */
+
+  ret = gd32_timer_initialize("/dev/timer5", 5);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register TIMER5: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER6_TIM
+  ret = gd32_timer_initialize("/dev/timer6", 6);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register TIMER6: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER50_TIM
+  ret = gd32_timer_initialize("/dev/timer50", 50);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register TIMER50: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_GD32H7_TIMER51_ONESHOT) && defined(CONFIG_ONESHOT)
+  /* TIMER51 as the oneshot timer /dev/oneshot51, 1 us resolution */
+
+  {
+    FAR struct oneshot_lowerhalf_s *os = oneshot_initialize(51, 1);
+
+    ret = os != NULL ? oneshot_register("/dev/oneshot51", os) : -ENODEV;
+    if (ret < 0)
+      {
+        syslog(LOG_ERR, "ERROR: Failed to register TIMER51: %d\n", ret);
+      }
+  }
+#endif
+
+#ifdef CONFIG_GD32H7_HWSEM
+  /* Hardware semaphores as /dev/hwsem */
+
+  ret = gd32h7_hwsem_register("/dev/hwsem");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the HWSEM: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_FAC
+  /* Filter arithmetic accelerator as /dev/fac */
+
+  ret = gd32_fac_register("/dev/fac");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the FAC: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CTC
+  /* IRC48M trim controller as /dev/ctc */
+
+  ret = gd32h7_ctc_register("/dev/ctc");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the CTC: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_CPDM
+  /* Clock phase delay modules: /dev/cpdm0 (SDIO0), 1 (SDIO1), 2 (OSPI0)
+   * and 3 (OSPI1)
+   */
+
+  {
+    static const char *const paths[] =
+    {
+      "/dev/cpdm0", "/dev/cpdm1", "/dev/cpdm2", "/dev/cpdm3"
+    };
+
+    int i;
+
+    for (i = 0; i < 4; i++)
+      {
+        ret = gd32h7_cpdm_register(i, paths[i]);
+        if (ret < 0)
+          {
+            syslog(LOG_ERR, "ERROR: Failed to register CPDM%d: %d\n", i,
+                   ret);
+          }
+      }
+  }
+#endif
+
+#ifdef CONFIG_GD32H7_EDIM
+  /* Encoder digital interface module as /dev/edim */
+
+  ret = gd32_edim_register("/dev/edim");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the EDIM: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_EDOUT
+  /* Encoder pulse output as /dev/edout */
+
+  ret = gd32_edout_register("/dev/edout");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the EDOUT: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_RDCM
+  /* Resolver to digital converter as /dev/rdcm */
+
+  ret = gd32_rdcm_register("/dev/rdcm");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the RDCM: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_GPSI
+  /* Parallel synchronous interface on the camera pins as /dev/gpsi */
+
+  ret = gd32_gpsi_register("/dev/gpsi");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the GPSI: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_MDIO
+  /* MDIO slave on the ENET0 management pins as /dev/mdio */
+
+  ret = gd32_mdio_register("/dev/mdio");
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: Failed to register the MDIO: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_GD32H7_RSPDIF) && defined(CONFIG_AUDIO_I2SCHAR)
+  /* S/PDIF receiver as the I2S character device /dev/i2schar0 */
+
+  {
+    FAR struct i2s_dev_s *i2s = gd32_rspdif_initialize();
+
+    ret = i2s != NULL ? i2schar_register(i2s, 0) : -ENODEV;
+    if (ret < 0)
+      {
+        syslog(LOG_ERR, "ERROR: Failed to register the RSPDIF: %d\n", ret);
+      }
+  }
 #endif
 
   UNUSED(ret);

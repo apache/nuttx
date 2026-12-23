@@ -54,6 +54,14 @@
 
 #define GD32H7_UID_BASE          0x1ff0f7e8  /* 96-bit unique ID */
 
+/* One time programmable memory of the GD32H77x/78x, 0x1fff0000-0x1fff19ff
+ * (hardware/gd32h77x_78x_nvmc.h).  The system memory below it
+ * (0x1fef0000-0x1ffeffff) holds the GigaDevice boot loader and has no
+ * program interface.
+ */
+
+#define GD32H7_OTP_BASE          0x1fff0000  /* OTP, H77x/78x */
+
 /* Bus bases */
 
 #define GD32H7_APB1_BASE         0x40000000
@@ -209,6 +217,7 @@
 #ifdef CONFIG_GD32H7_GD32H77X_78X
 #  define GD32H7_EDIM_BASE         0x4000c400
 #  define GD32H7_RDCM_BASE         0x40016400
+#  define GD32H7_SAI3_BASE         0x40016800
 #  define GD32H7_PKCAU_BASE        0x48000000
 #  define GD32H7_GPSI_BASE         0x48020200
 #  define GD32H7_FFT_BASE          0x48024000
