@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <inttypes.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <assert.h>
@@ -44,6 +45,22 @@
 #include "arm_internal.h"
 #include "sched/sched.h"
 #include "signal/signal.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* From user mode, the only reserved system call that is allowed is the
+ * return from a signal handler that the kernel dispatched.  Without full
+ * signal support the kernel dispatches no handler, so none is allowed.
+ */
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
+#  define USER_SIGRETURN(tcb, cmd) \
+     ((cmd) == SYS_signal_handler_return && (tcb)->xcp.sigreturn != 0)
+#else
+#  define USER_SIGRETURN(tcb, cmd) false
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -116,15 +133,24 @@ uint32_t *arm_syscall(uint32_t *regs)
 
   DEBUGASSERT(!up_interrupt_context());
 
+  /* The SYSCALL command is in R0 on entry.  Parameters follow in R1..R7 */
+
+  cmd = regs[REG_R0];
+
+#ifndef CONFIG_BUILD_FLAT
+  if ((regs[REG_CPSR] & PSR_MODE_MASK) == PSR_MODE_USR &&
+      cmd < CONFIG_SYS_RESERVED && !USER_SIGRETURN(tcb, cmd))
+    {
+      regs[REG_R0] = -ENOSYS;
+      return regs;
+    }
+#endif
+
   /* Current regs non-zero indicates that we are processing an interrupt;
    * current_regs is also used to manage interrupt level context switches.
    */
 
   up_set_interrupt_context(true);
-
-  /* The SYSCALL command is in R0 on entry.  Parameters follow in R1..R7 */
-
-  cmd = regs[REG_R0];
 
   /* if cmd == SYS_restore_context (*running_task)->xcp.regs is valid
    * should not be overwritten
