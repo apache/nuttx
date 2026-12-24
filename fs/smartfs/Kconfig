@@ -28,6 +28,7 @@ config FS_SMARTFS
 	bool "SMART file system"
 	default n
 	depends on !DISABLE_MOUNTPOINT
+	depends on FS_BLOCK_DRIVER
 	---help---
 		Enable NuttX SMART Flash file system (SMARTFS) support.
 

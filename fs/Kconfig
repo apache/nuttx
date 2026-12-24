@@ -42,14 +42,13 @@ config FS_UIO
 	bool
 
 config FS_BLOCK_DRIVER
-	bool "Block driver support without mount points" if DISABLE_MOUNTPOINT
+	bool "Block driver inode helpers"
 	default !DISABLE_MOUNTPOINT
 	---help---
 		Build the block driver inode helpers (register_blockdriver(),
-		open_blockdriver(), ...) and the FTL layer over MTD.  Always
-		enabled with mount points.  With DISABLE_MOUNTPOINT, enable this
-		to use block drivers (e.g. an FTL over MTD) for raw access
-		without mounting them.
+		open_blockdriver(), ...) and the FTL layer over MTD.  Disable
+		to drop these helpers when only MTD or non-block filesystems
+		are needed, even with mount points enabled.
 
 config BLOCK_PARTITION
 	bool "Block partition inode helpers"

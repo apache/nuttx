@@ -28,6 +28,7 @@ config FS_FAT
 	bool "FAT file system"
 	default n
 	depends on !DISABLE_MOUNTPOINT
+	depends on FS_BLOCK_DRIVER
 	---help---
 		Enable FAT filesystem support
 
