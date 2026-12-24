@@ -1000,3 +1000,37 @@ bool weak_function board_heap_forbid_hook(FAR struct mm_heap_s *heap,
 
   return false;
 }
+
+#ifdef CONFIG_ARCH_HAVE_FORK
+/****************************************************************************
+ * Name: mm_fork_prepare, mm_fork_parent, mm_fork_child
+ *
+ * Description:
+ *   fork() copies the heap.  The parent does not hold the spinlock during
+ *   the copy, because interrupts would be off.  The child makes its copy of
+ *   the lock free: another CPU can hold the lock at that time.
+ *
+ * Input Parameters:
+ *   heap - The heap
+ *   held - Not used
+ *
+ ****************************************************************************/
+
+int mm_fork_prepare(FAR struct mm_heap_s *heap)
+{
+  UNUSED(heap);
+  return 0;
+}
+
+void mm_fork_parent(FAR struct mm_heap_s *heap, int held)
+{
+  UNUSED(heap);
+  UNUSED(held);
+}
+
+void mm_fork_child(FAR struct mm_heap_s *heap, int held)
+{
+  UNUSED(held);
+  spin_lock_init(&heap->lock);
+}
+#endif /* CONFIG_ARCH_HAVE_FORK */

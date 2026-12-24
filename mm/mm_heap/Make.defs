@@ -37,6 +37,10 @@ ifeq ($(CONFIG_DEBUG_MM),y)
 CSRCS += mm_checkcorruption.c
 endif
 
+ifeq ($(CONFIG_ARCH_HAVE_FORK),y)
+CSRCS += mm_fork.c
+endif
+
 ifeq ($(CONFIG_BUILD_KERNEL),y)
 CSRCS += mm_sbrk.c
 endif

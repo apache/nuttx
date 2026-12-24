@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 #include <nuttx/arch.h>
+#include <nuttx/mm/mm.h>
 #include <nuttx/tls.h>
 
 #include <unistd.h>
@@ -273,6 +274,7 @@ pid_t fork(void)
   sigset_t oset;
 #endif
   pid_t pid;
+  int held;
 
 #ifdef CONFIG_PTHREAD_ATFORK
   pid = atfork_prepare();
@@ -305,12 +307,17 @@ pid_t fork(void)
       return ERROR;
     }
 
+  /* Hold the locks of the heap too, for the same reason */
+
+  held = mm_fork_prepare(USR_HEAP);
+
   pid = up_fork(false);
 
   if (pid == 0)
     {
-      /* The copy of the lock has a holder that is not in the child */
+      /* The copies of the locks have a holder that is not in the child */
 
+      mm_fork_child(USR_HEAP, held);
       nxrmutex_init(&info->ta_lock);
       fork_restore_signals(&oset);
 #ifdef CONFIG_PTHREAD_ATFORK
@@ -319,6 +326,7 @@ pid_t fork(void)
     }
   else
     {
+      mm_fork_parent(USR_HEAP, held);
       nxrmutex_unlock(&info->ta_lock);
       fork_restore_signals(&oset);
 #ifdef CONFIG_PTHREAD_ATFORK
