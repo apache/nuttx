@@ -29,6 +29,7 @@
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 #include <assert.h>
 #include <nuttx/debug.h>
@@ -243,7 +244,7 @@ static uint32_t  mpsoc_clk_register_get(enum mpsoc_clk clk_pll)
         _err("Invalid clk id%d\n", clk_pll);
     }
 
-    return 0;
+  return 0;
 }
 
 /****************************************************************************
@@ -269,19 +270,19 @@ static uintptr_t  mpsoc_clk_pll_get(uintptr_t  clk_ctrl)
 
   switch (src_sel)
     {
-    case  POST_SRC_VIDEO_REF_CLK:   /* Clock src is Video Ref Clk */
+      case POST_SRC_VIDEO_REF_CLK:   /* Clock src is Video Ref Clk */
         return  CLK_CCF_VIDEO_CLK;
 
-    case  POST_SRC_ALT_REF_CLK:     /* Clock src is Alt Ref Clk   */
+      case POST_SRC_ALT_REF_CLK:     /* Clock src is Alt Ref Clk   */
         return  CLK_CCF_ALT_REF_CLK;
 
-    case  POST_SRC_AUX_REF_CLK:     /*  Clock src is Aux Ref Clk  */
+      case POST_SRC_AUX_REF_CLK:     /* Clock src is Aux Ref Clk   */
         return  CLK_CCF_AUX_REF_CLK;
 
-    case  POST_SRC_GT_REF_CLK:      /* Clock src is GT Ref Clk    */
+      case POST_SRC_GT_REF_CLK:      /* Clock src is GT Ref Clk    */
         return  CLK_CCF_GT_CRX_REF_CLK;
 
-    default:                        /* Clock src is PS Ref Clk    */
+      default:                       /* Clock src is PS Ref Clk    */
         return  CLK_CCF_PSS_REF_CLK;
     }
 }
@@ -349,17 +350,17 @@ static enum mpsoc_clk mpsoc_cpu_clk_pll_get(uint32_t  clkctrl)
                        CLK_CTRL_SRCSEL_SHIFT;
 
   switch (src_sel)
-  {
-    case SRCSEL_CPU_DPLL: /* clock source is DPLL */
-      return  dpll;
+    {
+      case SRCSEL_CPU_DPLL: /* clock source is DPLL */
+        return  dpll;
 
-    case SRCSEL_CPU_VPLL: /* clock source is VPLL */
-      return  vpll;
+      case SRCSEL_CPU_VPLL: /* clock source is VPLL */
+        return  vpll;
 
-    case SRCSEL_CPU_APLL: /* clock source is APLL */
-    default:
-      return  apll;
-  }
+      case SRCSEL_CPU_APLL: /* clock source is APLL */
+      default:
+        return  apll;
+    }
 }
 
 /****************************************************************************
@@ -384,14 +385,14 @@ static enum mpsoc_clk mpsoc_ddr_clk_pll_get(uint32_t  clkctrl)
                        CLK_CTRL_SRCSEL_SHIFT;
 
   switch (src_sel)
-  {
-    case SRCSEL_DDR_VPLL: /* clock source is VPLL */
-      return  vpll;
+    {
+      case SRCSEL_DDR_VPLL: /* clock source is VPLL */
+        return  vpll;
 
-    case SRCSEL_DDR_DPLL: /* clock source is DPLL */
-    default:
-      return  dpll;
-  }
+      case SRCSEL_DDR_DPLL: /* clock source is DPLL */
+      default:
+        return  dpll;
+    }
 }
 
 /****************************************************************************
@@ -416,17 +417,17 @@ static enum mpsoc_clk mpsoc_peripheral_clk_pll_set(uint32_t  clkctrl)
                       CLK_CTRL_SRCSEL_SHIFT;
 
   switch (src_sel)
-  {
-    case  SRCSEL_PER_RPLL:
-      return rpll;
+    {
+      case SRCSEL_PER_RPLL:
+        return rpll;
 
-    case  SRCSEL_PER_DPLL_CLK_TO_LPD:
-      return dpll;
+      case SRCSEL_PER_DPLL_CLK_TO_LPD:
+        return dpll;
 
-    case  SRCSEL_PER_IOPLL:
-    default:
-      return iopll;
-  }
+      case SRCSEL_PER_IOPLL:
+      default:
+        return iopll;
+    }
 }
 
 /****************************************************************************
@@ -576,10 +577,10 @@ static uintptr_t mpsoc_peripheral_clk_two_divs_calc(uintptr_t rate,
 
           if (new_err < best_err)
             {
-                *div0     = id0;
-                *div1     = id1;
-                best_err  = new_err;
-                best_rate = new_rate;
+              *div0     = id0;
+              *div1     = id1;
+              best_err  = new_err;
+              best_rate = new_rate;
             }
         }
     }
@@ -727,26 +728,26 @@ static uint32_t mpsoc_ttc_clk_get(enum mpsoc_clk clk)
 uintptr_t mpsoc_clk_rate_get(enum mpsoc_clk clk)
 {
   switch (clk)
-  {
-    case iopll ... vpll:
-      return mpsoc_clk_pll_rate_get(clk);
+    {
+      case iopll ... vpll:
+        return mpsoc_clk_pll_rate_get(clk);
 
-    case acpu:
-      return mpsoc_cpu_clk_get();
+      case acpu:
+        return mpsoc_cpu_clk_get();
 
-    case ddr_ref:
-      return mpsoc_ddr_clk_get();
+      case ddr_ref:
+        return mpsoc_ddr_clk_get();
 
-    case gem0_ref ... gem3_ref:
-    case qspi_ref ... can1_ref:
-      return mpsoc_peripheral_clk_get(clk);
+      case gem0_ref ... gem3_ref:
+      case qspi_ref ... can1_ref:
+        return mpsoc_peripheral_clk_get(clk);
 
-    case ttc0_ref ... ttc3_ref:
-      return mpsoc_ttc_clk_get(clk);
+      case ttc0_ref ... ttc3_ref:
+        return mpsoc_ttc_clk_get(clk);
 
-    default:
-      return -ENXIO;
-  }
+      default:
+        return -ENXIO;
+    }
 }
 
 /****************************************************************************
