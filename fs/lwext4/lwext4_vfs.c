@@ -1508,6 +1508,12 @@ static int lwext4_unbind(FAR void *handle, FAR struct inode **driver,
       return ret;
     }
 
+  /* The library keeps the lock callbacks for the next mount.  Remove them,
+   * they are freed with fs.
+   */
+
+  ext4_mount_setup_locks(fs->mount_name, NULL);
+
   /* Unregister device */
 
   ext4_device_unregister(fs->mount_name);
