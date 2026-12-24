@@ -202,7 +202,7 @@ uint64_t *arm64_syscall(uint64_t *regs)
 
   cmd = regs[REG_X0];
 
-#ifdef CONFIG_BUILD_KERNEL
+#if defined(CONFIG_BUILD_KERNEL) || defined(CONFIG_BUILD_PROTECTED)
   if ((regs[REG_SPSR] & SPSR_MODE_MASK) == SPSR_MODE_EL0T &&
       !USER_SIGRETURN(tcb, cmd))
     {
