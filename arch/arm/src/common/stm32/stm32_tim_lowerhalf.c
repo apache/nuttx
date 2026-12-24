@@ -147,6 +147,8 @@ static int stm32_getstatus(struct timer_lowerhalf_s *lower,
                            struct timer_status_s *status);
 static int stm32_settimeout(struct timer_lowerhalf_s *lower,
                             uint32_t timeout);
+static int stm32_maxtimeout(struct timer_lowerhalf_s *lower,
+                            uint32_t *maxtimeout);
 static void stm32_setcallback(struct timer_lowerhalf_s *lower,
                               tccb_t callback, void *arg);
 
@@ -163,6 +165,7 @@ static const struct timer_ops_s g_timer_ops =
   .getstatus   = stm32_getstatus,
   .settimeout  = stm32_settimeout,
   .setcallback = stm32_setcallback,
+  .maxtimeout  = stm32_maxtimeout,
   .ioctl       = NULL,
 };
 
@@ -503,11 +506,6 @@ static int stm32_settimeout(struct timer_lowerhalf_s *lower,
   uint32_t clock;
   uint32_t period;
 
-  if (priv->started)
-    {
-      return -EPERM;
-    }
-
   tmrinfo("Set timeout=%" PRId32 "\n", timeout);
 
   maxtimeout = ((uint64_t)1 << priv->resolution) - 1;
@@ -529,6 +527,34 @@ static int stm32_settimeout(struct timer_lowerhalf_s *lower,
   STM32_TIM_SETCLOCK(priv->tim, clock);
   STM32_TIM_SETPERIOD(priv->tim, period);
 
+  return OK;
+}
+
+/****************************************************************************
+ * Name: stm32_maxtimeout
+ *
+ * Description:
+ *   Get the maximum supported timeout value
+ *
+ * Input Parameters:
+ *   lower      - A pointer to the publicly visible representation of the
+ *                "lower-half" driver state structure.
+ *   maxtimeout - The location to return the maximum timeout value in
+ *                microseconds.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int stm32_maxtimeout(struct timer_lowerhalf_s *lower,
+                            uint32_t *maxtimeout)
+{
+  struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
+
+  DEBUGASSERT(priv && maxtimeout);
+
+  *maxtimeout = ((uint64_t)1 << priv->resolution) - 1;
   return OK;
 }
 
