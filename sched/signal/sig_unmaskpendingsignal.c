@@ -82,10 +82,16 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
   do
     {
       /* Pending signals will be processed from lowest numbered signal
-       * to highest
+       * to highest, but SIGKILL first: the handler of another signal can
+       * run for ever.
        */
 
       signo = nxsig_lowest(&unmaskedset);
+      if (nxsig_ismember(&unmaskedset, SIGKILL) == 1)
+        {
+          signo = SIGKILL;
+        }
+
       if (signo != ERROR)
         {
           /* Remove the signal from the set of unmasked signals.  NOTE:
