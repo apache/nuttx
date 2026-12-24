@@ -402,6 +402,7 @@ SECTIONS
 #ifdef CONFIG_ESP32S3_FLASH_MODE_OCT
     *libkarch.a:*mspi_timing_tuning.*(.rodata .rodata.*)
     *libkarch.a:*mspi_timing_config.*(.rodata .rodata.*)
+    *libkarch.a:*spi_flash_oct_flash_init.*(.rodata .rodata.*)
 #endif
     *libkarch.a:esp32s3_psram_quad.*(.rodata .rodata.*)
     *libkarch.a:esp32s3_psram_octal.*(.rodata .rodata.*)
