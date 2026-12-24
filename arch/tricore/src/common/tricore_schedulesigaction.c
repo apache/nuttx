@@ -88,6 +88,17 @@ void up_schedule_sigaction(struct tcb_s *tcb)
 
       CPU_ZERO(&cpuset);
       CPU_SET(up_cpu_index(), &cpuset);
+
+      /* SIGKILL ends the signal handler that runs: the thread never goes
+       * back to the context that the handler interrupted, and
+       * tricore_irq_sched() must call this function again.
+       */
+
+      if ((tcb->flags & TCB_FLAG_SIGNAL_ACTION) != 0)
+        {
+          tcb->xcp.saved_regs = NULL;
+        }
+
       up_trigger_irq(TRICORE_SCHEDIRQ, cpuset);
       return;
     }

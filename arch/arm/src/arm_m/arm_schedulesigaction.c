@@ -89,7 +89,16 @@ void up_schedule_sigaction(struct tcb_s *tcb)
 
   if (tcb->xcp.saved_regs != NULL)
     {
-      return;
+      if ((tcb->flags & TCB_FLAG_SIGNAL_ACTION) == 0)
+        {
+          return;
+        }
+
+      /* SIGKILL ends the signal handler that runs: the thread never goes
+       * back to the context that the handler interrupted.
+       */
+
+      tcb->xcp.saved_regs = NULL;
     }
 
   /* First, handle some special cases when the signal is

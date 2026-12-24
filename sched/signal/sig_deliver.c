@@ -74,11 +74,13 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
   for (; ; )
     {
       /* Test if this task is already handling a signal (we don't permit
-       * nested signals on the same thread).
+       * nested signals on the same thread).  SIGKILL does not wait for the
+       * signal handler: the handler does not run again.
        */
 
       flags = enter_critical_section();
-      if ((stcb->flags & TCB_FLAG_SIGNAL_ACTION) != 0)
+      if ((stcb->flags & TCB_FLAG_SIGNAL_ACTION) != 0 &&
+          !nxsig_kill_queued(stcb))
         {
           /* Yes.. then we must wait for the signal handler to return */
 
@@ -106,7 +108,7 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
 
       /* Add the signal structure to the sigpostedq.  NOTE:  Since signals
        * are processed one at a time, there should never be more than one
-       * signal in the sigpostedq
+       * signal in the sigpostedq, or two if SIGKILL ends a signal handler
        */
 
       sq_addlast((FAR sq_entry_t *)sigq, &(stcb->sigpostedq));
