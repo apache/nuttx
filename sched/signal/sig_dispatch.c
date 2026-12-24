@@ -1088,22 +1088,12 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
 
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
       /* Run the signal handlers of the calling thread, now that the
-       * critical section is free.  A signal that an interrupt queues
-       * meanwhile is delivered in the same loop.
+       * critical section is free.
        */
 
-      while (deliver)
+      if (deliver)
         {
-          (stcb->sigdeliver)(stcb);
-
-          flags = enter_critical_section();
-          if (sq_empty(&stcb->sigpendactionq))
-            {
-              stcb->sigdeliver = NULL;
-              deliver = false;
-            }
-
-          leave_critical_section(flags);
+          nxsig_run_actions(stcb);
         }
 #endif
 

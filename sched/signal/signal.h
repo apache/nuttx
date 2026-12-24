@@ -242,6 +242,7 @@ void nxsig_wait_irq(FAR struct tcb_s *wtcb, uint8_t signo,
 
 FAR sigq_t        *nxsig_alloc_pendingsigaction(void);
 void               nxsig_deliver(FAR struct tcb_s *stcb);
+void               nxsig_run_actions(FAR struct tcb_s *rtcb);
 FAR sigactq_t     *nxsig_find_action(FAR struct task_group_s *group,
                                      int signo);
 void               nxsig_release_pendingsigaction(FAR sigq_t *sigq);

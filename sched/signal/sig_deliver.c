@@ -214,3 +214,37 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
   set_errno(saved_errno);
   stcb->errcode = saved_errcode;
 }
+
+/****************************************************************************
+ * Name: nxsig_run_actions
+ *
+ * Description:
+ *   Run the queued signal actions of the calling thread, also those that
+ *   other threads and interrupt handlers queue meanwhile.  Then let
+ *   nxsig_tcbdispatch() schedule the actions of the thread again.
+ *
+ * Input Parameters:
+ *   rtcb - The calling thread.  It set its sigdeliver function itself.
+ *
+ ****************************************************************************/
+
+void nxsig_run_actions(FAR struct tcb_s *rtcb)
+{
+  irqstate_t flags;
+  bool empty;
+
+  do
+    {
+      (rtcb->sigdeliver)(rtcb);
+
+      flags = enter_critical_section();
+      empty = sq_empty(&rtcb->sigpendactionq);
+      if (empty)
+        {
+          rtcb->sigdeliver = NULL;
+        }
+
+      leave_critical_section(flags);
+    }
+  while (!empty);
+}
