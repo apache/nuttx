@@ -145,9 +145,17 @@ int ipv4_setsockopt(FAR struct socket *psock, int option,
       case MCAST_JOIN_GROUP:          /* Join a multicast group (RFC 3678) */
       case MCAST_LEAVE_GROUP:         /* Leave a multicast group (RFC 3678) */
         {
-          FAR struct udp_conn_s *conn = psock->s_conn;
+          FAR struct udp_conn_s *conn;
           FAR struct net_driver_s *dev;
           struct in_addr grpaddr;
+
+          if (psock->s_type != SOCK_DGRAM)
+            {
+              ret = -ENOPROTOOPT;
+              break;
+            }
+
+          conn = psock->s_conn;
 
           /* REVISIT:  This is not a proper implementation of IP_MSGFILTER */
 
@@ -332,6 +340,12 @@ int ipv4_setsockopt(FAR struct socket *psock, int option,
           FAR struct udp_conn_s *conn;
           FAR struct net_driver_s *dev;
           struct ip_mreqn mreq;
+
+          if (psock->s_type != SOCK_DGRAM)
+            {
+              ret = -ENOPROTOOPT;
+              break;
+            }
 
           conn = psock->s_conn;
           if (value == NULL || value_len == 0)

@@ -61,9 +61,16 @@
 static int ipv6_setsockopt_mcast(FAR struct socket *psock, bool join,
                                  FAR const struct ipv6_mreq *mrec)
 {
-  FAR struct udp_conn_s *conn = psock->s_conn;
+  FAR struct udp_conn_s *conn;
   int ret;
   int i;
+
+  if (psock->s_type != SOCK_DGRAM)
+    {
+      return -ENOPROTOOPT;
+    }
+
+  conn = psock->s_conn;
 
   if (join)
     {
@@ -262,8 +269,16 @@ int ipv6_setsockopt(FAR struct socket *psock, int option,
 #ifdef NET_UDP_HAVE_STACK
         {
           FAR struct net_driver_s *dev;
-          FAR struct udp_conn_s *conn = psock->s_conn;
+          FAR struct udp_conn_s *conn;
           int ifindex;
+
+          if (psock->s_type != SOCK_DGRAM)
+            {
+              ret = -ENOPROTOOPT;
+              break;
+            }
+
+          conn = psock->s_conn;
 
           if (value_len < sizeof(int))
             {
