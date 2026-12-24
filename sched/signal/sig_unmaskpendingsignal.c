@@ -28,6 +28,8 @@
 
 #include <sched.h>
 
+#include <nuttx/arch.h>
+#include <nuttx/irq.h>
 #include <nuttx/signal.h>
 
 #include "sched/sched.h"
@@ -36,6 +38,44 @@
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: nxsig_own_delivery
+ *
+ * Description:
+ *   Let the calling thread run its signal actions itself: while sigdeliver
+ *   is set, nxsig_tcbdispatch() only queues them.
+ *
+ * Input Parameters:
+ *   rtcb - The calling thread.
+ *
+ * Returned Value:
+ *   true if the caller must call nxsig_run_actions().  false in a system
+ *   call, in a signal delivery and in an interrupt handler.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
+static bool nxsig_own_delivery(FAR struct tcb_s *rtcb)
+{
+  irqstate_t flags;
+  bool own;
+
+  flags = enter_critical_section();
+  own   = rtcb->sigdeliver == NULL && !up_interrupt_context() &&
+          (rtcb->flags & (TCB_FLAG_SYSCALL | TCB_FLAG_SIGNAL_ACTION)) == 0;
+  if (own)
+    {
+      rtcb->sigdeliver = nxsig_deliver;
+    }
+
+  leave_critical_section(flags);
+  return own;
+}
+#else
+#  define nxsig_own_delivery(rtcb) false
+#  define nxsig_run_actions(rtcb)
+#endif
 
 /****************************************************************************
  * Name: nxsig_dispatch_unmasked
@@ -54,15 +94,8 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
   FAR const void *source;
   siginfo_t info;
   bool group;
+  bool own;
   int signo;
-
-  /* Prohibit any context switches until we are done with this.
-   * We may still be performing signal operations from interrupt
-   * handlers, however, none of the pending signals that we
-   * are concerned with here should be effected.
-   */
-
-  sched_lock();
 
   /* Get the set of pending signals that were just unmasked.  The
    * following operation should be safe because the sigprocmask
@@ -73,7 +106,6 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
   nxsig_nandset(&unmaskedset, &unmaskedset, &rtcb->sigprocmask);
   if (sigisemptyset(&unmaskedset))
     {
-      sched_unlock();
       return false;
     }
 
@@ -94,6 +126,13 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
            */
 
           nxsig_delset(&unmaskedset, signo);
+
+          /* The kernel code below can wait for the heap lock.  No signal
+           * handler must run in the middle of it: queue the actions, and
+           * run them after it.
+           */
+
+          own = nxsig_own_delivery(rtcb);
 
           /* Remove the pending signal from the list of pending signals */
 
@@ -117,11 +156,15 @@ static bool nxsig_dispatch_unmasked(FAR struct tcb_s *rtcb)
 
               nxsig_tcbdispatch(rtcb, &info, group, source, false);
             }
+
+          if (own)
+            {
+              nxsig_run_actions(rtcb);
+            }
         }
     }
   while (!sigisemptyset(&unmaskedset));
 
-  sched_unlock();
   return true;
 }
 
