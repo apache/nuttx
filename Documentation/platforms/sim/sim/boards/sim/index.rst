@@ -872,6 +872,23 @@ fb
 A simple configuration used for some basic (non-graphic) debug of the
 framebuffer character drivers using ``apps/examples/fb``.
 
+igmpproxy
+---------
+
+This is an NSH configuration that runs the IGMP proxy, ``igmpproxy``, between
+two TAP devices: ``eth0`` is the upstream and ``eth1`` the downstream. The
+simulator needs the ``CAP_NET_ADMIN`` capability to create the TAP devices, or
+root.
+
+``eth0`` has the address 10.0.0.2 and comes up at start. Give ``eth1`` an
+address in the subnet of the receivers and start the proxy:
+
+.. code:: console
+
+   nsh> ifconfig eth1 10.0.1.2 netmask 255.255.255.0
+   nsh> ifup eth1
+   nsh> igmpproxy -u eth0 -d eth1 &
+
 ipforward
 ---------
 
