@@ -438,6 +438,8 @@ static void nxsem_restore_priority(FAR struct tcb_s *htcb)
     }
 }
 
+#if CONFIG_SEM_PREALLOCHOLDERS > 0
+
 /****************************************************************************
  * Name: nxsem_restoreholderprio
  ****************************************************************************/
@@ -462,8 +464,6 @@ static int nxsem_restoreholderprio(FAR struct semholder_s *pholder,
 
   return 0;
 }
-
-#if CONFIG_SEM_PREALLOCHOLDERS > 0
 
 /****************************************************************************
  * Name: nxsem_restoreholderprio_others
