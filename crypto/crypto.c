@@ -637,7 +637,6 @@ int crypto_unregister(uint32_t driverid, int alg)
 
 int crypto_kinvoke(FAR struct cryptkop *krp)
 {
-  extern int cryptodevallowsoft;
   uint32_t hid;
   int turn;
   int error;
@@ -668,10 +667,12 @@ int crypto_kinvoke(FAR struct cryptkop *krp)
               continue;
             }
 
-          if ((flags & CRYPTOCAP_F_SOFTWARE) && cryptodevallowsoft == 0)
+#ifndef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
+          if ((flags & CRYPTOCAP_F_SOFTWARE))
             {
               continue;
             }
+#endif
 
           if (krp->krp_flags & CRD_F_KEYID)
             {
@@ -759,22 +760,26 @@ int crypto_invoke(FAR struct cryptop *crp)
   hid = (crp->crp_sid >> 32) & 0xffffffff;
   if (hid >= crypto_drivers_num)
     {
+      nxmutex_unlock(&g_crypto_lock);
       goto migrate;
     }
 
   if (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_CLEANUP)
     {
+      nxmutex_unlock(&g_crypto_lock);
       crypto_freesession(crp->crp_sid);
       goto migrate;
     }
 
   if (crypto_drivers[hid].cc_process == NULL)
     {
+      nxmutex_unlock(&g_crypto_lock);
       goto migrate;
     }
 
   crypto_drivers[hid].cc_operations++;
   crypto_drivers[hid].cc_bytes += crp->crp_ilen;
+  nxmutex_unlock(&g_crypto_lock);
 
   error = crypto_drivers[hid].cc_process(crp);
   if (error)
@@ -792,7 +797,6 @@ int crypto_invoke(FAR struct cryptop *crp)
         }
     }
 
-  nxmutex_unlock(&g_crypto_lock);
   return 0;
 
 migrate:
@@ -810,30 +814,23 @@ migrate:
     }
 
   crp->crp_etype = -EAGAIN;
-  nxmutex_unlock(&g_crypto_lock);
   return 0;
 }
 
 int crypto_getfeat(FAR int *featp)
 {
-  extern int cryptodevallowsoft;
-  extern int userasymcrypto;
   int hid;
   int kalg;
   int feat = 0;
 
-  if (userasymcrypto == 0)
-    {
-      goto out;
-    }
-
   for (hid = 0; hid < crypto_drivers_num; hid++)
     {
-      if ((crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE) &&
-          cryptodevallowsoft == 0)
+#ifndef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
+      if (crypto_drivers[hid].cc_flags & CRYPTOCAP_F_SOFTWARE)
         {
           continue;
         }
+#endif
 
       if (crypto_drivers[hid].cc_kprocess == NULL)
         {
@@ -850,7 +847,6 @@ int crypto_getfeat(FAR int *featp)
         }
     }
 
-out:
   *featp = feat;
   return 0;
 }

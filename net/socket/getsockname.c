@@ -33,6 +33,7 @@
 #include <errno.h>
 #include <assert.h>
 
+#include <nuttx/debug.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/net/net.h>
 
@@ -86,6 +87,7 @@ int psock_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
 
   if (psock == NULL || psock->s_conn == NULL)
     {
+      nwarn("WARNING: Invalid socket or connection\n");
       return -EBADF;
     }
 
@@ -93,6 +95,7 @@ int psock_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
 
   if (addr == NULL || addrlen == NULL)
     {
+      nwarn("WARNING: Invalid addr or addrlen argument\n");
       return -EINVAL;
     }
 
@@ -101,6 +104,7 @@ int psock_getsockname(FAR struct socket *psock, FAR struct sockaddr *addr,
   DEBUGASSERT(psock->s_sockif != NULL);
   if (psock->s_sockif->si_getsockname == NULL)
     {
+      nwarn("WARNING: si_getsockname not supported\n");
       return -EOPNOTSUPP;
     }
 

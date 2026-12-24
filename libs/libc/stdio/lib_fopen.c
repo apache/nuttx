@@ -80,6 +80,14 @@ FAR FILE *fdopen(int fd, FAR const char *mode)
       return NULL;
     }
 
+  /* Verify that a valid file descriptor was provided */
+
+  if (fd < 0)
+    {
+      ret = -EBADF;
+      goto errout;
+    }
+
   /* Allocate FILE structure */
 
   if (fd >= 3)

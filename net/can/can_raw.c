@@ -65,6 +65,10 @@
 #include "socket/socket.h"
 #include <nuttx/mm/mempool.h>
 
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+#include "netforward/ieee1722acf.h"
+#endif
+
 #include "utils/utils.h"
 
 /****************************************************************************
@@ -349,7 +353,13 @@ static bool can_raw_match(FAR struct can_conn_s *conn,
   FAR struct can_raw_conn_s *raw = (FAR struct can_raw_conn_s *)conn;
   canid_t can_id;
 
-  memcpy(&can_id, NETLLBUF, sizeof(canid_t));
+  /* Use IOB_DATA instead of NETLLBUF because CAN frames have no L2
+   * header — the frame starts at io_offset, not io_offset - d_llhdrlen.
+   * This also allows cross-link-layer forwarding (e.g. ETH to CAN)
+   * to work without modifying d_llhdrlen on the source device.
+   */
+
+  memcpy(&can_id, IOB_DATA(dev->d_iob), sizeof(canid_t));
 
   if (can_recv_filter(raw, can_id) == 0)
     {
@@ -1521,6 +1531,42 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
       goto errout_with_wrb;
     }
 
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+  if (psock->s_proto == CAN_1722ACF)
+    {
+      FAR struct sockaddr_can *canaddr =
+          (FAR struct sockaddr_can *)msg->msg_name;
+      struct cangw_rule_s fwdrule;
+
+      conn_dev_unlock(&conn->sconn, dev);
+
+      if (canaddr == NULL || canaddr->can_family != AF_CAN)
+        {
+          nerr("ERROR: CAN 1722ACF setting is not right\n");
+          iob_free_chain(wb_iob);
+          return -EINVAL;
+        }
+
+      fwdrule.dest_dev = dev;
+      fwdrule.gwtype = CGW_TYPE_CAN_ETH1722;
+      fwdrule.gw.cegw.stream_index =
+          canaddr->can_addr.eth1722acf.stream_index;
+      fwdrule.gw.cegw.acf_msg_type =
+          canaddr->can_addr.eth1722acf.acf_msg_type;
+      fwdrule.gw.cegw.can_bus_id = canaddr->can_addr.eth1722acf.can_bus_id;
+
+      ret = ieee1722acf_send(&fwdrule, wb_iob);
+      iob_free_chain(wb_iob);
+      if (ret < 0)
+        {
+          nerr("ERROR: Failed to send can msg into acf stream: %d\n", ret);
+          return ret;
+        }
+
+      return msg->msg_iov->iov_len;
+    }
+#endif
+
   /* Check if the write queue is empty */
 
   empty = (iob_get_queue_entry_count(&conn->write_q) == 0);
@@ -2129,6 +2175,7 @@ static int can_raw_setup(FAR struct socket *psock)
       case 0:            /* INET subsystem for netlib_ifup */
       case CAN_RAW:      /* RAW sockets */
       case CAN_ISOTP:    /* ISO 15765-2 Transport Protocol */
+      case CAN_1722ACF:  /* IEEE 1722 AVTP CAN ACF */
         break;
 
       default:

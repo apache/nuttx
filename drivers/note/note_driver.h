@@ -37,6 +37,12 @@
 #include <nuttx/sched_note.h>
 #include <nuttx/streams.h>
 
+/* After <nuttx/note/note_driver.h>, which includes <syscall.h> with the
+ * system call numbers that the system call filter needs.
+ */
+
+#include <syscall.h>
+
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
@@ -46,6 +52,25 @@
 #define NOTE_BUFFER_SIZE 256
 static_assert(NOTE_BUFFER_SIZE >= sizeof(struct note_event_s),
               "Buffer size too small");
+
+#ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
+void note_driver_printf_ip(FAR struct note_driver_s *driver, uint8_t tag,
+                           uint8_t level, uintptr_t ip, uint32_t type,
+                           FAR const char *fmt, ...) printf_like(6, 7);
+
+void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
+                            uint8_t level, uintptr_t ip, uint32_t type,
+                            FAR const char *fmt,
+                            va_list *va) printf_like(6, 0);
+
+size_t note_driver_event_ip(FAR struct note_driver_s *driver, uint8_t tag,
+                            uint8_t level, uintptr_t ip, uint8_t event,
+                            FAR const void *buf, size_t len);
+#else
+#  define note_driver_printf_ip(d,t,l,i,p,f,a)
+#  define note_driver_vprintf_ip(d,t,l,i,p,f,a)
+#  define note_driver_event_ip(d,t,l,i,e,b,n)
+#endif
 
 /****************************************************************************
  * Public Types
@@ -122,25 +147,6 @@ void note_common(FAR struct tcb_s *tcb, FAR struct note_common_s *note,
 FAR char *note_get_taskname(pid_t pid, FAR char *buf, size_t len);
 
 /****************************************************************************
- * Name: notectl_register
- *
- * Description:
- *   Register a driver at /dev/notectl that can be used by an application to
- *   control the note filter.
- *
- * Input Parameters:
- *   None.
- *
- * Returned Value:
- *   Zero on succress. A negated errno value is returned on a failure.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_DRIVERS_NOTECTL
-int notectl_register(void);
-#endif
-
-/****************************************************************************
  * Name: noteram_register
  *
  * Description:
@@ -163,7 +169,7 @@ int noteram_register(void);
  * Name: notesnap_notify_register
  ****************************************************************************/
 
-#ifdef CONFIG_DRIVERS_NOTESNAP
+#ifdef CONFIG_DRIVERS_NOTESNAP_CRASH_DUMP
 void notesnap_notify_register(void);
 #endif
 
@@ -190,5 +196,11 @@ int noterpmsg_server_init(void);
 #ifdef CONFIG_DRIVERS_NOTERPMSG
 int noterpmsg_init(void);
 #endif
+
+/****************************************************************************
+ * Name: note_driver_initialize
+ ****************************************************************************/
+
+int note_driver_initialize(void);
 
 #endif /* __NUTTX_DRIVERS_NOTE_NOTE_DRIVER_H */

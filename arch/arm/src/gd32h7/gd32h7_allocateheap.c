@@ -63,6 +63,8 @@
  *   4. External SDRAM (CONFIG_GD32H7_SDRAM_HEAP).  Write-through cached.
  *      With CONFIG_GD32H7_TLI_FB_SDRAM it ends where the framebuffer
  *      starts.
+ *   5. External SDRAM of the EXMC device 1 (CONFIG_GD32H7_SDRAM1_HEAP).
+ *      Write-through cached.
  */
 
 #ifdef CONFIG_BUILD_PROTECTED
@@ -87,7 +89,14 @@
 #  define SDRAM_REGION  0
 #endif
 
-#define HEAP_NREGIONS   (1 + SRAM01_REGION + DTCM_REGION + SDRAM_REGION)
+#ifdef CONFIG_GD32H7_SDRAM1_HEAP
+#  define SDRAM1_REGION 1
+#else
+#  define SDRAM1_REGION 0
+#endif
+
+#define HEAP_NREGIONS   (1 + SRAM01_REGION + DTCM_REGION + SDRAM_REGION + \
+                         SDRAM1_REGION)
 
 #if CONFIG_MM_REGIONS < HEAP_NREGIONS
 #  error "CONFIG_MM_REGIONS too small for the selected heap regions"
@@ -296,6 +305,18 @@ void arm_addregion(void)
   else
     {
       _err("ERROR: The SDRAM does not work, left out of the heap\n");
+    }
+#endif
+
+#ifdef CONFIG_GD32H7_SDRAM1_HEAP
+  if (gd32h7_sdram1_ready())
+    {
+      up_heap_color((void *)GD32H7_SDRAM1_BASE, BOARD_SDRAM1_SIZE);
+      kumm_addregion((void *)GD32H7_SDRAM1_BASE, BOARD_SDRAM1_SIZE);
+    }
+  else
+    {
+      _err("ERROR: The SDRAM1 does not work, left out of the heap\n");
     }
 #endif
 }

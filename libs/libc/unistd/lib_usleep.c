@@ -108,7 +108,14 @@ int usleep(useconds_t usec)
       rqtp.tv_sec  = sec;
       rqtp.tv_nsec = (usec - (sec * USEC_PER_SEC)) * NSEC_PER_USEC;
 
+      /* clock_nanosleep() returns a positive errno value on failure */
+
       ret = clock_nanosleep(CLOCK_REALTIME, 0, &rqtp, NULL);
+      if (ret != 0)
+        {
+          set_errno(ret);
+          ret = ERROR;
+        }
     }
 
   return ret;

@@ -34,8 +34,5 @@ if(CONFIG_BUILD_PROTECTED)
   target_include_directories(arch_interface PRIVATE ${NUTTX_DIR}/sched)
 endif()
 
-# TODO: move this higher up ifeq ($(CONFIG_SCHED_INSTRUMENTATION_SYSCALL),y)
-# EXTRALINKCMDS += @$(TOPDIR)/syscall/syscall_wraps.ldcmd endif
-
 # include corresponding arch subdirectory
 add_subdirectory(${CONFIG_ARCH})

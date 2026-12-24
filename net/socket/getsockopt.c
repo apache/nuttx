@@ -196,13 +196,16 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
 
       case SO_ERROR:      /* Reports and clears error status. */
         {
-          if (*value_len != sizeof(int))
+          if (*value_len < sizeof(int))
             {
               return -EINVAL;
             }
 
+          conn_lock(conn);
           *(FAR int *)value = (int)conn->s_error;
           conn->s_error = 0;
+          conn_unlock(conn);
+          *value_len = sizeof(int);
         }
         break;
 
@@ -270,6 +273,7 @@ int psock_getsockopt(FAR struct socket *psock, int level, int option,
 
   if (value == NULL || value_len == NULL || *value_len == 0)
     {
+      nwarn("WARNING: Invalid value or value_len argument\n");
       return -EINVAL;
     }
 
@@ -277,6 +281,7 @@ int psock_getsockopt(FAR struct socket *psock, int level, int option,
 
   if (psock == NULL || psock->s_conn == NULL)
     {
+      nwarn("WARNING: Invalid socket or connection\n");
       return -EBADF;
     }
 

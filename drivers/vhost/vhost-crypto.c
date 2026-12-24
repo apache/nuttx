@@ -27,6 +27,7 @@
 #include <nuttx/debug.h>
 #include <errno.h>
 #include <string.h>
+#include <sys/param.h>
 
 #include <crypto/asn1.h>
 #include <crypto/cryptodev.h>
@@ -52,7 +53,9 @@
 
 #define VHOST_CRYPTO_AKCIPHER_LEN_MAX  4096
 
-/* Max descriptors per request: header, iv, src, aad, dst, mac, inhdr. */
+/* Max descriptors per request: header, key, iv, aad, src, dst, mac,
+ * inhdr.
+ */
 
 #define VHOST_CRYPTO_MAX_SEGS          8
 
@@ -150,6 +153,129 @@ static FAR void *vhost_crypto_next_buf(FAR struct vhost_crypto_req_s *req,
 }
 
 /****************************************************************************
+ * Name: vhost_crypto_next_seg
+ *
+ * Description:
+ *   Read the next request segment when the flf length declares one; a
+ *   zero length reads nothing and gives NULL.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_next_seg(FAR struct vhost_crypto_req_s *req,
+                                 uint32_t len, FAR void **buf)
+{
+  uint32_t seglen;
+
+  *buf = NULL;
+  if (len > 0)
+    {
+      *buf = vhost_crypto_next_buf(req, &seglen);
+      if (*buf == NULL || seglen < len)
+        {
+          return -EINVAL;
+        }
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_get_algs
+ *
+ * Description:
+ *   Map a virtio algorithm and key length to cryptodev algorithms.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_get_algs(uint32_t opcode, uint32_t algo,
+                                 uint32_t keylen, FAR int *txform,
+                                 FAR int *thash)
+{
+  *txform = 0;
+  *thash = 0;
+  switch (opcode >> 8)
+    {
+      case VIRTIO_CRYPTO_SERVICE_CIPHER:
+        *txform = virtio_crypto_get_cipher_alg(algo);
+
+        /* Handle AES-CBC key length variants */
+
+        if (*txform == CRYPTO_AES_CBC)
+          {
+            if (keylen == 24)
+              {
+                *txform = CRYPTO_AES_192_CBC;
+              }
+            else if (keylen == 32)
+              {
+                *txform = CRYPTO_AES_256_CBC;
+              }
+          }
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_HASH:
+        *thash = virtio_crypto_get_hash_alg(algo);
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_MAC:
+        *thash = virtio_crypto_get_mac_alg(algo);
+        if (*thash == CRYPTO_AES_128_CMAC)
+          {
+            *txform = CRYPTO_AES_CMAC;
+            if (keylen == 32)
+              {
+                *thash = CRYPTO_AES_256_CMAC;
+              }
+          }
+        break;
+
+      case VIRTIO_CRYPTO_SERVICE_AEAD:
+        *txform = virtio_crypto_get_aead_alg(algo);
+        if (*txform == CRYPTO_AES_GCM_16)
+          {
+            if (keylen == 16)
+              {
+                *thash = CRYPTO_AES_128_GMAC;
+              }
+            else if (keylen == 24)
+              {
+                *thash = CRYPTO_AES_192_GMAC;
+              }
+            else if (keylen == 32)
+              {
+                *thash = CRYPTO_AES_256_GMAC;
+              }
+          }
+        else if (*txform == CRYPTO_CHACHA20_POLY1305)
+          {
+            *thash = CRYPTO_CHACHA20_POLY1305_MAC;
+          }
+
+        if (*thash == 0)
+          {
+            return -EINVAL;
+          }
+
+        break;
+
+      default:
+        return -EINVAL;
+    }
+
+  if (*txform < 0)
+    {
+      return *txform;
+    }
+
+  if (*thash < 0)
+    {
+      return *thash;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: vhost_crypto_create_session_sym
  *
  * Description:
@@ -164,8 +290,9 @@ static int vhost_crypto_create_session_sym(
 {
   struct cryptoini cria;
   struct cryptoini crie;
-  int txform = 0;
-  int thash = 0;
+  int txform;
+  int thash;
+  int ret;
 
   memset(&crie, 0, sizeof(crie));
   memset(&cria, 0, sizeof(cria));
@@ -173,94 +300,29 @@ static int vhost_crypto_create_session_sym(
   switch (ctrl->header.opcode)
     {
       case VIRTIO_CRYPTO_CIPHER_CREATE_SESSION:
-        txform = virtio_crypto_get_cipher_alg(ctrl->header.algo);
-        if (txform < 0)
-          {
-            return txform;
-          }
-
-        /* Handle AES-CBC key length variants */
-
-        if (txform == CRYPTO_AES_CBC)
-          {
-            if (ctrl->op_flf.sym.op_flf.cipher.key_len == 24)
-              {
-                txform = CRYPTO_AES_192_CBC;
-              }
-            else if (ctrl->op_flf.sym.op_flf.cipher.key_len == 32)
-              {
-                txform = CRYPTO_AES_256_CBC;
-              }
-          }
-
         keylen = ctrl->op_flf.sym.op_flf.cipher.key_len;
         break;
 
       case VIRTIO_CRYPTO_HASH_CREATE_SESSION:
-        thash = virtio_crypto_get_hash_alg(ctrl->header.algo);
-        if (thash < 0)
-          {
-            return thash;
-          }
-
         break;
 
       case VIRTIO_CRYPTO_MAC_CREATE_SESSION:
         keylen = ctrl->op_flf.mac.auth_key_len;
-
-        thash = virtio_crypto_get_mac_alg(ctrl->header.algo);
-        if (thash < 0)
-          {
-            return thash;
-          }
-
-        if (thash == CRYPTO_AES_128_CMAC)
-          {
-            txform = CRYPTO_AES_CMAC;
-            if (keylen == 16)
-              {
-                thash = CRYPTO_AES_128_CMAC;
-              }
-            else if (keylen == 32)
-              {
-                thash = CRYPTO_AES_256_CMAC;
-              }
-          }
-
         break;
 
       case VIRTIO_CRYPTO_AEAD_CREATE_SESSION:
-        txform = virtio_crypto_get_aead_alg(ctrl->header.algo);
-        if (txform < 0)
-          {
-            return txform;
-          }
-
-        if (txform == CRYPTO_AES_GCM_16)
-          {
-            keylen = ctrl->op_flf.aead.key_len;
-            if (keylen == 16)
-              {
-                thash = CRYPTO_AES_128_GMAC;
-              }
-            else if (keylen == 24)
-              {
-                thash = CRYPTO_AES_192_GMAC;
-              }
-            else if (keylen == 32)
-              {
-                thash = CRYPTO_AES_256_GMAC;
-              }
-          }
-        else if (txform == CRYPTO_CHACHA20_POLY1305)
-          {
-            thash = CRYPTO_CHACHA20_POLY1305_MAC;
-          }
-
+        keylen = ctrl->op_flf.aead.key_len;
         break;
 
       default:
         return -ENOTSUP;
+    }
+
+  ret = vhost_crypto_get_algs(ctrl->header.opcode, ctrl->header.algo,
+                              keylen, &txform, &thash);
+  if (ret < 0)
+    {
+      return ret;
     }
 
   /* Build cryptoini chain */
@@ -550,12 +612,6 @@ static int vhost_crypto_process_cipher(
   uint32_t len;
   int ret;
 
-  crde->crd_alg = virtio_crypto_get_cipher_alg(data->header.algo);
-  if (crde->crd_alg < 0)
-    {
-      return crde->crd_alg;
-    }
-
   if (data->header.opcode == VIRTIO_CRYPTO_CIPHER_ENCRYPT)
     {
       crde->crd_flags |= CRD_F_ENCRYPT;
@@ -648,12 +704,6 @@ static int vhost_crypto_process_hash(
   FAR void *buf;
   uint32_t len;
   int ret;
-
-  crda->crd_alg = virtio_crypto_get_hash_alg(data->header.algo);
-  if (crda->crd_alg < 0)
-    {
-      return crda->crd_alg;
-    }
 
   crp->crp_sid = sess->tid;
   crp->crp_desc = crda;
@@ -824,19 +874,12 @@ static int vhost_crypto_process_aead_update_aad(
       crp->crp_iv = buf;
     }
 
-  /* Skip src data buffer (unused in UPDATE_AAD) */
-
-  if (vhost_crypto_next_buf(req, &len) == NULL)
-    {
-      return -EINVAL;
-    }
-
   /* Get AAD buffer */
 
-  buf = vhost_crypto_next_buf(req, &len);
-  if (buf == NULL)
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.aad_len, &buf);
+  if (ret < 0)
     {
-      return -EINVAL;
+      return ret;
     }
 
   crp->crp_aadlen = data->op_flf.aead.aad_len;
@@ -854,13 +897,6 @@ static int vhost_crypto_process_aead_update_aad(
       ret = crp->crp_etype;
     }
 
-  /* Skip mac buffer (unused in UPDATE_AAD) */
-
-  if (vhost_crypto_next_buf(req, &len) == NULL)
-    {
-      return -EINVAL;
-    }
-
   return ret;
 }
 
@@ -874,7 +910,6 @@ static int vhost_crypto_process_aead_update(
   FAR struct cryptop *crp = &sess->u.sym.crp;
   FAR void *buf;
   uint32_t datalen;
-  uint32_t len;
   int ret;
 
   datalen = data->op_flf.aead.src_data_len;
@@ -885,10 +920,10 @@ static int vhost_crypto_process_aead_update(
 
   /* Get input data */
 
-  buf = vhost_crypto_next_buf(req, &len);
-  if (buf == NULL)
+  ret = vhost_crypto_next_seg(req, datalen, &buf);
+  if (ret < 0)
     {
-      return -EINVAL;
+      return ret;
     }
 
   crp->crp_ilen = datalen;
@@ -899,10 +934,10 @@ static int vhost_crypto_process_aead_update(
 
   /* Get output buffer */
 
-  buf = vhost_crypto_next_buf(req, &len);
-  if (buf == NULL)
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.dst_data_len, &buf);
+  if (ret < 0)
     {
-      return -EINVAL;
+      return ret;
     }
 
   crp->crp_dst = buf;
@@ -920,48 +955,138 @@ static int vhost_crypto_process_aead_update(
 
 static int vhost_crypto_process_aead_final(
     FAR struct vhost_crypto_session_s *sess,
+    FAR struct virtio_crypto_op_data_req_s *data,
     FAR struct vhost_crypto_req_s *req)
 {
   FAR struct cryptodesc *crda = &sess->u.sym.crda;
   FAR struct cryptodesc *crde = &sess->u.sym.crde;
   FAR struct cryptop *crp = &sess->u.sym.crp;
+  FAR void *expect = NULL;
   FAR void *buf;
-  uint32_t len;
+  uint32_t taglen = data->op_flf.aead.tag_len;
+  uint32_t srclen = data->op_flf.aead.src_data_len;
+  uint32_t dstlen = data->op_flf.aead.dst_data_len;
+  uint32_t datalen;
+  uint8_t tag[AALG_MAX_RESULT_LEN];
+  bool verify;
   int ret;
 
-  crp->crp_ivlen = 0;
-  crp->crp_iv = NULL;
-  crp->crp_aadlen = 0;
-  crp->crp_aad = NULL;
-  crp->crp_ilen = 0;
-  crda->crd_len = 0;
-  crde->crd_len = 0;
   crda->crd_flags &= CRD_F_ENCRYPT;
-  crp->crp_buf = NULL;
-  crp->crp_olen = 0;
-  crp->crp_dst = NULL;
-
-  /* Skip src data buffer (unused in FINAL) */
-
-  if (vhost_crypto_next_buf(req, &len) == NULL)
+  if (taglen == 0 || taglen > sizeof(tag))
     {
       return -EINVAL;
     }
+
+  /* The longer stream carries the tag: dst when the device returns it,
+   * src when a decrypt sends the expected one
+   */
+
+  verify = srclen > dstlen;
+  datalen = MIN(srclen, dstlen);
+  if (MAX(srclen, dstlen) - datalen != taglen ||
+      (verify && (crda->crd_flags & CRD_F_ENCRYPT) != 0))
+    {
+      return -EINVAL;
+    }
+
+  /* Get IV buffer */
+
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.iv_len, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_ivlen = data->op_flf.aead.iv_len;
+  crp->crp_iv = buf;
+
+  /* Get input data */
+
+  ret = vhost_crypto_next_seg(req, datalen, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_ilen = datalen;
+  crda->crd_len = datalen;
+  crde->crd_len = datalen;
+  crp->crp_buf = buf;
+
+  /* Get expected tag */
+
+  if (verify)
+    {
+      ret = vhost_crypto_next_seg(req, taglen, &expect);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  /* Get AAD buffer */
+
+  ret = vhost_crypto_next_seg(req, data->op_flf.aead.aad_len, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_aadlen = data->op_flf.aead.aad_len;
+  crp->crp_aad = buf;
+
+  /* Get output buffer */
+
+  ret = vhost_crypto_next_seg(req, datalen, &buf);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  crp->crp_olen = datalen;
+  crp->crp_dst = buf;
 
   /* Get tag output buffer */
 
-  buf = vhost_crypto_next_buf(req, &len);
-  if (buf == NULL)
+  if (verify)
     {
-      return -EINVAL;
-    }
+      /* The backend writes only the tag length of the algorithm */
 
-  crp->crp_mac = buf;
+      memset(tag, 0, sizeof(tag));
+      crp->crp_mac = (caddr_t)tag;
+    }
+  else
+    {
+      ret = vhost_crypto_next_seg(req, taglen, &buf);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      crp->crp_mac = buf;
+    }
 
   ret = crypto_invoke(crp);
   if (ret == 0)
     {
       ret = crp->crp_etype;
+    }
+
+  if (verify)
+    {
+      /* A tag that does not match fails the op and drops its output */
+
+      if (ret == 0 && timingsafe_bcmp(tag, expect, taglen) != 0)
+        {
+          if (crp->crp_dst != NULL)
+            {
+              explicit_bzero(crp->crp_dst, crp->crp_olen);
+            }
+
+          ret = -EBADMSG;
+        }
+
+      crp->crp_mac = NULL;
     }
 
   return ret;
@@ -1012,7 +1137,7 @@ static int vhost_crypto_process_aead(
     }
   else
     {
-      return vhost_crypto_process_aead_final(sess, req);
+      return vhost_crypto_process_aead_final(sess, data, req);
     }
 }
 
@@ -1626,6 +1751,518 @@ static int vhost_crypto_process_akcipher(
 }
 
 /****************************************************************************
+ * Name: vhost_crypto_process_session
+ *
+ * Description:
+ *   Dispatch session request to the handler of its service.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_session(
+    FAR struct virtio_crypto_op_data_req_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  FAR struct vhost_crypto_session_s *sess;
+  int service;
+
+  sess = (FAR struct vhost_crypto_session_s *)
+         (uintptr_t)data->header.session_id;
+  if (sess == NULL)
+    {
+      return -EBADF;
+    }
+
+  service = (data->header.opcode >> 8) & 0xff;
+  switch (service)
+    {
+      case VIRTIO_CRYPTO_SERVICE_CIPHER:
+        return vhost_crypto_process_cipher(sess, data, req);
+
+      case VIRTIO_CRYPTO_SERVICE_HASH:
+        return vhost_crypto_process_hash(sess, data, req);
+
+      case VIRTIO_CRYPTO_SERVICE_MAC:
+        return vhost_crypto_process_mac(sess, data, req);
+
+      case VIRTIO_CRYPTO_SERVICE_AEAD:
+        return vhost_crypto_process_aead(sess, data, req);
+
+      case VIRTIO_CRYPTO_SERVICE_AKCIPHER:
+        return vhost_crypto_process_akcipher(sess, data, req);
+
+      default:
+        return -ENOTSUP;
+    }
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_process_hash_stateless
+ *
+ * Description:
+ *   Process stateless hash request.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_hash_stateless(
+    FAR struct virtio_crypto_op_data_req_stateless_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  struct cryptodesc crd;
+  struct cryptop crp;
+  FAR void *src = NULL;
+  FAR void *mac = NULL;
+  uint32_t ilen;
+  uint32_t maclen;
+  int txform;
+  int thash;
+  int ret;
+
+  ilen = data->op_flf.hash.src_data_len;
+  maclen = data->op_flf.hash.hash_result_len;
+  if (maclen == 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = vhost_crypto_get_algs(data->header.opcode, data->header.algo,
+                              0, &txform, &thash);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ilen, &src);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, maclen, &mac);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  bzero(&crd, sizeof(crd));
+  bzero(&crp, sizeof(crp));
+
+  crd.crd_alg = thash;
+  crd.crd_len = ilen;
+
+  crp.crp_desc = &crd;
+  crp.crp_flags = CRYPTO_F_STATELESS;
+  crp.crp_ilen = ilen;
+  crp.crp_buf = src;
+  crp.crp_olen = maclen;
+  crp.crp_mac = mac;
+
+  ret = crypto_invoke(&crp);
+  if (ret == 0)
+    {
+      ret = crp.crp_etype;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_process_mac_stateless
+ *
+ * Description:
+ *   Process stateless MAC request.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_mac_stateless(
+    FAR struct virtio_crypto_op_data_req_stateless_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  struct cryptodesc crda;
+  struct cryptodesc crde;
+  struct cryptop crp;
+  FAR void *key = NULL;
+  FAR void *src = NULL;
+  FAR void *mac = NULL;
+  uint32_t keylen;
+  uint32_t ilen;
+  uint32_t maclen;
+  int txform;
+  int thash;
+  int ret;
+
+  keylen = data->op_flf.mac.sess_para.auth_key_len;
+  ilen = data->op_flf.mac.src_data_len;
+  maclen = data->op_flf.mac.hash_result_len;
+  if (maclen == 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = vhost_crypto_get_algs(data->header.opcode, data->header.algo,
+                              keylen, &txform, &thash);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, keylen, &key);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ilen, &src);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, maclen, &mac);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  bzero(&crda, sizeof(crda));
+  bzero(&crde, sizeof(crde));
+  bzero(&crp, sizeof(crp));
+
+  if (txform != 0)
+    {
+      crda.crd_next = &crde;
+    }
+
+  crda.crd_alg = thash;
+  crda.crd_key = key;
+  crda.crd_klen = keylen * 8;
+  crda.crd_len = ilen;
+
+  if (txform != 0)
+    {
+      crde.crd_alg = txform;
+      crde.crd_key = key;
+      crde.crd_klen = keylen * 8;
+      crde.crd_len = ilen;
+      crde.CRD_INI.cri_op = COP_ENCRYPT;
+      crde.crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crp.crp_desc = &crda;
+  crp.crp_flags = CRYPTO_F_STATELESS;
+  crp.crp_iter = data->op_flf.mac.iterations;
+  crp.crp_ilen = ilen;
+  crp.crp_buf = src;
+  crp.crp_olen = maclen;
+  crp.crp_mac = mac;
+
+  ret = crypto_invoke(&crp);
+  if (ret == 0)
+    {
+      ret = crp.crp_etype;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_process_cipher_stateless
+ *
+ * Description:
+ *   Process stateless cipher encrypt/decrypt request.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_cipher_stateless(
+    FAR struct virtio_crypto_op_data_req_stateless_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  FAR struct cryptodesc *crde;
+  struct cryptodesc crd;
+  struct cryptop crp;
+  FAR void *key = NULL;
+  FAR void *iv = NULL;
+  FAR void *src = NULL;
+  FAR void *dst = NULL;
+  uint32_t keylen;
+  uint32_t ivlen;
+  uint32_t ilen;
+  uint32_t dstlen;
+  int op;
+  int txform;
+  int thash;
+  int ret;
+
+  if (data->op_flf.sym.op_type != VIRTIO_CRYPTO_SYM_OP_CIPHER)
+    {
+      return -EINVAL;
+    }
+
+  crde = &crd;
+  keylen = data->op_flf.sym.op_type_flf.cipher.sess_para.key_len;
+  ivlen = data->op_flf.sym.op_type_flf.cipher.iv_len;
+  ilen = data->op_flf.sym.op_type_flf.cipher.src_data_len;
+  dstlen = data->op_flf.sym.op_type_flf.cipher.dst_data_len;
+  op = data->header.opcode == VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS ?
+       COP_ENCRYPT : COP_DECRYPT;
+
+  if (dstlen < ilen)
+    {
+      return -EINVAL;
+    }
+
+  ret = vhost_crypto_get_algs(data->header.opcode, data->header.algo,
+                              keylen, &txform, &thash);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, keylen, &key);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ivlen, &iv);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ilen, &src);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, dstlen, &dst);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  bzero(&crd, sizeof(crd));
+  bzero(&crp, sizeof(crp));
+
+  crde->crd_alg = txform;
+  crde->crd_key = key;
+  crde->crd_klen = keylen * 8;
+  crde->crd_len = ilen;
+  crde->CRD_INI.cri_op = op;
+  if (op == COP_ENCRYPT)
+    {
+      crde->crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crp.crp_desc = crde;
+  crp.crp_flags = CRYPTO_F_STATELESS;
+  crp.crp_ivlen = ivlen;
+  if (ivlen > 0)
+    {
+      crp.crp_iv = iv;
+    }
+
+  crp.crp_ilen = ilen;
+  crp.crp_buf = src;
+  crp.crp_olen = dstlen;
+  crp.crp_dst = dst;
+
+  ret = crypto_invoke(&crp);
+  if (ret == 0)
+    {
+      ret = crp.crp_etype;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_process_aead_stateless
+ *
+ * Description:
+ *   Process stateless AEAD request.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_aead_stateless(
+    FAR struct virtio_crypto_op_data_req_stateless_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  struct cryptodesc crda;
+  struct cryptodesc crde;
+  struct cryptop crp;
+  FAR void *key = NULL;
+  FAR void *iv = NULL;
+  FAR void *aad = NULL;
+  FAR void *src = NULL;
+  FAR void *dst = NULL;
+  FAR void *mac = NULL;
+  uint32_t keylen;
+  uint32_t ivlen;
+  uint32_t aadlen;
+  uint32_t ilen;
+  uint32_t maclen;
+  uint32_t dstlen;
+  int op;
+  int txform;
+  int thash;
+  int ret;
+
+  keylen = data->op_flf.aead.sess_para.key_len;
+  ivlen = data->op_flf.aead.iv_len;
+  aadlen = data->op_flf.aead.aad_len;
+  ilen = data->op_flf.aead.src_data_len;
+  maclen = data->op_flf.aead.tag_len;
+  op = data->header.opcode == VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS ?
+       COP_ENCRYPT : COP_DECRYPT;
+
+  if (data->op_flf.aead.dst_data_len < maclen)
+    {
+      return -EINVAL;
+    }
+
+  dstlen = data->op_flf.aead.dst_data_len - maclen;
+
+  if (dstlen < ilen)
+    {
+      return -EINVAL;
+    }
+
+  ret = vhost_crypto_get_algs(data->header.opcode, data->header.algo,
+                              keylen, &txform, &thash);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, keylen, &key);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ivlen, &iv);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, aadlen, &aad);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, ilen, &src);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, dstlen, &dst);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = vhost_crypto_next_seg(req, maclen, &mac);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  bzero(&crda, sizeof(crda));
+  bzero(&crde, sizeof(crde));
+  bzero(&crp, sizeof(crp));
+
+  crda.crd_next = &crde;
+
+  crda.crd_alg = thash;
+  crda.crd_key = key;
+  crda.crd_klen = keylen * 8;
+  crda.crd_len = ilen;
+
+  crde.crd_alg = txform;
+  crde.crd_key = key;
+  crde.crd_klen = keylen * 8;
+  crde.crd_len = ilen;
+  crde.CRD_INI.cri_op = op;
+  if (op == COP_ENCRYPT)
+    {
+      crde.crd_flags |= CRD_F_ENCRYPT;
+    }
+
+  crp.crp_desc = &crda;
+  crp.crp_flags = CRYPTO_F_STATELESS;
+  crp.crp_ivlen = ivlen;
+  if (ivlen > 0)
+    {
+      crp.crp_iv = iv;
+    }
+
+  crp.crp_aadlen = aadlen;
+  if (aadlen > 0)
+    {
+      crp.crp_aad = aad;
+    }
+
+  crp.crp_ilen = ilen;
+  crp.crp_buf = src;
+
+  if (dstlen > 0)
+    {
+      crp.crp_dst = dst;
+    }
+
+  if (maclen > 0)
+    {
+      crp.crp_olen = maclen;
+      crp.crp_mac = mac;
+    }
+
+  ret = crypto_invoke(&crp);
+  if (ret == 0)
+    {
+      ret = crp.crp_etype;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: vhost_crypto_process_stateless
+ *
+ * Description:
+ *   Dispatch stateless request to the handler of its service.
+ *
+ ****************************************************************************/
+
+static int vhost_crypto_process_stateless(
+    FAR struct virtio_crypto_op_data_req_stateless_s *data,
+    FAR struct vhost_crypto_req_s *req)
+{
+  switch (data->header.opcode)
+    {
+      case VIRTIO_CRYPTO_HASH_STATELESS:
+        return vhost_crypto_process_hash_stateless(data, req);
+
+      case VIRTIO_CRYPTO_MAC_STATELESS:
+        return vhost_crypto_process_mac_stateless(data, req);
+
+      case VIRTIO_CRYPTO_CIPHER_ENCRYPT_STATELESS:
+      case VIRTIO_CRYPTO_CIPHER_DECRYPT_STATELESS:
+        return vhost_crypto_process_cipher_stateless(data, req);
+
+      case VIRTIO_CRYPTO_AEAD_ENCRYPT_STATELESS:
+      case VIRTIO_CRYPTO_AEAD_DECRYPT_STATELESS:
+        return vhost_crypto_process_aead_stateless(data, req);
+
+      default:
+        return -ENOTSUP;
+    }
+}
+
+/****************************************************************************
  * Name: vhost_crypto_dataq_work
  *
  * Description:
@@ -1637,11 +2274,9 @@ static void vhost_crypto_dataq_work(
     FAR struct vhost_crypto_priv_s *priv, int qidx)
 {
   FAR struct virtio_crypto_op_data_req_s *data;
-  FAR struct vhost_crypto_session_s *sess;
   FAR struct virtio_crypto_inhdr_s *inhdr;
   struct vhost_crypto_req_s req;
   FAR struct virtqueue *vq;
-  int service;
   int idx;
   int ret;
 
@@ -1675,34 +2310,15 @@ again:
       req.pos = 1;
       req.cnt--;
 
-      sess = (FAR struct vhost_crypto_session_s *)
-             (uintptr_t)data->header.session_id;
-      service = (data->header.opcode >> 8) & 0xff;
-      switch (service)
+      if ((data->header.opcode & 0xff) >= 0x10)
         {
-          case VIRTIO_CRYPTO_SERVICE_CIPHER:
-            ret = vhost_crypto_process_cipher(sess, data, &req);
-            break;
-
-          case VIRTIO_CRYPTO_SERVICE_HASH:
-            ret = vhost_crypto_process_hash(sess, data, &req);
-            break;
-
-          case VIRTIO_CRYPTO_SERVICE_MAC:
-            ret = vhost_crypto_process_mac(sess, data, &req);
-            break;
-
-          case VIRTIO_CRYPTO_SERVICE_AEAD:
-            ret = vhost_crypto_process_aead(sess, data, &req);
-            break;
-
-          case VIRTIO_CRYPTO_SERVICE_AKCIPHER:
-            ret = vhost_crypto_process_akcipher(sess, data, &req);
-            break;
-
-          default:
-            ret = -ENOTSUP;
-            break;
+          ret = vhost_crypto_process_stateless(
+              (FAR struct virtio_crypto_op_data_req_stateless_s *)data,
+              &req);
+        }
+      else
+        {
+          ret = vhost_crypto_process_session(data, &req);
         }
 
       inhdr = req.vb[req.cnt].buf;
@@ -1718,6 +2334,10 @@ again:
 
           case -EBADF:
             inhdr->status = VIRTIO_CRYPTO_INVSESS;
+            break;
+
+          case -EBADMSG:
+            inhdr->status = VIRTIO_CRYPTO_BADMSG;
             break;
 
           default:

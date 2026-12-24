@@ -114,6 +114,7 @@ ssize_t psock_sendto(FAR struct socket *psock, FAR const void *buf,
 
   if (tolen != 0 && to == NULL)
     {
+      nwarn("WARNING: Non-zero tolen with NULL destination address\n");
       return -EINVAL;
     }
 

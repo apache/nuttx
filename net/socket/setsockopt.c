@@ -30,11 +30,13 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <stdint.h>
 #include <errno.h>
 #include <nuttx/debug.h>
 #include <assert.h>
 #include <arch/irq.h>
 
+#include <nuttx/clock.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/netdev.h>
@@ -90,6 +92,7 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
       case SO_SNDTIMEO:
         {
           FAR struct timeval *tv = (FAR struct timeval *)value;
+          unsigned int dsecs;
           socktimeo_t timeo;
 
           /* Verify that option is the size of an 'struct timeval'. */
@@ -99,14 +102,32 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
               return -EINVAL;
             }
 
+          /* Reject negative or out-of-range timeouts before converting to
+           * deciseconds so socktimeo_t (uint16_t) cannot silently wrap.
+           */
+
+          if (tv->tv_sec < 0 || tv->tv_usec < 0 ||
+              tv->tv_usec >= USEC_PER_SEC ||
+              tv->tv_sec > UINT16_MAX / DSEC_PER_SEC)
+            {
+              return -EDOM;
+            }
+
           /* Get the timeout value.  Any microsecond remainder will be
            * forced to the next larger, whole decisecond value.
            */
 
-          timeo = (socktimeo_t)net_timeval2dsec(tv, TV2DS_CEIL);
+          dsecs = net_timeval2dsec(tv, TV2DS_CEIL);
+          if (dsecs > UINT16_MAX)
+            {
+              return -EDOM;
+            }
 
-          /* Save the timeout value */
+          timeo = (socktimeo_t)dsecs;
 
+          /* Save the timeout value and option bit under conn_lock */
+
+          conn_lock(conn);
           if (option == SO_RCVTIMEO)
             {
               conn->s_rcvtimeo = timeo;
@@ -127,6 +148,7 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
               _SO_SETOPT(conn->s_options, option);
             }
 
+          conn_unlock(conn);
           return OK;
         }
 
@@ -317,6 +339,7 @@ int psock_setsockopt(FAR struct socket *psock, int level, int option,
 
   if (!value)
     {
+      nwarn("WARNING: NULL value pointer provided\n");
       return -EFAULT;
     }
 
@@ -324,6 +347,7 @@ int psock_setsockopt(FAR struct socket *psock, int level, int option,
 
   if (psock == NULL || psock->s_conn == NULL)
     {
+      nwarn("WARNING: Invalid socket or connection\n");
       return -EBADF;
     }
 

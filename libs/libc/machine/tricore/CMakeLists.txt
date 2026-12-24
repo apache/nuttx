@@ -22,6 +22,8 @@
 
 set(SRCS)
 
+list(APPEND SRCS arch_elf.c)
+
 if(CONFIG_TRICORE_TOOLCHAIN_TASKING)
   set(TRICORE_SUBDIR tasking)
 else()

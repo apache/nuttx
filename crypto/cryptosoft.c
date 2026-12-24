@@ -1256,7 +1256,7 @@ int swcr_authcompute(FAR struct cryptop *crp,
 {
   unsigned char aalg[AALG_MAX_RESULT_LEN];
   FAR const struct auth_hash *axf = sw->sw_axf;
-  int err;
+  int err = 0;
 
   if (sw->sw_ictx == 0)
     {
@@ -1272,16 +1272,41 @@ int swcr_authcompute(FAR struct cryptop *crp,
     {
       if (crd->crd_flags & CRD_F_ESN)
         {
-          axf->update(&sw->sw_ctx, crd->crd_esn, 4);
+          err = axf->update(&sw->sw_ctx, crd->crd_esn, 4);
+          if (err != 0)
+            {
+              bcopy(sw->sw_ictx, &sw->sw_ctx, axf->ctxsize);
+              return err;
+            }
         }
 
-      axf->final(aalg, &sw->sw_ctx);
-      bcopy(sw->sw_octx, &sw->sw_ctx, axf->ctxsize);
-      err = axf->update(&sw->sw_ctx, aalg, axf->hashsize);
+      /* A finalize request may carry the whole message in one shot
+       * (crd_len bytes at crd_skip, the flat request shape the virtio
+       * driver also serves); feed it before closing the inner hash.
+       */
+
+      if (crd->crd_len > 0)
+        {
+          err = axf->update(&sw->sw_ctx, (FAR uint8_t *)buf + crd->crd_skip,
+                            crd->crd_len);
+        }
+
       if (err == 0)
         {
-          axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
+          axf->final(aalg, &sw->sw_ctx);
+          bcopy(sw->sw_octx, &sw->sw_ctx, axf->ctxsize);
+          err = axf->update(&sw->sw_ctx, aalg, axf->hashsize);
+          if (err == 0)
+            {
+              axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
+            }
         }
+
+      /* Re-arm from the pristine inner pad on every path out: finalize
+       * consumed the context, and a failed update leaves it dirty.
+       */
+
+      bcopy(sw->sw_ictx, &sw->sw_ctx, axf->ctxsize);
     }
 
   return err;
@@ -1293,6 +1318,7 @@ int swcr_hash(FAR struct cryptop *crp,
               caddr_t buf)
 {
   FAR const struct auth_hash *axf = sw->sw_axf;
+  int err = 0;
 
   if (crd->crd_flags & CRD_F_UPDATE)
     {
@@ -1301,10 +1327,27 @@ int swcr_hash(FAR struct cryptop *crp,
     }
   else
     {
-      axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
+      /* Same one-shot shape as swcr_authcompute: a finalize request
+       * may carry the whole message.
+       */
+
+      if (crd->crd_len > 0)
+        {
+          err = axf->update(&sw->sw_ctx, (FAR uint8_t *)buf + crd->crd_skip,
+                            crd->crd_len);
+        }
+
+      if (err == 0)
+        {
+          axf->final((FAR uint8_t *)crp->crp_mac, &sw->sw_ctx);
+        }
+
+      /* Re-arm unconditionally: finalize consumed the context. */
+
+      bcopy(sw->sw_ictx, &sw->sw_ctx, axf->ctxsize);
     }
 
-  return 0;
+  return err;
 }
 
 /* Apply a combined encryption-authentication transformation */

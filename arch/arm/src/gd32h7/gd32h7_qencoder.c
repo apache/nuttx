@@ -233,6 +233,82 @@ static struct gd32_qe_s g_qe7 =
 };
 #endif
 
+#ifdef CONFIG_GD32H7_TIMER22_QE
+static struct gd32_qe_s g_qe22 =
+{
+  .lower  =
+  {
+    .ops  = &g_qe_ops,
+  },
+  .base   = GD32H7_TIMER22_BASE,
+  .rcuen  = GD32H7_RCU_APB1EN,
+  .rcurst = GD32H7_RCU_APB1RST,
+  .rcubit = RCU_APB1EN_TIMER22EN,
+  .cfg0   = GD32H7_SYSCFG_TIMER22CFG0,
+  .ch0pin = GPIO_TIMER22_QE_CH0IN,
+  .ch1pin = GPIO_TIMER22_QE_CH1IN,
+  .irq    = GD32H7_IRQ_TIMER22,
+  .wide   = true,
+};
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER23_QE
+static struct gd32_qe_s g_qe23 =
+{
+  .lower  =
+  {
+    .ops  = &g_qe_ops,
+  },
+  .base   = GD32H7_TIMER23_BASE,
+  .rcuen  = GD32H7_RCU_APB1EN,
+  .rcurst = GD32H7_RCU_APB1RST,
+  .rcubit = RCU_APB1EN_TIMER23EN,
+  .cfg0   = GD32H7_SYSCFG_TIMER23CFG0,
+  .ch0pin = GPIO_TIMER23_QE_CH0IN,
+  .ch1pin = GPIO_TIMER23_QE_CH1IN,
+  .irq    = GD32H7_IRQ_TIMER23,
+  .wide   = true,
+};
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER30_QE
+static struct gd32_qe_s g_qe30 =
+{
+  .lower  =
+  {
+    .ops  = &g_qe_ops,
+  },
+  .base   = GD32H7_TIMER30_BASE,
+  .rcuen  = GD32H7_RCU_APB1EN,
+  .rcurst = GD32H7_RCU_APB1RST,
+  .rcubit = RCU_APB1EN_TIMER30EN,
+  .cfg0   = GD32H7_SYSCFG_TIMER30CFG0,
+  .ch0pin = GPIO_TIMER30_QE_CH0IN,
+  .ch1pin = GPIO_TIMER30_QE_CH1IN,
+  .irq    = GD32H7_IRQ_TIMER30,
+  .wide   = false,
+};
+#endif
+
+#ifdef CONFIG_GD32H7_TIMER31_QE
+static struct gd32_qe_s g_qe31 =
+{
+  .lower  =
+  {
+    .ops  = &g_qe_ops,
+  },
+  .base   = GD32H7_TIMER31_BASE,
+  .rcuen  = GD32H7_RCU_APB1EN,
+  .rcurst = GD32H7_RCU_APB1RST,
+  .rcubit = RCU_APB1EN_TIMER31EN,
+  .cfg0   = GD32H7_SYSCFG_TIMER31CFG0,
+  .ch0pin = GPIO_TIMER31_QE_CH0IN,
+  .ch1pin = GPIO_TIMER31_QE_CH1IN,
+  .irq    = GD32H7_IRQ_TIMER31,
+  .wide   = false,
+};
+#endif
+
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
@@ -520,7 +596,7 @@ static int qe_ioctl(struct qe_lowerhalf_s *lower, int cmd,
  *
  * Input Parameters:
  *   devpath - The full path to the driver to register, e.g. "/dev/qe0"
- *   timer   - The timer number: 0, 1, 2, 3, 4 or 7
+ *   timer   - The timer number: 0..4, 7, 22, 23, 30 or 31
  *
  * Returned Value:
  *   Zero on success; a negated errno value on failure.
@@ -561,6 +637,26 @@ int gd32_qeinitialize(FAR const char *devpath, int timer)
 #ifdef CONFIG_GD32H7_TIMER7_QE
       case 7:
         priv = &g_qe7;
+        break;
+#endif
+#ifdef CONFIG_GD32H7_TIMER22_QE
+      case 22:
+        priv = &g_qe22;
+        break;
+#endif
+#ifdef CONFIG_GD32H7_TIMER23_QE
+      case 23:
+        priv = &g_qe23;
+        break;
+#endif
+#ifdef CONFIG_GD32H7_TIMER30_QE
+      case 30:
+        priv = &g_qe30;
+        break;
+#endif
+#ifdef CONFIG_GD32H7_TIMER31_QE
+      case 31:
+        priv = &g_qe31;
         break;
 #endif
       default:

@@ -306,10 +306,21 @@ endef
 # '<filename>.c_CFLAGS += <options>' may also be used, as an example, to
 # change the options used with the single file <filename>.c
 
+# With CONFIG_LIB_SYSCALL_WRAPPER, every object is post-processed to rename
+# the syscall symbols in it (defined ones to __real_<name>, undefined ones to
+# __wrap_<name>) so that the linker --wrap option is not needed.
+
+WRAPSYMBOLCMD = $(TOPDIR)$(DELIM)syscall$(DELIM)wrapsymbol.cmd
+
+define WRAPSYMBOL
+	$(Q) $(TOPDIR)$(DELIM)tools$(DELIM)wrapsymbol$(HOSTEXEEXT) $1 @$(WRAPSYMBOLCMD)
+endef
+
 define COMPILE
 	$(ECHO_BEGIN)"CC: $1 "
 	$(Q) $(CCACHE) $(CC) -c $(CFLAGS) $3 $($(strip $1)_CFLAGS) $1 -o $2
 	$(ECHO_END)
+	$(if $(CONFIG_LIB_SYSCALL_WRAPPER),$(call WRAPSYMBOL,$2))
 endef
 
 # COMPILEXX - Default macro to compile one C++ file
@@ -329,6 +340,7 @@ define COMPILEXX
 	$(ECHO_BEGIN)"CXX: $1 "
 	$(Q) $(CCACHE) $(CXX) -c $(CXXFLAGS) $3 $($(strip $1)_CXXFLAGS) $1 -o $2
 	$(ECHO_END)
+	$(if $(CONFIG_LIB_SYSCALL_WRAPPER),$(call WRAPSYMBOL,$2))
 endef
 
 # COMPILERUST - Default macro to compile one Rust file
@@ -431,6 +443,7 @@ define ASSEMBLE
 	$(ECHO_BEGIN)"AS: $1 "
 	$(Q) $(CCACHE) $(CC) -c $(AFLAGS) $1 $($(strip $1)_AFLAGS) -o $2
 	$(ECHO_END)
+	$(if $(CONFIG_LIB_SYSCALL_WRAPPER),$(call WRAPSYMBOL,$2))
 endef
 
 # INSTALL_LIB - Install a library $1 into target $2

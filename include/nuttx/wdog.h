@@ -142,7 +142,7 @@ static inline_function
 int wd_start_abstick(FAR struct wdog_s *wdog, clock_t ticks,
                      wdentry_t wdentry, wdparm_t arg)
 {
-  return wdog && wdentry ?
+  return wdog != NULL && wdentry != NULL ?
          wd_start_abstick_internal(wdog, TICK2NSEC((uint64_t)ticks),
                                    wdentry, arg) :
          -EINVAL;
@@ -259,7 +259,7 @@ int wd_cancel_internal(FAR struct wdog_s *wdog);
 
 static inline_function int wd_cancel(FAR struct wdog_s *wdog)
 {
-  return wdog ? wd_cancel_internal(wdog) : -EINVAL;
+  return wdog != NULL ? wd_cancel_internal(wdog) : -EINVAL;
 }
 
 /****************************************************************************
@@ -279,10 +279,7 @@ static inline_function int wd_cancel(FAR struct wdog_s *wdog)
  *
  ****************************************************************************/
 
-static inline_function clock_t wd_gettime(FAR struct wdog_s *wdog)
-{
-  return wdog ? NSEC2TICK(hrtimer_gettime(&wdog->timer)) : 0;
-}
+clock_t wd_gettime(FAR struct wdog_s *wdog);
 
 #ifdef __cplusplus
 }

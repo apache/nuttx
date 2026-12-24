@@ -523,7 +523,15 @@ static inline_function void up_set_interrupt_context(bool flag)
 #if __ARM_ARCH >= 7
 #  define up_this_task()         ((struct tcb_s *)(CP15_GET(TPIDRPRW) & ~1ul))
 #  define up_update_task(t)      CP15_MODIFY(t, ~1ul, TPIDRPRW)
-#  define up_tls_info()          ((struct tls_info_s *)CP15_GET(TPIDRURW) - 1)
+
+/* TPIDRURW points just past the TLS info of the running thread.  User code
+ * can write TPIDRURW, so the kernel of a protected or kernel build does not
+ * use it: tls_get_info() takes the address from the TCB there.
+ */
+
+#  if defined(CONFIG_BUILD_FLAT) || !defined(__KERNEL__)
+#    define up_tls_info()        ((struct tls_info_s *)CP15_GET(TPIDRURW) - 1)
+#  endif
 #endif
 
 noinstrument_function

@@ -36,12 +36,6 @@ AFLAGS += $(INCLUDES)
 
 NUTTX = $(call CONVERT_PATH,$(TOPDIR)$(DELIM)nuttx$(EXEEXT))
 
-# Additional rules for system call wrapper
-
-ifeq ($(CONFIG_LIB_SYSCALL_WRAPPER),y)
-  EXTRALINKCMDS += @$(TOPDIR)/syscall/syscall_wraps.ldcmd
-endif
-
 # The "head" object
 
 HEAD_OBJ = $(HEAD_ASRC:.S=$(OBJEXT))
@@ -88,7 +82,7 @@ EXTRA_LIBS += $(wildcard $(APPDIR)$(DELIM)staging$(DELIM)*$(LIBEXT))
 
 # Override in Make.defs if linker is not 'ld'
 
-ifeq ($(CONFIG_ARM_TOOLCHAIN_ARMCLANG),)
+ifeq ($(CONFIG_ARCH_TOOLCHAIN_ARMCLANG),)
   ifeq ($(LD),$(CC))
     ifeq ($(CONFIG_STACK_CANARIES),y)
       # filter out ssp(Stack Smashing Protector) related flags:

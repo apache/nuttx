@@ -659,6 +659,39 @@ add_definitions(-D__NuttX__)
 
 add_compile_definitions($<$<COMPILE_LANGUAGE:ASM>:__ASSEMBLY__>)
 
+# With CONFIG_LIB_SYSCALL_WRAPPER, rename the wrapped syscall symbols in every
+# object file right after it is compiled, instead of passing --wrap to the
+# linker.  On sim the host objects share the rule and must keep calling the host
+# libc, so only the partial link of nuttx.rel is wrapped there (see
+# syscall/wraps/CMakeLists.txt).
+
+if(CONFIG_LIB_SYSCALL_WRAPPER AND NOT CONFIG_ARCH_SIM)
+  # <OBJECT> is relative to the build directory with Ninja, which runs the
+  # commands from there, and relative to the target directory with the Makefile
+  # generator, which runs them after a cd for each rule line.
+
+  if(CMAKE_GENERATOR MATCHES "Ninja")
+    set(NUTTX_WRAPSYMBOL_OBJECT "${CMAKE_BINARY_DIR}/<OBJECT>")
+  else()
+    set(NUTTX_WRAPSYMBOL_OBJECT "<OBJECT>")
+  endif()
+
+  set(CMAKE_C_COMPILE_OBJECT
+      ${CMAKE_C_COMPILE_OBJECT}
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+  )
+
+  set(CMAKE_ASM_COMPILE_OBJECT
+      ${CMAKE_ASM_COMPILE_OBJECT}
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+  )
+
+  set(CMAKE_CXX_COMPILE_OBJECT
+      ${CMAKE_CXX_COMPILE_OBJECT}
+      "${CMAKE_BINARY_DIR}/bin_host/wrapsymbol ${NUTTX_WRAPSYMBOL_OBJECT} @${CMAKE_BINARY_DIR}/wrapsymbol.cmd"
+  )
+endif()
+
 # Setup main nuttx target ####################################################
 
 add_executable(nuttx)

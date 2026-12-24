@@ -1269,6 +1269,7 @@ config ARCH_ARMV7A
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
 	select ARM_HAVE_WFE_SEV
+	select ARM_PMUV2 if PERF_EVENTS
 
 config ARCH_CORTEXA5
 	bool
@@ -1324,6 +1325,7 @@ config ARCH_ARMV7R
 	select ARCH_HAVE_PERF_EVENTS
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
 	select ARM_HAVE_WFE_SEV
+	select ARM_PMUV2 if PERF_EVENTS
 
 config ARCH_CORTEXR4
 	bool
@@ -1472,6 +1474,7 @@ config ARCH_ARMV8R
 config ARCH_ARMV8A
 	bool
 	default n
+	select ARCH_HAVE_BOOT_ENTRY
 	select ARCH_HAVE_CPUINFO
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS if !SMP
@@ -2002,6 +2005,15 @@ config ARM_HAVE_PTM
 		Selected by the configuration tool if the architecture supports the
 		per-processor Private Timers (PTMs)
 
+config ARM_TIMER_PTM_NS
+	bool "Use the non-secure physical timer interrupt"
+	depends on ARM_HAVE_PTM && ARCH_TRUSTZONE_DISABLED
+	default n
+	---help---
+		Enable if boot firmware enters NuttX in the non-secure state and
+		the physical timer signals PPI 30. Leave disabled for platforms
+		where the physical timer signals the secure PPI 29.
+
 config ARM_GIC_EOIMODE
 	bool "Enable GIC EOImode"
 	default n
@@ -2221,6 +2233,10 @@ config ARM_MONITOR_STACK_SIZE
 if ARCH_ARM_A_R
 source "arch/arm/src/arm_a_r/Kconfig"
 endif
+
+config ARM_PMUV2
+	bool
+
 if ARCH_ARM_M
 source "arch/arm/src/arm_m/Kconfig"
 endif

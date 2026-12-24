@@ -28,6 +28,7 @@
 
 #include <sys/param.h>
 #include <sys/types.h>
+#include <inttypes.h>
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
@@ -45,6 +46,9 @@
 #include <nuttx/net/netlink.h>
 #ifdef CONFIG_NET_CANFORWARD
 #include <nuttx/net/cangw.h>
+#endif
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+#include <nuttx/net/ieee1722.h>
 #endif
 #include "netdev/netdev.h"
 #include "arp/arp.h"
@@ -353,8 +357,64 @@ const struct nla_policy g_cgw_policy[CGW_MAX + 1] =
     {
       .len = sizeof(struct cgw_fdframe_mod)
     },
+
+  [CGW1722_DST_STREAM_ID] =
+    {
+      .type = NLA_U8
+    },
+
+  [CGW1722_SRC_CAN_BUS_ID] =
+    {
+      .type = NLA_U8
+    },
+
+  [CGW1722_ACF_CAN_MSG_TYPE] =
+    {
+      .type = NLA_U8
+    },
 };
-#endif
+
+#  ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+const struct nla_policy g_eth1722acf_policy[ETH1722ACF_MAX + 1] =
+{
+  [ETH1722ACF_DST_IF] =
+    {
+      .type = NLA_U32
+    },
+
+  [ETH1722ACF_STREAM_ID] =
+    {
+      .type = NLA_U8
+    },
+
+  [ETH1722ACF_STREAM_SENDCYCLE] =
+    {
+      .type = NLA_U16
+    },
+
+  [ETH1722ACF_MSGCNT_LIMIT] =
+    {
+      .type = NLA_U8
+    },
+
+  [ETH1722ACF_STREAM_TYPE] =
+    {
+      .type = NLA_U8
+    },
+
+  [ETH1722ACF_DST_MAC] =
+    {
+      .len = ETH_ALEN
+    },
+
+  [ETH1722ACF_STREAM_ID_VAL] =
+    {
+      .type = NLA_U64
+    },
+};
+
+#  endif /* CONFIG_NET_CANFORWARD_IEEE1722ACF */
+#endif /* CONFIG_NET_CANFORWARD && !CONFIG_NETLINK_DISABLE_NEWROUTE/DELROUTE */
 
 /****************************************************************************
  * Private Functions
@@ -605,6 +665,8 @@ static int netlink_get_devlist(NETLINK_HANDLE handle,
   ret = netdev_foreach(netlink_device_callback, &info);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to enumerate network devices"
+           " for netlink: %d\n", ret);
       return ret;
     }
 
@@ -954,6 +1016,7 @@ static int netlink_ipv4route_callback(FAR struct net_route_ipv4_s *route,
   resp = netlink_get_ipv4_route(route, RTM_NEWROUTE, info->req);
   if (resp == NULL)
     {
+      nerr("ERROR: Failed to allocate IPv4 route response\n");
       return -ENOENT;
     }
 
@@ -1064,6 +1127,7 @@ static int netlink_ipv6route_callback(FAR struct net_route_ipv6_s *route,
   resp = netlink_get_ipv6_route(route, RTM_NEWROUTE, info->req);
   if (resp == NULL)
     {
+      nerr("ERROR: Failed to allocate IPv6 route response\n");
       return -ENOENT;
     }
 
@@ -1169,11 +1233,15 @@ static int netlink_new_ipv4addr(NETLINK_HANDLE handle,
                     &extack);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to parse netlink new IPv4 address attributes:"
+           " %d\n", ret);
       return ret;
     }
 
   if (ifm->ifa_prefixlen > 32 || !tb[IFA_LOCAL])
     {
+      nwarn("WARNING: Invalid IPv4 address attributes: "
+            "prefixlen=%d local=%p\n", ifm->ifa_prefixlen, tb[IFA_LOCAL]);
       return -EINVAL;
     }
 
@@ -1181,6 +1249,8 @@ static int netlink_new_ipv4addr(NETLINK_HANDLE handle,
 
   if (dev == NULL)
     {
+      nerr("ERROR: No device found for ifindex %" PRId32 "\n",
+           ifm->ifa_index);
       return -ENODEV;
     }
 
@@ -1223,11 +1293,15 @@ static int netlink_new_ipv6addr(NETLINK_HANDLE handle,
                     &extack);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to parse netlink new IPv6 address attributes:"
+           " %d\n", ret);
       return ret;
     }
 
   if (ifm->ifa_prefixlen > 128 || !tb[IFA_LOCAL])
     {
+      nwarn("WARNING: Invalid IPv6 address attributes: "
+            "prefixlen=%d local=%p\n", ifm->ifa_prefixlen, tb[IFA_LOCAL]);
       return -EINVAL;
     }
 
@@ -1235,6 +1309,8 @@ static int netlink_new_ipv6addr(NETLINK_HANDLE handle,
 
   if (dev == NULL)
     {
+      nerr("ERROR: No device found for ifindex %" PRId32 " "
+           "(new IPv6 addr)\n", ifm->ifa_index);
       return -ENODEV;
     }
 
@@ -1274,6 +1350,8 @@ static int netlink_del_ipv4addr(NETLINK_HANDLE handle,
                     &extack);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to parse netlink del IPv4 address attributes:"
+           " %d\n", ret);
       return ret;
     }
 
@@ -1281,6 +1359,8 @@ static int netlink_del_ipv4addr(NETLINK_HANDLE handle,
 
   if (dev == NULL)
     {
+      nerr("ERROR: No device found for ifindex %" PRId32 " "
+           "(del IPv4 addr)\n", ifm->ifa_index);
       return -ENODEV;
     }
 
@@ -1332,11 +1412,15 @@ static int netlink_del_ipv6addr(NETLINK_HANDLE handle,
                     &extack);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to parse netlink del IPv6 address attributes:"
+           " %d\n", ret);
       return ret;
     }
 
   if (!tb[IFA_LOCAL] || ifm->ifa_prefixlen > 128)
     {
+      nwarn("WARNING: Invalid IPv6 del address attributes: "
+            "local=%p prefixlen=%d\n", tb[IFA_LOCAL], ifm->ifa_prefixlen);
       return -EINVAL;
     }
 
@@ -1344,12 +1428,15 @@ static int netlink_del_ipv6addr(NETLINK_HANDLE handle,
 
   if (dev == NULL)
     {
+      nerr("ERROR: No device found for ifindex %" PRId32 " "
+           "(del IPv6 addr)\n", ifm->ifa_index);
       return -ENODEV;
     }
 
   netdev_lock(dev);
   if (!NETDEV_IS_MY_V6ADDR(dev, nla_data(tb[IFA_LOCAL])))
     {
+      nwarn("WARNING: IPv6 address not found on device for delete\n");
       netdev_unlock(dev);
       return -EADDRNOTAVAIL;
     }
@@ -1475,6 +1562,8 @@ static int netlink_get_addr(NETLINK_HANDLE handle,
   ret = netdev_foreach(netlink_addr_callback, &info);
   if (ret < 0)
     {
+      nerr("ERROR: Failed to enumerate device addresses"
+           " for netlink: %d\n", ret);
       return ret;
     }
 
@@ -1569,22 +1658,77 @@ static int netlink_add_cangw_rule(FAR struct rtcanmsg *rt_msg,
 
   ret = -ENODEV;
 
-  /* specifying two interfaces is mandatory */
+  /* The source interface is always mandatory. */
 
-  if (!tb[CGW_SRC_IF] || !tb[CGW_DST_IF])
+  if (!tb[CGW_SRC_IF])
     {
       goto errout_with_rule;
     }
 
   src_if = *(FAR uint32_t *)nla_data(tb[CGW_SRC_IF]);
-  dst_if = *(FAR uint32_t *)nla_data(tb[CGW_DST_IF]);
-
   src_dev = netdev_findbyindex(src_if);
-  cgw_rule->dest_dev = netdev_findbyindex(dst_if);
-
-  if (src_dev == NULL || cgw_rule->dest_dev == NULL)
+  if (src_dev == NULL)
     {
       goto errout_with_rule;
+    }
+
+  /* The destination interface determines whether the rule forwards.  It is
+   * mandatory for every gateway type except CAN-CAN, where a rule without a
+   * destination is a valid receive-only rule.  A receive-only rule that also
+   * disables local delivery (CGW_FLAGS_CAN_NO_RECV) is a no-op and rejected.
+   */
+
+  if (tb[CGW_DST_IF])
+    {
+      dst_if = *(FAR uint32_t *)nla_data(tb[CGW_DST_IF]);
+      cgw_rule->dest_dev = netdev_findbyindex(dst_if);
+      if (cgw_rule->dest_dev == NULL)
+        {
+          goto errout_with_rule;
+        }
+    }
+  else if (cgw_rule->gwtype != CGW_TYPE_CAN_CAN)
+    {
+      goto errout_with_rule;
+    }
+  else if (cgw_rule->flags & CGW_FLAGS_CAN_NO_RECV)
+    {
+      ret = -EINVAL;
+      goto errout_with_rule;
+    }
+
+  if (cgw_rule->gwtype == CGW_TYPE_CAN_ETH1722)
+    {
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+      ret = -EINVAL;
+
+      if (!tb[CGW1722_DST_STREAM_ID])
+        {
+          goto errout_with_rule;
+        }
+
+      cgw_rule->gw.cegw.stream_index =
+               nla_get_u8(tb[CGW1722_DST_STREAM_ID]);
+
+      if (!tb[CGW1722_SRC_CAN_BUS_ID])
+        {
+          goto errout_with_rule;
+        }
+
+      cgw_rule->gw.cegw.can_bus_id =
+               nla_get_u8(tb[CGW1722_SRC_CAN_BUS_ID]);
+
+      if (!tb[CGW1722_ACF_CAN_MSG_TYPE])
+        {
+          goto errout_with_rule;
+        }
+
+      cgw_rule->gw.cegw.acf_msg_type =
+               nla_get_u8(tb[CGW1722_ACF_CAN_MSG_TYPE]);
+#else
+      ret = -EAFNOSUPPORT;
+      goto errout_with_rule;
+#endif
     }
 
   ret = add_cangw_rule(src_dev, cgw_rule);
@@ -1708,7 +1852,10 @@ static int netlink_new_can_route(FAR const struct nlmsghdr *nlmsg)
 
   switch (rt_msg->gwtype)
     {
+      /* add can_can_gw_s can_eth_gw_s rule */
+
       case CGW_TYPE_CAN_CAN:
+      case CGW_TYPE_CAN_ETH1722:
         return netlink_add_cangw_rule(rt_msg, tb);
 
       default:
@@ -1716,7 +1863,121 @@ static int netlink_new_can_route(FAR const struct nlmsghdr *nlmsg)
     }
 }
 
-#endif /* CONFIG_NET_CANFORWARD && !CONFIG_NETLINK_DISABLE_NEWROUTE */
+#  ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+static int netlink_new_eth1722acf_stream(NETLINK_HANDLE handle,
+                                         FAR const struct nlmsghdr *nlmsg)
+{
+  FAR struct net_driver_s *dev;
+  FAR struct nlattr *tb[ETH1722ACF_MAX + 1];
+  FAR struct ieee1722acf_stream_s *stream;
+  uint32_t dst_if;
+  uint8_t stream_idx;
+  int ret;
+
+  /* nlmsg boundary check */
+
+  if (nlmsg->nlmsg_len < nlmsg_msg_size(sizeof(struct rtgenmsg)))
+    {
+      return -EINVAL;
+    }
+
+  /* parse nlmsg and acquire tb. */
+
+  ret = nlmsg_parse(nlmsg, sizeof(struct rtgenmsg), tb,
+                    ETH1722ACF_MAX, g_eth1722acf_policy, NULL);
+
+  if (ret < 0)
+    {
+      nwarn("nlmsg_parse failed: %d\n", ret);
+      return ret;
+    }
+
+  /* Validate and extract destination interface */
+
+  if (!tb[ETH1722ACF_DST_IF])
+    {
+      nerr("ERROR: ETH1722ACF_DST_IF is NULL\n");
+      return -EINVAL;
+    }
+
+  dst_if = *(FAR uint32_t *)nla_data(tb[ETH1722ACF_DST_IF]);
+  dev = netdev_findbyindex(dst_if);
+
+  if (!dev)
+    {
+      nerr("ERROR: Destination device not found (ifindex=%u)\n",
+           dst_if);
+      return -ENODEV;
+    }
+
+  /* Validate and extract stream index */
+
+  if (!tb[ETH1722ACF_STREAM_ID])
+    {
+      nerr("ERROR: ETH1722ACF_STREAM_ID is NULL\n");
+      return -EINVAL;
+    }
+
+  stream_idx = nla_get_u8(tb[ETH1722ACF_STREAM_ID]);
+
+  /* Validate and extract stream type (mandatory) */
+
+  if (!tb[ETH1722ACF_STREAM_TYPE])
+    {
+      nerr("ERROR: ETH1722ACF_STREAM_TYPE is NULL\n");
+      return -EINVAL;
+    }
+
+  /* Allocate stream structure before taking the lock */
+
+  stream = kmm_zalloc(sizeof(struct ieee1722acf_stream_s));
+  if (!stream)
+    {
+      nwarn("Failed to allocate acf stream\n");
+      return -ENOMEM;
+    }
+
+  /* Fill stream configuration */
+
+  stream->index = stream_idx;
+  stream->stream_type = nla_get_u8(tb[ETH1722ACF_STREAM_TYPE]);
+
+  if (tb[ETH1722ACF_STREAM_SENDCYCLE])
+    {
+      stream->cycle_us = nla_get_u16(tb[ETH1722ACF_STREAM_SENDCYCLE]);
+    }
+
+  if (tb[ETH1722ACF_MSGCNT_LIMIT])
+    {
+      stream->msgcnt_limit = nla_get_u8(tb[ETH1722ACF_MSGCNT_LIMIT]);
+    }
+
+  if (tb[ETH1722ACF_DST_MAC])
+    {
+      nla_memcpy(stream->dest_mac, tb[ETH1722ACF_DST_MAC], ETH_ALEN);
+    }
+
+  if (tb[ETH1722ACF_STREAM_ID_VAL])
+    {
+      stream->stream_id = nla_get_u64(tb[ETH1722ACF_STREAM_ID_VAL]);
+    }
+
+  /* Add stream to device — add_1722acf_stream handles duplicate check
+   * and locking atomically.
+   */
+
+  ret = add_1722acf_stream(dev, stream);
+  if (ret < 0)
+    {
+      kmm_free(stream);
+      return ret;
+    }
+
+  return OK;
+}
+
+#  endif /* CONFIG_NET_CANFORWARD_IEEE1722ACF */
+#endif /* !CONFIG_NETLINK_DISABLE_NEWROUTE */
 
 #if !defined(CONFIG_NETLINK_DISABLE_DELROUTE) && \
     defined(CONFIG_NET_CANFORWARD)
@@ -1781,6 +2042,8 @@ static int netlink_remove_cangw_rule(FAR struct rtcanmsg *rt_msg,
             }
         }
 
+      rule.gwtype = rt_msg->gwtype;
+
       /* Pass NULL for removed — let remove_cangw_rule free heap nodes
        * directly instead of collecting them.
        */
@@ -1830,6 +2093,7 @@ static int netlink_del_can_route(FAR const struct nlmsghdr *nlmsg)
   switch (rt_msg->gwtype)
     {
       case CGW_TYPE_CAN_CAN:
+      case CGW_TYPE_CAN_ETH1722:
         return netlink_remove_cangw_rule(rt_msg, tb);
 
       default:
@@ -1837,7 +2101,69 @@ static int netlink_del_can_route(FAR const struct nlmsghdr *nlmsg)
     }
 }
 
-#endif /* CONFIG_NET_CANFORWARD && !CONFIG_NETLINK_DISABLE_DELROUTE */
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+
+static int netlink_del_eth1722acf_stream(FAR const struct nlmsghdr *nlmsg)
+{
+  FAR struct net_driver_s *dev;
+  FAR struct nlattr *tb[ETH1722ACF_MAX + 1];
+  uint32_t dst_if;
+  uint8_t stream_idx;
+  int ret;
+
+  /* nlmsg boundary check */
+
+  if (nlmsg->nlmsg_len < nlmsg_msg_size(sizeof(struct rtgenmsg)))
+    {
+      return -EINVAL;
+    }
+
+  ret = nlmsg_parse(nlmsg, sizeof(struct rtgenmsg), tb,
+                    ETH1722ACF_MAX, g_eth1722acf_policy, NULL);
+  if (ret < 0)
+    {
+      nwarn("nlmsg_parse failed: %d\n", ret);
+      return ret;
+    }
+
+  if (!tb[ETH1722ACF_DST_IF])
+    {
+      return -EINVAL;
+    }
+
+  dst_if = *(FAR uint32_t *)nla_data(tb[ETH1722ACF_DST_IF]);
+  dev = netdev_findbyindex(dst_if);
+
+  if (!dev)
+    {
+      return -ENODEV;
+    }
+
+  if (!tb[ETH1722ACF_STREAM_ID])
+    {
+      /* No stream index specified — delete all streams on this device.
+       * Pass NULL for removed — let del_1722acf_stream clean up and
+       * free heap nodes directly.
+       */
+
+      ret = del_1722acf_stream(dev, -1, NULL);
+    }
+  else
+    {
+      stream_idx = nla_get_u8(tb[ETH1722ACF_STREAM_ID]);
+      ret = del_1722acf_stream(dev, stream_idx, NULL);
+      if (ret == 0)
+        {
+          nwarn("stream not found\n");
+          return -ENOENT;
+        }
+    }
+
+  return OK;
+}
+
+#endif /* CONFIG_NET_CANFORWARD_IEEE1722ACF */
+#endif /* !CONFIG_NETLINK_DISABLE_DELROUTE */
 
 /****************************************************************************
  * Public Functions
@@ -1865,6 +2191,7 @@ static int netlink_new_ipv4route(FAR const struct nlmsghdr *nlmsg)
 
   if (nlmsg->nlmsg_len < NLMSG_LENGTH(sizeof(struct rtmsg)))
     {
+      nwarn("WARNING: netlink_new_ipv4route: message too short\n");
       return -EINVAL;
     }
 
@@ -1956,6 +2283,8 @@ static int netlink_new_ipv4route(FAR const struct nlmsghdr *nlmsg)
       return OK;
     }
 
+  nwarn("WARNING: No device found for oif_index %d "
+        "(new IPv4 route)\n", oif_index);
   return -ENODEV;
 }
 #endif /* CONFIG_NET_IPv4 && !CONFIG_NETLINK_DISABLE_NEWROUTE */
@@ -1983,6 +2312,7 @@ static int netlink_new_ipv6route(FAR const struct nlmsghdr *nlmsg)
 
   if (nlmsg->nlmsg_len < NLMSG_LENGTH(sizeof(struct rtmsg)))
     {
+      nwarn("WARNING: netlink_new_ipv6route: message too short\n");
       return -EINVAL;
     }
 
@@ -2074,6 +2404,8 @@ static int netlink_new_ipv6route(FAR const struct nlmsghdr *nlmsg)
       return OK;
     }
 
+  nwarn("WARNING: No device found for oif_index %d "
+        "(new IPv6 route)\n", oif_index);
   return -ENODEV;
 }
 #endif /* CONFIG_NET_IPv6 && !CONFIG_NETLINK_DISABLE_NEWROUTE */
@@ -2213,6 +2545,13 @@ ssize_t netlink_route_sendto(NETLINK_HANDLE handle,
           }
         else
 #endif
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+        if (req->gen.rtgen_family == AF_PACKET)
+          {
+            ret = netlink_new_eth1722acf_stream(handle, nlmsg);
+          }
+        else
+#endif
           {
             ret = -EAFNOSUPPORT;
             nwarn("Unsupported address family %d\n",
@@ -2230,6 +2569,13 @@ ssize_t netlink_route_sendto(NETLINK_HANDLE handle,
           }
         else
 #endif
+#ifdef CONFIG_NET_CANFORWARD_IEEE1722ACF
+        if (req->gen.rtgen_family == AF_PACKET)
+          {
+            ret = netlink_del_eth1722acf_stream(nlmsg);
+          }
+        else
+#endif
           {
             ret = -EAFNOSUPPORT;
           }
@@ -2237,6 +2583,8 @@ ssize_t netlink_route_sendto(NETLINK_HANDLE handle,
 #endif /* !CONFIG_NETLINK_DISABLE_DELROUTE */
 
       default:
+        nwarn("WARNING: Unsupported netlink route message type: %d\n",
+              nlmsg->nlmsg_type);
         ret = -ENOSYS;
         break;
     }

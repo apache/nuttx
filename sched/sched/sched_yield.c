@@ -54,6 +54,7 @@
 int sched_yield(void)
 {
   FAR struct tcb_s *rtcb = this_task();
+  irqstate_t flags;
   int ret;
 
   /* This equivalent to just resetting the task priority to its current value
@@ -61,6 +62,15 @@ int sched_yield(void)
    * at the same priority.
    */
 
+  flags = enter_critical_section();
+
+  /* Read the priority in the critical section.  Between a read before it
+   * and the change, an interrupt can wake a thread that waits for a mutex
+   * of this task, and its boost by priority inheritance comes first: the
+   * old value would then undo the boost.
+   */
+
   ret = nxsched_set_priority(rtcb, rtcb->sched_priority);
+  leave_critical_section(flags);
   return ret < 0 ? ERROR : OK;
 }

@@ -47,36 +47,6 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: tcp_close_work
- ****************************************************************************/
-
-static void tcp_close_work(FAR void *param)
-{
-  FAR struct tcp_conn_s *conn = (FAR struct tcp_conn_s *)param;
-
-  /* The close event handler queues this work before tcp_appsend() acts on
-   * its result: a TCP_ABORT sets TCP_CLOSED only after the handler
-   * returns.  Look at the state under the same locks, or the work, run
-   * on another CPU at once, would see the old state, free nothing, and
-   * no one would free the connection later.
-   */
-
-  conn_dev_lock(&conn->sconn, conn->dev);
-  conn->flags &= ~TCP_CLOSE_ARRANGED;
-  if (conn->crefs == 0 && conn->tcpstateflags == TCP_CLOSED)
-    {
-      /* Stop the network monitor for all sockets */
-
-      tcp_stop_monitor(conn, TCP_TXCLOSE);
-      conn_dev_unlock(&conn->sconn, conn->dev);
-      tcp_free(conn);
-      return;
-    }
-
-  conn_dev_unlock(&conn->sconn, conn->dev);
-}
-
-/****************************************************************************
  * Name: tcp_close_abortive
  *
  * Description:
@@ -434,7 +404,7 @@ static inline int tcp_close_disconnect(FAR struct socket *psock)
           if (conn->sconn.s_linger == 0)
             {
               /* Directly set timeout to avoid the priority of the
-               * schedule tcp_timer_expiry and tcp_send_txnotify
+               * schedule tcp_timer_expiry
                */
 
               conn->timeout = true;
@@ -448,7 +418,7 @@ static inline int tcp_close_disconnect(FAR struct socket *psock)
 
       /* Notify the device driver of the availability of TX data */
 
-      tcp_send_txnotify(psock, conn);
+      netdev_txnotify(conn->dev, TCP_POLL);
       conn_dev_unlock(&conn->sconn, conn->dev);
     }
   else if (conn->tcpstateflags == TCP_SYN_SENT ||
@@ -479,6 +449,42 @@ static inline int tcp_close_disconnect(FAR struct socket *psock)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: tcp_close_work
+ *
+ * Description:
+ *   Deferred free for a TCP connection. Queued via work_queue(LPWORK) to
+ *   avoid freeing a connection while the TCP connection list is being
+ *   traversed (which would cause use-after-free).
+ *
+ ****************************************************************************/
+
+void tcp_close_work(FAR void *param)
+{
+  FAR struct tcp_conn_s *conn = (FAR struct tcp_conn_s *)param;
+
+  /* The close event handler queues this work before tcp_appsend() acts on
+   * its result: a TCP_ABORT sets TCP_CLOSED only after the handler
+   * returns.  Look at the state under the same locks, or the work, run
+   * on another CPU at once, would see the old state, free nothing, and
+   * no one would free the connection later.
+   */
+
+  conn_dev_lock(&conn->sconn, conn->dev);
+  conn->flags &= ~TCP_CLOSE_ARRANGED;
+  if (conn->crefs == 0 && conn->tcpstateflags == TCP_CLOSED)
+    {
+      /* Stop the network monitor for all sockets */
+
+      tcp_stop_monitor(conn, TCP_TXCLOSE);
+      conn_dev_unlock(&conn->sconn, conn->dev);
+      tcp_free(conn);
+      return;
+    }
+
+  conn_dev_unlock(&conn->sconn, conn->dev);
+}
 
 /****************************************************************************
  * Name: tcp_close

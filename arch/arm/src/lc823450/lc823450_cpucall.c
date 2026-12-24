@@ -70,9 +70,7 @@ int lc823450_cpu_call_handler(int irq, void *c, void *arg)
 {
   int cpu = this_cpu();
 
-  nxsched_cpu_call_handler(irq, c, arg);
-
-  /* Clear : Pause IRQ */
+  /* Clear Pause IRQ before draining; new requests retrigger it. */
 
   if (irq == LC823450_IRQ_CPU_CALL_01)
     {
@@ -84,6 +82,8 @@ int lc823450_cpu_call_handler(int irq, void *c, void *arg)
       DPRINTF("CPU1 -> CPU0\n");
       putreg32(IPICLR_INTISR1_CLR_1, IPICLR);
     }
+
+  nxsched_cpu_call_handler(irq, c, arg);
 
   nxsched_process_delivered(cpu);
 

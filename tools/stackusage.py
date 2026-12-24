@@ -75,6 +75,10 @@ ALLOCA_NAMES = frozenset(
     }
 )
 
+# binutils localizes field names such as "Machine:", which the parsers below
+# match literally.
+TOOL_ENV = dict(os.environ, LC_ALL="C")
+
 
 def build_symbol_map(prefix, elf):
     """Build address<->name maps by parsing ``readelf -sW`` output.
@@ -85,6 +89,7 @@ def build_symbol_map(prefix, elf):
     out = subprocess.run(
         [prefix + "readelf", "-hsW", elf],
         capture_output=True,
+        env=TOOL_ENV,
         text=True,
     )
     if out.returncode != 0:
@@ -148,17 +153,36 @@ def parse_stack_sizes(prefix, elf, addr_to_name, name_to_addr, func_sizes):
     out = subprocess.run(
         [prefix + "readelf", "-wF", elf],
         capture_output=True,
+        env=TOOL_ENV,
         text=True,
     )
 
     funcs = {}
     current_addr = None
     max_offset = 0
+    fp_cfa = False
+    section = ""
+    cie_key = None
+    cie_offsets = {}
 
     for line in out.stdout.splitlines():
+        m = re.match(r"Contents of the (\S+) section", line)
+        if m:
+            section = m.group(1)
+            continue
+
+        # CIE header: its initial CFA row is the starting point of every FDE
+        # that refers to it, e.g. "rsp+8" for the return address on x86.
+        m = re.match(r"([0-9a-f]+) [0-9a-f]+ [0-9a-f]+ CIE\b", line, re.IGNORECASE)
+        if m:
+            cie_key = (section, int(m.group(1), 16))
+            cie_offsets[cie_key] = 0
+            continue
+
         # FDE header: look for pc=ADDR..ADDR
         m = re.search(r"pc=([0-9a-f]+)\.\.", line, re.IGNORECASE)
         if m:
+            cie_key = None
             # Flush previous FDE
             if current_addr is not None:
                 name = addr_to_name.get(current_addr)
@@ -172,6 +196,7 @@ def parse_stack_sizes(prefix, elf, addr_to_name, name_to_addr, func_sizes):
                         "file": "?",
                         "line": "?",
                         "self": max_offset,
+                        "fp_cfa": fp_cfa,
                         "code_size": code_size,
                         "qualifier": "static",
                         "reasons": [],
@@ -182,15 +207,28 @@ def parse_stack_sizes(prefix, elf, addr_to_name, name_to_addr, func_sizes):
                 alt = current_addr & ~1
                 if alt in addr_to_name:
                     current_addr = alt
+            cm = re.search(r"cie=([0-9a-f]+)", line, re.IGNORECASE)
             max_offset = 0
+            if cm:
+                max_offset = cie_offsets.get((section, int(cm.group(1), 16)), 0)
+            fp_cfa = False
             continue
 
         # CFA row: extract offset from e.g. "sp+16" or "r13+24"
-        m = re.search(r"[a-zA-Z]\w*\+(\d+)", line)
-        if m and current_addr is not None:
-            val = int(m.group(1))
+        m = re.search(r"([a-zA-Z]\w*)\+(\d+)", line)
+        if m and cie_key is not None:
+            val = int(m.group(2))
+            if val > cie_offsets[cie_key]:
+                cie_offsets[cie_key] = val
+        elif m and current_addr is not None:
+            val = int(m.group(2))
             if val > max_offset:
                 max_offset = val
+
+            # Once the CFA follows the x86 frame pointer, later pushes and
+            # stack allocations no longer show up in the CFA offset.
+            if m.group(1).lower() in ("rbp", "ebp"):
+                fp_cfa = True
 
     # Flush last FDE
     if current_addr is not None:
@@ -205,6 +243,7 @@ def parse_stack_sizes(prefix, elf, addr_to_name, name_to_addr, func_sizes):
                 "file": "?",
                 "line": "?",
                 "self": max_offset,
+                "fp_cfa": fp_cfa,
                 "code_size": code_size,
                 "qualifier": "static",
                 "reasons": [],
@@ -230,6 +269,7 @@ def resolve_sources(prefix, elf, funcs, name_to_addr):
     out = subprocess.run(
         [prefix + "addr2line", "-fe", elf],
         capture_output=True,
+        env=TOOL_ENV,
         text=True,
         input="\n".join(addrs) + "\n",
     )
@@ -311,26 +351,149 @@ def _is_dynamic_sp_sub(mnemonic, operand_str, sp_re):
     return True
 
 
-def parse_call_graph(prefix, elf, machine):
+def _is_x86(machine):
+    m = machine.upper()
+    return "80386" in m or "X86" in m or "AMD" in m
+
+
+_X86_LEGACY_REGS = {
+    "ax": "rax",
+    "bx": "rbx",
+    "cx": "rcx",
+    "dx": "rdx",
+    "si": "rsi",
+    "di": "rdi",
+    "bp": "rbp",
+    "sp": "rsp",
+}
+
+# Immediate operand: objdump prints hex, Capstone prints small values in
+# decimal.
+_X86_IMM = r"\$(?:0x[0-9a-f]+|\d+)"
+
+_X86_CALLER_SAVED = ("rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11")
+
+
+def _x86_reg(name):
+    """Map any width of an x86 general register to its 64-bit name."""
+
+    name = name.lower().lstrip("%")
+    m = re.match(r"(r\d+)[dwb]?$", name)
+    if m:
+        return m.group(1)
+    m = re.match(r"[re]?([abcd]x|si|di|bp|sp)$", name)
+    if m:
+        return _X86_LEGACY_REGS[m.group(1)]
+    m = re.match(r"([abcd])[lh]$|(si|di|bp|sp)l$", name)
+    if m:
+        return _X86_LEGACY_REGS[(m.group(1) + "x") if m.group(1) else m.group(2)]
+    return name
+
+
+class X86Tracker:
+    """Follow one x86 function through its AT&T disassembly.
+
+    With -mcmodel=large, as NuttX builds x86_64, a direct call is emitted as
+    'movabs $addr,%reg' followed by 'call *%reg', so the target is the
+    immediate last loaded into that register.
+
+    With a frame pointer the CFA follows %rbp right after the prologue, so
+    the CFA offset misses the pushes and %rsp adjustments that come next.
+    The frame size is then the deepest %rsp reached in the function,
+    tracked from pushes, pops and immediate %rsp adjustments.
+    """
+
+    def __init__(self):
+        self.regs = {}
+        self.depth = 8
+        self.fp_depth = 8
+        self.body_depth = 8
+        self.frame = 8
+
+    def _rsp_imm(self, ops):
+        m = re.match(r"\$(-?(?:0x[0-9a-f]+|\d+)),%rsp$", ops)
+        if not m:
+            return None
+        val = int(m.group(1), 0)
+        return val - (1 << 64) if val >= 1 << 63 else val
+
+    def step(self, mnemonic, operand_str):
+        """Account one instruction.
+
+        Returns the target address of a 'call *%reg' whose register holds a
+        known immediate, else None.
+        """
+
+        ops = operand_str.split("#")[0].replace(" ", "").lower()
+        mn = mnemonic.lower()
+
+        if mn.startswith("push"):
+            self.depth += 8
+        elif mn.startswith("pop"):
+            self.depth -= 8
+        elif mn.startswith("sub") and self._rsp_imm(ops) is not None:
+            self.depth += self._rsp_imm(ops)
+        elif mn.startswith("add") and self._rsp_imm(ops) is not None:
+            self.depth -= self._rsp_imm(ops)
+        elif mn.startswith("mov") and ops == "%rsp,%rbp":
+            self.fp_depth = self.depth
+        elif mn.startswith("leave"):
+            self.depth = self.fp_depth - 8
+        elif mn.startswith("ret"):
+            # Code placed after a return is another path through the body,
+            # entered at the depth the body had before the epilogue.
+            self.depth = self.body_depth
+        else:
+            self.body_depth = self.depth
+
+        self.frame = max(self.frame, self.depth)
+
+        if mn in CALL_MNEMONICS:
+            m = re.match(r"\*%(\w+)$", ops)
+            target = self.regs.get(_x86_reg(m.group(1))) if m else None
+            for reg in _X86_CALLER_SAVED:
+                self.regs.pop(reg, None)
+            return target
+
+        m = re.match(_X86_IMM + r",%(\w+)$", ops)
+        if mn.startswith("mov") and m:
+            self.regs[_x86_reg(m.group(1))] = int(ops[1:].split(",")[0], 0)
+            return None
+
+        # AT&T puts the destination last; xchg writes both operands.
+        dests = ops.split(",") if mn.startswith("xchg") else ops.split(",")[-1:]
+        for dest in dests:
+            if dest.startswith("%"):
+                self.regs.pop(_x86_reg(dest), None)
+        return None
+
+
+def parse_call_graph(prefix, elf, machine, addr_to_name):
     """Build call graph by parsing ``objdump -d`` output.
 
-    Returns (graph, dynamic_funcs, svlcx_funcs) where:
+    Returns (graph, dynamic_funcs, svlcx_funcs, x86_frames) where:
       graph: dict mapping caller -> set of (callee_name_or_None, is_indirect).
       dynamic_funcs: set of function names with dynamic stack (alloca/VLA).
       svlcx_funcs: set of functions emitting 'svlcx' (TriCore lower-context
         save); populated for TriCore, empty for other architectures.
+      x86_frames: dict mapping function -> deepest %rsp reached, return
+        address included; populated for x86, empty for other architectures.
     """
 
     sp_re = _sp_pattern(machine)
+    is_x86 = _is_x86(machine)
     graph = {}
     dynamic_funcs = set()
     svlcx_funcs = set()
+    x86_frames = {}
     current_func = None
+    tracker = None
 
     proc = subprocess.Popen(
         [prefix + "objdump", "-d", elf],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
+        env=TOOL_ENV,
         text=True,
     )
 
@@ -343,8 +506,11 @@ def parse_call_graph(prefix, elf, machine):
         # with ".".
         m = re.match(r"^[0-9a-f]+ <(?!\.)(.+)>:\s*$", line)
         if m:
+            if tracker:
+                x86_frames[current_func] = tracker.frame
             current_func = m.group(1)
             graph.setdefault(current_func, set())
+            tracker = X86Tracker() if is_x86 else None
             continue
 
         if current_func is None:
@@ -363,15 +529,19 @@ def parse_call_graph(prefix, elf, machine):
         if len(parts) > 3:
             operand_str += " " + parts[3]
 
+        x86_target = tracker.step(mnemonic, operand_str) if tracker else None
+
         # Check for call instructions
         if mnemonic in CALL_MNEMONICS:
             target_m = re.search(r"<([^>+]+)>", operand_str)
             if target_m:
                 callee = target_m.group(1)
-                if callee in ALLOCA_NAMES:
-                    dynamic_funcs.add(current_func)
-                else:
-                    graph[current_func].add((callee, False))
+            else:
+                callee = addr_to_name.get(x86_target)
+            if callee in ALLOCA_NAMES:
+                dynamic_funcs.add(current_func)
+            elif callee:
+                graph[current_func].add((callee, False))
             else:
                 graph[current_func].add((None, True))
             continue
@@ -386,8 +556,11 @@ def parse_call_graph(prefix, elf, machine):
         if mnemonic == "svlcx":
             svlcx_funcs.add(current_func)
 
+    if tracker:
+        x86_frames[current_func] = tracker.frame
+
     proc.wait()
-    return graph, dynamic_funcs, svlcx_funcs
+    return graph, dynamic_funcs, svlcx_funcs, x86_frames
 
 
 def _elf_class_endian(elf):
@@ -444,6 +617,7 @@ def _build_section_map(prefix, elf):
     out = subprocess.run(
         [prefix + "readelf", "-SW", elf],
         capture_output=True,
+        env=TOOL_ENV,
         text=True,
     )
     if out.returncode != 0:
@@ -473,8 +647,8 @@ def parse_call_graph_capstone(elf, addr_to_name, func_sizes, machine, is_thumb, 
     makes it impractically slow on ELFs with very large symbol tables.
     Function code bytes are read directly via the section VMA-to-offset
     map, and call targets are resolved through the symbol table already
-    built in phase 1.  Returns (graph, dynamic_funcs, svlcx_funcs) with
-    the same shape as parse_call_graph().
+    built in phase 1.  Returns (graph, dynamic_funcs, svlcx_funcs,
+    x86_frames) with the same shape as parse_call_graph().
     """
     import bisect
 
@@ -509,6 +683,10 @@ def parse_call_graph_capstone(elf, addr_to_name, func_sizes, machine, is_thumb, 
     sp_re = _sp_pattern(machine)
     md = capstone.Cs(arch, mode)
     md.detail = False
+    is_x86 = arch == capstone.CS_ARCH_X86
+    if is_x86:
+        # X86Tracker parses AT&T operands, as objdump prints them.
+        md.syntax = capstone.CS_OPT_SYNTAX_ATT
     # Skip undecodable bytes (e.g. TriCore context-save instructions
     # Capstone does not model) instead of aborting the whole function,
     # which would lose every subsequent call edge.
@@ -536,6 +714,7 @@ def parse_call_graph_capstone(elf, addr_to_name, func_sizes, machine, is_thumb, 
     graph = {}
     dynamic_funcs = set()
     svlcx_funcs = set()
+    x86_frames = {}
     call_re = re.compile(r"0x([0-9a-f]+)")
 
     with open(elf, "rb") as f:
@@ -549,12 +728,17 @@ def parse_call_graph_capstone(elf, addr_to_name, func_sizes, machine, is_thumb, 
                 continue
             f.seek(file_off)
             code = f.read(min(size, avail))
+            tracker = X86Tracker() if is_x86 else None
             for insn in md.disasm(code, addr):
                 mn = insn.mnemonic.lower()
                 ops = insn.op_str
+                x86_target = tracker.step(mn, ops) if tracker else None
                 if mn in CALL_MNEMONICS:
                     tm = call_re.search(ops)
-                    if tm:
+                    if x86_target is not None:
+                        callee = resolve_callee(x86_target)
+                        edges.add((callee, False) if callee else (None, True))
+                    elif tm and not ops.lstrip().startswith("*"):
                         callee = resolve_callee(int(tm.group(1), 16))
                         if callee and callee in ALLOCA_NAMES:
                             dynamic_funcs.add(name)
@@ -584,8 +768,10 @@ def parse_call_graph_capstone(elf, addr_to_name, func_sizes, machine, is_thumb, 
                 # TRICORE modes; no opcode-byte match needed.
                 if mn == "svlcx":
                     svlcx_funcs.add(name)
+            if tracker:
+                x86_frames[name] = tracker.frame
 
-    return graph, dynamic_funcs, svlcx_funcs
+    return graph, dynamic_funcs, svlcx_funcs, x86_frames
 
 
 def compute_worst_stack(funcs, graph, recursion_depth):
@@ -943,7 +1129,7 @@ def main():
     use_capstone = args.engine == "capstone"
     if use_capstone:
         try:
-            graph, dynamic_funcs, svlcx_funcs = parse_call_graph_capstone(
+            graph, dynamic_funcs, svlcx_funcs, x86_frames = parse_call_graph_capstone(
                 args.elf,
                 addr_to_name,
                 func_sizes,
@@ -966,9 +1152,15 @@ def main():
             use_capstone = False
 
     if not use_capstone:
-        graph, dynamic_funcs, svlcx_funcs = parse_call_graph(
-            args.prefix, args.elf, machine
+        graph, dynamic_funcs, svlcx_funcs, x86_frames = parse_call_graph(
+            args.prefix, args.elf, machine, addr_to_name
         )
+
+    # x86 frame-pointer functions: the CFA offset stops at the frame pointer
+    # setup, so take the frame size from the %rsp tracking instead.
+    for name, frame in x86_frames.items():
+        if name in funcs and funcs[name]["fp_cfa"]:
+            funcs[name]["self"] = max(funcs[name]["self"], frame)
 
     # Mark functions with dynamic stack allocation (alloca/VLA)
     for name in dynamic_funcs:

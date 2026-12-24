@@ -125,7 +125,7 @@ static uint32_t imx9_a55_frequency(void)
  * Public Functions
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
+#ifdef CONFIG_ARCH_HAVE_MULTICPU
 
 /****************************************************************************
  * Public Functions
@@ -160,7 +160,7 @@ int arm64_get_cpuid(uint64_t mpid)
   return MPID_TO_CORE(mpid);
 }
 
-#endif /* CONFIG_SMP */
+#endif /* CONFIG_ARCH_HAVE_MULTICPU */
 
 /****************************************************************************
  * Name: arm64_el_init

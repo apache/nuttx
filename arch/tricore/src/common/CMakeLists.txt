@@ -88,6 +88,11 @@ if(CONFIG_ARCH_JUMP_LABEL)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
+nuttx_add_aux_library(STARTUP_OBJS crt0.c)
+target_compile_options(
+  STARTUP_OBJS
+  PRIVATE
+    $<GENEX_EVAL:$<TARGET_PROPERTY:nuttx_global,NUTTX_ELF_APP_COMPILE_OPTIONS>>)
 target_sources(nuttx PRIVATE tricore_doirq.c)
 
 # The trap vectors are placed by the linker script and not referenced by symbol,

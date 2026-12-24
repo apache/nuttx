@@ -192,7 +192,8 @@ static ssize_t loop_read(FAR struct inode *inode, FAR unsigned char *buffer,
   DEBUGASSERT(inode->i_private);
   dev = inode->i_private;
 
-  if (start_sector + nsectors > dev->nsectors)
+  if (start_sector >= dev->nsectors ||
+      nsectors > dev->nsectors - start_sector)
     {
       ferr("ERROR: Read past end of file\n");
       return -EIO;
@@ -200,7 +201,7 @@ static ssize_t loop_read(FAR struct inode *inode, FAR unsigned char *buffer,
 
   /* Calculate the offset to read the sectors and seek to the position */
 
-  offset = start_sector * dev->sectsize + dev->offset;
+  offset = (off_t)start_sector * dev->sectsize + dev->offset;
 
   /* dev->devfile's file position is shared by all users of this loop device,
    * so the seek and read below must be atomic; a concurrent reader could
@@ -264,9 +265,21 @@ static ssize_t loop_write(FAR struct inode *inode,
   DEBUGASSERT(inode->i_private);
   dev = inode->i_private;
 
+  if (!dev->writeenabled)
+    {
+      return -EACCES;
+    }
+
+  if (start_sector >= dev->nsectors ||
+      nsectors > dev->nsectors - start_sector)
+    {
+      ferr("ERROR: Write past end of file\n");
+      return -EIO;
+    }
+
   /* Calculate the offset to write the sectors and seek to the position */
 
-  offset = start_sector * dev->sectsize + dev->offset;
+  offset = (off_t)start_sector * dev->sectsize + dev->offset;
 
   ret = nxmutex_lock(&dev->lock);
   if (ret < 0)
@@ -356,12 +369,10 @@ int losetup(FAR const char *devname, FAR const char *filename,
 
   /* Sanity check */
 
-#ifdef CONFIG_DEBUG_FEATURES
-  if (devname == NULL || filename == NULL || sectsize == 0)
+  if (devname == NULL || filename == NULL || sectsize == 0 || offset < 0)
     {
       return -EINVAL;
     }
-#endif
 
   /* Get the size of the file */
 
@@ -374,7 +385,7 @@ int losetup(FAR const char *devname, FAR const char *filename,
 
   /* Check if the file system is big enough for one block */
 
-  if (sb.st_size - offset < sectsize)
+  if (offset > sb.st_size || sb.st_size - offset < sectsize)
     {
       ferr("ERROR: File is too small for blocksize\n");
       return -ERANGE;
@@ -460,12 +471,10 @@ int loteardown(FAR const char *devname)
 
   /* Sanity check */
 
-#ifdef CONFIG_DEBUG_FEATURES
   if (devname == NULL)
     {
       return -EINVAL;
     }
-#endif
 
   /* Open the block driver associated with devname so that we can get the
    * inode reference.
@@ -476,6 +485,12 @@ int loteardown(FAR const char *devname)
     {
       ferr("ERROR: Failed to open %s: %d\n", devname, -ret);
       return ret;
+    }
+
+  if (inode->u.i_bops != &g_bops)
+    {
+      close_blockdriver(inode);
+      return -EINVAL;
     }
 
   /* Inode private data is a reference to the loop device structure */
@@ -495,6 +510,10 @@ int loteardown(FAR const char *devname)
   /* Otherwise, unregister the block device */
 
   ret = unregister_blockdriver(devname);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   /* Release the device structure */
 

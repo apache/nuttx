@@ -117,6 +117,10 @@ Mouse / Touchscreen Drivers
 
     Device path config: ``MICROWINDOWS_MOUSE_PATH`` (default ``/dev/mouse0``).
 
+    By default, the USB HID mouse (``CONFIG_USBHOST_HIDMOUSE``) reports
+    accumulated absolute x/y positions.  Enable
+    ``CONFIG_USBHOST_HIDMOUSE_RELATIVE`` to report relative x/y movement.
+
 ``MICROWINDOWS_MOUSE_TS``
     Reads ``touch_sample_s`` events from ``/dev/input0`` (path configurable).
     Supports absolute positioning.

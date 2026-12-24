@@ -93,39 +93,33 @@ static void rp2040_handle_irqreq(int irqreq)
 int rp2040_cpu_call_handler(int irq, void *c, void *arg)
 {
   int cpu = this_cpu();
-  int irqreq;
+  int irqreq = 0;
   uint32_t stat;
 
-  nxsched_cpu_call_handler(irq, c, arg);
+  /* Consume FIFO before draining; new requests retrigger the handler. */
 
   stat = getreg32(RP2040_SIO_FIFO_ST);
-  if (stat & (RP2040_SIO_FIFO_ST_ROE | RP2040_SIO_FIFO_ST_WOF))
+  if ((stat & (RP2040_SIO_FIFO_ST_ROE | RP2040_SIO_FIFO_ST_WOF)) != 0)
     {
-      /* Clear sticky flag */
-
       putreg32(0, RP2040_SIO_FIFO_ST);
     }
 
-  if (!(stat & RP2040_SIO_FIFO_ST_VLD))
+  if ((stat & RP2040_SIO_FIFO_ST_VLD) != 0)
     {
-      /* No data received */
+      irqreq = getreg32(RP2040_SIO_FIFO_RD);
+      if (irqreq != 0)
+        {
+          rp2040_handle_irqreq(irqreq);
+        }
 
-      return OK;
+      nxsched_cpu_call_handler(irq, c, arg);
+
+      if (irqreq == 0)
+        {
+          DPRINTF("cpu%d will be paused\n", cpu);
+          nxsched_process_delivered(cpu);
+        }
     }
-
-  irqreq = getreg32(RP2040_SIO_FIFO_RD);
-
-  if (irqreq != 0)
-    {
-      /* Handle IRQ enable/disable request */
-
-      rp2040_handle_irqreq(irqreq);
-      return OK;
-    }
-
-  DPRINTF("cpu%d will be paused\n", cpu);
-
-  nxsched_process_delivered(cpu);
 
   return OK;
 }

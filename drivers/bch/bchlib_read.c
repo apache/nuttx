@@ -79,6 +79,11 @@ ssize_t bchlib_read(FAR void *handle, FAR char *buffer, off_t offset,
 
   /* Get rid of this special case right away */
 
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
   if (len < 1)
     {
       return 0;
@@ -143,9 +148,22 @@ ssize_t bchlib_read(FAR void *handle, FAR char *buffer, off_t offset,
   if (len >= bch->sectsize)
     {
       nsectors = len / bch->sectsize;
-      if (sector + nsectors > bch->nsectors)
+      if (nsectors > bch->nsectors - sector)
         {
           nsectors = bch->nsectors - sector;
+        }
+
+      /* Flush the cached sector if it is dirty and overlaps this read */
+
+      if (bch->dirty && sector <= bch->sector &&
+          bch->sector < sector + nsectors)
+        {
+          ret = bchlib_flushsector(bch, false);
+          if (ret < 0)
+            {
+              ferr("ERROR: Flush failed: %d\n", ret);
+              return ret;
+            }
         }
 
       ret = bch->inode->u.i_bops->read(bch->inode, (FAR uint8_t *)buffer,

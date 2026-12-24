@@ -118,6 +118,30 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired);
 #define wd_in_callback()   hrtimer_is_referenced(&g_wdtimer, this_cpu())
 
 /****************************************************************************
+ * Inline functions
+ ****************************************************************************/
+
+/* Return the absolute expiration time of a watchdog.  On 64-bit
+ * architectures the expiration is read atomically; on 32-bit
+ * architectures the read needs a critical section.
+ */
+
+static inline_function uint64_t wd_expired(FAR struct wdog_s *wdog)
+{
+  DEBUGASSERT(wdog != NULL);
+
+#ifdef CONFIG_ARCH_64BIT
+  return wdog->timer.expired;
+#else
+  irqstate_t flags = enter_critical_section();
+  uint64_t expired = wdog->timer.expired;
+
+  leave_critical_section(flags);
+  return expired;
+#endif
+}
+
+/****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
 

@@ -53,11 +53,50 @@
 #  include "efr32_spi.h"
 #endif
 
+#if defined(CONFIG_I2C_DRIVER) && defined(CONFIG_EFR32_I2C)
+#  include <nuttx/i2c/i2c_master.h>
+#  include "efr32_i2c.h"
+#endif
+
 #ifdef CONFIG_EFR32_WDOG0
 #  include "efr32_wdog.h"
 #endif
 
 #include "xg24-ek2703a.h"
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: efr32_i2c_register
+ *
+ * Description:
+ *   Register one I2C bus as the character device /dev/i2c<bus>.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_I2C_DRIVER) && defined(CONFIG_EFR32_I2C)
+static void efr32_i2c_register(int bus)
+{
+  FAR struct i2c_master_s *i2c;
+  int ret;
+
+  i2c = efr32_i2cbus_initialize(bus);
+  if (i2c == NULL)
+    {
+      syslog(LOG_ERR, "Failed to initialize I2C%d\n", bus);
+      return;
+    }
+
+  ret = i2c_register(i2c, bus);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "Failed to register /dev/i2c%d: %d\n", bus, ret);
+      efr32_i2cbus_uninitialize(i2c);
+    }
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -162,6 +201,18 @@ int efr32_bringup(void)
           syslog(LOG_ERR, "ERROR: Failed to register /dev/spi1: %d\n", ret);
         }
     }
+#endif
+
+#if defined(CONFIG_I2C_DRIVER) && defined(CONFIG_EFR32_I2C0)
+  /* I2C0: mikroBUS socket (PB4/PB5) */
+
+  efr32_i2c_register(0);
+#endif
+
+#if defined(CONFIG_I2C_DRIVER) && defined(CONFIG_EFR32_I2C1)
+  /* I2C1: Qwiic connector (PC4/PC5) */
+
+  efr32_i2c_register(1);
 #endif
 
 #ifdef CONFIG_EFR32_WDOG0

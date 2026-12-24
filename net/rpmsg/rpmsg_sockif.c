@@ -1090,7 +1090,14 @@ static int rpmsg_socket_connect_internal(FAR struct socket *psock)
 
       ret = net_sem_timedwait(&conn->sendsem,
                               _SO_TIMEOUT(conn->sconn.s_sndtimeo));
-      if (!conn->ept.rdev || atomic_read(&conn->unbind))
+
+      /* The peer may close the connection right after the handshake:
+       * the connect has completed, recv() reads the data the peer sent
+       * and then the end-of-file.
+       */
+
+      if (conn->sendsize == 0 &&
+          (!conn->ept.rdev || atomic_read(&conn->unbind)))
         {
           ret = -ECONNRESET;
         }

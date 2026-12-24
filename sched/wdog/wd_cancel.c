@@ -94,7 +94,7 @@ int wd_cancel_internal(FAR struct wdog_s *wdog)
 
           FAR hrtimer_t *first = hrtimer_queue_first(&g_wdqueue);
 
-          if (first)
+          if (first != NULL)
             {
               hrtimer_start_absolute(&g_wdtimer, wd_timer, first->expired);
             }

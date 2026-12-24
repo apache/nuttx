@@ -90,15 +90,26 @@ void _exit(int status)
    * once, or does something very naughty.
    */
 
-  atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING);
+  if ((atomic_or(&tcb->shared_flags, TCB_FLAG_EXIT_PROCESSING) &
+       TCB_FLAG_EXIT_PROCESSING) != 0)
+    {
+      /* If the TCB is already in the exiting state, we
+       * should allow the killing task to execute normally first.
+       * We stop the execution here.
+       */
 
-  nxtask_exithook(tcb, status, TSTATE_TASK_RUNNING);
-
-  /* Make sure that we are in a critical section with local interrupts.
-   * The IRQ state will be restored when the next task is started.
-   */
+      nxsched_park_task();
+    }
 
   enter_critical_section();
 
+  nxtask_exithook(tcb, status, TSTATE_TASK_RUNNING);
+
+  /* In nxtask_exithook, nxmutex_lock is used, and nxmutex_lock depends
+   * on nxsched_get_tcb. Therefore, we move nxsched_releasepid
+   * to this position.
+   */
+
+  nxsched_releasepid(tcb->pid);
   up_exit(status);
 }

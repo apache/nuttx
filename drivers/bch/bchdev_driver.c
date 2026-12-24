@@ -414,7 +414,12 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           FAR struct geometry *geo = (FAR struct geometry *)((uintptr_t)arg);
 
-          DEBUGASSERT(geo != NULL && bch->inode && bch->inode->u.i_bops &&
+          if (geo == NULL)
+            {
+              return -EINVAL;
+            }
+
+          DEBUGASSERT(bch->inode && bch->inode->u.i_bops &&
                       bch->inode->u.i_bops->geometry);
 
           ret = bch->inode->u.i_bops->geometry(bch->inode, geo);
@@ -435,7 +440,20 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case DIOC_SETKEY:
         {
-          memcpy(bch->key, (FAR void *)arg, CONFIG_BCH_ENCRYPTION_KEY_SIZE);
+          if ((FAR void *)((uintptr_t)arg) == NULL)
+            {
+              return -EINVAL;
+            }
+
+          ret = nxmutex_lock(&bch->lock);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
+          memcpy(bch->key, (FAR void *)((uintptr_t)arg),
+                 CONFIG_BCH_ENCRYPTION_KEY_SIZE);
+          nxmutex_unlock(&bch->lock);
           ret = OK;
         }
         break;
@@ -443,9 +461,19 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case BIOC_DISCARD:
         {
-          /* Invalidate the sector so next read is from the device- */
+          /* Discard any cached sector data so the next read comes from the
+           * device and a stale dirty flag cannot flush to sector (size_t)-1.
+           */
 
+          ret = nxmutex_lock(&bch->lock);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
+          bch->dirty  = false;
           bch->sector = (size_t)-1;
+          nxmutex_unlock(&bch->lock);
           goto ioctl_default;
         }
 
@@ -453,7 +481,14 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           /* Flush any dirty pages remaining in the cache */
 
+          ret = nxmutex_lock(&bch->lock);
+          if (ret < 0)
+            {
+              return ret;
+            }
+
           ret = bchlib_flushsector(bch, false);
+          nxmutex_unlock(&bch->lock);
           if (ret < 0)
             {
               break;

@@ -188,6 +188,8 @@ int nxtask_init_with_heapsize(FAR struct tcb_s *tcb, const char *name,
   nxtask_joininit(tcb);
 #endif
 
+  nxsem_init(&tcb->exit_sem, 0, 0);
+
   /* Duplicate the parent tasks environment */
 
   ret = env_dup(tcb->group->tg_info, envp);
@@ -314,6 +316,8 @@ errout_with_group:
 
   nxtask_joindestroy(tcb);
 
+  nxsem_destroy(&tcb->exit_sem);
+
   group_leave(tcb);
 
 errout:
@@ -370,9 +374,18 @@ void nxtask_uninit(FAR struct tcb_s *tcb)
 
   nxtask_drop_child(tcb);
 
+  /* Leave the group to close the files and release the other resources */
+
+  group_leave(tcb);
+
   /* Release all resources associated with the TCB... Including the TCB
    * itself.
    */
 
+  /* nxsched_release_tcb does not release group resources;
+   * group_leave is needed to free env/files allocated by nxtask_init.
+   */
+
+  group_leave(tcb);
   nxsched_release_tcb(tcb, tcb->flags & TCB_FLAG_TTYPE_MASK);
 }

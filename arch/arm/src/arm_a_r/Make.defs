@@ -60,6 +60,10 @@ ifeq ($(CONFIG_ENABLE_ALL_SIGNALS),y)
   CMN_CSRCS += arm_schedulesigaction.c arm_sigdeliver.c
 endif
 
+ifeq ($(CONFIG_ARCH_HAVE_BOOT_ENTRY),y)
+  CMN_ASRCS += arm_boot_image.S
+endif
+
 ifeq ($(CONFIG_LIB_SYSCALL),y)
   CMN_ASRCS += arm_dispatch_syscall.S
 endif
@@ -149,4 +153,8 @@ ifeq ($(CONFIG_ARCH_PERF_EVENTS_USER_ACCESS),y)
   ifneq ($(CONFIG_BUILD_FLAT),y)
     CMN_UCSRCS += arm_perf.c
   endif
+endif
+
+ifeq ($(CONFIG_ARM_PMUV2),y)
+  CMN_CSRCS += arm_pmuv2.c
 endif

@@ -424,6 +424,15 @@ struct note_threadtime_s
   clock_t elapsed;
 };
 
+/* Maximum note structure for temporary buffer when copying from byte stream.
+ */
+
+struct note_max_s
+{
+  struct note_common_s cmn;
+  uint8_t data[256 - sizeof(struct note_common_s)];
+};
+
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/

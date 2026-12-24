@@ -261,9 +261,13 @@ static void sim_x11uninit(void)
 
   if (g_shmcheckpoint > 1)
     {
-#ifdef CONFIG_SIM_X11NOSHM
-      g_image->data = g_framebuffer;
-#endif
+      /* Restore the allocation base for images that own their data. */
+
+      if (!b_useshm)
+        {
+          g_image->data = g_framebuffer;
+        }
+
       host_uninterruptible(XDestroyImage, g_image);
     }
 

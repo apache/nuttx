@@ -62,6 +62,32 @@ config NET_CANFORWARD_HASH_BITS
 		inverted rules.  The table is allocated on the first rule added
 		to a device: (2^N + 1) * sizeof(dq_queue_t) bytes.
 
+config NET_CANFORWARD_IEEE1722ACF
+	bool "Enable ieee1722 acf function support"
+	default n
+	depends on NET_CANFORWARD
+
+config NET_IEEE1722ACF_CAN_RX_TIMESTAMP
+	bool "Reuse CAN IOB receive timestamp for ACF CAN message"
+	default n
+	depends on NET_CANFORWARD_IEEE1722ACF && NET_TIMESTAMP
+	---help---
+		When enabled, the IEEE 1722 ACF CAN message timestamp will
+		prefer the receive timestamp already carried in the source
+		CAN IOB (io_time) if it is valid (non-zero).  This provides
+		a more accurate timestamp when the CAN frame was received
+		through a gateway route with hardware RX timestamping.
+		If the IOB timestamp is not valid, it falls back to reading
+		the stream PTP / system clock.
+
+config NET_IEEE1722_PKTSIZE
+	int "IEEE 1722 packet buffer size"
+	default NET_ETH_PKTSIZE
+	depends on NET_CANFORWARD_IEEE1722ACF
+	range 0 NET_ETH_PKTSIZE
+	---help---
+		Packet buffer size for IEEE 1722 (Audio Video Bridging) packets.
+
 config NET_IPFORWARD_BROADCAST
 	bool "Forward broadcast/multicast packets"
 	default n
@@ -107,8 +133,8 @@ config NET_IPFORWARD_MULTICAST_NENTRIES
 	---help---
 		The maximum number of (*,G) entries of the multicast forwarding
 		table, for IPv4 and IPv6 together.  The table is statically
-		allocated, each entry takes 24 bytes with IPv6 and 12 bytes
-		without.
+		allocated, each entry takes 56 bytes when IPv6 is enabled and
+		44 bytes for IPv4 only.
 
 config NET_FORWARD_NCALLBACKS
 	int "Temporary cached forward callbacks max number"

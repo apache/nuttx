@@ -37,6 +37,7 @@
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/uio.h>
+#include <nuttx/debug.h>
 #include <nuttx/kmalloc.h>
 #include <nuttx/net/net.h>
 #include <nuttx/sched.h>
@@ -72,6 +73,7 @@ static int psock_sendmsg_check(FAR struct socket *psock,
 
   if (psock == NULL || psock->s_conn == NULL)
     {
+      nwarn("WARNING: Invalid socket or connection\n");
       return -EBADF;
     }
 
@@ -79,6 +81,7 @@ static int psock_sendmsg_check(FAR struct socket *psock,
 
   if (msg == NULL)
     {
+      nwarn("WARNING: Invalid message structure\n");
       return -EINVAL;
     }
 
@@ -92,6 +95,7 @@ static int psock_sendmsg_check(FAR struct socket *psock,
   if (msg->msg_iov == NULL ||
       (psock->s_type != SOCK_DGRAM && msg->msg_iov->iov_base == NULL))
     {
+      nwarn("WARNING: Invalid message structure or iov pointer\n");
       return -EINVAL;
     }
 

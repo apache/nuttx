@@ -120,6 +120,7 @@ endif
 # Default toolchain
 
 CC      = $(CROSSDEV)tricore-elf-gcc
+AS      = $(CROSSDEV)tricore-elf-gcc
 CXX     = $(CROSSDEV)tricore-elf-g++
 CPP     = $(CROSSDEV)tricore-elf-gcc -E -P -x c
 LD      = $(CROSSDEV)tricore-elf-gcc
@@ -216,3 +217,31 @@ endif
 ifeq ($(CONFIG_LIBCXXTOOLCHAIN),y)
   EXTRA_LIBS += $(wildcard $(shell $(CC) $(ARCHCPUFLAGS) --print-file-name=libstdc++.a))
 endif
+
+# Loadable module definitions
+
+CMODULEFLAGS = $(CFLAGS) -fvisibility=hidden
+LDMODULEFLAGS = -r -T $(call CONVERT_PATH,$(TOPDIR)/libs/libc/modlib/gnu-elf.ld)
+
+# ELF module definitions
+
+CELFFLAGS = $(CFLAGS) -fvisibility=hidden
+CXXELFFLAGS = $(CXXFLAGS)-fvisibility=hidden
+
+ifneq ($(CONFIG_BINFMT_ELF_EXECUTABLE),y)
+  LDELFFLAGS += -r
+  LDELFFLAGS += -Wl,--unresolved-symbols=ignore-in-object-files
+  LDELFFLAGS += -Wl,--emit-relocs
+endif
+
+# LD is the gcc driver, which does not inherit ARCHCPUFLAGS: without the
+# core flags the underlying ld would default to TC1.2 and reject TC1.6.2
+# objects.  The same applies to the ELF module link, and MODULELD being
+# the compiler driver means the raw linker options the application
+# makefiles pass (e.g. --defsym for the module priority and heap size)
+# must be forwarded through -Wl,.
+
+LDELFFLAGS += $(ARCHCPUFLAGS)
+LDMODULEFLAGS += $(ARCHCPUFLAGS)
+
+MODLD_DEFSYM = -Wl,--defsym=

@@ -481,7 +481,8 @@ config USBHOST_HIDMOUSE
 	default n
 	depends on !INT_DISABLE
 	select INPUT
-	select INPUT_MOUSE
+	select INPUT_TOUCHSCREEN if HIDMOUSE_TSCIF
+	select INPUT_MOUSE if !HIDMOUSE_TSCIF
 	---help---
 		Enable support for the mouse class driver.
 
@@ -506,6 +507,16 @@ config HIDMOUSE_TSCIF
 		pressed.  This behavior is necessary to provide the positional data
 		would would be needed to drive a cursor.  Without a cursor of some
 		kind, the mouse is not very useful.  So this option may not be useful.
+
+config USBHOST_HIDMOUSE_RELATIVE
+	bool "Relative mouse coordinates"
+	default n
+	depends on !HIDMOUSE_TSCIF
+	---help---
+		Report the scaled relative X/Y displacement in each HID report in
+		normal mouse mode.  The default reports accumulated, clipped X/Y
+		positions compatible with the original HID mouse interface.  This
+		option does not affect touchscreen emulation.
 
 config HIDMOUSE_DEFPRIO
 	int "Polling Thread Priority"
@@ -545,6 +556,7 @@ config HIDMOUSE_XMAX
 	range 0 32767
 	---help---
 		This is the maximum value of the X position that will be reported.
+		Used with touchscreen emulation and the default mouse-coordinate mode.
 		Default: 320
 
 config HIDMOUSE_YMAX
@@ -553,15 +565,17 @@ config HIDMOUSE_YMAX
 	range 0 32767
 	---help---
 		This is the maximum value of the Y position that will be reported.
+		Used with touchscreen emulation and the default mouse-coordinate mode.
 		Default: 240
 
 config HIDMOUSE_XSCALE
 	hex "X scaling factor"
 	default 0x00010000
 	---help---
-		Mouse positions are accumulated from X/Y displacements reported by
-		the mouse device. This setting provides a scaling value for the X
-		displacement.  This is a fixed precision floating point number with
+		This setting provides a scaling value for the X displacement
+		reported by the mouse device.  The default mouse-coordinate mode and
+		touchscreen emulation accumulate it into a position.  Relative mouse
+		mode reports the scaled displacement of each report.  This is a fixed precision floating point number with
 		16 bits of fraction.  So a value of 0x00010000 is 1.0, 0x00018000
 		is 1.5, 0x00024000 is 2.25, etc.
 
@@ -574,9 +588,10 @@ config HIDMOUSE_YSCALE
 	hex "Y scaling factor"
 	default 0x00010000
 	---help---
-		Mouse positions are accumulated from X/Y displacements reported by
-		the mouse device. This setting provides a scaling value for the Y
-		displacement.  This is a fixed precision floating point number with
+		This setting provides a scaling value for the Y displacement
+		reported by the mouse device.  The default mouse-coordinate mode and
+		touchscreen emulation accumulate it into a position.  Relative mouse
+		mode reports the scaled displacement of each report.  This is a fixed precision floating point number with
 		16 bits of fraction.  So a value of 0x00010000 is 1.0, 0x00018000
 		is 1.5, 0x00024000 is 2.25, etc.
 
@@ -589,39 +604,43 @@ config HIDMOUSE_XTHRESH
 	int "X threshold"
 	default 12
 	---help---
-		New mouse positions will only be reported when the X or Y data changes by these
-		thresholds. This tradeoff reduces data rate for some loss in dragging accuracy.
-		Both X and Y axis thresholding can be disabled by setting this value to zero.
+		Mouse movement will only be reported when the scaled X or Y
+		displacement of a report reaches these thresholds in relative mouse
+		mode.  The default mouse-coordinate mode compares accumulated
+		positions.  Not used with HIDMOUSE_TSCIF.  Both X and Y axis thresholding can be disabled by
+		setting this value to zero.
 
 		Default: 12
 
-config HIDMOUSE_THRESHY
+config HIDMOUSE_YTHRESH
 	int "Y threshold"
 	default 12
 	---help---
-		New touch positions will only be reported when the X or Y data changes by these
-		thresholds. This tradeoff reduces data rate for some loss in dragging accuracy.
-		Both X and Y axis thresholding can be disabled by setting this value to zero.
+		Mouse movement will only be reported when the scaled X or Y
+		displacement of a report reaches these thresholds in relative mouse
+		mode.  The default mouse-coordinate mode compares accumulated
+		positions.  Not used with HIDMOUSE_TSCIF.  Both X and Y axis thresholding can be disabled by
+		setting this value to zero.
 
 		Default: 12
 
-if INPUT_MOUSE_WHEEL
+if !HIDMOUSE_TSCIF
 
 config HIDMOUSE_WMAX
 	int "Maximum wheel position"
 	default 320
 	range 0 32767
 	---help---
-		This is the maximum value of the wheel position that will be
-		reported. Default: 320
+		The mouse interface reports wheel displacements, so this value is
+		not used by the driver.  Default: 320
 
 config HIDMOUSE_WSCALE
 	hex "Wheel scaling factor"
 	default 0x00010000
 	---help---
-		Mouse wheel position are accumulated from wheel displacements
-		reported by the mouse device. This setting provides a scaling
-		value for the wheel displacement.  This is a fixed precision
+		This setting provides a scaling value for the wheel displacement
+		reported by the mouse device.  The scaled displacement of each
+		report is reported.  This is a fixed precision
 		floating point number with 16 bits of fraction.  So a value of
 		0x00010000 is 1.0, 0x00018000 is 1.5, 0x00024000 is 2.25, etc.
 
@@ -634,13 +653,12 @@ config HIDMOUSE_WTHRESH
 	int "Wheel threshold"
 	default 1
 	---help---
-		New wheel positions will only be reported when the wheel position
-		changes by these thresholds. This tradeoff reduces data rate for some
-		loss in wheel responsiveness.
+		Wheel movement will only be reported when the scaled wheel
+		displacement of a report reaches this threshold.
 
 		Default: 1
 
-endif # INPUT_MOUSE_WHEEL
+endif # !HIDMOUSE_TSCIF
 endif # USBHOST_HIDMOUSE
 
 config USBHOST_XBOXCONTROLLER

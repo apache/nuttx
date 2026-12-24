@@ -180,14 +180,16 @@ int ftruncate(int fd, off_t length)
   /* Perform the truncate operation */
 
   ret = file_truncate(filep, length);
-  file_put(filep);
   if (ret >= 0)
     {
 #ifdef CONFIG_FS_NOTIFY
       notify_write(filep);
 #endif
+      file_put(filep);
       return 0;
     }
+
+  file_put(filep);
 
   fwarn("WARNING: file_truncate() failed: %d\n", ret);
 

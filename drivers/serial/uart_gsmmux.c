@@ -878,6 +878,7 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
               {
                 gsmmux_warn("len0 error, skip %02x\n", ch);
                 gsmmux->state = GSMMUX_STATE_INIT;
+                break;
               }
 
             gsmmux->fcs = gsmmux_frame_fcs_add(gsmmux->fcs, ch);
@@ -901,7 +902,8 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
               }
             else
               {
-                gsmmux->state = GSMMUX_STATE_DATA;
+                gsmmux->state = gsmmux->len ? GSMMUX_STATE_DATA :
+                                GSMMUX_STATE_FCS;
               }
             break;
           case GSMMUX_STATE_DATA:

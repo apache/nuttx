@@ -657,6 +657,18 @@ void tcp_free_rx_buffers(FAR struct tcp_conn_s *conn);
 void tcp_free(FAR struct tcp_conn_s *conn);
 
 /****************************************************************************
+ * Name: tcp_close_work
+ *
+ * Description:
+ *   Deferred free for a TCP connection. Queued via work_queue(LPWORK) to
+ *   avoid freeing a connection while the TCP connection list is being
+ *   traversed (which would cause use-after-free).
+ *
+ ****************************************************************************/
+
+void tcp_close_work(FAR void *param);
+
+/****************************************************************************
  * Name: tcp_conn_cmp
  *
  * Description:
@@ -1605,25 +1617,6 @@ void tcp_appsend(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
 
 void tcp_rexmit(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn,
                 uint32_t result);
-
-/****************************************************************************
- * Name: tcp_send_txnotify
- *
- * Description:
- *   Notify the appropriate device driver that we are have data ready to
- *   be send (TCP)
- *
- * Input Parameters:
- *   psock - Socket state structure
- *   conn  - The TCP connection structure
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void tcp_send_txnotify(FAR struct socket *psock,
-                       FAR struct tcp_conn_s *conn);
 
 /****************************************************************************
  * Name: tcp_ipv4_input

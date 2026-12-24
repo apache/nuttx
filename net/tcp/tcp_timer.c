@@ -639,11 +639,29 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
                   conn->tcpstateflags = TCP_CLOSED;
                   ninfo("TCP state: TCP_SYN_RCVD->TCP_CLOSED\n");
 
-                  /* Finally, we must free this TCP connection structure */
+                  /* Notify the application that the connection has
+                   * timed out. Only do this for active connect()
+                   * (TCP_SYN_SENT → TCP_SYN_RCVD via simultaneous
+                   * open), not for passive backlog connections.
+                   *
+                   * For the connecting case, let the callback handle
+                   * cleanup and jump to done (matching TCP_SYN_SENT
+                   * path).  For passive backlog, defer the free to
+                   * avoid use-after-free when traversing the TCP
+                   * connection list.
+                   */
+
+                  if (_SS_ISCONNECTING(conn->sconn.s_flags))
+                    {
+                      tcp_callback(dev, conn, TCP_TIMEDOUT);
+                      goto done;
+                    }
 
                   conn->crefs = 0;
+                  conn->flags |= TCP_CLOSE_ARRANGED;
                   conn_unlock(&conn->sconn);
-                  tcp_free(conn);
+                  work_queue(LPWORK, &conn->clswork,
+                             tcp_close_work, conn, 0);
                   return;
                 }
 
@@ -673,14 +691,14 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
                   goto done;
                 }
 
-              /* Exponential backoff: this timeout doubles the wait for
-               * the next one (RFC 6298, section 5.5).
+              /* Exponential backoff (RFC 6298 Section 5.5): double the
+               * current RTO on every expiry, capped at TCP_RTO_MAX (at
+               * least 60s as Section 2.5 requires).
                */
 
               conn->nrtx++;
 #ifndef CONFIG_NET_TCP_FIXED_RTO
-              conn->rto = MIN(TCP_RTO << (conn->nrtx > 4 ? 4 : conn->nrtx),
-                              TCP_RTO_MAX);
+              conn->rto = MIN(conn->rto << 1, TCP_RTO_MAX);
 #endif
               tcp_update_retrantimer(conn, conn->rto);
 
