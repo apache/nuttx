@@ -68,6 +68,8 @@
 #define xtensa_lowerprivilege(regs) ((regs)[REG_INT_CTX] = PIDCTRL_PID_USER)
 #define xtensa_raiseprivilege(regs) ((regs)[REG_INT_CTX] = PIDCTRL_PID_KERNEL)
 
+#define xtensa_isuser(regs)         ((regs)[REG_INT_CTX] != PIDCTRL_PID_KERNEL)
+
 #endif
 
 /****************************************************************************

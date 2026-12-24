@@ -64,6 +64,8 @@
 #define xtensa_lowerprivilege(regs) ((regs)[REG_INT_CTX] = WCL_WORLD_USER)
 #define xtensa_raiseprivilege(regs) ((regs)[REG_INT_CTX] = WCL_WORLD_KERNEL)
 
+#define xtensa_isuser(regs)         ((regs)[REG_INT_CTX] != WCL_WORLD_KERNEL)
+
 #endif
 
 /****************************************************************************

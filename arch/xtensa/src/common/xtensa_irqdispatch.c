@@ -26,19 +26,38 @@
 
 #include <nuttx/config.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <assert.h>
+#include <errno.h>
 
 #include <nuttx/addrenv.h>
 #include <nuttx/board.h>
 #include <arch/board/board.h>
 #include <arch/chip/core-isa.h>
 
+#include "chip.h"
 #include "xtensa.h"
 
 #include "sched/sched.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* From user mode, only two reserved system calls are allowed: setjmp() uses
+ * SYS_flush_context to spill the register windows, and a signal handler that
+ * the kernel dispatched uses SYS_signal_handler_return to return.
+ */
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
+#  define USER_SIGRETURN(tcb, cmd) \
+     ((cmd) == SYS_signal_handler_return && (tcb)->xcp.sigreturn != 0)
+#else
+#  define USER_SIGRETURN(tcb, cmd) false
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -48,6 +67,17 @@ uint32_t *xtensa_irq_dispatch(int irq, uint32_t *regs)
 {
   struct tcb_s **running_task = &g_running_task;
   struct tcb_s *tcb;
+
+#ifndef CONFIG_BUILD_FLAT
+  if (irq == XTENSA_IRQ_SYSCALL && xtensa_isuser(regs) &&
+      regs[REG_A2] < CONFIG_SYS_RESERVED &&
+      regs[REG_A2] != SYS_flush_context &&
+      !USER_SIGRETURN(*running_task, regs[REG_A2]))
+    {
+      regs[REG_A2] = -ENOSYS;
+      return regs;
+    }
+#endif
 
 #ifdef CONFIG_SUPPRESS_INTERRUPTS
   board_autoled_on(LED_INIRQ);
