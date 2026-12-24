@@ -69,6 +69,14 @@ __start:
 
   .option pop
 
+#ifdef CONFIG_ARCH_FPU
+  /* Enable the FPU (mstatus.FS = initial) */
+
+  li   t0, MSTATUS_FS_INIT
+  csrs CSR_STATUS, t0
+  fscsr zero
+#endif
+
   /* Jump to __esp_start */
 
   jal  x1, __esp_start
