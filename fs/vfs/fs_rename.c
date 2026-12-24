@@ -648,6 +648,8 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
 {
   struct inode_search_s olddesc;
   FAR struct inode *oldinode;
+  int oldslash;
+  int newslash;
   int ret;
 
   /* Ignore paths that are interpreted as the root directory which has no
@@ -659,6 +661,36 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
     {
       ret = -ENOENT;
       goto errout;
+    }
+
+  oldslash = path_check(oldpath, 0);
+  if (oldslash < 0)
+    {
+      ret = oldslash;
+      goto errout;
+    }
+
+  newslash = path_check(newpath, 0);
+  if (newslash < 0 && newslash != -ENOENT)
+    {
+      ret = newslash;
+      goto errout;
+    }
+
+  if (newslash != 0)
+    {
+      struct stat buf;
+
+      ret = nx_stat(oldpath, &buf, oldslash > 0);
+      if (ret >= 0 && !S_ISDIR(buf.st_mode))
+        {
+          ret = -ENOTDIR;
+        }
+
+      if (ret < 0)
+        {
+          goto errout;
+        }
     }
 
   /* Get an inode that includes the oldpath */

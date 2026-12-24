@@ -38,6 +38,7 @@
 #include <nuttx/fs/ioctl.h>
 
 #include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -253,6 +254,46 @@ int nx_stat(FAR const char *path, FAR struct stat *buf, int resolve)
     }
 
   return ret;
+}
+
+/****************************************************************************
+ * Name: path_check
+ *
+ * Description:
+ *   Check the directory requirement of a trailing slash.  A pathname that
+ *   ends with '/' must name a directory.  If it does and 'direrr' is
+ *   nonzero, return -direrr.  If it does and 'direrr' is zero, return 1.
+ *
+ * Returned Value:
+ *   Zero if there is no trailing slash.  One if the path is an accepted
+ *   trailing-slash directory.  A negated errno value otherwise.
+ *
+ ****************************************************************************/
+
+int path_check(FAR const char *path, int direrr)
+{
+  struct stat buf;
+  size_t len;
+  int ret;
+
+  if (path == NULL)
+    {
+      return 0;
+    }
+
+  len = strlen(path);
+  if (len <= 1 || path[len - 1] != '/')
+    {
+      return 0;
+    }
+
+  ret = nx_stat(path, &buf, 1);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return direrr != 0 ? -direrr : 1;
 }
 
 /****************************************************************************
