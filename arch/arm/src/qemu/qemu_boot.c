@@ -101,7 +101,7 @@ void arm_boot(void)
 #endif
 }
 
-#if defined(CONFIG_ARM_PSCI) && defined(CONFIG_SMP)
+#ifndef CONFIG_UP
 int up_cpu_start(int cpu)
 {
 #ifdef CONFIG_SCHED_INSTRUMENTATION
@@ -118,7 +118,11 @@ int up_cpu_start(int cpu)
   UP_DSB();
 #endif
 
+#if defined(CONFIG_ARM_PSCI) && !defined(CONFIG_ARM_BUSY_WAIT)
   return psci_cpu_on(cpu, (uintptr_t)__start);
+#else
+  return OK;
+#endif
 }
 #endif
 
