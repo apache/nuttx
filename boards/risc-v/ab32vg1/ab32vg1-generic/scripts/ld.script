@@ -28,8 +28,8 @@
  * Code and data that must be loaded:
  *
  *   SRAM    0x12000 .. 0x2e800   .start, .data, .rodata, .text
- *   AECRAM  0x50000 .. 0x57a00   code of the C library, memory manager
- *                                and drivers
+ *   AECRAM  0x50000 .. 0x57a00   code of the C library, memory manager,
+ *                                drivers and libgcc
  *
  * The ROM loader keeps its own data from 0x2e800 up (a MEM_WRITE readback
  * shows 0x2e800..0x2ea2d being overwritten) and its stack just below
@@ -70,6 +70,7 @@ SECTIONS
     *libc.a:*(.text .text.*)
     *libmm.a:*(.text .text.*)
     *libdrivers.a:*(.text .text.*)
+    *libgcc.a:*(.text .text.*)
     _eaecram = ABSOLUTE(.);
   } > aecram
 
