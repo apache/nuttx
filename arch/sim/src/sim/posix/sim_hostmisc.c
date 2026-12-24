@@ -294,6 +294,9 @@ void host_init_cwd(void)
   char *name;
   char path[PATH_MAX];
   int len = PATH_MAX;
+#ifdef CONFIG_HOST_MACOS
+  uint32_t size = PATH_MAX;
+#endif
 
   /* Get the absolute path of the executable file */
 
@@ -304,13 +307,20 @@ void host_init_cwd(void)
       host_uninterruptible(perror, "readlink failed");
       return;
     }
-#  else
-  if (_NSGetExecutablePath(path, &len) < 0)
+#  elif defined(CONFIG_HOST_MACOS)
+  if (_NSGetExecutablePath(path, &size) < 0)
     {
       host_uninterruptible(perror, "_NSGetExecutablePath failed");
       return;
     }
+
+  len = strlen(path);
 #  endif
+
+  if (len >= PATH_MAX)
+    {
+      return;
+    }
 
   path[len] = '\0';
   name = strrchr(path, '/');
