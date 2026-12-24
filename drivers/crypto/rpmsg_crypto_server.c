@@ -626,6 +626,9 @@ rpmsg_crypto_process_hash(FAR struct rpmsg_endpoint *ept,
       rsp->data = msg->data;
       crp->crp_olen = result_len;
       crp->crp_mac = rsp->buf;
+      crp->crp_buf = NULL;
+      crp->crp_ilen = 0;
+      crda->crd_len = 0;
       return rpmsg_crypto_dispatch(rcsdata, ept, msg, rsp,
                                    sizeof(*rsp) + crp->crp_olen);
     }
@@ -704,6 +707,7 @@ rpmsg_crypto_process_mac(FAR struct rpmsg_endpoint *ept,
         {
           crp->crp_buf = NULL;
           crp->crp_ilen = 0;
+          crda->crd_len = 0;
         }
 
       return rpmsg_crypto_dispatch(rcsdata, ept, msg, rsp,
