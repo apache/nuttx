@@ -194,10 +194,6 @@ uint64_t *arm64_syscall(uint64_t *regs)
 #endif
   uintptr_t tpidr;
 
-  /* Set irq flag */
-
-  g_interrupt_context = true;
-
   /* Nested interrupts are not supported */
 
   DEBUGASSERT(regs);
@@ -214,6 +210,10 @@ uint64_t *arm64_syscall(uint64_t *regs)
       return regs;
     }
 #endif
+
+  /* Set irq flag */
+
+  g_interrupt_context = true;
 
   /* if cmd == SYS_restore_context (*running_task)->xcp.regs is valid
    * should not be overwritten
