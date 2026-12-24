@@ -29,6 +29,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <assert.h>
+#include <errno.h>
 
 #include <nuttx/irq.h>
 #include <nuttx/arch.h>
@@ -41,6 +42,22 @@
 #include "exc_return.h"
 #include "nvic.h"
 #include "psr.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* From user mode, the only reserved system call that is allowed is the
+ * return from a signal handler that the kernel dispatched.  Without full
+ * signal support the kernel dispatches no handler, so none is allowed.
+ */
+
+#ifdef CONFIG_ENABLE_ALL_SIGNALS
+#  define USER_SIGRETURN(tcb, cmd) \
+     ((cmd) == SYS_signal_handler_return && (tcb)->xcp.sigreturn != 0)
+#else
+#  define USER_SIGRETURN(tcb, cmd) false
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -232,6 +249,16 @@ uint32_t *arm_doirq(int irq, uint32_t *regs)
 {
   struct tcb_s **running_task = &g_running_tasks[this_cpu()];
   struct tcb_s *tcb           = *running_task;
+
+#ifdef CONFIG_BUILD_PROTECTED
+  if (irq == NVIC_IRQ_SVCALL && (regs[REG_CONTROL] & CONTROL_NPRIV) != 0 &&
+      regs[REG_R0] < CONFIG_SYS_RESERVED &&
+      !USER_SIGRETURN(tcb, regs[REG_R0]))
+    {
+      regs[REG_R0] = -ENOSYS;
+      return regs;
+    }
+#endif
 
   arm_enter_irq(regs[REG_EXC_RETURN]);
 
