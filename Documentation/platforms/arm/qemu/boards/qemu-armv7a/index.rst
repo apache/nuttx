@@ -31,6 +31,33 @@ Running with qemu::
      -net none -chardev stdio,id=con,mux=on -serial chardev:con \
      -mon chardev=con,mode=readline -kernel ./nuttx
 
+INIT_NONE NSH (Single Core)
+---------------------------
+
+The ``initnone`` profile demonstrates board-managed application startup with
+``CONFIG_INIT_NONE=y``. NuttX completes the normal board bring-up without
+creating an initialization task. The QEMU board implementation provides
+``board_app_start()``, which creates the NSH task with the configured NSH
+priority and stack size.
+
+Configure and build the profile::
+
+  $ ./tools/configure.sh -l qemu-armv7a:initnone
+  $ make -j$(nproc)
+
+Run it with QEMU::
+
+  $ qemu-system-arm -cpu cortex-a7 -nographic \
+    -machine virt,virtualization=off,gic-version=2 \
+    -net none -chardev stdio,id=con,mux=on -serial chardev:con \
+    -mon chardev=con,mode=readline -kernel ./nuttx
+
+The shell is started by ``board_app_start()`` rather than by the normal init
+task::
+
+  NuttShell (NSH)
+  nsh>
+
 KNSH (Single Core)
 ------------------
 

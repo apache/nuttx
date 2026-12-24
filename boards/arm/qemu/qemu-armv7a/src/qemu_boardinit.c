@@ -28,11 +28,16 @@
 #include <nuttx/config.h>
 #include <stdint.h>
 #include <nuttx/board.h>
+#include <nuttx/sched.h>
 #include "qemu-armv7a.h"
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+#if defined(CONFIG_INIT_NONE) && defined(CONFIG_SYSTEM_NSH)
+extern int nsh_main(int argc, FAR char *argv[]);
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -114,6 +119,29 @@ void board_late_initialize(void)
   qemu_bringup();
 }
 #endif /* CONFIG_BOARD_LATE_INITIALIZE */
+
+/****************************************************************************
+ * Name: board_app_start
+ *
+ * Description:
+ *   Start NSH when CONFIG_INIT_NONE selects board-managed application
+ *   startup.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_INIT_NONE
+void board_app_start(void)
+{
+#ifdef CONFIG_SYSTEM_NSH
+  int pid;
+
+  pid = task_create("nsh", CONFIG_SYSTEM_NSH_PRIORITY,
+                    CONFIG_SYSTEM_NSH_STACKSIZE, nsh_main, NULL);
+  DEBUGASSERT(pid > 0);
+  UNUSED(pid);
+#endif
+}
+#endif
 
 #ifdef CONFIG_BOARDCTL_POWEROFF
 int board_power_off(int status)

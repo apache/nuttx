@@ -467,7 +467,12 @@ This function performed the following specific operations:
     such as memory allocations, initialization of complex device drivers,
     mounting of file systems, etc.
 
-  * After that, ``nx_start_application()`` launches the application either
+  * With ``CONFIG_INIT_NONE=y``, ``nx_start_application()`` calls the
+    board-provided ``board_app_start()`` hook instead of creating an
+    initialization task. The hook is responsible for starting the
+    applications required by the board configuration.
+
+  * Otherwise, ``nx_start_application()`` launches the application either
     by creating a task for it or executing a program from a filesystem after
     mounting it.
 
