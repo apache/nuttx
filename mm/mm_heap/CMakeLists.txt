@@ -49,6 +49,10 @@ if(CONFIG_MM_DEFAULT_MANAGER)
     list(APPEND SRCS mm_checkcorruption.c)
   endif()
 
+  if(CONFIG_ARCH_HAVE_FORK)
+    list(APPEND SRCS mm_fork.c)
+  endif()
+
   if(CONFIG_BUILD_KERNEL)
     list(APPEND SRCS mm_sbrk.c)
   endif()

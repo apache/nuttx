@@ -90,18 +90,11 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
    * same time.  Hold the break until the heap includes the new pages.
    */
 
-  do
-    {
-      ret = nxsem_wait(&heap->mm_brklock.sem);
-    }
-  while (ret == -EINTR);
-
+  ret = nxrmutex_lock(&heap->mm_brklock);
   if (ret < 0)
     {
       return ret;
     }
-
-  nxmutex_add_backtrace(&heap->mm_brklock);
 
   /* Get the current break address (NOTE: assumes region 0). */
 
@@ -155,6 +148,6 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
     }
 
 out:
-  nxmutex_unlock(&heap->mm_brklock);
+  nxrmutex_unlock(&heap->mm_brklock);
   return ret;
 }
