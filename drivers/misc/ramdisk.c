@@ -175,8 +175,12 @@ static int rd_open(FAR struct inode *inode)
 
   /* Increment the open reference count */
 
+  if (dev->rd_crefs == UINT8_MAX)
+    {
+      return -EMFILE;
+    }
+
   dev->rd_crefs++;
-  DEBUGASSERT(dev->rd_crefs > 0);
 
   finfo("rd_crefs: %d\n", dev->rd_crefs);
   return OK;
@@ -243,15 +247,15 @@ static ssize_t rd_read(FAR struct inode *inode, unsigned char *buffer,
         start_sector, nsectors, dev->rd_sectsize);
 
   if (start_sector < dev->rd_nsectors &&
-      start_sector + nsectors <= dev->rd_nsectors)
+      nsectors <= dev->rd_nsectors - start_sector)
     {
-      finfo("Transfer %d bytes from %p\n",
-            nsectors * dev->rd_sectsize,
-            &dev->rd_buffer[start_sector * dev->rd_sectsize]);
+      size_t offset = (size_t)start_sector * dev->rd_sectsize;
+      size_t nbytes = (size_t)nsectors * dev->rd_sectsize;
 
-      memcpy(buffer,
-              &dev->rd_buffer[start_sector * dev->rd_sectsize],
-              nsectors * dev->rd_sectsize);
+      finfo("Transfer %zu bytes from %p\n",
+            nbytes, &dev->rd_buffer[offset]);
+
+      memcpy(buffer, &dev->rd_buffer[offset], nbytes);
       return nsectors;
     }
 
@@ -282,15 +286,15 @@ static ssize_t rd_write(FAR struct inode *inode,
       return -EACCES;
     }
   else if (start_sector < dev->rd_nsectors &&
-           start_sector + nsectors <= dev->rd_nsectors)
+           nsectors <= dev->rd_nsectors - start_sector)
     {
-      finfo("Transfer %d bytes to %p\n",
-            nsectors * dev->rd_sectsize,
-            &dev->rd_buffer[start_sector * dev->rd_sectsize]);
+      size_t offset = (size_t)start_sector * dev->rd_sectsize;
+      size_t nbytes = (size_t)nsectors * dev->rd_sectsize;
 
-      memcpy(&dev->rd_buffer[start_sector * dev->rd_sectsize],
-             buffer,
-             nsectors * dev->rd_sectsize);
+      finfo("Transfer %zu bytes to %p\n",
+            nbytes, &dev->rd_buffer[offset]);
+
+      memcpy(&dev->rd_buffer[offset], buffer, nbytes);
       return nsectors;
     }
 
@@ -420,18 +424,16 @@ int ramdisk_register_with_config(FAR const struct ramdisk_config_s *config)
   FAR struct rd_struct_s *dev;
   int ret = -ENOMEM;
 
-  finfo("buffer: %p nsectors: %" PRIu32 " sectsize: %" PRIu16 "\n",
-        config->buffer, config->nsectors, config->sectsize);
-
   /* Sanity check */
 
-#ifdef CONFIG_DEBUG_FEATURES
-  if (!config->name || !config->buffer || !config->nsectors ||
-      !config->sectsize)
+  if (config == NULL || !config->name || !config->buffer ||
+      !config->nsectors || !config->sectsize)
     {
       return -EINVAL;
     }
-#endif
+
+  finfo("buffer: %p nsectors: %" PRIu32 " sectsize: %" PRIu16 "\n",
+        config->buffer, config->nsectors, config->sectsize);
 
   /* Allocate a ramdisk device structure */
 
@@ -505,11 +507,22 @@ int ramdisk_unregister(FAR const char *path)
   FAR struct rd_struct_s *dev;
   int ret;
 
+  if (path == NULL)
+    {
+      return -EINVAL;
+    }
+
   ret = open_blockdriver(path, MS_RDONLY, &inode);
   if (ret < 0)
     {
       ferr("ERROR: Failed to open %s: %d\n", path, -ret);
       return ret;
+    }
+
+  if (inode->u.i_bops != &g_bops)
+    {
+      close_blockdriver(inode);
+      return -EINVAL;
     }
 
   dev = inode->i_private;
