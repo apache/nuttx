@@ -85,6 +85,17 @@ uint32_t *xtensa_irq_dispatch(int irq, uint32_t *regs)
 
   if (*running_task != tcb)
     {
+#ifdef CONFIG_ARCH_KERNEL_STACK
+      /* An interrupt can stop user code.  Move the registers to the kernel
+       * stack while the address environment of that thread is selected.
+       */
+
+      if (irq != XTENSA_IRQ_SYSCALL)
+        {
+          xtensa_kstack_saveregs(*running_task);
+        }
+#endif
+
 #ifdef CONFIG_ARCH_ADDRENV
       /* Make sure that the address environment for the previously
        * running task is closed down gracefully (data caches dump,
