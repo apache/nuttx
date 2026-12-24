@@ -29,6 +29,8 @@ CSRCS += clock_getcpuclockid.c
 
 ifeq ($(CONFIG_SMP),y)
 CSRCS += sched_cpucount.c
+else
+CSRCS += sched_affinity.c
 endif
 
 ifeq ($(CONFIG_SCHED_BACKTRACE),y)

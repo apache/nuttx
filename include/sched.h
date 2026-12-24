@@ -243,16 +243,15 @@ int    sched_get_priority_max(int policy);
 int    sched_get_priority_min(int policy);
 int    sched_rr_get_interval(pid_t pid, FAR struct timespec *interval);
 
-#ifdef CONFIG_SMP
 /* Task affinity */
 
 int    sched_setaffinity(pid_t pid, size_t cpusetsize,
                          FAR const cpu_set_t *mask);
 int    sched_getaffinity(pid_t pid, size_t cpusetsize, FAR cpu_set_t *mask);
+
+#ifdef CONFIG_SMP
 int    sched_cpucount(FAR const cpu_set_t *set);
 #else
-#  define sched_setaffinity(p, c, m) 0
-#  define sched_getaffinity(p, c, m) (*(m) |= (1 << 0), 0)
 #  define sched_cpucount(s) 1
 #endif /* CONFIG_SMP */
 
