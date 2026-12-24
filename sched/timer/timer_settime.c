@@ -461,8 +461,12 @@ clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next)
   clock_t ticks;
   clock_t late;
 
-  if ((timer->pt_flags & PT_FLAGS_POLL) == 0 || timer->pt_delay == 0 ||
-      !WDOG_ISACTIVE(&timer->pt_wdog))
+  /* No period is shorter than one tick: with TIMER_POLL_TICKS of 1 no timer
+   * is polled, and the compiler drops the code below.
+   */
+
+  if (TIMER_POLL_TICKS <= 1 || (timer->pt_flags & PT_FLAGS_POLL) == 0 ||
+      timer->pt_delay == 0 || !WDOG_ISACTIVE(&timer->pt_wdog))
     {
       return 0;
     }
