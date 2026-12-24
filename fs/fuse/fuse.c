@@ -986,7 +986,7 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
           return ret;
         }
 
-      ret = fuse_open_node(conn, entry.nodeid, oflags, &oout);
+      ret = fuse_open_node(conn, entry.nodeid, oflags & ~O_TRUNC, &oout);
     }
 
   if (ret < 0)
@@ -1001,6 +1001,19 @@ static int fuse_open(FAR struct file *filep, FAR const char *relpath,
   memcpy(fp->relpath, relpath, pathlen);
 
   filep->f_priv = fp;
+
+  /* FUSE_ATOMIC_O_TRUNC is not negotiated: the client has to truncate */
+
+  if ((oflags & O_TRUNC) != 0 && (oflags & O_ACCMODE) != O_RDONLY)
+    {
+      ret = fuse_truncate(filep, 0);
+      if (ret < 0)
+        {
+          fuse_close(filep);
+          return ret;
+        }
+    }
+
   return 0;
 }
 
@@ -1297,6 +1310,14 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
   struct iovec vin[1];
   int ret;
 
+  /* The server does not know the file position of the client */
+
+  if (whence == SEEK_CUR)
+    {
+      offset += filep->f_pos;
+      whence  = SEEK_SET;
+    }
+
   memset(&req, 0, sizeof(req));
   memset(&lin, 0, sizeof(lin));
 
@@ -1328,10 +1349,6 @@ static off_t fuse_seek(FAR struct file *filep, off_t offset, int whence)
         {
           case SEEK_SET:
             filep->f_pos = offset;
-            break;
-
-          case SEEK_CUR:
-            filep->f_pos += offset;
             break;
 
           case SEEK_END:
