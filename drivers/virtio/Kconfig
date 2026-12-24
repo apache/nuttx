@@ -59,7 +59,7 @@ config DRIVERS_VIRTIO_PCI_POLLING_PERIOD
 
 config DRIVERS_VIRTIO_BLK
 	bool "Virtio block support"
-	depends on !DISABLE_MOUNTPOINT
+	depends on FS_BLOCK_DRIVER
 	default n
 	select DRIVERS_VIRTIO
 

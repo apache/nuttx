@@ -26,6 +26,7 @@
 
 menuconfig BCH
 	bool "Block-to-Character (BCH) Support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Contains logic that may be used to convert a block driver into

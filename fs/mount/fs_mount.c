@@ -340,6 +340,7 @@ int nx_mount(FAR const char *source, FAR const char *target,
 
   /* Find the specified filesystem. Try the block driver filesystems first */
 
+#ifdef CONFIG_FS_BLOCK_DRIVER
   if (source != NULL && source[0] != '\0' &&
       find_blockdriver(source, mountflags, &drvr_inode) >= 0)
     {
@@ -357,8 +358,10 @@ int nx_mount(FAR const char *source, FAR const char *target,
           goto errout_with_inode;
         }
     }
-  else if (source != NULL && source[0] != '\0' &&
-           (ret = find_mtddriver(source, &drvr_inode)) >= 0)
+  else
+#endif /* CONFIG_FS_BLOCK_DRIVER */
+  if (source != NULL && source[0] != '\0' &&
+      (ret = find_mtddriver(source, &drvr_inode)) >= 0)
     {
       /* Find the MTD based file system */
 

@@ -45,7 +45,7 @@ if(CONFIG_LWL_CONSOLE)
   list(APPEND SRCS lwl_console.c)
 endif()
 
-if(NOT CONFIG_DISABLE_MOUNTPOINT)
+if(CONFIG_FS_BLOCK_DRIVER)
   list(APPEND SRCS ramdisk.c)
   if(CONFIG_DRVR_MKRD)
     list(APPEND SRCS mkrd.c)

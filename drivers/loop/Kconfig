@@ -26,6 +26,7 @@
 
 config DEV_LOOP
 	bool "Enable loop device"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Supports the standard loop device that can be used to export a

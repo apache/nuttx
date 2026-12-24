@@ -365,6 +365,7 @@ config S32K1XX_PROGMEM
 
 config S32K1XX_EEEPROM
 	bool "Emulated EEPROM"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Enables Emulated EEPROM function which uses the FlexRAM and FlexNVM

@@ -6429,7 +6429,7 @@ config BOARDCTL_MKRD
 	bool "Enable application space creation of RAM disks"
 	default n
 	select DRVR_MKRD
-	depends on !DISABLE_MOUNTPOINT
+	depends on FS_BLOCK_DRIVER
 	---help---
 		Enables support for the BOARDIOC_MKRD boardctl() command.
 

@@ -40,6 +40,7 @@ config ARCH_HAVE_SDIO_PREFLIGHT
 
 menuconfig MMCSD
 	bool "MMC/SD Driver Support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Support for MMC/SD block drivers.  MMC/SD block drivers based on

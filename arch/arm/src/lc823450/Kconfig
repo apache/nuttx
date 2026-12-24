@@ -95,6 +95,7 @@ endif # LC823450_SPIFI
 
 config LC823450_MTD
 	bool "LC823450 MTD devices"
+	depends on FS_BLOCK_DRIVER
 	default n
 	select MTD_PARTITION
 	---help---

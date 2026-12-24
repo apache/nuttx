@@ -1323,6 +1323,7 @@ endif # SPISD Configuration
 
 config CXD56_EMMC
 	bool "eMMC"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Emmc driver for cxd56xx chip
