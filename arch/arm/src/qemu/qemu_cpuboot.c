@@ -42,13 +42,15 @@
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 void arm_cpu_boot(int cpu)
 {
   /* Initialize the Generic Interrupt Controller (GIC) for CPUn (n != 0) */
 
   up_irqinitialize();
 
+#if defined(CONFIG_SMP) && defined(CONFIG_ARM_HAVE_PTM)
   arm_timer_secondary_init(0);
+#endif
 }
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */

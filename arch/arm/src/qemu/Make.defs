@@ -43,7 +43,7 @@ ifneq ($(filter y,$(CONFIG_ARCH_ARMV7A) $(CONFIG_ARCH_ARMV8A)),)
 CHIP_CSRCS += qemu_pgalloc.c qemu_memorymap.c
 endif
 
-ifeq ($(CONFIG_SMP),y)
+ifneq ($(CONFIG_UP),y)
   CHIP_CSRCS += qemu_cpuboot.c
 endif
 

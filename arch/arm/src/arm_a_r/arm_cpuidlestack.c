@@ -35,29 +35,36 @@
 #include "smp.h"
 #include "arm_internal.h"
 
-#ifdef CONFIG_SMP
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
+#ifndef CONFIG_UP
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
-#if CPU_SETSIZE > 1
-static const uint32_t *g_cpu_stackalloc[CPU_SETSIZE] =
+static const uint32_t *g_cpu_stackalloc[CONFIG_NCPUS] =
 {
     0
+#if CONFIG_NCPUS > 1
   , g_cpu1_idlestack
-#if CPU_SETSIZE > 2
+#if CONFIG_NCPUS > 2
   , g_cpu2_idlestack
-#if CPU_SETSIZE > 3
+#if CONFIG_NCPUS > 3
   , g_cpu3_idlestack
-#endif /* CPU_SETSIZE > 3 */
-#endif /* CPU_SETSIZE > 2 */
+#if CONFIG_NCPUS > 4
+  , g_cpu4_idlestack
+#if CONFIG_NCPUS > 5
+  , g_cpu5_idlestack
+#if CONFIG_NCPUS > 6
+  , g_cpu6_idlestack
+#if CONFIG_NCPUS > 7
+  , g_cpu7_idlestack
+#endif /* CONFIG_NCPUS > 7 */
+#endif /* CONFIG_NCPUS > 6 */
+#endif /* CONFIG_NCPUS > 5 */
+#endif /* CONFIG_NCPUS > 4 */
+#endif /* CONFIG_NCPUS > 3 */
+#endif /* CONFIG_NCPUS > 2 */
+#endif /* CONFIG_NCPUS > 1 */
 };
-#endif
 
 /****************************************************************************
  * Public Functions
@@ -108,23 +115,45 @@ static const uint32_t *g_cpu_stackalloc[CPU_SETSIZE] =
 
 int up_cpu_idlestack(int cpu, struct tcb_s *tcb, size_t stack_size)
 {
-#if CPU_SETSIZE > 1
   uintptr_t stack_alloc;
 
-  DEBUGASSERT(cpu > 0 && cpu < CPU_SETSIZE && tcb != NULL &&
-              stack_size <= SMP_STACK_SIZE);
+  DEBUGASSERT(cpu >= 0 && cpu < CONFIG_NCPUS && tcb != NULL);
 
   /* Get the top of the stack */
 
-  stack_alloc          = (uintptr_t)g_cpu_stackalloc[cpu];
-  DEBUGASSERT(stack_alloc != 0 && STACKFRAME_IS_ALIGNED(stack_alloc));
+  if (cpu == 0)
+    {
+      stack_alloc = (uintptr_t)g_idle_topstack - CONFIG_IDLETHREAD_STACKSIZE;
+    }
+  else
+    {
+      stack_alloc = (uintptr_t)g_cpu_stackalloc[cpu];
+    }
 
-  tcb->adj_stack_size  = SMP_STACK_SIZE;
+  DEBUGASSERT(STACKFRAME_IS_ALIGNED(stack_alloc));
+
+  tcb->adj_stack_size  = stack_size;
   tcb->stack_alloc_ptr = (void *)stack_alloc;
   tcb->stack_base_ptr  = tcb->stack_alloc_ptr;
-#endif
 
   return OK;
 }
+#else
+int up_cpu_idlestack(int cpu, struct tcb_s *tcb, size_t stack_size)
+{
+  uintptr_t stack_alloc;
 
-#endif /* CONFIG_SMP */
+  DEBUGASSERT(tcb != NULL);
+
+  /* Get the top of the stack */
+
+  stack_alloc = (uintptr_t)g_idle_topstack - CONFIG_IDLETHREAD_STACKSIZE;
+  DEBUGASSERT(STACKFRAME_IS_ALIGNED(stack_alloc));
+
+  tcb->adj_stack_size  = stack_size;
+  tcb->stack_alloc_ptr = (void *)stack_alloc;
+  tcb->stack_base_ptr  = tcb->stack_alloc_ptr;
+
+  return OK;
+}
+#endif
