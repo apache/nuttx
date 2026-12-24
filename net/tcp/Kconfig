@@ -285,6 +285,10 @@ config NET_TCP_ISN_RFC6528
 			M is the 4 microsecond timer, and F() is a pseudorandom
 			function (PRF) which is MD5 (suggested by RFC 6528).
 
+			MD5 is computed through crypto_newsession() and crypto_invoke(),
+			so a crypto driver that provides CRYPTO_MD5 must be enabled,
+			such as the software crypto backend.
+
 config NET_TCP_WINDOW_SCALE
 	bool "Enable TCP/IP Window Scale Option"
 	default n

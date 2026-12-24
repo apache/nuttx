@@ -43,10 +43,12 @@
 #include <nuttx/config.h>
 #if defined(CONFIG_NET) && defined(CONFIG_NET_TCP)
 
+#include <crypto/cryptodev.h>
 #include <crypto/md5.h>
 #include <nuttx/debug.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <nuttx/clock.h>
 #include <nuttx/net/netconfig.h>
@@ -74,6 +76,143 @@ static uint32_t g_tcpsequence;
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: tcp_isn_md5_update
+ *
+ * Description:
+ *   Feed one piece of input to the MD5 session of crp.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_TCP_ISN_RFC6528
+static int tcp_isn_md5_update(FAR struct cryptop *crp, FAR const void *data,
+                              size_t len)
+{
+  int ret;
+
+  crp->crp_desc->crd_len   = len;
+  crp->crp_desc->crd_flags = CRD_F_UPDATE;
+  crp->crp_buf             = (FAR void *)data;
+  crp->crp_ilen            = len;
+
+  ret = crypto_invoke(crp);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return crp->crp_etype;
+}
+
+/****************************************************************************
+ * Name: tcp_isn_md5_finish
+ *
+ * Description:
+ *   Finish the MD5 session of crp and store the digest.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int tcp_isn_md5_finish(FAR struct cryptop *crp, FAR uint32_t *digest)
+{
+  int ret;
+
+  crp->crp_desc->crd_len   = 0;
+  crp->crp_desc->crd_flags = 0;
+  crp->crp_buf             = NULL;
+  crp->crp_ilen            = 0;
+  crp->crp_mac             = (caddr_t)digest;
+  crp->crp_olen            = MD5_DIGEST_LENGTH;
+
+  ret = crypto_invoke(crp);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  return crp->crp_etype;
+}
+
+/****************************************************************************
+ * Name: tcp_isn_md5
+ *
+ * Description:
+ *   Compute F(localip, localport, remoteip, remoteport, secretkey) with
+ *   the MD5 of the crypto driver, one field at a time.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+static int tcp_isn_md5(FAR struct tcp_conn_s *conn, FAR uint32_t *digest)
+{
+  const size_t addrlen = net_ip_domain_select(conn->domain,
+                                  sizeof(in_addr_t), sizeof(net_ipv6addr_t));
+  struct cryptodesc crd;
+  struct cryptop crp;
+  uint64_t sid;
+  int ret;
+
+  memset(&crd, 0, sizeof(crd));
+  crd.crd_alg = CRYPTO_MD5;
+
+  ret = crypto_newsession(&sid, &crd.CRD_INI, 0);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  memset(&crp, 0, sizeof(crp));
+  crp.crp_sid  = sid;
+  crp.crp_desc = &crd;
+
+  ret = tcp_isn_md5_update(&crp,
+                           net_ip_binding_laddr(&conn->u, conn->domain),
+                           addrlen);
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  ret = tcp_isn_md5_update(&crp, &conn->lport, sizeof(conn->lport));
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  ret = tcp_isn_md5_update(&crp,
+                           net_ip_binding_raddr(&conn->u, conn->domain),
+                           addrlen);
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  ret = tcp_isn_md5_update(&crp, &conn->rport, sizeof(conn->rport));
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  ret = tcp_isn_md5_update(&crp, g_tcp_isnkey, sizeof(g_tcp_isnkey));
+  if (ret < 0)
+    {
+      goto out;
+    }
+
+  ret = tcp_isn_md5_finish(&crp, digest);
+
+out:
+  crypto_freesession(crp.crp_sid);
+  return ret;
+}
+
+/****************************************************************************
  * Name: tcp_isn_rfc6528
  *
  * Description:
@@ -82,14 +221,11 @@ static uint32_t g_tcpsequence;
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_TCP_ISN_RFC6528
 static uint32_t tcp_isn_rfc6528(FAR struct tcp_conn_s *conn)
 {
-  const size_t addrlen = net_ip_domain_select(conn->domain,
-                                  sizeof(in_addr_t), sizeof(net_ipv6addr_t));
-  MD5_CTX ctx;
   uint32_t digest[MD5_DIGEST_LENGTH / 4];
   uint32_t m;
+  int ret;
 
   /* Make sure we have a secret key */
 
@@ -104,17 +240,12 @@ static uint32_t tcp_isn_rfc6528(FAR struct tcp_conn_s *conn)
 
   /* F() is suggested to be MD5 */
 
-  md5init(&ctx);
-
-  /* Calculate F(localip, localport, remoteip, remoteport, secretkey) */
-
-  md5update(&ctx, net_ip_binding_laddr(&conn->u, conn->domain), addrlen);
-  md5update(&ctx, &conn->lport, sizeof(conn->lport));
-  md5update(&ctx, net_ip_binding_raddr(&conn->u, conn->domain), addrlen);
-  md5update(&ctx, &conn->rport, sizeof(conn->rport));
-  md5update(&ctx, g_tcp_isnkey, sizeof(g_tcp_isnkey));
-
-  md5final((FAR uint8_t *)digest, &ctx);
+  ret = tcp_isn_md5(conn, digest);
+  if (ret < 0)
+    {
+      nerr("ERROR: MD5 unavailable (%d), using a random ISN\n", ret);
+      return m + arc4random();
+    }
 
   /* ISN = M + F(localip, localport, remoteip, remoteport, secretkey) */
 
