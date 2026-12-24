@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 #include <pthread.h>
 #include <nuttx/arch.h>
+#include <nuttx/tls.h>
 #include <assert.h>
 
 #include <arch/syscall.h>
@@ -89,7 +90,7 @@ void up_pthread_start(pthread_trampoline_t startup,
    */
 
   riscv_jump_to_user((uintptr_t)startup, (uintreg_t)entrypt, (uintreg_t)arg,
-                     0, sp, rtcb->xcp.initregs);
+                     0, sp, rtcb->xcp.initregs, riscv_user_tp(rtcb));
 }
 
 #endif /* !CONFIG_BUILD_FLAT && __KERNEL__ && !CONFIG_DISABLE_PTHREAD */

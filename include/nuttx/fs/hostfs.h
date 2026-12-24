@@ -133,6 +133,10 @@
 #define NUTTX_F_WRLCK           1
 #define NUTTX_F_UNLCK           2
 
+/* This must exactly match the definition from include/errno.h: */
+
+#define NUTTX_EAGAIN            11
+
 #endif /* __SIM__ */
 
 /****************************************************************************

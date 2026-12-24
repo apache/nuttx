@@ -62,9 +62,12 @@ ifeq ($(CONFIG_LIBM_TOOLCHAIN)$(CONFIG_LIBM_NONE),)
 NUTTXLIBS += staging$(DELIM)libm$(LIBEXT)
 endif
 
+# Add libraries for syscall support.  The proxies are not built in the flat
+# build: a flat image calls the kernel functions directly, and the proxies
+# trap with sys_callN().
+
 ifeq ($(CONFIG_LIB_SYSCALL),y)
 NUTTXLIBS += staging$(DELIM)libstubs$(LIBEXT)
-USERLIBS  += staging$(DELIM)libproxies$(LIBEXT)
 endif
 
 # Add library for system call instrumentation if needed

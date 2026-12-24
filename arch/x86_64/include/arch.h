@@ -67,14 +67,44 @@
 #define ARCH_TP_OFFSET      (0 * sizeof(uintptr_t))
 
 /* GCC reads the stack protector guard from %fs:0x28, so the padding after
- * the self-pointing thread pointer must reach that word.
+ * the self-pointing thread pointer must reach that word.  The word after
+ * the self pointer holds the address of the TLS info, see up_tls_info().
  */
 
 #ifdef CONFIG_STACK_CANARIES
 #  define ARCH_TP_PADDING   (6 * sizeof(uintptr_t))
 #  define ARCH_TP_GUARD     (5 * sizeof(uintptr_t))
 #else
-#  define ARCH_TP_PADDING   (1 * sizeof(uintptr_t))
+#  define ARCH_TP_PADDING   (2 * sizeof(uintptr_t))
+#endif
+
+#define ARCH_TP_INFO        (1 * sizeof(uintptr_t))
+
+/* The kernel keeps the address of the TLS info of a user thread in its FS
+ * base, so user code finds it without a system call, whatever stack it runs
+ * on.  With CONFIG_SCHED_THREAD_LOCAL the FS base is the thread pointer,
+ * and the address is in the word at %fs:ARCH_TP_INFO.  In a flat build this
+ * code also runs in threads that do not have this FS base.
+ */
+
+#if !defined(__ASSEMBLY__) && !defined(__KERNEL__) && \
+    !defined(CONFIG_BUILD_FLAT)
+#  ifdef CONFIG_SCHED_THREAD_LOCAL
+#    define up_tls_info() \
+      ({ \
+        struct tls_info_s *__info; \
+        __asm__ __volatile__("movq %%fs:%c1, %0" \
+                             : "=r" (__info) : "i" (ARCH_TP_INFO)); \
+        __info; \
+      })
+#  else
+#    define up_tls_info() \
+      ({ \
+        struct tls_info_s *__info; \
+        __asm__ __volatile__("rdfsbase %0" : "=r" (__info)); \
+        __info; \
+      })
+#  endif
 #endif
 
 /****************************************************************************

@@ -374,13 +374,15 @@ return_from_exception:
  *  Routine to jump to user space, called when a user process is started and
  *  the kernel is ready to give control to the user task in user space.
  *
- * riscv_jump_to_user(entry, a0, a1, a2, sp, regs)
+ * riscv_jump_to_user(entry, a0, a1, a2, sp, regs, tp)
  *     entry:  process entry point
  *     a0:     parameter 0 for process
  *     a1:     parameter 1 for process
  *     a2:     parameter 2 for process
  *     sp:     user stack pointer
  *     regs:   integer register save area to use
+ *     tp:     user thread pointer; the thread has used the save area as
+ *             stack since up_initial_state() set it
  *
  ****************************************************************************/
 
@@ -397,6 +399,7 @@ riscv_jump_to_user:
   REGSTORE a2, REG_A1(sp)
   REGSTORE a3, REG_A2(sp)
   REGSTORE a4, REG_SP(sp)
+  REGSTORE a6, REG_TP(sp)
   csrr     a0, CSR_STATUS
   li       a1, ~STATUS_PPP
   and      a0, a0, a1

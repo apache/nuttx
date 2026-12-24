@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 #include <nuttx/arch.h>
+#include <nuttx/tls.h>
 #include <assert.h>
 
 #include <arch/syscall.h>
@@ -88,10 +89,10 @@ void up_task_start(main_t taskentry, int argc, char *argv[])
 #if defined(CONFIG_BUILD_PROTECTED)
   riscv_jump_to_user((uintptr_t)USERSPACE->task_startup,
                      (uintptr_t)taskentry, (uintreg_t)argc, (uintreg_t)argv,
-                     sp, rtcb->xcp.initregs);
+                     sp, rtcb->xcp.initregs, riscv_user_tp(rtcb));
 #else
   riscv_jump_to_user((uintptr_t)taskentry, (uintreg_t)argc, (uintreg_t)argv,
-                     0, sp, rtcb->xcp.initregs);
+                     0, sp, rtcb->xcp.initregs, riscv_user_tp(rtcb));
 #endif
 }
 

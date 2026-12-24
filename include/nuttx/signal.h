@@ -334,11 +334,17 @@ sigset_t nxsig_pendingset(FAR struct tcb_s *stcb);
  * Returned Value:
  *   true if the temporary mask unblocks a pending signal.  Then the caller
  *   must not wait, and it must return EINTR.  In a system call, the handler
- *   of the signal runs at the end of the system call.
+ *   of the signal runs at the end of the system call.  Without signals
+ *   (CONFIG_DISABLE_ALL_SIGNALS), there is no mask to set: the call does
+ *   nothing and gives false.
  *
  ****************************************************************************/
 
+#ifndef CONFIG_DISABLE_ALL_SIGNALS
 bool nxsig_waitmask_set(FAR const sigset_t *set, FAR sigset_t *saved);
+#else
+#  define nxsig_waitmask_set(set, saved) ((void)(set), (void)(saved), false)
+#endif
 
 /****************************************************************************
  * Name: nxsig_waitmask_restore
@@ -356,7 +362,11 @@ bool nxsig_waitmask_set(FAR const sigset_t *set, FAR sigset_t *saved);
  *
  ****************************************************************************/
 
+#ifndef CONFIG_DISABLE_ALL_SIGNALS
 void nxsig_waitmask_restore(FAR const sigset_t *saved);
+#else
+#  define nxsig_waitmask_restore(saved) ((void)(saved))
+#endif
 
 /****************************************************************************
  * Name: nxsig_procmask

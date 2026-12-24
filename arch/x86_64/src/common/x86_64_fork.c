@@ -293,7 +293,12 @@ static pid_t x86_64_fork_direct(bool vfork, struct tcb_s *parent,
   child->xcp.regs[REG_RBP]    = newfp; /* Like registers */
 
 #ifdef CONFIG_SCHED_THREAD_LOCAL
+  /* The words at the thread pointer are a copy of the parent's words */
+
+  x86_64_tp_set(child);
   child->xcp.regs[REG_FSBASE] = x86_64_tp_addr(child);
+#elif !defined(CONFIG_BUILD_FLAT)
+  child->xcp.regs[REG_FSBASE] = (uintptr_t)child->stack_alloc_ptr;
 #endif
 
 #ifdef CONFIG_STACK_CANARIES
@@ -471,6 +476,12 @@ static pid_t x86_64_fork_syscall(bool vfork, struct tcb_s *parent)
   child->xcp.regs[REG_RSP]    = newsp;
   child->xcp.regs[REG_CS]     = X86_GDT_USERCODE_SEL | X86_GDT_RPL_USER;
   child->xcp.regs[REG_SS]     = X86_GDT_USERDATA_SEL | X86_GDT_RPL_USER;
+
+#ifdef CONFIG_SCHED_THREAD_LOCAL
+  /* The words at the thread pointer are a copy of the parent's words */
+
+  x86_64_tp_set(child);
+#endif
 
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* The child's own user stack pointer, for the signal dispatch path */

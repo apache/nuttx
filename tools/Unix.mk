@@ -487,7 +487,7 @@ ifeq ($(CONFIG_LIB_SYSCALL_WRAPPER),y)
 	$(Q) $(MAKE) -C $(TOPDIR)$(DELIM)tools -f Makefile.host wrapsymbol
 	$(Q) (cd $(TOPDIR)$(DELIM)syscall$(DELIM)wraps; $(MKSYSCALL) -w $(CSVFILE);)
 	$(Q) $(CPP) $(CPPFLAGS) $(TOPDIR)$(DELIM)syscall$(DELIM)syscall_wraps.h | \
-	  sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' -e 's/--wrap /--wrap=/g' > \
+	  sed -e '1,/WRAPOPTSTARTS/d' -e '/^#/d' > \
 	  $(TOPDIR)$(DELIM)syscall$(DELIM)$(SYSCALLWRAPS)
 endif
 

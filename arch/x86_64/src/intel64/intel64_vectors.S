@@ -864,10 +864,8 @@ irq_common_gs_ready:
 	mov     %fs, %eax              /* Lower 16-bits of rax. */
 	movq    %rax, (8*REG_FS)(%rdi) /* Save the data segment descriptor */
 
-#ifdef CONFIG_SCHED_THREAD_LOCAL
 	rdfsbase %rax
 	movq     %rax, (8*REG_FSBASE)(%rdi)
-#endif
 
 	/* Save registers from stack */
 

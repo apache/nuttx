@@ -199,6 +199,12 @@ void up_initial_state(struct tcb_s *tcb)
   /* Do not write FSBASE now. This task is not running yet! */
 
   xcp->regs[REG_FSBASE] = x86_64_tp_addr(tcb);
+#elif !defined(CONFIG_BUILD_FLAT)
+  /* User code gets the address of its TLS info from FS base, see
+   * up_tls_info().
+   */
+
+  xcp->regs[REG_FSBASE] = (uintptr_t)tcb->stack_alloc_ptr;
 #else
   xcp->regs[REG_FSBASE] = 0;
 #endif
