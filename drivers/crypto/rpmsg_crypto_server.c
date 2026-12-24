@@ -568,7 +568,7 @@ rpmsg_crypto_process_endec(FAR struct rpmsg_endpoint *ept,
   if (ivlen)
     {
       crp->crp_ivlen = ivlen;
-      crde->crd_flags &= ~CRD_F_UPDATE;
+      crde->crd_flags &= ~(CRD_F_UPDATE | CRD_F_IV_EXPLICIT);
     }
   else
     {
