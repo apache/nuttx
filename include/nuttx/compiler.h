@@ -1819,7 +1819,6 @@ extern "C"
 }
 #endif
 
-
 /* If the toolchain-specific branches above have not provided a
  * code_unreachable() macro, fall back to a static inline that loops
  * forever; the noreturn attribute keeps the control flow analysis happy.
