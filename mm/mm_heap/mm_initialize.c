@@ -345,7 +345,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
 
   nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
-  nxmutex_init(&(*heap)->mm_brklock);
+  nxrmutex_init(&(*heap)->mm_brklock);
 #endif
 
   /* Add the initial region of memory to the heap */
@@ -495,7 +495,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #endif
   nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
-  nxmutex_destroy(&heap->mm_brklock);
+  nxrmutex_destroy(&heap->mm_brklock);
 #endif
 
   if (heap->mm_allocheap)
