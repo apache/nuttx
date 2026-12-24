@@ -14,7 +14,7 @@ audio SoC with a 32-bit RISC-V core:
   Name          Address      Size       Use in NuttX
   ============  ===========  =========  ==============================
   SRAM          0x00010000   128 KB     image (from 0x12000), heap
-  AECRAM        0x00050000   30.5 KB    libc/mm/driver code, heap
+  AECRAM        0x00050000   30.5 KB    library/mm/driver code, heap
   ICRAM         0x00060000   32 KB      .bss, idle stack, heap
   ============  ===========  =========  ==============================
 
@@ -79,9 +79,9 @@ boot code must listen for the host before clearing 0x508 (see the board
 documentation).
 
 The ROM loader can only write SRAM up to 0x2e800 (it keeps its own data
-above), so the image is split: code of the C library, memory manager and
-drivers goes to AECRAM, ``.bss`` and the idle stack to ICRAM.  The heap uses
-all remaining RAM (about 72 KB with the ``nsh`` configuration).
+above), so the image is split: code of the C library, memory manager,
+drivers and libgcc goes to AECRAM, ``.bss`` and the idle stack to ICRAM.  The
+heap uses all remaining RAM (about 72 KB with the ``nsh`` configuration).
 
 Supported Peripherals
 =====================
