@@ -100,6 +100,7 @@
 #define GSMMUX_STATE_DATA             5
 #define GSMMUX_STATE_FCS              6
 #define GSMMUX_STATE_END              7
+#define GSMMUX_STATE_PENDING          8
 
 /* Debug configuration */
 
@@ -807,7 +808,7 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
 {
   size_t i;
 
-  if (gsmmux->len && gsmmux->state == GSMMUX_STATE_END)
+  if (gsmmux->state == GSMMUX_STATE_PENDING)
     {
       size_t recv = gsmmux_handle_frame(gsmmux, gsmmux->dlci,
                                         gsmmux->ctrl,
@@ -853,7 +854,7 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
             dlci = ch >> 2;
             if (ch == GSMMUX_FLAG)
               {
-                gsmmux_warn("addr error, skip %02x\n", ch);
+                break;
               }
             else if (dlci > gsmmux->nchannel)
               {
@@ -940,11 +941,14 @@ static size_t gsmmux_read_frame(FAR struct gsmmux_s *gsmmux,
                   {
                     memmove(gsmmux->rxbuf, gsmmux->rxbuf + recv,
                             gsmmux->len);
+                    gsmmux->state = GSMMUX_STATE_PENDING;
                     return i;
                   }
                 else
                   {
-                    gsmmux->state = GSMMUX_STATE_INIT;
+                    gsmmux->state = GSMMUX_STATE_ADDRESS;
+                    gsmmux->fcs = 0;
+                    gsmmux->offset = 0;
                   }
               }
             else
