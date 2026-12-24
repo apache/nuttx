@@ -451,9 +451,17 @@ static ssize_t romfs_read(FAR struct file *filep, FAR char *buffer,
       goto errout_with_lock;
     }
 
+  /* Check for read at or past end of file to avoid bytesleft underflow */
+
+  if (filep->f_pos < 0 || (size_t)filep->f_pos >= rf->rf_size)
+    {
+      ret = 0;
+      goto errout_with_lock;
+    }
+
   /* Get the number of bytes left in the file */
 
-  bytesleft = rf->rf_size - filep->f_pos;
+  bytesleft = rf->rf_size - (size_t)filep->f_pos;
 
   /* Truncate read count so that it does not exceed the number
    * of bytes left in the file.
@@ -554,7 +562,7 @@ static off_t romfs_seek(FAR struct file *filep, off_t offset, int whence)
 {
   FAR struct romfs_mountpt_s *rm;
   FAR struct romfs_file_s    *rf;
-  off_t                       position;
+  off_t                       position = 0;
   int                         ret;
 
   finfo("Seek to offset: %jd whence: %d\n", (intmax_t)offset, whence);
@@ -569,6 +577,21 @@ static off_t romfs_seek(FAR struct file *filep, off_t offset, int whence)
   rm = filep->f_inode->i_private;
 
   DEBUGASSERT(rm != NULL);
+
+  /* Make sure that the mount is still healthy */
+
+  ret = romfs_rdlock(rm, rf);
+  if (ret < 0)
+    {
+      return (off_t)ret;
+    }
+
+  ret = romfs_checkmount(rm);
+  if (ret < 0)
+    {
+      ferr("ERROR: romfs_checkmount failed: %d\n", ret);
+      goto errout_with_lock;
+    }
 
   /* Map the offset according to the whence option */
 
@@ -592,22 +615,8 @@ static off_t romfs_seek(FAR struct file *filep, off_t offset, int whence)
 
       default:
         ferr("ERROR: Whence is invalid: %d\n", whence);
-        return -EINVAL;
-    }
-
-  /* Make sure that the mount is still healthy */
-
-  ret = romfs_rdlock(rm, rf);
-  if (ret < 0)
-    {
-      return (off_t)ret;
-    }
-
-  ret = romfs_checkmount(rm);
-  if (ret < 0)
-    {
-      ferr("ERROR: romfs_checkmount failed: %d\n", ret);
-      goto errout_with_lock;
+        ret = -EINVAL;
+        goto errout_with_lock;
     }
 
   if (position < 0)
@@ -658,6 +667,11 @@ static int romfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
     {
       FAR char *ptr = (FAR char *)((uintptr_t)arg);
 
+      if (ptr == NULL)
+        {
+          return -EINVAL;
+        }
+
       inode_getpath(filep->f_inode, ptr, PATH_MAX);
       strlcat(ptr, rf->rf_path, PATH_MAX);
       return 0;
@@ -665,7 +679,12 @@ static int romfs_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
   else if (cmd == FIOC_XIPBASE)
     {
       FAR struct romfs_mountpt_s *rm = filep->f_inode->i_private;
-      FAR uintptr_t *ptr = (FAR uintptr_t *)arg;
+      FAR uintptr_t *ptr = (FAR uintptr_t *)((uintptr_t)arg);
+
+      if (ptr == NULL)
+        {
+          return -EINVAL;
+        }
 
       if (rm->rm_xipbase != 0)
         {
@@ -709,8 +728,10 @@ static int romfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
    * the file.
    */
 
-  if (rm->rm_xipbase && map->offset >= 0 && map->offset < rf->rf_size &&
-      map->length != 0 && map->offset + map->length <= rf->rf_size)
+  if (rm->rm_xipbase && map->offset >= 0 &&
+      (size_t)map->offset < rf->rf_size &&
+      map->length != 0 &&
+      map->length <= rf->rf_size - (size_t)map->offset)
     {
       map->vaddr = rm->rm_xipbase + rf->rf_startoffset + map->offset;
       return 0;
