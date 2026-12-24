@@ -85,6 +85,14 @@ void up_schedule_sigaction(struct tcb_s *tcb)
   sinfo("tcb=%p, rtcb=%p current_regs=%p\n", tcb, this_task(),
         this_task()->xcp.regs);
 
+#ifdef CONFIG_ARCH_KERNEL_STACK
+  /* The signal dispatch runs below the saved registers, and the handler on
+   * the user stack.  So the registers must be on the kernel stack.
+   */
+
+  xtensa_kstack_saveregs(tcb);
+#endif
+
   /* Save the context registers.  These will be restored by the
    * signal trampoline after the signals have been delivered.
    *

@@ -234,6 +234,12 @@ void xtensa_panic(int xptcode, uint32_t *regs) noreturn_function;
 void xtensa_user_panic(int exccause, uint32_t *regs) noreturn_function;
 uint32_t *xtensa_user(int exccause, uint32_t *regs);
 
+/* Kernel stack */
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+void xtensa_kstack_saveregs(struct tcb_s *tcb);
+#endif
+
 /* Software interrupt handler */
 
 #ifdef CONFIG_SMP

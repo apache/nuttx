@@ -29,6 +29,7 @@
 #include <assert.h>
 #include <debug.h>
 #include <errno.h>
+#include <string.h>
 
 #include <nuttx/arch.h>
 #include <nuttx/kmalloc.h>
@@ -115,6 +116,51 @@ int up_addrenv_kstackfree(struct tcb_s *tcb)
     }
 
   return OK;
+}
+
+/****************************************************************************
+ * Name: xtensa_kstack_saveregs
+ *
+ * Description:
+ *   Move the saved registers of a thread to its kernel stack.
+ *
+ *   An exception in user code leaves the registers on the user stack.  They
+ *   must not stay there when the thread does not resume at once:  only the
+ *   address environment of the thread can reach them, and a signal handler
+ *   runs on the same user stack.
+ *
+ *   Nothing else is on the kernel stack while user code runs, except for the
+ *   signal dispatch below which a signal handler runs.
+ *
+ * Input Parameters:
+ *   tcb - The TCB of the thread.  xcp.regs is its saved registers and its
+ *         address environment is the selected one.
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+void xtensa_kstack_saveregs(struct tcb_s *tcb)
+{
+  struct xcptcontext *xcp = &tcb->xcp;
+  uint32_t *regs;
+
+  if (xcp->kstack == NULL ||
+      (xcp->regs >= xcp->kstack && xcp->regs < xcp->ktopstk))
+    {
+      return;
+    }
+
+  regs = (xcp->kstkptr != NULL ? xcp->kstkptr : xcp->ktopstk) -
+         XCPTCONTEXT_REGS;
+
+  /* The reserved words at the end are not registers.  Below a signal
+   * dispatch they are the base save area of its stack frame.
+   */
+
+  memcpy(regs, xcp->regs, XCPTCONTEXT_SIZE - RESERVE_REGS * 4);
+  xcp->regs = regs;
 }
 
 #endif /* CONFIG_ARCH_ADDRENV && CONFIG_ARCH_KERNEL_STACK */
