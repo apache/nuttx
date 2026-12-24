@@ -2692,6 +2692,7 @@ int rpmsg_crypto_register(FAR const char *remotecpu)
 
   crypto_driver_set_priv(rdev->keydevid, rdev);
 
+  memset(keyalgs, 0, sizeof(keyalgs));
   keyalgs[CRK_ALLOCATE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   keyalgs[CRK_VALIDATE_KEYID] = CRYPTO_ALG_FLAG_SUPPORTED;
   keyalgs[CRK_IMPORT_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
