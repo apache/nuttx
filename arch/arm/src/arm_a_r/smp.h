@@ -31,7 +31,7 @@
 
 #include <nuttx/irq.h>
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -51,18 +51,30 @@
 
 #ifndef __ASSEMBLY__
 
-#if CPU_SETSIZE > 1
+#if CONFIG_NCPUS > 1
 extern uint32_t g_cpu1_idlestack[SMP_STACK_WORDS];
-#if CPU_SETSIZE > 2
+#if CONFIG_NCPUS > 2
 extern uint32_t g_cpu2_idlestack[SMP_STACK_WORDS];
-#if CPU_SETSIZE > 3
+#if CONFIG_NCPUS > 3
 extern uint32_t g_cpu3_idlestack[SMP_STACK_WORDS];
-#if CPU_SETSIZE > 4
-#  error This logic needs to extended for CPU_SETSIZE > 4
-#endif /* CPU_SETSIZE > 4 */
-#endif /* CPU_SETSIZE > 3 */
-#endif /* CPU_SETSIZE > 2 */
-#endif /* CPU_SETSIZE > 1 */
+#if CONFIG_NCPUS > 4
+extern uint32_t g_cpu4_idlestack[SMP_STACK_WORDS];
+#if CONFIG_NCPUS > 5
+extern uint32_t g_cpu5_idlestack[SMP_STACK_WORDS];
+#if CONFIG_NCPUS > 6
+extern uint32_t g_cpu6_idlestack[SMP_STACK_WORDS];
+#if CONFIG_NCPUS > 7
+extern uint32_t g_cpu7_idlestack[SMP_STACK_WORDS];
+#if CONFIG_NCPUS > 8
+#  error This logic needs to extended for CONFIG_NCPUS > 8
+#endif /* CONFIG_NCPUS > 8 */
+#endif /* CONFIG_NCPUS > 7 */
+#endif /* CONFIG_NCPUS > 6 */
+#endif /* CONFIG_NCPUS > 5 */
+#endif /* CONFIG_NCPUS > 4 */
+#endif /* CONFIG_NCPUS > 3 */
+#endif /* CONFIG_NCPUS > 2 */
+#endif /* CONFIG_NCPUS > 1 */
 
 /****************************************************************************
  * Public Function Prototypes
@@ -88,20 +100,36 @@ extern uint32_t g_cpu3_idlestack[SMP_STACK_WORDS];
 
 void __start(void);
 
-#if CPU_SETSIZE > 1
+#if CONFIG_NCPUS > 1
 void __cpu1_start(void);
 #endif
 
-#if CPU_SETSIZE > 2
+#if CONFIG_NCPUS > 2
 void __cpu2_start(void);
 #endif
 
-#if CPU_SETSIZE > 3
+#if CONFIG_NCPUS > 3
 void __cpu3_start(void);
 #endif
 
-#if CPU_SETSIZE > 4
-#  error This logic needs to extended for CPU_SETSIZE > 4
+#if CONFIG_NCPUS > 4
+void __cpu4_start(void);
+#endif
+
+#if CONFIG_NCPUS > 5
+void __cpu5_start(void);
+#endif
+
+#if CONFIG_NCPUS > 6
+void __cpu6_start(void);
+#endif
+
+#if CONFIG_NCPUS > 7
+void __cpu7_start(void);
+#endif
+
+#if CONFIG_NCPUS > 8
+#  error This logic needs to extended for CONFIG_NCPUS > 8
 #endif
 
 /****************************************************************************
@@ -126,5 +154,5 @@ void __cpu3_start(void);
 void arm_cpu_boot(int cpu);
 
 #endif /* __ASSEMBLY__ */
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */
 #endif /* __ARCH_ARM_SRC_ARM_A_R_SMP_H */

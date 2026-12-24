@@ -38,7 +38,7 @@
 #include "gic.h"
 #include "sched/sched.h"
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 
 /****************************************************************************
  * Private Data
@@ -47,6 +47,8 @@
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
+
+#ifdef CONFIG_SMP
 
 /****************************************************************************
  * Name: arm_smp_sched_handler
@@ -99,6 +101,7 @@ int up_send_smp_sched(int cpu)
 
   return OK;
 }
+#endif
 
 /****************************************************************************
  * Name: up_send_cpu_call
@@ -119,4 +122,4 @@ void up_send_cpu_call(cpu_set_t cpuset)
   up_trigger_irq(GIC_CPU_CALL, cpuset);
 }
 
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */
