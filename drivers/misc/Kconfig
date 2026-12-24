@@ -97,6 +97,7 @@ endif # DEV_RPMSG_SERVER
 
 config DRVR_MKRD
 	bool "RAM disk wrapper (mkrd)"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		Build the mkrd() function which serves as a wrapper to simplify
@@ -106,11 +107,13 @@ config DRVR_MKRD
 
 config BLK_RPMSG
 	bool "RPMSG Block Client Support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	depends on RPMSG
 
 config BLK_RPMSG_SERVER
 	bool "RPMSG Block Server Support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	depends on RPMSG
 

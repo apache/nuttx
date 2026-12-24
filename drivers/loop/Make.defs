@@ -20,9 +20,9 @@
 #
 ############################################################################
 
-# Loop device can only be used with mountpoint support
+# Loop device is a block driver
 
-ifneq ($(CONFIG_DISABLE_MOUNTPOINT),y)
+ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
 
 # Include loop device support
 

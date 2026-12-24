@@ -172,6 +172,7 @@ config USBHOST_COMPOSITE_STRICT
 
 config USBHOST_MSC
 	bool "Mass Storage Class Support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	depends on !BULK_DISABLE
 	---help---

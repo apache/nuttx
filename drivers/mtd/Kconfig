@@ -1014,6 +1014,7 @@ endif # MTD_GD55
 
 config MTD_SMART
 	bool "Sector Mapped Allocation for Really Tiny (SMART) Flash support"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		The MP25x series of Flash devices are typically very small and have a
@@ -1602,6 +1603,7 @@ endif # MTD_W25N
 
 config MTD_DHARA
 	bool "MTD Nandflash use dhara map"
+	depends on FS_BLOCK_DRIVER
 	default n
 
 if MTD_DHARA

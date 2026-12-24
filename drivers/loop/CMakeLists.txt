@@ -20,7 +20,7 @@
 #
 # ##############################################################################
 
-if(NOT CONFIG_DISABLE_MOUNTPOINT)
+if(CONFIG_FS_BLOCK_DRIVER)
   set(SRCS losetup.c)
 
   if(CONFIG_DEV_LOOP)

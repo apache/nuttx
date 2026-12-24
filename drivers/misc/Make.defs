@@ -44,7 +44,7 @@ ifeq ($(CONFIG_LWL_CONSOLE),y)
   CSRCS += lwl_console.c
 endif
 
-ifneq ($(CONFIG_DISABLE_MOUNTPOINT),y)
+ifeq ($(CONFIG_FS_BLOCK_DRIVER),y)
   CSRCS += ramdisk.c
 ifeq ($(CONFIG_DRVR_MKRD),y)
   CSRCS += mkrd.c

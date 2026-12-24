@@ -1016,6 +1016,7 @@ endif # USBUVC
 
 menuconfig USBMSC
 	bool "USB Mass storage class device"
+	depends on FS_BLOCK_DRIVER
 	default n
 	---help---
 		References:
