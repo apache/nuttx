@@ -198,15 +198,24 @@ gpt_alloc_verify_entries(FAR struct partition_state_s *state,
   unsigned long from;
   unsigned long size;
   unsigned long blk;
+  uint32_t esize;
+  uint32_t num;
   uint32_t crc;
   int ret;
 
-  size = le32toh(gpt->num_partition_entries) *
-         le32toh(gpt->sizeof_partition_entry);
-  if (!size)
+  /* The size of the array, rounded up to blocks, must not wrap, and the
+   * array must hold all the entries.
+   */
+
+  num   = le32toh(gpt->num_partition_entries);
+  esize = le32toh(gpt->sizeof_partition_entry);
+  if (num == 0 || esize < sizeof(struct gpt_entry_s) ||
+      num > (UINT32_MAX - state->blocksize) / esize)
     {
       return NULL;
     }
+
+  size = num * esize;
 
   blk = (size + (state->blocksize - 1)) / state->blocksize;
   pte = fs_heap_zalloc(blk * state->blocksize);
@@ -268,6 +277,16 @@ static int gpt_header_is_valid(FAR struct partition_state_s *state,
       ferr("GUID Partition Table Header signature is wrong:"
             "0x%" PRIx64 " != 0x%llx\n",
             le64toh(gpt->signature), GPT_HEADER_SIGNATURE);
+      return -EINVAL;
+    }
+
+  /* The header must fit in the block that was read */
+
+  if (le32toh(gpt->header_size) < sizeof(struct gpt_header_s) ||
+      le32toh(gpt->header_size) > GPT_BLOCK_SIZE)
+    {
+      ferr("GPT: header_size incorrect: %" PRIu32 "\n",
+           le32toh(gpt->header_size));
       return -EINVAL;
     }
 
