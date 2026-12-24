@@ -543,6 +543,7 @@ static int proc_fdget(pid_t pid, int fd, FAR struct file **filep)
     }
 
   leave_critical_section(flags);
+  nxsched_put_tcb(tcb);
   return ret;
 }
 
