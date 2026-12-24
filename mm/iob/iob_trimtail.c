@@ -51,12 +51,12 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
   FAR struct iob_s *penultimate;
   FAR struct iob_s *behind;
   FAR struct iob_s *last;
-  int len;
-
-  iobinfo("iob=%p pktlen=%d trimlen=%d\n", iob, iob->io_pktlen, trimlen);
+  unsigned int len;
 
   if (iob && trimlen > 0)
     {
+      iobinfo("iob=%p pktlen=%d trimlen=%u\n",
+              iob, iob->io_pktlen, trimlen);
       IOB_ASSERT_DATA_UNSHARED(iob);
 
       len = trimlen;
@@ -86,7 +86,7 @@ FAR struct iob_s *iob_trimtail(FAR struct iob_s *iob, unsigned int trimlen)
            * I/O buffer away?
            */
 
-          iobinfo("iob=%p len=%d vs %d\n", last, last->io_len, len);
+          iobinfo("iob=%p len=%u vs %u\n", last, last->io_len, len);
           if (last->io_len <= len)
             {
               /* Yes.. Consume the entire buffer */
