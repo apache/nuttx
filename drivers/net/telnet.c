@@ -85,6 +85,7 @@
 /* Telnet control */
 
 #define TELNET_IAC            255
+#define TELNET_IP             244   /* Interrupt Process */
 #define TELNET_WILL           251
 #define TELNET_WONT           252
 #define TELNET_DO             253
@@ -407,6 +408,23 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                     case TELNET_SE:
                       priv->td_state = STATE_NORMAL;
                       break;
+
+#ifdef CONFIG_TTY_SIGINT
+                    case TELNET_IP:
+
+                      /* Clients in line mode send this for Ctrl-C.  Give
+                       * the reader the character that it stands for.
+                       */
+
+                      if (priv->td_vintr != _POSIX_VDISABLE)
+                        {
+                          telnet_getchar(priv, priv->td_vintr, dest,
+                                         &nread);
+                        }
+
+                      priv->td_state = STATE_NORMAL;
+                      break;
+#endif
 
                     default:
                       priv->td_state = STATE_NORMAL;
