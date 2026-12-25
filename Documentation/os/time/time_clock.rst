@@ -589,7 +589,7 @@ or ``kill()`` to communicate with NuttX tasks.
 
     STATUS wdCancel (WDOG_ID wdog);
 
-.. c:function:: int wd_gettime(FAR struct wdog_s *wdog)
+.. c:function:: int wd_gettime(FAR const struct wdog_s *wdog)
 
   Returns the time remaining before
   the specified watchdog expires.
