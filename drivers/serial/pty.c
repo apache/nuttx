@@ -1249,19 +1249,18 @@ static int pty_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
         }
     }
 
-  /* POLLIN: Data may be read without blocking. */
+  /* POLLIN: Data may be read without blocking.  This is also for POLLHUP,
+   * which is reported even if no event is requested.
+   */
 
-  if ((fds->events & POLLIN) != 0)
+  fds->priv = pollp->src;
+  ret = file_poll(&dev->pd_src, fds, setup);
+  if (ret < 0)
     {
-      fds->priv = pollp->src;
-      ret = file_poll(&dev->pd_src, fds, setup);
-      if (ret < 0)
-        {
-          goto errout;
-        }
-
-      pollp->src = fds->priv;
+      goto errout;
     }
+
+  pollp->src = fds->priv;
 
   /* POLLOUT: Normal data may be written without blocking. */
 
