@@ -39,6 +39,7 @@
 #include <nuttx/macro.h>
 #include <nuttx/sched.h>
 #include <nuttx/userspace.h>
+#include <tls/tls.h>
 
 #include "sched/sched.h"
 #include "signal/signal.h"
@@ -178,7 +179,8 @@ int arm_svcall(int irq, void *context, void *arg)
                * are about to return to.
                */
 
-              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr;
+              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr +
+                               tls_size();
 #  endif
               memcpy(rtcb->xcp.ustkptr, regs, XCPTCONTEXT_SIZE);
               rtcb->xcp.regs = rtcb->xcp.ustkptr;
@@ -341,7 +343,8 @@ int arm_svcall(int irq, void *context, void *arg)
               regs[REG_SP] = usp + sizeof(siginfo_t);
               regs[REG_R2] = usp;
 #  ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
-              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr;
+              regs[REG_SPLIM] = (uint32_t)rtcb->stack_alloc_ptr +
+                               tls_size();
 #  endif
               memcpy((void *)regs[REG_SP], regs, XCPTCONTEXT_SIZE);
               rtcb->xcp.regs = (void *)regs[REG_SP];
