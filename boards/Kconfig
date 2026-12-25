@@ -6225,6 +6225,19 @@ config BOARD_COREDUMP_DEVPATH
 	---help---
 		Save coredump file into block/mtd/memory device path.
 
+config BOARD_COREDUMP_NSLOTS
+	int "Number of coredump slots on the storage device"
+	default 1
+	range 1 16
+	depends on BOARD_COREDUMP_BLKDEV
+	---help---
+		The storage device is divided into NSLOTS equal-sized slots.
+		Each core dump starts at a slot boundary and may span several
+		slots when it is larger than one.  A new dump is written to the
+		slot after the previous one and wraps back to the beginning of
+		the device when the end is reached, so the latest dumps are
+		kept and the oldest ones are overwritten first.
+
 config BOARD_COREDUMP_FULL
 	bool "Core Dump all thread registers and stacks"
 	default y
