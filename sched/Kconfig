@@ -2412,6 +2412,7 @@ config CUSTOM_SEMAPHORE_MAXVALUE
 
 choice
 	prompt "HRTimer management data structure type"
+	default HRTIMER_TREE if SMP
 	default HRTIMER_LIST
 
 config HRTIMER_LIST
