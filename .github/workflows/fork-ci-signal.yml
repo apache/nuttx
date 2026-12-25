@@ -1,0 +1,30 @@
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+name: Fork CI signal
+
+# Supplies an upstream pull_request event for the Fork CI status bridge.
+# No repository access and no privileges: the bridge reads the API itself.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  signal:
+    # Same-repository pull requests are not fork CI candidates.
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - run: echo 'The fork CI bridge will read the pull request through the GitHub API.'
