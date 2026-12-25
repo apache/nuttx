@@ -6238,6 +6238,17 @@ config BOARD_COREDUMP_NSLOTS
 		the device when the end is reached, so the latest dumps are
 		kept and the oldest ones are overwritten first.
 
+config BOARD_COREDUMP_PROCFS
+	bool "Expose stored core dumps through /proc/coredump"
+	default n
+	depends on COREDUMP && FS_PROCFS_REGISTER && BOARD_COREDUMP_DEVPATH != ""
+	---help---
+		Expose the core dumps stored in the device as
+		/proc/coredump/<seqno>-<version>-<time> files, and add the
+		/proc/coredump/ctl control file.  Writing on|off to ctl
+		enables or disables the crash dumps, "level <name>" selects
+		the content level, and "<path> <nslot>" rescans a device.
+
 config BOARD_COREDUMP_FULL
 	bool "Core Dump all thread registers and stacks"
 	default y
