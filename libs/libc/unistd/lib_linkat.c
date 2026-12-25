@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <errno.h>
+#include <fcntl.h>
 #include <unistd.h>
 
 #include "libc.h"
@@ -67,7 +68,7 @@
  *   newdirfd - The file descriptor of directory.
  *   path2    - Points to a pathname naming the new directory entry to be
  *              created.
- *   flags    - ignored.
+ *   flags    - AT_SYMLINK_FOLLOW is supported.
  *
  * Returned Value:
  *   Return zero on success, or -1 if an error occurred (in which case,
@@ -80,6 +81,7 @@ int linkat(int olddirfd, FAR const char *path1,
 {
   FAR char *oldfullpath;
   FAR char *newfullpath;
+  FAR char *resolved = NULL;
   int ret;
 
   oldfullpath = lib_get_pathbuffer();
@@ -107,16 +109,47 @@ int linkat(int olddirfd, FAR const char *path1,
 
   if (ret < 0)
     {
-      lib_put_pathbuffer(oldfullpath);
-      lib_put_pathbuffer(newfullpath);
-      set_errno(-ret);
-      return ERROR;
+      goto errout_with_buffers;
     }
 
-  ret = link(oldfullpath, newfullpath);
+  if ((flags & AT_SYMLINK_FOLLOW) != 0)
+    {
+      resolved = lib_get_pathbuffer();
+      if (resolved == NULL)
+        {
+          ret = -ENOMEM;
+          goto errout_with_buffers;
+        }
+
+      ret = lib_realpath(oldfullpath, resolved, false);
+      if (ret < 0)
+        {
+          goto errout_with_buffers;
+        }
+
+      ret = link(resolved, newfullpath);
+      lib_put_pathbuffer(resolved);
+      resolved = NULL;
+    }
+  else
+    {
+      ret = link(oldfullpath, newfullpath);
+    }
+
   lib_put_pathbuffer(oldfullpath);
   lib_put_pathbuffer(newfullpath);
   return ret;
+
+errout_with_buffers:
+  if (resolved != NULL)
+    {
+      lib_put_pathbuffer(resolved);
+    }
+
+  lib_put_pathbuffer(oldfullpath);
+  lib_put_pathbuffer(newfullpath);
+  set_errno(-ret);
+  return ERROR;
 }
 
 #endif /* CONFIG_FS_LINKS */
