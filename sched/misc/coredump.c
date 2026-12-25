@@ -29,8 +29,11 @@
 
 #include <string.h>
 #include <syslog.h>
-#include <nuttx/debug.h>
 #include <fcntl.h>
+#include <unistd.h>
+
+#include <nuttx/config.h>
+#include <nuttx/debug.h>
 
 #include <nuttx/coredump.h>
 #include <nuttx/elf.h>
@@ -39,6 +42,11 @@
 #include <nuttx/nuttx.h>
 #include <nuttx/sched.h>
 #include <nuttx/syslog/syslog.h>
+#ifdef CONFIG_BOARD_COREDUMP_PROCFS
+#  include <nuttx/fs/fs.h>
+#  include <nuttx/fs/procfs.h>
+#  include <nuttx/kmalloc.h>
+#endif
 
 #include "sched/sched.h"
 #include "coredump.h"
@@ -76,7 +84,42 @@
 /* This struct provides a description of the dump information of
  * memory regions.
  */
+#ifdef CONFIG_BOARD_COREDUMP_PROCFS
 
+#define COREDUMP_NAME_MAX       64
+#define COREDUMP_DEVPATH_MAX    64
+
+/* A stored core dump exposed through /proc/coredump.  The backing data
+ * lives on the storage device; the procfs entry only points at it.
+ */
+
+struct coredump_procfs_s
+{
+  struct procfs_entry_s  entry;
+  struct coredump_info_s info;
+  off_t                  offset;
+  atomic_t               refs;
+  char                   name[COREDUMP_NAME_MAX];
+  char                   path[COREDUMP_DEVPATH_MAX];
+};
+
+/* Per-open state of a /proc/coredump/<dump> file. */
+
+struct coredump_procfs_file_s
+{
+  struct procfs_file_s   base;
+  FAR struct coredump_procfs_s *ctx;
+  struct file            file;
+};
+
+/* Per-open state of /proc/coredump/ctl. */
+
+struct coredump_ctl_file_s
+{
+  struct procfs_file_s   base;
+};
+
+#endif /* CONFIG_BOARD_COREDUMP_PROCFS */
 /* A region is emitted when its own level is at least the active one:
  * FULL dumps keep everything, THREADS keeps the per-task data and the
  * regions marked for it, CURRENT keeps only the regions tied to the
@@ -101,6 +144,14 @@ struct elf_dumpinfo_s
 
 static uint8_t g_running_regs[XCPTCONTEXT_SIZE]
                aligned_data(XCPTCONTEXT_ALIGN);
+
+/* Runtime content level, changed through /proc/coredump/ctl. */
+
+static uint32_t g_coredump_level;
+
+/* Whether a crash writes a core dump at all. */
+
+static bool g_coredump_enabled = true;
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
 /* Sequence number of the next core dump written to the device. */
@@ -1162,6 +1213,662 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
  *   nx_start_application.
  *
  ****************************************************************************/
+#ifdef CONFIG_BOARD_COREDUMP_PROCFS
+
+/****************************************************************************
+ * Private Function Prototypes (procfs)
+ ****************************************************************************/
+
+static int coredump_procfs_open(FAR struct file *filep,
+                                FAR const char *relpath,
+                                int oflags, mode_t mode);
+static int coredump_procfs_close(FAR struct file *filep);
+static ssize_t coredump_procfs_read(FAR struct file *filep,
+                                    FAR char *buffer, size_t buflen);
+static int coredump_procfs_unlink(FAR struct procfs_entry_s *entry,
+                                  FAR const char *relpath);
+
+/****************************************************************************
+ * Private Data (procfs)
+ ****************************************************************************/
+
+static FAR const char * const g_coredump_levelname[] =
+{
+  "full",
+  "threads",
+  "current"
+};
+
+static const struct procfs_operations g_coredump_procfs_ops =
+{
+  coredump_procfs_open,     /* open */
+  coredump_procfs_close,    /* close */
+  coredump_procfs_read,     /* read */
+  NULL,                     /* write */
+  NULL,                     /* poll */
+  NULL,                     /* opendir */
+  NULL,                     /* closedir */
+  NULL,                     /* readdir */
+  NULL,                     /* rewinddir */
+  NULL,                     /* stat */
+  coredump_procfs_unlink,   /* unlink */
+};
+
+static int coredump_ctl_open(FAR struct file *filep,
+                             FAR const char *relpath,
+                             int oflags, mode_t mode);
+static int coredump_ctl_close(FAR struct file *filep);
+static ssize_t coredump_ctl_read(FAR struct file *filep,
+                                 FAR char *buffer, size_t buflen);
+static ssize_t coredump_ctl_write(FAR struct file *filep,
+                                  FAR const char *buffer, size_t buflen);
+
+static const struct procfs_operations g_coredump_ctl_ops =
+{
+  coredump_ctl_open,        /* open */
+  coredump_ctl_close,       /* close */
+  coredump_ctl_read,        /* read */
+  coredump_ctl_write,       /* write */
+  NULL,                     /* poll */
+  NULL,                     /* opendir */
+  NULL,                     /* closedir */
+  NULL,                     /* readdir */
+  NULL,                     /* rewinddir */
+  NULL,                     /* stat */
+  NULL,                     /* unlink */
+};
+
+static struct procfs_entry_s g_coredump_ctl_entry =
+{
+  .pathpattern = "coredump/ctl",
+  .ops         = &g_coredump_ctl_ops,
+  .type        = PROCFS_FILE_TYPE,
+  .mode        = 0644,
+};
+
+/****************************************************************************
+ * Name: coredump_procfs_open
+ *
+ * Description:
+ *   Open a stored core dump: allocate the per-open state and open the
+ *   backing device, positioned past the plaintext head.
+ *
+ ****************************************************************************/
+
+static int coredump_procfs_open(FAR struct file *filep,
+                                FAR const char *relpath,
+                                int oflags, mode_t mode)
+{
+  FAR struct procfs_entry_s *entry =
+    (FAR struct procfs_entry_s *)filep->f_priv;
+  FAR struct coredump_procfs_s *ctx =
+    container_of(entry, struct coredump_procfs_s, entry);
+  FAR struct coredump_procfs_file_s *file;
+  int ret;
+
+  if ((oflags & O_ACCMODE) != O_RDONLY)
+    {
+      return -EACCES;
+    }
+
+  file = kmm_malloc(sizeof(*file));
+  if (file == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  file->ctx = ctx;
+
+  ret = file_open(&file->file, ctx->path, O_RDONLY | O_CLOEXEC);
+  if (ret < 0)
+    {
+      kmm_free(file);
+      return ret;
+    }
+
+  /* Take a reference on the entry so a concurrent rescan or unlink cannot
+   * free it while this fd is open.
+   */
+
+  atomic_add(&ctx->refs, 1);
+
+  filep->f_priv = file;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_close
+ *
+ * Description:
+ *   Close a stored core dump: release the backing device and the
+ *   per-open state.
+ *
+ ****************************************************************************/
+
+static int coredump_procfs_close(FAR struct file *filep)
+{
+  FAR struct coredump_procfs_file_s *file = filep->f_priv;
+
+  file_close(&file->file);
+
+  if (atomic_sub(&file->ctx->refs, 1) == 1)
+    {
+      kmm_free(file->ctx);
+    }
+
+  kmm_free(file);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_read
+ *
+ * Description:
+ *   Stream the ELF image of a stored core dump out.
+ *
+ ****************************************************************************/
+
+static ssize_t coredump_procfs_read(FAR struct file *filep,
+                                    FAR char *buffer, size_t buflen)
+{
+  FAR struct coredump_procfs_file_s *file = filep->f_priv;
+  FAR struct coredump_procfs_s *ctx = file->ctx;
+  off_t offset = filep->f_pos;
+  ssize_t nread;
+
+  if (offset >= (off_t)ctx->info.size)
+    {
+      return 0;
+    }
+
+  if (buflen > ctx->info.size - offset)
+    {
+      buflen = ctx->info.size - offset;
+    }
+
+  nread = file_seek(&file->file,
+                    ctx->offset + sizeof(struct coredump_head_s) + offset,
+                    SEEK_SET);
+  if (nread < 0)
+    {
+      return nread;
+    }
+
+  nread = file_read(&file->file, buffer, buflen);
+  if (nread > 0)
+    {
+      filep->f_pos += nread;
+    }
+
+  return nread;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_remove
+ *
+ * Description:
+ *   procfs_foreach() callback that drops a coredump entry on rescan.
+ *   Detaches the entry from procfs and frees it once no open fd still
+ *   references it; the backing device data is left untouched.
+ *
+ ****************************************************************************/
+
+static void coredump_procfs_remove(FAR struct procfs_entry_s *entry,
+                                   FAR void *arg)
+{
+  FAR struct coredump_procfs_s *ctx;
+
+  if (entry->ops != &g_coredump_procfs_ops)
+    {
+      return;
+    }
+
+  ctx = container_of(entry, struct coredump_procfs_s, entry);
+  procfs_unregister(&ctx->entry);
+  if (atomic_sub(&ctx->refs, 1) == 1)
+    {
+      kmm_free(ctx);
+    }
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_unlink
+ *
+ * Description:
+ *   Handle unlink(2) on a stored core dump: clear the head to invalidate
+ *   the dump and release the entry.  procfs has already unregistered the
+ *   entry before invoking this callback.
+ *
+ ****************************************************************************/
+
+static int coredump_procfs_unlink(FAR struct procfs_entry_s *entry,
+                                  FAR const char *relpath)
+{
+  FAR struct coredump_procfs_s *ctx =
+    container_of(entry, struct coredump_procfs_s, entry);
+  struct coredump_head_s zero;
+  struct file file;
+  int ret;
+
+  ret = file_open(&file, ctx->path, O_WRONLY | O_CLOEXEC);
+  if (ret >= 0)
+    {
+      memset(&zero, 0, sizeof(zero));
+      file_seek(&file, ctx->offset, SEEK_SET);
+      file_write(&file, &zero, sizeof(zero));
+      file_close(&file);
+    }
+
+  if (atomic_sub(&ctx->refs, 1) == 1)
+    {
+      kmm_free(ctx);
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: coredump_procfs_register
+ *
+ * Description:
+ *   Register one stored core dump found by the scan.
+ *
+ ****************************************************************************/
+
+static int coredump_procfs_register(FAR const struct coredump_info_s *info,
+                                    FAR const char *devpath, uint32_t seqno,
+                                    bool compressed, off_t offset,
+                                    off_t size)
+{
+  FAR struct coredump_procfs_s *ctx;
+  FAR const char *ext;
+  int i;
+
+  ctx = kmm_zalloc(sizeof(*ctx));
+  if (ctx == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  ctx->info   = *info;
+  ctx->offset = offset;
+  atomic_set(&ctx->refs, 1);
+  strlcpy(ctx->path, devpath, sizeof(ctx->path));
+
+  ext = compressed ? "lzf" : "core";
+
+  snprintf(ctx->name, sizeof(ctx->name),
+           "coredump/%" PRIu32 "-%.16s-%jx.%s", seqno,
+           info->name.version, (intmax_t)info->time.tv_sec, ext);
+
+  /* Replace spaces and colons with dashes in the file name. */
+
+  for (i = 0; ctx->name[i] != '\0'; i++)
+    {
+      if (ctx->name[i] == ' ' || ctx->name[i] == ':')
+        {
+          ctx->name[i] = '-';
+        }
+    }
+
+  ctx->entry.pathpattern = ctx->name;
+  ctx->entry.ops         = &g_coredump_procfs_ops;
+  ctx->entry.type        = PROCFS_FILE_TYPE;
+  ctx->entry.mode        = 0600;
+  ctx->entry.size        = size;
+
+  procfs_register(&ctx->entry);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_scan_stream
+ *
+ * Description:
+ *   Scan all slots of a seekable input stream for valid core dumps and
+ *   register them in procfs.
+ *
+ ****************************************************************************/
+
+static int coredump_scan_stream(FAR struct lib_sistream_s *stream,
+                                FAR const char *devpath,
+                                size_t nslot)
+{
+  struct lib_wrapsistream_s wrapstream;
+  struct coredump_info_s info;
+  struct coredump_head_s head;
+  bool compressed;
+  ssize_t nread;
+  off_t devsize;
+  off_t slotsize;
+  off_t off;
+  int ret;
+
+  if (nslot == 0)
+    {
+      nslot = 1;
+    }
+
+  /* Drop stale entries so a rescan rebuilds /proc/coredump from the
+   * current device contents; the backing data is left intact.
+   */
+
+  procfs_foreach(coredump_procfs_remove, NULL);
+
+  devsize = lib_stream_seek(stream, 0, SEEK_END);
+  if (devsize <= 0)
+    {
+      return -EINVAL;
+    }
+
+  lib_stream_seek(stream, 0, SEEK_SET);
+
+  slotsize = devsize / nslot;
+  if (slotsize <= 0)
+    {
+      return -EINVAL;
+    }
+
+  lib_wrapsistream_init(&wrapstream, stream);
+  stream = (FAR struct lib_sistream_s *)&wrapstream;
+
+  for (off = 0; off < devsize; off += slotsize)
+    {
+      lib_stream_seek(stream, off, SEEK_SET);
+
+      nread = lib_stream_gets(stream, &head, sizeof(head));
+      if (nread < (ssize_t)sizeof(head))
+        {
+          continue;
+        }
+
+      if (head.magic != COREDUMP_MAGIC)
+        {
+          continue;
+        }
+
+      if (coredump_get_info(stream, off + sizeof(head),
+                            &info, &compressed) < 0)
+        {
+          continue;
+        }
+
+      ret = coredump_procfs_register(&info, devpath, head.seqno, compressed,
+                                     off, info.size);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      off += ALIGN_UP(sizeof(head) + info.size, slotsize) - slotsize;
+
+#ifdef CONFIG_BOARD_COREDUMP_NSLOTS
+      /* Remember where the following dump would continue. */
+
+      if (head.seqno + 1 > g_coredump_seqno)
+        {
+          g_coredump_seqno = head.seqno + 1;
+          g_coredump_next  = (off + slotsize) % devsize;
+        }
+#endif
+    }
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_scan_path
+ *
+ * Description:
+ *   Scan the device at path and register every core dump it holds in
+ *   procfs.  Triggered through /proc/coredump/ctl.
+ *
+ ****************************************************************************/
+
+static int coredump_scan_path(FAR const char *path, size_t nslot)
+{
+  struct lib_blksistream_s blkstream;
+  struct lib_rawsistream_s rawstream;
+  struct stat sb;
+  int ret;
+
+  ret = stat(path, &sb);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+#ifdef CONFIG_FS_BLOCK_DRIVER
+  if (S_ISBLK(sb.st_mode))
+    {
+      ret = lib_blksistream_open(&blkstream, path);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      ret = coredump_scan_stream((FAR struct lib_sistream_s *)&blkstream,
+                                 path, nslot);
+      lib_blksistream_close(&blkstream);
+      return ret;
+    }
+#endif
+
+  if (S_ISREG(sb.st_mode) || S_ISCHR(sb.st_mode))
+    {
+      int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+      if (fd < 0)
+        {
+          return fd;
+        }
+
+      lib_rawsistream(&rawstream, fd);
+      ret = coredump_scan_stream((FAR struct lib_sistream_s *)&rawstream,
+                                 path, nslot);
+      close(fd);
+      return ret;
+    }
+
+  return -ENOTSUP;
+}
+
+/****************************************************************************
+ * Name: coredump_ctl_open
+ *
+ * Description:
+ *   Open /proc/coredump/ctl.
+ *
+ ****************************************************************************/
+
+static int coredump_ctl_open(FAR struct file *filep,
+                             FAR const char *relpath,
+                             int oflags, mode_t mode)
+{
+  FAR struct coredump_ctl_file_s *file;
+
+  file = kmm_malloc(sizeof(*file));
+  if (file == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  filep->f_priv = file;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_ctl_close
+ *
+ * Description:
+ *   Close /proc/coredump/ctl.
+ *
+ ****************************************************************************/
+
+static int coredump_ctl_close(FAR struct file *filep)
+{
+  kmm_free(filep->f_priv);
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_ctl_read
+ *
+ * Description:
+ *   Report whether crash dumps are enabled and which level is selected.
+ *
+ ****************************************************************************/
+
+static ssize_t coredump_ctl_read(FAR struct file *filep,
+                                 FAR char *buffer, size_t buflen)
+{
+  char line[256];
+  size_t linesize;
+  off_t offset = filep->f_pos;
+  ssize_t ret;
+
+  linesize = snprintf(line, sizeof(line),
+                      "enable: %s\n"
+                      "level : %s\n"
+                      "usage : echo on|off > /proc/coredump/ctl\n"
+                      "        echo level <current|threads|full> > "
+                      "/proc/coredump/ctl\n"
+                      "        echo <path> <nslot> > /proc/coredump/ctl\n",
+                      g_coredump_enabled ? "on" : "off",
+                      g_coredump_levelname[g_coredump_level]);
+
+  ret = procfs_memcpy(line, linesize, buffer, buflen, &offset);
+  if (ret > 0)
+    {
+      filep->f_pos += ret;
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: coredump_ctl_write
+ *
+ * Description:
+ *   Accepts:
+ *     "on" / "off"     - enable / disable the crash dumps,
+ *     "level <name>"   - select the content level, one of "current",
+ *                        "threads" or "full", or
+ *     "<path> <nslot>" - scan the device at <path> and expose every
+ *                        core dump it holds in /proc/coredump.
+ *
+ ****************************************************************************/
+
+static ssize_t coredump_ctl_write(FAR struct file *filep,
+                                  FAR const char *buffer, size_t buflen)
+{
+  char cmd[COREDUMP_DEVPATH_MAX];
+  FAR char *arg;
+  size_t nslot;
+  size_t len;
+  size_t i;
+  int ret;
+
+  if (buffer == NULL || buflen == 0)
+    {
+      return -EINVAL;
+    }
+
+  len = MIN(buflen, sizeof(cmd) - 1);
+  memcpy(cmd, buffer, len);
+  cmd[len] = '\0';
+
+  cmd[strcspn(cmd, "\r\n")] = '\0';
+
+  if (strcmp(cmd, "on") == 0 || strcmp(cmd, "1") == 0)
+    {
+      g_coredump_enabled = true;
+      return buflen;
+    }
+
+  if (strcmp(cmd, "off") == 0 || strcmp(cmd, "0") == 0)
+    {
+      g_coredump_enabled = false;
+      return buflen;
+    }
+
+  arg = strchr(cmd, ' ');
+  if (arg == NULL)
+    {
+      return -EINVAL;
+    }
+
+  *arg++ = '\0';
+
+  if (strcmp(cmd, "level") == 0)
+    {
+      for (i = 0; i < nitems(g_coredump_levelname); i++)
+        {
+          if (strcmp(arg, g_coredump_levelname[i]) == 0)
+            {
+              g_coredump_level = i;
+              return buflen;
+            }
+        }
+
+      return -EINVAL;
+    }
+
+  nslot = strtoul(arg, NULL, 0);
+
+  ret = coredump_scan_path(cmd, nslot);
+  return ret < 0 ? ret : buflen;
+}
+
+/****************************************************************************
+ * Name: coredump_boot_scan
+ *
+ * Description:
+ *   Scan the configured coredump device for dumps left by earlier
+ *   crashes and expose them through /proc/coredump.
+ *
+ ****************************************************************************/
+
+static int coredump_boot_scan(void)
+{
+  struct lib_blksistream_s blkstream;
+  struct lib_rawsistream_s rawstream;
+  int ret;
+
+  /* The block device variant opens the device through the block driver,
+   * the memory device through the file layer.
+   */
+
+#ifdef CONFIG_BOARD_COREDUMP_BLKDEV
+  ret = lib_blksistream_open(&blkstream, CONFIG_BOARD_COREDUMP_DEVPATH);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = coredump_scan_stream((FAR struct lib_sistream_s *)&blkstream,
+                             CONFIG_BOARD_COREDUMP_DEVPATH,
+                             CONFIG_BOARD_COREDUMP_NSLOTS);
+  lib_blksistream_close(&blkstream);
+  return ret;
+#else
+  {
+    int fd = open(CONFIG_BOARD_COREDUMP_DEVPATH, O_RDONLY | O_CLOEXEC);
+
+    if (fd < 0)
+      {
+        return fd;
+      }
+
+    lib_rawsistream(&rawstream, fd);
+    ret = coredump_scan_stream((FAR struct lib_sistream_s *)&rawstream,
+                               CONFIG_BOARD_COREDUMP_DEVPATH, 1);
+    close(fd);
+    return ret;
+  }
+#endif
+}
+#endif /* CONFIG_BOARD_COREDUMP_PROCFS */
 
 int coredump_initialize(void)
 {
@@ -1207,6 +1914,13 @@ int coredump_initialize(void)
 
 #endif
 
+#ifdef CONFIG_BOARD_COREDUMP_PROCFS
+  if (ret >= 0)
+    {
+      procfs_register(&g_coredump_ctl_entry);
+    }
+#endif
+
   return ret;
 }
 
@@ -1223,26 +1937,24 @@ int coredump_initialize(void)
 
 void coredump_dump(pid_t pid)
 {
-  uint32_t level;
-
   /* Disable KASAN to avoid false positive */
 
   kasan_stop();
 
-#ifdef CONFIG_BOARD_COREDUMP_FULL
-  level = COREDUMP_LEVEL_FULL;
-#else
-  level = COREDUMP_LEVEL_CURRENT;
-#endif
+  if (!g_coredump_enabled)
+    {
+      _alert("Coredump is disabled.\n");
+      return;
+    }
 
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-  coredump_dump_syslog(pid, level);
+  coredump_dump_syslog(pid, g_coredump_level);
 #elif defined(CONFIG_BOARD_COREDUMP_DEV)
-  coredump_dump_dev(pid, level);
+  coredump_dump_dev(pid, g_coredump_level);
 #endif
 }
 
