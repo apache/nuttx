@@ -28,11 +28,16 @@
 
 #include <sys/types.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <assert.h>
 #include <errno.h>
 
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/fs/uio.h>
+
+#include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Public Functions
@@ -54,6 +59,60 @@ ssize_t file_pread(FAR struct file *filep, FAR void *buf, size_t nbytes,
   off_t savepos;
   off_t pos;
   ssize_t ret;
+#ifdef CONFIG_FS_UIO
+  FAR struct inode *inode = filep->f_inode;
+  struct iovec iov;
+  struct uio uio;
+#endif
+
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
+#ifdef CONFIG_FS_UIO
+  if (inode != NULL && INODE_IS_MOUNTPT(inode) &&
+      inode->u.i_ops != NULL && inode->u.i_ops->readv != NULL)
+    {
+      if ((filep->f_oflags & O_ACCMODE) == O_WRONLY)
+        {
+          return -EBADF;
+        }
+
+#if !defined(CONFIG_BUILD_KERNEL) || CONFIG_ARCH_TEXT_VBASE != 0
+      if (buf == NULL && nbytes != 0)
+        {
+          return -EFAULT;
+        }
+#endif
+
+      iov.iov_base = buf;
+      iov.iov_len  = nbytes;
+
+      ret = uio_init(&uio, &iov, 1);
+      if (ret == 0)
+        {
+          uio.uio_offset = offset;
+          ret = inode->u.i_ops->readv(filep, &uio);
+        }
+
+#ifdef CONFIG_FS_NOTIFY
+      if (ret > 0)
+        {
+          notify_read(filep);
+        }
+#endif
+
+#ifdef CONFIG_FS_PATHCACHE
+      if (ret < 0)
+        {
+          pathcache_error(filep, ret);
+        }
+#endif
+
+      return ret;
+    }
+#endif
 
   /* Perform the seek to the current position.  This will not move the
    * file pointer, but will return its current setting

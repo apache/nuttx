@@ -28,10 +28,15 @@
 
 #include <sys/types.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <errno.h>
 
 #include <nuttx/cancelpt.h>
 #include <nuttx/fs/fs.h>
+#include <nuttx/fs/uio.h>
+
+#include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Public Functions
@@ -53,6 +58,51 @@ ssize_t file_pwrite(FAR struct file *filep, FAR const void *buf,
   off_t savepos;
   off_t pos;
   ssize_t ret;
+#ifdef CONFIG_FS_UIO
+  FAR struct inode *inode = filep->f_inode;
+  struct iovec iov;
+  struct uio uio;
+#endif
+
+  if (offset < 0)
+    {
+      return -EINVAL;
+    }
+
+#ifdef CONFIG_FS_UIO
+  if (inode != NULL && INODE_IS_MOUNTPT(inode) &&
+      inode->u.i_ops != NULL && inode->u.i_ops->writev != NULL)
+    {
+      if ((filep->f_oflags & O_ACCMODE) == O_RDONLY)
+        {
+          return -EBADF;
+        }
+
+      if (buf == NULL && nbytes != 0)
+        {
+          return -EFAULT;
+        }
+
+      iov.iov_base = (FAR void *)buf;
+      iov.iov_len  = nbytes;
+
+      ret = uio_init(&uio, &iov, 1);
+      if (ret == 0)
+        {
+          uio.uio_offset = offset;
+          ret = inode->u.i_ops->writev(filep, &uio);
+        }
+
+#ifdef CONFIG_FS_NOTIFY
+      if (ret > 0)
+        {
+          notify_write(filep);
+        }
+#endif
+
+      return ret;
+    }
+#endif
 
   /* Perform the seek to the current position.  This will not move the
    * file pointer, but will return its current setting

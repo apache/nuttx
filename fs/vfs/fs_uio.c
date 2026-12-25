@@ -127,6 +127,7 @@ int uio_init(FAR struct uio *uio, FAR const struct iovec *iov, int iovcnt)
   ssize_t resid;
 
   memset(uio, 0, sizeof(*uio));
+  uio->uio_offset = UIO_OFFSET_UNSPECIFIED;
   uio->uio_iov = iov;
   uio->uio_iovcnt = iovcnt;
   resid = uio_calc_resid(uio);
