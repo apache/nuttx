@@ -262,9 +262,11 @@ int getopt_long_option(FAR struct getopt_s *go,
         }
     }
 
-  /* This option is not in the list of valid options */
+  /* This option is not in the list of valid options.  There is no option
+   * character to report, so optopt is zero, as in the other C libraries.
+   */
 
-  go->go_optopt = *go->go_optptr;
+  go->go_optopt = 0;
   return '?';
 
 errout:
