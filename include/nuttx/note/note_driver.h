@@ -252,7 +252,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #define NOTE_GETMODE                     _NOTEIOCR(0x02, unsigned int)
 #define NOTE_SETMODE                     _NOTEIOCW(0x03, unsigned int)
 #define NOTE_GETREADMODE                 _NOTEIOCR(0x04, unsigned int)
-#define NOTE_SETREADMODE                 _NOTEIOCW(0x05, unsigned int)
+#define NOTE_SETREADMODE                 _NOTEIOC(0x05)
 #define NOTE_GETFILTER                   _NOTEIOCR(0x06, struct note_filter_mode_s)
 #define NOTE_SETFILTER                   _NOTEIOCW(0x07, struct note_filter_mode_s)
 #ifdef CONFIG_SCHED_INSTRUMENTATION_SYSCALL
