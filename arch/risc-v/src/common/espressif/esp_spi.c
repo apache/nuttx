@@ -1000,7 +1000,7 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
   int tx_dma_channel_id;
   int rx_dma_channel_id;
   uint32_t n;
-  uint16_t alignment;
+  size_t alignment;
   uint32_t bytes = total;
   uint8_t *txbuffer_temp;
   uint8_t *rxbuffer_temp;
@@ -1027,7 +1027,7 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
     }
 
 #if SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
-  esp_cache_get_alignment(MALLOC_CAP_DMA, (size_t *)&alignment);
+  esp_cache_get_alignment(MALLOC_CAP_DMA, &alignment);
 #else
   alignment = 4;
 #endif
