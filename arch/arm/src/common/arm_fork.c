@@ -533,6 +533,14 @@ static pid_t arm_fork_kstack(bool vfork, struct tcb_s *parent,
   newregs[REG_SP]  = knewsp;
   newregs[REG_PC]  = context->lr & ~1;
 
+#ifdef CONFIG_ARMV8M_STACKCHECK_HARDWARE
+  /* The initial frame runs on the kernel stack, so PSPLIM must be the
+   * kernel stack base and not the user stack limit from up_initial_state().
+   */
+
+  newregs[REG_SPLIM] = (uint32_t)child->xcp.kstack;
+#endif
+
   child->xcp.kstkptr = NULL;
 
   /* Copy the live user stack contents only after the up_initial_state()
