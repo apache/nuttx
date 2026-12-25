@@ -359,6 +359,31 @@ int board_boot_image(FAR const char *path, uint32_t hdr_size);
 #endif
 
 /****************************************************************************
+ * Name:  board_boot_entry
+ *
+ * Description:
+ *   Hand control to an already loaded image.  The weak default in
+ *   boardctl() delegates to up_boot_entry() (leaving the CPU in the state
+ *   the architecture's Linux/NuttX boot protocol requires); boards that
+ *   hand control off through platform firmware instead may override this
+ *   with a strong definition.
+ *
+ * Input Parameters:
+ *   entry - Entry point of the loaded image.
+ *   arg   - Boot argument passed to the image, e.g. a device tree.
+ *
+ * Returned Value:
+ *   On success this function does not return: control passes to the image.
+ *   If it returns, the hand-off did not take place and a negated errno is
+ *   reported so the caller may log the failure and fall back.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_BOARDCTL_BOOT_ENTRY
+int board_boot_entry(uintptr_t entry, uintptr_t arg);
+#endif
+
+/****************************************************************************
  * Name:  board_timerhook
  *
  * Description:

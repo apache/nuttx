@@ -6423,7 +6423,9 @@ config BOARDCTL_BOOT_ENTRY
 
 		Architecture-specific logic must provide the up_boot_entry()
 		interface, which leaves the CPU in the state the image's boot
-		protocol requires and enters it.
+		protocol requires and enters it.  A board may override the weak
+		board_boot_entry() hook when hand-off goes through platform
+		firmware rather than a direct jump.
 
 config BOARDCTL_MKRD
 	bool "Enable application space creation of RAM disks"
