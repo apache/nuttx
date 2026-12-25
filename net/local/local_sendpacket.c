@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <sys/param.h>
 #include <sys/types.h>
 #include <stdint.h>
 #include <string.h>
@@ -35,6 +36,7 @@
 #include <nuttx/debug.h>
 
 #include <nuttx/fs/fs.h>
+#include <nuttx/fs/ioctl.h>
 #include <nuttx/kmalloc.h>
 #include "devif/devif.h"
 
@@ -192,6 +194,8 @@ ssize_t local_send_frame(FAR struct local_conn_s *conn,
  *   filep    File structure of write-only FIFO.
  *   buf      Data to send
  *   len      Length of data to send
+ *   nonblock Do not wait for space in the FIFO, also if it is not open with
+ *            O_NONBLOCK.  Nobody else may write to the FIFO meanwhile.
  *
  * Returned Value:
  *   The number of bytes sent is returned on success.  It is less than the
@@ -203,12 +207,14 @@ ssize_t local_send_frame(FAR struct local_conn_s *conn,
 
 ssize_t local_send_packet(FAR struct file *filep,
                           FAR const struct iovec *buf,
-                          size_t len)
+                          size_t len, bool nonblock)
 {
   FAR const struct iovec *end = buf + len;
   FAR const struct iovec *iov;
   ssize_t ret = 0;
   ssize_t sendlen = 0;
+  size_t iovlen;
+  int space;
 
   if (len == 0)
     {
@@ -217,7 +223,25 @@ ssize_t local_send_packet(FAR struct file *filep,
 
   for (iov = buf; iov != end; iov++)
     {
-      ret = file_write(filep, iov->iov_base, iov->iov_len);
+      iovlen = iov->iov_len;
+      if (nonblock && iovlen > 0)
+        {
+          ret = file_ioctl(filep, FIONSPACE, &space);
+          if (ret < 0)
+            {
+              break;
+            }
+
+          if (space <= 0)
+            {
+              ret = -EAGAIN;
+              break;
+            }
+
+          iovlen = MIN(iovlen, (size_t)space);
+        }
+
+      ret = file_write(filep, iov->iov_base, iovlen);
       if (ret < 0)
         {
           if (ret != -EAGAIN && ret != -EINTR)
