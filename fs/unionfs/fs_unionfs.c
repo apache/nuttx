@@ -760,7 +760,11 @@ static ssize_t unionfs_tryreadlink(FAR struct inode *inode,
   ops = inode->u.i_mops;
   if (!ops->readlink)
     {
-      return -ENOSYS;
+      /* The caller has checked that the path exists.  Without symbolic links
+       * in this file system, it cannot be one.
+       */
+
+      return -EINVAL;
     }
 
   return ops->readlink(inode, trypath, buf, bufsize);
@@ -791,12 +795,21 @@ static int unionfs_trylstat(FAR struct inode *inode,
   /* Yes.. Try to lstat the file */
 
   ops = inode->u.i_mops;
-  if (!ops->lstat)
+  if (ops->lstat)
+    {
+      return ops->lstat(inode, trypath, buf);
+    }
+
+  /* Without symbolic links in this file system, lstat() is the same as
+   * stat().
+   */
+
+  if (!ops->stat)
     {
       return -ENOSYS;
     }
 
-  return ops->lstat(inode, trypath, buf);
+  return ops->stat(inode, trypath, buf);
 }
 
 #endif
