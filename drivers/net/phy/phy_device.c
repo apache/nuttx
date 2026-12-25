@@ -200,6 +200,55 @@ static void phy_release_device(FAR struct phy_device_s *phydev)
 }
 
 /****************************************************************************
+ * Name: phy_link_defaults
+ *
+ * Description:
+ *   Apply the configured link mode to a PHY whose abilities were just
+ *   read by config_init.
+ *
+ * Input Parameters:
+ *   phydev - Pointer to the PHY device structure
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static void phy_link_defaults(FAR struct phy_device_s *phydev)
+{
+#ifdef CONFIG_NET_PHYLIB_AUTONEG
+#  ifndef CONFIG_NET_PHYLIB_ADVERTISE_10HALF
+  phydev->advertising &= ~SUPPORTED_10BASET_HALF;
+#  endif
+#  ifndef CONFIG_NET_PHYLIB_ADVERTISE_10FULL
+  phydev->advertising &= ~SUPPORTED_10BASET_FULL;
+#  endif
+#  ifndef CONFIG_NET_PHYLIB_ADVERTISE_100HALF
+  phydev->advertising &= ~SUPPORTED_100BASET_HALF;
+#  endif
+#  ifndef CONFIG_NET_PHYLIB_ADVERTISE_100FULL
+  phydev->advertising &= ~SUPPORTED_100BASET_FULL;
+#  endif
+#  ifndef CONFIG_NET_PHYLIB_ADVERTISE_1000
+  phydev->advertising &= ~(SUPPORTED_1000BASET_HALF |
+                           SUPPORTED_1000BASET_FULL);
+#  endif
+#else
+  phydev->autoneg = false;
+#  ifdef CONFIG_NET_PHYLIB_FORCE_100MBPS
+  phydev->speed   = 100;
+#  else
+  phydev->speed   = 10;
+#  endif
+#  ifdef CONFIG_NET_PHYLIB_FORCE_FULLDUPLEX
+  phydev->duplex  = DUPLEX_FULL;
+#  else
+  phydev->duplex  = DUPLEX_HALF;
+#  endif
+#endif
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -575,6 +624,8 @@ int phy_connect(FAR struct phy_device_s *phydev,
           return ret;
         }
     }
+
+  phy_link_defaults(phydev);
 
   phydev->state = PHY_READY;
   ninfo("PHY connected: addr=%d -> %s\n",

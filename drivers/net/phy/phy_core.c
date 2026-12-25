@@ -59,9 +59,19 @@
 /* phy_interrupt_is_valid - true only when phy_device_s.irq is a real,
  * attachable interrupt number.  Both sentinels (PHY_POLL, PHY_MAC_INTERRUPT)
  * are negative, so a non-negative irq is a real, attachable IRQ number.
+ *
+ * phy_polling - true when the state machine polls the PHY.  Without
+ * CONFIG_NET_PHYLIB_INTERRUPT it always polls and the interrupt code is
+ * compiled out.
  */
 
-#define phy_interrupt_is_valid(p) ((p)->irq >= 0)
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
+#  define phy_interrupt_is_valid(p) ((p)->irq >= 0)
+#  define phy_polling(p)            ((p)->irq == PHY_POLL)
+#else
+#  define phy_interrupt_is_valid(p) false
+#  define phy_polling(p)            true
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -115,7 +125,7 @@ static void phy_check_link(FAR struct phy_device_s *phydev)
    * interrupt decode in PHY_UP and always read status below.
    */
 
-  if (phydev->irq != PHY_POLL && phydev->drv->handle_interrupt &&
+  if (!phy_polling(phydev) && phydev->drv->handle_interrupt &&
       phydev->state != PHY_UP)
     {
       ret = phydev->drv->handle_interrupt(phydev);
@@ -216,8 +226,10 @@ static void phy_work(FAR void *arg)
 {
   FAR struct phy_device_s *phydev = (FAR struct phy_device_s *)arg;
   FAR struct netdev_lowerhalf_s *lower;
+  CODE void (*adjust_link)(FAR struct phy_device_s *phydev);
   enum phy_state_e oldstate;
   enum phy_state_e newstate;
+  bool linkchanged;
 
   if (phydev == NULL)
     {
@@ -242,6 +254,22 @@ static void phy_work(FAR void *arg)
    */
 
   lower = phydev->lower;
+  adjust_link = phydev->adjust_link;
+
+  /* A forced mode change can keep the link up, so also compare the mode
+   * with the one the MAC was last given.
+   */
+
+  linkchanged = (newstate != oldstate &&
+                 (newstate == PHY_RUNNING || oldstate == PHY_RUNNING)) ||
+                (newstate == PHY_RUNNING &&
+                 (phydev->speed != phydev->adjust_speed ||
+                  phydev->duplex != phydev->adjust_duplex));
+  if (linkchanged)
+    {
+      phydev->adjust_speed  = phydev->speed;
+      phydev->adjust_duplex = phydev->duplex;
+    }
 
   /* If we own a real interrupt line, the source has now been decoded and
    * acknowledged inside phy_check_link()->handle_interrupt(), so it is safe
@@ -262,7 +290,7 @@ static void phy_work(FAR void *arg)
    * on every link change, so no periodic poll is queued.
    */
 
-  if (phydev->irq == PHY_POLL &&
+  if (phy_polling(phydev) &&
       (phydev->state == PHY_UP ||
        phydev->state == PHY_RUNNING ||
        phydev->state == PHY_NOLINK))
@@ -284,6 +312,11 @@ static void phy_work(FAR void *arg)
    * unlock, avoids that.  Skip notification for MAC-managed carrier
    * (lower == NULL).  This mirrors phy_stop().
    */
+
+  if (adjust_link != NULL && linkchanged)
+    {
+      adjust_link(phydev);
+    }
 
   if (lower != NULL && newstate != oldstate)
     {
@@ -531,6 +564,8 @@ static int phy_ethtool_set_link_settings(
 {
   uint32_t advertising;
   uint32_t oldadvertising;
+  uint32_t oldspeed;
+  uint8_t oldduplex;
   bool oldautoneg;
   int ret = OK;
 
@@ -559,8 +594,15 @@ static int phy_ethtool_set_link_settings(
 
   oldadvertising = phydev->advertising;
   oldautoneg = phydev->autoneg;
+  oldspeed = phydev->speed;
+  oldduplex = phydev->duplex;
   phydev->advertising = advertising;
   phydev->autoneg = (cmd->autoneg == AUTONEG_ENABLE);
+  if (!phydev->autoneg)
+    {
+      phydev->speed = cmd->speed;
+      phydev->duplex = cmd->duplex;
+    }
 
   /* Restart auto-negotiation */
 
@@ -573,6 +615,8 @@ static int phy_ethtool_set_link_settings(
     {
       phydev->advertising = oldadvertising;
       phydev->autoneg = oldautoneg;
+      phydev->speed = oldspeed;
+      phydev->duplex = oldduplex;
     }
 
   nxmutex_unlock(&phydev->lock);
@@ -818,7 +862,7 @@ int phy_start(FAR struct phy_device_s *phydev)
    * PHY_ERROR and fail the start so the caller sees the problem.
    */
 
-  if (phydev->irq != PHY_POLL && phydev->drv->config_intr)
+  if (!phy_polling(phydev) && phydev->drv->config_intr)
     {
       ret = phy_request_interrupt(phydev);
       if (ret < 0)
@@ -830,7 +874,7 @@ int phy_start(FAR struct phy_device_s *phydev)
     }
 
   ninfo("PHY state machine started (%s mode)\n",
-        phydev->irq != PHY_POLL ? "interrupt" : "polling");
+        !phy_polling(phydev) ? "interrupt" : "polling");
 
   nxmutex_unlock(&phydev->lock);
 
@@ -874,7 +918,7 @@ int phy_stop(FAR struct phy_device_s *phydev)
 
   nxmutex_lock(&phydev->lock);
 
-  if (phydev->irq != PHY_POLL && phydev->drv->config_intr)
+  if (!phy_polling(phydev) && phydev->drv->config_intr)
     {
       phydev->drv->config_intr(phydev, false);
     }
@@ -940,6 +984,7 @@ int phy_stop(FAR struct phy_device_s *phydev)
   return OK;
 }
 
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
 /****************************************************************************
  * Name: phy_interrupt
  *
@@ -978,6 +1023,7 @@ void phy_interrupt(FAR struct phy_device_s *phydev)
       work_queue(LPWORK, &phydev->state_work, phy_work, phydev, 0);
     }
 }
+#endif
 
 /****************************************************************************
  * Name: phy_ioctl

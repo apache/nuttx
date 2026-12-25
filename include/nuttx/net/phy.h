@@ -131,6 +131,20 @@ struct phy_device_s
   FAR const struct phy_driver_s *drv;
   FAR struct netdev_lowerhalf_s *lower;
 
+  /* Optional MAC callback, called from the state machine work after a link
+   * change or a speed or duplex change while the link is up, before the
+   * carrier notification, without phydev->lock held.
+   * The MAC reads link, speed and duplex under phydev->lock and applies
+   * them to its hardware.
+   */
+
+  CODE void (*adjust_link)(FAR struct phy_device_s *phydev);
+
+  /* Speed and duplex last passed to adjust_link */
+
+  uint32_t adjust_speed;
+  uint8_t  adjust_duplex;
+
   /* Link state */
 
   bool     c45;
@@ -320,7 +334,9 @@ int phy_stop(FAR struct phy_device_s *phydev);
  * directly.
  */
 
+#ifdef CONFIG_NET_PHYLIB_INTERRUPT
 void phy_interrupt(FAR struct phy_device_s *phydev);
+#endif
 
 /* Upper half integration (phy_core.c) */
 
@@ -349,10 +365,12 @@ int phy_ioctl(FAR struct phy_device_s *phydev, int cmd, unsigned long arg);
 static inline void phy_reset(FAR struct phy_device_s *phydev,
                              int value)
 {
+#ifdef CONFIG_NET_PHYLIB_RESET
   if (phydev != NULL && phydev->bus != NULL)
     {
       mdio_reset(phydev->bus, phydev->mdio_addr, value);
     }
+#endif
 }
 
 #endif /* CONFIG_NET_PHYLIB */

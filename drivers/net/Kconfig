@@ -877,6 +877,70 @@ config NET_PHYLIB_POLL_INTERVAL
 		The interval in milliseconds at which the PHY state machine
 		polls the PHY link status.
 
+config NET_PHYLIB_INTERRUPT
+	bool "PHY interrupt support"
+	default y
+	---help---
+		Let a MAC driver run the PHY state machine from a PHY interrupt
+		instead of polling.  Without it PHYLIB always polls the PHY and
+		the interrupt code is compiled out.
+
+config NET_PHYLIB_RESET
+	bool "PHY hardware reset line support"
+	default y
+	---help---
+		Drive the PHY hardware reset line through the MDIO bus reset
+		operation when a PHY is connected and disconnected.  Without it
+		the reset line is not touched.
+
+config NET_PHYLIB_AUTONEG
+	bool "Auto-negotiation"
+	default y
+	---help---
+		Start a connected PHY with auto-negotiation.  Otherwise the PHY
+		is forced to the speed and duplex selected below.  ethtool can
+		change the mode at run time.
+
+if !NET_PHYLIB_AUTONEG
+
+config NET_PHYLIB_FORCE_100MBPS
+	bool "Force 100 Mbps"
+	default y
+	---help---
+		Force 100 Mbps.  Otherwise 10 Mbps.
+
+config NET_PHYLIB_FORCE_FULLDUPLEX
+	bool "Force full duplex"
+	default y
+	---help---
+		Force full duplex.  Otherwise half duplex.
+
+endif # !NET_PHYLIB_AUTONEG
+
+if NET_PHYLIB_AUTONEG
+
+config NET_PHYLIB_ADVERTISE_10HALF
+	bool "Advertise 10BASE-T half duplex"
+	default y
+
+config NET_PHYLIB_ADVERTISE_10FULL
+	bool "Advertise 10BASE-T full duplex"
+	default y
+
+config NET_PHYLIB_ADVERTISE_100HALF
+	bool "Advertise 100BASE-TX half duplex"
+	default y
+
+config NET_PHYLIB_ADVERTISE_100FULL
+	bool "Advertise 100BASE-TX full duplex"
+	default y
+
+config NET_PHYLIB_ADVERTISE_1000
+	bool "Advertise 1000BASE-T"
+	default y
+
+endif # NET_PHYLIB_AUTONEG
+
 config NET_PHYLIB_MAX_DRIVERS
 	int "Maximum number of PHY drivers"
 	default 8
