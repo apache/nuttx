@@ -1018,11 +1018,12 @@ static int wlan_rx_done(struct esp_wlan_priv_s *priv,
   flags = spin_lock_irqsave(&priv->rx_lock);
   netpkt_add_queue(pkt, &priv->netdev_rx_queue);
   spin_unlock_irqrestore(&priv->rx_lock, flags);
-  if (ret < 0)
-    {
-      wlerr("ERROR: Failed to add packet to queue\n");
-      goto out;
-    }
+
+  /* netpkt_copyin() returned the number of bytes.  Do not free the packet
+   * below, because it is in the queue now.
+   */
+
+  ret = OK;
 
 out:
   if (eb != NULL)
