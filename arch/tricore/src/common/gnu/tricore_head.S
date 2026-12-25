@@ -27,7 +27,7 @@
 #include <nuttx/config.h>
 
 #include <arch/irq.h>
-#include <chip.h>
+#include <arch/chip/chip.h>
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -372,6 +372,12 @@ __start_cpu:
 #ifdef CONFIG_ARCH_CHIP_TC3X
 	jl	tricore_endinit_clear
 #endif
+
+	/* Clear PCXI. */
+
+	mov	%d0, 0
+	mtcr	TRICORE_CPU_PCXI, %d0
+	isync
 
 	/* Setup minimal boot environment. */
 

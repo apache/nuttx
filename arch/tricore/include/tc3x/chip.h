@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/tricore/src/tc3x/hardware/tc3x_cpu.h
+ * arch/tricore/include/tc3x/chip.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,21 +20,38 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_TRICORE_SRC_TC3X_HARDWARE_TC3X_CPU_H
-#define __ARCH_TRICORE_SRC_TC3X_HARDWARE_TC3X_CPU_H
+#ifndef __ARCH_TRICORE_INCLUDE_TC3X_CHIP_H
+#define __ARCH_TRICORE_INCLUDE_TC3X_CHIP_H
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <nuttx/config.h>
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Start of the other cores: PC and SYSCON.BHALT of each CPU.  The CSFRs
- * of the CPUs are 0x20000 apart, but those of CPU5 are at 0xf88c0000.
- */
+/* Global CSFR base address of each cpu. */
 
-#define TC3X_CPU_CSFR(n)           ((n) < 5 ? 0xf8800000 + (n) * 0x20000 : \
-                                    0xf88c0000)
-#define TC3X_CPU_PC(n)             (TC3X_CPU_CSFR(n) + 0x1fe08)
-#define TC3X_CPU_SYSCON(n)         (TC3X_CPU_CSFR(n) + 0x1fe14)
-#define TC3X_SYSCON_BHALT          (1 << 24)
+#define TRICORE_GLOBAL_CSFR_BASE(cpu) \
+  (0xf8800000 + ((cpu) < 5 ? (cpu) * 0x20000 : 0xc0000))
 
-#endif /* __ARCH_TRICORE_SRC_TC3X_HARDWARE_TC3X_CPU_H */
+/* Set entry address and release core registers. */
+
+#define TRICORE_START_PC_OFFSET    0x1fe08u
+#define TRICORE_START_HALT_OFFSET  0x1fe14u
+#define TRICORE_START_BHALT        (1u << 24)
+
+#define TRICORE_START_PC(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_PC_OFFSET)
+#define TRICORE_START_HALT(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_HALT_OFFSET)
+
+/* WDTCPU registers. */
+
+#define TRICORE_WDTCPU_CON0(cpu) (0xf003624c + (cpu) * 0xc)
+#define TRICORE_WDTCPU_CON1(cpu) (0xf0036250 + (cpu) * 0xc)
+
+#endif /* __ARCH_TRICORE_INCLUDE_TC3X_CHIP_H */
