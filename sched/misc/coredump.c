@@ -77,12 +77,22 @@
  * memory regions.
  */
 
+/* A region is emitted when its own level is at least the active one:
+ * FULL dumps keep everything, THREADS keeps the per-task data and the
+ * regions marked for it, CURRENT keeps only the regions tied to the
+ * crashing task.
+ */
+
+#define COREDUMP_KEEP_REGION(r, level) \
+        (PF_COREDUMP_LEVEL((r)->flags) >= (level))
+
 struct elf_dumpinfo_s
 {
   FAR const struct memory_region_s *regions;
   FAR struct lib_outstream_s       *stream;
   pid_t                             pid;
   FAR struct tcb_s                 *tcb;
+  uint32_t                          level;
 };
 
 /****************************************************************************
@@ -451,11 +461,14 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
           elf_emit_tcb_note(cinfo, rtcb);
         }
 
-      for (i = 0; i < g_npidhash; i++)
+      if (cinfo->level != COREDUMP_LEVEL_CURRENT)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          for (i = 0; i < g_npidhash; i++)
             {
-              elf_emit_tcb_note(cinfo, g_pidhash[i]);
+              if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+                {
+                  elf_emit_tcb_note(cinfo, g_pidhash[i]);
+                }
             }
         }
     }
@@ -548,11 +561,14 @@ static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
           elf_emit_tcb_stack(cinfo, rtcb);
         }
 
-      for (i = 0; i < g_npidhash; i++)
+      if (cinfo->level != COREDUMP_LEVEL_CURRENT)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          for (i = 0; i < g_npidhash; i++)
             {
-              elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+              if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+                {
+                  elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+                }
             }
         }
     }
@@ -574,8 +590,13 @@ static void elf_emit_memory(FAR struct elf_dumpinfo_s *cinfo, int memsegs)
 {
   int i;
 
-  for (i = 0; i < memsegs; i++)
+  for (i = 0; cinfo->regions[i].start < cinfo->regions[i].end; i++)
     {
+      if (!COREDUMP_KEEP_REGION(&cinfo->regions[i], cinfo->level))
+        {
+          continue;
+        }
+
       if (cinfo->regions[i].flags & PF_REGISTER)
         {
           FAR uintptr_t *start = (FAR uintptr_t *)cinfo->regions[i].start;
@@ -823,7 +844,7 @@ coredump_print_memory_regions(FAR const struct memory_region_s *regions)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-static void coredump_dump_syslog(pid_t pid)
+static void coredump_dump_syslog(pid_t pid, uint32_t level)
 {
   FAR void *stream;
   FAR const char *streamname;
@@ -857,7 +878,7 @@ static void coredump_dump_syslog(pid_t pid)
 
   /* Do core dump */
 
-  coredump(g_regions, stream, pid);
+  coredump(g_regions, stream, pid, level);
 
 #  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   _alert("Coredump finish (Compression Enabled). %s formatted\n",
@@ -879,7 +900,7 @@ static void coredump_dump_syslog(pid_t pid)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
-static void coredump_dump_dev(pid_t pid)
+static void coredump_dump_dev(pid_t pid, uint32_t level)
 {
   FAR void *stream = &g_devstream;
   int ret;
@@ -909,7 +930,7 @@ static void coredump_dump_dev(pid_t pid)
   stream = &g_lzfstream;
 # endif
 
-  ret = coredump(g_regions, stream, pid);
+  ret = coredump(g_regions, stream, pid, level);
   if (ret < 0)
     {
       _alert("Coredump fail %d\n", ret);
@@ -1149,18 +1170,26 @@ int coredump_initialize(void)
 
 void coredump_dump(pid_t pid)
 {
+  uint32_t level;
+
   /* Disable KASAN to avoid false positive */
 
   kasan_stop();
+
+#ifdef CONFIG_BOARD_COREDUMP_FULL
+  level = COREDUMP_LEVEL_FULL;
+#else
+  level = COREDUMP_LEVEL_CURRENT;
+#endif
 
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-  coredump_dump_syslog(pid);
+  coredump_dump_syslog(pid, level);
 #elif defined(CONFIG_BOARD_COREDUMP_DEV)
-  coredump_dump_dev(pid);
+  coredump_dump_dev(pid, level);
 #endif
 }
 
@@ -1168,23 +1197,25 @@ void coredump_dump(pid_t pid)
  * Name: coredump
  *
  * Description:
- *   This function for generating core dump stream.
+ *   This function for generating core dump stream, at a given level.
  *
  ****************************************************************************/
 
 int coredump(FAR const struct memory_region_s *regions,
              FAR struct lib_outstream_s *stream,
-             pid_t pid)
+             pid_t pid, uint32_t level)
 {
   struct elf_dumpinfo_s cinfo;
   irqstate_t flags;
   int memsegs = 0;
   int stksegs;
+  int i;
 
   cinfo.regions = regions;
   cinfo.stream  = stream;
   cinfo.pid     = pid;
   cinfo.tcb     = NULL;
+  cinfo.level   = level;
 
   flags = enter_critical_section();
 
@@ -1199,6 +1230,14 @@ int coredump(FAR const struct memory_region_s *regions,
 
       stksegs = 1;
     }
+  else if (cinfo.level == COREDUMP_LEVEL_CURRENT)
+    {
+      /* The notes and stacks of the other tasks are skipped at this
+       * level.
+       */
+
+      stksegs = 1;
+    }
   else
     {
       stksegs = elf_get_ntcb();
@@ -1208,8 +1247,13 @@ int coredump(FAR const struct memory_region_s *regions,
 
   if (cinfo.regions != NULL)
     {
-      for (; cinfo.regions[memsegs].start <
-             cinfo.regions[memsegs].end; memsegs++);
+      for (i = 0; cinfo.regions[i].start < cinfo.regions[i].end; i++)
+        {
+          if (COREDUMP_KEEP_REGION(&cinfo.regions[i], cinfo.level))
+            {
+              memsegs++;
+            }
+        }
     }
 
   /* Fill notes section, with additional one for program header,
@@ -1256,3 +1300,4 @@ int coredump(FAR const struct memory_region_s *regions,
 
   return OK;
 }
+
