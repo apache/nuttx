@@ -430,7 +430,7 @@ errout_with_lock:
  *   psock    An instance of the internal socket structure.
  *   buf      Data to send
  *   len      Length of data to send
- *   flags    Send flags (ignored for now)
+ *   flags    Send flags
  *
  * Returned Value:
  *   On success, returns the number of characters sent.  On  error,
@@ -466,16 +466,26 @@ static ssize_t local_send(FAR struct socket *psock,
 
           /* Serialize concurrent senders on the same socket */
 
-          ret = nxmutex_lock(&conn->lc_sendlock);
+          ret = (flags & MSG_DONTWAIT) != 0 ?
+                nxmutex_trylock(&conn->lc_sendlock) :
+                nxmutex_lock(&conn->lc_sendlock);
           if (ret < 0)
             {
-              /* May fail because the task was canceled. */
+              /* Another sender waits (-EAGAIN), or the task was canceled. */
 
               return ret;
             }
 
-          ret = local_send_packet(&conn->lc_outfile, buf, len);
+          ret = local_send_packet(&conn->lc_outfile, buf, len,
+                                  (flags & MSG_DONTWAIT) != 0);
           nxmutex_unlock(&conn->lc_sendlock);
+
+          /* A full FIFO that nobody reads anymore never has space again */
+
+          if (ret == -EAGAIN && (conn->lc_shutdown & SHUT_WR) != 0)
+            {
+              ret = -EPIPE;
+            }
         }
         break;
 
