@@ -23,10 +23,10 @@
 # Peripheral drivers shared by the AURIX families, included by the Make.defs
 # of each family
 
-CHIP_CSRCS += tricore_serial.c
-
 ifeq ($(CONFIG_IOEXPANDER),y)
 CHIP_CSRCS += tricore_gpio_port.c
 endif
+
+CHIP_CSRCS += tricore_serial.c
 
 VPATH += common$(DELIM)aurix

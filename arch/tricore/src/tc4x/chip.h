@@ -27,8 +27,11 @@
  * Included Files
  ****************************************************************************/
 
-#include "hardware/tc4x_cpu.h"
 #include "aurix/tricore_gpio.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
 
 /* UART0 pins: ASCLIN0 RXA on P14.1 with pull-up, TX on P14.0 as alternate
  * output 2
@@ -38,24 +41,5 @@
                                     GPIO_INPUT | GPIO_PULLUP)
 #define UART0_PIN_TX               (GPIO_PORT(14) | GPIO_PIN(0) | \
                                     GPIO_OUTPUT | GPIO_ALT(2))
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-/* Global CSFR base address of each CPU. */
-
-#define TRICORE_GLOBAL_CSFR_BASE(cpu)  (0xf8800000 + (cpu) * 0x40000)
-
-/* Set entry address and release core registers. */
-
-#define TRICORE_START_PC_OFFSET        0x1fe08u
-#define TRICORE_START_HALT_OFFSET      0x1fe60u
-#define TRICORE_START_BHALT            (1u << 0)
-
-#define TRICORE_START_PC(cpu) \
-  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_PC_OFFSET)
-#define TRICORE_START_HALT(cpu) \
-  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_HALT_OFFSET)
 
 #endif /* __ARCH_TRICORE_SRC_TC4X_CHIP_H */

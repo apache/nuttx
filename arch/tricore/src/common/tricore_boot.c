@@ -34,7 +34,7 @@
 #include <nuttx/tls.h>
 
 #include <arch/arch.h>
-#include <chip.h>
+#include <arch/chip/chip.h>
 
 #include "tricore_internal.h"
 

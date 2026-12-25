@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/tricore/src/tc4x/hardware/tc4x_cpu.h
+ * arch/tricore/include/tc4x/chip.h
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,17 +20,32 @@
  *
  ****************************************************************************/
 
-#ifndef __ARCH_TRICORE_SRC_TC4X_HARDWARE_TC4X_CPU_H
-#define __ARCH_TRICORE_SRC_TC4X_HARDWARE_TC4X_CPU_H
+#ifndef __ARCH_TRICORE_INCLUDE_TC4X_CHIP_H
+#define __ARCH_TRICORE_INCLUDE_TC4X_CHIP_H
+
+/****************************************************************************
+ * Included Files
+ ****************************************************************************/
+
+#include <nuttx/config.h>
 
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* Start of the other cores: HRA PC and BOOTCON.BHALT of each CPU */
+/* Global CSFR base address of each CPU. */
 
-#define TC4X_CPU_HRA_PC(n)         (0xf881fe08 + (n) * 0x40000)
-#define TC4X_CPU_HRA_BOOTCON(n)    (0xf881fe60 + (n) * 0x40000)
-#define TC4X_BOOTCON_BHALT         (1 << 0)
+#define TRICORE_GLOBAL_CSFR_BASE(cpu)  (0xf8800000 + (cpu) * 0x40000)
 
-#endif /* __ARCH_TRICORE_SRC_TC4X_HARDWARE_TC4X_CPU_H */
+/* Set entry address and release core registers. */
+
+#define TRICORE_START_PC_OFFSET        0x1fe08u
+#define TRICORE_START_HALT_OFFSET      0x1fe60u
+#define TRICORE_START_BHALT            (1u << 0)
+
+#define TRICORE_START_PC(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_PC_OFFSET)
+#define TRICORE_START_HALT(cpu) \
+  (TRICORE_GLOBAL_CSFR_BASE(cpu) + TRICORE_START_HALT_OFFSET)
+
+#endif /* __ARCH_TRICORE_INCLUDE_TC4X_CHIP_H */

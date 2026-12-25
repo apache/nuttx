@@ -23,8 +23,8 @@
 # Peripheral drivers shared by the AURIX families, added by the CMakeLists.txt
 # of each family
 
-target_sources(arch PRIVATE tricore_serial.c)
-
 if(CONFIG_IOEXPANDER)
   target_sources(arch PRIVATE tricore_gpio_port.c)
 endif()
+
+target_sources(arch PRIVATE tricore_serial.c)
