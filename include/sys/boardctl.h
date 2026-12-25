@@ -151,6 +151,15 @@
  * ARG:           A pointer to an instance of struct boardioc_reset_cause_s
  * CONFIGURATION: CONFIG_BOARDCTL_RESET_CAUSE
  * DEPENDENCIES:  Board logic must provide the board_reset_cause() interface.
+ *
+ * CMD:           BOARDIOC_BOARDID
+ * DESCRIPTION:   Return the board id the board layer knows (the id used to
+ *                select a device tree overlay).  A board that cannot
+ *                report the board id returns 0, treated as unknown.
+ * ARG:           A pointer to a uint32_t in which to receive the board id.
+ * CONFIGURATION: CONFIG_BOARDCTL
+ * DEPENDENCIES:  Board logic may provide the board_boardid() interface;
+ *                without it the call fails with -ENOSYS.
  */
 
 #define BOARDIOC_FINALINIT         _BOARDIOC(0x0001)
@@ -176,6 +185,7 @@
 #define BOARDIOC_START_CPU         _BOARDIOC(0x0015)
 #define BOARDIOC_MACADDR           _BOARDIOC(0x0016)
 #define BOARDIOC_SLOT_INFO         _BOARDIOC(0x0017)
+#define BOARDIOC_BOARDID           _BOARDIOC(0x0018)
 
 /* If CONFIG_BOARDCTL_IOCTL=y, then board-specific commands will be support.
  * In this case, all commands not recognized by boardctl() will be forwarded
