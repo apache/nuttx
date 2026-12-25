@@ -26,6 +26,7 @@
 
 #include <nuttx/config.h>
 
+#include <string.h>
 #include <sys/socket.h>
 
 #include "socket/socket.h"
@@ -64,22 +65,37 @@ FAR void *cmsg_append(FAR struct msghdr *msg, int level, int type,
                       FAR const void *value, int value_len)
 {
   FAR struct cmsghdr *cmsg;
-  unsigned long cmsgspace = CMSG_SPACE(value_len);
+  size_t cmsgspace;
   FAR void *cmsgdata;
 
-  if (msg->msg_controllen < cmsgspace)
+  if (msg == NULL || value_len < 0)
     {
       return NULL;
     }
 
-  cmsg              = CMSG_FIRSTHDR(msg);
-  cmsg->cmsg_level  = level;
-  cmsg->cmsg_type   = type;
-  cmsg->cmsg_len    = CMSG_LEN(value_len);
-  cmsgdata          = CMSG_DATA(cmsg);
-  if (value)
+  cmsgspace = CMSG_SPACE((size_t)value_len);
+  if (cmsgspace < (size_t)value_len ||
+      msg->msg_control == NULL || msg->msg_controllen < cmsgspace)
     {
-      memcpy(cmsgdata, value, value_len);
+      msg->msg_flags |= MSG_CTRUNC;
+      return NULL;
+    }
+
+  cmsg = CMSG_FIRSTHDR(msg);
+  if (cmsg == NULL)
+    {
+      msg->msg_flags |= MSG_CTRUNC;
+      return NULL;
+    }
+
+  memset(cmsg, 0, cmsgspace);
+  cmsg->cmsg_level = level;
+  cmsg->cmsg_type  = type;
+  cmsg->cmsg_len   = CMSG_LEN((size_t)value_len);
+  cmsgdata         = CMSG_DATA(cmsg);
+  if (value != NULL && value_len > 0)
+    {
+      memcpy(cmsgdata, value, (size_t)value_len);
     }
 
   msg->msg_control     = (FAR char *)msg->msg_control + cmsgspace;
