@@ -2208,17 +2208,29 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
       return ret;
     }
 
-  /* The file size can change while waiting for its lock. */
-
-  if (filep->f_pos > tfo->tfo_size)
-    {
-      nread = 0;
-      goto out;
-    }
-
   /* Handle attempts to read beyond the end of the file. */
 
-  startpos = filep->f_pos;
+  if (uio->uio_offset != UIO_OFFSET_UNSPECIFIED)
+    {
+      startpos = uio->uio_offset;
+    }
+  else
+    {
+      startpos = filep->f_pos;
+    }
+
+  if (startpos < 0)
+    {
+      tmpfs_unlock_file(tfo);
+      return -EINVAL;
+    }
+
+  if (startpos >= tfo->tfo_size)
+    {
+      tmpfs_unlock_file(tfo);
+      return 0;
+    }
+
   nread    = uio->uio_resid;
   endpos   = startpos + nread;
 
@@ -2233,7 +2245,10 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
   if (tfo->tfo_data != NULL)
     {
       uio_copyfrom(uio, 0, &tfo->tfo_data[startpos], nread);
-      filep->f_pos += nread;
+      if (uio->uio_offset == UIO_OFFSET_UNSPECIFIED)
+        {
+          filep->f_pos += nread;
+        }
 
       if ((filep->f_oflags & O_NOATIME) == 0)
         {
@@ -2247,7 +2262,6 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
 
   /* Release the lock on the file */
 
-out:
   tmpfs_unlock_file(tfo);
   return nread;
 }
@@ -2290,6 +2304,10 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
         }
 
       startpos = tfo->tfo_size;
+    }
+  else if (uio->uio_offset != UIO_OFFSET_UNSPECIFIED)
+    {
+      startpos = uio->uio_offset;
     }
   else
     {
@@ -2349,7 +2367,10 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
       DEBUGASSERT(tfo->tfo_size == 0 && nwritten == 0);
     }
 
-  filep->f_pos = endpos;
+  if (uio->uio_offset == UIO_OFFSET_UNSPECIFIED)
+    {
+      filep->f_pos = endpos;
+    }
 
   tmpfs_update_mtime((FAR struct tmpfs_object_s *)tfo);
   tmpfs_update_ctime((FAR struct tmpfs_object_s *)tfo);

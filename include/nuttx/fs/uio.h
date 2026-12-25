@@ -35,13 +35,14 @@
 
 /* The structure to describe an user I/O operation.
  *
- * At this point, this is a bare minimum for readv/writev.
- * In the future, we might extend this for other things like
- * the file offset for pread/pwrite.
+ * UIO_OFFSET_UNSPECIFIED means that the operation uses struct file::f_pos.
+ * A non-negative offset selects positioned I/O and leaves f_pos unchanged.
  *
  * This structure was inspired by BSDs.
  * (Thus it doesn't have the NuttX-style "_s" suffix.)
  */
+
+#define UIO_OFFSET_UNSPECIFIED ((off_t)-1)
 
 struct uio
 {
@@ -49,10 +50,7 @@ struct uio
   int uio_iovcnt;
   size_t uio_resid;         /* the remaining bytes in the request */
   size_t uio_offset_in_iov; /* offset in uio_iov[0].iov_base */
-
-#if 0 /* notyet; planned for pread/pwrite */
-  off_t uio_offset;         /* offset in the file */
-#endif
+  off_t uio_offset;         /* file offset or UIO_OFFSET_UNSPECIFIED */
 };
 
 /****************************************************************************
