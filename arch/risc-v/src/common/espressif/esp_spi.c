@@ -694,6 +694,13 @@ static uint32_t spi_common_dma_setup(int chan, bool tx,
       pdata += data_len;
     }
 
+  /* All descriptors used, the rest goes in the next transfer */
+
+  if (i == num)
+    {
+      i = num - 1;
+    }
+
   dma_desc[i].dw0.suc_eof = tx ? 1 : 0;
   dma_desc[i].next = NULL;
 
