@@ -111,6 +111,29 @@ int weak_function board_boot_entry(uintptr_t entry, uintptr_t arg)
 #endif
 
 /****************************************************************************
+ * Name: board_boardid
+ *
+ * Description:
+ *   Board-level board id.  The weak default reports -ENOSYS so a board
+ *   that keeps no such record needs no override; boards that do provide a
+ *   strong definition.
+ *
+ * Input Parameters:
+ *   boardid - The location to receive the board id.
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success.  Otherwise a negated errno value is
+ *   returned indicating the nature of the failure.
+ *
+ ****************************************************************************/
+
+int weak_function board_boardid(FAR uint32_t *boardid)
+{
+  UNUSED(boardid);
+  return -ENOSYS;
+}
+
+/****************************************************************************
  * Name: boardctl_usbdevctrl
  *
  * Description:
@@ -957,6 +980,29 @@ int boardctl(unsigned int cmd, uintptr_t arg)
         }
         break;
 #endif
+
+      /* CMD:           BOARDIOC_BOARDID
+       * DESCRIPTION:   Report the board id the board layer knows.
+       * ARG:           A pointer to a uint32_t to receive the board id.
+       * CONFIGURATION: CONFIG_BOARDCTL
+       * DEPENDENCIES:  Board logic may provide the board_boardid()
+       *                interface; without it the call fails with -ENOSYS.
+       */
+
+      case BOARDIOC_BOARDID:
+        {
+          FAR uint32_t *boardid = (FAR uint32_t *)arg;
+
+          if (boardid == NULL)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              ret = board_boardid(boardid);
+            }
+        }
+        break;
 
       default:
         {

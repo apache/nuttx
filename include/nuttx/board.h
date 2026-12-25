@@ -384,6 +384,25 @@ int board_boot_entry(uintptr_t entry, uintptr_t arg);
 #endif
 
 /****************************************************************************
+ * Name:  board_boardid
+ *
+ * Description:
+ *   Report the board id the board layer knows.  The weak default in
+ *   boardctl() reports -ENOSYS, so a board that keeps no such record needs
+ *   no override and the caller falls back to its own defaults.
+ *
+ * Input Parameters:
+ *   boardid - The location to receive the board id; 0 means unknown.
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success.  Otherwise a negated errno value is
+ *   returned indicating the nature of the failure.
+ *
+ ****************************************************************************/
+
+int board_boardid(FAR uint32_t *boardid);
+
+/****************************************************************************
  * Name:  board_timerhook
  *
  * Description:
