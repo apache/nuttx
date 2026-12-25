@@ -63,7 +63,7 @@
 
 derivative nuttx_tc3x
 {
-  core tc0
+  core vtc
   {
     architecture = TC1V1.6.2;
   }
@@ -73,7 +73,7 @@ derivative nuttx_tc3x
     mau = 8;
     type = rom;
     size = PFLS_SIZE;
-    map (dest = bus:tc0:fpi_bus, dest_offset = PFLS_BASE, size = PFLS_SIZE);
+    map (dest = bus:vtc:fpi_bus, dest_offset = PFLS_BASE, size = PFLS_SIZE);
   }
 
   memory dspr
@@ -81,7 +81,7 @@ derivative nuttx_tc3x
     mau = 8;
     type = ram;
     size = DSPR_SIZE;
-    map (dest = bus:tc0:fpi_bus, dest_offset = DSPR_BASE, size = DSPR_SIZE);
+    map (dest = bus:vtc:fpi_bus, dest_offset = DSPR_BASE, size = DSPR_SIZE);
   }
 }
 
@@ -90,7 +90,7 @@ processor mpe
   derivative = nuttx_tc3x;
 }
 
-section_setup mpe:tc0:linear
+section_setup mpe:vtc:linear
 {
   start_address (symbol = "__start");
 
@@ -101,7 +101,7 @@ section_setup mpe:tc0:linear
   copytable (align = 4, dest = linear);
 }
 
-section_layout mpe:tc0:linear
+section_layout mpe:vtc:linear
 {
   /* Reset entry at +0, full BIV table at +0x20, single-entry BIV at
    * +0x1fe0, trap table at +0x2000, and text at +0x2100.

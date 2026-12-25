@@ -127,6 +127,7 @@ set(CMAKE_CXX_LINK_EXECUTABLE
 
 # Architecture flags
 
+add_compile_options(--lsl-core=vtc)
 add_link_options(-v)
 if(CONFIG_ARCH_CHIP_TC3X)
   add_compile_options($<$<COMPILE_LANGUAGE:C>:--iso=11>)
@@ -233,7 +234,7 @@ else()
   add_link_options(-lfp)
 endif()
 
-add_link_options(--core=mpe:tc0)
+add_link_options(--core=mpe:vtc)
 add_link_options(--hex-format=s -mcrfiklsmnoduq)
 add_link_options(-lrt)
 

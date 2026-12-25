@@ -82,6 +82,8 @@ endef
 
 ARCHOPTIMIZATION += --iso=99
 ARCHOPTIMIZATION += --language=+gcc,+volatile,-strings,-kanji
+ARCHOPTIMIZATION += --lsl-core=vtc
+LDFLAGS          += --lsl-core=vtc
 
 # pragma align <4> (default: 0)
 
