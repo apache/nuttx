@@ -109,7 +109,11 @@ static uint32_t g_coredump_seqno;
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
-static struct lib_lzfoutstream_s  g_lzfstream;
+static union
+{
+  struct lib_lzfoutstream_s o;
+  struct lib_lzfsistream_s  i;
+} g_lzfstream;
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
@@ -878,8 +882,8 @@ static void coredump_dump_syslog(pid_t pid, uint32_t level)
 
   /* Initialize LZF compression stream */
 
-  lib_lzfoutstream(&g_lzfstream, stream);
-  stream = &g_lzfstream;
+  lib_lzfoutstream(&g_lzfstream.o, stream);
+  stream = &g_lzfstream.o;
 #  endif
 
   /* Do core dump */
@@ -941,8 +945,8 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
   lib_stream_puts(stream, &head, sizeof(head));
 
 # ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
-  lib_lzfoutstream(&g_lzfstream, stream);
-  stream = &g_lzfstream;
+  lib_lzfoutstream(&g_lzfstream.o, stream);
+  stream = &g_lzfstream.o;
 # endif
 
   ret = coredump(g_regions, stream, pid, level);
@@ -1312,6 +1316,129 @@ int coredump(FAR const struct memory_region_s *regions,
 
   nxsched_put_tcb(cinfo.tcb);
   leave_critical_section(flags);
+
+  return OK;
+}
+
+/****************************************************************************
+ * Name: coredump_get_info
+ *
+ * Description:
+ *   Read a stored coredump's metadata (size/time/uname) from the info
+ *   note.  base points at the payload, right after the plaintext head.
+ *
+ * Input Parameters:
+ *   stream     - The stream to read from.
+ *   base       - Offset of the payload inside the stream.
+ *   info       - Location to return the metadata in.
+ *   compressed - Location to report whether the payload is compressed.
+ *
+ * Returned Value:
+ *   Zero on success, negative errno on failure.
+ *
+ ****************************************************************************/
+
+int coredump_get_info(FAR struct lib_sistream_s *stream,
+                      off_t base,
+                      FAR struct coredump_info_s *info,
+                      FAR bool *compressed)
+{
+  char name[COREDUMP_INFONAME_SIZE];
+  char magic[2];
+  Elf_Ehdr ehdr;
+  Elf_Phdr phdr;
+  Elf_Nhdr nhdr;
+  int ret;
+
+  lib_stream_seek(stream, base, SEEK_SET);
+  ret = lib_stream_gets(stream, magic, sizeof(magic));
+  if (ret != sizeof(magic))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  lib_stream_seek(stream, base, SEEK_SET);
+
+  *compressed = false;
+  if (magic[0] == 'Z' && magic[1] == 'V')
+    {
+      *compressed = true;
+#ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+      lib_lzfsistream(&g_lzfstream.i, stream);
+      base = 0;
+      stream = (FAR struct lib_sistream_s *)&g_lzfstream.i;
+#else
+      return -ENOTSUP;
+#endif
+    }
+
+  ret = lib_stream_gets(stream, &ehdr, sizeof(ehdr));
+  if (ret != sizeof(ehdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (memcmp(ehdr.e_ident, ELFMAG, EI_MAGIC_SIZE) != 0)
+    {
+      return -EINVAL;
+    }
+
+  /* The last program header contains the info note. */
+
+  ret = lib_stream_seek(stream, base + ehdr.e_phoff +
+                        ehdr.e_phentsize * (ehdr.e_phnum - 1),
+                        SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &phdr, sizeof(phdr));
+  if (ret != sizeof(phdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  ret = lib_stream_seek(stream, base + phdr.p_offset, SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &nhdr, sizeof(nhdr));
+  if (ret != sizeof(nhdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (nhdr.n_type != COREDUMP_MAGIC ||
+      nhdr.n_namesz != COREDUMP_INFONAME_SIZE ||
+      nhdr.n_descsz != sizeof(struct coredump_info_s))
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, name, nhdr.n_namesz);
+  if (ret != nhdr.n_namesz)
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (strncmp(name, "NuttX", 6) != 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, info, sizeof(*info));
+  if (ret != sizeof(*info))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (info->size == 0)
+    {
+      return -EINVAL;
+    }
 
   return OK;
 }
