@@ -400,6 +400,182 @@ static pid_t arm_fork_syscall(bool vfork, struct tcb_s *parent)
 
 #endif /* CONFIG_ARCH_ARMV7A && CONFIG_ARCH_KERNEL_STACK */
 
+#if defined(CONFIG_ARCH_KERNEL_STACK) && (defined(CONFIG_ARCH_ARMV6M) || \
+    defined(CONFIG_ARCH_ARMV7M) || defined(CONFIG_ARCH_ARMV8M))
+
+/****************************************************************************
+ * Name: arm_fork_kstack
+ *
+ * Description:
+ *   Clone a Cortex-M caller that reached up_fork() through a system call
+ *   that switched onto its kernel stack (parent->xcp.ustkptr != NULL).
+ *
+ *   The snapshot in `context' describes up_fork()'s entry on the caller's
+ *   kernel stack, and parent->xcp.ustkptr is the base of the user
+ *   exception frame on the caller's user stack (not the user SP itself).
+ *   The child first resumes in kernel mode on its own kernel stack at
+ *   context->lr so that STUB_up_fork() and arm_dispatch_syscall() unwind
+ *   normally and issue SYS_syscall_return; SYS_syscall_return() then
+ *   restores the parent's saved sysreturn/excreturn/ctrlreturn, returns
+ *   R0 = 0 and copies the frame to child->xcp.ustkptr on the child's user
+ *   stack.
+ *
+ * Input Parameters:
+ *   vfork   - true for vfork(), false for fork()
+ *   parent  - The calling task's TCB
+ *   context - Caller context information saved by the entry point
+ *
+ * Returned Value:
+ *   The process ID of the child, or ERROR on failure.
+ *
+ ****************************************************************************/
+
+static pid_t arm_fork_kstack(bool vfork, struct tcb_s *parent,
+                             const struct fork_s *context)
+{
+  struct tcb_s *child;
+  uint32_t kstacktop;
+  uint32_t knewsp;
+  uint32_t knewfp;
+  uint32_t newtop;
+  uint32_t stacktop;
+  uint32_t stackutil;
+  uint32_t oldusp;
+  uint32_t knewusp;
+  uint32_t *newregs;
+#ifdef CONFIG_LIB_SYSCALL
+  int index;
+#endif
+
+  DEBUGASSERT(parent->xcp.ustkptr != NULL && parent->xcp.kstack != NULL);
+  DEBUGASSERT(parent->xcp.nsyscalls > 0);
+
+  /* Allocate and initialize a TCB for the child task.  up_initial_state()
+   * builds an initial frame on the child's user stack and keeps the kstack
+   * pointer allocated by nxtask_setup_fork().
+   */
+
+  child = nxtask_setup_fork((start_t)(context->lr & ~1), vfork);
+  if (!child)
+    {
+      serr("ERROR: nxtask_setup_fork failed\n");
+      return (pid_t)ERROR;
+    }
+
+  /* Relocate the live part of the parent's user stack (above the SVC
+   * exception frame) onto the child's user stack.  child->xcp.ustkptr
+   * records where SYS_syscall_return() places the exception frame so that
+   * exception return lands on the child's user stack.
+   */
+
+  oldusp = (uint32_t)parent->xcp.ustkptr + XCPTCONTEXT_SIZE;
+  stacktop = (uint32_t)parent->stack_base_ptr + parent->adj_stack_size;
+  DEBUGASSERT(stacktop >= oldusp &&
+              oldusp >= (uint32_t)parent->stack_base_ptr);
+  stackutil = stacktop - oldusp;
+
+  if (child->stack_base_ptr == parent->stack_base_ptr)
+    {
+      knewusp = oldusp;
+    }
+  else
+    {
+      newtop = (uint32_t)child->stack_base_ptr + child->adj_stack_size;
+      knewusp = newtop - stackutil;
+    }
+
+  child->xcp.ustkptr = (uint32_t *)(knewusp - XCPTCONTEXT_SIZE);
+
+  /* Copy the used part of the caller's kernel stack (from context->sp up to
+   * kstack top, covering STUB_up_fork()'s frame and arm_dispatch_syscall()'s
+   * frame) to the child kernel stack at the same offset from its base.
+   */
+
+  kstacktop = (uint32_t)parent->xcp.kstack + ARCH_KERNEL_STACKSIZE;
+  DEBUGASSERT((uint32_t)context->sp >=
+              (uint32_t)parent->xcp.kstack + XCPTCONTEXT_SIZE &&
+              (uint32_t)context->sp <= kstacktop);
+
+  knewsp = (uint32_t)child->xcp.kstack +
+           ((uint32_t)context->sp - (uint32_t)parent->xcp.kstack);
+
+  memcpy((void *)knewsp, (const void *)context->sp,
+         kstacktop - (uint32_t)context->sp);
+
+  /* Relocate the initial register frame built by up_initial_state() onto the
+   * child's kernel stack right below knewsp.  exception_common() derives PSP
+   * from the end of this frame, so execution resumes on the kernel stack at
+   * context->lr with R0 = 0.
+   */
+
+  newregs = (uint32_t *)(knewsp - XCPTCONTEXT_SIZE);
+  memcpy(newregs, child->xcp.regs, XCPTCONTEXT_SIZE);
+  child->xcp.regs = newregs;
+
+  if (context->fp >= (uint32_t)context->sp && context->fp < kstacktop)
+    {
+      knewfp = knewsp + (context->fp - (uint32_t)context->sp);
+    }
+  else
+    {
+      knewfp = context->fp;
+    }
+
+  newregs[REG_R4]  = context->r4;
+  newregs[REG_R5]  = context->r5;
+  newregs[REG_R6]  = context->r6;
+  newregs[REG_R7]  = context->r7;
+  newregs[REG_R8]  = context->r8;
+  newregs[REG_R9]  = context->r9;
+  newregs[REG_R10] = context->r10;
+  newregs[REG_R11] = context->r11;
+  newregs[REG_FP]  = knewfp;
+  newregs[REG_SP]  = knewsp;
+  newregs[REG_PC]  = context->lr & ~1;
+
+  child->xcp.kstkptr = NULL;
+
+  /* Copy the live user stack contents only after the up_initial_state()
+   * frame has been moved to the kernel stack: up_initial_state() places
+   * that frame at the top of the user stack where knewusp now lands.
+   */
+
+  if (child->stack_base_ptr != parent->stack_base_ptr)
+    {
+      memcpy((void *)knewusp, (const void *)oldusp, stackutil);
+    }
+
+#ifdef CONFIG_LIB_SYSCALL
+  /* Inherit the parent's syscall return slots for the SYS_syscall_return
+   * issued at the end of arm_dispatch_syscall() in the child.
+   */
+
+  for (index = 0; index < parent->xcp.nsyscalls; index++)
+    {
+      child->xcp.syscall[index].sysreturn =
+        parent->xcp.syscall[index].sysreturn;
+      child->xcp.syscall[index].excreturn =
+        parent->xcp.syscall[index].excreturn;
+      child->xcp.syscall[index].ctrlreturn =
+        parent->xcp.syscall[index].ctrlreturn;
+      child->xcp.syscall[index].r1  = parent->xcp.syscall[index].r1;
+      child->xcp.syscall[index].r2  = parent->xcp.syscall[index].r2;
+      child->xcp.syscall[index].r3  = parent->xcp.syscall[index].r3;
+      child->xcp.syscall[index].r12 = parent->xcp.syscall[index].r12;
+    }
+
+  child->xcp.nsyscalls = parent->xcp.nsyscalls;
+#endif
+
+  child->flags |= TCB_FLAG_SYSCALL;
+
+  /* And, finally, start the child task. */
+
+  return nxtask_start_fork(child, vfork);
+}
+
+#endif /* CONFIG_ARCH_KERNEL_STACK && arm_m */
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -476,6 +652,19 @@ pid_t arm_fork(bool vfork, const struct fork_s *context)
     {
       DEBUGASSERT((parent->flags & TCB_FLAG_SYSCALL) != 0);
       return arm_fork_syscall(vfork, parent);
+    }
+#endif
+
+#if defined(CONFIG_ARCH_KERNEL_STACK) && (defined(CONFIG_ARCH_ARMV6M) || \
+    defined(CONFIG_ARCH_ARMV7M) || defined(CONFIG_ARCH_ARMV8M))
+  /* Same for Cortex-M with kernel stacks: the saved user frame is at
+   * parent->xcp.ustkptr and the syscall snapshot is on the kernel stack.
+   */
+
+  if (parent->xcp.ustkptr != NULL)
+    {
+      DEBUGASSERT((parent->flags & TCB_FLAG_SYSCALL) != 0);
+      return arm_fork_kstack(vfork, parent, context);
     }
 #endif
 
