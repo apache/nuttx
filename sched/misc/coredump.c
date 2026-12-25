@@ -110,6 +110,12 @@ static DEFINE_PER_CPU_BSS_BMP(running_regs_t, g_running_regs);
 /* Sequence number of the next core dump written to the device. */
 
 static uint32_t g_coredump_seqno;
+
+#ifdef CONFIG_BOARD_COREDUMP_NSLOTS
+/* Offset of the slot the next core dump is written to. */
+
+static off_t g_coredump_next;
+#endif
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
@@ -929,6 +935,11 @@ static void coredump_dump_syslog(pid_t pid, uint32_t level)
 #ifdef CONFIG_BOARD_COREDUMP_DEV
 static void coredump_dump_dev(pid_t pid, uint32_t level)
 {
+#ifdef CONFIG_BOARD_COREDUMP_NSLOTS
+  struct lib_wrapsostream_s wrapstream;
+  off_t devsize;
+  off_t slotsize;
+#endif
   FAR void *stream = &g_devstream;
   struct coredump_head_s head;
   int ret;
@@ -953,6 +964,17 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
     }
 # endif
 
+#ifdef CONFIG_BOARD_COREDUMP_NSLOTS
+  /* The storage is a ring of slots: write the new dump into the slot
+   * after the previous one, wrapping back to the beginning of the
+   * device when the end is reached.
+   */
+
+  lib_wrapsostream_init(&wrapstream, &g_devstream.common);
+  lib_stream_seek(&wrapstream, g_coredump_next, SEEK_SET);
+  stream = &wrapstream;
+#endif
+
   /* The head stays outside a compressed payload so a reader can find
    * and compare dumps without inflating them.
    */
@@ -972,6 +994,18 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
       _alert("Coredump fail %d\n", ret);
       return;
     }
+
+#ifdef CONFIG_BOARD_COREDUMP_NSLOTS
+  /* Advance to the next slot boundary for the following dump. */
+
+  devsize  = lib_stream_seek(&g_devstream.common, 0, SEEK_END);
+  slotsize = devsize / CONFIG_BOARD_COREDUMP_NSLOTS;
+  if (slotsize > 0)
+    {
+      g_coredump_next =
+        ALIGN_UP(lib_stream_nput(&wrapstream), slotsize) % devsize;
+    }
+#endif
 
   _alert("Coredump finish, write %" PRIdOFF " bytes to %s\n",
          g_devstream.common.nput, CONFIG_BOARD_COREDUMP_DEVPATH);
