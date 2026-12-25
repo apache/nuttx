@@ -1078,7 +1078,15 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
   assert(ret == ESP_OK);
 #endif
 
-  if ((!esp_ptr_dma_capable(rxbuffer) || rx_unaligned))
+  if (rxbuffer == NULL)
+    {
+      /* Send only, nothing to receive */
+
+      rx_byte_len = 0;
+      rxbuffer_temp = NULL;
+      rp = NULL;
+    }
+  else if ((!esp_ptr_dma_capable(rxbuffer) || rx_unaligned))
     {
       uint32_t *temp;
 
@@ -1107,9 +1115,12 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
    * back during dma transaction
    */
 
-  ret = esp_cache_msync((void *)rxbuffer_temp,
-                        rx_byte_len, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
-  assert(ret == ESP_OK);
+  if (rxbuffer_temp != NULL)
+    {
+      ret = esp_cache_msync((void *)rxbuffer_temp,
+                            rx_byte_len, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+      assert(ret == ESP_OK);
+    }
 #endif
 
   trans.cs_keep_active = priv->dev_cfg->cs_hold;
@@ -1180,8 +1191,11 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
     }
 
 #if SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
-  ret = esp_cache_msync((void *)rxbuffer_temp,
-                        rx_byte_len, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+  if (rxbuffer_temp != NULL)
+    {
+      ret = esp_cache_msync((void *)rxbuffer_temp,
+                            rx_byte_len, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    }
 #endif
 
   if (tx_realoc)
