@@ -125,6 +125,7 @@ struct telnet_dev_s
   uint8_t           td_minor;     /* Minor device number */
   bool              td_sb_iac;    /* Saw IAC within sub-negotiation payload */
   bool              td_txcr;      /* Last byte sent was a CR */
+  bool              td_rxcr;      /* Last byte received was a CR */
   uint16_t          td_offset;    /* Offset to the valid, pending bytes in the rxbuffer */
   uint16_t          td_pending;   /* Number of valid, pending bytes in the rxbuffer */
 #ifdef CONFIG_TELNET_SUPPORT_NAWS
@@ -355,7 +356,7 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                               FAR const char *src, size_t srclen,
                               FAR char *dest, size_t destlen)
 {
-  FAR const char *iac;
+  FAR const char *special;
   size_t ncopy;
   int nread;
   uint8_t ch;
@@ -491,6 +492,18 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
             break;
 
           case STATE_NORMAL:
+
+            /* The Enter key arrives as CR LF or as CR NUL, and both must
+             * have the same effect (RFC 1123, 3.3.1).
+             */
+
+            if (priv->td_rxcr && ch == TELNET_NUL)
+              {
+                ch = TELNET_NL;
+              }
+
+            priv->td_rxcr = (ch == TELNET_CR);
+
             if (ch == TELNET_IAC)
               {
                 priv->td_state = STATE_IAC;
@@ -505,10 +518,19 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                     ncopy = srclen;
                   }
 
-                iac = memchr(src, TELNET_IAC, ncopy);
-                if (iac != NULL)
+                special = memchr(src, TELNET_IAC, ncopy);
+                if (special != NULL)
                   {
-                    ncopy = iac - src;
+                    ncopy = special - src;
+                  }
+
+                /* The byte after a CR needs a look too */
+
+                special = priv->td_rxcr ? src :
+                                          memchr(src, TELNET_CR, ncopy);
+                if (special != NULL)
+                  {
+                    ncopy = special - src;
                   }
 
                 if (ncopy > 0)
