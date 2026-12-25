@@ -50,7 +50,8 @@
  *  starting at 'offset', extending the chain as necessary.
  *
  * Returned Value:
- *  The number of uncopied bytes left if >= 0 OR a negative error code.
+ *  The number of bytes that were copied, which is 'len', OR a negative
+ *  error code.
  *
  ****************************************************************************/
 

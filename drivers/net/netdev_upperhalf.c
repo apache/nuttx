@@ -2494,7 +2494,7 @@ void netpkt_free(FAR struct netdev_lowerhalf_s *dev, FAR netpkt_t *pkt,
  *   offset - The offset of netpkt to put the data
  *
  * Returned Value:
- *   0:Success; negated errno on failure
+ *   The number of bytes that were copied; negated errno on failure
  *
  ****************************************************************************/
 
@@ -2520,7 +2520,7 @@ int netpkt_copyin(FAR struct netdev_lowerhalf_s *dev, FAR netpkt_t *pkt,
  *   offset - The offset of netpkt to get the data
  *
  * Returned Value:
- *   0:Success; negated errno on failure
+ *   The number of bytes that were copied; negated errno on failure
  *
  ****************************************************************************/
 
