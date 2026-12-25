@@ -199,7 +199,24 @@ static void sim_oneshot_start(struct oneshot_lowerhalf_s *lower,
 
 static void sim_oneshot_cancel(struct oneshot_lowerhalf_s *lower)
 {
-  sim_oneshot_set_timer((struct sim_oneshot_lowerhalf_s *)lower, UINT64_MAX);
+  struct sim_oneshot_lowerhalf_s *priv =
+    (struct sim_oneshot_lowerhalf_s *)lower;
+  irqstate_t flags = enter_critical_section();
+
+  list_delete_init(&priv->node);
+
+#ifdef CONFIG_SIM_WALLTIME_SIGNAL
+  if (!list_is_empty(&g_oneshot_list))
+    {
+      struct sim_oneshot_lowerhalf_s *head;
+
+      head = list_first_entry(&g_oneshot_list,
+                              struct sim_oneshot_lowerhalf_s, node);
+      host_settimer(head->expire_time);
+    }
+#endif
+
+  leave_critical_section(flags);
 }
 
 /****************************************************************************
