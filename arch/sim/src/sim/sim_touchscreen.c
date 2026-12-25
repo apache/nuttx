@@ -113,6 +113,7 @@ int sim_tsc_initialize(int minor)
   memset(priv, 0, sizeof(struct sim_dev_s));
 
   priv->minor = minor;
+  priv->contact = TOUCH_UP;
   priv->lower.maxpoint = 1;
 
   /* Register the device as an input device */
@@ -188,6 +189,8 @@ void sim_buttonevent(int x, int y, int buttons)
     }
 
   iinfo("x=%d y=%d buttons=%02x\n", x, y, buttons);
+
+  memset(&sample, 0, sizeof(sample));
 
   /* Any button press will count as pendown. */
 
