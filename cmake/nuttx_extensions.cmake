@@ -490,15 +490,13 @@ macro(nuttx_target_compile_definitions_with_include target defvar)
   if(CONFIG_ARCH_TOOLCHAIN_TASKING)
     target_compile_options(
       ${target}
-      PRIVATE
-        "SHELL:--include-file ${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h"
-    )
+      PRIVATE "--include-file"
+              "${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h")
   else()
     target_compile_options(
       ${target}
-      PRIVATE
-        "SHELL:-include ${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h"
-    )
+      PRIVATE "-include"
+              "${CMAKE_CURRENT_BINARY_DIR}/${target}_defs_${RANDOM_STR}.h")
   endif()
 endmacro()
 
