@@ -65,18 +65,25 @@
 int pthread_completejoin(pid_t pid, FAR void *exit_value)
 {
   FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
-  FAR struct task_group_s *group = tcb->group;
+  FAR struct task_group_s *group;
   FAR struct task_join_s *join;
   FAR struct tcb_s *wtcb;
   FAR sq_entry_t *curr;
   FAR sq_entry_t *next;
   int ret = OK;
 
+  if (tcb == NULL)
+    {
+      return -ESRCH;
+    }
+
   sinfo("pid=%d exit_value=%p\n", pid, exit_value);
 
+  group = tcb->group;
   ret = nxrmutex_lock(&group->tg_mutex);
   if (ret < 0)
     {
+      nxsched_put_tcb(tcb);
       return ret;
     }
 
