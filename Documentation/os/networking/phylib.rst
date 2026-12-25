@@ -128,6 +128,8 @@ of PHYLIB:
 
    # Tunables
    CONFIG_NET_PHYLIB_POLL_INTERVAL=1000   # State-machine poll interval (ms)
+   CONFIG_NET_PHYLIB_INTERRUPT=y          # PHY interrupt mode; off = poll only
+   CONFIG_NET_PHYLIB_RESET=y              # PHY reset line via the MDIO bus
    CONFIG_NET_PHYLIB_MAX_DRIVERS=8        # Maximum number of PHY drivers
    CONFIG_NET_PHYLIB_MAX_PHYS=8           # Maximum number of PHY devices
 

@@ -263,6 +263,22 @@ also in the write-through mode, ``CONFIG_IOB_ALIGNMENT`` and
 example ``CONFIG_IOB_ALIGNMENT=32`` and ``CONFIG_IOB_BUFSIZE=224``: the RX
 DMA corrupts other data in the D-Cache lines of its buffers.
 
+Ethernet PHY
+------------
+
+Both drivers manage the PHY only with PHYLIB (see :ref:`phylib`):
+``CONFIG_STM32_ETHMAC`` selects ``CONFIG_MDIO_BUS`` and
+``CONFIG_NET_PHYLIB``.  The generic Clause 22 PHY driver handles any
+standard PHY, a board selects a vendor PHY driver (``CONFIG_NET_PHY_*``)
+only when its PHY needs one.  The PHY state machine reports the link to the
+network (carrier), the MAC follows the link changes, and ``SIOCETHTOOL``
+works.  ``CONFIG_STM32_AUTONEG=n`` forces the mode selected by
+``CONFIG_STM32_ETHFD`` and ``CONFIG_STM32_ETH100MBPS``.
+
+``CONFIG_NET_PHYLIB_INTERRUPT=n`` and ``CONFIG_NET_PHYLIB_RESET=n`` remove
+the PHY interrupt and the PHY reset line support, which the STM32 drivers
+do not use.
+
 Family peripheral inventory
 ===========================
 

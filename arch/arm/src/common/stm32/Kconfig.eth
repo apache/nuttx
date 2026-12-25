@@ -36,7 +36,7 @@ config STM32_MII
 
 config STM32_RGMII
 	bool "Use RGMII interface"
-	depends on STM32_HAVE_ETH_RGMII && !STM32_MII && NET_PHYLIB
+	depends on STM32_HAVE_ETH_RGMII && !STM32_MII
 	---help---
 		Support the gigabit Ethernet RGMII interface.  The PHY is managed by
 		PHYLIB.  A board whose PHY adds the RGMII delays defines
@@ -47,7 +47,8 @@ config STM32_AUTONEG
 	bool "Use autonegotiation"
 	default y
 	---help---
-		Use PHY autonegotiation to determine speed and mode
+		Use PHY autonegotiation to determine speed and mode.  Otherwise
+		the PHY is forced to the mode selected below.
 
 if !STM32_AUTONEG
 
@@ -87,89 +88,6 @@ config STM32_AUTONEG_10FD_ONLY
 		autonegotiation:  a forced MCR leaves the partner to parallel
 		detection, which cannot detect duplex and will pick half --
 		a genuine mismatch that stalls bulk traffic completely.
-
-if !NET_PHYLIB || !STM32_HAVE_IP_ETHMAC_V2
-
-config STM32_PHYSR
-	int "PHY Status Register Address (decimal)"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  The PHY status register
-		address may diff from PHY to PHY.  This configuration sets the address of
-		the PHY status register.
-
-config STM32_PHYSR_ALTCONFIG
-	bool "PHY Status Alternate Bit Layout"
-	---help---
-		Different PHYs present speed and mode information in different ways.  Some
-		will present separate information for speed and mode (this is the default).
-		Those PHYs, for example, may provide a 10/100 Mbps indication and a separate
-		full/half duplex indication. This options selects an alternative representation
-		where speed and mode information are combined.  This might mean, for example,
-		separate bits for 10HD, 100HD, 10FD and 100FD.
-
-if !STM32_PHYSR_ALTCONFIG
-
-config STM32_PHYSR_SPEED
-	hex "PHY Speed Mask"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This provides bit mask
-		for isolating the 10 or 100MBps speed indication.
-
-config STM32_PHYSR_100MBPS
-	hex "PHY 100Mbps Speed Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This provides the value
-		of the speed bit(s) indicating 100MBps speed.
-
-config STM32_PHYSR_MODE
-	hex "PHY Mode Mask"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This provide bit mask
-		for isolating the full or half duplex mode bits.
-
-config STM32_PHYSR_FULLDUPLEX
-	hex "PHY Full Duplex Mode Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This provides the
-		value of the mode bits indicating full duplex mode.
-
-endif # !STM32_PHYSR_ALTCONFIG
-
-if STM32_PHYSR_ALTCONFIG
-
-config STM32_PHYSR_ALTMODE
-	hex "PHY Mode Mask"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This provide bit mask
-		for isolating the speed and full/half duplex mode bits.
-
-config STM32_PHYSR_10HD
-	hex "10MBase-T Half Duplex Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This is the value
-		under the bit mask that represents the 10Mbps, half duplex setting.
-
-config STM32_PHYSR_100HD
-	hex "100Base-T Half Duplex Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This is the value
-		under the bit mask that represents the 100Mbps, half duplex setting.
-
-config STM32_PHYSR_10FD
-	hex "10Base-T Full Duplex Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This is the value
-		under the bit mask that represents the 10Mbps, full duplex setting.
-
-config STM32_PHYSR_100FD
-	hex "100Base-T Full Duplex Value"
-	---help---
-		This must be provided if STM32_AUTONEG is defined.  This is the value
-		under the bit mask that represents the 100Mbps, full duplex setting.
-
-endif # STM32_PHYSR_ALTCONFIG
-
-endif # !NET_PHYLIB || !STM32_HAVE_IP_ETHMAC_V2
 
 endif # STM32_AUTONEG
 
