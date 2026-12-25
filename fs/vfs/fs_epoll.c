@@ -594,6 +594,7 @@ static pollevent_t epoll_take(FAR epoll_node_t *epn)
 static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
                           int maxevents)
 {
+  struct list_node reported = LIST_INITIAL_VALUE(reported);
   FAR epoll_node_t *tepn;
   FAR epoll_node_t *epn;
   pollevent_t revents;
@@ -687,7 +688,7 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
                 }
               else
                 {
-                  list_add_tail(&eph->teardown, &epn->node);
+                  list_add_tail(&reported, &epn->node);
                 }
             }
           else
@@ -700,6 +701,12 @@ static int epoll_teardown(FAR epoll_head_t *eph, FAR struct epoll_event *evs,
             }
         }
     }
+
+  /* Re-arm the reported nodes last, so ready fds left out by maxevents
+   * are reported first next time.
+   */
+
+  list_splice_tail_init(&reported, &eph->teardown);
 
   nxrmutex_unlock(&eph->lock);
 
