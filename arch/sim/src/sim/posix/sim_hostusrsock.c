@@ -553,7 +553,7 @@ ssize_t host_usrsock_recvfrom(int sockfd, void *buf, size_t len, int flags,
           usrsock_event_callback(sockfd, NUTTX_USRSOCK_EVENT_REMOTE_CLOSED);
         }
 
-      return -errno;
+      return ret < 0 ? -errno : 0;
     }
 
   if (src_addr && addrlen)
