@@ -73,9 +73,6 @@
 #if CONFIG_NET_ETH_PKTSIZE > 1518
 #  error "NETC requires CONFIG_NET_ETH_PKTSIZE <= 1518"
 #endif
-#if CONFIG_NET_LL_GUARDSIZE > 32
-#  error "NETC requires CONFIG_NET_LL_GUARDSIZE <= 32"
-#endif
 #if CONFIG_IOB_BUFSIZE < 128
 #  error "NETC requires CONFIG_IOB_BUFSIZE >= 128"
 #endif

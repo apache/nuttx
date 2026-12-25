@@ -324,7 +324,7 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
                   return flags;
                 }
 
-              iob_reserve(iob, CONFIG_NET_LL_GUARDSIZE);
+              iob_reserve(iob, NET_LL_GUARDSIZE(dev));
               int ret = iob_clone_partial(dev->d_iob, dev->d_iob->io_pktlen,
                                           0, iob, 0, false, false);
 

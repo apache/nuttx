@@ -92,7 +92,8 @@ The driver requires ``CONFIG_IOB_BUFSIZE >= 128``,
 The TX descriptor choices require at least 96, 160, 320 or 640 IOBs for
 8, 16, 32 or 64 descriptors respectively; the default is 16 descriptors.
 Also keep ``CONFIG_NET_ETH_PKTSIZE <= 1518`` and
-``CONFIG_NET_LL_GUARDSIZE <= 32``, and disable ``CONFIG_NET_PROMISCUOUS``.
+the link-layer guard size is limited by the available NETC buffer space, and
+disable ``CONFIG_NET_PROMISCUOUS``.
 
 For example, for a board using an RTL8201F PHY, the following configuration
 fragment selects its PHY driver and switch port 0 with 16 TX and RX

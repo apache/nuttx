@@ -331,7 +331,7 @@ static int ipv4_dev_forward(FAR struct net_driver_s *dev,
    * them itself or the headroom is less than it needs.
    */
 
-  migrate = dev->d_iob->io_offset < CONFIG_NET_LL_GUARDSIZE;
+  migrate = dev->d_iob->io_offset < NET_LL_GUARDSIZE(dev);
 #if CONFIG_IOB_EXTRA_HEADS > 0
   migrate = migrate || fwddev->d_alloc != NULL;
 #endif

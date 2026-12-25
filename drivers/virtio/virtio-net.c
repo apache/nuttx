@@ -78,7 +78,7 @@
 #define VIRTIO_NET_NUM        2
 
 #define VIRTIO_NET_MAX_PKT_SIZE \
-    ((CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN) + VIRTIO_NET_BUFSIZE)
+    (VIRTIO_NET_HDRSIZE + VIRTIO_NET_BUFSIZE)
 #define VIRTIO_NET_MAX_NIOB \
     ((VIRTIO_NET_MAX_PKT_SIZE + CONFIG_IOB_BUFSIZE - 1) / CONFIG_IOB_BUFSIZE)
 
@@ -182,7 +182,7 @@ struct virtio_net_priv_s
 /* The virtio net header is placed right before the ETH header, follow shows
  * the iob buffer layout:
  *
- * |<-- CONFIG_NET_LL_GUARDSIZE -->|
+ * |<--- NET_LL_GUARDSIZE(dev) --->|
  * +---------------+---------------+------------+------+     +-------------+
  * | Virtio Header |  ETH Header   |    data    | free | --> | next netpkt |
  * +---------------+---------------+------------+------+     +-------------+
@@ -192,15 +192,10 @@ struct virtio_net_priv_s
  * The virtio net header takes the last priv->hdrsize bytes before the ETH
  * header, and the netpkt is the cookie of the buffer in the virtqueue:
  *
- * CONFIG_NET_LL_GUARDSIZE >= VIRTIO_NET_HDRSIZE + VIRTIO_NET_ETH_HDRSIZE
+ * NET_LL_GUARDSIZE(dev) >= VIRTIO_NET_HDRSIZE + VIRTIO_NET_ETH_HDRSIZE
  *                          = 12 + 14 or (18 for VLAN)
  *                          = 26 or (30 for VLAN)
  */
-
-static_assert(CONFIG_NET_LL_GUARDSIZE >= VIRTIO_NET_HDRSIZE +
-              VIRTIO_NET_ETH_HDRSIZE,
-              "CONFIG_NET_LL_GUARDSIZE cannot be less than"
-              " VIRTIO_NET_ETH_HDRSIZE + VIRTIO_NET_HDRSIZE");
 
 /****************************************************************************
  * Private Function Prototypes
@@ -321,13 +316,20 @@ static int virtio_net_addbuffer(FAR struct netdev_lowerhalf_s *dev,
       vb[0].buf = hdr;
       vb[0].len = iov[0].iov_len + priv->hdrsize;
 
-#if VIRTIO_NET_MAX_NIOB > 1
-      for (i = 1; i < iov_cnt; i++)
+      /* The condition is a compile-time constant, so the loop disappears
+       * when a packet always fits into a single buffer.  It is spelled as
+       * C rather than #if because VIRTIO_NET_MAX_NIOB derives from sizeof()
+       * expressions and cannot be evaluated by the preprocessor.
+       */
+
+      if (VIRTIO_NET_MAX_NIOB > 1)
         {
-          vb[i].buf = iov[i].iov_base;
-          vb[i].len = iov[i].iov_len;
+          for (i = 1; i < iov_cnt; i++)
+            {
+              vb[i].buf = iov[i].iov_base;
+              vb[i].len = iov[i].iov_len;
+            }
         }
-#endif
     }
   else
     {
@@ -1059,6 +1061,7 @@ static int virtio_net_probe(FAR struct virtio_device *vdev)
 
   netdev = (FAR struct netdev_lowerhalf_s *)priv;
   netdev->ops = &g_virtio_net_ops;
+  netdev->netdev.d_llguardsize = priv->hdrsize;
 
 #ifdef CONFIG_NETDEV_ETHTOOL_IOCTL
   netdev->eth_ops = &g_virtio_net_eth_ops;

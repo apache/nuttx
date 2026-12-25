@@ -234,16 +234,11 @@
  * IOB, so that the network does not need to pack the received buffers.
  */
 
-#if CONFIG_NET_LL_GUARDSIZE < ETH_HDRLEN
-#  error "CONFIG_NET_LL_GUARDSIZE must be at least ETH_HDRLEN"
-#endif
-
 /* The DMA ignores the low address bits of the RX buffers of the middle and
  * the last segments of a frame: the buffers must be word aligned.
  */
 
-#if (CONFIG_IOB_ALIGNMENT % 4) != 0 || \
-    ((CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN) % 4) != 0
+#if (CONFIG_IOB_ALIGNMENT % 4) != 0
 #  error "The Ethernet DMA buffers must be word aligned"
 #endif
 
@@ -264,7 +259,7 @@
 #endif
 
 #define STM32_ETH_BUFSIZE \
-  ((CONFIG_IOB_BUFSIZE - (CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN)) & ~3)
+  (CONFIG_IOB_BUFSIZE & ~3)
 
 #if STM32_ETH_BUFSIZE > ETH_TDES1_TBS1_MASK
 #  error "CONFIG_IOB_BUFSIZE is too large"
@@ -1035,7 +1030,7 @@ static netpkt_t *stm32_txrepack(netpkt_t *pkt)
       return NULL;
     }
 
-  iob_reserve(copy, CONFIG_NET_LL_GUARDSIZE);
+  iob_reserve(copy, ETH_HDRLEN);
   if (iob_clone_partial(pkt, pkt->io_pktlen, 0, copy, 0, false, false) < 0)
     {
       iob_free_chain(copy);
@@ -1200,7 +1195,7 @@ static int stm32_transmit(struct netdev_lowerhalf_s *dev, netpkt_t *pkt)
       clone = iob_tryalloc(false);
       if (clone != NULL)
         {
-          iob_reserve(clone, CONFIG_NET_LL_GUARDSIZE);
+          iob_reserve(clone, ETH_HDRLEN);
           if (iob_clone_partial(pkt, pkt->io_pktlen, 0, clone, 0,
                                 false, false) < 0)
             {
@@ -1570,7 +1565,7 @@ static netpkt_t *stm32_rxframe(struct stm32_ethmac_s *priv,
         }
       else if (seglen > 0)
         {
-          iob->io_offset  = CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN;
+          iob->io_offset  = 0;
           iob->io_len     = seglen;
           tail->io_flink  = iob;
           tail            = iob;
