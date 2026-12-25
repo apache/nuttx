@@ -221,7 +221,6 @@ add_compile_options(--branch-target-align)
 # cmake-format: on
 
 add_compile_options(--fp-model=2)
-add_link_options(-lc_fpu)
 
 if(CONFIG_ARCH_HAVE_FPU)
   add_link_options(-lfp_fpu)

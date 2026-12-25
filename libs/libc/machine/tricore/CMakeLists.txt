@@ -95,7 +95,7 @@ if(CONFIG_LIBC_ARCH_STPCPY)
 endif()
 
 if(CONFIG_TRICORE_TOOLCHAIN_TASKING)
-  list(APPEND SRCS tricore_cxx_initialize.c)
+  list(APPEND SRCS tricore_cxx_initialize.c tricore_libc.c)
 endif()
 
 if(CONFIG_TRICORE_TOOLCHAIN_LLVM)
@@ -105,18 +105,4 @@ endif()
 target_include_directories(c PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
 target_sources(c PRIVATE ${SRCS})
-
-# TASKING toolchain: build a fake libc_fpu.a to override the toolchain's default
-# C library and provide stubs for the symbols the linker still references (see
-# tricore_libc.c for details).
-
-if(CONFIG_TRICORE_TOOLCHAIN_TASKING)
-  nuttx_add_kernel_library(c_fpu)
-  target_sources(c_fpu PRIVATE tricore_libc.c)
-  target_link_options(nuttx PRIVATE
-                      --library-directory=${CMAKE_CURRENT_BINARY_DIR})
-  if(CONFIG_BUILD_PROTECTED)
-    target_link_options(nuttx_user PRIVATE
-                        --library-directory=${CMAKE_CURRENT_BINARY_DIR})
-  endif()
-endif()
+# TASKING helper stubs are included in libc above.
