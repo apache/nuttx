@@ -139,10 +139,17 @@ static int iob_copyin_internal(FAR struct iob_s *iob, FAR const uint8_t *src,
                * clipped to the maximum possible size in this buffer.
                */
 
-              newlen = len + offset;
-              if (newlen > maxlen)
+              if (offset >= 0 && len > maxlen - (unsigned int)offset)
                 {
                   newlen = maxlen;
+                }
+              else
+                {
+                  newlen = len + offset;
+                  if (newlen > maxlen)
+                    {
+                      newlen = maxlen;
+                    }
                 }
 
               /* Set the new length and increment the packet length */

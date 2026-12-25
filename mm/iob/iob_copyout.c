@@ -30,6 +30,7 @@
 #include <sys/param.h>
 #include <sys/uio.h>
 #include <string.h>
+#include <errno.h>
 #include <assert.h>
 
 #include <nuttx/mm/iob.h>
@@ -158,14 +159,33 @@ int iob_copyout_iov(FAR const struct iovec *iov, unsigned int iovlen,
     {
       size_t chunk = MIN(iov[i].iov_len, len - total);
 
-      if (chunk > 0 && iov[i].iov_base != NULL)
+      if (chunk == 0)
         {
-          copied = iob_copyout(iov[i].iov_base, iob, chunk, offset);
-          if (copied > 0)
-            {
-              offset += copied;
-              total  += copied;
-            }
+          continue;
+        }
+
+      if (iov[i].iov_base == NULL)
+        {
+          return -EINVAL;
+        }
+
+      copied = iob_copyout(iov[i].iov_base, iob, chunk, offset);
+      if (copied < 0)
+        {
+          return copied;
+        }
+
+      if (copied == 0)
+        {
+          break;
+        }
+
+      offset += copied;
+      total  += copied;
+
+      if ((size_t)copied < chunk)
+        {
+          break;
         }
     }
 
