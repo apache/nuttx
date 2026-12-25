@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <sys/param.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <stdbool.h>
 #include <string.h>
@@ -114,7 +115,25 @@ ssize_t readlink(FAR const char *path, FAR char *buf, size_t bufsize)
         }
       else
         {
-          ret = -ENOSYS;
+          /* This file system has no symbolic links.  So if the path exists,
+           * it names "a file that is not a symbolic link", and POSIX wants
+           * EINVAL for this.  If it does not exist, the error is ENOENT.
+           */
+
+          struct stat st;
+
+          ret = -EINVAL;
+
+          if (node->u.i_mops && node->u.i_mops->stat)
+            {
+              int err = node->u.i_mops->stat(node, desc.relpath, &st);
+
+              if (err < 0)
+                {
+                  ret = err;
+                }
+            }
+
           goto errout_with_inode;
         }
     }
