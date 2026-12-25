@@ -1124,6 +1124,14 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
 
   spi_hal_setup_device(priv->ctx, priv->dev_cfg);
 
+  /* The polled path checks trans_done in the raw interrupt status, the
+   * interrupt handler would clear it before the poll loop sees it. Only
+   * enable the interrupt while DMA transfers are running.
+   */
+
+  spi_ll_clear_int_stat(priv->ctx->hw);
+  spi_ll_enable_int(priv->ctx->hw);
+
   while (bytes != 0)
     {
       n = spi_common_dma_setup(tx_dma_channel_id, true, priv->dma_txdesc,
@@ -1178,6 +1186,8 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
 
       bytes -= n;
     }
+
+  spi_ll_disable_int(priv->ctx->hw);
 
 #if SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
   ret = esp_cache_msync((void *)rxbuffer_temp,
@@ -1659,7 +1669,6 @@ static void esp_spi_init(struct spi_dev_s *dev)
       priv->ctx->hw = SPI_LL_GET_HW(priv->id);
 
       spi_ll_master_init(priv->ctx->hw);
-      spi_ll_enable_int(priv->ctx->hw);
       spi_ll_set_mosi_delay(priv->ctx->hw, 0, 0);
 #else
       spi_hal_init(priv->ctx, priv->id);
