@@ -2218,7 +2218,27 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
 
   /* Handle attempts to read beyond the end of the file. */
 
-  startpos = filep->f_pos;
+  if (uio->uio_offset != UIO_OFFSET_UNSPECIFIED)
+    {
+      startpos = uio->uio_offset;
+    }
+  else
+    {
+      startpos = filep->f_pos;
+    }
+
+  if (startpos < 0)
+    {
+      tmpfs_unlock_file(tfo);
+      return -EINVAL;
+    }
+
+  if (startpos >= tfo->tfo_size)
+    {
+      tmpfs_unlock_file(tfo);
+      return 0;
+    }
+
   nread    = uio->uio_resid;
   endpos   = startpos + nread;
 
@@ -2233,7 +2253,10 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
   if (tfo->tfo_data != NULL)
     {
       uio_copyfrom(uio, 0, &tfo->tfo_data[startpos], nread);
-      filep->f_pos += nread;
+      if (uio->uio_offset == UIO_OFFSET_UNSPECIFIED)
+        {
+          filep->f_pos += nread;
+        }
 
       if ((filep->f_oflags & O_NOATIME) == 0)
         {
@@ -2291,6 +2314,10 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
 
       startpos = tfo->tfo_size;
     }
+  else if (uio->uio_offset != UIO_OFFSET_UNSPECIFIED)
+    {
+      startpos = uio->uio_offset;
+    }
   else
     {
       startpos = filep->f_pos;
@@ -2316,13 +2343,34 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
   nwritten = uio->uio_resid;
   endpos   = startpos + nwritten;
 
+  /* A positioned write carries an unbounded caller offset; reject it when
+   * startpos + nwritten overflows off_t.
+   */
+
+  if (startpos < 0 || endpos < startpos)
+    {
+      tmpfs_unlock_file(tfo);
+      return -EINVAL;
+    }
+
   if (endpos > tfo->tfo_size)
     {
       /* Reallocate the file to handle the write past the end of the file. */
 
       size_t oldsize = tfo->tfo_size;
+      size_t newsize = (size_t)endpos;
 
-      ret = tmpfs_realloc_file(tfo, (size_t)endpos);
+      /* Reject a file that would grow past the size_t range (the cast
+       * would truncate on 32-bit with CONFIG_FS_LARGEFILE).
+       */
+
+      if ((off_t)newsize != endpos)
+        {
+          ret = -EFBIG;
+          goto errout_with_lock;
+        }
+
+      ret = tmpfs_realloc_file(tfo, newsize);
       if (ret < 0)
         {
           goto errout_with_lock;
@@ -2349,7 +2397,10 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
       DEBUGASSERT(tfo->tfo_size == 0 && nwritten == 0);
     }
 
-  filep->f_pos = endpos;
+  if (uio->uio_offset == UIO_OFFSET_UNSPECIFIED)
+    {
+      filep->f_pos = endpos;
+    }
 
   tmpfs_update_mtime((FAR struct tmpfs_object_s *)tfo);
   tmpfs_update_ctime((FAR struct tmpfs_object_s *)tfo);
