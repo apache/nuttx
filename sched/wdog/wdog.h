@@ -126,7 +126,7 @@ uint64_t wd_timer(FAR const struct hrtimer_s *timer, uint64_t expired);
  * architectures the read needs a critical section.
  */
 
-static inline_function uint64_t wd_expired(FAR struct wdog_s *wdog)
+static inline_function uint64_t wd_expired(FAR const struct wdog_s *wdog)
 {
   DEBUGASSERT(wdog != NULL);
 

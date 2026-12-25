@@ -51,7 +51,7 @@
  *
  ****************************************************************************/
 
-clock_t wd_gettime(FAR struct wdog_s *wdog)
+clock_t wd_gettime(FAR const struct wdog_s *wdog)
 {
   uint64_t expired;
   uint64_t now;
