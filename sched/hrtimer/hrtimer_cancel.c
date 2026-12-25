@@ -87,22 +87,10 @@ int hrtimer_cancel(FAR hrtimer_t *hrtimer)
 
   ret = hrtimer_cancel_running(hrtimer);
 
-  /* Update the expired time to ensure the cancelled timer will return 0
-   * in hrtimer_gettime.
-   */
-
-  hrtimer->expired = hrtimer_last_expired();
-
   if (hrtimer_is_pending(hrtimer))
     {
       uint64_t prev_expired = hrtimer_next_expired();
       uint64_t next_expired;
-
-      /* Update the expired time to ensure the cancelled timer will return 0
-       * in hrtimer_gettime.
-       */
-
-      hrtimer->expired = hrtimer_last_expired();
 
       hrtimer_queue_remove(&g_hrtimer_queue, hrtimer);
 
@@ -116,6 +104,12 @@ int hrtimer_cancel(FAR hrtimer_t *hrtimer)
           hrtimer_reprogram(next_expired);
         }
     }
+
+  /* Update the expired time to ensure the cancelled timer will return 0
+   * in hrtimer_gettime.
+   */
+
+  hrtimer->expired = hrtimer_last_expired();
 
   /* Release the lock and give up the ownership of the hrtimer queue. */
 
