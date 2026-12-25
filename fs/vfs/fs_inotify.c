@@ -288,6 +288,10 @@ inotify_alloc_event(int wd, uint32_t mask, uint32_t cookie,
       len = ALIGN_UP(strlen(name) + 1, sizeof(struct inotify_event));
     }
 
+  /* Zero the whole public event region so that the alignment padding
+   * behind the name never carries uninitialized heap bytes through the
+   * read interface into user memory.
+   */
   event = fs_heap_zalloc(sizeof(struct inotify_event_s) + len);
   if (event == NULL)
     {
