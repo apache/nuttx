@@ -39,46 +39,86 @@ if(CONFIG_CRYPTO)
     list(APPEND SRCS cryptodev.c)
   endif()
 
-  # Software crypto library
+  # Software crypto algorithm libraries
 
   if(CONFIG_CRYPTO_SW_AES)
     list(APPEND SRCS aes.c)
   endif()
-  list(APPEND SRCS blake2s.c)
-  list(APPEND SRCS blf.c)
-  list(APPEND SRCS cast.c)
-  list(APPEND SRCS chachapoly.c)
-  list(APPEND SRCS ecb_enc.c)
-  list(APPEND SRCS ecb3_enc.c)
-  list(APPEND SRCS ecc.c)
-  list(APPEND SRCS set_key.c)
-  list(APPEND SRCS md5.c)
-  list(APPEND SRCS poly1305.c)
-  list(APPEND SRCS rijndael.c)
-  list(APPEND SRCS rmd160.c)
-  list(APPEND SRCS sha1.c)
-  list(APPEND SRCS sha2.c)
-  list(APPEND SRCS gmac.c)
-  list(APPEND SRCS cmac.c)
-  list(APPEND SRCS hmac.c)
-  if(CONFIG_CRYPTO_IDGEN)
-    list(APPEND SRCS idgen.c)
+
+  if(CONFIG_CRYPTO_SW_AES_XTS)
+    list(APPEND SRCS rijndael.c)
   endif()
 
-  if(CONFIG_CRYPTO_CURVE25519)
+  if(CONFIG_CRYPTO_SW_AES_GCM)
+    list(APPEND SRCS gmac.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_AES_CMAC)
+    list(APPEND SRCS cmac.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_DES)
+    list(APPEND SRCS set_key.c ecb_enc.c ecb3_enc.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_BLOWFISH)
+    list(APPEND SRCS blf.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_CAST)
+    list(APPEND SRCS cast.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_CHACHAPOLY)
+    list(APPEND SRCS chachapoly.c poly1305.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_MD5)
+    list(APPEND SRCS md5.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_SHA1)
+    list(APPEND SRCS sha1.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_SHA2)
+    list(APPEND SRCS sha2.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_RIPEMD160)
+    list(APPEND SRCS rmd160.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_HMAC)
+    list(APPEND SRCS hmac.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_RSA)
+    list(APPEND SRCS rsa.c rsassa.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_ECC)
+    list(APPEND SRCS ecc.c)
+  endif()
+
+  if(CONFIG_CRYPTO_SW_CURVE25519)
     list(APPEND SRCS curve25519.c)
   endif()
 
-  list(APPEND SRCS key_wrap.c)
-  list(APPEND SRCS siphash.c)
-  list(APPEND SRCS hmac_buff.c)
-  list(APPEND SRCS bn.c)
-  list(APPEND SRCS rsa.c)
-  list(APPEND SRCS rsassa.c)
+  if(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO)
+    list(APPEND SRCS hmac_buff.c siphash.c bn.c)
+    if(CONFIG_CRYPTO_SW_AES)
+      list(APPEND SRCS key_wrap.c)
+    endif()
+    if(CONFIG_CRYPTO_RANDOM_POOL)
+      list(APPEND SRCS idgen.c)
+    endif()
+  endif()
 
   # Entropy pool random number generator
 
   if(CONFIG_CRYPTO_RANDOM_POOL)
+    list(APPEND SRCS blake2s.c)
     list(APPEND SRCS random_pool.c)
   endif()
 

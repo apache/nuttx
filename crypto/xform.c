@@ -227,6 +227,8 @@ void aes_xts_crypt(FAR struct aes_xts_ctx *, FAR uint8_t *, u_int);
 
 /* Encryption instances */
 
+#ifdef CONFIG_CRYPTO_SW_DES
+
 const struct enc_xform enc_xform_3des =
 {
   CRYPTO_3DES_CBC, "3DES",
@@ -236,6 +238,10 @@ const struct enc_xform enc_xform_3des =
   des3_setkey,
   NULL
 };
+
+#endif /* CONFIG_CRYPTO_SW_DES */
+
+#ifdef CONFIG_CRYPTO_SW_BLOWFISH
 
 const struct enc_xform enc_xform_blf =
 {
@@ -248,6 +254,10 @@ const struct enc_xform enc_xform_blf =
   NULL
 };
 
+#endif /* CONFIG_CRYPTO_SW_BLOWFISH */
+
+#ifdef CONFIG_CRYPTO_SW_CAST
+
 const struct enc_xform enc_xform_cast5 =
 {
   CRYPTO_CAST_CBC, "CAST-128",
@@ -258,6 +268,10 @@ const struct enc_xform enc_xform_cast5 =
   cast5_setkey,
   NULL
 };
+
+#endif /* CONFIG_CRYPTO_SW_CAST */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 const struct enc_xform enc_xform_aes =
 {
@@ -292,6 +306,10 @@ const struct enc_xform enc_xform_aes_ctr_ssh =
   aes_ctr_ssh_reinit
 };
 
+#endif /* CONFIG_CRYPTO_SW_AES */
+
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+
 const struct enc_xform enc_xform_aes_gcm =
 {
   CRYPTO_AES_GCM_16, "AES-GCM",
@@ -313,6 +331,10 @@ const struct enc_xform enc_xform_aes_gmac =
   NULL
 };
 
+#endif /* CONFIG_CRYPTO_SW_AES_GCM */
+
+#ifdef CONFIG_CRYPTO_SW_AES_CMAC
+
 const struct enc_xform enc_xform_aes_cmac =
 {
   CRYPTO_AES_CMAC, "AES-CMAC",
@@ -322,6 +344,10 @@ const struct enc_xform enc_xform_aes_cmac =
   null_setkey,
   NULL
 };
+
+#endif /* CONFIG_CRYPTO_SW_AES_CMAC */
+
+#ifdef CONFIG_CRYPTO_SW_AES_XTS
 
 const struct enc_xform enc_xform_aes_xts =
 {
@@ -333,6 +359,10 @@ const struct enc_xform enc_xform_aes_xts =
   aes_xts_setkey,
   aes_xts_reinit
 };
+
+#endif /* CONFIG_CRYPTO_SW_AES_XTS */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 const struct enc_xform enc_xform_aes_ofb =
 {
@@ -367,6 +397,10 @@ const struct enc_xform enc_xform_aes_cfb_128 =
   aes_ofb_reinit
 };
 
+#endif /* CONFIG_CRYPTO_SW_AES */
+
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
+
 const struct enc_xform enc_xform_chacha20 =
 {
   CRYPTO_CHACHA20, "CHACHA20",
@@ -400,6 +434,7 @@ const struct enc_xform enc_xform_chacha20_poly1305 =
   chachapoly_reinit
 };
 
+#endif /* CONFIG_CRYPTO_SW_CHACHAPOLY */
 const struct enc_xform enc_xform_null =
 {
   CRYPTO_NULL, "NULL",
@@ -412,6 +447,8 @@ const struct enc_xform enc_xform_null =
 
 /* Authentication instances */
 
+#ifdef CONFIG_CRYPTO_SW_MD5
+
 const struct auth_hash auth_hash_hmac_md5_96 =
 {
   CRYPTO_MD5_HMAC, "HMAC-MD5",
@@ -420,6 +457,10 @@ const struct auth_hash auth_hash_hmac_md5_96 =
   md5update_int,
   (void (*) (FAR uint8_t *, FAR void *)) md5final
 };
+
+#endif /* CONFIG_CRYPTO_SW_MD5 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA1
 
 const struct auth_hash auth_hash_hmac_sha1_96 =
 {
@@ -430,6 +471,10 @@ const struct auth_hash auth_hash_hmac_sha1_96 =
   (void (*) (FAR uint8_t *, FAR void *)) sha1final
 };
 
+#endif /* CONFIG_CRYPTO_SW_SHA1 */
+
+#ifdef CONFIG_CRYPTO_SW_RIPEMD160
+
 const struct auth_hash auth_hash_hmac_ripemd_160_96 =
 {
   CRYPTO_RIPEMD160_HMAC, "HMAC-RIPEMD-160",
@@ -438,6 +483,10 @@ const struct auth_hash auth_hash_hmac_ripemd_160_96 =
   rmd160update_int,
   rmd160final
 };
+
+#endif /* CONFIG_CRYPTO_SW_RIPEMD160 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA2
 
 const struct auth_hash auth_hash_hmac_sha2_224_114 =
 {
@@ -475,6 +524,10 @@ const struct auth_hash auth_hash_hmac_sha2_512_256 =
   sha512final
 };
 
+#endif /* CONFIG_CRYPTO_SW_SHA2 */
+
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+
 const struct auth_hash auth_hash_gmac_aes_128 =
 {
   CRYPTO_AES_128_GMAC, "GMAC-AES-128",
@@ -499,6 +552,10 @@ const struct auth_hash auth_hash_gmac_aes_256 =
   aes_gmac_update, aes_gmac_final
 };
 
+#endif /* CONFIG_CRYPTO_SW_AES_GCM */
+
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
+
 const struct auth_hash auth_hash_chacha20_poly1305 =
 {
   CRYPTO_CHACHA20_POLY1305_MAC, "CHACHA20-POLY1305",
@@ -508,6 +565,10 @@ const struct auth_hash auth_hash_chacha20_poly1305 =
   chacha20_poly1305_reinit, chacha20_poly1305_update,
   chacha20_poly1305_final
 };
+
+#endif /* CONFIG_CRYPTO_SW_CHACHAPOLY */
+
+#ifdef CONFIG_CRYPTO_SW_AES_CMAC
 
 const struct auth_hash auth_hash_cmac_aes_128 =
 {
@@ -529,6 +590,10 @@ const struct auth_hash auth_hash_cmac_aes_256 =
   (void (*) (FAR uint8_t *, FAR void *)) aes_cmac_final
 };
 
+#endif /* CONFIG_CRYPTO_SW_AES_CMAC */
+
+#ifdef CONFIG_CRYPTO_SW_MD5
+
 const struct auth_hash auth_hash_md5 =
 {
   CRYPTO_MD5, "MD5",
@@ -537,6 +602,10 @@ const struct auth_hash auth_hash_md5 =
   md5update_int,
   (void (*) (FAR uint8_t *, FAR void *)) md5final
 };
+
+#endif /* CONFIG_CRYPTO_SW_MD5 */
+
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
 
 const struct auth_hash auth_hash_poly1305 =
 {
@@ -547,6 +616,10 @@ const struct auth_hash auth_hash_poly1305 =
   (void (*) (FAR uint8_t *, FAR void *)) poly1305_final
 };
 
+#endif /* CONFIG_CRYPTO_SW_CHACHAPOLY */
+
+#ifdef CONFIG_CRYPTO_SW_RIPEMD160
+
 const struct auth_hash auth_hash_ripemd_160 =
 {
   CRYPTO_RIPEMD160, "RIPEMD160",
@@ -556,6 +629,10 @@ const struct auth_hash auth_hash_ripemd_160 =
   (void (*) (FAR uint8_t *, FAR void *)) rmd160final
 };
 
+#endif /* CONFIG_CRYPTO_SW_RIPEMD160 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA1
+
 const struct auth_hash auth_hash_sha1 =
 {
   CRYPTO_SHA1, "SHA1",
@@ -564,6 +641,10 @@ const struct auth_hash auth_hash_sha1 =
   sha1update_int,
   (void (*) (FAR uint8_t *, FAR void *)) sha1final
 };
+
+#endif /* CONFIG_CRYPTO_SW_SHA1 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA2
 
 const struct auth_hash auth_hash_sha2_224 =
 {
@@ -601,6 +682,7 @@ const struct auth_hash auth_hash_sha2_512 =
   sha512final
 };
 
+#endif /* CONFIG_CRYPTO_SW_SHA2 */
 const struct auth_hash auth_hash_crc8 =
 {
   CRYPTO_CRC8, "CRC8",
@@ -623,6 +705,8 @@ const struct auth_hash auth_hash_crc32 =
 };
 
 /* Encryption wrapper routines. */
+
+#ifdef CONFIG_CRYPTO_SW_DES
 
 void des3_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
@@ -651,6 +735,10 @@ int des3_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
+#endif /* CONFIG_CRYPTO_SW_DES */
+
+#ifdef CONFIG_CRYPTO_SW_BLOWFISH
+
 void blf_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
   blf_ecb_encrypt((FAR blf_ctx *) key, blk, 8);
@@ -668,6 +756,7 @@ int blf_setkey(FAR void *sched, FAR uint8_t *key, int len)
   return 0;
 }
 
+#endif /* CONFIG_CRYPTO_SW_BLOWFISH */
 int null_setkey(FAR void *sched, FAR uint8_t *key, int len)
 {
   return 0;
@@ -680,6 +769,8 @@ void null_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 void null_decrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
 }
+
+#ifdef CONFIG_CRYPTO_SW_CAST
 
 void cast5_encrypt(FAR void *key, FAR uint8_t *blk, size_t len)
 {
@@ -697,6 +788,10 @@ int cast5_setkey(FAR void *sched, FAR uint8_t *key, int len)
 
   return 0;
 }
+
+#endif /* CONFIG_CRYPTO_SW_CAST */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 void aes_encrypt_xform(FAR void *key, FAR uint8_t *blk, size_t len)
 {
@@ -757,6 +852,10 @@ void aes_ctr_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
   ctx->ac_ksoff = AESCTR_BLOCKSIZE;
 }
 
+#endif /* CONFIG_CRYPTO_SW_AES */
+
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+
 void aes_gcm_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
   FAR struct aes_ctr_ctx *ctx;
@@ -786,6 +885,10 @@ void aes_gcm_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 /* Keep the unused tail of the keystream block, so that a request ending
  * mid-block is continued by the next request on the same session.
  */
+
+#endif /* CONFIG_CRYPTO_SW_AES_GCM */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 void aes_ctr_crypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
@@ -844,6 +947,10 @@ int aes_ctr_setkey(FAR void *sched, FAR uint8_t *key, int len)
  * is derived from the IV alone by aes_gcm_reinit().
  */
 
+#endif /* CONFIG_CRYPTO_SW_AES */
+
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+
 int aes_gcm_setkey(FAR void *sched, FAR uint8_t *key, int len)
 {
   FAR struct aes_ctr_ctx *ctx;
@@ -863,6 +970,10 @@ int aes_gcm_setkey(FAR void *sched, FAR uint8_t *key, int len)
  * incremented as a 128-bit big-endian integer. The counter is encrypted
  * before it is incremented so the first block keystream is E(IV).
  */
+
+#endif /* CONFIG_CRYPTO_SW_AES_GCM */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 void aes_ctr_ssh_crypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
@@ -911,6 +1022,10 @@ void aes_ctr_ssh_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
   ctx = (FAR struct aes_ctr_ctx *)key;
   bcopy(iv, ctx->ac_block, AESCTR_BLOCKSIZE);
 }
+
+#endif /* CONFIG_CRYPTO_SW_AES */
+
+#ifdef CONFIG_CRYPTO_SW_AES_XTS
 
 void aes_xts_reinit(FAR void *key, FAR uint8_t *iv, uint16_t ivlen)
 {
@@ -1004,6 +1119,10 @@ int aes_xts_setkey(FAR void *sched, FAR uint8_t *key, int len)
 
   return 0;
 }
+
+#endif /* CONFIG_CRYPTO_SW_AES_XTS */
+
+#ifdef CONFIG_CRYPTO_SW_AES
 
 void aes_ofb_encrypt(FAR void *key, FAR uint8_t *data, size_t len)
 {
@@ -1110,9 +1229,12 @@ void aes_cfb128_decrypt(FAR void *key, FAR uint8_t *data, size_t len)
 
 /* And now for auth. */
 
+#endif /* CONFIG_CRYPTO_SW_AES */
 void null_init(FAR void *ctx)
 {
 }
+
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
 
 void poly1305_setkey(FAR void *sched, FAR const uint8_t *key, uint16_t len)
 {
@@ -1134,11 +1256,19 @@ int poly1305_final(FAR uint8_t *digest, FAR void *ctx)
   return 0;
 }
 
+#endif /* CONFIG_CRYPTO_SW_CHACHAPOLY */
+
+#ifdef CONFIG_CRYPTO_SW_RIPEMD160
+
 int rmd160update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
 {
   rmd160update(ctx, buf, len);
   return 0;
 }
+
+#endif /* CONFIG_CRYPTO_SW_RIPEMD160 */
+
+#ifdef CONFIG_CRYPTO_SW_MD5
 
 int md5update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
 {
@@ -1146,11 +1276,19 @@ int md5update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
   return 0;
 }
 
+#endif /* CONFIG_CRYPTO_SW_MD5 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA1
+
 int sha1update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
 {
   sha1update(ctx, buf, len);
   return 0;
 }
+
+#endif /* CONFIG_CRYPTO_SW_SHA1 */
+
+#ifdef CONFIG_CRYPTO_SW_SHA2
 
 int sha224update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
 {
@@ -1175,6 +1313,7 @@ int sha512update_int(FAR void *ctx, FAR const uint8_t *buf, size_t len)
   sha512update(ctx, buf, len);
   return 0;
 }
+#endif /* CONFIG_CRYPTO_SW_SHA2 */
 
 void crc8init(FAR void *ctx)
 {
@@ -1400,3 +1539,4 @@ void crc32final(FAR uint8_t *digest, FAR void *ctx)
   result ^= crc->xorout;
   memcpy(digest, &result, sizeof(uint32_t));
 }
+

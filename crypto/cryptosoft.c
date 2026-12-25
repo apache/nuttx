@@ -51,6 +51,11 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#if defined(CONFIG_CRYPTO_SW_MD5) || defined(CONFIG_CRYPTO_SW_SHA1) || \
+    defined(CONFIG_CRYPTO_SW_SHA2) || defined(CONFIG_CRYPTO_SW_RIPEMD160)
+#  define SWCR_HAVE_HASH
+#endif
+
 #ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
 
 #define SWKEY_MAGIC_STRING  "SWKEYMGMT"
@@ -83,7 +88,8 @@ struct swkey_context_s
 
 #endif /* CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT */
 
-#ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
+#if defined(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO) && \
+    defined(CONFIG_CRYPTO_SW_RSA)
 
 /* RSA components as big-endian integers; comp[SWCR_RSA_X] doubles as the
  * working value of the operation.  The slot number is the index of the
@@ -111,7 +117,7 @@ struct swcr_rsa_s
   size_t len[SWCR_RSA_NSLOTS];
 };
 
-#endif /* CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO */
+#endif
 
 /****************************************************************************
  * Private Function Prototypes
@@ -139,6 +145,10 @@ int swcr_id = -1;
  * little-endian, crypto/rsa.c and crypto/ecc.c in big-endian.
  */
 
+#if (defined(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO) && \
+     (defined(CONFIG_CRYPTO_SW_RSA) || defined(CONFIG_CRYPTO_SW_ECC))) || \
+    (defined(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT) && \
+     defined(CONFIG_CRYPTO_SW_ECC))
 static void swcr_reverse(FAR uint8_t *buf, size_t len)
 {
   uint8_t tmp;
@@ -151,28 +161,7 @@ static void swcr_reverse(FAR uint8_t *buf, size_t len)
       buf[len - 1 - i] = tmp;
     }
 }
-
-#ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
-
-/* cryptodev passes ECC integers little-endian while ecc.c works on
- * big-endian bytes, so the same byte-reversing copy serves both directions.
- * A short operand is missing its high bytes, which are zero-filled.
- */
-
-static int swcr_ecc_copy(FAR void *dst, FAR const void *src, size_t len)
-{
-  if (src == NULL || len == 0 || len > secp256r1)
-    {
-      return -EINVAL;
-    }
-
-  memset(dst, 0, secp256r1);
-  memcpy(dst, src, len);
-  swcr_reverse(dst, secp256r1);
-  return OK;
-}
-
-#endif /* CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO */
+#endif
 
 #ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
 
@@ -625,6 +614,7 @@ static int swkey_export(FAR struct swkey_context_s *ctx,
   return ret;
 }
 
+#ifdef CONFIG_CRYPTO_SW_ECC
 /****************************************************************************
  * Name: swkey_gen_secp256r1_key
  *
@@ -694,6 +684,8 @@ static int swkey_gen_secp256r1_key(FAR struct swkey_context_s *ctx,
 
   return ret;
 }
+
+#endif
 
 /****************************************************************************
  * Name: swkey_gen_aes_key
@@ -859,8 +851,6 @@ static int swkey_unload(FAR struct swkey_context_s *ctx, uint32_t keyid)
 static int swkey_kprocess(FAR struct cryptkop *krp)
 {
   FAR struct swkey_context_s *ctx;
-  uint32_t priv_keyid;
-  uint32_t pub_keyid;
   uint32_t keylen;
   uint32_t keyid;
   int ret = OK;
@@ -943,18 +933,18 @@ static int swkey_kprocess(FAR struct cryptkop *krp)
 
         krp->krp_status = swkey_gen_aes_key(ctx, keyid, keylen);
         break;
+#ifdef CONFIG_CRYPTO_SW_ECC
       case CRK_GENERATE_SECP256R1_KEY:
-        priv_keyid = keyid;
         if (krp->krp_param[1].crp_nbits != sizeof(uint32_t) * 8)
           {
             ret = -EINVAL;
             goto out;
           }
 
-        pub_keyid = *(FAR uint32_t *)krp->krp_param[1].crp_p;
-        krp->krp_status = swkey_gen_secp256r1_key(ctx, priv_keyid,
-                                                       pub_keyid);
+        krp->krp_status = swkey_gen_secp256r1_key(ctx, keyid,
+                            *(FAR uint32_t *)krp->krp_param[1].crp_p);
         break;
+#endif
       case CRK_SAVE_KEY:
         krp->krp_status = swkey_save(ctx, keyid);
         break;
@@ -1082,7 +1072,9 @@ void swkey_init(void)
   kalgs[CRK_DELETE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_EXPORT_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_GENERATE_AES_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
+#ifdef CONFIG_CRYPTO_SW_ECC
   kalgs[CRK_GENERATE_SECP256R1_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
   kalgs[CRK_SAVE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_LOAD_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_UNLOAD_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
@@ -1716,15 +1708,17 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
   FAR struct swcr_data **swd;
   FAR const struct auth_hash *axf;
   FAR const struct enc_xform *txf;
-  FAR uint8_t *key;
+  FAR uint8_t *key = (FAR uint8_t *)cri->cri_key;
+  int keylen = cri->cri_klen / 8;
 #ifdef CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
   FAR struct swkey_context_s *ctx = swkey_get_context();
   uint8_t keybuf[128];
 #endif
+#ifdef SWCR_HAVE_HASH
   uint8_t hmackey[HMAC_MAX_BLOCK_LEN];
-  int keylen;
-  uint32_t i;
   int k;
+#endif
+  uint32_t i;
 
   if (sid == NULL || cri == NULL)
     {
@@ -1754,15 +1748,22 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
 
       switch (cri->cri_alg)
         {
+#ifdef CONFIG_CRYPTO_SW_DES
           case CRYPTO_3DES_CBC:
             txf = &enc_xform_3des;
             goto enccommon;
+#endif
+#ifdef CONFIG_CRYPTO_SW_BLOWFISH
           case CRYPTO_BLF_CBC:
             txf = &enc_xform_blf;
             goto enccommon;
+#endif
+#ifdef CONFIG_CRYPTO_SW_CAST
           case CRYPTO_CAST_CBC:
             txf = &enc_xform_cast5;
             goto enccommon;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES
           case CRYPTO_AES_CBC:
           case CRYPTO_AES_192_CBC:
           case CRYPTO_AES_256_CBC:
@@ -1774,20 +1775,7 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
           case CRYPTO_AES_CTR_SSH:
             txf = &enc_xform_aes_ctr_ssh;
             goto enccommon;
-          case CRYPTO_AES_XTS:
-            txf = &enc_xform_aes_xts;
-            goto enccommon;
-          case CRYPTO_AES_GCM_16:
-            txf = &enc_xform_aes_gcm;
-            goto enccommon;
-          case CRYPTO_AES_GMAC:
-            txf = &enc_xform_aes_gmac;
-            (*swd)->sw_exf = txf;
-            break;
-          case CRYPTO_AES_CMAC:
-            txf = &enc_xform_aes_cmac;
-            (*swd)->sw_exf = txf;
-            break;
+
           case CRYPTO_AES_OFB:
             txf = &enc_xform_aes_ofb;
             goto enccommon;
@@ -1797,6 +1785,43 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
           case CRYPTO_AES_CFB_128:
             txf = &enc_xform_aes_cfb_128;
             goto enccommon;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_XTS
+          case CRYPTO_AES_XTS:
+            txf = &enc_xform_aes_xts;
+            goto enccommon;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+          case CRYPTO_AES_GCM_16:
+            txf = &enc_xform_aes_gcm;
+            goto enccommon;
+          case CRYPTO_AES_GMAC:
+            txf = &enc_xform_aes_gmac;
+            (*swd)->sw_exf = txf;
+            break;
+          case CRYPTO_AES_128_GMAC:
+            axf = &auth_hash_gmac_aes_128;
+            goto auth4common;
+          case CRYPTO_AES_192_GMAC:
+            axf = &auth_hash_gmac_aes_192;
+            goto auth4common;
+          case CRYPTO_AES_256_GMAC:
+            axf = &auth_hash_gmac_aes_256;
+            goto auth4common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_CMAC
+          case CRYPTO_AES_CMAC:
+            txf = &enc_xform_aes_cmac;
+            (*swd)->sw_exf = txf;
+            break;
+          case CRYPTO_AES_128_CMAC:
+            axf = &auth_hash_cmac_aes_128;
+            goto auth4common;
+          case CRYPTO_AES_256_CMAC:
+            axf = &auth_hash_cmac_aes_256;
+            goto auth4common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
           case CRYPTO_CHACHA20:
             txf = &enc_xform_chacha20;
             goto enccommon;
@@ -1806,6 +1831,65 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
           case CRYPTO_CHACHA20_POLY1305:
             txf = &enc_xform_chacha20_poly1305;
             goto enccommon;
+          case CRYPTO_POLY1305:
+            axf = &auth_hash_poly1305;
+            goto auth4common;
+          case CRYPTO_CHACHA20_POLY1305_MAC:
+            axf = &auth_hash_chacha20_poly1305;
+            goto auth4common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_MD5
+          case CRYPTO_MD5_HMAC:
+            axf = &auth_hash_hmac_md5_96;
+            goto authcommon;
+          case CRYPTO_MD5:
+            axf = &auth_hash_md5;
+            goto auth3common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_SHA1
+          case CRYPTO_SHA1_HMAC:
+          case CRYPTO_PBKDF2_HMAC_SHA1:
+            axf = &auth_hash_hmac_sha1_96;
+            goto authcommon;
+          case CRYPTO_SHA1:
+            axf = &auth_hash_sha1;
+            goto auth3common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_RIPEMD160
+          case CRYPTO_RIPEMD160_HMAC:
+            axf = &auth_hash_hmac_ripemd_160_96;
+            goto authcommon;
+          case CRYPTO_RIPEMD160:
+            axf = &auth_hash_ripemd_160;
+            goto auth3common;
+#endif
+#ifdef CONFIG_CRYPTO_SW_SHA2
+          case CRYPTO_SHA2_224_HMAC:
+            axf = &auth_hash_hmac_sha2_224_114;
+            goto authcommon;
+          case CRYPTO_SHA2_256_HMAC:
+          case CRYPTO_PBKDF2_HMAC_SHA256:
+            axf = &auth_hash_hmac_sha2_256_128;
+            goto authcommon;
+          case CRYPTO_SHA2_384_HMAC:
+            axf = &auth_hash_hmac_sha2_384_192;
+            goto authcommon;
+          case CRYPTO_SHA2_512_HMAC:
+            axf = &auth_hash_hmac_sha2_512_256;
+            goto authcommon;
+          case CRYPTO_SHA2_224:
+            axf = &auth_hash_sha2_224;
+            goto auth3common;
+          case CRYPTO_SHA2_256:
+            axf = &auth_hash_sha2_256;
+            goto auth3common;
+          case CRYPTO_SHA2_384:
+            axf = &auth_hash_sha2_384;
+            goto auth3common;
+          case CRYPTO_SHA2_512:
+            axf = &auth_hash_sha2_512;
+            goto auth3common;
+#endif
           case CRYPTO_NULL:
             txf = &enc_xform_null;
             goto enccommon;
@@ -1858,28 +1942,7 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
             (*swd)->sw_exf = txf;
             break;
 
-          case CRYPTO_MD5_HMAC:
-            axf = &auth_hash_hmac_md5_96;
-            goto authcommon;
-          case CRYPTO_SHA1_HMAC:
-          case CRYPTO_PBKDF2_HMAC_SHA1:
-            axf = &auth_hash_hmac_sha1_96;
-            goto authcommon;
-          case CRYPTO_RIPEMD160_HMAC:
-            axf = &auth_hash_hmac_ripemd_160_96;
-            goto authcommon;
-          case CRYPTO_SHA2_224_HMAC:
-            axf = &auth_hash_hmac_sha2_224_114;
-            goto authcommon;
-          case CRYPTO_SHA2_256_HMAC:
-          case CRYPTO_PBKDF2_HMAC_SHA256:
-            axf = &auth_hash_hmac_sha2_256_128;
-            goto authcommon;
-          case CRYPTO_SHA2_384_HMAC:
-            axf = &auth_hash_hmac_sha2_384_192;
-            goto authcommon;
-          case CRYPTO_SHA2_512_HMAC:
-            axf = &auth_hash_hmac_sha2_512_256;
+#ifdef SWCR_HAVE_HASH
             authcommon:
             (*swd)->sw_ictx = kmm_malloc(axf->ctxsize);
             if ((*swd)->sw_ictx == NULL)
@@ -1960,27 +2023,6 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
             bcopy((*swd)->sw_ictx, &(*swd)->sw_ctx, axf->ctxsize);
             break;
 
-          case CRYPTO_MD5:
-            axf = &auth_hash_md5;
-            goto auth3common;
-          case CRYPTO_RIPEMD160:
-            axf = &auth_hash_ripemd_160;
-            goto auth3common;
-          case CRYPTO_SHA1:
-            axf = &auth_hash_sha1;
-            goto auth3common;
-          case CRYPTO_SHA2_224:
-            axf = &auth_hash_sha2_224;
-            goto auth3common;
-          case CRYPTO_SHA2_256:
-            axf = &auth_hash_sha2_256;
-            goto auth3common;
-          case CRYPTO_SHA2_384:
-            axf = &auth_hash_sha2_384;
-            goto auth3common;
-          case CRYPTO_SHA2_512:
-            axf = &auth_hash_sha2_512;
-
             auth3common:
             (*swd)->sw_ictx = kmm_zalloc(axf->ctxsize);
             if ((*swd)->sw_ictx == NULL)
@@ -1994,44 +2036,16 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
             bcopy((*swd)->sw_ictx, &(*swd)->sw_ctx, axf->ctxsize);
             break;
 
-          case CRYPTO_AES_128_GMAC:
-            axf = &auth_hash_gmac_aes_128;
-            goto auth4common;
-
-          case CRYPTO_AES_192_GMAC:
-            axf = &auth_hash_gmac_aes_192;
-            goto auth4common;
-
-          case CRYPTO_AES_256_GMAC:
-            axf = &auth_hash_gmac_aes_256;
-            goto auth4common;
-
-          case CRYPTO_AES_128_CMAC:
-            axf = &auth_hash_cmac_aes_128;
-            goto auth4common;
-
-          case CRYPTO_AES_256_CMAC:
-            axf = &auth_hash_cmac_aes_256;
-            goto auth4common;
-
-          case CRYPTO_POLY1305:
-            axf = &auth_hash_poly1305;
-            goto auth4common;
+#endif
 
           case CRYPTO_CRC8:
             axf = &auth_hash_crc8;
             goto auth4common;
-
           case CRYPTO_CRC16:
             axf = &auth_hash_crc16;
             goto auth4common;
-
           case CRYPTO_CRC32:
             axf = &auth_hash_crc32;
-            goto auth4common;
-
-          case CRYPTO_CHACHA20_POLY1305_MAC:
-            axf = &auth_hash_chacha20_poly1305;
 
             auth4common:
             (*swd)->sw_ictx = kmm_malloc(axf->ctxsize);
@@ -2695,6 +2709,8 @@ int swcr_pbkdf2(FAR struct cryptop *crp,
   return 0;
 }
 
+#ifdef CONFIG_CRYPTO_SW_RSA
+
 /* Load krp_param[slot] into rsa->comp[slot], big-endian.  The component
  * is required and must fit RSA_MAX_BYTES.  With CRD_F_KEYID the param
  * carries a key id and the component comes from the software key store,
@@ -3074,7 +3090,20 @@ static int swcr_mod_exp_crt(FAR struct cryptkop *krp)
 
   return OK;
 }
+#endif /* CONFIG_CRYPTO_SW_RSA */
 
+#ifdef CONFIG_CRYPTO_SW_RSA
+
+/* RSASSA-PKCS1-v1_5 verification, shared with the hardware drivers */
+
+int swcr_rsa_verify(FAR struct cryptkop *krp)
+{
+  return rsassa_pkcs15_verify(krp, swcr_rsa_run);
+}
+
+#endif /* CONFIG_CRYPTO_SW_RSA */
+
+#ifdef CONFIG_CRYPTO_SW_CURVE25519
 static int swcr_dh_make_public(FAR struct cryptkop *krp)
 {
   /* Curve25519 is used for testing. In fact,
@@ -3107,12 +3136,26 @@ static int swcr_dh_make_common(FAR struct cryptkop *krp)
 
   return curve25519(shared, secret, public);
 }
+#endif /* CONFIG_CRYPTO_SW_CURVE25519 */
 
-/* RSASSA-PKCS1-v1_5 verification, shared with the hardware drivers */
+#ifdef CONFIG_CRYPTO_SW_ECC
 
-int swcr_rsa_verify(FAR struct cryptkop *krp)
+/* cryptodev passes ECC integers little-endian while ecc.c works on
+ * big-endian bytes, so the same byte-reversing copy serves both directions.
+ * A short operand is missing its high bytes, which are zero-filled.
+ */
+
+static int swcr_ecc_copy(FAR void *dst, FAR const void *src, size_t len)
 {
-  return rsassa_pkcs15_verify(krp, swcr_rsa_run);
+  if (src == NULL || len == 0 || len > secp256r1)
+    {
+      return -EINVAL;
+    }
+
+  memset(dst, 0, secp256r1);
+  memcpy(dst, src, len);
+  swcr_reverse(dst, secp256r1);
+  return OK;
 }
 
 /* Copy an ECC integer in the encoding the request asks for: a flagged
@@ -3378,6 +3421,8 @@ static int swcr_ecdh256_compute_shared(FAR struct cryptkop *krp)
   return ret;
 }
 
+#endif /* CONFIG_CRYPTO_SW_ECC */
+
 int swcr_kprocess(struct cryptkop *krp)
 {
   /* Sanity check */
@@ -3391,6 +3436,7 @@ int swcr_kprocess(struct cryptkop *krp)
 
   switch (krp->krp_op)
     {
+#ifdef CONFIG_CRYPTO_SW_RSA
       case CRK_MOD_EXP:
         if ((krp->krp_status = swcr_mod_exp(krp)) != 0)
           {
@@ -3413,6 +3459,7 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
+#if defined(CONFIG_CRYPTO_SW_SHA2)
       case CRK_RSA_PSS_SIGN:
         krp->krp_status = rsassa_pss_sign(krp, swcr_rsa_run);
         if (krp->krp_status != 0)
@@ -3429,8 +3476,18 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
+#endif /* CONFIG_CRYPTO_SW_SHA2 */
+      case CRK_RSA_PKCS15_VERIFY:
+        if ((krp->krp_status = swcr_rsa_verify(krp)) != 0)
+          {
+            goto done;
+          }
+
+        break;
+#endif /* CONFIG_CRYPTO_SW_RSA */
+#ifdef CONFIG_CRYPTO_SW_CURVE25519
       case CRK_DH_MAKE_PUBLIC:
-        if ((krp->krp_status = swcr_dh_make_public(krp) != 0))
+        if ((krp->krp_status = swcr_dh_make_public(krp)) != 0)
           {
             goto done;
           }
@@ -3443,13 +3500,8 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
-      case CRK_RSA_PKCS15_VERIFY:
-        if ((krp->krp_status = swcr_rsa_verify(krp)) != 0)
-          {
-            goto done;
-          }
-
-        break;
+#endif
+#ifdef CONFIG_CRYPTO_SW_ECC
       case CRK_ECDSA_SECP256R1_SIGN:
         if ((krp->krp_status = swcr_ecc256_sign(krp)) != 0)
           {
@@ -3485,6 +3537,7 @@ int swcr_kprocess(struct cryptkop *krp)
           }
 
         break;
+#endif
       default:
 
         /* Unknown/unsupported algorithm */
@@ -3525,70 +3578,102 @@ void swcr_init(void)
     }
 
   memset(algs, 0, sizeof(algs));
+#ifdef CONFIG_CRYPTO_SW_DES
   algs[CRYPTO_3DES_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_BLOWFISH
   algs[CRYPTO_BLF_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_CAST
   algs[CRYPTO_CAST_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_MD5_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_SHA1_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_RIPEMD160_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_RIJNDAEL128_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES
+  algs[CRYPTO_AES_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_192_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_256_CBC] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_CTR] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_CTR_SSH] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_XTS] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_GCM_16] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_NULL] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_SHA2_224_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_SHA2_256_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_SHA2_384_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_SHA2_512_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_128_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_192_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_256_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_OFB] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_CFB_8] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_AES_CFB_128] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_XTS
+  algs[CRYPTO_AES_XTS] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_GCM
+  algs[CRYPTO_AES_GCM_16] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_128_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_192_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_256_GMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_AES_CMAC
+  algs[CRYPTO_AES_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_128_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_AES_256_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_CHACHAPOLY
   algs[CRYPTO_CHACHA20] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CHACHA20_DJB] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CHACHA20_POLY1305] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CHACHA20_POLY1305_MAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_MD5] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_POLY1305] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_RIPEMD160] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_MD5
+  algs[CRYPTO_MD5] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_MD5_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_SHA1
   algs[CRYPTO_SHA1] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_SHA1_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_PBKDF2_HMAC_SHA1] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_SHA2
   algs[CRYPTO_SHA2_224] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_SHA2_256] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_SHA2_384] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_SHA2_512] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_SHA2_224_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_SHA2_256_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_SHA2_384_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_SHA2_512_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_PBKDF2_HMAC_SHA256] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_RIPEMD160
+  algs[CRYPTO_RIPEMD160] = CRYPTO_ALG_FLAG_SUPPORTED;
+  algs[CRYPTO_RIPEMD160_HMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+  algs[CRYPTO_NULL] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CRC8] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CRC16] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_CRC32] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_128_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_AES_256_CMAC] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_PBKDF2_HMAC_SHA1] = CRYPTO_ALG_FLAG_SUPPORTED;
-  algs[CRYPTO_PBKDF2_HMAC_SHA256] = CRYPTO_ALG_FLAG_SUPPORTED;
   algs[CRYPTO_ESN] = CRYPTO_ALG_FLAG_SUPPORTED;
 
   crypto_register2(swcr_id, algs, swcr_newsession,
                    swcr_freesession, swcr_process, swcr_clone);
 
   memset(kalgs, 0, sizeof(kalgs));
+#ifdef CONFIG_CRYPTO_SW_RSA
   kalgs[CRK_MOD_EXP] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_MOD_EXP_CRT] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_RSA_PKCS15_SIGN] = CRYPTO_ALG_FLAG_SUPPORTED;
+  kalgs[CRK_RSA_PKCS15_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
+#if defined(CONFIG_CRYPTO_SW_SHA2)
   kalgs[CRK_RSA_PSS_SIGN] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_RSA_PSS_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#endif
+#ifdef CONFIG_CRYPTO_SW_CURVE25519
   kalgs[CRK_DH_MAKE_PUBLIC] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_DH_COMPUTE_KEY] = CRYPTO_ALG_FLAG_SUPPORTED;
-  kalgs[CRK_RSA_PKCS15_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
+#ifdef CONFIG_CRYPTO_SW_ECC
   kalgs[CRK_ECDSA_SECP256R1_SIGN] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_ECDSA_SECP256R1_VERIFY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_ECDSA_SECP256R1_GENKEY] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_ECDH_GEN_PUBLIC] = CRYPTO_ALG_FLAG_SUPPORTED;
   kalgs[CRK_ECDH_COMPUTE_SHARED] = CRYPTO_ALG_FLAG_SUPPORTED;
+#endif
   crypto_kregister(swcr_id, kalgs, swcr_kprocess);
 }
 
