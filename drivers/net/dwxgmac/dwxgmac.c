@@ -73,7 +73,7 @@
 #  error CONFIG_IOB_NBUFFERS is too small for the DMA rings
 #endif
 
-#if CONFIG_IOB_BUFSIZE < CONFIG_NET_LL_GUARDSIZE + DWMAC_RX_BUFSZ
+#if CONFIG_IOB_BUFSIZE < ETH_HDRLEN + DWMAC_RX_BUFSZ
 #  error CONFIG_IOB_BUFSIZE must hold the L2 guard and one RX DMA buffer
 #endif
 

@@ -158,15 +158,14 @@ static int vlan_transmit(FAR struct netdev_lowerhalf_s *dev,
   int                            ret;
 
   /* Check space for the VLAN tag, normally we want user to set bigger
-   * CONFIG_NET_LL_GUARDSIZE to allow inserting VLAN tag in the headroom.
+   * the device guard size to allow inserting the VLAN tag in the headroom.
    */
 
   if (reserved < 4)
     {
-      /* TODO: Support backup path for too small CONFIG_NET_LL_GUARDSIZE */
+      /* TODO: Support backup path for too small a guard size */
 
-      nerr("ERROR: No headroom for VLAN tag, please enlarge "
-           "CONFIG_NET_LL_GUARDSIZE\n");
+      nerr("ERROR: No headroom for VLAN tag\n");
       return -ENOMEM;
     }
 
@@ -403,6 +402,8 @@ int vlan_register(FAR struct netdev_lowerhalf_s *real, uint16_t vid,
   /* Copy MTU from the real device */
 
   vlan->dev.netdev.d_pktsize = real->netdev.d_pktsize;
+  vlan->dev.netdev.d_llguardsize = (ETH_8021Q_HDRLEN - ETH_HDRLEN) +
+                                   real->netdev.d_llguardsize;
 
   /* Set the VLAN device name, use a buffer to make compiler happy */
 

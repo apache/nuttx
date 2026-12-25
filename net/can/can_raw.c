@@ -354,9 +354,10 @@ static bool can_raw_match(FAR struct can_conn_s *conn,
   canid_t can_id;
 
   /* Use IOB_DATA instead of NETLLBUF because CAN frames have no L2
-   * header — the frame starts at io_offset, not io_offset - d_llhdrlen.
+   * header — the frame starts at io_offset, not io_offset -
+   * NET_LL_HDRLEN(dev).
    * This also allows cross-link-layer forwarding (e.g. ETH to CAN)
-   * to work without modifying d_llhdrlen on the source device.
+   * to work without modifying NET_LL_HDRLEN(dev) on the source device.
    */
 
   memcpy(&can_id, IOB_DATA(dev->d_iob), sizeof(canid_t));
@@ -1488,7 +1489,6 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
       goto errout_with_lock;
     }
 
-  iob_reserve(wb_iob, CONFIG_NET_LL_GUARDSIZE);
   iob_update_pktlen(wb_iob, 0, false);
 
   wb_iob->io_conn = &conn->sconn;

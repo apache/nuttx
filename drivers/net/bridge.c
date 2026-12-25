@@ -370,7 +370,7 @@ static FAR netpkt_t *bridge_clone(FAR struct bridge_s *br,
       return NULL;
     }
 
-  iob_reserve(clone, CONFIG_NET_LL_GUARDSIZE);
+  iob_reserve(clone, NET_LL_GUARDSIZE(&dev->netdev));
   if (iob_clone_partial(pkt, pkt->io_pktlen, 0, clone, 0, false,
                         false) < 0)
     {
@@ -994,7 +994,7 @@ static int bridge_addif(FAR const struct ifreq *req)
 
   if ((netdev->d_lltype != NET_LL_ETHERNET &&
        netdev->d_lltype != NET_LL_IEEE80211) ||
-      netdev->d_llhdrlen != ETH_HDRLEN || dev->ops == &g_bridge_ops)
+      NET_LL_HDRLEN(netdev) != ETH_HDRLEN || dev->ops == &g_bridge_ops)
     {
       return -EINVAL;
     }

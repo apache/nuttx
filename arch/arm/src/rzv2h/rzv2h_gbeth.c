@@ -90,16 +90,12 @@
                                GBETH_CACHELINE - 1) & ~(GBETH_CACHELINE - 1))
 #define GBETH_TXWAIT_US      2000 /* > one full frame on the wire at 10M */
 
-/* With RX zero copy the DMA writes the frame into the IOB at the position
- * of its Ethernet header (CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN), and may
- * fill a whole RX buffer from there.
+/* With RX zero copy the DMA writes the frame at the start of the IOB, and
+ * may fill a whole RX buffer.
  */
 
 #ifdef CONFIG_RZV2H_GBETH_RX_ZEROCOPY
-#  if CONFIG_NET_LL_GUARDSIZE < 14
-#    error RZV2H_GBETH_RX_ZEROCOPY needs NET_LL_GUARDSIZE >= 14
-#  endif
-#  if CONFIG_IOB_BUFSIZE - (CONFIG_NET_LL_GUARDSIZE - 14) < GBETH_BUFSIZE
+#  if CONFIG_IOB_BUFSIZE < GBETH_BUFSIZE
 #    error RZV2H_GBETH_RX_ZEROCOPY: IOB_BUFSIZE cannot hold an RX buffer
 #  endif
 #endif
@@ -488,7 +484,7 @@ static uint32_t gbeth_dmaaddr(const void *buf)
 static uint8_t *gbeth_rxframe(struct gbeth_priv_s *priv, unsigned int index)
 {
 #ifdef CONFIG_RZV2H_GBETH_RX_ZEROCOPY
-  return &priv->rxiob[index]->io_data[CONFIG_NET_LL_GUARDSIZE - ETH_HDRLEN];
+  return priv->rxiob[index]->io_data;
 #else
   return priv->rxbuf[index];
 #endif
@@ -953,7 +949,7 @@ static int gbeth_rxiob(struct gbeth_priv_s *priv, unsigned int index)
    */
 
   iob->io_flink  = NULL;
-  iob->io_offset = CONFIG_NET_LL_GUARDSIZE;
+  iob->io_offset = NET_LL_GUARDSIZE(dev);
   iob->io_len    = dev->d_len - NET_LL_HDRLEN(dev);
   iob->io_pktlen = iob->io_len;
   dev->d_iob     = iob;

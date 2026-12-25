@@ -251,7 +251,7 @@ uint32_t tcp_get_recvwindow(FAR struct net_driver_s *dev,
    */
 
   mss = tcp_rx_mss(dev);
-  frameiobs = (CONFIG_NET_LL_GUARDSIZE + dev->d_pktsize +
+  frameiobs = (NET_LL_GUARDSIZE(dev) + dev->d_pktsize +
                CONFIG_IOB_BUFSIZE - 1) / CONFIG_IOB_BUFSIZE;
   niob_avail = iob_navail(true) - tcp_promised_iobs(conn, mss, frameiobs);
 

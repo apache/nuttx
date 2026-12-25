@@ -67,7 +67,7 @@ void devif_forward(FAR struct forward_s *fwd)
    * or insufficient headroom, see netdev_iob_clone_alloc).
    */
 
-  DEBUGASSERT(fwd->f_iob->io_offset >= CONFIG_NET_LL_GUARDSIZE);
+  DEBUGASSERT(fwd->f_iob->io_offset >= NET_LL_GUARDSIZE(dev));
   netdev_iob_replace(dev, fwd->f_iob);
   dev->d_sndlen = 0;
   fwd->f_iob = NULL;
