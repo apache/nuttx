@@ -384,10 +384,6 @@ void nxtask_uninit(FAR struct tcb_s *tcb)
 
   nxtask_drop_child(tcb);
 
-  /* Leave the group to close the files and release the other resources */
-
-  group_leave(tcb);
-
   /* Release all resources associated with the TCB... Including the TCB
    * itself.
    */
