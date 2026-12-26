@@ -230,7 +230,8 @@ static inline int userfs_read_dispatch(FAR struct userfs_info_s *info,
   /* Send the response */
 
   resp->resp  = USERFS_RESP_READ;
-  resplen     = SIZEOF_USERFS_READ_RESPONSE_S(resp->nread);
+  resplen     = SIZEOF_USERFS_READ_RESPONSE_S(
+                  resp->nread > 0 ? resp->nread : 0);
   nsent       = sendto(info->sockfd, resp, resplen, 0,
                        (FAR struct sockaddr *)&info->client,
                        sizeof(info->client));
