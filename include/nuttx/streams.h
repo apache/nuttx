@@ -307,12 +307,24 @@ struct lib_syslograwstream_s
 /* LZF compressed stream pipeline */
 
 #ifdef CONFIG_LIBC_LZF
+struct lib_lzfsistream_s
+{
+  struct lib_sistream_s      common;
+  FAR struct lib_sistream_s *backend;
+  off_t                      base;
+  off_t                      offset;
+  off_t                      blkoff;
+  off_t                      blkcoff;
+  char                       out[LZF_STREAM_BLOCKSIZE];
+  char                       in[LZF_MAX_HDR_SIZE + LZF_STREAM_BLOCKSIZE];
+};
+
 struct lib_lzfoutstream_s
 {
   struct lib_outstream_s      common;
   FAR struct lib_outstream_s *backend;
   lzf_state_t                 state;
-  off_t                       offset;
+  off_t                      offset;
   char                        in[LZF_STREAM_BLOCKSIZE];
   char                        out[LZF_MAX_HDR_SIZE + LZF_STREAM_BLOCKSIZE];
 };
@@ -325,6 +337,15 @@ struct lib_blkoutstream_s
   FAR struct inode      *inode;
   struct geometry        geo;
   FAR unsigned char     *cache;
+};
+
+struct lib_blksistream_s
+{
+  struct lib_sistream_s  common;
+  FAR struct inode      *inode;
+  struct geometry        geo;
+  FAR unsigned char     *cache;
+  off_t                  sector;
 };
 #endif
 
@@ -692,6 +713,27 @@ void lib_lzfoutstream(FAR struct lib_lzfoutstream_s *stream,
 #endif
 
 /****************************************************************************
+ * Name: lib_lzfsistream
+ *
+ * Description:
+ *  LZF decompressed pipeline stream
+ *
+ * Input Parameters:
+ *   stream  - User allocated, uninitialized instance of struct
+ *                lib_lzfsistream_s to be initialized.
+ *   backend - Stream backend port.
+ *
+ * Returned Value:
+ *   None (User allocated instance initialized).
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_LIBC_LZF
+void lib_lzfsistream(FAR struct lib_lzfsistream_s *sistream,
+                     FAR struct lib_sistream_s *backend);
+#endif
+
+/****************************************************************************
  * Name: lib_blkoutstream_open
  *
  * Description:
@@ -729,6 +771,41 @@ int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
 
 #ifdef CONFIG_FS_BLOCK_DRIVER
 void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
+
+/****************************************************************************
+ * Name: lib_blksistream_open
+ *
+ * Description:
+ *  Open block driver stream backend, seekable read side
+ *
+ * Input Parameters:
+ *   stream  - User allocated, uninitialized instance of struct
+ *                lib_blksistream_s to be initialized.
+ *   name    - The full path to the block driver to be opened.
+ *
+ * Returned Value:
+ *   Zero (OK) on success, a negated errno on failure.
+ *
+ ****************************************************************************/
+
+int lib_blksistream_open(FAR struct lib_blksistream_s *stream,
+                         FAR const char *name);
+
+/****************************************************************************
+ * Name: lib_blksistream_close
+ *
+ * Description:
+ *  Close block driver seekable read stream
+ *
+ * Input Parameters:
+ *   stream  - The stream to close.
+ *
+ * Returned Value:
+ *   None (User allocated instance is deinitialized).
+ *
+ ****************************************************************************/
+
+void lib_blksistream_close(FAR struct lib_blksistream_s *stream);
 #endif
 
 /****************************************************************************
