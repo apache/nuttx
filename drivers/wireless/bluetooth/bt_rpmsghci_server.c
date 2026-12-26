@@ -477,7 +477,15 @@ int rpmsghci_bt_receive(FAR struct bt_driver_s *btdev, uint8_t type,
       return -ENOMEM;
     }
 
-  DEBUGASSERT(sizeof(struct rpmsghci_data_s) - 1 + len <= space);
+  if (space < sizeof(struct rpmsghci_data_s) - 1 ||
+      len > space - (sizeof(struct rpmsghci_data_s) - 1))
+    {
+      wlerr("ERROR: packet size %zu exceeds rpmsg buffer %lu\n",
+            len, (unsigned long)space);
+      rpmsg_release_tx_buffer(&priv->ept, msg);
+      return -EMSGSIZE;
+    }
+
   memcpy(msg->data, data, len);
   msg->type = type;
   return rpmsghci_send(priv, RPMSGHCI_RECV, &msg->header,
