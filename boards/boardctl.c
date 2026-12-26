@@ -78,6 +78,61 @@ weak_function int board_composite_uninitialize(int port)
 }
 #endif
 
+#ifdef CONFIG_BOARDCTL_BOOT_ENTRY
+/****************************************************************************
+ * Name: board_boot_entry
+ *
+ * Description:
+ *   Board-level hand-off for an already loaded image.  The weak default
+ *   delegates to up_boot_entry() so boards that follow the architecture's
+ *   boot protocol need no override; boards with custom firmware hand-off
+ *   requirements may provide a strong definition.
+ *
+ * Input Parameters:
+ *   entry - Entry point of the loaded image.
+ *   arg   - Boot argument passed to the image, e.g. a device tree.
+ *
+ * Returned Value:
+ *   On success this function does not return.  If it returns, the hand-off
+ *   did not take place and a negated errno is reported.
+ *
+ ****************************************************************************/
+
+int weak_function board_boot_entry(uintptr_t entry, uintptr_t arg)
+{
+  up_boot_entry(entry, arg);
+
+  /* up_boot_entry() does not return on success; if a port ever falls
+   * through, report -ENOSYS so the caller can fail the hand-off.
+   */
+
+  return -ENOSYS;
+}
+#endif
+
+/****************************************************************************
+ * Name: board_boardid
+ *
+ * Description:
+ *   Board-level board id.  The weak default reports -ENOSYS so a board
+ *   that keeps no such record needs no override; boards that do provide a
+ *   strong definition.
+ *
+ * Input Parameters:
+ *   boardid - The location to receive the board id.
+ *
+ * Returned Value:
+ *   Zero (OK) is returned on success.  Otherwise a negated errno value is
+ *   returned indicating the nature of the failure.
+ *
+ ****************************************************************************/
+
+int weak_function board_boardid(FAR uint32_t *boardid)
+{
+  UNUSED(boardid);
+  return -ENOSYS;
+}
+
 /****************************************************************************
  * Name: boardctl_usbdevctrl
  *
@@ -547,7 +602,8 @@ int boardctl(unsigned int cmd, uintptr_t arg)
        * ARG:           Pointer to a read-only instance of struct
        *                boardioc_boot_info_s.
        * DEPENDENCIES:  With CONFIG_BOARDCTL_BOOT_ENTRY, architecture
-       *                specific logic must provide up_boot_entry().  With
+       *                logic must provide up_boot_entry(); board logic may
+       *                override the weak board_boot_entry().  With
        *                CONFIG_BOARDCTL_BOOT_IMAGE, board logic must provide
        *                board_boot_image().
        */
@@ -564,7 +620,7 @@ int boardctl(unsigned int cmd, uintptr_t arg)
 #ifdef CONFIG_BOARDCTL_BOOT_ENTRY
           else if (info->entry != 0)
             {
-              up_boot_entry(info->entry, info->arg);
+              ret = board_boot_entry(info->entry, info->arg);
             }
 #endif
 #ifdef CONFIG_BOARDCTL_BOOT_IMAGE
@@ -924,6 +980,29 @@ int boardctl(unsigned int cmd, uintptr_t arg)
         }
         break;
 #endif
+
+      /* CMD:           BOARDIOC_BOARDID
+       * DESCRIPTION:   Report the board id the board layer knows.
+       * ARG:           A pointer to a uint32_t to receive the board id.
+       * CONFIGURATION: CONFIG_BOARDCTL
+       * DEPENDENCIES:  Board logic may provide the board_boardid()
+       *                interface; without it the call fails with -ENOSYS.
+       */
+
+      case BOARDIOC_BOARDID:
+        {
+          FAR uint32_t *boardid = (FAR uint32_t *)arg;
+
+          if (boardid == NULL)
+            {
+              ret = -EINVAL;
+            }
+          else
+            {
+              ret = board_boardid(boardid);
+            }
+        }
+        break;
 
       default:
         {
