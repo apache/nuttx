@@ -590,6 +590,35 @@ static uint32_t blank_arr[SPI_BLANK_ARRAY_SIZE];
  * Private Functions
  ****************************************************************************/
 
+/****************************************************************************
+ * Name: esp_spi_swap16
+ *
+ * Description:
+ *   Byte-swap 16-bit words for MSB-first SPI transfer on little-endian CPU.
+ *
+ * Input Parameters:
+ *   dst    - Destination byte buffer (may alias src)
+ *   src    - Source byte buffer
+ *   nbytes - Number of bytes to swap
+ *
+ * Returned Value:
+ *   None.
+ *
+ ****************************************************************************/
+
+static void esp_spi_swap16(uint8_t *dst, const uint8_t *src, size_t nbytes)
+{
+  size_t i;
+
+  for (i = 0; i + 1 < nbytes; i += 2)
+    {
+      uint8_t lo = src[i];
+
+      dst[i] = src[i + 1];
+      dst[i + 1] = lo;
+    }
+}
+
 #if SPI_LL_SUPPORT_CLK_SRC_PRE_DIV
 static uint32_t spi_find_clock_src_pre_div(uint32_t src_freq,
                                            uint32_t target_freq)
@@ -1020,6 +1049,8 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
 #endif
   bool tx_realoc = false;
   bool rx_realoc = false;
+  bool has_tx = (txbuffer != NULL);
+  bool swap = (priv->nbits == 16);
 
   if (txbuffer == NULL)
     {
@@ -1046,7 +1077,7 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
   spiinfo("tx_dma_channel_id: %d, rx_dma_channel_id: %d\n",
           tx_dma_channel_id, rx_dma_channel_id);
 
-  if ((!esp_ptr_dma_capable(txbuffer) || tx_unaligned))
+  if (!esp_ptr_dma_capable(txbuffer) || tx_unaligned || (has_tx && swap))
     {
       /* If txbuf in the desc not DMA-capable, or not bytes aligned to
        * alignment, malloc a new one.
@@ -1059,7 +1090,15 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       tx_byte_len = (total + alignment - 1) & (~(alignment - 1));
       uint32_t *temp = kmm_memalign(alignment, tx_byte_len);
 
-      memcpy(temp, txbuffer, tx_byte_len);
+      if (has_tx && swap)
+        {
+          esp_spi_swap16((uint8_t *)temp, txbuffer, total);
+        }
+      else
+        {
+          memcpy(temp, txbuffer, tx_byte_len);
+        }
+
       txbuffer_temp = (uint8_t *)temp;
       tp = txbuffer_temp;
       tx_realoc = true;
@@ -1195,6 +1234,11 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       kmm_free(rxbuffer_temp);
     }
 
+  if (rxbuffer != NULL && swap)
+    {
+      esp_spi_swap16(rxbuffer, rxbuffer, total);
+    }
+
   spi_ll_clear_int_stat(priv->ctx->hw);
 }
 #endif
@@ -1217,12 +1261,17 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
 
 static uint32_t esp_spi_poll_send(struct esp_spi_priv_s *priv, uint32_t wd)
 {
-  uint32_t val;
+  uint32_t val = 0;
   spi_hal_dev_config_t *hal_dev = priv->dev_cfg;
   spi_hal_trans_config_t trans =
     {
       0
     };
+
+  if (priv->nbits == 16)
+    {
+      wd = ((wd & 0xff) << 8) | ((wd >> 8) & 0xff);
+    }
 
   trans.tx_bitlen = priv->nbits;
   trans.rx_bitlen = priv->nbits;
@@ -1244,6 +1293,11 @@ static uint32_t esp_spi_poll_send(struct esp_spi_priv_s *priv, uint32_t wd)
 
   while (!spi_hal_usr_is_done(priv->ctx));
   spi_hal_fetch_result(priv->ctx);
+
+  if (priv->nbits == 16)
+    {
+      val = ((val & 0xff) << 8) | ((val >> 8) & 0xff);
+    }
 
   spiinfo("send=0x%" PRIx32 " and recv=0x%" PRIx32 "\n", wd, val);
 
@@ -1312,6 +1366,8 @@ static void esp_spi_poll_exchange(struct esp_spi_priv_s *priv,
   uintptr_t bytes_remaining = total_bytes;
   uint8_t *tp = (uint8_t *)txbuffer;
   uint8_t *rp = (uint8_t *)rxbuffer;
+  bool swap = (priv->nbits == 16);
+  uint32_t swapbuf[SPI_MAX_BUF_SIZE / sizeof(uint32_t)];
   spi_hal_trans_config_t trans =
     {
       0
@@ -1344,6 +1400,13 @@ static void esp_spi_poll_exchange(struct esp_spi_priv_s *priv,
           spiinfo("send %" PRIu32 " bytes value=0x%" PRIx32 "\n",
                   transfer_size, blank_arr[0]);
         }
+      else if (swap)
+        {
+          esp_spi_swap16((uint8_t *)swapbuf, tp, transfer_size);
+          trans.send_buffer = (uint8_t *)swapbuf;
+          spiinfo("send %" PRIu32 " bytes addr=0x%p\n",
+                  transfer_size, tp);
+        }
       else
         {
           trans.send_buffer = (uint8_t *)tp;
@@ -1364,6 +1427,11 @@ static void esp_spi_poll_exchange(struct esp_spi_priv_s *priv,
       if (rp != NULL)
         {
           spi_hal_fetch_result(priv->ctx);
+          if (swap)
+            {
+              esp_spi_swap16(rp, rp, transfer_size);
+            }
+
           spiinfo("recv %" PRIu32 " bytes addr=0x%p\n",
                   transfer_size, rp);
           rp += transfer_size;
