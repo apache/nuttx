@@ -54,15 +54,18 @@
  * Name: timer_allocate
  *
  * Description:
- *   Allocate one POSIX timer and place it into the allocated timer list.
+ *   Allocate one POSIX timer.  It is not in the list of the allocated
+ *   timers yet.
  *
  ****************************************************************************/
 
 static FAR struct posix_timer_s *timer_allocate(void)
 {
   FAR struct posix_timer_s *ret;
-  irqstate_t flags;
   uint8_t pt_flags;
+#if CONFIG_PREALLOC_TIMERS > 0
+  irqstate_t flags;
+#endif
 
   /* Try to get a preallocated timer from the free list */
 
@@ -88,20 +91,12 @@ static FAR struct posix_timer_s *timer_allocate(void)
       pt_flags = 0u;
     }
 
-  /* If we have a timer, then put it into the allocated timer list */
-
   if (ret)
     {
       /* Initialize the timer structure */
 
       memset(ret, 0, sizeof(struct posix_timer_s));
       ret->pt_flags = pt_flags;
-
-      /* And add it to the end of the list of allocated timers */
-
-      flags = spin_lock_irqsave(&g_locktimers);
-      sq_addlast((FAR sq_entry_t *)ret, (FAR sq_queue_t *)&g_alloctimers);
-      spin_unlock_irqrestore(&g_locktimers, flags);
     }
 
   return ret;
@@ -196,6 +191,16 @@ int timer_create(clockid_t clockid, FAR struct sigevent *evp,
 {
   FAR struct posix_timer_s *ret = NULL;
   FAR struct tcb_s *tcb = this_task();
+  struct sigevent event;
+  irqstate_t flags;
+
+  /* evp can be user memory: read it one time, before there is a timer */
+
+  if (evp != NULL)
+    {
+      event = *evp;
+      evp   = &event;
+    }
 
   /* Sanity checks. */
 
@@ -272,7 +277,14 @@ int timer_create(clockid_t clockid, FAR struct sigevent *evp,
 #endif
             }
 
-          /* Return the timer */
+          /* The timer is complete: add it to the end of the list of the
+           * allocated timers.  From here on another thread can delete it.
+           */
+
+          flags = spin_lock_irqsave(&g_locktimers);
+          sq_addlast((FAR sq_entry_t *)ret,
+                     (FAR sq_queue_t *)&g_alloctimers);
+          spin_unlock_irqrestore(&g_locktimers, flags);
 
           *timerid = (timer_t)ret;
         }
