@@ -142,7 +142,7 @@ retry:
    */
 
   leave_critical_section(flags);
-  pidhash = kmm_zalloc(g_npidhash * 2 * sizeof(*pidhash));
+  pidhash = kmm_zalloc((size_t)g_npidhash * 2u * sizeof(*pidhash));
   if (pidhash == NULL)
     {
       return -ENOMEM;
@@ -523,7 +523,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
   FAR char *str;
   size_t strtablen;
   size_t argvlen;
-  int nbytes;
+  size_t nbytes;
   int argc;
   int i;
   int ret = OK;
@@ -537,7 +537,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
 
   /* Get the size of the task name (including the NUL terminator) */
 
-  strtablen = (strlen(name) + 1);
+  strtablen = (strlen(name) + 1u);
 
   /* Count the number of arguments and get the accumulated size of the
    * argument strings (including the null terminators).  The argument count
@@ -556,7 +556,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
            * CONFIG_TASK_MAX_ARGS of them.
            */
 
-          strtablen += (strlen(argv[argc]) + 1);
+          strtablen += (strlen(argv[argc]) + 1u);
           if (strtablen >= tcb->adj_stack_size ||
               ++argc > CONFIG_TASK_MAX_ARGS)
             {
@@ -573,7 +573,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
        * task name plus a NULL argv[] entry to terminate the list.
        */
 
-      argvlen   = (argc + 2) * sizeof(FAR char *);
+      argvlen   = (size_t)(argc + 2) * sizeof(FAR char *);
       stackargv = (FAR char **)up_stack_frame(tcb, argvlen + strtablen);
 
       /* It fails when the argv[] array and the strings do not fit */
@@ -595,7 +595,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
            */
 
           stackargv[0] = str;
-          nbytes       = strlen(name) + 1;
+          nbytes       = strlen(name) + 1u;
           strlcpy(str, name, strtablen);
           str         += nbytes;
           strtablen   -= nbytes;
@@ -611,7 +611,7 @@ int nxtask_setup_stackargs(FAR struct tcb_s *tcb,
                */
 
               stackargv[i + 1] = str;
-              nbytes           = strlen(argv[i]) + 1;
+              nbytes           = strlen(argv[i]) + 1u;
               strlcpy(str, argv[i], strtablen);
               str             += nbytes;
               strtablen       -= nbytes;
@@ -728,7 +728,7 @@ void nxtask_setup_name(FAR struct tcb_s *tcb, FAR const char *name)
 
   if (!name)
     {
-      name = (FAR char *)g_noname;
+      name = g_noname;
     }
 
   /* Copy the name into the TCB */

@@ -394,8 +394,9 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
   else
 #endif
     {
-      stack_size = (uintptr_t)ptcb->stack_base_ptr -
-                   (uintptr_t)ptcb->stack_alloc_ptr + ptcb->adj_stack_size;
+      stack_size = (uintptr_t)(FAR char *)ptcb->stack_base_ptr -
+                   (uintptr_t)(FAR char *)ptcb->stack_alloc_ptr +
+                   ptcb->adj_stack_size;
 
       ret = up_create_stack(child, stack_size, ttype);
     }
