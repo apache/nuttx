@@ -228,6 +228,14 @@ int                nxsig_notification_source(pid_t pid,
                                              FAR struct sigwork_s *work,
                                              FAR const void *source);
 
+/* sched/timer/timer_getoverrun.c: si_overrun of a timer signal */
+
+#ifndef CONFIG_DISABLE_POSIX_TIMERS
+int                timer_signal_overrun(FAR const void *source, int signo);
+#else
+#  define timer_signal_overrun(source, signo) 0
+#endif
+
 /* sig_cleanup.c */
 
 void               nxsig_discard_threadsignals(FAR struct tcb_s *stcb);

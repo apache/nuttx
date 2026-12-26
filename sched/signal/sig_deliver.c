@@ -97,6 +97,17 @@ void nxsig_deliver(FAR struct tcb_s *stcb)
           break;
         }
 
+      /* A timer signal is delivered now: si_overrun is the overrun count
+       * of the timer at this time (timer_getoverrun()).  The timer counts
+       * the next expirations for its next signal.
+       */
+
+      if (sigq->source != NULL)
+        {
+          sigq->info.si_overrun =
+            timer_signal_overrun(sigq->source, sigq->info.si_signo);
+        }
+
       /* Indicate that a signal is being delivered */
 
       stcb->flags |= TCB_FLAG_SIGNAL_ACTION;

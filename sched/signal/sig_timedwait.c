@@ -154,6 +154,14 @@ int nxsig_timedwait(FAR const sigset_t *set, FAR struct siginfo *info,
           continue;
         }
 
+      /* A timer signal is accepted now: the overrun count of the timer */
+
+      if (sigpend->source != NULL)
+        {
+          sigpend->info.si_overrun =
+            timer_signal_overrun(sigpend->source, sigpend->info.si_signo);
+        }
+
       /* Return the signal info to the caller if so requested */
 
       if (info != NULL)

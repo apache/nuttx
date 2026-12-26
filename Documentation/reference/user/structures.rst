@@ -140,6 +140,7 @@ The following types is used to pass parameters to/from signal handlers:
    int          si_signo;
    int          si_code;
    int          si_errno;
+   int          si_overrun;
    union sigval si_value;
   #ifdef CONFIG_SCHED_HAVE_PARENT
    pid_t        si_pid;
@@ -152,6 +153,12 @@ The following types is used to pass parameters to/from signal handlers:
 
 ``si_errno`` is 0, or an error number that is associated with the signal.
 The signals of ``kill()``, ``raise()``, ``sigqueue()`` and timers have 0.
+
+``si_overrun`` is the overrun count of a POSIX timer for a signal with
+``si_code`` ``SI_TIMER``: the value that ``timer_getoverrun()`` gives when the
+signal is delivered to a handler or accepted (``sigwaitinfo()``,
+``sigtimedwait()``, a signalfd), up to ``DELAYTIMER_MAX``. For the other
+signals it is 0.
 
 ``si_band`` is the band event (the poll events, ``POLLIN`` ...) of a
 ``SIGPOLL`` signal of signal-driven I/O. NuttX has no signal-driven I/O, so it

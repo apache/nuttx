@@ -336,6 +336,11 @@ Clocks and Timers
 
   In NuttX ``DELAYTIMER_MAX`` is ``INT_MAX``, as on Linux.
 
+  The count is kept when the signal is delivered or accepted (or taken from
+  the pending signals when it is unblocked), and the signal gives the same
+  count in ``si_overrun`` of its ``siginfo_t``.  ``timer_settime()`` sets it
+  to 0.
+
   :param timerid: Specifies pre-thread timer, previously created by the
     call to ``timer_create()``, whose overrun count will be returned.
 

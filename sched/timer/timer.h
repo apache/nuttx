@@ -71,6 +71,7 @@ struct posix_timer_s
   uint8_t          pt_crefs;       /* Reference count */
   pid_t            pt_owner;       /* Creator of timer */
   int              pt_overrun;     /* Overruns since the last signal */
+  int              pt_lastovr;     /* Overruns of the last signal taken */
   clock_t          pt_delay;       /* If non-zero, used to reset repetitive timers */
   clock_t          pt_expected;    /* Expected absolute time */
   struct wdog_s    pt_wdog;        /* The watchdog that provides the timing */
@@ -111,6 +112,7 @@ void timer_deleteall(FAR struct tcb_s *tcb);
 int timer_release(FAR struct posix_timer_s *timer);
 clock_t timer_missed(FAR struct posix_timer_s *timer, FAR clock_t *next);
 FAR struct posix_timer_s *timer_gethandle(timer_t timerid);
+int timer_signal_overrun(FAR const void *source, int signo);
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
 void timer_cpu_gettime(FAR struct posix_timer_s *timer,

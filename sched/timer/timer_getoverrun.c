@@ -81,7 +81,6 @@ int timer_getoverrun(timer_t timerid)
 {
   FAR struct posix_timer_s *timer = timer_gethandle(timerid);
   irqstate_t flags;
-  clock_t count;
   int ret;
 
   if (!timer)
@@ -91,18 +90,89 @@ int timer_getoverrun(timer_t timerid)
     }
   else
     {
-      /* With the expirations of a polled timer that its watchdog did not
-       * handle yet (timer_missed())
+      /* The count of the last signal of the timer that was delivered or
+       * accepted (timer_signal_overrun()), as Linux: the expirations after
+       * it count for the next signal.
        */
 
       flags = enter_critical_section();
-      count = timer->pt_overrun + timer_missed(timer, NULL);
+      ret = timer->pt_lastovr;
       leave_critical_section(flags);
-
-      ret = count > DELAYTIMER_MAX ? DELAYTIMER_MAX : count;
     }
 
   return ret;
+}
+
+/****************************************************************************
+ * Name: timer_signal_overrun
+ *
+ * Description:
+ *   A signal of the timer leaves its queue now: it is delivered to a signal
+ *   handler, accepted (sigwaitinfo(), sigtimedwait(), signalfd) or taken
+ *   from the pending signals when it is unblocked.  Keep its overrun count
+ *   for timer_getoverrun() and return it: the signal gives it in
+ *   si_overrun.  The expirations after this count for the next signal.
+ *
+ *   The timer is found in the list of the timers, so a deleted timer is
+ *   never used.  signo tells the timer from a deleted timer that had the
+ *   same address (nxsig_source_queued()).  The count is read under the
+ *   lock of the list: timer_delete() cannot free the timer meanwhile.
+ *
+ *   A polled CPU-time timer (PT_FLAGS_POLL): the expirations since its last
+ *   poll (timer_missed()) are not in the count.  Reading the CPU-time clock
+ *   takes the critical section, which cannot be taken with the lock.
+ *
+ * Input Parameters:
+ *   source - The POSIX timer of the signal (sigq_t, sigpendq_t)
+ *   signo  - The signal number
+ *
+ * Returned Value:
+ *   The overrun count, 0 to DELAYTIMER_MAX; 0 if source is no timer.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+int timer_signal_overrun(FAR const void *source, int signo)
+{
+  FAR struct posix_timer_s *timer;
+  FAR sq_entry_t *entry;
+  irqstate_t flags;
+  clock_t count = 0;
+
+  flags = spin_lock_irqsave(&g_locktimers);
+
+  sq_for_every(&g_alloctimers, entry)
+    {
+      if (entry == source)
+        {
+          timer = (FAR struct posix_timer_s *)entry;
+          if (timer->pt_event.sigev_signo == signo)
+            {
+              count = timer->pt_overrun;
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+              if (!timer_is_cputime(timer))
+#endif
+                {
+                  count += timer_missed(timer, NULL);
+                }
+
+              if (count > DELAYTIMER_MAX)
+                {
+                  count = DELAYTIMER_MAX;
+                }
+
+              timer->pt_lastovr = count;
+            }
+
+          break;
+        }
+    }
+
+  spin_unlock_irqrestore(&g_locktimers, flags);
+
+  return count;
 }
 
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */
