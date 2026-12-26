@@ -592,14 +592,35 @@ void stm32_stdclockconfig(void)
 
   /* Configure PLL1 source, dividers and outputs */
 
-  putreg32(STM32_PLLCFG_PLLSRC | STM32_PLLCFG_PLL1M,
-           STM32_RCC_PLLCKSELR);
-  putreg32(STM32_PLLCFG_PLL1CFG, STM32_RCC_PLLCFGR);
+  regval  = getreg32(STM32_RCC_PLLCKSELR);
+  regval &= ~(RCC_PLLCKSELR_DIVM3_MASK | RCC_PLLCKSELR_DIVM2_MASK |
+              RCC_PLLCKSELR_DIVM1_MASK | RCC_PLLCKSELR_PLLSRC_MASK);
+  regval |= STM32_PLLCFG_PLLSRC | STM32_PLLCFG_PLL1M;
+  putreg32(regval, STM32_RCC_PLLCKSELR);
+
+  regval  = getreg32(STM32_RCC_PLLCFGR);
+  regval &= ~RCC_PLLCFGR_PLL1_MASK;
+  regval |= STM32_PLLCFG_PLL1CFG;
+  putreg32(regval, STM32_RCC_PLLCFGR);
+
   regval  = getreg32(STM32_RCC_PLL1DIVR1);
   regval &= ~(RCC_PLLDIVR_DIVN_MASK | RCC_PLLDIVR_DIVP_MASK |
               RCC_PLLDIVR_DIVQ_MASK);
-  regval |= STM32_PLLCFG_PLL1N | STM32_PLLCFG_PLL1P | STM32_PLLCFG_PLL1Q;
+  regval |= STM32_PLLCFG_PLL1N;
+#ifdef STM32_PLLCFG_PLL1P
+  regval |= STM32_PLLCFG_PLL1P;
+#endif
+#ifdef STM32_PLLCFG_PLL1Q
+  regval |= STM32_PLLCFG_PLL1Q;
+#endif
   putreg32(regval, STM32_RCC_PLL1DIVR1);
+
+  regval  = getreg32(STM32_RCC_PLL1DIVR2);
+  regval &= ~RCC_PLL1DIVR2_DIVS_MASK;
+#ifdef STM32_PLLCFG_PLL1S
+  regval |= STM32_PLLCFG_PLL1S;
+#endif
+  putreg32(regval, STM32_RCC_PLL1DIVR2);
 
   modifyreg32(STM32_RCC_CR, 0, RCC_CR_PLL1ON);
   while ((getreg32(STM32_RCC_CR) & RCC_CR_PLL1RDY) == 0)
@@ -608,11 +629,16 @@ void stm32_stdclockconfig(void)
 
   /* Configure the CPU, bus matrix and APB prescalers */
 
-  putreg32(STM32_RCC_CDCFGR_CPRE, STM32_RCC_CDCFGR);
-  putreg32(STM32_RCC_BMCFGR_BMPRE, STM32_RCC_BMCFGR);
-  putreg32(STM32_RCC_APBCFGR_PPRE1 | STM32_RCC_APBCFGR_PPRE2 |
-           STM32_RCC_APBCFGR_PPRE4 | STM32_RCC_APBCFGR_PPRE5,
-           STM32_RCC_APBCFGR);
+  modifyreg32(STM32_RCC_CDCFGR, RCC_CDCFGR_CPRE_MASK,
+              STM32_RCC_CDCFGR_CPRE);
+  modifyreg32(STM32_RCC_BMCFGR, RCC_BMCFGR_BMPRE_MASK,
+              STM32_RCC_BMCFGR_BMPRE);
+  modifyreg32(STM32_RCC_APBCFGR,
+              (RCC_APBCFGR_PPRE1_MASK |
+               RCC_APBCFGR_PPRE2_MASK | RCC_APBCFGR_PPRE4_MASK |
+               RCC_APBCFGR_PPRE5_MASK),
+              (STM32_RCC_APBCFGR_PPRE1 | STM32_RCC_APBCFGR_PPRE2 |
+               STM32_RCC_APBCFGR_PPRE4 | STM32_RCC_APBCFGR_PPRE5));
 
   /* Select PLL1P as the system clock source */
 
