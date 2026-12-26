@@ -283,9 +283,58 @@
 #define EPOCH_YEAR            1970
 #define EPOCH_WDAY            TM_THURSDAY
 
+/* The software slew of CLOCK_REALTIME: adjtime() and clock_adjtime() of
+ * CLOCK_REALTIME change the rate of CLOCK_REALTIME without a hardware
+ * hook (up_adjtime() or up_rtc_adjtime()) and without
+ * CONFIG_CLOCK_TIMEKEEPING.  See struct clock_slew_s.
+ */
+
+#if defined(CONFIG_CLOCK_ADJTIME) && !defined(CONFIG_CLOCK_TIMEKEEPING) && \
+    !defined(CONFIG_ARCH_HAVE_ADJTIME) && !defined(CONFIG_RTC_ADJTIME)
+#  define CLOCK_ADJTIME_SOFT 1
+#endif
+
+/* The rate of the adjtime() slew in ppm and as a factor of the slew
+ * (struct clock_slew_s: ppm * 2^32 / 10^6), and the limit of the frequency
+ * offset of ADJ_FREQUENCY (in the scaled ppm of struct timex: ppm * 2^16)
+ */
+
+#ifdef CONFIG_CLOCK_ADJTIME_SLEWLIMIT_PPM
+#  define CLOCK_SLEW_PPM      CONFIG_CLOCK_ADJTIME_SLEWLIMIT_PPM
+#else
+#  define CLOCK_SLEW_PPM      500
+#endif
+
+#define CLOCK_SLEW_RATE       ((int32_t)(((int64_t)CLOCK_SLEW_PPM << 32) / \
+                                         1000000))
+#define CLOCK_FREQ_MAX_SCALED (500L << 16)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/
+
+/* The software slew of CLOCK_REALTIME (CLOCK_ADJTIME_SOFT).  All times
+ * are system times in nanoseconds (clock_systime_timespec()).  From start
+ * to end CLOCK_REALTIME runs faster by rate: the adjtime() slew plus the
+ * frequency offset.  After end it runs faster by freq, the frequency
+ * offset of ADJ_FREQUENCY alone.  Both are factors in units of 2^-32
+ * (ppm * 2^32 / 10^6), so that the slew needs only multiplications and
+ * shifts (clock_slew_mul()).
+ *
+ *   CLOCK_REALTIME = basetime + now + clock_slew_ns(now, ...)
+ *
+ * The kernel moves start to the current time (and adds the slew up to that
+ * time to the base time) at each change.  clock_slew_ns() grows with now:
+ * CLOCK_REALTIME stays monotonic while it is slewed.
+ */
+
+struct clock_slew_s
+{
+  int64_t start;  /* Start of the slew (system time, ns) */
+  int64_t end;    /* End of the adjtime() slew (system time, ns) */
+  int32_t rate;   /* Rate from start to end: adjtime() + frequency */
+  int32_t freq;   /* Rate after end: the frequency alone */
+};
 
 /* This structure is used to report CPU usage for a particular thread */
 
@@ -457,6 +506,49 @@ extern "C"
   (((ts1)->tv_sec < (ts2)->tv_sec) ? -1 : \
    ((ts1)->tv_sec > (ts2)->tv_sec) ? 1 : \
    (ts1)->tv_nsec - (ts2)->tv_nsec)
+
+/****************************************************************************
+ * Name: clock_slew_mul
+ *
+ * Description:
+ *   d nanoseconds times the factor m (units of 2^-32), rounded down, with
+ *   no overflow for |d| < 2^63 and |m| < 2^31: the high and the low 32
+ *   bits of d are multiplied apart.  No division: clock_gettime() of
+ *   CLOCK_REALTIME computes it at each call.
+ *
+ ****************************************************************************/
+
+static inline_function int64_t clock_slew_mul(int64_t d, int32_t m)
+{
+  if (d < 0)
+    {
+      return -clock_slew_mul(-d, m);
+    }
+
+  return (d >> 32) * m + (((d & 0xffffffff) * m) >> 32);
+}
+
+/****************************************************************************
+ * Name: clock_slew_ns
+ *
+ * Description:
+ *   The software slew of CLOCK_REALTIME at the system time now (ns): see
+ *   struct clock_slew_s.  A time before start gives the slew of the first
+ *   part extended back (a reader that took the time before a change).
+ *
+ ****************************************************************************/
+
+static inline_function int64_t clock_slew_ns(int64_t now, int64_t start,
+                                             int64_t end, int32_t rate,
+                                             int32_t freq)
+{
+  if (now <= end)
+    {
+      return clock_slew_mul(now - start, rate);
+    }
+
+  return clock_slew_mul(end - start, rate) + clock_slew_mul(now - end, freq);
+}
 
 /****************************************************************************
  * Name: clock_timespec_validate

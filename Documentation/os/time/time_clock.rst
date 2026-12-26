@@ -184,6 +184,44 @@ disabled in power-down mode. By comparing this time and RTC
 (actual time) one may determine the actual system active time. To
 retrieve that variable use:
 
+Slew of CLOCK_REALTIME (adjtime)
+================================
+
+With ``CONFIG_CLOCK_ADJTIME``, ``adjtime()`` and ``clock_adjtime()``
+correct ``CLOCK_REALTIME`` without a step.  An architecture or an RTC
+can do it in hardware (``up_adjtime()``, ``up_rtc_adjtime()``), and
+``CONFIG_CLOCK_TIMEKEEPING`` has its own ``adjtime()``.  Without them,
+the kernel slews ``CLOCK_REALTIME`` in software, as Linux does:
+
+-  ``adjtime(delta, olddelta)``: ``CLOCK_REALTIME`` runs faster (a
+   positive delta) or slower by ``CONFIG_CLOCK_ADJTIME_SLEWLIMIT_PPM``
+   (default 500, as Linux) until it has moved by delta.  A new delta
+   replaces the rest of the earlier one, and ``olddelta`` gives that
+   rest.  A ``NULL`` delta only reads it.  ``CLOCK_REALTIME`` stays
+   monotonic during the slew.
+-  ``clock_settime()`` of ``CLOCK_REALTIME`` ends the slew.
+-  ``clock_adjtime(CLOCK_REALTIME, &tx)`` is the ``adjtimex()`` of Linux:
+   ``ADJ_OFFSET_SINGLESHOT`` and ``ADJ_OFFSET_SS_READ`` (the
+   ``adjtime()`` above, offset in microseconds), ``ADJ_FREQUENCY`` (a
+   lasting rate offset in units of 2^-16 ppm, limited to +-500 ppm),
+   ``ADJ_SETOFFSET`` (a step, as ``clock_settime()``), ``ADJ_STATUS``,
+   ``ADJ_MAXERROR``, ``ADJ_ESTERROR`` and ``ADJ_TIMECONST`` (kept and
+   given back), ``ADJ_MICRO`` and ``ADJ_NANO``.  It returns ``TIME_OK``,
+   or ``TIME_ERROR`` while ``STA_UNSYNC`` is set (as after a set of the
+   clock).  The phase-locked loop (``ADJ_OFFSET`` alone), ``ADJ_TICK``
+   and ``ADJ_TAI`` give ``EOPNOTSUPP``.
+
+The kernel keeps ``CLOCK_REALTIME`` as the base time plus the system time
+plus a slew that grows linearly from the last change (``struct
+clock_slew_s``, ``clock_slew_ns()`` of ``include/nuttx/clock.h``).
+Limits: ``CLOCK_MONOTONIC``, ``CLOCK_BOOTTIME`` and the timers are not
+slewed (Linux slews ``CLOCK_MONOTONIC`` too).  An absolute
+``CLOCK_REALTIME`` wait (``clock_nanosleep()`` with ``TIMER_ABSTIME``, a
+timer, ``sem_timedwait()``) is converted with the slew at the time of the
+call, so a slew that runs during the wait moves its end by at most the
+rate times the wait (0.5 ms per second at 500 ppm).  There is no check of
+privileges, as for ``clock_settime()``.
+
 Tickless OS
 ===========
 
