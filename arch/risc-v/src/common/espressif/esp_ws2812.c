@@ -527,6 +527,13 @@ static ssize_t esp_write(struct file *filep, const char *data, size_t len)
                                     (const char *)priv->buf,
                                     priv->buflen);
 
+  if (rmt_bytes < 0)
+    {
+      lederr("esp_ws2812 write failed: %d\n", rmt_bytes);
+      nxmutex_unlock(&dev->lock);
+      return rmt_bytes;
+    }
+
   /* n_leds_written is the number of LEDs that had their values changed:
    * Each LED color is represented by 8 RMT items. We also added a last
    * RMT item to the buffer, so we need to subtract 1 from the total number.

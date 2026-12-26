@@ -220,10 +220,22 @@ static ssize_t esp_rmt_write(struct rmt_dev_s *dev, const char *buffer,
       .loop_count = 0,
     };
 
+  esp_err_t ret;
+
   DEBUGASSERT((buflen % 4) == 0);
 
-  rmt_transmit(priv->handle, priv->encoder, buffer, buflen, &tx_config);
-  rmt_tx_wait_all_done(priv->handle, -1);
+  ret = rmt_transmit(priv->handle, priv->encoder, buffer, buflen,
+                     &tx_config);
+  if (ret == ESP_OK)
+    {
+      ret = rmt_tx_wait_all_done(priv->handle, -1);
+    }
+
+  if (ret != ESP_OK)
+    {
+      rmterr("ERROR: Failed to transmit: %d\n", ret);
+      return -EIO;
+    }
 
   return (ssize_t)buflen;
 }
