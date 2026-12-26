@@ -123,7 +123,7 @@ uint32_t board_buttons(void)
 
       if (!released)
         {
-           ret |= (1 << i);
+          ret |= (1 << i);
         }
     }
 
@@ -165,10 +165,10 @@ int board_button_irq(int id, xcpt_t irqhandler, void *arg)
 
       rp23xx_gpio_disable_irq(g_buttons[id]);
 
-      /* Attach the interrupt handler */
+      /* Attach the interrupt handler, for pressing and for releasing it */
 
       ret = rp23xx_gpio_irq_attach(g_buttons[id],
-                                   RP23XX_GPIO_INTR_EDGE_LOW,
+                                   RP23XX_GPIO_INTR_EDGE_BOTH,
                                    irqhandler,
                                    arg);
       if (ret < 0)
