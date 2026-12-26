@@ -44,6 +44,7 @@ config EFR32_EFR32MG24
 	select EFR32_HAVE_EUSART1
 	select EFR32_HAVE_I2C0
 	select EFR32_HAVE_I2C1
+	select EFR32_HAVE_IADC0
 	select EFR32_HAVE_USART0
 
 config EFR32_HAVE_EUSART0
@@ -59,6 +60,10 @@ config EFR32_HAVE_I2C0
 	default n
 
 config EFR32_HAVE_I2C1
+	bool
+	default n
+
+config EFR32_HAVE_IADC0
 	bool
 	default n
 
@@ -158,6 +163,70 @@ config EFR32_I2C1
 		I2C1 as a bus leader (master), clocked from PCLK.  The board
 		defines the pins as GPIO_I2C1_SCL and GPIO_I2C1_SDA in board.h
 		(open drain); I2C1 reaches ports C and D only.
+
+config EFR32_IADC0
+	bool "IADC0"
+	default n
+	depends on EFR32_HAVE_IADC0 && ADC
+	---help---
+		IADC0, the incremental ADC, in normal mode.  The board gives
+		the channel list (GPIO pins through the analog bus, or the
+		internal AVDD/4, IOVDD/4, DVDD/4, DECOUPLE and VSS inputs) to
+		efr32_iadc_initialize().  ANIOC_TRIGGER converts every channel
+		once.  The IADC is clocked from EM01GRPACLK.
+
+if EFR32_IADC0
+
+choice
+	prompt "IADC0 reference"
+	default EFR32_IADC0_REF_INTERNAL
+
+config EFR32_IADC0_REF_INTERNAL
+	bool "Internal 1.21 V, full scale 2.42 V"
+	---help---
+		The internal 1.21 V reference with an analog gain of 0.5x.  The
+		result does not depend on the supply, so the supply inputs give
+		their absolute value.  Inputs above 2.42 V read full scale.
+
+config EFR32_IADC0_REF_AVDD
+	bool "AVDD, full scale AVDD"
+	---help---
+		The analog supply AVDD with an analog gain of 1x, for inputs
+		from 0 V to AVDD (ratiometric).  When the device is opened, AVDD
+		is measured with the internal reference to apply the factory
+		offset calibration.
+
+endchoice # IADC0 reference
+
+choice
+	prompt "IADC0 resolution"
+	default EFR32_IADC0_RES_16BIT
+	---help---
+		Bits per result, set by the oversampling ratio (OSR).  Each
+		extra bit doubles the conversion time, about 1 us at 12 bits
+		(OSR 2) and 26 us at 17 bits (OSR 64) with a 10 MHz ADC clock.
+
+config EFR32_IADC0_RES_12BIT
+	bool "12 bits (OSR 2)"
+
+config EFR32_IADC0_RES_13BIT
+	bool "13 bits (OSR 4)"
+
+config EFR32_IADC0_RES_14BIT
+	bool "14 bits (OSR 8)"
+
+config EFR32_IADC0_RES_15BIT
+	bool "15 bits (OSR 16)"
+
+config EFR32_IADC0_RES_16BIT
+	bool "16 bits (OSR 32)"
+
+config EFR32_IADC0_RES_17BIT
+	bool "17 bits (OSR 64)"
+
+endchoice # IADC0 resolution
+
+endif # EFR32_IADC0
 
 config EFR32_USART0
 	bool "USART0"

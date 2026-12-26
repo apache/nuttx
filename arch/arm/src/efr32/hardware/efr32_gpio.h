@@ -49,6 +49,14 @@
 
 #define EFR32_GPIO_LOCK_OFFSET           0x0300  /* Configuration lock */
 
+/* Analog bus allocation: ABUSALLOC (port A), BBUSALLOC (port B),
+ * CDBUSALLOC (ports C and D).
+ */
+
+#define EFR32_GPIO_ABUSALLOC_OFFSET      0x0320
+#define EFR32_GPIO_BBUSALLOC_OFFSET      0x0324
+#define EFR32_GPIO_CDBUSALLOC_OFFSET     0x0328
+
 /* External interrupt registers */
 
 #define EFR32_GPIO_EXTIPSELL_OFFSET      0x0400  /* Port select, EXTI0-7 */
@@ -101,6 +109,10 @@
 #define EFR32_GPIO_PORT_DIN(n)   (EFR32_GPIO_PORT_BASE(n) + EFR32_GPIO_DIN_OFFSET)
 
 #define EFR32_GPIO_LOCK          (EFR32_GPIO_BASE + EFR32_GPIO_LOCK_OFFSET)
+
+#define EFR32_GPIO_ABUSALLOC     (EFR32_GPIO_BASE + EFR32_GPIO_ABUSALLOC_OFFSET)
+#define EFR32_GPIO_BBUSALLOC     (EFR32_GPIO_BASE + EFR32_GPIO_BBUSALLOC_OFFSET)
+#define EFR32_GPIO_CDBUSALLOC    (EFR32_GPIO_BASE + EFR32_GPIO_CDBUSALLOC_OFFSET)
 
 #define EFR32_GPIO_EXTIPSELL     (EFR32_GPIO_BASE + EFR32_GPIO_EXTIPSELL_OFFSET)
 #define EFR32_GPIO_EXTIPSELH     (EFR32_GPIO_BASE + EFR32_GPIO_EXTIPSELH_OFFSET)
@@ -172,6 +184,22 @@
 /* Configuration lock */
 
 #define GPIO_LOCK_LOCKKEY_UNLOCK         0xa534
+
+/* Analog bus allocation: the even pins of a bus go to the peripheral in
+ * EVEN0 or EVEN1, the odd pins to the one in ODD0 or ODD1.
+ */
+
+#define GPIO_BUSALLOC_EVEN0_SHIFT        (0)
+#define GPIO_BUSALLOC_EVEN0_MASK         (0xf << GPIO_BUSALLOC_EVEN0_SHIFT)
+#define GPIO_BUSALLOC_EVEN1_SHIFT        (8)
+#define GPIO_BUSALLOC_EVEN1_MASK         (0xf << GPIO_BUSALLOC_EVEN1_SHIFT)
+#define GPIO_BUSALLOC_ODD0_SHIFT         (16)
+#define GPIO_BUSALLOC_ODD0_MASK          (0xf << GPIO_BUSALLOC_ODD0_SHIFT)
+#define GPIO_BUSALLOC_ODD1_SHIFT         (24)
+#define GPIO_BUSALLOC_ODD1_MASK          (0xf << GPIO_BUSALLOC_ODD1_SHIFT)
+
+#define GPIO_BUSALLOC_TRISTATE           0   /* Not allocated */
+#define GPIO_BUSALLOC_ADC0               1   /* Allocated to IADC0 */
 
 /* Route enable (EUSARTn) */
 
