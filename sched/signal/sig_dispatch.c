@@ -692,6 +692,68 @@ static int nxsig_wake_waiter(pid_t pid, FAR void *arg)
 #endif
 
 /****************************************************************************
+ * Name: nxsig_default_ignored
+ *
+ * Description:
+ *   Return true if the signal is at a default action that ignores it
+ *   (SIGURG, and SIGCONT, whose continue happens in nxsig_tcbdispatch()).
+ *   Its default action has an entry, but the entry does nothing.
+ *
+ *   SIGCONT is not ignored while a stop of stcb is queued or runs:
+ *   nxsched_suspend() then looks for the queued SIGCONT, and does not stop
+ *   the thread.
+ *
+ * Assumptions:
+ *   Called in a critical section.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_SIG_DEFAULT
+static bool nxsig_default_ignored(FAR struct tcb_s *stcb, int signo)
+{
+#ifdef CONFIG_SIG_SIGSTOP_ACTION
+  FAR sq_queue_t *queue[2];
+  FAR sq_entry_t *entry;
+  int i;
+#endif
+
+  if (!nxsig_isdefault(stcb, signo) || !nxsig_default_ignores(signo))
+    {
+      return false;
+    }
+
+#ifdef CONFIG_SIG_SIGSTOP_ACTION
+  if (signo == SIGCONT)
+    {
+      queue[0] = &stcb->sigpendactionq;
+      queue[1] = &stcb->sigpostedq;
+      for (i = 0; i < 2; i++)
+        {
+          sq_for_every(queue[i], entry)
+            {
+              switch (((FAR sigq_t *)entry)->info.si_signo)
+                {
+                  case SIGSTOP:
+                  case SIGTSTP:
+                  case SIGTTIN:
+                  case SIGTTOU:
+                    return false;
+
+                  default:
+                    break;
+                }
+            }
+        }
+    }
+#endif
+
+  return true;
+}
+#else
+#  define nxsig_default_ignored(stcb, signo) false
+#endif
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -860,12 +922,16 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
        * it is not added to the pending signals, and it does not interrupt
        * a wait.  Kernel threads keep the old behaviour: the OS wakes them
        * with signals that have no action.
+       *
+       * So is an unmasked signal at a default action that ignores it
+       * (POSIX, nxsig_default_ignored()).
        */
 
       if (masked == 0 &&
           (stcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
         {
-          ignored = nxsig_find_action(stcb->group, info->si_signo) == NULL;
+          ignored = nxsig_find_action(stcb->group, info->si_signo) == NULL ||
+                    nxsig_default_ignored(stcb, info->si_signo);
         }
 #endif
 
@@ -970,10 +1036,11 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
         {
 #ifdef CONFIG_ENABLE_ALL_SIGNALS
           /* Find if there is a group sigaction associated with this
-           * signal.
+           * signal.  An ignored signal queues nothing.
            */
 
-          sigact = nxsig_find_action(stcb->group, info->si_signo);
+          sigact = ignored ? NULL :
+                   nxsig_find_action(stcb->group, info->si_signo);
 
           /* Queue any sigaction's requested by this task. */
 

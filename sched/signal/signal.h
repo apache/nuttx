@@ -196,9 +196,12 @@ void               nxsig_release_action(FAR sigactq_t *sigact);
 #ifdef CONFIG_SIG_DEFAULT
 bool               nxsig_isdefault(FAR struct tcb_s *tcb, int signo);
 bool               nxsig_iscatchable(int signo);
+bool               nxsig_default_ignores(int signo);
 _sa_handler_t      nxsig_default(FAR struct tcb_s *tcb, int signo,
                                  bool defaction);
 int                nxsig_default_initialize(FAR struct tcb_s *tcb);
+#else
+#  define nxsig_default_ignores(signo) false
 #endif
 #if defined(CONFIG_SIG_SIGSTOP_ACTION) && defined(CONFIG_SCHED_HAVE_PARENT)
 void               nxsig_notify_parent(pid_t pid, int code, int signo);
