@@ -64,6 +64,10 @@ SIGPROF     Abnormal Termination   CONFIG_SIG_SIGPROF_ACTION
 SIGPOLL     Abnormal Termination   CONFIG_SIG_SIGPOLL_ACTION
 ==========  ====================   =========================
 
+A signal that comes while a signal handler of the thread runs waits until
+the handler returns.  Only the default action of ``SIGKILL`` does not wait:
+it ends the process also when the handler never returns.
+
 Job Control Signals
 -------------------
 

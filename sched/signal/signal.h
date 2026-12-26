@@ -115,6 +115,9 @@ struct sigq_s
   FAR const void *source;        /* The POSIX timer of the signal, or NULL */
   siginfo_t info;                /* Signal information */
   uint8_t   type;                /* (Used to manage allocations) */
+#ifdef CONFIG_SIG_DEFAULT
+  bool      defaction;           /* The default action, not a handler */
+#endif
 };
 typedef struct sigq_s sigq_t;
 
@@ -292,6 +295,42 @@ static inline void nxsig_cleanup(FAR struct tcb_s *stcb)
   sigfillset(&stcb->sigprocmask);
   sigemptyset(&stcb->sigwaitmask);
 }
+#endif
+
+/* SIGKILL ends the process also when the thread that takes it is in a signal
+ * handler, and before the handler of another signal starts.
+ */
+
+#ifdef CONFIG_SIG_SIGKILL_ACTION
+#  define nxsig_iskill(signo) ((signo) == SIGKILL)
+
+/* Is SIGKILL the next action of tcb, and does tcb not run a default action?
+ * A default action is kernel code: it must run to its end.
+ */
+
+static inline bool nxsig_kill_queued(FAR struct tcb_s *tcb)
+{
+  FAR sigq_t *next = (FAR sigq_t *)sq_peek(&tcb->sigpendactionq);
+  FAR sigq_t *curr = (FAR sigq_t *)sq_tail(&tcb->sigpostedq);
+
+  return next != NULL && nxsig_iskill(next->info.si_signo) &&
+         (curr == NULL || !curr->defaction);
+}
+
+/* Must SIGKILL interrupt the signal handler that tcb runs?  Not if the
+ * process ends already: its end must not be interrupted.
+ */
+
+static inline bool nxsig_kill_handler(FAR struct tcb_s *tcb)
+{
+  return (tcb->flags & TCB_FLAG_SIGNAL_ACTION) != 0 &&
+         (tcb->group->tg_flags & GROUP_FLAG_EXITING) == 0 &&
+         nxsig_kill_queued(tcb);
+}
+#else
+#  define nxsig_iskill(signo) false
+#  define nxsig_kill_queued(tcb) false
+#  define nxsig_kill_handler(tcb) false
 #endif
 
 static inline int nxsig_lowest(FAR sigset_t *set)
