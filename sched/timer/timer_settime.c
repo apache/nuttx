@@ -582,34 +582,50 @@ int timer_settime(timer_t timerid, int flags,
 
       irqflags = enter_critical_section();
 
-      if (ovalue)
-        {
-#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
-          if (timer_is_cputime(timer))
-            {
-              timer_cpu_gettime(timer, &old.it_value);
-            }
-          else
-#endif
-            {
-              /* Get the number of ticks before the watchdog expires, or
-               * for a polled timer before its next period
-               */
-
-              delay = wd_gettime(&timer->pt_wdog);
-              timer_missed(timer, &delay);
-
-              clock_ticks2time(&old.it_value, delay);
-            }
-
-          clock_ticks2time(&old.it_interval, timer->pt_delay);
-        }
-
-      /* Disarm the timer (in case the timer was already armed when
-       * timer_settime() is called).
+      /* nxsig_cancel_notification() waits for a notification function that
+       * runs, and gives up the critical section in that time.  If another
+       * call started the timer in it, stop the timer again.  The last look
+       * of the cancel does not wait, so nothing comes between it and the new
+       * values.
        */
 
-      wd_cancel(&timer->pt_wdog);
+      do
+        {
+          if (ovalue)
+            {
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
+              if (timer_is_cputime(timer))
+                {
+                  timer_cpu_gettime(timer, &old.it_value);
+                }
+              else
+#endif
+                {
+                  /* Get the number of ticks before the watchdog expires, or
+                   * for a polled timer before its next period
+                   */
+
+                  delay = wd_gettime(&timer->pt_wdog);
+                  timer_missed(timer, &delay);
+
+                  clock_ticks2time(&old.it_value, delay);
+                }
+
+              clock_ticks2time(&old.it_interval, timer->pt_delay);
+            }
+
+          /* Disarm the timer (in case the timer was already armed when
+           * timer_settime() is called).
+           */
+
+          wd_cancel(&timer->pt_wdog);
+
+          /* Cancel any pending notification */
+
+          nxsig_cancel_notification(&timer->pt_work);
+        }
+      while (WDOG_ISACTIVE(&timer->pt_wdog));
+
       timer->pt_flags &= ~PT_FLAGS_POLL;
 
       /* A new setting starts the overrun counts again (as Linux):
@@ -619,10 +635,6 @@ int timer_settime(timer_t timerid, int flags,
 
       timer->pt_overrun = 0;
       timer->pt_lastovr = 0;
-
-      /* Cancel any pending notification */
-
-      nxsig_cancel_notification(&timer->pt_work);
 
       /* Set the reload value, also when the timer is disarmed */
 
