@@ -201,7 +201,7 @@ static uint32_t map_byte_to_words(struct esp_ws2812_dev_s *dev,
         {
           word = (t1l << 16) | (0x8000 | t1h);
         }
-        else
+      else
         {
           word = (t0l << 16) | (0x8000 | t0h);
         }
@@ -676,7 +676,7 @@ int esp_ws2812_release(void * driver)
 
       kmm_free(priv);
     }
-    else
+  else
     {
       ret = -EBUSY;
       nxmutex_unlock(&dev->lock);
