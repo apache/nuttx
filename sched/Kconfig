@@ -818,6 +818,7 @@ endif # SCHED_SPORADIC
 
 config TASK_NAME_SIZE
 	int "Maximum task name size"
+	default 15 if DEFAULT_SMALL
 	default 31
 	---help---
 		Specifies the maximum size of a task name to save in the TCB.
