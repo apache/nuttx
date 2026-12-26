@@ -1179,6 +1179,11 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       bytes -= n;
     }
 
+  /* Back to the CPU buffer for the polled transfers */
+
+  spi_ll_dma_tx_enable(priv->ctx->hw, false);
+  spi_ll_dma_rx_enable(priv->ctx->hw, false);
+
 #if SOC_CACHE_INTERNAL_MEM_VIA_L1CACHE
   ret = esp_cache_msync((void *)rxbuffer_temp,
                         rx_byte_len, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
