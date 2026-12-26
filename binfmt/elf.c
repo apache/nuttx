@@ -237,6 +237,14 @@ static int elf_loadbinary(FAR struct binary_s *binp,
     }
 #endif
 
+#ifdef CONFIG_MM_TASK_HEAP
+  ret = libelf_findsymbol(&loadinfo, "nx_heapsize", &sym);
+  if (ret == 0)
+    {
+      binp->heapsize = sym.st_value;
+    }
+#endif
+
   /* Add the ELF allocation to the alloc[] only if there is no address
    * environment.  If there is an address environment, it will automatically
    * be freed when the function exits
