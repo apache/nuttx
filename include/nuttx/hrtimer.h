@@ -250,10 +250,29 @@ int hrtimer_start(FAR hrtimer_t *hrtimer, hrtimer_entry_t func,
    * The compiler will optimize the code to avoid the branch.
    */
 
-  uint64_t next_expired = mode == HRTIMER_MODE_ABS ? expired :
-                          clock_systime_nsec() +
-                          (expired <= HRTIMER_MAX_DELAY ?
-                           expired : HRTIMER_MAX_DELAY);
+  uint64_t next_expired;
+
+  if (mode == HRTIMER_MODE_ABS)
+    {
+      next_expired = expired;
+    }
+  else
+    {
+#if !defined(CONFIG_RTC_HIRES) && !defined(CONFIG_ALARM_ARCH) && \
+    !defined(CONFIG_TIMER_ARCH) && !defined(CONFIG_SCHED_TICKLESS)
+      /* Compensate for unknown phase within the current tick. */
+
+      if (expired > 0)
+        {
+          expired = expired <= HRTIMER_MAX_DELAY - NSEC_PER_TICK ?
+                    expired + NSEC_PER_TICK : HRTIMER_MAX_DELAY;
+        }
+#endif
+      next_expired = clock_systime_nsec() +
+                     (expired <= HRTIMER_MAX_DELAY ?
+                      expired : HRTIMER_MAX_DELAY);
+    }
+
   return hrtimer_start_absolute(hrtimer, func, next_expired);
 }
 
