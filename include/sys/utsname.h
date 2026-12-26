@@ -61,7 +61,7 @@
  * nodename    CONFIG_LIBC_HOSTNAME
  * release     From version.h
  * version     From version.h
- * machine     CONFIG_ARCH
+ * machine     aarch64 (arm64), riscv64 or riscv32 (risc-v), else CONFIG_ARCH
  */
 
 struct utsname
