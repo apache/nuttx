@@ -88,7 +88,7 @@
 
 int board_rmt_rxinitialize(int pin)
 {
-  int ret;
+  int ret = OK;
   struct rmt_dev_s *rmt;
 
   rmt = esp_rmt_rx_init(pin);
@@ -126,7 +126,7 @@ int board_rmt_rxinitialize(int pin)
 
 int board_rmt_txinitialize(int pin)
 {
-  int ret;
+  int ret = OK;
   struct rmt_dev_s *rmt;
 #ifdef CONFIG_WS2812_NON_SPI_DRIVER
   struct ws2812_dev_s *led;
