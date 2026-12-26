@@ -19,9 +19,9 @@
 # the License.
 #
 # ##############################################################################
-if(CONFIG_LIB_ZONEINFO_ROMFS)
-  FetchContent_Declare(tzcode URL http://ftp.iana.org/tz/tzcode-latest.tar.gz)
-  FetchContent_Declare(tzdata URL http://ftp.iana.org/tz/tzdata-latest.tar.gz)
+if(CONFIG_LIBC_ZONEINFO_ROMFS)
+  FetchContent_Declare(tzcode URL https://ftp.iana.org/tz/tzcode-latest.tar.gz)
+  FetchContent_Declare(tzdata URL https://ftp.iana.org/tz/tzdata-latest.tar.gz)
   FetchContent_Populate(tzcode)
   FetchContent_Populate(tzdata)
 
@@ -38,12 +38,11 @@ if(CONFIG_LIB_ZONEINFO_ROMFS)
     ${CMAKE_CURRENT_BINARY_DIR}/tzbin/usr/share/zoneinfo
     HEADER
     PREFIX
-    zoneinfo
+    romfs_zoneinfo
     NONCONST)
 
-  set_property(SOURCE romfs_zoneinfo.h PROPERTY GENERATED)
-
   nuttx_add_aux_library(zoneinfo tzromfs.c)
+  target_sources(zoneinfo PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/romfs_zoneinfo.h)
   target_include_directories(zoneinfo PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(c PRIVATE zoneinfo)
 endif()
