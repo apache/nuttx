@@ -117,6 +117,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
 
 #ifdef CONFIG_ESPRESSIF_BLE
     /* BLE controller (libble_app.a) uses custom section names for the code

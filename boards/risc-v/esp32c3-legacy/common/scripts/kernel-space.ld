@@ -67,6 +67,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
 
     *libsched.a:irq_dispatch.*(.text .text.* .literal .literal.*)
 

@@ -195,6 +195,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
 
     *libcoexist.a:(.coexiram .coexiram.*)
 

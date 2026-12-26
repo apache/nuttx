@@ -181,6 +181,7 @@ SECTIONS
     /* Code marked as running out of IRAM */
 
     *(.iram1 .iram1.*)
+    *(.ramfunc .ramfunc.*)
     esp32s3_start.*(.literal .text .literal.* .text.*)
     esp32s3_region.*(.literal .text .literal.* .text.*)
 
