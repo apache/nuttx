@@ -384,11 +384,15 @@ int esp32s3_bringup(void)
       syslog(LOG_ERR, "ERROR: board_rmt_txinitialize() failed: %d\n", ret);
     }
 
+#ifdef CONFIG_DRIVERS_RC
+  /* Nothing else can use the receiver */
+
   ret = board_rmt_rxinitialize(RMT_INPUT_PIN);
   if (ret < 0)
     {
-      syslog(LOG_ERR, "ERROR: board_rmt_txinitialize() failed: %d\n", ret);
+      syslog(LOG_ERR, "ERROR: board_rmt_rxinitialize() failed: %d\n", ret);
     }
+#endif
 #endif
 
 #ifdef CONFIG_ESPRESSIF_TEMP
