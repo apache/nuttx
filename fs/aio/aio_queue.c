@@ -32,6 +32,7 @@
 #include <errno.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/addrenv.h>
 #include <nuttx/wqueue.h>
 
 #include "aio/aio.h"
@@ -43,14 +44,85 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: aio_worker
+ *
+ * Description:
+ *   This function executes on the worker thread and performs the
+ *   asynchronous I/O operation.
+ *
+ * Input Parameters:
+ *   arg - Worker argument.  In this case, a pointer to an instance of
+ *     struct aio_container_s cast to void *.
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void aio_worker(FAR void *arg)
+{
+  FAR struct aio_container_s *aioc = (FAR struct aio_container_s *)arg;
+#ifdef CONFIG_ARCH_ADDRENV
+  FAR struct addrenv_s *addrenv;
+  FAR struct addrenv_s *oldenv;
+#endif
+#if defined(CONFIG_PRIORITY_INHERITANCE) && defined(CONFIG_SCHED_LPWORK)
+  uint8_t prio;
+#endif
+  ssize_t result;
+
+  DEBUGASSERT(aioc && aioc->aioc_aiocbp);
+#if defined(CONFIG_PRIORITY_INHERITANCE) && defined(CONFIG_SCHED_LPWORK)
+  prio = aioc->aioc_prio;
+#endif
+
+#ifdef CONFIG_ARCH_ADDRENV
+  /* The buffer and the aiocb are in the memory of the task.  aio_cleanup()
+   * waits for this worker, so the address environment stays valid.
+   */
+
+  addrenv = aioc->aioc_addrenv;
+  if (addrenv != NULL)
+    {
+      addrenv_select(addrenv, &oldenv);
+    }
+#endif
+
+  /* Do the I/O, then publish the result and signal the client.  The
+   * container must not be used after aio_signal().
+   */
+
+  result = aioc->aioc_op(aioc);
+  aio_signal(aioc, result);
+
+#ifdef CONFIG_ARCH_ADDRENV
+  if (addrenv != NULL)
+    {
+      addrenv_restore(oldenv);
+    }
+#endif
+
+#if defined(CONFIG_PRIORITY_INHERITANCE) && defined(CONFIG_SCHED_LPWORK)
+  /* Restore the low priority worker thread default priority */
+
+  lpwork_restorepriority(prio);
+#endif
+}
+
+/****************************************************************************
+ * Public Functions
+ ****************************************************************************/
+
+/****************************************************************************
  * Name: aio_queue
  *
  * Description:
  *   Schedule the asynchronous I/O on the low priority work queue
  *
  * Input Parameters:
- *   arg - Worker argument.  In this case, a pointer to an instance of
- *     struct aiocb cast to void *.
+ *   aioc - The AIO container of the request
+ *   op   - The operation to do on the worker thread.  It returns the
+ *          result of the I/O.
  *
  * Returned Value:
  *   Zero (OK) on success.  Otherwise, -1 is returned and the errno is set
@@ -58,9 +130,12 @@
  *
  ****************************************************************************/
 
-int aio_queue(FAR struct aio_container_s *aioc, worker_t worker)
+int aio_queue(FAR struct aio_container_s *aioc,
+              CODE ssize_t (*op)(FAR struct aio_container_s *aioc))
 {
   int ret;
+
+  aioc->aioc_op = op;
 
 #ifdef CONFIG_PRIORITY_INHERITANCE
   /* Prohibit context switches until we complete the queuing */
@@ -76,10 +151,11 @@ int aio_queue(FAR struct aio_container_s *aioc, worker_t worker)
 
   /* Schedule the work on the low priority worker thread */
 
-  ret = work_queue(LPWORK, &aioc->aioc_work, worker, aioc, 0);
+  ret = work_queue(LPWORK, &aioc->aioc_work, aio_worker, aioc, 0);
   if (ret < 0)
     {
       FAR struct aiocb *aiocbp = aioc->aioc_aiocbp;
+
       DEBUGASSERT(aiocbp);
 
 #ifdef CONFIG_PRIORITY_INHERITANCE

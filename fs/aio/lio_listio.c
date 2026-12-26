@@ -33,6 +33,7 @@
 #include <nuttx/debug.h>
 #include <errno.h>
 
+#include <nuttx/kmalloc.h>
 #include <nuttx/signal.h>
 #include <nuttx/sched.h>
 
@@ -57,8 +58,8 @@
  * Returned Value:
  *  Zero (OK) is returned if all I/O completed successfully.
  *  -EINPROGRESS is returned if one or more I/Os have not yet completed.
- *  The negated errno value if first error noted in the case where all I/O
- *  completed but one or more I/Os completed with an error.
+ *  -EIO is returned if all I/O completed but one or more I/Os completed
+ *  with an error.  aio_error() gives the error of each I/O.
  *
  * Assumptions:
  *  The scheduler is locked and no I/O can complete asynchronously with
@@ -97,11 +98,11 @@ static int lio_checkio(FAR struct aiocb *restrict const *restrict list,
 
           /* Check for an I/O error */
 
-          else if (aiocbp->aio_result < 0 && ret == OK)
+          else if (aiocbp->aio_result < 0)
             {
               /* Some other error other than -EINPROGRESS */
 
-              ret = aiocbp->aio_result;
+              ret = -EIO;
             }
         }
     }
@@ -122,9 +123,10 @@ static int lio_checkio(FAR struct aiocb *restrict const *restrict list,
  *   nent - The number of elements in the list
  *
  * Returned Value:
- *  Zero (OK) is returned if all I/O completed successfully; Otherwise, a
- *  negated errno value is returned corresponding to the first error
- *  detected.
+ *  Zero (OK) is returned if all I/O completed successfully.  -EIO is
+ *  returned if all I/O completed but one or more I/Os completed with an
+ *  error.  The negated errno value of sigwaitinfo() (-EINTR) is returned
+ *  if a signal ends the wait before all I/O completed.
  *
  * Assumptions:
  *  The scheduler is locked and no I/O can complete asynchronously with
@@ -325,9 +327,8 @@ static int lio_waitall(FAR struct aiocb *restrict const *restrict list,
 int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
                int nent, FAR struct sigevent *restrict sig)
 {
-  FAR struct aiocb *aiocbp = NULL;
-  struct list_node head;
-  int nqueued;
+  FAR struct aio_lio_s *lio = NULL;
+  FAR struct aiocb *aiocbp;
   int errcode;
   int retcode;
   int status;
@@ -343,34 +344,33 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
 
   DEBUGASSERT(list);
 
-  nqueued = 0;    /* No I/O operations yet queued */
-  ret     = OK;   /* Assume success */
+  /* The notification when all requests are complete.  The kernel keeps a
+   * copy of the sigevent.  lio_listio() holds a reference until all
+   * requests are queued.
+   */
 
-  if (mode == LIO_NOWAIT && sig)
+  if (mode == LIO_NOWAIT && sig != NULL)
     {
-      list_initialize(&head);
-    }
-
-  for (i = 0; i < nent; i++)
-    {
-      aiocbp = list[i];
-      if (aiocbp && aiocbp->aio_lio_opcode != LIO_NOP)
+      lio = kmm_zalloc(sizeof(struct aio_lio_s));
+      if (lio == NULL)
         {
-          if (mode == LIO_NOWAIT && sig)
-            {
-              list_add_head(&head, &(aiocbp->lio_link));
-              aiocbp->lio_sigevent = *sig;
-            }
-          else
-            {
-              /* Not part of a lio_listio batch: clear lio_link so that
-               * aio_signal() skips the lio_listio completion path.
-               */
-
-              list_clear_node(&aiocbp->lio_link);
-            }
+          set_errno(EAGAIN);
+          return ERROR;
         }
+
+      lio->lio_sigevent = *sig;
+      if (nxsig_event_valid(&lio->lio_sigevent) < 0)
+        {
+          kmm_free(lio);
+          set_errno(EINVAL);
+          return ERROR;
+        }
+
+      lio->lio_pid  = nxsched_getpid();
+      lio->lio_refs = 1;
     }
+
+  ret = OK;   /* Assume success */
 
   /* Submit each asynchronous I/O operation in the list, skipping over NULL
    * entries.
@@ -406,13 +406,13 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
                 {
                   /* Submit the asynchronous read operation */
 
-                  status = aio_read_internal(aiocbp);
+                  status = aio_read_internal(aiocbp, lio);
                 }
               else
                 {
                   /* Submit the asynchronous write operation */
 
-                  status = aio_write_internal(aiocbp);
+                  status = aio_write_internal(aiocbp, lio);
                 }
 
               if (status < 0)
@@ -424,23 +424,6 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
                   DEBUGASSERT(errcode > 0);
                   aiocbp->aio_result = -errcode;
                   ret = ERROR;
-                }
-
-              if (status < 0 || aiocbp->aio_result == -EBADF ||
-                  aiocbp->aio_result == -EINVAL)
-                {
-                  if (mode == LIO_NOWAIT && sig)
-                    {
-                      aio_lock();
-                      list_delete(&aiocbp->lio_link);
-                      aio_unlock();
-                    }
-                }
-              else
-                {
-                  /* Increment the count of successfully queue operations */
-
-                  nqueued++;
                 }
             }
             break;
@@ -471,90 +454,34 @@ int lio_listio(int mode, FAR struct aiocb *restrict const list[restrict],
 
   if (mode == LIO_WAIT)
     {
-      /* Don't wait if all if no I/O was queue */
+      /* Wait until all I/O completes, also if some I/O failed before it
+       * was queued.  EIO is returned if one or more I/Os failed, EINTR if
+       * a signal ended the wait.
+       */
 
-      if (nqueued > 0)
+      status = lio_waitall(list, nent);
+      if (status < 0)
         {
-          /* Wait until all I/O completes.  The scheduler will be unlocked
-           * while we are waiting.
-           */
-
-          status = lio_waitall(list, nent);
-          if (status < 0 && ret == OK)
-            {
-              /* Something bad happened while waiting and this is the first
-               * error to be reported.
-               */
-
-              retcode = -status;
-              ret     = ERROR;
-            }
+          retcode = -status;
+          ret     = ERROR;
         }
     }
 
   /* Case 2: mode == LIO_NOWAIT and sig != NULL
    *
-   *   If any I/O was queued, then setup to signal the caller when all of
-   *   the transfers complete.
+   *   Give back the reference of lio_listio().  If all I/O has already
+   *   completed, or if no I/O was queued, this sends the notification.
    *
-   *   If no I/O was queue, then we I suppose that we need to signal the
-   *   caller ourself?
-   */
-
-  else if (sig != NULL)
-    {
-      aio_lock();
-      status = list_is_empty(&head);
-      list_delete(&head);
-      aio_unlock();
-
-      if (status)
-        {
-          /* head is empty meaning all I/O completed before head was
-           * removed, so manually signal the client
-           */
-
-          /* Find a non-NULL aiocbp */
-
-          if (aiocbp == NULL)
-            {
-              for (i = 0; i < nent; i++)
-                {
-                  if (list[i])
-                    {
-                      aiocbp = list[i];
-                      break;
-                    }
-                }
-
-              if (aiocbp == NULL)
-                {
-                  goto out;
-                }
-            }
-
-          status = nxsig_notification(nxsched_getpid(),
-                                      &aiocbp->lio_sigevent,
-                                      SI_ASYNCIO,
-                                      &aiocbp->lio_sigwork);
-          if (status < 0 && ret == OK)
-            {
-              /* Something bad happened while signal the client and
-               * this is the first error to be reported.
-               */
-
-              retcode = -status;
-              ret     = ERROR;
-            }
-        }
-    }
-
-  /* Case 3: mode == LIO_NOWAIT and sig == NULL
+   * Case 3: mode == LIO_NOWAIT and sig == NULL
    *
    *   Just return now.
    */
 
-out:
+  else if (lio != NULL)
+    {
+      aio_lio_put(lio, true);
+    }
+
   if (ret < 0)
     {
       set_errno(retcode);

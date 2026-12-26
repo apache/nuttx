@@ -33,6 +33,7 @@
 
 #include <nuttx/wqueue.h>
 #include <nuttx/sched.h>
+#include <nuttx/signal.h>
 #include <nuttx/fs/fs.h>
 
 #include "aio/aio.h"
@@ -102,6 +103,12 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
 
   file_put(filep);
 
+  /* Only the requests of the calling task can be canceled.  In the KERNEL
+   * build, another process can use the same aiocb address.
+   */
+
+  pid = nxsched_getpid();
+
   /* Check if a non-NULL aiocbp was provided */
 
   /* Lock the scheduler so that no I/O events can complete on the worker
@@ -122,7 +129,7 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
           list_for_every_entry(&g_aio_pending, temp, struct aio_container_s,
                                aioc_link)
             {
-              if (temp->aioc_aiocbp == aiocbp)
+              if (temp->aioc_aiocbp == aiocbp && temp->aioc_pid == pid)
                 {
                   aioc = temp;
                   break;
@@ -147,18 +154,13 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
               status = work_cancel(LPWORK, &aioc->aioc_work);
               if (status >= 0)
                 {
-                  /* Remove the container from the list of pending
-                   * transfers
-                   */
-
-                  pid = aioc->aioc_pid;
-                  aioc_decant(aioc);
-
                   ret = AIO_CANCELED;
 
-                  /* Publish -ECANCELED and signal the client */
+                  /* Publish -ECANCELED, signal the client and release the
+                   * container.
+                   */
 
-                  aio_signal(pid, aiocbp, -ECANCELED);
+                  aio_signal(aioc, -ECANCELED);
                 }
               else
                 {
@@ -180,49 +182,36 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
       list_for_every_entry_safe(&g_aio_pending, aioc, temp,
                                 struct aio_container_s, aioc_link)
         {
-          if (aioc->aioc_aiocbp->aio_fildes != fildes)
+          if (aioc->aioc_fildes != fildes || aioc->aioc_pid != pid)
             {
               continue;
             }
 
-          /* Did we find the container?  We should; the aio_result says
-           * that the transfer is pending.  If not we return AIO_ALLDONE.
+          /* Yes... attempt to cancel the I/O.  There are two
+           * possibilities:* (1) the work has already been started and
+           * is no longer queued, or (2) the work has not been started
+           * and is still in the work queue.  Only the second case can
+           * be canceled.  work_cancel() will return -ENOENT in the
+           * first case.
            */
 
-          if (aioc)
+          status = work_cancel(LPWORK, &aioc->aioc_work);
+          if (status >= 0)
             {
-              /* Yes... attempt to cancel the I/O.  There are two
-               * possibilities:* (1) the work has already been started and
-               * is no longer queued, or (2) the work has not been started
-               * and is still in the work queue.  Only the second case can
-               * be canceled.  work_cancel() will return -ENOENT in the
-               * first case.
+              if (ret != AIO_NOTCANCELED)
+                {
+                  ret = AIO_CANCELED;
+                }
+
+              /* Publish -ECANCELED, signal the client and release the
+               * container.
                */
 
-              status = work_cancel(LPWORK, &aioc->aioc_work);
-              if (status >= 0)
-                {
-                  /* Remove the container from the list of pending
-                   * transfers
-                   */
-
-                  pid    = aioc->aioc_pid;
-                  aiocbp = aioc_decant(aioc);
-                  DEBUGASSERT(aiocbp);
-
-                  if (ret != AIO_NOTCANCELED)
-                    {
-                      ret = AIO_CANCELED;
-                    }
-
-                  /* Publish -ECANCELED and signal the client */
-
-                  aio_signal(pid, aiocbp, -ECANCELED);
-                }
-              else
-                {
-                  ret = AIO_NOTCANCELED;
-                }
+              aio_signal(aioc, -ECANCELED);
+            }
+          else
+            {
+              ret = AIO_NOTCANCELED;
             }
         }
     }
@@ -240,13 +229,13 @@ int aio_cancel(int fildes, FAR struct aiocb *aiocbp)
  *   containers referencing its soon-to-be-freed aiocb (which usually
  *   resides on the task's stack).  Queued operations are cancelled before
  *   they can run; an operation already running on the worker thread is
- *   waited for, because the worker dereferences the user aiocb (aio_result,
- *   aio_signal()) until its callback returns.  Ownership of each container
- *   is taken by setting aioc_pid to INVALID_PROCESS_ID (so aioc_decant()
- *   will not free it) before the synchronized cancel; the container is
- *   released here once the worker thread is done.  No completion signal is
- *   delivered: the owning task is gone and signalling it would
- *   dereference the very aiocb this cleanup protects.
+ *   waited for, because the worker uses the user buffer, the user aiocb
+ *   (aio_result) and the address environment of the task until its
+ *   callback returns.  Ownership of each container is taken by setting
+ *   aioc_pid to INVALID_PROCESS_ID (so aio_signal() and aioc_decant() will
+ *   not free it) before the synchronized cancel; the container is released
+ *   here once the worker thread is done.  No completion signal is
+ *   delivered: the owning task is gone.
  *
  * Input Parameters:
  *   pid - ID of the exiting task
@@ -301,6 +290,17 @@ void aio_cleanup(pid_t pid)
                                        aioc_link)) != NULL)
     {
       work_cancel_sync(LPWORK, &aioc->aioc_work);
+      nxsig_cancel_notification(&aioc->aioc_sigwork);
+
+      /* aio_signal() takes the lio_listio() reference if the request
+       * ran.  Else give it back here.
+       */
+
+      if (aioc->aioc_lio != NULL)
+        {
+          aio_lio_put(aioc->aioc_lio, false);
+        }
+
       file_put(aioc->aioc_filep);
       aioc_free(aioc);
     }

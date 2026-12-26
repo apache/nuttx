@@ -73,6 +73,7 @@
 "lchmod","sys/stat.h","","int","FAR const char *|path","mode_t"
 "lchown","unistd.h","","int","FAR const char *|path","uid_t","gid_t"
 "link","unistd.h","defined(CONFIG_FS_LINKS)","int","FAR const char *|path","FAR const char *|path"
+"lio_listio","aio.h","defined(CONFIG_FS_AIO)","int","int","FAR struct aiocb *restrict const [restrict]|FAR struct aiocb *restrict const *restrict","int","FAR struct sigevent *restrict"
 "listen","sys/socket.h","defined(CONFIG_NET)","int","int","int"
 "lseek","unistd.h","","off_t","int","off_t","int"
 "lstat","sys/stat.h","","int","FAR const char *|path","FAR struct stat *"
