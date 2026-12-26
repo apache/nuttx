@@ -292,6 +292,7 @@ inotify_alloc_event(int wd, uint32_t mask, uint32_t cookie,
    * behind the name never carries uninitialized heap bytes through the
    * read interface into user memory.
    */
+
   event = fs_heap_zalloc(sizeof(struct inotify_event_s) + len);
   if (event == NULL)
     {
