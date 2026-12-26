@@ -46,6 +46,12 @@
 
 #define POLLALWAYS   (0x10000) /* Does not conflict with Linux */
 
+/* POLL_REVENTS: revents of a struct pollfd_s for the operations of
+ * <nuttx/atomic.h>.  poll_notify() and epoll change it on different CPUs.
+ */
+
+#define POLL_REVENTS(fds) ((FAR atomic_t *)&(fds)->revents)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

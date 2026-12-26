@@ -33,6 +33,7 @@
 #include <time.h>
 #include <nuttx/debug.h>
 
+#include <nuttx/atomic.h>
 #include <nuttx/clock.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/signal.h>
@@ -283,6 +284,8 @@ void poll_notify(FAR struct pollfd_s **afds, int nfds, pollevent_t eventset)
 {
   int i;
   FAR struct pollfd_s *fds;
+  pollevent_t revents;
+  pollevent_t set;
 
   DEBUGASSERT(afds != NULL && nfds >= 1);
 
@@ -293,23 +296,30 @@ void poll_notify(FAR struct pollfd_s **afds, int nfds, pollevent_t eventset)
         {
           /* The error event must be set in fds->revents */
 
-          fds->revents |= eventset & (fds->events | POLLERR | POLLHUP) &
-                          ~POLLALWAYS;
+          set = eventset & (fds->events | POLLERR | POLLHUP) & ~POLLALWAYS;
+
+          /* An epoll set takes the events of its members on another CPU
+           * while they are notified (epoll_teardown()).  Change
+           * fds->revents with atomic operations only, so that no event
+           * is lost and no event that was taken comes back.
+           */
+
+          revents = atomic_or(POLL_REVENTS(fds), set) | set;
 
           /* POLLHUP and POLLOUT are mutually exclusive (POSIX).  POLLERR
            * may come with POLLOUT, as on Linux.
            */
 
-          if ((fds->revents & POLLHUP) != 0)
+          if ((revents & POLLHUP) != 0 && (revents & POLLOUT) != 0)
             {
-              fds->revents &= ~POLLOUT;
+              revents = atomic_and(POLL_REVENTS(fds), ~POLLOUT) & ~POLLOUT;
             }
 
-          if ((fds->revents != 0 ||
+          if ((revents != 0 ||
                (fds->events & eventset & POLLALWAYS) != 0) &&
               fds->cb != NULL)
             {
-              finfo("Report events: %08" PRIx32 "\n", fds->revents);
+              finfo("Report events: %08" PRIx32 "\n", revents);
               fds->cb(fds);
             }
         }
