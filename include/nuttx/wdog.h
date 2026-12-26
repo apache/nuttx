@@ -279,7 +279,7 @@ static inline_function int wd_cancel(FAR struct wdog_s *wdog)
  *
  ****************************************************************************/
 
-clock_t wd_gettime(FAR struct wdog_s *wdog);
+clock_t wd_gettime(FAR const struct wdog_s *wdog);
 
 #ifdef __cplusplus
 }
