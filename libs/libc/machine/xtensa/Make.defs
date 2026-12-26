@@ -24,6 +24,10 @@ ifeq ($(CONFIG_LIBC_ARCH_ELF),y)
 CSRCS += arch_elf.c
 endif
 
+ifeq ($(CONFIG_XTENSA_DISABLE_HW_ATOMICS),y)
+CSRCS += arch_atomic_lock.c
+endif
+
 ifeq ($(CONFIG_XTENSA_MEMCPY),y)
 ASRCS += arch_memcpy.S
 endif
