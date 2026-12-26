@@ -563,6 +563,10 @@ pass2: $(NUTTXLIBS)
 
 $(BIN): pass1 pass2
 ifeq ($(CONFIG_BUILD_2PASS),y)
+# When PASS1_OBJECT is declared, the pass1 build produces an object that the
+# kernel link consumes, so it must run before the kernel link.  Otherwise it
+# can run after the kernel link and use kernel symbols.
+ifneq ($(CONFIG_PASS1_OBJECT),)
 	$(Q) if [ -z "$(CONFIG_PASS1_BUILDIR)" ]; then \
 		echo "ERROR: CONFIG_PASS1_BUILDIR not defined"; \
 		exit 1; \
@@ -576,6 +580,7 @@ ifeq ($(CONFIG_BUILD_2PASS),y)
 		exit 1; \
 	fi
 	$(Q) $(MAKE) -C $(CONFIG_PASS1_BUILDIR) LINKLIBS="$(LINKLIBS)" USERLIBS="$(USERLIBS)" "$(CONFIG_PASS1_TARGET)"
+endif
 endif
 	$(Q) echo $(BIN) > nuttx.manifest
 	$(Q) $(MAKE) -C $(ARCH_SRC) EXTRA_OBJS="$(EXTRA_OBJS)" LINKLIBS="$(LINKLIBS)" APPDIR="$(APPDIR)" \
@@ -612,6 +617,23 @@ ifeq ($(CONFIG_RAW_DISASSEMBLY),y)
 	@echo "CP: nuttx.asm"
 	$(Q) $(OBJDUMP) -d $(BIN) > nuttx.asm
 	$(Q) echo nuttx.asm >> nuttx.manifest
+endif
+ifeq ($(CONFIG_BUILD_2PASS),y)
+ifeq ($(CONFIG_PASS1_OBJECT),)
+	$(Q) if [ -z "$(CONFIG_PASS1_BUILDIR)" ]; then \
+		echo "ERROR: CONFIG_PASS1_BUILDIR not defined"; \
+		exit 1; \
+	fi
+	$(Q) if [ ! -d "$(CONFIG_PASS1_BUILDIR)" ]; then \
+		echo "ERROR: CONFIG_PASS1_BUILDIR does not exist"; \
+		exit 1; \
+	fi
+	$(Q) if [ ! -f "$(CONFIG_PASS1_BUILDIR)/Makefile" ]; then \
+		echo "ERROR: No Makefile in CONFIG_PASS1_BUILDIR"; \
+		exit 1; \
+	fi
+	$(Q) $(MAKE) -C $(CONFIG_PASS1_BUILDIR) LINKLIBS="$(LINKLIBS)" USERLIBS="$(USERLIBS)" "$(CONFIG_PASS1_TARGET)"
+endif
 endif
 	$(call POSTBUILD, $(TOPDIR))
 

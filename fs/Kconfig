@@ -270,6 +270,14 @@ config FS_ALLOC_FILES
 		empty. Set to zero to disable expansion. Expanded blocks are retained
 		for reuse, so heap use follows the peak number of open file objects.
 
+config FS_MAX_FILES
+	int "Maximum number of file objects"
+	default 0
+	depends on FS_ALLOC_FILES > 0
+	---help---
+		Maximum number of file objects that can be allocated.
+		0 means no limit.
+
 config FS_PREALLOC_SOCKETS
 	int "Preallocated socket objects"
 	default 0
@@ -289,6 +297,14 @@ config FS_ALLOC_SOCKETS
 		Number of socket objects added to the pool from fs_heap when it is
 		empty.  Zero disables growth; a fixed pool fails immediately when
 		empty.  Expanded storage remains allocated for reuse.
+
+config FS_MAX_SOCKETS
+	int "Maximum number of socket objects"
+	default 0
+	depends on FS_ALLOC_SOCKETS > 0
+	---help---
+		Maximum number of socket objects that can be allocated.
+		0 means no limit.
 
 config FS_HEAPSIZE
 	int "Independent heap bytes"

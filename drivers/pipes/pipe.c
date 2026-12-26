@@ -124,7 +124,8 @@ static int pipe_mmap(FAR struct file *filep,
  ****************************************************************************/
 
 static int pipe_register(size_t bufsize, int flags,
-                         FAR char *devname, size_t namesize)
+                         FAR char *devname, size_t namesize,
+                         FAR struct pipe_dev_s **devp)
 {
   FAR struct pipe_dev_s *dev;
   int pipeno;
@@ -152,14 +153,22 @@ static int pipe_register(size_t bufsize, int flags,
 
   PIPE_UNLINK(dev->d_flags);
 
+  /* The caller holds a reference while it opens the two ends, so that
+   * pipecommon_release() frees the pipe also when an open fails.
+   */
+
+  dev->d_crefs = 1;
+
   /* Register the pipe device */
 
   ret = register_pipedriver(devname, &g_pipe_fops, 0600, (FAR void *)dev);
   if (ret != 0)
     {
       pipecommon_freedev(dev);
+      return ret;
     }
 
+  *devp = dev;
   return ret;
 }
 
@@ -189,6 +198,7 @@ static int pipe_register(size_t bufsize, int flags,
 
 int file_pipe(FAR struct file *filep[2], size_t bufsize, int flags)
 {
+  FAR struct pipe_dev_s *dev;
   char devname[32];
   int nonblock = !!(flags & O_NONBLOCK);
   int ret;
@@ -207,7 +217,7 @@ int file_pipe(FAR struct file *filep[2], size_t bufsize, int flags)
 
   /* Register a new pipe device */
 
-  ret = pipe_register(bufsize, flags, devname, sizeof(devname));
+  ret = pipe_register(bufsize, flags, devname, sizeof(devname), &dev);
   if (ret < 0)
     {
       return ret;
@@ -243,6 +253,7 @@ int file_pipe(FAR struct file *filep[2], size_t bufsize, int flags)
   /* Remove the pipe name from file system */
 
   unregister_pipedriver(devname);
+  pipecommon_release(dev);
   return OK;
 
 errout_with_wrfd:
@@ -250,6 +261,7 @@ errout_with_wrfd:
 
 errout_with_driver:
   unregister_pipedriver(devname);
+  pipecommon_release(dev);
   return ret;
 }
 
@@ -274,6 +286,7 @@ errout_with_driver:
 
 int pipe2(int fd[2], int flags)
 {
+  FAR struct pipe_dev_s *dev;
   char devname[32];
   int nonblock = !!(flags & O_NONBLOCK);
   int ret;
@@ -294,7 +307,8 @@ int pipe2(int fd[2], int flags)
 
   /* Register a new pipe device */
 
-  ret = pipe_register(CONFIG_DEV_PIPE_SIZE, flags, devname, sizeof(devname));
+  ret = pipe_register(CONFIG_DEV_PIPE_SIZE, flags, devname, sizeof(devname),
+                      &dev);
   if (ret < 0)
     {
       set_errno(-ret);
@@ -331,6 +345,7 @@ int pipe2(int fd[2], int flags)
   /* Remove the pipe name from file system */
 
   unregister_pipedriver(devname);
+  pipecommon_release(dev);
   return OK;
 
 errout_with_wrfd:
@@ -338,6 +353,7 @@ errout_with_wrfd:
 
 errout_with_driver:
   unregister_pipedriver(devname);
+  pipecommon_release(dev);
   return ERROR;
 }
 

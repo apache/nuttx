@@ -58,6 +58,15 @@ struct usrsock_rpmsg_s
   struct socket             socks[CONFIG_NET_USRSOCK_RPMSG_SERVER_NSOCKS];
   FAR struct rpmsg_endpoint *epts[CONFIG_NET_USRSOCK_RPMSG_SERVER_NSOCKS];
   struct pollfd_s           pfds[CONFIG_NET_USRSOCK_RPMSG_SERVER_NSOCKS];
+
+  /* Cumulative payload bytes already streamed to each socket for its
+   * current (possibly fragmented) SOCK_STREAM sendto request.  Used to
+   * incrementally flush large requests with a bounded number of I/O vectors
+   * instead of failing with -ENOMEM when the request exceeds NIOVEC
+   * fragments.
+   */
+
+  ssize_t                   sent[CONFIG_NET_USRSOCK_RPMSG_SERVER_NSOCKS];
 };
 
 /* Saving rpmsg requests to keep message order. */
@@ -423,6 +432,114 @@ static int usrsock_rpmsg_connect_handler(FAR struct rpmsg_endpoint *ept,
   return retr;
 }
 
+/****************************************************************************
+ * Name: usrsock_rpmsg_sendto_flush
+ *
+ * Description:
+ *   Flush the accumulated payload I/O vectors of a fragmented SOCK_STREAM
+ *   sendto request to the socket and release the payload rx buffers, so that
+ *   an arbitrarily large request can be streamed using a bounded number of
+ *   I/O vectors (and hence rpmsg buffers).
+ *
+ *   iov[0] holds the request header and the first payload chunk and is kept
+ *   until the whole request completes; iov[1..nfilled] hold the subsequent
+ *   payload-only chunks.  On the first flush the header is skipped from
+ *   iov[0]; later flushes send payload only (iov[1..nfilled]).
+ *
+ *   If psock_sendmsg() accepts fewer bytes than were offered in this batch
+ *   (a short write, possible on a non-blocking socket or with MSG_DONTWAIT),
+ *   '*partial' is set to true when 'partial' is not NULL.  The caller must
+ *   then stop streaming and report the cumulative byte count, so that the
+ *   client retransmits the remainder from the correct offset (preserving a
+ *   contiguous TCP stream).
+ *
+ * Returned Value:
+ *   Number of payload bytes sent (>= 0) on success, or a negative errno.
+ *
+ ****************************************************************************/
+
+static ssize_t
+usrsock_rpmsg_sendto_flush(FAR struct rpmsg_endpoint *ept,
+                           FAR struct usrsock_rpmsg_ept_s *uept,
+                           FAR struct socket *psock, size_t hlen,
+                           int flags, unsigned int nfilled, bool first,
+                           FAR bool *partial)
+{
+  struct msghdr msg =
+  {
+  };
+
+  size_t expect = 0;
+  ssize_t ret;
+  unsigned int i;
+
+  if (partial != NULL)
+    {
+      *partial = false;
+    }
+
+  if (first)
+    {
+      /* iov[0] = header + first payload chunk: skip the header. */
+
+      uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base + hlen;
+      uept->iov[0].iov_len -= hlen;
+      msg.msg_iov    = uept->iov;
+      msg.msg_iovlen = nfilled + 1;            /* iov[0..nfilled] */
+    }
+  else
+    {
+      /* Header already consumed by a previous flush: send payload only. */
+
+      msg.msg_iov    = &uept->iov[1];
+      msg.msg_iovlen = nfilled;                /* iov[1..nfilled] */
+    }
+
+  /* Total payload bytes offered in this batch (header already excluded). */
+
+  for (i = 0; i < msg.msg_iovlen; i++)
+    {
+      expect += msg.msg_iov[i].iov_len;
+    }
+
+  ret = psock_sendmsg(psock, &msg, flags);
+
+  if (first)
+    {
+      /* Restore iov[0] so it can be released correctly later. */
+
+      uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base - hlen;
+      uept->iov[0].iov_len += hlen;
+    }
+
+  /* Detect a short write: fewer bytes accepted than offered.  This must not
+   * be silently dropped, otherwise the released payload buffers would leave
+   * a hole in the byte stream.  Flag it so the caller stops streaming.
+   */
+
+  if (partial != NULL && ret >= 0 && (size_t)ret < expect)
+    {
+      *partial = true;
+    }
+
+  /* Release the payload buffers (iov[1..nfilled]); keep iov[0] (header)
+   * until the whole request is done so that the request header (xid etc.)
+   * remains valid for the final acknowledgement.
+   */
+
+  for (i = 1; i <= nfilled; i++)
+    {
+      if (uept->iov[i].iov_base)
+        {
+          rpmsg_release_rx_buffer(ept, uept->iov[i].iov_base);
+          uept->iov[i].iov_base = NULL;
+          uept->iov[i].iov_len  = 0;
+        }
+    }
+
+  return ret;
+}
+
 static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
                                         FAR void *data, size_t len,
                                         uint32_t src, FAR void *priv_)
@@ -438,7 +555,9 @@ static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
 
   if (uept->remain > 0)
     {
+      FAR ssize_t *sent;
       size_t hlen;
+      bool stream;
       struct msghdr msg =
       {
       };
@@ -454,6 +573,9 @@ static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
 
       req = uept->iov[0].iov_base;
       hlen = sizeof(*req) + req->addrlen;
+      sent = &priv->sent[req->usockid];
+      stream = (priv->socks[req->usockid].s_type & SOCK_TYPE_MASK) ==
+               SOCK_STREAM;
 
       for (i = 0; i < CONFIG_NET_USRSOCK_RPMSG_SERVER_NIOVEC; i++)
         {
@@ -470,10 +592,58 @@ static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
 
       if (uept->remain > 0)
         {
-          /* We've used the last I/O vector, cannot continue. */
+          /* We've used the last I/O vector. */
 
           if (i == CONFIG_NET_USRSOCK_RPMSG_SERVER_NIOVEC - 1)
             {
+              /* For SOCK_STREAM we can flush what we have collected so far
+               * and keep receiving the rest, so a single large write is not
+               * bounded by NIOVEC * fragment-size.  SOCK_DGRAM must be sent
+               * as a single datagram, so it still cannot be split.
+               */
+
+              if (stream)
+                {
+                  bool partial;
+
+                  ret = usrsock_rpmsg_sendto_flush(ept, uept,
+                          &priv->socks[req->usockid], hlen, req->flags,
+                          i, *sent == 0, &partial);
+                  if (ret < 0)
+                    {
+                      /* On error report the bytes already streamed (partial
+                       * write) if any, else the error itself.  iov[0] is
+                       * released at 'out', and the remaining fragments are
+                       * drained by the "iov[0] == NULL" check above.
+                       */
+
+                      if (*sent > 0)
+                        {
+                          ret = *sent;
+                        }
+
+                      goto out;
+                    }
+
+                  *sent += ret;
+
+                  /* Short write: the socket accepted fewer bytes than
+                   * offered.  Stop streaming and report the cumulative byte
+                   * count so the client retransmits the remainder from the
+                   * correct offset (a contiguous TCP stream, no hole).  The
+                   * rest of this request is drained via the "iov[0] == NULL"
+                   * check above after iov[0] is released at 'out'.
+                   */
+
+                  if (partial)
+                    {
+                      ret = *sent;
+                      goto out;
+                    }
+
+                  return 0;
+                }
+
               nerr("ERROR: Request %d too large!\n", req->usockid);
               ret = -ENOMEM;
               goto out;
@@ -487,22 +657,46 @@ static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
           goto out;
         }
 
-      /* Skip the sendto header from I/O vector */
+      /* Whole request received (remain == 0). */
 
-      uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base + hlen;
-      uept->iov[0].iov_len -= hlen;
+      if (*sent > 0)
+        {
+          /* We have been streaming this SOCK_STREAM request: flush the
+           * final payload batch (header already consumed) and report the
+           * cumulative number of bytes sent.
+           */
 
-      msg.msg_name = req->addrlen ? (FAR void *)(req + 1) : NULL;
-      msg.msg_namelen = req->addrlen;
-      msg.msg_iov = uept->iov;
-      msg.msg_iovlen = i + 1;
+          ret = usrsock_rpmsg_sendto_flush(ept, uept,
+                  &priv->socks[req->usockid], hlen, req->flags, i, false,
+                  NULL);
+          if (ret > 0)
+            {
+              *sent += ret;
+            }
 
-      ret = psock_sendmsg(&priv->socks[req->usockid], &msg, req->flags);
+          ret = *sent;
+        }
+      else
+        {
+          /* Never flushed: send everything in one shot (also the path used
+           * by SOCK_DGRAM).  Skip the sendto header from I/O vector.
+           */
 
-      /* Recover the I/O vector */
+          uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base + hlen;
+          uept->iov[0].iov_len -= hlen;
 
-      uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base - hlen;
-      uept->iov[0].iov_len += hlen;
+          msg.msg_name = req->addrlen ? (FAR void *)(req + 1) : NULL;
+          msg.msg_namelen = req->addrlen;
+          msg.msg_iov = uept->iov;
+          msg.msg_iovlen = i + 1;
+
+          ret = psock_sendmsg(&priv->socks[req->usockid], &msg, req->flags);
+
+          /* Recover the I/O vector */
+
+          uept->iov[0].iov_base = (FAR char *)uept->iov[0].iov_base - hlen;
+          uept->iov[0].iov_len += hlen;
+        }
     }
   else
     {
@@ -515,6 +709,7 @@ static int usrsock_rpmsg_sendto_handler(FAR struct rpmsg_endpoint *ept,
           if (uept->remain > 0)
             {
 #if CONFIG_NET_USRSOCK_RPMSG_SERVER_NIOVEC >= 2
+              priv->sent[req->usockid] = 0;
               uept->iov[0].iov_base = data;
               uept->iov[0].iov_len = len;
 
@@ -603,24 +798,26 @@ static int usrsock_rpmsg_recvfrom_handler(FAR struct rpmsg_endpoint *ept,
               outaddrlen ? (FAR struct sockaddr *)(ack + 1) : NULL,
               outaddrlen ? &outaddrlen : NULL);
       totlen = ret;
+
+      /* The client expects the payload right after the returned address
+       * rather than after the requested address size.
+       */
+
+      if (ret > 0 && outaddrlen < inaddrlen)
+        {
+          memmove((FAR void *)(ack + 1) + outaddrlen,
+                  (FAR void *)(ack + 1) + inaddrlen, ret);
+        }
+
       if (ret > 0 && (priv->socks[req->usockid].s_type & SOCK_TYPE_MASK) ==
                       SOCK_STREAM)
         {
-          FAR struct socket_conn_s *conn = priv->socks[req->usockid].s_conn;
-
-          if (outaddrlen < inaddrlen)
-            {
-              memcpy((FAR void *)(ack + 1) + outaddrlen,
-                     (FAR void *)(ack + 1) + inaddrlen, ret);
-            }
-
-          /* Hold conn_lock to combine get_tx_payload and recvfrom together.
-           * Otherwise we may keep holding tx buffer when waiting conn_lock
-           * in recvfrom, which may block rpmsg and may cause dead lock if
-           * another thread tries to get tx buffer with conn_lock held.
+          /* No conn->s_lock here: FIONREAD and recvfrom take
+           * conn_dev_lock (netdev_lock -> s_lock) themselves, and holding
+           * s_lock first inverts that order against devif_poll ->
+           * tcp_poll in the netdev's work thread.
            */
 
-          nxrmutex_lock(&conn->s_lock);
           while (totlen < buflen &&
                  i < CONFIG_NET_USRSOCK_RPMSG_SERVER_NIOVEC)
             {
@@ -675,8 +872,6 @@ static int usrsock_rpmsg_recvfrom_handler(FAR struct rpmsg_endpoint *ept,
             {
               events |= USRSOCK_EVENT_RECVFROM_AVAIL;
             }
-
-          nxrmutex_unlock(&conn->s_lock);
         }
     }
 

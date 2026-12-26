@@ -199,8 +199,11 @@ static int bch_close(FAR struct file *filep)
 
       if (bch->refs == 0 && bch->unlinked)
         {
-          /* Tear the driver down now. */
+          /* Tear the driver down now.  bchlib_teardown() destroys and
+           * frees the lock, so release it first.
+           */
 
+          nxmutex_unlock(&bch->lock);
           ret = bchlib_teardown((FAR void *)bch);
 
           /* bchlib_teardown() would only fail if there are outstanding
@@ -209,12 +212,7 @@ static int bch_close(FAR struct file *filep)
            */
 
           DEBUGASSERT(ret >= 0);
-          if (ret >= 0)
-            {
-              /* Return without releasing the stale semaphore */
-
-              return OK;
-            }
+          return ret;
         }
     }
 
@@ -524,8 +522,11 @@ static int bch_unlink(FAR struct inode *inode)
 
   if (bch->refs == 0)
     {
-      /* Tear the driver down now. */
+      /* Tear the driver down now.  bchlib_teardown() destroys and frees
+       * the lock, so release it first.
+       */
 
+      nxmutex_unlock(&bch->lock);
       ret = bchlib_teardown((FAR void *)bch);
 
       /* bchlib_teardown() would only fail if there are outstanding
@@ -534,12 +535,7 @@ static int bch_unlink(FAR struct inode *inode)
        */
 
       DEBUGASSERT(ret >= 0);
-      if (ret >= 0)
-        {
-          /* Return without releasing the stale semaphore */
-
-          return OK;
-        }
+      return ret;
     }
 
   nxmutex_unlock(&bch->lock);

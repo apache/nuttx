@@ -730,8 +730,13 @@
 
 #define PWM_MODE_FOC       STM32_CHANMODE_PWM1
 #define PWM_MODE_ADC_TRG   STM32_CHANMODE_PWM1
-#define PWM_MODE_HSLO_LSHI STM32_CHANMODE_OCREFHI
-#define PWM_MODE_HSHI_LSLO STM32_CHANMODE_OCREFLO
+/* Forced output states, with the outputs at their default polarity (CCxP
+ * and CCxNP 0): the high-side output follows OCxREF, the low-side one its
+ * complement.
+ */
+
+#define PWM_MODE_HSLO_LSHI STM32_CHANMODE_OCREFLO
+#define PWM_MODE_HSHI_LSLO STM32_CHANMODE_OCREFHI
 
 /****************************************************************************
  * Private Types
@@ -1145,6 +1150,17 @@ static int stm32_foc_pwm_start(struct foc_dev_s *dev, bool state)
 
       PWM_ALL_OUTPUTS_ENABLE(pwm, state);
     }
+#ifdef CONFIG_STM32_FOC_ADC_CCR4
+  else if (state)
+    {
+      /* The bridge stays off, but CCR4 triggers the ADC and the ADC
+       * interrupt is the FOC worker loop: without this channel a device
+       * started with PWM off never notifies.
+       */
+
+      PWM_OUTPUTS_ENABLE(pwm, STM32_PWM_OUT4, true);
+    }
+#endif
 
   /* Call board-specific logic */
 
@@ -1936,6 +1952,21 @@ static int stm32_foc_calibration_start(struct foc_dev_s *dev)
 
   priv->data.adcint_cntr = 0;
 
+  /* Clear the hardware offsets of the current channels and the offset
+   * accumulators. The ADC may not have been reset since the previous
+   * calibration (shared ADC kept open by another user), so the old
+   * offsets would still be subtracted from the samples and the
+   * calibration would measure the residual instead of the offset.
+   */
+
+  for (i = 0; i < CONFIG_MOTOR_FOC_SHUNTS; i += 1)
+    {
+      ch = board->data->adc_cfg->chan[board->data->adc_cfg->regch + i];
+
+      STM32_ADC_OFFSET_SET(adc, ch, i, 0);
+      priv->data.curr_offset[i] = 0;
+    }
+
   /* Start ADC and PWM */
 
   stm32_foc_adc_start(dev, true);
@@ -2096,15 +2127,15 @@ static int stm32_foc_pwm_off(struct foc_dev_s *dev, bool off)
 
   if (off)
     {
-      /* Force all transistors to low state */
+      /* High-side transistors off, low-side transistors on */
 
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN1, PWM_MODE_HSHI_LSLO);
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN2, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN1, PWM_MODE_HSLO_LSHI);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN2, PWM_MODE_HSLO_LSHI);
 #if CONFIG_MOTOR_FOC_PHASES > 2
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN3, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN3, PWM_MODE_HSLO_LSHI);
 #endif
 #if CONFIG_MOTOR_FOC_PHASES > 3
-      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN4, PWM_MODE_HSHI_LSLO);
+      PWM_MODE_UPDATE(pwm, STM32_PWM_CHAN4, PWM_MODE_HSLO_LSHI);
 #endif
 
       /* Disable complementary outputs */

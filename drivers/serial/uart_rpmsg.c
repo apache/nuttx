@@ -537,7 +537,7 @@ static int uart_rpmsg_ioctl(FAR struct file *filep, int cmd,
 #if defined(CONFIG_TTY_SIGINT) || defined(CONFIG_TTY_SIGTSTP)
       case TIOCSCTTY:
         {
-          if (arg < 0)
+          if ((int)arg < 0)
             {
               return -EINVAL;
             }

@@ -42,13 +42,15 @@ def main():
         print("Usage: python %s <System.map> <stackdump.log>" % argv[0])
         quit()
 
-    for line in open(argv[1], "r"):
-        try:
-            address, type, symbol = line[:-1].split(" ")
-            if type == "T" or type == "t" or type == "W" or type == "w":
-                syms.append((int(address, 16), symbol))
-        except AttributeError:
-            pass
+    with open(argv[1], "r") as symbols:
+        for line in symbols:
+            fields = line.split(None, 2)
+            if len(fields) != 3:
+                continue
+
+            address, kind, symbol = fields
+            if kind in ("T", "t", "W", "w"):
+                syms.append((int(address, 16), symbol.rstrip()))
 
     callstack = []
     for line in open(argv[2], "r"):
