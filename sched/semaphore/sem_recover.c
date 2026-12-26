@@ -138,6 +138,7 @@ void nxsem_recover(FAR struct tcb_s *tcb, tstate_t exit_state)
   /* Release all semaphore holders for the task */
 
   nxsem_release_all(tcb);
+  nxsem_protect_release_all(tcb);
 
   leave_critical_section(flags);
 }
