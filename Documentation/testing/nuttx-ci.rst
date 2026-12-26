@@ -289,3 +289,15 @@ rules and the ``master``-only gate are the same. A dependency that cannot be
 fetched or applied fails the job in both workflows. Both workflows skip a
 dependency that is already merged, and fail on a dependency that is closed
 without merge.
+
+Fork Branch Cleanup
+===================
+
+GitHub deletes the branch of a merged PR from a fork only if the person merging
+can write to that fork, which is rarely the case. The workflow
+``.github/workflows/fork-branch-cleanup.yml`` deletes these branches when a
+contributor syncs the ``master`` branch of their fork.
+
+It does nothing in the NuttX repository, or in forks that have not turned on
+"Automatically delete head branches" in their settings. Branches with new
+commits, protected branches and branches used by an open PR are kept.
