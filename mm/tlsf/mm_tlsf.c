@@ -136,9 +136,11 @@ struct mm_heap_s
   rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
-  /* Mutex for the growth of the heap with sbrk() */
+  /* Mutex for the growth of the heap with sbrk().  Recursive: fork() holds
+   * it, and the kernel can allocate in the heap of the caller.
+   */
 
-  mutex_t mm_brklock;
+  rmutex_t mm_brklock;
 #endif
 
   /* This is the size of the heap provided to mm */
@@ -702,6 +704,31 @@ static void memdump_handler(FAR void *ptr, size_t size, int used,
     }
 }
 
+#ifdef CONFIG_ARCH_HAVE_FORK
+/****************************************************************************
+ * Name: mm_fork_restore
+ *
+ * Description:
+ *   The holder of a copied lock is a thread of the parent.  Make the copy
+ *   free, or give it to the caller with the same count if it held the lock
+ *   before fork().  The count can be 0: a signal handler can interrupt
+ *   nxrmutex_lock() after the change of the holder.
+ *
+ ****************************************************************************/
+
+static void mm_fork_restore(FAR rmutex_t *lock, bool held)
+{
+  unsigned int count = lock->count;
+
+  nxrmutex_init(lock);
+  if (held)
+    {
+      nxrmutex_restorelock(lock, 1);
+      lock->count = count;
+    }
+}
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -875,18 +902,11 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
    * same time.  Hold the break until the heap includes the new pages.
    */
 
-  do
-    {
-      ret = nxsem_wait(&heap->mm_brklock.sem);
-    }
-  while (ret == -EINTR);
-
+  ret = nxrmutex_lock(&heap->mm_brklock);
   if (ret < 0)
     {
       return ret;
     }
-
-  nxmutex_add_backtrace(&heap->mm_brklock);
 
   /* Get the current break address (NOTE: assumes region 0). */
 
@@ -935,7 +955,7 @@ int mm_sbrk(FAR struct mm_heap_s *heap, intptr_t incr, FAR void **mem)
     }
 
 out:
-  nxmutex_unlock(&heap->mm_brklock);
+  nxrmutex_unlock(&heap->mm_brklock);
   return ret;
 }
 
@@ -1340,7 +1360,7 @@ void mm_initialize_heap(FAR const struct mm_heap_config_s *config,
 
   nxrmutex_init(&(*heap)->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
-  nxmutex_init(&(*heap)->mm_brklock);
+  nxrmutex_init(&(*heap)->mm_brklock);
 #endif
 
   /* Add the initial region of memory to the heap */
@@ -2167,7 +2187,7 @@ void mm_uninitialize(FAR struct mm_heap_s *heap)
 #endif
   nxrmutex_destroy(&heap->mm_lock);
 #ifdef CONFIG_BUILD_KERNEL
-  nxmutex_destroy(&heap->mm_brklock);
+  nxrmutex_destroy(&heap->mm_brklock);
 #endif
   tlsf_destroy(&heap->mm_tlsf);
 
@@ -2232,3 +2252,92 @@ size_t mm_heapfree_largest(FAR struct mm_heap_s *heap)
 
   return max_free;
 }
+
+#ifdef CONFIG_ARCH_HAVE_FORK
+/****************************************************************************
+ * Name: mm_fork_prepare
+ *
+ * Description:
+ *   fork() copies the heap.  Take the two locks of the heap before that, in
+ *   the order of mm_sbrk(): then no other thread changes the heap or its
+ *   break during the copy.
+ *
+ *   A caller can hold the locks already (a signal handler that interrupted
+ *   malloc() calls fork()).  A caller that holds mm_lock does not wait for
+ *   mm_brklock, because the thread in mm_sbrk() can wait for mm_lock.
+ *
+ * Input Parameters:
+ *   heap - The heap
+ *
+ * Returned Value:
+ *   The locks that the caller held before, for the functions below: a set
+ *   of MM_FORK_HEAP and MM_FORK_BRK.
+ *
+ ****************************************************************************/
+
+int mm_fork_prepare(FAR struct mm_heap_s *heap)
+{
+  int held = 0;
+
+  if (nxrmutex_is_hold(&heap->mm_brklock))
+    {
+      held |= MM_FORK_BRK;
+    }
+
+  if (nxrmutex_is_hold(&heap->mm_lock))
+    {
+      return held | MM_FORK_HEAP;
+    }
+
+  if (held == 0)
+    {
+      DEBUGVERIFY(nxrmutex_lock(&heap->mm_brklock));
+    }
+
+  DEBUGVERIFY(nxrmutex_lock(&heap->mm_lock));
+  return held;
+}
+
+/****************************************************************************
+ * Name: mm_fork_parent
+ *
+ * Description:
+ *   Release the locks that mm_fork_prepare() took.
+ *
+ * Input Parameters:
+ *   heap - The heap
+ *   held - The value that mm_fork_prepare() returned
+ *
+ ****************************************************************************/
+
+void mm_fork_parent(FAR struct mm_heap_s *heap, int held)
+{
+  if ((held & MM_FORK_HEAP) == 0)
+    {
+      DEBUGVERIFY(nxrmutex_unlock(&heap->mm_lock));
+      if (held == 0)
+        {
+          DEBUGVERIFY(nxrmutex_unlock(&heap->mm_brklock));
+        }
+    }
+}
+
+/****************************************************************************
+ * Name: mm_fork_child
+ *
+ * Description:
+ *   Correct the copies of the locks.  The child calls this before it uses
+ *   the heap.
+ *
+ * Input Parameters:
+ *   heap - The heap
+ *   held - The value that mm_fork_prepare() returned
+ *
+ ****************************************************************************/
+
+void mm_fork_child(FAR struct mm_heap_s *heap, int held)
+{
+  mm_fork_restore(&heap->mm_brklock, (held & MM_FORK_BRK) != 0);
+  mm_fork_restore(&heap->mm_lock, (held & MM_FORK_HEAP) != 0);
+}
+#endif /* CONFIG_ARCH_HAVE_FORK */

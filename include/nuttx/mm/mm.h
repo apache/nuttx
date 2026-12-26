@@ -371,6 +371,15 @@ void mm_addregion(FAR struct mm_heap_s *heap, FAR void *heapstart,
                   size_t heapsize);
 void mm_uninitialize(FAR struct mm_heap_s *heap);
 
+/* Functions contained in mm_fork.c *****************************************/
+
+#define MM_FORK_HEAP (1 << 0) /* The caller of fork() held the heap lock */
+#define MM_FORK_BRK  (1 << 1) /* The caller of fork() held the sbrk() lock */
+
+int mm_fork_prepare(FAR struct mm_heap_s *heap);
+void mm_fork_parent(FAR struct mm_heap_s *heap, int held);
+void mm_fork_child(FAR struct mm_heap_s *heap, int held);
+
 /* Functions contained in umm_initialize.c **********************************/
 
 void umm_initialize(FAR void *heap_start, size_t heap_size);

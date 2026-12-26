@@ -255,9 +255,11 @@ struct mm_heap_s
   rmutex_t mm_lock;
 
 #ifdef CONFIG_BUILD_KERNEL
-  /* Mutex for the growth of the heap with sbrk() */
+  /* Mutex for the growth of the heap with sbrk().  Recursive: fork() holds
+   * it, and the kernel can allocate in the heap of the caller.
+   */
 
-  mutex_t mm_brklock;
+  rmutex_t mm_brklock;
 #endif
 
   /* This is the size of the heap provided to mm */
