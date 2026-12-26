@@ -95,6 +95,185 @@ config MM_POOL_PARAM
 		For multiple CPUs list one such brace group per CPU, separated by
 		commas.
 
+menuconfig MM_KFENCE
+	bool "Sampled heap checks"
+	default n
+	depends on MM_DEFAULT_MANAGER && BUILD_FLAT && !SMP && !MM_KASAN
+	depends on FRAME_POINTER
+	---help---
+		Check a tail canary at free, resize and quarantine eviction.
+		Retain small freed blocks and recent free records.  The table
+		holds 1024 records by default.  The quarantine retains up to
+		512 KiB of payload in addition to the static tables.  See the
+		memory manager documentation for coverage and memory costs.
+		Keep frame pointers for allocation traces. On x86-64 the
+		walk stops at the current task's stack limits. An allocation
+		failure may evict blocks early and shorten the check window.
+
+if MM_KFENCE
+
+config MM_KFENCE_SAMPLE_N
+	int "Select one allocation per block of N decisions"
+	range 1 2147483647
+	default 1
+	---help---
+		Use one to check all eligible allocations.  Otherwise a hash
+		of each block number selects the position.  Increasing this
+		value reduces coverage without reducing static table sizes.
+
+choice
+	prompt "Heap checker profile"
+	default MM_KFENCE_TIER_STANDARD
+	---help---
+		Set initial capacities for new configurations. Individual
+		settings can be overridden. Recheck explicit values after
+		switching profiles in an existing configuration.
+
+config MM_KFENCE_TIER_LITE
+	bool "Lite"
+
+config MM_KFENCE_TIER_STANDARD
+	bool "Standard"
+
+config MM_KFENCE_TIER_FULL
+	bool "Full"
+
+endchoice
+
+config MM_KFENCE_BT_DEPTH
+	int "Allocation backtrace depth"
+	range 4 8
+	default 4 if MM_KFENCE_TIER_LITE
+	default 8
+
+config MM_KFENCE_MAX_TRACK
+	int "Heap tracking records"
+	range 256 2048
+	default 256 if MM_KFENCE_TIER_LITE
+	default 2048 if MM_KFENCE_TIER_FULL
+	default 1024
+	---help---
+		Live allocations and retained release records share this table.
+		A smaller table also reduces the growth snapshot capacity.
+		Check dropped in kfence stats when choosing a capacity.
+
+config MM_KFENCE_HASH_BUCKETS
+	int
+	default 512 if MM_KFENCE_MAX_TRACK <= 256
+	default 1024 if MM_KFENCE_MAX_TRACK <= 512
+	default 2048 if MM_KFENCE_MAX_TRACK <= 1024
+	default 4096
+
+config MM_KFENCE_QUARANTINE_MAX
+	int "Maximum quarantined blocks"
+	range 1 64
+	default 16 if MM_KFENCE_TIER_LITE
+	default 64 if MM_KFENCE_TIER_FULL
+	default 32
+	---help---
+		The FIFO evicts the oldest block when the count or payload
+		limit would be exceeded.  A shorter FIFO allows earlier reuse.
+
+config MM_KFENCE_FP_SLOTS
+	int "Payload fingerprint slots"
+	range 1 MM_KFENCE_QUARANTINE_MAX if MM_KFENCE_QUARANTINE_MAX < 32
+	range 1 32
+	default 32 if MM_KFENCE_QUARANTINE_MAX >= 32
+	default MM_KFENCE_QUARANTINE_MAX
+	---help---
+		Reserve up to 32 fingerprint slots for the quarantine.
+		With fewer slots, a block admitted when the pool is full
+		keeps only its tail check.  Payload writes after release can
+		go undetected.  See fallback and canary_only in kfence stats.
+
+config MM_KFENCE_QUARANTINE_BUDGET_BYTES
+	int "Quarantine payload limit in bytes"
+	range 1 1048576
+	default 131072 if MM_KFENCE_TIER_LITE
+	default 1048576 if MM_KFENCE_TIER_FULL
+	default 524288
+	---help---
+		Cap the total requested payload of up to 64 quarantined
+		blocks.  A lower limit can shorten the detection window.
+		Blocks larger than the limit bypass quarantine.
+
+config MM_KFENCE_LEAK
+	bool "Manual allocation growth warnings"
+	default n
+	depends on SCHED_BACKTRACE
+	---help---
+		Snapshot live tracked allocations and compare groups by task
+		and allocation site.  The scores are experimental heuristics.
+		No periodic scanning task is created.
+
+if MM_KFENCE_LEAK
+
+config MM_KFENCE_LEAK_SNAP_MAX
+	int "Objects in a growth scan snapshot"
+	range 8 MM_KFENCE_MAX_TRACK
+	default 128 if MM_KFENCE_TIER_LITE
+	default MM_KFENCE_MAX_TRACK
+	---help---
+		Excess objects count toward eligibility but cannot be scored.
+		Check snap_overflow and the coverage line in the scan output.
+
+config MM_KFENCE_LEAK_GROUPS_MAX
+	int "Maximum groups per growth scan"
+	range 8 256
+	default 32 if MM_KFENCE_TIER_LITE
+	default 256 if MM_KFENCE_TIER_FULL
+	default 128
+	---help---
+		Limit the number of task and call site pairs retained in each
+		of the current and previous scans. A smaller limit saves RAM
+		but objects in excess groups cannot contribute to a warning.
+
+config MM_KFENCE_LEAK_W_AGE
+	int "Weight for old allocations (T)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_W_COUNT
+	int "Weight for a growing object count (N)"
+	range 0 100
+	default 30
+
+config MM_KFENCE_LEAK_W_BYTES
+	int "Weight for growth in total and mean size (B)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_W_EXITED
+	int "Weight for an exited allocating task (E)"
+	range 0 100
+	default 30
+
+config MM_KFENCE_LEAK_W_STREAK
+	int "Weight for consecutive count increases (S)"
+	range 0 100
+	default 20
+
+config MM_KFENCE_LEAK_THRESHOLD
+	int "Allocation growth warning threshold"
+	range 0 500
+	default 60
+	---help---
+		Warn when the sum of the active weights exceeds this value.
+		Set a weight to zero to ignore that feature.  A threshold
+		at or above the sum of all weights disables warnings.
+
+config MM_KFENCE_LEAK_AGE_MS
+	int "Minimum allocation age in milliseconds"
+	range 0 2147483647
+	default 2000
+	---help---
+		Apply the age weight when the oldest member of a group has
+		lived longer than this interval.
+
+endif # MM_KFENCE_LEAK
+
+endif # MM_KFENCE
+
 config MM_INLINE_ADDFREECHUNK
 	bool "Inline mm_addfreechunk()"
 	default !DEFAULT_SMALL
