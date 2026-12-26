@@ -347,11 +347,13 @@ struct uart_dev_s
   /* State data */
 
   uint16_t             open_count;   /* Number of times the device has been opened */
+#ifdef CONFIG_SERIAL_ESCAPE_FILTER
   uint8_t              escape;       /* VT100/ANSI escape sequence echo-
-                                       * suppression state (see the
-                                       * UART_ESCAPE_* values used in
-                                       * uart_readv())
-                                       */
+                                      * suppression state (see the
+                                      * UART_ESCAPE_* values used in
+                                      * uart_readv())
+                                      */
+#endif
 #ifdef CONFIG_SERIAL_REMOVABLE
   volatile bool        disconnected; /* true: Removable device is not connected */
 #endif
