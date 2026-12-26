@@ -193,6 +193,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
 
     _iram_end = ABSOLUTE(.);
   } >UIRAM AT>ROM

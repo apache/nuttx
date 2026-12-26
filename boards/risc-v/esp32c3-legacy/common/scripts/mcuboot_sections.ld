@@ -128,6 +128,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
     *libarch.a:esp32c3_spiflash.*(.literal .text .literal.* .text.*)
     esp32c3_head.*(.literal .text .literal.* .text.*)
     esp32c3_start.*(.literal .text .literal.* .text.*)

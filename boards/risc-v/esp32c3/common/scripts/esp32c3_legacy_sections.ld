@@ -37,6 +37,7 @@ SECTIONS
 
     *(.iram1)
     *(.iram1.*)
+    *(.ramfunc .ramfunc.*)
 
     *libarch.a:brownout.*(.text .text.* .literal .literal.*)
     *libarch.a:cpu.*(.text .text.* .literal .literal.*)

@@ -152,6 +152,7 @@ SECTIONS
 
     _iram_text_start = ABSOLUTE(.);
     *(.iram1 .iram1.*)
+    *(.ramfunc .ramfunc.*)
     *librtc.a:(.literal .text .literal.* .text.*)
     *libarch.a:esp_spiflash.*(.literal .text .literal.* .text.*)
     *libarch.a:*esp_clk.*(.text .text.* .literal .literal.*)

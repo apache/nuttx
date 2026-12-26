@@ -90,6 +90,7 @@ SECTIONS
     /* Code marked as running out of IRAM */
 
     *(.iram1 .iram1.*)
+    *(.ramfunc .ramfunc.*)
 
     ARCHLIB:esp32s3_cpuindex.*(.literal .text .literal.* .text.*)
     ARCHLIB:esp32s3_user.*(.literal .text .literal.* .text.*)
