@@ -1187,7 +1187,6 @@ static int gdb_send_error_packet(FAR struct gdb_state_s *state,
 
 static void gdb_update_regcache(FAR struct gdb_state_s *state)
 {
-  FAR struct tcb_s *tcb = nxsched_get_tcb(state->pid);
   FAR uint8_t *reg;
 
   if (state->pid == _SCHED_GETTID())
@@ -1202,21 +1201,71 @@ static void gdb_update_regcache(FAR struct gdb_state_s *state)
           reg = state->running_regs;
         }
     }
-  else if (tcb != NULL)
-    {
-      reg = (FAR uint8_t *)tcb->xcp.regs;
-    }
   else
     {
-      /* The task is gone; report zeroed registers instead of whatever
-       * the save buffer holds from an earlier query.
-       */
+      /* Other threads are resolved with a TCB reference per command. */
 
-      memset(state->running_regs, 0, XCPTCONTEXT_SIZE);
-      reg = state->running_regs;
+      reg = NULL;
     }
 
   state->xcpregs = reg;
+}
+
+/****************************************************************************
+ * Name: gdb_get_regcache
+ *
+ * Description:
+ *   Get a register cache and hold a TCB reference for other threads.
+ *
+ * Input Parameters:
+ *   state - The pointer to the GDB state structure.
+ *   tcb   - Returns the referenced TCB, or NULL for the current thread.
+ *
+ * Returned Value:
+ *   The register cache of the selected thread.
+ ****************************************************************************/
+
+static FAR char *gdb_get_regcache(FAR struct gdb_state_s *state,
+                                  FAR struct tcb_s **tcb)
+{
+  FAR struct tcb_s *t;
+
+  *tcb = NULL;
+
+  if (state->pid == _SCHED_GETTID())
+    {
+      return state->xcpregs;
+    }
+
+  t = nxsched_get_tcb(state->pid);
+  if (t == NULL)
+    {
+      /* The task is gone; report zeroed registers. */
+
+      memset(state->running_regs, 0, XCPTCONTEXT_SIZE);
+      return (FAR char *)state->running_regs;
+    }
+
+  *tcb = t;
+  return (FAR char *)t->xcp.regs;
+}
+
+/****************************************************************************
+ * Name: gdb_put_regcache
+ *
+ * Description:
+ *   Release the TCB reference held by gdb_get_regcache.
+ *
+ * Input Parameters:
+ *   tcb - The referenced TCB, or NULL for the current thread.
+ ****************************************************************************/
+
+static void gdb_put_regcache(FAR struct tcb_s *tcb)
+{
+  if (tcb != NULL)
+    {
+      nxsched_put_tcb(tcb);
+    }
 }
 
 static FAR const struct reginfo_s *gdb_find_reginfo(int regnum)
@@ -1254,7 +1303,8 @@ static FAR const struct reginfo_s *gdb_find_reginfo(int regnum)
 
 static int gdb_read_registers(FAR struct gdb_state_s *state)
 {
-  FAR const char *xcpregs = state->xcpregs;
+  FAR struct tcb_s *tcb;
+  FAR const char *xcpregs = gdb_get_regcache(state, &tcb);
   ssize_t offset = 0; /* Offset in g/G packet */
   size_t i;
   int ret;
@@ -1283,6 +1333,7 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
                             &value, reg->size);
           if (ret < 0)
             {
+              gdb_put_regcache(tcb);
               return ret;
             }
         }
@@ -1292,6 +1343,7 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
 
   state->pkt_len = offset * 2;
   gdb_send_packet(state);
+  gdb_put_regcache(tcb);
   return 0;
 }
 
@@ -1315,7 +1367,8 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
 
 static int gdb_write_registers(FAR struct gdb_state_s *state)
 {
-  FAR char *xcpregs = state->xcpregs;
+  FAR struct tcb_s *tcb;
+  FAR char *xcpregs = gdb_get_regcache(state, &tcb);
   ssize_t offset = 0; /* Offset in g/G packet */
   size_t i;
   int ret;
@@ -1340,6 +1393,7 @@ static int gdb_write_registers(FAR struct gdb_state_s *state)
     }
 
   gdb_send_ok_packet(state);
+  gdb_put_regcache(tcb);
   return 0;
 }
 
@@ -1362,7 +1416,8 @@ static int gdb_write_registers(FAR struct gdb_state_s *state)
 
 static int gdb_read_register(FAR struct gdb_state_s *state)
 {
-  FAR const char *xcpregs = state->xcpregs;
+  FAR struct tcb_s *tcb;
+  FAR const char *xcpregs = gdb_get_regcache(state, &tcb);
   FAR const struct reginfo_s *reg;
   uintptr_t value = 0;
   uintptr_t regnum;
@@ -1372,12 +1427,14 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
   ret = gdb_expect_integer(state, &regnum);
   if (ret < 0)
     {
+      gdb_put_regcache(tcb);
       return ret;
     }
 
   reg = gdb_find_reginfo(regnum);
   if (reg == NULL)
     {
+      gdb_put_regcache(tcb);
       return -EINVAL;
     }
 
@@ -1394,11 +1451,13 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
                     &value, reg->size);
   if (ret < 0)
     {
+      gdb_put_regcache(tcb);
       return ret;
     }
 
   state->pkt_len = ret;
   gdb_send_packet(state);
+  gdb_put_regcache(tcb);
   return 0;
 }
 
@@ -1423,7 +1482,8 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
 
 static int gdb_write_register(FAR struct gdb_state_s *state)
 {
-  FAR char *xcpregs = state->xcpregs;
+  FAR struct tcb_s *tcb;
+  FAR char *xcpregs = gdb_get_regcache(state, &tcb);
   FAR const struct reginfo_s *reg;
   uintptr_t value = 0;
   uintptr_t regnum;
@@ -1434,18 +1494,21 @@ static int gdb_write_register(FAR struct gdb_state_s *state)
   ret = gdb_expect_integer(state, &regnum);
   if (ret < 0)
     {
+      gdb_put_regcache(tcb);
       return ret;
     }
 
   reg = gdb_find_reginfo(regnum);
   if (reg == NULL)
     {
+      gdb_put_regcache(tcb);
       return -EINVAL;
     }
 
   ret = gdb_expect_separator(state, '=');
   if (ret < 0)
     {
+      gdb_put_regcache(tcb);
       return ret;
     }
 
@@ -1453,12 +1516,14 @@ static int gdb_write_register(FAR struct gdb_state_s *state)
                     state->pkt_next, gdb_remaining_len(state));
   if (ret < 0)
     {
+      gdb_put_regcache(tcb);
       return ret;
     }
 
   memcpy(xcpregs + reg->toffset, &value, reg->size);
 
   gdb_send_ok_packet(state);
+  gdb_put_regcache(tcb);
   return 0;
 }
 
