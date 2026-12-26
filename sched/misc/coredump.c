@@ -77,12 +77,22 @@
  * memory regions.
  */
 
+/* A region is emitted when its own level is at least the active one:
+ * FULL dumps keep everything, THREADS keeps the per-task data and the
+ * regions marked for it, CURRENT keeps only the regions tied to the
+ * crashing task.
+ */
+
+#define COREDUMP_KEEP_REGION(r, level) \
+        (PF_COREDUMP_LEVEL((r)->flags) >= (level))
+
 struct elf_dumpinfo_s
 {
   FAR const struct memory_region_s *regions;
   FAR struct lib_outstream_s       *stream;
   pid_t                             pid;
   FAR struct tcb_s                 *tcb;
+  uint32_t                          level;
 };
 
 /****************************************************************************
@@ -92,8 +102,18 @@ struct elf_dumpinfo_s
 static uint8_t g_running_regs[XCPTCONTEXT_SIZE]
                aligned_data(XCPTCONTEXT_ALIGN);
 
+#ifdef CONFIG_BOARD_COREDUMP_DEV
+/* Sequence number of the next core dump written to the device. */
+
+static uint32_t g_coredump_seqno;
+#endif
+
 #ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
-static struct lib_lzfoutstream_s  g_lzfstream;
+static union
+{
+  struct lib_lzfoutstream_s o;
+  struct lib_lzfsistream_s  i;
+} g_lzfstream;
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
@@ -451,11 +471,14 @@ static void elf_emit_note(FAR struct elf_dumpinfo_s *cinfo)
           elf_emit_tcb_note(cinfo, rtcb);
         }
 
-      for (i = 0; i < g_npidhash; i++)
+      if (cinfo->level != COREDUMP_LEVEL_CURRENT)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          for (i = 0; i < g_npidhash; i++)
             {
-              elf_emit_tcb_note(cinfo, g_pidhash[i]);
+              if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+                {
+                  elf_emit_tcb_note(cinfo, g_pidhash[i]);
+                }
             }
         }
     }
@@ -548,11 +571,14 @@ static void elf_emit_stack(FAR struct elf_dumpinfo_s *cinfo)
           elf_emit_tcb_stack(cinfo, rtcb);
         }
 
-      for (i = 0; i < g_npidhash; i++)
+      if (cinfo->level != COREDUMP_LEVEL_CURRENT)
         {
-          if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+          for (i = 0; i < g_npidhash; i++)
             {
-              elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+              if (g_pidhash[i] != NULL && g_pidhash[i] != rtcb)
+                {
+                  elf_emit_tcb_stack(cinfo, g_pidhash[i]);
+                }
             }
         }
     }
@@ -574,8 +600,13 @@ static void elf_emit_memory(FAR struct elf_dumpinfo_s *cinfo, int memsegs)
 {
   int i;
 
-  for (i = 0; i < memsegs; i++)
+  for (i = 0; cinfo->regions[i].start < cinfo->regions[i].end; i++)
     {
+      if (!COREDUMP_KEEP_REGION(&cinfo->regions[i], cinfo->level))
+        {
+          continue;
+        }
+
       if (cinfo->regions[i].flags & PF_REGISTER)
         {
           FAR uintptr_t *start = (FAR uintptr_t *)cinfo->regions[i].start;
@@ -823,7 +854,7 @@ coredump_print_memory_regions(FAR const struct memory_region_s *regions)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-static void coredump_dump_syslog(pid_t pid)
+static void coredump_dump_syslog(pid_t pid, uint32_t level)
 {
   FAR void *stream;
   FAR const char *streamname;
@@ -851,13 +882,13 @@ static void coredump_dump_syslog(pid_t pid)
 
   /* Initialize LZF compression stream */
 
-  lib_lzfoutstream(&g_lzfstream, stream);
-  stream = &g_lzfstream;
+  lib_lzfoutstream(&g_lzfstream.o, stream);
+  stream = &g_lzfstream.o;
 #  endif
 
   /* Do core dump */
 
-  coredump(g_regions, stream, pid);
+  coredump(g_regions, stream, pid, level);
 
 #  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
   _alert("Coredump finish (Compression Enabled). %s formatted\n",
@@ -879,9 +910,10 @@ static void coredump_dump_syslog(pid_t pid)
  ****************************************************************************/
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
-static void coredump_dump_dev(pid_t pid)
+static void coredump_dump_dev(pid_t pid, uint32_t level)
 {
   FAR void *stream = &g_devstream;
+  struct coredump_head_s head;
   int ret;
 
 # if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || defined(CONFIG_BOARD_COREDUMP_MTDDEV)
@@ -904,12 +936,20 @@ static void coredump_dump_dev(pid_t pid)
     }
 # endif
 
+  /* The head stays outside a compressed payload so a reader can find
+   * and compare dumps without inflating them.
+   */
+
+  head.magic = COREDUMP_MAGIC;
+  head.seqno = g_coredump_seqno++;
+  lib_stream_puts(stream, &head, sizeof(head));
+
 # ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
-  lib_lzfoutstream(&g_lzfstream, stream);
-  stream = &g_lzfstream;
+  lib_lzfoutstream(&g_lzfstream.o, stream);
+  stream = &g_lzfstream.o;
 # endif
 
-  ret = coredump(g_regions, stream, pid);
+  ret = coredump(g_regions, stream, pid, level);
   if (ret < 0)
     {
       _alert("Coredump fail %d\n", ret);
@@ -1149,18 +1189,26 @@ int coredump_initialize(void)
 
 void coredump_dump(pid_t pid)
 {
+  uint32_t level;
+
   /* Disable KASAN to avoid false positive */
 
   kasan_stop();
+
+#ifdef CONFIG_BOARD_COREDUMP_FULL
+  level = COREDUMP_LEVEL_FULL;
+#else
+  level = COREDUMP_LEVEL_CURRENT;
+#endif
 
 #ifdef CONFIG_BOARD_COREDUMP_PRINT_REGIONS
   coredump_print_memory_regions(g_regions);
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_SYSLOG
-  coredump_dump_syslog(pid);
+  coredump_dump_syslog(pid, level);
 #elif defined(CONFIG_BOARD_COREDUMP_DEV)
-  coredump_dump_dev(pid);
+  coredump_dump_dev(pid, level);
 #endif
 }
 
@@ -1168,23 +1216,25 @@ void coredump_dump(pid_t pid)
  * Name: coredump
  *
  * Description:
- *   This function for generating core dump stream.
+ *   This function for generating core dump stream, at a given level.
  *
  ****************************************************************************/
 
 int coredump(FAR const struct memory_region_s *regions,
              FAR struct lib_outstream_s *stream,
-             pid_t pid)
+             pid_t pid, uint32_t level)
 {
   struct elf_dumpinfo_s cinfo;
   irqstate_t flags;
   int memsegs = 0;
   int stksegs;
+  int i;
 
   cinfo.regions = regions;
   cinfo.stream  = stream;
   cinfo.pid     = pid;
   cinfo.tcb     = NULL;
+  cinfo.level   = level;
 
   flags = enter_critical_section();
 
@@ -1199,6 +1249,14 @@ int coredump(FAR const struct memory_region_s *regions,
 
       stksegs = 1;
     }
+  else if (cinfo.level == COREDUMP_LEVEL_CURRENT)
+    {
+      /* The notes and stacks of the other tasks are skipped at this
+       * level.
+       */
+
+      stksegs = 1;
+    }
   else
     {
       stksegs = elf_get_ntcb();
@@ -1208,8 +1266,13 @@ int coredump(FAR const struct memory_region_s *regions,
 
   if (cinfo.regions != NULL)
     {
-      for (; cinfo.regions[memsegs].start <
-             cinfo.regions[memsegs].end; memsegs++);
+      for (i = 0; cinfo.regions[i].start < cinfo.regions[i].end; i++)
+        {
+          if (COREDUMP_KEEP_REGION(&cinfo.regions[i], cinfo.level))
+            {
+              memsegs++;
+            }
+        }
     }
 
   /* Fill notes section, with additional one for program header,
@@ -1256,3 +1319,127 @@ int coredump(FAR const struct memory_region_s *regions,
 
   return OK;
 }
+
+/****************************************************************************
+ * Name: coredump_get_info
+ *
+ * Description:
+ *   Read a stored coredump's metadata (size/time/uname) from the info
+ *   note.  base points at the payload, right after the plaintext head.
+ *
+ * Input Parameters:
+ *   stream     - The stream to read from.
+ *   base       - Offset of the payload inside the stream.
+ *   info       - Location to return the metadata in.
+ *   compressed - Location to report whether the payload is compressed.
+ *
+ * Returned Value:
+ *   Zero on success, negative errno on failure.
+ *
+ ****************************************************************************/
+
+int coredump_get_info(FAR struct lib_sistream_s *stream,
+                      off_t base,
+                      FAR struct coredump_info_s *info,
+                      FAR bool *compressed)
+{
+  char name[COREDUMP_INFONAME_SIZE];
+  char magic[2];
+  Elf_Ehdr ehdr;
+  Elf_Phdr phdr;
+  Elf_Nhdr nhdr;
+  int ret;
+
+  lib_stream_seek(stream, base, SEEK_SET);
+  ret = lib_stream_gets(stream, magic, sizeof(magic));
+  if (ret != sizeof(magic))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  lib_stream_seek(stream, base, SEEK_SET);
+
+  *compressed = false;
+  if (magic[0] == 'Z' && magic[1] == 'V')
+    {
+      *compressed = true;
+#ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+      lib_lzfsistream(&g_lzfstream.i, stream);
+      base = 0;
+      stream = (FAR struct lib_sistream_s *)&g_lzfstream.i;
+#else
+      return -ENOTSUP;
+#endif
+    }
+
+  ret = lib_stream_gets(stream, &ehdr, sizeof(ehdr));
+  if (ret != sizeof(ehdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (memcmp(ehdr.e_ident, ELFMAG, EI_MAGIC_SIZE) != 0)
+    {
+      return -EINVAL;
+    }
+
+  /* The last program header contains the info note. */
+
+  ret = lib_stream_seek(stream, base + ehdr.e_phoff +
+                        ehdr.e_phentsize * (ehdr.e_phnum - 1),
+                        SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &phdr, sizeof(phdr));
+  if (ret != sizeof(phdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  ret = lib_stream_seek(stream, base + phdr.p_offset, SEEK_SET);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = lib_stream_gets(stream, &nhdr, sizeof(nhdr));
+  if (ret != sizeof(nhdr))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (nhdr.n_type != COREDUMP_MAGIC ||
+      nhdr.n_namesz != COREDUMP_INFONAME_SIZE ||
+      nhdr.n_descsz != sizeof(struct coredump_info_s))
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, name, nhdr.n_namesz);
+  if (ret != nhdr.n_namesz)
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (strncmp(name, "NuttX", 6) != 0)
+    {
+      return -EINVAL;
+    }
+
+  ret = lib_stream_gets(stream, info, sizeof(*info));
+  if (ret != sizeof(*info))
+    {
+      return ret < 0 ? ret : -EIO;
+    }
+
+  if (info->size == 0)
+    {
+      return -EINVAL;
+    }
+
+  return OK;
+}
+
