@@ -1059,7 +1059,7 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       tx_byte_len = (total + alignment - 1) & (~(alignment - 1));
       uint32_t *temp = kmm_memalign(alignment, tx_byte_len);
 
-      memcpy(temp, txbuffer, tx_byte_len);
+      memcpy(temp, txbuffer, total);
       txbuffer_temp = (uint8_t *)temp;
       tp = txbuffer_temp;
       tx_realoc = true;
