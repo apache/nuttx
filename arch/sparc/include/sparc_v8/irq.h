@@ -336,6 +336,22 @@
 
 #define CONTEXT_CONTROL_INTERRUPT_FRAME_SIZE (CPU_MINIMUM_STACK_FRAME_SIZE + 0x50 + 32*4)
 
+/* The local and input registers of the interrupted task: the trap handler
+ * saves them on the stack of the task, right above the interrupt stack
+ * frame.  They are REG_R16 to REG_R31 of the register array.
+ */
+
+#define PRE_STACK_FRAME_OFFSET        CONTEXT_CONTROL_INTERRUPT_FRAME_SIZE
+
+#define PRE_STACK_FRAME_L0_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x00)
+#define PRE_STACK_FRAME_L2_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x08)
+#define PRE_STACK_FRAME_L4_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x10)
+#define PRE_STACK_FRAME_L6_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x18)
+#define PRE_STACK_FRAME_I0_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x20)
+#define PRE_STACK_FRAME_I2_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x28)
+#define PRE_STACK_FRAME_I4_OFFSET     (PRE_STACK_FRAME_OFFSET + 0x30)
+#define PRE_STACK_FRAME_I6_FP_OFFSET  (PRE_STACK_FRAME_OFFSET + 0x38)
+
 /* Offsets of fields with Context_Control for assembly routines. */
 
 /* This macro defines an offset into the context for use in assembly. */
