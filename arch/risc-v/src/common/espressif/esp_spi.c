@@ -1134,6 +1134,10 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       trans.rcv_buffer = (uint8_t *)rp;
       trans.send_buffer = (uint8_t *)tp;
 
+      /* Keep CS active between the chunks of a single exchange */
+
+      trans.cs_keep_active = priv->dev_cfg->cs_hold || bytes > n;
+
       spi_hal_setup_trans(priv->ctx, priv->dev_cfg, &trans);
 
       spi_hal_setup_device(priv->ctx, priv->dev_cfg);
