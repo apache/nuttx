@@ -85,6 +85,7 @@
 /* Telnet control */
 
 #define TELNET_IAC            255
+#define TELNET_IP             244   /* Interrupt Process */
 #define TELNET_WILL           251
 #define TELNET_WONT           252
 #define TELNET_DO             253
@@ -124,6 +125,7 @@ struct telnet_dev_s
   uint8_t           td_minor;     /* Minor device number */
   bool              td_sb_iac;    /* Saw IAC within sub-negotiation payload */
   bool              td_txcr;      /* Last byte sent was a CR */
+  bool              td_rxcr;      /* Last byte received was a CR */
   uint16_t          td_offset;    /* Offset to the valid, pending bytes in the rxbuffer */
   uint16_t          td_pending;   /* Number of valid, pending bytes in the rxbuffer */
 #ifdef CONFIG_TELNET_SUPPORT_NAWS
@@ -354,7 +356,7 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                               FAR const char *src, size_t srclen,
                               FAR char *dest, size_t destlen)
 {
-  FAR const char *iac;
+  FAR const char *special;
   size_t ncopy;
   int nread;
   uint8_t ch;
@@ -407,6 +409,23 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                     case TELNET_SE:
                       priv->td_state = STATE_NORMAL;
                       break;
+
+#ifdef CONFIG_TTY_SIGINT
+                    case TELNET_IP:
+
+                      /* Clients in line mode send this for Ctrl-C.  Give
+                       * the reader the character that it stands for.
+                       */
+
+                      if (priv->td_vintr != _POSIX_VDISABLE)
+                        {
+                          telnet_getchar(priv, priv->td_vintr, dest,
+                                         &nread);
+                        }
+
+                      priv->td_state = STATE_NORMAL;
+                      break;
+#endif
 
                     default:
                       priv->td_state = STATE_NORMAL;
@@ -473,6 +492,18 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
             break;
 
           case STATE_NORMAL:
+
+            /* The Enter key arrives as CR LF or as CR NUL, and both must
+             * have the same effect (RFC 1123, 3.3.1).
+             */
+
+            if (priv->td_rxcr && ch == TELNET_NUL)
+              {
+                ch = TELNET_NL;
+              }
+
+            priv->td_rxcr = (ch == TELNET_CR);
+
             if (ch == TELNET_IAC)
               {
                 priv->td_state = STATE_IAC;
@@ -487,10 +518,19 @@ static ssize_t telnet_receive(FAR struct telnet_dev_s *priv,
                     ncopy = srclen;
                   }
 
-                iac = memchr(src, TELNET_IAC, ncopy);
-                if (iac != NULL)
+                special = memchr(src, TELNET_IAC, ncopy);
+                if (special != NULL)
                   {
-                    ncopy = iac - src;
+                    ncopy = special - src;
+                  }
+
+                /* The byte after a CR needs a look too */
+
+                special = priv->td_rxcr ? src :
+                                          memchr(src, TELNET_CR, ncopy);
+                if (special != NULL)
+                  {
+                    ncopy = special - src;
                   }
 
                 if (ncopy > 0)
