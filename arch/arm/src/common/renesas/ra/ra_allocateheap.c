@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra8m1/ra_gpio.c
+ * arch/arm/src/common/renesas/ra/ra_allocateheap.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -26,19 +26,23 @@
 
 #include <nuttx/config.h>
 
-#include <stdint.h>
-#include <time.h>
-#include <errno.h>
-
+#include <sys/types.h>
+#include <assert.h>
 #include <nuttx/debug.h>
-#include <nuttx/irq.h>
+
 #include <nuttx/arch.h>
+#include <nuttx/board.h>
+#include <nuttx/kmalloc.h>
+
 #include <arch/board/board.h>
 
+#include "mpu.h"
 #include "arm_internal.h"
 #include "chip.h"
-#include "ra_gpio.h"
-#include "hardware/ra8m1_pinmap.h"
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
 
 /****************************************************************************
  * Private Data
@@ -53,65 +57,42 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: ra_configgpio
+ * Name: up_allocate_heap
  *
  * Description:
- *   Configure a GPIO pin based on bit-encoded description of the pin.
+ *   This function will be called to dynamically set aside the heap region.
  *
- *   cfgset.cfg is written to the pin's PmnPFS register in a single 32-bit
- *   access: PMR/PSEL/PCR/NCODR/DSCR select the pin's function and drive
- *   characteristics, while PDR/PODR set its initial direction/output level
- *   -- PmnPFS.PDR and PmnPFS.PODR are the same physical bits as
- *   PORTm.PCNTR1's PDR/PODR (RA8M1 User's Manual 19.2.5), so no separate
- *   PCNTR1 write is needed here.
+ *   For the kernel build (CONFIG_BUILD_PROTECTED=y) with both kernel- and
+ *   user-space heaps (CONFIG_MM_KERNEL_HEAP=y), this function provides the
+ *   size of the unprotected, user-space heap.
+ *
+ *   If a protected kernel-space heap is provided, the kernel heap must be
+ *   allocated (and protected) by an analogous up_allocate_kheap().
+ *
+ *   The following memory map is assumed for the flat build:
+ *
+ *     .data region.  Size determined at link time.
+ *     .bss  region  Size determined at link time.
+ *     IDLE thread stack.  Size determined by CONFIG_IDLETHREAD_STACKSIZE.
+ *     Heap.  Extends to the end of SRAM.
+ *
+ *   The following memory map is assumed for the kernel build:
+ *
+ *     Kernel .data region.  Size determined at link time.
+ *     Kernel .bss  region  Size determined at link time.
+ *     Kernel IDLE thread stack.  Size determined by
+ *                           CONFIG_IDLETHREAD_STACKSIZE.
+ *     Padding for alignment
+ *     User .data region.  Size determined at link time.
+ *     User .bss region  Size determined at link time.
+ *     Kernel heap.  Size determined by CONFIG_MM_KERNEL_HEAPSIZE.
+ *     User heap.  Extends to the end of SRAM.
  *
  ****************************************************************************/
 
-void ra_configgpio(gpio_pinset_t cfgset)
+void up_allocate_heap(void **heap_start, size_t *heap_size)
 {
-  uint8_t regval;
-
-  regval = R_PFS_PWPR_PFSWE;
-  putreg8(0, R_PFS_PWPR);
-  putreg8(regval, R_PFS_PWPR);
-
-  putreg32(cfgset.cfg, R_PFS(cfgset.port, cfgset.pin));
-
-  regval = R_PFS_PWPR_B0WI;
-  putreg8(0, R_PFS_PWPR);
-  putreg8(regval, R_PFS_PWPR);
-}
-
-/****************************************************************************
- * Name: ra_gpiowrite
- *
- * Description:
- *   Write one or zero to the selected GPIO pin
- *
- ****************************************************************************/
-
-void ra_gpiowrite(gpio_pinset_t pinset, bool value)
-{
-  if (value)
-    {
-      putreg16((1 << pinset.pin), R_PORT_POSR(pinset.port));
-    }
-  else
-    {
-      putreg16((1 << pinset.pin), R_PORT_PORR(pinset.port));
-    }
-}
-
-/****************************************************************************
- * Name: ra_gpioread
- *
- * Description:
- *   Read one or zero from the selected GPIO pin
- *
- ****************************************************************************/
-
-bool ra_gpioread(gpio_pinset_t pinset)
-{
-  return (getreg16(R_PORT_PIDR(pinset.port)) &
-    (uint16_t)(0x01 << pinset.pin));
+  board_autoled_on(LED_HEAPALLOCATE);
+  *heap_start = (void *)g_idle_topstack;
+  *heap_size  = CONFIG_RAM_END - g_idle_topstack;
 }

@@ -25,19 +25,20 @@
 # Common ARM and Cortex-M85 (ARMv8-M) files
 
 include arm_m/Make.defs
+include common/renesas/ra/Make.defs
+
+# The family dir wins over the common layer for same-named sources
+
+VPATH := ra8m1 $(VPATH)
 
 # Required RA files
 
 CHIP_CSRCS += ra_start.c
 CHIP_CSRCS += ra_clockconfig.c
 CHIP_CSRCS += ra_option_setting.c
-CHIP_CSRCS += ra_irq.c
 CHIP_CSRCS += ra_icu.c
-CHIP_CSRCS += ra_gpio.c
 CHIP_CSRCS += ra_serial.c
 CHIP_CSRCS += ra_lowputc.c
-CHIP_CSRCS += ra_allocateheap.c
-CHIP_CSRCS += ra_timerisr.c
 
 ifeq ($(CONFIG_RA_GPT_TIMER),y)
 CHIP_CSRCS += ra_gpt.c

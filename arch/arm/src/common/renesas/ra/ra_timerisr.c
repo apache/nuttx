@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra8m1/ra_timerisr.c
+ * arch/arm/src/common/renesas/ra/ra_timerisr.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -42,11 +42,6 @@
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
-
-/* SysTick is clocked from the processor clock (CLKSOURCE is set below),
- * which is CPUCLK: on RA8M1 that is not ICLK.
- */
-
 #define SYSTICK_CLOCK  (RA_CPUCLK_FREQUENCY)
 
 #define SYSTICK_RELOAD ((SYSTICK_CLOCK / CLK_TCK) - 1)

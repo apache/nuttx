@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra8m1/ra_irq.c
+ * arch/arm/src/common/renesas/ra/ra_irq.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *

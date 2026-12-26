@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/ra4/ra_timerisr.c
+ * arch/arm/src/common/renesas/ra/ra_gpio.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -28,99 +28,89 @@
 
 #include <stdint.h>
 #include <time.h>
+#include <errno.h>
 
 #include <nuttx/debug.h>
+#include <nuttx/irq.h>
 #include <nuttx/arch.h>
 #include <arch/board/board.h>
 
-#include "nvic.h"
-#include "clock/clock.h"
 #include "arm_internal.h"
 #include "chip.h"
+#include "ra_gpio.h"
 
 /****************************************************************************
- * Pre-processor Definitions
+ * Private Data
  ****************************************************************************/
-#define SYSTICK_CLOCK  (RA_ICLK_FREQUENCY)
-
-#define SYSTICK_RELOAD ((SYSTICK_CLOCK / CLK_TCK) - 1)
-
-/* The size of the reload field is 24 bits.  Verify that the reload value
- * will fit in the reload register.
- */
-
-#define SYSTICK_MAX 0x00ffffff
-#if SYSTICK_RELOAD > SYSTICK_MAX
-#  error SYSTICK_RELOAD exceeds the range of the RELOAD register
-#endif
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Function:  ra_timerisr
- *
- * Description:
- *   The timer ISR will perform a variety of services for various portions
- *   of the systems.
- *
- ****************************************************************************/
-
-#if !defined(CONFIG_ARM_SYSTICK) && !defined(CONFIG_TIMER_ARCH)
-static int ra_timerisr(int irq, uint32_t *regs, void *arg)
-{
-  /* Process timer interrupt */
-
-  nxsched_process_timer();
-  return 0;
-}
-#endif
-
-/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Function:  up_timer_initialize
+ * Name: ra_configgpio
  *
  * Description:
- *   This function is called during start-up to initialize
- *   the timer interrupt.
+ *   Configure a GPIO pin based on bit-encoded description of the pin.
+ *
+ *   cfgset.cfg is written to the pin's PmnPFS register in a single 32-bit
+ *   access: PMR/PSEL/PCR/NCODR/DSCR select the pin's function and drive
+ *   characteristics, while PDR/PODR set its initial direction/output level
+ *   -- PmnPFS.PDR and PmnPFS.PODR are the same physical bits as
+ *   PORTm.PCNTR1's PDR/PODR (RA8M1 User's Manual 19.2.5), so no separate
+ *   PCNTR1 write is needed here.
  *
  ****************************************************************************/
 
-void up_timer_initialize(void)
+void ra_configgpio(gpio_pinset_t cfgset)
 {
-  uint32_t regval;
+  uint8_t regval;
 
-  /* Set the SysTick interrupt to the default priority */
+  regval = R_PFS_PWPR_PFSWE;
+  putreg8(0, R_PFS_PWPR);
+  putreg8(regval, R_PFS_PWPR);
 
-  regval = getreg32(NVIC_SYSH12_15_PRIORITY);
-  regval &= ~NVIC_SYSH_PRIORITY_PR15_MASK;
-  regval |= (NVIC_SYSH_PRIORITY_DEFAULT << NVIC_SYSH_PRIORITY_PR15_SHIFT);
-  putreg32(regval, NVIC_SYSH12_15_PRIORITY);
+  putreg32(cfgset.cfg, R_PFS(cfgset.port, cfgset.pin));
 
-  /* Make sure that the SYSTICK clock source is set correctly */
+  regval = R_PFS_PWPR_B0WI;
+  putreg8(0, R_PFS_PWPR);
+  putreg8(regval, R_PFS_PWPR);
+}
 
-#if defined(CONFIG_ARM_SYSTICK) && defined(CONFIG_TIMER_ARCH)
-  up_timer_set_lowerhalf(systick_initialize(true, SYSTICK_CLOCK, -1));
-#else
-  /* Configure SysTick to interrupt at the requested rate */
+/****************************************************************************
+ * Name: ra_gpiowrite
+ *
+ * Description:
+ *   Write one or zero to the selected GPIO pin
+ *
+ ****************************************************************************/
 
-  putreg32(SYSTICK_RELOAD, NVIC_SYSTICK_RELOAD);
+void ra_gpiowrite(gpio_pinset_t pinset, bool value)
+{
+  if (value)
+    {
+      putreg16((1 << pinset.pin), R_PORT_POSR(pinset.port));
+    }
+  else
+    {
+      putreg16((1 << pinset.pin), R_PORT_PORR(pinset.port));
+    }
+}
 
-  /* Attach the timer interrupt vector */
+/****************************************************************************
+ * Name: ra_gpioread
+ *
+ * Description:
+ *   Read one or zero from the selected GPIO pin
+ *
+ ****************************************************************************/
 
-  irq_attach(RA_IRQ_SYSTICK, (xcpt_t)ra_timerisr, NULL);
-
-  /* Enable SysTick interrupts */
-
-  putreg32((NVIC_SYSTICK_CTRL_CLKSOURCE | NVIC_SYSTICK_CTRL_TICKINT |
-            NVIC_SYSTICK_CTRL_ENABLE), NVIC_SYSTICK_CTRL);
-
-  /* And enable the timer interrupt */
-
-  up_enable_irq(RA_IRQ_SYSTICK);
-#endif
+bool ra_gpioread(gpio_pinset_t pinset)
+{
+  return (getreg16(R_PORT_PIDR(pinset.port)) &
+    (uint16_t)(0x01 << pinset.pin));
 }
