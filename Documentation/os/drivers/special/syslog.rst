@@ -551,8 +551,11 @@ channel is enabled: it is written with ``lowsyslog()``, which needs
   6666 by default.
 - ``CONFIG_SYSLOG_NETDEV_WORK_DELAY``: the longest time in milliseconds
   that the output waits in the high priority work queue before it is
-  sent, 100 by default.  A SYSLOG flush, or a write that does not fit
-  in the packet, sends it at once.
+  sent, 100 by default.  A SYSLOG flush, or a full packet, starts the
+  work at once.  The work sends the packets with ``netdev_lock()``
+  held, so a write never calls the driver and can come from any
+  context.  Up to 2 full packets wait for the work; output that comes
+  when they are full is dropped.
 
 References: ``drivers/syslog/syslog_netdev.c`` and
 ``include/nuttx/syslog/syslog_netdev.h``.
