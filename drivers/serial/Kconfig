@@ -374,6 +374,14 @@ config SERIAL_WINSIZE
 		Disable on memory-constrained targets that never resize a
 		terminal to save Flash and per-device SRAM.
 
+config SERIAL_ESCAPE_FILTER
+	bool "VT100/ANSI escape sequence echo filter"
+	default !DEFAULT_SMALL
+	---help---
+		Suppress local echo of VT100/ANSI CSI and SS3 escape sequence
+		bytes when ECHO is enabled.  Disable on small targets to save
+		code and RAM.
+
 config SERIAL_BREAK
 	bool "Serial line break (tcsendbreak) support"
 	default !DEFAULT_SMALL

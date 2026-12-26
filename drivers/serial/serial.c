@@ -103,10 +103,12 @@
  * "ESC x" sequence; 'x' itself is echoed normally, as before.
  */
 
-#define UART_ESCAPE_NONE  0  /* Not in an escape sequence */
-#define UART_ESCAPE_START 1  /* Saw ESC, waiting for '[', 'O', or other */
-#define UART_ESCAPE_CSI   2  /* Saw "ESC [", consuming CSI bytes */
-#define UART_ESCAPE_SS3   3  /* Saw "ESC O", waiting for the final byte */
+#ifdef CONFIG_SERIAL_ESCAPE_FILTER
+#  define UART_ESCAPE_NONE  0  /* Not in an escape sequence */
+#  define UART_ESCAPE_START 1  /* Saw ESC, waiting for '[', 'O', or other */
+#  define UART_ESCAPE_CSI   2  /* Saw "ESC [", consuming CSI bytes */
+#  define UART_ESCAPE_SS3   3  /* Saw "ESC O", waiting for the final byte */
+#endif
 
 /****************************************************************************
  * Private Types
@@ -1273,6 +1275,7 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
 
           if (dev->termios.lflag & ECHO)
             {
+#ifdef CONFIG_SERIAL_ESCAPE_FILTER
               if (ch == ASCII_ESC)
                 {
                   /* Start (or restart) tracking a possible escape
@@ -1327,6 +1330,7 @@ static ssize_t uart_readv(FAR struct file *filep, FAR struct uio *uio)
                   dev->escape = UART_ESCAPE_NONE;
                   continue;
                 }
+#endif
 
               /* Echo if the character is not a control byte */
 
@@ -2638,9 +2642,11 @@ int uart_register(FAR const char *path, FAR uart_dev_t *dev)
       uart_termios_init(&dev->termios, ICRNL, OPOST | ONLCR,
                         ISIG | ECHO | ICANON);
 
+#ifdef CONFIG_SERIAL_ESCAPE_FILTER
       /* Clear escape counter */
 
       dev->escape = 0;
+#endif
     }
   else
     {
