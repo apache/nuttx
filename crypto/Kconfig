@@ -80,14 +80,16 @@ config CRYPTO_CRYPTODEV
 
 config CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO
 	bool "cryptodev software cipher support"
-	depends on CRYPTO_BACKENDS && CRYPTO_SW_AES
-	select CRYPTO_CURVE25519
+	select CRYPTO_BACKENDS
 	default n
+	---help---
+		The software crypto backend. Only the algorithms of the enabled
+		CRYPTO_SW_* libraries are built and registered.
 
 config CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
 	bool "cryptodev software key management support"
-	depends on CRYPTO_BACKENDS && !MTD_CONFIG_NONE
-	select CRYPTO_CURVE25519
+	depends on !MTD_CONFIG_NONE
+	select CRYPTO_BACKENDS
 	default n
 
 if CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
@@ -112,13 +114,14 @@ endif # CRYPTO_CRYPTODEV_SOFTWARE_KEYMGMT
 
 config CRYPTO_CRYPTODEV_HARDWARE
 	bool "cryptodev hardware support"
-	depends on CRYPTO_BACKENDS
+	select CRYPTO_BACKENDS
 	default n
 
 config CRYPTO_RSA_MAX_BITS
 	int "Maximum RSA modulus size in bits"
 	default 4096
 	range 512 4096
+	depends on CRYPTO_SW_RSA
 	---help---
 		Largest modulus the RSA core in crypto/rsa.c accepts.  The
 		per-operation heap buffers scale with this value: about 7 KB at
@@ -160,7 +163,6 @@ config CRYPTO_FCRYPT_POOL_COUNT
 
 config CRYPTO_SW_AES
 	bool "Software AES library"
-	depends on ALLOW_BSD_COMPONENTS
 	default n
 	---help---
 		Enable the software AES library as described in
@@ -170,10 +172,75 @@ config CRYPTO_SW_AES
 		implementations.  This needs to support up_aesinitialize() and
 		aes_cypher() per include/nuttx/crypto/crypto.h.
 
+config CRYPTO_SW_AES_XTS
+	bool "Software AES-XTS"
+	default n
+
+config CRYPTO_SW_AES_GCM
+	bool "Software AES-GCM and GMAC"
+	depends on CRYPTO_SW_AES
+	default n
+
+config CRYPTO_SW_AES_CMAC
+	bool "Software AES-CMAC"
+	depends on CRYPTO_SW_AES
+	default n
+
+config CRYPTO_SW_DES
+	bool "Software 3DES"
+	default n
+
+config CRYPTO_SW_BLOWFISH
+	bool "Software Blowfish"
+	default n
+
+config CRYPTO_SW_CAST
+	bool "Software CAST-128"
+	default n
+
+config CRYPTO_SW_CHACHAPOLY
+	bool "Software ChaCha20 and Poly1305"
+	default n
+
+config CRYPTO_SW_MD5
+	bool "Software MD5"
+	default n
+
+config CRYPTO_SW_SHA1
+	bool "Software SHA-1"
+	default n
+
+config CRYPTO_SW_SHA2
+	bool "Software SHA-2"
+	default n
+
+config CRYPTO_SW_RIPEMD160
+	bool "Software RIPEMD-160"
+	default n
+
+config CRYPTO_SW_HMAC
+	bool "Software HMAC library"
+	depends on CRYPTO_SW_MD5 && CRYPTO_SW_SHA1 && CRYPTO_SW_SHA2
+	default n
+	---help---
+		The hmac_*() helpers of include/crypto/hmac.h. The
+		software backend builds HMAC from the hash libraries and
+		does not need it.
+
+config CRYPTO_SW_RSA
+	bool "Software RSA"
+	default n
+
+config CRYPTO_SW_ECC
+	bool "Software ECC P-256 (ECDSA and ECDH)"
+	default n
+
+config CRYPTO_SW_CURVE25519
+	bool "Software Curve25519 (DH)"
+	default n
+
 config CRYPTO_RANDOM_POOL
 	bool "Entropy pool and strong random number generator"
-	select CRYPTO_IDGEN
-	select CRYPTO_CURVE25519
 	default n
 	---help---
 		Entropy pool gathers environmental noise from device drivers,
@@ -183,14 +250,6 @@ config CRYPTO_RANDOM_POOL
 
 		NOTE: May not actually be cyptographically secure, if
 		not enough entropy is made available to the entropy pool.
-
-config CRYPTO_CURVE25519
-	bool
-	default n
-
-config CRYPTO_IDGEN
-	bool
-	default n
 
 if CRYPTO_RANDOM_POOL
 
