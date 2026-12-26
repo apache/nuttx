@@ -289,10 +289,10 @@ static int  esp_spi_exchange(struct spi_dev_s *dev,
 #if defined(CONFIG_ESPRESSIF_SPI2_DMA) || defined(CONFIG_ESPRESSIF_SPI3_DMA)
 static int esp_spi_interrupt(int irq, void *context, void *arg);
 static int esp_spi_sem_waitdone(struct esp_spi_priv_s *priv);
-static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
-                                     const void *txbuffer,
-                                     void *rxbuffer,
-                                     uint32_t nwords);
+static int esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
+                                const void *txbuffer,
+                                void *rxbuffer,
+                                uint32_t nwords);
 #else
 static void esp_spi_poll_exchange(struct esp_spi_priv_s *priv,
                                   const void *txbuffer,
@@ -984,15 +984,15 @@ static int esp_spi_hwfeatures(struct spi_dev_s *dev,
  *              uint16_t's
  *
  * Returned Value:
- *   None.
+ *   Zero (OK) on success, -ENOMEM if a bounce buffer can not be allocated.
  *
  ****************************************************************************/
 
 #if defined(CONFIG_ESPRESSIF_SPI2_DMA) || defined(CONFIG_ESPRESSIF_SPI3_DMA)
-static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
-                                     const void *txbuffer,
-                                     void *rxbuffer,
-                                     uint32_t nwords)
+static int esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
+                                const void *txbuffer,
+                                void *rxbuffer,
+                                uint32_t nwords)
 {
   const uint32_t total = nwords * ((priv->nbits + 7) / 8);
   uint32_t tx_byte_len;
@@ -1059,6 +1059,11 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       tx_byte_len = (total + alignment - 1) & (~(alignment - 1));
       uint32_t *temp = kmm_memalign(alignment, tx_byte_len);
 
+      if (temp == NULL)
+        {
+          return -ENOMEM;
+        }
+
       memcpy(temp, txbuffer, tx_byte_len);
       txbuffer_temp = (uint8_t *)temp;
       tp = txbuffer_temp;
@@ -1089,6 +1094,16 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
       spiinfo("Allocate RX buffer for DMA");
       rx_byte_len = (total + alignment - 1) & (~(alignment - 1));
       temp = kmm_memalign(alignment, rx_byte_len);
+
+      if (temp == NULL)
+        {
+          if (tx_realoc)
+            {
+              kmm_free(txbuffer_temp);
+            }
+
+          return -ENOMEM;
+        }
 
       memcpy(temp, rxbuffer, rx_byte_len);
       rxbuffer_temp = (uint8_t *)temp;
@@ -1196,6 +1211,8 @@ static void esp_spi_dma_exchange(struct esp_spi_priv_s *priv,
     }
 
   spi_ll_clear_int_stat(priv->ctx->hw);
+
+  return OK;
 }
 #endif
 
@@ -1405,6 +1422,7 @@ static int  esp_spi_exchange(struct spi_dev_s *dev,
                              size_t nwords)
 {
   struct esp_spi_priv_s *priv = (struct esp_spi_priv_s *)dev;
+  int ret = OK;
 
 #ifdef CONFIG_PM
   esp_pm_lock_acquire(priv->pm_lock);
@@ -1414,7 +1432,7 @@ static int  esp_spi_exchange(struct spi_dev_s *dev,
 
   if (nwords > thld)
     {
-      esp_spi_dma_exchange(priv, txbuffer, rxbuffer, nwords);
+      ret = esp_spi_dma_exchange(priv, txbuffer, rxbuffer, nwords);
     }
   else
 #endif
@@ -1426,7 +1444,7 @@ static int  esp_spi_exchange(struct spi_dev_s *dev,
   esp_pm_lock_release(priv->pm_lock);
 #endif
 
-  return OK;
+  return ret;
 }
 
 #ifndef CONFIG_SPI_EXCHANGE
