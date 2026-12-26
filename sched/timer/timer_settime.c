@@ -551,26 +551,43 @@ int timer_settime(timer_t timerid, int flags,
                   FAR const struct itimerspec *value,
                   FAR struct itimerspec *ovalue)
 {
-  FAR struct posix_timer_s *timer = timer_gethandle(timerid);
+  FAR struct posix_timer_s *timer = NULL;
+  struct itimerspec copy;
+  struct itimerspec old;
   irqstate_t irqflags;
   clock_t delay;
   int ret = -EINVAL;
 
+  /* No access to user memory while the timer is used */
+
+  if (value != NULL)
+    {
+      copy  = *value;
+      value = &copy;
+      timer = timer_getref(timerid);
+    }
+
   /* Some sanity checks */
 
-  if (timer != NULL && value != NULL &&
+  if (timer != NULL &&
       clock_timespec_validate(&value->it_interval) &&
       clock_timespec_validate(&value->it_value) &&
       clock_delay_validate(&value->it_interval))
     {
       ret = OK;
 
+      /* Change the timer in one step: another thread can set the same timer,
+       * and its watchdog function must not see a half of the new values.
+       */
+
+      irqflags = enter_critical_section();
+
       if (ovalue)
         {
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0
           if (timer_is_cputime(timer))
             {
-              timer_cpu_gettime(timer, &ovalue->it_value);
+              timer_cpu_gettime(timer, &old.it_value);
             }
           else
 #endif
@@ -579,15 +596,13 @@ int timer_settime(timer_t timerid, int flags,
                * for a polled timer before its next period
                */
 
-              irqflags = enter_critical_section();
               delay = wd_gettime(&timer->pt_wdog);
               timer_missed(timer, &delay);
-              leave_critical_section(irqflags);
 
-              clock_ticks2time(&ovalue->it_value, delay);
+              clock_ticks2time(&old.it_value, delay);
             }
 
-          clock_ticks2time(&ovalue->it_interval, timer->pt_delay);
+          clock_ticks2time(&old.it_interval, timer->pt_delay);
         }
 
       /* Disarm the timer (in case the timer was already armed when
@@ -602,10 +617,8 @@ int timer_settime(timer_t timerid, int flags,
        * delivered or accepted.
        */
 
-      irqflags = enter_critical_section();
       timer->pt_overrun = 0;
       timer->pt_lastovr = 0;
-      leave_critical_section(irqflags);
 
       /* Cancel any pending notification */
 
@@ -669,6 +682,18 @@ int timer_settime(timer_t timerid, int flags,
                              (wdparm_t)timer);
             }
         }
+
+      leave_critical_section(irqflags);
+    }
+
+  if (timer != NULL)
+    {
+      timer_release(timer);
+    }
+
+  if (ret >= 0 && ovalue != NULL)
+    {
+      *ovalue = old;
     }
 
   if (ret < 0)

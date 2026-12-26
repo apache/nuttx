@@ -79,7 +79,7 @@
 
 int timer_getoverrun(timer_t timerid)
 {
-  FAR struct posix_timer_s *timer = timer_gethandle(timerid);
+  FAR struct posix_timer_s *timer = timer_getref(timerid);
   irqstate_t flags;
   int ret;
 
@@ -98,6 +98,7 @@ int timer_getoverrun(timer_t timerid)
       flags = enter_critical_section();
       ret = timer->pt_lastovr;
       leave_critical_section(flags);
+      timer_release(timer);
     }
 
   return ret;

@@ -45,26 +45,21 @@
  * Name: timer_free
  *
  * Description:
- *   Remove the timer from the allocated timer list and free it or return it
- *   to the free list (depending on whether or not the timer is one of the
- *   preallocated timers)
+ *   Free the timer or return it to the free list (depending on whether or
+ *   not the timer is one of the preallocated timers).  It is not in the list
+ *   of the allocated timers any more: that list has a reference.
  *
  ****************************************************************************/
 
 static inline void timer_free(struct posix_timer_s *timer)
 {
-  irqstate_t flags;
-
-  /* Remove the timer from the allocated list */
-
-  flags = spin_lock_irqsave(&g_locktimers);
-  sq_rem((FAR sq_entry_t *)timer, (FAR sq_queue_t *)&g_alloctimers);
-
   /* Return it to the free list if it is one of the preallocated timers */
 
 #if CONFIG_PREALLOC_TIMERS > 0
   if ((timer->pt_flags & PT_FLAGS_PREALLOCATED) != 0u)
     {
+      irqstate_t flags = spin_lock_irqsave(&g_locktimers);
+
       sq_addlast((FAR sq_entry_t *)timer, (FAR sq_queue_t *)&g_freetimers);
       spin_unlock_irqrestore(&g_locktimers, flags);
     }
@@ -73,7 +68,6 @@ static inline void timer_free(struct posix_timer_s *timer)
     {
       /* Otherwise, return it to the heap */
 
-      spin_unlock_irqrestore(&g_locktimers, flags);
       kmm_free(timer);
     }
 }
@@ -86,59 +80,40 @@ static inline void timer_free(struct posix_timer_s *timer)
  * Name: timer_release
  *
  * Description:
- *   timer_release implements the heart of timer_delete.  It is private to
- *   the OS internals and differs only in that return value of 1 means that
- *   the timer was not actually deleted.
+ *   Release one reference of a timer.  The list of the timers has one, and
+ *   so has each function that uses the timer (timer_getref()).  The last
+ *   one frees the timer.
  *
  * Input Parameters:
- *   timer - The per-thread timer, previously created by the call to
- *     timer_create(), to be deleted.
+ *   timer - The POSIX timer
  *
  * Returned Value:
- *   If the call succeeds, timer_release() will return 0 (OK) or 1 (meaning
- *   that the timer is still valid).  Otherwise, the function will return a
- *   negated errno value:
- *
- *   -EINVAL - The timer specified timerid is not valid.
+ *   0 (OK) if the timer was freed, 1 if it is still valid.
  *
  ****************************************************************************/
 
 int timer_release(FAR struct posix_timer_s *timer)
 {
-  int ret = OK;
+  irqstate_t flags = enter_critical_section();
 
-  /* Some sanity checks */
-
-  if (timer == NULL)
+  if (--timer->pt_crefs > 0u)
     {
-      ret = -EINVAL;
+      leave_critical_section(flags);
+      return 1;
     }
 
-  /* Release one reference to timer.  Don't delete the timer until the count
-   * would decrement to zero.
+  /* A timer_settime() that had the timer when timer_delete() took it from
+   * the list can have started it again.
    */
 
-  else if (timer->pt_crefs > 1u)
-    {
-      timer->pt_crefs--;
-      ret = 1;
-    }
-  else
-    {
-      /* Cancel the underlying watchdog instance */
+  wd_cancel(&timer->pt_wdog);
+  nxsig_cancel_notification(&timer->pt_work);
+  leave_critical_section(flags);
 
-      wd_cancel(&timer->pt_wdog);
+  /* The heap can wait: not in the critical section */
 
-      /* Cancel any pending notification */
-
-      nxsig_cancel_notification(&timer->pt_work);
-
-      /* Release the timer structure */
-
-      timer_free(timer);
-    }
-
-  return ret;
+  timer_free(timer);
+  return OK;
 }
 
 #endif /* CONFIG_DISABLE_POSIX_TIMERS */
