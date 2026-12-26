@@ -363,7 +363,7 @@ int host_usrsock_socket(int domain, int type, int protocol)
         break;
 
       default:
-        return -EINVAL;
+        return -EAFNOSUPPORT;
     }
 
   switch (type & NUTTX_SOCK_TYPE_MASK)
