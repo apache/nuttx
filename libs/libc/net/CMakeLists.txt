@@ -34,6 +34,7 @@ set(SRCS
     lib_inetnetwork.c
     lib_inetlnaof.c
     lib_inetnetof.c
+    lib_inetmakeaddr.c
     lib_etherntoa.c
     lib_etheraton.c)
 
