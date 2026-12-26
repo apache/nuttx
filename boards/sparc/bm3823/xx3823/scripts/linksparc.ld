@@ -114,7 +114,7 @@ SECTIONS
     CREATE_OBJECT_SYMBOLS
     text_start = .;
     _text_start = .;
-    *(.text)
+    *(.text .text.*)
     . = ALIGN (16);
 
     *(.eh_frame)
@@ -127,12 +127,12 @@ SECTIONS
      */
     __CTOR_LIST__ = .;
     LONG((__CTOR_END__ - __CTOR_LIST__) / 4 - 2)
-    *(.ctors)
+    KEEP(*(.ctors))
     LONG(0)
     __CTOR_END__ = .;
     __DTOR_LIST__ = .;
     LONG((__DTOR_END__ - __DTOR_LIST__) / 4 - 2)
-    *(.dtors)
+    KEEP(*(.dtors))
     LONG(0)
     __DTOR_END__ = .;
 
@@ -143,8 +143,8 @@ SECTIONS
 
     etext = ALIGN(0x10);
     _etext = .;
-    *(.init)
-    *(.fini)
+    KEEP(*(.init))
+    KEEP(*(.fini))
     *(.lit)
     *(.shdata)
     . = ALIGN (16);
@@ -167,7 +167,7 @@ SECTIONS
     data_start = .;
     _data_start = .;
     _sdata = . ;
-    *(.data)
+    *(.data .data.*)
     /*
     *(.gnu.linkonce.d*)
     *(.gcc_except_table)
@@ -185,7 +185,7 @@ SECTIONS
     __bss_start = ALIGN(0x10);
     _bss_start = .;
     bss_start = .;
-    *(.bss)
+    *(.bss .bss.*)
     *(COMMON)
     end = .;
     _end = ALIGN(0x10);
