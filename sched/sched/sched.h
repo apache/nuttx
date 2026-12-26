@@ -715,9 +715,8 @@ static inline_function
 uint64_t tcb_timer_start(FAR struct tcb_s *tcb, uint64_t delay,
                          hrtimer_entry_t func)
 {
-  uint64_t expected = delay + clock_systime_nsec();
-  hrtimer_start(&tcb->waittimer, func, expected, HRTIMER_MODE_ABS);
-  return expected;
+  hrtimer_start(&tcb->waittimer, func, delay, HRTIMER_MODE_REL);
+  return tcb->waittimer.expired;
 }
 
 /****************************************************************************
