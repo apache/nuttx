@@ -105,6 +105,22 @@
 #  define DUMP_FORMAT " %016" PRIxPTR ""
 #endif
 
+/* up_puts() bypasses SYSLOG, so prepend the prefix here */
+
+#ifdef CONFIG_SYSLOG_PREFIX
+#  define DUMP_PREFIX "[" CONFIG_SYSLOG_PREFIX_STRING "] "
+#else
+#  define DUMP_PREFIX ""
+#endif
+
+/* up_puts() bypasses SYSLOG, so prepend the prefix here */
+
+#ifdef CONFIG_SYSLOG_PREFIX
+#  define DUMP_PREFIX "[" CONFIG_SYSLOG_PREFIX_STRING "] "
+#else
+#  define DUMP_PREFIX ""
+#endif
+
 /* Architecture can overwrite the default XCPTCONTEXT alignment */
 
 #ifndef XCPTCONTEXT_ALIGN
@@ -866,6 +882,96 @@ static void dump_core_info(FAR struct tcb_s *rtcb, FAR const char *filename,
     }
 }
 
+#if defined(CONFIG_ARCH_LOWPUTC) && !defined(CONFIG_NDEBUG)
+/****************************************************************************
+ * Name: dump_mini_info
+ *
+ * Description:
+ *   Dump the readable register context before the board is reset on a
+ *   recursive assert, where the usual dump path cannot be trusted.
+ *
+ ****************************************************************************/
+
+static void dump_mini_info(FAR uintptr_t *regs)
+{
+  char out[32];
+  int i;
+
+  if (regs == NULL)
+    {
+      return;
+    }
+
+#ifdef CONFIG_ARCH_HAVE_TCBINFO
+  {
+    FAR const struct reginfo_s *r;
+    uintptr_t val;
+    ssize_t offset = 0;
+    int col = 0;
+
+    up_puts(DUMP_PREFIX "Reset board on recursive assert:\r\n");
+
+    for (i = 0; i < g_tcbinfo.regs_num; i++)
+      {
+        r = &g_tcbinfo.u.reginfo[i];
+
+        /* Skip registers not provided by NuttX (REGINFO_OFFSET_INVALID) */
+
+        if (r->toffset != REGINFO_OFFSET_AUTO)
+          {
+            offset = r->toffset;
+          }
+
+        if (r->toffset != REGINFO_OFFSET_INVALID)
+          {
+            DEBUGASSERT(r->size <= sizeof(val));
+
+            val = 0;
+            memcpy(&val, (FAR const uint8_t *)regs + offset, r->size);
+
+            if (col == 0)
+              {
+                up_puts(DUMP_PREFIX);
+              }
+
+            snprintf(out, sizeof(out), "%s:" DUMP_FORMAT " ",
+                     r->name, val);
+            up_puts(out);
+
+            if (++col >= 4)
+              {
+                up_puts("\r\n");
+                col = 0;
+              }
+          }
+
+        offset += r->size;
+      }
+
+    if (col > 0)
+      {
+        up_puts("\r\n");
+      }
+  }
+#else
+  up_puts(DUMP_PREFIX "Reset board on recursive assert:\r\n");
+
+  for (i = 0; i < XCPTCONTEXT_REGS; i++)
+    {
+      if ((i & 7) == 0)
+        {
+          up_puts("\r\n");
+        }
+
+      snprintf(out, sizeof(out), "%" PRIxPTR " ", regs[i]);
+      up_puts(out);
+    }
+
+  up_puts("\r\n");
+#endif
+}
+#endif /* defined(CONFIG_ARCH_LOWPUTC) && !defined(CONFIG_NDEBUG) */
+
 /****************************************************************************
  * Name: reset_board
  *
@@ -923,10 +1029,27 @@ void nx_assert(FAR const char *filename, int linenum,
   struct panic_notifier_s notifier_data;
   irqstate_t flags;
 
-  if (OSINIT_IS_PANIC())
+  if (OSINIT_IS_PANIC() || !OSINIT_TASK_READY())
     {
-      /* Already in fatal state, reset board directly. */
+      /* Already in fatal state, reset board directly.  The registers of
+       * the nested fault are the only thing still worth reporting.
+       */
 
+      /* Flush any buffered SYSLOG data before we reset so that
+       * diagnostics queued by the outer assertion (e.g. the
+       * "Data abort. PC:" line emitted from arm_dataabort() prior
+       * to PANIC_WITH_REGS) are not lost.  The outer _assert()
+       * invocation calls syslog_flush() only after
+       * panic_notifier_call_chain(); if a notifier triggers a
+       * secondary fault that lands us here, that late flush would
+       * never run and the original fault context would be gone.
+       */
+
+      syslog_flush();
+
+#if defined(CONFIG_ARCH_LOWPUTC) && !defined(CONFIG_NDEBUG)
+      dump_mini_info(regs);
+#endif
       reset_board(); /* Should not return. */
     }
 
