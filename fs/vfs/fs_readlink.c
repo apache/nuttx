@@ -36,6 +36,7 @@
 #include <nuttx/fs/fs.h>
 
 #include "inode/inode.h"
+#include "vfs.h"
 
 #ifdef CONFIG_FS_LINKS
 
@@ -76,6 +77,12 @@ ssize_t readlink(FAR const char *path, FAR char *buf, size_t bufsize)
   int ret;
 
   DEBUGASSERT(path != NULL && buf != NULL && bufsize > 0);
+
+  ret = path_check(path, EINVAL);
+  if (ret < 0)
+    {
+      goto errout;
+    }
 
   /* Find the inode that includes this path (without dereferencing the final)
    * symbolic link node.

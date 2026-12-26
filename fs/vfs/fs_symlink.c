@@ -95,6 +95,12 @@ int symlink(FAR const char *path1, FAR const char *path2)
       goto errout;
     }
 
+  ret = path_check(path2, EEXIST);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
   /* Check that no inode exists at the 'path2' and that the path up to
    * 'path2' does not lie on a mounted volume.
    */

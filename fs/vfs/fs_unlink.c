@@ -101,6 +101,12 @@ int nx_unlink(FAR const char *pathname)
    * which may be a symbolic link)
    */
 
+  ret = path_check(pathname, EISDIR);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
   ret = inode_search_setup(&desc, pathname, true);
   if (ret < 0)
     {
