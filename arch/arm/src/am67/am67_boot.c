@@ -218,8 +218,7 @@ const struct am67_rsc_s g_am67_rsc_table =
  *       things, must initialize SDRAM memory.  After initializatino of the
  *       memories, this function will call arm_data_initialize() to
  *       initialize the memory resources
- *   4.  This function will then branch to nx_start() to start the operating
- *       system.
+
  *
  ****************************************************************************/
 
@@ -234,10 +233,6 @@ void arm_boot(void)
   /* Do pinmux to get UART early */
 
   am67_pinmux_init();
-
-  /* Then start NuttX */
-
-  nx_start();
 }
 
 /****************************************************************************

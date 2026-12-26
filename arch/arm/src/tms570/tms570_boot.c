@@ -215,8 +215,7 @@ static void tms570_memory_initialize(uint32_t ramset)
  *       things, must initialize SDRAM memory.  After initializatino of the
  *       memories, this function will call arm_data_initialize() to
  *       initialize the memory resources
- *   4.  This function will then branch to nx_start() to start the operating
- *       system.
+
  *
  ****************************************************************************/
 
@@ -364,10 +363,7 @@ void arm_boot(void)
 
   tms570_esm_initialize();
 
-  /* Initialize the FPU */
-
-  arm_fpuconfig();
-
+#ifdef CONFIG_BOOT_SDRAM_DATA
   /* Initialize the .bss and .data sections as well as RAM functions
    * now after RAM has been initialized.
    *
@@ -376,6 +372,7 @@ void arm_boot(void)
    */
 
   arm_data_initialize();
+#endif
 
   /* Initialize GIO for use by board initialization logic */
 
@@ -392,12 +389,4 @@ void arm_boot(void)
    */
 
   tms570_board_initialize();
-
-  /* Perform common, low-level chip initialization (might do nothing) */
-
-  tms570_lowsetup();
-
-  /* Then start NuttX */
-
-  nx_start();
 }

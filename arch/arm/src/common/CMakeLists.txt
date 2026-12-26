@@ -41,10 +41,19 @@ set(SRCS
     arm_usestack.c
     arm_fork.c
     arm_poweroff.c
+    arm_tcbinfo.c
     ${ARCH_TOOLCHAIN_PATH}/fork.S)
 
 if(CONFIG_ARCH_TRUSTZONE_MONITOR)
   list(APPEND SRCS arm_trustzone_monitor.c)
+endif()
+
+if(CONFIG_ARCH_FPU)
+  list(APPEND SRCS arm_fpucmp.c)
+endif()
+
+if(CONFIG_ENABLE_ALL_SIGNALS)
+  list(APPEND SRCS arm_sigdeliver.c)
 endif()
 
 if(CONFIG_STACK_COLORATION)
@@ -89,6 +98,10 @@ endif()
 
 if(CONFIG_ARCH_JUMP_LABEL)
   list(APPEND SRCS arm_jump_label.c)
+endif()
+
+if(CONFIG_ARCH_KERNEL_STACK)
+  list(APPEND SRCS arm_addrenv_kstack.c)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})

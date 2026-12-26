@@ -28,7 +28,7 @@ target_sources(nuttx PRIVATE arm_vectortab.S)
 set(CSRCS arm_vectors.S arm_saveusercontext.S arm_head.S)
 
 if(CONFIG_ENABLE_ALL_SIGNALS)
-  list(APPEND CSRCS arm_schedulesigaction.c arm_sigdeliver.c)
+  list(APPEND CSRCS arm_schedulesigaction.c)
 endif()
 
 if(CONFIG_ARCH_HAVE_DEBUG)
@@ -51,6 +51,10 @@ if(CONFIG_ARM_HAVE_PTM)
   list(APPEND CSRCS arm_timer.c)
 endif()
 
+if(CONFIG_ARM_HAVE_VIC)
+  list(APPEND CSRCS arm_vic.c)
+endif()
+
 if(CONFIG_ARM_GIC_VERSION EQUAL 2)
   list(APPEND CSRCS arm_gicv2.c arm_gicv2_dump.c)
   if(CONFIG_ARM_GICv2M)
@@ -63,7 +67,7 @@ if(CONFIG_ARM_GIC_VERSION EQUAL 3)
 endif()
 
 if(CONFIG_ARCH_FPU)
-  list(APPEND CSRCS arm_fpucmp.c arm_fpuconfig.S)
+  list(APPEND CSRCS arm_fpuconfig.S)
 endif()
 
 if(CONFIG_ARCH_HIPRI_INTERRUPT)
@@ -82,7 +86,7 @@ list(
   APPEND
   CSRCS
   arm_userfault.c
-  arm_tcbinfo.c
+  arm_boot.c
   arm_doirq.c
   arm_dataabort.c
   arm_syscall.c
@@ -98,6 +102,10 @@ list(
 
 if(CONFIG_ARM_MPU)
   list(APPEND CSRCS arm_mpu.c)
+endif()
+
+if(CONFIG_ARCH_ADDRENV AND CONFIG_ARM_MPU)
+  list(APPEND CSRCS arm_addrenv_mpu.c)
 endif()
 
 if(CONFIG_ARCH_ADDRENV AND CONFIG_ARCH_USE_MMU)
@@ -135,9 +143,6 @@ if(CONFIG_ARCH_ADDRENV AND CONFIG_ARCH_USE_MMU)
        arm_addrenv_pgmap.c)
   if(CONFIG_ARCH_STACK_DYNAMIC)
     list(APPEND CSRCS arm_addrenv_ustack.c)
-  endif()
-  if(CONFIG_ARCH_KERNEL_STACK)
-    list(APPEND CSRCS arm_addrenv_kstack.c)
   endif()
   if(CONFIG_ARCH_VMA_MAPPING)
     list(APPEND CSRCS arm_addrenv_shm.c)

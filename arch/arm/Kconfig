@@ -936,6 +936,21 @@ config ARCH_CHIP_TIVA
 	---help---
 		TI Tiva TM4C architectures (ARM Cortex-M4)
 
+config ARCH_CHIP_VERSATILE
+	bool "ARM Versatile"
+	select ARCH_ARM926EJS
+	select ARCH_HAVE_LOWVECTORS
+	select ARM_HAVE_VIC
+	---help---
+		ARM Versatile Platform Baseboard (ARM926EJ-S)
+
+config ARCH_CHIP_REALVIEW
+	bool "ARM RealView"
+	select ARCH_HAVE_LOWVECTORS
+	---help---
+		ARM RealView Emulation Baseboard.
+		Supports QEMU emulation via qemu-system-arm -M realview-eb.
+
 config ARCH_CHIP_XMC4
 	bool "Infineon XMC4xxx"
 	select ARCH_CORTEXM4
@@ -1027,6 +1042,13 @@ config ARCH_CHIP_RTL8721F
 		like the RTL8720F; the WiFi MAC/PHY runs on the km4ns
 		network-processor core.  Shares the IC-agnostic ameba glue in
 		arch/arm/src/common/ameba.
+
+config ARCH_CHIP_NRF51
+	bool "Nordic nRF51 (Cortex-M0)"
+	select ARCH_CORTEXM0
+	select ARM_SYSTICK
+	---help---
+		Nordic nRF51 SoC (nRF51822) with ARM Cortex-M0.
 
 config ARCH_CHIP_QEMU_ARM
 	bool "QEMU virt platform (ARMv7a)"
@@ -1132,6 +1154,7 @@ config ARCH_ARM926EJS
 	default n
 	select ARCH_DCACHE
 	select ARCH_ICACHE
+	select ARCH_HAVE_CPUINFO
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_MMU
 	select ARCH_USE_MMU
@@ -1267,7 +1290,7 @@ config ARCH_ARMV7A
 	select ARCH_HAVE_FORK if BUILD_KERNEL && ARCH_ADDRENV
 	select ARCH_HAVE_CPUINFO
 	select ARCH_HAVE_DEBUG
-	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
+	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS if !SMP
 	select ARM_HAVE_WFE_SEV
 	select ARM_PMUV2 if PERF_EVENTS
 
@@ -1323,7 +1346,7 @@ config ARCH_ARMV7R
 	select ARCH_HAVE_CPUINFO
 	select ARCH_HAVE_DEBUG
 	select ARCH_HAVE_PERF_EVENTS
-	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS
+	select ARCH_HAVE_PERF_EVENTS_USER_ACCESS if !SMP
 	select ARM_HAVE_WFE_SEV
 	select ARM_PMUV2 if PERF_EVENTS
 
@@ -1526,7 +1549,8 @@ config ARM_GIC_VERSION
 	default 1 if ARCH_CORTEXA5 || ARCH_CORTEXA8
 	default 2
 	range 1 4
-	depends on ARCH_ARMV7A || ARCH_ARMV7R || ARCH_ARMV8R || ARCH_ARMV8A
+	depends on ARCH_ARMV7A || ARCH_ARMV7R || ARCH_ARMV8R || \
+		ARCH_ARMV8A || ARCH_CHIP_REALVIEW
 	---help---
 		Version of Generic Interrupt Controller (GIC) supported.
 
@@ -1578,6 +1602,7 @@ config ARCH_CHIP
 	default "max326xx"	if ARCH_CHIP_MAX326XX
 	default "moxart"	if ARCH_CHIP_MOXART
 	default "n32h7"		if ARCH_CHIP_N32H7
+	default "nrf51"		if ARCH_CHIP_NRF51
 	default "nrf52"		if ARCH_CHIP_NRF52
 	default "nrf53"		if ARCH_CHIP_NRF53
 	default "nrf54l"	if ARCH_CHIP_NRF54L
@@ -1621,6 +1646,8 @@ config ARCH_CHIP
 	default "tms570"	if ARCH_CHIP_TMS570
 	default "rzv2h"		if ARCH_CHIP_RZV2H
 	default "rm57"		if ARCH_CHIP_RM57
+	default "versatile"	if ARCH_CHIP_VERSATILE
+	default "realview"	if ARCH_CHIP_REALVIEW
 	default "xmc4"		if ARCH_CHIP_XMC4
 	default "mx8mp"		if ARCH_CHIP_MX8MP
 	default "cxd56xx"	if ARCH_CHIP_CXD56XX
@@ -1989,6 +2016,36 @@ config ARM_STACKCHECK_BREAKPOINT
 		overflow trap. This is useful to stop the execution of the program
 		and diagnose the issue before the hardfault handler is called (and
 		context information is lost).
+
+config ARM_HAVE_VIC
+	bool
+	select ARCH_HAVE_IRQTRIGGER
+	select ARCH_HAVE_HIPRI_INTERRUPT
+	default n
+	---help---
+		Selected by the configuration tool if the architecture supports the
+		ARM PL190 Vector Interrupt Controller (VIC)
+
+config ARM_VIC_BASE
+	hex "VIC base address"
+	depends on ARM_HAVE_VIC
+	---help---
+		Base address of the primary VIC.
+
+config ARM_VIC_OFFSET
+	hex "VIC offset between instances"
+	default 0x20000
+	depends on ARM_HAVE_VIC
+	---help---
+		Address offset between VIC instances.
+
+config ARM_VIC_NLINES
+	int "Number of VIC interrupt lines"
+	default 64
+	depends on ARM_HAVE_VIC
+	---help---
+		Total number of interrupt lines across all VIC instances.
+		Must be a multiple of 32.
 
 config ARM_GICv2M
 	bool "gic support msi irq"
@@ -2459,6 +2516,12 @@ endif
 if ARCH_CHIP_RM57
 source "arch/arm/src/rm57/Kconfig"
 endif
+if ARCH_CHIP_VERSATILE
+source "arch/arm/src/versatile/Kconfig"
+endif
+if ARCH_CHIP_REALVIEW
+source "arch/arm/src/realview/Kconfig"
+endif
 if ARCH_CHIP_XMC4
 source "arch/arm/src/xmc4/Kconfig"
 endif
@@ -2479,6 +2542,9 @@ source "arch/arm/src/qemu/Kconfig"
 endif
 if ARCH_CHIP_RTL8730E
 source "arch/arm/src/rtl8730e/Kconfig"
+endif
+if ARCH_CHIP_NRF51
+source "arch/arm/src/nrf51/Kconfig"
 endif
 if ARCH_CHIP_MPS
 source "arch/arm/src/mps/Kconfig"

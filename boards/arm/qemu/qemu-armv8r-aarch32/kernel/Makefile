@@ -22,6 +22,10 @@
 
 include $(TOPDIR)/Make.defs
 
+CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)arm$(DELIM)src
+CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)arm$(DELIM)src$(DELIM)common
+CFLAGS += ${INCDIR_PREFIX}$(TOPDIR)$(DELIM)arch$(DELIM)arm$(DELIM)src$(DELIM)chip
+
 # The entry point name (if none is provided in the .config file)
 
 CONFIG_INIT_ENTRYPOINT ?= user_start

@@ -50,6 +50,8 @@ static clkcnt_t sp804_max_delay(FAR struct oneshot_lowerhalf_s *lower);
 static clkcnt_t sp804_current(FAR struct oneshot_lowerhalf_s *lower);
 static void sp804_start(FAR struct oneshot_lowerhalf_s *lower,
                         clkcnt_t delta);
+static void sp804_start_absolute(FAR struct oneshot_lowerhalf_s *lower,
+                                 clkcnt_t expected);
 static void sp804_cancel(FAR struct oneshot_lowerhalf_s *lower);
 
 /****************************************************************************
@@ -58,10 +60,11 @@ static void sp804_cancel(FAR struct oneshot_lowerhalf_s *lower);
 
 static const struct oneshot_operations_s g_sp804_ops =
 {
-  .current   = sp804_current,
-  .start     = sp804_start,
-  .cancel    = sp804_cancel,
-  .max_delay = sp804_max_delay,
+  .current        = sp804_current,
+  .start          = sp804_start,
+  .start_absolute = sp804_start_absolute,
+  .cancel         = sp804_cancel,
+  .max_delay      = sp804_max_delay,
 };
 
 /****************************************************************************
@@ -105,7 +108,8 @@ static void sp804_start(FAR struct oneshot_lowerhalf_s *lower,
     (FAR struct sp804_lowerhalf_s *)lower;
 
   sp804_putreg(0, priv->alarm, SP804_CONTROL);
-  sp804_putreg((uint32_t)delta, priv->alarm, SP804_LOAD);
+  sp804_putreg(delta > 0 ? (uint32_t)delta : 1,
+               priv->alarm, SP804_LOAD);
   sp804_putreg(1, priv->alarm, SP804_INTCLR);
   sp804_putreg(SP804_CTRL_ENABLE | SP804_CTRL_32BIT |
                SP804_CTRL_ONESHOT | SP804_CTRL_IE,
@@ -119,6 +123,20 @@ static void sp804_cancel(FAR struct oneshot_lowerhalf_s *lower)
 
   sp804_putreg(0, priv->alarm, SP804_CONTROL);
   sp804_putreg(1, priv->alarm, SP804_INTCLR);
+}
+
+static void sp804_start_absolute(FAR struct oneshot_lowerhalf_s *lower,
+                                 clkcnt_t expected)
+{
+  FAR struct sp804_lowerhalf_s *priv =
+    (FAR struct sp804_lowerhalf_s *)lower;
+  clkcnt_t current;
+
+  /* Disable the alarm before reading the shared free-running counter. */
+
+  sp804_putreg(0, priv->alarm, SP804_CONTROL);
+  current = sp804_current(lower);
+  sp804_start(lower, expected > current ? expected - current : 1);
 }
 
 /****************************************************************************

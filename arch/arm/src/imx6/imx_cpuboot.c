@@ -210,21 +210,9 @@ void imx_cpu_enable(void)
 
 void arm_cpu_boot(int cpu)
 {
-  /* Enable SMP cache coherency for the CPU */
-
-  arm_enable_smp(cpu);
-
-  /* Initialize the FPU */
-
-  arm_fpuconfig();
-
   /* Initialize the Generic Interrupt Controller (GIC) for CPUn (n != 0) */
 
   up_irqinitialize();
-
-#ifdef CONFIG_ARCH_PERF_EVENTS
-  arm_perf_secondary_init();
-#endif
 
   /* The next thing that we expect to happen is for logic running on CPU0
    * to call up_cpu_start() which generate an SGI and a context switch to

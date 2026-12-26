@@ -36,7 +36,6 @@
 
 #include "qemu_irq.h"
 #include "qemu_memorymap.h"
-#include "qemu_userspace.h"
 #include "smp.h"
 #include "gic.h"
 #include "scu.h"
@@ -74,27 +73,20 @@
  *
  ****************************************************************************/
 
-void arm_boot(void)
-{
 #ifdef CONFIG_ARCH_PERF_EVENTS
-  /* Perf init */
-
+void arm_perf_init(void)
+{
   up_perf_init((void *)QEMU_PMU_CYCLES_PER_SEC);
+}
 #endif
 
+void arm_boot(void)
+{
 #if defined(CONFIG_ARCH_ARMV7A) || defined(CONFIG_ARCH_ARMV8A)
   /* Set the page table for section */
 
   qemu_setupmappings();
 #endif
-
-#ifdef CONFIG_SMP
-  /* Enable SMP cache coherency for CPU0 */
-
-  arm_enable_smp(0);
-#endif
-
-  arm_fpuconfig();
 
 #ifdef CONFIG_ARM_PSCI
 #  ifdef CONFIG_ARCH_TRUSTZONE_NONSECURE
@@ -107,23 +99,9 @@ void arm_boot(void)
 #ifdef CONFIG_DEVICE_TREE
   fdt_register((const char *)0x40000000);
 #endif
-
-#ifdef USE_EARLYSERIALINIT
-  /* Perform early serial initialization if we are going to use the serial
-   * driver.
-   */
-
-  arm_earlyserialinit();
-#endif
-
-#ifdef CONFIG_BUILD_PROTECTED
-  qemu_userspace();
-#endif
-
-  nx_start();
 }
 
-#if defined(CONFIG_ARM_PSCI) && defined(CONFIG_SMP)
+#ifndef CONFIG_UP
 int up_cpu_start(int cpu)
 {
 #ifdef CONFIG_SCHED_INSTRUMENTATION
@@ -140,7 +118,11 @@ int up_cpu_start(int cpu)
   UP_DSB();
 #endif
 
+#if defined(CONFIG_ARM_PSCI) && !defined(CONFIG_ARM_BUSY_WAIT)
   return psci_cpu_on(cpu, (uintptr_t)__start);
+#else
+  return OK;
+#endif
 }
 #endif
 

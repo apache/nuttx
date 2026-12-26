@@ -26,22 +26,9 @@
 
 #include <nuttx/config.h>
 
-#include <stdint.h>
-#include <assert.h>
-
-#include <nuttx/arch.h>
-#include <nuttx/sched.h>
-#include <arch/irq.h>
-
-#include "init/init.h"
 #include "arm_internal.h"
-#include "sctlr.h"
-#include "scu.h"
 #include "gic.h"
-
-/* Symbols defined via the linker script */
-
-extern uint8_t _vector_start[]; /* Beginning of vector block */
+#include "smp.h"
 
 /****************************************************************************
  * Public Functions
@@ -51,46 +38,19 @@ extern uint8_t _vector_start[]; /* Beginning of vector block */
  * Name: arm_cpu_boot
  *
  * Description:
- *   Continues the C-level initialization started by the assembly language
- *   __cpu[n]_start function.  At a minimum, this function needs to
- *   initialize interrupt handling and, perhaps, wait on WFI for
- *   arm_cpu_start() to issue an SGI.
- *
- *   This function must be provided by the each ARMv7-A MCU and implement
- *   MCU-specific initialization logic.
- *
- * Input Parameters:
- *   cpu - The CPU index.  This is the same value that would be obtained by
- *      calling this_cpu();
- *
- * Returned Value:
- *   Does not return.
+ *   Chip-specific secondary CPU initialization for QEMU.
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
+#ifndef CONFIG_UP
 void arm_cpu_boot(int cpu)
 {
-  /* Enable SMP cache coherency for the CPU */
-
-  arm_enable_smp(cpu);
-
-  /* Initialize the FPU */
-
-  arm_fpuconfig();
-
   /* Initialize the Generic Interrupt Controller (GIC) for CPUn (n != 0) */
 
   up_irqinitialize();
 
+#if defined(CONFIG_SMP) && defined(CONFIG_ARM_HAVE_PTM)
   arm_timer_secondary_init(0);
-
-#ifdef CONFIG_ARCH_PERF_EVENTS
-  arm_perf_secondary_init();
 #endif
-
-  /* Then transfer control to the IDLE task */
-
-  nx_idle_trampoline();
 }
-#endif /* CONFIG_SMP */
+#endif /* !CONFIG_UP */

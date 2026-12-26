@@ -122,8 +122,10 @@ static void dump_syscall(const char *tag, uint32_t cmd, const uint32_t *regs)
 
 uint32_t *arm_syscall(uint32_t *regs)
 {
+#ifdef CONFIG_SMP
   int cpu = this_cpu();
-  struct tcb_s **running_task = &g_running_tasks[cpu];
+#endif
+  struct tcb_s **running_task = &g_running_task;
   struct tcb_s *tcb = this_task();
   uint32_t cmd;
 #ifndef CONFIG_BUILD_FLAT

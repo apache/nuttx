@@ -206,6 +206,10 @@ int arm_trustzone_monitor_init(void);
 
 extern const uintptr_t g_idle_topstack;
 
+#ifdef CONFIG_BUILD_PROTECTED
+void arm_userspace(void);
+#endif
+
 /* Address of the saved user stack pointer */
 
 #if CONFIG_ARCH_INTERRUPTSTACK > 3
@@ -226,6 +230,15 @@ extern uint8_t _stdata[];          /* Start of .tdata */
 extern uint8_t _etdata[];          /* End+1 of .tdata */
 extern uint8_t _stbss[];           /* Start of .tbss */
 extern uint8_t _etbss[];           /* End+1 of .tbss */
+
+#ifdef CONFIG_PERCPU_SECTION
+extern uint8_t _ldata_percpu[];    /* Start of .percpu ram */
+extern uint8_t _sdata_percpu[];    /* Start of .percpu_data */
+extern uint8_t _edata_percpu[];    /* End+1 of .percpu_data */
+extern uint8_t _sbss_percpu[];     /* Start of .percpu_bss */
+extern uint8_t _ebss_percpu[];     /* End+1 of .percpu_bss */
+extern uint8_t _percpu_size[];     /* percpu size */
+#endif
 
 /* Sometimes, functions must be executed from RAM.  In this case, the
  * following macro may be used (with GCC!) to specify a function that will

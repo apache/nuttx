@@ -122,9 +122,9 @@ static void rm57_memory_initialize(void)
  *       .bss/.data have been initialized - it must not touch any
  *       global/static data until arm_data_initialize() has run.
  *   4.  This function configures clocking, hardware-initializes SRAM
- *       (clearing ECC), then calls arm_data_initialize().
+ *       (clearing ECC), then returns to arm_boot_primary() for data
+ *       section initialization.
  *   5.  Only after that can the MPU and board-specific bring-up run.
- *   6.  This function then branches to nx_start() to start the OS.
  *
  * CPU Reset
  *
@@ -207,14 +207,6 @@ void rm57_boot_c(void)
   results = rm57_selftest_early(sysesr, cpureset);
 #endif
 
-  /* Initialize the FPU (RM57L843 is Cortex-R5F) */
-
-  arm_fpuconfig();
-
-  /* Initialize .bss and .data now that SRAM has been initialized */
-
-  arm_data_initialize();
-
 #ifdef CONFIG_RM57_SELFTEST
   /* The remaining diagnostics, which need nothing from RAM beyond what
    * is now valid: CCM-R5F, eFuse controller, L2RAMW.
@@ -235,29 +227,19 @@ void rm57_boot_c(void)
 
   rm57_board_initialize();
 
+#ifdef CONFIG_RM57_SELFTEST
+  rm57_selftest_report();
+#endif
+}
+
 #ifdef CONFIG_ARCH_PERF_EVENTS
+void arm_perf_init(void)
+{
   /* Start the Cortex-R5 PMU cycle counter, the only clock on this part
    * with a resolution below the 10 ms system tick.  It counts GCLK (the
    * CPU clock, BOARD_PLL_FREQUENCY), not HCLK.
    */
 
   up_perf_init((void *)BOARD_PLL_FREQUENCY);
-#endif
-
-  /* Bring up the console SCI (RX/TX pin function, baud/format/GCR1).
-   * This must run before nx_start() - without it the SCI module is left
-   * in its power-on-reset state (module held in reset, RX/TX pin
-   * function bits unset) and produces no output even though register
-   * writes to it "succeed" from software's point of view.
-   */
-
-  rm57_lowsetup();
-
-#ifdef CONFIG_RM57_SELFTEST
-  rm57_selftest_report();
-#endif
-
-  /* Then start NuttX */
-
-  nx_start();
 }
+#endif
