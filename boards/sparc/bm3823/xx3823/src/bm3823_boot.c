@@ -115,11 +115,11 @@ void bm3823_boardinitialize(void)
 #ifdef CONFIG_BOARD_LATE_INITIALIZE
 void board_late_initialize(void)
 {
+#ifdef HAVE_AM29LV
   int ret;
 
   /* Initialize and register the AM29LV FLASH file system. */
 
-#ifdef HAVE_AM29LV
   ret = bm3823_am29lv_initialize(CONFIG_NSH_AM29LVMINOR);
   if (ret < 0)
     {
