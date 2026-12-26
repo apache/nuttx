@@ -115,9 +115,17 @@ const void * const _vectors[] locate_data(".vectors")
 
   start,
 
-  /* Vectors 2 - n point directly at the generic handler */
+  /* Vectors 2 - n point directly at the generic handler.  The reserved
+   * slots (8-10 and 13, and 7 when there is no SecureFault) are left out,
+   * so they are zero: some boot ROMs look for an image header there.
+   */
 
-  [2 ... NVIC_IRQ_PENDSV] = &exception_common,
-  [(NVIC_IRQ_PENDSV + 1) ... (15 + ARM_PERIPHERAL_INTERRUPTS)]
-                          = &exception_direct
+  [NVIC_IRQ_NMI ... NVIC_IRQ_USAGEFAULT]    = &exception_common,
+#ifdef CONFIG_ARCH_TRUSTZONE_SECURE
+  [NVIC_IRQ_SECUREFAULT]                    = &exception_common,
+#endif
+  [NVIC_IRQ_SVCALL ... NVIC_IRQ_DBGMONITOR] = &exception_common,
+  [NVIC_IRQ_PENDSV]                         = &exception_common,
+  [NVIC_IRQ_SYSTICK ... (15 + ARM_PERIPHERAL_INTERRUPTS)]
+                                            = &exception_direct
 };
