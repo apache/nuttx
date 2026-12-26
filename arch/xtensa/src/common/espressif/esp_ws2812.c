@@ -313,6 +313,7 @@ static int esp_open(struct file *filep)
 
       ledinfo("esp_ws2812 re-open dev: 0x%p\n", dev_data);
 
+      priv->open_count += 1;
       ret = OK;
       goto post_and_return;
     }
