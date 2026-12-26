@@ -144,9 +144,12 @@ typedef CODE int (*pin_interrupt_t)(FAR struct gpio_dev_s *dev, uint8_t pin);
  *     for other pin types, may be NULL.
  *   - go_attach and go_enable.  Required only for the GPIO_INTERRUPT_PIN pin
  *     type.  Unused for other pin types, may be NULL.
- *   - go_setpintype.  Required for all pin types.
- *   - go_setdebounce.  Required for all pin types.
- *   - go_setmask.  Required only for the GPIO_INTERRUPT_PIN pin
+ *   - go_setpintype.  Optional.  When NULL, the type of the pin is fixed,
+ *     and GPIOC_SETPINTYPE fails with ENOSYS.
+ *   - go_setdebounce.  Optional.  When NULL, GPIOC_SETDEBOUNCE fails with
+ *     ENOSYS.
+ *   - go_setmask.  Optional for the GPIO_INTERRUPT_PIN pin type.  When NULL,
+ *     GPIOC_IRQ_SETMASK fails with ENOSYS.
  *   - go_toggle.  Optional for GPIO_OUTPUT_PIN pin type.  When provided,
  *     performs an atomic toggle and returns the new level.  When NULL,
  *     GPIOC_TOGGLE falls back to go_read + go_write.

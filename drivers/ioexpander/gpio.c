@@ -949,6 +949,16 @@ static int gpio_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
               break;
             }
 
+          /* The type of many pins is fixed by the board.  Check this before
+           * the interrupt is disabled.
+           */
+
+          if (dev->gp_ops->go_setpintype == NULL)
+            {
+              ret = -ENOSYS;
+              break;
+            }
+
           /* Disable interrupt if pin had an interrupt pintype previously */
 
           if (dev->gp_pintype >= GPIO_INTERRUPT_PIN)
@@ -963,7 +973,6 @@ static int gpio_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
           /* Change pintype */
 
-          DEBUGASSERT(dev->gp_ops->go_setpintype != NULL);
           ret = dev->gp_ops->go_setpintype(dev, pintype);
           if (ret < 0)
             {
@@ -998,7 +1007,12 @@ static int gpio_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
       case GPIOC_SETDEBOUNCE:
         {
-          DEBUGASSERT(dev->gp_ops->go_setdebounce != NULL);
+          if (dev->gp_ops->go_setdebounce == NULL)
+            {
+              ret = -ENOSYS;
+              break;
+            }
+
           ret = dev->gp_ops->go_setdebounce(dev, arg);
           break;
         }
@@ -1015,7 +1029,12 @@ static int gpio_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         {
           bool mask = (bool)arg;
 
-          DEBUGASSERT(dev->gp_ops->go_setmask != NULL);
+          if (dev->gp_ops->go_setmask == NULL)
+            {
+              ret = -ENOSYS;
+              break;
+            }
+
           ret = dev->gp_ops->go_setmask(dev, mask);
           break;
         }
