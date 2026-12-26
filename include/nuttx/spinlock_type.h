@@ -32,6 +32,9 @@
 #if defined(CONFIG_SPINLOCK_DEBUG)
 #  include <nuttx/queue.h>
 #endif
+#if defined(CONFIG_SPINLOCK_LOCK_STAT)
+#  include <nuttx/lock_stat.h>
+#endif
 
 /****************************************************************************
  * Public Type Definitions
@@ -49,6 +52,9 @@ typedef struct spinlock_debug_s
   FAR struct tcb_s *holder;
 #  if defined(CONFIG_SPINLOCK_BACKTRACE)
   FAR void *stack;
+#  endif
+#  if defined(CONFIG_SPINLOCK_LOCK_STAT)
+  struct lock_stat_s stat;
 #  endif
 } spinlock_debug_t;
 #  define SPINLOCK_DEBUG_INFO spinlock_debug_t info;

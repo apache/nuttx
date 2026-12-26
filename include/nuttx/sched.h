@@ -45,6 +45,7 @@
 #include <nuttx/mutex.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/event.h>
+#include <nuttx/lockdep.h>
 #include <nuttx/queue.h>
 #include <nuttx/wdog.h>
 #include <nuttx/hrtimer.h>
@@ -797,9 +798,16 @@ struct tcb_s
 #ifdef CONFIG_SPINLOCK_DEBUG
   sq_queue_t hold_spinlock;
   FAR spinlock_debug_t *wait_spinlock;
+#  ifdef CONFIG_SPINLOCK_LOCK_STAT
+  clock_t lock_stat_wait;                /* When the contended wait began   */
+#  endif
 #endif
 
   struct hrtimer_s waittimer;            /* High-res timer for timed waits. */
+
+#ifdef CONFIG_DEBUG_LOCKDEP
+  dq_queue_t hold_mutex;                 /* Mutexes held by this thread     */
+#endif
 
   /* Stack-Related Fields ***************************************************/
 

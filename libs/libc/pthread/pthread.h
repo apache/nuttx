@@ -39,6 +39,7 @@
 
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES
 #  define mutex_init(m)               nxrmutex_init(m)
+#  define mutex_stat_site(m,s)        nxmutex_stat_site(&(m)->mutex,s)
 #  define mutex_destroy(m)            nxrmutex_destroy(m)
 #  define mutex_is_hold(m)            nxrmutex_is_hold(m)
 #  define mutex_is_locked(m)          nxrmutex_is_locked(m)
@@ -56,6 +57,7 @@
 #  define mutex_setprioceiling(m,p,o) nxrmutex_setprioceiling(m,p,o)
 #else
 #  define mutex_init(m)               nxmutex_init(m)
+#  define mutex_stat_site(m,s)        nxmutex_stat_site(m,s)
 #  define mutex_destroy(m)            nxmutex_destroy(m)
 #  define mutex_is_hold(m)            nxmutex_is_hold(m)
 #  define mutex_is_recursive(m)       (false)

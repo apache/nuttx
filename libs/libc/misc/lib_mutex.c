@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <errno.h>
+#include <string.h>
 
 #include <nuttx/sched.h>
 #include <nuttx/clock.h>
@@ -85,11 +86,14 @@ int nxmutex_init(FAR mutex_t *mutex)
 {
   int ret = nxsem_init(&mutex->sem, 0, NXSEM_NO_MHOLDER);
 
+  nxmutex_debug_init(mutex, return_address(0));
+
 #ifdef CONFIG_PRIORITY_INHERITANCE
   nxsem_set_protocol(&mutex->sem, SEM_TYPE_MUTEX | SEM_PRIO_INHERIT);
 #else
   nxsem_set_protocol(&mutex->sem, SEM_TYPE_MUTEX);
 #endif
+
   return ret;
 }
 
@@ -140,6 +144,7 @@ uint8_t nxmutex_is_hold(FAR mutex_t *mutex)
 
 int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
 {
+  nxmutex_stat_var(start)
   uint64_t end;
   int ret;
 
@@ -150,11 +155,13 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
       ret = nxsem_trywait(&mutex->sem);
       if (ret >= 0)
         {
-          nxmutex_add_backtrace(mutex);
+          nxmutex_acquired(mutex, 0);
         }
 
       return ret;
     }
+
+  nxmutex_stat_begin(start, mutex)
 
   /* Wait until we get the lock or until the timeout expires.
    * clock() is used because clock_systime_ticks() is not available
@@ -168,7 +175,7 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
       ret = nxsem_tickwait(&mutex->sem, delay);
       if (ret >= 0)
         {
-          nxmutex_add_backtrace(mutex);
+          nxmutex_acquired(mutex, nxmutex_stat_wait(start));
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
@@ -219,7 +226,10 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
 int nxmutex_clocklock(FAR mutex_t *mutex, clockid_t clockid,
                       FAR const struct timespec *abstime)
 {
+  nxmutex_stat_var(start)
   int ret;
+
+  nxmutex_stat_begin(start, mutex)
 
   /* Wait until we get the lock or until the timeout expires */
 
@@ -236,7 +246,7 @@ int nxmutex_clocklock(FAR mutex_t *mutex, clockid_t clockid,
 
       if (ret >= 0)
         {
-          nxmutex_add_backtrace(mutex);
+          nxmutex_acquired(mutex, nxmutex_stat_wait(start));
           break;
         }
       else if (ret != -EINTR && ret != -ECANCELED)
