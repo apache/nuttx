@@ -34,6 +34,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <nuttx/clock.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/hashtable.h>
 #include <nuttx/random.h>
@@ -132,7 +133,7 @@ void arc4random_buf(FAR void *bytes, size_t nbytes)
 
   while (nbytes > 0)
     {
-      uint32_t hash  = HASH(clock() - nbytes, 32);
+      uint32_t hash  = HASH(clock_monotonic_ticks() - nbytes, 32);
       size_t   ncopy = MIN(nbytes, sizeof(hash));
 
       memcpy(bytes, &hash, ncopy);

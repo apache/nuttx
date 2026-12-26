@@ -140,7 +140,7 @@ uint8_t nxmutex_is_hold(FAR mutex_t *mutex)
 
 int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
 {
-  uint64_t end;
+  clock_t end;
   int ret;
 
   /* If delay is zero, then this function is equivalent to sem_trywait() */
@@ -157,11 +157,11 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
     }
 
   /* Wait until we get the lock or until the timeout expires.
-   * clock() is used because clock_systime_ticks() is not available
-   * to user space in the protected build.
+   * clock_monotonic_ticks() also works in user space, where
+   * clock_systime_ticks() is not available.
    */
 
-  end = (uint64_t)clock() + TICK2USEC((uint64_t)delay);
+  end = clock_monotonic_ticks() + delay;
 
   for (; ; )
     {
@@ -177,14 +177,9 @@ int nxmutex_ticklock(FAR mutex_t *mutex, clock_t delay)
         }
 
       {
-        int64_t remaining = (int64_t)(end - (uint64_t)clock());
+        clock_t now = clock_monotonic_ticks();
 
-        if (remaining < 0)
-          {
-            remaining = 0;
-          }
-
-        delay = (uint32_t)(remaining / USEC_PER_TICK);
+        delay = clock_compare(end, now) ? 0 : end - now;
       }
     }
 

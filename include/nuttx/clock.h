@@ -188,18 +188,6 @@
 #define TICK2HSEC(tick)       div_const_roundnearest(tick, TICK_PER_HSEC)
 #define TICK2SEC(tick)        div_const_roundnearest(tick, TICK_PER_SEC)
 
-/* CLOCK2TICK converts a value of clock() (CLOCKS_PER_SEC units) to system
- * ticks (CLK_TCK units).  It is for code that cannot call
- * clock_systime_ticks(), such as user space in a protected or kernel
- * build.
- */
-
-#if CLOCKS_PER_SEC == CLK_TCK
-#  define CLOCK2TICK(clk)     (clk)
-#else
-#  define CLOCK2TICK(clk)     ((clk) / (CLOCKS_PER_SEC / CLK_TCK))
-#endif
-
 /* CLOCK2USEC and CLOCK2MSEC convert a value of clock() (CLOCKS_PER_SEC
  * units), for example the difference of two calls, to microseconds and
  * milliseconds.
@@ -739,8 +727,9 @@ void clock_resynchronize(FAR struct timespec *rtc_diff);
  *   64-bit system timer.
  *
  *   NOTE:  This is an internal OS interface and should not be called from
- *   application code.  Rather, the functionally equivalent, standard
- *   interface clock() should be used.
+ *   application code.  Rather, the standard interface
+ *   clock_gettime(CLOCK_MONOTONIC) should be used (clock() is the
+ *   processor time of the process).
  *
  * Input Parameters:
  *   None
@@ -751,6 +740,36 @@ void clock_resynchronize(FAR struct timespec *rtc_diff);
  ****************************************************************************/
 
 clock_t clock_systime_ticks(void);
+
+/****************************************************************************
+ * Name: clock_monotonic_ticks
+ *
+ * Description:
+ *   Return the system time in ticks, also where clock_systime_ticks()
+ *   cannot be called: user space in a protected or kernel build reads it
+ *   with CLOCK_MONOTONIC.  It is for the code of the C library that keeps
+ *   its time in ticks (work queues, timed locks).  clock() is the
+ *   processor time of the process, not the system time.
+ *
+ * Input Parameters:
+ *   None
+ *
+ * Returned Value:
+ *   The system time in ticks.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+#  define clock_monotonic_ticks() clock_systime_ticks()
+#else
+static inline_function clock_t clock_monotonic_ticks(void)
+{
+  struct timespec ts;
+
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return clock_time2ticks_floor(&ts);
+}
+#endif
 
 /****************************************************************************
  * Name: clock_systime_timespec

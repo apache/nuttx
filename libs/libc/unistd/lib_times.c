@@ -25,6 +25,7 @@
  ****************************************************************************/
 
 #include <errno.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/times.h>
 #include <time.h>
@@ -42,6 +43,12 @@
  *   The times() function shall fill the tms structure pointed to by buffer
  *   with time-accounting information.
  *
+ *   tms_utime is the CPU time of the process (CLOCK_PROCESS_CPUTIME_ID),
+ *   in clock ticks.  The CPU time does not tell user time from system
+ *   time: tms_stime is 0.  The CPU time of the children is not kept when
+ *   they end: tms_cutime and tms_cstime are 0.  Without the CPU-time clock
+ *   all four are 0.
+ *
  * Returned Value:
  *   Upon successful completion, times() shall return the elapsed real time,
  *   in clock ticks, since an arbitrary point in the past (for example,
@@ -54,6 +61,8 @@
 
 clock_t times(FAR struct tms *buffer)
 {
+  struct timespec ts;
+
   if (buffer == NULL)
     {
       set_errno(EINVAL);
@@ -61,5 +70,12 @@ clock_t times(FAR struct tms *buffer)
     }
 
   memset(buffer, 0, sizeof(*buffer));
-  return CLOCK2TICK(clock());
+  if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) == 0)
+    {
+      buffer->tms_utime = (clock_t)ts.tv_sec * CLK_TCK +
+                          (clock_t)((uint64_t)ts.tv_nsec * CLK_TCK /
+                                    NSEC_PER_SEC);
+    }
+
+  return clock_monotonic_ticks();
 }
