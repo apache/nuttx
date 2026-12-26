@@ -16,10 +16,10 @@ needed.  IPv4 only.
 
 ``-d <device>``
   A downstream: a device with receivers.  Can be given more than once, up to
-  ``CONFIG_NETUTILS_IGMPPROXY_MAXDOWN`` times.
+  ``CONFIG_NETUTILS_IGMPPROXY_MAXDOWN`` times (4 by default).
 
 ``-i <seconds>``
-  Query interval, 125 by default.
+  Query interval, 125 by default, at most 3600.
 
 ``-r <seconds>``
   Maximum response time of the queries, 10 by default, at most 25 and less
@@ -69,9 +69,22 @@ Configuration
   :doc:`/os/networking/ipforward_mcast`), ``CONFIG_NET_IGMP_SOCKET``,
   ``CONFIG_NET_UDP`` and ``CONFIG_NET_BROADCAST``.
 
+``CONFIG_NETUTILS_IGMPPROXY_PROGNAME``
+  Name of the program, ``igmpproxy`` by default.
+
+``CONFIG_NETUTILS_IGMPPROXY_PRIORITY``
+  Priority of the task, 100 by default.
+
+``CONFIG_NETUTILS_IGMPPROXY_STACKSIZE``
+  Stack size of the task, ``CONFIG_DEFAULT_TASK_STACKSIZE`` by default.
+
+``CONFIG_NETUTILS_IGMPPROXY_MAXDOWN``
+  Maximum number of downstreams, 4 by default, at most 31.
+
 ``CONFIG_NETUTILS_IGMPPROXY_MAXGROUPS``
-  Maximum number of groups.  Each one also needs an entry of the multicast
-  routing table (``CONFIG_NET_IPFORWARD_MULTICAST_NENTRIES``).
+  Maximum number of groups, at most 255.  Each one also needs an entry of the
+  multicast routing table, so the default is the size of that table,
+  ``CONFIG_NET_IPFORWARD_MULTICAST_NENTRIES``.
 
 The proxy uses one UDP socket, two for each downstream and one for each group.
 The default of 8 preallocated UDP connections is enough for 5 groups with one
