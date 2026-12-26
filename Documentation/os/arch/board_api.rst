@@ -72,3 +72,22 @@ start-up logic and are described in the following paragraphs:
   context of board_late_initialize(). That is because
   ``board_late_initialize()`` will run on a temporary, internal
   kernel thread.
+
+.. c:function:: void board_app_start(void)
+
+  If ``CONFIG_INIT_NONE=y`` is selected, NuttX does not create an
+  initialization task. The board must provide ``board_app_start()`` to
+  start the applications required by the configuration. The function is
+  called after ``board_late_initialize()`` and the C++ static constructors
+  have completed.
+
+  With ``CONFIG_BOARD_LATE_INITIALIZE=y``, ``board_app_start()`` runs on
+  the temporary AppBringUp kernel thread and may create application tasks
+  normally. Without ``CONFIG_BOARD_LATE_INITIALIZE``, it runs on the IDLE
+  thread while the scheduler is locked. In that case it must not wait; any
+  tasks it creates begin running after the boot sequence unlocks the
+  scheduler.
+
+  A board that does not need to start an application may provide an empty
+  implementation. See the ``qemu-armv7a:initnone`` profile for an example
+  that starts NSH with ``task_create()``.

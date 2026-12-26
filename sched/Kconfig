@@ -541,6 +541,13 @@ choice
 
 config INIT_NONE
 	bool "None"
+	---help---
+		Do not start an initialization task.  Instead the board must
+		provide board_app_start(), which is called after
+		board_late_initialize() and the C++ static constructors and
+		starts the applications.
+		Without BOARD_LATE_INITIALIZE it runs on the IDLE thread with the
+		scheduler locked, so it must not wait.
 
 config INIT_ENTRY
 	bool "Via application entry"

@@ -65,11 +65,7 @@
 
 /* Configuration */
 
-#if defined(CONFIG_INIT_NONE)
-#  ifndef CONFIG_BUILD_FLAT
-#    error No initialization mechanism selected (CONFIG_INIT_NONE)
-#  endif
-#else
+#ifndef CONFIG_INIT_NONE
 #  if !defined(CONFIG_INIT_ENTRY) && !defined(CONFIG_INIT_FILE)
   /* For backward compatibility with older defconfig files when this was
    * the way things were done.
@@ -316,8 +312,8 @@ static inline void nx_start_application(void)
   };
 
   posix_spawnattr_t attr;
-#endif
   int ret;
+#endif
 
 #ifdef CONFIG_ETC_ROMFS
   nx_romfsetc();
@@ -339,9 +335,9 @@ static inline void nx_start_application(void)
 
 #ifdef CONFIG_INIT_NONE
 
-  UNUSED(ret);
+  board_app_start();
 
-  /* In a flat build, init thread is not mandatory */
+  /* An initialization task is not mandatory. */
 
   sinfo("No init thread\n");
 #else
