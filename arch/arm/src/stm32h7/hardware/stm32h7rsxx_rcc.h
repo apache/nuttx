@@ -307,6 +307,9 @@
 #define RCC_PLLCKSELR_DIVM2_SHIFT       (12) /* PLL2 M prescaler */
 #define RCC_PLLCKSELR_DIVM3_SHIFT       (20) /* PLL3 M prescaler */
 #define RCC_PLLCKSELR_DIVM_MASK(s)      (0x3f << (s))
+#  define RCC_PLLCKSELR_DIVM1_MASK      (0x3f << RCC_PLLCKSELR_DIVM1_SHIFT)
+#  define RCC_PLLCKSELR_DIVM2_MASK      (0x3f << RCC_PLLCKSELR_DIVM2_SHIFT)
+#  define RCC_PLLCKSELR_DIVM3_MASK      (0x3f << RCC_PLLCKSELR_DIVM3_SHIFT)
 #  define RCC_PLLCKSELR_DIVM(n,s)       ((n) << (s))
 #  define RCC_PLLCKSELR_DIVM1(n)        RCC_PLLCKSELR_DIVM(n, RCC_PLLCKSELR_DIVM1_SHIFT)
 #  define RCC_PLLCKSELR_DIVM2(n)        RCC_PLLCKSELR_DIVM(n, RCC_PLLCKSELR_DIVM2_SHIFT)
@@ -343,6 +346,12 @@
 #define RCC_PLLCFGR_PLL3QEN             (1 << 28) /* PLL3 Q output enable */
 #define RCC_PLLCFGR_PLL3REN             (1 << 29) /* PLL3 R output enable */
 #define RCC_PLLCFGR_PLL3SEN             (1 << 30) /* PLL3 S output enable */
+
+#define RCC_PLLCFGR_PLL1_MASK                          \
+  (RCC_PLLCFGR_PLL1FRACEN | RCC_PLLCFGR_PLL1VCOSEL |   \
+   RCC_PLLCFGR_PLL1SSCGEN | RCC_PLLCFGR_PLL1RGE_MASK | \
+   RCC_PLLCFGR_PLL1PEN | RCC_PLLCFGR_PLL1QEN |         \
+   RCC_PLLCFGR_PLL1SEN)
 
 #define RCC_PLLDIVR_DIVN_SHIFT          (0)  /* PLL N multiplier */
 #define RCC_PLLDIVR_DIVN_MASK           (0x1ff << RCC_PLLDIVR_DIVN_SHIFT)
