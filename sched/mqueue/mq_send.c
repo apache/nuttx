@@ -359,20 +359,38 @@ int file_mq_timedsend_internal(FAR struct file *mq, FAR const char *msg,
         }
     }
 
-  /* Add the message to the message queue */
-
-  nxmq_add_queue(msgq, mqmsg, prio);
-
-  /* Increment the count of messages in the queue */
-
-  if (msgq->nmsgs++ == 0)
+  if (msgq->cmn.nwaitnotempty > 0)
     {
-      nxmq_pollnotify(msgq, POLLIN);
+      /* A task is waiting for a message:  Give the message to it directly.
+       * If the message were added to the message queue, another task
+       * could receive it before the waiting task runs.  The waiting task
+       * would then wait again, with no timeout, as its timer was canceled
+       * when it was restarted.
+       *
+       * The message queue stays empty, so the message is not counted and
+       * nobody is notified.  This is the behavior that POSIX requires
+       * from mq_notify() when a task is blocked in mq_receive().
+       */
+
+      nxmq_handoff_msg(msgq, mqmsg);
     }
+  else
+    {
+      /* Add the message to the message queue */
 
-  /* Notify any tasks that are waiting for a message to become available */
+      nxmq_add_queue(msgq, mqmsg, prio);
 
-  nxmq_notify_send(msgq);
+      /* Increment the count of messages in the queue */
+
+      if (msgq->nmsgs++ == 0)
+        {
+          nxmq_pollnotify(msgq, POLLIN);
+        }
+
+      /* Notify the task that is attached to the message queue */
+
+      nxmq_notify_send(msgq);
+    }
 
 out:
   leave_critical_section(flags);

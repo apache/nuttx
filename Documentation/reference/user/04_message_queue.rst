@@ -318,17 +318,17 @@ handlers may send messages via named message queues.
     -  ``ENOMEM``. Insufficient memory.
 
   **POSIX Compatibility:** Comparable to the POSIX interface of the same
-  name. Differences from the full POSIX implementation include:
+  name.
 
-  -  The notification signal will be sent to the registered task even if
-     another task is waiting for the message queue to become non-empty.
-     This is inconsistent with the POSIX specification which states, "If a
-     process has registered for notification of message arrival at a
-     message queue and some process is blocked in ``mq_receive`` waiting
-     to receive a message when a message arrives at the queue, the
-     arriving message will satisfy the appropriate ``mq_receive()`` ...
-     The resulting behavior is as if the message queue remains empty, and
-     no notification will be sent."
+  The notification signal is not sent if another task is waiting for the
+  message queue to become non-empty. The message is given directly to
+  that task and is never added to the message queue. This is consistent
+  with the POSIX specification which states, "If a process has registered
+  for notification of message arrival at a message queue and some process
+  is blocked in ``mq_receive`` waiting to receive a message when a message
+  arrives at the queue, the arriving message will satisfy the appropriate
+  ``mq_receive()`` ... The resulting behavior is as if the message queue
+  remains empty, and no notification will be sent."
 
 .. c:function:: int mq_setattr(mqd_t mqdes, const struct mq_attr *mqStat, \
                       struct mq_attr *oldMqStat);

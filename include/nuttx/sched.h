@@ -793,6 +793,9 @@ struct tcb_s
   /* POSIX Semaphore and Message Queue Control Fields ***********************/
 
   FAR void *waitobj;                     /* Object thread waiting on        */
+#ifndef CONFIG_DISABLE_MQUEUE
+  FAR struct mqueue_msg_s *waitmsg;      /* Message given by a sender       */
+#endif
 
 #ifdef CONFIG_SCHED_EVENTS
   nxevent_mask_t expect;                 /* expected event mask */

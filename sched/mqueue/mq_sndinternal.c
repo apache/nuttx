@@ -225,9 +225,9 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
  * Name: nxmq_notify_send
  *
  * Description:
- *   This function is called when a message is sent to a message queue.
- *   It will notify any tasks that are waiting for the message queue to be
- *   non-full.
+ *   This function is called when a message is added to a message queue.
+ *   It will notify the task that is attached to the message queue by
+ *   mq_notify().
  *
  * Input Parameters:
  *   msgq   - Message queue descriptor
@@ -242,8 +242,6 @@ int nxmq_wait_send(FAR struct mqueue_inode_s *msgq,
 
 void nxmq_notify_send(FAR struct mqueue_inode_s *msgq)
 {
-  FAR struct tcb_s *btcb;
-
   /* Check if we need to notify any tasks that are attached to the
    * message queue
    */
@@ -270,41 +268,68 @@ void nxmq_notify_send(FAR struct mqueue_inode_s *msgq)
                                      SI_MESGQ, &msgq->ntwork));
     }
 #endif
+}
 
-  /* Check if any tasks are waiting for the MQ not empty event. */
+/****************************************************************************
+ * Name: nxmq_handoff_msg
+ *
+ * Description:
+ *   This function is called when a message is sent to a message queue
+ *   while a task is waiting for the message queue to be non-empty.  It
+ *   gives the message directly to the highest priority waiting task and
+ *   restarts that task.  The message is not added to the message queue,
+ *   so no other task can receive it before the waiting task runs.
+ *
+ * Input Parameters:
+ *   msgq   - Message queue descriptor
+ *   mqmsg  - The message to give to the waiting task
+ *
+ * Returned Value:
+ *   None
+ *
+ * Assumptions/restrictions:
+ * - Executes within a critical section established by the caller.
+ * - At least one task is waiting for the message queue to be non-empty.
+ *
+ ****************************************************************************/
 
-  if (msgq->cmn.nwaitnotempty > 0)
+void nxmq_handoff_msg(FAR struct mqueue_inode_s *msgq,
+                      FAR struct mqueue_msg_s *mqmsg)
+{
+  FAR struct tcb_s *rtcb = this_task();
+  FAR struct tcb_s *btcb;
+
+  /* Find the highest priority task that is waiting for
+   * this queue to be non-empty in waitfornotempty
+   * list. leave_critical_section() should give us sufficient
+   * protection since interrupts should never cause a change
+   * in this list
+   */
+
+  btcb = (FAR struct tcb_s *)dq_remfirst(MQ_WNELIST(msgq->cmn));
+
+  DEBUGASSERT(btcb != NULL && btcb->waitmsg == NULL);
+
+  tcb_timer_cancel(btcb);
+
+  msgq->cmn.nwaitnotempty--;
+
+  /* Indicate that the wait is over. */
+
+  btcb->waitobj = NULL;
+
+  /* Give the message to the task.  nxmq_wait_receive() takes it from the
+   * TCB when the task runs.
+   */
+
+  btcb->waitmsg = mqmsg;
+
+  /* Add the task to ready-to-run task list and
+   * perform the context switch if one is needed
+   */
+
+  if (nxsched_add_readytorun(btcb))
     {
-      FAR struct tcb_s *rtcb = this_task();
-
-      /* Find the highest priority task that is waiting for
-       * this queue to be non-empty in waitfornotempty
-       * list. leave_critical_section() should give us sufficient
-       * protection since interrupts should never cause a change
-       * in this list
-       */
-
-      btcb = (FAR struct tcb_s *)dq_remfirst(MQ_WNELIST(msgq->cmn));
-
-      /* If one was found, unblock it */
-
-      DEBUGASSERT(btcb);
-
-      tcb_timer_cancel(btcb);
-
-      msgq->cmn.nwaitnotempty--;
-
-      /* Indicate that the wait is over. */
-
-      btcb->waitobj = NULL;
-
-      /* Add the task to ready-to-run task list and
-       * perform the context switch if one is needed
-       */
-
-      if (nxsched_add_readytorun(btcb))
-        {
-          up_switch_context(this_task(), rtcb);
-        }
+      up_switch_context(this_task(), rtcb);
     }
 }
