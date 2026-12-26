@@ -454,8 +454,15 @@ void rp23xx_gpio_clear_interrupt(uint32_t gpio,
 
   reg = RP23XX_IO_BANK0_INTR(gpio);
 
-  if (edge_low)  bits |= 0x04 << (gpio % 8);
-  if (edge_high) bits |= 0x08 << (gpio % 8);
+  if (edge_low)
+    {
+      bits |= 0x04 << (gpio % 8);
+    }
+
+  if (edge_high)
+    {
+      bits |= 0x08 << (gpio % 8);
+    }
 
   clrbits_reg32(bits, reg);
 }

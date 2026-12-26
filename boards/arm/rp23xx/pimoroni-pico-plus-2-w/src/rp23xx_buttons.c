@@ -123,7 +123,7 @@ uint32_t board_buttons(void)
 
       if (!released)
         {
-           ret |= (1 << i);
+          ret |= (1 << i);
         }
     }
 
