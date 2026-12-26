@@ -135,10 +135,11 @@ static inline void up_fdpic_invoke(uintptr_t arg, uintptr_t entry,
 #endif /* CONFIG_PIC */
 #endif /* __ASSEMBLY__ */
 
-#ifdef CONFIG_ARCH_ADDRENV
-#if CONFIG_MM_PGSIZE != 4096
-#  error Only pages sizes of 4096 are currently supported (CONFIG_ARCH_ADDRENV)
-#endif
+#if defined(CONFIG_ARCH_ADDRENV) && defined(CONFIG_ARCH_USE_MMU)
+
+#  if CONFIG_MM_PGSIZE != 4096
+#    error Only pages sizes of 4096 are currently supported (CONFIG_ARCH_USE_MMU)
+#  endif
 
 /* Convert 4KiB pages to 1MiB sections */
 
@@ -159,7 +160,7 @@ static inline void up_fdpic_invoke(uintptr_t arg, uintptr_t entry,
 #  ifdef CONFIG_ARCH_STACK_DYNAMIC
 #    define ARCH_STACK_NSECTS ARCH_PG2SECT(CONFIG_ARCH_STACK_NPAGES)
 #  endif
-#endif /* CONFIG_ARCH_ADDRENV */
+#endif /* CONFIG_ARCH_ADDRENV && CONFIG_ARCH_USE_MMU */
 
 /* Redefine the linker symbols as armlink style */
 
@@ -211,6 +212,7 @@ static inline void up_fdpic_invoke(uintptr_t arg, uintptr_t entry,
  * memory until mappings in the level 2 page table are required.
  */
 
+#ifdef CONFIG_ARCH_USE_MMU
 struct arch_addrenv_s
 {
   /* Alloc whole l1table to make better context switch performance */
@@ -231,10 +233,28 @@ struct arch_addrenv_s
 
   size_t heapsize;
 
-#ifdef CONFIG_ARCH_VMA_MAPPING
+#  ifdef CONFIG_ARCH_VMA_MAPPING
   uintptr_t shmvbase;
-#endif
+#  endif
 };
+
+#elif defined(CONFIG_ARCH_USE_MPU)
+struct arch_addrenv_s
+{
+  uintptr_t text;
+  size_t textsize;
+  uintptr_t data;
+  size_t datasize;
+#  ifdef CONFIG_BUILD_PROTECTED
+  uintptr_t heap;
+  size_t heapsize;
+#    ifdef CONFIG_ARCH_VMA_MAPPING
+  uintptr_t shm;
+  size_t shmsize;
+#    endif
+#  endif
+};
+#endif
 
 typedef struct arch_addrenv_s arch_addrenv_t;
 #endif
