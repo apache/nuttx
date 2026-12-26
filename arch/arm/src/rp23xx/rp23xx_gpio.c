@@ -373,7 +373,7 @@ int rp23xx_gpio_irq_attach(uint32_t gpio, uint32_t intrmode,
     }
 
   DEBUGASSERT(gpio < RP23XX_GPIO_NUM);
-  DEBUGASSERT(intrmode <= RP23XX_GPIO_INTR_EDGE_HIGH);
+  DEBUGASSERT(intrmode <= RP23XX_GPIO_INTR_EDGE_BOTH);
 
   /* Save handler information */
 
@@ -399,16 +399,27 @@ int rp23xx_gpio_irq_attach(uint32_t gpio, uint32_t intrmode,
 void rp23xx_gpio_enable_irq(uint32_t gpio)
 {
   uint32_t reg;
+  uint32_t bits;
 
   DEBUGASSERT(gpio < RP23XX_GPIO_NUM);
 
   if (g_gpio_irq_handlers[gpio] != NULL)
     {
-      /* Set interrupt enable bit */
+      /* There is one interrupt enable bit for each level and each edge */
+
+      if (g_gpio_irq_modes[gpio] == RP23XX_GPIO_INTR_EDGE_BOTH)
+        {
+          bits = (1 << RP23XX_GPIO_INTR_EDGE_LOW) |
+                 (1 << RP23XX_GPIO_INTR_EDGE_HIGH);
+        }
+      else
+        {
+          bits = 1 << g_gpio_irq_modes[gpio];
+        }
 
       reg = RP23XX_IO_BANK0_PROC_INTE(gpio, 0);
       clrbits_reg32(0xf << ((gpio % 8) * 4), reg);
-      setbits_reg32(0x1 << ((gpio % 8) * 4 + g_gpio_irq_modes[gpio]), reg);
+      setbits_reg32(bits << ((gpio % 8) * 4), reg);
     }
 }
 
