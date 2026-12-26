@@ -39,6 +39,7 @@
 
 #include "group/group.h"
 #include "sched/sched.h"
+#include "signal/signal.h"
 #include "task/spawn.h"
 #include "task/task.h"
 
@@ -158,7 +159,7 @@ int spawn_execattrs(FAR struct tcb_s *tcb, FAR const posix_spawnattr_t *attr)
 #ifndef CONFIG_DISABLE_ALL_SIGNALS
   if ((attr->flags & POSIX_SPAWN_SETSIGMASK) != 0u)
     {
-      tcb->sigprocmask = attr->sigmask;
+      nxsig_setblocked(tcb, &attr->sigmask);
     }
 #endif
 

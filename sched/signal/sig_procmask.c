@@ -90,6 +90,7 @@
 int nxsig_procmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
 {
   FAR struct tcb_s *rtcb = this_task();
+  sigset_t   mask;
   irqstate_t flags;
   int        ret = OK;
 
@@ -110,8 +111,11 @@ int nxsig_procmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
 
       flags = enter_critical_section();
 
-      /* Okay, determine what we are supposed to do */
+      /* Okay, determine what we are supposed to do.  SIGKILL and SIGSTOP
+       * stay unblocked (nxsig_setblocked()).
+       */
 
+      mask = rtcb->sigprocmask;
       switch (how)
         {
           /* The resulting set is the union of the current set and the
@@ -119,7 +123,7 @@ int nxsig_procmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
            */
 
           case SIG_BLOCK:
-            sigorset(&rtcb->sigprocmask, &rtcb->sigprocmask, set);
+            sigorset(&mask, &rtcb->sigprocmask, set);
             break;
 
           /* The resulting set is the intersection of the current set and
@@ -127,18 +131,23 @@ int nxsig_procmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
            */
 
           case SIG_UNBLOCK:
-            nxsig_nandset(&rtcb->sigprocmask, &rtcb->sigprocmask, set);
+            nxsig_nandset(&mask, &rtcb->sigprocmask, set);
             break;
 
           /* The resulting set is the signal set pointed to by set. */
 
           case SIG_SETMASK:
-            rtcb->sigprocmask = *set;
+            mask = *set;
             break;
 
           default:
             ret = -EINVAL;
             break;
+        }
+
+      if (ret == OK)
+        {
+          nxsig_setblocked(rtcb, &mask);
         }
 
       leave_critical_section(flags);
@@ -186,20 +195,11 @@ int nxsig_procmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
 
 int sigprocmask(int how, FAR const sigset_t *set, FAR sigset_t *oset)
 {
-  sigset_t nset;
   int ret;
 
-  /* SIGKILL and SIGSTOP should not be added to signal mask */
-
-  if (set != NULL)
-    {
-      nset = *set;
-      nxsig_delset(&nset, SIGKILL);
-      nxsig_delset(&nset, SIGSTOP);
-      set = &nset;
-    }
-
-  /* Let nxsig_procmask do all of the work */
+  /* Let nxsig_procmask do all of the work.  It keeps SIGKILL and SIGSTOP
+   * unblocked.
+   */
 
   ret = nxsig_procmask(how, set, oset);
   if (ret < 0)

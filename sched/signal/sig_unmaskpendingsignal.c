@@ -200,7 +200,7 @@ bool nxsig_unmask_pendingsignal(void)
   if ((rtcb->flags & (TCB_FLAG_SYSCALL | TCB_FLAG_SIGMASK_SAVED)) ==
       TCB_FLAG_SIGMASK_SAVED)
     {
-      rtcb->sigprocmask = rtcb->sigsavedmask;
+      nxsig_setblocked(rtcb, &rtcb->sigsavedmask);
       rtcb->flags &= ~TCB_FLAG_SIGMASK_SAVED;
 
       if (nxsig_dispatch_unmasked(rtcb))
@@ -237,7 +237,7 @@ void nxsig_restoremask(FAR struct tcb_s *rtcb, FAR const sigset_t *mask)
     }
   else
     {
-      rtcb->sigprocmask = *mask;
+      nxsig_setblocked(rtcb, mask);
     }
 }
 
@@ -252,7 +252,9 @@ bool nxsig_waitmask_set(FAR const sigset_t *set, FAR sigset_t *saved)
   *saved = rtcb->sigprocmask;
   if (set != NULL)
     {
-      rtcb->sigprocmask = *set;
+      /* SIGKILL and SIGSTOP cannot be blocked, also not by this mask */
+
+      nxsig_setblocked(rtcb, set);
     }
 
   sigemptyset(&rtcb->sigwaitmask);

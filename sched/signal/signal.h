@@ -253,6 +253,64 @@ FAR sigpendq_t    *nxsig_remove_pendingsignal(FAR struct tcb_s *stcb,
 bool               nxsig_unmask_pendingsignal(void);
 void               nxsig_restoremask(FAR struct tcb_s *rtcb,
                                      FAR const sigset_t *mask);
+
+/****************************************************************************
+ * Name: nxsig_setblocked
+ *
+ * Description:
+ *   Set the signal mask of the thread tcb to set, without SIGKILL and
+ *   SIGSTOP: no mask can block them.  Every change of the signal mask of a
+ *   thread goes through this function, except the end of a thread
+ *   (nxsig_blockall()).
+ *
+ * Input Parameters:
+ *   tcb - The thread whose mask changes
+ *   set - The new mask
+ *
+ ****************************************************************************/
+
+static inline void nxsig_setblocked(FAR struct tcb_s *tcb,
+                                    FAR const sigset_t *set)
+{
+  tcb->sigprocmask = *set;
+  nxsig_delset(&tcb->sigprocmask, SIGKILL);
+  nxsig_delset(&tcb->sigprocmask, SIGSTOP);
+}
+
+/****************************************************************************
+ * Name: nxsig_blockall
+ *
+ * Description:
+ *   Block all signals, SIGKILL and SIGSTOP too, for a thread that ends
+ *   (pthread_exit(), the release of its TCB).  It runs no user code again,
+ *   and a signal for its process must go to another thread: one that it
+ *   took would end with it.
+ *
+ * Input Parameters:
+ *   tcb - The thread that ends
+ *
+ ****************************************************************************/
+
+static inline void nxsig_blockall(FAR struct tcb_s *tcb)
+{
+  sigfillset(&tcb->sigprocmask);
+}
+
+/****************************************************************************
+ * Name: nxsig_clear_waitmask
+ *
+ * Description:
+ *   Clear the set of signals that the thread tcb waits for.
+ *
+ * Input Parameters:
+ *   tcb - The thread
+ *
+ ****************************************************************************/
+
+static inline void nxsig_clear_waitmask(FAR struct tcb_s *tcb)
+{
+  sigemptyset(&tcb->sigwaitmask);
+}
 #else
 static inline bool nxsig_unmask_pendingsignal(void)
 {
@@ -289,8 +347,8 @@ static inline void nxsig_cleanup(FAR struct tcb_s *stcb)
 
   /* Misc. signal-related clean-up */
 
-  sigfillset(&stcb->sigprocmask);
-  sigemptyset(&stcb->sigwaitmask);
+  nxsig_blockall(stcb);
+  nxsig_clear_waitmask(stcb);
 }
 #endif
 
