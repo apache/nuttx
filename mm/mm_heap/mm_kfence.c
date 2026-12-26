@@ -1387,6 +1387,11 @@ bool mm_kfence_sample_decide(void)
 }
 
 #ifdef CONFIG_TESTING_KFENCE
+unsigned int mm_kfence_sample_tick(void)
+{
+  return __atomic_load_n(&g_kfence_sample_tick, __ATOMIC_RELAXED);
+}
+
 int mm_kfence_perf_set_sample_override(int n)
 {
   return __atomic_exchange_n(&g_kfence_sample_override, n,

@@ -78,6 +78,7 @@ struct mm_kfence_leak_group_s
   uint64_t bytes;
   uint32_t oldest_ms;
   int      score;
+  int      current_score;
   int      feat_age;
   int      feat_count;
   int      feat_bytes;
@@ -86,6 +87,7 @@ struct mm_kfence_leak_group_s
   uint32_t growth_streak;
   bool     warned;
   bool     pending;
+  uint8_t  current_feats;
   uint32_t pending_since;
   uint32_t first_over_seq;
   FAR void *rep_mem;
@@ -139,6 +141,14 @@ static struct mm_kfence_leak_group_s
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+static int mm_kfence_leak_feature_mask(
+    FAR const struct mm_kfence_leak_group_s *g)
+{
+  return (g->feat_age ? 1 : 0) | (g->feat_count ? 2 : 0) |
+         (g->feat_bytes ? 4 : 0) | (g->feat_exited ? 8 : 0) |
+         (g->feat_streak ? 16 : 0);
+}
 
 static uint32_t mm_kfence_leak_now_ms(void)
 {
@@ -550,6 +560,13 @@ static int mm_kfence_scan(void)
                  g_kfence_weights[2] * g->feat_bytes +
                  g_kfence_weights[3] * g->feat_exited +
                  g_kfence_weights[4] * g->feat_streak;
+
+      /* Keep this scan's observation before pending display evidence
+       * restores the earlier score and its features.
+       */
+
+      g->current_score = g->score;
+      g->current_feats = mm_kfence_leak_feature_mask(g);
       if (prev != NULL)
         {
           g->first_over_seq = prev->first_over_seq;
@@ -1123,15 +1140,68 @@ int mm_kfence_leak_last_group(int index, FAR int *pid,
 
   if (feats != NULL)
     {
-      *feats = (g->feat_age ? 1 : 0) | (g->feat_count ? 2 : 0) |
-               (g->feat_bytes ? 4 : 0) | (g->feat_exited ? 8 : 0) |
-               (g->feat_streak ? 16 : 0);
+      *feats = mm_kfence_leak_feature_mask(g);
     }
 
   if (first_over_seq != NULL)
     {
       *first_over_seq = g->first_over_seq;
     }
+
+  ret = g_kfence_leak_prev_n;
+  nxmutex_unlock(&g_kfence_leak_lock);
+  return ret;
+}
+
+/****************************************************************************
+ * Name: mm_kfence_leak_observe_group
+ *
+ * Description:
+ *   Copy one group from the last completed scan under the scan mutex.
+ *   Return the current features and score separately from retained
+ *   warning evidence.  No live allocator or classification state changes.
+ *
+ ****************************************************************************/
+
+int mm_kfence_leak_observe_group(int index,
+    FAR struct mm_kfence_leak_observation_s *out)
+{
+  FAR const struct mm_kfence_leak_group_s *g;
+  int ret;
+
+  if (out == NULL)
+    {
+      return -EINVAL;
+    }
+
+  ret = nxmutex_lock(&g_kfence_leak_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if (index < 0 || index >= g_kfence_leak_prev_n)
+    {
+      nxmutex_unlock(&g_kfence_leak_lock);
+      return -EINVAL;
+    }
+
+  g = &g_kfence_leak_prev[index];
+  out->epoch = g_kfence_leak_epoch;
+  out->scan_seq = g_kfence_leak_scan_seq;
+  out->pid = (int)g->pid;
+  out->count = g->count;
+  out->bytes = (unsigned long long)g->bytes;
+  out->current_score = g->current_score;
+  out->current_feats = g->current_feats;
+  out->retained_score = g->score;
+  out->retained_feats = mm_kfence_leak_feature_mask(g);
+  out->first_over_seq = g->first_over_seq;
+  out->site_pc = g->site_pc;
+  out->rep_mem = g->rep_mem;
+  out->rep_size = g->rep_size;
+  out->warned = g->warned;
+  out->pending = g->pending;
 
   ret = g_kfence_leak_prev_n;
   nxmutex_unlock(&g_kfence_leak_lock);

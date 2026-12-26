@@ -32,6 +32,7 @@
 
 #ifdef CONFIG_MM_KFENCE
 
+#include <stdbool.h>
 #include <stddef.h>
 
 /****************************************************************************
@@ -68,6 +69,31 @@ struct mm_kfence_last_s
   char         free_comm[16];
   char         detect_comm[16];
 };
+
+#ifdef CONFIG_MM_KFENCE_LEAK
+
+/* Both score views of one group in the last completed scan. */
+
+struct mm_kfence_leak_observation_s
+{
+  unsigned int       epoch;
+  unsigned int       scan_seq;
+  int                pid;
+  unsigned int       count;
+  unsigned long long bytes;
+  int                current_score;
+  int                current_feats;
+  int                retained_score;
+  int                retained_feats;
+  unsigned int       first_over_seq;
+  FAR void           *site_pc;
+  FAR void           *rep_mem;
+  size_t             rep_size;
+  bool               warned;
+  bool               pending;
+};
+
+#endif
 
 /****************************************************************************
  * Public Function Prototypes
@@ -129,6 +155,8 @@ unsigned int mm_kfence_sample_offset(unsigned int block, unsigned int n);
  * Zero restores the configured interval. The probes share global state.
  */
 
+unsigned int mm_kfence_sample_tick(void);
+size_t mm_kfence_tracked_extra(void);
 int mm_kfence_perf_set_sample_override(int n);
 int mm_kfence_perf_decide_once(void);
 int mm_kfence_perf_capture_bt_once(void);
@@ -193,6 +221,20 @@ int mm_kfence_leak_last_group(int index, FAR int *pid,
                               FAR unsigned long long *bytes,
                               FAR int *score, FAR int *feats,
                               FAR unsigned int *first_over_seq);
+
+/* Copy current and retained score views of one zero-based group together.
+ * Feature bits are T=1 N=2 B=4 E=8 S=16 in both views.  Return the group
+ * count, or a negative errno for NULL output, invalid index or lock error.
+ * The epoch and scan sequence identify this observation.  Calls for other
+ * indices are serialized separately; this is not a whole-table snapshot.
+ * Retained warning evidence must not be treated as the current scan score.
+ *
+ * Treat the two addresses as identifiers only.  Never dereference them.
+ * The representative object may no longer be live after the scan.
+ */
+
+int mm_kfence_leak_observe_group(int index,
+    FAR struct mm_kfence_leak_observation_s *out);
 
 /* Read large objects excluded from scoring and repeat warnings withheld
  * during the latest scan. Both observations reset at the next start.

@@ -165,8 +165,8 @@ On a fresh simulator run the following commands.
    nsh> ostest
    nsh> echo $?
 
-The hash61 command identifies its build and lists the available
-commands (43 with the Standard test configuration). Expect
+Use the version and help commands to check the build. The Standard
+configuration with scans and pthreads lists 55 commands. Expect
 ``mode=full round=1/1 pass=36/36 verdict=PASS``.  Inspect the separate
 ``leak-bench`` INFO line and its return code.  It contributes no point
 to that total.  Check the OS test independently.  The suite restores
@@ -511,6 +511,22 @@ and display.  A retained score does not move the first crossing.
 Leaving the group table or ending observation clears a group's history.
 An omitted group needs a free slot to establish a new baseline.
 
+A diagnostic consumer can call ``mm_kfence_leak_observe_group()`` to copy
+one latest-scan group under the scan mutex.  Its current score and feature
+bits describe this scan; retained score and feature bits describe the
+warning evidence and may be older.  For example, a deferred warning
+may keep a score of 70 from an earlier scan even when its current score
+is 20.  The existing ``mm_kfence_leak_last_group()`` retains its original
+retained-score semantics.  The new observation also supplies the epoch,
+scan sequence, object count, bytes and first crossing.  Separate calls
+are not a whole-table snapshot; check the epoch and scan sequence when
+comparing them.  Query before stopping the epoch.  Neither view proves
+that an object is unreachable.
+
+The ``kfence leak-fdemo`` test verifies the current/retained distinction,
+first crossings and legacy query consistency in the deferred-warning
+scenario, without changing the warning limit or selection policy.
+
 Checking the allocation site
 ----------------------------
 
@@ -691,6 +707,83 @@ Compare the peak score of each workload.  The two controls peak at
 20 and 50.  Each of the other three crosses 60 once and reaches at
 least 70.  This is a regression check for these five workloads.
 Other applications may need different weights and thresholds.
+
+Additional checks on an isolated image
+--------------------------------------
+
+The following tests are separate from the 36-item suite. Enable the
+Standard configuration, full sampling, growth scans and pthreads.
+Use default weights and a foreground NSH terminal. Run one command
+at a time with an idle scanner. The examples change global counters.
+Use a dedicated test image.
+
+.. code-block:: text
+
+   nsh> kfence branch-matrix
+   nsh> kfence legal-fail
+   nsh> kfence legal-matrix
+   nsh> kfence soak-long 2 2
+   nsh> kfence leak-attr
+   nsh> kfence leak-blind
+   nsh> kfence scope
+   nsh> kfence leak-follow
+
+* Check all 43 branch assertions, including separate positive
+  controls. The resize test checks ownership on success and failure.
+  The legal workload matrix runs five scans of twelve patterns.
+* The soak arguments are rounds and seconds per round. Each round
+  needs worker progress, monotonic counters, no new reports and
+  quarantine usage within the configured budget.
+* The attribution test starts with two groups of equal size and
+  count. Match the representative object and site within the scan.
+  The copied addresses are identifiers. Never dereference them.
+* The labeled examples print both missed and unexpected warnings.
+  A passing accounting check only means the outcomes were recorded.
+* Scope tracks allocations made via the test wrappers. It separates
+  leftovers, handoffs and incomplete coverage. The follow-up test
+  includes a disappearing group. Absence alone cannot prove release.
+
+Reviewing a growth warning
+--------------------------
+
+Use short lines to stage one or more allocation patterns in memory.
+Each pattern has a distinct name, a size and a list of live counts.
+Use the same number of scans for each pattern. The review command
+accepts five or six scans. Staged groups do not survive a reboot.
+
+.. code-block:: text
+
+   nsh> kfence blind2 clear
+   nsh> kfence blind2 add stable:96:8,8,8,8,8
+   nsh> kfence blind2 add grow:96:6,12,18,24,30
+   nsh> kfence review run
+   nsh> kfence review long
+   nsh> kfence review life
+
+Use ``kfence blind2 run`` in place of ``review run`` to collect the
+original group results. Stage the inputs again for a second run.
+``kfence blind2`` by itself uses a fixed example. Keep external
+labels separate when measuring precision and recall.
+
+The reviewer preserves the first warning. It reports the current
+score separately from retained evidence for a delayed warning.
+Use ``high``, ``pending`` and ``low`` to prioritize follow-up work.
+These labels do not change the kernel warning threshold. The long
+example follows six groups over twenty scans. The life example uses
+nine simulated ownership histories with the same observed counts.
+
+.. code-block:: text
+
+   nsh> kfence enhanced
+   nsh> kfence enhanced 4 1,2,5,6
+   nsh> kfence enhanced-demo
+
+Without a capacity declaration the command runs the ordinary growth
+demo. For a declared capacity of 4, 8 or 12, supply up to seven live
+counts in the range 1 through 31. The demo simulates a handoff and a
+delayed receipt. The test supplies the application information. A heap
+scan alone cannot infer an ownership contract. Check coverage and
+cleanup before interpreting any priority or receipt.
 
 Checking concurrent allocations
 -------------------------------
