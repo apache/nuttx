@@ -133,14 +133,43 @@
  */
 
 #ifdef CONFIG_PTHREAD_MUTEX_TYPES
-#  define PTHREAD_MUTEX_IS_VALID(mutex) \
-    ((mutex) != NULL && \
-     ((mutex)->mutex.mutex.sem.flags & SEM_TYPE_MUTEX))
+#  define PTHREAD_MUTEX_IS_VALID(m) \
+    ((m) != NULL && \
+     ((m)->mutex.mutex.sem.flags & SEM_TYPE_MUTEX))
 #else
-#  define PTHREAD_MUTEX_IS_VALID(mutex) \
-    ((mutex) != NULL && \
-     ((mutex)->mutex.sem.flags & SEM_TYPE_MUTEX))
+#  define PTHREAD_MUTEX_IS_VALID(m) \
+    ((m) != NULL && \
+     ((m)->mutex.sem.flags & SEM_TYPE_MUTEX))
 #endif
+
+/* Validate if a pthread_rwlock_t object is valid.
+ *
+ * This macro checks:
+ * - The read-write lock pointer is not NULL
+ * - Its condition variable and its mutex are valid.  A zero-filled lock
+ *   is not valid, and pthread_rwlock_destroy() makes it not valid.
+ */
+
+#define PTHREAD_RWLOCK_IS_VALID(rwlock) \
+  ((rwlock) != NULL && \
+   PTHREAD_COND_IS_VALID(&(rwlock)->cv) && \
+   PTHREAD_MUTEX_IS_VALID(&(rwlock)->lock))
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+/* A writer that waits for a read-write lock: its priority and whether it
+ * gave it in the round 'gen' of the lock.
+ */
+
+struct pthread_rwlock_wr_s
+{
+  FAR pthread_rwlock_t *rwlock;
+  uint8_t prio;
+  uint8_t gen;
+  bool given;
+};
 
 /****************************************************************************
  * Public Function Prototypes
@@ -163,5 +192,10 @@ int pthread_mutex_restorelock(FAR struct pthread_mutex_s *mutex,
 #  define pthread_mutex_breaklock(m,v)      -mutex_breaklock(&(m)->mutex,v)
 #  define pthread_mutex_restorelock(m,v)    -mutex_restorelock(&(m)->mutex,v)
 #endif
+
+int pthread_rwlock_prio(void);
+bool pthread_rwlock_rdblocked(FAR pthread_rwlock_t *rwlock);
+void pthread_rwlock_wrgive(FAR struct pthread_rwlock_wr_s *wr);
+void pthread_rwlock_wrleave(FAR struct pthread_rwlock_wr_s *wr, bool took);
 
 #endif /* __INCLUDE_LIBS_LIBC_PTHREAD_H */

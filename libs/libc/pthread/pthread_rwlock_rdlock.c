@@ -28,8 +28,11 @@
 
 #include <stdint.h>
 #include <pthread.h>
+#include <unistd.h>
 #include <errno.h>
 #include <nuttx/debug.h>
+
+#include "pthread.h"
 
 /****************************************************************************
  * Private Functions
@@ -48,7 +51,7 @@ static int tryrdlock(FAR pthread_rwlock_t *rw_lock)
 {
   int err;
 
-  if (rw_lock->num_writers > 0 || rw_lock->write_in_progress)
+  if (pthread_rwlock_rdblocked(rw_lock))
     {
       err = EBUSY;
     }
@@ -73,13 +76,16 @@ static int tryrdlock(FAR pthread_rwlock_t *rw_lock)
  * Name: pthread_rwlock_rdlock
  *
  * Description:
- *   Locks a read/write lock for reading
+ *   Locks a read/write lock for reading.  A reader waits while a writer
+ *   holds the lock or a waiting writer has a priority higher than or equal
+ *   to its own.  A thread that holds the lock for writing gets EDEADLK from
+ *   pthread_rwlock_rdlock() and EBUSY from pthread_rwlock_tryrdlock().
  *
  * Input Parameters:
- *   None
+ *   rw_lock - The read/write lock
  *
  * Returned Value:
- *   None
+ *   0 or an error number
  *
  * Assumptions:
  *
@@ -87,7 +93,14 @@ static int tryrdlock(FAR pthread_rwlock_t *rw_lock)
 
 int pthread_rwlock_tryrdlock(FAR pthread_rwlock_t *rw_lock)
 {
-  int err = pthread_mutex_trylock(&rw_lock->lock);
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_trylock(&rw_lock->lock);
 
   if (err != 0)
     {
@@ -104,11 +117,26 @@ int pthread_rwlock_clockrdlock(FAR pthread_rwlock_t *rw_lock,
                                clockid_t clockid,
                                FAR const struct timespec *ts)
 {
-  int err = pthread_mutex_lock(&rw_lock->lock);
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_lock(&rw_lock->lock);
 
   if (err != 0)
     {
       return err;
+    }
+
+  /* The thread that holds the lock for writing would wait for ever */
+
+  if (rw_lock->writer == gettid())
+    {
+      pthread_mutex_unlock(&rw_lock->lock);
+      return EDEADLK;
     }
 
 #if CONFIG_TLS_NCLEANUP > 0

@@ -29,8 +29,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <unistd.h>
 #include <errno.h>
 #include <nuttx/debug.h>
+
+#include "pthread.h"
 
 /****************************************************************************
  * Private Functions
@@ -39,10 +42,10 @@
 #if CONFIG_TLS_NCLEANUP > 0
 static void wrlock_cleanup(FAR void *arg)
 {
-  FAR pthread_rwlock_t *rw_lock = (FAR pthread_rwlock_t *)arg;
+  FAR struct pthread_rwlock_wr_s *wr = arg;
 
-  rw_lock->num_writers--;
-  pthread_mutex_unlock(&rw_lock->lock);
+  pthread_rwlock_wrleave(wr, false);
+  pthread_mutex_unlock(&wr->rwlock->lock);
 }
 #endif
 
@@ -54,13 +57,15 @@ static void wrlock_cleanup(FAR void *arg)
  * Name: pthread_rwlock_wrlock
  *
  * Description:
- *   Locks a read/write lock for writing
+ *   Locks a read/write lock for writing.  A waiting writer gives its
+ *   priority: readers of lower or equal priority wait for it.  A thread
+ *   that holds the lock for writing gets EDEADLK.
  *
  * Input Parameters:
- *   None
+ *   rw_lock - The read/write lock
  *
  * Returned Value:
- *   None
+ *   0 or an error number
  *
  * Assumptions:
  *
@@ -68,20 +73,27 @@ static void wrlock_cleanup(FAR void *arg)
 
 int pthread_rwlock_trywrlock(FAR pthread_rwlock_t *rw_lock)
 {
-  int err = pthread_mutex_trylock(&rw_lock->lock);
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_trylock(&rw_lock->lock);
 
   if (err != 0)
     {
       return err;
     }
 
-  if (rw_lock->num_readers > 0 || rw_lock->write_in_progress)
+  if (rw_lock->num_readers > 0 || rw_lock->writer != 0)
     {
       err = EBUSY;
     }
   else
     {
-      rw_lock->write_in_progress = true;
+      rw_lock->writer = gettid();
     }
 
   pthread_mutex_unlock(&rw_lock->lock);
@@ -92,26 +104,53 @@ int pthread_rwlock_clockwrlock(FAR pthread_rwlock_t *rw_lock,
                                clockid_t clockid,
                                FAR const struct timespec *ts)
 {
-  int err = pthread_mutex_lock(&rw_lock->lock);
+  struct pthread_rwlock_wr_s wr;
+  pid_t self = gettid();
+  int err;
+
+  if (!PTHREAD_RWLOCK_IS_VALID(rw_lock))
+    {
+      return EINVAL;
+    }
+
+  err = pthread_mutex_lock(&rw_lock->lock);
 
   if (err != 0)
     {
       return err;
     }
 
-  if (rw_lock->num_writers == UINT_MAX)
+  if (rw_lock->writer == self)
+    {
+      err = EDEADLK;
+      goto exit_with_mutex;
+    }
+
+  if (rw_lock->num_readers == 0 && rw_lock->writer == 0)
+    {
+      rw_lock->writer = self;
+      goto exit_with_mutex;
+    }
+
+  if (rw_lock->num_writers == UINT16_MAX)
     {
       err = EAGAIN;
       goto exit_with_mutex;
     }
 
+  wr.rwlock = rw_lock;
+  wr.prio   = pthread_rwlock_prio();
+  wr.gen    = 0;
+  wr.given  = false;
   rw_lock->num_writers++;
 
 #if CONFIG_TLS_NCLEANUP > 0
-  pthread_cleanup_push(&wrlock_cleanup, rw_lock);
+  pthread_cleanup_push(&wrlock_cleanup, &wr);
 #endif
-  while (rw_lock->write_in_progress || rw_lock->num_readers > 0)
+  while (rw_lock->writer != 0 || rw_lock->num_readers > 0)
     {
+      pthread_rwlock_wrgive(&wr);
+
       if (ts != NULL)
         {
           err = pthread_cond_clockwait(&rw_lock->cv, &rw_lock->lock,
@@ -134,16 +173,10 @@ int pthread_rwlock_clockwrlock(FAR pthread_rwlock_t *rw_lock,
 
   if (err == 0)
     {
-      rw_lock->write_in_progress = true;
-    }
-  else
-    {
-      /* In case of error, notify any blocked readers. */
-
-      pthread_cond_broadcast(&rw_lock->cv);
+      rw_lock->writer = self;
     }
 
-  rw_lock->num_writers--;
+  pthread_rwlock_wrleave(&wr, err == 0);
 
 exit_with_mutex:
   pthread_mutex_unlock(&rw_lock->lock);
