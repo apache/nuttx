@@ -96,6 +96,13 @@ int lib_getfullpath(int dirfd, FAR const char *path,
           return -get_errno();
         }
 
+      /* A directory fd path always ends with '/' */
+
+      if (fullpath[0] == '\0' || fullpath[strlen(fullpath) - 1] != '/')
+        {
+          return -ENOTDIR;
+        }
+
       strlcat(fullpath, path, fulllen);
       return 0;
     }
