@@ -225,6 +225,7 @@ static int part_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
         {
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)ptr_arg;
+
           if (info != NULL)
             {
               info->numsectors  = dev->nsectors;
@@ -235,7 +236,7 @@ static int part_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
                       sizeof(info->parent));
 
               ret = OK;
-          }
+            }
         }
         break;
 
@@ -257,8 +258,11 @@ static int part_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
                   {
                     FAR void **base = (FAR void **)ptr_arg;
 
-                    *(FAR uint8_t *)base +=
+                    if (base != NULL && *base != NULL)
+                      {
+                        *(FAR uint8_t **)base +=
                           dev->firstsector * dev->sectorsize;
+                      }
                   }
                 else if (cmd == MTDIOC_GEOMETRY)
                   {
