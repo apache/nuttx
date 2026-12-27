@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/stm32h7/nucleo-h743zi/scripts/memory.ld
+ * boards/arm/stm32h7/weact-stm32h743/scripts/memory.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
