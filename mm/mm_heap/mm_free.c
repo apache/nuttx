@@ -39,6 +39,9 @@
 #include <nuttx/sched_note.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_HEAPGUARD
+#  include "heapguard/hg_mm_hook.h"
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -302,6 +305,17 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
     {
       return;
     }
+
+#ifdef CONFIG_HEAPGUARD
+  /* Report DF/Invalid-Free before the allocator asserts; suppress
+   * the destructive free so the program under test survives.
+   */
+
+  if (!hg_mm_on_free(mem))
+    {
+      return;
+    }
+#endif
 
   DEBUGASSERT(mm_heapmember(heap, mem));
 

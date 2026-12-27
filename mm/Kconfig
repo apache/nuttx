@@ -580,3 +580,5 @@ config MM_TASK_HEAP_DEFAULT_ALIGN
 endif # MM_TASK_HEAP
 
 source "mm/iob/Kconfig"
+
+source "mm/heapguard/Kconfig"

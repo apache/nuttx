@@ -36,6 +36,7 @@ include ubsan/Make.defs
 include tlsf/Make.defs
 include map/Make.defs
 include kmap/Make.defs
+include heapguard/Make.defs
 include bump_heap/Make.defs
 include pool_heap/Make.defs
 

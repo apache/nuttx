@@ -1,0 +1,96 @@
+#
+# Kconfig fragment for heapguard (proj64 Heap anomaly detector)
+# Place this file at: nuttx/mm/heapguard/Kconfig
+# and source it from nuttx/mm/Kconfig with:
+#   source "mm/heapguard/Kconfig"
+#
+config HEAPGUARD
+	bool "HeapGuard: heap anomaly detector (UAF/overflow/double-free/leak)"
+	default n
+	---help---
+		Enable low-overhead heap anomaly detection for the NuttX kernel heap.
+		Intercepts malloc/free to capture Use-After-Free, Heap-Buffer-Overflow,
+		Double-Free/Invalid-Free and to warn on probable heap leaks.  Based on
+		the Linux kfence design, adapted for NuttX/Vela.
+
+if HEAPGUARD
+
+config HEAPGUARD_MM_TRANSPARENT
+	bool "Transparent interception of mm_malloc/mm_free (side table)"
+	default y
+	---help---
+		Hook the NuttX mm_heap core without changing allocation
+		layout, so unmodified programs are monitored automatically.
+
+config HEAPGUARD_MM_SLOTS
+	int "Side-table slot count (power of two)"
+	default 1024
+	range 128 16384
+	depends on HEAPGUARD_MM_TRANSPARENT
+
+config HEAPGUARD_CANARY_BYTES
+	int "Tail canary bytes for overflow detection"
+	default 8
+	range 4 16
+
+config HEAPGUARD_QUARANTINE
+	int "Delayed-free slots (larger catches more UAF, uses more RAM)"
+	default 32
+	range 4 256
+
+config HEAPGUARD_LEAK_SCAN
+	bool "Enable weighted leak detection"
+	default y
+
+config HEAPGUARD_LEAK_THRESHOLD
+	int "Leak warning score threshold"
+	default 60
+	depends on HEAPGUARD_LEAK_SCAN
+	---help---
+		score = Wage*age + Wdup*dup + Wsize*size + Wgrow*grow;
+		warn when score >= threshold.
+
+config HEAPGUARD_W_AGE
+	int "Leak weight: age"
+	default 2
+	depends on HEAPGUARD_LEAK_SCAN
+config HEAPGUARD_W_DUP
+	int "Leak weight: duplicate live blocks at one site"
+	default 3
+	depends on HEAPGUARD_LEAK_SCAN
+config HEAPGUARD_W_SIZE
+	int "Leak weight: live bytes"
+	default 1
+	depends on HEAPGUARD_LEAK_SCAN
+config HEAPGUARD_W_GROW
+	int "Leak weight: net growth"
+	default 2
+	depends on HEAPGUARD_LEAK_SCAN
+
+config HEAPGUARD_TOPN
+	int "Max suspects printed per leak scan"
+	default 5
+	depends on HEAPGUARD_LEAK_SCAN
+
+config HEAPGUARD_NSH
+	bool "Register 'heap_test' NSH command"
+	default y
+	depends on NSH
+
+config HEAPGUARD_AUTOSCAN
+	bool "Periodic automatic leak scan"
+	default n
+	depends on HEAPGUARD_LEAK_SCAN && SCHED_WORKQUEUE
+	---help---
+		Run hg_leak_scan() from the high-priority work queue periodically.
+		Off by default to keep overhead minimal; enable for daemons.
+
+config HEAPGUARD_AUTOSCAN_PERIOD
+	int "Leak scan period (seconds)"
+	default 60
+	range 1 3600
+	depends on HEAPGUARD_AUTOSCAN
+	---help---
+		Seconds between automatic leak scans.
+
+endif # HEAPGUARD

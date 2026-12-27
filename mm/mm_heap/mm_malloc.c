@@ -39,6 +39,9 @@
 #include <nuttx/trace.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_HEAPGUARD
+#  include "heapguard/hg_mm_hook.h"
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -180,6 +183,20 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
   FAR void *ret = NULL;
   bool bypass;
   int ndx;
+#ifdef CONFIG_HEAPGUARD
+  size_t hg_req = size;
+#endif
+
+#ifdef CONFIG_HEAPGUARD
+
+  /* Reserve tail canary bytes without shifting the returned pointer. */
+
+  if (size <= SIZE_MAX - CONFIG_HEAPGUARD_CANARY_BYTES)
+    {
+      size += CONFIG_HEAPGUARD_CANARY_BYTES;
+    }
+
+#endif
 
   if (mm_skip_operation(heap, NULL, size))
     {
@@ -430,5 +447,8 @@ FAR void *mm_malloc(FAR struct mm_heap_s *heap, size_t size)
     }
 
   DEBUGASSERT(ret == NULL || ((uintptr_t)ret) % MM_ALIGN == 0);
+#ifdef CONFIG_HEAPGUARD
+  hg_mm_on_alloc(ret, hg_req);
+#endif
   return ret;
 }
