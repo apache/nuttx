@@ -1,6 +1,7 @@
-# SPDX-License-Identifier: Apache-2.0
 # ##############################################################################
 # arch/arm64/src/fvp-v8r/CMakeLists.txt
+#
+# SPDX-License-Identifier: Apache-2.0
 #
 # Licensed to the Apache Software Foundation (ASF) under one or more contributor
 # license agreements.  See the NOTICE file distributed with this work for
@@ -18,6 +19,7 @@
 # the License.
 #
 # ##############################################################################
+
 set(SRCS fvp_boot.c fvp_serial.c)
 
 if(CONFIG_BUILD_PROTECTED)
