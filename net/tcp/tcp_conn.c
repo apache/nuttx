@@ -1856,7 +1856,7 @@ int tcp_connect(FAR struct tcp_conn_s *conn, FAR const struct sockaddr *addr)
     {
       /* Make sure that the IP address mapping is in the ARP table */
 
-      ret = arp_send(conn->u.ipv4.raddr);
+      ret = arp_send_dev(TCP_RESOLVE_DEV(conn), conn->u.ipv4.raddr);
     }
 #endif /* CONFIG_NET_ARP_SEND */
 
@@ -1867,7 +1867,7 @@ int tcp_connect(FAR struct tcp_conn_s *conn, FAR const struct sockaddr *addr)
     {
       /* Make sure that the IP address mapping is in the Neighbor Table */
 
-      ret = neighbor_send(NULL, conn->u.ipv6.raddr);
+      ret = neighbor_send(TCP_RESOLVE_DEV(conn), conn->u.ipv6.raddr);
     }
 #endif /* CONFIG_NET_NEIGHBOR_SEND */
 
@@ -1875,6 +1875,11 @@ int tcp_connect(FAR struct tcp_conn_s *conn, FAR const struct sockaddr *addr)
 
   if (ret < 0)
     {
+#ifdef CONFIG_NET_BINDTODEVICE
+      /* SO_BINDTODEVICE can change before the next connect() */
+
+      conn->dev = NULL;
+#endif
       return ret;
     }
 #endif /* CONFIG_NET_ARP_SEND || CONFIG_NET_NEIGHBOR_SEND */

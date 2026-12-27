@@ -251,7 +251,7 @@ void arp_ipin(FAR struct net_driver_s *dev);
 void arp_out(FAR struct net_driver_s *dev);
 
 /****************************************************************************
- * Name: arp_send
+ * Name: arp_send and arp_send_dev
  *
  * Description:
  *   The arp_send() call may be to send an ARP request to resolve an IPv4
@@ -264,7 +264,11 @@ void arp_out(FAR struct net_driver_s *dev);
  *   the IP address mapping is now in the ARP table, or (2) a configurable
  *   number of timeouts occur without receiving the ARP replay.
  *
+ *   arp_send_dev() sends the request on the given device.  arp_send()
+ *   selects it by the route.  They only differ with SO_BINDTODEVICE.
+ *
  * Input Parameters:
+ *   dev      The device, or NULL to select it by the route.
  *   ipaddr   The IP address to be queried.
  *
  * Returned Value:
@@ -281,10 +285,14 @@ void arp_out(FAR struct net_driver_s *dev);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_NET_ARP_SEND
-int arp_send(in_addr_t ipaddr);
-#else
+#ifndef CONFIG_NET_ARP_SEND
 #  define arp_send(i) (0)
+#elif defined(CONFIG_NET_BINDTODEVICE)
+int arp_send_dev(FAR struct net_driver_s *dev, in_addr_t ipaddr);
+#  define arp_send(i) arp_send_dev(NULL, i)
+#else
+int arp_send(in_addr_t ipaddr);
+#  define arp_send_dev(d,i) arp_send(i)
 #endif
 
 /****************************************************************************

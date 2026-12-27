@@ -77,19 +77,7 @@ static int tcp_find_ipv4_device(FAR struct tcp_conn_s *conn,
 
   if (net_ipv4addr_cmp(addr, INADDR_ANY))
     {
-      if (local)
-        {
-#ifdef CONFIG_NET_BINDTODEVICE
-          if (conn->sconn.s_boundto != 0)
-            {
-              conn->dev = netdev_findbyindex(conn->sconn.s_boundto);
-            }
-#endif
-
-          return OK;
-        }
-
-      return -ECONNREFUSED;
+      return local ? OK : -ECONNREFUSED;
     }
 
   /* We need to select the device that is going to route the TCP packet
@@ -139,19 +127,7 @@ static int tcp_find_ipv6_device(FAR struct tcp_conn_s *conn,
 
   if (net_ipv6addr_cmp(addr, g_ipv6_unspecaddr))
     {
-      if (local)
-        {
-#ifdef CONFIG_NET_BINDTODEVICE
-          if (conn->sconn.s_boundto != 0)
-            {
-              conn->dev = netdev_findbyindex(conn->sconn.s_boundto);
-            }
-#endif
-
-          return OK;
-        }
-
-      return -ECONNREFUSED;
+      return local ? OK : -ECONNREFUSED;
     }
 
   /* We need to select the device that is going to route the TCP packet
@@ -207,13 +183,39 @@ int tcp_local_ipv4_device(FAR struct tcp_conn_s *conn)
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  A negated errno value is returned
- *   on failure.  -ENETUNREACH is the only expected error value.
+ *   on failure:  -ENETUNREACH, or -ENODEV if the device of SO_BINDTODEVICE
+ *   is gone.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPv4
 int tcp_remote_ipv4_device(FAR struct tcp_conn_s *conn)
 {
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* The device of SO_BINDTODEVICE goes before the route, and before the
+   * device of the address of bind().
+   */
+
+  if (conn->sconn.s_boundto != 0)
+    {
+      FAR struct net_driver_s *dev;
+
+      dev = netdev_findbyindex(conn->sconn.s_boundto);
+      if (dev == NULL)
+        {
+          return -ENODEV;
+        }
+
+      if (!IFF_IS_UP(dev->d_flags) || !NETDEV_HAS_V4ADDR(dev))
+        {
+          return -ENETUNREACH;
+        }
+
+      conn->dev = dev;
+      return OK;
+    }
+#endif
+
   return tcp_find_ipv4_device(conn, conn->u.ipv4.raddr, false);
 }
 #endif
@@ -254,13 +256,39 @@ int tcp_local_ipv6_device(FAR struct tcp_conn_s *conn)
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  A negated errno value is returned
- *   on failure.  -EHOSTUNREACH is the only expected error value.
+ *   on failure:  -ENETUNREACH, or -ENODEV if the device of SO_BINDTODEVICE
+ *   is gone.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPv6
 int tcp_remote_ipv6_device(FAR struct tcp_conn_s *conn)
 {
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* The device of SO_BINDTODEVICE goes before the route, and before the
+   * device of the address of bind().
+   */
+
+  if (conn->sconn.s_boundto != 0)
+    {
+      FAR struct net_driver_s *dev;
+
+      dev = netdev_findbyindex(conn->sconn.s_boundto);
+      if (dev == NULL)
+        {
+          return -ENODEV;
+        }
+
+      if (!IFF_IS_UP(dev->d_flags) || !NETDEV_HAS_V6ADDR(dev))
+        {
+          return -ENETUNREACH;
+        }
+
+      conn->dev = dev;
+      return OK;
+    }
+#endif
+
   return tcp_find_ipv6_device(conn, conn->u.ipv6.raddr, false);
 }
 #endif /* CONFIG_NET_IPv6 */
