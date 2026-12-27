@@ -225,6 +225,10 @@
                             * arg: returns an integer value
                             */
 #define SO_BINDTODEVICE 70 /* Bind this socket to a specific network device.
+                            * A listening TCP socket only gets the
+                            * connections that arrive on this device.
+                            * arg: string, the name of the device.  An empty
+                            * string removes the binding.
                             */
 #define SO_PEERCRED     71 /* Return the credentials of the peer process
                             * connected to this socket.
