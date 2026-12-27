@@ -1131,7 +1131,10 @@ static void tcp_input(FAR struct net_driver_s *dev, uint8_t domain,
     }
 #endif
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+  if ((conn = tcp_findlistener(&uaddr, tmp16, domain,
+                               dev->d_ifindex)) != NULL)
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
   if ((conn = tcp_findlistener(&uaddr, tmp16, domain)) != NULL)
 #else
   if ((conn = tcp_findlistener(&uaddr, tmp16)) != NULL)

@@ -111,7 +111,7 @@ static uint32_t g_tcp_listid;
  ****************************************************************************/
 
 /****************************************************************************
- * Name: tcp_listener
+ * Name: tcp_listener and tcp_listener_on
  *
  * Description:
  *   Given a local port number (in network byte order), find the TCP
@@ -123,13 +123,28 @@ static uint32_t g_tcp_listid;
  *   reuse: the new socket has SO_REUSEADDR.  A connection that has it too
  *   does not count, a listener always does (as Linux).
  *
+ *   ifindex: the device that the new socket is bound to, or 0 (as
+ *   tcp_listener()).  A socket that is bound to another device does not
+ *   count.
+ *
  ****************************************************************************/
 
+#ifdef CONFIG_NET_BINDTODEVICE
+#  define tcp_listener(d,a,p,r) tcp_listener_on(d,a,p,r,0)
+static FAR struct tcp_conn_s *
+tcp_listener_on(uint8_t domain, FAR const union ip_addr_u *ipaddr,
+                uint16_t portno, bool reuse, uint8_t ifindex)
+#else
+#  define tcp_listener_on(d,a,p,r,i) tcp_listener(d,a,p,r)
 static FAR struct tcp_conn_s *tcp_listener(uint8_t domain,
                                            FAR const union ip_addr_u *ipaddr,
                                            uint16_t portno, bool reuse)
+#endif
 {
   FAR struct tcp_conn_s *conn = NULL;
+#ifdef CONFIG_NET_BINDTODEVICE
+  uint8_t boundto;
+#endif
 
   /* Check if this port number is in use by any active UIP TCP connection */
 
@@ -137,6 +152,14 @@ static FAR struct tcp_conn_s *tcp_listener(uint8_t domain,
     {
 #ifdef CONFIG_NET_SOCKOPTS
       if (reuse && _SO_GETOPT(conn->sconn.s_options, SO_REUSEADDR))
+        {
+          continue;
+        }
+#endif
+
+#ifdef CONFIG_NET_BINDTODEVICE
+      boundto = conn->sconn.s_boundto;
+      if (ifindex != 0 && boundto != 0 && boundto != ifindex)
         {
           continue;
         }
@@ -163,7 +186,10 @@ static FAR struct tcp_conn_s *tcp_listener(uint8_t domain,
  * 0 in the ip_binding_u union, ipaddr can be passed in through directly.
  */
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+  return tcp_findlistener((FAR union ip_binding_u *)ipaddr,
+                          portno, domain, ifindex);
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
   return tcp_findlistener((FAR union ip_binding_u *)ipaddr,
                           portno, domain);
 #else
@@ -177,7 +203,8 @@ static FAR struct tcp_conn_s *tcp_listener(uint8_t domain,
  * Description:
  *   Verify or select the local port of bind().  If both sockets have
  *   SO_REUSEADDR, a connection on the port (for example in TIME_WAIT)
- *   does not conflict.  Otherwise as tcp_selectport().
+ *   does not conflict.  Two sockets that are bound to different devices
+ *   do not conflict.  Otherwise as tcp_selectport().
  *
  ****************************************************************************/
 
@@ -185,12 +212,18 @@ static int tcp_bindport(FAR struct tcp_conn_s *conn, uint8_t domain,
                         FAR const union ip_addr_u *ipaddr, uint16_t portno)
 {
 #ifdef CONFIG_NET_SOCKOPTS
+  bool reuse = _SO_GETOPT(conn->sconn.s_options, SO_REUSEADDR);
+  uint8_t ifindex = 0;
   int ret = portno;
 
-  if (portno != 0 && _SO_GETOPT(conn->sconn.s_options, SO_REUSEADDR))
+#  ifdef CONFIG_NET_BINDTODEVICE
+  ifindex = conn->sconn.s_boundto;
+#  endif
+
+  if (portno != 0 && (reuse || ifindex != 0))
     {
       tcp_conn_list_lock();
-      if (tcp_listener(domain, ipaddr, portno, true)
+      if (tcp_listener_on(domain, ipaddr, portno, reuse, ifindex)
 #  ifdef CONFIG_NET_NAT
           || nat_port_inuse(domain, IP_PROTO_TCP, ipaddr, portno)
 #  endif
@@ -577,6 +610,15 @@ static bool tcp_is_syn_backlog(FAR struct tcp_conn_s *listener,
     {
       return false;
     }
+
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* A listener on another device can have the same address and port */
+
+  if (conn->listener != listener)
+    {
+      return false;
+    }
+#endif
 
 #if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
   return tcp_conn_cmp(listener->domain,
@@ -1505,6 +1547,7 @@ FAR struct tcp_conn_s *tcp_alloc_accept(FAR struct net_driver_s *dev,
 #  endif
 #  ifdef CONFIG_NET_BINDTODEVICE
       conn->sconn.s_boundto  = listener->sconn.s_boundto;
+      conn->listener         = listener;
 #  endif
 #endif
 

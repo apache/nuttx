@@ -68,17 +68,58 @@ static FAR struct tcp_conn_s *tcp_listenports[CONFIG_NET_MAX_LISTENPORTS];
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: tcp_islistener
+ *
+ * Description:
+ *   Return true if the connection is in the table of listeners
+ *
+ * Assumptions:
+ *   The TCP connection list is locked.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_BINDTODEVICE
+static bool tcp_islistener(FAR struct tcp_conn_s *conn)
+{
+  int ndx;
+
+  for (ndx = 0; ndx < CONFIG_NET_MAX_LISTENPORTS; ndx++)
+    {
+      if (tcp_listenports[ndx] == conn)
+        {
+          return conn != NULL;
+        }
+    }
+
+  return false;
+}
+#endif
+
+/****************************************************************************
  * Name: tcp_findlistener
  *
  * Description:
- *   Return the connection listener for connections on this port (if any)
+ *   Return the connection listener for connections on this port (if any).
+ *   A listener that is bound to another device (SO_BINDTODEVICE) does not
+ *   match.  One that is bound to this device goes before one that is not
+ *   bound.
+ *
+ * Input Parameters:
+ *   uaddr   - The local address
+ *   portno  - The local port, in network byte order
+ *   domain  - IP domain (PF_INET or PF_INET6)
+ *   ifindex - The index of the device, or 0 for any device
  *
  * Assumptions:
  *   This function is called from network logic with the network locked.
  *
  ****************************************************************************/
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
+                                        uint16_t portno, uint8_t domain,
+                                        uint8_t ifindex)
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
 FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
                                         uint16_t portno,
                                         uint8_t domain)
@@ -87,6 +128,10 @@ FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
                                         uint16_t portno)
 #endif
 {
+#ifdef CONFIG_NET_BINDTODEVICE
+  FAR struct tcp_conn_s *unbound = NULL;
+  uint8_t boundto;
+#endif
   int ndx;
 
   /* Examine each connection structure in each slot of the listener list */
@@ -106,6 +151,21 @@ FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
       if (tcp_conn_cmp((FAR const union ip_addr_u *)uaddr, portno, conn))
 #endif
         {
+#ifdef CONFIG_NET_BINDTODEVICE
+          /* setsockopt() can change the device at any time: read it once */
+
+          boundto = conn->sconn.s_boundto;
+          if (ifindex != 0 && boundto != ifindex)
+            {
+              if (boundto == 0)
+                {
+                  unbound = conn;
+                }
+
+              continue;
+            }
+#endif
+
           tcp_conn_list_unlock();
           return conn;
         }
@@ -114,7 +174,11 @@ FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
   /* No listener for this port */
 
   tcp_conn_list_unlock();
+#ifdef CONFIG_NET_BINDTODEVICE
+  return unbound;
+#else
   return NULL;
+#endif
 }
 
 /****************************************************************************
@@ -180,6 +244,9 @@ int tcp_unlisten(FAR struct tcp_conn_s *conn)
 int tcp_listen(FAR struct tcp_conn_s *conn)
 {
   FAR struct tcp_conn_s *listener;
+#ifdef CONFIG_NET_BINDTODEVICE
+  uint8_t domain = 0;
+#endif
   int ndx;
   int ret;
 
@@ -191,7 +258,18 @@ int tcp_listen(FAR struct tcp_conn_s *conn)
 
   /* First, check if there is already a socket listening on this port */
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* Listeners on one port can be bound to different devices.  Look for this
+   * one first: the device of another one can change after its listen().
+   */
+
+#  if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+  domain   = conn->domain;
+#  endif
+  listener = tcp_islistener(conn) ? conn :
+             tcp_findlistener(&conn->u, conn->lport, domain,
+                              conn->sconn.s_boundto);
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
   listener = tcp_findlistener(&conn->u, conn->lport, conn->domain);
 #else
   listener = tcp_findlistener(&conn->u, conn->lport);
@@ -266,7 +344,18 @@ int tcp_accept_connection(FAR struct net_driver_s *dev,
 
   tcp_conn_list_lock();
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* The listener that answered the SYN gets the connection, also if its
+   * device or another listener on the port changed since then.
+   */
+
+  listener = conn->listener;
+  if (!tcp_islistener(listener) || listener->lport != portno)
+    {
+      listener = NULL;
+    }
+
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
   listener = tcp_findlistener(&conn->u, portno, conn->domain);
 #else
   listener = tcp_findlistener(&conn->u, portno);

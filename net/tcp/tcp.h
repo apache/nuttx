@@ -448,6 +448,14 @@ struct tcp_conn_s
   FAR struct tcp_backlog_s *backlog;
 #endif
 
+#ifdef CONFIG_NET_BINDTODEVICE
+  /* The listener that answered the SYN of this connection.  Only compare
+   * it: the listener can be gone.
+   */
+
+  FAR struct tcp_conn_s *listener;
+#endif
+
 #ifdef CONFIG_NET_TCP_KEEPALIVE
   /* There fields manage TCP/IP keep-alive.  All times are in units of the
    * system clock tick.
@@ -1378,14 +1386,27 @@ void tcp_stop_timer(FAR struct tcp_conn_s *conn);
  * Name: tcp_findlistener
  *
  * Description:
- *   Return the connection listener for connections on this port (if any)
+ *   Return the connection listener for connections on this port (if any).
+ *   A listener that is bound to another device (SO_BINDTODEVICE) does not
+ *   match.  One that is bound to this device goes before one that is not
+ *   bound.
+ *
+ * Input Parameters:
+ *   uaddr   - The local address
+ *   portno  - The local port, in network byte order
+ *   domain  - IP domain (PF_INET or PF_INET6)
+ *   ifindex - The index of the device, or 0 for any device
  *
  * Assumptions:
  *   The network is locked
  *
  ****************************************************************************/
 
-#if defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
+#ifdef CONFIG_NET_BINDTODEVICE
+FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
+                                        uint16_t portno, uint8_t domain,
+                                        uint8_t ifindex);
+#elif defined(CONFIG_NET_IPv4) && defined(CONFIG_NET_IPv6)
 FAR struct tcp_conn_s *tcp_findlistener(FAR union ip_binding_u *uaddr,
                                         uint16_t portno,
                                         uint8_t domain);

@@ -111,9 +111,12 @@ config NET_BINDTODEVICE
 	default n
 	select NETDEV_IFINDEX
 	---help---
-		Enable support for the NET_BINDTODEVICE socket option.
-		Linux has SO_BINDTODEVICE but in NuttX this option is instead
-		specific to the UDP protocol.
+		Enable support for the SO_BINDTODEVICE socket option, which binds
+		a socket to one network device, as on Linux.  The device is used
+		to select where UDP and ICMP sockets send.  A listening TCP
+		socket only gets the connections that arrive on the device.
+		Sockets that are bound to different devices can listen on the
+		same port.
 
 endif # NET_SOCKOPTS
 
