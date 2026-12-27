@@ -329,13 +329,14 @@ void local_event_pollnotify(FAR struct local_conn_s *conn,
  * Name: local_shutdown_pollnotify
  *
  * Description:
- *   shutdown() changed the state of a stream socket and is about to close
- *   one of its FIFOs.  Stop the polls of that FIFO and tell all polls of
- *   the socket the new state.
+ *   The state of a stream socket changed: tell all polls of the socket.
+ *   shutdown() of this socket closes one of its FIFOs next: also stop the
+ *   polls of that FIFO.
  *
  * Input Parameters:
  *   conn  - The socket
- *   filep - lc_infile or lc_outfile, which shutdown() closes next
+ *   filep - lc_infile or lc_outfile, which shutdown() closes next, or NULL
+ *           if the peer changed the state
  *
  ****************************************************************************/
 
@@ -358,7 +359,7 @@ void local_shutdown_pollnotify(FAR struct local_conn_s *conn,
         }
 
       fds = filep == &conn->lc_infile ? &lp->lp_in : &lp->lp_out;
-      if (fds->priv != NULL)
+      if (filep != NULL && fds->priv != NULL)
         {
           file_poll(filep, fds, false);
         }

@@ -346,14 +346,17 @@ void local_free(FAR struct local_conn_s *conn)
 
   if (conn->lc_peer)
     {
+#ifdef CONFIG_NET_LOCAL_STREAM
       /* A stream peer gets no more data and cannot send.  Set this before
-       * the FIFOs close: their events wake up the polls of the peer.
+       * the FIFOs close: their events also wake up the polls of the peer.
        */
 
       if (conn->lc_proto == SOCK_STREAM)
         {
           conn->lc_peer->lc_shutdown = SHUT_RDWR;
+          local_shutdown_pollnotify(conn->lc_peer, NULL);
         }
+#endif
 
       conn->lc_peer->lc_peer = NULL;
       conn->lc_peer = NULL;
