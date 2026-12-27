@@ -120,3 +120,9 @@ quarantine ring are fixed-size; once full, the oldest slot is evicted and
 its memory released.  On MMU-less targets, overflows are detected when the
 block is freed or reallocated, not at the store instruction, and stale
 pointer dereferences require an explicit ``hg_uaf_check()`` call.
+
+References
+==========
+
+* KFENCE design: https://docs.kernel.org/dev-tools/kfence.html
+* NuttX documentation: https://nuttx.apache.org/docs/latest/
