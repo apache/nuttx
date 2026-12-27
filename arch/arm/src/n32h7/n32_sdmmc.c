@@ -171,6 +171,8 @@ struct n32_sdmmc_s
   uint32_t           nblocks;         /* Number of blocks */
   bool               is_read;         /* true=read, false=write */
   bool               using_dma;       /* true if using ADMA */
+  bool               tcseen;          /* Transfer complete came while bytes
+                                       * of a transfer were still pending */
 
   /* ADMA2 state */
 
@@ -254,6 +256,7 @@ static void n32_sdmmc_reset(struct sdio_dev_s *dev);
 static sdio_capset_t n32_sdmmc_capabilities(struct sdio_dev_s *dev);
 static sdio_statset_t n32_sdmmc_status(struct sdio_dev_s *dev);
 static void n32_sdmmc_widebus(struct sdio_dev_s *dev, bool enable);
+static void n32_sdmmc_set_input_tap(struct n32_sdmmc_s *priv, uint32_t tap);
 static void n32_sdmmc_clock(struct sdio_dev_s *dev, enum sdio_clock_e rate);
 static int n32_sdmmc_attach(struct sdio_dev_s *dev);
 static int n32_sdmmc_sendcmd(struct sdio_dev_s *dev, uint32_t cmd,
@@ -611,7 +614,7 @@ static int n32_sdmmc_enable_clock(struct n32_sdmmc_s *priv, uint32_t freq_hz)
           break;
         }
 
-      up_udelay(10);
+      up_udelay(50);
     }
   while (--timeout > 0);
 
@@ -923,7 +926,7 @@ static void n32_sdmmc_setup_data(struct n32_sdmmc_s *priv)
            (priv->blocksize & N32_SDHOST_BLKCFG_SIZE_MASK);
   n32_sdmmc_putreg(priv, regval, N32_SDHOST_BLKCFG_OFFSET);
 
-  up_udelay(10);
+  up_udelay(50);
 
   mcinfo("DATA: size=%lu, blocks=%lu, total=%lu, dir=%s\n",
          (unsigned long)priv->blocksize, (unsigned long)priv->nblocks,
@@ -1062,7 +1065,7 @@ static void n32_sdmmc_datadisable(struct n32_sdmmc_s *priv)
 
   n32_sdmmc_modifyreg(priv, N32_SDHOST_CTRL2_OFFSET,
                       0, N32_SDHOST_CTRL2_SWRSTDAT);
-  up_udelay(10);
+  up_udelay(50);
   n32_sdmmc_modifyreg(priv, N32_SDHOST_CTRL2_OFFSET,
                       N32_SDHOST_CTRL2_SWRSTDAT, 0);
 
@@ -1208,6 +1211,18 @@ static int n32_sdmmc_build_adma_desc(struct n32_sdmmc_s *priv,
       offset += chunk;
       len -= chunk;
     }
+
+  /* Make the descriptor table visible to the DMA engine before the
+   * controller is armed: a stale descriptor made the transfer never
+   * complete.
+   */
+
+  up_clean_dcache((uintptr_t)priv->adma_list.desc,
+                  (uintptr_t)priv->adma_list.desc +
+                    priv->adma_list.count *
+                      sizeof(*priv->adma_list.desc));
+  UP_DSB();
+  UP_ISB();
 
   mcinfo("ADMA desc: count=%d, total_len=%lu\n",
          desc_count, (unsigned long)total_len);
@@ -1481,6 +1496,13 @@ static int n32_sdmmc_interrupt(int irq, void *context, void *arg)
                 }
             }
 
+          /* Transfer complete came while bytes of a transfer were still
+           * pending: the wakeup belongs to the path that moves the last
+           * of them.
+           */
+
+          priv->tcseen = true;
+
           if (priv->remaining == 0)
             {
               n32_sdmmc_endwait(priv, SDIOWAIT_TRANSFERDONE);
@@ -1503,6 +1525,12 @@ static int n32_sdmmc_interrupt(int irq, void *context, void *arg)
 
               priv->waitmask &= ~N32_SDHOST_INTSTS_BUFWRDY;
               n32_sdmmc_configints(priv);
+
+              if (priv->tcseen &&
+                  (priv->waitevents & SDIOWAIT_TRANSFERDONE))
+                {
+                  n32_sdmmc_endwait(priv, SDIOWAIT_TRANSFERDONE);
+                }
             }
         }
     }
@@ -1522,6 +1550,14 @@ static int n32_sdmmc_interrupt(int irq, void *context, void *arg)
 
               priv->waitmask &= ~N32_SDHOST_INTSTS_BUFRRDY;
               n32_sdmmc_configints(priv);
+
+              /* Transfer complete came before the last bytes were moved */
+
+              if (priv->tcseen &&
+                  (priv->waitevents & SDIOWAIT_TRANSFERDONE))
+                {
+                  n32_sdmmc_endwait(priv, SDIOWAIT_TRANSFERDONE);
+                }
             }
         }
     }
@@ -1600,7 +1636,7 @@ static void n32_sdmmc_reset(struct sdio_dev_s *dev)
           break;
         }
 
-      up_udelay(10);
+      up_udelay(50);
     }
   while (--timeout > 0);
 
@@ -1660,7 +1696,7 @@ static sdio_capset_t n32_sdmmc_capabilities(struct sdio_dev_s *dev)
 {
   sdio_capset_t caps = SDIO_CAPS_4BIT | SDIO_CAPS_DMABEFOREWRITE;
 #if HAVE_ADMA2
-  caps |= (SDIO_CAPS_DMASUPPORTED/* | SDIO_CAPS_SD_HS_MODE */);
+  caps |= (SDIO_CAPS_DMASUPPORTED | SDIO_CAPS_SD_HS_MODE);
 #endif
   return caps;
 }
@@ -1682,6 +1718,7 @@ static sdio_capset_t n32_sdmmc_capabilities(struct sdio_dev_s *dev)
 static sdio_statset_t n32_sdmmc_status(struct sdio_dev_s *dev)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   return priv->cdstatus;
 }
 
@@ -1703,6 +1740,7 @@ static sdio_statset_t n32_sdmmc_status(struct sdio_dev_s *dev)
 static void n32_sdmmc_widebus(struct sdio_dev_s *dev, bool enable)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   priv->widebus = enable;
 
   if (enable)
@@ -1715,6 +1753,43 @@ static void n32_sdmmc_widebus(struct sdio_dev_s *dev, bool enable)
       n32_sdmmc_modifyreg(priv, N32_SDHOST_CTRL1_OFFSET,
                           N32_SDHOST_CTRL1_DTWIDTH, 0);
     }
+}
+
+/****************************************************************************
+ * Name: n32_sdmmc_set_input_tap
+ *
+ * Description:
+ *   Set the input tap delay of the receive clock in the modes below SDR104.
+ *   The receive clock is gated while the delay changes, so that it does not
+ *   glitch.
+ *
+ * Input Parameters:
+ *   priv - The SDMMC device
+ *   tap  - Input tap delay
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+static void n32_sdmmc_set_input_tap(struct n32_sdmmc_s *priv, uint32_t tap)
+{
+  uint32_t regval;
+
+  /* Gate the receive clock and select the delay */
+
+  regval = N32_SDMMC_DLYCTRL_ITDE | N32_SDMMC_DLYCTRL_ITCW |
+           N32_SDMMC_DLYCTRL_ITDS(tap);
+  N32_PUT_CFG(priv, N32_SDMMC_DLYCTRL_OFFSET, regval);
+
+  /* Let the delay chain settle */
+
+  up_udelay(10);
+
+  /* Release the clock; the delay stays enabled */
+
+  regval = N32_SDMMC_DLYCTRL_ITDE | N32_SDMMC_DLYCTRL_ITDS(tap);
+  N32_PUT_CFG(priv, N32_SDMMC_DLYCTRL_OFFSET, regval);
 }
 
 /****************************************************************************
@@ -1735,30 +1810,89 @@ static void n32_sdmmc_widebus(struct sdio_dev_s *dev, bool enable)
 static void n32_sdmmc_clock(struct sdio_dev_s *dev, enum sdio_clock_e rate)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
-  uint32_t freq = 0, regval;
+  uint32_t freq = 0;
+  uint32_t regval;
+  int i;
 
   switch (rate)
     {
       case CLOCK_SDIO_DISABLED:
         freq = 0;
         break;
+
       case CLOCK_IDMODE:
         freq = 400000;
         break;
+
       case CLOCK_MMC_TRANSFER:
       case CLOCK_MMC_TRANSFER_4BIT:
         freq = 25000000;
         break;
+
       case CLOCK_SD_TRANSFER_1BIT:
       case CLOCK_SD_TRANSFER_4BIT:
+        regval = n32_sdmmc_getreg(priv, N32_SDHOST_CTRL1_OFFSET);
+        regval &= ~N32_SDHOST_CTRL1_HSEN;
+        n32_sdmmc_putreg(priv, regval, N32_SDHOST_CTRL1_OFFSET);
+        N32_PUT_CFG(priv, N32_SDMMC_DLYCTRL_OFFSET, 0);
         freq = 25000000;
         break;
+
       case CLOCK_SD_TRANSFER_4BIT_HS:
         regval = n32_sdmmc_getreg(priv, N32_SDHOST_CTRL1_OFFSET);
         regval |= N32_SDHOST_CTRL1_HSEN;
         n32_sdmmc_putreg(priv, regval, N32_SDHOST_CTRL1_OFFSET);
-        freq = 50000000;
-        break;
+        n32_sdmmc_set_input_tap(priv, 16);
+
+        /* The longest data timeout in high speed mode as well: the
+         * default counts 2^13 cycles only, 164 us at 50 MHz, and a card
+         * that starts a read slowly would abort silently.
+         */
+
+        regval = n32_sdmmc_getreg(priv, N32_SDHOST_CTRL2_OFFSET);
+        regval &= ~N32_SDHOST_CTRL2_DTCNT_MASK;
+        regval |= N32_SDHOST_CTRL2_DTCNT(0xf);
+        n32_sdmmc_putreg(priv, regval, N32_SDHOST_CTRL2_OFFSET);
+
+        n32_sdmmc_enable_clock(priv, 50000000);
+
+        /* Some cards acknowledge the switch to high speed with CMD6 but
+         * never switch, and time out on every command at 50 MHz.  Probe
+         * with a command that has no data phase, and go back to the
+         * default speed when it fails, so that such cards keep working.
+         * The probe is made here in the host driver, which leaves the SDIO
+         * framework unchanged.
+         */
+
+        n32_sdmmc_send_cmd(priv, 0x50, 512);            /* CMD16 */
+        if (n32_sdmmc_wait_cmd_done(priv, 0x50) != OK)
+          {
+            mcerr("HS50 probe failed, falling back to DS25\n");
+
+            regval = n32_sdmmc_getreg(priv, N32_SDHOST_CTRL1_OFFSET);
+            regval &= ~N32_SDHOST_CTRL1_HSEN;
+            n32_sdmmc_putreg(priv, regval, N32_SDHOST_CTRL1_OFFSET);
+            N32_PUT_CFG(priv, N32_SDMMC_DLYCTRL_OFFSET, 0);
+            n32_sdmmc_enable_clock(priv, 25000000);
+
+            /* A card that just received a garbled command at 50 MHz needs
+             * a few correctly clocked commands to synchronize its input
+             * shifter again; the first ones come back with a CRC error.
+             */
+
+            for (i = 0; i < 5; i++)
+              {
+                up_udelay(200);
+                n32_sdmmc_send_cmd(priv, 0x50, 512);    /* CMD16 */
+                if (n32_sdmmc_wait_cmd_done(priv, 0x50) == OK)
+                  {
+                    break;
+                  }
+              }
+          }
+
+        return;
+
       default:
         freq = 400000;
         break;
@@ -1823,6 +1957,7 @@ static int n32_sdmmc_sendcmd(struct sdio_dev_s *dev, uint32_t cmd,
                              uint32_t arg)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   return n32_sdmmc_send_cmd(priv, cmd, arg);
 }
 
@@ -1967,7 +2102,7 @@ static int n32_sdmmc_cancel(struct sdio_dev_s *dev)
 
   n32_sdmmc_modifyreg(priv, N32_SDHOST_CTRL2_OFFSET,
                       0, N32_SDHOST_CTRL2_SWRSTCMD);
-  up_udelay(10);
+  up_udelay(50);
   n32_sdmmc_modifyreg(priv, N32_SDHOST_CTRL2_OFFSET,
                       N32_SDHOST_CTRL2_SWRSTCMD, 0);
 
@@ -1992,6 +2127,7 @@ static int n32_sdmmc_cancel(struct sdio_dev_s *dev)
 static int n32_sdmmc_waitresponse(struct sdio_dev_s *dev, uint32_t cmd)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   return n32_sdmmc_wait_cmd_done(priv, cmd);
 }
 
@@ -2134,6 +2270,14 @@ static void n32_sdmmc_waitenable(struct sdio_dev_s *dev,
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
   uint32_t mask = priv->waitmask;
 
+  /* Drop a wakeup and a transfer complete that were left over */
+
+  priv->wkupevent = 0;
+  priv->tcseen = false;
+  while (nxsem_trywait(&priv->waitsem) == 0)
+    {
+    }
+
   if (eventset & SDIOWAIT_CMDDONE)
     {
       mask |= N32_SDHOST_INTSTS_CMDC;
@@ -2168,9 +2312,17 @@ static void n32_sdmmc_waitenable(struct sdio_dev_s *dev,
   if (eventset & SDIOWAIT_TIMEOUT)
     {
       int delay = MSEC2TICK(timeout);
+
       wd_start(&priv->waitwdog, delay, n32_sdmmc_eventtimeout,
                (wdparm_t)priv);
     }
+
+  /* The interrupt enable written above has to reach the controller
+   * before the caller starts the command, or the data phase runs with
+   * its interrupt masked.
+   */
+
+  UP_DSB();
 }
 
 /****************************************************************************
@@ -2204,7 +2356,9 @@ static sdio_eventset_t n32_sdmmc_eventwait(struct sdio_dev_s *dev)
 
       wkupevent = priv->wkupevent;
       if (wkupevent != 0)
-        break;
+        {
+          break;
+        }
     }
 
   /* Disable interrupts after event */
@@ -2234,6 +2388,7 @@ static void n32_sdmmc_callbackenable(struct sdio_dev_s *dev,
                                      sdio_eventset_t eventset)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   priv->cbevents = eventset;
 }
 
@@ -2257,6 +2412,7 @@ static int n32_sdmmc_registercallback(struct sdio_dev_s *dev,
                                       worker_t callback, void *arg)
 {
   struct n32_sdmmc_s *priv = (struct n32_sdmmc_s *)dev;
+
   priv->callback = callback;
   priv->cbarg = arg;
   priv->cbevents = 0;
@@ -2295,6 +2451,12 @@ static int n32_sdmmc_dmarecvsetup(struct sdio_dev_s *dev,
   priv->remaining = buflen;
   priv->is_read = true;
   priv->using_dma = true;
+
+  /* The receive data phase did not start every time right after a send.
+   * A settling time of 50 us in front of the setup avoids it.
+   */
+
+  up_udelay(50);
 
   ret = n32_sdmmc_build_adma_desc(priv, buffer, buflen);
   if (ret < 0)
@@ -2389,7 +2551,9 @@ static void n32_sdmmc_callback(void *arg)
           nxsched_msleep(10);
           regval = n32_sdmmc_getreg(priv, N32_SDHOST_PRESTS_OFFSET);
           if ((regval & N32_SDHOST_PRESTS_CSTSL) == N32_SDHOST_PRESTS_CSTSL)
-            break;
+            {
+              break;
+            }
         }
       while (--timeout > 0);
 
@@ -2407,7 +2571,9 @@ static void n32_sdmmc_callback(void *arg)
           nxsched_msleep(10);
           regval = n32_sdmmc_getreg(priv, N32_SDHOST_PRESTS_OFFSET);
           if ((regval & N32_SDHOST_PRESTS_CSTSL) == N32_SDHOST_PRESTS_CSTSL)
-            break;
+            {
+              break;
+            }
         }
       while (--timeout > 0);
 
@@ -2525,7 +2691,7 @@ struct sdio_dev_s *sdio_initialize(int slotno)
       regval = getreg32(N32_RCC_AXIRST1);
       regval |= (RCC_AXIRST1_SDMMC1RST | RCC_AXIRST1_SDHOST1RST);
       putreg32(regval, N32_RCC_AXIRST1);
-      up_udelay(10);
+      up_udelay(50);
       regval &= ~(RCC_AXIRST1_SDMMC1RST | RCC_AXIRST1_SDHOST1RST);
       putreg32(regval, N32_RCC_AXIRST1);
 
@@ -2596,7 +2762,7 @@ struct sdio_dev_s *sdio_initialize(int slotno)
       regval = getreg32(N32_RCC_AHB1RST1);
       regval |= (RCC_AHB1RST1_SDMMC2RST | RCC_AHB1RST1_SDHOST2RST);
       putreg32(regval, N32_RCC_AHB1RST1);
-      up_udelay(10);
+      up_udelay(50);
       regval &= ~(RCC_AHB1RST1_SDMMC2RST | RCC_AHB1RST1_SDHOST2RST);
       putreg32(regval, N32_RCC_AHB1RST1);
 
@@ -2725,9 +2891,13 @@ void sdio_wrprotect(struct sdio_dev_s *dev, bool wrprotect)
   irqstate_t flags = enter_critical_section();
 
   if (wrprotect)
-    priv->cdstatus |= SDIO_STATUS_WRPROTECTED;
+    {
+      priv->cdstatus |= SDIO_STATUS_WRPROTECTED;
+    }
   else
-    priv->cdstatus &= ~SDIO_STATUS_WRPROTECTED;
+    {
+      priv->cdstatus &= ~SDIO_STATUS_WRPROTECTED;
+    }
 
   leave_critical_section(flags);
 }
