@@ -287,6 +287,70 @@ config N32H7_SDMMC2
 	default n
 	select N32H7_SDMMC
 
+config N32H7_I2C
+	bool "I2C"
+	select I2C
+	default n
+
+if N32H7_I2C
+
+config N32H7_I2C_DYNTIMEO
+	bool "Use dynamic timeouts"
+	default n
+
+config N32H7_I2C_DYNTIMEO_USECPERBYTE
+	int "Timeout Microseconds per Byte"
+	depends on N32H7_I2C_DYNTIMEO
+	default 500
+
+config N32H7_I2C_DYNTIMEO_STARTSTOP
+	int "Timeout for Start/Stop (Milliseconds)"
+	depends on N32H7_I2C_DYNTIMEO
+	default 1000
+
+config N32H7_I2CTIMEOMS
+	int "Timeout per message in ms"
+	depends on !N32H7_I2C_DYNTIMEO
+	default 500
+
+config N32H7_I2CTIMEOTICKS
+	int
+	depends on !N32H7_I2C_DYNTIMEO
+
+config N32H7_I2C1
+	bool "I2C1"
+	default n
+
+config N32H7_I2C2
+	bool "I2C2"
+	default n
+
+config N32H7_I2C3
+	bool "I2C3"
+	default n
+
+config N32H7_I2C4
+	bool "I2C4"
+	default n
+
+config N32H7_I2C5
+	bool "I2C5"
+	default n
+
+config N32H7_I2C6
+	bool "I2C6"
+	default n
+
+config N32H7_I2C7
+	bool "I2C7"
+	default n
+
+config N32H7_I2C8
+	bool "I2C8"
+	default n
+
+endif # N32H7_I2C
+
 config N32H7_SPI
 	bool "SPI"
 	select SPI
