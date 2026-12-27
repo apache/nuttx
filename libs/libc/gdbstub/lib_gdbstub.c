@@ -1259,7 +1259,6 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
   for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
       FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
-      uintptr_t value = 0;
 
       if (reg->goffset == REGINFO_OFFSET_INVALID)
         {
@@ -1272,10 +1271,9 @@ static int gdb_read_registers(FAR struct gdb_state_s *state)
 
       if (reg->toffset != REGINFO_OFFSET_INVALID)
         {
-          memcpy(&value, xcpregs + reg->toffset, reg->size);
           ret = gdb_bin2hex(&state->pkt_buf[offset * 2],
                             state->pkt_size - offset * 2,
-                            &value, reg->size);
+                            xcpregs + reg->toffset, reg->size);
           if (ret < 0)
             {
               return ret;
@@ -1314,12 +1312,10 @@ static int gdb_write_registers(FAR struct gdb_state_s *state)
   ssize_t offset = 0; /* Offset in G packet payload */
   size_t payload_len = state->pkt_len - 1;
   size_t i;
-  int ret;
 
   for (i = 0; i < g_tcbinfo.regs_num; i++)
     {
       FAR const struct reginfo_s *reg = &g_tcbinfo.u.reginfo[i];
-      uintptr_t value = 0;
 
       if (reg->goffset == REGINFO_OFFSET_INVALID)
         {
@@ -1334,13 +1330,9 @@ static int gdb_write_registers(FAR struct gdb_state_s *state)
           offset >= 0 &&
           (size_t)offset * 2 + reg->size * 2 <= payload_len)
         {
-          ret = gdb_hex2bin(&value, sizeof(value),
-                            state->pkt_buf + 1 + offset * 2,
-                            reg->size * 2);
-          if (ret >= 0)
-            {
-              memcpy(xcpregs + reg->toffset, &value, reg->size);
-            }
+          gdb_hex2bin(xcpregs + reg->toffset, reg->size,
+                      state->pkt_buf + 1 + offset * 2,
+                      reg->size * 2);
         }
 
       offset += reg->size;
@@ -1371,7 +1363,6 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
 {
   FAR const char *xcpregs = state->xcpregs;
   FAR const struct reginfo_s *reg;
-  uintptr_t value = 0;
   uintptr_t regnum;
   int ret;
 
@@ -1394,11 +1385,20 @@ static int gdb_read_register(FAR struct gdb_state_s *state)
 
   if (reg->toffset != REGINFO_OFFSET_INVALID)
     {
-      memcpy(&value, xcpregs + reg->toffset, reg->size);
+      ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
+                        xcpregs + reg->toffset, reg->size);
+    }
+  else
+    {
+      if (reg->size > state->pkt_size / 2)
+        {
+          return -EOVERFLOW;
+        }
+
+      memset(state->pkt_buf, '0', reg->size * 2);
+      ret = reg->size * 2;
     }
 
-  ret = gdb_bin2hex(state->pkt_buf, state->pkt_size,
-                    &value, reg->size);
   if (ret < 0)
     {
       return ret;
@@ -1432,7 +1432,6 @@ static int gdb_write_register(FAR struct gdb_state_s *state)
 {
   FAR char *xcpregs = state->xcpregs;
   FAR const struct reginfo_s *reg;
-  uintptr_t value = 0;
   uintptr_t regnum;
   int ret;
 
@@ -1456,16 +1455,14 @@ static int gdb_write_register(FAR struct gdb_state_s *state)
       return ret;
     }
 
-  ret = gdb_hex2bin(&value, sizeof(uintptr_t),
-                    state->pkt_next, gdb_remaining_len(state));
-  if (ret < 0)
-    {
-      return ret;
-    }
-
   if (reg->toffset != REGINFO_OFFSET_INVALID)
     {
-      memcpy(xcpregs + reg->toffset, &value, reg->size);
+      ret = gdb_hex2bin(xcpregs + reg->toffset, reg->size,
+                        state->pkt_next, gdb_remaining_len(state));
+      if (ret < 0)
+        {
+          return ret;
+        }
     }
 
   gdb_send_ok_packet(state);
