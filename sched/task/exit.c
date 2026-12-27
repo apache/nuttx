@@ -73,7 +73,7 @@ void _exit(int status)
 
   if ((tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL)
     {
-      group_kill_children(tcb);
+      group_kill_children(tcb, status);
     }
 
 #endif

@@ -235,7 +235,7 @@ static void nxsig_abnormal_termination(int signo)
    */
 
   atomic_or(&rtcb->shared_flags, TCB_FLAG_FORCED_CANCEL);
-  group_kill_children(rtcb);
+  group_kill_children(rtcb, EXIT_FAILURE);
 #endif
 
   if ((atomic_read(&rtcb->shared_flags) & TCB_FLAG_EXIT_PROCESSING) != 0)
