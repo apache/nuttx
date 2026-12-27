@@ -66,7 +66,22 @@ void up_release_stack(struct tcb_s *dtcb, uint8_t ttype)
 
   if (dtcb->stack_alloc_ptr && (dtcb->flags & TCB_FLAG_FREE_STACK))
     {
-      kumm_free(dtcb->stack_alloc_ptr);
+      /* As for the other architectures, a TCB without a group falls back to
+       * the allocator for its type.
+       */
+
+      if (dtcb->group != NULL)
+        {
+          group_free(dtcb->group, dtcb->stack_alloc_ptr);
+        }
+      else if (ttype == TCB_FLAG_TTYPE_KERNEL)
+        {
+          kmm_free(dtcb->stack_alloc_ptr);
+        }
+      else
+        {
+          kumm_free(dtcb->stack_alloc_ptr);
+        }
     }
 
   /* Mark the stack freed */
