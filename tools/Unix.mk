@@ -502,6 +502,11 @@ staging:
 	$(Q) $(MAKE) -C $(patsubst %.context,%,$@) TOPDIR="$(TOPDIR)" context
 	$(Q) touch $@
 
+# wrapper_symbol and syscall/.context both build and run tools/mksyscall.  Do
+# not let a parallel make do this at the same time.
+
+syscall/.context: | wrapper_symbol
+
 ifeq ($(NEED_MATH_H),y)
 context: include/math.h
 endif
