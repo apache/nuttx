@@ -30,14 +30,21 @@ The current NuttX BSP supports the following features:
 - 2 MB SIP Flash (with cache limitations, see note)
 - GPIO, EXTI, RCC, UART (console)
 - TIM: timer, PWM, oneshot, tickless
-- DMA (chained transfers)
+- DMA (chained transfers, receive list for the serial ports)
 - USBHS (Device and Host modes, external ULPI PHY required for HS)
-- SDMMC (ADMA2 support)
+- SDMMC (ADMA2 and high speed mode)
 - CORDIC hardware accelerator
 - FLASH (MTD driver)
 - UID
 
-**Not yet supported:** ADC, DAC, I2C, SPI, ETH, CAN/FDCAN, RTC, WDT.
+The drivers register their devices one after the other as ``/dev/pwm0``,
+``/dev/pwm1``, ``/dev/oneshot0`` and ``/dev/timer0``.
+
+The chip has drivers for I2C, SPI and ADC as well, see the
+:doc:`N32H7 documentation </platforms/arm/n32h7/index>`; this board does not
+use them yet.
+
+**Not yet ported:** DAC, ETH, CAN/FDCAN, RTC calendar, WDT.
 
 .. note::
    The SIP Flash on this chip does not work well with cache. For maximum
