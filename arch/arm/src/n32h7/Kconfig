@@ -292,6 +292,7 @@ config N32H7_PROGMEM
 	default n
 	select MTD
 	select MTD_PROGMEM
+	select ARCH_HAVE_PROGMEM_READ
 
 config N32H7_USBHS
 	bool "USBHS"
