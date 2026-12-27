@@ -107,19 +107,17 @@ static inline void tcp_update_recvlen(FAR struct tcp_recvfrom_s *pstate,
  * Input Parameters:
  *   dev      The structure of the network driver that generated the event
  *   conn     The TCP connection of interest
- *   flags    Set of events describing why the callback was invoked
  *
  * Returned Value:
- *   The events, without TCP_RXCLOSE if the data was dropped.
+ *   None
  *
  * Assumptions:
  *   The network is locked.
  *
  ****************************************************************************/
 
-static inline uint32_t tcp_newdata(FAR struct net_driver_s *dev,
-                                   FAR struct tcp_conn_s *conn,
-                                   uint32_t flags)
+static inline void tcp_newdata(FAR struct net_driver_s *dev,
+                               FAR struct tcp_conn_s *conn)
 {
   uint16_t recvlen = 0;
 
@@ -134,12 +132,6 @@ static inline uint32_t tcp_newdata(FAR struct net_driver_s *dev,
     {
       nwarn("WARNING: packet data not saved (%d bytes)\n",
             dev->d_len);
-
-      /* Clear the TCP_RXCLOSE because we effectively dropped the FIN as
-       * well.
-       */
-
-      flags &= ~TCP_RXCLOSE;
     }
 
   net_incr32(conn->rcvseq, recvlen);
@@ -147,8 +139,6 @@ static inline uint32_t tcp_newdata(FAR struct net_driver_s *dev,
   /* Indicate no data in the buffer */
 
   dev->d_len = 0;
-
-  return flags;
 }
 
 /****************************************************************************
@@ -348,7 +338,7 @@ static uint32_t tcp_recvhandler(FAR struct net_driver_s *dev,
 
           /* Save the data from the packet in the read-ahead buffer */
 
-          flags = tcp_newdata(dev, pstate->ir_conn, flags);
+          tcp_newdata(dev, pstate->ir_conn);
 
           if (iob != NULL)
             {
