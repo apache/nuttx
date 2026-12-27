@@ -983,12 +983,13 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
           {
             if (epn->pfd.fd == fd)
               {
+                epn->data = ev->data;
+
                 if (epn->pfd.events != (ev->events | POLLALWAYS))
                   {
                     epoll_disarm(epn);
 
                     epn->notified    = false;
-                    epn->data        = ev->data;
                     epn->pfd.events  = ev->events | POLLALWAYS;
                     epn->pfd.revents = 0;
 
@@ -1013,12 +1014,13 @@ int epoll_ctl(int epfd, int op, int fd, FAR struct epoll_event *ev)
           {
             if (epn->pfd.fd == fd)
               {
+                epn->data = ev->data;
+
                 if (epn->pfd.events != (ev->events | POLLALWAYS))
                   {
                     epoll_disarm(epn);
 
                     epn->notified    = false;
-                    epn->data        = ev->data;
                     epn->pfd.events  = ev->events | POLLALWAYS;
                     epn->pfd.revents = 0;
 
