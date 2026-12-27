@@ -1,17 +1,28 @@
 /****************************************************************************
- * heapguard.h - Heap anomaly detector public API
+ * include/nuttx/heapguard.h
  *
  * proj64 Heap anomaly detector for NuttX/Vela.  Captures Use-After-Free,
  * Heap-Buffer-Overflow, Double-Free and warns on probable heap leaks.
  *
  * Licensed under the Apache License, Version 2.0.
- ****************************************************************************/
+ ***************************************************************************
+ */
 
 #ifndef __HEAPGUARD_H__
 #define __HEAPGUARD_H__
 
+/****************************************************************************
+ * Included Files
+ ***************************************************************************
+ */
+
 #include <stddef.h>
 #include <stdint.h>
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ***************************************************************************
+ */
 
 #ifdef __cplusplus
 extern "C"
@@ -39,7 +50,9 @@ enum hg_error_e
  *   - allocation size        : size
  *   - current process name   : comm
  *   - call stacks            : alloc_stack / free_stack / fault_stack
- * ------------------------------------------------------------------------ */
+ * ------------------------------------------------------------------------
+ */
+
 struct hg_report_s
 {
   enum hg_error_e   err;
@@ -58,6 +71,7 @@ struct hg_report_s
 };
 
 /* Configuration (all fields have safe defaults) -------------------------- */
+
 struct hg_config_s
 {
   int  enabled;           /* master switch                              */
@@ -74,31 +88,41 @@ struct hg_config_s
 };
 
 /* Lifecycle -------------------------------------------------------------- */
+
 void hg_init(void);
 void hg_configure(const struct hg_config_s *cfg);
 void hg_shutdown(void);
 
 /* Optional periodic leak scan (NuttX, CONFIG_HEAPGUARD_AUTOSCAN=y).
- * hg_autoscan_init() is idempotent; call once after hg_init(). */
+ * hg_autoscan_init() is idempotent; call once after hg_init().
+ */
+
 void hg_autoscan_init(void);
 void hg_autoscan_stop(void);
 
 /* Allocation hooks.  On Linux prototype these back LD_PRELOAD malloc/free;
- * on NuttX they are called from the mm layer. ----------------------------- */
+ * on NuttX they are called from the mm layer. -----------------------------
+ */
+
 void *hg_alloc(size_t size);
 void *hg_realloc(void *ptr, size_t size);
 void  hg_free(void *ptr);
 
 /* Software UAF check for MMU-less targets: call after a stale-pointer
  * access to emit an independent Use-After-Free report if the object is
- * still in quarantine.  Returns 1 when an anomaly was reported. -------- */
+ * still in quarantine.  Returns 1 when an anomaly was reported. --------
+ */
+
 int  hg_uaf_check(const void *ptr);
 
 /* Leak scan: aggregate per allocation-site and warn on high-score sites.
- * Safe to call from a timer / idle loop / NSH command. -------------------- */
+ * Safe to call from a timer / idle loop / NSH command. --------------------
+ */
+
 int  hg_leak_scan(int verbose);
 
 /* Reporting -------------------------------------------------------------- */
+
 typedef void (*hg_report_cb_t)(const struct hg_report_s *r);
 void hg_set_report_cb(hg_report_cb_t cb);
 void hg_set_stack_depth(int depth);   /* 1..16, 0=default 16 */
@@ -106,6 +130,7 @@ void hg_report_print(const struct hg_report_s *r);
 uint64_t hg_error_count(void);
 
 /* Statistics for self-tests ---------------------------------------------- */
+
 struct hg_stats_s
 {
   uint64_t total_alloc;

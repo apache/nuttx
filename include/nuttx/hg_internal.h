@@ -1,5 +1,5 @@
 /****************************************************************************
- * mm/heapguard/hg_internal.h
+ * include/nuttx/hg_internal.h
  *
  * hg_internal.h - internal shared structures (not part of public API)
  * SPDX-License-Identifier: Apache-2.0
