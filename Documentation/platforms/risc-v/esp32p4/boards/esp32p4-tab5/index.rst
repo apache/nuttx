@@ -62,16 +62,21 @@ Supported features
 +------------------------+--------------------------------------------------+
 | ST7121/ST7123          | Yes                                              |
 +------------------------+--------------------------------------------------+
+| microSD                | Yes (SPI3 with the ``sdmmc_spi`` configuration)  |
++------------------------+--------------------------------------------------+
 
 Not yet implemented (pins and I2C addresses documented below):
 
 * Audio (ES8388 / ES7210), camera (SC2356)
 * INA226 power monitor — battery rail, 5 mOhm shunt (bus voltage = battery
   voltage; positive current = discharging, negative = charging)
-* RX8130CE RTC, microSD, ESP32-C6 Wi-Fi
+* RX8130CE RTC, ESP32-C6 Wi-Fi
 
 Pin mapping
 ===========
+
+The SPI signals listed for GPIOs 39 to 44 correspond to the
+``sdmmc_spi`` configuration.
 
 ============ =========================================================
 GPIO         Function
@@ -99,11 +104,11 @@ GPIO         Function
 37           M5-Bus TXD0
 38           M5-Bus RXD0
 39           SD DAT0 (SPI MISO)
-40           SD DAT1 (SPI CS in microSD NAND mode)
-41           SD DAT2 (SPI SCK)
-42           SD DAT3 (SPI MOSI)
-43           SD CLK
-44           SD CMD
+40           SD DAT1
+41           SD DAT2
+42           SD DAT3 (SPI CS)
+43           SD CLK (SPI SCK)
+44           SD CMD (SPI MOSI)
 52           M5-Bus PB_OUT
 53           Grove SDA
 54           Grove SCL
