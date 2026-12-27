@@ -327,14 +327,6 @@ int bcmf_gspi_send_f2_frame(FAR struct bcmf_dev_s *priv)
       return -ENODATA;
     }
 
-  if (gbus->tx_seq == gbus->max_seq)
-    {
-      /* TODO handle this case */
-
-      wlwarn("No credit to send frame\n");
-      nxsched_usleep(10 * 1000);
-    }
-
   if (nxmutex_lock(&gbus->queue_lock) < 0)
     {
       DEBUGPANIC();
