@@ -392,6 +392,27 @@ the following paragraphs.
   See ``sys/socket.h`` for a complete list of values for the ``option``
   argument.
 
+  ``SO_BINDTODEVICE`` (``CONFIG_NET_BINDTODEVICE``) binds the socket to one
+  network device. The value is the name of the device. An empty name
+  removes the binding.
+
+  -  ``connect()`` of a TCP socket uses the device, also if the route to the
+     peer is on another one. The connection gets the address of the device,
+     if the socket has none from ``bind()``. ``connect()`` fails with
+     ``ENODEV`` if the device is gone, and with ``ENETUNREACH`` if it is down
+     or has no address. A later change of the option does not move the
+     connection.
+  -  A listening TCP socket only gets the connections that arrive on the
+     device. It goes before a listening socket that is not bound to a device.
+     A change of the option is valid from the next connection.
+  -  TCP sockets that are bound to different devices can listen on the same
+     port, if the option is set before ``bind()``.
+  -  A UDP socket only gets the datagrams that arrive on the device. It sends
+     on the device, if it has no address from ``bind()``.
+
+  A connection to an address of the own host arrives on the device that has
+  this address, and not on the loopback device, as on Linux.
+
   **Input Parameters:**
 
   -  ``sockfd``: Socket descriptor of socket
