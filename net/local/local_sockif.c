@@ -1358,6 +1358,10 @@ static int local_shutdown(FAR struct socket *psock, int how)
                 {
                   peer->lc_shutdown |= SHUT_RD;
                 }
+
+              /* A poll without POLLIN and POLLOUT waits for no FIFO */
+
+              local_shutdown_pollnotify(peer, NULL);
             }
 
           local_unlock();
