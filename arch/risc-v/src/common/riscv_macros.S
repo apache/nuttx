@@ -396,36 +396,73 @@
 .endm
 
 /****************************************************************************
+ * Name: riscv_hartid_to_cpuid_early
+ *
+ * Description:
+ *   Map physical hartid to logical cpuid before stack/BSS are available.
+ *   Uses g_riscv_hartid_map (.rodata) if populated, else
+ *   CONFIG_ARCH_RV_HARTID_BASE. Preserves hartid. Clobbers t0-t3.
+ *
+ ****************************************************************************/
+
+.macro riscv_hartid_to_cpuid_early hartid, cpuid
+#ifdef CONFIG_ARCH_RV_CPUID_MAP
+  la   t0, g_riscv_hartid_map
+  lw   t1, 0(t0)
+  bltz t1, 990f
+  li   t2, 0
+  li   t3, CPU_SETSIZE
+991:
+  bge  t2, t3, 992f
+  lw   t1, 0(t0)
+  beq  t1, \hartid, 993f
+  addi t0, t0, 4
+  addi t2, t2, 1
+  j    991b
+992:
+  li   \cpuid, -1
+  j    994f
+993:
+  mv   \cpuid, t2
+  j    994f
+990:
+  li   t0, CONFIG_ARCH_RV_HARTID_BASE
+  sub  \cpuid, \hartid, t0
+994:
+#else
+  mv   \cpuid, \hartid
+#endif
+.endm
+
+/****************************************************************************
  * Name: riscv_set_inital_sp
  *
  * Description:
  *   Set initial sp for riscv core. This function should be only called
  *   when initing.
  *
- *   sp (stack top) = sp base + idle stack size * hart id
+ *   sp (stack top) = sp base + idle stack size * cpuid
  *   sp (stack base) = sp (stack top) + idle stack size * - XCPTCONTEXT_SIZE
  *
  *   Note: The XCPTCONTEXT_SIZE byte after stack base is reserved for
  *         up_initial_state since we are already running and using
  *         the per CPU idle stack.
  *
- *   TODO: Support non-zero boot hart.
- *
  * Parameter:
  *   base - Pointer to where the stack is allocated (e.g. _ebss)
  *   size - Stack size for pre cpu to allocate
- *   hartid - Hart id register of this hart (Usually a0)
+ *   cpuid - Logical CPU id register of this core
  *
  ****************************************************************************/
-.macro riscv_set_inital_sp base, size, hartid
+.macro riscv_set_inital_sp base, size, cpuid
   la      t0, \base
   li      t1, \size
-  mul     t1, \hartid, t1
+  mul     t1, \cpuid, t1
   add     t0, t0, t1
 
   /* ensure the last XCPTCONTEXT_SIZE is reserved for non boot CPU */
 
-  bnez \hartid, 998f
+  bnez \cpuid, 998f
   li   t1, STACKFRAME_ALIGN_DOWN(\size)
   j    999f
 

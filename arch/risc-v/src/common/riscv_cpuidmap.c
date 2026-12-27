@@ -32,6 +32,20 @@
 #include "riscv_internal.h"
 
 /****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
+/* Optional .rodata map: cpuid -> hartid. Override in board/chip code for
+ * non-contiguous or permuted hartid<->cpuid mappings. Sentinel -1 in
+ * element 0 falls back to CONFIG_ARCH_RV_HARTID_BASE offset.
+ */
+
+const int weak_data g_riscv_hartid_map[CPU_SETSIZE] =
+{
+  -1
+};
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -61,6 +75,21 @@ int up_this_cpu(void)
 int weak_function riscv_hartid_to_cpuid(int hart)
 {
 #ifdef CONFIG_SMP
+  if (g_riscv_hartid_map[0] >= 0)
+    {
+      int i;
+
+      for (i = 0; i < CPU_SETSIZE; i++)
+        {
+          if (g_riscv_hartid_map[i] == hart)
+            {
+              return i;
+            }
+        }
+
+      return -1;
+    }
+
   return hart - CONFIG_ARCH_RV_HARTID_BASE;
 #else
   return 0;
@@ -79,6 +108,12 @@ int weak_function riscv_hartid_to_cpuid(int hart)
 int weak_function riscv_cpuid_to_hartid(int cpu)
 {
 #ifdef CONFIG_SMP
+  if (g_riscv_hartid_map[0] >= 0)
+    {
+      DEBUGASSERT(cpu >= 0 && cpu < CPU_SETSIZE);
+      return g_riscv_hartid_map[cpu];
+    }
+
   return cpu + CONFIG_ARCH_RV_HARTID_BASE;
 #else
   return up_cpu_index();
