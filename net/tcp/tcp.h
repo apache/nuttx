@@ -152,6 +152,8 @@
 #define TCP_RESET             0x20U /* The peer reset the connection */
 #define TCP_RESETERR          0x40U /* ECONNRESET of it not yet reported */
 #define TCP_SYNFIRST          0x80U /* The first SYN of connect() not sent */
+#define TCP_NOBUFS           0x100U /* A sender waits for free buffers */
+#define TCP_BUFPOLL          0x200U /* This TCP_POLL event is for it */
 
 /* The Max Range count of TCP Selective ACKs */
 
@@ -175,6 +177,7 @@
  *   conn->sa/conn->sv - RTT estimator state (8*SRTT and 4*RTTVAR)
  *   conn->keeptimer   - keep-alive timer (already deciseconds)
  *   conn->rx_acktimer - delayed ACK timer
+ *   TCP_NOBUFS_DSEC   - next look for free buffers (TCP_NOBUFS)
  *
  * A single shared unit is required because tcp_timer() decrements every
  * pending timer by the same amount (the value that tcp_get_timeout()
@@ -214,6 +217,7 @@
 #define TCP_RTO_MAX        (120 * DSEC_PER_SEC) /* 120s */
 #define TCP_RTO_MIN        (DSEC_PER_SEC / 5)   /* 200ms */
 #define TCP_ZERO_PROBE_MIN (1 * DSEC_PER_SEC)   /* 1s */
+#define TCP_NOBUFS_DSEC    1                    /* 100ms */
 
 #if TCP_RTO < TCP_RTO_MIN || TCP_RTO > TCP_RTO_MAX
 #  error "CONFIG_NET_TCP_RTO must stay within [TCP_RTO_MIN, TCP_RTO_MAX]"
@@ -2167,7 +2171,10 @@ bool tcp_should_send_recvwindow(FAR struct tcp_conn_s *conn);
  *   OK
  *     At least one byte of data could be successfully written.
  *   -EWOULDBLOCK
- *     There is no room in the output buffer.
+ *     There is no room in the output buffer.  An ACK of the peer makes room.
+ *   -ENOBUFS
+ *     There is no free buffer.  All connections share them, so no event of
+ *     this connection tells when there is one, see tcp_wait_buffers().
  *   -EBADF
  *     An invalid descriptor was specified.
  *   -ENOTCONN
@@ -2176,6 +2183,31 @@ bool tcp_should_send_recvwindow(FAR struct tcp_conn_s *conn);
  ****************************************************************************/
 
 int psock_tcp_cansend(FAR struct tcp_conn_s *conn);
+
+/****************************************************************************
+ * Name: tcp_wait_buffers
+ *
+ * Description:
+ *   A sender or poll() found no free buffer.  Look for one with the timer
+ *   of the connection until the event handlers can report POLLOUT.  This is
+ *   not necessary while data is not acknowledged: its ACK is an event.
+ *
+ * Input Parameters:
+ *   conn - The TCP connection of interest
+ *
+ * Returned Value:
+ *   None
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_TCP_WRITE_BUFFERS
+void tcp_wait_buffers(FAR struct tcp_conn_s *conn);
+#else
+#  define tcp_wait_buffers(conn)
+#endif
 
 #ifdef CONFIG_NET_TCP_WRITE_BUFFERS
 

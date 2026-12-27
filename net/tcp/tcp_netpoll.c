@@ -170,7 +170,8 @@ static uint32_t tcp_poll_eventhandler(FAR struct net_driver_s *dev,
 
       /* A poll is a sign that we are free to send data.  An epoll set
        * (POLLALWAYS) stays set up: a poll of the device alone (TCP_POLL)
-       * does not change the socket, and reports no POLLOUT to it.
+       * does not change the socket, and reports no POLLOUT to it.  But it
+       * does after a send or a poll() that found no free buffer.
        */
 
       /* Wake up poll() speculatively on TCP_ACKDATA.
@@ -180,16 +181,25 @@ static uint32_t tcp_poll_eventhandler(FAR struct net_driver_s *dev,
        * this callback to be inserted after psock_send_eventhandler.
        */
 
-      else if (((info->fds->events & POLLALWAYS) == 0 ||
-                (flags & (TCP_ACKDATA | TCP_CONNECTED | TCP_NEWDATA |
-                          TCP_BACKLOG | TCP_RXCLOSE)) != 0) &&
-               (psock_tcp_cansend(info->conn) >= 0
-#if defined(CONFIG_NET_TCP_WRITE_BUFFERS)
-                || (flags & TCP_ACKDATA) != 0
-#endif
-              ))
+      else if ((info->fds->events & POLLALWAYS) == 0 ||
+               (info->conn->flags & TCP_BUFPOLL) != 0 ||
+               (flags & (TCP_ACKDATA | TCP_CONNECTED | TCP_NEWDATA |
+                         TCP_BACKLOG | TCP_RXCLOSE)) != 0)
         {
-          eventset |= POLLOUT;
+          int ret = psock_tcp_cansend(info->conn);
+
+          if (ret >= 0
+#if defined(CONFIG_NET_TCP_WRITE_BUFFERS)
+              || (flags & TCP_ACKDATA) != 0
+#endif
+             )
+            {
+              eventset |= POLLOUT;
+            }
+          else if (ret == -ENOBUFS && (info->fds->events & POLLOUT) != 0)
+            {
+              tcp_wait_buffers(info->conn);
+            }
         }
 
       /* Awaken the caller of poll() if requested event occurred. */
@@ -460,10 +470,18 @@ int tcp_pollsetup(FAR struct socket *psock, FAR struct pollfd_s *fds)
           eventset |= POLLIN | POLLRDHUP;
         }
     }
-  else if (_SS_ISCONNECTED(conn->sconn.s_flags) &&
-           psock_tcp_cansend(conn) >= 0)
+  else if (_SS_ISCONNECTED(conn->sconn.s_flags))
     {
-      eventset |= POLLWRNORM;
+      int cansend = psock_tcp_cansend(conn);
+
+      if (cansend >= 0)
+        {
+          eventset |= POLLWRNORM;
+        }
+      else if (cansend == -ENOBUFS && (fds->events & POLLOUT) != 0)
+        {
+          tcp_wait_buffers(conn);
+        }
     }
 
   /* Check if any requested events are already in effect */

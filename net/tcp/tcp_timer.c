@@ -112,6 +112,16 @@ static int tcp_get_timeout(FAR struct tcp_conn_s *conn)
     }
 #endif
 
+  /* Look for free buffers, in the states that can send */
+
+  if ((conn->flags & TCP_NOBUFS) != 0 &&
+      (timeout == 0 || timeout > TCP_NOBUFS_DSEC) &&
+      ((conn->tcpstateflags & TCP_STATE_MASK) == TCP_ESTABLISHED ||
+       (conn->tcpstateflags & TCP_STATE_MASK) == TCP_CLOSE_WAIT))
+    {
+      timeout = TCP_NOBUFS_DSEC;
+    }
+
   return timeout;
 }
 
@@ -933,7 +943,19 @@ void tcp_timer(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
            * outgoing data.
            */
 
+          /* This poll ends the wait of tcp_wait_buffers().  A handler that
+           * still finds no free buffer starts it again.  Do not look for
+           * one here: it can become free between two looks.
+           */
+
+          if ((conn->flags & TCP_NOBUFS) != 0)
+            {
+              conn->flags &= ~TCP_NOBUFS;
+              conn->flags |= TCP_BUFPOLL;
+            }
+
           result = tcp_callback(dev, conn, TCP_POLL);
+          conn->flags &= ~TCP_BUFPOLL;
           tcp_appsend(dev, conn, result);
           goto done;
         }
