@@ -448,6 +448,17 @@ config N32H7_UART15
 	select UART15_SERIALDRIVER
 
 endif # N32H7_SERIAL
+if N32H7_SERIAL
+config N32H7_SERIAL_RXDMA_BUFFER_SIZE
+	int "Receive DMA buffer size"
+	default 256
+	---help---
+		Size of the buffer that the receive DMA channel of a UART
+		circles.  It is rounded up to whole cache lines.  It has to
+		hold what arrives while the processor is still busy with
+		earlier bytes.
+
+endif # N32H7_SERIAL
 
 #
 # Timer Configuration for N32H7 - AUTO GENERATED
