@@ -22,6 +22,7 @@
 
 #ifdef CONFIG_HEAPGUARD_NSH
 
+#include <nuttx/debug.h>
 #include <nuttx/mm/mm.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,9 +37,10 @@
 static void cmd_heap_test(int argc, char **argv)
 {
   const char *mode = argc > 1 ? argv[1] : "all";
+  int i;
 
-  printf("===== heapguard on-target test =====\n");
-  printf("task: %s\n", "");   /* report itself prints pid/comm */
+  minfo("===== heapguard on-target test =====\n");
+  minfo("task: %s\n", "");   /* report itself prints pid/comm */
 
   if (strcmp(mode, "leak") == 0)
     {
@@ -47,15 +49,15 @@ static void cmd_heap_test(int argc, char **argv)
 
       void *hold[24];
 
-      for (int i = 0; i < 24; i++)
+      for (i = 0; i < 24; i++)
         {
           hold[i] = malloc(256);
           memset(hold[i], i & 0xff, 256);
         }
 
-      printf("-- leak scan (24 x 256B retained) --\n");
+      minfo("-- leak scan (24 x 256B retained) --\n");
       hg_leak_scan(1);
-      for (int i = 0; i < 24; i++)
+      for (i = 0; i < 24; i++)
         {
           free(hold[i]);
         }
@@ -65,7 +67,7 @@ static void cmd_heap_test(int argc, char **argv)
 
   /* T1: double free ------------------------------------------------------ */
 
-  printf("-- T1 double free (expect anomaly) --\n");
+  minfo("-- T1 double free (expect anomaly) --\n");
   {
     void *p = malloc(32);
 
@@ -76,7 +78,7 @@ static void cmd_heap_test(int argc, char **argv)
 
   /* T2: heap overflow (software canary, reported on free) ---------------- */
 
-  printf("-- T2 heap overflow (expect anomaly) --\n");
+  minfo("-- T2 heap overflow (expect anomaly) --\n");
   {
     unsigned char *p = (unsigned char *)malloc(16);
 
@@ -88,7 +90,7 @@ static void cmd_heap_test(int argc, char **argv)
   /* T3: use-after-free (reuse of poisoned quarantined block)
    */
 
-  printf("-- T3 use-after-free (expect anomaly on reuse) --\n");
+  minfo("-- T3 use-after-free (expect anomaly on reuse) --\n");
   {
     void *p = malloc(64);
 
@@ -99,7 +101,7 @@ static void cmd_heap_test(int argc, char **argv)
 
   /* T4: clean cycle (expect NO anomaly) ---------------------------------- */
 
-  printf("-- T4 clean cycle (expect no anomaly) --\n");
+  minfo("-- T4 clean cycle (expect no anomaly) --\n");
   {
     void *p = malloc(48);
 
@@ -107,10 +109,10 @@ static void cmd_heap_test(int argc, char **argv)
     free(p);
   }
 
-  printf("-- final leak scan --\n");
+  minfo("-- final leak scan --\n");
   hg_leak_scan(1);
 
-  printf("===== done; errors so far: %llu =====\n",
+  minfo("===== done; errors so far: %llu =====\n",
          (unsigned long long)hg_error_count());
 }
 
