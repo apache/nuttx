@@ -103,7 +103,7 @@ void n32_pwr_enablebkp(bool writable)
   flags = enter_critical_section();
   UP_DSB();
 
-  regval = n32_pwr_getreg(N32_PWR_C1_PWR_CR_OFFSET);
+  regval = n32_pwr_getreg(N32_PWR_SYS_PWR_CR_OFFSET);
   waswritable = ((regval & PWR_SYSCTRL1_DBKP) != 0);
 
   if (writable)
@@ -119,12 +119,12 @@ void n32_pwr_enablebkp(bool writable)
   if (waswritable && g_bkp_writable_counter == 0)
     {
       regval &= ~PWR_SYSCTRL1_DBKP;
-      n32_pwr_putreg(N32_PWR_C1_PWR_CR_OFFSET, regval);
+      n32_pwr_putreg(N32_PWR_SYS_PWR_CR_OFFSET, regval);
     }
   else if (!waswritable && g_bkp_writable_counter > 0)
     {
       regval |= PWR_SYSCTRL1_DBKP;
-      n32_pwr_putreg(N32_PWR_C1_PWR_CR_OFFSET, regval);
+      n32_pwr_putreg(N32_PWR_SYS_PWR_CR_OFFSET, regval);
       up_udelay(4);
     }
 

@@ -910,16 +910,11 @@
 
 /* Control register 2 (N32_GTIMA_CTRL2) */
 
-#define N32_GTIMA_CTRL2_MMSEL_SHIFT        (4)       /* Master mode selection (TRGO) */
-#define N32_GTIMA_CTRL2_MMSEL_MASK         (7 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
+#define N32_GTIMA_CTRL2_MMSEL_SHIFT        (12)      /* Master mode selection (TRGO) */
+#define N32_GTIMA_CTRL2_MMSEL_MASK         (15 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
 #  define N32_GTIMA_CTRL2_MMSEL_RESET      (0 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
 #  define N32_GTIMA_CTRL2_MMSEL_ENABLE     (1 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
 #  define N32_GTIMA_CTRL2_MMSEL_UPDATE     (2 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
-#  define N32_GTIMA_CTRL2_MMSEL_COMPP      (3 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
-#  define N32_GTIMA_CTRL2_MMSEL_OC1REF     (4 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
-#  define N32_GTIMA_CTRL2_MMSEL_OC2REF     (5 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
-#  define N32_GTIMA_CTRL2_MMSEL_OC3REF     (6 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
-#  define N32_GTIMA_CTRL2_MMSEL_OC4REF     (7 << N32_GTIMA_CTRL2_MMSEL_SHIFT)
 
 /* Status register (N32_GTIMA_STS) */
 
@@ -1064,16 +1059,19 @@
 #define N32_GTIMA_CCMOD2_IC4F_SHIFT       (12)      /* IC4 filter */
 #define N32_GTIMA_CCMOD2_IC4F_MASK        (15 << N32_GTIMA_CCMOD2_IC4F_SHIFT)
 
-/* CCEN (N32_GTIMA_CCEN) - No complementary outputs */
+/* CCEN (N32_GTIMA_CCEN) - four bits per channel as on the other timers (the
+ * vendor header gives the same TIM_CCEN_CCxEN for every timer); the general
+ * timers have no complementary outputs
+ */
 
-#define N32_GTIMA_CCEN_CC1EN             (1 << 0)  /* CC1 output enable */
-#define N32_GTIMA_CCEN_CC1P              (1 << 1)  /* CC1 output polarity */
-#define N32_GTIMA_CCEN_CC2EN             (1 << 2)  /* CC2 output enable */
-#define N32_GTIMA_CCEN_CC2P              (1 << 3)  /* CC2 output polarity */
-#define N32_GTIMA_CCEN_CC3EN             (1 << 4)  /* CC3 output enable */
-#define N32_GTIMA_CCEN_CC3P              (1 << 5)  /* CC3 output polarity */
-#define N32_GTIMA_CCEN_CC4EN             (1 << 6)  /* CC4 output enable */
-#define N32_GTIMA_CCEN_CC4P              (1 << 7)  /* CC4 output polarity */
+#define N32_GTIMA_CCEN_CC1EN             (1 << 2)  /* CC1 output enable */
+#define N32_GTIMA_CCEN_CC1P              (1 << 3)  /* CC1 output polarity */
+#define N32_GTIMA_CCEN_CC2EN             (1 << 6)  /* CC2 output enable */
+#define N32_GTIMA_CCEN_CC2P              (1 << 7)  /* CC2 output polarity */
+#define N32_GTIMA_CCEN_CC3EN             (1 << 10) /* CC3 output enable */
+#define N32_GTIMA_CCEN_CC3P              (1 << 11) /* CC3 output polarity */
+#define N32_GTIMA_CCEN_CC4EN             (1 << 14) /* CC4 output enable */
+#define N32_GTIMA_CCEN_CC4P              (1 << 15) /* CC4 output polarity */
 
 /* CCDAT registers, PSC, AR, CNT */
 
