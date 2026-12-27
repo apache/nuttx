@@ -95,9 +95,11 @@ With ``CONFIG_SCHED_PROCESS_GROUPS``, ``SIGTSTP``, ``SIGTTIN`` and
 POSIX says: no process of its session could continue it.  The default
 action then discards the signal.  ``SIGSTOP`` still stops the process.
 A process group is orphaned when the parent of each of its processes is
-in the group or in another session.  The commands that NSH starts stay
-in the process group of NSH, which has no parent, so ``SIGTSTP`` does
-not stop them.
+in the group or in another session.  NSH starts each command and each
+pipeline (``a | b``) in a process group of its own, which is not
+orphaned.  NSH has no command that continues a stopped program.  So when
+``SIGTSTP`` stops a single command in the foreground, NSH continues it at
+once.  The programs of a pipeline start with ``SIGTSTP`` blocked.
 
 Ignored By Default
 ------------------
