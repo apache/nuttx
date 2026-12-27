@@ -89,6 +89,13 @@ FAR FILE *fdopen(int fd, FAR const char *mode)
       goto errout;
     }
 
+  /* Set the close-on-exec flag if requested by the mode string. */
+
+  if ((oflags & O_CLOEXEC) != 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+    {
+      return NULL;
+    }
+
   /* Allocate FILE structure */
 
   if (fd >= 3)
