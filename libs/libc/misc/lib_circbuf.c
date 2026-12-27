@@ -40,6 +40,22 @@
 #include <nuttx/lib/lib.h>
 
 /****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+/* In a flat build, the drivers use this file too, and a buffer of a driver
+ * must not be in the heap of a task.
+ */
+
+#if defined(CONFIG_MM_TASK_HEAP) && defined(CONFIG_BUILD_FLAT)
+#  define circbuf_malloc(s) kmm_malloc(s)
+#  define circbuf_free(p)   kmm_free(p)
+#else
+#  define circbuf_malloc(s) lib_malloc(s)
+#  define circbuf_free(p)   lib_free(p)
+#endif
+
+/****************************************************************************
  * Private Types
  ****************************************************************************/
 
@@ -80,7 +96,7 @@ int circbuf_init(FAR struct circbuf_s *circ, FAR void *base, size_t bytes)
 
   if (!base && bytes)
     {
-      base = lib_malloc(bytes);
+      base = circbuf_malloc(bytes);
       if (!base)
         {
           return -ENOMEM;
@@ -180,14 +196,14 @@ int circbuf_resize(FAR struct circbuf_s *circ, size_t bytes)
 
   if (bytes)
     {
-      tmp = lib_malloc(bytes);
+      tmp = circbuf_malloc(bytes);
       if (!tmp)
         {
           return -ENOMEM;
         }
     }
 
-  lib_free(circbuf_reinit(circ, tmp, bytes));
+  circbuf_free(circbuf_reinit(circ, tmp, bytes));
   circ->external = false;
   return 0;
 }
@@ -231,7 +247,7 @@ void circbuf_uninit(FAR struct circbuf_s *circ)
 
   if (!circ->external)
     {
-      lib_free(circ->base);
+      circbuf_free(circ->base);
     }
 
   memset(circ, 0, sizeof(*circ));

@@ -88,7 +88,31 @@ extern "C"
 
 /* This family of allocators is used to manage kernel protected memory */
 
-#ifndef CONFIG_MM_KERNEL_HEAP
+#if !defined(CONFIG_MM_KERNEL_HEAP) && defined(CONFIG_MM_TASK_HEAP) && \
+    defined(CONFIG_BUILD_FLAT)
+/* There is no kernel heap, and malloc() uses the heap of the calling task.
+ * That heap is freed when the task ends, but the memory that the kernel
+ * allocates for a task can live longer (a file or a socket that another
+ * task uses too, for example).  So it comes from the system heap.
+ */
+
+#  define kmm_initialize(h,s)    /* Initialization done by kumm_initialize */
+#  define kmm_addregion(h,s)     mm_addregion(KNR_HEAP,h,s)
+
+#  define kmm_calloc(n,s)        mm_calloc(KNR_HEAP,n,s)
+#  define kmm_malloc(s)          mm_malloc(KNR_HEAP,s)
+#  define kmm_malloc_size(p)     mm_malloc_size(KNR_HEAP,p)
+#  define kmm_zalloc(s)          mm_zalloc(KNR_HEAP,s)
+#  define kmm_realloc(p,s)       mm_realloc(KNR_HEAP,p,s)
+#  define kmm_memalign(a,s)      mm_memalign(KNR_HEAP,a,s)
+#  define kmm_free(p)            mm_free(KNR_HEAP,p)
+#  define kmm_delayfree(p)       mm_delayfree(KNR_HEAP,p)
+#  define kmm_delayfreecb(p,cb)  mm_delayfreecb(KNR_HEAP,p,cb)
+#  define kmm_mallinfo()         mm_mallinfo(KNR_HEAP)
+#  define kmm_heapmember(p)      mm_heapmember(KNR_HEAP,p)
+#  define kmm_memdump(p)         mm_memdump(KNR_HEAP,p)
+
+#elif !defined(CONFIG_MM_KERNEL_HEAP)
 /* If this the kernel phase of a kernel build, and there are only user-space
  * allocators, then the following are defined in userspace.h as macros that
  * call into user-space via a header at the beginning of the user-space blob.
