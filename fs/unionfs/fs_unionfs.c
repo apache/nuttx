@@ -1206,6 +1206,7 @@ static int unionfs_close(FAR struct file *filep)
 
   if (--ui->ui_nopen <= 0 && ui->ui_unmounted)
     {
+      nxmutex_unlock(&ui->ui_lock);
       unionfs_destroy(ui);
     }
   else
