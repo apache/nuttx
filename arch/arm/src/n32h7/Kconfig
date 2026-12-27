@@ -42,6 +42,15 @@ config ARCH_CHIP_N32H762II
 		N32 H7 Cortex M7, 2048 Kb FLASH, 15K Kb SRAM,
 		with cryptographic accelerator, LQFP176
 
+config ARCH_CHIP_N32H760VI
+	bool "N32H760VIB7"
+	select N32H7_N32H76X
+	select N32H7_IO_CONFIG_V
+	select N32H7_FLASH_CONFIG_I
+	---help---
+		N32 H7 Cortex M7, 2048 Kb FLASH, 15K Kb SRAM,
+		with cryptographic accelerator, VBGA100
+
 config ARCH_CHIP_N32H765ZI
 	bool "N32H765ZIL7"
 	select N32H7_N32H76X
@@ -1163,7 +1172,51 @@ if N32H7_SERIAL
 config N32H7_UART11
 	bool "UART11"
 	default n
-	select UART11_SERIALDRIVER
+	select MCU_SERIAL
+
+# The common UART configuration only covers UART0 through UART9.
+
+menu "UART11 Configuration"
+	depends on N32H7_UART11
+
+config UART11_RXBUFSIZE
+	int "Receive buffer size"
+	default 256
+
+config UART11_TXBUFSIZE
+	int "Transmit buffer size"
+	default 256
+
+config UART11_BAUD
+	int "Baud rate"
+	default 115200
+
+config UART11_BITS
+	int "Character size"
+	range 7 8
+	default 8
+
+config UART11_PARITY
+	int "Parity (0 none, 1 odd, 2 even)"
+	range 0 2
+	default 0
+
+config UART11_2STOP
+	int "Use two stop bits"
+	range 0 1
+	default 0
+
+config UART11_RXDMA
+	bool "UART11 Rx DMA support"
+	depends on ARCH_DMA
+	select SERIAL_RXDMA
+
+config UART11_TXDMA
+	bool "UART11 Tx DMA support"
+	depends on ARCH_DMA
+	select SERIAL_TXDMA
+
+endmenu
 
 endif # N32H7_SERIAL
 if N32H7_SERIAL

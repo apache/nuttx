@@ -1569,6 +1569,16 @@ config ARCH_BOARD_MOXA
 	---help---
 		Moxa
 
+config ARCH_BOARD_BFT_V1
+	bool "Battle Flight V1"
+	depends on ARCH_CHIP_N32H760VI
+	select ARCH_HAVE_LEDS
+	select ARCH_HAVE_BUTTONS
+	select ARCH_HAVE_IRQBUTTONS
+	---help---
+		This is the board configuration for the port of NuttX to the
+		Battle Flight V1.
+
 config ARCH_BOARD_N32H762IIL7
 	bool "Nation Tech N32H762IIL7 DevKit"
 	depends on ARCH_CHIP_N32H762II
@@ -1577,6 +1587,7 @@ config ARCH_BOARD_N32H762IIL7
 	select ARCH_HAVE_IRQBUTTONS
 	---help---
 		This is the board configuration for the port of NuttX to the
+		Nation Tech N32H762IIL7 DevKit.
 
 config ARCH_BOARD_N32H765ZIL7_STB
 	bool "Nation Tech N32H765ZIL7_STB DevKit"
@@ -4753,6 +4764,7 @@ config ARCH_BOARD
 	default "apple-ipod-video"             if ARCH_BOARD_APPLE_IPOD_VIDEO
 	default "sim"                          if ARCH_BOARD_SIM
 	default "moxa"                         if ARCH_BOARD_MOXA
+	default "bft_v1"                       if ARCH_BOARD_BFT_V1
 	default "n32h762iil7"                  if ARCH_BOARD_N32H762IIL7
 	default "n32h765zil7_stb"              if ARCH_BOARD_N32H765ZIL7_STB
 	default "spresense"                    if ARCH_BOARD_SPRESENSE
@@ -5125,6 +5137,12 @@ source "boards/arm/max326xx/max32660-evsys/Kconfig"
 endif
 if ARCH_BOARD_MOXA
 source "boards/arm/moxart/moxa/Kconfig"
+endif
+if ARCH_BOARD_BFT_V1
+source "boards/arm/n32h7/bft_v1/Kconfig"
+endif
+if ARCH_BOARD_N32H762IIL7
+source "boards/arm/n32h7/n32h762iil7/Kconfig"
 endif
 if ARCH_BOARD_NRF52_FEATHER
 source "boards/arm/nrf52/nrf52-feather/Kconfig"
