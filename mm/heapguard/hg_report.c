@@ -45,6 +45,7 @@ static const char *err_name(enum hg_error_e e)
 static void print_stack(const char *tag, void * const *bt, int depth)
 {
   char line[256];
+  int i;
 
   if (depth <= 0)
     {
@@ -59,7 +60,7 @@ static void print_stack(const char *tag, void * const *bt, int depth)
    * mode; raw frames are still always available. ------------------------
    */
 
-  for (int i = 0; i < depth; i++)
+  for (i = 0; i < depth; i++)
     {
       snprintf(line, sizeof(line), "      #%02d %p\n", i, bt[i]);
       hg_port_print(line);
