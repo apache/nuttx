@@ -268,6 +268,27 @@ void tcp_update_timer(FAR struct tcp_conn_s *conn)
 }
 
 /****************************************************************************
+ * Name: tcp_retry_timer
+ *
+ * Description:
+ *   The timer expired, but there is no free I/O buffer to handle it.  Let
+ *   it expire again after 100 ms.
+ *
+ * Input Parameters:
+ *   conn - The TCP "connection" to poll for TX data
+ *
+ * Returned Value:
+ *   None
+ *
+ ****************************************************************************/
+
+void tcp_retry_timer(FAR struct tcp_conn_s *conn)
+{
+  conn->timeout = false;
+  work_queue(LPWORK, &conn->work, tcp_timer_expiry, conn, DSEC2TICK(1));
+}
+
+/****************************************************************************
  * Name: tcp_update_retrantimer
  *
  * Description:

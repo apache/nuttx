@@ -90,6 +90,15 @@ void tcp_poll(FAR struct net_driver_s *dev, FAR struct tcp_conn_s *conn)
 
   if (netdev_iob_prepare(dev, false, 0) != OK)
     {
+      /* Do not lose the event of the timer: nothing else sends the data of
+       * an idle connection again.
+       */
+
+      if (conn->timeout)
+        {
+          tcp_retry_timer(conn);
+        }
+
       return;
     }
 
