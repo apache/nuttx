@@ -36,6 +36,23 @@
 #undef posix_memalign
 int posix_memalign(FAR void **mem, size_t align, size_t size)
 {
-  *mem = lib_memalign(align, size);
-  return *mem ? OK : ENOMEM;
+  FAR void *ptr;
+  int saved_errno;
+
+  if (align < sizeof(void *) || (align & (align - 1)) != 0)
+    {
+      return EINVAL;
+    }
+
+  saved_errno = get_errno();
+  ptr = lib_memalign(align, size);
+  set_errno(saved_errno);
+
+  if (ptr == NULL)
+    {
+      return ENOMEM;
+    }
+
+  *mem = ptr;
+  return OK;
 }
