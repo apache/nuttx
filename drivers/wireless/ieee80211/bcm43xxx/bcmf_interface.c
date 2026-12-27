@@ -83,6 +83,11 @@ void bcmf_interface_free_frame(FAR struct bcmf_dev_s  *priv,
       ibus->tx_queue_count--;
     }
 
+  if (iframe->reply)
+    {
+      ibus->reply_count--;
+    }
+
   /* The bus thread left a frame in the chip for want of a buffer: wake
    * it to read the frame now.
    */
@@ -169,5 +174,6 @@ bcmf_interface_frame_t
   iframe->header.base = iframe->data;
   iframe->header.data = iframe->data;
   iframe->tx          = tx;
+  iframe->reply       = false;
   return iframe;
 }
