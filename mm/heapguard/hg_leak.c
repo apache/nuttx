@@ -63,8 +63,9 @@ static struct hg_site_s *site_find_or_create(struct hg_block_s *b,
   struct hg_site_s *s;
   void *key = b->alloc_depth > 0 ? b->alloc_stack[0] : NULL;
   unsigned int h = site_hash(key);
+  int i;
 
-  for (s = g_site_hash[h]; s; s = s->hash_next)
+  for (s = g_site_hash[h]; s != NULL; s = s->hash_next)
     {
       if (s->site == key)
         {
@@ -72,13 +73,13 @@ static struct hg_site_s *site_find_or_create(struct hg_block_s *b,
         }
     }
 
-  if (!create || g_site_count >= HG_MAX_SITES)
+  if (create == 0 || g_site_count >= HG_MAX_SITES)
     {
       return NULL;
     }
 
   s = (struct hg_site_s *)hg_port_raw_alloc(sizeof(struct hg_site_s));
-  if (!s)
+  if (s == NULL)
     {
       return NULL;
     }
@@ -88,7 +89,7 @@ static struct hg_site_s *site_find_or_create(struct hg_block_s *b,
   s->first_tick = b->alloc_tick;
   s->first_live_tick = b->alloc_tick;
   s->depth = b->alloc_depth;
-  for (int i = 0; i < b->alloc_depth && i < HG_MAX_BT; i++)
+  for (i = 0; i < b->alloc_depth && i < HG_MAX_BT; i++)
     {
       s->stack[i] = b->alloc_stack[i];
     }
@@ -111,13 +112,13 @@ void hg_leak_on_alloc(struct hg_block_s *b)
 {
   struct hg_site_s *s;
 
-  if (!g_hg_cfg.leak_scan)
+  if (g_hg_cfg.leak_scan == 0)
     {
       return;
     }
 
   s = site_find_or_create(b, 1);
-  if (s)
+  if (s != NULL)
     {
       if (s->live == 0)
         {
@@ -135,13 +136,13 @@ void hg_leak_on_free(struct hg_block_s *b)
 {
   struct hg_site_s *s;
 
-  if (!g_hg_cfg.leak_scan)
+  if (g_hg_cfg.leak_scan == 0)
     {
       return;
     }
 
   s = site_find_or_create(b, 0);
-  if (s)
+  if (s != NULL)
     {
       if (s->live > 0)
         {
@@ -216,20 +217,22 @@ int hg_leak_scan(int verbose)
     "age", "dup", "size", "grow"
   };
 
-  if (!g_hg_cfg.leak_scan)
+  struct suspect_s v;
+  int limit;
+  int i;
+
+  if (g_hg_cfg.leak_scan == 0)
     {
       return 0;
     }
 
   hg_port_lock();
-  for (s = g_sites; s; s = s->next)
+  for (s = g_sites; s != NULL; s = s->next)
     {
       if (s->live == 0 || s->alloc_count < 2)
         {
           continue;                 /* not enough evidence of a leak       */
         }
-
-      struct suspect_s v;
 
       v.site = s;
       v.score = site_score(s, now, &v.fa, &v.fd, &v.fs, &v.fg);
@@ -253,17 +256,17 @@ int hg_leak_scan(int verbose)
                "=========\n",
                total);
       hg_port_print(line);
-      int limit = ntop < g_hg_cfg.topn ? ntop : g_hg_cfg.topn;
+      limit = ntop < g_hg_cfg.topn ? ntop : g_hg_cfg.topn;
 
-      for (int i = 0; i < limit; i++)
+      for (i = 0; i < limit; i++)
         {
-          struct suspect_s *v = &top[i];
-          struct hg_site_s *st = v->site;
+          struct suspect_s *vp = &top[i];
+          struct hg_site_s *st = vp->site;
 
           snprintf(line, sizeof(line),
             "[LEAK #%d] score=%d thr=%d  site=%p  live=%llu bytes=%llu "
             "alloc=%llu free=%llu\n",
-            i + 1, v->score, g_hg_cfg.leak_threshold, st->site,
+            i + 1, vp->score, g_hg_cfg.leak_threshold, st->site,
             (unsigned long long)st->live,
             (unsigned long long)st->live_bytes,
             (unsigned long long)st->alloc_count,
@@ -272,8 +275,8 @@ int hg_leak_scan(int verbose)
           snprintf(line, sizeof(line),
             "    features: %s=%d %s=%d %s=%d %s=%d "
             "(weights %d/%d/%d/%d)\n",
-            names[0], v->fa, names[1], v->fd,
-            names[2], v->fs, names[3], v->fg,
+            names[0], vp->fa, names[1], vp->fd,
+            names[2], vp->fs, names[3], vp->fg,
             g_hg_cfg.w_age, g_hg_cfg.w_dup,
             g_hg_cfg.w_size, g_hg_cfg.w_grow);
           hg_port_print(line);
