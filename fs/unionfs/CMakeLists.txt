@@ -22,5 +22,8 @@
 if(NOT CONFIG_DISABLE_MOUNTPOINT)
   if(CONFIG_FS_UNIONFS)
     target_sources(fs PRIVATE fs_unionfs.c)
+    if(CONFIG_FS_UNIONFS_WRITABLE)
+      target_sources(fs PRIVATE fs_unionfs_writable.c)
+    endif()
   endif()
 endif()

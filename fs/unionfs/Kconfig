@@ -46,3 +46,12 @@ config FS_UNIONFS
 		by the file in file system1.
 
 		See include/nutts/unionfs.h for additional information.
+
+config FS_UNIONFS_WRITABLE
+	bool "Writable UnionFS overlay (experimental)"
+	default n
+	depends on FS_UNIONFS && !DISABLE_PSEUDOFS_OPERATIONS && FS_UIO
+	---help---
+		Enable copy-up and whiteouts for UnionFS mounts with
+		overlay,lowerdir=<path>,upperdir=<path>. Other UnionFS mounts
+		use the existing mount options and behavior.

@@ -25,6 +25,10 @@ ifeq ($(CONFIG_FS_UNIONFS),y)
 
 CSRCS += fs_unionfs.c
 
+ifeq ($(CONFIG_FS_UNIONFS_WRITABLE),y)
+CSRCS += fs_unionfs_writable.c
+endif
+
 # Include Union File System build support
 
 DEPPATH += --dep-path unionfs

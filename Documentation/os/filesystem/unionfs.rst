@@ -94,3 +94,115 @@ Example Configurations
 
 See the documentation pages for each of these board for additional
 information about these configurations.
+
+Writable overlays
+=================
+
+OverlayFS presents one writable upper filesystem over one lower filesystem.
+The lower filesystem is never modified.  A file opened for writing is copied
+to the upper filesystem before the write.  The existing ``unionfs`` filesystem
+is unchanged and remains suitable for read-only unions.
+
+With ``CONFIG_FS_UNIONFS_WRITABLE`` and ``CONFIG_FS_UIO``, select this
+mode using the ``overlay`` mount option::
+
+  mount("/dev/ram0", "/mnt/root", "romfs", MS_RDONLY, NULL)
+  mount(NULL, "/mnt/rw", "tmpfs", 0, NULL)
+  mkdir("/mnt/overlay", 0755)
+  mount(NULL, "/mnt/overlay", "unionfs", 0,
+        "overlay,lowerdir=/mnt/root,upperdir=/mnt/rw")
+
+The overlay mount consumes the two source mountpoints, following the existing
+unionfs mount convention.  Use the roots of two idle source mounts and an
+existing, empty target directory.  ``workdir`` and multiple lower layers are
+rejected.  The upper and lower paths must not be equal or nested inside one
+another.  Unmount returns ``EBUSY`` while overlay handles remain open.
+
+Copy-up
+-------
+
+Read-only opens use the layer containing the visible object.  A write open,
+``truncate()``, or metadata change on a lower regular file creates a temporary
+file in the upper filesystem, copies the contents through a 512-byte bounded
+buffer, applies the supported metadata, and publishes it with the upper
+filesystem's ``rename`` operation.  A write-open obtains the backing
+descriptor before publishing the file.  ``O_TRUNC`` stages an empty file,
+so a failed open leaves the lower contents visible.
+
+Parent directories that already exist visibly in the lower layer are created
+in the upper layer as needed.  A per-mount mutex serializes namespace changes,
+file operations, copy-up and marker publication.  Directory streams do not
+take a snapshot of the namespace across calls.
+An already-open lower descriptor continues to read the lower object until a
+mutating descriptor operation promotes it.  Promotion returns ``ESTALE`` if
+the pathname has since been hidden or replaced by an upper entry.
+
+Whiteouts and opaque directories
+--------------------------------
+
+Because the NuttX mountpoint interface has no portable xattr or device-node
+operation, this implementation uses regular marker files in the upper layer:
+
+* ``.wh.<name>`` hides a lower entry named ``<name>``.
+* ``.wh..wh..opq`` suppresses lower entries below an upper directory.
+* ``.ovl.<sequence>`` is a staging or cleanup name.
+
+These names are reserved in the overlay namespace and are hidden from normal
+lookup and directory enumeration.  A whiteout suppresses the lower name
+while a valid upper entry can coexist with that marker.  Removing the
+upper entry then leaves the lower entry hidden.  A recreated directory is
+published after its opaque marker is ready.
+
+Directory enumeration reads upper entries first, suppresses reserved markers,
+and then reads lower entries while checking upper precedence and whiteouts.
+It uses no unbounded duplicate-name table, at the cost of additional upper
+lookups for lower entries.
+
+A directory with only recognized empty regular marker files is retired by
+renaming it to an unused staging name before deleting its markers.  A real
+child or unrecognized upper entry prevents removal.  Cleanup never descends
+into a directory.  A failed cleanup retains the hidden staging name for
+retry before a later namespace modification or unmount.  Operations that
+try to retry cleanup return its error if it still fails.
+
+Limitations
+-----------
+
+This is a first implementation with one lower layer.  Lower-only and merged
+directory renames return ``-EXDEV``.  Renaming a lower regular file first
+copies it up at its original name.  The source whiteout is effective once
+the backing rename removes that upper name.  If rename and rollback both
+fail, the copied source and its data remain visible.
+
+An upper filesystem must provide reliable same-filesystem rename semantics.
+Power loss or a backend error after a partial on-media rename can leave
+staging names that need manual inspection.  There is no on-mount scavenger.
+Treat the backing layers as private to their overlay mount.  Upper entries
+using the reserved marker names must be provisioned only by OverlayFS.
+Case folding and lower symlink semantics depend on the backing filesystems.
+
+Testing
+-------
+
+The regression in ``apps/testing/fs/overlayfs`` uses a generated ROMFS lower
+image and a TMPFS upper in flat builds with ``CONFIG_FS_ROMFS``.  It uses
+TMPFS for both layers otherwise.  The ROMFS run reads the original files
+through a second read-only mount to check contents and metadata.  The suite
+exercises copy-up, whiteouts, opaque directories, merged enumeration, rename,
+and concurrent exclusive creation.  The implementation has no dependency
+on a particular filesystem beyond the mountpoint operations it calls.
+
+For the simulator backend matrix, run
+``overlayfs_test <romfs|cromfs> <tmpfs|littlefs|vfat>``.  The configuration
+must enable the selected backends, and CROMFS needs the regression fixture
+as its board image.  The persistent upper tests require a disposable
+``/dev/ram79``: an empty RAM disk for LittleFS, which the test formats, or a
+fresh VFAT volume with long filename support and enough root directory
+entries.  The tests check open descriptors across unlink and pathname
+reuse, and remount persistent upper volumes to check contents and markers.
+
+Upper operations inherit backing filesystem limits.  For example, the
+NuttX FAT rename callback rejects an existing destination, and FAT12/16
+fixed root directories can run out of directory entries even when blocks
+remain free.  OverlayFS propagates these errors and does not remove a
+rename destination as a fallback.

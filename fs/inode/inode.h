@@ -99,6 +99,12 @@
 
 #define INODE_HASH_INIT  2166136261u /* Start of inode_hash() */
 
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+#  define FSNODEFLAG_MOUNTREF 0x00000040
+#  define INODE_MOUNT_REFS(i) \
+    (((i)->i_flags & FSNODEFLAG_MOUNTREF) != 0 ? 2 : 1)
+#endif
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

@@ -38,6 +38,7 @@
 #include <nuttx/lib/lib.h>
 
 #include "inode/inode.h"
+#include "mount/mount.h"
 #include "vfs.h"
 
 /****************************************************************************
@@ -578,7 +579,11 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
    */
 
   ret = oldinode->u.i_mops->rename(oldinode, oldrelpath, newrelpath);
-  if (ret < 0 && newexists)
+  if (ret < 0 && newexists
+#ifdef CONFIG_FS_UNIONFS_WRITABLE
+      && oldinode->u.i_mops != &g_unionfs_writable_operations
+#endif
+     )
     {
       int ret2 = ret;
 
