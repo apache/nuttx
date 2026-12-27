@@ -106,7 +106,9 @@ int weak_function getopt_long_option(FAR struct getopt_s *go,
  *     (You can also set optind to -1 to force a reset).
  *   4. Standard getopt() permutes the contents of argv as it scans, so that
  *      eventually all the nonoptions are at the end.  This implementation
- *      does not do this.
+ *      does not do this: it stops at the first nonoption, as other
+ *      implementations do when optstring starts with '+'.  A '+' at the
+ *      start of optstring is accepted and has no other effect.
  *
  * Returned Value:
  *   If an option was successfully found, then getopt() returns the option
@@ -114,8 +116,8 @@ int weak_function getopt_long_option(FAR struct getopt_s *go,
  *   returns -1.  If getopt() encounters an option character that was not
  *   in optstring, then '?' is returned. If getopt() encounters an option
  *   with a missing argument, then the return value depends on the first
- *   character in optstring: if it is ':', then ':' is returned; otherwise
- *   '?' is returned.
+ *   character in optstring (after a leading '+'): if it is ':', then ':' is
+ *   returned; otherwise '?' is returned.
  *
  ****************************************************************************/
 
@@ -142,6 +144,15 @@ int getopt_common(int argc, FAR char * const argv[],
     {
       FAR char *optchar;
       int noarg_ret = '?';
+
+      /* A leading '+' asks to stop at the first nonoption.  This is always
+       * the case here.
+       */
+
+      if (optstring != NULL && *optstring == '+')
+        {
+          optstring++;
+        }
 
       if (optstring != NULL && *optstring == ':')
         {
