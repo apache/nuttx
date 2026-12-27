@@ -60,6 +60,8 @@
 #define BCMF_GSPI_READY_TRYS            10
 #define BCMF_GSPI_THREAD_NAME           "bcmf-gspi-thread"
 #define BCMF_GSPI_LOWPOWER_TIMEOUT_TICK SEC2TICK(2)
+#define BCMF_GSPI_CREDIT_TIMEOUT_TICK   MSEC2TICK(20)
+#define BCMF_GSPI_FORCE_WAITS           10
 
 #ifdef CONFIG_IEEE80211_INFINEON_CYW43439
 extern const struct bcmf_chip_data g_cyw43439_config_data;
@@ -345,6 +347,36 @@ static int bcmf_gspi_thread_isr(int isr, FAR void *context, FAR void *arg)
 }
 
 /****************************************************************************
+ * Name: bcmf_gspi_can_send
+ *
+ * Description:
+ *   Tell if a frame may be sent: the chip is ready, and tx_seq is below the
+ *   credit.  The sequence numbers have 8 bits and wrap around.  "waits" is
+ *   the number of waits without a received frame.  After one, a chip that is
+ *   ready and has no frame to read gets frames without credit.  After
+ *   BCMF_GSPI_FORCE_WAITS any chip gets one, so that the driver does not
+ *   wait forever.
+ *
+ ****************************************************************************/
+
+static bool bcmf_gspi_can_send(FAR bcmf_gspi_dev_t *gbus, uint32_t status,
+                               int waits)
+{
+  if (waits >= BCMF_GSPI_FORCE_WAITS)
+    {
+      return true;
+    }
+
+  if ((status & CYW_REG_STATUS_F2_RECEIVE_RDY) == 0)
+    {
+      return false;
+    }
+
+  return (int8_t)(gbus->max_seq - gbus->tx_seq) > 0 ||
+         (waits > 0 && (status & CYW_REG_STATUS_F2_PKT_AVAIL) == 0);
+}
+
+/****************************************************************************
  * Name: bcmf_gspi_thread
  ****************************************************************************/
 
@@ -358,6 +390,8 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
   int                    ret;
   int                    length;
   bool                   wait_for_event;
+  bool                   wait_for_credit;
+  int                    credit_waits = 0;
   bool                   enter_low_power = false;
 
   priv = (FAR struct bcmf_dev_s *)((uintptr_t)strtoul(argv[1], NULL, 16));
@@ -374,7 +408,8 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
     {
       /* Preset the wait for event flag in case we have nothing to do */
 
-      wait_for_event = true;
+      wait_for_event  = true;
+      wait_for_credit = false;
 
       /* Get the device status */
 
@@ -434,6 +469,7 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
           if (ret == OK)
             {
               wait_for_event = false;
+              credit_waits   = 0;
             }
           else
             {
@@ -441,32 +477,31 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
             }
         }
 
-      if (wait_for_event)
+      /* Send the queued frames, also between the frames read */
+
+      while (!list_is_empty(&gbus->tx_queue))
         {
-          /* Send the frame */
+          if (!bcmf_gspi_can_send(gbus, status, credit_waits))
+            {
+              wait_for_credit = true;
+              break;
+            }
 
-          do
+          if (credit_waits >= BCMF_GSPI_FORCE_WAITS)
             {
-              ret = bcmf_gspi_send_f2_frame(priv);
-              status = bcmf_gspi_read_reg_32(gspi,
-                                             gspi_f0_bus, CYW_REG_STATUS);
+              credit_waits = 1;
             }
-          while (ret == OK && (status & CYW_REG_STATUS_F2_RECEIVE_RDY));
 
-          if (ret == OK)
+          ret = bcmf_gspi_send_f2_frame(priv);
+          if (ret != OK)
             {
-              wait_for_event = false;
+              wlerr("error sending f2 frame: %d\n", ret);
+              wait_for_credit = true;
+              break;
             }
-          else
-            {
-              if (ret != -ENODATA)
-                {
-#ifdef CONFIG_DEBUG_WIRELESS_ERROR
-                  wlerr("error sending f2 frame: %d\n", ret);
-#endif
-                  nxsched_usleep(10 * 1000);
-                }
-            }
+
+          wait_for_event = false;
+          status = bcmf_gspi_read_reg_32(gspi, gspi_f0_bus, CYW_REG_STATUS);
         }
 
       /* No more transfer requests.  Wait for something to happen. */
@@ -477,7 +512,20 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
 
           gspi->interrupt_enable(gspi, true);
 
-          if (enter_low_power)
+          if (wait_for_credit)
+            {
+              /* The credit comes in the header of a received frame */
+
+              ret = nxsem_tickwait_uninterruptible(
+                            &gbus->thread_signal,
+                            BCMF_GSPI_CREDIT_TIMEOUT_TICK);
+
+              if (ret == -ETIMEDOUT)
+                {
+                  credit_waits++;
+                }
+            }
+          else if (enter_low_power)
             {
               enter_low_power = false;
 
