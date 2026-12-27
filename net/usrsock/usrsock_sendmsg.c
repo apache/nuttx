@@ -353,9 +353,9 @@ ssize_t usrsock_sendmsg(FAR struct socket *psock,
 
                   ret = -EAGAIN;
                 }
-              else if (ret == -EINTR)
+              else if (ret == -EINTR || ret == -ECANCELED)
                 {
-                  ninfo("sendto interrupted\n");
+                  ninfo("sendto interrupted or canceled\n");
                 }
               else
                 {

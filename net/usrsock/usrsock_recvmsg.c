@@ -341,9 +341,9 @@ ssize_t usrsock_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
 
                   ret = -EAGAIN;
                 }
-              else if (ret == -EINTR)
+              else if (ret == -EINTR || ret == -ECANCELED)
                 {
-                  ninfo("recvfrom interrupted\n");
+                  ninfo("recvfrom interrupted or canceled\n");
                 }
               else
                 {
