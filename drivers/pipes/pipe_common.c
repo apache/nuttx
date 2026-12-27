@@ -111,6 +111,31 @@ static void pipecommon_wakeone(FAR sem_t *sem)
 }
 
 /****************************************************************************
+ * Name: pipecommon_pollnotify
+ *
+ * Description:
+ *   Report POLLIN to the poll waiters that can read from the pipe, or
+ *   POLLOUT to the ones that can write to it.  A pseudo-terminal polls the
+ *   pipes of both directions with the same struct pollfd_s.
+ *
+ ****************************************************************************/
+
+static void pipecommon_pollnotify(FAR struct pipe_dev_s *dev,
+                                  pollevent_t event)
+{
+  int wrong = event == POLLIN ? O_WRONLY : O_RDONLY;
+  int i;
+
+  for (i = 0; i < CONFIG_DEV_PIPE_NPOLLWAITERS; i++)
+    {
+      if (dev->d_fdsmode[i] != wrong)
+        {
+          poll_notify(&dev->d_fds[i], 1, event);
+        }
+    }
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -514,7 +539,7 @@ ssize_t pipecommon_read(FAR struct file *filep, FAR char *buffer, size_t len)
 
   if (circbuf_used(&dev->d_buffer) <= (dev->d_bufsize - dev->d_polloutthrd))
     {
-      poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS, POLLOUT);
+      pipecommon_pollnotify(dev, POLLOUT);
     }
 
   /* Notify all waiting writers that bytes have been removed from the
@@ -612,8 +637,7 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
 
               if (circbuf_used(&dev->d_buffer) > dev->d_pollinthrd)
                 {
-                  poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS,
-                              POLLIN);
+                  pipecommon_pollnotify(dev, POLLIN);
                 }
 
               /* Yes.. Wake a waiting reader: more data is available */
@@ -638,7 +662,7 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
                * FIFO.
                */
 
-              poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS, POLLIN);
+              pipecommon_pollnotify(dev, POLLIN);
 
               /* Yes.. Wake a waiting reader: more data is available */
 
@@ -795,8 +819,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
 
                   if (circbuf_used(&dev->d_buffer) > dev->d_pollinthrd)
                     {
-                      poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS,
-                                  POLLIN);
+                      pipecommon_pollnotify(dev, POLLIN);
                     }
 
                   pipecommon_wakeone(&dev->d_rdsem);
@@ -814,8 +837,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
 
               if (last < ntotal)
                 {
-                  poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS,
-                              POLLIN);
+                  pipecommon_pollnotify(dev, POLLIN);
                   pipecommon_wakeone(&dev->d_rdsem);
                 }
 
@@ -940,7 +962,7 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
 
   if (circbuf_used(&dev->d_buffer) > dev->d_pollinthrd)
     {
-      poll_notify(dev->d_fds, CONFIG_DEV_PIPE_NPOLLWAITERS, POLLIN);
+      pipecommon_pollnotify(dev, POLLIN);
     }
 
   pipecommon_wakeone(&dev->d_rdsem);
@@ -986,8 +1008,9 @@ int pipecommon_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
             {
               /* Bind the poll structure and this slot */
 
-              dev->d_fds[i] = fds;
-              fds->priv     = &dev->d_fds[i];
+              dev->d_fds[i]     = fds;
+              dev->d_fdsmode[i] = filep->f_oflags & O_ACCMODE;
+              fds->priv         = &dev->d_fds[i];
               break;
             }
         }
