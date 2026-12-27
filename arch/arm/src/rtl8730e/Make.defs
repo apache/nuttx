@@ -146,3 +146,9 @@ AMEBA_PREBUILT_LIBS = $(AMEBA_PREBUILT)$(DELIM)libs
 EXTRA_LIBS += $(AMEBA_PREBUILT_LIBS)$(DELIM)libameba_fwlib.a
 
 endif
+
+# The board build generates only libs/ in prebuilt/.  The other files there
+# are committed or supplied by the user: keep them.
+
+distclean::
+	$(call DELDIR, $(BOARD_DIR)$(DELIM)prebuilt$(DELIM)libs)

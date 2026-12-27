@@ -244,6 +244,19 @@ LDFLAGS += -Map=$(TOPDIR)$(DELIM)nuttx.map
 
 LDLIBS += -lm -lstdc++
 
+# --- Files that the board build generates in prebuilt/ ---------------------
+
+distclean::
+	$(call DELDIR, $(AMEBA_PREBUILT_LIBS))
+	$(call DELDIR, $(AMEBA_PREBUILT)$(DELIM)pkg)
+	$(call DELDIR, $(AMEBA_PREBUILT)$(DELIM)project_km4tz)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)boot.bin)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)config_fw)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)config_km4)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)km4ns_image2_all.bin)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)ld.script.gen)
+	$(call DELFILE, $(AMEBA_PREBUILT)$(DELIM)platform_autoconf.h)
+
 # --- Auto-fetched SDK: intentionally NOT removed on distclean --------------
 #
 # sdk.mk clones the pinned ameba-rtos into arch/arm/src/common/ameba/ameba-rtos

@@ -308,11 +308,14 @@ function distclean {
 
       rm -f .version
 
-      # Ensure nuttx and apps directory in clean state even with --ignored
+      # Ensure nuttx and apps directory in clean state even with --ignored.
+      # distclean keeps the ameba-rtos SDK, see ameba_sdk.mk.  It is a git
+      # repository, and git status does not honor a pathspec that excludes it.
 
+      sdk="arch/arm/src/common/ameba/ameba-rtos/"
       if [ ${CHECKCLEAN} -ne 0 ]; then
         if [ -d $nuttx/.git ] || [ -d $APPSDIR/.git ]; then
-          if [[ -n $(git -C $nuttx status --ignored -s) ]]; then
+          if [[ -n $(git -C $nuttx status --ignored -s | grep -v "^!! ${sdk}$") ]]; then
             git -C $nuttx status --ignored
             fail=1
           fi
