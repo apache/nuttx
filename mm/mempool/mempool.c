@@ -46,6 +46,16 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+/* The default callbacks expand a pool of the kernel from the kernel heap.
+ * In a flat build with task heaps, this file has no __KERNEL__, and the
+ * pools of the kernel must not use the heap of a task.
+ */
+
+#if (defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)) || \
+    (defined(CONFIG_MM_TASK_HEAP) && defined(CONFIG_BUILD_FLAT))
+#  define MEMPOOL_USE_KHEAP 1
+#endif
+
 /* procfs registration pulls in fs/procfs, a kernel-only library.  Enable it
  * only where that code links: the kernel side of a protected build, or a
  * flat build's single address space.  A protected build's user side keeps
@@ -478,7 +488,7 @@ mempool_memdump_free_callback(FAR struct mempool_s *pool,
 static FAR void *mempool_alloc_callback(FAR struct mempool_s *pool,
                                         size_t size)
 {
-#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+#ifdef MEMPOOL_USE_KHEAP
   return kmm_malloc(size);
 #else
   return malloc(size);
@@ -495,7 +505,7 @@ static FAR void *mempool_alloc_callback(FAR struct mempool_s *pool,
 
 static void mempool_free_callback(FAR struct mempool_s *pool, FAR void *addr)
 {
-#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+#ifdef MEMPOOL_USE_KHEAP
   kmm_free(addr);
 #else
   free(addr);
@@ -513,7 +523,7 @@ static void mempool_free_callback(FAR struct mempool_s *pool, FAR void *addr)
 static void mempool_check_callback(FAR struct mempool_s *pool,
                                    FAR void *addr)
 {
-#if defined(CONFIG_MM_KERNEL_HEAP) && defined(__KERNEL__)
+#ifdef MEMPOOL_USE_KHEAP
   DEBUGASSERT(kmm_heapmember(addr));
 #else
   DEBUGASSERT(umm_heapmember(addr));
