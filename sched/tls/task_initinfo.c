@@ -26,6 +26,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <unistd.h>
 
 #include <nuttx/kmalloc.h>
 #include <nuttx/mutex.h>
@@ -64,20 +65,25 @@ static void task_init_stream(FAR struct streamlist *list)
       nxrmutex_init(&stream[i].fs_lock);
 
 #if !defined(CONFIG_STDIO_DISABLE_BUFFERING) && CONFIG_STDIO_BUFFER_SIZE > 0
-      /* Set up pointers */
+      /* Set up pointers.  stderr has no buffer: a message or a prompt
+       * without a newline is written at once.
+       */
 
-      stream[i].fs_bufstart = stream[i].fs_buffer;
-      stream[i].fs_bufend   = stream[i].fs_bufstart +
-                              CONFIG_STDIO_BUFFER_SIZE;
-      stream[i].fs_bufpos   = stream[i].fs_bufstart;
-      stream[i].fs_bufread  = stream[i].fs_bufstart;
-      stream[i].fs_flags    = __FS_FLAG_UBF; /* Fake setvbuf and fclose */
+      if (i != STDERR_FILENO)
+        {
+          stream[i].fs_bufstart = stream[i].fs_buffer;
+          stream[i].fs_bufend   = stream[i].fs_bufstart +
+                                  CONFIG_STDIO_BUFFER_SIZE;
+          stream[i].fs_bufpos   = stream[i].fs_bufstart;
+          stream[i].fs_bufread  = stream[i].fs_bufstart;
+          stream[i].fs_flags    = __FS_FLAG_UBF; /* Fake setvbuf and fclose */
 #  ifdef CONFIG_STDIO_LINEBUFFER
-      /* Setup buffer flags */
+          /* Setup buffer flags */
 
-      stream[i].fs_flags   |= __FS_FLAG_LBF; /* Line buffering */
+          stream[i].fs_flags   |= __FS_FLAG_LBF; /* Line buffering */
 
 #  endif /* CONFIG_STDIO_LINEBUFFER */
+        }
 #endif /* !CONFIG_STDIO_DISABLE_BUFFERING && CONFIG_STDIO_BUFFER_SIZE > 0 */
 
       /* Save the file description and open flags.  Setting the
