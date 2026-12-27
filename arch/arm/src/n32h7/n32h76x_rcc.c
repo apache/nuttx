@@ -294,7 +294,7 @@ static inline void rcc_enableapb1(void)
    * selected APB1 peripherals.
    */
 
-  regval = getreg32(N32_RCC_APB1EN1);
+  regval = getreg32(N32_RCC_APB1EN2);
 
 #ifdef CONFIG_N32H7_SPI3
   /* SPI3 clock enable */
