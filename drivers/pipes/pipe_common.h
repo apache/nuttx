@@ -143,6 +143,10 @@ struct pipe_dev_s
    */
 
   FAR struct pollfd_s *d_fds[CONFIG_DEV_PIPE_NPOLLWAITERS];
+
+  /* The access mode (O_ACCMODE) of each poll waiter */
+
+  uint8_t d_fdsmode[CONFIG_DEV_PIPE_NPOLLWAITERS];
 };
 
 /****************************************************************************
