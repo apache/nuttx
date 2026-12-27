@@ -207,6 +207,26 @@ config N32H7_PWR
 	bool "PWR"
 	default n
 
+choice
+	prompt "Core power source"
+	depends on N32H7_PWR
+	default N32H7_PWR_LDO
+	---help---
+		What supplies the core domains.  The choice has to match what the
+		board connects to the VCAP pins.  The internal LDO is the reset
+		default.
+
+config N32H7_PWR_LDO
+	bool "Internal LDO"
+
+config N32H7_PWR_SMPS
+	bool "Internal DC-DC converter"
+
+config N32H7_PWR_EXTERNAL
+	bool "External source"
+
+endchoice # Core power source
+
 config N32H7_DMA
 	bool "DMA"
 	select ARCH_DMA
