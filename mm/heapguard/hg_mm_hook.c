@@ -564,7 +564,7 @@ int hg_mm_leak_scan(int verbose)
   int                        total  = 0;
   int                        i;
 
-  if (!g_hg_mm_ready || !g_hg_cfg.leak_scan)
+  if (g_hg_mm_ready == 0 || g_hg_cfg.leak_scan == 0)
     {
       return 0;
     }
@@ -618,7 +618,7 @@ int hg_mm_leak_scan(int verbose)
    * boot/NSH allocations; later scans only warn on sites still growing.
    */
 
-  if (!baselined || now - g_hg_mm_start_tick < 10000)
+  if (baselined == 0 || now - g_hg_mm_start_tick < 10000)
     {
       baselined = true;
       memcpy(g_hg_mm_prev, sites, sizeof(sites));
