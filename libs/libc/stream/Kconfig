@@ -48,8 +48,9 @@ config STREAM_OUT_BUFFER_SIZE
 	default 64
 	---help---
 		The size of the buffer that vdprintf() and dprintf() keep on the
-		stack.  With 0 they have no buffer: each write of printf() is one
-		write() to the file descriptor.
+		stack, and also vfprintf() and fprintf() for a stream without a
+		buffer, for example stderr.  With 0 they have no buffer: each write
+		of printf() is one write() to the file descriptor.
 
 config STREAM_HEXDUMP_BUFFER_SIZE
 	int "Output hexdump stream buffer size"
