@@ -232,29 +232,33 @@ again:
  *   all of its child pthreads must be terminated.
  *
  * Input Parameters:
- *   tcb - TCB of the task to be retained.
+ *   tcb    - TCB of the task to be retained.
+ *   status - The exit status of the group.  The first thread that ends the
+ *            group gives it (see nxtask_exithook()).
  *
  * Returned Value:
  *   None
  *
  ****************************************************************************/
 
-int group_kill_children(FAR struct tcb_s *tcb)
+int group_kill_children(FAR struct tcb_s *tcb, int status)
 {
   irqstate_t flags;
 
   DEBUGASSERT(tcb->group);
 
+  flags = enter_critical_section();
+
   if (tcb->group->tg_flags & GROUP_FLAG_EXITING)
     {
+      leave_critical_section(flags);
       return 0;
     }
-
-  flags = enter_critical_section();
 
   /* Tell the children that this group has started exiting */
 
   tcb->group->tg_flags |= GROUP_FLAG_EXITING;
+  tcb->group->tg_endstatus = status;
 
 #if defined(CONFIG_GROUP_KILL_CHILDREN_TIMEOUT_MS) && \
             CONFIG_GROUP_KILL_CHILDREN_TIMEOUT_MS != 0

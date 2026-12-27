@@ -102,6 +102,30 @@ static bool nxtask_lastmember(FAR struct tcb_s *tcb)
 #endif
 
 /****************************************************************************
+ * Name: nxtask_statuspid
+ *
+ * Description:
+ *   Return the PID that the exit status of the thread is for, or
+ *   INVALID_PROCESS_ID if the parent does not get this status.  The parent
+ *   gets the status of the main thread, and the status of each thread when
+ *   a thread ends the whole group: the main thread can have ended before.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_SCHED_HAVE_PARENT) || defined(CONFIG_SCHED_WAITPID)
+static inline pid_t nxtask_statuspid(FAR struct tcb_s *tcb)
+{
+  if ((tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_PTHREAD)
+    {
+      return tcb->pid;
+    }
+
+  return (tcb->group->tg_flags & GROUP_FLAG_EXITING) != 0 ?
+         tcb->group->tg_pid : INVALID_PROCESS_ID;
+}
+#endif
+
+/****************************************************************************
  * Name: nxtask_exitstatus
  *
  * Description:
@@ -123,7 +147,7 @@ static inline void nxtask_exitstatus(FAR struct task_group_s *group,
     {
       /* No.. Find the exit status entry for this task in the parent TCB */
 
-      child = group_find_child(group, ctcb->pid);
+      child = group_find_child(group, nxtask_statuspid(ctcb));
       if (child)
         {
           /* Save the exit status..  For the case of HAVE_GROUP_MEMBERS,
@@ -306,14 +330,9 @@ static inline void nxtask_sigchild(pid_t ppid, FAR struct tcb_s *ctcb,
       return;
     }
 
-  /* Save the exit status now if this is the main thread of the task group
-   * that is exiting. Only the exiting main task of a task group carries
-   * interpretable exit  Check if this is the main task that is exiting.
-   */
+  /* Save the exit status now if it is the one of the task group */
 
-#ifndef CONFIG_DISABLE_PTHREAD
-  if ((ctcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_PTHREAD)
-#endif
+  if (nxtask_statuspid(ctcb) != INVALID_PROCESS_ID)
     {
       nxtask_exitstatus(pgrp, ctcb, status);
     }
@@ -501,14 +520,11 @@ static inline void nxtask_exitwakeup(FAR struct tcb_s *tcb, int status)
 
   if (group)
     {
-      /* Only tasks (and kernel threads) return valid status.  Record the
-       * exit status when the task exists.  The group, however, may still
-       * be executing.
+      /* Record the exit status of the task group.  The group, however, may
+       * still be executing.
        */
 
-#ifndef CONFIG_DISABLE_PTHREAD
-      if ((tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_PTHREAD)
-#endif
+      if (nxtask_statuspid(tcb) != INVALID_PROCESS_ID)
         {
           /* Report the exit status.  We do not nullify tg_statloc here
            * because we want to prevent other tasks from registering for
@@ -630,6 +646,17 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status, tstate_t exit_state)
   nxtask_exitmaxrss(tcb);
 
   flags = enter_critical_section();
+
+#ifdef HAVE_GROUP_MEMBERS
+  /* If a thread ends the whole task group, its status is the exit status,
+   * also for the threads that it cancels.
+   */
+
+  if ((tcb->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+    {
+      status = tcb->group->tg_endstatus;
+    }
+#endif
 
   /* Under certain conditions, nxtask_exithook() can be called multiple
    * times.  A bit in the TCB was set the first time this function was

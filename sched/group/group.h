@@ -93,7 +93,7 @@ void group_del_waiter(FAR struct task_group_s *group);
 #ifdef HAVE_GROUP_MEMBERS
 int group_foreachchild(FAR struct task_group_s *group,
                        foreachchild_t handler, FAR void *arg);
-int group_kill_children(FAR struct tcb_s *tcb);
+int group_kill_children(FAR struct tcb_s *tcb, int status);
 #ifdef CONFIG_SIG_SIGSTOP_ACTION
 int group_suspend_children(FAR struct tcb_s *tcb);
 int group_continue(FAR struct tcb_s *tcb);

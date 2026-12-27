@@ -28,6 +28,7 @@
 
 #include <sys/types.h>
 #include <sched.h>
+#include <stdlib.h>
 #include <errno.h>
 
 #include <nuttx/irq.h>
@@ -117,7 +118,7 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
   /* Kill any children of this thread */
 
 #ifdef HAVE_GROUP_MEMBERS
-  group_kill_children(tcb);
+  group_kill_children(tcb, EXIT_SUCCESS);
 
   /* The task group is reused after a restart.  It is no longer exiting once
    * all of the old child threads have been removed.
