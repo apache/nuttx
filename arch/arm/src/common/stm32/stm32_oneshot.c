@@ -389,8 +389,12 @@ int stm32_oneshot_cancel(struct stm32_oneshot_s *oneshot,
        * (as when pre-emption is enabled and disabled).
        */
 
-      ts->tv_sec  = 0;
-      ts->tv_nsec = 0;
+      if (ts)
+        {
+          ts->tv_sec  = 0;
+          ts->tv_nsec = 0;
+        }
+
       leave_critical_section(flags);
       return OK;
     }
