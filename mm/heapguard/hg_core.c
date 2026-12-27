@@ -115,7 +115,8 @@ struct hg_block_s *hg_find_live(void *user)
       return NULL;
     }
 
-  for (b = g_hg_live_hash[hg_live_hash(user)]; b; b = b->hash_next)
+  for (b = g_hg_live_hash[hg_live_hash(user)];
+       b != NULL; b = b->hash_next)
     {
       if (b->user == user)
         {
@@ -183,7 +184,7 @@ static void quarantine_release(struct hg_quarantine_s *q);
 
 void hg_init(void)
 {
-  if (g_initialized)
+  if (g_initialized != 0)
     {
       return;
     }
@@ -193,7 +194,7 @@ void hg_init(void)
                                               : HG_DEFAULT_QUARANTINE;
   g_quar = (struct hg_quarantine_s *)hg_port_raw_alloc(
              (size_t)g_quar_cap * sizeof(struct hg_quarantine_s));
-  if (g_quar)
+  if (g_quar != NULL)
     {
       hg_port_raw_memset(g_quar, 0,
           (size_t)g_quar_cap * sizeof(struct hg_quarantine_s));
@@ -217,7 +218,9 @@ void hg_init(void)
 
 void hg_configure(const struct hg_config_s *cfg)
 {
-  if (!cfg)
+  int i;
+
+  if (cfg == NULL)
     {
       return;
     }
@@ -228,9 +231,9 @@ void hg_configure(const struct hg_config_s *cfg)
       /* Reconfigure quarantine capacity, reclaiming all retained memory. */
 
       hg_port_lock();
-      if (g_quar)
+      if (g_quar != NULL)
         {
-          for (int i = 0; i < g_quar_cap; i++)
+          for (i = 0; i < g_quar_cap; i++)
             {
               quarantine_release(&g_quar[i]);
             }
@@ -246,7 +249,7 @@ void hg_configure(const struct hg_config_s *cfg)
         {
           g_quar = (struct hg_quarantine_s *)hg_port_raw_alloc(
                      (size_t)g_quar_cap * sizeof(struct hg_quarantine_s));
-          if (g_quar)
+          if (g_quar != NULL)
             {
               hg_port_raw_memset(g_quar, 0,
                   (size_t)g_quar_cap * sizeof(struct hg_quarantine_s));
@@ -278,7 +281,7 @@ uint64_t hg_error_count(void)
 
 void hg_get_stats(struct hg_stats_s *s)
 {
-  if (s)
+  if (s != NULL)
     {
       *s = g_hg_stats;
     }
@@ -288,7 +291,7 @@ void hg_shutdown(void)
 {
   /* Kept intentionally light: leak scan is the last thing a task does. */
 
-  if (g_hg_cfg.leak_scan)
+  if (g_hg_cfg.leak_scan != 0)
     {
       hg_leak_scan(1);
     }
@@ -318,11 +321,11 @@ static void *hg_alloc_unlocked(size_t size)
       (g_hg_seq % (uint64_t)g_hg_cfg.guard_every) == 0)
     {
       b = (struct hg_block_s *)hg_port_raw_alloc(sizeof(struct hg_block_s));
-      if (b)
+      if (b != NULL)
         {
           hg_port_raw_memset(b, 0, sizeof(struct hg_block_s));
           user = (unsigned char *)hg_guard_alloc(size, b);
-          if (user)
+          if (user != NULL)
             {
               g_hg_seq++;
               b->magic = HG_MAGIC_ALIVE;
@@ -350,9 +353,9 @@ static void *hg_alloc_unlocked(size_t size)
 
   total = sizeof(struct hg_block_s)
         + (size_t)g_hg_cfg.canary_bytes
-        + HG_ALIGN_UP(size ? size : 1, 16) + 16;
+        + HG_ALIGN_UP(size > 0 ? size : 1, 16) + 16;
   b = (struct hg_block_s *)hg_port_raw_alloc(total);
-  if (!b)
+  if (b == NULL)
     {
       return NULL;
     }
@@ -388,12 +391,12 @@ void *hg_alloc(size_t size)
 {
   void *user;
 
-  if (!g_initialized)
+  if (g_initialized == 0)
     {
       hg_init();
     }
 
-  if (!g_hg_cfg.enabled)
+  if (g_hg_cfg.enabled == 0)
     {
       return hg_port_raw_alloc(size);
     }
@@ -443,16 +446,16 @@ static int quarantine_find(const void *ptr)
 
 static void quarantine_release(struct hg_quarantine_s *q)
 {
-  if (!q || !q->user)
+  if (q == NULL || q->user == NULL)
     {
       return;
     }
 
-  if (q->snapshot.guarded)
+  if (q->snapshot.guarded != 0)
     {
       hg_guard_release(&q->snapshot);  /* unmap guard pages + free header */
     }
-  else if (q->snapshot.base)
+  else if (q->snapshot.base != NULL)
     {
       hg_port_raw_free(q->snapshot.base);
     }
@@ -467,11 +470,11 @@ static void quarantine_push(struct hg_block_s *b)
   struct hg_quarantine_s *q;
   size_t accounted;
 
-  if (!g_quar || g_quar_cap <= 0)
+  if (g_quar == NULL || g_quar_cap <= 0)
     {
       /* No quarantine: release immediately rather than leaking memory. */
 
-      if (b->guarded)
+      if (b->guarded != 0)
         {
           hg_guard_release(b);
         }
@@ -508,8 +511,10 @@ static void hg_free_unlocked(void *ptr, int check)
   int overflow = 0;
   void *fst[HG_MAX_BT];
   int fdepth;
+  int i;
+  int is_df;
 
-  if (!ptr)
+  if (ptr == NULL)
     {
       return;                        /* free(NULL) is legal                */
     }
@@ -517,17 +522,17 @@ static void hg_free_unlocked(void *ptr, int check)
   fdepth = hg_port_backtrace(fst, hg_bt_max());
   b = hg_find_live(ptr);
 
-  if (!b)
+  if (b == NULL)
     {
       /* Not in live list: either invalid pointer or double free. --------
        * We scan the quarantine ring to tell the two apart.
  */
 
-      int is_df = quarantine_find(ptr) >= 0;
+      is_df = (quarantine_find(ptr) >= 0 ? 1 : 0);
 
       g_hg_errors++;
       g_hg_stats.err_double_free += is_df;
-      g_hg_stats.err_invalid_free += !is_df;
+      g_hg_stats.err_invalid_free += (is_df == 0 ? 1 : 0);
       hg_report_raw(is_df ? HG_ERR_DOUBLE_FREE : HG_ERR_INVALID_FREE,
                     NULL, ptr, fst, fdepth);
       return;                        /* do NOT really free on anomaly      */
@@ -535,10 +540,10 @@ static void hg_free_unlocked(void *ptr, int check)
 
   /* Overflow check must happen BEFORE we lose the header. -------------- */
 
-  if (check)
+  if (check != 0)
     {
       check_canary(b, &overflow);
-      if (overflow)
+      if (overflow != 0)
         {
           g_hg_errors++;
           g_hg_stats.err_overflow++;
@@ -550,7 +555,7 @@ static void hg_free_unlocked(void *ptr, int check)
   /* record free stack for later UAF reports ---------------------------- */
 
   b->free_depth = HG_MIN(fdepth, HG_MAX_BT);
-  for (int i = 0; i < b->free_depth; i++)
+  for (i = 0; i < b->free_depth; i++)
     {
       b->free_stack[i] = fst[i];
     }
@@ -562,7 +567,7 @@ static void hg_free_unlocked(void *ptr, int check)
   g_hg_stats.total_free++;
   g_hg_stats.live_blocks--;
 
-  if (b->guarded)
+  if (b->guarded != 0)
     {
       hg_guard_free(b);              /* protect object page -> UAF fault */
     }
@@ -580,17 +585,17 @@ static void hg_free_unlocked(void *ptr, int check)
 
 void hg_free(void *ptr)
 {
-  if (!ptr)
+  if (ptr == NULL)
     {
       return;                        /* free(NULL) is legal                */
     }
 
-  if (!g_initialized)
+  if (g_initialized == 0)
     {
       hg_init();
     }
 
-  if (!g_hg_cfg.enabled)
+  if (g_hg_cfg.enabled == 0)
     {
       hg_port_raw_free(ptr);
       return;
@@ -608,8 +613,11 @@ void *hg_realloc(void *ptr, size_t size)
   void *n;
   struct hg_block_s *b;
   int overflow = 0;
+  void *fst[HG_MAX_BT];
+  int fdepth;
+  int is_df;
 
-  if (!ptr)
+  if (ptr == NULL)
     {
       return hg_alloc(size);
     }
@@ -620,27 +628,26 @@ void *hg_realloc(void *ptr, size_t size)
       return NULL;
     }
 
-  if (!g_initialized)
+  if (g_initialized == 0)
     {
       hg_init();
     }
 
-  if (!g_hg_cfg.enabled)
+  if (g_hg_cfg.enabled == 0)
     {
       return hg_port_raw_realloc(ptr, size);
     }
 
   hg_port_lock();
   b = hg_find_live(ptr);
-  if (!b)
+  if (b == NULL)
     {
-      void *fst[HG_MAX_BT];
-      int fdepth = hg_port_backtrace(fst, hg_bt_max());
-      int is_df = quarantine_find(ptr) >= 0;
+      fdepth = hg_port_backtrace(fst, hg_bt_max());
+      is_df = (quarantine_find(ptr) >= 0 ? 1 : 0);
 
       g_hg_errors++;
       g_hg_stats.err_double_free += is_df;
-      g_hg_stats.err_invalid_free += !is_df;
+      g_hg_stats.err_invalid_free += (is_df == 0 ? 1 : 0);
       hg_report_raw(is_df ? HG_ERR_DOUBLE_FREE : HG_ERR_INVALID_FREE,
                     NULL, ptr, fst, fdepth);
       hg_port_unlock();
@@ -648,10 +655,9 @@ void *hg_realloc(void *ptr, size_t size)
     }
 
   check_canary(b, &overflow);
-  if (overflow)
+  if (overflow != 0)
     {
-      void *fst[HG_MAX_BT];
-      int fdepth = hg_port_backtrace(fst, hg_bt_max());
+      fdepth = hg_port_backtrace(fst, hg_bt_max());
 
       g_hg_errors++;
       g_hg_stats.err_overflow++;
@@ -660,7 +666,7 @@ void *hg_realloc(void *ptr, size_t size)
     }
 
   n = hg_alloc_unlocked(size);
-  if (n)
+  if (n != NULL)
     {
       hg_port_raw_memcpy(n, ptr, HG_MIN(b->size, size));
       hg_free_unlocked(ptr, 0);      /* overflow already reported above */
@@ -676,11 +682,12 @@ void hg_report_raw(enum hg_error_e err, struct hg_block_s *b,
                    void *fault_addr, void **fault_stack, int fault_depth)
 {
   struct hg_report_s r;
+  int i;
 
   hg_port_raw_memset(&r, 0, sizeof(r));
   r.err = err;
   r.fault_addr = fault_addr;
-  if (b)
+  if (b != NULL)
     {
       r.addr = b->user;
       r.size = b->size;
@@ -689,13 +696,13 @@ void hg_report_raw(enum hg_error_e err, struct hg_block_s *b,
       hg_port_raw_memcpy(r.comm, b->comm,
                         HG_MIN(sizeof(r.comm), sizeof(b->comm)));
       r.alloc_depth = b->alloc_depth;
-      for (int i = 0; i < b->alloc_depth && i < 16; i++)
+      for (i = 0; i < b->alloc_depth && i < 16; i++)
         {
           r.alloc_stack[i] = b->alloc_stack[i];
         }
 
       r.free_depth = b->free_depth;
-      for (int i = 0; i < b->free_depth && i < 16; i++)
+      for (i = 0; i < b->free_depth && i < 16; i++)
         {
           r.free_stack[i] = b->free_stack[i];
         }
@@ -706,16 +713,16 @@ void hg_report_raw(enum hg_error_e err, struct hg_block_s *b,
       hg_port_getcomm(r.comm, sizeof(r.comm));
     }
 
-  if (fault_stack && fault_depth > 0)
+  if (fault_stack != NULL && fault_depth > 0)
     {
       r.fault_depth = HG_MIN(fault_depth, 16);
-      for (int i = 0; i < r.fault_depth; i++)
+      for (i = 0; i < r.fault_depth; i++)
         {
           r.fault_stack[i] = fault_stack[i];
         }
     }
 
-  if (g_report_cb)
+  if (g_report_cb != NULL)
     {
       g_report_cb(&r);
     }
@@ -738,7 +745,7 @@ int hg_uaf_check(const void *ptr)
   void *fst[HG_MAX_BT];
   int fdepth;
 
-  if (!ptr || !g_initialized)
+  if (ptr == NULL || g_initialized == 0)
     {
       return 0;
     }
