@@ -1467,7 +1467,7 @@ static int unionfs_dup(FAR const struct file *oldp, FAR struct file *newp)
   FAR struct unionfs_inode_s *ui;
   FAR struct unionfs_mountpt_s *um;
   FAR const struct mountpt_operations *ops;
-  int ret = -ENOMEM;
+  int ret;
 
   finfo("oldp=%p newp=%p\n", oldp, newp);
 
@@ -1475,6 +1475,14 @@ static int unionfs_dup(FAR const struct file *oldp, FAR struct file *newp)
 
   DEBUGASSERT(oldp != NULL && oldp->f_inode != NULL);
   ui = oldp->f_inode->i_private;
+
+  /* Get exclusive access to the file system data structures */
+
+  ret = nxmutex_lock(&ui->ui_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   DEBUGASSERT(ui != NULL && oldp->f_priv != NULL);
   oldpriv = (FAR struct unionfs_file_s *)oldp->f_priv;
@@ -1492,31 +1500,42 @@ static int unionfs_dup(FAR const struct file *oldp, FAR struct file *newp)
 
   newpriv = (FAR struct unionfs_file_s *)
     fs_heap_malloc(sizeof(struct unionfs_file_s));
-  if (newpriv != NULL)
+  if (newpriv == NULL)
     {
-      /* Clone the old file structure into the newly allocated one */
-
-      memcpy(newpriv, oldpriv, sizeof(struct unionfs_file_s));
-      newpriv->uf_file.f_priv = NULL;
-
-      /* Then perform the lower level dup operation */
-
-      ret = OK;
-      if (ops->dup != NULL)
-        {
-          ret = ops->dup(&oldpriv->uf_file, &newpriv->uf_file);
-          if (ret < 0)
-            {
-              fs_heap_free(newpriv);
-              newpriv = NULL;
-            }
-        }
-
-      /* Save the new container in the new file structure */
-
-      newp->f_priv = newpriv;
+      ret = -ENOMEM;
+      goto errout_with_lock;
     }
 
+  /* Clone the old file structure into the newly allocated one */
+
+  memcpy(newpriv, oldpriv, sizeof(struct unionfs_file_s));
+  newpriv->uf_file.f_priv = NULL;
+
+  /* Then perform the lower level dup operation */
+
+  ret = OK;
+  if (ops->dup != NULL)
+    {
+      ret = ops->dup(&oldpriv->uf_file, &newpriv->uf_file);
+      if (ret < 0)
+        {
+          fs_heap_free(newpriv);
+          goto errout_with_lock;
+        }
+    }
+
+  /* Increment the open reference count */
+
+  ui->ui_nopen++;
+  DEBUGASSERT(ui->ui_nopen > 0);
+
+  /* Save the new container in the new file structure */
+
+  newp->f_priv = newpriv;
+  ret = OK;
+
+errout_with_lock:
+  nxmutex_unlock(&ui->ui_lock);
   return ret;
 }
 
