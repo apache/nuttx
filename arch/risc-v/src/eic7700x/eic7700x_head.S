@@ -85,8 +85,9 @@ real_start:
    * could be the Hart the firmware handed over on.
    */
 
+  riscv_hartid_to_cpuid_early a0, a2
   li   t1, CPU_SETSIZE
-  blt  a0, t1, 1f
+  bltu a2, t1, 1f
 
 2:
   csrw CSR_SIE, zero
@@ -94,7 +95,7 @@ real_start:
   j    2b
 
 1:
-  riscv_set_inital_sp EIC7700X_IDLESTACK_BASE, SMP_STACK_SIZE, a0
+  riscv_set_inital_sp EIC7700X_IDLESTACK_BASE, SMP_STACK_SIZE, a2
 
 #else
 
