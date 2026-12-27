@@ -24,7 +24,48 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
+#include <nuttx/compiler.h>
 #include <nuttx/streams.h>
+
+/****************************************************************************
+ * Pre-processor Definitions
+ ****************************************************************************/
+
+#if !defined(CONFIG_STDIO_DISABLE_BUFFERING) && \
+    CONFIG_STREAM_OUT_BUFFER_SIZE > 0
+#  define HAVE_UNBUFFERED_VSPRINTF 1
+#endif
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: vfprintf_unbuffered
+ *
+ * Description:
+ *   Format for a stream without a buffer.  Collect the output, so that a
+ *   short message is one write() and not one for each part of the format.
+ *   Not inlined: only these streams need the stack for the buffer.
+ *
+ ****************************************************************************/
+
+#ifdef HAVE_UNBUFFERED_VSPRINTF
+static noinline_function int
+vfprintf_unbuffered(FAR struct lib_outstream_s *stream,
+                    FAR const IPTR char *fmt, va_list ap)
+{
+  struct lib_bufferedoutstream_s outstream;
+  int n;
+
+  lib_bufferedoutstream(&outstream, stream);
+  n = lib_vsprintf(&outstream.common, fmt, ap);
+  lib_stream_flush(&outstream.common);
+  return n;
+}
+#endif
 
 /****************************************************************************
  * Public Functions
@@ -47,7 +88,17 @@ int vfprintf(FAR FILE *stream, FAR const IPTR char *fmt, va_list ap)
    */
 
   flockfile(stream);
-  n = lib_vsprintf(&stdoutstream.common, fmt, ap);
+#ifdef HAVE_UNBUFFERED_VSPRINTF
+  if (stream->fs_bufstart == NULL)
+    {
+      n = vfprintf_unbuffered(&stdoutstream.common, fmt, ap);
+    }
+  else
+#endif
+    {
+      n = lib_vsprintf(&stdoutstream.common, fmt, ap);
+    }
+
   funlockfile(stream);
 
   /* The stream counts only what it could write */
