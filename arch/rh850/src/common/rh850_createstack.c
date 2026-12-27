@@ -66,9 +66,10 @@ int up_create_stack(FAR struct tcb_s *tcb, size_t stack_size, uint8_t ttype)
   if (!tcb->stack_alloc_ptr)
     {
 #ifdef CONFIG_TLS_ALIGNED
-      tcb->stack_alloc_ptr = kumm_memalign(TLS_STACK_ALIGN, stack_size);
+      tcb->stack_alloc_ptr = group_memalign(tcb->group, TLS_STACK_ALIGN,
+                                            stack_size);
 #else
-      tcb->stack_alloc_ptr = kumm_malloc(stack_size);
+      tcb->stack_alloc_ptr = group_malloc(tcb->group, stack_size);
 #endif
 
 #ifdef CONFIG_DEBUG_FEATURES
