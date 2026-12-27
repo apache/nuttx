@@ -288,6 +288,13 @@ int stm32_oneshot_start(struct stm32_oneshot_s *oneshot,
 
   tmrinfo("usec=%llu period=%08llx\n", usec, period);
 
+  /* The counter does not run with a period of zero */
+
+  if (period == 0)
+    {
+      period = 1;
+    }
+
   /* The period must fit in the timer counter */
 
   if (period > ((uint64_t)1 << STM32_TIM_GETWIDTH(oneshot->tch)) - 1)
