@@ -180,7 +180,13 @@ jobs:
               "tiva": "arm-ti",
               "cxd56xx": "arm-ti",
               "rm57": "arm-ti",
-              "tms570": "arm-ti"
+              "tms570": "arm-ti",
+              "gd32f4": "arm-gd32-rtl",
+              "gd32h7": "arm-gd32-rtl",
+              "rtl8720f": "arm-gd32-rtl",
+              "rtl8721dx": "arm-gd32-rtl",
+              "rtl8721f": "arm-gd32-rtl",
+              "rtl8730e": "arm-gd32-rtl"
           }
 
           families = set()

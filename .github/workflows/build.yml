@@ -326,7 +326,7 @@ jobs:
           "arm-sam", "risc-v-05",
           "arm-ti", "risc-v-06",
           "arm-stm32f4-1", "arm-stm32f4-2", "arm-stm32f0-f3", "arm-stm32h7",
-          "arm-stm32l-u-g", "arm-stm32-other", "arm-other"
+          "arm-stm32l-u-g", "arm-stm32-other", "arm-gd32-rtl", "arm-other"
         ]
 
   # Run the selected Linux Builds
