@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/stm32h7/nucleo-h723zg/scripts/flash-mcuboot-laoder.ld
+ * boards/arm/stm32h7/nucleo-h723zg/scripts/flash-mcuboot-loader.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *

@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/stm32h7/nucleo-h743zi/scripts/user-space.ld
+ * boards/arm/stm32h7/weact-stm32h743/scripts/user-space.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
