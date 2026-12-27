@@ -40,8 +40,10 @@ Serial Device Drivers
    ``SIGINT`` (Ctrl-C) and ``SIGTSTP`` (Ctrl-Z) for a foreground task.
    The driver keeps the ID of the foreground process group.  With
    ``CONFIG_SCHED_PROCESS_GROUPS``, each process of that process group
-   gets the signal.  An ID that no process group has is a process ID
-   (NSH sets one with ``TIOCSCTTY``): that process gets the signal.
+   gets the signal.  An ID that no process group has is a process ID:
+   that process gets the signal.  NSH sets the ID with ``TIOCSCTTY``: the
+   process group of the command or of the pipeline (``a | b``) that it
+   runs in the foreground.
    Without the option, a process group is one process, and the process
    with that ID gets the signal.  The driver discards the character
    that sends the signal, so the task does not read it.
