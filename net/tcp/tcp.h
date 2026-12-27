@@ -219,6 +219,16 @@
 #  error "CONFIG_NET_TCP_RTO must stay within [TCP_RTO_MIN, TCP_RTO_MAX]"
 #endif
 
+/* The device to resolve the address of the peer on.  NULL: the route selects
+ * it, but this can be another device than the one of SO_BINDTODEVICE.
+ */
+
+#ifdef CONFIG_NET_BINDTODEVICE
+#  define TCP_RESOLVE_DEV(conn) ((conn)->dev)
+#else
+#  define TCP_RESOLVE_DEV(conn) NULL
+#endif
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -754,7 +764,8 @@ int tcp_local_ipv4_device(FAR struct tcp_conn_s *conn);
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  A negated errno value is returned
- *   on failure.  -ENETUNREACH is the only expected error value.
+ *   on failure:  -ENETUNREACH, or -ENODEV if the device of SO_BINDTODEVICE
+ *   is gone.
  *
  ****************************************************************************/
 
@@ -796,7 +807,8 @@ int tcp_local_ipv6_device(FAR struct tcp_conn_s *conn);
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  A negated errno value is returned
- *   on failure.  -EHOSTUNREACH is the only expected error value.
+ *   on failure:  -ENETUNREACH, or -ENODEV if the device of SO_BINDTODEVICE
+ *   is gone.
  *
  ****************************************************************************/
 

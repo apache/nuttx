@@ -443,7 +443,7 @@ ssize_t tcp_sendfile(FAR struct socket *psock, FAR struct file *infile,
     {
       /* Make sure that the IP address mapping is in the ARP table */
 
-      ret = arp_send(conn->u.ipv4.raddr);
+      ret = arp_send_dev(TCP_RESOLVE_DEV(conn), conn->u.ipv4.raddr);
     }
 #endif /* CONFIG_NET_ARP_SEND */
 
@@ -452,7 +452,7 @@ ssize_t tcp_sendfile(FAR struct socket *psock, FAR struct file *infile,
     {
       /* Make sure that the IP address mapping is in the Neighbor Table */
 
-      ret = neighbor_send(NULL, conn->u.ipv6.raddr);
+      ret = neighbor_send(TCP_RESOLVE_DEV(conn), conn->u.ipv6.raddr);
     }
 #endif /* CONFIG_NET_NEIGHBOR_SEND */
 

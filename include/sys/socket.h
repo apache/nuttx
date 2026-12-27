@@ -225,8 +225,9 @@
                             * arg: returns an integer value
                             */
 #define SO_BINDTODEVICE 70 /* Bind this socket to a specific network device.
-                            * A listening TCP socket only gets the
-                            * connections that arrive on this device.
+                            * A TCP socket connects over this device, and a
+                            * listening one only gets the connections that
+                            * arrive on it.
                             * arg: string, the name of the device.  An empty
                             * string removes the binding.
                             */

@@ -212,8 +212,9 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
        * used to send the UDP traffic in this connection. Note that it does
        * NOT only apply to broadcast packets.
        *
-       * A listening TCP socket only gets the connections that arrive on the
-       * device.  A change of the device is valid from the next SYN.
+       * A TCP socket connects over the device.  A listening one only gets
+       * the connections that arrive on the device.  A change of the device
+       * is valid from the next SYN.
        */
 
       case SO_BINDTODEVICE:  /* Bind socket to a specific network device */
