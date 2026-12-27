@@ -326,7 +326,14 @@ static int stm32_timer_handler(int irq, void * context, void * arg)
   struct stm32_lowerhalf_s *lower = (struct stm32_lowerhalf_s *) arg;
   uint32_t next_interval_us = 0;
 
-  STM32_TIM_ACKINT(lower->tim, GTIM_DIER_UIE);
+  /* Ignore an interrupt left pending in the NVIC after UIF was cleared */
+
+  if (!STM32_TIM_CHECKINT(lower->tim, GTIM_SR_UIF))
+    {
+      return OK;
+    }
+
+  STM32_TIM_ACKINT(lower->tim, GTIM_SR_UIF);
 
   if (lower->callback(&next_interval_us, lower->arg))
     {
@@ -361,11 +368,14 @@ static int stm32_timer_handler(int irq, void * context, void * arg)
 static int stm32_start(struct timer_lowerhalf_s *lower)
 {
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
+  irqstate_t flags;
 
   tmrinfo("Start\n");
 
   if (!priv->started)
     {
+      flags = enter_critical_section();
+
       STM32_TIM_SETMODE(priv->tim, STM32_TIM_MODE_UP);
 
       if (priv->callback != NULL)
@@ -376,6 +386,8 @@ static int stm32_start(struct timer_lowerhalf_s *lower)
         }
 
       priv->started = true;
+
+      leave_critical_section(flags);
       return OK;
     }
 
@@ -405,8 +417,10 @@ static int stm32_stop(struct timer_lowerhalf_s *lower)
 
   if (priv->started)
     {
-      STM32_TIM_SETMODE(priv->tim, STM32_TIM_MODE_DISABLED);
+      /* SETMODE sets UIF.  Disable the interrupt first. */
+
       STM32_TIM_DISABLEINT(priv->tim, GTIM_DIER_UIE);
+      STM32_TIM_SETMODE(priv->tim, STM32_TIM_MODE_DISABLED);
       STM32_TIM_SETISR(priv->tim, NULL, NULL, 0);
       priv->started = false;
       return OK;
@@ -503,6 +517,7 @@ static int stm32_settimeout(struct timer_lowerhalf_s *lower,
 {
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
   uint64_t maxtimeout;
+  irqstate_t flags;
   uint32_t clock;
   uint32_t period;
 
@@ -524,9 +539,24 @@ static int stm32_settimeout(struct timer_lowerhalf_s *lower,
 
   tmrinfo("  clock=%" PRIu32 " period=%" PRIu32 " maxtimeout=%" PRIu32 "\n",
           clock, period, (uint32_t)maxtimeout);
-  STM32_TIM_SETCLOCK(priv->tim, clock);
-  STM32_TIM_SETPERIOD(priv->tim, period);
 
+  flags = enter_critical_section();
+
+  /* SETCLOCK loads the preloaded period and sets UIF.  Set the period first
+   * and keep the interrupt disabled.
+   */
+
+  STM32_TIM_DISABLEINT(priv->tim, GTIM_DIER_UIE);
+  STM32_TIM_SETPERIOD(priv->tim, period);
+  STM32_TIM_SETCLOCK(priv->tim, clock);
+
+  if (priv->started && priv->callback != NULL)
+    {
+      STM32_TIM_ACKINT(priv->tim, GTIM_SR_UIF);
+      STM32_TIM_ENABLEINT(priv->tim, GTIM_DIER_UIE);
+    }
+
+  leave_critical_section(flags);
   return OK;
 }
 
@@ -584,6 +614,13 @@ static void stm32_setcallback(struct timer_lowerhalf_s *lower,
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
 
   irqstate_t flags = enter_critical_section();
+
+  /* Clear the UIF set while no callback was attached */
+
+  if (callback != NULL && priv->callback == NULL)
+    {
+      STM32_TIM_ACKINT(priv->tim, GTIM_SR_UIF);
+    }
 
   /* Save the new callback */
 
