@@ -82,6 +82,13 @@ static int stm32_oneshot_handler(int irg_num, void * context, void *arg)
   tmrinfo("Expired...\n");
   DEBUGASSERT(oneshot != NULL && oneshot->handler);
 
+  /* Ignore an interrupt left pending by a cancelled one-shot */
+
+  if (!STM32_TIM_CHECKINT(oneshot->tch, GTIM_SR_UIF))
+    {
+      return OK;
+    }
+
   /* The clock was stopped, but not disabled when the RC match occurred.
    * Disable the TC now and disable any further interrupts.
    */
