@@ -339,9 +339,9 @@ int usrsock_accept(FAR struct socket *psock, FAR struct sockaddr *addr,
 
                   ret = -EAGAIN;
                 }
-              else if (ret == -EINTR)
+              else if (ret == -EINTR || ret == -ECANCELED)
                 {
-                  ninfo("accept interrupted\n");
+                  ninfo("accept interrupted or canceled\n");
                 }
               else
                 {
