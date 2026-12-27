@@ -88,7 +88,7 @@ void *hg_nuttx_guard_alloc(size_t size, struct hg_block_s *b)
 
   for (i = 0; i < HG_GUARD_MAX; i++)
     {
-      if (!g_guard_objs[i].used)
+      if (g_guard_objs[i].used == 0)
         {
           slot = i;
           break;
@@ -226,7 +226,7 @@ static int hg_nuttx_guard_fault(uintptr_t fa)
       enum hg_error_e e;
       struct hg_block_s *b;
 
-      if (!g_guard_objs[i].used)
+      if (g_guard_objs[i].used == 0)
         {
           continue;
         }
@@ -309,7 +309,7 @@ static void hg_nuttx_segv_handler(int signo, siginfo_t *siginfo,
   (void)context;
   fa = siginfo != NULL ? (uintptr_t)siginfo->si_addr : 0;
 
-  if (!hg_nuttx_guard_fault(fa))
+  if (hg_nuttx_guard_fault(fa) == 0)
     {
       /* Not ours: nothing else we can safely do from a signal context. */
 
