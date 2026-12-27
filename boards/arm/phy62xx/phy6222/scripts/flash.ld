@@ -1,5 +1,5 @@
 /****************************************************************************
- * boards/arm/nuc1xx/nutiny-nuc120/scripts/nutiny-nuc120.ld
+ * boards/arm/phy62xx/phy6222/scripts/flash.ld
  *
  * SPDX-License-Identifier: Apache-2.0
  *
