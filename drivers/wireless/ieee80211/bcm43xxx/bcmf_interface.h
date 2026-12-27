@@ -78,6 +78,7 @@ typedef struct bcmf_interface_frame_s
 {
   struct bcmf_frame_s header;
   bool                tx;
+  bool                reply;    /* A received frame that carries a reply */
   struct list_node    list_entry;
   uint8_t             pad[CONFIG_IEEE80211_BROADCOM_DMABUF_ALIGNMENT -
                           FIRST_WORD_SIZE]

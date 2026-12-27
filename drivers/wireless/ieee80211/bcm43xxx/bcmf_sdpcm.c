@@ -55,6 +55,14 @@
 #define SDPCM_EVENT_CHANNEL   1  /* Asynchronous event frame id */
 #define SDPCM_DATA_CHANNEL    2  /* Data frame id */
 
+/* The network sends a reply in the buffer of the received frame.  At most
+ * a quarter of the buffers hold such replies.  The network's own frames take
+ * up to a half, so buffers to receive remain.
+ */
+
+#define SDPCM_MAX_REPLIES \
+  ((CONFIG_IEEE80211_BROADCOM_FRAME_POOL_SIZE + 3) / 4)
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -472,6 +480,22 @@ int bcmf_sdpcm_queue_frame(FAR struct bcmf_dev_s *priv,
   if (nxmutex_lock(&ibus->queue_lock) < 0)
     {
       DEBUGPANIC();
+    }
+
+  if (!control && !iframe->tx)
+    {
+      if (ibus->reply_count >= SDPCM_MAX_REPLIES)
+        {
+          nxmutex_unlock(&ibus->queue_lock);
+
+          /* Drop the reply: its buffer is needed to receive */
+
+          bcmf_interface_free_frame(priv, iframe);
+          return -ENOBUFS;
+        }
+
+      iframe->reply = true;
+      ibus->reply_count++;
     }
 
   list_add_tail(&ibus->tx_queue, &iframe->list_entry);
