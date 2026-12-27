@@ -297,6 +297,38 @@ static bool udp_ipv4_dualstack(FAR struct udp_conn_s *conn,
 #endif
 
 /****************************************************************************
+ * Name: udp_nextconn_on
+ *
+ * Description:
+ *   Traverse the list of UDP connections, as udp_nextconn(), without the
+ *   ones that are bound to another device than 'dev' (SO_BINDTODEVICE).
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_NET_BINDTODEVICE
+static FAR struct udp_conn_s *udp_nextconn_on(FAR struct net_driver_s *dev,
+                                              FAR struct udp_conn_s *conn)
+{
+  uint8_t boundto;
+
+  while ((conn = udp_nextconn(conn)) != NULL)
+    {
+      /* setsockopt() can change the device at any time: read it once */
+
+      boundto = conn->sconn.s_boundto;
+      if (boundto == 0 || boundto == dev->d_ifindex)
+        {
+          break;
+        }
+    }
+
+  return conn;
+}
+#else
+#  define udp_nextconn_on(dev, conn) udp_nextconn(conn)
+#endif
+
+/****************************************************************************
  * Name: udp_ipv4_active
  *
  * Description:
@@ -318,7 +350,7 @@ udp_ipv4_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
 #endif
   FAR struct ipv4_hdr_s *ip = IPv4BUF;
 
-  conn = udp_nextconn(conn);
+  conn = udp_nextconn_on(dev, conn);
 
   while (conn)
     {
@@ -380,7 +412,7 @@ udp_ipv4_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
               break;
             }
 
-          conn = udp_nextconn(conn);
+          conn = udp_nextconn_on(dev, conn);
           continue;
         }
 #endif
@@ -447,7 +479,7 @@ udp_ipv4_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
 
       /* Look at the next active connection */
 
-      conn = udp_nextconn(conn);
+      conn = udp_nextconn_on(dev, conn);
     }
 
   return conn;
@@ -473,7 +505,7 @@ udp_ipv6_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
 {
   FAR struct ipv6_hdr_s *ip = IPv6BUF;
 
-  conn = udp_nextconn(conn);
+  conn = udp_nextconn_on(dev, conn);
 
   while (conn != NULL)
     {
@@ -529,7 +561,7 @@ udp_ipv6_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
 
       if (conn->domain == PF_INET)
         {
-          conn = udp_nextconn(conn);
+          conn = udp_nextconn_on(dev, conn);
           continue;
         }
 #endif
@@ -597,7 +629,7 @@ udp_ipv6_active(FAR struct net_driver_s *dev, FAR struct udp_conn_s *conn,
 
       /* Look at the next active connection */
 
-      conn = udp_nextconn(conn);
+      conn = udp_nextconn_on(dev, conn);
     }
 
   return conn;
