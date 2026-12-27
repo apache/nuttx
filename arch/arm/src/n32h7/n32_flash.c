@@ -30,6 +30,7 @@
 #include <nuttx/mutex.h>
 
 #include <stdint.h>
+#include <inttypes.h>
 #include <string.h>
 #include <errno.h>
 #include <debug.h>
@@ -59,11 +60,22 @@
 /* Helper to check success */
 #define FLASH_OP_OK(code)   ((code) == FLASH_SUCCESS)
 
+/* How many times a block is read back before it counts as wrong, and how
+ * many times a sector is erased before that
+ */
+
+#define N32_FLASH_READ_ATTEMPTS   3
+#define N32_FLASH_ERASE_ATTEMPTS  2
+
 /****************************************************************************
  * Private Data
  ****************************************************************************/
 
 static mutex_t g_flash_lock = NXMUTEX_INITIALIZER;
+
+/* Flash contents are read into this before they are compared */
+
+static uint8_t g_flash_readback[N32_FLASH_PAGE_SIZE];
 
 /****************************************************************************
  * Private Functions
@@ -76,20 +88,80 @@ static bool n32_flash_valid_addr(uintptr_t addr, size_t len)
           N32_MTD_FLASH_SIZE);
 }
 
-static ssize_t n32_flash_verify_erased(uintptr_t addr, size_t len)
-{
-  const uint8_t *p = (const uint8_t *)addr;
-  size_t count = 0;
+/* The flash is an xSPI device behind a memory window.  Reading more than
+ * one line of it while interrupts are enabled brings back wrong bytes in a
+ * few percent of the reads: under full load 126 of 2963 blocks read back
+ * wrong, against 0 of 1482 with the interrupts masked.  The interrupts stay
+ * masked for the whole read.
+ */
 
-  for (size_t i = 0; i < len; i++)
+static void n32_flash_read(uintptr_t addr, FAR uint8_t *buf, size_t len)
+{
+  irqstate_t flags = enter_critical_section();
+
+  up_invalidate_dcache(addr, addr + len);
+  memcpy(buf, (FAR const void *)addr, len);
+  leave_critical_section(flags);
+}
+
+/* Read a range and count the bytes that differ from data, or that are not
+ * erased when data is NULL.
+ */
+
+static size_t n32_flash_compare(uintptr_t addr, FAR const uint8_t *data,
+                                size_t len)
+{
+  size_t count = 0;
+  size_t off;
+  size_t i;
+  size_t n;
+
+  for (off = 0; off < len; off += sizeof(g_flash_readback))
     {
-      if (p[i] != 0xff)
+      n = len - off;
+      if (n > sizeof(g_flash_readback))
         {
-          count++;
+          n = sizeof(g_flash_readback);
+        }
+
+      n32_flash_read(addr + off, g_flash_readback, n);
+      for (i = 0; i < n; i++)
+        {
+          uint8_t expect = data ? data[off + i] : 0xff;
+
+          if (g_flash_readback[i] != expect)
+            {
+              count++;
+            }
         }
     }
 
-  return (ssize_t)count;
+  return count;
+}
+
+/* Read a range back until it equals data, or is erased when data is NULL.
+ * A wrong read is repeated: every wrong read-back seen so far was a bad
+ * read, never wrong flash contents.
+ */
+
+static int n32_flash_verify(uintptr_t addr, FAR const uint8_t *data,
+                            size_t len, FAR const char *what)
+{
+  int attempt;
+
+  for (attempt = 1; attempt <= N32_FLASH_READ_ATTEMPTS; attempt++)
+    {
+      if (n32_flash_compare(addr, data, len) == 0)
+        {
+          return OK;
+        }
+
+      fwarn("n32h7 flash: %08" PRIxPTR " reads back wrong "
+            "after %s (%d of %d)\n", addr, what, attempt,
+            N32_FLASH_READ_ATTEMPTS);
+    }
+
+  return -EIO;
 }
 
 /****************************************************************************
@@ -134,7 +206,7 @@ size_t up_progmem_getaddress(size_t page)
 ssize_t up_progmem_getpage(size_t addr)
 {
   if (addr < (N32_FLASH_BASE | N32_MTD_FLASH_BASE) || addr >= (N32_FLASH_BASE
-      | N32_MTD_FLASH_BASE) + N32_MTD_FLASH_SIZE)
+    | N32_MTD_FLASH_BASE) + N32_MTD_FLASH_SIZE)
     {
       return -EFAULT;
     }
@@ -143,16 +215,46 @@ ssize_t up_progmem_getpage(size_t addr)
          N32_FLASH_PAGE_SIZE;
 }
 
+ssize_t up_progmem_read(size_t addr, FAR void *buf, size_t count)
+{
+  if (!n32_flash_valid_addr(addr, count))
+    {
+      return -EFAULT;
+    }
+
+  n32_flash_read(addr, buf, count);
+  return (ssize_t)count;
+}
+
 ssize_t up_progmem_ispageerased(size_t page)
 {
   size_t addr = up_progmem_getaddress(page);
+  ssize_t count;
+  int attempt;
+  int ret;
 
   if (addr == SIZE_MAX)
     {
       return -EFAULT;
     }
 
-  return n32_flash_verify_erased(addr, N32_FLASH_PAGE_SIZE);
+  ret = nxmutex_lock(&g_flash_lock);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  for (attempt = 1; ; attempt++)
+    {
+      count = (ssize_t)n32_flash_compare(addr, NULL, N32_FLASH_PAGE_SIZE);
+      if (count == 0 || attempt >= N32_FLASH_READ_ATTEMPTS)
+        {
+          break;
+        }
+    }
+
+  nxmutex_unlock(&g_flash_lock);
+  return count;
 }
 
 ssize_t up_progmem_eraseblock(size_t block)
@@ -160,6 +262,7 @@ ssize_t up_progmem_eraseblock(size_t block)
   int ret;
   uint32_t status;
   uintptr_t addr;
+  int attempt;
 
   if (block >= N32_FLASH_NBLOCKS)
     {
@@ -175,29 +278,36 @@ ssize_t up_progmem_eraseblock(size_t block)
       return ret;
     }
 
-  /* Invalidate cache before erase */
-
-  up_invalidate_dcache(addr, addr + N32_FLASH_SECTOR_SIZE);
-
-  status = ROM_ERASE_FUNC(addr);
-  if (!FLASH_OP_OK(status))
+  for (attempt = 1; ; attempt++)
     {
-      finfo("Erase failed, status=%" PRIu32 "\n", status);
-      ret = -EIO;
-      goto unlock;
+      /* Invalidate cache before erase */
+
+      up_invalidate_dcache(addr, addr + N32_FLASH_SECTOR_SIZE);
+
+      status = ROM_ERASE_FUNC(addr);
+      if (!FLASH_OP_OK(status))
+        {
+          finfo("Erase failed, status=%" PRIu32 "\n", status);
+          ret = -EIO;
+          break;
+        }
+
+      /* Verify erased */
+
+      if (n32_flash_verify(addr, NULL, N32_FLASH_SECTOR_SIZE,
+                           "erase") == OK)
+        {
+          ret = (ssize_t)N32_FLASH_SECTOR_SIZE;
+          break;
+        }
+
+      if (attempt >= N32_FLASH_ERASE_ATTEMPTS)
+        {
+          ret = -EIO;
+          break;
+        }
     }
 
-  /* Verify erased */
-
-  if (n32_flash_verify_erased(addr, N32_FLASH_SECTOR_SIZE) != 0)
-    {
-      ret = -EIO;
-      goto unlock;
-    }
-
-  ret = (ssize_t)N32_FLASH_SECTOR_SIZE;
-
-unlock:
   nxmutex_unlock(&g_flash_lock);
   return ret;
 }
@@ -228,7 +338,7 @@ ssize_t up_progmem_write(size_t addr, const void *buf, size_t count)
       goto unlock;
     }
 
-  if (memcmp((const void *)addr, buf, count) != 0)
+  if (n32_flash_verify(addr, buf, count, "write") != OK)
     {
       ret = -EIO;
       goto unlock;
