@@ -69,7 +69,8 @@
  * Argument:    None.
  *
  * Command:     GPIOC_SETPINTYPE
- * Description: Set the GPIO pin type.
+ * Description: Set the GPIO pin type.  Fails with EBUSY if it is another
+ *              type and somebody is registered for the interrupt of the pin.
  * Argument:    The enum gpio_pintype_e type.
  *
  * Command:     GPIOC_SETDEBOUNCE

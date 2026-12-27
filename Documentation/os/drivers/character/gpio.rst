@@ -134,6 +134,10 @@ The ``GPIOC_SETPINTYPE`` command can be used to change the GPIO pin type
 (from input pin to output pin, changing interrupt edges and similar). The
 types to set are listed in :c:enum:`gpio_pintype_e`.
 
+The type belongs to the pin, and not to the file descriptor. So while a program
+is registered for its interrupt with ``GPIOC_REGISTER``, the command fails with
+``EBUSY`` for any other type. Use ``GPIOC_UNREGISTER`` first.
+
 .. c:macro:: GPIOC_SETDEBOUNCE
 
 The ``GPIOC_SETDEBOUNCE`` command sets the debounce time for a GPIO input pin.

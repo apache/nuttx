@@ -949,6 +949,17 @@ static int gpio_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
               break;
             }
 
+          /* Everybody shares the type of the pin.  While somebody waits for
+           * its interrupt, nobody can change it: the one who waits would
+           * lose the interrupts without any error.
+           */
+
+          if (atomic_read(&dev->register_count) > 0)
+            {
+              ret = -EBUSY;
+              break;
+            }
+
           /* Disable interrupt if pin had an interrupt pintype previously */
 
           if (dev->gp_pintype >= GPIO_INTERRUPT_PIN)
