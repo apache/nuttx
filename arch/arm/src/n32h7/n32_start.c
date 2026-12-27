@@ -31,6 +31,7 @@
 
 #include <nuttx/cache.h>
 #include <nuttx/init.h>
+#include <nuttx/macro.h>
 #include <nuttx/board.h>
 #include <arch/barriers.h>
 #include <arch/board/board.h>
@@ -49,6 +50,20 @@
 /****************************************************************************
  * Pre-processor Definitions
  ****************************************************************************/
+
+/* The sizes of the TCM partition and of the idle stack are handed to the
+ * linker scripts as absolute symbols, the same way in the Make and in the
+ * CMake build.
+ */
+
+__asm__(".global __n32_itcm_size, __n32_dtcm_size, __n32_idle_size\n"
+        ".equ __n32_itcm_size, " STRINGIFY(N32_ITCRAM_SIZE) "\n"
+        ".equ __n32_dtcm_size, " STRINGIFY(N32_DTCRAM_SIZE) "\n"
+        ".equ __n32_idle_size, " STRINGIFY(CONFIG_IDLETHREAD_STACKSIZE));
+
+/* Vector table offset register of the Cortex-M7 system control block */
+
+#define N32_VTOR (ARM_NVIC_BASE + 0x0d08)
 
 /* Memory Map ***************************************************************/
 
@@ -117,8 +132,9 @@ void __start(void) noinstrument_function;
  * Name: n32_tcmenable
  *
  * Description:
- *   Enable/disable tightly coupled memories.  Size of tightly coupled
- *   memory regions is controlled by GPNVM Bits 7-8.
+ *   Enable the tightly coupled memories after the partition was selected,
+ *   and copy .data to RAM.  With ITCM the vectors and the code ranges that
+ *   run from it are copied as well.
  *
  ****************************************************************************/
 
@@ -152,35 +168,71 @@ static inline no_builtin("memcpy") no_builtin("memset")
 
   UP_MB();
 
-#ifdef CONFIG_ARCH_ITCM
   const uint32_t *src;
   uint32_t *dest;
 
-  /* Copy TCM code from flash to ITCM */
+#ifdef CONFIG_ARCH_ITCM
+  /* Copy the vectors to ITCM and let the exceptions run from there.  A
+   * bootloader that starts the image from the external flash window
+   * leaves VTOR at the window base.
+   */
 
-  for (src = _sivectors, dest = (uint32_t *)_svectors; dest < _evectors; )
+  src  = _sivectors;
+  dest = (uint32_t *)_svectors;
+  while (dest < _evectors)
     {
       *dest++ = *src++;
     }
 
-  for (src = _sitext, dest = (uint32_t *)_stext; dest < (uint32_t *)_etext; )
+  putreg32((uint32_t)_svectors, N32_VTOR);
+#endif
+
+  /* Copy .data ahead of the long copies of the code ranges below: on a
+   * board that boots from the external flash window one read came back
+   * with a slipped bit after that copy, while the short reads made here
+   * never did.
+   */
+
+  src  = (const uint32_t *)_eronly;
+  dest = (uint32_t *)_sdata;
+  while (dest < (uint32_t *)_edata)
     {
       *dest++ = *src++;
     }
 
-  for (dest = (uint32_t *)_sinit; dest < (uint32_t *)_einit; )
-    {
-      *dest++ = *src++;
-    }
+#ifdef CONFIG_ARCH_ITCM
+  /* The code ranges are copied only when they have a load image of their
+   * own; a board that runs them where they are in the flash window has
+   * none.  Their load images follow one another in the flash, so the
+   * source pointer runs on from one range to the next.
+   */
 
-  for (dest = (uint32_t *)__extab_start; dest < __extab_end; )
+  if (_sitext != (const uint32_t *)_stext)
     {
-      *dest++ = *src++;
-    }
+      src  = _sitext;
+      dest = (uint32_t *)_stext;
+      while (dest < (uint32_t *)_etext)
+        {
+          *dest++ = *src++;
+        }
 
-  for (dest = (uint32_t *)__exidx_start; dest < __exidx_end; )
-    {
-      *dest++ = *src++;
+      dest = (uint32_t *)_sinit;
+      while (dest < (uint32_t *)_einit)
+        {
+          *dest++ = *src++;
+        }
+
+      dest = (uint32_t *)__extab_start;
+      while (dest < __extab_end)
+        {
+          *dest++ = *src++;
+        }
+
+      dest = (uint32_t *)__exidx_start;
+      while (dest < __exidx_end)
+        {
+          *dest++ = *src++;
+        }
     }
 #endif
 }
@@ -200,7 +252,8 @@ static inline no_builtin("memcpy") no_builtin("memset")
 
 static inline void n32_tcm_init(uint32_t tcm_size)
 {
-  __asm__ volatile ("ldr r3, =0x1ff00f01\n\t"
+  __asm__ volatile ("mov r0, %0\n\t"
+                    "ldr r3, =0x1ff00f01\n\t"
                     "push {r0, lr}\n\t"
                     "blx r3\n\t"
                     "mov r3, r0\n\t"
@@ -224,8 +277,9 @@ static inline void n32_tcm_init(uint32_t tcm_size)
                     "tcm_ok:\n\t"
                     "ldr r3, =g_idle_topstack\n\t"
                     "ldr r3, [r3]\n\t"
-                    "mov sp, r3\n\t": : "r"(tcm_size) : "r3", "r1", "r2",
-                    "memory");
+                    "mov sp, r3\n\t"
+                    : : "r"(tcm_size) : "r0", "r1", "r2", "r3", "ip",
+                    "lr", "cc", "memory");
 }
 
 /****************************************************************************
@@ -239,7 +293,9 @@ static inline void n32_tcm_init(uint32_t tcm_size)
 
 static noinline_function void n32_startup_m7(void)
 {
+#ifdef CONFIG_ARCH_RAMFUNCS
   const uint32_t *src;
+#endif
   uint32_t *dest;
 
 #ifdef CONFIG_ARM_STACKCHECK
@@ -259,23 +315,13 @@ static noinline_function void n32_startup_m7(void)
    * done.
    */
 
-  for (dest = (uint32_t *)_sbss_rel; dest < (uint32_t *)_ebss_rel; )
+  dest = (uint32_t *)_sbss_rel;
+  while (dest < (uint32_t *)_ebss_rel)
     {
       *dest++ = 0;
     }
 
-  /* Move the initialized data section from his temporary holding spot in
-   * FLASH into the correct place in SRAM.  The correct place in SRAM is
-   * give by _sdata and _edata.  The temporary location is in FLASH at the
-   * end of all of the other read-only data (.text, .rodata) at _eronly.
-   */
-
-  for (src = (const uint32_t *)_eronly,
-       dest = (uint32_t *)_sdata; dest < (uint32_t *)_edata;
-      )
-    {
-      *dest++ = *src++;
-    }
+  /* .data was copied in n32_tcmenable(), ahead of the code ranges */
 
   /* Copy any necessary code sections from FLASH to RAM.  The correct
    * destination in SRAM is given by _sramfuncs and _eramfuncs.  The
@@ -382,7 +428,8 @@ void __start(void)
 #ifdef CONFIG_ARCH_CHIP_N32H7_CORTEXM7
   /* Initialize TCM */
 
-  n32_tcm_init(TCM_SIZE_VALUE);
+  n32_tcm_init(N32H7_TCM_CFG(N32_ITCRAM_SIZE / 1024,
+                             N32_DTCRAM_SIZE / 1024, 0));
 
   /* Enable/disable tightly coupled memories */
 

@@ -23,8 +23,8 @@
 /* Specify the memory areas */
 MEMORY
 {
-ITCMRAM  (xrw) : ORIGIN = 0x00000000, LENGTH = 896K
-DTCMRAM  (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
+ITCMRAM  (xrw) : ORIGIN = 0x00000000, LENGTH = __n32_itcm_size
+DTCMRAM  (xrw) : ORIGIN = 0x20000000, LENGTH = __n32_dtcm_size
 AXI_RAM  (xrw) : ORIGIN = 0x24000000, LENGTH = 128K
 AHB_RAM  (xrw) : ORIGIN = 0x30000000, LENGTH = 352K
 FLASH    (rx ) : ORIGIN = 0x15000000, LENGTH = 896K /* 896K for code, 1024K for mtd */
@@ -117,6 +117,9 @@ SECTIONS
         . = ALIGN(4);
         _ebss_rel = ABSOLUTE(.);
     } > DTCMRAM
+
+    ASSERT(_ebss_rel + __n32_idle_size <= ORIGIN(DTCMRAM) + LENGTH(DTCMRAM),
+           "DTCM overflow: idle stack does not fit")
 
     /* Emit the the D3 power domain section for locating BDMA data
      *

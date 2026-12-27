@@ -49,10 +49,9 @@ extern const uint8_t _axiram_heap_start[];
 extern const uint8_t _ahbram_heap_start[];
 
 /* Adjust memory region definitions */
-#define N32_DTCM_SIZE       (128U * 1024U)  /* DTCM 128KB */
-#define N32_AHBSRAM_SIZE    (352U * 1024U)  /* AHBSRAM 352KB */
-#define N32_AXISRAM_SIZE    (128U * 1024U)  /* AXI SRAM 128KB */
-#define N32_BSRAM_SIZE      (  4U * 1024U)  /* BSRAM 4KB */
+#define N32_AHBSRAM_SIZE    ( 352U * 1024U)  /* AHBSRAM 352KB */
+#define N32_AXISRAM_SIZE    ( 128U * 1024U)  /* AXI SRAM 128KB (MPU only covers this) */
+#define N32_BSRAM_SIZE      (   4U * 1024U)  /* BSRAM 4KB */
 
 /* Adjust main heap start address to DTCM */
 #define MAIN_HEAP_START     DTCM_HEAP_START
@@ -63,7 +62,7 @@ extern const uint8_t _ahbram_heap_start[];
 
 /* Adjust main heap end address to DTCM */
 #define MAIN_HEAP_END       DTCM_HEAP_END
-#define DTCM_HEAP_END       (N32_DTCM_SIZE + N32_DTCRAM_BASE)
+#define DTCM_HEAP_END       (N32_DTCRAM_SIZE + N32_DTCRAM_BASE)
 #define AHB_HEAP_END        (N32_AHBSRAM_SIZE + N32_AHBSRAM_BASE)
 #define AXI_HEAP_END        (N32_AXISRAM_SIZE + N32_AXISRAM_BASE)
 #define BSRAM_HEAP_END      (N32_BSRAM_SIZE + N32_BSRAM_BASE)
@@ -89,22 +88,22 @@ void up_allocate_heap(void **heap_start, size_t *heap_size)
 {
 #if defined(CONFIG_BUILD_PROTECTED) && defined(CONFIG_MM_KERNEL_HEAP)
 
-  /* Adjust protected mode heap to SRAM1 */
+  /* Place the protected heap at the top of DTCM */
 
   uintptr_t ubase = (uintptr_t)USERSPACE->us_bssend
     + CONFIG_MM_KERNEL_HEAPSIZE;
-  size_t usize = MAIN_HEAP_START + N32_SRAM1_SIZE - ubase;
+  size_t usize = DTCM_HEAP_END - ubase;
   int log2;
 
-  DEBUGASSERT(ubase < (DTCM_HEAP_START + N32_DTCM_SIZE));
+  DEBUGASSERT(ubase < DTCM_HEAP_END);
 
   /* MPU alignment processing */
 
   log2 = (int)mpu_log2regionfloor(usize);
-  DEBUGASSERT(((DTCM_HEAP_START + N32_DTCM_SIZE) & ((1 << log2) - 1)) == 0);
+  DEBUGASSERT((DTCM_HEAP_END & ((1 << log2) - 1)) == 0);
 
   usize = (1 << log2);
-  ubase = (DTCM_HEAP_START + N32_DTCM_SIZE) - usize;
+  ubase = DTCM_HEAP_END - usize;
 
   *heap_start = (void *)ubase;
   *heap_size = usize;

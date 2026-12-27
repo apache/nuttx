@@ -93,6 +93,56 @@ config ARCH_CHIP_N32H7_CORTEXM4
 
 endchoice # N32 H7 Core selection
 
+choice
+	prompt "N32H7 TCM partition"
+	default N32H7_ITCM_896K
+	---help---
+		Split the 1 MiB TCM pool between instructions and data in
+		128 KiB banks. Both memories are required by the startup code.
+		The separate AXI SRAM is unchanged. The image must fit the
+		selected ITCM region. Changing the split triggers a system
+		reset on the next boot.
+
+config N32H7_ITCM_128K
+	bool "128 KiB ITCM, 896 KiB DTCM"
+
+config N32H7_ITCM_256K
+	bool "256 KiB ITCM, 768 KiB DTCM"
+
+config N32H7_ITCM_384K
+	bool "384 KiB ITCM, 640 KiB DTCM"
+
+config N32H7_ITCM_512K
+	bool "512 KiB ITCM, 512 KiB DTCM"
+
+config N32H7_ITCM_640K
+	bool "640 KiB ITCM, 384 KiB DTCM"
+
+config N32H7_ITCM_768K
+	bool "768 KiB ITCM, 256 KiB DTCM"
+
+config N32H7_ITCM_896K
+	bool "896 KiB ITCM, 128 KiB DTCM"
+
+endchoice
+
+config N32H7_DTCM_SIZE
+	int
+	default 917504 if N32H7_ITCM_128K
+	default 786432 if N32H7_ITCM_256K
+	default 655360 if N32H7_ITCM_384K
+	default 524288 if N32H7_ITCM_512K
+	default 393216 if N32H7_ITCM_640K
+	default 262144 if N32H7_ITCM_768K
+	default 131072 if N32H7_ITCM_896K
+
+# Primary RAM is DTCM. Keep the generic RAM limit in sync with the split.
+
+config RAM_SIZE
+	int
+	default N32H7_DTCM_SIZE
+	range N32H7_DTCM_SIZE N32H7_DTCM_SIZE
+
 config N32H7_FLASH_CONFIG_I
 	bool
 	default n

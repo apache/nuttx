@@ -101,7 +101,6 @@
  * Actual PLL_VCOx: 800000000 Hz
  */
 
-#define TCM_SIZE_VALUE N32H7_TCM_CFG(896, 128, 0)
 #define CLK_TCK 1000
 
 #define N32_BOARD_USEHSE
