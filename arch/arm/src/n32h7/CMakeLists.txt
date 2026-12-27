@@ -87,6 +87,10 @@ if(CONFIG_N32H7_BBSRAM)
   list(APPEND SRCS n32_bbsram.c)
 endif()
 
+if(CONFIG_N32H7_BKPREG)
+  list(APPEND SRCS n32_bkpreg.c)
+endif()
+
 if(CONFIG_N32H7_DMA)
   list(APPEND SRCS n32_dma.c)
 endif()

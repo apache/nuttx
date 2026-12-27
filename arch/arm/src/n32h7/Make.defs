@@ -78,6 +78,10 @@ ifeq ($(CONFIG_N32H7_BBSRAM),y)
 CHIP_CSRCS += n32_bbsram.c
 endif
 
+ifeq ($(CONFIG_N32H7_BKPREG),y)
+CHIP_CSRCS += n32_bkpreg.c
+endif
+
 ifeq ($(CONFIG_N32H7_DMA),y)
 CHIP_CSRCS += n32_dma.c
 endif

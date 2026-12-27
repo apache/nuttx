@@ -182,6 +182,38 @@ config N32H7_BSRAMEXCLUDE
 	bool
 	default y
 
+config N32H7_BKPREG
+	bool "RTC backup registers"
+	select N32H7_PWR
+	default n
+	---help---
+		The 32 backup registers of the RTC. They are kept over every reset
+		while the chip is powered and need neither the calendar nor a clock
+		source of the RTC.
+
+config N32H7_BBSRAM
+	bool "Backup SRAM"
+	default n
+	---help---
+		The 4 KiB backup SRAM as a set of files that survive a reset.
+
+if N32H7_BBSRAM
+
+config N32H7_BBSRAM_FILES
+	int "Number of files in the backup SRAM"
+	default 5
+	range 1 8
+
+config N32H7_SAVE_CRASHDUMP
+	bool "Keep a crash dump in the backup SRAM"
+	default n
+	---help---
+		Provide n32_bbsram_savepanic(), which a board calls from its
+		crash handler to keep a dump in one of the files.  Only the first
+		dump is kept until the file is read.
+
+endif # N32H7_BBSRAM
+
 config N32H7_IO_CONFIG_V
 	bool
 	default n
