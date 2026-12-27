@@ -1396,7 +1396,7 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
                   ret = -ENOMEM;
                 }
 
-              goto errout_with_lock;
+              goto errout_nobufs;
             }
 
           /* Initialize the write buffer */
@@ -1473,7 +1473,7 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
             {
               nerr("ERROR: Failed to add data to the I/O chain\n");
               ret = -EAGAIN;
-              goto errout_with_lock;
+              goto errout_nobufs;
             }
 
           /* Wait for at least one IOB getting available.
@@ -1554,6 +1554,12 @@ ssize_t psock_tcp_send(FAR struct socket *psock, FAR const void *buf,
 
   return result;
 
+errout_nobufs:
+
+  /* An epoll set (EPOLLET) reports when it can send again */
+
+  tcp_wait_buffers(conn);
+
 errout_with_lock:
   conn_dev_unlock(&conn->sconn, conn->dev);
 
@@ -1582,7 +1588,10 @@ errout:
  *   OK
  *     At least one byte of data could be successfully written.
  *   -EWOULDBLOCK
- *     There is no room in the output buffer.
+ *     There is no room in the output buffer.  An ACK of the peer makes room.
+ *   -ENOBUFS
+ *     There is no free buffer.  All connections share them, so no event of
+ *     this connection tells when there is one, see tcp_wait_buffers().
  *   -EBADF
  *     An invalid descriptor was specified.
  *   -ENOTCONN
@@ -1618,13 +1627,45 @@ int psock_tcp_cansend(FAR struct tcp_conn_s *conn)
    * but we don't know how many more.
    */
 
-  if (tcp_wrbuffer_test() < 0 || iob_navail(true) <= 0 ||
-      tcp_wrbuffer_inqueue_size(conn) >= conn->snd_bufs)
+  if (tcp_wrbuffer_inqueue_size(conn) >= conn->snd_bufs)
     {
       return -EWOULDBLOCK;
     }
 
+  if (tcp_wrbuffer_test() < 0 || iob_navail(true) <= 0)
+    {
+      return -ENOBUFS;
+    }
+
   return OK;
+}
+
+/****************************************************************************
+ * Name: tcp_wait_buffers
+ *
+ * Description:
+ *   A sender or poll() found no free buffer.  Look for one with the timer
+ *   of the connection until the event handlers can report POLLOUT.  This is
+ *   not necessary while data is not acknowledged: its ACK is an event.
+ *
+ * Input Parameters:
+ *   conn - The TCP connection of interest
+ *
+ * Returned Value:
+ *   None
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+void tcp_wait_buffers(FAR struct tcp_conn_s *conn)
+{
+  if (conn->tx_unacked == 0 && (conn->flags & TCP_NOBUFS) == 0)
+    {
+      conn->flags |= TCP_NOBUFS;
+      tcp_update_timer(conn);
+    }
 }
 
 /****************************************************************************
