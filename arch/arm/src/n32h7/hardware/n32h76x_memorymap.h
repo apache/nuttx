@@ -45,8 +45,8 @@
 #define N32_CORTEX_BASE    0xe0000000     /* 0xe0000000-0xffffffff: 512Mb Cortex-M7 block */
 
 #define N32_PERIPH_SIZE    0x20000000
-#define N32_ITCRAM_SIZE    0x00020000
-#define N32_DTCRAM_SIZE    0x000E0000
+#define N32_ITCRAM_SIZE    N32H7_ITCM_SRAM_SIZE
+#define N32_DTCRAM_SIZE    N32H7_DTCM_SRAM_SIZE
 
 #define N32_REGION_MASK    0xff000000
 #define N32_IS_RAM(a)     ((((uint32_t)(a)) & N32_REGION_MASK) == N32_RAM_BASE)
@@ -54,7 +54,7 @@
 
 /* Code Base Addresses ******************************************************/
 
-#define N32_ITCRAM_BASE    0x00000000     /* 0x00000000-0x0001ffff: ITCM */
+#define N32_ITCRAM_BASE    0x00000000
 #define N32_FLASH_BANK1    0x15000000     /* 0x15000000-0x151fffff: FLASH memory 1 */
 #define N32_FLASH_BANK2    0x17000000     /* 0x17000000-0x18ffffff: FLASH memory 2 */
 #define N32_FLASH_BASE     N32_FLASH_BANK1
@@ -68,7 +68,7 @@
 
 /* SRAM Base Addresses ******************************************************/
 
-#define N32_DTCRAM_BASE    0x20000000     /* 0x20000000-0x200cffff: DTCM-RAM on TCM interface */
+#define N32_DTCRAM_BASE    0x20000000
 #define N32_AXISRAM_BASE   0x24000000     /* 0x24000000-0x2401ffff: System AXI SRAM */
 
 #ifdef CONFIG_ARCH_CHIP_N32H7_CORTEXM7

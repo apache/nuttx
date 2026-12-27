@@ -51,24 +51,17 @@
 #if defined(CONFIG_ARCH_CHIP_N32H762II) || defined(CONFIG_ARCH_CHIP_N32H765ZI)
 
 /* Memory */
-#    define N32H7_AXI_RAM_SIZE          (128*1024)  /* Placeholder, actual value to be determined */
-#    define N32H7_AHB_RAM_SIZE          (352*1024)  /* Placeholder, actual value to be determined */
-#  if defined(CONFIG_ARCH_HAVE_DTCM)
-#      define N32H7_DTCM_SRAM_SIZE     (1024*1024)  /* Assume same as N32H7, adjust as needed */
-#  else
-#      define N32H7_DTCM_SRAM_SIZE      (0)         /* No DTCM SRAM on TCM interface */
-#  endif
-#  if defined(CONFIG_ARCH_HAVE_ITCM)
-#      define N32H7_ITCM_SRAM_SIZE      (0)         /* Assume same as N32H7, adjust as needed */
-#  else
-#      define N32H7_ITCM_SRAM_SIZE      (0)         /* No ITCM SRAM on TCM interface */
-#  endif
+#  define N32H7_AXI_RAM_SIZE            (128*1024) /* Placeholder, actual value to be determined */
+#  define N32H7_AHB_RAM_SIZE            (352*1024) /* Placeholder, actual value to be determined */
+#  define N32H7_TCM_SRAM_SIZE           (1024*1024)
+#  define N32H7_DTCM_SRAM_SIZE          CONFIG_N32H7_DTCM_SIZE
+#  define N32H7_ITCM_SRAM_SIZE          (N32H7_TCM_SRAM_SIZE - N32H7_DTCM_SRAM_SIZE)
 
 /* Peripherals */
 #  if defined(CONFIG_N32H7_IO_CONFIG_V)
 #      define N32H7_NGPIO               (5)        /* Placeholder, actual value to be determined */
 #  elif defined(CONFIG_N32H7_IO_CONFIG_Z)
-#      define N32H7_NGPIO               (7)       /* Placeholder, actual value to be determined */
+#      define N32H7_NGPIO               (7)        /* Placeholder, actual value to be determined */
 #  elif defined(CONFIG_N32H7_IO_CONFIG_I)
 #      define N32H7_NGPIO               (9)        /* Placeholder, actual value to be determined */
 #  elif defined(CONFIG_N32H7_IO_CONFIG_X)

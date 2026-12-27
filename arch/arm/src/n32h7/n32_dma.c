@@ -1514,12 +1514,11 @@ static bool n32_sdma_capable(n32_dmacfg_t *cfg)
           break;
         }
 
-      case N32_SRAM_BASE:
+      case N32_RAM_BASE:
         {
           /* DTCM not supported for standard DMA (DMA1/DMA2) */
 
-          if (cfg->maddr >= N32_DTCRAM_BASE
-              && (cfg->maddr - N32_DTCRAM_BASE) < 0x1ffff)
+          if (cfg->maddr - N32_DTCRAM_BASE < N32_DTCRAM_SIZE)
             {
               dmainfo("transfer targets DTCRAM\n");
               return false;
@@ -1531,8 +1530,7 @@ static bool n32_sdma_capable(n32_dmacfg_t *cfg)
         {
           /* ITCM not supported for standard DMA (DMA1/DMA2) */
 
-          if (cfg->maddr >= N32_ITCM_BASE
-              && (cfg->maddr - N32_ITCM_BASE) < 0xffff)
+          if (cfg->maddr - N32_ITCRAM_BASE < N32_ITCRAM_SIZE)
             {
               dmainfo("transfer targets ITCM RAM\n");
               return false;
