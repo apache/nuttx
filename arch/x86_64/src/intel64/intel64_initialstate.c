@@ -149,13 +149,6 @@ void up_initial_state(struct tcb_s *tcb)
 
   topstack -= 8;
 
-  /* Save the initial stack pointer... the value of the stackpointer before
-   * the "interrupt occurs."
-   */
-
-  xcp->regs[REG_RSP] = topstack;
-  xcp->regs[REG_RBP] = 0;
-
 #ifdef CONFIG_ARCH_KERNEL_STACK
   /* Use the process kernel stack to store context for user processes
    * in syscalls.
@@ -165,9 +158,20 @@ void up_initial_state(struct tcb_s *tcb)
     {
       xcp->kstack  = kstack;
       xcp->ustkptr = (uintptr_t *)topstack;
-      topstack     = (uintptr_t)xcp->regs;
-      xcp->ktopstk = (uintptr_t *)topstack;
+      xcp->ktopstk = (uintptr_t *)xcp->regs;
       xcp->kstkptr = xcp->ktopstk;
+
+      /* The thread starts in kernel code, which must run on the kernel
+       * stack: it can select another address environment, and the user stack
+       * is not mapped there.  SYS_task_start and SYS_pthread_start switch
+       * to the user stack.
+       */
+
+      topstack     = (uintptr_t)xcp->ktopstk - 8;
+
+      /* A signal can be delivered before the first system call */
+
+      xcp->saved_ursp = (uint64_t)xcp->ustkptr;
 
       /* Initialize kernel stack top reference */
 
@@ -177,6 +181,13 @@ void up_initial_state(struct tcb_s *tcb)
         }
     }
 #endif
+
+  /* Save the initial stack pointer... the value of the stackpointer before
+   * the "interrupt occurs."
+   */
+
+  xcp->regs[REG_RSP] = topstack;
+  xcp->regs[REG_RBP] = 0;
 
   /* Save the task entry point */
 
