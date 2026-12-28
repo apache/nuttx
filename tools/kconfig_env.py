@@ -169,9 +169,19 @@ class KconfigEnv:
 
     @staticmethod
     def _resolve_apps_dir(build_dir, nuttx_dir):
-        # CONFIG_APPS_DIR wins if the configuration sets it, exactly like
-        # CMakeLists.txt does via nuttx_export_kconfig_by_value(). Prefer the
-        # expanded .config, fall back to the copied defconfig.
+        # An explicit -DNUTTX_APPS_DIR is the path used by the configure itself.
+        # Prefer it over the default CONFIG_APPS_DIR written into .config.
+        cache_apps = _cache_value(build_dir / "CMakeCache.txt", "NUTTX_APPS_DIR")
+        if cache_apps:
+            path = Path(cache_apps)
+            if not path.is_absolute():
+                path = nuttx_dir / path
+            if path.is_dir():
+                return path.resolve()
+
+        # Otherwise use CONFIG_APPS_DIR, exactly like CMakeLists.txt does via
+        # nuttx_export_kconfig_by_value(). Prefer the expanded .config, fall back
+        # to the copied defconfig.
         for name in (".config", "defconfig"):
             path = build_dir / name
             if not path.is_file():
