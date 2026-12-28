@@ -2232,6 +2232,7 @@ static int gdb_panic_callback(FAR struct notifier_block *nb,
   FAR struct gdb_state_s *state =
     container_of(nb, struct gdb_state_s, nb);
   clock_t base;
+  char c;
   ssize_t ret;
 
   UNUSED(data);
@@ -2250,8 +2251,9 @@ static int gdb_panic_callback(FAR struct notifier_block *nb,
       base = clock_systime_ticks();
       while (clock_systime_ticks() - base < SEC2TICK(state->panic_timeout))
         {
-          ret = state->recv(state->priv,
-                            state->rx_buf, state->rx_size);
+          ret = state->rx_size > 0
+                ? state->recv(state->priv, state->rx_buf, state->rx_size)
+                : state->recv(state->priv, &c, 1);
           if (ret > 0)
             {
               break;
@@ -2269,8 +2271,9 @@ static int gdb_panic_callback(FAR struct notifier_block *nb,
     {
       for (; ; )
         {
-          ret = state->recv(state->priv,
-                            state->rx_buf, state->rx_size);
+          ret = state->rx_size > 0
+                ? state->recv(state->priv, state->rx_buf, state->rx_size)
+                : state->recv(state->priv, &c, 1);
           if (ret > 0)
             {
               break;
@@ -2280,8 +2283,11 @@ static int gdb_panic_callback(FAR struct notifier_block *nb,
 
   /* Process first received packet. */
 
-  state->rx_len = ret;
-  state->rx_pos = 0;
+  if (state->rx_size > 0)
+    {
+      state->rx_len = ret;
+      state->rx_pos = 0;
+    }
 
   gdb_process(state, GDB_STOPREASON_NONE, NULL);
   return 0;
