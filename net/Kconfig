@@ -178,6 +178,8 @@ config NET_RECV_BUFSIZE
 		This is the default value for receive buffer size.  With 0, a TCP
 		connection uses 1/8 of the IOBs above IOB_THROTTLE, and at least
 		one segment of the largest MSS; other sockets have no limit.
+		With any value, a UDP socket never keeps more IOBs than the ones
+		that are still free above IOB_THROTTLE, except for one datagram.
 
 config NET_MAX_RECV_BUFSIZE
 	int "Net Max Receive buffer size"

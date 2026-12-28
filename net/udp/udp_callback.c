@@ -27,11 +27,13 @@
 #include <nuttx/config.h>
 #if defined(CONFIG_NET) && defined(CONFIG_NET_UDP)
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <nuttx/debug.h>
 #include <sys/time.h>
 
+#include <nuttx/mm/iob.h>
 #include <nuttx/net/netconfig.h>
 #include <nuttx/net/netdev.h>
 #include <nuttx/net/netstats.h>
@@ -44,6 +46,43 @@
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: udp_readahead_full
+ *
+ * Description:
+ *   Check if the read-ahead of the connection has no room for one more
+ *   datagram.  The first datagram always has room.
+ *
+ *   A socket that nobody reads must not take the IOBs of all others.  So
+ *   the IOBs in its read-ahead can only be as many as the ones that stay
+ *   free: one socket gets at most a half of them, two sockets a third each,
+ *   and there is always room for others, such as a TCP connection.
+ *
+ * Assumptions:
+ *   The connection is locked.
+ *
+ ****************************************************************************/
+
+static bool udp_readahead_full(FAR struct udp_conn_s *conn,
+                               FAR struct iob_s *iob)
+{
+  if (conn->readahead == NULL)
+    {
+      return false;
+    }
+
+#if CONFIG_NET_RECV_BUFSIZE > 0
+  if (conn->readahead->io_pktlen > conn->rcvbufs)
+    {
+      return true;
+    }
+#endif
+
+  /* Count IOBs and not bytes: a short datagram can take a whole IOB */
+
+  return iob_count(conn->readahead) + iob_count(iob) > iob_navail(true);
+}
 
 /****************************************************************************
  * Name: udp_datahandler
@@ -68,8 +107,7 @@ static uint16_t udp_datahandler(FAR struct net_driver_s *dev,
   int pos;
 
   conn_lock(&conn->sconn);
-#if CONFIG_NET_RECV_BUFSIZE > 0
-  if (conn->readahead && conn->readahead->io_pktlen > conn->rcvbufs)
+  if (udp_readahead_full(conn, dev->d_iob))
     {
       /* The read-ahead buffer is full, drop the datagram. */
 
@@ -83,7 +121,6 @@ static uint16_t udp_datahandler(FAR struct net_driver_s *dev,
       netdev_iob_release(dev);
       return 0;
     }
-#endif
 
   iob = dev->d_iob;
 
