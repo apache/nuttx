@@ -76,6 +76,12 @@ static int psock_fifo_read(FAR struct socket *psock, FAR void *buf,
 
       ret = file_ioctl(&conn->lc_infile, PIPEIOC_PEEK,
                        (unsigned long)((uintptr_t)&peek));
+      if (ret >= 0)
+        {
+          /* There can be less than what the caller wants */
+
+          *readlen = ret;
+        }
     }
   else
     {
