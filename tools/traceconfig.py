@@ -48,8 +48,7 @@
 # Attribution comes from Symbol.origin in kconfiglib, i.e. from the same code
 # that computes the value. This tool never re-derives which mechanism won; it
 # only enumerates the candidates in order to explain the outcome. Symbol.origin
-# comes from the patch series in
-# prebuilts/tools/python/dist-packages/kconfiglib/patches/.
+# is available in upstream kconfiglib starting with commit f58717e3ccec.
 #
 ############################################################################
 
