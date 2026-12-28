@@ -32,16 +32,10 @@
 #include <sys/param.h>
 
 #include <nuttx/debug.h>
-#include <nuttx/kmalloc.h>
 #include <nuttx/mutex.h>
 
 #include "netfilter/iptables.h"
-
-/****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-#define SWAP_PTR(a,b) do { FAR void *t = (a); (a) = (b); (b) = t; } while (0)
+#include "xt_repl_pool.h"
 
 /****************************************************************************
  * Private Types
@@ -296,9 +290,11 @@ static int check_replace(FAR const struct ip6t_replace *repl)
 static int replace_entries(FAR const struct ip6t_replace *repl,
                            socklen_t len)
 {
-  int ret;
-  FAR struct ip6t_replace *new_repl;
   FAR struct ip6t_table_s *table = ip6t_table(repl->name);
+  FAR struct ip6t_replace *new_repl = NULL;
+  FAR struct ip6t_replace *old_repl;
+  size_t capacity;
+  int ret;
 
   if (table == NULL || table->repl == NULL)
     {
@@ -323,29 +319,47 @@ static int replace_entries(FAR const struct ip6t_replace *repl,
       return ret;
     }
 
-  new_repl = kmm_malloc(sizeof(*new_repl) + repl->size);
-  if (new_repl == NULL)
+  capacity = xt_repl_pool_capacity(table->repl);
+  if (len > capacity)
     {
-      nerr("ERROR: Failed to allocate ip6t replace for table '%s'\n",
-           repl->name);
-      return -ENOMEM;
+      new_repl = xt_repl_pool_alloc(len);
+      if (new_repl == NULL)
+        {
+          nerr("ERROR: Failed to expand ip6t table '%s' to %u bytes\n",
+               repl->name, len);
+          return -ENOMEM;
+        }
+
+      memcpy(new_repl, repl, len);
     }
 
   /* Try to apply the config in replace data. */
 
   ret = table->apply_func(repl);
-
-  /* If successfully applied, save data into kernel space. */
-
-  if (ret == OK)
+  if (ret != OK)
     {
-      ninfo("ip6t table '%s' replaced successfully\n", repl->name);
-      memcpy(new_repl, repl, sizeof(*repl) + repl->size);
-      SWAP_PTR(table->repl, new_repl);
+      xt_repl_pool_free(new_repl);
+      return ret;
     }
 
-  kmm_free(new_repl);
-  return ret;
+  ninfo("ip6t table '%s' replaced successfully\n", repl->name);
+  if (new_repl != NULL)
+    {
+      old_repl = table->repl;
+      table->repl = new_repl;
+      xt_repl_pool_free(old_repl);
+    }
+  else
+    {
+      memcpy(table->repl, repl, len);
+
+      if (len < capacity)
+        {
+          memset((FAR uint8_t *)table->repl + len, 0, capacity - len);
+        }
+    }
+
+  return OK;
 }
 
 /****************************************************************************
@@ -379,7 +393,8 @@ FAR struct ip6t_replace *ip6t_alloc_table(FAR const char *table,
   unsigned int hook;
   unsigned int num_hooks;
 
-  if (valid_hooks == 0 || valid_hooks > (1 << NF_INET_NUMHOOKS))
+  if (table == NULL || valid_hooks == 0 ||
+      valid_hooks > (1 << NF_INET_NUMHOOKS))
     {
       return NULL;
     }
@@ -394,10 +409,11 @@ FAR struct ip6t_replace *ip6t_alloc_table(FAR const char *table,
 
   entry_size += sizeof(struct ip6t_error_entry_s);
 
-  repl = kmm_zalloc(sizeof(*repl) + entry_size);
+  repl = xt_repl_pool_alloc(sizeof(*repl) + entry_size);
   if (repl == NULL)
     {
-      nerr("ERROR: Failed to allocate ip6t table '%s'\n", table);
+      nerr("ERROR: Failed to allocate ip6t table '%s' from repl pool\n",
+           table);
       return NULL;
     }
 
