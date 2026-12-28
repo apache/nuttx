@@ -80,6 +80,14 @@ config ARCH_BOARD_XIAO_RA4M1
 		This options selects the Seeed Studio XIAO RA4M1 board featuring the Renesas
 		R7FA4M1 MCU running at 48 MHz.
 
+config ARCH_BOARD_RTT_HMI
+	bool "RTT HMI Board"
+	depends on ARCH_CHIP_RA6M3
+	---help---
+		This option selects the RTT HMI Board featuring the Renesas
+		R7FA6M3AH MCU (Cortex-M4) running at 120 MHz ICLK.  The board has
+		no on-board LEDs.
+
 config ARCH_BOARD_EK_RA8M1
 	bool "Renesas EK-RA8M1"
 	depends on ARCH_CHIP_RA8M1
@@ -4615,6 +4623,7 @@ config ARCH_BOARD
 	default "qemu-i486"                    if ARCH_BOARD_QEMU_I486
 	default "qemu-intel64"                 if ARCH_BOARD_INTEL64_QEMU
 	default "xiao-ra4m1"                   if ARCH_BOARD_XIAO_RA4M1
+	default "rtt_hmi"                      if ARCH_BOARD_RTT_HMI
 	default "ek-ra8m1"                     if ARCH_BOARD_EK_RA8M1
 	default "raspberrypi-pico"             if ARCH_BOARD_RASPBERRYPI_PICO
 	default "raspberrypi-4b"               if ARCH_BOARD_RASPBERRYPI_4B
@@ -5270,6 +5279,9 @@ source "boards/arm/ra4/arduino-r4-minima/Kconfig"
 endif
 if ARCH_BOARD_XIAO_RA4M1
 source "boards/arm/ra4/xiao-ra4m1/Kconfig"
+endif
+if ARCH_BOARD_RTT_HMI
+source "boards/arm/ra6m3/rtt_hmi/Kconfig"
 endif
 if ARCH_BOARD_EK_RA8M1
 source "boards/arm/ra8m1/ek-ra8m1/Kconfig"
