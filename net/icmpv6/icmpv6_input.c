@@ -186,10 +186,12 @@ static int icmpv6_delivery_callback(FAR struct icmpv6_conn_s *conn,
   FAR struct net_driver_s     *dev    = info->dev;
   FAR struct icmpv6_hdr_s     *icmpv6 = IPBUF(info->iplen);
 
+  conn_lock(&conn->sconn);
   if (icmpv6_filter(conn->filter.icmp6_filt, icmpv6->type) &&
       (icmpv6->type != ICMPv6_ECHO_REPLY || conn->id != ICMPv6REPLY->id ||
        conn->dev != dev))
     {
+      conn_unlock(&conn->sconn);
       return 0;
     }
 
@@ -204,6 +206,7 @@ static int icmpv6_delivery_callback(FAR struct icmpv6_conn_s *conn,
       icmpv6_datahandler(dev, conn, info->iplen);
     }
 
+  conn_unlock(&conn->sconn);
   return 0;
 }
 

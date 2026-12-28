@@ -363,12 +363,36 @@ ssize_t icmpv6_recvmsg(FAR struct socket *psock, FAR struct msghdr *msg,
 
   msg->msg_flags = 0;
 
-  conn_dev_lock(&conn->sconn, conn->dev);
-  if (psock->s_type != SOCK_RAW)
+  if (psock->s_type == SOCK_RAW)
     {
+      dev = NULL;
+      conn_lock(&conn->sconn);
+    }
+  else
+    {
+      for (; ; )
+        {
+          conn_lock(&conn->sconn);
+          dev = conn->dev;
+          if (dev == NULL)
+            {
+              break;
+            }
+
+          /* Lock dev before sconn->s_lock to preserve lock order */
+
+          conn_unlock(&conn->sconn);
+          conn_dev_lock(&conn->sconn, dev);
+          if (conn->dev == dev)
+            {
+              break;
+            }
+
+          conn_dev_unlock(&conn->sconn, dev);
+        }
+
       /* Get the device that was used to send the ICMPv6 request. */
 
-      dev = conn->dev;
       DEBUGASSERT(dev != NULL);
       if (dev == NULL)
         {
@@ -476,7 +500,7 @@ errout:
         }
     }
 
-  conn_dev_unlock(&conn->sconn, conn->dev);
+  conn_dev_unlock(&conn->sconn, dev);
 
   return ret;
 }
