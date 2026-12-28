@@ -1643,6 +1643,48 @@ static int lwext4_mkdir(FAR struct inode *mountpt,
 }
 
 /****************************************************************************
+ * Name: lwext4_dir_empty
+ *
+ * Description:
+ *   Check that an open directory has no entries but "." and "..".
+ *
+ * Returned Value:
+ *   OK if it is empty, -ENOTEMPTY if not, -EIO if it cannot be read.
+ *
+ ****************************************************************************/
+
+static int lwext4_dir_empty(FAR ext4_dir *dir)
+{
+  FAR const ext4_direntry *dentry;
+  uint64_t off = 0;
+
+  /* ext4_dir_entry_next() returns NULL at the end and on an error.  The
+   * entries fill the whole directory, so go on until its size is reached.
+   */
+
+  while (off < dir->f.fsize)
+    {
+      dir->next_off = off;
+      dentry = ext4_dir_entry_next(dir);
+      if (dentry == NULL)
+        {
+          return -EIO;
+        }
+
+      if (dentry->inode != 0 &&
+          strcmp((FAR const char *)dentry->name, ".") != 0 &&
+          strcmp((FAR const char *)dentry->name, "..") != 0)
+        {
+          return -ENOTEMPTY;
+        }
+
+      off += dentry->entry_length;
+    }
+
+  return OK;
+}
+
+/****************************************************************************
  * Name: lwext4_rmdir
  ****************************************************************************/
 
@@ -1651,6 +1693,7 @@ static int lwext4_rmdir(FAR struct inode *mountpt,
 {
   FAR struct lwext4_mountpt_s *fs = mountpt->i_private;
   FAR char *path;
+  ext4_dir dir;
   int ret;
 
   finfo("Removing directory: %s\n", relpath);
@@ -1663,7 +1706,23 @@ static int lwext4_rmdir(FAR struct inode *mountpt,
 
   lwext4_build_path(fs, relpath, path, PATH_MAX);
 
-  ret = -ext4_dir_rm(path);
+  /* ext4_dir_rm() removes a directory with all its content, so check that
+   * it is empty.  Keep the lock so that nothing is added in between.
+   */
+
+  nxrmutex_lock(&fs->lock);
+  ret = -ext4_dir_open(&dir, path);
+  if (ret == OK)
+    {
+      ret = lwext4_dir_empty(&dir);
+      ext4_dir_close(&dir);
+      if (ret == OK)
+        {
+          ret = -ext4_dir_rm(path);
+        }
+    }
+
+  nxrmutex_unlock(&fs->lock);
   lib_put_tempbuffer(path);
   return ret;
 }
