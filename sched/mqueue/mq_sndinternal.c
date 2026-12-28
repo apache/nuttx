@@ -263,6 +263,7 @@ void nxmq_notify_send(FAR struct mqueue_inode_s *msgq)
 
       memset(&msgq->ntevent, 0, sizeof(struct sigevent));
       msgq->ntpid = INVALID_PROCESS_ID;
+      msgq->ntfile = NULL;
 
       /* Notification the client */
 
