@@ -77,7 +77,7 @@ static int msgsnd_wait(FAR struct msgq_s *msgq, size_t msgsz, int msgflg)
 
   for (; ; )
     {
-      if (msgq->cbytes + msgsz > msgq->qbytes)
+      if (msgsz > msgq->qbytes || msgq->cbytes > msgq->qbytes - msgsz)
         {
           cmn = &msgq->cmn;
         }
@@ -190,8 +190,16 @@ int msgsnd(int msqid, FAR const void *msgp, size_t msgsz, int msgflg)
   FAR const struct mymsg *buf = msgp;
   FAR struct msgbuf_s *msg;
   FAR struct msgq_s *msgq;
+  bool cancelpt = !up_interrupt_context();
   irqstate_t flags;
   int ret = OK;
+
+  /* msgsnd() is a cancellation point when called from task context */
+
+  if (cancelpt)
+    {
+      enter_cancellation_point();
+    }
 
   if (msgp == NULL)
     {
@@ -216,9 +224,10 @@ int msgsnd(int msqid, FAR const void *msgp, size_t msgsz, int msgflg)
 
   /* Is the message queue FULL, or the pool of free messages empty? */
 
-  if (msgq->cbytes + msgsz > msgq->qbytes || list_is_empty(&g_msgfreelist))
+  if (msgsz > msgq->qbytes || msgq->cbytes > msgq->qbytes - msgsz ||
+      list_is_empty(&g_msgfreelist))
     {
-      if (!up_interrupt_context()) /* In an interrupt handler? */
+      if (cancelpt) /* Not in an interrupt handler? */
         {
           /* No.. the message queue is full.  Wait for space to become
            * available in the message queue.
@@ -265,6 +274,11 @@ int msgsnd(int msqid, FAR const void *msgp, size_t msgsz, int msgflg)
 errout_with_critical:
   leave_critical_section(flags);
 errout:
+  if (cancelpt)
+    {
+      leave_cancellation_point();
+    }
+
   if (ret < 0)
     {
       set_errno(-ret);

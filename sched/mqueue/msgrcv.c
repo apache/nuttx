@@ -126,7 +126,7 @@ static int msgrcv_wait(FAR struct msgq_s *msgq, FAR struct msgbuf_s **rcvmsg,
           goto found;
         }
 
-      if ((msgflg & IPC_NOWAIT) != 0)
+      if ((msgflg & IPC_NOWAIT) != 0 || up_interrupt_context())
         {
           return -ENOMSG;
         }
@@ -233,8 +233,16 @@ ssize_t msgrcv(int msqid, FAR void *msgp, size_t msgsz, long msgtyp,
   FAR struct msgbuf_s *msg = NULL;
   FAR struct mymsg *buf = msgp;
   FAR struct msgq_s *msgq;
+  bool cancelpt = !up_interrupt_context();
   irqstate_t flags;
-  int ret;
+  ssize_t ret;
+
+  /* msgrcv() is a cancellation point when called from task context */
+
+  if (cancelpt)
+    {
+      enter_cancellation_point();
+    }
 
   if (msgp == NULL)
     {
@@ -271,6 +279,11 @@ ssize_t msgrcv(int msqid, FAR void *msgp, size_t msgsz, long msgtyp,
 errout_with_critical:
   leave_critical_section(flags);
 errout:
+  if (cancelpt)
+    {
+      leave_cancellation_point();
+    }
+
   if (ret < 0)
     {
       set_errno(-ret);
