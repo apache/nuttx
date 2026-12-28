@@ -1190,6 +1190,16 @@ int pipecommon_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           ret = circbuf_peekat(&dev->d_buffer,
                                dev->d_buffer.tail + peek->offset,
                                peek->buf, peek->size);
+
+          /* An empty pipe is only at its end without a writer, as for
+           * pipecommon_read() with O_NONBLOCK.
+           */
+
+          if (peek->size > 0 && circbuf_is_empty(&dev->d_buffer) &&
+              (dev->d_nwriters > 0 || !PIPE_IS_POLICY_0(dev->d_flags)))
+            {
+              ret = -EAGAIN;
+            }
         }
         break;
 

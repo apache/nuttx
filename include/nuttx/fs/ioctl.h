@@ -811,7 +811,8 @@
 
 /* Pipe peek interface
  * IN: pipe_peek_s
- * OUT: Length of data
+ * OUT: Length of data. If the pipe is empty: 0 if there is no writer
+ *      anymore, otherwise the error EAGAIN.
  */
 
 #define PIPEIOC_PEEK        _PIPEIOCW(0x0004, struct pipe_peek_s)
