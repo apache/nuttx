@@ -778,18 +778,28 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
    * wait for the write buffer to be released
    */
 
-  conn_lock(&conn->sconn);
+  /* Hold the device lock across the wait as well: the buffer release that
+   * posts sndsem runs inside the driver TX poll, which holds d_lock for the
+   * whole batch (devif_poll).  Locking the device makes the woken writer
+   * wait until the batch is polled out instead of preempting the poll at
+   * its s_lock release points (udp_callback() conn_unlock and
+   * sendto_next_transfer() conn_unlock->conn_lock).  dev is the egress
+   * device resolved above; conn_dev_lock() tolerates a NULL dev and then
+   * only takes s_lock.
+   */
+
+  conn_dev_lock(&conn->sconn, dev);
   while (udp_wrbuffer_inqueue_size(conn) + len > conn->sndbufs)
     {
       if (nonblock)
         {
-          conn_unlock(&conn->sconn);
+          conn_dev_unlock(&conn->sconn, dev);
           return -EAGAIN;
         }
 
       ret = conn_dev_sem_timedwait(&conn->sndsem, false,
                                    udp_send_gettimeout(start, timeout),
-                                   &conn->sconn, NULL);
+                                   &conn->sconn, dev);
       if (ret < 0)
         {
           if (ret == -ETIMEDOUT)
@@ -797,12 +807,12 @@ ssize_t psock_udp_sendto(FAR struct socket *psock, FAR const void *buf,
               ret = -EAGAIN;
             }
 
-          conn_unlock(&conn->sconn);
+          conn_dev_unlock(&conn->sconn, dev);
           return ret;
         }
     }
 
-  conn_unlock(&conn->sconn);
+  conn_dev_unlock(&conn->sconn, dev);
 #endif /* CONFIG_NET_SEND_BUFSIZE */
 
   /* Allocate a write buffer.  Careful, the network will be momentarily
