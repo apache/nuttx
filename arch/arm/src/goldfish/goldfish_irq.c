@@ -48,7 +48,12 @@
  * These definitions provide the aligned stack allocations.
  */
 
+#ifdef ARCH_INTERRUPTSTACK_SECTION
+static uint64_t g_fiqstack_alloc[INTSTACK_ALLOC >> 3]
+  locate_data(ARCH_INTERRUPTSTACK_SECTION);
+#else
 static uint64_t g_fiqstack_alloc[INTSTACK_ALLOC >> 3];
+#endif
 
 /* Array that points to the top of each FIQ interrupt stack */
 
