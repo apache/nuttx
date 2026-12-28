@@ -106,8 +106,7 @@ static int timer_wdog_start(FAR struct timer_lowerhalf_s *lower)
   if (priv->callback != NULL)
     {
       ret = hrtimer_start(&priv->timer, timer_wdog_handler,
-                          TICK2NSEC((uint64_t)priv->period),
-                           HRTIMER_MODE_REL);
+                          TICK2NSEC(priv->period), HRTIMER_MODE_REL);
     }
 
   spin_unlock_irqrestore(&priv->lock, flags);
@@ -294,7 +293,7 @@ static uint64_t timer_wdog_handler(FAR const hrtimer_t *hrtimer,
                   interval = priv->period;
                 }
 
-              delay = TICK2NSEC((uint64_t)interval);
+              delay = TICK2NSEC(interval);
             }
 
           spin_unlock_irqrestore(&priv->lock, flags);

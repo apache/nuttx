@@ -2197,7 +2197,7 @@ static IRAM_ATTR int32_t esp_queue_send_generic(void *queue, void *item,
 
 static void esp_update_time(struct timespec *timespec, uint32_t ticks)
 {
-  uint32_t tmp;
+  clock_t tmp;
 
   tmp = TICK2SEC(ticks);
   timespec->tv_sec += tmp;

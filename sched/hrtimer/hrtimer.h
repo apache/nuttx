@@ -283,8 +283,8 @@ static inline_function void hrtimer_reprogram(uint64_t next_expired)
           next_expired - expired : 0u;
 
 #  ifdef CONFIG_SCHED_TICKLESS_LIMIT_MAX_SLEEP
-  delay = delay < TICK2NSEC((uint64_t)g_oneshot_maxticks) ?
-          delay : TICK2NSEC((uint64_t)g_oneshot_maxticks);
+  delay = delay < TICK2NSEC(g_oneshot_maxticks) ?
+          delay : TICK2NSEC(g_oneshot_maxticks);
 #  endif
 
   /* Even if overflow occurs here, the functional correctness
