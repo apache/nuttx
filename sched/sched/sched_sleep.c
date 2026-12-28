@@ -128,43 +128,28 @@ static uint64_t nxsched_timeout(FAR const hrtimer_t *timer, uint64_t expired)
 
 void nxsched_ticksleep(unsigned int ticks)
 {
+  FAR struct tcb_s *rtcb;
+  irqstate_t flags;
+  uint64_t delay;
+
   if (ticks == 0)
     {
       sched_yield();
       return;
     }
 
-  nxsched_abstick_sleep(clock_delay2abstick(ticks));
-}
+  /* One tick is added so the wait is at least as long as requested.
+   * The delay is converted to nanoseconds here so the conversion does not
+   * run with interrupts disabled.
+   */
 
-/****************************************************************************
- * Name: nxsched_abstick_sleep
- *
- * Description:
- *   The nxsched_abstick_sleep() function will cause the calling thread to be
- *   suspended from execution to the specified ticks.
- *
- *   It can only be resumed through scheduler operations.
- *
- * Input Parameters:
- *   ticks - Absolute time in clock ticks.
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-void nxsched_abstick_sleep(clock_t ticks)
-{
-  FAR struct tcb_s *rtcb;
-  irqstate_t flags;
+  delay = TICK2NSEC((clock_t)ticks + 1);
 
   flags = enter_critical_section();
 
   rtcb = this_task();
 
-  hrtimer_start(&rtcb->waittimer, nxsched_timeout,
-                TICK2NSEC(ticks), HRTIMER_MODE_ABS);
+  tcb_timer_start(rtcb, delay, nxsched_timeout);
 
   /* Remove the tcb task from the ready-to-run list. */
 
