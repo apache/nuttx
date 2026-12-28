@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
+ * arch/arm/src/common/stm32/stm32_pwm.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *
