@@ -11,6 +11,7 @@ case, you can head to the :doc:`reference </reference/index>`.
    :maxdepth: 2
 
    cmake.rst
+   kconfig_layering.rst
    iterable_sections.rst
    jump_label.rst
    boards.rst
