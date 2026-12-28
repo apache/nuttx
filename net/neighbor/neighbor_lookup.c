@@ -254,7 +254,7 @@ int neighbor_lookup(FAR const net_ipv6addr_t ipaddr,
  * Input Parameters:
  *   dev     - The device driver structure
  *   ipaddr  - The IPv6 address
- *   iob     - The IOB to be queued
+ *   iob     - The IOB to be queued.  It is freed on an error.
  *
  * Returned Value:
  *   Zero (OK) if the Neighbor Table entry was successfully modified.
@@ -299,6 +299,7 @@ int neighbor_queue_iob(FAR struct net_driver_s *dev,
         }
     }
 
+  iob_free_chain(iob);
   return -ENOENT;
 }
 

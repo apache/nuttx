@@ -637,7 +637,7 @@ void arp_acd_setup(FAR struct net_driver_s *dev);
  * Input Parameters:
  *   dev     - The device driver structure
  *   ipaddr  - The IP address as an inaddr_t
- *   iob     - The IOB to be queued
+ *   iob     - The IOB to be queued.  It is freed on an error.
  *
  * Returned Value:
  *   Zero (OK) if the ARP table entry was successfully modified.  A negated
