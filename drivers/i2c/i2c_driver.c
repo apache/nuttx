@@ -167,7 +167,7 @@ out:
 static int i2cdrvr_close(FAR struct file *filep)
 {
   FAR struct i2c_driver_s *priv;
-  int ret = 0;
+  int ret;
 
   /* Sanity check */
 
@@ -188,7 +188,12 @@ static int i2cdrvr_close(FAR struct file *filep)
       ret = I2C_SHUTDOWN(priv->i2c);
       if (ret < 0)
         {
-          goto out;
+          /* The reference is gone once the descriptor is closed.  Reporting
+           * the failure from close() would leave it counted forever and
+           * keep the inode alive, so only trace it.
+           */
+
+          i2cerr("ERROR: I2C_SHUTDOWN failed: %d\n", ret);
         }
     }
 
@@ -209,9 +214,8 @@ static int i2cdrvr_close(FAR struct file *filep)
       return OK;
     }
 
-out:
   nxmutex_unlock(&priv->lock);
-  return ret;
+  return OK;
 }
 #endif
 
