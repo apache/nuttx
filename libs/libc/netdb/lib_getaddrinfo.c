@@ -930,8 +930,10 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
       if (((flags & AI_PASSIVE) != 0) &&
           (family == AF_RPMSG || family == AF_UNSPEC))
         {
+          /* AF_RPMSG has no TCP or UDP: one entry per address only */
+
           prev_ai = add_transports(prev_ai, AF_RPMSG, transports,
-                                   ntransports, "", NULL);
+                                   1, "", NULL);
           if (prev_ai == NULL)
             {
               goto errout_nomem;
@@ -944,8 +946,10 @@ int getaddrinfo(FAR const char *hostname, FAR const char *servname,
         {
           FAR const char *cid = ((flags & AI_PASSIVE) != 0) ? "-1" : "1";
 
+          /* AF_VSOCK has no TCP or UDP: one entry per address only */
+
           prev_ai = add_transports(prev_ai, AF_VSOCK, transports,
-                                   ntransports, cid, NULL);
+                                   1, cid, NULL);
           if (prev_ai == NULL)
             {
               goto errout_nomem;
