@@ -135,38 +135,39 @@ void nxsched_ticksleep(unsigned int ticks)
   if (ticks == 0)
     {
       sched_yield();
-      return;
     }
+  else
+    {
+      /* One tick is added so the wait is at least as long as requested.
+       * The delay is converted to nanoseconds here so the conversion does
+       * not run with interrupts disabled.
+       */
 
-  /* One tick is added so the wait is at least as long as requested.
-   * The delay is converted to nanoseconds here so the conversion does not
-   * run with interrupts disabled.
-   */
+      delay = TICK2NSEC((clock_t)ticks + 1);
 
-  delay = TICK2NSEC((clock_t)ticks + 1);
+      flags = enter_critical_section();
 
-  flags = enter_critical_section();
+      rtcb = this_task();
 
-  rtcb = this_task();
+      tcb_timer_start(rtcb, delay, nxsched_timeout);
 
-  tcb_timer_start(rtcb, delay, nxsched_timeout);
+      /* Remove the tcb task from the ready-to-run list. */
 
-  /* Remove the tcb task from the ready-to-run list. */
+      nxsched_remove_self(rtcb);
 
-  nxsched_remove_self(rtcb);
+      /* Add the task to the specified blocked task list */
 
-  /* Add the task to the specified blocked task list */
+      rtcb->task_state = TSTATE_SLEEPING;
+      dq_addlast((FAR dq_entry_t *)rtcb, list_waitingforsignal());
 
-  rtcb->task_state = TSTATE_SLEEPING;
-  dq_addlast((FAR dq_entry_t *)rtcb, list_waitingforsignal());
+      /* Now, perform the context switch if one is needed */
 
-  /* Now, perform the context switch if one is needed */
+      up_switch_context(this_task(), rtcb);
 
-  up_switch_context(this_task(), rtcb);
+      tcb_timer_cancel(rtcb);
 
-  tcb_timer_cancel(rtcb);
-
-  leave_critical_section(flags);
+      leave_critical_section(flags);
+    }
 }
 
 /****************************************************************************
