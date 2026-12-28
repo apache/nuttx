@@ -33,6 +33,7 @@
 
 #include <nuttx/percpu.h>
 #include <nuttx/clock.h>
+#include <nuttx/wdog.h>
 #include <nuttx/compiler.h>
 #include <nuttx/irq.h>
 #include <nuttx/spinlock_type.h>
@@ -61,6 +62,29 @@ extern struct clock_slew_s g_clock_slew;
 /****************************************************************************
  * Public Function Prototypes
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: clock_delay_validate
+ *
+ * Description:
+ *   Validate that a delay fits the watchdog.  A delay above
+ *   TICK2SEC(WDOG_MAX_DELAY) cannot be expressed as a tick count within
+ *   the hrtimer range, and tv_sec * TICK_PER_SEC would overflow.
+ *
+ * Input Parameters:
+ *   ts - Pointer to the timespec to validate.
+ *
+ * Returned Value:
+ *   true if the delay is valid, false otherwise.
+ *
+ ****************************************************************************/
+
+static inline_function
+bool clock_delay_validate(FAR const struct timespec *ts)
+{
+  DEBUGASSERT(ts);
+  return ts->tv_sec < TICK2SEC(WDOG_MAX_DELAY);
+}
 
 /****************************************************************************
  * Name: clock_realtime2nsec

@@ -273,7 +273,7 @@ int nxsched_nanosleep(FAR const struct timespec *rqtp,
    */
 
   if (rqtp == NULL || !clock_timespec_validate(rqtp) ||
-      rqtp->tv_sec >= TICK2SEC(WDOG_MAX_DELAY))
+      !clock_delay_validate(rqtp))
     {
       ret = -EINVAL;
     }
