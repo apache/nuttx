@@ -32,6 +32,8 @@
 
 #if defined(CONFIG_RA4M1_FAMILY)
 #  include "hardware/ra4m1_memorymap.h"
+#elif defined(CONFIG_RA6M3_FAMILY)
+#  include "hardware/ra6m3_memorymap.h"
 #else
 #  error "Unsupported RA memory map"
 #endif

@@ -359,6 +359,7 @@ Documentation/platforms/arm/qemu/index.rst raiden00@railab.me
 Documentation/platforms/arm/ra4m1/boards/arduino-r4-minima/index.rst leocafonso@gmail.com
 Documentation/platforms/arm/ra4m1/boards/xiao-ra4m1/index.rst rcsim10@gmail.com
 Documentation/platforms/arm/ra4m1/index.rst leocafonso@gmail.com
+Documentation/platforms/arm/ra6m3/index.rst no1wudi@qq.com
 Documentation/platforms/arm/rp2040/boards/adafruit-feather-rp2040/index.rst matteo.golin@gmail.com 58759586+curuvar@users.noreply.github.com raiden00@railab.me acassis@gmail.com
 Documentation/platforms/arm/rp2040/boards/adafruit-kb2040/index.rst matteo.golin@gmail.com 58759586+curuvar@users.noreply.github.com raiden00@railab.me acassis@gmail.com
 Documentation/platforms/arm/rp2040/boards/adafruit-qt-py-rp2040/index.rst matteo.golin@gmail.com 58759586+curuvar@users.noreply.github.com raiden00@railab.me

@@ -468,6 +468,11 @@ config ARCH_CHIP_RA4
 	---help---
 		Renesas RA4 Architecture (ARM Cortex-M4F/M33).
 
+config ARCH_CHIP_RA6M3
+	bool "Renesas RA6M3"
+	---help---
+		Renesas RA6M3 Family (ARM Cortex-M4).
+
 config ARCH_CHIP_RA8M1
 	bool "Renesas RA8M1"
 	select ARCH_CORTEXM85
@@ -1610,6 +1615,7 @@ config ARCH_CHIP
 	default "nuc1xx"	if ARCH_CHIP_NUC1XX
 	default "pp502x"	if ARCH_CHIP_PP502X
 	default "ra4"			if ARCH_CHIP_RA4
+	default "ra6m3"			if ARCH_CHIP_RA6M3
 	default "ra8m1"			if ARCH_CHIP_RA8M1
 	default "rp2040"	if ARCH_CHIP_RP2040
 	default "rp23xx"	if ARCH_CHIP_RP23XX
@@ -2410,6 +2416,9 @@ source "arch/arm/src/pp502x/Kconfig"
 endif
 if ARCH_CHIP_RA4
 source "arch/arm/src/ra4/Kconfig"
+endif
+if ARCH_CHIP_RA6M3
+source "arch/arm/src/ra6m3/Kconfig"
 endif
 if ARCH_CHIP_RA4 || ARCH_CHIP_RA6M3
 source "arch/arm/src/common/renesas/ra/Kconfig.have"
