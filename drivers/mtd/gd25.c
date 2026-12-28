@@ -1072,7 +1072,7 @@ static ssize_t gd25_bwrite(FAR struct mtd_dev_s *dev, off_t startblock,
                            size_t nblocks, FAR const uint8_t *buffer)
 {
 #ifdef CONFIG_GD25_READONLY
-  return -EACCESS;
+  return -EACCES;
 #else
   FAR struct gd25_dev_s *priv = (FAR struct gd25_dev_s *)dev;
 
@@ -1135,7 +1135,7 @@ static ssize_t gd25_write(FAR struct mtd_dev_s *dev, off_t offset,
                           size_t nbytes, FAR const uint8_t *buffer)
 {
 #ifdef CONFIG_GD25_READONLY
-  return -EACCESS;
+  return -EACCES;
 #else
   FAR struct gd25_dev_s *priv = (FAR struct gd25_dev_s *)dev;
   int    startpage;
