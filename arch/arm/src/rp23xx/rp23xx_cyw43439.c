@@ -362,7 +362,13 @@ static int my_deinit(gspi_dev_t *gspi)
 {
   rp23xx_gspi_t *rp_io = (rp23xx_gspi_t *)(gspi->io_dev);
 
-  rp23xx_gpio_irq_attach(rp_io->gpio_data,
+  /* The interrupt is active while its line is high, and the line is not
+   * driven anymore when the chip is off.  Disable it while the handler is
+   * still there: without a handler, nothing would ever end the interrupt.
+   */
+
+  rp23xx_gpio_disable_irq(rp_io->gpio_intr);
+  rp23xx_gpio_irq_attach(rp_io->gpio_intr,
                          RP23XX_GPIO_INTR_EDGE_LOW,
                          NULL,
                          NULL);

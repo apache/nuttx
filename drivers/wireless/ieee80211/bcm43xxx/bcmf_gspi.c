@@ -368,8 +368,6 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
 
   nxsched_usleep(50 * 1000);
 
-  gbus->thread_run = true;
-
   bcmf_gspi_bus_lowpower(gbus, false);
 
   while (gbus->thread_run)
@@ -502,6 +500,10 @@ static int bcmf_gspi_thread(int argc, FAR char **argv)
     }
 
   wlinfo(">>>> exit\n");
+
+  /* From now on, this thread does not use the bus */
+
+  nxsem_post(&gbus->thread_ended);
 
   return 0;
 }
@@ -774,6 +776,13 @@ static int bcmf_gspi_hw_uninitialize(FAR bcmf_gspi_dev_t *gbus)
     {
       gbus->thread_run = false;
       nxsem_post(&gbus->thread_signal);
+
+      /* The thread can be in the middle of a transfer.  It must end before
+       * the bus and the chip are turned off.
+       */
+
+      nxsem_wait_uninterruptible(&gbus->thread_ended);
+      gbus->thread_id = 0;
     }
 
   gspi->deinit(gspi);
@@ -809,15 +818,6 @@ static int bcmf_bus_gspi_initialize(FAR struct bcmf_dev_s *priv,
 
   gbus->gspi               = gspi;
   gbus->ready              = false;
-  gbus->sleeping           = true;
-
-  /* FIX ME -- The interface needs some room to send F2 packets
-   *           to the device before we've read the first F2
-   *           packet from the device, so we set the max_seq
-   *           to something small;
-   */
-
-  gbus->max_seq            = 4;
 
   gbus->bus.txframe        = bcmf_sdpcm_queue_frame;
   gbus->bus.rxframe        = bcmf_sdpcm_get_rx_frame;
@@ -838,6 +838,7 @@ static int bcmf_bus_gspi_initialize(FAR struct bcmf_dev_s *priv,
   /* Init thread semaphore */
 
   nxsem_init(&gbus->thread_signal, 0, 0);
+  nxsem_init(&gbus->thread_ended, 0, 0);
 
   /* Register sdio bus */
 
@@ -926,6 +927,26 @@ int bcmf_bus_gspi_active(FAR struct bcmf_dev_s *priv,
       return ret;
     }
 
+  /* The chip was off, and starts its firmware again:  Forget what was known
+   * from the last time.
+   */
+
+  gbus->sleeping               = true;
+  gbus->kso_enable             = false;
+  gbus->support_sr             = false;
+  gbus->irq_pending            = false;
+  gbus->rx_waiting             = false;
+  gbus->backplane_current_addr = UINT32_MAX;
+  gbus->tx_seq                 = 0;
+
+  /* FIX ME -- The interface needs some room to send F2 packets
+   *           to the device before we've read the first F2
+   *           packet from the device, so we set the max_seq
+   *           to something small;
+   */
+
+  gbus->max_seq                = 4;
+
   gbus->ready = active;
 
   /* Probe device */
@@ -968,7 +989,11 @@ int bcmf_bus_gspi_active(FAR struct bcmf_dev_s *priv,
       goto exit_uninit_hw;
     }
 
-  /* Spawn bcmf daemon thread */
+  /* Spawn bcmf daemon thread.  Set the flag here and not in the thread, so
+   * that the thread cannot undo a request to end that comes early.
+   */
+
+  gbus->thread_run = true;
 
   snprintf(arg1, sizeof(arg1), "%p", priv);
   argv[0] = arg1;

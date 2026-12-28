@@ -92,6 +92,7 @@ typedef struct bcmf_gspi_dev_s
 
   pid_t thread_id;                 /* Processing thread id */
   sem_t thread_signal;             /* Semaphore for processing thread event */
+  sem_t thread_ended;              /* Posted when the processing thread ends */
   volatile bool  thread_run;       /* Set false to exit processing thread */
   volatile bool irq_pending;       /* True if interrupt is pending */
 
