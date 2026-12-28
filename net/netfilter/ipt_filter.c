@@ -39,6 +39,7 @@
 #include <nuttx/net/netfilter/x_tables.h>
 
 #include "ipfilter/ipfilter.h"
+#include "ipfilter/ipfilter_pool.h"
 #include "netdev/netdev.h"
 #include "netfilter/iptables.h"
 
@@ -598,6 +599,30 @@ convert_ipv6entry(FAR const struct ip6t_entry *entry)
 #endif
 
 /****************************************************************************
+ * Name: free_filter_queues
+ *
+ * Description:
+ *   Return the entries of chains that were built but never installed back
+ *   to the pool.  Used when a chain could not be built completely, so that
+ *   a failed replace neither leaks entries nor installs a partial rule set.
+ *
+ ****************************************************************************/
+
+static void free_filter_queues(sq_queue_t queues[IPFILTER_CHAIN_MAX])
+{
+  enum ipfilter_chain_e chain;
+
+  for (chain = 0; chain < IPFILTER_CHAIN_MAX; chain++)
+    {
+      while (!sq_empty(&queues[chain]))
+        {
+          ipfilter_pool_free((FAR struct ipfilter_entry_s *)
+                             sq_remfirst(&queues[chain]));
+        }
+    }
+}
+
+/****************************************************************************
  * Name: adjust_filter
  *
  * Description:
@@ -606,10 +631,15 @@ convert_ipv6entry(FAR const struct ip6t_entry *entry)
  * Input Parameters:
  *   repl - The config got from user space to control filter table.
  *
+ * Returned Value:
+ *   Zero on success, a negated errno on failure.  The filter config is left
+ *   untouched when this fails, so a rule set is either applied completely
+ *   or not at all.
+ *
  ****************************************************************************/
 
 #ifdef CONFIG_NET_IPv4
-static void adjust_ipv4filter(FAR const struct ipt_replace *repl)
+static int adjust_ipv4filter(FAR const struct ipt_replace *repl)
 {
   FAR const struct ipt_entry *entry;
   FAR const uint8_t *head;
@@ -618,12 +648,22 @@ static void adjust_ipv4filter(FAR const struct ipt_replace *repl)
   enum nf_inet_hooks hook;
   size_t size;
 
+  /* Initialize every chain queue up front.  Building a chain can fail
+   * now, and free_filter_queues() walks all of IPFILTER_CHAIN_MAX
+   * queues, so a failure in the first hook would otherwise make it read
+   * the queues of the chains that the loop has not reached yet.
+   */
+
+  for (chain = 0; chain < IPFILTER_CHAIN_MAX; chain++)
+    {
+      sq_init(&queues[chain]);
+    }
+
   for (hook = NF_INET_LOCAL_IN; hook <= NF_INET_LOCAL_OUT; hook++)
     {
       /* Build the new chains aside, the old chains stay in use. */
 
       chain = convert_chain(hook);
-      sq_init(&queues[chain]);
 
       /* Set filter config according to iptables config. */
 
@@ -638,25 +678,26 @@ static void adjust_ipv4filter(FAR const struct ipt_replace *repl)
         {
           FAR struct ipv4_filter_entry_s *filter = convert_ipv4entry(entry);
 
-          if (filter != NULL)
+          if (filter == NULL)
             {
-              sq_addlast((FAR sq_entry_t *)&filter->common, &queues[chain]);
+              nerr("ERROR: Failed to convert ipt entry, out of memory\n");
+              free_filter_queues(queues);
+              return -ENOMEM;
             }
-          else
-            {
-              nwarn("WARNING: Failed to convert entry!\n");
-            }
+
+          sq_addlast((FAR sq_entry_t *)&filter->common, &queues[chain]);
         }
     }
 
   /* Replace all chains at once and free the old entries. */
 
   ipfilter_cfg_replace(PF_INET, queues);
+  return OK;
 }
 #endif
 
 #ifdef CONFIG_NET_IPv6
-static void adjust_ipv6filter(FAR const struct ip6t_replace *repl)
+static int adjust_ipv6filter(FAR const struct ip6t_replace *repl)
 {
   FAR const struct ip6t_entry *entry;
   FAR const uint8_t *head;
@@ -665,12 +706,21 @@ static void adjust_ipv6filter(FAR const struct ip6t_replace *repl)
   enum nf_inet_hooks hook;
   size_t size;
 
+  /* Initialize every chain queue up front, as in adjust_ipv4filter():  a
+   * failure while building the first chain makes free_filter_queues()
+   * walk the queues of the chains that the loop has not reached yet.
+   */
+
+  for (chain = 0; chain < IPFILTER_CHAIN_MAX; chain++)
+    {
+      sq_init(&queues[chain]);
+    }
+
   for (hook = NF_INET_LOCAL_IN; hook <= NF_INET_LOCAL_OUT; hook++)
     {
       /* Build the new chains aside, the old chains stay in use. */
 
       chain = convert_chain(hook);
-      sq_init(&queues[chain]);
 
       /* Set filter config according to iptables config. */
 
@@ -685,20 +735,21 @@ static void adjust_ipv6filter(FAR const struct ip6t_replace *repl)
         {
           FAR struct ipv6_filter_entry_s *filter = convert_ipv6entry(entry);
 
-          if (filter != NULL)
+          if (filter == NULL)
             {
-              sq_addlast((FAR sq_entry_t *)&filter->common, &queues[chain]);
+              nerr("ERROR: Failed to convert ip6t entry, out of memory\n");
+              free_filter_queues(queues);
+              return -ENOMEM;
             }
-          else
-            {
-              nwarn("WARNING: Failed to convert entry!\n");
-            }
+
+          sq_addlast((FAR sq_entry_t *)&filter->common, &queues[chain]);
         }
     }
 
   /* Replace all chains at once and free the old entries. */
 
   ipfilter_cfg_replace(PF_INET6, queues);
+  return OK;
 }
 #endif
 
@@ -776,9 +827,7 @@ int ipt_filter_apply(FAR const struct ipt_replace *repl)
 
   /* Set config table into ip filter. */
 
-  adjust_ipv4filter(repl);
-
-  return OK;
+  return adjust_ipv4filter(repl);
 }
 #endif
 
@@ -819,8 +868,6 @@ int ip6t_filter_apply(FAR const struct ip6t_replace *repl)
 
   /* Set config table into ip filter. */
 
-  adjust_ipv6filter(repl);
-
-  return OK;
+  return adjust_ipv6filter(repl);
 }
 #endif

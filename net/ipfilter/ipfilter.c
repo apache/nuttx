@@ -27,10 +27,8 @@
 #include <nuttx/config.h>
 
 #include <nuttx/debug.h>
-
 #include <nuttx/atomic.h>
 #include <nuttx/clock.h>
-#include <nuttx/kmalloc.h>
 #include <nuttx/mutex.h>
 #include <nuttx/net/icmpv6.h>
 #include <nuttx/net/netdev.h>
@@ -41,6 +39,7 @@
 #include "icmp/icmp.h"
 #include "icmpv6/icmpv6.h"
 #include "ipfilter/ipfilter.h"
+#include "ipfilter_pool.h"
 #include "utils/utils.h"
 
 #ifdef CONFIG_NET_IPFILTER
@@ -690,23 +689,7 @@ static int ipv6_filter_match(FAR const struct net_driver_s *indev,
 
 FAR struct ipfilter_entry_s *ipfilter_cfg_alloc(sa_family_t family)
 {
-  /* We may optimize alloc / free later if we really have lots of configs. */
-
-#ifdef CONFIG_NET_IPv4
-  if (family == PF_INET)
-    {
-      return kmm_zalloc(sizeof(struct ipv4_filter_entry_s));
-    }
-#endif
-
-#ifdef CONFIG_NET_IPv6
-  if (family == PF_INET6)
-    {
-      return kmm_zalloc(sizeof(struct ipv6_filter_entry_s));
-    }
-#endif
-
-  return NULL;
+  return ipfilter_pool_alloc(family);
 }
 
 /****************************************************************************
@@ -771,7 +754,8 @@ void ipfilter_cfg_replace(sa_family_t family,
     {
       while (!sq_empty(&old[chain]))
         {
-          kmm_free(sq_remfirst(&old[chain]));
+          ipfilter_pool_free((FAR struct ipfilter_entry_s *)
+                             sq_remfirst(&old[chain]));
         }
     }
 }
