@@ -226,6 +226,11 @@ static int ftl_open(FAR struct inode *inode)
 
   DEBUGASSERT(inode->i_private);
   dev = inode->i_private;
+  if (dev->refs == UINT16_MAX)
+    {
+      return -EMFILE;
+    }
+
   dev->refs++;
   return OK;
 }
@@ -244,6 +249,10 @@ static int ftl_close(FAR struct inode *inode)
 
   DEBUGASSERT(inode->i_private);
   dev = inode->i_private;
+  if (dev->refs == 0)
+    {
+      return -EIO;
+    }
 
 #ifdef CONFIG_FTL_WRITEBUFFER
   ret = rwb_flush(&dev->rwb);
@@ -253,6 +262,9 @@ static int ftl_close(FAR struct inode *inode)
     {
 #ifdef FTL_HAVE_RWBUFFER
       rwb_uninitialize(&dev->rwb);
+#endif
+#ifdef CONFIG_FTL_BBM
+      kmm_free(dev->lptable);
 #endif
       if (dev->eblock)
         {
@@ -826,6 +838,7 @@ static int ftl_geometry(FAR struct inode *inode,
   if (geometry)
     {
       dev = inode->i_private;
+      memset(geometry, 0, sizeof(*geometry));
       geometry->geo_available     = true;
       geometry->geo_mediachanged  = false;
       geometry->geo_writeenabled  = true;
@@ -916,6 +929,9 @@ static int ftl_unlink(FAR struct inode *inode)
 #ifdef FTL_HAVE_RWBUFFER
       rwb_uninitialize(&dev->rwb);
 #endif
+#ifdef CONFIG_FTL_BBM
+      kmm_free(dev->lptable);
+#endif
       if (dev->eblock)
         {
           kmm_free(dev->eblock);
@@ -984,6 +1000,16 @@ int ftl_initialize_by_path(FAR const char *path, FAR struct mtd_dev_s *mtd,
         }
 
       /* Get the number of R/W blocks per erase block */
+
+      if (dev->geo.blocksize == 0 ||
+          dev->geo.erasesize < dev->geo.blocksize)
+        {
+          ferr("ERROR: Invalid MTD geometry: erasesize=%" PRIu32
+               " blocksize=%" PRIu32 "\n",
+               dev->geo.erasesize, dev->geo.blocksize);
+          kmm_free(dev);
+          return -EINVAL;
+        }
 
       dev->blkper = dev->geo.erasesize / dev->geo.blocksize;
       DEBUGASSERT(dev->blkper * dev->geo.blocksize == dev->geo.erasesize);
