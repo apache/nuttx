@@ -209,6 +209,8 @@ static int esp32c3_newsession(uint32_t *sid, struct cryptoini *cri)
   struct esp32c3_crypto_data *prev = NULL;
   struct esp32c3_crypto_data *data;
   const struct auth_hash *axf;
+  uint8_t ipad[HMAC_MAX_BLOCK_LEN];
+  uint8_t opad[HMAC_MAX_BLOCK_LEN];
   int i;
   int k;
 
@@ -312,7 +314,8 @@ static int esp32c3_newsession(uint32_t *sid, struct cryptoini *cri)
             axf->init(data->hw_ictx);
             axf->update(data->hw_ictx, (uint8_t *)cri->cri_key,
                         cri->cri_klen / 8);
-            axf->update(data->hw_ictx, hmac_ipad_buffer,
+            memset(ipad, HMAC_IPAD_VAL, sizeof(ipad));
+            axf->update(data->hw_ictx, ipad,
                         axf->blocksize - (cri->cri_klen / 8));
 
             for (k = 0; k < cri->cri_klen / 8; k++)
@@ -323,7 +326,8 @@ static int esp32c3_newsession(uint32_t *sid, struct cryptoini *cri)
             axf->init(data->hw_octx);
             axf->update(data->hw_octx, (uint8_t *)cri->cri_key,
                         cri->cri_klen / 8);
-            axf->update(data->hw_octx, hmac_opad_buffer,
+            memset(opad, HMAC_OPAD_VAL, sizeof(opad));
+            axf->update(data->hw_octx, opad,
                         axf->blocksize - (cri->cri_klen / 8));
 
             for (k = 0; k < cri->cri_klen / 8; k++)

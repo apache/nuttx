@@ -1716,6 +1716,8 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
 #endif
 #ifdef SWCR_HAVE_HASH
   uint8_t hmackey[HMAC_MAX_BLOCK_LEN];
+  uint8_t ipad[HMAC_MAX_BLOCK_LEN];
+  uint8_t opad[HMAC_MAX_BLOCK_LEN];
   int k;
 #endif
   uint32_t i;
@@ -2004,8 +2006,8 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
 
             axf->init((*swd)->sw_ictx);
             axf->update((*swd)->sw_ictx, hmackey, keylen);
-            axf->update((*swd)->sw_ictx, hmac_ipad_buffer,
-                        axf->blocksize - keylen);
+            memset(ipad, HMAC_IPAD_VAL, sizeof(ipad));
+            axf->update((*swd)->sw_ictx, ipad, axf->blocksize - keylen);
 
             for (k = 0; k < keylen; k++)
               {
@@ -2014,8 +2016,8 @@ int swcr_newsession(FAR uint32_t *sid, FAR struct cryptoini *cri)
 
             axf->init((*swd)->sw_octx);
             axf->update((*swd)->sw_octx, hmackey, keylen);
-            axf->update((*swd)->sw_octx, hmac_opad_buffer,
-                        axf->blocksize - keylen);
+            memset(opad, HMAC_OPAD_VAL, sizeof(opad));
+            axf->update((*swd)->sw_octx, opad, axf->blocksize - keylen);
 
             explicit_bzero(hmackey, sizeof(hmackey));
 
