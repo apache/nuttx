@@ -482,6 +482,7 @@
 "wcsrtombs","wchar.h","","size_t","FAR char *","FAR const wchar_t **","size_t","FAR mbstate_t *"
 "wcstod","wchar.h","","double","FAR const wchar_t *","FAR wchar_t **"
 "wcstof","wchar.h","","float","FAR const wchar_t *","FAR wchar_t **"
+"wcstoimax","inttypes.h","","intmax_t","FAR const wchar_t *","FAR wchar_t **","int"
 "wcstok","wchar.h","","FAR wchar_t *","FAR wchar_t *","FAR const wchar_t *","FAR wchar_t **"
 "wcstol","wchar.h","","long int","FAR const wchar_t *","FAR wchar_t **","int"
 "wcstold","wchar.h","","long double","FAR const wchar_t *","FAR wchar_t **"
