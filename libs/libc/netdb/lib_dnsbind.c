@@ -44,6 +44,38 @@
 #endif
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: dns_backoff_timeout
+ *
+ * Description:
+ *   Calculate progressive timeout: (base timeout * 2^retry_count),
+ *   capped at CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT when it is > 0.
+ *
+ ****************************************************************************/
+
+static int dns_backoff_timeout(int timeout, int retry_count)
+{
+  int timeout_sec = timeout;
+
+  if (retry_count > 0)
+    {
+      /* Apply exponential backoff with configurable maximum */
+
+      timeout_sec = timeout_sec << retry_count;
+      if (CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT > 0 &&
+          timeout_sec > CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT)
+        {
+          timeout_sec = CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT;
+        }
+    }
+
+  return timeout_sec;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -73,24 +105,6 @@ int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count)
   struct timeval tv;
   int sd;
   int ret;
-  int timeout_sec;
-
-  /* Calculate progressive timeout: (base timeout * 2^retry_count)
-   * For retry_count 0: base timeout, 1: base*2, 2: base*4, etc.
-   */
-
-  timeout_sec = timeout;
-  if (retry_count > 0)
-    {
-      /* Apply exponential backoff with configurable maximum */
-
-      timeout_sec = timeout_sec << retry_count;
-      if (CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT > 0 &&
-          timeout_sec > CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT)
-        {
-          timeout_sec = CONFIG_NETDB_DNSCLIENT_MAX_TIMEOUT;
-        }
-    }
 
   /* Create a new socket */
 
@@ -104,15 +118,16 @@ int dns_bind(sa_family_t family, bool stream, int timeout, int retry_count)
 
   /* Set up a receive timeout with progressive strategy */
 
-  tv.tv_sec  = timeout_sec;
+  tv.tv_sec  = dns_backoff_timeout(timeout, retry_count);
   tv.tv_usec = 0;
 
   ret = setsockopt(sd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(struct timeval));
   if (ret >= 0)
     {
-      /* Set up a send timeout (same progressive strategy) */
+      /* Set up a send timeout with progressive strategy */
 
-      tv.tv_sec  = timeout_sec;
+      tv.tv_sec  = dns_backoff_timeout(CONFIG_NETDB_DNSCLIENT_SEND_TIMEOUT,
+                                       retry_count);
       tv.tv_usec = 0;
 
       ret = setsockopt(sd, SOL_SOCKET, SO_SNDTIMEO, &tv,
