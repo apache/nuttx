@@ -191,6 +191,12 @@ uint64_t *x86_64_syscall(uint64_t *regs)
           regs[REG_RCX] = arg1;
           regs[REG_CS]  = X86_64_USER_CS;
 
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* Leave the kernel stack */
+
+          regs[REG_RSP] = (uint64_t)nxsched_self()->xcp.ustkptr;
+#endif
+
           /* Align the user stack pointer: the entry point is entered as
            * if it was called, so the stack must be 16 byte aligned with
            * the return address slot accounted for. Otherwise the SSE
@@ -237,6 +243,12 @@ uint64_t *x86_64_syscall(uint64_t *regs)
           regs[REG_RSI] = arg3;
           regs[REG_RCX] = arg1;
           regs[REG_CS]  = X86_64_USER_CS;
+
+#ifdef CONFIG_ARCH_KERNEL_STACK
+          /* Leave the kernel stack */
+
+          regs[REG_RSP] = (uint64_t)nxsched_self()->xcp.ustkptr;
+#endif
 
           /* Align the user stack pointer, see SYS_task_start */
 

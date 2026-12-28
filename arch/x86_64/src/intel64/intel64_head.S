@@ -592,19 +592,6 @@ syscall_from_kernel:
 	/* Store current RSP on CPU private data first */
 	movq   %rsp, %gs:X86_64_CPUPRIV_USTACK_OFFSET
 
-#ifdef CONFIG_ARCH_KERNEL_STACK
-	/* If current RSP is greater than kernel stack, we have to switch stack.
-	 * This is kernel code that starts a user task on its user stack.
-	 * Otherwise we are in nested syscall and we can't modify stack pointer
-	 */
-	cmp    %gs:X86_64_CPUPRIV_UVBASE_OFFSET, %rsp
-	jb     no_kstack_switch
-
-	/* Change to kernel stack */
-	movq   %gs:X86_64_CPUPRIV_KTOPSTK_OFFSET, %rsp
-no_kstack_switch:
-#endif
-
 #ifdef CONFIG_BUILD_KERNEL
 syscall_stack_ready:
 #endif
