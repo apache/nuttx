@@ -2630,6 +2630,16 @@ static int pwm_lp_frequency_update(struct pwm_lowerhalf_s *dev,
   maxclk = (uint64_t)frequency * 65535;
 
   STM32_LPTIM_ENABLE(priv->lptim, false);
+
+  /* The output is high while CNT > CMP; invert it so CMP is the high time */
+
+#ifdef CONFIG_STM32_HAVE_IP_LPTIM_V2
+  modifyreg32(priv->base + STM32_LPTIM_CCMR1_OFFSET, LPTIM_CCMR1_CC1P_MASK,
+              1 << LPTIM_CCMR1_CC1P_SHIFT);
+#else
+  modifyreg32(priv->base + STM32_LPTIM_CFGR_OFFSET, 0, LPTIM_CFGR_WAVPOL);
+#endif
+
   timclk = STM32_LPTIM_SETCLOCK(priv->lptim,
                                 maxclk > UINT32_MAX ? UINT32_MAX : maxclk);
   if (timclk <= 0)
