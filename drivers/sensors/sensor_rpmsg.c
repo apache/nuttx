@@ -1898,7 +1898,14 @@ sensor_rpmsg_register(FAR struct sensor_lowerhalf_s *lower,
 FAR struct sensor_lowerhalf_s *
 sensor_rpmsg_unregister(FAR struct sensor_lowerhalf_s *lower)
 {
-  FAR struct sensor_rpmsg_dev_s *dev = lower->priv;
+  FAR struct sensor_rpmsg_dev_s *dev;
+
+  if (lower->ops->fetch)
+    {
+      return lower;
+    }
+
+  dev = lower->priv;
 
   /* A physical sensor is its own advertiser, see sensor_rpmsg_register */
 
