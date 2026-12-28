@@ -123,24 +123,14 @@ struct note_startalloc_s
 #  define SIZEOF_NOTE_START(n) (sizeof(struct note_common_s))
 #endif
 
-#if CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0
-struct note_taskname_info_s
-{
-  pid_t pid;
-  uint8_t size;
-  char name[1];
-};
-
-struct note_taskname_s
-{
-  size_t head;
-  size_t tail;
-  char buffer[CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE];
-};
-#endif
-
 typedef struct note_driver_s *
 note_drivers_t[CONFIG_DRIVERS_NOTE_MAX + 1];
+
+struct note_taskname_foreach_s
+{
+  CODE void (*handler)(FAR const void *, size_t, FAR void *);
+  FAR void *arg;
+};
 
 /****************************************************************************
  * Private Function Prototypes
@@ -205,11 +195,6 @@ FAR static DEFINE_PER_CPU_BMP(note_drivers_t, g_note_drivers) =
   NULL
 };
 #define g_note_drivers this_cpu_var_bmp(g_note_drivers)
-
-#if CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0 && \
-    defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH)
-static struct note_taskname_s g_note_taskname;
-#endif
 
 static DEFINE_PER_CPU_BSS_BMP(spinlock_t, g_note_lock);
 #define g_note_lock this_cpu_var_bmp(g_note_lock)
@@ -778,127 +763,6 @@ static inline int note_isenabled_dump(FAR struct note_driver_s *driver,
 }
 #endif
 
-#if defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH) && \
-    (CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0)
-/****************************************************************************
- * Name: note_find_taskname
- *
- * Description:
- *   Find task name info corresponding to the specified PID
- *
- * Input Parameters:
- *   PID - Task ID
- *
- * Returned Value:
- *   Pointer to the task name info
- *   If the corresponding info doesn't exist in the buffer, NULL is returned.
- *
- ****************************************************************************/
-
-static FAR struct note_taskname_info_s *note_find_taskname(pid_t pid)
-{
-  FAR struct note_taskname_info_s *ti;
-  int n = g_note_taskname.tail;
-
-  while (n != g_note_taskname.head)
-    {
-      ti = (FAR struct note_taskname_info_s *)
-            &g_note_taskname.buffer[n];
-      if (ti->pid == pid)
-        {
-          return ti;
-        }
-
-      n += ti->size;
-      if (n >= CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE)
-        {
-          n -= CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE;
-        }
-    }
-
-  return NULL;
-}
-
-/****************************************************************************
- * Name: note_record_taskname
- *
- * Description:
- *   Record the task name info of the specified task
- *
- * Input Parameters:
- *   PID - Task ID
- *   name - task name
- *
- * Returned Value:
- *   None
- *
- ****************************************************************************/
-
-static void note_record_taskname(pid_t pid, FAR const char *name)
-{
-  FAR struct note_taskname_info_s *ti;
-  size_t tilen;
-  size_t namelen;
-  size_t skiplen;
-  size_t remain;
-
-  namelen = strlen(name);
-  DEBUGASSERT(namelen <= CONFIG_TASK_NAME_SIZE);
-  tilen = sizeof(struct note_taskname_info_s) + namelen;
-  DEBUGASSERT(tilen <= UCHAR_MAX);
-
-  skiplen = CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE - g_note_taskname.head;
-  if (skiplen >= tilen + sizeof(struct note_taskname_info_s))
-    {
-      skiplen = 0; /* Have enough space at the tail - needn't skip */
-    }
-
-  if (g_note_taskname.head >= g_note_taskname.tail)
-    {
-      remain = CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE -
-               (g_note_taskname.head - g_note_taskname.tail);
-    }
-  else
-    {
-      remain = g_note_taskname.tail - g_note_taskname.head;
-    }
-
-  while (skiplen + tilen >= remain)
-    {
-      /* No enough space, drop the old info */
-
-      ti = (FAR struct note_taskname_info_s *)
-            &g_note_taskname.buffer[g_note_taskname.tail];
-      g_note_taskname.tail = (g_note_taskname.tail + ti->size) %
-                             CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE;
-      remain += ti->size;
-    }
-
-  if (skiplen)
-    {
-      /* Fill the skipped region with an invalid info */
-
-      ti = (FAR struct note_taskname_info_s *)
-            &g_note_taskname.buffer[g_note_taskname.head];
-      ti->size = skiplen;
-      ti->pid = INVALID_PROCESS_ID;
-      ti->name[0] = '\0';
-
-      /* Move to the begin of circle buffer */
-
-      g_note_taskname.head = 0;
-    }
-
-  ti = (FAR struct note_taskname_info_s *)
-        &g_note_taskname.buffer[g_note_taskname.head];
-  ti->size = tilen;
-  ti->pid = pid;
-  strlcpy(ti->name, name, namelen + 1);
-  g_note_taskname.head += ti->size;
-}
-
-#endif
-
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -1094,9 +958,7 @@ void sched_note_start(FAR struct tcb_s *tcb)
   int namelen = 0;
 #endif
 
-#if CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0
-  note_record_taskname(tcb->pid, tcb->name);
-#endif
+  nxtask_namepool_record(tcb->pid, tcb->name);
 
   note_drivers_initialize();
   for (driver = g_note_drivers; *driver; driver++)
@@ -1188,39 +1050,46 @@ void sched_note_stop(FAR struct tcb_s *tcb)
     }
 }
 
+/****************************************************************************
+ * Name: note_taskname_handler
+ *
+ * Description:
+ *   Forward a cached task name as a NOTE_TASKNAME note to the handler.
+ *
+ ****************************************************************************/
+
+static void note_taskname_handler(pid_t pid, FAR const char *name,
+                                  FAR void *arg)
+{
+  FAR struct note_taskname_foreach_s *ctx = arg;
+  struct note_startalloc_s note;
+  size_t namelen = strlen(name);
+
+  strlcpy(note.nsa_name, name, sizeof(note.nsa_name));
+  note_common(NULL, &note.nsa_cmn, SIZEOF_NOTE_START(namelen + 1),
+              NOTE_TASKNAME);
+  note.nsa_cmn.nc_pid = pid;
+  ctx->handler(&note, SIZEOF_NOTE_START(namelen + 1), ctx->arg);
+}
+
+/****************************************************************************
+ * Name: sched_note_taskname
+ *
+ * Description:
+ *   Invoke the provided handler for every cached task name.
+ *
+ ****************************************************************************/
+
 void sched_note_taskname(void (FAR *handler)(FAR const void *,
                                              size_t, FAR void *),
                          FAR void *arg)
 {
-#if CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0
-  FAR struct note_taskname_info_s *ti;
-  struct note_startalloc_s note;
-  int n = g_note_taskname.tail;
-  size_t length;
-  int namelen;
+  struct note_taskname_foreach_s ctx;
 
-  while (n != g_note_taskname.head)
-    {
-      ti = (FAR struct note_taskname_info_s *)
-            &g_note_taskname.buffer[n];
+  ctx.handler = handler;
+  ctx.arg = arg;
 
-      if (ti->pid != INVALID_PROCESS_ID)
-        {
-          namelen = strlen(ti->name);
-          strlcpy(note.nsa_name, ti->name, sizeof(note.nsa_name));
-          length = SIZEOF_NOTE_START(namelen + 1);
-          note_common(NULL, &note.nsa_cmn, length, NOTE_TASKNAME);
-          note.nsa_cmn.nc_pid = ti->pid;
-          handler((FAR struct note_common_s *)&note, length, arg);
-        }
-
-      n += ti->size;
-      if (n >= CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE)
-        {
-          n -= CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE;
-        }
-    }
-#endif
+  nxtask_namepool_foreach(note_taskname_handler, &ctx);
 }
 
 void sched_note_suspend(FAR struct tcb_s *tcb)
@@ -2124,52 +1993,6 @@ int note_driver_initialize(void)
     }
 
   return ret;
-}
-
-/****************************************************************************
- * Name: note_get_taskname
- *
- * Description:
- *   Get the task name string of the specified PID
- *
- * Input Parameters:
- *   PID - Task ID
- *   buf - A writable buffer to hold the task name
- *   len - The length of the buffer
- *
- * Returned Value:
- *   Return name if task name can be retrieved, otherwise "<noname>"
- *
- ****************************************************************************/
-
-FAR char *note_get_taskname(pid_t pid, FAR char *buf, size_t len)
-{
-#if CONFIG_TASK_NAME_SIZE > 0
-  FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
-
-  if (tcb != NULL)
-    {
-      strlcpy(buf, tcb->name, len);
-      nxsched_put_tcb(tcb);
-      return buf;
-    }
-
-#  if defined(CONFIG_SCHED_INSTRUMENTATION_SWITCH) && \
-      (CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE > 0)
-  else
-    {
-      FAR struct note_taskname_info_s *ti = note_find_taskname(pid);
-
-      if (ti != NULL)
-        {
-          strlcpy(buf, ti->name, len);
-          return buf;
-        }
-    }
-#  endif
-#endif
-
-  return "<noname>";
 }
 
 /****************************************************************************
