@@ -260,53 +260,64 @@ void nxsched_sleep(unsigned int sec)
 int nxsched_nanosleep(FAR const struct timespec *rqtp,
                       FAR struct timespec *rmtp)
 {
+  uint64_t expect;
+  uint64_t stop;
   clock_t ticks;
-  clock_t expect = 0;
-  clock_t stop;
+  int ret = OK;
 
-  /* Validate the input timespec */
+  /* Validate the input timespec.  rqtp must not be NULL: it is
+   * dereferenced below, and the previous code guarded only the two
+   * checks while still using it unconditionally afterwards.  The upper
+   * bound keeps tv_sec * TICK_PER_SEC from overflowing and keeps the
+   * tick count within what the timer can handle.
+   */
 
-  if (rqtp && !clock_timespec_validate(rqtp))
+  if (rqtp == NULL || !clock_timespec_validate(rqtp) ||
+      rqtp->tv_sec >= TICK2SEC(WDOG_MAX_DELAY))
     {
-      return -EINVAL;
+      ret = -EINVAL;
     }
-
-  /* Zero-length sleep: Yield the processor and return -EAGAIN */
-
-  if (rqtp && clock_timespec_iszero(rqtp))
+  else if (clock_timespec_iszero(rqtp))
     {
+      /* Zero-length sleep: Yield the processor and return -EAGAIN */
+
       sched_yield();
-      return -EAGAIN;
+      ret = -EAGAIN;
     }
-
-  /* Convert the requested interval to system ticks */
-
-  ticks = clock_time2ticks(rqtp);
-
-  /* Compute the absolute tick value when the sleep should expire.
-   * This is used later to determine the remaining time after interruption.
-   */
-
-  expect = clock_delay2abstick(ticks);
-
-  /* Perform the blocking tick-based sleep */
-
-  nxsched_ticksleep(ticks);
-
-  /* Capture the current tick count after waking up */
-
-  stop = clock_systime_ticks();
-
-  /* If the caller provided a buffer for the remaining time, compute how much
-   * of the original interval is left.  If the sleep expired normally,
-   * expect <= stop and the remaining time becomes zero.
-   */
-
-  if (rmtp)
+  else
     {
-      clock_ticks2time(rmtp,
-                       clock_compare(stop, expect) ? expect - stop : 0);
+      /* Convert the requested interval to system ticks */
+
+      ticks = clock_time2ticks(rqtp);
+
+      /* Compute the absolute expiration in the same nanosecond domain
+       * that the wait below uses, so the remaining time reported through
+       * rmtp is consistent with the actual expiration time.
+       */
+
+      expect = clock_systime_nsec() + TICK2NSEC(ticks + 1);
+
+      /* Perform the blocking tick-based sleep */
+
+      nxsched_ticksleep(ticks);
+
+      /* Capture the current time after waking up */
+
+      stop = clock_systime_nsec();
+
+      /* If the caller provided a buffer for the remaining time, report
+       * how much of the original interval is left.  If the sleep expired
+       * normally, stop is at least expect and the remaining time is
+       * zero.
+       */
+
+      if (rmtp != NULL)
+        {
+          clock_nsec2time(rmtp,
+                          HRTIMER_TIME_BEFORE(stop, expect) ?
+                          expect - stop : 0);
+        }
     }
 
-  return OK;
+  return ret;
 }
