@@ -211,16 +211,19 @@ config NETDB_DNSCLIENT_SEND_TIMEOUT
 	default NETDB_DNSCLIENT_RECV_TIMEOUT
 	---help---
 		This is the timeout value when DNS send request on dns_send_query,
-		unit: seconds
+		unit: seconds.  Like NETDB_DNSCLIENT_RECV_TIMEOUT, it grows
+		exponentially on retries (base * 2^retry_count) and is capped at
+		NETDB_DNSCLIENT_MAX_TIMEOUT (unless set to 0 to disable the send
+		timeout).
 
 config NETDB_DNSCLIENT_MAX_TIMEOUT
 	int "DNS maximum timeout"
 	default 30
 	---help---
 		Maximum timeout value in seconds when using exponential backoff
-		for DNS retries. The timeout grows exponentially with each retry
-		(base_timeout * 2^retry_count) but is capped at this maximum value.
-		Set to 0 to disable the cap.
+		for DNS retries.  Both the receive and send timeouts grow
+		exponentially with each retry (base_timeout * 2^retry_count) but
+		are capped at this maximum value.  Set to 0 to disable the cap.
 
 config NETDB_DNSCLIENT_RETRIES
 	int "Number of retries for DNS request"
