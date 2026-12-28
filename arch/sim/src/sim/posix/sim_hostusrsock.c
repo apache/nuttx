@@ -441,7 +441,17 @@ int host_usrsock_socket(int domain, int type, int protocol)
                        &opt, sizeof(opt));
 
   sock_nonblock(ret, true);
-  host_usrsock_set_fd(ret, &g_active_read_fds);
+
+  /* listen() and connect() watch a connection-mode socket.  Before them,
+   * the host reports it as readable, because it is not connected.  This
+   * would look like a client that waits, or like received data.
+   */
+
+  type &= NUTTX_SOCK_TYPE_MASK;
+  if (type != NUTTX_SOCK_STREAM && type != NUTTX_SOCK_SEQPACKET)
+    {
+      host_usrsock_set_fd(ret, &g_active_read_fds);
+    }
 
   return ret;
 }
