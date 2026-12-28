@@ -92,7 +92,12 @@ config NET_USRSOCK_MAX_CONNS
 
 config NET_USRSOCK_NPOLLWAITERS
 	int "Number of usrsock poll waiters"
-	default 1
+	default 2
+	---help---
+		The number of poll() calls and epoll sets that can wait on one
+		usrsock socket at the same time.  For one more, poll() returns
+		POLLERR at once.  A server with several threads that all wait on
+		the same listening socket needs one per thread.
 
 config NET_USRSOCK_NIOVEC
 	int "The maximum number of I/O vector for sendmsg"
