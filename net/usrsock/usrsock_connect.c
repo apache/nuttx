@@ -239,6 +239,16 @@ int usrsock_connect(FAR struct socket *psock,
       /* Request not completed and socket is non-blocking. */
 
       ret = -EINPROGRESS;
+
+      /* The daemon can have reported that the new socket is ready to send.
+       * This is not true again until the socket is connected, and then the
+       * daemon sends the event again.
+       */
+
+      if (conn->state == USRSOCK_CONN_STATE_CONNECTING)
+        {
+          conn->flags &= ~USRSOCK_EVENT_SENDTO_READY;
+        }
     }
 
 errout_teardown:
