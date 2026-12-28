@@ -757,8 +757,14 @@ static inline_function
 uint64_t tcb_timer_start_ticks(FAR struct tcb_s *tcb, clock_t delay,
                                hrtimer_entry_t func)
 {
-  uint64_t ticks = (uint64_t)delay > WDOG_MAX_DELAY ?
-                   WDOG_MAX_DELAY : (uint64_t)delay;
+  uint64_t ticks;
+
+  DEBUGASSERT(delay >= 0);
+
+  /* One tick is added so the wait is at least as long as requested */
+
+  ticks = delay >= WDOG_MAX_DELAY ? WDOG_MAX_DELAY : delay + 1;
+
   return tcb_timer_start(tcb, TICK2NSEC(ticks), func);
 }
 
