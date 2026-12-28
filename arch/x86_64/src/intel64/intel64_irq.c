@@ -1135,6 +1135,23 @@ void x86_64_icr_write(uint8_t cpu, uint32_t delivery)
   apic_write(APIC_ICR, delivery |
              X2APIC_DESTINATION((uint64_t)x86_64_cpu_to_loapic(cpu)));
 #else
+  irqstate_t flags;
+
+  /* The two writes are one request: an interrupt handler that sends an IPI
+   * between them would change the destination.
+   */
+
+  flags = irq_save();
+
+  /* The previous IPI must be sent before ICR is written again, otherwise
+   * it can be lost.
+   */
+
+  while ((apic_read(APIC_ICR) & APIC_ICR_DELIVS) != 0)
+    {
+      __asm__ volatile("pause");
+    }
+
   /* ICR high */
 
   apic_write(APIC_ICR_HIGH, APIC_DESTINATION(x86_64_cpu_to_loapic(cpu)));
@@ -1142,5 +1159,7 @@ void x86_64_icr_write(uint8_t cpu, uint32_t delivery)
   /* ICR low */
 
   apic_write(APIC_ICR, delivery);
+
+  irq_restore(flags);
 #endif
 }
