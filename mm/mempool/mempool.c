@@ -867,7 +867,7 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
           spin_unlock_irqrestore_notrace(&pool->lock, flags);
           merr("ERROR: mempool_allocate: maxalloc=%zu\n",
                pool->maxalloc);
-          mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+          mm_trace_event(LOG_EMERG, DIAG_MM_ALLOC_FAIL,
                         "Pool:%p,BlockSize:%zu,Total:%zu,Alloc:%zu",
                         pool, pool->blocksize, pool->ntotal, pool->nalloc);
           break;
@@ -907,7 +907,7 @@ FAR void *mempool_allocate_throttled(FAR struct mempool_s *pool,
                     }
                   else
                     {
-                      mm_trace_diag(DIAG_MM_ALLOC_FAIL,
+                      mm_trace_event(LOG_EMERG, DIAG_MM_ALLOC_FAIL,
                                     "Pool:%p,BlockSize:%zu,Total:%zu,"
                                     "Alloc:%zu", pool, pool->blocksize,
                                     pool->ntotal, pool->nalloc);
@@ -1018,7 +1018,7 @@ void mempool_release(FAR struct mempool_s *pool, FAR void *blk)
 
   if (record->magic != MEMPOOL_MAGIC_ALLOC)
     {
-      mm_trace_diag(DIAG_MM_FREE_FAIL,
+      mm_trace_event(LOG_EMERG, DIAG_MM_FREE_FAIL,
                     "Address:%p,Reason:double-free", blk);
       DEBUGPANIC();
       return;

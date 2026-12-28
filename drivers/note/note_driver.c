@@ -741,9 +741,9 @@ static inline int note_isenabled_dump(FAR struct note_driver_s *driver,
                                       uint8_t tag, uint8_t level, int type)
 {
 #  ifdef CONFIG_SYSLOG_TO_SCHED_NOTE
-  if (tag == NOTE_TAG_LOG)
+  if (tag == NXTAG_LOG)
     {
-      /* For NOTE_TAG_LOG, use the syslog level mask */
+      /* For NXTAG_LOG, use the syslog level mask */
 
       return (g_syslog_mask & LOG_MASK(level)) != 0;
     }
