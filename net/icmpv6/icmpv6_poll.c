@@ -35,6 +35,7 @@
 
 #include "devif/devif.h"
 #include "icmpv6/icmpv6.h"
+#include "utils/utils.h"
 
 /****************************************************************************
  * Public Functions
@@ -65,20 +66,7 @@
 void icmpv6_poll(FAR struct net_driver_s *dev,
                  FAR struct icmpv6_conn_s *conn)
 {
-  FAR struct devif_callback_s *list;
-
   DEBUGASSERT(dev != NULL);
-
-  /* Without ICMPv6 sockets, conn is always NULL */
-
-  list = dev->d_conncb;
-#ifdef CONFIG_NET_ICMPv6_SOCKET
-  if (conn != NULL)
-    {
-      DEBUGASSERT(dev == conn->dev);
-      list = conn->sconn.s_list;
-    }
-#endif
 
   /* Setup for the application callback */
 
@@ -87,7 +75,22 @@ void icmpv6_poll(FAR struct net_driver_s *dev,
 
   /* Perform the application callback */
 
-  devif_conn_event(dev, ICMPv6_POLL, list);
+#ifdef CONFIG_NET_ICMPv6_SOCKET
+  if (conn != NULL)
+    {
+      conn_lock(&conn->sconn);
+      if (dev == conn->dev)
+        {
+          devif_conn_event(dev, ICMPv6_POLL, conn->sconn.s_list);
+        }
+
+      conn_unlock(&conn->sconn);
+    }
+  else
+#endif
+    {
+      devif_conn_event(dev, ICMPv6_POLL, dev->d_conncb);
+    }
 }
 
 #endif /* CONFIG_NET_ICMPv6_SOCKET || CONFIG_NET_NEIGHBOR_SEND */
