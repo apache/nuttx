@@ -73,8 +73,8 @@ except ImportError:
     )
 
 
-# Where the vendored, patched kconfiglib lives, for error messages
-_PREBUILT_HINT = "prebuilts/tools/python/dist-packages/kconfiglib"
+# Upstream kconfiglib change that introduced Symbol.origin
+_ORIGIN_CHANGE = "f58717e3ccec4caa8c5c4bb7a1e731d5bbc9728e"
 
 # 'osource "<path>"' in the generated aggregate root
 _OSOURCE_RE = re.compile(r'^\s*osource\s+"(?P<path>[^"]+)"\s*$')
@@ -323,29 +323,23 @@ class KconfigEnv:
     def require_origin():
         """Fail loudly unless kconfiglib can report value origins.
 
-        Symbol.origin comes from the patch series in
-        prebuilts/tools/.../kconfiglib/patches/. Without it a tool could still
-        produce output, but it would be guesswork -- and once 'configdefault'
-        is in use the node-level fallback is not even sound, because
-        _finalize_sym() inserts into sym.defaults. So refuse instead.
+        Symbol.origin is provided by upstream kconfiglib. Without it a tool
+        could still produce output, but it would be guesswork -- and once
+        'configdefault' is in use the node-level fallback is not even sound,
+        because _finalize_sym() inserts into sym.defaults. So refuse instead.
         """
         if hasattr(kconfiglib.Symbol, "origin"):
             return
         sys.exit(
-            "error: this kconfiglib does not support value-origin tracking\n"
-            "       (kconfiglib.Symbol has no 'origin' attribute).\n"
-            "\n"
+            "error: traceconfig requires kconfiglib with Symbol.origin support.\n"
             "       imported from: %s\n"
             "       version:       %s\n"
             "\n"
-            "       Expected the patched copy in %s.\n"
-            "       Sync prebuilts/tools and re-source build/envsetup.sh, or\n"
-            "       see %s/README.vela.md."
+            "       Install an upstream kconfiglib build containing commit %s."
             % (
                 getattr(kconfiglib, "__file__", "<unknown>"),
                 getattr(kconfiglib, "VERSION", "<unknown>"),
-                _PREBUILT_HINT,
-                _PREBUILT_HINT,
+                _ORIGIN_CHANGE,
             )
         )
 
