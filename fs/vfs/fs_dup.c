@@ -56,6 +56,11 @@
 
 int file_dup(FAR struct file *filep, int minfd, int flags)
 {
+  if (filep == NULL)
+    {
+      return -EINVAL;
+    }
+
   return fdlist_dupfile(nxsched_get_fdlist_from_tcb(this_task()),
                         flags, minfd, filep);
 }
