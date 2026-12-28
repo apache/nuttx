@@ -598,7 +598,7 @@ BBSRAM        n/a           arch/arm/src/stm32f7/stm32_bbsram.c
 CAPTURE       n/a           arch/arm/src/stm32f7/stm32_capture.c   
 FOC           n/a           arch/arm/src/stm32f7/stm32_foc.c       
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
-PWM           v2            arch/arm/src/common/stm32/stm32_pwm_m3m4_v1v2v3.c
+PWM           v2            arch/arm/src/common/stm32/stm32_pwm.c
 QENCODER      n/a           arch/arm/src/common/stm32/stm32_qencoder.c  
 SAI           n/a           arch/arm/src/stm32f7/stm32_sai.c       
 USB host      n/a           arch/arm/src/stm32f7/stm32_otghost.c   
@@ -1093,8 +1093,7 @@ of a peripheral on a given core is ``V1``.
 
 - Follow the same convention as headers: ``stm32_gpio_m3m4_v1v2.c``,
   ``stm32_adc_m0_v1.c``, ``stm32_gpio_m33m55_v1.c``,
-  ``stm32_serial_m33m55_v3.c``, ``stm32_spi_m0_v1v2.c``, and
-  ``stm32_pwm_m3m4_v1v2v3.c``
+  ``stm32_serial_m33m55_v3.c`` and ``stm32_spi_m0_v1v2.c``
 
 **Kconfig symbol naming** (``CONFIG_STM32_HAVE_IP_<PERIPH>_<CORE>_<VERSION>``):
 
