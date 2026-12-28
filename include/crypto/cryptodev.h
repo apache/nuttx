@@ -507,11 +507,6 @@ struct crypt_stateless
   struct crypt_op cop;
 };
 
-/* hamc buffer, software & hardware need it */
-
-extern const uint8_t hmac_ipad_buffer[HMAC_MAX_BLOCK_LEN];
-extern const uint8_t hmac_opad_buffer[HMAC_MAX_BLOCK_LEN];
-
 #define CRYPTO_MAX_MAC_LEN  20
 
 /* done against open of /dev/crypto, to get a cloned descriptor.

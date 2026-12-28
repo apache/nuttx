@@ -1189,6 +1189,7 @@ config GD32H7_PKCAU
 	bool "Public key cryptographic acceleration unit (PKCAU)"
 	default n
 	depends on GD32H7_GD32H77X_78X && CRYPTO_CRYPTODEV_HARDWARE
+	depends on CRYPTO_SW_RSA && CRYPTO_SW_SHA2
 	---help---
 		Register the PKCAU with /dev/crypto as a key-operation driver:
 		RSA modular exponentiation, plain and CRT (CRK_MOD_EXP,

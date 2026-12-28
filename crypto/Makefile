@@ -109,7 +109,6 @@ ifeq ($(CONFIG_CRYPTO_SW_CURVE25519),y)
 endif
 
 ifeq ($(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO),y)
-  CRYPTO_CSRCS += hmac_buff.c
   CRYPTO_CSRCS += siphash.c
   CRYPTO_CSRCS += bn.c
 ifeq ($(CONFIG_CRYPTO_SW_AES),y)

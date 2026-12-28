@@ -327,6 +327,7 @@ static int authcompute(struct cryptop *crp, struct cryptodesc *crd,
 {
   unsigned char aalg[AALG_MAX_RESULT_LEN];
   const struct auth_hash *axf;
+  uint8_t opad[HMAC_MAX_BLOCK_LEN];
   int err = 0;
 
   axf = data->hw_axf;
@@ -357,7 +358,8 @@ static int authcompute(struct cryptop *crp, struct cryptodesc *crd,
         axf->update(data->hw_octx, (uint8_t *)crd->crd_key,
                     crd->crd_klen / 8);
 
-        axf->update(data->hw_octx, hmac_opad_buffer,
+        memset(opad, HMAC_OPAD_VAL, sizeof(opad));
+        axf->update(data->hw_octx, opad,
                     axf->blocksize - (crd->crd_klen / 8));
 
         axf->update(data->hw_octx, aalg, axf->hashsize);
@@ -377,6 +379,7 @@ static void esp32_pbkdf2_rekey(struct esp32_crypto_data *data,
                                const caddr_t key, size_t klen)
 {
   uint8_t keybuf[128];
+  uint8_t pad[HMAC_MAX_BLOCK_LEN];
   size_t k;
 
   memcpy(keybuf, key, klen);
@@ -387,7 +390,8 @@ static void esp32_pbkdf2_rekey(struct esp32_crypto_data *data,
 
   axf->init(data->hw_ictx);
   axf->update(data->hw_ictx, keybuf, klen);
-  axf->update(data->hw_ictx, hmac_ipad_buffer, axf->blocksize - klen);
+  memset(pad, HMAC_IPAD_VAL, sizeof(pad));
+  axf->update(data->hw_ictx, pad, axf->blocksize - klen);
   axf->init(data->hw_octx);
 }
 
@@ -481,6 +485,7 @@ static int esp32_newsession(uint32_t *sid, struct cryptoini *cri)
   struct esp32_crypto_data *prev = NULL;
   struct esp32_crypto_data *data;
   const struct auth_hash *axf;
+  uint8_t ipad[HMAC_MAX_BLOCK_LEN];
   int i;
   int k;
 
@@ -613,7 +618,8 @@ static int esp32_newsession(uint32_t *sid, struct cryptoini *cri)
             axf->init(data->hw_ictx);
             axf->update(data->hw_ictx, (uint8_t *)cri->cri_key,
                         cri->cri_klen / 8);
-            axf->update(data->hw_ictx, hmac_ipad_buffer,
+            memset(ipad, HMAC_IPAD_VAL, sizeof(ipad));
+            axf->update(data->hw_ictx, ipad,
                         axf->blocksize - (cri->cri_klen / 8));
 
             axf->init(data->hw_octx);

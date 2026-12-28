@@ -106,7 +106,7 @@ if(CONFIG_CRYPTO)
   endif()
 
   if(CONFIG_CRYPTO_CRYPTODEV_SOFTWARE_CRYPTO)
-    list(APPEND SRCS hmac_buff.c siphash.c bn.c)
+    list(APPEND SRCS siphash.c bn.c)
     if(CONFIG_CRYPTO_SW_AES)
       list(APPEND SRCS key_wrap.c)
     endif()
