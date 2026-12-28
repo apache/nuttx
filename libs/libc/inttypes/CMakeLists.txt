@@ -21,4 +21,4 @@
 # ##############################################################################
 
 target_sources(c PRIVATE lib_imaxabs.c lib_imaxdiv.c lib_strtoimax.c
-                         lib_strtoumax.c lib_wcstoumax.c)
+                         lib_strtoumax.c lib_wcstoimax.c lib_wcstoumax.c)
