@@ -488,6 +488,7 @@
 "wcstoll","wchar.h","","long long int","FAR const wchar_t *","FAR wchar_t **","int"
 "wcstombs","stdlib.h","","size_t","FAR char *","FAR const wchar_t *","size_t"
 "wcstoul","wchar.h","","unsigned long int","FAR const wchar_t *","FAR wchar_t **","int"
+"wcstoumax","inttypes.h","","uintmax_t","FAR const wchar_t *","FAR wchar_t **","int"
 "wcswcs","wchar.h","","FAR wchar_t *","FAR const wchar_t *","FAR const wchar_t *"
 "wcswidth","wchar.h","","int","FAR const wchar_t *","size_t"
 "wcsxfrm","wchar.h","","size_t","FAR wchar_t *","FAR const wchar_t *","size_t"
