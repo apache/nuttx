@@ -148,7 +148,12 @@ static ssize_t part_read(FAR struct inode *inode, FAR unsigned char *buffer,
   FAR struct part_struct_s *dev = inode->i_private;
   FAR struct inode *parent = dev->parent;
 
-  if (start_sector + nsectors > dev->nsectors)
+  if (start_sector >= (blkcnt_t)dev->nsectors)
+    {
+      return -EINVAL;
+    }
+
+  if (nsectors > dev->nsectors - start_sector)
     {
       nsectors = dev->nsectors - start_sector;
     }
@@ -172,7 +177,12 @@ static ssize_t part_write(FAR struct inode *inode,
   FAR struct part_struct_s *dev = inode->i_private;
   FAR struct inode *parent = dev->parent;
 
-  if (start_sector + nsectors > dev->nsectors)
+  if (start_sector >= (blkcnt_t)dev->nsectors)
+    {
+      return -EFBIG;
+    }
+
+  if (nsectors > dev->nsectors - start_sector)
     {
       nsectors = dev->nsectors - start_sector;
     }
@@ -226,29 +236,44 @@ static int part_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
           FAR struct partition_info_s *info =
             (FAR struct partition_info_s *)ptr_arg;
 
-          if (info != NULL)
+          if (info == NULL)
             {
-              info->numsectors  = dev->nsectors;
-              info->sectorsize  = dev->sectorsize;
-              info->startsector = dev->firstsector;
-
-              strlcpy(info->parent, dev->parent->i_name,
-                      sizeof(info->parent));
-
-              ret = OK;
+              ret = -EINVAL;
+              break;
             }
+
+          info->numsectors  = dev->nsectors;
+          info->sectorsize  = dev->sectorsize;
+          info->startsector = dev->firstsector;
+
+          strlcpy(info->parent, dev->parent->i_name,
+                  sizeof(info->parent));
+
+          ret = OK;
         }
         break;
 
       default:
         if (parent->u.i_bops->ioctl)
           {
+            struct mtd_protect_s kprot;
+
             if (cmd == MTDIOC_PROTECT || cmd == MTDIOC_UNPROTECT)
               {
-                FAR struct mtd_protect_s *prot =
-                  (FAR struct mtd_protect_s *)ptr_arg;
+                FAR const struct mtd_protect_s *prot =
+                  (FAR const struct mtd_protect_s *)ptr_arg;
 
-                prot->startblock += dev->firstsector;
+                if (prot == NULL || prot->startblock < 0 ||
+                    prot->startblock >= dev->nsectors ||
+                    prot->nblocks > (size_t)(dev->nsectors -
+                                             prot->startblock))
+                  {
+                    return -EINVAL;
+                  }
+
+                kprot = *prot;
+                kprot.startblock += dev->firstsector;
+                arg = (unsigned long)(uintptr_t)&kprot;
               }
 
             ret = parent->u.i_bops->ioctl(parent, cmd, arg);
@@ -261,16 +286,24 @@ static int part_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
                     if (base != NULL && *base != NULL)
                       {
                         *(FAR uint8_t **)base +=
-                          dev->firstsector * dev->sectorsize;
+                          (size_t)dev->firstsector * dev->sectorsize;
                       }
                   }
                 else if (cmd == MTDIOC_GEOMETRY)
                   {
                     FAR struct mtd_geometry_s *mgeo =
                       (FAR struct mtd_geometry_s *)ptr_arg;
-                    uint32_t blkper = mgeo->erasesize / mgeo->blocksize;
 
-                    mgeo->neraseblocks = dev->nsectors / blkper;
+                    if (mgeo != NULL && mgeo->blocksize != 0)
+                      {
+                        uint32_t blkper =
+                          mgeo->erasesize / mgeo->blocksize;
+
+                        if (blkper != 0)
+                          {
+                            mgeo->neraseblocks = dev->nsectors / blkper;
+                          }
+                      }
                   }
               }
           }
@@ -332,7 +365,9 @@ int register_partition_with_inode(FAR const char *partition,
   struct geometry geo;
   int ret;
 
-  if (parent == NULL)
+  if (parent == NULL || parent->u.i_bops == NULL ||
+      parent->u.i_bops->geometry == NULL ||
+      firstsector < 0 || nsectors <= 0)
     {
       return -EINVAL;
     }
@@ -350,11 +385,18 @@ int register_partition_with_inode(FAR const char *partition,
   dev->firstsector = firstsector;
   dev->nsectors    = nsectors;
 
-  /* Get sector size */
+  /* Get sector size and validate partition bounds against parent geometry */
 
   ret = parent->u.i_bops->geometry(parent, &geo);
   if (ret < 0)
     {
+      goto errout_free;
+    }
+
+  if ((blkcnt_t)firstsector >= geo.geo_nsectors ||
+      (blkcnt_t)nsectors > geo.geo_nsectors - (blkcnt_t)firstsector)
+    {
+      ret = -EINVAL;
       goto errout_free;
     }
 
