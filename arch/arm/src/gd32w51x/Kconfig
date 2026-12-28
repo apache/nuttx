@@ -45,6 +45,23 @@ config ARCH_CHIP_GD32W515TG
 
 endchoice # GD32W51x Chip Selection
 
+choice
+	prompt "System clock"
+	default GD32W51X_SYSCLK_180MHZ
+	depends on ARCH_CHIP_GD32W51X
+
+config GD32W51X_SYSCLK_180MHZ
+	bool "180 MHz (PLL VCO 360 MHz)"
+
+config GD32W51X_SYSCLK_168MHZ
+	bool "168 MHz (PLL VCO 336 MHz)"
+	---help---
+		Required by the USBFS: its 48 MHz clock is the PLL VCO through an
+		integer divider, 336 MHz / 7.  No divider of the 360 MHz VCO gives
+		48 MHz.  APB2 runs at 84 MHz and APB1 at 42 MHz.
+
+endchoice # System clock
+
 menu "GD32W51x Peripheral Support"
 
 config GD32W51X_USART0
@@ -105,6 +122,22 @@ config GD32W51X_GPIO_IRQ
 	---help---
 		Enable interrupt support on GPIO pins through the EXTI block
 		(16 lines; 5..9 and 10..15 are shared vectors).
+
+config GD32W51X_SDIO
+	bool "SDIO"
+	default n
+	select ARCH_HAVE_SDIO
+	select ARCH_HAVE_SDIO_PREFLIGHT
+	select SCHED_WORKQUEUE
+	select SCHED_HPWORK
+	select SDIO_BLOCKSETUP if MMCSD_SDIO
+	---help---
+		SD card through the SDIO controller (4-bit bus).  The board
+		provides the pins (GPIO_SDIO_*) in board.h, and may override the
+		dividers of the card clock (SDIO_INIT_CLKDIV, SDIO_MMCXFR_CLKDIV
+		and SDIO_SDXFR_CLKDIV, see hardware/gd32w51x_sdio.h); the SDIO
+		kernel clock is the PLL VCO / 8 (45 MHz, or 42 MHz with the
+		168 MHz system clock).
 
 config GD32W51X_SPI
 	bool
@@ -249,13 +282,153 @@ config GD32W51X_RNG
 		Hardware TRNG, registered as /dev/random.  Note that its
 		interrupt is shared with the hash accelerator (HAU).
 
+config GD32W51X_USBFS
+	bool "USBFS"
+	default n
+	depends on GD32W51X_SYSCLK_168MHZ
+	select USBHOST_HAVE_ASYNCH if USBHOST
+	---help---
+		The USB full-speed controller, in device mode (USBDEV) or in host
+		mode (USBHOST), not both.  It is the OTG core of the STM32F4 OTG
+		FS.  Its 48 MHz clock is the PLL VCO / 7: it needs the 168 MHz
+		system clock.
+
 config GD32W51X_CRC
 	bool "Hardware CRC unit"
 	default n
 	---help---
 		CRC-32 calculation unit.
 
+config GD32W51X_CAU
+	bool "Cryptographic acceleration unit (CAU)"
+	default n
+	depends on CRYPTO
+	---help---
+		AES-128/192/256 in ECB, CBC and CTR modes, by polling.  It
+		provides aes_cypher() (CONFIG_CRYPTO_AES) and, with
+		CONFIG_CRYPTO_CRYPTODEV_HARDWARE, the AES-CBC and AES-CTR
+		algorithms of /dev/crypto.  The Wi-Fi uses the CAU too, under
+		the same lock.
+
+config GD32W51X_HAU
+	bool "Hash acceleration unit (HAU)"
+	default n
+	depends on CRYPTO_CRYPTODEV_HARDWARE
+	---help---
+		MD5, SHA-1, SHA-224 and SHA-256, and their HMAC, for
+		/dev/crypto, by polling.  The state of a message is saved
+		between two requests, so sessions can be interleaved, and the
+		Wi-Fi can use the HAU in between.
+
+config GD32W51X_EFUSE
+	bool "EFUSE as an efuse device"
+	default n
+	depends on EFUSE
+	---help---
+		gd32_efuse_initialize() registers the 256 bytes of the efuse as
+		an efuse character device: control bytes, RoTPK key, product
+		UID, RF data and user data.  The AES key, the debug password,
+		the IAK/GSSA and the hardware unique key are refused, and so is
+		every write unless the option below is set.
+
+config GD32W51X_EFUSE_WRITE_USER
+	bool "Program the EFUSE user data (irreversible)"
+	default n
+	depends on GD32W51X_EFUSE
+	---help---
+		Allow programming bytes 216 to 245 of the efuse, the user data
+		without its last two bytes: they hold the factory calibration
+		of VREFINT.  A bit goes from 0 to 1 once and never back.
+
 endmenu # GD32W51x Peripheral Support
+
+menu "SDIO Configuration"
+	depends on GD32W51X_SDIO
+
+config GD32W51X_SDIO_DMA
+	bool "Support DMA data transfers"
+	default y
+	depends on GD32W51X_DMA && !GD32W51X_SDIO_WIDTH_D1_ONLY
+	select SDIO_DMA
+	---help---
+		Move the data through DMA1 channel 3, with the SDIO as the flow
+		controller.  Without it the CPU empties the FIFO and overruns are
+		likely.
+
+config GD32W51X_SDIO_CARD
+	bool "SDIO card support"
+	default n
+	---help---
+		Support for SDIO cards (not only memory cards).
+
+config GD32W51X_SDIO_WIDTH_D1_ONLY
+	bool "Use D0 only"
+	default n
+	---help---
+		Run the card on a 1-bit bus instead of the 4-bit one.  The data
+		then goes through the FIFO: DMA is only used on the 4-bit bus.
+
+endmenu # SDIO Configuration
+
+menu "USBFS Configuration"
+	depends on GD32W51X_USBFS
+
+config GD32W51X_USBFS_REGDEBUG
+	bool "Register level debug"
+	depends on DEBUG_USB_INFO
+	default n
+	---help---
+		Output detailed register-level USB debug information.  Requires
+		also CONFIG_DEBUG_USB_INFO.
+
+if USBHOST
+
+config GD32W51X_USBFS_RXFIFO_SIZE
+	int "Host Rx FIFO size"
+	default 128
+	---help---
+		Size of the host Rx FIFO in 32-bit words.  The three FIFOs share
+		the 320 words (1.25 KB) of the USBFS FIFO memory.
+
+config GD32W51X_USBFS_NPTXFIFO_SIZE
+	int "Host non-periodic Tx FIFO size"
+	default 96
+	---help---
+		Size of the host non-periodic Tx FIFO in 32-bit words.
+
+config GD32W51X_USBFS_PTXFIFO_SIZE
+	int "Host periodic Tx FIFO size"
+	default 96
+	---help---
+		Size of the host periodic Tx FIFO in 32-bit words.
+
+config GD32W51X_USBFS_DESCSIZE
+	int "Host descriptor size"
+	default 128
+	---help---
+		Maximum size of a descriptor, in bytes.
+
+config GD32W51X_USBFS_SOFINTR
+	bool "Host SOF interrupts"
+	default n
+
+config GD32W51X_USBFS_VBUS_CONTROL
+	bool "Host VBUS control"
+	default y
+	---help---
+		The board switches the VBUS supply of the USB connector with
+		gd32_usbhost_vbusdrive().
+
+config GD32W51X_USBFS_PKTDUMP
+	bool "Host packet dump"
+	depends on DEBUG_USB_INFO
+	default n
+	---help---
+		Dump all incoming and outgoing USB packets.
+
+endif # USBHOST
+
+endmenu # USBFS Configuration
 
 menu "SPI Configuration"
 	depends on GD32W51X_SPI
@@ -305,19 +478,52 @@ config GD32W51X_ADC_CLOCK
 	default 11250000
 	---help---
 		Derived from PCLK2 (90 MHz) by a prescaler of 2/4/6/8.  The
-		default is PCLK2/8 = 11.25 MHz, a conservative choice: the maximum
-		ADC clock is not stated in the vendor documentation.
+		default is PCLK2/8 = 11.25 MHz.  The maximum of the datasheet is
+		35 MHz.
 
 config GD32W51X_ADC_SAMPLETIME
 	int "ADC sample time selector"
 	default 4
 	range 0 7
 	---help---
-		Sample time per channel, as the ADC_SAMPTx field encoding:
-		0=3, 1=15, 2=28, 3=56, 4=84, 5=112, 6=144, 7=480 cycles.
+		Sample time of the external channels, as the ADC_SAMPTx field
+		encoding: 0=1.5, 1=14.5, 2=27.5, 3=55.5, 4=83.5, 5=111.5,
+		6=143.5, 7=479.5 cycles.  The internal channels (temperature
+		sensor, VREFINT and VBAT) always use 479.5 cycles.
 
 		Note: a routine sequence takes at most 9 channels on this chip,
 		not 16.
+
+config GD32W51X_ADC_DMA
+	bool "Read the conversions with DMA"
+	default n
+	depends on GD32W51X_DMA
+	---help---
+		Move every result to memory with DMA1 channel 4 instead of reading
+		it in the ADC interrupt.  The results reach the upper half in
+		blocks of GD32W51X_ADC_DMA_NSEQ sequences.
+
+config GD32W51X_ADC_CONTINUOUS
+	bool "Continuous conversion"
+	default n
+	depends on GD32W51X_ADC_DMA
+	---help---
+		The first ANIOC_TRIGGER starts the conversions, which then go on
+		without a trigger until the device is closed.  The rate is given
+		by the ADC clock, the sample times and the number of channels.
+		The upper half drops the results that do not fit in its FIFO
+		(ADC_FIFOSIZE): make it hold more than one block.
+
+config GD32W51X_ADC_DMA_NSEQ
+	int "Sequences per half DMA buffer"
+	default 16 if GD32W51X_ADC_CONTINUOUS
+	default 1
+	range 1 256
+	depends on GD32W51X_ADC_DMA
+	---help---
+		Number of complete channel sequences in each half of the DMA
+		buffer.  Without GD32W51X_ADC_CONTINUOUS the results reach the
+		upper half only after this number of triggers.
 
 endmenu # ADC Configuration
 
@@ -405,3 +611,69 @@ config GD32W51X_PM_SERIAL_ACTIVITY
 		received character.
 
 endmenu # Power Management Configuration
+
+menu "Wi-Fi Configuration"
+	depends on EXPERIMENTAL && NET
+
+config GD32W51X_WIFI
+	bool "Wi-Fi (work in progress)"
+	default n
+	depends on ARCH_FPU && !PM
+	select NETDEVICES
+	select NET_ETHERNET
+	select WIRELESS
+	select DRIVERS_IEEE80211
+	select DRIVERS_WIRELESS
+	select NETDEV_WIRELESS_IOCTL
+	select GD32W51X_RNG
+	select SCHED_WORKQUEUE
+	select SCHED_LPWORK
+	---help---
+		Enable the GD32W51x Wi-Fi (802.11 b/g/n 1x1).  The MAC firmware
+		is the prebuilt libgd32w51x_wifi.a of the GigaDevice Wi-Fi SDK,
+		fetched at build time (see Sdk.mk); the OS binding is the sys_*
+		facade of the SDK.
+
+		The library uses the hardware floating point calling convention
+		(ARCH_FPU).  It keeps the MAC awake by itself, which the NuttX
+		power management does not know: not with PM.
+
+		The RF supports a 26 MHz or a 40 MHz crystal, but the SDK is
+		built for 40 MHz (PLATFORM_CRYSTAL of its config/platform_def.h).
+
+if GD32W51X_WIFI
+
+config GD32W51X_WIFI_SDK_PATH
+	string "Path to a local GD32W51x Wi-Fi SDK (optional)"
+	default ""
+	---help---
+		Leave EMPTY (the default) so that the build fetches the SDK by
+		itself, pinned to the validated commit -- that is how the CI
+		builds, with nothing preinstalled.  Fill it in only to point at
+		a local copy of the same files.  The V1.0.5 archive of
+		gd32mcu.com holds another build of the library (2025-12-16),
+		which the build reports as not validated.
+
+		VERSION VALIDATED IN THIS PORT: SDK V1.0.5, commit 5a8d776 of
+		github.com/JorgeGzm/gd32w51x_wifi_lib.  The build warns when the
+		prebuilt libgd32w51x_wifi.a differs from the validated one.
+
+config GD32W51X_WIFI_WPA3
+	bool "WPA3 (SAE)"
+	default y
+	depends on !CRYPTO_MBEDTLS
+	---help---
+		Join WPA3-Personal (SAE) networks, and WPA2/WPA3 transition
+		networks with SAE.  The prebuilt library implements SAE on top
+		of big number and elliptic curve helpers built here from the
+		mbedTLS of the SDK (bignum and ecp only, in software), which
+		adds about 40 KB of code.
+
+		Not available with the mbedTLS of the applications
+		(CRYPTO_MBEDTLS): both would define the mbedtls_* symbols.
+		Without it, SAE fails at once and a transition network is
+		joined with WPA2-PSK.
+
+endif # GD32W51X_WIFI
+
+endmenu # Wi-Fi Configuration

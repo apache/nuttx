@@ -31,6 +31,7 @@
 #include "arm_internal.h"
 #include "chip.h"
 #include "gd32w51x.h"
+#include "hardware/gd32w51x_fmc.h"
 #include "hardware/gd32w51x_gpio.h"
 #include "hardware/gd32w51x_rcu.h"
 #include "gd32w51x_gpio.h"
@@ -62,10 +63,30 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: gd32w51x_tzen
+ *
+ * Description:
+ *   Return true if TrustZone is enabled.  TZEN_STAT is the state since the
+ *   last reset, set by the option byte or, in a chip without option bytes,
+ *   by the efuse.  It reads the same through the non-secure alias in both
+ *   security states.
+ *
+ ****************************************************************************/
+
+bool gd32w51x_tzen(void)
+{
+  return (getreg32(GD32W51X_FMC_OBSTAT) & FMC_OBSTAT_TZEN) != 0;
+}
+
+/****************************************************************************
  * Name: gd32w51x_tzinit
  *
  * Description:
- *   NuttX runs in secure state but reaches every peripheral through its
+ *   With TZEN clear (the GD32W515P-EVAL out of the box) the core runs in
+ *   non-secure state, nothing is secure and there is nothing to do.
+ *
+ *   With TZEN set (the GD-xD-W515-EVAL) the core boots in secure state.
+ *   NuttX stays there but reaches every peripheral through its
  *   non-secure alias (see gd32w51x_memorymap.h).  The bus peripherals
  *   (TZSPC) are already non-secure out of reset and the RCU accepts
  *   non-secure accesses (RCU_SECP_CFG = 0); only the GPIO pins need to be
@@ -86,6 +107,11 @@
 void gd32w51x_tzinit(void)
 {
   uint32_t enabled;
+
+  if (!gd32w51x_tzen())
+    {
+      return;
+    }
 
   /* The SCFG registers are only reachable with the port clocked; the
    * secure alias is the only one that can write them.
@@ -111,7 +137,8 @@ void gd32w51x_tzinit(void)
  *   Mark one pin secure or non-secure.  The alternate functions of the
  *   secure peripherals (e.g. the QSPI) only reach secure pins.  Once a pin
  *   is secure, its port registers can no longer be reached through the
- *   non-secure alias, so configure the pin first.
+ *   non-secure alias, so configure the pin first.  Nothing to do with
+ *   TZEN clear.
  *
  ****************************************************************************/
 
@@ -120,6 +147,11 @@ void gd32w51x_gpio_setsecure(uint32_t pinset, bool secure)
   uint32_t port = (pinset & GPIO_CFG_PORT_MASK) >> GPIO_CFG_PORT_SHIFT;
   uint32_t pin  = (pinset & GPIO_CFG_PIN_MASK) >> GPIO_CFG_PIN_SHIFT;
   uint32_t regaddr;
+
+  if (!gd32w51x_tzen())
+    {
+      return;
+    }
 
   regaddr = GD32W51X_GPIOA_BASE + port * 0x400 + GD32W51X_SECURE_ALIAS +
             GD32W51X_GPIO_SCFG_OFFSET;

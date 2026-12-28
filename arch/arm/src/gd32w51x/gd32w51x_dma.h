@@ -65,6 +65,12 @@
 #define GD32_DMA_MULTI_DATA_MODE   (0)  /* Multi data mode, FIFO enabled */
 #define GD32_DMA_SINGLE_DATA_MODE  (1)  /* Single data mode, direct mode */
 
+/* Or'ed with the data mode: the peripheral, not the DMA, is the flow
+ * controller (the SDIO); the transfer number is then ignored.
+ */
+
+#define GD32_DMA_PERIPH_FLOWCTL    (0x80)
+
 /* The DMA controller */
 
 #define GD32_DMA            (GD32W51X_DMA_BASE)
@@ -204,7 +210,8 @@ void gd32_dma_channel_free(DMA_HANDLE handle);
  * Input Parameters:
  *   handle    - DMA handle allocated by gd32_dma_channel_alloc()
  *   arg       - A pointer to a struct gd32_dma_config_s instance
- *   data_mode - GD32_DMA_SINGLE_DATA_MODE or GD32_DMA_MULTI_DATA_MODE
+ *   data_mode - GD32_DMA_SINGLE_DATA_MODE or GD32_DMA_MULTI_DATA_MODE,
+ *               possibly or'ed with GD32_DMA_PERIPH_FLOWCTL
  *
  ****************************************************************************/
 

@@ -44,6 +44,7 @@
 #include "hardware/gd32w51x_exti.h"
 #include "hardware/gd32w51x_rcu.h"
 #include "chip.h"
+#include "gd32w51x_clockconfig.h"
 #include "gd32w51x_pm.h"
 
 #ifdef CONFIG_RTC
@@ -115,7 +116,7 @@
 
 #define RTC_IRC32K_FREQUENCY    32000
 #define RTC_CALIB_CLOCKS        3200
-#define RTC_CALIB_TIMEOUT       (BOARD_SYSCLK_FREQUENCY / 50)
+#define RTC_CALIB_TIMEOUT       (GD32W51X_SYSCLK_FREQ / 50)
 
 /* RCU_RSTSCK register (IRC32K control) */
 
@@ -285,7 +286,7 @@ static uint32_t rtc_sync_prescaler(void)
   getreg32(GD32W51X_RTC_TIME);
   getreg32(GD32W51X_RTC_DATE);
 
-  freq   = (uint32_t)(((uint64_t)ticks * diva * BOARD_SYSCLK_FREQUENCY) /
+  freq   = (uint32_t)(((uint64_t)ticks * diva * GD32W51X_SYSCLK_FREQ) /
                        cycles);
 
   if (i < ticks ||

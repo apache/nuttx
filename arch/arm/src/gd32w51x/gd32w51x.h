@@ -49,6 +49,18 @@
 void gd32w51x_boardinitialize(void);
 
 /****************************************************************************
+ * Name: gd32w51x_tzen
+ *
+ * Description:
+ *   Return true if the TrustZone option bit (TZEN) is set.  The core then
+ *   runs in secure state; with TZEN clear it runs in non-secure state and
+ *   every security register reads as zero and ignores writes.
+ *
+ ****************************************************************************/
+
+bool gd32w51x_tzen(void);
+
+/****************************************************************************
  * Name: gd32w51x_tzinit
  *
  * Description:

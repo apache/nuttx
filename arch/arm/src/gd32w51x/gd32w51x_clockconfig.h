@@ -40,13 +40,22 @@
  *   -> /2 (PLLP) -> SYSCLK 180 MHz
  *   AHB = 180 MHz, APB2 = 90 MHz, APB1 = 45 MHz
  *
+ * or, with CONFIG_GD32W51X_SYSCLK_168MHZ (USBFS), a 336 MHz VCO: SYSCLK
+ * 168 MHz, APB2 84 MHz, APB1 42 MHz and 48 MHz for the USBFS (VCO / 7).
+ *
  * The prescaler is set so the VCO input is 1 MHz: the crystal must be a
  * whole number of MHz (the GD-xD-W515-EVAL has 25 MHz, the vendor
  * library assumes 40 MHz).
  */
 
 #define GD32W51X_HXTAL_FREQ     BOARD_HXTAL_FREQUENCY
-#define GD32W51X_SYSCLK_FREQ    180000000
+#ifdef CONFIG_GD32W51X_SYSCLK_168MHZ
+#  define GD32W51X_PLLVCO_FREQ  336000000
+#else
+#  define GD32W51X_PLLVCO_FREQ  360000000
+#endif
+
+#define GD32W51X_SYSCLK_FREQ    (GD32W51X_PLLVCO_FREQ / 2)
 #define GD32W51X_AHB_FREQ       GD32W51X_SYSCLK_FREQ
 #define GD32W51X_PCLK2_FREQ     (GD32W51X_SYSCLK_FREQ / 2)
 #define GD32W51X_PCLK1_FREQ     (GD32W51X_SYSCLK_FREQ / 4)
@@ -62,7 +71,7 @@
  *
  * Description:
  *   Switch the system clock from the IRC16M reset state to the PLL fed by
- *   the HXTAL, at 180 MHz.
+ *   the HXTAL, at GD32W51X_SYSCLK_FREQ.
  *
  ****************************************************************************/
 

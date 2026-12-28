@@ -48,6 +48,19 @@ ifeq ($(CONFIG_GD32W51X_SPI),y)
 CHIP_CSRCS += gd32w51x_spi.c
 endif
 
+ifeq ($(CONFIG_GD32W51X_USBFS),y)
+ifeq ($(CONFIG_USBDEV),y)
+CHIP_CSRCS += gd32w51x_usbfsdev.c
+endif
+ifeq ($(CONFIG_USBHOST),y)
+CHIP_CSRCS += gd32w51x_usbfshost.c
+endif
+endif
+
+ifeq ($(CONFIG_GD32W51X_SDIO),y)
+CHIP_CSRCS += gd32w51x_sdio.c
+endif
+
 ifeq ($(CONFIG_GD32W51X_QSPI),y)
 CHIP_CSRCS += gd32w51x_qspi.c
 endif
@@ -90,4 +103,25 @@ endif
 
 ifeq ($(CONFIG_GD32W51X_CRC),y)
 CHIP_CSRCS += gd32w51x_crc.c
+endif
+
+ifeq ($(CONFIG_GD32W51X_CAU),y)
+CHIP_CSRCS += gd32w51x_cau.c
+endif
+
+ifeq ($(CONFIG_GD32W51X_HAU),y)
+CHIP_CSRCS += gd32w51x_hau.c
+endif
+
+ifeq ($(CONFIG_CRYPTO_CRYPTODEV_HARDWARE),y)
+CHIP_CSRCS += gd32w51x_crypto.c
+endif
+
+ifeq ($(CONFIG_GD32W51X_EFUSE),y)
+CHIP_CSRCS += gd32w51x_efuse.c
+endif
+
+ifeq ($(CONFIG_GD32W51X_WIFI),y)
+include chip/Sdk.mk
+include chip/gdwifi/Wireless.mk
 endif

@@ -55,8 +55,8 @@
 #define GD32W51X_FMC_OBSTAT_OFFSET  0x001c  /* Option byte status register */
 #define GD32W51X_FMC_OBR_OFFSET     0x0040  /* Option byte register */
 #define GD32W51X_FMC_OBUSER_OFFSET  0x0044  /* Option byte user register */
-#define GD32W51X_FMC_OBWRP0_OFFSET  0x0048  /* Write protection area 0 */
-#define GD32W51X_FMC_OBWRP1_OFFSET  0x004c  /* Write protection area 1 */
+#define GD32W51X_FMC_OBWRP0_OFFSET  0x0050  /* Write protection area 0 */
+#define GD32W51X_FMC_OBWRP1_OFFSET  0x005c  /* Write protection area 1 */
 #define GD32W51X_FMC_NODEC0_OFFSET  0x0070  /* NO-RTDEC region register 0 */
 #define GD32W51X_FMC_NODEC1_OFFSET  0x0074  /* NO-RTDEC region register 1 */
 #define GD32W51X_FMC_NODEC2_OFFSET  0x0078  /* NO-RTDEC region register 2 */
@@ -120,6 +120,8 @@
 
 #define FMC_OBSTAT_SPC               (1 << 1)  /* Security protection 1 */
 #define FMC_OBSTAT_WP                (1 << 2)  /* Write/erase protection */
+#define FMC_OBSTAT_TZEN              (1 << 3)  /* TrustZone enabled */
+#define FMC_OBSTAT_FMCOB             (1 << 5)  /* Option bytes exist */
 
 /* Option byte register */
 
@@ -127,10 +129,8 @@
 #define FMC_OBR_SPC_MASK             (0xff << FMC_OBR_SPC_SHIFT)
 #  define FMC_OBR_SPC_NONE           (0xaa << FMC_OBR_SPC_SHIFT)
 #  define FMC_OBR_SPC_LEVEL1         (0xcc << FMC_OBR_SPC_SHIFT)
-#define FMC_OBR_NWDG_HW              (1 << 9)  /* Software watchdog */
-#define FMC_OBR_NRST_STDBY           (1 << 10) /* No reset entering standby */
-#define FMC_OBR_NRST_DPSLP           (1 << 11) /* No reset in deepsleep */
 #define FMC_OBR_SRAM1_RST            (1 << 12) /* Erase SRAM1 on reset */
+#define FMC_OBR_TZEN                 (1 << 15) /* TrustZone enable */
 
 /* Option byte write protection area registers */
 

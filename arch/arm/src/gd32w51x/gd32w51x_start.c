@@ -81,7 +81,8 @@ const uintptr_t g_idle_topstack = IDLE_STACK;
  *   With the TZEN option bit set the core boots in secure state through
  *   the secure alias of the flash (0x0c000000).  The image is linked at
  *   the non-secure alias (0x08000000); with the SAU disabled every address
- *   is secure, so the code runs from there as well.
+ *   is secure, so the code runs from there as well.  With TZEN clear the
+ *   core boots in non-secure state from 0x08000000.
  *
  ****************************************************************************/
 
@@ -149,8 +150,8 @@ void __start(void)
   arm_stack_check_init();
 #endif
 
-  /* Hand the GPIO pins and the bus masters to the non-secure world, so
-   * that the non-secure aliases used by every driver work.
+  /* With TZEN set, hand the GPIO pins to the non-secure world, so that
+   * the non-secure aliases used by every driver work.
    */
 
   gd32w51x_tzinit();

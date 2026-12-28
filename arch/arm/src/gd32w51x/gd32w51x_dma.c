@@ -39,6 +39,7 @@
 
 #include "arm_internal.h"
 #include "chip.h"
+#include "gd32w51x.h"
 #include "hardware/gd32w51x_rcu.h"
 #include "gd32w51x_dma.h"
 
@@ -62,6 +63,10 @@
  */
 
 #define DMA_INTF_NCHANNELS (4)
+
+/* Polls of CHEN after the disable of a channel (a few microseconds) */
+
+#define DMA_DISABLE_POLLS  (1000)
 
 /****************************************************************************
  * Private Types
@@ -299,6 +304,7 @@ static void gd32_channel_disable(uint8_t channelx)
 {
   uint32_t regaddr;
   uint32_t regval;
+  int i;
 
   DEBUGASSERT(channelx < DMA_NCHANNELS);
 
@@ -308,6 +314,15 @@ static void gd32_channel_disable(uint8_t channelx)
   regval &= ~DMA_CHXCTL_CHEN;
 
   putreg32(regval, regaddr);
+
+  /* The channel stops at the end of the current transfer: CHEN still reads
+   * as 1 until then, and the channel registers cannot be written before.
+   */
+
+  for (i = 0; (getreg32(regaddr) & DMA_CHXCTL_CHEN) != 0 &&
+              i < DMA_DISABLE_POLLS; i++)
+    {
+    }
 }
 
 /****************************************************************************
@@ -723,12 +738,16 @@ DMA_HANDLE gd32_dma_channel_alloc(uint8_t periph_req)
 
   dmachan->periph = subperiph;
 
-  /* NuttX runs in the secure state and its memory is secure: a non-secure
-   * channel reads it as zero.  Make the channel secure on both sides.
+  /* With TZEN set NuttX runs in the secure state and its memory is
+   * secure: a non-secure channel reads it as zero.  Make the channel secure
+   * on both sides.  With TZEN clear there is no security to configure.
    */
 
-  putreg32(DMA_CHXSCTL_SECM | DMA_CHXSCTL_SSEC | DMA_CHXSCTL_DSEC,
-           GD32_DMA_CHSCTL(index));
+  if (gd32w51x_tzen())
+    {
+      putreg32(DMA_CHXSCTL_SECM | DMA_CHXSCTL_SSEC | DMA_CHXSCTL_DSEC,
+               GD32_DMA_CHSCTL(index));
+    }
 
   return (DMA_HANDLE)dmachan;
 }
@@ -805,7 +824,7 @@ void gd32_dma_setup(DMA_HANDLE handle, void *arg, uint8_t data_mode)
 
   /* Configure the data mode dependent settings */
 
-  if (data_mode == GD32_DMA_MULTI_DATA_MODE)
+  if ((data_mode & ~GD32_DMA_PERIPH_FLOWCTL) == GD32_DMA_MULTI_DATA_MODE)
     {
       gd32_dma_multimode_setup(dmachan, cfg);
     }
@@ -853,9 +872,16 @@ void gd32_dma_setup(DMA_HANDLE handle, void *arg, uint8_t data_mode)
       regval &= ~DMA_CHXCTL_CMEN;
     }
 
-  /* The DMA is always the flow controller */
+  /* The DMA is the flow controller, unless the peripheral is (SDIO) */
 
-  regval &= ~DMA_CHXCTL_TFCS;
+  if ((data_mode & GD32_DMA_PERIPH_FLOWCTL) != 0)
+    {
+      regval |= DMA_CHXCTL_TFCS;
+    }
+  else
+    {
+      regval &= ~DMA_CHXCTL_TFCS;
+    }
 
   /* Select the sub-peripheral of the DMA channel */
 

@@ -157,6 +157,17 @@ config ARCH_BOARD_GD_XD_W515_EVAL
 		(GD32W515PIQ6, Cortex-M33, 2 MB flash, 448 KB SRAM, Wi-Fi, LCD,
 		fingerprint sensor and touch key).
 
+config ARCH_BOARD_GD32W515P_EVAL
+	bool "GigaDevice GD32W515P-EVAL Board"
+	depends on ARCH_CHIP_GD32W515PI
+	select ARCH_HAVE_LEDS
+	select ARCH_HAVE_BUTTONS
+	select ARCH_HAVE_IRQBUTTONS if GD32W51X_GPIO_IRQ || GD32W51X_TSI
+	---help---
+		This is the board configuration for the port of NuttX to the
+		GigaDevice GD32W515P-EVAL evaluation board (GD32W515PIQ6 module,
+		Cortex-M33, 2 MB flash, 448 KB SRAM, Wi-Fi).
+
 config ARCH_BOARD_GD32H759I_START
 	bool "GigaDevice GD32H759I-START Board"
 	depends on ARCH_CHIP_GD32H759IMT
@@ -4448,6 +4459,7 @@ config ARCH_BOARD
 	default "gd32f470zk-aiotbox"           if ARCH_BOARD_GD32F470ZK_AIOTBOX
 	default "gd32f470ik-eval"              if ARCH_BOARD_GD32F470IK_EVAL
 	default "gd-xd-w515-eval"              if ARCH_BOARD_GD_XD_W515_EVAL
+	default "gd32w515p-eval"               if ARCH_BOARD_GD32W515P_EVAL
 	default "gd32h759i-start"              if ARCH_BOARD_GD32H759I_START
 	default "gd32h759i-gui"                if ARCH_BOARD_GD32H759I_GUI
 	default "gd32h779i-eval"               if ARCH_BOARD_GD32H779I_EVAL
@@ -6080,6 +6092,9 @@ source "boards/risc-v/gd32vw55x/gd32vw553k-start/Kconfig"
 endif
 if ARCH_BOARD_GD_XD_W515_EVAL
 source "boards/arm/gd32w51x/gd-xd-w515-eval/Kconfig"
+endif
+if ARCH_BOARD_GD32W515P_EVAL
+source "boards/arm/gd32w51x/gd32w515p-eval/Kconfig"
 endif
 if ARCH_BOARD_GD32H759I_START
 source "boards/arm/gd32h7/gd32h759i-start/Kconfig"

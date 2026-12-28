@@ -544,8 +544,8 @@ void gd32_fwdgt_initialize(const char *devpath, uint32_t irc32kfreq)
     }
 
   /* Select an arbitrary initial timeout value.  But do not start the
-   * watchdog yet.  NOTE:  If the "hardware watchdog" feature is enabled via
-   * the FMC option bytes (NWDG_HW), the FWDGT is automatically started at
+   * watchdog yet.  NOTE:  If the "hardware watchdog" feature is enabled in
+   * the efuse (USER_CTL, HWDG), the FWDGT is automatically started at
    * power-on and this driver can only feed it.
    */
 
