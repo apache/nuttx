@@ -39,6 +39,7 @@
  ****************************************************************************/
 
 #define MBR_SIZE                   512
+#define MBR_PARTS_MAX              128 /* Ends a loop of EBR links */
 #define MBR_LBA_TO_BLOCK(lba, blk) (((blkcnt_t)le32toh(lba) * 512 + (blk) - 1) / (blk))
 
 /****************************************************************************
@@ -161,11 +162,14 @@ int parse_mbr_partition(FAR struct partition_state_s *state,
 
   if (extended)
     {
+      uint32_t ext_size = le32toh(extended->partition_size);
+      uint32_t ext_block;
       uint32_t ebr_block;
 
-      ebr_block = MBR_LBA_TO_BLOCK(extended->partition_start,
+      ext_block = MBR_LBA_TO_BLOCK(extended->partition_start,
                                    state->blocksize);
-      while (1)
+      ebr_block = ext_block;
+      while (pentry.index < MBR_PARTS_MAX)
         {
           ret = read_partition_block(state, buffer, ebr_block, num);
           if (ret < 0)
@@ -200,11 +204,14 @@ int parse_mbr_partition(FAR struct partition_state_s *state,
           handler(&pentry, arg);
           pentry.index++;
 
-          /* the second entry defines the start of the next ebr if != 0 */
+          /* the second entry defines the start of the next ebr if != 0,
+           * relative to the start of the extended partition
+           */
 
-          if (table[1].partition_start)
+          if (table[1].partition_start &&
+              le32toh(table[1].partition_start) < ext_size)
             {
-              ebr_block = pentry.firstblock + MBR_LBA_TO_BLOCK(
+              ebr_block = ext_block + MBR_LBA_TO_BLOCK(
                           table[1].partition_start, state->blocksize);
             }
           else
