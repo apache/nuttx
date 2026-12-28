@@ -30,6 +30,7 @@
 #include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 #include <sched.h>
 #include <mqueue.h>
 #include <fcntl.h>
@@ -74,12 +75,28 @@ static const struct file_operations g_nxmq_fileops =
 static int nxmq_file_close(FAR struct file *filep)
 {
   FAR struct inode *inode = filep->f_inode;
+  FAR struct mqueue_inode_s *msgq = inode->i_private;
+#ifndef CONFIG_DISABLE_MQUEUE_NOTIFICATION
+  irqstate_t flags;
+#endif
 
-  if (atomic_read(&inode->i_crefs) <= 1)
+  if (msgq)
     {
-      FAR struct mqueue_inode_s *msgq = inode->i_private;
+#ifndef CONFIG_DISABLE_MQUEUE_NOTIFICATION
+      flags = enter_critical_section();
 
-      if (msgq)
+      if (msgq->ntfile == filep)
+        {
+          msgq->ntfile = NULL;
+          msgq->ntpid = INVALID_PROCESS_ID;
+          memset(&msgq->ntevent, 0, sizeof(struct sigevent));
+          nxsig_cancel_notification(&msgq->ntwork);
+        }
+
+      leave_critical_section(flags);
+#endif
+
+      if (atomic_read(&inode->i_crefs) <= 1)
         {
           nxmq_free_msgq(msgq);
           inode->i_private = NULL;

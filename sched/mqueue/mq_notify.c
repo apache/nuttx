@@ -184,6 +184,7 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
                  sizeof(struct sigevent));
 
           msgq->ntpid = rtcb->pid;
+          msgq->ntfile = filep;
 
 #if defined(CONFIG_FDPIC) && defined(CONFIG_SIG_EVTHREAD)
           /* Record the callback here, where this still runs in the
@@ -227,6 +228,7 @@ int mq_notify(mqd_t mqdes, FAR const struct sigevent *notification)
 
       memset(&msgq->ntevent, 0, sizeof(struct sigevent));
       msgq->ntpid = INVALID_PROCESS_ID;
+      msgq->ntfile = NULL;
       nxsig_cancel_notification(&msgq->ntwork);
     }
 
