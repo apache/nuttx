@@ -185,27 +185,6 @@ static int timer_cpu_settime(FAR struct posix_timer_s *timer, int flags,
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_THREAD >= 0 */
 
 /****************************************************************************
- * Name: timer_delay_validate
- *
- * Description:
- *   Validate that a delay fits the watchdog.
- *
- * Input Parameters:
- *   ts - Pointer to the timespec to validate.
- *
- * Returned Value:
- *   true if the delay is valid, false otherwise.
- *
- ****************************************************************************/
-
-static inline_function bool
-timer_delay_validate(FAR const struct timespec *ts)
-{
-  DEBUGASSERT(ts);
-  return ts->tv_sec < TICK2SEC(WDOG_MAX_DELAY);
-}
-
-/****************************************************************************
  * Name: timer_signotify
  *
  * Description:
@@ -582,7 +561,7 @@ int timer_settime(timer_t timerid, int flags,
   if (timer != NULL && value != NULL &&
       clock_timespec_validate(&value->it_interval) &&
       clock_timespec_validate(&value->it_value) &&
-      timer_delay_validate(&value->it_interval))
+      clock_delay_validate(&value->it_interval))
     {
       ret = OK;
 
