@@ -231,7 +231,9 @@ tickless (100 interrupts per second, or 100 Hz).
 -----------------------------------------
 
 Enabled by ``CONFIG_SCHED_SPORADIC``.  This one is worth understanding
-before reaching for it, because it behaves unlike the other two.
+before reaching for it, because it behaves unlike the other two.  The
+implementation, and the state machine that moves the thread between the
+two priorities, are described in :doc:`sporadic`.
 
 Even when ``CONFIG_SCHED_SPORADIC`` ("Support sporadic scheduling") is
 enabled, no thread uses it by default: a thread becomes sporadic only when
@@ -380,6 +382,7 @@ In this section
    preemption_latency.rst
    cancellation_points.rst
    smp.rst
+   sporadic.rst
    wqueue.rst
    tls.rst
    user_identity.rst
