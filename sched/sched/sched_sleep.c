@@ -126,7 +126,7 @@ static uint64_t nxsched_timeout(FAR const hrtimer_t *timer, uint64_t expired)
  *
  ****************************************************************************/
 
-void nxsched_ticksleep(unsigned int ticks)
+void nxsched_ticksleep(clock_t ticks)
 {
   FAR struct tcb_s *rtcb;
   irqstate_t flags;
@@ -143,7 +143,7 @@ void nxsched_ticksleep(unsigned int ticks)
        * not run with interrupts disabled.
        */
 
-      delay = TICK2NSEC((clock_t)ticks + 1);
+      delay = TICK2NSEC(ticks + 1);
 
       flags = enter_critical_section();
 
