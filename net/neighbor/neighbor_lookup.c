@@ -286,6 +286,19 @@ int neighbor_queue_iob(FAR struct net_driver_s *dev,
           if (memcmp(&entry->ne_addr.u.na_ethernet, &g_zero_ethaddr,
                      sizeof(struct ether_addr)) == 0)
             {
+              /* Packets to a host that does not answer must not take the
+               * IOBs of all others, so they only get as many as stay free.
+               * One packet can always wait.
+               */
+
+              if (!IOB_QEMPTY(&entry->ne_queue) &&
+                  iob_count(iob_peek_queue(&entry->ne_queue)) +
+                  iob_count(iob) > iob_navail(true))
+                {
+                  iob_free_chain(iob);
+                  return -ENOBUFS;
+                }
+
               iob_add_queue(iob, &entry->ne_queue);
               if (work_available(&entry->ne_work))
                 {
