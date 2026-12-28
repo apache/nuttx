@@ -2068,7 +2068,7 @@ int nxsched_cpu_call_delay(cpu_set_t cpuset, clock_t delay,
  *
  ****************************************************************************/
 
-void nxsched_ticksleep(unsigned int ticks);
+void nxsched_ticksleep(clock_t ticks);
 
 /****************************************************************************
  * Name: nxsched_usleep
