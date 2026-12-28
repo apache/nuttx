@@ -776,7 +776,7 @@ arm_vectorfiq:
 
 #if defined(CONFIG_UP) && CONFIG_ARCH_INTERRUPTSTACK > 7
 .Lfiqstacktop:
-	.word	g_fiqstacktop
+	.word	g_fiqstackalloc + (CONFIG_ARCH_INTERRUPTSTACK & ~7)
 #endif
 
 #else
@@ -806,33 +806,4 @@ arm_vectoraddrexcptn:
 	b		arm_vectoraddrexcptn
 	.size	arm_vectoraddrexcptn, . - arm_vectoraddrexcptn
 
-#if defined(CONFIG_UP) && CONFIG_ARCH_INTERRUPTSTACK > 7
-/****************************************************************************
- *  Name: g_fiqstackalloc/g_fiqstacktop
- ****************************************************************************/
-
-#if defined(CONFIG_ARCH_TRUSTZONE_SECURE) || defined(CONFIG_ARCH_HIPRI_INTERRUPT)
-	.bss
-	.balign	8
-	.globl	g_fiqstackalloc
-#ifdef __ghs__
-	.type	g_fiqstackalloc, $object
-#else
-	.type	g_fiqstackalloc, object
-#endif
-	.globl	g_fiqstacktop
-#ifdef __ghs__
-	.type	g_fiqstacktop, $object
-#else
-	.type	g_fiqstacktop, object
-#endif
-
-g_fiqstackalloc:
-	.skip	((CONFIG_ARCH_INTERRUPTSTACK + 4) & ~7)
-g_fiqstacktop:
-	.size	g_fiqstacktop, 0
-	.size	g_fiqstackalloc, (CONFIG_ARCH_INTERRUPTSTACK & ~7)
-#endif
-
-#endif /* CONFIG_UP && CONFIG_ARCH_INTERRUPTSTACK > 7 */
 	.end
