@@ -931,6 +931,13 @@ FAR struct nxffs_ofile_s *nxffs_findofile(FAR struct nxffs_volume_s *volume,
 {
   FAR struct nxffs_ofile_s *ofile;
 
+  /* Validate the name parameter */
+
+  if (name == NULL)
+    {
+      return NULL;
+    }
+
   /* Check every open file.  Note that the volume lock protects the
    * list of open files.
    */
