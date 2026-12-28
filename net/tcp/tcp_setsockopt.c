@@ -34,6 +34,7 @@
 
 #include <netinet/tcp.h>
 
+#include <nuttx/clock.h>
 #include <nuttx/net/net.h>
 #include <nuttx/net/tcp.h>
 
@@ -112,23 +113,16 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
           }
         else
           {
-            int keepalive = *(FAR int *)value;
+            bool keepalive = *(FAR const int *)value != 0;
 
-            if (keepalive != 0 && keepalive != 1)
-              {
-                nerr("ERROR: SO_KEEPALIVE value out of range: %d\n",
-                     keepalive);
-                return -EDOM;
-              }
-            else
-              {
-                conn->keepalive = keepalive;
+            conn_lock(&conn->sconn);
+            conn->keepalive = keepalive;
 
-                /* Reset timer */
+            /* Reset timer */
 
-                tcp_update_keeptimer(conn, keepalive ? conn->keepidle : 0);
-                conn->keepretries = 0;
-              }
+            tcp_update_keeptimer(conn, keepalive ? conn->keepidle : 0);
+            conn->keepretries = 0;
+            conn_unlock(&conn->sconn);
           }
         break;
 
@@ -145,6 +139,13 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
             {
               FAR struct timeval *tv = (FAR struct timeval *)value;
 
+              if (tv->tv_sec < 0 || tv->tv_usec < 0 ||
+                  tv->tv_usec >= USEC_PER_SEC ||
+                  tv->tv_sec > UINT16_MAX / DSEC_PER_SEC)
+                {
+                  return -EDOM;
+                }
+
               /* Get the IDLE time value.  Any microsecond remainder will
                * be forced to the next larger, whole decisecond value.
                */
@@ -153,7 +154,14 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
             }
           else if (value_len == sizeof(int))
             {
-              dsecs = *(FAR int *)value;
+              int val = *(FAR const int *)value;
+
+              if (val < 0)
+                {
+                  return -EDOM;
+                }
+
+              dsecs = (unsigned int)val;
             }
           else
             {
@@ -166,6 +174,7 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
               return -EDOM;
             }
 
+          conn_lock(&conn->sconn);
           if (option == TCP_KEEPIDLE)
             {
               conn->keepidle = dsecs;
@@ -182,6 +191,8 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
               tcp_update_keeptimer(conn, conn->keepidle);
               conn->keepretries = 0;
             }
+
+          conn_unlock(&conn->sconn);
         }
         break;
 
@@ -192,7 +203,7 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
           }
         else
           {
-            int keepcnt = *(FAR int *)value;
+            int keepcnt = *(FAR const int *)value;
 
             if (keepcnt < 0 || keepcnt > UINT8_MAX)
               {
@@ -201,6 +212,7 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
               }
             else
               {
+                conn_lock(&conn->sconn);
                 conn->keepcnt = keepcnt;
 
                 /* Reset time */
@@ -210,6 +222,8 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
                     tcp_update_keeptimer(conn, conn->keepidle);
                     conn->keepretries = 0;
                   }
+
+                conn_unlock(&conn->sconn);
               }
           }
         break;
@@ -260,24 +274,26 @@ int tcp_setsockopt(FAR struct socket *psock, int option,
           }
         else
           {
-            int mss = *(FAR int *)value;
+            int mss = *(FAR const int *)value;
 
+            conn_lock(&conn->sconn);
             if (conn->tcpstateflags != TCP_ALLOCATED)
               {
                 /* Set TCP_MAXSEG in the wrong state, direct return success */
 
+                conn_unlock(&conn->sconn);
                 return OK;
               }
 
             if (mss < TCP_MIN_MSS || mss > UINT16_MAX)
               {
+                conn_unlock(&conn->sconn);
                 nerr("ERROR: TCP_MAXSEG value out of range: %d\n", mss);
                 return -EINVAL;
               }
-            else
-              {
-                conn->user_mss = mss;
-              }
+
+            conn->user_mss = mss;
+            conn_unlock(&conn->sconn);
           }
         break;
 

@@ -103,6 +103,7 @@ int tcp_getsockopt(FAR struct socket *psock, int option,
 
   /* Handle the Keep-Alive option */
 
+  conn_lock(&conn->sconn);
   switch (option)
     {
       /* Handle the SO_KEEPALIVE socket-level option.
@@ -253,6 +254,7 @@ int tcp_getsockopt(FAR struct socket *psock, int option,
         break;
     }
 
+  conn_unlock(&conn->sconn);
   return ret;
 }
 
