@@ -132,6 +132,7 @@
 
 #define RCU_APB2RST_TIMER0RST       (1 << 0)   /* TIMER0 reset */
 #define RCU_APB2RST_ADCRST          (1 << 8)   /* ADC reset */
+#define RCU_APB2RST_SDIORST         (1 << 11)  /* SDIO reset */
 #define RCU_APB2RST_TIMER15RST      (1 << 17)  /* TIMER15 reset */
 #define RCU_APB2RST_TIMER16RST      (1 << 18)  /* TIMER16 reset */
 
@@ -148,6 +149,7 @@
 /* AHB1RST register */
 
 #define RCU_AHB1RST_TSIRST          (1 << 8)   /* TSI */
+#define RCU_AHB1RST_USBFSRST        (1 << 29)  /* USBFS */
 
 /* AHB1EN register */
 
@@ -164,6 +166,7 @@
 #define RCU_AHB1EN_SRAM3EN          (1 << 19)  /* SRAM3 */
 #define RCU_AHB1EN_DMA0EN           (1 << 21)  /* DMA0 */
 #define RCU_AHB1EN_DMA1EN           (1 << 22)  /* DMA1 */
+#define RCU_AHB1EN_USBFSEN          (1 << 29)  /* USBFS */
 
 /* AHB2EN register */
 
@@ -174,6 +177,8 @@
 
 /* AHB2RST register */
 
+#define RCU_AHB2RST_CAURST          (1 << 4)   /* CAU reset */
+#define RCU_AHB2RST_HAURST          (1 << 5)   /* HAU reset */
 #define RCU_AHB2RST_TRNGRST         (1 << 6)   /* TRNG reset */
 
 /* RSTSCK register */
@@ -206,9 +211,31 @@
 #define RCU_APB2EN_TIMER0EN         (1 << 0)   /* TIMER0 */
 #define RCU_APB2EN_UART2EN          (1 << 4)   /* UART2 */
 #define RCU_APB2EN_ADCEN            (1 << 8)   /* ADC */
+#define RCU_APB2EN_SDIOEN           (1 << 11)  /* SDIO */
 #define RCU_APB2EN_SPIEN            (1 << 12)  /* SPI */
 #define RCU_APB2EN_SYSCFGEN         (1 << 14)  /* SYSCFG */
 #define RCU_APB2EN_TIMER15EN        (1 << 17)  /* TIMER15 */
 #define RCU_APB2EN_TIMER16EN        (1 << 18)  /* TIMER16 */
+
+/* ADDCTL register: USBFS clock (CK_USBFS = source / (USBFSDIV + 1)) */
+
+#define RCU_ADDCTL_USBFSSEL         (1 << 0)   /* 0: PLL VCO, 1: PLLDIG */
+#define RCU_ADDCTL_USBFSDIV_SHIFT   (1)
+#define RCU_ADDCTL_USBFSDIV_MASK    (0x1f << RCU_ADDCTL_USBFSDIV_SHIFT)
+#  define RCU_ADDCTL_USBFSDIV(n)    (((n) - 1) << RCU_ADDCTL_USBFSDIV_SHIFT)
+
+/* ADDCTL register: SDIO clock (SDIOSEL in bits 22 and 16) */
+
+#define RCU_ADDCTL_SDIOSEL0         (1 << 16)
+#define RCU_ADDCTL_SDIODIV_SHIFT    (17)       /* SDIOCLK = source / (n + 1) */
+#define RCU_ADDCTL_SDIODIV_MASK     (0x1f << RCU_ADDCTL_SDIODIV_SHIFT)
+#  define RCU_ADDCTL_SDIODIV(n)     (((n) - 1) << RCU_ADDCTL_SDIODIV_SHIFT)
+#define RCU_ADDCTL_SDIOSEL1         (1 << 22)
+
+#define RCU_ADDCTL_SDIOSEL_MASK     (RCU_ADDCTL_SDIOSEL0 | RCU_ADDCTL_SDIOSEL1)
+#  define RCU_ADDCTL_SDIOSEL_PLL    (0)
+#  define RCU_ADDCTL_SDIOSEL_PLLDIG RCU_ADDCTL_SDIOSEL0
+#  define RCU_ADDCTL_SDIOSEL_IRC16M RCU_ADDCTL_SDIOSEL1
+#  define RCU_ADDCTL_SDIOSEL_HXTAL  (RCU_ADDCTL_SDIOSEL0 | RCU_ADDCTL_SDIOSEL1)
 
 #endif /* __ARCH_ARM_SRC_GD32W51X_HARDWARE_GD32W51X_RCU_H */

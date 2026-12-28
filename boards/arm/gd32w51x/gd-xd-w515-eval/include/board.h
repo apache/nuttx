@@ -29,12 +29,17 @@
 
 /* Clocking.  The GD-xD-W515-EVAL has a 25 MHz crystal (measured: the
  * factory firmware runs the PLL with PSC = 25 at 180 MHz).  The PLL
- * brings SYSCLK to 180 MHz (see gd32w51x_clockconfig.c).
+ * brings SYSCLK to 180 MHz, or 168 MHz with
+ * CONFIG_GD32W51X_SYSCLK_168MHZ (USBFS), see gd32w51x_clockconfig.c.
  */
 
 #define BOARD_HXTAL_FREQUENCY   25000000
 #define BOARD_IRC32K_FREQUENCY  32000     /* 32 kHz RC (FWDGT, RTC) */
-#define BOARD_SYSCLK_FREQUENCY  180000000
+#ifdef CONFIG_GD32W51X_SYSCLK_168MHZ
+#  define BOARD_SYSCLK_FREQUENCY 168000000
+#else
+#  define BOARD_SYSCLK_FREQUENCY 180000000
+#endif
 
 /* Pin assignments, from the board schematic (GD-xD-W515-EVAL V1.0,
  * GigaDevice, 2023-05) and checked on the hardware.

@@ -39,6 +39,7 @@
 #include <nuttx/progmem.h>
 
 #include "arm_internal.h"
+#include "gd32w51x.h"
 #include "gd32w51x_progmem.h"
 
 #include "gd32w51x_memorymap.h"
@@ -86,33 +87,34 @@ static mutex_t g_progmem_lock = NXMUTEX_INITIALIZER;
  * Private Functions
  ****************************************************************************/
 
-/* NuttX runs in secure state and the flash pages are marked secure
- * (FMC_SECMCFG0 covers the whole array): they are erased and programmed
- * through the secure register set of the FMC, reached through its secure
- * alias, and written through the secure alias of the flash.
+/* The FMC has one register set per security state, with the same bits:
+ * the secure set sits 0x20 above the non-secure one and is reached through
+ * the secure alias of the FMC.
+ *
+ * With TZEN set NuttX runs in secure state and the flash pages are marked
+ * secure (FMC_SECMCFG0 covers the whole array): they are erased and
+ * programmed through the secure register set and written through the
+ * secure alias of the flash.  With TZEN clear the core and the flash are
+ * non-secure, and the non-secure register set and alias are used.
  */
 
-#define FMC_S(off) \
-  ((off) + GD32W51X_FMC_BASE + GD32W51X_SECURE_ALIAS)
-#define FMC_SECKEY_S        FMC_S(0x0024)
-#define FMC_SECSTAT_S       FMC_S(0x002c)
-#define FMC_SECCTL_S        FMC_S(0x0030)
-#define FMC_SECADDR_S       FMC_S(0x0034)
+#define FMC_SECURE_REGS     (GD32W51X_SECURE_ALIAS + 0x0020)
 
-#define FMC_SECSTAT_BUSY    (1 << 0)
-#define FMC_SECSTAT_ERR     (1 << 3)
-#define FMC_SECSTAT_WPERR   (1 << 4)
-#define FMC_SECSTAT_ENDF    (1 << 5)
+#define FMC_REG(off) \
+  (GD32W51X_FMC_BASE + (off) + (gd32w51x_tzen() ? FMC_SECURE_REGS : 0))
+#define FMC_KEYREG          FMC_REG(GD32W51X_FMC_KEY_OFFSET)
+#define FMC_STATREG         FMC_REG(GD32W51X_FMC_STAT_OFFSET)
+#define FMC_CTLREG          FMC_REG(GD32W51X_FMC_CTL_OFFSET)
+#define FMC_ADDRREG         FMC_REG(GD32W51X_FMC_ADDR_OFFSET)
 
-#define FMC_SECCTL_PG       (1 << 0)
-#define FMC_SECCTL_PER      (1 << 1)
-#define FMC_SECCTL_START    (1 << 6)
-#define FMC_SECCTL_LK       (1 << 7)
+/* Bit 3 is OBERR in the non-secure status register, SECERR in the secure
+ * one: an error either way.
+ */
 
-#define FMC_UNLOCK_KEY0     0x45670123
-#define FMC_UNLOCK_KEY1     0xcdef89ab
+#define FMC_STAT_ERR        (1 << 3)
 
-#define FLASH_S(off)        (GD32W51X_FLASH_S_BASE + (off))
+#define FLASH_ADDR(off) \
+  ((gd32w51x_tzen() ? GD32W51X_FLASH_S_BASE : GD32W51X_FLASH_BASE) + (off))
 
 /* Instruction cache in front of the flash */
 
@@ -136,7 +138,7 @@ static int gd32_fmc_wait(void)
   uint32_t timeout = FMC_TIMEOUT_COUNT;
   uint32_t stat;
 
-  while ((getreg32(FMC_SECSTAT_S) & FMC_SECSTAT_BUSY) != 0)
+  while ((getreg32(FMC_STATREG) & FMC_STAT_BUSY) != 0)
     {
       if (--timeout == 0)
         {
@@ -144,11 +146,11 @@ static int gd32_fmc_wait(void)
         }
     }
 
-  stat = getreg32(FMC_SECSTAT_S);
-  putreg32(FMC_SECSTAT_ERR | FMC_SECSTAT_WPERR | FMC_SECSTAT_ENDF,
-           FMC_SECSTAT_S);
+  stat = getreg32(FMC_STATREG);
+  putreg32(FMC_STAT_ERR | FMC_STAT_WPERR | FMC_STAT_ENDF,
+           FMC_STATREG);
 
-  return (stat & (FMC_SECSTAT_ERR | FMC_SECSTAT_WPERR)) != 0 ? -EIO : OK;
+  return (stat & (FMC_STAT_ERR | FMC_STAT_WPERR)) != 0 ? -EIO : OK;
 }
 
 /****************************************************************************
@@ -157,16 +159,16 @@ static int gd32_fmc_wait(void)
 
 static void gd32_fmc_unlock(void)
 {
-  if ((getreg32(FMC_SECCTL_S) & FMC_SECCTL_LK) != 0)
+  if ((getreg32(FMC_CTLREG) & FMC_CTL_LK) != 0)
     {
-      putreg32(FMC_UNLOCK_KEY0, FMC_SECKEY_S);
-      putreg32(FMC_UNLOCK_KEY1, FMC_SECKEY_S);
+      putreg32(FMC_UNLOCK_KEY0, FMC_KEYREG);
+      putreg32(FMC_UNLOCK_KEY1, FMC_KEYREG);
     }
 }
 
 static void gd32_fmc_lock(void)
 {
-  modifyreg32(FMC_SECCTL_S, 0, FMC_SECCTL_LK);
+  modifyreg32(FMC_CTLREG, 0, FMC_CTL_LK);
 }
 
 /****************************************************************************
@@ -216,11 +218,11 @@ static int gd32_flash_erase(uint32_t offset, size_t len)
        page < offset + len && ret == OK;
        page += GD32W51X_FLASH_PAGE_SIZE)
     {
-      modifyreg32(FMC_SECCTL_S, 0, FMC_SECCTL_PER);
-      putreg32(FLASH_S(page), FMC_SECADDR_S);
-      modifyreg32(FMC_SECCTL_S, 0, FMC_SECCTL_START);
+      modifyreg32(FMC_CTLREG, 0, FMC_CTL_PER);
+      putreg32(FLASH_ADDR(page), FMC_ADDRREG);
+      modifyreg32(FMC_CTLREG, 0, FMC_CTL_START);
       ret = gd32_fmc_wait();
-      modifyreg32(FMC_SECCTL_S, FMC_SECCTL_PER, 0);
+      modifyreg32(FMC_CTLREG, FMC_CTL_PER, 0);
     }
 
   gd32_fmc_lock();
@@ -261,10 +263,10 @@ static int gd32_flash_write(uint32_t offset, const void *buf, size_t len)
 
       memcpy((uint8_t *)&word + shift, src, n);
 
-      modifyreg32(FMC_SECCTL_S, 0, FMC_SECCTL_PG);
-      putreg32(word, FLASH_S(base));
+      modifyreg32(FMC_CTLREG, 0, FMC_CTL_PG);
+      putreg32(word, FLASH_ADDR(base));
       ret = gd32_fmc_wait();
-      modifyreg32(FMC_SECCTL_S, FMC_SECCTL_PG, 0);
+      modifyreg32(FMC_CTLREG, FMC_CTL_PG, 0);
 
       offset += n;
       src    += n;
@@ -283,7 +285,7 @@ static int gd32_flash_write(uint32_t offset, const void *buf, size_t len)
 
 static int gd32_flash_read(uint32_t offset, void *buf, size_t len)
 {
-  memcpy(buf, (const void *)FLASH_S(offset), len);
+  memcpy(buf, (const void *)FLASH_ADDR(offset), len);
   return OK;
 }
 

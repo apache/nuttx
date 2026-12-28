@@ -649,4 +649,42 @@
 #define GPIO_ADC_IN8      (GPIO_CFG_MODE_ANALOG | GPIO_CFG_PUPD_NONE | \
                            GPIO_CFG_PORT_A | GPIO_CFG_PIN_4)
 
+/* SDIO: CMD PA9, CK PA11 and D0 PA10 on AF2, D1 PA12, D2 PB3 and D3 PB4 on
+ * AF12, as the GD32W51x firmware library SDIO example.  The card lines
+ * need pull-ups, the clock does not.
+ */
+
+#define GPIO_SDIO_CMD_1   (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_2 | GPIO_CFG_PORT_A | GPIO_CFG_PIN_9)
+#define GPIO_SDIO_CK_1    (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_NONE | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_2 | GPIO_CFG_PORT_A | GPIO_CFG_PIN_11)
+#define GPIO_SDIO_D0_1    (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_2 | GPIO_CFG_PORT_A | GPIO_CFG_PIN_10)
+#define GPIO_SDIO_D1_1    (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_12 | GPIO_CFG_PORT_A | GPIO_CFG_PIN_12)
+#define GPIO_SDIO_D2_1    (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_12 | GPIO_CFG_PORT_B | GPIO_CFG_PIN_3)
+#define GPIO_SDIO_D3_1    (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_12 | GPIO_CFG_PORT_B | GPIO_CFG_PIN_4)
+
+/* USBFS: ID PB11, DP PB12 and DM PB13 on AF10 (the VBUS input, PB14, is an
+ * additional function, not an alternate function)
+ */
+
+#define GPIO_USBFS_ID_1   (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_PULLUP | \
+                           GPIO_CFG_OD | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_10 | GPIO_CFG_PORT_B | GPIO_CFG_PIN_11)
+#define GPIO_USBFS_DP_1   (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_NONE | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_10 | GPIO_CFG_PORT_B | GPIO_CFG_PIN_12)
+#define GPIO_USBFS_DM_1   (GPIO_CFG_MODE_AF | GPIO_CFG_PUPD_NONE | \
+                           GPIO_CFG_PP | GPIO_CFG_SPEED_MAX | \
+                           GPIO_CFG_AF_10 | GPIO_CFG_PORT_B | GPIO_CFG_PIN_13)
+
 #endif /* __ARCH_ARM_SRC_GD32W51X_HARDWARE_GD32W51X_PINMAP_H */

@@ -39,10 +39,10 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
-/* PLL: 1 MHz VCO input, x360, /2 */
+/* PLL: 1 MHz VCO input, x360 (x336 for 168 MHz), /2 */
 
 #define PLL_PSC                 (GD32W51X_HXTAL_FREQ / 1000000)
-#define PLL_N                   360
+#define PLL_N                   (GD32W51X_PLLVCO_FREQ / 1000000)
 #define PLL_P                   2
 
 #if (GD32W51X_HXTAL_FREQ % 1000000) != 0 || PLL_PSC < 2 || PLL_PSC > 63
@@ -150,7 +150,7 @@ void gd32w51x_clockconfig(void)
         }
     }
 
-  /* Raise the core voltage for 180 MHz */
+  /* Raise the core voltage for more than 120 MHz */
 
   modifyreg32(GD32W51X_RCU_APB1EN, 0, RCU_APB1EN_PMUEN);
   modifyreg32(GD32W51X_PMU_CTL0, 0, PMU_CTL0_LDOVS_MASK);

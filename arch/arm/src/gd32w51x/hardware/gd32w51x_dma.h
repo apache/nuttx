@@ -448,4 +448,18 @@
 #define DMA_REQ_QSPI          GD32_DMA_REQUEST(GD32_DMA_SUBPERI5, \
                                                GD32_DMA1_CH(0))
 
+/* Routine sequence of the ADC.  DMA1 channel 0 has this request too, but it
+ * serves the QSPI.
+ */
+
+#define DMA_REQ_ADC           GD32_DMA_REQUEST(GD32_DMA_SUBPERI0, \
+                                               GD32_DMA1_CH(4))
+
+/* SDIO: DMA1 channel 3, sub-peripheral 4 (GD32W51x firmware library
+ * SDIO example)
+ */
+
+#define DMA_REQ_SDIO          GD32_DMA_REQUEST(GD32_DMA_SUBPERI4, \
+                                               GD32_DMA1_CH(3))
+
 #endif /* __ARCH_ARM_SRC_GD32W51X_HARDWARE_GD32W51X_DMA_H */

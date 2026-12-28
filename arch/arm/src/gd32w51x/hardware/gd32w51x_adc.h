@@ -174,22 +174,28 @@
 
 /* Sampling time registers (SAMPT0, SAMPT1).
  *
- * Each channel owns a 4-bit field.  SAMPT1 holds channels 0..7 and SAMPT0
- * holds channels 8..11.
+ * Each channel owns a 3-bit field.  SAMPT1 holds channels 0..9 and SAMPT0
+ * holds channels 10 and 11.
  */
 
-#define ADC_SAMPT_LENGTH             4
-#define ADC_SAMPT_MASK               15
+#define ADC_SAMPT_LENGTH             3
+#define ADC_SAMPT_MASK               7
+#define ADC_SAMPT1_NCHANNELS         10  /* Channels 0..9 in SAMPT1 */
+
+/* Internal channels */
+
+#define ADC_CHANNEL_TEMPSENSOR       9   /* Temperature sensor */
+#define ADC_CHANNEL_VREFINT          10  /* Internal reference voltage */
+#define ADC_CHANNEL_VBAT             11  /* VBAT / 4 */
 
 #define ADC_SAMPLETIME_1POINT5       0   /* 1.5 sampling cycles */
-#define ADC_SAMPLETIME_2POINT5       1   /* 2.5 sampling cycles */
-#define ADC_SAMPLETIME_14POINT5      2   /* 14.5 sampling cycles */
-#define ADC_SAMPLETIME_27POINT5      3   /* 27.5 sampling cycles */
-#define ADC_SAMPLETIME_55POINT5      4   /* 55.5 sampling cycles */
-#define ADC_SAMPLETIME_83POINT5      5   /* 83.5 sampling cycles */
-#define ADC_SAMPLETIME_111POINT5     6   /* 111.5 sampling cycles */
-#define ADC_SAMPLETIME_143POINT5     7   /* 143.5 sampling cycles */
-#define ADC_SAMPLETIME_479POINT5     8   /* 479.5 sampling cycles */
+#define ADC_SAMPLETIME_14POINT5      1   /* 14.5 sampling cycles */
+#define ADC_SAMPLETIME_27POINT5      2   /* 27.5 sampling cycles */
+#define ADC_SAMPLETIME_55POINT5      3   /* 55.5 sampling cycles */
+#define ADC_SAMPLETIME_83POINT5      4   /* 83.5 sampling cycles */
+#define ADC_SAMPLETIME_111POINT5     5   /* 111.5 sampling cycles */
+#define ADC_SAMPLETIME_143POINT5     6   /* 143.5 sampling cycles */
+#define ADC_SAMPLETIME_479POINT5     7   /* 479.5 sampling cycles */
 
 /* Watchdog threshold registers (WDHT, WDLT) */
 

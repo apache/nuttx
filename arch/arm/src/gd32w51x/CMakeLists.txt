@@ -51,6 +51,19 @@ if(CONFIG_GD32W51X_SPI)
   list(APPEND SRCS gd32w51x_spi.c)
 endif()
 
+if(CONFIG_GD32W51X_USBFS)
+  if(CONFIG_USBDEV)
+    list(APPEND SRCS gd32w51x_usbfsdev.c)
+  endif()
+  if(CONFIG_USBHOST)
+    list(APPEND SRCS gd32w51x_usbfshost.c)
+  endif()
+endif()
+
+if(CONFIG_GD32W51X_SDIO)
+  list(APPEND SRCS gd32w51x_sdio.c)
+endif()
+
 if(CONFIG_GD32W51X_QSPI)
   list(APPEND SRCS gd32w51x_qspi.c)
 endif()
@@ -93,6 +106,22 @@ endif()
 
 if(CONFIG_GD32W51X_CRC)
   list(APPEND SRCS gd32w51x_crc.c)
+endif()
+
+if(CONFIG_GD32W51X_CAU)
+  list(APPEND SRCS gd32w51x_cau.c)
+endif()
+
+if(CONFIG_GD32W51X_HAU)
+  list(APPEND SRCS gd32w51x_hau.c)
+endif()
+
+if(CONFIG_CRYPTO_CRYPTODEV_HARDWARE)
+  list(APPEND SRCS gd32w51x_crypto.c)
+endif()
+
+if(CONFIG_GD32W51X_EFUSE)
+  list(APPEND SRCS gd32w51x_efuse.c)
 endif()
 
 target_sources(arch PRIVATE ${SRCS})
