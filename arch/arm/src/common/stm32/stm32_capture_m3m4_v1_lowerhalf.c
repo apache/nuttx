@@ -65,6 +65,9 @@
 #define STM32_TIM12_RES  16
 #define STM32_TIM13_RES  16
 #define STM32_TIM14_RES  16
+#define STM32_TIM15_RES  16
+#define STM32_TIM16_RES  16
+#define STM32_TIM17_RES  16
 
 /****************************************************************************
  * Private Types
@@ -256,6 +259,36 @@ static struct stm32_lowerhalf_s g_cap14_lowerhalf =
   .resolution  = STM32_TIM14_RES,
   .channel     = CONFIG_STM32_TIM14_CHANNEL,
   .clock       = CONFIG_STM32_TIM14_CLOCK,
+};
+#endif
+
+#ifdef CONFIG_STM32_TIM15_CAP
+static struct stm32_lowerhalf_s g_cap15_lowerhalf =
+{
+  .ops         = &g_cap_ops,
+  .resolution  = STM32_TIM15_RES,
+  .channel     = CONFIG_STM32_TIM15_CHANNEL,
+  .clock       = CONFIG_STM32_TIM15_CLOCK,
+};
+#endif
+
+#ifdef CONFIG_STM32_TIM16_CAP
+static struct stm32_lowerhalf_s g_cap16_lowerhalf =
+{
+  .ops         = &g_cap_ops,
+  .resolution  = STM32_TIM16_RES,
+  .channel     = CONFIG_STM32_TIM16_CHANNEL,
+  .clock       = CONFIG_STM32_TIM16_CLOCK,
+};
+#endif
+
+#ifdef CONFIG_STM32_TIM17_CAP
+static struct stm32_lowerhalf_s g_cap17_lowerhalf =
+{
+  .ops         = &g_cap_ops,
+  .resolution  = STM32_TIM17_RES,
+  .channel     = CONFIG_STM32_TIM17_CHANNEL,
+  .clock       = CONFIG_STM32_TIM17_CLOCK,
 };
 #endif
 
@@ -787,6 +820,21 @@ struct cap_lowerhalf_s *stm32_cap_initialize(int timer)
 #ifdef CONFIG_STM32_TIM14_CAP
       case 14:
         lower = &g_cap14_lowerhalf;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM15_CAP
+      case 15:
+        lower = &g_cap15_lowerhalf;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM16_CAP
+      case 16:
+        lower = &g_cap16_lowerhalf;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM17_CAP
+      case 17:
+        lower = &g_cap17_lowerhalf;
         break;
 #endif
       default:

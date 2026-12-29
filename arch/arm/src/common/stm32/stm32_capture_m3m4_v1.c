@@ -70,7 +70,9 @@
     defined(CONFIG_STM32_TIM5_CAP)  || defined(CONFIG_STM32_TIM8_CAP)  || \
     defined(CONFIG_STM32_TIM9_CAP)  || defined(CONFIG_STM32_TIM10_CAP) || \
     defined(CONFIG_STM32_TIM11_CAP) || defined(CONFIG_STM32_TIM12_CAP) || \
-    defined(CONFIG_STM32_TIM13_CAP) || defined(CONFIG_STM32_TIM14_CAP)
+    defined(CONFIG_STM32_TIM13_CAP) || defined(CONFIG_STM32_TIM14_CAP) || \
+    defined(CONFIG_STM32_TIM15_CAP) || defined(CONFIG_STM32_TIM16_CAP) || \
+    defined(CONFIG_STM32_TIM17_CAP)
 
 /****************************************************************************
  * Private Types
@@ -503,6 +505,46 @@ uint32_t stm32_cap_gpio(const struct stm32_cap_priv_s *priv,
           }
         break;
 #endif
+
+#ifdef CONFIG_STM32_TIM15_CAP
+      case STM32_TIM15_BASE:
+        switch (channel)
+          {
+#ifdef GPIO_TIM15_CH1IN
+            case 1:
+              return GPIO_TIM15_CH1IN;
+#endif
+#ifdef GPIO_TIM15_CH2IN
+            case 2:
+              return GPIO_TIM15_CH2IN;
+#endif
+          }
+        break;
+#endif
+
+#ifdef CONFIG_STM32_TIM16_CAP
+      case STM32_TIM16_BASE:
+        switch (channel)
+          {
+#ifdef GPIO_TIM16_CH1IN
+            case 1:
+              return GPIO_TIM16_CH1IN;
+#endif
+          }
+        break;
+#endif
+
+#ifdef CONFIG_STM32_TIM17_CAP
+      case STM32_TIM17_BASE:
+        switch (channel)
+          {
+#ifdef GPIO_TIM17_CH1IN
+            case 1:
+              return GPIO_TIM17_CH1IN;
+#endif
+          }
+        break;
+#endif
     }
 
   return 0;
@@ -589,6 +631,24 @@ static inline int stm32_cap_set_rcc(const struct stm32_cap_priv_s *priv,
       case STM32_TIM14_BASE:
         offset = STM32_RCC_TIM14_EN_REG;
         mask   = STM32_RCC_TIM14_EN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM15_CAP
+      case STM32_TIM15_BASE:
+        offset = STM32_RCC_TIM15_EN_REG;
+        mask   = STM32_RCC_TIM15_EN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM16_CAP
+      case STM32_TIM16_BASE:
+        offset = STM32_RCC_TIM16_EN_REG;
+        mask   = STM32_RCC_TIM16_EN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM17_CAP
+      case STM32_TIM17_BASE:
+        offset = STM32_RCC_TIM17_EN_REG;
+        mask   = STM32_RCC_TIM17_EN;
         break;
 #endif
     }
@@ -697,6 +757,21 @@ static int stm32_cap_setclock(struct stm32_cap_dev_s *dev,
 #ifdef CONFIG_STM32_TIM14
       case STM32_TIM14_BASE:
         freqin = STM32_TIM14_CLKIN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM15
+      case STM32_TIM15_BASE:
+        freqin = STM32_TIM15_CLKIN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM16
+      case STM32_TIM16_BASE:
+        freqin = STM32_TIM16_CLKIN;
+        break;
+#endif
+#ifdef CONFIG_STM32_TIM17
+      case STM32_TIM17_BASE:
+        freqin = STM32_TIM17_CLKIN;
         break;
 #endif
 
@@ -1431,6 +1506,42 @@ const struct stm32_cap_priv_s stm32_tim14_priv =
 };
 #endif
 
+#ifdef CONFIG_STM32_TIM15_CAP
+const struct stm32_cap_priv_s stm32_tim15_priv =
+{
+  .ops          = &stm32_cap_ops,
+  .base         = STM32_TIM15_BASE,
+  .irq          = STM32_IRQ_TIM15,
+#ifdef USE_ADVENCED_TIM
+  .irq_of       = 0,
+#endif
+};
+#endif
+
+#ifdef CONFIG_STM32_TIM16_CAP
+const struct stm32_cap_priv_s stm32_tim16_priv =
+{
+  .ops          = &stm32_cap_ops,
+  .base         = STM32_TIM16_BASE,
+  .irq          = STM32_IRQ_TIM16,
+#ifdef USE_ADVENCED_TIM
+  .irq_of       = 0,
+#endif
+};
+#endif
+
+#ifdef CONFIG_STM32_TIM17_CAP
+const struct stm32_cap_priv_s stm32_tim17_priv =
+{
+  .ops          = &stm32_cap_ops,
+  .base         = STM32_TIM17_BASE,
+  .irq          = STM32_IRQ_TIM17,
+#ifdef USE_ADVENCED_TIM
+  .irq_of       = 0,
+#endif
+};
+#endif
+
 static inline const struct stm32_cap_priv_s * stm32_cap_get_priv(int timer)
 {
   switch (timer)
@@ -1486,6 +1597,18 @@ static inline const struct stm32_cap_priv_s * stm32_cap_get_priv(int timer)
       case 14:
         return &stm32_tim14_priv;
 #endif
+#ifdef CONFIG_STM32_TIM15_CAP
+      case 15:
+        return &stm32_tim15_priv;
+#endif
+#ifdef CONFIG_STM32_TIM16_CAP
+      case 16:
+        return &stm32_tim16_priv;
+#endif
+#ifdef CONFIG_STM32_TIM17_CAP
+      case 17:
+        return &stm32_tim17_priv;
+#endif
     }
 
   return NULL;
@@ -1539,4 +1662,4 @@ int stm32_cap_deinit(struct stm32_cap_dev_s * dev)
   return OK;
 }
 
-#endif /* defined(CONFIG_STM32_TIM1 || ... || TIM14) */
+#endif /* defined(CONFIG_STM32_TIM1 || ... || TIM17) */
