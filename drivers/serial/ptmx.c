@@ -203,10 +203,13 @@ static int ptmx_open(FAR struct file *filep)
       return ret;
     }
 
-  /* Open the master device:  /dev/ptyN, where N=minor */
+  /* Open the master device:  /dev/ptyN, where N=minor.  It replaces filep,
+   * so it needs the O_NONBLOCK of filep.
+   */
 
   snprintf(devname, sizeof(devname), "/dev/pty%d", minor);
-  ret = file_open(&temp, devname, O_RDWR | O_CLOEXEC);
+  ret = file_open(&temp, devname, O_RDWR | O_CLOEXEC |
+                  (filep->f_oflags & O_NONBLOCK));
   if (ret < 0)
     {
       goto errout_with_pair;

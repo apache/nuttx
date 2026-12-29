@@ -29,6 +29,7 @@
 #include <ctype.h>
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#include <sys/uio.h>
 #include <stdbool.h>
 #include <unistd.h>
 #include <sched.h>
@@ -290,6 +291,13 @@ static int pty_pipe(FAR struct pty_devpair_s *devpair)
       return ret;
     }
 
+  /* With ONLCR, the slave writes an NL as CR NL.  Both bytes go into the
+   * pipe or none, and POLLOUT needs space for both.
+   */
+
+  file_ioctl(pipe_a[1], PIPEIOC_ATOMICWRITE, 1);
+  file_ioctl(pipe_a[1], PIPEIOC_POLLOUTTHRD, 1);
+
   pipe_b[0] = &devpair->pp_slave.pd_src;
   pipe_b[1] = &devpair->pp_master.pd_sink;
 
@@ -523,6 +531,29 @@ static int pty_close(FAR struct file *filep)
 }
 
 /****************************************************************************
+ * Name: pty_pipe_end
+ *
+ * Description:
+ *   Copy a pipe end of the device and give the copy the O_NONBLOCK of an
+ *   open file.  All open files of one side of the pair share its pipe ends,
+ *   but O_NONBLOCK belongs to each open file.
+ *
+ * Input Parameters:
+ *   end    - The location of the copy
+ *   shared - The pipe end of the device
+ *   filep  - The open file that reads or writes
+ *
+ ****************************************************************************/
+
+static void pty_pipe_end(FAR struct file *end, FAR const struct file *shared,
+                         FAR const struct file *filep)
+{
+  *end = *shared;
+  end->f_oflags = (shared->f_oflags & ~O_NONBLOCK) |
+                  (filep->f_oflags & O_NONBLOCK);
+}
+
+/****************************************************************************
  * Name: pty_read
  ****************************************************************************/
 
@@ -530,6 +561,7 @@ static ssize_t pty_read(FAR struct file *filep, FAR char *buffer, size_t len)
 {
   FAR struct inode *inode;
   FAR struct pty_dev_s *dev;
+  struct file src;
   ssize_t ntotal;
   ssize_t i;
   ssize_t j;
@@ -538,6 +570,8 @@ static ssize_t pty_read(FAR struct file *filep, FAR char *buffer, size_t len)
   inode = filep->f_inode;
   dev   = inode->i_private;
   DEBUGASSERT(dev != NULL);
+
+  pty_pipe_end(&src, &dev->pd_src, filep);
 
   /* Do input processing if any is enabled
    *
@@ -552,7 +586,7 @@ static ssize_t pty_read(FAR struct file *filep, FAR char *buffer, size_t len)
 
   if (dev->pd_termios.iflag & (INLCR | IGNCR | ICRNL))
     {
-      while ((ntotal = file_read(&dev->pd_src, buffer, len)) > 0)
+      while ((ntotal = file_read(&src, buffer, len)) > 0)
         {
           /* Read again if every byte was an ignored CR */
 
@@ -566,18 +600,13 @@ static ssize_t pty_read(FAR struct file *filep, FAR char *buffer, size_t len)
     }
   else
     {
-      /* NOTE: the source pipe will block if no data is available in
-       * the pipe.   Otherwise, it will return data from the pipe.  If
-       * there are fewer than 'len' bytes in the, it will return with
-       * ntotal < len.
-       *
-       * REVISIT: Should not block if the oflags include O_NONBLOCK.
-       * How would we ripple the O_NONBLOCK characteristic to the
-       * contained source pipe? file_fcntl()?  Or FIONREAD?  See the
-       * TODO comment at the top of this file.
+      /* NOTE: the source pipe will block if no data is available in the
+       * pipe and O_NONBLOCK is not set.  Otherwise, it will return data
+       * from the pipe.  If there are fewer than 'len' bytes in the pipe, it
+       * will return with ntotal < len.
        */
 
-      ntotal = file_read(&dev->pd_src, buffer, len);
+      ntotal = file_read(&src, buffer, len);
     }
 
   if ((dev->pd_termios.lflag & ECHO) && (ntotal > 0))
@@ -685,6 +714,7 @@ static ssize_t pty_write(FAR struct file *filep,
 {
   FAR struct inode *inode;
   FAR struct pty_dev_s *dev;
+  struct file sink;
   ssize_t ntotal = 0;
   ssize_t nwritten;
 #if defined(CONFIG_TTY_SIGINT) || defined(CONFIG_TTY_SIGTSTP)
@@ -695,6 +725,8 @@ static ssize_t pty_write(FAR struct file *filep,
   inode = filep->f_inode;
   dev   = inode->i_private;
   DEBUGASSERT(dev != NULL);
+
+  pty_pipe_end(&sink, &dev->pd_sink, filep);
 
 #if defined(CONFIG_TTY_SIGINT) || defined(CONFIG_TTY_SIGTSTP)
   pid = dev->pd_devpair->pp_master.pd_pid;
@@ -732,9 +764,8 @@ static ssize_t pty_write(FAR struct file *filep,
       FAR const char *sig;
       int signo = 0;
 #endif
+      struct iovec iov;
       size_t nbulk;
-      size_t nout;
-      size_t i;
       char out[2];
 
       while (ntotal < len)
@@ -775,14 +806,14 @@ static ssize_t pty_write(FAR struct file *filep,
 #endif
 
           /* Write the run of ordinary bytes before the special byte (or the
-           * rest of the buffer when there is none).  The sink pipe write
-           * blocks until all bytes have been written.
+           * rest of the buffer when there is none).  Without O_NONBLOCK, the
+           * sink pipe write blocks until all bytes have been written.
            */
 
           nbulk = special != NULL ? special - &buffer[ntotal] : len - ntotal;
           if (nbulk > 0)
             {
-              nwritten = file_write(&dev->pd_sink, &buffer[ntotal], nbulk);
+              nwritten = file_write(&sink, &buffer[ntotal], nbulk);
               if (nwritten < 0)
                 {
                   ntotal = ntotal ? ntotal : nwritten;
@@ -810,23 +841,15 @@ static ssize_t pty_write(FAR struct file *filep,
 #endif
 
           /* The inserted CR is not counted, or we would return more than
-           * len.  Write a byte at a time: a non-blocking sink pipe would
-           * accept a CR NL pair only in part and the NL would be lost.
-           *
-           * REVISIT: Should not block if the oflags include O_NONBLOCK.
+           * len.  The write is atomic: a pipe with space for one byte and
+           * O_NONBLOCK must not take the CR only.
            */
 
-          nout = uart_termios_out_char(&dev->pd_termios, buffer[ntotal],
-                                       out, sizeof(out));
-          for (i = 0; i < nout; i++)
-            {
-              nwritten = file_write(&dev->pd_sink, &out[i], 1);
-              if (nwritten < 0)
-                {
-                  break;
-                }
-            }
-
+          iov.iov_base = out;
+          iov.iov_len  = uart_termios_out_char(&dev->pd_termios,
+                                               buffer[ntotal], out,
+                                               sizeof(out));
+          nwritten = file_writev(&sink, &iov, 1);
           if (nwritten < 0)
             {
               ntotal = ntotal ? ntotal : nwritten;
@@ -840,16 +863,11 @@ static ssize_t pty_write(FAR struct file *filep,
     }
   else
     {
-      /* Write the 'len' bytes to the sink pipe.  This will block until all
-       * 'len' bytes have been written to the pipe.
-       *
-       * REVISIT: Should not block if the oflags include O_NONBLOCK.
-       * How would we ripple the O_NONBLOCK characteristic to the
-       * contained sink pipe?  file_fcntl()?  Or FIONSPACE?  See the
-       * TODO comment at the top of this file.
+      /* Write the 'len' bytes to the sink pipe.  Without O_NONBLOCK, this
+       * will block until all 'len' bytes have been written to the pipe.
        */
 
-      ntotal = file_write(&dev->pd_sink, buffer, len);
+      ntotal = file_write(&sink, buffer, len);
     }
 
   /* The master is closed: POSIX wants EIO after a hang-up, not EPIPE */
@@ -1034,16 +1052,6 @@ static int pty_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
       case PIPEIOC_GETSIZE:
         {
           ret = file_ioctl(&dev->pd_sink, cmd, arg);
-        }
-        break;
-
-      case FIONBIO:
-        {
-          ret = file_ioctl(&dev->pd_src, cmd, arg);
-          if (ret >= 0)
-            {
-              ret = file_ioctl(&dev->pd_sink, cmd, arg);
-            }
         }
         break;
 
