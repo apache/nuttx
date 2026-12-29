@@ -4283,6 +4283,14 @@ config ARCH_BOARD_AT32F437_MINI
 	---help---
 		AT32F437-MINI board based on the Artery AT32F437VMT7 MCU.
 
+config ARCH_BOARD_FC_UM3241F_VCT6
+	bool "Unicmicro FC-UM3241F-VCT6 flight controller board"
+	depends on ARCH_CHIP_UM3241F
+	select ARCH_HAVE_LEDS
+	---help---
+		Unicmicro FC-UM3241F-VCT6 flight controller board based on the
+		Unicmicro UM3241F-VCT6 336 MHz Cortex-M4F MCU with 2 MB SiP QSPI PSRAM.
+
 config ARCH_BOARD_ESK32
 	bool "ESK32 board"
 	depends on ARCH_CHIP_HT32F49163
@@ -4809,6 +4817,7 @@ config ARCH_BOARD
 	default "hpm6360evk"                   if ARCH_BOARD_HPM6360EVK
 	default "hpm6750evk2"                  if ARCH_BOARD_HPM6750EVK2
 	default "at32f437-mini"                if ARCH_BOARD_AT32F437_MINI
+	default "fc-um3241f-vct6"               if ARCH_BOARD_FC_UM3241F_VCT6
 	default "esk32"                        if ARCH_BOARD_ESK32
 	default "csk6011a-nano"                if ARCH_BOARD_CSK6011A_NANO
 	default "frdm-mcxn236"                 if ARCH_BOARD_FRDM_MCXN236
@@ -6137,6 +6146,9 @@ source "boards/risc-v/hpm6750/hpm6750evk2/Kconfig"
 endif
 if ARCH_BOARD_AT32F437_MINI
 source "boards/arm/at32/at32f437-mini/Kconfig"
+endif
+if ARCH_BOARD_FC_UM3241F_VCT6
+source "boards/arm/um324xf/fc-um3241f-vct6/Kconfig"
 endif
 if ARCH_BOARD_ESK32
 source "boards/arm/ht32f491x3/esk32/Kconfig"

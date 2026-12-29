@@ -1089,6 +1089,17 @@ config ARCH_CHIP_AT32
 	---help---
 		Artery AT32 architectures (ARM Cortex-M4)
 
+config ARCH_CHIP_UM324XF
+	bool "Unicmicro UM324xF"
+	select ARCH_CORTEXM4
+	select ARCH_HAVE_FPU
+	select ARCH_HAVE_HEAPCHECK
+	select ARCH_HAVE_RESET
+	select ARCH_IDLE_CUSTOM
+	select ARM_HAVE_STACKCHECK
+	---help---
+		Unicmicro UM324xF architectures (ARM Cortex-M4F)
+
 config ARCH_CHIP_CXD32XX
 	bool "Sony CXD32xx"
 	select ARCH_CORTEXM4
@@ -1661,6 +1672,7 @@ default "rtl8730e"	if ARCH_CHIP_RTL8730E
 	default "rtl8721f"	if ARCH_CHIP_RTL8721F
 	default "goldfish"	if ARCH_CHIP_GOLDFISH_ARM
 	default "at32"		if ARCH_CHIP_AT32
+	default "um324xf"	if ARCH_CHIP_UM324XF
 	default "cxd32xx"	if ARCH_CHIP_CXD32XX
 	default "ht32f491x3"	if ARCH_CHIP_HT32F491X3
 	default "csk6"		if ARCH_CHIP_CSK6
@@ -2580,6 +2592,9 @@ source "arch/arm/src/goldfish/Kconfig"
 endif
 if ARCH_CHIP_AT32
 source "arch/arm/src/at32/Kconfig"
+endif
+if ARCH_CHIP_UM324XF
+source "arch/arm/src/um324xf/Kconfig"
 endif
 if ARCH_CHIP_CXD32XX
 source "arch/arm/src/cxd32xx/Kconfig"
