@@ -273,7 +273,13 @@ enum v4l2_scene_mode
 
 #define V4L2_CID_DIGITAL_GAIN         CAMERA_CID(26)
 
-#define V4L2_CID_CAMERA_LAST          V4L2_CID_DIGITAL_GAIN
+/* Boolean.  0 = the device keeps the frame rate constant, 1 = it may
+ * vary the frame rate to get a correct exposure.
+ */
+
+#define V4L2_CID_EXPOSURE_AUTO_PRIORITY CAMERA_CID(27)
+
+#define V4L2_CID_CAMERA_LAST          V4L2_CID_EXPOSURE_AUTO_PRIORITY
 
 /* Flash and privacy (indicator) light controls */
 

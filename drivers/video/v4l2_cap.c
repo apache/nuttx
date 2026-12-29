@@ -56,6 +56,10 @@
 
 #define REMAINING_CAPNUM_INFINITY (-1)
 
+/* V4L2 control name buffer size (v4l2_query_ext_ctrl.name). */
+
+#define CTRL_NAME_SIZE 32
+
 /****************************************************************************
  * Private Types
  ****************************************************************************/
@@ -520,6 +524,10 @@ static const capture_parameter_name_t g_capture_parameter_name[] =
 
     {
       IMGSENSOR_ID_EXPOSURE_ABSOLUTE,    "Exposure time(100 usec)"
+    },
+
+    {
+      IMGSENSOR_ID_EXPOSURE_AUTO_PRIORITY, "Exposure auto priority"
     },
 
     {
@@ -1623,11 +1631,16 @@ static void set_parameter_name(uint32_t id, FAR char *name)
         }
     }
 
-  ASSERT(cnt < size);
+  if (cnt >= size)
+    {
+      verr("v4l2_cap: control 0x%08" PRIx32 " has no name entry\n", id);
+      snprintf(name, CTRL_NAME_SIZE, "ctrl 0x%08" PRIx32, id);
+      return;
+    }
 
-  /* copy size = 32 is due to V4L2 specification. */
+  /* copy size = CTRL_NAME_SIZE is due to V4L2 specification. */
 
-  strlcpy(name, g_capture_parameter_name[cnt].name, 32);
+  strlcpy(name, g_capture_parameter_name[cnt].name, CTRL_NAME_SIZE);
 }
 
 static int set_intvalue(FAR struct capture_mng_s *cmng,
