@@ -314,6 +314,8 @@ static int capture_enum_frmsize(FAR struct file *filep,
 static int capture_expbuf(FAR struct file *filep,
                           FAR struct v4l2_exportbuffer *ebuf);
 #endif
+static int capture_private_ioctl(FAR struct file *filep, int cmd,
+                                 unsigned long arg);
 
 /* File operations function */
 
@@ -410,6 +412,7 @@ static const struct v4l2_ops_s g_capture_vops =
 #ifdef CONFIG_DMA_SHARED_BUFFER
   capture_expbuf,                     /* expbuf */
 #endif
+  capture_private_ioctl,              /* private_ioctl */
 };
 
 static const struct file_operations g_capture_fops =
@@ -4235,6 +4238,30 @@ static int capture_expbuf(FAR struct file *filep,
   return 0;
 }
 #endif
+
+static int capture_private_ioctl(FAR struct file *filep, int cmd,
+                                 unsigned long arg)
+{
+  FAR struct inode *inode = filep->f_inode;
+  FAR capture_mng_t *cmng = inode->i_private;
+  int ret;
+
+  if (cmng == NULL || cmng->imgdata == NULL)
+    {
+      return -ENODEV;
+    }
+
+  nxmutex_lock(&cmng->mutex);
+
+  ret = IMGDATA_PRIVATE_IOCTL(cmng->imgdata, cmd, arg);
+  if (ret == -ENOTTY)
+    {
+      ret = IMGSENSOR_PRIVATE_IOCTL(cmng->imgsensor, cmd, arg);
+    }
+
+  nxmutex_unlock(&cmng->mutex);
+  return ret;
+}
 
 /****************************************************************************
  * File Opterations Functions

@@ -510,6 +510,11 @@ static int v4l2_ioctl(FAR struct file *filep,
 #endif
 
       default:
+        if (v4l2->vops->private_ioctl != NULL)
+          {
+            return v4l2->vops->private_ioctl(filep, cmd, arg);
+          }
+
         verr("Unrecognized cmd: %d\n", cmd);
         break;
     }
