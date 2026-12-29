@@ -44,6 +44,8 @@ dependencies are enabled are included in a given NuttX image.
   mock lower half and verifies that a failed setup does not retain an open
   reference, a subsequent open retries setup, and closing it calls shutdown
   exactly once.  It does not require physical ADC hardware.
+* Pseudo terminal test: ``cmocka_driver_pty`` checks ``O_NONBLOCK`` of the
+  master and the slave.  It needs ``CONFIG_PSEUDOTERM_SUSV1`` and no hardware.
 * Display and input tests: ``cmocka_driver_framebuffer``,
   ``cmocka_driver_lcd``, and ``cmocka_driver_touchpanel``.
 * Power-management tests: ``cmocka_driver_cpufreq``,
