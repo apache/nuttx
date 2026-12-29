@@ -2851,6 +2851,7 @@ static int uvc_register(FAR struct uvc_priv_s *priv)
   priv->dev          = dev;
   dev->minor         = priv->minor;
   dev->imgdata.ops   = &g_uvc_imgdata_ops;
+  dev->imgdata.caps  = IMGDATA_CAP_DROP_FRAME;
   dev->imgsensor.ops = &g_uvc_imgsensor_ops;
 
   spin_lock_init(&dev->buffer_lock);

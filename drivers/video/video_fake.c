@@ -2144,6 +2144,7 @@ video_fake_register_one(FAR const video_fake_params_t *params)
     }
 
   priv->data.ops = &g_video_fake_data_ops;
+  priv->data.caps = IMGDATA_CAP_DROP_FRAME;
   priv->sensor.ops = &g_video_fake_sensor_ops;
   priv->sensor.fmtdescs_num = priv->formats_num;
   priv->sensor.fmtdescs = priv->fmtdescs;
