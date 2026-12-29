@@ -371,7 +371,7 @@ operations:
 They are used by kernel drivers built on a capture lower half, such as the
 PPS disciplined PTP clock (``CONFIG_PTP_PPS``, see
 :doc:`/os/drivers/special/ptp`). The STM32 timer capture
-(``arch/arm/src/common/stm32/stm32_capture_m3m4_v1_lowerhalf.c``) and the fake
+(``arch/arm/src/common/stm32/stm32_capture_lowerhalf.c``) and the fake
 capture driver implement them.
 
 Fake Capture Driver

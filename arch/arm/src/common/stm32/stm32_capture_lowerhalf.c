@@ -1,5 +1,5 @@
 /****************************************************************************
- * arch/arm/src/common/stm32/stm32_capture_m3m4_v1_lowerhalf.c
+ * arch/arm/src/common/stm32/stm32_capture_lowerhalf.c
  *
  * SPDX-License-Identifier: Apache-2.0
  *

@@ -122,7 +122,7 @@ if(CONFIG_STM32_CAP)
      OR CONFIG_ARCH_CHIP_STM32F7
      OR CONFIG_ARCH_CHIP_STM32H7
      OR CONFIG_ARCH_CHIP_STM32H5)
-    list(APPEND SRCS stm32_capture_m3m4_v1.c stm32_capture_m3m4_v1_lowerhalf.c)
+    list(APPEND SRCS stm32_capture.c stm32_capture_lowerhalf.c)
   endif()
 endif()
 
