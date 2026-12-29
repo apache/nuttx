@@ -31,6 +31,7 @@
 #include <sys/ioctl.h>
 #include <sys/param.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -618,6 +619,17 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
         {
           rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
           return nwritten == 0 ? -EPIPE : nwritten;
+        }
+
+      /* A short nonblocking write must either fit in full or leave
+       * the buffer untouched.  Check space under the buffer lock.
+       */
+
+      if ((filep->f_oflags & O_NONBLOCK) != 0 && len <= PIPE_BUF &&
+          circbuf_space(&dev->d_buffer) < len)
+        {
+          rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
+          return -EAGAIN;
         }
 
       /* Would the next write overflow the circular buffer? */
