@@ -319,6 +319,22 @@
       &(entry)->member != (list); \
       (entry) = list_container_of((entry)->member.prev, type, member))
 
+/* Splice a list onto the tail of another and reinitialize the source. */
+
+#define list_splice_tail_init(from, to) \
+ do \
+   { \
+     if (!list_is_empty(from)) \
+       { \
+         (from)->next->prev = (to)->prev; \
+         (to)->prev->next = (from)->next; \
+         (to)->prev = (from)->prev; \
+         (from)->prev->next = (to); \
+         list_initialize(from); \
+       } \
+   } \
+ while (false)
+
 /* The list_split macro divides a linked list at a given node and
  * inserts the portion of the list from its beginning up to node
  * (inclusive) into another linked list before the specified node next.
