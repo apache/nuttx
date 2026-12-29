@@ -543,6 +543,14 @@ static int host_libusb_ep0outhandle(struct host_libusb_hostdev_s *dev,
                   host_uninterruptible(libusb_strerror, ret));
           }
         break;
+      case USB_REQ_SET_ADDRESS:
+
+        /* The host kernel owns addressing; just ack so enumeration
+         * proceeds past the addressing phase.
+         */
+
+        ret = LIBUSB_SUCCESS;
+        break;
       default:
         break;
     }
