@@ -32,7 +32,7 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <inttypes.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -52,5 +52,5 @@
 unsigned long long int wcstoull(FAR const wchar_t *nptr,
                                 FAR wchar_t **endptr, int base)
 {
-  return strtoull((FAR const char *)nptr, (FAR char **)endptr, base);
+  return wcstoumax(nptr, endptr, base);
 }

@@ -32,7 +32,11 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <nuttx/config.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -40,7 +44,7 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: wcslen
+ * Name: wcstol
  *
  * Description:
  *   The wcstol() function is the wide-character equivalent of the strtol()
@@ -50,5 +54,21 @@
 
 long int wcstol(FAR const wchar_t *nptr, FAR wchar_t **endptr, int base)
 {
-  return strtol((FAR const char *)nptr, (FAR char **)endptr, base);
+  intmax_t val = wcstoimax(nptr, endptr, base);
+
+  /* A long can be narrower than intmax_t */
+
+  if (val > LONG_MAX)
+    {
+      set_errno(ERANGE);
+      return LONG_MAX;
+    }
+
+  if (val < LONG_MIN)
+    {
+      set_errno(ERANGE);
+      return LONG_MIN;
+    }
+
+  return (long int)val;
 }
