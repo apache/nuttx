@@ -174,6 +174,21 @@
 #define BOARD_LED2_BIT    (1 << BOARD_LED2)
 #define BOARD_LED3_BIT    (1 << BOARD_LED3)
 
+/* Buttons ******************************************************************/
+
+/* The only button of the board is the reset.  For an application, connect a
+ * button, or a wire, between PA5 (J1) and GND.  No other function of the
+ * board uses this pin.  The internal pull-up keeps it high.
+ */
+
+#define GPIO_BUTTON (GPIO_CFG_MODE_INPUT | GPIO_CFG_PUPD_PULLUP | \
+                     GPIO_CFG_EXTI | GPIO_CFG_PORT_A | GPIO_CFG_PIN_5)
+
+#define BUTTON_USER       0
+#define NUM_BUTTONS       1
+
+#define BUTTON_USER_BIT   (1 << BUTTON_USER)
+
 /* If CONFIG_ARCH_LEDS is defined, the LEDs are used by the OS to signal
  * its state, and are not available to the application.  Otherwise they are
  * fully under application control.
