@@ -87,6 +87,15 @@ config EFR32_I2C
 
 menu "EFR32 Peripheral Support"
 
+config EFR32_EMU_TEMP
+	bool "EMU temperature sensor"
+	default n
+	depends on SENSORS
+	---help---
+		The temperature sensor of the EMU, which measures the die, as
+		/dev/uorb/sensor_temp<n>.  Each read averages 16 measurements
+		and applies the linearization of the reference manual.
+
 config EFR32_EUSART1
 	bool "EUSART1"
 	default n
