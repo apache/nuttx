@@ -120,7 +120,8 @@ endif()
 if(CONFIG_STM32_CAP)
   if(CONFIG_STM32_COMMON_LEGACY
      OR CONFIG_ARCH_CHIP_STM32F7
-     OR CONFIG_ARCH_CHIP_STM32H7)
+     OR CONFIG_ARCH_CHIP_STM32H7
+     OR CONFIG_ARCH_CHIP_STM32H5)
     list(APPEND SRCS stm32_capture_m3m4_v1.c stm32_capture_m3m4_v1_lowerhalf.c)
   endif()
 endif()
