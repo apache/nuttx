@@ -118,12 +118,7 @@ if(CONFIG_STM32_SPI
 endif()
 
 if(CONFIG_STM32_CAP)
-  if(CONFIG_STM32_COMMON_LEGACY
-     OR CONFIG_ARCH_CHIP_STM32F7
-     OR CONFIG_ARCH_CHIP_STM32H7
-     OR CONFIG_ARCH_CHIP_STM32H5)
-    list(APPEND SRCS stm32_capture.c stm32_capture_lowerhalf.c)
-  endif()
+  list(APPEND SRCS stm32_capture.c stm32_capture_lowerhalf.c)
 endif()
 
 if(CONFIG_STM32_PWM

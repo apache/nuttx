@@ -705,77 +705,77 @@ static int stm32_cap_setclock(struct stm32_cap_dev_s *dev,
 
   switch (priv->base)
     {
-#ifdef CONFIG_STM32_TIM1
+#ifdef CONFIG_STM32_TIM1_CAP
       case STM32_TIM1_BASE:
         freqin = STM32_TIM1_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM2
+#ifdef CONFIG_STM32_TIM2_CAP
       case STM32_TIM2_BASE:
         freqin = STM32_TIM2_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM3
+#ifdef CONFIG_STM32_TIM3_CAP
       case STM32_TIM3_BASE:
         freqin = STM32_TIM3_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM4
+#ifdef CONFIG_STM32_TIM4_CAP
       case STM32_TIM4_BASE:
         freqin = STM32_TIM4_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM5
+#ifdef CONFIG_STM32_TIM5_CAP
       case STM32_TIM5_BASE:
         freqin = STM32_TIM5_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM8
+#ifdef CONFIG_STM32_TIM8_CAP
       case STM32_TIM8_BASE:
         freqin = STM32_TIM8_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM9
+#ifdef CONFIG_STM32_TIM9_CAP
       case STM32_TIM9_BASE:
         freqin = STM32_TIM9_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM10
+#ifdef CONFIG_STM32_TIM10_CAP
       case STM32_TIM10_BASE:
         freqin = STM32_TIM10_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM11
+#ifdef CONFIG_STM32_TIM11_CAP
       case STM32_TIM11_BASE:
         freqin = STM32_TIM11_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM12
+#ifdef CONFIG_STM32_TIM12_CAP
       case STM32_TIM12_BASE:
         freqin = STM32_TIM12_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM13
+#ifdef CONFIG_STM32_TIM13_CAP
       case STM32_TIM13_BASE:
         freqin = STM32_TIM13_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM14
+#ifdef CONFIG_STM32_TIM14_CAP
       case STM32_TIM14_BASE:
         freqin = STM32_TIM14_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM15
+#ifdef CONFIG_STM32_TIM15_CAP
       case STM32_TIM15_BASE:
         freqin = STM32_TIM15_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM16
+#ifdef CONFIG_STM32_TIM16_CAP
       case STM32_TIM16_BASE:
         freqin = STM32_TIM16_CLKIN;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM17
+#ifdef CONFIG_STM32_TIM17_CAP
       case STM32_TIM17_BASE:
         freqin = STM32_TIM17_CLKIN;
         break;
@@ -824,7 +824,9 @@ static int stm32_cap_setclock(struct stm32_cap_dev_s *dev,
 #ifdef USE_ADVENCED_TIM
   /* Advanced registers require Main Output Enable */
 
-  if (priv->base == STM32_TIM1_BASE || priv->base == STM32_TIM8_BASE)
+  /* Only TIM1 and TIM8 have a separate update interrupt */
+
+  if (priv->irq_of != 0)
     {
       stm32_modifyreg16(priv, STM32_ATIM_BDTR_OFFSET, 0, ATIM_BDTR_MOE);
     }
@@ -1321,10 +1323,19 @@ static uint32_t stm32_cap_getcapture(struct stm32_cap_dev_s *dev,
         return ERROR;
     }
 
-  if (priv->base == STM32_TIM2_BASE || priv->base == STM32_TIM5_BASE)
+#if defined(CONFIG_STM32_TIM2_CAP) && defined(CONFIG_STM32_HAVE_TIM2_32BITS)
+  if (priv->base == STM32_TIM2_BASE)
     {
       return stm32_getreg32(priv, offset);
     }
+#endif
+
+#if defined(CONFIG_STM32_TIM5_CAP) && defined(CONFIG_STM32_HAVE_TIM5_32BITS)
+  if (priv->base == STM32_TIM5_BASE)
+    {
+      return stm32_getreg32(priv, offset);
+    }
+#endif
 
   return stm32_getreg16(priv, offset);
 }

@@ -294,6 +294,7 @@ Peripheral    Core version  Driver
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m0_v1.c      
 AES/CRYP      v1            not supported                                    
 CAN/FDCAN     FDCAN         arch/arm/src/common/stm32/stm32_fdcan_mcan_v1.c  
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 CRC           to be done    not supported                                    
 DAC           v1            not supported                                    
 DBGMCU        v3            not supported                                    
@@ -324,6 +325,7 @@ Peripheral    Core version  Driver
 ============  ============  ==============================================================
 ADC           to be done    not supported
 AES           to be done    not supported
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 COMP          to be done    not supported
 CORDIC        to be done    not supported
 CRC           to be done    not supported
@@ -365,6 +367,7 @@ Peripheral    Core version  Driver
 ============  ============  =================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m0_v1.c      
 CAN/FDCAN     bxCAN         not supported                                    
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 CRC           to be done    not supported                                    
 DAC           v1            not supported                                    
 DMA           v1            arch/arm/src/common/stm32/stm32_dma_m0_v1_7ch.c  
@@ -394,6 +397,7 @@ Peripheral    Core version   Driver
 ============  =============  =======================================================
 ADC           v1 basic       arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c        
 CAN/FDCAN     bxCAN          arch/arm/src/common/stm32/stm32_can_bxcan.c          
+CAPTURE       n/a            arch/arm/src/common/stm32/stm32_capture.c
 CRC           to be done     not supported                                          
 DAC           v1             arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c          
 DBGMCU        v1             not supported                                          
@@ -425,6 +429,7 @@ Peripheral    Core version  Driver
 ============  ============  =======================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c        
 CAN/FDCAN     bxCAN         arch/arm/src/common/stm32/stm32_can_bxcan.c          
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 CRYP          v1            arch/arm/src/common/stm32/stm32_aes_m3m4_v1.c          
 DAC           v1            arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c          
 DMA           v2            arch/arm/src/common/stm32/stm32_dma_m3m4_v2_stream.c   
@@ -456,6 +461,7 @@ Peripheral    Core version    Driver
 ============  ==============  =======================================================
 ADC           v1 basic or v2  arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c        
 CAN/FDCAN     bxCAN           arch/arm/src/common/stm32/stm32_can_bxcan.c          
+CAPTURE       n/a             arch/arm/src/common/stm32/stm32_capture.c
 COMP          v1              arch/arm/src/common/stm32/stm32_comp_m3m4_v1.c         
 DAC           v1              arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c          
 DBGMCU        v2              not supported                                          
@@ -487,6 +493,7 @@ Peripheral    Core version  Driver
 ============  ============  ======================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c       
 CAN/FDCAN     bxCAN         arch/arm/src/common/stm32/stm32_can_bxcan.c         
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 CRYP          v1            arch/arm/src/common/stm32/stm32_aes_m3m4_v1.c         
 DAC           v1            arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c         
 DMA           v2            arch/arm/src/common/stm32/stm32_dma_m3m4_v2_stream.c  
@@ -523,6 +530,7 @@ Peripheral    Core version  Driver
 ADC           v2            arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c        
 AES           v1            arch/arm/src/common/stm32/stm32_aes_m3m4_v1.c          
 CAN/FDCAN     FDCAN         arch/arm/src/common/stm32/stm32_can_bxcan.c          
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 COMP          v2            arch/arm/src/common/stm32/stm32_comp_m3m4_v2.c         
 CORDIC        v1            arch/arm/src/common/stm32/stm32_cordic_m3m4_v1.c       
 DAC           v2            arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c          
@@ -577,6 +585,7 @@ TIM           v2            arch/arm/src/common/stm32/stm32_tim.c
 USART/LPUART  v3            arch/arm/src/stm32l4/stm32l4_serial.c    
 USB           OTG FS        arch/arm/src/stm32l4/stm32l4_otgfsdev.c  
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v2            arch/arm/src/common/stm32/stm32_pwm.c
 QENCODER      n/a           arch/arm/src/common/stm32/stm32_qencoder.c  
@@ -634,6 +643,7 @@ Peripheral    Core version  Driver
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m0_v1.c      
 AES           v1            arch/arm/src/common/stm32/stm32_aes_m0_v1.c      
 CAN/FDCAN     FDCAN         not supported                                    
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           v1            not supported                                    
 DMA           v1            arch/arm/src/common/stm32/stm32_dma_m0_v1_7ch.c  
 DMAMUX        v1 7ch        arch/arm/src/common/stm32/stm32_dma_m0_v1_7ch.c  
@@ -744,6 +754,7 @@ Peripheral    Core version  Driver
 ============  ============  =================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m0_v1.c      
 AES           v1            arch/arm/src/common/stm32/stm32_aes_m0_v1.c      
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           v1            not supported                                    
 DMA           v1            arch/arm/src/common/stm32/stm32_dma_m0_v1_7ch.c  
 EXTI          v1            arch/arm/src/common/stm32/stm32_exti_gpio_m0_v1.c
@@ -772,6 +783,7 @@ Peripheral    Core version  Driver
 ============  ============  ======================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m3m4_v1v2.c       
 AES           v1            arch/arm/src/common/stm32/stm32_aes_m3m4_v1.c         
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           v1            arch/arm/src/common/stm32/stm32_dac_m3m4_v1.c         
 DBGMCU        v2            not supported                                         
 DMA           v1            arch/arm/src/common/stm32/stm32_dma_m3m4_v1_8ch.c     
@@ -801,6 +813,7 @@ STM32L5
 Peripheral    Core version  Driver                                  
 ============  ============  ========================================
 ADC           to be done    not supported                           
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           to be done    not supported                           
 DMA/DMAMUX    to be done    not supported                           
 EXTI          to be done    arch/arm/src/stm32l5/stm32l5_exti_gpio.c
@@ -840,6 +853,7 @@ DMA2D         v1            arch/arm/src/common/stm32/stm32_dma2d_v1.c
 ETH           v2            arch/arm/src/common/stm32/stm32_eth_v2.c
 EXTI          M33M55 v1     arch/arm/src/common/stm32/stm32_exti_gpio_m33m55_v1.c
 GPIO          M33M55 v1     arch/arm/src/common/stm32/stm32_gpio_m33m55_v1.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 GPDMA         v1            arch/arm/src/common/stm32/stm32_dma_gpdma.c
 I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
 IWDG          v3            arch/arm/src/common/stm32/stm32_iwdg.c
@@ -868,6 +882,7 @@ Peripheral    Core version  Driver
 ============  ============  ======================================================
 ADC           v1            arch/arm/src/common/stm32/stm32_adc_m0_v1.c
 AES           v1            arch/arm/src/common/stm32/stm32_aes_m0_v1.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 COMP          v1            not supported
 DAC           v1            not supported
 DMA           v1            arch/arm/src/common/stm32/stm32_dma_m0_v1_7ch_dmamux.c
@@ -902,6 +917,7 @@ Peripheral    Core version  Driver
 ADC           to be done    not supported
 ADF           to be done    not supported
 AES           to be done    not supported
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 CCB           to be done    not supported
 COMP          to be done    not supported
 CRC           to be done    not supported
@@ -958,6 +974,7 @@ DCACHE        to be done    not supported
 EXTI          to be done    arch/arm/src/stm32u5/stm32_exti_gpio.c
 FLASH         to be done    arch/arm/src/stm32u5/stm32_flash.c    
 GPIO          to be done    arch/arm/src/stm32u5/stm32_gpio.c     
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 GPDMA         GPDMA         arch/arm/src/common/stm32/stm32_dma_gpdma.c
 HASH          to be done    not supported                         
 I2C           v2            arch/arm/src/common/stm32/stm32_i2c_v2.c
@@ -986,6 +1003,7 @@ Peripheral    Core version  Driver
 ============  ============  ========================================
 ADC           to be done    not supported                           
 AES           to be done    not supported                           
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           to be done    not supported                           
 DMA           to be done    arch/arm/src/stm32wb/stm32wb_dma.c      
 EXTI          to be done    arch/arm/src/stm32wb/stm32wb_exti_gpio.c
@@ -1016,6 +1034,7 @@ Peripheral    Core version  Driver
 ============  ============  ==========================================
 ADC           to be done    not supported                             
 AES           to be done    not supported                             
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 DAC           to be done    not supported                             
 DMA           to be done    not supported                             
 EXTI          to be done    arch/arm/src/stm32wl5/stm32wl5_exti_gpio.c
