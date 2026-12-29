@@ -481,7 +481,7 @@ void up_clean_dcache(uintptr_t start, uintptr_t end)
 
   do
     {
-     __asm__ volatile("\tclwb %0;\n" : "+m" (start));
+      __asm__ volatile("\tclwb %0;\n" : "+m" (start));
 
       /* Increment the address by the size of one cache line. */
 
