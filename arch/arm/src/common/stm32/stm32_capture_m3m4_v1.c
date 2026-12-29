@@ -76,6 +76,20 @@
  * Private Types
  ****************************************************************************/
 
+#ifdef USE_ADVENCED_TIM
+/* TIM1/TIM8 update interrupt.  Its vector is shared with TIM10, TIM13 or
+ * TIM16 on some chips, so it is attached only while it is enabled.
+ */
+
+struct stm32_cap_of_s
+{
+  xcpt_t handler;
+  void  *arg;
+  bool   enabled;
+  bool   attached;
+};
+#endif
+
 /* TIM Device Structure */
 
 struct stm32_cap_priv_s
@@ -88,6 +102,10 @@ struct stm32_cap_priv_s
   const int irq;            /* irq vector */
 #ifdef USE_ADVENCED_TIM
   const int irq_of;         /* irq timer overflow is deferent in advanced timer */
+
+  /* Update interrupt state */
+
+  struct stm32_cap_of_s *of;
 #endif
 };
 
@@ -843,20 +861,43 @@ static int stm32_cap_setsmc(struct stm32_cap_dev_s *dev,
   return OK;
 }
 
+#ifdef USE_ADVENCED_TIM
+static void stm32_cap_attach_of(const struct stm32_cap_priv_s *priv)
+{
+  struct stm32_cap_of_s *of = priv->of;
+
+  if (of->handler != NULL && of->enabled)
+    {
+      irq_attach(priv->irq_of, of->handler, of->arg);
+      up_enable_irq(priv->irq_of);
+      of->attached = true;
+    }
+  else if (of->attached)
+    {
+      up_disable_irq(priv->irq_of);
+      irq_detach(priv->irq_of);
+      of->attached = false;
+    }
+}
+#endif
+
 static int stm32_cap_setisr(struct stm32_cap_dev_s *dev, xcpt_t handler,
                             void *arg)
 {
   const struct stm32_cap_priv_s *priv = (const struct stm32_cap_priv_s *)dev;
   int irq;
-#ifdef USE_ADVENCED_TIM
-  int irq_of;
-#endif
 
   DEBUGASSERT(dev != NULL);
 
   irq = priv->irq;
+
 #ifdef USE_ADVENCED_TIM
-  irq_of = priv->irq_of;
+  if (priv->irq_of)
+    {
+      priv->of->handler = handler;
+      priv->of->arg     = arg;
+      stm32_cap_attach_of(priv);
+    }
 #endif
 
   /* Disable interrupt when callback is removed */
@@ -865,15 +906,6 @@ static int stm32_cap_setisr(struct stm32_cap_dev_s *dev, xcpt_t handler,
     {
       up_disable_irq(irq);
       irq_detach(irq);
-
-#ifdef USE_ADVENCED_TIM
-      if (priv->irq_of)
-        {
-          up_disable_irq(irq_of);
-          irq_detach(irq_of);
-        }
-#endif
-
       return OK;
     }
 
@@ -881,14 +913,6 @@ static int stm32_cap_setisr(struct stm32_cap_dev_s *dev, xcpt_t handler,
 
   irq_attach(irq, handler, arg);
   up_enable_irq(irq);
-
-#ifdef USE_ADVENCED_TIM
-  if (priv->irq_of)
-    {
-      irq_attach(priv->irq_of, handler, arg);
-      up_enable_irq(priv->irq_of);
-    }
-#endif
 
   return OK;
 }
@@ -936,6 +960,14 @@ static void stm32_cap_enableint(struct stm32_cap_dev_s *dev,
     {
       stm32_modifyreg16(priv, STM32_BTIM_DIER_OFFSET, mask, 0);
     }
+
+#ifdef USE_ADVENCED_TIM
+  if (priv->irq_of && (src & STM32_CAP_FLAG_IRQ_COUNTER))
+    {
+      priv->of->enabled = on;
+      stm32_cap_attach_of(priv);
+    }
+#endif
 }
 
 static void stm32_cap_ackflags(struct stm32_cap_dev_s *dev, int flags)
@@ -1248,6 +1280,8 @@ struct stm32_cap_ops_s stm32_cap_ops =
 };
 
 #ifdef CONFIG_STM32_TIM1_CAP
+static struct stm32_cap_of_s stm32_tim1_of;
+
 const struct stm32_cap_priv_s stm32_tim1_priv =
 {
   .ops          = &stm32_cap_ops,
@@ -1255,6 +1289,7 @@ const struct stm32_cap_priv_s stm32_tim1_priv =
   .irq          = STM32_IRQ_TIM1CC,
 #ifdef USE_ADVENCED_TIM
   .irq_of       = STM32_IRQ_TIM1UP,
+  .of           = &stm32_tim1_of,
 #endif
 };
 #endif
@@ -1310,6 +1345,8 @@ const struct stm32_cap_priv_s stm32_tim5_priv =
 /* TIM6 and TIM7 cannot be used in capture */
 
 #ifdef CONFIG_STM32_TIM8_CAP
+static struct stm32_cap_of_s stm32_tim8_of;
+
 const struct stm32_cap_priv_s stm32_tim8_priv =
 {
   .ops          = &stm32_cap_ops,
@@ -1317,6 +1354,7 @@ const struct stm32_cap_priv_s stm32_tim8_priv =
   .irq          = STM32_IRQ_TIM8CC,
 #ifdef USE_ADVENCED_TIM
   .irq_of       = STM32_IRQ_TIM8UP,
+  .of           = &stm32_tim8_of,
 #endif
 };
 #endif
