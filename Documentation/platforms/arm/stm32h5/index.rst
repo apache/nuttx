@@ -123,8 +123,9 @@ The STM32H5 timer capture driver measures the frequency and the duty cycle of
 a PWM input signal using the PWM input mode of the timer. It is registered as
 ``/dev/cap0``, ``/dev/cap1``, ... (see ``include/nuttx/timers/capture.h``).
 
-Only the timers with two input channels can be used: TIM1, TIM2, TIM3, TIM4,
-TIM5, TIM8, TIM12 and TIM15.
+TIM1, TIM2, TIM3, TIM4, TIM5, TIM8 and TIM12 to TIM17 can be used.  Timers
+with only channel 1 (TIM13, TIM14, TIM16 and TIM17) measure the frequency
+only.
 
 Pre-requisites:
 

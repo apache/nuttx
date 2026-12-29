@@ -85,6 +85,7 @@ struct stm32_lowerhalf_s
   bool                   started;    /* True: Timer has been started */
   const uint8_t          resolution; /* Number of bits in the timer */
   uint8_t                channel;    /* pwm input channel */
+  const bool             single;     /* Timer has only channel 1 */
   uint32_t               clock;      /* Timer clock frequency */
   uint8_t                duty;       /* Result pwm frequency */
   uint32_t               freq;       /* Result pwm frequency */
@@ -218,6 +219,7 @@ static struct stm32_lowerhalf_s g_cap10_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM10_RES,
   .channel     = CONFIG_STM32_TIM10_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM10_CLOCK,
 };
 #endif
@@ -228,6 +230,7 @@ static struct stm32_lowerhalf_s g_cap11_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM11_RES,
   .channel     = CONFIG_STM32_TIM11_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM11_CLOCK,
 };
 #endif
@@ -248,6 +251,7 @@ static struct stm32_lowerhalf_s g_cap13_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM13_RES,
   .channel     = CONFIG_STM32_TIM13_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM13_CLOCK,
 };
 #endif
@@ -258,6 +262,7 @@ static struct stm32_lowerhalf_s g_cap14_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM14_RES,
   .channel     = CONFIG_STM32_TIM14_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM14_CLOCK,
 };
 #endif
@@ -278,6 +283,7 @@ static struct stm32_lowerhalf_s g_cap16_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM16_RES,
   .channel     = CONFIG_STM32_TIM16_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM16_CLOCK,
 };
 #endif
@@ -288,6 +294,7 @@ static struct stm32_lowerhalf_s g_cap17_lowerhalf =
   .ops         = &g_cap_ops,
   .resolution  = STM32_TIM17_RES,
   .channel     = CONFIG_STM32_TIM17_CHANNEL,
+  .single      = true,
   .clock       = CONFIG_STM32_TIM17_CLOCK,
 };
 #endif
@@ -326,7 +333,8 @@ static int stm32_cap_handler(int irq, void * context, void * arg)
   /* The counter runs freely, channel 'ch' latches it on the rising edge
    * and channel 'pair' on the falling edge of the same input.  The period
    * is the difference between two rising edges and the high time the
-   * difference between a rising edge and the next falling edge.
+   * difference between a rising edge and the next falling edge.  A timer
+   * with only channel 1 has no 'pair' and measures the period only.
    */
 
   if (flags & STM32_CAP_FLAG_IRQ_CH(ch))
@@ -336,7 +344,8 @@ static int stm32_cap_handler(int irq, void * context, void * arg)
       if (lower->valid)
         {
           period = (rise - lower->rise) & mask;
-          high   = (STM32_CAP_GETCAPTURE(lower->cap, pair) - lower->rise) &
+          high   = lower->single ? 0 :
+                   (STM32_CAP_GETCAPTURE(lower->cap, pair) - lower->rise) &
                    mask;
 
           if (period != 0)
@@ -422,9 +431,13 @@ static int stm32_start(struct cap_lowerhalf_s *lower)
         STM32_CAP_SETCHANNEL(priv->cap, 1,
                              STM32_CAP_EDGE_RISING |
                              STM32_CAP_MAPPED_TI1);
-        STM32_CAP_SETCHANNEL(priv->cap, 2,
-                             STM32_CAP_EDGE_FALLING |
-                             STM32_CAP_MAPPED_TI2);
+
+        if (!priv->single)
+          {
+            STM32_CAP_SETCHANNEL(priv->cap, 2,
+                                 STM32_CAP_EDGE_FALLING |
+                                 STM32_CAP_MAPPED_TI2);
+          }
 
         flags = (int)STM32_CAP_GETFLAGS(priv->cap);
         STM32_CAP_ACKFLAGS(priv->cap, flags);
@@ -492,9 +505,13 @@ static int stm32_stop(struct cap_lowerhalf_s *lower)
             STM32_CAP_SETCHANNEL(priv->cap, 1,
                                  STM32_CAP_EDGE_DISABLED |
                                  STM32_CAP_MAPPED_TI1);
-            STM32_CAP_SETCHANNEL(priv->cap, 2,
-                                 STM32_CAP_EDGE_DISABLED |
-                                 STM32_CAP_MAPPED_TI2);
+
+            if (!priv->single)
+              {
+                STM32_CAP_SETCHANNEL(priv->cap, 2,
+                                     STM32_CAP_EDGE_DISABLED |
+                                     STM32_CAP_MAPPED_TI2);
+              }
             break;
 
           case 2:
@@ -542,8 +559,14 @@ static int stm32_stop(struct cap_lowerhalf_s *lower)
 static int stm32_getduty(struct cap_lowerhalf_s *lower, uint8_t *duty)
 {
   struct stm32_lowerhalf_s *priv = (struct stm32_lowerhalf_s *)lower;
+  irqstate_t flags;
 
-  irqstate_t flags = enter_critical_section();
+  if (priv->single)
+    {
+      return -ENOTSUP;
+    }
+
+  flags = enter_critical_section();
 
   *duty = priv->duty;
 
@@ -641,6 +664,11 @@ static int stm32_bind(struct cap_lowerhalf_s *lower, enum cap_type_e type,
   if (dev->channel != 1 && dev->channel != 2)
     {
       return -EINVAL;
+    }
+
+  if (dev->single && type != CAP_TYPE_RISING)
+    {
+      return -ENOTSUP;
     }
 
   flags = enter_critical_section();
