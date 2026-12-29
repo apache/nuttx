@@ -149,9 +149,9 @@ static int my_init(gspi_dev_t  *gspi)
   uint32_t              divisor;
   irqstate_t            flags;
   rp2040_pio_sm_config  config =
-    {
-      0
-    };
+  {
+    0
+  };
 
   /* Make sure the cyw43439 chip is deselected, and off.
    * so we know it is reset
@@ -186,7 +186,10 @@ static int my_init(gspi_dev_t  *gspi)
 
       /* If we did not get one try the next pio block, if any. */
 
-      if (rp_io->pio_sm < 0) continue;
+      if (rp_io->pio_sm < 0)
+        {
+          continue;
+        }
 
       /* See if we have space in this block to load our program. */
 
@@ -319,7 +322,10 @@ static int my_interrupt_enable(gspi_dev_t  *gspi,
 
   if (enable)
     {
-      if (--disable_count <= 0) rp2040_gpio_enable_irq(rp_io->gpio_intr);
+      if (--disable_count <= 0)
+        {
+          rp2040_gpio_enable_irq(rp_io->gpio_intr);
+        }
     }
   else
     {
