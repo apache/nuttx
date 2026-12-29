@@ -1048,13 +1048,11 @@ int pipecommon_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
           eventset |= POLLIN;
         }
 
-      /* Notify the POLLHUP event if the pipe is empty,
-       * while no writers and policy 0.
+      /* Match the last-writer close notification under policy 0.
+       * A reader may still have data to drain after the hangup.
        */
 
-      if (nbytes == 0 &&
-          dev->d_nwriters <= 0 &&
-          PIPE_IS_POLICY_0(dev->d_flags))
+      if (dev->d_nwriters <= 0 && PIPE_IS_POLICY_0(dev->d_flags))
         {
           eventset |= POLLHUP;
         }
