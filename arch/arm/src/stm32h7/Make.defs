@@ -110,7 +110,7 @@ CHIP_CSRCS += stm32_rtc_lowerhalf.c
 endif
 endif
 
-ifeq ($(CONFIG_STM32_TIMX_CAP),y)
+ifeq ($(CONFIG_STM32_CAP),y)
 CHIP_CSRCS += stm32_capture.c
 endif
 

@@ -68,7 +68,7 @@ if(CONFIG_STM32_DTS)
   list(APPEND SRCS stm32_dts.c)
 endif()
 
-if(CONFIG_STM32_TIMX_CAP)
+if(CONFIG_STM32_CAP)
   list(APPEND SRCS stm32_capture.c)
   if(CONFIG_CAPTURE)
     list(APPEND SRCS stm32_capture_lowerhalf.c)

@@ -53,7 +53,7 @@
  * intended for some other purpose.
  */
 
-#if defined(CONFIG_STM32_TIMX_CAP)
+#if defined(CONFIG_STM32_CAP)
 
 /* Check if we have any advanced timers */
 
@@ -1286,4 +1286,4 @@ int stm32_cap_deinit(struct stm32_cap_dev_s * dev)
   return OK;
 }
 
-#endif /* CONFIG_STM32_TIMX_CAP */
+#endif /* CONFIG_STM32_CAP */
