@@ -38,6 +38,61 @@
 #include "libc.h"
 
 /****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: lib_fwrite_direct
+ *
+ * Description:
+ *   Write all of the data directly to the stream, retrying after a
+ *   partial write.  The number of bytes written is returned in
+ *   'written' even on failure, so the caller can report a partial
+ *   count.  Returns OK on success or a negated errno value on
+ *   failure; setting the error indicator and errno is left to the
+ *   caller.
+ *
+ ****************************************************************************/
+
+static int lib_fwrite_direct(FAR FILE *stream, FAR const void *ptr,
+                             size_t count, FAR size_t *written)
+{
+  FAR const char *src = ptr;
+  size_t remaining = count;
+
+  while (remaining > 0)
+    {
+      ssize_t ret;
+
+      if (stream->fs_iofunc.write != NULL)
+        {
+          ret = stream->fs_iofunc.write(stream->fs_cookie, src, remaining);
+        }
+      else
+        {
+          ret = _NX_WRITE((int)(intptr_t)stream->fs_cookie, src, remaining);
+        }
+
+      if (ret <= 0)
+        {
+          *written = count - remaining;
+          if (ret < 0)
+            {
+              ret = _NX_GETERRVAL(ret);
+            }
+
+          return ret < 0 ? ret : -EIO;
+        }
+
+      src += ret;
+      remaining -= ret;
+    }
+
+  *written = count - remaining;
+  return OK;
+}
+
+/****************************************************************************
  * Public Functions
  ****************************************************************************/
 
@@ -75,19 +130,18 @@ ssize_t lib_fwrite_unlocked(FAR const void *ptr, size_t count,
 
   if (stream->fs_bufstart == NULL)
     {
-      if (stream->fs_iofunc.write != NULL)
+      size_t written;
+
+      ret = lib_fwrite_direct(stream, ptr, count, &written);
+      if (ret < 0)
         {
-          ret = stream->fs_iofunc.write(stream->fs_cookie, ptr, count);
+          set_errno(-ret);
+          stream->fs_flags |= __FS_FLAG_ERROR;
+          ret = written > 0 ? (ssize_t)written : ERROR;
         }
       else
         {
-          ret = _NX_WRITE((int)(intptr_t)stream->fs_cookie, ptr, count);
-        }
-
-      if (ret < 0)
-        {
-          _NX_SETERRNO(ret);
-          ret = ERROR;
+          ret = written;
         }
 
       goto errout;
@@ -147,23 +201,18 @@ ssize_t lib_fwrite_unlocked(FAR const void *ptr, size_t count,
 
   if (count >= bufsize)
     {
-      if (stream->fs_iofunc.write != NULL)
-        {
-          ret = stream->fs_iofunc.write(stream->fs_cookie, src, count);
-        }
-      else
-        {
-          ret = _NX_WRITE((int)(intptr_t)stream->fs_cookie, src, count);
-        }
+      size_t written;
 
+      ret = lib_fwrite_direct(stream, src, count, &written);
       if (ret < 0)
         {
-          _NX_SETERRNO(ret);
-          ret = ERROR;
+          set_errno(-ret);
+          stream->fs_flags |= __FS_FLAG_ERROR;
+          ret = written > 0 ? (ssize_t)written : ERROR;
           goto errout;
         }
 
-      src += ret;
+      src += written;
     }
   else if (count > 0)
     {
@@ -195,23 +244,17 @@ errout:
 }
 #else
 {
-  ssize_t ret;
-  if (stream->fs_iofunc.write != NULL)
-    {
-      ret = stream->fs_iofunc.write(stream->fs_cookie, ptr, count);
-    }
-  else
-    {
-      ret = _NX_WRITE((int)(intptr_t)stream->fs_cookie, ptr, count);
-    }
+  size_t written;
+  ssize_t ret = lib_fwrite_direct(stream, ptr, count, &written);
 
   if (ret < 0)
     {
       stream->fs_flags |= __FS_FLAG_ERROR;
-      _NX_SETERRNO(ret);
+      set_errno(-ret);
+      return written > 0 ? (ssize_t)written : ERROR;
     }
 
-  return ret;
+  return written;
 }
 #endif /* CONFIG_STDIO_DISABLE_BUFFERING */
 
