@@ -1028,13 +1028,6 @@ config STM32_HAVE_TIM20
 # timer (and the 16-bit STM32F10xx/STM32L15xx/STM32F30xx/STM32L0 lines) is
 # left at the default 16-bit width.
 
-config STM32_HAVE_TIM_CAP
-	bool
-	default y if STM32_COMMON_LEGACY
-	default y if ARCH_CHIP_STM32F7
-	default y if ARCH_CHIP_STM32H7
-	default y if ARCH_CHIP_STM32H5
-
 config STM32_HAVE_TIM2_32BITS
 	bool
 

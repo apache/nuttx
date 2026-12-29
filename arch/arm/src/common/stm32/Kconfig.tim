@@ -2610,7 +2610,7 @@ config STM32_PWM_TRGO
 
 config STM32_TIM1_CAP
 	bool "TIM1 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM1
+	depends on STM32_TIM1
 	select STM32_CAP
 	---help---
 		Reserve timer 1 for use by Capture
@@ -2628,7 +2628,7 @@ config STM32_TIM1_CLOCK
 
 config STM32_TIM2_CAP
 	bool "TIM2 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM2
+	depends on STM32_TIM2
 	select STM32_CAP
 	---help---
 		Reserve timer 2 for use by Capture
@@ -2646,7 +2646,7 @@ config STM32_TIM2_CLOCK
 
 config STM32_TIM3_CAP
 	bool "TIM3 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM3
+	depends on STM32_TIM3
 	select STM32_CAP
 	---help---
 		Reserve timer 3 for use by Capture
@@ -2664,7 +2664,7 @@ config STM32_TIM3_CLOCK
 
 config STM32_TIM4_CAP
 	bool "TIM4 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM4
+	depends on STM32_TIM4
 	select STM32_CAP
 	---help---
 		Reserve timer 4 for use by Capture
@@ -2682,7 +2682,7 @@ config STM32_TIM4_CLOCK
 
 config STM32_TIM5_CAP
 	bool "TIM5 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM5
+	depends on STM32_TIM5
 	select STM32_CAP
 	---help---
 		Reserve timer 5 for use by Capture
@@ -2700,7 +2700,7 @@ config STM32_TIM5_CLOCK
 
 config STM32_TIM8_CAP
 	bool "TIM8 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM8
+	depends on STM32_TIM8
 	select STM32_CAP
 	---help---
 		Reserve timer 8 for use by Capture
@@ -2718,7 +2718,7 @@ config STM32_TIM8_CLOCK
 
 config STM32_TIM9_CAP
 	bool "TIM9 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM9
+	depends on STM32_TIM9
 	select STM32_CAP
 	---help---
 		Reserve timer 9 for use by Capture
@@ -2728,7 +2728,7 @@ config STM32_TIM9_CAP
 
 config STM32_TIM10_CAP
 	bool "TIM10 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM10
+	depends on STM32_TIM10
 	select STM32_CAP
 	---help---
 		Reserve timer 10 for use by Capture
@@ -2738,7 +2738,7 @@ config STM32_TIM10_CAP
 
 config STM32_TIM11_CAP
 	bool "TIM11 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM11
+	depends on STM32_TIM11
 	select STM32_CAP
 	---help---
 		Reserve timer 11 for use by Capture
@@ -2748,7 +2748,7 @@ config STM32_TIM11_CAP
 
 config STM32_TIM12_CAP
 	bool "TIM12 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM12
+	depends on STM32_TIM12
 	select STM32_CAP
 	---help---
 		Reserve timer 12 for use by Capture
@@ -2766,7 +2766,7 @@ config STM32_TIM12_CLOCK
 
 config STM32_TIM13_CAP
 	bool "TIM13 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM13
+	depends on STM32_TIM13
 	select STM32_CAP
 	---help---
 		Reserve timer 13 for use by Capture
@@ -2784,7 +2784,7 @@ config STM32_TIM13_CLOCK
 
 config STM32_TIM14_CAP
 	bool "TIM14 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM14
+	depends on STM32_TIM14
 	select STM32_CAP
 	---help---
 		Reserve timer 14 for use by Capture
@@ -3723,21 +3723,21 @@ config STM32_TIM17_CH1NOUT
 
 config STM32_TIM15_CAP
 	bool "TIM15 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM15
+	depends on STM32_TIM15
 	select STM32_CAP
 	---help---
 		Reserve timer 15 for use by the capture driver.
 
 config STM32_TIM16_CAP
 	bool "TIM16 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM16
+	depends on STM32_TIM16
 	select STM32_CAP
 	---help---
 		Reserve timer 16 for use by the capture driver.
 
 config STM32_TIM17_CAP
 	bool "TIM17 Capture"
-	depends on STM32_HAVE_TIM_CAP && STM32_TIM17
+	depends on STM32_TIM17
 	select STM32_CAP
 	---help---
 		Reserve timer 17 for use by the capture driver.
