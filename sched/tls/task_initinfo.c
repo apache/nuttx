@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include <nuttx/kmalloc.h>
+#include <nuttx/list.h>
 #include <nuttx/mutex.h>
 #include <nuttx/syslog/syslog.h>
 
