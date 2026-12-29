@@ -30,6 +30,10 @@ else ifeq ($(CONFIG_USERLED),y)
 CSRCS += gd32_userleds.c
 endif
 
+ifeq ($(CONFIG_ARCH_BUTTONS),y)
+CSRCS += gd32_buttons.c
+endif
+
 ifeq ($(CONFIG_BOARDCTL),y)
 CSRCS += gd32_appinit.c
 endif

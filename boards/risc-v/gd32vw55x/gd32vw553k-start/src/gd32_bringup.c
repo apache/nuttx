@@ -49,6 +49,9 @@
 #ifdef CONFIG_GD32VW55X_CAPTURE
 #  include <nuttx/timers/capture.h>
 #endif
+#ifdef CONFIG_INPUT_BUTTONS_LOWER
+#  include <nuttx/input/buttons.h>
+#endif
 #ifdef CONFIG_USERLED_LOWER
 #  include <nuttx/leds/userled.h>
 #endif
@@ -317,6 +320,16 @@ int gd32_bringup(void)
   if (ret < 0)
     {
       ferr("ERROR: failed to register /dev/userleds: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_INPUT_BUTTONS_LOWER
+  /* The external button -> /dev/buttons */
+
+  ret = btn_lower_initialize("/dev/buttons");
+  if (ret < 0)
+    {
+      ferr("ERROR: failed to register /dev/buttons: %d\n", ret);
     }
 #endif
 
