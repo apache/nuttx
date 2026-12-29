@@ -60,6 +60,7 @@
 #define BCMF_GSPI_READY_TRYS            10
 #define BCMF_GSPI_THREAD_NAME           "bcmf-gspi-thread"
 #define BCMF_GSPI_LOWPOWER_TIMEOUT_TICK SEC2TICK(2)
+#define BCMF_GSPI_WAKEUP_TRYS           1000
 #define BCMF_GSPI_CREDIT_TIMEOUT_TICK   MSEC2TICK(20)
 #define BCMF_GSPI_FORCE_WAITS           10
 
@@ -181,6 +182,8 @@ static inline void bcmf_gspi_write_reg_8(FAR gspi_dev_t       *gspi,
 
 static int bcmf_gspi_kso_enable(FAR bcmf_gspi_dev_t *gbus, bool enable)
 {
+  const uint8_t   awake = SBSDIO_FUNC1_SLEEPCSR_KSO_MASK |
+                          SBSDIO_FUNC1_SLEEPCSR_DEVON_MASK;
   FAR gspi_dev_t *gspi = gbus->gspi;
   uint8_t         value;
   int             loops;
@@ -199,24 +202,27 @@ static int bcmf_gspi_kso_enable(FAR bcmf_gspi_dev_t *gbus, bool enable)
     {
       wlinfo("enable\n");
 
-      loops = 200;
+      /* The chip is awake when both bits are set.  This takes about a
+       * millisecond, so look at once and then often.  A bus that is not
+       * ready reads as 0xff.
+       */
+
+      loops = BCMF_GSPI_WAKEUP_TRYS;
       while (--loops > 0)
         {
           bcmf_gspi_write_reg_8(gspi,
                                 gspi_f1_backplane,
                                 SBSDIO_FUNC1_SLEEPCSR,
-                                  SBSDIO_FUNC1_SLEEPCSR_KSO_MASK
-                                | SBSDIO_FUNC1_SLEEPCSR_DEVON_MASK);
-
-          nxsched_usleep(100 * 1000);
+                                awake);
 
           value = bcmf_gspi_read_reg_8(gspi, 1, SBSDIO_FUNC1_SLEEPCSR);
 
-          if ((value & (SBSDIO_FUNC1_SLEEPCSR_KSO_MASK |
-                        SBSDIO_FUNC1_SLEEPCSR_DEVON_MASK)) != 0)
+          if ((value & awake) == awake && value != 0xff)
             {
               break;
             }
+
+          nxsched_usleep(1000);
         }
 
       if (loops <= 0)
@@ -274,7 +280,7 @@ static int bcmf_gspi_bus_sleep(FAR bcmf_gspi_dev_t *gbus, bool sleep)
     {
       wlinfo("disable\n");
 
-      loops = 200;
+      loops = BCMF_GSPI_WAKEUP_TRYS;
       while (--loops > 0)
         {
           /* Request HT Avail */
@@ -285,9 +291,6 @@ static int bcmf_gspi_bus_sleep(FAR bcmf_gspi_dev_t *gbus, bool sleep)
                                   SBSDIO_HT_AVAIL_REQ
                                 | SBSDIO_FORCE_HT);
 
-          /* Wait for High Throughput clock */
-
-          nxsched_usleep(100 * 1000);
           value = bcmf_gspi_read_reg_8(gspi, 1, SBSDIO_FUNC1_CHIPCLKCSR);
 
           if (value & SBSDIO_HT_AVAIL)
@@ -296,6 +299,10 @@ static int bcmf_gspi_bus_sleep(FAR bcmf_gspi_dev_t *gbus, bool sleep)
 
               break;
             }
+
+          /* Wait for High Throughput clock */
+
+          nxsched_usleep(1000);
         }
 
       if (loops <= 0)
