@@ -59,7 +59,8 @@
 /* General Timers have CCxNP bits (not in F1) */
 
 #if defined(HAVE_IP_TIMERS_V2) || defined(CONFIG_STM32_STM32F20XX) || \
-    defined(CONFIG_STM32_STM32F37XX) || defined(CONFIG_STM32_STM32F4XXX)
+    defined(CONFIG_STM32_STM32F37XX) || defined(CONFIG_STM32_STM32F4XXX) || \
+    defined(CONFIG_STM32_STM32L15XX)
 #  define HAVE_GTIM_CCXNP
 #endif
 
