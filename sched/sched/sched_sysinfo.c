@@ -62,6 +62,7 @@ int sysinfo(FAR struct sysinfo *info)
 #if defined(MM_KERNEL_USRHEAP_INIT) || defined(CONFIG_MM_KERNEL_HEAP)
   struct mallinfo minfo;
 #endif
+  clock_t ticks;
   int ret = OK;
 
   if (info != NULL)
@@ -106,7 +107,9 @@ int sysinfo(FAR struct sysinfo *info)
       info->freeram  += (unsigned long)pginfo.nfree  << MM_PGSHIFT;
 #endif
 
-      info->uptime   = (unsigned long)TICK2SEC(clock_systime_ticks());
+      ticks = clock_systime_ticks();
+
+      info->uptime   = (unsigned long)TICK2SEC(ticks);
       info->procs    = CPU_SETSIZE;
       info->mem_unit = 1;
     }
