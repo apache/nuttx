@@ -34,6 +34,7 @@
 #include <errno.h>
 
 #include "inode/inode.h"
+#include "vfs.h"
 
 /****************************************************************************
  * Private Functions
@@ -89,6 +90,12 @@ int statfs(FAR const char *path, FAR struct statfs *buf)
   if (*path == '\0')
     {
       ret = -ENOENT;
+      goto errout;
+    }
+
+  ret = path_check(path, 0);
+  if (ret < 0)
+    {
       goto errout;
     }
 

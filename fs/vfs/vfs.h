@@ -175,6 +175,8 @@ int file_setlk_cancel(FAR struct file_lock_waiter_s *waiter);
 
 #endif /* CONFIG_FS_LOCK_BUCKET_SIZE */
 
+int path_check(FAR const char *path, int direrr);
+
 #ifdef CONFIG_FS_NOTIFY
 void notify_open(FAR const char *path, int oflags);
 void notify_close(FAR const char *path, int oflags);

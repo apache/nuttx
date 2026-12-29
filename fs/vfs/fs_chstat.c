@@ -195,6 +195,17 @@ static int chstat(FAR const char *path,
       flags |= CH_STAT_CTIME;
     }
 
+  ret = path_check(path, 0);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
+  if (ret > 0)
+    {
+      resolve = 1;
+    }
+
   /* Perform the chstat operation */
 
   ret = chstat_recursive(path, buf, flags, resolve);

@@ -142,6 +142,17 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
   mode &= ~umask;
 #endif
 
+  ret = path_check(path, (oflags & O_CREAT) != 0 ? EISDIR : 0);
+  if (ret == -ENOENT && (oflags & O_CREAT) != 0)
+    {
+      ret = -EISDIR;
+    }
+
+  if (ret < 0)
+    {
+      return ret;
+    }
+
   /* Get an inode for this file */
 
   ret = inode_search_setup(&desc, path, (oflags & O_NOFOLLOW) != 0);

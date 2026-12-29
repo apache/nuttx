@@ -384,7 +384,8 @@ errout_with_lock:
 
 #ifndef CONFIG_DISABLE_MOUNTPOINT
 static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
-                         FAR const char *oldrelpath, FAR const char *newpath)
+                         FAR const char *oldrelpath, FAR const char *newpath,
+                         bool oldmustdir)
 {
   struct inode_search_s newdesc;
   FAR struct inode *newinode;
@@ -480,6 +481,11 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
         }
 
       oldisdir = S_ISDIR(oldbuf.st_mode);
+      if (oldmustdir && !oldisdir)
+        {
+          ret = -ENOTDIR;
+          goto errout_with_newinode;
+        }
 
       /* It is an error to rename a directory into one of its own
        * subdirectories (new is below old), whether new exists or not.
@@ -560,6 +566,11 @@ static int mountptrename(FAR const char *oldpath, FAR struct inode *oldinode,
 
           newexists = true;
         }
+    }
+  else if (oldmustdir)
+    {
+      ret = -ENOSYS;
+      goto errout_with_newinode;
     }
 
   /* A file system without the rename method cannot rename.  Check this
@@ -648,6 +659,9 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
 {
   struct inode_search_s olddesc;
   FAR struct inode *oldinode;
+  int oldslash;
+  int newslash;
+  bool oldmustdir;
   int ret;
 
   /* Ignore paths that are interpreted as the root directory which has no
@@ -660,6 +674,22 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
       ret = -ENOENT;
       goto errout;
     }
+
+  oldslash = path_check(oldpath, 0);
+  if (oldslash < 0)
+    {
+      ret = oldslash;
+      goto errout;
+    }
+
+  newslash = path_check(newpath, 0);
+  if (newslash < 0 && newslash != -ENOENT)
+    {
+      ret = newslash;
+      goto errout;
+    }
+
+  oldmustdir = newslash != 0 && oldslash == 0;
 
   /* Get an inode that includes the oldpath */
 
@@ -686,12 +716,27 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
       goto errout_with_oldsearch;
     }
 
+  if (oldmustdir &&
+      (!INODE_IS_MOUNTPT(oldinode) || *olddesc.relpath == '\0'))
+    {
+      struct stat buf;
+
+      inode_stat(oldinode, &buf, 0);
+      if (!S_ISDIR(buf.st_mode))
+        {
+          ret = -ENOTDIR;
+          inode_release(oldinode);
+          goto errout_with_oldsearch;
+        }
+    }
+
 #ifndef CONFIG_DISABLE_MOUNTPOINT
   /* Verify that the old inode is a valid mountpoint. */
 
   if (INODE_IS_MOUNTPT(oldinode) && *olddesc.relpath != '\0')
     {
-      ret = mountptrename(oldpath, oldinode, olddesc.relpath, newpath);
+      ret = mountptrename(oldpath, oldinode, olddesc.relpath, newpath,
+                          oldmustdir);
     }
   else
 #endif /* CONFIG_DISABLE_MOUNTPOINT */

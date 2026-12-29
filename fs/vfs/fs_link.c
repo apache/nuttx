@@ -95,6 +95,18 @@ int link(FAR const char *path1, FAR const char *path2)
       goto errout;
     }
 
+  ret = path_check(path1, EPERM);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
+  ret = path_check(path2, EEXIST);
+  if (ret < 0)
+    {
+      goto errout;
+    }
+
   ret = inode_search_setup(&desc_path1, path1, false);
   if (ret < 0)
     {
