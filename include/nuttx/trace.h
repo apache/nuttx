@@ -351,6 +351,14 @@
 #  define wireless_trace_diag(...)
 #endif
 
+/* Rpmsg and rptun fault reporting hooks.  The fault sites call these
+ * through rpmsg_diag()/rptun_diag(), which also emit the syslog error.
+ * They expand to nothing until the diagnostic record API is available.
+ */
+
+#define rpmsg_trace_diag(level, id, fmt, ...)
+#define rptun_trace_diag(level, id, fmt, ...)
+
 /* Diagnostic IDs */
 
 #define DIAG_MM_ALLOC_FAIL       0
