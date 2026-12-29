@@ -3022,7 +3022,9 @@ static int fat_truncate(FAR struct file *filep, off_t length)
   oldsize = ff->ff_shared->s_size;
   if (oldsize == length)
     {
-      /* Do nothing but say that we did */
+      /* No cluster changes are needed.  Still mark the file for the
+       * timestamp update below.
+       */
 
       ret = OK;
     }
@@ -3205,7 +3207,7 @@ static int fat_truncate(FAR struct file *filep, off_t length)
         }
     }
 
-  if (ret == OK && oldsize != length)
+  if (ret == OK)
     {
       ff->ff_bflags |= FFBUFF_MODIFIED;
     }
