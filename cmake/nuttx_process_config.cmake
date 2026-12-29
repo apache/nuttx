@@ -75,4 +75,9 @@ if(INCLUDE_FOUND GREATER -1)
     ${NUTTX_DIR}/../apps
     ${NUTTX_DIR}/../nuttx-apps)
   set(NUTTX_DEFCONFIG ${NUTTX_BINARY_DIR}/.defconfig.processed)
+else()
+  # A standalone defconfig has no include tree for savedefconfig to restore.
+  file(REMOVE "${NUTTX_BINARY_DIR}/config_tree.json"
+       "${NUTTX_BINARY_DIR}/config_tree_dirty.json"
+       "${NUTTX_BINARY_DIR}/.defconfig.processed")
 endif()
