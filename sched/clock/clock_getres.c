@@ -48,9 +48,17 @@
 int clock_getres(clockid_t clock_id, struct timespec *res)
 {
   clockid_t clock_type = clock_id & CLOCK_MASK;
+  struct timespec resolution;
   int       ret = OK;
 
   sinfo("clock_id=%d, clock_type=%d\n", clock_id, clock_type);
+
+  if (res == NULL)
+    {
+      /* Discard the resolution when the caller does not need it. */
+
+      res = &resolution;
+    }
 
   switch (clock_type)
     {
