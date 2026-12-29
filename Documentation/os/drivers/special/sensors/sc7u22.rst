@@ -1,0 +1,42 @@
+======
+SC7U22
+======
+
+The SC7U22 is a 6-axis IMU by Silan, with a 3-axis accelerometer and a
+3-axis gyroscope.  This driver reads it over SPI through the
+:doc:`uorb </os/drivers/special/sensors/sensors_uorb>` interface.
+
+The chip stops converting when a ready sample is not read in time, so the
+driver takes every sample from the data ready line INT1, which the board
+has to wire up.
+
+Application Programming Interface
+=================================
+
+.. code-block:: c
+
+   #include <nuttx/sensors/sc7u22.h>
+
+   int sc7u22_register(FAR struct spi_dev_s *spi, uint8_t devno,
+                       FAR const struct sc7u22_config_s *config);
+
+The function resets the chip and registers ``/dev/uorb/sensor_accel<n>``
+and ``/dev/uorb/sensor_gyro<n>``, ``n`` being ``devno``.  The chip is
+selected with ID 0 of the SPI instance, at ``SC7U22_SPI_FREQUENCY``, up to
+10 MHz.  ``config->attach()`` connects the data ready line to the driver.
+
+The accelerometer measures +-2, +-4, +-8 or +-16 g
+(``SC7U22_ACCEL_RANGE``, +-8 g by default) in m/s^2, the gyroscope +-125 to
++-2000 dps (``SC7U22_GYRO_RANGE``, +-2000 dps by default) in rad/s.  Both
+start at 100 Hz and run at the slowest of their rates that is at least the
+requested one: 12.5 to 1600 Hz for the accelerometer, 25 to 3200 Hz for the
+gyroscope.  The filter of a channel runs in high performance mode; the one
+of the gyroscope does not average from 1600 Hz on.
+
+``temperature`` is the one of the chip, in degrees Celsius, in both
+topics; it is read when the chip has a new one.
+
+A channel is powered while a reader has its topic open, and powered down
+when the last one closes it.  Starting one takes its start-up time, 10 ms
+for the accelerometer and 250 ms for the gyroscope, during which a channel
+that is already running goes on delivering its samples.

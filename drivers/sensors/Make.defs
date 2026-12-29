@@ -490,6 +490,30 @@ ifeq ($(CONFIG_SENSORS_QMI8658),y)
   CSRCS += qmi8658_uorb.c
 endif
 
+# QMI8658B 6-axis IMU
+
+ifeq ($(CONFIG_SENSORS_QMI8658B),y)
+  CSRCS += qmi8658b_uorb.c
+endif
+
+# SC7U22 6-axis IMU
+
+ifeq ($(CONFIG_SENSORS_SC7U22),y)
+  CSRCS += sc7u22_uorb.c
+endif
+
+# SPA06-003 barometer
+
+ifeq ($(CONFIG_SENSORS_SPA06),y)
+  CSRCS += spa06_uorb.c
+endif
+
+# QMC6309 3-axis magnetometer
+
+ifeq ($(CONFIG_SENSORS_QMC6309),y)
+  CSRCS += qmc6309_uorb.c
+endif
+
 # Quadrature encoder upper half
 
 ifeq ($(CONFIG_SENSORS_QENCODER),y)

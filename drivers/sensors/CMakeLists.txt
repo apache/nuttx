@@ -384,6 +384,18 @@ if(CONFIG_SENSORS)
       list(APPEND SRCS tc74.c)
     endif()
 
+    # SPA06-003 barometer
+
+    if(CONFIG_SENSORS_SPA06)
+      list(APPEND SRCS spa06_uorb.c)
+    endif()
+
+    # QMC6309 3-axis magnetometer
+
+    if(CONFIG_SENSORS_QMC6309)
+      list(APPEND SRCS qmc6309_uorb.c)
+    endif()
+
     # QMI8658 6-axis IMU
 
     if(CONFIG_SENSORS_QMI8658)
@@ -466,6 +478,18 @@ if(CONFIG_SENSORS)
 
     if(CONFIG_SENSORS_IIS3DWB10IS)
       list(APPEND SRCS iis3dwb10is_uorb.c)
+    endif()
+
+    # SC7U22 6-axis IMU
+
+    if(CONFIG_SENSORS_SC7U22)
+      list(APPEND SRCS sc7u22_uorb.c)
+    endif()
+
+    # QMI8658B 6-axis IMU
+
+    if(CONFIG_SENSORS_QMI8658B)
+      list(APPEND SRCS qmi8658b_uorb.c)
     endif()
 
   endif() # CONFIG_SPI

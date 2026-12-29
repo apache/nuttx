@@ -38,10 +38,14 @@ tool for monitoring sensor activity at runtime.
     sensors/mpl115a.rst
     sensors/mpu6050.rst
     sensors/nau7802.rst
+    sensors/qmc6309.rst
     sensors/qmi8658.rst
+    sensors/qmi8658b.rst
+    sensors/sc7u22.rst
     sensors/scl3300.rst
     sensors/sht4x.rst
     sensors/shtc3.rst
+    sensors/spa06.rst
     sensors/tc74.rst
     sensors/tmp112.rst
     sensors/lsm6dso32.rst
