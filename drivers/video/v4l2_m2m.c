@@ -631,6 +631,17 @@ static int codec_qbuf(FAR struct file *filep,
 
   memcpy(&container->buf, buf, sizeof(struct v4l2_buffer));
 
+  /* ERROR, and LAST on CAPTURE, are the driver's to set; a client that
+   * requeues a dequeued buffer as is must not hand them back, or a stale
+   * LAST would end the stream early.
+   */
+
+  container->buf.flags &= ~V4L2_BUF_FLAG_ERROR;
+  if (!V4L2_TYPE_IS_OUTPUT(buf->type))
+    {
+      container->buf.flags &= ~V4L2_BUF_FLAG_LAST;
+    }
+
   if (V4L2_TYPE_IS_MULTIPLANAR(buf->type))
     {
       size_t bufsize;
@@ -767,7 +778,13 @@ static int codec_dqbuf(FAR struct file *filep,
 
   if (video_framebuff_is_empty(&type_inf->bufinf))
     {
-      return -EAGAIN;
+      /* With the LAST buffer dequeued, CAPTURE fails with EPIPE until it
+       * is restarted; EAGAIN would leave the POLLIN that buflast raises
+       * spinning forever.
+       */
+
+      return !V4L2_TYPE_IS_OUTPUT(buf->type) && type_inf->buflast ?
+             -EPIPE : -EAGAIN;
     }
 
   container = video_framebuff_dq_valid_container(&type_inf->bufinf);
@@ -1179,13 +1196,20 @@ int codec_decoder_cmd(FAR struct file *filep,
   FAR struct inode *inode = filep->f_inode;
   FAR codec_mng_t *cmng = inode->i_private;
   FAR codec_file_t *cfile = filep->f_priv;
+  int ret;
 
   if (cmd == NULL)
     {
       return -EINVAL;
     }
 
-  return CODEC_DECODER_CMD(cmng->codec, cfile->priv, cmd);
+  ret = CODEC_DECODER_CMD(cmng->codec, cfile->priv, cmd);
+  if (ret == 0 && cmd->cmd == V4L2_DEC_CMD_START)
+    {
+      cfile->capture_inf.buflast = false;
+    }
+
+  return ret;
 }
 
 int codec_encoder_cmd(FAR struct file *filep,
@@ -1194,13 +1218,20 @@ int codec_encoder_cmd(FAR struct file *filep,
   FAR struct inode *inode = filep->f_inode;
   FAR codec_mng_t *cmng = inode->i_private;
   FAR codec_file_t *cfile = filep->f_priv;
+  int ret;
 
   if (cmd == NULL)
     {
       return -EINVAL;
     }
 
-  return CODEC_ENCODER_CMD(cmng->codec, cfile->priv, cmd);
+  ret = CODEC_ENCODER_CMD(cmng->codec, cfile->priv, cmd);
+  if (ret == 0 && cmd->cmd == V4L2_ENC_CMD_START)
+    {
+      cfile->capture_inf.buflast = false;
+    }
+
+  return ret;
 }
 
 /* file operations */
