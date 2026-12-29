@@ -536,6 +536,7 @@ cp -f "${TOPDIR}/tools/incdir.bat" "${EXPORTDIR}/tools/"
 cp -f "${TOPDIR}/tools/incdir.sh" "${EXPORTDIR}/tools/"
 cp -f "${TOPDIR}/tools/link.bat" "${EXPORTDIR}/tools/"
 cp -f "${TOPDIR}/tools/link.sh" "${EXPORTDIR}/tools/"
+cp -f "${TOPDIR}/tools/mkfsdata.py" "${EXPORTDIR}/tools/"
 cp -f "${TOPDIR}/tools/unlink.bat" "${EXPORTDIR}/tools/"
 cp -f "${TOPDIR}/tools/unlink.sh" "${EXPORTDIR}/tools/"
 

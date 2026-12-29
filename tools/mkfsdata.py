@@ -22,6 +22,7 @@ POSSIBILITY OF SUCH DAMAGE.
 """
 
 import argparse
+import gzip
 import logging
 from pathlib import Path
 from typing import Iterator, List, Optional, TextIO, Tuple
@@ -114,19 +115,34 @@ def write_s_data(
     )
 
 
-def main():
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-    logger = logging.getLogger()
+def write_inc(out: Path, file: Path, is_gzip: bool = False):
+    """
+    Write the bytes of one file, to include them in the initializer of an array
+    """
+    data = file.read_bytes()
+    if not data:
+        raise SystemExit(f"{file}: the file is empty")
 
-    args = parser().parse_args()
+    if is_gzip:
+        # With no time in it, the same file always gives the same data
+        data = gzip.compress(data, 9, mtime=0)
 
+    lines = (data[i : i + 12] for i in range(0, len(data), 12))
+    text = ",\n".join(", ".join(f"0x{ch:02x}" for ch in line) for line in lines)
+    out.write_text(text + "\n")
+
+
+def write_fsdata(out: Path, dirname: Path, is_add_progmem: bool = False):
+    """
+    Write the files of a directory for netutils/webserver
+    """
     # Get files
     files: List[Tuple[Path, str]] = []
-    for file, r_full_path in get_files(args.dirname):
-        logger.info(f"Adding file {r_full_path}")
+    for file, r_full_path in get_files(dirname):
+        logging.info(f"Adding file {r_full_path}")
         files.append((file, r_full_path))
 
-    with args.out.open("w") as fd:
+    with out.open("w") as fd:
         # write header
         fd.write(
             '#include "netutils/httpd.h"\n'
@@ -138,7 +154,7 @@ def main():
 
         # write content
         for file, r_full_path in files:
-            write_f_data(fd, file, r_full_path, args.add_progmem)
+            write_f_data(fd, file, r_full_path, is_add_progmem)
             fd.write("\n")  # Add empty line between files
 
         # write list of files
@@ -178,7 +194,31 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Add PROGMEM to data",
     )
+    parser.add_argument(
+        "--inc",
+        type=Path,
+        metavar="FILE",
+        help="Write only the bytes of FILE, to include them in an array",
+    )
+    parser.add_argument(
+        "--gzip",
+        action="store_true",
+        help="With --inc: compress the file",
+    )
     return parser
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    args = parser().parse_args()
+
+    if args.inc:
+        write_inc(args.out, args.inc, args.gzip)
+    elif args.gzip:
+        parser().error("--gzip needs --inc")
+    else:
+        write_fsdata(args.out, args.dirname, args.add_progmem)
 
 
 if __name__ == "__main__":
