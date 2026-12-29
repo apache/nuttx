@@ -52,7 +52,7 @@
  */
 
 #define LOOPIOC_SETUP     _LOOPIOCW(0x0001, struct losetup_s)
-#define LOOPIOC_TEARDOWN  _IOC(_IOC_WRITE, _LOOPBASE, 0x0002, 0)
+#define LOOPIOC_TEARDOWN  _LOOPIOCD(0x0002, _IOC_WRITE)
 
 #endif
 

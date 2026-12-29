@@ -68,7 +68,7 @@
  */
 
 #define SMART_LOOPIOC_SETUP     _LOOPIOCW(0x0001, struct smart_losetup_s)
-#define SMART_LOOPIOC_TEARDOWN  _IOC(_IOC_WRITE, _LOOPBASE, 0x0002, 0)
+#define SMART_LOOPIOC_TEARDOWN  _LOOPIOCD(0x0002, _IOC_WRITE)
 
 #endif
 

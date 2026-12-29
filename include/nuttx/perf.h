@@ -46,7 +46,7 @@
 #define PERF_EVENT_IOC_RESET           _PERFIOC(0x0003)
 #define PERF_EVENT_IOC_PERIOD          _PERFIOCW(0x0004, uint64_t)
 #define PERF_EVENT_IOC_SET_OUTPUT      _PERFIOC(0x0005)
-#define PERF_EVENT_IOC_SET_FILTER      _IOC(_IOC_WRITE, _PERFBASE, 0x0006, 0)
+#define PERF_EVENT_IOC_SET_FILTER      _PERFIOCD(0x0006, _IOC_WRITE)
 #define PERF_EVENT_IOC_ID              _PERFIOCR(0x0007, uint64_t)
 
 #define PERF_EF_START                  0x01

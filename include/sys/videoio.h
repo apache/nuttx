@@ -1627,11 +1627,11 @@ struct v4l2_decoder_cmd
 
 /* Get frame buffer overlay parameters */
 
-#define VIDIOC_G_FBUF                 _IOC(_IOC_READ, _VIDIOCBASE, 0x000a, 0)
+#define VIDIOC_G_FBUF                 _VIDIOCD(0x000a, _IOC_READ)
 
 /* Set frame buffer overlay parameters */
 
-#define VIDIOC_S_FBUF                 _IOC(_IOC_WRITE, _VIDIOCBASE, 0x000b, 0)
+#define VIDIOC_S_FBUF                 _VIDIOCD(0x000b, _IOC_WRITE)
 
 /* Start or stop video overlay */
 

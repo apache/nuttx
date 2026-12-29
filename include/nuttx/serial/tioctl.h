@@ -142,8 +142,8 @@
 
 /* Get/set serial line info */
 
-#define TIOCGSERIAL     _IOC(_IOC_READ, _TIOCBASE, 0x0026, 0)  /* Get serial line info: FAR struct serial_struct */
-#define TIOCSSERIAL     _IOC(_IOC_WRITE, _TIOCBASE, 0x0027, 0) /* Set serial line info: FAR const struct serial_struct */
+#define TIOCGSERIAL     _TIOCD(0x0026, _IOC_READ)  /* Get serial line info: FAR struct serial_struct */
+#define TIOCSSERIAL     _TIOCD(0x0027, _IOC_WRITE) /* Set serial line info: FAR const struct serial_struct */
 
 /* Get the line status register */
 
@@ -152,7 +152,7 @@
 /* Serial events  */
 
 #define TIOCMIWAIT      _TIOC(0x0029)                         /* Wait for a change on serial input line(s): void */
-#define TIOCGICOUNT     _IOC(_IOC_READ, _TIOCBASE, 0x002a, 0) /* Read serial port interrupt count: FAR  struct serial_icounter_struct */
+#define TIOCGICOUNT     _TIOCD(0x002a, _IOC_READ)             /* Read serial port interrupt count: FAR  struct serial_icounter_struct */
 
 /* Pseudo-terminals */
 
@@ -187,7 +187,7 @@
 
 /* Debugging */
 
-#define TIOCSERGSTRUCT  _IOC(_IOC_READ, _TIOCBASE, 0x0032, 0) /* Get device TTY structure */
+#define TIOCSERGSTRUCT  _TIOCD(0x0032, _IOC_READ) /* Get device TTY structure */
 
 /* Inversion Support */
 

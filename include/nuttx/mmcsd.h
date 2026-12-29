@@ -39,7 +39,7 @@
 /* mmcsd ioctl */
 
 #define MMC_IOC_CMD             _MMCSDIOCWR(0x0000, struct mmc_ioc_cmd)
-#define MMC_IOC_MULTI_CMD       _IOC(_IOC_READ | _IOC_WRITE, _MMCSDIOBASE, 0x0001, 0)
+#define MMC_IOC_MULTI_CMD       _MMCSDIOCD(0x0001, _IOC_RDWR)
 
 #define MMC_IOC_RPMB_AUTHKEY    _MMCSDIOC(0x0002)
 

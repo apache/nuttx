@@ -191,7 +191,7 @@
 
 /* btsnoop open and close operations */
 
-#define SIOCBTSNOOPOPEN        _IOC(_IOC_WRITE, _BLUETOOTHBASE, 26, 0)
+#define SIOCBTSNOOPOPEN        _BLUETOOTHIOCD(26, _IOC_WRITE)
 #define SIOCBTSNOOPCLOSE       _BLUETOOTHIOC(27)
 
 /* Definitions associated with struct btreg_s *******************************/

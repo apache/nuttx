@@ -42,7 +42,7 @@
 /* IPv4 interface control operations */
 
 #define SIOCGIFADDR      _SIOCWR(0x0001, struct ifreq)          /* Get IP address */
-#define SIOCSIFADDR      _IOC(_IOC_WRITE, _SIOCBASE, 0x0002, 0) /* Set IP address */
+#define SIOCSIFADDR      _SIOCD(0x0002, _IOC_WRITE)             /* Set IP address */
 #define SIOCGIFDSTADDR   _SIOCWR(0x0003, struct ifreq)          /* Get P-to-P address */
 #define SIOCSIFDSTADDR   _SIOCW(0x0004, struct ifreq)           /* Set P-to-P address */
 #define SIOCGIFBRDADDR   _SIOCWR(0x0005, struct ifreq)          /* Get broadcast IP address */
@@ -69,7 +69,7 @@
 
 #define SIOCGIFHWADDR    _SIOCWR(0x0014, struct ifreq)          /* Get hardware address */
 #define SIOCSIFHWADDR    _SIOCW(0x0015, struct ifreq)           /* Set hardware address */
-#define SIOCDIFADDR      _IOC(_IOC_WRITE, _SIOCBASE, 0x0016, 0) /* Delete IP address (IPv4 and IPv6) */
+#define SIOCDIFADDR      _SIOCD(0x0016, _IOC_WRITE)             /* Delete IP address (IPv4 and IPv6) */
 #define SIOCGIFCOUNT     _SIOCR(0x0017, struct ifreq)           /* Get number of devices */
 #define SIOCGIFCONF      _SIOCWR(0x0018, struct ifconf)         /* Return an interface list (IPv4) */
 #define SIOCGLIFCONF     _SIOCWR(0x0019, struct lifconf)        /* Return an interface list (IPv6) */
@@ -150,12 +150,12 @@
 
 /* Bridge calls *************************************************************/
 
-#define SIOCBRADDBR        _IOC(_IOC_WRITE, _SIOCBASE, 0x0036, 0) /* Create new bridge device */
-#define SIOCBRDELBR        _IOC(_IOC_WRITE, _SIOCBASE, 0x0037, 0) /* Remove bridge device */
-#define SIOCBRADDIF        _SIOCW(0x0038, struct ifreq)           /* Add interface to bridge */
-#define SIOCBRDELIF        _SIOCW(0x0039, struct ifreq)           /* Remove interface from bridge */
-#define SIOCGIFBR          _SIOC(0x003A)                          /* Bridging support */
-#define SIOCSIFBR          _SIOC(0x003B)                          /* Set bridging options */
+#define SIOCBRADDBR        _SIOCD(0x0036, _IOC_WRITE)   /* Create new bridge device */
+#define SIOCBRDELBR        _SIOCD(0x0037, _IOC_WRITE)   /* Remove bridge device */
+#define SIOCBRADDIF        _SIOCW(0x0038, struct ifreq) /* Add interface to bridge */
+#define SIOCBRDELIF        _SIOCW(0x0039, struct ifreq) /* Remove interface from bridge */
+#define SIOCGIFBR          _SIOC(0x003A)                /* Bridging support */
+#define SIOCSIFBR          _SIOC(0x003B)                /* Set bridging options */
 
 /* ETH Tool calls ***********************************************************/
 

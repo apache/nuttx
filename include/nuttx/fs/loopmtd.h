@@ -55,7 +55,7 @@
  */
 
 #define MTD_LOOPIOC_SETUP     _LOOPIOCW(0x0001, struct mtd_losetup_s)
-#define MTD_LOOPIOC_TEARDOWN  _IOC(_IOC_WRITE, _LOOPBASE, 0x0002, 0)
+#define MTD_LOOPIOC_TEARDOWN  _LOOPIOCD(0x0002, _IOC_WRITE)
 
 #endif
 
