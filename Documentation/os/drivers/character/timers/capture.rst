@@ -165,7 +165,7 @@ useful for development and testing without requiring actual hardware.
 It depends on ``CONFIG_CAPTURE_NOTIFY``.
 
 Without it, capture is still possible manually by including the appropriate
-header (e.g., ``arch/arm/src/stm32h7/stm32_capture.h``) and performing a
+header (e.g., ``arch/arm/src/common/stm32/stm32_capture.h``) and performing a
 manual initialization.
 
 Example

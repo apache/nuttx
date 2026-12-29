@@ -110,14 +110,6 @@ CHIP_CSRCS += stm32_rtc_lowerhalf.c
 endif
 endif
 
-ifeq ($(CONFIG_STM32_CAP),y)
-CHIP_CSRCS += stm32_capture.c
-endif
-
-ifeq ($(CONFIG_CAPTURE),y)
-CHIP_CSRCS += stm32_capture_lowerhalf.c
-endif
-
 ifeq ($(CONFIG_STM32_LTDC),y)
 CHIP_CSRCS += stm32_ltdc.c
 endif
