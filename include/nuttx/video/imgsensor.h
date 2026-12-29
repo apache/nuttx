@@ -172,6 +172,9 @@
   ((s)->ops->get_value ? (s)->ops->get_value(s, i, l, v) : -ENOTTY)
 #define IMGSENSOR_SET_VALUE(s, i, l, v) \
   ((s)->ops->set_value ? (s)->ops->set_value(s, i, l, v) : -ENOTTY)
+#define IMGSENSOR_PRIVATE_IOCTL(s, c, a) \
+  ((s)->ops->private_ioctl ? \
+   (s)->ops->private_ioctl(s, c, a) : -ENOTTY)
 #ifdef CONFIG_VIDEO_MIPI_CSI
 #define IMGSENSOR_GET_MIPI_CSI_CONFIG(s, m, i, c) \
   ((s)->ops->get_mipi_csi_config ? \
@@ -443,6 +446,8 @@ struct imgsensor_ops_s
   CODE int  (*set_value)(FAR struct imgsensor_s *sensor,
                          uint32_t id, uint32_t size,
                          imgsensor_value_t value);
+  CODE int  (*private_ioctl)(FAR struct imgsensor_s *sensor, int cmd,
+                             unsigned long arg);
 #ifdef CONFIG_VIDEO_MIPI_CSI
   /* Optional: CSI-2 link parameters of a sensor mode, queried by the data
    * driver.  mode is an entry of sensor->mipi_csi_modes; interval NULL

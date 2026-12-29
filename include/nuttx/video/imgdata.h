@@ -77,6 +77,9 @@
    (d)->ops->start_capture(d, n, f, i, c, a) : -ENOTTY)
 #define IMGDATA_STOP_CAPTURE(d) \
   ((d)->ops->stop_capture ? (d)->ops->stop_capture(d) : -ENOTTY)
+#define IMGDATA_PRIVATE_IOCTL(d, c, a) \
+  ((d)->ops->private_ioctl ? \
+   (d)->ops->private_ioctl(d, c, a) : -ENOTTY)
 
 /****************************************************************************
  * Public Types
@@ -148,6 +151,8 @@ struct imgdata_ops_s
                             FAR imgdata_capture_t callback,
                             FAR void *arg);
   CODE int (*stop_capture)(FAR struct imgdata_s *data);
+  CODE int (*private_ioctl)(FAR struct imgdata_s *data, int cmd,
+                            unsigned long arg);
 
   /* This is a pair of user define frame memory allocation interface.
    * If both are NULL, just using system memory operations.

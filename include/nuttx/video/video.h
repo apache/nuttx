@@ -153,6 +153,8 @@ struct v4l2_ops_s
   CODE int (*expbuf)(FAR struct file *filep,
                      FAR struct v4l2_exportbuffer *ebuf);
 #endif
+  CODE int (*private_ioctl)(FAR struct file *filep, int cmd,
+                            unsigned long arg);
 };
 
 /****************************************************************************
