@@ -361,7 +361,7 @@ static int uvc_alloc_devno(void)
 
   for (devno = 0; devno < UVC_MAX_DEVNO; devno++)
     {
-      uint32_t bitno = 1 << devno;
+      uint32_t bitno = 1u << devno;
 
       if (!(atomic_or(&g_uvc_devinuse, bitno) & bitno))
         {
@@ -376,7 +376,7 @@ static void uvc_free_devno(int devno)
 {
   if (devno >= 0 && devno < UVC_MAX_DEVNO)
     {
-      atomic_and(&g_uvc_devinuse, ~(1 << devno));
+      atomic_and(&g_uvc_devinuse, ~(1u << devno));
     }
 }
 
@@ -703,8 +703,8 @@ static uint32_t
 uvc_try_frame_interval(FAR const struct uvc_frame_info_s *frame,
                        uint32_t requested_interval)
 {
-  uint32_t best;
-  uint32_t best_diff;
+  uint32_t best      = 0;
+  uint32_t best_diff = UINT32_MAX;
   uint8_t  i;
 
   if (frame->num_interval == 0)
@@ -719,30 +719,32 @@ uvc_try_frame_interval(FAR const struct uvc_frame_info_s *frame,
    * whether the list is sorted.
    */
 
-  best = frame->intervals[0];
-  best_diff = abs((int32_t)(requested_interval - best));
-
-  if (best_diff == 0)
+  for (i = 0; i < frame->num_interval; i++)
     {
-      return best;
-    }
+      uint32_t interval = frame->intervals[i];
+      uint32_t diff;
 
-  for (i = 1; i < frame->num_interval; i++)
-    {
-      uint32_t diff = abs((int32_t)(requested_interval -
-                                    frame->intervals[i]));
-
-      if (diff == 0)
+      if (interval == 0)
         {
-          best = frame->intervals[i];
-          break;
+          continue;
         }
 
+      diff = abs((int32_t)(requested_interval - interval));
       if (diff < best_diff)
         {
           best_diff = diff;
-          best = frame->intervals[i];
+          best      = interval;
         }
+
+      if (best_diff == 0)
+        {
+          break;
+        }
+    }
+
+  if (best_diff == UINT32_MAX)
+    {
+      return requested_interval;
     }
 
   uinfo("UVC: clamp interval %" PRIu32 " -> %" PRIu32 "\n",
