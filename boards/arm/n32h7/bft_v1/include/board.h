@@ -317,6 +317,21 @@
 #define GPIO_SPI2_CS     (GPIO_OUTPUT | GPIO_FLOAT | GPIO_PORTB | GPIO_PIN12)  /* PB12 */
 #define GPIO_SPI3_CS     (GPIO_OUTPUT | GPIO_FLOAT | GPIO_PORTD | GPIO_PIN4)   /* PD4  */
 
+/* Data ready line of the SC7U22 on SPI2, INT1 of the chip */
+
+#define GPIO_SC7U22_INT1 (GPIO_INPUT | GPIO_FLOAT | GPIO_PORTE | GPIO_PIN4)    /* PE4 */
+
+/* Data ready line of the QMI8658B on SPI1, INT2 of the chip */
+
+#define GPIO_QMI8658B_INT2 (GPIO_INPUT | GPIO_FLOAT | GPIO_PORTC | GPIO_PIN5)  /* PC5 */
+
+/* Interrupt line of the SPA06-003 on I2C2, the SDO pin of the chip.  It
+ * is pulled high for the address 0x77, which makes the interrupt active
+ * low.
+ */
+
+#define GPIO_SPA06_INT (GPIO_INPUT | GPIO_PULLUP | GPIO_PORTE | GPIO_PIN2)    /* PE2 */
+
 /* DMA mappings */
 #define DMAMAP_USART1_TX (DMAMAP_DMA1_USART1_TX)
 #define DMAMAP_USART1_RX (DMAMAP_DMA1_USART1_RX)

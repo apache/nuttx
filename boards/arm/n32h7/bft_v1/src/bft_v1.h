@@ -198,6 +198,26 @@ int n32_bringup(void);
 void n32_spidev_initialize(void);
 #endif
 
+/* At least one sensor driver is enabled */
+
+#if defined(CONFIG_SENSORS_QMI8658B) || defined(CONFIG_SENSORS_SC7U22) || \
+    defined(CONFIG_SENSORS_SPA06) || defined(CONFIG_SENSORS_QMC6309)
+#  define HAVE_N32_SENSORS 1
+#endif
+
+/****************************************************************************
+ * Name: n32_sensors_initialize
+ *
+ * Description:
+ *   Register the sensors on the board.  Called from n32_bringup() once
+ *   the buses exist.
+ *
+ ****************************************************************************/
+
+#ifdef HAVE_N32_SENSORS
+void n32_sensors_initialize(void);
+#endif
+
 /****************************************************************************
  * Name: n32_adc_setup
  *
