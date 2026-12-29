@@ -197,6 +197,16 @@ void nrf91_spu_configure(void)
 
   up_secure_irq_all(false);
 
+  /* Except for the UARTs used by the secure firmware */
+
+#  if defined(CONFIG_NRF91_UART0) && !defined(CONFIG_NRF91_SERIAL0_NS)
+  up_secure_irq(NRF91_IRQ_SERIAL0, true);
+#  endif
+
+#  if defined(CONFIG_NRF91_UART1) && !defined(CONFIG_NRF91_SERIAL1_NS)
+  up_secure_irq(NRF91_IRQ_SERIAL1, true);
+#  endif
+
   /* Peripheral configuration */
 
   nrf91_spu_periph();
