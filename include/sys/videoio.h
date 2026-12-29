@@ -1783,7 +1783,7 @@ struct v4l2_decoder_cmd
 
 /* Query control */
 
-#define VIDIOC_QUERY_EXT_CTRL         _VIDIOCWR(0x00c0, struct v4l2_query_ext_ctrl)
+#define VIDIOC_QUERY_EXT_CTRL         _VIDIOCWR(0x0067, struct v4l2_query_ext_ctrl)
 
 /* Cancel DQBUF
  *  enum #v4l2_buf_type
