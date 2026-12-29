@@ -1833,6 +1833,15 @@ struct v4l2_decoder_cmd
 
 #define V4SIOC_S_EXT_CTRLS_SCENE      _VIDIOCWR(0x00c8, struct v4s_ext_controls_scene)
 
+/* Driver private commands: nr 0xd6-0xff.  Pick _VIDIOCR(), _VIDIOCW() or
+ * _VIDIOCWR() by the direction of the command, and keep the argument flat:
+ * the forwarders move _IOC_SIZE() bytes and never follow a pointer.
+ */
+
+#define BASE_VIDIOC_PRIVATE           0x00d6
+#define VIDIOC_PRIVATE_VALID(c)       \
+  (_VIDIOCVALID(c) && _IOC_NR(c) >= BASE_VIDIOC_PRIVATE)
+
 #ifdef __cplusplus
 }
 #endif
