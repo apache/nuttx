@@ -163,13 +163,6 @@ struct udp_conn_s
                            * device */
 #endif
 
-#if CONFIG_NET_RECV_BUFSIZE > 0
-  int32_t  rcvbufs;       /* Maximum amount of bytes queued in recv */
-#endif
-#if CONFIG_NET_SEND_BUFSIZE > 0
-  int32_t  sndbufs;       /* Maximum amount of bytes queued in send */
-  sem_t    sndsem;        /* Semaphore signals send completion */
-#endif
 #ifdef CONFIG_NETDEV_RSS
   int      rcvcpu;        /* Last recvfrom cpuid */
 #endif

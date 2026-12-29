@@ -73,7 +73,7 @@ static bool udp_readahead_full(FAR struct udp_conn_s *conn,
     }
 
 #if CONFIG_NET_RECV_BUFSIZE > 0
-  if (conn->readahead->io_pktlen > conn->rcvbufs)
+  if (conn->readahead->io_pktlen > conn->sconn.s_rcvbufs)
     {
       return true;
     }

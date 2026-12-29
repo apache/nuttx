@@ -120,7 +120,7 @@ int pkt_setsockopt(FAR struct socket *psock, int level, int option,
           buffersize = MIN(buffersize, CONFIG_NET_MAX_SEND_BUFSIZE);
 #   endif
 
-          conn->sndbufs = buffersize;
+          conn->sconn.s_sndbufs = buffersize;
           break;
         }
 #endif

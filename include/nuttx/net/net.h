@@ -40,6 +40,7 @@
 #include <nuttx/queue.h>
 #include <nuttx/mutex.h>
 #include <nuttx/mm/map.h>
+#include <nuttx/net/netconfig.h>
 #ifdef CONFIG_MM_IOB
 #  include <nuttx/mm/iob.h>
 #endif
@@ -217,6 +218,28 @@ struct sock_intf_s
  * then follow the common prologue fields.
  */
 
+/* Set when a connection carries a receive limit, and a send limit plus the
+ * semaphore that signals send completion.  The conditions are not the same
+ * for every protocol:  TCP always has a receive limit and, with write
+ * buffers, a send limit, also when CONFIG_NET_RECV_BUFSIZE and
+ * CONFIG_NET_SEND_BUFSIZE are 0, because one connection must not be able
+ * to take the whole IOB pool; see TCP_RECV_BUFSIZE in net/tcp/tcp.h.  PKT
+ * needs the send buffer semaphore whenever it has write buffers, also with
+ * CONFIG_NET_SEND_BUFSIZE at 0.  UDP and CAN have the limits only when the
+ * options are greater than 0.  Spelling the conditions out once here keeps
+ * every test at the point of use to a single line.
+ */
+
+#if CONFIG_NET_RECV_BUFSIZE > 0 || defined(NET_TCP_HAVE_STACK)
+#  define NET_HAVE_CONN_RECVBUFS 1
+#endif
+
+#if CONFIG_NET_SEND_BUFSIZE > 0 || \
+    (defined(NET_TCP_HAVE_STACK) && defined(CONFIG_NET_TCP_WRITE_BUFFERS)) || \
+    defined(CONFIG_NET_PKT_WRITE_BUFFERS)
+#  define NET_HAVE_CONN_SNDBUFS 1
+#endif
+
 struct devif_callback_s;  /* Forward reference */
 
 struct socket_conn_s
@@ -269,6 +292,21 @@ struct socket_conn_s
 
 #ifdef CONFIG_NET_TIMESTAMP
   struct iob_queue_s s_errahead; /* TX timestamp error queue */
+#endif
+
+  /* Socket buffer limits.  They are part of the common prologue of every
+   * connection, so that SO_RCVBUF and SO_SNDBUF can be answered once, at
+   * the socket level, instead of once per protocol.  NET_HAVE_CONN_RECVBUFS
+   * and NET_HAVE_CONN_SNDBUFS above say when the fields exist.
+   */
+
+#ifdef NET_HAVE_CONN_RECVBUFS
+  int32_t       s_rcvbufs;   /* Maximum amount of bytes queued in recv */
+#endif
+
+#ifdef NET_HAVE_CONN_SNDBUFS
+  int32_t       s_sndbufs;   /* Maximum amount of bytes queued in send */
+  sem_t         s_sndsem;    /* Semaphore signals send completion */
 #endif
 
   /* Connection-specific content may follow */

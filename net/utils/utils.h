@@ -114,7 +114,12 @@ extern "C"
  * Name: conn_init
  *
  * Description:
- *   Initialize a connection structure, including s_lock mutex
+ *   Initialize a connection structure, including s_lock mutex, the default
+ *   socket buffer limits and the send buffer semaphore.
+ *
+ *   Protocols whose default limit is not CONFIG_NET_RECV_BUFSIZE or
+ *   CONFIG_NET_SEND_BUFSIZE (TCP, see TCP_RECV_BUFSIZE) overwrite the
+ *   values set here after this call.
  *
  * Parameters:
  *   sconn - Pointer to the socket_conn_s structure to initialize
@@ -131,6 +136,20 @@ static inline_function void conn_init(FAR struct socket_conn_s *sconn)
   /* Initialize the connection lock */
 
   nxrmutex_init(&sconn->s_lock);
+
+  /* Set the default socket buffer limits.  Zero means no limit for the
+   * protocols that are only compiled in when the options are > 0; TCP
+   * replaces these with TCP_RECV_BUFSIZE and TCP_SEND_BUFSIZE.
+   */
+
+#ifdef NET_HAVE_CONN_RECVBUFS
+  sconn->s_rcvbufs = CONFIG_NET_RECV_BUFSIZE;
+#endif
+
+#ifdef NET_HAVE_CONN_SNDBUFS
+  sconn->s_sndbufs = CONFIG_NET_SEND_BUFSIZE;
+  nxsem_init(&sconn->s_sndsem, 0, 0);
+#endif
 }
 
 /****************************************************************************
@@ -152,6 +171,12 @@ static inline_function void conn_uninit(FAR struct socket_conn_s *sconn)
   /* Release any error-ahead buffers attached to the connection */
 
   iob_free_queue(&sconn->s_errahead);
+#endif
+
+#ifdef NET_HAVE_CONN_SNDBUFS
+  /* Destroy the send buffer semaphore */
+
+  nxsem_destroy(&sconn->s_sndsem);
 #endif
 
   /* Destroy the connection lock */
@@ -223,6 +248,77 @@ conn_dev_sem_timedwait(FAR sem_t *sem, bool interruptible,
   return net_sem_timedwait2(sem, interruptible, timeout,
                             sconn ? &sconn->s_lock : NULL,
                             dev ? &dev->d_lock : NULL);
+}
+
+/****************************************************************************
+ * Name: conn_sockbuf_issupported
+ *
+ * Description:
+ *   Return true if SO_RCVBUF or SO_SNDBUF is handled at the socket level
+ *   for this socket, that is, if its buffer limit is one of the generic
+ *   socket_conn_s fields.
+ *
+ *   TCP always has a receive limit and, with write buffers, a send limit,
+ *   also when CONFIG_NET_RECV_BUFSIZE and CONFIG_NET_SEND_BUFSIZE are 0,
+ *   so that one connection cannot take the whole IOB pool (see
+ *   TCP_RECV_BUFSIZE in net/tcp/tcp.h).  UDP has them only when the
+ *   options are > 0.
+ *
+ *   The option is claimed for PF_INET and PF_INET6 sockets only.  CAN,
+ *   PKT, local and rpmsg keep their own limit in their own connection
+ *   structure and answer the option in their own socket interface, so the
+ *   socket level must return -ENOPROTOOPT for those.
+ *
+ * Input Parameters:
+ *   psock  - The socket of interest
+ *   option - SO_RCVBUF or SO_SNDBUF
+ *
+ * Returned Value:
+ *   True if the option is handled at the socket level
+ *
+ ****************************************************************************/
+
+static inline_function bool
+conn_sockbuf_issupported(FAR struct socket *psock, int option)
+{
+  if (psock->s_domain != PF_INET && psock->s_domain != PF_INET6)
+    {
+      return false;
+    }
+
+  if (option == SO_RCVBUF)
+    {
+#ifdef NET_TCP_HAVE_STACK
+      if (psock->s_type == SOCK_STREAM)
+        {
+          return true;
+        }
+#endif
+#if defined(NET_UDP_HAVE_STACK) && CONFIG_NET_RECV_BUFSIZE > 0
+      if (psock->s_type == SOCK_DGRAM)
+        {
+          return true;
+        }
+#endif
+      return false;
+    }
+
+  /* SO_SNDBUF */
+
+#if defined(NET_TCP_HAVE_STACK) && defined(CONFIG_NET_TCP_WRITE_BUFFERS)
+  if (psock->s_type == SOCK_STREAM)
+    {
+      return true;
+    }
+#endif
+#if defined(NET_UDP_HAVE_STACK) && CONFIG_NET_SEND_BUFSIZE > 0
+  if (psock->s_type == SOCK_DGRAM)
+    {
+      return true;
+    }
+#endif
+
+  return false;
 }
 
 /****************************************************************************
