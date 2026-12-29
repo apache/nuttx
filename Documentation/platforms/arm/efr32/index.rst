@@ -60,6 +60,9 @@ Peripheral Support Notes
 ========== ======= ==========================================================
 GPIO       Yes     Input, output, pin interrupts on pins 0-11 (EXTI)
 USART      Yes     USART0, asynchronous mode (console)
+EMU        Yes     Die temperature sensor as a uORB topic
+                   (``CONFIG_EFR32_EMU_TEMP``): 16-sample average, linearized.
+                   No temperature limits, no energy modes
 EUSART     Yes     EUSART1 as SPI master (see SPI) or as UART, one mode at
                    a time. UART: 7 or 8 data bits, none, even or odd
                    parity, 1 or 2 stop bits, termios, interrupt driven, no

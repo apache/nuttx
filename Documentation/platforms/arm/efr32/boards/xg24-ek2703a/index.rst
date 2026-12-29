@@ -281,6 +281,22 @@ at 1 MHz with the device on the mikroBUS chip select:
 
    nsh> spi exch -b 1 -m 0 -f 1000000 -x 4 deadbeef
 
+temp
+----
+
+``nsh`` with the temperature sensor of the EMU as ``/dev/uorb/sensor_temp0``
+(``CONFIG_EFR32_EMU_TEMP``) and the
+:doc:`sensor test tool </applications/system/sensortest/index>`
+(``CONFIG_SYSTEM_SENSORTEST``). The sensor measures the die, which is warmer
+than the room. Each read averages 16 measurements and applies the third order
+linearization of the reference manual, for which the datasheet gives an
+accuracy of +/-2 degrees C. The factory calibration in the DEVINFO page is not
+applied.
+
+.. code:: console
+
+   nsh> sensortest -n 10 temp0
+
 timer
 -----
 
