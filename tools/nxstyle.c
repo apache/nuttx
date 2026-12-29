@@ -839,6 +839,12 @@ static const char *g_white_content_list[] =
   "zError",
 
   /* Ref:
+   * apps/system/curl/curl_main.c
+   */
+
+  "inflateInit2",
+
+  /* Ref:
    * apps/tee/libteec/optee_client/libteec/include/tee_client_api.h
    */
 
