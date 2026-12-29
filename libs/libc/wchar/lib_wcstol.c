@@ -32,7 +32,11 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <nuttx/config.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -40,15 +44,40 @@
  ****************************************************************************/
 
 /****************************************************************************
- * Name: wcslen
+ * Name: wcstol
  *
  * Description:
- *   The wcstol() function is the wide-character equivalent of the strtol()
- *   function. It converts a wchar string to long value.
+ *   The wcstol() function is the wide-character equivalent of the
+ *   strtol() function.  It converts the initial part of the wide string
+ *   in nptr to a long value according to the given base,
+ *   which must be between 2 and 36 inclusive, or be the special value 0.
+ *
+ * Returned Value:
+ *   - The converted value, if the base and number are valid
+ *   - 0 if an error occurs, and set errno to:
+ *     * EINVAL if base < 2 or base > 36
+ *   - LONG_MIN or LONG_MAX, of correct sign, if an overflow occurs,
+ *     and set errno to:
+ *     * ERANGE if the number cannot be represented using long
  *
  ****************************************************************************/
 
-long int wcstol(FAR const wchar_t *nptr, FAR wchar_t **endptr, int base)
+long wcstol(FAR const wchar_t *nptr, FAR wchar_t **endptr, int base)
 {
-  return strtol((FAR const char *)nptr, (FAR char **)endptr, base);
+  intmax_t value = wcstoimax(nptr, endptr, base);
+
+#if LONG_MAX < INTMAX_MAX
+  if (value > LONG_MAX)
+    {
+      set_errno(ERANGE);
+      return LONG_MAX;
+    }
+  else if (value < LONG_MIN)
+    {
+      set_errno(ERANGE);
+      return LONG_MIN;
+    }
+#endif
+
+  return value;
 }
