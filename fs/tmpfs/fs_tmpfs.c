@@ -2235,8 +2235,8 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
 
   if (startpos >= tfo->tfo_size)
     {
-      tmpfs_unlock_file(tfo);
-      return 0;
+      nread = 0;
+      goto out;
     }
 
   nread    = uio->uio_resid;
@@ -2257,20 +2257,22 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
         {
           filep->f_pos += nread;
         }
-
-      if ((filep->f_oflags & O_NOATIME) == 0)
-        {
-          tmpfs_update_atime((FAR struct tmpfs_object_s *)tfo);
-        }
     }
   else
     {
       DEBUGASSERT(tfo->tfo_size == 0 && nread == 0);
     }
 
-  /* Release the lock on the file */
-
 out:
+  /* A successful nonzero request marks atime even at EOF.  A
+   * zero-length request must leave the timestamp unchanged.
+   */
+
+  if (uio->uio_resid > 0 && (filep->f_oflags & O_NOATIME) == 0)
+    {
+      tmpfs_update_atime((FAR struct tmpfs_object_s *)tfo);
+    }
+
   tmpfs_unlock_file(tfo);
   return nread;
 }
