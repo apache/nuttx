@@ -98,7 +98,6 @@ struct max44009_data_s
   uint32_t lux;               /* Converted lux value */
   uint16_t mlux;              /* Converted millilux (decimals for lux) */
   uint16_t raw_value;         /* Raw unconverted value */
-  uint8_t  test_value;        /* For self-test only */
 };
 
 /****************************************************************************

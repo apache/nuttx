@@ -411,8 +411,10 @@ static int gnss_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
     {
       if (upper->lower->ops->set_interval != NULL)
         {
+          uint32_t interval = (uint32_t)arg;
+
           ret = upper->lower->ops->set_interval(upper->lower, filep,
-                               (FAR uint32_t *)(uintptr_t)arg);
+                                                &interval);
         }
     }
   else if (upper->lower->ops->control != NULL)

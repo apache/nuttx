@@ -41,7 +41,7 @@
 #define MMC_IOC_CMD             _MMCSDIOCWR(0x0000, struct mmc_ioc_cmd)
 #define MMC_IOC_MULTI_CMD       _MMCSDIOCD(0x0001, _IOC_RDWR)
 
-#define MMC_IOC_RPMB_AUTHKEY    _MMCSDIOC(0x0002)
+#define MMC_IOC_RPMB_AUTHKEY    _MMCSDIOCW(0x0002, struct mmc_ioc_rpmb_authkey)
 
 #define MMC_IOC_MAX_BYTES       (512L * 1024)
 #define MMC_IOC_MAX_CMDS        255
