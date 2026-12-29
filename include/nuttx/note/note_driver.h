@@ -205,7 +205,24 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
 #define note_driver_mark(driver, tag, buf) \
         note_driver_event(driver, tag, NOTE_DUMP_MARK, buf, strlen(buf))
 #define note_driver_binary(driver, tag, buf, len) \
-        note_driver_event(driver, tag, NOTE_DUMP_BINARY, buf, len)
+        do \
+          { \
+            FAR const char *_nb_p = (FAR const char *)(buf); \
+            size_t _nb_n = (len); \
+            while (_nb_n > 0) \
+              { \
+                size_t _nb_w = note_driver_event_ip(driver, tag, 0, \
+                                  up_getpc(), NOTE_DUMP_BINARY, \
+                                  _nb_p, _nb_n); \
+                if (_nb_w == 0 || _nb_w > _nb_n) \
+                  { \
+                    break; \
+                  } \
+                _nb_p += _nb_w; \
+                _nb_n -= _nb_w; \
+              } \
+          } \
+        while (0)
 
 /* IOCTL Commands ***********************************************************/
 
