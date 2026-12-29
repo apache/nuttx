@@ -1625,7 +1625,7 @@ static ssize_t rpmsg_socket_recvmsg(FAR struct socket *psock,
       return 0;
     }
 
-  iflags = spin_lock_irqsave(&conn->recvlock);
+  iflags = spin_lock_irqsave_nopreempt(&conn->recvlock);
   if (psock->s_type != SOCK_STREAM)
     {
       uint32_t datalen;
@@ -1671,7 +1671,7 @@ static ssize_t rpmsg_socket_recvmsg(FAR struct socket *psock,
   conn->recvlen  = len;
 
   nxsem_reset(&conn->recvsem, 0);
-  spin_unlock_irqrestore(&conn->recvlock, iflags);
+  spin_unlock_irqrestore_nopreempt(&conn->recvlock, iflags);
 
   ret = net_sem_timedwait(&conn->recvsem,
                           _SO_TIMEOUT(conn->sconn.s_rcvtimeo));
@@ -1680,7 +1680,7 @@ static ssize_t rpmsg_socket_recvmsg(FAR struct socket *psock,
       ret = 0;
     }
 
-  iflags = spin_lock_irqsave(&conn->recvlock);
+  iflags = spin_lock_irqsave_nopreempt(&conn->recvlock);
   if (!conn->recvdata)
     {
       ret = conn->recvlen;
@@ -1691,7 +1691,7 @@ static ssize_t rpmsg_socket_recvmsg(FAR struct socket *psock,
     }
 
 out:
-  spin_unlock_irqrestore(&conn->recvlock, iflags);
+  spin_unlock_irqrestore_nopreempt(&conn->recvlock, iflags);
   if (ret > 0)
     {
       rpmsg_socket_wakeup(conn);
