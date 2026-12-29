@@ -872,6 +872,23 @@ fb
 A simple configuration used for some basic (non-graphic) debug of the
 framebuffer character drivers using ``apps/examples/fb``.
 
+httpserver
+----------
+
+This configuration has the HTTP server example
+(:doc:`/applications/examples/httpserver/index`). It uses the network of the host
+through usrsock, so it needs no TAP device and no privileges::
+
+    $ ./nuttx
+    nsh> httpserver &
+    HTTP server on port 8080
+
+Then open http://localhost:8080 in a browser. The server is also visible to the
+other computers of the network.
+
+The page shows the tasks and the heap. The network of the host has no interface in
+NuttX, so that part is disabled.
+
 igmpproxy
 ---------
 

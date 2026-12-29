@@ -21,6 +21,13 @@ Directory Structure
     │  ├── ...
     │  ├── test_udp.h               # UDP testcases declaration
     │  └── test_udp.c               # UDP testcase execution entry
+    ├──http
+    │  ├── test_webclient.c         # Tests of netutils/webclient
+    │  ├── test_server.c            # Tests of netutils/httpserver
+    │  ├── test_server_tls.c        # Tests of HTTPS
+    │  ├── test_multipart.c         # Tests of the forms with files
+    │  ├── test_http.h              # HTTP testcases declaration
+    │  └── test_http.c              # HTTP testcase execution entry
     ├── ...
     ├──utils                        # Utils for testcases
     │  ├── ...
@@ -55,6 +62,16 @@ the TCP testcase as an example:
 - ``CONFIG_NET_TCP=y``         – TCP testcase compilation dependencies
 - ``CONFIG_TESTING_NET_TCP=y`` – TCP testcase configuration items; for other
   protocols, just replace the trailing protocol name
+
+The HTTP testcases test ``netutils/webclient`` and ``netutils/httpserver``. They
+need no other network: the client uses a transport of the tests and the server the
+loopback interface. Each group is built if its library is enabled:
+
+- ``CONFIG_NET_LOOPBACK=y``: HTTP testcase compilation dependencies
+- ``CONFIG_NETUTILS_WEBCLIENT=y``: Tests of the client
+- ``CONFIG_NETUTILS_HTTPSERVER=y``: Tests of the server. The ones of WebSocket,
+  files, forms and HTTPS also need the option of each one.
+- ``CONFIG_TESTING_NET_HTTP=y``: HTTP testcase configuration items
 
 How to Run
 ==========
