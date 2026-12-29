@@ -84,9 +84,6 @@
 
 #endif
 
-#define wdparm_to_ptr(type, arg) ((type)arg)
-#define ptr_to_wdparm(ptr)       wdparm_to_ptr(wdparm_t, ptr)
-
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
