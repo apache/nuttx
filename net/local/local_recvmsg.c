@@ -154,7 +154,13 @@ static void local_recvctl(FAR struct local_conn_s *conn,
 
   local_lock();
 
-  if (conn->lc_peer == NULL)
+  /* The files sent to a stream socket or to a socket pair wait in the
+   * connection of the receiver, also after the peer has closed.  The ones
+   * that an unconnected datagram socket sends stay in its own connection.
+   */
+
+  if (conn->lc_peer == NULL && conn->lc_proto == SOCK_DGRAM &&
+      !conn->lc_pair)
     {
       peer = local_peerconn(conn);
       if (peer == NULL)
