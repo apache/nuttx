@@ -42,16 +42,6 @@
 #include "rpmsg_procfs.h"
 
 /****************************************************************************
- * Pre-processor Definitions
- ****************************************************************************/
-
-/* nc_length is a uint8_t, so a payload has to be split into notes that
- * each fit in it.
- */
-
-#define RPMSG_TRACE_CHUNK (UINT8_MAX - SIZEOF_NOTE_EVENT(0))
-
-/****************************************************************************
  * Private Data
  ****************************************************************************/
 
@@ -140,14 +130,9 @@ void rpmsg_vtrace(FAR const char *name, bool bt, FAR const void *buf,
       va_end(copy);
     }
 
-  while (buf != NULL && len > 0)
+  if (buf != NULL && len > 0)
     {
-      size_t chunk = MIN(len, RPMSG_TRACE_CHUNK);
-
-      sched_note_event(NXTAG_RPMSG, LOG_DEBUG, NOTE_DUMP_BINARY,
-                       buf, chunk);
-      buf = (FAR const uint8_t *)buf + chunk;
-      len -= chunk;
+      sched_note_binary(NXTAG_RPMSG, LOG_DEBUG, buf, len);
     }
 
   spin_unlock_irqrestore(&g_rpmsg_trace_lock, flags);
