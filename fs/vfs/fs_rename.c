@@ -55,12 +55,11 @@
  * Private Functions
  ****************************************************************************/
 
-#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
 /****************************************************************************
- * Name: pseudorename_isdot
+ * Name: rename_isdot
  ****************************************************************************/
 
-static bool pseudorename_isdot(FAR const char *path)
+static bool rename_isdot(FAR const char *path)
 {
   size_t len = strlen(path);
 
@@ -83,6 +82,7 @@ static bool pseudorename_isdot(FAR const char *path)
   return false;
 }
 
+#ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
 /****************************************************************************
  * Name: pseudorename
  *
@@ -105,13 +105,6 @@ static int pseudorename(FAR const char *oldpath, FAR struct inode *oldinode,
   FAR struct inode *target = oldinode;
 #endif
   int ret;
-
-  /* The lookup removes dot components before the ancestry check. */
-
-  if (pseudorename_isdot(oldpath) || pseudorename_isdot(newpath))
-    {
-      return -EINVAL;
-    }
 
   /* Hold the inode tree lock across resolve / permission checks / mutate
    * so symbolic links cannot be swapped between check and use.
@@ -658,6 +651,16 @@ int rename(FAR const char *oldpath, FAR const char *newpath)
       !newpath || *newpath == '\0')
     {
       ret = -ENOENT;
+      goto errout;
+    }
+
+  /* Reject a final dot or dot-dot before lookup normalizes the
+   * pathname for either a mounted file system or the pseudo FS.
+   */
+
+  if (rename_isdot(oldpath) || rename_isdot(newpath))
+    {
+      ret = -EINVAL;
       goto errout;
     }
 
