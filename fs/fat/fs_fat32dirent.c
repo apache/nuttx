@@ -2637,6 +2637,9 @@ int fat_finddirentry(FAR struct fat_mountpt_s *fs,
   /* This is not the root directory */
 
   dirinfo->fd_root = false;
+#if defined(CONFIG_FS_FATTIME) && !defined(CONFIG_FS_FAT_READONLY)
+  dirinfo->fd_parentsector = (off_t)-1;
+#endif
 
   /* Now loop until the directory entry corresponding to the path is found */
 
@@ -2735,6 +2738,13 @@ int fat_finddirentry(FAR struct fat_mountpt_s *fs,
         {
           return OK;
         }
+
+#if defined(CONFIG_FS_FATTIME) && !defined(CONFIG_FS_FAT_READONLY)
+      /* Save the short entry before descending into this directory. */
+
+      dirinfo->fd_parentsector = fs->fs_currentsector;
+      dirinfo->fd_parentoffset = dirinfo->fd_seq.ds_offset;
+#endif
 
       /* Get the cluster number of this directory */
 
@@ -3371,6 +3381,27 @@ int fat_remove(FAR struct fat_mountpt_s *fs, FAR const char *relpath,
           return ret;
         }
     }
+
+#if defined(CONFIG_FS_FATTIME) && !defined(CONFIG_FS_FAT_READONLY)
+  /* The root directory has no parent entry to update. */
+
+  if (dirinfo.fd_parentsector != (off_t)-1)
+    {
+      uint32_t wrttime;
+
+      ret = fat_fscacheread(fs, dirinfo.fd_parentsector);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
+      direntry = &fs->fs_buffer[dirinfo.fd_parentoffset];
+      wrttime  = fat_systime2fattime();
+      DIR_PUTWRTTIME(direntry, wrttime & 0xffff);
+      DIR_PUTWRTDATE(direntry, wrttime >> 16);
+      fs->fs_dirty = true;
+    }
+#endif
 
   /* Update the FSINFO sector (FAT32) */
 
