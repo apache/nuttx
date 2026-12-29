@@ -59,6 +59,16 @@ and uses them to show its state: LED1 comes on once NuttX has started, LED2
 joins it when the idle stack exists, and LED3 signals an assertion or a
 panic.  The two modes are mutually exclusive.
 
+Button
+======
+
+The board only has the reset button. For an application, connect a button, or a
+wire, between **PA5** (J1) and GND: pressed is low, with the internal pull-up.
+Enable ``CONFIG_ARCH_BUTTONS``, ``CONFIG_ARCH_IRQBUTTONS``, ``CONFIG_INPUT``,
+``CONFIG_INPUT_BUTTONS`` and ``CONFIG_INPUT_BUTTONS_LOWER`` to get it as
+``/dev/buttons``. ``CONFIG_INPUT_BUTTONS_DEBOUNCE_DELAY=20`` removes the bounces of
+the contact.
+
 Pin headers
 ===========
 
@@ -207,6 +217,41 @@ network::
 
   nsh> ntpcstart
   nsh> date
+
+httpserver
+----------
+
+``wapi`` plus the :doc:`/applications/examples/httpserver/index` example, a web page
+with the tasks, the red LED, the button and the network of the board. Connect to
+the network as in ``wapi``, and start the server::
+
+  nsh> httpserver &
+  HTTP server on port 80
+
+Then open the address that ``ifconfig`` shows in a browser. The button is an
+external one, see `Button`_. The board works without it: the page shows it as
+released.
+
+The same data is available to ``curl`` on a PC. Here, the board has the address
+192.168.15.231::
+
+  $ curl http://192.168.15.231/api/status
+  {"board":"gd32vw553k-start","tasks":true,"io":true,"network":true,"scan":true}
+  $ curl -X PUT "http://192.168.15.231/api/io?led=1"
+  {"led":true,"button":{"pressed":false,"presses":0}}
+  $ curl -X PUT "http://192.168.15.231/api/io?led=0"
+  {"led":false,"button":{"pressed":false,"presses":0}}
+  $ curl -X PUT "http://192.168.15.231/api/io?led=7"
+  HTTP error 400
+
+The memory with the server running, after more than 200 requests::
+
+  nsh> free
+        total       used       free    maxused    maxfree  nused  nfree name
+       226656      43664     182992      51584     159008     96      3 Umem
+
+The files and the shell of the page are disabled, because anyone in the network
+could use them. The page of the example shows how to enable them.
 
 periph
 ------

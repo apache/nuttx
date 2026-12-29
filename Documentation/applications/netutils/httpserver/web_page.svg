@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 724" width="900" height="724"
+     font-family="Charter, Georgia, 'Times New Roman', serif" role="img"
+     aria-label="During the build, nuttx_generate_inc_file() with CMake, or a rule with Make, runs tools/mkfsdata.py, which compresses index.html into index.html.gz.inc, and the application includes it in the array g_index_html. In the firmware, the table g_resources has an HTTP_STATIC() entry with that array and an HTTP_DYNAMIC() entry with the function led_handler(). At run time http_server_poll() answers GET / with the array, with no callback, and PUT /api/led by calling led_handler() with the events HTTP_EVENT_MORE, HTTP_EVENT_FINAL and, at the end, HTTP_EVENT_COMPLETE or HTTP_EVENT_ABORTED.">
+  <style>
+    .band   { fill: #f4f6fa; stroke: #c3cbd9; stroke-width: 1.2; }
+    .band-k { fill: #eef0fb; stroke: #b9bdf0; stroke-width: 1.2; }
+    .band-t { fill: #6b7689; font-size: 11.5px; letter-spacing: .12em;
+              font-family: system-ui, sans-serif; }
+    .blk    { fill: #ffffff; stroke: #3c34e3; stroke-width: 1.5; }
+    .blk-s  { fill: #ffffff; stroke: #5a96bd; stroke-width: 1.4; }
+    .blk-hw { fill: #2b2787; stroke: #2b2787; }
+    .t      { fill: #1b2233; font-size: 12.5px;
+              font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+    .t-on   { fill: #ffffff; font-size: 12.5px;
+              font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+    .sub    { fill: #5a6478; font-size: 12px; }
+    .sub-on { fill: #d5d7f7; font-size: 12px; }
+    .edge   { stroke: #4a5266; stroke-width: 1.5; fill: none; }
+    .rule   { stroke: #c3cbd9; stroke-width: 1; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4a5266"/></marker>
+  </defs>
+
+  <!-- build -->
+  <rect class="band" x="16" y="16" rx="9" width="868" height="194"/>
+  <text class="band-t" x="34" y="38">BUILD, ON THE HOST</text>
+  <rect class="blk-s" x="34" y="52" rx="6" width="150" height="56"/>
+  <text class="t" x="48" y="76">pages/</text>
+  <text class="sub" x="48" y="95">index.html, app.js, ...</text>
+  <rect class="blk" x="230" y="52" rx="6" width="186" height="56"/>
+  <text class="t" x="244" y="76">tools/mkfsdata.py</text>
+  <text class="sub" x="244" y="95">--inc index.html --gzip</text>
+  <rect class="blk-s" x="462" y="52" rx="6" width="174" height="56"/>
+  <text class="t" x="476" y="76">index.html.gz.inc</text>
+  <text class="sub" x="476" y="95">0x1f, 0x8b, 0x08, ...</text>
+  <rect class="blk-s" x="682" y="52" rx="6" width="186" height="56"/>
+  <text class="t" x="696" y="76">g_index_html[]</text>
+  <text class="sub" x="696" y="95">a C array that includes it</text>
+  <path class="edge" d="M 184 80 L 228 80" marker-end="url(#a)"/>
+  <path class="edge" d="M 416 80 L 460 80" marker-end="url(#a)"/>
+  <path class="edge" d="M 636 80 L 680 80" marker-end="url(#a)"/>
+
+  <rect class="blk" x="34" y="146" rx="6" width="270" height="48"/>
+  <text class="t" x="48" y="166">nuttx_generate_inc_file()</text>
+  <text class="sub" x="48" y="184">with CMake, once for each file</text>
+  <rect class="blk" x="342" y="146" rx="6" width="230" height="48"/>
+  <text class="t" x="356" y="166">%.gz.inc: pages/%</text>
+  <text class="sub" x="356" y="184">with Make, a rule in the Makefile</text>
+  <path class="edge" d="M 268 146 L 268 110" marker-end="url(#a)"/>
+  <path class="edge" d="M 379 146 L 379 110" marker-end="url(#a)"/>
+  <text class="sub" x="279" y="132">either one runs</text>
+
+  <!-- firmware -->
+  <rect class="band-k" x="16" y="226" rx="9" width="868" height="126"/>
+  <text class="band-t" x="34" y="248">FIRMWARE, IN THE FLASH</text>
+  <text class="t" x="250" y="248">const struct http_resource_s g_resources[]</text>
+  <rect class="blk" x="34" y="260" rx="6" width="834" height="34"/>
+  <text class="t" x="48" y="282">HTTP_STATIC("/", g_index_html, "text/html", "gzip")</text>
+  <text class="sub" x="566" y="282">an array</text>
+  <rect class="blk" x="34" y="304" rx="6" width="834" height="34"/>
+  <text class="t" x="48" y="326">HTTP_DYNAMIC("/api/led", HTTP_GET | HTTP_PUT, led_handler, NULL)</text>
+  <text class="sub" x="566" y="326">a function of the application</text>
+  <path class="edge" d="M 775 108 L 775 258" marker-end="url(#a)"/>
+
+  <!-- run time -->
+  <rect class="band" x="16" y="368" rx="9" width="868" height="340"/>
+  <text class="band-t" x="34" y="390">RUN TIME</text>
+  <rect class="blk-s" x="34" y="404" rx="6" width="100" height="288"/>
+  <text class="t" x="48" y="430">Browser</text>
+  <rect class="blk-hw" x="270" y="404" rx="6" width="170" height="288"/>
+  <text class="t-on" x="284" y="430">http_server_poll()</text>
+  <text class="sub-on" x="284" y="449">finds the path in</text>
+  <text class="sub-on" x="284" y="465">g_resources[]</text>
+
+  <text class="t" x="150" y="430">GET /</text>
+  <path class="edge" d="M 134 438 L 268 438" marker-end="url(#a)"/>
+  <text class="t" x="150" y="461">200 + array</text>
+  <path class="edge" d="M 270 469 L 136 469" marker-end="url(#a)"/>
+  <rect class="blk" x="520" y="404" rx="6" width="348" height="66"/>
+  <text class="t" x="534" y="430">Static: no callback</text>
+  <text class="sub" x="534" y="450">Sent from the flash, already compressed</text>
+  <path class="edge" d="M 520 438 L 442 438" marker-end="url(#a)"/>
+
+  <text class="t" x="150" y="556">PUT /api/led</text>
+  <path class="edge" d="M 134 564 L 268 564" marker-end="url(#a)"/>
+  <text class="t" x="150" y="613">200 + body</text>
+  <path class="edge" d="M 270 621 L 136 621" marker-end="url(#a)"/>
+  <rect class="blk" x="520" y="486" rx="6" width="348" height="206"/>
+  <text class="t" x="534" y="510">Dynamic: a callback</text>
+  <text class="t" x="534" y="530">led_handler(request, event, response)</text>
+  <path class="rule" d="M 520 542 L 868 542"/>
+  <text class="t" x="534" y="561">HTTP_EVENT_MORE</text>
+  <text class="sub" x="534" y="578">A part of the body of the request, if it has many</text>
+  <path class="rule" d="M 520 590 L 868 590"/>
+  <text class="t" x="534" y="609">HTTP_EVENT_FINAL</text>
+  <text class="sub" x="534" y="626">Fill the response. Again while it sets response-&gt;more</text>
+  <path class="rule" d="M 520 638 L 868 638"/>
+  <text class="t" x="534" y="657">HTTP_EVENT_COMPLETE or _ABORTED</text>
+  <text class="sub" x="534" y="674">The last call: free what the handler keeps</text>
+  <path class="edge" d="M 440 564 L 518 564" marker-end="url(#a)"/>
+  <path class="edge" d="M 440 612 L 518 612" marker-end="url(#a)" marker-start="url(#a)"/>
+  <path class="edge" d="M 440 660 L 518 660" marker-end="url(#a)"/>
+</svg>
