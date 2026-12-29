@@ -239,6 +239,13 @@ int pathcache_close(FAR struct file *filep, FAR const char *path);
 void pathcache_error(FAR struct file *filep, int errcode);
 void pathcache_remove(FAR const char *path, int flags);
 void pathcache_umount(FAR struct inode *mountpt);
+int pathcache_readdir(FAR struct inode *mountpt,
+                      FAR struct fs_dirent_s *dir,
+                      FAR struct dirent *entry);
+int pathcache_rewinddir(FAR struct inode *mountpt,
+                        FAR struct fs_dirent_s *dir);
+int pathcache_closedir(FAR struct inode *mountpt,
+                       FAR struct fs_dirent_s *dir);
 #endif /* CONFIG_FS_PATHCACHE */
 
 #endif /* __FS_VFS_VFS_H */

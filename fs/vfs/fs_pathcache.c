@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <assert.h>
+#include <dirent.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <string.h>
@@ -51,6 +52,19 @@ struct pathcache_match_s
 {
   FAR const char *path;
   size_t len;
+};
+
+struct pathcache_listing_s
+{
+  int count;                    /* Number of entries in the listing */
+  FAR struct dirent entries[];  /* Flexible array of directory entries */
+};
+
+struct pathcache_dirent_s
+{
+  struct fs_dirent_s pc_base;   /* fd_root / fd_path / fd_pathcache */
+  FAR struct file *pc_cached;   /* The cached file holding the listing */
+  int pc_pos;                   /* Current replay position */
 };
 
 /****************************************************************************
@@ -113,19 +127,17 @@ static void pathcache_put(FAR void *value)
 
   if (atomic_sub(&filep->f_refs, 1) == 1)
     {
-      /* Check if this is a directory or regular file */
+      /* A directory entry caches a snapshot listing of entry names, so it
+       * is freed here; a regular file caches an open file object, so it is
+       * closed.
+       */
 
       if (filep->f_oflags & O_DIRECTORY)
         {
-          FAR struct fs_dirent_s *dir = filep->f_priv;
-          FAR struct inode *inode = dir->fd_root;
-
-          inode->u.i_mops->closedir(inode, dir);
+          fs_heap_free(filep->f_priv);
         }
       else
         {
-          /* Regular file: call close */
-
           filep->f_inode->u.i_mops->close(filep);
         }
 
@@ -487,108 +499,173 @@ errout_with_pathbuffer:
 int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
                       FAR struct fs_dirent_s **dir, FAR const char *path)
 {
+  FAR struct pathcache_dirent_s *pdir;
+  FAR struct pathcache_listing_s *listing;
   FAR struct file *cached_file;
-  struct file tmpfile;
+  FAR struct fs_dirent_s *tmpdir;
+  FAR struct dirent entry;
+  int count;
+  int i;
   int ret;
 
-  /* Look up for cached entry (internally locked) */
+  /* Find the cached listing, or snapshot it on a miss. */
 
   cached_file = pathcache_lookup(path, true);
-
-  /* Cache miss */
-
   if (cached_file == NULL)
     {
-      FAR struct fs_dirent_s *dirent;
+      /* Open the real directory and snapshot its entry names. */
 
-      /* Call the real opendir implementation */
-
-      ret = inode->u.i_mops->opendir(inode, relpath, dir);
+      ret = inode->u.i_mops->opendir(inode, relpath, &tmpdir);
       if (ret < 0)
         {
           return ret;
         }
 
-      /* Allocate the cached file structure */
+      count = 0;
+      while (inode->u.i_mops->readdir(inode, tmpdir, &entry) == OK)
+        {
+          count++;
+        }
+
+      listing = fs_heap_zalloc(sizeof(*listing) +
+                               count * sizeof(struct dirent));
+      if (listing == NULL)
+        {
+          inode->u.i_mops->closedir(inode, tmpdir);
+          return -ENOMEM;
+        }
+
+      listing->count = count;
+      if (count > 0)
+        {
+          ret = inode->u.i_mops->rewinddir(inode, tmpdir);
+          if (ret < 0)
+            {
+              fs_heap_free(listing);
+              inode->u.i_mops->closedir(inode, tmpdir);
+              return ret;
+            }
+
+          for (i = 0; i < count; i++)
+            {
+              ret = inode->u.i_mops->readdir(inode, tmpdir,
+                                            &listing->entries[i]);
+              if (ret < 0)
+                {
+                  fs_heap_free(listing);
+                  inode->u.i_mops->closedir(inode, tmpdir);
+                  return ret;
+                }
+            }
+        }
+
+      inode->u.i_mops->closedir(inode, tmpdir);
 
       cached_file = file_allocate();
       if (cached_file == NULL)
         {
-          /* Allocation failed, but dir is already opened successfully.
-           * Return OK - caching is optional.
-           */
-
-          return OK;
+          fs_heap_free(listing);
+          return -ENOMEM;
         }
 
       inode_addref(inode);
-
-      /* Initialize the cached_file's VFS fields */
-
       cached_file->f_oflags = O_DIRECTORY;
       cached_file->f_inode  = inode;
+      cached_file->f_priv   = listing;
 
-      /* Prepare a temporary file structure with the opened directory */
-
-      tmpfile.f_oflags = O_DIRECTORY;
-      tmpfile.f_inode  = inode;
-      tmpfile.f_priv   = *dir;
-
-      /* Duplicate the directory structure into the cached_file */
-
-      if (inode->u.i_mops->dup == NULL ||
-          inode->u.i_mops->dup(&tmpfile, cached_file) < 0)
-        {
-          goto errout_with_file;
-        }
-
-      /* Set fd_root for the cached directory */
-
-      dirent = cached_file->f_priv;
-      dirent->fd_root = inode;
-
-      /* Insert the cached_file into cache (internally locked) */
+      /* Insert the snapshot into the cache. */
 
       if (lru_cache_insert(&g_pathcache, path, strlen(path) + 1,
                            cached_file) < 0)
         {
-          goto errout_with_dir;
+          inode_release(inode);
+          file_deallocate(cached_file);
+          fs_heap_free(listing);
+          return -ENOMEM;
         }
+
+      /* The replay stream holds its own reference besides the cache's. */
+
+      pathcache_get(cached_file);
     }
-  else
+
+  /* Build a replay stream over the snapshot. */
+
+  pdir = fs_heap_zalloc(sizeof(*pdir));
+  if (pdir == NULL)
     {
-      /* Cache hit */
-
-      tmpfile.f_oflags = O_DIRECTORY;
-      tmpfile.f_inode  = inode;
-      tmpfile.f_priv   = NULL;
-
-      DEBUGASSERT(inode->u.i_mops->dup != NULL);
-      ret = inode->u.i_mops->dup(cached_file, &tmpfile);
-
-      /* Put the cache entry */
-
       pathcache_put(cached_file);
-
-      if (ret < 0)
-        {
-          return ret;
-        }
-
-      /* Return the duplicated directory structure */
-
-      *dir = tmpfile.f_priv;
+      return -ENOMEM;
     }
+
+  pdir->pc_base.fd_pathcache = true;
+  pdir->pc_cached = cached_file;
+  pdir->pc_pos = 0;
+  *dir = &pdir->pc_base;
 
   return OK;
+}
 
-errout_with_dir:
-  inode->u.i_mops->closedir(inode, cached_file->f_priv);
+/****************************************************************************
+ * Name: pathcache_readdir
+ *
+ * Description:
+ *   Return the next entry from a replayed directory snapshot.
+ *
+ ****************************************************************************/
 
-errout_with_file:
-  inode_release(inode);
-  file_deallocate(cached_file);
-  return ret;
+int pathcache_readdir(FAR struct inode *mountpt,
+                      FAR struct fs_dirent_s *dir, FAR struct dirent *entry)
+{
+  FAR struct pathcache_dirent_s *pdir =
+    (FAR struct pathcache_dirent_s *)dir;
+  FAR struct pathcache_listing_s *listing = pdir->pc_cached->f_priv;
+
+  if (pdir->pc_pos >= listing->count)
+    {
+      return -ENOENT;
+    }
+
+  memcpy(entry, &listing->entries[pdir->pc_pos], sizeof(*entry));
+  pdir->pc_pos++;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: pathcache_rewinddir
+ *
+ * Description:
+ *   Reset the replay position of a cached directory snapshot.
+ *
+ ****************************************************************************/
+
+int pathcache_rewinddir(FAR struct inode *mountpt,
+                        FAR struct fs_dirent_s *dir)
+{
+  FAR struct pathcache_dirent_s *pdir =
+    (FAR struct pathcache_dirent_s *)dir;
+
+  pdir->pc_pos = 0;
+  return OK;
+}
+
+/****************************************************************************
+ * Name: pathcache_closedir
+ *
+ * Description:
+ *   Release the replay stream and its reference on the cached snapshot.
+ *
+ ****************************************************************************/
+
+int pathcache_closedir(FAR struct inode *mountpt,
+                       FAR struct fs_dirent_s *dir)
+{
+  FAR struct pathcache_dirent_s *pdir =
+    (FAR struct pathcache_dirent_s *)dir;
+
+  pathcache_put(pdir->pc_cached);
+  fs_heap_free(pdir);
+  return OK;
 }
 
 /****************************************************************************

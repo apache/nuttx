@@ -261,6 +261,13 @@ struct fs_dirent_s
   /* The path name of current directory for FIOC_FILEPATH */
 
   FAR char *fd_path;
+
+  /* True if this stream replays a cached directory listing rather than
+   * reading the live directory.  Set by pathcache; filesystems leave it
+   * zeroed by allocating their dirent structures with zalloc.
+   */
+
+  bool fd_pathcache;
 };
 
 /* This structure is provided by devices when they are registered with the

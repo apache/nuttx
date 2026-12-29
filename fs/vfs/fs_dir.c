@@ -168,6 +168,14 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
 static void close_mountpoint(FAR struct inode *inode,
                              FAR struct fs_dirent_s *dir)
 {
+#ifdef CONFIG_FS_PATHCACHE
+  if (dir->fd_pathcache)
+    {
+      pathcache_closedir(inode, dir);
+      return;
+    }
+#endif
+
   if (inode->u.i_mops != NULL && inode->u.i_mops->closedir != NULL)
     {
       inode->u.i_mops->closedir(inode, dir);
@@ -335,6 +343,14 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
 
   if (offset < filep->f_pos)
     {
+      #ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          pathcache_rewinddir(inode, dir);
+          pos = 0;
+        }
+      else
+#endif
       if (inode->u.i_mops->rewinddir != NULL)
         {
           int ret = inode->u.i_mops->rewinddir(inode, dir);
@@ -364,7 +380,17 @@ static off_t seek_mountptdir(FAR struct file *filep, off_t offset)
     {
       int ret;
 
-      ret = inode->u.i_mops->readdir(inode, dir, &entry);
+      #ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          ret = pathcache_readdir(inode, dir, &entry);
+        }
+      else
+#endif
+        {
+          ret = inode->u.i_mops->readdir(inode, dir, &entry);
+        }
+
       if (ret < 0)
         {
           if (ret == -ENOENT)
@@ -583,7 +609,16 @@ static ssize_t dir_read(FAR struct file *filep, FAR char *buffer,
 #ifndef CONFIG_DISABLE_MOUNTPOINT
   if (INODE_IS_MOUNTPT(inode))
     {
-      ret = inode->u.i_mops->readdir(inode, dir, entry);
+#ifdef CONFIG_FS_PATHCACHE
+      if (dir->fd_pathcache)
+        {
+          ret = pathcache_readdir(inode, dir, entry);
+        }
+      else
+#endif
+        {
+          ret = inode->u.i_mops->readdir(inode, dir, entry);
+        }
     }
   else
 #endif
