@@ -157,6 +157,16 @@ static struct usbhost_registry_s g_uvc_registry =
 
 static atomic_t g_uvc_devinuse;
 
+/* AE mode values in V4L2 spelling, for the CT_AE_MODE INTEGER_MENU. */
+
+static const int32_t g_uvc_ae_modes[] =
+{
+  V4L2_EXPOSURE_MANUAL,
+  V4L2_EXPOSURE_AUTO,
+  V4L2_EXPOSURE_SHUTTER_PRIORITY,
+  V4L2_EXPOSURE_APERTURE_PRIORITY
+};
+
 static const struct uvc_ctrl_map_s g_uvc_ctrl_map[] =
 {
   { IMGSENSOR_ID_BRIGHTNESS,
@@ -190,6 +200,9 @@ static const struct uvc_ctrl_map_s g_uvc_ctrl_map[] =
   { IMGSENSOR_ID_EXPOSURE_AUTO,
     UVC_CTRL_UNIT_CT, UVC_CT_AE_MODE_CONTROL,
     1, false, UVC_CT_AE_MODE_BIT },
+  { IMGSENSOR_ID_EXPOSURE_AUTO_PRIORITY,
+    UVC_CTRL_UNIT_CT, UVC_CT_AE_PRIORITY_CONTROL,
+    1, false, UVC_CT_AE_PRIORITY_BIT },
   { IMGSENSOR_ID_EXPOSURE_ABSOLUTE,
     UVC_CTRL_UNIT_CT,
     UVC_CT_EXPOSURE_TIME_ABSOLUTE_CONTROL,
@@ -592,6 +605,81 @@ static void uvc_ctrl_write_value(FAR const struct uvc_ctrl_map_s *map,
       case 4:
         uvc_putle32(data, (uint32_t)val);
         break;
+    }
+}
+
+/****************************************************************************
+ * Name: uvc_ae_mode_to_uvc
+ *
+ * Description:
+ *   Translate a V4L2_EXPOSURE_* value to the UVC CT_AE_MODE bit flag.
+ *   V4L2 spells the four AE states 0..3, UVC as the bit flags 1/2/4/8.
+ *
+ * Input Parameters:
+ *   v4l2 - V4L2_EXPOSURE_* value
+ *
+ * Returned Value:
+ *   UVC bit flag, or -EINVAL if the value has no UVC counterpart.
+ *
+ ****************************************************************************/
+
+static int32_t uvc_ae_mode_to_uvc(int32_t v4l2)
+{
+  switch (v4l2)
+    {
+      case V4L2_EXPOSURE_AUTO:
+        return UVC_CT_AE_MODE_AUTO;
+
+      case V4L2_EXPOSURE_MANUAL:
+        return UVC_CT_AE_MODE_MANUAL;
+
+      case V4L2_EXPOSURE_SHUTTER_PRIORITY:
+        return UVC_CT_AE_MODE_SHUTTER_PRIORITY;
+
+      case V4L2_EXPOSURE_APERTURE_PRIORITY:
+        return UVC_CT_AE_MODE_APERTURE_PRIORITY;
+
+      default:
+        return -EINVAL;
+    }
+}
+
+/****************************************************************************
+ * Name: uvc_ae_mode_from_uvc
+ *
+ * Description:
+ *   Translate a UVC CT_AE_MODE bit flag to a V4L2_EXPOSURE_* value.
+ *   Only single-bit values are accepted; a legal UVC bit combination
+ *   (0x03 = Manual|Automatic) has no V4L2 spelling and yields -EINVAL
+ *   rather than a lossy guess.
+ *
+ * Input Parameters:
+ *   uvc - CT_AE_MODE bit flag
+ *
+ * Returned Value:
+ *   V4L2_EXPOSURE_* value, or -EINVAL if the value has no V4L2
+ *   counterpart.
+ *
+ ****************************************************************************/
+
+static int32_t uvc_ae_mode_from_uvc(int32_t uvc)
+{
+  switch (uvc)
+    {
+      case UVC_CT_AE_MODE_MANUAL:
+        return V4L2_EXPOSURE_MANUAL;
+
+      case UVC_CT_AE_MODE_AUTO:
+        return V4L2_EXPOSURE_AUTO;
+
+      case UVC_CT_AE_MODE_SHUTTER_PRIORITY:
+        return V4L2_EXPOSURE_SHUTTER_PRIORITY;
+
+      case UVC_CT_AE_MODE_APERTURE_PRIORITY:
+        return V4L2_EXPOSURE_APERTURE_PRIORITY;
+
+      default:
+        return -EINVAL;
     }
 }
 
@@ -2596,6 +2684,45 @@ static int uvc_query_ctrl_hw(FAR struct uvc_dev_s *dev,
       cache->maximum       = 0;
       cache->step          = 1;
       cache->default_value = 0;
+      cache->nr_values     = 0;
+      cache->values        = NULL;
+      return OK;
+    }
+
+  /* CT_AE_MODE is a bitmapped selector (1/2/4/8), not a [0,1] range. */
+
+  if (id == IMGSENSOR_ID_EXPOSURE_AUTO)
+    {
+      cache->ctrl_type = IMGSENSOR_CTRL_TYPE_INTEGER_MENU;
+      cache->nr_values = nitems(g_uvc_ae_modes);
+      cache->values    = g_uvc_ae_modes;
+
+      /* Range must include AUTO (0); MANUAL-only minimum would reject it. */
+
+      cache->minimum   = V4L2_EXPOSURE_AUTO;
+      cache->maximum   = V4L2_EXPOSURE_APERTURE_PRIORITY;
+      cache->step      = 1;
+
+      memset(data, 0, sizeof(data));
+      ret = uvc_ctrl_query(dev, map, UVC_REQUEST_GET_DEF, data);
+      if (ret >= 0)
+        {
+          ret = uvc_ae_mode_from_uvc(uvc_ctrl_read_value(map, data));
+        }
+
+      if (ret < 0)
+        {
+          cache->supported = false;
+          cache->default_value = V4L2_EXPOSURE_AUTO;
+          cache->nr_values = 0;
+          cache->values = NULL;
+          uinfo("UVC: id=0x%" PRIx32 " AE mode unreadable, not advertised\n",
+                id);
+          return OK;
+        }
+
+      cache->default_value = ret;
+      cache->supported = true;
       return OK;
     }
 
@@ -2604,16 +2731,25 @@ static int uvc_query_ctrl_hw(FAR struct uvc_dev_s *dev,
   if (map->size == 1 &&
       (id == IMGSENSOR_ID_AUTO_WHITE_BALANCE ||
        id == IMGSENSOR_ID_FOCUS_AUTO ||
-       id == IMGSENSOR_ID_EXPOSURE_AUTO))
+       id == IMGSENSOR_ID_EXPOSURE_AUTO_PRIORITY))
     {
       cache->ctrl_type      = IMGSENSOR_CTRL_TYPE_BOOLEAN;
       cache->minimum        = 0;
       cache->maximum        = 1;
       cache->step           = 1;
       cache->default_value  = 0;
+      cache->nr_values      = 0;
+      cache->values         = NULL;
+
+      /* CT_AE_PRIORITY has no GET_DEF (only SET_CUR/GET_CUR), so probe
+       * it with GET_CUR to tell "unsupported" from "no default".
+       */
 
       memset(data, 0, sizeof(data));
-      ret = uvc_ctrl_query(dev, map, UVC_REQUEST_GET_DEF, data);
+      ret = uvc_ctrl_query(dev, map,
+                           id == IMGSENSOR_ID_EXPOSURE_AUTO_PRIORITY ?
+                             UVC_REQUEST_GET_CUR : UVC_REQUEST_GET_DEF,
+                           data);
       if (ret < 0)
         {
           cache->supported = false;
@@ -2621,7 +2757,12 @@ static int uvc_query_ctrl_hw(FAR struct uvc_dev_s *dev,
         }
 
       cache->supported = true;
-      cache->default_value = uvc_ctrl_read_value(map, data);
+
+      if (id != IMGSENSOR_ID_EXPOSURE_AUTO_PRIORITY)
+        {
+          cache->default_value = uvc_ctrl_read_value(map, data);
+        }
+
       return OK;
     }
 
@@ -2702,7 +2843,20 @@ uvc_imgsensor_get_supported_value(FAR struct imgsensor_s *sensor,
       return -EINVAL;
     }
 
-  value->type                  = cache->ctrl_type;
+  value->type = cache->ctrl_type;
+
+  /* 'range', 'discrete' and 'elems' share one union, so exactly one of them
+   * may be written -- filling two would have the second clobber the first.
+   */
+
+  if (cache->ctrl_type == IMGSENSOR_CTRL_TYPE_INTEGER_MENU)
+    {
+      value->u.discrete.nr_values     = cache->nr_values;
+      value->u.discrete.values        = cache->values;
+      value->u.discrete.default_value = cache->default_value;
+      return OK;
+    }
+
   value->u.range.minimum       = cache->minimum;
   value->u.range.maximum       = cache->maximum;
   value->u.range.step          = cache->step;
@@ -2733,7 +2887,21 @@ static int uvc_imgsensor_get_value(FAR struct imgsensor_s *sensor,
       return ret;
     }
 
-  value->value32 = uvc_ctrl_read_value(map, data);
+  /* AE mode is spelled differently on the two sides; other values pass
+   * through, and a negative one is legitimate (signed controls).
+   */
+
+  ret = uvc_ctrl_read_value(map, data);
+  if (id == IMGSENSOR_ID_EXPOSURE_AUTO)
+    {
+      ret = uvc_ae_mode_from_uvc(ret);
+      if (ret < 0)
+        {
+          return ret;
+        }
+    }
+
+  value->value32 = ret;
   return OK;
 }
 
@@ -2744,6 +2912,7 @@ static int uvc_imgsensor_set_value(FAR struct imgsensor_s *sensor,
   FAR struct uvc_dev_s            *dev = imgsensor_to_uvc_dev(sensor);
   FAR const struct uvc_ctrl_map_s *map;
   uint8_t                          data[4];
+  int32_t                          hwval;
   int                              ret;
 
   map = uvc_find_ctrl_map(id, NULL);
@@ -2752,8 +2921,24 @@ static int uvc_imgsensor_set_value(FAR struct imgsensor_s *sensor,
       return -EINVAL;
     }
 
+  /* AE mode is spelled differently on the two sides; other values pass
+   * through, and a negative one is legitimate (signed controls).
+   */
+
+  hwval = value.value32;
+  if (id == IMGSENSOR_ID_EXPOSURE_AUTO)
+    {
+      hwval = uvc_ae_mode_to_uvc(value.value32);
+      if (hwval < 0)
+        {
+          uerr("UVC: id=0x%" PRIx32 " value %" PRId32
+               " has no device encoding\n", id, value.value32);
+          return hwval;
+        }
+    }
+
   memset(data, 0, sizeof(data));
-  uvc_ctrl_write_value(map, data, value.value32);
+  uvc_ctrl_write_value(map, data, hwval);
 
   ret = uvc_ctrl_query(dev, map, UVC_REQUEST_SET_CUR, data);
   if (ret < 0)

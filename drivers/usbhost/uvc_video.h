@@ -109,6 +109,22 @@
 #define UVC_CT_SCANNING_MODE_CONTROL            0x01
 #define UVC_CT_AE_MODE_CONTROL                  0x02
 #define UVC_CT_AE_PRIORITY_CONTROL              0x03
+
+/* CT_AE_MODE selector values (bmAutoExposureMode).  Bitmapped, not a
+ * 0/1 boolean: 0x00 is reserved and a device is expected to STALL it.
+ */
+
+#define UVC_CT_AE_MODE_MANUAL                   0x01
+#define UVC_CT_AE_MODE_AUTO                     0x02
+#define UVC_CT_AE_MODE_SHUTTER_PRIORITY         0x04
+#define UVC_CT_AE_MODE_APERTURE_PRIORITY        0x08
+
+/* CT_AE_PRIORITY selector values (bmAePriority): 0 = keep the frame
+ * rate, 1 = prefer exposure and let the frame rate drop.
+ */
+
+#define UVC_CT_AE_PRIORITY_FRAME_RATE           0x00
+#define UVC_CT_AE_PRIORITY_EXPOSURE             0x01
 #define UVC_CT_EXPOSURE_TIME_ABSOLUTE_CONTROL   0x04
 #define UVC_CT_EXPOSURE_TIME_RELATIVE_CONTROL   0x05
 #define UVC_CT_FOCUS_ABSOLUTE_CONTROL           0x06

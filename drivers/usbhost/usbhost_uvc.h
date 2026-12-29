@@ -171,6 +171,9 @@ struct uvc_ctrl_cache_s
   int64_t maximum;
   int64_t step;
   int64_t default_value;
+
+  int8_t nr_values;
+  FAR const int32_t *values;
 };
 
 struct uvc_dev_s;
