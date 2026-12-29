@@ -658,6 +658,7 @@ static inline int nxffs_wropen(FAR struct nxffs_volume_s *volume,
 
 errout_with_name:
   fs_heap_free(wrfile->ofile.entry.name);
+  return ret;
 errout_with_ofile:
 #ifndef CONFIG_NXFFS_PREALLOCATED
   fs_heap_free(wrfile);
