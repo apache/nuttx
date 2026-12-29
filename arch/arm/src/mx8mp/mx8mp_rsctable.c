@@ -40,7 +40,7 @@
 #define RESOURCE_TABLE_BASE     0x550FF000
 #define VRING_SIZE              0x8000
 
-#define NO_RESOURCE_ENTRIES     (1)
+#define NO_RESOURCE_ENTRIES     (2)
 #define RSC_VDEV_FEATURE        (1 << VIRTIO_RPMSG_F_NS | \
                                  1 << VIRTIO_RPMSG_F_CPUNAME)
 #define MX8MP_RSC_TABLE_VERSION (1)
@@ -70,7 +70,8 @@ const struct rptun_rsc_s g_mx8mp_rsc_table =
 
     .offset =
     {
-        offsetof(struct rptun_rsc_s, rpmsg_vdev)
+        offsetof(struct rptun_rsc_s, rpmsg_vdev),
+        offsetof(struct rptun_rsc_s, carveout)
     },
 
     .log_trace =
@@ -116,6 +117,17 @@ const struct rptun_rsc_s g_mx8mp_rsc_table =
         .host_cpuname = "netcore",
         .remote_cpuname = "nuttx",
     },
+
+    .carveout =
+    {
+        RSC_CARVEOUT,
+        0x55400000,
+        FW_RSC_U32_ADDR_ANY,
+        0x100000,
+        0,
+        0,
+        "vdev0buffer"
+    }
 };
 
 /****************************************************************************
