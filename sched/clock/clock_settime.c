@@ -237,11 +237,15 @@ int clock_settime(clockid_t clock_id, FAR const struct timespec *tp)
         {
           clockid_t clock_type = clock_id & CLOCK_MASK;
           pid_t     pid        = clock_id >> CLOCK_SHIFT;
-          FAR struct tcb_s *tcb;
+          FAR struct tcb_s *tcb = NULL;
 
           if (pid == 0)
             {
               tcb = this_task();
+            }
+          else if (!nxsched_may_control(pid))
+            {
+              ret = -EPERM;
             }
           else
             {
