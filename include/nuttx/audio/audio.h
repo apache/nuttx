@@ -129,14 +129,14 @@
  * "key=value" back in the same buffer of AUDIO_PARAM_MAX bytes.
  */
 
-#define AUDIOIOC_SETPARAMTER        _IOC(_IOC_WRITE, _AUDIOIOCBASE, 18, 0)
+#define AUDIOIOC_SETPARAMTER        _AUDIOIOCD(18, _IOC_WRITE)
 #define AUDIOIOC_GETPARAMTER        _AUDIOIOCWR(27, char[AUDIO_PARAM_MAX])
 
 /* The dump path is at most CONFIG_PATH_MAX bytes, which differs between
  * builds, so no size is encoded and ioctl_arglen() gives the length.
  */
 
-#define AUDIOIOC_DUMP               _IOC(_IOC_WRITE, _AUDIOIOCBASE, 25, 0)
+#define AUDIOIOC_DUMP               _AUDIOIOCD(25, _IOC_WRITE)
 
 #define AUDIO_PARAM_MAX             64
 #define AUDIO_MQ_KERNEL             ((mqd_t)-1)

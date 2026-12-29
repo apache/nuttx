@@ -149,6 +149,7 @@
 #define _IOC_NONE       0U
 #define _IOC_WRITE      1U
 #define _IOC_READ       2U
+#define _IOC_RDWR       3U
 
 /* An int of 16 bits cannot hold the direction and size, so those targets
  * keep the plain type and number; they run no ioctl forwarders.
@@ -166,8 +167,8 @@
 /* _IO() is for commands without an argument buffer: the argument is
  * ignored or is passed by value.  A command whose argument has a variable
  * length, or a type that its header cannot see, keeps its direction with
- * size 0, e.g. _IOC(_IOC_READ, type, nr, 0), and the forwarders take the
- * length from ioctl_arglen().
+ * size 0 through _IOD(), e.g. _IOD(type, nr, _IOC_READ), and the forwarders
+ * take the length from ioctl_arglen().
  */
 
 /* An argument type larger than the size field makes the command a
@@ -182,8 +183,8 @@
 #define _IO(type,nr)        _IOC(_IOC_NONE,type,nr,0)
 #define _IOR(type,nr,size)  _IOC(_IOC_READ,type,nr,_IOC_TYPECHECK(size))
 #define _IOW(type,nr,size)  _IOC(_IOC_WRITE,type,nr,_IOC_TYPECHECK(size))
-#define _IOWR(type,nr,size) \
-  _IOC(_IOC_READ|_IOC_WRITE,type,nr,_IOC_TYPECHECK(size))
+#define _IOWR(type,nr,size) _IOC(_IOC_RDWR,type,nr,_IOC_TYPECHECK(size))
+#define _IOD(type,nr,dir)   _IOC(dir,type,nr,0)
 
 #define _IOC_TYPE(cmd)  (((cmd) >> _IOC_TYPESHIFT) & _IOC_TYPEMASK)
 #define _IOC_NR(cmd)    (((cmd) >> _IOC_NRSHIFT) & _IOC_NRMASK)
@@ -202,6 +203,7 @@
 
 #define _TIOCVALID(c)   (_IOC_TYPE(c)==_TIOCBASE)
 #define _TIOC(nr)       _IO(_TIOCBASE,nr)
+#define _TIOCD(nr,dir)  _IOD(_TIOCBASE,nr,dir)
 #define _TIOCR(nr,t)    _IOR(_TIOCBASE,nr,t)
 #define _TIOCW(nr,t)    _IOW(_TIOCBASE,nr,t)
 #define _TIOCWR(nr,t)   _IOWR(_TIOCBASE,nr,t)
@@ -226,6 +228,7 @@
 
 #define _FIOCVALID(c)   (_IOC_TYPE(c)==_FIOCBASE)
 #define _FIOC(nr)       _IO(_FIOCBASE,nr)
+#define _FIOCD(nr,dir)  _IOD(_FIOCBASE,nr,dir)
 #define _FIOCR(nr,t)    _IOR(_FIOCBASE,nr,t)
 #define _FIOCW(nr,t)    _IOW(_FIOCBASE,nr,t)
 #define _FIOCWR(nr,t)   _IOWR(_FIOCBASE,nr,t)
@@ -278,7 +281,7 @@
  *      success.
  */
 
-#define FIONUSERFS      _IOC(_IOC_WRITE, _FIOCBASE, 0x0009, 0)
+#define FIONUSERFS      _FIOCD(0x0009, _IOC_WRITE)
 
 /* IN:  Boolean option takes an
  *      int value.
@@ -422,6 +425,7 @@
 
 #define _DIOCVALID(c)   (_IOC_TYPE(c)==_DIOCBASE)
 #define _DIOC(nr)       _IO(_DIOCBASE,nr)
+#define _DIOCD(nr,dir)  _IOD(_DIOCBASE,nr,dir)
 #define _DIOCR(nr,t)    _IOR(_DIOCBASE,nr,t)
 #define _DIOCW(nr,t)    _IOW(_DIOCBASE,nr,t)
 #define _DIOCWR(nr,t)   _IOWR(_DIOCBASE,nr,t)
@@ -443,7 +447,7 @@
  * OUT: None
  */
 
-#define DIOC_SETKEY     _IOC(_IOC_WRITE, _DIOCBASE, 0X0004, 0)
+#define DIOC_SETKEY     _DIOCD(0X0004, _IOC_WRITE)
 
 /* NuttX block driver ioctl definitions *************************************/
 
@@ -593,6 +597,7 @@
 
 #define _MTDIOCVALID(c)   (_IOC_TYPE(c)==_MTDIOCBASE)
 #define _MTDIOC(nr)       _IO(_MTDIOCBASE,nr)
+#define _MTDIOCD(nr,dir)  _IOD(_MTDIOCBASE,nr,dir)
 #define _MTDIOCR(nr,t)    _IOR(_MTDIOCBASE,nr,t)
 #define _MTDIOCW(nr,t)    _IOW(_MTDIOCBASE,nr,t)
 #define _MTDIOCWR(nr,t)   _IOWR(_MTDIOCBASE,nr,t)
@@ -603,6 +608,7 @@
 
 #define _SIOCVALID(c)    (_IOC_TYPE(c)==_SIOCBASE)
 #define _SIOC(nr)        _IO(_SIOCBASE,nr)
+#define _SIOCD(nr,dir)   _IOD(_SIOCBASE,nr,dir)
 #define _SIOCR(nr,t)     _IOR(_SIOCBASE,nr,t)
 #define _SIOCW(nr,t)     _IOW(_SIOCBASE,nr,t)
 #define _SIOCWR(nr,t)    _IOWR(_SIOCBASE,nr,t)
@@ -627,6 +633,7 @@
 
 #define _MSIOCVALID(c)    (_IOC_TYPE(c)==_MSIOCBASE)
 #define _MSIOC(nr)        _IO(_MSIOCBASE,nr)
+#define _MSIOCD(nr,dir)   _IOD(_MSIOCBASE,nr,dir)
 #define _MSIOCR(nr,t)     _IOR(_MSIOCBASE,nr,t)
 #define _MSIOCW(nr,t)     _IOW(_MSIOCBASE,nr,t)
 #define _MSIOCWR(nr,t)    _IOWR(_MSIOCBASE,nr,t)
@@ -635,6 +642,7 @@
 
 #define _PERFIOCVALID(c)    (_IOC_TYPE(c)==_PERFBASE)
 #define _PERFIOC(nr)        _IO(_PERFBASE,nr)
+#define _PERFIOCD(nr,dir)   _IOD(_PERFBASE,nr,dir)
 #define _PERFIOCR(nr,t)     _IOR(_PERFBASE,nr,t)
 #define _PERFIOCW(nr,t)     _IOW(_PERFBASE,nr,t)
 #define _PERFIOCWR(nr,t)    _IOWR(_PERFBASE,nr,t)
@@ -643,6 +651,7 @@
 
 #define _SNIOCVALID(c)    (_IOC_TYPE(c)==_SNIOCBASE)
 #define _SNIOC(nr)        _IO(_SNIOCBASE,nr)
+#define _SNIOCD(nr,dir)   _IOD(_SNIOCBASE,nr,dir)
 #define _SNIOCR(nr,t)     _IOR(_SNIOCBASE,nr,t)
 #define _SNIOCW(nr,t)     _IOW(_SNIOCBASE,nr,t)
 #define _SNIOCWR(nr,t)    _IOWR(_SNIOCBASE,nr,t)
@@ -675,6 +684,7 @@
 
 #define _CAPIOCVALID(c)   (_IOC_TYPE(c)==_CAPIOCBASE)
 #define _CAPIOC(nr)       _IO(_CAPIOCBASE,nr)
+#define _CAPIOCD(nr,dir)  _IOD(_CAPIOCBASE,nr,dir)
 #define _CAPIOCR(nr,t)    _IOR(_CAPIOCBASE,nr,t)
 #define _CAPIOCW(nr,t)    _IOW(_CAPIOCBASE,nr,t)
 #define _CAPIOCWR(nr,t)   _IOWR(_CAPIOCBASE,nr,t)
@@ -715,6 +725,7 @@
 
 #define _AUDIOIOCVALID(c) (_IOC_TYPE(c)==_AUDIOIOCBASE)
 #define _AUDIOIOC(nr)     _IO(_AUDIOIOCBASE,nr)
+#define _AUDIOIOCD(nr,dir) _IOD(_AUDIOIOCBASE,nr,dir)
 #define _AUDIOIOCR(nr,t)  _IOR(_AUDIOIOCBASE,nr,t)
 #define _AUDIOIOCW(nr,t)  _IOW(_AUDIOIOCBASE,nr,t)
 #define _AUDIOIOCWR(nr,t) _IOWR(_AUDIOIOCBASE,nr,t)
@@ -745,6 +756,7 @@
 
 #define _WLCIOCVALID(c)   (_IOC_TYPE(c)==_WLCIOCBASE)
 #define _WLCIOC(nr)       _IO(_WLCIOCBASE,nr)
+#define _WLCIOCD(nr,dir)  _IOD(_WLCIOCBASE,nr,dir)
 #define _WLCIOCR(nr,t)    _IOR(_WLCIOCBASE,nr,t)
 #define _WLCIOCW(nr,t)    _IOW(_WLCIOCBASE,nr,t)
 #define _WLCIOCWR(nr,t)   _IOWR(_WLCIOCBASE,nr,t)
@@ -900,6 +912,7 @@
 
 #define _LOOPIOCVALID(c)      (_IOC_TYPE(c)==_LOOPBASE)
 #define _LOOPIOC(nr)          _IO(_LOOPBASE,nr)
+#define _LOOPIOCD(nr,dir)     _IOD(_LOOPBASE,nr,dir)
 #define _LOOPIOCR(nr,t)       _IOR(_LOOPBASE,nr,t)
 #define _LOOPIOCW(nr,t)       _IOW(_LOOPBASE,nr,t)
 #define _LOOPIOCWR(nr,t)      _IOWR(_LOOPBASE,nr,t)
@@ -970,6 +983,7 @@
 
 #define _MAC802154IOCVALID(c) (_IOC_TYPE(c)==_MAC802154BASE)
 #define _MAC802154IOC(nr)     _IO(_MAC802154BASE,nr)
+#define _MAC802154IOCD(nr,dir) _IOD(_MAC802154BASE,nr,dir)
 #define _MAC802154IOCR(nr,t)  _IOR(_MAC802154BASE,nr,t)
 #define _MAC802154IOCW(nr,t)  _IOW(_MAC802154BASE,nr,t)
 #define _MAC802154IOCWR(nr,t) _IOWR(_MAC802154BASE,nr,t)
@@ -978,6 +992,7 @@
 
 #define _PWRIOCVALID(c)       (_IOC_TYPE(c)==_PWRBASE)
 #define _PWRIOC(nr)           _IO(_PWRBASE,nr)
+#define _PWRIOCD(nr,dir)      _IOD(_PWRBASE,nr,dir)
 #define _PWRIOCR(nr,t)        _IOR(_PWRBASE,nr,t)
 #define _PWRIOCW(nr,t)        _IOW(_PWRBASE,nr,t)
 #define _PWRIOCWR(nr,t)       _IOWR(_PWRBASE,nr,t)
@@ -1010,6 +1025,7 @@
 
 #define _RPMSGIOCVALID(c)     (_IOC_TYPE(c)==_RPMSGBASE)
 #define _RPMSGIOC(nr)         _IO(_RPMSGBASE,nr)
+#define _RPMSGIOCD(nr,dir)    _IOD(_RPMSGBASE,nr,dir)
 #define _RPMSGIOCR(nr,t)      _IOR(_RPMSGBASE,nr,t)
 #define _RPMSGIOCW(nr,t)      _IOW(_RPMSGBASE,nr,t)
 #define _RPMSGIOCWR(nr,t)     _IOWR(_RPMSGBASE,nr,t)
@@ -1018,6 +1034,7 @@
 
 #define _NOTEIOCVALID(c)      (_IOC_TYPE(c) == _NOTEBASE)
 #define _NOTEIOC(nr)          _IO(_NOTEBASE,nr)
+#define _NOTEIOCD(nr,dir)     _IOD(_NOTEBASE,nr,dir)
 #define _NOTEIOCR(nr,t)       _IOR(_NOTEBASE,nr,t)
 #define _NOTEIOCW(nr,t)       _IOW(_NOTEBASE,nr,t)
 #define _NOTEIOCWR(nr,t)      _IOWR(_NOTEBASE,nr,t)
@@ -1050,6 +1067,7 @@
 
 #define _MTRIOCVALID(c)       (_IOC_TYPE(c) == _MTRIOBASE)
 #define _MTRIOC(nr)           _IO(_MTRIOBASE,nr)
+#define _MTRIOCD(nr,dir)      _IOD(_MTRIOBASE,nr,dir)
 #define _MTRIOCR(nr,t)        _IOR(_MTRIOBASE,nr,t)
 #define _MTRIOCW(nr,t)        _IOW(_MTRIOBASE,nr,t)
 #define _MTRIOCWR(nr,t)       _IOWR(_MTRIOBASE,nr,t)
@@ -1074,6 +1092,7 @@
 
 #define _MMCSDIOCVALID(c)     (_IOC_TYPE(c) == _MMCSDIOBASE)
 #define _MMCSDIOC(nr)         _IO(_MMCSDIOBASE,nr)
+#define _MMCSDIOCD(nr,dir)    _IOD(_MMCSDIOBASE,nr,dir)
 #define _MMCSDIOCR(nr,t)      _IOR(_MMCSDIOBASE,nr,t)
 #define _MMCSDIOCW(nr,t)      _IOW(_MMCSDIOBASE,nr,t)
 #define _MMCSDIOCWR(nr,t)     _IOWR(_MMCSDIOBASE,nr,t)
@@ -1082,6 +1101,7 @@
 
 #define _BLUETOOTHIOCVALID(c) (_IOC_TYPE(c)==_BLUETOOTHBASE)
 #define _BLUETOOTHIOC(nr)     _IO(_BLUETOOTHBASE,nr)
+#define _BLUETOOTHIOCD(nr,dir) _IOD(_BLUETOOTHBASE,nr,dir)
 #define _BLUETOOTHIOCR(nr,t)  _IOR(_BLUETOOTHBASE,nr,t)
 #define _BLUETOOTHIOCW(nr,t)  _IOW(_BLUETOOTHBASE,nr,t)
 #define _BLUETOOTHIOCWR(nr,t) _IOWR(_BLUETOOTHBASE,nr,t)
@@ -1106,6 +1126,7 @@
 
 #define _VIDIOCVALID(c)       (_IOC_TYPE(c)==_VIDIOCBASE)
 #define _VIDIOC(nr)           _IO(_VIDIOCBASE,nr)
+#define _VIDIOCD(nr,dir)      _IOD(_VIDIOCBASE,nr,dir)
 #define _VIDIOCR(nr,t)        _IOR(_VIDIOCBASE,nr,t)
 #define _VIDIOCW(nr,t)        _IOW(_VIDIOCBASE,nr,t)
 #define _VIDIOCWR(nr,t)       _IOWR(_VIDIOCBASE,nr,t)
@@ -1132,6 +1153,7 @@
 
 #define _SEIOCVALID(c)        (_IOC_TYPE(c)==_SEIOCBASE)
 #define _SEIOC(nr)            _IO(_SEIOCBASE,nr)
+#define _SEIOCD(nr,dir)       _IOD(_SEIOCBASE,nr,dir)
 #define _SEIOCR(nr,t)         _IOR(_SEIOCBASE,nr,t)
 #define _SEIOCW(nr,t)         _IOW(_SEIOCBASE,nr,t)
 #define _SEIOCWR(nr,t)        _IOWR(_SEIOCBASE,nr,t)
@@ -1160,6 +1182,7 @@
 
 #define _FPGACFGVALID(c)      (_IOC_TYPE(c) == _FPGACFGBASE)
 #define _FPGACFGIOC(nr)       _IO(_FPGACFGBASE,nr)
+#define _FPGACFGIOCD(nr,dir)  _IOD(_FPGACFGBASE,nr,dir)
 #define _FPGACFGIOCR(nr,t)    _IOR(_FPGACFGBASE,nr,t)
 #define _FPGACFGIOCW(nr,t)    _IOW(_FPGACFGBASE,nr,t)
 #define _FPGACFGIOCWR(nr,t)   _IOWR(_FPGACFGBASE,nr,t)
@@ -1188,6 +1211,7 @@
 
 #define _FFIOCVALID(c)        (_IOC_TYPE(c)==_FFIOCBASE)
 #define _FFIOC(nr)            _IO(_FFIOCBASE,nr)
+#define _FFIOCD(nr,dir)       _IOD(_FFIOCBASE,nr,dir)
 #define _FFIOCR(nr,t)         _IOR(_FFIOCBASE,nr,t)
 #define _FFIOCW(nr,t)         _IOW(_FFIOCBASE,nr,t)
 #define _FFIOCWR(nr,t)        _IOWR(_FFIOCBASE,nr,t)
@@ -1218,6 +1242,7 @@
 
 #define _1WIREIOCVALID(c) (_IOC_TYPE(c)==_1WIREBASE)
 #define _1WIREIOC(nr)     _IO(_1WIREBASE,nr)
+#define _1WIREIOCD(nr,dir)  _IOD(_1WIREBASE,nr,dir)
 #define _1WIREIOCR(nr,t)  _IOR(_1WIREBASE,nr,t)
 #define _1WIREIOCW(nr,t)  _IOW(_1WIREBASE,nr,t)
 #define _1WIREIOCWR(nr,t) _IOWR(_1WIREBASE,nr,t)
@@ -1266,6 +1291,7 @@
 
 #define _NPZEROIOCVALID(c)     (_IOC_TYPE(c)==_NPZEROIOCBASE)
 #define _NPZEROIOC(nr)         _IO(_NPZEROIOCBASE,nr)
+#define _NPZEROIOCD(nr,dir)    _IOD(_NPZEROIOCBASE,nr,dir)
 #define _NPZEROIOCR(nr,t)      _IOR(_NPZEROIOCBASE,nr,t)
 #define _NPZEROIOCW(nr,t)      _IOW(_NPZEROIOCBASE,nr,t)
 #define _NPZEROIOCWR(nr,t)     _IOWR(_NPZEROIOCBASE,nr,t)
@@ -1291,6 +1317,7 @@
 
 #define _VIRTIOIOCVALID(c)    (_IOC_TYPE(c)==_VIRTIOBASE)
 #define _VIRTIOIOC(nr)        _IO(_VIRTIOBASE,nr)
+#define _VIRTIOIOCD(nr,dir)   _IOD(_VIRTIOBASE,nr,dir)
 #define _VIRTIOIOCR(nr,t)     _IOR(_VIRTIOBASE,nr,t)
 #define _VIRTIOIOCW(nr,t)     _IOW(_VIRTIOBASE,nr,t)
 #define _VIRTIOIOCWR(nr,t)    _IOWR(_VIRTIOBASE,nr,t)
@@ -1301,6 +1328,7 @@
 
 #define _DMABUFIOCVALID(c)    (_IOC_TYPE(c)==_DMABUFBASE)
 #define _DMABUFIOC(nr)        _IO(_DMABUFBASE,nr)
+#define _DMABUFIOCD(nr,dir)   _IOD(_DMABUFBASE,nr,dir)
 #define _DMABUFIOCR(nr,t)     _IOR(_DMABUFBASE,nr,t)
 #define _DMABUFIOCW(nr,t)     _IOW(_DMABUFBASE,nr,t)
 #define _DMABUFIOCWR(nr,t)    _IOWR(_DMABUFBASE,nr,t)

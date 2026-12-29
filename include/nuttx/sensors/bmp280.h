@@ -91,7 +91,7 @@ extern "C"
  *      Pointer of struct bmp280_temp_adj_s (temperature)
  */
 
-#define SNIOC_GETADJ               _IOC(_IOC_READ, _SNIOCBASE, 0x0002, 0)
+#define SNIOC_GETADJ               _SNIOCD(0x0002, _IOC_READ)
 
 /* Set sensor standby duration
  *

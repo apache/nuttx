@@ -39,7 +39,7 @@
  ****************************************************************************/
 
 #define DMA_BUF_IOCTL_SYNC            _DMABUFIOCW(0x1, struct dma_buf_sync)
-#define DMA_BUF_SET_NAME              _IOC(_IOC_WRITE, _DMABUFBASE, 0x2, 0)
+#define DMA_BUF_SET_NAME              _DMABUFIOCD(0x2, _IOC_WRITE)
 #define DMA_BUF_HEAP_IOCTL_ALLOC      _DMABUFIOCWR(0x3, struct dma_heap_allocation_data)
 
 #define DMA_BUF_SYNC_READ             (1 << 0)

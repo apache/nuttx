@@ -50,8 +50,8 @@
 #define RPMSGIOC_PING                   _RPMSGIOCW(3, struct rpmsg_ping_s)
 #define RPMSGIOC_TEST                   _RPMSGIOC(4)
 #define RPMSGIOC_RUNNING                _RPMSGIOCR(5, bool)
-#define RPMSGIOC_ACQUIRE_WAKELOCK       _IOC(_IOC_WRITE, _RPMSGBASE, 6, 0)
-#define RPMSGIOC_RELEASE_WAKELOCK       _IOC(_IOC_WRITE, _RPMSGBASE, 7, 0)
+#define RPMSGIOC_ACQUIRE_WAKELOCK       _RPMSGIOCD(6, _IOC_WRITE)
+#define RPMSGIOC_RELEASE_WAKELOCK       _RPMSGIOCD(7, _IOC_WRITE)
 
 /* Rpmsg IOCTL for the rpmsg ctrldev */
 

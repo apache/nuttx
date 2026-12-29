@@ -104,15 +104,15 @@
 
 /* IOCTL commands to the HTS221 & LPS25H */
 
-#define SNIOC_CFGR                 _IOC(_IOC_WRITE, _SNIOCBASE, 0x002a, 0)
+#define SNIOC_CFGR                 _SNIOCD(0x002a, _IOC_WRITE)
 #define SNIOC_GET_DEV_ID           _SNIOCR(0x002b, uint8_t)
 
 /* IOCTL commands unique to the HTS221 */
 
 #define SNIOC_START_CONVERSION     _SNIOC(0x002c)
 #define SNIOC_CHECK_STATUS_REG     _SNIOCR(0x002d, hts221_status_t)
-#define SNIOC_READ_RAW_DATA        _IOC(_IOC_READ, _SNIOCBASE, 0x002e, 0)
-#define SNIOC_READ_CONVERT_DATA    _IOC(_IOC_READ, _SNIOCBASE, 0x002f, 0)
+#define SNIOC_READ_RAW_DATA        _SNIOCD(0x002e, _IOC_READ)
+#define SNIOC_READ_CONVERT_DATA    _SNIOCD(0x002f, _IOC_READ)
 #define SNIOC_DUMP_REGS            _SNIOC(0x0030)
 
 /* IOCTL commands unique to the LPS25H */
@@ -219,9 +219,9 @@
 
 /* IOCTL commands unique to the ISL29023 */
 
-#define SNIOC_SET_OPERATIONAL_MODE _IOC(_IOC_WRITE, _SNIOCBASE, 0x0064, 0) /* Arg: uint8_t value */
-#define SNIOC_SET_RESOLUTION       _SNIOC(0x0065)                          /* Arg: uint8_t value */
-#define SNIOC_SET_RANGE            _SNIOC(0x0066)                          /* Arg: uint8_t value */
+#define SNIOC_SET_OPERATIONAL_MODE _SNIOCD(0x0064, _IOC_WRITE) /* Arg: uint8_t value */
+#define SNIOC_SET_RESOLUTION       _SNIOC(0x0065)              /* Arg: uint8_t value */
+#define SNIOC_SET_RANGE            _SNIOC(0x0066)              /* Arg: uint8_t value */
 
 /* IOCTL commands unique to the HYS271 */
 
@@ -339,7 +339,7 @@
  *               This cmd is handled by sensor_ops_s::set_calibvalue.
  */
 
-#define SNIOC_SET_CALIBVALUE       _IOC(_IOC_WRITE, _SNIOCBASE, 0x0087, 0)
+#define SNIOC_SET_CALIBVALUE       _SNIOCD(0x0087, _IOC_WRITE)
 
 /* Command:      SNIOC_CALIBRATE
  * Description:  Trigger calibration and obtain calibration value.
@@ -349,7 +349,7 @@
  *               This cmd is handled by sensor_ops_s::get_calibvalue.
  */
 
-#define SNIOC_CALIBRATE            _IOC(_IOC_READ | _IOC_WRITE, _SNIOCBASE, 0x0088, 0)
+#define SNIOC_CALIBRATE            _SNIOCD(0x0088, _IOC_RDWR)
 
 #ifdef CONFIG_USENSOR
 /* Command:      SNIOC_REGISTER
@@ -368,7 +368,7 @@
  *               return OK.
  */
 
-#define SNIOC_UNREGISTER           _IOC(_IOC_WRITE, _SNIOCBASE, 0x0090, 0)
+#define SNIOC_UNREGISTER           _SNIOCD(0x0090, _IOC_WRITE)
 #endif
 
 /* Command:      SNIOC_UPDATED

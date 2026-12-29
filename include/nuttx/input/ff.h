@@ -118,13 +118,13 @@
  * value.
  */
 
-#define EVIOCCALIBRATE    _IOC(_IOC_READ, _FFIOCBASE, 5, 0)
+#define EVIOCCALIBRATE    _FFIOCD(5, _IOC_READ)
 
 /* This cmd use to set calibration value for the device.
  * Arg: pointer to address of the calibration value which should be set.
  */
 
-#define EVIOCSETCALIBDATA _IOC(_IOC_WRITE, _FFIOCBASE, 6, 0)
+#define EVIOCSETCALIBDATA _FFIOCD(6, _IOC_WRITE)
 
 /****************************************************************************
  * Public Types

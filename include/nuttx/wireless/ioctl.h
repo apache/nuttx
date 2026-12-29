@@ -76,13 +76,13 @@
  * of the address is driver specific
  */
 
-#define WLIOC_SETADDR       _IOC(_IOC_WRITE, _WLCIOCBASE, _WLIOC_COM_OFFS + 2, 0)
+#define WLIOC_SETADDR       _WLCIOCD(_WLIOC_COM_OFFS + 2, _IOC_WRITE)
 
 /* arg: Pointer to address value, format
  * of the address is driver specific
  */
 
-#define WLIOC_GETADDR       _IOC(_IOC_READ, _WLCIOCBASE, _WLIOC_COM_OFFS + 3, 0)
+#define WLIOC_GETADDR       _WLCIOCD(_WLIOC_COM_OFFS + 3, _IOC_READ)
 
 /* arg: Pointer to int32_t,
  * Set output power in dBm

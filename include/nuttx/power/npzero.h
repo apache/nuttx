@@ -312,7 +312,7 @@
 
 #define NPZEROIOC_GETID          _NPZEROIOCR(1, uint8_t)
 #define NPZEROIOC_GETSTATUS      _NPZEROIOCR(2, struct npzero_status_s)
-#define NPZEROIOC_CONFIGURE      _IOC(_IOC_WRITE, _NPZEROIOCBASE, 3, 0)
+#define NPZEROIOC_CONFIGURE      _NPZEROIOCD(3, _IOC_WRITE)
 #define NPZEROIOC_GETVALUE       _NPZEROIOCWR(4, struct npzero_value_s)
 #define NPZEROIOC_GETADC         _NPZEROIOCR(5, struct npzero_adc_s)
 #define NPZEROIOC_IDLE           _NPZEROIOC(6)

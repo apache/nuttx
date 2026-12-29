@@ -300,7 +300,7 @@ void UP_REALSYM(perf_convert)(clock_t elapsed,
  */
 
 #define NOTE_CREATE                      _NOTEIOCW(0x13, struct noteram_config_s)
-#define NOTE_DESTROY                     _IOC(_IOC_WRITE, _NOTEBASE, 0x14, 0)
+#define NOTE_DESTROY                     _NOTEIOCD(0x14, _IOC_WRITE)
 #define NOTE_SYNCTASKNAME                _NOTEIOC(0x15)
 #define NOTE_FLUSH                       _NOTEIOC(0x16)
 

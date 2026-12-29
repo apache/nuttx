@@ -140,7 +140,7 @@
  * ioctl_arglen() gives the length.
  */
 
-#define MTDIOC_SWITCH_BOOT  _IOC(_IOC_WRITE, _MTDIOCBASE, 0x0012, 0)
+#define MTDIOC_SWITCH_BOOT  _MTDIOCD(0x0012, _IOC_WRITE)
 
 /* Macros to hide implementation */
 
