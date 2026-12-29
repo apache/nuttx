@@ -45,7 +45,9 @@ To use ``webclient``, the following network subsystem features must be enabled:
 - Socket Options: ``CONFIG_NET_SOCKOPTS=y``
 - DNS Client / Host Resolution: ``CONFIG_LIBC_NETDB=y`` and ``CONFIG_NETDB_DNSCLIENT=y``
 - Generic URL Parser: ``CONFIG_NETUTILS_NETLIB_GENERICURLPARSER=y``
-- Enable the Library: ``CONFIG_NETUTILS_WEBCLIENT=y``
+- Enable the Library: ``CONFIG_NETUTILS_WEBCLIENT=y``. It selects
+  :doc:`/applications/netutils/webcommon/index`, which reads the lines of the
+  response.
 
 Configuration Options
 =====================
@@ -164,6 +166,9 @@ Key context structure fields:
 - ``body_callback``: Callback of type ``webclient_body_callback_t`` for streaming request upload bodies.
 - ``tls_ops``: Pointer to ``struct webclient_tls_ops`` for HTTPS connections.
 - ``flags``: Bitwise flags (e.g., ``WEBCLIENT_FLAG_NON_BLOCKING``).
+  ``WEBCLIENT_FLAG_NO_REDIRECT`` gives a redirect to the application instead of
+  following it. ``WEBCLIENT_FLAG_ALL_HEADERS`` also gives the status line and the
+  empty line after the headers to ``header_callback``.
 
 Application Example
 ===================

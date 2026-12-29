@@ -10,24 +10,80 @@ be used to exercise HTTP servers from the NuttShell (NSH).
 It handles ``http://`` URLs and, with ``CONFIG_SYSTEM_CURL_TLS``,
 ``https://`` URLs (see `HTTPS`_). It supports the following options:
 
-=================  ===========================================================
-Option             Description
-=================  ===========================================================
-``-X``             HTTP method (default ``GET``, or ``POST`` when a body is
-                   sent).
-``-H``             Add a request header (e.g.
-                   ``-H Content-Type:application/json``).
-``-d``             Raw request body; ``-d @file`` reads the body from a file.
-``--data-binary``  Like ``-d``, but data without ``@`` is never interpreted.
-``-F``             multipart/form-data field; ``-F name=@file`` uploads a
-                   file.
-``-o``,            Write the response body to a file instead of stdout.
-``--output``
-``-v``             Verbose: print the request line and status.
-``--cacert``       CA certificate file for ``https://`` (only with
-                   ``CONFIG_SYSTEM_CURL_TLS``).
-``-h``             Show the help.
-=================  ===========================================================
+=========================  ===================================================
+Option                     Description
+=========================  ===================================================
+``-X``, ``--request``      HTTP method. The default is ``GET``, ``POST`` with
+                           ``-d`` and ``-F``, ``PUT`` with ``-T`` and ``HEAD``
+                           with ``-I``.
+``-H``, ``--header``       Add a request header (e.g. ``-H
+                           Content-Type:application/json``).
+``-d``, ``--data``         Raw request body; ``-d @file`` reads the body from
+                           a file, with its line breaks. It can be repeated:
+                           ``&`` joins the data.
+``--data-binary``          Same as ``-d``.
+``--data-urlencode``       Like ``-d``, but percent-encodes the data. The
+                           argument is ``content``, ``name=content``,
+                           ``@file`` or ``name@file``; the name is not
+                           encoded.
+``-F``, ``--form``         multipart/form-data field; ``-F name=@file``
+                           uploads a file.
+``-T``, ``--upload-file``  Upload a file with ``PUT``. If the URL ends with
+                           ``/``, the name of the file is added to it.
+``-L``, ``--location``     Follow redirects (see `Redirects`_).
+``-I``, ``--head``         Only get the headers, with ``HEAD``.
+``-i``, ``--include``      Write the status line and the headers of the
+                           response before its body.
+``--compressed``           Ask for a gzip response and decompress it (only
+                           with ``CONFIG_SYSTEM_CURL_COMPRESSED``).
+``-o``, ``--output``       Write the response to a file instead of stdout.
+``-f``, ``--fail``         If the HTTP status is 400 or more, do not write the
+                           body and end with the exit status 22.
+``-s``, ``--silent``       Do not print the status nor the errors of the
+                           transfer.
+``-v``, ``--verbose``      Print the request line, the headers of ``curl`` and
+                           the headers of the response to stderr.
+``--cacert``               CA certificate file for ``https://`` (only with
+                           ``CONFIG_SYSTEM_CURL_TLS``).
+``-h``, ``--help``         Show the help.
+=========================  ===================================================
+
+.. note::
+
+   The curl of a PC removes the line breaks of the file of ``-d @file``. This
+   one does not: ``-d`` and ``--data-binary`` are the same option.
+
+The options can also be after the URL. ``-d``, ``-F``, ``-T`` and ``-I`` cannot
+be combined.
+
+The exit status is 0 if there was a response, whatever its HTTP status is, 22
+for an HTTP error with ``-f`` and 1 for other errors.
+
+Redirects
+=========
+
+Without ``-L``, a redirect is the response: ``curl`` shows its body and its
+status (``curl: HTTP 302``). With ``-L``, ``curl`` sends another request to the
+new location, up to 50 times.
+
+.. note::
+
+   Older versions of this command always followed the redirects. Add ``-L`` to
+   the scripts that depend on it.
+
+As in the curl of a PC:
+
+- After a 301 or 302, a ``POST`` becomes a ``GET`` without a body, and after a
+  303 every method except ``HEAD`` does. 307 and 308 send the same request
+  again. ``-X`` keeps the method in all cases.
+- A redirect can go from ``http://`` to ``https://``, with
+  ``CONFIG_SYSTEM_CURL_TLS``. The CA certificates are only read at that moment.
+
+.. warning::
+
+   Unlike the curl of a PC, this one sends the headers of ``-H`` to every server
+   of the redirects, also those like ``Authorization``. Do not use ``-L`` with
+   them, unless you trust the server.
 
 Configuration
 =============
@@ -44,12 +100,23 @@ The following additional options are available:
   client needs a comfortable stack; 8192 is a safe value.
 - ``CONFIG_SYSTEM_CURL_BUFFERSIZE`` - Transfer buffer size (default: 512).
   It must be large enough to hold the whole request/response header line.
+- ``CONFIG_SYSTEM_CURL_COMPRESSED`` - Add ``--compressed``, with zlib
+  (``CONFIG_LIB_ZLIB``). zlib takes about 7 KiB of heap, and 32 KiB more
+  (``CONFIG_LIB_ZLIB_MAX_WBITS``) for a body larger than the transfer buffer.
 - ``CONFIG_SYSTEM_CURL_TLS`` - Accept ``https://`` URLs, with mbedTLS
   (``CONFIG_CRYPTO_MBEDTLS`` with ``CONFIG_MBEDTLS_SSL_CLI_C``,
   ``CONFIG_MBEDTLS_NET_C``, ``CONFIG_MBEDTLS_FS_IO``,
   ``CONFIG_MBEDTLS_X509_CRT_PARSE_C`` and ``CONFIG_MBEDTLS_CTR_DRBG_C``).
 - ``CONFIG_SYSTEM_CURL_CAFILE`` - CA certificate file used when ``--cacert``
   is not given (default: ``/etc/ssl/certs/ca.pem``).
+
+Two options of NSH limit the command:
+
+- ``CONFIG_LINE_MAX`` - The size of the command line (default: 80, and 64 in
+  many boards). NSH cuts a longer one, and the error can be about something
+  else, such as a quote with no pair.
+- ``CONFIG_NSH_MAXARGUMENTS`` - The number of arguments (at least 11 if NSH has
+  ``ifconfig``). An option and its value are two.
 
 HTTPS
 =====
@@ -176,7 +243,7 @@ Usage
 
 .. code-block:: text
 
-   curl [options] <url> ...
+   curl [options] <url>
 
 Examples
 ========
@@ -219,6 +286,48 @@ Select a different method with ``-X``:
 
    nsh> curl -X PUT -d '{"x":1}' http://httpbin.org/put
    curl: HTTP 200
+
+Upload a file with ``PUT``. The name of the file completes the URL, so this
+request is ``PUT /dir/hello.txt``:
+
+.. code-block:: text
+
+   nsh> curl -T /data/hello.txt http://192.168.15.13:18901/dir/
+   ok
+   curl: HTTP 200
+
+Get only the headers, and see a redirect without and with ``-L``:
+
+.. code-block:: text
+
+   nsh> curl -I http://192.168.15.13:18901/fim
+   HTTP/1.0 200 OK
+   Server: T
+   Date: Mon, 28 Dec 2026 22:54:51 GMT
+   Content-Length: 3
+
+   curl: HTTP 200
+   nsh> curl http://192.168.15.13:18901/r302
+   moved
+   curl: HTTP 302
+   nsh> curl -L http://192.168.15.13:18901/r302
+   ok
+   curl: HTTP 200
+
+Send a form with encoded data (the body is ``msg=a+b%26c``), and use the exit
+status of ``-f``:
+
+.. code-block:: text
+
+   nsh> curl --data-urlencode "msg=a b&c" http://192.168.15.13:18901/x
+   ok
+   curl: HTTP 200
+   nsh> curl -f http://192.168.15.13:18901/s404
+   curl: HTTP 404
+   nsh> echo $?
+   22
+
+These outputs are from a GD32VW553K-START board, with a test server on a PC.
 
 Upload a file with multipart/form-data (``-F name=@file``) and download it
 back with ``-o``:
