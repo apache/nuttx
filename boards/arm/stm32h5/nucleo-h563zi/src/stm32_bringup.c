@@ -39,7 +39,7 @@
 
 #include "board_common.h"
 
-#if defined(CONFIG_CAPTURE) && defined(CONFIG_STM32_TIMX_CAP)
+#if defined(CONFIG_CAPTURE) && defined(CONFIG_STM32_CAP)
 #  include <errno.h>
 #  include <nuttx/timers/capture.h>
 #  include "stm32_capture.h"

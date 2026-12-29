@@ -59,7 +59,7 @@
  * intended for some other purpose.
  */
 
-#if defined(CONFIG_STM32_TIMX_CAP)
+#if defined(CONFIG_STM32_CAP)
 
 /* Check if we have any advanced timers */
 

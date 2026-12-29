@@ -107,7 +107,7 @@ if(CONFIG_STM32_RTC)
   endif()
 endif()
 
-if(CONFIG_STM32_TIMX_CAP)
+if(CONFIG_STM32_CAP)
   list(APPEND SRCS stm32_capture.c)
 endif()
 
