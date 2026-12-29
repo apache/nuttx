@@ -485,7 +485,7 @@ static int ipv6_dev_forward(FAR struct net_driver_s *dev,
        * allocates them itself or the headroom is less than it needs.
        */
 
-      migrate = dev->d_iob->io_offset < NET_LL_GUARDSIZE(dev);
+      migrate = dev->d_iob->io_offset < NET_LL_GUARDSIZE(fwddev);
 #if CONFIG_IOB_EXTRA_HEADS > 0
       migrate = migrate || fwddev->d_alloc != NULL;
 #endif
