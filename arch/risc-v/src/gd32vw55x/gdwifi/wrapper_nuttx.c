@@ -333,6 +333,8 @@ static int task_trampoline(int argc, char *argv[])
 
 /* Timer plumbing: wdog handler (ISR) -> LP work -> user callback */
 
+static void timer_wdog_handler(wdparm_t arg);
+
 static void timer_worker(void *arg)
 {
   struct nx_timer_s *t = arg;
@@ -344,8 +346,8 @@ static void timer_worker(void *arg)
 
   if (t->periodic)
     {
-      wd_start(&t->wdog, MSEC2TICK(t->delay_ms),
-               (wdentry_t)(uintptr_t)0, 0); /* patched below */
+      wd_start(&t->wdog, MSEC2TICK(t->delay_ms), timer_wdog_handler,
+               (wdparm_t)(uintptr_t)t);
     }
 
   t->func(t, t->arg);
