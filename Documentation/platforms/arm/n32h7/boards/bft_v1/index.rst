@@ -24,7 +24,9 @@ The current NuttX BSP supports the following features:
 - I2C1 and I2C2, SPI1 to SPI3, ADC1 and ADC3
 - USBHS device: CDC/ACM and a composite device
 - SDMMC (SD card in 4-bit mode)
-- The temperature sensor of the chip through ADC3, as a uORB node
+- Sensors through the uORB sensor nodes: SC7U22 and QMI8658B IMUs on SPI,
+  SPA06-003 barometer and QMC6309 magnetometer on I2C, the temperature
+  sensor of the chip through ADC3
 - MS85010 RTC on I2C1, driven by the PCF8563 driver
 - CORDIC hardware accelerator, FLASH (MTD driver), UID
 - The partition of the program memory in the internal flash as a
@@ -74,14 +76,14 @@ PC12  SDMMC1   Clock of the SD card
 PD2   SDMMC1   Command of the SD card
 PC13  SDIO_NCD Card detect of the SD card
 PA5   SPI1     QMI8658B: clock, MISO on PB4, MOSI on PB5, chip select
-               on PA4
+               on PA4, data ready on PC5
 PB13  SPI2     SC7U22: clock, MISO on PC2, MOSI on PC3, chip select
-               on PB12
+               on PB12, data ready on PE4
 PD7   SPI3     Transmit only, through a level shifter: MOSI on PD6,
                chip select on PD4
 PB6   I2C1     RTC MS85010: SCL, SDA on PB7
-PB10  I2C2     SPA06-003 barometer and QMC6309 magnetometer: SCL, SDA on
-               PB11
+PB10  I2C2     SPA06-003 barometer (SDO/INT on PE2) and QMC6309
+               magnetometer: SCL, SDA on PB11
 PC0   ADC_V    Channel 10 of ADC1 and ADC3, supply voltage
 PC1   ADC_A    Channel 11 of ADC1 and ADC3, current
 ===== ======== ============================================================
@@ -144,11 +146,11 @@ nsh
 ---
 
 This configuration provides the NuttShell (NSH) over the USART1 console at
-921600 baud.  It enables every driver of the board: the I2C, SPI and ADC
-drivers as ``/dev/i2c0`` onwards, ``/dev/spi0`` onwards and ``/dev/adc0``
-onwards, the temperature of the chip as a uORB node, the PWM, oneshot,
-timer and capture drivers, the SD card and the USB device.  A selection of
-example applications is included, among them ``coremark`` (about 2300
+921600 baud.  It enables every driver of the board: the sensors as uORB
+nodes, the I2C, SPI and ADC drivers as ``/dev/i2c0`` onwards, ``/dev/spi0``
+onwards and ``/dev/adc0`` onwards, the PWM, oneshot, timer and capture
+drivers, the SD card and the USB device.  A selection of example
+applications is included, among them ``coremark`` (about 2300
 iterations per second on the board with GCC 15.3) and ``usbserial``.
 
 .. code:: console

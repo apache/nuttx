@@ -66,6 +66,10 @@ ifeq ($(CONFIG_N32H7_SDMMC),y)
 CSRCS += n32_sdmmc.c
 endif
 
+ifneq ($(CONFIG_SENSORS_QMI8658B)$(CONFIG_SENSORS_SC7U22)$(CONFIG_SENSORS_SPA06)$(CONFIG_SENSORS_QMC6309),)
+CSRCS += n32_sensors.c
+endif
+
 ifeq ($(CONFIG_N32H7_SPI),y)
 CSRCS += n32_spi.c
 endif
