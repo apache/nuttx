@@ -1026,6 +1026,13 @@ struct fat_dirinfo_s
 
   bool     fd_root;
 
+#if defined(CONFIG_FS_FATTIME) && !defined(CONFIG_FS_FAT_READONLY)
+  /* Location of the parent directory's short entry, if it has one. */
+
+  off_t    fd_parentsector;
+  uint16_t fd_parentoffset;
+#endif
+
   /* The following provides the sequence of directory entries used by the
    * file or directory.
    */
