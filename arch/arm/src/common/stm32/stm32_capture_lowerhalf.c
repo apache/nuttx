@@ -406,8 +406,11 @@ static int stm32_start(struct cap_lowerhalf_s *lower)
       return -EBUSY;
     }
 
-  priv->edges = 0;
-  priv->valid = false;
+  priv->duty    = 0;
+  priv->freq    = 0;
+  priv->capture = 0;
+  priv->edges   = 0;
+  priv->valid   = false;
 
   switch (priv->channel)
     {
