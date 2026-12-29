@@ -46,17 +46,17 @@
  ****************************************************************************/
 
 #define STM32_TIM1_RES   16
-#if defined(CONFIG_STM32_STM32L15XX) || defined(CONFIG_STM32_STM32F10XX)
-#  define STM32_TIM2_RES 16
-#else
+#ifdef CONFIG_STM32_HAVE_TIM2_32BITS
 #  define STM32_TIM2_RES 32
+#else
+#  define STM32_TIM2_RES 16
 #endif
 #define STM32_TIM3_RES   16
 #define STM32_TIM4_RES   16
-#if defined(CONFIG_STM32_STM32F10XX) || defined(CONFIG_STM32_STM32F30XX)
-#  define STM32_TIM5_RES 16
-#else
+#ifdef CONFIG_STM32_HAVE_TIM5_32BITS
 #  define STM32_TIM5_RES 32
+#else
+#  define STM32_TIM5_RES 16
 #endif
 #define STM32_TIM8_RES   16
 #define STM32_TIM9_RES   16
