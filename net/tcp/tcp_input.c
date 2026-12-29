@@ -72,6 +72,49 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: tcp_is_nonunicast
+ *
+ * Description:
+ *   Check if the destination address is a broadcast or multicast address.
+ *
+ * Input Parameters:
+ *   dev - The device driver structure containing the received TCP packet
+ *
+ * Returned Value:
+ *   True if the destination address is a broadcast or multicast address
+ *
+ ****************************************************************************/
+
+static bool tcp_is_nonunicast(FAR struct net_driver_s *dev)
+{
+#ifdef CONFIG_NET_IPv4
+#  ifdef CONFIG_NET_IPv6
+  if (IFF_IS_IPv4(dev->d_flags))
+#  endif
+    {
+      FAR struct ipv4_hdr_s *ipv4 = IPv4BUF;
+      in_addr_t destipaddr = net_ip4addr_conv32(ipv4->destipaddr);
+
+      return net_ipv4addr_cmp(destipaddr, INADDR_BROADCAST) ||
+             IN_MULTICAST(NTOHL(destipaddr));
+    }
+#endif
+
+#ifdef CONFIG_NET_IPv6
+#  ifdef CONFIG_NET_IPv4
+  else
+#  endif
+    {
+      FAR struct ipv6_hdr_s *ipv6 = IPv6BUF;
+
+      return net_is_addr_mcast(ipv6->destipaddr);
+    }
+#endif
+
+  return false;
+}
+
+/****************************************************************************
  * Name: tcp_trim_head
  *
  * Description:
@@ -979,6 +1022,18 @@ static void tcp_input(FAR struct net_driver_s *dev, uint8_t domain,
       g_netstats.tcp.headerr++;
 #endif
       nwarn("WARNING: TCP offset info error\n");
+      goto drop;
+    }
+
+  /* RFC 9293, Section 3.9.2.3 requires TCP to silently discard an
+   * incoming SYN addressed to a broadcast or multicast destination.
+   */
+
+  if ((tcp->flags & TCP_SYN) != 0 && tcp_is_nonunicast(dev))
+    {
+#ifdef CONFIG_NET_STATISTICS
+      g_netstats.tcp.drop++;
+#endif
       goto drop;
     }
 
