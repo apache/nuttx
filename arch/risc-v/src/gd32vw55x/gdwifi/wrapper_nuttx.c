@@ -1124,15 +1124,16 @@ int32_t sys_random_bytes_get(void *dst, uint32_t size)
   return random_get(dst, size);
 }
 
-/* The Wi-Fi/BLE firmware polls MAC status inside sys_enter_critical()
- * sections while its own interrupts (programmed at a higher ECLIC level
- * by the SDK) must keep running - the FreeRTOS port implements this with
- * configMAX_SYSCALL_INTERRUPT_PRIORITY.  Model it with the ECLIC MTH
- * threshold: kernel-level sources (level 1) are masked, the radio
- * sources (level 8) still fire.  mstatus.MIE is left alone, so NuttX's
- * own enter_critical_section() remains the stronger global gate.
+/* The Wi-Fi firmware shares its transmit queues between tasks and the MAC
+ * interrupts and relies on sys_enter_critical() to keep these interrupts
+ * out.  The SDK does it with configMAX_SYSCALL_INTERRUPT_PRIORITY = 10: the
+ * ECLIC MTH threshold masks the kernel sources (level 1) and the radio
+ * sources (level 8), and only the wake-up sources (levels 11 and 12) still
+ * fire.  mstatus.MIE is left alone, so NuttX's own enter_critical_section()
+ * remains the stronger global gate.
  */
 
+#define GDWIFI_CRIT_LEVEL 10
 #define GDWIFI_ECLIC_MTH  (GD32VW55X_ECLIC_BASE + 0x000b)
 
 uint32_t sys_in_critical(void)
@@ -1146,7 +1147,8 @@ void sys_enter_critical(void)
 
   if (g_crit_nest == 0)
     {
-      *(volatile uint8_t *)GDWIFI_ECLIC_MTH = ECLIC_INTCTL_LEVEL(1);
+      *(volatile uint8_t *)GDWIFI_ECLIC_MTH =
+        ECLIC_INTCTL_LEVEL(GDWIFI_CRIT_LEVEL);
     }
 
   g_crit_nest++;
