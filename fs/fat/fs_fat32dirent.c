@@ -364,7 +364,7 @@ static inline int fat_parsesfname(FAR const char **path,
 #endif
           /* Ignore sequences of //... in the filename */
 
-          while (node && *node == '/')
+          while (ch == '/' && *node == '/')
             {
               node++;
             }
@@ -620,7 +620,7 @@ static inline int fat_parselfname(FAR const char **path,
 
           /* Ignore sequences of //... in the filename */
 
-          while (node && *node == '/')
+          while (ch == '/' && *node == '/')
             {
               node++;
             }
@@ -1162,11 +1162,8 @@ static int fat_path2dirname(FAR const char **path,
         {
           /* Get short file name for given path */
 
-          char name[DIR_MAXFNAME];
-          FAR const char *tmp;
+          FAR const char *tmp = (FAR const char *)dirinfo->fd_lfname;
 
-          memcpy(name, dirinfo->fd_lfname, DIR_MAXFNAME);
-          tmp = (FAR const char *)name;
           if (fat_parsesfname(&tmp, dirinfo, NULL) != OK)
             {
               /* The name fits the short form's length but cannot be
