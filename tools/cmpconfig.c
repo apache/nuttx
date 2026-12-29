@@ -117,6 +117,7 @@ static int compare_variables(struct variable_s *list1,
                 {
                   printf("file1: %s=%s\n", list1->var, varval1);
                   printf("file2: %s=%s\n\n", list2->var, varval2);
+                  ret = EXIT_FAILURE;
                 }
 
               list1 = list1->flink;
