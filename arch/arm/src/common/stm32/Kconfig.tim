@@ -3766,125 +3766,45 @@ config STM32_TIM17_CLOCK
 	---help---
 		This clock frequency determines the timer's counting rate.
 
-config STM32_LPTIM1_CAP
-	bool "LPTIM1 Capture"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM1
-	default n
-	select STM32_CAP
-	---help---
-		Reserve low-power timer 1 for use by the capture driver.
-
-config STM32_LPTIM1_CLOCK
-	int "LPTIM1 capture frequency (Hz)"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP
-	default 100000
-	---help---
-		This clock frequency determines the timer's counting rate.
-
-config STM32_LPTIM2_CAP
-	bool "LPTIM2 Capture"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM2
-	default n
-	select STM32_CAP
-	---help---
-		Reserve low-power timer 2 for use by the capture driver.
-
-config STM32_LPTIM2_CLOCK
-	int "LPTIM2 capture frequency (Hz)"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP
-	default 100000
-	---help---
-		This clock frequency determines the timer's counting rate.
-
 config STM32_LPTIM1_CHANNEL
-	int "LPTIM1 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP) || (STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN)
+	int "LPTIM1 PWM Output Channel"
+	depends on STM32_LPTIM1_PWM && !STM32_PWM_MULTICHAN
 	default 1
-	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM1_CAP
 	range 1 1
 	---help---
-		Specifies the timer input channel {1,2} for LPTIM1.
+		Specifies the timer output channel {1} for LPTIM1.
 
 config STM32_LPTIM2_CHANNEL
-	int "LPTIM2 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP) || (STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN)
+	int "LPTIM2 PWM Output Channel"
+	depends on STM32_LPTIM2_PWM && !STM32_PWM_MULTICHAN
 	default 1
-	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM2_CAP
 	range 1 1
 	---help---
-		Specifies the timer input channel {1,2} for LPTIM2.
-
-config STM32_LPTIM3_CAP
-	bool "LPTIM3 Capture"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM3
-	default n
-	select STM32_CAP
-	---help---
-		Reserve low-power timer 3 for use by the capture driver.
+		Specifies the timer output channel {1} for LPTIM2.
 
 config STM32_LPTIM3_CHANNEL
-	int "LPTIM3 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP) || (STM32_LPTIM3_PWM && !STM32_PWM_MULTICHAN)
+	int "LPTIM3 PWM Output Channel"
+	depends on STM32_LPTIM3_PWM && !STM32_PWM_MULTICHAN
 	default 1
-	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP
 	range 1 1
 	---help---
-		Specifies the timer input channel {1,2} for LPTIM3.
-
-config STM32_LPTIM3_CLOCK
-	int "LPTIM3 capture frequency (Hz)"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM3_CAP
-	default 100000
-	---help---
-		This clock frequency determines the timer's counting rate.
-
-config STM32_LPTIM4_CAP
-	bool "LPTIM4 Capture"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM4
-	default n
-	select STM32_CAP
-	---help---
-		Reserve low-power timer 4 for use by the capture driver.
+		Specifies the timer output channel {1} for LPTIM3.
 
 config STM32_LPTIM4_CHANNEL
-	int "LPTIM4 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP) || (STM32_LPTIM4_PWM && !STM32_PWM_MULTICHAN)
+	int "LPTIM4 PWM Output Channel"
+	depends on STM32_LPTIM4_PWM && !STM32_PWM_MULTICHAN
 	default 1
-	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP
 	range 1 1
 	---help---
-		Specifies the timer input channel {1,2} for LPTIM4.
-
-config STM32_LPTIM4_CLOCK
-	int "LPTIM4 capture frequency (Hz)"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM4_CAP
-	default 100000
-	---help---
-		This clock frequency determines the timer's counting rate.
-
-config STM32_LPTIM5_CAP
-	bool "LPTIM5 Capture"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM5
-	default n
-	select STM32_CAP
-	---help---
-		Reserve low-power timer 5 for use by the capture driver.
+		Specifies the timer output channel {1} for LPTIM4.
 
 config STM32_LPTIM5_CHANNEL
-	int "LPTIM5 Capture Input Channel"
-	depends on (ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP) || (STM32_LPTIM5_PWM && !STM32_PWM_MULTICHAN)
+	int "LPTIM5 PWM Output Channel"
+	depends on STM32_LPTIM5_PWM && !STM32_PWM_MULTICHAN
 	default 1
-	range 1 2 if ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP
 	range 1 1
 	---help---
-		Specifies the timer input channel {1,2} for LPTIM5.
-
-config STM32_LPTIM5_CLOCK
-	int "LPTIM5 capture frequency (Hz)"
-	depends on ARCH_CHIP_STM32H7 && STM32_LPTIM5_CAP
-	default 100000
-	---help---
-		This clock frequency determines the timer's counting rate.
+		Specifies the timer output channel {1} for LPTIM5.
 
 config STM32_LPTIM6_CHANNEL
 	int "LPTIM6 PWM Output Channel"

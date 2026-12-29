@@ -107,14 +107,6 @@ if(CONFIG_STM32_RTC)
   endif()
 endif()
 
-if(CONFIG_STM32_CAP)
-  list(APPEND SRCS stm32_capture.c)
-endif()
-
-if(CONFIG_CAPTURE)
-  list(APPEND SRCS stm32_capture_lowerhalf.c)
-endif()
-
 if(CONFIG_STM32_LTDC)
   list(APPEND SRCS stm32_ltdc.c)
 endif()
