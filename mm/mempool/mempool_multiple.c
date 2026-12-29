@@ -803,6 +803,7 @@ mempool_multiple_alloc_throttled(FAR struct mempool_multiple_s *mpool,
 FAR void *mempool_multiple_realloc(FAR struct mempool_multiple_s *mpool,
                                    FAR void *oldblk, size_t size)
 {
+  FAR struct mpool_dict_s *dict;
   FAR struct mempool_s *pool;
   FAR void *blk = NULL;
 
@@ -812,14 +813,52 @@ FAR void *mempool_multiple_realloc(FAR struct mempool_multiple_s *mpool,
     }
   else
     {
-      pool = mempool_multiple_get_pool(mpool, oldblk);
+      pool = mempool_multiple_get_pool_with_dict(mpool, oldblk, &dict);
       if (pool != NULL)
         {
           blk = mempool_multiple_alloc(mpool, size);
-          if (blk != NULL && oldblk != NULL)
+          if (blk != NULL)
             {
-              size = MIN(size, pool->blocksize);
-              memcpy(blk, oldblk, size);
+              FAR char *start = dict != NULL ?
+                                (FAR char *)dict->addr + mpool->minpoolsize :
+                                pool->initialbase;
+
+              /* A block returned by mempool_multiple_memalign() starts
+               * inside its pool block.  Copy only the rest of that block
+               * so the read stays inside the allocation.
+               */
+
+              if (start == NULL)
+                {
+                  start = (FAR char *)ALIGN_DOWN((uintptr_t)oldblk,
+                                                 mpool->expandsize);
+                }
+
+              if (start != NULL)
+                {
+                  size_t blocksize = MEMPOOL_REALBLOCKSIZE(pool->blocksize);
+                  size_t offset;
+
+                  offset = (size_t)((FAR char *)kasan_clear_tag(oldblk) -
+                           (FAR char *)kasan_clear_tag(start)) % blocksize;
+#ifdef CONFIG_MM_RECORD
+                  if (offset >= MEMPOOL_RECORD_SIZE)
+                    {
+                      offset -= MEMPOOL_RECORD_SIZE;
+                    }
+                  else
+                    {
+                      offset = pool->blocksize;
+                    }
+#endif
+
+                  if (offset < pool->blocksize)
+                    {
+                      size = MIN(size, pool->blocksize - offset);
+                      memcpy(blk, oldblk, size);
+                    }
+                }
+
               mempool_multiple_free(mpool, oldblk);
             }
         }
