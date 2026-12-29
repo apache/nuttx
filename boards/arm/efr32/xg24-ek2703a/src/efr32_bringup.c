@@ -39,6 +39,10 @@
 #  include <nuttx/input/buttons.h>
 #endif
 
+#ifdef CONFIG_EFR32_EMU_TEMP
+#  include "efr32_emu_temp.h"
+#endif
+
 #ifdef CONFIG_EFR32_TIMER0_PWM
 #  include <nuttx/timers/pwm.h>
 #  include "efr32_pwm.h"
@@ -154,6 +158,16 @@ int efr32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_EFR32_EMU_TEMP
+  /* Register the die temperature sensor as /dev/uorb/sensor_temp0 */
+
+  ret = efr32_emu_temp_register(0);
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: efr32_emu_temp_register() failed: %d\n", ret);
     }
 #endif
 
