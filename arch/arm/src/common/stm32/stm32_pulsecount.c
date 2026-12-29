@@ -41,6 +41,7 @@
 #include "stm32_pulsecount.h"
 #include "stm32.h"
 #include "stm32_tim.h"
+#include "stm32_tim_clk.h"
 
 /* Generalized pulse count support for all STM32 families */
 
@@ -55,21 +56,6 @@
 #define TIMTYPE_ADVANCED  5
 #define TIMTYPE_TIM1      TIMTYPE_ADVANCED
 #define TIMTYPE_TIM8      TIMTYPE_ADVANCED
-
-/* Advanced timer clock source, RCC EN offset, enable bit,
- * RCC RST offset, reset bit to use
- */
-
-#define TIMCLK_TIM1      STM32_TIM1_CLKIN
-#define TIMRCCEN_TIM1    STM32_RCC_APB2ENR
-#define TIMEN_TIM1       RCC_APB2ENR_TIM1EN
-#define TIMRCCRST_TIM1   STM32_RCC_APB2RSTR
-#define TIMRST_TIM1      RCC_APB2RSTR_TIM1RST
-#define TIMCLK_TIM8      STM32_TIM8_CLKIN
-#define TIMRCCEN_TIM8    STM32_RCC_APB2ENR
-#define TIMEN_TIM8       RCC_APB2ENR_TIM8EN
-#define TIMRCCRST_TIM8   STM32_RCC_APB2RSTR
-#define TIMRST_TIM8      RCC_APB2RSTR_TIM8RST
 
 /* Default GPIO pins state */
 
@@ -270,7 +256,7 @@ static struct stm32_tim_s g_pulsecount1dev =
   .t_dts       = CONFIG_STM32_TIM1_PULSECOUNT_TDTS,
   .irq         = STM32_IRQ_TIM1UP,
   .base        = STM32_TIM1_BASE,
-  .pclk        = TIMCLK_TIM1,
+  .pclk        = STM32_TIM1_CLKIN,
 };
 
 #endif /* CONFIG_STM32_TIM1_PULSECOUNT */
@@ -336,7 +322,7 @@ static struct stm32_tim_s g_pulsecount8dev =
   .t_dts       = CONFIG_STM32_TIM8_PULSECOUNT_TDTS,
   .irq         = STM32_IRQ_TIM8UP,
   .base        = STM32_TIM8_BASE,
-  .pclk        = TIMCLK_TIM8,
+  .pclk        = STM32_TIM8_CLKIN,
 };
 
 #endif /* CONFIG_STM32_TIM8_PULSECOUNT */
@@ -1506,8 +1492,8 @@ static int pulsecount_set_apb_clock(struct stm32_tim_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM1_PULSECOUNT
       case 1:
         {
-          regaddr = TIMRCCEN_TIM1;
-          en_bit  = TIMEN_TIM1;
+          regaddr = STM32_RCC_TIM1_EN_REG;
+          en_bit  = STM32_RCC_TIM1_EN;
           break;
         }
 #endif
@@ -1515,8 +1501,8 @@ static int pulsecount_set_apb_clock(struct stm32_tim_s *priv, bool on)
 #ifdef CONFIG_STM32_TIM8_PULSECOUNT
       case 8:
         {
-          regaddr = TIMRCCEN_TIM8;
-          en_bit  = TIMEN_TIM8;
+          regaddr = STM32_RCC_TIM8_EN_REG;
+          en_bit  = STM32_RCC_TIM8_EN;
           break;
         }
 #endif
