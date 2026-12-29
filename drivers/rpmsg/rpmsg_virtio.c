@@ -36,6 +36,7 @@
 #include <nuttx/rpmsg/rpmsg_virtio.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/spinlock.h>
+#include <nuttx/trace.h>
 #include <nuttx/virtio/virtio.h>
 #include <nuttx/virtio/virtio-config.h>
 #include <nuttx/wdog.h>
@@ -914,7 +915,9 @@ static int rpmsg_virtio_start(FAR struct rpmsg_s *rpmsg)
     }
   else
     {
-      rpmsgerr("rpmsg_init_vdev failed, ret=%d\n", ret);
+      rpmsg_diag(DIAG_RPMSG_VIRTIO_INIT_FAIL,
+                 "Stage:InitVdev,CpuName:%s,ErrorCode:%d",
+                 priv->rpmsg.cpuname, -ret);
       snprintf(name, sizeof(name), "/dev/rpmsg/%s", priv->rpmsg.cpuname);
       rpmsg_unregister(name, &priv->rpmsg);
       priv->registered = false;
@@ -1048,7 +1051,9 @@ int rpmsg_virtio_probe_cpuname(FAR struct virtio_device *vdev,
         }
       else
         {
-          rpmsgerr("rpmsg_init_wqueues failed, ret=%d\n", ret);
+          rpmsg_diag(DIAG_RPMSG_VIRTIO_INIT_FAIL,
+                     "Stage:InitWqueues,CpuName:%s,ErrorCode:%d",
+                     priv->rpmsg.cpuname, -ret);
         }
 
       if (ret >= 0)
