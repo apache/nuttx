@@ -45,7 +45,8 @@
  *
  * Returned Value:
  *   Zero on success.  -EINVAL if path or fullpath is NULL.  -ENOENT if
- *   path is an empty string.
+ *   path is an empty string.  -ENAMETOOLONG if the full path does not
+ *   fit in fulllen bytes.  -ENOTDIR if dirfd is not a directory.
  *
  ****************************************************************************/
 
@@ -66,7 +67,11 @@ int lib_getfullpath(int dirfd, FAR const char *path,
     {
       /* The path is absolute, then dirfd is ignored. */
 
-      strlcpy(fullpath, path, fulllen);
+      if (strlcpy(fullpath, path, fulllen) >= fulllen)
+        {
+          return -ENAMETOOLONG;
+        }
+
       return 0;
     }
 
@@ -103,7 +108,11 @@ int lib_getfullpath(int dirfd, FAR const char *path,
           return -ENOTDIR;
         }
 
-      strlcat(fullpath, path, fulllen);
+      if (strlcat(fullpath, path, fulllen) >= fulllen)
+        {
+          return -ENAMETOOLONG;
+        }
+
       return 0;
     }
 }
