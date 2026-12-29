@@ -787,9 +787,9 @@ struct cap_lowerhalf_s *stm32_cap_initialize(int timer)
         lower = &g_cap5_lowerhalf;
         break;
 #endif
-#ifdef CONFIG_STM32_TIM6_CAP
-      case 6:
-        lower = &g_cap6_lowerhalf;
+#ifdef CONFIG_STM32_TIM8_CAP
+      case 8:
+        lower = &g_cap8_lowerhalf;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM9_CAP
