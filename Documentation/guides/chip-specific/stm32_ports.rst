@@ -616,7 +616,7 @@ USART/LPUART  v3            arch/arm/src/stm32f7/stm32_serial.c
 USB           OTG FS/HS     arch/arm/src/stm32f7/stm32_otgdev.c    
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 BBSRAM        n/a           arch/arm/src/stm32f7/stm32_bbsram.c    
-CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture_m3m4_v1.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 FOC           n/a           arch/arm/src/stm32f7/stm32_foc.c       
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v2            arch/arm/src/common/stm32/stm32_pwm.c
@@ -684,7 +684,7 @@ TIM           v3            arch/arm/src/common/stm32/stm32_tim.c
 USART/LPUART  M33M55 v3     arch/arm/src/common/stm32/stm32_serial_m33m55_v3.c
 USB           FS            arch/arm/src/stm32h5/stm32_usbfs.c     
 WWDG          v3            arch/arm/src/common/stm32/stm32_wwdg.c
-CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture_m3m4_v1.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 LPTIM         v2            arch/arm/src/common/stm32/stm32_lptim.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v3            arch/arm/src/common/stm32/stm32_pwm.c
@@ -728,7 +728,7 @@ WWDG          v2, H7RS v3   arch/arm/src/common/stm32/stm32_wwdg.c
 XSPI          H7RS v1       arch/arm/src/common/stm32/stm32_xspi_v1.c
 AES/CRYP      n/a           arch/arm/src/stm32h7/stm32_aes.c       
 BBSRAM        n/a           arch/arm/src/stm32h7/stm32_bbsram.c    
-CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture_m3m4_v1.c
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture.c
 LPTIM         v1, H7RS v2   arch/arm/src/common/stm32/stm32_lptim.c
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v2, H7RS v3   arch/arm/src/common/stm32/stm32_pwm.c

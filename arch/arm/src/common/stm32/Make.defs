@@ -129,7 +129,7 @@ endif
 ifeq ($(CONFIG_STM32_CAP),y)
 ifneq ($(filter y,$(CONFIG_STM32_COMMON_LEGACY) $(CONFIG_ARCH_CHIP_STM32F7) \
                  $(CONFIG_ARCH_CHIP_STM32H7) $(CONFIG_ARCH_CHIP_STM32H5)),)
-CHIP_CSRCS += stm32_capture_m3m4_v1.c stm32_capture_m3m4_v1_lowerhalf.c
+CHIP_CSRCS += stm32_capture.c stm32_capture_lowerhalf.c
 endif
 endif
 

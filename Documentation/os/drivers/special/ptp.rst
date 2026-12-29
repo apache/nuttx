@@ -526,7 +526,7 @@ The board registers the clock on a capture lower half:
 Existing lower halves:
 
 - The STM32 timer capture (``CONFIG_STM32_TIMx_CAP``,
-  ``arch/arm/src/common/stm32/stm32_capture_m3m4_v1_lowerhalf.c``) with a
+  ``arch/arm/src/common/stm32/stm32_capture_lowerhalf.c``) with a
   32-bit timer, TIM2 or TIM5, at the full timer clock
   (``CONFIG_STM32_TIMx_CLOCK``). See ``stm32f4discovery:gnsspps``.
 - The fake capture driver (``CONFIG_FAKE_CAPTURE``,
