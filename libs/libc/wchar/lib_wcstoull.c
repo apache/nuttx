@@ -32,8 +32,13 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <nuttx/config.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
 #include <wchar.h>
+#include <wctype.h>
 
 /****************************************************************************
  * Public Functions
@@ -44,13 +49,67 @@
  *
  * Description:
  *   The wcstoull() function is the wide-character equivalent of the
- *   strtoull() function. It converts a wchar string to unsigned long long
- *   value.
+ *   strtoull() function.  It converts the initial part of the wide string
+ *   in nptr to an unsigned long long value according to the given base,
+ *   which must be between 2 and 36 inclusive, or be the special value 0.
+ *
+ * Returned Value:
+ *   - The converted value, if the base and number are valid
+ *   - 0 if an error occurs, and set errno to:
+ *     * EINVAL if base < 2 or base > 36
+ *   - ULLONG_MAX if an overflow occurs, and set errno to:
+ *     * ERANGE if the number cannot be represented using unsigned long long
  *
  ****************************************************************************/
 
-unsigned long long int wcstoull(FAR const wchar_t *nptr,
-                                FAR wchar_t **endptr, int base)
+unsigned long long wcstoull(FAR const wchar_t *nptr,
+                            FAR wchar_t **endptr, int base)
 {
-  return strtoull((FAR const char *)nptr, (FAR char **)endptr, base);
+#if ULLONG_MAX < UINTMAX_MAX
+  uintmax_t value;
+  uintmax_t magnitude;
+  int saved_errno;
+
+  if (nptr == NULL)
+    {
+      if (endptr)
+        {
+          *endptr = NULL;
+        }
+
+      return 0;
+    }
+
+  saved_errno = get_errno();
+  set_errno(0);
+  value = wcstoumax(nptr, endptr, base);
+  if (get_errno() == ERANGE)
+    {
+      return ULLONG_MAX;
+    }
+  else if (get_errno() != 0)
+    {
+      return 0;
+    }
+
+  set_errno(saved_errno);
+
+  /* A leading '-' negates the value, so check the magnitude for overflow */
+
+  while (iswspace(*nptr))
+    {
+      nptr++;
+    }
+
+  magnitude = (*nptr == L'-') ? -value : value;
+  if (magnitude > ULLONG_MAX)
+    {
+      set_errno(ERANGE);
+      return ULLONG_MAX;
+    }
+
+  return (unsigned long long)value;
+#else
+  return wcstoumax(nptr, endptr, base);
+#endif
 }
