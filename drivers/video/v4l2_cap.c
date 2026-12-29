@@ -3030,6 +3030,11 @@ static int capture_try_fmt(FAR struct file *filep,
       return -EINVAL;
     }
 
+  if (fmt->fmt.pix.pixelformat == V4L2_PIX_FMT_MJPEG)
+    {
+      fmt->fmt.pix.pixelformat = V4L2_PIX_FMT_JPEG;
+    }
+
   ASSERT(cmng->imgsensor && cmng->imgdata);
 
   type_inf = get_capture_type_inf(cmng, fmt->type);
