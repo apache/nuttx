@@ -289,7 +289,7 @@
 
 /* Command:      SNIOC_SET_INTERVAL
  * Description:  Set interval between samples
- * Argument:     This is the interval pointer, in microseconds
+ * Argument:     uint32_t interval, in microseconds
  */
 
 #define SNIOC_SET_INTERVAL         _SNIOC(0x0081)

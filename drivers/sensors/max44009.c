@@ -573,13 +573,13 @@ fail:
 }
 
 static int max44009_selftest(FAR struct max44009_dev_s *priv,
-                             FAR struct max44009_data_s * data)
+                             uint8_t test_value)
 {
   int ret;
   uint8_t reg_addr = MAX44009_THRESH_TIMER;
   uint8_t value = 0;
 
-  ret = max44009_set_threshold_timer(priv, data->test_value);
+  ret = max44009_set_threshold_timer(priv, test_value);
   if (ret < 0)
     {
       max44009_dbg("Cannot write test-value\n");
@@ -593,7 +593,7 @@ static int max44009_selftest(FAR struct max44009_dev_s *priv,
       goto fail;
     }
 
-  if (value != data->test_value)
+  if (value != test_value)
     {
       max44009_dbg("Test failed\n");
       ret = -EIO;
@@ -747,7 +747,7 @@ static int max44009_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         break;
 
       case SNIOC_START_SELFTEST:
-        ret = max44009_selftest(priv, (FAR struct max44009_data_s *)arg);
+        ret = max44009_selftest(priv, (uint8_t)arg);
         break;
 
       default:

@@ -773,42 +773,42 @@ static int hdc1008_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
   switch (cmd)
     {
-      case SNIOC_RESET:
+      case SNIOC_HDC1008_RESET:
         {
           ret = hdc1008_reset(priv);
           hdc1008_dbg("reset ret: %d\n", ret);
           break;
         }
 
-      case SNIOC_SET_OPERATIONAL_MODE:
+      case SNIOC_HDC1008_SET_OPERATIONAL_MODE:
         {
           ret = hdc1008_set_operational_mode(priv, (uint8_t)arg);
           hdc1008_dbg("opmode ret: %d\n", ret);
           break;
         }
 
-      case SNIOC_SET_RESOLUTION_T:
+      case SNIOC_HDC1008_SET_RESOLUTION_T:
         {
           ret = hdc1008_set_temperature_resolution(priv, (uint8_t)arg);
           hdc1008_dbg("tres ret: %d\n", ret);
           break;
         }
 
-      case SNIOC_SET_RESOLUTION_RH:
+      case SNIOC_HDC1008_SET_RESOLUTION_RH:
         {
           ret = hdc1008_set_humidity_resolution(priv, (uint8_t)arg);
           hdc1008_dbg("hres ret: %d\n", ret);
           break;
         }
 
-      case SNIOC_SET_HEATER_MODE:
+      case SNIOC_HDC1008_SET_HEATER_MODE:
         {
           ret = hdc1008_set_heater_mode(priv, (uint8_t)arg);
           hdc1008_dbg("heater ret: %d\n", ret);
           break;
         }
 
-      case SNIOC_GET_CONFIGURATION:
+      case SNIOC_HDC1008_GET_CONFIGURATION:
         {
           uint16_t reg;
 
@@ -822,7 +822,7 @@ static int hdc1008_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           break;
         }
 
-      case SNIOC_MEASURE:
+      case SNIOC_HDC1008_MEASURE:
         {
           struct hdc1008_conv_data_s data;
 
