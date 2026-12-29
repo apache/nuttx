@@ -494,8 +494,7 @@ int IRAM_ATTR esp_spiram_init_cache(void)
 #endif
 
   g_allocable_vaddr_start = g_mapped_vaddr_start + ext_bss_size;
-  g_allocable_vaddr_end = g_mapped_vaddr_start + g_mapped_size -
-                          ext_bss_size;
+  g_allocable_vaddr_end = g_mapped_vaddr_start + g_mapped_size;
 
   return ret;
 }
