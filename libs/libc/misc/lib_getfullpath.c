@@ -45,7 +45,8 @@
  *
  * Returned Value:
  *   Zero on success.  -EINVAL if path or fullpath is NULL.  -ENOENT if
- *   path is an empty string.
+ *   path is an empty string.  -ENAMETOOLONG if the full path does not fit in
+ *   fulllen bytes.
  *
  ****************************************************************************/
 
@@ -62,19 +63,12 @@ int lib_getfullpath(int dirfd, FAR const char *path,
 
       return -ENOENT;
     }
-  else if (path[0] == '/')
+  else if (path[0] == '/' || dirfd == AT_FDCWD)
     {
-      /* The path is absolute, then dirfd is ignored. */
-
-      strlcpy(fullpath, path, fulllen);
-      return 0;
-    }
-
-  if (dirfd == AT_FDCWD)
-    {
-      /* The dirfd is the special value AT_FDCWD, then pathname is
-       * interpreted relative to the current working directory of the
-       * calling process: the kernel does it with the relative path.
+      /* If the path is absolute, then dirfd is ignored.  If dirfd is the
+       * special value AT_FDCWD, then the path is interpreted relative to
+       * the current working directory of the calling process: the kernel
+       * does it with the relative path.
        */
 
       if (strlcpy(fullpath, path, fulllen) >= fulllen)
@@ -103,7 +97,13 @@ int lib_getfullpath(int dirfd, FAR const char *path,
           return -ENOTDIR;
         }
 
-      strlcat(fullpath, path, fulllen);
+      /* A path that is cut off can be the path of another file */
+
+      if (strlcat(fullpath, path, fulllen) >= fulllen)
+        {
+          return -ENAMETOOLONG;
+        }
+
       return 0;
     }
 }
