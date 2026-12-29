@@ -21,7 +21,7 @@
 #
 ############################################################################
 
-"""Check that POSIX sim:nsh restores its terminal on SIGTERM."""
+"""Check that POSIX sim:nsh restores its host console on exit."""
 
 import os
 import pty
@@ -47,18 +47,26 @@ def check_sigterm(binary):
         ) as sim:
             try:
                 deadline = time.monotonic() + 5
-                while termios.tcgetattr(slave)[3] & termios.ICANON:
+                while os.get_blocking(slave) or (
+                    termios.tcgetattr(slave)[3] & termios.ICANON
+                ):
                     if sim.poll() is not None:
                         raise RuntimeError(f"simulator exited early ({sim.returncode})")
                     if time.monotonic() >= deadline:
-                        raise RuntimeError("simulator did not enter raw mode")
+                        raise RuntimeError(
+                            "simulator did not enter nonblocking raw mode"
+                        )
                     time.sleep(0.02)
 
                 sim.terminate()
                 status = sim.wait(timeout=5)
                 restored = termios.tcgetattr(slave) == original
-                print(f"exit={status}, terminal settings restored={restored}")
-                return status == -signal.SIGTERM and restored
+                blocking = os.get_blocking(slave)
+                print(
+                    f"exit={status}, terminal settings restored={restored}, "
+                    f"blocking={blocking}"
+                )
+                return status == -signal.SIGTERM and restored and blocking
             finally:
                 if sim.poll() is None:
                     sim.kill()
@@ -69,7 +77,30 @@ def check_sigterm(binary):
         os.close(master)
 
 
+def check_redirected(binary, stdin_blocking, stdout_blocking):
+    """Keep the same pipe ends as the simulator to check their flags."""
+    stdin, writer = os.pipe()
+    reader, stdout = os.pipe()
+    try:
+        os.set_blocking(stdin, stdin_blocking)
+        os.set_blocking(stdout, stdout_blocking)
+        os.write(writer, b"quit\n")
+        sim = subprocess.run([str(binary)], stdin=stdin, stdout=stdout, timeout=5)
+        modes = os.get_blocking(stdin), os.get_blocking(stdout)
+        print(f"exit={sim.returncode}, stdin/stdout blocking={modes}")
+        return sim.returncode == 0 and modes == (stdin_blocking, stdout_blocking)
+    finally:
+        for fd in (stdin, writer, reader, stdout):
+            os.close(fd)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("usage: python3 tools/test_sim_terminal.py ./nuttx")
-    sys.exit(0 if check_sigterm(Path(sys.argv[1]).resolve()) else 1)
+    binary = Path(sys.argv[1]).resolve()
+    results = [
+        check_sigterm(binary),
+        check_redirected(binary, True, False),
+        check_redirected(binary, False, True),
+    ]
+    sys.exit(0 if all(results) else 1)

@@ -193,6 +193,10 @@ void host_reset(int status)
   host_uninterruptible(__gcov_dump);
 #endif
 
+  /* Restore the console here because exec skips atexit handlers. */
+
+  host_uart_restore();
+
   /* Get and restart with the absolute path of the executable file */
 
 #ifdef CONFIG_HOST_LINUX
