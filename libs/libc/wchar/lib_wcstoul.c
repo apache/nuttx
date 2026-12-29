@@ -32,7 +32,12 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <nuttx/config.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdint.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -43,13 +48,29 @@
  * Name: wcstoul
  *
  * Description:
- *   The wcstol() function is the wide-character equivalent of the strtol()
- *   function. It converts a wchar string to long value.
+ *   The wcstoul() function is the wide-character equivalent of the
+ *   strtoul() function. It converts a wchar string to unsigned long value.
  *
  ****************************************************************************/
 
 unsigned long int wcstoul(FAR const wchar_t *nptr,
                           FAR wchar_t **endptr, int base)
 {
-  return strtoul((const char *)nptr, (char **)endptr, base);
+#if ULONG_MAX < UINTMAX_MAX
+  intmax_t val = wcstoimax(nptr, endptr, base);
+
+  /* intmax_t holds the whole range, also of a negated value: "-1" is
+   * ULONG_MAX, as in strtoul().
+   */
+
+  if (val > (intmax_t)ULONG_MAX || val < -(intmax_t)ULONG_MAX)
+    {
+      set_errno(ERANGE);
+      return ULONG_MAX;
+    }
+
+  return (unsigned long int)val;
+#else
+  return wcstoumax(nptr, endptr, base);
+#endif
 }
