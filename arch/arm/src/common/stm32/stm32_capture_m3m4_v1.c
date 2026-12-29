@@ -54,6 +54,13 @@
 #define USE_ADVENCED_TIM 1
 #endif
 
+/* General timers have CCxNP bits on every family except F1 */
+
+#if !defined(HAVE_GTIM_CCXNP) && defined(GTIM_CCER_CC1NP) && \
+    !defined(CONFIG_STM32_STM32F10XX)
+#  define HAVE_GTIM_CCXNP 1
+#endif
+
 #if defined(GPIO_TIM1_EXT_CLK_IN) || defined(GPIO_TIM2_EXT_CLK_IN) || \
     defined(GPIO_TIM3_EXT_CLK_IN) || defined(GPIO_TIM4_EXT_CLK_IN) || \
     defined(GPIO_TIM5_EXT_CLK_IN) || defined(GPIO_TIM8_EXT_CLK_IN) || \
