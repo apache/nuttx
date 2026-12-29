@@ -226,10 +226,13 @@ extern "C"
  */
 
 #if defined(CONFIG_ARCH_MINIMAL_VECTORTABLE_DYNAMIC)
+#  include <nuttx/percpu.h>
 #  if !defined(CONFIG_ARCH_IRQ_TO_NDX)
-extern irq_mapped_t g_irqmap[];
+DECLARE_PER_CPU_BMP(irq_mapped_t, g_irqmap[NR_IRQS]);
+#    define g_irqmap this_cpu_var_bmp(g_irqmap)
 #  endif
-extern irq_t g_irqrevmap[];
+DECLARE_PER_CPU_BMP(irq_t, g_irqrevmap[CONFIG_ARCH_NUSER_INTERRUPTS]);
+#  define g_irqrevmap this_cpu_var_bmp(g_irqrevmap)
 int irq_to_ndx(int irq);
 #elif defined(CONFIG_ARCH_MINIMAL_VECTORTABLE)
 extern const irq_mapped_t g_irqmap[];
