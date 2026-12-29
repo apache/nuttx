@@ -37,6 +37,7 @@
 #include <netinet/in.h>
 #include <nuttx/circbuf.h>
 #include <nuttx/fs/uio.h>
+#include <nuttx/debug.h>
 #include <nuttx/nuttx.h>
 #include <nuttx/percpu.h>
 #include <nuttx/spinlock.h>
@@ -2508,22 +2509,18 @@ void vsock_conn_dump(FAR struct vsock_transport_s *t)
           continue;
         }
 
-      syslog(LOG_EMERG, "    conn[%d]: %s, local=%u:%u"
-                        ", remote=%u:%u, flags=0x%x"
-                        ", rx=%zu/%zu, tx_credit=%zu\n",
-             i++,
+      _emerg("    conn[%d]: %s, local=%u:%u remote=%u:%u, flags=0x%x, "
+             "rx=%zu/%zu, tx_credit=%zu\n", i++,
              _SS_ISLISTENING(conn->sconn.s_flags) ? "server" : "client",
              conn->local_addr.svm_cid, conn->local_addr.svm_port,
              conn->remote_addr.svm_cid, conn->remote_addr.svm_port,
-             conn->sconn.s_flags,
-             circbuf_used(&conn->rx_buf),
-             circbuf_size(&conn->rx_buf),
-             vsock_get_tx_credit(conn));
+             conn->sconn.s_flags, circbuf_used(&conn->rx_buf),
+             circbuf_size(&conn->rx_buf), vsock_get_tx_credit(conn));
     }
 
   if (i == 0)
     {
-      syslog(LOG_EMERG, "    (no connections)\n");
+      _emerg("    (no connections)\n");
     }
 
   spin_unlock_irqrestore(&g_vsock_conn_lock, flags);
