@@ -109,15 +109,8 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
           ret = lib_wrflush_unlocked(stream);
           if (ret < 0)
             {
-              if (count - remaining > 0)
-                {
-                  goto shortread;
-                }
-              else
-                {
-                  _NX_SETERRNO(ret);
-                  goto errout_with_errno;
-                }
+              _NX_SETERRNO(ret);
+              goto errout_with_errno;
             }
 
           /* Now get any other needed chars from the buffer or the file. */
@@ -191,26 +184,12 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
 
                       if (bytes_read < 0)
                         {
-                          if (count - remaining > 0)
-                            {
-                              goto shortread;
-                            }
-                          else
-                            {
-                              /* An error occurred on the read. */
-
-                              _NX_SETERRNO(bytes_read);
-                              goto errout_with_errno;
-                            }
+                          _NX_SETERRNO(bytes_read);
+                          goto errout_with_errno;
                         }
                       else if (bytes_read == 0)
                         {
-                          /* We are at the end of the file.  But we may
-                           * already have buffered data.  In that case,
-                           * we will report the EOF indication later.
-                           */
-
-                          goto shortread;
+                          goto end_of_file;
                         }
                       else
                         {
@@ -246,28 +225,12 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
 
                       if (bytes_read < 0)
                         {
-                          if (count - remaining > 0)
-                            {
-                              goto shortread;
-                            }
-                          else
-                            {
-                              /* An error occurred on the read.  The error
-                               * code is in the 'errno' variable.
-                               */
-
-                              _NX_SETERRNO(bytes_read);
-                              goto errout_with_errno;
-                            }
+                          _NX_SETERRNO(bytes_read);
+                          goto errout_with_errno;
                         }
                       else if (bytes_read == 0)
                         {
-                          /* We are at the end of the file.  But we may
-                           * already have buffered data.  In that case,
-                           * we will report the EOF indication later.
-                           */
-
-                          goto shortread;
+                          goto end_of_file;
                         }
                       else
                         {
@@ -299,28 +262,12 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
 
               if (bytes_read < 0)
                 {
-                  if (count - remaining > 0)
-                    {
-                      break;
-                    }
-                  else
-                    {
-                      /* An error occurred on the read.  The error code is
-                       * in the 'errno' variable.
-                       */
-
-                      _NX_SETERRNO(bytes_read);
-                      goto errout_with_errno;
-                    }
+                  _NX_SETERRNO(bytes_read);
+                  goto errout_with_errno;
                 }
               else if (bytes_read == 0)
                 {
-                  /* We are at the end of the file.  But we may already
-                   * have buffered data.  In that case, we will report
-                   * the EOF indication later.
-                   */
-
-                  break;
+                  goto end_of_file;
                 }
               else
                 {
@@ -331,34 +278,16 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
             }
         }
 
-#ifndef CONFIG_STDIO_DISABLE_BUFFERING
-      /* Here after a successful (but perhaps short) read.  A short read can
-       * only occur is read() returns 0 (end-of-file).
-       */
-
-shortread:
-#endif
-
-      /* Set or clear the EOF indicator.  If we get here because of a
-       * short read and the total number of bytes read is zero, then
-       * we must be at the end-of-file.
-       */
-
-      if (remaining == 0)
-        {
-          stream->fs_flags &= ~__FS_FLAG_EOF;
-        }
-      else
-        {
-          stream->fs_flags |= __FS_FLAG_EOF;
-        }
-
-      return count - remaining;
+      return count;
     }
 
-  /* Error exits */
+end_of_file:
+  stream->fs_flags |= __FS_FLAG_EOF;
+  return count - remaining;
+
+  /* Report the error even if some bytes were already delivered. */
 
 errout_with_errno:
   stream->fs_flags |= __FS_FLAG_ERROR;
-  return ERROR;
+  return remaining < count ? (ssize_t)(count - remaining) : ERROR;
 }
