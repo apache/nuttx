@@ -126,6 +126,12 @@ CHIP_CSRCS += stm32_spi_v1v2.c
 endif
 endif
 
+ifeq ($(CONFIG_STM32_CAP),y)
+ifneq ($(filter y,$(CONFIG_STM32_COMMON_LEGACY) $(CONFIG_ARCH_CHIP_STM32F7)),)
+CHIP_CSRCS += stm32_capture_m3m4_v1.c stm32_capture_m3m4_v1_lowerhalf.c
+endif
+endif
+
 ifeq ($(CONFIG_STM32_PWM),y)
 ifneq ($(filter y,$(CONFIG_STM32_HAVE_IP_TIMERS_V1) \
                  $(CONFIG_STM32_HAVE_IP_TIMERS_V2) \
@@ -288,7 +294,6 @@ endif
 ifeq ($(CONFIG_STM32_HAVE_IP_CCM_M3M4_V1),y)
 CHIP_CSRCS += stm32_ccm_m3m4_v1.c
 endif
-CHIP_CSRCS += stm32_capture_m3m4_v1.c
 ifeq ($(CONFIG_STM32_HAVE_IP_DFUMODE_M3M4_V1),y)
 CHIP_CSRCS += stm32_dfumode_m3m4_v1.c
 endif
@@ -445,10 +450,6 @@ ifeq ($(CONFIG_STM32_LTDC),y)
 ifeq ($(CONFIG_STM32_HAVE_IP_LTDC_V1),y)
 CHIP_CSRCS += stm32_ltdc_v1v2.c
 endif
-endif
-
-ifeq ($(CONFIG_STM32_CAP),y)
-CHIP_CSRCS += stm32_capture_m3m4_v1_lowerhalf.c
 endif
 
 

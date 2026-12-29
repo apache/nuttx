@@ -32,8 +32,7 @@ list(
   stm32_lowputc.c
   stm32_rcc.c
   stm32_serial.c
-  stm32_start.c
-  stm32_capture.c)
+  stm32_start.c)
 
 if(CONFIG_STM32_PROGMEM)
   list(APPEND SRCS stm32_flash.c)

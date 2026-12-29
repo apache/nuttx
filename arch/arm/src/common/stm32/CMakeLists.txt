@@ -117,6 +117,12 @@ if(CONFIG_STM32_SPI
   list(APPEND SRCS stm32_spi_v1v2.c)
 endif()
 
+if(CONFIG_STM32_CAP)
+  if(CONFIG_STM32_COMMON_LEGACY OR CONFIG_ARCH_CHIP_STM32F7)
+    list(APPEND SRCS stm32_capture_m3m4_v1.c stm32_capture_m3m4_v1_lowerhalf.c)
+  endif()
+endif()
+
 if(CONFIG_STM32_PWM
    AND (CONFIG_STM32_HAVE_IP_TIMERS_V1
         OR CONFIG_STM32_HAVE_IP_TIMERS_V2
@@ -238,14 +244,8 @@ if(CONFIG_STM32_1WIREDRIVER)
 endif()
 
 if(CONFIG_STM32_COMMON_LEGACY)
-  list(
-    APPEND
-    SRCS
-    stm32_allocateheap_m3m4_v1.c
-    stm32_start_m3m4_v1.c
-    stm32_lse_m3m4_v1.c
-    stm32_irq_m3m4_v1.c
-    stm32_capture_m3m4_v1.c)
+  list(APPEND SRCS stm32_allocateheap_m3m4_v1.c stm32_start_m3m4_v1.c
+       stm32_lse_m3m4_v1.c stm32_irq_m3m4_v1.c)
 
   if(CONFIG_STM32_HAVE_IP_GPIO_M3M4_V1)
     list(APPEND SRCS stm32_gpio_m3m4_v1v2.c)
@@ -413,10 +413,6 @@ if(CONFIG_STM32_COMMON_LEGACY)
 
   if(CONFIG_STM32_LTDC AND CONFIG_STM32_HAVE_IP_LTDC_V1)
     list(APPEND SRCS stm32_ltdc_v1v2.c)
-  endif()
-
-  if(CONFIG_STM32_CAP)
-    list(APPEND SRCS stm32_capture_m3m4_v1_lowerhalf.c)
   endif()
 
   if(CONFIG_DEBUG_FEATURES AND CONFIG_STM32_HAVE_IP_GPIO_M3M4_V1)

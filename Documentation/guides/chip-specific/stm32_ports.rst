@@ -616,7 +616,7 @@ USART/LPUART  v3            arch/arm/src/stm32f7/stm32_serial.c
 USB           OTG FS/HS     arch/arm/src/stm32f7/stm32_otgdev.c    
 WWDG          v1            arch/arm/src/common/stm32/stm32_wwdg.c
 BBSRAM        n/a           arch/arm/src/stm32f7/stm32_bbsram.c    
-CAPTURE       n/a           arch/arm/src/stm32f7/stm32_capture.c   
+CAPTURE       n/a           arch/arm/src/common/stm32/stm32_capture_m3m4_v1.c
 FOC           n/a           arch/arm/src/stm32f7/stm32_foc.c       
 PULSECOUNT    n/a           arch/arm/src/common/stm32/stm32_pulsecount.c
 PWM           v2            arch/arm/src/common/stm32/stm32_pwm.c
