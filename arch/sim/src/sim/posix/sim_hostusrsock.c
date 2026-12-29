@@ -198,6 +198,15 @@ static void sock_nonblock(int socket, int enable)
     }
 }
 
+static bool sock_is_dgram(int sockfd)
+{
+  int type;
+  socklen_t len = sizeof(type);
+
+  return host_uninterruptible(getsockopt, sockfd, SOL_SOCKET, SO_TYPE,
+                              &type, &len) == 0 && type == SOCK_DGRAM;
+}
+
 static int optname_to_native(int optname)
 {
   switch (optname)
@@ -556,7 +565,9 @@ ssize_t host_usrsock_recvfrom(int sockfd, void *buf, size_t len, int flags,
                                  NULL, NULL);
     }
 
-  if (ret <= 0)
+  /* Datagram sockets can receive empty messages. */
+
+  if (ret < 0 || (ret == 0 && !sock_is_dgram(sockfd)))
     {
       if (ret == 0 || errno != EAGAIN)
         {
