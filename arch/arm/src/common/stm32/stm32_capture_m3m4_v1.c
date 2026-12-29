@@ -42,6 +42,7 @@
 #include "stm32.h"
 #include "stm32_gpio.h"
 #include "stm32_capture.h"
+#include "stm32_tim_clk.h"
 
 /****************************************************************************
  * Private Types
@@ -499,32 +500,32 @@ static inline int stm32_cap_set_rcc(const struct stm32_cap_priv_s *priv,
     {
 #ifdef CONFIG_STM32_TIM1_CAP
       case STM32_TIM1_BASE:
-        offset = STM32_RCC_APB2ENR;
-        mask   = RCC_APB2ENR_TIM1EN;
+        offset = STM32_RCC_TIM1_EN_REG;
+        mask   = STM32_RCC_TIM1_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM2_CAP
       case STM32_TIM2_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM2EN;
+        offset = STM32_RCC_TIM2_EN_REG;
+        mask   = STM32_RCC_TIM2_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM3_CAP
       case STM32_TIM3_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM3EN;
+        offset = STM32_RCC_TIM3_EN_REG;
+        mask   = STM32_RCC_TIM3_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM4_CAP
       case STM32_TIM4_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM4EN;
+        offset = STM32_RCC_TIM4_EN_REG;
+        mask   = STM32_RCC_TIM4_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM5_CAP
       case STM32_TIM5_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM5EN;
+        offset = STM32_RCC_TIM5_EN_REG;
+        mask   = STM32_RCC_TIM5_EN;
         break;
 #endif
 
@@ -532,44 +533,44 @@ static inline int stm32_cap_set_rcc(const struct stm32_cap_priv_s *priv,
 
 #ifdef CONFIG_STM32_TIM8_CAP
       case STM32_TIM8_BASE:
-        offset = STM32_RCC_APB2ENR;
-        mask   = RCC_APB2ENR_TIM8EN;
+        offset = STM32_RCC_TIM8_EN_REG;
+        mask   = STM32_RCC_TIM8_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM9_CAP
       case STM32_TIM9_BASE:
-        offset = STM32_RCC_APB2ENR;
-        mask   = RCC_APB2ENR_TIM9EN;
+        offset = STM32_RCC_TIM9_EN_REG;
+        mask   = STM32_RCC_TIM9_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM10_CAP
       case STM32_TIM10_BASE:
-        offset = STM32_RCC_APB2ENR;
-        mask   = RCC_APB2ENR_TIM10EN;
+        offset = STM32_RCC_TIM10_EN_REG;
+        mask   = STM32_RCC_TIM10_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM11_CAP
       case STM32_TIM11_BASE:
-        offset = STM32_RCC_APB2ENR;
-        mask   = RCC_APB2ENR_TIM11EN;
+        offset = STM32_RCC_TIM11_EN_REG;
+        mask   = STM32_RCC_TIM11_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM12_CAP
       case STM32_TIM12_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM12EN;
+        offset = STM32_RCC_TIM12_EN_REG;
+        mask   = STM32_RCC_TIM12_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM13_CAP
       case STM32_TIM13_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM13EN;
+        offset = STM32_RCC_TIM13_EN_REG;
+        mask   = STM32_RCC_TIM13_EN;
         break;
 #endif
 #ifdef CONFIG_STM32_TIM14_CAP
       case STM32_TIM14_BASE:
-        offset = STM32_RCC_APB1ENR;
-        mask   = RCC_APB1ENR_TIM14EN;
+        offset = STM32_RCC_TIM14_EN_REG;
+        mask   = STM32_RCC_TIM14_EN;
         break;
 #endif
     }
