@@ -33,7 +33,6 @@
 #include <nuttx/compiler.h>
 #include <nuttx/clock.h>
 #include <nuttx/hrtimer.h>
-#include <nuttx/list.h>
 #include <errno.h>
 #include <stdint.h>
 
