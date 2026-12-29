@@ -1,0 +1,34 @@
+=======
+QMC6309
+=======
+
+The QMC6309 is a 3-axis magnetometer by QST.  This driver reads it over
+I2C through the
+:doc:`uorb </os/drivers/special/sensors/sensors_uorb>` interface, at its
+only address, 0x7c.
+
+Application Programming Interface
+=================================
+
+.. code-block:: c
+
+   #include <nuttx/sensors/qmc6309.h>
+
+   int qmc6309_register_uorb(int devno, FAR struct i2c_master_s *i2c);
+
+The function resets the chip, waits for the values of its non-volatile
+memory to be loaded and registers ``/dev/uorb/sensor_mag<n>``, ``n`` being
+``devno``.  The bus runs at ``QMC6309_I2C_FREQUENCY``, up to 400 kHz.
+
+The chip has no interrupt line in use: a worker of the high priority work
+queue polls it.  The topic starts at 50 Hz and runs at the slowest of 1,
+10, 50, 100 and 200 Hz that is at least the requested one.
+
+``x``, ``y`` and ``z`` are in Gauss, with a full scale of +-8, +-16 or
++-32 Gauss (``QMC6309_RANGE``, 8 Gauss by default).  ``temperature`` is
+zero.  Only floating point sensor data is supported.
+
+.. warning::
+
+   An address scan of the bus, such as the ``i2c dev`` command of nsh,
+   leaves the chip silent until its next power cycle.

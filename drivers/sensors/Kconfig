@@ -2695,4 +2695,266 @@ config QMI8658_I2C_FREQUENCY
 
 endif # SENSORS_QMI8658
 
+config SENSORS_QMI8658B
+	bool "QST QMI8658B 6-Axis IMU Sensor support"
+	default n
+	depends on SPI && UORB
+	select SCHED_HPWORK
+	---help---
+		Enable uORB driver support for the QST QMI8658B 6-axis IMU sensor
+		over SPI. The driver takes every sample from the data ready
+		interrupt of the chip, which keeps each sample locked in its
+		registers until it is read, so the board has to wire up INT2.
+		Only float sensor data is supported.
+
+if SENSORS_QMI8658B
+
+config QMI8658B_SPI_FREQUENCY
+	int "QMI8658B SPI frequency"
+	default 10000000
+	range 1 15000000
+	---help---
+		SPI frequency used to communicate with the QMI8658B. The
+		chip allows up to 15 MHz.
+
+choice
+	prompt "QMI8658B accelerometer range"
+	default QMI8658B_ACCEL_RANGE_8G
+
+config QMI8658B_ACCEL_RANGE_2G
+	bool "2G"
+
+config QMI8658B_ACCEL_RANGE_4G
+	bool "4G"
+
+config QMI8658B_ACCEL_RANGE_8G
+	bool "8G"
+
+config QMI8658B_ACCEL_RANGE_16G
+	bool "16G"
+
+endchoice
+
+config QMI8658B_ACCEL_RANGE
+	int
+	default 0 if QMI8658B_ACCEL_RANGE_2G
+	default 1 if QMI8658B_ACCEL_RANGE_4G
+	default 2 if QMI8658B_ACCEL_RANGE_8G
+	default 3 if QMI8658B_ACCEL_RANGE_16G
+
+choice
+	prompt "QMI8658B gyroscope range"
+	default QMI8658B_GYRO_RANGE_1024DPS
+
+config QMI8658B_GYRO_RANGE_16DPS
+	bool "16DPS"
+
+config QMI8658B_GYRO_RANGE_32DPS
+	bool "32DPS"
+
+config QMI8658B_GYRO_RANGE_64DPS
+	bool "64DPS"
+
+config QMI8658B_GYRO_RANGE_128DPS
+	bool "128DPS"
+
+config QMI8658B_GYRO_RANGE_256DPS
+	bool "256DPS"
+
+config QMI8658B_GYRO_RANGE_512DPS
+	bool "512DPS"
+
+config QMI8658B_GYRO_RANGE_1024DPS
+	bool "1024DPS"
+
+config QMI8658B_GYRO_RANGE_2048DPS
+	bool "2048DPS"
+
+endchoice
+
+config QMI8658B_GYRO_RANGE
+	int
+	default 0 if QMI8658B_GYRO_RANGE_16DPS
+	default 1 if QMI8658B_GYRO_RANGE_32DPS
+	default 2 if QMI8658B_GYRO_RANGE_64DPS
+	default 3 if QMI8658B_GYRO_RANGE_128DPS
+	default 4 if QMI8658B_GYRO_RANGE_256DPS
+	default 5 if QMI8658B_GYRO_RANGE_512DPS
+	default 6 if QMI8658B_GYRO_RANGE_1024DPS
+	default 7 if QMI8658B_GYRO_RANGE_2048DPS
+
+config SENSORS_QMI8658B_ACCEL_ORB_BUFSIZE
+	int "QMI8658B accelerometer uORB buffer size"
+	default 8
+	range 0 500
+	---help---
+		The circular buffer size for the accelerometer uORB measurements
+
+config SENSORS_QMI8658B_GYRO_ORB_BUFSIZE
+	int "QMI8658B gyroscope uORB buffer size"
+	default 8
+	range 0 500
+	---help---
+		The circular buffer size for the gyroscope uORB measurements
+
+endif # SENSORS_QMI8658B
+
+config SENSORS_SC7U22
+	bool "Silan SC7U22 6-axis IMU Sensor support"
+	default n
+	depends on SPI && UORB
+	select SCHED_HPWORK
+	---help---
+		Enable uORB driver support for the Silan SC7U22 6-axis IMU sensor
+		over SPI. The chip stops converting when a ready sample is not
+		read in time, so the driver takes every sample from its data
+		ready interrupt, and the board has to wire up INT1.
+
+if SENSORS_SC7U22
+
+config SC7U22_SPI_FREQUENCY
+	int "SC7U22 SPI frequency"
+	default 4000000
+	range 1 10000000
+	---help---
+		SPI frequency used to communicate with the SC7U22. The chip
+		allows up to 10 MHz.
+
+choice
+	prompt "SC7U22 accelerometer range"
+	default SC7U22_ACCEL_RANGE_8G
+
+config SC7U22_ACCEL_RANGE_2G
+	bool "2G"
+
+config SC7U22_ACCEL_RANGE_4G
+	bool "4G"
+
+config SC7U22_ACCEL_RANGE_8G
+	bool "8G"
+
+config SC7U22_ACCEL_RANGE_16G
+	bool "16G"
+
+endchoice
+
+config SC7U22_ACCEL_RANGE
+	int
+	default 0 if SC7U22_ACCEL_RANGE_2G
+	default 1 if SC7U22_ACCEL_RANGE_4G
+	default 2 if SC7U22_ACCEL_RANGE_8G
+	default 3 if SC7U22_ACCEL_RANGE_16G
+
+choice
+	prompt "SC7U22 gyroscope range"
+	default SC7U22_GYRO_RANGE_2000DPS
+
+config SC7U22_GYRO_RANGE_125DPS
+	bool "125DPS"
+
+config SC7U22_GYRO_RANGE_250DPS
+	bool "250DPS"
+
+config SC7U22_GYRO_RANGE_500DPS
+	bool "500DPS"
+
+config SC7U22_GYRO_RANGE_1000DPS
+	bool "1000DPS"
+
+config SC7U22_GYRO_RANGE_2000DPS
+	bool "2000DPS"
+
+endchoice
+
+config SC7U22_GYRO_RANGE
+	int
+	default 0 if SC7U22_GYRO_RANGE_2000DPS
+	default 1 if SC7U22_GYRO_RANGE_1000DPS
+	default 2 if SC7U22_GYRO_RANGE_500DPS
+	default 3 if SC7U22_GYRO_RANGE_250DPS
+	default 4 if SC7U22_GYRO_RANGE_125DPS
+
+config SENSORS_SC7U22_ACCEL_ORB_BUFSIZE
+	int "SC7U22 accelerometer uORB buffer size"
+	default 8
+	range 0 500
+	---help---
+		The circular buffer size for the accelerometer uORB measurements
+
+config SENSORS_SC7U22_GYRO_ORB_BUFSIZE
+	int "SC7U22 gyroscope uORB buffer size"
+	default 8
+	range 0 500
+	---help---
+		The circular buffer size for the gyroscope uORB measurements
+
+endif # SENSORS_SC7U22
+
+config SENSORS_SPA06
+	bool "Goermicro SPA06-003 barometer support"
+	default n
+	depends on I2C && UORB
+	select SCHED_HPWORK
+	---help---
+		Enable uORB driver support for the Goermicro SPA06-003 barometer
+		over I2C. Every measurement is taken from the interrupt of the
+		chip, and the driver takes the most precise one the requested
+		rate leaves time for, so the board has to wire up its SDO/INT
+		pin. Only float sensor data is
+		supported.
+
+if SENSORS_SPA06
+
+config SPA06_I2C_FREQUENCY
+	int "SPA06-003 I2C frequency"
+	default 400000
+	range 1 400000
+	---help---
+		I2C frequency used to communicate with the SPA06-003. The
+		chip allows up to 400 kHz.
+
+endif # SENSORS_SPA06
+
+config SENSORS_QMC6309
+	bool "QST QMC6309 3-Axis magnetometer support"
+	default n
+	depends on I2C && UORB
+	select SCHED_HPWORK
+	---help---
+		Enable uORB driver support for the QST QMC6309 3-axis
+		magnetometer over I2C. Only float sensor data is supported.
+
+if SENSORS_QMC6309
+
+config QMC6309_I2C_FREQUENCY
+	int "QMC6309 I2C frequency"
+	default 400000
+	range 1 400000
+	---help---
+		I2C frequency used to communicate with the QMC6309. The
+		chip allows up to 400 kHz.
+
+choice
+	prompt "QMC6309 full scale range"
+	default QMC6309_RANGE_8G
+
+config QMC6309_RANGE_8G
+	bool "8 Gauss"
+
+config QMC6309_RANGE_16G
+	bool "16 Gauss"
+
+config QMC6309_RANGE_32G
+	bool "32 Gauss"
+
+endchoice
+
+config QMC6309_RANGE
+	int
+	default 8 if QMC6309_RANGE_8G
+	default 16 if QMC6309_RANGE_16G
+	default 32 if QMC6309_RANGE_32G
+
+endif # SENSORS_QMC6309
+
 endif # SENSORS

@@ -1,0 +1,52 @@
+========
+QMI8658B
+========
+
+The QMI8658B is a 6-axis IMU by QST, with a 3-axis accelerometer and a
+3-axis gyroscope.  This driver reads it over SPI through the
+:doc:`uorb </os/drivers/special/sensors/sensors_uorb>` interface.  The
+:doc:`qmi8658` page describes the separate driver for the QMI8658 over I2C.
+
+The chip runs in its SyncSample mode: every sample is locked in the
+registers of the chip until the driver has read it, so a sample is never
+torn, and a sample that comes before the previous one was read is dropped.
+The data ready line INT2 has to be wired up; it interrupts at a rising edge
+for every sample.
+
+Application Programming Interface
+=================================
+
+.. code-block:: c
+
+   #include <nuttx/sensors/qmi8658b.h>
+
+   int qmi8658b_register(FAR struct spi_dev_s *spi, uint8_t devno,
+                         FAR const struct qmi8658b_config_s *config);
+
+The function resets the chip and registers ``/dev/uorb/sensor_accel<n>``
+and ``/dev/uorb/sensor_gyro<n>``, ``n`` being ``devno``.  The chip is
+selected with ID 0 of the SPI instance, at ``QMI8658B_SPI_FREQUENCY``, up
+to 15 MHz.  ``config->attach()`` connects the data ready line to the
+driver.
+
+Acceleration is in m/s^2, with a full scale of +-2 to +-16 g
+(``QMI8658B_ACCEL_RANGE``, +-8 g by default); the angular rate is in
+rad/s, with +-16 to +-2048 dps (``QMI8658B_GYRO_RANGE``, +-1024 dps by
+default).  ``temperature`` is the one of the chip, in degrees Celsius, in
+both topics.
+
+Both topics share the output data rate of the chip, the fastest rate any
+of them asks for, and the upper half leaves out the samples a topic does
+not need.  With its gyroscope enabled, the chip converts at 28.025 to
+7174.4 Hz; with the accelerometer alone, at 31.25 to 1000 Hz.  Both topics
+start at 100 Hz.
+
+A new rate, or a topic joining a running chip, starts the sensors of the
+chip again.  The samples of the first 150 ms with the gyroscope enabled,
+3 ms without it, and three more samples are not measurements and are left
+out.  A topic that closes leaves the chip as it is, so the other one runs
+on without a gap; the sensors are switched off once both are closed.  The
+gyroscope runs for at least 100 ms each time it was started, so a close
+shortly after an open waits for that time.
+
+Only floating point sensor data is supported.

@@ -616,9 +616,13 @@ Implemented Drivers
 - mpu9250
 - ms56xx
 - :doc:`nau7802`
+- :doc:`qmc6309`
 - :doc:`qmi8658`
+- :doc:`qmi8658b`
+- :doc:`sc7u22`
 - :doc:`sht4x`
 - :doc:`shtc3`
+- :doc:`spa06`
 - :doc:`tc74`
 - :doc:`tmp112`
 - :doc:`lsm6dso32`
