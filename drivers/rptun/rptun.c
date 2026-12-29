@@ -53,6 +53,7 @@
 #include <nuttx/virtio/virtio.h>
 #include <nuttx/sched.h>
 #include <nuttx/syslog/syslog_rpmsg.h>
+#include <nuttx/trace.h>
 #include <openamp/remoteproc_loader.h>
 #include <openamp/remoteproc_virtio.h>
 #include <openamp/rsc_table_parser.h>
@@ -62,6 +63,8 @@
  ****************************************************************************/
 
 #define RPTUN_RETRY_PERIOD_US    1000
+
+#define RPTUN_PEER_TIMEOUT_TIMES (5 * USEC_PER_SEC / RPTUN_RETRY_PERIOD_US)
 
 /* reserved[] (uint32_t[2]) of the resource table carries the master/slave
  * reset_ipc status, handed over as an address.  The table is packed, so the
@@ -73,6 +76,18 @@
   ((uintptr_t)(FAR void *)&((FAR struct resource_table *)(r))->reserved[0])
 
 #define rptunvbs(format, ...)    syslog(LOG_ALERT, format, ##__VA_ARGS__)
+
+/* Report a fault to the syslog and the diagnostic record in one call.  The
+ * format must be a string literal, as rptun_trace_diag() requires.
+ */
+
+#define rptun_diag(id, fmt, ...) \
+  do \
+    { \
+      rptunerr(fmt "\n", ##__VA_ARGS__); \
+      rptun_trace_diag(LOG_EMERG, id, fmt, ##__VA_ARGS__); \
+    } \
+  while (0)
 
 /* STOP is rptun's own: the master asks a slave to bring its channel down,
  * without resetting the core.  reset_ipc reserves the status for its
@@ -1266,7 +1281,9 @@ static int rptun_create_devices(FAR struct rptun_priv_s *priv)
         }
       else if (ret < 0)
         {
-          rptunerr("rptun_create_device failed, ret=%d i=%d\n", ret, i);
+          rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                     "Stage:CreateDevice,CpuName:%s,Index:%u,ErrorCode:%d",
+                     RPTUN_GET_CPUNAME(priv->dev), i, -ret);
           rptun_remove_devices(priv);
           break;
         }
@@ -1274,7 +1291,9 @@ static int rptun_create_devices(FAR struct rptun_priv_s *priv)
       ret = rptun_register_device(priv, vdev);
       if (ret < 0)
         {
-          rptunerr("rptun_register_device failed, ret=%d i=%d\n", ret, i);
+          rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                     "Stage:RegisterDevice,CpuName:%s,Index:%u,ErrorCode:%d",
+                     RPTUN_GET_CPUNAME(priv->dev), i, -ret);
           rptun_remove_device(priv, vdev);
           rptun_remove_devices(priv);
           break;
@@ -1478,13 +1497,17 @@ static int rptun_do_start(FAR struct remoteproc *rproc)
                                              sizeof(struct rptun_rsc_s));
               if (ret < 0)
                 {
-                  rptunerr("remoteproc set rsc_table failed, ret=%d\n", ret);
+                  rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                             "Stage:SetRsc,CpuName:%s,ErrorCode:%d",
+                             RPTUN_GET_CPUNAME(priv->dev), -ret);
                 }
             }
           else
             {
-              rptunerr("RPTUN_GET_RESOURCE failed\n");
               ret = -EINVAL;
+              rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                         "Stage:GetResource,CpuName:%s,ErrorCode:%d",
+                         RPTUN_GET_CPUNAME(priv->dev), -ret);
             }
         }
 
@@ -1556,13 +1579,17 @@ static int rptun_do_start(FAR struct remoteproc *rproc)
           else
             {
               remoteproc_shutdown(rproc);
-              rptunerr("remoteproc_start failed, ret=%d\n", ret);
+              rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                         "Stage:Start,CpuName:%s,ErrorCode:%d",
+                         RPTUN_GET_CPUNAME(priv->dev), -ret);
             }
         }
     }
   else
     {
-      rptunerr("remoteproc config failed, ret=%d\n", ret);
+      rptun_diag(DIAG_RPTUN_INIT_FAIL,
+                 "Stage:Config,CpuName:%s,ErrorCode:%d",
+                 RPTUN_GET_CPUNAME(priv->dev), -ret);
     }
 
   return ret;
@@ -1579,6 +1606,7 @@ static int rptun_start_thread(int argc, FAR char *argv[])
     {
       FAR struct fw_rsc_carveout *rsc;
       FAR const char *name;
+      unsigned int retry = 0;
 
       /* Build the pool the devices without a region of their own allocate
        * from.  Each side gets its own carveout, because both read the same
@@ -1604,6 +1632,18 @@ static int rptun_start_thread(int argc, FAR char *argv[])
           if (ret != -EAGAIN)
             {
               break;
+            }
+
+          /* Peer is not ready yet.  Report once when the wait crosses the
+           * timeout threshold so a persistently absent peer is visible in
+           * the diagnostic record without flooding the log on every retry.
+           */
+
+          if (++retry == RPTUN_PEER_TIMEOUT_TIMES)
+            {
+              rptun_trace_diag(LOG_EMERG, DIAG_RPTUN_PEER_NOT_READY,
+                               "CpuName:%s,Retries:%u",
+                               RPTUN_GET_CPUNAME(priv->dev), retry);
             }
 
           nxsig_usleep(RPTUN_RETRY_PERIOD_US);
