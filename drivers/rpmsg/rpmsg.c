@@ -46,6 +46,7 @@
 #include <nuttx/rwsem.h>
 #include <nuttx/semaphore.h>
 #include <nuttx/spinlock.h>
+#include <nuttx/trace.h>
 #include <nuttx/wdog.h>
 #include <nuttx/wqueue.h>
 
@@ -1011,6 +1012,9 @@ int rpmsg_register(FAR const char *path, FAR struct rpmsg_s *rpmsg,
             }
           else
             {
+              rpmsg_diag(DIAG_RPMSG_REGISTER_FAIL,
+                         "Stage:InitWorkrx,CpuName:%s,ErrorCode:%d",
+                         rpmsg->cpuname, -ret);
               unregister_driver(path);
               rpmsg_char_deinit(&rpmsg->chr);
               metal_finish();
@@ -1018,9 +1022,18 @@ int rpmsg_register(FAR const char *path, FAR struct rpmsg_s *rpmsg,
         }
       else
         {
+          rpmsg_diag(DIAG_RPMSG_REGISTER_FAIL,
+                     "Stage:RegDriver,CpuName:%s,ErrorCode:%d",
+                     rpmsg->cpuname, -ret);
           rpmsg_char_deinit(&rpmsg->chr);
           metal_finish();
         }
+    }
+  else
+    {
+      rpmsg_diag(DIAG_RPMSG_REGISTER_FAIL,
+                 "Stage:MetalInit,CpuName:%s,ErrorCode:%d",
+                 rpmsg->cpuname, -ret);
     }
 
   return ret;
