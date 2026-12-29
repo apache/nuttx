@@ -246,6 +246,12 @@ MEMPOOL_DEFINE(g_csession_pool, sizeof(struct csession),
     while (0)
 #endif
 
+#if CONFIG_CRYPTO_CRYPTOP_POOL_COUNT > 0
+MEMPOOL_DEFINE(g_cryptodev_req_pool, sizeof(struct cryptodev_req),
+               CONFIG_CRYPTO_CRYPTOP_POOL_COUNT,
+               CONFIG_CRYPTO_CRYPTOP_POOL_COUNT, 0);
+#endif
+
 #if CONFIG_CRYPTO_CRYPTKOP_POOL_COUNT > 0
 MEMPOOL_DEFINE(g_cryptkop_pool, sizeof(struct cryptkop),
                CONFIG_CRYPTO_CRYPTKOP_POOL_COUNT,
@@ -758,7 +764,16 @@ cryptodev_req_alloc(FAR const struct crypt_op *cop)
     }
 
   size = outlen + maclen;
-  req = kmm_zalloc(sizeof(*req) + size);
+#if CONFIG_CRYPTO_CRYPTOP_POOL_COUNT > 0
+  if (size == 0)
+    {
+      req = mempool_zallocate(&g_cryptodev_req_pool, 0);
+    }
+  else
+#endif
+    {
+      req = kmm_zalloc(sizeof(*req) + size);
+    }
 
   if (req != NULL)
     {
@@ -791,6 +806,14 @@ static void cryptodev_req_free(FAR struct cryptop *crp)
     }
 
   explicit_bzero(req, sizeof(*req) + size);
+#if CONFIG_CRYPTO_CRYPTOP_POOL_COUNT > 0
+  if (size == 0)
+    {
+      mempool_release(&g_cryptodev_req_pool, req);
+      return;
+    }
+#endif
+
   kmm_free(req);
 }
 

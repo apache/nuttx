@@ -137,6 +137,18 @@ config CRYPTO_SESSION_POOL_COUNT
 		heap allocation. 0 falls back to kmm_malloc. Each
 		session is approximately 280 bytes.
 
+config CRYPTO_CRYPTOP_POOL_COUNT
+	int "Static request pool size (0=use heap)"
+	default 0
+	depends on CRYPTO_CRYPTODEV
+	---help---
+		Number of pre-allocated cryptodev_req objects. A request
+		holds a cryptop and its two descriptors; those without
+		output or digest scratch are served from a fixed-size
+		pool with no heap allocation when > 0, the rest still
+		come from the heap. 0 falls back to kmm_zalloc for
+		every request.
+
 config CRYPTO_CRYPTKOP_POOL_COUNT
 	int "Static cryptkop pool size (0=use heap)"
 	default 0
