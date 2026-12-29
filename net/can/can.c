@@ -482,7 +482,7 @@ int can_datahandler(FAR struct net_driver_s *dev,
 
   conn_lock(&conn->sconn);
 #if CONFIG_NET_RECV_BUFSIZE > 0
-  int bufnum = div_const_roundup(conn->rcvbufs, CONFIG_IOB_BUFSIZE);
+  int bufnum = div_const_roundup(conn->sconn.s_rcvbufs, CONFIG_IOB_BUFSIZE);
 
   /* Check the frame count pending on conn->readahead */
 
@@ -684,21 +684,12 @@ void can_conn_init(FAR struct can_conn_s *conn)
 
   conn->crefs = 1;
 
-  /* If Can Socket Stack receive can frame and pending on the readahead,
-   * but the application layer did not read the frame. This will cause
-   * a memory leak, and it is necessary to limit the readahead.
+  /* Use conn_init to initialize the connection structure.  It also sets
+   * the default socket buffer limits and initializes the send buffer
+   * semaphore.  The receive limit is what bounds the readahead: if the
+   * CAN stack keeps receiving frames that the application layer does not
+   * read, the readahead would grow without it.
    */
-
-#if CONFIG_NET_RECV_BUFSIZE > 0
-  conn->rcvbufs = CONFIG_NET_RECV_BUFSIZE;
-#endif
-
-#if CONFIG_NET_SEND_BUFSIZE > 0
-  conn->sndbufs = CONFIG_NET_SEND_BUFSIZE;
-  nxsem_init(&conn->sndsem, 0, 0);
-#endif
-
-  /* Use conn_init to initialize the connection structure */
 
   conn_init(&conn->sconn);
 
@@ -745,11 +736,9 @@ void can_conn_uninit(FAR struct can_conn_s *conn)
 
 #endif
 
-#if CONFIG_NET_SEND_BUFSIZE > 0
-  nxsem_destroy(&conn->sndsem);
-#endif
-
-  /* Use conn_uninit to release all connection resources */
+  /* Use conn_uninit to release all connection resources.  It also destroys
+   * the send buffer semaphore.
+   */
 
   conn_uninit(&conn->sconn);
 

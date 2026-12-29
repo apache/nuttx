@@ -111,7 +111,7 @@ int pkt_getsockopt(FAR struct socket *psock, int level, int option,
               return -EINVAL;
             }
 
-          *(FAR int *)value = conn->sndbufs;
+          *(FAR int *)value = conn->sconn.s_sndbufs;
           break;
         }
 #endif

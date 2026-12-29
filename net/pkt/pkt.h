@@ -85,9 +85,6 @@ struct pkt_conn_s
   uint16_t   sending;  /* send() calls that wait for a poll of the device */
 #endif
 
-#if CONFIG_NET_RECV_BUFSIZE > 0
-  int32_t    rcvbufs;  /* Maximum amount of bytes queued in recv */
-#endif
 #ifdef CONFIG_NET_PKT_WRITE_BUFFERS
   /* Write buffering
    *
@@ -100,10 +97,6 @@ struct pkt_conn_s
   /* Callback instance for pkt send */
 
   FAR struct devif_callback_s *sndcb;
-#  if CONFIG_NET_SEND_BUFSIZE > 0
-  int32_t  sndbufs;               /* Maximum amount of bytes queued in send */
-#  endif
-  sem_t    sndsem;                /* Semaphore signals send completion */
 #endif
 
   /* Read-ahead buffering.

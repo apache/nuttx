@@ -1434,12 +1434,12 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
 #if CONFIG_NET_SEND_BUFSIZE > 0
   /* Wait until the frame fits.  The semaphore can be posted while there is
    * still no room, so check again after every wake-up.  A frame is always
-   * accepted into an empty queue, even if it is larger than sndbufs.
+   * accepted into an empty queue, even if it is larger than s_sndbufs.
    */
 
   while (!IOB_QEMPTY(&conn->write_q) &&
          (iob_get_queue_size(&conn->write_q) + total_len) >
-         conn->sndbufs)
+         conn->sconn.s_sndbufs)
     {
       /* send buffer size exceeds the send limit */
 
@@ -1450,7 +1450,7 @@ static ssize_t can_raw_sendmsg(FAR struct socket *psock,
           goto errout_with_lock;
         }
 
-      ret = conn_dev_sem_timedwait(&conn->sndsem, false,
+      ret = conn_dev_sem_timedwait(&conn->sconn.s_sndsem, false,
                                    _SO_TIMEOUT(conn->sconn.s_sndtimeo),
                                    &conn->sconn, dev);
       if (ret < 0)
@@ -1673,7 +1673,7 @@ static int can_raw_cansend(FAR struct socket *psock)
 
   if (can_iob_navail() <= 0
 #if CONFIG_NET_SEND_BUFSIZE > 0
-      || iob_get_queue_size(&conn->write_q) >= conn->sndbufs
+      || iob_get_queue_size(&conn->write_q) >= conn->sconn.s_sndbufs
 #endif
      )
     {
@@ -1836,7 +1836,7 @@ static int can_raw_getsockopt(FAR struct socket *psock, int level,
             return -EINVAL;
           }
 
-        *(FAR int *)value = conn->rcvbufs;
+        *(FAR int *)value = conn->sconn.s_rcvbufs;
 
         break;
 #endif
@@ -1852,7 +1852,7 @@ static int can_raw_getsockopt(FAR struct socket *psock, int level,
             return -EINVAL;
           }
 
-        *(FAR int *)value = conn->sndbufs;
+        *(FAR int *)value = conn->sconn.s_sndbufs;
         break;
 #endif
 
@@ -2033,7 +2033,7 @@ static int can_raw_setsockopt(FAR struct socket *psock, int level,
 #if CONFIG_NET_MAX_RECV_BUFSIZE > 0
           buffersize = MIN(buffersize, CONFIG_NET_MAX_RECV_BUFSIZE);
 #endif
-          conn->rcvbufs = buffersize;
+          conn->sconn.s_rcvbufs = buffersize;
 
           break;
         }
@@ -2063,7 +2063,7 @@ static int can_raw_setsockopt(FAR struct socket *psock, int level,
           buffersize = MIN(buffersize, CONFIG_NET_MAX_SEND_BUFSIZE);
 #   endif
 
-          conn->sndbufs = buffersize;
+          conn->sconn.s_sndbufs = buffersize;
           break;
         }
 #endif
@@ -2578,10 +2578,10 @@ void can_sendbuffer_notify(FAR struct can_conn_s *conn)
 {
   int val = 0;
 
-  nxsem_get_value(&conn->sndsem, &val);
+  nxsem_get_value(&conn->sconn.s_sndsem, &val);
   if (val < 1)
     {
-      nxsem_post(&conn->sndsem);
+      nxsem_post(&conn->sconn.s_sndsem);
     }
 }
 

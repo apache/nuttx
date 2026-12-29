@@ -196,8 +196,8 @@ class NetStats(gdb.Command):
                 unacked = conn["tx_unacked"]
                 nrtx = conn["nrtx"]
 
-                txbuf = utils.get_field(conn, "snd_bufs", -1)
-                rxbuf = utils.get_field(conn, "rcv_bufs", -1)
+                txbuf = utils.get_field(conn["sconn"], "s_sndbufs", -1)
+                rxbuf = utils.get_field(conn["sconn"], "s_rcvbufs", -1)
                 txsz = wrbuffer_inqueue_size(
                     utils.get_field(conn, "unacked_q"), "tcp"
                 ) + wrbuffer_inqueue_size(utils.get_field(conn, "write_q"), "tcp")
@@ -224,8 +224,8 @@ class NetStats(gdb.Command):
             )
             for idx, conn in enumerate(socket_for_each_entry("udp")):
                 flags = conn["sconn"]["s_flags"]
-                txbuf = utils.get_field(conn, "sndbufs", -1)
-                rxbuf = utils.get_field(conn, "rcvbufs", -1)
+                txbuf = utils.get_field(conn["sconn"], "s_sndbufs", -1)
+                rxbuf = utils.get_field(conn["sconn"], "s_rcvbufs", -1)
                 txsz = wrbuffer_inqueue_size(utils.get_field(conn, "write_q"), "udp")
                 rxsz = conn["readahead"]["io_pktlen"] if conn["readahead"] else 0
                 laddr, lport, raddr, rport = get_ip_port(conn)

@@ -1084,15 +1084,18 @@ static FAR struct tcp_conn_s *tcp_alloc_conn(uint8_t domain,
       conn->keepintvl     = 2 * DSEC_PER_SEC;
       conn->keepcnt       = 3;
 #endif
-      conn->rcv_bufs      = TCP_RECV_BUFSIZE;
-#ifdef CONFIG_NET_TCP_WRITE_BUFFERS
-      conn->snd_bufs      = TCP_SEND_BUFSIZE;
-
-      nxsem_init(&conn->snd_sem, 0, 0);
-#endif
-      /* Use conn_init to initialize the connection structure */
+      /* Use conn_init to initialize the connection structure.  The default
+       * socket buffer limits it sets are then replaced by the TCP ones,
+       * which are defined also when CONFIG_NET_RECV_BUFSIZE and
+       * CONFIG_NET_SEND_BUFSIZE are 0.
+       */
 
       conn_init(&conn->sconn);
+
+      conn->sconn.s_rcvbufs = TCP_RECV_BUFSIZE;
+#ifdef CONFIG_NET_TCP_WRITE_BUFFERS
+      conn->sconn.s_sndbufs = TCP_SEND_BUFSIZE;
+#endif
 
       /* Set the default value of mss to max, this field will changed when
        * receive SYN.
@@ -1255,10 +1258,11 @@ void tcp_free(FAR struct tcp_conn_s *conn)
       tcp_wrbuffer_release(wrbuffer);
     }
 
-  /* Notify the send buffer available */
+  /* Notify the send buffer available.  The send buffer semaphore itself
+   * is destroyed by conn_uninit() below.
+   */
 
   tcp_sendbuffer_notify(conn);
-  nxsem_destroy(&conn->snd_sem);
 #endif
 
 #ifdef CONFIG_NET_TCPBACKLOG
@@ -1553,9 +1557,9 @@ FAR struct tcp_conn_s *tcp_alloc_accept(FAR struct net_driver_s *dev,
 
       conn->sconn.s_tos      = listener->sconn.s_tos;
       conn->sconn.s_ttl      = listener->sconn.s_ttl;
-      conn->rcv_bufs         = listener->rcv_bufs;
+      conn->sconn.s_rcvbufs  = listener->sconn.s_rcvbufs;
 #ifdef CONFIG_NET_TCP_WRITE_BUFFERS
-      conn->snd_bufs         = listener->snd_bufs;
+      conn->sconn.s_sndbufs  = listener->sconn.s_sndbufs;
 #endif
       conn->mss              = listener->mss;
 #ifdef CONFIG_NET_TCPPROTO_OPTIONS

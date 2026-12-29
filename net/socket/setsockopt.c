@@ -266,6 +266,72 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
         }
 #endif
 
+      /* The socket buffer limits are common to the connection structure,
+       * so they are handled here once instead of once per protocol.  See
+       * conn_sockbuf_issupported() for which sockets this applies to.
+       */
+
+      case SO_RCVBUF:     /* Sets receive buffer size */
+      case SO_SNDBUF:     /* Sets send buffer size */
+        {
+          int buffersize;
+
+          if (!conn_sockbuf_issupported(psock, option))
+            {
+              return -ENOPROTOOPT;
+            }
+
+          /* Verify that option is the size of an 'int'.  Should also check
+           * that 'value' is properly aligned for an 'int'
+           */
+
+          if (value_len != sizeof(int))
+            {
+              return -EINVAL;
+            }
+
+          /* Get the requested buffer size */
+
+          buffersize = *(FAR int *)value;
+          if (buffersize < 0)
+            {
+              return -EINVAL;
+            }
+
+#if defined(CONFIG_NET_MAX_RECV_BUFSIZE) && CONFIG_NET_MAX_RECV_BUFSIZE > 0
+          if (option == SO_RCVBUF)
+            {
+              buffersize = MIN(buffersize, CONFIG_NET_MAX_RECV_BUFSIZE);
+            }
+#endif
+
+#if defined(CONFIG_NET_MAX_SEND_BUFSIZE) && CONFIG_NET_MAX_SEND_BUFSIZE > 0
+          if (option == SO_SNDBUF)
+            {
+              buffersize = MIN(buffersize, CONFIG_NET_MAX_SEND_BUFSIZE);
+            }
+#endif
+
+          conn_lock(conn);
+
+#ifdef NET_HAVE_CONN_RECVBUFS
+          if (option == SO_RCVBUF)
+            {
+              conn->s_rcvbufs = buffersize;
+            }
+#endif
+
+#ifdef NET_HAVE_CONN_SNDBUFS
+          if (option == SO_SNDBUF)
+            {
+              conn->s_sndbufs = buffersize;
+            }
+#endif
+
+          conn_unlock(conn);
+        }
+        break;
+
       /* There options are only valid when used with getopt */
 
       case SO_ACCEPTCONN: /* Reports whether socket listening is enabled */

@@ -209,6 +209,53 @@ static int psock_socketlevel_option(FAR struct socket *psock, int option,
         }
         break;
 
+      /* The socket buffer limits are common to the connection structure,
+       * so they are reported here once instead of once per protocol.  See
+       * conn_sockbuf_issupported() for which sockets this applies to.
+       */
+
+      case SO_RCVBUF:     /* Reports receive buffer size */
+      case SO_SNDBUF:     /* Reports send buffer size */
+        {
+          int buffersize = 0;
+
+          if (!conn_sockbuf_issupported(psock, option))
+            {
+              return -ENOPROTOOPT;
+            }
+
+          /* Verify that option is the size of an 'int'.  Should also check
+           * that 'value' is properly aligned for an 'int'
+           */
+
+          if (*value_len < sizeof(int))
+            {
+              return -EINVAL;
+            }
+
+          conn_lock(conn);
+
+#ifdef NET_HAVE_CONN_RECVBUFS
+          if (option == SO_RCVBUF)
+            {
+              buffersize = conn->s_rcvbufs;
+            }
+#endif
+
+#ifdef NET_HAVE_CONN_SNDBUFS
+          if (option == SO_SNDBUF)
+            {
+              buffersize = conn->s_sndbufs;
+            }
+#endif
+
+          conn_unlock(conn);
+
+          *(FAR int *)value = buffersize;
+          *value_len        = sizeof(int);
+        }
+        break;
+
       default:
         return -ENOPROTOOPT;
     }
