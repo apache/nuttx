@@ -23,6 +23,9 @@
 
 """Regression tests for defconfig comparison."""
 
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,6 +48,33 @@ class LoadConfigFileTest(unittest.TestCase):
                 load_config_file(config),
                 {"CONFIG_DISABLED": "n", "CONFIG_VALUE": '"speed=fast"'},
             )
+
+
+@unittest.skipUnless(shutil.which("cmake"), "requires CMake")
+class DefconfigTreeTest(unittest.TestCase):
+    def test_switch_to_standalone_defconfig(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "base").write_text("CONFIG_ARCH_SIM=y\n", encoding="utf-8")
+            (work / "child").write_text(
+                '#include "base"\nCONFIG_PM=y\n', encoding="utf-8"
+            )
+
+            for name in ("child", "base", "child"):
+                subprocess.run(
+                    [
+                        "cmake",
+                        f"-DNUTTX_DIR={root}",
+                        f"-DNUTTX_BINARY_DIR={work}",
+                        f"-DNUTTX_DEFCONFIG={work / name}",
+                        f"-DPython3_EXECUTABLE={sys.executable}",
+                        "-P",
+                        root / "cmake/nuttx_process_config.cmake",
+                    ],
+                    check=True,
+                )
+                self.assertEqual((work / "config_tree.json").exists(), name == "child")
 
 
 if __name__ == "__main__":
