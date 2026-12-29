@@ -476,7 +476,12 @@ static ssize_t local_send(FAR struct socket *psock,
               return ret;
             }
 
+          /* Limit a nonblocking stream send to the space available in
+           * the FIFO, even when nonblocking mode was set on the socket.
+           */
+
           ret = local_send_packet(&conn->lc_outfile, buf, len,
+                                  _SS_ISNONBLOCK(conn->lc_conn.s_flags) ||
                                   (flags & MSG_DONTWAIT) != 0);
           nxmutex_unlock(&conn->lc_sendlock);
 

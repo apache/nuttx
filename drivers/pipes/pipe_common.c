@@ -72,6 +72,23 @@
  ****************************************************************************/
 
 /****************************************************************************
+ * Name: pipecommon_writable
+ *
+ * Description:
+ *   Use the same free-space test at poll setup and when a read wakes
+ *   writers.  Honor a larger threshold requested by the application.
+ *
+ ****************************************************************************/
+
+static bool pipecommon_writable(FAR struct pipe_dev_s *dev)
+{
+  size_t space = circbuf_space(&dev->d_buffer);
+
+  return space >= MIN(PIPE_BUF, dev->d_bufsize) &&
+         space > dev->d_polloutthrd;
+}
+
+/****************************************************************************
  * Name: pipecommon_wakeup
  ****************************************************************************/
 
@@ -534,11 +551,9 @@ ssize_t pipecommon_read(FAR struct file *filep, FAR char *buffer, size_t len)
 
   nread = circbuf_read(&dev->d_buffer, buffer, len);
 
-  /* Notify all poll/select waiters that they can write to the
-   * FIFO when buffer can accept more than d_polloutthrd bytes.
-   */
+  /* Wake poll waiters when a short write can make progress. */
 
-  if (circbuf_used(&dev->d_buffer) <= (dev->d_bufsize - dev->d_polloutthrd))
+  if (pipecommon_writable(dev))
     {
       pipecommon_pollnotify(dev, POLLOUT);
     }
@@ -625,7 +640,8 @@ ssize_t pipecommon_write(FAR struct file *filep, FAR const char *buffer,
        * the buffer untouched.  Check space under the buffer lock.
        */
 
-      if ((filep->f_oflags & O_NONBLOCK) != 0 && len <= PIPE_BUF &&
+      if (nwritten == 0 && (filep->f_oflags & O_NONBLOCK) != 0 &&
+          len <= MIN(PIPE_BUF, dev->d_bufsize) &&
           circbuf_space(&dev->d_buffer) < len)
         {
           rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
@@ -804,6 +820,18 @@ ssize_t pipecommon_writev(FAR struct file *filep, FAR struct uio *uio)
 
               uio_advance(uio, ntotal);
               return ntotal;
+            }
+
+          /* Reserve room for the entire short request before copying
+           * the first nonempty segment.  The buffer lock is held here.
+           */
+
+          if (ntotal == 0 && (filep->f_oflags & O_NONBLOCK) != 0 &&
+              total <= MIN(PIPE_BUF, dev->d_bufsize) &&
+              circbuf_space(&dev->d_buffer) < total)
+            {
+              rspin_unlock_irqrestore_nopreempt(&dev->d_bflock, flags);
+              return -EAGAIN;
             }
 
           /* Would the next write overflow the circular buffer? */
@@ -1040,14 +1068,11 @@ int pipecommon_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
 
       nbytes = circbuf_used(&dev->d_buffer);
 
-      /* Notify the POLLOUT event if the pipe buffer can accept
-       * more than d_polloutthrd bytes, but only if
-       * there is readers.
-       */
+      /* Match the wakeup condition used by pipecommon_read(). */
 
       eventset = 0;
       if ((filep->f_oflags & O_ACCMODE) != O_RDONLY &&
-          nbytes < dev->d_bufsize - dev->d_polloutthrd)
+          pipecommon_writable(dev))
         {
           eventset |= POLLOUT;
         }
@@ -1071,11 +1096,11 @@ int pipecommon_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
           eventset |= POLLHUP;
         }
 
-      /* POLLERR with POLLOUT, if no readers and policy 0 (write() gives
-       * EPIPE at once, as on Linux).
+      /* A broken pipe fails immediately, even if the space available
+       * is below the threshold for POLLOUT.
        */
 
-      if ((eventset & POLLOUT) &&
+      if ((filep->f_oflags & O_ACCMODE) != O_RDONLY &&
           PIPE_IS_POLICY_0(dev->d_flags) &&
           dev->d_nreaders <= 0)
         {
