@@ -702,6 +702,7 @@ static const char *g_white_content_list[] =
   "Initialize",
   "Uninitialize",
   "DecodeFrame2",
+  "DecodeFrameNoDelay",
   "FlushFrame",
   "SetOption",
   "GetOption",
