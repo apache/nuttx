@@ -510,7 +510,7 @@ static int v4l2_ioctl(FAR struct file *filep,
 #endif
 
       default:
-        if (v4l2->vops->private_ioctl != NULL)
+        if (VIDIOC_PRIVATE_VALID(cmd) && v4l2->vops->private_ioctl != NULL)
           {
             return v4l2->vops->private_ioctl(filep, cmd, arg);
           }
