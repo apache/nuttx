@@ -102,10 +102,11 @@ typedef struct imgdata_interval_s
  * Parameters:
  *   result - 0 on success, non-zero error code on failure
  *   size   - Number of bytes captured. A driver that sets
- *            IMGDATA_CAP_DROP_FRAME reports a dropped frame with 0: it
- *            had no buffer (set_buf was called with addr=NULL) and
- *            consumed the frame without storing data. The upper layer
- *            re-supplies a buffer via set_buf when one becomes available.
+ *            IMGDATA_CAP_DROP_FRAME reports a dropped frame with 0 and
+ *            result 0: it had no buffer (set_buf was called with
+ *            addr=NULL) and consumed the frame without storing data.
+ *            The upper layer re-supplies a buffer via set_buf when one
+ *            becomes available.
  *   ts     - Timestamp of the captured frame
  *   arg    - Opaque argument passed to start_capture
  */

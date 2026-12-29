@@ -2286,12 +2286,21 @@ static int complete_capture(uint8_t err_code,
       return -EINVAL;
     }
 
-  /* Drop-frame callback (size=0): skip frame processing,
+  /* Drop-frame callback (err_code=0 and size=0): skip frame processing,
    * go directly to set next buffer.
    */
 
-  if (datasize == 0 &&
+  if (datasize == 0 && err_code == 0 &&
       (cmng->imgdata->caps & IMGDATA_CAP_DROP_FRAME) != 0)
+    {
+      goto set_next_buf;
+    }
+
+  /* An error callback without an in-flight buffer has no frame to
+   * complete.
+   */
+
+  if (err_code != 0 && type_inf->bufinf.vbuf_next == NULL)
     {
       goto set_next_buf;
     }
