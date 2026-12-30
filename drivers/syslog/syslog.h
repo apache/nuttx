@@ -284,28 +284,6 @@ void syslog_add_intbuffer(FAR const char *buffer, size_t buflen);
 #endif
 
 /****************************************************************************
- * Name: syslog_flush_intbuffer
- *
- * Description:
- *   Flush any characters that may have been added to the interrupt buffer
- *   to the SYSLOG device.
- *
- * Input Parameters:
- *   force   - Use the force() method of the channel vs. the putc() method.
- *
- * Returned Value:
- *   None
- *
- * Assumptions:
- *   Interrupts may or may not be disabled.
- *
- ****************************************************************************/
-
-#ifdef CONFIG_SYSLOG_INTBUFFER
-void syslog_flush_intbuffer(bool force);
-#endif
-
-/****************************************************************************
  * Name: syslog_write_foreach
  *
  * Description:
