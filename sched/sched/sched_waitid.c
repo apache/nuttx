@@ -349,6 +349,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
   bool retains = false;
   bool found = false;
   sigset_t set;
+  irqstate_t flags;
   int ret;
 
   /* Create a signal set that contains only SIGCHLD */
@@ -358,6 +359,8 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
   for (; ; )
     {
+      flags = enter_critical_section();
+
 #ifdef CONFIG_SCHED_CHILD_STATUS
       /* Another thread can change the action for SIGCHLD while we wait */
 
@@ -375,6 +378,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
           if (child != NULL)
             {
               report_child(rtcb, child, info, options, usage);
+              leave_critical_section(flags);
               return OK;
             }
         }
@@ -388,6 +392,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
       if (!found && !child_running(rtcb, idtype, id))
         {
+          leave_critical_section(flags);
           return -ECHILD;
         }
 
@@ -404,12 +409,14 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
           info->si_signo = 0;
           info->si_pid   = 0;
+          leave_critical_section(flags);
           return OK;
         }
 
       /* Wait for the next SIGCHLD */
 
       ret = nxsig_timedwait(&set, info, NULL);
+      leave_critical_section(flags);
       if (ret < 0)
         {
           return ret;
