@@ -10,6 +10,13 @@
 # macOS can compilation is not currently supported
 -Darwin,sim:can
 
+# Build selected configurations with Clang
+-,sim:baromonitor
+-,sim:configdata
+/sim/*/*/*/baromonitor,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/configdata,CONFIG_SIM_TOOLCHAIN_CLANG
+/sim/*/*/*/bas,CONFIG_SIM_TOOLCHAIN_CLANG
+
 # Boards build by CMake
 CMake,sim:alsa
 CMake,sim:bluetooth
