@@ -2519,6 +2519,16 @@ static ssize_t mmcsd_read(FAR struct inode *inode, unsigned char *buffer,
           return ret;
         }
 
+      /* Reject the entire request before issuing the first chunk. */
+
+      if (startsector >= part->nblocks ||
+          nsectors > part->nblocks - startsector ||
+          startsector > SIZE_MAX - nsectors)
+        {
+          mmcsd_unlock(priv);
+          return -EINVAL;
+        }
+
       ret = nsectors;
       endsector = startsector + nsectors;
       blocklimit = mmcsd_blocklimit(priv);
@@ -2606,6 +2616,16 @@ static ssize_t mmcsd_write(FAR struct inode *inode,
       if (ret < 0)
         {
           return ret;
+        }
+
+      /* Reject the entire request before issuing the first chunk. */
+
+      if (startsector >= part->nblocks ||
+          nsectors > part->nblocks - startsector ||
+          startsector > SIZE_MAX - nsectors)
+        {
+          mmcsd_unlock(priv);
+          return -EINVAL;
         }
 
       ret = nsectors;
