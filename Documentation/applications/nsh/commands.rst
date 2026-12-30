@@ -2171,6 +2171,45 @@ NuttX enforces ``-n`` and ``-s`` only; setting another limit fails.
   nsh> ulimit -H -s
   unlimited
 
+.. _cmdumask:
+
+``umask`` Display or Set File Creation Mask
+===========================================
+
+**Command Syntax**::
+
+  umask [-S] [<octal-mask>]
+
+**Synopsis**. Display or set the file mode creation mask of the current
+shell. The mask must be an octal value from ``0`` to ``0777``. Each bit set
+in the mask removes the corresponding permission from newly created files
+and directories. For example, ``umask 027`` makes a file requested with
+mode ``666`` have mode ``640``, and a directory requested with mode ``777``
+have mode ``750``. Changing the mask does not affect existing files.
+
+The mask is inherited by tasks created by the shell. With no arguments,
+``umask`` prints the current mask in octal. The ``-S`` option prints the
+permissions that remain allowed in symbolic form. Only octal masks can be
+used to set the mask.
+
+This command requires ``CONFIG_FS_PERMISSION`` and is disabled by
+``CONFIG_NSH_DISABLE_UMASK``. See :ref:`file-permission` for the filesystems
+that store and enforce file permissions.
+
+**Example**::
+
+  nsh> umask 027
+  nsh> umask
+  0027
+  nsh> umask -S
+  u=rwx,g=rx,o=
+  nsh> echo secret > /tmp/secret
+  nsh> mkdir /tmp/private
+  nsh> ls -l /tmp
+  /tmp:
+   drwxr-x---   2       0       0           0 2026-12-30 07:12 private/
+   -rw-r-----   1       0       0           7 2026-12-30 07:12 secret
+
 .. _cmdumount:
 
 ``umount`` Unmount a File System

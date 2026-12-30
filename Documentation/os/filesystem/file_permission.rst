@@ -139,6 +139,14 @@ Who enforces what
 * **FAT / ROMFS** — No Unix ownership on disk; entry still gated by the
   mountpoint ``i_mode``
 
+File creation mask
+==================
+
+The NSH :ref:`umask <cmdumask>` command displays or changes the current
+shell's file mode creation mask. The kernel applies this mask when creating
+new files and directories, before the resulting permission bits are used by
+the access checks described above.
+
 Execute permission
 ==================
 
