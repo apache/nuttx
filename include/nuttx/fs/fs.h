@@ -263,8 +263,7 @@ struct fs_dirent_s
   FAR char *fd_path;
 
   /* True if this stream replays a cached directory listing rather than
-   * reading the live directory.  Set by pathcache; filesystems leave it
-   * zeroed by allocating their dirent structures with zalloc.
+   * reading the live directory.
    */
 
   bool fd_pathcache;

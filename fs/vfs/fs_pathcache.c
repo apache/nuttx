@@ -396,7 +396,14 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
   if ((oflags & O_ACCMODE) != O_RDONLY ||
       ((oflags & O_CREAT) && (oflags & O_EXCL)))
     {
-      /* A create changes the parent directory's contents. */
+      /* A writable open invalidates the cached read-only snapshot, and a
+       * create changes the parent directory's listing.
+       */
+
+      if ((oflags & O_ACCMODE) != O_RDONLY)
+        {
+          lru_cache_remove(&g_pathcache, abspath, strlen(abspath) + 1);
+        }
 
       if (oflags & O_CREAT)
         {
@@ -546,7 +553,12 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
         }
 
       count = 0;
-      while (inode->u.i_mops->readdir(inode, tmpdir, &entry) == OK)
+
+      /* readdir() returns 0 or a positive count per entry; only a negative
+       * value means end-of-directory or error.
+       */
+
+      while (inode->u.i_mops->readdir(inode, tmpdir, &entry) >= 0)
         {
           count++;
         }
@@ -791,7 +803,7 @@ int pathcache_close(FAR struct file *filep, FAR const char *path)
    * entry is still valid, so there is nothing to do.
    */
 
-  if (!(filep->f_oflags & O_WRONLY))
+  if ((filep->f_oflags & O_ACCMODE) == O_RDONLY)
     {
       return OK;
     }

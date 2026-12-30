@@ -140,6 +140,14 @@ static int open_mountpoint(FAR struct inode *inode, FAR const char *relpath,
 #endif
     {
       ret = inode->u.i_mops->opendir(inode, relpath, dir);
+      if (ret >= 0)
+        {
+          /* Not all filesystems zero their dirent (littlefs uses malloc),
+           * so initialize fd_pathcache explicitly.
+           */
+
+          (*dir)->fd_pathcache = false;
+        }
     }
 
   if (ret >= 0)
