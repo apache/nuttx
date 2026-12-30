@@ -110,7 +110,11 @@ FAR void *tdelete(FAR const void *key, FAR void **rootp,
 
       pred           = *link;
       *link          = pred->child[0];
-      pred->child[0] = node->child[0];
+      if (pred != node->child[0])
+        {
+          pred->child[0] = node->child[0];
+        }
+
       pred->child[1] = node->child[1];
       pred->height   = node->height;
       *path[k]       = pred;
