@@ -280,7 +280,7 @@ FAR struct tcb_s *nxtask_setup_fork(start_t retaddr, bool vfork)
             {
               /* The child uses the heap of the parent: see group_leave() */
 
-              child->group->tg_flags |= GROUP_FLAG_VFORK;
+              atomic_or(&child->group->tg_flags, GROUP_FLAG_VFORK);
             }
         }
 #ifdef CONFIG_ARCH_HAVE_FORK

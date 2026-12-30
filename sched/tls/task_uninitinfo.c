@@ -94,7 +94,7 @@ static void task_uninit_stream(FAR struct task_group_s *group)
        * allocator.
        */
 
-      if ((group->tg_flags & GROUP_FLAG_PRIVILEGED) != 0)
+      if ((atomic_read(&group->tg_flags) & GROUP_FLAG_PRIVILEGED) != 0)
 #endif
         {
           group_free(group, stream);
@@ -132,7 +132,8 @@ void task_uninit_info(FAR struct task_group_s *group)
    * vfork() child uses the heap of its parent, which stays.
    */
 
-  if ((group->tg_flags & (GROUP_FLAG_PRIVILEGED | GROUP_FLAG_VFORK)) == 0)
+  if ((atomic_read(&group->tg_flags) &
+       (GROUP_FLAG_PRIVILEGED | GROUP_FLAG_VFORK)) == 0)
     {
       return;
     }
@@ -159,7 +160,7 @@ void task_uninit_info(FAR struct task_group_s *group)
        * environment.
        */
 
-      if ((group->tg_flags & GROUP_FLAG_PRIVILEGED) != 0)
+      if ((atomic_read(&group->tg_flags) & GROUP_FLAG_PRIVILEGED) != 0)
 #endif
         {
           group_free(group, entry);

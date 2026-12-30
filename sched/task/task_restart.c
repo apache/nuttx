@@ -124,7 +124,7 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
    * all of the old child threads have been removed.
    */
 
-  tcb->group->tg_flags &= ~GROUP_FLAG_EXITING;
+  atomic_and(&tcb->group->tg_flags, ~GROUP_FLAG_EXITING);
 #endif
 
   /* Remove the TCB from whatever list it is in.  After this point, the TCB

@@ -363,7 +363,8 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
 #if defined(CONFIG_SCHED_HAVE_PARENT) && defined(CONFIG_SCHED_CHILD_STATUS)
       /* Report SA_NOCLDWAIT, so that a restore of oact keeps it */
 
-      if (signo == SIGCHLD && (group->tg_flags & GROUP_FLAG_NOCLDWAIT) != 0)
+      if (signo == SIGCHLD &&
+          (atomic_read(&group->tg_flags) & GROUP_FLAG_NOCLDWAIT) != 0)
         {
           oact->sa_flags |= SA_NOCLDWAIT;
         }
@@ -547,7 +548,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
         {
           /* Mark that status should be not be retained */
 
-          group->tg_flags |= GROUP_FLAG_NOCLDWAIT;
+          atomic_or(&group->tg_flags, GROUP_FLAG_NOCLDWAIT);
 
           /* Free all pending exit status */
 
@@ -555,7 +556,7 @@ int nxsig_action(int signo, FAR const struct sigaction *act,
         }
       else
         {
-          group->tg_flags &= ~GROUP_FLAG_NOCLDWAIT;
+          atomic_and(&group->tg_flags, ~GROUP_FLAG_NOCLDWAIT);
         }
 
       leave_critical_section(flags);
@@ -667,7 +668,8 @@ int nxsig_dupactions(FAR struct task_group_s *group,
    */
 
   flags = enter_critical_section();
-  group->tg_flags |= parent->tg_flags & GROUP_FLAG_NOCLDWAIT;
+  atomic_or(&group->tg_flags,
+            atomic_read(&parent->tg_flags) & GROUP_FLAG_NOCLDWAIT);
   leave_critical_section(flags);
 #endif
 

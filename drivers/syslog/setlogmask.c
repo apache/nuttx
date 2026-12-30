@@ -69,7 +69,7 @@ static void task_syslogmask(FAR struct tcb_s *tcb, FAR void *arg)
     {
       addrenv_select(tcb->addrenv_own, &oldenv);
     }
-  else if ((group->tg_flags & GROUP_FLAG_PRIVILEGED) == 0)
+  else if ((atomic_read(&group->tg_flags) & GROUP_FLAG_PRIVILEGED) == 0)
     {
       return;
     }

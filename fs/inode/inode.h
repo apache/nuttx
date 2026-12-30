@@ -53,7 +53,7 @@
        { \
           FAR struct tcb_s *tcb = nxsched_get_tcb(nxsched_gettid()); \
           if (tcb != NULL && tcb->group != NULL && \
-              (tcb->group->tg_flags & GROUP_FLAG_FD_BACKTRACE) != 0) \
+              (atomic_read(&tcb->group->tg_flags) & GROUP_FLAG_FD_BACKTRACE) != 0) \
             { \
               (fdp)->f_backtrace = \
                 backtrace_record(CONFIG_FS_BACKTRACE_SKIP); \

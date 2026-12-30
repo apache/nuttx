@@ -49,5 +49,5 @@ int issetugid(void)
   FAR struct task_group_s *rgroup = rtcb->group;
 
   DEBUGASSERT(rgroup != NULL);
-  return (rgroup->tg_flags & GROUP_FLAG_SECURE_EXEC) != 0;
+  return (atomic_read(&rgroup->tg_flags) & GROUP_FLAG_SECURE_EXEC) != 0;
 }

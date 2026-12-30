@@ -295,7 +295,7 @@ static int check_children(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id)
 
   /* Without the child status, the wait loop checks the running children */
 
-  if ((rtcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) != 0)
+  if ((atomic_read(&rtcb->group->tg_flags) & GROUP_FLAG_NOCLDWAIT) != 0)
     {
       return OK;
     }
@@ -361,7 +361,8 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 #ifdef CONFIG_SCHED_CHILD_STATUS
       /* Another thread can change the action for SIGCHLD while we wait */
 
-      retains = (rtcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0;
+      retains = (atomic_read(&rtcb->group->tg_flags) &
+                 GROUP_FLAG_NOCLDWAIT) == 0;
       found   = false;
       if (retains)
         {

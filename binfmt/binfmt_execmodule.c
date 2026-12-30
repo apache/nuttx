@@ -418,8 +418,9 @@ int exec_module(FAR struct binary_s *binp,
           group->tg_sgid = binp->gid;
         }
 
-      group->tg_flags |= GROUP_FLAG_SECURE_EXEC;
-      group->tg_flags &= ~(GROUP_FLAG_FD_BACKTRACE | GROUP_FLAG_DUMPABLE);
+      atomic_or(&group->tg_flags, GROUP_FLAG_SECURE_EXEC);
+      atomic_and(&group->tg_flags,
+                 ~(GROUP_FLAG_FD_BACKTRACE | GROUP_FLAG_DUMPABLE));
 #ifndef CONFIG_DISABLE_ENVIRON
       ret = env_sanitize_secure(group->tg_info);
       if (ret < 0)
@@ -478,7 +479,7 @@ int exec_module(FAR struct binary_s *binp,
    * process.
    */
 
-  tcb->group->tg_flags |= GROUP_FLAG_EXECED;
+  atomic_or(&tcb->group->tg_flags, GROUP_FLAG_EXECED);
 #endif
 
   /* Then activate the task at the provided priority */
