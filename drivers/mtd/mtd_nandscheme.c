@@ -295,9 +295,19 @@ int nandscheme_build4096(FAR struct nand_scheme_s *scheme,
                          unsigned int sparesize, unsigned int eccoffset)
 {
   uint8_t eccsize = g_nand_sparescheme4096.eccsize;
+  unsigned int nxbytes;
   int i;
 
-  if ((eccoffset + eccsize) > sparesize)
+  if (eccsize > CONFIG_MTD_NAND_MAXSPAREECCBYTES ||
+      sparesize < (unsigned int)eccsize + 2 ||
+      eccoffset > sparesize - eccsize)
+    {
+      return -E2BIG;
+    }
+
+  nxbytes = sparesize - eccsize - 2;
+  if (nxbytes > CONFIG_MTD_NAND_MAXSPAREEXTRABYTES ||
+      nxbytes > UINT8_MAX - 2)
     {
       return -E2BIG;
     }
@@ -310,7 +320,7 @@ int nandscheme_build4096(FAR struct nand_scheme_s *scheme,
       scheme->eccbytepos[i] = eccoffset + i;
     }
 
-  scheme->nxbytes = sparesize - eccsize - 2;
+  scheme->nxbytes = (uint8_t)nxbytes;
 
   for (i = 0; i < scheme->nxbytes; i++)
     {
@@ -318,4 +328,4 @@ int nandscheme_build4096(FAR struct nand_scheme_s *scheme,
     }
 
   return OK;
-};
+}
