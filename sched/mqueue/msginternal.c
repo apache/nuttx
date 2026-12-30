@@ -154,7 +154,7 @@ static void nxmsg_wakeup(FAR struct msgq_s *msgq)
 
   if (need_switch)
     {
-      up_switch_context(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
     }
 }
 
@@ -190,7 +190,7 @@ static void nxmsg_wakeup_list(FAR dq_queue_t *list, FAR int16_t *nwait)
 
   if (need_switch)
     {
-      up_switch_context(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
     }
 }
 

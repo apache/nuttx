@@ -86,7 +86,7 @@ static int restart_handler(FAR void *cookie)
 
   if (nxsched_remove_readytorun(tcb))
     {
-      up_switch_context(this_task(), tcb);
+      nxsched_switch(this_task(), tcb);
     }
 
   leave_critical_section(flags);

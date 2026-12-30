@@ -204,7 +204,7 @@ clock_t nxsched_process_roundrobin(FAR struct tcb_s *tcb, clock_t ticks,
             }
           else if (nxsched_switch_running(tcb->cpu, true))
             {
-              up_switch_context(this_task(), rtcb);
+              nxsched_switch(this_task(), rtcb);
             }
 #else
           /* Just resetting the task priority to its current value.

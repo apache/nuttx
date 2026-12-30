@@ -89,7 +89,7 @@ static int nxsched_suspend_handler(FAR void *cookie)
 
   if (switch_needed)
     {
-      up_switch_context(this_task(), tcb);
+      nxsched_switch(this_task(), tcb);
     }
 
   leave_critical_section(flags);
