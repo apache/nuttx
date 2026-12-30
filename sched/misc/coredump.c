@@ -57,11 +57,13 @@
  * Private Data
  ****************************************************************************/
 
-#ifdef PAGESIZE
-#  define ELF_PAGESIZE    PAGESIZE
-#else
-#  define ELF_PAGESIZE    1024
-#endif
+/* Segment alignment only pads the dump to page granularity.  GDB reads
+ * segments by p_offset/p_filesz and does not require page alignment, so a
+ * smaller power-of-two alignment shrinks the core file (less zero padding
+ * between segments).  64 matches the stack segment alignment below.
+ */
+
+#define ELF_PAGESIZE    64
 
 #if defined(CONFIG_BOARD_COREDUMP_BLKDEV) || \
     defined(CONFIG_BOARD_COREDUMP_MTDDEV) || \
