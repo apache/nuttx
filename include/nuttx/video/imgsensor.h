@@ -137,6 +137,8 @@
 #define IMGSENSOR_PIX_FMT_ENTROPY          V4L2_PIX_FMT_ENTROPY
 #define IMGSENSOR_PIX_FMT_Z16              V4L2_PIX_FMT_Z16
 #define IMGSENSOR_PIX_FMT_SRGGB10P         V4L2_PIX_FMT_SRGGB10P
+#define IMGSENSOR_PIX_FMT_H264             V4L2_PIX_FMT_H264
+#define IMGSENSOR_PIX_FMT_HEVC             V4L2_PIX_FMT_HEVC
 
 /* imgsensor_mipi_csi_cfg_t.line_sync: source of the receiver line timing */
 

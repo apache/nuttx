@@ -56,6 +56,8 @@
 #define IMGDATA_PIX_FMT_ENTROPY          V4L2_PIX_FMT_ENTROPY
 #define IMGDATA_PIX_FMT_Z16              V4L2_PIX_FMT_Z16
 #define IMGDATA_PIX_FMT_SRGGB10P         V4L2_PIX_FMT_SRGGB10P
+#define IMGDATA_PIX_FMT_H264             V4L2_PIX_FMT_H264
+#define IMGDATA_PIX_FMT_HEVC             V4L2_PIX_FMT_HEVC
 
 /* Flags for imgdata_s.caps */
 

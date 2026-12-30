@@ -48,6 +48,7 @@
 #include <nuttx/wqueue.h>
 
 #include "video_fake.h"
+#include "video_fake_stream.h"
 
 struct video_fake_glyph_s
 {
@@ -417,6 +418,12 @@ static int video_fake_format_to_internal(uint32_t format)
       case V4L2_PIX_FMT_ENTROPY:
         return IMGDATA_PIX_FMT_ENTROPY;
 
+      case V4L2_PIX_FMT_H264:
+        return IMGDATA_PIX_FMT_H264;
+
+      case V4L2_PIX_FMT_HEVC:
+        return IMGDATA_PIX_FMT_HEVC;
+
       default:
         return -EINVAL;
     }
@@ -450,6 +457,12 @@ static uint32_t video_fake_internal_to_format(uint32_t format)
       case IMGDATA_PIX_FMT_ENTROPY:
         return V4L2_PIX_FMT_ENTROPY;
 
+      case IMGDATA_PIX_FMT_H264:
+        return V4L2_PIX_FMT_H264;
+
+      case IMGDATA_PIX_FMT_HEVC:
+        return V4L2_PIX_FMT_HEVC;
+
       default:
         return 0;
     }
@@ -479,6 +492,12 @@ static FAR const char *video_fake_format_description(uint32_t format)
 
       case V4L2_PIX_FMT_ENTROPY:
         return "Entropy stub";
+
+      case V4L2_PIX_FMT_H264:
+        return "H.264 stream";
+
+      case V4L2_PIX_FMT_HEVC:
+        return "HEVC stream";
 
       default:
         return "RGB565";
@@ -796,6 +815,16 @@ video_fake_check(FAR const struct video_fake_s *priv,
   size_t i;
 
   if (fourcc == 0 || numerator == 0)
+    {
+      return -EINVAL;
+    }
+
+  /* 4:2:0 cropping works in pairs of samples, so a stream needs even
+   * dimensions.
+   */
+
+  if ((format == IMGDATA_PIX_FMT_H264 || format == IMGDATA_PIX_FMT_HEVC) &&
+      !video_fake_stream_supported(format, width, height))
     {
       return -EINVAL;
     }
@@ -1364,6 +1393,7 @@ static void video_fake_worker(FAR void *arg)
   uint32_t frame;
   uint32_t generation;
   uint32_t elapsed;
+  uint32_t frame_flags = 0;
   clock_t since_base;
   uint8_t result = 0;
   clock_t now;
@@ -1409,6 +1439,14 @@ static void video_fake_worker(FAR void *arg)
           result = EINVAL;
           length = size;
         }
+      else if (priv->pixel_format == IMGDATA_PIX_FMT_H264 ||
+               priv->pixel_format == IMGDATA_PIX_FMT_HEVC)
+        {
+          length = video_fake_stream_encode(priv->pixel_format,
+                                            priv->width, priv->height,
+                                            frame, buffer, size,
+                                            &frame_flags);
+        }
       else
         {
           if (priv->pixel_format == IMGDATA_PIX_FMT_JPEG ||
@@ -1429,7 +1467,7 @@ static void video_fake_worker(FAR void *arg)
 
   clock_systime_timespec(&info.ts);
   info.size  = length;
-  info.flags = 0;
+  info.flags = frame_flags;
   callback(result, &info, callback_arg);
 
   flags = spin_lock_irqsave_nopreempt(&priv->lock);
@@ -2014,10 +2052,17 @@ static int video_fake_start_capture(FAR struct imgdata_s *data,
       return ret;
     }
 
-  if (format->pixelformat == IMGDATA_PIX_FMT_JPEG ||
-      format->pixelformat == IMGDATA_PIX_FMT_JPEG_WITH_SUBIMG ||
-      format->pixelformat == IMGDATA_PIX_FMT_ENTROPY ||
-      format->pixelformat == IMGDATA_PIX_FMT_UYVY)
+  if (format->pixelformat == IMGDATA_PIX_FMT_H264 ||
+      format->pixelformat == IMGDATA_PIX_FMT_HEVC)
+    {
+      frame_bytes = video_fake_stream_max_len(format->pixelformat,
+                                              format->width,
+                                              format->height);
+    }
+  else if (format->pixelformat == IMGDATA_PIX_FMT_JPEG ||
+           format->pixelformat == IMGDATA_PIX_FMT_JPEG_WITH_SUBIMG ||
+           format->pixelformat == IMGDATA_PIX_FMT_ENTROPY ||
+           format->pixelformat == IMGDATA_PIX_FMT_UYVY)
     {
       frame_bytes = format->width * format->height *
         ((format->pixelformat == IMGDATA_PIX_FMT_JPEG ||

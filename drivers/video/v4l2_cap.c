@@ -1519,7 +1519,9 @@ static size_t get_bufsize(FAR video_format_t *vf)
 
   if (vf->sizeimage > 0 &&
       (vf->pixelformat == V4L2_PIX_FMT_JPEG ||
-       vf->pixelformat == V4L2_PIX_FMT_ENTROPY))
+       vf->pixelformat == V4L2_PIX_FMT_ENTROPY ||
+       vf->pixelformat == V4L2_PIX_FMT_H264 ||
+       vf->pixelformat == V4L2_PIX_FMT_HEVC))
     {
       return vf->sizeimage;
     }
@@ -1567,7 +1569,24 @@ static size_t get_bufsize(FAR video_format_t *vf)
         return ret * 2;
       case V4L2_PIX_FMT_JPEG:
       case V4L2_PIX_FMT_ENTROPY:
+      case V4L2_PIX_FMT_H264:
+      case V4L2_PIX_FMT_HEVC:
         return ret;
+    }
+}
+
+/* Formats whose payload is an encoded bitstream rather than pixels. */
+
+static bool is_compressed_format(uint32_t pixelformat)
+{
+  switch (pixelformat)
+    {
+      case V4L2_PIX_FMT_H264:
+      case V4L2_PIX_FMT_HEVC:
+        return true;
+
+      default:
+        return false;
     }
 }
 
@@ -3027,6 +3046,18 @@ static int capture_try_fmt(FAR struct file *filep,
       return -EINVAL;
     }
 
+  /* A compressed bitstream is produced by the video stream only, and it
+   * always covers the whole sensor frame: a clipped rectangle would carry
+   * a width/height that no longer matches the encoded picture.
+   */
+
+  if (is_compressed_format(fmt->fmt.pix.pixelformat) &&
+      (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE ||
+       is_clipped(&type_inf->clip)))
+    {
+      return -EINVAL;
+    }
+
   switch (fmt->fmt.pix.pixelformat)
     {
       case V4L2_PIX_FMT_SUBIMG_UYVY:
@@ -3061,6 +3092,8 @@ static int capture_try_fmt(FAR struct file *filep,
       case V4L2_PIX_FMT_JPEG:
       case V4L2_PIX_FMT_ENTROPY:
       case V4L2_PIX_FMT_JPEG_WITH_SUBIMG:
+      case V4L2_PIX_FMT_H264:
+      case V4L2_PIX_FMT_HEVC:
         nr_fmt = 1;
         vf[CAPTURE_FMT_MAIN].width       = fmt->fmt.pix.width;
         vf[CAPTURE_FMT_MAIN].height      = fmt->fmt.pix.height;
@@ -3457,6 +3490,13 @@ static int capture_s_selection(FAR struct file *filep,
   if (type_inf->state != CAPTURE_STATE_STREAMOFF)
     {
       return -EBUSY;
+    }
+
+  /* Same rule as capture_try_fmt(): a bitstream is never clipped. */
+
+  if (is_compressed_format(type_inf->fmt[CAPTURE_FMT_MAIN].pixelformat))
+    {
+      return -EINVAL;
     }
 
   if (!validate_clip_setting(&clip->r, type_inf->fmt))
@@ -4014,6 +4054,8 @@ static int capture_enum_fmt(FAR struct file *filep,
           strlcpy(f->description,
                   cmng->imgsensor->fmtdescs[f->index].description,
                   sizeof(f->description));
+          f->flags = is_compressed_format(f->pixelformat) ?
+                       V4L2_FMT_FLAG_COMPRESSED : 0;
         }
     }
   else
