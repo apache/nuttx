@@ -424,6 +424,15 @@ static mqd_t nxmq_vopen(FAR const char *mq_name, int oflags, va_list ap)
   fd = file_dup(mq, 0, oflags);
   if (fd < 0)
     {
+      /* If this call created the message queue, remove its name so that a
+       * failed mq_open() with O_CREAT does not leave a queue behind.
+       */
+
+      if (created)
+        {
+          nxmq_unlink(mq_name);
+        }
+
       file_close(mq);
       file_deallocate(mq);
     }
