@@ -344,7 +344,12 @@ static int shmfs_truncate(FAR struct file *filep, off_t length)
       goto out;
     }
 
-  if (mm_map_exist(get_current_mm(), filep->f_inode))
+  /* A mapping points into the backing store, possibly from another task
+   * group, so it can only be replaced while the object is not mapped.
+   */
+
+  if (atomic_read(&object->nmaps) > 0 ||
+      mm_map_exist(get_current_mm(), filep->f_inode))
     {
       ret = -EBUSY;
       goto out;
@@ -464,29 +469,46 @@ static int shmfs_map_object(FAR struct shmfs_object_s *object,
 static int shmfs_add_map(FAR struct mm_map_entry_s *entry,
                          FAR struct inode *inode)
 {
+  FAR struct shmfs_object_s *object = inode->i_private;
   FAR struct mm_map_s *mm = get_current_mm();
   int ret;
+
+  ret = mm_map_lock();
+  if (ret < 0)
+    {
+      return ret;
+    }
 
   if (mm_map_find(mm, entry->vaddr, entry->length))
     {
       /* Reuse the existing record. It already owns the inode reference
-       * released in shmfs_munmap; a second one would never be dropped,
-       * since only this record is unmapped, leaking the inode and its
-       * backing store once the object is unlinked.
+       * and mapping count released in shmfs_munmap; a second one would
+       * never be dropped, since only this record is unmapped.
        */
 
+      mm_map_unlock();
       return OK;
     }
 
   entry->munmap = shmfs_munmap;
   entry->priv.p = (FAR void *)inode;
 
+  /* Bump nmaps before publishing the record so it cannot be unmapped
+   * before its count exists; ftruncate() checks it under object->lock.
+   */
+
+  atomic_add(&object->nmaps, 1);
   ret = mm_map_add(mm, entry);
   if (ret == OK)
     {
       inode_addref(inode);
     }
+  else
+    {
+      atomic_sub(&object->nmaps, 1);
+    }
 
+  mm_map_unlock();
   return ret;
 }
 
@@ -603,6 +625,7 @@ static int shmfs_munmap_partial(FAR struct task_group_s *group,
                                 FAR void *start, size_t length)
 {
   FAR struct mm_map_s *mm = get_group_mm(group);
+  FAR struct shmfs_object_s *object;
   FAR char *entry_end = (FAR char *)entry->vaddr + entry->length;
   FAR char *unmap_end = (FAR char *)start + length;
   off_t head;
@@ -667,6 +690,9 @@ static int shmfs_munmap_partial(FAR struct task_group_s *group,
 
       entry->length = head;
       inode_addref((FAR struct inode *)entry->priv.p);
+
+      object = ((FAR struct inode *)entry->priv.p)->i_private;
+      atomic_add(&object->nmaps, 1);
       return OK;
     }
 
@@ -699,6 +725,7 @@ static int shmfs_munmap(FAR struct task_group_s *group,
                         FAR void *start,
                         size_t length)
 {
+  FAR struct shmfs_object_s *object;
   FAR struct inode *inode;
   int ret;
 
@@ -720,6 +747,9 @@ static int shmfs_munmap(FAR struct task_group_s *group,
 
   if (ret == OK)
     {
+      object = inode->i_private;
+      atomic_sub(&object->nmaps, 1);
+
       ret = shmfs_release(inode);
     }
 

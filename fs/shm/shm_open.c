@@ -146,7 +146,8 @@ static int file_shm_open(FAR struct file *shm, FAR const char *name,
 
           /* A mapping points into the backing store, so keep it */
 
-          if (mm_map_exist(get_current_mm(), inode))
+          if (atomic_read(&object->nmaps) > 0 ||
+              mm_map_exist(get_current_mm(), inode))
             {
               nxmutex_unlock(&object->lock);
               ret = -EBUSY;

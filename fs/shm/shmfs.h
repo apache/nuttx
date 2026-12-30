@@ -61,6 +61,12 @@ struct shmfs_object_s
    */
 
   FAR void *paddr;
+
+  /* Number of mappings across all tasks; paddr must not be freed while
+   * it is non-zero.
+   */
+
+  atomic_t nmaps;
 };
 
 /****************************************************************************

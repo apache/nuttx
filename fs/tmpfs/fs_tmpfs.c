@@ -445,6 +445,22 @@ static int tmpfs_realloc_file(FAR struct tmpfs_file_s *tfo,
   size_t allocsize;
   size_t delta;
 
+  /* A mapping points into tfo_data, so the buffer must not move or be
+   * freed while the file is mapped.
+   */
+
+  if (tfo->tfo_maps > 0)
+    {
+      if (newsize > tfo->tfo_alloc)
+        {
+          return -ENOMEM;
+        }
+
+      memset(tfo->tfo_data + newsize, 0, tfo->tfo_alloc - newsize);
+      tfo->tfo_size = newsize;
+      return OK;
+    }
+
   /* Are we growing or shrinking the object? */
 
   if (newsize <= tfo->tfo_alloc)
@@ -2490,6 +2506,27 @@ out:
 }
 
 #ifdef CONFIG_FS_FILEMAP
+/****************************************************************************
+ * Name: tmpfs_release_mapping
+ *
+ * Description:
+ *   Drop one mapping and its file reference.  Called with the file locked;
+ *   the lock is released on return.
+ *
+ ****************************************************************************/
+
+static void tmpfs_release_mapping(FAR struct tmpfs_file_s *tfo)
+{
+  /* Give back memory grown for a mapping past EOF */
+
+  if (--tfo->tfo_maps == 0)
+    {
+      tmpfs_realloc_file(tfo, tfo->tfo_size);
+    }
+
+  tmpfs_release_lockedfile(tfo);
+}
+
 static int tmpfs_unmap(FAR struct task_group_s *group,
                        FAR struct mm_map_entry_s *entry,
                        FAR void *start, size_t length)
@@ -2515,13 +2552,25 @@ static int tmpfs_unmap(FAR struct task_group_s *group,
 
   if (length >= entry->length)
     {
-      /* Remove the mapping before dropping its file reference */
+      /* Lock the file first: once the entry is removed, the counts must
+       * be dropped.
+       */
+
+      ret = tmpfs_lock_file(tfo);
+      if (ret < 0)
+        {
+          return ret;
+        }
 
       ret = mm_map_remove(get_group_mm(group), entry);
-      if (ret >= 0)
+      if (ret < 0)
         {
-          ret = tmpfs_release_file(tfo);
+          tmpfs_unlock_file(tfo);
+          return ret;
         }
+
+      DEBUGASSERT(tfo->tfo_maps > 0);
+      tmpfs_release_mapping(tfo);
     }
 
   /* No.. We have been asked to "unmap' only a portion of the memory
@@ -2569,8 +2618,9 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
 {
   FAR struct tmpfs_file_s *tfo;
   FAR struct mm_map_s *mm;
+  FAR uint8_t *newdata;
   size_t mapend;
-  int ret = -EINVAL;
+  int ret;
 
   DEBUGASSERT(filep->f_priv != NULL);
 
@@ -2592,72 +2642,66 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
       return ret;
     }
 
-  tmpfs_lock_file(tfo);
+  ret = tmpfs_lock_file(tfo);
+  if (ret < 0)
+    {
+      goto errout_with_mmlock;
+    }
 
   if (map->offset < 0 || map->offset >= tfo->tfo_size || map->length == 0 ||
       map->length > SIZE_MAX - (size_t)map->offset)
     {
       ret = -EINVAL;
-      tmpfs_unlock_file(tfo);
-      goto errout_with_mmlock;
+      goto errout_with_lock;
     }
 
-  mapend = map->offset + map->length;
+  /* Keep the 8-bit tfo_maps in range */
 
-  /* A mapping that extends past the end of the file must have the region
-   * beyond EOF zero-filled (POSIX).  Instead of a private rammap() copy,
-   * grow the backing buffer to cover the mapping (tmpfs_realloc_file()
-   * zero-fills the newly exposed region) but keep the logical file size
-   * unchanged so read()/stat() are unaffected.
+  if (tfo->tfo_maps == UINT8_MAX)
+    {
+      ret = -ENOMEM;
+      goto errout_with_lock;
+    }
+
+  /* A mapping may extend past the end of the file.  Grow the shared
+   * backing buffer to cover the whole range while keeping the logical
+   * file size unchanged, so MAP_SHARED writes stay coherent.
    *
    * Growing past the current allocation reallocates and may move the
    * shared buffer, which would invalidate an existing mapping, so reject
-   * it when the object is already mapped.
+   * it when the object is already mapped (either counted in tfo_maps
+   * across tasks or reported by mm_map_exist() in this task group).
    */
 
+  mapend = map->offset + map->length;
   if (mapend > tfo->tfo_alloc)
     {
-      bool mapped;
-
-      tmpfs_unlock_file(tfo);
-      mapped = mm_map_exist(mm, tfo);
-      tmpfs_lock_file(tfo);
-
-      if (mapped)
+      if (tfo->tfo_maps > 0 || mm_map_exist(mm, tfo))
         {
           ret = -ENOMEM;
-          tmpfs_unlock_file(tfo);
-          goto errout_with_mmlock;
+          goto errout_with_lock;
         }
 
-      /* The file may have changed while the lock was dropped */
-
-      if (map->offset >= tfo->tfo_size || map->length == 0)
+      newdata = fs_large_realloc(tfo->tfo_data, mapend);
+      if (newdata == NULL)
         {
-          ret = -EINVAL;
-          tmpfs_unlock_file(tfo);
-          goto errout_with_mmlock;
+          ret = -ENOMEM;
+          goto errout_with_lock;
         }
 
-      mapend = map->offset + map->length;
+      tfo->tfo_data  = newdata;
+      tfo->tfo_alloc = mapend;
     }
 
-  if (mapend > tfo->tfo_size)
+  /* Zero past EOF only for the first mapping, so a later mapping sees
+   * what an earlier one wrote there.  The mapped tmpfs_realloc_file() guard
+   * keeps the tail beyond tfo_size zeroed while tfo_maps is non-zero.
+   */
+
+  if (tfo->tfo_maps == 0)
     {
-      size_t orig = tfo->tfo_size;
-
-      ret = tmpfs_realloc_file(tfo, mapend);
-      if (ret < 0)
-        {
-          tmpfs_unlock_file(tfo);
-          goto errout_with_mmlock;
-        }
-
-      /* tmpfs_realloc_file() bumps the logical size; restore it so that
-       * mmap() does not change the file size (POSIX).
-       */
-
-      tfo->tfo_size = orig;
+      memset(tfo->tfo_data + tfo->tfo_size, 0,
+             tfo->tfo_alloc - tfo->tfo_size);
     }
 
   map->vaddr = tfo->tfo_data + map->offset;
@@ -2665,12 +2709,11 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
   if (mm_map_find(mm, map->vaddr, map->length) != NULL)
     {
       /* Reuse the existing mapping entry: only entries in the mm_map list
-       * own a tfo_refs reference released by tmpfs_unmap().
+       * own tfo_refs/tfo_maps counts released by tmpfs_unmap().
        */
 
       ret = 0;
-      tmpfs_unlock_file(tfo);
-      goto errout_with_mmlock;
+      goto errout_with_lock;
     }
 
   map->priv.p = tfo;
@@ -2681,6 +2724,7 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
   if (ret >= 0)
     {
       tfo->tfo_refs++;
+      tfo->tfo_maps++;
 
       /* POSIX marks st_atime for update on the first access to the
        * mapping.  tmpfs cannot trap that access, so mark it here.
@@ -2688,7 +2732,14 @@ static int tmpfs_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *map)
 
       tmpfs_update_atime((FAR struct tmpfs_object_s *)tfo);
     }
+  else if (tfo->tfo_maps == 0)
+    {
+      /* Give back what was grown for this mapping */
 
+      tmpfs_realloc_file(tfo, tfo->tfo_size);
+    }
+
+errout_with_lock:
   tmpfs_unlock_file(tfo);
 
 errout_with_mmlock:
