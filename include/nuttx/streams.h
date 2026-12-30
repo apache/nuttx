@@ -228,6 +228,12 @@ struct lib_rawoutstream_s
   int                    fd;
 };
 
+struct lib_filesistream_s
+{
+  struct lib_sistream_s  common;
+  struct file            file;
+};
+
 struct lib_fileinstream_s
 {
   struct lib_instream_s  common;
@@ -516,6 +522,9 @@ void lib_stdsostream(FAR struct lib_stdsostream_s *stream,
 int lib_fileinstream_open(FAR struct lib_fileinstream_s *stream,
                           FAR const char *path, int oflag, mode_t mode);
 void lib_fileinstream_close(FAR struct lib_fileinstream_s *stream);
+int lib_filesistream_open(FAR struct lib_filesistream_s *stream,
+                          FAR const char *path, int oflag, mode_t mode);
+void lib_filesistream_close(FAR struct lib_filesistream_s *stream);
 int lib_fileoutstream_open(FAR struct lib_fileoutstream_s *stream,
                            FAR const char *path, int oflag, mode_t mode);
 void lib_fileoutstream_close(FAR struct lib_fileoutstream_s *stream);
