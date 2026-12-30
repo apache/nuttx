@@ -480,6 +480,13 @@ static ssize_t userfs_read(FAR struct file *filep, char *buffer,
       return -EIO;
     }
 
+  nread = resp->nread;
+  if (nread < 0)
+    {
+      nxmutex_unlock(&priv->lock);
+      return nread;
+    }
+
   if (resp->nread > buflen)
     {
       ferr("ERROR: Response size too large: %zd\n", nrecvd);
