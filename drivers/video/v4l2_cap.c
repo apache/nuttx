@@ -128,7 +128,6 @@ struct capture_type_inf_s
   struct v4l2_fract      frame_interval;
   video_framebuff_t      bufinf;
   FAR uint8_t            *bufheap;   /* for V4L2_MEMORY_MMAP buffers */
-  FAR struct pollfd_s    *fds;
   uint32_t               seqnum;
 #ifdef CONFIG_DMA_SHARED_BUFFER
   struct capture_dmabuf_s dmabufinf[V4L2_REQBUFS_COUNT_MAX];
@@ -204,12 +203,23 @@ struct capture_mng_s
   FAR capture_scene_params_t *capture_scene_param[V4L2_SCENE_MODE_MAX];
   spinlock_t             lock;
   mutex_t                mutex;
+  sq_queue_t             fhs;        /* capture_fh_s, under lock */
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   bool                   unlinked;
 #endif
 };
 
 typedef struct capture_mng_s capture_mng_t;
+
+/* State of one open file */
+
+struct capture_fh_s
+{
+  sq_entry_t             node;       /* In capture_mng_s.fhs */
+  FAR struct pollfd_s    *fds;       /* This file's poll slot */
+};
+
+typedef struct capture_fh_s capture_fh_t;
 
 /****************************************************************************
  * Private Function Prototypes
@@ -327,6 +337,8 @@ static int capture_mmap(FAR struct file *filep,
 #endif
 static int capture_poll(FAR struct file *filep,
                         FAR struct pollfd_s *fds, bool setup);
+static void capture_notify(FAR capture_mng_t *cmng,
+                           pollevent_t eventset);
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
 static int capture_unlink(FAR struct inode *inode);
 #endif
@@ -2325,7 +2337,7 @@ static int complete_capture(uint8_t err_code,
       goto set_next_buf;
     }
 
-  poll_notify(&type_inf->fds, 1, POLLIN);
+  capture_notify(cmng, POLLIN);
 
   if (err_code == 0)
     {
@@ -4271,6 +4283,8 @@ static int capture_open(FAR struct file *filep)
 {
   FAR struct inode *inode = filep->f_inode;
   FAR capture_mng_t *cmng = inode->i_private;
+  FAR capture_fh_t *fh;
+  irqstate_t flags;
   int ret = OK;
 
   if (cmng == NULL)
@@ -4278,11 +4292,18 @@ static int capture_open(FAR struct file *filep)
       return -EINVAL;
     }
 
+  fh = kmm_zalloc(sizeof(capture_fh_t));
+  if (fh == NULL)
+    {
+      return -ENOMEM;
+    }
+
   nxmutex_lock(&cmng->mutex);
 
   if (cmng->unlinked)
     {
       nxmutex_unlock(&cmng->mutex);
+      kmm_free(fh);
       return -ENODEV;
     }
 
@@ -4310,6 +4331,14 @@ static int capture_open(FAR struct file *filep)
   if (ret == OK)
     {
       cmng->open_num++;
+      flags = spin_lock_irqsave_nopreempt(&cmng->lock);
+      sq_addlast(&fh->node, &cmng->fhs);
+      spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
+      filep->f_priv = fh;
+    }
+  else
+    {
+      kmm_free(fh);
     }
 
   nxmutex_unlock(&cmng->mutex);
@@ -4320,10 +4349,21 @@ static int capture_close(FAR struct file *filep)
 {
   FAR struct inode *inode = filep->f_inode;
   FAR capture_mng_t *cmng = inode->i_private;
+  FAR capture_fh_t *fh = filep->f_priv;
+  irqstate_t flags;
 
   if (cmng == NULL)
     {
       return -EINVAL;
+    }
+
+  if (fh != NULL)
+    {
+      flags = spin_lock_irqsave_nopreempt(&cmng->lock);
+      sq_rem(&fh->node, &cmng->fhs);
+      spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
+      kmm_free(fh);
+      filep->f_priv = NULL;
     }
 
   nxmutex_lock(&cmng->mutex);
@@ -4384,11 +4424,14 @@ static int capture_poll(FAR struct file *filep,
 {
   FAR struct inode *inode = filep->f_inode;
   FAR capture_mng_t *cmng = inode->i_private;
+  FAR capture_fh_t *fh = filep->f_priv;
   FAR capture_type_inf_t *type_inf;
   enum v4l2_buf_type buf_type;
+  pollevent_t eventset = 0;
   irqstate_t flags;
+  int ret = OK;
 
-  if (cmng == NULL)
+  if (cmng == NULL || fh == NULL)
     {
       return -EINVAL;
     }
@@ -4406,19 +4449,23 @@ static int capture_poll(FAR struct file *filep,
 
   if (setup)
     {
-      if (type_inf->fds == NULL)
+      if (fh->fds == NULL)
         {
-          type_inf->fds = fds;
-          fds->priv     = &type_inf->fds;
+          fh->fds   = fds;
+          fds->priv = &fh->fds;
           if (!video_framebuff_is_empty(&type_inf->bufinf))
             {
-              poll_notify(&fds, 1, POLLIN);
+              eventset |= POLLIN;
+            }
+
+          if (eventset != 0)
+            {
+              poll_notify(&fh->fds, 1, eventset);
             }
         }
       else
         {
-          spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
-          return -EBUSY;
+          ret = -EBUSY;
         }
     }
   else if (fds->priv)
@@ -4431,7 +4478,7 @@ static int capture_poll(FAR struct file *filep,
 
   spin_unlock_irqrestore_nopreempt(&cmng->lock, flags);
 
-  return OK;
+  return ret;
 }
 
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
@@ -4462,6 +4509,18 @@ static int capture_unlink(FAR struct inode *inode)
   return OK;
 }
 #endif
+
+static void capture_notify(FAR capture_mng_t *cmng, pollevent_t eventset)
+{
+  FAR capture_fh_t *fh;
+
+  /* Called with cmng->lock held */
+
+  sq_for_every_entry(&cmng->fhs, fh, capture_fh_t, node)
+    {
+      poll_notify(&fh->fds, 1, eventset);
+    }
+}
 
 /****************************************************************************
  * Public Functions
@@ -4522,6 +4581,7 @@ int capture_register(FAR const char *devpath,
   /* Initialize spinlock */
 
   spin_lock_init(&cmng->lock);
+  sq_init(&cmng->fhs);
 
   /* Register the character driver */
 
