@@ -201,11 +201,10 @@ FAR char *mktemp(FAR char *path_template)
   for (xlen = 0; xlen < MAX_XS && path_template < xptr && *(xptr - 1) == 'X';
        xlen++, xptr--);
 
-  if (xlen == 0)
+  if (xlen < MAX_XS)
     {
-      /* No Xs?  There should always really be 6 */
-
-      return path_template;
+      set_errno(EINVAL);
+      return NULL;
     }
 
   /* Ignore any X's after the sixth */
