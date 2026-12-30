@@ -332,8 +332,11 @@ noinline_function void arm_initialize_stack(void)
 #if CONFIG_ARCH_INTERRUPTSTACK > 7
   __asm__ __volatile__
     (
-#ifndef CONFIG_ARCH_ARMV6M
       "mrs %1, CONTROL\n"
+#ifdef CONFIG_ARCH_ARMV6M
+      "lsr %1, %1, #2\n"
+      "bcs 1f\n"
+#else
       "tst %1, #2\n"
       "bne 1f\n"
 #endif

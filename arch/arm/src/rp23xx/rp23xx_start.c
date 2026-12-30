@@ -234,6 +234,8 @@ void __start(void)
   /* Set MSP to the top of the IDLE stack */
 
   __asm__ __volatile__ ("\tmsr msp, %0\n" :: "r" (g_idle_topstack));
+  __asm__ __volatile__ ("msr CONTROL, %0\n" :: "r" (0));
+  __asm__ __volatile__ ("isb sy");
 
   if (this_cpu() != 0)
     {
