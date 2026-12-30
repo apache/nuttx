@@ -87,7 +87,7 @@ if(CONFIG_FS_BLOCK_DRIVER)
 endif()
 
 if(CONFIG_MTD)
-  list(APPEND SRCS lib_mtdoutstream.c lib_mtdsostream.c)
+  list(APPEND SRCS lib_mtdsistream.c lib_mtdoutstream.c lib_mtdsostream.c)
 endif()
 
 target_sources(c PRIVATE ${SRCS})
