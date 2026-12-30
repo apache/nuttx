@@ -46,6 +46,8 @@ Conversion        Output
 ``%b``, ``%B``    An unsigned binary integer (C23, ``LIBC_PRINTF_C23``).
 ``%c``            One character.
 ``%s``            A string.
+``%C``, ``%S``    A wide character and a wide string, the same as ``%lc``
+                  and ``%ls`` (XSI, ``LIBC_LOCALE``).
 ``%p``            A pointer, in hexadecimal, with ``0x``.
 ``%%``            One ``%``.
 ``%e``, ``%E``    A float, in the form ``d.ddde+dd``.
@@ -438,7 +440,8 @@ options on:
   differ from a correctly rounded result.
 - Without ``LIBC_PRINTF_EXACT_LDOUBLE``, ``%Le``, ``%Lf`` and ``%Lg`` have the
   precision and the range of a ``double``.
-- ``%lc`` and ``%ls`` without ``LIBC_LOCALE`` print narrow characters.
+- ``%lc``, ``%ls``, ``%C`` and ``%S`` without ``LIBC_LOCALE`` print narrow
+  characters.
 - ``dprintf()`` returns the length of the output also when the write fails.
 - ``lib_bsprintf()`` has its own smaller format: see :doc:`stream`.
 
