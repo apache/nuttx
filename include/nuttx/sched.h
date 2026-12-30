@@ -1562,8 +1562,6 @@ size_t nxtask_argvstr(FAR struct tcb_s *tcb, FAR char *args, size_t size);
  * Returned Value:
  *   None
  *
- * Assumptions:
- *   CONFIG_TASKNAME_POOL is enabled.
  *
  ****************************************************************************/
 
@@ -1586,8 +1584,6 @@ void nxtask_namepool_record(pid_t pid, FAR const char *name);
  * Returned Value:
  *   None. The buffer will contain the task name or "<noname>" if not found.
  *
- * Assumptions:
- *   CONFIG_TASKNAME_POOL is enabled.
  *
  ****************************************************************************/
 
@@ -1609,8 +1605,6 @@ void nxtask_namepool_get(pid_t pid, FAR char *buf, size_t len);
  * Returned Value:
  *   None
  *
- * Assumptions:
- *   CONFIG_TASKNAME_POOL is enabled.
  *
  ****************************************************************************/
 

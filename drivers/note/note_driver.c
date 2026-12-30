@@ -958,7 +958,9 @@ void sched_note_start(FAR struct tcb_s *tcb)
   int namelen = 0;
 #endif
 
+#if CONFIG_TASK_NAME_SIZE > 0
   nxtask_namepool_record(tcb->pid, tcb->name);
+#endif
 
   note_drivers_initialize();
   for (driver = g_note_drivers; *driver; driver++)
@@ -1063,13 +1065,19 @@ static void note_taskname_handler(pid_t pid, FAR const char *name,
 {
   FAR struct note_taskname_foreach_s *ctx = arg;
   struct note_startalloc_s note;
+  size_t length;
+#if CONFIG_TASK_NAME_SIZE > 0
   size_t namelen = strlen(name);
 
   strlcpy(note.nsa_name, name, sizeof(note.nsa_name));
-  note_common(NULL, &note.nsa_cmn, SIZEOF_NOTE_START(namelen + 1),
-              NOTE_TASKNAME);
+  length = SIZEOF_NOTE_START(namelen + 1);
+#else
+  length = SIZEOF_NOTE_START(0);
+#endif
+
+  note_common(NULL, &note.nsa_cmn, length, NOTE_TASKNAME);
   note.nsa_cmn.nc_pid = pid;
-  ctx->handler(&note, SIZEOF_NOTE_START(namelen + 1), ctx->arg);
+  ctx->handler(&note, length, ctx->arg);
 }
 
 /****************************************************************************

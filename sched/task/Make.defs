@@ -25,9 +25,10 @@ CSRCS += task_activate.c task_start.c task_delete.c task_exit.c
 CSRCS += task_exithook.c task_getgroup.c task_prctl.c
 CSRCS += task_recover.c task_restart.c task_spawnparms.c task_cancelpt.c
 CSRCS += task_terminate.c task_gettid.c exit.c task_join.c
+CSRCS += task_namepool.c
 
 ifeq ($(CONFIG_SCHED_HAVE_PARENT),y)
-CSRCS += task_getppid.c task_reparent.c task_namepool.c
+CSRCS += task_getppid.c task_reparent.c
 endif
 
 ifneq ($(CONFIG_ARCH_HAVE_VFORK)$(CONFIG_ARCH_HAVE_FORK),)
