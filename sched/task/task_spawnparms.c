@@ -77,12 +77,31 @@ nxspawn_close(FAR struct tcb_s *tcb,
 static inline int nxspawn_dup2(FAR struct tcb_s *tcb,
                                FAR struct spawn_dup2_file_action_s *action)
 {
+  FAR struct fdlist *list = nxsched_get_fdlist_from_tcb(tcb);
+  FAR struct file *filep;
+  FAR struct fd *fdp;
+  int ret;
+
   /* Perform the dup */
 
   sinfo("Dup'ing %d->%d\n", action->fd1, action->fd2);
 
-  return fdlist_dup2(nxsched_get_fdlist_from_tcb(tcb),
-                     action->fd1, action->fd2);
+  if (action->fd1 != action->fd2)
+    {
+      return fdlist_dup2(list, action->fd1, action->fd2);
+    }
+
+  ret = fdlist_get2(list, action->fd1, &filep, &fdp);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  /* A same-fd dup2 spawn action clears FD_CLOEXEC in the child. */
+
+  fdp->f_cloexec = false;
+  file_put(filep);
+  return action->fd2;
 }
 
 static inline int nxspawn_open(FAR struct tcb_s *tcb,
@@ -117,6 +136,30 @@ static inline int nxspawn_open(FAR struct tcb_s *tcb,
     }
 
   return ret;
+}
+
+static inline void nxspawn_close_cloexec(FAR struct tcb_s *tcb)
+{
+  FAR struct fdlist *list = nxsched_get_fdlist_from_tcb(tcb);
+  int count = fdlist_count(list);
+  int fd;
+
+  for (fd = 0; fd < count; fd++)
+    {
+      FAR struct file *filep;
+      FAR struct fd *fdp;
+
+      if (fdlist_get2(list, fd, &filep, &fdp) >= 0)
+        {
+          int cloexec = fdp->f_cloexec;
+
+          file_put(filep);
+          if (cloexec)
+            {
+              fdlist_close(list, fd);
+            }
+        }
+    }
 }
 
 /****************************************************************************
@@ -321,6 +364,11 @@ int spawn_file_actions(FAR struct tcb_s *tcb,
             ret = -EINVAL;
             break;
         }
+    }
+
+  if (ret >= 0)
+    {
+      nxspawn_close_cloexec(tcb);
     }
 
   return ret;

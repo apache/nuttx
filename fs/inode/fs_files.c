@@ -871,13 +871,12 @@ int fdlist_copy(FAR struct fdlist *plist, FAR struct fdlist *clist,
               return ret;
             }
 
-          /* Assign filep to the child's descriptor list.  A fork() child
-           * keeps the close-on-exec flag of each descriptor (POSIX); the
-           * descriptors that a new program keeps have none.
+          /* Preserve FD_CLOEXEC for fork() children and spawn actions;
+           * spawn closes flagged descriptors after all actions finish.
            */
 
           fdlist_install(clist, fd, filep, fdp,
-                         !exec && fdp->f_cloexec ? O_CLOEXEC : 0, true);
+                         fdp->f_cloexec ? O_CLOEXEC : 0, true);
           file_put(filep);
         }
     }
