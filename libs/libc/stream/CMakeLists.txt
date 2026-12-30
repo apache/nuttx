@@ -53,6 +53,10 @@ if(NOT CONFIG_STREAM_OUT_BUFFER_SIZE EQUAL 0)
   list(APPEND SRCS lib_bufferedoutstream.c)
 endif()
 
+if(CONFIG_NET_NETPOLL)
+  list(APPEND SRCS lib_netpolloutstream.c)
+endif()
+
 if(CONFIG_SYSLOG)
   list(APPEND SRCS lib_syslograwstream.c)
 endif()

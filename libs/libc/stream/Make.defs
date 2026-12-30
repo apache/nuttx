@@ -37,6 +37,10 @@ ifneq ($(CONFIG_STREAM_OUT_BUFFER_SIZE),0)
 CSRCS += lib_bufferedoutstream.c
 endif
 
+ifeq ($(CONFIG_NET_NETPOLL),y)
+CSRCS += lib_netpolloutstream.c
+endif
+
 ifeq ($(CONFIG_SYSLOG),y)
 CSRCS += lib_syslograwstream.c
 endif
