@@ -39,6 +39,11 @@
 #  include <nuttx/input/buttons.h>
 #endif
 
+#if defined(CONFIG_RTC_DRIVER) && defined(CONFIG_EFR32_BURTC)
+#  include <nuttx/timers/rtc.h>
+#  include "efr32_burtc.h"
+#endif
+
 #ifdef CONFIG_EFR32_EMU_TEMP
 #  include "efr32_emu_temp.h"
 #endif
@@ -158,6 +163,16 @@ int efr32_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: btn_lower_initialize() failed: %d\n", ret);
+    }
+#endif
+
+#if defined(CONFIG_RTC_DRIVER) && defined(CONFIG_EFR32_BURTC)
+  /* Register the BURTC as /dev/rtc0 */
+
+  ret = rtc_initialize(0, efr32_burtc_lowerhalf());
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: rtc_initialize() failed: %d\n", ret);
     }
 #endif
 
