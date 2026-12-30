@@ -243,7 +243,7 @@ add_transports(FAR struct addrinfo **prev_ai, int family,
             ai->sa.srp.rp_family  = AF_RPMSG;
             strlcpy(ai->sa.srp.rp_cpu, addr, sizeof(ai->sa.srp.rp_cpu));
             snprintf(ai->sa.srp.rp_name, sizeof(ai->sa.srp.rp_name), "%d",
-                     transports[t].port);
+                    NTOHS(transports[t].port));
             break;
 #endif
 #ifdef CONFIG_NET_VSOCK
@@ -251,7 +251,7 @@ add_transports(FAR struct addrinfo **prev_ai, int family,
             ai->ai.ai_addrlen     = sizeof(struct sockaddr_vm);
             ai->sa.svm.svm_family = AF_VSOCK;
             ai->sa.svm.svm_cid    = strtoul(addr, NULL, 0);
-            ai->sa.svm.svm_port   = ntohl(transports[t].port);
+            ai->sa.svm.svm_port   = NTOHS(transports[t].port);
             break;
 #endif
         }
