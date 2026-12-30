@@ -144,11 +144,19 @@
  *   ts      The location in which to return the time remaining on the
  *           oneshot timer.  A time of zero is returned if the timer is
  *           not running.
+ *           In count mode, this may be NULL if the remaining time is not
+ *           needed.  In tick mode, this is passed unchanged to the lower
+ *           half.
  *
  * Returned Value:
  *   Zero (OK) is returned on success.  A call to up_timer_cancel() when
  *   the timer is not active should also return success; a negated errno
- *   value is returned on any failure.
+ *   value is returned on any failure.  In count mode, the return value from
+ *   cancel_remaining() is returned unchanged.  The output is updated only
+ *   when that operation succeeds and ts is non-NULL.  If the lower half does
+ *   not provide cancel_remaining(), cancellation still disarms the timer.
+ *   This returns OK if ts is NULL, or -ENOTSUP if ts is non-NULL; in the
+ *   latter case, ts is not modified.
  *
  ****************************************************************************/
 
@@ -226,6 +234,18 @@ struct oneshot_operations_s
   /* Get the timer's maximum delay. */
 
   CODE clkcnt_t (*max_delay)(FAR struct oneshot_lowerhalf_s *lower);
+
+  /* Atomically disarm the timer and determine the remaining count.
+   *
+   * Returns OK and writes the remaining count through 'remaining' on
+   * success.  Zero is written if the timer is inactive or has already
+   * expired.  A negative errno value is returned on failure.
+   *
+   * 'remaining' must point to a valid clkcnt_t.
+   */
+
+  CODE int      (*cancel_remaining)(FAR struct oneshot_lowerhalf_s *lower,
+                                    FAR clkcnt_t *remaining);
 #else
   /* Deprecated interfaces, just for compatiable-usage. */
 
@@ -448,8 +468,30 @@ int oneshot_cancel(FAR struct oneshot_lowerhalf_s *lower,
 {
   int ret = OK;
 #ifdef CONFIG_ONESHOT_COUNT
-  lower->ops->cancel(lower);
-  oneshot_current(lower, ts);
+  clkcnt_t remaining;
+
+  if (lower->ops->cancel_remaining == NULL)
+    {
+      lower->ops->cancel(lower);
+      return ts == NULL ? OK : -ENOTSUP;
+    }
+
+  ret = lower->ops->cancel_remaining(lower, &remaining);
+  if (ret < 0 || ts == NULL)
+    {
+      return ret;
+    }
+
+  {
+    uint32_t freq = lower->frequency;
+    uint64_t sec  = oneshot_cnt2sec(lower, remaining);
+
+    remaining    -= sec * freq;
+    ts->tv_nsec   = oneshot_delta_cnt2nsec(lower, remaining);
+    ts->tv_sec    = sec;
+
+    DEBUGASSERT(remaining < freq && ts->tv_nsec < NSEC_PER_SEC);
+  }
 #else
   ret = lower->ops->cancel(lower, ts);
 #endif

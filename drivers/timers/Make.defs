@@ -67,6 +67,12 @@ ifeq ($(CONFIG_ONESHOT),y)
   TMRVPATH = :timers
 endif
 
+ifeq ($(CONFIG_ONESHOT_MOCK_TEST),y)
+  CSRCS += oneshot_mock.c
+  TMRDEPPATH = --dep-path timers
+  TMRVPATH = :timers
+endif
+
 ifeq ($(CONFIG_ALARM_ARCH),y)
   CSRCS += arch_alarm.c
   TMRDEPPATH = --dep-path timers

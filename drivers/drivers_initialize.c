@@ -64,6 +64,9 @@
 #include <nuttx/timers/capture.h>
 #include <nuttx/timers/rpmsg_wdt.h>
 #include <nuttx/t32.h>
+#ifdef CONFIG_ONESHOT_MOCK_TEST
+#  include <nuttx/timers/oneshot_test.h>
+#endif
 #include <nuttx/trace.h>
 #include <nuttx/usrsock/usrsock_rpmsg.h>
 #include <nuttx/vhost/vhost.h>
@@ -128,6 +131,9 @@ void drivers_early_initialize(void)
 void drivers_initialize(void)
 {
   sched_trace_begin();
+#ifdef CONFIG_ONESHOT_MOCK_TEST
+  int ret;
+#endif
 
   /* Register devices */
 
@@ -390,6 +396,14 @@ void drivers_initialize(void)
 
 #ifdef CONFIG_DMABUF_HEAPS
   dmabuf_system_heap_create();
+#endif
+
+#ifdef CONFIG_ONESHOT_MOCK_TEST
+  ret = oneshot_mock_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_ERR, "ERROR: oneshot_mock_initialize failed: %d\n", ret);
+    }
 #endif
 
   sched_trace_end();

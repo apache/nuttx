@@ -149,9 +149,14 @@ static void core1_boot(void)
   irq_attach(RP23XX_SIO_IRQ_FIFO, riscv_cpu_call_handler, NULL);
   up_enable_irq(RP23XX_SIO_IRQ_FIFO);
 
+  UP_DMB();
   g_core1_boot = true;
 
   UP_DMB();
+
+#ifndef CONFIG_SUPPRESS_INTERRUPTS
+  up_irq_enable();
+#endif
 
 #ifdef CONFIG_SCHED_INSTRUMENTATION
   /* Notify that this CPU has started */
@@ -249,6 +254,7 @@ int up_cpu_start(int cpu)
   /* Spin until Core 1 signals that it has finished its initialisation */
 
   while (!g_core1_boot);
+  UP_DMB();
 
   /* CPU Core 1 boot done */
 

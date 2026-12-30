@@ -290,6 +290,13 @@ config ONESHOT_COUNT
 		This option enables the oneshot implementation to be based on the
 		new clock device driver interfaces.
 
+config ONESHOT_MOCK_TEST
+	bool "Mock oneshot lower-half for testing"
+	default n
+	depends on ONESHOT && ONESHOT_COUNT && BUILD_KERNEL && !DISABLE_ALL_SIGNALS
+	---help---
+		Enable a mock oneshot device for deterministic testing.
+
 config ONESHOT_FAST_DIVISION
 	bool # Convert Clock Count Using Invariant-divisor Division
 	default n
