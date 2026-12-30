@@ -30,11 +30,14 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sched.h>
+#include <signal.h>
 #include <errno.h>
 #include <assert.h>
 #include <limits.h>
 
 #include <nuttx/cancelpt.h>
+#include <nuttx/sched.h>
+#include <nuttx/signal.h>
 #include <nuttx/fs/uio.h>
 
 #include "inode/inode.h"
@@ -43,6 +46,51 @@
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/****************************************************************************
+ * Name: write_epipe
+ *
+ * Description:
+ *   Check the inode while the file is still referenced, then drop the
+ *   reference before SIGPIPE can terminate the writer.  Sockets handle
+ *   their own signals.
+ *
+ ****************************************************************************/
+
+#if defined(CONFIG_PIPES) && !defined(CONFIG_DISABLE_ALL_SIGNALS)
+static noinline_function void write_epipe(FAR struct file *filep)
+{
+  bool notify = INODE_IS_PIPE(filep->f_inode);
+
+  file_put(filep);
+  if (notify && (nxsched_self()->flags & TCB_FLAG_TTYPE_MASK) !=
+                TCB_FLAG_TTYPE_KERNEL)
+    {
+      nxsig_tgkill(nxsched_getpid(), nxsched_gettid(), SIGPIPE);
+    }
+}
+#endif
+
+/****************************************************************************
+ * Name: write_put
+ *
+ * Description:
+ *   Keep signal handling off the normal write and writev paths.
+ *
+ ****************************************************************************/
+
+static inline_function void write_put(FAR struct file *filep, ssize_t ret)
+{
+#if defined(CONFIG_PIPES) && !defined(CONFIG_DISABLE_ALL_SIGNALS)
+  if (ret == -EPIPE)
+    {
+      write_epipe(filep);
+      return;
+    }
+#endif
+
+  file_put(filep);
+}
 
 /****************************************************************************
  * Name: file_writev_compat
@@ -364,7 +412,7 @@ ssize_t nx_writev(int fd, FAR const struct iovec *iov, int iovcnt)
 
       ret = file_writev(filep, iov, iovcnt);
 
-      file_put(filep);
+      write_put(filep, ret);
     }
 
   return ret;
@@ -410,7 +458,7 @@ ssize_t nx_write(int fd, FAR const void *buf, size_t nbytes)
       /* Then let file_write do all of the work. */
 
       ret = file_write(filep, buf, nbytes);
-      file_put(filep);
+      write_put(filep, ret);
     }
 
   return ret;
