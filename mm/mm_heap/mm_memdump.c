@@ -313,6 +313,19 @@ void mm_memdump(FAR struct mm_heap_s *heap,
       default:
         if (pid >= 0)
           {
+#if defined(CONFIG_BUILD_FLAT) || defined(__KERNEL__)
+            FAR struct tcb_s *tcb = nxsched_get_tcb(pid);
+
+            if (tcb == NULL)
+              {
+                syslog(LOG_INFO, "Memdump task Unknown\n");
+              }
+            else
+              {
+                syslog(LOG_INFO, "Memdump task %s\n", get_task_name(tcb));
+                nxsched_put_tcb(tcb);
+              }
+#else
             char name[CONFIG_TASK_NAME_SIZE + 1];
 
             memset(name, 0, sizeof(name));
@@ -325,6 +338,7 @@ void mm_memdump(FAR struct mm_heap_s *heap,
               {
                 syslog(LOG_INFO, "Memdump task %s\n", name);
               }
+#endif
 
             memdump_info_pool(&priv, heap);
           }
