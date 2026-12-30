@@ -1527,6 +1527,7 @@ config SCHED_INSTRUMENTATION_SWITCH
 config SCHED_INSTRUMENTATION_SWITCH_BACKTRACE
 	int "Maximum backtrace depth on context switch out"
 	default 0
+	range 0 28
 	depends on ARCH_HAVE_BACKTRACE
 	depends on SCHED_INSTRUMENTATION_SWITCH
 	depends on DRIVERS_NOTE
@@ -1534,7 +1535,8 @@ config SCHED_INSTRUMENTATION_SWITCH_BACKTRACE
 		Specifies the maximum number of backtrace entries to capture
 		when a task is switched out. This helps diagnose why a task
 		is waiting or blocked by recording the call stack at the
-		point of context switch. Set to zero to disable.
+		point of context switch. Set to zero to disable. Limited to
+		28 entries so the note fits in its 8-bit length field.
 
 config SCHED_INSTRUMENTATION_PREEMPTION
 	bool "Preemption monitor hooks"

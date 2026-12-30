@@ -61,6 +61,11 @@
 #  error "Maximum channel number exceeds. "
 #endif
 
+#ifdef CONFIG_SCHED_INSTRUMENTATION
+static_assert(sizeof(struct note_suspend_s) <= UINT8_MAX,
+              "NOTE_SUSPEND note is too long");
+#endif
+
 #define note_add(drv, note, notelen, noswitches)                             \
   ((drv)->ops->add(drv, note, notelen, noswitches))
 #define note_start(drv, tcb)                                                 \
