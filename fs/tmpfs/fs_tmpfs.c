@@ -2208,15 +2208,7 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
       return ret;
     }
 
-  /* The file size can change while waiting for its lock. */
-
-  if (filep->f_pos > tfo->tfo_size)
-    {
-      nread = 0;
-      goto out;
-    }
-
-  /* Handle attempts to read beyond the end of the file. */
+  /* A positioned read can start before EOF even if f_pos is past it. */
 
   if (uio->uio_offset != UIO_OFFSET_UNSPECIFIED)
     {
@@ -2235,8 +2227,8 @@ static ssize_t tmpfs_readv(FAR struct file *filep, FAR struct uio *uio)
 
   if (startpos >= tfo->tfo_size)
     {
-      tmpfs_unlock_file(tfo);
-      return 0;
+      nread = 0;
+      goto out;
     }
 
   nread    = uio->uio_resid;
