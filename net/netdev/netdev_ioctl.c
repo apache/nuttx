@@ -2023,7 +2023,9 @@ ssize_t net_ioctl_arglen(uint8_t domain, int cmd)
 #  endif
 #endif
 
-  return _IOC_SIZE(cmd) == 0 ? -ENOTTY : _IOC_SIZE(cmd);
+  return _IOC_SIZE(cmd) == 0 &&
+         (_IOC_DIR(cmd) != _IOC_NONE || _IOC_TYPE(cmd) == 0) ?
+         -ENOTTY : _IOC_SIZE(cmd);
 }
 
 /****************************************************************************
