@@ -32,7 +32,7 @@
  * Included Files
  ****************************************************************************/
 
-#include <stdlib.h>
+#include <string.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -49,18 +49,24 @@
 
 wint_t btowc(int c)
 {
+  mbstate_t state;
   wchar_t pwc;
+  size_t retval;
   char b;
-  int retval = 0;
 
   if (c == EOF)
     {
       return WEOF;
     }
 
+  /* Use a fresh state, so that a byte that starts a multibyte sequence
+   * does not leave a partial state behind for the next call.
+   */
+
+  memset(&state, 0, sizeof(state));
   b = (char)c;
 
-  retval = mbtowc(&pwc, &b, 1);
+  retval = mbrtowc(&pwc, &b, 1, &state);
 
   if (retval != 0 && retval != 1)
     {
