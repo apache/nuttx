@@ -396,7 +396,7 @@ Common trace events during the startup
 - ``sched_trace_mark("HARDWARE")``    : Hardware resources initialized
 - ``sched_trace_mark("OSREADY")``     : Multitasking ready
 - ``sched_trace_mark("IDLELOOP")``    : Entering idle loop
-- ``boards_trace_begin/end()``         : Entry/exit of board_early_initialize/board_late_initialize
+- ``sched_trace_begin/end()``         : Entry/exit of board_early_initialize/board_late_initialize
 - ``sched_trace_mark("RESET")``       : System reset
 - ``sched_trace_mark("PANIC")``       : System panic
 
