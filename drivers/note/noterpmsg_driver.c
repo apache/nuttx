@@ -84,8 +84,8 @@ static const struct note_driver_ops_s g_noterpmsg_ops =
 DEFINE_PER_CPU_BMP(struct noterpmsg_driver_s, g_noterpmsg_driver) =
 {
   {
-    "rpmsg",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "rpmsg",
     {
       {
         CONFIG_DRIVERS_NOTERPMSG_FILTER_DEFAULT_MODE,

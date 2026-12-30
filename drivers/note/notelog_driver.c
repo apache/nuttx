@@ -110,8 +110,8 @@ static const struct note_driver_ops_s g_notelog_ops =
 
 DEFINE_PER_CPU_BMP(struct note_driver_s, g_notelog_driver) =
 {
-    "log",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "log",
     {
       {
         CONFIG_DRIVERS_NOTELOG_FILTER_DEFAULT_MODE,

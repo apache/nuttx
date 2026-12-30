@@ -188,8 +188,8 @@ static_assert(
 DEFINE_PER_CPU_BMP(struct notesnap_s, g_notesnap) =
 {
   {
-    "snap",
 #ifdef CONFIG_SCHED_INSTRUMENTATION_FILTER
+    "snap",
     {
       {
         CONFIG_DRIVERS_NOTESNAP_FILTER_DEFAULT_MODE,
