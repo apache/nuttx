@@ -118,7 +118,6 @@
 #ifdef CONFIG_SMP
 static noreturn_function int pause_cpu_handler(FAR void *arg);
 #endif
-typedef uintptr_t last_regs_t[XCPTCONTEXT_REGS];
 
 /****************************************************************************
  * Private Data
@@ -151,7 +150,11 @@ static struct cpu_call_data_s g_call_data =
 CPU_CALL_INITIALIZER(pause_cpu_handler, NULL);
 #endif
 
-static DEFINE_PER_CPU_BSS(last_regs_t, g_last_regs)
+/****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
+DEFINE_PER_CPU_BSS(last_regs_t, g_last_regs)
        aligned_data(XCPTCONTEXT_ALIGN);
 
 /****************************************************************************
@@ -853,11 +856,7 @@ static void dump_core_info(FAR struct tcb_s *rtcb, FAR const char *filename,
 
       /* Dump core information */
 
-#  ifdef CONFIG_BOARD_COREDUMP_FULL
-      coredump_dump(INVALID_PROCESS_ID);
-#  else
-      coredump_dump(rtcb->pid);
-#  endif
+      coredump_dump(rtcb);
 #endif
 
       /* Flush any buffered SYSLOG data */
@@ -865,6 +864,81 @@ static void dump_core_info(FAR struct tcb_s *rtcb, FAR const char *filename,
       syslog_flush();
     }
 }
+
+#if defined(CONFIG_ARCH_LOWPUTC) && !defined(CONFIG_NDEBUG)
+/****************************************************************************
+ * Name: dump_mini_info
+ *
+ * Description:
+ *   Dump the readable register context before the board is reset on a
+ *   recursive assert, where the usual dump path cannot be trusted.
+ *
+ ****************************************************************************/
+
+static void dump_mini_info(FAR uintptr_t *regs)
+{
+  char out[32];
+  int i;
+#ifdef CONFIG_ARCH_HAVE_TCBINFO
+  FAR const struct reginfo_s *r;
+  uintptr_t val;
+  ssize_t offset = 0;
+  int col = 0;
+
+  up_puts("Reset board on recursive assert:\r\n");
+
+  for (i = 0; i < g_tcbinfo.regs_num; i++)
+    {
+      r = &g_tcbinfo.u.reginfo[i];
+
+      /* Skip registers not provided by NuttX (REGINFO_OFFSET_INVALID) */
+
+      if (r->toffset != REGINFO_OFFSET_AUTO)
+        {
+          offset = r->toffset;
+        }
+
+      if (r->toffset != REGINFO_OFFSET_INVALID)
+        {
+          DEBUGASSERT(r->size <= sizeof(val));
+
+          val = 0;
+          memcpy(&val, (FAR const uint8_t *)regs + offset, r->size);
+
+          snprintf(out, sizeof(out), "%s:" DUMP_FORMAT " ", r->name, val);
+          up_puts(out);
+
+          if (++col >= 4)
+            {
+              up_puts("\r\n");
+              col = 0;
+            }
+        }
+
+      offset += r->size;
+    }
+
+  if (col > 0)
+    {
+      up_puts("\r\n");
+    }
+#else
+  up_puts("Reset board on recursive assert:\r\n");
+
+  for (i = 0; i < XCPTCONTEXT_REGS; i++)
+    {
+      if ((i & 7) == 0)
+        {
+          snprintf(out, sizeof(out), "\r\n%p:", (void *)&regs[i]);
+          up_puts(out);
+        }
+
+      snprintf(out, sizeof(out), DUMP_FORMAT, regs[i]);
+      up_puts(out);
+    }
+#endif
+}
+#endif
 
 /****************************************************************************
  * Name: reset_board
@@ -927,6 +1001,9 @@ void nx_assert(FAR const char *filename, int linenum,
     {
       /* Already in fatal state, reset board directly. */
 
+#if defined(CONFIG_ARCH_LOWPUTC) && !defined(CONFIG_NDEBUG)
+      dump_mini_info(regs);
+#endif
       reset_board(); /* Should not return. */
     }
 

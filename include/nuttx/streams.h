@@ -38,6 +38,9 @@
 #ifdef CONFIG_MTD
 #  include <nuttx/mtd/mtd.h>
 #endif
+#ifdef CONFIG_NET_NETPOLL
+#  include <netinet/in.h>
+#endif
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -49,10 +52,18 @@
 #define lib_stream_puts(stream, buf, len) \
         ((FAR struct lib_outstream_s *)(stream))->puts( \
         (FAR struct lib_outstream_s *)(stream), buf, len)
+#define lib_stream_nput(stream) \
+        ((FAR struct lib_outstream_s *)(stream))->nput
 #define lib_stream_eof(c) ((c) <= 0)
 #define lib_stream_getc(stream) \
         ((FAR struct lib_instream_s *)(stream))->getc( \
         (FAR struct lib_instream_s *)(stream))
+#define lib_sistream_gets(stream, buf, len) \
+        ((FAR struct lib_sistream_s *)(stream))->gets( \
+        (FAR struct lib_sistream_s *)(stream), buf, len)
+#define lib_sistream_seek(stream, offset, whence) \
+        ((FAR struct lib_sistream_s *)(stream))->seek( \
+        (FAR struct lib_sistream_s *)(stream), offset, whence)
 #define lib_stream_gets(stream, buf, len) \
         ((FAR struct lib_instream_s *)(stream))->gets( \
         (FAR struct lib_instream_s *)(stream), buf, len)
@@ -234,6 +245,12 @@ struct lib_fileinstream_s
   struct file            file;
 };
 
+struct lib_filesistream_s
+{
+  struct lib_sistream_s  common;
+  struct file            file;
+};
+
 struct lib_fileoutstream_s
 {
   struct lib_outstream_s common;
@@ -280,6 +297,19 @@ struct lib_base64outstream_s
   char                        buffer[CONFIG_STREAM_BASE64_BUFFER_SIZE + 1];
 };
 
+#ifdef CONFIG_NET_NETPOLL
+struct netpoll_s;
+struct lib_netpolloutstream_s
+{
+  struct lib_outstream_s common;
+  FAR struct netpoll_s  *np;
+  FAR const char        *intf;
+  uint16_t               port;
+  in_addr_t              ipaddr;
+  FAR const char        *mac;
+};
+#endif
+
 /* This is a special stream that does buffered character I/O.  NOTE that is
  * CONFIG_SYSLOG_BUFFER is not defined, it is the same as struct
  * lib_outstream_s
@@ -307,6 +337,18 @@ struct lib_syslograwstream_s
 /* LZF compressed stream pipeline */
 
 #ifdef CONFIG_LIBC_LZF
+struct lib_lzfsistream_s
+{
+  struct lib_sistream_s      common;
+  FAR struct lib_sistream_s *backend;
+  off_t                      base;
+  off_t                      offset;
+  off_t                      blkoff;
+  off_t                      blkcoff;
+  char                       out[LZF_STREAM_BLOCKSIZE];
+  char                       in[LZF_MAX_HDR_SIZE + LZF_STREAM_BLOCKSIZE];
+};
+
 struct lib_lzfoutstream_s
 {
   struct lib_outstream_s      common;
@@ -319,6 +361,15 @@ struct lib_lzfoutstream_s
 #endif
 
 #ifdef CONFIG_FS_BLOCK_DRIVER
+struct lib_blksistream_s
+{
+  struct lib_sistream_s  common;
+  FAR struct inode      *inode;
+  struct geometry        geo;
+  FAR unsigned char     *cache;
+  off_t                  sector;
+};
+
 struct lib_blkoutstream_s
 {
   struct lib_sostream_s  common;
@@ -343,6 +394,16 @@ struct lib_mtdsostream_s
   FAR struct inode      *inode;
   struct mtd_geometry_s  geo;
   FAR unsigned char     *cache;
+};
+
+struct lib_mtdsistream_s
+{
+  struct lib_sistream_s  common;
+  FAR struct inode      *inode;
+  FAR struct mtd_dev_s  *mtd;
+  struct mtd_geometry_s  geo;
+  FAR unsigned char     *cache;
+  off_t                  eblock;
 };
 #endif
 
@@ -472,6 +533,9 @@ void lib_stdsostream(FAR struct lib_stdsostream_s *stream,
 int lib_fileinstream_open(FAR struct lib_fileinstream_s *stream,
                           FAR const char *path, int oflag, mode_t mode);
 void lib_fileinstream_close(FAR struct lib_fileinstream_s *stream);
+int lib_filesistream_open(FAR struct lib_filesistream_s *stream,
+                          FAR const char *path, int oflag, mode_t mode);
+void lib_filesistream_close(FAR struct lib_filesistream_s *stream);
 int lib_fileoutstream_open(FAR struct lib_fileoutstream_s *stream,
                            FAR const char *path, int oflag, mode_t mode);
 void lib_fileoutstream_close(FAR struct lib_fileoutstream_s *stream);
@@ -561,6 +625,30 @@ void lib_hexdumpstream(FAR struct lib_hexdumpstream_s *stream,
 
 void lib_base64outstream(FAR struct lib_base64outstream_s *stream,
                          FAR struct lib_outstream_s *backend);
+
+#ifdef CONFIG_NET_NETPOLL
+/****************************************************************************
+ * Name: lib_netpolloutstream_init
+ *
+ * Description:
+ *   Initialize a netpoll output stream backend from a network interface.
+ *
+ * Input Parameters:
+ *   stream - User allocated stream instance.
+ *   intf   - Network interface name.
+ *   port   - UDP port or CAN ISO-TP TX ID.
+ *   ipaddr - UDP destination IP address.
+ *   mac    - UDP destination MAC address.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+int lib_netpolloutstream_init(FAR struct lib_netpolloutstream_s *stream,
+                              FAR const char *intf, uint16_t port,
+                              in_addr_t ipaddr, FAR const char *mac);
+#endif
 
 /****************************************************************************
  * Name: lib_lowoutstream
@@ -687,6 +775,8 @@ void lib_syslograwstream_close(FAR struct lib_syslograwstream_s *stream);
  ****************************************************************************/
 
 #ifdef CONFIG_LIBC_LZF
+void lib_lzfsistream(FAR struct lib_lzfsistream_s *sistream,
+                     FAR struct lib_sistream_s *backend);
 void lib_lzfoutstream(FAR struct lib_lzfoutstream_s *stream,
                       FAR struct lib_outstream_s *backend);
 #endif
@@ -729,6 +819,27 @@ int lib_blkoutstream_open(FAR struct lib_blkoutstream_s *stream,
 
 #ifdef CONFIG_FS_BLOCK_DRIVER
 void lib_blkoutstream_close(FAR struct lib_blkoutstream_s *stream);
+#endif
+
+/****************************************************************************
+ * Name: lib_blksistream_open
+ *
+ * Description:
+ *   Open a seekable block device input stream.
+ *
+ * Input Parameters:
+ *   stream - User allocated instance of struct lib_blksistream_s.
+ *   name   - Block device path.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_FS_BLOCK_DRIVER
+int lib_blksistream_open(FAR struct lib_blksistream_s *stream,
+                         FAR const char *name);
+void lib_blksistream_close(FAR struct lib_blksistream_s *stream);
 #endif
 
 /****************************************************************************
@@ -809,6 +920,27 @@ int lib_mtdsostream_open(FAR struct lib_mtdsostream_s *stream,
 
 #ifdef CONFIG_MTD
 void lib_mtdsostream_close(FAR struct lib_mtdsostream_s *stream);
+#endif
+
+/****************************************************************************
+ * Name: lib_mtdsistream_open
+ *
+ * Description:
+ *   Open a seekable MTD device input stream.
+ *
+ * Input Parameters:
+ *   stream - User allocated instance of struct lib_mtdsistream_s.
+ *   name   - MTD device path.
+ *
+ * Returned Value:
+ *   Zero on success; a negated errno value on failure.
+ *
+ ****************************************************************************/
+
+#ifdef CONFIG_MTD
+int lib_mtdsistream_open(FAR struct lib_mtdsistream_s *stream,
+                         FAR const char *name);
+void lib_mtdsistream_close(FAR struct lib_mtdsistream_s *stream);
 #endif
 
 /****************************************************************************

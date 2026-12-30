@@ -6255,6 +6255,14 @@ config BOARD_COREDUMP_MEMDEV
 	---help---
 		Enable save coredump to memory device when crash.
 
+config BOARD_COREDUMP_NETPOLL
+	bool "Enable Core Dump to netpoll"
+	depends on COREDUMP && NET_NETPOLL
+	---help---
+		Enable sending coredump over a netpoll device when crash.
+		Ethernet devices use UDP netpoll. CAN devices use ISO-TP over
+		CAN netpoll.
+
 config BOARD_CRASHDUMP_NONE
 	bool "No Board level crash dump"
 
@@ -6292,12 +6300,47 @@ config BOARD_COREDUMP_DEVPATH
 	---help---
 		Save coredump file into block/mtd/memory device path.
 
-config BOARD_COREDUMP_FULL
-	bool "Core Dump all thread registers and stacks"
-	default y
+config BOARD_COREDUMP_NSLOTS
+	int "Number of coredump slots on the storage device"
+	default 1
+	range 1 16
+	depends on BOARD_COREDUMP_BLKDEV || BOARD_COREDUMP_MTDDEV
+	---help---
+		The storage device is divided into NSLOTS equal-sized slots.
+		Each coredump starts at a slot boundary and may span multiple
+		slots if its size exceeds one slot.  The actual number of
+		coredumps stored depends on their individual sizes.
+
+		MEMDEV stores a single dump without rotation and therefore
+		does not use this option.
+
+choice
+	prompt "Core Dump content"
+	default BOARD_COREDUMP_FULL
 	depends on !BOARD_CRASHDUMP_NONE
 	---help---
-		Enable to support for the dump all task registers and stacks.
+		Select the default level.  With FS_PROCFS_REGISTER it can be
+		changed at run time by writing "level <name>" to
+		/proc/coredump/ctl.
+
+config BOARD_COREDUMP_CURRENT
+	bool "Core Dump the current thread registers and stack"
+	---help---
+		Dump the current thread only, plus the memory regions tagged
+		PF_COREDUMP_CURRENT.
+
+config BOARD_COREDUMP_THREADS
+	bool "Core Dump all threads registers and stacks"
+	---help---
+		Dump all threads, plus the memory regions tagged
+		PF_COREDUMP_THREADS or PF_COREDUMP_CURRENT.
+
+config BOARD_COREDUMP_FULL
+	bool "Core Dump all thread registers and stacks with memory regions"
+	---help---
+		Dump all threads, plus every memory region.
+
+endchoice # Core Dump content
 
 config BOARD_COREDUMP_COMPRESSION
 	bool "Enable Core Dump compression"
@@ -6305,13 +6348,6 @@ config BOARD_COREDUMP_COMPRESSION
 	depends on LIBC_LZF && !BOARD_CRASHDUMP_NONE
 	---help---
 		Enable LZF compression algorithm for core dump content
-
-config BOARD_COREDUMP_OVERWRITE
-	bool "Overwrite existing core dump data in memory device"
-	default n
-	depends on BOARD_COREDUMP_MEMDEV
-	---help---
-		Enable this option to overwrite the existing coredump.
 
 config BOARD_COREDUMP_BASE64STREAM
 	bool "Enable base64 encoding for output stream"
@@ -6329,6 +6365,40 @@ config BOARD_COREDUMP_PRINT_REGIONS
 		syslog before the core dump is generated.  This is only a
 		diagnostic aid and is not required for a valid core dump, so it
 		is disabled by default to save code size.
+
+if BOARD_COREDUMP_NETPOLL
+
+config BOARD_COREDUMP_NETPOLL_INTF
+	string "Core dump netpoll interface"
+	default "eth0" if NET_UDP
+	default "can0" if NET_CAN
+	---help---
+		Network interface used for netpoll coredump output.
+
+config BOARD_COREDUMP_NETPOLL_IPADDR
+	hex "Core dump netpoll UDP destination IP address"
+	default 0xffffffff
+	---help---
+		Destination IPv4 address for UDP netpoll coredump output.
+		Default: broadcast IP address.
+
+config BOARD_COREDUMP_NETPOLL_MAC
+	string "Core dump netpoll UDP destination MAC"
+	default "ff:ff:ff:ff:ff:ff"
+	---help---
+		Destination MAC address for UDP netpoll coredump output.
+		Default: broadcast MAC address.
+
+config BOARD_COREDUMP_NETPOLL_PORT
+	int "Core dump netpoll port / CAN TX ID"
+	default 6677 if NET_UDP
+	default 1800 if NET_CAN
+	---help---
+		For UDP: UDP source and destination port.
+		For CAN ISO-TP: TX CAN ID. The RX CAN ID is derived as
+		BOARD_COREDUMP_NETPOLL_PORT + 1.
+
+endif # BOARD_COREDUMP_NETPOLL
 
 config BOARD_ENTROPY_POOL
 	bool "Enable Board level storing of entropy pool structure"

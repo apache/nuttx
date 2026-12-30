@@ -28,6 +28,20 @@
  ****************************************************************************/
 
 #include <nuttx/coredump.h>
+#include <nuttx/irq.h>
+#include <nuttx/percpu.h>
+
+/****************************************************************************
+ * Public Types
+ ****************************************************************************/
+
+typedef uintptr_t last_regs_t[XCPTCONTEXT_REGS];
+
+/****************************************************************************
+ * Public Data
+ ****************************************************************************/
+
+DECLARE_PER_CPU(last_regs_t, g_last_regs);
 
 /****************************************************************************
  * Public Function Prototypes
@@ -51,10 +65,11 @@ int coredump_initialize(void);
  *   Do coredump of the task specified by pid.
  *
  * Input Parameters:
- *   pid - The task/thread ID of the thread to dump
+ *   tcb - The crashing task.  All tasks are dumped unless the level is
+ *         CURRENT and tcb is not NULL, in which case only tcb is dumped.
  *
  ****************************************************************************/
 
-void coredump_dump(pid_t pid);
+void coredump_dump(FAR struct tcb_s *tcb);
 
 #endif /* __SCHED_MISC_COREDUMP_H */
