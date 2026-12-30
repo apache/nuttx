@@ -1671,7 +1671,7 @@ set_star:
                   type = TYPE_LONG_LONG;
                 }
             }
-          else if (c == 'c')
+          else if (c == 'c' || c == 'C')
             {
               type = TYPE_INT;
             }
@@ -1858,6 +1858,7 @@ put_unavailable:
       switch (c)
         {
           case 'c':
+          case 'C': /* XSI: the same as %lc */
 #ifdef CONFIG_LIBC_NUMBERED_ARGS
             if ((flags & FL_ARGNUMBER) != 0)
               {
@@ -1870,7 +1871,7 @@ put_unavailable:
               }
 
 #ifdef CONFIG_LIBC_LOCALE
-            if ((flags & FL_LONG) != 0)
+            if (c == 'C' || (flags & FL_LONG) != 0)
               {
                 mbstate_t ps;
 
@@ -1897,7 +1898,7 @@ put_unavailable:
 
           case 'n':
           case 's':
-          case 'S':
+          case 'S': /* XSI: the same as %ls */
 #ifdef CONFIG_LIBC_NUMBERED_ARGS
             if ((flags & FL_ARGNUMBER) != 0)
               {
@@ -1926,7 +1927,7 @@ put_unavailable:
                 pnt = g_nullstring;
               }
 #ifdef CONFIG_LIBC_LOCALE
-            else if (c == 's' && (flags & FL_LONG) != 0)
+            else if (c == 'S' || (flags & FL_LONG) != 0)
               {
                 FAR const wchar_t *ws = (FAR const wchar_t *)pnt;
                 char mb[MB_LEN_MAX];
