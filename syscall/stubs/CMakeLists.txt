@@ -21,15 +21,17 @@
 # ##############################################################################
 nuttx_add_kernel_library(stubs)
 
-list(TRANSFORM SYSCALLS PREPEND "${CMAKE_CURRENT_BINARY_DIR}/STUB_")
-
-# generate files
-add_custom_command(
-  OUTPUT ${SYSCALLS}
-  COMMAND ${NUTTX_BINARY_DIR}/bin_host/mksyscall -s
-          ${CMAKE_CURRENT_LIST_DIR}/../syscall.csv
-  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-  DEPENDS mksyscall)
+generate_syscall_files(
+  OUTPUT_VAR
+  GENERATED_STUBS
+  MODE
+  STUB
+  OUTPATH
+  ${CMAKE_CURRENT_BINARY_DIR}
+  ALL_SYSCALLS
+  ${SYSCALLS}
+  CSV_FILES
+  ${CMAKE_CURRENT_LIST_DIR}/../syscall.csv)
 
 # add sources to target
-target_sources(stubs PRIVATE ${SYSCALLS})
+target_sources(stubs PRIVATE ${GENERATED_STUBS})
