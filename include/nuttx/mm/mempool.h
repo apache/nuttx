@@ -65,8 +65,23 @@
 #define MEMPOOL_LOCATE_DATA_1(section) locate_data(section)
 #define MEMPOOL_LOCATE_DATA_APPLY(count)  \
         CONCATENATE(MEMPOOL_LOCATE_DATA_, count)
+
+/* Select the worker for zero or one optional section argument without
+ * GNU ", ##__VA_ARGS__" comma elision or __VA_OPT__.  Under strict C modes
+ * such as -std=c99 (__STRICT_ANSI__), comma elision is disabled and an
+ * empty __VA_ARGS__ would be miscounted as one argument.  The probe
+ * expands to a comma only when __VA_ARGS__ is empty so that COUNT sees
+ * two arguments (expanding to 0) or one argument (expanding to 1).
+ */
+
+#define MEMPOOL_LOCATE_DATA_PROBE() , 0
+#define MEMPOOL_LOCATE_DATA_ARG2(_0, _1, ...) _1
+#define MEMPOOL_LOCATE_DATA_COUNT(...) \
+        MEMPOOL_LOCATE_DATA_ARG2(__VA_ARGS__, 1, 1)
 #define MEMPOOL_LOCATE_DATA(...) \
-        MEMPOOL_LOCATE_DATA_APPLY(GET_ARG_COUNT(__VA_ARGS__))(__VA_ARGS__)
+        MEMPOOL_LOCATE_DATA_APPLY( \
+            MEMPOOL_LOCATE_DATA_COUNT( \
+                MEMPOOL_LOCATE_DATA_PROBE __VA_ARGS__ ()))(__VA_ARGS__)
 
 /* Static mempool definition related macros, in which:
  *   name:     The name of the static mempool
