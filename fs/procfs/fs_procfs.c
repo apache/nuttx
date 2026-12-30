@@ -235,7 +235,7 @@ static const struct procfs_entry_s g_procfs_entries[] =
   { "version",      &g_version_operations,  PROCFS_FILE_TYPE,   0444 },
 #endif
 #if defined(CONFIG_FS_PROFILER) && defined(CONFIG_FS_PROCFS_PROFILER)
-  { "profile",      &g_fsprofile_operations,  PROCFS_FILE_TYPE,   0444 },
+  { "fs/profile",   &g_fsprofile_operations,  PROCFS_FILE_TYPE,   0444 },
 #endif
 };
 

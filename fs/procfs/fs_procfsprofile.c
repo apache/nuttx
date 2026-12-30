@@ -31,6 +31,8 @@
 
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <inttypes.h>
@@ -38,6 +40,7 @@
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/procfs.h>
 #include "../vfs/vfs.h"
+#include "fs_heap.h"
 
 /****************************************************************************
  * Private Functions
@@ -46,11 +49,29 @@
 static int profile_open(FAR struct file *filep, FAR const char *relpath,
                         int oflags, mode_t mode)
 {
+  FAR struct procfs_file_s *priv;
+
+  if ((oflags & O_ACCMODE) != O_RDONLY)
+    {
+      return -EACCES;
+    }
+
+  /* Allocate a container for the procfs entry pointer. */
+
+  priv = fs_heap_zalloc(sizeof(struct procfs_file_s));
+  if (priv == NULL)
+    {
+      return -ENOMEM;
+    }
+
+  filep->f_priv = priv;
   return OK;
 }
 
 static int profile_close(FAR struct file *filep)
 {
+  fs_heap_free(filep->f_priv);
+  filep->f_priv = NULL;
   return OK;
 }
 
@@ -59,6 +80,8 @@ static ssize_t profile_read(FAR struct file *filep, FAR char *buffer,
 {
   char buf[256];
   size_t linesize;
+  off_t offset;
+  ssize_t ret;
 
   procfs_snprintf(buf, sizeof(buf),
            "FS Performance Profile:\n"
@@ -76,7 +99,14 @@ static ssize_t profile_read(FAR struct file *filep, FAR char *buffer,
            atomic64_read(&g_fs_profile.total_close_time));
 
   linesize = strlen(buf);
-  return procfs_memcpy(buf, linesize, buffer, buflen, &filep->f_pos);
+  offset   = filep->f_pos;
+  ret      = procfs_memcpy(buf, linesize, buffer, buflen, &offset);
+  if (ret > 0)
+    {
+      filep->f_pos += ret;
+    }
+
+  return ret;
 }
 
 static int profile_stat(FAR const char *relpath, FAR struct stat *buf)
