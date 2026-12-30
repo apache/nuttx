@@ -99,6 +99,33 @@ int pthread_cond_wait(FAR pthread_cond_t *cond, FAR pthread_mutex_t *mutex)
       ret = pthread_mutex_breaklock(mutex, &nlocks);
 
       status = -nxsem_wait_uninterruptible(&cond->sem);
+
+      /* A canceled waiter was not taken off wait_count by a signaler.
+       * If a signaler raced with the cancellation, pass its post on to
+       * another waiter instead of consuming it.
+       */
+
+      if (status == ECANCELED)
+        {
+          if (nxsem_trywait(&cond->sem) < 0)
+            {
+              atomic_sub(COND_WAIT_COUNT(cond), 1);
+            }
+          else
+            {
+              int wcnt = atomic_read(COND_WAIT_COUNT(cond));
+
+              while (wcnt > 0)
+                {
+                  if (atomic_cmpxchg(COND_WAIT_COUNT(cond), &wcnt, wcnt - 1))
+                    {
+                      nxsem_post(&cond->sem);
+                      break;
+                    }
+                }
+            }
+        }
+
       sched_unlock();
 
       if (ret == OK)
