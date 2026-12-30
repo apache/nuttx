@@ -1237,6 +1237,8 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
       return -ENOENT;
     }
 
+  nxmutex_lock(&g_regions_lock);
+
   region = (FAR struct memory_region_s *)g_regions;
 
   for (i = 0; region[i].start < region[i].end; i++)
@@ -1252,10 +1254,12 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
             }
           while (region[i++].start != 0);
 
+          nxmutex_unlock(&g_regions_lock);
           return 0;
         }
     }
 
+  nxmutex_unlock(&g_regions_lock);
   return -ENOENT;
 }
 
