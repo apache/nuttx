@@ -1968,12 +1968,12 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
             {
               case NOTE_PRINTF_UINT32:
                 {
-                  var->i = va_arg(*va, int);
                   if (next + sizeof(var->i) > length)
                     {
-                      break;
+                      goto done;
                     }
 
+                  var->i = va_arg(*va, int);
                   next += sizeof(var->i);
                 }
                 break;
@@ -1981,7 +1981,7 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
                 {
                   if (next + sizeof(var->ll) > length)
                     {
-                      break;
+                      goto done;
                     }
 
                   var->ll = va_arg(*va, long long);
@@ -1990,32 +1990,33 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
                 break;
               case NOTE_PRINTF_STRING:
                 {
+                  FAR const char *s;
                   size_t len;
 
-                  var->s = va_arg(*va, FAR const char *);
-                  if (var->s == NULL)
+                  s = va_arg(*va, FAR const char *);
+                  if (s == NULL)
                     {
-                      var->s = "(null)";
+                      s = "(null)";
                     }
 
-                  len = strlen(var->s) + 1;
+                  len = strlen(s) + 1;
                   if (next + len > length)
                     {
-                      len = length - next;
+                      goto done;
                     }
 
-                  strlcpy(note->npt_data + next, var->s, len);
+                  strlcpy(note->npt_data + next, s, len);
                   next += len;
                 }
                 break;
               case NOTE_PRINTF_DOUBLE:
                 {
-                  var->d = va_arg(*va, double);
                   if (next + sizeof(var->d) > length)
                     {
-                      break;
+                      goto done;
                     }
 
+                  var->d = va_arg(*va, double);
                   next += sizeof(var->d);
                 }
                 break;
@@ -2031,6 +2032,7 @@ void note_driver_vprintf_ip(FAR struct note_driver_s *driver, uint8_t tag,
         }
     }
 
+done:
   length = SIZEOF_NOTE_PRINTF(next);
   note_common(tcb, &note->npt_cmn, length, NOTE_DUMP_PRINTF);
   note->npt_ip = ip;
