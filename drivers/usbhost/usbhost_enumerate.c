@@ -711,12 +711,14 @@ int usbhost_enumerate(FAR struct usbhost_hubport_s *hport,
 
   /* Assign a function address to the device connected to this port */
 
-  funcaddr = usbhost_devaddr_create(hport);
-  if (funcaddr < 0)
+  ret = usbhost_devaddr_create(hport);
+  if (ret < 0)
     {
       uerr("ERROR: usbhost_devaddr_create failed: %d\n", ret);
       goto errout;
     }
+
+  funcaddr = (uint8_t)ret;
 
   /* Set the USB device address */
 
