@@ -37,14 +37,36 @@
 #include <string.h>
 #include <inttypes.h>
 
+#include <nuttx/clock.h>
 #include <nuttx/fs/fs.h>
 #include <nuttx/fs/procfs.h>
-#include "../vfs/vfs.h"
+
+#include "vfs/vfs.h"
 #include "fs_heap.h"
 
 /****************************************************************************
  * Private Functions
  ****************************************************************************/
+
+/* The totals are kept in perf counter ticks, whose rate depends on the
+ * platform.
+ */
+
+static uint64_t profile_ns(FAR atomic64_t *total)
+{
+  uint64_t ticks = atomic64_read(total);
+  uint64_t freq = perf_getfreq();
+
+  /* Convert in 64 bits: clock_t may be 32 bits and the sum is not */
+
+  if (freq == 0)
+    {
+      return ticks;
+    }
+
+  return ticks / freq * NSEC_PER_SEC +
+         ticks % freq * NSEC_PER_SEC / freq;
+}
 
 static int profile_open(FAR struct file *filep, FAR const char *relpath,
                         int oflags, mode_t mode)
@@ -85,18 +107,18 @@ static ssize_t profile_read(FAR struct file *filep, FAR char *buffer,
 
   procfs_snprintf(buf, sizeof(buf),
            "FS Performance Profile:\n"
-           "  Reads:  %10" PRId32 " (Total time: %" PRId64 " ns)\n"
-           "  Writes: %10" PRId32 " (Total time: %" PRId64 " ns)\n"
-           "  Opens:  %10" PRId32 " (Total time: %" PRId64 " ns)\n"
-           "  Closes: %10" PRId32 " (Total time: %" PRId64 " ns)\n",
+           "  Reads:  %10" PRId32 " (Total time: %" PRIu64 " ns)\n"
+           "  Writes: %10" PRId32 " (Total time: %" PRIu64 " ns)\n"
+           "  Opens:  %10" PRId32 " (Total time: %" PRIu64 " ns)\n"
+           "  Closes: %10" PRId32 " (Total time: %" PRIu64 " ns)\n",
            atomic_read(&g_fs_profile.reads),
-           atomic64_read(&g_fs_profile.total_read_time),
+           profile_ns(&g_fs_profile.total_read_time),
            atomic_read(&g_fs_profile.writes),
-           atomic64_read(&g_fs_profile.total_write_time),
+           profile_ns(&g_fs_profile.total_write_time),
            atomic_read(&g_fs_profile.opens),
-           atomic64_read(&g_fs_profile.total_open_time),
+           profile_ns(&g_fs_profile.total_open_time),
            atomic_read(&g_fs_profile.closes),
-           atomic64_read(&g_fs_profile.total_close_time));
+           profile_ns(&g_fs_profile.total_close_time));
 
   linesize = strlen(buf);
   offset   = filep->f_pos;
