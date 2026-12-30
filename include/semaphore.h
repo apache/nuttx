@@ -119,7 +119,7 @@ struct sem_s
    * tasks hold references to the semaphore.
    */
 
-  uint8_t flags;                 /* See SEM_PRIO_* definitions */
+  int flags;                     /* See SEM_PRIO_* definitions */
 
   dq_queue_t waitlist;
 
