@@ -207,6 +207,10 @@ static DEFINE_PER_CPU_BSS_BMP(struct lib_fileinstream_s, g_devinstream);
 #define g_devinstream this_cpu_var_bmp(g_devinstream)
 static DEFINE_PER_CPU_BSS_BMP(struct lib_fileoutstream_s, g_devstream);
 #define g_devstream this_cpu_var_bmp(g_devstream)
+#elif defined(CONFIG_BOARD_COREDUMP_NETPOLL)
+static DEFINE_PER_CPU_BSS_BMP(struct lib_netpolloutstream_s,
+                                   g_netpollstream);
+#define g_netpollstream this_cpu_var_bmp(g_netpollstream)
 #endif
 
 #ifdef CONFIG_BOARD_MEMORY_RANGE
@@ -1060,6 +1064,37 @@ static void coredump_dump_dev(pid_t pid, uint32_t level)
 
   _alert("Coredump finish, write %" PRIdOFF " bytes to %s\n",
          g_devstream.common.nput, CONFIG_BOARD_COREDUMP_DEVPATH);
+}
+#endif
+
+#ifdef CONFIG_BOARD_COREDUMP_NETPOLL
+/****************************************************************************
+ * Name: coredump_dump_netpoll
+ *
+ * Description:
+ *   Send coredump to netpoll.
+ *
+ ****************************************************************************/
+
+static void coredump_dump_netpoll(pid_t pid, uint32_t level)
+{
+  FAR void *stream = &g_netpollstream.common;
+  int ret;
+
+#  ifdef CONFIG_BOARD_COREDUMP_COMPRESSION
+  lib_lzfoutstream(&g_lzfstream.o, stream);
+  stream = &g_lzfstream.o;
+#  endif
+
+  ret = coredump(g_regions, stream, pid, level);
+  if (ret < 0)
+    {
+      _alert("Coredump fail %d\n", ret);
+      return;
+    }
+
+  _alert("Coredump finish, send %" PRIuOFF " bytes over netpoll\n",
+         g_netpollstream.common.nput);
 }
 #endif
 
@@ -1917,6 +1952,17 @@ int coredump_initialize(void)
   ret = lib_fileoutstream_open(&g_devstream,
                                CONFIG_BOARD_COREDUMP_DEVPATH,
                                O_WRONLY, 0666);
+#elif defined(CONFIG_BOARD_COREDUMP_NETPOLL)
+  ret = lib_netpolloutstream_init(&g_netpollstream,
+                                  CONFIG_BOARD_COREDUMP_NETPOLL_INTF,
+                                  CONFIG_BOARD_COREDUMP_NETPOLL_PORT,
+                                  CONFIG_BOARD_COREDUMP_NETPOLL_IPADDR,
+                                  CONFIG_BOARD_COREDUMP_NETPOLL_MAC);
+  if (ret < 0)
+    {
+      _alert("%s Coredump netpoll init failed:%d\n",
+             CONFIG_BOARD_COREDUMP_NETPOLL_INTF, ret);
+    }
 #endif
 
 #ifdef CONFIG_BOARD_COREDUMP_DEV
@@ -1989,6 +2035,8 @@ void coredump_dump(pid_t pid)
   coredump_dump_syslog(pid, g_coredump_level);
 #elif defined(CONFIG_BOARD_COREDUMP_DEV)
   coredump_dump_dev(pid, g_coredump_level);
+#elif defined(CONFIG_BOARD_COREDUMP_NETPOLL)
+  coredump_dump_netpoll(pid, g_coredump_level);
 #endif
 }
 
