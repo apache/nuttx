@@ -69,11 +69,8 @@ void up_exit(int status)
    * NOTE: the API also adjusts the global IRQ control for SMP
    */
 
+  break_critical_section();
   g_running_tasks[this_cpu()] = tcb;
-
-  /* Restore the cpu lock */
-
-  restore_critical_section(tcb, this_cpu());
 
   /* Then switch contexts */
 

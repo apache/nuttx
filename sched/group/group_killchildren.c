@@ -249,7 +249,8 @@ int group_kill_children(FAR struct tcb_s *tcb, int status)
 
   flags = enter_critical_section();
 
-  if (tcb->group->tg_flags & GROUP_FLAG_EXITING)
+  if (atomic_or(&tcb->group->tg_flags, GROUP_FLAG_EXITING) &
+      GROUP_FLAG_EXITING)
     {
       leave_critical_section(flags);
       return 0;
@@ -257,7 +258,6 @@ int group_kill_children(FAR struct tcb_s *tcb, int status)
 
   /* Tell the children that this group has started exiting */
 
-  tcb->group->tg_flags |= GROUP_FLAG_EXITING;
   tcb->group->tg_endstatus = status;
 
 #if defined(CONFIG_GROUP_KILL_CHILDREN_TIMEOUT_MS) && \

@@ -139,7 +139,7 @@ static void nxnotify_kcancel(FAR struct tcb_s *tcb)
           nxsched_remove_blocked(tcb);
           if (nxsched_add_readytorun(tcb))
             {
-              up_switch_context(this_task(), rtcb);
+              nxsched_switch(this_task(), rtcb);
             }
         }
         break;
@@ -303,7 +303,8 @@ bool nxnotify_cancellation(FAR struct tcb_s *tcb)
         }
 
 #ifdef HAVE_GROUP_MEMBERS
-      else if (tcb->group && (tcb->group->tg_flags & GROUP_FLAG_EXITING))
+      else if (tcb->group && (atomic_read(&tcb->group->tg_flags) &
+                              GROUP_FLAG_EXITING))
         {
           /* Exit in progress, do asynchronous cancel instead */
 

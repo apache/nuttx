@@ -120,7 +120,7 @@ static inline pid_t nxtask_statuspid(FAR struct tcb_s *tcb)
       return tcb->pid;
     }
 
-  return (tcb->group->tg_flags & GROUP_FLAG_EXITING) != 0 ?
+  return (atomic_read(&tcb->group->tg_flags) & GROUP_FLAG_EXITING) != 0 ?
          tcb->group->tg_pid : INVALID_PROCESS_ID;
 }
 #endif
@@ -143,7 +143,7 @@ static inline void nxtask_exitstatus(FAR struct task_group_s *group,
    * child exit status information.
    */
 
-  if ((group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+  if ((atomic_read(&group->tg_flags) & GROUP_FLAG_NOCLDWAIT) == 0)
     {
       /* No.. Find the exit status entry for this task in the parent TCB */
 
@@ -194,7 +194,7 @@ static void nxtask_exitusage(FAR struct task_group_s *group,
 {
   FAR struct child_status_s *child;
 
-  if ((group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+  if ((atomic_read(&group->tg_flags) & GROUP_FLAG_NOCLDWAIT) == 0)
     {
       child = group_find_child(group, ctcb->group->tg_pid);
       if (child)
@@ -275,7 +275,7 @@ static inline void nxtask_groupexit(FAR struct task_group_s *group,
    * status information.
    */
 
-  if ((group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+  if ((atomic_read(&group->tg_flags) & GROUP_FLAG_NOCLDWAIT) == 0)
     {
       /* No.. Find the exit status entry for this task in the parent TCB */
 
@@ -410,9 +410,10 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
 
       irqstate_t flags;
 
-      DEBUGASSERT(ptcb->group != NULL && ptcb->group->tg_nchildren > 0);
+      DEBUGASSERT(ptcb->group != NULL &&
+                  atomic_read(&ptcb->group->tg_nchildren) > 0);
       flags = spin_lock_irqsave(&ptcb->group->tg_lock);
-      ptcb->group->tg_nchildren--;
+      atomic_sub(&ptcb->group->tg_nchildren, 1);
       spin_unlock_irqrestore(&ptcb->group->tg_lock, flags);
 
 #endif /* CONFIG_SCHED_CHILD_STATUS */
@@ -652,7 +653,7 @@ void nxtask_exithook(FAR struct tcb_s *tcb, int status, tstate_t exit_state)
    * also for the threads that it cancels.
    */
 
-  if ((tcb->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+  if ((atomic_read(&tcb->group->tg_flags) & GROUP_FLAG_EXITING) != 0)
     {
       status = tcb->group->tg_endstatus;
     }

@@ -208,7 +208,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
     {
       group = &g_kthread_group;
       tcb->group = group;
-      group->tg_flags |= GROUP_FLAG_KERNEL;
+      atomic_or(&group->tg_flags, GROUP_FLAG_KERNEL);
 #ifdef CONFIG_MM_TASK_HEAP
       group->tg_heap = KNR_HEAP;
 #endif
@@ -307,7 +307,7 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
 
   if ((ttype & TCB_FLAG_TTYPE_MASK) == TCB_FLAG_TTYPE_KERNEL)
     {
-      group->tg_flags |= GROUP_FLAG_PRIVILEGED;
+      atomic_or(&group->tg_flags, GROUP_FLAG_PRIVILEGED);
     }
 #endif /* defined(CONFIG_MM_KERNEL_HEAP) */
 
@@ -320,10 +320,10 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
 #ifdef CONFIG_FS_BACKTRACE_DEFAULT
   /* Enable FD backtrace for the group by default */
 
-  group->tg_flags |= GROUP_FLAG_FD_BACKTRACE;
+  atomic_or(&group->tg_flags, GROUP_FLAG_FD_BACKTRACE);
 #endif
 
-  group->tg_flags |= GROUP_FLAG_DUMPABLE;
+  atomic_or(&group->tg_flags, GROUP_FLAG_DUMPABLE);
 
   /* Attach the group to the TCB */
 

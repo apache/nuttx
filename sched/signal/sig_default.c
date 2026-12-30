@@ -716,7 +716,7 @@ void nxsig_notify_parent(pid_t pid, int code, int signo)
 
       if (code == CLD_STOPPED)
         {
-          chgrp->tg_flags |= GROUP_FLAG_STOPPED;
+          atomic_or(&chgrp->tg_flags, GROUP_FLAG_STOPPED);
         }
 
       ppid = chgrp->tg_ppid;

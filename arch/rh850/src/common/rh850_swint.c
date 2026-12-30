@@ -74,7 +74,7 @@ uintptr_t *rh850_doswi(uintptr_t *regs)
     {
       case SYS_restore_context:
       case SYS_switch_context:
-        restore_critical_section(this_task(), this_cpu());
+        break_critical_section();
         break;
 
       default:

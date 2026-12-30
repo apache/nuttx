@@ -199,7 +199,7 @@ static bool child_running(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id)
   struct child_search_s search;
 
 #ifndef CONFIG_SCHED_CHILD_STATUS
-  if (rtcb->group->tg_nchildren == 0)
+  if (atomic_read(&rtcb->group->tg_nchildren) == 0)
     {
       return false;
     }
@@ -295,7 +295,7 @@ static int check_children(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id)
 
   /* Without the child status, the wait loop checks the running children */
 
-  if ((rtcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) != 0)
+  if ((atomic_read(&rtcb->group->tg_flags) & GROUP_FLAG_NOCLDWAIT) != 0)
     {
       return OK;
     }
@@ -349,6 +349,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
   bool retains = false;
   bool found = false;
   sigset_t set;
+  irqstate_t flags;
   int ret;
 
   /* Create a signal set that contains only SIGCHLD */
@@ -358,10 +359,13 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
   for (; ; )
     {
+      flags = enter_critical_section();
+
 #ifdef CONFIG_SCHED_CHILD_STATUS
       /* Another thread can change the action for SIGCHLD while we wait */
 
-      retains = (rtcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0;
+      retains = (atomic_read(&rtcb->group->tg_flags) &
+                 GROUP_FLAG_NOCLDWAIT) == 0;
       found   = false;
       if (retains)
         {
@@ -374,6 +378,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
           if (child != NULL)
             {
               report_child(rtcb, child, info, options, usage);
+              leave_critical_section(flags);
               return OK;
             }
         }
@@ -387,6 +392,7 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
       if (!found && !child_running(rtcb, idtype, id))
         {
+          leave_critical_section(flags);
           return -ECHILD;
         }
 
@@ -403,12 +409,14 @@ static int waittcb(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id,
 
           info->si_signo = 0;
           info->si_pid   = 0;
+          leave_critical_section(flags);
           return OK;
         }
 
       /* Wait for the next SIGCHLD */
 
       ret = nxsig_timedwait(&set, info, NULL);
+      leave_critical_section(flags);
       if (ret < 0)
         {
           return ret;
@@ -460,7 +468,6 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
                    int options, FAR struct sched_usage_s *usage)
 {
   FAR struct tcb_s *rtcb = this_task();
-  irqstate_t flags;
   int ret;
 
   if (idtype == P_PGID && id == 0)
@@ -473,19 +480,12 @@ int nxsched_waitid(idtype_t idtype, pid_t id, FAR siginfo_t *info,
       memset(usage, 0, sizeof(*usage));
     }
 
-  /* NOTE: sched_lock() is not enough for SMP
-   * because the child task is running on another CPU
-   */
-
-  flags = enter_critical_section();
-
   ret = check_children(rtcb, idtype, id);
   if (ret == OK)
     {
       ret = waittcb(rtcb, idtype, id, info, options, usage);
     }
 
-  leave_critical_section(flags);
   return ret;
 }
 

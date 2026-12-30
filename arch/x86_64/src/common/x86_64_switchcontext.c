@@ -46,7 +46,8 @@
 
 static void noinline_function x86_64_unlock(struct tcb_s *tcb)
 {
-  restore_critical_section(tcb, this_cpu());
+  break_critical_section();
+  g_running_task = tcb;
 }
 
 /****************************************************************************
@@ -148,13 +149,9 @@ void up_switch_context(struct tcb_s *tcb, struct tcb_s *rtcb)
       x86_64_switch_ugsbase(*running_task, tcb);
       nxsched_switch_context(*running_task, tcb);
 
-      /* Record the new "running" task.  g_running_tasks[] is only used by
-       * assertion logic for reporting crashes.
+      /* Restore the cpu lock, record the new "running" task and switch to
+       * the new task
        */
-
-      *running_task = tcb;
-
-      /* Restore the cpu lock and switch to the new task */
 
       x86_64_restore_unlocked(tcb);
     }

@@ -122,9 +122,6 @@ static void dump_syscall(const char *tag, uint32_t cmd, const uint32_t *regs)
 
 uint32_t *arm_syscall(uint32_t *regs)
 {
-#ifdef CONFIG_SMP
-  int cpu = this_cpu();
-#endif
   struct tcb_s **running_task = &g_running_task;
   struct tcb_s *tcb = this_task();
   uint32_t cmd;
@@ -277,11 +274,8 @@ uint32_t *arm_syscall(uint32_t *regs)
          * need to update scheduler parameters.
          */
 
+        break_critical_section();
         *running_task = tcb;
-
-        /* Restore the cpu lock */
-
-        restore_critical_section(tcb, cpu);
         regs = tcb->xcp.regs;
         break;
 

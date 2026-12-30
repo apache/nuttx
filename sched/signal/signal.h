@@ -387,7 +387,7 @@ static inline bool nxsig_kill_queued(FAR struct tcb_s *tcb)
 static inline bool nxsig_kill_handler(FAR struct tcb_s *tcb)
 {
   return (tcb->flags & TCB_FLAG_SIGNAL_ACTION) != 0 &&
-         (tcb->group->tg_flags & GROUP_FLAG_EXITING) == 0 &&
+         (atomic_read(&tcb->group->tg_flags) & GROUP_FLAG_EXITING) == 0 &&
          nxsig_kill_queued(tcb);
 }
 #else

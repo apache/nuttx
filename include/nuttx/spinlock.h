@@ -777,7 +777,16 @@ irqstate_t rspin_lock_irqsave(FAR rspinlock_t *lock)
   return flags;
 }
 #else
-#  define rspin_lock_irqsave(l) ((void)(l), irq_save())
+static inline_function
+irqstate_t rspin_lock_irqsave(FAR rspinlock_t *lock)
+{
+  irqstate_t flags = irq_save();
+
+  lock->local_val = RSPINLOCK_VALUE(this_cpu() + 1u,
+                                    RSPINLOCK_COUNT(lock->local_val) + 1u);
+  return flags;
+}
+
 #  define rspin_lock_irqsave_notrace(l) ((void)(l), up_irq_save())
 #endif
 
@@ -872,8 +881,9 @@ bool rspin_trylock(FAR rspinlock_t *lock);
 #else
 #  define rspin_trylock_irqsave(l, f) \
     ({ \
-      (void)(l); \
       (f) = irq_save(); \
+      (l)->local_val = RSPINLOCK_VALUE(this_cpu() + 1u, \
+                                       RSPINLOCK_COUNT((l)->local_val) + 1u); \
       true; \
     })
 #endif
@@ -1174,7 +1184,34 @@ void rspin_unlock_irqrestore(FAR rspinlock_t *lock, irqstate_t flags)
     }
 }
 #else
-#  define rspin_unlock_irqrestore(l, f) ((void)(l), irq_restore(f))
+static inline_function
+void rspin_unlock_irqrestore(FAR rspinlock_t *lock, irqstate_t flags)
+{
+  uint32_t val = lock->local_val;
+  uint16_t count = RSPINLOCK_COUNT(val);
+
+  if (count > 0u)
+    {
+      count--;
+      lock->local_val = count != 0u ?
+                        RSPINLOCK_VALUE(RSPINLOCK_OWNER(val), count) : 0u;
+    }
+
+  if (count == 0u)
+    {
+      irq_restore(flags);
+    }
+  else
+    {
+      /* Not last unlock, irq_restore is not called, but we need to
+       * balance the crit_count that was incremented by irq_save()
+       * in the corresponding rspin_lock_irqsave().
+       */
+
+      nxsched_critmon_irqdisable(false, false, return_address(0));
+    }
+}
+
 #  define rspin_unlock_irqrestore_notrace(l, f) ((void)(l), up_irq_restore(f))
 #endif
 
@@ -1230,8 +1267,29 @@ void rspin_restorelock(FAR rspinlock_t *lock, uint16_t count)
     }
 }
 #else
-#  define rspin_breaklock(lock) (0)
-#  define rspin_restorelock(lock, count) ((void)(count))
+static inline_function
+uint16_t rspin_breaklock(FAR rspinlock_t *lock)
+{
+  uint16_t oldcount = RSPINLOCK_COUNT(lock->local_val);
+
+  if (oldcount != 0u)
+    {
+      nxsched_critmon_irqdisable(false, true, return_address(0));
+    }
+
+  lock->local_val = 0;
+  return oldcount;
+}
+
+static inline_function
+void rspin_restorelock(FAR rspinlock_t *lock, uint16_t count)
+{
+  if (count != 0u)
+    {
+      lock->local_val = RSPINLOCK_VALUE(this_cpu() + 1u, count);
+      nxsched_critmon_irqdisable(true, true, return_address(0));
+    }
+}
 #endif
 
 #ifdef CONFIG_RW_SPINLOCK

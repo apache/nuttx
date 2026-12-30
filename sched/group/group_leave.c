@@ -237,9 +237,10 @@ void group_leave(FAR struct tcb_s *tcb)
        */
 
       if ((tcb->flags & TCB_FLAG_TTYPE_MASK) != TCB_FLAG_TTYPE_KERNEL &&
-          (group->tg_flags &
+          (atomic_read(&group->tg_flags) &
            (GROUP_FLAG_PRIVILEGED | GROUP_FLAG_VFORK)) == 0 &&
-          (release || (group->tg_flags & GROUP_FLAG_EXITING) != 0))
+          (release ||
+           (atomic_read(&group->tg_flags) & GROUP_FLAG_EXITING) != 0))
         {
           tcb->flags &= ~TCB_FLAG_FREE_STACK;
         }
@@ -260,11 +261,11 @@ void group_leave(FAR struct tcb_s *tcb)
            * only when it is the current heap: the child ends itself.
            */
 
-          if ((group->tg_flags & GROUP_FLAG_VFORK) != 0 &&
+          if ((atomic_read(&group->tg_flags) & GROUP_FLAG_VFORK) != 0 &&
               (tcb->addrenv_own == NULL ||
                tcb->addrenv_own != this_task()->addrenv_curr))
             {
-              group->tg_flags &= ~GROUP_FLAG_VFORK;
+              atomic_and(&group->tg_flags, ~GROUP_FLAG_VFORK);
               tcb->flags &= ~TCB_FLAG_FREE_STACK;
             }
 #endif
@@ -302,7 +303,7 @@ void group_drop(FAR struct task_group_s *group)
    * avoid underflowing tg_refs; the static object must never be freed.
    */
 
-  if ((group->tg_flags & GROUP_FLAG_KERNEL) != 0)
+  if ((atomic_read(&group->tg_flags) & GROUP_FLAG_KERNEL) != 0)
     {
       return;
     }

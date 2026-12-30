@@ -704,7 +704,7 @@ static int nxsig_wake_waiter(pid_t pid, FAR void *arg)
 
       if (nxsched_add_readytorun(tcb))
         {
-          up_switch_context(this_task(), rtcb);
+          nxsched_switch(this_task(), rtcb);
         }
     }
 
@@ -842,7 +842,7 @@ static void nxsig_wakeup_task(FAR struct tcb_s *stcb,
 
   if (nxsched_add_readytorun(stcb))
     {
-      up_switch_context(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
     }
 }
 
@@ -1166,7 +1166,7 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
 
               if (nxsched_add_readytorun(stcb))
                 {
-                  up_switch_context(this_task(), rtcb);
+                  nxsched_switch(this_task(), rtcb);
                 }
 #endif
             }
@@ -1178,9 +1178,10 @@ int nxsig_tcbdispatch(FAR struct tcb_s *stcb, FAR siginfo_t *info,
            */
 
           if (info->si_signo == SIGCONT &&
-              (stcb->group->tg_flags & GROUP_FLAG_STOPPED) != 0)
+              (atomic_read(&stcb->group->tg_flags) &
+               GROUP_FLAG_STOPPED) != 0)
             {
-              stcb->group->tg_flags &= ~GROUP_FLAG_STOPPED;
+              atomic_and(&stcb->group->tg_flags, ~GROUP_FLAG_STOPPED);
               contpid = stcb->group->tg_pid;
             }
 #endif
@@ -1265,7 +1266,7 @@ int nxsig_dispatch(pid_t pid, FAR siginfo_t *info, bool thread,
       /* Did we locate the group, and is it not on its way out? */
 
       if (group != NULL &&
-          (group->tg_flags & GROUP_FLAG_EXITING) == 0)
+          (atomic_read(&group->tg_flags) & GROUP_FLAG_EXITING) == 0)
         {
           ret = group_signal(group, info, source, limit);
         }

@@ -59,7 +59,7 @@ void group_add_waiter(FAR struct task_group_s *group)
    * group_drop().
    */
 
-  if ((group->tg_flags & GROUP_FLAG_KERNEL) == 0)
+  if ((atomic_read(&group->tg_flags) & GROUP_FLAG_KERNEL) == 0)
     {
       atomic_add(&group->tg_refs, 1);
     }

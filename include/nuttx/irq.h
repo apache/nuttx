@@ -97,16 +97,6 @@
 #  define NDX_TO_IRQ(ndx) (ndx)
 #endif
 
-#ifdef CONFIG_SMP
-#  define cpu_irqlock_clear() \
-  do \
-    { \
-      g_cpu_irqset = 0; \
-      spin_unlock_notrace(&g_cpu_irqlock); \
-    } \
-  while (0)
-#endif
-
 /* Stack alignment macros */
 
 #ifdef CONFIG_TLS_ALIGNED
@@ -420,18 +410,19 @@ int irqchain_detach(int irq, xcpt_t isr, FAR void *arg);
  *
  ****************************************************************************/
 
-#ifdef CONFIG_IRQCOUNT
-#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
-      CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
-      defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
 irqstate_t enter_critical_section(void) noinstrument_function;
-#  else
-#    define enter_critical_section() enter_critical_section_notrace()
-#  endif
+#else
+#  define enter_critical_section() enter_critical_section_notrace()
+#endif
 
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
 irqstate_t enter_critical_section_notrace(void) noinstrument_function;
 #else
-#  define enter_critical_section() up_irq_save()
 #  define enter_critical_section_notrace() up_irq_save()
 #endif
 
@@ -459,25 +450,26 @@ irqstate_t enter_critical_section_notrace(void) noinstrument_function;
  *
  ****************************************************************************/
 
-#ifdef CONFIG_IRQCOUNT
-#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
-      defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
 void leave_critical_section(irqstate_t flags) noinstrument_function;
-#  else
-#    define leave_critical_section(f) leave_critical_section_notrace(f)
-#  endif
+#else
+#  define leave_critical_section(f) leave_critical_section_notrace(f)
+#endif
 
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
 void leave_critical_section_notrace(irqstate_t flags) noinstrument_function;
 #else
-#  define leave_critical_section(f) up_irq_restore(f)
 #  define leave_critical_section_notrace(f) up_irq_restore(f)
 #endif
 
 /****************************************************************************
- * Name: restore_critical_section
+ * Name: break_critical_section
  *
  * Description:
- *   Restore the critical_section
+ *   Break the critical_section
  *
  * Input Parameters:
  *   None
@@ -487,19 +479,12 @@ void leave_critical_section_notrace(irqstate_t flags) noinstrument_function;
  *
  ****************************************************************************/
 
-#ifdef CONFIG_SMP
-#  define restore_critical_section(tcb, cpu) \
-   do { \
-       if (tcb->irqcount <= 0) \
-         {\
-           if ((g_cpu_irqset & (1 << cpu)) != 0) \
-             { \
-               cpu_irqlock_clear(); \
-             } \
-         } \
-    } while (0)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
+void break_critical_section(void);
 #else
-#  define restore_critical_section(tcb, cpu)
+#  define break_critical_section()
 #endif
 
 #ifdef __cplusplus

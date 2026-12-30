@@ -532,7 +532,7 @@ struct task_group_s
 {
   pid_t tg_pid;                     /* The ID of the task within the group      */
   pid_t tg_ppid;                    /* This is the ID of the parent thread      */
-  uint16_t tg_flags;                /* See GROUP_FLAG_* definitions             */
+  atomic_t tg_flags;                /* See GROUP_FLAG_* definitions             */
   atomic_t tg_refs;                 /* Group lifetime reference count           */
 #ifdef CONFIG_SCHED_CAPABILITIES
   uint8_t tg_caps;                  /* See PR_CAP_* definitions                 */
@@ -598,7 +598,7 @@ struct task_group_s
   struct sched_usage_s tg_cusage;         /* Use of the waited-for children     */
 #  endif
 #else
-  uint16_t tg_nchildren;                  /* This is the number active children */
+  atomic_t tg_nchildren;                  /* This is the number active children */
 #endif
   /* Group exit status ******************************************************/
 
@@ -771,9 +771,6 @@ struct tcb_s
 
   sem_t    exit_sem;
   int16_t  lockcount;                    /* 0=preemptible (not-locked)      */
-#ifdef CONFIG_IRQCOUNT
-  int16_t  irqcount;                     /* 0=Not in critical section       */
-#endif
   int16_t  errcode;                      /* Used to pass error information  */
 #if defined(CONFIG_LIB_SYSCALL) && \
     defined(CONFIG_ARCH_HAVE_SYSCALL_THREAD_RETURN)

@@ -466,13 +466,16 @@ void nxsched_suspend_critmon(FAR struct tcb_s *tcb)
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
 
-  /* Is this task in a critical section? */
+  /* Did this task disable interrupts? Record the elapsed time before the
+   * context switch so that sleep time is not counted.
+   */
 
-  if (tcb->irqcount > 0)
+  if (tcb->irqdis_count > 0)
     {
       /* Possibly leaving .. Check for the max elapsed time */
 
       elapsed = current - tcb->irqdis_start;
+
       if (elapsed > tcb->irqdis_max)
         {
           tcb->irqdis_max        = elapsed;
@@ -487,7 +490,6 @@ void nxsched_suspend_critmon(FAR struct tcb_s *tcb)
           g_irqdis_max = elapsed;
         }
     }
-
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE */
 }
 
@@ -536,7 +538,12 @@ void nxsched_resume_critmon(FAR struct tcb_s *tcb)
 #endif /* CONFIG_SCHED_CRITMONITOR_MAXTIME_PREEMPTION */
 
 #if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-  if (tcb->irqcount > 0)
+
+  /* Did this task disable interrupts? Restart the start time so that
+   * sleep time is not counted toward the IRQ-disable duration.
+   */
+
+  if (tcb->irqdis_count > 0)
     {
       tcb->irqdis_start = current;
     }

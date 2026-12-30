@@ -108,13 +108,15 @@ void spinlock_mark_locking(FAR spinlock_debug_t *info)
 {
   FAR struct tcb_s *rtcb = running_task();
 
-#ifdef CONFIG_SMP
   /* The critical-section lock is allowed to be acquired while another
    * spinlock is being waited for (e.g. from the assert path), so it is
    * not marked to avoid false multi-wait detection.
    */
 
-  if (info == &g_cpu_irqlock.info)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
+  if (info == &g_schedlock.info)
     {
       return;
     }
@@ -154,13 +156,15 @@ void spinlock_mark_locked(FAR spinlock_debug_t *info)
 {
   FAR struct tcb_s *rtcb = running_task();
 
-#ifdef CONFIG_SMP
   /* The critical-section lock is allowed to be acquired while another
    * spinlock is being waited for (e.g. from the assert path), so it is
    * not marked to avoid false multi-wait detection.
    */
 
-  if (info == &g_cpu_irqlock.info)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
+  if (info == &g_schedlock.info)
     {
       return;
     }
@@ -207,13 +211,15 @@ void spinlock_mark_unlocked(FAR spinlock_debug_t *info)
 {
   FAR struct tcb_s *rtcb = running_task();
 
-#ifdef CONFIG_SMP
   /* The critical-section lock is allowed to be acquired while another
    * spinlock is being waited for (e.g. from the assert path), so it is
    * not marked to avoid false multi-wait detection.
    */
 
-  if (info == &g_cpu_irqlock.info)
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
+  if (info == &g_schedlock.info)
     {
       return;
     }

@@ -93,12 +93,6 @@ void up_exit(int status)
   while (tcb != this_task());
 #endif
 
-  /* Adjusts time slice for SCHED_RR & SCHED_SPORADIC cases
-   * NOTE: the API also adjusts the global IRQ control for SMP
-   */
-
-  g_running_task = tcb;
-
   /* Context switch, rearrange MMU */
 
   x86_64_restore_auxstate(tcb);

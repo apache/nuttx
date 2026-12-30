@@ -494,7 +494,7 @@ int nx_pthread_create(pthread_trampoline_t trampoline, FAR pthread_t *thread,
    */
 
   flags = enter_critical_section();
-  if ((parent->group->tg_flags & GROUP_FLAG_EXITING) != 0)
+  if ((atomic_read(&parent->group->tg_flags) & GROUP_FLAG_EXITING) != 0)
     {
       leave_critical_section(flags);
 

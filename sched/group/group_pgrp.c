@@ -120,7 +120,7 @@ static void group_find_link(FAR struct tcb_s *tcb, FAR void *arg)
 
   pgroup = task_getgroup(group->tg_ppid);
   if (pgroup != NULL && pgroup->tg_pid == group->tg_ppid &&
-      (pgroup->tg_flags & GROUP_FLAG_EXITING) == 0 &&
+      (atomic_read(&pgroup->tg_flags) & GROUP_FLAG_EXITING) == 0 &&
       pgroup->tg_pgid != orphan->pgid && pgroup->tg_sid == group->tg_sid)
     {
       orphan->linked = true;
@@ -169,7 +169,7 @@ bool group_in_pgrp(FAR struct tcb_s *tcb, pid_t pgid)
          group->tg_pgid == pgid &&
          (atomic_read(&tcb->shared_flags) &
           TCB_FLAG_EXIT_PROCESSING) == 0 &&
-         (group->tg_flags & GROUP_FLAG_EXITING) == 0;
+         (atomic_read(&group->tg_flags) & GROUP_FLAG_EXITING) == 0;
 }
 
 /****************************************************************************
@@ -232,7 +232,7 @@ int group_setpgid(pid_t pid, pid_t pgid)
         {
           ret = -EPERM;
         }
-      else if ((group->tg_flags & GROUP_FLAG_EXECED) != 0)
+      else if ((atomic_read(&group->tg_flags) & GROUP_FLAG_EXECED) != 0)
         {
           ret = -EACCES;
         }

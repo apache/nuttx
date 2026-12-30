@@ -86,7 +86,7 @@ static int restart_handler(FAR void *cookie)
 
   if (nxsched_remove_readytorun(tcb))
     {
-      up_switch_context(this_task(), tcb);
+      nxsched_switch(this_task(), tcb);
     }
 
   leave_critical_section(flags);
@@ -124,7 +124,7 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
    * all of the old child threads have been removed.
    */
 
-  tcb->group->tg_flags &= ~GROUP_FLAG_EXITING;
+  atomic_and(&tcb->group->tg_flags, ~GROUP_FLAG_EXITING);
 #endif
 
   /* Remove the TCB from whatever list it is in.  After this point, the TCB
@@ -159,9 +159,6 @@ static void nxtask_reset_task(FAR struct tcb_s *tcb, bool remove)
    */
 
   tcb->lockcount = 0;
-#ifdef CONFIG_SMP
-  tcb->irqcount  = 0;
-#endif
 
   /* Reset the base task priority and the number of pending
    * reprioritizations.

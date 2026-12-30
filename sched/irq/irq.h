@@ -95,21 +95,11 @@ typedef struct irq_info_s irqveor_t[NR_IRQS];
 DECLARE_PER_CPU_BMP(irqveor_t, g_irqvector);
 #define g_irqvector this_cpu_var_bmp(g_irqvector)
 
-#ifdef CONFIG_SMP
-/* This is the spinlock that enforces critical sections when interrupts are
+/* The spinlock that enforces critical sections when interrupts are
  * disabled.
  */
 
-extern volatile spinlock_t g_cpu_irqlock;
-
-/* Used to keep track of which CPU(s) hold the IRQ lock. */
-
-extern volatile cpu_set_t g_cpu_irqset;
-
-/* Handles nested calls to enter_critical section from interrupt handlers */
-
-extern volatile uint8_t g_cpu_nestcount[CPU_SETSIZE];
-#endif
+extern rspinlock_t g_schedlock;
 
 /****************************************************************************
  * Public Function Prototypes

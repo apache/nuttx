@@ -68,18 +68,11 @@ int task_reparent(pid_t ppid, pid_t chpid)
   FAR struct task_group_s *ogrp;
   FAR struct task_group_s *pgrp;
   FAR struct tcb_s *tcb;
-  irqstate_t flags;
 #ifndef CONFIG_SCHED_CHILD_STATUS
   irqstate_t tgflags;
 #endif
   pid_t opid;
   int ret;
-
-  /* Disable interrupts so that nothing can change in the relationship of
-   * the three task:  Child, current parent, and new parent.
-   */
-
-  flags = enter_critical_section();
 
   /* Get the child tasks task group */
 
@@ -160,7 +153,7 @@ int task_reparent(pid_t ppid, pid_t chpid)
     {
       /* Has the new parent's task group suppressed child exit status? */
 
-      if ((pgrp->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+      if ((atomic_read(&pgrp->tg_flags) & GROUP_FLAG_NOCLDWAIT) == 0)
         {
           /* No.. Add the child status entry to the new parent's task group */
 
@@ -183,24 +176,25 @@ int task_reparent(pid_t ppid, pid_t chpid)
        * suppressed child exit status.
        */
 
-      ret = ((ogrp->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0) ? -ENOENT : OK;
+      ret = ((atomic_read(&ogrp->tg_flags) &
+              GROUP_FLAG_NOCLDWAIT) == 0) ? -ENOENT : OK;
     }
 
 #else /* CONFIG_SCHED_CHILD_STATUS */
   /* Child task exit status is not retained */
 
-  DEBUGASSERT(ogrp->tg_nchildren > 0);
+  DEBUGASSERT(atomic_read(&ogrp->tg_nchildren) > 0);
 
   /* The original parent now has one few children */
 
   tgflags = spin_lock_irqsave(&ogrp->tg_lock);
-  ogrp->tg_nchildren--;
+  atomic_sub(&ogrp->tg_nchildren, 1);
   spin_unlock_irqrestore(&ogrp->tg_lock, tgflags);
 
   /* The new parent has one additional child */
 
   tgflags = spin_lock_irqsave(&pgrp->tg_lock);
-  pgrp->tg_nchildren++;
+  atomic_add(&pgrp->tg_nchildren, 1);
   spin_unlock_irqrestore(&pgrp->tg_lock, tgflags);
   ret = OK;
 
@@ -212,7 +206,6 @@ int task_reparent(pid_t ppid, pid_t chpid)
     }
 
 errout_with_ints:
-  leave_critical_section(flags);
   return ret;
 }
 #else
@@ -225,17 +218,10 @@ int task_reparent(pid_t ppid, pid_t chpid)
   FAR struct tcb_s *chtcb = NULL;
   FAR struct tcb_s *otcb = NULL;
   pid_t opid;
-  irqstate_t flags;
 #ifndef CONFIG_SCHED_CHILD_STATUS
   irqstate_t tgflags;
 #endif
   int ret;
-
-  /* Disable interrupts so that nothing can change in the relationship of
-   * the three task:  Child, current parent, and new parent.
-   */
-
-  flags = enter_critical_section();
 
   /* Get the child tasks TCB (chtcb) */
 
@@ -295,7 +281,7 @@ int task_reparent(pid_t ppid, pid_t chpid)
     {
       /* Has the new parent's task group suppressed child exit status? */
 
-      if ((ptcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0)
+      if ((atomic_read(&ptcb->group->tg_flags) & GROUP_FLAG_NOCLDWAIT) == 0)
         {
           /* No.. Add the child status entry to the new parent's task group */
 
@@ -318,25 +304,26 @@ int task_reparent(pid_t ppid, pid_t chpid)
        * suppressed child exit status.
        */
 
-      ret = ((otcb->group->tg_flags & GROUP_FLAG_NOCLDWAIT) == 0) ?
-              -ENOENT : OK;
+      ret = ((atomic_read(&otcb->group->tg_flags) &
+              GROUP_FLAG_NOCLDWAIT) == 0) ? -ENOENT : OK;
     }
 
 #else /* CONFIG_SCHED_CHILD_STATUS */
   /* Child task exit status is not retained */
 
-  DEBUGASSERT(otcb->group != NULL && otcb->group->tg_nchildren > 0);
+  DEBUGASSERT(otcb->group != NULL &&
+              atomic_read(&otcb->group->tg_nchildren) > 0);
 
   /* The original parent now has one few children */
 
   tgflags = spin_lock_irqsave(&otcb->group->tg_lock);
-  otcb->group->tg_nchildren--;
+  atomic_sub(&otcb->group->tg_nchildren, 1);
   spin_unlock_irqrestore(&otcb->group->tg_lock, tgflags);
 
   /* The new parent has one additional child */
 
   tgflags = spin_lock_irqsave(&ptcb->group->tg_lock);
-  ptcb->group->tg_nchildren++;
+  atomic_add(&ptcb->group->tg_nchildren, 1);
   spin_unlock_irqrestore(&ptcb->group->tg_lock, tgflags);
   ret = OK;
 
@@ -348,7 +335,6 @@ int task_reparent(pid_t ppid, pid_t chpid)
     }
 
 errout_with_ints:
-  leave_critical_section(flags);
   nxsched_put_tcb(ptcb);
   nxsched_put_tcb(otcb);
   nxsched_put_tcb(chtcb);

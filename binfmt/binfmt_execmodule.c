@@ -90,7 +90,7 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
 #  ifdef CONFIG_SCHED_CHILD_STATUS
   FAR struct child_status_s *child;
 #  else
-  uint16_t   nchildren;
+  uint32_t   nchildren;
 #  endif
 #endif
 
@@ -149,9 +149,10 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
   ptcb->group->tg_children = child;
   spin_unlock(&ptcb->group->tg_lock);
 #  else
-  nchildren = chtcb->group->tg_nchildren;
-  chtcb->group->tg_nchildren = ptcb->group->tg_nchildren;
-  ptcb->group->tg_nchildren = nchildren;
+  nchildren = atomic_read(&chtcb->group->tg_nchildren);
+  atomic_set(&chtcb->group->tg_nchildren,
+             atomic_read(&ptcb->group->tg_nchildren));
+  atomic_set(&ptcb->group->tg_nchildren, nchildren);
 #  endif
 #endif
 
@@ -163,9 +164,9 @@ static void exec_swap(FAR struct tcb_s *ptcb, FAR struct tcb_s *chtcb)
   ptcb->group->tg_ppid = INVALID_PROCESS_ID;
 
 #if defined(CONFIG_SCHED_HAVE_PARENT) && !defined(CONFIG_SCHED_CHILD_STATUS)
-  if (chtcb->group->tg_nchildren > 0)
+  if (atomic_read(&chtcb->group->tg_nchildren) > 0)
     {
-      chtcb->group->tg_nchildren--;
+      atomic_sub(&chtcb->group->tg_nchildren, 1);
     }
 #endif
 
@@ -418,8 +419,9 @@ int exec_module(FAR struct binary_s *binp,
           group->tg_sgid = binp->gid;
         }
 
-      group->tg_flags |= GROUP_FLAG_SECURE_EXEC;
-      group->tg_flags &= ~(GROUP_FLAG_FD_BACKTRACE | GROUP_FLAG_DUMPABLE);
+      atomic_or(&group->tg_flags, GROUP_FLAG_SECURE_EXEC);
+      atomic_and(&group->tg_flags,
+                 ~(GROUP_FLAG_FD_BACKTRACE | GROUP_FLAG_DUMPABLE));
 #ifndef CONFIG_DISABLE_ENVIRON
       ret = env_sanitize_secure(group->tg_info);
       if (ret < 0)
@@ -478,7 +480,7 @@ int exec_module(FAR struct binary_s *binp,
    * process.
    */
 
-  tcb->group->tg_flags |= GROUP_FLAG_EXECED;
+  atomic_or(&tcb->group->tg_flags, GROUP_FLAG_EXECED);
 #endif
 
   /* Then activate the task at the provided priority */

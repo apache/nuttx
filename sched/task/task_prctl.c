@@ -184,7 +184,8 @@ int prctl(int option, ...)
           if (option == PR_GET_DUMPABLE)
             {
               va_end(ap);
-              return (tcb->group->tg_flags & GROUP_FLAG_DUMPABLE) != 0;
+              return (atomic_read(&tcb->group->tg_flags) &
+                      GROUP_FLAG_DUMPABLE) != 0;
             }
 
           if (va_arg(ap, int) != 0)
@@ -195,11 +196,11 @@ int prctl(int option, ...)
                   goto errout;
                 }
 
-              tcb->group->tg_flags |= GROUP_FLAG_DUMPABLE;
+              atomic_or(&tcb->group->tg_flags, GROUP_FLAG_DUMPABLE);
             }
           else
             {
-              tcb->group->tg_flags &= ~GROUP_FLAG_DUMPABLE;
+              atomic_and(&tcb->group->tg_flags, ~GROUP_FLAG_DUMPABLE);
             }
         }
         break;

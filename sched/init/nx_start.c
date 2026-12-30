@@ -567,7 +567,8 @@ static void idle_group_initialize(void)
        */
 
       group_initialize(tcb);
-      tcb->group->tg_flags = GROUP_FLAG_NOCLDWAIT | GROUP_FLAG_PRIVILEGED;
+      atomic_set(&tcb->group->tg_flags,
+                 GROUP_FLAG_NOCLDWAIT | GROUP_FLAG_PRIVILEGED);
 #ifdef CONFIG_SCHED_CAPABILITIES
       tcb->group->tg_caps  = PR_CAP_ALL;
 #endif
@@ -601,7 +602,8 @@ static void idle_group_initialize(void)
    */
 
   group_initialize(tcb);
-  tcb->group->tg_flags = GROUP_FLAG_NOCLDWAIT | GROUP_FLAG_PRIVILEGED;
+  atomic_set(&tcb->group->tg_flags,
+             GROUP_FLAG_NOCLDWAIT | GROUP_FLAG_PRIVILEGED);
 #ifdef CONFIG_SCHED_CAPABILITIES
   tcb->group->tg_caps  = PR_CAP_ALL;
 #endif

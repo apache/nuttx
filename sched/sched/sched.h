@@ -128,6 +128,29 @@
 #  define CRITMONITOR_PANIC(fmt, ...) _alert(fmt, ##__VA_ARGS__)
 #endif
 
+#if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
+    CONFIG_SCHED_CRITMONITOR_MAXTIME_BUSYWAIT >= 0 || \
+    defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION) || defined(CONFIG_SMP)
+void restore_critical_section(uint16_t count);
+uint16_t critical_section_count(void);
+#else
+#  define restore_critical_section(count)
+#  define critical_section_count() 0
+#endif
+
+#define nxsched_switch(tcb, rtcb) \
+  do \
+    { \
+      uint16_t count = critical_section_count(); \
+      up_switch_context(tcb, rtcb); \
+      if (!up_interrupt_context()) \
+        { \
+          restore_critical_section(count); \
+        } \
+      UNUSED(count); \
+    } \
+  while (0)
+
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -308,24 +331,6 @@ DECLARE_PER_CPU_BMP(volatile clock_t, g_cpuload_total);
  * No special protection is required since only the executing task can
  * modify its lockcount.
  */
-
-#ifdef CONFIG_SMP
-
-/* This is the spinlock that enforces critical sections when interrupts are
- * disabled.
- */
-
-extern volatile spinlock_t g_cpu_irqlock;
-
-/* Used to keep track of which CPU(s) hold the IRQ lock. */
-
-extern volatile cpu_set_t g_cpu_irqset;
-
-/* Used to lock tasklist to prevent from concurrent access */
-
-extern volatile spinlock_t g_cpu_tasklistlock;
-
-#endif /* CONFIG_SMP */
 
 /****************************************************************************
  * Public Function Prototypes

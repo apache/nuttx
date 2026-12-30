@@ -73,7 +73,7 @@ void sched_unlock(void)
 
       if (rtcb->lockcount == 1)
         {
-          irqstate_t flags = enter_critical_section_notrace();
+          irqstate_t flags = enter_critical_section();
           FAR struct tcb_s *ptcb;
 
           rtcb->lockcount = 0;
@@ -99,7 +99,7 @@ void sched_unlock(void)
           if (ptcb && nxsched_merge_pending())
 #endif
             {
-              up_switch_context(this_task(), rtcb);
+              nxsched_switch(this_task(), rtcb);
             }
 
 #if CONFIG_RR_INTERVAL > 0
@@ -171,7 +171,7 @@ void sched_unlock(void)
             }
 #endif
 
-          leave_critical_section_notrace(flags);
+          leave_critical_section(flags);
         }
       else
         {
