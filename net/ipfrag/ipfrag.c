@@ -1056,7 +1056,6 @@ allocfail:
   nerr("ERROR: Fragout fail! No I/O buffer available!");
   iob_free_chain(head);
   iob_free_chain(orig);
-  iob_free_chain(reorg);
   iob_free_queue(fragq);
 
   return 0;
