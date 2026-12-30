@@ -76,8 +76,10 @@ of an ioctl on a particular device.  The caller must provide the complete
 input and output buffer described by the command.
 
 Requests needing nested-pointer marshalling, such as configdata, SMART
-sector I/O and MMC commands, remain transport-specific.  Unknown
-driver-private commands are not inferred from their command number.
+sector I/O and MMC commands, remain transport-specific.  A command with no
+size passes its argument by value when its direction is ``_IOC_NONE`` and
+its type is not zero; a command that carries a direction or has no type is
+not inferred from its number and returns ``-ENOTTY``.
 
 RPMSG clients call ``ioctl_arglen()`` directly for flat
 arguments, while retaining local operations and specialized handling for

@@ -35,13 +35,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include <termios.h>
 
 #include <nuttx/audio/audio.h>
 #include <nuttx/drivers/rpmsgdev.h>
 #include <nuttx/input/mouse.h>
 #include <nuttx/mtd/mtd.h>
-#include <nuttx/video/fb.h>
 
 #include "inode/inode.h"
 #include "vfs.h"
@@ -312,22 +310,6 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
 
   switch (cmd)
     {
-      case FBIOSET_POWER:
-      case TCDRN:
-      case TCFLSH:
-      case MSIOC_GRAB:
-      case BIOC_PROBE:
-      case BIOC_EJECT:
-      case BIOC_LLFORMAT:
-      case BIOC_ALLOCSECT:
-      case BIOC_FREESECT:
-      case BIOC_FLUSH:
-      case MTDIOC_BULKERASE:
-#ifdef CONFIG_AUDIO
-      case AUDIOIOC_HWRESET:
-#endif
-        return 0;
-
       case MSIOC_VENDOR:
         {
           FAR const struct mouse_vendor_cmd_s *req =
@@ -358,7 +340,9 @@ ssize_t ioctl_arglen(int cmd, unsigned long arg)
         }
 
       default:
-        return _IOC_SIZE(cmd) == 0 ? -ENOTTY : _IOC_SIZE(cmd);
+        return _IOC_SIZE(cmd) == 0 &&
+               (_IOC_DIR(cmd) != _IOC_NONE || _IOC_TYPE(cmd) == 0) ?
+               -ENOTTY : _IOC_SIZE(cmd);
     }
 }
 
