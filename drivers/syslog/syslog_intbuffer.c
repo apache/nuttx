@@ -30,10 +30,10 @@
 #include <stdio.h>
 #include <assert.h>
 #include <errno.h>
+#include <string.h>
 
 #include <nuttx/syslog/syslog.h>
 #include <nuttx/spinlock.h>
-#include <nuttx/circbuf.h>
 
 #include "syslog.h"
 
@@ -52,14 +52,17 @@
  * Private Types
  ****************************************************************************/
 
-/* This structure encapsulates the interrupt buffer state */
+/* This structure encapsulates the interrupt buffer state.  The buffer is
+ * linear (not circular) so that its contents are always contiguous and can
+ * be handed to the channels with a single write.
+ */
 
 struct syslog_intbuffer_s
 {
-  struct circbuf_s circ;
-  spinlock_t       splock;
-  bool             reading;
-  uint8_t          buffer[CONFIG_SYSLOG_INTBUFSIZE];
+  spinlock_t splock;
+  bool       reading;  /* A flush is outputting buffer[0..used) */
+  size_t     used;     /* Number of valid bytes in buffer */
+  char       buffer[CONFIG_SYSLOG_INTBUFSIZE];
 };
 
 /****************************************************************************
@@ -95,38 +98,28 @@ DEFINE_PER_CPU_BMP(struct syslog_intbuffer_s, g_syslog_intbuffer) =
  *
  ****************************************************************************/
 
-static void syslog_flush_internal(bool force, size_t buflen)
+static void syslog_flush_internal(bool force)
 {
   FAR struct syslog_intbuffer_s *ibuf = &g_syslog_intbuffer;
-  FAR const char *buffer;
   irqstate_t flags;
-  size_t size;
+  size_t used;
 
   /* This logic is performed with the scheduler disabled to protect from
    * concurrent modification by other tasks.
    */
 
   flags = spin_lock_irqsave_notrace(&ibuf->splock);
-  if (!ibuf->reading && ibuf->circ.base)
+  if (!ibuf->reading && ibuf->used)
     {
       ibuf->reading = true;
+      used = ibuf->used;
+      spin_unlock_irqrestore_notrace(&ibuf->splock, flags);
 
-      do
-        {
-          buffer = circbuf_get_readptr(&ibuf->circ, &size);
-          if (size > 0)
-            {
-              size = (size >= buflen) ? buflen : size;
-              spin_unlock_irqrestore_notrace(&ibuf->splock,
-                                             flags);
-              syslog_write_foreach(SYSLOG_PRIORITY_NONE, buffer, size,
-                                   force);
-              flags = spin_lock_irqsave_notrace(&ibuf->splock);
-              circbuf_readcommit(&ibuf->circ, size);
-              buflen -= size;
-            }
-        }
-      while (size > 0 && buflen > 0);
+      syslog_write_foreach(SYSLOG_PRIORITY_NONE, ibuf->buffer, used, force);
+
+      flags = spin_lock_irqsave_notrace(&ibuf->splock);
+      ibuf->used -= used;
+      memmove(ibuf->buffer, ibuf->buffer + used, ibuf->used);
       ibuf->reading = false;
     }
 
@@ -141,12 +134,13 @@ static void syslog_flush_internal(bool force, size_t buflen)
  * Name: syslog_add_intbuffer
  *
  * Description:
- *   Add one more character to the interrupt buffer.  In the event of
- *   buffer overflowed, the character will be dropped.  The indication
- *   "[truncated]\n" will be appended to the end of the interrupt buffer.
+ *   Add a message to the interrupt buffer.  A message is always stored or
+ *   output whole.  If it does not fit, the buffered data is output first
+ *   and then the message is output directly with the force() method.
  *
  * Input Parameters:
- *   ch - The character to add to the interrupt buffer (must be positive).
+ *   buffer - The message to add
+ *   buflen - The length of the message
  *
  * Returned Value:
  *   None
@@ -155,7 +149,7 @@ static void syslog_flush_internal(bool force, size_t buflen)
  *   - Called either from (1) interrupt handling logic with interrupts
  *     disabled or from an IDLE thread with interrupts enabled.
  *   - Requires caution because there may be an interrupted execution of
- *     syslog_flush_intbuffer():  Only the outndx can be modified.
+ *     syslog_flush_intbuffer():  Only data after 'used' may be appended.
  *
  ****************************************************************************/
 
@@ -163,28 +157,21 @@ void syslog_add_intbuffer(FAR const char *buffer, size_t buflen)
 {
   FAR struct syslog_intbuffer_s *ibuf = &g_syslog_intbuffer;
   irqstate_t flags;
-  size_t space;
 
   /* Disable concurrent modification from interrupt handling logic */
 
   flags = spin_lock_irqsave_notrace(&ibuf->splock);
 
-  if (!ibuf->circ.base)
+  if (CONFIG_SYSLOG_INTBUFSIZE - ibuf->used >= buflen)
     {
-      circbuf_init(&ibuf->circ, ibuf->buffer, CONFIG_SYSLOG_INTBUFSIZE);
-    }
-
-  space = circbuf_space(&ibuf->circ);
-
-  if (space >= buflen)
-    {
-      circbuf_write(&ibuf->circ, buffer, buflen);
+      memcpy(ibuf->buffer + ibuf->used, buffer, buflen);
+      ibuf->used += buflen;
       spin_unlock_irqrestore_notrace(&ibuf->splock, flags);
     }
   else
     {
       spin_unlock_irqrestore_notrace(&ibuf->splock, flags);
-      syslog_flush_internal(true, CONFIG_SYSLOG_INTBUFSIZE);
+      syslog_flush_internal(true);
       syslog_write_foreach(SYSLOG_PRIORITY_NONE, buffer, buflen, true);
     }
 }
@@ -210,7 +197,7 @@ void syslog_add_intbuffer(FAR const char *buffer, size_t buflen)
 
 void syslog_flush_intbuffer(bool force)
 {
-  syslog_flush_internal(force, CONFIG_SYSLOG_INTBUFSIZE);
+  syslog_flush_internal(force);
 }
 
 #endif /* CONFIG_SYSLOG_INTBUFFER */
