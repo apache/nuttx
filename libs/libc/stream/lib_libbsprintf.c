@@ -55,7 +55,6 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
     size_t sz;
     ptrdiff_t ptr;
     FAR void *p;
-    FAR const char *s;
 #ifdef CONFIG_HAVE_DOUBLE
     double d;
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
@@ -66,7 +65,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
 
   end_packed_struct *var;
   FAR char *buff = (FAR char *)buffer;
-  size_t length = size - 1;
+  size_t length = (size > 0) ? (size - 1) : 0;
   size_t next = 0;
 
   FAR const char *p = fmt;
@@ -88,7 +87,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
         {
           if (*(p - 2) == 'j')
             {
-              if (next + sizeof(var->im) > length)
+              if (sizeof(var->im) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -98,7 +97,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else if (*(p - 2) == 'l' && *(p - 3) == 'l')
             {
-              if (next + sizeof(var->ll) > length)
+              if (sizeof(var->ll) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -108,7 +107,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else if (*(p - 2) == 'l')
             {
-              if (next + sizeof(var->l) > length)
+              if (sizeof(var->l) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -118,7 +117,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else if (*(p - 2) == 'z')
             {
-              if (next + sizeof(var->sz) > length)
+              if (sizeof(var->sz) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -128,7 +127,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else if (*(p - 2) == 't')
             {
-              if (next + sizeof(var->ptr) > length)
+              if (sizeof(var->ptr) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -138,7 +137,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else
             {
-              if (next + sizeof(var->i) > length)
+              if (sizeof(var->i) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -156,7 +155,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
 #  ifdef CONFIG_HAVE_LONG_DOUBLE
           if (*(p - 2) == 'L')
             {
-              if (next + sizeof(var->ld) > length)
+              if (sizeof(var->ld) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -167,7 +166,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
           else
 #  endif
             {
-              if (next + sizeof(var->d) > length)
+              if (sizeof(var->d) > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -181,26 +180,32 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
         }
       else if (c == '*')
         {
+          if (sizeof(var->i) > length - next)
+            {
+              return -ENOMEM;
+            }
+
           var->i = va_arg(va, int);
           next += sizeof(var->i);
         }
       else if (c == 's')
         {
+          FAR const char *str;
           size_t len;
 
-          var->s = va_arg(va, FAR char *);
-          if (var->s == NULL)
+          str = va_arg(va, FAR const char *);
+          if (str == NULL)
             {
-              var->s = "null";
+              str = "null";
             }
 
-          len = strlen(var->s) + 1;
-          if (next + len > length)
+          len = strlen(str) + 1;
+          if (len > length - next)
             {
               return -ENOMEM;
             }
 
-          strlcpy(buff + next, var->s, len);
+          strlcpy(buff + next, str, len);
           next += len;
           infmt = false;
         }
@@ -211,14 +216,14 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             {
               FAR struct va_format *vaf = va_arg(va, FAR struct va_format *);
               size_t len;
-              int ret;
+              ssize_t ret;
 
               p++;
 
               /* Copy the format string to the buffer */
 
               len = strlen(vaf->fmt) + 1;
-              if (next + len > length)
+              if (len > length - next)
                 {
                   return -ENOMEM;
                 }
@@ -231,7 +236,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
               va_list copy;
 
               va_copy(copy, *vaf->va);
-              ret = lib_bsprintf(buff + next, length - next,
+              ret = lib_bsprintf(buff + next, size - next,
                                  vaf->fmt, copy);
               va_end(copy);
               if (ret < 0)
@@ -243,7 +248,7 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
             }
           else
             {
-              if (next + sizeof(var->p) > length)
+              if (sizeof(var->p) > length - next)
                 {
                   return -ENOMEM;
                 }
