@@ -635,7 +635,7 @@ SECTIONS
     _stdata = ABSOLUTE(.);
     *(.tdata .tdata.* .gnu.linkonce.td.*);
     _etdata = ABSOLUTE(.);
-    _ertonly = LOADADDR(.flash.rodata) + (_stdata - ADDR(.flash.rodata));
+    _ertonly = ABSOLUTE(_stdata);
     _stbss = ABSOLUTE(.);
     *(.tbss .tbss.* .gnu.linkonce.tb.* .tcommon);
     _etbss = ABSOLUTE(.);
