@@ -357,7 +357,8 @@ static inline int gpt_pte_is_valid(FAR const struct gpt_entry_s *pte,
   if (!memcmp(&pte->partition_type_guid, &g_null_guid,
               sizeof(g_null_guid)) ||
       le64toh(pte->starting_lba) > lastlba ||
-      le64toh(pte->ending_lba) > lastlba)
+      le64toh(pte->ending_lba) > lastlba ||
+      le64toh(pte->starting_lba) > le64toh(pte->ending_lba))
     {
       return 0;
     }
@@ -412,9 +413,10 @@ int parse_gpt_partition(FAR struct partition_state_s *state,
   FAR struct legacy_partition_s *pmbr;
   FAR struct gpt_ptable_s *ptbl;
   FAR struct gpt_header_s *gpt;
-  FAR struct gpt_entry_s *ptes;
+  FAR struct gpt_entry_s *ptes = NULL;
   struct partition_s pentry;
   blkcnt_t lastlba;
+  uint32_t esize;
   int nb_part;
   int count;
   int ret;
@@ -484,28 +486,38 @@ int parse_gpt_partition(FAR struct partition_state_s *state,
   if (ret < 0 || !ptes)
     {
       finfo("Alternate GPT is also invalid!!\n");
+      if (ret >= 0)
+        {
+          ret = -EINVAL;
+        }
+
       goto err;
     }
 
   lastlba = gpt_last_lba(state);
   nb_part = le32toh(gpt->num_partition_entries);
+  esize   = le32toh(gpt->sizeof_partition_entry);
   for (pentry.index = 0; pentry.index < nb_part; pentry.index++)
     {
+      FAR struct gpt_entry_s *pte =
+        (FAR struct gpt_entry_s *)((FAR uint8_t *)ptes +
+                                   (size_t)pentry.index * esize);
+
       /* Skip the empty or invalid entries */
 
-      if (!gpt_pte_is_valid(&ptes[pentry.index], lastlba))
+      if (!gpt_pte_is_valid(pte, lastlba))
         {
           continue;
         }
 
-      pentry.firstblock = GPT_LBA_TO_BLOCK(ptes[pentry.index].starting_lba,
+      pentry.firstblock = GPT_LBA_TO_BLOCK(pte->starting_lba,
                                            state->blocksize);
-      pentry.nblocks = GPT_LBA_TO_BLOCK(ptes[pentry.index].ending_lba + 1,
-                                        state->blocksize) -
-                       pentry.firstblock;
+      pentry.nblocks =
+        ((le64toh(pte->ending_lba) + 1) * GPT_BLOCK_SIZE +
+         state->blocksize - 1) / state->blocksize -
+        pentry.firstblock;
       pentry.blocksize = state->blocksize;
-      gpt_part_set_name(&ptes[pentry.index], pentry.name,
-                        sizeof(pentry.name));
+      gpt_part_set_name(pte, pentry.name, sizeof(pentry.name));
       handler(&pentry, arg);
     }
 
