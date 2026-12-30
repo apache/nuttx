@@ -2754,6 +2754,14 @@ static int mmcsd_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
 
   switch (cmd)
     {
+      case BIOC_FLUSH:
+        {
+          /* Wait for the previous SD programming operation. */
+
+          ret = IS_SD(priv->type) ? mmcsd_transferready(priv) : -ENOTTY;
+        }
+        break;
+
       case BIOC_PROBE: /* Check for media in the slot */
         {
           finfo("BIOC_PROBE\n");
