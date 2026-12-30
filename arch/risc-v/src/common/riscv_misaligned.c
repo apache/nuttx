@@ -224,6 +224,8 @@ typedef struct
   uint8_t *src;
   int      len;
   bool     sext;
+  int      fpreg;
+  bool     fpstore;
 } riscv_insn_ctx_t;
 
 /****************************************************************************
@@ -243,6 +245,104 @@ static intptr_t sext(intptr_t v, uint32_t w)
   w = 8 * sizeof(intptr_t) - w;
   return v << w >> w;
 }
+
+#ifdef CONFIG_ARCH_FPU
+#  define FP_READ_CASE(n, op, ptr) \
+    case n: \
+      __asm__ __volatile__ (op " f" #n ", %0" : "=m"(*(ptr))); \
+      break
+
+#  define FP_WRITE_CASE(n, op, ptr) \
+    case n: \
+      __asm__ __volatile__ (op " f" #n ", %0" : : "m"(*(ptr))); \
+      break
+
+#  define FP_CASES(macro, op, ptr) \
+    macro(0, op, ptr);  macro(1, op, ptr); \
+    macro(2, op, ptr);  macro(3, op, ptr); \
+    macro(4, op, ptr);  macro(5, op, ptr); \
+    macro(6, op, ptr);  macro(7, op, ptr); \
+    macro(8, op, ptr);  macro(9, op, ptr); \
+    macro(10, op, ptr); macro(11, op, ptr); \
+    macro(12, op, ptr); macro(13, op, ptr); \
+    macro(14, op, ptr); macro(15, op, ptr); \
+    macro(16, op, ptr); macro(17, op, ptr); \
+    macro(18, op, ptr); macro(19, op, ptr); \
+    macro(20, op, ptr); macro(21, op, ptr); \
+    macro(22, op, ptr); macro(23, op, ptr); \
+    macro(24, op, ptr); macro(25, op, ptr); \
+    macro(26, op, ptr); macro(27, op, ptr); \
+    macro(28, op, ptr); macro(29, op, ptr); \
+    macro(30, op, ptr); macro(31, op, ptr)
+
+/****************************************************************************
+ * Name: read_fpreg
+ *
+ * Description:
+ *   Read a live floating-point register into memory
+ *
+ ****************************************************************************/
+
+static void read_fpreg(int reg, uint64_t *val, int len)
+{
+  if (len == 4)
+    {
+      uint32_t *ptr = (uint32_t *)val;
+
+      switch (reg)
+        {
+            FP_CASES(FP_READ_CASE, "fsw", ptr);
+          default:
+            break;
+        }
+    }
+#  ifdef CONFIG_ARCH_DPFPU
+  else
+    {
+      switch (reg)
+        {
+            FP_CASES(FP_READ_CASE, "fsd", val);
+          default:
+            break;
+        }
+    }
+#  endif
+}
+
+/****************************************************************************
+ * Name: write_fpreg
+ *
+ * Description:
+ *   Write a value from memory into a live floating-point register
+ *
+ ****************************************************************************/
+
+static void write_fpreg(int reg, const uint64_t *val, int len)
+{
+  if (len == 4)
+    {
+      const uint32_t *ptr = (const uint32_t *)val;
+
+      switch (reg)
+        {
+            FP_CASES(FP_WRITE_CASE, "flw", ptr);
+          default:
+            break;
+        }
+    }
+#  ifdef CONFIG_ARCH_DPFPU
+  else
+    {
+      switch (reg)
+        {
+            FP_CASES(FP_WRITE_CASE, "fld", val);
+          default:
+            break;
+        }
+    }
+#  endif
+}
+#endif
 
 /****************************************************************************
  * Name: decode_insn_compressed
@@ -338,9 +438,9 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* flw share the same encoding layout with lw */
 
         imm = insn.lw.imm2 << 2 | insn.lw.imm53 << 3 | insn.lw.imm6 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F8 + insn.lw.rd];
-        ctx->src  = (uint8_t *)regs[REG_X8 + insn.lw.rs1] + imm;
-        ctx->len  = 4;
+        ctx->fpreg = 8 + insn.lw.rd;
+        ctx->src   = (uint8_t *)regs[REG_X8 + insn.lw.rs1] + imm;
+        ctx->len   = 4;
         break;
 
       case INSN_C_FLWSP:
@@ -349,9 +449,9 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
 
         imm = insn.lwsp.imm42 << 2 | insn.lwsp.imm5 << 5 |
               insn.lwsp.imm76 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F0 + insn.lwsp.rd];
-        ctx->src  = (uint8_t *)regs[REG_SP] + imm;
-        ctx->len  = 4;
+        ctx->fpreg = insn.lwsp.rd;
+        ctx->src   = (uint8_t *)regs[REG_SP] + imm;
+        ctx->len   = 4;
         break;
 
       case INSN_C_FSW:
@@ -359,9 +459,10 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* fsw share the same encoding layout with sw */
 
         imm = insn.sw.imm2 << 2 | insn.sw.imm53 << 3 | insn.sw.imm6 << 6;
-        ctx->dest = (uint8_t *)regs[REG_X8 + insn.sw.rs1] + imm;
-        ctx->src  = (uint8_t *)&regs[REG_F8 + insn.sd.rs2];
-        ctx->len  = 4;
+        ctx->dest    = (uint8_t *)regs[REG_X8 + insn.sw.rs1] + imm;
+        ctx->fpreg   = 8 + insn.sw.rs2;
+        ctx->fpstore = true;
+        ctx->len     = 4;
         break;
 
       case INSN_C_FSWSP:
@@ -369,20 +470,22 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* fswsp share the same encoding layout with swsp */
 
         imm = insn.swsp.imm52 << 2 | insn.swsp.imm76 << 6;
-        ctx->dest = (uint8_t *)regs[REG_SP] + imm;
-        ctx->src  = (uint8_t *)&regs[REG_F0 + insn.swsp.rs2];
-        ctx->len  = 4;
+        ctx->dest    = (uint8_t *)regs[REG_SP] + imm;
+        ctx->fpreg   = insn.swsp.rs2;
+        ctx->fpstore = true;
+        ctx->len     = 4;
         break;
 
 #    endif
+#    ifdef CONFIG_ARCH_DPFPU
       case INSN_C_FLD:
 
         /* fld share the same encoding layout with ld */
 
         imm = insn.ld.imm53 << 3 | insn.ld.imm76 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F8 + insn.ld.rd];
-        ctx->src  = (uint8_t *)regs[REG_X8 + insn.ld.rs1] + imm;
-        ctx->len  = 8;
+        ctx->fpreg = 8 + insn.ld.rd;
+        ctx->src   = (uint8_t *)regs[REG_X8 + insn.ld.rs1] + imm;
+        ctx->len   = 8;
         break;
 
       case INSN_C_FLDSP:
@@ -391,9 +494,9 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
 
         imm = insn.ldsp.imm43 << 3 | insn.ldsp.imm5 << 5 |
               insn.ldsp.imm86 << 6;
-        ctx->dest = (uint8_t *)&regs[REG_F0 + insn.ld.rd];
-        ctx->src  = (uint8_t *)regs[REG_SP] + imm;
-        ctx->len  = 8;
+        ctx->fpreg = insn.ldsp.rd;
+        ctx->src   = (uint8_t *)regs[REG_SP] + imm;
+        ctx->len   = 8;
         break;
 
       case INSN_C_FSD:
@@ -401,9 +504,10 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* fsd share the same encoding layout with sd */
 
         imm = insn.sd.imm53 << 3 | insn.sd.imm76 << 6;
-        ctx->dest = (uint8_t *)regs[REG_X8 + insn.sd.rs1] + imm;
-        ctx->src  = (uint8_t *)&regs[REG_F8 + insn.sd.rs2];
-        ctx->len  = 8;
+        ctx->dest    = (uint8_t *)regs[REG_X8 + insn.sd.rs1] + imm;
+        ctx->fpreg   = 8 + insn.sd.rs2;
+        ctx->fpstore = true;
+        ctx->len     = 8;
         break;
 
       case INSN_C_FSDSP:
@@ -411,11 +515,13 @@ static bool decode_insn_compressed(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         /* fsdsp share the same encoding layout with sdsp */
 
         imm = insn.sdsp.imm53 << 3 | insn.sdsp.imm86 << 6;
-        ctx->dest = (uint8_t *)regs[REG_SP] + imm;
-        ctx->src  = (uint8_t *)&regs[REG_F0 + insn.sdsp.rs2];
-        ctx->len  = 8;
+        ctx->dest    = (uint8_t *)regs[REG_SP] + imm;
+        ctx->fpreg   = insn.sdsp.rs2;
+        ctx->fpstore = true;
+        ctx->len     = 8;
         break;
 
+#    endif
 #  endif
       default:
         _alert("Compressed: %x\n", insn.insn);
@@ -518,9 +624,11 @@ static bool decode_insn(uintptr_t *regs, riscv_insn_ctx_t *ctx)
 
 #ifdef CONFIG_ARCH_FPU
       case INSN_FLW:
+#  ifdef CONFIG_ARCH_DPFPU
       case INSN_FLD:
+#  endif
 
-        ctx->dest = (uint8_t *)&regs[REG_F0 + insn.l.rd];
+        ctx->fpreg = insn.l.rd;
         ctx->src = (uint8_t *)regs[insn.l.rs1] +
                    sext(insn.l.imm, 12);
 
@@ -530,14 +638,17 @@ static bool decode_insn(uintptr_t *regs, riscv_insn_ctx_t *ctx)
         break;
 
       case INSN_FSW:
+#  ifdef CONFIG_ARCH_DPFPU
       case INSN_FSD:
+#  endif
 
         /* Fetch signed imm */
 
         imm = sext(insn.s.imm2 | insn.s.imm1 << 5, 12);
 
         ctx->dest = (uint8_t *)regs[insn.s.rs1] + imm;
-        ctx->src = (uint8_t *)&regs[REG_F0 + insn.s.rs2];
+        ctx->fpreg = insn.s.rs2;
+        ctx->fpstore = true;
 
         /* Is instruction fsw or fsd ? */
 
@@ -579,7 +690,7 @@ int riscv_misaligned(int irq, void *context, void *arg)
 
   riscv_insn_ctx_t ctx =
     {
-      NULL, NULL, 0, false
+      NULL, NULL, 0, false, -1, false
     };
 
   /* Try to decode compressed instruction if it is */
@@ -598,20 +709,44 @@ int riscv_misaligned(int irq, void *context, void *arg)
         }
     }
 
-  /* Byte copy */
-
-  memcpy(ctx.dest, ctx.src, ctx.len);
-
-  /* Do sign extension on need */
-
-  if (ctx.sext)
+#ifdef CONFIG_ARCH_FPU
+  if (ctx.fpreg >= 0)
     {
-      /* Note: Only load instruction need sext, so we can ensure the dest
-       * pointed to a register, and we do sext to the read out value of this
-       * register context and then write back.
-       */
+      uint64_t val = 0;
 
-      *(intptr_t *)ctx.dest = sext(*(intptr_t *)ctx.dest, ctx.len * 8);
+      if (ctx.fpstore)
+        {
+          read_fpreg(ctx.fpreg, &val, ctx.len);
+          memcpy(ctx.dest, &val, ctx.len);
+        }
+      else
+        {
+          uintptr_t *regs = context;
+
+          memcpy(&val, ctx.src, ctx.len);
+          write_fpreg(ctx.fpreg, &val, ctx.len);
+          regs[REG_INT_CTX] = (regs[REG_INT_CTX] & ~MSTATUS_FS) |
+                              MSTATUS_FS_DIRTY;
+        }
+    }
+  else
+#endif
+    {
+      /* Byte copy */
+
+      memcpy(ctx.dest, ctx.src, ctx.len);
+
+      /* Do sign extension on need */
+
+      if (ctx.sext)
+        {
+          /* Note: Only load instruction need sext, so we can ensure the dest
+           * pointed to a register, and we do sext to the read out value of
+           * this register context and then write back.
+           */
+
+          *(intptr_t *)ctx.dest = sext(*(intptr_t *)ctx.dest, ctx.len * 8);
+        }
     }
 
   return 0;
