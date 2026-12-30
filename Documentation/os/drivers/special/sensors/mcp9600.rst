@@ -46,11 +46,11 @@ This sensor offers some additional control commands for features that are not
 accessible with the standard UORB interface.
 
  * :c:macro:`SNIOC_SET_THERMO`
- * :c:macro:`SNIOC_WHO_AM_I`
+ * :c:macro:`SNIOC_MCP9600_WHO_AM_I`
  * :c:macro:`SNIOC_READ_RAW_DATA`
  * :c:macro:`SNIOC_CHECK_STATUS_REG`
- * :c:macro:`SNIOC_CONFIGURE`
- * :c:macro:`SNIOC_WRITECONF`
+ * :c:macro:`SNIOC_MCP9600_CONFIGURE`
+ * :c:macro:`SNIOC_MCP9600_WRITECONF`
 
 ``SNIOC_SET_THERMO``
 --------------------
@@ -75,8 +75,8 @@ supports the following thermocouple types:
      syslog(LOG_ERR, "Failed to set thermocouple type: %d\n", err);
    }
 
-``SNIOC_WHO_AM_I``
-------------------
+``SNIOC_MCP9600_WHO_AM_I``
+--------------------------
 
 This command reads the device ID register of the MCP9600 sensor. The device ID,
 major and minor revision numbers are returned in the argument, which must be of
@@ -85,7 +85,7 @@ type ``struct mcp9600_devinfo_s *``.
 .. code-block:: c
 
   struct mcp9600_devinfo_s devinfo;
-  err = orb_ioctl(sensor, SNIOC_WHO_AM_I, &devinfo);
+  err = orb_ioctl(sensor, SNIOC_MCP9600_WHO_AM_I, &devinfo);
 
   uint8_t revision_minor = MCP9600_REV_MINOR(devinfo.revision);
   uint8_t revision_major = MCP9600_REV_MAJOR(devinfo.revision);
@@ -116,8 +116,8 @@ this command must be a pointer to type ``struct mcp9600_status_s``.
   struct mcp9600_status_s status;
   err = orb_ioctl(sensor, SNIOC_CHECK_STATUS_REG, &status);
 
-``SNIOC_CONFIGURE``
--------------------
+``SNIOC_MCP9600_CONFIGURE``
+---------------------------
 
 This command lets you configure the MCP9600's operation, including thermocouple
 type, operating mode, ADC resolution, etc.
@@ -132,10 +132,10 @@ mcp9600_devconf_s``.
     .resolution = MCP9600_ADC_RES_18,
     /* More fields ... */
   };
-  err = orb_ioctl(sensor, SNIOC_CONFIGURE, &conf);
+  err = orb_ioctl(sensor, SNIOC_MCP9600_CONFIGURE, &conf);
 
-``SNIOC_WRITECONF``
--------------------
+``SNIOC_MCP9600_WRITECONF``
+---------------------------
 
 This command lets you configure the MCP9600's alerts on a per-alert basis.
    
@@ -150,4 +150,4 @@ mcp9600_alertconf_s``.
     .limit = 40 / 0.25,
     /* More fields ... */
   };
-  err = orb_ioctl(sensor, SNIOC_WRITECONF, &conf);
+  err = orb_ioctl(sensor, SNIOC_MCP9600_WRITECONF, &conf);

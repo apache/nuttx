@@ -110,7 +110,7 @@
 /* IOCTL commands unique to the HTS221 */
 
 #define SNIOC_START_CONVERSION     _SNIOC(0x002c)
-#define SNIOC_CHECK_STATUS_REG     _SNIOCR(0x002d, hts221_status_t)
+#define SNIOC_CHECK_STATUS_REG     _SNIOCD(0x002d, _IOC_READ)
 #define SNIOC_READ_RAW_DATA        _SNIOCD(0x002e, _IOC_READ)
 #define SNIOC_READ_CONVERT_DATA    _SNIOCD(0x002f, _IOC_READ)
 #define SNIOC_DUMP_REGS            _SNIOC(0x0030)
@@ -219,7 +219,7 @@
 
 /* IOCTL commands unique to the ISL29023 */
 
-#define SNIOC_SET_OPERATIONAL_MODE _SNIOCD(0x0064, _IOC_WRITE) /* Arg: uint8_t value */
+#define SNIOC_SET_OPERATIONAL_MODE _SNIOC(0x0064)              /* Arg: uint8_t value */
 #define SNIOC_SET_RESOLUTION       _SNIOC(0x0065)              /* Arg: uint8_t value */
 #define SNIOC_SET_RANGE            _SNIOC(0x0066)              /* Arg: uint8_t value */
 
@@ -248,7 +248,7 @@
 /* Command:      SNIOC_SET_OPERATIONAL_MODE
  * Description:  Control power mode: Normal / Sleep
  *               Reuse from ISL29023
- * Arg:          amg88xx_operation_mode_e pointer
+ * Arg:          amg88xx_operation_mode_e value
  */
 
 /* Command:      SNIOC_SET_FRAMERATE
@@ -454,10 +454,10 @@
 
 /* Command:      SNIOC_HEAT
  * Description:  Turn on the heater.
- * Argument:     Heater configuration.
+ * Argument:     One of enum sht4x_heater_e
  */
 
-#define SNIOC_HEAT                    _SNIOCWR(0x009B, struct sht4x_conv_data_s)
+#define SNIOC_HEAT                    _SNIOC(0x009B)
 
 /* Command:      SNIOC_GET_INFO
  * Description:  Get device information.

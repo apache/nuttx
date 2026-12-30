@@ -42,8 +42,10 @@
  * Cmd: ANIOC_MCP445X_GET_TCON   Arg: struct mcp445x_tcon_s *tcon
  */
 
-#define ANIOC_MCP445X_SET_TCON    _ANIOC(AN_MCP445X_FIRST + 0)
-#define ANIOC_MCP445X_GET_TCON    _ANIOC(AN_MCP445X_FIRST + 1)
+#define ANIOC_MCP445X_SET_TCON    \
+  _ANIOCW(AN_MCP445X_FIRST + 0, struct mcp445x_tcon_s)
+#define ANIOC_MCP445X_GET_TCON    \
+  _ANIOCWR(AN_MCP445X_FIRST + 1, struct mcp445x_tcon_s)
 
 /* Terminal control flags. A set bit means the given terminal is connected
  * (B, W, A) or the wiper is not forced into shutdown (HW).

@@ -113,19 +113,22 @@
  * IN: const struct rm57_adc_grpcfg_s *
  */
 
-#define ANIOC_RM57_SET_GRPCFG   _ANIOC(AN_RM57_FIRST + 3)
+#define ANIOC_RM57_SET_GRPCFG   _ANIOCW(AN_RM57_FIRST + 3, \
+                                       struct rm57_adc_grpcfg_s)
 
 /* Run the offset error calibration sequence on the owning module.
  * IN: None, or a struct rm57_adc_calib_s * to receive the raw results.
  */
 
-#define ANIOC_RM57_CALIBRATE    _ANIOC(AN_RM57_FIRST + 4)
+#define ANIOC_RM57_CALIBRATE    _ANIOCR(AN_RM57_FIRST + 4, \
+                                       struct rm57_adc_calib_s)
 
 /* Run the differential mid-point calibration sequence.
  * IN: struct rm57_adc_calib_s * (may be NULL)
  */
 
-#define ANIOC_RM57_MIDPOINTCAL  _ANIOC(AN_RM57_FIRST + 5)
+#define ANIOC_RM57_MIDPOINTCAL  _ANIOCR(AN_RM57_FIRST + 5, \
+                                       struct rm57_adc_calib_s)
 
 /* Read back or override the module's offset correction value, the quantity
  * the hardware adds to every conversion result.  Both directions use the
@@ -136,39 +139,44 @@
  * IN: int32_t * (get) / int32_t (set)
  */
 
-#define ANIOC_RM57_GET_OFFSET   _ANIOC(AN_RM57_FIRST + 6)
+#define ANIOC_RM57_GET_OFFSET   _ANIOCR(AN_RM57_FIRST + 6, int32_t)
 #define ANIOC_RM57_SET_OFFSET   _ANIOC(AN_RM57_FIRST + 7)
 
 /* Run the input channel open/short self test.
  * IN: struct rm57_adc_selftest_s *
  */
 
-#define ANIOC_RM57_SELFTEST     _ANIOC(AN_RM57_FIRST + 8)
+#define ANIOC_RM57_SELFTEST     _ANIOCWR(AN_RM57_FIRST + 8, \
+                                        struct rm57_adc_selftest_s)
 
 /* Configure one magnitude comparator.
  * IN: const struct rm57_adc_magcomp_s *
  */
 
-#define ANIOC_RM57_SET_MAGCOMP  _ANIOC(AN_RM57_FIRST + 9)
+#define ANIOC_RM57_SET_MAGCOMP  _ANIOCW(AN_RM57_FIRST + 9, \
+                                       struct rm57_adc_magcomp_s)
 
 /* Load a free-order channel conversion sequence into this group's look-up
  * table and enable the enhanced channel selection mode (ADC1 only).
  * IN: const struct rm57_adc_chnseq_s *, or NULL for sequential mode.
  */
 
-#define ANIOC_RM57_SET_CHNSEQ   _ANIOC(AN_RM57_FIRST + 10)
+#define ANIOC_RM57_SET_CHNSEQ   _ANIOCW(AN_RM57_FIRST + 10, \
+                                       struct rm57_adc_chnseq_s)
 
 /* Access the module's ADEVT pin when it is used as a GPIO.
  * IN: struct rm57_adc_evtpin_s *
  */
 
-#define ANIOC_RM57_EVTPIN       _ANIOC(AN_RM57_FIRST + 11)
+#define ANIOC_RM57_EVTPIN       _ANIOCWR(AN_RM57_FIRST + 11, \
+                                        struct rm57_adc_evtpin_s)
 
 /* Convert one on-die temperature sensor, reporting raw and calibrated value.
  * IN/OUT: struct rm57_adc_temp_s * (caller sets .sensor)
  */
 
-#define ANIOC_RM57_GET_TEMP     _ANIOC(AN_RM57_FIRST + 12)
+#define ANIOC_RM57_GET_TEMP     _ANIOCWR(AN_RM57_FIRST + 12, \
+                                        struct rm57_adc_temp_s)
 
 /* Self test verdicts, reported in struct rm57_adc_selftest_s.status */
 

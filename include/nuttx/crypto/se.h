@@ -41,7 +41,9 @@
  * uncompressed points (0x04, X, Y) and signatures are ASN.1 DER encoded.
  */
 
-#define SEIOC_GET_INFO         _SEIOC(0x0000) /* Arg: device specific */
+/* Arg: device specific */
+
+#define SEIOC_GET_INFO         _SEIOCD(0x0000, _IOC_READ)
 #define SEIOC_GET_UID          _SEIOCR(0x0001, struct se_uid_s)
 #define SEIOC_GENERATE_KEYPAIR _SEIOCW(0x0002, struct se_generate_keypair_s)
 #define SEIOC_SET_KEY          _SEIOCW(0x0003, struct se_key_transmission_s)

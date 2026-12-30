@@ -470,7 +470,7 @@ static int amg88xx_ioctl(FAR struct file *filep, int cmd,
   switch (cmd)
     {
       case SNIOC_SET_OPERATIONAL_MODE:
-        switch (*(amg88xx_operation_mode_e *)arg)
+        switch ((amg88xx_operation_mode_e)arg)
           {
             case op_mode_normal:
               ret = amg88xx_i2c_write_addr(

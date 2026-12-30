@@ -239,8 +239,10 @@
 
 #define CC1101_FIRST                            (GS2200M_FIRST + GS2200M_NCMDS)
 
-#define CC1101IOC_SETOPMODE                     _WLCIOC(CC1101_FIRST + 0)
-#define CC1101IOC_GETOPMODE                     _WLCIOC(CC1101_FIRST + 1)
+#define CC1101IOC_SETOPMODE                     \
+  _WLCIOCW(CC1101_FIRST + 0, enum cc1101_opmode_e)
+#define CC1101IOC_GETOPMODE                     \
+  _WLCIOCR(CC1101_FIRST + 1, enum cc1101_opmode_e)
 
 /****************************************************************************
  * Public Data Types

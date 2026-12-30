@@ -38,6 +38,17 @@
 #define MCP9600_REV_MAJOR(rev) (((rev) & 0xf0) >> 4) /* Major revision */
 #define MCP9600_REV_MINOR(rev) ((rev) & 0x0f)        /* Minor revision */
 
+/* IOCTL commands unique to the MCP9600 */
+
+#define SNIOC_MCP9600_WHO_AM_I \
+  _SNIOCR(0x00ac, struct mcp9600_devinfo_s)
+
+#define SNIOC_MCP9600_CONFIGURE \
+  _SNIOCW(0x00ad, struct mcp9600_devconf_s)
+
+#define SNIOC_MCP9600_WRITECONF \
+  _SNIOCW(0x00ae, struct mcp9600_alert_conf_s)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

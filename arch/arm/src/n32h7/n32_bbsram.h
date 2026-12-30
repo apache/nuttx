@@ -40,7 +40,7 @@
 #  define CONFIG_N32H7_BBSRAM_FILES 5
 #endif
 
-#define N32_BBSRAM_GETDESC_IOCTL _DIOC(0x0010) /* Returns a bbsramd_s */
+#define N32_BBSRAM_GETDESC_IOCTL _DIOCR(0x0010, struct bbsramd_s)
 
 /****************************************************************************
  * Public Types

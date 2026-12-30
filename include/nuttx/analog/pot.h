@@ -54,13 +54,13 @@
  * Cmd: POTIOC_RECALL_WIPER  Arg: struct pot_nv_s *nv
  */
 
-#define POTIOC_GET_INFO     _ANIOC(AN_POT_FIRST + 0)
-#define POTIOC_SET_WIPER    _ANIOC(AN_POT_FIRST + 1)
-#define POTIOC_GET_WIPER    _ANIOC(AN_POT_FIRST + 2)
-#define POTIOC_MOVE_WIPER   _ANIOC(AN_POT_FIRST + 3)
-#define POTIOC_SET_ENABLE   _ANIOC(AN_POT_FIRST + 4)
-#define POTIOC_STORE_WIPER  _ANIOC(AN_POT_FIRST + 5)
-#define POTIOC_RECALL_WIPER _ANIOC(AN_POT_FIRST + 6)
+#define POTIOC_GET_INFO     _ANIOCR(AN_POT_FIRST + 0, struct pot_info_s)
+#define POTIOC_SET_WIPER    _ANIOCW(AN_POT_FIRST + 1, struct pot_wiper_s)
+#define POTIOC_GET_WIPER    _ANIOCWR(AN_POT_FIRST + 2, struct pot_wiper_s)
+#define POTIOC_MOVE_WIPER   _ANIOCW(AN_POT_FIRST + 3, struct pot_move_s)
+#define POTIOC_SET_ENABLE   _ANIOCW(AN_POT_FIRST + 4, struct pot_enable_s)
+#define POTIOC_STORE_WIPER  _ANIOCW(AN_POT_FIRST + 5, struct pot_nv_s)
+#define POTIOC_RECALL_WIPER _ANIOCW(AN_POT_FIRST + 6, struct pot_nv_s)
 
 /* Device capabilities reported in pot_info_s */
 

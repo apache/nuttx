@@ -36,19 +36,19 @@
  ****************************************************************************/
 
 /* Set RGB value for a single module */
-#define KTDIOSETRGB         _ULEDIOC(0)
+#define KTDIOSETRGB         _ULEDIOCW(0, uint8_t[4])
 
 /* Set operating mode */
-#define KTDIOSETMODE        _ULEDIOC(1)
+#define KTDIOSETMODE        _ULEDIOCW(1, struct ktd2052_mode_s)
 
 /* Set pattern configuration */
-#define KTDIOSETPATTERN     _ULEDIOC(2)
+#define KTDIOSETPATTERN     _ULEDIOCW(2, struct ktd2052_pattern_s)
 
 /* Set pattern slots for a module */
-#define KTDIOSETSLOTS       _ULEDIOC(3)
+#define KTDIOSETSLOTS       _ULEDIOCW(3, struct ktd2052_slots_s)
 
 /* Get monitor register status */
-#define KTDIOGETMONITOR     _ULEDIOC(4)
+#define KTDIOGETMONITOR     _ULEDIOCR(4, uint8_t)
 
 /* Set watchdog value */
 #define KTDIOSETWDOG        _ULEDIOC(5)
