@@ -50,6 +50,11 @@ The flash runs with one wait state above 40 MHz. The HFXO tuning
 capacitance comes from the factory value in the user data page when there is
 one, otherwise from ``CONFIG_EFR32_HFXO_CTUNE`` (default 140).
 
+The LFXO only runs when the RTC is enabled. ``CONFIG_EFR32_LFXO_CTUNE`` and
+``CONFIG_EFR32_LFXO_GAIN`` set the tuning capacitance and the start-up gain
+for the 32.768 kHz crystal of the board. The defaults, 44 and 1, suit the
+xG24-EK2703A.
+
 NuttX runs in secure state and uses the secure aliases of the peripherals.
 
 Peripheral support
@@ -79,6 +84,9 @@ TIMER      Yes     PWM on TIMER0-4, up to 3 channels each; no capture, no
                    dead-time insertion. Timer device counting
                    microseconds. The system tick is the SysTick
 LETIMER    No
+BURTC      Yes     Real-time clock (``CONFIG_EFR32_BURTC``) with one alarm,
+                   from the LFXO, or from the LFRCO if the crystal does not
+                   start. See :ref:`efr32-rtc`
 SYSRTC     No
 IADC       Yes     Normal mode, scan of up to 8 channels started by
                    ANIOC_TRIGGER; internal 1.21 V or AVDD reference, 12 to
@@ -90,6 +98,28 @@ WDOG       Yes     WDOG0, WDOG1 from the 1 kHz ULFRCO, 9 ms to 262 s; no
                    warning interrupt
 Radio      No
 ========== ======= ==========================================================
+
+.. _efr32-rtc:
+
+Real-time clock
+===============
+
+``CONFIG_EFR32_BURTC`` makes the BURTC the RTC of NuttX. It counts the
+seconds since 1970, up to the year 2106, with a resolution of 1/32768 s. The
+latter is used with ``CONFIG_RTC_HIRES`` (and ``CONFIG_RTC_FREQUENCY=32768``)
+or ``CONFIG_RTC_DATETIME``.
+
+* The time is kept through a software or a watchdog reset. A reset by the
+  RESET pin, which debug tools may use too, or a power cycle clears it. The
+  time then starts at ``CONFIG_START_YEAR``, ``CONFIG_START_MONTH`` and
+  ``CONFIG_START_DAY``, and the ``RTC_HAVE_SET_TIME`` ioctl returns false
+  until the time is set.
+* The alarm has a resolution of 1 second. A relative alarm expires up to
+  1 second late, never early. A reset cancels the alarm.
+* The first start of the LFXO adds about 0.15 s to the boot. If the crystal
+  does not start in 1 second, the RTC runs from the LFRCO, which is only
+  accurate to +/-3 %, and a warning is logged.
+* There is no periodic interrupt, and no wake-up from EM2, EM3 or EM4.
 
 Supported boards
 ================

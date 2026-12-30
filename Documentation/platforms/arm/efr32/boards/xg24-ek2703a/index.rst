@@ -269,6 +269,19 @@ A stopped output is driven at its idle level (low, or high with
 ``PWM_DCPOL_HIGH``) while ``/dev/pwm0`` is open; when the last user closes it,
 the pin is disabled and floats.
 
+rtc
+---
+
+``nsh`` with the BURTC as ``/dev/rtc0`` (``CONFIG_EFR32_BURTC``), running from
+the 32.768 kHz crystal, and the ``alarm`` example
+(``CONFIG_EXAMPLES_ALARM``). See :ref:`efr32-rtc` for the resets that keep
+the time. To set the time, and an alarm in 5 seconds:
+
+.. code:: console
+
+   nsh> date -s "Dec 30 18:30:00 2026"
+   nsh> alarm 5
+
 spi
 ---
 
