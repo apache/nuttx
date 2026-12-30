@@ -458,7 +458,7 @@ static int glob_home(FAR const char *user, FAR char *home)
     {
       ret = ret == ENOMEM ? GLOB_NOSPACE : GLOB_NOMATCH;
     }
-  else if (strlcpy(home, dir, PATH_MAX) >= PATH_MAX - 1)
+  else if (strlcpy(home, dir, PATH_MAX) >= PATH_MAX)
     {
       ret = GLOB_NOMATCH;
     }
@@ -541,7 +541,14 @@ int glob(FAR const char *pat, int flags,
               *slash = '\0';
             }
 
+          /* Leave room for '/' and the NUL terminator when '/' follows. */
+
           error = glob_home(s + 1, buf);
+          if (error == 0 && slash != NULL && strlen(buf) >= PATH_MAX - 1)
+            {
+              error = GLOB_NOMATCH;
+            }
+
           if (error == 0)
             {
               pos = strlen(buf);
