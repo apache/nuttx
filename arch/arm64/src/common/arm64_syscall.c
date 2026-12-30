@@ -248,9 +248,9 @@ uint64_t *arm64_syscall(uint64_t *regs)
         /* Update scheduler parameters */
 
         nxsched_switch_context(*running_task, tcb);
-        *running_task = tcb;
 
         break_critical_section();
+        *running_task = tcb;
         break;
 
 #if (defined(CONFIG_BUILD_KERNEL) || defined(CONFIG_BUILD_PROTECTED)) \

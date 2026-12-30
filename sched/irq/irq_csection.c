@@ -85,34 +85,22 @@ void restore_critical_section(uint16_t count)
 
   nxsched_critmon_busywait(false, return_address(0));
 
-#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
-      defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
   if (!up_interrupt_context())
     {
-#    ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
       sched_note_csection_enter(this_task());
-#    endif
-#    if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-      nxsched_critmon_irqdisable(true, false, return_address(0));
-#    endif
     }
 #  endif
 }
 
 void break_critical_section(void)
 {
-#  if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0 || \
-      defined(CONFIG_SCHED_INSTRUMENTATION_CSECTION)
-  if (!up_interrupt_context())
-    {
-      FAR struct tcb_s *rtcb = this_task();
+#  ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
+  FAR struct tcb_s *rtcb = running_task();
 
-#    ifdef CONFIG_SCHED_INSTRUMENTATION_CSECTION
+  if (rtcb != NULL)
+    {
       sched_note_csection_leave(rtcb);
-#    endif
-#    if CONFIG_SCHED_CRITMONITOR_MAXTIME_IRQDISABLE >= 0
-      nxsched_critmon_irqdisable(false, false, return_address(0));
-#    endif
     }
 #  endif
 
