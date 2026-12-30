@@ -9,7 +9,8 @@ that each one costs.
 ``printf()``, ``fprintf()``, ``dprintf()``, ``sprintf()``, ``snprintf()``,
 ``asprintf()``, ``syslog()`` and their ``v`` forms all use one function:
 ``lib_vsprintf()`` in ``libs/libc/stream/lib_libvsprintf.c``.  So this page
-applies to all of them.
+applies to all of them.  `Wide printf functions`_ describes ``wprintf()``,
+``fwprintf()`` and ``swprintf()``.
 
 On an output error, ``printf()``, ``fprintf()`` and their ``v`` forms return a
 negative value.  A buffered stream reports a write error when it flushes.
@@ -260,6 +261,35 @@ misread a later ``%s``.
    printf("abc%l")             "abc%"
    printf("%Hf|%s", 1.5, "x")  "%Hf|%s"
    printf("%w7d|%d", 1, 2)     "%w7d|%d"
+
+Wide printf functions
+=====================
+
+``swprintf()``, ``fwprintf()``, ``wprintf()`` and their ``v`` forms take a wide
+format.  They read it in ``lib_vswprintf()``, in
+``libs/libc/stream/lib_libvswprintf.c``.  All conversions except ``%c`` and
+``%s`` go to ``lib_vsprintf()``, so the options on this page have the same
+effect.  There is no other option: an image that calls none of these functions
+does not contain them.
+
+- The width, the precision of ``%s``, the count of ``%n`` and the return value
+  count wide characters, and not bytes.
+- ``%s`` takes a multibyte string, and ``%ls`` a wide string.  ``%lc`` and
+  ``%ls`` do not need ``LIBC_LOCALE`` here.  ``%C`` is ``%lc`` and ``%S`` is
+  ``%ls``.
+- A character that has no conversion returns -1 with ``errno`` set to
+  ``EILSEQ``.
+- ``swprintf()`` returns -1 with ``errno`` set to ``EOVERFLOW`` when the buffer
+  is too small.  ``snprintf()`` returns the full length.
+- ``fwprintf()`` and ``wprintf()`` write multibyte characters (UTF-8).  They
+  make a stream wide if it has no orientation, see ``fwide()``.
+
+.. code-block:: text
+
+   swprintf(buf, 16, L"n=%d", 42)         L"n=42", returns 4
+   swprintf(buf, 16, L"%4s|", "\u20ac")   L"   \u20ac|", returns 5
+   swprintf(buf, 4, L"%d", 1234)          returns -1, errno 75 (EOVERFLOW)
+   snprintf(buf, 4, "%d", 1234)           "123", returns 4
 
 Large output
 ============
