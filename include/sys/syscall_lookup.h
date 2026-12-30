@@ -443,10 +443,6 @@ SYSCALL_LOOKUP(epoll_wait,                 4)
 SYSCALL_LOOKUP(signal,                     2)
 #endif
 
-#ifdef CONFIG_SCHED_PERF_EVENTS
-  SYSCALL_LOOKUP(perf_event_open,          5)
-#endif
-
 #ifdef CONFIG_SCHED_INSTRUMENTATION_DUMP
   SYSCALL_LOOKUP(sched_note_vprintf_ip,    6)
   SYSCALL_LOOKUP(sched_note_event_ip,      6)
