@@ -32,6 +32,7 @@ CSRCS += lib_syslogstream.c
 CSRCS += lib_hexdumpstream.c lib_base64outstream.c
 CSRCS += lib_fileinstream.c lib_fileoutstream.c lib_libosprintf.c
 CSRCS += lib_libbsprintf.c lib_libvscanf.c lib_libvsprintf.c lib_ultoa_invert.c
+CSRCS += lib_libvswprintf.c
 
 ifneq ($(CONFIG_STREAM_OUT_BUFFER_SIZE),0)
 CSRCS += lib_bufferedoutstream.c

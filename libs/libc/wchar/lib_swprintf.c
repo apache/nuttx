@@ -25,47 +25,130 @@
  ****************************************************************************/
 
 #include <sys/types.h>
+#include <errno.h>
 #include <stdarg.h>
-#include <stdio.h>
 #include <wchar.h>
-#include "libc.h"
 
 #include <nuttx/streams.h>
+
+#include "libc.h"
+
+/****************************************************************************
+ * Private Types
+ ****************************************************************************/
+
+struct wmemoutstream_s
+{
+  struct lib_outstream_s common;  /* nput also counts what does not fit */
+  FAR wchar_t *buffer;
+  size_t buflen;                  /* In wide characters */
+};
+
+/****************************************************************************
+ * Private Functions
+ ****************************************************************************/
+
+/****************************************************************************
+ * Name: wmemoutstream_putc
+ ****************************************************************************/
+
+static void wmemoutstream_putc(FAR struct lib_outstream_s *self, int ch)
+{
+  FAR struct wmemoutstream_s *stream = (FAR struct wmemoutstream_s *)self;
+
+  if (self->nput < stream->buflen)
+    {
+      stream->buffer[self->nput] = ch;
+    }
+
+  self->nput++;
+}
+
+/****************************************************************************
+ * Name: wmemoutstream_puts
+ ****************************************************************************/
+
+static ssize_t wmemoutstream_puts(FAR struct lib_outstream_s *self,
+                                  FAR const void *buffer, size_t len)
+{
+  FAR const unsigned char *ptr = buffer;
+  size_t i;
+
+  for (i = 0; i < len; i++)
+    {
+      wmemoutstream_putc(self, ptr[i]);
+    }
+
+  return len;
+}
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * vswprintf
+ * Name: vswprintf
+ *
+ * Description:
+ *   Write the output of a wide format to a buffer, with a null wide
+ *   character at the end.
+ *
+ * Input Parameters:
+ *   buf    - The buffer
+ *   maxlen - The size of the buffer in wide characters
+ *   fmt    - The wide format
+ *   ap     - The arguments
+ *
+ * Returned Value:
+ *   The number of wide characters, without the null wide character.  -1
+ *   with errno set to EOVERFLOW if the buffer is too small, or to an error
+ *   of lib_vswprintf().
+ *
  ****************************************************************************/
 
 int vswprintf(FAR wchar_t *buf, size_t maxlen, FAR const wchar_t *fmt,
               va_list ap)
 {
-  struct lib_memoutstream_s memoutstream;
+  struct wmemoutstream_s stream;
+  int ret;
 
-  /* Initialize a memory stream to write to the buffer */
+  stream.common.nput  = 0;
+  stream.common.putc  = wmemoutstream_putc;
+  stream.common.puts  = wmemoutstream_puts;
+  stream.common.flush = lib_noflush;
+  stream.buffer       = buf;
+  stream.buflen       = maxlen;
 
-  lib_memoutstream((FAR struct lib_memoutstream_s *)&memoutstream,
-                   (FAR char *)buf, maxlen);
+  ret = lib_vswprintf(&stream.common, fmt, ap);
+  if (stream.common.nput < maxlen)
+    {
+      buf[stream.common.nput] = L'\0';
+    }
+  else
+    {
+      if (maxlen > 0)
+        {
+          buf[maxlen - 1] = L'\0';
+        }
 
-  /* Then let lib_vsprintf do the real work */
+      if (ret >= 0)
+        {
+          set_errno(EOVERFLOW);
+          ret = -1;
+        }
+    }
 
-  return lib_vsprintf((FAR struct lib_outstream_s *)&memoutstream.common,
-                      (FAR const char *)fmt, ap);
+  return ret;
 }
 
 /****************************************************************************
- * swprintf
+ * Name: swprintf
  ****************************************************************************/
 
 int swprintf(FAR wchar_t *buf, size_t maxlen, FAR const wchar_t *fmt, ...)
 {
   va_list ap;
   int n;
-
-  /* Then let vswprintf do the real work */
 
   va_start(ap, fmt);
   n = vswprintf(buf, maxlen, fmt, ap);

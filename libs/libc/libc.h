@@ -318,6 +318,11 @@ int lib_wrflush_unlocked(FAR FILE *stream);
 
 int lib_getbase(FAR const char *nptr, FAR const char **endptr);
 
+/* Defined in lib_libvswprintf.c */
+
+int lib_vswprintf(FAR struct lib_outstream_s *stream,
+                  FAR const wchar_t *fmt, va_list ap);
+
 /* Defined in lib_skipspace.c */
 
 void lib_skipspace(FAR const char **pptr);

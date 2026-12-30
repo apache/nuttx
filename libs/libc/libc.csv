@@ -460,6 +460,7 @@
 "vsnprintf","stdio.h","","int","FAR char *","size_t","FAR const IPTR char *","va_list"
 "vsprintf","stdio.h","","int","FAR char *","FAR const IPTR char *","va_list"
 "vsscanf","stdio.h","","int","FAR const char *","FAR const IPTR char *","va_list"
+"vswprintf","wchar.h","","int","FAR wchar_t *","size_t","FAR const wchar_t *","va_list"
 "vsyslog","syslog.h","","void","int","FAR const IPTR char *","va_list"
 "wcpcpy","wchar.h","","FAR wchar_t *","FAR wchar_t *","FAR const wchar_t *"
 "wcpncpy","wchar.h","","FAR wchar_t *","FAR wchar_t *","FAR const wchar_t *","size_t"
