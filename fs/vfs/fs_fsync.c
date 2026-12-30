@@ -73,27 +73,46 @@ int file_fsync(FAR struct file *filep)
           if (inode->u.i_mops && inode->u.i_mops->sync)
             {
               /* Sync may make a cached snapshot stale.  Drop the file's
-               * cache entry before entering the file system.
+               * cache entry before entering the file system, and again
+               * after, so a concurrent reader cannot leave a stale
+               * snapshot behind.
                */
 
 #ifdef CONFIG_FS_PATHCACHE
+              FAR char *path = NULL;
+
               if (INODE_IS_PATHCACHE(inode))
                 {
-                  FAR char *path = lib_get_tempbuffer(PATH_MAX);
-
-                  if (path != NULL)
+                  path = lib_get_tempbuffer(PATH_MAX);
+                  if (path != NULL &&
+                      file_fcntl(filep, F_GETPATH, path) < 0)
                     {
-                      if (file_fcntl(filep, F_GETPATH, path) >= 0)
-                        {
-                          pathcache_remove(path, PATHCACHE_SELF);
-                        }
-
                       lib_put_tempbuffer(path);
+                      path = NULL;
                     }
+                }
+
+              if (path != NULL)
+                {
+                  pathcache_remove(path, PATHCACHE_SELF);
                 }
 #endif
 
-              return inode->u.i_mops->sync(filep);
+              ret = inode->u.i_mops->sync(filep);
+
+#ifdef CONFIG_FS_PATHCACHE
+              if (path != NULL)
+                {
+                  if (ret >= 0)
+                    {
+                      pathcache_remove(path, PATHCACHE_SELF);
+                    }
+
+                  lib_put_tempbuffer(path);
+                }
+#endif
+
+              return ret;
             }
         }
       else

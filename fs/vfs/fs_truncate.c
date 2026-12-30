@@ -55,6 +55,7 @@
 int file_truncate(FAR struct file *filep, off_t length)
 {
   struct inode *inode;
+  int ret;
 
   /* Was this file opened for write access? */
 
@@ -102,27 +103,44 @@ int file_truncate(FAR struct file *filep, off_t length)
     }
 
   /* Truncate may free blocks referenced by a cached snapshot.  Drop the
-   * file's cache entry before entering the file system.
+   * file's cache entry before entering the file system, and again after,
+   * so a concurrent reader cannot leave a stale snapshot behind.
    */
 
 #ifdef CONFIG_FS_PATHCACHE
+  FAR char *path = NULL;
+
   if (INODE_IS_PATHCACHE(inode))
     {
-      FAR char *path = lib_get_tempbuffer(PATH_MAX);
-
-      if (path != NULL)
+      path = lib_get_tempbuffer(PATH_MAX);
+      if (path != NULL && file_fcntl(filep, F_GETPATH, path) < 0)
         {
-          if (file_fcntl(filep, F_GETPATH, path) >= 0)
-            {
-              pathcache_remove(path, PATHCACHE_SELF);
-            }
-
           lib_put_tempbuffer(path);
+          path = NULL;
         }
+    }
+
+  if (path != NULL)
+    {
+      pathcache_remove(path, PATHCACHE_SELF);
     }
 #endif
 
-  return inode->u.i_ops->truncate(filep, length);
+  ret = inode->u.i_ops->truncate(filep, length);
+
+#ifdef CONFIG_FS_PATHCACHE
+  if (path != NULL)
+    {
+      if (ret >= 0)
+        {
+          pathcache_remove(path, PATHCACHE_SELF);
+        }
+
+      lib_put_tempbuffer(path);
+    }
+#endif
+
+  return ret;
 }
 
 /****************************************************************************

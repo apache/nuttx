@@ -136,6 +136,17 @@ int file_close(FAR struct file *filep)
 
           ret = inode->u.i_ops->close(filep);
 
+#ifdef CONFIG_FS_PATHCACHE
+          if (ret >= 0 && INODE_IS_PATHCACHE(inode))
+            {
+              /* A concurrent reader may have re-cached the file while the
+               * close was in flight; invalidate it again.
+               */
+
+              pathcache_close(filep, path);
+            }
+#endif
+
           FS_PROFILE_STOP(start_time, g_fs_profile.total_close_time,
                           g_fs_profile.closes);
         }

@@ -146,6 +146,17 @@ int nx_unlink(FAR const char *pathname)
             {
               goto errout_with_inode;
             }
+
+#ifdef CONFIG_FS_PATHCACHE
+          if (INODE_IS_PATHCACHE(inode))
+            {
+              /* A concurrent reader may have re-cached the file while the
+               * unlink was in flight; invalidate it again.
+               */
+
+              pathcache_remove(pathname, PATHCACHE_SELF | PATHCACHE_PARENT);
+            }
+#endif
         }
       else
         {

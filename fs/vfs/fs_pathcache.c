@@ -79,6 +79,7 @@ static void pathcache_put(FAR void *value);
  ****************************************************************************/
 
 static struct lru_cache_s g_pathcache;
+static atomic_t g_pathcache_gen;
 static const struct lru_cache_ops_s g_pathcache_ops =
 {
   .get_cb = pathcache_get,
@@ -144,6 +145,21 @@ static void pathcache_put(FAR void *value)
       inode_release(filep->f_inode);
       file_deallocate(filep);
     }
+}
+
+/****************************************************************************
+ * Name: pathcache_gen_bump
+ *
+ * Description:
+ *   Advance the invalidation generation.  A reader records the generation
+ *   before opening a file and drops its snapshot if it changed, so a
+ *   concurrent write does not leave a stale entry behind.
+ *
+ ****************************************************************************/
+
+static void pathcache_gen_bump(void)
+{
+  atomic_add(&g_pathcache_gen, 1);
 }
 
 /****************************************************************************
@@ -422,6 +438,8 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
 
   if (cached_file == NULL)
     {
+      int gen_before = atomic_read(&g_pathcache_gen);
+
       /* A create changes the parent directory's contents.  Drop its cached
        * listing before entering the file system.
        */
@@ -448,6 +466,16 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
       if (!(oflags & O_WRONLY))
         {
           pathcache_create(filep, abspath);
+
+          /* A concurrent write invalidated the cache while this read open
+           * was in flight; drop the stale snapshot we just inserted.
+           */
+
+          if (atomic_read(&g_pathcache_gen) != gen_before)
+            {
+              lru_cache_remove(&g_pathcache, abspath,
+                               strlen(abspath) + 1);
+            }
         }
 
       goto errout_with_pathbuffer;
@@ -588,11 +616,22 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
                                             &listing->entries[i]);
               if (ret < 0)
                 {
+                  if (ret == -ENOENT)
+                    {
+                      /* A concurrent unlink removed an entry since the
+                       * count above; truncate the snapshot.
+                       */
+
+                      break;
+                    }
+
                   fs_heap_free(listing);
                   inode->u.i_mops->closedir(inode, tmpdir);
                   return ret;
                 }
             }
+
+          listing->count = i;
         }
 
       inode->u.i_mops->closedir(inode, tmpdir);
@@ -609,15 +648,15 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
       cached_file->f_inode  = inode;
       cached_file->f_priv   = listing;
 
-      /* Insert the snapshot into the cache.  A concurrent opendir may have
-       * already cached the same directory, in which case the insert fails
-       * and the snapshot is kept alive only by the stream's reference.
+      /* Take the stream's reference before exposing the snapshot to the
+       * cache: a concurrent invalidation between the insert and the get
+       * would otherwise free the snapshot while we still hold it.
        */
+
+      pathcache_get(cached_file);
 
       (void)lru_cache_insert(&g_pathcache, path, strlen(path) + 1,
                              cached_file);
-
-      pathcache_get(cached_file);
     }
 
   /* Build a replay stream over the snapshot. */
@@ -748,6 +787,8 @@ void pathcache_remove(FAR const char *path, int flags)
       lru_cache_remove(&g_pathcache, abspath, len + 1);
     }
 
+  pathcache_gen_bump();
+
 out:
   lib_put_tempbuffer(pathbuffer);
 }
@@ -829,6 +870,7 @@ int pathcache_close(FAR struct file *filep, FAR const char *path)
    * captured a mid-write snapshot of the file state.
    */
 
+  pathcache_gen_bump();
   lru_cache_remove(&g_pathcache, abspath, strlen(abspath) + 1);
 
 errout_with_pathbuffer:
