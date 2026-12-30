@@ -97,21 +97,36 @@ typedef struct imgdata_interval_s
   uint32_t denominator;
 } imgdata_interval_t;
 
+/* Description of a completed frame, passed to imgdata_capture_t.
+ *
+ *   size  - Number of bytes captured. A driver that sets
+ *           IMGDATA_CAP_DROP_FRAME reports a dropped frame with 0: it
+ *           had no buffer (set_buf was called with addr=NULL) and
+ *           consumed the frame without storing data. The upper layer
+ *           re-supplies a buffer via set_buf when one becomes available.
+ *   ts    - Timestamp of the captured frame
+ *   flags - V4L2_BUF_FLAG_* bits describing the frame, such as
+ *           KEYFRAME/PFRAME/BFRAME for a compressed stream; 0 when the
+ *           driver has nothing to report
+ */
+
+typedef struct imgdata_frame_info_s
+{
+  uint32_t size;
+  struct timespec ts;
+  uint32_t flags;
+} imgdata_frame_info_t;
+
 /* Callback invoked by imgdata driver when a frame capture completes.
  *
  * Parameters:
  *   result - 0 on success, non-zero error code on failure
- *   size   - Number of bytes captured. A driver that sets
- *            IMGDATA_CAP_DROP_FRAME reports a dropped frame with 0: it
- *            had no buffer (set_buf was called with addr=NULL) and
- *            consumed the frame without storing data. The upper layer
- *            re-supplies a buffer via set_buf when one becomes available.
- *   ts     - Timestamp of the captured frame
+ *   info   - Description of the frame
  *   arg    - Opaque argument passed to start_capture
  */
 
-typedef int (*imgdata_capture_t)(uint8_t result, uint32_t size,
-                                 FAR const struct timeval *ts,
+typedef int (*imgdata_capture_t)(uint8_t result,
+                                 FAR const imgdata_frame_info_t *info,
                                  FAR void *arg);
 
 /* Structure for Data Control I/F */

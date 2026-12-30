@@ -2295,8 +2295,7 @@ static void vl53l5cx_worker(FAR void *arg)
   imgdata_capture_t callback;
   FAR void *cbarg;
   FAR uint8_t *buf;
-  struct timespec ts;
-  struct timeval tv;
+  imgdata_frame_info_t info;
   irqstate_t flags;
   uint8_t status[4];
   bool frame = false;
@@ -2319,8 +2318,7 @@ static void vl53l5cx_worker(FAR void *arg)
 
   if (frame || ret < 0)
     {
-      clock_systime_timespec(&ts);
-      TIMESPEC_TO_TIMEVAL(&tv, &ts);
+      clock_systime_timespec(&info.ts);
 
       flags    = spin_lock_irqsave(&priv->buflock);
       buf      = priv->buf;
@@ -2362,9 +2360,9 @@ static void vl53l5cx_worker(FAR void *arg)
           memset(buf, 0, priv->zones * VL53L5CX_BYTES_PER_PIXEL);
         }
 
-      callback(ret < 0 ? EIO : 0,
-               ret < 0 ? priv->zones * VL53L5CX_BYTES_PER_PIXEL : ret,
-               &tv, cbarg);
+      info.size  = ret < 0 ? priv->zones * VL53L5CX_BYTES_PER_PIXEL : ret;
+      info.flags = 0;
+      callback(ret < 0 ? EIO : 0, &info, cbarg);
     }
 }
 

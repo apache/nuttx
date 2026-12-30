@@ -314,8 +314,7 @@ static void gd32_dci_frame_end(struct gd32_dci_s *priv)
 {
   uint32_t size = priv->nwords * sizeof(uint32_t);
   uint32_t jpegsize = 0;
-  struct timespec ts;
-  struct timeval tv;
+  imgdata_frame_info_t info;
   uint8_t result = 0;
 
   if (priv->dropping)
@@ -379,10 +378,11 @@ static void gd32_dci_frame_end(struct gd32_dci_s *priv)
       priv->retries = 0;
     }
 
-  clock_systime_timespec(&ts);
-  TIMESPEC_TO_TIMEVAL(&tv, &ts);
+  clock_systime_timespec(&info.ts);
+  info.size  = size;
+  info.flags = 0;
 
-  priv->callback(result, size, &tv, priv->arg);
+  priv->callback(result, &info, priv->arg);
 
   if (priv->streaming)
     {

@@ -230,8 +230,8 @@ static int save_scene_param(FAR capture_mng_t *cmng,
                             enum v4l2_scene_mode mode,
                             uint32_t id,
                             FAR struct v4l2_ext_control *control);
-static int complete_capture(uint8_t err_code, uint32_t datasize,
-                            FAR const struct timeval *ts,
+static int complete_capture(uint8_t err_code,
+                            FAR const imgdata_frame_info_t *info,
                             FAR void *arg);
 static int validate_frame_setting(FAR capture_mng_t *cmng,
                                   enum v4l2_buf_type type,
@@ -2264,8 +2264,7 @@ static void capture_refill(FAR capture_mng_t *cmng,
 /* Callback function which device driver call when capture has done. */
 
 static int complete_capture(uint8_t err_code,
-                            uint32_t datasize,
-                            FAR const struct timeval *ts,
+                            FAR const imgdata_frame_info_t *info,
                             FAR void *arg)
 {
   FAR capture_mng_t *cmng = (FAR capture_mng_t *)arg;
@@ -2290,7 +2289,7 @@ static int complete_capture(uint8_t err_code,
    * go directly to set next buffer.
    */
 
-  if (datasize == 0 &&
+  if (info->size == 0 &&
       (cmng->imgdata->caps & IMGDATA_CAP_DROP_FRAME) != 0)
     {
       goto set_next_buf;
@@ -2300,7 +2299,7 @@ static int complete_capture(uint8_t err_code,
 
   if (err_code == 0)
     {
-      type_inf->bufinf.vbuf_next->buf.flags = 0;
+      type_inf->bufinf.vbuf_next->buf.flags = info->flags;
       if (type_inf->remaining_capnum > 0)
         {
           type_inf->remaining_capnum--;
@@ -2308,15 +2307,14 @@ static int complete_capture(uint8_t err_code,
     }
   else
     {
-      type_inf->bufinf.vbuf_next->buf.flags = V4L2_BUF_FLAG_ERROR;
+      type_inf->bufinf.vbuf_next->buf.flags =
+        info->flags | V4L2_BUF_FLAG_ERROR;
     }
 
-  type_inf->bufinf.vbuf_next->buf.bytesused = datasize;
+  type_inf->bufinf.vbuf_next->buf.bytesused = info->size;
   type_inf->bufinf.vbuf_next->buf.sequence  = type_inf->seqnum++;
-  if (ts != NULL)
-    {
-      type_inf->bufinf.vbuf_next->buf.timestamp = *ts;
-    }
+  TIMESPEC_TO_TIMEVAL(&type_inf->bufinf.vbuf_next->buf.timestamp,
+                      &info->ts);
 
   video_framebuff_capture_done(&type_inf->bufinf);
 

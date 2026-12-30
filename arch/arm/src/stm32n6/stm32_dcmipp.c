@@ -1367,19 +1367,18 @@ static void dcmipp_qdone(struct dcmipp_bufq_s *q, uint32_t size)
 
 static void dcmipp_complete(struct stm32_dcmipp_s *priv, bool err)
 {
-  struct timespec ts;
-  struct timeval tv;
+  imgdata_frame_info_t info;
 
   if (priv->callback == NULL)
     {
       return;
     }
 
-  clock_systime_timespec(&ts);
-  tv.tv_sec  = ts.tv_sec;
-  tv.tv_usec = ts.tv_nsec / 1000;
+  clock_systime_timespec(&info.ts);
+  info.size  = err ? 0 : priv->framesize;
+  info.flags = 0;
 
-  priv->callback(err ? EIO : 0, err ? 0 : priv->framesize, &tv, priv->arg);
+  priv->callback(err ? EIO : 0, &info, priv->arg);
 }
 
 /****************************************************************************
@@ -2592,8 +2591,7 @@ static void dcmipp_p2_flushstop(struct stm32_dcmipp_p2_s *p2)
 
 static void dcmipp_p2_done(struct stm32_dcmipp_p2_s *p2, bool lost)
 {
-  struct timespec ts;
-  struct timeval tv;
+  imgdata_frame_info_t info;
   uintptr_t written;
   bool err = lost || p2->frameerr;
 
@@ -2618,11 +2616,11 @@ static void dcmipp_p2_done(struct stm32_dcmipp_p2_s *p2, bool lost)
       return;
     }
 
-  clock_systime_timespec(&ts);
-  tv.tv_sec  = ts.tv_sec;
-  tv.tv_usec = ts.tv_nsec / 1000;
+  clock_systime_timespec(&info.ts);
+  info.size  = err ? 0 : p2->framesize;
+  info.flags = 0;
 
-  p2->callback(err ? EIO : 0, err ? 0 : p2->framesize, &tv, p2->arg);
+  p2->callback(err ? EIO : 0, &info, p2->arg);
 }
 
 /****************************************************************************
