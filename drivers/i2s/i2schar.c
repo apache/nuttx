@@ -478,8 +478,9 @@ errout_with_reference:
  *           a value, depending on the command)
  *
  * Returned Value:
- *   Returns zero (OK) on success; a negated errno value on failure.
- *   If the command is not supported, returns -ENOTTY.
+ *   Zero (OK) for a get command; the non-negative result of the lower half
+ *   for a set command (see include/nuttx/audio/i2s.h).  A negated errno
+ *   value on failure; -ENOTTY if the command is not supported.
  *
  ****************************************************************************/
 
@@ -560,63 +561,27 @@ static int i2schar_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
         break;
 
       case I2SIOC_SRXDATAWIDTH:
-        {
-          *(FAR int32_t *)arg = I2S_RXDATAWIDTH(priv->i2s, arg);
-          if (*(FAR int32_t *)arg < 0)
-            {
-              ret = *(FAR int32_t *)arg;
-            }
-          break;
-        }
+        ret = I2S_RXDATAWIDTH(priv->i2s, arg);
+        break;
 
       case I2SIOC_STXDATAWIDTH:
-        {
-          *(FAR int32_t *)arg = I2S_TXDATAWIDTH(priv->i2s, arg);
-          if (*(FAR int32_t *)arg < 0)
-            {
-              ret = *(FAR int32_t *)arg;
-            }
-        }
+        ret = I2S_TXDATAWIDTH(priv->i2s, arg);
         break;
 
       case I2SIOC_SRXCHANNELS:
-        {
-          *(FAR int *)arg = I2S_RXCHANNELS(priv->i2s, arg);
-          if (*(FAR int *)arg < 0)
-            {
-              ret = *(FAR int *)arg;
-            }
-        }
+        ret = I2S_RXCHANNELS(priv->i2s, arg);
         break;
 
       case I2SIOC_STXCHANNELS:
-        {
-          *(FAR int *)arg = I2S_TXCHANNELS(priv->i2s, arg);
-          if (*(FAR int *)arg < 0)
-            {
-              ret = *(FAR int *)arg;
-            }
-        }
+        ret = I2S_TXCHANNELS(priv->i2s, arg);
         break;
 
       case I2SIOC_SRXSAMPLERATE:
-        {
-          *(FAR int32_t *)arg = I2S_RXSAMPLERATE(priv->i2s, arg);
-          if (*(FAR int32_t *)arg < 0)
-            {
-              ret = *(FAR int32_t *)arg;
-            }
-        }
+        ret = I2S_RXSAMPLERATE(priv->i2s, arg);
         break;
 
       case I2SIOC_STXSAMPLERATE:
-        {
-          *(FAR int32_t *)arg = I2S_TXSAMPLERATE(priv->i2s, arg);
-          if (*(FAR int32_t *)arg < 0)
-            {
-              ret = *(FAR int32_t *)arg;
-            }
-        }
+        ret = I2S_TXSAMPLERATE(priv->i2s, arg);
         break;
 
       default:
