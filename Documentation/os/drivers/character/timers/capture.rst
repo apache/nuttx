@@ -92,6 +92,7 @@ Supported ``ioctl`` Commands
    * ``OK`` on success
    * ``-EINVAL`` for invalid channel
    * ``-EBUSY`` if channel already registered by another task
+   * ``-ENOTTY`` if the lower half does not support notifications
 
 .. c:macro:: CAPIOC_UNREGISTER
 
@@ -99,7 +100,11 @@ Supported ``ioctl`` Commands
 
    **Argument:** ``int`` (channel number).
 
-   **Returns:** ``OK`` on success.
+   **Returns:**
+
+   * ``OK`` on success
+   * ``-EINVAL`` for invalid channel
+   * ``-ENOTTY`` if the lower half does not support notifications
 
 .. c:macro:: CAPIOC_SET_EDGE
 
@@ -352,7 +357,8 @@ When ``CONFIG_CAPTURE_NOTIFY`` is enabled:
   (``CAP_TYPE_FALLING``), or both (``CAP_TYPE_BOTH``)
 * Only one task can register per channel at a time
 * Signal notifications use standard POSIX ``sigevent`` mechanism
-* Lower-half drivers must implement ``bind()`` and ``unbind()`` operations
+* Lower-half drivers that support notifications implement the ``bind()`` and
+  ``unbind()`` operations
 * Ideal for event-driven applications like tachometers, encoders, and
   frequency counters
 
