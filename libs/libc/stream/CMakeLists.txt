@@ -47,6 +47,7 @@ list(
   lib_libosprintf.c
   lib_libvscanf.c
   lib_libvsprintf.c
+  lib_libvswprintf.c
   lib_ultoa_invert.c)
 
 if(NOT CONFIG_STREAM_OUT_BUFFER_SIZE EQUAL 0)
