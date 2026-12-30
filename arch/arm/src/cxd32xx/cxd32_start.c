@@ -101,6 +101,8 @@ void __start(void)
                        : "r" (_ebss + CONFIG_IDLETHREAD_STACKSIZE));
   __asm__ __volatile__("\tmsr psp, %0\n" :
                        : "r" (_ebss + CONFIG_IDLETHREAD_STACKSIZE));
+  __asm__ __volatile__ ("msr CONTROL, %0\n" :: "r" (0));
+  __asm__ __volatile__ ("isb sy");
 
   up_irq_disable();
 
