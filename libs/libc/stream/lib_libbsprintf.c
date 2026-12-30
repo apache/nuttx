@@ -181,6 +181,11 @@ ssize_t lib_bsprintf(FAR void *buffer, size_t size,
         }
       else if (c == '*')
         {
+          if (next + sizeof(var->i) > length)
+            {
+              return -ENOMEM;
+            }
+
           var->i = va_arg(va, int);
           next += sizeof(var->i);
         }
