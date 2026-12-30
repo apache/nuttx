@@ -866,6 +866,7 @@ config TASK_MAX_ARGS
 
 config TASK_NAMEPOOL_SIZE
 	int "Task name cache buffer size"
+	default 256 if DRIVERS_NOTE
 	default 0
 	depends on TASK_NAME_SIZE > 0
 	---help---

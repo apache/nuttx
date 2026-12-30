@@ -41,11 +41,12 @@ The following configurations are configurable parameters for trace.
     - Bit 2 = Enable IRQ instrumentation
     - Bit 3 = Enable collecting syscall arguments
 
-- ``CONFIG_DRIVERS_NOTE_TASKNAME_BUFSIZE``
+- ``CONFIG_TASK_NAMEPOOL_SIZE``
 
-  - Specify the task name buffer size in bytes.
-    The buffer is used to hold the name of the task during instrumentation.
-    Trace dump can find and show a task name corresponding to given pid in the instrumentation data by using this buffer.
+  - Specify the task name cache buffer size in bytes.
+    The buffer is used to cache the names of terminated tasks.
+    Trace dump can find and show a task name corresponding to given pid
+    in the instrumentation data by using this buffer.
     If 0 is specified, this feature is disabled and trace dump shows only the name of the newly created task.
 
 - ``CONFIG_DRIVERS_NOTERAM_BUFSIZE``
