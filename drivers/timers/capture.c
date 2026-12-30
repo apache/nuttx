@@ -479,6 +479,14 @@ static int cap_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
               break;
             }
 
+          /* The notification is optional for the lower half */
+
+          if (lower[chan]->ops->bind == NULL)
+            {
+              ret = -ENOTTY;
+              break;
+            }
+
           pid = nxsched_getpid();
           tmp = &upper->signals[chan];
           if (tmp->pid != 0 && tmp->pid != pid)
@@ -489,7 +497,6 @@ static int cap_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
 
           tmp->pid = pid;
           memcpy(&tmp->notify, new, sizeof(*new));
-          DEBUGASSERT(lower[chan]->ops->bind != NULL);
           ret = lower[chan]->ops->bind(lower[chan], new->type,
                                        cap_notify_cb, upper);
         }
@@ -512,13 +519,18 @@ static int cap_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
               break;
             }
 
+          if (lower[chan]->ops->unbind == NULL)
+            {
+              ret = -ENOTTY;
+              break;
+            }
+
           upper->signals[chan].pid = 0;
 #  ifdef CONFIG_SIG_EVTHREAD
           work = &upper->signals[chan].work;
           nxsig_cancel_notification(work);
 #  endif
 
-          DEBUGASSERT(lower[chan]->ops->unbind != NULL);
           ret = lower[chan]->ops->unbind(lower[chan]);
         }
         break;

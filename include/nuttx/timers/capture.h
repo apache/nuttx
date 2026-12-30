@@ -258,13 +258,13 @@ struct cap_ops_s
                     int cmd, unsigned long arg);
 
 #ifdef CONFIG_CAPTURE_NOTIFY
-  /* Bind the capture edge interrupt notification callback */
+  /* Bind the capture edge interrupt notification callback (optional) */
 
   CODE int (*bind)(FAR struct cap_lowerhalf_s *lower,
                    enum cap_type_e type, capture_notify_t cb,
                    FAR void *priv);
 
-  /* Un-Bind the capture edge interrupt notification callback */
+  /* Un-Bind the capture edge interrupt notification callback (optional) */
 
   CODE int (*unbind)(FAR struct cap_lowerhalf_s *lower);
 #endif
