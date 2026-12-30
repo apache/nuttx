@@ -249,30 +249,44 @@ int group_allocate(FAR struct tcb_s *tcb, uint8_t ttype, size_t heapsize,
         }
       else
         {
-          ret = group_heap_initialize(&group->tg_heap,
-                                      CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
-                                      heapsize);
-          if (ret < 0)
+          if (tcb->addrenv_curr != NULL &&
+              tcb->addrenv_curr->addrenv.heap != 0)
             {
-              goto errout_with_group;
-            }
+              /* Reuse an environment already attached by exec() so its MPU
+               * mappings continue to cover the program image.
+               */
 
-          group->tg_addrenv_own = addrenv_allocate();
-          if (group->tg_addrenv_own == NULL)
+              group->tg_heap =
+                (FAR struct mm_heap_s *)tcb->addrenv_curr->addrenv.heap;
+              group->tg_addrenv_own = tcb->addrenv_curr;
+            }
+          else
             {
-              group_heap_uninitialize(group->tg_heap);
-              group->tg_heap = NULL;
-              ret = -ENOMEM;
-              goto errout_with_group;
-            }
+              ret = group_heap_initialize(&group->tg_heap,
+                                          CONFIG_MM_TASK_HEAP_DEFAULT_ALIGN,
+                                          heapsize);
+              if (ret < 0)
+                {
+                  goto errout_with_group;
+                }
 
-          new_addrenv = true;
-          tcb->addrenv_curr = group->tg_addrenv_own;
-          group->tg_addrenv_own->addrenv.heap =
-            (uintptr_t)group->tg_heap;
-          group->tg_addrenv_own->addrenv.heapsize =
-            group->tg_heap != GROUP_HEAP ?
-            mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
+              group->tg_addrenv_own = addrenv_allocate();
+              if (group->tg_addrenv_own == NULL)
+                {
+                  group_heap_uninitialize(group->tg_heap);
+                  group->tg_heap = NULL;
+                  ret = -ENOMEM;
+                  goto errout_with_group;
+                }
+
+              new_addrenv = true;
+              tcb->addrenv_curr = group->tg_addrenv_own;
+              group->tg_addrenv_own->addrenv.heap =
+                (uintptr_t)group->tg_heap;
+              group->tg_addrenv_own->addrenv.heapsize =
+                group->tg_heap != GROUP_HEAP ?
+                mm_malloc_size(GROUP_HEAP, group->tg_heap) : 0;
+            }
         }
 #  elif defined(CONFIG_MM_TASK_HEAP)
       FAR struct addrenv_s *addrenv;
