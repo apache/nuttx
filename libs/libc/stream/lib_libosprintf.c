@@ -357,7 +357,7 @@ static int lib_osprintf_internal(FAR struct lib_outstream_s *s,
            */
 
           fmtstr[len++] = *fmt++;
-          offset += sizeof(b16_t);
+          *offset += sizeof(b16_t);
           ret += lib_sprintf(s, fmtstr, var);
           infmt = false;
         }
