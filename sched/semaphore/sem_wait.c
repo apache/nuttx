@@ -382,7 +382,7 @@ retry:
 #ifdef CONFIG_PRIORITY_INHERITANCE
       /* A holder without a record gets no priority (foreign) */
 
-      uint8_t prioinherit = foreign ? SEM_PRIO_NONE :
+      int prioinherit = foreign ? SEM_PRIO_NONE :
                             sem->flags & SEM_PRIO_MASK;
 #endif
 
