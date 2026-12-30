@@ -278,7 +278,7 @@ static int sim_jpeg_capture_s_fmt(void *priv, struct v4l2_format *fmt)
     {
       case V4L2_PIX_FMT_YUV420:
       case V4L2_PIX_FMT_NV12:
-        fmt->fmt.pix.sizeimage = w * h * 3 / 2;
+        fmt->fmt.pix.sizeimage = w * h + 2 * ((w + 1) / 2) * ((h + 1) / 2);
         fmt->fmt.pix.bytesperline = w;
         break;
 
@@ -336,7 +336,7 @@ static int sim_jpeg_capture_try_fmt(void *priv, struct v4l2_format *fmt)
     {
       case V4L2_PIX_FMT_YUV420:
       case V4L2_PIX_FMT_NV12:
-        fmt->fmt.pix.sizeimage = w * h * 3 / 2;
+        fmt->fmt.pix.sizeimage = w * h + 2 * ((w + 1) / 2) * ((h + 1) / 2);
         fmt->fmt.pix.bytesperline = w;
         break;
 
@@ -399,6 +399,7 @@ static void sim_jpeg_work(void *arg)
   struct v4l2_buffer *dst_buf;
   struct timeval ts;
   uint32_t dst_size;
+  uint32_t dst_len;
   uint32_t w;
   uint32_t h;
   int ret;
@@ -421,10 +422,14 @@ static void sim_jpeg_work(void *arg)
 
   /* Decode JPEG to requested capture format */
 
+  /* An MMAP buffer's length is whatever the caller left in QBUF */
+
+  dst_len = dst_buf->memory != V4L2_MEMORY_MMAP && dst_buf->length > 0 ?
+            dst_buf->length : ctx->capture_fmt.fmt.pix.sizeimage;
   ret = sim_jpegdec_decode(ctx->dec,
                            src_buf->m.vaddr,
                            src_buf->bytesused,
-                           dst_buf->m.vaddr,
+                           dst_buf->m.vaddr, dst_len,
                            &dst_size, &w, &h,
                            ctx->capture_fmt.fmt.pix.pixelformat);
 
@@ -432,6 +437,9 @@ static void sim_jpeg_work(void *arg)
 
   codec_output_put_buf(ctx->cookie, src_buf);
 
+  /* QBUF hands back whatever flags the caller left in the buffer */
+
+  dst_buf->flags &= ~V4L2_BUF_FLAG_ERROR;
   if (ret == 0)
     {
       dst_buf->bytesused = dst_size;
@@ -442,6 +450,7 @@ static void sim_jpeg_work(void *arg)
   else
     {
       dst_buf->bytesused = 0;
+      dst_buf->flags |= V4L2_BUF_FLAG_ERROR;
     }
 
   codec_capture_put_buf(ctx->cookie, dst_buf);
