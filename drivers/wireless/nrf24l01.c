@@ -1106,12 +1106,41 @@ static int nrf24l01_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
    * unrecognized commands even when arg is zero.
    */
 
-  if (arg == 0 &&
-      ((cmd >= WLIOC_SETRADIOFREQ && cmd <= WLIOC_GETMODU) ||
-       (cmd >= NRF24L01IOC_SETRETRCFG &&
-        cmd <= NRF24L01IOC_GETTXPAYLOADNOACK)))
+  if (arg == 0)
     {
-      return -EINVAL;
+      switch (cmd)
+        {
+          case WLIOC_SETRADIOFREQ:
+          case WLIOC_GETRADIOFREQ:
+          case WLIOC_SETADDR:
+          case WLIOC_GETADDR:
+          case WLIOC_SETTXPOWER:
+          case WLIOC_GETTXPOWER:
+          case WLIOC_SETFINEPOWER:
+          case WLIOC_GETFINEPOWER:
+          case WLIOC_SETMODU:
+          case WLIOC_GETMODU:
+          case NRF24L01IOC_SETRETRCFG:
+          case NRF24L01IOC_GETRETRCFG:
+          case NRF24L01IOC_SETPIPESCFG:
+          case NRF24L01IOC_GETPIPESCFG:
+          case NRF24L01IOC_SETPIPESENABLED:
+          case NRF24L01IOC_GETPIPESENABLED:
+          case NRF24L01IOC_SETDATARATE:
+          case NRF24L01IOC_GETDATARATE:
+          case NRF24L01IOC_SETADDRWIDTH:
+          case NRF24L01IOC_GETADDRWIDTH:
+          case NRF24L01IOC_SETSTATE:
+          case NRF24L01IOC_GETSTATE:
+          case NRF24L01IOC_GETLASTXMITCOUNT:
+          case NRF24L01IOC_GETLASTPIPENO:
+          case NRF24L01IOC_SETTXPAYLOADNOACK:
+          case NRF24L01IOC_GETTXPAYLOADNOACK:
+            return -EINVAL;
+
+          default:
+            break;
+        }
     }
 
   inode = filep->f_inode;

@@ -45,17 +45,17 @@
 
 #define SNIOC_ENABLE        _SNIOC(0x0001)
 #define SNIOC_SSAMPRATE     _SNIOC(0x0002)
-#define SNIOC_SDRANGE       _SNIOC(0x0003)
-#define SNIOC_SCALIB        _SNIOC(0x0004)
+#define SNIOC_SDRANGE       _SNIOCW(0x0003, struct cxd5602pwbimu_range_s)
+#define SNIOC_SCALIB        _SNIOCW(0x0004, struct cxd5602pwbimu_calib_s)
 #define SNIOC_SFIFOTHRESH   _SNIOC(0x0005)
-#define SNIOC_UPDATEFW      _SNIOC(0x0010)
+#define SNIOC_UPDATEFW      _SNIOCD(0x0010, _IOC_WRITE)
 
 #define SNIOC_SETDATASIZE   _SNIOC(0x0080)
-#define SNIOC_WREGSPI       _SNIOC(0x0081)
-#define SNIOC_RREGSPI       _SNIOC(0x0082)
-#define SNIOC_WREGS         _SNIOC(0x0083)
-#define SNIOC_RREGS         _SNIOC(0x0084)
-#define SNIOC_RREGS_WOADR   _SNIOC(0x0085)
+#define SNIOC_WREGSPI       _SNIOCD(0x0081, _IOC_WRITE)
+#define SNIOC_RREGSPI       _SNIOCD(0x0082, _IOC_RDWR)
+#define SNIOC_WREGS         _SNIOCD(0x0083, _IOC_WRITE)
+#define SNIOC_RREGS         _SNIOCD(0x0084, _IOC_RDWR)
+#define SNIOC_RREGS_WOADR   _SNIOCD(0x0085, _IOC_RDWR)
 #define SNIOC_GETBNUM       _SNIOC(0x0086)
 
 /****************************************************************************

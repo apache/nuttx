@@ -601,7 +601,7 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
 
         /* Device ID */
 
-      case SNIOC_WHO_AM_I:
+      case SNIOC_MCP9600_WHO_AM_I:
         {
           struct mcp9600_devinfo_s *devinfo =
                       (struct mcp9600_devinfo_s *)(arg);
@@ -640,6 +640,7 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
               *raw_data |= 0xfffc0000;
             }
         }
+        break;
 
       case SNIOC_CHECK_STATUS_REG:
         {
@@ -679,7 +680,7 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
 
         /* Configure the MCP9600 */
 
-      case SNIOC_CONFIGURE:
+      case SNIOC_MCP9600_CONFIGURE:
         {
           uint8_t registers[2] =
           {
@@ -724,10 +725,11 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
 
           memcpy(&dev->conf, conf, sizeof(dev->conf));
         }
+        break;
 
         /* Configure alerts */
 
-      case SNIOC_WRITECONF:
+      case SNIOC_MCP9600_WRITECONF:
         {
           struct mcp9600_alert_conf_s *conf =
               (struct mcp9600_alert_conf_s *)(arg);
@@ -740,6 +742,7 @@ static int mcp9600_control(FAR struct sensor_lowerhalf_s *lower,
 
           err = mcp9600_config_alert(dev, conf);
         }
+        break;
 
       default:
         err = -EINVAL;

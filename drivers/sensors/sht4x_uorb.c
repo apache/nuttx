@@ -645,7 +645,7 @@ static int sht4x_control(FAR struct sensor_lowerhalf_s *lower,
         err = sht4x_reset(dev);
         break;
 
-      case SNIOC_WHO_AM_I:
+      case SNIOC_SHT4X_WHO_AM_I:
         {
           union sht4x_serialno_t serialno;
 
@@ -671,10 +671,10 @@ static int sht4x_control(FAR struct sensor_lowerhalf_s *lower,
 
           /* Check for invalid heater command */
 
-          if (0 < arg ||
-              arg >= (nitems(g_heat_cmds)))
+          if (arg >= nitems(g_heat_cmds))
             {
-              return -EINVAL;
+              err = -EINVAL;
+              break;
             }
 
           /* Heat for the desired period */

@@ -53,7 +53,8 @@
 
 /* Sets lora parameters. arg: sx126x_lora_config_s *config */
 
-#define SX126XIOC_LORACONFIGSET             _WLCIOC(SX126X_FIRST+1)
+#define SX126XIOC_LORACONFIGSET             \
+  _WLCIOCW(SX126X_FIRST+1, struct sx126x_lora_config_s)
 
 /* IRQ Register bits ********************************************************/
 

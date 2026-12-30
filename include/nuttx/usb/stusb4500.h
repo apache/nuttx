@@ -48,10 +48,11 @@ extern "C"
 
 /* IOCTL Commands ***********************************************************/
 
-#define USBCIOC_READ_DEVID      _USBCIOC(0x0001)  /* Arg: uint8_t* pointer */
-#define USBCIOC_READ_PD_STATUS  _USBCIOC(0x0002)  /* Arg: uint8_t* pointer */
-#define USBCIOC_SET_PWR         _USBCIOC(0x0003)  /* Arg: uint8_t* pointer */
-#define USBCIOC_READ_PWR        _USBCIOC(0x0004)  /* Arg: uint8_t* pointer */
+#define USBCIOC_READ_DEVID      _USBCIOCR(0x0001, uint8_t)
+#define USBCIOC_READ_PD_STATUS  \
+  _USBCIOCR(0x0002, STUSB_GEN1S_RDO_REG_STATUS_REGTYPEDEF)
+#define USBCIOC_SET_PWR         _USBCIOCW(0x0003, USB_PD_SNK_PDO_TYPEDEF)
+#define USBCIOC_READ_PWR        _USBCIOCR(0x0004, USB_PD_SNK_PDO_TYPEDEF)
 
 /****************************************************************************
  * Public Types

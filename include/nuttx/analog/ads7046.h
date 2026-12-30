@@ -28,6 +28,7 @@
  ****************************************************************************/
 
 #include <nuttx/config.h>
+#include <nuttx/analog/ioctl.h>
 #include <nuttx/spi/spi.h>
 #include <stdint.h>
 
@@ -44,8 +45,10 @@
  * Cmd: ANIOC_ADS7046_OFFCAL                  Arg: N/A
  */
 
-#define ANIOC_ADS7046_READ                    _ANIOC(AN_ADS7046_FIRST + 0)
-#define ANIOC_ADS7046_READ_FASTUNSAFE         _ANIOC(AN_ADS7046_FIRST + 1)
+#define ANIOC_ADS7046_READ                    \
+  _ANIOCR(AN_ADS7046_FIRST + 0, uint16_t)
+#define ANIOC_ADS7046_READ_FASTUNSAFE         \
+  _ANIOCR(AN_ADS7046_FIRST + 1, uint16_t)
 #define ANIOC_ADS7046_OFFCAL                  _ANIOC(AN_ADS7046_FIRST + 2)
 
 /****************************************************************************

@@ -58,8 +58,8 @@ This will perform the SHT4X's soft reset command.
     puts("RESET success!");
   }
 
-``SNIOC_WHO_AM_I``
-------------------
+``SNIOC_SHT4X_WHO_AM_I``
+------------------------
 
 This command reads the serial number of the SHT4X sensor. The serial number is
 returned in the argument to the command, which must be a `uint32_t` pointer.
@@ -67,7 +67,7 @@ returned in the argument to the command, which must be a `uint32_t` pointer.
 .. code-block:: c
 
   uint32_t serialno = 0;
-  err = orb_ioctl(sensor, SNIOC_WHO_AM_I, &serialno);
+  err = orb_ioctl(sensor, SNIOC_SHT4X_WHO_AM_I, &serialno);
 
 ``SNIOC_HEAT``
 --------------

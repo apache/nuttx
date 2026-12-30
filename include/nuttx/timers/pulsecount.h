@@ -84,7 +84,8 @@
 #define PULSECOUNTIOC_GETCHARACTERISTICS _PULSECOUNTIOCR(2, struct pulsecount_info_s)
 #define PULSECOUNTIOC_START              _PULSECOUNTIOC(3)
 #define PULSECOUNTIOC_STOP               _PULSECOUNTIOC(4)
-#define PULSECOUNTIOC_GETSTATUS          _PULSECOUNTIOC(5)
+#define PULSECOUNTIOC_GETSTATUS          \
+  _PULSECOUNTIOCR(5, struct pulsecount_status_s)
 
 /****************************************************************************
  * Public Types

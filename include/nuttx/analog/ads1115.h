@@ -27,8 +27,9 @@
  * Included Files
  ****************************************************************************/
 
-#include <nuttx/analog/ioctl.h>
 #include <nuttx/config.h>
+#include <nuttx/analog/adc.h>
+#include <nuttx/analog/ioctl.h>
 #include <nuttx/i2c/i2c_master.h>
 
 /****************************************************************************
@@ -57,11 +58,14 @@
 #define ANIOC_ADS1115_SET_COMP_POL               _ANIOC(AN_ADS1115_FIRST + 4)
 #define ANIOC_ADS1115_SET_COMP_LAT               _ANIOC(AN_ADS1115_FIRST + 5)
 #define ANIOC_ADS1115_SET_COMP_QUEUE             _ANIOC(AN_ADS1115_FIRST + 6)
-#define ANIOC_ADS1115_READ_CHANNEL               _ANIOC(AN_ADS1115_FIRST + 7)
+#define ANIOC_ADS1115_READ_CHANNEL               \
+  _ANIOCWR(AN_ADS1115_FIRST + 7, struct adc_msg_s)
 #define ANIOC_ADS1115_SET_HI_THRESH              _ANIOC(AN_ADS1115_FIRST + 8)
 #define ANIOC_ADS1115_SET_LO_THRESH              _ANIOC(AN_ADS1115_FIRST + 9)
-#define ANIOC_ADS1115_TRIGGER_CONVERSION         _ANIOC(AN_ADS1115_FIRST + 10)
-#define ANIOC_ADS1115_READ_CHANNEL_NO_CONVERSION _ANIOC(AN_ADS1115_FIRST + 11)
+#define ANIOC_ADS1115_TRIGGER_CONVERSION         \
+  _ANIOCW(AN_ADS1115_FIRST + 10, struct adc_msg_s)
+#define ANIOC_ADS1115_READ_CHANNEL_NO_CONVERSION \
+  _ANIOCR(AN_ADS1115_FIRST + 11, struct adc_msg_s)
 
 /****************************************************************************
  * Public Types

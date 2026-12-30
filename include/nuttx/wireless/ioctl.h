@@ -96,15 +96,31 @@
 
 #define WLIOC_GETTXPOWER    _WLCIOCR(_WLIOC_COM_OFFS + 5, int32_t)
 
-#define WLIOC_SETFINEPOWER  _WLIOC_COM(6) /* arg: Pointer to int32_t,
-                                           * Set power in steps of 0.01 dBm */
-#define WLIOC_GETFINEPOWER  _WLIOC_COM(7) /* arg: Pointer to int32_t,
-                                           * Get power in steps of 0.01 dBm */
+/* arg: Pointer to int32_t,
+ * Set power in steps of 0.01 dBm
+ */
 
-#define WLIOC_SETMODU       _WLIOC_COM(8) /* arg: Pointer to enum wlioc_modulation_e.
-                                           * This sets the modulation technology. */
-#define WLIOC_GETMODU       _WLIOC_COM(9) /* arg: Pointer to enum wlioc_modulation_e.
-                                           * Get current modulation technology. */
+#define WLIOC_SETFINEPOWER  _WLCIOCW(_WLIOC_COM_OFFS + 6, int32_t)
+
+/* arg: Pointer to int32_t,
+ * Get power in steps of 0.01 dBm
+ */
+
+#define WLIOC_GETFINEPOWER  _WLCIOCR(_WLIOC_COM_OFFS + 7, int32_t)
+
+/* arg: Pointer to enum wlioc_modulation_e.
+ * This sets the modulation technology.
+ */
+
+#define WLIOC_SETMODU       \
+  _WLCIOCW(_WLIOC_COM_OFFS + 8, enum wlioc_modulation_e)
+
+/* arg: Pointer to enum wlioc_modulation_e.
+ * Get current modulation technology.
+ */
+
+#define WLIOC_GETMODU       \
+  _WLCIOCR(_WLIOC_COM_OFFS + 9, enum wlioc_modulation_e)
 
 /* Number of commands */
 
@@ -122,35 +138,77 @@
 
 /* Commands */
 
-#define WLIOC_LORA_SETSF        _WLIOC_LORA(0) /* arg: Pointer to uint8_t */
-                                               /* Spreading factor */
-#define WLIOC_LORA_GETSF        _WLIOC_LORA(1) /* arg: Pointer to uint8_t */
-                                               /* Spreading factor */
+#define WLIOC_LORA_SETSF        _WLCIOCW(_WLIOC_LORA_OFFS + 0, uint8_t)
 
-#define WLIOC_LORA_SETBW        _WLIOC_LORA(2) /* arg: Pointer to uint32_t */
-                                               /* Bandwidth Hz */
-#define WLIOC_LORA_GETBW        _WLIOC_LORA(3) /* arg: Pointer to uint32_t */
-                                               /* Bandwidth Hz */
+/* arg: Pointer to uint8_t
+ * Spreading factor
+ */
 
-#define WLIOC_LORA_SETCR        _WLIOC_LORA(4) /* arg: Pointer to wlioc_lora_cr_e */
-                                               /* Coding rate */
-#define WLIOC_LORA_GETCR        _WLIOC_LORA(5) /* arg: Pointer to wlioc_lora_cr_e */
-                                               /* Coding rate */
+#define WLIOC_LORA_GETSF        _WLCIOCR(_WLIOC_LORA_OFFS + 1, uint8_t)
 
-#define WLIOC_LORA_SETCRC       _WLIOC_LORA(6) /* arg: Pointer to uint8_t */ 
-                                               /* Enable/disable CRC */
-#define WLIOC_LORA_GETCRC       _WLIOC_LORA(7) /* arg: Pointer to uint8_t */ 
-                                               /* Enabled/disabled CRC */
+/* arg: Pointer to uint32_t
+ * Bandwidth Hz
+ */
 
-#define WLIOC_LORA_SETFIXEDHDR  _WLIOC_LORA(8) /* arg: Pointer to uint8_t */
-                                               /* Enable/disable length byte */
-#define WLIOC_LORA_GETFIXEDHDR  _WLIOC_LORA(9) /* arg: Pointer to uint8_t */
-                                               /* Enabled/disabled length byte */
+#define WLIOC_LORA_SETBW        _WLCIOCW(_WLIOC_LORA_OFFS + 2, uint32_t)
 
-#define WLIOC_LORA_SETSYNCWORD  _WLIOC_LORA(10) /* arg: Pointer to wlioc_lora_syncword_s */
-                                                /* Sets custom length syncword */
-#define WLIOC_LORA_GETSYNCWORD  _WLIOC_LORA(11) /* arg: Pointer to wlioc_lora_syncword_s */
-                                                /* Gets custom length syncword */
+/* arg: Pointer to uint32_t
+ * Bandwidth Hz
+ */
+
+#define WLIOC_LORA_GETBW        _WLCIOCR(_WLIOC_LORA_OFFS + 3, uint32_t)
+
+/* arg: Pointer to wlioc_lora_cr_e
+ * Coding rate
+ */
+
+#define WLIOC_LORA_SETCR        \
+  _WLCIOCW(_WLIOC_LORA_OFFS + 4, enum wlioc_lora_cr_e)
+
+/* arg: Pointer to wlioc_lora_cr_e
+ * Coding rate
+ */
+
+#define WLIOC_LORA_GETCR        \
+  _WLCIOCR(_WLIOC_LORA_OFFS + 5, enum wlioc_lora_cr_e)
+
+/* arg: Pointer to uint8_t
+ * Enable/disable CRC
+ */
+
+#define WLIOC_LORA_SETCRC       _WLCIOCW(_WLIOC_LORA_OFFS + 6, uint8_t)
+
+/* arg: Pointer to uint8_t
+ * Enabled/disabled CRC
+ */
+
+#define WLIOC_LORA_GETCRC       _WLCIOCR(_WLIOC_LORA_OFFS + 7, uint8_t)
+
+/* arg: Pointer to uint8_t
+ * Enable/disable length byte
+ */
+
+#define WLIOC_LORA_SETFIXEDHDR  _WLCIOCW(_WLIOC_LORA_OFFS + 8, uint8_t)
+
+/* arg: Pointer to uint8_t
+ * Enabled/disabled length byte
+ */
+
+#define WLIOC_LORA_GETFIXEDHDR  _WLCIOCR(_WLIOC_LORA_OFFS + 9, uint8_t)
+
+/* arg: Pointer to wlioc_lora_syncword_s
+ * Sets custom length syncword
+ */
+
+#define WLIOC_LORA_SETSYNCWORD  \
+  _WLCIOCW(_WLIOC_LORA_OFFS + 10, struct wlioc_lora_syncword_s)
+
+/* arg: Pointer to wlioc_lora_syncword_s
+ * Gets custom length syncword
+ */
+
+#define WLIOC_LORA_GETSYNCWORD  \
+  _WLCIOCR(_WLIOC_LORA_OFFS + 11, struct wlioc_lora_syncword_s)
 
 /* Number of commands */
 
@@ -168,15 +226,25 @@
 
 /* Commands */
 
-#define WLIOC_FSK_SETBITRATE    _WLIOC_FSK(0) /* arg: uint32_t ptr */
-                                              /* In bits per second */
-#define WLIOC_FSK_GETBITRATE    _WLIOC_FSK(1) /* arg: uint32_t ptr */
-                                              /* In bits per second */
+#define WLIOC_FSK_SETBITRATE    _WLCIOCW(_WLIOC_FSK_OFFS + 0, uint32_t)
 
-#define WLIOC_FSK_SETFDEV       _WLIOC_FSK(2) /* arg: uint32_t ptr */
-                                              /* Frequency deviation Hz */
-#define WLIOC_FSK_GETFDEV       _WLIOC_FSK(3) /* arg: uint32_t ptr */
-                                              /* Frequency deviation Hz */
+/* arg: uint32_t ptr
+ * In bits per second
+ */
+
+#define WLIOC_FSK_GETBITRATE    _WLCIOCR(_WLIOC_FSK_OFFS + 1, uint32_t)
+
+/* arg: uint32_t ptr
+ * In bits per second
+ */
+
+#define WLIOC_FSK_SETFDEV       _WLCIOCW(_WLIOC_FSK_OFFS + 2, uint32_t)
+
+/* arg: uint32_t ptr
+ * Frequency deviation Hz
+ */
+
+#define WLIOC_FSK_GETFDEV       _WLCIOCR(_WLIOC_FSK_OFFS + 3, uint32_t)
 
 /* Number of commands */
 
@@ -194,10 +262,13 @@
 
 /* Commands */
 
-#define WLIOC_OOK_SETBITRATE    _WLIOC_OOK(0) /* arg: uint32_t ptr */
-                                              /* In bits per second */
-#define WLIOC_OOK_GETBITRATE    _WLIOC_OOK(1) /* arg: uint32_t ptr */
-                                              /* In bits per second */
+#define WLIOC_OOK_SETBITRATE    _WLCIOCW(_WLIOC_OOK_OFFS + 0, uint32_t)
+
+/* arg: uint32_t ptr
+ * In bits per second
+ */
+
+#define WLIOC_OOK_GETBITRATE    _WLCIOCR(_WLIOC_OOK_OFFS + 1, uint32_t)
 
 /* Number of commands */
 
@@ -228,16 +299,23 @@
 #define WLIOC_GW_STOP       _WLIOC_GW(1) /* arg: none */
 #define WLIOC_GW_RESET      _WLIOC_GW(2) /* arg: none. Stop then start */
 
-#define WLIOC_GW_SETREGION  _WLIOC_GW(3) /* arg: Pointer to a NUL */
-                                         /* terminated channel plan name */
-#define WLIOC_GW_GETREGION  _WLIOC_GW(4) /* arg: Pointer to */
-                                         /* struct lora_gw_regionreq_s */
+/* arg: Pointer to a NUL terminated channel plan name */
 
-#define WLIOC_GW_GETSTATUS  _WLIOC_GW(5) /* arg: Pointer to */
-                                         /* struct lora_gw_status_s */
+#define WLIOC_GW_SETREGION  _WLCIOCD(_WLIOC_GW_OFFS + 3, _IOC_WRITE)
 
-#define WLIOC_GW_GETTRIGCNT _WLIOC_GW(6) /* arg: Pointer to uint32_t, */
-                                         /* concentrator counter in us */
+/* arg: Pointer to struct lora_gw_regionreq_s */
+
+#define WLIOC_GW_GETREGION  \
+  _WLCIOCWR(_WLIOC_GW_OFFS + 4, struct lora_gw_regionreq_s)
+
+/* arg: Pointer to struct lora_gw_status_s */
+
+#define WLIOC_GW_GETSTATUS  \
+  _WLCIOCR(_WLIOC_GW_OFFS + 5, struct lora_gw_status_s)
+
+/* arg: Pointer to uint32_t, concentrator counter in us */
+
+#define WLIOC_GW_GETTRIGCNT _WLCIOCR(_WLIOC_GW_OFFS + 6, uint32_t)
 
 /* Number of commands */
 
@@ -260,52 +338,67 @@
 
 /* Commands */
 
-#define WLIOC_SETBANDWIDTH  _WLIOC_RN2XX3(0) /* arg: Pointer to uint32_t, */
-                                             /* bandwidth in Hz */
-#define WLIOC_GETBANDWIDTH  _WLIOC_RN2XX3(1) /* arg: Pointer to uint32_t, */
-                                             /* bandwidth in Hz */
+#define WLIOC_SETBANDWIDTH  _WLIOC_RN2XX3(0) /* arg: uint32_t */
 
-#define WLIOC_SETSPREAD     _WLIOC_RN2XX3(2) /* arg: Pointer to uint8_t, */
-                                             /* spread factor */
-#define WLIOC_GETSPREAD     _WLIOC_RN2XX3(3) /* arg: Pointer to uint8_t, */
-                                             /* spread factor */
+/* arg: Pointer to uint32_t, bandwidth in Hz */
 
-#define WLIOC_GETSNR        _WLIOC_RN2XX3(4) /* arg: Pointer to int8_t, */
-                                             /* signal to noise ratio */
+#define WLIOC_GETBANDWIDTH  _WLCIOCR(_WLIOC_RN2XX3_OFFS + 1, uint32_t)
 
-#define WLIOC_SETPRLEN      _WLIOC_RN2XX3(5) /* arg: uint16_t, */
-                                             /* preamble length */
-#define WLIOC_GETPRLEN      _WLIOC_RN2XX3(6) /* arg: Pointer to uint16_t, */
-                                             /* preamble length */
+#define WLIOC_SETSPREAD     _WLIOC_RN2XX3(2) /* arg: uint8_t spread factor */
 
-#define WLIOC_SETMOD        _WLIOC_RN2XX3(7) /* arg: enum, */
-                                             /* modulation type */
-#define WLIOC_GETMOD        _WLIOC_RN2XX3(8) /* arg: enum pointer, */
-                                             /* modulation type */
+/* arg: Pointer to uint8_t, spread factor */
+
+#define WLIOC_GETSPREAD     _WLCIOCR(_WLIOC_RN2XX3_OFFS + 3, uint8_t)
+
+/* arg: Pointer to int8_t, signal to noise ratio */
+
+#define WLIOC_GETSNR        _WLCIOCR(_WLIOC_RN2XX3_OFFS + 4, int8_t)
+
+#define WLIOC_SETPRLEN      _WLIOC_RN2XX3(5) /* arg: uint16_t */
+
+/* arg: Pointer to uint16_t, preamble length */
+
+#define WLIOC_GETPRLEN      _WLCIOCR(_WLIOC_RN2XX3_OFFS + 6, uint16_t)
+
+#define WLIOC_SETMOD        _WLIOC_RN2XX3(7) /* arg: enum */
+
+/* arg: enum pointer, modulation type */
+
+#define WLIOC_GETMOD        _WLCIOCD(_WLIOC_RN2XX3_OFFS + 8, _IOC_READ)
 
 #define WLIOC_RESET         _WLIOC_RN2XX3(9) /* arg: none */
 
-#define WLIOC_SETSYNC       _WLIOC_RN2XX3(10) /* arg: uint64_t pointer */
-                                              /* sync word */
-#define WLIOC_GETSYNC       _WLIOC_RN2XX3(11) /* arg: uint64_t pointer, */
-                                              /* sync word */
+/* arg: uint64_t pointer */
+
+#define WLIOC_SETSYNC       _WLCIOCW(_WLIOC_RN2XX3_OFFS + 10, uint64_t)
+
+/* arg: uint64_t pointer, sync word */
+
+#define WLIOC_GETSYNC       _WLCIOCR(_WLIOC_RN2XX3_OFFS + 11, uint64_t)
 
 #define WLIOC_SETBITRATE    _WLIOC_RN2XX3(12) /* arg: uint32_t */
-                                              /* sync word */
-#define WLIOC_GETBITRATE    _WLIOC_RN2XX3(13) /* arg: uint32_t pointer, */
-                                              /* sync word */
 
-#define WLIOC_IQIEN         _WLIOC_RN2XX3(14) /* arg: bool, enable invert IQ */
-#define WLIOC_CRCEN         _WLIOC_RN2XX3(15) /* arg: bool, enable CRC */
+/* arg: uint32_t pointer, bit rate */
 
-#define WLIOC_SETCODERATE   _WLIOC_RN2XX3(16) /* arg: enum, coding rate */
-#define WLIOC_GETCODERATE   _WLIOC_RN2XX3(17) /* arg: enum pointer, */
-                                              /* coding rate */
+#define WLIOC_GETBITRATE    _WLCIOCR(_WLIOC_RN2XX3_OFFS + 13, uint32_t)
 
-#define WLIOC_SETTXPOWERF   _WLIOC_RN2XX3(18) /* arg: Pointer to float, */
-                                              /* output power (in dBm) */
-#define WLIOC_GETTXPOWERF   _WLIOC_RN2XX3(19) /* arg: Pointer to float, */
-                                              /* output power (in dBm) */
+#define WLIOC_IQIEN         _WLIOC_RN2XX3(14) /* arg: bool */
+#define WLIOC_CRCEN         _WLIOC_RN2XX3(15) /* arg: bool */
+
+#define WLIOC_SETCODERATE   _WLIOC_RN2XX3(16) /* arg: enum */
+
+/* arg: enum pointer, coding rate */
+
+#define WLIOC_GETCODERATE   \
+  _WLCIOCD(_WLIOC_RN2XX3_OFFS + 17, _IOC_READ)
+
+/* arg: Pointer to int32_t, output power (in dBm) */
+
+#define WLIOC_SETTXPOWERF   _WLCIOCWR(_WLIOC_RN2XX3_OFFS + 18, int32_t)
+
+/* arg: Pointer to int32_t, output power (in dBm) */
+
+#define WLIOC_GETTXPOWERF   _WLCIOCR(_WLIOC_RN2XX3_OFFS + 19, int32_t)
 
 /* Number of commands */
 

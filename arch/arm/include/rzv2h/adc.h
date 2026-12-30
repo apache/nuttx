@@ -43,7 +43,8 @@
  * The argument is a pointer to struct rzv2h_adc_window_status_s.
  */
 
-#define ANIOC_RZV2H_WINDOW_A_STATUS _ANIOC(AN_RZV2H_FIRST)
+#define ANIOC_RZV2H_WINDOW_A_STATUS \
+  _ANIOCR(AN_RZV2H_FIRST, struct rzv2h_adc_window_status_s)
 
 /****************************************************************************
  * Public Types

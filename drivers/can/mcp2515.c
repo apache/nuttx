@@ -1637,10 +1637,8 @@ static int mcp2515_ioctl(FAR struct can_dev_s *dev, int cmd,
 
       case CANIOC_DEL_EXTFILTER:
         {
-          FAR int *ndx = (FAR int *)((uintptr_t)arg);
-
-          DEBUGASSERT(*ndx <= priv->config->nfilters);
-          ret = mcp2515_del_extfilter(priv, (int)*ndx);
+          DEBUGASSERT((int)arg <= priv->config->nfilters);
+          ret = mcp2515_del_extfilter(priv, (int)arg);
         }
         break;
 #endif
@@ -1674,10 +1672,8 @@ static int mcp2515_ioctl(FAR struct can_dev_s *dev, int cmd,
 
       case CANIOC_DEL_STDFILTER:
         {
-          FAR int *ndx = (FAR int *)((uintptr_t)arg);
-
-          DEBUGASSERT(*ndx <= priv->config->nfilters);
-          ret = mcp2515_del_stdfilter(priv, (int)*ndx);
+          DEBUGASSERT((int)arg <= priv->config->nfilters);
+          ret = mcp2515_del_stdfilter(priv, (int)arg);
         }
         break;
 
