@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "b2b418f9229dcfe14e7937eb0e248e833e67118eed92bdd83481ed7bfa5435c0"
+            "sha256": "d0b3b82665622382c46ad9a96587fa6f468f3216c052953625fc581dea87fb0d"
         },
         "pipfile-spec": 6,
         "requires": {},
@@ -290,6 +290,15 @@
             ],
             "markers": "python_version >= '3.7'",
             "version": "==3.1.6"
+        },
+        "kconfiglib": {
+            "hashes": [
+                "sha256:bed2cc2216f538eca4255a83a4588d8823563cdd50114f86cf1a2674e602c93c",
+                "sha256:edcd35a20e7e138a9a9e96149027f805f785e818d2eae400b6fa8b0c8845114a"
+            ],
+            "index": "pypi",
+            "markers": "python_version >= '2.7' and python_version != '3.0' and python_version != '3.1'",
+            "version": "==14.1.0"
         },
         "markdown-it-py": {
             "hashes": [

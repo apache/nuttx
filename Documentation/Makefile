@@ -30,6 +30,7 @@ SPHINXOPTS      ?= -j auto -W -A nuttx_versions="latest,${NUTTX_VERSIONS}"
 SPHINXAUTOOPTS  ?= -j auto -W --ignore "_tags/*"
 SPHINXBUILD     ?= sphinx-build
 SPHINXAUTOBUILD ?= sphinx-autobuild
+PYTHON          ?= python3
 SOURCEDIR       = .
 BUILDDIR        = _build
 
@@ -41,11 +42,14 @@ help:
 	$(info =>)
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help Makefile
+.PHONY: help Makefile kconfig
 
-html: clean
+kconfig:
+	@$(PYTHON) _kconfig/render.py
 
-autobuild: clean
+html: clean kconfig
+
+autobuild: clean kconfig
 	@$(SPHINXAUTOBUILD) "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXAUTOOPTS) $(O)
 
 # Catch-all target: route all unknown targets to Sphinx using the new

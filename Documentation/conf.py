@@ -1,6 +1,8 @@
 ##############################################################################
 # Documentation/conf.py
 #
+# SPDX-License-Identifier: Apache-2.0
+#
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
 # this work for additional information regarding copyright ownership.  The
@@ -109,6 +111,9 @@ autosectionlabel_prefix_document = True
 suppress_warnings = [
     f"autosectionlabel.ReleaseNotes/{path.stem}"
     for path in sorted(pathlib.Path(__file__).parent.glob("ReleaseNotes/NuttX-*.md"))
+] + [
+    f"autosectionlabel.kconfig/{path.stem}"
+    for path in sorted(pathlib.Path(__file__).parent.glob("kconfig/*.rst"))
 ]
 
 # do not set Python as primary domain for code blocks
@@ -129,6 +134,7 @@ exclude_patterns = [
     "legacy_README.md",
     "venv",
     ".venv",
+    "_kconfig",
 ]
 
 # list of documentation versions to offer (besides latest). this will be

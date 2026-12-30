@@ -61,6 +61,12 @@ Understanding the system
 
       The programs that ship with NuttX, from NSH onwards.
 
+   .. grid-item-card:: :octicon:`gear;1.2em;sd-text-primary` Configuration Options
+      :link: kconfig/index
+      :link-type: doc
+
+      Kconfig build-time configuration options and help reference.
+
 Working on NuttX
 ================
 
@@ -131,6 +137,7 @@ search:
    guides/index.rst
    os/index.rst
    reference/index.rst
+   kconfig/index.rst
    applications/index.rst
    developing/index.rst
    about/index.rst
