@@ -109,7 +109,9 @@ if(CONFIG_FILE_STREAM)
     lib_getwc.c
     lib_ungetwc.c
     lib_stdio_ext.c
-    lib_fwide.c)
+    lib_fwide.c
+    lib_fwprintf.c
+    lib_wprintf.c)
 
   # popen() needs dpopen()
 
