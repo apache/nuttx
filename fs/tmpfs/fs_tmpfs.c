@@ -190,6 +190,8 @@ static int  tmpfs_readdir(FAR struct inode *mountpt,
               FAR struct dirent *entry);
 static int  tmpfs_rewinddir(FAR struct inode *mountpt,
               FAR struct fs_dirent_s *dir);
+static int  tmpfs_ioctldir(FAR struct inode *mountpt,
+              FAR struct fs_dirent_s *dir, int cmd, unsigned long arg);
 static int  tmpfs_bind(FAR struct inode *blkdriver, FAR const void *data,
               FAR void **handle);
 static int  tmpfs_unbind(FAR void *handle, FAR struct inode **blkdriver,
@@ -272,7 +274,7 @@ const struct mountpt_operations g_tmpfs_operations =
   tmpfs_stat,       /* stat */
   tmpfs_chstat,     /* chstat */
   tmpfs_syncfs,     /* syncfs */
-  NULL,             /* ioctldir */
+  tmpfs_ioctldir,   /* ioctldir */
 #ifdef CONFIG_FS_PERMISSION
   tmpfs_permission, /* permission */
 #else
@@ -3016,6 +3018,47 @@ static int tmpfs_opendir(FAR struct inode *mountpt, FAR const char *relpath,
       fs_heap_free(tdir);
     }
 
+  return ret;
+}
+
+/****************************************************************************
+ * Name: tmpfs_ioctldir
+ *
+ * Description:
+ *   Resolve an open directory from its TMPFS object.  The path cached
+ *   when the stream was opened need not name that directory after a
+ *   rename of the directory or one of its ancestors.
+ *
+ ****************************************************************************/
+
+static int tmpfs_ioctldir(FAR struct inode *mountpt,
+                          FAR struct fs_dirent_s *dir,
+                          int cmd, unsigned long arg)
+{
+  FAR struct tmpfs_dir_s *tdir = (FAR struct tmpfs_dir_s *)dir;
+  FAR char *path = (FAR char *)(uintptr_t)arg;
+  FAR struct tmpfs_s *fs;
+  int ret;
+
+  if (cmd != FIOC_FILEPATH)
+    {
+      return -ENOTTY;
+    }
+
+  ret = tmpfs_lock_mount(mountpt, &fs);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  ret = inode_getpath(mountpt, path, PATH_MAX);
+  if (ret >= 0)
+    {
+      ret = tmpfs_getpath((FAR struct tmpfs_object_s *)tdir->tf_tdo,
+                          path, PATH_MAX);
+    }
+
+  tmpfs_unlock_mount(fs);
   return ret;
 }
 
