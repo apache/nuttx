@@ -307,9 +307,19 @@ static void noterpmsg_vprintf(FAR struct note_driver_s *drv, uint8_t tag,
    */
 
   cpunamelen = strlen(CONFIG_RPMSG_LOCAL_CPUNAME) + 1;
-  memcpy(note->npt_data, CONFIG_RPMSG_LOCAL_CPUNAME, cpunamelen);
-
   fmtlen = strlen(fmt) + 1;
+
+  /* Drop the note when the cpuname and the format string do not fit in the
+   * buffer.  Without this test the copy below runs past the buffer and the
+   * remaining length wraps to a huge value, so the formatting is unbounded.
+   */
+
+  if (cpunamelen + fmtlen > sizeof(data) - SIZEOF_NOTE_PRINTF(0))
+    {
+      return;
+    }
+
+  memcpy(note->npt_data, CONFIG_RPMSG_LOCAL_CPUNAME, cpunamelen);
   memcpy(note->npt_data + cpunamelen, fmt, fmtlen);
 
   length = sizeof(data) - SIZEOF_NOTE_PRINTF(0) - cpunamelen - fmtlen;
