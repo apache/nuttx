@@ -76,6 +76,7 @@ static struct esp_ldo_config_t g_sd_card_ldo_config =
 int tab5_sd_card_power(bool on)
 {
   int ret = OK;
+
   if (on)
     {
       ret = esp_ldo_channel_acquire(&g_sd_card_ldo_config);

@@ -166,4 +166,33 @@ config ESP32P4_TAB5_TOUCH_GT911_ADDR
 
 endif # ESP32P4_TAB5_TOUCHSCREEN
 
+config PXSD_P4_NATIVE
+	bool "Experimental native microSD"
+	default n
+	depends on ESP32P4_SELECTS_REV_LESS_V3 && !MMCSD_SPI && !SMP
+	depends on FS_FAT && !DISABLE_MOUNTPOINT
+	depends on MMCSD
+	select ESPRESSIF_LDO
+	select ARCH_HAVE_SDIO
+	select MMCSD_SDIO
+	---help---
+		Use SDMMC slot 0 on pre-v3 silicon. Mount the FAT volume
+		at /mnt. This driver owns the whole SD host.
+
+config PXSD_P4_WRITE
+	bool "Enable native SD memory writes"
+	default n
+	depends on PXSD_P4_NATIVE && !MMCSD_READONLY && !FS_FAT_READONLY
+	---help---
+		Permit synchronous writes to a writable SDHC or SDXC card.
+		Enable only on a fixed card. No hot removal is supported.
+
+config PXSD_P4_ONEBIT
+	bool "Keep the native SD bus at one bit"
+	default n
+	depends on PXSD_P4_NATIVE
+	---help---
+		Skip the four-bit transition during card enumeration.
+		Use after a cold restart if wide mode is unreliable.
+
 endif # ARCH_BOARD_ESP32P4_TAB5

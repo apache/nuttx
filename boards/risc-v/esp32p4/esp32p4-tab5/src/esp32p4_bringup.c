@@ -58,6 +58,10 @@
 
 #include "esp32p4-tab5.h"
 
+#ifdef CONFIG_PXSD_P4_NATIVE
+#  include "tab5_native_sd.h"
+#endif
+
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -203,6 +207,17 @@ int esp_bringup(void)
   if (ret < 0)
     {
       syslog(LOG_ERR, "ERROR: failed to initialize touchscreen: %d\n", ret);
+    }
+#endif
+
+#ifdef CONFIG_PXSD_P4_NATIVE
+  /* An absent card must not stop unrelated board services. */
+
+  ret = tab5_native_sd_initialize();
+  if (ret < 0)
+    {
+      syslog(LOG_WARNING, "Native SDMMC unavailable: %d\n", ret);
+      ret = OK;
     }
 #endif
 

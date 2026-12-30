@@ -22,6 +22,38 @@
 
 set(SRCS esp32p4_boot.c esp32p4_bringup.c)
 
+if(CONFIG_PXSD_P4_NATIVE)
+  list(
+    APPEND
+    SRCS
+    esp32p4_sd_power.c
+    tab5_native_sd.c
+    pxsd_p4_host.c
+    pxsd_p4_nuttx_platform.c
+    pxsdmmc_transfer.c
+    tab5_sdio.c)
+  set(tab5_hal
+      "${NUTTX_BINARY_DIR}/arch/risc-v/src/common/espressif/esp-hal-3rdparty")
+  target_include_directories(
+    board SYSTEM
+    PRIVATE ${tab5_hal}/nuttx/esp32p4/include
+            ${tab5_hal}/components/esp_common/include
+            ${tab5_hal}/components/esp_hal_pmu/esp32p4/include
+            ${tab5_hal}/components/esp_hal_pmu/include
+            ${tab5_hal}/components/esp_hw_support/include
+            ${tab5_hal}/components/esp_hw_support/include/esp_private
+            ${tab5_hal}/components/esp_mm/include
+            ${tab5_hal}/components/esp_rom/esp32p4
+            ${tab5_hal}/components/esp_rom/esp32p4/include
+            ${tab5_hal}/components/esp_rom/esp32p4/include/esp32p4
+            ${tab5_hal}/components/hal/esp32p4/include
+            ${tab5_hal}/components/hal/include
+            ${tab5_hal}/components/hal/platform_port/include
+            ${tab5_hal}/components/soc/esp32p4/include
+            ${tab5_hal}/components/soc/include
+            ${tab5_hal}/components/soc/esp32p4/register/hw_ver1)
+endif()
+
 if(CONFIG_ESP32P4_TAB5_IOEXPANDER)
   list(APPEND SRCS esp32p4_ioexpander.c)
 endif()
