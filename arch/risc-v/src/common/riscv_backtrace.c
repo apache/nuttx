@@ -465,7 +465,7 @@ int up_backtrace(struct tcb_s *tcb, void **buffer, int size, int skip)
        * it.
        */
 
-      cpu = up_cpu_index();
+      cpu = this_cpu();
       ilimit = (uintptr_t *)((uintptr_t)g_intstacktop -
                              (CONFIG_ARCH_INTERRUPTSTACK * cpu));
       ibase = (uintptr_t *)((uintptr_t)ilimit - CONFIG_ARCH_INTERRUPTSTACK);
