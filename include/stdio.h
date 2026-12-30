@@ -75,6 +75,8 @@
 #define __FS_FLAG_ERROR (1u << 1) /* Error detected by any operation */
 #define __FS_FLAG_LBF   (1u << 2) /* Line buffered */
 #define __FS_FLAG_UBF   (1u << 3) /* Buffer allocated by caller of setvbuf */
+#define __FS_FLAG_WIDE  (1u << 4) /* Wide orientation, see fwide() */
+#define __FS_FLAG_BYTE  (1u << 5) /* Byte orientation, unless WIDE is set */
 
 /* File system error values */
 

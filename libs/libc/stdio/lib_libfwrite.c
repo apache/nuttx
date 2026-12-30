@@ -126,6 +126,8 @@ ssize_t lib_fwrite_unlocked(FAR const void *ptr, size_t count,
       goto errout;
     }
 
+  stream->fs_flags |= __FS_FLAG_BYTE;
+
   /* If there is no I/O buffer, then output data immediately */
 
   if (stream->fs_bufstart == NULL)
@@ -245,7 +247,10 @@ errout:
 #else
 {
   size_t written;
-  ssize_t ret = lib_fwrite_direct(stream, ptr, count, &written);
+  ssize_t ret;
+
+  stream->fs_flags |= __FS_FLAG_BYTE;
+  ret = lib_fwrite_direct(stream, ptr, count, &written);
 
   if (ret < 0)
     {

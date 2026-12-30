@@ -230,6 +230,20 @@
 
 #ifndef __ASSEMBLY__
 
+/* The first wide character I/O makes a stream wide, unless it has the byte
+ * orientation.
+ */
+
+#define lib_orient_wide(stream) \
+  do \
+    { \
+      if (((stream)->fs_flags & __FS_FLAG_BYTE) == 0) \
+        { \
+          (stream)->fs_flags |= __FS_FLAG_WIDE; \
+        } \
+    } \
+  while (0)
+
 /****************************************************************************
  * Public Types
  ****************************************************************************/

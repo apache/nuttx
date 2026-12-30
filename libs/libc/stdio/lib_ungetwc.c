@@ -65,6 +65,8 @@ wint_t ungetwc_unlocked(wint_t wc, FAR FILE *f)
   char mbc[MB_LEN_MAX];
   int l = 1;
 
+  lib_orient_wide(f);
+
   /* Stream must be open for read access */
 
   if ((f->fs_oflags & O_ACCMODE) == O_WRONLY)
