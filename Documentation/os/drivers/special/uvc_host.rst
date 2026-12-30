@@ -84,6 +84,17 @@ implements the V4L2 capture ioctls through the camera upper half:
   / ``VIDIOC_STREAMOFF``
 - ``VIDIOC_QUERYCTRL``, ``VIDIOC_G_CTRL``, ``VIDIOC_S_CTRL``
 
+Controls
+========
+
+The driver maps UVC camera-terminal and processing-unit controls to the
+V4L2 control IDs in ``include/sys/video_controls.h``.  This includes
+exposure, auto-exposure priority, white-balance temperature and gain.
+UVC auto-exposure mode uses bitmapped selector values (1/2/4/8) while
+V4L2 uses 0 to 3; the driver translates between them and reports the
+control as an integer menu.  UVC values with no V4L2 equivalent are
+rejected.
+
 Streaming Model
 ===============
 

@@ -16,7 +16,11 @@ for the formats and the controls and an image data interface
 the frames to memory.  ``V4L2_CID_GAIN`` is the sensor gain in driver
 units, ``V4L2_CID_ANALOGUE_GAIN`` and ``V4L2_CID_DIGITAL_GAIN`` linear
 gains in Q16.16 (0x10000 = 1.0), ``V4L2_CID_EXPOSURE_ABSOLUTE`` the
-exposure time in 100 us units.
+exposure time in 100 us units.  ``V4L2_CID_EXPOSURE_AUTO_PRIORITY`` is a
+boolean control: 0 keeps the frame rate constant and 1 allows the device
+to vary the frame rate to adjust exposure.
+``V4L2_CID_WHITE_BALANCE_TEMPERATURE`` is the white balance color
+temperature in Kelvin and requires manual white balance.
 
 MIPI CSI-2 cameras
 ------------------
