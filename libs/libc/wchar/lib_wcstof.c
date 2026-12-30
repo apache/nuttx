@@ -32,25 +32,67 @@
  * Included Files
  ****************************************************************************/
 
+#include <nuttx/config.h>
+
+#include <errno.h>
 #include <stdlib.h>
 #include <wchar.h>
+
+#include <nuttx/lib/lib.h>
+
+#include "libc.h"
 
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
 
 /****************************************************************************
- * Name: wcslen
+ * Name: wcstof
  *
  * Description:
  *   The wcstof() function is the wide-character equivalent of the strtof()
- *   function. It converts a wchar string to long long value.
+ *   function. It converts a wchar string to float value.
  *
  ****************************************************************************/
 
 #ifdef CONFIG_HAVE_FLOAT
 float wcstof(FAR const wchar_t *nptr, FAR wchar_t **endptr)
 {
-  return strtof((FAR const char *)nptr, (FAR char **)endptr);
+  FAR const wchar_t *start = nptr;
+  FAR char *str;
+  FAR char *end;
+  float value = 0;
+  size_t len;
+
+  len = lib_wcsnumber_len(&start);
+
+  /* Get the buffer here, because it can be on the stack of the caller */
+
+  str = lib_get_tempbuffer(len + 1);
+  if (str == NULL)
+    {
+      set_errno(ENOMEM);
+    }
+  else
+    {
+      lib_wcsnumber_copy(str, start, len);
+      value = strtof(str, &end);
+
+      /* Each narrow character is one wide character */
+
+      if (end != str)
+        {
+          nptr = start + (end - str);
+        }
+
+      lib_put_tempbuffer(str);
+    }
+
+  if (endptr != NULL)
+    {
+      *endptr = (FAR wchar_t *)nptr;
+    }
+
+  return value;
 }
 #endif
