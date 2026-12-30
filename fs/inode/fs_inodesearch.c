@@ -332,7 +332,7 @@ static int _inode_canonicalize(FAR char *path, FAR char *dst_min)
  *   simple absolute path that needs no canonicalization.
  ****************************************************************************/
 
-static int _inode_checkpath(FAR const char *path)
+static int _inode_checkpath(FAR const char *path, FAR bool *trailing)
 {
   bool is_simple = true;
   int namelen = 0;
@@ -407,6 +407,7 @@ static int _inode_checkpath(FAR const char *path)
       return -ENAMETOOLONG;
     }
 
+  *trailing = namelen == 0 || dot || dotdot;
   return is_simple;
 }
 
@@ -487,7 +488,7 @@ int inode_search_setup(FAR struct inode_search_s *desc,
       return -EINVAL;
     }
 
-  ret = _inode_checkpath(path);
+  ret = _inode_checkpath(path, &desc->trailing);
   if (ret < 0)
     {
       return ret;
