@@ -2306,7 +2306,7 @@ static ssize_t tmpfs_writev(FAR struct file *filep, FAR struct uio *uio)
 
   if ((filep->f_oflags & O_APPEND) != 0)
     {
-      if (tfo->tfo_size > TMPFS_OFF_MAX)
+      if ((uint64_t)tfo->tfo_size > TMPFS_OFF_MAX)
         {
           ret = -EFBIG;
           goto errout_with_lock;
@@ -2451,7 +2451,7 @@ static off_t tmpfs_seek(FAR struct file *filep, off_t offset, int whence)
         break;
 
       case SEEK_END:
-        if (tfo->tfo_size > TMPFS_OFF_MAX)
+        if ((uint64_t)tfo->tfo_size > TMPFS_OFF_MAX)
           {
             position = -EOVERFLOW;
             goto out;
