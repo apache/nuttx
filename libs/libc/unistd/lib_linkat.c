@@ -84,6 +84,12 @@ int linkat(int olddirfd, FAR const char *path1,
   FAR char *resolved = NULL;
   int ret;
 
+  if ((flags & ~AT_SYMLINK_FOLLOW) != 0)
+    {
+      set_errno(EINVAL);
+      return ERROR;
+    }
+
   oldfullpath = lib_get_pathbuffer();
   if (oldfullpath == NULL)
     {
