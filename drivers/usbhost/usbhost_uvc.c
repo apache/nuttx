@@ -1630,12 +1630,20 @@ static void uvc_iso_decode_packet(FAR struct uvc_dev_s *dev,
 
   if (actual_len < 2 || actual_len > max_pkt)
     {
+      /* A lost packet (the adapter reports a loss as zero length) or a
+       * malformed one: drop the frame being assembled.
+       */
+
+      dev->iso_frame_error = true;
       return;
     }
 
   header_len = pkt_buf[0];
   if (header_len < 2 || header_len > actual_len)
     {
+      /* Malformed header: drop the frame being assembled. */
+
+      dev->iso_frame_error = true;
       return;
     }
 
