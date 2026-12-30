@@ -128,13 +128,6 @@
 #  define CRITMONITOR_PANIC(fmt, ...) _alert(fmt, ##__VA_ARGS__)
 #endif
 
-#define nxsched_switch(tcb, rtcb) \
-  do \
-    { \
-      up_switch_context(tcb, rtcb); \
-    } \
-  while (0)
-
 /****************************************************************************
  * Public Type Definitions
  ****************************************************************************/
@@ -398,6 +391,8 @@ void nxsched_suspend_roundrobin(FAR struct tcb_s *tcb);
 void nxsched_resume_roundrobin(FAR struct tcb_s *tcb);
 #  endif
 #endif
+
+void nxsched_switch(FAR struct tcb_s *tcb, FAR struct tcb_s *rtcb);
 
 #ifdef CONFIG_SCHED_SPORADIC
 int  nxsched_validate_sporadic(FAR const struct sched_param *param,

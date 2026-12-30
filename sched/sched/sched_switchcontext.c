@@ -122,3 +122,8 @@ void nxsched_switch_context(FAR struct tcb_s *from, FAR struct tcb_s *to)
   perf_event_task_sched_in(to);
 #endif
 }
+
+void nxsched_switch(FAR struct tcb_s *tcb, FAR struct tcb_s *rtcb)
+{
+  up_switch_context(tcb, rtcb);
+}
