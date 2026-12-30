@@ -109,7 +109,21 @@ ssize_t preadv(int fildes, FAR const struct iovec *iov, int iovcnt,
             {
               /* NOTE: pread() is a cancellation point */
 
-              nread = pread(fildes, buffer, remaining, offset + ntotal);
+              if (ntotal > 0)
+                {
+#ifdef CONFIG_FS_LARGEFILE
+                  if (offset > INT64_MAX - ntotal)
+#else
+                  if (offset > INT32_MAX - ntotal)
+#endif
+                    {
+                      set_errno(EOVERFLOW);
+                      return ntotal;
+                    }
+                }
+
+              nread = pread(fildes, buffer, remaining,
+                            offset + (off_t)ntotal);
 
               /* Check for a read error */
 
