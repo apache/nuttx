@@ -71,7 +71,8 @@
  *   EINVAL      - offset was less than 0, or len was 0 or less.
  *   EFBIG       - offset+len exceeds the maximum file size.
  *   EOPNOTSUPP  - mode contains flags other than FALLOC_FL_KEEP_SIZE.
- *   EBADF       - fd is not a valid file descriptor (via fstat()).
+ *   EBADF       - fd is not a valid file descriptor, or is not open for
+ *                 writing.
  *   Plus any error that fstat() or ftruncate() may report.
  *
  ****************************************************************************/
@@ -79,6 +80,7 @@
 int fallocate(int fd, int mode, off_t offset, off_t len)
 {
   struct stat st;
+  int oflags;
 
   if (offset < 0 || len <= 0)
     {
@@ -96,6 +98,18 @@ int fallocate(int fd, int mode, off_t offset, off_t len)
   if (len < 0)
     {
       set_errno(EFBIG);
+      return ERROR;
+    }
+
+  oflags = fcntl(fd, F_GETFL);
+  if (oflags < 0)
+    {
+      return ERROR;
+    }
+
+  if ((oflags & O_ACCMODE) == O_RDONLY)
+    {
+      set_errno(EBADF);
       return ERROR;
     }
 
