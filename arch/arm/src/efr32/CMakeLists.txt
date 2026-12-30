@@ -23,6 +23,10 @@
 set(SRCS efr32_start.c efr32_clockconfig.c efr32_irq.c efr32_timerisr.c
          efr32_lowputc.c efr32_gpio.c)
 
+if(CONFIG_EFR32_BURTC)
+  list(APPEND SRCS efr32_burtc.c)
+endif()
+
 if(CONFIG_EFR32_EMU_TEMP)
   list(APPEND SRCS efr32_emu_temp.c)
 endif()
@@ -45,6 +49,10 @@ endif()
 
 if(CONFIG_EFR32_IADC0)
   list(APPEND SRCS efr32_iadc.c)
+endif()
+
+if(CONFIG_EFR32_LFXO)
+  list(APPEND SRCS efr32_lfxo.c)
 endif()
 
 if(CONFIG_EFR32_USART0)
