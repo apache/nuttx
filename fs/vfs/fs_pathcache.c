@@ -388,6 +388,25 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
 
   abspath = pathbuffer;
 
+  /* The snapshot is opened read-only, so only read-only opens use the
+   * cache: a writable open would get a read-only descriptor, and O_EXCL
+   * must fail on an existing file instead of hitting the cache.
+   */
+
+  if ((oflags & O_ACCMODE) != O_RDONLY ||
+      ((oflags & O_CREAT) && (oflags & O_EXCL)))
+    {
+      /* A create changes the parent directory's contents. */
+
+      if (oflags & O_CREAT)
+        {
+          pathcache_remove(abspath, PATHCACHE_PARENT);
+        }
+
+      ret = inode->u.i_mops->open(filep, relpath, oflags, mode);
+      goto errout_with_pathbuffer;
+    }
+
   /* Look up for cached entry (internally locked) */
 
   cached_file = pathcache_lookup(abspath, false);
@@ -432,16 +451,21 @@ int pathcache_open(FAR struct file *filep, FAR const char *relpath,
        * Duplicating the cached file into the provided file pointer.
        */
 
-      inode->u.i_mops->dup(cached_file, filep);
+      ret = inode->u.i_mops->dup(cached_file, filep);
 
-      /* Put the cache entry every time we have finished using it.  Drop the
-       * cached snapshot before a writable open or O_TRUNC changes the state
-       * it describes.  O_TRUNC is independent of the access mode.
-       */
+      /* Put the cache entry every time we have finished using it. */
 
       pathcache_put(cached_file);
-      if ((oflags & O_ACCMODE) != O_RDONLY ||
-          (oflags & O_TRUNC) != 0)
+      if (ret < 0)
+        {
+          goto errout_with_pathbuffer;
+        }
+
+      /* Drop the cached snapshot before O_TRUNC changes the state it
+       * describes.
+       */
+
+      if (oflags & O_TRUNC)
         {
           lru_cache_remove(&g_pathcache, abspath, strlen(abspath) + 1);
         }
@@ -573,18 +597,13 @@ int pathcache_opendir(FAR struct inode *inode, FAR const char *relpath,
       cached_file->f_inode  = inode;
       cached_file->f_priv   = listing;
 
-      /* Insert the snapshot into the cache. */
+      /* Insert the snapshot into the cache.  A concurrent opendir may have
+       * already cached the same directory, in which case the insert fails
+       * and the snapshot is kept alive only by the stream's reference.
+       */
 
-      if (lru_cache_insert(&g_pathcache, path, strlen(path) + 1,
-                           cached_file) < 0)
-        {
-          inode_release(inode);
-          file_deallocate(cached_file);
-          fs_heap_free(listing);
-          return -ENOMEM;
-        }
-
-      /* The replay stream holds its own reference besides the cache's. */
+      (void)lru_cache_insert(&g_pathcache, path, strlen(path) + 1,
+                             cached_file);
 
       pathcache_get(cached_file);
     }

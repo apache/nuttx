@@ -803,7 +803,14 @@ int dir_allocate(FAR struct file *filep, FAR const char *relpath)
         }
     }
 
-  /* Assign the pre-allocated absolute path to fd_path */
+  /* Assign the absolute path to fd_path, keeping the trailing "/" that
+   * lib_getfullpath() relies on to recognize a directory descriptor.
+   */
+
+  if (tempbuf2[0] != '\0' && tempbuf2[strlen(tempbuf2) - 1] != '/')
+    {
+      strlcat(tempbuf2, "/", PATH_MAX);
+    }
 
   dir->fd_path = fs_heap_strdup(tempbuf2);
   if (dir->fd_path == NULL)
