@@ -1213,6 +1213,8 @@ static void noteram_add(FAR struct note_driver_s *driver,
        */
 
       noteram_drain_done(drv);
+      noteram_timeout_reset(drv);
+      return;
     }
 
 out:
