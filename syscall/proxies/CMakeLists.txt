@@ -21,15 +21,17 @@
 # ##############################################################################
 nuttx_add_system_library(proxies)
 
-list(TRANSFORM SYSCALLS PREPEND "${CMAKE_CURRENT_BINARY_DIR}/PROXY_")
-
-# generate files
-add_custom_command(
-  OUTPUT ${SYSCALLS}
-  COMMAND ${NUTTX_BINARY_DIR}/bin_host/mksyscall -p
-          ${CMAKE_CURRENT_LIST_DIR}/../syscall.csv
-  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-  DEPENDS mksyscall)
+generate_syscall_files(
+  OUTPUT_VAR
+  GENERATED_PROXIES
+  MODE
+  PROXY
+  OUTPATH
+  ${CMAKE_CURRENT_BINARY_DIR}
+  ALL_SYSCALLS
+  ${SYSCALLS}
+  CSV_FILES
+  ${CMAKE_CURRENT_LIST_DIR}/../syscall.csv)
 
 # add sources to target
-target_sources(proxies PRIVATE ${SYSCALLS})
+target_sources(proxies PRIVATE ${GENERATED_PROXIES})
