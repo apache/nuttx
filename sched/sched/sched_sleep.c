@@ -74,7 +74,7 @@ static inline_function void nxsched_wakeup(FAR struct tcb_s *tcb)
 
       if (nxsched_add_readytorun(tcb))
         {
-          up_switch_context(this_task(), rtcb);
+          nxsched_switch(this_task(), rtcb);
         }
     }
 }
@@ -162,7 +162,7 @@ void nxsched_ticksleep(clock_t ticks)
 
       /* Now, perform the context switch if one is needed */
 
-      up_switch_context(this_task(), rtcb);
+      nxsched_switch(this_task(), rtcb);
 
       tcb_timer_cancel(rtcb);
 
