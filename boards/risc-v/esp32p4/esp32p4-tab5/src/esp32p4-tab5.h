@@ -273,7 +273,7 @@ int tab5_touchscreen_power_init(void);
 int tab5_touchscreen_init(void);
 #endif /* CONFIG_ESP32P4_TAB5_TOUCHSCREEN */
 
-#ifdef CONFIG_MMCSD_SPI
+#if defined(CONFIG_MMCSD_SPI) || defined(CONFIG_PXSD_P4_NATIVE)
 
 /****************************************************************************
  * Name: tab5_sd_card_power
@@ -291,7 +291,7 @@ int tab5_touchscreen_init(void);
 
 int tab5_sd_card_power(bool on);
 
-#endif /* CONFIG_MMCSD_SPI */
+#endif /* SPI or native SDMMC */
 
 #endif /* __ASSEMBLY__ */
 #endif /* __BOARDS_RISCV_ESP32P4_ESP32P4_TAB5_SRC_ESP32P4_TAB5_H */

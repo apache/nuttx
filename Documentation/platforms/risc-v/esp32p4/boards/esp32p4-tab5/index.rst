@@ -62,7 +62,7 @@ Supported features
 +------------------------+--------------------------------------------------+
 | ST7121/ST7123          | Yes                                              |
 +------------------------+--------------------------------------------------+
-| microSD                | Yes (SPI3 with the ``sdmmc_spi`` configuration)  |
+| microSD                | Yes (SPI3 or experimental native SDMMC)          |
 +------------------------+--------------------------------------------------+
 
 Not yet implemented (pins and I2C addresses documented below):
@@ -248,6 +248,52 @@ python
 
 This configuration enables the Python for ESP32-P4 on Tab5.
 Please refer to the :doc:`Python Interpreter </applications/interpreters/python/index>` page.
+
+sdmmc_native
+------------
+
+This experimental configuration uses the four-bit SDMMC bus on slot 0
+of pre-v3 ESP32-P4 boards. It requires exclusive use of the SD host.
+Leave SMP, SPI card access and the companion SDIO interface disabled.
+
+Use an SDHC or SDXC card with a FAT volume.
+The NuttX MMCSD driver issues CMD17 and CMD18 reads.
+When CMD18 ends at the last sector and both byte counts and DMA
+completion checks pass, the next CMD13 may report OUT_OF_RANGE.
+The driver accepts only status ``0x80000900`` for the same card in
+this case. This indicates a card ready for data in transfer state.
+
+The driver compares sector zero before and after bus configuration.
+It registers a read-only
+block device at ``/dev/mmcsd0`` and attempts to mount it on ``/mnt``.
+The boot process can continue if the mount fails. Check the mount
+before reading any files::
+
+   nsh> mount
+   nsh> ls /mnt
+
+The DMA transfer size is limited to 8192 bytes per chunk. If the host
+cannot safely recover a failed read, subsequent reads may fail until
+reinitialization. This configuration does not support hot swapping.
+
+sdmmc_native_rw
+---------------
+
+This opt-in variant permits writes to a fixed microSD card. It uses
+the same MMCSD upper half and 16-sector limit as sdmmc_native.
+The controller issues CMD24 or CMD25 and waits for the card to return
+to transfer state. An uncertain write stops further I/O until restart.
+A failed multi-block request may already have changed the medium.
+
+The socket has no mechanical write-protect switch. Card protection
+reported in the CSD is honored. A protected card is mounted read-only.
+No test file is created by the board driver. Unmount before shutdown.
+Do not remove the card while powered.
+
+Both native configurations support CONFIG_PXSD_P4_ONEBIT to skip
+the wide transition. A data mismatch after a completed width switch
+causes a single narrow verification attempt before mounting. A timeout
+with uncertain DMA ownership requires a restart.
 
 sdmmc_spi
 ---------
