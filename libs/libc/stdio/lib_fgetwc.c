@@ -66,6 +66,8 @@ wint_t fgetwc_unlocked(FAR FILE *f)
   char b;
   size_t l = -2;
 
+  lib_orient_wide(f);
+
   memset(&st, 0, sizeof(mbstate_t));
 
   /* Convert character byte-by-byte */

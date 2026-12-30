@@ -64,6 +64,8 @@ wint_t fputwc_unlocked(wchar_t c, FAR FILE *f)
   wint_t wc;
   int l;
 
+  lib_orient_wide(f);
+
   if (isascii(c))
     {
       wc = putc_unlocked(c, f);

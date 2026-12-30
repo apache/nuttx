@@ -163,6 +163,7 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
       flockfile(stream);
       stream->fs_cookie = (FAR void *)(intptr_t)fd;
       stream->fs_oflags = oflags;
+      stream->fs_flags &= ~(__FS_FLAG_WIDE | __FS_FLAG_BYTE);
       funlockfile(stream);
 
       /* Return on open failure before fdsan exchange: ioctl(-1) would
@@ -238,6 +239,7 @@ FAR FILE *freopen(FAR const char *path, FAR const char *mode,
       /* Set the new file mode for the file stream */
 
       stream->fs_oflags = oflags;
+      stream->fs_flags &= ~(__FS_FLAG_WIDE | __FS_FLAG_BYTE);
       clearerr(stream);
       funlockfile(stream);
       return stream;

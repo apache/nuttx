@@ -76,6 +76,7 @@ ssize_t lib_fread_unlocked(FAR void *ptr, size_t count, FAR FILE *stream)
     }
   else
     {
+      stream->fs_flags |= __FS_FLAG_BYTE;
       fd = (int)(intptr_t)stream->fs_cookie;
 #if CONFIG_NUNGET_CHARS > 0
       /* First, re-read any previously ungotten characters */

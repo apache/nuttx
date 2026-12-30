@@ -51,7 +51,7 @@
 
 void clearerr_unlocked(FAR FILE *stream)
 {
-  stream->fs_flags &= (__FS_FLAG_LBF | __FS_FLAG_UBF);
+  stream->fs_flags &= ~(__FS_FLAG_EOF | __FS_FLAG_ERROR);
 }
 
 void clearerr(FAR FILE *stream)

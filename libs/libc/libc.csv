@@ -114,6 +114,7 @@
 "ftello","stdio.h","defined(CONFIG_FILE_STREAM)","off_t","FAR FILE *"
 "ftrylockfile","stdio.h","defined(CONFIG_FILE_STREAM)","int","FAR FILE *"
 "funlockfile","stdio.h","defined(CONFIG_FILE_STREAM)","void","FAR FILE *"
+"fwide","wchar.h","defined(CONFIG_FILE_STREAM)","int","FAR FILE *","int"
 "fwrite","stdio.h","defined(CONFIG_FILE_STREAM)","size_t","FAR const void *","size_t","size_t","FAR FILE *"
 "gai_cancel","netdb.h","defined(CONFIG_NETDB_GETADDRINFO_A)","int","FAR struct gaicb *"
 "gai_error","netdb.h","defined(CONFIG_NETDB_GETADDRINFO_A)","int","FAR struct gaicb *"
