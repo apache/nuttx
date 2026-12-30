@@ -201,6 +201,7 @@ void syslog_ratelimit(int priority,
 
 #else
 
+#if !defined(CONFIG_SYSLOG_NONE) && !defined(CONFIG_SYSLOG_TO_SCHED_NOTE)
 /****************************************************************************
  * Public Functions
  ****************************************************************************/
@@ -212,6 +213,11 @@ void syslog_ratelimit(int priority,
  *   When CONFIG_SYSLOG is not enabled, syslog/vsyslog may be defined as
  *   macros or static inline in the header. These functions provide real
  *   symbols for pre-built libraries that reference syslog() directly.
+ *
+ *   lib_syslog_none.c and lib_syslog_note.c define the same symbols when
+ *   SYSLOG_NONE or SYSLOG_TO_SCHED_NOTE is set; the empty stubs must not
+ *   be built in that case, because the archive member that comes first
+ *   in libc.a would win over the real routing.
  *
  ****************************************************************************/
 
@@ -229,5 +235,7 @@ void syslog(int priority, FAR const IPTR char *fmt, ...)
   (void)priority;
   (void)fmt;
 }
+
+#endif /* !CONFIG_SYSLOG_NONE && !CONFIG_SYSLOG_TO_SCHED_NOTE */
 
 #endif
