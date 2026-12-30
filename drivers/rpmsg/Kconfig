@@ -88,7 +88,7 @@ config RPMSG_TRACE
 	depends on SCHED_INSTRUMENTATION_DUMP
 	---help---
 		Record the messages passed through the rpmsg transports in the
-		note stream under NOTE_TAG_RPMSG, so they can be read back with
+		note stream under NXTAG_RPMSG, so they can be read back with
 		the note drivers (e.g. /dev/note/ram).
 
 config RPMSG_TRACE_BACKTRACE
