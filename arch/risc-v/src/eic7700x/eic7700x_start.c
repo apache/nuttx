@@ -309,7 +309,7 @@ void eic7700x_start_s(int mhartid)
 
   /* CPU0 is Hart 0.  See eic7700x_boot_harts() for why it has to be. */
 
-  if (mhartid != 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpux;
     }
@@ -346,7 +346,7 @@ cpux:
   /* Non-Boot Hart starts here. Init the CPU for the Hart. */
 
 #ifdef CONFIG_SMP
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)
@@ -395,12 +395,12 @@ void eic7700x_start(int mhartid)
     }
 
 #ifndef CONFIG_SMP
-  /* One CPU, and it is Hart 0.  A Hart that came here only to hand over has
-   * nothing further to do.  It borrowed Hart 0's idle stack to get this far,
+  /* One CPU, and it is CPU 0.  A Hart that came here only to hand over has
+   * nothing further to do.  It borrowed CPU 0's idle stack to get this far,
    * so the sooner it stops using that stack the better.
    */
 
-  if (mhartid != 0)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       while (true)
         {
@@ -414,7 +414,7 @@ void eic7700x_start(int mhartid)
    * that took a slot twice would exhaust a free list sized by the CPU count.
    */
 
-  if (mhartid == 0)
+  if (riscv_hartid_to_cpuid(mhartid) == 0)
     {
       riscv_percpu_add_hart(mhartid);
     }

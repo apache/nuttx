@@ -67,7 +67,7 @@ void __k210_start(uint32_t mhartid)
 
   riscv_fpuconfig();
 
-  if (0 < mhartid)
+  if (riscv_hartid_to_cpuid(mhartid) != 0)
     {
       goto cpu1;
     }
@@ -135,7 +135,7 @@ cpu1:
   showprogress('a');
 
 #if CPU_SETSIZE == 2
-  riscv_cpu_boot(mhartid);
+  riscv_cpu_boot(riscv_hartid_to_cpuid(mhartid));
 #endif
 
   while (true)
