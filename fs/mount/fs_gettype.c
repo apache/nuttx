@@ -155,7 +155,7 @@ FAR const char *fs_gettype(FAR struct statfs *statbuf)
         break;
 #endif
 
-#ifdef CONFIG_FS_FUSEFS
+#ifdef CONFIG_FS_FUSE
       case FUSEFS_MAGIC:
         fstype = "fusefs";
         break;
