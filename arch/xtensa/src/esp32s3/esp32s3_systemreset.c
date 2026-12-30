@@ -144,7 +144,9 @@ void up_shutdown_handler(void)
 
 void up_systemreset(void)
 {
-  putreg32(RTC_CNTL_SW_SYS_RST, RTC_CNTL_OPTIONS0_REG);
+  /* Keep the other fields: this reset does not restore them. */
+
+  modifyreg32(RTC_CNTL_OPTIONS0_REG, 0, RTC_CNTL_SW_SYS_RST);
 
   /* Wait for the reset */
 
