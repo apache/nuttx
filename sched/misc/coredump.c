@@ -43,6 +43,7 @@
 #include <nuttx/sched.h>
 #include <nuttx/percpu.h>
 #include <nuttx/syslog/syslog.h>
+#include <nuttx/mutex.h>
 #ifdef CONFIG_BOARD_COREDUMP_PROCFS
 #  include <nuttx/fs/fs.h>
 #  include <nuttx/fs/procfs.h>
@@ -221,6 +222,8 @@ static const struct memory_region_s g_memory_region[] =
 #endif
 static DEFINE_PER_CPU_BSS_BMP(const struct memory_region_s *, g_regions);
 #define g_regions this_cpu_var_bmp(g_regions)
+
+static mutex_t g_regions_lock = NXMUTEX_INITIALIZER;
 static DEFINE_PER_CPU_BSS_BMP(bool, g_stream_initialized);
 #define g_stream_initialized this_cpu_var_bmp(g_stream_initialized)
 
@@ -1134,9 +1137,12 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
   size_t count = 1; /* 1 for end flag */
   int ret;
 
+  nxmutex_lock(&g_regions_lock);
+
   ret = coredump_initialize_memory_region();
   if (ret < 0)
     {
+      nxmutex_unlock(&g_regions_lock);
       return ret;
     }
 
@@ -1151,6 +1157,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
             {
               /* Already watched */
 
+              nxmutex_unlock(&g_regions_lock);
               return 0;
             }
           else if ((uintptr_t)ptr < region->start &&
@@ -1160,6 +1167,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
 
               region->start = (uintptr_t)ptr;
               region->end = (uintptr_t)ptr + size;
+              nxmutex_unlock(&g_regions_lock);
               return 0;
             }
           else if ((uintptr_t)ptr < region->start &&
@@ -1168,6 +1176,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
               /* start out of region, end in region */
 
               region->start = (uintptr_t)ptr;
+              nxmutex_unlock(&g_regions_lock);
               return 0;
             }
           else if ((uintptr_t)ptr < region->end &&
@@ -1176,6 +1185,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
               /* start in region, end out of region */
 
               region->end = (uintptr_t)ptr + size;
+              nxmutex_unlock(&g_regions_lock);
               return 0;
             }
 
@@ -1189,6 +1199,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
   region = lib_malloc(sizeof(struct memory_region_s) * (count + 1));
   if (region == NULL)
     {
+      nxmutex_unlock(&g_regions_lock);
       return -ENOMEM;
     }
 
@@ -1214,6 +1225,7 @@ int coredump_add_memory_region(FAR const void *ptr, size_t size,
   region[count].flags = 0;
 
   g_regions = region;
+  nxmutex_unlock(&g_regions_lock);
   return 0;
 }
 
@@ -1230,8 +1242,11 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
   FAR struct memory_region_s *region;
   size_t i;
 
+  nxmutex_lock(&g_regions_lock);
+
   if (g_regions == NULL)
     {
+      nxmutex_unlock(&g_regions_lock);
       return -ENOENT;
     }
 
@@ -1250,10 +1265,12 @@ int coredump_remove_memory_region(FAR const void *ptr, size_t size)
             }
           while (region[i++].start != 0);
 
+          nxmutex_unlock(&g_regions_lock);
           return 0;
         }
     }
 
+  nxmutex_unlock(&g_regions_lock);
   return -ENOENT;
 }
 
