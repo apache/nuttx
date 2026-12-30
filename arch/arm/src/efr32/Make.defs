@@ -25,6 +25,10 @@ include arm_m/Make.defs
 CHIP_CSRCS  = efr32_start.c efr32_clockconfig.c efr32_irq.c
 CHIP_CSRCS += efr32_timerisr.c efr32_lowputc.c efr32_gpio.c
 
+ifeq ($(CONFIG_EFR32_BURTC),y)
+CHIP_CSRCS += efr32_burtc.c
+endif
+
 ifeq ($(CONFIG_EFR32_EMU_TEMP),y)
 CHIP_CSRCS += efr32_emu_temp.c
 endif
@@ -47,6 +51,10 @@ endif
 
 ifeq ($(CONFIG_EFR32_IADC0),y)
 CHIP_CSRCS += efr32_iadc.c
+endif
+
+ifeq ($(CONFIG_EFR32_LFXO),y)
+CHIP_CSRCS += efr32_lfxo.c
 endif
 
 ifeq ($(CONFIG_EFR32_USART0),y)

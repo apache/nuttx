@@ -85,7 +85,26 @@ config EFR32_I2C
 	default n
 	select ARCH_HAVE_I2CRESET
 
+config EFR32_LFXO
+	bool
+	default n
+
 menu "EFR32 Peripheral Support"
+
+config EFR32_BURTC
+	bool "BURTC real-time clock"
+	default n
+	depends on RTC && !RTC_EXTERNAL
+	select ARCH_HAVE_RTC_SUBSECONDS
+	select EFR32_LFXO
+	---help---
+		Use the backup real-time counter (BURTC) as the RTC, with one
+		alarm.  It runs from the 32.768 kHz crystal (LFXO), or from the
+		LFRCO (+/-3%) if the board has no crystal (BOARD_LFXO_FREQUENCY
+		in board.h) or the crystal does not start.  The time is kept
+		through a software or watchdog reset, but not through a reset by
+		the RESET pin or a power cycle.  With RTC_HIRES, RTC_FREQUENCY
+		must be 32768.
 
 config EFR32_EMU_TEMP
 	bool "EMU temperature sensor"
@@ -392,5 +411,27 @@ config EFR32_HFXO_CTUNE
 		Tuning capacitance of the HFXO crystal, used when the user data
 		page holds no factory-programmed value.  The default is the
 		Silicon Labs default for the EFR32xG24.
+
+if EFR32_LFXO
+
+config EFR32_LFXO_CTUNE
+	int "LFXO tuning capacitance (CTUNE)"
+	default 44
+	range 0 79
+	---help---
+		Tuning capacitance of the 32.768 kHz crystal: 5.2 pF plus 0.26 pF
+		per step on each pin.  The crystal sees half of it, plus the
+		stray capacitance of the board.
+
+config EFR32_LFXO_GAIN
+	int "LFXO start-up gain"
+	default 1
+	range 0 3
+	---help---
+		Start-up gain of the LFXO, by the load capacitance of the
+		crystal: 0 for 4 to 6 pF, 1 for 6 to 10 pF, 2 for 10 to 12.5 pF,
+		3 for 12.5 to 18 pF.
+
+endif # EFR32_LFXO
 
 endmenu # EFR32 Clock Options
