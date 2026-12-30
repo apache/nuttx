@@ -3775,6 +3775,13 @@ config ARCH_BOARD_NUCLEO_U5A5ZJ_Q
 		MCU. The STM32U5A5 is a Cortex-M33 optimised for low-power operation
 		at up to 160MHz operation with 4MB Flash memory and 2.5MB SRAM.
 
+config ARCH_BOARD_VIBRADEC
+	bool "VibraDec board powered by STM32U575"
+	depends on ARCH_CHIP_STM32U575RI
+	select ARCH_HAVE_LEDS
+	---help---
+		at up to 160MHz operation with 2048Kb Flash memory and 768Kb SRAM.
+
 config ARCH_BOARD_NUCLEO_U3C5ZI_Q
 	bool "STMicro NUCLEO-U3C5ZI-Q board"
 	depends on ARCH_CHIP_STM32U3C5ZI
@@ -4763,6 +4770,7 @@ config ARCH_BOARD
 	default "nucleo-n657x0-q"              if ARCH_BOARD_NUCLEO_N657X0_Q
 	default "stm32n6570-dk"                if ARCH_BOARD_STM32N6570_DK
 	default "nucleo-u5a5zj-q"              if ARCH_BOARD_NUCLEO_U5A5ZJ_Q
+	default "vibradec"                     if ARCH_BOARD_VIBRADEC
 	default "nucleo-u3c5zi-q"              if ARCH_BOARD_NUCLEO_U3C5ZI_Q
 	default "nucleo-c562re"                if ARCH_BOARD_NUCLEO_C562RE
 	default "stm32l476vg-disco"            if ARCH_BOARD_STM32L476VG_DISCO
@@ -5507,6 +5515,9 @@ source "boards/arm/stm32u5/b-u585i-iot02a/Kconfig"
 endif
 if ARCH_BOARD_NUCLEO_U5A5ZJ_Q
 source "boards/arm/stm32u5/nucleo-u5a5zj-q/Kconfig"
+endif
+if ARCH_BOARD_VIBRADEC
+source "boards/arm/stm32u5/vibradec/Kconfig"
 endif
 if ARCH_BOARD_NUCLEO_U3C5ZI_Q
 source "boards/arm/stm32u3/nucleo-u3c5zi-q/Kconfig"
