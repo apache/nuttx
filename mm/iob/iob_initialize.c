@@ -36,12 +36,11 @@
  ****************************************************************************/
 
 #define IOBPOOL_DEFINE(name, blksize, blkcnt) \
-  MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_SECTION(name, \
-                                             (FAR void *)(uintptr_t)blksize, \
-                                             IOB_ALIGN_SIZE(blksize), \
-                                             blkcnt, 0, 0, \
-                                             CONFIG_IOB_THROTTLE, \
-                                             IOB_ALIGNMENT);
+  MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN(name, \
+                                     (FAR void *)(uintptr_t)blksize, \
+                                     IOB_ALIGN_SIZE(blksize), \
+                                     blkcnt, 0, 0, \
+                                     CONFIG_IOB_THROTTLE, IOB_ALIGNMENT);
 
 #define IOBPOOL_DEFINE_SECTION(name, blksize, blkcnt, section) \
   MEMPOOL_DEFINE_WITH_THROTTLE_ALIGN_SECTION(name, \
