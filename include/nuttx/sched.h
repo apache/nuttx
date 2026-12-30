@@ -598,7 +598,7 @@ struct task_group_s
   struct sched_usage_s tg_cusage;         /* Use of the waited-for children     */
 #  endif
 #else
-  uint16_t tg_nchildren;                  /* This is the number active children */
+  atomic_t tg_nchildren;                  /* This is the number active children */
 #endif
   /* Group exit status ******************************************************/
 

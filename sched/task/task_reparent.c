@@ -190,18 +190,18 @@ int task_reparent(pid_t ppid, pid_t chpid)
 #else /* CONFIG_SCHED_CHILD_STATUS */
   /* Child task exit status is not retained */
 
-  DEBUGASSERT(ogrp->tg_nchildren > 0);
+  DEBUGASSERT(atomic_read(&ogrp->tg_nchildren) > 0);
 
   /* The original parent now has one few children */
 
   tgflags = spin_lock_irqsave(&ogrp->tg_lock);
-  ogrp->tg_nchildren--;
+  atomic_sub(&ogrp->tg_nchildren, 1);
   spin_unlock_irqrestore(&ogrp->tg_lock, tgflags);
 
   /* The new parent has one additional child */
 
   tgflags = spin_lock_irqsave(&pgrp->tg_lock);
-  pgrp->tg_nchildren++;
+  atomic_add(&pgrp->tg_nchildren, 1);
   spin_unlock_irqrestore(&pgrp->tg_lock, tgflags);
   ret = OK;
 
@@ -326,18 +326,19 @@ int task_reparent(pid_t ppid, pid_t chpid)
 #else /* CONFIG_SCHED_CHILD_STATUS */
   /* Child task exit status is not retained */
 
-  DEBUGASSERT(otcb->group != NULL && otcb->group->tg_nchildren > 0);
+  DEBUGASSERT(otcb->group != NULL &&
+              atomic_read(&otcb->group->tg_nchildren) > 0);
 
   /* The original parent now has one few children */
 
   tgflags = spin_lock_irqsave(&otcb->group->tg_lock);
-  otcb->group->tg_nchildren--;
+  atomic_sub(&otcb->group->tg_nchildren, 1);
   spin_unlock_irqrestore(&otcb->group->tg_lock, tgflags);
 
   /* The new parent has one additional child */
 
   tgflags = spin_lock_irqsave(&ptcb->group->tg_lock);
-  ptcb->group->tg_nchildren++;
+  atomic_add(&ptcb->group->tg_nchildren, 1);
   spin_unlock_irqrestore(&ptcb->group->tg_lock, tgflags);
   ret = OK;
 

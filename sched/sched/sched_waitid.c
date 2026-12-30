@@ -199,7 +199,7 @@ static bool child_running(FAR struct tcb_s *rtcb, idtype_t idtype, pid_t id)
   struct child_search_s search;
 
 #ifndef CONFIG_SCHED_CHILD_STATUS
-  if (rtcb->group->tg_nchildren == 0)
+  if (atomic_read(&rtcb->group->tg_nchildren) == 0)
     {
       return false;
     }

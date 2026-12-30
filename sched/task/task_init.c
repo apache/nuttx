@@ -69,9 +69,9 @@ static void nxtask_drop_child(FAR struct tcb_s *tcb)
   group_free_child(group_remove_child(pgrp, tcb->pid));
 #  else
   flags = spin_lock_irqsave(&pgrp->tg_lock);
-  if (pgrp->tg_nchildren > 0)
+  if (atomic_read(&pgrp->tg_nchildren) > 0)
     {
-      pgrp->tg_nchildren--;
+      atomic_sub(&pgrp->tg_nchildren, 1);
     }
 
   spin_unlock_irqrestore(&pgrp->tg_lock, flags);

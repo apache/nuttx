@@ -410,9 +410,10 @@ static inline void nxtask_sigchild(FAR struct tcb_s *ptcb,
 
       irqstate_t flags;
 
-      DEBUGASSERT(ptcb->group != NULL && ptcb->group->tg_nchildren > 0);
+      DEBUGASSERT(ptcb->group != NULL &&
+                  atomic_read(&ptcb->group->tg_nchildren) > 0);
       flags = spin_lock_irqsave(&ptcb->group->tg_lock);
-      ptcb->group->tg_nchildren--;
+      atomic_sub(&ptcb->group->tg_nchildren, 1);
       spin_unlock_irqrestore(&ptcb->group->tg_lock, flags);
 
 #endif /* CONFIG_SCHED_CHILD_STATUS */
