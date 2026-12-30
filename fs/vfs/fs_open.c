@@ -150,6 +150,18 @@ static int file_vopen(FAR struct file *filep, FAR const char *path,
       return ret;
     }
 
+  /* A final slash, '.' or '..' requires a directory.  Do not let the
+   * normalized path create or truncate a regular file.  Leave root and
+   * explicit directory opens to the existing directory handling.
+   */
+
+  if ((oflags & (O_CREAT | O_DIRECTORY)) == O_CREAT &&
+      desc.trailing && desc.path[1] != '\0')
+    {
+      ret = -ENOTDIR;
+      goto errout_with_search;
+    }
+
   ret = inode_find(&desc, &inode);
   if (ret < 0)
     {
