@@ -58,6 +58,8 @@
 #define UVC_FRAME_COMPLETE_THRESHOLD   95  /* percent */
 #define UVC_ISO_WAIT_TIMEOUT_SEC       1
 #define UVC_SLOT_WAIT_TIMEOUT_SEC      2
+#define UVC_GUID_LEN                   16
+#define UVC_FORMAT_GUID_OFFSET         5  /* 5-byte format header */
 
 /****************************************************************************
  * Private Types
@@ -71,6 +73,14 @@ struct uvc_ctrl_map_s
   uint8_t  size;
   bool     is_signed;
   uint8_t  ctrl_bit;
+};
+
+struct uvc_guid_map_s
+{
+  uint8_t  guid[UVC_GUID_LEN];
+  uint32_t fourcc;
+  uint8_t  subtype;
+  FAR const char *name;
 };
 
 /****************************************************************************
@@ -199,6 +209,55 @@ static const struct uvc_ctrl_map_s g_uvc_ctrl_map[] =
     2, false, UVC_CT_ZOOM_ABSOLUTE_BIT },
 };
 
+/* Media subtype GUID: fourcc in the first four bytes, then the fixed
+ * 0000-0010-8000-00AA00389B71 tail, in descriptor byte order.
+ */
+
+#define UVC_GUID_ENTRY(a, b, c, d, fmt, type, nm) \
+  { { (a), (b), (c), (d), 0x00, 0x00, 0x10, 0x00, \
+      0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 }, \
+    (fmt), (type), (nm) }
+
+static const struct uvc_guid_map_s g_uvc_guid_map[] =
+{
+  UVC_GUID_ENTRY('Y', 'U', 'Y', '2', V4L2_PIX_FMT_YUYV,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "YUY2 (YUYV)"),
+  UVC_GUID_ENTRY('U', 'Y', 'V', 'Y', V4L2_PIX_FMT_UYVY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "UYVY"),
+  UVC_GUID_ENTRY('N', 'V', '1', '2', V4L2_PIX_FMT_NV12,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "NV12"),
+  UVC_GUID_ENTRY('Y', 'V', '1', '2', V4L2_PIX_FMT_YVU420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "YV12"),
+  UVC_GUID_ENTRY('I', '4', '2', '0', V4L2_PIX_FMT_YUV420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "I420"),
+  UVC_GUID_ENTRY('M', '4', '2', '0', V4L2_PIX_FMT_M420,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "M420"),
+  UVC_GUID_ENTRY('Y', '8', '0', '0', V4L2_PIX_FMT_GREY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "GREY"),
+  UVC_GUID_ENTRY('Y', '8', 0x20, 0x20, V4L2_PIX_FMT_GREY,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "GREY"),
+  UVC_GUID_ENTRY('R', 'G', 'B', 'P', V4L2_PIX_FMT_RGB565,
+                 UVC_VS_FORMAT_UNCOMPRESSED, "RGB565"),
+  UVC_GUID_ENTRY('H', '2', '6', '4', V4L2_PIX_FMT_H264,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.264"),
+  UVC_GUID_ENTRY('H', '2', '6', '5', V4L2_PIX_FMT_HEVC,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.265/HEVC"),
+  UVC_GUID_ENTRY('H', 'E', 'V', 'C', V4L2_PIX_FMT_HEVC,
+                 UVC_VS_FORMAT_FRAME_BASED, "H.265/HEVC"),
+
+  /* BGR3 (BGR24) carries a DirectShow GUID instead of a media subtype:
+   * e436eb7d-524f-11ce-9f53-0020af0ba770.
+   */
+
+  {
+    {
+      0x7d, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11,
+      0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70
+    },
+    V4L2_PIX_FMT_BGR24, UVC_VS_FORMAT_UNCOMPRESSED, "BGR24"
+  },
+};
+
 static const struct imgdata_ops_s g_uvc_imgdata_ops =
 {
   .init                     = uvc_imgdata_init,
@@ -299,6 +358,23 @@ static FAR const char *uvc_fourcc_to_string(uint32_t fourcc)
       default:
         return "UNKNOWN";
     }
+}
+
+static FAR const struct uvc_guid_map_s *
+uvc_find_guid_map(FAR const uint8_t *guid, uint8_t subtype)
+{
+  uint8_t i;
+
+  for (i = 0; i < nitems(g_uvc_guid_map); i++)
+    {
+      if (g_uvc_guid_map[i].subtype == subtype &&
+          memcmp(guid, g_uvc_guid_map[i].guid, UVC_GUID_LEN) == 0)
+        {
+          return &g_uvc_guid_map[i];
+        }
+    }
+
+  return NULL;
 }
 
 static uint32_t uvc_convert_pixelformat(uint32_t imgdata_format)
@@ -3045,144 +3121,34 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
               fmt->num_frames   = 0;
               *format            = fmt;
 
-              /* For uncompressed formats, parse the GUID to determine
-               * pixel format
-               */
-
-              if (subtype == UVC_VS_FORMAT_UNCOMPRESSED &&
-                  len >= 27)
+              if (subtype == UVC_VS_FORMAT_UNCOMPRESSED ||
+                  subtype == UVC_VS_FORMAT_FRAME_BASED)
                 {
-                  /* GUID is at offset 5-20 in the descriptor */
+                  FAR const struct uvc_guid_map_s *map;
+                  FAR const uint8_t *guid;
 
-                  const uint8_t *guid = &configdesc[5];
+                  guid = &configdesc[UVC_FORMAT_GUID_OFFSET];
 
-                  /* YUY2 GUID: 59555932-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t yuy2_guid[16] =
-                  {
-                    0x59, 0x55, 0x59, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* UYVY GUID: 59565955-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t uyvy_guid[16] =
-                  {
-                    0x55, 0x59, 0x56, 0x59, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* NV12 GUID: 3231564E-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t nv12_guid[16] =
-                  {
-                    0x4e, 0x56, 0x31, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* YV12 GUID: 32315659-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t yv12_guid[16] =
-                  {
-                    0x59, 0x56, 0x31, 0x32, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* I420 GUID: 30323449-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t i420_guid[16] =
-                  {
-                    0x49, 0x34, 0x32, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* M420 GUID: 3032344d-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t m420_guid[16] =
-                  {
-                    0x4d, 0x34, 0x32, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* Y800 GUID: 30303859-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t y800_guid[16] =
-                  {
-                    0x59, 0x38, 0x30, 0x30, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* Y8 GUID: 20203859-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t y8_guid[16] =
-                  {
-                    0x59, 0x38, 0x20, 0x20, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* RGBP GUID: 50424752-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t rgbp_guid[16] =
-                  {
-                    0x52, 0x47, 0x42, 0x50, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* BGR3 GUID (BGR24):
-                   * e436eb7d-524f-11ce-9f53-0020af0ba770
-                   */
-
-                  static const uint8_t bgr3_guid[16] =
-                  {
-                    0x7d, 0xeb, 0x36, 0xe4, 0x4f, 0x52, 0xce, 0x11,
-                    0x9f, 0x53, 0x00, 0x20, 0xaf, 0x0b, 0xa7, 0x70
-                  };
-
-                  if (memcmp(guid, yuy2_guid, 16) == 0)
+                  map = uvc_find_guid_map(guid, subtype);
+                  if (map != NULL)
                     {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YUYV;
-                      uinfo("UVC: Format %d: YUY2 (YUYV)\n", idx);
+                      fmt->pixel_format_fourcc = map->fourcc;
+                      uinfo("UVC: Format %d: %s\n", idx, map->name);
                     }
-                  else if (memcmp(guid, uyvy_guid, 16) == 0)
+                  else if (subtype == UVC_VS_FORMAT_FRAME_BASED)
                     {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_UYVY;
-                      uinfo("UVC: Format %d: UYVY\n", idx);
-                    }
-                  else if (memcmp(guid, nv12_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_NV12;
-                      uinfo("UVC: Format %d: NV12\n", idx);
-                    }
-                  else if (memcmp(guid, yv12_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YVU420;
-                      uinfo("UVC: Format %d: YV12\n", idx);
-                    }
-                  else if (memcmp(guid, i420_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_YUV420;
-                      uinfo("UVC: Format %d: I420\n", idx);
-                    }
-                  else if (memcmp(guid, m420_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_M420;
-                      uinfo("UVC: Format %d: M420\n", idx);
-                    }
-                  else if (memcmp(guid, y800_guid, 16) == 0 ||
-                           memcmp(guid, y8_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_GREY;
-                      uinfo("UVC: Format %d: GREY\n", idx);
-                    }
-                  else if (memcmp(guid, rgbp_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_RGB565;
-                      uinfo("UVC: Format %d: RGB565\n", idx);
-                    }
-                  else if (memcmp(guid, bgr3_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_BGR24;
-                      uinfo("UVC: Format %d: BGR24\n", idx);
+                      /* Unknown Frame-Based GUID: construct fourcc from
+                       * first 4 bytes
+                       */
+
+                      uinfo("UVC: fmt %d: unknown FB GUID "
+                            "%02x%02x%02x%02x\n",
+                            idx, guid[0], guid[1],
+                            guid[2], guid[3]);
+                      fmt->pixel_format_fourcc = v4l2_fourcc(guid[0],
+                                                             guid[1],
+                                                             guid[2],
+                                                             guid[3]);
                     }
                   else
                     {
@@ -3222,72 +3188,6 @@ static int uvc_parse_cs_interface(FAR struct uvc_priv_s *priv,
                    */
 
                   fmt->pixel_format_fourcc = V4L2_PIX_FMT_JPEG;
-                }
-              else if (subtype == UVC_VS_FORMAT_FRAME_BASED &&
-                       len >= 28)
-                {
-                  /* Frame-Based format: H.264, H.265, VP8, etc.
-                   * GUID at offset 5-20, same as Uncompressed.
-                   * bVariableSize at offset 27 indicates compression.
-                   * Reference: Linux uvc_parse_format (uvc_driver.c)
-                   */
-
-                  const uint8_t *guid = &configdesc[5];
-
-                  /* H.264 GUID: 48323634-0000-0010-8000-00AA00389B71 */
-
-                  static const uint8_t h264_guid[16] =
-                  {
-                    0x48, 0x32, 0x36, 0x34, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* H.265/HEVC GUID:
-                   * 48323635-0000-0010-8000-00AA00389B71
-                   */
-
-                  static const uint8_t h265_guid[16] =
-                  {
-                    0x48, 0x32, 0x36, 0x35, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  /* HEVC GUID:
-                   * 48455643-0000-0010-8000-00AA00389B71
-                   */
-
-                  static const uint8_t hevc_guid[16] =
-                  {
-                    0x48, 0x45, 0x56, 0x43, 0x00, 0x00, 0x10, 0x00,
-                    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
-                  };
-
-                  if (memcmp(guid, h264_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_H264;
-                      uinfo("UVC: Format %d: H.264\n", idx);
-                    }
-                  else if (memcmp(guid, h265_guid, 16) == 0 ||
-                           memcmp(guid, hevc_guid, 16) == 0)
-                    {
-                      fmt->pixel_format_fourcc = V4L2_PIX_FMT_HEVC;
-                      uinfo("UVC: Format %d: H.265/HEVC\n", idx);
-                    }
-                  else
-                    {
-                      /* Unknown Frame-Based GUID: construct fourcc from
-                       * first 4 bytes
-                       */
-
-                      uinfo("UVC: fmt %d: unknown FB GUID "
-                            "%02x%02x%02x%02x\n",
-                            idx, guid[0], guid[1],
-                            guid[2], guid[3]);
-                      fmt->pixel_format_fourcc = v4l2_fourcc(guid[0],
-                                                             guid[1],
-                                                             guid[2],
-                                                             guid[3]);
-                    }
                 }
 
               uinfo("UVC: fmt %d type=0x%02x "
