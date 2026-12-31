@@ -78,7 +78,7 @@ it will be broken up into individual packets and each
 packet will be sent as quickly as possible, with no 
 concern for whether the previous packet has been ACKed or not.
 
-However, the NuttX ``send()`` function will not return to 
+However, without write buffering the NuttX ``send()`` function will not return to
 the caller until the final packet has been ACKed.
 It does this to assure that the callers data was sent 
 successfully (or not).
@@ -93,53 +93,29 @@ performance (of course, this user provided buffer is
 also required by in order to be compliant with ``send()``"" 
 `specification <http://pubs.opengroup.org/onlinepubs/009695399/functions/send.html>`_.
 
-The NuttX Split Packet Configuration
-====================================
+Small Send Buffers
+==================
 
-But what happens if all of the user buffer is smaller than 
+But what happens if all of the user buffer is smaller than
 the MSS of one TCP packet?
-Suppose the MTU is 1500 and the user I/O buffer is only 
+Suppose the MTU is 1500 and the user I/O buffer is only
 512 bytes?
-In this case, ``send()`` performance degenerates to the same 
+In this case, ``send()`` performance degenerates to the same
 behavior as uIP:
-An ACK is required for each packet before ``send()`` can 
-return and before ``send()`` can be called again to send 
+An ACK is required for each packet before ``send()`` can
+return and before ``send()`` can be called again to send
 the next packet.
 
-And the fix? A fix has recently been contributed by 
-Yan T that works in a similar way to uIP split 
-packet logic:
-In ``send()``, the logic normally tries to send a full packet 
-of data each time it has the opportunity to do so.
-However, if the configuration option ``CONFIG_NET_TCP_SPLIT=y`` 
-is defined, the behavior of ``send()`` will change in the 
-following way:
-
-* ``send()`` will keep track of `even` and `odd` packets; `even` 
-  packets being those that we do not expect to be ACKed 
-  and `odd` packets being the those that we do expect to 
-  be ACKed.
-* ``send()`` will then reduce the size of even packets as 
-  necessary to assure that an even number of packets is 
-  always sent. Every call to send will result in an even 
-  number of packets being sent.
-
-This clever solution tricks the RFC 1122 recipient in the 
-same way that uIP split logic does.
-So if you are working with hosts the following the RFC 1122 
-ACKing behavior and you have MSS sizes that are larger that 
-the average size of the user buffers, then your throughput 
-can probably be greatly improved by enabling ``CONFIG_NET_TCP_SPLIT=y``
-
-NOTE: NuttX is `not` an RFC 1122 recipient; NuttX will ACK
-every TCP/IP packet that it receives.
+Use larger buffers in the application or enable write buffering
+(see `Write Buffering`_) to avoid this.
 
 The Delayed ACK Threshold Configuration
 =======================================
 
-The delayed ACK logic is enabled with ``CONFIG_NET_TCP_DELAYED_ACK``.
-When enabled, the number of received data segments that trigger one
-ACK can be configured with ``CONFIG_NET_TCP_ACK_FREQUENCY``:
+By default, NuttX sends an ACK for every TCP segment with data that it
+receives. The delayed ACK logic is enabled with
+``CONFIG_NET_TCP_DELAYED_ACK``. When enabled, the number of received data
+segments that trigger one ACK can be configured with ``CONFIG_NET_TCP_ACK_FREQUENCY``:
 
 * Value 1 degenerates to an immediate ACK per received segment
   (delayed ACK effectively disabled).
@@ -160,16 +136,15 @@ Write Buffering
 
 The best technical solution to the delayed ACK problem 
 would be to support `write buffering`.
-Write buffering is enabled with ``CONFIG_NET_TCP_WRITE_BUFFERS``. 
-If this option is selected, the NuttX networking layer will 
-pre-allocate several write buffers at system initialization 
-time. The sending a buffer of data then works like this:
+Write buffering is enabled with ``CONFIG_NET_TCP_WRITE_BUFFERS``.
+If this option is selected, the data is copied to I/O buffers (IOBs)
+from the pool that the whole network stack uses.
+Sending a buffer of data then works like this:
 
-* ``send()`` (1) obtains a pre-allocated write buffer from a free 
-  list, and then (2) simply copies the buffer of data that the 
-  user wishes to send into the allocated write buffer. If no 
-  write buffer is available, ``send()`` would have to block waiting 
-  for free write buffer space.
+* ``send()`` (1) obtains a write buffer, a small container for a chain
+  of IOBs, and then (2) copies the data that the user wishes to send
+  into the IOBs. If no write buffer or IOB is available, a blocking
+  ``send()`` waits for free space.
 * ``send()`` then (3) adds the write buffer to a queue of outgoing 
   data for a TCP socket. Each open TCP socket has to support 
   such a queue. ``send()`` could then (4) return success to the 
@@ -189,28 +164,22 @@ time. The sending a buffer of data then works like this:
 
 The following options configure TCP write buffering:
 
-* ``CONFIG_NET_TCP_WRITE_BUFSIZE``: The size of one TCP write buffer.
-* ``CONFIG_NET_NTCP_WRITE_BUFFERS``: The number of TCP 
-  write buffers (may be zero to disable TCP/IP write buffering)
+* ``CONFIG_NET_TCP_NWRBCHAINS``: The number of pre-allocated write
+  buffers. This limits the number of write operations that can be in
+  progress, unless more are allocated with
+  ``CONFIG_NET_TCP_ALLOC_WRBCHAINS``.
+* ``CONFIG_NET_SEND_BUFSIZE``: The default limit for the data that one
+  socket keeps in its write buffers.
 
-NuttX also supports TCP read-ahead buffering. This option 
-is enabled with ``CONFIG_NET_TCP_READAHEAD``. TCP read-ahead 
-buffer is necessary on TCP connections; otherwise data 
-received while there is no ``recv()`` in place would be lost. 
-For consistency, it would be best if such a TCP write 
-buffer implementation worked in a manner similar to the 
-existing TCP read-ahead buffering.
+NuttX also supports TCP read-ahead buffering. It is always enabled.
+Data that is received while there is no ``recv()`` in place is kept in
+a chain of IOBs until the application reads it. The default limit for
+one socket is ``CONFIG_NET_RECV_BUFSIZE``.
 
-The following lists the NuttX configuration options 
-available to configure the TCP read-ahead buffering feature:
+Both functions use the common pool of IOBs:
 
-* ``CONFIG_NET_TCP_READAHEAD_BUFSIZE``: The size of one TCP read-ahead buffer.
-* ``CONFIG_NET_NTCP_READAHEAD_BUFFERS``: The number of TCP 
-  read-ahead buffers (may be zero to disable TCP/IP read-ahead buffering)
-
-A future enhancement is to combine the TCP write buffer 
-management logic and the TCP read-ahead buffer management 
-so that one common pool of buffers can be used for both 
-functions (this would probably also require additional logic 
-to `throttle` read-buffering so that received messages do not 
-consume all of the buffers).
+* ``CONFIG_IOB_NBUFFERS1_CPU0``: The number of IOBs in the first level.
+* ``CONFIG_IOB_BUFSIZE1_CPU0``: The payload size of one of these IOBs.
+* ``CONFIG_IOB_THROTTLE``: The number of IOBs that read-ahead buffering
+  cannot use, so that received data does not consume all of the
+  buffers.
