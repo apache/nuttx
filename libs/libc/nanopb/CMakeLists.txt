@@ -21,28 +21,16 @@
 # ##############################################################################
 if(CONFIG_LIBC_NANOPB)
 
-  set(NANOPB_DIR ${CMAKE_CURRENT_LIST_DIR}/nanopb)
-
-  if(NOT EXISTS ${NANOPB_DIR})
-    set(VERSION ${CONFIG_LIBC_NANOPB_VERSION})
-
-    FetchContent_Declare(
-      nanopb
-      URL https://github.com/nanopb/nanopb/releases/download/nanopb-${VERSION}/nanopb-${VERSION}.tar.gz
-          SOURCE_DIR
-          ${NANOPB_DIR}
-          BINARY_DIR
-          ${NUTTX_BINARY_DIR}/libs/libc/nanopb/nanopb
-      DOWNLOAD_NO_PROGRESS true
-      TIMEOUT 60)
-    FetchContent_GetProperties(nanopb)
-    if(NOT nanopb_POPULATED)
-      FetchContent_Populate(nanopb)
-    endif()
-  endif()
+  set(VERSION ${CONFIG_LIBC_NANOPB_VERSION})
+  FetchContent_Declare(
+    nanopb
+    URL https://github.com/nanopb/nanopb/releases/download/nanopb-${VERSION}/nanopb-${VERSION}.tar.gz
+        SOURCE_SUBDIR
+        nuttx-source-only
+    DOWNLOAD_NO_PROGRESS true
+    TIMEOUT 60)
+  FetchContent_MakeAvailable(nanopb)
 
   target_sources(c PRIVATE lib_nanopb.c)
-
-  target_include_directories(c PRIVATE ${NANOPB_DIR})
-
+  target_include_directories(c PRIVATE ${nanopb_SOURCE_DIR})
 endif()

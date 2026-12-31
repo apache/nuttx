@@ -253,8 +253,6 @@ include(nuttx_3rdparty)
 
 if(NXTMPDIR)
   nuttx_make_nxtmpdir()
-else()
-  nuttx_remove_nxtmpdir()
 endif()
 
 include(nuttx_parse_function_args)

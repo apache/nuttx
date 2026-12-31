@@ -30,7 +30,6 @@ list(
   lib_circbuf.c
   lib_creat.c
   lib_mknod.c
-  lib_utsname.c
   lib_getrandom.c
   lib_xorshift128.c
   lib_tea_encrypt.c
@@ -165,12 +164,19 @@ if(CONFIG_ARCH_JUMP_LABEL)
   list(APPEND SRCS jump_label.c)
 endif()
 
-if(NOT CONFIG_LIBC_UNAME_DISABLE_TIMESTAMP)
+if(CONFIG_LIBC_UNAME_DISABLE_TIMESTAMP)
+  list(APPEND SRCS lib_utsname.c)
+else()
+  # Refresh the timestamp without touching the shared source file.
+  set(utsname_src ${CMAKE_CURRENT_BINARY_DIR}/lib_utsname.c)
   add_custom_target(
     always_rebuild_lib_utsname
-    COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_SOURCE_DIR}/lib_utsname.c)
-
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/lib_utsname.c
+            ${utsname_src}
+    BYPRODUCTS ${utsname_src}
+    VERBATIM)
   add_dependencies(c always_rebuild_lib_utsname)
+  list(APPEND SRCS ${utsname_src})
 endif()
 
 target_sources(c PRIVATE ${SRCS})

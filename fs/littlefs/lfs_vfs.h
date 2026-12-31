@@ -28,4 +28,4 @@
 #undef LFS_UTIL_H
 
 #include <nuttx/debug.h>
-#include "littlefs/lfs_util.h"
+#include "lfs_util.h"

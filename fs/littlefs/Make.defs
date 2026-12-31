@@ -36,6 +36,7 @@ CSRCS += lfs.c lfs_util.c
 
 DEPPATH += --dep-path littlefs/littlefs
 VPATH += :littlefs/littlefs
+CFLAGS += ${INCDIR_PREFIX}littlefs/littlefs
 
 # Note: the littlefs upstream doesn't seems to care -Wshadow
 # cf. https://github.com/littlefs-project/littlefs/pull/873
