@@ -29,12 +29,13 @@ network bringup occurs asynchronously, and the NSH prompt appears immediately
 is enabled with the following setting and is the first prerequisite for the full
 NSH link management feature:
 
-- ``CONFIG_NSH_NETINIT_THREAD``. Refer to the help text in the Kconfig file for
-  this option (``apps/nshlib/Kconfig``). Additional information about this
+- ``CONFIG_NETINIT_THREAD``. Refer to the help text in the Kconfig file for
+  this option (``apps/netutils/netinit/Kconfig``). Additional information about this
   setting is included there.
 
 The logic that implements NSH network management is provided in
-``apps/nshlib/nsh_netinit.c``. The behavior of that logic depends on multiple
+``apps/netutils/netinit/netinit.c`` and is built with
+``CONFIG_NETUTILS_NETINIT``. The behavior of that logic depends on multiple
 configuration settings. First, there are some additional prerequisites that
 must be satisfied:
 
@@ -44,7 +45,7 @@ must be satisfied:
   operations needed for link management. These operations are not complex and
   are implemented for Atmel SAM4/4, SAMA5 families, and for the STMicro STM32.
   See ``nuttx/arch/arm/src/sam34/sam_emac.c``,
-  ``nuttx/arch/arm/src/sam34/sam_emaca.c``, ``sam_emacb.c``, and ``sam_gmac.c``,
+  ``nuttx/arch/arm/src/sama5/sam_emaca.c``, ``sam_emacb.c``, and ``sam_gmac.c``,
   and ``nuttx/arch/arm/src/common/stm32/stm32_eth_v1.c``.
 - ``CONFIG_ARCH_PHY_INTERRUPT``  
   This is not a user-selectable option. Rather, it is set when selecting a board
@@ -63,13 +64,14 @@ must be satisfied:
   - ``nuttx/boards/arm/sama5/sama5d3x-ek/src/sam_ethernet.c``
   - ``nuttx/boards/arm/sama5/sama5d3-xplained/src/sam_ethernet.c``
   - ``nuttx/boards/arm/sama5/sama5d4-ek/src/sam_ethernet.c``
-- Other requirements: UDP support must be enabled (``CONFIG_NET_UDP``), and
-  signals must not be disabled (``CONFIG_DISABLE_SIGNALS``).
+- Other requirements: UDP support must be enabled (``CONFIG_NET_UDP``), pthreads
+  must not be disabled (``CONFIG_DISABLE_PTHREAD``), and
+  ``CONFIG_NETINIT_NETLOCAL`` must not be set.
 
 With all these prerequisites in place, NSH network management can be enabled on
 the NSH network initialization thread by selecting these additional options:
 
-- ``CONFIG_NSH_NETINIT_MONITOR``  
+- ``CONFIG_NETINIT_MONITOR``
   By default, the network initialization thread brings up the network (or
   fails while trying) then exits, freeing all resources it used. If this option
   is selected, however, the network initialization thread will persist
@@ -80,18 +82,18 @@ the NSH network initialization thread by selecting these additional options:
 
 If the network monitor is selected, additional options control its behavior:
 
-- ``CONFIG_NSH_NETINIT_SIGNO``  
+- ``CONFIG_NETINIT_SIGNO``
   The network monitor logic receives signals when there is a change in link
   status. This setting can be used to customize the signal number to avoid
   conflicts.
-- ``CONFIG_NSH_NETINIT_RETRYMSEC``  
+- ``CONFIG_NETINIT_RETRYMSEC``
   When the network is down, the initialization thread will periodically attempt
   to bring the network back up. Because this can be time-consuming, the retry
   operation is performed only at the interval specified by this value, in
   milliseconds.
-- ``CONFIG_NSH_NETINIT_THREAD_STACKSIZE``  
+- ``CONFIG_NETINIT_THREAD_STACKSIZE``
   The stack size for the network initialization thread.
-- ``CONFIG_NSH_NETINIT_THREAD_PRIORITY``  
+- ``CONFIG_NETINIT_THREAD_PRIORITY``
   The network initialization thread priority.
 
 Overview of the Operation
