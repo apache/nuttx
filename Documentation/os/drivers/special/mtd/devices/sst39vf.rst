@@ -7,7 +7,7 @@ Supported capacity is up to 32 Mbit (4 MB).
 
 The driver assumes the device is present at the configured memory address.
 This address is configurable by ``CONFIG_SST39VF_BASE_ADDRESS``. The driver
-itself is enabled by ``CONFIG_SST39FV``, mind the typo in the option name.
+itself is enabled by ``CONFIG_MTD_SST39FV``, mind the typo in the option name.
 
 The size of the flash is set automatically during the device initialization.
 
