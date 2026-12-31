@@ -612,11 +612,11 @@ void mpu_modify_region(unsigned int region, uintptr_t base, size_t size,
       l2size       = mpu_log2regionceil(size + base - alignedbase);
     }
 
-  DEBUGASSERT(alignedbase + (1U << l2size) >= base + size);
+  DEBUGASSERT(alignedbase + (1ull << l2size) >= (uint64_t)base + size);
   DEBUGASSERT(l2size == 5 ||
-              alignedbase + (1U << (l2size - 1)) < base + size);
+              alignedbase + (1ull << (l2size - 1)) < (uint64_t)base + size);
   DEBUGASSERT((alignedbase & MPU_RBAR_ADDR_MASK) == alignedbase);
-  DEBUGASSERT((alignedbase & ((1U << l2size) - 1U)) == 0);
+  DEBUGASSERT((alignedbase & ((1ull << l2size) - 1U)) == 0);
 
   /* Select the region */
 
