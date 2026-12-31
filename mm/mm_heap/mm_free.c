@@ -39,6 +39,9 @@
 #include <nuttx/sched_note.h>
 
 #include "mm_heap/mm.h"
+#ifdef CONFIG_MM_KFENCE
+#  include "mm_heap/mm_kfence.h"
+#endif
 
 /****************************************************************************
  * Private Functions
@@ -275,6 +278,11 @@ void mm_delayfreecb(FAR struct mm_heap_s *heap, FAR void *mem,
     }
 
   DEBUGASSERT(mm_heapmember(heap, mem));
+#ifdef CONFIG_MM_KFENCE
+  /* The callback owns the payload until the deferred free runs. */
+
+  mm_kfence_defer(heap, mem);
+#endif
   add_delaylist(heap, mem, cb, false);
 }
 
@@ -305,6 +313,13 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
 
   DEBUGASSERT(mm_heapmember(heap, mem));
 
+#ifdef CONFIG_MM_KFENCE
+  if (mm_kfence_free_hook(heap, &mem))
+    {
+      return;
+    }
+#endif
+
 #ifdef CONFIG_MM_HEAP_MEMPOOL
   /* A mempool block is filled and poisoned by the mempool itself, so do
    * not queue it on the delay list where it would be filled again.
@@ -316,6 +331,23 @@ void mm_free(FAR struct mm_heap_s *heap, FAR void *mem)
     }
 #endif
 
+#ifdef CONFIG_MM_KFENCE
+  mm_kfence_raw_free(heap, mem);
+}
+
+/****************************************************************************
+ * Name: mm_kfence_raw_free
+ *
+ * Description:
+ *   Release a heap block after the detector has retired its record.
+ *
+ ****************************************************************************/
+
+void mm_kfence_raw_free(FAR void *owner, FAR void *mem)
+{
+  FAR struct mm_heap_s *heap = owner;
+
+#endif
 #if CONFIG_MM_FREE_DELAYCOUNT_MAX > 0
   add_delaylist(heap, mem, NULL, true);
 #else

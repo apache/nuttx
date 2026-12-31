@@ -33,6 +33,14 @@ ifneq ($(CONFIG_MM_INLINE_ADDFREECHUNK),y)
 CSRCS += mm_addfreechunk.c
 endif
 
+ifeq ($(CONFIG_MM_KFENCE),y)
+CSRCS += mm_kfence.c
+endif
+
+ifeq ($(CONFIG_MM_KFENCE_LEAK),y)
+CSRCS += mm_kfence_leak.c
+endif
+
 ifeq ($(CONFIG_DEBUG_MM),y)
 CSRCS += mm_checkcorruption.c
 endif

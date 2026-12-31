@@ -260,4 +260,5 @@ available for usage by drivers.  The I/O buffers have these properties:
    memory_configurations.rst
    addrenv.rst
    iob.rst
+   kfence.rst
    paging.rst
