@@ -535,7 +535,13 @@ static int usbip_vhci_wait(FAR struct usbhost_connection_s *conn,
 
           connport->connected = port->connected;
 
-          if (!connport->connected && connport->devclass != NULL)
+          if (connport->connected)
+            {
+              nxmutex_lock(&g_usbip_vhci.lock);
+              port->released = false;
+              nxmutex_unlock(&g_usbip_vhci.lock);
+            }
+          else if (!connport->connected && connport->devclass != NULL)
             {
               /* usbhost_waiter() only enumerates; the disconnect side is
                * the HCD's responsibility.  The class driver releases the
@@ -1124,7 +1130,13 @@ int usbip_vhci_attach(FAR struct usbip_attach_s *attach)
           port = &g_usbip_vhci.ports[portno];
           port->inuse     = true;
           port->attaching = true;
-          port->released  = false;
+
+          /* Released until usbip_vhci_wait() has seen the port connected.
+           * The connection may be lost again before the waiter gets there,
+           * and nobody would release the port then.
+           */
+
+          port->released  = true;
           nxsem_reset(&port->relsem, 0);
           break;
         }
@@ -1233,8 +1245,19 @@ int usbip_vhci_detach(int portno)
 
   /* The old class instance must be gone before the port is reused */
 
-  while (!port->released)
+  for (; ; )
     {
+      bool released;
+
+      nxmutex_lock(&g_usbip_vhci.lock);
+      released = port->released;
+      nxmutex_unlock(&g_usbip_vhci.lock);
+
+      if (released)
+        {
+          break;
+        }
+
       nxsem_wait_uninterruptible(&port->relsem);
     }
 

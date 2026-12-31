@@ -91,11 +91,11 @@
  *   Argument:    A pointer to a writable struct usbip_devlist_s.
  */
 
-#define USBIPIOC_VHCI_ATTACH    _USBIPIOC(0x0001)
-#define USBIPIOC_VHCI_DETACH    _USBIPIOC(0x0002)
-#define USBIPIOC_VHCI_NPORTS    _USBIPIOC(0x0003)
-#define USBIPIOC_VHCI_PORTINFO  _USBIPIOC(0x0004)
-#define USBIPIOC_VHCI_DEVLIST   _USBIPIOC(0x0005)
+#define USBIPIOC_VHCI_ATTACH    _USBIPIOCWR(0x0001, struct usbip_attach_s)
+#define USBIPIOC_VHCI_DETACH    _USBIPIOCW(0x0002, struct usbip_detach_s)
+#define USBIPIOC_VHCI_NPORTS    _USBIPIOCR(0x0003, int)
+#define USBIPIOC_VHCI_PORTINFO  _USBIPIOCWR(0x0004, struct usbip_portinfo_s)
+#define USBIPIOC_VHCI_DEVLIST   _USBIPIOCD(0x0005, _IOC_READ | _IOC_WRITE)
 
 /* /dev/usbip-stub ioctl commands *******************************************/
 
@@ -117,10 +117,10 @@
  *   Argument:    A pointer to a read-only struct usbip_busid_s.
  */
 
-#define USBIPIOC_STUB_NDEVS     _USBIPIOC(0x0010)
-#define USBIPIOC_STUB_DEVINFO   _USBIPIOC(0x0011)
+#define USBIPIOC_STUB_NDEVS     _USBIPIOCR(0x0010, int)
+#define USBIPIOC_STUB_DEVINFO   _USBIPIOCWR(0x0011, struct usbip_devinfo_s)
 #define USBIPIOC_STUB_START     _USBIPIOC(0x0012)
-#define USBIPIOC_STUB_UNEXPORT  _USBIPIOC(0x0013)
+#define USBIPIOC_STUB_UNEXPORT  _USBIPIOCW(0x0013, struct usbip_busid_s)
 
 /****************************************************************************
  * Public Types

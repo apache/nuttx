@@ -1311,6 +1311,10 @@
 /* see nuttx/include/nuttx/usb/usbip.h */
 
 #define _USBIPIOC(nr)          _IO(_USBIPBASE,nr)
+#define _USBIPIOCD(nr,dir)      _IOC(dir,_USBIPBASE,nr,0)
+#define _USBIPIOCR(nr,t)        _IOR(_USBIPBASE,nr,t)
+#define _USBIPIOCW(nr,t)        _IOW(_USBIPBASE,nr,t)
+#define _USBIPIOCWR(nr,t)       _IOWR(_USBIPBASE,nr,t)
 
 /****************************************************************************
  * Public Type Definitions
