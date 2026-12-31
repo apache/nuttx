@@ -516,10 +516,11 @@ static int shmfs_mmap(FAR struct file *filep,
       goto out;
     }
 
-#ifndef CONFIG_BUILD_KERNEL
-  /* Without an MMU mapping the object address is returned directly, so
-   * a mapping longer than the page-rounded backing would expose adjacent
-   * heap memory.
+  /* shmfs_map_object() only maps MM_NPAGES(object->length) pages,
+   * while entry->length records the requested length used by
+   * shmfs_munmap() to unmap and release regions.  Reject mappings
+   * longer than the page-rounded backing on all builds to avoid
+   * exposing or unmapping adjacent memory beyond the object.
    */
 
   if (entry->length > ALIGN_UP(object->length, sysconf(_SC_PAGESIZE)))
@@ -527,7 +528,6 @@ static int shmfs_mmap(FAR struct file *filep,
       ret = -EINVAL;
       goto out;
     }
-#endif
 
   ret = shmfs_map_object(object, &entry->vaddr);
   if (ret >= 0)
