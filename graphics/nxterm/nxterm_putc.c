@@ -158,7 +158,10 @@ void nxterm_showcursor(FAR struct nxterm_state_s *priv)
 
   priv->cursor.pos.x = priv->fpos.x;
   priv->cursor.pos.y = priv->fpos.y;
-  nxterm_fillchar(priv, NULL, &priv->cursor);
+  if (!priv->cursorhidden)
+    {
+      nxterm_fillchar(priv, NULL, &priv->cursor);
+    }
 }
 
 /****************************************************************************
@@ -172,6 +175,12 @@ void nxterm_showcursor(FAR struct nxterm_state_s *priv)
 void nxterm_hidecursor(FAR struct nxterm_state_s *priv)
 {
   int i;
+
+  if (priv->cursorhidden ||
+      priv->fpos.x + priv->fwidth > priv->wndo.wsize.w)
+    {
+      return;
+    }
 
   nxterm_hidechar(priv, &priv->cursor);
 

@@ -227,42 +227,91 @@ int nxterm_hidechar(FAR struct nxterm_state_s *priv,
 }
 
 /****************************************************************************
+ * Name: nxterm_cursorleft
+ *
+ * Description:
+ *   Step over a saved glyph or one blank cell on the current line.
+ *
+ ****************************************************************************/
+
+void nxterm_cursorleft(FAR struct nxterm_state_s *priv)
+{
+  FAR const struct nxfonts_glyph_s *glyph;
+  FAR const struct nxterm_bitmap_s *prev = NULL;
+  int x = priv->fpos.x - priv->spwidth;
+  int width;
+  int i;
+
+  for (i = 0; i < priv->nchars; i++)
+    {
+      if (priv->bm[i].pos.y == priv->fpos.y &&
+          priv->bm[i].pos.x < priv->fpos.x &&
+          (prev == NULL || priv->bm[i].pos.x >= prev->pos.x))
+        {
+          prev = &priv->bm[i];
+        }
+    }
+
+  if (prev != NULL)
+    {
+      glyph = nxf_cache_getglyph(priv->fcache, prev->code);
+      width = glyph == NULL ? priv->spwidth : glyph->width;
+      if (prev->pos.x + width > x)
+        {
+          x = prev->pos.x;
+        }
+    }
+
+  priv->fpos.x = x < priv->spwidth ? priv->spwidth : x;
+}
+
+/****************************************************************************
  * Name: nxterm_backspace
  *
  * Description:
- *   Remove the last character from the window.
+ *   Erase the glyph to the left of the cursor, including any overdraw.
  *
  ****************************************************************************/
 
 int nxterm_backspace(FAR struct nxterm_state_s *priv)
 {
   FAR struct nxterm_bitmap_s *bm;
-  int ndx;
   int ret = -ENOENT;
+  uint16_t src;
+  uint16_t dst;
 
-  /* Is there a character on the display? */
-
-  if (priv->nchars > 0)
+  if (priv->fpos.x > priv->spwidth)
     {
-      /* Yes.. Get the index to the last bitmap on the display */
-
-      ndx = priv->nchars - 1;
-      bm  = &priv->bm[ndx];
-
-      /* Erase the character from the display */
-
-      ret = nxterm_hidechar(priv, bm);
-
-      /* The current position to the location where the last character was */
-
-      priv->fpos.x = bm->pos.x;
-      priv->fpos.y = bm->pos.y;
-
-      /* Decrement nchars to discard this character */
-
-      priv->nchars = ndx;
+      nxterm_cursorleft(priv);
+    }
+  else if (priv->nchars > 0 &&
+           priv->bm[priv->nchars - 1].pos.y < priv->fpos.y)
+    {
+      priv->fpos = priv->bm[priv->nchars - 1].pos;
+    }
+  else
+    {
+      return -ENOENT;
     }
 
+  for (src = 0, dst = 0; src < priv->nchars; src++)
+    {
+      bm = &priv->bm[src];
+      if (bm->pos.x == priv->fpos.x && bm->pos.y == priv->fpos.y)
+        {
+          ret = nxterm_hidechar(priv, bm);
+          continue;
+        }
+
+      if (dst != src)
+        {
+          priv->bm[dst] = *bm;
+        }
+
+      dst++;
+    }
+
+  priv->nchars = dst;
   return ret;
 }
 

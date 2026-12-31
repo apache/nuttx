@@ -102,5 +102,11 @@ void nxterm_redraw(NXTERM handle,
       nxterm_fillchar(priv, rect, &priv->bm[i]);
     }
 
+  if (!priv->cursorhidden &&
+      priv->fpos.x + priv->fwidth <= priv->wndo.wsize.w)
+    {
+      nxterm_fillchar(priv, rect, &priv->cursor);
+    }
+
   nxmutex_unlock(&priv->lock);
 }
