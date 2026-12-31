@@ -30,6 +30,7 @@
 #include <string.h>
 #include <assert.h>
 #include <errno.h>
+#include <time.h>
 #include <nuttx/debug.h>
 
 #include <nuttx/spinlock.h>
@@ -207,7 +208,7 @@ static int IRAM_ATTR cam_interrupt(int irq, void *context, void *arg)
             }
           else if (priv->vsync_cnt >= 2 && priv->cb)
             {
-              struct timeval ts;
+              imgdata_frame_info_t info;
 
               /* Stop capture and DMA before invoking callback.
                * The callback may call set_buf() which rewrites DMA
@@ -223,11 +224,13 @@ static int IRAM_ATTR cam_interrupt(int irq, void *context, void *arg)
 
               esp32s3_dma_reset_channel(priv->dma_channel, false);
 
-              gettimeofday(&ts, NULL);
+              clock_gettime(CLOCK_REALTIME, &info.ts);
+              info.size  = priv->fb_size;
+              info.flags = 0;
 
               /* Notify frame complete */
 
-              priv->cb(0, priv->fb_size, &ts, priv->cb_arg);
+              priv->cb(0, &info, priv->cb_arg);
 
               /* Check if callback called stop_capture.  With a
                * single-buffer FIFO the V4L2 layer stops capture
