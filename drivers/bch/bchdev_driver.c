@@ -27,6 +27,7 @@
 #include <nuttx/config.h>
 
 #include <sys/types.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 
@@ -50,6 +51,11 @@
  * Pre-processor Definitions
  ****************************************************************************/
 
+#if defined(CONFIG_FS_FILEMAP) && defined(CONFIG_BUILD_FLAT) && \
+    !defined(CONFIG_BCH_ENCRYPTION) && !defined(CONFIG_BCH_FORCE_INDIRECT)
+#  define BCH_HAVE_XIP 1
+#endif
+
 /****************************************************************************
  * Private Function Prototypes
  ****************************************************************************/
@@ -63,6 +69,10 @@ static ssize_t bch_write(FAR struct file *filep, FAR const char *buffer,
                          size_t buflen);
 static int     bch_ioctl(FAR struct file *filep, int cmd,
                          unsigned long arg);
+#ifdef BCH_HAVE_XIP
+static int     bch_mmap(FAR struct file *filep,
+                        FAR struct mm_map_entry_s *entry);
+#endif
 static int     bch_poll(FAR struct file *filep, FAR struct pollfd_s *fds,
                         bool setup);
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
@@ -86,7 +96,11 @@ const struct file_operations g_bch_fops =
   NULL,        /* readv */
   NULL         /* writev */
 #ifdef CONFIG_FS_FILEMAP
+#  ifdef BCH_HAVE_XIP
+  , bch_mmap   /* mmap */
+#  else
   , NULL       /* mmap */
+#  endif
 #endif
 #ifndef CONFIG_DISABLE_PSEUDOFS_OPERATIONS
   , bch_unlink /* unlink */
@@ -477,6 +491,17 @@ static int bch_ioctl(FAR struct file *filep, int cmd, unsigned long arg)
           goto ioctl_default;
         }
 
+      case BIOC_XIPBASE:
+#ifdef BCH_HAVE_XIP
+        if (bch->inode->u.i_bops->ioctl == NULL)
+          {
+            return -ENOTTY;
+          }
+
+        /* Fall through */
+#else
+        return -ENOTTY;
+#endif
       case BIOC_FLUSH:
         {
           /* Flush any dirty pages remaining in the cache */
@@ -524,6 +549,104 @@ ioctl_default:
 
   return ret;
 }
+
+#ifdef BCH_HAVE_XIP
+/****************************************************************************
+ * Name: bch_munmap
+ ****************************************************************************/
+
+static int bch_munmap(FAR struct task_group_s *group,
+                      FAR struct mm_map_entry_s *entry,
+                      FAR void *start, size_t length)
+{
+  FAR struct file *filep = entry->priv.p;
+  int ret;
+
+  if (start != entry->vaddr || length < entry->length)
+    {
+      return -ENOSYS;
+    }
+
+  ret = mm_map_remove(get_group_mm(group), entry);
+  if (ret >= 0)
+    {
+      file_put(filep);
+    }
+
+  return ret;
+}
+
+/****************************************************************************
+ * Name: bch_mmap
+ ****************************************************************************/
+
+static int bch_mmap(FAR struct file *filep, FAR struct mm_map_entry_s *entry)
+{
+  FAR struct bchlib_s *bch = filep->f_inode->i_private;
+  FAR void *base = NULL;
+  uintptr_t end;
+  int ret;
+
+  /* Let rammap make a private copy for a writable private mapping. */
+
+  if ((entry->prot & PROT_WRITE) != 0 && (entry->flags & MAP_PRIVATE) != 0)
+    {
+      return -ENOTTY;
+    }
+
+  if (entry->offset < 0 || entry->length == 0 || entry->prot == PROT_NONE)
+    {
+      return -EINVAL;
+    }
+
+  if ((uintmax_t)entry->offset > UINTPTR_MAX - entry->length)
+    {
+      return -EOVERFLOW;
+    }
+
+  end = (uintptr_t)entry->offset + entry->length;
+  if (bch->sectsize == 0 || (end - 1) / bch->sectsize >= bch->nsectors)
+    {
+      return -EINVAL;
+    }
+
+  ret = bch_ioctl(filep, BIOC_XIPBASE, (unsigned long)(uintptr_t)&base);
+  if (ret < 0)
+    {
+      return ret;
+    }
+
+  if ((entry->prot & PROT_WRITE) != 0)
+    {
+      return -EACCES;
+    }
+
+  if (base == NULL)
+    {
+      return -ENODEV;
+    }
+
+  if ((uintptr_t)base > UINTPTR_MAX - end)
+    {
+      return -EOVERFLOW;
+    }
+
+  /* Keep the block device open until the last mapping is removed. */
+
+  file_ref(filep);
+  entry->vaddr  = (FAR uint8_t *)base + entry->offset;
+  entry->priv.p = filep;
+  entry->munmap = bch_munmap;
+
+  ret = mm_map_add(get_current_mm(), entry);
+  if (ret < 0)
+    {
+      file_put(filep);
+    }
+
+  return ret;
+}
+#endif
 
 /****************************************************************************
  * Name: bch_unlink
