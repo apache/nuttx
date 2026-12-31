@@ -182,10 +182,10 @@ static bool part_blockcheck(FAR struct mtd_partition_s *priv, off_t block)
 
 static bool part_bytecheck(FAR struct mtd_partition_s *priv, off_t byoff)
 {
-  off_t readend;
+  off_t partsize;
 
-  readend   = (byoff + priv->geo.erasesize - 1) / priv->geo.erasesize;
-  return readend <= priv->geo.neraseblocks;
+  partsize = (off_t)priv->geo.neraseblocks * priv->geo.erasesize;
+  return byoff < partsize;
 }
 
 /****************************************************************************
