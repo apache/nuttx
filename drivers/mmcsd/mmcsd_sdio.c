@@ -244,7 +244,9 @@ static int     mmcsd_ioctl(FAR struct inode *inode, int cmd,
 
 /* Initialization/uninitialization/reset ************************************/
 
+#ifdef CONFIG_SCHED_HPWORK
 static void    mmcsd_mediachange(FAR void *arg);
+#endif
 static int     mmcsd_widebus(FAR struct mmcsd_state_s *priv);
 #ifdef CONFIG_MMCSD_MMCSUPPORT
 static int     mmcsd_mmcinitialize(FAR struct mmcsd_state_s *priv);
@@ -2851,6 +2853,7 @@ static int mmcsd_ioctl(FAR struct inode *inode, int cmd, unsigned long arg)
  * Initialization/uninitialization/reset
  ****************************************************************************/
 
+#ifdef CONFIG_SCHED_HPWORK
 /****************************************************************************
  * Name: mmcsd_mediachange
  *
@@ -2908,6 +2911,7 @@ static void mmcsd_mediachange(FAR void *arg)
 
   mmcsd_unlock(priv);
 }
+#endif
 
 /****************************************************************************
  * Name: mmcsd_sd_highspeed
@@ -4824,7 +4828,7 @@ static int mmcsd_hwinitialize(FAR struct mmcsd_state_s *priv)
    * removed from the slot (Initially all callbacks are disabled).
    */
 
-#if defined(CONFIG_SCHED_WORKQUEUE) && defined(CONFIG_SCHED_HPWORK)
+#ifdef CONFIG_SCHED_HPWORK
   SDIO_REGISTERCALLBACK(priv->dev, mmcsd_mediachange, (FAR void *)priv);
 #endif
 
