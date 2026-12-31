@@ -273,7 +273,8 @@ void up_initial_state(struct tcb_s *tcb)
  *
  ****************************************************************************/
 
-static noinline_function void arm_switch_idlestack(void)
+static noinstrument_function noinline_function
+void arm_switch_idlestack(void)
 {
   uintptr_t boot_top = (uintptr_t)_vectors[0];
   uintptr_t sp = up_getsp();
@@ -309,7 +310,7 @@ static noinline_function void arm_switch_idlestack(void)
  *
  ****************************************************************************/
 
-noinline_function void arm_initialize_stack(void)
+void noinstrument_function arm_initialize_stack(void)
 {
 #if CONFIG_ARCH_INTERRUPTSTACK > 7
   uint32_t stacklim = up_get_intstackbase(this_cpu());
