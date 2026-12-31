@@ -299,7 +299,7 @@ static ssize_t rwb_writebuffer(FAR struct rwbuffer_s *rwb,
 
       /* 2. We update the entire write buffer. */
 
-      else if (rwb->wrblockstart > startblock && wrbend < newend)
+      else if (rwb->wrblockstart > startblock && wrbend <= newend)
         {
           rwb->wrnblocks = 0;
         }
@@ -363,6 +363,16 @@ static ssize_t rwb_writebuffer(FAR struct rwbuffer_s *rwb,
 
   if (nblocks > rwb->wrmaxblocks)
     {
+      /* Flush the older data first.  It may overlap the end of the new data
+       * and must not be written after it.
+       */
+
+      ret = rwb_wrflush(rwb);
+      if (ret < 0)
+        {
+          return ret;
+        }
+
       ret = rwb->wrflush(rwb->dev, wrbuffer, startblock, nblocks);
 
       if (ret < 0)
