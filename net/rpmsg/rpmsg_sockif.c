@@ -1151,7 +1151,7 @@ static int rpmsg_socket_accept(FAR struct socket *psock,
       FAR struct rpmsg_socket_conn_s *conn;
 
       conn = rpmsg_socket_remove_child(server, &server->ready);
-      if (conn && conn->sendsize > 0)
+      if (conn)
         {
           /* The queue's reference becomes the descriptor's */
 
