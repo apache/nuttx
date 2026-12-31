@@ -118,6 +118,10 @@ if(CONFIG_ARCH_BOARD_COMMON)
     list(APPEND SRCS rp23xx_cyw43439_userleds.c)
   endif()
 
+  if(CONFIG_NET_OA_TC6)
+    list(APPEND SRCS rp23xx_oa_tc6.c)
+  endif()
+
   # Firmware blob for the Infineon CYW43439 WiFi chip.  rp23xx_firmware.c
   # .incbin's it, so it has to be staged somewhere on the include path.
   if(CONFIG_IEEE80211_INFINEON_CYW43439)
