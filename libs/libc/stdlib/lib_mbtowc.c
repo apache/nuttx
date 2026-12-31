@@ -32,7 +32,9 @@
  * Included Files
  ****************************************************************************/
 
+#include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include <wchar.h>
 
 /****************************************************************************
@@ -49,6 +51,9 @@
 
 int mbtowc(FAR wchar_t *pwc, FAR const char *s, size_t n)
 {
+  mbstate_t state;
+  size_t retval;
+
   if (s == NULL)
     {
       return 0;
@@ -59,5 +64,17 @@ int mbtowc(FAR wchar_t *pwc, FAR const char *s, size_t n)
       return -1;
     }
 
-  return mbrtowc(pwc, s, n, NULL);
+  /* Use a fresh state so an incomplete or invalid multibyte sequence
+   * never leaves partial state behind in mbrtowc()'s internal state.
+   */
+
+  memset(&state, 0, sizeof(state));
+  retval = mbrtowc(pwc, s, n, &state);
+  if (retval == (size_t)-2)
+    {
+      set_errno(EILSEQ);
+      return -1;
+    }
+
+  return (int)retval;
 }
