@@ -72,7 +72,7 @@ to test against:
 
 .. code-block:: c
 
-    CONFIG_DEBUG=y
+    CONFIG_DEBUG_FEATURES=y
     CONFIG_DEBUG_FS=y
     CONFIG_DEBUG_SCHED=y
 
@@ -88,7 +88,7 @@ These enables the RAMLOG and configure it for use as the syslog device
 .. code-block:: c
 
     CONFIG_RAMLOG=y
-    CONFIG_RAMLOG_CONSOLE_BUFSIZE=8192
+    CONFIG_RAMLOG_BUFSIZE=8192
     CONFIG_RAMLOG_SYSLOG=y
     #CONFIG_SYSLOG_CHAR undefined, else duplicate output with syslog_write()
 
@@ -110,11 +110,12 @@ as an NSH command:
     Builtin Apps:
     hello
 
-The ``dmesg`` command dumps the contents and clears the RAMLOG:
+The ``dmesg`` command dumps the contents of the RAMLOG. With the option ``-c``
+it also clears the RAMLOG after the dump:
 
 .. code-block:: bash
 
-    nsh> dmesg
+    nsh> dmesg -c
     nx_start: Entry
     up_unblock_task: Unblocking TCB=52bc70
     up_unblock_task: New Active Task TCB=52bc70
@@ -154,8 +155,8 @@ The ``dmesg`` command dumps the contents and clears the RAMLOG:
     posix_spawn_exec: ERROR: exec failed: 22
     nsh> 
 
-As mentioned, the dmesg command clears the RAMLOG. So when it is used again, 
-only new debug output is shown:
+The RAMLOG was cleared, so when ``dmesg`` is used again, only new debug output
+is shown:
 
 .. code-block:: bash
 
